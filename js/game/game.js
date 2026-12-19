@@ -68,7 +68,7 @@ import { LongRoadGenerator, roadName, roadSecondsPerPace, roadPoint } from '../w
 import { buildCityRoster, BLUE_ROSE } from '../sim/cityfolk.js';
 import * as TU from '../sim/teamup.js';
 import * as CM from '../sim/commission.js';
-import { spawnRimuru, rimuruHour, absorb, appearance, bond } from '../sim/rimuru.js';
+import { spawnRimuru, rimuruHour, absorb, synthesize, appearance, bond } from '../sim/rimuru.js';
 import { meetRimuru } from '../cine/scenes/predator.js';
 import { meetGuest } from '../cine/scenes/flowers.js';
 import { spawnFrieren, travelHour, available as guestCacheAvailable } from '../sim/frieren.js';
@@ -2856,6 +2856,7 @@ export class Game {
         if (CH.wears(c, 'avarice')) { c.avarice = (c.avarice || 0) + share + first; summary.push(`Avarice stores ${share + first} XP`); continue; }
         const g = CH.gainXP(c, share + first);
         if(c.id==='rimuru') appearance(S.npcs.rimuru,c,c.preset!=='rimuru');
+        for (const a of synthesize(c)) this.journal(`${c.name} synthesized ${ABILITIES[a].name}.`); // sim/rimuru.js FUSE
         if (g.levels) this.ui.toast(`${c.name} can advance to level ${CH.totalLevel(c) + c.pendingLevels}! (Character menu)`, 5000);
       }
       if (paid.some((x) => x.first)) {

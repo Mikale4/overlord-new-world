@@ -607,6 +607,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   True Vampire mid-fight (her model changes where she stands), and from then on she hits 35% harder, moves a step
   further, shakes off stun, sleep, charm, fear, slow and freezing, and every blow she lands heals her by a quarter
   of the damage. It happens once a fight. At the Tomb's watch she comes in her armour and stays in control.
+- **Shalltear's own moves.** Wherever she fights (at the cave, leading the Tomb's watch, coming for you, or beside
+  you at Feo Berkana) she has what she used against Ainz in the story: **Purification Javelin** (a javelin of holy
+  light), the 9th-tier spell **Vermilion Nova**, and **Einherjar**, which calls up a double of herself as strong as she
+  is but with none of her skills or spells. With those come her Vampire Charming Gaze, Blood Drain and Aura of Despair,
+  and the True Vampire's Bloodlust. The names are the books'; the numbers are this game's: the javelin is 160% damage
+  as holy damage at up to 6 cells, and the double comes once a battle and fades after 5 turns.
 - Approaching Nazarick is not free: a maid warns you off, and coming back brings out the Tomb's watch (see below).
 - **Where people sleep.** Everyone who goes to bed lies down in a real bed, along it with their head on the pillow:
   their own if they have one (a couple, or a child with a parent, share one side by side, and never three to a bed).
@@ -4851,6 +4857,12 @@ dialogue. Watching replays the original matchup without giving another reward.
 Rimuru's Auto favors draining health when hurt and exploiting weaknesses with learned
 techniques. At low levels he is more cautious. Approaching at a run or choosing
 **Draw your weapon** can alarm him. Carrying gear alone is safe. His level 75 Demon Slime class grants Raphael and Beelzebuth.
+**Synthesis** (this game's own rule, sim/rimuru.js FUSE). Besides the skills he copies from prey, Great Sage (later
+Raphael, both from his Tempest racial classes) makes spells of his own from everything he has analyzed. Each stage
+opens a band and brings its first spell at once: Caustic Spray at 15, Dragon Lightning at 30, Chain Dragon Lightning
+at 50 and **Black Hole** at 75 (with Explosion and Reality Slash in the same band). Every three analyses fuse one more,
+the highest band first. It counts from what he already knows, so a Rimuru from an older save catches up the next
+hour he roams, or after the next battle he wins in your party, and the journal names what he synthesized.
 Co-op worlds share one Rimuru. The host resolves each hunt once. Nearby first-time
 viewers share the opening scene clock, dialogue advances and skips. Watching an
 independent hunt is optional for each viewer. Lair members can propose him to their leader.

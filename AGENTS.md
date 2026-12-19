@@ -124,6 +124,19 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Rimuru and Shalltear use strong abilities** (owner's report: both only used basic attacks and skills). The battle
+  AI was not at fault: given the spells, it casts them by expected value. The kits were the problem.
+  - sim/rimuru.js FUSE / synthesize(c): per-stage bands (15/30/50/75; Black Hole first at 75). Each band reached gives
+    its first spell; every 3 analyses (predation.samples) fuse one more, the highest band first. It counts from what
+    he knows, so it is idempotent and old saves catch up. Called from absorb, from rimuruHour (start, and after the
+    hunt's XP), and in game.js after battle XP for a party Rimuru (journal "synthesized"). The old rule (fuse only
+    when a prey gave nothing new, at even samples, level 30+) almost never fired: the mihee save's level 34 Rimuru had
+    137 analyses and no synthesized spell.
+  - data/monsters.js shalltear: + purification_javelin, vermilion_nova, einherjar, charm_gaze, bloodlust. New
+    abilities purification_javelin / einherjar (data/abilities.js) and MONSTERS.einherjar (her double: her stats,
+    attack only, 5 turns, once a battle). Names are the story's (volume 3); numbers this game's. Blood Frenzy stays
+    at the cave only (README: at the watch she stays in control).
+  - Tests: rimuru.test.mjs "synthesis", canon_kits.test.mjs "Shalltear fights with her own".
 - **Breaking into the Tomb** (owner's request; README "Breaking into the Tomb"; this game's own rules).
   - rpg/invasion.js:
     - The way in: breach/breachOpen/breachLeft, a 2-hour window from scenes.js watchWon (every win, Shalltear too).

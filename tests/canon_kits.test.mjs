@@ -70,3 +70,31 @@ test('Ainz fights a whole battle with his kit without the AI stalling or errorin
     assert.ok(used.size >= 2, `he casts more than one thing: ${[...used].join(', ')}`);
   }
 });
+
+test('Shalltear fights with her own: Purification Javelin, Vermilion Nova and her Einherjar double, called once and gone in 5 turns', () => {
+  assert.ok(['purification_javelin', 'vermilion_nova', 'einherjar'].every((id) => MONSTERS.shalltear.abilities.includes(id) && ABILITIES[id]));
+  assert.equal(MONSTERS.einherjar.abilities.join(), 'attack', 'the double has none of her skills or spells');
+  const used = {};
+  for (let seed = 1; seed <= 3; seed++) {
+    const S = unitFromMonster('shalltear', 'enemy', { model: 'shalltear_armor' });
+    const foes = [0, 1, 2].map((i) => unitFromMonster('troll', 'ally', { lvl: 90, uid: 'tr' + i }));
+    for (const f of foes) { f.maxHp *= 3; f.hp = f.maxHp; }
+    const b = new Battle({ grid: flatGrid(), seed, allies: foes, enemies: [S], inv: [] });
+    foes.forEach((u, i) => { u.x = 4 + i * 3; u.z = 2; });
+    S.x = 7; S.z = 9; S.fz = -1;
+    b.events = [];
+    let g = 0, doubles = 0;
+    while (b.state === 'active' && g++ < 160) {
+      const u = b.next(); if (!u) break;
+      b.runAI(u);
+      for (const e of b.events) {
+        if (e.type === 'act' && !e.react && e.uid === S.uid) used[e.ability] = (used[e.ability] || 0) + 1;
+        if (e.type === 'summon' && e.unit.mid === 'einherjar') { doubles++; assert.equal(e.unit.summoner, S.uid); assert.ok(e.unit.summonTurns <= 7); }
+      }
+      b.events.length = 0;
+    }
+    assert.ok(doubles <= 1, 'Einherjar is once a battle');
+  }
+  assert.ok(used.purification_javelin > 0 && used.einherjar > 0, JSON.stringify(used));
+  assert.ok(used.vermilion_nova > 0 || used.purification_javelin > used.attack / 3, JSON.stringify(used));
+});

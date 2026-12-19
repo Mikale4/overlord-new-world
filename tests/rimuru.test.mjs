@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';
-import {spawnRimuru,rimuruHour,bond,requiredTrust,absorb,appearance} from '../js/sim/rimuru.js';
+import {spawnRimuru,rimuruHour,bond,requiredTrust,absorb,appearance,synthesize} from '../js/sim/rimuru.js';
 import {predator} from '../js/cine/scenes/predator.js';
 import {presetModel,animate,disposeModel} from '../js/render/models.js';
 import {CoopFrieren} from '../js/game/coopfrieren.js';
@@ -114,4 +114,22 @@ test('Predator is a passive: melee hits feed him, a ranged weapon does not',()=>
   assert.equal(CH.derived(c).drain,.15);
   c.equip.main='shortbow';
   assert.equal(CH.derived(c).drain,0);
+});
+test('synthesis: each stage brings its band (Black Hole at 75), analyses fuse the rest, an old save catches up once',()=>{
+  const c=spawnRimuru(world()).traveler;
+  assert.deepEqual(synthesize(c),[],'a level 1 slime synthesizes nothing');
+  const levelTo=(L)=>{ while(CH.totalLevel(c)<L) CH.gainXP(c,CH.xpToNext(CH.totalLevel(c))); };
+  levelTo(30);
+  assert.equal(CH.totalLevel(c),30);
+  assert.deepEqual(synthesize(c),['dragon_lightning','caustic_spray'],'with no analyses yet, only the first of each band reached');
+  c.predation.samples=6;
+  assert.deepEqual(synthesize(c),['thunderball','electrosphere'],'one more for every three analyses, the higher band first');
+  assert.deepEqual(synthesize(c),[],'and twice changes nothing');
+  c.predation.samples=30;
+  levelTo(75);
+  const at75=synthesize(c);
+  assert.equal(at75[0],'black_hole','Black Hole comes with the Demon Slime');
+  assert.ok(at75.includes('chain_dragon_lightning') && at75.includes('explosion'));
+  assert.ok(c.learned.every(k=>ABILITIES[k]&&!ABILITIES[k].superTier));
+  assert.equal(c.learned.length,new Set(c.learned).size);
 });

@@ -37,6 +37,28 @@ export function bond(player,level) {
 }
 export const requiredTrust=l=>l<=5?10:l<=15?25:l<=30?40:l<=49?55:l<=74?75:90;
 
+// Synthesis (this game's own rule for him): what Great Sage, and later Raphael, makes of everything he has analyzed.
+// Each stage of his growth opens a band of spells and brings its first (Black Hole with the Demon Slime at 75), and
+// every three analyses fuse one more, the strongest band first. Counted from what he has, so a Rimuru from an
+// older save catches up at once, and calling it twice changes nothing.
+export const FUSE=[
+  [75,'black_hole explosion reality_slash'],
+  [50,'chain_dragon_lightning napalm flamewing hellfire_wall blasphemy afterimage greater_hardening clear_sight'],
+  [30,'dragon_lightning thunderball electrosphere haste stoneskin earthquake'],
+  [15,'caustic_spray thunderlance blur thornhide frost_ray shock_wave soul_siphon mirror_image'],
+].map(([lvl,list])=>[lvl,list.split(' ').filter(a=>ABILITIES[a] && !ABILITIES[a].superTier)]);
+export function synthesize(c) {
+  const p=c?.predation;
+  if(!p) return [];
+  const l=CH.totalLevel(c),bands=FUSE.filter(([lvl])=>l>=lvl),known=new Set([...c.learned,...CH.knownAbilities(c)]),got=[];
+  const order=[...bands.map(([,list])=>list[0]),...bands.flatMap(([,list])=>list.slice(1))];
+  const due=bands.length+Math.floor(p.samples/3)-order.filter(a=>known.has(a)).length;
+  for(const a of order) {
+    if(got.length>=due) break;
+    if(!known.has(a)) { c.learned.push(a); known.add(a); got.push(a); }
+  }
+  return got;
+}
 // Copy combat techniques only. Never mutate a monster, its drops or quest state.
 export function absorb(c,id,roll=Math.random) {
   const m=MONSTERS[id], p=c.predation, l=CH.totalLevel(c);
@@ -55,15 +77,7 @@ export function absorb(c,id,roll=Math.random) {
   p.samples++;
   p.seen[id]=(p.seen[id]||0)+1;
   if(skill) c.learned.push(skill);
-  // Repeated analyses feed synthesis, never duplicate passive stacks.
-  const advanced=l>=75?' reality_slash black_hole glacial_storm psychic_scream mirror_image greater_hardening lightning_feather mana_flare soul_siphon':
-    l>=50?' frost_ray shock_wave dragon_lightning arcane_strike arc_discharge mana_sight clear_sight lesser_mind_protection':'';
-  const synthesis=('caustic_spray blur stoneskin chain_dragon_lightning greater_hardening haste afterimage electrosphere thornhide thunderlance napalm explosion hellfire_wall thunderball flamewing earthquake blasphemy'+advanced).split(' ');
-  const fused=synthesis.find(a=>ABILITIES[a] && !ABILITIES[a].superTier && !known.has(a));
-  if(l>=30 && !skill && p.samples%2===0 && fused) {
-    c.learned.push(fused);
-    return fused;
-  }
+  synthesize(c);
   return skill;
 }
 export function appearance(n,c,human) {
@@ -76,6 +90,7 @@ export function rimuruHour(g,hour) {
   if(!c || !n.alive || n.inParty || n.away || n.guildNPC || g.coop?.rimuru?.lock || g.coop?.tempestIntro?.session ||
      g.talkingEnt?.npcId===n.id || g.cinema?.o?.eventId==='predator') return;
   const r=n.route,tick=dayOf(S.t)*24+hour;
+  synthesize(c);
   if(r.tick>=tick) return;
   r.tick=tick;
   const rng=new RNG(hashStr('tempest:'+tick+':'+(S.seed||S.player?.rollSeed||0)));
@@ -92,6 +107,7 @@ export function rimuruHour(g,hour) {
       absorb(c,mid,()=>rng.next());
       const rate=l<15 ? .42 : l<45 ? .29 : l<75 ? .16 : .075;
       if(l<100) CH.gainXP(c,Math.ceil(CH.xpToNext(l)*rate*.75*rng.float(.8,1.2)));
+      synthesize(c);
     }
   }
   appearance(n,c,hour>=7 && hour<19);

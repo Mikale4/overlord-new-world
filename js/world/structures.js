@@ -517,10 +517,13 @@ function erantelPlan(out) {
 
   // Market square stalls.
   const mk = ER.market;
+  // (the south row's west end is under the inner wall's east gate tower, so that row's third stall stands out on the
+  // strip of street east of the square, before the middle wall's tower; the herb stall, stall 3, has the square's
+  // south-east corner, which a third food stall used to have)
   const stalls = [];
-  for (const [ox, oz] of [[-8, -6], [0, -6], [8, -6], [-8, 6], [0, 6], [8, 6]]) stalls.push({ x: mk.x + ox, z: mk.z + oz });
+  for (const [ox, oz] of [[-8, -6], [0, -6], [8, -6], [8, 6], [0, 6], [20, 6]]) stalls.push({ x: mk.x + ox, z: mk.z + oz });
   out.push({
-    id: 'erantel_market', bbox: [mk.x - 14, base, mk.z - 12, mk.x + 14, base + 6, mk.z + 12],
+    id: 'erantel_market', bbox: [mk.x - 14, base, mk.z - 12, mk.x + 23, base + 6, mk.z + 12],
     paint(p) {
       p.cols(mk.x - 13, mk.z - 11, mk.x + 13, mk.z + 11, (x, z) => p.set(x, base, z, (x + z) % 5 === 0 ? B.STONEBRICK : B.COBBLE));
       for (const s of stalls) {

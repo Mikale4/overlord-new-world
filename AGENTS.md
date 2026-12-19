@@ -124,6 +124,15 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **E-Rantel herb stall was walled in** (owner could find no herbs for sale): the south row's west stall slot
+  (mk.x - 8, mk.z + 6) lay inside the inner wall's east gate tower (ER.towers {786, 694, r 2}), so its keeper,
+  stall_3 Liesel Graf (Herb Stall), stood sealed in stone. world/structures.js: the stall offsets are now
+  [[-8,-6],[0,-6],[8,-6],[8,6],[0,6],[20,6]]: the herb stall has the square's south-east corner and stall_5's food
+  stall stands on the street east of the square (x mk.x + 20, before the middle wall's tower); the market painter's
+  bbox runs to mk.x + 23. Positions come from the plan, so old saves and co-op worlds move with no migration.
+  tests/erantel_market.test.mjs (2): every keeper's and customer's spot is standable, walkable from the fountain and
+  out of every wall tower; one herb stall, on the square. (tests/sim.test.mjs "resting restores…" fails before this
+  change too: not looked at.)
 - **Co-op request board: each player's own** (owner: an Iron plate, Aisha, in a world whose host is a higher plate
   could take nothing; then "the quest board will no longer be a shared quest board"). The first try (a shared board
   with a share for every member's plate, `coopRanks`) is gone. Now:

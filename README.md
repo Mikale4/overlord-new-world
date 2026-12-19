@@ -74,6 +74,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   cemetery with a crypt), Carne Village, Hollin, a road waystation, the Great Forest of Tob, the Great Lake and the
   five lizardmen villages, the Katze Plains edge, the hills where the Great Tomb of Nazarick appeared, and dungeons
   (Old Iron Mine and Sunken Crypt underground; goblin camp, hillside bandit cave, Wise King's Hollow).
+- E-Rantel's market square, round its fountain, keeps six stalls from seven in the morning to half past six in the
+  evening: two food stalls and General Goods on the north row; the Clothier and the Herb Stall (Enfine Herb,
+  mushrooms, antidote, minor potions) on the south row, the herbs at its south-east corner; and a third food stall
+  out on the street east of the square, since the inner wall's gate tower takes the south row's west end.
 - Day/night cycle with a sky and sun/moon lighting, weather that changes over the day (clear, cloud, rain, heavy rain,
   morning mist; the Katze Plains are always fogbound; rain does not fall indoors or underground), lanterns in town
   and your own lantern at night. Stairs are walked down as smoothly as up.

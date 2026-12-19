@@ -128,8 +128,11 @@ Done, and deployed:
   material held it, so Grounded and the Prismatic resonance could not be made. rpg/forge.js MATERIAL_ESSENCE:
   storm_glass is now [['shocking', 4], ['stormward', 4]] (like Dragon Scale, you choose which to pour); its desc in
   data/gear.js and README's forge list say so. tests/forge.test.mjs: Storm Glass gives Grounded III on armour, not on
-  a weapon, and every ward Prismatic needs has a source. Still with NO source (told the owner, not fixed unasked):
-  Clever (+Intelligence) and Wise (+Wisdom).
+  a weapon, and every ward Prismatic needs has a source.
+- **Clever and Wise had no source either** (owner: "fix clever and wise too"): MATERIAL_ESSENCE book_history (History
+  of the Kingdom, 60 gold) = Clever 2, book_gods (The Six Great Gods, 60 gold) = Wise 2; their descs say so.
+  tests/forge.test.mjs: every affix in AFFIXES has a source (a piece's own make or a material), so a new affix with
+  none fails the suite.
 - **E-Rantel herb stall was walled in** (owner could find no herbs for sale): the south row's west stall slot
   (mk.x - 8, mk.z + 6) lay inside the inner wall's east gate tower (ER.towers {786, 694, r 2}), so its keeper,
   stall_3 Liesel Graf (Herb Stall), stood sealed in stone. world/structures.js: the stall offsets are now

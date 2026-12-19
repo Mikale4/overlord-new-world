@@ -39,6 +39,8 @@ export const MATERIAL_ESSENCE = {
   lich_dust: [['accursed', 4], ['vampiric', 2]], troll_hide: [['mending', 4]], ogre_tusk: [['cruel', 2]], ectoplasm: [['warded', 2]],
   wolf_pelt: [['frostward', 1]], boar_hide: [['guarding', 1]], bone_dust: [['accursed', 1]], silk: [['nimble', 1]],
   holy_water: [['hallowed', 2]], unholy_water: [['accursed', 2]], alchemist_fire: [['flaming', 1]], mana_potion: [['sage', 1]], enfine_herb: [['mending', 1]],
+  // (a book's learning, drawn out at an anvil: the Kingdom's history for wit, the Six Great Gods' teaching for wisdom)
+  book_history: [['clever', 2]], book_gods: [['wise', 2]],
 };
 // Catalysts: one of each at most to a try.
 export const CATALYSTS = {

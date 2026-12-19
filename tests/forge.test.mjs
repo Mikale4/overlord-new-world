@@ -161,3 +161,17 @@ test('Storm Glass holds Grounded as well as Shocking, so every ward (and Prismat
     assert.ok(from.length, `${AF.AFFIXES[k].name} has a source`);
   }
 });
+
+test('every affix has somewhere to come from: a piece whose own make holds it, or a material', () => {
+  const src = new Map();
+  for (const id of Object.keys(ITEMS)) {
+    if (ITEMS[id].essence) continue; // a shard only holds what was drawn out of something else
+    for (const e of FG.essencesOf(id)) if (e.from !== 'affix' && !src.has(e.k)) src.set(e.k, id);
+  }
+  for (const k of Object.keys(AF.AFFIXES)) assert.ok(src.has(k), `${AF.AFFIXES[k].name} has a source`);
+  assert.deepEqual(FG.essencesOf('book_history').map((e) => [e.k, e.p]), [['clever', 2]]);
+  assert.deepEqual(FG.essencesOf('book_gods').map((e) => [e.k, e.p]), [['wise', 2]]);
+  const p = FG.infusePlan('ring_protection', 'book_gods', 'wise');
+  assert.ok(!p.why && ITEMS[p.to].affixes.wise === 2, 'Wise II on a trinket from one book');
+  assert.ok(FG.infusePlan('dagger_iron', 'book_history', 'clever').why, 'not on a weapon');
+});

@@ -550,10 +550,13 @@ body.lowfx .modal, body.lowfx .title-box { backdrop-filter: none; -webkit-backdr
 .toast { background: linear-gradient(180deg, rgba(34,27,32,0.97), rgba(16,13,18,0.97)); border: 1px solid rgba(216,180,106,0.38); border-left: 3px solid var(--gold); border-radius: 7px; box-shadow: 0 6px 18px rgba(0,0,0,0.5); animation: toastin .22s ease-out; line-height: 1.35; }
 @keyframes toastin { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
 .toasts.inbattle { top: 66px; }
-.mtoasts { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 12px; flex: none; }
+/* Notices in an open window float over it: the strip takes no room, so a notice coming or going never moves the
+   window's buttons under a player's finger (it once did, and people spent attribute points they did not mean to).
+   Clicks go through a notice to whatever is under it. */
+.mtoasts { position: sticky; top: 0; height: 0; z-index: 6; overflow: visible; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 12px; flex: none; }
 .mtoasts:empty { display: none; }
-.mtoasts .toast { width: 100%; max-width: 560px; font-size: 12.5px; padding: 5px 10px; box-shadow: none; }
-.modal > .mtoasts.top { position: sticky; top: -14px; z-index: 3; margin: -14px -16px 8px; background: rgba(14,11,16,0.94); border-bottom: 1px solid rgba(216,180,106,0.2); }
+.mtoasts .toast { flex: none; width: 100%; max-width: 560px; font-size: 12.5px; padding: 5px 10px; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,0.6); }
+.mtoasts > .toast:first-child { margin-top: 4px; }
 
 /* Phones */
 /* A fight you only watch (game/brawlview.js): hit points over each one standing in it, and the damage of each blow */

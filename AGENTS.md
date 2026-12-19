@@ -124,18 +124,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
-- **Co-op request board for every plate** (owner: an Iron plate, Aisha, joined a world whose host is a higher plate
-  and could take nothing: "the quest board updates itself according to the higher ranked player"). The host's game
-  runs the board (Game.runsWorld), at the host's S.rank. Now:
-  - each member's game writes `S.coopRanks[meKey] = S.rank` in coop.js syncNow (SHARED `coopRanks: 1`, kept by a
-    rewind, removed with a removed member in coopvote.js);
-  - sim/quests.js refreshBoard runs the old fill unchanged (checked: 200 solo boards identical to before), then
-    `fillForRanks` for every other plate in `boardRanks(S)`: 7 requests and 3 posters in that plate's band (its rank
-    or one either side, `inBand`); `S.boardFor` notes the plates it was put up for;
-  - game.js worldHourly: outside dawn, `Q.topUpBoard` gives a plate new since dawn (a member joined or ranked up)
-    its share within the hour;
-  - ui.js openBoard: a collapsible section per rank and seal (`details.bsec`, css/game.css), lowest first, each
-    saying whether it is yours to take; your rank open, the rest shut, open/shut remembered in `ui.boardOpen`.
+- **Co-op request board: each player's own** (owner: an Iron plate, Aisha, in a world whose host is a higher plate
+  could take nothing; then "the quest board will no longer be a shared quest board"). The first try (a shared board
+  with a share for every member's plate, `coopRanks`) is gone. Now:
+  - `board` is out of coopsync.js SHARED, so the board is neither sent nor taken (nor in the checkpoint);
+  - game.js `ownBoard()`, run each hour for every co-op player (`hourly`) and when the board window opens: once per
+    board day (6am to 6am) it runs `Q.refreshBoard` for the player's own S.rank, seeded by day and member key; the
+    first time (`S.boardOwn` unset) it takes down the old shared board left in the save and drops `coopRanks` and
+    `boardFor`. `{ teams: this.runsWorld() }`: a guest's board does not touch the shared S.teams;
+  - game.js worldHourly(6) refreshes the board only when not in co-op; TU.daily team posts still go on the host's;
+  - sim/quests.js refreshBoard(S, t, seed, o): `o.teams === false` skips the teams-take-work pass; solo unchanged;
+  - ui.js openBoard keeps the rank sections (`details.bsec`, css/game.css; open/shut kept in `ui.boardOpen`).
   - tests/coop_board.test.mjs (8).
 - **Roblox port dropped** (owner: "we are not doing them at all"): the four paused tasks are gone, and AGENTS.md,
   README, docs/ONLINE.md and docs/ROBLOX.md say dropped. tools/roblox is left as it was.

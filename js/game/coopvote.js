@@ -32,7 +32,7 @@ export const SPEEDS = [10, 20, 30];
 // between players (game/coophire.js: the money paid for them was paid), and who is in which player's guild or lair
 // (game/coopguild.js), and who is on the wanted posters and who was brought in (game/coopwanted.js: each player's own
 // crimes made them, and the price was paid).
-export const KEEP = new Set(['chests', 'canonGot', 'sealedDone', 'coopBuilt', 'coopPouches', 'coopScale', 'coopAway', 'coopJobs', 'coopBands', 'coopWanted', 'coopCaught', 'coopRanks']);
+export const KEEP = new Set(['chests', 'canonGot', 'sealedDone', 'coopBuilt', 'coopPouches', 'coopScale', 'coopAway', 'coopJobs', 'coopBands', 'coopWanted', 'coopCaught']);
 // Gone after a rewind: whose game each event plays on (the events are still to come).
 const DROP = new Set(['coopEvents']);
 
@@ -382,7 +382,6 @@ export class CoopVote {
     const C = this.C, S = this.S, W = C.world;
     W.members = W.members.filter((m) => m.key !== key);
     if (S.coopBuilt) delete S.coopBuilt[key];
-    if (S.coopRanks) delete S.coopRanks[key];
     const P = C.connOf(key);
     if (P) {
       C.send(key, { k: 'w.out', why: `The members of ${W.name} voted to remove you from it. Your character is saved on this device; you can only come back in if the host lets you.` });

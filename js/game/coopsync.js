@@ -2,9 +2,10 @@
 //
 // Every player's game holds a whole save (S), as in solo. Part of it is the world, shared by everyone in it: the
 // people of the New World (where they are, who is alive, who joined whom), the story's flags and outcomes, the blocks
-// changed, the chests, the notice board, the markets, the teams. The rest is each player's own: their character,
-// their party and followers, their pack and coin, their quests and journal, what they own, and how each person of
-// the world regards *them* (a villager can like one player and fear another).
+// changed, the chests, the markets, the teams. The rest is each player's own: their character, their party and
+// followers, their pack and coin, their quests and journal, the guild's request board (each player's game puts up a
+// board of its own for its own plate: Game.ownBoard), what they own, and how each person of the world regards *them*
+// (a villager can like one player and fear another).
 //
 // The shared part is compared, piece by piece, with how it was last time it was sent; only the pieces that changed
 // travel. The host's copy decides: the host sends what changed in its world to everyone, a guest sends what its
@@ -15,7 +16,7 @@
 // flag, one chest, one team), 2 field by field (one person's place, another's life).
 export const SHARED = {
   npcs: 2, flags: 1, chests: 1, teams: 1, nations: 1, markets: 1, relations: 1, arcsDone: 1, outcomes: 1, cleared: 1,
-  locKilled: 1, canonGot: 1, sealedDone: 1, shopStock: 1, cine: 1, rumors: 0, chronicle: 0, board: 0, clem: 0,
+  locKilled: 1, canonGot: 1, sealedDone: 1, shopStock: 1, cine: 1, rumors: 0, chronicle: 0, clem: 0,
   // what each player owns and has built, as world flags (shops, guild houses, lairs): everyone's world shows them
   coopBuilt: 1,
   // the pouches of coin dropped where players fell (game/coopdeath.js)
@@ -32,8 +33,6 @@ export const SHARED = {
   // players on the wanted posters, and who has been brought in (game/coopwanted.js)
   coopWanted: 1,
   coopCaught: 1,
-  // each member's guild plate, so that the board is put up for every plate in the world (sim/quests.js boardRanks)
-  coopRanks: 1,
 };
 // How one person of the world regards one player: kept by each player for themself.
 export const NPC_OWN = new Set(['aff', 'trust', 'fear', 'met', 'mem', 'haggled', 'discount', 'argued', 'toldRumors', 'sparred', 'chatDay', 'chat', 'gossip', 'views', 'plateShown', 'talk', 'robbed']);

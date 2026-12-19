@@ -1432,12 +1432,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       lowest first, each saying how many requests it holds and whether they are yours to take (your rank, one below
       or above you, below you, or above you and not yours yet). Your own rank's section is open; the rest open with a
       tap, and stay as you leave them. The wanted posters are sorted the same way.
-    - **In a co-op world the board is put up for every member's plate** (sim/quests.js boardRanks, fillForRanks,
-      topUpBoard). The host's game keeps the board, at the host's plate, as in solo; each member's game writes its
-      plate into the world (coopRanks), and every other plate gets the same share beside the host's: seven requests
-      and three posters at that rank or one either side of it. A member who joins, or rises a rank, finds their share
-      up within the hour instead of at the next dawn. Before this, an Iron plate in a Mithril's world found almost
-      nothing it could take (tests/coop_board.test.mjs).
+    - **In a co-op world every player has a board of their own** (game/game.js ownBoard). The board is not part of
+      the shared world: each player's game puts up its own every morning at six, made for that player's own plate,
+      the same way a solo game's is. An Iron plate in a world with a Mithril gets Iron work, and a request one
+      player takes is gone from their board only, so nobody can take the day's work away from the others. The
+      adventurer teams take work off a board only in the host's game, which keeps the teams; the jobs a team pins up
+      for anyone to share go on the host's board. The first time a player opens the board after this change, the
+      old shared board left in their save comes down and their own goes up (tests/coop_board.test.mjs).
     - **54 contracts and 21 wanted posters**, from Copper to the sealed tiers, on top of the 20 older bounties and
       clearings. Copper has
       goblin scouts, a wolf den, mushrooms, timber and medicine for Hollin. Iron has a bandit camp, the risen dead of
@@ -2202,11 +2203,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     and can host their last co-op save. Everyone must reload for protocol 10. Hosting a solo copy of a persistent world creates a separate world.
     Your name is your
     account's if you are signed in, otherwise one you choose.
-  - **One world.** The host's game runs the world: its clock, the story, the teams, markets, nations, the boards. What
+  - **One world.** The host's game runs the world: its clock, the story, the teams, markets, nations. What
     happens to the world reaches everyone within a second: who is alive and where, the world's flags and story
     outcomes, chests, cleared places, the blocks anyone digs or builds, trees felled and growing back, the shops,
-    houses and lairs players own. How each person regards you, your quests, your bag and money, and your party stay
-    your own.
+    houses and lairs players own. How each person regards you, your quests and the guild's request board, your bag
+    and money, and your party stay your own.
   - **Seeing each other.** Everyone walks, rides and leads their followers in everyone else's world, with a name over
     their head. Chat with Y, or in the co-op panel (click the bar, or System > co-op), which also shows who is here
     and the world's members.

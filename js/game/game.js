@@ -1262,6 +1262,7 @@ export class Game {
     if (S.coop) this.coop?.vote?.snapshot(); // the world as it is at dawn, kept for a rewind (game/coopvote.js)
     if (S.coop) this.coop?.away?.hourly(); // the members who are offline: what their characters do this hour (game/coopaway.js)
     if (S.coop) this.coop?.hire?.hourly(); // commissions between players: days paid, contracts run out (game/coophire.js)
+    if (S.coop) this.ownBoard(); // the guild's board as it stands for you this morning
     if (this.runsWorld()) this.worldHourly(hour);
     else if (S.companions.frieren && S.npcs.frieren?.inParty) travelHour(this,hour);
     const rc=S.companions.rimuru;
@@ -1283,6 +1284,19 @@ export class Game {
       if (m.job === 'fighter') { if (S.party.length < this.maxParty()) { S.party.push(id); this.entities.syncCompanions?.(); } else m.job = null; }
     }
   }
+  // In a co-op world the guild's request board is each player's own (not shared: game/coopsync.js): every morning at
+  // six it is put up afresh for their own plate, so an Iron plate in a world with a Mithril still finds Iron work, and
+  // what one player takes is gone from their board only. The adventurer teams take work off it only in the game that
+  // keeps the world's teams (the host's).
+  ownBoard() {
+    const S = this.S, day = Math.floor((S.t - 6 * HOUR) / DAY);
+    if (!S.coop || (S.boardOwn && S.boardDay === day)) return false;
+    if (!S.boardOwn || !Array.isArray(S.board)) { S.board = []; S.boardOwn = 1; } // the board shared before, put up for the host's plate, comes down
+    delete S.coopRanks; delete S.boardFor;
+    Q.refreshBoard(S, S.t, day * 31 + 7 + (hashStr(this.coop?.meKey || S.player?.name || '') % 100003), { teams: this.runsWorld() });
+    S.boardDay = day;
+    return true;
+  }
   // What the hour brings to the world (rival teams, the board, the story's people), run once for everyone in it.
   worldHourly(hour) {
     rimuruHour(this,hour);
@@ -1298,14 +1312,14 @@ export class Game {
     // the other teams come back from their jobs
     for (const tm of Object.values(S.teams)) if (!tm.rival && tm.status === 'quest' && tm.until && S.t >= tm.until) { tm.status = 'town'; tm.until = 0; }
     if (hour === 6) {
-      Q.refreshBoard(S, S.t, dayOf(S.t) * 31 + 7);
+      if (!S.coop) Q.refreshBoard(S, S.t, dayOf(S.t) * 31 + 7); // (in a co-op world each player puts up their own: ownBoard)
       // the teams you know: one may ask you along on a job, or pin one to the board for anyone to share (sim/teamup.js)
       for (const a of TU.daily(S, S.t, dayOf(S.t) * 53 + 11)) {
         const tm = S.teams[a.team], who = S.npcs[TU.TEAMUP[a.team].voice];
         if (a.kind === 'ask') this.journal(a.team === 'bluerose' ? `Word from the capital: ${who?.name || tm.name} of ${tm.name} would like another blade on a job. Find them at their inn in the next few days if you want in.` : `${who?.name || tm.name} of ${tm.name} is looking for you: they have a job and want another blade on it. Find them in the next few days if you want in.`, true);
         else if (a.kind === 'post') this.journal(`${tm.name} have pinned a job to the guild's board for anyone who wants to share it: ${a.q.title.replace(/^[^:]*: /, '')}.`);
       }
-    } else if (S.coopRanks) Q.topUpBoard(S, S.t, dayOf(S.t) * 31 + hour * 13 + 5); // (a co-op member's plate new since dawn: sim/quests.js)
+    }
     this.settleCanon();
   }
   daily(day) {

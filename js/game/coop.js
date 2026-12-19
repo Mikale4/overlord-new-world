@@ -597,8 +597,6 @@ export class Coop {
     for (const [k, v] of Object.entries({ ...S.flags, ...ownedFlags(S) })) if (v && CS.BUILT_FLAG.test(k)) mine[k] = v;
     if (S.house) mine['house.' + S.house] = 1; // the house you bought: nobody else can buy it (Game.premisesOwner)
     (S.coopBuilt ||= {})[this.meKey] = mine;
-    // your guild plate, so that the board is put up for it as well as the host's (sim/quests.js boardRanks)
-    if ((S.coopRanks ||= {})[this.meKey] !== (S.rank || 'none')) S.coopRanks[this.meKey] = S.rank || 'none';
     this.frieren.snapshot(S); this.rimuru?.snapshot(S);
     const cur = CS.index(S, this.edits()), d = CS.diff(this.base, cur);
     this.base = cur;

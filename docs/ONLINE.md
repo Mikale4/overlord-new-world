@@ -17,20 +17,22 @@ was dropped for this.)
   the game (`vendor/peerjs`, `vendor/mqtt`).
 - **The host's browser runs the world.** Any saved member can host it, and up to 9 others join with its
   5-character code. The host's game runs the world's clock and everything the world does on its own: the director
-  and its story events, rival guilds and adventurer teams, markets, nations, the boards, the world's hourly and
-  daily changes. Each player's own character, party, bag, money, quests and relationships are worked out in their
-  own browser, exactly as in solo.
+  and its story events, rival guilds and adventurer teams, markets, nations, the world's hourly and daily
+  changes. Each player's own character, party, bag, money, quests, request board and relationships are worked out
+  in their own browser, exactly as in solo.
 - **What is shared** (`js/game/coopsync.js`) is the world, kept apart from each player's own things:
   - the people of the world: where they are, alive or dead, their work (how each one regards *you* stays yours);
   - the world's flags (your own ones stay yours: who you have met, your shops, your sparring wins);
-  - chests, teams, nations, markets, relations, story outcomes, cleared places and their kills, the boards, shop
-    stock, rumours and the chronicle;
-  - each member's guild plate (`coopRanks`), so that the host's game puts the guild's board up for every plate in
-    the world, not only its own (sim/quests.js boardRanks);
+  - chests, teams, nations, markets, relations, story outcomes, cleared places and their kills, shop stock,
+    rumours and the chronicle;
   - the blocks changed in the borderlands, and the trees growing back.
 
   Changes go out as small differences once a second, both ways; the host passes on what a guest changed. What
   players own and have built (shops, guild houses, lairs) shows in everyone's world.
+- **The guild's request board is each player's own** (Game.ownBoard), not shared: every player's game puts up a
+  board every morning at six for that player's own plate, so a low plate in a world with a high one still finds
+  work, and what one player takes is gone from their board only. Only the host's game lets the adventurer teams
+  take work off a board, since it keeps the teams.
 - **Everyone sees everyone**, ten times a second: walking, riding (on their own horse, which the others also see
   tied up where its rider left it), with their followers, a name over each head.
   Chat with Y, or in the co-op panel.

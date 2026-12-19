@@ -3048,6 +3048,7 @@ export class UI {
   // ------------------------------------------------------------------ board, shop, chest, craft, rest
   openBoard() {
     const g = this.g, S = g.S, plv = g.partyLevel();
+    if (S.coop) g.ownBoard?.(); // (a shared world: your own board, put up this morning for your plate)
     // a request's card: its plate (or seal), the pay (at your level now, for one that scales), where it sends you and
     // in how many stages, who posted it, and why you may not take it if you may not
     const card = (q, i) => {
@@ -3085,7 +3086,7 @@ export class UI {
     const yours = S.board.filter((q) => KT.canTake(S, q).ok).length;
     const m = this.open('wide', `<h2>Request board <small>Adventurers' Guild, E-Rantel</small></h2>
       ${S.rank === 'none' ? '<p class="warn">You must register with the guild (speak to the receptionist) before taking requests.</p>' : `<p>Your rank: <b>${esc(Q.rankName(S.rank))}</b>. You may take requests up to one rank above yours, at your own risk.${S.rank === 'adamantite' ? ' Sealed requests, above Adamantite, are yours to take as the guild opens each tier to you.' : ''} Your party's level: ${Math.round(plv)}. <b>${yours}</b> on the board ${yours === 1 ? 'is' : 'are'} yours to take.</p>`}
-      ${S.coop ? '<p class="muted"><small>In a shared world the guild pins up work for every member\'s plate, each under its rank. A member who joins or rises a rank finds their share up within the hour.</small></p>' : ''}
+      ${S.coop ? '<p class="muted"><small>In a shared world this board is yours: the guild puts it up each morning at six for your own plate, and what you take is gone from your board only. The other members have boards of their own.</small></p>' : ''}
       ${reqs.length ? sections(reqs, 'r') : '<p class="muted">The board is bare. New requests are posted each morning.</p>'}
       ${wanted.length ? `<h3>Wanted</h3>${sections(wanted, 'w')}` : ''}
       ${this.wantedBoardHTML?.() || ''}

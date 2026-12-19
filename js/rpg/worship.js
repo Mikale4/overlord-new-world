@@ -25,6 +25,9 @@ const BROKEN_BY = { stun: 'stunned', sleep: 'put to sleep', frozen: 'frozen', ch
 const DARK = (t) => t.tags.includes('undead') || t.tags.includes('demon');
 
 export const Worship = {
+  // the light a Spiritualist's own prayers burn with: holy, or a Fallen Angel's fallen light (data/spiritualist.js
+  // FALLEN_PRAYERS: arcane, which nobody resists or is healed by)
+  lightOf(u) { return u?.race === 'fallen_angel' && u.kind === 'char' ? 'arcane' : 'holy'; },
   // ------------------------------------------------------------------ the rules
   // What a prayer or chant costs u gathered n turns (Devotion's Echo takes a share off the next one after one lands).
   worshipCost(u, id, n) {
@@ -130,10 +133,10 @@ export const Worship = {
     if (w.kind === 'prayer') {
       if (wor.patient && w.paid && u.mp < u.maxMp) u.mp = Math.min(u.maxMp, u.mp + Math.max(1, Math.round(w.paid * wor.patient)));
       if (wor.hallowGround) {
-        const dmg = { kind: 'spell', school: 'worship', base: 3, power: wor.hallowGround, stat: 'matk', dtype: 'holy', sure: true };
+        const dmg = { kind: 'spell', school: 'worship', base: 3, power: wor.hallowGround, stat: 'matk', dtype: this.lightOf(u), sure: true };
         for (const f of this.units.filter((v) => v.alive && this.hostile(u, v) && cheb(v.x, v.z, u.x, u.z) <= 1)) {
           if (!u.alive || this.state !== 'active') break;
-          this.emit({ type: 'text', text: `The ground round ${u.name}'s knees burns ${f.name}. (Hallowed Ground)` });
+          this.emit({ type: 'text', text: `The ground round ${u.name}'s knees burns ${f.name}. (${this.lightOf(u) === 'holy' ? 'Hallowed Ground' : 'Ashen Ground'})` });
           this.strike(u, f, dmg, 'sp_hallowed_ground', { physical: false });
         }
       }
@@ -151,7 +154,7 @@ export const Worship = {
   choirTick(u) {
     const st = this.stat(u, 'choir');
     if (!st || !u.alive) return;
-    const dmg = { kind: 'spell', school: 'worship', base: st.value || 0, power: 0, stat: 'matk', dtype: 'holy', sure: true };
+    const dmg = { kind: 'spell', school: 'worship', base: st.value || 0, power: 0, stat: 'matk', dtype: this.lightOf(u), sure: true };
     for (const f of this.units.filter((v) => v.alive && this.hostile(u, v) && cheb(v.x, v.z, u.x, u.z) <= (st.r || 4))) {
       if (!u.alive || this.state !== 'active') break;
       this.strike(u, f, dmg, 'sp_choir', { physical: false });

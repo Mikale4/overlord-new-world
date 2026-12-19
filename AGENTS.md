@@ -124,6 +124,20 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The Fallen Angel race; Angel and Fallen Angel Spiritualists** (owner's, this game's own; README "The Fallen
+  Angel"). data/races.js fallen_angel (shunned), five racial classes in data/classes.js (fallen_angel,
+  fallen_archangel, lord_of_the_fall, knight_of_ruin, apostate), their rolls (data/roll_racial.js, roll_kin.js kin
+  'fallen', callings.js forms), ENERGY.fallen in data/raceclass.js (holy spells turn dark; unfitFor bars holy skills).
+  Unique passive Wings of Ruin (data/unique.js fallenHost; combat.js fallenHostArrives, called from racial.js
+  uqOpening; racial.js uqRuinOf/uqRuin for the lash). combat.js fallSummon makes Summon Angel's angels fallen.
+  Spiritualist req opens to angel/fallen_angel with their own racial classes (classes.js req pure.own;
+  character.js checkReq/classStatus); data/spiritualist.js FALLEN_PRAYERS (18 arcane versions, harm every foe;
+  worship.js lightOf). Fallen Angel Bard: passive fallen_muse (abilities.js; combat.js fallenMuse/FALLEN_MUSE ×1.25
+  chance, ×0.75 resist on charm vs angel/human) and character.js bardFree (no gear rule; kits.js too). Holy Water
+  only: adds 'fallen'. The Fall: character.js canFall/fall/FALL_OF at karma ≤ −150; game.js fallCheck (hourly),
+  offerFall, doFall; ui.js sheet button. Looks: models.js RACE_LOOK (halo 'cracked'), folk.js wings tip/halo,
+  looks.js FALLEN_WINGS/FALLEN_TIPS/wingTips. tests/fallen_angel*.test.mjs. **Open:** the owner wants the look to
+  follow Tactics Ogre: The Knight of Lodis's fallen angels; not matched yet (waiting on a picture or description).
 - **Released story recruits vanished from the world** (owner: "They shouldn't disappear from the world... They
   become roaming characters like freiren and rimuru"). New sim/roamers.js: takeToRoad turns a story recruit let go
   (Game.releaseMade, Game.lairGone when not dead) into a road traveller (n.traveler = their build, n.roamer,

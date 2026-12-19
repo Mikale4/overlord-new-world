@@ -32,6 +32,7 @@ export const UNIQUE = {
   werewolf: A('Moon-Change', 'Once a battle (and on its own when a fight starts at night): become the wolf for 3 turns: +35% damage, +2 movement, but no spells and no items. It costs no action.', { kind: 'buff', target: 'self', uses: 1, quick: true, uqAct: 'moon' }),
   demon: P('Soul Harvest', 'Every death within 3 cells of you feeds you its soul: you recover 8% of your maximum HP and MP.'),
   angel: P('Sheltering Wings', 'Once a round, when a foe aims a blow or spell at one target, an adjacent ally more hurt than you, you take it in their place, your wings taking a quarter of it.'),
+  fallen_angel: P('Wings of Ruin', 'Two gifts of the fall. Every battle opens with Lesser Fallen Angels at your side: one, and one more for each of your five Fallen Angel racial classes (Fallen Angel, Fallen Archangel, Lord of the Fall, Knight of Ruin, Apostate) you have taken to its full 5 levels, up to six; and every class taken to the full makes all of them stronger (the sheet shows how many and how strong). And once a round, when a foe hits an ally standing beside you, your black wings lash back: the attacker takes a quarter of that hit as negative damage (the undead drink negative energy, so an undead attacker is spared it).'),
   insectoid: P('Molt', 'Once a battle, when a blow leaves you below 30% HP, you shed your shell: every ailment comes off, you heal 25% of your maximum HP, and your Defence is 40% lower for 2 turns while the new chitin hardens.'),
   doppelganger: A('Copycat', 'Touch an adjacent unit and become it, a little: for 3 turns you have its unique race passive and its strongest skill, at 80% power.', { kind: 'buff', target: 'any', range: 1, cd: 5, uqAct: 'copy' }),
   automaton: A('Overclocked Core', 'Once a battle: run past every limit. You take a second turn straight after this one, then shut down and lose the turn after. It costs no action.', { kind: 'buff', target: 'self', uses: 1, quick: true, uqAct: 'overclock' }),
@@ -50,6 +51,17 @@ export const UNIQUE = {
   // ---- dragons
   frost_dragon: P('Dragon\'s Hoard', 'A dragon grows with its hoard: your HP, damage, every kind of magic power and Presence rise with the gold your party holds, +5% at 50 gold, +10% at 150, up to +25% at 1,550 gold (Defence and Magic Defence too).'),
 };
+// The Fallen Host (Wings of Ruin, fallen angel; this game's own): how many Lesser Fallen Angels open each battle at c's
+// side and how strong they are. full: its racial classes taken to 5; each adds one more and raises them all: their level
+// is half of c's, and 5% more of it for each, and every one of their HP, damage, magic and defences is 10% higher for each.
+// Each class taken to the full teaches them more: Wings of Night from two, Grasp of Ruin from four.
+export const FALLEN_LINE = ['fallen_angel', 'fallen_archangel', 'lord_of_the_fall', 'knight_of_ruin', 'apostate'];
+export function fallenHost(c) {
+  const full = FALLEN_LINE.filter((k) => (c?.classes?.[k] || 0) >= 5).length;
+  const L = Object.values(c?.classes || {}).reduce((s, v) => s + (v || 0), 0) || 1;
+  return { full, n: 1 + full, lvl: Math.max(1, Math.round(L * (0.5 + 0.05 * full))), mul: 1 + 0.1 * full,
+    abilities: ['attack', 'ruin_bolt', ...(full >= 2 ? ['black_wings'] : []), ...(full >= 4 ? ['grasp_of_ruin'] : [])] };
+}
 export const uqId = (race) => (UNIQUE[race] ? 'uq_' + race : null);
 export const UNIQUE_ABILITIES = Object.fromEntries(Object.entries(UNIQUE).map(([r, a]) => ['uq_' + r, { ...a, race: r }]));
 

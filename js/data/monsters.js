@@ -141,6 +141,9 @@ export const MONSTERS = {
 
   // --- Summons ---
   ancestor_spirit: { name: 'Ancestor Spirit', lvl: 6, model: 'elder_lich', look: { armorCol: 0x8ab8c8 }, tags: ['spirit', 'summon'], hp: 0.7, atk: 0.8, def: 0.5, eva: 18, mag: 0.9, move: 5, abilities: ['attack', 'spirit_bolt'], loot: [], coin: [0, 0], dtype: 'cold', resist: { negative: 0.5, poison: 0 }, immune: ['fear', 'sleep', 'charm', 'poison', 'bleed'], flying: true },
+  // a Fallen Angel's own (data/unique.js fallenHost; this game's own): at its side from the start of every battle
+  lesser_fallen_angel: { name: 'Lesser Fallen Angel', lvl: 5, model: 'angel', look: { race: 'fallen_angel', armor: 'chain', armorCol: 0x2a2a30, helm: 'none', weapon: 'sword', metal: 'iron' }, tags: ['fallen', 'summon'], hp: 0.8, atk: 0.95, def: 0.85, mag: 0.9, move: 5, abilities: ['attack', 'ruin_bolt'], loot: [], coin: [0, 0], dtype: 'slash', resist: { negative: 0.5, holy: 1.25 }, immune: ['fear', 'charm'], flying: true,
+    desc: 'A small angel of the fall, black-winged and dim-haloed, that follows a fallen angel into every fight.' },
   archangel_flame: { name: 'Archangel Flame', lvl: 12, model: 'angel', tags: ['angel', 'summon'], hp: 0.8, atk: 1.0, def: 0.9, move: 5, abilities: ['attack', 'holy_light'], loot: [], coin: [0, 0], dtype: 'fire', resist: { holy: 0.5, fire: 0.5, negative: 1.5 }, immune: ['fear', 'sleep', 'charm'], flying: true },
   // called up by the story's equipment (data/canon_gear.js): the Magic Sealing Crystal and the Staff of Ainz Ooal Gown
   dominion_authority: { name: 'Dominion Authority', lvl: 40, model: 'angel', look: { scale: 1.7 }, tags: ['angel', 'summon'], hp: 1.4, atk: 1.15, def: 1.2, mag: 1.3, move: 5, abilities: ['attack', 'holy_light', 'holy_smite'], loot: [], coin: [0, 0], dtype: 'holy', resist: { holy: 0.25, fire: 0.5, negative: 1.5 }, immune: ['fear', 'sleep', 'charm'], flying: true,

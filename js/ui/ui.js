@@ -1112,6 +1112,13 @@ export class UI {
       body.appendChild(cx);
       this.bind(cx, '[data-rebirth]', () => this.confirmRebirth(c));
     }
+    // The Fall (rpg/character.js fall): an angel whose karma has sunk to −150 may fall, whenever it chooses
+    if (c === g.S.player && CH.canFall(c)) {
+      const cx = el('div', 'row');
+      cx.innerHTML = `<button class="btn" data-fall>Fall from heaven</button><small class="muted">Your karma is ${c.karma}: heaven no longer holds you.</small>`;
+      body.appendChild(cx);
+      this.bind(cx, '[data-fall]', () => g.offerFall(true));
+    }
     // A Bard's skills the dice picked (before Bards chose, or made at a higher level): choose each, once
     const unch = CH.unrolledSlots(c).length ? [] : CH.unchosenSlots(c);
     if (unch.length) {

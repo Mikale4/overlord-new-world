@@ -11,6 +11,8 @@
 //     the family. Advanced classes share their family's feature.
 // Pure data: abilities.js turns RACE_CLASS into passive abilities, character.js grants them.
 
+import { FALLEN_PRAYERS } from './spiritualist.js';
+
 export const FAMILY = {
   fighter: 'martial', warrior: 'martial', knight: 'martial', dark_knight: 'martial', berserker: 'martial', swordmaster: 'martial', sword_saint: 'martial', samurai: 'martial',
   ranger: 'hunter', gunner: 'hunter',
@@ -32,7 +34,7 @@ export const FAMILY = {
 export const FAMILY_NAME = { martial: 'Warriors', hunter: 'Rangers', shadow: 'Rogues', divine: 'Priests', arcane: 'Arcane casters', nature: 'Druids', monk: 'Monks' };
 
 // Which spells change for each kind of energy.
-export const RACE_ENERGY = { vampire: 'death', skeleton: 'death', zombie: 'death', dullahan: 'death', death_knight: 'death', ghost: 'death', demon: 'infernal' };
+export const RACE_ENERGY = { vampire: 'death', skeleton: 'death', zombie: 'death', dullahan: 'death', death_knight: 'death', ghost: 'death', demon: 'infernal', fallen_angel: 'fallen' };
 export const ENERGY = {
   death: {
     name: 'Negative energy',
@@ -49,6 +51,14 @@ export const ENERGY = {
     name: 'Infernal power',
     text: 'Holy power burns you, so the pit answers your prayers instead: hellfire where others call down holy light, and defiled ground that mends your kind.',
     swap: { holy_smite: 'hellfire_smite', consecrate: 'desecrate', turn_undead: 'hellfire_burst', summon_angel: 'summon_hellfire', smite_evil: 'infernal_smite' },
+  },
+  // a Fallen Angel's (this game's own; data/races.js fallen_angel): heaven's light left it, but life did not, so its
+  // healing still mends the living; what was holy turns dark (Turn Undead becomes Rebuke Life), and a Spiritualist's prayers burn with fallen light
+  // (data/spiritualist.js FALLEN_PRAYERS). The angels it calls come black-winged (rpg/combat.js fallenSummon).
+  fallen: {
+    name: 'Fallen light',
+    text: 'Heaven no longer answers you, but life still does: your healing mends the living as an angel\'s does, while what was holy in your spells turns dark (Unholy Smite, Desecrate, Grave Smite) and a Spiritualist\'s prayers burn with fallen light, which nobody resists. The angels you summon come black-winged.',
+    swap: { holy_smite: 'unholy_smite', consecrate: 'desecrate', smite_evil: 'grave_smite', turn_undead: 'rebuke_life', ...Object.fromEntries(Object.keys(FALLEN_PRAYERS).map((f) => [FALLEN_PRAYERS[f].fallenOf, f])) },
   },
 };
 
@@ -162,6 +172,16 @@ export const RACE_CLASS = {
     arcane: { name: 'Starlight', flavour: 'Your arcane spells shine with a little of heaven.', mods: { mdef: 3, matkPct: 0.05 } },
     nature: { name: 'Dawn Druid', flavour: 'You tend what grows in the light.', mods: { healPct: 0.1, natkPct: 0.05 } },
     monk: { name: 'Wingbeat', flavour: 'Wings for balance and a buffet of air.', mods: { eva: 4, crit: 2 } },
+  },
+  // this game's own race (data/races.js fallen_angel)
+  fallen_angel: {
+    martial: { name: 'Ruin-Edged', flavour: 'Your blade carries what heaven took back from you: weapon hits on angels strike harder.', mods: { bane: { angel: 0.15 }, mdef: 2 } },
+    hunter: { name: 'Plummeting Shot', flavour: 'You shoot as you fell: from above, and without mercy.', mods: { when: 'ranged', crit: 4, acc: 3 } },
+    shadow: { name: 'Shadow of the Fall', flavour: 'Black wings fold into any shadow, and a fallen voice carries.', mods: { eva: 4, crit: 3, presPct: 0.05 } },
+    divine: { name: 'Fallen Grace', flavour: 'Your prayers reach nobody, and still they mend; what you strike with is dark.', mods: { healPct: 0.15, dmgType: { negative: 0.1 } } },
+    arcane: { name: 'Black Halo', flavour: 'The cracked ring over your head still hums with power.', mods: { matkPct: 0.08, mdef: 2 } },
+    nature: { name: 'Ash and Thorn', flavour: 'What grows where you landed grows dark and hardy.', mods: { natkPct: 0.07, healPct: 0.05 } },
+    monk: { name: 'Falling Strike', flavour: 'Every blow lands like the fall did: all at once.', mods: { eva: 3, crit: 3 } },
   },
   insectoid: {
     martial: { name: 'Four-Armed Fighter', flavour: 'Like Cocytus: four arms to strike back and to swat arrows out of the air.', mods: { counter: 0.15, acc: 3, traits: ['deflect'] } },

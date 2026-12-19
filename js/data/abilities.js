@@ -12,7 +12,7 @@ import { CANON_SPELLS, CANON_MARTIAL } from './canon_magic.js';
 import { ROLL_SKILLS, ROLL_SWAPS } from './roll_skills.js';
 import { KIN_SKILLS } from './roll_kin.js';
 import { RACIAL_SKILLS } from './roll_racial.js';
-import { SPIRIT_SKILLS, CHARGE, chargeCost } from './spiritualist.js';
+import { SPIRIT_SKILLS, FALLEN_PRAYERS, CHARGE, chargeCost } from './spiritualist.js';
 import { UNIQUE_ABILITIES, UQ_STATUS_NAMES, UQ_STATUS_HELP } from './unique.js';
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
@@ -107,6 +107,8 @@ export const ABILITIES = {
   quicksilver_tonic: { name: 'Quicksilver Tonic', kind: 'buff', school: 'alchemy', flask: true, sp: 6, cd: 3, range: 4, target: 'ally', status: [['haste', 1, 2]], desc: 'Toss a vial of quickening tonic to an ally within 4 cells (or drink it): they are Hasted for 2 turns (their turns come 50% sooner, 1 more move).' },
   alkahest: { name: 'Alkahest', kind: 'spell', school: 'alchemy', flask: true, sp: 12, cd: 3, range: 5, aoe: 1, power: 1.3, base: 16, stat: 'matk', dtype: 'acid', target: 'cell', status: [['def_down', 0.8, 3, 0.35]], desc: 'The universal solvent, in a sealed crystal flask: everyone in a 3×3 area within 5 cells, allies included, takes 16 + 130% of your Spell power, with an 80% chance to lose 35% of their defence for 3 turns.' },
   // ---- Bard: songs and cutting words, from Presence (Charisma). Songs are MP, like spells.
+  // a Fallen Angel Bard's own (this game's own; rpg/character.js knownAbilities gives it, rpg/combat.js fallenMuse works it)
+  fallen_muse: { name: 'Song of the Fall', kind: 'passive', school: 'song', mods: {}, desc: 'Fallen Angel Bard only. You fell, and you know what tempts the ones who never did: your charms on angels and humans have their chance raised by a quarter (×1.25), and the target resists with only three quarters of its Magic Defence. A Bard\'s 95% ceiling still holds.' },
   bardic_lore: { name: 'Bardic Lore', kind: 'passive', school: 'song', mods: { presPct: 0.15, mdef: 2, eva: 3 }, desc: 'Presence (what your songs, taunts and charms work with) +15%, +2 Magic Defence and +3 evasion: a bard has heard every story and knows when to duck.' },
   vicious_mockery: { name: 'Vicious Mockery', kind: 'spell', school: 'song', cd: 1, range: 6, base: 5, power: 0.6, stat: 'matk', dtype: 'sonic', target: 'enemy', status: [['atk_down', 0.6, 2, 0.2]], desc: 'A verse so cutting it hurts: one enemy within 6 cells takes 5 + 60% of your Presence in sonic damage, with a 60% chance to lose heart (Attack down: 20% less damage) for 2 turns.' },
   ballad_of_valor: { name: 'Ballad of Valour', kind: 'buff', school: 'song', cd: 3, target: 'self', aoe: 3, allies: true, selfStatus: [['atk_up', 1, 3, 0.15], ['acc_up', 1, 3, 8]], desc: 'You and every ally within 3 cells deal 15% more damage and have +8 accuracy for 3 turns.' },
@@ -409,6 +411,7 @@ for (const [id, a] of Object.entries({ ...ROLL_SKILLS, ...KIN_SKILLS, ...RACIAL_
 Object.assign(ABILITIES, UNIQUE_ABILITIES);
 // The Spiritualist's prayers, chants and passives (data/spiritualist.js; this game's own)
 for (const [id, a] of Object.entries(SPIRIT_SKILLS)) ABILITIES[id] = a;
+for (const [id, a] of Object.entries(FALLEN_PRAYERS)) ABILITIES[id] = a; // a Fallen Angel's forms of them
 for (const [k, swaps] of Object.entries(ROLL_SWAPS)) Object.assign(ENERGY[k].swap, swaps);
 
 // A spell (anything Silence stops and metamagic shapes): a tiered spell, a 'spell' kind, or magic paid for in MP alone.

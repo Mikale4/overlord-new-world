@@ -77,6 +77,8 @@ export const RACE_LOOK = {
   zombie: { skins: [0x7a8a6a, 0x8a8a70], hairs: [0x3a3020], zombie: true, eyes: 0xc8c860 },
   demon: { skins: [0xa83a3a, 0x7a2a4a, 0x4a2a5a], hairs: [0x1a1010], horns: true, tail: true, eyes: 0xffd040 },
   angel: { skins: [0xf6e6d6], hairs: [0xf0e0a0, 0xffffff], wings: 0xf4f4ff, halo: true, eyes: 0x60a0ff },
+  // this game's own (data/races.js fallen_angel): ashen skin, black wings, a halo cracked and dim
+  fallen_angel: { skins: [0xe4dcd8, 0xc8c0bc], hairs: [0x1a1a1e, 0xe8e6ea, 0xc8ccd4], wings: 0x1e1c22, halo: 'cracked', eyes: 0xc8203a },
   insectoid: { skins: [0x3a5a7a, 0x5a6a3a, 0x7a3a3a], noHair: true, insect: true, eyes: 0x30ff90 },
   doppelganger: { skins: [0xc8c0b8], noHair: true, blank: true, eyes: 0x101010 },
   automaton: { skins: [0x9aa0a8, 0xb89a6a], noHair: true, construct: true, eyes: 0x40e0ff },
@@ -152,7 +154,7 @@ export function randomLook(seed, race = 'human', o = {}) {
 }
 export const LOOK_EXTRAS = ['back', 'eyes', 'eye2', 'freckles', 'scar', 'paint', 'earring', 'height', 'build', 'wings', 'noHalo', 'horns', 'tailCol', 'ears', 'feature',
   'head', 'wingPairs', 'tusks', 'crest', 'antennae', 'core', 'wear', 'stitches', 'fangs', 'ring', 'feelers', 'joints', 'face', 'headShape', 'shadowFace', 'lines', 'baby', 'teen',
-  'nose', 'warts', 'beast', 'tuft', 'pattern', 'rime', 'ore', 'faceMask', 'wisp', 'veins', 'mane', 'tailShape'];
+  'nose', 'warts', 'beast', 'tuft', 'pattern', 'rime', 'ore', 'faceMask', 'wisp', 'veins', 'mane', 'tailShape', 'wingTips'];
 // the race features townsfolk are sometimes drawn with (looks.js offers them all at creation)
 const VARIETY = { lizardman: ['crest', ['frill', 'spines', 'none']], goblin: ['ears', ['torn', 'low']], orc: ['tusks', ['long', 'broken']], ogre: ['tusks', ['long', 'broken']],
   insectoid: ['antennae', ['short', 'plumed']], demon: ['horns', ['ram', 'straight', 'small']], elf: ['ears', ['swept', 'low']], dark_elf: ['ears', ['swept', 'low']],

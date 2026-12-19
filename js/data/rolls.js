@@ -26,7 +26,7 @@ export const KIN_OF = {
   vampire: 'undead', skeleton: 'undead', zombie: 'undead', dullahan: 'undead', death_knight: 'undead',
   ghost: 'ghost',
   demon: 'fiend', succubus: 'fiend',
-  angel: 'celestial',
+  angel: 'celestial', fallen_angel: 'fallen',
   frost_dragon: 'beast', magical_beast: 'beast',
   automaton: 'strange', slime: 'strange', doppelganger: 'strange', brain_eater: 'strange',
 };
@@ -39,6 +39,7 @@ export const KINS = {
   ghost: { name: 'Ghosts', text: 'A sword in a hand that is not there passes through guard and armour; a ghost\'s every class goes through things.' },
   fiend: { name: 'Fiends', text: 'Demons and devils learn the classes from the pit: fire, contracts and temptation.' },
   celestial: { name: 'Angels', text: 'Angels learn the classes as the heavenly host fights: light, wings and order.' },
+  fallen: { name: 'The Fallen', text: 'Fallen angels learn the classes as the host fights, turned: ruin where there was light, black wings, and no order but their own. (This game\'s own.)' },
   beast: { name: 'Beasts', text: 'Four legs and no hands: claws, jaws, tail, wings and bulk instead of anything held. Some classes are closed to a beast altogether.' },
   strange: { name: 'The strange', text: 'Made things, oozes, mimics and mind-eaters each bend a class their own way.' },
 };
@@ -307,6 +308,10 @@ export const KIN_POOLS = {
     devotion: ['seraphic_grace'], holy_smite: ['radiant_lance'], light_healing: ['angels_touch'], bless: ['wings_of_shelter'],
     smite_evil: ['heavens_wrath'], power_strike: ['radiant_blow'], combat_training: ['host_discipline'],
     magic_arrow: ['light_mote'], guard: ['guardian_wings'],
+  },
+  fallen: {
+    devotion: ['unheard_prayers'], holy_smite: ['ruin_lance'], bless: ['wings_of_ash'], power_strike: ['ruinous_blow'],
+    combat_training: ['fallen_discipline'], magic_arrow: ['mote_of_ruin'], guard: ['black_feather_guard'],
   },
   beast: {
     power_strike: ['maul'], shove: ['shoulder_slam'], combat_training: ['predator_hide'], weapon_mastery: ['honed_claws'],

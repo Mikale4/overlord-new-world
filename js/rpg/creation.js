@@ -331,7 +331,7 @@ export function pay(S, q, roll = Math.random()) {
 export function makeChar(S, id, o, q, uid) {
   const M = METHODS[id];
   const m = M.make(S, o);
-  const c = CH.newCharacter({ id: uid, name: o.name.trim().slice(0, 30), race: m.race, sex: o.sex || 'f', look: { ...(o.look || {}), ...(m.look || {}) }, cls: m.cls, karma: m.race === 'angel' ? 100 : RACES[m.race]?.undead || m.race === 'demon' ? -100 : 0 });
+  const c = CH.newCharacter({ id: uid, name: o.name.trim().slice(0, 30), race: m.race, sex: o.sex || 'f', look: { ...(o.look || {}), ...(m.look || {}) }, cls: m.cls, karma: m.race === 'angel' ? 100 : RACES[m.race]?.undead || m.race === 'demon' || m.race === 'fallen_angel' ? -100 : 0 });
   for (let i = 1; i < o.lvl; i++) { c.pendingLevels++; CH.addClassLevel(c, m.cls); }
   CH.restore(c);
   c.tactic = 'manual';

@@ -68,6 +68,7 @@ export const RACE_HAIR = {
   zombie: ['wisps', 'messy', 'long', 'short', 'bald', 'braid', 'bob'],
   demon: ['swept', 'long', 'short', 'messy', 'ponytail', 'ringlets', 'mohawk', 'bun'],
   angel: ['long', 'ringlets', 'curls', 'short', 'braid', 'crownbraid', 'bun', 'bob'],
+  fallen_angel: ['long', 'short', 'messy', 'braid', 'ponytail', 'bob', 'ringlets', 'bun'],
   werewolf: ['mane', 'messy', 'short', 'long', 'ponytail', 'braid', 'topknot', 'shaved'],
   dragonoid: ['swept', 'short', 'long', 'ponytail', 'topknot', 'braid', 'mane', 'bald'],
   slime: ['long', 'bob', 'ringlets', 'short', 'curls', 'ponytail', 'pigtails', 'bun'],
@@ -848,7 +849,7 @@ function tail(M, r, skin, tip) {
 }
 // wings from the shoulder blades; a higher angel may have two or three pairs (this game's choice): the second pair below
 // and smaller, the third above, swept up. Each extra pair hangs from the first, so they beat together.
-function wings(M, r, col, dark, pairs = 1, hip = false) {
+function wings(M, r, col, dark, pairs = 1, hip = false, tip = null) {
   // at the hips instead of the shoulders, and smaller (a succubus's, as Albedo's are)
   const y0 = hip ? r.Wt + 1 : r.topRow - 4;
   const zb = (r.backOf(M.parts.torso.grid, 0, y0) ?? -3) - 1, hi = tint(col, 0.2), lo = shade(col, 0.82), out = [];
@@ -857,7 +858,7 @@ function wings(M, r, col, dark, pairs = 1, hip = false) {
     for (let i = 0; i <= span; i++) {
       const k = i / span, x = s * (2 + i), y = y0 + Math.sin(k * Math.PI * 0.8) * lift, len = (6 + k * 16) * lenK;
       w.set(x, Math.round(y), z, hi); w.set(x, Math.round(y) + 1, z, hi);
-      for (let j = 1; j <= len; j++) { const c = j > len - 3 ? (dark ? shade(col, 0.6) : lo) : (i % 3 === 0 ? lo : col); w.set(x, Math.round(y - j), z - (j > len * 0.6 ? 1 : 0), c); }
+      for (let j = 1; j <= len; j++) { const c = j > len - 3 ? (tip ?? (dark ? shade(col, 0.6) : lo)) : (i % 3 === 0 ? lo : col); w.set(x, Math.round(y - j), z - (j > len * 0.6 ? 1 : 0), c); }
     }
   };
   for (const n of ['L', 'R']) {
@@ -926,7 +927,15 @@ function zombieStitches(M, r) {
   seam(hd, [[4, B + 5], [5, B + 2]]);
   for (const n of ['uArmL', 'uArmR']) { const g = M.parts[n].grid, y = Math.round(r.E + 3), pts = []; g.each((x, yy, z) => { if (yy === y && outer(g, x, yy, z)) pts.push([x, z]); }); for (const [x, z] of pts) { g.set(x, y, z, th); if ((x + z) & 1) { g.set(x, y + 1, z, th); g.set(x, y - 1, z, th); } } }
 }
-function halo(M, r) { const hd = M.parts.head.grid; for (let a = 0; a < 40; a++) { const t = a / 40 * TAU; hd.set(Math.round(Math.sin(t) * 5.5), r.B + r.HR + 4, Math.round(r.hcz + Math.cos(t) * 5.2), glow(0xffe890)); } }
+// a halo; a fallen angel's (this game's) is cracked and dim: dull gold, broken through in two places, one piece sagging
+function halo(M, r, cracked = false) {
+  const hd = M.parts.head.grid;
+  for (let a = 0; a < 40; a++) {
+    if (cracked && (a % 20 === 6 || a % 20 === 7)) continue;
+    const t = a / 40 * TAU, sag = cracked && a >= 26 && a <= 33 ? -1 : 0;
+    hd.set(Math.round(Math.sin(t) * 5.5), r.B + r.HR + 4 + sag, Math.round(r.hcz + Math.cos(t) * 5.2), cracked ? (a % 5 === 0 ? glow(0x8a7448) : 0x6e6046) : glow(0xffe890));
+  }
+}
 function longCape(M, r, col, collar) {
   const zb0 = (r.backOf(M.parts.torso.grid, 0, r.topRow - 3) ?? -3) - 1, cp = M.part('cape', 'torso', [0, r.topRow, zb0]), bot = Math.round(r.K - 4), trim = shade(col, 0.62);
   for (let y = bot; y <= r.topRow; y++) {
@@ -1248,7 +1257,7 @@ export function buildFolk(sp, R) {
     if (R.ghost) ghostWisp(M, r, sp.skin ?? skin, sp.wisp);
     const extras = [];
     if (R.tail) { tail(M, r, sp.tailCol ?? skin, race === 'demon' && sp.tailCol == null ? 0x2a2020 : null); extras.push('tail'); }
-    if (!R.bird && (R.wings || sp.wings)) extras.push(...wings(M, r, sp.wings || R.wings, race === 'demon', R.halo ? Math.max(1, Math.min(3, sp.wingPairs || 1)) : 1));
+    if (!R.bird && (R.wings || sp.wings)) extras.push(...wings(M, r, sp.wings || R.wings, race === 'demon', R.halo ? Math.max(1, Math.min(3, sp.wingPairs || 1)) : 1, false, sp.wingTips ?? null));
     if (R.wolf) { furTail(M, r, sp.tailCol ?? D.L.hair); extras.push('tail'); }
     if (R.bull) { cowTail(M, r, skin); extras.push('tail'); }
     if (R.cat) { catTail(M, r, skin, sp.beast, sp.feature ?? R.mane); extras.push('tail'); }
@@ -1264,7 +1273,7 @@ export function buildFolk(sp, R) {
     if (sp.helm === 'maid') maidCap(M, r);
     if (sp.helm === 'mask') mask(M, r);
     if (sp.faceMask) faceMask(M, r, sp.faceMask);
-    if (R.halo && !sp.noHalo) halo(M, r);
+    if (R.halo && !sp.noHalo) halo(M, r, R.halo === 'cracked');
     if (sp.regalia) { ainzRegalia(M, r, D.col, sp.helm === 'mask'); extras.push('cape'); }
     else if (sp.cape && !D.L.tabard) { longCape(M, r, sp.cape, D.armor === 'robe' || D.armor === 'priest'); extras.push('cape'); }
     const off = collarW && headOff(sp) ? sp.head : null;

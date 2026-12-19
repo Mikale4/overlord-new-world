@@ -32,7 +32,7 @@ test('the party AI never wastes holy water on living enemies', () => {
 test('consumable popups list what they do', () => {
   const rows = (id) => Object.fromEntries(CH.itemStats(ITEMS[id]).map((r) => [r.label, r.value]));
   const hw = rows('holy_water');
-  assert.equal(hw['Harms'], 'only the undead and demons');
+  assert.equal(hw['Harms'], 'only the undead, demons and fallen angels');
   assert.match(hw['Thrown damage'], /^42 holy/);
   assert.equal(hw['Area'], '3×3 cells');
   assert.ok(rows('potion_healing')['Restores HP']);

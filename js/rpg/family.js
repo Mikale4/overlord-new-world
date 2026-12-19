@@ -6,7 +6,7 @@ import { RNG, hashStr } from '../core/math.js';
 import { skinsFor, hairsFor, eyesFor, randomLook } from '../data/looks.js';
 
 // The undead are dead, and a few bodies are made, summoned or poured rather than born: none of them bear or father.
-const MADE = new Set(['automaton', 'slime', 'angel', 'doppelganger']);
+const MADE = new Set(['automaton', 'slime', 'angel', 'fallen_angel', 'doppelganger']);
 export const canBear = (race) => !!RACES[race] && !RACES[race].undead && !MADE.has(race);
 // Humans and elves are near enough kin for a child between them, a half-elf (as in the story); every other pair of
 // peoples are too far apart, and adopt.

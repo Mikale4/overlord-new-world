@@ -100,6 +100,11 @@ export const RACE_KITS = {
     coin: 80, note: 'Radiant: a holy symbol (+healing) and holy water.',
     apply(k) { if (k.equip.acc1 === 'holy_symbol') add(k, 'holy_water', 1); else k.equip.acc1 = 'holy_symbol'; add(k, 'holy_water', 2); },
   },
+  // a fallen angel's (this game's own): a dark focus where an angel carries a holy symbol, and Unholy Water; Holy Water burns it
+  fallen_angel: {
+    coin: 90, note: 'Fallen: a dark focus for your prayers and two flasks of Unholy Water.',
+    apply(k) { if (k.equip.acc1 === 'holy_symbol') add(k, 'holy_water', 1); else k.equip.acc1 = 'holy_symbol'; add(k, 'holy_water', 2); }, // (made dark below)
+  },
   insectoid: {
     coin: 40, note: 'Chitin is your armour: fighters keep sword and shield but wear no mail, warriors take up spears; extra antidote.',
     apply(k, cls) {
@@ -254,7 +259,7 @@ export function startingKit(raceId, clsId) {
   const R = RACE_KITS[raceId] || RACE_KITS.human;
   R.apply?.(k, clsId);
   // the undead and demons pray to darker powers: a death's-head fetish instead of a holy symbol
-  const dark = (R.undead || raceId === 'demon') && Object.values(k.equip).includes('holy_symbol');
+  const dark = (R.undead || raceId === 'demon' || raceId === 'fallen_angel') && Object.values(k.equip).includes('holy_symbol');
   if (dark) { swap(k, 'holy_symbol', 'dark_symbol'); for (const it of k.items) if (it[0] === 'holy_water') it[0] = 'unholy_water'; }
   // everyone gets something to heal with and something to eat, suited to what they are
   if (R.undead) {
@@ -267,7 +272,7 @@ export function startingKit(raceId, clsId) {
   if (!R.undead && !R.construct && !k.items.some(([id]) => ITEMS[id]?.use?.food)) add(k, 'bread', 3);
   if (R.undead || R.construct) k.items = k.items.filter(([id]) => !ITEMS[id]?.use?.food || id === 'raw_meat');
   // a Bard wears only a Bard's gear (data/gear.js bard: true): whatever a people's kit put on that is not, it does without
-  if (clsId === 'bard') {
+  if (clsId === 'bard' && raceId !== 'fallen_angel') { // (a fallen angel is free of the rule: rpg/character.js bardFree)
     // (a body with no hands, a dragon or a magical beast, whose kit has nothing held, sings with no instrument)
     const hands = !!k.equip.main;
     for (const s of Object.keys(k.equip)) if (k.equip[s] && !bardGear(ITEMS[k.equip[s]])) delete k.equip[s];

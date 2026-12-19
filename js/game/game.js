@@ -1271,6 +1271,7 @@ export class Game {
     if(rc && S.npcs.rimuru && !rc.waitAt && S.npcs.rimuru.inParty) {
       appearance(S.npcs.rimuru,rc,rc.preferHuman ?? (hour>=7 && hour<19));
     }
+    this.fallCheck();
     this.careersHourly();
     this.lairHourly();
     this.nazarickHourly();
@@ -6893,6 +6894,37 @@ export class Game {
     this.sfx('cast');
     const back = (who.attrPoints || 0) - pts, you = who === S.player;
     this.journal(`${you ? 'You' : who.name} read the Codex of Rebirth: once ${RACES[from].name.toLowerCase()}, ${you ? 'you are' : who.name + ' is'} born again ${/^[aeiou]/i.test(RACES[race].name) ? 'an' : 'a'} ${RACES[race].name.toLowerCase()}.${L ? ` ${was} unwritten, ${L} level${L > 1 ? 's' : ''} to choose again` : ''}${back > 0 ? `, and ${back} attribute point${back > 1 ? 's' : ''} to spend again` : ''}${L || back > 0 ? '.' : ''}`, true);
+    return null;
+  }
+  // The Fall (rpg/character.js fall; this game's own): when an angel's karma sinks to −150 it is asked, once each
+  // time it sinks there, whether it falls. It never falls unasked; the character sheet offers it again while it can.
+  fallCheck() {
+    const S = this.S, P = S?.player;
+    if (!P) return;
+    if (!CH.canFall(P)) { if (S.fallAsked && (P.karma || 0) > CH.FALL_KARMA) S.fallAsked = false; return; }
+    if (S.fallAsked || this.mode !== 'explore' || this.ui.modalOpen()) return;
+    S.fallAsked = true;
+    this.offerFall();
+  }
+  offerFall(fromSheet = false) {
+    const P = this.S.player, back = () => { if (fromSheet) { this.ui.menuTab = 'char'; this.ui.backToMenu(); } };
+    if (!CH.canFall(P)) return back();
+    const line = Object.entries(CH.FALL_OF).filter(([k]) => P.classes[k]).map(([k, v]) => `${CLASSES[k].name} ${P.classes[k]} → ${CLASSES[v].name} ${P.classes[k]}`);
+    this.ui.choice(`Your karma has sunk to ${P.karma}, and heaven's light has gone thin in you. You can let go of it and fall.\n\nYou would become a Fallen Angel: black wings, a cracked halo, Holy Water burning you and holy power answering you no more, but the Fallen Host at your side in every battle.${line.length ? ` Your angel classes become the fallen ones at the same levels: ${line.join(', ')}. Their skills are rolled again.` : ''} Your job levels stay as they are.\n\nThere is no rising again but by a Codex of Rebirth.`, [
+      { label: 'Fall', fn: () => { this.doFall(P); back(); } },
+      { label: 'Hold on to heaven', fn: () => { if (!fromSheet) this.journal('Heaven\'s light is thin in you, but you held on. (You can still fall from your character sheet while your karma stays at −150 or lower.)'); back(); } },
+    ]);
+  }
+  doFall(c) {
+    const S = this.S, from = c.race, was = CH.buildLabel(c);
+    const err = CH.fall(c);
+    if (err) { this.ui.toast(err, 4000); return err; }
+    c.look = BB.tidyLook(c.look, from, c.sex, c.race, c.sex);
+    const nid = this.idOfChar(c);
+    if (nid && S.npcs[nid]) S.npcs[nid].race = c.race;
+    this.redressed(c);
+    this.sfx('cast');
+    this.journal(`You fell. Your wings went black and your halo cracked, and heaven stopped answering. You are a Fallen Angel now${was ? ` (${CH.buildLabel(c)})` : ''}.`, true);
     return null;
   }
   // A guild member written to love you: affection and trust held at 90 and 80 or more (data/personality.js).

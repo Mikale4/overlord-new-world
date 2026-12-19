@@ -29,12 +29,14 @@ export const SLOT_NAMES = { main: 'Main hand', off: 'Off hand', body: 'Body', he
 // a Bard's gear (data/items.js bardGear: the Bard line of data/gear.js, and anything else worn that raises Presence),
 // whatever other classes they have. Taking a first Bard level takes off
 // everything else (bardStrip, asked first on the level-up screen).
+// A Fallen Angel is not bound by it (owner's): it plays in whatever it fought in before it fell.
 export const isBard = (c) => (c?.classes?.bard || 0) > 0;
+export const bardFree = (c) => c?.race === 'fallen_angel';
 export const BARD_ONLY = 'A Bard plays an instrument and wears a Bard\'s gear: nothing else';
-export const bardRefuses = (c, it) => !!it && isBard(c) && !bardGear(it);
+export const bardRefuses = (c, it) => !!it && isBard(c) && !bardFree(c) && !bardGear(it);
 export { bardGear, raisesPresence };
 // What a Bard (or one about to be) has on that is not a Bard's gear: [slot, id] pairs.
-export function bardMisfits(c) { return SLOTS.filter((s) => c.equip?.[s] && !bardGear(ITEMS[c.equip[s]])).map((s) => [s, c.equip[s]]); }
+export function bardMisfits(c) { if (bardFree(c)) return []; return SLOTS.filter((s) => c.equip?.[s] && !bardGear(ITEMS[c.equip[s]])).map((s) => [s, c.equip[s]]); }
 // Take it all off, into inv (a cursed piece that breaks when taken off breaks). Returns the ids taken off.
 export function bardStrip(c, inv) {
   const off = [];
@@ -243,6 +245,7 @@ export function knownAbilities(c) {
   for (const id of raceFeatures(c)) set.add(id);
   const uq = !c.monster && uqId(c.race); // the race's Unique race passive (data/unique.js)
   if (uq) set.add(uq);
+  if (!c.monster && c.race === 'fallen_angel' && (c.classes?.bard || 0) > 0) set.add('fallen_muse'); // a Fallen Angel Bard's Song of the Fall
   for (const t of c.traits || []) if (ABILITIES['pt_' + t]) set.add('pt_' + t); // personality (data/personality.js)
   // a racial ability in your calling's form replaces the plain one, but not the same skill a job class gives (a
   // Ranger's own Volley stays when a Sky Archer's Volley takes its gun form)
@@ -694,6 +697,7 @@ export function unfitFor(c, id, swapped = false) {
   const h = handsNeed(c, id);
   if (h) return h;
   if ((e === 'death' || e === 'infernal') && A.dtype === 'holy') return 'Holy power burns your kind';
+  if (e === 'fallen' && A.dtype === 'holy') return 'Heaven\'s light left you when you fell';
   // (a swap that gives an undead life energy is meant: the faint life heals an undead cleric learns for the living)
   if (e === 'death' && A.kind === 'heal' && !A.energy && !A.revive && !swapped) return 'Life energy: the undead cannot channel it';
   return null;
@@ -766,9 +770,10 @@ export function rollOld(c) {
 const FAMILY_JOB = { martial: 'warrior', hunter: 'ranger', shadow: 'rogue', divine: 'priest', arcane: 'arcane', nature: 'druid', monk: 'monk' };
 // Requirement checks. ctx: {flags: {}, hasItem(id)}
 export function checkReq(c, r, ctx = {}) {
-  // no levels in any class but these (the Spiritualist: Cleric, Bard and Priest only)
+  // no levels in any class but these (the Spiritualist: Cleric, Bard and Priest only, and the race's own racial classes, r.own)
   if (r.pure) {
-    const off = Object.keys(c.classes || {}).filter((k) => c.classes[k] > 0 && !r.pure.includes(k));
+    const own = r.own?.[classRace(c)] || [];
+    const off = Object.keys(c.classes || {}).filter((k) => c.classes[k] > 0 && !r.pure.includes(k) && !own.includes(k));
     return { ok: !off.length, text: r.text, have: off.map((k) => CLASSES[k]?.name || k).join(', ') };
   }
   if (r.cls) return { ok: (c.classes[r.cls] || 0) >= r.lvl, text: `${CLASSES[r.cls]?.name || r.cls} level ${r.lvl}`, have: c.classes[r.cls] || 0 };
@@ -813,8 +818,9 @@ export function classStatus(c, id, ctx = {}) {
   const cl = CLASSES[id];
   const cur = c.classes[id] || 0;
   if (cur >= cl.max) return { id, ok: false, maxed: true, reqs: [], cur };
-  // a Spiritualist gives every level left to the Spiritualist (data/classes.js spiritualist)
-  if (id !== 'spiritualist' && !(id === 'bard' && c.bardOwed > 0) && (c.classes.spiritualist || 0) > 0) { const why = 'A Spiritualist gives every level left to the Spiritualist'; return { id, ok: false, locked: true, why, reqs: [{ ok: false, text: why }], cur }; }
+  // a Spiritualist gives every level left to the Spiritualist (data/classes.js spiritualist), but for an angel's or a
+  // fallen angel's own racial classes
+  if (id !== 'spiritualist' && !(id === 'bard' && c.bardOwed > 0) && !CLASSES[id]?.racial && (c.classes.spiritualist || 0) > 0) { const why = 'A Spiritualist gives every level left to the Spiritualist'; return { id, ok: false, locked: true, why, reqs: [{ ok: false, text: why }], cur }; }
   const bar = !cur && classBar(c, id);
   if (bar) return { id, ok: false, barred: true, why: bar, reqs: [{ ok: false, text: bar }], cur };
   if (cur > 0) return { id, ok: true, reqs: [], cur };
@@ -1021,6 +1027,38 @@ export function changeRace(c, race) {
   c.hp = Math.max(1, Math.round(a.maxHp * fr.hp)); c.mp = Math.round(a.maxMp * fr.mp); c.sp = Math.round(a.maxSp * fr.sp);
   clampVitals(c);
   return n;
+}
+// The Fall (this game's own): an angel whose karma has sunk to −150 or lower may fall, if it chooses. It becomes a
+// Fallen Angel, and each of its angel racial classes becomes the fallen one in its place at the same level (growth
+// and all); the fallen classes' skills are rolled afresh, and any rolled skill of holy light it can no longer use is
+// rolled again. Job levels stay as they are.
+export const FALL_KARMA = -150;
+export const FALL_OF = { angel: 'fallen_angel', archangel: 'fallen_archangel', principality: 'lord_of_the_fall', dominion: 'knight_of_ruin', virtue: 'apostate' };
+export const canFall = (c) => c?.race === 'angel' && !c.monster && (c.karma || 0) <= FALL_KARMA;
+export function fall(c) {
+  if (!canFall(c)) return 'Only an angel whose karma has sunk to −150 or lower can fall.';
+  c.grow ||= {};
+  for (const [from, to] of Object.entries(FALL_OF)) {
+    const lv = c.classes[from] || 0;
+    if (!lv) continue;
+    for (const [a, g] of Object.entries(CLASSES[from].growth || {})) c.grow[a] = (c.grow[a] || 0) - g * lv;
+    for (const [a, g] of Object.entries(CLASSES[to].growth || {})) c.grow[a] = (c.grow[a] || 0) + g * lv;
+    delete c.classes[from];
+    c.classes[to] = lv;
+    for (const k of Object.keys(c.rolls || {})) if (k.startsWith(`${from}:`)) delete c.rolls[k];
+    for (const k of Object.keys(c.picked || {})) if (k.startsWith(`${from}:`)) delete c.picked[k];
+  }
+  changeRace(c, 'fallen_angel');
+  // a rolled skill of heaven's light (a celestial's, from a job class) is rolled again among what a fallen one can use
+  for (const k of Object.keys(c.rolls || {})) {
+    const [cls, id] = k.split(':');
+    if (unfitFor(c, slotForm(c, cls, c.rolls[k]))) { delete c.rolls[k]; if (c.picked) delete c.picked[k]; }
+  }
+  const known = new Set(knownAbilities(c));
+  for (const [k, lv] of Object.entries(c.classes)) for (const [l, ids] of Object.entries(CLASSES[k]?.grants || {})) if (lv >= +l) for (const id of ids) {
+    if (rollSlot(c, k, id, known)) known.add(slotPick(c, k, id));
+  }
+  return null;
 }
 
 // Give back every attribute point spent on c: the attributes go back to what it began with (c.born, kept from
@@ -1347,7 +1385,7 @@ export function itemStats(it, grow = 1) {
   if (U) { // consumables: what using one actually does
     if (U.dmg) {
       row('Thrown damage', `${Math.round(U.dmg * (U.only && U.mult ? U.mult : 1))} ${U.dtype} (±10%)`, U.dmg);
-      row('Harms', U.only ? `only ${U.only.map((t) => ({ undead: 'the undead', demon: 'demons', angel: 'angels' })[t] || t + 's').join(' and ')}` : U.dtype === 'negative' ? 'enemies (heals undead, ×1.6 to angels)' : 'enemies only', undefined, true);
+      row('Harms', U.only ? `only ${U.only.map((t) => ({ undead: 'the undead', demon: 'demons', angel: 'angels', fallen: 'fallen angels' })[t] || t + 's').join(', ').replace(/, ([^,]*)$/, ' and $1')}` : U.dtype === 'negative' ? 'enemies (heals undead, ×1.6 to angels)' : 'enemies only', undefined, true);
       row('Area', U.aoe ? `${U.aoe * 2 + 1}×${U.aoe * 2 + 1} cells` : 'one cell');
       row('Throw range', `${U.range || 4} cells`);
       if (U.status) row('Inflicts', `${U.status[0]} (${Math.round(U.status[1] * 100)}%, ${U.status[2]} turns)`);

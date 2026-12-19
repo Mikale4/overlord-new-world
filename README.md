@@ -804,6 +804,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Heteromorphs.** *Vampire*, **Blood Pool**: drained blood past full HP is kept and spent below 30% HP. *Werewolf*,
     **Moon-Change** *(use; on its own at night)*: the wolf for 3 turns. *Demon*, **Soul Harvest**: every death nearby
     restores HP and MP. *Angel*, **Sheltering Wings**: takes a single-target blow for a more hurt ally beside it.
+    *Fallen Angel*, **Wings of Ruin**: the Fallen Host at its side in every battle, and its wings lash back at a foe
+    that hits an ally beside it (see *The Fallen Angel* below).
     *Insectoid*, **Molt**: once, at low HP, sheds every ailment and heals. *Doppelganger*, **Copycat** *(use)*: borrows
     a touched unit's race passive and best skill. *Automaton*, **Overclocked Core** *(use)*: a second turn, then a
     shutdown. *Dragonoid*, **Bloodline Breath** *(use)*: a cone of its scales' element. *Slime*, **Swallow Whole**
@@ -1068,9 +1070,71 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       Undying: one save from each);
     - Spirit Storm, cold damage to an area.
   The battle AI plays both. Their kits, skills and numbers are this game's own (see *Not finished yet*).
-- **The Spiritualist** is an archetype class, and it is this game's own (see *Not finished yet*). Only a **human**
-  can take it, and only one who has **maxed Cleric (15), Bard (15) and Priest (10)** and has no level in any other
-  class (the Codex of Unmaking can undo the others). It takes levels 41 to 100 (60 levels). From its first level on,
+- **The Fallen Angel** is a playable race, and it is **this game's own**. The story has angels (summoned by the
+  Theocracy; Victim is one) but never establishes a race of fallen angels; what it has here is invented, written to
+  sit beside the story's angels without changing them. Sources for the angels it falls from:
+  [Overlord Wiki: Angel](https://overlordmaruyama.fandom.com/wiki/Angel); for the race list, where no fallen angel
+  appears: [Talk: Race](https://overlordmaruyama.fandom.com/wiki/Talk:Race/@comment-58.108.203.65-20180818141705).
+  (data/races.js fallen_angel; tests/fallen_angel.test.mjs, tests/fallen_angel_game.test.mjs.)
+  - **The race.** Heteromorph, **shunned** (people step aside; it is not attacked on sight). Charisma +2, Wisdom +1,
+    Dexterity +1, Constitution −1. Negative damage halved, holy damage +25%, **Holy Water burns it**. Winged (ignores
+    height in battle), darkvision. Ageless, and has no children the way mortals do (it can adopt).
+  - **Its five racial classes** (5 levels each). *Fallen Angel* (Bolt of Ruin at 1, Wings of Night at 3), then
+    *Fallen Archangel* (Fallen Angel 5, level 15: Bless, Smite Evil), then *Lord of the Fall* (Fallen Archangel 5,
+    level 30: Protection, Summon Angel). Two branches open at Fallen Angel 3: *Knight of Ruin* (with 2 warrior levels:
+    Blade of Ruin, Guard) and *Apostate* (with 2 priest levels: Ashen Mercy, Middle Cure). Every slot rolls 3 options
+    of its own, as every racial class does, and follows your calling.
+  - **Fallen light.** Its holy spells turn dark: Holy Smite becomes Unholy Smite, Consecrate becomes Desecrate, Smite
+    Evil becomes Grave Smite, Turn Undead becomes Rebuke. Its healing still mends the living (it is not undead). It
+    never rolls a holy-damage skill.
+  - **Wings of Ruin** (its Unique race passive). *The Fallen Host*: every battle opens with **Lesser Fallen Angels** at
+    its side, for the whole battle. How many and how strong grows only with its racial classes, never with job
+    classes ("it embraces its own racial classes to make itself better"):
+
+    | Racial classes taken to the full (5) | Angels | Their level | Their HP, damage, magic, defences |
+    |---|---|---|---|
+    | 0 | 1 | half the character level | ×1.0 |
+    | 1 | 2 | 55% of the character level | ×1.1 |
+    | 2 | 3 | 60% | ×1.2, and they know Wings of Night |
+    | 3 | 4 | 65% | ×1.3 |
+    | 4 | 5 | 70% | ×1.4, and they know Grasp of Ruin |
+    | 5 | 6 | 75% | ×1.5 |
+
+    A Lesser Fallen Angel (data/monsters.js lesser_fallen_angel) is a winged sword-bearer: Attack and Bolt of Ruin,
+    negative damage halved, holy +25%, immune to fear and charm. *The lash*: once a round, when a foe hits an ally
+    standing beside the fallen angel, its wings strike back for a quarter of that hit as negative damage (an undead
+    attacker drinks negative energy, so it is spared).
+  - **Fallen summons.** A fallen angel's Summon Angel calls a *fallen* one: the same angel, black-winged, named
+    "Fallen ...", its holy weapon turned to negative damage, its holy spells to dark ones.
+  - **A fallen Spiritualist.** Nearly every Spiritualist damage prayer is holy, so a fallen one learns the **fallen
+    version of all 18** (Smite of the Fallen, Lance of Dusk, Smouldering Psalm, Dirge of the Fallen, Pillar of Ruin,
+    Rain of Ash, Eclipse's Verdict, Wrath of the Fallen, Fallen Star Prayer, Last Rebellion, Black-Edged Psalm, Hymn
+    of Dusk, Fallen Verdict, Casting Down, Unmaking Shadow, Descent of the Fallen, Ashen Ground, Choir of the Fallen).
+    Their damage is arcane ("fallen light") at the same strength, and where a holy prayer only harmed the undead and
+    demons, the fallen one **harms every foe**; it never heals an undead foe by holy rule.
+  - **Song of the Fall** (Fallen Angel **Bard** only, a passive on the sheet). Its charms on **angels and humans** land
+    more easily: the chance is ×1.25, and the target resists with only **75% of its Magic Defence**. A Bard's 95%
+    ceiling still holds. It does nothing to any other kind of foe or any other status.
+  - **No Bard's-gear rule.** A Fallen Angel Bard keeps whatever it holds and wears; the rule that a Bard wears only a
+    Bard's gear (and the stripping on a first Bard level) does not apply to it.
+  - **The Fall.** When an **Angel** player's karma sinks to **−150** or lower, the game asks once whether it falls (it
+    never falls unasked). "Hold on to heaven" keeps it an angel; it is asked again only after its karma rises above
+    −150 and sinks again, and the character sheet offers *Fall from heaven* while it can. Falling makes it a Fallen
+    Angel: Angel → Fallen Angel, Archangel → Fallen Archangel, Principality → Lord of the Fall, Dominion → Knight of
+    Ruin, Virtue → Apostate, each **at the same level**, growth and all; their skills are rolled again, and any rolled
+    holy skill from a job class is rolled again among what a fallen one can use. Job levels stay. Only the player
+    falls this way (companions have no karma of their own); a Codex of Rebirth can also make anyone a fallen angel,
+    or an angel again.
+  - **Looks** (character creation, the barber and tailor, the people you make, lair recruits): ashen or pale skin;
+    black, silver or white hair; red, violet or gold eyes; black, charcoal or ash-grey wings with plain, crimson or
+    burnt tips; one, two or three pairs; a **cracked, dim halo** (broken in two places, one piece sagging) or none.
+    This look is this game's own placeholder: the owner asked for the fallen angels of *Tactics Ogre: The Knight of
+    Lodis*, and that design is not matched yet (see *Not finished yet*).
+- **The Spiritualist** is an archetype class, and it is this game's own (see *Not finished yet*). Only a **human**,
+  an **angel** or a **fallen angel** can take it, and only one who has **maxed Cleric (15), Bard (15) and Priest (10)**
+  and has no level in any other class but its own race's racial classes (the Codex of Unmaking can undo the others).
+  An angel or a fallen angel Spiritualist can still take levels in its own racial classes; every other level goes to
+  the Spiritualist. A fallen angel's prayers are the fallen ones (see *The Fallen Angel* below). It takes levels 41 to 100 (60 levels). From its first level on,
   every level left goes to it: no other class can be taken.
   - Per level: 7 HP, 6 MP, 1 SP; Wisdom and Charisma grow most (0.4 each), then Constitution (0.15) and Dexterity
     (0.05). Light armour, simple weapons. It counts as half a divine caster level per level (divine caster level 55,
@@ -4826,6 +4890,10 @@ after gear changes, and no separate aura for remote co-op player avatars. Use th
   Threatening him is a dialogue choice. There is no global weapon stance or winged model.
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
+
+- **The Fallen Angel's look does not yet follow *Tactics Ogre: The Knight of Lodis*.** The owner asked for it; the
+  game's fallen angels use their own placeholder look (black wings, crimson tips, a cracked halo) until the design to
+  follow is settled.
 
 - **Online co-op is not finished** (see docs/ONLINE.md). Built: co-op worlds, the player menu, parties between
   players, fighting monsters together, falling in a co-op world, fighting other players, sharing the wild's monsters

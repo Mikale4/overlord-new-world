@@ -23,7 +23,7 @@ function battle(us, them, o = {}) {
 const sure = (b) => { b.rng.chance = () => true; b.rng.float = () => 0; return b; };
 
 test('every playable race has its Unique race passive, known from level 1', () => {
-  assert.equal(RACE_ORDER.length, 36);
+  assert.equal(RACE_ORDER.length, 37);
   for (const r of RACE_ORDER) {
     assert.ok(UNIQUE[r], `${r} has one`);
     const id = 'uq_' + r;

@@ -77,6 +77,15 @@ export const RACES = {
     resist: { holy: 0.5, negative: 1.5 }, immune: [], flying: true,
     racial: ['angel', 'archangel', 'principality'],
   },
+  // this game's own: the story never shows a race of fallen angels (README "Fallen Angel")
+  fallen_angel: {
+    name: 'Fallen Angel', cat: 'Heteromorph', acceptance: 'shunned',
+    desc: 'An angel that fell, or was cast down: black or ash-grey wings, a halo cracked and dim or gone, and no heaven left to answer to. A fallen angel grows by giving itself to its own nature rather than to any trade: each of its racial classes taken to the full brings another Lesser Fallen Angel to its side in battle. People step aside for it in the street. (This game\'s own race: the story names no fallen angels.)',
+    attr: { cha: 2, wis: 1, dex: 1, con: -1 },
+    traits: ['Fallen light: your holy spells and prayers turn dark (Unholy Smite, Desecrate, Grave Smite), but your healing still mends the living', 'Ruin-born: negative damage halved', 'Cast down: holy damage +25%, and Holy Water burns you', 'Winged: ignore height when moving in battle', 'Darkvision', 'Ageless: never grows old, and has no children the way mortals do', 'Unbound song: a Fallen Angel Bard keeps whatever it holds and wears (no Bard\'s-gear rule), and its charms take angels and humans more easily (Song of the Fall)'],
+    resist: { negative: 0.5, holy: 1.25 }, immune: [], flying: true, darkvision: true,
+    racial: ['fallen_angel', 'fallen_archangel', 'lord_of_the_fall'],
+  },
   insectoid: {
     name: 'Insectoid', cat: 'Heteromorph', acceptance: 'hostile',
     desc: 'A chitin-armoured vermin-kin, like the warrior Cocytus. Hard to wound; fire cracks your shell.',
@@ -260,7 +269,7 @@ export const RACES = {
   },
 };
 
-export const RACE_ORDER = ['human', 'half_elf', 'elf', 'dark_elf', 'dwarf', 'goblin', 'orc', 'ogre', 'minotaur', 'troll', 'beastman', 'bafolk', 'quagoa', 'frost_giant', 'naga', 'zern', 'lizardman', 'birdman', 'werewolf', 'dragonoid', 'frost_dragon', 'magical_beast', 'vampire', 'skeleton', 'zombie', 'dullahan', 'death_knight', 'ghost', 'demon', 'succubus', 'angel', 'insectoid', 'slime', 'brain_eater', 'doppelganger', 'automaton'];
+export const RACE_ORDER = ['human', 'half_elf', 'elf', 'dark_elf', 'dwarf', 'goblin', 'orc', 'ogre', 'minotaur', 'troll', 'beastman', 'bafolk', 'quagoa', 'frost_giant', 'naga', 'zern', 'lizardman', 'birdman', 'werewolf', 'dragonoid', 'frost_dragon', 'magical_beast', 'vampire', 'skeleton', 'zombie', 'dullahan', 'death_knight', 'ghost', 'demon', 'succubus', 'angel', 'fallen_angel', 'insectoid', 'slime', 'brain_eater', 'doppelganger', 'automaton'];
 
 // Where a new character can wake up.
 export const ORIGINS = {

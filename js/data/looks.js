@@ -20,6 +20,7 @@ export const EXTRA_SKINS = {
   zombie: [0x6a7a5a, 0x9a8a78, 0x7a7a8a],
   demon: [0xc84a2a, 0x2a2a3a, 0x8a5a7a],
   angel: [0xfaf2e8, 0xe8c8a8, 0xc8a080],
+  fallen_angel: [0xf0ece8, 0xb8b4b4, 0x9a9498],
   insectoid: [0x2a4a3a, 0x8a7a3a, 0x4a3a6a],
   doppelganger: [0xd8d0c8, 0xb8b0a8, 0xe0c8c0],
   automaton: [0x6a6e74, 0xd0b070, 0x8a5a3a],
@@ -65,6 +66,7 @@ export const RACE_HAIR_COLOURS = {
   zombie: [0x3a3020, 0x5a5040, 0x6a6a5a, 0x8a8a70, 0x9a8a60, 0x2a2a22],
   demon: [0x1a1010, 0x8a1a1a, 0xc82a2a, 0xe8e6ea, 0x9c9ca6, 0x5a3a7a, 0x2a3a6a, 0x3a1a3a],
   angel: [0xf0e0a0, 0xffffff, 0xe8d8a0, 0xf4e8c8, 0xc8ccd4, 0xd8b860],
+  fallen_angel: [0x1a1a1e, 0x2a2a30, 0xe8e6ea, 0xc8ccd4, 0x9c9ca6, 0xf4f2ee],
   werewolf: [0x6a6a70, 0x3a3030, 0xc8b8a0, 0x8a5a3a, 0xe8e4dc, 0xc8442a, 0x1a1a1a, 0xb89060],
   dragonoid: [0xe8e6ea, 0x9c9ca6, 0x1a1a1a, 0x5a3a1a, 0x8a1a1a, 0x2a4a3a, 0xc8a24a],
   slime: [0xa8e070, 0x80d0e0, 0xf0d870, 0xe098c0, 0xe8d8a0, 0xb890e0, 0xf0f0f8],
@@ -90,6 +92,7 @@ export const RACE_EYES = {
   zombie: [0xc8c860, 0xd8d8c8, 0x9a9a8a, 0xc8504a, 0x8ab0a0],
   demon: [0xffd040, 0xff4a2a, 0xe8a020, 0xa040ff, 0x50e070, 0xf0f0f0],
   angel: [0x60a0ff, 0xffd040, 0xe8f0ff, 0x90e0b0, 0xc8a0ff],
+  fallen_angel: [0xc8203a, 0x8a0a1a, 0x9a3ad0, 0x6a2aa0, 0xe8b020, 0xc8a24a],
   insectoid: [0x30ff90, 0xff4040, 0xffa030, 0x40a0ff, 0xc060ff],
   automaton: [0x40e0ff, 0xff4040, 0xffb030, 0x50ff70, 0xf0f0ff],
   brain_eater: [0xf4f0e8, 0xf0e080, 0xf0a0c0, 0xa0d0f0],
@@ -114,15 +117,18 @@ const FACE_ROWS = {
   human: ['eye2', 'freckles', 'scar', 'paint', 'glasses', 'earring'], half_elf: ['eye2', 'freckles', 'scar', 'paint', 'glasses', 'earring'],
   elf: ['eye2', 'freckles', 'paint', 'glasses', 'earring'], dark_elf: ['eye2', 'scar', 'paint', 'earring'],
   dwarf: ['freckles', 'scar', 'glasses', 'earring'], goblin: ['scar', 'paint', 'earring'], orc: ['scar', 'paint', 'earring'], ogre: ['scar', 'paint', 'earring'],
-  vampire: ['eye2', 'scar', 'earring'], zombie: ['eye2', 'scar'], demon: ['eye2', 'scar', 'paint', 'glasses', 'earring'], angel: ['eye2', 'paint'],
+  vampire: ['eye2', 'scar', 'earring'], zombie: ['eye2', 'scar'], demon: ['eye2', 'scar', 'paint', 'glasses', 'earring'], angel: ['eye2', 'paint'], fallen_angel: ['eye2', 'scar', 'paint', 'earring'],
   werewolf: ['eye2', 'freckles', 'scar', 'earring'], dragonoid: ['eye2', 'scar', 'earring'], slime: ['eye2'], dullahan: ['eye2', 'glasses', 'scar', 'earring'],
   troll: ['scar', 'paint', 'earring'], naga: ['eye2', 'scar', 'paint', 'earring'], frost_giant: ['eye2', 'scar', 'paint', 'earring'],
   death_knight: ['eye2', 'scar'], ghost: ['eye2', 'scar', 'glasses', 'earring'], succubus: ['eye2', 'paint', 'glasses', 'earring'],
 };
-const PAINT_LABEL = { succubus: 'Markings', orc: 'War paint', goblin: 'War paint', ogre: 'War paint', troll: 'War paint', frost_giant: 'Woad', naga: 'Markings', elf: 'Markings', dark_elf: 'Markings', demon: 'Markings', angel: 'Sigils' };
+const PAINT_LABEL = { succubus: 'Markings', orc: 'War paint', goblin: 'War paint', ogre: 'War paint', troll: 'War paint', frost_giant: 'Woad', naga: 'Markings', elf: 'Markings', dark_elf: 'Markings', demon: 'Markings', angel: 'Sigils', fallen_angel: 'Broken sigils' };
 // a race's own features (render/folk.js reads these off the look)
 const DEMON_TAILS = [0x2a2020, 0x8a1a1a, 0xd8d0c0];
 const ANGEL_WINGS = [0xf4f4ff, 0xf0e0a0, 0xa8a8b0, 0x2a2a30];
+// a fallen angel's (this game's own): black, charcoal, ash-grey; and the tips, crimson or burnt
+const FALLEN_WINGS = [0x1e1c22, 0x2a2a30, 0x4a4a50, 0x8a8a90, 0xb0aeb0];
+const FALLEN_TIPS = [0x9a1a2a, 0x6a0a14, 0x3a2a1a];
 const WOLF_TAILS = [0x6a6a70, 0x3a3030, 0xc8b8a0, 0xe8e4dc, 0x8a5a3a];
 // the race's own colour in look.feature: a dragonoid's scales, a dullahan's collar, a minotaur's horns
 export const FEATURE = {
@@ -151,6 +157,7 @@ const RACE_ROWS = {
   dullahan: [choice('head', 'Head', [[null, 'On the collar'], ['arm', 'Carried'], ['float', 'Floating']], 'Race')],
   demon: [choice('horns', 'Horn shape', [[null, 'Curled'], ['ram', 'Ram'], ['straight', 'Straight'], ['small', 'Small']], 'Race')],
   angel: [choice('wingPairs', 'Wings', [[null, 'One pair'], [2, 'Two pairs'], [3, 'Three pairs']], 'Race')],
+  fallen_angel: [choice('wingPairs', 'Wings', [[null, 'One pair'], [2, 'Two pairs'], [3, 'Three pairs']], 'Race')],
   elf: [choice('ears', 'Ears', [[null, 'Long'], ['swept', 'Swept back'], ['low', 'Drooping']], 'Race')],
   dark_elf: [choice('ears', 'Ears', [[null, 'Long'], ['swept', 'Swept back'], ['low', 'Drooping']], 'Race')],
   goblin: [choice('ears', 'Ears', [[null, 'Long'], ['torn', 'Torn'], ['low', 'Drooping']], 'Race')],
@@ -219,6 +226,11 @@ export function lookOptions(race, sex) {
     rows.push(swatch('wings', 'Wing colour', ANGEL_WINGS, 'Race'));
     rows.push(choice('noHalo', 'Halo', [[false, 'Shining'], [true, 'Hidden']], 'Race'));
   }
+  if (race === 'fallen_angel') {
+    rows.push(swatch('wings', 'Wing colour', FALLEN_WINGS, 'Race'));
+    rows.push(swatch('wingTips', 'Wing tips', FALLEN_TIPS, 'Race', 'Plain'));
+    rows.push(choice('noHalo', 'Halo', [[false, 'Cracked'], [true, 'None']], 'Race'));
+  }
   if (R.wolf) rows.push(swatch('tailCol', 'Tail', WOLF_TAILS, 'Race', 'Hair'));
   if (FEATURE[race]) rows.push(swatch('feature', FEATURE[race].label, FEATURE[race].values, 'Race'));
   rows.push(...(RACE_ROWS[race] || []));
@@ -235,7 +247,7 @@ export const LOOK_GROUPS = ['Body', 'Hair', 'Face', 'Race', 'Clothes'];
 export function lookValue(look, key, race, sex) {
   if (look[key] != null) return look[key];
   const R = RACE_LOOK[race] || RACE_LOOK.human;
-  const D = { height: 0, build: 'average', hairStyle: raceHair(race, sex)[0] ?? 0, stitches: false, freckles: false, scar: null, earring: null, noHorns: false, noHalo: false, eye2: null, paint: null, glasses: null, tailCol: null, eyes: R.eyes ?? null, wings: R.wings ?? null, feature: featureDefault(race),
+  const D = { height: 0, build: 'average', hairStyle: raceHair(race, sex)[0] ?? 0, stitches: false, freckles: false, scar: null, earring: null, noHorns: false, noHalo: false, wingTips: null, eye2: null, paint: null, glasses: null, tailCol: null, eyes: R.eyes ?? null, wings: R.wings ?? null, feature: featureDefault(race),
     beard: R.beard && sex !== 'f' ? 'long' : 'none' };
   return key in D ? D[key] : null;
 }
@@ -270,6 +282,7 @@ export function randomLook(race, sex, seed = (Math.random() * 1e9) | 0) {
     if (r.chance(0.12)) L.earring = r.pick(Object.keys(METALS_WORN));
   }
   if (race === 'angel' && r.chance(0.2)) L.wings = r.pick(ANGEL_WINGS);
+  if (race === 'fallen_angel') { if (r.chance(0.4)) L.wings = r.pick(FALLEN_WINGS); if (r.chance(0.35)) L.wingTips = r.pick(FALLEN_TIPS); if (r.chance(0.3)) L.noHalo = true; }
   if (race === 'demon' && r.chance(0.3)) L.tailCol = r.pick(DEMON_TAILS);
   if (R.wolf && r.chance(0.25)) L.tailCol = r.pick(WOLF_TAILS);
   if (FEATURE[race] && r.chance(0.35)) L.feature = r.pick(FEATURE[race].values);

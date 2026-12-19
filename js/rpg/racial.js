@@ -36,6 +36,8 @@ export const Racial = {
     for (const u of this.units) {
       if (!u.alive) continue;
       if (this.uqHas(u, 'dwarf') && !this.has(u, 'stood')) u.statuses.push({ id: 'stood', turns: 99 });
+      // the Fallen Host (Wings of Ruin): a fallen angel's Lesser Fallen Angels descend beside it
+      if (this.uqRace(u) === 'fallen_angel' && u.ref) this.fallenHostArrives(u);
       if (u.talent === 'lucky') u.luck = 1;
       // a werewolf caught by the night changes before anything else happens
       if (this.uqHas(u, 'werewolf') && this.ctx.night) {
@@ -50,7 +52,7 @@ export const Racial = {
   uqStartTurn(u) {
     // the hive's marks last until the one who made them acts again
     for (const v of this.units) if (v.statuses.length) v.statuses = v.statuses.filter((s) => !(s.id === 'hivemark' && s.src === u.uid));
-    u.wingUsed = false; u.run = null; u.flew = false;
+    u.wingUsed = false; u.ruinUsed = false; u.run = null; u.flew = false;
     if (u.mimic && --u.mimic.turns <= 0) this.endMimic(u);
     // a ghost inside another waits there to be thrown out
     if (u.inside) { this.skipTurn = true; return true; }
@@ -280,6 +282,21 @@ export const Racial = {
     this.wingCut = a;
     this.emit({ type: 'callout', uid: a.uid, label: 'Sheltering Wings', text: `${a.name} spreads their wings over ${t.name} and takes it instead!` });
     return a;
+  },
+  // Wings of Ruin (fallen angel): a foe's hit on an ally beside a fallen angel is paid back, a quarter of it as negative
+  // damage, once a round (the fallen angel's own turn starts the round again). An undead attacker is spared it: it would
+  // only drink it. Returns the fallen angel who answers, or null.
+  uqRuinOf(t, src, amount, o) {
+    if (!src || src === t || !src.alive || o.dot || o.env || o.ruin || amount <= 0 || !this.hostile(src, t)) return null;
+    if ((src.resist?.negative ?? 1) <= 0) return null;
+    return this.units.find((v) => v.alive && v !== t && !v.stowed && !v.ruinUsed && this.uqHas(v, 'fallen_angel') && v.side === t.side && !this.hostile(v, t)
+      && cheb(v.x, v.z, t.x, t.z) <= 1 && !this.disabled(v)) || null;
+  },
+  uqRuin(a, src, amount) {
+    if (!a.alive || !src.alive || this.state !== 'active') return;
+    a.ruinUsed = true;
+    this.emit({ type: 'callout', uid: a.uid, label: 'Wings of Ruin', text: `${a.name}'s black wings lash back at ${src.name}!` });
+    this.damage(src, Math.max(1, Math.round(amount * 0.25)), 'negative', a, { ruin: true, dot: true }); // (no blow to answer: dot)
   },
   // after u's blow (anyHit) on t: the hive's mark, rot, a minotaur's goring
   uqOnHit(u, t, ab, id, physical, gored) {

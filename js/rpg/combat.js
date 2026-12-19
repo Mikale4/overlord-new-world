@@ -10,7 +10,7 @@ import { charTraits, monsterTraits, charAI, traitN, stackChance, HAND_TRAITS, en
 import { BattleAI } from './battleai.js';
 import { Worship } from './worship.js';
 import { Racial, wildBeastFor } from './racial.js';
-import { talentOf, practiceBonus } from '../data/unique.js';
+import { talentOf, practiceBonus, fallenHost } from '../data/unique.js';
 import { BREAKS } from '../data/spiritualist.js';
 import { SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
 
@@ -30,6 +30,8 @@ const MIND = new Set(['charm', 'fear', 'sleep']);
 export const BARD_ODDS = { over: 1.5, per: 50, lo: 0.35, hi: 1.5, cap: 0.95 };
 // The longest a succubus's charm or sleep can hold through blows (Beguiling); a longer one breaks on a blow as any other.
 export const HELD_MAX = 6;
+// Song of the Fall (a Fallen Angel Bard's): a charm's chance on an angel or a human, and how much of its Magic Defence it resists with
+export const FALLEN_MUSE = { chance: 1.25, resist: 0.75 };
 
 export const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 // "2 Grey Wolves, an Ogre and a Troll": units (or anything with a name) counted by name, in the order first seen.
@@ -44,7 +46,7 @@ export function countNames(list) {
 // ---------------------------------------------------------------------------------------------
 // Units
 // Player races that count as monster kinds for holy ground, smites and negative energy.
-const RACE_TAG = { demon: 'demon', angel: 'angel', automaton: 'construct' };
+const RACE_TAG = { demon: 'demon', angel: 'angel', fallen_angel: 'fallen', automaton: 'construct' };
 // What a weapon's own on-hit status is rolled as: a blow (the wielder's technique against the foe's Fortitude).
 const WEAPON_BLOW = { kind: 'melee', school: 'martial' };
 export function unitFromChar(c, side, o = {}) {
@@ -1460,10 +1462,12 @@ export class Battle {
       text: `${t.name} takes ${amount}${o.crit ? ' (critical)' : ''} ${dtype === 'true' ? '' : dtype + ' '}damage.` });
     if (held) this.emit({ type: 'callout', uid: t.uid, label: 'Interceded', text: `Something holds ${t.name} back from death. (Intercession)` });
     this.uqHurt(t); // Blood Pool, Molt
+    const ruin = this.uqRuinOf(t, src, amount, o); // Wings of Ruin: paid back once the blow is done (rpg/racial.js)
     if (t.hp <= 0) {
       if (t.undying > 0) { t.undying--; t.hp = 1; this.emit({ type: 'text', uid: t.uid, text: `${t.name} refuses to fall! (Undying${t.undying ? `: ${t.undying} more this battle` : ''})` }); return amount; }
       this.kill(t, src);
     }
+    if (ruin) this.uqRuin(ruin, src, amount);
     if (t.morph && t.alive && !t.morphed && t.hp <= t.maxHp * t.morph.at) this.morph(t);
     this.addFury(t, 6);
     if (dtype === 'fire' && !o.dot && !o.env && this.groundAt(t.x, t.z)?.type === 'brambles') this.ignite(t.x, t.z, src);
@@ -1647,8 +1651,14 @@ export class Battle {
   // mind effects (fear, charm, sleep, taunts, demoralising) use presence against magic defence.
   statusOdds(src, t, id, ab) {
     if (!ab) return [src.s.matk, t.s.mdef]; // bombs, burning ground, collisions
-    if (this.pen) { const [p, r] = this.statusOddsRaw(src, t, id, ab); return [p, r * 0.5]; } // Penetrate Magic
-    return this.statusOddsRaw(src, t, id, ab);
+    const muse = this.fallenMuse(src, t, id) ? FALLEN_MUSE.resist : 1;
+    if (this.pen) { const [p, r] = this.statusOddsRaw(src, t, id, ab); return [p, r * 0.5 * muse]; } // Penetrate Magic
+    const [p, r] = this.statusOddsRaw(src, t, id, ab);
+    return [p, r * muse];
+  }
+  // Song of the Fall (a Fallen Angel Bard's own, data/abilities.js fallen_muse): a charm on a hostile angel or human
+  fallenMuse(src, t, id) {
+    return id === 'charm' && !!src?.passives?.includes('fallen_muse') && (t.tags?.includes('angel') || t.tags?.includes('human')) && this.hostile(src, t);
   }
   // The odds a status lands on a foe, before the caster's Focus: the listed chance, by how the power behind it measures
   // up to what resists it; less on a boss, or on a foe far above the caster. A Bard's skills (ab.bardic: any a Bard
@@ -1661,6 +1671,7 @@ export class Battle {
       : chance * clamp(1 - (rs - pw * 0.5) / 60, 0.35, 1.1);
     if (t.boss) c *= 0.4;
     if (t.lvl > src.lvl + 10) c *= 0.5;
+    if (this.fallenMuse(src, t, id)) c *= FALLEN_MUSE.chance;
     // a guarded mind (resist.mental below 1: an elf's, a Spellward Amulet's) turns charm, fear and sleep aside that much
     // more often; a dull one (above 1) less. 0 is immunity, handled before this (character.js derived)
     if (MIND.has(id) && this.hostile(src, t)) { const m = t.resist?.mental; if (m != null && m !== 1) c *= clamp(m, 0, 2); }
@@ -1749,6 +1760,7 @@ export class Battle {
       const lvl = this.summonLevel(u, sm);
       const z = unitFromMonster(sm.id, u.side, { lvl, summoner: u.uid, summonTurns: sm.turns + 2 * traitN(u, 'wild'), controlled: u.controlled, ...(sm.name ? { name: sm.name } : {}) });
       if (u.kind === 'char' && u.ref?.race === 'dark_elf' && MONSTERS[sm.id].tags.includes('beast')) { z.maxHp = Math.round(z.maxHp * 1.2); z.hp = z.maxHp; z.s.dmg = z.s.dmg.map((v) => v * 1.2); }
+      this.fallSummon(u, z);
       z.x = spots[i][0]; z.z = spots[i][1]; z.ct = 40;
       z.fx = u.fx; z.fz = u.fz;
       this.add(z);
@@ -1764,8 +1776,44 @@ export class Battle {
     if (!sm) return [];
     if (sm.fromCorpse) { const c = corpse || this.corpses[0]; return c ? [unitFromMonster('zombie', u.side, { lvl: Math.max(3, Math.round(c.lvl * 0.8)) })] : []; }
     if (!MONSTERS[sm.id]) return [];
-    const z = unitFromMonster(sm.id, u.side, { lvl: this.summonLevel(u, sm) });
+    const z = this.fallSummon(u, unitFromMonster(sm.id, u.side, { lvl: this.summonLevel(u, sm) }));
     return Array(sm.n || 1).fill(z);
+  }
+  // A Fallen Angel's summons (this game's own; data/raceclass.js ENERGY.fallen): the angels it calls come black-winged,
+  // as strong as any, but fallen: holy light turned to ruin, and holy harm burns them as it burns their summoner.
+  fallSummon(u, z) {
+    if (u?.kind !== 'char' || u.race !== 'fallen_angel' || !z.tags.includes('angel')) return z;
+    const SWAP = { holy_light: 'ruin_bolt', holy_smite: 'unholy_smite' };
+    z.name = `Fallen ${z.name}`;
+    z.tags = z.tags.map((t) => (t === 'angel' ? 'fallen' : t));
+    z.resist = { ...z.resist, holy: 1.25, negative: 0.5 };
+    if (z.s.dtype === 'holy') z.s.dtype = 'negative';
+    z.abilities = z.abilities.map((a) => SWAP[a] || a);
+    z.look = { ...(z.look || {}), race: 'fallen_angel', armorCol: 0x2a2a30, metal: 'iron' };
+    return z;
+  }
+  // The Fallen Host (Wings of Ruin, a fallen angel's): Lesser Fallen Angels at its side from the first moment of the
+  // battle, as many and as strong as its racial classes taken to the full make them (data/unique.js fallenHost).
+  fallenHostArrives(u) {
+    const H = fallenHost(u.ref), m = H.mul;
+    const spots = [];
+    for (let r = 1; r <= 3 && spots.length < H.n; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r || spots.length >= H.n) continue;
+      const x = u.x + dx, z = u.z + dz;
+      if (this.free(x, z) && !spots.some(([a, b]) => a === x && b === z)) spots.push([x, z]);
+    }
+    for (const [x, zz] of spots) {
+      const z = unitFromMonster('lesser_fallen_angel', u.side, { lvl: H.lvl, summoner: u.uid, summonTurns: 99, controlled: u.controlled });
+      z.maxHp = Math.round(z.maxHp * m); z.hp = z.maxHp;
+      z.s.dmg = z.s.dmg.map((v) => v * m);
+      for (const k of ['matk', 'natk', 'heal', 'patk', 'pres']) z.s[k] *= m;
+      z.s.def = Math.round(z.s.def * m); z.s.mdef = Math.round(z.s.mdef * m);
+      z.abilities = H.abilities.filter((a) => ABILITIES[a]);
+      z.x = x; z.z = zz; z.fx = u.fx; z.fz = u.fz;
+      if (u.owner) z.owner = u.owner;
+      this.add(z);
+    }
+    if (spots.length) this.emit({ type: 'text', text: `${spots.length === 1 ? 'A Lesser Fallen Angel descends' : `${spots.length} Lesser Fallen Angels descend`} at ${u.name}'s side. (Wings of Ruin${H.full ? `: ${H.full} racial class${H.full > 1 ? 'es' : ''} taken to the full` : ''})` });
   }
 
   // ---------------------------------------------------------------- the story's equipment (data/canon_gear.js)

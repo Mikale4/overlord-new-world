@@ -193,6 +193,34 @@ export const SPIRIT_SKILLS = {
     desc: 'Prayer, once a battle, always gathered for 3 turns. Light falls on every foe on the field: 24 + 180% of your Worship power (holy), ×2 against undead and demons.' }),
 };
 
+// A Fallen Angel's prayers and chants (this game's own; data/races.js fallen_angel): the light it calls down fell with
+// it. Each that would deal holy damage has a fallen form (data/raceclass.js ENERGY.fallen swaps them in), the same in
+// every number but that its harm is fallen light, dealt as arcane damage: no foe resists it and none is healed by it,
+// and a chant of it strikes every foe round you, not only the undead and demons. Hallowed Ground and the Choir of
+// Heaven change the same way (rpg/worship.js lightOf).
+const FALLEN_NAMES = {
+  sp_smite: 'Smite of the Fallen', sp_lance: 'Lance of Dusk', sp_searing: 'Smouldering Psalm', sp_dirge: 'Dirge of the Fallen',
+  sp_pillar: 'Pillar of Ruin', sp_rain: 'Rain of Ash', sp_sun_verdict: 'Eclipse\'s Verdict', sp_wrath: 'Wrath of the Fallen',
+  sp_starfall: 'Fallen Star Prayer', sp_last_judgement: 'Last Rebellion', sp_two_edges: 'Black-Edged Psalm', sp_dawn: 'Hymn of Dusk',
+  sp_verdict: 'Fallen Verdict', sp_banish: 'Casting Down', sp_unmaking: 'Unmaking Shadow', sp_descent: 'Descent of the Fallen',
+  sp_hallowed_ground: 'Ashen Ground', sp_choir: 'Choir of the Fallen',
+};
+const FALLEN_TEXT = {
+  sp_smite: 'Prayer. Your fallen light strikes one foe within 6 cells for 8 + 55% of your Worship power (fallen light: arcane), ×1.5 against undead and demons. It follows them wherever they go.',
+  sp_two_edges: 'Chant. Within 3 cells of you, your allies (and you) are healed for 6 + 40% of your Worship power and every foe takes as much fallen-light damage (arcane: none resists it, none is healed by it).',
+  sp_dawn: 'Chant. Within 3 cells of you, your allies (and you) are freed of every ailment, and every foe takes 10 + 60% of your Worship power (fallen light: arcane; none resists it, none is healed by it).',
+  sp_descent: 'Prayer, once a battle, always gathered for 3 turns. Fallen light pours over every foe on the field: 24 + 180% of your Worship power (arcane), ×2 against undead and demons.',
+  sp_hallowed_ground: 'While you pray, every foe next to you takes 3 + 10% of your Worship power (fallen light: arcane) at the start of each of your turns.',
+};
+export const FALLEN_PRAYERS = {};
+for (const id of Object.keys(FALLEN_NAMES)) {
+  const a = SPIRIT_SKILLS[id], f = { ...a, name: FALLEN_NAMES[id], fallenOf: id };
+  if (a.dtype === 'holy') f.dtype = 'arcane';
+  if (a.both) { f.both = { ...a.both, harm: { ...a.both.harm, dtype: 'arcane' } }; delete f.both.harmTags; }
+  f.desc = FALLEN_TEXT[id] || a.desc.replace(/\(holy\)/g, '(fallen light: arcane)').replace(/holy damage/g, 'fallen-light damage (arcane)').replace(/Choir of Heaven/g, 'Choir of the Fallen');
+  FALLEN_PRAYERS[id + '_fallen'] = f;
+}
+
 // Each Spiritualist level's slot and the three it rolls among (data/rolls.js POOLS), in the order of the class's table.
 export const SPIRIT_POOLS = {
   sp_smite: ['sp_smite', 'sp_lance', 'sp_searing'],

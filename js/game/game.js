@@ -1953,8 +1953,10 @@ export class Game {
   // nothing that rebuilds or re-shows a world model (a setting, a model swap, a battle started mid-frame) can
   // put a second copy of anyone on the field.
   keepWorldHidden() {
-    // watching a bout from the stands, you are in the crowd, not on the field
-    if (this.player.model && !this.battle?.meta?.spectate) this.player.model.visible = false;
+    // watching a bout from the stands, you are in the crowd, not on the field (a bout of yours, the Ranked Ladder's:
+    // your four are on the field, and you are not seen apart from them, as in any fight)
+    const sp = this.battle?.meta?.spectate;
+    if (this.player.model && (!sp || sp.play)) this.player.model.visible = false;
     for (const e of this.hidden || []) if (e.model) {
       e.model.visible = false;
       if(e.quarryModel) this.entities.clearHunt(e);
@@ -5352,7 +5354,10 @@ export class Game {
     // (those who are standing in the world already, u.ent, start where they stand, as in a fight of yours)
     const hintAt = (u) => (u.ent ? { x: Math.floor(u.ent.body.pos.x) - grid.ox, z: Math.floor(u.ent.body.pos.z) - grid.oz } : null);
     const battle = ARN.boutBattle(grid, c, a, b, { hintAt, seed: o.seed ?? ((S.t | 0) ^ 0x5b), title: o.title, sun: o.sun ?? this.battleCtx().sun, noSteal: !!o.noSteal });
-    battle.meta = { ...(id ? { arena: id } : {}), spectate: { nameA: o.nameA || ARN.foeNames(A), nameB: o.nameB || ARN.foeNames(B), note: o.note || '', bell: o.bell !== false, from: o.from || null } };
+    battle.meta = { ...(id ? { arena: id } : {}), spectate: { nameA: o.nameA || ARN.foeNames(A), nameB: o.nameB || ARN.foeNames(B), note: o.note || '', bell: o.bell !== false, from: o.from || null, play: !!o.play } };
+    // (o.play: a bout of yours, not one you watch: side a is yours to move, by hand or on Auto, as in any fight of
+    // yours; the Ranked Ladder, game/pground.js fight)
+    if (o.play) for (const u of a) u.controlled = true;
     battle.onEnd = o.onDone;
     this.battleCut = o.cut || null; // a room's walls cut away over head height, as in startBattle
     this.battle = battle;

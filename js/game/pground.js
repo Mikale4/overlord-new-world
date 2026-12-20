@@ -5,9 +5,9 @@
 // - The Ranked Ladder (the Ranked Ladder tab of all three arenas, js/ui/pgui.js). Put up a defence of four, chosen
 //   from you, your party, the guild's people you made and your lair's members. Find opponent: the save program picks
 //   a defence near your rating and level, and the seed of the fight. You see their four, then choose your four to
-//   attack with (the last four are remembered). Both sides fight on Auto (rpg/arena.js boutUnseen, or watched from the
-//   stands, turn for turn the same fight); an unseen bout is fought in a background thread (pgwork.js) so the game
-//   never stalls. Ratings move as in chess (the Elo reckoning). A win pays the marks of an even bout at the arena you
+//   attack with (the last four are remembered). You fight it as any fight of yours: your four by hand, or on Auto
+//   (Game.spectateBout with o.play), the defence on Auto; or take just the result, both sides on Auto, fought in a
+//   background thread (pgwork.js) so the game never stalls. Ratings move as in chess (the Elo reckoning). A win pays the marks of an even bout at the arena you
 //   fought from (RANKED_WIN), and the first ten ranked fights of a day pay fame there, win or lose (rankedFame). Ten
 //   bouts a day; a bout found and never fought counts as a loss. Nothing is stolen in a bout, nothing it does to
 //   anyone's gear is kept (the bout fights copies), and what was learned in it is (learned).
@@ -121,7 +121,7 @@ export function sideUnits(g, side, key, as) {
   }
   return kitUnits(g, { ...side.kit, chars: fourOf(side.kit?.chars) }, key, as, ctx);
 }
-// The two sides of a bout as battle units: yours as allies, theirs as foes, everyone on Auto.
+// The two sides of a bout as battle units: yours as allies, theirs as foes (on Auto; yours too, unless you fight it).
 export function boutUnits(g, mine, theirs) {
   return { a: sideUnits(g, mine, 'pga', 'ally'), b: sideUnits(g, theirs, 'pgb', 'enemy') };
 }
@@ -286,9 +286,10 @@ export class ProvingWorlds {
       return r;
     });
   }
-  // Fight the opponent found with the four you picked (keys; kept in the save, S.pgAtk, for next time): watched from
-  // the stands (Game.spectateBout), or only the result. at: the arena you fight from (its fame and marks are won).
-  fight(watch, keys = this.g.S.pgAtk, at = PG_ARENA) {
+  // Fight the opponent found with the four you picked (keys; kept in the save, S.pgAtk, for next time): fought by you
+  // (play: your four by hand or on Auto, as in any fight; Game.spectateBout with o.play), or only the result, both
+  // sides on Auto. at: the arena you fight from (its fame and marks are won).
+  fight(play, keys = this.g.S.pgAtk, at = PG_ARENA) {
     const g = this.g, S = g.S, B = this.bout;
     if (!B || this.busy) return;
     const team = pickChars(g, keys);
@@ -296,7 +297,7 @@ export class ProvingWorlds {
     S.pgAtk = team.map((c) => keyOf(g, c));
     this.at = at; this.atkNames = team.map((c) => c.name);
     const mine = { kit: partyKit(team) };
-    if (!watch) {
+    if (!play) {
       // only the result: fought where it stalls nothing (boutAway), then reported
       this.run('The bout is being fought…', () => boutAway(g, mine, B.theirs, B.bout.seed).catch((e) => { throw fail('setup', 'That bout could not be set up: ' + (e.message || e)); }))
         .then((res) => { if (res) this.report(res); });
@@ -308,7 +309,7 @@ export class ProvingWorlds {
     // on the sand of the arena you are at, with the crowd, when you are there; where you stand otherwise (a bout falls
     // out the same wherever it is fought on a level floor)
     const here = g.world?.plan?.meta?.arena?.id === at;
-    g.spectateBout(here ? at : null, null, null, { units, flat: true, seed: B.bout.seed, title, nameA: 'Your four', nameB: B.theirs.house ? B.theirs.name : `${B.theirs.name}'s defence`, note: 'a bout on the Ranked Ladder, fought on Auto', noSteal: true, onDone: (r) => this.report({ ...r, watched: true }) });
+    g.spectateBout(here ? at : null, null, null, { units, flat: true, seed: B.bout.seed, title, nameA: 'Your four', nameB: B.theirs.house ? B.theirs.name : `${B.theirs.name}'s defence`, note: 'a bout on the Ranked Ladder', play: true, noSteal: true, onDone: (r) => this.report({ ...r, watched: true }) });
   }
   report(res) {
     const g = this.g, B = this.bout;

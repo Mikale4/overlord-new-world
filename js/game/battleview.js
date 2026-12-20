@@ -77,7 +77,8 @@ export class BattleView {
     this.b = battle; this.opts = opts;
     // a fight between players (game/cooppvp.js), seen by the one attacked: their side is drawn as the near side
     this.flip = !!(battle.meta?.coopPvp && battle.meta.pvpDef && battle.meta.pvpDef === this.g.coop?.meKey);
-    // a bout watched from the stands (game.js spectateBout): nobody here is yours to move
+    // a bout watched from the stands (game.js spectateBout): nobody here is yours to move, unless it is a bout of
+    // yours (watch.play, the Ranked Ladder): your four are yours, by hand or on Auto, as in any fight
     this.watch = battle.meta?.spectate || null; this.skip = false;
     this.watchN = battle.units.filter((u) => /_[ab]$/.test(u.uid)).length;
     this.busy = false; this.sel = null; this.pending = null; this.over = false; this.cur = null; this.inspect = null; this.hover = null; this.preview = null; this.disp = null; this.dispSig = null; this.playing = 0;
@@ -151,7 +152,7 @@ export class BattleView {
       this.log(`<b>${esc(title)}</b>`);
       const co = pvp ? (M.pvpTown ? 'In town: whoever loses is knocked out' : 'Out here whoever loses falls')
         : battle.coop && battle.coop.owner !== this.g.coop?.meKey ? (battle.coop.watch ? `Watching ${this.g.coop.nameOf(battle.coop.owner)}'s fight` : `${this.g.coop.nameOf(battle.coop.owner)}'s fight`) : null;
-      if (this.watch) this.banner(battle.title, this.watch.from || 'From the stands', 'title');
+      if (this.watch) this.banner(battle.title, this.watch.from || (this.watch.play ? (this.auto ? 'Your four, on Auto' : 'Your four: your move') : 'From the stands'), 'title');
       else this.banner(title, co || (battle.war ? (battle.war.escape ? 'Get out' : { hold: 'Hold the line', head: 'Cut down their commander', break: 'Break their line' }[battle.war.objective] || 'Battle') : 'Battle'), 'title');
       this.sfx('start');
     }
@@ -262,11 +263,10 @@ export class BattleView {
     W.winner = st === 'victory' ? 'a' : st === 'defeat' ? 'b' : hp(mine('a')) >= hp(mine('b')) ? 'a' : 'b';
     W.decision = st === 'active';
     W.rounds = boutRounds(b.turn, this.watchN);
-    const name = W.winner === 'a' ? W.nameA : W.nameB;
-    this.banner(`${name} ${/ and /.test(name) ? 'win' : 'wins'}`, W.decision ? 'At the bell: the judges\' decision' : `In ${W.rounds} round${W.rounds === 1 ? '' : 's'}`, 'victory');
-    const many = / and /.test(name);
+    const name = W.winner === 'a' ? W.nameA : W.nameB, many = / and |^Your /.test(name), lost = W.play && W.winner === 'b';
+    this.banner(`${name} ${many ? 'win' : 'wins'}`, W.decision ? 'At the bell: the judges\' decision' : `In ${W.rounds} round${W.rounds === 1 ? '' : 's'}`, lost ? 'defeat' : 'victory');
     this.log(`<b>${esc(name)}</b> ${W.decision ? `take${many ? '' : 's'} the judges' decision` : `win${many ? '' : 's'}`}.`);
-    this.sfx('victory');
+    this.sfx(lost ? 'defeat' : 'victory');
     for (const u of b.units) if (u.alive && u.uid.endsWith('_' + W.winner)) { const m = this.models.get(u.uid); if (m) playAction(m, 'cheer', 1.4); }
     this.renderUI();
     setTimeout(() => { if (this.b === b) this.g.endBattle(b); }, 2200);
@@ -1510,7 +1510,7 @@ export class BattleView {
     const acting = !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${theirs ? (u.name === theirs ? `${esc(theirs)} is deciding…` : `${esc(theirs)} is deciding for ${esc(u.name)}…`) : `${esc(u.name)} is acting…`}${W ? ` <small>${W.bell === false ? `Round ${boutRounds(b.turn, this.watchN)}` : `Round ${Math.min(BELL, boutRounds(b.turn, this.watchN))} of ${BELL}`}${W.note ? ` · ${esc(W.note)}` : ''}</small>` : ''}</div>` : '';
     this.main.classList.toggle('war', !!b.war);
     this.main.innerHTML = `${b.war ? this.warStrip(b) : ''}<div class="bt-order">${order}</div>${card}${actions ? `<div class="bt-bar">${actions}</div>` : acting}
-      <div class="bt-side"><button class="cmd small" data-cmd="speed" title="Battle speed">${icon('fast')}<span>×${this.speed}</span></button>${b.coop?.watch ? (this.over ? '' : `<button class="cmd small" data-cmd="leave" title="Stop watching this fight">${icon('back')}<span>Stop watching</span></button>`) : this.ownerAuto && !this.over ? `<button class="cmd small on" data-cmd="takeover" title="Auto is playing your turns: take them back">${icon('auto')}<span>Take over</span></button>` : ''}${W ? (this.over ? '' : `<button class="cmd small" data-cmd="skip" title="Skip to the end of the bout">${icon('next')}<span>Skip</span></button>`) : b.coop?.watch ? '' : `<button class="cmd small ${this.auto ? 'on' : ''}" data-cmd="autoall" title="Let the party fight on its own">${icon('auto')}<span>Auto ${this.auto ? 'on' : 'off'}</span></button>`}<button class="cmd small ${this.showLog ? 'on' : ''}" data-cmd="log" title="Battle log">${icon('book')}</button></div>`;
+      <div class="bt-side"><button class="cmd small" data-cmd="speed" title="Battle speed">${icon('fast')}<span>×${this.speed}</span></button>${b.coop?.watch ? (this.over ? '' : `<button class="cmd small" data-cmd="leave" title="Stop watching this fight">${icon('back')}<span>Stop watching</span></button>`) : this.ownerAuto && !this.over ? `<button class="cmd small on" data-cmd="takeover" title="Auto is playing your turns: take them back">${icon('auto')}<span>Take over</span></button>` : ''}${W && !W.play ? (this.over ? '' : `<button class="cmd small" data-cmd="skip" title="Skip to the end of the bout">${icon('next')}<span>Skip</span></button>`) : b.coop?.watch || this.skip ? '' : `${W && this.auto && !this.over ? `<button class="cmd small" data-cmd="skip" title="Auto is fighting it: skip to the end of the bout">${icon('next')}<span>Skip</span></button>` : ''}<button class="cmd small ${this.auto ? 'on' : ''}" data-cmd="autoall" title="Let the party fight on its own">${icon('auto')}<span>Auto ${this.auto ? 'on' : 'off'}</span></button>`}<button class="cmd small ${this.showLog ? 'on' : ''}" data-cmd="log" title="Battle log">${icon('book')}</button></div>`;
     this.logEl.classList.toggle('hidden', !this.showLog);
     this.main.querySelectorAll('[data-cmd]').forEach((bt) => bt.onclick = () => this.cmd(bt.dataset.cmd));
     this.main.querySelectorAll('[data-ab]').forEach((bt) => bt.onclick = () => this.choose(bt.dataset.ab));
@@ -1552,18 +1552,18 @@ export class BattleView {
   cmd(c) {
     if (c === 'speed') { this.speed = SPEEDS[(SPEEDS.indexOf(this.speed) + 1) % SPEEDS.length]; this.renderUI(); return; }
     if (c === 'skip') {
-      if (!this.watch || this.over || this.skip) return;
+      if (!this.watch || this.over || this.skip || (this.watch.play && !this.auto)) return;
       this.skip = true;
       for (const tw of this.tweens.splice(0)) { tw.fn(1); tw.res(); }
       for (const w of this.waits.splice(0)) w.res();
       this.renderUI();
       return;
     }
-    if (c === 'autoall') { this.auto = !this.auto; this.renderUI(); if (this.auto && this.mine(this.cur) && !this.busy) this.autoTurn(); return; }
+    if (c === 'autoall') { if (this.skip || (this.watch && !this.watch.play)) return; this.auto = !this.auto; this.renderUI(); if (this.auto && this.mine(this.cur) && !this.busy) this.autoTurn(); return; }
     if (c === 'log') { this.showLog = !this.showLog; this.renderUI(); this.logEl.scrollTop = this.logEl.scrollHeight; return; }
     if (c === 'leave') { if (this.b?.coop?.watch) this.leaveShared('watch'); return; }
     if (c === 'takeover' || (this.ownerAuto && c !== 'autoall')) { this.takeBack(); if (c === 'takeover') return; }
-    if (this.watch || this.b?.coop?.watch) return; // nothing else is yours to command in someone else's bout
+    if ((this.watch && !this.watch.play) || this.b?.coop?.watch) return; // nothing else is yours to command in someone else's bout
     if (this.busy || !this.cur || !this.mine(this.cur)) return;
     if (c === 'items') { this.mode = 'items'; this.renderUI(); }
     else if (c === 'back') this.cancel();

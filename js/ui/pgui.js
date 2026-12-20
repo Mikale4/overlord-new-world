@@ -38,7 +38,7 @@ const four = (chars, big = false) => `<div class="pg-four">${chars.map((c) => `<
 export function rankedHTML(ui, id) {
   const g = ui.g, S = g.S, P = g.pg, why = P.why();
   faces = [];
-  const intro = `<p class="muted">The Ranked Ladder: players of every world, and the house's own teams, fight here four against four, on Auto. Put up a defence of four for others to challenge while you are away. Then find an opponent: see who they are, pick the four you fight them with, and fight. A win moves your rating up and earns ${RANKED_WIN.marks} marks here; a loss costs a little rating. Your first ${RANKED_FAME_BOUTS} ranked fights of each day pay fame here too: +${RANKED_WIN.fame} for a win, +${RANKED_LOSS_FAME} for a loss. Nothing can be stolen, and whatever a bout does to anyone's gear is undone after it; what your people learn in it, they keep. No potions, and no running.</p>`;
+  const intro = `<p class="muted">The Ranked Ladder: players of every world, and the house's own teams, fight here four against four. Put up a defence of four for others to challenge while you are away. Then find an opponent: see who they are, pick the four you fight them with, and fight: by hand or on Auto, as in any fight of yours (your defence always fights on Auto), or take just the result, both sides on Auto. A win moves your rating up and earns ${RANKED_WIN.marks} marks here; a loss costs a little rating. Your first ${RANKED_FAME_BOUTS} ranked fights of each day pay fame here too: +${RANKED_WIN.fame} for a win, +${RANKED_LOSS_FAME} for a loss. Nothing can be stolen, and whatever a bout does to anyone's gear is undone after it; what your people learn in it, they keep. No potions, and no running.</p>`;
   if (why) return `${intro}<p class="warn">${esc(why)}</p>`;
   if (P.stale()) setTimeout(() => P.refresh(), 0);
   const state = `${P.busy ? `<p class="muted">${esc(P.busy)}</p>` : ''}${P.err ? `<p class="warn">${esc(P.err)}</p>` : ''}`;
@@ -73,7 +73,7 @@ export function rankedHTML(ui, id) {
     out += `<p><b>Your four</b> <small class="muted">${atk.length !== PG_TEAM ? `pick ${PG_TEAM - atk.length} more` : last && atk.join() === last.join() ? 'the four you fought with last time; change them if you like' : last ? 'change them if you like' : 'your defence, to begin with; change them if you like'}</small></p>
       ${four(pickChars(g, atk), true)}${picker(ui, 'atk', atk, roster)}
       <p class="muted small">Now it is found, it must be fought: a bout not fought within 15 minutes counts as a loss.</p>
-      <div class="row"><button class="btn primary" data-pgfight="1" ${dis || (atk.length !== PG_TEAM ? 'disabled' : '')}>Watch from the stands</button><button class="btn" data-pgfight="0" ${dis || (atk.length !== PG_TEAM ? 'disabled' : '')}>Just the result</button></div>`;
+      <div class="row"><button class="btn primary" data-pgfight="1" ${dis || (atk.length !== PG_TEAM ? 'disabled' : '')}>Fight</button><button class="btn" data-pgfight="0" ${dis || (atk.length !== PG_TEAM ? 'disabled' : '')}>Just the result (on Auto)</button></div>`;
   } else if (me.open) {
     out += `<div class="qcard"><b>An opponent waits: ${esc(me.open.oppName)}</b><small>found ${ago(me.open.at)}</small><div class="row"><button class="btn primary" data-pgfind ${dis}>See them</button></div></div>`;
   } else {

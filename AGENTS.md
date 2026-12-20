@@ -126,6 +126,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Ranked Ladder bouts are fought by you, by hand or on Auto** (the owner's ask, verbatim: "Ranked Ladder should not
+  be auto by the way. Players should be able to play manual or auto, like normal battles."). pgui's buttons are
+  Fight and Just the result (on Auto). pground fight(play) passes `play: true` to Game.spectateBout, which sets
+  side a `controlled` and `meta.spectate.play`; battleview treats a watch with `.play` as a fight of yours (your
+  turns, the Auto switch, Skip only while Auto is on; the bell, judges and watchEnd as any bout; a lost bout shows
+  defeat). keepWorldHidden hides your own model in a played bout (your four are on the field). The defence and the
+  house teams still fight on Auto; Just the result still fights both sides unseen in pgwork.js.
 - **The guardians, each its own; World Items behind level-90 keepers** (the owner's asks, verbatim: "Mix up these
   bosses too. Don't have the same boring bosses for every role… Not every boss should have the same personality…
   Maybe even mini games. Some type of mischief boss that likes to play pranks on you"; and "all world equipment,

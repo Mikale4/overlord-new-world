@@ -2372,8 +2372,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     refused). Players from every world, and the house's own teams, can be matched against it, even while you are
     away. **Find opponent:** the save program picks a defence near your rating and level and the fight's seed, and you
     see their four with big moving portraits. Then **choose your four** to attack with (the game remembers the last
-    four, and the picker stays on screen). Both sides fight on Auto, with no items and no fleeing, watched from the
-    stands on the sand with the crowd or just the result (the same fight either way). Ratings work as in chess:
+    four, and the picker stays on screen). **Fight** it as any fight of yours: your four are yours to move by hand,
+    or switch Auto on (and off again) whenever you like, and Skip to the end while Auto has it; their defence fights
+    on Auto. Or take **Just the result**, both sides on Auto. No items and no fleeing either way, and the bell and the
+    judges' decision as in any bout. Ratings work as in chess:
     everyone starts at 1000, and beating a side rated above you gains more. **Tiers by rating** (this game's own
     lines): Copper under 1,100, Iron 1,100, Silver 1,200, Gold 1,300, Platinum 1,400, Mithril 1,500, Orichalcum 1,600
     and Adamantite 1,700 and up. Everyone starts in Copper, a tier is earned only by winning, and the ladder finds you
@@ -3300,7 +3302,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   tempered for their level; the beasts are the game's monsters. Each arena has its own level band, purse, races,
   classes and beasts. You fight on the arena's own sand, with the crowd in the stands round you.
 - **Modes:**
-  - *Ranked Ladder:* four of yours on Auto against another player's defence or a house team (above, The Ranked Ladder
+  - *Ranked Ladder:* four of yours, by hand or on Auto, against another player's defence or a house team (above, The Ranked Ladder
     and the Proving Ground across worlds). It took the place of the day's card of three bouts (easy, even and hard,
     the hard one putting one more against you), which is still shown under it when you are not signed in.
   - *Beast hunt:* beasts from the hills and beyond, as many as your party's worth: one more wolf than there are

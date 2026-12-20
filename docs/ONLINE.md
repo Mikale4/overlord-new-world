@@ -616,9 +616,10 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
   level, not the one you fought last if anyone else is there) and the seed. You see their four, with big moving
   portraits, then choose **your four** to attack with. The game remembers the last four you attacked with (your
   defence, the first time), and the picker stays on screen to change them.
-- Both sides fight on **Auto**, as entered: no items, no fleeing. **Watch from the stands** (on the sand of the
-  arena you are at, with the crowd) or **Just the result**: the same fight either way. A bout of high-level sides
-  can take the engine 20 to 30 seconds or more; one fought unseen runs in a background thread (a Web Worker,
+- **Fight**: your four are yours, by hand or on Auto, as in any fight (the Auto switch, and Skip while Auto has
+  it); the defence fights on Auto, as entered (on the sand of the arena you are at, with the crowd). Or **Just the
+  result**: both sides on Auto, unseen. No items and no fleeing either way. A bout of high-level sides can take the
+  engine 20 to 30 seconds or more; one fought unseen runs in a background thread (a Web Worker,
   `pgwork.js`), so the game doesn't freeze. Where a browser has no such thread, it is fought in short slices
   between frames.
 - **Ratings** as in chess (the Elo reckoning): everyone starts at 1000, and a bout moves the two ratings by up to 32

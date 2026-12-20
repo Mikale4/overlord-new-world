@@ -19,11 +19,12 @@ export const LOCATIONS = {
   // The bone-chained coffer that holds World Savior (sim/savior.js, this game's own story): three chains run from it
   // into the Katze fog, each held at its far end; break all three and its warden rises at the coffer. None of them
   // is there until you have found the coffer (flagNeed), none comes back once beaten, and they hold their ground
-  // (hostile: false) until you challenge them. A member can carry its own level: [id, n, level].
-  savior_west: { name: 'The Drowned Muster', anchor: 'savior.west', entry: 'savior.westGate', groups: [[['fog_knight', 4]], [['hollow_marshal', 1], ['fog_knight', 3]]], boss: 'hollow_marshal', respawn: 0, flagNeed: 'savior.found', hostile: false },
-  savior_south: { name: 'The Bone Wallow', anchor: 'savior.south', entry: 'savior.southGate', groups: [[['soul_eater', 3, 76], ['chain_wraith', 1]], [['elder_soul_eater', 1], ['soul_eater', 2, 78]]], boss: 'elder_soul_eater', respawn: 0, flagNeed: 'savior.found', hostile: false },
-  savior_east: { name: 'The Tally Stones', anchor: 'savior.east', entry: 'savior.eastGate', groups: [[['grave_lich', 2], ['fog_knight', 1]], [['tallykeeper', 1], ['grave_lich', 1], ['chain_wraith', 1]]], boss: 'tallykeeper', respawn: 0, flagNeed: 'savior.found', hostile: false },
-  savior_warden: { name: 'The Bone-Chained Coffer', anchor: 'savior.warden', groups: [[['chain_warden', 1], ['chain_wraith', 2], ['fog_knight', 1, 82]]], boss: 'chain_warden', respawn: 0, flagNeed: 'savior.chains', hostile: false },
+  // (hostile: false) until you challenge them. A member can carry its own level: [id, n, level]. The owner's rule:
+  // everyone in the chain's fights, escorts included, is level 90.
+  savior_west: { name: 'The Drowned Muster', anchor: 'savior.west', entry: 'savior.westGate', groups: [[['fog_knight', 4, 90]], [['hollow_marshal', 1, 90], ['fog_knight', 3, 90]]], boss: 'hollow_marshal', respawn: 0, flagNeed: 'savior.found', hostile: false },
+  savior_south: { name: 'The Bone Wallow', anchor: 'savior.south', entry: 'savior.southGate', groups: [[['soul_eater', 3, 90], ['chain_wraith', 1, 90]], [['elder_soul_eater', 1, 90], ['soul_eater', 2, 90]]], boss: 'elder_soul_eater', respawn: 0, flagNeed: 'savior.found', hostile: false },
+  savior_east: { name: 'The Tally Stones', anchor: 'savior.east', entry: 'savior.eastGate', groups: [[['grave_lich', 2, 90], ['fog_knight', 1, 90]], [['tallykeeper', 1, 90], ['grave_lich', 1, 90], ['chain_wraith', 1, 90]]], boss: 'tallykeeper', respawn: 0, flagNeed: 'savior.found', hostile: false },
+  savior_warden: { name: 'The Bone-Chained Coffer', anchor: 'savior.warden', groups: [[['chain_warden', 1, 90], ['chain_wraith', 2, 90], ['fog_knight', 1, 90]]], boss: 'chain_warden', respawn: 0, flagNeed: 'savior.chains', hostile: false },
 };
 
 export const BOARD_TEMPLATES = [

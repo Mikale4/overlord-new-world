@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **World Savior's chain: everyone level 90** (the owner's rule, "All of them level 90").
+  - `js/sim/quests.js` LOCATIONS savior_west/south/east/warden: every member carries level 90 (`[id, n, 90]`),
+    escorts too. Base levels in `monsters.js` are unchanged (the arena and lairs use them).
+  - Text in savior.js, ui.js (Guarded by), treasure.js and README updated. The README's old win-rate list is kept,
+    marked as measured at the old levels. `tests/savior.test.mjs` checks every member is 90.
+  - Still to do from the same request (#273): put every other world item behind bosses this strong.
 - **The Ranked Ladder starts again: season 2** (the user asked for everyone to be on even ground).
   - `server/worker.js`: `PG_SEASON = 2` and `pgSeason(L)`. `pgChange` on the ladder file and `GET /pg` reset a
     ladder of an older season once: ratings to 1000, w/l/hist cleared, `open` bouts dropped, chores cleared. Kept:

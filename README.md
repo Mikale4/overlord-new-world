@@ -3071,19 +3071,21 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
      west, south and east. A quest starts, and the three chain sites appear on the map.
   2. Each site has two fights: a guard, then the chain's holder. Beat both and the chain breaks, and you find a
      page of the club's last bearer on the holder.
-     - **The Drowned Muster** (west): four Fog Knights (level 74), then **the Hollow Marshal** (80, flamberge
-       and tower shield) with three more.
-     - **The Bone Wallow** (south): three Soul Eaters raised to level 76 and a Chain Wraith (80), then **the
-       Elder Soul Eater** (84) with two more Soul Eaters (78).
-     - **The Tally Stones** (east): two Grave Liches (78) and a Fog Knight, then **the Tallykeeper** (87), a lich
-       with Blasphemy, Greater Word of Curse and Soul Siphon, a Grave Lich and a Chain Wraith.
-  3. When all three chains are broken, the ground under the coffer heaves and **the Chain-Warden** (90) rises,
-     with two Chain Wraiths and a Fog Knight (82). Beat it for the last page, and the seal is gone.
+     - **Everyone in these fights is level 90** (the owner's rule), the escorts as well as the holders.
+     - **The Drowned Muster** (west): four Fog Knights, then **the Hollow Marshal** (flamberge and tower shield)
+       with three more.
+     - **The Bone Wallow** (south): three Soul Eaters and a Chain Wraith, then **the Elder Soul Eater** with two
+       more Soul Eaters.
+     - **The Tally Stones** (east): two Grave Liches and a Fog Knight, then **the Tallykeeper**, a lich with
+       Blasphemy, Greater Word of Curse and Soul Siphon, a Grave Lich and a Chain Wraith.
+  3. When all three chains are broken, the ground under the coffer heaves and **the Chain-Warden** rises, with
+     two Chain Wraiths and a Fog Knight. Beat it for the last page, and the seal is gone.
   4. The coffer's lock (grade 3) is still to be picked or forced. Once the club is out, the quest is done.
   - The sites hold their ground until you challenge them, and none comes back once beaten. There is no fleeing
     from a holder or the Warden, nor from the Soul Eaters; you can rest between fights.
-  - What it takes, in the game's own auto battles, for five people (three fighters and two clerics in the best
-    gear the shops sell, four potions), from a few runs of each fight:
+  - What it took, in the game's own auto battles, for five people (three fighters and two clerics in the best
+    gear the shops sell, four potions), from a few runs of each fight, when the holders were levels 80 to 87 and
+    their escorts in the 70s (they are all 90 now, so each fight is harder than this):
     - level 70 loses every fight;
     - level 80 loses to the Hollow Marshal, the Tallykeeper and the Warden every time, and beats the Elder Soul
       Eater three times in four;

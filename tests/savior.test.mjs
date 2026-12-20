@@ -1,5 +1,5 @@
-// World Savior's bone-chained coffer (sim/savior.js): three chain sites of level 74-87 guardians on the Katze Plains,
-// then the level-90 Chain-Warden, before the coffer that holds the club will open.
+// World Savior's bone-chained coffer (sim/savior.js): three chain sites of level-90 guardians on the Katze Plains,
+// then the level-90 Chain-Warden (the owner's rule: everyone there is 90), before the coffer that holds the club will open.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -50,7 +50,7 @@ test('the coffer is sealed until the Chain-Warden falls; Soul Eaters no longer o
   assert.equal(sealState({ flags: { 'savior.free': 1 } }, coffer.seal).open, true);
 });
 
-test('the guardians are level 74 to 90, hold their ground, and never come back', () => {
+test('the guardians are all level 90, hold their ground, and never come back', () => {
   const sites = Object.keys(LOCATIONS).filter((l) => l.startsWith('savior_'));
   assert.deepEqual(sites.sort(), ['savior_east', 'savior_south', 'savior_warden', 'savior_west']);
   for (const lid of sites) {
@@ -58,7 +58,7 @@ test('the guardians are level 74 to 90, hold their ground, and never come back',
     assert.equal(L.respawn, 0, lid); assert.equal(L.hostile, false, lid);
     assert.equal(L.flagNeed, lid === 'savior_warden' ? 'savior.chains' : 'savior.found', lid);
     assert.ok(MONSTERS[L.boss].lvl >= 80 && MONSTERS[L.boss].tags.includes('boss'), lid);
-    for (const g of L.groups) for (const [mid, , lv] of g) assert.ok((lv || MONSTERS[mid].lvl) >= 74, `${lid}: ${mid}`);
+    for (const g of L.groups) for (const [mid, , lv] of g) assert.equal(lv || MONSTERS[mid].lvl, 90, `${lid}: ${mid}`);
   }
   assert.equal(MONSTERS[LOCATIONS.savior_warden.boss].lvl, 90);
   for (const lid of SAV.CHAINS) assert.ok(LOCATIONS[lid].groups.length === 2, `${lid}: a guard, then its holder`);
@@ -116,7 +116,8 @@ test('the sites appear only once the coffer is found, and hold their ground unti
   const west = mine().filter((p) => p.loc === 'savior_west');
   assert.equal(west.length, 2);
   assert.ok(west.every((p) => p.hostile === false));
-  assert.ok(west.some((p) => p.members.some(([mid, lv]) => mid === 'hollow_marshal' && lv === 80)));
+  assert.ok(west.some((p) => p.members.some(([mid, lv]) => mid === 'hollow_marshal' && lv === 90)));
+  assert.ok(west.every((p) => p.members.every(([, lv]) => lv === 90)), 'the escorts too');
   assert.ok(!mine().some((p) => p.loc === 'savior_warden'), 'the warden waits for the chains');
   g.S.flags['savior.chains'] = 1;
   P.x = SAV.WARDEN.x; P.z = SAV.WARDEN.z;

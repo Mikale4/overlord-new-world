@@ -1,7 +1,7 @@
 // World Savior's bone-chained coffer on the Katze Plains. The story names World Savior as one of the Twenty and says
 // little more; everything here is this game's own: the coffer, its three chains and what holds them, the warden
 // under it, and the pages of the club's last bearer. It is there so that nobody who could not swing the club can
-// take it: the chain-holders are levels 80 to 87 with escorts in the 70s, and the warden is level 90.
+// take it: every one of them, the chain-holders, their escorts and the warden, is level 90 (the owner's rule).
 //
 //   1. Touch the coffer (game.js openChest): you see the chains, and the quest begins (flag savior.found). The three
 //      chain sites appear on the Plains (sim/quests.js LOCATIONS savior_west / _south / _east, flagNeed).

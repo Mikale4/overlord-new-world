@@ -102,7 +102,7 @@ export function gearSources(id) {
   if (shops.length) out.push(['Sold at', [...new Set(shops)].join(', ')]);
   const chests = TRE.WORLD_CHESTS.filter((c) => c.always.includes(id)).map((c) => `${c.label}, out in the wild near ${nearestPlace(c.x, c.z)}${c.lock ? ' (locked)' : ''}${c.seal ? ' (sealed)' : ''}`);
   if (chests.length) out.push(['Found in', chests.join('; ')]);
-  if (id === 'world_savior') out.push(['Guarded by', 'three chain-holders at the heart of the Katze Plains (levels 80 to 87, with escorts in their 70s and 80s), then the Chain-Warden (level 90) that rises at the coffer']);
+  if (id === 'world_savior') out.push(['Guarded by', 'three chain-holders at the heart of the Katze Plains and their escorts, then the Chain-Warden that rises at the coffer: every one of them level 90']);
   const hoards = Object.entries(TRE.CACHE_GEAR).filter(([, g]) => g.always.includes(id) || g.pool.includes(id)).map(([k, g]) => `${CACHE_PLACE[k] || k}${g.always.includes(id) ? '' : ' (sometimes)'}`);
   if (hoards.length) out.push(['Hoarded in', hoards.join(', ')]);
   const steal = Object.values(MONSTERS).filter((m) => m.steal === id).map((m) => m.name);

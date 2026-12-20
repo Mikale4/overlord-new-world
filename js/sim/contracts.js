@@ -356,6 +356,11 @@ for (const [id, it] of Object.entries(ITEMS)) {
   (GEAR[it.tier] ||= []).push(id);
 }
 export function gearOf(tier, r) { const L = GEAR[tier]; return L?.length ? r.pick(L) : null; }
+// The ranks of the contracts that can pay with this piece (for where an item comes from: ui.js gearSources).
+export function gearContractRanks(id) {
+  const tier = Object.keys(GEAR).find((t) => GEAR[t].includes(id));
+  return tier ? [...new Set(CONTRACTS.filter((t) => t.gear === tier).map((t) => t.rank))] : [];
+}
 
 // Whoever posted it thinks better of you for it: their standing rises more the higher the work, on top of any the
 // template names.

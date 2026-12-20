@@ -145,7 +145,7 @@ export function defineGear(add, W) {
   add('winged_boots', { name: 'Winged Boots', type: 'feet', slot: 'feet', def: 3, eva: 4, mods: { move: 2 }, value: 100000, weight: 0, lvl: 33, rarity: 'legend',
     desc: 'Boots with small white wings at the ankle that beat when you run. +2 Move, +4 Evasion.' });
   add('champion_belt', { name: 'Champion\'s Belt', type: 'acc', slot: 'acc', def: 3, attr: { str: 2, con: 2 }, hpPct: 0.1, value: 80000, weight: 1, lvl: 32, rarity: 'legend',
-    desc: 'The gold belt of a grand champion of the arena. Strength +2, Constitution +2, Max HP +10%, Defence +3. Only the arena gives it.' });
+    desc: 'The gold belt of a grand champion of the arena. Strength +2, Constitution +2, Max HP +10%, Defence +3.' });
 
   // ---------------------------------------------------------------- the arenas' prizes (rpg/arena.js): all invented
   // E-Rantel's Proving Ground (beginner to early)

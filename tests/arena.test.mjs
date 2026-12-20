@@ -73,6 +73,10 @@ test('every arena\'s beasts, champions, prizes and stock are real', () => {
   assert.ok(gearSources('champion_belt').some(([k, v]) => k === 'In the arena' && /Imperial Arena/.test(v)));
   assert.ok(gearSources('proving_gladius').some(([k, v]) => k === 'In the arena' && /22 arena marks/.test(v)));
   assert.ok(gearSources('kings_champion_sword').some(([, v]) => /King's Tournament/.test(v)));
+  // the arena is not the only way to a Champion's Belt: Adamantite contracts that pay in end-game gear can give one
+  assert.ok(gearSources('champion_belt').some(([k, v]) => k === 'Paid by' && /Adamantite rank/.test(v)));
+  assert.ok(gearSources('peacock_mantle').some(([k, v]) => k === 'Paid by' && /Mithril or Orichalcum rank/.test(v)));
+  assert.doesNotMatch(ITEMS.champion_belt.desc, /Only the arena/);
 });
 
 test('the card: the same fighters all day, real characters in real gear, new ones tomorrow', () => {

@@ -1447,7 +1447,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   switches on or off. Tapping a worn item shows the same window with Take off. A test fails if an item ever gets a
   stat these windows don't show. Potions, flasks and scrolls list what they do, how much, and where they can be used.
   Every item has a description (what it is, and for gear, what its kind and metal are like), and the window
-  works out from the game's own tables where it comes from and what it is for: which monsters drop it, what it is
+  works out from the game's own tables where it comes from and what it is for: which monsters drop it, which ranks of
+  guild contract can pay with it (those that pay in a tier of gear: a Champion's Belt comes from the arena or from an
+  Adamantite contract), what it is
   made from and at which station and skill, what it goes into, and for a tome, what its spell does. Shop lists show
   the description for goods that have no stats.
 - **Gear on a shop's shelf** (every shop: the shops at home, the markets and the Eight Fingers abroad, an arena's

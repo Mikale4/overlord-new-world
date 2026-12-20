@@ -124,6 +124,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Where gear comes from names guild contracts** (owner: "we can find a second champions belt from the guild
+  quests"). Contracts with `gear: tier` pay one piece of that tier (sim/contracts.js gearOf); the item window never
+  said so, and the Champion's Belt said "Only the arena gives it". contracts.js `gearContractRanks(id)`, ui.js
+  gearSources "Paid by" row; the belt's text no longer says arena-only. tests/arena.test.mjs.
 - **Frieren's Constitution 12 → 16** (owner: "She needs her stats fixed… go ahead and do that"; 394 → 544 HP at
   level 73). sim/frieren.js `FRIEREN_CON` in spawnFrieren's goal; `upgradeFrieren(c)` adds 4 once (c.fcon marks it)
   to attrs and born (so refundAttrs/Codex keeps it) and the HP gained; run in game.js loadState over S.companions,

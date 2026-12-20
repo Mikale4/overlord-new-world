@@ -113,6 +113,9 @@ export function gearSources(id) {
   if (pockets.length) out.push(['Pickpocketed from', pockets.join(', ')]);
   const quests = questRewards().filter(([, ids]) => ids.includes(id)).map(([t]) => t);
   if (quests.length) out.push(['Reward for', quests.join(', ')]);
+  const kr = KT.gearContractRanks(id);
+  const kn = kr.map((r) => Q.rankName(r));
+  if (kr.length) out.push(['Paid by', `guild contracts of ${kn.length > 1 ? `${kn.slice(0, -1).join(', ')} or ${kn.at(-1)}` : kn[0]} rank that pay in ${TIER_NAMES[ITEMS[id].tier].toLowerCase()} gear (one piece, picked when the contract is posted)`]);
   const arena = Object.values(ARN.ARENAS).flatMap((A) => [
     ...A.shop.filter(([i]) => i === id).map(([, c]) => `the quartermaster at ${A.name}, ${A.city} (${c} arena marks)`),
     ...(A.cup.items.includes(id) ? [`winning ${A.cup.name} at ${A.name}`] : []),

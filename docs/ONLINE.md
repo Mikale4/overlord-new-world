@@ -622,6 +622,11 @@ players' saved parties (played by Auto), rankings, and a trading post.
   between frames.
 - **Ratings** as in chess (the Elo reckoning): everyone starts at 1000, and a bout moves the two ratings by up to 32
   points, more for beating a side rated above you. What one gains, the other loses, whether or not they are online.
+- **Tiers** by rating only (`PG_TIERS`, `pgTier` in `server/worker.js`; this game's own lines): Copper under 1,100,
+  Iron 1,100, Silver 1,200, Gold 1,300, Platinum 1,400, Mithril 1,500, Orichalcum 1,600, Adamantite 1,700 and up.
+  Everyone starts in Copper. Matching (`pgPick`) looks in the seeker's tier first and falls back to everyone. `GET /pg`
+  gives `tier` (yours), `tiers` (each tier's lines, count and top thirty) and your rank within your tier; the tab has a
+  button per tier.
 - **A win** pays the marks of an even bout (4) at the arena you fought it from. **Fame comes from the first 10 ranked
   fights of each game day** (`rankedFame` in `pground.js`, counted in the save as `S.pgFame`): each pays fame at
   that arena, 6 for a win and 2 for a loss. After the tenth, a win pays its marks only and a loss costs nothing.
@@ -688,11 +693,22 @@ players' saved parties (played by Auto), rankings, and a trading post.
 - **The list:** a game that knows a newer list than the ladder sends it once (`POST /pg/house {ver, rows}`); teams
   left out of a newer list are taken off (their ratings kept). `GET /pg` returns the ladder's list version
   (`house`).
-- **Their challenges:** each house team challenges others 6 times a day. A game with the Ranked Ladder open asks now
-  and then for one (`POST /pg/chore`, no more than once a minute): the save program gives the house team that has
-  challenged least today, its opponent (as the ladder would pick) and the seed. The game fights it unseen and
-  reports it (`POST /pg/chore/result`); only the game that was given it can report it, and one never reported is
-  dropped after 15 minutes with no change to anyone.
+- **Their challenges, every hour:** each house team challenges 1, 2 or 3 times an hour (`pgAppetite`, fixed by its
+  id; `ph` on its row). A game with the Ranked Ladder open asks now and then for one (`POST /pg/chore`, no more than
+  once a minute): the save program gives a house team that still has challenges left this hour (fewest made first),
+  its opponent (as the ladder would pick) and the seed. The game fights it unseen and reports it
+  (`POST /pg/chore/result`); only the game that was given it can report it, and one never reported is dropped after 15
+  minutes with no change to anyone. **When an hour ends** (`pgRounds`), whatever is left of each team's challenges
+  that hour is settled on the odds against other house teams (`pgOdds`: rating plus 40 a level, on the Elo curve),
+  with the same rating change and growth as a fought bout, noted in their history. This runs from Cloudflare's
+  hourly schedule (`scheduled` in `server/worker.js`, `triggers.crons` in `wrangler.jsonc`, at two minutes past) and
+  also before any chore is handed out, so it happens whether or not anyone is online; after a long stop only the last
+  24 hours are settled. Players' defences are only challenged in fought bouts, never on the odds.
+- **Growth stops:** level 100, the best gear round, and 12 weeks of drills (`DRILL_MAX` in `pghouse.js`) for
+  characters; monsters stop at 24 gear steps and 12 of toughness. A team grows, but its tier comes from its rating
+  alone.
+- **Names:** every generated team's name is unique (`genName`: a name another team already has is drawn again from the
+  team's id). `HOUSE_VER` 7.
 - An older save program (before `pgHouse: 1` in `GET /`) has no house teams; players still fight each other.
 
 ### The trading post, as built

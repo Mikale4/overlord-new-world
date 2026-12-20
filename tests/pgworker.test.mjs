@@ -2,7 +2,7 @@
 // against a stand-in for GitHub's API that keeps files in memory and refuses a write whose sha is out of date.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { pgPick, pgDelta, pgExpect, PG_BOUTS, PG_TTL, PG_START, houseLvl } from '../server/worker.js';
+import worker, { pgPick, pgDelta, pgExpect, PG_BOUTS, PG_TTL, PG_START, houseLvl, pgRounds, pgHour, pgAppetite, pgTier, PG_TIERS, PG_HOUR } from '../server/worker.js';
 
 function fakeGitHub() {
   const files = new Map(); let n = 0;
@@ -294,4 +294,71 @@ test('matching leaves out the house teams asked to be skipped', () => {
   const rows = { me: { r: 1000, lvl: 10 }, 'h~a': { r: 1000, lvl: 10, house: 1 }, 'h~b': { r: 1000, lvl: 10, house: 1 } };
   for (let k = 0; k < 10; k++) assert.equal(pgPick(rows, 'me', Math.random, ['a']), 'h~b');
   assert.equal(pgPick(rows, 'me', Math.random, ['a', 'b']), null);
+});
+
+test('tiers by rating: everyone starts in Copper, and is matched within their tier', () => {
+  assert.equal(PG_TIERS[pgTier(PG_START)].name, 'Copper');
+  assert.equal(PG_TIERS[pgTier(800)].name, 'Copper');
+  assert.equal(PG_TIERS[pgTier(1100)].name, 'Iron');
+  assert.equal(PG_TIERS[pgTier(1250)].name, 'Silver');
+  assert.equal(PG_TIERS[pgTier(2400)].name, 'Adamantite');
+  const rows = { me: { r: 1250, lvl: 40 }, a: { r: 1000, lvl: 40 }, b: { r: 1210, lvl: 90 }, c: { r: 1290, lvl: 10 }, d: { r: 1400, lvl: 40 } };
+  for (let i = 0; i < 30; i++) assert.ok(['b', 'c'].includes(pgPick(rows, 'me', Math.random)), 'only Silver');
+  // no one else in your tier: anyone
+  assert.ok(pgPick({ me: { r: 2000, lvl: 40 }, a: { r: 1000, lvl: 40 } }, 'me'));
+});
+
+test('house teams play every hour on their own: 1 to 3 challenges each, settled by the odds when no game fights them; whoever loses grows', async () => {
+  const T = await setup(['Alda']);
+  await enter(T, 'Alda');
+  const rows = Array.from({ length: 12 }, (_, i) => ({ id: 'g' + String(i + 1).padStart(2, '0'), name: 'Team ' + i, lvl: 10 + i * 5, sum: [] }));
+  await call('POST', '/pg/house', { ver: 1, rows }, T.Alda);
+  const L0 = JSON.parse(GH.files.get('pg/ladder.json').text);
+  const keys = Object.keys(L0.rows).filter((k) => k.startsWith('h~'));
+  assert.ok(keys.every((k) => [1, 2, 3].includes(pgAppetite(k))));
+  assert.ok(new Set(keys.map(pgAppetite)).size > 1, 'some keener than others');
+  const want = keys.reduce((s, k) => s + pgAppetite(k), 0);
+  // an hour's round: the hour just ended is settled (the first time, only that hour)
+  const t0 = 1800000000000;
+  const L = JSON.parse(GH.files.get('pg/ladder.json').text);
+  const settled = pgRounds(L, t0);
+  assert.equal(settled, want, 'every house team made its challenges, by the odds');
+  assert.equal(L.hour, pgHour(t0) - 1);
+  const hr = L.rows['h~g01'];
+  assert.ok(hr.hist.some((x) => x.odds && x.att), 'kept in its history as settled by the odds');
+  // a player's defence is never challenged by the odds
+  assert.equal(L.rows.alda.w + L.rows.alda.l, 0);
+  // the losers grew: every defeat counted
+  const losses = keys.reduce((s, k) => s + L.rows[k].l, 0), grown = keys.reduce((s, k) => s + (L.rows[k].g || 0), 0);
+  assert.equal(grown, losses);
+  for (const k of keys) assert.equal(L.rows[k].lvl, houseLvl(L.rows[k].l0, L.rows[k].g || 0));
+  // the same hour again: nothing more; the next hour: again; a day away: no more than a day of them
+  assert.equal(pgRounds(L, t0 + 1000), 0);
+  assert.equal(pgRounds(L, t0 + PG_HOUR), want);
+  assert.equal(pgRounds(L, t0 + 40 * PG_HOUR), 24 * want);
+  // a stronger team wins more often
+  let up = 0;
+  for (let i = 0; i < 400; i++) {
+    const M = { rows: { 'h~a': { house: 1, r: 1000, lvl: 60, w: 0, l: 0, l0: 60 }, 'h~b': { house: 1, r: 1000, lvl: 30, w: 0, l: 0, l0: 30 } }, hour: pgHour(t0) - 2 };
+    pgRounds(M, t0, Math.random);
+    up += M.rows['h~a'].w > M.rows['h~a'].l ? 1 : 0;
+  }
+  assert.ok(up > 300, `the level-60 team won ${up} of 400`);
+});
+
+test('the Worker\'s hourly cron settles the hour on the ladder', async () => {
+  const T = await setup(['Alda']);
+  await enter(T, 'Alda');
+  await call('POST', '/pg/house', { ver: 1, rows: [{ id: 'g01', name: 'A', lvl: 10, sum: [] }, { id: 'g02', name: 'B', lvl: 12, sum: [] }] }, T.Alda);
+  const waits = [];
+  await worker.scheduled({ scheduledTime: Date.now() }, env, { waitUntil: (p) => waits.push(p) });
+  await Promise.all(waits);
+  const L = JSON.parse(GH.files.get('pg/ladder.json').text);
+  assert.equal(L.hour, pgHour() - 1);
+  assert.ok(L.rows['h~g01'].w + L.rows['h~g01'].l >= 1, 'the house teams played');
+  const st = (await call('GET', '/pg', null, T.Alda)).j;
+  assert.equal(st.tiers.length, PG_TIERS.length);
+  assert.equal(st.tiers[st.tier].name, PG_TIERS[pgTier(st.me.r)].name);
+  assert.ok(st.round.next > Date.now());
+  assert.ok(st.tiers.flatMap((x) => x.top).every((r) => !r.house || [1, 2, 3].includes(r.ph)));
 });

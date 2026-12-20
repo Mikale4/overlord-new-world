@@ -15,8 +15,10 @@
 //   Solution, the King's blades, the Swords of Darkness, Foresight, the lizardmen, the Pleiades, Frieren and Rimuru,
 //   the Tomb's four, Jaldabaoth and his Evil Lords, Shalltear and her Brides, Six Arms, the Eight Fingers' leaders,
 //   Blue Rose). The game sends their list (/pg/house); each game builds a house team itself from its id and how many
-//   times it has been beaten (each defeat makes it stronger). They challenge others too: a game that has the ladder
-//   open now and then asks for one of their bouts (/pg/chore), fights it unseen and reports it.
+//   times it has been beaten (each defeat, to anyone, makes it stronger). Each challenges 1 to 3 times an hour: a game
+//   that has the ladder open asks for one of those bouts now and then (/pg/chore), fights it unseen and reports it;
+//   what is left when the hour ends the save program settles on the odds (pgRounds in server/worker.js). Tiers
+//   (Copper to Adamantite) come from rating alone.
 // - The trading post. Put up something from your pack at a price; anyone on any world can buy it. What you buy, what
 //   you sold and what you took back waits for you at the post, and is handed over the next time you look in (any of
 //   your saves), so nothing is lost if the connection drops halfway.

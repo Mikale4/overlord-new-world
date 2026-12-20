@@ -30,7 +30,7 @@ import { RNG, hashStr } from '../core/math.js';
 import { spawnFrieren, FRIEREN_PATH } from '../sim/frieren.js';
 import { spawnRimuru, synthesize } from '../sim/rimuru.js';
 
-export const HOUSE_VER = 6;
+export const HOUSE_VER = 7;
 export const GEN_COUNT = 40;
 export const TEAM_SIZE = 4;
 
@@ -119,11 +119,29 @@ export function genFighter(seed, lvl, role) {
 }
 
 // The made-up team n: its name, level and four fighters (one to hold the line, one to heal, two of any kind).
-export function genTeam(n, planOnly = false) {
+function genHead(n) {
   const id = genId(n), lvl = genLevel(n), r = new RNG(hashStr('pgteam:' + id));
   const roles = ['front', 'heal', r.pick(['front', 'arcane', 'skirm']), r.pick(Object.keys(ROLES))];
   const lv = roles.map(() => Math.max(1, Math.min(CH.MAX_LEVEL, lvl + r.int(-2, 2))));
-  const name = `The ${r.pick(ADJ)} ${r.pick(NOUN)}`;
+  return { id, lvl, roles, lv, name: `The ${r.pick(ADJ)} ${r.pick(NOUN)}` };
+}
+// Every made-up team's name is its own: one that comes out the same as an earlier team's is drawn again.
+let NAMES = null;
+export function genName(n) {
+  if (!NAMES) {
+    NAMES = [];
+    const used = new Set();
+    for (let k = 0; k < GEN_COUNT; k++) {
+      let nm = genHead(k).name;
+      const r2 = new RNG(hashStr('pgname:' + genId(k)));
+      for (let t = 0; t < 400 && used.has(nm); t++) nm = `The ${r2.pick(ADJ)} ${r2.pick(NOUN)}`;
+      used.add(nm); NAMES.push(nm);
+    }
+  }
+  return NAMES[n];
+}
+export function genTeam(n, planOnly = false) {
+  const { id, lvl, roles, lv } = genHead(n), name = genName(n);
   if (planOnly) return { id, name, lvl, sum: roles.map((role, i) => { const P = genPlan(`${id}:${i}`, role); return { n: P.name, c: `${RACES[P.race].name} ${CLASSES[P.cls].name}`, l: lv[i] }; }) };
   return { id, name, lvl, chars: roles.map((role, i) => genFighter(`${id}:${i}`, lv[i], role)), mons: [], made: true };
 }
@@ -278,15 +296,18 @@ export const emptyFor = (S) => CURATED.filter((T) => T.members.every((m) => with
 export const withIds = (S) => [...new Set(CURATED.flatMap((T) => T.members).filter((m) => withYou(S, m)).map((m) => m.recruit || m.guest))];
 
 // ------------------------------------------------------------------------------------------------ growth
-// (this game's own) Like the arenas' champions (rpg/arena.js champKit), a house team comes back stronger every time it is
-// beaten, on any world: the ladder counts its defeats (g, server/worker.js), and every game builds it with them. Each
+// (this game's own; owner's rule) Like the arenas' champions (rpg/arena.js champKit), a house team comes back stronger
+// every time it loses a bout, to a player's team or to another of the house's (they play every hour), on any world:
+// the ladder counts its defeats (g, server/worker.js), and every game builds it with them. Each
 // defeat is one step, and the steps go round: a level, better gear, a level, a week of drills. A level: every one of
 // them a level higher (a character in the class they are strongest in; Frieren in her studies, Rimuru through his
 // evolutions). Better gear: one piece each made better at the anvil, a slot at a time, as the champions' is (a better
 // metal, a temper, a dwarven rune, then grades of affixes); the story's own pieces (data/canon_gear.js) stay as they
 // are. A monster wears no gear: +6% damage or +8% defence (turn about) instead. Drills: +2 to a character's
 // strongest attribute (the next one round each time), +6% hit points for a monster. One already at level 100 drills
-// instead of the level.
+// instead of the level. It stops somewhere: level 100, gear at its best, and DRILL_MAX weeks of drills (a team that
+// loses all day, every day, would otherwise grow without end).
+export const DRILL_MAX = 12;
 export const GROW_STEPS = ['level', 'gear', 'level', 'train'];
 // The levels g defeats bring (server/worker.js houseLvl reckons the same).
 export const growLevels = (g) => (Math.max(0, g | 0) + 1) >> 1;
@@ -301,7 +322,8 @@ export function growText(g) {
   const n = growCount(g), bits = [];
   if (n.level) bits.push(`${n.level} level${n.level === 1 ? '' : 's'} higher`);
   if (n.gear) bits.push(`${n.gear} round${n.gear === 1 ? '' : 's'} of better gear`);
-  if (n.train) bits.push(`${n.train} week${n.train === 1 ? '' : 's'} of drills`);
+  const tr = Math.min(n.train, DRILL_MAX);
+  if (tr) bits.push(`${tr} week${tr === 1 ? '' : 's'} of drills`);
   return `Beaten ${g} time${g === 1 ? '' : 's'} on the ladder, and stronger for it: ${bits.join(', ')}.`;
 }
 const GROW_AFF = { weapon: ['keen', 'cruel', 'brutal'], armour: ['vital', 'guarding', 'hardy'], trinket: ['mighty', 'hardy'] };
@@ -320,19 +342,19 @@ function growChar(c, g) {
     let st = GROW_STEPS[k % GROW_STEPS.length];
     if (st === 'level' && !levelUp(c)) st = 'train';
     if (st === 'gear' && !gearStep(c, gear++)) st = 'train';
-    if (st === 'train') { const a = topAttr(c, drill++ % 3); c.attrs[a] += 2; if (c.born) c.born[a] += 2; }
+    if (st === 'train' && drill < DRILL_MAX) { const a = topAttr(c, drill++ % 3); c.attrs[a] += 2; if (c.born) c.born[a] += 2; }
   }
   CH.restore(c);
   return c;
 }
 function growMon(x, g) {
   const b = { hp: 0, dmg: 0, def: 0 };
-  let gear = 0;
+  let gear = 0, drill = 0;
   for (let k = 0; k < g; k++) {
     let st = GROW_STEPS[k % GROW_STEPS.length];
     if (st === 'level') { if (x.lvl < CH.MAX_LEVEL) { x.lvl++; continue; } st = 'train'; }
-    if (st === 'gear') { if (gear++ % 2) b.def += 0.08; else b.dmg += 0.06; continue; }
-    b.hp += 0.06;
+    if (st === 'gear' && gear < 2 * DRILL_MAX) { if (gear++ % 2) b.def += 0.08; else b.dmg += 0.06; continue; }
+    if (drill < DRILL_MAX) { drill++; b.hp += 0.06; }
   }
   x.boost = b;
   return x;

@@ -2304,7 +2304,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     see their four with big moving portraits. Then **choose your four** to attack with (the game remembers the last
     four, and the picker stays on screen). Both sides fight on Auto, with no items and no fleeing, watched from the
     stands on the sand with the crowd or just the result (the same fight either way). Ratings work as in chess:
-    everyone starts at 1000, and beating a side rated above you gains more. A win pays 4 marks at the arena you
+    everyone starts at 1000, and beating a side rated above you gains more. **Tiers by rating** (this game's own
+    lines): Copper under 1,100, Iron 1,100, Silver 1,200, Gold 1,300, Platinum 1,400, Mithril 1,500, Orichalcum 1,600
+    and Adamantite 1,700 and up. Everyone starts in Copper, a tier is earned only by winning, and the ladder finds you
+    opponents in your own tier first (anyone, if your tier has no one else). The tab shows your tier, your place in
+    it, and a button for each tier with its own table. A win pays 4 marks at the arena you
     fought from. **Fame from your first 10 ranked fights of each game day** (the ladder took the place of the Today
     tab, where a new player earned fame): each of them pays fame at that arena, +6 for a win and +2 for a loss; after
     the tenth a win pays its marks only and a loss costs nothing. 10 bouts a day (the save program's count, per
@@ -2318,8 +2322,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     and Rimuru's Predator (his Tempest line) analyses the monsters that fell to your side, when he is on his feet at
     the end of a bout you won, as after any battle of yours. That is when you attack with him; a defence is fought
     in other players' games.
-  - **The house's teams** (this game's own) climb the same ladder and challenge players' defences too (6 a day each,
-    fought unseen by the game of whoever has the ladder open). Forty generated teams, a wild mix of every playable
+  - **The house's teams** (this game's own) climb the same ladder and challenge players' defences too. **They play
+    every hour**: each team challenges 1, 2 or 3 times an hour (some are keener than others, and each keeps its own
+    pace). A game with the ladder open fights some of those challenges unseen, for real; whatever is left of an hour's
+    challenges when it ends is settled by the save program on the odds (rating and level against rating and level, the
+    stronger more likely to win), every hour, with no one online (up to the last 24 hours if it was ever stopped). So
+    their ratings rise and fall all day and they earn their tiers like anyone. Forty generated teams, a wild mix of every playable
     race and class but each with a front-liner and a healer, levels 5 to 100, built as a player's would be (advanced
     classes, attribute points, gear for their level). And teams of the story's people, chosen by this game's player:
     - **Darkness**: Momon, Nabe and Hamsuke.
@@ -2349,11 +2357,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Anyone recruited into your own world is left out of their team when you meet it, and a team everyone in which is
     with you is never matched with you. Which story people make up each team was the player's choice, and the teams'
     own levels are this game's. **A house team beaten comes back stronger** (this game's own rule, like the arenas'
-    champions): every defeat, by anyone on the ladder, is a step, in turn a level, better gear (a round of the
-    tempering and affixes a player's would get, for every slot), a level, and a week of drills (+2 to a main
-    attribute). The story's monsters among them (Sebas, the Pleiades, Ainz and the rest) grow the same way: a level
-    (up to 100; past it, more toughness), harder hitting and better armour by turns, and more toughness. Their card says how many
-    times they have been beaten, and how much stronger it made them.
+    champions): every defeat, by a player or by another house team, is a step, in turn a level, better gear (a round
+    of the tempering and affixes a player's would get, for every slot), a level, and a week of drills (+2 to a main
+    attribute). Growing makes a team stronger, not higher: its tier still comes only from its rating, so a team you
+    beat in Copper can be far tougher when you meet it again, and win its way up. Growth stops at level 100, at the
+    best gear, and after 12 weeks of drills. The story's monsters among them (Sebas, the Pleiades, Ainz and the rest)
+    grow the same way: a level (up to 100; past it, more toughness), harder hitting and better armour by turns, and
+    more toughness. Their card says how many times they have been beaten, and how much stronger it made them.
+    Every generated team has a name of its own (no two alike).
   - **High-level bouts take the engine a while** (20 to 30 seconds or more for two level-75 sides); a bout taken as
     "just the result" is fought in a background thread, so the game never freezes while it is worked out.
   - **Not signed in, or the save program can't be reached:** the Ranked Ladder tab says why and shows the arena's own

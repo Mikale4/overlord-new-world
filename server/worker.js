@@ -194,14 +194,33 @@ export const PG_START = 1000, PG_K = 32;  // a new entry's rating; how far one b
 const PG_MAX_ROWS = 2000, PG_MAX_KIT = 300000, PG_HIST = 12;
 // The house's teams (the game's own: teams it makes up, and teams of the story's people, js/game/pghouse.js): rows
 // keyed 'h~<id>', with no party file. Any game that knows a newer list of them than the ladder has sends it
-// (/pg/house); each game builds a house team itself from its id. They are matched like anyone, and they challenge
-// others too: PG_HOUSE_BOUTS a day each, fought by whichever player's game asks for the work (/pg/chore).
-export const PG_HOUSE_BOUTS = 6;
+// (/pg/house); each game builds a house team itself from its id. They are matched like anyone, and (owner's request)
+// they play the ladder on their own: each challenges someone of its tier one to three times an hour, as keen as it is
+// (pgAppetite: the same for a team always). A game that asks for the work (/pg/chore) gets one of those challenges to
+// fight unseen and report. The challenges a house team has not made by the end of an hour are settled by the odds
+// instead (pgRounds): against other house teams of its tier, never a player's defence (a player's defence is only ever
+// fought), won as often as the Elo reckoning says with each level counted as PG_LVL_R points of rating (pgOdds). The
+// Worker's hourly cron settles the hour (wrangler.jsonc triggers, scheduled below); should it miss one, the next game
+// to ask for the work settles every hour missed, up to a day of them.
+export const PG_HOUR = 3600000, PG_CATCHUP = 24, PG_LVL_R = 40, PG_CRON_MIN = 2;
+export const pgHour = (t = Date.now()) => Math.floor(t / PG_HOUR);
+export const pgAppetite = (k) => { let h = 7; for (const ch of String(k)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return 1 + (h % 3); };
+// How many challenges house team R has made in hour h.
+const madeIn = (R, h) => (R.hh === h ? R.hc || 0 : 0);
+// (owner's request) The ladder is in tiers by rating, named for the adventurers' plates. Everyone starts at the
+// starting rating, in Copper, and earns the tiers above by winning: a team is in the tier of its rating, whatever its
+// level, and is matched only with teams of its tier (anyone, if no one else is in it). The lines are this game's own.
+export const PG_TIERS = [
+  { id: 'copper', name: 'Copper', lo: 0 }, { id: 'iron', name: 'Iron', lo: 1100 }, { id: 'silver', name: 'Silver', lo: 1200 },
+  { id: 'gold', name: 'Gold', lo: 1300 }, { id: 'platinum', name: 'Platinum', lo: 1400 }, { id: 'mithril', name: 'Mithril', lo: 1500 },
+  { id: 'orichalcum', name: 'Orichalcum', lo: 1600 }, { id: 'adamantite', name: 'Adamantite', lo: 1700 },
+];
+export const pgTier = (r) => { let t = 0; for (let i = 1; i < PG_TIERS.length; i++) if ((+r || 0) >= PG_TIERS[i].lo) t = i; return t; };
 const PG_MAX_HOUSE = 150, HOUSE_ID = /^[a-z0-9_]{1,40}$/;
 export const isHouse = (k) => typeof k === 'string' && k.startsWith('h~');
-// (this game's own) A house team comes back stronger every time it is beaten (js/game/pghouse.js growth): its row keeps
-// how often (g) and the level its list gave it (l0); every second defeat is a level (the game builds the rest: gear,
-// drills). houseLvl is the level the ladder matches it at (pghouse.js growLevels reckons the same levels).
+// (this game's own; owner's rule) A house team comes back stronger every time it loses a bout, to anyone
+// (js/game/pghouse.js growth): its row keeps how often (g) and the level its list gave it (l0); every second defeat is
+// a level (the game builds the rest: gear, drills). houseLvl is its level now (pghouse.js growLevels reckons the same).
 export const houseLvl = (l0, g) => Math.min(100, l0 + ((Math.max(0, g | 0) + 1) >> 1));
 function houseBeaten(R) { if (!R?.house) return; R.g = (R.g || 0) + 1; R.lvl = houseLvl(R.l0 ?? R.lvl, R.g); }
 const PG_MAX_LISTINGS = 300, PG_PER_SELLER = 12, PG_PRICE_MAX = 1e9, PG_OWED_MAX = 60;
@@ -211,23 +230,70 @@ export const pgDay = (t = Date.now()) => Math.floor(t / 86400000);
 // How likely a side rated a is to beat one rated b, and how far a bout moves a's rating.
 export const pgExpect = (a, b) => 1 / (1 + 10 ** ((b - a) / 400));
 export const pgDelta = (a, b, won) => Math.round(PG_K * ((won ? 1 : 0) - pgExpect(a, b)));
-// Who you are matched with: the six nearest you by rating and level (fifteen points of rating to a level), not the
-// one you fought last if anyone else is there; one of those at random.
+// Who you are matched with: someone of your tier (PG_TIERS; anyone, if no one else is in it), the six nearest you by
+// rating and level (fifteen points of rating to a level), not the one you fought last if anyone else is there; one of
+// those at random.
 // skip: house teams (by id) not to be matched with you (everyone in them is in your service in your world).
 export function pgPick(rows, me, rnd = Math.random, skip = []) {
   const R = rows[me];
   if (!R) return null;
   const no = new Set((Array.isArray(skip) ? skip : []).slice(0, 60).map((id) => 'h~' + id));
-  const near = Object.entries(rows).filter(([k, r]) => k !== me && !r.out && r.lvl && !no.has(k)).map(([k, r]) => [k, Math.abs(r.r - R.r) + 15 * Math.abs(r.lvl - R.lvl)]).sort((a, b) => a[1] - b[1]).slice(0, 6).map(([k]) => k);
+  const live = Object.entries(rows).filter(([k, r]) => k !== me && !r.out && r.lvl && !no.has(k)), t = pgTier(R.r);
+  const mine = live.filter(([, r]) => pgTier(r.r) === t);
+  const near = (mine.length ? mine : live).map(([k, r]) => [k, Math.abs(r.r - R.r) + 15 * Math.abs(r.lvl - R.lvl)]).sort((a, b) => a[1] - b[1]).slice(0, 6).map(([k]) => k);
   const pool = near.length > 1 ? near.filter((k) => k !== R.last) : near;
   return pool.length ? pool[Math.floor(rnd() * pool.length)] : null;
 }
 // A row as others see it.
-const pgPublic = (k, r) => ({ key: k, name: r.name, lvl: r.lvl, r: r.r, w: r.w, l: r.l, at: r.at, sum: r.sum || [], ...(r.house ? { house: 1, g: r.g || 0 } : {}) });
+const pgPublic = (k, r) => ({ key: k, name: r.name, lvl: r.lvl, r: r.r, w: r.w, l: r.l, at: r.at, sum: r.sum || [], ...(r.house ? { house: 1, g: r.g || 0, ph: pgAppetite(k) } : {}) });
 // A side of a bout as the game gets it: an account's party as entered, or a house team (built by the game from its id).
 const houseSide = (k, r) => ({ house: k.slice(2), name: r.name, lvl: r.lvl, sum: r.sum || [], g: r.g || 0 });
 // Chores (house teams' challenges) given out and never reported are dropped, with no change to anyone.
 function choresClean(L, now) { for (const [id, c] of Object.entries(L.chores || {})) if (now - c.at >= PG_TTL) delete L.chores[id]; }
+// How likely house team A is to beat B in a bout settled by the odds: their ratings, and PG_LVL_R points to a level.
+export const pgOdds = (A, B) => pgExpect(A.r + PG_LVL_R * (A.lvl || 1), B.r + PG_LVL_R * (B.lvl || 1));
+// A house team's challenge settled (a is the house team that challenged, b who it challenged): ratings, records and
+// what each one's history keeps of it (note). Whichever lost comes back stronger, if it is one of the house's (a
+// player's defence is the player's own people).
+function pgSettle(L, a, b, won, note) {
+  const A = L.rows[a], B = L.rows[b];
+  const d = pgDelta(A.r, B.r, won), dB = pgDelta(B.r, A.r, !won);
+  A.r += d; if (won) { A.w++; B.l++; } else { A.l++; B.w++; }
+  B.r += dB; A.last = b;
+  A.hist = [{ ...note, vs: b, vsName: B.name, won, d, att: true }, ...(A.hist || [])].slice(0, PG_HIST);
+  B.hist = [{ ...note, vs: a, vsName: A.name, won: !won, d: dB, att: false }, ...(B.hist || [])].slice(0, PG_HIST);
+  houseBeaten(won ? B : A);
+  return { d, dB };
+}
+// The hours that have ended since the ladder last settled one (no more than PG_CATCHUP of them): in each, every
+// challenge a house team had left (its appetite less those it made), and is not in the middle of, settled by the odds
+// against a house team of its tier (pgPick among the house's teams), in a shuffled order. Returns how many were
+// settled. The first time, only the last hour.
+export function pgRounds(L, now = Date.now(), rnd = Math.random) {
+  const H = pgHour(now);
+  if (L.hour == null) L.hour = H - 2;
+  let n = 0;
+  for (let h = Math.max(L.hour + 1, H - PG_CATCHUP); h < H; h++) {
+    const busy = new Set(Object.values(L.chores || {}).map((c) => c.a));
+    const house = Object.fromEntries(Object.entries(L.rows).filter(([, r]) => r.house && !r.out && r.lvl));
+    const due = [];
+    for (const k of Object.keys(house)) if (!busy.has(k)) for (let i = madeIn(house[k], h); i < pgAppetite(k); i++) due.push(k);
+    for (let i = due.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [due[i], due[j]] = [due[j], due[i]]; }
+    for (const a of due) {
+      const b = pgPick(house, a, rnd);
+      if (!b) continue;
+      pgSettle(L, a, b, rnd() < pgOdds(house[a], house[b]), { t: (h + 1) * PG_HOUR - 1, odds: true });
+      n++;
+    }
+    for (const k of Object.keys(house)) if (!busy.has(k)) { house[k].hh = h; house[k].hc = pgAppetite(k); }
+  }
+  L.hour = Math.max(L.hour, H - 1);
+  return n;
+}
+// The Worker's hourly cron: the hour that has just ended, settled (pgRounds).
+export async function pgHourly(gh, now = Date.now()) {
+  return pgChange(gh, LADDER, ladderInit, (L) => { const was = L.hour, n = pgRounds(L, now); return n || L.hour !== was ? n : new Keep(0); }, 'Proving Ground: the house teams\' hour');
+}
 // Change one of the Proving Ground's files, trying again if it was written at the same moment. fn(doc) changes doc and
 // returns the answer, or returns new Keep(answer) to write nothing. init(): the file when there is none yet.
 class Keep { constructor(v) { this.v = v; } }
@@ -279,9 +345,13 @@ export async function provingGround(gh, key, path, M, req, url) {
     let rows = f?.json.rows || {};
     if (rows[key]?.open && now - rows[key].open.at >= PG_TTL) rows = await pgChange(gh, LADDER, ladderInit, (L) => (pgStale(L.rows, key, now) == null ? new Keep(L.rows) : L.rows), `Proving Ground: ${key} walked away from a bout`);
     const all = Object.entries(rows).filter(([, r]) => !r.out).sort((a, b) => b[1].r - a[1].r);
-    const R = rows[key] || null, rank = R && !R.out ? all.findIndex(([k]) => k === key) + 1 : 0;
+    const R = rows[key] || null, t = R ? pgTier(R.r) : 0, mine = all.filter(([, r]) => pgTier(r.r) === t);
+    const rank = R && !R.out ? mine.findIndex(([k]) => k === key) + 1 : 0;
     if (R) pgRowDay(R, now);
-    return { ver: 1, bouts: PG_BOUTS, ttl: PG_TTL, house: f?.json.house?.ver || 0, me: R ? { ...pgPublic(key, R), out: !!R.out, n: R.n || 0, hist: R.hist || [], open: R.open ? { id: R.open.id, opp: R.open.opp, oppName: R.open.oppName, at: R.open.at } : null } : null, rank, count: all.length, top: all.slice(0, 30).map(([k, r]) => pgPublic(k, r)) };
+    // every tier's top thirty; top, rank and count are your own tier's
+    const tiers = PG_TIERS.map((T, i) => { const list = all.filter(([, r]) => pgTier(r.r) === i); return { id: T.id, name: T.name, lo: T.lo, hi: PG_TIERS[i + 1] ? PG_TIERS[i + 1].lo - 1 : null, count: list.length, top: list.slice(0, 30).map(([k, r]) => pgPublic(k, r)) }; });
+    const H = pgHour(now), round = { every: PG_HOUR, last: f?.json.hour ?? null, next: (H + 1) * PG_HOUR + PG_CRON_MIN * 60000 };
+    return { ver: 1, bouts: PG_BOUTS, ttl: PG_TTL, house: f?.json.house?.ver || 0, me: R ? { ...pgPublic(key, R), out: !!R.out, n: R.n || 0, hist: R.hist || [], open: R.open ? { id: R.open.id, opp: R.open.opp, oppName: R.open.oppName, at: R.open.at } : null } : null, rank, count: mine.length, top: mine.slice(0, 30).map(([k, r]) => pgPublic(k, r)), tier: t, tiers, round };
   }
   // enter your party (again): as it is in your game now
   if (path === '/pg/enter' && M === 'POST') {
@@ -392,24 +462,23 @@ export async function provingGround(gh, key, path, M, req, url) {
       return { ok: true, ver };
     }, `Proving Ground: the house's teams (list ${ver})`);
   }
-  // a house team's challenge, for the asking game to fight on Auto and report: the house team that has challenged
-  // least today (of those with challenges left), against whoever the ladder would match it with. { chore: null } when
-  // none is due.
+  // a house team's challenge, for the asking game to fight on Auto and report: one of the house teams with challenges
+  // left this hour (of those, one that has made the fewest), against whoever the ladder would match it with in its tier.
+  // The hours that ended unsettled are settled first (pgRounds). { chore: null } when none is due.
   if (path === '/pg/chore' && M === 'POST') {
-    const day = pgDay(now);
+    const H = pgHour(now);
     const ch = await pgChange(gh, LADDER, ladderInit, (L) => {
       L.chores ||= {};
       choresClean(L, now);
+      const was = L.hour, settled = pgRounds(L, now);
       const busy = new Set(Object.values(L.chores).map((c) => c.a));
-      const due = Object.entries(L.rows).filter(([k, r]) => r.house && !r.out && !busy.has(k) && (r.hd === day ? r.hn || 0 : 0) < PG_HOUSE_BOUTS);
-      if (!due.length) return new Keep(null);
-      const least = Math.min(...due.map(([, r]) => (r.hd === day ? r.hn || 0 : 0)));
-      const pool = due.filter(([, r]) => (r.hd === day ? r.hn || 0 : 0) === least);
+      const due = Object.entries(L.rows).filter(([k, r]) => r.house && !r.out && r.lvl && !busy.has(k) && madeIn(r, H) < pgAppetite(k));
+      if (!due.length) return settled || L.hour !== was ? null : new Keep(null);
+      const least = Math.min(...due.map(([, r]) => madeIn(r, H)));
+      const pool = due.filter(([, r]) => madeIn(r, H) === least);
       const [a, A] = pool[Math.floor(Math.random() * pool.length)];
       const b = pgPick(L.rows, a);
-      if (!b) return new Keep(null);
-      if (A.hd !== day) { A.hd = day; A.hn = 0; }
-      A.hn++;
+      if (!b) return settled || L.hour !== was ? null : new Keep(null);
       const c = { id: now.toString(36) + rand(4), a, b, seed: (crypto.getRandomValues(new Uint32Array(1))[0] >>> 1) || 1, at: now, by: key };
       L.chores[c.id] = c;
       return { ...c, A: houseSide(a, A), B: L.rows[b] };
@@ -432,13 +501,9 @@ export async function provingGround(gh, key, path, M, req, url) {
       if (b.void) return { ok: true, void: true };
       const A = L.rows[c.a], B = L.rows[c.b];
       if (!A || !B) return { gone: true };
-      const d = pgDelta(A.r, B.r, b.won), dB = pgDelta(B.r, A.r, !b.won);
-      const note = { t: now, rounds, decision: !!b.decision, game };
-      A.r += d; if (b.won) { A.w++; B.l++; } else { A.l++; B.w++; }
-      B.r += dB; A.last = c.b;
-      A.hist = [{ ...note, vs: c.b, vsName: B.name, won: b.won, d, att: true }, ...(A.hist || [])].slice(0, PG_HIST);
-      B.hist = [{ ...note, vs: c.a, vsName: A.name, won: !b.won, d: dB, att: false }, ...(B.hist || [])].slice(0, PG_HIST);
-      houseBeaten(b.won ? B : A); // the house team that lost comes back stronger (a player's defence doesn't)
+      const h = pgHour(c.at); // one of its challenges for that hour
+      if (A.hh === h) A.hc = (A.hc || 0) + 1; else if ((A.hh ?? -1) < h) { A.hh = h; A.hc = 1; }
+      const { d, dB } = pgSettle(L, c.a, c.b, b.won, { t: now, rounds, decision: !!b.decision, game });
       return { ok: true, d, dB };
     }, `Proving Ground: the house's challenge settled`);
   }
@@ -567,6 +632,10 @@ export class SharedWorld {
 }
 
 export default {
+  // the house teams' hourly round on the ladder (pgHourly; wrangler.jsonc triggers)
+  async scheduled(event, env, ctx) {
+    if (env.GITHUB_TOKEN) ctx.waitUntil(pgHourly(repo(env), event?.scheduledTime || Date.now()).catch((e) => console.warn('house round', e)));
+  },
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     try {

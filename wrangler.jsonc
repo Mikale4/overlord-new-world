@@ -4,5 +4,7 @@
   "compatibility_date": "2025-11-01",
   "keep_vars": true,
   "durable_objects": { "bindings": [{ "name": "WORLDS", "class_name": "SharedWorld" }] },
-  "migrations": [{ "tag": "shared-world-v1", "new_sqlite_classes": ["SharedWorld"] }]
+  "migrations": [{ "tag": "shared-world-v1", "new_sqlite_classes": ["SharedWorld"] }],
+  // the Proving Ground's house teams play every hour (server/worker.js scheduled, pgHourly)
+  "triggers": { "crons": ["2 * * * *"] }
 }

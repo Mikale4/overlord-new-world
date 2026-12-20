@@ -47,7 +47,8 @@ export function rankedHTML(ui, id) {
   if (!P.st) return `${intro}${state || '<p class="muted">Asking the ladder…</p>'}<div class="row"><button class="btn" data-pgre ${P.busy ? 'disabled' : ''}>Ask again</button></div>`;
   const st = P.st, me = st.me, on = me && !me.out, dis = P.busy ? 'disabled' : '', roster = rosterOf(g);
   let out = intro + state;
-  if (on) out += `<p>Rated <b>${me.r}</b>${st.rank ? ` · <b>#${st.rank}</b> of ${st.count}` : ''} · ${me.w} won, ${me.l} lost · bouts today: <b>${me.n} of ${st.bouts}</b> · fights still to pay fame today: <b>${fameLeft(S)}</b></p>`;
+  const tierName = st.tiers?.[st.tier]?.name;
+  if (on) out += `<p>${tierName ? `<b>${esc(tierName)}</b> tier · ` : ''}Rated <b>${me.r}</b>${st.rank ? ` · <b>#${st.rank}</b> of ${st.count}${tierName ? ` in ${esc(tierName)}` : ''}` : ''} · ${me.w} won, ${me.l} lost · bouts today: <b>${me.n} of ${st.bouts}</b> · fights still to pay fame today: <b>${fameLeft(S)}</b></p>`;
   // ---- your defence: the four you put up (picked here, kept in the save, S.pgDef)
   const def = ui.pgDef || (S.pgDef?.length ? pickChars(g, S.pgDef).map((c) => keyOf(g, c)) : []);
   ui.pgDef = def;
@@ -56,7 +57,7 @@ export function rankedHTML(ui, id) {
   else out += `<p>${me ? `Your defence is down (rated ${me.r}, ${me.w} won, ${me.l} lost). Put one up again to fight.` : 'You have no defence on the ladder yet.'} Pick ${PG_TEAM}: from your party, your guild and your lair; they need not be with you.</p>`;
   if (ui.pgDefOpen || !on) out += `${picker(ui, 'def', def, roster)}<div class="row"><button class="btn primary" data-pgenter ${dis || (def.length !== PG_TEAM ? 'disabled' : '')}>${def.length === PG_TEAM ? (on ? 'Put up these four instead' : 'Put up this defence') : `Pick ${PG_TEAM - def.length} more`}</button>${on ? '<button class="btn" data-pgdefx>Keep it as it is</button>' : ''}</div>`;
   else out += `<div class="row"><button class="btn" data-pgdefo ${dis}>Change your defence</button><button class="btn" data-pgleave ${dis}>Take it down</button></div>`;
-  if (!on) return out + topHTML(st, me);
+  if (!on) return out + topHTML(ui, st, me);
   // ---- an opponent
   out += '<h3>Find opponent</h3>';
   const B = P.bout;
@@ -80,14 +81,20 @@ export function rankedHTML(ui, id) {
     out += `<div class="row"><button class="btn primary" data-pgfind ${dis || (left <= 0 ? 'disabled' : '')}>${left <= 0 ? 'No more bouts today' : 'Find opponent'}</button></div>`;
   }
   if (me.hist?.length) out += `<h3>Your last bouts</h3><ul class="reqs">${me.hist.map(histLine).join('')}</ul>`;
-  return out + topHTML(st, me);
+  return out + topHTML(ui, st, me);
 }
-function topHTML(st, me) {
-  const row = (r, i) => `<tr class="${r.key === me?.key ? 'ok' : ''}"><td>${i + 1}</td><td>${esc(r.name)}${r.house ? ` <small class="muted">house${r.g ? `, beaten ${r.g}×` : ''}</small>` : ''}</td><td>${r.lvl}</td><td>${r.r}</td><td>${r.w}–${r.l}</td></tr>`;
+function topHTML(ui, st, me) {
+  const row = (r, i) => `<tr class="${r.key === me?.key ? 'ok' : ''}"><td>${i + 1}</td><td>${esc(r.name)}${r.house ? ` <small class="muted">house${r.ph ? `, ${r.ph}× an hour` : ''}${r.g ? `, beaten ${r.g}×` : ''}</small>` : ''}</td><td>${r.lvl}</td><td>${r.r}</td><td>${r.w}–${r.l}</td></tr>`;
+  // the tiers (server/worker.js PG_TIERS, by rating): yours to begin with, any of them to look at
+  const T = st.tiers, sel = T ? Math.max(0, Math.min(T.length - 1, ui.pgTier ?? st.tier ?? 0)) : 0, top = T ? T[sel].top : st.top;
+  const yours = me && !me.out && (!T || sel === (st.tier ?? 0));
+  const span = (x) => (x.lo <= 0 ? `under ${(x.hi + 1).toLocaleString()}` : x.hi == null ? `${x.lo.toLocaleString()}+` : `${x.lo.toLocaleString()}–${x.hi.toLocaleString()}`);
   // you, below them, when you are not among them
-  const you = me && !me.out && st.rank && !st.top.some((r) => r.key === me.key) ? `<tr><td colspan="5" class="muted">…</td></tr>${row({ ...me, key: me.key }, st.rank - 1)}` : '';
-  return `<h3>The top thirty</h3>${st.top.length ? `<table class="tbl pgtop"><tr><th>#</th><th>Team</th><th>Lv</th><th>Rating</th><th>W–L</th></tr>${st.top.map(row).join('')}${you}</table>` : '<p class="muted">No one is on the ladder yet.</p>'}
-    <p class="muted small">The save program picks who you fight (someone near your rating and level) and how the fight falls out (its seed); your game fights it and reports who won. ${st.bouts} bouts a day (days in UTC). The house's teams challenge defences too${st.house === undefined ? ' (once the save program is updated for them)' : ''}, and every time one is beaten it comes back stronger.</p>`;
+  const you = yours && st.rank && !top.some((r) => r.key === me.key) ? `<tr><td colspan="5" class="muted">…</td></tr>${row({ ...me, key: me.key }, st.rank - 1)}` : '';
+  const tabs = T ? `<div class="row wrap pgtiers">${T.map((x, i) => `<button class="btn small${i === sel ? ' primary' : ''}" data-pgtier="${i}">${esc(x.name)} <small>${x.count}</small></button>`).join('')}</div>` : '';
+  const next = st.round?.next ? Math.max(1, Math.round((st.round.next - Date.now()) / 60000)) : null;
+  return `<h3>${T ? `${esc(T[sel].name)} <small class="muted">rated ${span(T[sel])}${yours ? ' · your tier' : ''}</small>` : 'The top thirty'}</h3>${tabs}${top.length ? `<table class="tbl pgtop"><tr><th>#</th><th>Team</th><th>Lv</th><th>Rating</th><th>W–L</th></tr>${top.map(row).join('')}${you}</table>` : '<p class="muted">No one is in this tier yet.</p>'}
+    <p class="muted small">${T ? 'The ladder is in tiers by rating, named for the adventurers\' plates. Everyone starts at 1,000, in Copper, and earns the tiers above by winning; you are matched only with teams of your own tier. ' : ''}The save program picks who you fight (someone near your rating and level) and how the fight falls out (its seed); your game fights it and reports who won. ${st.bouts} bouts a day (days in UTC). The house's teams play on their own${st.round ? `: each challenges someone of its tier one to three times an hour, as keen as it is${next ? ` (the next round is settled in about ${next} minute${next === 1 ? '' : 's'})` : ''}` : ''}. Every time one loses, to you or to another house team, it comes back stronger.</p>`;
 }
 // Draw the portraits the tab asked for (render/faces.js), alive; the initials stay where they can't be.
 function drawFaces(root) {
@@ -116,6 +123,7 @@ export function bindRanked(ui, root) {
   const g = ui.g, P = g.pg;
   hook(ui);
   drawFaces(root);
+  ui.bind(root, '[data-pgtier]', (x) => { ui.pgTier = +x.pgtier; P.emit(); });
   const toggle = (list, k) => { const i = list.indexOf(k); if (i >= 0) list.splice(i, 1); else if (list.length < PG_TEAM) list.push(k); P.emit(); };
   ui.bind(root, '[data-pgre]', () => P.refresh());
   ui.bind(root, '[data-pgdef]', (x) => toggle(ui.pgDef ||= [], x.pgdef));

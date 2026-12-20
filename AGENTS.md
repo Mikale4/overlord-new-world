@@ -126,6 +126,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Ranked Ladder: tiers by rating, house teams play every hour, unique names.** `server/worker.js`: `PG_TIERS`
+  (Copper <1100, Iron, Silver, Gold, Platinum, Mithril, Orichalcum, Adamantite 1700+), `pgTier`, `pgPick` looks in the
+  seeker's tier first. `pgAppetite(key)` = 1-3 challenges an hour; `/pg/chore` hands out teams with challenges left this
+  hour (`hh`/`hc` on the row); `pgRounds` settles the rest of each ended hour on the odds (`pgOdds`, `pgSettle`), from
+  the cron `scheduled` export (`wrangler.jsonc triggers.crons "2 * * * *"`, additive) and before each chore. Any loss
+  grows a house team (`houseBeaten`); `DRILL_MAX` 12 in `pghouse.js` stops drills. `genName` makes generated names
+  unique; `HOUSE_VER` 7. `pgui.js` has tier buttons (`data-pgtier`). tests/pgworker, pground, pghouse.
 - **Class caps for lair members and made NPCs; Fog Knights follow knight classes only.** `makeLairMember` and
   `creation.js makeChar` used to put every level in one class past its cap (a Fog Knight with Warrior 74 of 15). Now
   `CH.spreadLevels(c, n, CH.classPlan(c, first))` spreads them, each class to its cap. `CH.KIND_CLASSES` (fog_knight,

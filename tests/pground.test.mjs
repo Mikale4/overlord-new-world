@@ -4,7 +4,7 @@
 // paid, things handed over once), and what happens when the connection drops or the save program is out of date.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../server/worker.js';
+import worker, { pgHour } from '../server/worker.js';
 import { RelayBackend } from '../js/game/account.js';
 import { ProvingWorlds, partyKit, unknownIn, tradeable, OLD, rosterOf, pickChars, PG_TEAM, RANKED_WIN, rankedFame, RANKED_FAME_BOUTS, RANKED_LOSS_FAME } from '../js/game/pground.js';
 import { HOUSE_VER } from '../js/game/pghouse.js';
@@ -154,8 +154,11 @@ test('the house\'s teams: put on the ladder once, fought like anyone, and challe
   try { await A.pg.chore(); } finally { Math.random = rnd; }
   L = gh.json('pg/ladder.json');
   assert.deepEqual(L.chores, {}, 'settled');
-  const att = Object.entries(L.rows).filter(([k, r]) => k.startsWith('h~') && r.hn === 1);
-  assert.equal(att.length, 1, 'one house team challenged');
+  // (the hour before was settled first, by the odds: every house team made its challenges for it)
+  assert.equal(L.hour, pgHour() - 1);
+  assert.ok(Object.values(L.rows).filter((r) => r.house && !r.out).every((r) => r.hh >= pgHour() - 1));
+  const att = Object.entries(L.rows).filter(([k, r]) => k.startsWith('h~') && r.hh === pgHour() && r.hc === 1);
+  assert.equal(att.length, 1, 'one house team challenged this hour');
   const [hk, H] = att[0], def = L.rows[H.hist[0].vs];
   assert.equal(H.hist[0].att, true);
   assert.equal(def.hist[0].vs, hk);
@@ -163,7 +166,7 @@ test('the house\'s teams: put on the ladder once, fought like anyone, and challe
   assert.equal(H.hist[0].d + def.hist[0].d, 0, 'what one gained the other lost');
   // not again within the minute
   await A.pg.chore();
-  assert.equal(Object.values(gh.json('pg/ladder.json').rows).filter((r) => r.hn).length, 1);
+  assert.equal(Object.values(gh.json('pg/ladder.json').rows).filter((r) => r.hh === pgHour()).length, 1);
 });
 
 test('fame from the ranked ladder: the first ten fights of the game\'s day pay it, a win more than a loss', () => {

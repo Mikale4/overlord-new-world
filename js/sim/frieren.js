@@ -40,23 +40,50 @@ export function upgradeFrieren(c) {
   c.hp = Math.min(CH.derived(c).maxHp, (c.hp || 0) + CH.derived(c).maxHp - was);
   return true;
 }
-export function spawnFrieren(S) {
-  if (S.npcs.frieren) return S.npcs.frieren;
-  const c=CH.newCharacter({id:'frieren',name:'Frieren',race:'elf',sex:'f',fixedKit:true,karma:150,rollSeed:1729});
-  const levels={mage:15,magic_scholar:15,elementalist:15,mana_specialist:10,archmage:5,ancient_magus:5};
-  for (const [id,max] of Object.entries(levels)) for(let i=0;i<max;i++) CH.addClassLevel(c,id,true);
-  const goal={str:8,dex:18,con:FRIEREN_CON,int:52,wis:40,cha:14};
+// Her build, from the start and when she joins you (owner's rule, from the build the owner approved): level 73. Warrior 1
+// (Brawn: +10% HP) and Alchemist 1 under her studies, Arcane Researcher 6 on top, and the two attribute points of
+// levels 68 and 72 in Constitution. Her own kit stays as it was. (She was level 65, at 488 HP.)
+export const FRIEREN_BUILD = [['warrior',1],['alchemist',1],['mage',15],['magic_scholar',15],['elementalist',15],['mana_specialist',10],['archmage',5],['ancient_magus',5],['arcane_researcher',6]];
+export const FRIEREN_LVL = FRIEREN_BUILD.reduce((s,[,n])=>s+n,0);
+const FRIEREN_GOAL = {str:8,dex:18,con:FRIEREN_CON,int:52,wis:40,cha:14};
+function buildFrieren(c) {
+  for (const [id,n] of FRIEREN_BUILD) for(let i=0;i<n;i++) CH.addClassLevel(c,id,true);
   const stats=CH.effAttrs(c);
-  for(const a of CH.ATTRS) c.attrs[a]+=goal[a]-stats[a];
+  for(const a of CH.ATTRS) c.attrs[a]+=FRIEREN_GOAL[a]-stats[a];
   c.born={...c.attrs};
   c.fcon=1; // built at her Constitution of 16 (upgradeFrieren)
   c.paid=65;
+  CH.payAttrPoints(c); // the points of levels 66 to 73, into Constitution
+  while (c.attrPoints>0 && CH.spendAttr(c,'con'));
+  c.fbuild=1;
+}
+// A Frieren still on her road in a save from before (built at 65, and what chests have taught her since): rebuilt as
+// above, her levels past 73 kept along her studies, and what she learned kept. Once she has walked with you, her build is
+// yours to choose, so a build of hers that has been in a party is left alone.
+export function rebuildFrieren(n) {
+  const c=n?.traveler;
+  if (!c || c.preset!=='frieren' || c.fbuild || n.fellowBuild || n.met && n.inParty) return false;
+  if (Object.keys(c.classes||{}).some((id)=>!['mage','magic_scholar','elementalist','mana_specialist','archmage','ancient_magus',...path].includes(id))) return false; // she has been led
+  const was=CH.totalLevel(c), learned=[...c.learned];
+  c.classes={}; c.grow=Object.fromEntries(CH.ATTRS.map((a)=>[a,0])); c.attrs={...c.born}; c.attrPoints=0; c.pendingLevels=0;
+  buildFrieren(c);
+  c.pendingLevels=Math.max(0,was-FRIEREN_LVL);
+  while (c.pendingLevels) { const cls=path.find(k=>CH.classStatus(c,k).ok); if (!cls) break; CH.addClassLevel(c,cls); }
+  c.learned=[]; const own=CH.knownAbilities(c); c.learned=learned.filter((id)=>!own.includes(id)); // what her classes give is not learned twice
+  CH.restore(c);
+  n.lvl=CH.totalLevel(c);
+  return true;
+}
+export function spawnFrieren(S) {
+  if (S.npcs.frieren) return S.npcs.frieren;
+  const c=CH.newCharacter({id:'frieren',name:'Frieren',race:'elf',sex:'f',fixedKit:true,karma:150,rollSeed:1729});
+  buildFrieren(c);
   c.preset='frieren';
   c.suppression=.9;
   c.learned='zoltraak fly clean locate_object focus_magic chain_dragon_lightning frost_dart blur shocking_grasp greater_teleportation magic_shield mana_sight flower_field deep_veil arcane_bulwark vermilion_nova greater_hardening flame_resistance stoneskin silence light'.split(' ').filter(id=>!CH.knownAbilities(c).includes(id));
   Object.assign(c.equip,{main:'frieren_staff',body:'frieren_coat',feet:'boots',acc1:'frieren_drops'});
   CH.restore(c);
-  return S.npcs.frieren={id:c.id,name:c.name,role:'mage',title:'Wandering Mage',race:'elf',sex:'f',lvl:65,karma:150,
+  return S.npcs.frieren={id:c.id,name:c.name,role:'mage',title:'Wandering Mage',race:'elf',sex:'f',lvl:CH.totalLevel(c),karma:150,
     sched:'wander',place:'carne',look:{seed:c.id},preset:c.id,unique:true,alive:true,aff:0,trust:0,fear:0,mem:[],traits:[],
     gold:38000,traveler:c,bag:[],route:{...stops[0],stop:0,rest:10,queue:[]},suppression:c.suppression};
 }

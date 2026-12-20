@@ -113,10 +113,11 @@ test('the teams added later: the lizardmen, the Pleiades, Frieren and Rimuru, Ai
   assert.deepEqual(houseTeam('nazarick').mons.map((m) => m.mid), ['ainz', 'albedo', 'aura', 'mare']);
   assert.deepEqual(houseTeam('jaldabaoth').mons.map((m) => m.mid), ['jaldabaoth', 'evil_lord_wrath', 'evil_lord_envy', 'evil_lord_greed']);
   for (const id of ['aura', 'mare', 'yuri', 'cz', 'evil_lord_wrath', 'evil_lord_envy', 'evil_lord_greed']) assert.ok(MONSTERS[id] && MONSTERS[id].unique, id);
-  // Frieren and Rimuru: a duo, each as the game makes them, at 65; less whichever of them has joined you
+  // Frieren and Rimuru: a duo, each as the game makes them (Frieren at 73, as she starts; Rimuru at 65); less whichever
+  // of them has joined you
   const W = houseTeam('wanderers');
   assert.deepEqual(names(W), ['Frieren', 'Rimuru Tempest']);
-  for (const c of W.chars) assert.equal(CH.totalLevel(c), 65);
+  for (const c of W.chars) assert.equal(CH.totalLevel(c), c.name === 'Frieren' ? 73 : 65);
   const R = W.chars.find((c) => c.name === 'Rimuru Tempest');
   assert.ok(Object.keys(R.classes).every((k) => k.startsWith('tempest_')) && R.preset === 'rimuru_human');
   assert.ok(R.learned.length > 0, 'Great Sage has fused spells for him');

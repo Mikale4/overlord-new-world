@@ -126,6 +126,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Frieren starts at level 73** with the build the owner approved (the console build's classes, her own kit).
+  `sim/frieren.js`: `FRIEREN_BUILD`, `FRIEREN_LVL`, `buildFrieren` (goal attrs as before, `paid` 65, the two points
+  of 66-73 into Con, `fbuild` mark), `rebuildFrieren(n)` for a traveller from an older save (only if every class is
+  on her road and she is not in a party; keeps levels past 73 along `path` and her chest-learned spells), called at
+  load in `game.js`. 689 HP / 1,443 MP. pghouse `wanderers` has her at 73. Tests: frieren (16), pghouse.
 - **Fog Knights reach 100** (owner: "enough classes that it could reach level 100"). `character.js`
   `KIND_CLASSES.fog_knight` gains `samurai` (105 levels, `levelCap` 100). `KIND_KARMA` (-200) via `kindKarma(c)`:
   at making (`game.js makeLairMember`, `creation.js makeChar`) and on load (`fixClassCaps`), so Dark Knight's

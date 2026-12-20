@@ -1,4 +1,4 @@
-import { study, spawnFrieren, available, collect, chestKey, travelHour, upgradeFrieren } from '../js/sim/frieren.js';
+import { study, spawnFrieren, available, collect, chestKey, travelHour, upgradeFrieren, rebuildFrieren, FRIEREN_BUILD, FRIEREN_LVL } from '../js/sim/frieren.js';
 import { estimate } from '../js/rpg/presence.js';
 import { Entities } from '../js/game/entities.js';
 import test from 'node:test';
@@ -46,8 +46,8 @@ test('existing solo world opts in once, trusts once per day, keeps the same buil
   const n=S.npcs.frieren, c=n.traveler;
   g.enableFrieren();
   assert.equal(S.npcs.frieren,n);
-  assert.equal(CH.totalLevel(c),65);
-  assert.equal(CH.knownAbilities(c).filter((id)=>!id.startsWith('uq_')).length,42);
+  assert.equal(CH.totalLevel(c),73);
+  assert.equal(CH.knownAbilities(c).filter((id)=>!id.startsWith('uq_')).length,49);
   assert.ok(CH.knownAbilities(c).includes('uq_elf')); // and her Unique race passive, Centuries of Practice (data/unique.js)
   assert.equal(CH.effAttrs(c).int,52);
   const menu=()=>buildDialogue(g,'npc',{npc:n,ent:{}});
@@ -99,7 +99,7 @@ test('suppression filters danger and high spells, sight reveals them, combat sta
   assert.ok(masked.hp<u.hp);
   assert.equal(estimate(u,{sightUntil:10,sight:1},5),u);
   assert.equal(estimate(u,{sightUntil:5,sight:1},5).lvl,7);
-  assert.equal(u.lvl,65);
+  assert.equal(u.lvl,73);
 });
 test('graphics obey level threshold, cap, suppression and Off for nearby martial NPCs',()=>{
   const a=new Auras(), scene=new T.Scene();
@@ -294,7 +294,7 @@ test('an offline three-day hire expires once and an old personal save cannot dup
   const old=structuredClone(remote);
   manager.reconcile(old);
   assert.deepEqual(old.party,['frieren']);
-  assert.equal(CH.totalLevel(old.companions.frieren),65);
+  assert.equal(CH.totalLevel(old.companions.frieren),73);
   travelHour({S:remote,coop:{connOf:()=>true}},7);
   assert.ok(remote.npcs.frieren.inParty);
   travelHour({S:remote,coop:{connOf:()=>null}},8);
@@ -323,11 +323,11 @@ test('guild and permanent party invitations work for an online guest',()=>{
   }
 });
 
-test('Frieren\'s Constitution is 16: 544 HP at level 73, and a build of hers from before gets the 4 once, wherever it is',()=>{
+test('Frieren\'s Constitution is 16 (18 with the points of her levels), and a build of hers from before gets the 4 once, wherever it is',()=>{
   const g=makeGame(), S=g.S;
   g.enableFrieren();
   const c=S.npcs.frieren.traveler;
-  assert.equal(CH.effAttrs(c).con,16);
+  assert.equal(CH.effAttrs(c).con,18);
   assert.equal(c.fcon,1);
   assert.equal(upgradeFrieren(c),false,'a new build is not raised again');
   // as a world from before the change kept her: Constitution 12, no mark
@@ -335,24 +335,52 @@ test('Frieren\'s Constitution is 16: 544 HP at level 73, and a build of hers fro
   old(c);
   const was=CH.derived(c).maxHp, bornWas=c.born.con;
   g.loadState(S);
-  assert.equal(CH.effAttrs(c).con,16,'the world\'s traveller');
+  assert.equal(CH.effAttrs(c).con,18,'the world\'s traveller');
   assert.equal(c.born.con,bornWas+4,'where she began, too: a Codex of Unmaking keeps it');
   assert.ok(CH.derived(c).maxHp>was && c.hp===CH.derived(c).maxHp,'and the HP it adds');
   g.loadState(S);
-  assert.equal(CH.effAttrs(c).con,16,'once');
+  assert.equal(CH.effAttrs(c).con,18,'once');
   // in a party (yours, or carried for another player in a co-op world)
   const p=structuredClone(c); old(p); S.companions.frieren=p;
   const f=structuredClone(c); old(f); S.npcs.frieren.fellowBuild=f;
   g.loadState(S);
-  assert.equal(CH.effAttrs(p).con,16);
-  assert.equal(CH.effAttrs(f).con,16);
+  assert.equal(CH.effAttrs(p).con,18);
+  assert.equal(CH.effAttrs(f).con,18);
   // the world's traveller, met on her road in a world loaded some other way
   const t=old(structuredClone(c)); S.npcs.frieren.traveler=t; delete S.companions.frieren; delete S.npcs.frieren.fellowBuild;
   travelHour(g,9);
-  assert.equal(CH.effAttrs(t).con,16);
-  // at level 73 on her own path: 544, where 12 gave 394
-  const L=spawnFrieren({npcs:{}}).traveler, path=['arcane_researcher','grand_magus','magical_theorist','spellbreaker','transcendent_mage'];
-  for(let i=0;i<50&&CH.totalLevel(L)<73;i++){ L.pendingLevels=1; const k=path.find((k)=>CH.classStatus(L,k).ok); if(!k) break; CH.addClassLevel(L,k); }
+  assert.equal(CH.effAttrs(t).con,18);
+  // as she starts now, at level 73: 689 HP (at 65 she had 488)
+  const L=spawnFrieren({npcs:{}}).traveler;
   assert.equal(CH.totalLevel(L),73);
-  assert.equal(CH.derived(L).maxHp,544);
+  assert.equal(CH.derived(L).maxHp,689);
+  assert.equal(L.hp,689,'at full health');
+});
+
+test('Frieren starts at level 73 with the build the owner chose, her own kit, and one still on her road from before is rebuilt once',()=>{
+  const L=spawnFrieren({npcs:{}}).traveler;
+  assert.deepEqual(L.classes,Object.fromEntries(FRIEREN_BUILD));
+  assert.equal(FRIEREN_LVL,73);
+  assert.deepEqual({main:L.equip.main,body:L.equip.body,feet:L.equip.feet,acc1:L.equip.acc1},{main:'frieren_staff',body:'frieren_coat',feet:'boots',acc1:'frieren_drops'});
+  assert.equal(L.attrPoints||0,0,'her points are spent');
+  // a world from before: built at 65, and a chest's study since took her to 67 on her path, with a spell learned
+  const g=makeGame(), S=g.S;
+  g.enableFrieren();
+  const n=S.npcs.frieren, c=n.traveler;
+  const levels={mage:15,magic_scholar:15,elementalist:15,mana_specialist:10,archmage:5,ancient_magus:5,arcane_researcher:2};
+  c.classes={...levels}; delete c.fbuild; c.learned.push('test_spell_x'); n.lvl=67;
+  assert.ok(rebuildFrieren(n));
+  assert.deepEqual(c.classes,Object.fromEntries(FRIEREN_BUILD));
+  assert.equal(n.lvl,73);
+  assert.ok(c.learned.includes('test_spell_x'),'what she learned is kept');
+  assert.equal(c.hp,CH.derived(c).maxHp);
+  assert.equal(rebuildFrieren(n),false,'once');
+  // past 73 her levels go on along her studies
+  delete c.fbuild; c.classes={...levels,arcane_researcher:10,grand_magus:2};
+  rebuildFrieren(n);
+  assert.equal(CH.totalLevel(c),77);
+  assert.equal(c.classes.warrior,1);
+  // one the player has led (a class off her road) is left alone
+  delete c.fbuild; c.classes={...levels,fighter:3};
+  assert.equal(rebuildFrieren(n),false);
 });

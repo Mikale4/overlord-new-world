@@ -183,7 +183,7 @@ export const CURATED = [
   { id: 'pleiades', name: 'The Pleiades', about: 'Yuri Alpha, Lupusregina Beta, CZ2128 Delta (Shizu) and Entoma Vasilissa Zeta: battle maids of the Great Tomb of Nazarick.',
     members: [{ mon: 'yuri' }, { mon: 'lupusregina' }, { mon: 'cz', name: 'Shizu' }, { mon: 'entoma' }] },
   { id: 'wanderers', name: 'Frieren and Rimuru', about: 'Frieren the mage and Rimuru Tempest, the two wanderers, together: a team of two.',
-    members: [{ guest: 'frieren', lvl: 65 }, { guest: 'rimuru', lvl: 65 }] },
+    members: [{ guest: 'frieren', lvl: 73 }, { guest: 'rimuru', lvl: 65 }] }, // (Frieren as she starts: sim/frieren.js FRIEREN_BUILD)
   { id: 'nazarick', name: 'Ainz Ooal Gown', about: 'Ainz Ooal Gown with Albedo, and the twin Guardians of the Sixth Floor, Aura and Mare.',
     members: [{ mon: 'ainz' }, { mon: 'albedo' }, { mon: 'aura' }, { mon: 'mare' }] },
   { id: 'jaldabaoth', name: 'Jaldabaoth', about: 'Demiurge as Jaldabaoth, with his three Evil Lords: Wrath, Envy and Greed.',

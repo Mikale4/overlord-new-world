@@ -2364,8 +2364,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       has its Icy Burst, as wherever he is fought), Crusch, Zenberu and Shasryu. Crusch fights as a druid
       and Shasryu as a warrior in this team only (this game's own builds); the people in the world are unchanged.
     - **The Pleiades**: Yuri Alpha, Lupusregina Beta, Shizu (CZ2128 Delta) and Entoma.
-    - **Frieren and Rimuru**, a duo at level 65 (this game's own level), on the ladder only while neither of them is
-      with you.
+    - **Frieren and Rimuru**, a duo: Frieren at 73 as she starts, Rimuru at 65 (this game's own levels), on the ladder
+      only while neither of them is with you.
     - **Ainz, Albedo, Aura and Mare**, all at 100.
     - **Jaldabaoth**: Demiurge as Jaldabaoth, with the Evil Lords Wrath, Envy and Greed at level 80 (the Evil Lords'
       levels, looks and stats are this game's own).
@@ -5156,10 +5156,19 @@ have moved on if you arrive late. Approach facing her within 11 blocks with a cl
 line of sight. The flower scene plays once per player. Skip has the same outcome.
 In solo worlds the flowers remain on open grass. In co-op the display is local.
 
-Her Constitution is 16 (this game's own number: it was 12, which left her at 394 HP at level 73; she has 544 now).
-A Frieren from before the change, in your party, on her road, or carried for another player in a co-op world, gets
-the 4 once when the save loads or she next travels, with the HP it adds. It counts as where she began, so a Codex of
-Unmaking keeps it. Tests: `tests/frieren.test.mjs`.
+**Her build** (the owner's choice; the levels and classes are this game's own): she starts at **level 73**, and
+joins you as she is: Warrior 1 (Brawn: +10% HP), Alchemist 1, Arcane Magic Caster 15, Scholar of Magic 15,
+Elementalist 15, Mana Specialist 10, Archmage 5, Ancient Magus 5 and Arcane Researcher 6, with the attribute points of
+levels 68 and 72 in Constitution. Her own kit is unchanged (her staff, her coat, boots and her drops). That is
+**689 HP and 1,443 MP** at full health (she had 488 HP at level 65). Her levels after that go on along her studies.
+A Frieren still on her road in a save from before is rebuilt this way once when the save loads: her total level is
+kept if it is past 73 (the rest goes along her studies) and every spell she learned from chests is kept. One who has
+walked with you, or whose classes you chose, is left as she is.
+
+Her Constitution is 16 before those points (this game's own number: it was 12). A Frieren from before that change, in
+your party, on her road, or carried for another player in a co-op world, gets the 4 once when the save loads or she
+next travels, with the HP it adds. It counts as where she began, so a Codex of Unmaking keeps it. Tests:
+`tests/frieren.test.mjs`.
 
 With Detailed models enabled, Frieren uses the articulated 2.4 cm voxel rig.
 Turning it off selects her original model.

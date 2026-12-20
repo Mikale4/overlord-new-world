@@ -683,7 +683,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Half-Elf:** +1 attribute point at creation, +5% experience, +4 accuracy, mind effects 10% weaker.
   - **Werewolf** (like Lupusregina Beta): +1 move in battle, +5 accuracy, regenerates 2% of max HP each turn, and
     its weapon hits heal it for 5% of the damage they deal (gun shots and arrows too; nothing from the undead or
-    constructs). Regeneration always gives back at least 1 HP while you are hurt, so it works from level 1.
+    constructs). Regeneration always gives back at least 1 HP while you are hurt, so it works from level 1. A burn
+    stops regeneration of every kind while it lasts: the passive kind (a race's, a class passive's, gear's) and the
+    Regenerating status a heal over turns puts on (Regrowth, Blessed Rest, Mending Prayer, Bolster, Song of Rest...).
+    The battle log says so each turn, and every such skill says it in its text.
   - **Dragonoid** (like Sebas Tian): +2 defence, +10% max HP, fire damage −25%.
   - **Slime** (like Solution Epsilon): piercing halved, slashing −25%, immune to acid, poison, bleeding and
     blindness, but cold hurts 50% more.

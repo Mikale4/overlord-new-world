@@ -431,6 +431,12 @@ for (const [race, fams] of Object.entries(RACE_CLASS)) for (const [fam, f] of Ob
 for (const [base, calling, id, a] of FORMS) ABILITIES[id] = { ...a, formOf: base, calling };
 // The gun forms of the racial hunter lines' bow skills, for those who hunt with a gun (data/callings.js GUN_FORMS).
 for (const [base, id, a] of GUN_FORMS) ABILITIES[id] = { ...a, gunOf: base };
+// A burn stops regeneration of every kind while it lasts (rpg/combat.js startTurn): every skill that regenerates, or
+// heals over turns (the Regenerating status), says so.
+for (const a of Object.values(ABILITIES)) {
+  const st = [...(a.status || []), ...(a.selfStatus || [])].some((x) => Array.isArray(x) && x[0] === 'regen');
+  if ((st || (a.mods?.regen || 0) > 0) && typeof a.desc === 'string' && !/(not while|unless|while) burn/i.test(a.desc)) a.desc = `${a.desc.trimEnd()} Regeneration stops while burning.`;
+}
 
 // Battle statuses (combat.js applies them; the names and help text live here so the UI and skill text agree).
 export const STATUS_NAMES = {
@@ -448,8 +454,8 @@ export const STATUS_NAMES = {
 export const STATUS_HELP = {
   sheathed: 'their next melee blow comes from the sheath: +25% damage, +20% critical chance',
   stun: 'loses their next turn', sleep: 'skips turns until damaged (a succubus\'s sleep lasts its turns, blows or not)', charm: 'attacks their own side until damaged (a succubus\'s charm lasts its turns, blows or not); leaves yours alone', frozen: 'loses a turn', fear: 'runs away and deals 20% less damage',
-  root: 'cannot move', slow: 'turns come 40% later, 1 less move', haste: 'turns come 50% sooner, 1 more move', poison: 'takes damage each turn', burn: 'takes fire damage each turn',
-  bleed: 'takes damage each turn', regen: 'recovers HP each turn', blind: '−30 accuracy', mark: 'takes 20% more damage', taunt: 'must attack whoever taunted them',
+  root: 'cannot move', slow: 'turns come 40% later, 1 less move', haste: 'turns come 50% sooner, 1 more move', poison: 'takes damage each turn', burn: 'takes fire damage each turn, and regains no HP from regeneration (passive or the Regenerating status) while it lasts',
+  bleed: 'takes damage each turn', regen: 'recovers HP each turn (not while burning)', blind: '−30 accuracy', mark: 'takes 20% more damage', taunt: 'must attack whoever taunted them',
   hidden: 'cannot be targeted from range; next attack is a sneak attack', guarded: 'attacks on them hit the guardian', fortress: 'takes half damage', bless: '+10 accuracy, +10% damage',
   rage: '+50% damage, −25% defence, fearless', flameblade: 'weapon hits add fire damage', shield: 'a barrier absorbs damage', wet: 'lightning hurts more, frost freezes, fire is dulled',
   empower: 'Spell, Nature and Healing power raised',

@@ -441,6 +441,10 @@ export const BattleAI = {
     // as much as it will need it (a song that tops up four friends who will still be at three quarters after the foes'
     // next blows is not worth four turns of blows)
     if (sid === 'regen') {
+      // a burn stops it while it lasts (combat.js startTurn): only the turns after the burn are worth anything
+      const burnt = t.statuses.find((x) => x.id === 'burn')?.turns || 0;
+      turns = Math.max(0, turns - burnt);
+      if (!turns) return 0;
       const gets = Math.min(t.maxHp - t.hp + inc * turns, t.maxHp * (val || 0.05) * turns);
       const after = (t.hp - inc * turns) / t.maxHp;
       return gets * (after < 0.3 ? 0.9 : after < 0.5 ? 0.6 : after < 0.7 ? 0.35 : 0.15);

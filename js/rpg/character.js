@@ -1423,7 +1423,7 @@ export function itemStats(it, grow = 1) {
   // (poison, bleeding and burning tick for the weapon's number plus 0.4 for each of the wielder's levels: combat.js applyStatus)
   for (const h of AF.onHitsOf(it)) row('On hit', `${Math.round(h[1] * 100)}% chance: ${STATUS_SHOWN[h[0]] || h[0]} (${h[3] && ['poison', 'bleed', 'burn'].includes(h[0]) ? `${h[3]} + 0.4 × your level a turn, ` : ''}${h[2]} turn${h[2] > 1 ? 's' : ''})`, h[1], true);
   const M = it.mods || {};
-  if (M.regen) row('Regeneration', `${Math.round(M.regen * 1000) / 10}% HP per turn`, M.regen);
+  if (M.regen) row('Regeneration', `${Math.round(M.regen * 1000) / 10}% HP per turn, not while burning`, M.regen);
   if (M.mpRegen) row('MP regeneration', `${Math.round(M.mpRegen * 1000) / 10}% MP per turn`, M.mpRegen);
   if (M.drain) row('Life drain', `${Math.round(M.drain * 100)}% of weapon damage`, M.drain);
   if (M.counter) row('Counter chance', `+${Math.round(M.counter * 100)}%`, M.counter);

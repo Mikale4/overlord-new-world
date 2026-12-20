@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **A burn stops every kind of regeneration.** `combat.js startTurn`: before, only the passive `u.s.regen` was
+  stopped; the Regenerating status (45 skills: Regrowth, Blessed Rest, Bolster...) still healed while burning. Now
+  `burning` is checked before the status loop, both are stopped, and the log says "is burning: no regeneration this
+  turn". `battleai.js statusValue('regen')` counts only the turns after the burn. `abilities.js`: every skill with a
+  regen status or `mods.regen` gets " Regeneration stops while burning." unless its text says it already; race traits
+  and the item row ("% HP per turn, not while burning") too. Test: tests/burn_regen.test.mjs.
 - **Ranked Ladder: old defences of five faced as four.** Defences put up before `PG_TEAM = 4` (ade444fa3) were
   whole parties on file (wawa's had five). `server/worker.js`: `PG_TEAM`, `pgFour` (strongest four by level, in
   order), `pgFourParty` (party files as read in `/pg/bout` and `/pg/chore`), `pgFourRows` (rows' `sum` and `lvl`,

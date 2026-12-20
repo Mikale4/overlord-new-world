@@ -45,7 +45,7 @@ export const RACES = {
   vampire: {
     name: 'Vampire', cat: 'Heteromorph (Undead)', acceptance: 'hostile', undead: true,
     desc: 'An undead predator who can pass for human at a distance. Drinks life, fears the sun and holy light.',
-    attr: { str: 2, dex: 1, cha: 1 }, traits: ['Undead: immune to poison, sleep and fear; negative energy heals', 'Life drain: weapon hits heal 10% of the damage dealt', 'Undying flesh: regenerate 1% of max HP each turn in battle', 'Sunlight weakness: -15% stats outdoors by day unless hooded', 'Darkvision'],
+    attr: { str: 2, dex: 1, cha: 1 }, traits: ['Undead: immune to poison, sleep and fear; negative energy heals', 'Life drain: weapon hits heal 10% of the damage dealt', 'Undying flesh: regenerate 1% of max HP each turn in battle (not while burning)', 'Sunlight weakness: -15% stats outdoors by day unless hooded', 'Darkvision'],
     resist: { holy: 1.5, fire: 1.25, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'bleed'], darkvision: true, drain: 0.1, regen: 0.01, sunWeak: true,
     racial: ['vampire', 'true_vampire'],
   },
@@ -59,7 +59,7 @@ export const RACES = {
   zombie: {
     name: 'Zombie', cat: 'Heteromorph (Undead)', acceptance: 'hostile', undead: true,
     desc: 'Rotting, relentless and very hard to put down. Slow, but nothing short of fire stops you for long.',
-    attr: { str: 2, con: 3, dex: -2, int: -2, cha: -2 }, traits: ['Undead: immune to poison, sleep, fear; negative energy heals', 'Relentless: regenerate 3% HP per turn', 'Flammable: fire and holy +50%'],
+    attr: { str: 2, con: 3, dex: -2, int: -2, cha: -2 }, traits: ['Undead: immune to poison, sleep, fear; negative energy heals', 'Relentless: regenerate 3% HP per turn (not while burning)', 'Flammable: fire and holy +50%'],
     resist: { fire: 1.5, holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm'], regen: 0.03, move: -1,
     racial: ['zombie', 'ghoul', 'ghast'],
   },
@@ -116,7 +116,7 @@ export const RACES = {
   werewolf: {
     name: 'Werewolf', cat: 'Heteromorph', acceptance: 'shunned',
     desc: 'A wolf in a person\'s shape, like the battle maid Lupusregina Beta. The ears and the tail give you away, so towns watch you closely; the wolf\'s blood closes your wounds.',
-    attr: { str: 1, dex: 1, con: 1, int: -1 }, traits: ['Wolf\'s stride: +1 move in battle', 'Keen nose: +5 accuracy', 'Wolf\'s blood: regenerate 2% of max HP each turn in battle', 'Blood hunger: weapon hits heal 5% of the damage dealt', 'Darkvision'],
+    attr: { str: 1, dex: 1, con: 1, int: -1 }, traits: ['Wolf\'s stride: +1 move in battle', 'Keen nose: +5 accuracy', 'Wolf\'s blood: regenerate 2% of max HP each turn in battle (not while burning)', 'Blood hunger: weapon hits heal 5% of the damage dealt', 'Darkvision'],
     resist: {}, immune: [], acc: 5, move: 1, regen: 0.02, drain: 0.05, darkvision: true,
     racial: ['werewolf', 'alpha_werewolf'],
   },
@@ -167,7 +167,7 @@ export const RACES = {
   troll: {
     name: 'Troll', cat: 'Demi-human', acceptance: 'hostile',
     desc: 'A huge, long-nosed brute, like Gu the War Troll who ruled the east of the forest of Tob. Your wounds close as you watch (this game gives trolls regeneration, as old stories do, and the fear of fire that goes with it).',
-    attr: { str: 3, con: 3, dex: -1, int: -2, cha: -2 }, traits: ['Regeneration: regain 3% of max HP each turn in battle', 'Huge: +10% max HP', 'Burns: fire and acid damage +50%', 'Darkvision'],
+    attr: { str: 3, con: 3, dex: -1, int: -2, cha: -2 }, traits: ['Regeneration: regain 3% of max HP each turn in battle (not while burning)', 'Huge: +10% max HP', 'Burns: fire and acid damage +50%', 'Darkvision'],
     resist: { fire: 1.5, acid: 1.5 }, immune: [], regen: 0.03, hpPct: 0.1, darkvision: true,
     racial: ['troll_kin', 'war_troll'],
   },

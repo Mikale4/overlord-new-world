@@ -546,16 +546,20 @@ export class Battle {
     const gr = this.groundAt(u.x, u.z);
     if (gr) this.hazard(u, gr, false);
     if (!u.alive) return;
-    // damage over time, regeneration
+    // damage over time, regeneration. A burn stops regeneration of every kind while it lasts: the passive kind (a
+    // troll's, Nature's Bond, Troll Hide, gear) and the Regenerating status of a heal over time (Regrowth, Blessed
+    // Rest, Mending Prayer, Bolster...), whichever comes first in the list
+    const burning = u.statuses.some((s) => s.id === 'burn');
+    if (burning && (u.s.regen || u.statuses.some((s) => s.id === 'regen'))) u.trollBurned = true;
     for (const s of [...u.statuses]) {
       if (s.id === 'poison' || s.id === 'burn' || s.id === 'bleed') {
-        if (s.id === 'burn' && u.s.regen) u.trollBurned = true;
         this.damage(u, Math.max(1, Math.round(s.value || 3)), s.id === 'burn' ? 'fire' : s.id === 'poison' ? 'poison' : 'bleed', null, { dot: true });
       }
-      if (s.id === 'regen') this.heal(u, Math.round(u.maxHp * (s.value || 0.05)), null, true);
+      if (s.id === 'regen' && !u.trollBurned && u.alive) this.heal(u, Math.round(u.maxHp * (s.value || 0.05)), null, true);
       if (s.id === 'grace' && s.value > 0) this.heal(u, Math.round(s.value), null); // a Spiritualist's grace (rpg/worship.js)
     }
     // at least 1 HP, as MP regeneration gives at least 1 MP (1% of a level-1 vampire's 30 HP would round to nothing)
+    if (u.trollBurned && u.alive && u.hp < u.maxHp) this.emit({ type: 'text', uid: u.uid, text: `${u.name} is burning: no regeneration this turn.` });
     if (u.alive && u.s.regen && !u.trollBurned && u.hp < u.maxHp) this.heal(u, Math.max(1, Math.round(u.maxHp * u.s.regen * (this.has(u, 'glutton') ? 2 : 1))), null, true); // a troll's Glutton: twice over
     // MP regeneration (the casters' first passives, a Wellspring Ring, a Moonwell Amulet): a share of max MP each turn
     if (u.alive && u.s.mpRegen > 0 && u.maxMp > 0 && u.mp < u.maxMp) u.mp = Math.min(u.maxMp, u.mp + Math.max(1, Math.round(u.maxMp * u.s.mpRegen)));

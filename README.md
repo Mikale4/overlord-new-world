@@ -2290,19 +2290,46 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     see their four with big moving portraits. Then **choose your four** to attack with (the game remembers the last
     four, and the picker stays on screen). Both sides fight on Auto, with no items and no fleeing, watched from the
     stands on the sand with the crowd or just the result (the same fight either way). Ratings work as in chess:
-    everyone starts at 1000, and beating a side rated above you gains more. A win pays 6 fame and 4 marks at the arena
-    you fought from (what an even bout there paid); a loss costs a point of fame. 10 bouts a day; a bout found and not
-    fought within 15 minutes counts as a loss. The tab shows your rating, your place, your last bouts (and those others
-    fought against your defence) and the top thirty.
+    everyone starts at 1000, and beating a side rated above you gains more. A win pays 4 marks at the arena you
+    fought from. **Fame from your first 10 ranked fights of each game day** (the ladder took the place of the Today
+    tab, where a new player earned fame): each of them pays fame at that arena, +6 for a win and +2 for a loss; after
+    the tenth a win pays its marks only and a loss costs nothing. 10 bouts a day (the save program's count, per
+    account, days in UTC), so in practice every ranked fight you can take in a day pays; a bout found and not fought
+    within 15 minutes counts as a loss. The tab shows your rating, your place, how many of today's fights still pay
+    fame, your last bouts (and those others fought against your defence) and the top thirty.
+  - **Nothing is lost in a ranked bout** (this game's own rule). Both sides fight as copies of themselves, so anything
+    a bout does to gear, charges or health is undone after it; any effect added later that destroys or removes
+    equipment is only for that bout. Nothing can be stolen on the ladder (Pickpocket is refused there). **What is
+    learned is kept:** an elf's Centuries of Practice (the elf race's unique passive) keeps the practice it built,
+    and Rimuru's Predator (his Tempest line) analyses the monsters that fell to your side, when he is on his feet at
+    the end of a bout you won, as after any battle of yours. That is when you attack with him; a defence is fought
+    in other players' games.
   - **The house's teams** (this game's own) climb the same ladder and challenge players' defences too (6 a day each,
     fought unseen by the game of whoever has the ladder open). Forty generated teams, a wild mix of every playable
     race and class but each with a front-liner and a healer, levels 5 to 100, built as a player's would be (advanced
     classes, attribute points, gear for their level). And teams of the story's people, chosen by this game's player:
-    **Darkness** (Momon, Nabe, Hamsuke), **Sebas and the raid on the Eight Fingers** (Sebas, Solution, Climb, Brain),
-    **the King's blades** (Gazef, Brain, Climb), **the Swords of Darkness** and **Foresight**. Anyone recruited into
-    your own world is left out of their team when you meet it (if you have Brain, the raid is Sebas, Solution and
-    Climb). Sebas and Solution fight as the story's levels have them (Sebas 100, Solution 57); which story people make
-    up each team was the player's choice, and the teams' own levels are this game's.
+    - **Darkness**: Momon, Nabe and Hamsuke.
+    - **Sebas and Solution**: the two of them alone (Sebas 100, Solution 57, as the story's levels have them).
+    - **The King's blades**: Gazef, Brain and Climb.
+    - **The Swords of Darkness** and **Foresight**.
+    - **The lizardmen of the lake**: Zaryusu with Frost Pain (his blows carry its cold and its chance to slow, and he
+      has its Icy Burst, as wherever he is fought), Crusch, Zenberu and Shasryu. Crusch fights as a druid
+      and Shasryu as a warrior in this team only (this game's own builds); the people in the world are unchanged.
+    - **The Pleiades**: Yuri Alpha, Lupusregina Beta, Shizu (CZ2128 Delta) and Entoma.
+    - **Frieren and Rimuru**, a duo at level 65 (this game's own level), on the ladder only while neither of them is
+      with you.
+    - **Ainz, Albedo, Aura and Mare**, all at 100.
+    - **Jaldabaoth**: Demiurge as Jaldabaoth, with the Evil Lords Wrath, Envy and Greed at level 80 (the Evil Lords'
+      levels, looks and stats are this game's own).
+
+    Anyone recruited into your own world is left out of their team when you meet it, and a team everyone in which is
+    with you is never matched with you. Which story people make up each team was the player's choice, and the teams'
+    own levels are this game's. **A house team beaten comes back stronger** (this game's own rule, like the arenas'
+    champions): every defeat, by anyone on the ladder, is a step, in turn a level, better gear (a round of the
+    tempering and affixes a player's would get, for every slot), a level, and a week of drills (+2 to a main
+    attribute). The story's monsters among them (Sebas, the Pleiades, Ainz and the rest) grow the same way: a level
+    (up to 100; past it, more toughness), harder hitting and better armour by turns, and more toughness. Their card says how many
+    times they have been beaten, and how much stronger it made them.
   - **High-level bouts take the engine a while** (20 to 30 seconds or more for two level-75 sides); a bout taken as
     "just the result" is fought in a background thread, so the game never freezes while it is worked out.
   - **Not signed in, or the save program can't be reached:** the Ranked Ladder tab says why and shows the arena's own
@@ -2316,7 +2343,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     request), so a player's game reports the result; and defences and goods come from saves kept in players'
     browsers. Someone who changes the game's code or their save could cheat either.
   - **The save program has to be redeployed** for the house's teams (the new `server/worker.js` on Cloudflare). Until
-    then players still fight each other on the ladder, with no house teams.
+    then players still fight each other on the ladder, with no house teams. The same goes for house teams growing
+    stronger, and for skipping the teams everyone in which is with you: an older save program leaves them as they were,
+    and a team that would be empty for you is called off instead of fought.
 - **Online co-op** (`js/game/coop.js`, `js/game/coopsync.js`, `js/net/link.js`, `js/ui/coopui.js`; how it is built
   and the plan for the rest in `docs/ONLINE.md`). Online Co-op on the title screen: up to 10 friends in one New
   World at the same time, each with their own character. Built like the online play in Blockade and Knockback: the
@@ -3108,7 +3137,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     the stands and bet on it.
     - **Choose the draw: eight or sixteen** (this game's own). Sixteen has a first round before the
       quarter-finals: one more match to win, and every match won pays its fame and marks; the purse is the same.
-    - **Up to four of yours can enter** (this game's own). Choose who goes in on the Tournament tab: you, the
+    - **Up to two of yours can enter** (this game's own). Choose who goes in on the Tournament tab: you, the
       companions in your party, the people you made at the guild and your lair's members, at a fee each. Every one of
       them is a fighter of their own in the draw, still one against one, so your own people can be drawn against each
       other.

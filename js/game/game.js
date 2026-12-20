@@ -5314,7 +5314,7 @@ export class Game {
     const a = o.units ? o.units.a : ARN.foeUnits(A, 'ally', { controlled: false }), b = o.units ? o.units.b : ARN.foeUnits(B, 'enemy');
     // (those who are standing in the world already, u.ent, start where they stand, as in a fight of yours)
     const hintAt = (u) => (u.ent ? { x: Math.floor(u.ent.body.pos.x) - grid.ox, z: Math.floor(u.ent.body.pos.z) - grid.oz } : null);
-    const battle = ARN.boutBattle(grid, c, a, b, { hintAt, seed: o.seed ?? ((S.t | 0) ^ 0x5b), title: o.title, sun: o.sun ?? this.battleCtx().sun });
+    const battle = ARN.boutBattle(grid, c, a, b, { hintAt, seed: o.seed ?? ((S.t | 0) ^ 0x5b), title: o.title, sun: o.sun ?? this.battleCtx().sun, noSteal: !!o.noSteal });
     battle.meta = { ...(id ? { arena: id } : {}), spectate: { nameA: o.nameA || ARN.foeNames(A), nameB: o.nameB || ARN.foeNames(B), note: o.note || '', bell: o.bell !== false, from: o.from || null } };
     battle.onEnd = o.onDone;
     this.battleCut = o.cut || null; // a room's walls cut away over head height, as in startBattle
@@ -5343,7 +5343,7 @@ export class Game {
     this.player.model.visible = true;
     if (this.battle === battle) this.battle = null;
     const sp = battle.meta.spectate;
-    battle.onEnd?.({ winner: sp.winner, rounds: sp.rounds, decision: !!sp.decision, watched: true });
+    battle.onEnd?.({ winner: sp.winner, rounds: sp.rounds, decision: !!sp.decision, watched: true, tally: ARN.boutTally(battle) });
     if (this.mode !== 'dead' && this.mode !== 'battle') this.ui.showHUD();
   }
   // What a win paid: coin, marks, fame and any prize, into your purse and the journal.
@@ -5427,7 +5427,7 @@ export class Game {
     this.arenaPay(id, got, `${left ? 'You walked off the sand and were paid' : 'You took'} the gauntlet's pot after ${got.waves} fight${got.waves === 1 ? '' : 's'}`);
     if (got.lostBet) this.journal(`Your stake of ${fmtCoins(got.lostBet.stake)} on reaching fight ${got.lostBet.target} of the gauntlet is the house's.`);
   }
-  // The tournament (rpg/arena.js): first the names you put down (o.who: 'player' and the ids of up to four of your
+  // The tournament (rpg/arena.js): first the names you put down (o.who: 'player' and the ids of up to two of your
   // people, from your party, guild or lair; o.size: the draw, 8 or 16), then your matches one at a time (o.key, or the next). Each of yours is a fighter of their own: in their match you
   // play them alone (o.as: 'player' or a companion's id), or watch them fight it on their own (o.how 'watch'), or have
   // it fought out unseen ('result'). In a match between two of yours you pick which you play, and the other fights you
@@ -5483,7 +5483,7 @@ export class Game {
     if (started === null) { if (bet) S.coin += bet.stake; return 'That match cannot be fought from here.'; }
     return null;
   }
-  // Put the names down (rpg/arena.js cupEnter): up to four of yours (you, your party, your guild, your lair), a fee
+  // Put the names down (rpg/arena.js cupEnter): up to two of yours (you, your party, your guild, your lair), a fee
   // each, in a draw of 8 or 16.
   arenaCupEnter(id, who = ['player'], size = 8) {
     const S = this.S, A = ARN.ARENAS[id];

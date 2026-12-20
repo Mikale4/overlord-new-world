@@ -15,7 +15,7 @@
 // Every game builds a house team the same way from its id, so the save program keeps only its name, level and
 // rating. HOUSE_VER goes up whenever the list changes; a game that knows a newer list than the ladder has sends it.
 import { RACES, RACE_ORDER } from '../data/races.js';
-import { CLASSES, BASE_CLASSES } from '../data/classes.js';
+import { CLASSES, BASE_CLASSES, TEMPEST } from '../data/classes.js';
 import { FAMILY } from '../data/raceclass.js';
 import { MONSTERS } from '../data/monsters.js';
 import { ITEMS } from '../data/items.js';
@@ -24,11 +24,13 @@ import { STORY_RECRUITS } from '../data/story_recruits.js';
 import { NAMED_NPCS } from '../sim/npcs.js';
 import { fighterFor } from '../sim/teamup.js';
 import * as CH from '../rpg/character.js';
-import { gearFor } from '../rpg/arena.js';
+import { gearFor, gearUp } from '../rpg/arena.js';
 import { unitFromMonster } from '../rpg/combat.js';
 import { RNG, hashStr } from '../core/math.js';
+import { spawnFrieren, FRIEREN_PATH } from '../sim/frieren.js';
+import { spawnRimuru, synthesize } from '../sim/rimuru.js';
 
-export const HOUSE_VER = 1;
+export const HOUSE_VER = 2;
 export const GEN_COUNT = 40;
 export const TEAM_SIZE = 4;
 
@@ -129,18 +131,31 @@ export function genTeam(n, planOnly = false) {
 // --------------------------------------------------------------------------------- the teams of the story's people
 // Members: { mon } a fighter of data/monsters.js at its level there (or lvl); { recruit } one of the story's people
 // who can join you (data/story_recruits.js), as they are when they join; { npc } a story adventurer as they fight beside
-// you (sim/teamup.js fighterFor). Who is in each team was chosen by the game's owner; the levels are this game's.
+// you (sim/teamup.js fighterFor; build: how they fight here when the game has no build of theirs); { guest } Frieren
+// or Rimuru, the wanderers who can join you (sim/frieren.js, sim/rimuru.js), built as the game builds them, at lvl.
+// Who is in each team was chosen by the game's owner; the levels are this game's.
 export const CURATED = [
   { id: 'darkness', name: 'Darkness', about: 'Momon, Nabe and Hamsuke: the adamantite team of E-Rantel.',
     members: [{ mon: 'momon' }, { mon: 'narberal', name: 'Nabe', preset: 'nabe' }, { recruit: 'hamsuke' }] },
-  { id: 'capital_raid', name: 'Sebas and the raid on the Eight Fingers', about: 'Sebas Tian, Solution Epsilon, Climb and Brain Unglaus.',
-    members: [{ mon: 'sebas' }, { mon: 'solution' }, { mon: 'climb' }, { recruit: 'brain' }] },
+  { id: 'capital_raid', name: 'Sebas and Solution', about: 'Sebas Tian and Solution Epsilon, as they went about the royal capital.',
+    members: [{ mon: 'sebas' }, { mon: 'solution' }] },
   { id: 'kings_blades', name: 'The King\'s blades', about: 'Gazef Stronoff, Brain Unglaus and Climb.',
     members: [{ mon: 'gazef' }, { recruit: 'brain' }, { mon: 'climb' }] },
   { id: 'swords_of_darkness', name: 'The Swords of Darkness', about: 'Peter Mork, Lukrut Volve, Ninya and Dyne Woodwonder: silver-plate adventurers of E-Rantel.',
     members: [{ npc: 'peter' }, { npc: 'lukrut' }, { npc: 'ninya' }, { npc: 'dyne' }] },
   { id: 'foresight', name: 'Foresight', about: 'Hekkeran Termite, Imina, Roberdyck Goltron and Arche Eeb Rile Furt: workers of the Empire.',
     members: [{ recruit: 'hekkeran' }, { recruit: 'imina' }, { recruit: 'roberdyck' }, { recruit: 'arche' }] },
+  { id: 'lizardmen', name: 'The lizardmen of the lake', about: 'Zaryusu Shasha with Frost Pain, Crusch Lulu of the Red Eye, Zenberu Gugu of the Dragon Tusk and Shasryu Shasha of the Green Claw.',
+    members: [{ mon: 'zaryusu' }, { npc: 'crusch', preset: 'crusch', build: { cls: 'druid', equip: { main: 'staff_oak', body: 'robe' } } }, { recruit: 'zenberu' },
+      { npc: 'shasryu', preset: 'shasryu', build: { cls: 'warrior', equip: { main: 'greatsword_iron', body: 'hide_armor' } } }] },
+  { id: 'pleiades', name: 'The Pleiades', about: 'Yuri Alpha, Lupusregina Beta, CZ2128 Delta (Shizu) and Entoma Vasilissa Zeta: battle maids of the Great Tomb of Nazarick.',
+    members: [{ mon: 'yuri' }, { mon: 'lupusregina' }, { mon: 'cz', name: 'Shizu' }, { mon: 'entoma' }] },
+  { id: 'wanderers', name: 'Frieren and Rimuru', about: 'Frieren the mage and Rimuru Tempest, the two wanderers, together: a team of two.',
+    members: [{ guest: 'frieren', lvl: 65 }, { guest: 'rimuru', lvl: 65 }] },
+  { id: 'nazarick', name: 'Ainz Ooal Gown', about: 'Ainz Ooal Gown with Albedo, and the twin Guardians of the Sixth Floor, Aura and Mare.',
+    members: [{ mon: 'ainz' }, { mon: 'albedo' }, { mon: 'aura' }, { mon: 'mare' }] },
+  { id: 'jaldabaoth', name: 'Jaldabaoth', about: 'Demiurge as Jaldabaoth, with his three Evil Lords: Wrath, Envy and Greed.',
+    members: [{ mon: 'jaldabaoth' }, { mon: 'evil_lord_wrath' }, { mon: 'evil_lord_envy' }, { mon: 'evil_lord_greed' }] },
 ];
 
 // A story recruit as they are when they join you (the same build as game.js joinStory makes).
@@ -159,25 +174,148 @@ function recruitChar(id) {
   CH.restore(c);
   return c;
 }
-const npcChar = (id) => { const n = NAMED_NPCS.find((x) => x.id === id); const c = fighterFor(n); c.id = 'hc_' + id; c.name = n.name; if (n.preset) c.preset = n.preset; return c; };
-const monLevel = (m) => m.lvl || MONSTERS[m.mon]?.lvl || 1;
-const memberLevel = (m) => (m.mon ? monLevel(m) : m.recruit ? STORY_RECRUITS[m.recruit].classes.reduce((s, [, n]) => s + n, 0) : NAMED_NPCS.find((x) => x.id === m.npc)?.lvl || 1);
-const memberName = (m) => m.name || (m.mon ? MONSTERS[m.mon].name : m.recruit ? STORY_RECRUITS[m.recruit].name : NAMED_NPCS.find((x) => x.id === m.npc)?.name || '?');
-// Is this member with you in your own world (recruited), and so not in the house's team?
-export const withYou = (S, m) => !!(m.recruit && S?.companions?.[m.recruit]);
+function npcChar(m) {
+  const n = NAMED_NPCS.find((x) => x.id === m.npc);
+  const c = fighterFor(m.build ? { ...n, build: m.build } : n);
+  c.id = 'hc_' + m.npc; c.name = n.name;
+  if (m.preset || n.preset) c.preset = m.preset || n.preset;
+  return c;
+}
+// Frieren or Rimuru as the game makes them (sim/frieren.js spawnFrieren, sim/rimuru.js spawnRimuru), at level lvl: Frieren
+// in her own studies (the classes she grows into, FRIEREN_PATH), Rimuru through his evolutions (data/classes.js TEMPEST),
+// with the analyses his levels ask for (Predator: 12 by level 50, 30 by 75, 60 by 100) and the spells Great Sage
+// fuses from them (sim/rimuru.js synthesize).
+function guestChar(id, lvl) {
+  const S0 = { npcs: {} };
+  const c = (id === 'frieren' ? spawnFrieren(S0) : spawnRimuru(S0)).traveler;
+  c.id = 'hc_' + id;
+  levelTo(c, lvl);
+  c.tactic = 'balanced';
+  CH.restore(c);
+  return c;
+}
+// One more level for a character of a house team: as that character grows in the game (Frieren and Rimuru), or in the
+// class they have the most levels in that they can still take (else any they can), and its attribute points where
+// they are strongest.
+function levelUp(c) {
+  const next = CH.totalLevel(c) + 1;
+  if (next > CH.MAX_LEVEL) return false;
+  let cls = null;
+  if (c.predation) {
+    cls = 'tempest_' + TEMPEST.findLast(([l]) => next >= l)[0];
+    c.predation.samples = Math.max(c.predation.samples, next >= 100 ? 60 : next >= 75 ? 30 : next >= 50 ? 12 : 0);
+  } else if (c.preset === 'frieren') cls = FRIEREN_PATH.find((k) => CH.classStatus(c, k).ok);
+  if (!cls) {
+    const opts = CH.levelChoices(c, VET_CTX).filter((st) => st.ok && !st.hidden && !off(st.id));
+    cls = opts.sort((a, b) => (c.classes[b.id] || 0) - (c.classes[a.id] || 0))[0]?.id;
+  }
+  if (!cls) return false;
+  c.pendingLevels++;
+  // (an evolution of Rimuru's is his alone: rpg/character.js addClassLevel knows him by his id)
+  const id0 = c.id;
+  if (c.predation) c.id = 'rimuru';
+  const ok = CH.addClassLevel(c, cls);
+  c.id = id0;
+  if (!ok) { c.pendingLevels--; return false; }
+  if (c.predation) {
+    if (next === 5) { c.preset = 'rimuru_human'; c.equip.main ||= 'katana_steel'; }
+    if (next === 75) c.preset = 'rimuru_lord';
+    synthesize(c);
+  }
+  for (let k = 0; k < 20 && (c.attrPoints || 0) > 0; k++) CH.spendAttr(c, topAttr(c));
+  return true;
+}
+function levelTo(c, lvl) { for (let k = 0; k < 200 && CH.totalLevel(c) < Math.min(lvl, CH.MAX_LEVEL); k++) if (!levelUp(c)) break; }
+const topAttr = (c, n = 0) => { const e = CH.effAttrs(c); return [...CH.ATTRS].sort((a, b) => e[b] - e[a])[n]; };
 
-// A curated team as you face it: its people, less any of them who are in your service in your world.
+const monLevel = (m) => m.lvl || MONSTERS[m.mon]?.lvl || 1;
+const memberLevel = (m) => (m.mon ? monLevel(m) : m.guest ? m.lvl : m.recruit ? STORY_RECRUITS[m.recruit].classes.reduce((s, [, n]) => s + n, 0) : NAMED_NPCS.find((x) => x.id === m.npc)?.lvl || 1);
+const GUEST_NAME = { frieren: 'Frieren', rimuru: 'Rimuru Tempest' };
+const memberName = (m) => m.name || (m.mon ? MONSTERS[m.mon].name : m.guest ? GUEST_NAME[m.guest] : m.recruit ? STORY_RECRUITS[m.recruit].name : NAMED_NPCS.find((x) => x.id === m.npc)?.name || '?');
+// Is this member with you in your own world (recruited: one of the story's people, or Frieren or Rimuru), and so not in
+// the house's team?
+export const withYou = (S, m) => !!((m.recruit || m.guest) && S?.companions?.[m.recruit || m.guest]);
+
+// A curated team as you face it: its people, less any of them who are in your service in your world. If every one of
+// them is (all of Foresight, or Frieren and Rimuru both, recruited), there is no team: empty, and the ladder doesn't
+// match you with it (game/pground.js find).
 export function curatedTeam(T, S = null) {
-  const here = T.members.filter((m) => !withYou(S, m));
-  const use = here.length ? here : T.members;
+  const use = T.members.filter((m) => !withYou(S, m));
   const chars = [], mons = [];
   for (const m of use) {
     if (m.mon) mons.push({ id: 'hm_' + m.mon, mid: m.mon, lvl: monLevel(m), name: memberName(m), preset: m.preset || null });
-    else chars.push(m.recruit ? recruitChar(m.recruit) : npcChar(m.npc));
+    else chars.push(m.guest ? guestChar(m.guest, m.lvl) : m.recruit ? recruitChar(m.recruit) : npcChar(m));
   }
-  return { id: T.id, name: T.name, about: T.about, lvl: teamLevel(T.members), chars, mons, left: T.members.filter((m) => !use.includes(m)).map(memberName) };
+  return { id: T.id, name: T.name, about: T.about, lvl: teamLevel(T.members), chars, mons, left: T.members.filter((m) => !use.includes(m)).map(memberName), empty: !use.length };
 }
 const teamLevel = (members) => Math.round(members.reduce((s, m) => s + memberLevel(m), 0) / members.length);
+// The house teams that are empty in your world (everyone in them is with you): the ladder leaves them out of your
+// matches.
+export const emptyFor = (S) => CURATED.filter((T) => T.members.every((m) => withYou(S, m))).map((T) => T.id);
+// The ids of the story's people in your service who are in a house team: your defence carries them up to the ladder
+// (game/pground.js enter), so a house team that challenges it comes as your world has it.
+export const withIds = (S) => [...new Set(CURATED.flatMap((T) => T.members).filter((m) => withYou(S, m)).map((m) => m.recruit || m.guest))];
+
+// ------------------------------------------------------------------------------------------------ growth
+// (this game's own) Like the arenas' champions (rpg/arena.js champKit), a house team comes back stronger every time it is
+// beaten, on any world: the ladder counts its defeats (g, server/worker.js), and every game builds it with them. Each
+// defeat is one step, and the steps go round: a level, better gear, a level, a week of drills. A level: every one of
+// them a level higher (a character in the class they are strongest in; Frieren in her studies, Rimuru through his
+// evolutions). Better gear: one piece each made better at the anvil, a slot at a time, as the champions' is (a better
+// metal, a temper, a dwarven rune, then grades of affixes); the story's own pieces (data/canon_gear.js) stay as they
+// are. A monster wears no gear: +6% damage or +8% defence (turn about) instead. Drills: +2 to a character's
+// strongest attribute (the next one round each time), +6% hit points for a monster. One already at level 100 drills
+// instead of the level.
+export const GROW_STEPS = ['level', 'gear', 'level', 'train'];
+// The levels g defeats bring (server/worker.js houseLvl reckons the same).
+export const growLevels = (g) => (Math.max(0, g | 0) + 1) >> 1;
+export function growCount(g) {
+  const out = { level: 0, gear: 0, train: 0 };
+  for (let k = 0; k < Math.max(0, g | 0); k++) out[GROW_STEPS[k % GROW_STEPS.length]]++;
+  return out;
+}
+// What g defeats made of a team, in words (the ladder's card shows it).
+export function growText(g) {
+  if (!(g > 0)) return '';
+  const n = growCount(g), bits = [];
+  if (n.level) bits.push(`${n.level} level${n.level === 1 ? '' : 's'} higher`);
+  if (n.gear) bits.push(`${n.gear} round${n.gear === 1 ? '' : 's'} of better gear`);
+  if (n.train) bits.push(`${n.train} week${n.train === 1 ? '' : 's'} of drills`);
+  return `Beaten ${g} time${g === 1 ? '' : 's'} on the ladder, and stronger for it: ${bits.join(', ')}.`;
+}
+const GROW_AFF = { weapon: ['keen', 'cruel', 'brutal'], armour: ['vital', 'guarding', 'hardy'], trinket: ['mighty', 'hardy'] };
+const GEAR_ORDER = ['main', 'body', 'off', 'head', 'hands', 'feet', 'cloak', 'acc1', 'acc2'];
+function gearStep(c, k) {
+  const slots = GEAR_ORDER.filter((s) => c.equip[s] && ITEMS[c.equip[s]]);
+  for (let j = 0; j < slots.length; j++) {
+    const s = slots[(k + j) % slots.length], to = gearUp(c.equip[s], GROW_AFF);
+    if (to !== c.equip[s] && ITEMS[to]) { c.equip[s] = to; return true; }
+  }
+  return false;
+}
+function growChar(c, g) {
+  let gear = 0, drill = 0;
+  for (let k = 0; k < g; k++) {
+    let st = GROW_STEPS[k % GROW_STEPS.length];
+    if (st === 'level' && !levelUp(c)) st = 'train';
+    if (st === 'gear' && !gearStep(c, gear++)) st = 'train';
+    if (st === 'train') { const a = topAttr(c, drill++ % 3); c.attrs[a] += 2; if (c.born) c.born[a] += 2; }
+  }
+  CH.restore(c);
+  return c;
+}
+function growMon(x, g) {
+  const b = { hp: 0, dmg: 0, def: 0 };
+  let gear = 0;
+  for (let k = 0; k < g; k++) {
+    let st = GROW_STEPS[k % GROW_STEPS.length];
+    if (st === 'level') { if (x.lvl < CH.MAX_LEVEL) { x.lvl++; continue; } st = 'train'; }
+    if (st === 'gear') { if (gear++ % 2) b.def += 0.08; else b.dmg += 0.06; continue; }
+    b.hp += 0.06;
+  }
+  x.boost = b;
+  return x;
+}
 
 // ------------------------------------------------------------------------------------------------ for the ladder
 // Every house team's row as the save program keeps it: { id, name, lvl, sum } (sum: who is in it, as the ladder shows).
@@ -191,24 +329,42 @@ export function sumOf(T) {
   return [...T.chars.map((c) => ({ n: c.name, c: c.monster ? 'Monster' : Object.keys(c.classes || {}).filter((k) => !CLASSES[k]?.racial).sort((a, b) => c.classes[b] - c.classes[a]).map((k) => CLASSES[k]?.name || k).slice(0, 2).join('/') || RACES[c.race]?.name || '?', l: CH.totalLevel(c) })),
     ...T.mons.map((x) => ({ n: x.name, c: 'From the story', l: x.lvl }))];
 }
-// A house team by its id, as you face it in your world (S); null for an id this version doesn't know.
+// A house team by its id, as you face it in your world (S), after g defeats on the ladder (growth); null for an id
+// this version doesn't know.
 const cache = new Map();
-export function houseTeam(id, S = null) {
-  const T = CURATED.find((x) => x.id === id);
-  if (T) return curatedTeam(T, S);
+export function houseTeam(id, S = null, g = 0) {
+  g = Math.max(0, Math.min(10000, g | 0));
+  const C = CURATED.find((x) => x.id === id);
+  if (C) {
+    const T = curatedTeam(C, S);
+    for (const c of T.chars) growChar(c, g);
+    for (const x of T.mons) growMon(x, g);
+    return { ...T, g };
+  }
   const m = /^g(\d+)$/.exec(id || ''), n = m ? +m[1] - 1 : -1;
   if (!(n >= 0 && n < GEN_COUNT)) return null;
-  if (!cache.has(id)) cache.set(id, genTeam(n));
-  const G = cache.get(id);
-  return { ...G, chars: G.chars.map((c) => JSON.parse(JSON.stringify(c))) };
+  const key = `${id}:${g}`;
+  if (!cache.has(key)) {
+    const G = genTeam(n);
+    for (const c of G.chars) growChar(c, g);
+    if (cache.size > 120) cache.clear();
+    cache.set(key, G);
+  }
+  const G = cache.get(key);
+  return { ...G, g, chars: G.chars.map((c) => JSON.parse(JSON.stringify(c))) };
 }
-// A house team's monsters as battle units (its characters go through coopaway.kitUnits like any party's).
+// A house team's monsters as battle units (its characters go through coopaway.kitUnits like any party's), with what
+// the team's defeats have made of them (growMon).
 export function houseMonUnits(T, key, side) {
   return (T.mons || []).map((x) => {
     const u = unitFromMonster(x.mid, side, { lvl: x.lvl, name: x.name, uid: `${key}~${x.id}`, controlled: false });
     u.side = side; u.controlled = false; u.owner = key;
     if (side !== 'ally') u.fz = -1;
     if (x.preset) u.model = x.preset; // drawn as the team knows them (Narberal as Nabe, in her adventurer's cloak)
+    const b = x.boost || {};
+    if (b.hp) u.maxHp = u.hp = Math.round(u.maxHp * (1 + b.hp));
+    if (b.dmg) u.s.dmg = u.s.dmg.map((v) => v * (1 + b.dmg));
+    if (b.def) u.s.def = Math.round(u.s.def * (1 + b.def) * 10) / 10;
     return u;
   });
 }

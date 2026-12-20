@@ -622,11 +622,21 @@ players' saved parties (played by Auto), rankings, and a trading post.
   between frames.
 - **Ratings** as in chess (the Elo reckoning): everyone starts at 1000, and a bout moves the two ratings by up to 32
   points, more for beating a side rated above you. What one gains, the other loses, whether or not they are online.
-- **A win** pays the fame and marks of an even bout (6 fame, 4 marks) at the arena you fought it from; a loss costs
-  a point of fame there, as any loss on the sand does.
-- The tab shows your rating, your place, your bouts today (10 a day, days in UTC), your last twelve bouts (yours, and
-  those others fought against your defence), and the top thirty, with house teams marked. Outside the top thirty,
-  your own row is shown under it.
+- **A win** pays the marks of an even bout (4) at the arena you fought it from. **Fame comes from the first 10 ranked
+  fights of each game day** (`rankedFame` in `pground.js`, counted in the save as `S.pgFame`): each pays fame at
+  that arena, 6 for a win and 2 for a loss. After the tenth, a win pays its marks only and a loss costs nothing.
+  (This took the place of the Today tab's fame, where a new player earned it.)
+- **Nothing is lost in a bout:** both sides are copies (`partyKit`), so what a bout does to gear, charges or health is
+  not kept. Any effect added later that destroys or removes equipment must stay that way: only for that bout.
+  Nothing can be stolen (`noSteal` on the battle: Pickpocket is refused, and a steal does nothing).
+- **What is learned is kept** (`ProvingWorlds.learned`, from `arena.js boutTally`): practice built by an elf's
+  Centuries of Practice, and Rimuru's Predator analysing the monsters that fell to your side when he stood at the
+  end of a bout you won. Only for your attacking four: a defence is fought in another player's game. Anything added
+  later that teaches a skill or spell in a fight goes in `learned` too.
+- The tab shows your rating, your place, your bouts today (10 a day, days in UTC), how many of today's fights still
+  pay fame, your last twelve bouts (yours, and those others fought against your defence), and the top thirty, with
+  house teams marked (and how many times each has been beaten). Outside the top thirty, your own row is shown under
+  it.
 - **Not signed in, or the save program can't be reached:** the tab says why, and the arena's own card of three bouts
   (easy, even, hard) is shown under it, so fame and marks can still be earned there.
 - A defence holding something this version of the game doesn't know (it was entered from a newer version): the bout
@@ -643,12 +653,30 @@ players' saved parties (played by Auto), rankings, and a trading post.
   family, reaches the advanced classes, spends attribute points as they go and wears gear for their level.
 - **Curated teams** (chosen by the player who asked for them), people from the story:
   - **Darkness:** Momon, Nabe and Hamsuke.
-  - **Sebas and the raid on the Eight Fingers:** Sebas, Solution, Climb and Brain.
+  - **Sebas and Solution:** the two of them.
   - **The King's blades:** Gazef, Brain and Climb.
   - **The Swords of Darkness:** Peter, Lukrut, Ninya and Dyne.
   - **Foresight:** Hekkeran, Imina, Roberdyck and Arche.
-  - A member who is with you in your world (recruited) is left out of their team when you meet it; if that leaves no
-    one, the team comes whole.
+  - **The lizardmen of the lake:** Zaryusu (with Frost Pain), Crusch (a druid, in this team only), Zenberu and
+    Shasryu (a warrior, in this team only).
+  - **The Pleiades:** Yuri Alpha, Lupusregina Beta, Shizu (CZ2128 Delta) and Entoma.
+  - **Frieren and Rimuru:** a duo at level 65 (this game's own level), built as they level up in the world (Frieren
+    along her path of study, Rimuru through his Tempest stages and looks, with Predator samples for his level).
+  - **The Tomb:** Ainz, Albedo, Aura and Mare.
+  - **Jaldabaoth:** Demiurge as Jaldabaoth, with the Evil Lords Wrath, Envy and Greed (level 80; their levels, looks
+    and stats are this game's own).
+  - A member who is with you in your world (recruited, or Frieren or Rimuru travelling with you) is left out of their
+    team when you meet it. A team everyone in which is with you is empty for you: the game sends those teams' ids
+    (`skip` on `POST /pg/bout`) and the save program doesn't pick them; if one comes up all the same (an older save
+    program), the bout is called off. Your game also sends, when you put up a defence, which of the story's people
+    are with you (`with` on `POST /pg/enter`), so a house team that challenges your defence is built as your world has
+    it; one that would be empty is called off (`void` on `POST /pg/chore/result`), with no change to anyone.
+- **They grow** (this game's own rule, like the arenas' champions): every time a house team loses, to a player or in a
+  house challenge, the save program counts it (`g` on its row) and every game builds the team that much stronger
+  (`houseTeam(id, S, g)`): defeat by defeat, a level, a round of better gear (tempered and affixed for every slot), a
+  level, a week of drills (+2 to a main attribute), and round again. Monsters among them (the story's people fought
+  as monsters) take a level up to 100 (past it, more toughness), then harder hitting and better armour by turns, and
+  more toughness. The row's level shown on the ladder rises with them (`houseLvl` in `server/worker.js`).
 - **The list:** a game that knows a newer list than the ladder sends it once (`POST /pg/house {ver, rows}`); teams
   left out of a newer list are taken off (their ratings kept). `GET /pg` returns the ladder's list version
   (`house`).

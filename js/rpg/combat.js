@@ -84,7 +84,7 @@ export function unitFromMonster(id, side, o = {}) {
   const tr = monsterTraits(id, m);
   const acts = (m.abilities || []).filter((a) => ABILITIES[a] && ABILITIES[a].kind !== 'passive');
   if (tr.has('brute') && !acts.includes('charge')) acts.push('charge');
-  return {
+  const u = {
     uid: o.uid || `${id}_${Math.random().toString(36).slice(2, 7)}`, side, name: o.name || m.name, kind: 'monster', mid: id, lvl: st.lvl, boss,
     hp: st.hp, maxHp: st.hp, mp: st.mp, maxMp: st.mp, sp: st.sp, maxSp: st.sp,
     s: { atkFlat: 0, atkPct: 0, dmg: [st.atk * 0.85, st.atk * 1.15], matk: st.matk, natk: st.matk, heal: st.heal, patk: st.matk, pres: st.matk, fort: st.mdef, def: st.def, mdef: st.mdef, acc: st.acc, eva: st.eva, crit: st.crit, critMult: 1.5, move: st.move, speed: st.speed, range: ranged || 1, minRange: ranged ? 2 : 0, ranged: !!ranged, dtype: m.dtype || 'blunt', castFail: 0, regen: P('regen'), drain: 0, counter: P('counter'), killHeal: 0, nullify: P('nullify'), spellImmune: P('spellImmune') },
@@ -93,6 +93,11 @@ export function unitFromMonster(id, side, o = {}) {
     carries: [...(m.carries || [])], // the story's equipment it has on it (data/treasure.js CANON_HOLDERS)
     model: o.model || m.model, look: m.look, morph: o.morph || null, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: side === 'enemy' ? -1 : 1, flee: m.flee || 0, summonTurns: o.summonTurns || 0, summoner: o.summoner || null,
   };
+  // the story's weapon in its hand (data/canon_gear.js): what that blade does on every blow it lands goes with it
+  // (Zaryusu's Frost Pain: cold on each blow, and a chance to slow). Its granted art is in its abilities already.
+  const w = m.wields && ITEMS[m.wields];
+  if (w) { if (w.extra) u.s.extra = [...w.extra]; if (w.onHit) u.s.onHit = [...w.onHit]; if (w.onHits) u.s.onHits = w.onHits.map((x) => [...x]); }
+  return u;
 }
 
 export function makeNeutral(name, o = {}) {
@@ -787,6 +792,7 @@ export class Battle {
     if ((ab.sp || 0) > u.sp) return 'Not enough SP';
     if (u.cds[id] > 0) return `Ready in ${u.cds[id]} turns`;
     if (ab.uses && (u.uses[id] || 0) >= ab.uses) return 'Already used';
+    if (ab.steal && !ab.power && this.noSteal) return 'Nothing can be stolen here'; // the Ranked Ladder (Mug still hits)
     if (ab.itemCharges && u.ref && chargesLeft(u.ref, ab.itemCharges) <= 0) return 'No charges left';
     if (ab.copies && !this.sideHolds(u, ab.copies)) return `Your side holds no ${ITEMS[ab.copies]?.name || ab.copies}`;
     if (this.has(u, 'silence') && isSpellAb(ab)) return 'Silenced';
@@ -1862,6 +1868,7 @@ export class Battle {
 
   steal(u, t) {
     if (!t || !t.alive) return;
+    if (this.noSteal) { this.emit({ type: 'text', text: 'Nothing can be stolen on the Ranked Ladder.' }); return; }
     if (t.kind !== 'monster' || this.rng.chance(0.45)) { this.emit({ type: 'text', text: `${u.name} finds nothing to steal.` }); return; }
     const m = MONSTERS[t.mid];
     // the story's equipment it has on it: lift a piece and it can no longer use it (data/treasure.js CANON_HOLDERS)

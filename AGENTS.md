@@ -124,6 +124,24 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Ranked round 2: house teams grow, fame from the first 10, cup of 2, nothing lost, learning kept, new teams**
+  (owner's rules). Fame: `rankedFame(S, won)` (pground.js; S.pgFame {d, n} by game day): the first RANKED_FAME_BOUTS
+  (10) ranked fights of a day pay +6 (win) / +2 (loss, `lostFame` in arena.js `lost`), then 0. House growth: the
+  server counts defeats on the row (`g`; `houseBeaten` in /pg/result and /pg/chore/result; `houseLvl` raises the shown
+  level), every game builds `houseTeam(id, S, g)` stronger (pghouse.js GROW_STEPS level/gear/level/train; `growChar`,
+  `growMon` -> x.boost hp/dmg/def). `with` on /pg/enter (story people in your service, `withIds`) builds house
+  challengers as the defender's world has them; `skip` on /pg/bout (`emptyFor`) avoids teams empty for you; `void` on
+  /pg/chore/result. noSteal on ranked battles (combat.js `steal`/`canUse`). **Rule for later work:** anything that
+  destroys or removes gear stays bout-only (the bout fights partyKit copies); anything that teaches a skill or spell
+  in a fight must be added to pground.js `learned` (it already keeps elf practice and Rimuru's Predator from
+  arena.js `boutTally`). Teams: capital_raid is now Sebas and Solution only; new lizardmen (Crusch druid / Shasryu
+  warrior via member `build`, house-only), pleiades (new monsters yuri, cz), wanderers (Frieren + Rimuru at 65, guest
+  members, hidden while either is with you), nazarick (new aura, mare), jaldabaoth (new evil_lord_wrath/envy/greed,
+  lv 80, this game's own). Frost Pain: monsters now get their `wields` weapon's extra/onHit (combat.js
+  unitFromMonster; zaryusu wields frost_pain) so Zaryusu's blows carry cold and slow everywhere, not only in the lake
+  duel. CUP_MINE 2. Needs Lemony Dime to redeploy the Worker for growth, with, skip and void. Not added yet (asked
+  for on a call only): Shalltear with three Vampire Brides, Blue Rose without Evileye. Tests: frost_pain, pghouse,
+  pgworker, pground, arena.
 - **Ranked Ladder in every arena, house teams, tournament draw of 8 or 16** (owner's design, Summoners War-style arena
   defence). The 'ranked' tab replaces Today ('card' maps to it) in all three arenas; Other worlds keeps only the
   trading post. Defence of exactly 4 (pground.js `rosterOf`: player, S.party, S.made, lair members if held; PG_TEAM),

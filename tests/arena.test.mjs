@@ -613,19 +613,21 @@ test('a tournament every day; your party goes in as fighters of their own, can m
   const S = state(40, 10000), A = ARN.ARENAS.capital;
   ARN.rec(S, 'capital').fame = 200;
   assert.match(ARN.cupEnter(S, 'capital', 15, null, []), /at least one/);
-  assert.equal(ARN.cupEnter(S, 'capital', 15, 'Mira', [{ char: 'brain', name: 'Brain' }, { char: 'hamsuke', name: 'Hamsuke' }]), null);
-  assert.equal(S.coin, 10000 - 3 * A.cup.fee, 'a fee each');
+  assert.match(ARN.cupEnter(S, 'capital', 15, 'Mira', [{ char: 'brain', name: 'Brain' }, { char: 'hamsuke', name: 'Hamsuke' }]), /No more than 2/, 'two of yours at most');
+  assert.equal(S.coin, 10000, 'and nothing paid for it');
+  assert.equal(ARN.cupEnter(S, 'capital', 15, 'Mira', [{ char: 'brain', name: 'Brain' }]), null);
+  assert.equal(S.coin, 10000 - 2 * A.cup.fee, 'a fee each');
   const c = ARN.cupState(S, 'capital');
   assert.equal(c.slots.length, 8);
-  assert.equal(c.slots.filter(ARN.cupOwn).length, 3);
+  assert.equal(c.slots.filter(ARN.cupOwn).length, 2);
   assert.equal(c.slots.filter((x) => x.you).length, 1);
   assert.ok(ARN.cupMatches(S, 'capital').every((m) => !ARN.cupOwn(m.a) && !ARN.cupOwn(m.b)), 'no house odds on your own matches');
   // every match of yours in a round is decided before the rest of it is fought out; yours win against the house's,
   // and where two of yours meet, the first
   const first = ARN.cupMine(S, 'capital');
-  assert.ok(first.length >= 2, 'three of yours: at least two matches in the first round');
+  assert.ok(first.length >= 1);
   let r = ARN.cupFought(S, 'capital', first[0].key, first[0].mine === 'b' ? 'b' : 'a', { rounds: 2 });
-  assert.ok(!r.roundDone && c.round === 0, 'the round waits for the rest of yours');
+  if (first.length > 1) assert.ok(!r.roundDone && c.round === 0, 'the round waits for the rest of yours');
   assert.match(r.lines[0], /^The quarter-final: /);
   let met = first.some((m) => m.mine === 'both');
   for (let guard = 0; guard < 12 && c.champion == null; guard++) {
@@ -633,7 +635,7 @@ test('a tournament every day; your party goes in as fighters of their own, can m
     met ||= m.mine === 'both';
     r = ARN.cupFought(S, 'capital', m.key, m.mine === 'b' ? 'b' : 'a', { rounds: 3 });
   }
-  assert.ok(met, 'three of yours who always win meet each other by the final');
+  assert.ok(met, 'two of yours who always win meet each other by the final');
   assert.ok(ARN.cupOwn(c.slots[c.champion]));
   assert.equal(r.won.coin, A.cup.prize);
   assert.deepEqual(r.won.items, A.cup.items, 'the trophy the first time');
@@ -657,21 +659,22 @@ test('a tournament every day; your party goes in as fighters of their own, can m
   assert.ok(c3.watching || c3.champion != null);
 });
 
-test('the draw you choose: eight or sixteen, up to four of yours, and a first round before the quarter-finals in sixteen', () => {
+test('the draw you choose: eight or sixteen, up to two of yours, and a first round before the quarter-finals in sixteen', () => {
   const S = state(41, 10000);
   ARN.rec(S, 'erantel').fame = 50;
   const others = ['a', 'b', 'c', 'd'].map((k) => ({ char: k, name: `Comp ${k}` }));
   assert.deepEqual(ARN.CUP_SIZES, [8, 16]);
-  assert.match(ARN.cupEnter(S, 'erantel', 10, 'Mira', others, 16), /No more than 4/, 'five of yours is too many');
-  assert.match(ARN.cupEnter(S, 'erantel', 10, 'Mira', others.slice(0, 3), 12), /eight or sixteen/);
+  assert.equal(ARN.CUP_MINE, 2);
+  assert.match(ARN.cupEnter(S, 'erantel', 10, 'Mira', others.slice(0, 2), 16), /No more than 2/, 'three of yours is too many');
+  assert.match(ARN.cupEnter(S, 'erantel', 10, 'Mira', others.slice(0, 1), 12), /eight or sixteen/);
   assert.equal(S.coin, 10000, 'nothing paid');
   const S8 = state(41, 10000);
   ARN.rec(S8, 'erantel').fame = 50;
-  assert.equal(ARN.cupEnter(S8, 'erantel', 10, 'Mira', others.slice(0, 3)), null);
+  assert.equal(ARN.cupEnter(S8, 'erantel', 10, 'Mira', others.slice(0, 1)), null);
   assert.equal(ARN.cupState(S8, 'erantel').slots.length, 8, 'eight unless you say');
-  assert.equal(ARN.cupEnter(S, 'erantel', 10, 'Mira', others.slice(0, 3), 16), null);
+  assert.equal(ARN.cupEnter(S, 'erantel', 10, 'Mira', others.slice(0, 1), 16), null);
   const c = ARN.cupState(S, 'erantel');
-  assert.equal(c.slots.filter(ARN.cupOwn).length, 4);
+  assert.equal(c.slots.filter(ARN.cupOwn).length, 2);
   assert.equal(c.slots.length, 16);
   assert.deepEqual(ARN.cupRounds(c), ['the first round', 'the quarter-final', 'the semi-final', 'the final']);
   assert.equal(ARN.cupNext(S, 'erantel').name, 'the first round');
@@ -729,7 +732,7 @@ test('in the game: a companion fights their own tournament match alone, played b
   assert.ok(ARN.cupState(S3.S, 'erantel').out);
 });
 
-test('in the game: up to four go in from your party, guild and lair, in the draw you choose', () => {
+test('in the game: up to two go in from your party, guild and lair, in the draw you choose', () => {
   const g = makeGame(), S = g.S;
   ARN.rec(S, 'erantel').fame = 50;
   S.coin = 5000;
@@ -738,11 +741,11 @@ test('in the game: up to four go in from your party, guild and lair, in the draw
   mk('g1', 'Gorm'); S.made = { ...(S.made || {}), g1: {} }; // made at the guild, not in the party
   mk('g2', 'Grell'); S.made.g2 = {};
   mk('g3', 'Gwen'); S.made.g3 = {};
-  assert.match(g.arenaCup('erantel', 0, false, { who: ['player', 'p1', 'g1', 'g2', 'g3'], size: 16 }), /No more than 4/);
-  assert.equal(g.arenaCup('erantel', 0, false, { who: ['p1', 'g1', 'g2', 'g3'], size: 16 }), null);
+  assert.match(g.arenaCup('erantel', 0, false, { who: ['player', 'p1', 'g1'], size: 16 }), /No more than 2/);
+  assert.equal(g.arenaCup('erantel', 0, false, { who: ['p1', 'g1'], size: 16 }), null);
   const c = ARN.cupState(S, 'erantel');
   assert.equal(c.size, 16);
-  assert.deepEqual(c.slots.filter(ARN.cupOwn).map((x) => x.char).sort(), ['g1', 'g2', 'g3', 'p1']);
+  assert.deepEqual(c.slots.filter(ARN.cupOwn).map((x) => x.char).sort(), ['g1', 'p1']);
   // Gorm is at the guild: his match is watched or fought unseen, not played
   const m = ARN.cupMine(S, 'erantel').find((x) => [x.a.char, x.b.char].includes('g1') && x.mine !== 'both');
   if (m) {

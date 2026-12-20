@@ -7,12 +7,16 @@
 //   a defence near your rating and level, and the seed of the fight. You see their four, then choose your four to
 //   attack with (the last four are remembered). Both sides fight on Auto (rpg/arena.js boutUnseen, or watched from the
 //   stands, turn for turn the same fight); an unseen bout is fought in a background thread (pgwork.js) so the game
-//   never stalls. Ratings move as in chess (the Elo reckoning). A win pays the fame and marks of an even bout at the
-//   arena you fought from (RANKED_WIN). Ten bouts a day; a bout found and never fought counts as a loss.
-// - House teams (pghouse.js) climb the same ladder: forty generated teams and the curated ones (Darkness, Sebas's
-//   raid, the King's blades, the Swords of Darkness, Foresight). The game sends their list (/pg/house); each game
-//   builds a house team itself from its id. They challenge others too: a game that has the ladder open now and then
-//   asks for one of their bouts (/pg/chore), fights it unseen and reports it.
+//   never stalls. Ratings move as in chess (the Elo reckoning). A win pays the marks of an even bout at the arena you
+//   fought from (RANKED_WIN), and the first ten ranked fights of a day pay fame there, win or lose (rankedFame). Ten
+//   bouts a day; a bout found and never fought counts as a loss. Nothing is stolen in a bout, nothing it does to
+//   anyone's gear is kept (the bout fights copies), and what was learned in it is (learned).
+// - House teams (pghouse.js) climb the same ladder: forty generated teams and the curated ones (Darkness, Sebas and
+//   Solution, the King's blades, the Swords of Darkness, Foresight, the lizardmen, the Pleiades, Frieren and Rimuru,
+//   the Tomb's four, Jaldabaoth and his Evil Lords). The game sends their list (/pg/house); each game builds a house
+//   team itself from its id and how many times it has been beaten (each defeat makes it stronger). They challenge
+//   others too: a game that has the ladder open now and then asks for one of their bouts (/pg/chore), fights it
+//   unseen and reports it.
 // - The trading post. Put up something from your pack at a price; anyone on any world can buy it. What you buy, what
 //   you sold and what you took back waits for you at the post, and is handed over the next time you look in (any of
 //   your saves), so nothing is lost if the connection drops halfway.
@@ -29,12 +33,28 @@ import * as ARN from '../rpg/arena.js';
 import { kitUnits } from './coopaway.js';
 import { fmtCoins } from '../core/math.js';
 import * as LR from '../rpg/lair.js';
-import { HOUSE_VER, houseRows, houseTeam, houseMonUnits } from './pghouse.js';
+import { MONSTERS } from '../data/monsters.js';
+import { ABILITIES } from '../data/abilities.js';
+import { absorb } from '../sim/rimuru.js';
+import { dayOf } from '../sim/time.js';
+import { HOUSE_VER, houseRows, houseTeam, houseMonUnits, emptyFor, withIds } from './pghouse.js';
 
 export const PG_ARENA = 'erantel';
 // What a win on the Ranked Ladder earns at the arena you fought it from: the fame and marks of an even bout there
 // (rpg/arena.js DIFF.even), whose day's card the ladder took the place of.
 export const RANKED_WIN = { fame: 6, marks: 4 };
+// Fame from the ladder (it took the place of the day's card, where a beginner earned fame): each of your first
+// RANKED_FAME_BOUTS ranked fights of the day pays fame, a win RANKED_WIN.fame and a loss RANKED_LOSS_FAME; after them a
+// win pays its marks and no fame, and a loss costs nothing. Counted in the save (S.pgFame), by the game's day.
+export const RANKED_FAME_BOUTS = 10, RANKED_LOSS_FAME = 2;
+export function rankedFame(S, won) {
+  const d = dayOf(S.t), F = (S.pgFame && S.pgFame.d === d) ? S.pgFame : (S.pgFame = { d, n: 0 });
+  const paid = F.n < RANKED_FAME_BOUTS;
+  F.n++;
+  return { fame: paid ? (won ? RANKED_WIN.fame : RANKED_LOSS_FAME) : 0, left: Math.max(0, RANKED_FAME_BOUTS - F.n) };
+}
+// how many of today's ranked fights are still to pay fame (without counting one)
+export const fameLeft = (S) => Math.max(0, RANKED_FAME_BOUTS - (S.pgFame?.d === dayOf(S.t) ? S.pgFame.n : 0));
 export const PG_GAME = 'onw-pg-1';
 export const PG_MID = { x: 0.5, y: 20, z: 0.5 }; // where a bout fought unseen is fought (one falls out the same anywhere on a level floor)
 export const OLD = 'The save program hasn\'t been updated for this yet. Whoever runs it has to deploy the latest server/worker.js once.';
@@ -77,10 +97,17 @@ export function pickChars(g, keys) {
 export const attackKeys = (g) => pickChars(g, g.S.pgAtk).map((c) => keyOf(g, c));
 // A side of a bout as battle units. A party a player entered: as entered. A house team (game/pghouse.js): built from
 // its id, as you face it in your world. Throws if a party holds something this version of the game doesn't know.
+// A house team as a bout's side faces it: in the world of side.with (the story's people in the service of the player
+// whose defence it challenges: a house team's challenge, chore) or else in yours, after side.g defeats (pghouse.js
+// growth).
+export function houseOf(g, side) {
+  const you = Array.isArray(side.with) ? { companions: Object.fromEntries(side.with.map((k) => [k, true])) } : g.S;
+  return houseTeam(side.house, you, side.g || 0);
+}
 export function sideUnits(g, side, key, as) {
   const ctx = { sun: false, forest: false, night: false };
   if (side?.house) {
-    const T = houseTeam(side.house, g.S);
+    const T = houseOf(g, side);
     if (!T) throw new Error(`a team of the house (${side.house}) this version doesn't know`);
     return [...kitUnits(g, { chars: T.chars }, key, as, ctx), ...houseMonUnits(T, key, as)];
   }
@@ -118,7 +145,7 @@ export async function boutAway(g, a, b, seed) {
   }
   const A = sideUnits(g, a, 'pga', 'ally'), B = sideUnits(g, b, 'pgb', 'enemy');
   await new Promise((r) => setTimeout(r, 0));
-  return ARN.fightOutSliced(ARN.boutStart(PG_MID, A, B, { seed }));
+  return ARN.fightOutSliced(ARN.boutStart(PG_MID, A, B, { seed, noSteal: true }));
 }
 // What a party holds that this game doesn't know (a newer version entered it), or null.
 export function unknownIn(kit) {
@@ -188,7 +215,8 @@ export class ProvingWorlds {
     return this.run('Putting up your defence…', async () => {
       // its level, for matching: the four's average
       const lvl = Math.max(1, Math.round(chars.reduce((t, c) => t + CH.totalLevel(c), 0) / chars.length));
-      const r = await this.req('POST', '/pg/enter', { name: S.player.name, lvl, kit: partyKit(chars), sum: partySum(chars), game: PG_GAME });
+      // with: the story's people in your service, so a house team that challenges your defence comes without them
+      const r = await this.req('POST', '/pg/enter', { name: S.player.name, lvl, kit: partyKit(chars), sum: partySum(chars), with: withIds(S), game: PG_GAME });
       g.journal(`You put up your defence on the Ranked Ladder: ${chars.map((c) => c.name).join(', ')}. Players from every world, and the house's teams, can now be matched against it.`);
       this.st = await this.req('GET', '/pg');
       await this.house();
@@ -212,7 +240,11 @@ export class ProvingWorlds {
       if (!C) return;
       if (C.b?.kit && unknownIn(C.b.kit)) return; // a party this version can't build: left for a newer game to fight
       if ([C.a, C.b].some((x) => x?.house && !houseTeam(x.house))) return; // nor a house team it doesn't know
-      const res = await boutAway(this.g, C.a, C.b, C.seed);
+      // the house team as the defender's world has it (without the story's people in their service); two house teams
+      // whole
+      const a = { ...C.a, with: C.b?.house ? [] : C.b?.with || [] }, b = C.b?.house ? { ...C.b, with: [] } : C.b;
+      if (houseOf(this.g, a).empty) { await this.req('POST', '/pg/chore/result', { id: C.id, void: true }); return; } // all of them are theirs
+      const res = await boutAway(this.g, a, b, C.seed);
       await this.req('POST', '/pg/chore/result', { id: C.id, won: res.winner === 'a', rounds: res.rounds, decision: !!res.decision, game: PG_GAME });
     } catch (e) { console.warn('house challenge', e); } finally { this.choring = false; }
   }
@@ -226,8 +258,15 @@ export class ProvingWorlds {
   // A bout: who and the seed come from the save program. A party this game can't build is called off.
   find() {
     return this.run('Finding you an opponent…', async () => {
-      const r = await this.req('POST', '/pg/bout', {});
-      const odd = r.theirs?.house ? (houseTeam(r.theirs.house) ? null : `a team of the house (${r.theirs.house})`) : unknownIn(r.theirs?.kit);
+      // (skip: the house teams everyone in which is in your service: there is no one in them for you to fight)
+      const r = await this.req('POST', '/pg/bout', { skip: emptyFor(this.g.S) });
+      const H = r.theirs?.house ? houseOf(this.g, r.theirs) : null;
+      if (H?.empty) {
+        await this.req('POST', '/pg/result', { id: r.bout.id, void: true, why: 'everyone in that team is in their service' });
+        this.st = await this.req('GET', '/pg');
+        throw fail('empty', `Everyone in ${r.theirs.name} is in your service, so there is no one to fight: the bout was called off (it still counts toward today's). Find another opponent.`);
+      }
+      const odd = r.theirs?.house ? (H ? null : `a team of the house (${r.theirs.house})`) : unknownIn(r.theirs?.kit);
       if (odd) {
         await this.req('POST', '/pg/result', { id: r.bout.id, void: true, why: `holds ${odd} this version doesn't know` });
         this.st = await this.req('GET', '/pg');
@@ -260,7 +299,7 @@ export class ProvingWorlds {
     // on the sand of the arena you are at, with the crowd, when you are there; where you stand otherwise (a bout falls
     // out the same wherever it is fought on a level floor)
     const here = g.world?.plan?.meta?.arena?.id === at;
-    g.spectateBout(here ? at : null, null, null, { units, flat: true, seed: B.bout.seed, title, nameA: 'Your four', nameB: B.theirs.house ? B.theirs.name : `${B.theirs.name}'s defence`, note: 'a bout on the Ranked Ladder, fought on Auto', onDone: (r) => this.report({ ...r, watched: true }) });
+    g.spectateBout(here ? at : null, null, null, { units, flat: true, seed: B.bout.seed, title, nameA: 'Your four', nameB: B.theirs.house ? B.theirs.name : `${B.theirs.name}'s defence`, note: 'a bout on the Ranked Ladder, fought on Auto', noSteal: true, onDone: (r) => this.report({ ...r, watched: true }) });
   }
   report(res) {
     const g = this.g, B = this.bout;
@@ -271,15 +310,17 @@ export class ProvingWorlds {
       this.bout = null;
       const how = res.decision ? ' on the judges\' decision' : '', at = ARN.ARENAS[this.at] ? this.at : PG_ARENA, A = ARN.ARENAS[at];
       const opp = B.theirs.house ? B.theirs.name : `${B.theirs.name}'s defence`, rd = `after ${res.rounds} round${res.rounds === 1 ? '' : 's'}`;
-      // the crowd of the arena you fought from saw it: a win is a bout won there (the fame and marks of an even bout:
-      // the Ranked Ladder took the place of the day's card), a loss a bout lost
+      // the crowd of the arena you fought from saw it: a win is a bout won there (the marks of an even bout: the Ranked
+      // Ladder took the place of the day's card), a loss a bout lost; fame from the first of the day's (rankedFame)
+      const F = rankedFame(g.S, won), more = F.left ? `${F.left} more of today's ranked fights pay fame` : 'the last of today\'s ranked fights to pay fame';
       if (won) {
-        const got = ARN.won(g.S, at, { fame: RANKED_WIN.fame, marks: RANKED_WIN.marks, mode: 'ranked' });
-        g.journal(`Your four (${(this.atkNames || []).join(', ')}) beat ${opp} on the Ranked Ladder${how}, ${rd}: +${r.d} rating (now ${r.me.r}), and at ${A.short} ${got.marks} marks and +${got.fame} fame.`, true);
+        const got = ARN.won(g.S, at, { fame: F.fame, marks: RANKED_WIN.marks, mode: 'ranked' });
+        g.journal(`Your four (${(this.atkNames || []).join(', ')}) beat ${opp} on the Ranked Ladder${how}, ${rd}: +${r.d} rating (now ${r.me.r}), and at ${A.short} ${got.marks} marks${got.fame ? ` and +${got.fame} fame (${more})` : ' (today\'s first ten ranked fights have paid their fame)'}.${B.theirs.house ? ` ${B.theirs.name} will come back stronger.` : ''}`, true);
       } else {
-        ARN.lost(g.S, at, { mode: 'ranked' });
-        g.journal(`${opp} beat your four on the Ranked Ladder${how}, ${rd}: ${r.d} rating (now ${r.me.r}).`, true);
+        ARN.lost(g.S, at, { mode: 'ranked', lostFame: F.fame });
+        g.journal(`${opp} beat your four on the Ranked Ladder${how}, ${rd}: ${r.d} rating (now ${r.me.r})${F.fame ? `, and +${F.fame} fame at ${A.short} for a fight well fought (${more})` : ''}.`, true);
       }
+      this.learned(res.tally, pickChars(g, g.S.pgAtk), won);
       g.autosave('ranked ladder', true);
       this.st = await this.req('GET', '/pg');
       return r;
@@ -289,6 +330,26 @@ export class ProvingWorlds {
       if (this.auto) setTimeout(() => this.chore(), 1500);
       return r;
     });
+  }
+
+  // What a ranked bout taught your four is theirs to keep, though the bout was fought by copies of them (partyKit: and
+  // so anything it did to their gear, their charges or their health is not kept). Rimuru's Predator (his Tempest line)
+  // analyses the monsters that fell to your side when he is on his feet at the end of a bout you won, as after any
+  // battle of yours (sim/rimuru.js absorb); an elf's Centuries of Practice (the elf's unique race passive) keeps what
+  // was practised. Anything added later that teaches a skill or a spell in a fight is to be kept here the same way.
+  // T: rpg/arena.js boutTally.
+  learned(T, team, won) {
+    if (!T) return;
+    const g = this.g;
+    for (const c of team) {
+      const k = keyOf(g, c), P = T.practice?.[k];
+      if (P) { c.practice ||= {}; for (const [id, n] of Object.entries(P)) c.practice[id] = Math.max(c.practice[id] || 0, n); }
+      if (!won || !c.predation || !T.stood?.includes(k)) continue;
+      for (const mid of T.fell || []) {
+        const skill = absorb(c, mid);
+        if (skill) g.journal(`${c.name} absorbed ${ABILITIES[skill]?.name || skill} from ${MONSTERS[mid]?.name || mid} in the ranked bout.`);
+      }
+    }
   }
 
   // ------------------------------------------------------------------------------------------- the trading post

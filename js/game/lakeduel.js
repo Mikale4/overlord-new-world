@@ -8,9 +8,7 @@ import { unitFromMonster } from '../rpg/combat.js';
 
 // Zaryusu as he fights: Frost Pain's cold on every blow, and the chill that slows (data/canon_gear.js frost_pain)
 export function zaryusuUnit(side = 'ally') {
-  const u = unitFromMonster('zaryusu', side, { uid: 'duel_zaryusu' });
-  u.s.extra = ['cold', 6];
-  u.s.onHit = ['slow', 0.25, 2]; u.s.onHits = null;
+  const u = unitFromMonster('zaryusu', side, { uid: 'duel_zaryusu' }); // Frost Pain's cold and slow come with him (data/monsters.js wields)
   if (side === 'ally') u.controlled = false;
   return u;
 }

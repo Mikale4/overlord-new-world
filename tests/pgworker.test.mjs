@@ -2,7 +2,7 @@
 // against a stand-in for GitHub's API that keeps files in memory and refuses a write whose sha is out of date.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { pgPick, pgDelta, pgExpect, PG_BOUTS, PG_TTL, PG_START } from '../server/worker.js';
+import worker, { pgPick, pgDelta, pgExpect, PG_BOUTS, PG_TTL, PG_START, houseLvl } from '../server/worker.js';
 
 function fakeGitHub() {
   const files = new Map(); let n = 0;
@@ -222,10 +222,13 @@ test('the house\'s teams: a newer list only, taken off when left out, their chal
   // a bout against a house team: the side comes as an id for the game to build
   const b = (await call('POST', '/pg/bout', {}, T.Alda)).j;
   assert.equal(b.theirs.house, 'h1');
-  await call('POST', '/pg/result', { id: b.bout.id, won: true, rounds: 4 }, T.Alda);
+  assert.equal(b.theirs.g, 0);
+  assert.equal((await call('POST', '/pg/result', { id: b.bout.id, won: true, rounds: 4 }, T.Alda)).j.grew, 1, 'beaten: it comes back stronger');
   // a challenge: h1 against Alda's defence, handed to the game that asked; only that game may report it
   const c = (await call('POST', '/pg/chore', {}, T.Ren)).j.chore;
   assert.equal(c.a.house, 'h1');
+  assert.equal(c.a.g, 1, 'as its defeats have made it');
+  assert.equal(c.a.lvl, houseLvl(9, 1));
   assert.equal(c.bName, 'Alda');
   assert.equal(c.b.kit.chars[0].name, 'Alda', 'her defence, to fight');
   assert.equal((await call('POST', '/pg/chore', {}, T.Ren)).j.chore, null, 'h1 is busy with it');
@@ -238,4 +241,57 @@ test('the house\'s teams: a newer list only, taken off when left out, their chal
   assert.equal(st.me.hist[0].won, false);
   assert.equal(st.me.n, 1, 'defending is not one of her bouts of the day');
   assert.equal((await call('POST', '/pg/chore/result', { id: c.id, won: true, rounds: 6 }, T.Ren)).status, 409, 'once');
+});
+
+test('house teams grow when beaten; a defence carries who is in its player\'s service; empty teams are skipped; a challenge can be called off', async () => {
+  const T = await setup(['Alda', 'Ren']);
+  const row = (id, lvl) => ({ id, name: 'The ' + id, lvl, sum: [{ n: 'A', c: 'From the story', l: lvl }] });
+  // Alda's defence goes up with the story's people in her service (and nothing else of the kind is kept)
+  await call('POST', '/pg/enter', { name: 'Alda', lvl: 10, kit: kit('Alda', 10), sum: [], with: ['brain', 'Bad Id!', 7], game: 'v1' }, T.Alda);
+  assert.deepEqual(JSON.parse(GH.files.get('pg/party/' + Object.keys(JSON.parse(GH.files.get('pg/ladder.json').text).rows)[0] + '.json').text).with, ['brain']);
+  await call('POST', '/pg/house', { ver: 2, rows: [row('foresight', 10), row('darkness', 10)] }, T.Alda);
+  // skip: the ladder never matches her with a team everyone in which is hers
+  for (let k = 0; k < 4; k++) {
+    const b = (await call('POST', '/pg/bout', { skip: ['foresight'] }, T.Alda)).j;
+    assert.equal(b.theirs.house, 'darkness');
+    // she wins: darkness comes back stronger, a level every second defeat
+    const r = (await call('POST', '/pg/result', { id: b.bout.id, won: true, rounds: 3 }, T.Alda)).j;
+    assert.equal(r.grew, k + 1);
+  }
+  let L = JSON.parse(GH.files.get('pg/ladder.json').text);
+  assert.equal(L.rows['h~darkness'].g, 4);
+  assert.equal(L.rows['h~darkness'].l0, 10);
+  assert.equal(L.rows['h~darkness'].lvl, 12);
+  assert.equal(L.rows['h~foresight'].g || 0, 0);
+  // a newer list keeps what its defeats made of a team
+  await call('POST', '/pg/house', { ver: 3, rows: [row('foresight', 10), row('darkness', 11)] }, T.Ren);
+  L = JSON.parse(GH.files.get('pg/ladder.json').text);
+  assert.equal(L.rows['h~darkness'].lvl, houseLvl(11, 4));
+  // a challenge comes with the defence's people in service (the game builds the house team without them), and is
+  // called off with no change when there is no one left in it
+  let c = null;
+  for (let k = 0; k < 6 && !(c && c.a.house === 'foresight' && c.bName === 'Alda'); k++) {
+    if (c) await call('POST', '/pg/chore/result', { id: c.id, void: true }, T.Ren);
+    c = (await call('POST', '/pg/chore', {}, T.Ren)).j.chore;
+  }
+  if (c && c.bName === 'Alda') {
+    assert.deepEqual(c.b.with, ['brain']);
+    const before = JSON.parse(GH.files.get('pg/ladder.json').text).rows;
+    assert.equal((await call('POST', '/pg/chore/result', { id: c.id, void: true }, T.Ren)).j.void, true);
+    const after = JSON.parse(GH.files.get('pg/ladder.json').text).rows;
+    for (const k of Object.keys(before)) { assert.equal(after[k].r, before[k].r); assert.equal(after[k].g, before[k].g); }
+  }
+  // a house team that loses its own challenge grows too
+  c = (await call('POST', '/pg/chore', {}, T.Ren)).j.chore;
+  if (c) {
+    const was = JSON.parse(GH.files.get('pg/ladder.json').text).rows['h~' + c.a.house].g || 0;
+    await call('POST', '/pg/chore/result', { id: c.id, won: false, rounds: 5 }, T.Ren);
+    assert.equal(JSON.parse(GH.files.get('pg/ladder.json').text).rows['h~' + c.a.house].g, was + 1);
+  }
+});
+
+test('matching leaves out the house teams asked to be skipped', () => {
+  const rows = { me: { r: 1000, lvl: 10 }, 'h~a': { r: 1000, lvl: 10, house: 1 }, 'h~b': { r: 1000, lvl: 10, house: 1 } };
+  for (let k = 0; k < 10; k++) assert.equal(pgPick(rows, 'me', Math.random, ['a']), 'h~b');
+  assert.equal(pgPick(rows, 'me', Math.random, ['a', 'b']), null);
 });

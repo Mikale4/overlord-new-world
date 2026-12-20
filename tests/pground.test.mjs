@@ -6,10 +6,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../server/worker.js';
 import { RelayBackend } from '../js/game/account.js';
-import { ProvingWorlds, partyKit, unknownIn, tradeable, OLD, rosterOf, pickChars, PG_TEAM, RANKED_WIN } from '../js/game/pground.js';
+import { ProvingWorlds, partyKit, unknownIn, tradeable, OLD, rosterOf, pickChars, PG_TEAM, RANKED_WIN, rankedFame, RANKED_FAME_BOUTS, RANKED_LOSS_FAME } from '../js/game/pground.js';
 import { HOUSE_VER } from '../js/game/pghouse.js';
 import { newCharacter, addClassLevel, gainXP, invCount, invAdd, totalLevel } from '../js/rpg/character.js';
-import { unitFromMonster } from '../js/rpg/combat.js';
+import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
+import * as ARN from '../js/rpg/arena.js';
+import { DAY } from '../js/sim/time.js';
+import { spawnRimuru } from '../js/sim/rimuru.js';
 import { startingKit } from '../js/data/kits.js';
 
 function fakeGitHub() {
@@ -41,8 +44,8 @@ const hero = (name, cls, lvl, isPlayer = false) => {
 // A player's game, as much of it as the Proving Ground uses: the player, two in the party, and one made at the guild
 // (on the roster without being in the party). house: false leaves the house's teams off the ladder (this world never
 // sends them), so two players meet each other.
-async function player(name, cls, lvl, { down = null, house = false } = {}) {
-  const b = new RelayBackend('https://w.example', (url, o) => (down?.on ? Promise.reject(new Error('offline')) : toWorker(url, o)));
+async function player(name, cls, lvl, { down = null, house = false, sent = null } = {}) {
+  const b = new RelayBackend('https://w.example', (url, o) => { sent?.push({ path: new URL(url).pathname, body: o?.body ? JSON.parse(o.body) : null }); return down?.on ? Promise.reject(new Error('offline')) : toWorker(url, o); });
   const a = await b.create(name, 'pass');
   b.setAuth(a.auth);
   const me = hero(name, cls, lvl, true), friend = hero(name + "'s friend", 'cleric', lvl), sword = hero(name + "'s sword", 'fighter', lvl), shot = hero(name + "'s guild archer", 'ranger', lvl);
@@ -161,6 +164,90 @@ test('the house\'s teams: put on the ladder once, fought like anyone, and challe
   // not again within the minute
   await A.pg.chore();
   assert.equal(Object.values(gh.json('pg/ladder.json').rows).filter((r) => r.hn).length, 1);
+});
+
+test('fame from the ranked ladder: the first ten fights of the game\'s day pay it, a win more than a loss', () => {
+  const S = { t: 5 * DAY + 100, arenas: {} };
+  const got = [];
+  for (let i = 0; i < RANKED_FAME_BOUTS; i++) got.push(rankedFame(S, i % 2 === 0));
+  assert.deepEqual(got.slice(0, 2).map((F) => F.fame), [RANKED_WIN.fame, RANKED_LOSS_FAME]);
+  assert.ok(got.every((F) => F.fame > 0), 'all ten pay');
+  assert.deepEqual(got.map((F) => F.left), [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]);
+  assert.equal(rankedFame(S, true).fame, 0, 'the eleventh pays none');
+  assert.equal(rankedFame(S, false).fame, 0);
+  S.t += DAY;
+  const F = rankedFame(S, true);
+  assert.equal(F.fame, RANKED_WIN.fame, 'a new day pays again');
+  assert.equal(F.left, RANKED_FAME_BOUTS - 1);
+  // a ranked loss adds its fame at the arena; one past the ten neither adds nor costs; any other loss costs a point
+  ARN.lost(S, 'capital', { mode: 'ranked', lostFame: RANKED_LOSS_FAME });
+  assert.equal(S.arenas.capital.fame, RANKED_LOSS_FAME);
+  ARN.lost(S, 'capital', { mode: 'ranked', lostFame: 0 });
+  assert.equal(S.arenas.capital.fame, RANKED_LOSS_FAME);
+  ARN.lost(S, 'capital', {});
+  assert.equal(S.arenas.capital.fame, RANKED_LOSS_FAME - 1);
+});
+
+test('a ranked bout: nothing can be stolen in it', () => {
+  const grid = { w: 9, h: 9, ox: 0, oz: 0, height: new Int16Array(81).fill(20), blocked: new Uint8Array(81), water: new Uint8Array(81), blockH: new Float32Array(81) };
+  const thief = unitFromChar(hero('Tia', 'fighter', 6), 'ally'), mark = unitFromMonster('goblin', 'enemy', { lvl: 1, uid: 'g1' });
+  thief.abilities.push('steal');
+  const fight = (noSteal) => {
+    const b = new Battle({ grid, seed: 2, allies: [thief], enemies: [mark], inv: [] });
+    thief.x = 4; thief.z = 4; mark.x = 5; mark.z = 4; thief.sp = 99; thief.acted = thief.moved = false;
+    if (noSteal) b.noSteal = true;
+    return b;
+  };
+  assert.equal(fight(false).canUse(thief, 'steal'), null, 'anywhere else it can be tried');
+  const b = fight(true);
+  assert.match(String(b.canUse(thief, 'steal')), /stolen/);
+  b.cur = thief; b.events.length = 0;
+  b.steal(thief, mark);
+  assert.ok(b.events.some((e) => e.type === 'text' && /Ranked Ladder/.test(e.text)));
+  // and the ladder's bouts are started that way
+  const bt = ARN.boutStart({ x: 40, y: 20, z: 40 }, [unitFromChar(hero('A', 'fighter', 2), 'ally')], [unitFromMonster('goblin', 'enemy', { lvl: 1, uid: 'g2' })], { seed: 3, noSteal: true });
+  assert.equal(bt.noSteal, true);
+});
+
+test('what a ranked bout taught your four is kept, though copies fought it: practice, and Rimuru\'s Predator', async () => {
+  globalThis.fetch = fakeGitHub();
+  const A = await player('Alda', 'fighter', 4);
+  const rim = spawnRimuru({ npcs: {} }).traveler, f1 = A.S.companions.f1;
+  A.S.companions.rimuru = rim;
+  f1.practice = { heal: 2, bless: 9 };
+  // what rpg/arena.js boutTally makes of a bout's end: the monsters of theirs that fell, who of yours stood, practice
+  const T = ARN.boutTally({ units: [
+    { uid: 'pga~rimuru_a', alive: true, ref: {} }, { uid: 'pga~f1_a', alive: false, ref: { practice: { heal: 5, bless: 3 } } },
+    { uid: 'pgb~h~x~1_b', alive: false, kind: 'monster', mid: 'goblin' }, { uid: 'pgb~h~x~2_b', alive: true, kind: 'monster', mid: 'wolf' },
+  ] });
+  assert.deepEqual(T, { fell: ['goblin'], stood: ['rimuru'], practice: { f1: { heal: 5, bless: 3 } } });
+  const rnd = Math.random;
+  Math.random = () => 0;
+  try {
+    A.pg.learned(T, [rim, f1], false);
+    assert.deepEqual(f1.practice, { heal: 5, bless: 9 }, 'practice kept, win or lose (the most of each)');
+    assert.equal(rim.predation.samples, 0, 'a bout lost: nothing analysed');
+    A.pg.learned({ ...T, stood: [] }, [rim, f1], true);
+    assert.equal(rim.predation.samples, 0, 'won, but not on his feet at the end');
+    A.pg.learned(T, [rim, f1], true);
+    assert.equal(rim.predation.samples, 1, 'won, standing: the goblin that fell is analysed');
+    assert.equal(rim.predation.seen.goblin, 1);
+    assert.equal(rim.predation.seen.wolf, undefined, 'not the wolf that stood');
+  } finally { Math.random = rnd; }
+});
+
+test('the ladder hears who of the story is in your service: the house teams of them alone are skipped', async () => {
+  globalThis.fetch = fakeGitHub();
+  const sent = [];
+  const A = await player('Alda', 'fighter', 4, { sent });
+  for (const id of ['arche', 'hekkeran', 'imina', 'roberdyck']) A.S.companions[id] = { ...hero(id, 'fighter', 4), id };
+  await A.pg.enter(FOUR);
+  assert.equal(A.pg.err, '');
+  const enter = sent.find((x) => x.path.endsWith('/pg/enter'));
+  assert.deepEqual([...enter.body.with].sort(), ['arche', 'hekkeran', 'imina', 'roberdyck']);
+  await A.pg.find();
+  const bout = sent.find((x) => x.path.endsWith('/pg/bout'));
+  assert.deepEqual(bout.body.skip, ['foresight'], 'Foresight, all four of them yours');
 });
 
 test('the trading post between worlds: sold, bought, paid, each thing handed over once', async () => {

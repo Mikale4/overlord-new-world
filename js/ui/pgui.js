@@ -5,8 +5,8 @@ import { ITEMS, RARITY_COLOR } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { RACES } from '../data/races.js';
 import { fmtCoins } from '../core/math.js';
-import { PG_ARENA, PG_TEAM, RANKED_WIN, tradeable, rosterOf, keyOf, pickChars } from '../game/pground.js';
-import { houseTeam, houseFaces } from '../game/pghouse.js';
+import { PG_ARENA, PG_TEAM, RANKED_WIN, RANKED_FAME_BOUTS, RANKED_LOSS_FAME, fameLeft, tradeable, rosterOf, keyOf, pickChars } from '../game/pground.js';
+import { houseTeam, houseFaces, growText } from '../game/pghouse.js';
 import { invCount, totalLevel, buildLabel } from '../rpg/character.js';
 import { addFace } from '../render/faces.js';
 import { modelForChar } from '../game/entities.js';
@@ -40,14 +40,14 @@ const four = (chars, big = false) => `<div class="pg-four">${chars.map((c) => `<
 export function rankedHTML(ui, id) {
   const g = ui.g, S = g.S, P = g.pg, why = P.why();
   faces = [];
-  const intro = `<p class="muted">The Ranked Ladder: players of every world, and the house's own teams, fight here four against four, on Auto. Put up a defence of four for others to challenge while you are away. Then find an opponent: see who they are, pick the four you fight them with, and fight. A win moves your rating up and earns ${RANKED_WIN.marks} marks and +${RANKED_WIN.fame} fame here; a loss costs a little rating and 1 fame. No potions, and no running.</p>`;
+  const intro = `<p class="muted">The Ranked Ladder: players of every world, and the house's own teams, fight here four against four, on Auto. Put up a defence of four for others to challenge while you are away. Then find an opponent: see who they are, pick the four you fight them with, and fight. A win moves your rating up and earns ${RANKED_WIN.marks} marks here; a loss costs a little rating. Your first ${RANKED_FAME_BOUTS} ranked fights of each day pay fame here too: +${RANKED_WIN.fame} for a win, +${RANKED_LOSS_FAME} for a loss. Nothing can be stolen, and whatever a bout does to anyone's gear is undone after it; what your people learn in it, they keep. No potions, and no running.</p>`;
   if (why) return `${intro}<p class="warn">${esc(why)}</p>`;
   if (P.stale()) setTimeout(() => P.refresh(), 0);
   const state = `${P.busy ? `<p class="muted">${esc(P.busy)}</p>` : ''}${P.err ? `<p class="warn">${esc(P.err)}</p>` : ''}`;
   if (!P.st) return `${intro}${state || '<p class="muted">Asking the ladder…</p>'}<div class="row"><button class="btn" data-pgre ${P.busy ? 'disabled' : ''}>Ask again</button></div>`;
   const st = P.st, me = st.me, on = me && !me.out, dis = P.busy ? 'disabled' : '', roster = rosterOf(g);
   let out = intro + state;
-  if (on) out += `<p>Rated <b>${me.r}</b>${st.rank ? ` · <b>#${st.rank}</b> of ${st.count}` : ''} · ${me.w} won, ${me.l} lost · bouts today: <b>${me.n} of ${st.bouts}</b></p>`;
+  if (on) out += `<p>Rated <b>${me.r}</b>${st.rank ? ` · <b>#${st.rank}</b> of ${st.count}` : ''} · ${me.w} won, ${me.l} lost · bouts today: <b>${me.n} of ${st.bouts}</b> · fights still to pay fame today: <b>${fameLeft(S)}</b></p>`;
   // ---- your defence: the four you put up (picked here, kept in the save, S.pgDef)
   const def = ui.pgDef || (S.pgDef?.length ? pickChars(g, S.pgDef).map((c) => keyOf(g, c)) : []);
   ui.pgDef = def;
@@ -61,10 +61,10 @@ export function rankedHTML(ui, id) {
   out += '<h3>Find opponent</h3>';
   const B = P.bout;
   if (B) {
-    const T = B.theirs, H = T.house ? houseTeam(T.house, S) : null;
+    const T = B.theirs, H = T.house ? houseTeam(T.house, S, T.g || 0) : null, grew = T.house ? growText(T.g) : '';
     const theirs = H ? houseFaces(H) : (T.kit?.chars || []);
     const r = st.top.find((x) => x.key === B.bout.opp)?.r;
-    out += `<div class="qcard pg-opp"><b>${esc(T.house ? T.name : `${T.name}'s defence`)}</b><small>${r != null ? `rated ${r} · ` : ''}${T.house ? `one of the house's teams${H?.about ? `: ${esc(H.about)}` : ''}` : 'from another world'}${H?.left?.length ? ` · without ${esc(H.left.join(' and '))}, who is with you in your world` : ''}</small>
+    out += `<div class="qcard pg-opp"><b>${esc(T.house ? T.name : `${T.name}'s defence`)}</b><small>${r != null ? `rated ${r} · ` : ''}${T.house ? `one of the house's teams${H?.about ? `: ${esc(H.about)}` : ''}` : 'from another world'}${H?.left?.length ? ` · without ${esc(H.left.join(' and '))}, who is with you in your world` : ''}</small>${grew ? `<small>${esc(grew)}</small>` : ''}
       ${four(theirs, true)}</div>`;
     const last = S.pgAtk?.length ? pickChars(g, S.pgAtk).map((c) => keyOf(g, c)) : null;
     const atk = ui.pgAtk || last || def.slice();
@@ -83,11 +83,11 @@ export function rankedHTML(ui, id) {
   return out + topHTML(st, me);
 }
 function topHTML(st, me) {
-  const row = (r, i) => `<tr class="${r.key === me?.key ? 'ok' : ''}"><td>${i + 1}</td><td>${esc(r.name)}${r.house ? ' <small class="muted">house</small>' : ''}</td><td>${r.lvl}</td><td>${r.r}</td><td>${r.w}–${r.l}</td></tr>`;
+  const row = (r, i) => `<tr class="${r.key === me?.key ? 'ok' : ''}"><td>${i + 1}</td><td>${esc(r.name)}${r.house ? ` <small class="muted">house${r.g ? `, beaten ${r.g}×` : ''}</small>` : ''}</td><td>${r.lvl}</td><td>${r.r}</td><td>${r.w}–${r.l}</td></tr>`;
   // you, below them, when you are not among them
   const you = me && !me.out && st.rank && !st.top.some((r) => r.key === me.key) ? `<tr><td colspan="5" class="muted">…</td></tr>${row({ ...me, key: me.key }, st.rank - 1)}` : '';
   return `<h3>The top thirty</h3>${st.top.length ? `<table class="tbl pgtop"><tr><th>#</th><th>Team</th><th>Lv</th><th>Rating</th><th>W–L</th></tr>${st.top.map(row).join('')}${you}</table>` : '<p class="muted">No one is on the ladder yet.</p>'}
-    <p class="muted small">The save program picks who you fight (someone near your rating and level) and how the fight falls out (its seed); your game fights it and reports who won. ${st.bouts} bouts a day (days in UTC). The house's teams challenge defences too${st.house === undefined ? ' (once the save program is updated for them)' : ''}.</p>`;
+    <p class="muted small">The save program picks who you fight (someone near your rating and level) and how the fight falls out (its seed); your game fights it and reports who won. ${st.bouts} bouts a day (days in UTC). The house's teams challenge defences too${st.house === undefined ? ' (once the save program is updated for them)' : ''}, and every time one is beaten it comes back stronger.</p>`;
 }
 // Draw the portraits the tab asked for (render/faces.js), alive; the initials stay where they can't be.
 function drawFaces(root) {

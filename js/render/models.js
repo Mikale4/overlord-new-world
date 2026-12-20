@@ -1057,6 +1057,17 @@ export const PRESETS = {
   // Solution Epsilon as she went about the capital beside Sebas: a merchant's golden-haired daughter in a maid's black
   solution: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x14141a, helm: 'maid', weapon: 'none', hair: 0xe8c860, hairStyle: 3, skin: 0xf4e0cc },
   vampire_bride: { race: 'vampire', sex: 'f', armor: 'robe', armorCol: 0xe8e4dc, helm: 'none', weapon: 'none', hair: 0x2a1a1a, hairStyle: 1, skin: 0xe8e0e0 },
+  // CZ2128 Delta, "Shizu", of the Pleiades: an automaton in the Pleiades' maid's dress, with a gun (the books); the
+  // colours and the rest of her look are this game's
+  shizu: { race: 'automaton', sex: 'f', armor: 'priest', armorCol: 0x3e2440, trim: 0xc9a227, apron: 0xeee6d6, helm: 'maid', hair: 0xe8d8c0, hairStyle: 3, skin: 0xe8dcd0, eyes: 0x40c8a0, weapon: 'gun', metal: 'steel', scale: 0.9 },
+  // Crusch Lulu of the Red Eye and Shasryu Shasha of the Green Claw, as their records in sim/npcs.js have them
+  crusch: { race: 'lizardman', sex: 'f', armor: 'robe', armorCol: 0x8a2a2a, weapon: 'staff', metal: 'wood', skin: 0xeee8de, eyes: 0xd02020 },
+  shasryu: { race: 'lizardman', sex: 'm', armor: 'hide', weapon: 'greatsword', metal: 'iron', scale: 1.15 },
+  // The three Evil Lords who served Jaldabaoth. The story gives their names; every part of how they look here is this
+  // game's own (not the official designs): demons of three sizes in three colours.
+  evil_lord_wrath: { race: 'demon', sex: 'm', armor: 'plate', armorCol: 0x3a1410, trim: 0xd05a1a, skin: 0xb8401a, hair: 0x1a0a08, eyes: 0xffa020, weapon: 'greataxe', metal: 'dark', bulky: true, scale: 1.4 },
+  evil_lord_envy: { race: 'demon', sex: 'f', armor: 'robe', armorCol: 0x1e3a2a, trim: 0x6ac05a, skin: 0x4a6a4a, hair: 0x0e1a12, eyes: 0x9aff60, weapon: 'staff', metal: 'dark', build: 'slim', scale: 1.1 },
+  evil_lord_greed: { race: 'demon', sex: 'm', armor: 'fine', armorCol: 0x2a1e0a, trim: 0xd4a82a, skin: 0x7a5a2a, hair: 0x1a1408, eyes: 0xffe060, weapon: 'sword', metal: 'dark', scale: 1.2 },
   // the Floor Guardians and the Fifth Floor's torturer, met inside the Tomb (world/tomb.js)
   aura: { race: 'dark_elf', sex: 'f', canon: 'aura', weapon: 'bow', metal: 'wood' },
   mare: { race: 'dark_elf', sex: 'm', canon: 'mare', weapon: 'staff', metal: 'yggdrasil' },

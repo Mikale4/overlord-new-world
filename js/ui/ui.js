@@ -3442,7 +3442,7 @@ export class UI {
           ${!mine.length && c.watching && c.champion == null ? `<div class="row"><button class="btn primary" data-cround="1">${icon('eye')} Watch the round</button><button class="btn" data-cround="0">Just the results</button></div>` : c.out && !c.watching && c.champion == null ? '<p class="muted">None of yours is left in it.</p>' : ''}
           ${c.log.length ? `<h3>The day so far</h3>${c.log.map((l) => `<p class="pre">${esc(l)}</p>`).join('')}` : ''}`;
       } else if (!r.done.cup) {
-        // who goes in: up to four of yours, from your party, your guild and your lair (you and your party, to begin
+        // who goes in: up to two of yours (CUP_MINE), from your party, your guild and your lair (you and your party, to begin
         // with); and the draw, eight or sixteen
         const keyOf = (ch) => (ch === S.player ? 'player' : ch.id), who = this.arCupWho?.id === id ? this.arCupWho.set : new Set(party.slice(0, ARN.CUP_MINE).map(keyOf));
         this.arCupWho = { id, set: who };

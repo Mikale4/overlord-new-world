@@ -106,7 +106,7 @@ export const MODES = {
   duel: { name: 'Single combat', need: 1, desc: 'You alone against one fighter. Your companions watch from the gate. The crowd pays more to see it.' },
   team: { name: 'Team match', need: 1, desc: 'Your party against a team of the same size.' },
   gauntlet: { name: 'Gauntlet', need: 1, desc: 'Five fights back to back with no rest between them. Take the pot after any of them, or lose it all by falling.' },
-  cup: { name: 'Tournament', need: 1, desc: 'Held every day, single combat. You choose the draw: eight fighters and three rounds, or sixteen and four. Put down up to four names, yours and any of your people\'s, from your party, your guild or your lair, each a fighter of their own: they can be drawn against each other. Those with you, you can play; the rest fight on their own while you watch. If any of yours wins it, the purse is yours. The arena\'s priests heal everyone between rounds.' },
+  cup: { name: 'Tournament', need: 1, desc: 'Held every day, single combat. You choose the draw: eight fighters and three rounds, or sixteen and four. Put down up to two names, yours and any of your people\'s, from your party, your guild or your lair, each a fighter of their own: they can be drawn against each other. Those with you, you can play; the rest fight on their own while you watch. If any of yours wins it, the purse is yours. The arena\'s priests heal everyone between rounds.' },
   wager: { name: 'Wager', need: 0, desc: 'Bet on today\'s exhibition bouts between other fighters: single combat, pairs, a fighter against a beast, and three against three. The house pays out at the odds it set.' },
   champion: { name: 'Champion', need: 3, desc: 'Challenge the champion of the arena, once a day. Win or lose, the champion comes back stronger from every bout: a level, better gear, a new martial art or harder drills.' },
 };
@@ -312,7 +312,7 @@ export function lost(S, id, o) {
   const r = rec(S, id);
   if (o.key) r.done[o.key] = true;
   r.losses++;
-  r.fame = Math.max(0, r.fame - 1);
+  r.fame = Math.max(0, r.fame + (o.lostFame ?? -1)); // a bout lost costs a point of fame (one of the Ranked Ladder's pays some: game/pground.js)
 }
 
 // ------------------------------------------------------------------------------------------ the gauntlet
@@ -412,7 +412,7 @@ export function champSteps(id, n) {
 }
 export const champBouts = (S, id) => S?.arenas?.[id]?.champBouts || 0;
 // One more step of better gear for a piece: a better metal, a temper, the rune, then the next grade of an affix.
-function gearUp(id, aff) {
+export function gearUp(id, aff) {
   const P = forgeParts(id), plain = ITEMS[P.plain];
   if (!plain || plain.canon || plain.worldItem || plain.cursed) return id;
   const re = !Object.keys(P.aff).length && reworkPlan(P.plain), metal = re && forgeId(re.to, {}, P.temper);
@@ -526,13 +526,13 @@ export const champGrew = (S, id) => champKit(S, id).steps.at(-1)?.text || null;
 
 // ------------------------------------------------------------------------------------------ the tournament
 // Held every day at every arena (this game's own: in the story the King's Tournament is a rare thing). You put down
-// up to four names (CUP_MINE): yours and any of your people's, from your party, your guild or your lair, a fee each,
+// up to two names (CUP_MINE): yours and any of your people's, from your party, your guild or your lair, a fee each,
 // and every one of them is a fighter of their own in the draw: two of yours can be drawn against each other, and if
 // any of yours wins it the purse is yours. You choose the draw, eight or sixteen (CUP_SIZES); with sixteen there is a
 // first round before the quarter-finals.
 export const cupDay = () => true;
 export const CUP_SIZES = [8, 16];
-export const CUP_MINE = 4;
+export const CUP_MINE = 2;
 export const nextCup = (A, d) => d;
 export const ROUNDS = ['the quarter-final', 'the semi-final', 'the final'];
 export const cupRounds = (c) => ((c?.size || c?.slots?.length || 8) > 8 ? ['the first round', ...ROUNDS] : ROUNDS);
@@ -828,7 +828,9 @@ export function boutBattle(grid, c, a, b, o = {}) {
   for (const u of b) u.side = 'enemy';
   a.forEach((u, i) => { u.uid += '_a'; u.hint = o.hintAt?.(u) || { x: c.x - 3, z: c.z - (a.length >> 1) + i }; });
   b.forEach((u, i) => { u.uid += '_b'; u.hint = o.hintAt?.(u) || { x: c.x + 3, z: c.z - (b.length >> 1) + i }; });
-  return new Battle({ grid, allies: a, enemies: b, neutrals: [], seed: o.seed ?? 1, inv: [], canFlee: false, title: o.title || 'Exhibition', ctx: { sun: !!o.sun, rain: false }, placement: { anchor: c, dir: { x: 1, z: 0 } } });
+  const bt = new Battle({ grid, allies: a, enemies: b, neutrals: [], seed: o.seed ?? 1, inv: [], canFlee: false, title: o.title || 'Exhibition', ctx: { sun: !!o.sun, rain: false }, placement: { anchor: c, dir: { x: 1, z: 0 } } });
+  if (o.noSteal) bt.noSteal = true; // the Ranked Ladder: nothing is stolen (rpg/combat.js steal)
+  return bt;
 }
 // A level floor of w x h cells round (cx, cz), its ground at y: a fight out in the open where nothing stands in the
 // way (game/coopaway.js: the fights of players' characters while they are away, fought unseen and watched alike).
@@ -871,7 +873,19 @@ function boutEnd(bt, n) {
   const mine = (k) => bt.units.filter((u) => u.uid.endsWith('_' + k));
   const hp = (us) => us.reduce((t, u) => t + (u.alive ? u.hp / u.maxHp : 0), 0);
   const st = bt.state, winner = st === 'victory' ? 'a' : st === 'defeat' ? 'b' : hp(mine('a')) >= hp(mine('b')) ? 'a' : 'b';
-  return { winner, rounds: boutRounds(bt.turn, n), decision: st === 'active' };
+  return { winner, rounds: boutRounds(bt.turn, n), decision: st === 'active', tally: boutTally(bt) };
+}
+// What a bout teaches those of side a who fought it, for them to keep (game/pground.js learned: a bout of the Ranked
+// Ladder is fought by copies of your people): fell, the kinds of monster of side b that went down in it (not anything
+// summoned); stood, side a's own still on their feet at the end (by the id after the side's key: 'player' or a
+// companion's); practice, what each of side a has practised (an elf's Centuries of Practice, rpg/combat.js).
+export function boutTally(bt) {
+  const own = (u, k) => u.uid.endsWith('_' + k), id = (u) => u.uid.slice(0, -2).split('~').slice(1).join('~');
+  const fell = bt.units.filter((u) => own(u, 'b') && !u.alive && u.kind === 'monster' && u.mid).map((u) => u.mid);
+  const stood = bt.units.filter((u) => own(u, 'a') && u.alive).map(id);
+  const practice = {};
+  for (const u of bt.units) if (own(u, 'a') && u.ref?.practice && Object.keys(u.ref.practice).length) practice[id(u)] = { ...u.ref.practice };
+  return { fell, stood, practice };
 }
 // A bout on a level floor round mid (x, y, z), before anyone has moved: boutBattle on flatFloor.
 export function boutStart(mid, a, b, o = {}) {

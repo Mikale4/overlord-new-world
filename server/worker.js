@@ -199,6 +199,11 @@ const PG_MAX_ROWS = 2000, PG_MAX_KIT = 300000, PG_HIST = 12;
 export const PG_HOUSE_BOUTS = 6;
 const PG_MAX_HOUSE = 150, HOUSE_ID = /^[a-z0-9_]{1,40}$/;
 export const isHouse = (k) => typeof k === 'string' && k.startsWith('h~');
+// (this game's own) A house team comes back stronger every time it is beaten (js/game/pghouse.js growth): its row keeps
+// how often (g) and the level its list gave it (l0); every second defeat is a level (the game builds the rest: gear,
+// drills). houseLvl is the level the ladder matches it at (pghouse.js growLevels reckons the same levels).
+export const houseLvl = (l0, g) => Math.min(100, l0 + ((Math.max(0, g | 0) + 1) >> 1));
+function houseBeaten(R) { if (!R?.house) return; R.g = (R.g || 0) + 1; R.lvl = houseLvl(R.l0 ?? R.lvl, R.g); }
 const PG_MAX_LISTINGS = 300, PG_PER_SELLER = 12, PG_PRICE_MAX = 1e9, PG_OWED_MAX = 60;
 const ITEM_ID = /^[a-z0-9_]{1,60}(~[a-z0-9.]{1,60})?(\+[1-4])?$/;
 const LADDER = 'pg/ladder.json', TRADE = 'pg/trade.json', partyPath = (key) => `pg/party/${key}.json`;
@@ -208,17 +213,19 @@ export const pgExpect = (a, b) => 1 / (1 + 10 ** ((b - a) / 400));
 export const pgDelta = (a, b, won) => Math.round(PG_K * ((won ? 1 : 0) - pgExpect(a, b)));
 // Who you are matched with: the six nearest you by rating and level (fifteen points of rating to a level), not the
 // one you fought last if anyone else is there; one of those at random.
-export function pgPick(rows, me, rnd = Math.random) {
+// skip: house teams (by id) not to be matched with you (everyone in them is in your service in your world).
+export function pgPick(rows, me, rnd = Math.random, skip = []) {
   const R = rows[me];
   if (!R) return null;
-  const near = Object.entries(rows).filter(([k, r]) => k !== me && !r.out && r.lvl).map(([k, r]) => [k, Math.abs(r.r - R.r) + 15 * Math.abs(r.lvl - R.lvl)]).sort((a, b) => a[1] - b[1]).slice(0, 6).map(([k]) => k);
+  const no = new Set((Array.isArray(skip) ? skip : []).slice(0, 60).map((id) => 'h~' + id));
+  const near = Object.entries(rows).filter(([k, r]) => k !== me && !r.out && r.lvl && !no.has(k)).map(([k, r]) => [k, Math.abs(r.r - R.r) + 15 * Math.abs(r.lvl - R.lvl)]).sort((a, b) => a[1] - b[1]).slice(0, 6).map(([k]) => k);
   const pool = near.length > 1 ? near.filter((k) => k !== R.last) : near;
   return pool.length ? pool[Math.floor(rnd() * pool.length)] : null;
 }
 // A row as others see it.
-const pgPublic = (k, r) => ({ key: k, name: r.name, lvl: r.lvl, r: r.r, w: r.w, l: r.l, at: r.at, sum: r.sum || [], ...(r.house ? { house: 1 } : {}) });
+const pgPublic = (k, r) => ({ key: k, name: r.name, lvl: r.lvl, r: r.r, w: r.w, l: r.l, at: r.at, sum: r.sum || [], ...(r.house ? { house: 1, g: r.g || 0 } : {}) });
 // A side of a bout as the game gets it: an account's party as entered, or a house team (built by the game from its id).
-const houseSide = (k, r) => ({ house: k.slice(2), name: r.name, lvl: r.lvl, sum: r.sum || [] });
+const houseSide = (k, r) => ({ house: k.slice(2), name: r.name, lvl: r.lvl, sum: r.sum || [], g: r.g || 0 });
 // Chores (house teams' challenges) given out and never reported are dropped, with no change to anyone.
 function choresClean(L, now) { for (const [id, c] of Object.entries(L.chores || {})) if (now - c.at >= PG_TTL) delete L.chores[id]; }
 // Change one of the Proving Ground's files, trying again if it was written at the same moment. fn(doc) changes doc and
@@ -284,7 +291,9 @@ export async function provingGround(gh, key, path, M, req, url) {
     if (!(lvl >= 1 && lvl <= 300)) throw new Fail(400, 'That level could not be read.');
     if (!b.kit || !Array.isArray(b.kit.chars) || !b.kit.chars.length || b.kit.chars.length > 8 || b.kit.chars.some((c) => !c || typeof c !== 'object')) throw new Fail(400, 'That party could not be read.');
     const sum = Array.isArray(b.sum) ? b.sum.slice(0, 8).map((s) => ({ n: String(s?.n || '').slice(0, 40), c: String(s?.c || '').slice(0, 40), l: Math.floor(+s?.l) || 0 })) : [];
-    const kit = JSON.stringify({ name, lvl, kit: { chars: b.kit.chars }, game: String(b.game || '').slice(0, 40), at: now });
+    // with: the story's people in this player's service (a house team that challenges this defence comes without them)
+    const withIds = Array.isArray(b.with) ? b.with.filter((x) => typeof x === 'string' && HOUSE_ID.test(x)).slice(0, 40) : [];
+    const kit = JSON.stringify({ name, lvl, kit: { chars: b.kit.chars }, with: withIds, game: String(b.game || '').slice(0, 40), at: now });
     if (kit.length > PG_MAX_KIT) throw new Fail(413, 'That party is too big to enter.');
     await gh.ensureBranch();
     // the party first, then the row that points at it
@@ -316,23 +325,24 @@ export async function provingGround(gh, key, path, M, req, url) {
   }
   // a bout: the save program picks the other side and the seed; the same bout again until it is reported
   if (path === '/pg/bout' && M === 'POST') {
+    const ask = await body(req);
     const bout = await pgChange(gh, LADDER, ladderInit, (L) => {
       const R = L.rows[key];
       if (!R || R.out) throw new Fail(409, 'Enter your party first.');
       pgRowDay(R, now);
       const walked = pgStale(L.rows, key, now);
-      if (R.open) return new Keep({ ...R.open, oppLvl: L.rows[R.open.opp]?.lvl, oppSum: L.rows[R.open.opp]?.sum || [] });
+      if (R.open) return new Keep({ ...R.open, oppLvl: L.rows[R.open.opp]?.lvl, oppSum: L.rows[R.open.opp]?.sum || [], oppG: L.rows[R.open.opp]?.g || 0 });
       if ((R.n || 0) >= PG_BOUTS) throw new Fail(429, `You have fought your ${PG_BOUTS} bouts today. The ladder opens again at midnight (UTC).`);
-      const opp = pgPick(L.rows, key);
+      const opp = pgPick(L.rows, key, Math.random, ask?.skip);
       if (!opp) throw new Fail(409, 'There is no one else on the ladder yet.');
       const O = L.rows[opp];
       R.open = { id: now.toString(36) + rand(3), opp, oppName: O.name, oppR: O.r, seed: (crypto.getRandomValues(new Uint32Array(1))[0] >>> 1) || 1, at: now };
       R.n = (R.n || 0) + 1;
-      return { ...R.open, walked, oppLvl: O.lvl, oppSum: O.sum || [] };
+      return { ...R.open, walked, oppLvl: O.lvl, oppSum: O.sum || [], oppG: O.g || 0 };
     }, `Proving Ground: a bout for ${key}`);
     const [mine, theirs] = await Promise.all([gh.readText(partyPath(key)), isHouse(bout.opp) ? null : gh.readText(partyPath(bout.opp))]);
     if (!mine || (!theirs && !isHouse(bout.opp))) throw new Fail(409, 'A party for that bout is gone. Try again.');
-    return { bout: { id: bout.id, seed: bout.seed, at: bout.at, opp: bout.opp, oppName: bout.oppName, walked: bout.walked ?? null }, mine: JSON.parse(mine), theirs: theirs ? JSON.parse(theirs) : houseSide(bout.opp, { name: bout.oppName, lvl: bout.oppLvl, sum: bout.oppSum }) };
+    return { bout: { id: bout.id, seed: bout.seed, at: bout.at, opp: bout.opp, oppName: bout.oppName, walked: bout.walked ?? null }, mine: JSON.parse(mine), theirs: theirs ? JSON.parse(theirs) : houseSide(bout.opp, { name: bout.oppName, lvl: bout.oppLvl, sum: bout.oppSum, g: bout.oppG }) };
   }
   // a bout's result, as the challenger's game fought it
   if (path === '/pg/result' && M === 'POST') {
@@ -352,8 +362,9 @@ export async function provingGround(gh, key, path, M, req, url) {
       if (O) {
         O.r += dO; if (b.won) O.l++; else O.w++;
         O.hist = [{ ...note, vs: key, vsName: R.name, won: !b.won, d: dO, att: false }, ...(O.hist || [])].slice(0, PG_HIST);
+        if (b.won) houseBeaten(O);
       }
-      return { d, me: pgPublic(key, R) };
+      return { d, me: pgPublic(key, R), ...(b.won && O?.house ? { grew: O.g } : {}) };
     }, `Proving Ground: ${key}'s bout`);
   }
   // the house's teams, as this game knows them: put on the ladder (new ones at the starting rating), changed, or taken
@@ -374,7 +385,7 @@ export async function provingGround(gh, key, path, M, req, url) {
       const keep = new Set(rows.map((x) => x.key));
       for (const x of rows) {
         const R = (L.rows[x.key] ||= { r: PG_START, w: 0, l: 0, hist: [] });
-        Object.assign(R, { name: x.name, lvl: x.lvl, sum: x.sum, at: R.at || now, out: false, house: 1 });
+        Object.assign(R, { name: x.name, l0: x.lvl, lvl: houseLvl(x.lvl, R.g || 0), sum: x.sum, at: R.at || now, out: false, house: 1 });
       }
       for (const [k, R] of Object.entries(L.rows)) if (isHouse(k) && !keep.has(k)) R.out = true;
       L.house = { ver, at: now };
@@ -411,12 +422,14 @@ export async function provingGround(gh, key, path, M, req, url) {
   // a house team's challenge, as the asking game fought it: won is whether the house team won
   if (path === '/pg/chore/result' && M === 'POST') {
     const b = await body(req);
-    if (typeof b.won !== 'boolean') throw new Fail(400, 'That result could not be read.');
+    if (typeof b.won !== 'boolean' && !b.void) throw new Fail(400, 'That result could not be read.');
     const rounds = Math.max(0, Math.min(999, Math.floor(+b.rounds) || 0)), game = String(b.game || '').slice(0, 40);
     return pgChange(gh, LADDER, ladderInit, (L) => {
       const c = L.chores?.[b.id];
       if (!c || c.by !== key) throw new Fail(409, 'That challenge is over already.');
       delete L.chores[b.id];
+      // called off (everyone in the house team is in the defender's service): no change to anyone
+      if (b.void) return { ok: true, void: true };
       const A = L.rows[c.a], B = L.rows[c.b];
       if (!A || !B) return { gone: true };
       const d = pgDelta(A.r, B.r, b.won), dB = pgDelta(B.r, A.r, !b.won);
@@ -425,6 +438,7 @@ export async function provingGround(gh, key, path, M, req, url) {
       B.r += dB; A.last = c.b;
       A.hist = [{ ...note, vs: c.b, vsName: B.name, won: b.won, d, att: true }, ...(A.hist || [])].slice(0, PG_HIST);
       B.hist = [{ ...note, vs: c.a, vsName: A.name, won: !b.won, d: dB, att: false }, ...(B.hist || [])].slice(0, PG_HIST);
+      houseBeaten(b.won ? B : A); // the house team that lost comes back stronger (a player's defence doesn't)
       return { ok: true, d, dB };
     }, `Proving Ground: the house's challenge settled`);
   }

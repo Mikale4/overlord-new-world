@@ -3,7 +3,8 @@
 // take), the teams of the story's people, and who is left out of those when they are in your service.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { houseRows, houseTeam, genTeam, genLevel, GEN_COUNT, CURATED, HOUSE_VER, houseFaces, houseMonUnits } from '../js/game/pghouse.js';
+import { houseRows, houseTeam, genTeam, genLevel, GEN_COUNT, CURATED, HOUSE_VER, houseFaces, houseMonUnits, emptyFor, withIds, growLevels, growCount, growText } from '../js/game/pghouse.js';
+import { houseLvl } from '../server/worker.js';
 import { CLASSES } from '../js/data/classes.js';
 import { RACES } from '../js/data/races.js';
 import { ITEMS } from '../js/data/items.js';
@@ -18,9 +19,9 @@ test('the list the ladder keeps: every team once, the same every time, ids the s
   for (const r of rows) {
     assert.match(r.id, /^[a-z0-9_]{1,40}$/);
     assert.ok(r.lvl >= 1 && r.lvl <= 100, `${r.id} lv ${r.lvl}`);
-    assert.ok(r.name && r.sum.length >= 3 && r.sum.length <= 4, r.id);
+    assert.ok(r.name && r.sum.length >= 2 && r.sum.length <= 4, r.id); // (Sebas and Solution, Frieren and Rimuru: two)
   }
-  assert.ok(HOUSE_VER >= 1);
+  assert.ok(HOUSE_VER >= 2);
   // the made-up teams run from level 5 to level 100
   assert.equal(genLevel(0), 5);
   assert.equal(genLevel(GEN_COUNT - 1), 100);
@@ -65,25 +66,27 @@ test('the story\'s teams: who is in them, and those in your service left out', (
   assert.equal(D.mons.find((m) => m.mid === 'narberal').preset, 'nabe', 'Narberal as Nabe');
   assert.equal(D.chars[0].monster, 'hamsuke', 'Hamsuke in her own body');
   const names = (T) => [...T.mons.map((m) => m.name), ...T.chars.map((c) => c.name)].sort();
-  const raid = houseTeam('capital_raid');
-  assert.equal(names(raid).length, 4);
-  assert.ok(names(raid).includes(MONSTERS.sebas.name) && names(raid).includes(MONSTERS.solution.name));
-  // Brain in your service: Sebas, Solution and Climb, without him; the King's blades are Gazef and Climb
+  // Sebas and Solution, the two of them (Climb and Brain are the King's blades)
+  assert.deepEqual(names(houseTeam('capital_raid')), [MONSTERS.sebas.name, MONSTERS.solution.name].sort());
+  // Brain in your service: the King's blades are Gazef and Climb
   const S = { companions: { brain: {} } };
-  const raid2 = houseTeam('capital_raid', S), kb = houseTeam('kings_blades', S);
-  assert.equal(names(raid2).length, 3);
-  assert.ok(!names(raid2).some((n) => /Brain/.test(n)));
-  assert.deepEqual(raid2.left, ['Brain Unglaus']);
+  const kb = houseTeam('kings_blades', S);
   assert.equal(names(kb).length, 2);
+  assert.ok(!names(kb).some((n) => /Brain/.test(n)));
+  assert.deepEqual(kb.left, ['Brain Unglaus']);
   assert.equal(houseTeam('kings_blades').chars.length + houseTeam('kings_blades').mons.length, 3);
   // the Swords of Darkness, as they fight beside you; Foresight, as they join you
   assert.deepEqual(houseTeam('swords_of_darkness').chars.map((c) => c.name.split(' ')[0]).sort(), ['Dyne', 'Lukrut', 'Ninya', 'Peter']);
   const F = houseTeam('foresight');
   assert.equal(F.chars.length, 4);
   assert.ok(F.chars.every((c) => CH.totalLevel(c) > 1 && Object.keys(c.classes).length));
-  // all four of Foresight with you: you face them all the same (a team is never empty)
+  // all four of Foresight with you: there is no one left in it to face, and the ladder doesn't match you with it
   const all = { companions: { hekkeran: {}, imina: {}, roberdyck: {}, arche: {} } };
-  assert.equal(houseTeam('foresight', all).chars.length, 4);
+  assert.equal(houseTeam('foresight', all).chars.length, 0);
+  assert.ok(houseTeam('foresight', all).empty);
+  assert.deepEqual(emptyFor(all), ['foresight']);
+  assert.deepEqual(withIds(all).sort(), ['arche', 'hekkeran', 'imina', 'roberdyck']);
+  assert.ok(!houseTeam('foresight').empty);
   // every team builds, and its portraits and monsters come out
   for (const r of houseRows()) {
     if (/^g\d+$/.test(r.id) && +r.id.slice(1) > 3) continue; // the made-up ones are built above
@@ -94,4 +97,57 @@ test('the story\'s teams: who is in them, and those in your service left out', (
   }
   assert.equal(houseTeam('g99'), null);
   assert.equal(houseTeam('nobody'), null);
+});
+
+test('the teams added later: the lizardmen, the Pleiades, Frieren and Rimuru, Ainz\'s and Jaldabaoth\'s', () => {
+  const names = (T) => [...T.mons.map((m) => m.name), ...T.chars.map((c) => c.name)].sort();
+  const Lz = houseTeam('lizardmen');
+  assert.deepEqual(names(Lz), ['Crusch Lulu', 'Shasryu Shasha', 'Zaryusu Shasha', 'Zenberu Gugu']);
+  assert.ok(Lz.chars.find((c) => c.name === 'Crusch Lulu').classes.druid, 'Crusch fights as a druid');
+  assert.ok(Lz.chars.find((c) => c.name === 'Shasryu Shasha').classes.warrior);
+  const z = houseMonUnits(Lz, 'pgb', 'enemy').find((u) => u.mid === 'zaryusu');
+  assert.deepEqual(z.s.extra, ['cold', 6], 'Zaryusu with Frost Pain');
+  assert.deepEqual(names(houseTeam('lizardmen', { companions: { zenberu: {} } })), ['Crusch Lulu', 'Shasryu Shasha', 'Zaryusu Shasha']);
+  assert.deepEqual(houseTeam('pleiades').mons.map((m) => m.mid), ['yuri', 'lupusregina', 'cz', 'entoma']);
+  assert.equal(houseTeam('pleiades').mons[2].name, 'Shizu');
+  assert.deepEqual(houseTeam('nazarick').mons.map((m) => m.mid), ['ainz', 'albedo', 'aura', 'mare']);
+  assert.deepEqual(houseTeam('jaldabaoth').mons.map((m) => m.mid), ['jaldabaoth', 'evil_lord_wrath', 'evil_lord_envy', 'evil_lord_greed']);
+  for (const id of ['aura', 'mare', 'yuri', 'cz', 'evil_lord_wrath', 'evil_lord_envy', 'evil_lord_greed']) assert.ok(MONSTERS[id] && MONSTERS[id].unique, id);
+  // Frieren and Rimuru: a duo, each as the game makes them, at 65; less whichever of them has joined you
+  const W = houseTeam('wanderers');
+  assert.deepEqual(names(W), ['Frieren', 'Rimuru Tempest']);
+  for (const c of W.chars) assert.equal(CH.totalLevel(c), 65);
+  const R = W.chars.find((c) => c.name === 'Rimuru Tempest');
+  assert.ok(Object.keys(R.classes).every((k) => k.startsWith('tempest_')) && R.preset === 'rimuru_human');
+  assert.ok(R.learned.length > 0, 'Great Sage has fused spells for him');
+  assert.deepEqual(names(houseTeam('wanderers', { companions: { rimuru: {} } })), ['Frieren']);
+  assert.ok(houseTeam('wanderers', { companions: { rimuru: {}, frieren: {} } }).empty);
+});
+
+test('a house team comes back stronger every time it is beaten: levels, gear, drills', () => {
+  assert.deepEqual(growCount(0), { level: 0, gear: 0, train: 0 });
+  assert.deepEqual(growCount(4), { level: 2, gear: 1, train: 1 });
+  for (let g = 0; g < 30; g++) {
+    assert.equal(growCount(g).level, growLevels(g));
+    assert.equal(houseLvl(40, g), Math.min(100, 40 + growLevels(g)), 'the save program reckons the same levels');
+  }
+  assert.equal(houseLvl(99, 9), 100);
+  assert.equal(growText(0), '');
+  assert.match(growText(5), /Beaten 5 times.*3 levels higher, 1 round of better gear, 1 week of drills/);
+  // a team of characters: each a level higher every second defeat, and better gear
+  const T0 = houseTeam('foresight'), T6 = houseTeam('foresight', null, 6);
+  T0.chars.forEach((c, i) => assert.equal(CH.totalLevel(T6.chars[i]), CH.totalLevel(c) + 3));
+  assert.ok(T6.chars.some((c, i) => JSON.stringify(c.equip) !== JSON.stringify(T0.chars[i].equip)), 'gear made better');
+  // the made-up teams too
+  const G0 = houseTeam('g02'), G4 = houseTeam('g02', null, 4);
+  G0.chars.forEach((c, i) => assert.equal(CH.totalLevel(G4.chars[i]), CH.totalLevel(c) + 2));
+  // monsters: levels, then more damage, defence and hit points
+  const P0 = houseMonUnits(houseTeam('pleiades'), 'pgb', 'enemy'), P8 = houseMonUnits(houseTeam('pleiades', null, 8), 'pgb', 'enemy');
+  P0.forEach((u, i) => { assert.equal(P8[i].lvl, u.lvl + 4); assert.ok(P8[i].maxHp > u.maxHp); });
+  // at level 100 a level step is drills instead
+  const N8 = houseMonUnits(houseTeam('nazarick', null, 8), 'pgb', 'enemy'), N0 = houseMonUnits(houseTeam('nazarick'), 'pgb', 'enemy');
+  N8.forEach((u, i) => { assert.equal(u.lvl, 100); assert.ok(u.maxHp > N0[i].maxHp * 1.2); });
+  // the story's own pieces stay as they are
+  const L9 = houseTeam('lizardmen', null, 9);
+  assert.equal(houseMonUnits(L9, 'pgb', 'enemy')[0].s.extra[0], 'cold');
 });

@@ -126,6 +126,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Alchemist's brews** (the owner's ask: "existing usable items" as an Alchemist's weapon): data/items.js `BREWS`
+  (smoke_pellet, alchemist_fire, unholy_water, dark_salve, antidote, potion_minor/healing/greater, mana_potion,
+  stamina_draught; never holy_water) set `ITEMS[id].brew`; `BREW_W` the weapon template (range 4, ranged, `brew`).
+  character.js `isBrewer`, `brewWeapon` (dice + floor(L/3)/floor(L/2) of Alchemist levels, `brewFx` mend/mana/
+  vigor/cleanse), weaponOf returns it first; slotFor/equipProblem allow main only for an Alchemist; settleGear ejects
+  it otherwise; derived uses Int for statMod and acc when `W.brew`, returns `brew`. combat.js unit `s.brew`,
+  offStats `brew: null`, weaponRiders → `brewSplash(u)` (mend the most hurt living non-undead ally within 3, ×1.5
+  with the 'brew' trait; cleanse poison/fester/bleed off one; mana/vigor to the thrower). itemStats "Brew …" rows.
+  ui.js itemDetail button `equipbrew` + preview. Render: folk/models weaponGrid 'flask' (BREW_COL in folk.js,
+  re-exported by models.js), held upright (holdWeapon), attackAnim 'shoot'; root.userData.metal; entities.js look
+  weapon 'flask'/metal col; battleview loose() 'flask' → orb + shatter + burst. Tests: tests/alchemist_brews.test.mjs.
 - **Shuriken, kunai, more daggers and whips** for the Ninja, Assassin and Beast Tamer (the owner's ask): new kinds
   shuriken/kunai (`thrown: true`, ranged, Dex, iron–adamantite, pair in two hands: character.js handKind 'thrown')
   and whip (reach 2, one hand, finesse, noMetal); 16 named weapons (data/gear.js "knives, throwing steel and

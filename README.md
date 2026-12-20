@@ -1434,6 +1434,25 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Equipment slots with level requirements; class training decides which weapons and armour ranks you can use
   without penalty (others are allowed but cost accuracy, evasion and spellcasting). 231 items, materials from iron to
   adamantite. Hand wraps and knuckles add to bare-fist damage.
+- **An Alchemist's brews** (the owner's idea; every number here is this game's own). An Alchemist can hold one of
+  the flasks they already carry in the weapon hand and fight with it. Each attack throws a flask of it (range 1–4).
+  Intelligence aims it and adds to its damage, as Dexterity does for a bow. The flask in hand is the one they brew
+  from, so none is used up. Its dice grow with the thrower's Alchemist levels (+1 to the low die for every 3, +1 to
+  the high die for every 2). Each brew does its own thing when it lands:
+  - **Smoke Pellet**: 1–3 blunt; 35% chance to blind the foe for 2 turns.
+  - **Alchemist's Fire**: 4–9 fire; 40% chance to set the foe alight.
+  - **Unholy Water**: 3–7 negative energy.
+  - **Grave Salve**: 2–6 negative energy; 30% chance of a festering wound.
+  - **Antidote**: 1–4 acid; its spray lifts poison, festering or bleeding off one ally within 3 cells of you.
+  - **Minor / Healing / Greater Healing Potion**: its spray heals the most hurt living ally within 3 cells (5 + 1,
+    9 + 1.5 and 14 + 2 per Alchemist level; the Alchemist's Field Alchemy makes it half again more). Never the
+    undead, whom a potion burns.
+  - **Mana Potion / Stamina Draught**: the fumes give you back a little MP or SP each throw.
+  - Holy Water is not one: it harms only the undead, demons and fallen angels, and stays a thing you throw once.
+  - How: open the flask in the pack on an Alchemist; the button **Hold in the weapon hand (brew)** shows what the
+    character sheet would become. Only an Alchemist can; it goes back to the pack if they stop being one. It is
+    drawn as a stoppered flask of its colour in the hand, and in battle it arcs over and bursts in that colour.
+  - Every other passive that needs "a ranged weapon in hand" works with it. Tests: `tests/alchemist_brews.test.mjs`.
 - **Shuriken, kunai, more daggers and whips** (the owner's; every item and number here is this game's own). The
   Ninja, the Assassin and the Beast Tamer now each have weapons of their own, and a weapon art that goes with them:
   - **Shuriken and kunai** are throwing weapons, held in one hand. They are thrown at range (shuriken 5 cells, kunai

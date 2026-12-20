@@ -1859,6 +1859,8 @@ export class UI {
     const warn = eq && !slot ? CH.equipWarnings(c, id) : [];
     // a weapon for the off hand: offered to anyone trained in Two-Weapon Fighting (undefined: not offered at all)
     const offWhy = !slot && it.type === 'weapon' && CH.canDualWield(c) ? CH.equipProblem(c, id, 'off') || null : undefined;
+    // an Alchemist's brew (data/items.js BREWS): held in the weapon hand and thrown as their attack (undefined: not offered)
+    const brewWhy = !slot && it.brew && it.type !== 'weapon' && CH.isBrewer(c) ? CH.equipProblem(c, id, 'main') || null : undefined;
     const acts = [];
     if (slot) {
       acts.push(`<button class="btn${it.cursed ? ' danger' : ''}" data-act="unequip">${it.cursed ? 'Take off (it breaks)' : 'Take off'}</button>`);
@@ -1870,6 +1872,7 @@ export class UI {
       if (eq) acts.push(`<button class="btn primary" data-act="equip" ${prob ? 'disabled' : ''}>Equip on ${esc(c.name)}</button>`);
       // Two-Weapon Fighting: a one-handed weapon can go in the off hand instead
       if (offWhy !== undefined) acts.push(`<button class="btn" data-act="equipoff" ${offWhy ? `disabled title="${esc(offWhy)}"` : ''}>Off hand</button>`);
+      if (brewWhy !== undefined) acts.push(`<button class="btn primary" data-act="equipbrew" ${brewWhy ? `disabled title="${esc(brewWhy)}"` : ''}>Hold in ${c === S.player ? 'your' : esc(c.name) + '\'s'} weapon hand (brew)</button>`);
       // Ore-Fed Fur (Quagoa's unique race passive): eat ore to harden the fur (rpg/character.js eatOre)
       if (c.race === 'quagoa' && !c.monster && CH.oreTierOf(id) >= 0) acts.push(`<button class="btn" data-act="eat" title="${esc(CH.uniqueState(c))}">Eat (${c === S.player ? 'you' : esc(c.name)})</button>`);
       if (it.use?.field) acts.push(`<button class="btn" data-act="use">${it.use.special && it.use.special !== 'seeds' ? 'Use' : `Use on ${esc(c.name)}`}</button>`);
@@ -1891,6 +1894,7 @@ export class UI {
       ${prob ? `<p class="warn">${esc(prob)}</p>` : ''}${warn.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
       ${eq ? this.equipPreviewHTML(c, id, slot) : ''}
       ${offWhy === null ? this.offHandPreviewHTML(c, id) : offWhy ? `<p class="muted">Off hand: ${esc(offWhy.toLowerCase())}.</p>` : ''}
+      ${brewWhy === null ? this.equipPreviewHTML(c, id) : brewWhy ? `<p class="warn">${esc(brewWhy)}</p>` : ''}
       <p class="muted">Value ${fmtCoins(it.value)} · Weight ${it.weight || 0}</p>
       <div class="row">${acts.join('')}<button class="btn" data-back>Back</button></div>`, { onClose: () => this.backToMenu() });
     const back = () => { this.close(true); this.menuTab = 'inv'; this.backToMenu(); };
@@ -1906,6 +1910,7 @@ export class UI {
       if (d.act === 'pour') { this.choice('Pour the stored experience into whom?', [...g.partyChars().map((p) => ({ label: p.name, fn: () => { const e = g.pourAvarice(c, p); if (e) this.toast(e); back(); } })), { label: 'Nobody yet', fn: () => this.itemDetail(id, c, slot) }]); return; }
       if (d.act === 'equip') { err = CH.equipItem(c, S.inv, id, undefined, entry); if (!err) g.redressed?.(c); g.refreshPlayerModel(); }
       if (d.act === 'equipoff') { err = CH.equipItem(c, S.inv, id, 'off'); g.refreshPlayerModel(); }
+      if (d.act === 'equipbrew') { err = CH.equipItem(c, S.inv, id, 'main', entry); g.refreshPlayerModel(); }
       if (d.act === 'use' && it.use?.special) { this.close(true); this.specialItem(id, c); return; }
       if (d.act === 'use') err = g.useItem(id, c);
       if (d.act === 'read') err = g.readBook(id, c);

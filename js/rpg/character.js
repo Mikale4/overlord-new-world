@@ -6,7 +6,7 @@ import { ABILITIES, SPELL_TIER_CASTER_LEVEL } from '../data/abilities.js';
 import { FAMILY, RACE_CLASS, RACE_ENERGY, ENERGY, rcId, KINDS, MONSTER_KIND } from '../data/raceclass.js';
 import { TRAITS, charTraits, traitCounts } from './traits.js';
 import { CALLING_OF_FAMILY, FORM_OF, GUN_FORM_OF } from '../data/callings.js';
-import { ITEMS, WEAPONS, TIER_NAMES, bardGear, raisesPresence } from '../data/items.js';
+import { ITEMS, WEAPONS, TIER_NAMES, bardGear, raisesPresence, BREW_W } from '../data/items.js';
 import { CALORIC_ASKS, EXCHANGE_RATE, saviorMul } from '../data/canon_items.js';
 import { MONSTERS } from '../data/monsters.js';
 import * as AF from '../data/affixes.js';
@@ -335,8 +335,20 @@ export function fistDamage(c) {
   const lv = (c.classes.monk || 0) + (c.classes.ninja || 0);
   return [1 + Math.floor(lv * 0.5), 3 + lv];
 }
+// An Alchemist holds one of their brews in the weapon hand (data/items.js BREWS) and throws flasks of it
+export const isBrewer = (c) => (c?.classes?.alchemist || 0) > 0;
+// A held brew as a weapon: its splash grows with the thrower's Alchemist levels (the flask is the same; the hand
+// that mixed it is surer). brewFx: what else it does when it lands (combat.js brewSplash).
+export function brewWeapon(c, it) {
+  const b = it.brew, L = c?.classes?.alchemist || 0;
+  return {
+    id: it.id, name: it.name, kind: 'brew', weapon: { ...BREW_W, dtype: b.dtype }, dmg: [b.dmg[0] + Math.floor(L / 3), b.dmg[1] + Math.floor(L / 2)],
+    onHits: b.onHits || null, matk: 0, vis: { weapon: 'flask', metal: b.col }, brewFx: { mend: b.mend ? Math.round(b.mend[0] + b.mend[1] * L) : 0, mana: b.mana ? Math.round(b.mana[0] + b.mana[1] * L) : 0, vigor: b.vigor ? Math.round(b.vigor[0] + b.vigor[1] * L) : 0, cleanse: !!b.cleanse, col: b.col },
+  };
+}
 export function weaponOf(c) {
   const it = ITEMS[c.equip.main];
+  if (it?.brew && isBrewer(c) && !bardRefuses(c, it)) return brewWeapon(c, it);
   if (it?.type === 'weapon' && !bardRefuses(c, it)) {
     // hand wraps and knuckles add to the fist rather than replace it, so they never fall behind a monk's own training
     if (it.weapon?.unarmed) { const f = fistDamage(c); return { ...it, dmg: [f[0] + it.dmg[0], f[1] + it.dmg[1]], fist: f, bonus: it.dmg }; }
@@ -424,7 +436,8 @@ export function derived(c, ctx = {}) {
   const W = w.weapon;
   const finesse = W.finesse || W.unarmed;
   // a wand's bolt is magic: it aims and wounds with the caster's attribute, not a steady hand
-  const statMod = W.magic ? castMod : W.ranged ? mod(A.dex) : finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
+  // an Alchemist's thrown brew is chemistry: Intelligence aims it and decides how hard it bites
+  const statMod = W.brew ? mod(A.int) : W.magic ? castMod : W.ranged ? mod(A.dex) : finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
 
   // Armour proficiency
   const allowed = allowedArmor(c);
@@ -450,7 +463,7 @@ export function derived(c, ctx = {}) {
   let def = sum('def') + (race.def || 0) + P('def') + Math.max(0, mod(A.con)) * 0.5 + L * 0.25;
   if (bodyItem?.boneArmour) def += boneHardness(c); // White Dragon Bone: as hard as the mind it has eaten
   const mdef = 1 + Math.max(0, mod(A.wis)) + L * 0.5 + sum('mdef') + P('mdef');
-  let acc = 75 + (W.magic ? castMod : mod(A.dex)) * 2 + bab * 0.8 + (race.acc || 0) + sum('acc') + P('acc') - (prof ? 0 : 15) - over * 6 + (W.acc || 0);
+  let acc = 75 + (W.brew ? mod(A.int) : W.magic ? castMod : mod(A.dex)) * 2 + bab * 0.8 + (race.acc || 0) + sum('acc') + P('acc') - (prof ? 0 : 15) - over * 6 + (W.acc || 0);
   let eva = 5 + mod(A.dex) * 2 + (race.eva || 0) + (ctx.forest ? race.forestEva || 0 : 0) + sum('eva') + P('eva') - over * 8 - heavyPen;
   // a night owl (personality) is sharp after dark and dull by day; ctx.night is only known in battle
   if (P('nightOwl') && ctx.night != null) { if (ctx.night) { acc += 10; eva += 10; } else acc -= 5; }
@@ -526,7 +539,7 @@ export function derived(c, ctx = {}) {
     L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8) + slipMove, slipMove, speed,
     weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, gun: !!W.gun, pierce: W.pierce || 0,
     atkFlat, atkPct, matk, natk, heal, patk, pres, worship, wor, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
-    dmgTypePct, bane, traits, traitN, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null, onHits: AF.onHitsOf(w),
+    dmgTypePct, bane, traits, traitN, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null, onHits: AF.onHitsOf(w), brew: w.brewFx || null,
     ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
     saviorK: ITEMS[c.equip?.main]?.savior ? saviorMul(c) : 1, // World Savior in the main hand: what it has grown to (hitDamage)
     nullify: P('nullify'), spellImmune: P('spellImmune'), standoff: P('standoff'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
@@ -1290,6 +1303,7 @@ export function invWeight(inv) { return inv.reduce((s, x) => s + (ITEMS[x.id]?.w
 export function slotFor(it, c) {
   if (!it) return null;
   if (it.type === 'weapon') return 'main';
+  if (it.brew && isBrewer(c)) return 'main'; // an Alchemist's brew, held to throw (data/items.js BREWS)
   if (it.type === 'shield') return 'off';
   if (it.type === 'armor') return 'body';
   if (it.type === 'acc') return c && c.equip.acc1 && !c.equip.acc2 ? 'acc2' : 'acc1';
@@ -1309,6 +1323,8 @@ export function wearsGear(c) {
 export function equipProblem(c, id, slot) {
   const it = ITEMS[id];
   if (!it) return 'Unknown item';
+  if (it.brew && it.type !== 'weapon' && (slot === 'main' || !slot) && !isBrewer(c)) return slot === 'main' ? 'Only an Alchemist fights with a brew in the weapon hand' : 'Not equipment';
+  if (it.brew && it.type !== 'weapon' && slot && slot !== 'main') return 'A brew is held in the weapon hand';
   if (!slotFor(it, c)) return 'Not equipment';
   // a beast in your service (Hamsuke, a wolf you raised, a horse) fights in its own body (game.js monsterAlly), not
   // with a person's weapons, armour or rings
@@ -1338,7 +1354,8 @@ export function settleGear(c, inv) {
     if (!id) continue;
     const it = ITEMS[id];
     if (!it) { c.equip[s] = null; continue; }
-    if (((s === 'acc1' || s === 'acc2') && it.type !== 'acc') || bardRefuses(c, it)) { unequip(c, inv, s); moved.push(id); }
+    // and a brew in the weapon hand of someone who is no longer an Alchemist (a respec)
+    if (((s === 'acc1' || s === 'acc2') && it.type !== 'acc') || bardRefuses(c, it) || (it.brew && it.type !== 'weapon' && (s !== 'main' || !isBrewer(c)))) { unequip(c, inv, s); moved.push(id); }
   }
   return moved;
 }
@@ -1498,6 +1515,18 @@ export function itemStats(it, grow = 1) {
     if (SPECIAL) { row('Effect', SPECIAL[0], undefined, true); if (SPECIAL[1]) row(SPECIAL[1], SPECIAL[2], undefined, true); }
     if (U.keep) row('Never runs out', 'using it does not use it up', undefined, true);
     row('Usable', [U.battle && 'in battle', U.field && 'outside battle'].filter(Boolean).join(' and ') || '—');
+  }
+  // an Alchemist can fight with it in the weapon hand (data/items.js BREWS; brewWeapon above)
+  const B = it.brew;
+  if (B && it.type !== 'weapon') {
+    row('Alchemist\'s brew', 'an Alchemist can hold it in the weapon hand and throw flasks of it as their attack, none used up', undefined, true);
+    row('Brew damage', `${B.dmg[0]}–${B.dmg[1]} ${B.dtype}, +1 / +1 for every 3 / 2 Alchemist levels`, (B.dmg[0] + B.dmg[1]) / 2, true);
+    row('Brew range', '1–4, aimed and powered by Intelligence');
+    row('Brew effect', B.text, undefined, true);
+    for (const h of B.onHits || []) row('Brew on hit', `${Math.round(h[1] * 100)}% chance: ${STATUS_SHOWN[h[0]] || h[0]} (${h[2]} turn${h[2] > 1 ? 's' : ''})`, h[1], true);
+    if (B.mend) row('Brew heals', `${B.mend[0]} + ${B.mend[1]} × Alchemist level, to the most hurt ally within 3 cells`, B.mend[0], true);
+    if (B.mana) row('Brew restores MP', `${B.mana[0]} + ${B.mana[1]} × Alchemist level to you`, B.mana[0], true);
+    if (B.vigor) row('Brew restores SP', `${B.vigor[0]} + ${B.vigor[1]} × Alchemist level to you`, B.vigor[0], true);
   }
   if ((it.lvl || 1) > 1) row('Requires', `level ${it.lvl}`);
   if (it.tier) row('Tier', TIER_NAMES[it.tier] + (it.temper ? ` (tempered +${it.temper})` : ''));

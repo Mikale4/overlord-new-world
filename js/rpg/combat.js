@@ -57,7 +57,7 @@ export function unitFromChar(c, side, o = {}) {
   const u = {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, onHits: d.onHits, offhand: d.offhand },
+    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, onHits: d.onHits, offhand: d.offhand, brew: d.brew || null },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying || 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
@@ -1156,7 +1156,7 @@ export class Battle {
   // u's stats with the off-hand weapon in place of the main hand's
   offStats(u) {
     const s = u.s, o = s.offhand;
-    return { ...s, dmg: o.dmg, dtype: o.dtype, acc: o.acc, atkFlat: o.atkFlat, crit: o.crit, critMult: o.critMult, range: o.range, ranged: o.ranged, gun: o.gun, pierce: o.pierce, extra: o.extra, onHit: o.onHit, onHits: o.onHits, offhand: null };
+    return { ...s, dmg: o.dmg, dtype: o.dtype, acc: o.acc, atkFlat: o.atkFlat, crit: o.crit, critMult: o.critMult, range: o.range, ranged: o.ranged, gun: o.gun, pierce: o.pierce, extra: o.extra, onHit: o.onHit, onHits: o.onHits, offhand: null, brew: null };
   }
   // What a weapon blow that landed carries besides its damage (u's sheet as it stands: the main hand's, or the off
   // hand's in offhandBlow): Flame Blade's fire, an enchanted weapon's added damage of its kind (data/gear.js extra),
@@ -1166,6 +1166,24 @@ export class Battle {
     if (this.has(u, 'flameblade') && t.alive) this.damage(t, Math.round(4 + u.lvl * 0.6), 'fire', u, {});
     if (u.s.extra && t.alive) this.damage(t, u.s.extra[1], u.s.extra[0], u, {});
     for (const [sid, ch, turns, val] of onHitsOf(u.s)) if (t.alive) this.applyStatus(u, t, sid, ch, turns, val, WEAPON_BLOW);
+    if (u.s.brew) this.brewSplash(u);
+  }
+  // An Alchemist's held brew (character.js brewWeapon, data/items.js BREWS): what the flask does for the thrower's
+  // side when it lands. A healing brew's spray reaches the most hurt living ally within 3 cells of the thrower (never
+  // the undead, whom it would burn); an antidote's lifts poison, festering or bleeding off one ally there; a mana or
+  // stamina brew's fumes give the thrower a little back.
+  brewSplash(u) {
+    const B = u.s.brew, near = (v) => v.alive && !v.stowed && v.side === u.side && cheb(u.x, u.z, v.x, v.z) <= 3;
+    if (B.mend) {
+      const t = this.units.filter((v) => near(v) && v.hp < v.maxHp && !v.tags.includes('undead')).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+      if (t) this.heal(t, Math.round(B.mend * (u.traits.has('brew') ? 1.5 : 1)), u); // Field Alchemy gets more out of it, as out of any potion
+    }
+    if (B.cleanse) {
+      const BAD = ['poison', 'fester', 'bleed'], t = this.units.find((v) => near(v) && v.statuses.some((x) => BAD.includes(x.id)));
+      if (t) { t.statuses = t.statuses.filter((x) => !BAD.includes(x.id)); this.emit({ type: 'text', text: `The spray of ${u.name}'s antidote washes ${t === u ? 'their own' : t.name + '\'s'} wounds clean.` }); }
+    }
+    if (B.mana && u.mp < u.maxMp) u.mp = Math.min(u.maxMp, u.mp + B.mana);
+    if (B.vigor && u.sp < u.maxSp) u.sp = Math.min(u.maxSp, u.sp + B.vigor);
   }
   offhandBlow(u, t) {
     const o = u.s.offhand, s0 = u.s;

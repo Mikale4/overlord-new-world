@@ -16,6 +16,8 @@ const rgb = (r, g, b) => { const f = (v) => Math.max(0, Math.min(255, Math.round
 const shade = (c, k) => { const [r, g, b] = ch(c); return rgb(r * k, g * k, b * k); };
 const tint = (c, k) => { const [r, g, b] = ch(c); return rgb(r + (255 - r) * k, g + (255 - g) * k, b + (255 - b) * k); };
 const mix = (a, b, t) => { const A = ch(a), B = ch(b); return rgb(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); };
+// the colour of an Alchemist's brew in its flask, and of its burst (data/items.js BREWS col)
+export const BREW_COL = { smoke: 0x8a8a92, flame: 0xe8601a, dark: 0x4a1a62, green: 0x5ac04a, blue: 0x3a7ae0, mana: 0x9a5ae0, stamina: 0xd8b040 };
 const noise = (c, x, y, z, k = 0.16) => (H(x, y, z) < k ? shade(c, 0.92) : c);
 
 const WOOD = 0x7a5032, WOOD_D = 0x553620, WOOD_L = 0xa8743e, LEATHER = 0x6a4228, LEATHER_D = 0x4a2e1c, BRASS = 0xc8a24a;
@@ -1002,6 +1004,17 @@ function weaponGrid(type, metal) {
       const a = Math.abs(y), b = Math.abs(z), hi = Math.max(a, b), lo = Math.min(a, b);
       if (hi <= 6 && lo <= Math.max(0, 2 - (hi >> 1))) g.set(0, y, z + 7, a + b === 0 ? 0x101014 : hi >= 5 ? ml : lo === 0 && hi > 1 ? md : m);
     } break;
+    // an Alchemist's brew (data/items.js BREWS): a round glass flask of it with a neck and a cork, held at the base
+    case 'flask': {
+      // the brew shows through the glass: darker at the bottom, a bright line where it meets the air, a glint on one side
+      const c = BREW_COL[metal] || BREW_COL.blue, glass = 0xdce8f0;
+      for (let y = -3; y <= 3; y++) for (let z = 0; z <= 6; z++) for (let x = -3; x <= 3; x++) {
+        const r = Math.hypot(x, y, (z - 3) * 1.1);
+        if (r > 3.3) continue;
+        g.set(x, y, z, z >= 5 ? glass : z === 4 ? shade(c, 1.45) : r > 2.6 && x - y > 2 ? shade(c, 1.7) : z <= 1 ? shade(c, 0.75) : c);
+      }
+      g.box(0, 0, 7, 0, 0, 8, glass).set(0, 0, 9, 0x8a6a40).set(1, 0, 9, 0x8a6a40).set(0, 1, 9, 0x8a6a40); break;
+    }
     case 'kunai': for (let a = 0; a < 12; a++) { const t = (a / 12) * Math.PI * 2; g.set(0, Math.round(Math.sin(t) * 2), -7 + Math.round(Math.cos(t) * 2), md); }
       wrap(-4, 0); blade(1, 14, 2, 7); break;
     // a Beast Tamer's whip: a short grip and the lash hanging from it in a slack curve (metal: steel a chain, flame a

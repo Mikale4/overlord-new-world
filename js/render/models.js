@@ -1,7 +1,8 @@
 // Voxel character and monster models built from small voxel grids, with simple procedural animation.
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
-import { buildFolk, rigFolk, FOLK_S, raceHair } from './folk.js';
+import { buildFolk, rigFolk, FOLK_S, raceHair, BREW_COL } from './folk.js';
+export { BREW_COL };
 import { buildBeast, buildBeastRace } from './beasts.js';
 import { buildHorror } from './horror.js';
 
@@ -282,6 +283,8 @@ function weaponGrid(type, metal) {
     case 'club': g.box(0, 0, -2, 0, 0, 6, wood).box(-1, -1, 7, 1, 1, 13, shade(wood, 1.2)); break;
     case 'dagger': g.box(0, 0, -1, 0, 0, 1, grip).box(-1, 0, 2, 1, 0, 2, 0x5a5a5a).box(0, 0, 3, 0, 0, 7, m); break;
     case 'shuriken': g.box(0, -2, 2, 0, 2, 2, m).box(0, 0, 0, 0, 0, 4, m).box(0, -1, 1, 0, 1, 3, shade(m, 0.85)).set(0, 0, 2, 0x16161a); break;
+    // an Alchemist's brew (data/items.js BREWS): a stoppered flask of it, its colour the brew's
+    case 'flask': { const c = BREW_COL[metal] || BREW_COL.blue; g.box(-1, -1, 0, 1, 1, 2, c).set(0, 1, 1, shade(c, 1.35)).set(0, 0, 3, 0xd8e4ec).set(0, 0, 4, 0x8a6a40); break; }
     case 'kunai': g.set(0, 0, -3, 0x3a3a3a).box(0, 0, -2, 0, 0, 0, grip).box(0, -1, 2, 0, 1, 4, m).box(0, 0, 1, 0, 0, 6, m); break;
     case 'whip': {
       g.box(0, 0, -2, 0, 0, 1, grip);
@@ -352,7 +355,7 @@ function folkHumanoid(sp) {
     legLen: d.r.Hp * FOLK_S / S, scale: sc, kind: 'humanoid', mirror: true, lieY: (d.r.dC + 1.5) * FOLK_S * sc,
     rest: REST_TILT[sp.weapon] || 0, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger' || (!!sp.offWeapon && built.twin), cradle: !!d.cradle,
   };
-  root.userData.weapon = sp.weapon || 'none';
+  root.userData.weapon = sp.weapon || 'none'; root.userData.metal = sp.metal;
   root.userData.shield = !!sp.shield;
   root.userData.mat = mat;
   if (worn) root.userData.mats = [mat, worn];
@@ -454,7 +457,7 @@ export function classicHumanoid(sp) {
   }
   root.userData.rig = { body, hips, torso, head, armL, armR, legL, legR, lHand, rHand, legLen, scale, kind: 'humanoid' };
   if (sp.bigArm) armR.scale.setScalar(sp.bigArm);
-  root.userData.weapon = sp.weapon || 'none';
+  root.userData.weapon = sp.weapon || 'none'; root.userData.metal = sp.metal;
   root.userData.shield = !!sp.shield;
   root.userData.mat = mat;
   root.userData.height = (legLen + torsoH + 7) * S * scale;
@@ -880,6 +883,7 @@ function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest) {
   else if (wpn === 'wand' && (type === 'cast' || type === 'channel' || type === 'raise')) wr = -totR;
   else if (wpn === 'dagger' && type === 'thrust') wr = -totR;
   else if ((wpn === 'shuriken' || wpn === 'kunai') && !calm) wr = -totR; // ready to throw, point at the foe
+  else if (wpn === 'flask') wr = -totR - Math.PI / 2; // an Alchemist's brew is held upright, cork to the sky
   if (carry) wr = -2.36 - totR;
   if (R.twin) wl = carry ? -2.36 - totL : wr;
   const k = act ? 1 : Math.min(1, dt * 10);
@@ -966,7 +970,7 @@ export function attackAnim(model) {
   if (w === 'spear' || w === 'banner' || w === 'dagger' || w === 'twin_dagger' || w === 'rapier') return 'thrust';
   if (w === 'club' || w === 'mace' || w === 'holy' || w === 'hammer' || w === 'greataxe' || w === 'flamberge' || w === 'axe' || w === 'halberd') return 'smash';
   if (w === 'bow') return 'draw';
-  if (w === 'gun' || w === 'pistol' || w === 'shuriken' || w === 'kunai') return 'shoot'; // a thrown blade leaves the hand
+  if (w === 'gun' || w === 'pistol' || w === 'shuriken' || w === 'kunai' || w === 'flask') return 'shoot'; // a thrown blade leaves the hand
   return 'slash'; // a sword's cut, and a whip's lash
 }
 export function flash(model) { model.userData.flash = 0.25; }

@@ -56,7 +56,8 @@ export function lookForChar(c) {
   const w = it('main'), body = it('body'), head = it('head'), off = it('off');
   return {
     ...randomLook(c.id, c.race, {}), ...c.look, race: c.race, sex: c.sex,
-    weapon: w?.vis?.weapon || 'none', metal: w?.vis?.metal || 'iron',
+    // an Alchemist's brew in the weapon hand (data/items.js BREWS) is drawn as a flask of its colour
+    weapon: w?.brew && w.type !== 'weapon' ? 'flask' : w?.vis?.weapon || 'none', metal: w?.brew && w.type !== 'weapon' ? w.brew.col : w?.vis?.metal || 'iron',
     // a robe, gi or silk takes the wearer's dye (a tailor's fitting, rpg/tailor.js); armour keeps its own colour
     armor: body?.vis?.armor || (c.look.armor || 'cloth'), armorCol: body?.vis?.armorCol ?? (body?.wc === 'cloth' && c.look.dye != null ? c.look.dye : c.look.armorCol),
     helm: head?.vis?.helm || 'none', shield: off && off.type !== 'weapon' ? (off.vis?.shield || true) : false,

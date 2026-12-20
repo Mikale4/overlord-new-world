@@ -3,7 +3,7 @@
 // lunge in and land with an impact freeze, sparks and camera shake, spells gather and fly, the camera
 // frames whoever is acting, and the controls answer immediately (hover previews, click-to-engage, hotkeys).
 import { THREE } from '../render/renderer.js';
-import { humanoid, animate, playAction, attackAnim, flash, setGlow, setFaded, disposeModel, presetModel } from '../render/models.js';
+import { humanoid, animate, playAction, attackAnim, flash, setGlow, setFaded, disposeModel, presetModel, BREW_COL } from '../render/models.js';
 import { VFX, ELEM } from '../render/vfx.js';
 import { ABILITIES, abilityFacts } from '../data/abilities.js';
 import { CHARGE } from '../data/spiritualist.js';
@@ -995,6 +995,12 @@ export class BattleView {
     // a Bard's instrument too unwieldy to swing (a lyre, a harp, a war drum: data/gear.js) sends its note instead
     // a Ninja's shuriken or kunai (data/items.js thrown) leaves the hand
     if (w === 'shuriken' || w === 'kunai') { this.sfx('swing', {}, m); return this.vfx.thrown(from, to, { kind: w }); }
+    // an Alchemist's brew (data/items.js BREWS): the flask arcs over and shatters in a burst of its colour
+    if (w === 'flask') {
+      const col = BREW_COL[m.userData.metal] || BREW_COL.blue;
+      this.sfx('swing', {}, m);
+      return this.vfx.orb(from, to, col, { size: 0.28, arc: 1.4 }).then(() => { this.sfx('shatter', {}, to); this.vfx.burst(to, 14, { col: [col, 0xffffff], speed: 2.5, g: 6, life: 0.5, size: 0.08, glow: false, floor: to.y - 1.1 }); });
+    }
     if (w === 'lyre' || w === 'harp' || w === 'wardrum') { this.sfx('cast', {}, m); this.vfx.ring(from.clone().setY(from.y - 0.6), 0.2, 1.1, 0xe0c8ff, 0.4, { a: 0.5 }); return this.vfx.orb(from, to, 0xd8c0ff, { size: 0.45, arc: 0.2 }); }
     this.sfx('bow', {}, m); this.sfx('arrow', {}, tm || m);
     return this.vfx.arrow(from, to);

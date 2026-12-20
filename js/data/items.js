@@ -222,6 +222,30 @@ add('great_tree_leaf', { name: 'Leaf of the Great Tree', type: 'consumable', sta
 add('roast_meat', { name: 'Roast Meat', type: 'consumable', stack: true, value: 8, weight: 0, use: { heal: 20, sp: 10, field: true, food: true } });
 add('herb_stew', { name: 'Herb Stew', type: 'consumable', stack: true, value: 15, weight: 0, use: { heal: 30, mp: 8, field: true, food: true } });
 add('ale', { name: 'Ale', type: 'consumable', stack: true, value: 3, weight: 0, use: { sp: 5, field: true, food: true } });
+
+// An Alchemist's brews (this game's own): an Alchemist can hold one of these flasks in the weapon hand and fight
+// with it. Each blow is a flask of it thrown (range 4, aimed and powered by Intelligence); the one in hand is the
+// sample they brew from, so none is used up. dmg: the splash's dice before the Alchemist's levels add to them
+// (character.js brewWeapon); col: the colour of the flask and its burst. What else each does when it hits:
+// onHits, statuses on the foe hit (as a weapon's); mend [base, per Alchemist level], heal the most hurt living ally
+// within 3 cells of the thrower; mana / vigor [base, per level], back to the thrower's MP / SP; cleanse, lift
+// poison, festering or bleeding off one ally within 3. Holy Water is not one: it harms only the undead, demons and
+// fallen angels, and is kept for throwing as it is.
+export const BREWS = {
+  smoke_pellet: { dmg: [1, 3], dtype: 'blunt', col: 'smoke', onHits: [['blind', 0.35, 2]], text: 'Bursts in a choking cloud that can blind the foe it hits' },
+  alchemist_fire: { dmg: [4, 9], dtype: 'fire', col: 'flame', onHits: [['burn', 0.4, 2, 4]], text: 'Bursts into flame and can set the foe alight' },
+  unholy_water: { dmg: [3, 7], dtype: 'negative', col: 'dark', text: 'Withers the living with negative energy' },
+  dark_salve: { dmg: [2, 6], dtype: 'negative', col: 'dark', onHits: [['fester', 0.3, 2]], text: 'Grave-dust that sickens the living and can leave a festering wound' },
+  antidote: { dmg: [1, 4], dtype: 'acid', col: 'green', cleanse: true, text: 'Its spray lifts poison, festering or bleeding off one ally near you' },
+  potion_minor: { dmg: [1, 3], dtype: 'blunt', col: 'blue', mend: [5, 1], text: 'Its spray heals the most hurt ally near you' },
+  potion_healing: { dmg: [1, 3], dtype: 'blunt', col: 'blue', mend: [9, 1.5], text: 'Its spray heals the most hurt ally near you' },
+  potion_greater: { dmg: [1, 4], dtype: 'blunt', col: 'blue', mend: [14, 2], text: 'Its spray heals the most hurt ally near you' },
+  mana_potion: { dmg: [1, 3], dtype: 'arcane', col: 'mana', mana: [2, 0.5], text: 'The fumes give you back a little mana' },
+  stamina_draught: { dmg: [1, 3], dtype: 'blunt', col: 'stamina', vigor: [2, 0.4], text: 'The fumes give you back a little stamina' },
+};
+for (const [id, b] of Object.entries(BREWS)) if (STORE[id]) STORE[id].brew = b;
+// What a brew is as a weapon (character.js brewWeapon fills in its dice and damage type)
+export const BREW_W = { name: 'Brew', vis: 'flask', range: 4, cls: 'simple', ranged: true, brew: true, crit: 5, critMult: 1.5, weight: 0 };
 add('scroll_magic_arrow', { name: 'Scroll: Magic Arrow', type: 'scroll', stack: true, value: 150, weight: 0, use: { cast: 'magic_arrow', battle: true } });
 add('scroll_fireball', { name: 'Scroll: Fireball', type: 'scroll', stack: true, value: 900, weight: 0, use: { cast: 'fireball', battle: true }, rarity: 'fine' });
 add('scroll_healing', { name: 'Scroll: Light Healing', type: 'scroll', stack: true, value: 140, weight: 0, use: { cast: 'light_healing', battle: true, field: true } });

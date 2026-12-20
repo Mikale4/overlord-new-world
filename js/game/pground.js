@@ -13,10 +13,10 @@
 //   anyone's gear is kept (the bout fights copies), and what was learned in it is (learned).
 // - House teams (pghouse.js) climb the same ladder: forty generated teams and the curated ones (Darkness, Sebas and
 //   Solution, the King's blades, the Swords of Darkness, Foresight, the lizardmen, the Pleiades, Frieren and Rimuru,
-//   the Tomb's four, Jaldabaoth and his Evil Lords, Shalltear and her Brides, Six Arms, the Eight Fingers' leaders, Blue Rose). The game sends their list (/pg/house); each game builds a house
-//   team itself from its id and how many times it has been beaten (each defeat makes it stronger). They challenge
-//   others too: a game that has the ladder open now and then asks for one of their bouts (/pg/chore), fights it
-//   unseen and reports it.
+//   the Tomb's four, Jaldabaoth and his Evil Lords, Shalltear and her Brides, Six Arms, the Eight Fingers' leaders,
+//   Blue Rose). The game sends their list (/pg/house); each game builds a house team itself from its id and how many
+//   times it has been beaten (each defeat makes it stronger). They challenge others too: a game that has the ladder
+//   open now and then asks for one of their bouts (/pg/chore), fights it unseen and reports it.
 // - The trading post. Put up something from your pack at a price; anyone on any world can buy it. What you buy, what
 //   you sold and what you took back waits for you at the post, and is handed over the next time you look in (any of
 //   your saves), so nothing is lost if the connection drops halfway.

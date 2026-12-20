@@ -6,7 +6,7 @@ import { defineCanonGear } from './canon_gear.js';
 import { defineCanonItems } from './canon_items.js';
 import { defineLegends } from './legends.js';
 import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
-import { AFFIXES, FORGE_SLOTS, FORGED_RE, ESSENCE_RE, groupOf, parseCode, forgeId, essenceId, forgedItem, essenceItem } from './affixes.js';
+import { AFFIXES, FORGE_SLOTS, FORGED_RE, ESSENCE_RE, groupOf, parseCode, forgeId, forgeParts, essenceId, forgedItem, essenceItem } from './affixes.js';
 
 // Tempered gear (rpg/smithing.js temperPlan) has its own id, the plain id with '+1' to '+3' on the end. Those are
 // made the first time anything asks for one, so a save that holds a 'longsword_steel+2' finds it waiting. A piece
@@ -19,13 +19,22 @@ const STORE = {};
 export const MAX_TEMPER = 3;
 export const RUNE_TEMPER = 4;
 const TEMPERABLE = new Set(['weapon', 'armor', 'shield', 'head', 'hands', 'feet']);
+// Legendary and World equipment (rarity legend, divine or world): every piece of it can be tempered to +3 and take
+// affixes (4 for a Legendary piece, 5 for a World one), the story's own and the World Items too, the Floor Guardians'
+// own arms among them, and rings, amulets and cloaks as well as arms and armour. Below that, the story's own pieces
+// and World Items stay as they are, and only arms and armour take a temper.
+export const HIGH_RARITY = new Set(['legend', 'divine', 'world']);
+const temperable = (b) => !!b && (TEMPERABLE.has(b.type) || (HIGH_RARITY.has(b.rarity) && (b.type === 'acc' || b.type === 'cloak')));
+const sealed = (b) => !b || ((b.canon || b.worldItem) && !HIGH_RARITY.has(b.rarity));
 export const temperOf = (id) => +(/\+([1-4])$/.exec(id || '')?.[1] || 0);
 export const baseOf = (id) => (id || '').replace(/\+[1-4]$/, '');
-export const canTemper = (id) => TEMPERABLE.has(resolve(baseOf(id))?.type) && !resolve(baseOf(id))?.canon && !resolve(baseOf(id))?.worldItem && temperOf(id) < MAX_TEMPER; // the story's own pieces, and World Items, are as they are
-export const canRune = (id) => TEMPERABLE.has(resolve(baseOf(id))?.type) && !resolve(baseOf(id))?.canon && !resolve(baseOf(id))?.worldItem && temperOf(id) === MAX_TEMPER;
-// A plain piece that affixes can be worked into: equipment that is not the story's own, nor cursed, nor a World Item,
-// nor an instrument (a Bard's, weak to strike with by design: tempering it is all the smith does).
-export const forgeableBase = (p) => !!p && !!groupOf(p) && !p.instrument && !p.canon && !p.worldItem && !p.cursed && !p.forged && !p.temper && !p.essence && (FORGE_SLOTS[p.rarity || 'common'] || 0) > 0;
+// The id a piece was made as, whatever has been tempered or worked into it since ('ring_aog~warded4+2' -> 'ring_aog').
+export const rootOf = (id) => forgeParts(id || '').plain;
+export const canTemper = (id) => { const b = resolve(baseOf(id)); return temperable(b) && !sealed(b) && temperOf(id) < MAX_TEMPER; };
+export const canRune = (id) => { const b = resolve(baseOf(id)); return TEMPERABLE.has(b?.type) && !b.canon && !b.worldItem && temperOf(id) === MAX_TEMPER; };
+// A plain piece that affixes can be worked into: any Legendary or World piece; below that, equipment that is not the
+// story's own, nor cursed, nor a World Item, nor an instrument (a Bard's, weak to strike with by design).
+export const forgeableBase = (p) => !!p && !!groupOf(p) && (HIGH_RARITY.has(p.rarity) || (!p.instrument && !p.canon && !p.worldItem && !p.cursed)) && !p.forged && !p.temper && !p.essence && (FORGE_SLOTS[p.rarity || 'common'] || 0) > 0;
 function tempered(b, n) {
   const base = b.id, rune = n === RUNE_TEMPER;
   const t = { ...b, id: `${base}+${n}`, name: rune ? `Rune-carved ${b.name} +${MAX_TEMPER}` : `${b.name} +${n}`, base, temper: n, value: Math.round(b.value * (1 + 0.5 * n) * (rune ? 1.5 : 1)) };
@@ -42,7 +51,7 @@ function resolve(k) {
   if (typeof k !== 'string') return undefined;
   if (Object.prototype.hasOwnProperty.call(STORE, k)) return STORE[k];
   let m = /^(.+)\+([1-4])$/.exec(k);
-  if (m) { const b = resolve(m[1]); if (b && TEMPERABLE.has(b.type) && !b.temper) return (STORE[k] = tempered(b, +m[2])); return undefined; }
+  if (m) { const b = resolve(m[1]); if (b && temperable(b) && !b.temper) return (STORE[k] = tempered(b, +m[2])); return undefined; }
   m = FORGED_RE.exec(k);
   if (m) {
     const p = Object.prototype.hasOwnProperty.call(STORE, m[1]) ? STORE[m[1]] : null, aff = parseCode(m[2]);

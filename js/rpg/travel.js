@@ -1,7 +1,7 @@
 // Journeys beyond the edges of the map, and what you can do in the cities there.
 // Pure rules on the save state S; the game layer passes time, runs road battles and shows the city screen.
 import { REGIONS } from '../data/regions.js';
-import { ITEMS } from '../data/items.js';
+import { ITEMS, rootOf } from '../data/items.js';
 import { categoryOf } from '../sim/society.js';
 import { regionClosed } from './careers.js';
 
@@ -259,7 +259,7 @@ export function teleportPlaces(S, places, pos, buildings = {}, minDist = 24) {
   const out = [];
   for (const [id, P] of Object.entries(places)) {
     // the Tomb's wards let the guild ring's bearer through (data/canon_gear.js ring_aog)
-    const ring = P.kind === 'tomb' && ['acc1', 'acc2'].some((k) => S.player?.equip?.[k] === 'ring_aog');
+    const ring = P.kind === 'tomb' && ['acc1', 'acc2'].some((k) => rootOf(S.player?.equip?.[k]) === 'ring_aog');
     if (!S.visited?.[id] || (TELEPORT.barred[P.kind] && !ring)) continue;
     out.push({ id, name: P.trueName && S.flags?.['ainz.met'] ? P.trueName : P.name, x: P.x, z: P.z });
   }

@@ -8,7 +8,7 @@
 // orichalcum -> adamantite) and makes it that item: an Iron Longsword becomes a Steel Longsword. Half its weight in new
 // ingots goes in. A smith charges for the labour and can supply ingots you lack from his own stock; at your own anvil
 // you need every ingot and the skill to work the metal.
-import { ITEMS, MATERIALS, MAX_TEMPER, RUNE_TEMPER, temperOf, baseOf, canTemper, canRune } from '../data/items.js';
+import { ITEMS, MATERIALS, MAX_TEMPER, RUNE_TEMPER, HIGH_RARITY, temperOf, baseOf, canTemper, canRune } from '../data/items.js';
 import { forgeParts, forgeId } from '../data/affixes.js';
 
 export const METALS = ['crude', 'iron', 'steel', 'mithril', 'orichalcum', 'adamantite'];
@@ -142,7 +142,9 @@ export function temperPlan(id) {
   const n = temperOf(id) + 1, base = baseOf(id), it = ITEMS[base];
   const metal = TEMPER_METAL[it.tier || 'beginner'];
   const to = `${base}+${n}`;
-  return { from: id, to, metal, ingot: INGOT[metal], need: n, labour: Math.max(20, Math.round(it.value * 0.15 * n)), temper: n, max: MAX_TEMPER };
+  // a Legendary or World piece is worked at what its level is worth, not what it would fetch (most are beyond price)
+  const worth = HIGH_RARITY.has(it.rarity) ? Math.max(30, it.lvl || 1) ** 2 * 120 : it.value;
+  return { from: id, to, metal, ingot: INGOT[metal], need: n, labour: Math.max(20, Math.round(worth * 0.15 * n)), temper: n, max: MAX_TEMPER };
 }
 
 // Runes: a piece already tempered to +3 can take a dwarven rune cut into it (data/items.js canRune), which works as a

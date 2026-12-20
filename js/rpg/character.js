@@ -279,7 +279,7 @@ export function spendCharge(c, id) {
 }
 // Is c wearing this item (by id), or anything with this flag (avarice, worldItem...)?
 export function wears(c, what) {
-  return SLOTS.some((s) => { const id = c?.equip?.[s]; return !!id && (id === what || ITEMS[id]?.[what] === true); });
+  return SLOTS.some((s) => { const id = c?.equip?.[s]; return !!id && (id === what || AF.forgeParts(id).plain === what || ITEMS[id]?.[what] === true); }); // a tempered or combined copy is still the piece
 }
 // White Dragon Bone (data/canon_gear.js): each battle won in it takes a point of Intelligence for good and makes it
 // 2 Defence harder for that wearer, up to +16.

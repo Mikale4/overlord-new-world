@@ -60,7 +60,7 @@ import * as SIO from '../game/saveio.js';
 import { REGIONS } from '../data/regions.js';
 import * as TRE from '../data/treasure.js';
 import { completion } from '../game/completion.js';
-import { TIER_NAMES, baseOf, temperOf } from '../data/items.js';
+import { TIER_NAMES, baseOf, temperOf, rootOf } from '../data/items.js';
 import * as LR from '../rpg/lair.js';
 import * as NEED from '../rpg/needs.js';
 import * as QL from '../render/quality.js';
@@ -1869,7 +1869,7 @@ export class UI {
     if (slot) {
       acts.push(`<button class="btn${it.cursed ? ' danger' : ''}" data-act="unequip">${it.cursed ? 'Take off (it breaks)' : 'Take off'}</button>`);
       // worn powers you use outside battle (data/canon_gear.js)
-      if (id === 'ring_aog' && c === S.player) acts.push(`<button class="btn primary" data-act="ringgo">${this.g.tomb ? 'Use the ring (another floor, or out)' : 'Teleport to the Tomb'}</button>`);
+      if (rootOf(id) === 'ring_aog' && c === S.player) acts.push(`<button class="btn primary" data-act="ringgo">${this.g.tomb ? 'Use the ring (another floor, or out)' : 'Teleport to the Tomb'}</button>`);
       if (it.avarice) acts.push(`<button class="btn primary" data-act="pour" ${c.avarice ? '' : 'disabled'}>Generosity: give ${c.avarice || 0} stored XP</button>`);
     }
     else {

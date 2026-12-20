@@ -49,10 +49,11 @@ test('every power a Legend or World weapon grants is a real ability, granted by 
   for (const s of RELIC_SITES) assert.ok(ITEMS[s.weapon].grants?.length, s.weapon);
 });
 
-test('a World weapon is not tempered or runed, and is not a contract reward', () => {
+test('a World weapon is tempered to +3 like any Legendary or World piece, but takes no rune', () => {
   for (const s of RELIC_SITES) {
-    assert.equal(canTemper(s.weapon), false, s.weapon);
-    assert.equal(canRune(s.weapon), false, s.weapon);
+    assert.equal(canTemper(s.weapon), true, s.weapon);
+    assert.equal(canTemper(s.weapon + '+3'), false, s.weapon);
+    assert.equal(canRune(s.weapon + '+3'), false, s.weapon);
   }
 });
 

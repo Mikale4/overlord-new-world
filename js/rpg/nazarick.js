@@ -1,6 +1,6 @@
 // The Great Tomb of Nazarick as a power the player can deal with: serve it, trade with it, or work
 // against it. Pure rules on the save state S; the game layer runs the scenes, battles and dialogue.
-import { ITEMS } from '../data/items.js';
+import { ITEMS, rootOf } from '../data/items.js';
 import { TREASURY_GIFTS, weekly, nazBookList } from '../data/treasure.js';
 import { categoryOf } from '../sim/society.js';
 import { NAZ_FOLK, FOLK } from '../data/nazarick_folk.js';
@@ -25,7 +25,7 @@ export const stanceName = (S) => STANCES[naz(S).stance] || 'Unknown to Nazarick'
 export const rankName = (S) => RANKS[naz(S).rank].name;
 export const friendly = (S) => ['servant', 'trader'].includes(naz(S).stance);
 // Wearing the Ring of Ainz Ooal Gown (data/canon_gear.js): the Tomb takes its bearer for one of the guild.
-export const ringBearer = (S) => ['acc1', 'acc2'].some((s) => S.player?.equip?.[s] === 'ring_aog');
+export const ringBearer = (S) => ['acc1', 'acc2'].some((s) => rootOf(S.player?.equip?.[s]) === 'ring_aog'); // tempered or combined, still the Ring
 // The Tomb's enemy, inside it on the ring's say-so (game/tomb.js alarm): the wards let the ring through, and nobody
 // behind them lets its wearer be.
 export const intruder = (S) => ['enemy', 'hunted'].includes(naz(S).stance);

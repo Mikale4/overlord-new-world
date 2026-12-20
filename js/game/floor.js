@@ -17,7 +17,7 @@ import { DEEP_HOUSEHOLDS } from '../data/deep_folk.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as INV from '../rpg/invasion.js';
 import * as CH from '../rpg/character.js';
-import { ITEMS } from '../data/items.js';
+import { ITEMS, rootOf } from '../data/items.js';
 import { fmtCoins } from '../core/math.js';
 import { HOUR, DAY, fmtClock, dayOf } from '../sim/time.js';
 import { ERRANDS, ERRAND_DAYS } from '../data/errands.js';
@@ -424,8 +424,9 @@ export class TombFloor extends Household {
   }
   // Pandora's Actor keeps the Ring while you go among the Avatara, and gives it back when you come out (or leave).
   holdRing() {
-    const g = this.g, S = this.S, slot = ['acc1', 'acc2'].find((k) => S.player.equip[k] === 'ring_aog');
+    const g = this.g, S = this.S, slot = ['acc1', 'acc2'].find((k) => rootOf(S.player.equip[k]) === 'ring_aog');
     if (!slot) return null;
+    NZ.naz(S).ringHeldId = S.player.equip[slot]; // (as tempered and worked, to be given back the same)
     S.player.equip[slot] = null; this.ringHeld = slot; NZ.naz(S).ringWithPandora = slot;
     g.refreshPlayerModel?.();
     return this.v.say('Pandora\'s Actor', 'You draw it off and put it in his glove. He holds it up to the lamps for a moment, as if it were the most beautiful thing he has ever seen, and then tucks it into his breast pocket and pats it. "Quite safe. Go on, then. They will not look at you twice."');
@@ -433,8 +434,9 @@ export class TombFloor extends Household {
   giveRingBack(quiet = true) {
     const g = this.g, S = this.S, slot = this.ringHeld || NZ.naz(S).ringWithPandora;
     if (!slot) return;
-    if (!S.player.equip[slot]) S.player.equip[slot] = 'ring_aog'; else CH.invAdd(S.inv, 'ring_aog', 1);
-    this.ringHeld = null; NZ.naz(S).ringWithPandora = null;
+    const ring = NZ.naz(S).ringHeldId || 'ring_aog';
+    if (!S.player.equip[slot]) S.player.equip[slot] = ring; else CH.invAdd(S.inv, ring, 1);
+    this.ringHeld = null; NZ.naz(S).ringWithPandora = null; NZ.naz(S).ringHeldId = null;
     g.refreshPlayerModel?.();
     if (!quiet) g.ui.toast('Pandora\'s Actor gives you back the Ring at the door, with a bow.', 4000);
   }
@@ -499,9 +501,9 @@ export class TombFloor extends Household {
   // The Ring off your hand, for good (or out of Pandora's Actor's pocket, where it stays).
   forfeitRing() {
     const g = this.g, S = this.S, N = NZ.naz(S);
-    for (const k of ['acc1', 'acc2']) if (S.player.equip[k] === 'ring_aog') S.player.equip[k] = null;
-    while (CH.invRemove(S.inv, 'ring_aog', 1));
-    this.ringHeld = null; N.ringWithPandora = null; N.ringTaken = S.t;
+    for (const k of ['acc1', 'acc2']) if (rootOf(S.player.equip[k]) === 'ring_aog') S.player.equip[k] = null;
+    for (const s of [...S.inv]) if (rootOf(s.id) === 'ring_aog') while (CH.invRemove(S.inv, s.id, 1));
+    this.ringHeld = null; N.ringWithPandora = null; N.ringHeldId = null; N.ringTaken = S.t;
     g.refreshPlayerModel?.();
   }
   // Taken what the Tomb did not give you: its enemy from now on, the Ring taken off your hand, and out of the Tomb by

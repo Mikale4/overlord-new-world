@@ -175,3 +175,34 @@ test('every affix has somewhere to come from: a piece whose own make holds it, o
   assert.ok(!p.why && ITEMS[p.to].affixes.wise === 2, 'Wise II on a trinket from one book');
   assert.ok(FG.infusePlan('dagger_iron', 'book_history', 'clever').why, 'not on a weapon');
 });
+
+test('every Legendary and World piece takes affixes (4 and 5) and a temper to +3, and stays what it is', async () => {
+  const NZ = await import('../js/rpg/nazarick.js');
+  const { canTemper, rootOf } = await import('../js/data/items.js');
+  // a Floor Guardian's own weapon, a story treasure and a World Item: room for 4, 4 and 5
+  assert.equal(FG.forgeable('spuit_lance'), true);
+  assert.equal(FG.slotsOf('spuit_lance'), 4);
+  assert.equal(FG.slotsOf('razor_edge'), 4);
+  assert.equal(FG.forgeable('ginnungagap'), true);
+  assert.equal(FG.slotsOf('ginnungagap'), 5);
+  assert.equal(FG.slotsOf('crown_wisdom'), 4, 'cursed, but Legendary');
+  assert.equal(FG.forgeable('longsword_steel~keen2'), true, 'ordinary gear as before');
+  // a World Item with five affixes worked in and tempered to +3 keeps its power
+  const five = AF.forgeId('ginnungagap', { arcane: 4, sage: 4, keen: 2, true: 2, clever: 2 });
+  assert.equal(Object.keys(AF.forgeParts(five).aff).length, 5);
+  const it = ITEMS[five + '+3'];
+  assert.ok(it && it.worldItem && it.grants.includes('ginnungagap_rift') && it.matk > ITEMS.ginnungagap.matk, 'worked and tempered, it is still Ginnungagap');
+  assert.equal(canTemper(five + '+3'), false, '+3 at most');
+  assert.equal(rootOf(five + '+3'), 'ginnungagap');
+  // a worked Guild Ring is still the Guild Ring
+  const g = makeGame(), S = g.S;
+  S.player.equip.acc1 = 'ring_aog~warded2+1';
+  assert.ok(ITEMS['ring_aog~warded2+1'], 'the ring takes an affix and a temper');
+  assert.equal(NZ.ringBearer(S), true);
+  assert.equal(CH.wears(S.player, 'ring_aog'), true);
+  // never welded or folded away
+  assert.ok(FG.weldPlan('razor_edge', 'frost_pain').why);
+  assert.ok(FG.foldPlan('spuit_lance', [{ id: 'spuit_lance', n: 3 }]).why);
+  // what a piece of the story's own cannot be: distilled into a shard (it is one of a kind)
+  assert.deepEqual(FG.essencesOf('spuit_lance'), []);
+});

@@ -126,6 +126,19 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Every Legendary and World piece of equipment tempers to +3 and takes affixes: 4 Legendary, 5 World** (the
+  owner's rule, verbatim: "All legendary and world item equipments can be upgraded to +3. And they can have
+  affixes." and "Their legendary items have what they have today, which is 4 affixes... World level items can have
+  5 affixes."). data/items.js HIGH_RARITY (legend, divine, world): canTemper and forgeableBase let any of them in,
+  canon, worldItem, cursed and instrument alike, and rings/amulets/cloaks too (temperable(); +1 def a level);
+  below that rarity the old rules stand. canRune is unchanged (no rune on canon or World pieces). FORGE_SLOTS.world
+  = 5. smithing temperPlan prices a HIGH piece's labour by max(30, lvl)^2*120, not its value (World Items are worth
+  1 or 5M). forge.js oneOfAKind (canon, worldItem, cursed, `only`) keeps them out of weld and fold; essencesOf
+  already keeps them from being distilled or fed. **By-id checks now use rootOf(id)** (data/items.js, the plain id
+  under any '~affixes' and '+N'): character wears, nazarick ringBearer, travel's Tomb ring, floor.js Pandora's Actor
+  holding the ring (keeps its worked id in naz.ringHeldId) and forfeitRing, combat sideHolds and spendItemCharge,
+  ui's ring button, live_events carries. Charges stay keyed by the plain id (c.spent[plain]). Tests: forge.test
+  (the new case), gear.test and legends.test updated to the new rule.
 - **Ranked Ladder bouts are fought by you, by hand or on Auto** (the owner's ask, verbatim: "Ranked Ladder should not
   be auto by the way. Players should be able to play manual or auto, like normal battles."). pgui's buttons are
   Fight and Just the result (on Auto). pground fight(play) passes `play: true` to Game.spectateBout, which sets

@@ -542,7 +542,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     your party carry or wear that a smith has tempered to +3: two ingots of the metal it was tempered in, the gold and
     silver for the inlay, and most of a day. A rune works as a fourth temper (+1 damage at the bottom and about 10%
     at the top of a weapon's range, or +1 Defence on armour), and it is the last: nothing goes past it. The story's
-    own pieces take no rune, as they take no temper.
+    own pieces and World Items take no rune, though they take a temper to +3 (see Combining gear).
     - **Canon** (the novels' volume 11, *The Dwarven Crafter*): a dwarf of Feo Jera, son of a master runesmith, who
       calls himself a "rune developer" though his own rune-cutting is below an apprentice's; runecraft is dying out;
       total level 11 (Weapon Smith 4, Armor Smith 3, Item Smith 3, Rune Smith 1)
@@ -1767,8 +1767,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     one at a time), effects on a hit (Venomous for poison, Serrated for bleeding, Searing for burning, Stunning: a
     weapon can carry all four, each rolled on its own), Vampiric, magic (Arcane, Blessed, Sage, Flowing, Commanding),
     body (Guarding, Warded, Nimble, Vital, Mending, Countering, Striding), four wards against an element, and six
-    attributes. A piece has room for 2 affixes (common), 3 (fine, rare) or 4 (legendary, divine); a full piece asks
-    which one to burn away. The story's own gear, cursed pieces and World Items take none.
+    attributes. A piece has room for 2 affixes (common), 3 (fine, rare), 4 (Legendary and divine) or 5 (World); a
+    full piece asks which one to burn away. **Every Legendary and World piece of equipment** takes affixes and a
+    temper to +3 at a smith: the story's own (the Floor Guardians' arms and armour, the Kingdom's treasures, the Guild
+    Ring), World Items and cursed pieces, and rings, amulets and cloaks as well as arms and armour (a ring or cloak tempered gains +1 Defence a level). It stays what it is: the Guild Ring still
+    takes you to the Tomb, Ginnungagap still opens its rift, Longinus still counts its one charge. Its smith's labour
+    is set by its level (most of them are beyond price). Below Legendary, the story's own gear, cursed pieces and
+    instruments take no affixes, as before. One-of-a-kind pieces are never distilled, welded or folded away.
   - **Resonances:** 22 sets of affixes (most of them pairs, two of them three) that ring together into something
     more, and name the piece: Flaming and Cruel make it Volcanic (more fire), Keen and Cruel Executioner's,
     Guarding, Warded and Vital Bulwark, all three elemental wards Prismatic, Vital and Mending Phoenix, and so on.

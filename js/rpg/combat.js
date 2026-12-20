@@ -1,7 +1,7 @@
 // Turn-based tactical squad combat on a height-mapped grid cut from the voxel world.
 // Pure logic: produces event lists that the battle view animates.
 import { ABILITIES, STATUS_NAMES, isSpellAb, FESTER_HEAL } from '../data/abilities.js';
-import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
+import { ITEMS, flaskHurts, flaskDamage, rootOf } from '../data/items.js';
 import { MONSTERS, monsterStats, monsterXP, rollLoot } from '../data/monsters.js';
 import { RACES } from '../data/races.js';
 import { derived, actives, passives, totalLevel, chargesLeft, spendCharge, xpToNext, noHands, heldText } from './character.js';
@@ -867,8 +867,8 @@ export class Battle {
   }
   // Does u's side hold this item: worn by someone on it, or in the party's pack (Ouroboros copies a World Item's power)?
   sideHolds(u, id) {
-    if (this.bag(u)?.some((s) => s.id === id && s.n > 0) && (u.side === 'ally' || u.owner)) return true;
-    return this.units.some((v) => v.alive && v.side === u.side && ((v.ref?.equip && Object.values(v.ref.equip).includes(id)) || v.carries?.includes(id)));
+    if (this.bag(u)?.some((s) => rootOf(s.id) === id && s.n > 0) && (u.side === 'ally' || u.owner)) return true; // (tempered or worked, still the piece)
+    return this.units.some((v) => v.alive && v.side === u.side && ((v.ref?.equip && Object.values(v.ref.equip).some((e) => rootOf(e) === id)) || v.carries?.includes(id)));
   }
   targetCells(u, id, fx = u.x, fz = u.z) {
     const ab = ABILITIES[id];
@@ -1881,7 +1881,7 @@ export class Battle {
     const left = spendCharge(u.ref, id);
     if (left > 0) return;
     if (ITEMS[id]?.grants && !ITEMS[id].keepSpent) {
-      for (const [k, v] of Object.entries(u.ref.equip || {})) if (v === id) u.ref.equip[k] = null;
+      for (const [k, v] of Object.entries(u.ref.equip || {})) if (rootOf(v) === id) u.ref.equip[k] = null;
       this.emit({ type: 'text', text: `${ITEMS[id].name} is spent and gone.` });
     }
   }

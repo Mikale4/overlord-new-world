@@ -4,7 +4,7 @@
 // its beats, in game minutes from the event's time. '@id' as a model is that person of the world as they look
 // (sim/npcs.js). The lines are this game's, written to the story's events; none is quoted from the novels.
 import { PLACES } from '../world/geo.js';
-import { invCount } from '../rpg/character.js';
+import { rootOf } from '../data/items.js';
 import { RANKS } from './society.js';
 import * as DHUNT from '../game/dragonhunt.js';
 import * as FJ from '../game/feojera.js';
@@ -31,7 +31,7 @@ function yours(G, ids) {
   }
   return null;
 }
-const carries = (G, id) => invCount(G.S.inv || [], id) > 0 || (G.partyChars?.() || [G.S.player]).some((c) => Object.values(c?.equip || {}).includes(id));
+const carries = (G, id) => (G.S.inv || []).some((s) => s.n > 0 && rootOf(s.id) === id) || (G.partyChars?.() || [G.S.player]).some((c) => Object.values(c?.equip || {}).some((e) => rootOf(e) === id));
 const met = (G, id) => !!G.S.npcs[id]?.met;
 const rankAt = (G, id) => RANKS.findIndex((r) => r.id === G.S.rank) >= RANKS.findIndex((r) => r.id === id);
 const or = (...r) => r.find(Boolean) || null;

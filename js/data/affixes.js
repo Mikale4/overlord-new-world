@@ -31,8 +31,8 @@ export function groupOf(it) {
   if (it.type === 'acc') return 'trinket';
   return null;
 }
-// Room for affixes, by the rarity of the piece as it was made.
-export const FORGE_SLOTS = { common: 2, fine: 3, rare: 3, legend: 4, divine: 4, world: 0 };
+// Room for affixes, by the rarity of the piece as it was made: a Legendary piece 4, a World piece 5.
+export const FORGE_SLOTS = { common: 2, fine: 3, rare: 3, legend: 4, divine: 4, world: 5 };
 const RARITY = ['common', 'fine', 'rare', 'legend', 'divine', 'world'];
 
 // ---------------------------------------------------------------------------------------------- what each one does

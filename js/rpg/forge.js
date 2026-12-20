@@ -50,8 +50,12 @@ export const CATALYSTS = {
 };
 
 export const plainOf = (id) => forgeParts(id).plain;
-// Can affixes be worked into this piece? (the story's own pieces, cursed ones and World Items cannot)
+// Can affixes be worked into this piece? (any Legendary or World piece; below that, not the story's own pieces, cursed
+// ones or instruments)
 export const forgeable = (id) => !!ITEMS[id] && forgeableBase(ITEMS[plainOf(id)]);
+// One of a kind: the story's own pieces, World Items, cursed pieces and anyone's signature gear are never welded or
+// folded away into a common piece, though affixes can be worked into them.
+const oneOfAKind = (id) => { const p = ITEMS[plainOf(id)]; return !!(p?.canon || p?.worldItem || p?.cursed || p?.only); };
 export const slotsOf = (id) => FORGE_SLOTS[ITEMS[plainOf(id)]?.rarity || 'common'] || 0;
 export const affixesOf = (id) => forgeParts(id).aff;
 export function ownPoints(id) {
@@ -150,7 +154,7 @@ export function labourOf(plan) {
 // Pour k from feeder into host. opts.drop: the affix to burn away when the piece has no room left.
 // Returns { why } when it can't, { full, choices } when it needs a drop, or the plan.
 export function infusePlan(hostId, feederId, k, opts = {}) {
-  if (!forgeable(hostId)) return { why: 'Nothing can be worked into that piece (the story\'s own gear, cursed pieces and World Items are as they are).' };
+  if (!forgeable(hostId)) return { why: 'Nothing can be worked into that piece (below Legendary, the story\'s own gear, cursed pieces and instruments are as they are).' };
   const P = forgeParts(hostId), plain = ITEMS[P.plain], grp = groupOf(plain), A = AFFIXES[k];
   if (!A) return { why: 'No such essence.' };
   if (!affixFits(k, grp, plain.type)) return { why: `${A.name} does not take to ${plain.type === 'weapon' ? 'a weapon' : grp === 'trinket' ? 'a trinket' : A.slots ? 'anything but boots' : 'armour'}.` };
@@ -256,7 +260,7 @@ export function mergeAffixes(list, plainId) {
   return { aff: sum, lost };
 }
 export function weldPlan(aId, bId) {
-  if (!forgeable(aId) || !forgeable(bId)) return { why: 'Only plain or combined gear can be welded: not the story\'s own pieces, cursed ones or World Items.' };
+  if (!forgeable(aId) || !forgeable(bId) || oneOfAKind(aId) || oneOfAKind(bId)) return { why: 'Only plain or combined gear can be welded: not the story\'s own pieces, cursed ones, World Items or anyone\'s signature gear.' };
   const A = forgeParts(aId), B = forgeParts(bId), ka = kindOf(A.plain), kb = kindOf(B.plain);
   const W = WELDS.find(([x, y]) => (x === ka && y === kb) || (x === kb && y === ka));
   if (!W) return { why: `${ITEMS[A.plain].name} and ${ITEMS[B.plain].name} don't weld into anything.` };
@@ -278,7 +282,7 @@ function nextPlain(plainId) {
 // Three of one piece into one of the next metal. inv: the pack; locked: ids not to use. The host is one of them (in
 // the pack); the other two are the plainest copies there.
 export function foldPlan(hostId, inv, locked = {}) {
-  if (!forgeable(hostId)) return { why: 'That can\'t be folded.' };
+  if (!forgeable(hostId) || oneOfAKind(hostId)) return { why: 'That can\'t be folded.' };
   const H = forgeParts(hostId), up = nextPlain(H.plain);
   if (!up) return { why: metalIn(H.plain) ? 'It is already of the best metal there is.' : 'Only metal gear made in a metal (iron, steel and so on) can be folded.' };
   const pool = [];
@@ -298,7 +302,7 @@ export function weldPartners(id, inv) {
   const n = {}, out = [];
   for (const s of inv) n[s.id] = (n[s.id] || 0) + s.n;
   for (const other of Object.keys(n)) {
-    if ((other === id && n[other] < 2) || !forgeable(other)) continue;
+    if ((other === id && n[other] < 2) || !forgeable(other) || oneOfAKind(other)) continue;
     const plan = weldPlan(id, other);
     if (!plan.why) out.push({ id: other, plan });
   }

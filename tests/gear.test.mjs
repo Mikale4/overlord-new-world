@@ -110,7 +110,12 @@ test('tempering: +1 to +3 at a smith, better each time, paid in the tier\'s ingo
   assert.equal(SM.temperPlan('ember_blade').metal, 'steel', 'early gear: steel');
   assert.equal(SM.temperPlan('flamberge').metal, 'mithril', 'mid gear: mithril');
   assert.equal(SM.temperPlan('staff_sage').metal, 'adamantite');
-  assert.equal(SM.temperPlan('guardian_armor'), null, 'the story\'s own pieces are not reforged');
+  assert.equal(SM.temperPlan('guardian_armor')?.to, 'guardian_armor+1', 'a Legendary piece of the story\'s own is tempered like any other');
+  assert.equal(SM.temperPlan('spuit_lance')?.to, 'spuit_lance+1', 'a Floor Guardian\'s own weapon too');
+  assert.equal(SM.temperPlan('ring_aog')?.to, 'ring_aog+1', 'and a Legendary ring');
+  assert.equal(SM.temperPlan('ginnungagap+2')?.to, 'ginnungagap+3', 'and a World Item, to +3');
+  assert.equal(SM.temperPlan('ginnungagap+3'), null);
+  assert.ok(ITEMS['ginnungagap+3'].worldItem && ITEMS['ginnungagap+3'].grants.includes('ginnungagap_rift'), 'it keeps what it is');
   assert.equal(SM.temperPlan('longsword_steel+3'), null, 'three times at most');
   assert.equal(SM.temperPlan('ring_mana'), null, 'rings are not tempered');
   assert.equal(SM.reworkPlan('longsword_steel+1'), null);

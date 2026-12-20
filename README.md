@@ -2322,9 +2322,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Jaldabaoth**: Demiurge as Jaldabaoth, with the Evil Lords Wrath, Envy and Greed at level 80 (the Evil Lords'
       levels, looks and stats are this game's own).
     - **Shalltear Bloodfallen** with three of her Vampire Brides (Shalltear 100, the Brides 40).
-    - **Six Arms**, all six: Zero, Succulent, Peshurian, Malmvist, Edström and Davernoch (levels 26 to 32), the one
-      house team of more than four. Succulent appears as himself, a fencer in dark clothes (this game's own look), not
-      in the maid's dress of the raid night.
+    - **Six Arms**, four of them, as no house team is more than four: Zero, Peshurian, Succulent and Davernoch (levels
+      26 to 32). Which four is this game's choice: their leader, their armoured front line, their illusionist and their
+      caster (Malmvist and Edström sit it out). Succulent appears as himself, a fencer in dark clothes (this game's own
+      look), not in the maid's dress of the raid night.
     - **Blue Rose** without Evileye: Lakyus, Gagaran, Tia and Tina, as they fight beside you (levels 29 to 31), with
       Kilineiram, Fel Iron and Gaze Bane.
 

@@ -19,7 +19,7 @@ test('the list the ladder keeps: every team once, the same every time, ids the s
   for (const r of rows) {
     assert.match(r.id, /^[a-z0-9_]{1,40}$/);
     assert.ok(r.lvl >= 1 && r.lvl <= 100, `${r.id} lv ${r.lvl}`);
-    assert.ok(r.name && r.sum.length >= 2 && r.sum.length <= (r.id === 'six_arms' ? 6 : 4), r.id); // (Sebas and Solution, Frieren and Rimuru: two; the Six Arms, six)
+    assert.ok(r.name && r.sum.length >= 2 && r.sum.length <= 4, r.id); // never more than four (Sebas and Solution, Frieren and Rimuru: two)
   }
   assert.ok(HOUSE_VER >= 2);
   // the made-up teams run from level 5 to level 100
@@ -138,13 +138,14 @@ test('the teams added later: the lizardmen, the Pleiades, Frieren and Rimuru, Ai
   assert.equal(CH.totalLevel(by('Lakyus Alvein Dale Aindra')), 31);
   assert.equal(CH.totalLevel(by('Tia')), 29);
   assert.equal(by('Tia').preset, 'tia');
-  // the Six Arms, all six, each their own unit; Succulent as himself
+  // four of the Six Arms; Succulent as himself
   const SA = houseTeam('six_arms');
-  assert.deepEqual(SA.mons.map((m) => m.mid), ['zero', 'succulent', 'peshurian', 'malmvist', 'edstrom', 'davernoch']);
+  assert.deepEqual(SA.mons.map((m) => m.mid), ['zero', 'peshurian', 'succulent', 'davernoch']);
   const au = houseMonUnits(SA, 'pgb', 'enemy');
-  assert.equal(new Set(au.map((u) => u.uid)).size, 6);
+  assert.equal(new Set(au.map((u) => u.uid)).size, 4);
   assert.equal(au.find((u) => u.mid === 'succulent').model, 'succulent_own');
-  assert.equal(houseRows().find((r) => r.id === 'six_arms').sum.length, 6);
+  // and no house team is ever more than four
+  for (const T of CURATED) assert.ok(T.members.length <= 4, T.id);
 });
 
 test('a house team comes back stronger every time it is beaten: levels, gear, drills', () => {

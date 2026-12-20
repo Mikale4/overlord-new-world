@@ -124,9 +124,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
-- **Six Arms house team** (owner's ask): `six_arms`, all six of the existing monsters (zero, succulent, peshurian,
-  malmvist, edstrom, davernoch), the only house team over four (pghouse test allows 6 for it). Succulent uses the new
-  `succulent_own` preset (a plain fencer; his `succulent` model is the raid night's maid disguise). HOUSE_VER 4.
+- **Six Arms house team** (owner's ask): `six_arms`, four of the existing monsters: zero, peshurian, succulent,
+  davernoch. Owner's rule: no house team is more than four (the owner left which four to me; Malmvist and Edström
+  sit out; pghouse test checks every CURATED team <= 4). Succulent uses the new `succulent_own` preset (a plain
+  fencer; his `succulent` model is the raid night's maid disguise). HOUSE_VER 5.
 - **Shalltear's and Blue Rose's house teams; Icy Burst freezes** (owner's asks). CURATED gains `shalltear` (Shalltear
   + 3 vampire_bride; a member's `key` makes mon ids unique, `hm_<key>`) and `blue_rose` (Lakyus, Gagaran, Tia, Tina
   as `{npc, rec}`: they are not in NAMED_NPCS, so `npcRec` falls back to the member's own record; builds from

@@ -30,7 +30,7 @@ import { RNG, hashStr } from '../core/math.js';
 import { spawnFrieren, FRIEREN_PATH } from '../sim/frieren.js';
 import { spawnRimuru, synthesize } from '../sim/rimuru.js';
 
-export const HOUSE_VER = 3;
+export const HOUSE_VER = 4;
 export const GEN_COUNT = 40;
 export const TEAM_SIZE = 4;
 
@@ -158,6 +158,10 @@ export const CURATED = [
     members: [{ mon: 'jaldabaoth' }, { mon: 'evil_lord_wrath' }, { mon: 'evil_lord_envy' }, { mon: 'evil_lord_greed' }] },
   { id: 'shalltear', name: 'Shalltear Bloodfallen', about: 'Shalltear Bloodfallen, Guardian of the First, Second and Third Floors, with three of her Vampire Brides.',
     members: [{ mon: 'shalltear' }, { mon: 'vampire_bride', key: 'bride_1' }, { mon: 'vampire_bride', key: 'bride_2' }, { mon: 'vampire_bride', key: 'bride_3' }] },
+  // all six of them (the one house team of more than four): Succulent as himself, not in the maid's dress of the night
+  // of the raid (render/models.js succulent_own)
+  { id: 'six_arms', name: 'Six Arms', about: 'The Eight Fingers\' Six Arms, all six: Zero, Succulent, Peshurian, Malmvist, Edström and Davernoch.',
+    members: [{ mon: 'zero' }, { mon: 'succulent', preset: 'succulent_own' }, { mon: 'peshurian' }, { mon: 'malmvist' }, { mon: 'edstrom' }, { mon: 'davernoch' }] },
   // the Blue Rose live at the capital's inn (sim/cityfolk.js), not among the records of sim/npcs.js: rec is theirs as
   // there; how they fight is sim/teamup.js BUILDS
   { id: 'blue_rose', name: 'Blue Rose', about: 'Lakyus Alvein Dale Aindra, Gagaran, Tia and Tina: the Kingdom\'s adamantite team, without Evileye.',

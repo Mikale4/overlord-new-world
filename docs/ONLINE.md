@@ -666,6 +666,9 @@ players' saved parties (played by Auto), rankings, and a trading post.
   - **Jaldabaoth:** Demiurge as Jaldabaoth, with the Evil Lords Wrath, Envy and Greed (level 80; their levels, looks
     and stats are this game's own).
   - **Shalltear Bloodfallen:** Shalltear with three of her Vampire Brides.
+  - **Six Arms:** Zero, Succulent, Peshurian, Malmvist, Edström and Davernoch: all six, so six against your four (the
+    one house team of more than four). Succulent is drawn as himself (`succulent_own`), not in the raid night's
+    disguise.
   - **Blue Rose:** Lakyus, Gagaran, Tia and Tina, without Evileye (their builds as in `sim/teamup.js`; their records
     are in the team, since they live at the capital's inn in `sim/cityfolk.js`).
   - A member who is with you in your world (recruited, or Frieren or Rimuru travelling with you) is left out of their

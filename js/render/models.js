@@ -1012,6 +1012,9 @@ export const PRESETS = {
   // The Six Arms night (sim/live_events.js six_arms). Kinds of fighter from the books; their looks here are this game's.
   zero: { race: 'human', sex: 'm', hairStyle: 0, hair: 0x1a1612, armor: 'cloth', shirt: 0x2a2420, pants: 0x2a2420, weapon: 'fist', build: 'stocky', skin: 0xb07850, scale: 1.08 },
   succulent: { race: 'human', sex: 'm', armor: 'priest', armorCol: 0x14141a, apron: 0xe8e4da, helm: 'maid', weapon: 'sword', metal: 'steel', hair: 0x6a4a2a, hairStyle: 1, skin: 0xe8c0a0 },
+  // Succulent as himself (the Ranked Ladder's Six Arms, game/pghouse.js): a fencer in dark fine clothes; this game's own
+  // look, not his design in the story
+  succulent_own: { race: 'human', sex: 'm', armor: 'fine', armorCol: 0x1e1a24, weapon: 'sword', metal: 'steel', hair: 0x6a4a2a, hairStyle: 1, skin: 0xe8c0a0, build: 'slim' },
   peshurian: { race: 'human', sex: 'm', armor: 'darkplate', armorCol: 0x2a2830, helm: 'greathelm', weapon: 'sword', metal: 'steel' },
   malmvist: { race: 'human', sex: 'm', armor: 'fine', armorCol: 0x3a2a4a, weapon: 'sword', metal: 'steel', hair: 0x2a2018, hairStyle: 1, build: 'slim' },
   edstrom: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x6a2a3a, weapon: 'twin', metal: 'steel', hair: 0x1a1410, hairStyle: 3 },

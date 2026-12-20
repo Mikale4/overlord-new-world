@@ -5292,8 +5292,9 @@ now the default for new settings; a saved Still stays Still until you change it.
 **Weapon graphics** (the owner's ask: Legend and World weapons need models of their own on the character who
 holds them, and affinities show as particles that don't cover the weapon; every look here is this game's own).
 
-- **Own models.** Every Legend, Divine and World weapon (24 now) is built as its own voxel model and drawn in
-  the hand of whoever holds it: you, companions and the people you made. Crocdabal, Staff of the Wandering
+- **Own models.** Every Legend, Divine and World weapon (120 now: the 24 below and the 96 under **Legends and
+  World weapons**) is built as its own voxel model and drawn in the hand of whoever holds it: you, companions
+  and the people you made. Knuckles and wraps of Legend or World grade are drawn on both fists. Crocdabal, Staff of the Wandering
   Sage, Swansong Lute (black, a white feather pattern on its back, a swan's neck below the fist), Star-strung
   Harp, Razor Edge, Frost Pain, Demon Sword Kilineiram, Sfeiz, Hyumilis, Fel Iron, Dark Warrior's Greatsword,
   God Slaying Emperor Blade, Takemikazuchi MK 8, Amaterasu & Tsukuyomi, Susanoo, Houyi's Bow, Ginnungagap,
@@ -5313,6 +5314,35 @@ holds them, and affinities show as particles that don't cover the weapon; every 
 
 **Settings → Weapon graphics**: Models (Own, or Plain for the ordinary model of the weapon's kind), Effects
 (Everything, Legend and up, Off), Amount, Distance and How many weapons. On a slow phone use Light or Off.
+
+**Legends and World weapons** (the owner's ask: three Legends and one World weapon for every weapon kind, every
+World weapon behind a strong level-90 boss). All 96 are this game's own: names, looks and powers. Code:
+`js/data/legends.js` (records, powers, guardians, sites), `js/render/legend_models.js` (models).
+
+- **24 kinds, 4 each:** dagger, shortsword, longsword, greatsword, hand axe, battleaxe, greataxe, mace, club,
+  spear, halberd, shortbow, longbow, staff, wand, wraps, knuckles, katana, musket, pistol, shuriken, kunai, whip
+  and instrument. Each kind has a tier A Legend (level 32 to 35), a tier B (46 to 49), a tier C (58 to 61) and a
+  World weapon (level 85). Each one hits harder than the tier below it.
+- **Where the Legends come from.**
+  - Tier A: shops, once your guild rank is Orichalcum or Adamantite (the smith, the temple, the armourer, the
+    magic shop, the fence, and the Golden Pavilion inn in E-Rantel for the flute).
+  - Tier B: a 6% drop from one named kind of monster per weapon kind. For example, Vampire Brides drop the
+    dagger, halberd and whip; Frost Dragons the shortsword, hand axe and spear; Eight Edge Assassins the wraps,
+    katana and shuriken.
+  - Tier C: a 2% drop from those same monsters, and always from the guardian of that kind's World weapon.
+- **The World weapons.** Each lies in a sealed reliquary at a ring of standing stones out in the wilds (24 sites,
+  each in a clearing). An escort waits there, and the guardian stands with two more. Every one of them is level
+  90. The group does not attack until you challenge it, and once it is beaten it does not come back. The seal
+  breaks when the guardian dies: the stones fall, the Journal says so, and the World weapon is in the chest. A
+  World weapon cannot be tempered or runed, is never lost to a forced lock, and is never a contract reward.
+- **Each World weapon's power.** Each grants a skill while it is equipped. For example:
+  - The Last Thread (dagger): 260% damage, and anything but a boss left under 35% HP dies.
+  - Skyrender (longsword): a line of 8 cells, allies included, ignoring half defence.
+  - Farstar (longbow): a star falls on a foe up to 12 cells away and the ground burns with holy light.
+  - Choir of the World (instrument): heals, more damage and regeneration for every ally within 5 cells.
+  - Leash of Dominion (whip): a chance to Charm a foe into fighting for you.
+
+  The skill's own text in the game gives its full numbers.
 Suppression also changes pre-fight estimates and reduces how far ordinary wild
 packs detect you in solo play. Mana Detection and Unclouded Sight last one hour.
 Casting tier 6 or higher in combat drops suppression. Real combat stats are unchanged.

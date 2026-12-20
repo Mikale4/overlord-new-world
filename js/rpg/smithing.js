@@ -42,7 +42,8 @@ export function metalOf(id) {
   if (!it) return null;
   if (SPECIAL[plain]) return { metal: SPECIAL[plain][0], units: SPECIAL[plain][1] };
   if (!it.mat || !MATERIALS[it.mat] || !plain.endsWith('_' + it.mat)) return null;
-  const units = it.type === 'weapon' ? it.weapon.weight : it.weight;
+  // (a shuriken weighs next to nothing in the pack, but it is still steel: one unit)
+  const units = it.type === 'weapon' ? it.weapon.weight || 1 : it.weight;
   if (!units) return null;
   return { metal: it.mat, units };
 }

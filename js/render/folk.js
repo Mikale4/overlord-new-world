@@ -1276,7 +1276,9 @@ export function buildFolk(sp, R) {
   const weapon = sp.weapon && sp.weapon !== 'none' && sp.weapon !== 'fist' ? (SIGNATURE[sp.sig] ? sigGeo(sp.sig) : cachedGeo('w:' + sp.weapon + ':' + sp.metal, () => VX.meshGrid(weaponGrid(sp.weapon === 'twin' ? 'greatsword' : sp.weapon === 'twin_dagger' ? 'dagger' : sp.weapon, sp.metal || 'iron'), S, {}))) : null;
   const shieldKind = sp.shield === 'tower' ? 'tower' : sp.shield ? ((ARMOR_ALIAS[sp.armor] || sp.armor) === 'plate' ? 'heater' : 'round') : null;
   const shield = shieldKind ? cachedGeo('s:' + shieldKind + ':' + (sp.cape ?? 0x2a4a8a), () => VX.meshGrid(shieldGrid(shieldKind, sp.cape ?? 0x2a4a8a), S, {})) : null;
-  const knuckles = sp.weapon === 'fist' ? cachedGeo('k:' + (sp.metal || 'iron'), () => VX.meshGrid(knuckleGrid(sp.metal || 'iron'), S, {})) : null;
+  // knuckles (or wraps) on both fists; a Legend or World pair has a model of its own
+  const fistSig = (sp.weapon === 'fist' || sp.weapon === 'none') && SIGNATURE[sp.sig];
+  const knuckles = fistSig ? sigGeo(sp.sig) : sp.weapon === 'fist' ? cachedGeo('k:' + (sp.metal || 'iron'), () => VX.meshGrid(knuckleGrid(sp.metal || 'iron'), S, {})) : null;
   // a second weapon of its own in the off hand (Two-Weapon Fighting); a pair (Momon's swords) is the same one twice
   const offGeo = sp.offWeapon ? (SIGNATURE[sp.offSig] ? sigGeo(sp.offSig) : cachedGeo('w:' + sp.offWeapon + ':' + (sp.offMetal || 'iron'), () => VX.meshGrid(weaponGrid(sp.offWeapon, sp.offMetal || 'iron'), S, {}))) : null;
   return { data, weapon, offGeo, shield, knuckles, scale: D.scale, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger' || !!offGeo, bow: sp.weapon === 'bow' };
@@ -1426,7 +1428,11 @@ export function rigFolk(built, mat, worn = mat) {
     if (built.twin) { const o = meshOf(built.offGeo || built.weapon, worn); o.userData.wfx = 'off'; handL.add(o); }
   }
   if (built.shield) handL.add(meshOf(built.shield, worn));
-  if (built.knuckles) { handR.add(meshOf(built.knuckles, worn)); handL.add(meshOf(built.knuckles, worn)); }
+  if (built.knuckles) { // (tagged for render/weaponfx.js: the fist is the working end)
+    const r = meshOf(built.knuckles, worn), l = meshOf(built.knuckles, worn);
+    r.userData.wfx = 'main'; l.userData.wfx = 'off'; r.userData.fist = l.userData.fist = true;
+    handR.add(r); handL.add(l);
+  }
   return { root, frames, joints, handR, handL, weapon: built.bow ? null : weapon };
 }
 

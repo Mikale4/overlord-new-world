@@ -4,6 +4,7 @@
 import { defineGear, GEAR_MATS } from './gear.js';
 import { defineCanonGear } from './canon_gear.js';
 import { defineCanonItems } from './canon_items.js';
+import { defineLegends } from './legends.js';
 import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
 import { AFFIXES, FORGE_SLOTS, FORGED_RE, ESSENCE_RE, groupOf, parseCode, forgeId, essenceId, forgedItem, essenceItem } from './affixes.js';
 
@@ -20,8 +21,8 @@ export const RUNE_TEMPER = 4;
 const TEMPERABLE = new Set(['weapon', 'armor', 'shield', 'head', 'hands', 'feet']);
 export const temperOf = (id) => +(/\+([1-4])$/.exec(id || '')?.[1] || 0);
 export const baseOf = (id) => (id || '').replace(/\+[1-4]$/, '');
-export const canTemper = (id) => TEMPERABLE.has(resolve(baseOf(id))?.type) && !resolve(baseOf(id))?.canon && temperOf(id) < MAX_TEMPER; // the story's own pieces are as they are
-export const canRune = (id) => TEMPERABLE.has(resolve(baseOf(id))?.type) && !resolve(baseOf(id))?.canon && temperOf(id) === MAX_TEMPER;
+export const canTemper = (id) => TEMPERABLE.has(resolve(baseOf(id))?.type) && !resolve(baseOf(id))?.canon && !resolve(baseOf(id))?.worldItem && temperOf(id) < MAX_TEMPER; // the story's own pieces, and World Items, are as they are
+export const canRune = (id) => TEMPERABLE.has(resolve(baseOf(id))?.type) && !resolve(baseOf(id))?.canon && !resolve(baseOf(id))?.worldItem && temperOf(id) === MAX_TEMPER;
 // A plain piece that affixes can be worked into: equipment that is not the story's own, nor cursed, nor a World Item,
 // nor an instrument (a Bard's, weak to strike with by design: tempering it is all the smith does).
 export const forgeableBase = (p) => !!p && !!groupOf(p) && !p.instrument && !p.canon && !p.worldItem && !p.cursed && !p.forged && !p.temper && !p.essence && (FORGE_SLOTS[p.rarity || 'common'] || 0) > 0;
@@ -197,6 +198,7 @@ add('ring_mental', { name: 'Ring of Clear Mind', type: 'acc', slot: 'acc', resis
 defineGear(add, WEAPONS);
 defineCanonGear(add, WEAPONS); // the story's own equipment
 defineCanonItems(add, WEAPONS); // and its other items: World Items, YGGDRASIL tools, the New World's potions
+defineLegends(add, WEAPONS); // this game's own Legends and World weapons, three and one for every weapon type (data/legends.js)
 
 // Consumables. use: {heal, healPct, mp, sp, cure:[], dmg, dtype, aoe, flee, buff, field, battle}
 add('potion_minor', { name: 'Minor Healing Potion', type: 'consumable', stack: true, value: 110, weight: 0, use: { heal: 40, battle: true, field: true }, desc: 'A blue potion brewed in the New World by herbal alchemy.' });

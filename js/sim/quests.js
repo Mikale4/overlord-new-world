@@ -3,6 +3,7 @@ import { RNG } from '../core/math.js';
 import { RANKS, rankIndex } from './society.js';
 import { ITEMS } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
+import { RELIC_LOCATIONS } from '../data/legends.js';
 import { CONTRACT_TEMPLATES, SEALED, sealedOpen, tierIndex, finished, progressText as contractText } from './contracts.js';
 
 export const DAY = 86400;
@@ -26,6 +27,9 @@ export const LOCATIONS = {
   savior_east: { name: 'The Tally Stones', anchor: 'savior.east', entry: 'savior.eastGate', groups: [[['grave_lich', 2, 90], ['fog_knight', 1, 90]], [['tallykeeper', 1, 90], ['grave_lich', 1, 90], ['chain_wraith', 1, 90]]], boss: 'tallykeeper', respawn: 0, flagNeed: 'savior.found', hostile: false },
   savior_warden: { name: 'The Bone-Chained Coffer', anchor: 'savior.warden', groups: [[['chain_warden', 1, 90], ['chain_wraith', 2, 90], ['fog_knight', 1, 90]]], boss: 'chain_warden', respawn: 0, flagNeed: 'savior.chains', hostile: false },
 };
+// The reliquaries of this game's own World weapons (data/legends.js RELIC_SITES): a level-90 guardian and its
+// level-90 escorts at each, holding their ground until challenged, gone for good once beaten.
+Object.assign(LOCATIONS, RELIC_LOCATIONS);
 
 export const BOARD_TEMPLATES = [
   { k: 'goblin_bounty', rank: 'copper', w: 4, make: (r) => { const n = r.int(4, 9); return { kind: 'bring', title: `Goblin bounty (${n} ears)`, desc: `Goblins have been raiding the edge of the Great Forest. The guild pays a bounty for each goblin ear brought in.`, target: { item: 'goblin_ear', n }, reward: { coin: 20 * n + 40, pts: 4 + Math.floor(n / 2) } }; } },

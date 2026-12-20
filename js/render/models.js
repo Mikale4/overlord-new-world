@@ -449,6 +449,9 @@ export function classicHumanoid(sp) {
     lHand.add(wmesh(one, sp.metal, sp.sig, 'off'));
   } else if (sp.weapon === 'bow') {
     lHand.add(wmesh('bow', sp.metal, sp.sig, 'main'));
+  } else if ((sp.weapon === 'fist' || sp.weapon === 'none') && SIGNATURE[sp.sig]) { // a Legend or World pair of knuckles or wraps, on both fists
+    const r = wmesh('fist', sp.metal, sp.sig, 'main'), l = wmesh('fist', sp.metal, sp.sig, 'off');
+    r.userData.fist = l.userData.fist = true; rHand.add(r); lHand.add(l);
   } else if (sp.weapon && sp.weapon !== 'none') {
     rHand.add(wmesh(sp.weapon, sp.metal, sp.sig, 'main'));
     if (sp.offWeapon) lHand.add(wmesh(sp.offWeapon, sp.offMetal, sp.offSig, 'off'));

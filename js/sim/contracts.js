@@ -351,7 +351,7 @@ for (const [rank, tier, mid, guards, sc, pay, at, about] of BEASTS) {
 // A piece of equipment of a tier (beginner .. end), not one of the story's own or a World Item.
 const GEAR = {};
 for (const [id, it] of Object.entries(ITEMS)) {
-  if (!it.tier || it.canon || it.worldItem || it.savior || it.cursed || it.lore || it.rarity === 'divine') continue;
+  if (!it.tier || it.canon || it.worldItem || it.savior || it.cursed || it.lore || it.relic || it.rarity === 'divine') continue; // relic: this game's own Legends, found where data/legends.js puts them
   if (!['weapon', 'armor', 'shield', 'helm', 'cloak', 'acc'].includes(it.type) && !it.slot) continue;
   (GEAR[it.tier] ||= []).push(id);
 }

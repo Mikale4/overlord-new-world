@@ -6,6 +6,7 @@ import { WORLD, PLACES, heightAt, roadInfo, restY } from './geo.js';
 import { hash2, hash3 } from '../core/math.js';
 import { STOPS as COACH_STOPS } from '../rpg/coach.js';
 import { WORLD_CHESTS } from '../data/treasure.js';
+import { RELIC_SITES, relicSpots } from '../data/legends.js';
 import * as SAV from '../sim/savior.js';
 import { SCAR as TOB_SCAR } from '../sim/tobscar.js';
 
@@ -1307,6 +1308,38 @@ function saviorPlan(out) {
     },
   });
 }
+// The reliquaries of this game's own World weapons (data/legends.js RELIC_SITES): round each sealed chest a paved
+// ring (its four sides left clear, to open it from any of them) and eight standing stones, crowned while the seal
+// holds and broken down once the guardian falls (flag 'relic.<kind>', game.js locationCleared). The ring is open on
+// the side you come from, where the guardian stands (meta.relic[kind]); its escorts come out toward the gate.
+function relicPlan(out) {
+  const yAt = (x, z) => Math.floor(heightAt(x, z)) + 1, at = (q) => ({ x: q.x, y: yAt(q.x, q.z), z: q.z });
+  out.meta.relic = {};
+  for (const s of RELIC_SITES) {
+    const sp = relicSpots(s);
+    out.meta.relic[s.kind] = at(sp.anchor);
+    out.meta.relic[s.kind + 'Gate'] = at(sp.gate);
+    const flag = 'relic.' + s.kind, stone = B[s.stone], cap = B[s.cap], y0 = yAt(s.x, s.z);
+    const face = Math.atan2(512 - s.z, 512 - s.x), posts = [];
+    for (let i = 0; i < 8; i++) { const a = face + Math.PI / 8 + (i * Math.PI) / 4; posts.push([Math.round(s.x + Math.cos(a) * 6), Math.round(s.z + Math.sin(a) * 6)]); }
+    out.push({
+      id: 'relic_' + s.kind, bbox: [s.x - 7, y0 - 9, s.z - 7, s.x + 7, y0 + 11, s.z + 7],
+      paint(p, flags) {
+        const done = !!flags[flag];
+        for (let x = s.x - 3; x <= s.x + 3; x++) for (let z = s.z - 3; z <= s.z + 3; z++) {
+          const d = Math.hypot(x - s.x, z - s.z);
+          if (d >= 1.9 && d <= 3.2) p.set(x, yAt(x, z) - 1, z, stone);
+        }
+        posts.forEach(([px, pz], i) => {
+          const y = yAt(px, pz), h = done ? 1 + (hash2(px, pz) < 0.5 ? 1 : 0) : 3 + (i % 2);
+          for (let k = 0; k < h; k++) p.set(px, y + k, pz, stone);
+          if (!done) p.set(px, y + h, pz, cap);
+          else p.set(px + (i % 2 ? 1 : 0), yAt(px + (i % 2 ? 1 : 0), pz + (i % 2 ? 0 : 1)), pz + (i % 2 ? 0 : 1), stone); // a fallen block beside it
+        });
+      },
+    });
+  }
+}
 function signsPlan(out) {
   const signs = [
     { x: 476, z: 478, text: 'Carne Village. E-Rantel lies along the road to the south-east.' },
@@ -1542,6 +1575,7 @@ export function buildPlan() {
   for (const id of Object.keys(LIZARD_VILLAGES)) lizardVillagePlan(out, id);
   signsPlan(out);
   saviorPlan(out);
+  relicPlan(out);
   treasurePlan(out);
   katzeCampPlan(out);
   tobScarPlan(out);

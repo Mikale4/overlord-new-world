@@ -14,6 +14,7 @@ import { KIN_SKILLS } from './roll_kin.js';
 import { RACIAL_SKILLS } from './roll_racial.js';
 import { SPIRIT_SKILLS, FALLEN_PRAYERS, CHARGE, chargeCost } from './spiritualist.js';
 import { UNIQUE_ABILITIES, UQ_STATUS_NAMES, UQ_STATUS_HELP } from './unique.js';
+import { LEGEND_ABILITIES } from './legends.js';
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
 
@@ -424,6 +425,8 @@ for (const [id, a] of Object.entries({ ...CANON_SPELLS, ...CANON_MARTIAL })) if 
 for (const [id, a] of Object.entries({ ...ROLL_SKILLS, ...KIN_SKILLS, ...RACIAL_SKILLS })) if (!ABILITIES[id]) ABILITIES[id] = a;
 // every race's Unique race passive (data/unique.js)
 Object.assign(ABILITIES, UNIQUE_ABILITIES);
+// the powers of this game's own World weapons, usable while one is held (data/legends.js)
+Object.assign(ABILITIES, LEGEND_ABILITIES);
 // The Spiritualist's prayers, chants and passives (data/spiritualist.js; this game's own)
 for (const [id, a] of Object.entries(SPIRIT_SKILLS)) ABILITIES[id] = a;
 for (const [id, a] of Object.entries(FALLEN_PRAYERS)) ABILITIES[id] = a; // a Fallen Angel's forms of them

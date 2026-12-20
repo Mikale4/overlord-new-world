@@ -2508,6 +2508,8 @@ export class Game {
     if (lid === 'hideout') { this.setFlag('hideout.cleared', 1); if (S.lair?.id !== 'hideout') { this.rumor('hideout_cleared', 'the mercenary company Death Contract was broken by an adventurer, and Brain Unglaus with it.', 'erantel'); this.factionRep('erantel', 6); } } // taken for a lair instead: claimLair says so
     if (lid === 'goblincamp') this.factionRep('carne', 5);
     if (lid.startsWith('savior_')) this.saviorCleared(lid);
+    // a World weapon's guardian beaten (data/legends.js): its reliquary's seal breaks
+    if (Q.LOCATIONS[lid].relic) { this.setFlag('relic.' + lid.slice(6), 1); this.journal(`The seal on the reliquary at ${Q.LOCATIONS[lid].name} breaks: ${ITEMS[Q.LOCATIONS[lid].relic]?.name || 'the World weapon'} lies there for the taking.`, true); }
     if (lid === 'cemetery') { this.setFlag('zurrernorn.gone', 1); this.rumor('zurrernorn_broken', 'somebody went down into the old mausoleum in the cemetery and killed the cult hiding there. Zurrernorn, the guards say. Dead-raisers.', 'erantel'); this.factionRep('erantel', 8); }
   }
   // ------------------------------------------------------------------ guild contracts (sim/contracts.js)

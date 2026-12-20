@@ -14,6 +14,7 @@
 
 import { dayOf } from '../sim/time.js';
 import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
+import { RELIC_CHESTS, LEGEND_SHOPS, LEGEND_DROPS, LEGEND_DROP_B, LEGEND_DROP_C, legendOf } from './legends.js';
 
 // Each chest: where it stands (x, z on the borderlands map), what it always holds, coin, the lock (0 none, 1
 // simple, 2 fair, 3 good), and an optional seal: { slain: monster id } | { rank: guild rank id } | { day: story day }
@@ -53,6 +54,8 @@ export const WORLD_CHESTS = [
   { id: 'katze_coffer', x: 860, z: 960, label: 'Bone-chained coffer', always: ['world_savior'], coin: [0, 0], lock: 3, seal: { flag: 'savior.free', hint: 'Three chains of bone hold it shut, running out into the fog. Whatever holds their far ends has not let go.' } },
   { id: 'serpent_cairn', x: 300, z: 80, label: 'Serpent-carved casket', always: ['ouroboros'], coin: [0, 0], lock: 3, seal: { slain: 'shalltear', hint: 'A carved serpent eats its own tail around the lid. It opens for no one who has not faced a guardian of the Tomb in the grassland and won.' } },
   { id: 'mandala_shrine', x: 930, z: 520, label: 'Two-faced shrine chest', always: ['two_worlds_mandala'], coin: [0, 0], lock: 3, seal: { rank: 'orichalcum', hint: 'Two painted circles, one inside the other, cover the lid. A note in a priest\'s hand says it opens for an orichalcum plate or better.' } },
+  // this game's own World weapons, one to a weapon type, each in a sealed reliquary behind a level-90 guardian (data/legends.js)
+  ...RELIC_CHESTS,
 ];
 
 // Extra things in the dungeon and camp hoards (game.js CHEST_LOOT): always, and added to the random pool.
@@ -87,6 +90,12 @@ export const BOSS_GEAR = {
   vampire_bride: { loot: [['bloodthirst', 0.1, 1, 1], ['velvet_masque', 0.12, 1, 1]], steal: 'nightveil' },
   eight_edge: { loot: [['nightveil', 0.4, 1, 1], ['nightshade_stiletto', 0.2, 1, 1]], steal: 'quicksilver_ring' },
 };
+// This game's own Legends (data/legends.js): the strongest monsters that come back now and then drop a tier-B Legend,
+// and rarely the same type's tier C (the guardian of that type's World weapon carries the C for certain).
+for (const [mid, kinds] of Object.entries(LEGEND_DROPS)) {
+  const g = (BOSS_GEAR[mid] ||= {});
+  g.loot = [...(g.loot || []), ...kinds.flatMap((k) => [[legendOf(k, 'B'), LEGEND_DROP_B, 1, 1], [legendOf(k, 'C'), LEGEND_DROP_C, 1, 1]])];
+}
 // Gazef Stronoff carries the Kingdom's treasures only from the muster for the Katze Plains (day 150): at Carne the
 // nobles had kept them from him (as in the story, volume 1). Beaten while he has them on, he leaves them to you.
 export const GAZEF_TREASURES = { from: 150, items: ['guardian_armor', 'gauntlets_endurance', 'razor_edge', 'amulet_immortality'] };
@@ -153,6 +162,8 @@ export const SHOP_RANKS = {
   // the Bareares' purple potion once you are known (data/canon_items.js); the red one when Nfirea has finally made it
   alchemy: [['gold', ['potion_purple']], ['adamantite', ['potion_red']]],
 };
+// and the tier-A Legends of this game's own, for the guild's best (data/legends.js LEGEND_SHOPS)
+for (const [shop, rank, ids] of LEGEND_SHOPS) (SHOP_RANKS[shop] ||= []).push([rank, ids]);
 
 // The story's spellbooks, scrolls and martial-arts manuals (data/canon_magic.js, items.js). Too many to lay out at
 // once, so a shop shows a dozen of what your guild rank opens to you, a different dozen each week; everything comes

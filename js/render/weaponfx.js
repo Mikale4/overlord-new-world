@@ -51,6 +51,8 @@ function bladeBox(obj, bow) {
   const box = new T.Box3();
   obj.traverse((o) => { if (o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox); } });
   if (box.isEmpty()) return (obj.userData.wbox = null);
+  // knuckles or wraps: along the hand, from the knuckles (-y) to the wrist
+  if (obj.userData.fist) return (obj.userData.wbox = { ax: 1, from: box.min.y, to: Math.max(box.min.y + 0.01, Math.min(box.max.y, (box.max.y + box.min.y) / 2, 0)), len: box.max.y - box.min.y });
   const ext = [box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z];
   const ax = ext[2] >= ext[1] ? 2 : 1; // along z (a blade, a spear, a lute) or y (a staff, a bow)
   const lo = ax === 2 ? box.min.z : box.min.y, hi = ax === 2 ? box.max.z : box.max.y;

@@ -126,6 +126,29 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Legends and World weapons** (the owner's ask, verbatim: "there should be 3 legendary weapons for every type of
+  weapon, and there should be 1 world weapon of every type of weapon"; "all world equipment, period, should be
+  hidden behind bosses… They all should be like level 90"). js/data/legends.js (no imports) holds `SPECS` (96:
+  `[kind, tier A|B|C|W, id, name, {metal, look?, w?, …}, desc]`), `defineLegends(add, WEAPONS)` (called in items.js
+  after defineCanonItems; levels LEGEND_TIERS A32/B46/C58 + kind index % 4, W 85; crit folded into weapon.crit),
+  `LEGEND_ABILITIES` (24 World powers, merged into ABILITIES), `RELIC_MONSTERS` (relic_golem, sun_herald, 24
+  level-90 guardians, merged into MONSTERS; each guardian always drops its kind's tier C), `RELIC_SITES` (24
+  sites), `RELIC_LOCATIONS` (merged into quests.js LOCATIONS: escorts then guardian + two, all level 90,
+  respawn 0, hostile false, `relic: weaponId`), `RELIC_CHESTS` (appended to treasure.js WORLD_CHESTS, `seal: {slain:
+  boss}`), `LEGEND_SHOPS` (tier A into SHOP_RANKS at orichalcum/adamantite), `LEGEND_DROPS` (tier B 6%, C 2% on
+  named monsters, added after BOSS_GEAR). game.js locationCleared sets flag `relic.<kind>` and journals it;
+  structures.js `relicPlan` draws the stone ring (posts fall once the flag is set); gen.js trees() leaves a glade
+  within 12 of every site. canTemper/canRune refuse worldItem; contracts.js GEAR pool skips `relic`. Models:
+  js/render/legend_models.js `LEGEND_MODELS` (96 distinct build functions in folk.js weaponGrid's hand frames,
+  fx/col/world), spread into signature.js SIGNATURE; sigOf also checks a tempered copy's `base`. Fists:
+  folk.js buildFolk uses sigGeo for 'fist'/'none' with a sig, rigFolk tags both fists (wfx main/off,
+  userData.fist), models.js does the same; weaponfx.js bladeBox treats `fist` as the hand from knuckles to
+  wrist. Tests: tests/legends.test.mjs (new), tests/signature_weapons.test.mjs, tests/itemstats.test.mjs
+  (NOT_STATS gains relic, legendTier). Still to do from the same asks: the other existing World Items behind
+  level-90 bosses (#273: seeds_world_tree and two_worlds_mandala are rank-sealed; the Treasury's and canon
+  holders' are not), and three Legends plus one World piece for every equipment (armour) type. Also fixed here:
+  rpg/smithing.js metalOf counts a weightless weapon (shuriken, weight 0) as one unit of metal, so shuriken melt
+  and rework up the chain (tests/smithing.test.mjs had failed on it since the shuriken were added).
 - **Weapon models and affinity particles** (the owner's ask: Legend and World weapons get "their own personal
   models… seen on the equipped character", and affinities show "as particles… not covering the weapons too
   much"). js/render/signature.js: `SIGNATURE` maps every legend/divine/world weapon id (24) to `{build, fx, col,

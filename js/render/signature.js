@@ -8,6 +8,7 @@
 import { VX } from './vox.js';
 import { guildStaff } from './ainz.js';
 import { canonWeapon } from './guardians.js';
+import { LEGEND_MODELS } from './legend_models.js';
 
 const glow = VX.glow, TAU = Math.PI * 2;
 const ch = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -341,9 +342,11 @@ export const SIGNATURE = {
   longinus: { build: longinus, fx: ['holy'], col: 0xfffbe8, world: true },
   world_savior: { build: worldSavior, fx: ['holy'], col: 0xfff0a0, world: true },
   billion_blades: { build: billionBlades, fx: ['glint'], col: 0xfff4c0, world: true },
+  // this game's own Legends and World weapons, three Legends and a World weapon of every kind (render/legend_models.js)
+  ...LEGEND_MODELS,
 };
 // The signature model an item has (a forged or tempered copy keeps its plain piece's), if any
-export const sigOf = (it) => (!it ? null : SIGNATURE[it.id] ? it.id : SIGNATURE[it.plain] ? it.plain : null);
+export const sigOf = (it) => (!it ? null : SIGNATURE[it.id] ? it.id : SIGNATURE[it.plain] ? it.plain : SIGNATURE[it.base] ? it.base : null);
 const GRIDS = new Map();
 export function signatureGrid(id) {
   if (!GRIDS.has(id)) GRIDS.set(id, SIGNATURE[id].build());

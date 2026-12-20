@@ -1,4 +1,5 @@
 import { BOSS_GEAR, CANON_HOLDERS } from './treasure.js';
+import { RELIC_MONSTERS } from './legends.js';
 import { CANON_SUMMONS } from './canon_magic.js';
 // Creatures and enemy archetypes. Stats derive from level; mult scales them for elites and bosses.
 // tags: beast | humanoid | human | demihuman | undead | demon | angel | construct | boss | summon
@@ -268,6 +269,8 @@ MONSTERS.hamsuke_tomb = { ...MONSTERS.hamsuke, name: 'Hamsuke', unique: false, d
 // Stat block for a monster at a given level (defaults to its base level).
 // The creatures the story's summoning spells call that the bestiary above does not have (data/canon_magic.js).
 for (const [id, m] of Object.entries(CANON_SUMMONS)) if (!MONSTERS[id]) MONSTERS[id] = m;
+// The guardians of this game's own World weapons and their reliquaries' escorts (data/legends.js).
+Object.assign(MONSTERS, RELIC_MONSTERS);
 
 // What a monster is, in a word, for a sheet: its own (kind: Hamsuke is a magical beast, not one of the peoples), else by its tags.
 const KINDS = [['undead', 'Undead'], ['demon', 'Demon'], ['angel', 'Angel'], ['dragon', 'Dragon'], ['construct', 'Construct'], ['spirit', 'Spirit'], ['beast', 'Beast'], ['demihuman', 'Demi-human'], ['human', 'Human']];

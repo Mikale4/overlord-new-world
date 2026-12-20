@@ -126,6 +126,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Dresses, for any woman** (the owner, verbatim: "Women can wear dresses. Okay, male characters cannot wear
+  dresses... that can be open for any female" and "you can build plenty of um, dress equipment. Not just the
+  one."). data/items.js DRESSES (16): `dress: true`, vis `{ armor: 'dress', armorCol, gown: { long, sleeve,
+  bodice, trim, band, apron, mail } }`. rpg/character.js ownerProblem (used by equipProblem and settleGear):
+  `it.only` (someone's signature gear, OWNER_NAME) and `it.dress` (women only); the Draught of the Other Self now
+  calls settleGear. itemStats shows "Worn by: women only" and "Signature". entities lookForChar passes `gown`,
+  and a cloth dress takes the wearer's dye over its own colour. render/folk.js describe 'dress' (a man would be
+  drawn in a doublet); models.js classic skirt to the knee or floor. tailor.js: 8 PATTERNS, DYED/DYE_NAME 'dress',
+  colourParts hides trousers under one. Stock: society SHOPS (general, village, cloth, naz_cloth, armor) and
+  treasure SHOP_RANKS (cloth, armor, magic, temple, inn_fine) and BUILDING_LOOT.manor.
 - **Every Legendary and World piece of equipment tempers to +3 and takes affixes: 4 Legendary, 5 World** (the
   owner's rule, verbatim: "All legendary and world item equipments can be upgraded to +3. And they can have
   affixes." and "Their legendary items have what they have today, which is 4 affixes... World level items can have

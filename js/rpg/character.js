@@ -1333,6 +1333,8 @@ export function equipProblem(c, id, slot) {
   // a body with no hands (a dragon, a magical beast) wears only what its race allows
   if (RACES[c.race]?.gearSlots && !RACES[c.race].gearSlots.includes(slotFor(it, c))) return RACES[c.race].gearWhy;
   if (slotFor(it, c) === 'feet' && RACES[c.race]?.noLegs) return RACES[c.race].ghost ? 'A ghost has no feet to wear them on' : 'A serpent\'s body has no feet to wear them on';
+  const own = ownerProblem(c, it);
+  if (own) return own;
   if (bardRefuses(c, it)) return BARD_ONLY;
   if (it.type === 'shield' && ITEMS[c.equip.main]?.weapon?.two) return 'Your weapon needs both hands';
   if (slot === 'off' && it.type === 'weapon') return offHandProblem(c, id);
@@ -1347,6 +1349,13 @@ function settleOffHand(c, inv) {
 }
 // Gear that does not belong where it is goes to inv: a piece this game no longer has (dropped), anything but a
 // trinket on an accessory strap (an instrument, now a two-handed weapon), and on a Bard anything not a Bard's gear.
+// Who a piece is for: someone's signature gear (it.only: a character's id) is theirs alone, and a dress is a woman's.
+export const OWNER_NAME = { trap_trick: 'Trap Trick' };
+export function ownerProblem(c, it) {
+  if (it?.only && c?.id !== it.only) return `Only ${OWNER_NAME[it.only] || 'its owner'} can use this`;
+  if (it?.dress && c?.sex !== 'f') return 'Only women wear dresses';
+  return null;
+}
 export function settleGear(c, inv) {
   const moved = [];
   for (const s of SLOTS) {
@@ -1355,7 +1364,7 @@ export function settleGear(c, inv) {
     const it = ITEMS[id];
     if (!it) { c.equip[s] = null; continue; }
     // and a brew in the weapon hand of someone who is no longer an Alchemist (a respec)
-    if (((s === 'acc1' || s === 'acc2') && it.type !== 'acc') || bardRefuses(c, it) || (it.brew && it.type !== 'weapon' && (s !== 'main' || !isBrewer(c)))) { unequip(c, inv, s); moved.push(id); }
+    if (((s === 'acc1' || s === 'acc2') && it.type !== 'acc') || ownerProblem(c, it) || bardRefuses(c, it) || (it.brew && it.type !== 'weapon' && (s !== 'main' || !isBrewer(c)))) { unequip(c, inv, s); moved.push(id); }
   }
   return moved;
 }
@@ -1480,6 +1489,8 @@ export function itemStats(it, grow = 1) {
   if (it.charges) row('Charges', `${it.charges} in all; then it is spent`, it.charges);
   if (it.worldItem) row('World Item', 'untouched by other World Items\' powers', 1, true);
   if (it.savior) row('Grows', '+4% damage for good with every blow it lands, in either hand (up to 250 blows)', 1, true); // World Savior (data/canon_items.js)
+  if (it.dress) row('Worn by', 'women only', undefined, true); // a dress (data/items.js DRESSES)
+  if (it.only) row('Signature', `${OWNER_NAME[it.only] || 'its owner'}'s alone: nobody else can use it`, undefined, true);
   if (it.boneArmour) row('Feeds on the mind', `each battle won in it: −1 Intelligence for good, +${BONE.perWin} Defence (up to +${BONE.max})`, undefined, true);
   if (it.avarice) row('Avarice and Generosity', 'stores the XP you earn; pour it into anyone (Use)', undefined, true);
   if (it.cursed) row('Cursed', 'taking it off destroys it', -1, true);

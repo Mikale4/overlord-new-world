@@ -175,6 +175,50 @@ add('spidersilk_shirt', { name: 'Spider-silk Shirt', type: 'armor', slot: 'body'
   desc: 'A shirt woven close from giant spider silk. It moves like linen and turns a blade almost as well as leather, and it still counts as cloth.' });
 add('silk_finery', { name: 'Silk Finery', type: 'armor', slot: 'body', def: 1, wc: 'cloth', attr: { cha: 2 }, value: 360, weight: 1, vis: { armor: 'fine' }, silk: true, rarity: 'fine',
   desc: 'Imperial silk cut to measure: a doublet over a linen shirt, or a gown to the floor. People treat whoever wears it as somebody, and prices and persuasion follow.' });
+// Dresses (this game's own): worn by women only (rpg/character.js equipProblem; a man cannot put one on, and one that
+// no longer can takes it off: settleGear). vis.armor 'dress', drawn as a dress (render/folk.js describe) by vis.gown:
+// long (to the floor), sleeve (long sleeves of its own colour, a caster's gown), bodice (its own colour), trim (at the
+// hem), band (the waist), apron, mail (mail sleeves).
+// Cloth ones are a tailor's (rpg/tailor.js) and take a dye; light and medium ones are an armourer's.
+export const DRESSES = {
+  sundress: { name: 'Linen Sundress', wc: 'cloth', def: 1, attr: { cha: 1 }, lvl: 1, value: 24, col: 0xe8d48a, gown: {},
+    desc: 'Light linen in a summer yellow, cool on the road and pleasant to look at.' },
+  day_dress: { name: 'Townswoman\'s Dress', wc: 'cloth', def: 1, lvl: 1, value: 18, col: 0x7a5a6a, gown: { apron: 0xf0ece2 },
+    desc: 'A plain wool dress with a linen apron over it: what most of E-Rantel\'s women wear to market.' },
+  pinafore: { name: 'Pinafore Dress', wc: 'cloth', def: 2, heal: 1, lvl: 2, value: 34, col: 0x4a5a7a, gown: { apron: 0xf4f0e6 },
+    desc: 'A sturdy working dress under a long white pinafore with deep pockets for bandages and herbs. +1 healing.' },
+  travelling_dress: { name: 'Travelling Dress', wc: 'cloth', def: 2, eva: 2, lvl: 3, value: 60, col: 0x5a6a4a, gown: { bodice: 0x5a3a24, band: 0x3a2818 },
+    desc: 'Wool cut short enough to walk in, under a leather bodice. Made for a long road. +2 evasion.' },
+  dancers_dress: { name: 'Dancer\'s Dress', wc: 'cloth', def: 1, eva: 4, attr: { cha: 1 }, lvl: 4, value: 140, col: 0xb03a4a, rarity: 'fine', gown: { band: 0xd4a82a, trim: 0xd4a82a },
+    desc: 'Red silk that swirls when she turns, gold at the hem. A dancer\'s feet are hard to catch. +4 evasion.' },
+  ball_gown: { name: 'Velvet Ball Gown', wc: 'cloth', def: 1, attr: { cha: 3 }, lvl: 5, value: 480, col: 0x5a1a3a, rarity: 'fine', gown: { long: true, trim: 0xc0a040, band: 0xc0a040 },
+    desc: 'Wine-dark velvet to the floor, trimmed in gold thread. Doors open for whoever wears it.' },
+  riding_habit: { name: 'Riding Habit', wc: 'light', def: 3, eva: 1, lvl: 4, value: 120, col: 0x2a3a4a, rarity: 'fine', gown: { bodice: 0x1e2a36, band: 0x6a4a2a },
+    desc: 'A divided skirt and a fitted jacket of heavy twill, made for the saddle and good against brambles.' },
+  temple_dress: { name: 'Temple Vestment Dress', wc: 'cloth', def: 2, mp: 6, heal: 3, lvl: 6, value: 240, col: 0xe8e2d4, rarity: 'fine', gown: { long: true, band: 0xc0a040, trim: 0xc0a040 },
+    desc: 'The long white dress of a temple\'s sisters, girded in gold. +3 healing, +6 MP.' },
+  battle_dress: { name: 'Battle Dress', wc: 'light', def: 5, eva: 2, lvl: 8, value: 380, col: 0x7a2a2a, rarity: 'fine', gown: { bodice: 0x5a3a24, band: 0x2a1a10 },
+    desc: 'A boiled-leather bodice laced over a short, layered skirt: as good as leather armour, and freer at the knee.' },
+  spellweave_dress: { name: 'Spellweave Dress', wc: 'cloth', def: 2, mp: 12, matk: 3, lvl: 10, value: 640, col: 0x3a2a6a, rarity: 'fine', gown: { long: true, sleeve: true, trim: 0xc8ccd4, band: 0xc8ccd4 },
+    desc: 'Violet cloth woven with silver thread that holds a little mana. +3 spell power, +12 MP.' },
+  spidersilk_dress: { name: 'Spider-silk Dress', wc: 'cloth', def: 4, eva: 3, lvl: 12, value: 760, col: 0xe8e8f0, rarity: 'fine', gown: { trim: 0xc8c8d4 },
+    desc: 'Giant spider silk woven close: it moves like linen and turns a blade like leather, and still counts as cloth.' },
+  war_dress: { name: 'Mail-skirted War Dress', wc: 'medium', def: 8, lvl: 14, value: 980, col: 0x3a3a5a, rarity: 'fine', gown: { mail: true, bodice: 0x8a8e94, band: 0x5a5e64 },
+    desc: 'A knight\'s gambeson and mail cut as a dress, the mail falling to the knee over a wool skirt.' },
+  mithril_dress: { name: 'Mithril-thread Dress', wc: 'light', def: 9, eva: 3, mdef: 3, lvl: 22, value: 5400, col: 0xb8d8e8, rarity: 'rare', gown: { long: true, sleeve: true, trim: 0xe8f4ff, band: 0xe8f4ff },
+    desc: 'Mithril drawn as fine as hair and woven into silk. It shimmers like water and stops a sword. +3 evasion, +3 magic defence.' },
+  moonlace_gown: { name: 'Moonlace Gown', wc: 'cloth', def: 3, mdef: 5, mp: 18, matk: 5, lvl: 25, value: 6400, col: 0x8aa0d8, rarity: 'rare', gown: { long: true, sleeve: true, trim: 0xf0f4ff, band: 0xf0f4ff },
+    desc: 'Pale blue lace said to be worked only by moonlight. +5 spell power, +18 MP, +5 magic defence.' },
+  starlight_gown: { name: 'Starlight Gown', wc: 'cloth', def: 5, mdef: 8, mp: 30, matk: 8, lvl: 40, value: 19000, col: 0x1a1a3a, rarity: 'rare', gown: { long: true, sleeve: true, trim: 0xe8e0a0, band: 0xe8e0a0 },
+    desc: 'Midnight silk sewn with tiny crystals that catch any light like stars. +8 spell power, +30 MP, +8 magic defence.' },
+  orichalcum_war_dress: { name: 'Orichalcum War Dress', wc: 'medium', def: 18, lvl: 45, value: 26000, col: 0xc8a060, rarity: 'rare', gown: { mail: true, bodice: 0xc8a060, band: 0x8a6a30 },
+    desc: 'Orichalcum scale laid over a long mail skirt: a queen\'s armour, made to be seen on a battlefield.' },
+};
+for (const [id, d] of Object.entries(DRESSES)) {
+  const { col, gown, wc, ...o } = d;
+  add(id, { type: 'armor', slot: 'body', wc, mp: 0, matk: 0, heal: 0, eva: 0, ...o, weight: wc === 'medium' ? 4 : wc === 'light' ? 2 : 1, dress: true,
+    rarity: d.rarity || 'common', vis: { armor: 'dress', armorCol: col, gown } });
+}
 add('silk_cloak', { name: 'Silk-lined Cloak', type: 'cloak', slot: 'cloak', def: 1, eva: 2, value: 200, weight: 0, silk: true, rarity: 'fine',
   desc: 'Wool outside and Imperial silk within, cut to swing clear of the legs. Light enough to fight in.' });
 add('wooden_shield', { name: 'Wooden Shield', type: 'shield', slot: 'off', def: 2, eva: 2, value: 30, weight: 3, vis: { shield: true } });

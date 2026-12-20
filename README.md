@@ -1853,6 +1853,20 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     the tailor has tanned at 2c a pelt (two leather each; any leather left over is yours). A garment made for
     someone who is there is put on them. One made for your pack is yours to give, or to put on one of your people
     at home through Equipment.
+  - **Dresses** (this game's own; data/items.js DRESSES; tests/dresses.test.mjs): sixteen of them, worn by women
+    only. A man can't put one on, and one comes off anyone who can no longer wear it (the Draught of the Other
+    Self). Cloth ones are a tailor's, and take a dye over their own colour: the **Linen Sundress** (Charisma +1),
+    **Townswoman's Dress** (with an apron), **Pinafore Dress** (+1 healing), **Travelling Dress** (evasion +2),
+    **Dancer's Dress** (evasion +4, Charisma +1), **Velvet Ball Gown** (Charisma +3), **Temple Vestment Dress**
+    (+3 healing, +6 MP), **Spellweave Dress** (spell power +3, MP +12), **Spider-silk Dress** (defence 4, evasion
+    +3), **Moonlace Gown** (level 25) and **Starlight Gown** (level 40: spell power +8, MP +30, magic defence +8).
+    Light and medium ones are an armourer's: the **Riding Habit**, **Battle Dress** (as good as leather armour),
+    **Mail-skirted War Dress** (medium, defence 8), **Mithril-thread Dress** (level 22) and **Orichalcum War
+    Dress** (level 45, defence 18). Where: general stores and village stores (the plain ones), clothiers and the
+    Ninth Floor's Clothier, the Armoury, the Magician Guild and the Temple (the better ones by your guild rank), the
+    Golden Pavilion (the Dancer's Dress), and noble manors' loot. A tailor makes eight of them to measure (sundress,
+    day dress, pinafore, travelling, dancer's, temple, ball gown, spider-silk). Each is drawn as a dress: to the
+    knee or to the floor, with its own bodice, hem trim, girdle, apron, mail sleeves, or a caster's long sleeves.
   - **Clothes as gifts.** "Offer a gift" lists clothes first. Your own people put the garment on. Anyone else is
     seen in it from then on, in the garment's own colours: a robe, a gi, silk finery, a cloak or a hood changes their
     figure. Guards and knights keep their uniform, and the famous keep their own look.

@@ -42,6 +42,7 @@ const ARMOR = {
   hide: { body: 0x7a6040, trim: 0x4a3a20 }, chain: { body: 0x8a8e94, trim: 0x5a5e64 }, plate: { body: 0xb8bcc4, trim: 0x6a6e78 },
   darkplate: { body: 0x24222a, trim: 0x8a1a1a }, gi: { body: 0xe4dccc, trim: 0x2a2a2a }, priest: { body: 0xe0dcd0, trim: 0xc0a040 },
   fine: { body: 0x2a3a7a, trim: 0xc0a040 }, // silk finery: Imperial blue silk with gold
+  dress: { body: 0x7a5a6a, trim: 0xc0a040 }, // a dress (data/items.js DRESSES): its own colour, cut by vis.gown
 };
 
 // the hair styles offered at character creation. look.hairStyle is an index into the list for one's sex: the first four
@@ -159,6 +160,20 @@ function describe(sp, R) {
     if (fem && !L.kid) { L.dress = col; L.long = true; L.shirt = 0xf4efe2; L.trim = BRASS; L.legs = 0xe8dcc8; }
     else { L.vest = col; L.shirt = 0xf4efe2; L.sleeve = col; L.legs = sp.pants ?? 0x2a2a2e; L.boots = LEATHER_D; }
     L.band = BRASS;
+  }
+  // a dress (data/items.js DRESSES): to the knee or the floor over a linen chemise, its bodice, hem trim, girdle and
+  // apron its own; mail sleeves under a war dress. (Only a woman can put one on: drawn as a doublet otherwise.)
+  if (armor === 'dress') {
+    const G = sp.gown || {};
+    if (fem && !L.kid) {
+      L.dress = col; L.long = !!G.long; L.shirt = G.shirt ?? 0xf4efe2; L.legs = G.legs ?? (G.long ? 0xe8dcc8 : sp.pants ?? 0xe8dcc8);
+      if (G.bodice != null) L.bodice = G.bodice;
+      if (G.trim != null) L.trim = G.trim;
+      if (G.band != null) L.band = G.band;
+      if (G.apron != null) L.apron = G.apron;
+      if (G.sleeve) { L.sleeve = G.sleeve === true ? col : G.sleeve; L.shirt = L.sleeve; } // a caster's gown: long sleeves of its own colour
+      if (G.mail) { L.mail = true; L.sleeve = 0x8a8e94; L.boots = LEATHER_D; }
+    } else { L.vest = col; L.shirt = 0xf4efe2; L.sleeve = col; L.legs = sp.pants ?? 0x2a2a2e; L.boots = LEATHER_D; L.band = G.band ?? BRASS; }
   }
   // an apron of a given colour, or leather or linen by trade; gloved hands keep their sleeves down
   if (sp.apron) { L.apron = typeof sp.apron === 'number' ? sp.apron : sp.bulky || armor === 'cloth' && !fem ? LEATHER : 0xf0ece2; L.rolled = !sp.gloves; }

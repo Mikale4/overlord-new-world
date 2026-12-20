@@ -44,6 +44,15 @@ export const PATTERNS = {
   spidersilk_shirt: { in: { silk: 8 }, labour: 40, hours: 6 },
   silk_cloak: { in: { fine_silk: 1, cloth: 2 }, labour: 30, hours: 4 },
   silk_finery: { in: { fine_silk: 2, cloth: 1 }, labour: 60, hours: 6 },
+  // dresses (data/items.js DRESSES; a woman's)
+  sundress: { in: { cloth: 2 }, labour: 8, hours: 2 },
+  day_dress: { in: { cloth: 2 }, labour: 4, hours: 2 },
+  pinafore: { in: { cloth: 3 }, labour: 10, hours: 2 },
+  travelling_dress: { in: { cloth: 3, leather: 1 }, labour: 18, hours: 3 },
+  dancers_dress: { in: { cloth: 3 }, labour: 40, hours: 4 },
+  temple_dress: { in: { cloth: 4 }, labour: 60, hours: 4 },
+  ball_gown: { in: { fine_silk: 2, cloth: 2 }, labour: 120, hours: 8 },
+  spidersilk_dress: { in: { silk: 10 }, labour: 160, hours: 8 },
 };
 // Raw pelts the tailor has tanned when you bring them for leather work: two leather each, as at an anvil
 // (data/items.js RECIPES 'leather'), for a fee per pelt. Leather you carry is used first; leather left over from a
@@ -100,7 +109,7 @@ export const WEAR_SLOTS = ['body', 'cloak', 'head', 'hands', 'feet'];
 export const SLOT_NAME = { body: 'Clothes', cloak: 'Cloak', head: 'Hat or hood', hands: 'Gloves', feet: 'Footwear' };
 
 // A garment whose cloth takes a dye: robes, vestments, a gi and silk; plain clothes show the shirt.
-const DYED = new Set(['robe', 'priest', 'gi', 'fine']);
+const DYED = new Set(['robe', 'priest', 'gi', 'fine', 'dress']);
 export function dyeable(c) {
   const it = ITEMS[c?.equip?.body];
   return !!it && it.wc === 'cloth' && DYED.has(it.vis?.armor);
@@ -112,12 +121,12 @@ export function colourParts(c) {
   const it = ITEMS[c?.equip?.body], a = it ? it.vis?.armor || 'cloth' : 'cloth', bare = c?.race === 'skeleton' && a === 'cloth' && !c?.form;
   return {
     shirt: (a === 'cloth' || a === 'leather') && !bare,
-    pants: (a === 'cloth' || a === 'leather' || a === 'chain' || (a === 'fine' && c?.sex !== 'f')) && !bare,
+    pants: (a === 'cloth' || a === 'leather' || a === 'chain' || ((a === 'fine' || a === 'dress') && c?.sex !== 'f')) && !bare, // (under a dress, hose of its own)
     cape: !!c?.equip?.cloak,
     dye: dyeable(c),
   };
 }
-export const DYE_NAME = { robe: 'Robe', priest: 'Vestments', gi: 'Gi', fine: 'Silk' };
+export const DYE_NAME = { robe: 'Robe', priest: 'Vestments', gi: 'Gi', fine: 'Silk', dress: 'Dress' };
 
 // The materials a pattern takes from what you carry: { use: {id: n}, spare: {id: n}, short: {id: n}, tanned }.
 // have(id) is how many you carry.

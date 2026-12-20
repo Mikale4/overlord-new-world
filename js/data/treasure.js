@@ -148,15 +148,15 @@ export const SHOP_RANKS = {
   general: [['copper', ['gambeson', 'fur_hat', 'buckler', 'rabbit_foot', 'hunting_knife', 'ash_quarterstaff', 'cutpurse_knife']], ['iron', ['wolfskin_cloak', 'snakestone']]],
   village: [['copper', ['gambeson', 'buckler', 'ash_quarterstaff', 'fur_hat']]],
   smith: [['iron', ['kite_shield', 'steel_sallet', 'spiked_knuckles', 'parrying_dagger', 'braided_bullwhip']], ['silver', ['brigandine', 'spiked_shield', 'ember_blade']], ['gold', ['rimebite_axe', 'tiger_claws', 'barbed_lash']], ['platinum', ['thunderhead_spear', 'bonebreaker', 'carrion_hook']], ['mithril', ['blightbarb_spear', 'chain_whip']], ['adamantite', ['dragonsinew_whip']]],
-  armor: [['iron', ['brigandine', 'archer_bracers', 'hunter_recurve']], ['silver', ['scout_leathers', 'ranger_cloak']], ['gold', ['lion_helm', 'elven_longbow']], ['platinum', ['thornvine_whip']], ['mithril', ['dragonscale_mail']]],
-  magic: [['iron', ['ember_core', 'wellspring_ring']], ['silver', ['wand_sparks', 'storm_glass']], ['gold', ['sage_robe', 'spellward_amulet', 'staff_winter']], ['mithril', ['archmage_robe', 'dragon_scale', 'moonwell_amulet']], ['orichalcum', ['archmage_staff', 'sage_diadem']], ['adamantite', ['staff_sage']]],
-  temple: [['silver', ['pilgrim_vestments', 'bonebreaker']], ['mithril', ['saint_vestments']]],
+  armor: [['iron', ['brigandine', 'archer_bracers', 'hunter_recurve', 'battle_dress']], ['silver', ['scout_leathers', 'ranger_cloak', 'war_dress']], ['gold', ['lion_helm', 'elven_longbow']], ['platinum', ['thornvine_whip', 'mithril_dress']], ['mithril', ['dragonscale_mail']], ['orichalcum', ['orichalcum_war_dress']]],
+  magic: [['iron', ['ember_core', 'wellspring_ring']], ['silver', ['wand_sparks', 'storm_glass', 'spellweave_dress']], ['gold', ['sage_robe', 'spellward_amulet', 'staff_winter']], ['platinum', ['moonlace_gown']], ['mithril', ['archmage_robe', 'dragon_scale', 'moonwell_amulet']], ['orichalcum', ['archmage_staff', 'sage_diadem', 'starlight_gown']], ['adamantite', ['staff_sage']]],
+  temple: [['iron', ['temple_dress']], ['silver', ['pilgrim_vestments', 'bonebreaker']], ['mithril', ['saint_vestments']]],
   // the clothier dresses a Bard for the stage (data/gear.js), as well as for the road
-  cloth: [['copper', ['minstrel_doublet', 'motley_cloak']], ['iron', ['wolfskin_cloak', 'ranger_cloak', 'kid_gloves', 'slashed_silks']], ['silver', ['troupe_coat', 'dancing_shoes']],
+  cloth: [['copper', ['minstrel_doublet', 'motley_cloak', 'dancers_dress']], ['iron', ['wolfskin_cloak', 'ranger_cloak', 'kid_gloves', 'slashed_silks', 'ball_gown']], ['silver', ['troupe_coat', 'dancing_shoes', 'spidersilk_dress']],
     ['gold', ['feather_cloak', 'plumed_hat']], ['platinum', ['court_livery']], ['mithril', ['virtuoso_gloves', 'stage_boots', 'peacock_mantle']]],
   // the Golden Pavilion in E-Rantel keeps a musicians' gallery, and sells instruments and a Bard's finery to
   // adventurers its guild rank vouches for; the general store has a plain lute, pipes and a tambourine
-  inn_fine: [['copper', ['lute', 'shepherd_pipes', 'tambourine', 'minstrel_doublet', 'troubadour_ring']], ['iron', ['feathered_cap', 'songbird_brooch', 'tavern_fiddle', 'lyre']],
+  inn_fine: [['copper', ['lute', 'shepherd_pipes', 'tambourine', 'minstrel_doublet', 'troubadour_ring', 'dancers_dress']], ['iron', ['feathered_cap', 'songbird_brooch', 'tavern_fiddle', 'lyre']],
     ['silver', ['lute_fine', 'silver_flute']], ['gold', ['troupe_coat', 'cittern_wayfarer', 'tabor', 'chorus_locket']], ['platinum', ['performers_cape', 'travelling_harp', 'muse_pendant']],
     ['mithril', ['velvet_masque', 'lute_moonwood', 'windsinger_flute', 'tuning_charm']], ['orichalcum', ['maestro_regalia', 'thunderskin_drum', 'starstrung_harp', 'virtuoso_signet']], ['adamantite', ['swansong_lute', 'golden_voice_circlet']]],
   fence: [['copper', ['viper_fang', 'scout_kunai']], ['silver', ['nightveil', 'boots_striding', 'shadowpetal_star']], ['gold', ['gravethorn_dirk', 'serpent_kunai']],
@@ -198,7 +198,7 @@ export function spellStock(shopId, rankIdx, rankIndex, day) {
 export const BUILDING_LOOT = {
   smithy: { pool: ['iron_ingot', 'steel_ingot', 'kite_shield', 'steel_sallet', 'brigandine', 'ember_blade', 'spiked_knuckles'], n: [1, 3], coin: [30, 200] },
   magic: { pool: ['mana_potion', 'scroll_magic_arrow', 'ember_core', 'storm_glass', 'wand_sparks', 'spellward_amulet', 'wellspring_ring'], n: [1, 3], coin: [50, 300] },
-  manor: { pool: ['gemstone', 'potion_healing', 'quicksilver_ring', 'spellward_amulet', 'snakestone', 'silk_finery', 'feathered_cap', 'lute_fine', 'slashed_silks', 'silver_flute'], n: [1, 3], coin: [200, 900] },
+  manor: { pool: ['gemstone', 'potion_healing', 'quicksilver_ring', 'spellward_amulet', 'snakestone', 'silk_finery', 'ball_gown', 'dancers_dress', 'feathered_cap', 'lute_fine', 'slashed_silks', 'silver_flute'], n: [1, 3], coin: [200, 900] },
   guild: { pool: ['potion_healing', 'archer_bracers', 'boots_striding', 'snakestone', 'rabbit_foot'], n: [1, 3], coin: [50, 400] },
   barracks: { pool: ['rations', 'gambeson', 'steel_sallet', 'kite_shield', 'brigandine'], n: [1, 3], coin: [20, 150] },
   den: { pool: ['lockpick', 'smoke_pellet', 'viper_fang', 'gravethorn_dirk', 'nightveil', 'dark_salve', 'cutpurse_knife', 'scout_kunai', 'shadowpetal_star'], n: [1, 3], coin: [80, 500] },

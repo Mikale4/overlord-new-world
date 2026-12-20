@@ -141,6 +141,8 @@ const NAMED = [
     bio: 'Chieftain of the Dragon Tusk, the strongest warrior of the lake, who fights with his bare hands; his right arm is far bigger than his left. The Dragon Tusk took in what was left of the tribes that lost the old war over the fishing grounds, and he rules them by strength.' },
 ];
 
+export const NAMED_NPCS = NAMED; // the story's people with records of their own (game/pghouse.js builds some of them for the ladder)
+
 const SHOP_ROLES = { inn: 'innkeeper', shop: 'shopkeeper', smithy: 'smith', apothecary: 'apothecary', magic: 'mage', temple: 'priest', guild: 'receptionist', hall: 'clerk' };
 
 function nameFor(rng, sex) {

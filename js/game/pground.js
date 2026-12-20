@@ -1,29 +1,40 @@
-// The Proving Ground across worlds (docs/ONLINE.md, step 4): the ladder and the trading post at E-Rantel's Proving
-// Ground, shared by every account on the save program (server/worker.js, provingGround), whatever world each plays in.
+// The Ranked Ladder in every arena, and the trading post at E-Rantel's Proving Ground (docs/ONLINE.md, The Proving
+// Ground expansion), shared by every account on the save program (server/worker.js, provingGround), whatever world
+// each plays in.
 //
-// - The ladder. Enter your party as it is now (you at full health, and the companions in your party); you can enter it
-//   again whenever you like, and withdraw it. Find a bout: the save program picks another account's entered party near
-//   your rating and level, and the seed of the fight; the two parties fight it out on Auto on the sand (rpg/arena.js
-//   boutUnseen, or watched from the stands, turn for turn the same fight), and your game reports who won. Ratings move
-//   as in chess (the Elo reckoning): beating a party rated above you gains more. A win also earns a mark at the Proving
-//   Ground's quartermaster. Ten bouts a day; a bout found and never fought counts as a loss.
+// - The Ranked Ladder (the Ranked Ladder tab of all three arenas, js/ui/pgui.js). Put up a defence of four, chosen
+//   from you, your party, the guild's people you made and your lair's members. Find opponent: the save program picks
+//   a defence near your rating and level, and the seed of the fight. You see their four, then choose your four to
+//   attack with (the last four are remembered). Both sides fight on Auto (rpg/arena.js boutUnseen, or watched from the
+//   stands, turn for turn the same fight); an unseen bout is fought in a background thread (pgwork.js) so the game
+//   never stalls. Ratings move as in chess (the Elo reckoning). A win pays the fame and marks of an even bout at the
+//   arena you fought from (RANKED_WIN). Ten bouts a day; a bout found and never fought counts as a loss.
+// - House teams (pghouse.js) climb the same ladder: forty generated teams and the curated ones (Darkness, Sebas's
+//   raid, the King's blades, the Swords of Darkness, Foresight). The game sends their list (/pg/house); each game
+//   builds a house team itself from its id. They challenge others too: a game that has the ladder open now and then
+//   asks for one of their bouts (/pg/chore), fights it unseen and reports it.
 // - The trading post. Put up something from your pack at a price; anyone on any world can buy it. What you buy, what
 //   you sold and what you took back waits for you at the post, and is handed over the next time you look in (any of
 //   your saves), so nothing is lost if the connection drops halfway.
 //
 // Honest about its limits: the save program decides who fights whom, the seed, the ratings and who gets what at the
 // post, and a listing can be bought only once. It doesn't fight the bouts itself (a Worker on Cloudflare's free plan
-// gets far less computing per request than a fight takes), so the result is the one the challenger's game reports;
-// and parties and things for sale come from saves kept in players' own browsers. Someone who changes the game's code
-// or their save could lie about either.
+// gets far less computing per request than a fight takes), so the result is the one a player's game reports; and
+// defences and things for sale come from saves kept in players' own browsers. Someone who changes the game's code or
+// their save could lie about either.
 import { ITEMS } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import * as CH from '../rpg/character.js';
 import * as ARN from '../rpg/arena.js';
 import { kitUnits } from './coopaway.js';
 import { fmtCoins } from '../core/math.js';
+import * as LR from '../rpg/lair.js';
+import { HOUSE_VER, houseRows, houseTeam, houseMonUnits } from './pghouse.js';
 
 export const PG_ARENA = 'erantel';
+// What a win on the Ranked Ladder earns at the arena you fought it from: the fame and marks of an even bout there
+// (rpg/arena.js DIFF.even), whose day's card the ladder took the place of.
+export const RANKED_WIN = { fame: 6, marks: 4 };
 export const PG_GAME = 'onw-pg-1';
 export const PG_MID = { x: 0.5, y: 20, z: 0.5 }; // where a bout fought unseen is fought (one falls out the same anywhere on a level floor)
 export const OLD = 'The save program hasn\'t been updated for this yet. Whoever runs it has to deploy the latest server/worker.js once.';
@@ -42,11 +53,72 @@ export function partyKit(chars) {
 export function partySum(chars) {
   return chars.map((c) => ({ n: c.name, c: c.monster ? 'Monster' : Object.keys(c.classes || {}).filter((k) => !CLASSES[k]?.racial).map((k) => CLASSES[k]?.name || k).slice(0, 2).join('/') || 'Adventurer', l: CH.totalLevel(c) }));
 }
-// The two sides of a bout as battle units: yours as allies, theirs as foes, everyone on Auto. Throws if a party holds
-// something this version of the game doesn't know.
-export function boutUnits(g, mine, theirs) {
+// The Ranked Ladder's teams are four: a defence of four, and four to fight with.
+export const PG_TEAM = 4;
+// Every character of yours who can go on the ladder for you: you, your party (those waiting somewhere too), and your
+// people at the guild, at home or in your lair (rpg/lair.js), wherever they are, alive. Not one away with a caravan.
+export function rosterOf(g) {
+  const S = g.S, out = [], seen = new Set();
+  const add = (c) => { if (c && !seen.has(c) && !c.caravan) { seen.add(c); out.push(c); } };
+  const alive = (id) => S.npcs?.[id]?.alive !== false;
+  add(S.player);
+  for (const id of S.party || []) if (alive(id)) add(S.companions[id]);
+  for (const [id, m] of Object.entries(S.made || {})) if (!m.gone && !m.pending && alive(id)) add(S.companions[id]);
+  if (S.lair && !S.lair.lost) for (const id of LR.members(S)) if (alive(id)) add(S.companions[id]);
+  return out;
+}
+export const keyOf = (g, c) => (c === g.S.player ? 'player' : c.id);
+// The characters for a list of keys ('player' or a companion's id), those still on your roster, in that order.
+export function pickChars(g, keys) {
+  const R = rosterOf(g);
+  return (keys || []).map((k) => R.find((c) => keyOf(g, c) === k)).filter(Boolean);
+}
+// The four you fight with: those you picked last (kept in the save, S.pgAtk), less any no longer yours.
+export const attackKeys = (g) => pickChars(g, g.S.pgAtk).map((c) => keyOf(g, c));
+// A side of a bout as battle units. A party a player entered: as entered. A house team (game/pghouse.js): built from
+// its id, as you face it in your world. Throws if a party holds something this version of the game doesn't know.
+export function sideUnits(g, side, key, as) {
   const ctx = { sun: false, forest: false, night: false };
-  return { a: kitUnits(g, mine.kit, 'pga', 'ally', ctx), b: kitUnits(g, theirs.kit, 'pgb', 'enemy', ctx) };
+  if (side?.house) {
+    const T = houseTeam(side.house, g.S);
+    if (!T) throw new Error(`a team of the house (${side.house}) this version doesn't know`);
+    return [...kitUnits(g, { chars: T.chars }, key, as, ctx), ...houseMonUnits(T, key, as)];
+  }
+  return kitUnits(g, side.kit, key, as, ctx);
+}
+// The two sides of a bout as battle units: yours as allies, theirs as foes, everyone on Auto.
+export function boutUnits(g, mine, theirs) {
+  return { a: sideUnits(g, mine, 'pga', 'ally'), b: sideUnits(g, theirs, 'pgb', 'enemy') };
+}
+// An unseen bout of the ladder: fought on a thread of its own (game/pgwork.js) where the browser gives one, so a long
+// one (at high levels a bout can go to the bell, eighty rounds, and take half a minute) never stalls the game; here, a
+// few turns at a time between frames, where it doesn't. a, b: the sides as sideUnits takes them. The same fight either
+// way: { winner, rounds, decision }. The thread is started when first wanted, and closed when it has sat idle a while.
+let W = null, wSeq = 0, wTimer = 0;
+const wWait = new Map();
+function pgThread() {
+  if (W !== null) return W || null;
+  if (typeof Worker === 'undefined' || typeof window === 'undefined') { W = false; return null; }
+  try { W = new Worker(new URL('./pgwork.js', import.meta.url), { type: 'module' }); } catch { W = false; return null; }
+  W.onmessage = (e) => {
+    const p = wWait.get(e.data?.id);
+    if (p) { wWait.delete(e.data.id); if (e.data.err) p.no(new Error(e.data.err)); else p.ok(e.data.r); }
+    if (!wWait.size) { clearTimeout(wTimer); wTimer = setTimeout(() => { if (!wWait.size && W) { W.terminate(); W = null; } }, 90000); }
+  };
+  // a browser that can't run it (an old one, without module workers): here from now on
+  W.onerror = (e) => { e?.preventDefault?.(); const ps = [...wWait.values()]; wWait.clear(); W?.terminate?.(); W = false; for (const p of ps) p.no(Object.assign(new Error('no thread'), { code: 'thread' })); };
+  return W;
+}
+export async function boutAway(g, a, b, seed) {
+  const w = pgThread();
+  if (w) {
+    clearTimeout(wTimer);
+    const you = Object.keys(g.S?.companions || {});
+    try { return await new Promise((ok, no) => { const id = ++wSeq; wWait.set(id, { ok, no }); w.postMessage({ id, a, b, seed, you }); }); } catch (e) { if (e.code !== 'thread') throw e; }
+  }
+  const A = sideUnits(g, a, 'pga', 'ally'), B = sideUnits(g, b, 'pgb', 'enemy');
+  await new Promise((r) => setTimeout(r, 0));
+  return ARN.fightOutSliced(ARN.boutStart(PG_MID, A, B, { seed }));
 }
 // What a party holds that this game doesn't know (a newer version entered it), or null.
 export function unknownIn(kit) {
@@ -66,7 +138,9 @@ export class ProvingWorlds {
     this.err = '';
     this.busy = '';
     this.old = false;
-    this.at = 0;
+    this.asked = 0;     // when the ladder was last asked
+    this.at = PG_ARENA; // the arena a bout is fought from
+    this.auto = typeof window !== 'undefined'; // the house's challenges taken up on their own (not in the tests)
     this.listeners = new Set();
   }
   emit() { for (const f of this.listeners) { try { f(); } catch (e) { console.error(e); } } }
@@ -95,62 +169,98 @@ export class ProvingWorlds {
     try { return await fn(); } catch (e) { this.err = e.message || String(e); return null; } finally { this.busy = ''; this.emit(); }
   }
   refresh() {
-    return this.run('Asking the Proving Ground…', async () => {
+    return this.run('Asking the ladder…', async () => {
       const [st, tr] = await Promise.all([this.req('GET', '/pg'), this.req('GET', '/pg/trade')]);
-      this.st = st; this.trade = tr; this.at = Date.now();
+      this.st = st; this.trade = tr; this.asked = Date.now();
       await this.settle();
-    });
+      await this.house();
+    }).then((r) => { if (this.auto) setTimeout(() => this.chore(), 2500); return r; });
   }
-  stale() { return !this.busy && !this.why() && Date.now() - this.at > 60000; }
+  stale() { return !this.busy && !this.why() && Date.now() - (this.asked || 0) > 60000; }
   oops(msg) { this.err = msg; this.emit(); return Promise.resolve(null); }
 
   // ---------------------------------------------------------------------------------------------------- the ladder
-  enter() {
-    const g = this.g, S = g.S, chars = g.partyChars();
-    return this.run('Entering your party…', async () => {
-      const r = await this.req('POST', '/pg/enter', { name: S.player.name, lvl: CH.totalLevel(S.player), kit: partyKit(chars), sum: partySum(chars), game: PG_GAME });
-      g.journal(`You entered your party on the Proving Ground's ladder: ${chars.map((c) => c.name).join(', ')}. Players from every world can now be matched against it.`);
+  // Put up your defence: the four you picked (keys, S.pgDef), as they are now, at full health.
+  enter(keys = this.g.S.pgDef) {
+    const g = this.g, S = g.S, chars = pickChars(g, keys);
+    if (chars.length !== PG_TEAM) return this.oops(`Pick ${PG_TEAM} for your defence.`);
+    S.pgDef = chars.map((c) => keyOf(g, c));
+    return this.run('Putting up your defence…', async () => {
+      // its level, for matching: the four's average
+      const lvl = Math.max(1, Math.round(chars.reduce((t, c) => t + CH.totalLevel(c), 0) / chars.length));
+      const r = await this.req('POST', '/pg/enter', { name: S.player.name, lvl, kit: partyKit(chars), sum: partySum(chars), game: PG_GAME });
+      g.journal(`You put up your defence on the Ranked Ladder: ${chars.map((c) => c.name).join(', ')}. Players from every world, and the house's teams, can now be matched against it.`);
       this.st = await this.req('GET', '/pg');
+      await this.house();
       return r;
     });
   }
+  // The house's teams (game/pghouse.js): if the ladder has an older list of them than this game knows, this game's.
+  async house() {
+    if (!this.st || this.st.house === undefined || this.st.house >= HOUSE_VER || this.houseSent) return;
+    this.houseSent = true;
+    try { await this.req('POST', '/pg/house', { ver: HOUSE_VER, rows: houseRows() }); this.st = await this.req('GET', '/pg'); } catch (e) { console.warn('house teams', e); }
+  }
+  // A house team's challenge (the save program hands them out): fought here, unseen, and reported. One at a time, after
+  // a bout of yours or when the ladder is looked at, and not more than once a minute.
+  async chore() {
+    if (this.choring || Date.now() - (this.choreAt || 0) < 60000 || this.st?.house === undefined || this.why()) return;
+    this.choring = true; this.choreAt = Date.now();
+    try {
+      const r = await this.req('POST', '/pg/chore', {});
+      const C = r?.chore;
+      if (!C) return;
+      if (C.b?.kit && unknownIn(C.b.kit)) return; // a party this version can't build: left for a newer game to fight
+      if ([C.a, C.b].some((x) => x?.house && !houseTeam(x.house))) return; // nor a house team it doesn't know
+      const res = await boutAway(this.g, C.a, C.b, C.seed);
+      await this.req('POST', '/pg/chore/result', { id: C.id, won: res.winner === 'a', rounds: res.rounds, decision: !!res.decision, game: PG_GAME });
+    } catch (e) { console.warn('house challenge', e); } finally { this.choring = false; }
+  }
   leave() {
-    return this.run('Withdrawing your party…', async () => {
+    return this.run('Taking your defence down…', async () => {
       await this.req('POST', '/pg/leave', {});
-      this.g.journal('You withdrew your party from the Proving Ground\'s ladder. Your rating is kept for when you come back.');
+      this.g.journal('You took your defence down from the Ranked Ladder. Your rating is kept for when you come back.');
       this.st = await this.req('GET', '/pg');
     });
   }
   // A bout: who and the seed come from the save program. A party this game can't build is called off.
   find() {
-    return this.run('Finding you a bout…', async () => {
+    return this.run('Finding you an opponent…', async () => {
       const r = await this.req('POST', '/pg/bout', {});
-      const odd = unknownIn(r.theirs?.kit) || unknownIn(r.mine?.kit);
+      const odd = r.theirs?.house ? (houseTeam(r.theirs.house) ? null : `a team of the house (${r.theirs.house})`) : unknownIn(r.theirs?.kit);
       if (odd) {
         await this.req('POST', '/pg/result', { id: r.bout.id, void: true, why: `holds ${odd} this version doesn't know` });
         this.st = await this.req('GET', '/pg');
-        throw fail('odd', `${r.bout.oppName}'s party holds ${odd} that this version of the game doesn't know. The bout was called off (it still counts toward today's). Reload the page to get the latest version.`);
+        throw fail('odd', `${r.bout.oppName}'s team holds ${odd} that this version of the game doesn't know. The bout was called off (it still counts toward today's). Reload the page to get the latest version.`);
       }
       this.bout = r;
-      if (r.bout.walked != null) this.g.journal(`You never fought your last bout on the ladder: it counted as a loss (${r.bout.walked} rating).`);
+      if (r.bout.walked != null) this.g.journal(`You never fought your last bout on the Ranked Ladder: it counted as a loss (${r.bout.walked} rating).`);
       return r;
     });
   }
-  // Fight the bout found: watched from the stands (Game.spectateBout), or only the result.
-  fight(watch) {
-    const g = this.g, B = this.bout;
+  // Fight the opponent found with the four you picked (keys; kept in the save, S.pgAtk, for next time): watched from
+  // the stands (Game.spectateBout), or only the result. at: the arena you fight from (its fame and marks are won).
+  fight(watch, keys = this.g.S.pgAtk, at = PG_ARENA) {
+    const g = this.g, S = g.S, B = this.bout;
     if (!B || this.busy) return;
-    let units;
-    try { units = boutUnits(g, B.mine, B.theirs); } catch (e) { this.err = 'That bout could not be set up: ' + (e.message || e); this.emit(); return; }
-    const title = `The ladder: ${B.mine.name} against ${B.theirs.name}`;
-    if (watch) {
-      // on the sand at E-Rantel, with the crowd, when you are there; where you stand otherwise (a bout falls out the
-      // same wherever it is fought on a level floor)
-      const here = g.world?.plan?.meta?.arena?.id === PG_ARENA;
-      g.spectateBout(here ? PG_ARENA : null, null, null, { units, flat: true, seed: B.bout.seed, title, nameA: `${B.mine.name}'s party (yours)`, nameB: `${B.theirs.name}'s party`, note: 'a bout on the ladder, fought on Auto', onDone: (r) => this.report(r) });
+    const team = pickChars(g, keys);
+    if (team.length !== PG_TEAM) { this.err = `Pick ${PG_TEAM} to fight with.`; this.emit(); return; }
+    S.pgAtk = team.map((c) => keyOf(g, c));
+    this.at = at; this.atkNames = team.map((c) => c.name);
+    const mine = { kit: partyKit(team) };
+    if (!watch) {
+      // only the result: fought where it stalls nothing (boutAway), then reported
+      this.run('The bout is being fought…', () => boutAway(g, mine, B.theirs, B.bout.seed).catch((e) => { throw fail('setup', 'That bout could not be set up: ' + (e.message || e)); }))
+        .then((res) => { if (res) this.report(res); });
       return;
     }
-    this.report(ARN.boutUnseen(PG_MID, units.a, units.b, { seed: B.bout.seed }));
+    let units;
+    try { units = boutUnits(g, mine, B.theirs); } catch (e) { this.err = 'That bout could not be set up: ' + (e.message || e); this.emit(); return; }
+    const title = `The Ranked Ladder: ${S.player.name} against ${B.theirs.name}`;
+    // on the sand of the arena you are at, with the crowd, when you are there; where you stand otherwise (a bout falls
+    // out the same wherever it is fought on a level floor)
+    const here = g.world?.plan?.meta?.arena?.id === at;
+    g.spectateBout(here ? at : null, null, null, { units, flat: true, seed: B.bout.seed, title, nameA: 'Your four', nameB: B.theirs.house ? B.theirs.name : `${B.theirs.name}'s defence`, note: 'a bout on the Ranked Ladder, fought on Auto', onDone: (r) => this.report({ ...r, watched: true }) });
   }
   report(res) {
     const g = this.g, B = this.bout;
@@ -159,17 +269,24 @@ export class ProvingWorlds {
     return this.run('Sending the result…', async () => {
       const r = await this.req('POST', '/pg/result', { id: B.bout.id, won, rounds: res.rounds, decision: !!res.decision, game: PG_GAME });
       this.bout = null;
-      const how = res.decision ? ' on the judges\' decision' : '';
+      const how = res.decision ? ' on the judges\' decision' : '', at = ARN.ARENAS[this.at] ? this.at : PG_ARENA, A = ARN.ARENAS[at];
+      const opp = B.theirs.house ? B.theirs.name : `${B.theirs.name}'s defence`, rd = `after ${res.rounds} round${res.rounds === 1 ? '' : 's'}`;
+      // the crowd of the arena you fought from saw it: a win is a bout won there (the fame and marks of an even bout:
+      // the Ranked Ladder took the place of the day's card), a loss a bout lost
       if (won) {
-        const rec = ARN.rec(g.S, PG_ARENA);
-        rec.marks = (rec.marks || 0) + 1;
-        g.journal(`Your party beat ${B.theirs.name}'s on the Proving Ground's ladder${how}, after ${res.rounds} round${res.rounds === 1 ? '' : 's'}: +${r.d} rating (now ${r.me.r}), and a mark at the quartermaster.`, true);
-      } else g.journal(`${B.theirs.name}'s party beat yours on the Proving Ground's ladder${how}, after ${res.rounds} round${res.rounds === 1 ? '' : 's'}: ${r.d} rating (now ${r.me.r}).`, true);
+        const got = ARN.won(g.S, at, { fame: RANKED_WIN.fame, marks: RANKED_WIN.marks, mode: 'ranked' });
+        g.journal(`Your four (${(this.atkNames || []).join(', ')}) beat ${opp} on the Ranked Ladder${how}, ${rd}: +${r.d} rating (now ${r.me.r}), and at ${A.short} ${got.marks} marks and +${got.fame} fame.`, true);
+      } else {
+        ARN.lost(g.S, at, { mode: 'ranked' });
+        g.journal(`${opp} beat your four on the Ranked Ladder${how}, ${rd}: ${r.d} rating (now ${r.me.r}).`, true);
+      }
+      g.autosave('ranked ladder', true);
       this.st = await this.req('GET', '/pg');
       return r;
     }).then((r) => {
-      // back to the Proving Ground's screen after watching it
-      if (res.watched && g.mode === 'explore' && !g.ui?.modal) g.ui?.openArena?.(PG_ARENA, null, 'worlds');
+      // back to the arena's screen after watching it
+      if (res.watched && g.mode === 'explore' && !g.ui?.modal) g.ui?.openArena?.(this.at || PG_ARENA, null, 'ranked');
+      if (this.auto) setTimeout(() => this.chore(), 1500);
       return r;
     });
   }

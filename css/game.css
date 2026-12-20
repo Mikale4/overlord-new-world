@@ -850,6 +850,23 @@ body.coop .toasts { top: 38px; }
 /* the Proving Ground across worlds (ui/pgui.js) */
 table.pgtop tr.ok td { color: var(--good, #9fd89f); }
 .modal .pgq { flex: 1; min-width: 0; }
+.pg-av { position: relative; overflow: hidden; flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 17px; color: #fff8e6; background: radial-gradient(circle at 50% 35%, #4a3c2c, #1c1610 75%); border: 1.5px solid rgba(216,180,106,0.55); box-shadow: 0 0 0 2px rgba(0,0,0,0.35), inset 0 -6px 12px rgba(0,0,0,0.35); }
+.pg-av.big { width: 88px; height: 88px; font-size: 30px; }
+.pg-av .coop-face { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pg-av.has-face { color: transparent; }
+.pg-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.pg-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; min-width: 0; }
+.pg-card b { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-card small { font-size: 11px; color: var(--muted); line-height: 1.25; }
+.pg-opp { border-color: rgba(216,180,106,0.45); }
+.pg-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; margin: 6px 0 10px; }
+.pg-who { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left; padding: 6px 8px; border-radius: 10px; border: 1px solid #3d3226; background: rgba(0,0,0,0.22); color: var(--text); font: inherit; cursor: pointer; }
+.pg-who .pg-av { grid-row: 1 / 3; }
+.pg-who b { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-who small { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-who.on { border-color: var(--gold); background: rgba(216,180,106,0.12); }
+.pg-who:disabled { opacity: 0.45; cursor: default; }
+@media (max-width: 520px) { .pg-av.big { width: 64px; height: 64px; font-size: 22px; } .pg-four { gap: 4px; } .pg-pick { grid-template-columns: 1fr 1fr; } }
 .modal input[data-pgn], .modal input[data-pgp] { width: 7.5em; margin-left: 4px; }
 .modal .item .btn.mini { margin-left: auto; flex-shrink: 0; }
 

@@ -106,7 +106,7 @@ export const MODES = {
   duel: { name: 'Single combat', need: 1, desc: 'You alone against one fighter. Your companions watch from the gate. The crowd pays more to see it.' },
   team: { name: 'Team match', need: 1, desc: 'Your party against a team of the same size.' },
   gauntlet: { name: 'Gauntlet', need: 1, desc: 'Five fights back to back with no rest between them. Take the pot after any of them, or lose it all by falling.' },
-  cup: { name: 'Tournament', need: 1, desc: 'Held every day. Eight fighters, single combat, three rounds (sixteen fighters and four rounds when more than four of you enter). Put your own name down and any of your party\'s, each a fighter of their own: they can be drawn against each other. If any of yours wins it, the purse is yours. The arena\'s priests heal everyone between rounds.' },
+  cup: { name: 'Tournament', need: 1, desc: 'Held every day, single combat. You choose the draw: eight fighters and three rounds, or sixteen and four. Put down up to four names, yours and any of your people\'s, from your party, your guild or your lair, each a fighter of their own: they can be drawn against each other. Those with you, you can play; the rest fight on their own while you watch. If any of yours wins it, the purse is yours. The arena\'s priests heal everyone between rounds.' },
   wager: { name: 'Wager', need: 0, desc: 'Bet on today\'s exhibition bouts between other fighters: single combat, pairs, a fighter against a beast, and three against three. The house pays out at the odds it set.' },
   champion: { name: 'Champion', need: 3, desc: 'Challenge the champion of the arena, once a day. Win or lose, the champion comes back stronger from every bout: a level, better gear, a new martial art or harder drills.' },
 };
@@ -526,10 +526,13 @@ export const champGrew = (S, id) => champKit(S, id).steps.at(-1)?.text || null;
 
 // ------------------------------------------------------------------------------------------ the tournament
 // Held every day at every arena (this game's own: in the story the King's Tournament is a rare thing). You put down
-// your own name and any of your party's, a fee each, and every one of them is a fighter of their own in the draw: two
-// of yours can be drawn against each other, and if any of yours wins it the purse is yours. With more than four of
-// you the field is sixteen, and there is a first round before the quarter-finals.
+// up to four names (CUP_MINE): yours and any of your people's, from your party, your guild or your lair, a fee each,
+// and every one of them is a fighter of their own in the draw: two of yours can be drawn against each other, and if
+// any of yours wins it the purse is yours. You choose the draw, eight or sixteen (CUP_SIZES); with sixteen there is a
+// first round before the quarter-finals.
 export const cupDay = () => true;
+export const CUP_SIZES = [8, 16];
+export const CUP_MINE = 4;
 export const nextCup = (A, d) => d;
 export const ROUNDS = ['the quarter-final', 'the semi-final', 'the final'];
 export const cupRounds = (c) => ((c?.size || c?.slots?.length || 8) > 8 ? ['the first round', ...ROUNDS] : ROUNDS);
@@ -544,19 +547,22 @@ export function cupField(S, id, L, n = 7) {
 }
 export function cupState(S, id) { const c = rec(S, id).cup; return c && c.day === dayOf(S.t) ? c : null; }
 // Enter: pays the fees and draws the bracket. you: your name (or null to put down only others); others: those of your
-// party you put down, [{ char, name }]. L: the level of those you put down (the field is drawn round it).
-export function cupEnter(S, id, L, you, others = []) {
+// party you put down, [{ char, name }]. L: the level of those you put down (the field is drawn round it). size: the
+// draw, 8 or 16 (CUP_SIZES).
+export function cupEnter(S, id, L, you, others = [], size = 8) {
   const A = ARENAS[id], r = rec(S, id), d = dayOf(S.t);
   if (!cupDay(A, d)) return `${cap(A.cup.name)} is not today.`;
   if (r.done.cup) return 'You have fought in it today.';
   if (rankOf(r.fame) < A.cup.need) return `${cap(A.cup.name)} takes fighters of the rank of ${RANKS[A.cup.need].name} and up.`;
-  const own = [...(you ? [{ you: true, ours: true, char: 'player', name: you, id: 'you' }] : []), ...others.slice(0, 16 - (you ? 1 : 0)).map((o) => ({ ours: true, char: o.char, name: o.name, id: `own_${o.char}` }))];
+  const own = [...(you ? [{ you: true, ours: true, char: 'player', name: you, id: 'you' }] : []), ...others.map((o) => ({ ours: true, char: o.char, name: o.name, id: `own_${o.char}` }))];
   if (!own.length) return 'Put at least one name down.';
+  if (own.length > CUP_MINE) return `No more than ${CUP_MINE} of yours can go in.`;
+  if (!CUP_SIZES.includes(size)) return 'The draw is of eight or sixteen.';
   const fee = A.cup.fee * own.length;
   if (S.coin < fee) return own.length > 1 ? `The fees for ${own.length} come to ${fmtCoins(fee)}: you can't pay them.` : 'You can\'t pay the entry fee.';
   S.coin -= fee;
   r.done.cup = true;
-  const size = own.length > 4 ? 16 : 8, field = cupField(S, id, L, size - own.length), rr = new RNG(hashStr(`${id}:${d}:draw`));
+  const field = cupField(S, id, L, size - own.length), rr = new RNG(hashStr(`${id}:${d}:draw`));
   const slots = rr.shuffle([...own, ...field]);
   r.cup = { day: d, size, slots, alive: slots.map((_, i) => i), round: 0, log: [], out: false, champion: null, party: own.length > 1, fee };
   return null;
@@ -836,24 +842,46 @@ export const boutCentre = (grid, mid) => ({ x: Math.floor(mid.x) - grid.ox, z: M
 // advance and watchEnd): the same units, the same order, the bell at BELL rounds unless o.bell is false.
 // { winner: 'a' | 'b', rounds, decision }.
 export function fightOut(bt, o = {}) {
-  const n = bt.units.filter((u) => /_[ab]$/.test(u.uid)).length;
+  const n = bout2(bt);
   for (let guard = 0; guard < 6000 && bt.state === 'active'; guard++) {
     if (o.bell !== false && bt.turn >= BELL * n) break;
-    const u = bt.next(); bt.events.length = 0;
-    if (!u) break;
-    if (!u.alive || bt.cur !== u) continue;
-    bt.runAI(u); bt.events.length = 0;
+    boutTurn(bt);
   }
+  return boutEnd(bt, n);
+}
+// fightOut a few turns at a time, the page handed back between them (o.slice: milliseconds of turns at a time): the same
+// fight, for one that may be long (high levels can fight to the bell) where nothing may stall the page.
+export async function fightOutSliced(bt, o = {}) {
+  const n = bout2(bt), slice = o.slice || 12;
+  let t = Date.now();
+  for (let guard = 0; guard < 6000 && bt.state === 'active'; guard++) {
+    if (o.bell !== false && bt.turn >= BELL * n) break;
+    if (Date.now() - t > slice) { await new Promise((r) => setTimeout(r, 0)); t = Date.now(); }
+    boutTurn(bt);
+  }
+  return boutEnd(bt, n);
+}
+const bout2 = (bt) => bt.units.filter((u) => /_[ab]$/.test(u.uid)).length;
+function boutTurn(bt) {
+  const u = bt.next(); bt.events.length = 0;
+  if (!u || !u.alive || bt.cur !== u) return;
+  bt.runAI(u); bt.events.length = 0;
+}
+function boutEnd(bt, n) {
   const mine = (k) => bt.units.filter((u) => u.uid.endsWith('_' + k));
   const hp = (us) => us.reduce((t, u) => t + (u.alive ? u.hp / u.maxHp : 0), 0);
   const st = bt.state, winner = st === 'victory' ? 'a' : st === 'defeat' ? 'b' : hp(mine('a')) >= hp(mine('b')) ? 'a' : 'b';
   return { winner, rounds: boutRounds(bt.turn, n), decision: st === 'active' };
 }
-// A bout on a level floor round mid (x, y, z), fought unseen: boutBattle on flatFloor, then fightOut.
-export function boutUnseen(mid, a, b, o = {}) {
+// A bout on a level floor round mid (x, y, z), before anyone has moved: boutBattle on flatFloor.
+export function boutStart(mid, a, b, o = {}) {
   const grid = flatFloor(Math.floor(mid.x), Math.floor(mid.z), Math.floor(mid.y)), c = boutCentre(grid, mid);
   connectGrid(grid, c.x, c.z);
-  return fightOut(boutBattle(grid, c, a, b, o), o);
+  return boutBattle(grid, c, a, b, o);
+}
+// A bout on a level floor round mid, fought unseen: boutStart, then fightOut.
+export function boutUnseen(mid, a, b, o = {}) {
+  return fightOut(boutStart(mid, a, b, o), o);
 }
 export function simulate(A, B, seed = 1) {
   const W = 11, H = 9, grid = { w: W, h: H, ox: 0, oz: 0, height: new Int16Array(W * H).fill(20), blocked: new Uint8Array(W * H), water: new Uint8Array(W * H), blockH: new Float32Array(W * H) };

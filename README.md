@@ -2280,26 +2280,43 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     capability) is used instead, as before; those accounts are separate from the repository's.
   - The protection is basic, as asked: the repository is public, so anyone could read the saves and the hashes.
     Don't use a password you use anywhere else.
-- **The Proving Ground across worlds** (`js/game/pground.js`, `js/ui/pgui.js`, the save program; the full rules in
-  `docs/ONLINE.md`, The Proving Ground expansion). At E-Rantel's Proving Ground, the **Other worlds** tab, for anyone
-  signed in to an account, in any world (a co-op world or not):
-  - **The ladder.** Enter your party (you and your companions, at full health), and players from every world can be
-    matched against it, even while you are away. Find a bout: the save program picks a party near your rating and
-    level and the fight's seed; both parties fight on Auto, watched from the stands on the sand with the crowd or
-    just the result (the same fight either way). Ratings work as in chess: everyone starts at 1000, and beating a
-    party rated above you gains more. A win also earns a mark at the quartermaster. 10 bouts a day; a bout found and
-    not fought within 15 minutes counts as a loss. The tab shows your rating, your place, your last bouts (and those
-    others fought against your party) and the top thirty.
-  - **The trading post.** Put something from your pack up at a price (not quest papers, not World Items); anyone on
-    any world can buy it, once. What you bought, coin from what you sold, and what you took back wait at the post
-    and come into whichever of your saves you have loaded when you next look in, and only once. A purchase or sale
-    cut off by a lost connection is put right after a minute.
+- **The Ranked Ladder and the Proving Ground across worlds** (`js/game/pground.js`, `js/game/pghouse.js`,
+  `js/game/pgwork.js`, `js/ui/pgui.js`, the save program; the full rules in `docs/ONLINE.md`, The Ranked Ladder, as
+  built). For anyone signed in to an account, in any world (a co-op world or not):
+  - **The Ranked Ladder** (every arena's first tab, in place of the old Today tab; one ladder for all three arenas).
+    Put up a **defence of four**, chosen from you, your party, the people you made at the guild and your lair's
+    members. Players from every world, and the house's own teams, can be matched against it, even while you are
+    away. **Find opponent:** the save program picks a defence near your rating and level and the fight's seed, and you
+    see their four with big moving portraits. Then **choose your four** to attack with (the game remembers the last
+    four, and the picker stays on screen). Both sides fight on Auto, with no items and no fleeing, watched from the
+    stands on the sand with the crowd or just the result (the same fight either way). Ratings work as in chess:
+    everyone starts at 1000, and beating a side rated above you gains more. A win pays 6 fame and 4 marks at the arena
+    you fought from (what an even bout there paid); a loss costs a point of fame. 10 bouts a day; a bout found and not
+    fought within 15 minutes counts as a loss. The tab shows your rating, your place, your last bouts (and those others
+    fought against your defence) and the top thirty.
+  - **The house's teams** (this game's own) climb the same ladder and challenge players' defences too (6 a day each,
+    fought unseen by the game of whoever has the ladder open). Forty generated teams, a wild mix of every playable
+    race and class but each with a front-liner and a healer, levels 5 to 100, built as a player's would be (advanced
+    classes, attribute points, gear for their level). And teams of the story's people, chosen by this game's player:
+    **Darkness** (Momon, Nabe, Hamsuke), **Sebas and the raid on the Eight Fingers** (Sebas, Solution, Climb, Brain),
+    **the King's blades** (Gazef, Brain, Climb), **the Swords of Darkness** and **Foresight**. Anyone recruited into
+    your own world is left out of their team when you meet it (if you have Brain, the raid is Sebas, Solution and
+    Climb). Sebas and Solution fight as the story's levels have them (Sebas 100, Solution 57); which story people make
+    up each team was the player's choice, and the teams' own levels are this game's.
+  - **High-level bouts take the engine a while** (20 to 30 seconds or more for two level-75 sides); a bout taken as
+    "just the result" is fought in a background thread, so the game never freezes while it is worked out.
+  - **Not signed in, or the save program can't be reached:** the Ranked Ladder tab says why and shows the arena's own
+    card of three bouts (easy, even, hard) under it, so fame and marks can still be earned.
+  - **The trading post** (E-Rantel's Proving Ground, the **Other worlds** tab). Put something from your pack up at a
+    price (not quest papers, not World Items); anyone on any world can buy it, once. What you bought, coin from what you
+    sold, and what you took back wait at the post and come into whichever of your saves you have loaded when you next
+    look in, and only once. A purchase or sale cut off by a lost connection is put right after a minute.
   - **Its limits, plainly:** the save program decides the matches, the seeds, the ratings and who gets what at the
     post, but it doesn't fight the bouts (a fight takes far more computing than a free Cloudflare Worker gets a
-    request), so the challenger's game reports the result; and parties and goods come from saves kept in players'
+    request), so a player's game reports the result; and defences and goods come from saves kept in players'
     browsers. Someone who changes the game's code or their save could cheat either.
-  - **The save program has to be redeployed once** for this (the new `server/worker.js`, in place of the old one, on
-    Cloudflare). Until then the tab says it isn't available yet.
+  - **The save program has to be redeployed** for the house's teams (the new `server/worker.js` on Cloudflare). Until
+    then players still fight each other on the ladder, with no house teams.
 - **Online co-op** (`js/game/coop.js`, `js/game/coopsync.js`, `js/net/link.js`, `js/ui/coopui.js`; how it is built
   and the plan for the rest in `docs/ONLINE.md`). Online Co-op on the title screen: up to 10 friends in one New
   World at the same time, each with their own character. Built like the online play in Blockade and Knockback: the
@@ -3070,7 +3087,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   tempered for their level; the beasts are the game's monsters. Each arena has its own level band, purse, races,
   classes and beasts. You fight on the arena's own sand, with the crowd in the stands round you.
 - **Modes:**
-  - *Bouts:* today's card of three, easy, even and hard (the hard one puts one more against you).
+  - *Ranked Ladder:* four of yours on Auto against another player's defence or a house team (above, The Ranked Ladder
+    and the Proving Ground across worlds). It took the place of the day's card of three bouts (easy, even and hard,
+    the hard one putting one more against you), which is still shown under it when you are not signed in.
   - *Beast hunt:* beasts from the hills and beyond, as many as your party's worth: one more wolf than there are
     of you, but fewer of the great ones (a troll counts as about two fighters, a frost dragon nearly three, and an
     elder lich or a soul eater half as much again).
@@ -3087,16 +3106,19 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     three rounds, with healing between rounds. The other matches are fought out by the battle engine, not rolled,
     and the bracket and results are shown. Lose and the rest of it goes on without you; you can still watch it from
     the stands and bet on it.
-    - **Your whole party can enter** (this game's own). Choose who goes in on the Tournament tab: you, any of your
-      companions with you, or all of you, at a fee each. Every one of them is a fighter of their own in the draw,
-      still one against one, so your own people can be drawn against each other. With more than four of you the
-      field is sixteen, with a first round before the quarter-finals.
+    - **Choose the draw: eight or sixteen** (this game's own). Sixteen has a first round before the
+      quarter-finals: one more match to win, and every match won pays its fame and marks; the purse is the same.
+    - **Up to four of yours can enter** (this game's own). Choose who goes in on the Tournament tab: you, the
+      companions in your party, the people you made at the guild and your lair's members, at a fee each. Every one of
+      them is a fighter of their own in the draw, still one against one, so your own people can be drawn against each
+      other.
     - Each match of yours has its own card. **Fight** it yourself (a companion's match: *Fight as* them, alone on the
       sand, and you play them), **watch** them fight it on their own from the stands, or take **just the result**.
       When two of yours meet, you pick which one you play and the other fights you as they would anyone (a copy of
       them, so nothing that happens to it is theirs). The rest of the round is fought once every match of yours in
-      it is decided. A companion who is not with you when their match comes (left waiting, gone) does not come out,
-      and the match goes to the other.
+      it is decided. You can play only someone who is in your party here; one at the guild or the lair can be watched
+      or have the match fought, not played. One who is gone, dead or away with a caravan when their match comes does not come out, and the
+      match goes to the other.
     - **If any of yours wins, the purse is yours.** The trophy (the Victor's Wreath, the King's Champion Sword, the
       Laurel Crown) comes with the first win at each arena; after that, the purse. You are out only when none of
       yours is left in it.
@@ -3112,7 +3134,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       beast, and three against three), one bet on each. The house sets its odds from its own trials of the two
       sides, fought by the engine. Each bout is fought once a day, when you bet on it or sit down to watch it
       without a bet; a bout you have watched cannot be bet on after.
-    - **Backing yourself:** on the Today and Champion tabs and for each of your tournament matches. You can put a stake
+    - **Backing yourself:** on the Champion tab, the day's card (when it is shown) and each of your tournament matches. You can put a stake
       on your own fight before you go out. The house's odds on you come from sizing you up (the same reckoning as the
       danger rating), so an easy fight pays little and a hopeless one pays well. The stake is paid when you win and
       kept when you lose, and it is for one fight only. Your stake on yourself is kept apart from your stake on
@@ -5204,8 +5226,9 @@ js/data/                 races, classes, abilities, items, monsters, blocks, the
                          (household.js), the Ninth and Sixth Floors' people and days (ninth_folk.js,
                          sixth_folk.js), the keepers of the other floors (deep_folk.js)
 js/ui/                   all menus and screens, the mini-map and town maps (minimap.js), the co-op screens
-                         (coopui.js: the co-op panel, the player menu, prompts between players), the Proving
-                         Ground's Other worlds tab (pgui.js; its game side is js/game/pground.js)
+                         (coopui.js: the co-op panel, the player menu, prompts between players), the arenas'
+                         Ranked Ladder tab and the Proving Ground's trading post (pgui.js; its game side is
+                         js/game/pground.js, the house's teams js/game/pghouse.js, unseen bouts js/game/pgwork.js)
 js/net/link.js           online co-op's connections (PeerJS) and the list of open worlds (MQTT)
 js/cine/                 the cinematic and world-event engine: scene format and validator (format.js), compiler
                          (compile.js), player (player.js), ground changes (terrain.js), registry (registry.js), world

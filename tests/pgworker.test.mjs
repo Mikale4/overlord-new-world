@@ -200,3 +200,42 @@ test('the trading post: put up, bought once, paid, and handed over only when the
   assert.equal(o[0].item.id, 'longsword');
   assert.equal((await call('POST', '/pg/trade/buy', { id: s2.j.id, price: 900 }, T.Ren)).status, 410);
 });
+
+test('the house\'s teams: a newer list only, taken off when left out, their challenges reported only by the game given them', async () => {
+  const T = await setup(['Alda', 'Ren']);
+  assert.equal((await call('GET', '/')).j.pgHouse, 1);
+  await enter(T, 'Alda', 10);
+  assert.equal((await call('GET', '/pg', null, T.Alda)).j.house, 0, 'no list yet');
+  const row = (id, lvl) => ({ id, name: 'The ' + id, lvl, sum: [{ n: 'A', c: 'Human Fighter', l: lvl }] });
+  assert.equal((await call('POST', '/pg/house', { ver: 1, rows: [{ id: 'Bad Id!', name: 'x', lvl: 5 }] }, T.Alda)).status, 400);
+  assert.equal((await call('POST', '/pg/house', { ver: 1, rows: [row('h1', 9), row('h2', 11)] }, T.Alda)).status, 200);
+  let st = (await call('GET', '/pg', null, T.Alda)).j;
+  assert.equal(st.house, 1);
+  assert.equal(st.top.filter((r) => r.house).length, 2);
+  // an older or equal list changes nothing; a newer one without h2 takes it off the ladder (its rating kept)
+  assert.equal((await call('POST', '/pg/house', { ver: 1, rows: [row('h9', 9)] }, T.Ren)).j.kept, true);
+  await call('POST', '/pg/house', { ver: 2, rows: [row('h1', 9)] }, T.Ren);
+  st = (await call('GET', '/pg', null, T.Alda)).j;
+  assert.deepEqual(st.top.filter((r) => r.house).map((r) => r.key), ['h~h1']);
+  const L = JSON.parse(GH.files.get('pg/ladder.json').text);
+  assert.equal(L.rows['h~h2'].out, true);
+  // a bout against a house team: the side comes as an id for the game to build
+  const b = (await call('POST', '/pg/bout', {}, T.Alda)).j;
+  assert.equal(b.theirs.house, 'h1');
+  await call('POST', '/pg/result', { id: b.bout.id, won: true, rounds: 4 }, T.Alda);
+  // a challenge: h1 against Alda's defence, handed to the game that asked; only that game may report it
+  const c = (await call('POST', '/pg/chore', {}, T.Ren)).j.chore;
+  assert.equal(c.a.house, 'h1');
+  assert.equal(c.bName, 'Alda');
+  assert.equal(c.b.kit.chars[0].name, 'Alda', 'her defence, to fight');
+  assert.equal((await call('POST', '/pg/chore', {}, T.Ren)).j.chore, null, 'h1 is busy with it');
+  assert.equal((await call('POST', '/pg/chore/result', { id: c.id, won: true, rounds: 6 }, T.Alda)).status, 409, 'not hers to report');
+  const r = (await call('POST', '/pg/chore/result', { id: c.id, won: true, rounds: 6 }, T.Ren)).j;
+  assert.ok(r.d > 0 && r.dB < 0);
+  st = (await call('GET', '/pg', null, T.Alda)).j;
+  assert.equal(st.me.hist[0].vs, 'h~h1');
+  assert.equal(st.me.hist[0].att, false, 'she defended');
+  assert.equal(st.me.hist[0].won, false);
+  assert.equal(st.me.n, 1, 'defending is not one of her bouts of the day');
+  assert.equal((await call('POST', '/pg/chore/result', { id: c.id, won: true, rounds: 6 }, T.Ren)).status, 409, 'once');
+});

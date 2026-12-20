@@ -6,13 +6,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../server/worker.js';
 import { RelayBackend } from '../js/game/account.js';
-import { ProvingWorlds, partyKit, unknownIn, tradeable, OLD } from '../js/game/pground.js';
-import { newCharacter, addClassLevel, gainXP, invCount, invAdd } from '../js/rpg/character.js';
+import { ProvingWorlds, partyKit, unknownIn, tradeable, OLD, rosterOf, pickChars, PG_TEAM, RANKED_WIN } from '../js/game/pground.js';
+import { HOUSE_VER } from '../js/game/pghouse.js';
+import { newCharacter, addClassLevel, gainXP, invCount, invAdd, totalLevel } from '../js/rpg/character.js';
+import { unitFromMonster } from '../js/rpg/combat.js';
 import { startingKit } from '../js/data/kits.js';
 
 function fakeGitHub() {
   const files = new Map(); let n = 0;
-  return async (url, o = {}) => {
+  const f = async (url, o = {}) => {
     const u = new URL(url), path = u.pathname.replace(/^\/repos\/[^/]+\/[^/]+/, ''), method = o.method || 'GET';
     const res = (s, b, raw) => new Response(raw ? b : JSON.stringify(b), { status: s });
     if (path.startsWith('/git/')) return res(200, {});
@@ -24,6 +26,8 @@ function fakeGitHub() {
     const sha = 's' + (++n); files.set(p, { text: Buffer.from(body.content, 'base64').toString(), sha });
     return res(200, { content: { sha } });
   };
+  f.json = (p) => JSON.parse(files.get(p).text);
+  return f;
 }
 const env = { GITHUB_TOKEN: 't', SESSION_SECRET: 'x' };
 const toWorker = (url, o) => worker.fetch(new Request(url, o), env);
@@ -34,17 +38,22 @@ const hero = (name, cls, lvl, isPlayer = false) => {
   c.pendingLevels = 0; c.tactic = 'auto'; if (isPlayer) c.isPlayer = true;
   return c;
 };
-// A player's game, as much of it as the Proving Ground uses.
-async function player(name, cls, lvl, { down = null } = {}) {
+// A player's game, as much of it as the Proving Ground uses: the player, two in the party, and one made at the guild
+// (on the roster without being in the party). house: false leaves the house's teams off the ladder (this world never
+// sends them), so two players meet each other.
+async function player(name, cls, lvl, { down = null, house = false } = {}) {
   const b = new RelayBackend('https://w.example', (url, o) => (down?.on ? Promise.reject(new Error('offline')) : toWorker(url, o)));
   const a = await b.create(name, 'pass');
   b.setAuth(a.auth);
-  const me = hero(name, cls, lvl, true), friend = hero(name + "'s friend", 'cleric', lvl);
-  const S = { player: me, party: [friend], coin: 1000, inv: [], arenas: {} };
-  const g = { S, journals: [], saves: 0, cloud: { backend: b, account: { key: a.key, name: a.name, kind: 'relay' } }, partyChars: () => [me, friend], journal(t) { this.journals.push(t); }, autosave() { this.saves++; return true; }, monsterAlly() { throw new Error('no monsters here'); } };
+  const me = hero(name, cls, lvl, true), friend = hero(name + "'s friend", 'cleric', lvl), sword = hero(name + "'s sword", 'fighter', lvl), shot = hero(name + "'s guild archer", 'ranger', lvl);
+  friend.id = 'f1'; sword.id = 'f2'; shot.id = 'f3';
+  const S = { player: me, party: ['f1', 'f2'], companions: { f1: friend, f2: sword, f3: shot }, made: { f3: {} }, npcs: {}, coin: 1000, inv: [], arenas: {} };
+  const g = { S, journals: [], saves: 0, cloud: { backend: b, account: { key: a.key, name: a.name, kind: 'relay' } }, partyChars: () => [me, friend, sword], journal(t) { this.journals.push(t); }, autosave() { this.saves++; return true; }, monsterAlly: (c) => unitFromMonster(c.monster, 'ally', { lvl: totalLevel(c), name: c.name, uid: c.id }) };
   g.pg = new ProvingWorlds(g);
+  if (!house) g.pg.houseSent = true;
   return g;
 }
+const FOUR = ['player', 'f1', 'f2', 'f3'];
 const realNow = Date.now;
 test.afterEach(() => { Date.now = realNow; });
 
@@ -52,15 +61,27 @@ test('two worlds on the ladder: entered, a bout found, fought on Auto and report
   globalThis.fetch = fakeGitHub();
   const A = await player('Alda', 'fighter', 4), R = await player('Ren', 'mage', 3);
   assert.equal(A.pg.why(), null);
-  await A.pg.enter(); await R.pg.enter();
+  // the roster: you, your party, and the one made at the guild; a defence is exactly four
+  assert.deepEqual(rosterOf(A).map((c) => c.name), ['Alda', "Alda's friend", "Alda's sword", "Alda's guild archer"]);
+  await A.pg.enter(['player', 'f1']);
+  assert.match(A.pg.err, new RegExp(`Pick ${PG_TEAM}`));
+  assert.equal(A.pg.st, null, 'nothing sent');
+  await A.pg.enter(FOUR); await R.pg.enter(FOUR);
   assert.equal(A.pg.err, '');
+  assert.deepEqual(A.S.pgDef, FOUR, 'the defence is remembered');
   assert.equal(A.pg.st.me.name, 'Alda');
-  assert.deepEqual(A.pg.st.me.sum.map((s) => s.n), ['Alda', "Alda's friend"]);
+  assert.deepEqual(A.pg.st.me.sum.map((s) => s.n), ['Alda', "Alda's friend", "Alda's sword", "Alda's guild archer"]);
   await A.pg.find();
   assert.ok(A.pg.bout, A.pg.err);
   assert.equal(A.pg.bout.theirs.name, 'Ren');
-  // the fight, on Auto, and its result sent
-  A.pg.fight(false);
+  assert.equal(A.pg.bout.theirs.kit.chars.length, 4, 'their defence of four, to see before you pick');
+  // four to fight with, picked (not the defence): fought on Auto, and its result sent
+  A.pg.fight(false, ['player', 'f1']);
+  assert.match(A.pg.err, /Pick 4/);
+  assert.ok(A.pg.bout, 'still there to fight');
+  A.pg.err = '';
+  A.pg.fight(false, ['f3', 'f2', 'f1', 'player'], 'capital');
+  assert.deepEqual(A.S.pgAtk, ['f3', 'f2', 'f1', 'player'], 'the four are remembered for next time');
   await new Promise((r) => setTimeout(r, 0));
   while (A.pg.busy) await new Promise((r) => setTimeout(r, 5));
   assert.equal(A.pg.err, '');
@@ -69,8 +90,10 @@ test('two worlds on the ladder: entered, a bout found, fought on Auto and report
   assert.equal(me.w + me.l, 1);
   assert.equal(me.n, 1);
   assert.equal(Math.abs(me.r - 1000), 16);
-  assert.match(A.journals.at(-1), /on the Proving Ground's ladder/);
-  if (me.w) assert.equal(A.S.arenas.erantel.marks, 1, 'a win earns a mark');
+  assert.match(A.journals.at(-1), /on the Ranked Ladder/);
+  // the arena it was fought from: a win there earns its fame and marks, a loss costs a little fame
+  if (me.w) { assert.equal(A.S.arenas.capital.marks, RANKED_WIN.marks); assert.equal(A.S.arenas.capital.fame, RANKED_WIN.fame); } else assert.equal(A.S.arenas.capital.losses, 1);
+  assert.equal(A.S.arenas.erantel, undefined, 'not at E-Rantel');
   await R.pg.refresh();
   assert.equal(R.pg.st.me.r, 2000 - me.r, 'what one gained the other lost');
   assert.equal(R.pg.st.me.hist[0].vsName, 'Alda');
@@ -81,15 +104,63 @@ test('two worlds on the ladder: entered, a bout found, fought on Auto and report
 test('a party holding something this version does not know: the bout is called off', async () => {
   globalThis.fetch = fakeGitHub();
   const A = await player('Alda', 'fighter', 2), R = await player('Ren', 'mage', 2);
-  await A.pg.enter();
-  R.partyChars = () => { const c = hero('Ren', 'mage', 2, true); c.classes.future_class = 3; return [c]; };
-  await R.pg.enter();
-  assert.ok(unknownIn(partyKit(R.partyChars())));
+  await A.pg.enter(FOUR);
+  R.S.player.classes.future_class = 3;
+  await R.pg.enter(FOUR);
+  assert.ok(unknownIn(partyKit(pickChars(R, FOUR))));
   await A.pg.find();
   assert.equal(A.pg.bout, null);
   assert.match(A.pg.err, /doesn't know/);
   assert.equal(A.pg.st.me.hist[0].void != null, true);
   assert.equal(A.pg.st.me.r, 1000, 'no rating lost');
+});
+
+test('the house\'s teams: put on the ladder once, fought like anyone, and challenging defences themselves', async () => {
+  const gh = fakeGitHub();
+  globalThis.fetch = gh;
+  const A = await player('Alda', 'fighter', 4, { house: true });
+  await A.pg.enter(FOUR);
+  assert.equal(A.pg.err, '');
+  assert.equal(A.pg.st.house, HOUSE_VER, 'the list was sent');
+  let L = gh.json('pg/ladder.json');
+  const house = Object.keys(L.rows).filter((k) => k.startsWith('h~'));
+  assert.ok(house.length >= 40, `${house.length} house teams`);
+  assert.ok(house.includes('h~darkness') && house.includes('h~foresight') && house.includes('h~swords_of_darkness'));
+  // another game finds the list there, and doesn't send it again
+  const B = await player('Bera', 'mage', 4, { house: true });
+  await B.pg.enter(FOUR);
+  assert.equal(gh.json('pg/ladder.json').house.at, L.house.at, 'not sent twice');
+  // matched with someone near: a house team, here, of all those on the ladder
+  for (let i = 0; i < 6 && !A.pg.bout?.theirs.house; i++) {
+    if (A.pg.bout) { A.pg.fight(false, FOUR); while (A.pg.busy) await new Promise((r) => setTimeout(r, 5)); }
+    await A.pg.find();
+  }
+  assert.ok(A.pg.bout?.theirs.house, 'a house team came up');
+  const opp = 'h~' + A.pg.bout.theirs.house;
+  A.pg.fight(false, FOUR);
+  await new Promise((r) => setTimeout(r, 0));
+  while (A.pg.busy) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(A.pg.err, '');
+  L = gh.json('pg/ladder.json');
+  assert.equal(L.rows[opp].w + L.rows[opp].l, 1, 'the house team\'s record moved');
+  assert.equal(L.rows[opp].hist[0].att, false, 'it defended');
+  // a challenge from the house: handed to a game that asks, fought there on Auto, and reported (the save program's
+  // dice held at their lowest: the first house team, against the nearest, a quick bout at these levels)
+  const rnd = Math.random;
+  Math.random = () => 0;
+  try { await A.pg.chore(); } finally { Math.random = rnd; }
+  L = gh.json('pg/ladder.json');
+  assert.deepEqual(L.chores, {}, 'settled');
+  const att = Object.entries(L.rows).filter(([k, r]) => k.startsWith('h~') && r.hn === 1);
+  assert.equal(att.length, 1, 'one house team challenged');
+  const [hk, H] = att[0], def = L.rows[H.hist[0].vs];
+  assert.equal(H.hist[0].att, true);
+  assert.equal(def.hist[0].vs, hk);
+  assert.equal(def.hist[0].att, false);
+  assert.equal(H.hist[0].d + def.hist[0].d, 0, 'what one gained the other lost');
+  // not again within the minute
+  await A.pg.chore();
+  assert.equal(Object.values(gh.json('pg/ladder.json').rows).filter((r) => r.hn).length, 1);
 });
 
 test('the trading post between worlds: sold, bought, paid, each thing handed over once', async () => {

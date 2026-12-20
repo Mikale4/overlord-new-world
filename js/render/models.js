@@ -1054,6 +1054,8 @@ export const PRESETS = {
   gondo: { race: 'dwarf', sex: 'm', armor: 'cloth', shirt: 0x6a4a2a, pants: 0x3a2a1a, apron: true, weapon: 'mace', metal: 'iron', hair: 0xb8401a, beard: true, bulky: true },
   lupusregina: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x1a1a1a, helm: 'maid', weapon: 'holy', hair: 0xa02020, hairStyle: 3, skin: 0xd8a888 },
   narberal: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x14141a, helm: 'maid', weapon: 'wand', metal: 'mithril', hair: 0x0c0c0e, hairStyle: 3, skin: 0xf0d8c4 },
+  // Solution Epsilon as she went about the capital beside Sebas: a merchant's golden-haired daughter in a maid's black
+  solution: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x14141a, helm: 'maid', weapon: 'none', hair: 0xe8c860, hairStyle: 3, skin: 0xf4e0cc },
   vampire_bride: { race: 'vampire', sex: 'f', armor: 'robe', armorCol: 0xe8e4dc, helm: 'none', weapon: 'none', hair: 0x2a1a1a, hairStyle: 1, skin: 0xe8e0e0 },
   // the Floor Guardians and the Fifth Floor's torturer, met inside the Tomb (world/tomb.js)
   aura: { race: 'dark_elf', sex: 'f', canon: 'aura', weapon: 'bow', metal: 'wood' },

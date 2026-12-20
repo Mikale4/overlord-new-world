@@ -15,7 +15,7 @@ import { NoticeView } from './noticeview.js';
 import { BrawlView } from './brawlview.js';
 import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, connectGrid, xpShare, countNames, fightUnseen } from '../rpg/combat.js';
 import * as CH from '../rpg/character.js';
-import { charTraits, HAND_TRAITS } from '../rpg/traits.js';
+import { monsterAllyUnit } from '../rpg/monsterally.js';
 import { ITEMS, RECIPES, isEquip, canRune } from '../data/items.js';
 import * as FG from '../rpg/forge.js';
 import * as AG from '../rpg/autogear.js';
@@ -93,7 +93,7 @@ import * as PER from '../data/personality.js';
 import * as TRE from '../data/treasure.js';
 import * as H from '../sim/hunting.js';
 import { Coop } from './coop.js';
-import { ProvingWorlds } from './pground.js';
+import { ProvingWorlds, rosterOf, pickChars } from './pground.js';
 import * as CS from './coopsync.js';
 import { questTargets } from '../ui/minimap.js';
 import * as ARN from '../rpg/arena.js';
@@ -5427,17 +5427,18 @@ export class Game {
     this.arenaPay(id, got, `${left ? 'You walked off the sand and were paid' : 'You took'} the gauntlet's pot after ${got.waves} fight${got.waves === 1 ? '' : 's'}`);
     if (got.lostBet) this.journal(`Your stake of ${fmtCoins(got.lostBet.stake)} on reaching fight ${got.lostBet.target} of the gauntlet is the house's.`);
   }
-  // The tournament (rpg/arena.js): first the names you put down (o.who: 'player' and the ids of companions with you),
-  // then your matches one at a time (o.key, or the next). Each of yours is a fighter of their own: in their match you
+  // The tournament (rpg/arena.js): first the names you put down (o.who: 'player' and the ids of up to four of your
+  // people, from your party, guild or lair; o.size: the draw, 8 or 16), then your matches one at a time (o.key, or the next). Each of yours is a fighter of their own: in their match you
   // play them alone (o.as: 'player' or a companion's id), or watch them fight it on their own (o.how 'watch'), or have
   // it fought out unseen ('result'). In a match between two of yours you pick which you play, and the other fights you
   // as they would anyone. stake: what you put on the one you play.
   arenaCup(id, stake = 0, watch = false, o = {}) {
     const S = this.S, A = ARN.ARENAS[id];
-    if (!ARN.cupState(S, id)) return this.arenaCupEnter(id, o.who);
+    if (!ARN.cupState(S, id)) return this.arenaCupEnter(id, o.who, o.size);
     const nx = o.key ? ARN.cupMine(S, id).find((m) => m.key === o.key) : ARN.cupNext(S, id);
     if (!nx) return ARN.cupNext(S, id) ? 'That match has been fought.' : 'None of yours is left in the tournament.';
-    // one of yours who is not with you now (left behind, gone) does not come out: the match goes to the other
+    // one of yours who is no longer yours to send (dead, gone, away with a caravan) does not come out: the match goes
+    // to the other
     const gone = [nx.a, nx.b].filter((x) => ARN.cupOwn(x) && !this.cupHere(x));
     if (gone.length) {
       const loser = gone[0] === nx.a ? 'a' : 'b';
@@ -5471,6 +5472,7 @@ export class Game {
     if (!side) return 'They are not in that match.';
     const me = side === 'a' ? nx.a : nx.b, opp = side === 'a' ? nx.b : nx.a, as = me.char && me.char !== 'player' ? me.char : null;
     if (!ARN.cupOwn(me)) return 'That one is not yours to play.';
+    if (!this.cupWithYou(me)) return `${me.name} is not in your party here: you can watch them fight it, or have it fought, but not play them.`;
     const ownOpp = ARN.cupOwn(opp), enemies = ownOpp ? [this.cupUnit(opp, 'enemy')] : ARN.foeUnits([opp]);
     const { bet, err } = this.arenaBack(id, ownOpp ? [] : [opp], true, stake, { enemies: ownOpp ? [this.cupUnit(opp, 'enemy')] : null, as });
     if (err) return err;
@@ -5481,13 +5483,14 @@ export class Game {
     if (started === null) { if (bet) S.coin += bet.stake; return 'That match cannot be fought from here.'; }
     return null;
   }
-  // Put the names down (rpg/arena.js cupEnter): you and those of your party you picked, a fee each.
-  arenaCupEnter(id, who = ['player']) {
+  // Put the names down (rpg/arena.js cupEnter): up to four of yours (you, your party, your guild, your lair), a fee
+  // each, in a draw of 8 or 16.
+  arenaCupEnter(id, who = ['player'], size = 8) {
     const S = this.S, A = ARN.ARENAS[id];
-    const picked = this.partyChars().filter((ch) => (who || ['player']).includes(ch === S.player ? 'player' : ch.id));
+    const picked = pickChars(this, who || ['player']);
     if (!picked.length) return 'Put at least one name down.';
     const L = picked.reduce((t, ch) => t + CH.totalLevel(ch), 0) / picked.length;
-    const err = ARN.cupEnter(S, id, L, picked.includes(S.player) ? S.player.name : null, picked.filter((ch) => ch !== S.player).map((ch) => ({ char: ch.id, name: ch.name })));
+    const err = ARN.cupEnter(S, id, L, picked.includes(S.player) ? S.player.name : null, picked.filter((ch) => ch !== S.player).map((ch) => ({ char: ch.id, name: ch.name })), size);
     if (err) return err;
     const fee = ARN.cupState(S, id).fee, names = picked.map((ch) => (ch === S.player ? 'your own name' : `${ch.name}'s`));
     const said = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
@@ -5500,7 +5503,9 @@ export class Game {
     const S = this.S;
     return slot.char === 'player' || (slot.you && !slot.char) ? S.player : S.companions?.[slot.char] || Object.values(S.companions || {}).find((c) => c?.id === slot.char) || null;
   }
-  cupHere(slot) { const ch = this.cupChar(slot); return !!ch && this.partyChars().includes(ch); }
+  // still yours to send (on your roster: game/pground.js rosterOf), and with you to play
+  cupHere(slot) { const ch = this.cupChar(slot); return !!ch && rosterOf(this).includes(ch); }
+  cupWithYou(slot) { const ch = this.cupChar(slot); return !!ch && this.partyChars().includes(ch); }
   // A fighter of the draw as a battle unit on a side: a gladiator as the house builds them, or one of yours as they
   // are, fresh from the priests (a copy: whatever happens to it in a fight they do not play is the match's alone).
   cupUnit(slot, side = 'ally') {
@@ -5972,69 +5977,7 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ NPCs you create (rpg/creation.js)
-  monsterAlly(c) {
-    const u = unitFromMonster(c.monster, 'ally', { lvl: CH.totalLevel(c), name: c.name, uid: c.id, controlled: c.tactic !== 'auto' });
-    // the attribute points spent on it (character.js attrGain): on top of what its kind has at its level
-    const G = CH.attrGain(c);
-    if (G) {
-      u.maxHp = Math.max(1, u.maxHp + G.maxHp); u.maxSp = u.sp = Math.max(0, u.maxSp + G.maxSp);
-      u.s.dmg = u.s.dmg.map((x) => Math.max(1, x + G.hit));
-      for (const k of ['def', 'mdef', 'acc', 'eva', 'crit', 'fort', 'patk', 'pres', 'speed']) u.s[k] = Math.max(0, u.s[k] + G[k]);
-    }
-    // what its kind makes of each kind of training it has levels in (character.js kindMods, data/raceclass.js): Hamsuke's
-    // own, a beast's, a goblin's or a skeleton's, in its own body; and the passives its classes taught it, switched on as
-    // they would be for anyone (character.js classMods)
-    for (const K of [CH.kindMods(c), CH.classMods(c)]) {
-      if (!K) continue;
-      u.maxHp = Math.max(1, Math.round(u.maxHp * (1 + (K.hpPct || 0))));
-      if (K.mpPct) u.maxMp = u.mp = Math.round(u.maxMp * (1 + K.mpPct));
-      u.s.atkPct = (u.s.atkPct || 0) + (K.atkPct || 0);
-      u.s.atkFlat = (u.s.atkFlat || 0) + (K.atkFlat || 0);
-      for (const [k, p] of [['matk', 'matkPct'], ['natk', 'natkPct'], ['heal', 'healPct'], ['pres', 'presPct']]) if (K[p]) u.s[k] *= 1 + K[p];
-      for (const k of ['acc', 'eva', 'def', 'mdef', 'crit', 'fort', 'regen', 'mpRegen', 'counter', 'drain', 'killHeal', 'speed', 'pres', 'patk']) if (K[k]) u.s[k] = Math.max(0, (u.s[k] || 0) + K[k]);
-      if (K.move) u.s.move = Math.max(2, Math.min(8, u.s.move + K.move));
-      if (K.range && u.s.ranged) u.s.range += K.range;
-      if (K.undying) u.undying = (u.undying || 0) + K.undying;
-      if (K.traits.length) { u.traits = new Set([...u.traits, ...K.traits]); if (K.traits.includes('block')) u.shield = true; }
-      if (Object.keys(K.resist).length) { u.resist = { ...u.resist }; for (const [t, r] of Object.entries(K.resist)) { const a = u.resist[t] ?? 1; u.resist[t] = a > 0 ? a * r : a; } }
-      if (K.immune?.length) u.immune = [...new Set([...(u.immune || []), ...K.immune])];
-    }
-    // what its classes teach, as they teach anyone (character.js knownAbilities): every skill and spell, beside its kind's
-    // own attacks. The battle greys out what its body cannot do (character.js handsNeed): a beast has claws and teeth for
-    // fists and blades and its bulk for a shield, but no hands for a bow, a gun, a sword, a staff or a flask
-    for (const id of CH.actives(c)) if (id !== 'attack' && !u.abilities.includes(id)) u.abilities.push(id);
-    u.handsCheck = true;
-    if (CH.noHands(c)) { u.noHands = true; u.unarmed = true; u.claws = true; u.wingShield = true; if (c.beast) u.noVoice = true; }
-    // and the battle habits its classes teach (rpg/traits.js), but for those done with something held
-    for (const t of charTraits(c.classes)) if (!(u.noHands && HAND_TRAITS.has(t))) u.traits.add(t);
-    if (u.traits.has('iaido') && !u.statuses.some((x) => x.id === 'sheathed')) u.statuses.push({ id: 'sheathed', turns: 99 });
-    // the gear it has on, if it has a person's shape (character.js gearGain): what those pieces add to anyone of its level
-    const E = CH.gearGain(c);
-    if (E) {
-      u.maxHp = Math.max(1, u.maxHp + E.maxHp);
-      u.maxMp = u.mp = Math.max(0, u.maxMp + E.maxMp); u.maxSp = u.sp = Math.max(0, u.maxSp + E.maxSp);
-      u.s.dmg = u.s.dmg.map((x) => Math.max(1, x + E.hit));
-      for (const [k, v] of Object.entries(E.num)) u.s[k] = Math.max(k === 'critMult' ? 1 : 0, (u.s[k] || 0) + v);
-      u.s.move = Math.max(2, Math.min(8, u.s.move));
-      if (E.weapon) {
-        Object.assign(u.s, E.weapon);
-        if (E.weapon.ranged && u.ai === 'balanced') u.ai = 'ranged';
-      }
-      if (E.offhand) u.s.offhand = E.offhand;
-      if (E.shield) u.shield = true;
-      if (E.worldItem) u.worldItem = true;
-      u.resist = { ...u.resist };
-      for (const [k, r] of Object.entries(E.resist)) { const a = u.resist[k] ?? 1; u.resist[k] = r.set != null ? r.set : a > 0 ? a * r.mul : a; }
-      if (E.immune.length) u.immune = [...new Set([...(u.immune || []), ...E.immune])];
-      u.gear = true;
-    }
-    // what is in its hand, for the skills that need one (combat.js gearNeeds)
-    if (!u.noHands) { const w = ITEMS[c.equip?.main]?.weapon; u.weaponKind = w?.vis; u.unarmed = !w || !!w.unarmed; }
-    const d = CH.derived(c);
-    u.hp = Math.max(1, Math.round(u.maxHp * Math.min(1, c.hp / d.maxHp)));
-    u.ref = c; u.madeRef = true;
-    return u;
-  }
+  monsterAlly(c) { return monsterAllyUnit(c); }
   creationWhere() { const p = this.player.body.pos; return { pos: { x: p.x, z: p.z }, town: !!this.placeAt(p.x, p.z), night: isNight(hourOf(this.S.t)), abroad: !!this.city, atLair: this.atLair(40) }; }
   createNPC(method, o) {
     const S = this.S;

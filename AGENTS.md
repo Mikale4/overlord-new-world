@@ -124,6 +124,18 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Ranked Ladder in every arena, house teams, tournament draw of 8 or 16** (owner's design, Summoners War-style arena
+  defence). The 'ranked' tab replaces Today ('card' maps to it) in all three arenas; Other worlds keeps only the
+  trading post. Defence of exactly 4 (pground.js `rosterOf`: player, S.party, S.made, lair members if held; PG_TEAM),
+  Find opponent, then pick 4 attackers (S.pgAtk remembered; S.pgDef the defence). Win: RANKED_WIN 6 fame / 4 marks at
+  the arena fought from. Unseen bouts run in a module Worker (pgwork.js; fallback arena.js `fightOutSliced`), same
+  result for the same seed. House teams in pghouse.js (HOUSE_VER; 40 generated, VETERAN deeds so builds reach
+  advanced classes; CURATED: darkness, capital_raid, kings_blades, swords_of_darkness, foresight; members recruited in
+  your world are left out). Server: /pg/house, /pg/chore, /pg/chore/result, `pgHouse: 1` in GET / — needs Lemony
+  Dime to redeploy the Worker; old server = no house teams, still works. New monsters sebas (lv 100), solution (lv
+  57); 'solution' model preset. rpg/monsterally.js holds Game.monsterAlly's body (used by the worker). Cup: CUP_SIZES
+  [8,16], CUP_MINE 4, only those in your party can be played (`cupWithYou`). Not signed in: today's card under the
+  ranked tab. Tests: pground, pghouse, pgworker, arena.
 - **Where gear comes from names guild contracts** (owner: "we can find a second champions belt from the guild
   quests"). Contracts with `gear: tier` pay one piece of that tier (sim/contracts.js gearOf); the item window never
   said so, and the Champion's Belt said "Only the arena gives it". contracts.js `gearContractRanks(id)`, ui.js

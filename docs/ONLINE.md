@@ -602,22 +602,62 @@ players' saved parties (played by Auto), rankings, and a trading post.
 - If the save program ever runs on Cloudflare's paid plan, it could fight the bouts itself and take the reporting out
   of players' hands. Not built.
 
-### The ladder, as built (`js/game/pground.js`, `js/ui/pgui.js`, `tests/pground.test.mjs`, `tests/pgworker.test.mjs`)
+### The Ranked Ladder, as built (`js/game/pground.js`, `js/game/pghouse.js`, `js/game/pgwork.js`, `js/ui/pgui.js`, `tests/pground.test.mjs`, `tests/pghouse.test.mjs`, `tests/pgworker.test.mjs`)
 
-- At E-Rantel's Proving Ground, the arena's screen has a tab, **Other worlds**.
-- **Enter your party:** you and the companions in your party, as they are now, at full health. Enter again whenever
-  your party changes (not in the middle of a bout); withdraw it, and no one is matched with it (your rating is kept
-  for when you come back). Players can be matched with your party while you are away.
-- **Find a bout:** the save program picks the other party and the seed. You see who they are; both parties fight on
-  Auto, as entered. **Watch from the stands** (on the sand at E-Rantel, with the crowd, when you are there) or **Just
-  the result**: the same fight either way.
+- Every arena (the Proving Ground, the Royal Lists, the Imperial Arena) has a **Ranked Ladder** tab, in place of the
+  old Today tab. It is the same ladder from all three. The **Other worlds** tab at E-Rantel keeps only the trading
+  post.
+- **Your defence:** exactly four, chosen from you, the companions in your party, the people you made at the guild
+  and your lair's members (alive, not away with a caravan), as they are now, at full health. Put it up again
+  whenever you like (not in the middle of a bout); take it down, and no one is matched with it (your rating is kept
+  for when you come back). Players and house teams can be matched with your defence while you are away.
+- **Find opponent:** the save program picks a defence near your rating and level (the six nearest by rating and
+  level, not the one you fought last if anyone else is there) and the seed. You see their four, with big moving
+  portraits, then choose **your four** to attack with. The game remembers the last four you attacked with (your
+  defence, the first time), and the picker stays on screen to change them.
+- Both sides fight on **Auto**, as entered: no items, no fleeing. **Watch from the stands** (on the sand of the
+  arena you are at, with the crowd) or **Just the result**: the same fight either way. A bout of high-level sides
+  can take the engine 20 to 30 seconds or more; one fought unseen runs in a background thread (a Web Worker,
+  `pgwork.js`), so the game doesn't freeze. Where a browser has no such thread, it is fought in short slices
+  between frames.
 - **Ratings** as in chess (the Elo reckoning): everyone starts at 1000, and a bout moves the two ratings by up to 32
-  points, more for beating a party rated above you. What one gains, the other loses, whether or not they are online.
-  A win also earns a mark at the Proving Ground's quartermaster (in your world).
+  points, more for beating a side rated above you. What one gains, the other loses, whether or not they are online.
+- **A win** pays the fame and marks of an even bout (6 fame, 4 marks) at the arena you fought it from; a loss costs
+  a point of fame there, as any loss on the sand does.
 - The tab shows your rating, your place, your bouts today (10 a day, days in UTC), your last twelve bouts (yours, and
-  those others fought against your party), and the top thirty.
-- A party holding something this version of the game doesn't know (it was entered from a newer version): the bout
+  those others fought against your defence), and the top thirty, with house teams marked. Outside the top thirty,
+  your own row is shown under it.
+- **Not signed in, or the save program can't be reached:** the tab says why, and the arena's own card of three bouts
+  (easy, even, hard) is shown under it, so fame and marks can still be earned there.
+- A defence holding something this version of the game doesn't know (it was entered from a newer version): the bout
   is called off, with no rating lost, and the game asks you to reload the page for the latest version.
+
+#### House teams (this game's own)
+
+- Teams the game puts on the ladder itself, rows keyed `h~<id>` with no party file. Every game knows the same list
+  (`HOUSE_VER` in `pghouse.js`) and builds a house team from its id, so the save program keeps only names, levels
+  and ratings.
+- **Generated teams (40):** each of four fighters of mixed playable races and classes, built the way a player would
+  be: a front-liner, a healer, a third and a fourth of any kind, at levels from 5 to 100 across the list (each
+  fighter within two of the team's level). Each fighter takes levels in their race's line and in their class's
+  family, reaches the advanced classes, spends attribute points as they go and wears gear for their level.
+- **Curated teams** (chosen by the player who asked for them), people from the story:
+  - **Darkness:** Momon, Nabe and Hamsuke.
+  - **Sebas and the raid on the Eight Fingers:** Sebas, Solution, Climb and Brain.
+  - **The King's blades:** Gazef, Brain and Climb.
+  - **The Swords of Darkness:** Peter, Lukrut, Ninya and Dyne.
+  - **Foresight:** Hekkeran, Imina, Roberdyck and Arche.
+  - A member who is with you in your world (recruited) is left out of their team when you meet it; if that leaves no
+    one, the team comes whole.
+- **The list:** a game that knows a newer list than the ladder sends it once (`POST /pg/house {ver, rows}`); teams
+  left out of a newer list are taken off (their ratings kept). `GET /pg` returns the ladder's list version
+  (`house`).
+- **Their challenges:** each house team challenges others 6 times a day. A game with the Ranked Ladder open asks now
+  and then for one (`POST /pg/chore`, no more than once a minute): the save program gives the house team that has
+  challenged least today, its opponent (as the ladder would pick) and the seed. The game fights it unseen and
+  reports it (`POST /pg/chore/result`); only the game that was given it can report it, and one never reported is
+  dropped after 15 minutes with no change to anyone.
+- An older save program (before `pgHouse: 1` in `GET /`) has no house teams; players still fight each other.
 
 ### The trading post, as built
 

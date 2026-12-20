@@ -657,12 +657,21 @@ test('a tournament every day; your party goes in as fighters of their own, can m
   assert.ok(c3.watching || c3.champion != null);
 });
 
-test('more than four of you: sixteen in the draw, and a first round before the quarter-finals', () => {
+test('the draw you choose: eight or sixteen, up to four of yours, and a first round before the quarter-finals in sixteen', () => {
   const S = state(41, 10000);
   ARN.rec(S, 'erantel').fame = 50;
   const others = ['a', 'b', 'c', 'd'].map((k) => ({ char: k, name: `Comp ${k}` }));
-  assert.equal(ARN.cupEnter(S, 'erantel', 10, 'Mira', others), null);
+  assert.deepEqual(ARN.CUP_SIZES, [8, 16]);
+  assert.match(ARN.cupEnter(S, 'erantel', 10, 'Mira', others, 16), /No more than 4/, 'five of yours is too many');
+  assert.match(ARN.cupEnter(S, 'erantel', 10, 'Mira', others.slice(0, 3), 12), /eight or sixteen/);
+  assert.equal(S.coin, 10000, 'nothing paid');
+  const S8 = state(41, 10000);
+  ARN.rec(S8, 'erantel').fame = 50;
+  assert.equal(ARN.cupEnter(S8, 'erantel', 10, 'Mira', others.slice(0, 3)), null);
+  assert.equal(ARN.cupState(S8, 'erantel').slots.length, 8, 'eight unless you say');
+  assert.equal(ARN.cupEnter(S, 'erantel', 10, 'Mira', others.slice(0, 3), 16), null);
   const c = ARN.cupState(S, 'erantel');
+  assert.equal(c.slots.filter(ARN.cupOwn).length, 4);
   assert.equal(c.slots.length, 16);
   assert.deepEqual(ARN.cupRounds(c), ['the first round', 'the quarter-final', 'the semi-final', 'the final']);
   assert.equal(ARN.cupNext(S, 'erantel').name, 'the first round');
@@ -696,16 +705,51 @@ test('in the game: a companion fights their own tournament match alone, played b
   // the other of yours: fought out unseen
   const m2 = ARN.cupMine(S, 'erantel')[0];
   if (m2) { assert.equal(g.arenaCup('erantel', 0, false, { key: m2.key, how: 'result' }), null); assert.ok(c.decided[`0:${m2.k}`] || c.round > 0); }
-  // a companion who is not with you does not come out to fight: the match goes to the other
+  // one of yours who is not with you (waiting at home, or at the guild or the lair) fights on their own: you can watch it
+  // or have it fought, not play them
   const S2 = makeGame();
   const comp2 = CH.newCharacter({ id: 'clemx', name: 'Clem', race: 'human', sex: 'f', cls: 'thief' });
   S2.S.companions.clemx = comp2; S2.S.party.push('clemx');
   ARN.rec(S2.S, 'erantel').fame = 50;
   S2.arenaCup('erantel', 0, false, { who: ['clemx'] });
   comp2.waitAt = { place: 'home' };
-  assert.equal(S2.arenaCup('erantel', 0, false, {}), null);
-  assert.ok(S2.S.journal.some((j) => /Clem is not here to fight/.test(j.text)));
-  assert.ok(ARN.cupState(S2.S, 'erantel').out);
+  assert.match(S2.arenaCup('erantel', 0, false, {}), /Clem is not in your party here/);
+  const m3 = ARN.cupMine(S2.S, 'erantel')[0];
+  assert.equal(S2.arenaCup('erantel', 0, false, { key: m3.key, how: 'result' }), null);
+  assert.ok(ARN.cupState(S2.S, 'erantel').decided[m3.key], 'fought, unseen');
+  // and one no longer yours to send (dead) does not come out: the match goes to the other
+  const S3 = makeGame();
+  const comp3 = CH.newCharacter({ id: 'clemy', name: 'Clem', race: 'human', sex: 'f', cls: 'thief' });
+  S3.S.companions.clemy = comp3; S3.S.party.push('clemy');
+  ARN.rec(S3.S, 'erantel').fame = 50;
+  S3.arenaCup('erantel', 0, false, { who: ['clemy'] });
+  S3.S.npcs.clemy = { alive: false };
+  assert.equal(S3.arenaCup('erantel', 0, false, {}), null);
+  assert.ok(S3.S.journal.some((j) => /Clem is not here to fight/.test(j.text)));
+  assert.ok(ARN.cupState(S3.S, 'erantel').out);
+});
+
+test('in the game: up to four go in from your party, guild and lair, in the draw you choose', () => {
+  const g = makeGame(), S = g.S;
+  ARN.rec(S, 'erantel').fame = 50;
+  S.coin = 5000;
+  const mk = (id, nm) => { const c = CH.newCharacter({ id, name: nm, race: 'human', sex: 'm', cls: 'fighter' }); levelTo(c, 6); S.companions[id] = c; return c; };
+  mk('p1', 'Pell'); S.party.push('p1');
+  mk('g1', 'Gorm'); S.made = { ...(S.made || {}), g1: {} }; // made at the guild, not in the party
+  mk('g2', 'Grell'); S.made.g2 = {};
+  mk('g3', 'Gwen'); S.made.g3 = {};
+  assert.match(g.arenaCup('erantel', 0, false, { who: ['player', 'p1', 'g1', 'g2', 'g3'], size: 16 }), /No more than 4/);
+  assert.equal(g.arenaCup('erantel', 0, false, { who: ['p1', 'g1', 'g2', 'g3'], size: 16 }), null);
+  const c = ARN.cupState(S, 'erantel');
+  assert.equal(c.size, 16);
+  assert.deepEqual(c.slots.filter(ARN.cupOwn).map((x) => x.char).sort(), ['g1', 'g2', 'g3', 'p1']);
+  // Gorm is at the guild: his match is watched or fought unseen, not played
+  const m = ARN.cupMine(S, 'erantel').find((x) => [x.a.char, x.b.char].includes('g1') && x.mine !== 'both');
+  if (m) {
+    assert.match(g.arenaCup('erantel', 0, false, { key: m.key, as: 'g1' }), /not in your party here/);
+    assert.equal(g.arenaCup('erantel', 0, false, { key: m.key, how: 'result' }), null);
+    assert.ok(c.decided[m.key]);
+  }
 });
 
 test('the real fight: a companion alone on the sand is the only one of yours in it', () => {

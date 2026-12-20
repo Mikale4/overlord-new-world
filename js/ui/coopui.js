@@ -1,6 +1,6 @@
 import { claimWorld, restoreCheckpoint } from '../game/worldsession.js';
-import { syncIndex, cached, entry, forgetWorld, resumeElsewhere } from '../game/worldindex.js';
-import { putKept, othersKept, whoOf } from '../game/coopkeep.js';
+import { syncIndex, cached, entry, forgetWorld, resumeElsewhere, mergeChars } from '../game/worldindex.js';
+import { putKept, othersKept, whoOf, seenKept } from '../game/coopkeep.js';
 // The co-op screens (game/coop.js): Online on the title (your co-op worlds, a new one, joining one by its code or
 // from the list of open worlds), the bar that shows you are online, the chat, and the host's "let them in?".
 import { el, esc } from './dom.js';
@@ -52,6 +52,19 @@ export function installCoopUI(UI) {
   P.openCoop = function openCoop(note = '') {
     const g = this.g, C = g.coop, me = C.me(), signed = !!g.cloud?.account;
     const worlds = C.worlds();
+    // Your other characters a shared world keeps (game/coopkeep.js), as this device's save of it and your account's
+    // list of worlds (game/worldindex.js, from your other devices) last saw them: a Play as for each.
+    const alsoOf = (id, list) => {
+      const S = C.savedWorld(id);
+      if (!S?.coop.persistent || !me?.key) return [];
+      const mine = whoOf(S);
+      return mergeChars(othersKept(S, me.key), list?.find((e) => e.id === id)?.chars).filter((c) => c.who !== mine);
+    };
+    const alsoHTML = (id, list) => {
+      const others = alsoOf(id, list);
+      return others.length ? `<small class="muted">Also yours in this world: ${others.map((c) => `${esc(c.name)} · Lv ${c.lvl}`).join(', ')}</small>
+        <div class="row">${others.map((c) => `<button class="btn" data-as="${esc(id)}" data-who="${esc(c.who)}">Play as ${esc(c.name)}</button>`).join('')}</div>` : '';
+    };
     const slots = g.listSaves().filter(s => s.meta).map(({slot, meta}) =>
       `<option value="${slot}">${slot} · ${esc(meta.name)} · Lv ${meta.lvl} · Day ${meta.day} · ${esc(this.ago(meta.real))}</option>`).join('');
     const m = this.open('wide coop', `<h2>Online co-op</h2>
@@ -63,11 +76,9 @@ export function installCoopUI(UI) {
       ${worlds.length ? `<div class="col">${worlds.map(w => {
         const S = C.savedWorld(w.id);
         const code = S?.coop.code || w.meta.coop.code;
-        // (your other characters this world keeps, as this device last saw it: game/coopkeep.js)
-        const others = S?.coop.persistent ? othersKept(S, me?.key) : [];
         return `<div class="pcard coopw"><b>${esc(w.name)}</b> <small>${esc(w.meta.name)} · Lv ${w.meta.lvl} · ${S ? (S.coop.persistent ? 'Shared world' : 'Local Day ' + (Math.floor(S.t / 86400) + 1)) : 'Invitation needed'}</small>
-        ${others.length ? `<small class="muted">Also yours in this world: ${others.map((c) => `${esc(c.name)} · Lv ${c.lvl}`).join(', ')}</small>` : ''}
-        <div class="row">${S || code ? `<button class="btn primary" data-play="${esc(w.id)}">${S ? 'Play' : 'Request to join'}</button>` : 'Ask a member for the code.'}${others.map((c) => `<button class="btn" data-as="${esc(w.id)}" data-who="${esc(c.who)}">Play as ${esc(c.name)}</button>`).join('')}</div></div>`;
+        ${S?.coop.persistent ? `<div class="col" data-also="${esc(w.id)}">${alsoHTML(w.id, cached(g))}</div>` : ''}
+        <div class="row">${S || code ? `<button class="btn primary" data-play="${esc(w.id)}">${S ? 'Play' : 'Request to join'}</button>` : 'Ask a member for the code.'}</div></div>`;
       }).join('')}</div>` : ''}
       <div data-elsewhere class="col"></div>
       <p class="muted" data-none ${worlds.length ? 'hidden' : ''}>None yet.</p>
@@ -129,9 +140,18 @@ export function installCoopUI(UI) {
         if (e) this.resumeRemoteWorld(e);
       });
     };
+    // (the Play as lines again, once the list is fetched)
+    const fillAlso = (list) => {
+      if (!list) return;
+      for (const box of m.querySelectorAll?.('[data-also]') || []) {
+        if (!box.isConnected) continue;
+        box.innerHTML = alsoHTML(box.dataset.also, list);
+        this.bind(box, '[data-as]', playAs);
+      }
+    };
     if (signed) {
       showElsewhere(cached(g));
-      syncIndex(g, worlds.map(w => C.savedWorld(w.id)?.coop)).then(showElsewhere).catch(e => console.warn('World list:', e));
+      syncIndex(g, worlds.map(w => C.savedWorld(w.id))).then((list) => { showElsewhere(list); fillAlso(list); }).catch(e => console.warn('World list:', e));
     }
     this.bind(m, '[data-play]', d => {
       if (!name()) return;
@@ -142,10 +162,11 @@ export function installCoopUI(UI) {
       else this.coopOpenSaved(d.play);
     });
     // (Play as: one of your other characters this world keeps; the one this device has stays kept in the world)
-    this.bind(m, '[data-as]', d => {
+    const playAs = (d) => {
       if (!name()) return;
       if (C.savedWorld(d.as)?.coop.persistent) this.resumeSharedWorld(d.as, false, Date.now() + 65000, d.who);
-    });
+    };
+    this.bind(m, '[data-as]', playAs);
     this.bind(m, '[data-new]', () => {
       if (!name()) return;
       const wn = m.querySelector('#coopnew').value.trim() || `${C.me().name}'s world`;
@@ -174,6 +195,7 @@ export function installCoopUI(UI) {
       await C.finishing;
       if (retry) await new Promise(resolve => setTimeout(resolve, 1600));
       if (this.modal !== m) return;
+      const seen = seenKept(S, C.me()?.key); // (before the checkpoint is laid over this device's save)
       const session = await claimWorld(g, S);
       if (this.modal !== m) { await session?.release?.(); return; }
       if (session?.active) return this.coopJoin(session.code, null, id, false, deadline, want);
@@ -183,7 +205,7 @@ export function installCoopUI(UI) {
       const kept = session?.snapshot?.chars?.[C.me()?.key], key = C.me()?.key;
       let play = S;
       try {
-        const pick = kept ? C.mineOf(S, { kept, world: S.coop }, want) : null;
+        const pick = kept ? C.mineOf(S, { kept, world: S.coop, seen }, want) : null;
         if (pick) {
           const K = pick.S;
           K.coop = { ...(K.coop || {}), ...S.coop };

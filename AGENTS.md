@@ -124,6 +124,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Co-op: the phone is offered characters it never saw** (owner's report: PC chose Mihe, leaving Aisha, whose last
+  save was older than the phone's, so the phone neither asked nor listed her). chooseKept `seen` (coopkeep.js
+  seenKept), worldindex.js `chars` per world entry (charsOf/mergeChars), coopui.js `[data-also]` filled again after
+  syncIndex. Tests: coopkeep (21), worldindex (6).
 - **Co-op: a world keeps all your characters** (`js/game/coopkeep.js` putKept/keptAll/keptOf/chooseKept/pickKept/othersKept,
   `coop.js` mineOf/welcomed, `ui/coopui.js` openCoop "Play as"/resumeSharedWorld, `worldindex.js` resumeElsewhere).
   Up to 4 characters per member per world (top + `alts`). The owner played Aisha (PC) and Mihe (phone) in wawaa's

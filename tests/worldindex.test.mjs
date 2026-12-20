@@ -165,3 +165,26 @@ test('not a member any more: the world refuses', async () => {
   const { w } = await sharedWorld();
   await assert.rejects(WI.resumeElsewhere(makeGame('overlord_nw_r_zed_2_', 'Zed'), WI.entryOf(w)), (e) => e.status === 403);
 });
+
+// Each world on the list names your characters it keeps, merged from every device, so each device's Online card
+// lists them (Play as): the PC knew of Aisha and Mihe in the world, the phone only of Mihe.
+test('the list carries your characters in each world, merged across devices', async () => {
+  const K = await import('../js/game/coopkeep.js');
+  const w = { ...W(), persistent: true };
+  const save = (name, made, kept) => ({ coop: { ...w }, created: made, player: { name, classes: { cleric: name === 'Aisha' ? 75 : 22 } }, coopKept: kept });
+  const mihe = { who: 'c2', name: 'Mihe', lvl: 22, day: 3, real: 2000, data: K.packKept('{}') };
+  const aisha = { who: 'c1', name: 'Aisha', lvl: 75, day: 30, real: 1000, data: K.packKept('{}') };
+  const pc = makeGame('overlord_nw_r_mihe_pc7_', 'Mihe'), phone = makeGame('overlord_nw_r_mihe_phone7_', 'Mihe');
+  // (the PC plays Mihe; its save knows the world keeps both)
+  let list = await WI.syncIndex(pc, [save('Mihe', 2, { [pc.coop.me().key]: { ...mihe, alts: [aisha] } })]);
+  assert.deepEqual(list.find((e) => e.id === w.id).chars.map((c) => c.name), ['Mihe', 'Aisha']);
+  // (the phone's save knows only Mihe: Aisha stays on the list)
+  list = await WI.syncIndex(phone, [save('Mihe', 2, { [phone.coop.me().key]: mihe })]);
+  const e = list.find((x) => x.id === w.id);
+  assert.deepEqual(e.chars.map((c) => [c.name, c.lvl]), [['Mihe', 22], ['Aisha', 75]]);
+  assert.deepEqual(WI.cached(phone).find((x) => x.id === w.id).chars.map((c) => c.who), ['c2', 'c1'], 'and in the copy shown at once next time');
+  // (noteWorld with nothing new: nothing sent)
+  assert.equal(await WI.noteWorld(phone, w, save('Mihe', 2, { [phone.coop.me().key]: mihe })), null);
+  // (junk in the list is cleaned)
+  assert.deepEqual(WI.mergeChars([], [{ who: 'a', name: 'A', lvl: 1, real: 5 }, { who: 'a', name: 'A2', lvl: 2, real: 9 }]).map((c) => c.name), ['A2']);
+});

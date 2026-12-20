@@ -2455,10 +2455,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     the newer one is played. **Play** with nobody hosting chooses the same way, from the world's last checkpoint,
     when this device has its own save of the world.
     **Several characters in one world.** A world keeps up to four characters per player, not only the last one
-    played: play Aisha on the PC and Mihe on the phone in the same world, and the world keeps both. When another
-    character of yours was played there since this device last saved the world, you are asked which to play. The
-    world's card on the Online screen lists your other characters it keeps ("Also yours in this world") with a
-    **Play as** button for each, to switch any time; the one this device had stays kept in the world. A device that
+    played: play Aisha on the PC and Mihe on the phone in the same world, and the world keeps both. When the world
+    keeps another character of yours that this device hasn't seen there yet, or one played since this device last
+    saved the world, you are asked which to play. The world's card on the Online screen lists your other characters
+    it keeps ("Also yours in this world") with a **Play as** button for each, to switch any time; the one this device
+    had stays kept in the world. The card learns them from this device's save of the world and from your account's
+    list of worlds, which names your characters in each world as your devices last saw them. A device that
     has never had the world asks which one, when it keeps more than one. Past four, the one played longest ago goes.
     Before, a world kept one character per player, so the device that played last pushed the other character out.
     Only characters saved after this update are kept, so play once (or save) on the device that has your character

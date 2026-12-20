@@ -98,7 +98,10 @@ was dropped for this.)
   played on top, the others in `alts` (`ALTS_MAX` 3, the oldest dropped). Checkpoints carry everyone's top record
   before any alts (`keptOf`, `CHARS_MAX`). A device with no copy plays the kept one (asked which, with several); an
   older copy of the same character gives way to it; another character played since this device last saved the
-  world (`coop_<id>_meta.real`) asks which to play. The Online card's **Play as** (`want`) picks any kept one. The
+  world (`coop_<id>_meta.real`), or one this device's save never knew the world keeps (`seenKept`, taken before the
+  checkpoint is laid over it), asks which to play. A guest's save takes the welcome's `kept` too, so it is asked once.
+  The account's world list (`worldindex.js`) names your characters per world (`chars`, merged across devices), so
+  every device's card can offer them. The Online card's **Play as** (`want`) picks any kept one. The
   character a device had when another is picked is kept too (`left`, sent as `{t:'keep'}` or put in the restored
   save). A member who picked a save to bring (Join a world)
   but already has a character in that world is asked too: OK brings the picked one in its place (in this world

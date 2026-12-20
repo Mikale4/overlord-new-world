@@ -155,7 +155,10 @@ export function openKept(r, W) {
 // device's own. Joining a host (coop.js mineOf) and resuming a shared world from its last checkpoint
 // (ui/coopui.js resumeSharedWorld) both choose this way: before, resuming always played this device's own, so a
 // level 1 character made on a phone stood in for the level 75 one played on the PC.
-export function chooseKept(local, kept, W, real, ask) {
+//   (seen: the characters of yours this device's save already knew the world keeps. One it never saw is asked
+//   about too, however long ago it was played: the PC chose Mihe, leaving Aisha, whose last save was older than the
+//   phone's, so the phone was never offered her.)
+export function chooseKept(local, kept, W, real, ask, seen = null) {
   const all = keptAll(kept);
   if (!all.length) return null;
   if (!local) {
@@ -166,13 +169,13 @@ export function chooseKept(local, kept, W, real, ask) {
     }
     return null;
   }
-  const mine = whoOf(local), newer = all.filter((c) => c.real > real);
-  for (const c of newer) {
-    if (c.who === mine) continue;
+  const mine = whoOf(local);
+  for (const c of all) {
+    if (c.who === mine || !(c.real > real || (seen && !seen.has(c.who)))) continue;
     const S = openKept(c, W);
     if (S && ask(keptQuestion(local, c))) return pickKept(local, kept, W, c.who, real);
   }
-  const same = newer.find((c) => c.who === mine), S = same && openKept(same, W);
+  const same = all.find((c) => c.who === mine && c.real > real), S = same && openKept(same, W);
   return S ? { S, left: null } : null;
 }
 // One character of yours the world keeps, by its mark (who), to play instead of this device's own (the Online card's
@@ -185,6 +188,8 @@ export function pickKept(local, kept, W, who, real = 0) {
   try { left = record(JSON.stringify(local)); left.real = Math.min(left.real, real || left.real); } catch (e) { console.warn(e); }
   return { S, left };
 }
+// The marks of the characters of yours a save of a world knows the world keeps (chooseKept's seen).
+export const seenKept = (S, key) => new Set(keptAll(S?.coopKept?.[key]).map((c) => c.who));
 // Your other characters a world keeps, as this device last saw them (the Online card).
 export function othersKept(S, key) {
   if (!S || !key) return [];

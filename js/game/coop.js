@@ -46,7 +46,7 @@ import { canRecall, recall } from './pursuit.js';
 import { CoopGuild } from './coopguild.js';
 import { CoopTrade } from './cooptrade.js';
 import { CoopWanted } from './coopwanted.js';
-import { CoopKeep, openKept, whoOf, chooseKept, pickKept, keptAll } from './coopkeep.js';
+import { CoopKeep, openKept, whoOf, chooseKept, pickKept, keptAll, seenKept, putKept } from './coopkeep.js';
 import { noteWorld } from './worldindex.js';
 
 export const MAX_MEMBERS = 10;
@@ -416,6 +416,8 @@ export class Coop {
       }
     }
     if (mine) {
+      // (your characters the world keeps, into your save of it: asked about once, listed on the Online card)
+      try { if (m.kept) putKept(mine, this.meKey, m.kept); } catch (e) { console.warn(e); }
       this.enter(mine, m);
       // (the character this device had, when you chose another: the world keeps it too)
       if (kept && mine === kept && pick.left) this.conn?.send({ t: 'keep', r: pick.left });
@@ -429,14 +431,15 @@ export class Coop {
   // this device's (or make one).
   // Returns { S, left } (game/coopkeep.js chooseKept) or null. With a character picked on the Online card (want: its
   // mark), that one.
+  // m.seen: what this device's save knew of them before the world's checkpoint was laid over it (resuming).
   mineOf(local, m, want = this.ui?.want) {
     const real = store.json(this.g.savePrefix() + 'coop_' + m.world.id + '_meta')?.real || 0;
     if (this.ui?.want) this.ui.want = null;
     const picked = want && pickKept(local, m.kept, m.world, want, real);
-    return picked || chooseKept(local, m.kept, m.world, real, (text) => window.confirm(text));
+    return picked || chooseKept(local, m.kept, m.world, real, (text) => window.confirm(text), m.seen || seenKept(local, this.me()?.key));
   }
   // A shared world you are in goes on your account's list, so Play finds it on your other devices (game/worldindex.js).
-  noteWorld() { noteWorld(this.g, this.world).catch((e) => console.warn('World list:', e)); }
+  noteWorld() { noteWorld(this.g, this.world, this.g.S).catch((e) => console.warn('World list:', e)); }
   // Into the world: your own save of it, with the host's world laid over it.
   enter(S, m) {
     const g = this.g, W = m.world;

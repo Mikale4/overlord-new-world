@@ -419,18 +419,19 @@ test('a checkpoint leaves out other characters before anyone\'s last-played one'
   assert.deepEqual(K.keptOf(h.S)[ME].alts.map((c) => c.name), ['Mihe', 'Big1', 'Big2']);
 });
 
-test('resuming: another character older than this device\'s last save is not asked about; Play as picks it, the world keeps both', async () => {
+test('resuming: another character older than this device\'s last save, already seen here, is not asked about; Play as picks it, the world keeps both', async () => {
   const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc12_');
   pc.S.player.name = 'Aisha'; pc.S.coin = 7500;
   assert.ok(pc.save('auto'));
   const data = checkpoint(h.S);
   const aisha = data.chars[ME].who;
-  // the phone played Mihe after that
+  // the phone played Mihe after that, and its save knows the world keeps Aisha
   const phone = sharedDevice('overlord_nw_phone12_', 'Mihe', 3, pc.S.created + 99);
+  K.putKept(phone.S, ME, data.chars[ME]); assert.ok(phone.save(phone.coopSlot(), true));
   localStorage.setItem('overlord_nw_phone12_coop_' + W().id + '_meta', JSON.stringify({ real: data.chars[ME].real + 60000 }));
   let was = asked;
   let r = await resumeOn(phone, data);
-  assert.equal(asked, was, 'not asked: the phone has seen the world since Aisha was played');
+  assert.equal(asked, was, 'not asked: the phone has seen her and played since');
   assert.equal(r.played.player.name, 'Mihe');
   // the Online card shows her, from what this device saw of the world
   assert.deepEqual(K.othersKept(r.played, ME).map((c) => c.name), ['Aisha']);
@@ -447,8 +448,11 @@ test('resuming: another character older than this device\'s last save is not ask
   assert.equal(K.openKept(mihe, W()).coin, 3, 'Mihe as the phone had her');
   assert.ok(mihe.real <= data.chars[ME].real + 60000, 'kept as of the phone\'s last save, not as new');
   assert.equal(K.keptOf(r.played)[ME].alts?.length, 1, 'and the next checkpoint carries both');
-  // a Play as for a character the world no longer keeps: this device's own, and you are told
+  // a Play as for a character the world no longer keeps: you are told, and choose as Play does (this phone never
+  // saw Aisha: asked; Cancel: its own)
+  answer = false;
   r = await resumeOn(sharedDevice('overlord_nw_phone12b_', 'Mihe', 4, pc.S.created + 99), data, 'c-gone');
+  answer = true;
   assert.equal(r.played.player.name, 'Mihe');
   assert.ok(r.toasts.some((t) => /no longer kept/.test(t)));
 });
@@ -495,4 +499,56 @@ test('a device with no save of the world and several characters kept: you pick',
   was = asked;
   assert.equal(K.chooseKept(null, K.keptAll(kept)[1], W(), 0, (t) => window.confirm(t)).S.player.name, 'Aisha');
   assert.equal(asked, was);
+});
+
+// The owner's report after the update: the PC chose Mihe and so left Aisha in the world, kept as of her last save
+// there, older than the phone's last save. The phone was never offered her (not newer), and its card did not list
+// her (its save had never seen her).
+test('a character this device has never seen the world keep is asked about, however old', async () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc15_');
+  pc.S.player.name = 'Aisha'; pc.S.coin = 7500;
+  assert.ok(pc.save('auto'));
+  const data = checkpoint(h.S);
+  const phone = sharedDevice('overlord_nw_phone15_', 'Mihe', 3, pc.S.created + 99);
+  localStorage.setItem('overlord_nw_phone15_coop_' + W().id + '_meta', JSON.stringify({ real: data.chars[ME].real + 600000 }));
+  let was = asked;
+  answer = false;
+  let r = await resumeOn(phone, data);
+  assert.equal(asked, was + 1, 'asked about Aisha');
+  assert.equal(r.played.player.name, 'Mihe', 'Cancel: Mihe');
+  // the phone's save now knows her: listed on its card, and not asked again
+  assert.deepEqual(K.othersKept(r.played, ME).map((c) => c.name), ['Aisha']);
+  phone.S = r.played; assert.ok(phone.save(phone.coopSlot(), true));
+  was = asked;
+  r = await resumeOn(phone, data);
+  assert.equal(asked, was, 'asked once');
+  answer = true;
+  // OK on a phone that never saw her: Aisha
+  const phone2 = sharedDevice('overlord_nw_phone15b_', 'Mihe', 3, pc.S.created + 99);
+  localStorage.setItem('overlord_nw_phone15b_coop_' + W().id + '_meta', JSON.stringify({ real: data.chars[ME].real + 600000 }));
+  r = await resumeOn(phone2, data);
+  assert.equal(r.played.player.name, 'Aisha');
+  assert.deepEqual(K.keptAll(r.played.coopKept[ME]).map((c) => c.name).sort(), ['Aisha', 'Mihe']);
+});
+
+test('joining a host: your characters it keeps go into your save of the world, so you are asked about one once', () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc16_');
+  pc.S.player.name = 'Aisha';
+  assert.ok(pc.save('auto'));
+  const phone = memberGame(hostGame(), 'overlord_nw_phone16_');
+  phone.S.created = pc.S.created + 5; phone.S.player.name = 'Mihe';
+  assert.ok(phone.save('auto', true));
+  localStorage.setItem('overlord_nw_phone16_coop_' + W().id + '_meta', JSON.stringify({ real: h.S.coopKept[ME].real + 600000 }));
+  let was = asked;
+  answer = false;
+  const first = join(phone, welcome(h));
+  assert.equal(asked, was + 1);
+  assert.equal(first.entered.player.name, 'Mihe');
+  assert.deepEqual(K.othersKept(first.entered, ME).map((c) => c.name), ['Aisha']);
+  phone.S = first.entered; assert.ok(phone.save('auto', true));
+  localStorage.setItem('overlord_nw_phone16_coop_' + W().id + '_meta', JSON.stringify({ real: h.S.coopKept[ME].real + 600000 }));
+  was = asked;
+  join(phone, welcome(h));
+  assert.equal(asked, was, 'not again');
+  answer = true;
 });

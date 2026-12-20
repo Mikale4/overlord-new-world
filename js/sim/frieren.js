@@ -27,15 +27,28 @@ export function available(S, c) {
   return !saved || !!(c.lock && saved.lock && !saved.smashed && !saved.lootedBy &&
     saved.items?.every(item => safeItem(item.id)));
 }
+// Her Constitution: 16 (it was 12, which left her at 394 HP at level 73, 544 now). A build of hers from before gets
+// the 4 once (c.fcon marks it), where she began too (c.born), so a Codex of Unmaking keeps it; she gains the HP it adds.
+export const FRIEREN_CON = 16;
+export function upgradeFrieren(c) {
+  if (c?.preset !== 'frieren' || c.fcon || !c.attrs) return false;
+  const was = CH.derived(c).maxHp;
+  c.attrs.con += FRIEREN_CON - 12;
+  if (c.born) c.born.con += FRIEREN_CON - 12;
+  c.fcon = 1;
+  c.hp = Math.min(CH.derived(c).maxHp, (c.hp || 0) + CH.derived(c).maxHp - was);
+  return true;
+}
 export function spawnFrieren(S) {
   if (S.npcs.frieren) return S.npcs.frieren;
   const c=CH.newCharacter({id:'frieren',name:'Frieren',race:'elf',sex:'f',fixedKit:true,karma:150,rollSeed:1729});
   const levels={mage:15,magic_scholar:15,elementalist:15,mana_specialist:10,archmage:5,ancient_magus:5};
   for (const [id,max] of Object.entries(levels)) for(let i=0;i<max;i++) CH.addClassLevel(c,id,true);
-  const goal={str:8,dex:18,con:12,int:52,wis:40,cha:14};
+  const goal={str:8,dex:18,con:FRIEREN_CON,int:52,wis:40,cha:14};
   const stats=CH.effAttrs(c);
   for(const a of CH.ATTRS) c.attrs[a]+=goal[a]-stats[a];
   c.born={...c.attrs};
+  c.fcon=1; // built at her Constitution of 16 (upgradeFrieren)
   c.paid=65;
   c.preset='frieren';
   c.suppression=.9;
@@ -85,6 +98,7 @@ export function expeditionOdds(remaining) {
 }
 export function travelHour(g,hour) {
   const S=g.S,n=S.npcs?.frieren;
+  upgradeFrieren(n?.traveler); // (a world loaded before her Constitution was raised)
   if(!n?.alive || n.away || n.guildNPC) return;
   if(n.inParty) {
     if(!n.until || S.t<n.until) return;

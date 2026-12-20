@@ -71,7 +71,7 @@ import * as CM from '../sim/commission.js';
 import { spawnRimuru, rimuruHour, absorb, synthesize, appearance, bond } from '../sim/rimuru.js';
 import { meetRimuru } from '../cine/scenes/predator.js';
 import { meetGuest } from '../cine/scenes/flowers.js';
-import { spawnFrieren, travelHour, available as guestCacheAvailable } from '../sim/frieren.js';
+import { spawnFrieren, travelHour, upgradeFrieren, available as guestCacheAvailable } from '../sim/frieren.js';
 import { takeToRoad, backOnRoad, roamHour, roams } from '../sim/roamers.js';
 import { Auras, auraOptions } from '../render/auras.js';
 import { estimate } from '../rpg/presence.js';
@@ -773,6 +773,8 @@ export class Game {
     if (!S.coop || this.coop?.host) backOnRoad(S); // whoever of the story you let go before is on the road now (sim/roamers.js)
     // attribute points are paid as levels are earned now (character.js payAttrPoints): an older save's waiting levels pay theirs
     for (const c of [S.player, ...Object.values(S.companions || {})]) if (c?.classes) CH.payAttrPoints(c);
+    // Frieren's Constitution went from 12 to 16 (sim/frieren.js upgradeFrieren): every build of hers in this save, once
+    for (const c of [...Object.values(S.companions || {}), S.npcs?.frieren?.traveler, S.npcs?.frieren?.fellowBuild]) upgradeFrieren(c);
     // someone of the story who joined before skills were rolled keeps the story's kit (character.js rollsOn)
     for (const [id, c] of Object.entries(S.companions || {})) if (STORY_RECRUITS[id] && c?.classes) c.fixedKit = true;
     // the Ranger's Two-Weapon slots became bow slots (a bow takes both hands): level 1 Steady Draw, level 9 Bow

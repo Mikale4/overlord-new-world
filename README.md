@@ -4967,6 +4967,11 @@ have moved on if you arrive late. Approach facing her within 11 blocks with a cl
 line of sight. The flower scene plays once per player. Skip has the same outcome.
 In solo worlds the flowers remain on open grass. In co-op the display is local.
 
+Her Constitution is 16 (this game's own number: it was 12, which left her at 394 HP at level 73; she has 544 now).
+A Frieren from before the change, in your party, on her road, or carried for another player in a co-op world, gets
+the 4 once when the save loads or she next travels, with the HP it adds. It counts as where she began, so a Codex of
+Unmaking keeps it. Tests: `tests/frieren.test.mjs`.
+
 With Detailed models enabled, Frieren uses the articulated 2.4 cm voxel rig.
 Turning it off selects her original model.
 

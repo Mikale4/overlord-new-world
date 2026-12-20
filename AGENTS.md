@@ -124,6 +124,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Frieren's Constitution 12 → 16** (owner: "She needs her stats fixed… go ahead and do that"; 394 → 544 HP at
+  level 73). sim/frieren.js `FRIEREN_CON` in spawnFrieren's goal; `upgradeFrieren(c)` adds 4 once (c.fcon marks it)
+  to attrs and born (so refundAttrs/Codex keeps it) and the HP gained; run in game.js loadState over S.companions,
+  npcs.frieren.traveler and .fellowBuild, and at the top of travelHour. Rimuru untouched (owner: he's fine).
+  Tests: tests/frieren.test.mjs (15).
 - **Injuries: one eight-hour sleep mends them, midnight in any case; none from practice** (owner: "practice duels…
   challenging the Lizard Man recruit guy… should not count for injuries", "the NPCs shouldn't be getting injured",
   "They should be healed from 1 8 hours of rest"). game.js `daily()` clears every wound (player, all companions, and,

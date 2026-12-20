@@ -1,4 +1,4 @@
-import { study, spawnFrieren, available, collect, chestKey, travelHour } from '../js/sim/frieren.js';
+import { study, spawnFrieren, available, collect, chestKey, travelHour, upgradeFrieren } from '../js/sim/frieren.js';
 import { estimate } from '../js/rpg/presence.js';
 import { Entities } from '../js/game/entities.js';
 import test from 'node:test';
@@ -321,4 +321,38 @@ test('guild and permanent party invitations work for an online guest',()=>{
     assert.ok(S.companions.frieren && !n.traveler);
     assert.ok(guild ? S.guild.members.includes(n.id) : S.party.includes(n.id) && n.until===0);
   }
+});
+
+test('Frieren\'s Constitution is 16: 544 HP at level 73, and a build of hers from before gets the 4 once, wherever it is',()=>{
+  const g=makeGame(), S=g.S;
+  g.enableFrieren();
+  const c=S.npcs.frieren.traveler;
+  assert.equal(CH.effAttrs(c).con,16);
+  assert.equal(c.fcon,1);
+  assert.equal(upgradeFrieren(c),false,'a new build is not raised again');
+  // as a world from before the change kept her: Constitution 12, no mark
+  const old=(x)=>{ x.attrs.con-=4; x.born.con-=4; delete x.fcon; x.hp=CH.derived(x).maxHp; return x; };
+  old(c);
+  const was=CH.derived(c).maxHp, bornWas=c.born.con;
+  g.loadState(S);
+  assert.equal(CH.effAttrs(c).con,16,'the world\'s traveller');
+  assert.equal(c.born.con,bornWas+4,'where she began, too: a Codex of Unmaking keeps it');
+  assert.ok(CH.derived(c).maxHp>was && c.hp===CH.derived(c).maxHp,'and the HP it adds');
+  g.loadState(S);
+  assert.equal(CH.effAttrs(c).con,16,'once');
+  // in a party (yours, or carried for another player in a co-op world)
+  const p=structuredClone(c); old(p); S.companions.frieren=p;
+  const f=structuredClone(c); old(f); S.npcs.frieren.fellowBuild=f;
+  g.loadState(S);
+  assert.equal(CH.effAttrs(p).con,16);
+  assert.equal(CH.effAttrs(f).con,16);
+  // the world's traveller, met on her road in a world loaded some other way
+  const t=old(structuredClone(c)); S.npcs.frieren.traveler=t; delete S.companions.frieren; delete S.npcs.frieren.fellowBuild;
+  travelHour(g,9);
+  assert.equal(CH.effAttrs(t).con,16);
+  // at level 73 on her own path: 544, where 12 gave 394
+  const L=spawnFrieren({npcs:{}}).traveler, path=['arcane_researcher','grand_magus','magical_theorist','spellbreaker','transcendent_mage'];
+  for(let i=0;i<50&&CH.totalLevel(L)<73;i++){ L.pendingLevels=1; const k=path.find((k)=>CH.classStatus(L,k).ok); if(!k) break; CH.addClassLevel(L,k); }
+  assert.equal(CH.totalLevel(L),73);
+  assert.equal(CH.derived(L).maxHp,544);
 });

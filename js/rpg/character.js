@@ -643,7 +643,8 @@ export function gainXP(c, n) {
   n = Math.round(n * (race?.xpMult || 1) * PER.xpMul(c) * (talentOf(c) === 'quick_study' ? 1.1 : 1)); // Quick Study (Born Talent)
   c.xp += n;
   let gained = 0;
-  while (totalLevel(c) + c.pendingLevels < MAX_LEVEL && c.xp >= xpToNext(totalLevel(c) + c.pendingLevels)) {
+  const cap = levelCap(c); // a Fog Knight stops where its classes do
+  while (totalLevel(c) + c.pendingLevels < cap && c.xp >= xpToNext(totalLevel(c) + c.pendingLevels)) {
     // Preserve earned XP until Predator has enough successful analyses.
     if(c.predation && c.predation.samples < ({50:12,75:30,100:60}[totalLevel(c)+c.pendingLevels+1]||0)) break;
     c.xp -= xpToNext(totalLevel(c) + c.pendingLevels);
@@ -805,11 +806,85 @@ export function checkReq(c, r, ctx = {}) {
 // A class only one people can take (the Spiritualist: humans), by its own requirements.
 const raceOnly = (race, id) => { const r = CLASSES[id]?.req?.find((q) => Array.isArray(q.race)); return !!r && !r.race.includes(race); };
 export const classAllowed = (race, id) => !(RACES[race]?.noClass || []).includes(id) && !barredWhy(race, id) && !raceOnly(race, id);
+// A monster kind in your service that follows only some classes, not every class its people can (owner's rule): a Fog
+// Knight, and the Hollow Marshal who leads them, are dead knights with no will but the fight, so they take warrior and
+// knight classes and the Death Knight's own line, nothing more. Their level stops where those classes do (levelCap: 90).
+export const KIND_CLASSES = {
+  fog_knight: ['warrior', 'fighter', 'death_knight', 'knight', 'dark_knight', 'berserker', 'dread_knight', 'flamberge_knight', 'swordmaster', 'sword_saint'],
+};
+KIND_CLASSES.hollow_marshal = KIND_CLASSES.fog_knight;
+export const kindClasses = (c) => (c?.monster && KIND_CLASSES[c.monster]) || null;
+export const levelCap = (c) => { const k = kindClasses(c); return k ? Math.min(MAX_LEVEL, k.reduce((s, id) => s + (CLASSES[id]?.max || 0), 0)) : MAX_LEVEL; };
+// The order someone made above level 1 takes their classes in (a lair's monster follower, a made NPC): a kind's own
+// list if it has one; else their own class, their people's racial classes, the base classes of the same family, the
+// racial classes those open, the advanced classes of the family, and at the last any base class open to them (not the
+// Bard, whose rule would strip their gear).
+export function classPlan(c, first) {
+  const kind = kindClasses(c);
+  if (kind) return [...new Set([first, ...kind])].filter((id) => kind.includes(id));
+  const fam = FAMILY[first], race = classRace(c), racial = RACES[race]?.racial || [];
+  const open = (id) => { const cl = CLASSES[id]; return !!cl && !cl.tempest && !cl.only && cl.tier !== 'world' && cl.tier !== 'archetype' && id !== 'spiritualist' && !classBar(c, id); };
+  const ids = Object.keys(CLASSES).filter(open), job = (id) => !CLASSES[id].racial;
+  const fits = (r) => (r.cls ? racial.includes(r.cls) || FAMILY[r.cls] === fam : r.family ? r.family.includes(fam) : !r.race || r.race.includes(race));
+  return [...new Set([first,
+    ...racial.filter(open),
+    ...ids.filter((id) => job(id) && CLASSES[id].tier === 'base' && FAMILY[id] === fam),
+    ...ids.filter((id) => !job(id) && !racial.includes(id) && (CLASSES[id].req || []).some((r) => r.cls && racial.includes(r.cls)) && (CLASSES[id].req || []).every(fits)),
+    ...ids.filter((id) => job(id) && CLASSES[id].tier !== 'base' && FAMILY[id] === fam),
+    ...ids.filter((id) => job(id) && CLASSES[id].tier === 'base' && id !== 'bard')])].filter((id) => CLASSES[id] && open(id));
+}
+// n levels spread over plan, each class only up to its cap, in that order. Deeds are not asked: whoever is made at level
+// 74 has fought its battles already. Returns the levels no class had room for.
+export function spreadLevels(c, n, plan) {
+  for (const id of plan) {
+    while (n > 0 && (c.classes[id] || 0) < (CLASSES[id]?.max || 0)) {
+      c.pendingLevels = (c.pendingLevels || 0) + 1;
+      if (!addClassLevel(c, id)) { c.pendingLevels--; break; }
+      n--;
+    }
+    if (n <= 0) break;
+  }
+  return n;
+}
+// Someone in your service whose levels went past a class's cap, or into classes their kind cannot follow (lair members
+// and made NPCs were once given every level in one class): the levels past each cap, and in the barred classes, come off
+// with their growth and rolled skills, and are spread again by classPlan, so the character keeps the level they had.
+// Levels no class has room for are left to choose. Returns the levels moved (0: nothing was wrong).
+export function fixClassCaps(c) {
+  if (!c?.classes || c.id === 'rimuru') return 0;
+  const kind = kindClasses(c);
+  const bad = Object.entries(c.classes).filter(([id, lv]) => lv > 0 && CLASSES[id] && (lv > CLASSES[id].max || (kind && !kind.includes(id))));
+  if (!bad.length) return 0;
+  payAttrPoints(c);
+  const b = derived(c), part = (v, m) => (m > 0 ? clamp(v / m, 0, 1) : 1);
+  const fr = { hp: part(c.hp, b.maxHp), mp: part(c.mp, b.maxMp), sp: part(c.sp, b.maxSp) };
+  c.peak = Math.max(c.peak || 0, totalLevel(c));
+  const first = bad.reduce((a, x) => (x[1] > a[1] ? x : a))[0];
+  let n = 0;
+  for (const [id, lv] of bad) {
+    const keep = kind && !kind.includes(id) ? 0 : CLASSES[id].max, drop = lv - keep;
+    for (const [a, g] of Object.entries(CLASSES[id].growth || {})) c.grow[a] = (c.grow[a] || 0) - g * drop;
+    if (keep) c.classes[id] = keep;
+    else {
+      delete c.classes[id];
+      for (const k of Object.keys(c.rolls || {})) if (k.startsWith(`${id}:`)) delete c.rolls[k];
+      for (const k of Object.keys(c.picked || {})) if (k.startsWith(`${id}:`)) delete c.picked[k];
+    }
+    n += drop;
+  }
+  c.pendingLevels = (c.pendingLevels || 0) + spreadLevels(c, n, classPlan(c, first));
+  const a = derived(c);
+  c.hp = Math.max(1, Math.round(a.maxHp * fr.hp)); c.mp = Math.round(a.maxMp * fr.mp); c.sp = Math.round(a.maxSp * fr.sp);
+  clampVitals(c);
+  return n;
+}
 // Why c cannot take up this class, or null: a monster in your service with no hands is barred as a beast is.
 export function classBar(c, id) {
   if (CLASSES[id]?.tempest || c.id==='rimuru') return 'Rimuru evolves automatically.';
   // a class made for one character (data/classes.js only: Frieren's studies) is hers alone
   if (CLASSES[id]?.only && c.id !== CLASSES[id].only) return 'Only Frieren follows this path of study';
+  const kind = kindClasses(c);
+  if (kind && !kind.includes(id)) return `A ${MONSTERS[c.monster]?.name || 'monster'} is a dead knight with no will but the fight: warrior and knight classes, and the Death Knight's own, only`;
   const race = classRace(c);
   if ((RACES[race]?.noClass || []).includes(id)) return `Not open to a ${RACES[race]?.name || race}`;
   return (noHands(c) ? BARRED.beast[id] : null) || barredWhy(race, id);

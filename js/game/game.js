@@ -797,6 +797,9 @@ export class Game {
     // that no longer fits where it is (an instrument on a strap: instruments are two-handed weapons now; a piece this
     // game no longer has) goes to the pack, and a Bard's gear that is not a Bard's comes off.
     const bardBack = [];
+    // lair members and made NPCs were once given every level in one class, past its cap (a Fog Knight with Warrior 74):
+    // the levels past the caps, and in classes their kind cannot follow, are spread again (character.js fixClassCaps)
+    for (const c of Object.values(S.companions || {})) CH.fixClassCaps(c);
     for (const c of [S.player, ...Object.values(S.companions || {})]) {
       if (!c?.classes) continue;
       const r = CH.upgradeBard(c);
@@ -7159,11 +7162,12 @@ export class Game {
     const name = o.name || LR.nameFor(mid, LR.members(S).map((x) => S.companions[x].name));
     const sex = o.sex || (Math.random() < 0.5 ? 'm' : 'f'), lvl = Math.max(1, o.lvl || cf.lvl);
     const c = CH.newCharacter({ id, name, race: cf.race, sex, look: { sex }, cls: o.cls || cf.cls, karma: RACES[cf.race]?.undead ? -100 : -20 });
-    for (let i = 1; i < lvl; i++) { c.pendingLevels++; CH.addClassLevel(c, o.cls || cf.cls); }
-    CH.restore(c);
-    c.tactic = 'manual';
     if (!o.person) c.monster = mid;
     if (cf.beast && !o.person) c.beast = true;
+    // its levels spread over the classes it can follow, each only to its cap (character.js classPlan)
+    c.pendingLevels += CH.spreadLevels(c, Math.min(lvl, CH.levelCap(c)) - 1, CH.classPlan(c, o.cls || cf.cls));
+    CH.restore(c);
+    c.tactic = 'manual';
     S.companions[id] = c;
     const thrall = o.kind === 'thrall';
     S.made[id] = { method: 'lair', job: thrall ? 'laborer' : 'guard', types: thrall ? ['laborer'] : cf.beast ? ['fighter', 'guard', 'hunter'] : Object.keys(LR.JOBS), pending: 0, upkeep: 0, mpReserve: 0, made: S.t };

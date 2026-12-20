@@ -2003,6 +2003,19 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       budget of twice your level.
     - Their personality decides their ambition: none if in love with you or loyal to a fault, more if hot-headed,
       cruel, greedy or jealous.
+  - **Their classes** (rpg/character.js classPlan, spreadLevels; tests/class_caps.test.mjs): a member who joins at a
+    high level, or someone you make at one, has those levels spread over the classes they can follow, each only up to
+    its cap (15 for a base class, 10 for an advanced one, 5 for a racial one): their own class first, then their
+    people's racial classes, then the same family's. No class ever holds more than its cap. Deeds are not asked
+    at the making: a level-74 knight has fought its battles already.
+    - **Fog Knights and the Hollow Marshal** follow only warrior and knight classes and the Death Knight's own line
+      (owner's rule: a dead knight with no will but the fight): Warrior, Fighter, Knight, Dark Knight, Berserker,
+      Sword Master, Sword Saint, Death Knight, Dread Knight and Flamberge Knight. Every other class is greyed out for
+      them, and their level stops at 90, where those classes end. A Death Knight you play yourself is not bound by
+      this.
+    - A save from before this, with a member over a cap (a Fog Knight with Warrior 74 of 15), is mended when it
+      loads: the levels past the cap, and any in a class their kind cannot follow, come off and are spread again.
+      Their level, and the levels still waiting to be chosen, stay the same.
   - **A home for what you make:** NPCs you make use the lair as a home (and +2 to how many you can keep). Their
     goods go into its hoard, but they stand outside its ranks.
 - **Making NPCs of your own:** every race and class has its own costly way to make followers (necromancers raise the

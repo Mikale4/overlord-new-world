@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Class caps for lair members and made NPCs; Fog Knights follow knight classes only.** `makeLairMember` and
+  `creation.js makeChar` used to put every level in one class past its cap (a Fog Knight with Warrior 74 of 15). Now
+  `CH.spreadLevels(c, n, CH.classPlan(c, first))` spreads them, each class to its cap. `CH.KIND_CLASSES` (fog_knight,
+  hollow_marshal) limits a monster kind's classes through `classBar`, and `CH.levelCap(c)` (90 for them) stops
+  `gainXP`. On load, `CH.fixClassCaps(c)` mends every companion over a cap, keeping total and pending levels.
+  tests/class_caps.test.mjs.
 - **A ghost's clothes are solid; hair stays under a cloak.** `render/folk.js` builds a ghost twice with its skin and
   hair in other colours (`ghostVoxels`): voxels that changed are its own body, the rest is worn. `meshModel(M, own)`
   meshes the two apart (`data.worn`, shading from both), `rigFolk(built, mat, worn)` gives what is worn, the weapon,

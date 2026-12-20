@@ -332,12 +332,13 @@ export function makeChar(S, id, o, q, uid) {
   const M = METHODS[id];
   const m = M.make(S, o);
   const c = CH.newCharacter({ id: uid, name: o.name.trim().slice(0, 30), race: m.race, sex: o.sex || 'f', look: { ...(o.look || {}), ...(m.look || {}) }, cls: m.cls, karma: m.race === 'angel' ? 100 : RACES[m.race]?.undead || m.race === 'demon' || m.race === 'fallen_angel' ? -100 : 0 });
-  for (let i = 1; i < o.lvl; i++) { c.pendingLevels++; CH.addClassLevel(c, m.cls); }
+  if (m.monster) c.monster = m.monster;
+  if (m.beast) c.beast = true;
+  // levels past the first spread over the classes they can follow, each only to its cap (character.js classPlan)
+  c.pendingLevels += CH.spreadLevels(c, Math.min(o.lvl, CH.levelCap(c)) - 1, CH.classPlan(c, m.cls));
   CH.restore(c);
   c.tactic = 'manual';
   if (m.form) c.form = m.form;
-  if (m.monster) c.monster = m.monster;
-  if (m.beast) c.beast = true;
   c.made = { method: id, type: o.type, upkeep: q.upkeep || 0, mpReserve: q.mpReserve || 0 };
   c.traits = PER.cleanTraits(o.traits);
   c.personality = (o.personality || '').slice(0, 300);

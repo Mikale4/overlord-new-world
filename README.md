@@ -2302,7 +2302,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   built). For anyone signed in to an account, in any world (a co-op world or not):
   - **The Ranked Ladder** (every arena's first tab, in place of the old Today tab; one ladder for all three arenas).
     Put up a **defence of four**, chosen from you, your party, the people you made at the guild and your lair's
-    members. Players from every world, and the house's own teams, can be matched against it, even while you are
+    members (a defence put up before the ladder was four against four is faced as its strongest four, and a fifth is
+    refused). Players from every world, and the house's own teams, can be matched against it, even while you are
     away. **Find opponent:** the save program picks a defence near your rating and level and the fight's seed, and you
     see their four with big moving portraits. Then **choose your four** to attack with (the game remembers the last
     four, and the picker stays on screen). Both sides fight on Auto, with no items and no fleeing, watched from the

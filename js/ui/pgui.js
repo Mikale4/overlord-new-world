@@ -5,7 +5,7 @@ import { ITEMS, RARITY_COLOR } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { RACES } from '../data/races.js';
 import { fmtCoins } from '../core/math.js';
-import { PG_ARENA, PG_TEAM, RANKED_WIN, RANKED_FAME_BOUTS, RANKED_LOSS_FAME, fameLeft, tradeable, rosterOf, keyOf, pickChars } from '../game/pground.js';
+import { PG_ARENA, PG_TEAM, RANKED_WIN, RANKED_FAME_BOUTS, RANKED_LOSS_FAME, fameLeft, tradeable, rosterOf, keyOf, pickChars, fourOf } from '../game/pground.js';
 import { houseTeam, houseFaces, growText } from '../game/pghouse.js';
 import { invCount, totalLevel, buildLabel } from '../rpg/character.js';
 import { addFace } from '../render/faces.js';
@@ -63,7 +63,7 @@ export function rankedHTML(ui, id) {
   const B = P.bout;
   if (B) {
     const T = B.theirs, H = T.house ? houseTeam(T.house, S, T.g || 0) : null, grew = T.house ? growText(T.g) : '';
-    const theirs = H ? houseFaces(H) : (T.kit?.chars || []);
+    const theirs = H ? houseFaces(H) : fourOf(T.kit?.chars);
     const r = st.top.find((x) => x.key === B.bout.opp)?.r;
     out += `<div class="qcard pg-opp"><b>${esc(T.house ? T.name : `${T.name}'s defence`)}</b><small>${r != null ? `rated ${r} · ` : ''}${T.house ? `one of the house's teams${H?.about ? `: ${esc(H.about)}` : ''}` : 'from another world'}${H?.left?.length ? ` · without ${esc(H.left.join(' and '))}, who is with you in your world` : ''}</small>${grew ? `<small>${esc(grew)}</small>` : ''}
       ${four(theirs, true)}</div>`;

@@ -90,6 +90,13 @@ export function rosterOf(g) {
   return out;
 }
 export const keyOf = (g, c) => (c === g.S.player ? 'player' : c.id);
+// A defence put up before the ladder was four against four (a whole party, up to eight) is faced as its strongest
+// four, in its order (the save program does the same: server/worker.js pgFour).
+export function fourOf(chars) {
+  if (!Array.isArray(chars) || chars.length <= PG_TEAM) return chars || [];
+  const keep = new Set(chars.map((c, i) => [i, CH.totalLevel(c)]).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, PG_TEAM).map(([i]) => i));
+  return chars.filter((_, i) => keep.has(i));
+}
 // The characters for a list of keys ('player' or a companion's id), those still on your roster, in that order.
 export function pickChars(g, keys) {
   const R = rosterOf(g);
@@ -113,7 +120,7 @@ export function sideUnits(g, side, key, as) {
     if (!T) throw new Error(`a team of the house (${side.house}) this version doesn't know`);
     return [...kitUnits(g, { chars: T.chars }, key, as, ctx), ...houseMonUnits(T, key, as)];
   }
-  return kitUnits(g, side.kit, key, as, ctx);
+  return kitUnits(g, { ...side.kit, chars: fourOf(side.kit?.chars) }, key, as, ctx);
 }
 // The two sides of a bout as battle units: yours as allies, theirs as foes, everyone on Auto.
 export function boutUnits(g, mine, theirs) {

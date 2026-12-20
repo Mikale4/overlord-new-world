@@ -2,7 +2,7 @@
 // against a stand-in for GitHub's API that keeps files in memory and refuses a write whose sha is out of date.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { pgPick, pgDelta, pgExpect, PG_BOUTS, PG_TTL, PG_START, houseLvl, pgRounds, pgHour, pgAppetite, pgTier, PG_TIERS, PG_HOUR } from '../server/worker.js';
+import worker, { pgPick, pgDelta, pgExpect, PG_BOUTS, PG_TTL, PG_START, houseLvl, pgRounds, pgHour, pgAppetite, pgTier, PG_TIERS, PG_HOUR, PG_TEAM, PG_WORLD_GAP } from '../server/worker.js';
 
 function fakeGitHub() {
   const files = new Map(); let n = 0;
@@ -361,4 +361,54 @@ test('the Worker\'s hourly cron settles the hour on the ladder', async () => {
   assert.equal(st.tiers[st.tier].name, PG_TIERS[pgTier(st.me.r)].name);
   assert.ok(st.round.next > Date.now());
   assert.ok(st.tiers.flatMap((x) => x.top).every((r) => !r.house || [1, 2, 3].includes(r.ph)));
+});
+
+test('the ladder is four against four: a fifth is refused, and a defence put up before the rule is faced as its strongest four', async () => {
+  const T = await setup(['Alda', 'Ren']);
+  const five = (nm) => ({ chars: [{ id: 'p', name: nm, isPlayer: true, classes: { fighter: 80 } }, { id: 'a', name: 'A', classes: { mage: 84 } }, { id: 'b', name: 'B', classes: { fighter: 82 } }, { id: 'c', name: 'C', classes: { monk: 82 } }, { id: 'd', name: 'D', classes: { bard: 30 } }] });
+  const sum5 = [{ n: 'Ren', c: 'Fighter', l: 80 }, { n: 'A', c: 'Mage', l: 84 }, { n: 'B', c: 'Fighter', l: 82 }, { n: 'C', c: 'Monk', l: 82 }, { n: 'D', c: 'Bard', l: 30 }];
+  const no = await call('POST', '/pg/enter', { name: 'Ren', lvl: 72, kit: five('Ren'), sum: sum5, game: 'v1' }, T.Ren);
+  assert.equal(no.status, 400, 'a defence of five is refused');
+  assert.match(no.j.error, new RegExp(`is ${PG_TEAM}`));
+  // one put up before the rule: on file as five
+  await call('POST', '/pg/enter', { name: 'Ren', lvl: 80, kit: { chars: five('Ren').chars.slice(0, 4) }, sum: sum5.slice(0, 4), game: 'v1' }, T.Ren);
+  const L = JSON.parse(GH.files.get('pg/ladder.json').text), key = Object.keys(L.rows).find((k) => L.rows[k].name === 'Ren');
+  L.rows[key].sum = sum5; L.rows[key].lvl = 80;
+  GH.files.set('pg/ladder.json', { ...GH.files.get('pg/ladder.json'), text: JSON.stringify(L) });
+  const P = JSON.parse(GH.files.get(`pg/party/${key}.json`).text); P.kit = five('Ren');
+  GH.files.set(`pg/party/${key}.json`, { ...GH.files.get(`pg/party/${key}.json`), text: JSON.stringify(P) });
+  assert.equal((await call('GET', '/pg', null, T.Alda)).j.top.find((r) => r.name === 'Ren').sum.length, 4, 'shown as four');
+  await enter(T, 'Alda', 80);
+  const b = (await call('POST', '/pg/bout', {}, T.Alda)).j;
+  assert.equal(b.theirs.name, 'Ren');
+  assert.deepEqual(b.theirs.kit.chars.map((c) => c.name), ['Ren', 'A', 'B', 'C'], 'its strongest four, in its order');
+  const row = JSON.parse(GH.files.get('pg/ladder.json').text).rows[key];
+  assert.equal(row.sum.length, 4, 'its row put right');
+  assert.equal(row.lvl, 82, 'its level, the four\'s average');
+});
+
+test('a house team beaten in the world grows, counted once in a while per account, and the ladder tells the game every house team\'s standing', async () => {
+  const T = await setup(['Alda', 'Ren']);
+  await enter(T, 'Alda');
+  await call('POST', '/pg/house', { ver: 1, rows: [{ id: 'g01', name: 'A', lvl: 10, sum: [] }, { id: 'momon', name: 'Darkness', lvl: 40, sum: [] }] }, T.Alda);
+  const st = (await call('GET', '/pg', null, T.Alda)).j;
+  assert.equal(st.houses.g01.g, 0);
+  assert.equal(st.houses.g01.lvl, 10);
+  assert.equal(st.houses.g01.tier, 0);
+  assert.equal(st.houses.momon.lvl, 40);
+  assert.equal((await call('POST', '/pg/world', { id: 'momon' }, T.Alda)).status, 400, 'only the made-up teams are met in the world');
+  const t0 = realNow();
+  Date.now = () => t0;
+  const w = (await call('POST', '/pg/world', { id: 'g01' }, T.Alda)).j;
+  assert.equal(w.ok, true);
+  assert.equal(w.g, 1);
+  assert.equal(w.lvl, houseLvl(10, 1));
+  assert.equal((await call('POST', '/pg/world', { id: 'g01' }, T.Alda)).j.ok, false, 'once in a while, per account');
+  assert.equal((await call('POST', '/pg/world', { id: 'g01' }, T.Ren)).j.g, 2, 'another account counts too');
+  Date.now = () => t0 + PG_WORLD_GAP + 1000;
+  assert.equal((await call('POST', '/pg/world', { id: 'g01' }, T.Alda)).j.g, 3);
+  const L = JSON.parse(GH.files.get('pg/ladder.json').text).rows['h~g01'];
+  assert.equal(L.r, PG_START, 'no change to its rating');
+  assert.ok(L.hist[0].world);
+  assert.equal((await call('POST', '/pg/world', { id: 'g07' }, T.Alda)).j.ok, false, 'not on the ladder');
 });

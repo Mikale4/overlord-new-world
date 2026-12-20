@@ -202,6 +202,7 @@ const PG_MAX_ROWS = 2000, PG_MAX_KIT = 300000, PG_HIST = 12;
 // fought), won as often as the Elo reckoning says with each level counted as PG_LVL_R points of rating (pgOdds). The
 // Worker's hourly cron settles the hour (wrangler.jsonc triggers, scheduled below); should it miss one, the next game
 // to ask for the work settles every hour missed, up to a day of them.
+export const PG_WORLD_GAP = 6 * 3600000; // a house team beaten in the world counts once in this long, per account (/pg/world)
 export const PG_HOUR = 3600000, PG_CATCHUP = 24, PG_LVL_R = 40, PG_CRON_MIN = 2;
 export const pgHour = (t = Date.now()) => Math.floor(t / PG_HOUR);
 export const pgAppetite = (k) => { let h = 7; for (const ch of String(k)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return 1 + (h % 3); };
@@ -244,8 +245,29 @@ export function pgPick(rows, me, rnd = Math.random, skip = []) {
   const pool = near.length > 1 ? near.filter((k) => k !== R.last) : near;
   return pool.length ? pool[Math.floor(rnd() * pool.length)] : null;
 }
+// (owner's rule) The ladder is four against four (js/game/pground.js PG_TEAM): a defence of four. One put up before
+// that rule (a whole party, up to eight) is faced as its strongest four, in its order (pgFour): its party file as it is
+// read (pgFourParty), and its row's list and level (pgFourRows, as the hour is settled and as bouts are found).
+export const PG_TEAM = 4;
+const charLvl = (c) => Object.values(c?.classes || {}).reduce((t, v) => t + (+v || 0), 0);
+export function pgFour(list, lvlOf) {
+  if (!Array.isArray(list) || list.length <= PG_TEAM) return list;
+  const keep = new Set(list.map((x, i) => [i, +lvlOf(x) || 0]).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, PG_TEAM).map(([i]) => i));
+  return list.filter((_, i) => keep.has(i));
+}
+export function pgFourParty(P) { if (Array.isArray(P?.kit?.chars) && P.kit.chars.length > PG_TEAM) P.kit.chars = pgFour(P.kit.chars, charLvl); return P; }
+export function pgFourRows(L) {
+  let n = 0;
+  for (const R of Object.values(L.rows || {})) {
+    if (R.house || !Array.isArray(R.sum) || R.sum.length <= PG_TEAM) continue;
+    R.sum = pgFour(R.sum, (s) => s.l);
+    R.lvl = Math.max(1, Math.round(R.sum.reduce((t, s) => t + (+s.l || 0), 0) / R.sum.length));
+    n++;
+  }
+  return n;
+}
 // A row as others see it.
-const pgPublic = (k, r) => ({ key: k, name: r.name, lvl: r.lvl, r: r.r, w: r.w, l: r.l, at: r.at, sum: r.sum || [], ...(r.house ? { house: 1, g: r.g || 0, ph: pgAppetite(k) } : {}) });
+const pgPublic = (k, r) => ({ key: k, name: r.name, lvl: r.lvl, r: r.r, w: r.w, l: r.l, at: r.at, sum: (r.house ? r.sum : pgFour(r.sum, (s) => s.l)) || [], ...(r.house ? { house: 1, g: r.g || 0, ph: pgAppetite(k) } : {}) });
 // A side of a bout as the game gets it: an account's party as entered, or a house team (built by the game from its id).
 const houseSide = (k, r) => ({ house: k.slice(2), name: r.name, lvl: r.lvl, sum: r.sum || [], g: r.g || 0 });
 // Chores (house teams' challenges) given out and never reported are dropped, with no change to anyone.
@@ -273,6 +295,7 @@ export function pgRounds(L, now = Date.now(), rnd = Math.random) {
   const H = pgHour(now);
   if (L.hour == null) L.hour = H - 2;
   let n = 0;
+  pgFourRows(L);
   for (let h = Math.max(L.hour + 1, H - PG_CATCHUP); h < H; h++) {
     const busy = new Set(Object.values(L.chores || {}).map((c) => c.a));
     const house = Object.fromEntries(Object.entries(L.rows).filter(([, r]) => r.house && !r.out && r.lvl));
@@ -351,7 +374,9 @@ export async function provingGround(gh, key, path, M, req, url) {
     // every tier's top thirty; top, rank and count are your own tier's
     const tiers = PG_TIERS.map((T, i) => { const list = all.filter(([, r]) => pgTier(r.r) === i); return { id: T.id, name: T.name, lo: T.lo, hi: PG_TIERS[i + 1] ? PG_TIERS[i + 1].lo - 1 : null, count: list.length, top: list.slice(0, 30).map(([k, r]) => pgPublic(k, r)) }; });
     const H = pgHour(now), round = { every: PG_HOUR, last: f?.json.hour ?? null, next: (H + 1) * PG_HOUR + PG_CRON_MIN * 60000 };
-    return { ver: 1, bouts: PG_BOUTS, ttl: PG_TTL, house: f?.json.house?.ver || 0, me: R ? { ...pgPublic(key, R), out: !!R.out, n: R.n || 0, hist: R.hist || [], open: R.open ? { id: R.open.id, opp: R.open.opp, oppName: R.open.oppName, at: R.open.at } : null } : null, rank, count: mine.length, top: mine.slice(0, 30).map(([k, r]) => pgPublic(k, r)), tier: t, tiers, round };
+    // every house team's standing, for the teams met in the world (game/wteams.js): rating, record, growth and tier
+    const houses = Object.fromEntries(all.filter(([k, r]) => r.house).map(([k, r]) => [k.slice(2), { r: r.r, w: r.w, l: r.l, g: r.g || 0, lvl: r.lvl, tier: pgTier(r.r) }]));
+    return { ver: 1, bouts: PG_BOUTS, ttl: PG_TTL, house: f?.json.house?.ver || 0, houses, me: R ? { ...pgPublic(key, R), out: !!R.out, n: R.n || 0, hist: R.hist || [], open: R.open ? { id: R.open.id, opp: R.open.opp, oppName: R.open.oppName, at: R.open.at } : null } : null, rank, count: mine.length, top: mine.slice(0, 30).map(([k, r]) => pgPublic(k, r)), tier: t, tiers, round };
   }
   // enter your party (again): as it is in your game now
   if (path === '/pg/enter' && M === 'POST') {
@@ -360,7 +385,8 @@ export async function provingGround(gh, key, path, M, req, url) {
     const lvl = Math.floor(+b.lvl);
     if (!(lvl >= 1 && lvl <= 300)) throw new Fail(400, 'That level could not be read.');
     if (!b.kit || !Array.isArray(b.kit.chars) || !b.kit.chars.length || b.kit.chars.length > 8 || b.kit.chars.some((c) => !c || typeof c !== 'object')) throw new Fail(400, 'That party could not be read.');
-    const sum = Array.isArray(b.sum) ? b.sum.slice(0, 8).map((s) => ({ n: String(s?.n || '').slice(0, 40), c: String(s?.c || '').slice(0, 40), l: Math.floor(+s?.l) || 0 })) : [];
+    if (b.kit.chars.length > PG_TEAM) throw new Fail(400, `A defence on the Ranked Ladder is ${PG_TEAM}. Reload the game for its latest version, then pick ${PG_TEAM}.`);
+    const sum = Array.isArray(b.sum) ? b.sum.slice(0, PG_TEAM).map((s) => ({ n: String(s?.n || '').slice(0, 40), c: String(s?.c || '').slice(0, 40), l: Math.floor(+s?.l) || 0 })) : [];
     // with: the story's people in this player's service (a house team that challenges this defence comes without them)
     const withIds = Array.isArray(b.with) ? b.with.filter((x) => typeof x === 'string' && HOUSE_ID.test(x)).slice(0, 40) : [];
     const kit = JSON.stringify({ name, lvl, kit: { chars: b.kit.chars }, with: withIds, game: String(b.game || '').slice(0, 40), at: now });
@@ -399,6 +425,7 @@ export async function provingGround(gh, key, path, M, req, url) {
     const bout = await pgChange(gh, LADDER, ladderInit, (L) => {
       const R = L.rows[key];
       if (!R || R.out) throw new Fail(409, 'Enter your party first.');
+      pgFourRows(L);
       pgRowDay(R, now);
       const walked = pgStale(L.rows, key, now);
       if (R.open) return new Keep({ ...R.open, oppLvl: L.rows[R.open.opp]?.lvl, oppSum: L.rows[R.open.opp]?.sum || [], oppG: L.rows[R.open.opp]?.g || 0 });
@@ -412,7 +439,7 @@ export async function provingGround(gh, key, path, M, req, url) {
     }, `Proving Ground: a bout for ${key}`);
     const [mine, theirs] = await Promise.all([gh.readText(partyPath(key)), isHouse(bout.opp) ? null : gh.readText(partyPath(bout.opp))]);
     if (!mine || (!theirs && !isHouse(bout.opp))) throw new Fail(409, 'A party for that bout is gone. Try again.');
-    return { bout: { id: bout.id, seed: bout.seed, at: bout.at, opp: bout.opp, oppName: bout.oppName, walked: bout.walked ?? null }, mine: JSON.parse(mine), theirs: theirs ? JSON.parse(theirs) : houseSide(bout.opp, { name: bout.oppName, lvl: bout.oppLvl, sum: bout.oppSum, g: bout.oppG }) };
+    return { bout: { id: bout.id, seed: bout.seed, at: bout.at, opp: bout.opp, oppName: bout.oppName, walked: bout.walked ?? null }, mine: pgFourParty(JSON.parse(mine)), theirs: theirs ? pgFourParty(JSON.parse(theirs)) : houseSide(bout.opp, { name: bout.oppName, lvl: bout.oppLvl, sum: bout.oppSum, g: bout.oppG }) };
   }
   // a bout's result, as the challenger's game fought it
   if (path === '/pg/result' && M === 'POST') {
@@ -484,11 +511,30 @@ export async function provingGround(gh, key, path, M, req, url) {
       return { ...c, A: houseSide(a, A), B: L.rows[b] };
     }, `Proving Ground: a challenge from the house`);
     if (!ch) return { chore: null };
-    const theirs = isHouse(ch.b) ? houseSide(ch.b, ch.B) : await gh.readText(partyPath(ch.b)).then((t) => (t ? JSON.parse(t) : null));
+    const theirs = isHouse(ch.b) ? houseSide(ch.b, ch.B) : await gh.readText(partyPath(ch.b)).then((t) => (t ? pgFourParty(JSON.parse(t)) : null));
     if (!theirs) return { chore: null };
     return { chore: { id: ch.id, seed: ch.seed, a: ch.A, b: theirs, bKey: ch.b, bName: ch.B.name } };
   }
   // a house team's challenge, as the asking game fought it: won is whether the house team won
+  // a house team beaten in the world, outside the arenas (game/wteams.js): it comes back stronger, as from a defeat on
+  // the ladder (houseBeaten), with no change to anyone's rating. Only the made-up teams are met in the world. Each
+  // account counts a team once in PG_WORLD_GAP (a team beaten is laid up for a day in the world anyway).
+  if (path === '/pg/world' && M === 'POST') {
+    const b = await body(req, 2048);
+    const id = String(b.id || '');
+    if (!/^g\d{2}$/.test(id)) throw new Fail(400, 'That team is not one met in the world.');
+    return pgChange(gh, LADDER, ladderInit, (L) => {
+      const R = L.rows['h~' + id];
+      if (!R?.house || R.out) return new Keep({ ok: false, why: 'No such team on the ladder.' });
+      const was = R.wb?.[key] || 0;
+      if (now - was < PG_WORLD_GAP) return new Keep({ ok: false, g: R.g || 0, why: 'Counted already.' });
+      R.wb = Object.fromEntries(Object.entries(R.wb || {}).filter(([, t]) => now - t < PG_WORLD_GAP));
+      R.wb[key] = now;
+      houseBeaten(R);
+      R.hist = [{ t: now, world: true, vs: key, won: false, d: 0, att: false }, ...(R.hist || [])].slice(0, PG_HIST);
+      return { ok: true, g: R.g, lvl: R.lvl };
+    }, `Proving Ground: ${id} beaten in the world`);
+  }
   if (path === '/pg/chore/result' && M === 'POST') {
     const b = await body(req);
     if (typeof b.won !== 'boolean' && !b.void) throw new Fail(400, 'That result could not be read.');

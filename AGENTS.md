@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Ranked Ladder: old defences of five faced as four.** Defences put up before `PG_TEAM = 4` (ade444fa3) were
+  whole parties on file (wawa's had five). `server/worker.js`: `PG_TEAM`, `pgFour` (strongest four by level, in
+  order), `pgFourParty` (party files as read in `/pg/bout` and `/pg/chore`), `pgFourRows` (rows' `sum` and `lvl`,
+  in `pgRounds` and `/pg/bout`); `/pg/enter` refuses more than four. The game: `pground.js fourOf` in `sideUnits`
+  and the opponent card. Also `POST /pg/world` (a made-up team beaten in the world grows, once per account per 6 h)
+  and GET /pg `houses`, for the world teams (not yet built). Tests: pgworker 15/15.
 - **Arenas heal everyone after a fight.** `endBattle`: `battle.meta.arena` counts as unhurt, and everyone who fought
   (and the party) gets `CH.restore` and `injured = 0`; `defeat`'s arena branch does the same.
 - **Ranked Ladder: tiers by rating, house teams play every hour, unique names.** `server/worker.js`: `PG_TIERS`

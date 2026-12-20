@@ -5272,6 +5272,80 @@ roll. You keep the contents. While she travels alone, you can trade for
 unconsumed finds. Only 13 reviewed wilderness caches qualify. Seals, story,
 quest, dungeon and player storage are excluded. New caches require review.
 
+### Trap Trick (Maron)
+
+**Trap Trick** is the third guest, a stage magician from the owner's own game, *Trap Trick*. Her classes,
+abilities, numbers, lines and routes are this game's own. She is in a new world unless you untick **Guest · Trap
+Trick** on the last page of character creation. On an older save, or as the co-op host, go to **Settings** and tick
+**Add Trap Trick permanently**. Each world rolls her starting level, from **18 to 23**, out of the world's own seed,
+so everyone in a co-op world meets the same Trap Trick. Tests: `tests/traptrick.test.mjs`.
+
+![Trap Trick, front and back: top hat, pink curls, navy dress with a card-trimmed skirt](docs/traptrick.png)
+
+**Where she is.** She tours five towns by their coach stops: E-Rantel, the Roadside Waystation, Carne, Hollin and
+the Proving Ground. She walks by day and stays a few hours at each stop. From **2 to 5 pm**, wherever she has
+stopped, she gives a show, and **Watch the show** is in her talk (+3 trust once a day). You can **toss a coin in**
+(50 copper, +4 trust). The crowd tips her more at E-Rantel. She levels up while she travels, along her own road
+(data/trick.js TRICK_BUILD).
+
+**Talking to her.** She introduces herself as Trap Trick. Her topics open as trust grows (at 0, 6, 12, 18, 25, 30
+and 40), and each one gives +5 trust once a day. At **30** she tells you her real name, **Maron**, and from then on
+the talk window calls her Trap Trick (Maron). **"Show me a trick."** is a three-card pick, once a day. At 10 trust
+you can practise a duel with her. At **15** she travels with you for three days. At **32** she joins your party with
+no time limit. At **45**, with a guild or lair, she joins it. These follow the same rules as Frieren: karma
+−100 or better, her affection not below zero, and room in the party. She is one more name for **Join your guild /
+lair** in the Party tab once she travels with you for good.
+
+**Her classes** are hers alone, and her tree is apart from everyone else's.
+- **Magician** is her human racial class. Its four evolutions are racial too: the **Arcane Harlequin**, **Phantom
+  Illusionist**, **Fate Dealer** and **Wicked Wonder**.
+- Her nine job classes: **Grand Prestidigitator**, **Arcane Jester**, **Hex Dealer**, **Mad Hatter**, **Phantom
+  Puppeteer**, **Masquerade Sorceress**, **Cheshire Trickster**, **Queen of Spades** and **Grand Trickster**.
+- The owner's class sheet had fifteen job classes that overlapped, so six were folded into others. The header of
+  data/trick.js says which went where.
+- Her jobs are arcane, so as a human she gets Academy Schooling: Max MP +15%.
+
+**Trick power** drives her card magic. It is the mean of her Intelligence and Dexterity, plus her trick levels and
+her gear. On top of that, **her act grows with her**: every card she throws in harm hits 0.8% harder for each level
+she has (+40% at level 50).
+
+**Her deck** (the Magician's Deck passive, from Magician 1) is a real deck: 52 cards and 2 Jokers, shuffled when a
+fight begins.
+- **Drawing.** She starts with 3 cards and draws 1 each turn, up to 5 in hand. Card Sharp (Arcane Harlequin 3) draws
+  2, and Full Sleeve (Wicked Wonder 3) raises the cap to 7. When the deck runs out, her played cards are shuffled back
+  in.
+- **Suits.** Every card play uses the cards she holds. Spades cut, hearts mend, clubs knock and diamonds guard, and
+  a higher card hits harder.
+- **Poker hands.** **Show Hand** (Magician 4) lays down her whole hand as a poker hand, from a high card up to a
+  royal flush at 4×.
+- **Seeing the hand.** The battle card shows her hand face up to your side, and face down when she is against you.
+
+**Some of what she does:**
+- **Trap Card** (Grand Prestidigitator 3) is a free action: it doesn't use her turn. It lays her lowest card face
+  down on the field, and the first foe to step on it springs it.
+- **Hat Trick** (Mad Hatter 1) puts a top hat on a foe. Her cards never miss it, and it may fumble. If it falls, the hat
+  comes home with two cards.
+- **Phantom Double** (Phantom Illusionist 1) is a pair of doubles that take blows aimed at her.
+- **Into the Wonder Garden** (Phantom Illusionist 3) and **Wonderland** (Wicked Wonder 1) put the Wonder Garden
+  onto the field.
+- **Long Throw** (Grand Prestidigitator 10) is a passive: her thrown card plays reach 2 cells farther.
+- **Paradox** (Grand Trickster 3) is once a battle: the blow that would fell her didn't happen.
+- **Grand Finale** (Grand Trickster 5) plays every card in her hand at once.
+
+On Auto she plays all of this herself. In tests she beat ogre packs at levels 20 to 50 and vampire brides at 73. A
+pair of elder lich bosses at 73 still beats her: they outrange her and she can't heal through it.
+
+**Her things** are Legendary, only she can use them, and each can be tempered to +3 with 4 affixes.
+- **Fifty-Two Wonders** is her deck, a weapon that runs on Trick power and grows with her.
+- **Raincheck** is her umbrella, carried in the off hand. It grants **Open the Umbrella**, which cuts ranged blows and spells by 40%
+  and stops knockback.
+- **Curtain Call** is her signature dress.
+
+No other card or umbrella weapon exists. The black staff from her own game stays in her own game.
+
+**Model.** Her look is from the owner's design: top hat, pink curls, a navy dress with a card-trimmed skirt, cards
+in one hand and the umbrella in the other. The detailed and classic models both have her.
+
 **Settings → Aura graphics** controls quality, animation, density, distance, count,
 target filter, battle effects, style and what it shows. On a slow phone use Minimal,
 Still or Off. Visible strength begins at level 30 for martial and magical characters alike.

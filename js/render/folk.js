@@ -7,7 +7,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
 import { PEOPLE } from './people.js';
 import { ainzRegalia, guildStaff } from './ainz.js';
-import { CANON, CANON_METALS, canonWeapon } from './guardians.js';
+import { CANON, CANON_METALS, canonWeapon, umbrellaGrid } from './guardians.js';
 import { signatureGrid, SIGNATURE } from './signature.js';
 
 const S = 0.024, OLD = 0.0625, TAU = Math.PI * 2;
@@ -1289,8 +1289,9 @@ export function buildFolk(sp, R) {
   });
   // a Legend, Divine or World weapon has a model of its own (render/signature.js), held the way its base type is
   const weapon = sp.weapon && sp.weapon !== 'none' && sp.weapon !== 'fist' ? (SIGNATURE[sp.sig] ? sigGeo(sp.sig) : cachedGeo('w:' + sp.weapon + ':' + sp.metal, () => VX.meshGrid(weaponGrid(sp.weapon === 'twin' ? 'greatsword' : sp.weapon === 'twin_dagger' ? 'dagger' : sp.weapon, sp.metal || 'iron'), S, {}))) : null;
-  const shieldKind = sp.shield === 'tower' ? 'tower' : sp.shield ? ((ARMOR_ALIAS[sp.armor] || sp.armor) === 'plate' ? 'heater' : 'round') : null;
-  const shield = shieldKind ? cachedGeo('s:' + shieldKind + ':' + (sp.cape ?? 0x2a4a8a), () => VX.meshGrid(shieldGrid(shieldKind, sp.cape ?? 0x2a4a8a), S, {})) : null;
+  const shieldKind = sp.shield === 'tower' || sp.shield === 'umbrella' ? sp.shield : sp.shield ? ((ARMOR_ALIAS[sp.armor] || sp.armor) === 'plate' ? 'heater' : 'round') : null;
+  // (Trap Trick's umbrella, furled, is carried in the off hand like a cane: render/guardians.js umbrellaGrid)
+  const shield = shieldKind ? cachedGeo('s:' + shieldKind + ':' + (sp.cape ?? 0x2a4a8a), () => VX.meshGrid(shieldKind === 'umbrella' ? umbrellaGrid() : shieldGrid(shieldKind, sp.cape ?? 0x2a4a8a), S, {})) : null;
   // knuckles (or wraps) on both fists; a Legend or World pair has a model of its own
   const fistSig = (sp.weapon === 'fist' || sp.weapon === 'none') && SIGNATURE[sp.sig];
   const knuckles = fistSig ? sigGeo(sp.sig) : sp.weapon === 'fist' ? cachedGeo('k:' + (sp.metal || 'iron'), () => VX.meshGrid(knuckleGrid(sp.metal || 'iron'), S, {})) : null;

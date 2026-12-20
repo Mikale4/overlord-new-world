@@ -5,6 +5,7 @@ import { MONSTERS as HUNT_FOES } from '../data/monsters.js';
 import { bond, requiredTrust, appearance } from '../sim/rimuru.js';
 import { ABILITIES } from '../data/abilities.js';
 import { study } from '../sim/frieren.js';
+import { showing as ttShowing } from '../sim/traptrick.js';
 import { estimate } from '../rpg/presence.js';
 import * as CH from '../rpg/character.js';
 import { ITEMS } from '../data/items.js';
@@ -150,6 +151,7 @@ function talkOpt(g, n, opts, back) {
 }
 function npcRoot(g, n, ent) {
   if(n?.id==='rimuru' && n.alive) return tempestTalk(g,n,ent);
+  if (n?.id === 'trap_trick' && n.alive && !n.guildNPC) return trickTalk(g, n, ent);
   if (n?.roamer && n.traveler && n.alive) return roamerTalk(g, n, ent);
   const S = g.S;
   if (!n || !n.alive) return { who: 'Nobody', text: 'There is no one here.', opts: [bye('Leave')] };
@@ -331,6 +333,87 @@ function scholarTalk(g,n,ent,back) {
   return {who:n.name,sub:n.title,text:n.trust>=15?'I was wondering when I’d see you again.':'Do you know of any old books for sale around here?',opts};
 }
 
+// Trap Trick (sim/traptrick.js): a stage magician a long way from home, dry as a cracker and kinder than she lets on.
+// What she says is this game's own. She gives her stage name; her own, Maron, she tells you once she trusts you.
+const TRICK_TALK = [
+  [0, 'Where are you from?', '"Somewhere with more umbrellas." She shuffles without looking. "I went down a trapdoor on a stage and came up in a field. There was a cow. It wasn\'t impressed either. I\'ve been doing the towns since."'],
+  [0, 'Is that deck magic?', '"It\'s an ordinary deck." A card turns over on its own on top of the deck. She puts it back. "It\'s not an ordinary deck."'],
+  [6, 'Why "Trap Trick"?', '"Somebody was putting hats on things at night. Statues. A bell. A proctor\'s lantern. That\'s what they called whoever it was." She straightens her own hat. "Nobody ever found out."'],
+  [12, 'Who taught you?', '"Nobody taught me cards. Somebody taught me candles." A pause. "Then I taught somebody else candles. He was hopeless. Then he wasn\'t. I don\'t know which part I\'m prouder of."'],
+  [18, 'Do you miss home?', '"There\'s a cat sitting on my pillow out of spite." She looks at the road. "I miss the spite."'],
+  [25, 'What is the Wonder Garden?', '"A place where nothing is the size it should be. The flowers are taller than you and the teacups are bigger than that." She shrugs. "I go there when I need to be somewhere else for a moment. You can\'t come. It isn\'t personal."'],
+  [30, 'What is your real name?', 'She looks at you for a long moment, and then at her cards.\n\n"Maron."\n\n"Don\'t put it on a poster."'],
+  [40, 'Why travel with anyone?', '"A trick needs somebody watching." She fans the deck and closes it again. "Otherwise it\'s just a woman throwing cards at a fence."'],
+];
+const SUIT_WORD = { S: 'spades', H: 'hearts', C: 'clubs', D: 'diamonds' }, RANK_WORD = { 11: 'Jack', 12: 'Queen', 13: 'King', 14: 'Ace' };
+function trickTalk(g, n, ent, back) {
+  const S = g.S, c = n.traveler || S.companions.trap_trick, day = dayOf(S.t), hour = Math.floor(hourOf(S.t));
+  const again = { label: 'Keep talking', fn: () => trickTalk(g, n, ent, back) };
+  const reply = (text) => ({ who: n.maron ? 'Trap Trick (Maron)' : n.name, text, opts: [again, bye()] });
+  const opts = TRICK_TALK.filter(([need]) => n.trust >= need).map(([need, label, text]) => ({ label: need === 30 && n.maron ? 'Maron' : label, fn: () => {
+    if (need === 30 && !n.maron) { n.maron = true; remember(n, day, 'Told you her name', { aff: 6, trust: 4 }); }
+    else if (n.chatDay !== day) { n.chatDay = day; remember(n, day, label, { aff: 3, trust: 5 }); }
+    return reply(text);
+  } }));
+  // her show, in the afternoon where she has stopped (sim/traptrick.js showing)
+  if (ttShowing(n, hour)) opts.unshift({ label: 'Watch the show', fn: () => {
+    const seen = n.watchDay === day;
+    n.watchDay = day;
+    if (!seen) remember(n, day, 'Watched her show', { aff: 3, trust: 3 });
+    const tip = 50;
+    return { who: n.name, text: 'Cards fly out over the crowd and come back to her hand in order. A boy\'s hat turns out to have a dove in it, and then a smaller hat, and then nothing at all. She opens the umbrella and it rains cards on the front row, every one the Queen of Diamonds. Nobody claps at first, and then everybody does.\n\nShe bows exactly once.', opts: [
+      ...(n.tipDay !== day ? [{ label: `Toss a coin in · ${fmtCoins(tip)}`, off: S.coin < tip, fn: () => {
+        if (S.coin < tip) return reply('"Clapping is free."');
+        S.coin -= tip; n.gold += tip; n.tipDay = day;
+        remember(n, day, 'Tipped her show', { aff: 2, trust: 4 });
+        return reply('The coin never lands in the hat. It lands in her hand, and she hasn\'t looked up. "Thank you."');
+      } }] : []), again, bye()] };
+  } });
+  // a card trick, once a day
+  if (n.cardDay !== day) opts.push({ label: '"Show me a trick."', fn: () => {
+    const rng = new RNG(hashStr(`ttcard:${S.created}:${day}`)), pick = (k) => () => {
+      n.cardDay = day;
+      remember(n, day, 'Picked a card', { aff: 2, trust: 3 });
+      if (rng.chance(0.15)) return reply(`You turn it over. A Joker, grinning.\n\n"That one\'s not supposed to be in there." She takes it back and it is the ${['two of clubs', 'nine of hearts', 'Queen of Diamonds'][k]}. "There."`);
+      const r = rng.int(2, 14), su = ['S', 'H', 'C', 'D'][rng.int(0, 3)];
+      return reply(`"${RANK_WORD[r] || r} of ${SUIT_WORD[su]}," she says, before you turn it over. It is.\n\n"You were going to pick the ${['right', 'left', 'middle'][k]} one. You didn\'t. That\'s fine."`);
+    };
+    return { who: n.name, text: 'She fans three cards face down. "Pick one. Don\'t show me."', opts: [{ label: 'The left one', fn: pick(0) }, { label: 'The middle one', fn: pick(1) }, { label: 'The right one', fn: pick(2) }] };
+  } });
+  if (!n.inParty && c) {
+    if (n.trust >= 10 && n.sparred !== day) opts.push({ label: 'Practice a duel', fn: () => {
+      n.sparred = day; g.endTalk();
+      const foe = unitFromChar(structuredClone(c), 'enemy', { uid: 'trap_trick' });
+      g.startBattle({ enemies: [foe], title: 'Sparring with Trap Trick', solo: true, canFlee: false,
+        meta: { duel: true, spar: true, solo: true, lethal: false, yieldText: 'A card stops a finger\'s width from your nose and falls into her hand. "Again sometime."' },
+        onEnd: () => remember(n, day, 'Practiced together', { trust: 3, aff: 2 }) });
+      return null;
+    } });
+    // your guild or your lair, whichever you have (Game.guestJoin)
+    if (!n.guildNPC && n.trust >= 45 && S.player.karma >= -100) for (const w of [S.guild && 'guild', LR.holds(S) && 'lair'].filter(Boolean)) opts.push({ label: 'Join my ' + w, fn: () => {
+      const err = g.guestJoin(n.id, w);
+      if (err) return reply(err);
+      return { who: n.name, text: w === 'lair' ? '"Somewhere dark with a lot of doors. I\'ll fit in."' : '"Do I get a room with a mirror? I need a mirror."', opts: [bye()] };
+    } });
+    opts.push({ label: n.trust < 32 ? 'Travel together for three days' : 'Join my party', fn: () => {
+      if (n.trust < 15 || n.aff < 0 || S.player.karma < -100) return reply('"I don\'t know you yet. Come and see a show."');
+      const err = g.recruit(n);
+      if (err) return reply(err);
+      n.until = n.trust < 32 ? S.t + 3 * DAY : 0;
+      return { who: n.name, text: n.until ? '"Three days. I\'ll bring the umbrella."' : '"All right. Somebody has to watch your back, and you\'ve seen the front."', opts: [bye('Set out')] };
+    } });
+  }
+  if (S.inv.some((s) => ITEMS[s.id] && ITEMS[s.id].type !== 'quest' && ITEMS[s.id].value > 0) && !n.inParty) opts.push({ label: 'Offer a gift', fn: () => giftMenu(g, n, ent) });
+  if (back) opts.push(back);
+  else {
+    opts.push({ label: 'Any news?', fn: () => news(g, n, ent) });
+    if (ent) opts.push(attackOpt(g, n, ent));
+  }
+  opts.push(bye());
+  const hello = ttShowing(n, hour) ? '"Show\'s on. Stand where you can see."' : n.trust >= 15 ? '"You again." She almost smiles. "Good."' : '"Pick a card. Any card." A pause. "Not that one."';
+  return { who: n.maron ? 'Trap Trick (Maron)' : n.name, sub: `${n.title || 'Stage Magician'} · ${c ? CH.buildLabel(c) + ' · ' : ''}Lv ${c ? CH.totalLevel(c) : n.lvl}`, text: hello, opts };
+}
+
 function tempestTalk(g,n,ent) {
   const S=g.S,c=n.traveler||S.companions.rimuru,b=bond(S.player,n.lvl);
   const again={label:'Keep talking',fn:()=>tempestTalk(g,n,ent)};
@@ -437,6 +520,7 @@ function roamerTalk(g, n, ent) {
 function npcMenu(g, n, ent, calmed) {
   if(n.id==='rimuru') return tempestTalk(g,n,ent);
   if (n.id==='frieren') return scholarTalk(g,n,ent);
+  if (n.id === 'trap_trick' && !n.guildNPC) return trickTalk(g, n, ent);
   if (n.roamer && n.traveler) return roamerTalk(g, n, ent);
   if (n.family) return childMenu(g, n, ent);
   if (g.S.teamUp?.ids.includes(n.id)) return teamRoadMenu(g, n, ent); // working a job with you (sim/teamup.js)
@@ -1452,7 +1536,7 @@ function templateFor(n) {
   return ['bandit', Math.max(1, n.lvl || 1)];
 }
 export function npcEnemy(n, t = 0, S = null) {
-  if (n.traveler || (['frieren','rimuru'].includes(n.id) && S?.companions?.[n.id])) {
+  if (n.traveler || (['frieren','rimuru','trap_trick'].includes(n.id) && S?.companions?.[n.id])) {
     const u = unitFromChar(n.traveler || S.companions[n.id],'enemy',{uid:n.id});
     u.npcRec=n; u.npcId=n.id;
     return u;
@@ -1594,6 +1678,7 @@ function companion(g, id) {
       ...(id==='rimuru' && n ? [{label:'Talk to Rimuru',fn:()=>tempestTalk(g,n,null)},
         ...(CH.totalLevel(c)>=5?[{label:'Switch form',fn:()=>{c.preferHuman=c.preset==='rimuru';appearance(n,c,c.preferHuman);g.entities.syncCompanions();}}]:[])]:[]),
       ...(id==='frieren' && n ? [{label:'About your travels…',fn:()=>scholarTalk(g,n,null,{label:'Back',fn:()=>companion(g,id)})}] : []),
+      ...(id === 'trap_trick' && n ? [{ label: 'Talk to her…', fn: () => trickTalk(g, n, null, { label: 'Back', fn: () => companion(g, id) }) }] : []),
       ...(n && CV.hasTalk(g, n) ? (() => { const o = []; talkOpt(g, n, o, { label: 'Back', fn: () => companion(g, id) }); return o; })() : []),
       ...(c.waitAt ? [{ label: 'Follow me again.', fn: () => { g.companionFollow(id); return companion(g, id); } }]
         : [{ label: 'Wait here for me.', fn: () => { g.companionWait(id, 'here'); return { who: c.name, text: `"I'll be right here." ${c.name} will not travel or fight with you until you come back for them.`, opts: [bye('Go')] }; } },

@@ -131,7 +131,7 @@ export const BattleAI = {
   // from afar; a charge, like any blow, lands from beside you). [least, most]
   attackReach(f) {
     let mx = f.s.range || 1;
-    for (const id of f.abilities || []) { const ab = ABILITIES[id]; if (ab?.power && typeof ab.range === 'number' && ab.target !== 'self' && ab.kind !== 'melee' && !ab.charge) mx = Math.max(mx, ab.range); }
+    for (const id of f.abilities || []) { const ab = ABILITIES[id]; if (ab?.power && typeof ab.range === 'number' && ab.target !== 'self' && ab.kind !== 'melee' && !ab.charge) mx = Math.max(mx, this.abilityRange(f, ab)[1]); }
     return [f.s.ranged ? f.s.minRange || 0 : 0, mx];
   },
   // Whether t could answer f's next attack on it (combat.js answers): f strikes from beside t if it fights up close,
@@ -229,7 +229,7 @@ export const BattleAI = {
     C.wants.set(f, w);
     if (!f.alive || this.disabled(f)) return w;
     let R = f.s.ranged ? f.s.range : f.s.range || 1, far = !!f.s.ranged;
-    for (const id of f.abilities || []) { const ab = ABILITIES[id]; if (ab?.power && typeof ab.range === 'number' && (ab.mp || 0) <= f.mp) { R = Math.max(R, ab.range); if (ab.range > 1) far = true; } }
+    for (const id of f.abilities || []) { const ab = ABILITIES[id]; if (ab?.power && typeof ab.range === 'number' && (ab.mp || 0) <= f.mp) { R = Math.max(R, this.abilityRange(f, ab)[1]); if (ab.range > 1) far = true; } }
     const reach = R + (this.has(f, 'root') ? 0 : this.moveRange(f));
     const tn = this.stat(f, 'taunt'), taunter = tn && this.units.find((v) => v.uid === tn.src && v.alive);
     for (const v of C.friends || this.units) {
@@ -317,7 +317,7 @@ export const BattleAI = {
       const reach = this.has(f, 'root') ? [{ x: f.x, z: f.z }] : [...this.reachable(f).values()];
       f.moved = sm; f.extraMove = se;
       let R = f.s.ranged ? f.s.range : (f.s.range || 1);
-      for (const id of f.abilities || []) { const ab = ABILITIES[id]; if (ab?.power && typeof ab.range === 'number' && (ab.mp || 0) <= f.mp) R = Math.max(R, ab.range); }
+      for (const id of f.abilities || []) { const ab = ABILITIES[id]; if (ab?.power && typeof ab.range === 'number' && (ab.mp || 0) <= f.mp) R = Math.max(R, this.abilityRange(f, ab)[1]); }
       const hit = new Uint8Array(g.w * g.h);
       for (const n of reach) {
         for (let z = Math.max(0, n.z - R); z <= Math.min(g.h - 1, n.z + R); z++) for (let x = Math.max(0, n.x - R); x <= Math.min(g.w - 1, n.x + R); x++) hit[z * g.w + x] = 1;
@@ -477,6 +477,8 @@ export const BattleAI = {
     }
     // the story's magic (data/canon_magic.js): wards, a guarded mind, metamagic, and the silence a Perfect Warrior keeps
     if (sid.startsWith('ward_')) return inc * 0.2 * turns * keep(turns);
+    // Trap Trick's umbrella (rpg/trickery.js tkMult): 40% off what is shot, thrown or cast at her
+    if (sid === 'brolly') return harm.reduce((s, h) => s + h.e * (h.spell ? 1 : h.far) * 0.4, 0) * Math.min(turns, 2) * keep(turns) + (C.foes.some((f) => f.abilities?.some((id) => ABILITIES[id]?.push)) ? 1 : 0);
     if (sid === 'mindward') return C.foes.some((f) => f.abilities.some((id) => (ABILITIES[id]?.status || []).some(([x]) => x === 'charm' || x === 'fear' || x === 'sleep'))) ? 3 + d * 0.3 : 0.5;
     const nuke = t.abilities?.some((id) => ABILITIES[id]?.kind === 'spell' && ABILITIES[id].power && !this.canUse(t, id));
     if (sid === 'twin' || sid === 'triplet' || sid === 'widen') return nuke ? d * (sid === 'triplet' ? 1.6 : sid === 'twin' ? 0.8 : 0.35) : 0;
@@ -607,6 +609,7 @@ export const BattleAI = {
     if (from.x !== ox || from.z !== oz) u.moved = true;
     try {
       if (ab.uqAct) return this.uqValue(u, id, ab, from, tx, tz, C) - this.resourceCost(u, ab); // a race power (rpg/racial.js)
+      if (ab.tk) return this.tkValue(u, id, ab, from, tx, tz, C); // a card play, its cost counted (rpg/trickery.js)
       if (ab.kind === 'summon') {
         const mine = this.units.filter((v) => v.alive && v.summoner === u.uid).length;
         if (mine >= 3 || (ab.target === 'corpse' && !this.corpses.length)) return 0;
@@ -739,7 +742,7 @@ export const BattleAI = {
   // skipping cells with nobody in the blast.
   planValue(u, id, ab, n, tx, tz, C, start, tag = '') {
     // (a summon goes on an empty cell, so it is valued where it lands, not by who stands there)
-    const free = ab.target === 'cell' && !ab.line && !ab.allies && !ab.charge && !ab.teleportBehind && ab.kind !== 'melee' && ab.kind !== 'summon';
+    const free = ab.target === 'cell' && !ab.line && !ab.allies && !ab.charge && !ab.teleportBehind && ab.kind !== 'melee' && ab.kind !== 'summon' && !(ab.tk && !ab.aoe); // (a flip, a trap card: valued by where it lands)
     if (!free) return this.actionValue(u, id, ab, n, tx, tz, C);
     const r = ab.aoe || 0;
     if (!C.units.some((v) => cheb(v.x, v.z, tx, tz) <= r)) return 0;
@@ -1132,7 +1135,9 @@ export const BattleAI = {
     const taunter = taunt && this.units.find((v) => v.uid === taunt.src && v.alive);
     // Auto pressed after the player already acted this turn: only the step back is left to decide
     if (u.acted) { if (u.worship?.kind === 'chant') this.aiChantStep(u, this.aiContext(u, taunter)); else this.aiReposition(u, taunter); if (this.state === 'active' && this.cur === u) this.endTurn(u); return; }
-    const C = this.aiContext(u, taunter);
+    let C = this.aiContext(u, taunter);
+    // Trap Trick's free deck work (Stack the Deck, Shuffle Up, Trap Card) first, where it stands (rpg/trickery.js)
+    if (u.tk && this.tkQuick(u, C)) { if (this.state !== 'active' || !u.alive || this.cur !== u) return; C = this.aiContext(u, taunter); }
     // cowards break off when hurt
     if (u.style === 'coward' && C.hpF < 0.4 && !this.has(u, 'rage')) {
       this.emit({ type: 'text', text: `${u.name} backs away.` });
@@ -1193,7 +1198,7 @@ export const BattleAI = {
     const look = this.lookahead(u, C);
     for (const id of ids) {
       const ab = ABILITIES[id];
-      if (!ab || ab.fieldOnly || (ab.kind === 'utility' && !ab.teleportBehind) || ab.worship) continue; // prayers and chants: below
+      if (!ab || ab.fieldOnly || (ab.kind === 'utility' && !ab.teleportBehind && !ab.tk) || ab.worship) continue; // prayers and chants: below
       const selfOnly = ab.target === 'self' && !ab.power && !ab.aoe;
       const later = look ? look(id) : 0;
       for (const n of selfOnly ? [start] : reach) {

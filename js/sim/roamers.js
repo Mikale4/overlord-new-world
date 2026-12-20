@@ -25,7 +25,7 @@ export function stopsOf(id) {
   return (HAUNTS[id] || TOWNS).map((s) => Array.isArray(s) ? { x: s[0], z: s[1], place: s[2] } : { x: STOPS[s].x, z: STOPS[s].z, place: PLACE_OF[s] || s });
 }
 // Frieren and Rimuru keep roads of their own: let go, they are what they were before they joined you.
-export const GUESTS = { frieren: { role: 'mage', title: 'Wandering Mage' }, rimuru: { role: 'adventurer', title: 'Wandering Slime' } };
+export const GUESTS = { frieren: { role: 'mage', title: 'Wandering Mage' }, rimuru: { role: 'adventurer', title: 'Wandering Slime' }, trap_trick: { role: 'performer', title: 'Stage Magician' } };
 const near = (stops, at) => stops.reduce((b, s, i) => (Math.hypot(s.x - at.x, s.z - at.z) < Math.hypot(stops[b].x - at.x, stops[b].z - at.z) ? i : b), 0);
 
 // Can this one take to the road when let go? (someone of the story, with the build they served you with)

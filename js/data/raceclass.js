@@ -29,6 +29,9 @@ export const FAMILY = {
   transcendent_mage: 'arcane',
   mage: 'arcane', alchemist: 'arcane', necromancer: 'arcane', summoner: 'arcane', spellblade: 'arcane', archmage: 'arcane', eclipse: 'arcane',
   druid: 'nature', beast_tamer: 'nature', shaman: 'nature',
+  // Trap Trick's own job classes (data/trick.js, hers alone): card magic, counted with the arcane casters
+  grand_prestidigitator: 'arcane', arcane_jester: 'arcane', hex_dealer: 'arcane', mad_hatter: 'arcane', phantom_puppeteer: 'arcane',
+  masquerade_sorceress: 'arcane', cheshire_trickster: 'arcane', queen_of_spades: 'arcane', grand_trickster: 'arcane',
   monk: 'monk',
 };
 export const FAMILY_NAME = { martial: 'Warriors', hunter: 'Rangers', shadow: 'Rogues', divine: 'Priests', arcane: 'Arcane casters', nature: 'Druids', monk: 'Monks' };

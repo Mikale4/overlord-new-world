@@ -342,6 +342,8 @@ export const SIGNATURE = {
   longinus: { build: longinus, fx: ['holy'], col: 0xfffbe8, world: true },
   world_savior: { build: worldSavior, fx: ['holy'], col: 0xfff0a0, world: true },
   billion_blades: { build: billionBlades, fx: ['glint'], col: 0xfff4c0, world: true },
+  // Trap Trick's deck, Fifty-Two Wonders (data/items.js tt_deck): its fanned cards (render/guardians.js)
+  tt_deck: { build: () => canonWeapon('cards'), fx: ['arcane'], col: 0xf2559f },
   // this game's own Legends and World weapons, three Legends and a World weapon of every kind (render/legend_models.js)
   ...LEGEND_MODELS,
 };

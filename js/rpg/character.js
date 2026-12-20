@@ -352,6 +352,7 @@ export function weaponOf(c) {
   if (it?.type === 'weapon' && !bardRefuses(c, it)) {
     // hand wraps and knuckles add to the fist rather than replace it, so they never fall behind a monk's own training
     if (it.weapon?.unarmed) { const f = fistDamage(c); return { ...it, dmg: [f[0] + it.dmg[0], f[1] + it.dmg[1]], fist: f, bonus: it.dmg }; }
+    if (it.grow?.dmg) { const g = grown(it, 'dmg', totalLevel(c)); return { ...it, dmg: [it.dmg[0] + g, it.dmg[1] + g] }; } // a signature weapon, grown with her
     return it;
   }
   if (RACES[c.race]?.natural) {
@@ -412,6 +413,10 @@ export function passiveStates(c, k, without) {
 }
 
 // Full derived stats. ctx: {sun: bool (outdoors in daylight), without: a passive id to leave out (for the sheet's breakdown)}
+// A signature piece that grows with its wearer (it.grow: so much a level, data/items.js tt_deck and the like)
+export const grown = (it, k, L) => (it?.grow?.[k] ? Math.floor(it.grow[k] * L) : 0);
+// levels in Trap Trick's own classes (data/trick.js)
+export const trickLevels = (c) => Object.entries(c?.classes || {}).reduce((s, [k, l]) => s + (CLASSES[k]?.trick ? l : 0), 0);
 export function derived(c, ctx = {}) {
   const race = RACES[c.race] || RACES.human;
   const A = effAttrs(c);
@@ -424,7 +429,7 @@ export function derived(c, ctx = {}) {
   // a Bard is held to a Bard's gear (bardOnly): anything else still on them (an older save) gives nothing
   const items = [];
   for (const s of SLOTS) { const it = ITEMS[c.equip[s]]; if (it && !bardRefuses(c, it)) items.push(it); }
-  const sum = (k) => items.reduce((s, it) => s + (typeof it[k] === 'number' ? it[k] : 0), 0);
+  const sum = (k) => items.reduce((s, it) => s + (typeof it[k] === 'number' ? it[k] : 0) + grown(it, k, L), 0);
   const cast = casterLevels(c);
   const anyCaster = cast.arcane + cast.divine + cast.nature > 0 || mpCls > 0;
   // Each tradition draws on its own attribute: arcane magic on Intelligence, divine and nature magic on Wisdom.
@@ -474,6 +479,10 @@ export function derived(c, ctx = {}) {
   const matk = (2 + mod(A.int) * 1.5 + cast.arcane * 0.8 + sum('matk')) * (1 + P('matkPct'));
   const natk = (2 + mod(A.wis) * 1.5 + cast.nature * 0.8 + sum('matk')) * (1 + P('natkPct'));
   const heal = (2 + Math.max(0, mod(A.wis)) * 1.5 + cast.divine * 0.8 + cast.nature * 0.5 + sum('heal')) * (1 + P('healPct'));
+  // Trick power (Trap Trick's card magic, data/trick.js): the mean of Intelligence and Dexterity, her trick levels, her
+  // gear's; 0 for anyone with no trick levels
+  const trickL = trickLevels(c);
+  const tatk = trickL ? (2 + (mod(A.int) + mod(A.dex)) * 0.75 + trickL * 0.8 + sum('tatk')) * (1 + P('tatkPct')) : 0;
   // What weapon and body techniques put statuses on a foe with (stuns, roots, poisons): the attribute of the
   // weapon in hand. Presence (Charisma) drives taunts, terror and charm. Fortitude (Constitution) resists the
   // bodily ones, as magic defence (Wisdom) resists spells and the mind-affecting ones.
@@ -538,7 +547,7 @@ export function derived(c, ctx = {}) {
   return {
     L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8) + slipMove, slipMove, speed,
     weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, gun: !!W.gun, pierce: W.pierce || 0,
-    atkFlat, atkPct, matk, natk, heal, patk, pres, worship, wor, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
+    atkFlat, atkPct, matk, natk, heal, patk, pres, worship, tatk, wor, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
     dmgTypePct, bane, traits, traitN, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null, onHits: AF.onHitsOf(w), brew: w.brewFx || null,
     ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
     saviorK: ITEMS[c.equip?.main]?.savior ? saviorMul(c) : 1, // World Savior in the main hand: what it has grown to (hitDamage)
@@ -563,10 +572,10 @@ export function offHit(d, grown = false) {
 export const SHEET_STATS = [
   ['maxHp', 'Max HP'], ['maxMp', 'Max MP'], ['maxSp', 'Max SP'], ['def', 'Defence'], ['mdef', 'Magic defence'], ['acc', 'Accuracy'], ['eva', 'Evasion'],
   ['crit', 'Critical chance', '%'], ['move', 'Move'], ['range', 'Range'], ['hit', 'Damage per hit'], ['matk', 'Spell power'], ['natk', 'Nature power'], ['heal', 'Healing power'],
-  ['pres', 'Presence'], ['worship', 'Worship power'], ['fort', 'Fortitude'], ['regen', 'Regeneration', '% HP/turn', 100], ['mpRegen', 'MP regeneration', '% MP/turn', 100], ['counter', 'Counter chance', '%', 100], ['killHeal', 'Heal on kill', '% HP', 100],
+  ['pres', 'Presence'], ['worship', 'Worship power'], ['tatk', 'Trick power'], ['fort', 'Fortitude'], ['regen', 'Regeneration', '% HP/turn', 100], ['mpRegen', 'MP regeneration', '% MP/turn', 100], ['counter', 'Counter chance', '%', 100], ['killHeal', 'Heal on kill', '% HP', 100],
   ['drain', 'Life drain', '%', 100], ['castFail', 'Spell failure in armour', '%', 100],
 ];
-const PCT_SHOWN = { presPct: ['pres', 'Presence'], matkPct: ['matk', 'Spell power'], natkPct: ['natk', 'Nature power'], healPct: ['heal', 'Healing power'], mpPct: ['maxMp', 'Max MP'], hpPct: ['maxHp', 'Max HP'], atkPct: ['hit', 'Damage per hit'] };
+const PCT_SHOWN = { tatkPct: ['tatk', 'Trick power'], presPct: ['pres', 'Presence'], matkPct: ['matk', 'Spell power'], natkPct: ['natk', 'Nature power'], healPct: ['heal', 'Healing power'], mpPct: ['maxMp', 'Max MP'], hpPct: ['maxHp', 'Max HP'], atkPct: ['hit', 'Damage per hit'] };
 const sheetVal = (d, k) => (k === 'hit' ? hitDamage(d)[1] : Math.round((d[k] || 0) * 100) / 100);
 // For each passive: whether it is on, why not, and exactly how much it changes each stat right now
 // (worked out by recomputing the character without it, so conditional and scaling passives are exact).
@@ -902,8 +911,8 @@ export function fixClassCaps(c) {
 // Why c cannot take up this class, or null: a monster in your service with no hands is barred as a beast is.
 export function classBar(c, id) {
   if (CLASSES[id]?.tempest || c.id==='rimuru') return 'Rimuru evolves automatically.';
-  // a class made for one character (data/classes.js only: Frieren's studies) is hers alone
-  if (CLASSES[id]?.only && c.id !== CLASSES[id].only) return 'Only Frieren follows this path of study';
+  // a class made for one character (data/classes.js only: Frieren's studies, Trap Trick's tree) is hers alone
+  if (CLASSES[id]?.only && c.id !== CLASSES[id].only) return CLASSES[id].only === 'frieren' ? 'Only Frieren follows this path of study' : `${OWNER_NAME[CLASSES[id].only] || 'Its owner'}'s own: nobody else can take it`;
   const kind = kindClasses(c);
   if (kind && !kind.includes(id)) return `A ${MONSTERS[c.monster]?.name || 'monster'} is a dead knight with no will but the fight: warrior and knight classes (and the Samurai), and the Death Knight's own, only`;
   const race = classRace(c);
@@ -1350,7 +1359,8 @@ function settleOffHand(c, inv) {
 // Gear that does not belong where it is goes to inv: a piece this game no longer has (dropped), anything but a
 // trinket on an accessory strap (an instrument, now a two-handed weapon), and on a Bard anything not a Bard's gear.
 // Who a piece is for: someone's signature gear (it.only: a character's id) is theirs alone, and a dress is a woman's.
-export const OWNER_NAME = { trap_trick: 'Trap Trick' };
+const GROW_NAME = { dmg: 'damage', def: 'Defence', mdef: 'Magic defence', eva: 'Evasion', tatk: 'Trick power', acc: 'Accuracy', mp: 'Max MP' };
+export const OWNER_NAME = { trap_trick: 'Trap Trick', frieren: 'Frieren' };
 export function ownerProblem(c, it) {
   if (it?.only && c?.id !== it.only) return `Only ${OWNER_NAME[it.only] || 'its owner'} can use this`;
   if (it?.dress && c?.sex !== 'f') return 'Only women wear dresses';
@@ -1416,7 +1426,7 @@ export const resistText = (v) => (v < 0 ? 'absorbs' : v === 0 ? 'immune' : v ===
 // grow: what World Savior has grown to (data/canon_items.js saviorMul), shown on its own Damage
 // the enchantment keys itemStats has a row of its own for; the rest are shown by a plain row (MOD_NAMES)
 const SHOWN_MODS = new Set(['regen', 'mpRegen', 'drain', 'counter', 'atkPct', 'atkFlat', 'presPct', 'move', 'range', 'mpPct', 'immune', 'bane', 'dmgType', 'undying', 'endless', 'traits', 'ignoreDef', 'natkPct', 'thrall', 'when', 'wor']);
-const MOD_NAMES = { def: 'Defence', mdef: 'Magic defence', acc: 'Accuracy', eva: 'Evasion', crit: 'Critical chance', fort: 'Fortitude', hpPct: 'Max HP bonus', matkPct: 'Spell power bonus', healPct: 'Healing power bonus', critDmg: 'Critical damage', armorPenalty: 'Armour penalty', killHeal: 'Heal on kill', speed: 'Speed' };
+const MOD_NAMES = { tatkPct: 'Trick power bonus', def: 'Defence', mdef: 'Magic defence', acc: 'Accuracy', eva: 'Evasion', crit: 'Critical chance', fort: 'Fortitude', hpPct: 'Max HP bonus', matkPct: 'Spell power bonus', healPct: 'Healing power bonus', critDmg: 'Critical damage', armorPenalty: 'Armour penalty', killHeal: 'Heal on kill', speed: 'Speed' };
 export function itemStats(it, grow = 1) {
   const out = [], row = (label, value, n, wide) => out.push({ label, value: String(value), n, wide: !!wide });
   if (!it) return out;
@@ -1446,6 +1456,7 @@ export function itemStats(it, grow = 1) {
   if (it.matk) row('Spell power', signed(it.matk), it.matk);
   if (it.heal) row('Healing power', signed(it.heal), it.heal);
   if (it.pres) row('Presence', signed(it.pres), it.pres);
+  if (it.tatk) row('Trick power', signed(it.tatk), it.tatk); // Trap Trick's card magic (data/trick.js)
   if (it.instrument) row('Instrument', 'needs both hands: a Bard\'s weapon, weak to strike with');
   if (it.bard) row('Bard\'s gear', 'a Bard wears only these', null, true);
   else if (bardGear(it)) row('Bard\'s gear', 'a Bard can wear it: it raises Presence', null, true);
@@ -1491,6 +1502,7 @@ export function itemStats(it, grow = 1) {
   if (it.savior) row('Grows', '+4% damage for good with every blow it lands, in either hand (up to 250 blows)', 1, true); // World Savior (data/canon_items.js)
   if (it.dress) row('Worn by', 'women only', undefined, true); // a dress (data/items.js DRESSES)
   if (it.only) row('Signature', `${OWNER_NAME[it.only] || 'its owner'}'s alone: nobody else can use it`, undefined, true);
+  if (it.grow) row('Grows with her', Object.entries(it.grow).map(([k, v]) => `${GROW_NAME[k] || k} +1 every ${Math.round(1 / v)} levels`).join(', '), 1, true);
   if (it.boneArmour) row('Feeds on the mind', `each battle won in it: −1 Intelligence for good, +${BONE.perWin} Defence (up to +${BONE.max})`, undefined, true);
   if (it.avarice) row('Avarice and Generosity', 'stores the XP you earn; pour it into anyone (Use)', undefined, true);
   if (it.cursed) row('Cursed', 'taking it off destroys it', -1, true);

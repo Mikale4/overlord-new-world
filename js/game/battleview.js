@@ -7,6 +7,7 @@ import { humanoid, animate, playAction, attackAnim, flash, setGlow, setFaded, di
 import { VFX, ELEM } from '../render/vfx.js';
 import { ABILITIES, abilityFacts } from '../data/abilities.js';
 import { CHARGE } from '../data/spiritualist.js';
+import { cardName } from '../data/trick.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { STATUS_NAMES, cheb } from '../rpg/combat.js';
@@ -1458,6 +1459,7 @@ export class BattleView {
         <div class="bt-who">${icon(unitIcon(show))}<div><b>${esc(show.name)}</b> <small>Lv ${show.lvl}</small><div class="role">${esc(role)}</div></div></div>
         ${bar('hp', sh.hp, sh.maxHp, 'HP')}${sh.maxMp ? bar('mp', sh.mp, sh.maxMp, 'MP') : ''}${bar('sp', sh.sp, sh.maxSp, 'SP')}
         ${show.traits?.has('fury') ? bar('fury', Math.round(sh.fury || 0), 100 * (show.traitN?.fury || 1), `Fury +${Math.round((sh.fury || 0) * 0.4)}%`) : ''}
+        ${show.tk ? this.tkHand(show) : ''}
         ${show.traits?.has('combo') ? `<div class="pips">Combo ${[1, 2, 3, 4].map((k) => `<i class="${(sh.combo?.n || 0) >= k ? 'on' : ''}"></i>`).join('')}</div>` : ''}
         ${sts ? `<div class="sts">${sts}</div>` : ''}${traits || pas ? `<div class="traits">${pas}${traits}</div>` : ''}</div>`;
     }
@@ -1517,6 +1519,13 @@ export class BattleView {
     this.main.querySelectorAll('[data-charge]').forEach((bt) => bt.onclick = () => this.choose(this.sel?.ab, null, +bt.dataset.charge));
     this.main.querySelectorAll('[data-info]').forEach((bt) => bt.onclick = (e) => { e.stopPropagation(); this.g.ui.skillPop(bt.dataset.info, this.cur?.ref); });
     this.main.querySelectorAll('[data-item]').forEach((bt) => bt.onclick = () => this.choose(null, bt.dataset.item));
+  }
+  // Trap Trick's hand (rpg/trickery.js): her own side sees the cards, the other side only how many she holds
+  tkHand(u) {
+    const T = u.tk, hats = T.hats?.length ? ` · ${T.hats.length} in the hat` : '';
+    const open = u.side === 'ally' || this.mine(u);
+    const cards = open ? T.hand.map((c) => `<i class="tkc${c.s === 'H' || c.s === 'D' ? ' red' : c.s === 'J' ? ' joker' : ''}">${esc(cardName(c))}</i>`).join('') : T.hand.map(() => '<i class="tkc back"></i>').join('');
+    return `<div class="tkhand" title="Her hand: suits feed her card plays, and Show Hand reads it as a poker hand">${cards}<small>${T.deck.length} in deck${hats}</small></div>`;
   }
   // A battle of the war: what you are there to do, and how much fight each line has left.
   warStrip(b) {

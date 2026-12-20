@@ -67,7 +67,7 @@ export class CoopFrieren {
     const n = this.g.S?.npcs?.[this.guest];
     return n?.alive && !n.away && !n.inParty && (!n.guildNPC || n.fellow === key);
   }
-  busy() { this.g.ui.toast(this.guest==='rimuru'?'Rimuru is busy with another traveler.':'Frieren is busy with another traveler.'); }
+  busy() { this.g.ui.toast(`${this.guest==='rimuru'?'Rimuru':this.guest==='trap_trick'?'Trap Trick':'Frieren'} is busy with another traveler.`); }
   talk(ent, open) {
     const {g,C} = this;
     if (!this.available(C.meKey) || this.lock || this.active || this.pending) return this.busy();

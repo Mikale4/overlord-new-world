@@ -104,7 +104,7 @@ export function essencesOf(id) {
   if (!it) return [];
   if (it.essence) return [{ k: it.essence.k, p: it.essence.p, from: 'shard' }];
   if (MATERIAL_ESSENCE[id]) return MATERIAL_ESSENCE[id].map(([k, p]) => ({ k, p, from: 'material' }));
-  if (!groupOf(it) || it.canon || it.worldItem) return [];
+  if (!groupOf(it) || it.canon || it.worldItem || it.only) return []; // (someone's signature piece is never broken down)
   const P = forgeParts(id), plain = ITEMS[P.plain], own = ownPoints(id), out = new Map();
   for (const k of ownEssences(plain)) out.set(k, { k, p: own, from: 'own' });
   for (const [k, p] of Object.entries(P.aff)) if (!out.has(k) || out.get(k).p < p) out.set(k, { k, p, from: 'affix' });

@@ -11,6 +11,7 @@ import { BattleAI } from './battleai.js';
 import { Worship } from './worship.js';
 import { Racial, wildBeastFor } from './racial.js';
 import { BossRules } from './bossrules.js';
+import { Trickery } from './trickery.js';
 import { talentOf, practiceBonus, fallenHost } from '../data/unique.js';
 import { BREAKS } from '../data/spiritualist.js';
 import { SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
@@ -21,11 +22,11 @@ const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, 
 export { STATUS_NAMES };
 const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen', 'shutdown']); // shutdown: an automaton after its Overclocked Core (rpg/racial.js)
 const STANCES = new Set(['defend', 'fortress', 'guard', 'overwatch']); // last until the unit's next turn starts
-const MAGIC_SCHOOL = { arcane: 1, necro: 1, nature: 1, divine: 1, song: 1, spirit: 1, worship: 1 };
+const MAGIC_SCHOOL = { arcane: 1, necro: 1, nature: 1, divine: 1, song: 1, spirit: 1, worship: 1, trick: 1 }; // trick: Trap Trick's card magic (rpg/trickery.js)
 const MENTAL = new Set(['fear', 'charm', 'sleep', 'taunt', 'atk_down']);
 // Festering: what a heal restores on a festering body (the rest is lost)
 export { FESTER_HEAL };
-const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mark', 'taunt', 'silence', 'rot', 'coiled', 'engulfed']);
+const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mark', 'taunt', 'silence', 'rot', 'coiled', 'engulfed', 'hatted']);
 // What it costs in experience to cast a spell paid for in experience (Wish Upon a Star): a share of the next level.
 export const xpCostOf = (c, ab) => (ab?.xpCost && c ? Math.round(xpToNext(totalLevel(c) + (c.pendingLevels || 0)) * ab.xpCost) : 0);
 const MIND = new Set(['charm', 'fear', 'sleep']);
@@ -58,7 +59,7 @@ export function unitFromChar(c, side, o = {}) {
   const u = {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, onHits: d.onHits, offhand: d.offhand, brew: d.brew || null },
+    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, tatk: d.tatk || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, onHits: d.onHits, offhand: d.offhand, brew: d.brew || null },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying || 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
@@ -117,6 +118,8 @@ function monsterStyle(tr) {
   for (const s of ['brute', 'pack', 'skirmish', 'coward', 'relentless']) if (tr.has(s)) return s;
   return tr.has('focus') ? 'caster' : 'balanced';
 }
+// Trap Trick's arts Long Throw does not carry farther: where she flips, grins or steps to, a trap laid, strings, the Prestige
+const TK_NEAR = new Set(['flip', 'grin', 'garden', 'trap', 'strings', 'prestige']);
 const isWeaponShot = (u, ab, id) => ab.kind === 'ranged' || (ab.range === 'weapon' && u.s.ranged) || (id === 'attack' && u.s.ranged);
 
 // ---------------------------------------------------------------------------------------------
@@ -185,6 +188,7 @@ export class Battle {
       }
     }
     this.uqOpening(); // the race passives that work from the first moment (rpg/racial.js)
+    this.tkOpening(); // Trap Trick's deck, shuffled and dealt (rpg/trickery.js)
   }
   // ---------------------------------------------------------------- the war: lines, morale, routs
   // A battle of the war is fought between two lines of soldiers (u.line) under their banners (u.standard), with
@@ -466,7 +470,7 @@ export class Battle {
   }
   tickGround() {
     let ch = false;
-    for (const [k, g] of this.ground) if (this.turn >= g.until) { this.ground.delete(k); ch = true; }
+    for (const [k, g] of this.ground) if (this.turn >= g.until) { if (g.card) this.tkLost(g); this.ground.delete(k); ch = true; } // a card face down goes back to her (rpg/trickery.js)
     if (ch) this.emit({ type: 'ground' });
   }
   // Fire touching brambles: the whole connected thicket goes up.
@@ -499,6 +503,7 @@ export class Battle {
     }
     if (g.type === 'brambles') return u.flying ? 0 : (2 + g.lvl * 0.35) * Math.max(0, k('pierce'));
     if (entering) return 0;
+    if (g.type === 'wonder') return this.tkGroundHarm(u, g); // the Wonder Garden (rpg/trickery.js)
     const dark = u.tags.includes('undead') || u.tags.includes('demon'), mend = -(3 + u.maxHp * 0.06);
     if (g.type === 'holy') return dark ? (5 + g.lvl * 0.7) * Math.max(0, k('holy')) : u.side === g.side ? mend : 0;
     if (g.type === 'unholy') return dark ? (u.side === g.side ? mend : 0) : u.side !== g.side && !u.tags.includes('construct') ? (5 + g.lvl * 0.7) * Math.max(0, k('negative')) : 0;
@@ -540,7 +545,7 @@ export class Battle {
       const dark = u.tags.includes('undead') || u.tags.includes('demon');
       if (dark && u.side === g.side) this.heal(u, Math.round(3 + u.maxHp * 0.06), null);
       else if (!dark && u.side !== g.side && !u.tags.includes('construct')) this.damage(u, Math.round(5 + g.lvl * 0.7), 'negative', src, { env: true, text: `The defiled ground withers ${u.name}.` });
-    }
+    } else if (g.type === 'wonder' || g.type === 'trapcard') this.tkGround(u, g, entering); // Trap Trick's (rpg/trickery.js)
   }
 
   startTurn(u) {
@@ -572,6 +577,8 @@ export class Battle {
     if (!u.alive) return;
     this.wingCut = null;
     if (!this.uqStartTurn(u) || !u.alive) return; // the race passives (rpg/racial.js): coils, acid, allure, a ghost inside
+    this.tkStartTurn(u); // out of the Wonder Garden, a hat fumbled, a card drawn (rpg/trickery.js)
+    if (!u.alive || this.state !== 'active') return;
     // Cowardly (personality): badly hurt, they may lose their nerve
     if (u.s.panic && u.hp < u.maxHp * 0.3 && !u.immune.includes('fear') && !this.has(u, 'rage') && !this.has(u, 'fear') && this.rng.float() < 1 / 3) {
       if (this.applyStatus(u, u, 'fear', 1, 1)) this.emit({ type: 'callout', uid: u.uid, label: 'Panic', text: `${u.name} panics!` });
@@ -700,6 +707,7 @@ export class Battle {
   // Walk a path cell by cell. Enemies with Zone of Control strike at a unit that walks out of their reach,
   // units on Overwatch shoot at the first enemy that moves into range, and the ground can burn, cut or soak.
   walk(u, path) {
+    this.tkStop = false;
     this.uqWalkStart(u, path); // a run, a dwarf off its root, coils let go, a rider getting down (rpg/racial.js)
     let seg = [path[0]];
     const flush = () => { if (seg.length > 1) this.emit({ type: 'move', uid: u.uid, path: seg, rider: u.rider || undefined }); seg = [seg[seg.length - 1]]; };
@@ -719,7 +727,7 @@ export class Battle {
       u.x = x; u.z = z;
       if (u.rider) this.carry(u, x, z); // the one on its back comes too (Mount)
       const g = this.groundAt(x, z);
-      const hurt = g && (g.type === 'fire' || (g.type === 'brambles' && !u.flying));
+      const hurt = g && (g.type === 'fire' || (g.type === 'brambles' && !u.flying) || this.tkSprings(u, g)); // or a card face down (rpg/trickery.js)
       const soak = this.grid.water[this.idx(x, z)] && !u.flying && !this.has(u, 'wet');
       const watchers = this.has(u, 'hidden') || g?.type === 'smoke' ? [] : this.units.filter((w) => w.alive && this.hostile(w, u) && this.hostile(u, w) && this.has(w, 'overwatch') && !this.disabled(w)
         && cheb(w.x, w.z, x, z) <= this.shotRange(w, w.x, w.z, x, z) && cheb(w.x, w.z, x, z) >= (w.s.minRange || 0) && this.los(w.x, w.z, x, z) && !this.feeds(w, u));
@@ -727,6 +735,7 @@ export class Battle {
         flush();
         if (soak) this.soak(u);
         if (hurt) this.hazard(u, g, true);
+        if (this.tkStop) { this.tkStop = false; if (u.alive) this.uqWalkEnd(u, path.slice(0, i + 1)); return this.checkEnd(); } // a trap card springs: the walk ends there
         for (const w of watchers) if (u.alive) { this.unstat(w, 'overwatch'); this.freeStrike(w, u, 'overwatch'); }
         if (!u.alive || this.state !== 'active') return this.checkEnd();
       }
@@ -754,6 +763,7 @@ export class Battle {
     if (t.prop) { this.emit({ type: 'text', text: `${t.name} does not move.` }); return; }
     if (t.boss) { this.emit({ type: 'text', text: `${t.name} does not budge.` }); return; }
     if (this.uqHas(t, 'dwarf')) { this.emit({ type: 'text', text: `${t.name} does not move an inch. (Mountain's Root)` }); return; }
+    if (this.has(t, 'brolly')) { this.emit({ type: 'text', text: `${t.name} holds her ground under the umbrella.` }); return; } // Raincheck (data/items.js)
     if (t.mount) this.dismount(t); // knocked off the beast's back
     if (t.traits.has('brute')) n -= 1;
     if (n <= 0) { this.emit({ type: 'text', text: `${t.name} stands firm.` }); return; }
@@ -783,7 +793,7 @@ export class Battle {
     if (t.alive && path.length > 1) {
       if (this.grid.water[this.idx(x, z)] && !t.flying) this.soak(t);
       const g = this.groundAt(x, z);
-      if (g && (g.type === 'fire' || g.type === 'brambles')) this.hazard(t, g, true);
+      if (g && (g.type === 'fire' || g.type === 'brambles' || this.tkSprings(t, g))) this.hazard(t, g, true);
     }
   }
 
@@ -794,6 +804,7 @@ export class Battle {
     if (ab.target === 'self' && !ab.range) return [0, 0];
     if (ab.worship === 'prayer' && u.wor?.far) return [0, (ab.range ?? 1) + u.wor.far]; // Far Prayer (rpg/worship.js)
     if (ab.school === 'song' && typeof ab.range === 'number' && u.traits?.has('carry')) return [0, ab.range + 1]; // a pipe or flute's Carrying Note
+    if (ab.school === 'trick' && typeof ab.range === 'number' && ab.range >= 5 && ab.target !== 'ally' && !TK_NEAR.has(ab.tk) && u.passives?.includes('long_throw')) return [0, ab.range + 2]; // Trap Trick's Long Throw
     return [0, ab.range ?? 1];
   }
   canUse(u, id) {
@@ -821,6 +832,7 @@ export class Battle {
     // what is in hand: a person's, or a monster in your service's (game.js monsterAlly), not a wild monster's
     const need = (u.kind === 'char' || u.handsCheck) && this.gearNeeds(u, ab.requires);
     if (need) return need;
+    if (ab.tk) { const w = this.tkWhy(u, ab); if (w) return w; } // her cards: the right one in hand (rpg/trickery.js)
     if (ab.target === 'corpse' && !this.corpses.length) return 'No corpses';
     if (ab.revive && !this.corpses.some((c) => this.fallenAt(u, c.x, c.z))) return 'No one has fallen';
     if (ab.kind === 'summon' && this.units.filter((v) => v.alive && v.summoner === u.uid).length >= 3) return 'Too many summons';
@@ -842,10 +854,10 @@ export class Battle {
     if (ab.energy !== 'negative') return near.filter((v) => !this.hostile(u, v));
     return near.filter((v) => (this.hostile(u, v) ? this.healEffect(ab, v) === 'harm' : this.healEffect(ab, v) === 'heal'));
   }
-  // A status strength given as 'matk1' / 'heal1' scales with the caster's Spell or Healing power.
+  // A status strength given as 'matk1' / 'heal1' / 'tatk1' scales with the caster's Spell, Healing or Trick power.
   statusAmount(src, value) {
     if (typeof value !== 'string') return value;
-    const m = value.match(/^(matk|heal)(\d+)/);
+    const m = value.match(/^(matk|heal|tatk)(\d+)/);
     return m ? Math.round(10 + (src.s[m[1]] || 0) * +m[2] * 1.5) : 0;
   }
   // What a technique needs in hand (people only: a monster's claws and jaws are always to hand).
@@ -878,6 +890,7 @@ export class Battle {
     if (ab.charge) return this.chargeTargets(u, ab, fx, fz);
     if (ab.revive) return this.reviveCells(u, ab, fx, fz);
     if (ab.uqAct) { const c = this.uqTargets(u, id, ab, fx, fz); if (c) return c; } // a race power's own reach (rpg/racial.js)
+    if (ab.tk) { const c = this.tkTargets(u, id, ab, fx, fz); if (c) return c; } // a card play's own reach (rpg/trickery.js)
     const hg = u.traits.has('highground') && isWeaponShot(u, ab, id);
     const ext = hg ? 4 : 0;
     for (let z = fz - mx - ext; z <= fz + mx + ext; z++) for (let x = fx - mx - ext; x <= fx + mx + ext; x++) {
@@ -1009,6 +1022,7 @@ export class Battle {
     if (ab.xpCost && u.kind === 'char') { const cost = xpCostOf(u.ref, ab); u.ref.xp = Math.max(0, (u.ref.xp || 0) - cost); this.emit({ type: 'text', text: `${u.name} pays ${cost} experience for the spell.` }); }
     this.emit({ type: 'act', uid: u.uid, ability: id, tx, tz, tuid: this.unitAt(tx, tz)?.uid, charge: !!ab.charge, anim: ab.kind === 'melee' ? 'attack' : ab.kind === 'ranged' || (id === 'attack' && u.s.ranged) ? 'shoot' : 'cast', text: id === 'attack' ? null : `${u.name} uses ${ab.name}.` });
     if (ab.uqAct) { this.uqAct(u, id, ab, tx, tz); this.checkEnd(); return true; } // a race power (rpg/racial.js)
+    if (ab.tk) { this.tkAct(u, id, ab, tx, tz, wasHidden); this.checkEnd(); return true; } // a card play (rpg/trickery.js)
     if (ab.tier >= 6 || ab.superTier) {
       const actor = u.ref || u.npcRec || u;
       if (actor.suppression) actor.suppression = 0;
@@ -1242,6 +1256,7 @@ export class Battle {
     const physical = o.physical ?? (ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat));
     let r = this.attackRoll(u, t, ab, !!o.sneak);
     if (r.hit && this.lucky(u, t)) return null; // Lucky Star (Born Talent)
+    if (r.hit && this.tkDecoy(u, t, ab)) return null; // a double or a mask takes it (rpg/trickery.js)
     if (physical && !isWeaponShot(u, ab, id) && this.has(u, 'sheathed')) { this.unstat(u, 'sheathed'); u.drew = true; } // drawn, hit or miss
     if (!r.hit) {
       this.emit({ type: 'miss', uid: t.uid, src: u.uid, text: `${u.name} misses ${t.name}.` });
@@ -1301,10 +1316,15 @@ export class Battle {
     const dh = this.h(u.x, u.z) - this.h(t.x, t.z);
     if (dh >= 2) acc += 5;
     acc += this.uqAcc(u, t, dh); // Hive Mark, Born Leader, a beast's back, Sure-Footed
-    const chance = physical ? clamp(acc - eva, 5, 98) : ab.sure ? 100 : clamp(92 - eva * 0.25 + (this.spellPower(u, ab) - t.s.mdef) * 0.3, 55, 99);
+    const chance = physical ? clamp(acc - eva, 5, 98) : ab.sure || this.tkSure(u, t, ab) ? 100 : clamp(92 - eva * 0.25 + (this.spellPower(u, ab) - t.s.mdef) * 0.3, 55, 99);
     let lo, hi, dtype;
-    if (ab.stat === 'matk' || ab.stat === 'heal') {
-      lo = hi = ((ab.base || 0) + (ab.power || 0) * this.spellPower(u, ab)) * 22 / (22 + t.s.mdef * (1 - (ab.ignoreMdef || 0)) * (this.has(t, 'mdef_up') ? 1 + this.stat(t, 'mdef_up').value : 1));
+    if (ab.stat === 'matk' || ab.stat === 'heal' || ab.stat === 'tatk') {
+      let arm = t.s.mdef * (1 - (ab.ignoreMdef || 0)) * (this.has(t, 'mdef_up') ? 1 + this.stat(t, 'mdef_up').value : 1);
+      // Trap Trick's cards (rpg/trickery.js) are half steel and half magic: the mean of Defence and Magic Defence turns them
+      if (ab.stat === 'tatk') arm = (arm + t.s.def * (1 + (this.stat(t, 'def_up')?.value || 0) - (this.stat(t, 'def_down')?.value || 0))) / 2;
+      // and her act grows with her (Magician's Deck): +0.8% to every card's harm for each level she has
+      const act = ab.stat === 'tatk' ? 1 + Math.min(100, u.lvl || 1) * 0.008 : 1;
+      lo = hi = ((ab.base || 0) + (ab.power || 0) * this.spellPower(u, ab)) * act * 22 / (22 + Math.max(0, arm));
       dtype = ab.dtype;
     } else {
       const [a, b] = u.s.dmg;
@@ -1321,7 +1341,7 @@ export class Battle {
       hi = ((b + u.s.atkFlat) * (ab.power ?? 1) + add) * f;
       dtype = ab.dtype === 'weapon' || !ab.dtype ? u.s.dtype : ab.dtype;
     }
-    let mult = 1 + (ab.stat === 'matk' || ab.stat === 'heal' ? 0 : u.s.atkPct || 0); // weapon training does not sharpen spells
+    let mult = 1 + (ab.stat === 'matk' || ab.stat === 'heal' || ab.stat === 'tatk' ? 0 : u.s.atkPct || 0); // weapon training does not sharpen spells
     const au = this.stat(u, 'atk_up'), ad = this.stat(u, 'atk_down');
     if (au) mult += au.value || 0.2; if (ad) mult -= ad.value || 0.2;
     if (this.has(u, 'rage')) mult += 0.5;
@@ -1349,6 +1369,8 @@ export class Battle {
     if (drawn) mult += 0.25;
     const UQ = this.uqMult(u, t, ab, physical, dh); // the race passives (rpg/racial.js)
     mult += UQ.m;
+    const TK = this.tkMult(u, t, ab, physical, shot); // a hat, strings, an umbrella (rpg/trickery.js)
+    mult = (mult + TK.m) * TK.k;
     if (u.mimicSkill && ab === ABILITIES[u.mimicSkill]) mult *= 0.8; // Copycat: a borrowed skill at 80%
     for (const [tag, m] of Object.entries(ab.vs || {})) if (t.tags.includes(tag)) mult *= m;
     // a Spiritualist's (rpg/worship.js): a dancer's Chorus; a prayer or chant landing, by how long it gathered; Final Verdict
@@ -1357,7 +1379,7 @@ export class Battle {
     if (ab.lowHp && t.hp < t.maxHp * ab.lowHp.under) mult *= ab.lowHp.mul;
     const hallowed = t.worship && t.wor?.hallowed; // no blow against one at prayer is a critical one
     const critChance = (physical || ab.critBonus) && !hallowed ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) + (offguard ? 10 : 0) + (steady ? 10 : 0) + (drawn ? 20 : 0) : 0;
-    return { physical, chance, lo, hi, mult: Math.max(0.1, mult), critChance, critMult: u.s.critMult, flank, dtype, dh, highground, combo, focus, steady, drawn, ambushPct, pierce: shot && u.s.pierce ? u.s.pierce : 0, uqNotes: UQ.notes };
+    return { physical, chance, lo, hi, mult: Math.max(0.1, mult), critChance, critMult: u.s.critMult, flank, dtype, dh, highground, combo, focus, steady, drawn, ambushPct, pierce: shot && u.s.pierce ? u.s.pierce : 0, uqNotes: TK.notes.length ? [...(UQ.notes || []), ...TK.notes] : UQ.notes };
   }
   attackRoll(u, t, ab, sneak) {
     const c = this.attackCalc(u, t, ab, sneak);
@@ -1370,7 +1392,9 @@ export class Battle {
   }
   // What the player sees before committing: chance, damage range and the reasons behind them.
   forecast(u, t, id, fx = u.x, fz = u.z) {
-    const ab = ABILITIES[id];
+    let ab = ABILITIES[id];
+    // a card play (rpg/trickery.js): the card it would play, at that card's strength
+    if (ab?.tk === 'card' && u.tk) { const c = this.tkBest(u, ab.card); if (c) ab = this.tkCardAb(u, ab, c, ab.card); }
     if (!ab || !t) return null;
     const save = [u.x, u.z, u.fx, u.fz];
     u.x = fx; u.z = fz;
@@ -1395,16 +1419,16 @@ export class Battle {
         const fx = this.healEffect(ab, t);
         if (fx === 'none') return { heal: 0, notes: ['Negative energy cannot mend the living'] };
         if (fx === 'harm' && ab.energy === 'negative') return { heal: 0, harm: Math.round(amt * Math.max(0, t.resist?.negative ?? 1)), notes: ['Negative energy withers the living'] };
-        return fx === 'harm' ? { heal: 0, harm: amt, notes: ['Positive energy burns the undead'] } : { heal: Math.min(amt, t.maxHp - t.hp), over: Math.max(0, amt - (t.maxHp - t.hp)), notes: u.traits.has('overheal') && amt > t.maxHp - t.hp ? ['Excess becomes a ward'] : [] };
+        return fx === 'harm' ? { heal: 0, harm: amt, notes: ['Positive energy burns the undead'] } : { heal: Math.min(amt, t.maxHp - t.hp), over: Math.max(0, amt - (t.maxHp - t.hp)), notes: [...(ab.tkCard ? [`Plays ${ab.tkCard}`] : []), ...(u.traits.has('overheal') && amt > t.maxHp - t.hp ? ['Excess becomes a ward'] : [])] };
       }
-      if (!ab.power) return { status: (ab.status || []).map(([sid, ch]) => `${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`), notes: [] };
+      if (!ab.power) return { status: (ab.status || []).map(([sid, ch]) => `${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`), notes: ab.tkCard ? [`Plays ${ab.tkCard}`] : [] };
       const sneak = this.has(u, 'hidden');
       // World Savior's Last Blow from the off hand is struck with the club's own dice (strike)
       const offClub = ab.saviorLast && u.kind === 'char' && u.s.offhand && !ITEMS[u.ref?.equip?.main]?.savior && ITEMS[u.ref?.equip?.off]?.savior, s0 = u.s;
       if (offClub) u.s = this.offStats(u);
       let c;
       try { c = this.attackCalc(u, t, ab, sneak); } finally { u.s = s0; }
-      const notes = [];
+      const notes = ab.tkCard ? [`Plays ${ab.tkCard}`] : [];
       let k = c.mult;
       // World Savior: what its blows have made it (strikeRoll)
       if (c.physical && this.saviorIn(u, ab)) {
@@ -1515,6 +1539,7 @@ export class Battle {
       if (t.hp <= 0 && !o.execute && this.bqSave(t, src, o)) { dmgEv.kill = false; this.bqFlush(); return amount; }
       this.bqHurt(t); this.bqFlush();
     }
+    if (t.hp <= 0 && !o.execute && this.tkSave(t)) { dmgEv.kill = false; return amount; } // Paradox (rpg/trickery.js)
     const ruin = this.uqRuinOf(t, src, amount, o); // Wings of Ruin: paid back once the blow is done (rpg/racial.js)
     if (t.hp <= 0) {
       if (t.undying > 0) { t.undying--; t.hp = 1; this.emit({ type: 'text', uid: t.uid, text: `${t.name} refuses to fall! (Undying${t.undying ? `: ${t.undying} more this battle` : ''})` }); return amount; }
@@ -1632,6 +1657,7 @@ export class Battle {
     if (this.war && t.side !== 'neutral' && first) this.warLoss(t);
     if (!t.summoner && !t.dissolved) this.corpses.push({ x: t.x, z: t.z, name: t.name, mid: t.mid, lvl: t.lvl, side: t.side, uid: t.uid });
     this.uqKill(t, src); // Warpath, Soul Harvest, Brain Feast, Reassemble
+    this.tkKill(t); // a hat comes home (rpg/trickery.js)
     if (this.bq) this.bqKill(t, src); // a guardian's rules (rpg/bossrules.js)
     if (src && src.kind === 'char') {
       const d = src.deeds;
@@ -1695,6 +1721,7 @@ export class Battle {
   // spells, spell power (Intelligence) for arcane and necromantic ones and for monsters' magic.
   spellPower(u, ab) {
     const emp = 1 + (this.stat(u, 'empower')?.value || 0); // Empowered: blood offered up, a mana core overdriven
+    if (ab?.school === 'trick') return (u.s.tatk || 0) * emp; // Trap Trick's cards: Trick power (rpg/trickery.js)
     if (ab?.school === 'worship') return (u.s.worship || 0) * emp * (this.wl?.u === u ? this.wl.rap : 1); // a Spiritualist's: Worship power (Rapture as it lands)
     if (ab?.stat === 'heal' || ab?.school === 'divine') return u.s.heal * emp;
     if (ab?.school === 'nature' || ab?.school === 'spirit') return (u.s.natk ?? u.s.matk) * emp;
@@ -2079,7 +2106,7 @@ export class Battle {
   }
 }
 
-Object.assign(Battle.prototype, BattleAI, Worship, Racial, BossRules, { mkMonster: unitFromMonster, mkChar: unitFromChar });
+Object.assign(Battle.prototype, BattleAI, Worship, Racial, BossRules, Trickery, { mkMonster: unitFromMonster, mkChar: unitFromChar });
 
 // Build a battle grid from the voxel world around (cx, cz) at height near ny.
 export function gridFromWorld(world, cx, cz, ny, w = 13, h = 11, isBlockSolid) {

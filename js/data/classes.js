@@ -5,6 +5,7 @@
 // grants: abilities unlocked at class level. caster: which spell school this class's levels count toward.
 
 import { SPIRIT_GRANTS } from './spiritualist.js';
+import { TRICK_CLASSES } from './trick.js';
 
 // Guest-only progression. Each stage owns the levels up to the next threshold.
 export const TEMPEST = [
@@ -288,6 +289,8 @@ export const CLASSES = {
   warbeast: { name: 'Warbeast', racial: true, max: 5, hp: 14, sp: 3, bab: 0.4, growth: { str: 0.6, con: 0.3 }, req: [{ cls: 'magical_beast', lvl: 3 }, { family: ['martial', 'monk'], lvl: 3 }], grants: { 1: ['savage_maul'], 4: ['whirlwind'] }, desc: 'A magical beast trained to war, as the Wise King was once she served: claws, fangs and tail turned on whatever stands in front of it.' },
   sage_beast: { name: 'Sage Beast', racial: true, max: 5, hp: 9, mp: 5, growth: { wis: 0.5, int: 0.3 }, caster: 'arcane', casterMult: 0.5, req: [{ cls: 'magical_beast', lvl: 3 }, { family: ['arcane', 'nature', 'divine'], lvl: 2 }], grants: { 1: ['mana_flare'], 3: ['magic_shield'] }, desc: 'The Wise King knew a little magic of her own; a magical beast with the gift learns more, and the mana in its body feeds every spell.' },
 };
+
+Object.assign(CLASSES, TRICK_CLASSES); // Trap Trick's own tree (data/trick.js): hers alone
 
 export const BASE_CLASSES = ['fighter', 'warrior', 'ranger', 'thief', 'cleric', 'mage', 'monk', 'druid', 'samurai', 'gunner', 'alchemist', 'bard', 'shaman'];
 export const ARMOR_RANK = { none: 0, cloth: 1, light: 2, medium: 3, heavy: 4 };

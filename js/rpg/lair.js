@@ -102,7 +102,7 @@ const AMBITION = { goblin: 0.25, goblin_archer: 0.2, goblin_shaman: 0.35, hobgob
   grave_lich: 0.6, hollow_marshal: 0.6, tallykeeper: 0.55, elder_soul_eater: 0.5, chain_wraith: 0.4, bandit: 0.3, mercenary: 0.35, merc_captain: 0.6 };
 const MINDLESS = new Set(['skeleton', 'skeleton_archer', 'skeleton_warrior', 'zombie', 'fog_knight', 'soul_eater']);
 // (Rimuru and Frieren came as friends, not to climb: this game's own call)
-export const STORY_AMBITION = { hamsuke: 0, brain: 0.5, clementine: 0.6, zenberu: 0.55, gondo: 0, arche: 0, hekkeran: 0.2, imina: 0.2, roberdyck: 0, rimuru: 0, frieren: 0 };
+export const STORY_AMBITION = { hamsuke: 0, brain: 0.5, clementine: 0.6, zenberu: 0.55, gondo: 0, arche: 0, hekkeran: 0.2, imina: 0.2, roberdyck: 0, rimuru: 0, frieren: 0, trap_trick: 0 };
 const BIG = new Set(['ogre', 'troll', 'hamsuke', 'fog_knight', 'hollow_marshal', 'elder_soul_eater', 'soul_eater']);
 const beastKind = (mid) => !!MONSTERS[mid]?.tags.includes('beast');
 export const mindless = (mid) => MINDLESS.has(mid) || (beastKind(mid) && !MONSTERS[mid]?.unique);

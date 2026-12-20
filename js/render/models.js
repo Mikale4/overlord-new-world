@@ -298,6 +298,8 @@ function weaponGrid(type, metal) {
     case 'halberd': g.box(0, 0, -8, 0, 0, 16, wood).box(0, -4, 12, 0, -1, 15, m).box(0, 1, 13, 0, 2, 13, m).set(0, 0, 17, m).set(0, 0, 18, m).set(0, 0, 19, m); break;
     case 'staff': g.box(0, -6, 0, 0, 18, 0, wood).box(-1, 19, -1, 1, 21, 1, metal === 'dark' ? 0x7a3aaa : 0x5ab0e0); break;
     case 'wand': g.box(0, 0, -1, 0, 0, 7, 0x2a2a2a).set(0, 0, 8, 0xd0b040); break;
+    // Trap Trick's deck (data/items.js tt_deck): a small fanned hand of cards, white with a red and a black pip
+    case 'cards': g.box(-1, 0, 0, 1, 0, 3, 0xf4f0e8).box(-2, 1, 1, 0, 1, 4, 0xf4f0e8).set(0, -1, 2, 0xc8283a).set(-1, 2, 3, 0x1a1a22); break;
     case 'katana': g.box(0, 0, -4, 0, 0, 0, 0x16161c).box(-1, -1, 1, 1, 1, 1, 0x2a2a2e).box(0, 0, 2, 0, 0, 9, m).box(0, 1, 9, 0, 1, 13, m).set(0, 1, 14, m).box(0, -1, 3, 0, -1, 8, shade(m, 1.15)); break;
     case 'gun': g.box(0, -2, -6, 0, 0, -1, wood).box(0, 0, 0, 0, 0, 12, wood).box(0, 1, -1, 0, 1, 17, 0x3a3a40).set(0, 2, 0, 0x2a2a2a); break;
     case 'pistol': g.box(0, -2, -1, 0, 0, 0, wood).box(0, 1, -1, 0, 1, 6, 0x3a3a40).set(0, 2, 0, 0x2a2a2a); break;
@@ -457,7 +459,9 @@ export function classicHumanoid(sp) {
     rHand.add(wmesh(sp.weapon, sp.metal, sp.sig, 'main'));
     if (sp.offWeapon) lHand.add(wmesh(sp.offWeapon, sp.offMetal, sp.offSig, 'off'));
   }
-  if (sp.shield) {
+  if (sp.shield === 'umbrella') { // Trap Trick's umbrella (tt_umbrella), furled and carried like a cane
+    lHand.add(new THREE.Mesh(cached('shield:umbrella', () => { const g = new Grid(); g.box(0, -9, 0, 0, 1, 0, 0x16161c).set(0, 1, 1, 0x16161c).box(0, -7, -1, 0, -2, 1, 0x1e2260).set(0, -5, -1, 0xc8283a).set(0, -3, 1, 0xf4f0e8).set(0, -10, 0, 0xd0b040); return g.geometry(); }), mat));
+  } else if (sp.shield) {
     const big = sp.shield === 'tower';
     lHand.add(new THREE.Mesh(cached('shield' + sp.shield + sp.metal, () => { const g = new Grid(); const c = big ? 0x2a2630 : 0x6a4a2a; g.box(-2, big ? -10 : -4, -4, -2, big ? 12 : 4, big ? 5 : 3, c).box(-2, big ? -10 : -4, -4, -2, big ? -10 : -4, big ? 5 : 3, 0x8a8a8a); if (big) g.box(-3, 2, -1, -3, 6, 2, 0x8a1a1a); else g.box(-3, -1, -1, -3, 1, 1, 0xa0a0a0); return g.geometry(); }), mat));
   }
@@ -1324,6 +1328,7 @@ export function presetModel(name, o = {}) {
     return humanoid({race:'elf', sex:'f', canon:'frieren', weapon:'staff', metal:'crescent',
       hair:0xdddaf0, skin:0xffdfcb, armor:'cloth', armorCol:0xfffbf4, scale:.91});
   }
+  if (name === 'trap_trick') return humanoid({ race: 'human', sex: 'f', canon: 'trap_trick', weapon: 'cards', metal: 'cards', shield: 'umbrella', hair: 0xf2559f, skin: 0xffe2cf, armor: 'dress', armorCol: 0x1e2260, scale: 0.9 });
   if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
   if (name === 'horror') return horror(o.scale || 6);
   if (FIELD_PROPS[name]) return fieldProp(name);

@@ -126,6 +126,44 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Trap Trick (Maron), the third guest.** She is the owner's own character, from their game Trap Trick. The owner
+  asked: "get real creative and unique... make develop new mechanics." README "Trap Trick (Maron)" has the player's
+  view. Code:
+  - **Classes and abilities.** data/trick.js has TRICK_CLASSES (`only: 'trap_trick'`; classPlan skips `cl.only`),
+    TRICK_ABILITIES (school 'trick', `stat: 'tatk'`), POKER, TRICK_BUILD/TRICK_PATH and cardName.
+    - Magician is her human racial class, and its 4 evolutions are racial too.
+    - The sheet's 15 job classes became 9. The file header says which were folded into which.
+    - All 9 jobs are in the arcane FAMILY (data/raceclass.js).
+  - **Trick power.** rpg/character.js derives tatk: the mean of Int and Dex, plus trick levels and gear.
+  - **Battle.** rpg/trickery.js is the Trickery mixin on Battle. Her deck lives in `u.tk = {deck, hand, disc, hats}`.
+    - Deck functions: tkDraw, tkStartTurn, tkPoker, tkLand/tkSpring (Trap Card ground), tkDecoy, tkSave (Paradox),
+      tkKill (a hat comes home with 2 cards), tkSure (a hatted foe is never missed), tkQuick (the AI plays a free
+      Trap Card before its plan).
+    - rpg/combat.js: tatk damage uses armour = the mean of def and mdef. ×(1 + 0.008×level) is "her act grows with
+      her". abilityRange adds +2 for `long_throw` (Grand Prestidigitator 10) on thrown cards with range 5 or more,
+      except those in TK_NEAR.
+    - battleai's reach and danger maps now use abilityRange, not ab.range.
+  - **World.** sim/traptrick.js:
+    - Start level 18-23 from the world seed (ttStartLevel).
+    - She tours 5 towns by their coach stops (TT_STOPS), with a show from 14:00 to 17:00 (`showing`). The crowd
+      bonus is at E-Rantel.
+    - She levels along TRICK_BUILD (trickNext).
+  - **Talk.** game/dialogue.js trickTalk:
+    - Topics by trust. At trust 30 she reveals 'Maron' (`n.maron`).
+    - Show, tip, "Show me a trick", duel at 10, three days at 15, party at 32, guild/lair at 45.
+    - Game.talkTo routes trap_trick through coop like rimuru and frieren.
+  - **Enabling her.** Game.enableTrapTrick, the new-game checkbox (`traptrick`), or Settings "Add Trap Trick
+    permanently" (solo or host).
+  - **Items.** tt_deck 'Fifty-Two Wonders' (kind 'cards', tatk, grow), tt_umbrella 'Raincheck' (off hand, grants
+    open_umbrella, status 'brolly'), tt_dress 'Curtain Call'. All are `only: 'trap_trick'`, rarity 'legend'.
+  - **Models.** presetModel('trap_trick') has the detailed rig plus a classic weaponGrid 'cards' case and a classic
+    umbrella shield. render/signature.js SIGNATURE has tt_deck. vfx.js has 'trapcard' and 'wonder' grounds.
+    battleview.js tkHand shows her hand face up to her side and face down to foes.
+  - **Tests.** tests/traptrick.test.mjs (14). The itemstats SHOWN set gained tatk and grow.
+  - **Balance, from SP sims.** Ogre packs: L20 5/6, L35 6/6, L50 4/6. Vampire brides at L73: 3/3. A pair of elder
+    lich bosses at L73: 0/3. They outrange her; this is left as a matchup.
+  - **Owner choices not yet confirmed:** the level 18-23 start, Maron at trust 30, Int+Dex, Magician as racial, the 15→9
+    merge, Trap Card as a free action, the 5-town tour and 2-5 pm shows, and the 15/32/45 trust gates.
 - **Dresses, for any woman** (the owner, verbatim: "Women can wear dresses. Okay, male characters cannot wear
   dresses... that can be open for any female" and "you can build plenty of um, dress equipment. Not just the
   one."). data/items.js DRESSES (16): `dress: true`, vis `{ armor: 'dress', armorCol, gown: { long, sleeve,

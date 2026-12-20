@@ -1329,10 +1329,159 @@ function crescentGrid() {
   return g;
 }
 
+
+// ================================================================================================ Trap Trick
+// The owner's own character (the Trap Trick game, reference/ character sheets): a mane of bright pink curls under a
+// black top hat (a heart card in the band, a big blue bow, a card charm on a thread), a navy puff-sleeved bodice with
+// a white jabot and a gem bow tie, a black corset with pink buttons, a navy waist bow with a red gem, a poofy tiered
+// skirt (periwinkle pleats, a band of playing cards, then blue, white, navy and lilac ruffles), a big bow at the back
+// whose tails end in cards, mismatched stockings (dark argyle on her right, white harlequin lattice on her left), blue
+// ankle bows and black platform Mary Janes. Her deck is in her right hand and her umbrella in her left.
+const TT = { hair: 0xf2559f, hairL: 0xff8cc6, hairD: 0xb83470, skin: 0xffe2cf, navy: 0x1e2260, navyD: 0x131641, navyL: 0x2f3889,
+  black: 0x17151d, blackL: 0x2b2733, pink: 0xff7fb8, white: 0xf7f4fd, whiteD: 0xd6d4e6, peri: 0x8d9ef2, periD: 0x6b7bd4,
+  blue: 0x3a5fe0, blueL: 0x6f90ff, blueD: 0x2440a8, lilac: 0xbaa3ea, lilacD: 0x977fcc, red: 0xd8203a, gem: 0xe8284c, gold: 0xe8c040 };
+const trapTrickLook = () => ({ fem: true, skin: TT.skin, hair: TT.hair, style: 'long', eye: 0x7a4fc4, dress: TT.navy,
+  shirt: TT.navy, legs: TT.white, gloves: TT.white, shoes: TT.black, boots: TT.black, trim: TT.white });
+// a playing card standing in a grid at (x, y, z), facing +z (w x h), with a pip of col in the middle
+function cardAt(g, x, y, z, w, h, col, nx = 0) {
+  for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) {
+    const edge = i === 0 || j === 0 || i === w - 1 || j === h - 1, mid = Math.abs(i - (w - 1) / 2) < 1 && Math.abs(j - (h - 1) / 2) < 1;
+    g.set(x + i + nx * 0, y + j, z, edge ? TT.whiteD : mid ? col : TT.white);
+  }
+}
+function trapTrick(M, r) {
+  const P = M.parts, tor = P.torso.grid, hd = P.head.grid, sk = P.skirt.grid, b = r.b, { B, W, FZ, Z0, HR, Wt, K } = r, top = r.topRow;
+  // ---------------------------------------------------------------- the tiered skirt, to the knee
+  carve(sk, () => true);
+  const st = Wt - 1, hem = Math.max(2, K + 1), span = Math.max(4, st - hem);
+  const R = (t) => b.hipW + 0.8 + 6.4 * Math.sin(Math.min(1, t * 1.6) * Math.PI / 2) + (t > 0.56 ? (t - 0.56) * 3.2 : 0);
+  for (let y = hem; y <= st; y++) {
+    const t = (st - y) / span, rx = R(t), rz = rx * 0.86;
+    for (let x = -Math.ceil(rx) - 2; x <= Math.ceil(rx) + 2; x++) for (let z = -Math.ceil(rz) - 2; z <= Math.ceil(rz) + 2; z++) {
+      const th = Math.atan2(x, z), ruf = t > 0.56 ? 0.7 * Math.max(0, Math.sin(th * 20 + y * 1.3)) : 0;
+      const ex = rx + ruf, ez = rz + ruf;
+      if ((x / (ex + 0.45)) ** 2 + (z / (ez + 0.45)) ** 2 > 1) continue;
+      if (y < st && (x / (ex - 1.4)) ** 2 + (z / (ez - 1.4)) ** 2 < 1) continue;
+      let c;
+      if (t < 0.42) c = Math.cos(th * 16) > 0.1 ? TT.peri : TT.periD;
+      else if (t < 0.56) {
+        // a band of cards side by side, each with a red or a black pip
+        const k = (th / TAU + 1) * 14, i = Math.floor(k), f = k - i, row = (t - 0.42) / 0.14;
+        c = f < 0.12 || row < 0.12 || row > 0.88 ? TT.whiteD : Math.abs(f - 0.55) < 0.2 && Math.abs(row - 0.5) < 0.22 ? (i & 1 ? TT.red : TT.black) : TT.white;
+      } else if (t < 0.68) c = ruf > 0.35 ? TT.blueL : TT.blue;
+      else if (t < 0.79) c = ruf > 0.35 ? TT.white : TT.whiteD;
+      else if (t < 0.9) c = ruf > 0.35 ? TT.navyL : TT.navy;
+      else c = ruf > 0.35 ? TT.lilac : TT.lilacD;
+      sk.set(x, y, z, c);
+    }
+  }
+  // ---------------------------------------------------------------- the bodice, the corset, the jabot and the bow tie
+  repaint(tor, (x, y, z) => (y <= Wt + 5 ? (z > 0 && x === 0 && (y - Wt) % 2 === 1 ? TT.pink : H(x, y, z) < 0.12 ? TT.blackL : TT.black) : H(x, y, z) < 0.1 ? TT.navyL : TT.navy));
+  for (let y = Wt + 6; y <= top - 1; y++) for (const x of [-1, 0, 1]) { const z = frontZ(tor, x, y); if (z != null) tor.set(x, y, z + 1, (y + x) & 1 ? TT.white : TT.whiteD); }
+  for (let y = top - 4; y <= top - 1; y++) { const z = frontZ(tor, 0, y); if (z != null) { tor.set(-2, y, z, TT.white); tor.set(2, y, z, TT.white); tor.set(0, y, z + 2, TT.whiteD); } }
+  { const z = (frontZ(tor, 0, top) ?? 3) + 1;
+    for (const s of [-1, 1]) tor.ell(s * 1.8, top, z, 1.3, 0.9, 0.7, TT.blue);
+    tor.ell(0, top, z + 0.4, 0.7, 0.7, 0.7, TT.gem); }
+  // the navy bow at her waist, a red gem in its knot, its ribbons hanging over the pleats
+  { const z = (frontZ(tor, 0, Wt + 1) ?? 3) + 1;
+    for (const s of [-1, 1]) tor.ell(s * 2.4, Wt + 1, z, 2, 1.3, 0.8, TT.navyL);
+    tor.ell(0, Wt + 1, z + 0.6, 0.9, 0.9, 0.8, TT.gem);
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const zz = (frontZ(sk, s * (1 + i * 0.25), st - i) ?? 6) + 1; sk.set(Math.round(s * (1 + i * 0.25)), st - i, zz, TT.navyL); } }
+  // the big bow at the back, its two tails ending in cards
+  { const zb = (backZ(tor, 0, Wt + 1) ?? -3) - 1;
+    for (const s of [-1, 1]) tor.ell(s * 4.2, Wt + 2, zb, 3.6, 2.6, 1.3, (x, y) => (Math.abs(y - Wt - 2) > 1.8 ? TT.navyD : TT.navy));
+    tor.ell(0, Wt + 2, zb - 0.5, 1.3, 1.5, 1.2, TT.navyD);
+    for (const s of [-1, 1]) {
+      let last = null;
+      for (let i = 0; i <= 13; i++) { const y = st - i, x = s * (1.5 + i * 0.32), zz = (backZ(sk, Math.round(x), y) ?? -7) - 1; sk.set(Math.round(x), y, zz, TT.navy); sk.set(Math.round(x) + s, y, zz, TT.navyD); last = [Math.round(x), y, zz]; }
+      if (last) cardAt(sk, last[0] - 1, last[1] - 4, last[2] - 1, 3, 4, s > 0 ? TT.red : TT.black);
+    }
+  }
+  // puffed sleeves at the shoulders, white cuffs at the wrists
+  for (const s of [-1, 1]) {
+    const n = s > 0 ? 'L' : 'R', ua = P['uArm' + n].grid, fa = P['fArm' + n].grid, ax = s * r.armX;
+    let hi = -99; ua.each((x, y) => { if (y > hi) hi = y; });
+    ua.ell(ax, hi - 2, 0, b.uaR + 2.2, 3.2, b.uaR + 2, (x, y, z) => (Math.cos(Math.atan2(x - ax, z) * 6) > 0.4 ? TT.navyL : TT.navy));
+    const cy = Math.round(r.Wr + 1);
+    for (let a = 0; a < 22; a++) { const th = (a / 22) * TAU, rr = b.foR + 1; fa.set(ax + Math.sin(th) * rr, cy, Math.cos(th) * rr, a & 1 ? TT.white : TT.whiteD); }
+  }
+  // ---------------------------------------------------------------- her stockings, ankle bows and platform shoes
+  for (const s of [-1, 1]) {
+    const n = s > 0 ? 'L' : 'R', right = n === 'R';
+    const sock = (x, y) => right ? (((x + y) & 3) === 0 || ((x - y) & 3) === 0 ? 0x403a5c : 0x1f1b2c) : (((x + y) & 3) === 0 || ((x - y) & 3) === 0 ? 0x2b2733 : TT.white);
+    repaint(P['thigh' + n].grid, (x, y) => sock(x, y));
+    repaint(P['shin' + n].grid, (x, y) => (y < 3 ? (y === 0 ? TT.blackL : TT.black) : sock(x, y)));
+    const sh = P['shin' + n].grid; let cx = 0, nn = 0; sh.each((x, y) => { if (y === 4) { cx += x; nn++; } }); cx = nn ? cx / nn : s * 2;
+    const fz = frontZ(sh, Math.round(cx), 4) ?? 2;
+    sh.ell(cx - 1.1, 4, fz + 0.5, 1, 0.7, 0.6, TT.blue); sh.ell(cx + 1.1, 4, fz + 0.5, 1, 0.7, 0.6, TT.blue); sh.set(Math.round(cx), 4, fz + 1, TT.blueD);
+  }
+  // ---------------------------------------------------------------- her hair: a mane of curls
+  let topY = -99; hd.each((x, y) => { if (y > topY) topY = y; });
+  const cz = r.hcz ?? (FZ + Z0) / 2;
+  for (let i = 0; i < 120; i++) {
+    const u = H(i, 3, 7), v = H(i, 11, 2), th = Math.PI * (0.32 + u * 1.36) * (i & 1 ? 1 : -1); // round the sides and the back, not over her face
+    const y = topY - 1 - v * (topY - B + 12), down = (topY - y) / (topY - B + 12);
+    const rad = W + 1.2 + down * 2.2 + Math.max(0, -Math.cos(th)) * 1.5, rr = 1.5 + H(i, 5, 5) * 0.9;
+    const x = Math.sin(th) * rad, z = cz + Math.cos(th) * (rad * 0.9) - down * 1.5;
+    hd.ell(x, y, z, rr, rr, rr, (qx, qy, qz) => (H(qx, qy, qz) < 0.18 ? TT.hairL : H(qx + 3, qy, qz) < 0.12 ? TT.hairD : TT.hair));
+  }
+  // curls across her brow, under the brim
+  for (let x = -W; x <= W; x += 1.6) hd.ell(x, topY - 3 - (Math.abs(x) > W - 2 ? 1 : 0), FZ - 1.2, 1.2, 1.1, 1, (qx, qy, qz) => (H(qx, qy, qz) < 0.2 ? TT.hairL : TT.hair));
+  // ---------------------------------------------------------------- the top hat
+  const hy = topY - 1, hz = cz - 0.6;
+  for (let x = -W - 4; x <= W + 4; x++) for (let z = -W - 4; z <= W + 4; z++) {
+    const d = Math.hypot(x / (W + 3.6), (z) / (W + 3.2));
+    if (d <= 1) hd.set(x, hy, Math.round(hz + z), d > 0.9 ? TT.blackL : TT.black);
+  }
+  const cr = W - 0.6;
+  for (let y = hy + 1; y <= hy + 9; y++) for (let x = -W - 1; x <= W + 1; x++) for (let z = -W - 1; z <= W + 1; z++) {
+    const d = Math.hypot(x, z), R2 = cr + (y === hy + 9 ? 0.4 : 0);
+    if (d > R2 + 0.5 || (y < hy + 9 && d < R2 - 1)) continue;
+    hd.set(x, y, Math.round(hz + z), y <= hy + 2 ? (y === hy + 2 ? TT.blueL : TT.blue) : H(x, y, z) < 0.1 ? TT.blackL : TT.black);
+  }
+  // the big blue bow on the band, on her left, the heart card in the band in front, a card charm on a thread
+  hd.ell(cr + 1.2, hy + 3.4, hz - 1.6, 1.2, 2.2, 2.2, TT.blueL); hd.ell(cr + 1.2, hy + 3.4, hz + 1.6, 1.2, 2.2, 2.2, TT.blue); hd.ell(cr + 1.6, hy + 3.4, hz, 0.9, 1, 1, TT.blueD);
+  cardAt(hd, -3, hy + 2, Math.round(hz + cr + 0.6), 3, 5, TT.red);
+  for (let i = 1; i <= 4; i++) hd.set(-(W + 3), hy - i, Math.round(hz + 1), 0x8a8494);
+  cardAt(hd, -(W + 4), hy - 8, Math.round(hz + 1), 3, 4, TT.black);
+  return [];
+}
+// her deck, in the hand: a little fanned stack of cards with navy argyle backs and a gold heart
+function cardsGrid() {
+  const g = new VX.Grid(); g.jit = 0.02;
+  for (let k = -2; k <= 2; k++) {
+    const a = k * 0.22;
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 8; j++) {
+      const lx = i - 2, lz = j + 1, x = Math.round(lx * Math.cos(a) - lz * Math.sin(a) * 0.15), z = Math.round(lz * Math.cos(a) + lx * Math.sin(a));
+      const back = k < 2, edge = i === 0 || i === 4 || j === 0 || j === 7;
+      g.set(x, k * 0.5 + 1, z, edge ? TT.white : back ? (((i + j) & 1) ? TT.navy : TT.navyL) : (Math.abs(i - 2) < 1 && Math.abs(j - 4) < 1 ? TT.red : TT.white));
+    }
+  }
+  g.set(0, 2.5, 5, TT.gold);
+  return g;
+}
+// her umbrella, furled, in the off hand, carried like a cane (drawn in the shield's frame, y up): navy panels of
+// playing cards, a curled black handle above her fist, a gold tip at her feet
+export function umbrellaGrid() {
+  const g = new VX.Grid(); g.jit = 0.02;
+  for (let y = -27; y <= 3; y++) g.set(1, y, 0, TT.black);
+  for (let k = 0; k <= 12; k++) { const th = (k / 12) * Math.PI; g.set(1, 3 + Math.sin(th) * 2.6, (1 - Math.cos(th)) * 1.7, TT.black); }
+  for (let y = -23; y <= -4; y++) {
+    const rr = 1.1 + Math.sin(((y + 23) / 19) * Math.PI) * 1.5;
+    for (let a = 0; a < 16; a++) {
+      const th = (a / 16) * TAU, x = 1 + Math.cos(th) * rr, z = Math.sin(th) * rr, panel = Math.floor((th / TAU) * 6 + (y + 23) * 0.08);
+      g.set(x, y, z, ((y + 30) % 6 === 0 && a % 4 === 1) ? (panel & 1 ? TT.red : TT.white) : panel % 3 === 0 ? TT.navyL : TT.navy);
+    }
+  }
+  for (let y = -30; y <= -28; y++) g.set(1, y, 0, TT.gold);
+  return g;
+}
+
 export const CANON = {
   rimuru_human:{look:()=>tempestLook(false),dress:(M,r)=>tempestDress(M,r,false)},
   rimuru_lord:{look:()=>tempestLook(true),dress:(M,r)=>tempestDress(M,r,true)},
   frieren: { look: frierenLook, dress: frieren },
+  trap_trick: { look: trapTrickLook, dress: trapTrick },
   demiurge: { look: demiurgeLook, dress: (M, r) => demiurge(M, r, false) },
   demiurge_demon: { look: demiurgeLook, dress: (M, r) => demiurge(M, r, true) },
   jaldabaoth: { look: demiurgeLook, dress: (M, r) => demiurge(M, r, false, true) },
@@ -1349,9 +1498,10 @@ export const CANON = {
   gargantua: { look: gargantuaLook, dress: gargantua },
 };
 // their weapons (named by "metal"): the parasol, Decapitation Fang, the Spuit Lance, Albedo's bardiche, Mare's staff
-export const CANON_METALS = new Set(['crescent', 'parasol', 'fang', 'spuit', 'bardiche', 'yggdrasil']);
+export const CANON_METALS = new Set(['crescent', 'parasol', 'fang', 'spuit', 'bardiche', 'yggdrasil', 'cards']);
 export function canonWeapon(metal) {
   if (metal === 'crescent') return crescentGrid();
+  if (metal === 'cards') return cardsGrid();
   if (metal === 'parasol') return parasolGrid();
   if (metal === 'spuit') return spuitGrid();
   if (metal === 'bardiche') return bardicheGrid();

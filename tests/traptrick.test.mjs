@@ -1,0 +1,278 @@
+// Trap Trick, the third guest (the user's own character, from their game Trap Trick): her deck in battle (rpg/trickery.js),
+// her class tree and growth road (data/trick.js, sim/traptrick.js), her tour of the towns and her shows, talking to her
+// and taking her along (game/dialogue.js trickTalk), her signature gear, and her model.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
+import * as CH from '../js/rpg/character.js';
+import { ITEMS } from '../js/data/items.js';
+import { ABILITIES } from '../js/data/abilities.js';
+import { TRICK_BUILD, POKER } from '../js/data/trick.js';
+import { buildTrapTrick, spawnTrapTrick, trickHour, showing, ttStartLevel, TT_LOW, TT_HIGH, TT_STOPS, SHOW_TO } from '../js/sim/traptrick.js';
+
+const store = new Map();
+globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+
+const flatGrid = (w = 15, h = 13) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
+// her (built as she is met at level L), and foes at her level a few cells off
+function fight(L, { foes = ['ogre'], seed = 5, at = 9 } = {}) {
+  const c = buildTrapTrick(L), T = unitFromChar(c, 'ally', { controlled: false });
+  const E = foes.map((m) => unitFromMonster(m, 'enemy', { lvl: L }));
+  const b = new Battle({ grid: flatGrid(), seed, allies: [T], enemies: E, inv: [] });
+  T.x = 3; T.z = 6; E.forEach((e, i) => { e.x = at; e.z = 4 + i * 2; });
+  b.events = [];
+  b.tkOf(T);
+  return { b, T, E, c };
+}
+const card = (s, r) => ({ s, r });
+
+test('her build: the growth road, her gear, her own deck and umbrella', () => {
+  const c = buildTrapTrick(20);
+  assert.equal(CH.totalLevel(c), 20);
+  assert.equal(c.equip.main, 'tt_deck'); assert.equal(c.equip.off, 'tt_umbrella'); assert.equal(c.equip.body, 'tt_dress');
+  assert.equal(c.preset, 'trap_trick');
+  assert.ok(CH.passives(c).includes('magicians_deck'));
+  for (const id of ['tt_deck', 'tt_umbrella', 'tt_dress']) assert.equal(ITEMS[id].rarity, 'legend', id);
+  // nobody else can use the deck or the umbrella
+  const other = CH.newCharacter({ name: 'Ilse', race: 'human', sex: 'f', cls: 'mage' });
+  assert.ok(CH.ownerProblem(other, ITEMS.tt_deck));
+  assert.ok(CH.ownerProblem(other, ITEMS.tt_umbrella));
+  assert.equal(CH.ownerProblem(c, ITEMS.tt_deck), null);
+  // the road reaches Grand Trickster 5 by level 100, Long Throw (Grand Prestidigitator 10) early on
+  const top = buildTrapTrick(100);
+  assert.equal(CH.totalLevel(top), 100);
+  assert.equal(top.classes.grand_trickster, 5);
+  assert.ok(CH.passives(top).includes('long_throw'));
+  assert.ok(TRICK_BUILD.length > 20);
+  // Int and Dex are what her points go to (Trick power)
+  const A = CH.effAttrs(top);
+  assert.ok(A.int > 20 && A.dex > 20, JSON.stringify(A));
+});
+
+test('the deck: dealt at the start, drawn each turn, capped hand, played cards come back', () => {
+  const { b, T } = fight(20);
+  const tk = T.tk;
+  assert.equal(tk.hand.length, 3);
+  assert.equal(tk.hand.length + tk.deck.length, 54);
+  b.tkStartTurn(T);
+  assert.equal(tk.hand.length, 3 + (T.passives.includes('card_sharp') ? 2 : 1)); // (Card Sharp, Arcane Harlequin: 2 a turn)
+  for (let i = 0; i < 5; i++) b.tkStartTurn(T);
+  assert.equal(tk.hand.length, b.tkMax(T), 'the hand stops at its limit');
+  // an empty deck shuffles what she has played back in
+  tk.disc.push(...tk.deck.splice(0));
+  assert.equal(tk.deck.length, 0);
+  tk.hand.splice(0);
+  b.tkDraw(T, 2);
+  assert.equal(tk.hand.length, 2);
+  assert.ok(tk.deck.length > 40);
+});
+
+test('Show Hand reads her hand as poker, Jokers wild', () => {
+  const { b } = fight(20);
+  const rank = (H) => POKER[b.tkPoker(H)][0];
+  assert.equal(rank([card('S', 2), card('H', 9), card('C', 13)]), 'High card');
+  assert.equal(rank([card('S', 9), card('H', 9), card('C', 13)]), 'Pair');
+  assert.equal(rank([card('S', 9), card('H', 9), card('C', 13), card('D', 13)]), 'Two pair');
+  assert.equal(rank([card('S', 9), card('H', 9), card('C', 9)]), 'Three of a kind');
+  assert.equal(rank([card('S', 5), card('H', 6), card('C', 7), card('D', 8), card('S', 9)]), 'Straight');
+  assert.equal(rank([card('S', 14), card('H', 2), card('C', 3), card('D', 4), card('S', 5)]), 'Straight');
+  assert.equal(rank([card('H', 2), card('H', 6), card('H', 9), card('H', 11), card('H', 4)]), 'Flush');
+  assert.equal(rank([card('S', 9), card('H', 9), card('C', 9), card('D', 4), card('S', 4)]), 'Full house');
+  assert.equal(rank([card('S', 9), card('H', 9), card('C', 9), card('D', 9)]), 'Four of a kind');
+  assert.equal(rank([card('S', 9), card('H', 9), card('J', 15)]), 'Three of a kind');
+  assert.equal(rank([card('S', 10), card('S', 11), card('S', 12), card('S', 13), card('J', 15)]), 'Royal flush');
+});
+
+test('a card play: the best of its suit, gone from her hand, harm that grows with her', () => {
+  const { b, T, E } = fight(20, { at: 6 });
+  T.tk.hand = [card('S', 4), card('S', 12), card('H', 9)];
+  assert.equal(b.canUse(T, 'spade_edge'), null);
+  assert.ok(b.canUse(T, 'club_knock'), 'no club in hand');
+  const hp = E[0].hp;
+  b.act(T, 'spade_edge', E[0].x, E[0].z);
+  assert.ok(!T.tk.hand.some((x) => x.s === 'S' && x.r === 12), 'the Queen was played');
+  assert.ok(T.tk.hand.some((x) => x.s === 'S' && x.r === 4), 'the 4 was kept');
+  assert.ok(E[0].hp < hp || b.events.some((e) => e.type === 'miss'), 'it struck or was dodged');
+  // her act grows with her: the same play from the same stats hurts more at a higher level
+  const A = { ...ABILITIES.spade_edge, tk: null, kind: 'spell' };
+  const lo = b.attackCalc({ ...T, lvl: 20 }, E[0], A, false).lo, hi = b.attackCalc({ ...T, lvl: 80 }, E[0], A, false).lo;
+  assert.ok(hi > lo * 1.4, `${lo} → ${hi}`);
+});
+
+test('Long Throw: her attacking plays reach 2 farther; her flips and traps do not', () => {
+  const { b, T } = fight(40);
+  assert.ok(T.passives.includes('long_throw'));
+  assert.equal(b.abilityRange(T, ABILITIES.spade_edge)[1], 7);
+  assert.equal(b.abilityRange(T, ABILITIES.hex_card)[1], 7);
+  assert.equal(b.abilityRange(T, ABILITIES.harlequin_flip)[1], 3);
+  assert.equal(b.abilityRange(T, ABILITIES.trap_card)[1], 4);
+  assert.equal(b.abilityRange(T, ABILITIES.heart_mend)[1], 4);
+  const young = fight(18).T;
+  assert.equal(b.abilityRange(young, ABILITIES.spade_edge)[1], 5);
+});
+
+test('Trap Card: laid face down without spending her action, sprung by a foe who steps on it', () => {
+  const { b, T, E } = fight(20);
+  assert.ok(ABILITIES.trap_card.quick);
+  T.tk.hand = [card('D', 9), card('H', 3)];
+  b.cur = T;
+  b.act(T, 'trap_card', 6, 6);
+  assert.ok(!T.acted, 'her action is still free');
+  const g = b.groundAt(6, 6);
+  assert.equal(g?.type, 'trapcard');
+  assert.equal(T.tk.hand.length, 1);
+  // a foe steps onto it: the diamond roots it, and the card goes to her played pile
+  const disc = T.tk.disc.length;
+  E[0].x = 6; E[0].z = 6;
+  b.tkLand(E[0]);
+  assert.ok(!b.groundAt(6, 6), 'sprung');
+  assert.equal(T.tk.disc.length, disc + 1);
+  assert.ok(b.events.some((e) => e.label === 'Trap card!'));
+  // her own side walks over her cards (a turn or two later: Trap Card waits 2 turns)
+  assert.ok(b.canUse(T, 'trap_card'));
+  T.cds.trap_card = 0;
+  b.act(T, 'trap_card', 5, 5);
+  T.x = 5; T.z = 5; b.tkLand(T);
+  assert.equal(b.groundAt(5, 5)?.type, 'trapcard');
+});
+
+test('Hat Trick: a hatted foe is never missed by her cards, and its hat comes home with 2 cards', () => {
+  const { b, T, E } = fight(40, { at: 6 });
+  b.act(T, 'hat_trick', E[0].x, E[0].z);
+  if (!b.has(E[0], 'hatted')) return; // resisted (a trick against Magic Defence): nothing more to see
+  assert.ok(b.tkSure(T, E[0], ABILITIES.spade_edge));
+  const n = T.tk.hand.length;
+  b.tkKill(E[0]);
+  assert.equal(T.tk.hand.length, Math.min(b.tkMax(T), n + 2));
+});
+
+test('a double or a mask takes a blow aimed at her alone; an area blow finds her', () => {
+  const { b, T, E } = fight(40);
+  T.statuses.push({ id: 'decoy', turns: 2, value: 2 });
+  assert.ok(b.tkDecoy(E[0], T, ABILITIES.attack || { kind: 'melee' }));
+  assert.equal(b.stat(T, 'decoy').value, 1);
+  assert.equal(b.tkDecoy(E[0], T, { kind: 'spell', aoe: 2 }), false);
+  assert.ok(b.tkDecoy(E[0], T, { kind: 'melee' }));
+  assert.equal(b.stat(T, 'decoy'), undefined, 'the last double is gone');
+});
+
+test('Paradox: once a battle the blow that would fell her does not happen', () => {
+  const { b, T } = fight(80);
+  if (!T.passives.includes('paradox')) T.passives.push('paradox');
+  assert.ok(b.tkSave(T));
+  assert.equal(T.hp, 1);
+  assert.ok(T.garden, 'she is in the Wonder Garden');
+  assert.equal(b.tkSave(T), false, 'only once');
+});
+
+test('the battle AI plays her free deck work first, then a full turn', () => {
+  const { b, T } = fight(30, { at: 8 });
+  T.tk.hand = [card('S', 3), card('D', 6), card('C', 4)];
+  b.cur = T;
+  const before = b.events.length;
+  b.runAI(T);
+  const acts = b.events.slice(before).filter((e) => e.type === 'act' && e.uid === T.uid).map((e) => e.ability);
+  assert.ok(acts.length >= 1, JSON.stringify(acts));
+  assert.ok(acts.some((id) => ABILITIES[id]?.quick) || T.acted, JSON.stringify(acts));
+});
+
+test('whole fights on Auto, at her first level and at her last, end without a fault', () => {
+  for (const [L, foes] of [[18, ['ogre', 'wolf']], [60, ['ogre', 'ogre']], [100, ['vampire_bride', 'ogre']]]) {
+    for (const seed of [1, 2]) {
+      const { b } = fight(L, { foes, seed });
+      let turns = 0;
+      while (b.state === 'active' && turns < 160) { const u = b.next(); if (!u) break; turns++; b.runAI(u); }
+      assert.ok(turns > 0);
+    }
+  }
+});
+
+test('in the world: she starts at level 18 to 23, tours the towns and gives a show in the afternoon', () => {
+  const levels = new Set();
+  for (let i = 0; i < 40; i++) levels.add(ttStartLevel({ created: 1000 + i * 7919 }));
+  assert.ok([...levels].every((l) => l >= TT_LOW && l <= TT_HIGH));
+  assert.ok(levels.size >= 4, [...levels].join(','));
+  const S = { npcs: {}, created: 4242, t: 0 };
+  spawnTrapTrick(S);
+  const n = S.npcs.trap_trick;
+  assert.ok(n && n.traveler);
+  assert.equal(CH.totalLevel(n.traveler), ttStartLevel(S));
+  assert.equal(n.preset, 'trap_trick');
+  // hours go by: she walks between the coach stops, rests a day or so at each, and plays to a crowd
+  const g = { S };
+  const gold = n.gold, places = new Set();
+  let shows = 0;
+  for (let h = 0; h < 24 * 12; h++) {
+    S.t = h * 3600;
+    const hour = h % 24, before = n.shows || 0;
+    if (hour >= 14 && hour < SHOW_TO && n.route?.rest > 0) assert.ok(showing(n, hour));
+    trickHour(g, hour);
+    if ((n.shows || 0) > before) shows++;
+    if (n.place) places.add(n.place);
+  }
+  assert.ok(shows >= 3, `${shows} shows`);
+  assert.ok(n.gold > gold);
+  assert.ok(places.size >= 2, [...places].join(','));
+  assert.ok(TT_STOPS.length >= 4);
+});
+
+test('talking to her: trust grows, she says her name at 30, and three days together end on their own', async () => {
+  const { Game, DEFAULT_SETTINGS } = await import('../js/game/game.js');
+  const { World } = await import('../js/world/world.js');
+  const { buildDialogue } = await import('../js/game/dialogue.js');
+  const { HOUR, DAY } = await import('../js/sim/time.js');
+  const g = Object.create(Game.prototype);
+  g.settings = { ...DEFAULT_SETTINGS };
+  g.world = new World({});
+  g.camera = { yaw: 0, pitch: 0.3, dist: 5 };
+  g.player = { body: { pos: { x: 1000, y: 30, z: 20 }, vel: { x: 0, y: 0, z: 0 } }, yaw: 0, model: null };
+  g.ui = new Proxy({ toast: () => {}, modalOpen: () => false }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+  g.entities = { list: [], npc: new Map(), packs: [], clear() {}, remove() {}, witnesses: () => [], syncCompanions() {}, removePack() {}, respawnNPC() {}, nearestTalkable: () => null };
+  g.scenes = { start: () => false, active: null, clearActors() {} };
+  g.r = { clearChunks() {}, updateChunks() {}, scene: { add() {}, remove() {} } };
+  g.input = { clearMove() {} };
+  g.simAcc = 0;
+  g.refreshPlayerModel = () => {};
+  g.newGame({ name: 'Mihe', sex: 'f', race: 'human', cls: 'cleric', attrs: { str: 10, dex: 10, con: 12, int: 10, wis: 16, cha: 10 }, look: {}, origin: 'road', traptrick: false });
+  g.mode = 'explore';
+  const S = g.S;
+  assert.equal(S.npcs.trap_trick, undefined, 'left out of this world');
+  g.enableTrapTrick();
+  const n = S.npcs.trap_trick;
+  assert.ok(n);
+  const menu = () => buildDialogue(g, 'npc', { npc: n, ent: {} });
+  assert.equal(menu().who, 'Trap Trick');
+  // a word a day
+  for (let d = 0; d < 4; d++) {
+    menu().opts.find((x) => x.label === 'Where are you from?').fn();
+    S.t += 24 * HOUR;
+  }
+  assert.ok(n.trust >= 15, `trust ${n.trust}`);
+  // three days on the road together, then she goes back to hers
+  const go = menu().opts.find((o) => o.label === 'Travel together for three days');
+  assert.ok(go);
+  go.fn();
+  assert.ok(n.inParty && S.companions.trap_trick);
+  assert.ok(n.until > S.t);
+  S.t = n.until + 1;
+  trickHour(g, 10);
+  assert.ok(!n.inParty && !S.companions.trap_trick, 'her three days are up');
+  // her name, once she trusts you enough
+  n.trust = 30;
+  const name = menu().opts.find((o) => o.label === 'What is your real name?');
+  assert.ok(name, menu().opts.map((o) => o.label).join(' | '));
+  name.fn();
+  assert.ok(n.maron);
+  assert.equal(menu().who, 'Trap Trick (Maron)');
+  assert.ok(DAY > 0);
+});
+
+test('her model: drawn in her own dress with her deck and umbrella, on either setting', async () => {
+  const { presetModel, classicHumanoid } = await import('../js/render/models.js');
+  const m = presetModel('trap_trick');
+  assert.ok(m && m.userData.spec?.canon === 'trap_trick');
+  assert.equal(m.userData.spec.shield, 'umbrella');
+  const c = classicHumanoid(m.userData.spec);
+  assert.ok(c.userData.rig.lHand.children.length > 0, 'the umbrella in her off hand');
+  assert.ok(c.userData.rig.rHand.children.length > 0, 'the deck in her hand');
+});

@@ -365,6 +365,11 @@ details summary { cursor: pointer; color: var(--gold); margin: 8px 0; }
 .bar.fury i { background: linear-gradient(90deg, #ff8a2a, #ff3a1a); box-shadow: 0 0 10px #ff5a1a; }
 .pips { font-size: 10px; color: var(--muted); display: flex; gap: 4px; align-items: center; margin: 4px 0; }
 .pips i { width: 14px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); } .pips i.on { background: linear-gradient(90deg, #ffd060, #ff9a3a); box-shadow: 0 0 6px #ffb040; }
+.tkhand { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin: 4px 0; }
+.tkhand .tkc { font-style: normal; font-size: 11px; font-weight: 700; min-width: 22px; padding: 2px 3px; text-align: center; border-radius: 3px; background: #f4f0e8; color: #16161c; box-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+.tkhand .tkc.red { color: #c8283a; } .tkhand .tkc.joker { background: linear-gradient(135deg, #f2559f, #8a5ad8); color: #fff; }
+.tkhand .tkc.back { min-height: 14px; background: repeating-linear-gradient(45deg, #1e2260 0 3px, #2a3080 3px 6px); border: 1px solid #d8b040; }
+.tkhand small { font-size: 10px; color: var(--muted); margin-left: 2px; }
 .sts, .traits { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
 .st { font-size: 10px; border-radius: 4px; padding: 2px 6px 2px 4px; display: inline-flex; align-items: center; gap: 3px; background: rgba(140,80,200,0.25); border: 1px solid rgba(180,120,255,0.3); }
 .st.g { background: rgba(70,140,220,0.22); border-color: rgba(110,170,255,0.35); }

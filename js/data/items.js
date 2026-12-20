@@ -131,6 +131,20 @@ add('staff_oak', { name: 'Oak Staff', type: 'weapon', slot: 'main', kind: 'staff
 add('frieren_staff', { name: 'Frieren’s Crescent Staff', type:'weapon', slot:'main', kind:'staff', weapon:WEAPONS.staff, dmg:[3,6], matk:18, mp:45, value:23000, weight:3, lvl:45, vis:{weapon:'staff',metal:'gold'}, rarity:'rare', desc:'A crimson stone hangs in a crescent of gold above a lacquered shaft.' });
 add('frieren_coat', { name:'White Traveling Mantle',type:'armor',slot:'body',wc:'cloth',def:5,mdef:8,mp:15,weight:2,value:6200,lvl:25,rarity:'rare',vis:{armor:'robe',armorCol:0xfffbf5},desc:'Gold braid edges a light, warded traveling coat.' });
 add('frieren_drops', { name:'Garnet Drops',type:'acc',slot:'acc',mdef:3,mp:10,weight:0,value:1400,rarity:'fine',desc:'A pair of narrow red earrings.' });
+// Trap Trick's signature pieces (this game's own; data/trick.js): Legendary, hers alone (only), each one of a kind (no
+// other deck or umbrella exists). They grow with her level (it.grow, character.js grown), and like any Legendary piece
+// they take 4 affixes and a temper to +3. The deck is the hand her card magic is played from (rpg/trickery.js).
+add('tt_deck', { name: 'Fifty-Two Wonders', type: 'weapon', slot: 'main', kind: 'cards', only: 'trap_trick', rarity: 'legend',
+  weapon: { name: 'Deck of Cards', vis: 'cards', dmg: [3, 6], range: 5, cls: 'simple', dtype: 'slash', crit: 10, critMult: 1.75, ranged: true, price: 0, weight: 0 },
+  dmg: [3, 6], tatk: 6, acc: 5, grow: { dmg: 0.25, tatk: 0.3 }, value: 42000, weight: 0, lvl: 1, vis: { weapon: 'cards', metal: 'cards' },
+  desc: 'A deck of fifty-two cards and two Jokers with navy argyle backs and a gold heart in the middle. Thrown, its cards cut like knives, and it is the hand her card magic is dealt from. She says it is an ordinary deck. It is not an ordinary deck.' });
+add('tt_umbrella', { name: 'Raincheck', type: 'shield', slot: 'off', only: 'trap_trick', rarity: 'legend',
+  def: 2, eva: 6, mdef: 3, grow: { def: 0.08, eva: 0.06, mdef: 0.06 }, grants: ['open_umbrella'], value: 36000, weight: 1, lvl: 1, vis: { shield: 'umbrella' },
+  desc: 'A navy umbrella whose panels are playing cards, hearts and spades and the Queen of Diamonds, with a curled black handle. Open, it turns arrows, shots and spells aside; closed, it keeps the rain off nothing at all.' });
+add('tt_dress', { name: 'Curtain Call', type: 'armor', slot: 'body', wc: 'cloth', dress: true, only: 'trap_trick', rarity: 'legend',
+  def: 4, mdef: 4, eva: 4, tatk: 4, grow: { def: 0.12, mdef: 0.1, eva: 0.05, tatk: 0.1 }, value: 38000, weight: 1, lvl: 1,
+  vis: { armor: 'dress', armorCol: 0x1e2260, gown: { bodice: 0x131641, trim: 0xf7f4fd, band: 0x3a5fe0, sleeve: 0x1e2260 } },
+  desc: 'Her stage dress: a navy puff-sleeved bodice with a jabot and a gem bow tie, a black corset with pink buttons, and a tiered skirt of periwinkle pleats, a band of playing cards, and blue, white, navy and lilac ruffles, with a big bow at the back whose tails end in cards.' });
 add('staff_wayfarer', { name: 'Wayfarer’s Astrolabe', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [4, 8], matk: 14, mp: 30, value: 9500, weight: 3, lvl: 35, vis: { weapon: 'staff', metal: 'gold' }, rarity: 'rare', desc: 'A wandering scholar’s staff. Brass rings turn around a fleck of sky glass.' });
 add('staff_magus', { name: 'Magus Staff', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [3, 6], matk: 8, mp: 10, value: 900, weight: 3, lvl: 6, vis: { weapon: 'staff', metal: 'iron' }, rarity: 'fine' });
 add('staff_deathcult', { name: 'Staff of the Zurrernorn', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [4, 8], matk: 14, mp: 20, value: 4000, weight: 3, lvl: 14, vis: { weapon: 'staff', metal: 'dark' }, rarity: 'rare' });

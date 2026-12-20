@@ -15,6 +15,7 @@ import { RACIAL_SKILLS } from './roll_racial.js';
 import { SPIRIT_SKILLS, FALLEN_PRAYERS, CHARGE, chargeCost } from './spiritualist.js';
 import { UNIQUE_ABILITIES, UQ_STATUS_NAMES, UQ_STATUS_HELP } from './unique.js';
 import { LEGEND_ABILITIES } from './legends.js';
+import { TRICK_ABILITIES, TRICK_STATUS_NAMES, TRICK_STATUS_HELP } from './trick.js';
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
 
@@ -427,14 +428,16 @@ for (const [id, a] of Object.entries({ ...ROLL_SKILLS, ...KIN_SKILLS, ...RACIAL_
 Object.assign(ABILITIES, UNIQUE_ABILITIES);
 // the powers of this game's own World weapons, usable while one is held (data/legends.js)
 Object.assign(ABILITIES, LEGEND_ABILITIES);
+Object.assign(ABILITIES, TRICK_ABILITIES); // Trap Trick's card magic (data/trick.js, rpg/trickery.js)
 // The Spiritualist's prayers, chants and passives (data/spiritualist.js; this game's own)
 for (const [id, a] of Object.entries(SPIRIT_SKILLS)) ABILITIES[id] = a;
 for (const [id, a] of Object.entries(FALLEN_PRAYERS)) ABILITIES[id] = a; // a Fallen Angel's forms of them
 for (const [k, swaps] of Object.entries(ROLL_SWAPS)) Object.assign(ENERGY[k].swap, swaps);
 
 // A spell (anything Silence stops and metamagic shapes): a tiered spell, a 'spell' kind, or magic paid for in MP alone.
-// (a song is one too, though a Bard's cost no MP: Silence stops it, and Widen or Silent Magic work on it)
-export const isSpellAb = (ab) => !!ab && (!!ab.tier || ab.kind === 'spell' || (!!ab.mp && !ab.sp && ab.school !== 'martial') || (ab.school === 'song' && ab.kind !== 'passive'));
+// (a song is one too, though a Bard's cost no MP: Silence stops it, and Widen or Silent Magic work on it). Trap Trick's
+// card tricks (school 'trick', data/trick.js) are sleight of hand: none of that touches them.
+export const isSpellAb = (ab) => !!ab && ab.school !== 'trick' && (!!ab.tier || ab.kind === 'spell' || (!!ab.mp && !ab.sp && ab.school !== 'martial') || (ab.school === 'song' && ab.kind !== 'passive'));
 
 // Racial class features (data/raceclass.js): one passive per race and class family.
 for (const [race, fams] of Object.entries(RACE_CLASS)) for (const [fam, f] of Object.entries(fams)) {
@@ -468,6 +471,7 @@ export const STATUS_NAMES = {
   thread: 'Threaded', dozing: 'Dozing', high_guard: 'High Guard', sky_guard: 'Sky Guard', prey: 'Hunted', kneeling: 'Kneeling', aloft: 'Aloft',
   grounded: 'Grounded', named: 'Being written', summit: 'On the peak', session: 'Court in session', adore: 'Kissed', chiming: 'Chiming', playdead: 'Playing dead',
   ...UQ_STATUS_NAMES,
+  ...TRICK_STATUS_NAMES,
 };
 // Festering (combat.js heal): every heal on a festering unit restores this share of it
 export const FESTER_HEAL = 0.5;
@@ -490,6 +494,7 @@ export const STATUS_HELP = {
   chanting: 'chanting and dancing: can move but not act until it lands; stuns, sleep, frost, charm, fear or silence break it',
   grace: 'heals at the start of each of their turns', intercede: 'cannot drop below 1 HP', choir: 'the choir sings on: holy light on foes nearby each turn',
   ...UQ_STATUS_HELP,
+  ...TRICK_STATUS_HELP,
 };
 
 export function abilityName(id) { return ABILITIES[id]?.name || id; }

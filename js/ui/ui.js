@@ -590,6 +590,7 @@ export class UI {
     if (st.step === 5) body = `<div class="col">${Object.entries(ORIGINS).map(([id, o]) => `<button class="pick wide ${st.origin === id ? 'on' : ''}" data-origin="${id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small></button>`).join('')}</div>${this.kitHTML(st.race, st.cls)}`;
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-tempest ${st.rimuru!==false?'checked':''}> Guest · Rimuru Tempest (wandering slime)</label>`;
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-guest ${st.frieren!==false?'checked':''}> Guest · Frieren (travels alone and can claim wilderness treasure)</label>`;
+    if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-trick ${st.traptrick!==false?'checked':''}> Guest · Trap Trick (a stage magician touring the towns; card magic of her own)</label>`;
     // each step keeps where you were in it (picking a race lower down the list does not throw you back to the top)
     const was = $('.create-body', sc);
     if (was && this.csNow != null) this.scrollMem.set(`create|${this.csNow}`, this.snapScroll(was));
@@ -616,6 +617,8 @@ export class UI {
     const tempest=document.querySelector('[data-tempest]');
     if(tempest) tempest.onchange=()=>{st.rimuru=tempest.checked;};
     if (guest) guest.onchange = () => { st.frieren=guest.checked; };
+    const trick = sc.querySelector('[data-trick]');
+    if (trick) trick.onchange = () => { st.traptrick = trick.checked; };
     this.bind(sc, '[data-origin]', (d) => { st.origin = d.origin; re(); });
     this.bind(sc, '[data-back]', () => {
       if (st.step) { st.step--; re(); return; }
@@ -630,7 +633,7 @@ export class UI {
     this.g.setPreview(lookForChar({ id: 'preview', race: st.race, sex: st.sex, look: { ...st.look }, equip: startingKit(st.race, st.cls).equip })); // shows the starting kit
   }
   rollStartingSkills(st) {
-    const cfg = { rimuru:st.rimuru!==false, frieren: st.frieren!==false, name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
+    const cfg = { rimuru:st.rimuru!==false, frieren: st.frieren!==false, traptrick: st.traptrick!==false, name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
     // Only the accepted preview's seed goes into the game.
     const first = CH.newCharacter({ name: cfg.name, race: cfg.race, cls: cfg.cls, rollSeed: cfg.rollSeed }), rs = CH.rollsTaken(first);
     const keep = () => this.beginGame(st, cfg);
@@ -963,6 +966,7 @@ export class UI {
       <label class="chk"><input id="fps" type="checkbox" ${s.showFps ? 'checked' : ''}> Show frame rate (at the top: frames a second, the game's own work a frame, the slowest frame, and the graphics setting)</label>
       ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.rimuru ? `<label class="chk"><input type="checkbox" data-add-tempest> Add Rimuru permanently to this save at level 1.</label>` : ''}
       ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.frieren ? `<label class="chk"><input type="checkbox" data-add-guest> Add Frieren permanently to this save. She can claim wilderness chests.</label>` : ''}
+      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.trap_trick ? `<label class="chk"><input type="checkbox" data-add-trick> Add Trap Trick permanently to this save. She tours the towns and gives a show in the afternoon.</label>` : ''}
       <h3>Aura graphics</h3>
       <p class="muted">Visible from level 30. Off hides the effects and keeps danger estimates active. Target follows your interaction prompt or battle inspection.</p>
       ${auraOptions.map(([k,label,choices,def]) => `<label>${label} <select data-aura="${k}">${choices.map(x=>`<option ${x===(s[k] ?? def)?'selected':''}>${x}</option>`).join('')}</select></label>`).join('')}
@@ -989,6 +993,7 @@ export class UI {
     m.querySelector('[data-apply]').onclick = () => {
       if(m.querySelector('[data-add-tempest]')?.checked) this.g.enableRimuru();
       if (m.querySelector('[data-add-guest]')?.checked) this.g.enableFrieren();
+      if (m.querySelector('[data-add-trick]')?.checked) this.g.enableTrapTrick();
       for (const [key,,,def] of [...auraOptions, ...weaponFxOptions]) {
         const value = m.querySelector(`[data-aura="${key}"]`).value;
         s[key] = typeof def === 'number' ? Number(value) : value;
@@ -1945,7 +1950,7 @@ export class UI {
     const homes = [S.guild && 'guild', LR.holds(S) && 'lair'].filter(Boolean);
     const guestJoin = (id) => {
       const n = S.npcs[id];
-      if (!(['rimuru', 'frieren'].includes(id) || n?.roamer) || !n || n.guildNPC || !homes.length) return '';
+      if (!(['rimuru', 'frieren', 'trap_trick'].includes(id) || n?.roamer) || !n || n.guildNPC || !homes.length) return '';
       return homes.map((w) => { const err = g.guestJoinErr(id, w); return `<button class="btn" data-gjoin="${id}|${w}" ${err ? `disabled title="${esc(err)}"` : ''}>Join your ${w}</button>`; }).join('')
         + (n.until ? `<small class="muted">Only with you for three days: she can join your ${homes.join(' or ')} once she joins your party for good.</small>` : '');
     };

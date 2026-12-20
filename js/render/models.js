@@ -1,7 +1,8 @@
 // Voxel character and monster models built from small voxel grids, with simple procedural animation.
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
-import { buildFolk, rigFolk, FOLK_S, raceHair, BREW_COL } from './folk.js';
+import { buildFolk, rigFolk, FOLK_S, raceHair, BREW_COL, signatureMesh } from './folk.js';
+import { SIGNATURE } from './signature.js';
 export { BREW_COL };
 import { buildBeast, buildBeastRace } from './beasts.js';
 import { buildHorror } from './horror.js';
@@ -440,16 +441,17 @@ export function classicHumanoid(sp) {
   }
   const rHand = new THREE.Group(); rHand.position.set(0, -armLen * S + S, 0.5 * S); armR.add(rHand);
   const lHand = new THREE.Group(); lHand.position.set(0, -armLen * S + S, 0.5 * S); armL.add(lHand);
-  const wkey = sp.weapon + sp.metal;
+  // (each weapon is tagged for render/weaponfx.js; a Legend, Divine or World weapon has its own model: render/signature.js)
+  const wmesh = (type, metal, sig, tag) => { const m = SIGNATURE[sig] ? signatureMesh(sig, mat) : new THREE.Mesh(cached('w:' + type + metal, () => weaponGrid(type, metal || 'iron').geometry()), mat); m.userData.wfx = tag; return m; };
   if (sp.weapon === 'twin' || sp.weapon === 'twin_dagger') {
     const one = sp.weapon === 'twin' ? 'greatsword' : 'dagger';
-    rHand.add(new THREE.Mesh(cached('w:' + one + sp.metal, () => weaponGrid(one, sp.metal).geometry()), mat));
-    lHand.add(new THREE.Mesh(cached('w:' + one + sp.metal, () => weaponGrid(one, sp.metal).geometry()), mat));
+    rHand.add(wmesh(one, sp.metal, sp.sig, 'main'));
+    lHand.add(wmesh(one, sp.metal, sp.sig, 'off'));
   } else if (sp.weapon === 'bow') {
-    lHand.add(new THREE.Mesh(cached('w:' + wkey, () => weaponGrid('bow', sp.metal).geometry()), mat));
+    lHand.add(wmesh('bow', sp.metal, sp.sig, 'main'));
   } else if (sp.weapon && sp.weapon !== 'none') {
-    rHand.add(new THREE.Mesh(cached('w:' + wkey, () => weaponGrid(sp.weapon, sp.metal).geometry()), mat));
-    if (sp.offWeapon) lHand.add(new THREE.Mesh(cached('w:' + sp.offWeapon + sp.offMetal, () => weaponGrid(sp.offWeapon, sp.offMetal || 'iron').geometry()), mat));
+    rHand.add(wmesh(sp.weapon, sp.metal, sp.sig, 'main'));
+    if (sp.offWeapon) lHand.add(wmesh(sp.offWeapon, sp.offMetal, sp.offSig, 'off'));
   }
   if (sp.shield) {
     const big = sp.shield === 'tower';
@@ -457,7 +459,7 @@ export function classicHumanoid(sp) {
   }
   root.userData.rig = { body, hips, torso, head, armL, armR, legL, legR, lHand, rHand, legLen, scale, kind: 'humanoid' };
   if (sp.bigArm) armR.scale.setScalar(sp.bigArm);
-  root.userData.weapon = sp.weapon || 'none'; root.userData.metal = sp.metal;
+  root.userData.weapon = sp.weapon || 'none'; root.userData.metal = sp.metal; root.userData.spec = sp;
   root.userData.shield = !!sp.shield;
   root.userData.mat = mat;
   root.userData.height = (legLen + torsoH + 7) * S * scale;

@@ -180,6 +180,7 @@ function abSchool(A) {
 const AB_SHORT = { melee: 'Melee', ranged: 'Ranged', spell: 'Spell', heal: 'Heal', buff: 'Support', debuff: 'Hex', summon: 'Summon', utility: 'Utility' };
 
 import { auraOptions } from '../render/auras.js';
+import { weaponFxOptions } from '../render/weaponfx.js';
 export class UI {
   constructor(game) {
     this.g = game;
@@ -965,6 +966,9 @@ export class UI {
       <h3>Aura graphics</h3>
       <p class="muted">Visible from level 30. Off hides the effects and keeps danger estimates active. Target follows your interaction prompt or battle inspection.</p>
       ${auraOptions.map(([k,label,choices,def]) => `<label>${label} <select data-aura="${k}">${choices.map(x=>`<option ${x===(s[k] ?? def)?'selected':''}>${x}</option>`).join('')}</select></label>`).join('')}
+      <h3>Weapon graphics</h3>
+      <p class="muted">Models: Own draws every Legend, Divine and World weapon with a model of its own; Plain draws the ordinary one. Effects: a weapon's affinities (fire, cold, lightning, poison...) as small particles around it, and a glow of its own on Legend, Divine and World weapons.</p>
+      ${weaponFxOptions.map(([k,label,choices,def]) => `<label>${label} <select data-aura="${k}">${choices.map(x=>`<option ${x===(s[k] ?? def)?'selected':''}>${x}</option>`).join('')}</select></label>`).join('')}
       <h3>Sound</h3>
       ${[['vol', 'Master volume'], ['sfxVol', 'Effects'], ['ambVol', 'Ambience'], ['musVol', 'Music']].map(([k, n]) => `<label>${n} <input data-vol="${k}" type="range" min="0" max="1" step="0.05" value="${s[k] ?? 0.7}"></label>`).join('')}
       <label>Music <select id="mstyle">${[['score', 'the recorded score (orchestral, made for this game)'], ['generative', 'the simple tunes the game makes itself']].map(([v, n]) => `<option ${(s.musicStyle || 'score') === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
@@ -985,7 +989,7 @@ export class UI {
     m.querySelector('[data-apply]').onclick = () => {
       if(m.querySelector('[data-add-tempest]')?.checked) this.g.enableRimuru();
       if (m.querySelector('[data-add-guest]')?.checked) this.g.enableFrieren();
-      for (const [key,,,def] of auraOptions) {
+      for (const [key,,,def] of [...auraOptions, ...weaponFxOptions]) {
         const value = m.querySelector(`[data-aura="${key}"]`).value;
         s[key] = typeof def === 'number' ? Number(value) : value;
       }

@@ -107,7 +107,7 @@ const TAU = Math.PI * 2, HUE = new T.Color(), HUE_RGB = [0, 0, 0];
 const GLOW_MAX = 12 * 640, SMOKE_MAX = 12 * 96;
 
 // A batch of soft round particles in one draw call: glow (added light) or smoke (dark, laid over)
-class Batch {
+export class Batch {
   constructor(n, glow) {
     this.n = n; this.count = 0;
     const geo = new T.BufferGeometry();

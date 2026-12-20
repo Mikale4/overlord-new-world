@@ -126,6 +126,24 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Weapon models and affinity particles** (the owner's ask: Legend and World weapons get "their own personal
+  models… seen on the equipped character", and affinities show "as particles… not covering the weapons too
+  much"). js/render/signature.js: `SIGNATURE` maps every legend/divine/world weapon id (24) to `{build, fx, col,
+  world?}`; 20 are new voxel grids (this game's own looks), spuit_lance/bardiche_3f/shadow_yggdrasil reuse
+  `canonWeapon` and staff_aog reuses ainz.js `guildStaff`. `signatureGrid(id)` (cached), `sigOf(it)` (id or the
+  forged item's `plain`), `weaponAffinities(it)` (dtype, forged `extra`, on-hit statuses, drain, metal, the
+  signature's own fx), `weaponTier(it)`, `SIG_OPTS.own`. tests/signature_weapons.test.mjs fails if a new
+  legend/divine/world weapon has no SIGNATURE entry, so #272's new weapons each need one. entities.js
+  lookForChar adds `sig/offSig` and `fx/fxTier/offFx/offFxTier`; folk.js builds the weapon from `sigGeo`
+  (cache key `'w:sig:'+id`) and tags hand meshes `userData.wfx = 'main'|'off'`; models.js classicHumanoid uses
+  a `wmesh` helper and now sets `root.userData.spec`. js/render/weaponfx.js: `WeaponFx` (game.weaponFx, run
+  after auras) picks tagged hand meshes from the player model and entities (battleView.models in battle), and
+  draws `drawWeapon`: a legend glow, a World Item's prismatic motes and a turning ring at the tip, an edge sheen
+  per affinity, and particles per `WEAPON_FX` style (rise, fall, crackle with forked arcs, smoke, spiral, drip,
+  orbit, pulse, spray, glint, star). Each particle puts a normal-blend core in the smoke batch under its
+  additive light so it reads on bright daylight ground. auras.js `Batch` is now exported. Settings → Weapon
+  graphics (`weaponFxOptions`, merged into DEFAULT_SETTINGS and the ui.js select loop); Models Own/Plain
+  rebuilds models via applySettings. Story characters (presetModel) and created NPCs (modelForNPC) show none.
 - **Auras rework** (the owner's ask: "a level 30 aura looks exactly… the same as a level 100 aura"; karma, class and
   mastery auras): js/render/auras.js rewritten, keeping `auraOptions` and the `Auras` API (update/select/rows/
   points) that game.js, ui.js and tests/frieren.test.mjs use. Two `Batch` ShaderMaterial point clouds (additive

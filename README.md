@@ -5288,6 +5288,31 @@ A monster with no classes gets the kind of what it is.
 
 Style **Classic** keeps the old single swirl that only changes colour and strength. Animation **Flowing** is
 now the default for new settings; a saved Still stays Still until you change it.
+
+**Weapon graphics** (the owner's ask: Legend and World weapons need models of their own on the character who
+holds them, and affinities show as particles that don't cover the weapon; every look here is this game's own).
+
+- **Own models.** Every Legend, Divine and World weapon (24 now) is built as its own voxel model and drawn in
+  the hand of whoever holds it: you, companions and the people you made. Crocdabal, Staff of the Wandering
+  Sage, Swansong Lute (black, a white feather pattern on its back, a swan's neck below the fist), Star-strung
+  Harp, Razor Edge, Frost Pain, Demon Sword Kilineiram, Sfeiz, Hyumilis, Fel Iron, Dark Warrior's Greatsword,
+  God Slaying Emperor Blade, Takemikazuchi MK 8, Amaterasu & Tsukuyomi, Susanoo, Houyi's Bow, Ginnungagap,
+  Longinus, World Savior and Billion Blades. Spuit Lance, 3F, Shadow of Yggdrasil and the Staff of Ainz Ooal
+  Gown use the model their story owner carries. A forged copy keeps the model of the weapon it was forged
+  from. Story characters keep the gear the story gives them.
+- **Affinity particles.** Every weapon, ordinary ones too, shows its affinities as small particles around the
+  working end: its damage element, an element added by forging, its on-hit effects (Burn, Slow or Freeze,
+  Poison, Bleed, Festering, Fear, Blind, Root, Shock), life drain, and a flame, frost, storm or blood metal.
+  Fire: rising embers and flame licking the edge. Cold: frost drifting down. Lightning: sparks and small
+  forked arcs. Holy: rising light. Dark: smoke with violet sparks. Fear: pale wisps winding up. Poison and
+  blood: drops gathering and falling. Festering: yellow smoke. Arcane: motes circling the blade. Sonic: rings
+  spreading out. Nature: leaves. Water: spray. Several affinities interleave along the same blade. Each
+  particle has a solid core under its light, so it still shows by day.
+- **Legend glow.** Legend and Divine weapons also glow in their own colour along the blade with motes around
+  it. World Items shimmer in every colour, with a ring of every colour turning at the tip.
+
+**Settings → Weapon graphics**: Models (Own, or Plain for the ordinary model of the weapon's kind), Effects
+(Everything, Legend and up, Off), Amount, Distance and How many weapons. On a slow phone use Light or Off.
 Suppression also changes pre-fight estimates and reduces how far ordinary wild
 packs detect you in solo play. Mana Detection and Unclouded Sight last one hour.
 Casting tier 6 or higher in combat drops suppression. Real combat stats are unchanged.

@@ -8,6 +8,7 @@ import { VX } from './vox.js';
 import { PEOPLE } from './people.js';
 import { ainzRegalia, guildStaff } from './ainz.js';
 import { CANON, CANON_METALS, canonWeapon } from './guardians.js';
+import { signatureGrid, SIGNATURE } from './signature.js';
 
 const S = 0.024, OLD = 0.0625, TAU = Math.PI * 2;
 const H = VX.hash3, glow = VX.glow;
@@ -1255,6 +1256,10 @@ function finish(M, r, lowY, extras, own) {
   return { ...meshModel(M, own), r: { Hp: r.Hp, E: r.E, Wr: r.Wr, B: r.B, HR: r.HR, armX: r.armX, dC: r.b.dC, big: r.kind === 'big', top: (topY + 1) * S }, hand: lowY + 2.2, extras };
 }
 
+const sigGeo = (id) => cachedGeo('w:sig:' + id, () => VX.meshGrid(signatureGrid(id), S, {}));
+// a signature weapon's mesh for the classic blocky people (models.js), at this builder's voxel size
+export function signatureMesh(id, mat) { const m = meshOf(sigGeo(id), mat); m.userData.wfx = 'main'; return m; }
+
 // The model, ready for models.js: { root, rig, height, extras }.
 export function buildFolk(sp, R) {
   const key = JSON.stringify(sp) + (FOLK_OPTS.merge ? ':m' : '');
@@ -1267,12 +1272,13 @@ export function buildFolk(sp, R) {
     if (A.off) reseatHead(out, A.r, A.off, A.r.HR);
     return out;
   });
-  const weapon = sp.weapon && sp.weapon !== 'none' && sp.weapon !== 'fist' ? cachedGeo('w:' + sp.weapon + ':' + sp.metal, () => VX.meshGrid(weaponGrid(sp.weapon === 'twin' ? 'greatsword' : sp.weapon === 'twin_dagger' ? 'dagger' : sp.weapon, sp.metal || 'iron'), S, {})) : null;
+  // a Legend, Divine or World weapon has a model of its own (render/signature.js), held the way its base type is
+  const weapon = sp.weapon && sp.weapon !== 'none' && sp.weapon !== 'fist' ? (SIGNATURE[sp.sig] ? sigGeo(sp.sig) : cachedGeo('w:' + sp.weapon + ':' + sp.metal, () => VX.meshGrid(weaponGrid(sp.weapon === 'twin' ? 'greatsword' : sp.weapon === 'twin_dagger' ? 'dagger' : sp.weapon, sp.metal || 'iron'), S, {}))) : null;
   const shieldKind = sp.shield === 'tower' ? 'tower' : sp.shield ? ((ARMOR_ALIAS[sp.armor] || sp.armor) === 'plate' ? 'heater' : 'round') : null;
   const shield = shieldKind ? cachedGeo('s:' + shieldKind + ':' + (sp.cape ?? 0x2a4a8a), () => VX.meshGrid(shieldGrid(shieldKind, sp.cape ?? 0x2a4a8a), S, {})) : null;
   const knuckles = sp.weapon === 'fist' ? cachedGeo('k:' + (sp.metal || 'iron'), () => VX.meshGrid(knuckleGrid(sp.metal || 'iron'), S, {})) : null;
   // a second weapon of its own in the off hand (Two-Weapon Fighting); a pair (Momon's swords) is the same one twice
-  const offGeo = sp.offWeapon ? cachedGeo('w:' + sp.offWeapon + ':' + (sp.offMetal || 'iron'), () => VX.meshGrid(weaponGrid(sp.offWeapon, sp.offMetal || 'iron'), S, {})) : null;
+  const offGeo = sp.offWeapon ? (SIGNATURE[sp.offSig] ? sigGeo(sp.offSig) : cachedGeo('w:' + sp.offWeapon + ':' + (sp.offMetal || 'iron'), () => VX.meshGrid(weaponGrid(sp.offWeapon, sp.offMetal || 'iron'), S, {}))) : null;
   return { data, weapon, offGeo, shield, knuckles, scale: D.scale, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger' || !!offGeo, bow: sp.weapon === 'bow' };
 }
 
@@ -1415,9 +1421,9 @@ export function rigFolk(built, mat, worn = mat) {
   const handR = hand('R'), handL = hand('L');
   let weapon = null;
   if (built.weapon) {
-    weapon = meshOf(built.weapon, worn);
+    weapon = meshOf(built.weapon, worn); weapon.userData.wfx = 'main'; // (render/weaponfx.js finds the blade by this)
     (built.bow ? handL : handR).add(weapon);
-    if (built.twin) handL.add(meshOf(built.offGeo || built.weapon, worn));
+    if (built.twin) { const o = meshOf(built.offGeo || built.weapon, worn); o.userData.wfx = 'off'; handL.add(o); }
   }
   if (built.shield) handL.add(meshOf(built.shield, worn));
   if (built.knuckles) { handR.add(meshOf(built.knuckles, worn)); handL.add(meshOf(built.knuckles, worn)); }

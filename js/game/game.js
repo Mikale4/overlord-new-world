@@ -74,6 +74,8 @@ import { meetGuest } from '../cine/scenes/flowers.js';
 import { spawnFrieren, travelHour, upgradeFrieren, rebuildFrieren, available as guestCacheAvailable } from '../sim/frieren.js';
 import { takeToRoad, backOnRoad, roamHour, roams } from '../sim/roamers.js';
 import { Auras, auraOptions } from '../render/auras.js';
+import { WeaponFx, weaponFxOptions } from '../render/weaponfx.js';
+import { SIG_OPTS } from '../render/signature.js';
 import { estimate } from '../rpg/presence.js';
 import * as TH from '../rpg/threat.js';
 import * as RV from '../rpg/rivals.js';
@@ -208,7 +210,7 @@ const NEAR = { nazarick: 60, lake: 75 }; // the mound, and the Great Lake's shor
 // Asleep with no bed of your own in a co-op world (Game.doze): HP and MP back per game hour, against 3% and 5% awake
 // (docs/ONLINE.md Time).
 export const DOZE_RATE = [0.05, 0.07];
-export const DEFAULT_SETTINGS = { ...Object.fromEntries(auraOptions.map(([key,,,value])=>[key,value])), graphics: 'quality', viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, filmLook: true, detailed: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45, minimap: 'rotate', minimapZoom: 1, showFps: false };
+export const DEFAULT_SETTINGS = { ...Object.fromEntries([...auraOptions, ...weaponFxOptions].map(([key,,,value])=>[key,value])), graphics: 'quality', viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, filmLook: true, detailed: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45, minimap: 'rotate', minimapZoom: 1, showFps: false };
 
 // Storage can be missing or throw (private windows, blocked site data, sandboxed frames): never let that stop the game.
 // Saves are kept packed, about a tenth of their size (game/localsave.js); set throws when there is no room.
@@ -246,6 +248,7 @@ export class Game {
     LS.packAll();
     this.settings = { ...DEFAULT_SETTINGS, ...(store.json(SETTINGS_KEY) || {}) };
     setDetailedPeople(this.settings.detailed !== false);
+    SIG_OPTS.own = this.settings.weaponModels !== 'Plain';
     this.r = new Renderer(canvas, this.settings);
     this.input = new Input(canvas);
     this.mode = 'title';
@@ -257,6 +260,7 @@ export class Game {
     this.court = null; // an audience at court in the city you walk (game/court.js CourtAudience)
     this.riot = new CapitalRiot(this); // the night Jaldabaoth came to the royal capital, while you are there (game/riot.js)
     this.auras = new Auras();
+    this.weaponFx = new WeaponFx();
     this.entities = new Entities(this);
     this.battleView = new BattleView(this);
     this.noticeView = new NoticeView(this);
@@ -321,6 +325,7 @@ export class Game {
     // (nor for a scene played around you)
     if (this.S?.coop && (this.mode === 'rally' || this.mode === 'cutscene' || this.mode === 'cinema')) this.advanceTime(dt * this.coopScale(), { realtime: true, noTick: true });
     this.auras.update(this, dt);
+    this.weaponFx.update(this, dt);
     this.r.update(dt, performance.now() / 1000, this.r.camera.position); this.r.render();
     this.noticeView.update();
     this.brawlView.update(dt);
@@ -405,7 +410,8 @@ export class Game {
   applySettings() {
     this.r.settings = this.settings; this.r.setPixelRatio(this.settings.pixelRatio); this.r.applyLook(); this.sound?.set(this.settings);
     const det = this.settings.detailed !== false;
-    if (det !== detailedPeople()) { setDetailedPeople(det); if (this.S && this.player.model) { this.entities.rebuildModels(); this.refreshPlayerModel(); } }
+    const own = this.settings.weaponModels !== 'Plain'; // Legend, Divine and World weapons' own models (render/signature.js)
+    if (det !== detailedPeople() || own !== SIG_OPTS.own) { setDetailedPeople(det); SIG_OPTS.own = own; if (this.S && this.player.model) { this.entities.rebuildModels(); this.refreshPlayerModel(); } }
   }
   toTitle() {
     this.coop?.leave(true);

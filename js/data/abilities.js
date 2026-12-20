@@ -464,6 +464,9 @@ export const STATUS_NAMES = {
   ward_fire: 'Warded: fire', ward_cold: 'Warded: cold', ward_lightning: 'Warded: lightning', ward_negative: 'Warded: negative energy', ward_holy: 'Warded: holy',
   ward_acid: 'Warded: acid', ward_slash: 'Warded: slashing', ward_pierce: 'Warded: piercing', ward_blunt: 'Warded: blunt',
   praying: 'Praying', chanting: 'Chanting', grace: 'Grace', intercede: 'Interceded for', choir: 'Choir of Heaven',
+  // a level-90 guardian's own rules (rpg/bossrules.js)
+  thread: 'Threaded', dozing: 'Dozing', high_guard: 'High Guard', sky_guard: 'Sky Guard', prey: 'Hunted', kneeling: 'Kneeling', aloft: 'Aloft',
+  grounded: 'Grounded', named: 'Being written', summit: 'On the peak', session: 'Court in session', adore: 'Kissed', chiming: 'Chiming', playdead: 'Playing dead',
   ...UQ_STATUS_NAMES,
 };
 // Festering (combat.js heal): every heal on a festering unit restores this share of it

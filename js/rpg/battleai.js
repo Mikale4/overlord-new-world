@@ -559,6 +559,10 @@ export const BattleAI = {
       if (harm >= u.hp) p -= 60;
     }
     if (stay < 0) p += Math.min(-stay, Math.max(0, u.maxHp - u.hp) + (g.type === 'spirit' ? -stay : 0)) * 0.6; // mended (or cleansed) there
+    // a level-90 guardian's own ground (rpg/bossrules.js): where its star will fall, outside the eye of its storm, beside
+    // its kegs; or the good of a seed to tread on, or its peak
+    const bh = this.bq ? this.bqAiCell(u, n.x, n.z) : 0;
+    if (bh > 0) { p -= bh * (C.hpF > 0.7 ? 1 : C.hpF > 0.4 ? 1.5 : 2.2) * (this.smart(u) ? 1 : 0.7) + 2; if (bh >= u.hp) p -= 60; } else if (bh < 0) p -= bh * 0.5;
     if (g?.type === 'smoke' && R.ranged) p += 3;
     if (R.ranged && C.foes.length) p += clamp(this.h(n.x, n.z) - Math.max(...C.foes.map((f) => this.h(f.x, f.z))), 0, 4) * (u.traits.has('highground') ? 1.6 : 0.6);
     // walking out of a foe's zone of control costs a free strike
@@ -698,6 +702,7 @@ export const BattleAI = {
         let exp = 0;
         const out = {};
         if (ab.power) exp = this.expectedDamage(u, t, ab, id, sneak, out);
+        if (ab.power && foe && this.bq) exp = this.bqAiBlow(u, t, ab, id, exp); // a level-90 guardian's own rule (rpg/bossrules.js)
         if (!foe) { s -= exp * (t === u ? 2 : 1.6) + 6 + (ab.ground && (ab.ground[0] === 'fire' || ab.ground[0] === 'brambles') ? 4 : 0); continue; } // friendly fire (and flames or thorns left under them)
         // a blow the foe drinks in (negative energy on the undead) mends it: a loss, whatever it might also do
         const fed = ab.power ? this.fedBy(u, t, ab, sneak) : 0;

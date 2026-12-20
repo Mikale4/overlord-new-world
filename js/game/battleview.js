@@ -166,7 +166,7 @@ export class BattleView {
     let model;
     if (u.kind === 'char') model = u.npcRec ? modelForNPC(u.npcRec) : modelForChar(u.ref); // (a team out with you: as themselves, sim/teamup.js)
     else if (u.kind === 'npc') model = u.npcRec ? modelForNPC(u.npcRec) : presetModel(u.model || 'bandit', { seed: u.uid, look: u.look });
-    else model = u.npcRec ? modelForNPC(u.npcRec) : u.model ? presetModel(u.model, { seed: u.uid, look: u.look }) : modelForMonster(u.mid);
+    else model = u.npcRec ? modelForNPC(u.npcRec) : u.model ? presetModel(u.model, { seed: u.lookSeed || u.uid, look: u.look }) : modelForMonster(u.mid); // (lookSeed: Snickerglass's copies look just like it)
     model.position.copy(this.wpos(u.x, u.z));
     model.rotation.y = Math.atan2(u.fx, u.fz);
     model.userData.yawT = model.rotation.y;
@@ -855,6 +855,9 @@ export class BattleView {
       case 'arrive': await this.settle(); await this.onArrive(e); break;
       case 'skip': if (m) this.float(m, (STATUS_NAMES[u?.statuses.find((s) => ['stun', 'sleep', 'charm', 'frozen', 'shutdown', 'engulfed', 'possessed'].includes(s.id))?.id] || 'Skips') + '', 'status'); await this.wait(0.35); break;
       case 'callout': if (m) this.callout(m, e.label, 'gold'); await this.wait(0.1); break;
+      // a guardian's own words, and the turns of its fight (rpg/bossrules.js)
+      case 'say': if (m) { this.callout(m, `"${e.line}"`, 'say'); this.floaters[this.floaters.length - 1].life = 2.4; } await this.wait(0.35); break;
+      case 'phase': this.sfx('alert'); this.banner(e.title, e.sub || '', 'turn'); this.syncGround(); await this.wait(0.45); break;
       case 'react': await this.onReact(e, m); break;
       case 'arc': { const from = this.models.get(e.from); if (m && from) { this.sfx('hit', { dtype: 'lightning' }, m); this.vfx.bolt(this.chest(from), this.chest(m), ELEM.lightning, 0.3); this.callout(m, 'Shock', 'react'); } await this.wait(0.1); break; }
       case 'ground': this.syncGround(); break;
@@ -1170,7 +1173,7 @@ export class BattleView {
     this.vfx.heal(m.position);
     this.vfx.glow(this.chest(m), 2.2, 0xfff0a0, 0.6);
     this.float(m, `+${e.amount}`, 'heal');
-    this.callout(m, 'Raised', 'gold');
+    this.callout(m, e.label || 'Raised', 'gold');
     this.frameShot(m.position, m.position, 1.2);
     await this.wait(0.6);
   }
@@ -1192,7 +1195,10 @@ export class BattleView {
     await this.wait(0.8);
   }
   async onSummon(e) {
-    const mm = this.addModel(e.unit);
+    // (a guardian's bells, kegs or copies are laid when the fight is set up, before the view draws everyone: they
+    // already have a model, so only the effect plays, rpg/bossrules.js)
+    const had = this.models.get(e.unit.uid), mm = had || this.addModel(e.unit);
+    if (had) { this.vfx.summon(mm.position, 0xfff0a0); return; }
     this.sfx('summon', {}, mm);
     this.vfx.summon(mm.position, e.unit.tags?.includes('undead') ? 0x9a4aff : e.unit.tags?.includes('beast') ? 0x8ad050 : 0xfff0a0);
     mm.scale.setScalar(0.01);
@@ -1234,6 +1240,8 @@ export class BattleView {
     }
     // a Dullahan's head, set down where it can see (Head Watch, rpg/racial.js)
     for (const u of this.b.units) if (u.alive && u.head) { const p = this.wpos(u.head.x, u.head.z); cells.push({ x: p.x, y: p.y, z: p.z, type: 'head', key: 'head:' + u.uid }); }
+    // a guardian's marks (rpg/bossrules.js): where a star will fall, the eye of the storm, seeds, the peak
+    for (const c of this.b.bqMarks?.() || []) { if (this.b.grid.blocked[this.b.idx(c.x, c.z)]) continue; const p = this.wpos(c.x, c.z); cells.push({ x: p.x, y: p.y, z: p.z, type: c.type, key: 'bq:' + c.type + ':' + c.x + ',' + c.z }); }
     this.vfx.setGround(cells);
   }
   float(model, text, cls, dtype) {

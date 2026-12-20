@@ -7,6 +7,7 @@ import { hash2, hash3 } from '../core/math.js';
 import { STOPS as COACH_STOPS } from '../rpg/coach.js';
 import { WORLD_CHESTS } from '../data/treasure.js';
 import { RELIC_SITES, relicSpots } from '../data/legends.js';
+import { KEEPER_SITES, keeperSpots } from '../data/bosses.js';
 import * as SAV from '../sim/savior.js';
 import { SCAR as TOB_SCAR } from '../sim/tobscar.js';
 
@@ -1315,6 +1316,9 @@ function saviorPlan(out) {
 function relicPlan(out) {
   const yAt = (x, z) => Math.floor(heightAt(x, z)) + 1, at = (q) => ({ x: q.x, y: yAt(q.x, q.z), z: q.z });
   out.meta.relic = {};
+  // the four keepers of the story's World Items (data/bosses.js): where each stands by its chest, and where its escorts come from
+  out.meta.keeper = {};
+  for (const s of KEEPER_SITES) { const sp = keeperSpots(s); out.meta.keeper[s.key] = at(sp.anchor); out.meta.keeper[s.key + 'Gate'] = at(sp.gate); }
   for (const s of RELIC_SITES) {
     const sp = relicSpots(s);
     out.meta.relic[s.kind] = at(sp.anchor);

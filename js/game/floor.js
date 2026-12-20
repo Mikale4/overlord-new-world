@@ -451,11 +451,11 @@ export class TombFloor extends Household {
     if (UNDER_SILK[k]) return this.silk(k);
     const text = k === 0
       ? 'A pedestal of black stone under a dome of crystal, a plate of gold on its front: Depiction of Nature and Society. It is empty. The story\'s reference pages say this World Item was meant to be kept here, until the master armed his Guardians with the guild\'s World Items after one of them was turned against the Tomb.'
-      : k < 4 ? 'A pedestal of black stone under a dome of crystal, made for one of the guild\'s World Items. It is empty: what stood here went out with one of the Guardians.'
+      : k < 3 ? 'A pedestal of black stone under a dome of crystal, made for one of the guild\'s World Items. It is empty: what stood here went out with one of the Guardians.'
         : 'A pedestal of black stone under a dome of crystal, made for one of the guild\'s World Items. It is empty.';
     this.v.say('A pedestal', `${text}\n\n(Which World Items the guild kept here the story's reference pages do not list in full: the empty ones went out with the Guardians; what lies under the silk on the others is named where the story names it, and this game's where it does not.)`);
   }
-  // One of the six under the black silk: lift it and see what it is; lay a hand on it and the Avatara come down.
+  // One of the seven under the black silk: lift it and see what it is; lay a hand on it and the Avatara come down.
   silk(k) {
     const g = this.g, S = this.S, N = NZ.naz(S), it = ITEMS[UNDER_SILK[k]], seen = (N.silkSeen ||= {});
     if (N.silkTaken?.[k]) return this.v.say('A pedestal', 'A pedestal of black stone under a dome of crystal, and nothing under the dome but a fold of black silk. You took what lay in it.');
@@ -466,7 +466,8 @@ export class TombFloor extends Household {
     const named = /^Unnamed/.test(it.name) ? `${it.name.replace(/^Unnamed World Item \((.*)\)$/, (m, l) => l[0].toUpperCase() + l.slice(1))}. Nothing in the Tomb's books gives it a name.` : `${it.name}.`;
     this.v.say('A pedestal', `A pedestal of black stone under a dome of crystal. ${seen[k] ? `You lift the black silk, a little, and look. ${named}\n\n${it.desc}` : 'Inside it, something lies wrapped in black silk.'} When you lean closer, the nearest Avatara turns its head.\n\n(It is one of the guild's World Items, and it is not yours. Lay a hand on it and the Avatara come down for you: ${AVATARA_GUARD} of them, golems in the likeness of the Supreme Beings who left. Win, and it is yours, and the Tomb is your enemy from then on.)`, opts);
   }
-  avatara() { return Array.from({ length: AVATARA_GUARD }, (_, i) => unitFromMonster('avatara', 'enemy', { uid: 'avatara' + i })); }
+  // at level 90, like every World Item's keeper (the owner's rule; data/bosses.js)
+  avatara() { return Array.from({ length: AVATARA_GUARD }, (_, i) => unitFromMonster('avatara', 'enemy', { uid: 'avatara' + i, lvl: 90 })); }
   silkFight(k) {
     const g = this.g, q = PEDESTALS[k];
     g.startBattle({ enemies: this.avatara(), allies: [], center: { x: 177, z: q.z }, title: 'The Avatara, in the Mausoleum', canFlee: false, from: { x: q.x < 177 ? 171 : 183, z: q.z }, meta: { deep: true, nazarick: true, lethal: false }, onEnd: (res) => {

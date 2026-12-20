@@ -117,6 +117,8 @@ import { CinemaPlayer } from '../cine/player.js';
 import { Stage, installDevAPI } from '../cine/stage.js';
 import '../cine/scenes/demo.js';
 import '../cine/scenes/shalltear.js';
+import { guardianTalk } from './guardtalk.js';
+import { KEEPER_SITES } from '../data/bosses.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
 // what Nfirea Bareare pays the Swords of Darkness for his herb trip (this game's figure; the story gives none here)
@@ -2437,7 +2439,7 @@ export class Game {
   // surprise: the player reached them before they noticed (walked into them, or chose Attack, while they wandered)
   // The fight is heard: kin nearby come to it (on the field already, or arriving at its edge some turns in) and
   // everyone else in earshot keeps clear of it (entities.whoHears).
-  engagePack(pack, { surprise = false } = {}) {
+  engagePack(pack, { surprise = false, bossMods = null } = {}) {
     if (this.mode !== 'explore' || this.ui.modalOpen()) return;
     if (pack.noReach > performance.now()) return; // out of reach a moment ago (startBattle): not tried again at once
     if (pack.mirror) { this.coop?.mon?.claim(pack, { surprise }); return; } // another player's (game/coopmon.js): their game hands it over first
@@ -2445,7 +2447,8 @@ export class Game {
     const heard = this.entities.whoHears(pack), packs = [pack, ...heard.join.map((j) => j.pack)];
     const boss = pack.members.some(([m]) => MONSTERS[m].tags.includes('boss'));
     const lead = pack.ents[0]?.body.pos;
-    const enemies = this.packUnits(pack);
+    // a guardian who lost its game and fights alone (game/guardtalk.js): the rest of its group stands aside
+    const enemies = this.packUnits(pack).filter((u) => !bossMods?.noGuards || u.boss);
     const coming = heard.join.flatMap((j) => this.packUnits(j.pack, { joins: true }));
     const P = this.player.body.pos;
     for (const q of heard.flee) this.entities.scare(q, P);
@@ -2471,7 +2474,7 @@ export class Game {
       onUnreachable: () => { for (const p of packs) p.inFight = false; pack.noReach = performance.now() + 8000; },
       enemies, coming, neutrals, allies: [...this.wagonAllies(), ...friends], from: lead ? { x: lead.x, z: lead.z } : null, meta: raid ? { raid: true, siege: !!siege } : riot ? { riot: true, lethal: false } : huntGroups ? { huntGroups } : undefined,
       title: (siege ? 'The siege of your land' : raid ? 'Raiders on the road in' : L ? L.name : `${pack.members[0][2] || MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
-      surprise: surprise ? 'ally' : null,
+      surprise: surprise ? 'ally' : null, bossMods,
       canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke') || !!pack.story,
       onEnd: (res, b) => {
         for (const p of packs) p.inFight = false;
@@ -2509,6 +2512,7 @@ export class Game {
     if (lid === 'goblincamp') this.factionRep('carne', 5);
     if (lid.startsWith('savior_')) this.saviorCleared(lid);
     // a World weapon's guardian beaten (data/legends.js): its reliquary's seal breaks
+    if (lid.startsWith('keeper_')) { const K = KEEPER_SITES.find((s) => 'keeper_' + s.key === lid); this.journal(`${MONSTERS[K.boss].name} is beaten. The chest it kept at ${K.name} will open now.`, true); } // a World Item's keeper (data/bosses.js)
     if (Q.LOCATIONS[lid].relic) { this.setFlag('relic.' + lid.slice(6), 1); this.journal(`The seal on the reliquary at ${Q.LOCATIONS[lid].name} breaks: ${ITEMS[Q.LOCATIONS[lid].relic]?.name || 'the World weapon'} lies there for the taking.`, true); }
     if (lid === 'cemetery') { this.setFlag('zurrernorn.gone', 1); this.rumor('zurrernorn_broken', 'somebody went down into the old mausoleum in the cemetery and killed the cult hiding there. Zurrernorn, the guards say. Dead-raisers.', 'erantel'); this.factionRep('erantel', 8); }
   }
@@ -2696,7 +2700,7 @@ export class Game {
     if (o.from) dir = { x: o.from.x - pos.x, z: o.from.z - pos.z };
     const indoors = this.interior();
     const rain = !indoors && !this.world.isSolid(Math.floor(pos.x), Math.floor(pos.y) + 3, Math.floor(pos.z)) && (this.weather?.rain || 0) > 0.15 && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
-    const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, fleeBonus: o.fleeBonus, title: o.title || 'Battle', ctx: { sun, rain, ...this.battleLand(indoors) }, placement: { anchor, dir }, surprise: o.surprise || null, coming, war: o.war });
+    const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, fleeBonus: o.fleeBonus, title: o.title || 'Battle', ctx: { sun, rain, ...this.battleLand(indoors) }, placement: { anchor, dir }, surprise: o.surprise || null, coming, war: o.war, bossMods: o.bossMods });
     // none of them on ground your side can get to (across deep water, beyond a wall or a drop): there is no fight to
     // be had from here (a battle with nobody in it would never end)
     if (!o.war && !battle.units.some((u) => u.side === 'enemy') && !coming.length) { this.ui?.toast?.('You cannot get at them from where you stand.'); return null; }
@@ -3646,7 +3650,12 @@ export class Game {
     if (t.coopPouch) { this.coop.death.take(t.coopPouch); return; }
     if (t.lairEmpty) { this.scenes.lairClaim(t.lairEmpty, this.lairEmpty(t.lairEmpty)); return; }
     if (t.wagon) { const cv = this.convoy; if (t.wagon === 'down') cv.alight(); else if (t.wagon === 'up') cv.board(); else cv.decide(); return; }
-    if (t.pack) { this.engagePack(t.pack, { surprise: this.entities.unaware(t.pack) }); return; }
+    if (t.pack) {
+      const unaware = this.entities.unaware(t.pack);
+      if (!t.pack.mirror && guardianTalk(this, t.pack, { unaware })) return; // a level-90 guardian talks first, and may want to play (game/guardtalk.js)
+      this.engagePack(t.pack, { surprise: unaware });
+      return;
+    }
     if (t.coach) { this.ui.openCoach({ stop: t.coach }); return; }
     if (t.tomb) { this.tomb?.use(t.tomb); return; }
     if (t.court) { this.court?.use(t.court); return; }

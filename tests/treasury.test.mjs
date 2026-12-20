@@ -86,10 +86,10 @@ const outside = (g) => assert.ok(!g.city?.tomb, 'out of the Tomb');
 
 test('the Treasury\'s World Items, their powers, the Avatara and Victim are real things the game can use', () => {
   const ids = Object.values(FL.UNDER_SILK);
-  assert.equal(ids.length, 6);
+  assert.equal(ids.length, 7);
   for (const id of ids) {
     const it = ITEMS[id];
-    assert.ok(it?.worldItem && it.rarity === 'world' && it.slot, `${id} is a World Item you can wear or wield`);
+    assert.ok(it?.worldItem && it.rarity === 'world' && (it.slot || it.use), `${id} is a World Item you can wear, wield or use`);
     for (const a of it.grants || []) assert.ok(ABILITIES[a], `${id} grants ${a}`);
   }
   assert.ok(ITEMS.hygieia_chalice.grants.includes('hygieia_draught') && ITEMS.billion_blades.grants.includes('billion_blades_storm'));
@@ -131,7 +131,7 @@ test('Victim\'s death binds every enemy near it where they stand, and nobody fur
 
 test('under the silk: lift it to see the World Item\'s name; take it, and the Avatara come down; win, and it is yours and the Tomb your enemy', () => {
   const g = inMausoleum(), S = g.S, N = NZ.naz(S);
-  // the first four pedestals stand empty
+  // the first three pedestals stand empty
   g.tomb.use(g.tomb.find('ped2'));
   assert.match(g.shown.text, /It is empty/);
   pick(g, /Continue/);

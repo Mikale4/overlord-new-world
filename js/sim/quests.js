@@ -4,6 +4,7 @@ import { RANKS, rankIndex } from './society.js';
 import { ITEMS } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
 import { RELIC_LOCATIONS } from '../data/legends.js';
+import { KEEPER_LOCATIONS } from '../data/bosses.js';
 import { CONTRACT_TEMPLATES, SEALED, sealedOpen, tierIndex, finished, progressText as contractText } from './contracts.js';
 
 export const DAY = 86400;
@@ -29,7 +30,7 @@ export const LOCATIONS = {
 };
 // The reliquaries of this game's own World weapons (data/legends.js RELIC_SITES): a level-90 guardian and its
 // level-90 escorts at each, holding their ground until challenged, gone for good once beaten.
-Object.assign(LOCATIONS, RELIC_LOCATIONS);
+Object.assign(LOCATIONS, RELIC_LOCATIONS, KEEPER_LOCATIONS);
 
 export const BOARD_TEMPLATES = [
   { k: 'goblin_bounty', rank: 'copper', w: 4, make: (r) => { const n = r.int(4, 9); return { kind: 'bring', title: `Goblin bounty (${n} ears)`, desc: `Goblins have been raiding the edge of the Great Forest. The guild pays a bounty for each goblin ear brought in.`, target: { item: 'goblin_ear', n }, reward: { coin: 20 * n + 40, pts: 4 + Math.floor(n / 2) } }; } },

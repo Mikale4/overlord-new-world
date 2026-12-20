@@ -10,6 +10,7 @@ import { charTraits, monsterTraits, charAI, traitN, stackChance, HAND_TRAITS, en
 import { BattleAI } from './battleai.js';
 import { Worship } from './worship.js';
 import { Racial, wildBeastFor } from './racial.js';
+import { BossRules } from './bossrules.js';
 import { talentOf, practiceBonus, fallenHost } from '../data/unique.js';
 import { BREAKS } from '../data/spiritualist.js';
 import { SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
@@ -159,6 +160,7 @@ export class Battle {
     this.opening();
     if (this.coming.length) this.emit({ type: 'text', text: `The noise carries. More are on their way: ${countNames(this.coming)}.` });
     this.begun = true;
+    this.bqSetup(o); // a level-90 guardian's own rules, and what the game before the fight left (rpg/bossrules.js)
   }
   // Effects of the starting positions: rain and water soak, ambushers begin hidden, and a side that struck
   // before the other knew it was there gets a full round before anyone on the other side moves. Those it caught
@@ -279,7 +281,9 @@ export class Battle {
   // the one standing at (x,z): a beast, not the rider on its back (Mount, rpg/racial.js)
   unitAt(x, z) { return this.units.find((u) => u.alive && u.x === x && u.z === z && !u.mount) || this.units.find((u) => u.alive && u.x === x && u.z === z) || null; }
   alive(side) { return this.units.filter((u) => u.alive && (!side || u.side === side)); }
-  foesOf(u) { return this.units.filter((v) => v.alive && !v.stowed && this.hostile(u, v)); } // not one swallowed or inside another (rpg/racial.js)
+  // not one swallowed or inside another (rpg/racial.js), nor a guardian's bell, keg or crown-prop (rpg/bossrules.js)
+  // unless it is one worth going for (a beacon, a scarecrow, a bell that has just chimed, a decoy that looks like the boss)
+  foesOf(u) { return this.units.filter((v) => v.alive && !v.stowed && this.hostile(u, v) && (!v.prop || v.aiTarget)); }
   isBad(id) { return BAD.has(id); }
   hostile(a, b) {
     // charmed (Charm Person, Enthrall, a succubus's gaze...): until the charm runs out or a blow wakes it, it turns on
@@ -362,7 +366,7 @@ export class Battle {
   next() {
     if (this.state !== 'active') return null;
     for (let guard = 0; guard < 2000; guard++) {
-      const ready = this.alive().filter((u) => u.ct >= 100).sort((a, b) => b.ct - a.ct);
+      const ready = this.alive().filter((u) => u.ct >= 100 && !u.prop).sort((a, b) => b.ct - a.ct); // a prop never takes a turn
       if (ready.length) {
         const u = ready[0];
         u.ct -= 100;
@@ -410,7 +414,7 @@ export class Battle {
     }
   }
   preview(n = 8) {
-    const sim = this.alive().map((u) => ({ u, ct: u.ct }));
+    const sim = this.alive().filter((u) => !u.prop).map((u) => ({ u, ct: u.ct }));
     const out = [];
     if (this.cur && this.cur.alive) out.push(this.cur);
     for (let g = 0; g < 500 && out.length < n; g++) {
@@ -576,6 +580,7 @@ export class Battle {
     this.choirTick(u);
     if (u.worship) this.worshipTick(u);
     if (!u.alive || this.state !== 'active') return;
+    if (this.bq) { this.bqStartTurn(u); if (!u.alive || this.state !== 'active') return; } // a guardian's rules (rpg/bossrules.js)
     // cooldowns
     for (const k in u.cds) if (u.cds[k] > 0) u.cds[k]--;
     // summoned creatures expire
@@ -591,6 +596,7 @@ export class Battle {
     u.statuses = u.statuses.filter((s) => !STANCES.has(s.id) || --s.turns > 0);
   }
   endTurn(u, forced = false) {
+    if (this.bq) this.bqEndTurn(u, forced);
     // an action Opportunist gave back and left unused is still a turn in which you acted: no guard, no early turn
     const acted = u.acted || u.oppActs > 0;
     if (!forced && !acted && !u.moved) u.statuses.push({ id: 'defend', turns: 1 });
@@ -744,6 +750,8 @@ export class Battle {
   // Knock t back n cells away from src. Walls and bodies stop it hard; ledges drop it.
   push(src, t, n) {
     if (!t.alive) return;
+    if (this.bq && this.bqPush(src, t)) return; // the Heaven-Shaker's peak (rpg/bossrules.js)
+    if (t.prop) { this.emit({ type: 'text', text: `${t.name} does not move.` }); return; }
     if (t.boss) { this.emit({ type: 'text', text: `${t.name} does not budge.` }); return; }
     if (this.uqHas(t, 'dwarf')) { this.emit({ type: 'text', text: `${t.name} does not move an inch. (Mountain's Root)` }); return; }
     if (t.mount) this.dismount(t); // knocked off the beast's back
@@ -1480,6 +1488,7 @@ export class Battle {
     if (this.wingCut === t) amount *= 0.75; // Sheltering Wings: the wings take a quarter
     if (this.has(t, 'ward_' + dtype)) amount *= 0.5; // a ward against this kind of harm (Flame Resistance, Anti-Evil Protection...)
     if (dtype !== 'true') amount *= this.worshipGuard(t); // kneeling in prayer, beside one who kneels, on sanctuary (rpg/worship.js)
+    if (this.bq && !o.bq) { amount = this.bqDamage(t, amount, dtype, src, o); if (amount <= 0) { this.bqFlush(); return 0; } } // a guardian's rules (rpg/bossrules.js)
     amount = Math.round(amount);
     if (amount <= 0) { this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is unaffected.` }); return 0; }
     const sh = this.stat(t, 'shield');
@@ -1488,7 +1497,7 @@ export class Battle {
       sh.value -= ab; amount -= ab;
       this.emit({ type: 'absorb', uid: t.uid, amount: ab });
       if (sh.value <= 0) t.statuses = t.statuses.filter((s) => s !== sh);
-      if (amount <= 0) return 0;
+      if (amount <= 0) { if (this.bq) this.bqFlush(); return 0; }
     }
     if (this.uqShed(t, amount, o)) return 0; // a lizardman's Shed Tail
     t.hp -= amount;
@@ -1496,10 +1505,16 @@ export class Battle {
     // Intercession (a Spiritualist's prayer): held back from death at 1 HP while it lasts
     const held = t.hp <= 0 && !o.execute && this.has(t, 'intercede');
     if (held) t.hp = 1;
-    this.emit({ type: 'damage', uid: t.uid, amount, crit: !!o.crit, dtype, src: src?.uid, flank: o.flank || 0, sneak: !!o.sneak, env: !!o.env, kill: t.hp <= 0 && !(t.undying > 0),
-      text: `${t.name} takes ${amount}${o.crit ? ' (critical)' : ''} ${dtype === 'true' ? '' : dtype + ' '}damage.` });
+    const dmgEv = { type: 'damage', uid: t.uid, amount, crit: !!o.crit, dtype, src: src?.uid, flank: o.flank || 0, sneak: !!o.sneak, env: !!o.env, kill: t.hp <= 0 && !(t.undying > 0),
+      text: `${t.name} takes ${amount}${o.crit ? ' (critical)' : ''} ${dtype === 'true' ? '' : dtype + ' '}damage.` };
+    this.emit(dmgEv);
     if (held) this.emit({ type: 'callout', uid: t.uid, label: 'Interceded', text: `Something holds ${t.name} back from death. (Intercession)` });
     this.uqHurt(t); // Blood Pool, Molt
+    if (this.bq) {
+      // a guardian's rules: one kept standing at 0 HP (the Cinder Crown, the Coil's tail, Snickerglass playing dead)
+      if (t.hp <= 0 && !o.execute && this.bqSave(t, src, o)) { dmgEv.kill = false; this.bqFlush(); return amount; }
+      this.bqHurt(t); this.bqFlush();
+    }
     const ruin = this.uqRuinOf(t, src, amount, o); // Wings of Ruin: paid back once the blow is done (rpg/racial.js)
     if (t.hp <= 0) {
       if (t.undying > 0) { t.undying--; t.hp = 1; this.emit({ type: 'text', uid: t.uid, text: `${t.name} refuses to fall! (Undying${t.undying ? `: ${t.undying} more this battle` : ''})` }); return amount; }
@@ -1617,6 +1632,7 @@ export class Battle {
     if (this.war && t.side !== 'neutral' && first) this.warLoss(t);
     if (!t.summoner && !t.dissolved) this.corpses.push({ x: t.x, z: t.z, name: t.name, mid: t.mid, lvl: t.lvl, side: t.side, uid: t.uid });
     this.uqKill(t, src); // Warpath, Soul Harvest, Brain Feast, Reassemble
+    if (this.bq) this.bqKill(t, src); // a guardian's rules (rpg/bossrules.js)
     if (src && src.kind === 'char') {
       const d = src.deeds;
       d.kills = (d.kills || 0) + 1;
@@ -2028,7 +2044,7 @@ export class Battle {
   checkEnd() {
     if (this.state !== 'active') return;
     if (this.war) return this.warEnd();
-    const foes = this.alive('enemy');
+    const foes = this.alive('enemy').filter((u) => !u.prop); // a guardian's bells and kegs are not foes still standing
     const friends = this.units.filter((u) => u.alive && u.side === 'ally' && !u.summoner);
     if (!foes.length && this.coming.length) { this.arrive(true); if (this.alive('enemy').length) return; }
     if (!foes.length) { this.state = 'victory'; this.emit({ type: 'end', text: 'Victory!' }); }
@@ -2063,7 +2079,7 @@ export class Battle {
   }
 }
 
-Object.assign(Battle.prototype, BattleAI, Worship, Racial);
+Object.assign(Battle.prototype, BattleAI, Worship, Racial, BossRules, { mkMonster: unitFromMonster, mkChar: unitFromChar });
 
 // Build a battle grid from the voxel world around (cx, cz) at height near ny.
 export function gridFromWorld(world, cx, cz, ny, w = 13, h = 11, isBlockSolid) {

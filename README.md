@@ -5343,6 +5343,73 @@ World weapon behind a strong level-90 boss). All 96 are this game's own: names, 
   - Leash of Dominion (whip): a chance to Charm a foe into fighting for you.
 
   The skill's own text in the game gives its full numbers.
+
+**The guardians: no two alike** (the owner's ask: "a plethora of very different and interesting bosses with
+interesting gameplay… Not every boss should have the same personality… Maybe even mini games. Some type of mischief
+boss that likes to play pranks on you"). All 28 level-90 guardians (the 24 World weapon guardians and the 4 World
+Item keepers below) are this game's own. Code: `js/data/bosses.js` (who they are and what they say),
+`js/game/guardtalk.js` (the talk and the games), `js/rpg/bossrules.js` (each one's rule in the fight).
+
+- **They talk first.** Walk up to a guardian's group and it speaks to you in its own voice. You can ask it something,
+  play its game (once a day), fight, or leave. If it has not noticed you, you can strike first. Three will not play
+  anything: the Star-Lancer will not come down to you, the Aeon-Keeper is counting the storm, and the Powder-Ghost
+  holds its ditch.
+- **The games are real.** Some test your stats (Str, Dex, Wis, Cha, Stealth, Persuasion, Herbalism; a Bard sings
+  better). Some test your memory or your eye: ring back four bells in order, follow a star under three swapped
+  cups, mirror a dance, answer riddles. Some are choices with a price: pay a tithe, take a punch, plead before a
+  court, tend a wounded wolf. Winning or losing changes the fight (its defence, your first round, how many guards
+  come, how strong its tricks are).
+- **In the fight**, a banner names it, it says its first words, and a line under the log explains its rule. It speaks
+  again at half health, near death and as it falls. Each has a rule of its own:
+  - The Thread-Cutter ties a thread to one of you: what hurts it pulls on them, unless they strike it themselves.
+  - The Noon Sentinel's day turns with its turns: a blinding flare at noon, a doze at night.
+  - The Sky-Cleaver switches guard every turn: High Guard parries blades and cuts back; Sky Guard cuts shots and spells
+    out of the air.
+  - The Sundered King cannot fall while the Cinder Crown burns over him. Break it and he kneels. Promise him first
+    and keep it, and he leaves you 20,000 and four gemstones.
+  - The Moon-Hunter hunts the most hurt of you from the long grass; its prey can bite back.
+  - The Horned Exarch's horn calls his warband; every warrior lost makes him angrier; a last stand when he is hurt.
+  - The Red Harvester reaps whoever falls below a third of their health; its scarecrows feed it.
+  - The Bell-Warden chimes one of three bells: strike that bell and it reels; strike a wrong one and it peals at you.
+  - The Root-Giant never moves, but its roots spread, heal it and drag you in. Fire runs down the roots into it.
+  - The Star-Lancer climbs out of reach, marks where it will fall, and falls there.
+  - The Horizon Watch's beacons call knights of the fog until they are put out.
+  - The Hundred Winds turns the wind every turn and pushes everyone a step; shots with the wind hit harder.
+  - The Last Star-Watcher marks the ground under one of you and looses there next turn: step off the mark.
+  - The Aeon-Keeper's storm rises every turn and strikes everyone outside its moving eye, then overflows.
+  - The Last Scribe writes one of your names beside the Word of Ending: hurt, stun or silence it before it finishes.
+  - The Hundred-Handed is blind: whoever kept still is hidden from it; five blows and it strikes all around it.
+  - The Heaven-Shaker holds its peak and shrugs off blows there; knock it off, or stand on the peak yourself.
+  - The Unreturning duels only the one you chose; anyone else's blow breaks the duel and its retainers rise. Keep
+    the duel and it leaves the duelist 15,000 and four gemstones.
+  - The Powder-Ghost's kegs blow at a touch (it too); it looses a volley every third turn, then has to reload.
+  - The Last Magistrate sits in session every third turn (strike it then and pay half back) and finds someone guilty.
+  - **Snickerglass, the mischief one,** splits into copies that look just like it and shuffles them; a copy pops
+    with a prank on whoever struck it. Every turn it pulls another: swaps two of you, picks your pockets (a battle
+    item), throws a stink-cloud, sticks a KICK ME sign on your back, tickles someone out of a turn. Once, it plays
+    dead, then springs up shouting "TA-DA!" What it stole spills out when it really falls.
+  - The Moonless blows a kiss a turn: three and she has you; strike her to spurn one.
+  - The Beastwarden's beasts take half of every blow beside it; it whistles more out of the forest.
+  - The Last Cantor's music builds to a Grand Chorus at five; every choir voice silenced drops it two.
+  - The Marionette Abbess strings one of you a turn; her mannequins take her blows.
+  - The Coil Without End grows back from its tail twice; cut the tail down first.
+  - The Heartwood Warden sows seeds that sprout into Thornlings unless you stand on them.
+  - The Echo-Sage sends out reflections of the strongest of you; each of you hits your own reflection harder.
+- **Auto knows the rules.** On Auto your side steps out of marked ground and into the eye of the storm, answers the
+  chimed bell and leaves the others, goes for the crown, the tail, the scarecrows and the beacons first, does not
+  strike into a parry or at a guardian overhead or playing dead, and keeps out of a duel it was not chosen for.
+
+**World Items behind level-90 guardians** (the owner's ask: "all world equipment, period, should be hidden behind
+bosses… They all should be like level 90"):
+
+- Four World Items each lie in a chest whose seal breaks only when its keeper dies: Downfall of Castle and Country
+  (the Marionette Abbess), Ouroboros (the Coil Without End), the Seeds of the World Tree (the Heartwood Warden) and
+  the Two Worlds Mandala (the Echo-Sage). The keepers stand by their chests with level-90 guards and escorts.
+- The Caloric Stone is no longer a Treasury gift: it lies under the black silk in the Mausoleum with the other World
+  Items there, and the Avatara who come down for them are level 90.
+- The World Savior chain is level 90 (see World Savior). Longinus is carried by the level-90 horror of the Katze
+  Plains.
+- Ginnungagap (Albedo) and Avarice and Generosity (Ainz) stay with their holders, as in the story.
 Suppression also changes pre-fight estimates and reduces how far ordinary wild
 packs detect you in solo play. Mana Detection and Unclouded Sight last one hour.
 Casting tier 6 or higher in combat drops suppression. Real combat stats are unchanged.

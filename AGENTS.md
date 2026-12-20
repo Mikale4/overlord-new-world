@@ -126,6 +126,36 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The guardians, each its own; World Items behind level-90 keepers** (the owner's asks, verbatim: "Mix up these
+  bosses too. Don't have the same boring bosses for every role… Not every boss should have the same personality…
+  Maybe even mini games. Some type of mischief boss that likes to play pranks on you"; and "all world equipment,
+  period, should be hidden behind bosses… They all should be like level 90"). All this game's own.
+  - js/data/bosses.js: `BOSSES[mid]` for the 24 World weapon guardians (data/legends.js) and 4 new World Item keepers:
+    `{title, voice, greet, ask: [[q, a]], game (GAMES key or null: star_lancer, aeon_keeper, powder_ghost will not
+    play), rule (BOSS_RULES key), tell, lines: {start, half, low, death}}`. `BOSS_MONSTERS` (the keepers, the rules'
+    creatures and props: relic_bell, powder_keg, signal_beacon, scarecrow are `prop: true`) merged into MONSTERS.
+    `KEEPER_SITES` / `KEEPER_LOCATIONS` (keeper_downfall/ouroboros/seeds/mandala, merged into quests.js LOCATIONS);
+    the four World Item chests in treasure.js now have `seal: {slain: keeper}`.
+  - js/game/guardtalk.js `guardianTalk(g, pack, {unaware})` (game.js interact, before engagePack): ask, play the game
+    once a day (`S.bossTalk[mid] = {day, mods, note}`), Fight (`engagePack(pack, {surprise, bossMods})`), Leave.
+    `GAMES` (exported for tests): what each leaves in mods.
+  - js/rpg/bossrules.js `BossRules` mixin (combat.js mixes it in with mkMonster/mkChar, no import loop): bqSetup
+    (constructor), bqStartTurn/bqEndTurn, bqDamage (before shields; 0 swallows a blow), bqSave (before undying),
+    bqHurt/bqKill/bqPush, bqMarks (battleview syncGround: bmark, wmark(s), seed, peak). `battle.bq` and `u.bqd` are
+    plain data (co-op packs them as JSON); bosses are found by `u.rule`, spawns get uid `${mid}_q${seq}`, only
+    this.rng. Props never take turns, are not foes still standing (checkEnd), and are not Auto targets unless
+    `aiTarget`. Auto: `bqAiBlow` (battleai actionValue) and `bqAiCell` (posValue) per rule.
+  - The Sundered King's own Undying is switched off by his rule (the crown is what keeps him up). A bell peals once
+    per blow (`t.bqPeal === this.turn`), and the bells are placed at least 4 cells from your side. The Root-Giant's
+    thicket is capped at 18 cells within 4, and its roots drag the nearest foe out of reach 2 steps in.
+  - battleview onSummon reuses a model that already exists: props laid in bqSetup are in battle.units when the view
+    draws everyone, and their opening 'summon' event used to add a second model (two name tags; the first was
+    never removed, so bells stayed on the field into the next fight).
+  - Treasury: caloric_stone moved from TREASURY_GIFTS to `UNDER_SILK[3]`; the Avatara fight at level 90
+    (floor.js avatara()). Ginnungagap and Avarice and Generosity stay with Albedo and Ainz (canon holders).
+  - tests/bosses.test.mjs (23): every guardian's fight played on Auto with each of its game's outcomes, and the key
+    rules by hand (copies and fake death, bells, crown, coil, kegs, duel, peak, reflections, the Word, the drag,
+    Auto's reading of the rules), the talks and games for all 28.
 - **Legends and World weapons** (the owner's ask, verbatim: "there should be 3 legendary weapons for every type of
   weapon, and there should be 1 world weapon of every type of weapon"; "all world equipment, period, should be
   hidden behind bosses… They all should be like level 90"). js/data/legends.js (no imports) holds `SPECS` (96:

@@ -66,7 +66,9 @@ test('the story\'s items are here, marked canon, with their class and holder, an
   }
   for (const id of ['world_savior', 'ouroboros', 'seeds_world_tree', 'two_worlds_mandala', 'caloric_stone']) assert.equal(ITEMS[id].worldItem, true, id);
   for (const id of ['world_savior', 'ouroboros', 'seeds_world_tree', 'two_worlds_mandala']) assert.ok(TRE.WORLD_CHESTS.some((c) => c.always.includes(id) && c.seal && c.lock === 3), `${id} is in a sealed chest`);
-  for (const id of ['mirror_remote_viewing', 'caloric_stone']) assert.ok(TRE.TREASURY_GIFTS.includes(id), id);
+  assert.ok(TRE.TREASURY_GIFTS.includes('mirror_remote_viewing'));
+  // the Caloric Stone is a World Item: no gift, it lies under the black silk behind level-90 Avatara
+  assert.ok(!TRE.TREASURY_GIFTS.includes('caloric_stone') && Object.values(TRE.UNDER_SILK).includes('caloric_stone'));
   for (const id of ['horn_goblin', 'infinite_backpack', 'exchange_box', 'hourglass_cash']) assert.ok(NZ.STOCK.some((s) => s.id === id), id);
   assert.match(ITEMS.potion_red.desc, /Blood of God/);
   assert.notEqual(ITEMS.horn_goblin.type, 'quest', 'the horn is something you can use now');

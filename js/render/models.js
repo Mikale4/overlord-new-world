@@ -586,6 +586,60 @@ export function horror(scale = 6) {
   return root;
 }
 
+// The things on a guardian's field (rpg/bossrules.js): its bells, powder kegs, signal beacons, red scarecrows and the
+// Sundered King's burning crown. All this game's own.
+const FIELD_PROPS = {
+  prop_bell: (g) => {
+    const wood = 0x4a3420, bronze = 0xb08a3a, dark = 0x7a5a24;
+    g.box(-8, 0, -1, -7, 25, 1, wood).box(7, 0, -1, 8, 25, 1, wood).box(-8, 24, -1, 8, 26, 1, wood).box(-9, 0, -3, -6, 1, 3, wood).box(6, 0, -3, 9, 1, 3, wood);
+    for (let y = 8; y <= 22; y++) { const r = y > 19 ? 2 : Math.round(2 + (19 - y) * 0.36); for (let x = -r; x <= r; x++) for (let z = -r; z <= r; z++) if (x * x + z * z <= r * r + 1 && (y >= 21 || x * x + z * z >= (r - 1) * (r - 1))) g.set(x, y, z, y === 8 || y === 9 ? dark : bronze); }
+    g.box(0, 23, 0, 0, 23, 0, dark).box(0, 7, 0, 0, 10, 0, 0x5a4a3a);
+    return { h: 27, shadow: 0.7 };
+  },
+  prop_keg: (g) => {
+    const wood = 0x6a4a2a, hoop = 0x3a3a3e;
+    for (let y = 0; y <= 12; y++) { const r = y === 0 || y === 12 ? 4 : y < 3 || y > 9 ? 5 : 6; for (let x = -r; x <= r; x++) for (let z = -r; z <= r; z++) if (x * x + z * z <= r * r) g.set(x, y, z, y === 2 || y === 10 ? hoop : (x + z) % 3 ? wood : 0x5a3a20); }
+    g.box(-1, 13, -1, 1, 13, 1, 0x2a2a2a).box(0, 14, 0, 0, 15, 0, 0xd8c8a0).box(-2, 5, 6, 2, 7, 6, 0xd8d0b8); // a fuse, and a pale label
+    return { h: 16, shadow: 0.5 };
+  },
+  prop_beacon: (g) => {
+    const iron = 0x2e2c2a, coal = 0x3a1a10;
+    for (const [x, z] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) g.box(x, 0, z, x, 14, z, iron);
+    g.box(-5, 14, -5, 5, 15, 5, iron).box(-6, 16, -6, 6, 19, 6, iron).box(-5, 17, -5, 5, 19, 5, null).box(-5, 16, -5, 5, 16, 5, coal);
+    for (let i = 0; i < 40; i++) { const x = ((i * 7) % 11) - 5, z = ((i * 5) % 11) - 5, y = 17 + ((i * 3) % 5); if (x * x + z * z < 26 - (y - 17) * 4) g.set(x, y, z, [0xff6a1a, 0xffb040, 0xffd070, 0xff3a10][i % 4]); }
+    return { h: 24, shadow: 0.6 };
+  },
+  prop_scarecrow: (g) => {
+    const wood = 0x5a4026, straw = 0xc8a84a, red = 0x8a1a1a, dark = 0x5a0e0e;
+    g.box(0, 0, 0, 1, 26, 1, wood).box(-10, 20, 0, 11, 21, 1, wood);
+    g.box(-3, 12, -2, 4, 21, 3, red).box(-9, 19, -1, -4, 22, 2, red).box(5, 19, -1, 10, 22, 2, red).box(-3, 12, -2, 4, 12, 3, dark);
+    g.box(-11, 18, 0, -10, 20, 1, straw).box(11, 18, 0, 12, 20, 1, straw).box(-2, 9, -1, 3, 11, 2, straw);
+    g.box(-2, 22, -2, 3, 27, 3, 0xd8c890).box(-3, 28, -3, 4, 28, 4, 0x3a2a1a).box(-1, 29, -1, 2, 31, 2, 0x3a2a1a);
+    g.box(-1, 25, 4, -1, 25, 4, 0x1a1a1a).box(2, 25, 4, 2, 25, 4, 0x1a1a1a).box(-1, 23, 4, 2, 23, 4, dark);
+    return { h: 32, shadow: 0.55 };
+  },
+  prop_crown: (g) => {
+    const iron = 0x1e1c22, ember = 0xff6a1a;
+    for (let a = 0; a < 32; a++) { const t = (a / 32) * Math.PI * 2, x = Math.round(Math.cos(t) * 6), z = Math.round(Math.sin(t) * 6); g.box(x, 0, z, x, 2, z, iron); if (a % 4 === 0) g.box(x, 3, z, x, a % 8 ? 5 : 7, z, a % 8 ? iron : 0x3a3440); }
+    g.box(5, 0, 0, 6, 6, 0, null).box(5, 1, 1, 6, 3, 1, ember); // the crack
+    for (let i = 0; i < 18; i++) { const x = ((i * 5) % 9) - 4, z = ((i * 7) % 9) - 4; g.set(x, 1 + (i % 4), z, [ember, 0xffb040, 0xffd070][i % 3]); }
+    return { h: 10, shadow: 0.35, hover: 1.2, spin: true };
+  },
+};
+function fieldProp(name) {
+  const g = new Grid(), d = FIELD_PROPS[name](g);
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const root = new THREE.Group(), body = new THREE.Group();
+  body.add(new THREE.Mesh(g.geometry(), mat));
+  body.position.y = d.hover || 0;
+  root.add(body);
+  root.userData.rig = { kind: 'prop', body, spin: !!d.spin, hover: d.hover || 0 };
+  root.userData.mat = mat;
+  root.userData.height = d.h * S + (d.hover || 0);
+  addShadow(root, d.shadow);
+  return root;
+}
+
 let shadowGeo = null, shadowMat = null;
 function addShadow(root, r) {
   if (!shadowGeo) { shadowGeo = new THREE.CircleGeometry(1, 16); shadowGeo.rotateX(-Math.PI / 2); shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }); }
@@ -615,6 +669,7 @@ export function animate(model, dt, state, speed = 1) {
     return;
   }
   if (R.kind === 'static') { R.body.rotation.y = Math.sin(t * 0.3) * 0.2; return; }
+  if (R.kind === 'prop') { if (R.spin && state !== 'dead') { R.body.rotation.y = t * 0.8; R.body.position.y = R.hover + Math.sin(t * 2) * 0.08; } else if (state === 'dead') R.body.position.y = Math.max(0, R.body.position.y - dt * 2); return; } // a guardian's bell, keg, beacon, scarecrow or crown
   if (R.kind === 'horror') { animateHorror(R, t, dt, state, act); return; }
   const lying = state === 'dead' || state === 'sleep';
   const tgtRot = lying && R.kind !== 'quad' ? -Math.PI / 2 : 0;
@@ -1270,6 +1325,7 @@ export function presetModel(name, o = {}) {
   }
   if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
   if (name === 'horror') return horror(o.scale || 6);
+  if (FIELD_PROPS[name]) return fieldProp(name);
   const p = PRESETS[name] || PRESETS.bandit;
   return humanoid(randomLook(o.seed || name, p.race, { ...p, ...o.look }));
 }

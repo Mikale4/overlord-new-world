@@ -4,6 +4,7 @@ import { WORLD, SEED, heightAt, biomeAt, BIOME, roadInfo, forestMask, settlement
 import { buildPlan, Painter } from './structures.js';
 import { hash2, hash3 } from '../core/math.js';
 import { RELIC_SITES } from '../data/legends.js';
+import { KEEPER_SITES } from '../data/bosses.js';
 
 const { CS, H, SEA } = WORLD;
 export const idx = (lx, y, lz) => (y * CS + lz) * CS + lx;
@@ -147,7 +148,7 @@ export class Generator {
         const rd = roadInfo(tx, tz);
         if (rd.d < rd.w + 3) continue;
         if (Math.hypot(tx - 436, tz - 322) < 16 || Math.hypot(tx - 872, tz - 330) < 16 || Math.hypot(tx - 540, tz - 110) < 10) continue;
-        if (RELIC_SITES.some((q) => Math.hypot(tx - q.x, tz - q.z) < 12)) continue; // a glade round each World weapon's reliquary (data/legends.js)
+        if (RELIC_SITES.some((q) => Math.hypot(tx - q.x, tz - q.z) < 12) || KEEPER_SITES.some((q) => Math.hypot(tx - q.x, tz - q.z) < 10)) continue; // a glade round each World weapon's reliquary (data/legends.js), and round each World Item keeper's chest (data/bosses.js)
         tree(p, tx, h + 1, tz, kind, hash2(gx, gz, SEED + 9));
       }
   }

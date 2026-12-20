@@ -46,14 +46,14 @@ export const WORLD_CHESTS = [
   { id: 'far_sw', x: 45, z: 975, label: 'Chest of the Thirteen', always: ['winged_boots', 'adamantite_ingot', 'sfeiz'], coin: [5000, 9000], lock: 3, seal: { day: 160, hint: 'Old wards hold it. They will not break while the Kingdom and Empire still march to the Katze Plains (day 160).' } },
   { id: 'black_reliquary', x: 925, z: 915, label: 'Black reliquary', always: ['sword_darkness', 'hyumilis', 'dragonheart_ring'], coin: [8000, 15000], lock: 3, seal: { slain: 'soul_eater', hint: 'Chains of bone bind it. A Soul Eater, the three-headed bone beast that hunts the Katze Plains, holds the other end.' } },
   // the World Item that took Shalltear's mind (data/canon_gear.js). That the Black Scripture lost it here, and the seal, are invented
-  { id: 'scripture_casket', x: 470, z: 985, label: 'Theocracy reliquary casket', always: ['downfall_castle'], coin: [0, 0], lock: 3, seal: { slain: 'shalltear', hint: 'Silver chains and the Six Gods\' seals. The casket was made to carry a power that bound a vampire; it opens only for someone who has beaten that vampire.' } },
+  { id: 'scripture_casket', x: 470, z: 985, label: 'Theocracy reliquary casket', always: ['downfall_castle'], coin: [0, 0], lock: 3, seal: { slain: 'marionette_abbess', hint: 'Silver chains and the Six Gods\' seals, and the strings of something wooden that sits on the lid and will not get off. The Marionette Abbess was left to watch it; it opens once she is beaten.' } },
   // the World Items in data/canon_items.js. The story does not say where any of these are: the places and seals are invented
-  { id: 'tob_heartwood', x: 560, z: 180, label: 'Root-bound chest', always: ['seeds_world_tree'], coin: [0, 0], lock: 3, seal: { rank: 'adamantite', hint: 'The roots of an old tree have grown round it and will not let go. They part, the woodsmen say, only for an adamantite plate.' } },
+  { id: 'tob_heartwood', x: 560, z: 180, label: 'Root-bound chest', always: ['seeds_world_tree'], coin: [0, 0], lock: 3, seal: { slain: 'heartwood_warden', hint: 'The roots of an old tree have grown round it and will not let go. A warden of living wood tends them; they part only once it falls.' } },
   // World Savior: its coffer's three chains and the warden under it are a story of their own (sim/savior.js): touch the
   // coffer to find them; it opens only once all three holders and the Chain-Warden (all level 90, as are their escorts) are beaten
   { id: 'katze_coffer', x: 860, z: 960, label: 'Bone-chained coffer', always: ['world_savior'], coin: [0, 0], lock: 3, seal: { flag: 'savior.free', hint: 'Three chains of bone hold it shut, running out into the fog. Whatever holds their far ends has not let go.' } },
-  { id: 'serpent_cairn', x: 300, z: 80, label: 'Serpent-carved casket', always: ['ouroboros'], coin: [0, 0], lock: 3, seal: { slain: 'shalltear', hint: 'A carved serpent eats its own tail around the lid. It opens for no one who has not faced a guardian of the Tomb in the grassland and won.' } },
-  { id: 'mandala_shrine', x: 930, z: 520, label: 'Two-faced shrine chest', always: ['two_worlds_mandala'], coin: [0, 0], lock: 3, seal: { rank: 'orichalcum', hint: 'Two painted circles, one inside the other, cover the lid. A note in a priest\'s hand says it opens for an orichalcum plate or better.' } },
+  { id: 'serpent_cairn', x: 300, z: 80, label: 'Serpent-carved casket', always: ['ouroboros'], coin: [0, 0], lock: 3, seal: { slain: 'endless_coil', hint: 'A carved serpent eats its own tail around the lid, and a real one, of bone, lies coiled round the cairn. It opens once the Coil Without End is ended.' } },
+  { id: 'mandala_shrine', x: 930, z: 520, label: 'Two-faced shrine chest', always: ['two_worlds_mandala'], coin: [0, 0], lock: 3, seal: { slain: 'echo_sage', hint: 'Two painted circles, one inside the other, cover the lid, and a robed figure sits inside them wearing your face. It opens once the Echo-Sage is beaten.' } },
   // this game's own World weapons, one to a weapon type, each in a sealed reliquary behind a level-90 guardian (data/legends.js)
   ...RELIC_CHESTS,
 ];
@@ -129,13 +129,15 @@ export const CANON_POCKETS = {
 export const TREASURY_GIFTS = ['ghillie_cloak', 'sure_hit_glasses', 'gold_acorn', 'silver_acorn', 'necroplasmic_mantle', 'nemean_lion', 'black_widow_clothes',
   'christmas_costume', 'beach_swimsuit', 'cz_scarf', 'jarngreipr', 'haste_boots', 'black_belt', 'crown_mental_barriers', 'earth_recover', 'susanoo', 'shadow_yggdrasil',
   'takemikazuchi_mk8', 'god_slaying_blade', 'mask_envy',
-  // data/canon_items.js
-  'mirror_remote_viewing', 'caloric_stone'];
+  // data/canon_items.js (the Caloric Stone is not a gift: it is a World Item, under the black silk with the rest: UNDER_SILK)
+  'mirror_remote_viewing'];
 // Which of the guild's World Items lies under the black silk on which pedestal of the Treasury's Mausoleum
 // (world/deep.js PEDESTALS index: two to a row, west then east). The story names Hygieia's Chalice and Billion Blades
 // among the guild's World Items and keeps others in the Treasury without naming them; which pedestal each is on, and
 // the four unnamed ones, are this game's. game/floor.js stages the taking; the item cards (ui.js gearSources) say so.
-export const UNDER_SILK = { 4: 'hygieia_chalice', 5: 'billion_blades', 6: 'silk_mirror', 7: 'silk_hourglass', 8: 'silk_crown', 9: 'silk_map' };
+// Every one of them is behind a level-90 fight (the owner's rule: every World Item behind a boss that strong): the
+// Avatara (game/floor.js). The Caloric Stone is the story's; that it lies here, on pedestal 3, is this game's.
+export const UNDER_SILK = { 3: 'caloric_stone', 4: 'hygieia_chalice', 5: 'billion_blades', 6: 'silk_mirror', 7: 'silk_hourglass', 8: 'silk_crown', 9: 'silk_map' };
 // For sale behind the brothel in the capital (rpg/travel.js BLACKMARKET), one only: a Theocracy sealing crystal like
 // the one Nigun broke at Carne. There is no fight with Nigun in this game; how the Eight Fingers came by it is
 // invented. (Blue Rose's gear was sold here too while Lakyus and Gagaran were not in the game; they carry it now.)

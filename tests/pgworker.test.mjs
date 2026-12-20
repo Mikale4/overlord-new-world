@@ -2,7 +2,7 @@
 // against a stand-in for GitHub's API that keeps files in memory and refuses a write whose sha is out of date.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { pgPick, pgDelta, pgExpect, PG_BOUTS, PG_TTL, PG_START, houseLvl, pgRounds, pgHour, pgAppetite, pgTier, PG_TIERS, PG_HOUR, PG_TEAM, PG_WORLD_GAP } from '../server/worker.js';
+import worker, { pgPick, pgDelta, pgExpect, PG_BOUTS, PG_TTL, PG_START, houseLvl, pgRounds, pgHour, pgAppetite, pgTier, PG_TIERS, PG_HOUR, PG_TEAM, PG_WORLD_GAP, PG_SEASON } from '../server/worker.js';
 
 function fakeGitHub() {
   const files = new Map(); let n = 0;
@@ -411,4 +411,51 @@ test('a house team beaten in the world grows, counted once in a while per accoun
   assert.equal(L.r, PG_START, 'no change to its rating');
   assert.ok(L.hist[0].world);
   assert.equal((await call('POST', '/pg/world', { id: 'g07' }, T.Alda)).j.ok, false, 'not on the ladder');
+});
+
+test('a new season: a ladder of an older season starts again once, everyone at the starting rating; defences and growth stay', async () => {
+  const T = await setup(['Alda', 'Ren']);
+  await enter(T, 'Alda'); await enter(T, 'Ren');
+  await call('POST', '/pg/house', { ver: 1, rows: [{ id: 'g01', name: 'A', lvl: 10, sum: [] }] }, T.Alda);
+  assert.equal(JSON.parse(GH.files.get('pg/ladder.json').text).season, PG_SEASON, 'a ladder made new starts in this season');
+  // the ladder as an older season left it: ratings, records, history, a bout left open, a challenge handed out, growth
+  const L0 = JSON.parse(GH.files.get('pg/ladder.json').text);
+  delete L0.season;
+  Object.assign(L0.rows.Alda || L0.rows[Object.keys(L0.rows).find((k) => L0.rows[k].name === 'Alda')], { r: 1260, w: 9, l: 1, hist: [{ t: 1, won: true }], last: 'x', open: { id: 'b1', opp: 'y', at: Date.now() }, n: 3 });
+  const ren = Object.keys(L0.rows).find((k) => L0.rows[k].name === 'Ren');
+  Object.assign(L0.rows[ren], { r: 880, w: 0, l: 7 });
+  Object.assign(L0.rows['h~g01'], { r: 1105, w: 3, l: 4, g: 4, lvl: houseLvl(10, 4) });
+  L0.chores = { c1: { id: 'c1', a: 'h~g01', b: ren, by: 'z', at: Date.now() } };
+  GH.files.set('pg/ladder.json', { text: JSON.stringify(L0), sha: 'old' });
+  const st = (await call('GET', '/pg', null, T.Alda)).j;
+  assert.equal(st.season.n, PG_SEASON);
+  assert.ok(st.season.at > 0);
+  assert.equal(st.me.r, PG_START);
+  assert.equal(st.me.w + st.me.l, 0);
+  assert.equal(st.me.hist.length, 0);
+  assert.equal(st.me.open, null, 'a bout left open is called off, not counted as a loss');
+  assert.equal(st.tier, 0, 'everyone is in Copper');
+  assert.equal(st.houses.g01.r, PG_START);
+  assert.equal(st.houses.g01.g, 4, 'house teams keep their growth');
+  assert.equal(st.houses.g01.lvl, houseLvl(10, 4));
+  const L1 = JSON.parse(GH.files.get('pg/ladder.json').text);
+  assert.equal(L1.rows[ren].r, PG_START);
+  assert.equal(L1.rows[ren].l, 0);
+  assert.equal(Object.keys(L1.chores).length, 0, 'challenges handed out are called off');
+  assert.ok(GH.files.has(`pg/party/${ren}.json`), 'defences stay up');
+  // once only: looking at the ladder again writes nothing
+  const sha = GH.files.get('pg/ladder.json').sha;
+  await call('GET', '/pg', null, T.Ren);
+  assert.equal(JSON.parse(GH.files.get('pg/ladder.json').text).season, PG_SEASON);
+  assert.equal(GH.files.get('pg/ladder.json').sha, sha, 'started again once, not on every look');
+  // the hourly cron starts an old ladder again too
+  const L2 = JSON.parse(GH.files.get('pg/ladder.json').text);
+  delete L2.season; L2.rows['h~g01'].r = 1300;
+  GH.files.set('pg/ladder.json', { text: JSON.stringify(L2), sha: 'old2' });
+  const waits = [];
+  await worker.scheduled({ scheduledTime: Date.now() }, env, { waitUntil: (p) => waits.push(p) });
+  await Promise.all(waits);
+  const L3 = JSON.parse(GH.files.get('pg/ladder.json').text);
+  assert.equal(L3.season, PG_SEASON);
+  assert.ok(Math.abs(L3.rows['h~g01'].r - PG_START) <= 40, 'back at the start (give or take the hour\'s own bouts)');
 });

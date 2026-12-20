@@ -227,6 +227,20 @@ function houseBeaten(R) { if (!R?.house) return; R.g = (R.g || 0) + 1; R.lvl = h
 const PG_MAX_LISTINGS = 300, PG_PER_SELLER = 12, PG_PRICE_MAX = 1e9, PG_OWED_MAX = 60;
 const ITEM_ID = /^[a-z0-9_]{1,60}(~[a-z0-9.]{1,60})?(\+[1-4])?$/;
 const LADDER = 'pg/ladder.json', TRADE = 'pg/trade.json', partyPath = (key) => `pg/party/${key}.json`;
+// (owner's request) Seasons: the ladder starts again when PG_SEASON goes up. The first time the save program touches a
+// ladder of an older season (any change, the hourly cron, or GET /pg), it sets everyone back to the starting rating
+// (so everyone is in Copper), clears every record and history, and calls off bouts left open and house challenges
+// handed out. Defences stay up, the day's bout count stands, and house teams keep their growth (the owner's rule:
+// growth is strength, not standing). Season 2: the first restart, after defences of five were faced as four, "so
+// everyone's on even ground". A ladder made new starts in the season it is made in.
+export const PG_SEASON = 2;
+export function pgSeason(L, now = Date.now()) {
+  if ((L.season || 1) >= PG_SEASON) return false;
+  for (const R of Object.values(L.rows || {})) { R.r = PG_START; R.w = 0; R.l = 0; R.hist = []; R.open = null; delete R.last; }
+  L.chores = {};
+  L.season = PG_SEASON; L.seasonAt = now;
+  return true;
+}
 export const pgDay = (t = Date.now()) => Math.floor(t / 86400000);
 // How likely a side rated a is to beat one rated b, and how far a bout moves a's rating.
 export const pgExpect = (a, b) => 1 / (1 + 10 ** ((b - a) / 400));
@@ -325,15 +339,16 @@ async function pgChange(gh, path, init, fn, message) {
   for (let tries = 0; tries < 7; tries++) {
     const f = await gh.readJSON(path);
     const doc = f ? f.json : init();
+    const fresh = path === LADDER && pgSeason(doc); // a ladder of an older season starts again first (pgSeason)
     const out = fn(doc);
-    if (out instanceof Keep) return out.v;
-    const r = await gh.write(path, JSON.stringify(doc), f ? f.sha : null, message);
-    if (r !== 'conflict') return out;
+    if (out instanceof Keep && !fresh) return out.v;
+    const r = await gh.write(path, JSON.stringify(doc), f ? f.sha : null, fresh ? `${message} (and the ladder starts again: season ${PG_SEASON})` : message);
+    if (r !== 'conflict') return out instanceof Keep ? out.v : out;
     await new Promise((res) => setTimeout(res, 120 + Math.random() * 350 * (tries + 1)));
   }
   throw new Fail(503, 'The Proving Ground was busy. Try again in a moment.');
 }
-const ladderInit = () => ({ rows: {} });
+const ladderInit = () => ({ rows: {}, season: PG_SEASON });
 const tradeInit = () => ({ rows: {}, owed: {} });
 // A bout open too long is a loss for whoever walked away from it (not a change to the other side).
 function pgStale(rows, key, now) {
@@ -364,7 +379,8 @@ export async function provingGround(gh, key, path, M, req, url) {
   const now = Date.now();
   // the ladder, your place on it, your bout, your record
   if (path === '/pg' && M === 'GET') {
-    const f = await gh.readJSON(LADDER);
+    let f = await gh.readJSON(LADDER);
+    if (f && (f.json.season || 1) < PG_SEASON) f = { json: await pgChange(gh, LADDER, ladderInit, (L) => L, 'Proving Ground: a new season') };
     let rows = f?.json.rows || {};
     if (rows[key]?.open && now - rows[key].open.at >= PG_TTL) rows = await pgChange(gh, LADDER, ladderInit, (L) => (pgStale(L.rows, key, now) == null ? new Keep(L.rows) : L.rows), `Proving Ground: ${key} walked away from a bout`);
     const all = Object.entries(rows).filter(([, r]) => !r.out).sort((a, b) => b[1].r - a[1].r);
@@ -376,7 +392,7 @@ export async function provingGround(gh, key, path, M, req, url) {
     const H = pgHour(now), round = { every: PG_HOUR, last: f?.json.hour ?? null, next: (H + 1) * PG_HOUR + PG_CRON_MIN * 60000 };
     // every house team's standing, for the teams met in the world (game/wteams.js): rating, record, growth and tier
     const houses = Object.fromEntries(all.filter(([k, r]) => r.house).map(([k, r]) => [k.slice(2), { r: r.r, w: r.w, l: r.l, g: r.g || 0, lvl: r.lvl, tier: pgTier(r.r) }]));
-    return { ver: 1, bouts: PG_BOUTS, ttl: PG_TTL, house: f?.json.house?.ver || 0, houses, me: R ? { ...pgPublic(key, R), out: !!R.out, n: R.n || 0, hist: R.hist || [], open: R.open ? { id: R.open.id, opp: R.open.opp, oppName: R.open.oppName, at: R.open.at } : null } : null, rank, count: mine.length, top: mine.slice(0, 30).map(([k, r]) => pgPublic(k, r)), tier: t, tiers, round };
+    return { ver: 1, bouts: PG_BOUTS, ttl: PG_TTL, season: { n: f?.json.season || PG_SEASON, at: f?.json.seasonAt || null }, house: f?.json.house?.ver || 0, houses, me: R ? { ...pgPublic(key, R), out: !!R.out, n: R.n || 0, hist: R.hist || [], open: R.open ? { id: R.open.id, opp: R.open.opp, oppName: R.open.oppName, at: R.open.at } : null } : null, rank, count: mine.length, top: mine.slice(0, 30).map(([k, r]) => pgPublic(k, r)), tier: t, tiers, round };
   }
   // enter your party (again): as it is in your game now
   if (path === '/pg/enter' && M === 'POST') {

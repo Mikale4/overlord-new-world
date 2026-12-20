@@ -627,6 +627,13 @@ players' saved parties (played by Auto), rankings, and a trading post.
   Everyone starts in Copper. Matching (`pgPick`) looks in the seeker's tier first and falls back to everyone. `GET /pg`
   gives `tier` (yours), `tiers` (each tier's lines, count and top thirty) and your rank within your tier; the tab has a
   button per tier.
+- **Seasons** (`PG_SEASON`, `pgSeason` in `server/worker.js`; this game's own rule). The ladder file carries
+  `season` and `seasonAt`. When `PG_SEASON` is above the file's season, the next write of the ladder (any `pgChange`
+  on it, the hourly cron included) and the next `GET /pg` start it again: every row's rating back to 1000, wins,
+  losses and history cleared, any found bout (`open`) dropped, and the house chores cleared. Defences, the day's
+  bout count (`n`) and the house teams' growth (`g`, `lvl`) are kept. `GET /pg` gives `season: {n, at}`, and the tab
+  says a season began for a week after. The old standings stay in the saves branch's history. Season 2 (20 December
+  2026) is the first reset; raise `PG_SEASON` for the next one.
 - **A win** pays the marks of an even bout (4) at the arena you fought it from. **Fame comes from the first 10 ranked
   fights of each game day** (`rankedFame` in `pground.js`, counted in the save as `S.pgFame`): each pays fame at
   that arena, 6 for a win and 2 for a loss. After the tenth, a win pays its marks only and a loss costs nothing.

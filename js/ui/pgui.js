@@ -47,6 +47,8 @@ export function rankedHTML(ui, id) {
   if (!P.st) return `${intro}${state || '<p class="muted">Asking the ladder…</p>'}<div class="row"><button class="btn" data-pgre ${P.busy ? 'disabled' : ''}>Ask again</button></div>`;
   const st = P.st, me = st.me, on = me && !me.out, dis = P.busy ? 'disabled' : '', roster = rosterOf(g);
   let out = intro + state;
+  // a new season (server/worker.js pgSeason): said for a week after it began
+  if (st.season?.at && Date.now() - st.season.at < 7 * 86400000) out += `<p class="muted small">Season ${st.season.n} began ${ago(st.season.at)}: the ladder started again, with everyone back at 1,000 in Copper and every record cleared. Defences stayed up, and the house teams kept the strength they had grown.</p>`;
   const tierName = st.tiers?.[st.tier]?.name;
   if (on) out += `<p>${tierName ? `<b>${esc(tierName)}</b> tier · ` : ''}Rated <b>${me.r}</b>${st.rank ? ` · <b>#${st.rank}</b> of ${st.count}${tierName ? ` in ${esc(tierName)}` : ''}` : ''} · ${me.w} won, ${me.l} lost · bouts today: <b>${me.n} of ${st.bouts}</b> · fights still to pay fame today: <b>${fameLeft(S)}</b></p>`;
   // ---- your defence: the four you put up (picked here, kept in the save, S.pgDef)

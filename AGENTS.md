@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The Ranked Ladder starts again: season 2** (the user asked for everyone to be on even ground).
+  - `server/worker.js`: `PG_SEASON = 2` and `pgSeason(L)`. `pgChange` on the ladder file and `GET /pg` reset a
+    ladder of an older season once: ratings to 1000, w/l/hist cleared, `open` bouts dropped, chores cleared. Kept:
+    defences, the day's bout count `n`, house growth `g`/`lvl`. `GET /pg` returns `season: {n, at}`.
+  - `js/ui/pgui.js`: a note on the tab for 7 days after `season.at`.
+  - Test in `tests/pgworker.test.mjs` (16/16). Old standings are in the saves branch history.
+  - For another reset, raise `PG_SEASON`. If the user wants the house teams' growth reset too, add `R.g = 0` and
+    recompute `R.lvl` for `h~` rows in `pgSeason` (needs a new season number).
 - **Teams of the road: the 40 generated ladder teams live in the world.** The story's teams are not among them. All
   of it is this game's own.
   - **Rules:** `js/sim/wteams.js` holds what is the same in every game:

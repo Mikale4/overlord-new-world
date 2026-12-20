@@ -2322,6 +2322,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     account, days in UTC), so in practice every ranked fight you can take in a day pays; a bout found and not fought
     within 15 minutes counts as a loss. The tab shows your rating, your place, how many of today's fights still pay
     fame, your last bouts (and those others fought against your defence) and the top thirty.
+  - **Seasons** (this game's own rule). The save program can start the ladder again: every rating back to 1,000 (so
+    everyone is in Copper), every win, loss and past bout cleared, and any bout found and not yet fought dropped.
+    Defences stay up, the day's count of bouts is kept, and the house teams keep the strength they have grown from
+    their wins in the world. Season 2 began on 20 December 2026; the tab says so for a week after a season begins.
   - **Nothing is lost in a ranked bout** (this game's own rule). Both sides fight as copies of themselves, so anything
     a bout does to gear, charges or health is undone after it; any effect added later that destroys or removes
     equipment is only for that bout. Nothing can be stolen on the ladder (Pickpocket is refused there). **What is

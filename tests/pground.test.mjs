@@ -253,89 +253,27 @@ test('the ladder hears who of the story is in your service: the house teams of t
   assert.deepEqual(bout.body.skip, ['foresight'], 'Foresight, all four of them yours');
 });
 
-test('the trading post between worlds: sold, bought, paid, each thing handed over once', async () => {
+test('the trading post between worlds is closed: a save caught mid-sale or mid-purchase is put right', async () => {
   globalThis.fetch = fakeGitHub();
-  const A = await player('Alda', 'fighter', 2), R = await player('Ren', 'mage', 2);
-  invAdd(A.S.inv, 'potion_minor', 5);
-  assert.ok(tradeable('potion_minor'));
-  await A.pg.refresh();
-  await A.pg.sell(A.S.inv.find((s) => s.id === 'potion_minor'), 3, 120);
-  assert.equal(A.pg.err, '');
-  assert.equal(invCount(A.S.inv, 'potion_minor'), 2, 'out of the pack while it is for sale');
-  assert.equal(A.pg.trade.rows.length, 1);
-  assert.deepEqual(A.S.pgPend.sell, {});
-  await R.pg.refresh();
-  const x = R.pg.trade.rows[0];
-  assert.equal(x.byName, 'Alda');
-  await R.pg.buy(x);
-  assert.equal(R.pg.err, '');
-  assert.equal(R.S.coin, 880);
-  assert.equal(invCount(R.S.inv, 'potion_minor'), 3);
-  assert.deepEqual(R.S.pgPend.buy, {});
-  assert.equal(R.pg.trade.owed.length, 0, 'handed over and cleared');
-  await R.pg.refresh();
-  assert.equal(invCount(R.S.inv, 'potion_minor'), 3, 'not handed over twice');
-  // the seller is paid when they next look in
-  await A.pg.refresh();
-  assert.equal(A.S.coin, 1120);
-  assert.ok(A.journals.some((t) => /Ren bought your 3 × /.test(t)));
-  await A.pg.refresh();
-  assert.equal(A.S.coin, 1120, 'paid once');
-  // taken back
-  invAdd(A.S.inv, 'shortsword_iron', 1);
-  await A.pg.sell(A.S.inv.find((s) => s.id === 'shortsword_iron'), 1, 500);
-  assert.equal(invCount(A.S.inv, 'shortsword_iron'), 0);
-  await A.pg.takeBack(A.pg.trade.rows.find((r) => r.item.id === 'shortsword_iron'));
-  assert.equal(invCount(A.S.inv, 'shortsword_iron'), 1);
-  // not World Items, not quest papers
-  assert.equal(tradeable('letter_carne'), false);
-});
-
-test('buying something someone else got first: the coin comes straight back', async () => {
-  globalThis.fetch = fakeGitHub();
-  const A = await player('Alda', 'fighter', 2), R = await player('Ren', 'mage', 2), M = await player('Mira', 'cleric', 2);
-  invAdd(A.S.inv, 'potion_minor', 1);
-  await A.pg.sell(A.S.inv[0], 1, 50);
-  await R.pg.refresh(); await M.pg.refresh();
-  await M.pg.buy(M.pg.trade.rows[0]);
-  await R.pg.buy(R.pg.trade.rows[0]);
-  assert.match(R.pg.err, /Someone else bought that/);
-  assert.equal(R.S.coin, 1000);
-  assert.deepEqual(R.S.pgPend.buy, {});
-  assert.equal(M.S.coin, 950);
-});
-
-test('the connection drops halfway: a purchase that never arrived is refunded, a sale that never arrived comes back', async () => {
-  globalThis.fetch = fakeGitHub();
-  const down = { on: false };
-  const A = await player('Alda', 'fighter', 2), R = await player('Ren', 'mage', 2, { down });
-  invAdd(A.S.inv, 'potion_minor', 2);
-  await A.pg.sell(A.S.inv[0], 2, 80);
-  await R.pg.refresh();
-  const x = R.pg.trade.rows[0];
-  down.on = true;
-  await R.pg.buy(x);
-  assert.ok(R.pg.err);
-  assert.equal(R.S.coin, 920, 'paid, waiting to hear');
-  assert.ok(R.S.pgPend.buy[x.id]);
-  down.on = false;
+  const R = await player('Ren', 'mage', 2);
+  assert.equal(typeof R.pg.sell, 'undefined', 'nothing can be put up any more');
+  assert.equal(typeof R.pg.buy, 'undefined');
+  // a save from before it closed: paid for something, and put a sword up, and never heard back about either
   const t0 = realNow();
-  Date.now = () => t0 + 61000;
+  R.S.coin = 920;
+  R.S.pgPend = { buy: { old1: { price: 80, t: t0 - 120000, what: 'Minor Healing Potion' } }, sell: { t9: { item: { id: 'shortsword_iron', n: 1 }, t: t0 - 120000 } } };
   await R.pg.refresh();
+  assert.equal(R.pg.err, '');
   assert.equal(R.S.coin, 1000, 'refunded');
-  assert.deepEqual(R.S.pgPend.buy, {});
-  // a sale whose answer was lost
-  invAdd(R.S.inv, 'shortsword_iron', 1);
-  Date.now = realNow;
-  down.on = true;
-  await R.pg.sell(R.S.inv.find((s) => s.id === 'shortsword_iron'), 1, 300);
-  assert.equal(invCount(R.S.inv, 'shortsword_iron'), 0);
-  assert.equal(Object.keys(R.S.pgPend.sell).length, 1);
-  down.on = false;
-  Date.now = () => realNow() + 61000;
-  await R.pg.refresh();
   assert.equal(invCount(R.S.inv, 'shortsword_iron'), 1, 'back in the pack');
-  assert.deepEqual(R.S.pgPend.sell, {});
+  assert.deepEqual(R.S.pgPend, { buy: {}, sell: {} });
+  // a save with nothing in the air never asks the post at all
+  const A = await player('Alda', 'fighter', 2);
+  await A.pg.refresh();
+  assert.equal(A.pg.trade, null);
+  // not World Items, not quest papers (the rule still stands for anything that reads it)
+  assert.ok(tradeable('potion_minor'));
+  assert.equal(tradeable('letter_carne'), false);
 });
 
 test('without an account, or with a save program not yet updated, the tab says why', async () => {

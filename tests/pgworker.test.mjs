@@ -161,44 +161,15 @@ test('matching: nearest by rating and level, and not the same side twice running
   assert.ok(Math.abs(pgExpect(1200, 1000) - 0.76) < 0.01);
 });
 
-test('the trading post: put up, bought once, paid, and handed over only when the game says it has it', async () => {
+test('the trading post between worlds is closed: nothing put up or bought; what waits is still handed over', async () => {
   const T = await setup();
   const s = await call('POST', '/pg/trade/sell', { item: { id: 'potion_minor', n: 3 }, price: 150, name: 'Alda', what: 'Minor Healing Potion', tag: 't1' }, T.Alda);
-  assert.equal(s.status, 200);
-  const again = await call('POST', '/pg/trade/sell', { item: { id: 'potion_minor', n: 3 }, price: 150, name: 'Alda', what: 'Minor Healing Potion', tag: 't1' }, T.Alda);
-  assert.equal(again.j.id, s.j.id, 'sent twice: listed once');
-  assert.equal((await call('POST', '/pg/trade/sell', { item: { id: 'bad id!', n: 1 }, price: 5, name: 'Alda', what: 'x' }, T.Alda)).status, 400);
-  assert.equal((await call('POST', '/pg/trade/buy', { id: s.j.id, price: 150 }, T.Alda)).status, 409, 'not your own');
-  assert.equal((await call('POST', '/pg/trade/buy', { id: s.j.id, price: 100 }, T.Ren)).status, 409, 'not at another price');
-  // two buy it at the same moment: one gets it
-  const [a, b] = await Promise.all([call('POST', '/pg/trade/buy', { id: s.j.id, price: 150, name: 'Ren' }, T.Ren), call('POST', '/pg/trade/buy', { id: s.j.id, price: 150, name: 'Mira' }, T.Mira)]);
-  assert.deepEqual([a.status, b.status].sort(), [200, 410]);
-  const buyer = a.status === 200 ? 'Ren' : 'Mira';
-  const tr = (await call('GET', '/pg/trade', null, T[buyer])).j;
-  assert.equal(tr.rows.length, 0);
-  assert.equal(tr.owed.length, 1);
-  assert.equal(tr.owed[0].kind, 'got');
-  assert.deepEqual(tr.owed[0].item, { id: 'potion_minor', n: 3 });
-  assert.equal(tr.owed[0].paid, 150);
-  const sel = (await call('GET', '/pg/trade', null, T.Alda)).j.owed;
-  assert.equal(sel.length, 1);
-  assert.equal(sel[0].kind, 'sold');
-  assert.equal(sel[0].coin, 150);
-  assert.equal(sel[0].who, buyer);
-  assert.equal(sel[0].tag, 't1');
-  // handed over: only what the game says it has
-  await call('POST', '/pg/trade/done', { oids: ['nonsense'] }, T.Alda);
-  assert.equal((await call('GET', '/pg/trade', null, T.Alda)).j.owed.length, 1);
-  await call('POST', '/pg/trade/done', { oids: [sel[0].oid] }, T.Alda);
-  assert.equal((await call('GET', '/pg/trade', null, T.Alda)).j.owed.length, 0);
-  // taken back
-  const s2 = await call('POST', '/pg/trade/sell', { item: { id: 'longsword', n: 1 }, price: 900, name: 'Alda', what: 'Longsword', tag: 't2' }, T.Alda);
-  assert.equal((await call('POST', '/pg/trade/back', { id: s2.j.id }, T.Ren)).status, 410, 'only by the seller');
-  assert.equal((await call('POST', '/pg/trade/back', { id: s2.j.id }, T.Alda)).status, 200);
-  const o = (await call('GET', '/pg/trade', null, T.Alda)).j.owed;
-  assert.equal(o[0].kind, 'back');
-  assert.equal(o[0].item.id, 'longsword');
-  assert.equal((await call('POST', '/pg/trade/buy', { id: s2.j.id, price: 900 }, T.Ren)).status, 410);
+  assert.equal(s.status, 410);
+  assert.match(s.j.error, /closed/);
+  assert.equal((await call('POST', '/pg/trade/buy', { id: 'x', price: 150 }, T.Ren)).status, 410);
+  const tr = (await call('GET', '/pg/trade', null, T.Alda)).j;
+  assert.deepEqual(tr, { rows: [], owed: [] });
+  assert.equal((await call('POST', '/pg/trade/done', { oids: ['nonsense'] }, T.Alda)).status, 200);
 });
 
 test('the house\'s teams: a newer list only, taken off when left out, their challenges reported only by the game given them', async () => {

@@ -570,7 +570,8 @@ In solo, dying ends the game and you load a save. A shared world cannot be loade
 ## The Proving Ground expansion (option A)
 
 The Proving Ground is where PvP happens inside a world, and where players share across worlds: fights against other
-players' saved parties (played by Auto), rankings, and a trading post.
+players' saved parties (played by Auto) and rankings. (It had a trading post between worlds too, on E-Rantel's
+Other worlds tab; it was taken out at the owner's word, since players trade with each other in their own world.)
 
 ### How it is built
 
@@ -605,8 +606,8 @@ players' saved parties (played by Auto), rankings, and a trading post.
 ### The Ranked Ladder, as built (`js/game/pground.js`, `js/game/pghouse.js`, `js/game/pgwork.js`, `js/ui/pgui.js`, `tests/pground.test.mjs`, `tests/pghouse.test.mjs`, `tests/pgworker.test.mjs`)
 
 - Every arena (the Proving Ground, the Royal Lists, the Imperial Arena) has a **Ranked Ladder** tab, in place of the
-  old Today tab. It is the same ladder from all three. The **Other worlds** tab at E-Rantel keeps only the trading
-  post.
+  old Today tab. It is the same ladder from all three. (E-Rantel's Other worlds tab, with the trading post between
+  worlds, is gone.)
 - **Your defence:** exactly four, chosen from you, the companions in your party, the people you made at the guild
   and your lair's members (alive, not away with a caravan), as they are now, at full health. Put it up again
   whenever you like (not in the middle of a bout); take it down, and no one is matched with it (your rating is kept
@@ -728,8 +729,13 @@ players' saved parties (played by Auto), rankings, and a trading post.
     to build a team at its growth and for the team's talk about the ladder.
 - An older save program (before `pgHouse: 1` in `GET /`) has no house teams; players still fight each other.
 
-### The trading post, as built
+### The trading post, as it was (closed)
 
+- **Closed at the owner's word** (players trade with each other in their own world). The tab is gone from the game,
+  and the save program answers `POST /pg/trade/sell` and `/pg/trade/buy` with 410. `GET /pg/trade`, `/back` and
+  `/done` stay so anything left can still be taken back or handed over; nothing was listed or owed when it closed
+  (`pg/trade.json` was empty). The game asks the post only when a save has a sale or purchase still in the air
+  (`S.pgPend`), and puts it right as before. What follows is how it worked.
 - On the same tab: everything for sale (newest first, with a search box), and **Sell**: pick something from your
   pack, how many, and a price. Not quest papers, and not World Items: each world has its own.
 - Something put up leaves your pack at once; anyone on any world can buy it; you can take it back while it is unsold.

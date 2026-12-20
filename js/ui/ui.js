@@ -43,7 +43,7 @@ import * as WAR from '../rpg/war.js';
 import { partyMarkers, MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR, spreadMarker } from './minimap.js';
 import * as H from '../sim/hunting.js';
 import { installCoopUI } from './coopui.js';
-import { worldsHTML, bindWorlds, rankedHTML, bindRanked } from './pgui.js';
+import { rankedHTML, bindRanked } from './pgui.js';
 import { PG_ARENA, rosterOf } from '../game/pground.js';
 import { ROMANCE_STAGE, PROPERTIES } from '../game/dialogue.js';
 import * as CAR from '../rpg/careers.js';
@@ -3356,7 +3356,7 @@ export class UI {
     if (g.mode === 'explore') g.mode = 'dialogue';
     if (tab) this.arTab = tab;
     else if (this.arId !== id) this.arTab = 'ranked';
-    if (this.arTab === 'card') this.arTab = 'ranked';
+    if (this.arTab === 'card' || this.arTab === 'worlds') this.arTab = 'ranked'; // (the Other worlds tab is gone: players trade in their own world)
     this.arId = id; this.arNpc = npc || (this.arId === id ? this.arNpc : null);
     tab = this.arTab || 'ranked';
     if (ARN.gauntletLeft(S, id)) { g.arenaGauntletCash(id, true); this.toast('You were gone from the sand too long: the master paid you the gauntlet\'s pot and closed it.'); }
@@ -3382,7 +3382,7 @@ export class UI {
     const foeList = (foes) => `<ul class="reqs">${foes.map((f) => `<li>${who(f)}</li>`).join('')}</ul>`;
     const pays = (o) => [o.prize ? fmtCoins(o.prize) : null, o.marks ? `${o.marks} marks` : null, o.fame ? `+${o.fame} fame` : null, ...(o.items || []).map((it) => ITEMS[it]?.name)].filter(Boolean).join(' · ');
     const vitals = () => `<div class="row wrap">${g.partyChars().map((c) => { const dv = CH.derived(c); return `<span class="pill">${esc(c.name)} ${c.hp}/${dv.maxHp} HP · ${c.mp}/${dv.maxMp} MP</span>`; }).join(' ')}</div>`;
-    const TABS = { ranked: 'Ranked Ladder', gauntlet: 'Gauntlet', cup: 'Tournament', wager: 'Wagers', champion: 'Champion', prizes: 'Prizes', record: 'Record', ...(id === PG_ARENA ? { worlds: 'Other worlds' } : {}) };
+    const TABS = { ranked: 'Ranked Ladder', gauntlet: 'Gauntlet', cup: 'Tournament', wager: 'Wagers', champion: 'Champion', prizes: 'Prizes', record: 'Record' };
     let body = '';
     if (tab === 'ranked') {
       body = rankedHTML(this, id);
@@ -3482,8 +3482,6 @@ export class UI {
       body = `<p>Every win earns arena marks as well as the purse. The quartermaster gives these for them. You have <b>${r.marks} mark${r.marks === 1 ? '' : 's'}</b> here.</p>
         <div class="col">${A.shop.map(([it, cost]) => `<button class="item" data-mbuy="${it}" ${r.marks < cost ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[it].rarity || 'common']}">${esc(ITEMS[it].name)}</b><small>${cost} marks</small><em>${esc(this.itemDesc(ITEMS[it]))}</em>${this.shelfHTML(it)}</button>`).join('')}</div>
         <h3>Won, never sold</h3><ul class="reqs">${[...A.cup.items.map((it) => [it, `the prize of ${A.cup.name}`]), ...A.championPrize.items.map((it) => [it, 'for the first to beat the champion'])].map(([it, how]) => `<li><b style="color:${RARITY_COLOR[ITEMS[it].rarity || 'common']}">${esc(ITEMS[it].name)}</b> <small>${esc(how)}: ${esc(this.itemDesc(ITEMS[it]))}</small></li>`).join('')}</ul>`;
-    } else if (tab === 'worlds' && id === PG_ARENA) {
-      body = worldsHTML(this);
     } else if (tab === 'record') {
       body = `<p>${esc(A.about)}</p>${A.canon === true ? '' : `<p class="muted">${A.canon ? 'Partly from the story: the King\'s Tournament is canon, this tilt-yard and its champion are invented for this game.' : 'Invented for this game: there is no arena at E-Rantel in the story.'}</p>`}
         <p>The crowd knows you as: <b>${esc(ARN.RANKS[k].name)}</b> (${r.fame} fame${next ? `; ${next.name} at ${next.fame}` : ''}). Wins ${r.wins}, losses ${r.losses}${r.cups ? `, ${r.cups} tournament${r.cups === 1 ? '' : 's'} won` : ''}${r.champ ? `, the champion beaten ${r.champ === 1 ? 'once' : r.champ + ' times'}` : ''}. ${r.bets ? `${r.bets} bet${r.bets === 1 ? '' : 's'} placed, ${r.won >= 0 ? `${fmtCoins(r.won)} up` : `${fmtCoins(-r.won)} down`}.` : ''}</p>
@@ -3502,7 +3500,6 @@ export class UI {
     const re = () => this.openArena(id);
     const go = (err) => { if (err) { this.toast(err); re(); } };
     this.bind(m, '[data-art]', (x) => { this.arTab = x.art; re(); });
-    if (tab === 'worlds') bindWorlds(this, m.querySelector('.abroad-body') || m);
     if (tab === 'ranked') bindRanked(this, m.querySelector('.abroad-body') || m);
     this.bind(m, '[data-stake]', (x) => { this.arStake = +x.stake; re(); });
     this.bind(m, '[data-self]', (x) => { this.arSelf = +x.self; re(); });

@@ -126,6 +126,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The trading post between worlds is gone** (the owner: players trade in their own world, so it was redundant).
+  - E-Rantel's Other worlds tab, `worldsHTML`/`bindWorlds` (pgui.js) and `sell`/`buy`/`takeBack` (pground.js) are
+    removed. `refresh` asks `/pg/trade` only when `S.pgPend` has something in the air, then `settle()` as before.
+  - Server: `POST /pg/trade/sell` and `/buy` answer 410; GET, `/back`, `/done` stay. `pg/trade.json` was empty.
 - **World Savior's chain: everyone level 90** (the owner's rule, "All of them level 90").
   - `js/sim/quests.js` LOCATIONS savior_west/south/east/warden: every member carries level 90 (`[id, n, 90]`),
     escorts too. Base levels in `monsters.js` are unchanged (the arena and lairs use them).
@@ -238,8 +242,8 @@ Done, and deployed:
   duel. CUP_MINE 2. Growth, with, skip and void are live (the Worker deploys itself on push). Tests: frost_pain,
   pghouse, pgworker, pground, arena.
 - **Ranked Ladder in every arena, house teams, tournament draw of 8 or 16** (owner's design, Summoners War-style arena
-  defence). The 'ranked' tab replaces Today ('card' maps to it) in all three arenas; Other worlds keeps only the
-  trading post. Defence of exactly 4 (pground.js `rosterOf`: player, S.party, S.made, lair members if held; PG_TEAM),
+  defence). The 'ranked' tab replaces Today ('card' maps to it) in all three arenas; the Other worlds tab (the
+  trading post between worlds) is gone, at the owner's word. Defence of exactly 4 (pground.js `rosterOf`: player, S.party, S.made, lair members if held; PG_TEAM),
   Find opponent, then pick 4 attackers (S.pgAtk remembered; S.pgDef the defence). Win: RANKED_WIN 6 fame / 4 marks at
   the arena fought from. Unseen bouts run in a module Worker (pgwork.js; fallback arena.js `fightOutSliced`), same
   result for the same seed. House teams in pghouse.js (HOUSE_VER; 40 generated, VETERAN deeds so builds reach

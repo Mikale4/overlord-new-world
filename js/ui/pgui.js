@@ -1,20 +1,18 @@
 // Across worlds, on the arena's screen (ui.js openArena; game/pground.js): the Ranked Ladder, on its own tab in every
-// arena, and the trading post between worlds (E-Rantel's "Other worlds" tab).
+// arena. (The trading post between worlds, E-Rantel's "Other worlds" tab, was taken out at the owner's word: players
+// trade with each other in their own world.)
 import { esc } from './dom.js';
-import { ITEMS, RARITY_COLOR } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { RACES } from '../data/races.js';
-import { fmtCoins } from '../core/math.js';
-import { PG_ARENA, PG_TEAM, RANKED_WIN, RANKED_FAME_BOUTS, RANKED_LOSS_FAME, fameLeft, tradeable, rosterOf, keyOf, pickChars, fourOf } from '../game/pground.js';
+import { PG_TEAM, RANKED_WIN, RANKED_FAME_BOUTS, RANKED_LOSS_FAME, fameLeft, rosterOf, keyOf, pickChars, fourOf } from '../game/pground.js';
 import { houseTeam, houseFaces, growText } from '../game/pghouse.js';
-import { invCount, totalLevel, buildLabel } from '../rpg/character.js';
+import { totalLevel, buildLabel } from '../rpg/character.js';
 import { addFace } from '../render/faces.js';
 import { modelForChar } from '../game/entities.js';
 
 const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 const sumList = (sum) => (sum || []).map((s) => `${esc(s.n)} <span class="muted">${esc(s.c)}, lv ${s.l}</span>`).join(' · ');
 const signed = (d) => (d > 0 ? '+' + d : String(d));
-const itemName = (it) => { const I = ITEMS[it?.id]; return I ? `<b style="color:${RARITY_COLOR[I.rarity || 'common']}">${esc(I.name)}</b>` : `<b>${esc(it?.id || '?')}</b> <small class="warn">(not in this version)</small>`; };
 
 function histLine(h) {
   const vs = esc(h.vsName || h.vs);
@@ -114,7 +112,7 @@ function hook(ui) {
   if (ui.pgHooked) return;
   ui.pgHooked = true;
   ui.g.pg.listeners.add(() => {
-    const body = ui.modal?.classList.contains('arena') && (ui.arTab === 'ranked' || (ui.arTab === 'worlds' && ui.arId === PG_ARENA)) && ui.modal.querySelector('.abroad-body');
+    const body = ui.modal?.classList.contains('arena') && ui.arTab === 'ranked' && ui.modal.querySelector('.abroad-body');
     if (!body || ui.g.mode === 'battle') return;
     const y = body.scrollTop;
     if (ui.arTab === 'ranked') { body.innerHTML = rankedHTML(ui, ui.arId); bindRanked(ui, body); } else { body.innerHTML = worldsHTML(ui); bindWorlds(ui, body); }
@@ -138,58 +136,3 @@ export function bindRanked(ui, root) {
   ui.bind(root, '[data-pgfight]', (x) => { const id = ui.arId; if (x.pgfight === '1') ui.close(true); P.fight(x.pgfight === '1', ui.pgAtk, id); if (!P.bout) ui.pgAtk = null; });
 }
 
-export function worldsHTML(ui) {
-  const g = ui.g, S = g.S, P = g.pg, why = P.why();
-  const intro = '<p class="muted">Behind the stands is a trading post where anyone, from any world, can buy what you put up. It is kept with your account by the game\'s save program. (The ladder is on the Ranked Ladder tab, in every arena.)</p>';
-  if (why) return `${intro}<p class="warn">${esc(why)}</p>`;
-  if (P.stale()) setTimeout(() => P.refresh(), 0);
-  const state = `${P.busy ? `<p class="muted">${esc(P.busy)}</p>` : ''}${P.err ? `<p class="warn">${esc(P.err)}</p>` : ''}`;
-  if (!P.st) return `${intro}${state || '<p class="muted">Asking the trading post…</p>'}<div class="row"><button class="btn" data-pgre ${P.busy ? 'disabled' : ''}>Ask again</button></div>`;
-  const dis = P.busy ? 'disabled' : '';
-  // ---- the trading post
-  const T = P.trade || { rows: [], owed: [] }, mine = g.cloud?.account?.key, q = (ui.pgQ || '').toLowerCase();
-  const rows = T.rows.filter((x) => !q || (ITEMS[x.item.id]?.name || x.what || '').toLowerCase().includes(q) || (x.byName || '').toLowerCase().includes(q));
-  let tp = `<h3>The trading post</h3><p class="muted">Put something up at a price; anyone on any world can buy it. What you bought, sold or took back is handed over here, into whichever of your saves you have loaded. Not quest papers, and not World Items: each world has its own.</p>
-    <div class="row"><input class="pgq" data-pgq placeholder="Look for…" value="${esc(ui.pgQ || '')}"><button class="btn mini" data-pgre ${dis}>Look again</button></div>`;
-  tp += rows.length ? `<div class="col">${rows.slice(0, 60).map((x) => `<div class="item"><span>${x.item.n > 1 ? `${x.item.n} × ` : ''}${itemName(x.item)} <small class="muted">from ${esc(x.byName)} · ${ago(x.t)}</small>${ui.shelfHTML?.(x.item.id) || ''}</span>
-      ${x.by === mine ? `<button class="btn mini" data-pgback="${esc(x.id)}" ${dis}>Take back (${fmtCoins(x.price)})</button>` : `<button class="btn mini primary" data-pgbuy="${esc(x.id)}" ${dis || (S.coin < x.price || !tradeable(x.item.id) ? 'disabled' : '')}>Buy for ${fmtCoins(x.price)}</button>`}</div>`).join('')}</div>` : `<p class="muted">${q ? 'Nothing like that for sale.' : 'Nothing is for sale yet.'}</p>`;
-  // putting something up
-  const seen = new Map();
-  for (const s of S.inv) if (tradeable(s.id) && !seen.has(s.id + (s.col ? '#c' : ''))) seen.set(s.id + (s.col ? '#c' : ''), s);
-  const sel = ui.pgSel && S.inv.includes(ui.pgSel) ? ui.pgSel : null, I = sel && ITEMS[sel.id];
-  tp += '<h3>Sell</h3>';
-  if (sel) {
-    const most = I.stack ? invCount(S.inv, sel.id) : 1;
-    tp += `<div class="qcard"><b>${itemName(sel)}</b><small>its worth in a shop: ${fmtCoins(I.value || 0)} each${most > 1 ? ` · you have ${most}` : ''}</small>
-      <div class="row wrap">${most > 1 ? `<label>How many <input type="number" data-pgn min="1" max="${most}" value="${Math.min(most, ui.pgN || most)}"></label>` : ''}<label>Price, in copper <input type="number" data-pgp min="1" value="${ui.pgP || Math.max(1, (I.value || 1) * (most > 1 ? Math.min(most, ui.pgN || most) : 1))}"></label></div>
-      <p class="muted small" data-pgpv>${fmtCoins(ui.pgP || Math.max(1, (I.value || 1) * (most > 1 ? Math.min(most, ui.pgN || most) : 1)))} for all of it</p>
-      <div class="row"><button class="btn primary" data-pgsell ${dis}>Put it up</button><button class="btn" data-pgsel="" ${dis}>Not this</button></div></div>`;
-  } else tp += seen.size ? `<div class="row wrap">${[...seen.values()].slice(0, 80).map((s, i) => `<button class="btn mini" data-pgsel="${i}">${itemName(s)}${ITEMS[s.id].stack ? ` ×${invCount(S.inv, s.id)}` : ''}</button>`).join('')}</div>` : '<p class="muted">Nothing in your pack can be sold here.</p>';
-  ui.pgPick = [...seen.values()];
-  return `${intro}${state}${tp}`;
-}
-
-export function bindWorlds(ui, root) {
-  const g = ui.g, P = g.pg;
-  hook(ui);
-  ui.bind(root, '[data-pgre]', () => P.refresh());
-  const find = (id) => P.trade?.rows.find((x) => x.id === id);
-  // equipment: compared with what is worn and asked first (ui.js shopBuy); it is handed over later, so not put on here
-  ui.bind(root, '[data-pgbuy]', (x) => {
-    const r = find(x.pgbuy);
-    if (!r) return;
-    ui.shopBuy(r.item.id, r.price, () => { P.buy(r); return null; }, () => ui.openArena(PG_ARENA), { later: 'It comes through the trading post: once the sale goes through it is handed over here, into your bag, and you can put it on from there.' });
-  });
-  ui.bind(root, '[data-pgback]', (x) => P.takeBack(find(x.pgback)));
-  ui.bind(root, '[data-pgsel]', (x) => { ui.pgSel = x.pgsel === '' ? null : ui.pgPick?.[+x.pgsel] || null; ui.pgN = 0; ui.pgP = 0; P.emit(); });
-  const n = root.querySelector('[data-pgn]'), p = root.querySelector('[data-pgp]'), pv = root.querySelector('[data-pgpv]');
-  const show = () => { if (pv && p) pv.textContent = `${fmtCoins(Math.max(1, Math.floor(+p.value) || 1))} for all of it`; };
-  n?.addEventListener('change', () => { ui.pgN = Math.floor(+n.value) || 1; ui.pgP = 0; P.emit(); });
-  p?.addEventListener('input', () => { ui.pgP = Math.floor(+p.value) || 0; show(); });
-  ui.bind(root, '[data-pgsell]', () => {
-    const sel = ui.pgSel;
-    P.sell(sel, n ? +n.value : 1, Math.floor(+p?.value) || 0).then(() => { if (!P.err) { ui.pgSel = null; ui.pgP = 0; ui.pgN = 0; P.emit(); } });
-  });
-  const qi = root.querySelector('[data-pgq]');
-  qi?.addEventListener('change', () => { ui.pgQ = qi.value.trim(); P.emit(); });
-}

@@ -1460,7 +1460,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   made from and at which station and skill, what it goes into, and for a tome, what its spell does. Shop lists show
   the description for goods that have no stats.
 - **Gear on a shop's shelf** (every shop: the shops at home, the markets and the Eight Fingers abroad, an arena's
-  quartermaster, the Tomb's buyer and the trading post between worlds; ui.js shelfHTML, autogear.js shelfGear,
+  quartermaster and the Tomb's buyer; ui.js shelfHTML, autogear.js shelfGear,
   tests/shelf.test.mjs). Each piece of equipment shows:
   - the level it needs, in red if you are below it (in gold with Item Affinity, a human's Born Talent, which lets you
     wear it anyway);
@@ -2452,14 +2452,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     "just the result" is fought in a background thread, so the game never freezes while it is worked out.
   - **Not signed in, or the save program can't be reached:** the Ranked Ladder tab says why and shows the arena's own
     card of three bouts (easy, even, hard) under it, so fame and marks can still be earned.
-  - **The trading post** (E-Rantel's Proving Ground, the **Other worlds** tab). Put something from your pack up at a
-    price (not quest papers, not World Items); anyone on any world can buy it, once. What you bought, coin from what you
-    sold, and what you took back wait at the post and come into whichever of your saves you have loaded when you next
-    look in, and only once. A purchase or sale cut off by a lost connection is put right after a minute.
-  - **Its limits, plainly:** the save program decides the matches, the seeds, the ratings and who gets what at the
-    post, but it doesn't fight the bouts (a fight takes far more computing than a free Cloudflare Worker gets a
-    request), so a player's game reports the result; and defences and goods come from saves kept in players'
-    browsers. Someone who changes the game's code or their save could cheat either.
+  - **No trading post between worlds any more** (the owner's word: players trade with each other in their own world,
+    so it was redundant). E-Rantel's **Other worlds** tab is gone. Nothing was for sale or waiting there when it
+    closed; a save caught in the middle of a sale or purchase still has it put right (the coin or the thing back).
+  - **Its limits, plainly:** the save program decides the matches, the seeds and the ratings, but it doesn't fight the bouts (a fight takes far more computing than a free Cloudflare Worker gets a
+    request), so a player's game reports the result; and defences come from saves kept in players' browsers.
+    Someone who changes the game's code or their save could cheat either.
   - **The save program updates itself:** Cloudflare redeploys `server/worker.js` from this repository within a minute
     of every push to main, so the house's teams, their growth and the skipping of teams that are all yours are live.
     A game talking to an older save program still works: players fight each other with no house teams, house teams
@@ -5379,7 +5377,7 @@ js/data/                 races, classes, abilities, items, monsters, blocks, the
                          sixth_folk.js), the keepers of the other floors (deep_folk.js)
 js/ui/                   all menus and screens, the mini-map and town maps (minimap.js), the co-op screens
                          (coopui.js: the co-op panel, the player menu, prompts between players), the arenas'
-                         Ranked Ladder tab and the Proving Ground's trading post (pgui.js; its game side is
+                         Ranked Ladder tab (pgui.js; its game side is
                          js/game/pground.js, the house's teams js/game/pghouse.js, unseen bouts js/game/pgwork.js)
 js/net/link.js           online co-op's connections (PeerJS) and the list of open worlds (MQTT)
 js/cine/                 the cinematic and world-event engine: scene format and validator (format.js), compiler
@@ -5390,7 +5388,7 @@ docs/ONLINE.md           online co-op and the Proving Ground across worlds: how 
 vendor/                  three.js, PeerJS, MQTT.js and fflate (packs saves in the browser), served with the game
 docs/ROBLOX.md           the Roblox version (dropped) and what was built for it under tools/roblox
 server/worker.js         the save program: a Cloudflare Worker that keeps accounts and saves on the `saves` branch,
-                         and the Proving Ground's ladder and trading post (under pg/ there)
+                         and the Proving Ground's ladder (under pg/ there)
 tests/                   headless tests (node --test)
 ```
 

@@ -65,7 +65,6 @@ const SEEN_KEEP = 300;
 
 // Can this be sold at the trading post? Not a quest's papers, and not a World Item (each world has its own).
 export const tradeable = (id) => { const it = ITEMS[id]; return !!it && it.type !== 'quest' && it.rarity !== 'world' && !it.worldItem; };
-const tag = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const fail = (code, message) => Object.assign(new Error(message), { code });
 
 // A party as it goes onto the ladder: deep copies, everyone at full health.
@@ -206,9 +205,10 @@ export class ProvingWorlds {
   }
   refresh() {
     return this.run('Asking the ladder…', async () => {
-      const [st, tr] = await Promise.all([this.req('GET', '/pg'), this.req('GET', '/pg/trade')]);
-      this.st = st; this.trade = tr; this.asked = Date.now();
-      await this.settle();
+      this.st = await this.req('GET', '/pg'); this.asked = Date.now();
+      // the old trading post between worlds is closed; a save with a sale or purchase still in the air puts it right
+      const P = this.g.S?.pgPend;
+      if (P && (Object.keys(P.sell || {}).length || Object.keys(P.buy || {}).length)) { this.trade = await this.req('GET', '/pg/trade'); await this.settle(); }
       await this.house();
     }).then((r) => { if (this.auto) setTimeout(() => this.chore(), 2500); return r; });
   }
@@ -361,64 +361,10 @@ export class ProvingWorlds {
     }
   }
 
-  // ------------------------------------------------------------------------------------------- the trading post
+  // ------------------------------------------------------------------------------- what is left of the trading post
+  // The trading post between worlds (E-Rantel's Other worlds tab) was taken out at the owner's word: players trade in
+  // their own world. Nothing was listed or owed when it closed; this only puts right a save that was mid-sale.
   pend() { const S = this.g.S; S.pgPend ||= { sell: {}, buy: {} }; return S.pgPend; }
-  // Put something up for sale: it leaves your pack now, and comes back if the post refuses it.
-  sell(entry, n, price) {
-    const g = this.g, S = g.S, it = ITEMS[entry?.id];
-    if (!it || !tradeable(entry.id)) return this.oops('That can\'t be sold at the trading post.');
-    n = Math.max(1, Math.min(it.stack ? CH.invCount(S.inv, entry.id) : 1, Math.floor(n) || 1));
-    price = Math.floor(price);
-    if (!(price >= 1)) return this.oops('Set a price of at least 1 copper.');
-    return this.run('Putting it up for sale…', async () => {
-      let item;
-      if (it.stack) { if (!CH.invRemove(S.inv, entry.id, n)) throw fail('gone', 'You don\'t have that many.'); item = { id: entry.id, n }; } else {
-        const s = CH.invTake(S.inv, entry.id, entry);
-        if (!s) throw fail('gone', 'That is not in your pack any more.');
-        item = s.col ? { id: s.id, n: 1, col: s.col } : { id: s.id, n: 1 };
-      }
-      const t = tag(), P = this.pend();
-      P.sell[t] = { item, t: Date.now() };
-      g.autosave('trading post', true);
-      try {
-        await this.req('POST', '/pg/trade/sell', { item, price, name: S.player.name, what: it.name, tag: t });
-      } catch (e) {
-        if (e.code !== 'unavailable') { delete P.sell[t]; CH.invAdd(S.inv, item.id, item.n, item.col || null); }
-        throw e;
-      }
-      delete P.sell[t];
-      g.journal(`You put ${item.n > 1 ? item.n + ' × ' : ''}${it.name} up for sale at the Proving Ground's trading post for ${fmtCoins(price)}.`);
-      this.trade = await this.req('GET', '/pg/trade');
-      await this.settle();
-    });
-  }
-  // Buy something: paid now, handed over at once (or refunded if someone was quicker).
-  buy(x) {
-    const g = this.g, S = g.S;
-    if (!x || !tradeable(x.item?.id)) return this.oops('This version of the game doesn\'t know that, or it can\'t be traded. Reload the page to get the latest version.');
-    if (S.coin < x.price) return this.oops('You can\'t pay for that.');
-    return this.run('Buying…', async () => {
-      const P = this.pend();
-      S.coin -= x.price;
-      P.buy[x.id] = { price: x.price, t: Date.now(), what: x.what };
-      g.autosave('trading post', true);
-      try {
-        await this.req('POST', '/pg/trade/buy', { id: x.id, price: x.price, name: S.player.name });
-      } catch (e) {
-        if (e.code !== 'unavailable') { delete P.buy[x.id]; S.coin += x.price; }
-        throw e;
-      }
-      this.trade = await this.req('GET', '/pg/trade');
-      await this.settle();
-    });
-  }
-  takeBack(x) {
-    return this.run('Taking it back…', async () => {
-      await this.req('POST', '/pg/trade/back', { id: x.id });
-      this.trade = await this.req('GET', '/pg/trade');
-      await this.settle();
-    });
-  }
   // What waits for you at the post goes into this save; the post forgets it only once the save is written. A sale or
   // purchase that never got an answer is put right: a purchase that didn't go through is refunded, and something put
   // up for sale that never arrived comes back to your pack.

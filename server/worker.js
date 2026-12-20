@@ -224,8 +224,7 @@ export const isHouse = (k) => typeof k === 'string' && k.startsWith('h~');
 // a level (the game builds the rest: gear, drills). houseLvl is its level now (pghouse.js growLevels reckons the same).
 export const houseLvl = (l0, g) => Math.min(100, l0 + ((Math.max(0, g | 0) + 1) >> 1));
 function houseBeaten(R) { if (!R?.house) return; R.g = (R.g || 0) + 1; R.lvl = houseLvl(R.l0 ?? R.lvl, R.g); }
-const PG_MAX_LISTINGS = 300, PG_PER_SELLER = 12, PG_PRICE_MAX = 1e9, PG_OWED_MAX = 60;
-const ITEM_ID = /^[a-z0-9_]{1,60}(~[a-z0-9.]{1,60})?(\+[1-4])?$/;
+const PG_OWED_MAX = 60;
 const LADDER = 'pg/ladder.json', TRADE = 'pg/trade.json', partyPath = (key) => `pg/party/${key}.json`;
 // (owner's request) Seasons: the ladder starts again when PG_SEASON goes up. The first time the save program touches a
 // ladder of an older season (any change, the hourly cron, or GET /pg), it sets everyone back to the starting rating
@@ -361,14 +360,6 @@ function pgStale(rows, key, now) {
 }
 function pgRowDay(R, now) { const d = pgDay(now); if (R.day !== d) { R.day = d; R.n = 0; } }
 function str(v, max, what) { if (typeof v !== 'string' || !v.trim() || v.length > max) throw new Fail(400, `${what} is missing or too long.`); return v.trim(); }
-function cleanItem(it) {
-  if (!it || typeof it !== 'object' || !ITEM_ID.test(it.id || '')) throw new Fail(400, 'That is not something that can be sold here.');
-  const n = Math.floor(+it.n);
-  if (!(n >= 1 && n <= 999)) throw new Fail(400, 'Sell between 1 and 999 of something.');
-  const out = { id: it.id, n };
-  if (it.col && typeof it.col === 'object') { if (JSON.stringify(it.col).length > 400) throw new Fail(400, 'That is not something that can be sold here.'); out.col = it.col; }
-  return out;
-}
 function owe(T, key, entry) {
   const list = (T.owed[key] ||= []);
   list.push({ oid: Date.now().toString(36) + rand(4), t: Date.now(), ...entry });
@@ -575,34 +566,9 @@ export async function provingGround(gh, key, path, M, req, url) {
     const T = f?.json || tradeInit();
     return { rows: Object.values(T.rows).sort((a, b) => b.t - a.t), owed: T.owed[key] || [] };
   }
-  if (path === '/pg/trade/sell' && M === 'POST') {
-    const b = await body(req), item = cleanItem(b.item), tag = String(b.tag || '').slice(0, 24);
-    const price = Math.floor(+b.price);
-    if (!(price >= 1 && price <= PG_PRICE_MAX)) throw new Fail(400, 'Set a price of at least 1 copper.');
-    const name = str(b.name, 40, 'A name'), what = str(b.what, 80, 'What it is');
-    return pgChange(gh, TRADE, tradeInit, (T) => {
-      const old = tag && Object.values(T.rows).find((x) => x.by === key && x.tag === tag);
-      if (old) return new Keep(old); // sent twice
-      if (Object.keys(T.rows).length >= PG_MAX_LISTINGS) throw new Fail(409, 'The trading post is full. Try again later.');
-      if (Object.values(T.rows).filter((x) => x.by === key).length >= PG_PER_SELLER) throw new Fail(409, `You have ${PG_PER_SELLER} things up for sale already.`);
-      const id = now.toString(36) + rand(4), x = { id, by: key, byName: name, item, what, price, t: now, tag };
-      T.rows[id] = x;
-      return x;
-    }, `Trading post: ${key} sells ${item.id}`);
-  }
-  if (path === '/pg/trade/buy' && M === 'POST') {
-    const b = await body(req);
-    return pgChange(gh, TRADE, tradeInit, (T) => {
-      const x = T.rows[b.id];
-      if (!x) throw new Fail(410, 'Someone else bought that, or it was taken down.');
-      if (x.by === key) throw new Fail(409, 'That is yours: take it back instead.');
-      if (x.price !== Math.floor(+b.price)) throw new Fail(409, 'Its price has changed. Look again.');
-      delete T.rows[x.id];
-      owe(T, key, { kind: 'got', lid: x.id, item: x.item, what: x.what, paid: x.price, who: x.byName });
-      owe(T, x.by, { kind: 'sold', lid: x.id, tag: x.tag, item: x.item, what: x.what, coin: x.price, who: String(b.name || key).slice(0, 40) });
-      return { ok: true };
-    }, `Trading post: ${key} buys ${b.id}`);
-  }
+  // (owner's word) The trading post between worlds is closed: players trade with each other in their own world. Nothing
+  // was listed or owed when it closed; taking back and handing over stay, for anything left.
+  if ((path === '/pg/trade/sell' || path === '/pg/trade/buy') && M === 'POST') throw new Fail(410, 'The trading post between worlds is closed. Trade with the players in your own world.');
   if (path === '/pg/trade/back' && M === 'POST') {
     const b = await body(req);
     return pgChange(gh, TRADE, tradeInit, (T) => {

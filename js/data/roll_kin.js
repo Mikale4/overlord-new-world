@@ -26,7 +26,7 @@ export const KIN_SKILLS = {
   orc_blood_fury: { name: 'Red Fury', kind: 'buff', school: W, sp: 5, cd: 5, target: 'self', selfStatus: [['rage', 1, 4]], desc: 'Orc. The fury of the tribes, longer than anyone else\'s: you Rage for 4 turns (+50% damage, −25% defence, fearless).' },
   orc_bloodlust: { name: 'Tusks Red', kind: 'passive', school: W, mods: { killHeal: 0.12, atkPct: 0.08 }, desc: 'Orc. Each time you kill a foe you recover 12% of your maximum HP, and weapon damage +8%.' },
   // trolls and ogres: they do not stop
-  troll_hide: { name: 'Troll Hide', kind: 'passive', school: W, mods: { regen: 0.04, hpPct: 0.05 }, desc: 'Troll or ogre. Your wounds close as you watch: in battle you regain 4% of your maximum HP at the start of each of your turns (not while burning), and +5% maximum HP.' },
+  troll_hide: { name: 'Troll Hide', kind: 'passive', school: W, mods: { regen: 0.04, hpPct: 0.05 }, desc: 'Troll or ogre. Your wounds close as you watch: in battle you regain 4% of your maximum HP at the start of each of your turns (not while festering), and +5% maximum HP.' },
 
   // ================= Small folk: goblins, quagoa =================
   shiv: { name: 'Shiv', kind: 'melee', school: W, sp: 4, cd: 1, range: 1, power: 0.6, hits: 2, backBonus: 1, dtype: 'weapon', target: 'enemy', requires: { melee: true, edged: true }, desc: 'Needs a melee blade or point. Stab, stab: two quick blows of 60% weapon damage at an adjacent enemy, each with an extra 50% from behind.' },

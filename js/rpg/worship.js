@@ -19,7 +19,7 @@ import { CHARGE, chargeCost, BREAKS } from '../data/spiritualist.js';
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // what a cleansing prayer lifts first: what takes the turn away, then what holds or blinds, then what bleeds
-const CLEANSE = ['stun', 'sleep', 'frozen', 'charm', 'fear', 'silence', 'root', 'slow', 'blind', 'poison', 'burn', 'bleed', 'atk_down', 'def_down', 'mark', 'taunt'];
+const CLEANSE = ['stun', 'sleep', 'frozen', 'charm', 'fear', 'silence', 'root', 'slow', 'blind', 'poison', 'fester', 'burn', 'bleed', 'atk_down', 'def_down', 'mark', 'taunt'];
 const SHOW = { prayer: 'praying', chant: 'chanting' };
 const BROKEN_BY = { stun: 'stunned', sleep: 'put to sleep', frozen: 'frozen', charm: 'charmed', fear: 'frightened', silence: 'silenced', push: 'knocked off their knees' };
 const DARK = (t) => t.tags.includes('undead') || t.tags.includes('demon');

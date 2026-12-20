@@ -683,10 +683,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Half-Elf:** +1 attribute point at creation, +5% experience, +4 accuracy, mind effects 10% weaker.
   - **Werewolf** (like Lupusregina Beta): +1 move in battle, +5 accuracy, regenerates 2% of max HP each turn, and
     its weapon hits heal it for 5% of the damage they deal (gun shots and arrows too; nothing from the undead or
-    constructs). Regeneration always gives back at least 1 HP while you are hurt, so it works from level 1. A burn
-    stops regeneration of every kind while it lasts: the passive kind (a race's, a class passive's, gear's) and the
-    Regenerating status a heal over turns puts on (Regrowth, Blessed Rest, Mending Prayer, Bolster, Song of Rest...).
-    The battle log says so each turn, and every such skill says it in its text.
+    constructs). Regeneration always gives back at least 1 HP while you are hurt, so it works from level 1.
+    **Festering** (an ailment, below) stops regeneration of every kind while it lasts: the passive kind (a race's, a
+    class passive's, gear's) and the Regenerating status a heal over turns puts on (Regrowth, Blessed Rest, Mending
+    Prayer, Bolster, Song of Rest...). The battle log says so each turn, and every such skill says it in its text. A
+    burn doesn't: it only burns.
   - **Dragonoid** (like Sebas Tian): +2 defence, +10% max HP, fire damage −25%.
   - **Slime** (like Solution Epsilon): piercing halved, slashing −25%, immune to acid, poison, bleeding and
     blindness, but cold hurts 50% more.
@@ -1350,7 +1351,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     weapon's own, such as Viper's Fang's poison).
 - **On-hit effects.** A weapon can carry several: a pistol worked with Venomous and Serrated rolls its poison chance
   and its bleeding chance, each on its own, with every blow of it that lands. Searing does the same for burning (10%
-  to 35% by grade, 3 turns, fire damage; anything that regenerates doesn't while it burns). Searing's essence comes
+  to 35% by grade, 3 turns, fire damage). Searing's essence comes
   from the Flamberge, from Alchemist's Fire (1 point a flask), or from a piece already worked with it. The blows that
   carry these effects: a plain Attack, each hit of a weapon technique (Snipe, Quick Draw's two shots, Piercing Round
   on everyone in its line), a counter-attack, a Zone of Control free strike and an Overwatch shot (these three also
@@ -1360,6 +1361,18 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   before the target's resistances. At the anvil, pouring a second kind of on-hit essence into a weapon keeps the
   first, and welding two weapons keeps the on-hit affixes of both while there is room. Only the elements (Flaming,
   Frost, Shocking, Hallowed, Accursed) are one at a time. Tests: `tests/onhit.test.mjs`.
+- **Festering, the anti-heal ailment.** A festering wound regains no HP from regeneration (a race's, a passive's,
+  gear's, or the Regenerating status), and every heal on it restores half (potions, spells, a vampire's drain, all of
+  them). It lasts 3 turns, is a harmful status (resisted like the others, and shown on the unit), and Auto weighs it:
+  what it stops a foe regenerating, and more when the foe's side has healers.
+  - **Where it comes from:** the **Festering** affix (weapons only; 15% to 35% by grade a blow, 3 turns). Its essence
+    comes from Lich Dust (2 points) and Bone Dust (1). Three weapons carry it of their own: the **Gravethorn Dirk**
+    (dagger, level 16, 30%; the fence at Gold rank, and dens), the **Carrion Hook** (hand axe, level 26, 25%, and 20%
+    to bleed; the smith at Platinum) and the **Blightbarb Spear** (level 40, 35%, +4 accuracy; the smith at Mithril).
+  - **What cures it:** the cleansings that cure poison: Cure Toxin and Purge (2nd tier), Restoration and Grave
+    Restoration (3rd), Mass Cleansing, Herbal Poultice, Cure Disease, a Spiritualist's worship cleansing, a Spirit
+    Circle, and the **Antidote**. Rotting Bite's rot is still the harder one: it stops heals entirely.
+  Test: `tests/fester.test.mjs`.
 - **How the auto battle plays these combinations** (your companions on Auto, and every enemy):
   - **Counters, on both sides.** On Guard and Mind's Eye are weighed by the counters they will draw: the foes in
     reach, and nearly all of those taunted to you. A sword master surrounded by foes he taunted closes his eyes. Taunt

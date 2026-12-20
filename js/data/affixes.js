@@ -83,6 +83,8 @@ export const AFFIXES = {
   venomous: { name: 'Venomous', of: 'of Venom', on: ['weapon'], x: 'onhit', st: 'poison', apply: onHit('poison', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g) => `${10 + 5 * g}% to poison (${1 + g} + 0.4 × your level a turn, 3 turns)` },
   serrated: { name: 'Serrated', of: 'of Bleeding', on: ['weapon'], x: 'onhit', st: 'bleed', apply: onHit('bleed', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g) => `${10 + 5 * g}% to make bleed (${1 + g} + 0.4 × your level a turn, 3 turns)` },
   searing: { name: 'Searing', of: 'of Cinders', on: ['weapon'], x: 'onhit', st: 'burn', apply: onHit('burn', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g) => `${10 + 5 * g}% to set burning (${1 + g} + 0.4 × your level a turn, 3 turns)` },
+  // (the owner's anti-heal ailment: no regeneration while it lasts, and every heal restores half)
+  festering: { name: 'Festering', of: 'of Festering', on: ['weapon'], x: 'onhit', st: 'fester', apply: onHit('fester', (g) => 0.1 + 0.05 * g, 3), text: (g) => `${10 + 5 * g}% to make wounds fester (3 turns: no regeneration, heals restore half)` },
   stunning: { name: 'Stunning', of: 'of Concussion', on: ['weapon'], x: 'onhit', st: 'stun', apply: onHit('stun', (g) => 0.02 + 0.02 * g, 1), text: (g) => `${2 + 2 * g}% to stun for a turn` },
   vampiric: { name: 'Vampiric', of: 'of the Leech', on: ['weapon'], apply: (t, g) => mod(t, 'drain', 0.03 * g), text: (g) => `drains ${3 * g}% of weapon damage as HP` },
   // ---- magic
@@ -113,7 +115,7 @@ export const AFFIXES = {
   charming: { name: 'Charming', of: 'of Charm', on: ['armour', 'trinket'], apply: attr('cha'), text: (g) => `+${half(g)} Charisma` },
 };
 for (const [k, a] of Object.entries(AFFIXES)) a.id = k;
-export const EXCLUSIVE = { element: 'an added element (fire, cold, lightning, holy or negative)', onhit: 'something a blow leaves behind (poison, bleeding or a stun)' };
+export const EXCLUSIVE = { element: 'an added element (fire, cold, lightning, holy or negative)', onhit: 'something a blow leaves behind (poison, bleeding, burning, festering or a stun)' };
 export const ELEMENT_OF = Object.fromEntries(Object.values(AFFIXES).filter((a) => a.el).map((a) => [a.el, a.id]));
 export const ONHIT_OF = Object.fromEntries(Object.values(AFFIXES).filter((a) => a.st).map((a) => [a.st, a.id]));
 // Can affix k go on a piece of this group in this equipment slot?

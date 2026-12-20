@@ -1,6 +1,6 @@
 // Turn-based tactical squad combat on a height-mapped grid cut from the voxel world.
 // Pure logic: produces event lists that the battle view animates.
-import { ABILITIES, STATUS_NAMES, isSpellAb } from '../data/abilities.js';
+import { ABILITIES, STATUS_NAMES, isSpellAb, FESTER_HEAL } from '../data/abilities.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { MONSTERS, monsterStats, monsterXP, rollLoot } from '../data/monsters.js';
 import { RACES } from '../data/races.js';
@@ -22,7 +22,9 @@ const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen', 'shutdown']); // 
 const STANCES = new Set(['defend', 'fortress', 'guard', 'overwatch']); // last until the unit's next turn starts
 const MAGIC_SCHOOL = { arcane: 1, necro: 1, nature: 1, divine: 1, song: 1, spirit: 1, worship: 1 };
 const MENTAL = new Set(['fear', 'charm', 'sleep', 'taunt', 'atk_down']);
-const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'blind', 'atk_down', 'def_down', 'mark', 'taunt', 'silence', 'rot', 'coiled', 'engulfed']);
+// Festering: what a heal restores on a festering body (the rest is lost)
+export { FESTER_HEAL };
+const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mark', 'taunt', 'silence', 'rot', 'coiled', 'engulfed']);
 // What it costs in experience to cast a spell paid for in experience (Wish Upon a Star): a share of the next level.
 export const xpCostOf = (c, ab) => (ab?.xpCost && c ? Math.round(xpToNext(totalLevel(c) + (c.pendingLevels || 0)) * ab.xpCost) : 0);
 const MIND = new Set(['charm', 'fear', 'sleep']);
@@ -497,7 +499,7 @@ export class Battle {
     if (g.type === 'holy') return dark ? (5 + g.lvl * 0.7) * Math.max(0, k('holy')) : u.side === g.side ? mend : 0;
     if (g.type === 'unholy') return dark ? (u.side === g.side ? mend : 0) : u.side !== g.side && !u.tags.includes('construct') ? (5 + g.lvl * 0.7) * Math.max(0, k('negative')) : 0;
     if (g.type === 'spirit' && u.side === g.side) {
-      const bad = u.statuses.filter((s) => ['poison', 'burn', 'bleed', 'fear', 'charm', 'slow', 'blind'].includes(s.id)).length;
+      const bad = u.statuses.filter((s) => ['poison', 'fester', 'burn', 'bleed', 'fear', 'charm', 'slow', 'blind'].includes(s.id)).length;
       return -(bad * 4 + (u.maxMp > 0 && u.mp < u.maxMp ? 2 : 0));
     }
     return 0;
@@ -527,7 +529,7 @@ export class Battle {
       else if (u.side === g.side) this.heal(u, Math.round(3 + u.maxHp * 0.06), null);
     } else if (g.type === 'spirit' && !entering) {
       if (u.side !== g.side) return;
-      const bad = ['poison', 'burn', 'bleed', 'fear', 'charm', 'slow', 'blind'], had = u.statuses.filter((s) => bad.includes(s.id));
+      const bad = ['poison', 'fester', 'burn', 'bleed', 'fear', 'charm', 'slow', 'blind'], had = u.statuses.filter((s) => bad.includes(s.id));
       if (had.length) { u.statuses = u.statuses.filter((s) => !bad.includes(s.id)); this.emit({ type: 'text', uid: u.uid, text: `The spirits draw ${had.map((s) => STATUS_NAMES[s.id]?.toLowerCase() || s.id).join(', ')} out of ${u.name}.` }); }
       if (u.maxMp > 0 && u.mp < u.maxMp) { const got = Math.min(u.maxMp - u.mp, Math.round(3 + u.maxMp * 0.05)); u.mp += got; this.emit({ type: 'text', uid: u.uid, text: `${u.name} draws ${got} MP from the circle.` }); }
     } else if (g.type === 'unholy' && !entering) {
@@ -546,24 +548,23 @@ export class Battle {
     const gr = this.groundAt(u.x, u.z);
     if (gr) this.hazard(u, gr, false);
     if (!u.alive) return;
-    // damage over time, regeneration. A burn stops regeneration of every kind while it lasts: the passive kind (a
-    // troll's, Nature's Bond, Troll Hide, gear) and the Regenerating status of a heal over time (Regrowth, Blessed
-    // Rest, Mending Prayer, Bolster...), whichever comes first in the list
-    const burning = u.statuses.some((s) => s.id === 'burn');
-    if (burning && (u.s.regen || u.statuses.some((s) => s.id === 'regen'))) u.trollBurned = true;
+    // damage over time, regeneration. Festering (the owner's anti-heal ailment: a Festering weapon's blow, and the
+    // like) stops regeneration of every kind while it lasts: the passive kind (a troll's, Nature's Bond, Troll Hide,
+    // gear) and the Regenerating status of a heal over time (Regrowth, Blessed Rest, Mending Prayer, Bolster...). A
+    // burn does not (the owner's rule): it only burns.
+    const noRegen = this.has(u, 'fester') && (u.s.regen > 0 || this.has(u, 'regen'));
     for (const s of [...u.statuses]) {
       if (s.id === 'poison' || s.id === 'burn' || s.id === 'bleed') {
         this.damage(u, Math.max(1, Math.round(s.value || 3)), s.id === 'burn' ? 'fire' : s.id === 'poison' ? 'poison' : 'bleed', null, { dot: true });
       }
-      if (s.id === 'regen' && !u.trollBurned && u.alive) this.heal(u, Math.round(u.maxHp * (s.value || 0.05)), null, true);
+      if (s.id === 'regen' && !noRegen && u.alive) this.heal(u, Math.round(u.maxHp * (s.value || 0.05)), null, true);
       if (s.id === 'grace' && s.value > 0) this.heal(u, Math.round(s.value), null); // a Spiritualist's grace (rpg/worship.js)
     }
     // at least 1 HP, as MP regeneration gives at least 1 MP (1% of a level-1 vampire's 30 HP would round to nothing)
-    if (u.trollBurned && u.alive && u.hp < u.maxHp) this.emit({ type: 'text', uid: u.uid, text: `${u.name} is burning: no regeneration this turn.` });
-    if (u.alive && u.s.regen && !u.trollBurned && u.hp < u.maxHp) this.heal(u, Math.max(1, Math.round(u.maxHp * u.s.regen * (this.has(u, 'glutton') ? 2 : 1))), null, true); // a troll's Glutton: twice over
+    if (noRegen && u.alive && u.hp < u.maxHp) this.emit({ type: 'text', uid: u.uid, text: `${u.name}'s wounds are festering: no regeneration this turn.` });
+    if (u.alive && u.s.regen && !noRegen && u.hp < u.maxHp) this.heal(u, Math.max(1, Math.round(u.maxHp * u.s.regen * (this.has(u, 'glutton') ? 2 : 1))), null, true); // a troll's Glutton: twice over
     // MP regeneration (the casters' first passives, a Wellspring Ring, a Moonwell Amulet): a share of max MP each turn
     if (u.alive && u.s.mpRegen > 0 && u.maxMp > 0 && u.mp < u.maxMp) u.mp = Math.min(u.maxMp, u.mp + Math.max(1, Math.round(u.maxMp * u.s.mpRegen)));
-    u.trollBurned = false;
     if (!u.alive) return;
     this.wingCut = null;
     if (!this.uqStartTurn(u) || !u.alive) return; // the race passives (rpg/racial.js): coils, acid, allure, a ghost inside
@@ -1523,6 +1524,8 @@ export class Battle {
   heal(t, amount, src, quiet = false) {
     if (!t.alive || amount <= 0) return 0;
     if (this.has(t, 'rot')) { if (!quiet) this.emit({ type: 'text', text: `The rot in ${t.name}'s wounds will not let them close. (Rotting Bite)` }); return 0; }
+    // Festering (the anti-heal ailment): every heal restores half
+    if (this.has(t, 'fester')) amount = Math.max(1, Math.round(amount * FESTER_HEAL));
     const before = t.hp;
     t.hp = Math.min(t.maxHp, t.hp + amount);
     const got = t.hp - before;

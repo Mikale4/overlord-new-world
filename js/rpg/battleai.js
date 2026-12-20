@@ -371,6 +371,12 @@ export const BattleAI = {
       else if (sid === 'mark') v = C.partyDps * 0.2 * Math.min(turns, 2) * 0.8;
       else if (sid === 'def_down') v = C.partyDps * (val || 0.3) * 0.5 * Math.min(turns, 2);
       else if (sid === 'poison' || sid === 'burn' || sid === 'bleed') v = ((val || 3) + src.lvl * 0.4) * turns;
+      // Festering: worth the regeneration it stops (passive or the status) and half of what its friends could heal on it
+      else if (sid === 'fester') {
+        const regen = (t.s.regen || 0) * t.maxHp + (t.statuses.some((x) => x.id === 'regen') ? t.maxHp * 0.05 : 0);
+        const healers = C.foes.some((f) => f.abilities?.some((id) => ABILITIES[id]?.kind === 'heal')) ? 1 : 0;
+        v = (regen + healers * (4 + t.maxHp * 0.04)) * turns * (t.hp < t.maxHp ? 1 : 0.5);
+      }
       else if (sid === 'silence') v = t.abilities.some((id) => isSpellAb(ABILITIES[id])) ? d * 0.6 * Math.min(turns, 2) : 0;
       // a Spiritualist's prayer or chant gathering: what it would do is lost if this breaks it (rpg/worship.js)
       if (t.worship && BREAKS.has(sid) && !(sid === 'silence' && t.worship.kind === 'chant' && t.wor?.unshaken) && !((sid === 'fear' || sid === 'charm') && t.wor?.untroubled)) v += this.worshipStake(t) * (t.wor?.unbroken && !t.unbrokenUsed ? 0.3 : 1);
@@ -441,9 +447,9 @@ export const BattleAI = {
     // as much as it will need it (a song that tops up four friends who will still be at three quarters after the foes'
     // next blows is not worth four turns of blows)
     if (sid === 'regen') {
-      // a burn stops it while it lasts (combat.js startTurn): only the turns after the burn are worth anything
-      const burnt = t.statuses.find((x) => x.id === 'burn')?.turns || 0;
-      turns = Math.max(0, turns - burnt);
+      // Festering stops it while it lasts (combat.js startTurn): only the turns after it are worth anything
+      const fest = t.statuses.find((x) => x.id === 'fester')?.turns || 0;
+      turns = Math.max(0, turns - fest);
       if (!turns) return 0;
       const gets = Math.min(t.maxHp - t.hp + inc * turns, t.maxHp * (val || 0.05) * turns);
       const after = (t.hp - inc * turns) / t.maxHp;
@@ -650,7 +656,7 @@ export const BattleAI = {
           if (!t) continue;
           const dark = t.tags.includes('undead') || t.tags.includes('demon'), mend = Math.min(t.maxHp - t.hp, 3 + t.maxHp * 0.06) * 1.6;
           if (ab.ground[0] === 'spirit') { // a spirit circle: cleanses friends and gives them back MP
-            if (!this.hostile(u, t)) s += t.statuses.filter((st) => ['poison', 'burn', 'bleed', 'fear', 'charm', 'slow', 'blind'].includes(st.id)).reduce((a, st) => a + 4 + (st.value || 3) * st.turns, 0) + (t.maxMp ? Math.min(t.maxMp - t.mp, 3 + t.maxMp * 0.05) * 0.8 : 0);
+            if (!this.hostile(u, t)) s += t.statuses.filter((st) => ['poison', 'fester', 'burn', 'bleed', 'fear', 'charm', 'slow', 'blind'].includes(st.id)).reduce((a, st) => a + 4 + (st.value || 3) * st.turns, 0) + (t.maxMp ? Math.min(t.maxMp - t.mp, 3 + t.maxMp * 0.05) * 0.8 : 0);
             continue;
           }
           if (ab.ground[0] === 'unholy') { // defiled ground: mends the dark on your side, withers living foes

@@ -200,7 +200,7 @@ add('potion_red', { name: 'Red Healing Potion', type: 'consumable', stack: true,
 add('mana_potion', { name: 'Mana Potion', type: 'consumable', stack: true, value: 220, weight: 0, use: { mp: 30, battle: true, field: true } });
 add('dark_salve', { name: 'Grave Salve', type: 'consumable', stack: true, value: 150, weight: 0, use: { heal: 45, negative: true, battle: true, field: true }, desc: 'A black paste of grave-dust and negative energy. Heals the undead; sickens the living.' });
 add('stamina_draught', { name: 'Stamina Draught', type: 'consumable', stack: true, value: 60, weight: 0, use: { sp: 25, battle: true, field: true } });
-add('antidote', { name: 'Antidote', type: 'consumable', stack: true, value: 40, weight: 0, use: { cure: ['poison', 'bleed'], heal: 5, battle: true, field: true } });
+add('antidote', { name: 'Antidote', type: 'consumable', stack: true, value: 40, weight: 0, use: { cure: ['poison', 'fester', 'bleed'], heal: 5, battle: true, field: true } });
 add('holy_water', { name: 'Holy Water', type: 'consumable', stack: true, value: 80, weight: 0, use: { dmg: 26, dtype: 'holy', aoe: 1, range: 4, battle: true, only: ['undead', 'demon', 'fallen'], mult: 1.6 }, desc: 'Thrown: burns undead, demons and fallen angels in a small area. The living are only splashed.' });
 add('unholy_water', { name: 'Unholy Water', type: 'consumable', stack: true, value: 80, weight: 0, use: { dmg: 26, dtype: 'negative', aoe: 1, range: 4, battle: true }, desc: 'Thrown: negative energy withers the living in a small area, and sears angels worst. The undead are untouched.' });
 add('alchemist_fire', { name: 'Alchemist\'s Fire', type: 'consumable', stack: true, value: 90, weight: 0, use: { dmg: 20, dtype: 'fire', aoe: 1, range: 4, battle: true, status: ['burn', 0.6, 2, 4] } });
@@ -370,7 +370,7 @@ const DESC = {
   potion_greater: 'A strong blue potion that only master alchemists can brew. Very expensive.',
   mana_potion: 'Enfine herbs and ectoplasm, brewed to a pale violet. It restores a magic caster\'s mana.',
   stamina_draught: 'A bitter draught that brings back a fighter\'s wind.',
-  antidote: 'An extract of mushroom and Enfine herb. It cures poison and stops bleeding.',
+  antidote: 'An extract of mushroom and Enfine herb. It cures poison, cleans a festering wound and stops bleeding.',
   alchemist_fire: 'A clay flask of sticky liquid that bursts into flame when it breaks. Thrown, it burns everyone in a small area and can set them alight.',
   bread: 'A round loaf from a village oven.',
   rations: 'Hard bread, dried meat and cheese wrapped for the road. A journey on foot beyond the map eats them by the day.',

@@ -136,7 +136,7 @@ export const BLACKMARKET_CANON = ['sealing_crystal'];
 export const SHOP_RANKS = {
   general: [['copper', ['gambeson', 'fur_hat', 'buckler', 'rabbit_foot', 'hunting_knife', 'ash_quarterstaff']], ['iron', ['wolfskin_cloak', 'snakestone']]],
   village: [['copper', ['gambeson', 'buckler', 'ash_quarterstaff', 'fur_hat']]],
-  smith: [['iron', ['kite_shield', 'steel_sallet', 'spiked_knuckles']], ['silver', ['brigandine', 'spiked_shield', 'ember_blade']], ['gold', ['rimebite_axe', 'tiger_claws']], ['platinum', ['thunderhead_spear', 'bonebreaker']]],
+  smith: [['iron', ['kite_shield', 'steel_sallet', 'spiked_knuckles']], ['silver', ['brigandine', 'spiked_shield', 'ember_blade']], ['gold', ['rimebite_axe', 'tiger_claws']], ['platinum', ['thunderhead_spear', 'bonebreaker', 'carrion_hook']], ['mithril', ['blightbarb_spear']]],
   armor: [['iron', ['brigandine', 'archer_bracers', 'hunter_recurve']], ['silver', ['scout_leathers', 'ranger_cloak']], ['gold', ['lion_helm', 'elven_longbow']], ['mithril', ['dragonscale_mail']]],
   magic: [['iron', ['ember_core', 'wellspring_ring']], ['silver', ['wand_sparks', 'storm_glass']], ['gold', ['sage_robe', 'spellward_amulet', 'staff_winter']], ['mithril', ['archmage_robe', 'dragon_scale', 'moonwell_amulet']], ['orichalcum', ['archmage_staff', 'sage_diadem']], ['adamantite', ['staff_sage']]],
   temple: [['silver', ['pilgrim_vestments', 'bonebreaker']], ['mithril', ['saint_vestments']]],
@@ -148,7 +148,7 @@ export const SHOP_RANKS = {
   inn_fine: [['copper', ['lute', 'shepherd_pipes', 'tambourine', 'minstrel_doublet', 'troubadour_ring']], ['iron', ['feathered_cap', 'songbird_brooch', 'tavern_fiddle', 'lyre']],
     ['silver', ['lute_fine', 'silver_flute']], ['gold', ['troupe_coat', 'cittern_wayfarer', 'tabor', 'chorus_locket']], ['platinum', ['performers_cape', 'travelling_harp', 'muse_pendant']],
     ['mithril', ['velvet_masque', 'lute_moonwood', 'windsinger_flute', 'tuning_charm']], ['orichalcum', ['maestro_regalia', 'thunderskin_drum', 'starstrung_harp', 'virtuoso_signet']], ['adamantite', ['swansong_lute', 'golden_voice_circlet']]],
-  fence: [['copper', ['viper_fang']], ['silver', ['nightveil', 'boots_striding']]],
+  fence: [['copper', ['viper_fang']], ['silver', ['nightveil', 'boots_striding']], ['gold', ['gravethorn_dirk']]],
   // the Bareares' purple potion once you are known (data/canon_items.js); the red one when Nfirea has finally made it
   alchemy: [['gold', ['potion_purple']], ['adamantite', ['potion_red']]],
 };
@@ -187,7 +187,7 @@ export const BUILDING_LOOT = {
   manor: { pool: ['gemstone', 'potion_healing', 'quicksilver_ring', 'spellward_amulet', 'snakestone', 'silk_finery', 'feathered_cap', 'lute_fine', 'slashed_silks', 'silver_flute'], n: [1, 3], coin: [200, 900] },
   guild: { pool: ['potion_healing', 'archer_bracers', 'boots_striding', 'snakestone', 'rabbit_foot'], n: [1, 3], coin: [50, 400] },
   barracks: { pool: ['rations', 'gambeson', 'steel_sallet', 'kite_shield', 'brigandine'], n: [1, 3], coin: [20, 150] },
-  den: { pool: ['lockpick', 'smoke_pellet', 'viper_fang', 'nightveil', 'dark_salve'], n: [1, 3], coin: [80, 500] },
+  den: { pool: ['lockpick', 'smoke_pellet', 'viper_fang', 'gravethorn_dirk', 'nightveil', 'dark_salve'], n: [1, 3], coin: [80, 500] },
   temple: { pool: ['holy_water', 'potion_healing', 'pilgrim_vestments', 'bonebreaker'], n: [1, 2], coin: [20, 200] },
 };
 

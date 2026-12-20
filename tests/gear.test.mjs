@@ -86,7 +86,7 @@ test('enchantments are real: added damage, on-hit statuses, regeneration, drain,
   const rows = (id) => Object.fromEntries(CH.itemStats(ITEMS[id]).map((r) => [r.label, r.value]));
   assert.equal(rows('ember_blade')['Added damage'], '+3 fire per hit');
   assert.match(rows('viper_fang')['On hit'], /35% chance: Poison/);
-  assert.equal(rows('trollblood_ring').Regeneration, '3% HP per turn, not while burning');
+  assert.equal(rows('trollblood_ring').Regeneration, '3% HP per turn, not while festering');
   assert.equal(rows('guardian_armor').Tier, 'End game');
 });
 

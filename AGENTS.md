@@ -126,6 +126,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Festering, an anti-heal ailment; a burn no longer stops regeneration** (the owner's call).
+  - `combat.js`: `FESTER_HEAL = 0.5`, 'fester' in BAD. `startTurn` stops passive and status regen while festering
+    (log line "wounds are festering"); `heal()` halves after the rot check. Spirit Circle cleanses it.
+  - `abilities.js`: STATUS_NAMES/HELP; the auto line on regen skills now reads " Regeneration stops while
+    festering."; race traits, roll skills and the item row say "not while festering". Cleanse lists: Cure Toxin,
+    Purge, Restoration, Mass Cleansing, Herbal Poultice, Grave Restoration, Cure Disease, worship CLEANSE, Antidote.
+  - `affixes.js` `festering` (onhit, weapons); essences from lich_dust (2) and bone_dust (1) in `forge.js`.
+    Weapons `gravethorn_dirk`, `carrion_hook` (first base item with `onHits`), `blightbarb_spear`; sold via
+    `treasure.js` SHOP_RANKS (fence gold, smith platinum/mithril) and the den pool.
+  - `battleai.js`: statusValue('fester') on a foe; regen worth only after the fester turns.
+  - Test: `tests/fester.test.mjs` (replaces burn_regen). itemstats now knows `onHits` is shown.
 - **The trading post between worlds is gone** (the owner: players trade in their own world, so it was redundant).
   - E-Rantel's Other worlds tab, `worldsHTML`/`bindWorlds` (pgui.js) and `sell`/`buy`/`takeBack` (pground.js) are
     removed. `refresh` asks `/pg/trade` only when `S.pgPend` has something in the air, then `settle()` as before.
@@ -172,12 +183,7 @@ Done, and deployed:
   - Test: `tests/wteams.test.mjs`. Checked in the browser: Carne, E-Rantel market, forest jobs and Arwintar.
   - **Known:** the ladder's name generator can repeat a first name within a team; fixing it would rename the house
     teams.
-- **A burn stops every kind of regeneration.** `combat.js startTurn`: before, only the passive `u.s.regen` was
-  stopped; the Regenerating status (45 skills: Regrowth, Blessed Rest, Bolster...) still healed while burning. Now
-  `burning` is checked before the status loop, both are stopped, and the log says "is burning: no regeneration this
-  turn". `battleai.js statusValue('regen')` counts only the turns after the burn. `abilities.js`: every skill with a
-  regen status or `mods.regen` gets " Regeneration stops while burning." unless its text says it already; race traits
-  and the item row ("% HP per turn, not while burning") too. Test: tests/burn_regen.test.mjs.
+- **(Superseded by Festering, above.)** A burn once stopped every kind of regeneration; that rule is gone.
 - **Ranked Ladder: old defences of five faced as four.** Defences put up before `PG_TEAM = 4` (ade444fa3) were
   whole parties on file (wawa's had five). `server/worker.js`: `PG_TEAM`, `pgFour` (strongest four by level, in
   order), `pgFourParty` (party files as read in `/pg/bout` and `/pg/chore`), `pgFourRows` (rows' `sum` and `lvl`,

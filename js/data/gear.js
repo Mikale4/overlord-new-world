@@ -107,7 +107,12 @@ export function defineGear(add, W) {
   add('pilgrim_vestments', { name: 'Pilgrim\'s Vestments', type: 'armor', slot: 'body', def: 3, wc: 'cloth', heal: 5, mp: 8, value: 4000, weight: 1, lvl: 11, rarity: 'fine', vis: { armor: 'priest' },
     desc: 'Grey vestments worn on the road to the Holy City. Healing power +5.' });
 
+  // Festering blades (the owner's anti-heal ailment; this game's own): wounds that will not close
+  wpn('gravethorn_dirk', 'dagger', { name: 'Gravethorn Dirk', dmg: [5, 10], w: { crit: 10 }, onHit: ['fester', 0.3, 3], value: 6000, lvl: 16, rarity: 'fine', vis: { weapon: 'dagger', metal: 'dark' },
+    desc: 'A black thorn of a blade, cut from something that grew over a grave. 30% chance with every blow to make the wound fester for 3 turns: no regeneration, and every heal restores half.' });
   // ---------------------------------------------------------------- late (levels 20-31)
+  wpn('carrion_hook', 'handaxe', { name: 'Carrion Hook', dmg: [10, 18], onHits: [['fester', 0.25, 3], ['bleed', 0.2, 3, 6]], value: 24000, lvl: 26, rarity: 'rare', vis: { weapon: 'axe', metal: 'blood' },
+    desc: 'A barbed hand-axe that drags the wound open as it comes out. 25% chance with every blow to make it fester for 3 turns (no regeneration, heals restore half), and 20% to make it bleed.' });
   wpn('bloodthirst', 'longsword', { name: 'Bloodthirst', dmg: [9, 19], mods: { drain: 0.15 }, value: 22000, lvl: 22, rarity: 'rare', vis: { weapon: 'sword', metal: 'blood' },
     desc: 'An orichalcum sword with a red groove that is never quite clean. It drinks: 15% of the damage you deal with weapons comes back to you as HP.' });
   wpn('dragontooth_halberd', 'halberd', { name: 'Dragon-tooth Halberd', dmg: [14, 26], extra: ['fire', 8], value: 30000, lvl: 25, rarity: 'rare', vis: { weapon: 'halberd', metal: 'orichalcum' },
@@ -130,6 +135,8 @@ export function defineGear(add, W) {
     desc: 'A ring of liquid metal that never stops moving. Neither will you: +6 Evasion, +1 Move.' });
 
   // ---------------------------------------------------------------- end (levels 32+)
+  wpn('blightbarb_spear', 'spear', { name: 'Blightbarb Spear', dmg: [16, 28], w: { acc: 4 }, onHit: ['fester', 0.35, 3], value: 70000, lvl: 40, rarity: 'rare', vis: { weapon: 'spear', metal: 'dark' },
+    desc: 'Its head is set with barbs that break off in the wound. 35% chance with every blow to make it fester for 3 turns: no regeneration, and every heal restores half. +4 accuracy.' });
   add('guardian_armor', { name: 'Guardian Armour', type: 'armor', slot: 'body', def: 30, wc: 'heavy', mods: { undying: 1 }, value: 200000, weight: 8, lvl: 32, rarity: 'legend', canon: true, grade: 'Kingdom treasure', holder: 'Gazef Stronoff', vis: { armor: 'plate', armorCol: 0x50607a },
     desc: 'From the story: one of the treasures of the Re-Estize Kingdom, all of adamantite, said to turn aside a killing blow. Gazef Stronoff wore it at the Katze Plains. Once each battle, a blow that would kill you leaves you at 1 HP.' });
   add('gauntlets_endurance', { name: 'Gauntlets of Endurance', type: 'hands', slot: 'hands', def: 4, wc: 'heavy', mods: { endless: 1 }, value: 120000, weight: 2, lvl: 30, rarity: 'legend', canon: true, grade: 'Kingdom treasure', holder: 'Gazef Stronoff',

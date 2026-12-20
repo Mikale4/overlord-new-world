@@ -20,7 +20,7 @@ export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 
 export const ABILITIES = {
   tempest_predator: {name:'Predator',kind:'passive',school:'racial',mods:{when:'melee',drain:.15},desc:'Feed on contact: every melee hit heals you for 15% of the damage it deals (not from undead or constructs). After a won battle, each fallen monster is analyzed for a new skill.'},
   tempest_sage: {name:'Great Sage',kind:'passive',school:'racial',mods:{int:2,mpRegen:.03},desc:'Analyze monster skills and recover 3% MP each turn.'},
-  tempest_regen: {name:'Intrinsic Regeneration',kind:'passive',school:'racial',mods:{regen:.04},desc:'Recover 4% HP per turn unless burning.'},
+  tempest_regen: {name:'Intrinsic Regeneration',kind:'passive',school:'racial',mods:{regen:.04},desc:'Recover 4% HP per turn unless festering.'},
   tempest_raphael: {name:'Raphael',kind:'passive',school:'racial',mods:{int:5,mpRegen:.06,resist:{cold:.5,fire:.5}},desc:'Improve absorption, halve cold and fire damage and recover 6% MP per turn.'},
   tempest_beelzebuth: {name:'Beelzebuth',kind:'spell',school:'racial',mp:16,cd:3,range:5,aoe:2,power:1.5,stat:'matk',dtype:'acid',target:'enemy',lifesteal:.4,desc:'Consume enemies in a two-cell radius. Drain 40% of damage.'},
   zoltraak: { name:'Zoltraak',kind:'spell',school:'arcane',tier:4,mp:18,range:10,power:1.25,base:25,stat:'matk',dtype:'arcane',target:'enemy',sure:true,desc:'A focused beam against one enemy within 10 cells. Never misses. Deals 25 + 125% of your Spell power.' },
@@ -43,7 +43,7 @@ export const ABILITIES = {
   two_weapon_mastery: { name: 'Two-Weapon Mastery', kind: 'passive', school: 'martial', mods: { twoWeapon: 2 }, desc: 'Your off-hand blow lands as surely as the first: no Accuracy penalty, and your full damage bonus.' },
   devotion: { name: 'Devotion', kind: 'passive', school: 'divine', mods: { healPct: 0.25, mdef: 2, mpRegen: 0.02 }, desc: 'Healing power +25% (it also powers your holy attack spells), +2 Magic Defence, and in battle you regain 2% of your maximum MP at the start of each of your turns.' },
   arcane_well: { name: 'Arcane Well', kind: 'passive', school: 'arcane', mods: { mpPct: 0.2, matkPct: 0.1, mpRegen: 0.02 }, desc: '+20% maximum MP, +10% Spell power, and in battle you regain 2% of your maximum MP at the start of each of your turns.' },
-  natures_bond: { name: 'Nature\'s Bond', kind: 'passive', school: 'nature', mods: { regen: 0.03, mpRegen: 0.02, resist: { poison: 0.75 } }, desc: 'In battle you regain 3% of your maximum HP (not while burning) and 2% of your maximum MP at the start of each of your turns, and poison deals 25% less damage to you.' },
+  natures_bond: { name: 'Nature\'s Bond', kind: 'passive', school: 'nature', mods: { regen: 0.03, mpRegen: 0.02, resist: { poison: 0.75 } }, desc: 'In battle you regain 3% of your maximum HP (not while festering) and 2% of your maximum MP at the start of each of your turns, and poison deals 25% less damage to you.' },
   bushido: { name: 'Bushido', kind: 'passive', school: 'martial', mods: { mdef: 2, fort: 2, immune: ['fear'] }, desc: 'The warrior\'s code steadies the mind: you cannot be made Afraid, and +2 Magic Defence and +2 Fortitude.' },
   standoff: { name: 'Standoff', kind: 'passive', school: 'martial', mods: { when: 'ranged', standoff: 4 }, desc: 'While you hold a ranged weapon: you start every battle at least 4 cells from the nearest enemy (stepping back as little as that takes, as far as the ground allows), not in their reach. With others on your side to hold the front you start further back: 5 cells with one or two of them, 6 with three or more.' },
   firearms: { name: 'Firearms Training', kind: 'passive', school: 'martial', mods: { when: 'gun', acc: 6, crit: 5 }, desc: 'While you hold a gun (a musket or pistol): +6 Accuracy and +5% critical-hit chance.' },
@@ -122,7 +122,7 @@ export const ABILITIES = {
   spirit_bolt: { name: 'Spirit Bolt', kind: 'spell', school: 'spirit', mp: 3, range: 6, base: 6, power: 0.75, stat: 'matk', dtype: 'arcane', target: 'enemy', desc: 'Send an angry spirit at one enemy within 6 cells: 6 + 75% of your Nature power in arcane damage.' },
   hex: { name: 'Hex', kind: 'debuff', school: 'spirit', mp: 4, cd: 2, range: 6, target: 'enemy', status: [['def_down', 0.75, 3, 0.2], ['atk_down', 0.5, 3, 0.15]], desc: 'Curse one enemy within 6 cells: 75% chance of Defence down (−20%) and 50% chance of Attack down (−15% damage), each for 3 turns. Nature power against their Magic Defence.' },
   spirit_mend: { name: 'Spirit Mend', kind: 'heal', school: 'spirit', mp: 5, range: 5, base: 9, power: 0.8, stat: 'heal', energy: 'spirit', target: 'ally', field: true, desc: 'The spirits knit an ally within 5 cells, or you: 9 + 80% of your Healing power. Spirits mend the living and the undead alike (not constructs). Works outside battle too.' },
-  spirit_circle: { name: 'Spirit Circle', kind: 'buff', school: 'spirit', mp: 8, cd: 4, range: 5, target: 'cell', aoe: 1, ground: ['spirit', 3], desc: 'Draw a 3×3 circle within 5 cells for 3 turns. An ally who starts a turn inside is cleansed of poison, burning, bleeding, fear, charm, slow and blindness, and regains 3 + 5% of their max MP.' },
+  spirit_circle: { name: 'Spirit Circle', kind: 'buff', school: 'spirit', mp: 8, cd: 4, range: 5, target: 'cell', aoe: 1, ground: ['spirit', 3], desc: 'Draw a 3×3 circle within 5 cells for 3 turns. An ally who starts a turn inside is cleansed of poison, festering, burning, bleeding, fear, charm, slow and blindness, and regains 3 + 5% of their max MP.' },
   call_ancestor: { name: 'Call Ancestor', kind: 'summon', school: 'spirit', mp: 10, cd: 5, target: 'cell', range: 3, summon: { id: 'ancestor_spirit', n: 1, turns: 5 }, desc: 'An ancestor spirit rises on a free cell within 3 cells and fights for you for 5 turns: it floats, strikes with a chill touch and throws spirit bolts.' },
   ancestors_watch: { name: 'Ancestors\' Watch', kind: 'passive', school: 'spirit', mods: { undying: 1 }, desc: 'Once per battle, a blow that would drop you leaves you at 1 HP instead: your ancestors are not finished with you. Stacks with any other last stand you have (a Death Knight\'s Undying, say): each one saves you once.' },
   spirit_storm: { name: 'Spirit Storm', kind: 'spell', school: 'spirit', mp: 14, cd: 2, range: 7, aoe: 1, base: 14, power: 0.9, stat: 'matk', dtype: 'cold', target: 'enemy', status: [['fear', 0.35, 2]], desc: 'A howling host of spirits sweeps a 3×3 area within 7 cells: every enemy in it takes 14 + 90% of your Nature power in cold damage, with a 35% chance to be Afraid for 2 turns. Allies in the area are passed over.' },
@@ -176,7 +176,7 @@ export const ABILITIES = {
   bless: { name: 'Bless', kind: 'buff', school: 'divine', tier: 1, mp: 5, cd: 3, target: 'self', aoe: 3, allies: true, selfStatus: [['bless', 1, 3]], desc: '1st tier. You and every ally within 3 cells are Blessed for 3 turns: +10 accuracy and +10% damage.' },
   holy_smite: { name: 'Holy Smite', kind: 'spell', school: 'divine', tier: 1, mp: 5, range: 6, power: 0.6, base: 7, stat: 'heal', dtype: 'holy', target: 'enemy', vs: { undead: 1.5, demon: 1.5 }, desc: '1st tier. Holy light strikes one enemy within 6 cells for 7 + 60% of your Healing power, ×1.5 against undead and demons.' },
   middle_cure: { name: 'Middle Cure Wounds', kind: 'heal', school: 'divine', tier: 2, mp: 9, range: 5, power: 1.3, base: 22, stat: 'heal', target: 'ally', field: true, desc: '2nd tier. Heal an ally or yourself (within 5 cells) for 22 + 130% of your Healing power. Works outside battle too.' },
-  cure_toxin: { name: 'Cure Toxin', kind: 'heal', school: 'divine', tier: 2, mp: 5, range: 5, power: 0.2, base: 4, stat: 'heal', target: 'ally', cleanse: ['poison', 'burn', 'bleed', 'blind'], field: true, desc: '2nd tier. Cure an ally within 5 cells of poison, burning, bleeding and blindness, and heal them a little (4 + 20% of your Healing power).' },
+  cure_toxin: { name: 'Cure Toxin', kind: 'heal', school: 'divine', tier: 2, mp: 5, range: 5, power: 0.2, base: 4, stat: 'heal', target: 'ally', cleanse: ['poison', 'fester', 'burn', 'bleed', 'blind'], field: true, desc: '2nd tier. Cure an ally within 5 cells of poison, festering, burning, bleeding and blindness, and heal them a little (4 + 20% of your Healing power).' },
   protection: { name: 'Protection Energy', kind: 'buff', school: 'divine', tier: 2, mp: 8, cd: 2, range: 5, target: 'ally', status: [['def_up', 1, 3, 0.35], ['mdef_up', 1, 3, 0.35]], desc: '2nd tier. An ally within 5 cells gains +35% defence and +35% magic defence for 3 turns.' },
   summon_angel: { name: 'Summon Angel (3rd Tier)', kind: 'summon', school: 'divine', tier: 3, mp: 18, cd: 5, target: 'cell', range: 3, summon: { id: 'archangel_flame', n: 1, turns: 5 }, desc: '3rd tier. Call an Archangel Flame onto a free cell within 3 cells. It fights for you for 5 turns.' },
   turn_undead: { name: 'Turn Undead', kind: 'spell', school: 'divine', tier: 3, mp: 14, cd: 3, target: 'self', aoe: 3, power: 1.0, base: 18, stat: 'heal', dtype: 'holy', onlyTag: 'undead', status: [['fear', 0.6, 2]], desc: '3rd tier. Holy power bursts from you: every undead enemy within 3 cells takes 18 + 100% of your Healing power and has a 60% chance to flee in fear for 2 turns. The living are untouched.' },
@@ -295,7 +295,7 @@ export const ABILITIES = {
   summon_dragon: { name: 'Summon Skeletal Dragon', kind: 'summon', school: 'monster', mp: 30, cd: 99, uses: 1, target: 'cell', range: 3, summon: { id: 'skeletal_dragon', n: 1, turns: 99 }, desc: 'The Orb of Death calls a skeletal dragon. Once per battle.' },
   stinger: { name: 'Stiletto Thrust', kind: 'melee', school: 'monster', sp: 6, cd: 1, range: 1, power: 1.6, dtype: 'pierce', critBonus: 30, target: 'enemy', desc: 'Clementine\'s favoured thrust: 160% damage, piercing, with +30% critical chance.' },
   nullify: { name: 'Upper Tier Physical Nullification', kind: 'passive', school: 'monster', mods: { nullify: 60 }, desc: 'Attacks from beings below level 60 cannot harm this creature.' },
-  regen_troll: { name: 'Troll Regeneration', kind: 'passive', school: 'monster', mods: { regen: 0.06 }, desc: 'Regenerates 6% HP each turn unless burned.' },
+  regen_troll: { name: 'Troll Regeneration', kind: 'passive', school: 'monster', mods: { regen: 0.06 }, desc: 'Regenerates 6% HP each turn unless festering.' },
   magic_immunity: { name: 'Magic Immunity (6th Tier)', kind: 'passive', school: 'monster', mods: { spellImmune: 6 }, desc: 'Spells of 6th tier and below have no effect.' },
 
   // --- Divine and nature magic in undead hands: negative energy (data/raceclass.js swaps these in) ---
@@ -313,7 +313,7 @@ export const ABILITIES = {
   // the undead forms of Heavy Recover (canon, 3rd tier) and the Paladin's Lay on Hands: the same numbers, negative energy
   dark_recover: { name: 'Heavy Dark Recover', kind: 'heal', school: 'divine', tier: 3, mp: 13, range: 5, power: 1.44, base: 22, stat: 'heal', target: 'any', energy: 'negative', harmLiving: true, field: true, desc: '3rd tier. Negative energy: heal an undead ally or yourself (within 5 cells) for 22 + 144% of your Healing power, or turn it on a living creature as negative damage. Works outside battle too.' },
   grave_touch: { name: 'Touch of the Grave', kind: 'heal', school: 'divine', mp: 6, cd: 3, range: 1, power: 1.4, base: 14, stat: 'heal', target: 'any', energy: 'negative', harmLiving: true, field: true, desc: 'Negative energy through your hand: an adjacent undead ally, or yourself, heals 14 + 140% of your Healing power; laid on a living creature, it is negative damage instead. Works outside battle too.' },
-  purge: { name: 'Purge', kind: 'heal', school: 'divine', tier: 2, mp: 5, range: 5, power: 0.2, base: 4, stat: 'heal', target: 'ally', energy: 'negative', cleanse: ['poison', 'burn', 'bleed', 'blind'], field: true, desc: '2nd tier. Strip poison, burning, bleeding and blindness from an ally within 5 cells. An undead ally is also mended a little (4 + 20% of your Healing power); a living one is cleansed but not healed.' },
+  purge: { name: 'Purge', kind: 'heal', school: 'divine', tier: 2, mp: 5, range: 5, power: 0.2, base: 4, stat: 'heal', target: 'ally', energy: 'negative', cleanse: ['poison', 'fester', 'burn', 'bleed', 'blind'], field: true, desc: '2nd tier. Strip poison, festering, burning, bleeding and blindness from an ally within 5 cells. An undead ally is also mended a little (4 + 20% of your Healing power); a living one is cleansed but not healed.' },
   rot_mend: { name: 'Rot and Renewal', kind: 'heal', school: 'nature', tier: 2, mp: 8, range: 5, target: 'any', power: 0.5, base: 8, stat: 'heal', energy: 'negative', harmLiving: true, status: [['regen', 1, 3, 0.06]], harmStatus: [['poison', 0.6, 2]], field: true, desc: '2nd tier. Rot that mends the dead: an undead creature within 5 cells heals 8 + 50% of your Healing power now, then 6% of their max HP at the start of each of their next 3 turns. A living one takes it as negative damage instead, with a 60% chance to be Poisoned for 2 turns.' },
   unholy_smite: { name: 'Unholy Smite', kind: 'spell', school: 'divine', tier: 1, mp: 5, range: 6, power: 0.6, base: 7, stat: 'heal', dtype: 'negative', target: 'enemy', vs: { angel: 1.5 }, desc: '1st tier. Negative energy strikes one enemy within 6 cells for 7 + 60% of your Healing power, ×1.5 against angels. It mends undead enemies instead of hurting them.' },
   desecrate: { name: 'Desecrate', kind: 'buff', school: 'divine', tier: 2, mp: 7, cd: 4, range: 5, target: 'cell', aoe: 1, ground: ['unholy', 3], desc: '2nd tier. Defile a 3×3 patch of ground within 5 cells for 3 turns. Undead and demons on your side who start a turn on it recover 3 + 6% of their max HP; living enemies who start a turn on it take negative damage (5, +0.7 per level of yours). Living allies feel only a chill.' },
@@ -431,16 +431,16 @@ for (const [race, fams] of Object.entries(RACE_CLASS)) for (const [fam, f] of Ob
 for (const [base, calling, id, a] of FORMS) ABILITIES[id] = { ...a, formOf: base, calling };
 // The gun forms of the racial hunter lines' bow skills, for those who hunt with a gun (data/callings.js GUN_FORMS).
 for (const [base, id, a] of GUN_FORMS) ABILITIES[id] = { ...a, gunOf: base };
-// A burn stops regeneration of every kind while it lasts (rpg/combat.js startTurn): every skill that regenerates, or
-// heals over turns (the Regenerating status), says so.
+// Festering (the anti-heal ailment) stops regeneration of every kind while it lasts (rpg/combat.js startTurn): every
+// skill that regenerates, or heals over turns (the Regenerating status), says so. A burn does not stop it.
 for (const a of Object.values(ABILITIES)) {
   const st = [...(a.status || []), ...(a.selfStatus || [])].some((x) => Array.isArray(x) && x[0] === 'regen');
-  if ((st || (a.mods?.regen || 0) > 0) && typeof a.desc === 'string' && !/(not while|unless|while) burn/i.test(a.desc)) a.desc = `${a.desc.trimEnd()} Regeneration stops while burning.`;
+  if ((st || (a.mods?.regen || 0) > 0) && typeof a.desc === 'string' && !/fester/i.test(a.desc)) a.desc = `${a.desc.trimEnd()} Regeneration stops while festering.`;
 }
 
 // Battle statuses (combat.js applies them; the names and help text live here so the UI and skill text agree).
 export const STATUS_NAMES = {
-  stun: 'Stunned', sleep: 'Asleep', charm: 'Charmed', fear: 'Afraid', root: 'Rooted', slow: 'Slowed', haste: 'Hasted', poison: 'Poisoned', burn: 'Burning',
+  stun: 'Stunned', sleep: 'Asleep', charm: 'Charmed', fear: 'Afraid', root: 'Rooted', slow: 'Slowed', haste: 'Hasted', poison: 'Poisoned', burn: 'Burning', fester: 'Festering',
   bleed: 'Bleeding', regen: 'Regenerating', blind: 'Blinded', atk_up: 'Attack up', atk_down: 'Attack down', def_up: 'Defence up', def_down: 'Defence down',
   mdef_up: 'Magic defence up', eva_up: 'Evasion up', acc_up: 'Accuracy up', shield: 'Shielded', hidden: 'Hidden', mark: 'Marked', taunt: 'Taunted',
   guarded: 'Guarded', fortress: 'Fortress', rage: 'Rage', bless: 'Blessed', flameblade: 'Flame blade', defend: 'Defending', sunweak: 'Sunlight weakness',
@@ -451,11 +451,14 @@ export const STATUS_NAMES = {
   praying: 'Praying', chanting: 'Chanting', grace: 'Grace', intercede: 'Interceded for', choir: 'Choir of Heaven',
   ...UQ_STATUS_NAMES,
 };
+// Festering (combat.js heal): every heal on a festering unit restores this share of it
+export const FESTER_HEAL = 0.5;
 export const STATUS_HELP = {
   sheathed: 'their next melee blow comes from the sheath: +25% damage, +20% critical chance',
   stun: 'loses their next turn', sleep: 'skips turns until damaged (a succubus\'s sleep lasts its turns, blows or not)', charm: 'attacks their own side until damaged (a succubus\'s charm lasts its turns, blows or not); leaves yours alone', frozen: 'loses a turn', fear: 'runs away and deals 20% less damage',
-  root: 'cannot move', slow: 'turns come 40% later, 1 less move', haste: 'turns come 50% sooner, 1 more move', poison: 'takes damage each turn', burn: 'takes fire damage each turn, and regains no HP from regeneration (passive or the Regenerating status) while it lasts',
-  bleed: 'takes damage each turn', regen: 'recovers HP each turn (not while burning)', blind: '−30 accuracy', mark: 'takes 20% more damage', taunt: 'must attack whoever taunted them',
+  root: 'cannot move', slow: 'turns come 40% later, 1 less move', haste: 'turns come 50% sooner, 1 more move', poison: 'takes damage each turn', burn: 'takes fire damage each turn',
+  fester: 'wounds fester: regains no HP from regeneration (passive or the Regenerating status), and every heal restores half; cured by the cleansings that cure poison (Cure Toxin, Purge, Restoration and the like) and by an Antidote',
+  bleed: 'takes damage each turn', regen: 'recovers HP each turn (not while festering)', blind: '−30 accuracy', mark: 'takes 20% more damage', taunt: 'must attack whoever taunted them',
   hidden: 'cannot be targeted from range; next attack is a sneak attack', guarded: 'attacks on them hit the guardian', fortress: 'takes half damage', bless: '+10 accuracy, +10% damage',
   rage: '+50% damage, −25% defence, fearless', flameblade: 'weapon hits add fire damage', shield: 'a barrier absorbs damage', wet: 'lightning hurts more, frost freezes, fire is dulled',
   empower: 'Spell, Nature and Healing power raised',

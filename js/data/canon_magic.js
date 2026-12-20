@@ -78,8 +78,8 @@ sp('shock_wave', 'Shock Wave', 2, 'arcane', 'spell', { cd: 1, range: 5, line: 5,
   (a) => `An unseen wave that crumples armour, down a 5-cell line: ${D(a)} to everyone on it, allies included, with a 25% chance to stun.`);
 sp('thunderlance', 'Thunderlance', 2, 'arcane', 'spell', { range: 7, line: 7, target: 'cell', dtype: 'lightning', ...roll(2, 1.05) },
   (a) => `A spear of lightning down a 7-cell line: ${D(a)} to everyone on it, allies included. Soaked targets take 50% more.`);
-sp('cure_disease', 'Cure Disease', 2, 'divine', 'heal', { range: 5, target: 'ally', ...roll(2, 0.5, 'heal'), cleanse: ['poison', 'bleed'], field: true },
-  (a) => `Purge sickness from an ally within 5 cells: ends Poison and Bleeding and heals ${D(a)}. (There is no disease in this game; this is what it cures here.)`);
+sp('cure_disease', 'Cure Disease', 2, 'divine', 'heal', { range: 5, target: 'ally', ...roll(2, 0.5, 'heal'), cleanse: ['poison', 'fester', 'bleed'], field: true },
+  (a) => `Purge sickness from an ally within 5 cells: ends Poison, Festering and Bleeding and heals ${D(a)}. (There is no disease in this game; this is what it cures here.)`);
 sp('hawk_eye', 'Hawk Eye', 2, 'arcane', 'buff', { range: 5, target: 'ally', status: [['acc_up', 1, 4, 15]] },
   'An ally within 5 cells sees like a hawk: +15 accuracy for 4 turns.');
 sp('lesser_strength', 'Lesser Strength', 2, 'arcane', 'buff', { range: 5, target: 'ally', status: [['atk_up', 1, 3, 0.15]] },

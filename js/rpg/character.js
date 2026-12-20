@@ -1373,7 +1373,7 @@ export function unequip(c, inv, slot) {
 // (two daggers can differ in critical chance; a greatsword trades accuracy for damage). derived() is the
 // reader: a field that is not listed here does nothing.
 const WC_TEXT = { cloth: 'Cloth', light: 'Light', medium: 'Medium', heavy: 'Heavy' };
-const STATUS_SHOWN = { poison: 'Poison', burn: 'Burning', bleed: 'Bleeding', slow: 'Slow', stun: 'Stun', root: 'Rooted', fear: 'Fear', charm: 'Charm', sleep: 'Sleep', blind: 'Blind' };
+const STATUS_SHOWN = { poison: 'Poison', burn: 'Burning', bleed: 'Bleeding', fester: 'Festering (no regeneration, heals halved)', slow: 'Slow', stun: 'Stun', root: 'Rooted', fear: 'Fear', charm: 'Charm', sleep: 'Sleep', blind: 'Blind' };
 const TRAINING = { simple: 'Simple', martial: 'Martial', monk: 'Monk', gun: 'Gun (Gunner)' };
 const signed = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '±0');
 export const resistText = (v) => (v < 0 ? 'absorbs' : v === 0 ? 'immune' : v === 1 ? 'normal' : v < 1 ? `−${Math.round((1 - v) * 100)}%` : `+${Math.round((v - 1) * 100)}% (weak)`);
@@ -1423,7 +1423,7 @@ export function itemStats(it, grow = 1) {
   // (poison, bleeding and burning tick for the weapon's number plus 0.4 for each of the wielder's levels: combat.js applyStatus)
   for (const h of AF.onHitsOf(it)) row('On hit', `${Math.round(h[1] * 100)}% chance: ${STATUS_SHOWN[h[0]] || h[0]} (${h[3] && ['poison', 'bleed', 'burn'].includes(h[0]) ? `${h[3]} + 0.4 × your level a turn, ` : ''}${h[2]} turn${h[2] > 1 ? 's' : ''})`, h[1], true);
   const M = it.mods || {};
-  if (M.regen) row('Regeneration', `${Math.round(M.regen * 1000) / 10}% HP per turn, not while burning`, M.regen);
+  if (M.regen) row('Regeneration', `${Math.round(M.regen * 1000) / 10}% HP per turn, not while festering`, M.regen);
   if (M.mpRegen) row('MP regeneration', `${Math.round(M.mpRegen * 1000) / 10}% MP per turn`, M.mpRegen);
   if (M.drain) row('Life drain', `${Math.round(M.drain * 100)}% of weapon damage`, M.drain);
   if (M.counter) row('Counter chance', `+${Math.round(M.counter * 100)}%`, M.counter);

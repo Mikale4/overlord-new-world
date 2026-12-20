@@ -2,7 +2,7 @@
 // the engine calls these hooks at the moments each passive works, and the AI (rpg/battleai.js) values the ones you
 // use through uqValue. A unit has a race passive when it is a person of that race (u.kind 'char', not a beast in
 // someone's service); a Doppelganger's Copycat lends it another's for a few turns (u.mimic).
-import { ABILITIES, STATUS_NAMES, isSpellAb } from '../data/abilities.js';
+import { ABILITIES, STATUS_NAMES, isSpellAb, FESTER_HEAL } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
 import { MONSTERS, monsterXP, rollLoot } from '../data/monsters.js';
 import { UNIQUE, practiceBonus, breathOf } from '../data/unique.js';
@@ -314,6 +314,7 @@ export const Racial = {
   // Blood Pool (vampire): drink what a blow drained; past full HP it is kept, up to half max HP
   drink(u, amt) {
     const got = this.heal(u, amt, u, true);
+    if (this.has(u, 'fester')) amt = Math.round(amt * FESTER_HEAL); // the half a festering wound loses is not kept either
     if (this.uqHas(u, 'vampire') && amt > got) {
       const cap = Math.round(u.maxHp * 0.5), s = this.stat(u, 'bloodpool'), have = s?.value || 0;
       const add = Math.min(cap - have, Math.round(amt - got));

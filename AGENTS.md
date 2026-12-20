@@ -126,6 +126,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Auras rework** (the owner's ask: "a level 30 aura looks exactly… the same as a level 100 aura"; karma, class and
+  mastery auras): js/render/auras.js rewritten, keeping `auraOptions` and the `Auras` API (update/select/rows/
+  points) that game.js, ui.js and tests/frieren.test.mjs use. Two `Batch` ShaderMaterial point clouds (additive
+  glow GLOW_MAX, normal-blend smoke SMOKE_MAX for dark smoke) with sizes in world units (uScale from fov and
+  drawing-buffer height). Exports `AURA_KINDS` (14 kinds: col, rise, flick/hop/sway, mark), `kindOfClass`
+  (CLASS_KIND, then KIND_BY_NAME regexes, then caster type), `auraKind`, `karmaAura` (saint ≥500, good ≥150,
+  evil ≤−150, fiend ≤−500), `masteredClasses`, `auraTier` (45/60/75/90/100 → 1..5). drawAura layers by tier,
+  drawMark per kind, drawExtras (karma halo/wings/pool/horns/red eyes using `model.rotation.y` for facing,
+  mastery stars + ring at 3+, World Item rings via `holdsWorldItem`). New settings auraStyle (Dynamic/Classic,
+  Classic = old swirl in `classic()`), auraLayers (Everything/Level and class/Level only); auraMotion default now
+  Flowing. tests/auras.test.mjs. Visual checks were rendered with a throwaway page (not committed).
 - **Alchemist's brews** (the owner's ask: "existing usable items" as an Alchemist's weapon): data/items.js `BREWS`
   (smoke_pellet, alchemist_fire, unholy_water, dark_salve, antidote, potion_minor/healing/greater, mana_potion,
   stamina_draught; never holy_water) set `ITEMS[id].brew`; `BREW_W` the weapon template (range 4, ranged, `brew`).

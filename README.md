@@ -5251,9 +5251,43 @@ roll. You keep the contents. While she travels alone, you can trade for
 unconsumed finds. Only 13 reviewed wilderness caches qualify. Seals, story,
 quest, dungeon and player storage are excluded. New caches require review.
 
-**Settings → Aura graphics** controls quality, motion, density, distance, count,
-target filter and battle effects. Start with Minimal and Still on phones or use
-Off. Visible strength begins at level 30 for martial and magical characters alike.
+**Settings → Aura graphics** controls quality, animation, density, distance, count,
+target filter, battle effects, style and what it shows. On a slow phone use Minimal,
+Still or Off. Visible strength begins at level 30 for martial and magical characters alike.
+
+**What an aura looks like** (the owner's ask: a level 30 aura and a level 100 aura must look different, and
+there must be karma, class and mastery auras; every look here is this game's own). Style **Dynamic** (the
+default) builds the aura in layers that join as the level rises:
+
+- **30:** a faint haze of colour around the body and a thin column of rising motes.
+- **45:** a ring of light on the ground with a glow running round it, and the class's mark (below).
+- **60:** strands of light winding up around the body.
+- **75:** a second broken ring turning the other way, and a wave of power rolling out from the feet.
+- **90:** three orbs with tails on tilted orbits around the chest, three strands, and two waves.
+- **100:** a crown of light turning over the head, a pillar of light, and sparks thrown off the body.
+
+Motes, rings and strands also grow thicker, taller and brighter with each level inside those steps.
+
+**The class's kind** is the kind most of your class levels belong to. It sets the colours, how the motes move
+and the mark: Flame (warriors and knights: flickering tongues), Shadow (thieves, assassins, ninja, dark knights:
+dark smoke), Ki (monks: rings rising), Song (bards: notes), Wild (rangers, druids, beasts: leaves), Arcane
+(arcane casters: runes), Divine (divine casters: rays), Spirit (Spiritualists: orbs), Death (necromancers and
+undead lines: wisps sinking), Infernal (demon and devil lines: embers and red smoke), Frost (falling snow),
+Storm and Spark (sky and storm lines; Gunners and automata: crackling arcs) and Dragon (dragon lines: embers).
+A monster with no classes gets the kind of what it is.
+
+**What it shows: Everything** adds these on top (Level and class leaves them off; Level only drops the mark too):
+
+- **Karma.** Good (150 or more): a golden halo and light drifting up. Saint (500 or more): the halo, wings of
+  light behind the back, and white feathers falling. Evil (−150 or less): a dark pool at the feet with wisps
+  crawling up out of it. Fiend (−500 or less): a wider pool, black smoke pouring off the shoulders in two
+  horns, crimson cinders, and eyes that glow red.
+- **Mastered classes.** A star circles above the head for every class at its last level (up to 8), in that
+  class's colour. Three or more are joined by a ring of light.
+- **World Item.** Carrying one equipped turns two rings of every colour at the waist.
+
+Style **Classic** keeps the old single swirl that only changes colour and strength. Animation **Flowing** is
+now the default for new settings; a saved Still stays Still until you change it.
 Suppression also changes pre-fight estimates and reduces how far ordinary wild
 packs detect you in solo play. Mana Detection and Unclouded Sight last one hour.
 Casting tier 6 or higher in combat drops suppression. Real combat stats are unchanged.

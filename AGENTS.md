@@ -124,6 +124,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Online: live portraits of your characters** (owner: "instead of a boring letter... a portrait of the character
+  and they're animated and move their head around"). render/faces.js (one shared renderer, per-row 2D canvases,
+  head look-around/nod/tilt over the idle), coopkeep.js `face` on kept records (faceOf/cleanFace/keptFace), worldindex
+  chars carry `face`. Tests: coopkeep (24), worldindex (10).
 - **Online screen redesign, and deleting characters from worlds** (owner: "I want to be able to delete characters
   from those worlds so they don't have to pop up"; "make the online world cards better"). coopui.js openCoop rebuilt:
   Your worlds as cards (`.coop-world.kind-*`, a row per character of yours with Play), Start or join panels, Open

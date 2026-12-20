@@ -901,7 +901,10 @@ table.pgtop tr.ok td { color: var(--good, #9fd89f); }
 .coop-char.empty { padding: 8px 12px 10px; }
 .coop-char .btn { margin: 0; flex: 0 0 auto; min-width: 88px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .coop-char .btn .ic { width: 15px; height: 15px; }
-.coop-av { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 16px; color: #fff8e6; background: radial-gradient(circle at 35% 30%, hsl(var(--h) 45% 42%), hsl(var(--h) 40% 22%)); border: 1px solid hsl(var(--h) 45% 60% / 0.65); text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+.coop-av { position: relative; overflow: hidden; flex: 0 0 auto; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 18px; color: #fff8e6; background: radial-gradient(circle at 50% 35%, hsl(var(--h) 38% 34%), hsl(var(--h) 35% 14%) 75%); border: 1.5px solid hsl(var(--h) 45% 62% / 0.7); box-shadow: 0 0 0 2px rgba(0,0,0,0.35), inset 0 -6px 12px rgba(0,0,0,0.35); text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+.coop-av .coop-face { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.coop-av.has-face { color: transparent; text-shadow: none; }
+.coop-char.own .coop-av { border-color: var(--gold); }
 .coop-who { flex: 1; min-width: 0; }
 .coop-who > b { display: block; font-size: 15px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .coop-who > b i { font-style: normal; font-weight: normal; font-size: 11px; color: var(--gold2); margin-left: 4px; padding: 0 6px; border-radius: 999px; border: 1px solid rgba(216,180,106,0.45); }
@@ -922,5 +925,5 @@ table.pgtop tr.ok td { color: var(--good, #9fd89f); }
   .coop-wt b { font-size: 16.5px; }
   .coop-char { padding: 8px 10px; gap: 9px; }
   .coop-char .btn { min-width: 0; padding: 8px 12px; }
-  .coop-av { width: 32px; height: 32px; font-size: 14px; }
+  .coop-av { width: 42px; height: 42px; font-size: 16px; }
 }

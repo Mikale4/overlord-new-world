@@ -57,7 +57,49 @@ export function ownPart(text) {
 export function record(text) {
   const S = ownPart(text);
   const lvl = Object.values(S.player?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || S.player?.lvl || 1;
-  return { who: whoOf(S), real: Date.now(), name: String(S.player?.name || '?').slice(0, 30), lvl, day: Math.floor((S.t || 0) / 86400) + 1, data: packKept(JSON.stringify(S)) };
+  const face = faceOf(S.player);
+  return { who: whoOf(S), real: Date.now(), name: String(S.player?.name || '?').slice(0, 30), lvl, day: Math.floor((S.t || 0) / 86400) + 1, ...(face ? { face } : {}), data: packKept(JSON.stringify(S)) };
+}
+
+// What a character looks like, to draw its portrait on the Online screen (ui/coopui.js, render/faces.js) without
+// opening its whole save: its race, sex, look and the gear that shows. Kept records and your account's list of
+// worlds carry it (face).
+const FACE_GEAR = ['main', 'off', 'body', 'head', 'cloak'];
+export function faceOf(P) {
+  if (!P || typeof P !== 'object' || typeof P.race !== 'string') return null;
+  const eq = {};
+  for (const s of FACE_GEAR) if (typeof P.equip?.[s] === 'string') eq[s] = P.equip[s];
+  return cleanFace({ id: P.id, race: P.race, sex: P.sex, look: P.look, eq, form: P.form, monster: P.monster, preset: P.preset });
+}
+// (a face as it came from a record or the list: only what draws a figure, small) or null
+export function cleanFace(f) {
+  if (!f || typeof f !== 'object' || typeof f.race !== 'string' || f.race.length > 40) return null;
+  const str = (v, n = 60) => (typeof v === 'string' && v.length <= n ? v : undefined);
+  const out = { race: f.race, sex: f.sex === 'f' ? 'f' : 'm' };
+  if (str(f.id, 80)) out.id = f.id;
+  if (f.look && typeof f.look === 'object' && !Array.isArray(f.look)) {
+    try { if (JSON.stringify(f.look).length <= 2000) out.look = f.look; } catch { /* left out */ }
+  }
+  const eq = {};
+  for (const s of FACE_GEAR) if (str(f.eq?.[s])) eq[s] = f.eq[s];
+  if (Object.keys(eq).length) out.eq = eq;
+  for (const k of ['form', 'monster', 'preset']) if (str(f[k])) out[k] = f[k];
+  return out;
+}
+// A kept character's face: its own, or for a record from before faces were kept, read out of its save (once).
+const faces = new Map();
+export function keptFace(c) {
+  if (!c) return null;
+  if (c.face) return cleanFace(c.face);
+  if (typeof c.data !== 'string') return null;
+  const k = c.who + '|' + c.real;
+  if (!faces.has(k)) {
+    let f = null;
+    try { f = faceOf(JSON.parse(unpackKept(c.data)).player); } catch { /* none */ }
+    if (faces.size > 40) faces.clear();
+    faces.set(k, f);
+  }
+  return faces.get(k);
 }
 
 // Other characters of yours a world keeps besides the one you played last: playing another character, or the
@@ -70,7 +112,8 @@ export const ALTS_MAX = 3;
 function one(r) {
   if (!r || typeof r !== 'object' || typeof r.data !== 'string' || !r.data || r.data.length > KEEP_MAX) return null;
   if (!Number.isFinite(r.real) || typeof r.who !== 'string' || r.who.length > 120) return null;
-  return { who: r.who, real: r.real, name: String(r.name ?? '?').slice(0, 30), lvl: Math.max(1, Math.floor(+r.lvl || 1)), day: Math.max(1, Math.floor(+r.day || 1)), data: r.data };
+  const face = cleanFace(r.face);
+  return { who: r.who, real: r.real, name: String(r.name ?? '?').slice(0, 30), lvl: Math.max(1, Math.floor(+r.lvl || 1)), day: Math.max(1, Math.floor(+r.day || 1)), ...(face ? { face } : {}), data: r.data };
 }
 // (a member's kept record: their last-played character, and in `alts` their others) the same, cleaned, or null
 export function cleanRecord(r) {

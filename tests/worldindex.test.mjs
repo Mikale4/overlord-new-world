@@ -262,3 +262,15 @@ test('Play on one character of several, by its mark, on a device that never had 
   assert.equal(r.S.coin, 4242);
   await r.session.release();
 });
+
+test('the list carries each character\'s face, so a device that never had the world draws them', async () => {
+  const w = { ...W(), persistent: true };
+  const pc = makeGame('overlord_nw_r_mihe_pc9_', 'Mihe'), phone = makeGame('overlord_nw_r_mihe_phone9_', 'Mihe');
+  const S = { coop: { ...w }, created: 7, player: { id: 'p7', name: 'Aisha', race: 'ghost', sex: 'f', look: { hair: 2 }, equip: { main: 'musket', body: null }, classes: { gunner: 75 } } };
+  await WI.syncIndex(pc, [S]);
+  mem.delete('overlord_nw_worlds_a:mihe');
+  const e = (await WI.syncIndex(phone)).find((x) => x.id === w.id);
+  assert.deepEqual(e.chars[0].face, { race: 'ghost', sex: 'f', id: 'p7', look: { hair: 2 }, eq: { main: 'musket' } });
+  // (a later entry of her without a face keeps the one known)
+  assert.deepEqual(WI.mergeChars(e.chars, [{ who: e.chars[0].who, name: 'Aisha', lvl: 76, real: e.chars[0].real + 5 }])[0].face.race, 'ghost');
+});

@@ -1,0 +1,128 @@
+// Live portraits for lists of characters (the Online screen's rows, ui/coopui.js): a small bust of each, head and
+// shoulders, alive: breathing, looking about on its own, now and then a nod or a tilt of the head, back to you.
+// One renderer, made when the first portrait is added, draws them all in turn, each into its own little canvas
+// (a WebGL context each would run out on a phone), about 24 times a second, only those on screen, and none while the
+// page is hidden. It frees itself, and the figures, once none of its canvases are left on the page.
+import * as THREE from '../../vendor/three/three.module.min.js';
+import { animate, disposeModel } from './models.js';
+
+const PX = 128; // each bust is drawn this many pixels square
+const FPS = 24;
+let R = null;
+
+// Draw make() (a figure: entities.modelForChar of a character) in canvas, alive. seed: anything that tells one
+// character from another (its mark), so each looks about in its own way. False when this device can't draw it.
+export function addFace(canvas, make, seed = '') {
+  if (!R && !begin()) return false;
+  canvas.width = PX; canvas.height = PX;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return false;
+  let h = 2166136261;
+  for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+  R.list.push({ cv: canvas, ctx, make, rnd, model: null, failed: false, t: rnd() * 3, next: 0.6 + rnd() * 1.5, cur: { x: 0, y: 0, z: 0 }, tgt: { x: 0, y: 0, z: 0 }, nod: 0, side: rnd() < 0.5 ? -1 : 1 });
+  return true;
+}
+
+function begin() {
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    gl.outputColorSpace = THREE.SRGBColorSpace;
+    gl.setPixelRatio(1); gl.setSize(PX, PX, false); gl.setClearColor(0x000000, 0);
+    const scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight(0xfff2dc, 0x4a3a2a, 1.6));
+    const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(1.5, 3, 4); scene.add(key);
+    const rim = new THREE.DirectionalLight(0x9ab8ff, 0.8); rim.position.set(-3, 2, -2); scene.add(rim);
+    const cam = new THREE.PerspectiveCamera(24, 1, 0.02, 60);
+    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    R = { gl, scene, cam, list: [], last: performance.now(), acc: 1, still, raf: requestAnimationFrame(frame) };
+    return true;
+  } catch (e) {
+    console.warn('Portraits are not drawn on this device:', e);
+    return false;
+  }
+}
+function end() {
+  cancelAnimationFrame(R.raf);
+  for (const e of R.list) if (e.model) disposeModel(e.model);
+  R.gl.dispose(); R.gl.forceContextLoss?.();
+  R = null;
+}
+
+function frame(now) {
+  if (!R) return;
+  R.list = R.list.filter((e) => { if (e.cv.isConnected) return true; if (e.model) disposeModel(e.model); return false; });
+  if (!R.list.length) { end(); return; }
+  R.raf = requestAnimationFrame(frame);
+  R.acc += Math.min(0.25, (now - R.last) / 1000); R.last = now;
+  if (R.acc < 1 / FPS || document.hidden) return;
+  const dt = Math.min(0.15, R.acc); R.acc = 0;
+  let built = false;
+  for (const e of R.list) {
+    if (e.failed) continue;
+    if (!e.model) {
+      if (built) continue; // (one new figure a frame, so opening the screen doesn't stall)
+      built = true;
+      try { e.model = e.make(); frameBust(e); } catch (err) { e.failed = true; console.warn('portrait', err); continue; }
+      e.cv.parentElement?.classList.add('has-face');
+    }
+    const r = e.cv.getBoundingClientRect();
+    if (r.width === 0 || r.bottom < 0 || r.top > innerHeight) continue;
+    pose(e, dt);
+    R.scene.add(e.model);
+    R.cam.position.copy(e.eye); R.cam.lookAt(e.aim);
+    R.gl.render(R.scene, R.cam);
+    R.scene.remove(e.model);
+    e.ctx.clearRect(0, 0, PX, PX);
+    e.ctx.drawImage(R.gl.domElement, 0, 0, PX, PX);
+  }
+}
+
+// Where the camera stands for a bust of this figure: in front of its head, a little to one side, looking at the
+// face and down to the shoulders (from the head's own box, so a horned, hooded or small figure is framed too).
+const box = new THREE.Box3(), v = new THREE.Vector3(), size = new THREE.Vector3();
+function frameBust(e) {
+  const m = e.model, rig = m.userData.rig, ht = m.userData.height || 1.8;
+  m.rotation.y = 0.28 * e.side;
+  animate(m, 0.01, 'idle');
+  m.updateMatrixWorld(true);
+  if (rig?.head && rig.kind !== 'gel' && rig.kind !== 'static') {
+    box.setFromObject(rig.head);
+    box.getCenter(v); box.getSize(size);
+    const head = Math.max(0.12, Math.min(size.y, ht * 0.35));
+    const span = head * 1.6; // the head (its box runs from the neck) and the tops of the shoulders
+    const d = (span / 2) / Math.tan(THREE.MathUtils.degToRad(12));
+    e.aim = new THREE.Vector3(v.x, v.y - head * 0.14, v.z);
+    e.eye = new THREE.Vector3(v.x, v.y - head * 0.02, v.z + Math.max(d, size.z * 1.5));
+  } else {
+    // (no head to turn: a slime, a statue) the whole figure
+    box.setFromObject(m); box.getCenter(v); box.getSize(size);
+    const d = (Math.max(size.y, size.x) * 0.6) / Math.tan(THREE.MathUtils.degToRad(12));
+    e.aim = v.clone(); e.eye = new THREE.Vector3(v.x, v.y, v.z + d);
+  }
+}
+
+// Alive: the figure's own idle (breathing, its arms at rest), and the head looking about: somewhere new every
+// second or few, often back at you, now and then a nod.
+function pose(e, dt) {
+  const m = e.model, rig = m.userData.rig;
+  animate(m, dt, 'idle');
+  if (!rig?.head || R.still) return;
+  e.t += dt;
+  if (e.t > e.next) {
+    const r = e.rnd();
+    e.tgt = r < 0.3 ? { x: 0, y: 0, z: 0 } // back at you
+      : { x: (e.rnd() * 2 - 1) * 0.2 - 0.02, y: (e.rnd() * 2 - 1) * 0.65, z: (e.rnd() * 2 - 1) * 0.14 };
+    if (e.rnd() < 0.18) e.nod = 0.7;
+    e.next = e.t + 1 + e.rnd() * 2.6;
+  }
+  const k = 1 - Math.exp(-dt * 3.5);
+  for (const a of ['x', 'y', 'z']) e.cur[a] += (e.tgt[a] - e.cur[a]) * k;
+  let nod = 0;
+  if (e.nod > 0) { e.nod = Math.max(0, e.nod - dt); nod = Math.sin((1 - e.nod / 0.7) * Math.PI * 2) * 0.16; }
+  rig.head.rotation.x += e.cur.x + nod;
+  rig.head.rotation.y = e.cur.y;
+  rig.head.rotation.z = e.cur.z;
+  if (rig.torso) rig.torso.rotation.y = e.cur.y * 0.18; // the shoulders follow a little
+}

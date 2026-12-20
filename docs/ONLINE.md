@@ -113,6 +113,11 @@ was dropped for this.)
   worlds not on the device; Play (`resumeElsewhere`) claims the world: an active session is joined by code, an idle
   one is restored from its checkpoint onto the character kept in `chars` and hosted, and a member with nothing kept
   is offered a new character made in the checkpoint's world.
+- **Portraits** (Online rows; `render/faces.js`, `coopkeep.js faceOf/cleanFace/keptFace`). A kept record and an
+  index `chars` entry carry `face` ({ id, race, sex, look, eq: the five slots that show, form/monster/preset }, look
+  at most 2000 characters); an older record's face is read out of its `data` once (cached). One WebGL renderer draws
+  every row's bust into the row's own 2D canvas at 24 fps (on-screen rows only, none while hidden), one new figure a
+  frame, framed from the head's bounding box; it disposes itself when its canvases leave the page.
 - **Deleting a character** (Online, Manage; `worldindex.js deleteChars`, `coopkeep.js` `coopGone`). Delete claims
   the world (refused while it is active), lays `{[member]: {[who]: at}}` over it (`mergeGone`: each the later time,
   `GONE_MAX` 40 a member, members only), drops those characters from its kept records, and finishes with the

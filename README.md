@@ -2467,7 +2467,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     first.
   - **The Online screen** (`js/ui/coopui.js`). Your worlds come first, one card each, newest played on top: the
     world's name, a tag (Shared, Local, or Not on this device yet), its founder and its code, then a row for each of
-    your characters in it. Below them: New world, Join by code (with the character to bring on a first visit) and
+    your characters in it, with a live portrait: the character as it looks (race, hair, face, the gear that shows),
+    head and shoulders, breathing and looking about, now and then a nod (`js/render/faces.js`; still if the device
+    asks for reduced motion, and its initial where the device can't draw 3D, or for a character last saved before
+    this version until it is played again). Below them: New world, Join by code (with the character to bring on a first visit) and
     Open a solo save online, then the open worlds listed nearby.
     **Deleting a character** (Manage, top right of Your worlds). Manage turns each row's Play into **Delete**. Deleting
     a character from a shared world removes it from that world for good, on all your devices: the world's checkpoint

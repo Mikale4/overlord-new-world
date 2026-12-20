@@ -606,3 +606,26 @@ test('joining a host: characters deleted from the world come out of your save of
   assert.deepEqual(K.othersKept(r.entered, ME), [], 'and not listed');
   assert.ok(r.entered.coopGone[ME][aisha]);
 });
+
+// The Online screen's portraits (render/faces.js): a kept character carries what it looks like (face), so a device
+// can draw it without opening its save; one kept before faces were is read out of its save.
+test('a kept character carries its face; junk is cleaned; an old record\'s face is read from its save', () => {
+  const g = makeGame('overlord_nw_face_');
+  g.S.coop = W(); g.S.player.race = 'ghost'; g.S.player.sex = 'f'; g.S.player.look = { ...g.S.player.look, hair: 3 };
+  const r = K.record(g.serialize());
+  assert.equal(r.face.race, 'ghost');
+  assert.equal(r.face.sex, 'f');
+  assert.equal(r.face.look.hair, 3);
+  assert.equal(r.face.id, g.S.player.id);
+  assert.ok(r.face.eq.main, 'the weapon that shows');
+  assert.ok(JSON.stringify(r.face).length < 2500, 'small');
+  const h = hostGame();
+  assert.ok(K.putKept(h.S, ME, r));
+  assert.deepEqual(K.keptAll(checkpoint(h.S, []).chars[ME])[0].face, r.face, 'carried by checkpoints');
+  assert.equal(K.cleanFace({ race: 'x'.repeat(50) }), null);
+  assert.equal(K.cleanFace('nope'), null);
+  assert.deepEqual(K.cleanFace({ race: 'elf', sex: 'q', look: { big: 'x'.repeat(3000) }, eq: { main: 5, body: 'robe' }, evil: 1 }), { race: 'elf', sex: 'm', eq: { body: 'robe' } });
+  const { face, ...old } = r;
+  assert.deepEqual(K.keptFace(old), face, 'from the save, for a record from before faces');
+  assert.equal(K.keptFace({ who: 'x', real: 1, data: K.packKept('{}') }), null);
+});

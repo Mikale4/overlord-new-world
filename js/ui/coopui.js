@@ -1,6 +1,8 @@
 import { claimWorld, restoreCheckpoint } from '../game/worldsession.js';
 import { syncIndex, cached, entry, entryOf, forgetWorld, resumeElsewhere, mergeChars, deleteChars } from '../game/worldindex.js';
-import { putKept, othersKept, whoOf, seenKept } from '../game/coopkeep.js';
+import { putKept, othersKept, whoOf, seenKept, faceOf, keptFace } from '../game/coopkeep.js';
+import { modelForChar } from '../game/entities.js';
+import { addFace } from '../render/faces.js';
 // The co-op screens (game/coop.js): Online on the title (your co-op worlds, a new one, joining one by its code or
 // from the list of open worlds), the bar that shows you are online, the chat, and the host's "let them in?".
 import { el, esc } from './dom.js';
@@ -127,7 +129,7 @@ export function installCoopUI(UI) {
       const out = [];
       for (const w of here) {
         const S = C.savedWorld(w.id), shared = !!S?.coop.persistent;
-        const chars = S ? [{ who: whoOf(S), name: S.player?.name || w.meta.name, lvl: lvlOf(S) || w.meta.lvl, day: Math.floor((S.t || 0) / 86400) + 1, real: w.meta.real, own: true }] : [];
+        const chars = S ? [{ who: whoOf(S), name: S.player?.name || w.meta.name, lvl: lvlOf(S) || w.meta.lvl, day: Math.floor((S.t || 0) / 86400) + 1, real: w.meta.real, own: true, faceOf: () => faceOf(S.player) }] : [];
         for (const c of othersIn(S, entries)) chars.push({ ...c, own: false });
         out.push({ id: w.id, name: w.name, kind: S ? (shared ? 'shared' : 'local') : 'invite', S, chars, code: S?.coop.code || w.meta.coop?.code || null,
           founder: (S?.coop.members || []).find((x) => x.key === S.coop.founder)?.name || '', real: w.meta.real || 0 });
@@ -141,6 +143,14 @@ export function installCoopUI(UI) {
     };
     const hue = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
     const tags = { shared: ['Shared', 'shared'], local: ['Local', 'local'], far: ['Not on this device yet', 'far'], invite: ['Invitation needed', 'far'] };
+    // Each row's portrait: the character as it looks, alive (render/faces.js); its initial until it is drawn, or
+    // where it can't be (no 3D on the device, or a character kept before faces were).
+    let faced = [];
+    const bust = (c) => {
+      const f = c.faceOf ? c.faceOf() : c.face || keptFace(c);
+      if (!f) throw new Error('No face kept for ' + c.name);
+      return modelForChar({ id: f.id || 'pv_' + c.who, race: f.race, sex: f.sex, look: f.look || {}, equip: f.eq || {}, classes: {}, form: f.form || null, monster: f.monster || null, preset: f.preset || null });
+    };
     const charRow = (w, c, first) => {
       const sub = [`Lv ${c.lvl}`, c.day ? `Day ${c.day}` : '', c.real > 1 ? this.ago(c.real) : ''].filter(Boolean).join(' · ');
       const lvl = `data-name="${esc(c.name)}" data-lvl="${c.lvl}"`;
@@ -151,7 +161,7 @@ export function installCoopUI(UI) {
         : c.own ? `<button class="btn primary" data-play="${esc(w.id)}">Play</button>`
         : w.kind === 'far' ? `<button class="btn${first ? ' primary' : ''}" data-far="${esc(w.id)}" data-who="${esc(c.who)}">Play</button>`
         : `<button class="btn" data-as="${esc(w.id)}" data-who="${esc(c.who)}">Play</button>`;
-      return `<div class="coop-char${c.own ? ' own' : ''}"><span class="coop-av" style="--h:${hue(c.who)}">${esc((String(c.name || '?').trim()[0] || '?').toUpperCase())}</span>
+      return `<div class="coop-char${c.own ? ' own' : ''}"><span class="coop-av" data-face="${faced.push(c) - 1}" style="--h:${hue(c.who)}">${esc((String(c.name || '?').trim()[0] || '?').toUpperCase())}</span>
         <div class="coop-who"><b>${esc(c.name)}${c.own && w.kind === 'shared' && w.chars.length > 1 ? ' <i>this device</i>' : ''}</b><small>${sub}</small></div>${act}</div>`;
     };
     const card = (w) => {
@@ -168,7 +178,16 @@ export function installCoopUI(UI) {
     const paint = () => {
       if (!box?.isConnected) return;
       const all = worldsOf();
+      faced = [];
       box.innerHTML = all.length ? all.map(card).join('') : '<p class="muted coop-none">No worlds yet. Make one below, or join a friend\'s with their code.</p>';
+      for (const av of box.querySelectorAll('.coop-av[data-face]')) {
+        const c = faced[+av.dataset.face];
+        if (!c) continue;
+        const cv = document.createElement('canvas');
+        cv.className = 'coop-face';
+        av.appendChild(cv);
+        if (!addFace(cv, () => bust(c), c.who)) { cv.remove(); break; }
+      }
       this.bind(box, '[data-play]', playOwn);
       this.bind(box, '[data-as]', playAs);
       this.bind(box, '[data-far]', playFar);

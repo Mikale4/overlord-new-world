@@ -1,6 +1,6 @@
 import * as LS from './localsave.js';
 import { claimWorld, restoreCheckpoint } from './worldsession.js';
-import { chooseKept, pickKept, keptAll, whoOf, mergeGone, keptOf, goneOf, isGone } from './coopkeep.js';
+import { chooseKept, pickKept, keptAll, whoOf, mergeGone, keptOf, goneOf, isGone, faceOf, keptFace, cleanFace } from './coopkeep.js';
 // Your account's shared worlds, so Play works on a device that has never had them (docs/ONLINE.md "Play on another
 // device").
 //
@@ -30,21 +30,25 @@ export const CHARS_LISTED = 4;
 // (one list of your characters in a world from two: each character its newest, the newest first)
 export function mergeChars(a, b) {
   const by = new Map();
-  for (const c of [...(a || []), ...(b || [])]) { const w = by.get(c.who); if (!w || c.real > w.real) by.set(c.who, c); }
+  for (const c of [...(a || []), ...(b || [])]) {
+    const w = by.get(c.who);
+    if (!w || c.real > w.real) by.set(c.who, c.face || !w?.face ? c : { ...c, face: w.face }); // (a newer one without a face keeps the older one's)
+    else if (!w.face && c.face) by.set(c.who, { ...w, face: c.face });
+  }
   return [...by.values()].sort((x, y) => y.real - x.real).slice(0, CHARS_LISTED);
 }
 function cleanChars(list) {
   if (!Array.isArray(list)) return [];
   return mergeChars([], list.filter((c) => c && typeof c.who === 'string' && c.who.length <= 120 && Number.isFinite(c.real))
-    .map((c) => ({ who: c.who, name: String(c.name ?? '?').slice(0, 30), lvl: Math.max(1, Math.floor(+c.lvl || 1)), real: c.real })));
+    .map((c) => { const face = cleanFace(c.face); return { who: c.who, name: String(c.name ?? '?').slice(0, 30), lvl: Math.max(1, Math.floor(+c.lvl || 1)), real: c.real, ...(face ? { face } : {}) }; }));
 }
 const levelOf = (S) => Object.values(S.player?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || S.player?.lvl || 1;
 // Your characters a save of a world knows the world keeps, and the one it plays.
 export function charsOf(S, key) {
   if (!S?.player || !key) return [];
-  const me = whoOf(S), list = keptAll(S.coopKept?.[key]).filter((c) => !isGone(S.coopGone, key, c)).map(({ who, name, lvl, real }) => ({ who, name, lvl, real }));
+  const me = whoOf(S), list = keptAll(S.coopKept?.[key]).filter((c) => !isGone(S.coopGone, key, c)).map((c) => ({ who: c.who, name: c.name, lvl: c.lvl, real: c.real, face: c.who === me ? null : keptFace(c) }));
   const own = list.find((c) => c.who === me);
-  if (own) { own.name = String(S.player.name || own.name).slice(0, 30); own.lvl = levelOf(S); } else list.push({ who: me, name: String(S.player.name || '?').slice(0, 30), lvl: levelOf(S), real: 1 });
+  if (own) { own.name = String(S.player.name || own.name).slice(0, 30); own.lvl = levelOf(S); own.face = faceOf(S.player); } else list.push({ who: me, name: String(S.player.name || '?').slice(0, 30), lvl: levelOf(S), real: 1, face: faceOf(S.player) });
   return cleanChars(list);
 }
 export const entryOf = (W, chars = null) => {
@@ -58,7 +62,7 @@ function cleanGoneList(g) {
   return Object.fromEntries(Object.entries(g).filter(([who, at]) => typeof who === 'string' && who.length <= 120 && Number.isFinite(at))
     .sort((a, b) => b[1] - a[1]).slice(0, 20));
 }
-const charsKey = (e) => JSON.stringify([(e.chars || []).map((c) => [c.who, c.name, c.lvl, c.real]), Object.entries(e.gone || {}).sort()]);
+const charsKey = (e) => JSON.stringify([(e.chars || []).map((c) => [c.who, c.name, c.lvl, c.real, c.face || 0]), Object.entries(e.gone || {}).sort()]);
 const same = (a, b) => !!a && !!b && a.id === b.id && a.name === b.name && a.code === b.code && a.founder === b.founder && charsKey(a) === charsKey(b);
 // (a world's entry with what another entry of it knows of your characters added, deleted ones left out)
 function withChars(e, was) {

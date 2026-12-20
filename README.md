@@ -1688,10 +1688,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     body (Guarding, Warded, Nimble, Vital, Mending, Countering, Striding), four wards against an element, and six
     attributes. A piece has room for 2 affixes (common), 3 (fine, rare) or 4 (legendary, divine); a full piece asks
     which one to burn away. The story's own gear, cursed pieces and World Items take none.
-  - **Resonances:** 22 pairs of affixes that ring together into something more, and name the piece: Flaming and
-    Cruel make it Volcanic (more fire), Keen and Cruel Executioner's, Guarding and Warded Bulwark, Vital and
-    Mending Phoenix, and so on. The Codex tab lists them all, with what each affix does on a weapon, armour and a
-    trinket.
+  - **Resonances:** 22 sets of affixes (most of them pairs, two of them three) that ring together into something
+    more, and name the piece: Flaming and Cruel make it Volcanic (more fire), Keen and Cruel Executioner's,
+    Guarding, Warded and Vital Bulwark, all three elemental wards Prismatic, Vital and Mending Phoenix, and so on.
+    The Codex tab lists them all, with what each affix does on a weapon, armour and a trinket.
   - **The work can fail.** Grades I–II always take; III, IV and V are harder (92%, 80%, 62%). A smith adds 15%, your
     own smithing up to 30%. What you pour in is spent either way. Catalysts: a Gemstone adds 20% to the chance,
     Ectoplasm gives the essence back if it fails, Lich Dust adds 15% to the chance of a flawless result (double

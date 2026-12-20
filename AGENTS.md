@@ -124,6 +124,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Shalltear's and Blue Rose's house teams; Icy Burst freezes** (owner's asks). CURATED gains `shalltear` (Shalltear
+  + 3 vampire_bride; a member's `key` makes mon ids unique, `hm_<key>`) and `blue_rose` (Lakyus, Gagaran, Tia, Tina
+  as `{npc, rec}`: they are not in NAMED_NPCS, so `npcRec` falls back to the member's own record; builds from
+  teamup.js BUILDS). HOUSE_VER 3. Icy Burst (Frost Pain's skill, abilities.js) now applies frozen (chance 1, 1 turn,
+  through landOdds: bosses and far-higher foes resist) before its 50% slow. Tests: pghouse, frost_pain.
 - **Ranked round 2: house teams grow, fame from the first 10, cup of 2, nothing lost, learning kept, new teams**
   (owner's rules). Fame: `rankedFame(S, won)` (pground.js; S.pgFame {d, n} by game day): the first RANKED_FAME_BOUTS
   (10) ranked fights of a day pay +6 (win) / +2 (loss, `lostFame` in arena.js `lost`), then 0. House growth: the
@@ -139,9 +144,8 @@ Done, and deployed:
   members, hidden while either is with you), nazarick (new aura, mare), jaldabaoth (new evil_lord_wrath/envy/greed,
   lv 80, this game's own). Frost Pain: monsters now get their `wields` weapon's extra/onHit (combat.js
   unitFromMonster; zaryusu wields frost_pain) so Zaryusu's blows carry cold and slow everywhere, not only in the lake
-  duel. CUP_MINE 2. Needs Lemony Dime to redeploy the Worker for growth, with, skip and void. Not added yet (asked
-  for on a call only): Shalltear with three Vampire Brides, Blue Rose without Evileye. Tests: frost_pain, pghouse,
-  pgworker, pground, arena.
+  duel. CUP_MINE 2. Needs Lemony Dime to redeploy the Worker for growth, with, skip and void. Tests: frost_pain,
+  pghouse, pgworker, pground, arena.
 - **Ranked Ladder in every arena, house teams, tournament draw of 8 or 16** (owner's design, Summoners War-style arena
   defence). The 'ranked' tab replaces Today ('card' maps to it) in all three arenas; Other worlds keeps only the
   trading post. Defence of exactly 4 (pground.js `rosterOf`: player, S.party, S.made, lair members if held; PG_TEAM),

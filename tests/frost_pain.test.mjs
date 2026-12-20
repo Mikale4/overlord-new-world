@@ -1,5 +1,6 @@
 // Frost Pain (data/canon_gear.js), Zaryusu Shasha's ice sword: every blow it lands adds cold and can slow, and whoever
-// holds it can use Icy Burst (three times a battle), a burst of cold around them that slows foes and spares friends.
+// holds it can use Icy Burst (three times a battle), a burst of cold around them that freezes foes for a turn (and can
+// slow them), and spares friends.
 // Zaryusu himself, fought as a monster (a house team on the Ranked Ladder, the lake duel), has it in his hand too
 // (data/monsters.js wields).
 import test from 'node:test';
@@ -39,7 +40,7 @@ test('Frost Pain in the hand: cold on every blow, a chance to slow, and Icy Burs
   assert.ok(g1.statuses.some((s) => s.id === 'slow'), 'and slows');
 });
 
-test('Icy Burst hits the foes around the holder with cold, spares friends, three times a battle', () => {
+test('Icy Burst hits the foes around the holder with cold and freezes them, spares friends, three times a battle', () => {
   const u = unitFromChar(holder(), 'ally');
   const { b, g1, g2, m, go } = field(u);
   const hp0 = { g1: g1.hp, g2: g2.hp, m: m.hp, u: u.hp };
@@ -48,6 +49,8 @@ test('Icy Burst hits the foes around the holder with cold, spares friends, three
   assert.equal(m.hp, hp0.m, 'the friend beside them is not');
   assert.equal(u.hp, hp0.u, 'nor the holder');
   assert.ok(g2.statuses.some((s) => s.id === 'slow'));
+  assert.ok([g1, g2].every((g) => g.statuses.some((s) => s.id === 'frozen' && s.turns === 1)), 'each foe it hits is frozen for a turn');
+  assert.ok(!m.statuses.some((s) => s.id === 'frozen'), 'not the friend');
   for (let i = 0; i < 2; i++) { u.sp = 99; u.acted = false; assert.equal(b.canUse(u, 'icy_burst'), null); go(u, 'icy_burst', u); }
   u.sp = 99; u.acted = false;
   assert.match(String(b.canUse(u, 'icy_burst')), /used/i, 'a fourth time is refused');

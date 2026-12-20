@@ -2321,6 +2321,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Ainz, Albedo, Aura and Mare**, all at 100.
     - **Jaldabaoth**: Demiurge as Jaldabaoth, with the Evil Lords Wrath, Envy and Greed at level 80 (the Evil Lords'
       levels, looks and stats are this game's own).
+    - **Shalltear Bloodfallen** with three of her Vampire Brides (Shalltear 100, the Brides 40).
+    - **Blue Rose** without Evileye: Lakyus, Gagaran, Tia and Tina, as they fight beside you (levels 29 to 31), with
+      Kilineiram, Fel Iron and Gaze Bane.
 
     Anyone recruited into your own world is left out of their team when you meet it, and a team everyone in which is
     with you is never matched with you. Which story people make up each team was the player's choice, and the teams'
@@ -2653,7 +2656,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     or steal it from him in a fight).
   - **Clementine:** the Crown of Wisdom.
   - **Brain Unglaus:** his katana.
-  - **Zaryusu Shasha:** Frost Pain (beat him, or pick his pocket).
+  - **Zaryusu Shasha:** Frost Pain (beat him, or pick his pocket). Whoever holds it adds cold to every blow, with a
+    chance to slow, and has **Icy Burst** three times a battle: cold to every enemy in the 8 cells around them, each
+    one **frozen solid for 1 turn** (it loses that turn; a boss, or one far above you, shakes it off more often, as
+    with any status) and possibly slowed. Friends beside them are spared. (The freeze is this game's own.)
   - **Momon:** Járngreipr, the Haste Boots, the Black Belt, the Crown of Mental Barriers and the Dark Warrior's
     Greatsword (beat him, or pick his pocket).
   - **Shalltear Bloodfallen** (at the bandits' cave, or leading the Tomb's watch): the Spuit Lance and her

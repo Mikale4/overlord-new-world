@@ -665,6 +665,9 @@ players' saved parties (played by Auto), rankings, and a trading post.
   - **The Tomb:** Ainz, Albedo, Aura and Mare.
   - **Jaldabaoth:** Demiurge as Jaldabaoth, with the Evil Lords Wrath, Envy and Greed (level 80; their levels, looks
     and stats are this game's own).
+  - **Shalltear Bloodfallen:** Shalltear with three of her Vampire Brides.
+  - **Blue Rose:** Lakyus, Gagaran, Tia and Tina, without Evileye (their builds as in `sim/teamup.js`; their records
+    are in the team, since they live at the capital's inn in `sim/cityfolk.js`).
   - A member who is with you in your world (recruited, or Frieren or Rimuru travelling with you) is left out of their
     team when you meet it. A team everyone in which is with you is empty for you: the game sends those teams' ids
     (`skip` on `POST /pg/bout`) and the save program doesn't pick them; if one comes up all the same (an older save

@@ -99,7 +99,7 @@ test('the story\'s teams: who is in them, and those in your service left out', (
   assert.equal(houseTeam('nobody'), null);
 });
 
-test('the teams added later: the lizardmen, the Pleiades, Frieren and Rimuru, Ainz\'s and Jaldabaoth\'s', () => {
+test('the teams added later: the lizardmen, the Pleiades, Frieren and Rimuru, Ainz\'s, Jaldabaoth\'s, Shalltear\'s and Blue Rose', () => {
   const names = (T) => [...T.mons.map((m) => m.name), ...T.chars.map((c) => c.name)].sort();
   const Lz = houseTeam('lizardmen');
   assert.deepEqual(names(Lz), ['Crusch Lulu', 'Shasryu Shasha', 'Zaryusu Shasha', 'Zenberu Gugu']);
@@ -122,6 +122,22 @@ test('the teams added later: the lizardmen, the Pleiades, Frieren and Rimuru, Ai
   assert.ok(R.learned.length > 0, 'Great Sage has fused spells for him');
   assert.deepEqual(names(houseTeam('wanderers', { companions: { rimuru: {} } })), ['Frieren']);
   assert.ok(houseTeam('wanderers', { companions: { rimuru: {}, frieren: {} } }).empty);
+  // Shalltear and three of her Vampire Brides: four fighters on the field, each one their own
+  const Sh = houseTeam('shalltear');
+  assert.deepEqual(Sh.mons.map((m) => m.mid), ['shalltear', 'vampire_bride', 'vampire_bride', 'vampire_bride']);
+  const su = houseMonUnits(Sh, 'pgb', 'enemy');
+  assert.equal(new Set(su.map((u) => u.uid)).size, 4, 'three brides, three units');
+  assert.equal(su[0].lvl, 100);
+  // Blue Rose without Evileye: as they fight beside you, with what the story has them carry
+  const BR = houseTeam('blue_rose');
+  assert.deepEqual(names(BR), ['Gagaran', 'Lakyus Alvein Dale Aindra', 'Tia', 'Tina']);
+  assert.ok(!names(BR).includes('Evileye'));
+  const by = (n) => BR.chars.find((c) => c.name === n);
+  assert.equal(by('Lakyus Alvein Dale Aindra').equip.main, 'kilineiram');
+  assert.equal(by('Gagaran').equip.main, 'fel_iron');
+  assert.equal(CH.totalLevel(by('Lakyus Alvein Dale Aindra')), 31);
+  assert.equal(CH.totalLevel(by('Tia')), 29);
+  assert.equal(by('Tia').preset, 'tia');
 });
 
 test('a house team comes back stronger every time it is beaten: levels, gear, drills', () => {

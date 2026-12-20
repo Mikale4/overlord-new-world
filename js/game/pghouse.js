@@ -30,7 +30,7 @@ import { RNG, hashStr } from '../core/math.js';
 import { spawnFrieren, FRIEREN_PATH } from '../sim/frieren.js';
 import { spawnRimuru, synthesize } from '../sim/rimuru.js';
 
-export const HOUSE_VER = 2;
+export const HOUSE_VER = 3;
 export const GEN_COUNT = 40;
 export const TEAM_SIZE = 4;
 
@@ -156,7 +156,16 @@ export const CURATED = [
     members: [{ mon: 'ainz' }, { mon: 'albedo' }, { mon: 'aura' }, { mon: 'mare' }] },
   { id: 'jaldabaoth', name: 'Jaldabaoth', about: 'Demiurge as Jaldabaoth, with his three Evil Lords: Wrath, Envy and Greed.',
     members: [{ mon: 'jaldabaoth' }, { mon: 'evil_lord_wrath' }, { mon: 'evil_lord_envy' }, { mon: 'evil_lord_greed' }] },
+  { id: 'shalltear', name: 'Shalltear Bloodfallen', about: 'Shalltear Bloodfallen, Guardian of the First, Second and Third Floors, with three of her Vampire Brides.',
+    members: [{ mon: 'shalltear' }, { mon: 'vampire_bride', key: 'bride_1' }, { mon: 'vampire_bride', key: 'bride_2' }, { mon: 'vampire_bride', key: 'bride_3' }] },
+  // the Blue Rose live at the capital's inn (sim/cityfolk.js), not among the records of sim/npcs.js: rec is theirs as
+  // there; how they fight is sim/teamup.js BUILDS
+  { id: 'blue_rose', name: 'Blue Rose', about: 'Lakyus Alvein Dale Aindra, Gagaran, Tia and Tina: the Kingdom\'s adamantite team, without Evileye.',
+    members: [{ npc: 'lakyus', rec: { name: 'Lakyus Alvein Dale Aindra', sex: 'f', lvl: 31, preset: 'lakyus' } }, { npc: 'gagaran', rec: { name: 'Gagaran', sex: 'f', lvl: 30, preset: 'gagaran' } },
+      { npc: 'tia', rec: { name: 'Tia', sex: 'f', lvl: 29, preset: 'tia' } }, { npc: 'tina', rec: { name: 'Tina', sex: 'f', lvl: 29, preset: 'tina' } }] },
 ];
+// the record of an { npc } member
+const npcRec = (m) => NAMED_NPCS.find((x) => x.id === m.npc) || (m.rec && { id: m.npc, ...m.rec });
 
 // A story recruit as they are when they join you (the same build as game.js joinStory makes).
 function recruitChar(id) {
@@ -175,7 +184,7 @@ function recruitChar(id) {
   return c;
 }
 function npcChar(m) {
-  const n = NAMED_NPCS.find((x) => x.id === m.npc);
+  const n = npcRec(m);
   const c = fighterFor(m.build ? { ...n, build: m.build } : n);
   c.id = 'hc_' + m.npc; c.name = n.name;
   if (m.preset || n.preset) c.preset = m.preset || n.preset;
@@ -229,9 +238,9 @@ function levelTo(c, lvl) { for (let k = 0; k < 200 && CH.totalLevel(c) < Math.mi
 const topAttr = (c, n = 0) => { const e = CH.effAttrs(c); return [...CH.ATTRS].sort((a, b) => e[b] - e[a])[n]; };
 
 const monLevel = (m) => m.lvl || MONSTERS[m.mon]?.lvl || 1;
-const memberLevel = (m) => (m.mon ? monLevel(m) : m.guest ? m.lvl : m.recruit ? STORY_RECRUITS[m.recruit].classes.reduce((s, [, n]) => s + n, 0) : NAMED_NPCS.find((x) => x.id === m.npc)?.lvl || 1);
+const memberLevel = (m) => (m.mon ? monLevel(m) : m.guest ? m.lvl : m.recruit ? STORY_RECRUITS[m.recruit].classes.reduce((s, [, n]) => s + n, 0) : npcRec(m)?.lvl || 1);
 const GUEST_NAME = { frieren: 'Frieren', rimuru: 'Rimuru Tempest' };
-const memberName = (m) => m.name || (m.mon ? MONSTERS[m.mon].name : m.guest ? GUEST_NAME[m.guest] : m.recruit ? STORY_RECRUITS[m.recruit].name : NAMED_NPCS.find((x) => x.id === m.npc)?.name || '?');
+const memberName = (m) => m.name || (m.mon ? MONSTERS[m.mon].name : m.guest ? GUEST_NAME[m.guest] : m.recruit ? STORY_RECRUITS[m.recruit].name : npcRec(m)?.name || '?');
 // Is this member with you in your own world (recruited: one of the story's people, or Frieren or Rimuru), and so not in
 // the house's team?
 export const withYou = (S, m) => !!((m.recruit || m.guest) && S?.companions?.[m.recruit || m.guest]);
@@ -243,7 +252,7 @@ export function curatedTeam(T, S = null) {
   const use = T.members.filter((m) => !withYou(S, m));
   const chars = [], mons = [];
   for (const m of use) {
-    if (m.mon) mons.push({ id: 'hm_' + m.mon, mid: m.mon, lvl: monLevel(m), name: memberName(m), preset: m.preset || null });
+    if (m.mon) mons.push({ id: 'hm_' + (m.key || m.mon), mid: m.mon, lvl: monLevel(m), name: memberName(m), preset: m.preset || null });
     else chars.push(m.guest ? guestChar(m.guest, m.lvl) : m.recruit ? recruitChar(m.recruit) : npcChar(m));
   }
   return { id: T.id, name: T.name, about: T.about, lvl: teamLevel(T.members), chars, mons, left: T.members.filter((m) => !use.includes(m)).map(memberName), empty: !use.length };

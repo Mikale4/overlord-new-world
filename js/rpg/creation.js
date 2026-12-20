@@ -34,7 +34,7 @@ export const NPC_TYPES = {
   smith: { name: 'Smith', icon: 'anvil', where: 'base', desc: 'Smelts the ore in your chest into ingots and forges a weapon from spare iron.' },
   alchemist: { name: 'Alchemist', icon: 'flask', where: 'base', desc: 'Brews healing potions and antidotes from the herbs in your chest.' },
   cook: { name: 'Cook & housekeeper', icon: 'home', where: 'base', desc: 'Turns raw food into meals, and makes every other worker at the base 20% more productive.' },
-  healer: { name: 'Healer', icon: 'heart', where: 'base', desc: 'Injuries of everyone you lead heal twice as fast, and your people resting at home are restored to full health each day.' },
+  healer: { name: 'Healer', icon: 'heart', where: 'base', desc: 'Your people resting at home are restored to full health each day.' },
   researcher: { name: 'Researcher', icon: 'book', where: 'base', desc: 'Studies with you: a little experience every day and +1 to a crafting skill every other day.' },
   merchant: { name: 'Merchant', icon: 'coin', where: 'away', desc: 'Trades in town for you and brings home coin every day (more with Charisma); sells junk from your chest.' },
   courier: { name: 'Courier', icon: 'wagon', where: 'away', desc: 'Runs paid errands between towns, and sells the monster parts in your chest at market price.' },
@@ -106,7 +106,7 @@ export const METHODS = {
     desc: 'Drain a mortal almost to death and give them your blood. They stay loyal, pale and hungry. It weakens you for days.',
     who(S, w) { const out = []; if (race(S) !== 'vampire' || L(S) < 4) out.push('Vampire race at level 4+'); if (!w?.night) out.push('Only at night'); return out; },
     options(S) { return { types: ['fighter', 'spy', 'cook', 'merchant', 'guard'], races: ['human', 'half_elf', 'elf', 'dwarf'], maxLevel: Math.max(1, L(S) - 2) }; },
-    quote(S, o) { return { hpPct: 0.5, injured: 2 + Math.ceil(o.lvl / 2), karma: -(25 + o.lvl * 3), coin: 60 * o.lvl, hours: 3, upkeep: 0, notes: ['You give half your blood: HP halved and wounded for days', 'Coin: a purse to buy someone\'s silence'] }; },
+    quote(S, o) { return { hpPct: 0.5, injured: 2 + Math.ceil(o.lvl / 2), karma: -(25 + o.lvl * 3), coin: 60 * o.lvl, hours: 3, upkeep: 0, notes: ['You give half your blood: HP halved and wounded until you sleep eight hours', 'Coin: a purse to buy someone\'s silence'] }; },
     make(S, o) { return { race: o.race, cls: o.type === 'fighter' || o.type === 'guard' ? 'fighter' : 'thief', form: null, look: { skin: 0xe8e0e0, eyes: 0xc01010 } }; },
   },
   golem: {

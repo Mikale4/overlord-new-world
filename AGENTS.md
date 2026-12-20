@@ -124,6 +124,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Injuries: one eight-hour sleep mends them, midnight in any case; none from practice** (owner: "practice duels…
+  challenging the Lizard Man recruit guy… should not count for injuries", "the NPCs shouldn't be getting injured",
+  "They should be healed from 1 8 hours of rest"). game.js `daily()` clears every wound (player, all companions, and,
+  where this game runs the world, `n.traveler` of Frieren, Rimuru and released roamers); `fullRest(hours)` clears on
+  8 h or more before restoring (rest() passes its hours; co-op sleepTo and rest(8) count); `doze()`/`wake()` clear
+  after 8 h lying down; ninth.js Guest Room the same. Battle copy-back and defeat()'s duel branch skip wounds when
+  `meta.spar || meta.unhurt` (all four spars already had spar; startZenberuDuel now has unhurt, and his victory sets
+  `beatenDay` (one challenge a day) instead of hurtUntil +2 days; the story's Zaryusu fight still sets hurtUntil).
+  Land militia injuredTill 3 → 1 day. Removed guildbase `healBonus` (infirmary/healer "heal faster" text gone; the
+  daily full restore stays). Tests: tests/injury.test.mjs (6); tests/recruits.test.mjs updated.
 - **Searing: an on-hit burning affix** (owner asked for burning on ranged weapons, "like Venomous"). affixes.js
   `searing` (x 'onhit', st 'burn'; 10+5g%, 1+g a turn, 3 turns, exactly Venomous's numbers); ONHIT_OF.burn is now
   searing, so the Flamberge's own burn gives a Searing essence (its fire still gives Flaming); MATERIAL_ESSENCE

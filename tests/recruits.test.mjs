@@ -66,14 +66,15 @@ test('Zenberu Gugu: the story\'s level 18 bare-handed monk, fought one on one an
   let o = null;
   g.startBattle = (x) => { o = x; };
   assert.equal(g.startZenberuDuel(), null);
-  assert.ok(o.solo && o.meta.duel && o.meta.solo && o.meta.lethal === false && !o.canFlee);
+  assert.ok(o.solo && o.meta.duel && o.meta.solo && o.meta.unhurt && o.meta.lethal === false && !o.canFlee);
   assert.equal(o.enemies[0].mid, 'zenberu');
   o.onEnd({ state: 'victory' });
   assert.equal(g.S.flags['zenberu.beaten'], 1);
-  assert.equal(g.zenberuDuel().sore, true, 'sore for two days after');
+  assert.ok(!(g.S.npcs.zenberu.hurtUntil > g.S.t), 'a challenge leaves him unwounded');
+  assert.equal(g.zenberuDuel().sore, true, 'one challenge a day');
   assert.match(g.startZenberuDuel(), /not fit/);
-  until(g, g.S.t + 2 * DAY + HOUR);
-  assert.equal(g.zenberuDuel().sore, false);
+  until(g, (Math.floor(g.S.t / DAY) + 1) * DAY + HOUR);
+  assert.equal(g.zenberuDuel().sore, false, 'again tomorrow');
 });
 
 test('Zenberu joins your guild from the lake, keeps what he remembers of you, and is not at the lake when Cocytus comes', () => {

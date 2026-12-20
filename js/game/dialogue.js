@@ -1230,7 +1230,7 @@ function zenberuOptions(g, n, ent, opts) {
   if (d) {
     const foes = () => [unitFromMonster('zenberu', 'enemy', { lvl: d.lvl })], th = g.threat(foes(), [], { solo: true });
     opts.push({ label: '"I challenge you, chief." (single combat)', threat: d.sore ? null : th, fn: () => {
-      if (d.sore) return { who: n.name, text: 'Zenberu rolls his great right shoulder and winces. "Ha! Not today. You hit hard. Two days, and then again!"', opts: [back] };
+      if (d.sore) return { who: n.name, text: 'Zenberu rolls his great right shoulder and grins. "Ha! Not today. One good fight a day is enough, even for me. Tomorrow, and then again!"', opts: [back] };
       return { who: n.name, text: `Zenberu's grin shows every tooth he has. "Good! Everyone, back! Make a ring!" The Dragon Tusk crowd in around the mud of the clearing, shouting.\n\nYou against him alone, until one of you yields: your companions stand back with the crowd. Nobody dies of it.\n\n${sizeUp(g, foes(), th, 1)}`,
         opts: [{ label: 'Fight', threat: th, fn: () => { const err = g.startZenberuDuel(); return err ? { who: n.name, text: err, opts: [back] } : null; } }, { label: 'Not now', fn: () => npcMenu(g, n, ent) }] };
     } });

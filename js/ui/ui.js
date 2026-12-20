@@ -2706,7 +2706,7 @@ export class UI {
       ...q.items.map(([it, n]) => `<li class="${have(it) >= n ? 'ok' : 'no'}">${n} × ${esc(ITEMS[it]?.name || it)} <small>(you have ${have(it)})</small></li>`),
       q.mp ? `<li class="${S.player.mp >= q.mp ? 'ok' : 'no'}">${q.mp} MP</li>` : '',
       q.mpReserve ? `<li>${q.mpReserve} of your maximum MP stays bound while it serves</li>` : '',
-      q.hpPct ? `<li>${Math.round(q.hpPct * 100)}% of your HP${q.injured ? `, wounded for ${q.injured} days` : ''}</li>` : '',
+      q.hpPct ? `<li>${Math.round(q.hpPct * 100)}% of your HP${q.injured ? ', wounded until you sleep eight hours (or the day ends)' : ''}</li>` : '',
       q.xp ? `<li class="${S.player.xp >= q.xp ? 'ok' : 'no'}">${q.xp} experience <small>(you have ${Math.floor(S.player.xp)} saved)</small></li>` : '',
       q.karma ? `<li>Karma ${q.karma > 0 ? '+' : ''}${q.karma}</li>` : '',
       q.budget ? `<li>${q.budget} guild level budget</li>` : '',
@@ -2856,7 +2856,7 @@ export class UI {
       <p class="muted">Raise new members yourself at the lair: your own people, or a people already in it (${LR.lairRaces(S).map((r) => esc(RACES[r].name)).join(', ')}). Lair level budget ${LB.used}/${LB.total} (twice your level).</p>
       <div class="row"><button class="btn" data-lraise>${icon('people')} Raise a member…</button></div>
       ${g.autoGroup('lair').length ? this.autoBtns('lair', 'the lair') : ''}
-      ${ids.length ? ids.map((id) => { const c = S.companions[id], r = L.ranks[id], here = g.lairHere(id), wy = S.party.includes(id); return `<div class="qcard"><b>${name(id)}</b> <small>${esc(LR.RANKS[r].name)} · ${esc(kind(id))} · level ${CH.totalLevel(c)} · ${wy ? 'with you' : here ? 'at the lair' : 'away'}${c.injured ? ` · hurt (${c.injured} days)` : ''} · ${esc(temper(id))}</small>
+      ${ids.length ? ids.map((id) => { const c = S.companions[id], r = L.ranks[id], here = g.lairHere(id), wy = S.party.includes(id); return `<div class="qcard"><b>${name(id)}</b> <small>${esc(LR.RANKS[r].name)} · ${esc(kind(id))} · level ${CH.totalLevel(c)} · ${wy ? 'with you' : here ? 'at the lair' : 'away'}${c.injured ? ' · hurt' : ''} · ${esc(temper(id))}</small>
         <div class="row">${jobs(id)} <button class="btn mini" data-lup="${id}" ${r === 'second' || r === 'thrall' ? 'disabled' : ''}>Raise</button> <button class="btn mini" data-ldown="${id}" ${r === 'thrall' ? 'disabled' : ''}>Lower</button> <button class="btn mini" data-lout="${id}">Drive out</button>${g.dressable(c) ? ` <button class="btn mini" data-leq="${id}">Equipment</button> <button class="btn mini" data-aeone="${id}">Auto-equip</button>` : ''}</div>${doing(id)}</div>`; }).join('') : '<p class="muted">Nobody serves in it yet. Its old master\'s kind will come in time, while there are beds; monsters you beat in the wild may submit; and those of the story you beat may ask to follow you.</p>'}
       <h4>Rooms <small>${used}/${D.size} dug</small></h4>
       ${L.dig ? `<p>Digging: <b>${esc(LR.ROOMS[L.dig.room].name)}</b>, ${Math.ceil(L.dig.left)} of ${L.dig.need} days' labour left (set members to Dig, or hire a crew to finish it at once).</p>` : ''}

@@ -7,7 +7,7 @@ import { jobNow } from './needs.js';
 export const UPGRADES = {
   barracks: { name: 'Barracks', cost: 1500, upkeep: 5, lvl: 10, desc: 'Bunks and a mess for the guild: one more companion can travel with you.' },
   workshop: { name: 'Workshops', cost: 2000, upkeep: 6, lvl: 10, desc: 'A proper smithy, still-room, kitchen and stores: everyone working at the base produces 25% more.' },
-  infirmary: { name: 'Infirmary', cost: 1200, upkeep: 4, lvl: 10, desc: 'Cots and clean linen: injuries heal a day faster, and your people resting at the base recover fully each day.' },
+  infirmary: { name: 'Infirmary', cost: 1200, upkeep: 4, lvl: 10, desc: 'Cots and clean linen: your people resting at the base recover fully each day.' },
   yard: { name: 'Training Yard', cost: 1800, upkeep: 6, lvl: 12, desc: 'Members at the base without a job train all day and gain experience.' },
   office: { name: 'Contract Office', cost: 2500, upkeep: 5, lvl: 14, desc: 'The guild takes paid contracts from the town: members without a job earn coin, and the guild\'s name grows.' },
   vault: { name: 'Vault', cost: 3000, upkeep: 3, lvl: 16, desc: 'A strongroom under the base: your storage chest cannot be robbed, and coin left with the guild treasurer earns 1% a week.' },
@@ -81,5 +81,4 @@ export function withdraw(S, n) { n = Math.min(n, S.guild?.treasury || 0); if (n 
 // Hooks the rest of the game reads.
 export const partyBonus = (S) => (built(S, 'barracks') ? 1 : 0);
 export const workMul = (S) => (built(S, 'workshop') ? 1.25 : 1);
-export const healBonus = (S) => (built(S, 'infirmary') ? 1 : 0);
 export const chestSafe = (S) => built(S, 'vault');

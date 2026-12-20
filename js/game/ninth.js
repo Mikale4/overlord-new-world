@@ -214,7 +214,7 @@ export class NinthFloor extends Household {
     g.placePlayer({ x: bed.x - 1, y: BASE + 1, z: bed.z }, Math.PI / 2);
     const h = (S.t % 86400) / HOUR, hours = (32 - h) % 24 || 24;
     for (let i = 0; i < Math.ceil(hours); i++) g.advanceTime(Math.min(1, hours - i) * HOUR, { sleeping: true });
-    for (const c of g.partyChars()) { CH.restore(c); if (c.injured > 0) c.injured = Math.max(0, c.injured - 1); }
+    for (const c of g.partyChars()) { if (hours >= 8 && c.injured) c.injured = 0; CH.restore(c); } // eight hours mend a wound
     this.closing = false; this.staying = false;
     this.refresh(true);
     const N = NZ.naz(S), first = !N.guestNight;

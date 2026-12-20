@@ -362,18 +362,18 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   four already live somewhere in the world; joining moves them to your guild's house, and they keep what they
   remember of you.
   - **Zenberu Gugu** (the Dragon Tusk, on the Great Lake). Talk to him and challenge him: single combat, you alone
-    against him, to the first to yield. Nobody dies of it. Lose and he hauls you up laughing; win and he is sore for
-    two days before he will fight you again. If you lead a guild and the tribes have not yet submitted to the Tomb,
+    against him, to the first to yield. Nobody dies of it, and nobody is wounded by it (Injured, below): lose and he
+    hauls you up laughing; win and he will not fight you again until tomorrow. If you lead a guild and the tribes have not yet submitted to the Tomb,
     he asks to come with you (or, beaten before you had a guild, he still will when you ask later). In your guild he
     is not at the lake when Cocytus comes. After the tribes submit he still fights you, but his strength belongs to
     the Tomb. On day 31 Zaryusu Shasha comes to the Dragon Tusk and fights him for the tribe (see *Zaryusu's single
-    combat with Zenberu*, below); after that fight, as after yours, he is sore for a day. If he is in your guild by
+    combat with Zenberu*, below); after that fight he is sore for a day. If he is in your guild by
     then, nobody fights Zaryusu for it and the Dragon Tusk join on his word.
     - **Canon:** chief of the Dragon Tusk, a bare-handed monk, epithet "Rampaging Giant Arm"; level 18 (lizardman 5;
       Fighter 1, Monk 10, Single Blow 1, Ki Master 1); Zaryusu beats him in single combat and so brings the Dragon Tusk
       into the alliance ([anibase](https://anibase.net/en/character/ly08b/Zenberu-Gugu),
       [MyAnimeList](https://myanimelist.net/character/132825/Zenberu_Gugu)).
-    - **This game's:** that anyone can challenge him, the two days, his joining you, and his classes here (this game
+    - **This game's:** that anyone can challenge him, one challenge a day, his joining you, and his classes here (this game
       has no Single Blow or Ki Master: Monk 10, Fighter 3, Lizardman Warrior 5). His great right arm is drawn 1.4
       times the size of his left; how big it really is, the sources found do not say.
   - **Foresight** (the Singing Apple Pavilion, Arwintar): Hekkeran Termite, Imina, Roberdyck Goltron and Arche Eeb
@@ -1400,6 +1400,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - The auto battle raises a fallen friend when there is still fight left. It weighs the raise by what the friend
     will deal for the rest of the fight, and by less if foes would cut them down again where they lie.
   - Tests: `tests/revive.test.mjs`.
+- **Battle wounds (Injured).** Anyone of yours who goes down in a fight, or is beaten in one that leaves you alive,
+  gets up Injured: max HP 80% and accuracy -5. One sleep of eight hours or more mends it: in a bed or a bedroll, a full rest in a co-op world (alone
+  or sleeping together), the Guest Room on the Ninth Floor, or eight hours lying down to sleep where you are in a
+  co-op world. A shorter sleep still restores HP, MP and SP, but only up to the wounded max. Whatever you do, a wound
+  is gone at midnight. The same goes for your companions and the people you lead, and for those of the story who
+  walk their own road (Frieren, Rimuru, a recruit you let go), who camp every night. Tenants hurt defending your land
+  are mending until the same time the next day.
+  - A practice bout (Frieren's, Gazef's or Climb's, Jugem's, Brain's) or a challenge to Zenberu leaves nobody
+    wounded, you or them. A duel with a wanted felon, a lair challenge or raid, a rival guild's bout and the arena
+    still do.
+  - Tests: `tests/injury.test.mjs`.
 - Equipment slots with level requirements; class training decides which weapons and armour ranks you can use
   without penalty (others are allowed but cost accuracy, evasion and spellcasting). 231 items, materials from iron to
   adamantite. Hand wraps and knuckles add to bare-fist damage.

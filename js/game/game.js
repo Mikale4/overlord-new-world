@@ -1349,9 +1349,12 @@ export class Game {
     // your horse's fodder (rpg/horses.js)
     const fed = HR.daily(S);
     if (fed) this.journal(fed);
-    // healing of injuries over days (twice as fast with a healer at home)
+    // a battle wound is gone within the day (an eight-hour rest mends it sooner: fullRest): yours, your party's, your
+    // people's, and those who walk their own road (Frieren, Rimuru, anyone of the story you let go: sim/roamers.js),
+    // who camp every night (their records are the world's: the game that runs it mends them)
     const healer = CR.hasHome(S) && Object.entries(S.made || {}).some(([id, m]) => jobNow(m) === 'healer' && !m.gone && !m.pending && S.companions[id]);
-    for (const ch of [S.player, ...Object.values(S.companions)]) if (ch.injured > 0) ch.injured = Math.max(0, ch.injured - (healer ? 2 : 1) - GB.healBonus(S));
+    for (const ch of [S.player, ...Object.values(S.companions)]) if (ch.injured) ch.injured = 0;
+    if (this.runsWorld()) for (const n of Object.values(S.npcs)) if (n?.traveler?.injured) n.traveler.injured = 0;
     // the people you made work, earn and cost upkeep
     this.creationsDaily(day, healer);
     // lands, shops and soldiering
@@ -2784,6 +2787,8 @@ export class Game {
     // in the arena what the beasts carried and the gladiators' purses belong to the house: the prize is what you get
     const sport = !!battle.meta?.arena;
     if (sport) { res.coin = 0; res.items = []; }
+    // a practice bout, or a challenge to the first to yield (Zenberu's): whoever goes down gets up again unwounded
+    const unhurt = !!(battle.meta?.spar || battle.meta?.unhurt);
     this.saviorReturn(this.saviorLent); // what World Savior grew in the fight is the club's
     // copy vitals and deeds back to characters (a duel was yours alone, or the one of yours who fought it: so is what
     // it teaches)
@@ -2794,7 +2799,7 @@ export class Game {
       if (u.madeRef) { // a beast or undead you made, fighting in its own body
         const c = u.ref, d = CH.derived(c);
         c.hp = u.alive ? Math.max(1, Math.round(d.maxHp * u.hp / u.maxHp)) : 1;
-        if (!u.alive) c.injured = Math.max(c.injured || 0, 2);
+        if (!u.alive && !unhurt) c.injured = Math.max(c.injured || 0, 2);
         if (battle.state === 'victory') CH.addDeed(c, 'battles_won', 1);
         continue;
       }
@@ -2803,7 +2808,7 @@ export class Game {
       // catching your breath once it is over: 15% of max MP back, whatever the outcome (MP_AFTER_BATTLE)
       const maxMp = CH.derived(c).maxMp;
       c.hp = down ? 1 : Math.max(1, u.hp); c.mp = Math.min(maxMp, Math.max(0, u.mp) + Math.round(maxMp * MP_AFTER_BATTLE)); c.sp = Math.max(0, u.sp);
-      if (down) c.injured = Math.max(c.injured, 2);
+      if (down && !unhurt) c.injured = Math.max(c.injured || 0, 2);
       for (const [k, v] of Object.entries(u.deeds)) if (k !== 'murders') CH.addDeed(c, k, v);
       if (battle.state === 'victory') CH.addDeed(c, 'battles_won', 1);
     }
@@ -3092,12 +3097,13 @@ export class Game {
     return null;
   }
   // Zenberu Gugu fights anyone who asks, one on one and bare-handed, to the first to yield (in the story Zaryusu
-  // challenges him so and wins, and the Dragon Tusk joins the alliance; that you can is this game's). Not while he is
-  // still sore from the last time, and not once he has left the lake with you.
+  // challenges him so and wins, and the Dragon Tusk joins the alliance; that you can is this game's). A challenge
+  // wounds neither of you (meta.unhurt); beaten, he takes no other until tomorrow. Not while the story's own fight has
+  // left him sore (sim/director.js), and not once he has left the lake with you.
   zenberuDuel() {
     const S = this.S, n = S.npcs.zenberu;
     if (!n?.alive || n.guildNPC || n.inParty || n.away || n.place !== 'dragontusk') return null;
-    return { lvl: n.lvl || MONSTERS.zenberu.lvl, sore: (n.hurtUntil || 0) > S.t };
+    return { lvl: n.lvl || MONSTERS.zenberu.lvl, sore: (n.hurtUntil || 0) > S.t || n.beatenDay === dayOf(S.t) };
   }
   startZenberuDuel() {
     const S = this.S, d = this.zenberuDuel();
@@ -3105,11 +3111,11 @@ export class Game {
     this.endTalk?.();
     this.startBattle({
       enemies: [unitFromMonster('zenberu', 'enemy', { lvl: d.lvl })], title: 'Single combat: Zenberu Gugu', solo: true, canFlee: false,
-      meta: { duel: true, solo: true, lethal: false, yieldText: 'You go down in the mud and stay down. Zenberu hauls you up by one arm, laughing fit to shake the huts. "Good! Come again when you are stronger!"' },
+      meta: { duel: true, unhurt: true, solo: true, lethal: false, yieldText: 'You go down in the mud and stay down. Zenberu hauls you up by one arm, laughing fit to shake the huts. "Good! Come again when you are stronger!"' },
       onEnd: (res) => {
         const z = S.npcs.zenberu; // (a new record if he has just joined you: game/scenes.js yield_zenberu)
         if (res.state === 'victory') {
-          if (!z.guildNPC) z.hurtUntil = S.t + 2 * DAY;
+          if (!z.guildNPC) z.beatenDay = dayOf(S.t); // no wound: one challenge a day is all
           this.setFlag('zenberu.beaten', (S.flags['zenberu.beaten'] || 0) + 1);
           remember(z, dayOf(S.t), 'Beat me fist to fist in front of my whole tribe', { aff: 25, trust: 15 });
           this.factionRep('lizardmen', 3);
@@ -3368,8 +3374,9 @@ export class Game {
       this.cineWorld.thrownOut(battle.meta.cine);
       return;
     }
-    if (battle.meta.duel) { // a duel between adventurers ends when one side yields
-      for (const c of battle.meta.solo ? [S.player] : this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
+    if (battle.meta.duel) { // a duel between adventurers ends when one side yields (a practice bout or a challenge leaves no wound)
+      const unhurt = battle.meta.spar || battle.meta.unhurt;
+      for (const c of battle.meta.solo ? [S.player] : this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); if (!unhurt) c.injured = Math.max(c.injured || 0, 2); }
       this.journal(battle.meta.yieldText || 'You yield. They let you up and walk off laughing.', true);
       return;
     }
@@ -4034,14 +4041,16 @@ export class Game {
       if (outdoors && !this.placeAt() && Math.random() < 0.012) { interrupted = true; this.ui.toast('You are woken by something approaching!'); this.entities.spawnT = 0; break; }
     }
     this.resting = false;
-    if (sleeping && !interrupted && hours >= 6) this.fullRest();
+    if (sleeping && !interrupted && hours >= 6) this.fullRest(hours);
     this.entities.syncT = 0;
     if (!interrupted) this.autosave('rest', true);
     return !interrupted;
   }
-  fullRest() {
+  // A night's sleep: full HP, MP and SP, and eight hours of it mends a battle wound (the wound first: it lowers max HP).
+  // Less than eight still restores; the wound goes at the turn of the day (daily()) all the same.
+  fullRest(hours = 8) {
     const S=this.S;
-    for (const c of this.partyChars()) { CH.restore(c); if (c.injured > 0) c.injured = Math.max(0, c.injured - 1); }
+    for (const c of this.partyChars()) { if (hours >= 8 && c.injured) c.injured = 0; CH.restore(c); }
     const p = this.player.body.pos;
     this.slept();
     const here = S.house && this.buildingAt(Math.floor(p.x), Math.floor(p.z)) === S.house ? S.house : this.atLandHome() ? this.landManor().id : null;
@@ -4073,6 +4082,7 @@ export class Game {
   doze() {
     if (this.mode !== 'explore' || this.riding || this.aboard) return 'Not now.';
     this.dozing = true;
+    this.dozeAt = this.S.t; // eight hours of it mend a battle wound (wake())
     this.slept();
     this.ui.toast('You lie down and sleep where you are. Move to get up.', 5000);
     return null;
@@ -4086,7 +4096,10 @@ export class Game {
   wake() {
     if (!this.dozing) return;
     this.dozing = false;
-    if (this.mode === 'explore') this.ui.toast('You get up.', 1500);
+    const mended = this.S && this.dozeAt != null && this.S.t - this.dozeAt >= 8 * HOUR && this.partyChars().filter((c) => c.injured);
+    for (const c of mended || []) c.injured = 0;
+    this.dozeAt = null;
+    if (this.mode === 'explore') this.ui.toast(mended?.length ? 'You get up. Eight hours\' sleep has mended your wounds.' : 'You get up.', mended?.length ? 3000 : 1500);
   }
 
   enableRimuru() {
@@ -4899,7 +4912,7 @@ export class Game {
     for (const n of Object.values(S.npcs)) if (n.muster) delete n.muster;
     const mil = (b?.units || []).filter((u) => u.militia), stood = new Set(mil.map((u) => u.uid));
     const hurt = mil.filter((u) => !u.alive).map((u) => S.npcs[u.uid]).filter(Boolean);
-    for (const n of hurt) n.injuredTill = S.t + 3 * DAY;
+    for (const n of hurt) n.injuredTill = S.t + DAY; // mended within the day, like any battle wound
     const day = dayOf(S.t), siege = !!b?.meta?.siege || R0.kind === 'siege';
     // in a siege the raiders cut down whoever was in the square: they are dead
     const killed = (b?.units || []).filter((u) => u.side === 'neutral' && !u.alive && S.npcs[u.npcId]).map((u) => S.npcs[u.npcId]);

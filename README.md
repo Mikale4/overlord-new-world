@@ -1409,8 +1409,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   walk their own road (Frieren, Rimuru, a recruit you let go), who camp every night. Tenants hurt defending your land
   are mending until the same time the next day.
   - A practice bout (Frieren's, Gazef's or Climb's, Jugem's, Brain's) or a challenge to Zenberu leaves nobody
-    wounded, you or them. A duel with a wanted felon, a lair challenge or raid, a rival guild's bout and the arena
-    still do.
+    wounded, you or them. A duel with a wanted felon, a lair challenge or raid and a rival guild's bout still do.
+  - **The arenas heal everyone** (this game's rule): after any fight in an arena (the Proving Ground, the Royal Lists,
+    the Imperial Arena: a bout off the card, a champion's bout, a tournament match, won or lost), everyone of yours who
+    fought is back to full HP, MP and SP with no wound. The Ranked Ladder never touched anyone anyway (its bouts fight
+    copies).
   - Tests: `tests/injury.test.mjs`.
 - Equipment slots with level requirements; class training decides which weapons and armour ranks you can use
   without penalty (others are allowed but cost accuracy, evasion and spellcasting). 231 items, materials from iron to

@@ -2793,7 +2793,8 @@ export class Game {
     const sport = !!battle.meta?.arena;
     if (sport) { res.coin = 0; res.items = []; }
     // a practice bout, or a challenge to the first to yield (Zenberu's): whoever goes down gets up again unwounded
-    const unhurt = !!(battle.meta?.spar || battle.meta?.unhurt);
+    // (and any fight in an arena: the arena's priests see to everyone after it, win or lose)
+    const unhurt = !!(battle.meta?.spar || battle.meta?.unhurt || battle.meta?.arena);
     this.saviorReturn(this.saviorLent); // what World Savior grew in the fight is the club's
     // copy vitals and deeds back to characters (a duel was yours alone, or the one of yours who fought it: so is what
     // it teaches)
@@ -2817,6 +2818,9 @@ export class Game {
       for (const [k, v] of Object.entries(u.deeds)) if (k !== 'murders') CH.addDeed(c, k, v);
       if (battle.state === 'victory') CH.addDeed(c, 'battles_won', 1);
     }
+    // a fight in an arena (any bout of the three arenas, won or lost): everyone who fought it is healed back up after
+    // it, full HP, MP and SP, and no injury (this game's rule)
+    if (battle.meta?.arena) for (const c of new Set([...chars, ...this.partyChars()])) { c.injured = 0; CH.restore(c); }
     let summary = [];
     const yields = [];
     if (battle.state === 'victory' && !pvp && !away) {
@@ -3385,11 +3389,11 @@ export class Game {
       this.journal(battle.meta.yieldText || 'You yield. They let you up and walk off laughing.', true);
       return;
     }
-    if (battle.meta.arena) { // bouts are fought to submission: the arena's priests keep the losers alive
+    if (battle.meta.arena) { // bouts are fought to submission: the arena's priests keep the losers alive, and heal everyone after
       const who = battle.meta.solo ? this.soloChars(battle.meta) : this.partyChars();
-      for (const c of who) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
+      for (const c of new Set([...who, ...this.partyChars()])) { c.injured = 0; CH.restore(c); }
       const where = ARN.ARENAS[battle.meta.arena]?.name || 'the arena';
-      this.journal(who.length === 1 && who[0] !== S.player ? `${who[0].name} is carried out of ${where} on a stretcher, to jeers. They will live.` : `You are carried out of ${where} on a stretcher, to jeers. You will live.`, true);
+      this.journal(who.length === 1 && who[0] !== S.player ? `${who[0].name} is carried out of ${where} on a stretcher, to jeers. The arena's priests have them on their feet again within the hour, unhurt.` : `You are carried out of ${where} on a stretcher, to jeers. The arena's priests have you on your feet again within the hour, unhurt.`, true);
       // (carried out to the arena's master and set down in front of them: arenaFight's end, Game.arenaReturn)
       return;
     }

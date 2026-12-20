@@ -126,6 +126,8 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Arenas heal everyone after a fight.** `endBattle`: `battle.meta.arena` counts as unhurt, and everyone who fought
+  (and the party) gets `CH.restore` and `injured = 0`; `defeat`'s arena branch does the same.
 - **Ranked Ladder: tiers by rating, house teams play every hour, unique names.** `server/worker.js`: `PG_TIERS`
   (Copper <1100, Iron, Silver, Gold, Platinum, Mithril, Orichalcum, Adamantite 1700+), `pgTier`, `pgPick` looks in the
   seeker's tier first. `pgAppetite(key)` = 1-3 challenges an hour; `/pg/chore` hands out teams with challenges left this

@@ -7177,7 +7177,7 @@ export class Game {
     const name = o.name || LR.nameFor(mid, LR.members(S).map((x) => S.companions[x].name));
     const sex = o.sex || (Math.random() < 0.5 ? 'm' : 'f'), lvl = Math.max(1, o.lvl || cf.lvl);
     const c = CH.newCharacter({ id, name, race: cf.race, sex, look: { sex }, cls: o.cls || cf.cls, karma: RACES[cf.race]?.undead ? -100 : -20 });
-    if (!o.person) c.monster = mid;
+    if (!o.person) { c.monster = mid; CH.kindKarma(c); }
     if (cf.beast && !o.person) c.beast = true;
     // its levels spread over the classes it can follow, each only to its cap (character.js classPlan)
     c.pendingLevels += CH.spreadLevels(c, Math.min(lvl, CH.levelCap(c)) - 1, CH.classPlan(c, o.cls || cf.cls));

@@ -332,7 +332,7 @@ export function makeChar(S, id, o, q, uid) {
   const M = METHODS[id];
   const m = M.make(S, o);
   const c = CH.newCharacter({ id: uid, name: o.name.trim().slice(0, 30), race: m.race, sex: o.sex || 'f', look: { ...(o.look || {}), ...(m.look || {}) }, cls: m.cls, karma: m.race === 'angel' ? 100 : RACES[m.race]?.undead || m.race === 'demon' || m.race === 'fallen_angel' ? -100 : 0 });
-  if (m.monster) c.monster = m.monster;
+  if (m.monster) { c.monster = m.monster; CH.kindKarma(c); }
   if (m.beast) c.beast = true;
   // levels past the first spread over the classes they can follow, each only to its cap (character.js classPlan)
   c.pendingLevels += CH.spreadLevels(c, Math.min(o.lvl, CH.levelCap(c)) - 1, CH.classPlan(c, m.cls));

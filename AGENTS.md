@@ -126,6 +126,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Fog Knights reach 100** (owner: "enough classes that it could reach level 100"). `character.js`
+  `KIND_CLASSES.fog_knight` gains `samurai` (105 levels, `levelCap` 100). `KIND_KARMA` (-200) via `kindKarma(c)`:
+  at making (`game.js makeLairMember`, `creation.js makeChar`) and on load (`fixClassCaps`), so Dark Knight's
+  karma rule is reachable. tests/class_caps.test.mjs levels one 1→100 through `levelChoices` with real requirements.
 - **Festering, an anti-heal ailment; a burn no longer stops regeneration** (the owner's call).
   - `combat.js`: `FESTER_HEAL = 0.5`, 'fester' in BAD. `startTurn` stops passive and status regen while festering
     (log line "wounds are festering"); `heal()` halves after the rot check. Spirit Circle cleanses it.

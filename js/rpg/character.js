@@ -808,11 +808,15 @@ const raceOnly = (race, id) => { const r = CLASSES[id]?.req?.find((q) => Array.i
 export const classAllowed = (race, id) => !(RACES[race]?.noClass || []).includes(id) && !barredWhy(race, id) && !raceOnly(race, id);
 // A monster kind in your service that follows only some classes, not every class its people can (owner's rule): a Fog
 // Knight, and the Hollow Marshal who leads them, are dead knights with no will but the fight, so they take warrior and
-// knight classes and the Death Knight's own line, nothing more. Their level stops where those classes do (levelCap: 90).
+// knight classes (the Samurai among the warriors) and the Death Knight's own line, nothing more: 105 levels of them, so
+// they reach 100 like anyone (owner's rule). Paladin is not among them: it asks for Cleric 3 and good karma.
 export const KIND_CLASSES = {
-  fog_knight: ['warrior', 'fighter', 'death_knight', 'knight', 'dark_knight', 'berserker', 'dread_knight', 'flamberge_knight', 'swordmaster', 'sword_saint'],
+  fog_knight: ['warrior', 'fighter', 'samurai', 'death_knight', 'knight', 'dark_knight', 'berserker', 'dread_knight', 'flamberge_knight', 'swordmaster', 'sword_saint'],
 };
 KIND_CLASSES.hollow_marshal = KIND_CLASSES.fog_knight;
+// The karma such a kind has (and never more): a Fog Knight is dark enough for the Dark Knight's karma (-150 or lower)
+export const KIND_KARMA = { fog_knight: -200, hollow_marshal: -200 };
+export const kindKarma = (c) => { const k = c?.monster && KIND_KARMA[c.monster]; if (k != null && (c.karma ?? 0) > k) c.karma = k; };
 export const kindClasses = (c) => (c?.monster && KIND_CLASSES[c.monster]) || null;
 export const levelCap = (c) => { const k = kindClasses(c); return k ? Math.min(MAX_LEVEL, k.reduce((s, id) => s + (CLASSES[id]?.max || 0), 0)) : MAX_LEVEL; };
 // The order someone made above level 1 takes their classes in (a lair's monster follower, a made NPC): a kind's own
@@ -852,6 +856,7 @@ export function spreadLevels(c, n, plan) {
 // Levels no class has room for are left to choose. Returns the levels moved (0: nothing was wrong).
 export function fixClassCaps(c) {
   if (!c?.classes || c.id === 'rimuru') return 0;
+  kindKarma(c);
   const kind = kindClasses(c);
   const bad = Object.entries(c.classes).filter(([id, lv]) => lv > 0 && CLASSES[id] && (lv > CLASSES[id].max || (kind && !kind.includes(id))));
   if (!bad.length) return 0;
@@ -884,7 +889,7 @@ export function classBar(c, id) {
   // a class made for one character (data/classes.js only: Frieren's studies) is hers alone
   if (CLASSES[id]?.only && c.id !== CLASSES[id].only) return 'Only Frieren follows this path of study';
   const kind = kindClasses(c);
-  if (kind && !kind.includes(id)) return `A ${MONSTERS[c.monster]?.name || 'monster'} is a dead knight with no will but the fight: warrior and knight classes, and the Death Knight's own, only`;
+  if (kind && !kind.includes(id)) return `A ${MONSTERS[c.monster]?.name || 'monster'} is a dead knight with no will but the fight: warrior and knight classes (and the Samurai), and the Death Knight's own, only`;
   const race = classRace(c);
   if ((RACES[race]?.noClass || []).includes(id)) return `Not open to a ${RACES[race]?.name || race}`;
   return (noHands(c) ? BARRED.beast[id] : null) || barredWhy(race, id);

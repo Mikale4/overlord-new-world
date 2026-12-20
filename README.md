@@ -2028,10 +2028,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     people's racial classes, then the same family's. No class ever holds more than its cap. Deeds are not asked
     at the making: a level-74 knight has fought its battles already.
     - **Fog Knights and the Hollow Marshal** follow only warrior and knight classes and the Death Knight's own line
-      (owner's rule: a dead knight with no will but the fight): Warrior, Fighter, Knight, Dark Knight, Berserker,
-      Sword Master, Sword Saint, Death Knight, Dread Knight and Flamberge Knight. Every other class is greyed out for
-      them, and their level stops at 90, where those classes end. A Death Knight you play yourself is not bound by
-      this.
+      (owner's rule: a dead knight with no will but the fight): Warrior, Fighter, Samurai, Knight, Dark Knight,
+      Berserker, Sword Master, Sword Saint, Death Knight, Dread Knight and Flamberge Knight: 105 levels of classes,
+      so they reach level 100 like anyone. Every other class is greyed out for them. Paladin is not among them (it
+      asks for Cleric 3 and good karma). Their karma is -200, so the Dark Knight's "-150 or lower" is open to them
+      once they have Knight 3 and 15 kills of humans or demi-humans; the other advanced classes ask their usual deeds,
+      which they earn in your battles. A Death Knight you play yourself is not bound by this.
     - A save from before this, with a member over a cap (a Fog Knight with Warrior 74 of 15), is mended when it
       loads: the levels past the cap, and any in a class their kind cannot follow, come off and are spread again.
       Their level, and the levels still waiting to be chosen, stay the same.

@@ -37,17 +37,19 @@ test('every lair kind is made under the caps, at its own level', () => {
   }
 });
 
-test('a Fog Knight is barred from the classes a dead knight would not follow, and stops at 90', () => {
+test('a Fog Knight is barred from the classes a dead knight would not follow, and has room to reach 100', () => {
   const c = member('fog_knight');
-  for (const id of ['mage', 'cleric', 'bard', 'thief', 'ranger', 'gunner', 'samurai', 'grave_chaplain', 'paladin'])
+  for (const id of ['mage', 'cleric', 'bard', 'thief', 'ranger', 'gunner', 'grave_chaplain', 'paladin'])
     assert.ok(CH.classBar(c, id), id);
   for (const id of CH.KIND_CLASSES.fog_knight) assert.equal(CH.classBar(c, id), null, id);
-  assert.equal(CH.levelCap(c), 90);
+  assert.equal(CH.levelCap(c), 100);
+  assert.ok(CH.KIND_CLASSES.fog_knight.reduce((n, id) => n + CLASSES[id].max, 0) >= 100);
+  assert.equal(CH.classBar(c, 'samurai'), null);
   const ids = CH.levelChoices(c, {}).map((s) => s.id);
   assert.ok(!ids.includes('mage') && !ids.includes('cleric'));
   c.xp = 1e12;
   CH.gainXP(c, 0);
-  assert.equal(CH.totalLevel(c) + c.pendingLevels, 90);
+  assert.equal(CH.totalLevel(c) + c.pendingLevels, 100);
   // a death knight you play is not bound by it
   const p = CH.newCharacter({ id: 'p', name: 'P', race: 'death_knight', sex: 'm', look: { sex: 'm' }, cls: 'warrior' });
   assert.equal(CH.classBar(p, 'cleric'), null);
@@ -77,4 +79,25 @@ test('a saved Fog Knight with Warrior 74 is mended on load: same level, under th
   const ok = member('fog_knight'), was = JSON.stringify(ok.classes);
   assert.equal(CH.fixClassCaps(ok), 0);
   assert.equal(JSON.stringify(ok.classes), was);
+});
+
+test('a Fog Knight can really level to 100 through the level-up screen, class by class, requirements and all', async () => {
+  const { ITEMS } = await import('../js/data/items.js');
+  const c = member('fog_knight', 1);
+  CH.kindKarma(c);
+  assert.ok(c.karma <= -150, 'dark enough for the Dark Knight');
+  // a veteran: the deeds the advanced classes ask for, heavy armour on, Strength and Dexterity 14
+  Object.assign(c.deeds, { battles_won: 99, kills_human: 99, low_hp_kills: 99, crits_sword: 99, boss_kills: 99 });
+  c.equip.body = Object.values(ITEMS).find((it) => it.slot === 'body' && it.wc === 'heavy').id;
+  c.attrs.str = Math.max(c.attrs.str, 14); c.attrs.dex = Math.max(c.attrs.dex, 14);
+  c.xp = 1e12;
+  CH.gainXP(c, 0);
+  for (let guard = 0; c.pendingLevels > 0 && guard < 200; guard++) {
+    const st = CH.levelChoices(c, {}).find((s) => s.ok && !s.maxed && !s.hidden);
+    assert.ok(st, `stuck at ${CH.totalLevel(c)}`);
+    CH.addClassLevel(c, st.id);
+  }
+  assert.equal(CH.totalLevel(c), 100);
+  for (const id of Object.keys(c.classes)) assert.ok(CH.KIND_CLASSES.fog_knight.includes(id), id);
+  assert.deepEqual(overCap(c), []);
 });

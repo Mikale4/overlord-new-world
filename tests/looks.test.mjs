@@ -8,12 +8,12 @@ import { RACE_LOOK, randomLook as modelLook, LOOK_EXTRAS, humanoid } from '../js
 import { RACE_ORDER } from '../js/data/races.js';
 import * as LK from '../js/data/looks.js';
 
-// a hash of every vertex and colour of the meshed figure
+// a hash of every vertex and colour of the meshed figure (a ghost's in two halves: its body, and what it wears)
 // (a dragon or a magical beast you play is drawn as a beast, not a figure: render/beasts.js beastRaceData)
 const sig = (sp) => {
   const b = RACE_LOOK[sp.race]?.beast ? { data: beastRaceData(sp), scale: 1 } : buildFolk(sp, RACE_LOOK[sp.race] || RACE_LOOK.human);
   let h = 7;
-  for (const n of Object.keys(b.data.parts).sort()) for (const g of [b.data.parts[n].lit, b.data.parts[n].glow]) if (g) for (const k of ['position', 'color']) { const a = g.attributes[k]?.array || []; h = (h * 31 + a.length) >>> 0; for (let i = 0; i < a.length; i++) h = (h * 31 + Math.round(a[i] * 4096)) >>> 0; }
+  for (const P of [b.data.parts, b.data.worn || {}]) for (const n of Object.keys(P).sort()) for (const g of [P[n].lit, P[n].glow]) if (g) for (const k of ['position', 'color']) { const a = g.attributes[k]?.array || []; h = (h * 31 + a.length) >>> 0; for (let i = 0; i < a.length; i++) h = (h * 31 + Math.round(a[i] * 4096)) >>> 0; }
   return `${h}:${b.scale}`;
 };
 // a plain figure in a shirt, eyes in a colour no row offers, so every eye choice shows

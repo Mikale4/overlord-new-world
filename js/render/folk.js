@@ -961,6 +961,21 @@ function longCape(M, r, col, collar) {
       }
     }
   }
+  tuckHair(M, r, cp, collar ? { top: r.topRow + 10, cols: new Set([0xd4a82a, col, shade(col, 0.85)]) } : null);
+}
+// Long hair that falls down the back goes under a cape, and inside a robe's standing collar, instead of out through them:
+// any lock of hair at or behind the cape (or the collar) where it hangs is left out.
+function tuckHair(M, r, cape, collar) {
+  const hairC = r.hairC, hairs = new Set([hairC, r.hairD, tint(hairC, 0.22), shade(hairC, 0.62)]), key = (x, y) => x * 4096 + y;
+  const back = new Map(), tor = M.parts.torso.grid, hd = M.parts.head.grid, top = collar ? collar.top : r.topRow;
+  const mark = (x, y, z) => { const k = key(x, y); if (!back.has(k) || z > back.get(k)) back.set(k, z); }; // the cloth nearest the body
+  cape.each(mark);
+  if (collar) tor.each((x, y, z, v) => { if (y > r.topRow && y <= top && z < 0 && collar.cols.has(v)) mark(x, y, z); });
+  for (const g of [tor, hd]) {
+    const out = [];
+    g.each((x, y, z, v) => { if (hairs.has(v) && y <= top && z < 0 && back.has(key(x, y)) && z <= back.get(key(x, y))) out.push([x, y, z]); });
+    for (const [x, y, z] of out) g.del(x, y, z);
+  }
 }
 
 // ------------------------------------------------------------------------------------------ what they hold
@@ -1196,15 +1211,15 @@ function cachedGeo(key, fn) {
   let v = CACHE.get(key);
   if (v) { CACHE.delete(key); CACHE.set(key, v); return v; }
   v = fn(); CACHE.set(key, v);
-  while (CACHE.size > MAX) { const [k, old] = CACHE.entries().next().value; CACHE.delete(k); for (const p of Object.values(old.parts || {})) { p.lit?.dispose(); p.glow?.dispose(); } }
+  while (CACHE.size > MAX) { const [k, old] = CACHE.entries().next().value; CACHE.delete(k); for (const p of [...Object.values(old.parts || {}), ...Object.values(old.worn || {})]) { p.lit?.dispose(); p.glow?.dispose(); } }
   return v;
 }
 
 // the lowest row of the left fist (where the grip goes), and the finished, meshed model
 function handLow(M, r) { let lowY = 99; M.parts.fArmL.grid.each((x, y) => { if (y < lowY && Math.abs(x - r.armX) <= 1) lowY = y; }); return lowY; }
-function finish(M, r, lowY, extras) {
+function finish(M, r, lowY, extras, own) {
   let topY = 0; for (const n of ['head', 'hat']) if (M.parts[n]) M.parts[n].grid.each((x, y) => { if (y > topY) topY = y; });
-  return { ...meshModel(M), r: { Hp: r.Hp, E: r.E, Wr: r.Wr, B: r.B, HR: r.HR, armX: r.armX, dC: r.b.dC, big: r.kind === 'big', top: (topY + 1) * S }, hand: lowY + 2.2, extras };
+  return { ...meshModel(M, own), r: { Hp: r.Hp, E: r.E, Wr: r.Wr, B: r.B, HR: r.HR, armX: r.armX, dC: r.b.dC, big: r.kind === 'big', top: (topY + 1) * S }, hand: lowY + 2.2, extras };
 }
 
 // The model, ready for models.js: { root, rig, height, extras }.
@@ -1212,74 +1227,11 @@ export function buildFolk(sp, R) {
   const key = JSON.stringify(sp) + (FOLK_OPTS.merge ? ':m' : '');
   const D = describe(sp, R);
   const data = cachedGeo('f:' + key, () => {
-    const M = PEOPLE.build(D.L), r = M.raw, race = sp.race || 'human', skin = r.skin;
-    if (D.armor === 'canon') { const lowY = handLow(M, r), extras = CANON[sp.canon].dress(M, r, sp) || []; return finish(M, r, lowY, extras); }
-    // armour
-    const plate = D.armor === 'plate' || D.armor === 'darkplate';
-    if (D.armor === 'chain') mailCoat(M, r);
-    if (plate) plateArmour(M, r, D.col, D.trim, D.armor === 'darkplate');
-    if (D.armor === 'leather') leatherArmour(M, r, D.col);
-    if (D.armor === 'hide') hideArmour(M, r, D.col);
-    if (D.armor === 'priest') { const tor = M.parts.torso.grid, y = Math.round((r.Wt + r.topRow) / 2), z = r.frontOf(tor, 0, y); if (z != null) { for (let k = -3; k <= 3; k++) tor.set(0, y + k, z + 1, BRASS); for (let k = -2; k <= 2; k++) tor.set(k, y + 1, z + 1, BRASS); } }
-    if (D.armor === 'gi') for (const n of ['L', 'R']) M.parts['fArm' + n].grid.disc((n === 'L' ? 1 : -1) * r.armX, 0, r.b.foR + 0.3, r.Wr + 0.5, r.Wr + 3, 0xe8e0d0);
-    // race
-    if (race === 'skeleton') { if (!D.L.dress && !plate && D.armor !== 'chain' && D.armor !== 'leather') bones(M, r, skin); else for (const n of ['L', 'R']) { const fa = M.parts['fArm' + n].grid, ax = (n === 'L' ? 1 : -1) * r.armX; carve(fa, (x, y) => y < r.Wr && Math.abs(x - ax) <= 1 && ((y + 9) & 1) && H(x, y, 0) < 0.6); } }
-    const eyes = sp.eyes ?? R.eyes;
-    if (race === 'skeleton' && !['greathelm', 'horned', 'momon', 'hood', 'cowl'].includes(sp.helm)) skull(M, r, skin, eyes || 0xff4030);
-    if (race === 'skeleton' && ['cracked', 'mossy', 'charred'].includes(sp.wear)) boneWear(M, r, sp.wear, skin);
-    if (race === 'lizardman') { reptileHead(M, r, skin, eyes, sp.crest); scales(M, r, skin); }
-    if (R.insect) { insectHead(M, r, skin, eyes || 0x30ff90, sp.antennae); scales(M, r, skin); }
-    if (R.blank) blankFace(M, r, skin, sp.face === 'smooth');
-    if (R.tentacles) tentacleHead(M, r, skin, eyes || 0xf4f0e8, sp.feelers);
-    if (R.bull) { bullHead(M, r, skin, eyes || 0x3a1a10, sp.feature ?? R.horn, sp.ring); furCoat(M, r, skin); }
-    if (R.troll) { trollFace(M, r, skin, sp.nose, !!sp.warts); trollHide(M, r); }
-    if (R.cat) { catHead(M, r, skin, eyes || 0xe8c020, sp.beast, sp.feature ?? R.mane, sp.sex === 'f'); catBody(M, r, sp.beast, sp.feature ?? R.mane); }
-    if (R.goat) { goatHead(M, r, skin, eyes || 0xd8a020, sp.feature ?? R.horn, sp.horns, sp.tuft); furCoat(M, r, skin); }
-    if (R.bird) { birdHead(M, r, skin, eyes || 0xe8c020, sp.feature ?? R.beak, sp.crest); feathers(M, r); talons(M, r, sp.feature ?? R.beak); }
-    if (R.serpent) serpentBody(M, r, sp.feature ?? R.coil, sp.pattern);
-    if (R.giant) frostRime(M, r, sp.rime);
-    if (R.mole) { moleHead(M, r, skin, eyes || 0x1a1a10); furCoat(M, r, skin); digClaws(M, r, sp.feature ?? R.claw); if (sp.ore != null) oreSheen(M, r, sp.ore, skin); }
-    if (R.zern) { zernHead(M, r, skin, eyes || 0xe04030, sp.antennae); scales(M, r, skin); wingCases(M, r, sp.feature ?? R.shell); }
-    if (R.slime) { slimeGel(M, r, skin); if (sp.core) slimeCore(M, r, sp.core); }
-    if (sp.headShape === 'dog') dogHead(M, r, skin, eyes || 0x2a1a12);
-    if (sp.headShape === 'mushroom') mushroomHead(M, r, sp.feature ?? 0x8a3a2c, skin, eyes || 0x1a1410);
-    if (plainFace(race, R) && !sp.headShape) faceMarks(M, r, sp);
-    if (sp.glasses) spectacles(M, r, sp.glasses);
-    if (R.construct) { constructFace(M, r, skin, eyes || 0x40e0ff); seams(M, r, sp.joints ?? shade(skin, 0.7)); }
-    if (race === 'goblin') goblinEars(M, r, skin, sp.ears);
-    if (R.tusks) tusks(M, r, sp.tusks);
-    if (race === 'vampire' || R.wolf) fangs(M, r, sp.fangs === 'long');
-    if (R.scaled) { dragonScales(M, r, sp.feature ?? R.scaled); if (sp.horns === 'swept' || sp.horns === 'crown') dragonHorns(M, r, sp.horns, sp.feature ?? R.scaled); }
-    const collarW = R.collar && !CLOSED_HELMS.includes(sp.helm) ? dullahanCollar(M, r, sp.feature ?? R.collar) : 0;
-    if (R.brow) ogreBrow(M, r, skin);
-    if (R.zombie) { zombieRot(M, r); if (sp.stitches) zombieStitches(M, r); }
-    if (sp.veins != null) deathVeins(M, r, sp.veins);
-    if (R.ghost) ghostWisp(M, r, sp.skin ?? skin, sp.wisp);
-    const extras = [];
-    if (R.tail) { tail(M, r, sp.tailCol ?? skin, race === 'demon' && sp.tailCol == null ? 0x2a2020 : null); extras.push('tail'); }
-    if (!R.bird && (R.wings || sp.wings)) extras.push(...wings(M, r, sp.wings || R.wings, race === 'demon', R.halo ? Math.max(1, Math.min(3, sp.wingPairs || 1)) : 1, false, sp.wingTips ?? null));
-    if (R.wolf) { furTail(M, r, sp.tailCol ?? D.L.hair); extras.push('tail'); }
-    if (R.bull) { cowTail(M, r, skin); extras.push('tail'); }
-    if (R.cat) { catTail(M, r, skin, sp.beast, sp.feature ?? R.mane); extras.push('tail'); }
-    if (R.goat) { shortTail(M, r, skin); extras.push('tail'); }
-    if (R.bird) extras.push(...wings(M, r, sp.wings ?? skin, false, 1));
-    if (R.hipWings) extras.push(...wings(M, r, sp.wings ?? R.hipWings, false, 1, true));
-    if (R.ghost) extras.push('tail');
-    if (R.serpent) extras.push('tail');
-    // headgear
-    if (sp.helm === 'greathelm' || sp.helm === 'horned' || sp.helm === 'momon') closedHelm(M, r, sp.helm, sp.helm === 'greathelm' ? (plate ? tint(D.col, 0.05) : 0xa8aeb6) : sp.helm === 'horned' ? 0x1e1c24 : 0x1a1820, sp.helm === 'greathelm' && sp.cape ? sp.cape : null, race === 'skeleton' || R.zombie ? (R.eyes || 0xff4030) : null);
-    if (sp.helm === 'hood' || sp.helm === 'cowl') hood(M, r, sp.armorCol ?? 0x3a3428, sp.helm === 'cowl', R.eyes, !sp.shadowFace);
-    if (sp.helm === 'crown') crown(M, r);
-    if (sp.helm === 'maid') maidCap(M, r);
-    if (sp.helm === 'mask') mask(M, r);
-    if (sp.faceMask) faceMask(M, r, sp.faceMask);
-    if (R.halo && !sp.noHalo) halo(M, r, R.halo === 'cracked');
-    if (sp.regalia) { ainzRegalia(M, r, D.col, sp.helm === 'mask'); extras.push('cape'); }
-    else if (sp.cape && !D.L.tabard) { longCape(M, r, sp.cape, D.armor === 'robe' || D.armor === 'priest'); extras.push('cape'); }
-    const off = collarW && headOff(sp) ? sp.head : null;
-    if (off) detachHead(M, r, off, collarW);
-    const out = finish(M, r, handLow(M, r), extras);
-    if (off) reseatHead(out, r, off, r.HR);
+    const A = dressFolk(sp, R, D);
+    // a ghost is seen through, but what it wears and carries is not: the voxels of its own body (those that take the colour
+    // of its skin or hair) are marked so they mesh apart from its clothes, armour, crown and chains
+    const out = finish(A.M, A.r, A.lowY, A.extras, R.ghost && !A.canon ? ghostVoxels(sp, R, A) : null);
+    if (A.off) reseatHead(out, A.r, A.off, A.r.HR);
     return out;
   });
   const weapon = sp.weapon && sp.weapon !== 'none' && sp.weapon !== 'fist' ? cachedGeo('w:' + sp.weapon + ':' + sp.metal, () => VX.meshGrid(weaponGrid(sp.weapon === 'twin' ? 'greatsword' : sp.weapon === 'twin_dagger' ? 'dagger' : sp.weapon, sp.metal || 'iron'), S, {})) : null;
@@ -1291,13 +1243,99 @@ export function buildFolk(sp, R) {
   return { data, weapon, offGeo, shield, knuckles, scale: D.scale, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger' || !!offGeo, bow: sp.weapon === 'bow' };
 }
 
+// A ghost's own voxels, part by part (Sets of grid keys): built a second time with its skin and hair in other colours,
+// whatever changed is body (skin, hair, the wisp, a blush, a shadow of skin); whatever stayed is worn or carried.
+const probeCol = (c) => { const v = ((c ?? 0x808080) + 0x2b4b3b) & 0xffffff; return v > 0xff && v !== c ? v : 0x6a4b8b; };
+function ghostVoxels(sp, R, A) {
+  const sp2 = { ...sp, skin: probeCol(A.r.skin), hair: probeCol(A.r.hairC ?? sp.hair) };
+  const B = dressFolk(sp2, R, describe(sp2, R)), own = {};
+  for (const [n, P] of Object.entries(A.M.parts)) {
+    const other = B.M.parts[n]?.grid.m, set = new Set();
+    for (const [k, v] of P.grid.m) if (!other || other.get(k) !== v) set.add(k);
+    if (set.size) own[n] = set;
+  }
+  return own;
+}
+
+// Everything a person is drawn with, before meshing: the parts, the frame, what hangs off it.
+function dressFolk(sp, R, D) {
+  const M = PEOPLE.build(D.L), r = M.raw, race = sp.race || 'human', skin = r.skin;
+  if (D.armor === 'canon') { const lowY = handLow(M, r), extras = CANON[sp.canon].dress(M, r, sp) || []; return { M, r, lowY, extras, canon: true }; }
+  // armour
+  const plate = D.armor === 'plate' || D.armor === 'darkplate';
+  if (D.armor === 'chain') mailCoat(M, r);
+  if (plate) plateArmour(M, r, D.col, D.trim, D.armor === 'darkplate');
+  if (D.armor === 'leather') leatherArmour(M, r, D.col);
+  if (D.armor === 'hide') hideArmour(M, r, D.col);
+  if (D.armor === 'priest') { const tor = M.parts.torso.grid, y = Math.round((r.Wt + r.topRow) / 2), z = r.frontOf(tor, 0, y); if (z != null) { for (let k = -3; k <= 3; k++) tor.set(0, y + k, z + 1, BRASS); for (let k = -2; k <= 2; k++) tor.set(k, y + 1, z + 1, BRASS); } }
+  if (D.armor === 'gi') for (const n of ['L', 'R']) M.parts['fArm' + n].grid.disc((n === 'L' ? 1 : -1) * r.armX, 0, r.b.foR + 0.3, r.Wr + 0.5, r.Wr + 3, 0xe8e0d0);
+  // race
+  if (race === 'skeleton') { if (!D.L.dress && !plate && D.armor !== 'chain' && D.armor !== 'leather') bones(M, r, skin); else for (const n of ['L', 'R']) { const fa = M.parts['fArm' + n].grid, ax = (n === 'L' ? 1 : -1) * r.armX; carve(fa, (x, y) => y < r.Wr && Math.abs(x - ax) <= 1 && ((y + 9) & 1) && H(x, y, 0) < 0.6); } }
+  const eyes = sp.eyes ?? R.eyes;
+  if (race === 'skeleton' && !['greathelm', 'horned', 'momon', 'hood', 'cowl'].includes(sp.helm)) skull(M, r, skin, eyes || 0xff4030);
+  if (race === 'skeleton' && ['cracked', 'mossy', 'charred'].includes(sp.wear)) boneWear(M, r, sp.wear, skin);
+  if (race === 'lizardman') { reptileHead(M, r, skin, eyes, sp.crest); scales(M, r, skin); }
+  if (R.insect) { insectHead(M, r, skin, eyes || 0x30ff90, sp.antennae); scales(M, r, skin); }
+  if (R.blank) blankFace(M, r, skin, sp.face === 'smooth');
+  if (R.tentacles) tentacleHead(M, r, skin, eyes || 0xf4f0e8, sp.feelers);
+  if (R.bull) { bullHead(M, r, skin, eyes || 0x3a1a10, sp.feature ?? R.horn, sp.ring); furCoat(M, r, skin); }
+  if (R.troll) { trollFace(M, r, skin, sp.nose, !!sp.warts); trollHide(M, r); }
+  if (R.cat) { catHead(M, r, skin, eyes || 0xe8c020, sp.beast, sp.feature ?? R.mane, sp.sex === 'f'); catBody(M, r, sp.beast, sp.feature ?? R.mane); }
+  if (R.goat) { goatHead(M, r, skin, eyes || 0xd8a020, sp.feature ?? R.horn, sp.horns, sp.tuft); furCoat(M, r, skin); }
+  if (R.bird) { birdHead(M, r, skin, eyes || 0xe8c020, sp.feature ?? R.beak, sp.crest); feathers(M, r); talons(M, r, sp.feature ?? R.beak); }
+  if (R.serpent) serpentBody(M, r, sp.feature ?? R.coil, sp.pattern);
+  if (R.giant) frostRime(M, r, sp.rime);
+  if (R.mole) { moleHead(M, r, skin, eyes || 0x1a1a10); furCoat(M, r, skin); digClaws(M, r, sp.feature ?? R.claw); if (sp.ore != null) oreSheen(M, r, sp.ore, skin); }
+  if (R.zern) { zernHead(M, r, skin, eyes || 0xe04030, sp.antennae); scales(M, r, skin); wingCases(M, r, sp.feature ?? R.shell); }
+  if (R.slime) { slimeGel(M, r, skin); if (sp.core) slimeCore(M, r, sp.core); }
+  if (sp.headShape === 'dog') dogHead(M, r, skin, eyes || 0x2a1a12);
+  if (sp.headShape === 'mushroom') mushroomHead(M, r, sp.feature ?? 0x8a3a2c, skin, eyes || 0x1a1410);
+  if (plainFace(race, R) && !sp.headShape) faceMarks(M, r, sp);
+  if (sp.glasses) spectacles(M, r, sp.glasses);
+  if (R.construct) { constructFace(M, r, skin, eyes || 0x40e0ff); seams(M, r, sp.joints ?? shade(skin, 0.7)); }
+  if (race === 'goblin') goblinEars(M, r, skin, sp.ears);
+  if (R.tusks) tusks(M, r, sp.tusks);
+  if (race === 'vampire' || R.wolf) fangs(M, r, sp.fangs === 'long');
+  if (R.scaled) { dragonScales(M, r, sp.feature ?? R.scaled); if (sp.horns === 'swept' || sp.horns === 'crown') dragonHorns(M, r, sp.horns, sp.feature ?? R.scaled); }
+  const collarW = R.collar && !CLOSED_HELMS.includes(sp.helm) ? dullahanCollar(M, r, sp.feature ?? R.collar) : 0;
+  if (R.brow) ogreBrow(M, r, skin);
+  if (R.zombie) { zombieRot(M, r); if (sp.stitches) zombieStitches(M, r); }
+  if (sp.veins != null) deathVeins(M, r, sp.veins);
+  if (R.ghost) ghostWisp(M, r, sp.skin ?? skin, sp.wisp);
+  const extras = [];
+  if (R.tail) { tail(M, r, sp.tailCol ?? skin, race === 'demon' && sp.tailCol == null ? 0x2a2020 : null); extras.push('tail'); }
+  if (!R.bird && (R.wings || sp.wings)) extras.push(...wings(M, r, sp.wings || R.wings, race === 'demon', R.halo ? Math.max(1, Math.min(3, sp.wingPairs || 1)) : 1, false, sp.wingTips ?? null));
+  if (R.wolf) { furTail(M, r, sp.tailCol ?? D.L.hair); extras.push('tail'); }
+  if (R.bull) { cowTail(M, r, skin); extras.push('tail'); }
+  if (R.cat) { catTail(M, r, skin, sp.beast, sp.feature ?? R.mane); extras.push('tail'); }
+  if (R.goat) { shortTail(M, r, skin); extras.push('tail'); }
+  if (R.bird) extras.push(...wings(M, r, sp.wings ?? skin, false, 1));
+  if (R.hipWings) extras.push(...wings(M, r, sp.wings ?? R.hipWings, false, 1, true));
+  if (R.ghost) extras.push('tail');
+  if (R.serpent) extras.push('tail');
+  // headgear
+  if (sp.helm === 'greathelm' || sp.helm === 'horned' || sp.helm === 'momon') closedHelm(M, r, sp.helm, sp.helm === 'greathelm' ? (plate ? tint(D.col, 0.05) : 0xa8aeb6) : sp.helm === 'horned' ? 0x1e1c24 : 0x1a1820, sp.helm === 'greathelm' && sp.cape ? sp.cape : null, race === 'skeleton' || R.zombie ? (R.eyes || 0xff4030) : null);
+  if (sp.helm === 'hood' || sp.helm === 'cowl') hood(M, r, sp.armorCol ?? 0x3a3428, sp.helm === 'cowl', R.eyes, !sp.shadowFace);
+  if (sp.helm === 'crown') crown(M, r);
+  if (sp.helm === 'maid') maidCap(M, r);
+  if (sp.helm === 'mask') mask(M, r);
+  if (sp.faceMask) faceMask(M, r, sp.faceMask);
+  if (R.halo && !sp.noHalo) halo(M, r, R.halo === 'cracked');
+  if (sp.regalia) { ainzRegalia(M, r, D.col, sp.helm === 'mask'); extras.push('cape'); }
+  else if (sp.cape && !D.L.tabard) { longCape(M, r, sp.cape, D.armor === 'robe' || D.armor === 'priest'); extras.push('cape'); }
+  const off = collarW && headOff(sp) ? sp.head : null;
+  if (off) detachHead(M, r, off, collarW);
+  return { M, r, lowY: handLow(M, r), extras, off };
+}
+
 // Groups nested like a model's parts, each joint at its pivot, from meshed parts (data: { parts, order, pivots }).
-export function assemble(data, mat) {
+export function assemble(data, mat, wornMat = mat) {
   const frames = {}, joints = {}, root = new THREE.Group();
   for (const name of data.order) {
     const frame = new THREE.Group(), joint = new THREE.Group();
     frame.add(joint);
-    const G = data.parts[name];
+    const G = data.parts[name], W = data.worn?.[name];
+    if (W) joint.add(meshOf(W, wornMat)); // (a ghost's clothes: solid, drawn before the body seen through)
     if (G) joint.add(meshOf(G, mat));
     frames[name] = frame; joints[name] = joint;
   }
@@ -1311,29 +1349,45 @@ export function assemble(data, mat) {
   return { root, frames, joints };
 }
 // Mesh every part of a VX.Model (in its own frame, re-based on its pivot).
-export function meshModel(M) {
-  const parts = {};
-  for (const name of M.order) { const P = M.parts[name]; if (P.grid.size) parts[name] = VX.meshGrid(P.grid, S, { offset: P.pivot, yaw: P.yaw, ...meshOpts() }); }
-  return { parts, order: M.order.slice(), pivots: Object.fromEntries(M.order.map((n) => [n, [M.parts[n].pivot, M.parts[n].parent, M.parts[n].yaw]])) };
+// With `own` (a ghost's, from ghostVoxels), each part is meshed twice: its own voxels in `parts`, and what it wears in
+// `worn` (drawn with a solid material). Shading looks at both halves, so it falls just as on one mesh; where body meets
+// cloth only the cloth's face is drawn.
+export function meshModel(M, own) {
+  const parts = {}, worn = own ? {} : null;
+  for (const name of M.order) {
+    const P = M.parts[name], o = { offset: P.pivot, yaw: P.yaw, ...meshOpts() };
+    if (!P.grid.size) continue;
+    const mine = own?.[name];
+    if (!own || !mine) { (own ? worn : parts)[name] = VX.meshGrid(P.grid, S, o); continue; }
+    const body = new VX.Grid(), cloth = new VX.Grid();
+    for (const g of [body, cloth]) for (const k of ['jit', 'tex', 'merge', 'flat']) if (P.grid[k] !== undefined) g[k] = P.grid[k];
+    for (const [k, v] of P.grid.m) (mine.has(k) ? body : cloth).m.set(k, v);
+    const solid = (x, y, z) => P.grid.has(x, y, z);
+    body.inside = (x, y, z) => cloth.has(x, y, z);
+    if (body.size) parts[name] = VX.meshGrid(body, S, { ...o, solid });
+    if (cloth.size) worn[name] = VX.meshGrid(cloth, S, { ...o, solid });
+  }
+  return { parts, ...(worn ? { worn } : {}), order: M.order.slice(), pivots: Object.fromEntries(M.order.map((n) => [n, [M.parts[n].pivot, M.parts[n].parent, M.parts[n].yaw]])) };
 }
 // beasts.js shares the cache and the merge setting
 export { cachedGeo, FOLK_OPTS as BEAST_OPTS };
 
 // The rig, from cached geometry: groups nested like the parts, each joint at its pivot.
-export function rigFolk(built, mat) {
+// `worn`: the material for what is worn and carried (a ghost's is solid while its body is seen through).
+export function rigFolk(built, mat, worn = mat) {
   const { data } = built;
-  const { root, frames, joints } = assemble(data, mat);
+  const { root, frames, joints } = assemble(data, mat, worn);
   // the hands: where the fist closes, at the bottom of each forearm
   const hand = (n) => { const g = new THREE.Group(); g.position.set(0, (data.hand - data.r.E) * S, 0.4 * S); joints['fArm' + n].add(g); return g; };
   const handR = hand('R'), handL = hand('L');
   let weapon = null;
   if (built.weapon) {
-    weapon = meshOf(built.weapon, mat);
+    weapon = meshOf(built.weapon, worn);
     (built.bow ? handL : handR).add(weapon);
-    if (built.twin) handL.add(meshOf(built.offGeo || built.weapon, mat));
+    if (built.twin) handL.add(meshOf(built.offGeo || built.weapon, worn));
   }
-  if (built.shield) handL.add(meshOf(built.shield, mat));
-  if (built.knuckles) { handR.add(meshOf(built.knuckles, mat)); handL.add(meshOf(built.knuckles, mat)); }
+  if (built.shield) handL.add(meshOf(built.shield, worn));
+  if (built.knuckles) { handR.add(meshOf(built.knuckles, worn)); handL.add(meshOf(built.knuckles, worn)); }
   return { root, frames, joints, handR, handL, weapon: built.bow ? null : weapon };
 }
 

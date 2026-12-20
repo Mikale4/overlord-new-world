@@ -331,8 +331,10 @@ function folkHumanoid(sp) {
   const L = RACE_LOOK[sp.race] || RACE_LOOK.human;
   const built = buildFolk(sp, L), d = built.data, sc = built.scale;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  if (L.ghost) { mat.transparent = true; mat.opacity = 0.62; } // a ghost is half seen through
-  const F = rigFolk(built, mat), J = F.joints;
+  // a ghost is half seen through; what it wears and carries is not, so that has a solid material of its own
+  const worn = L.ghost ? new THREE.MeshLambertMaterial({ vertexColors: true }) : null;
+  if (L.ghost) { mat.transparent = true; mat.opacity = mat.userData.opacity = 0.62; }
+  const F = rigFolk(built, mat, worn || mat), J = F.joints;
   if (sp.metal === 'crescent' && F.weapon) F.weapon.rotation.z = .26; // keep the crescent clear of the ear and cape
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body); body.add(F.root); body.scale.setScalar(sc);
@@ -345,6 +347,7 @@ function folkHumanoid(sp) {
   root.userData.weapon = sp.weapon || 'none';
   root.userData.shield = !!sp.shield;
   root.userData.mat = mat;
+  if (worn) root.userData.mats = [mat, worn];
   root.userData.height = d.r.top * sc;
   if (J.cape) root.userData.cape = J.cape;
   if (J.tail) root.userData.tail = J.tail;
@@ -584,7 +587,7 @@ export function animate(model, dt, state, speed = 1) {
   const t = u.t;
   if (u.act) { u.act.t += dt; if (u.act.t > u.act.dur) u.act = null; }
   const act = u.act;
-  if (u.flash > 0) { u.flash -= dt; u.mat.emissive.setRGB(Math.max(0, u.flash) * 3, Math.max(0, u.flash) * 0.6, Math.max(0, u.flash) * 0.6); if (u.flash <= 0) u.mat.emissive.setRGB(u.glow?.[0] || 0, u.glow?.[1] || 0, u.glow?.[2] || 0); }
+  if (u.flash > 0) { u.flash -= dt; for (const m of matsOf(model)) { m.emissive.setRGB(Math.max(0, u.flash) * 3, Math.max(0, u.flash) * 0.6, Math.max(0, u.flash) * 0.6); if (u.flash <= 0) m.emissive.setRGB(u.glow?.[0] || 0, u.glow?.[1] || 0, u.glow?.[2] || 0); } }
   if(R.kind==='gel'){
     const moving=state==='walk'||state==='run',jump=moving?Math.abs(Math.sin(t*7)):0;
     const swell=act?Math.sin(Math.PI*act.t/act.dur):0;
@@ -958,8 +961,14 @@ export function attackAnim(model) {
   return 'slash';
 }
 export function flash(model) { model.userData.flash = 0.25; }
-export function setGlow(model, r, g, b) { model.userData.glow = [r, g, b]; model.userData.mat.emissive.setRGB(r, g, b); }
-export function disposeModel(model) { model.traverse((o) => { if (o.material && o.material !== shadowMat && o.material.dispose && !o.geometry?.isSharedVoxel) { /* geometries are cached and shared */ } }); if (model.userData.mat) model.userData.mat.dispose(); for (const g of model.userData.farGeos || []) g.dispose(); for (const m of model.userData.farMats || []) m.dispose(); }
+// a model's own materials: one, or a ghost's two (its body seen through, what it wears solid)
+const matsOf = (model) => model.userData.mats || (model.userData.mat ? [model.userData.mat] : []);
+export function setGlow(model, r, g, b) { model.userData.glow = [r, g, b]; for (const m of matsOf(model)) m.emissive.setRGB(r, g, b); }
+// hidden in battle: the whole of it fades (a ghost's body further than it already is), and comes back as it was
+export function setFaded(model, on) {
+  for (const m of matsOf(model)) { const base = m.userData.opacity ?? 1; m.transparent = on || base < 1; m.opacity = base * (on ? 0.35 : 1); m.needsUpdate = true; }
+}
+export function disposeModel(model) { model.traverse((o) => { if (o.material && o.material !== shadowMat && o.material.dispose && !o.geometry?.isSharedVoxel) { /* geometries are cached and shared */ } }); for (const m of matsOf(model)) m.dispose(); for (const g of model.userData.farGeos || []) g.dispose(); for (const m of model.userData.farMats || []) m.dispose(); }
 
 // Presets for named and generic characters. Returns a model.
 export const PRESETS = {

@@ -759,8 +759,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Ghost** (one of the books' kinds of undead; where they come from in this game, the restless dead, is this
     game's): +2 Dexterity, +1 Wisdom, slashing,
     piercing and blunt damage halved, holy +50%, undead, flies, sneaks 20% more quietly, darkvision. No feet (it can
-    wear no boots); below the waist it trails away into a wisp (long, short, or bound in chains) and its whole body is
-    drawn half see-through, so a hood hides it hardly at all. Its kit is clothes, not armour. Its line: Ghost
+    wear no boots); below the waist it trails away into a wisp (long, short, or bound in chains) and its body (skin,
+    hair and wisp) is drawn half see-through. What it wears and carries is not: clothes, armour, a cloak, a crown, the
+    chains of its wisp, its weapon and shield are drawn solid over it. Its kit is clothes, not armour. Its line: Ghost
     (Chilling Touch; Evasion), then Wraith at level 22 (Wail of the Dead; Mist Form), with branches Poltergeist (Hurl)
     and Phantom Caster (Soul Siphon).
   - **Succubus** (Albedo, Overseer of the Floor Guardians, is one: black wings at her hips, horns at her temples):

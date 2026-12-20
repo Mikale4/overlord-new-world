@@ -3,7 +3,7 @@
 // lunge in and land with an impact freeze, sparks and camera shake, spells gather and fly, the camera
 // frames whoever is acting, and the controls answer immediately (hover previews, click-to-engage, hotkeys).
 import { THREE } from '../render/renderer.js';
-import { humanoid, animate, playAction, attackAnim, flash, setGlow, disposeModel, presetModel } from '../render/models.js';
+import { humanoid, animate, playAction, attackAnim, flash, setGlow, setFaded, disposeModel, presetModel } from '../render/models.js';
 import { VFX, ELEM } from '../render/vfx.js';
 import { ABILITIES, abilityFacts } from '../data/abilities.js';
 import { CHARGE } from '../data/spiritualist.js';
@@ -1361,7 +1361,7 @@ export class BattleView {
       }
       // looks for hidden and frozen
       const hidden = sv.alive && has('hidden');
-      if (ud.mat && hidden !== !!ud.hiddenVis) { ud.hiddenVis = hidden; ud.mat.transparent = hidden; ud.mat.opacity = hidden ? 0.35 : 1; ud.mat.needsUpdate = true; }
+      if (ud.mat && hidden !== !!ud.hiddenVis) { ud.hiddenVis = hidden; setFaded(m, hidden); }
       const frozen = sv.alive && has('frozen');
       if (ud.mat && frozen !== !!ud.frozenVis) { ud.frozenVis = frozen; setGlow(m, frozen ? 0.12 : 0, frozen ? 0.3 : 0, frozen ? 0.5 : 0); }
       if (u.alive && bdt > 0) {

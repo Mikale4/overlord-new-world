@@ -126,6 +126,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **A ghost's clothes are solid; hair stays under a cloak.** `render/folk.js` builds a ghost twice with its skin and
+  hair in other colours (`ghostVoxels`): voxels that changed are its own body, the rest is worn. `meshModel(M, own)`
+  meshes the two apart (`data.worn`, shading from both), `rigFolk(built, mat, worn)` gives what is worn, the weapon,
+  shield and knuckles a solid material; `models.js` keeps both in `userData.mats` (`setGlow`, the hit flash, the new
+  `setFaded` for hidden units in battle, and `disposeModel` use both). `tuckHair` (from `longCape`): long hair at or
+  behind a cape, or a robe's standing collar, is left out, so it no longer pokes out behind them (Dame Aisha's
+  Robe of the Archmage and Ranger's Cloak). Test: `tests/ghost_look.test.mjs`; `tests/looks.test.mjs` hashes both halves.
 - **The save Worker deploys itself.** Checked 2026-12-20 with the environment's Cloudflare token (a network secret for
   api.cloudflare.com; send `Authorization: Bearer dummy`, the proxy puts in the real one): `overlord-saves` gets a
   wrangler deployment within a minute of every push to main (Cloudflare's GitHub connection), and the live script

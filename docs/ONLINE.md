@@ -668,6 +668,9 @@ players' saved parties (played by Auto), rankings, and a trading post.
   - **Shalltear Bloodfallen:** Shalltear with three of her Vampire Brides.
   - **Six Arms:** four of them, Zero, Peshurian, Succulent and Davernoch (no house team is more than four; which four
     is this game's choice). Succulent is drawn as himself (`succulent_own`), not in the raid night's disguise.
+  - **The Eight Fingers' leaders:** Zero (security), Hilma Cygnaeus (narcotics) and Cocco Doll (slave trade), the
+    division heads the story names. Hilma (alchemist 22) and Cocco Doll (thief 20) exist only here; their builds,
+    levels and looks (`hilma`, `cocco_doll`) are this game's own.
   - **Blue Rose:** Lakyus, Gagaran, Tia and Tina, without Evileye (their builds as in `sim/teamup.js`; their records
     are in the team, since they live at the capital's inn in `sim/cityfolk.js`).
   - A member who is with you in your world (recruited, or Frieren or Rimuru travelling with you) is left out of their

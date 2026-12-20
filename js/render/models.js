@@ -1066,6 +1066,9 @@ export const PRESETS = {
   // Crusch Lulu of the Red Eye and Shasryu Shasha of the Green Claw, as their records in sim/npcs.js have them
   crusch: { race: 'lizardman', sex: 'f', armor: 'robe', armorCol: 0x8a2a2a, weapon: 'staff', metal: 'wood', skin: 0xeee8de, eyes: 0xd02020 },
   shasryu: { race: 'lizardman', sex: 'm', armor: 'hide', weapon: 'greatsword', metal: 'iron', scale: 1.15 },
+  // the Eight Fingers' leaders on the Ranked Ladder (game/pghouse.js): generic looks, this game's own
+  hilma: { race: 'human', sex: 'f', armor: 'fine', armorCol: 0x4a1a2e, hair: 0x2a1a14, hairStyle: 3, weapon: 'dagger', metal: 'steel' },
+  cocco_doll: { race: 'human', sex: 'm', armor: 'fine', armorCol: 0x6a5a1a, hair: 0x1a1410, hairStyle: 0, weapon: 'dagger', metal: 'steel', build: 'stocky' },
   // The three Evil Lords who served Jaldabaoth. The story gives their names; every part of how they look here is this
   // game's own (not the official designs): demons of three sizes in three colours.
   evil_lord_wrath: { race: 'demon', sex: 'm', armor: 'plate', armorCol: 0x3a1410, trim: 0xd05a1a, skin: 0xb8401a, hair: 0x1a0a08, eyes: 0xffa020, weapon: 'greataxe', metal: 'dark', bulky: true, scale: 1.4 },

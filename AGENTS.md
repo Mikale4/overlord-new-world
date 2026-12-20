@@ -124,6 +124,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Eight Fingers' leaders house team** (owner's ask): `eight_fingers` = zero (monster) + Hilma Cygnaeus (narcotics)
+  and Cocco Doll (slave trade) as `{npc, rec, build, preset}` members (alchemist 22, thief 20; presets `hilma`,
+  `cocco_doll`; all this game's own, they don't fight in the story and exist nowhere else in the game). Only these
+  three heads are named in the story, so it is a team of three. HOUSE_VER 6.
 - **Six Arms house team** (owner's ask): `six_arms`, four of the existing monsters: zero, peshurian, succulent,
   davernoch. Owner's rule: no house team is more than four (the owner left which four to me; Malmvist and Edström
   sit out; pghouse test checks every CURATED team <= 4). Succulent uses the new `succulent_own` preset (a plain

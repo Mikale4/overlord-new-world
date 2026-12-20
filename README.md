@@ -2326,6 +2326,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       26 to 32). Which four is this game's choice: their leader, their armoured front line, their illusionist and their
       caster (Malmvist and Edström sit it out). Succulent appears as himself, a fencer in dark clothes (this game's own
       look), not in the maid's dress of the raid night.
+    - **The Eight Fingers' leaders**: Zero of the security division, Hilma Cygnaeus of narcotics and Cocco Doll of
+      the slave trade, the three division heads the story names (a team of three). Hilma and Cocco Doll don't fight in
+      the story; here Hilma is a level 22 alchemist and Cocco Doll a level 20 thief, with looks of this game's own.
     - **Blue Rose** without Evileye: Lakyus, Gagaran, Tia and Tina, as they fight beside you (levels 29 to 31), with
       Kilineiram, Fel Iron and Gaze Bane.
 

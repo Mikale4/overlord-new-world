@@ -30,7 +30,7 @@ import { RNG, hashStr } from '../core/math.js';
 import { spawnFrieren, FRIEREN_PATH } from '../sim/frieren.js';
 import { spawnRimuru, synthesize } from '../sim/rimuru.js';
 
-export const HOUSE_VER = 5;
+export const HOUSE_VER = 6;
 export const GEN_COUNT = 40;
 export const TEAM_SIZE = 4;
 
@@ -163,6 +163,13 @@ export const CURATED = [
   // himself, not in the maid's dress of the night of the raid (render/models.js succulent_own)
   { id: 'six_arms', name: 'Six Arms', about: 'Four of the Eight Fingers\' Six Arms: Zero, Peshurian, Succulent and Davernoch.',
     members: [{ mon: 'zero' }, { mon: 'peshurian' }, { mon: 'succulent', preset: 'succulent_own' }, { mon: 'davernoch' }] },
+  // the heads of the Eight Fingers' divisions the story names: Zero of the security division (Six Arms' leader), Hilma
+  // Cygnaeus of narcotics and Cocco Doll of the slave trade (the others are not named). Hilma and Cocco Doll are not
+  // fighters in the story and are nowhere else in the game: how they fight here, their levels and their looks are this
+  // game's own (Hilma an alchemist, for the drug trade; Cocco Doll a thief)
+  { id: 'eight_fingers', name: 'The Eight Fingers\' leaders', about: 'Three heads of the Eight Fingers\' divisions: Zero of security, Hilma Cygnaeus of narcotics and Cocco Doll of the slave trade.',
+    members: [{ mon: 'zero' }, { npc: 'hilma', preset: 'hilma', rec: { name: 'Hilma Cygnaeus', sex: 'f', lvl: 22 }, build: { cls: 'alchemist', equip: { main: 'dagger_steel', body: 'silk_finery', hands: 'leather_gloves' } } },
+      { npc: 'cocco_doll', preset: 'cocco_doll', rec: { name: 'Cocco Doll', sex: 'm', lvl: 20 }, build: { cls: 'thief', equip: { main: 'dagger_steel', body: 'silk_finery' } } }] },
   // the Blue Rose live at the capital's inn (sim/cityfolk.js), not among the records of sim/npcs.js: rec is theirs as
   // there; how they fight is sim/teamup.js BUILDS
   { id: 'blue_rose', name: 'Blue Rose', about: 'Lakyus Alvein Dale Aindra, Gagaran, Tia and Tina: the Kingdom\'s adamantite team, without Evileye.',

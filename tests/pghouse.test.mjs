@@ -144,6 +144,14 @@ test('the teams added later: the lizardmen, the Pleiades, Frieren and Rimuru, Ai
   const au = houseMonUnits(SA, 'pgb', 'enemy');
   assert.equal(new Set(au.map((u) => u.uid)).size, 4);
   assert.equal(au.find((u) => u.mid === 'succulent').model, 'succulent_own');
+  // the Eight Fingers' leaders: Zero, and the two division heads the story names, built here (this game's own)
+  const EF = houseTeam('eight_fingers');
+  assert.deepEqual(names(EF), ['Cocco Doll', 'Hilma Cygnaeus', MONSTERS.zero.name].sort());
+  const hilma = EF.chars.find((c) => c.name === 'Hilma Cygnaeus'), cocco = EF.chars.find((c) => c.name === 'Cocco Doll');
+  assert.equal(hilma.classes.alchemist, 22);
+  assert.equal(cocco.classes.thief, 20);
+  assert.equal(hilma.preset, 'hilma');
+  assert.equal(houseRows().find((r) => r.id === 'eight_fingers').sum.length, 3);
   // and no house team is ever more than four
   for (const T of CURATED) assert.ok(T.members.length <= 4, T.id);
 });

@@ -126,6 +126,34 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Teams of the road: the 40 generated ladder teams live in the world.** The story's teams are not among them. All
+  of it is this game's own.
+  - **Rules:** `js/sim/wteams.js` holds what is the same in every game:
+    - `persona(id)` gives temper (5 evil), karma, ambition (lair only for a monster leader; land needs
+      MONSTER_CHARTER karma for one), home, quirks and likes.
+    - `where(P, t, st)` is a 9-day cycle of home, trip, road and holding, in 4-hour blocks of quest, arena and town,
+      with camp at night and a day of mending when beaten.
+    - `holdingDetail` grows one building every few days; holdings can be in nations off the map.
+    - Also there: trust tiers, `approach`, hire terms, gifts and goods, crimes and bounties, `afterFight`.
+  - **In the world:** `js/game/wteams.js` (class WorldTeams):
+    - Draws the 3 nearest teams within 110 m as 'scene' ents built from `pghouse.js genShell`. The members mill
+      about, sit or doze, and fight a `wildFoes` monster on a job.
+    - Talk options: about, doing, ambition, ladder, gossip, chat, give, trade, hire, join (always refused), bout,
+      draw.
+    - Approaches: an attack prompt (fight, run, pay), gift, help, challenge, trade or greet.
+    - Battles use `houseTeam(id, S, g)` via `kitUnits`.
+    - A real win sends `POST /pg/world` (server: growth only, once per 6 h per account, `PG_WORLD_GAP`). Unsent
+      wins are kept in `S.wtOwe` and retried hourly.
+    - A loss goes through `Game.defeat` to `lost`.
+    - A hired team is `S.wtHire`, shown via `battleAllies`; a trusting team nearby can also join a fight.
+  - **Hooks in game.js:** update, hourly, battleAllies, endBattle (afterBattle), defeat, lookAhead and interact.
+    Every hook is null-safe, because test Games are built without the constructor.
+  - `S.wt[id]` is each player's own record; it is not in coopsync SHARED.
+  - The People tab section comes from `peopleHtml`.
+  - `genMembers` and `genShell` are new in `pghouse.js`; they don't change `HOUSE_VER`.
+  - Test: `tests/wteams.test.mjs`. Checked in the browser: Carne, E-Rantel market, forest jobs and Arwintar.
+  - **Known:** the ladder's name generator can repeat a first name within a team; fixing it would rename the house
+    teams.
 - **A burn stops every kind of regeneration.** `combat.js startTurn`: before, only the passive `u.s.regen` was
   stopped; the Regenerating status (45 skills: Regrowth, Blessed Rest, Bolster...) still healed while burning. Now
   `burning` is checked before the status loop, both are stopped, and the log says "is burning: no regeneration this

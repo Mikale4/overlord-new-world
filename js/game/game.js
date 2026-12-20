@@ -94,6 +94,7 @@ import * as TRE from '../data/treasure.js';
 import * as H from '../sim/hunting.js';
 import { Coop } from './coop.js';
 import { ProvingWorlds, rosterOf, pickChars } from './pground.js';
+import { WorldTeams } from './wteams.js';
 import * as CS from './coopsync.js';
 import { questTargets } from '../ui/minimap.js';
 import * as ARN from '../rpg/arena.js';
@@ -275,6 +276,7 @@ export class Game {
     this.cloud = new Cloud(store, { devicePrefix: SAVE_PREFIX }); // your account, when you sign in to one (game/account.js)
     this.coop = new Coop(this); // a co-op world, online with others (game/coop.js)
     this.pg = new ProvingWorlds(this); // the Proving Ground across worlds: the ladder and the trading post (game/pground.js)
+    this.wteams = new WorldTeams(this); // the ladder's made-up teams out in the world (game/wteams.js)
   }
   // Where this device keeps the saves you see: your account's (a copy of what is online), or the device's own.
   savePrefix() { return this.cloud?.prefix() || SAVE_PREFIX; }
@@ -982,6 +984,8 @@ export class Game {
     if (this.mode === 'battle') return;
     this.entities.update(dt);
     if (this.mode === 'battle') return;
+    this.wteams?.update(dt); // the teams of the road near you (game/wteams.js)
+    if (this.mode === 'battle') return;
     if (S.npcs.rimuru?.traveler && free) meetRimuru(this);
     if (S.npcs.frieren && free) meetGuest(this,bloom);
     if (this.mode === 'cinema') return;
@@ -1279,6 +1283,7 @@ export class Game {
       appearance(S.npcs.rimuru,rc,rc.preferHuman ?? (hour>=7 && hour<19));
     }
     this.fallCheck();
+    this.wteams?.hourly(); // the teams of the road: their doings, prices on the evil ones, a hire run out (game/wteams.js)
     this.careersHourly();
     this.lairHourly();
     this.nazarickHourly();
@@ -2252,6 +2257,8 @@ export class Game {
     }
     // and the characters of players away that you have hired (game/coophire.js), on Auto
     if (!this.tomb && this.S.coop && this.coop?.online) own.push(...this.coop.hire.standUnits(ctx));
+    // and a team of the road you hired, or one near you that likes you (game/wteams.js)
+    if (!this.tomb) own.push(...(this.wteams?.allies(enemies) || []));
     return own;
   }
   // Sizing up a fight before you pick it (rpg/threat.js): their level, and the danger to you and your companions.
@@ -2920,6 +2927,7 @@ export class Game {
       if (took.some((x) => !CM.isHired(S, x.id))) { this.entities.syncCompanions?.(); this.entities.syncT = 0; }
     }
     if (!S.teamUp) this.entities.syncCompanions?.();
+    this.wteams?.afterBattle(battle); // a team of the road you hired: one fight fewer on its contract (game/wteams.js)
     // someone of the story beaten (game/scenes.js yielded: spare them, or not) before whatever comes after the fight
     if (yields.length) this.scenes.yielded(yields, () => battle.onEnd?.(res, battle));
     else if (battle.onEnd) battle.onEnd(res, battle);
@@ -3378,6 +3386,7 @@ export class Game {
     const S = this.S;
     if (battle.meta?.coopPvp && this.coop?.pvp) { this.coop.pvp.lost(battle); return; } // beaten by another player (game/cooppvp.js)
     if (battle.meta?.coopAway && this.coop?.away) { this.coop.away.lost(battle); return; } // by another player's character while they are away (game/coopaway.js)
+    if (battle.meta?.wteam) { this.wteams.lost(battle); return; } // by a team of the road (game/wteams.js): hurt and robbed, or a bout lost
     if (battle.meta.cine) { // a world event's guards (js/cine/world.js): beaten down and thrown out, alive
       for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
       this.cineWorld.thrownOut(battle.meta.cine);
@@ -3561,6 +3570,7 @@ export class Game {
       if (e.coachStop) return { label: 'Board: The Borderland Post', coach: e.coachStop };
       if (e.kind === 'horse') return { label: e.own ? `Ride ${e.name}` : `Look at the ${HR.HORSES[e.sale].name.toLowerCase()}`, ent: e };
       if (e.kind === 'clerk') return { label: `${e.name}: mind the shop`, clerk: e }; // whoever minds a shop of yours (entities.js syncClerks)
+      if (e.wteam) return { label: this.wteams.label(e), wteamEnt: e }; // one of a team of the road (game/wteams.js)
       const n = this.S.npcs[e.npcId];
       if (!n) return null;
       if (e.state === 'sleep') return { label: `${n.name} (asleep)`, ent: e };
@@ -3632,6 +3642,7 @@ export class Game {
     if (t.court) { this.court?.use(t.court); return; }
     if (t.riot) { this.riot?.use(t.riot); return; }
     if (t.clerk) { if (CAR.biz(this.S).shops[t.clerk.shopId]) this.ui.openMenu('career', 'shop:' + t.clerk.shopId); return; }
+    if (t.wteamEnt) { this.wteams.talk(t.wteamEnt); return; }
     if (t.ent) {
       if (t.ent.kind === 'comp' && t.ent.teamUp && this.S.npcs[t.ent.compId]) { this.talkTo(this.S.npcs[t.ent.compId], t.ent); return; } // a team out with you (sim/teamup.js)
       if (t.ent.kind === 'comp') { this.ui.openDialogue(this.dialogueFor('companion', { id: t.ent.compId })); return; }

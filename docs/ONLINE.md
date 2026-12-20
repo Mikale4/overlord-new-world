@@ -709,6 +709,16 @@ players' saved parties (played by Auto), rankings, and a trading post.
   alone.
 - **Names:** every generated team's name is unique (`genName`: a name another team already has is drawn again from the
   team's id). `HOUSE_VER` 7.
+- **Beaten in the world** (the teams of the road, `js/game/wteams.js`): the 40 generated teams are also met in each
+  player's own world. A team beaten there (not in a friendly bout) counts as a defeat on the ladder:
+  - The game sends `POST /pg/world {id}`, and the save program adds one to `g` on that team's row.
+  - Each account counts a given team at most once in six hours (`PG_WORLD_GAP`). A second try in that time gets
+    `{ok:false, why}`.
+  - A defeat that can't be sent (signed out, or the save program can't be reached) is kept in the save (`S.wtOwe`)
+    and sent later, one an hour.
+  - It changes no ratings: it is growth only.
+  - `GET /pg` also returns `houses` (each house team's rating, wins, losses, growth, level and tier). The game uses it
+    to build a team at its growth and for the team's talk about the ladder.
 - An older save program (before `pgHouse: 1` in `GET /`) has no house teams; players still fight each other.
 
 ### The trading post, as built

@@ -146,6 +146,20 @@ export function genTeam(n, planOnly = false) {
   return { id, name, lvl, chars: roles.map((role, i) => genFighter(`${id}:${i}`, lv[i], role)), mons: [], made: true };
 }
 
+// Who is in made-up team n, cheaply (no levels built): for the world (sim/wteams.js), which only needs to know who they
+// are and to draw them. genShell: one of them as a character good enough to draw (race, look, the kit of the class
+// they began in at their level), never to fight with (houseTeam builds them in full for that).
+export function genMembers(n) {
+  const { id, roles, lv } = genHead(n);
+  return roles.map((role, i) => { const P = genPlan(`${id}:${i}`, role); return { id: P.id, name: P.name, race: P.race, cls: P.cls, sex: P.sex, role, lvl: lv[i] }; });
+}
+export function genShell(n, i) {
+  const { id, roles, lv } = genHead(n), P = genPlan(`${id}:${i}`, roles[i]);
+  const c = CH.newCharacter({ id: P.id, name: P.name, race: P.race, sex: P.sex, cls: P.cls, attrs: BASE_ATTRS[roles[i]], rollSeed: CH.seedOf(P.id), look: P.look });
+  for (const [slot, it] of Object.entries(gearFor(P.race, P.cls, lv[i]))) if (ITEMS[it]) c.equip[slot] = it;
+  return c;
+}
+
 // --------------------------------------------------------------------------------- the teams of the story's people
 // Members: { mon } a fighter of data/monsters.js at its level there (or lvl); { recruit } one of the story's people
 // who can join you (data/story_recruits.js), as they are when they join; { npc } a story adventurer as they fight beside

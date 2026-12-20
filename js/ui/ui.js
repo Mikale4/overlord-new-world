@@ -2614,7 +2614,7 @@ export class UI {
     const met = Object.values(S.npcs).filter((n) => n.met).sort((a, b) => (b.aff - a.aff));
     body.innerHTML = `<h3>People you have met (${met.length})</h3>${met.map((n) => `<div class="pcard"><b>${esc(n.name)}</b> <small>${esc(n.title || ROLE_INFO[n.role]?.title || '')} · ${esc(PLACES[n.place]?.name || REGIONS[n.place]?.name || n.place)}${n.alive ? '' : ' · <span class="warn">dead</span>'}${n.inParty ? ' · in your party' : ''}</small>
       <p>Attitude: <b>${attitude(n)}</b> (affection ${n.aff}, trust ${n.trust}${n.fear ? `, fear ${n.fear}` : ''})${n.romance ? ` · <span class="hl">${icon('heart')} ${esc(ROMANCE_STAGE[n.romance])}</span>` : ''}</p>
-      ${n.mem.length ? `<p class="muted">${n.mem.slice(-4).map((m) => esc(m.text)).join(' · ')}</p>` : ''}</div>`).join('') || '<p class="muted">You have not spoken to anyone yet.</p>'}`;
+      ${n.mem.length ? `<p class="muted">${n.mem.slice(-4).map((m) => esc(m.text)).join(' · ')}</p>` : ''}</div>`).join('') || '<p class="muted">You have not spoken to anyone yet.</p>'}${this.g.wteams?.peopleHtml() || ''}`;
   }
   // Your own people: everything you have made, their jobs, and the ways you can make more.
   tab_followers(body) {

@@ -2372,6 +2372,78 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     grow the same way: a level (up to 100; past it, more toughness), harder hitting and better armour by turns, and
     more toughness. Their card says how many times they have been beaten, and how much stronger it made them.
     Every generated team has a name of its own (no two alike).
+  - **Teams of the road** (`js/sim/wteams.js` for the rules, `js/game/wteams.js` in the world; this game's own). The
+    forty generated house teams also live in the world. The story's teams are not among them.
+    - **Who they are.** Four members, each with a name, race, class and a quirk of their own. Each team has:
+      - A temper: honourable 6, jovial 7, mercenary 7, proud 6, wary 5, devout 4, cutthroat 3 and bloodthirsty 2. The
+        last five teams are the evil ones.
+      - Karma to match its temper and a mood for the day.
+      - Two kinds of gift it likes, and a friend and a rival among the other teams.
+      - An ambition. Not every team wants the same thing:
+        - Land of its own (9 teams). A team led by someone of a race people fear or shun needs 150 karma for it, as
+          you do.
+        - A guild house (4) or a wayside shrine (4).
+        - A lair (4). These are only teams with a monster leader, and none of them is evil: a lair is just a home.
+        - A fortune (5), the top of the Ranked Ladder (5), the open road (6), or infamy (3).
+    - **Holdings.** A team gets what it was after on a day of its own, sooner the stronger it is. The holding is in
+      its own nation or another, including the Holy Kingdom and the other lands off this map. One more building goes
+      up there every few days (for land, the same buildings you can build on yours). You hear of it as a rumour and in
+      talk, and see it on the People tab. A holding is told about, not a place you can walk to.
+    - **Where they are.** Each team has a home: most in the borderlands, the rest in Arwintar, the Royal Capital,
+      the Council State or the dwarven city.
+      - Over every nine days a team spends two away in another of those places and two on the road (unseen). Once it
+        has a holding, it spends one more day there (unseen).
+      - By day, in blocks of four hours, a team is on a job in the wilds, at the arena (the Proving Ground at home),
+        or in town. At night it camps in a town. A team that was beaten spends a day laid up in its home town.
+      - The three teams nearest you, within 110 paces, are drawn. They mill about in town, sit at camp, and on a job
+        they fight the place's monsters. They are not drawn walking between places: when the next block of the day
+        comes, they are simply somewhere else.
+    - **Talk to them.** Walk up to any member. You can ask:
+      - Who they are, what they are doing, what they are after (and how far they have got), and how the ladder goes.
+      - For gossip: other teams' news, the evil teams' crimes, their friend and rival.
+      - To sit and talk, once a day. It earns 2 trust.
+      - To trade: a gift a day (the kinds they like move them twice as much), or their goods. They sell a few things
+        of their level each day; the cutthroats' goods are stolen and cheap.
+      - To hire them, or to join you. Asking to join you (party, guild or lair) always gets a no, each team in its own
+        way.
+      - For a friendly bout, or you can draw on them.
+    - **Trust** runs from -100 to 100: Hostile, Cold, Strangers, Friendly (10), Trusting (30) and Sworn friends (60).
+    - **They come to you.** For each team within 22 paces there is one roll an hour, and a team comes up to you at
+      most once in six hours.
+      - Away from town, an evil team that thinks it can take you attacks. So may a team that hates you.
+      - An attack is a prompt: **fight**, **try to run** (the odds come from your level against theirs, your Dex and
+        a horse under you), or, with cutthroats, **pay them off** (a quarter of your purse).
+      - If someone in your party is under 60% HP on a job in the wilds, a decent team patches you up (half what you
+        are missing).
+      - A proud team may challenge you to a friendly bout. A team that is fond of you gives you something. Traders
+        call you over, and teams you know say hello.
+    - **Fighting beside you.** A decent team that trusts you (Friendly or better) and is within 26 paces joins your
+      fights with monsters and robbers. It does not join a fight with another team, or in the Tomb.
+    - **Hiring.** Two of them (their front-liner and their healer), or all four for 1.8 times the price. A hire lasts
+      3 battles or 10 days, whichever comes first, and you can have one team at a time.
+      - The price is based on a felon's bounty for their level and their temper, and it is less the more they trust
+        you.
+      - The bloodthirsty never hire out. Cutthroats need trust 10 and the wary trust 30. The proud refuse anyone more
+        than 10 levels below them. The honourable and the devout refuse anyone under -100 karma. A team laid up, or
+        one that hates you, refuses too.
+      - A hired team is not drawn following you; it appears in your battles. If all of them go down, the contract ends
+        and they go off to mend.
+    - **Fights in the world** are against the team's full ladder build at its current growth.
+      - **If you win**, the team is laid up for a day, and the defeat counts on the ladder: they come back stronger.
+        The save program counts one such defeat per account per team every six hours.
+      - **If you lose**, your party is left at 15% HP and injured, two hours pass, and you are robbed according to
+        their temper: cutthroats take half your coin, the bloodthirsty 15%, and a decent team you wronged 10%.
+        A decent team you attacked takes nothing.
+      - **A friendly bout** hurts no one: the loser is left at a quarter of their HP with no injury. Bouts give less
+        XP.
+      - **Karma:** beating an evil team is +8. Attacking a decent team and winning is -15, loses 25 trust and leaves
+        a grudge.
+    - **Bounties.** The evil teams rob or kill on the days they are out, and you hear of it as rumours. After a
+      killing or three robberies the guild puts a price on them that grows with what they do, up to four times a
+      felon's bounty for their level. Beat them and the price is yours, along with the stolen coin they carry.
+    - **The People tab** lists every team you have met: what it is doing, its trust, its holding, how often you have
+      beaten each other, and any price on it.
+    - **In co-op**, each player keeps their own trust and history with the teams.
   - **High-level bouts take the engine a while** (20 to 30 seconds or more for two level-75 sides); a bout taken as
     "just the result" is fought in a background thread, so the game never freezes while it is worked out.
   - **Not signed in, or the save program can't be reached:** the Ranked Ladder tab says why and shows the arena's own

@@ -46,7 +46,7 @@ import { canRecall, recall } from './pursuit.js';
 import { CoopGuild } from './coopguild.js';
 import { CoopTrade } from './cooptrade.js';
 import { CoopWanted } from './coopwanted.js';
-import { CoopKeep, openKept, whoOf } from './coopkeep.js';
+import { CoopKeep, openKept, whoOf, chooseKept } from './coopkeep.js';
 import { noteWorld } from './worldindex.js';
 
 export const MAX_MEMBERS = 10;
@@ -425,15 +425,8 @@ export class Coop {
   // here, or an older save of the same character. This device's own is another character: you choose. null: play
   // this device's (or make one).
   mineOf(local, m) {
-    const K = m.kept && openKept(m.kept, m.world);
-    if (!K) return null;
-    if (!local) return K;
     const real = store.json(this.g.savePrefix() + 'coop_' + m.world.id + '_meta')?.real || 0;
-    if (whoOf(local) === whoOf(K)) return m.kept.real > real ? K : null;
-    const lvl = (c) => Object.values(c?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || 1;
-    const here = `${local.player?.name || 'a character'} (level ${lvl(local.player)}, Day ${Math.floor((local.t || 0) / 86400) + 1})`;
-    const there = `${m.kept.name} (level ${m.kept.lvl}, Day ${m.kept.day}, saved ${new Date(m.kept.real).toLocaleString()})`;
-    return window.confirm(`The world kept a different character of yours: ${there}, from another device. This device has ${here}.\n\nOK: play as ${m.kept.name}. Cancel: play as ${local.player?.name || 'this device\'s'}.\nThe one you don't choose is replaced in this world.`) ? K : null;
+    return chooseKept(local, m.kept, m.world, real, (text) => window.confirm(text));
   }
   // A shared world you are in goes on your account's list, so Play finds it on your other devices (game/worldindex.js).
   noteWorld() { noteWorld(this.g, this.world).catch((e) => console.warn('World list:', e)); }

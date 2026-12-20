@@ -1,4 +1,4 @@
-import { claimWorld } from '../game/worldsession.js';
+import { claimWorld, restoreCheckpoint } from '../game/worldsession.js';
 import { syncIndex, cached, entry, forgetWorld, resumeElsewhere } from '../game/worldindex.js';
 // The co-op screens (game/coop.js): Online on the title (your co-op worlds, a new one, joining one by its code or
 // from the list of open worlds), the bar that shows you are online, the chat, and the host's "let them in?".
@@ -167,8 +167,18 @@ export function installCoopUI(UI) {
       const session = await claimWorld(g, S);
       if (this.modal !== m) { await session?.release?.(); return; }
       if (session?.active) return this.coopJoin(session.code, null, id, false, deadline);
+      // The character the world kept for you, from the device you last played it on (game/coopkeep.js chooseKept),
+      // as joining a host offers it: a newer save of this one, or another character of yours (you choose).
+      const kept = session?.snapshot?.chars?.[C.me()?.key];
+      let play = S;
+      try {
+        const K = kept ? C.mineOf(S, { kept, world: S.coop }) : null;
+        if (K) { K.coop = { ...(K.coop || {}), ...S.coop }; restoreCheckpoint(K, session.snapshot); play = K; }
+      } catch (e) { await session?.release(); throw e; }
+      if (this.modal !== m) { await session?.release?.(); return; }
       this.close(true); Dir.stopBrowse(); this.setScreen(null);
-      if (g.loadState(S) === false) { await session?.release(); return; }
+      if (g.loadState(play) === false) { await session?.release(); return; }
+      if (play !== S) this.toast(`${kept.name} is back: the world kept your character from your last time here (Day ${kept.day}).`, 8000);
       this.coopHost(true, session);
     } catch (e) {
       if (this.modal === m) this.openCoop(e.message);

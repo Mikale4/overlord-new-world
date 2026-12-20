@@ -108,6 +108,27 @@ export function openKept(r, W) {
   } catch { return null; }
 }
 
+// Which character to play in a world this device has a save of, when the world kept one for you (kept: a kept
+// character, from a host's welcome or a shared world's checkpoint): the kept one when this device has none, or an
+// older save of the same character (real: when this device last saved it); when it is another character, ask(text)
+// says (OK: the kept one). Returns the kept character's save (its part only: the world is laid over it after), or
+// null to play this device's own. Joining a host (coop.js mineOf) and resuming a shared world from its last
+// checkpoint (ui/coopui.js resumeSharedWorld) both choose this way: before, resuming always played this device's
+// own, so a level 1 character made on a phone stood in for the level 75 one played on the PC.
+export function chooseKept(local, kept, W, real, ask) {
+  const K = kept && openKept(kept, W);
+  if (!K) return null;
+  if (!local) return K;
+  if (whoOf(local) === whoOf(K)) return kept.real > real ? K : null;
+  return ask(keptQuestion(local, kept)) ? K : null;
+}
+export function keptQuestion(local, kept) {
+  const lvl = (c) => Object.values(c?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || 1;
+  const here = `${local.player?.name || 'a character'} (level ${lvl(local.player)}, Day ${Math.floor((local.t || 0) / 86400) + 1})`;
+  const there = `${kept.name} (level ${kept.lvl}, Day ${kept.day}, saved ${new Date(kept.real).toLocaleString()})`;
+  return `The world kept a different character of yours: ${there}, from another device. This device has ${here}.\n\nOK: play as ${kept.name}. Cancel: play as ${local.player?.name || 'this device\'s'}.\nThe one you don't choose is replaced in this world.`;
+}
+
 export class CoopKeep {
   constructor(g, C) {
     this.g = g; this.C = C;

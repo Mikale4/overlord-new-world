@@ -273,3 +273,83 @@ test('a shared world\'s checkpoints carry the kept characters to whoever hosts n
   const bare = hostGame();
   assert.equal('chars' in checkpoint(bare.S), false);
 });
+
+// Play on a device that has its own save of a shared world, with nobody hosting it: the world is resumed from its
+// last checkpoint (ui/coopui.js resumeSharedWorld). Before, that always played this device's own character, so the
+// owner's phone kept loading a level 1 "Mihe" made there in a friend's world, never the level 75 Aisha the world
+// kept from the PC.
+const { installCoopUI } = await import('../js/ui/coopui.js');
+function resumeOn(device, snapshot) {
+  class FakeUI {}
+  installCoopUI(FakeUI);
+  const ui = Object.create(FakeUI.prototype), out = { played: null, session: null, toasts: [], back: null };
+  ui.g = device; ui.modal = null;
+  ui.open = () => (ui.modal = { querySelector: () => null });
+  ui.bind = () => {}; ui.close = () => { ui.modal = null; }; ui.setScreen = () => {};
+  ui.toast = (t) => out.toasts.push(t);
+  ui.openCoop = (why) => { out.back = why || ''; };
+  ui.coopHost = (_, session) => { out.session = session; };
+  device.loadState = (S) => { out.played = S; };
+  const sent = [];
+  device.cloud = { account: { name: 'Mihee' }, backend: { kind: 'relay', req: async (_m, _p, cmd) => { sent.push(cmd.op); return cmd.op === 'claim' ? { lease: 'L1', rev: 4, snapshot: JSON.parse(JSON.stringify(snapshot)) } : { rev: 5 }; } } };
+  out.sent = sent;
+  return ui.resumeSharedWorld(W().id).then(() => out);
+}
+function sharedDevice(prefix, name, coin, made) {
+  const g = makeGame(prefix, name);
+  g.S.coop = { ...W(), persistent: true };
+  if (made) g.S.created = made;
+  g.S.coin = coin;
+  const C = g.coop = new Coop(g);
+  C.me = () => ({ key: ME, name: 'Mihee' });
+  assert.ok(g.save(g.coopSlot(), true));
+  return g;
+}
+
+test('resuming a shared world from its checkpoint offers the character the world kept from your other device', async () => {
+  // the PC played Aisha in the friend's world; its checkpoint keeps her
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc9_');
+  pc.S.player.name = 'Aisha'; pc.S.coin = 7500;
+  assert.ok(pc.save('auto'));
+  const data = checkpoint(h.S);
+  assert.ok(data.chars?.[ME]);
+  // the phone has its own save of the same world, with another character made there
+  const phone = sharedDevice('overlord_nw_phone9_', 'Mihe', 3, pc.S.created + 99);
+  let was = asked;
+  answer = true;
+  let r = await resumeOn(phone, data);
+  assert.equal(asked, was + 1, 'asked which to play');
+  assert.equal(r.played?.player.name, 'Aisha', 'OK: the character the world kept');
+  assert.equal(r.played.coin, 7500);
+  assert.equal(r.played.flags['carne.raided'], 1, 'with the world as its checkpoint has it');
+  assert.equal(r.played.coop.persistent, true);
+  assert.ok(r.session, 'and hosted from here');
+  assert.ok(r.toasts.some((t) => /Aisha is back/.test(t)));
+  // Cancel: this device's own
+  answer = false;
+  r = await resumeOn(sharedDevice('overlord_nw_phone9b_', 'Mihe', 3, pc.S.created + 99), data);
+  assert.equal(r.played?.player.name, 'Mihe');
+  answer = true;
+});
+
+test('resuming: the same character, newer in the world, is played without asking; older is not', async () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc10_');
+  pc.S.player.name = 'Aisha'; pc.S.coin = 900;
+  assert.ok(pc.save('auto'));
+  const data = checkpoint(h.S);
+  // a phone save of the same character from before (older than what the world kept)
+  const phone = sharedDevice('overlord_nw_phone10_', 'Aisha', 100, pc.S.created);
+  localStorage.setItem('overlord_nw_phone10_coop_' + W().id + '_meta', JSON.stringify({ real: data.chars[ME].real - 60000 }));
+  const was = asked;
+  let r = await resumeOn(phone, data);
+  assert.equal(asked, was, 'not asked');
+  assert.equal(r.played.coin, 900, 'the newer one, from the world');
+  // the phone's own is the newer: kept as it is
+  localStorage.setItem('overlord_nw_phone10_coop_' + W().id + '_meta', JSON.stringify({ real: data.chars[ME].real + 60000 }));
+  r = await resumeOn(phone, data);
+  assert.equal(r.played.coin, 100);
+  // nothing kept for you: this device's own, as before
+  const bare = checkpoint(hostGame().S);
+  r = await resumeOn(sharedDevice('overlord_nw_phone10c_', 'Mihe', 5), bare);
+  assert.equal(r.played.coin, 5);
+});

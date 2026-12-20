@@ -124,6 +124,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Resume a shared world with the character it kept** (owner's report: phone, signed in as mihe, had a level 1
+  "Mihe" in wawaa's world and never the level 75 Aisha played there on the PC). ui/coopui.js resumeSharedWorld (the
+  device has its own save, nobody hosts) loaded the device's save and only merged the checkpoint's `chars` into
+  `coopKept`; the kept character was offered only when joining a host (coop.js mineOf). Now both use
+  coopkeep.js chooseKept (kept from `session.snapshot.chars[me]`; same character newer, or a different one by
+  window.confirm), then restoreCheckpoint over it. Tests 12-13 in tests/coopkeep.test.mjs drive the real
+  resumeSharedWorld with a fake world store; both fail on the old code. A kept Aisha-sized character packs to
+  about 32K characters (KEEP_MAX 600K), so size was not the cause.
 - **Auto momentum: no endless buff loops** (owner's report: Rimuru, and some of the owner's own characters, kept
   renewing buffs instead of attacking). rpg/battleai.js:
   - guardLike(ab): no power, and a buff, or a non-heal non-summon single-target self/ally ability.

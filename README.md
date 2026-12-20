@@ -2453,7 +2453,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     next. Join from a device with no copy of the world (a phone after playing on a PC) and the host hands your
     character back, instead of asking you to make one. If this device's own copy is the same character but older,
     the newer one is played. If it is a different character (one made before this was built), you are asked which
-    to play; the other is replaced in that world. Only characters saved after this update are kept, so play once (or
+    to play; the other is replaced in that world. **Play** with nobody hosting chooses the same way, from the world's last checkpoint,
+    when this device has its own save of the world. Before, it always played this device's own character, so a
+    level 1 character made on a phone stood in for the level 75 one played on the PC. Only characters saved after this update are kept, so play once (or
     save) on the device that has your character first.
   - **Play on a device that has never had the world** (`js/game/worldindex.js`; shared worlds, signed in). Your
     account keeps a list of the shared worlds you are in, in the save program's world store: a world goes on it when

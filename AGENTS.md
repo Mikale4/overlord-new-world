@@ -13,6 +13,8 @@ Nazarick, lairs, a guild, accounts and online co-op.
 
 - Repo: `Mikale4/overlord-new-world`. Work goes on `main`.
 - It deploys itself: GitHub Pages builds from `main`. Check the "pages build and deployment" run after each push.
+- The save Worker (`server/`, `overlord-saves` on Cloudflare) deploys itself too: Cloudflare redeploys it from `main`
+  within a minute of each push, so a change to `server/worker.js` is live as soon as it is pushed.
 - The owner plays mostly on a phone (a Galaxy A17), so phone layout and frame rate matter.
 
 ## How the owner wants work done
@@ -124,6 +126,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The save Worker deploys itself.** Checked 2026-12-20 with the environment's Cloudflare token (a network secret for
+  api.cloudflare.com; send `Authorization: Bearer dummy`, the proxy puts in the real one): `overlord-saves` gets a
+  wrangler deployment within a minute of every push to main (Cloudflare's GitHub connection), and the live script
+  held every change to `server/worker.js`. So server changes go live on push: test them before pushing, and keep
+  Lemony Dime's parts additive as before. Nothing waits on a manual redeploy.
 - **Eight Fingers' leaders house team** (owner's ask): `eight_fingers` = zero (monster) + Hilma Cygnaeus (narcotics)
   and Cocco Doll (slave trade) as `{npc, rec, build, preset}` members (alchemist 22, thief 20; presets `hilma`,
   `cocco_doll`; all this game's own, they don't fight in the story and exist nowhere else in the game). Only these
@@ -152,7 +159,7 @@ Done, and deployed:
   members, hidden while either is with you), nazarick (new aura, mare), jaldabaoth (new evil_lord_wrath/envy/greed,
   lv 80, this game's own). Frost Pain: monsters now get their `wields` weapon's extra/onHit (combat.js
   unitFromMonster; zaryusu wields frost_pain) so Zaryusu's blows carry cold and slow everywhere, not only in the lake
-  duel. CUP_MINE 2. Needs Lemony Dime to redeploy the Worker for growth, with, skip and void. Tests: frost_pain,
+  duel. CUP_MINE 2. Growth, with, skip and void are live (the Worker deploys itself on push). Tests: frost_pain,
   pghouse, pgworker, pground, arena.
 - **Ranked Ladder in every arena, house teams, tournament draw of 8 or 16** (owner's design, Summoners War-style arena
   defence). The 'ranked' tab replaces Today ('card' maps to it) in all three arenas; Other worlds keeps only the
@@ -161,8 +168,7 @@ Done, and deployed:
   the arena fought from. Unseen bouts run in a module Worker (pgwork.js; fallback arena.js `fightOutSliced`), same
   result for the same seed. House teams in pghouse.js (HOUSE_VER; 40 generated, VETERAN deeds so builds reach
   advanced classes; CURATED: darkness, capital_raid, kings_blades, swords_of_darkness, foresight; members recruited in
-  your world are left out). Server: /pg/house, /pg/chore, /pg/chore/result, `pgHouse: 1` in GET / — needs Lemony
-  Dime to redeploy the Worker; old server = no house teams, still works. New monsters sebas (lv 100), solution (lv
+  your world are left out). Server: /pg/house, /pg/chore, /pg/chore/result, `pgHouse: 1` in GET / — deployed with the Worker (it deploys itself on push); old server = no house teams, still works. New monsters sebas (lv 100), solution (lv
   57); 'solution' model preset. rpg/monsterally.js holds Game.monsterAlly's body (used by the worker). Cup: CUP_SIZES
   [8,16], CUP_MINE 4, only those in your party can be played (`cupWithYou`). Not signed in: today's card under the
   ranked tab. Tests: pground, pghouse, pgworker, arena.

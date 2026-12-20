@@ -2352,10 +2352,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     post, but it doesn't fight the bouts (a fight takes far more computing than a free Cloudflare Worker gets a
     request), so a player's game reports the result; and defences and goods come from saves kept in players'
     browsers. Someone who changes the game's code or their save could cheat either.
-  - **The save program has to be redeployed** for the house's teams (the new `server/worker.js` on Cloudflare). Until
-    then players still fight each other on the ladder, with no house teams. The same goes for house teams growing
-    stronger, and for skipping the teams everyone in which is with you: an older save program leaves them as they were,
-    and a team that would be empty for you is called off instead of fought.
+  - **The save program updates itself:** Cloudflare redeploys `server/worker.js` from this repository within a minute
+    of every push to main, so the house's teams, their growth and the skipping of teams that are all yours are live.
+    A game talking to an older save program still works: players fight each other with no house teams, house teams
+    don't grow, and a team that would be empty for you is called off instead of fought.
 - **Online co-op** (`js/game/coop.js`, `js/game/coopsync.js`, `js/net/link.js`, `js/ui/coopui.js`; how it is built
   and the plan for the rest in `docs/ONLINE.md`). Online Co-op on the title screen: up to 10 friends in one New
   World at the same time, each with their own character. Built like the online play in Blockade and Knockback: the

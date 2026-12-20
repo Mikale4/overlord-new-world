@@ -93,9 +93,43 @@ function joined(list) {
 }
 const recordOf = (list) => (list.length > 1 ? { ...list[0], alts: list.slice(1) } : list[0] || null);
 
+// Characters deleted from a world (Online, Delete: game/worldindex.js deleteChars), so no copy of one brings it
+// back: S.coopGone (a checkpoint's `gone`) = { [member key]: { [who]: when deleted } }. A copy of a deleted character
+// saved no later than that is dropped wherever it turns up (a save that still lists it, an older checkpoint, a
+// host's welcome); played again after (a device that still has it as its own save), it is kept again.
+export const GONE_MAX = 40; // deleted characters remembered per member
+const goneAt = (gone, key, who) => { const at = gone?.[key]?.[who]; return Number.isFinite(at) ? at : -Infinity; };
+export const isGone = (gone, key, c) => !!c && c.real <= goneAt(gone, key, c.who);
+// (a `gone` as it came out of a checkpoint or a save: only members, numbers, the newest GONE_MAX each)
+export function cleanGone(g, W) {
+  const out = {};
+  if (!g || typeof g !== 'object') return out;
+  for (const [k, list] of Object.entries(g)) {
+    if (W && !member(W, k)) continue;
+    if (!list || typeof list !== 'object') continue;
+    const e = Object.entries(list).filter(([who, at]) => typeof who === 'string' && who.length <= 120 && Number.isFinite(at))
+      .sort((a, b) => b[1] - a[1]).slice(0, GONE_MAX);
+    if (e.length) out[k] = Object.fromEntries(e);
+  }
+  return out;
+}
+// Add deletions to a world's save (each the later of the two), and drop what they delete from what it keeps.
+export function mergeGone(S, g) {
+  const add = cleanGone(g, S?.coop);
+  if (!Object.keys(add).length) return false;
+  const all = S.coopGone || {};
+  for (const [k, list] of Object.entries(add)) for (const [who, at] of Object.entries(list)) all[k] = { ...(all[k] || {}), [who]: Math.max(at, goneAt(all, k, who)) };
+  S.coopGone = cleanGone(all, S.coop);
+  for (const k of Object.keys(S.coopKept || {})) {
+    const left = keptAll(S.coopKept[k]).filter((c) => !isGone(S.coopGone, k, c));
+    if (left.length) S.coopKept[k] = recordOf(left); else delete S.coopKept[k];
+  }
+  return true;
+}
+
 // Keep a member's characters in a world's save: each character the newer of the two.
 export function putKept(S, key, r) {
-  const add = keptAll(r);
+  const add = keptAll(r).filter((c) => !isGone(S?.coopGone, key, c));
   if (!add.length || !S?.coop || !member(S.coop, key)) return false;
   const was = keptAll(S.coopKept?.[key]), now = joined([...was, ...add]);
   if (now.length === was.length && now.every((x, i) => x.who === was[i].who && x.real === was[i].real)) return false;
@@ -125,6 +159,11 @@ export function keptOf(S) {
     }
   }
   return n ? out : null;
+}
+// What a checkpoint carries of the deletions (worldsession.js): null when none.
+export function goneOf(S) {
+  const g = cleanGone(S?.coopGone, S?.coop);
+  return Object.keys(g).length ? g : null;
 }
 // A checkpoint's kept characters into a world's save (worldsession.js restoreCheckpoint): each the newer of the two.
 export function mergeKept(S, chars) {

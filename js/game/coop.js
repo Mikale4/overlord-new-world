@@ -46,7 +46,7 @@ import { canRecall, recall } from './pursuit.js';
 import { CoopGuild } from './coopguild.js';
 import { CoopTrade } from './cooptrade.js';
 import { CoopWanted } from './coopwanted.js';
-import { CoopKeep, openKept, whoOf, chooseKept, pickKept, keptAll, seenKept, putKept } from './coopkeep.js';
+import { CoopKeep, openKept, whoOf, chooseKept, pickKept, keptAll, seenKept, putKept, goneOf, mergeGone } from './coopkeep.js';
 import { noteWorld } from './worldindex.js';
 
 export const MAX_MEMBERS = 10;
@@ -148,6 +148,12 @@ export class Coop {
       }
     } catch { /* no storage */ }
     return out.sort((a, b) => (b.meta.real || 0) - (a.meta.real || 0));
+  }
+  // (Online, Delete) This device's save of a world, gone; or the deletions laid over it (game/coopkeep.js mergeGone).
+  forgetSave(id) { const P = this.g.savePrefix(); LS.del(P + 'coop_' + id); LS.del(P + 'coop_' + id + '_meta'); }
+  goneFromSave(id, gone) {
+    const P = this.g.savePrefix(), S = store.json(P + 'coop_' + id);
+    if (S && mergeGone(S, gone)) store.set(P + 'coop_' + id, JSON.stringify(S));
   }
   savedWorld(id) {
     const P = this.g.savePrefix();
@@ -327,7 +333,7 @@ export class Coop {
     P.ok = true;
     this.g.save(this.g.coopSlot(), true);
     const g = this.g, S = g.S, W = this.world;
-    c_send(P, { t: 'welcome', world: { id: W.id, name: W.name, founder: W.founder, persistent: !!W.persistent, members: W.members, code: this.code }, time: S.t, scale: this.timeScale(), share: CS.whole(S, this.edits()), hostName: this.meName, kept: this.keep.forWelcome(P.key) });
+    c_send(P, { t: 'welcome', world: { id: W.id, name: W.name, founder: W.founder, persistent: !!W.persistent, members: W.members, code: this.code }, time: S.t, scale: this.timeScale(), share: CS.whole(S, this.edits()), hostName: this.meName, kept: this.keep.forWelcome(P.key), gone: goneOf(S) });
     this.say({ sys: `${P.name} has come into the world.` });
     this.send('*', { k: 'members', members: W.members }); // (a new member: everyone's list of the members has them)
     g.ui.coopChanged?.();
@@ -417,7 +423,7 @@ export class Coop {
     }
     if (mine) {
       // (your characters the world keeps, into your save of it: asked about once, listed on the Online card)
-      try { if (m.kept) putKept(mine, this.meKey, m.kept); } catch (e) { console.warn(e); }
+      try { mergeGone(mine, m.gone); if (m.kept) putKept(mine, this.meKey, m.kept); } catch (e) { console.warn(e); }
       this.enter(mine, m);
       // (the character this device had, when you chose another: the world keeps it too)
       if (kept && mine === kept && pick.left) this.conn?.send({ t: 'keep', r: pick.left });

@@ -124,6 +124,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Online screen redesign, and deleting characters from worlds** (owner: "I want to be able to delete characters
+  from those worlds so they don't have to pop up"; "make the online world cards better"). coopui.js openCoop rebuilt:
+  Your worlds as cards (`.coop-world.kind-*`, a row per character of yours with Play), Start or join panels, Open
+  worlds; Manage toggle turns rows into Delete (`data-delown`/`data-delc`/`data-delfar`, Remove for empty
+  far/invite worlds). Deletion: worldindex.js `deleteChars` (claims, refused while active), coopkeep.js tombstones
+  `S.coopGone` / checkpoint `gone` (`isGone`: `real <= at`; `mergeGone`, `cleanGone`, `goneOf`; putKept refuses
+  gone), carried by checkpoint/restoreCheckpoint/welcome; index entries carry `gone`. Coop.forgetSave/goneFromSave.
+  CSS at the end of css/game.css. Tests: coopkeep (23), worldindex (9).
 - **Co-op: the phone is offered characters it never saw** (owner's report: PC chose Mihe, leaving Aisha, whose last
   save was older than the phone's, so the phone neither asked nor listed her). chooseKept `seen` (coopkeep.js
   seenKept), worldindex.js `chars` per world entry (charsOf/mergeChars), coopui.js `[data-also]` filled again after

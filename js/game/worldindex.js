@@ -1,6 +1,6 @@
 import * as LS from './localsave.js';
 import { claimWorld, restoreCheckpoint } from './worldsession.js';
-import { chooseKept, keptAll, whoOf } from './coopkeep.js';
+import { chooseKept, pickKept, keptAll, whoOf, mergeGone, keptOf, goneOf, isGone } from './coopkeep.js';
 // Your account's shared worlds, so Play works on a device that has never had them (docs/ONLINE.md "Play on another
 // device").
 //
@@ -42,7 +42,7 @@ const levelOf = (S) => Object.values(S.player?.classes || {}).reduce((a, b) => a
 // Your characters a save of a world knows the world keeps, and the one it plays.
 export function charsOf(S, key) {
   if (!S?.player || !key) return [];
-  const me = whoOf(S), list = keptAll(S.coopKept?.[key]).map(({ who, name, lvl, real }) => ({ who, name, lvl, real }));
+  const me = whoOf(S), list = keptAll(S.coopKept?.[key]).filter((c) => !isGone(S.coopGone, key, c)).map(({ who, name, lvl, real }) => ({ who, name, lvl, real }));
   const own = list.find((c) => c.who === me);
   if (own) { own.name = String(S.player.name || own.name).slice(0, 30); own.lvl = levelOf(S); } else list.push({ who: me, name: String(S.player.name || '?').slice(0, 30), lvl: levelOf(S), real: 1 });
   return cleanChars(list);
@@ -52,10 +52,23 @@ export const entryOf = (W, chars = null) => {
   if (chars?.length) e.chars = cleanChars(chars);
   return e;
 };
-const charsKey = (e) => JSON.stringify((e.chars || []).map((c) => [c.who, c.name, c.lvl, c.real]));
+// (characters of yours deleted from a world: { who: when }, so a device that still lists one does not put it back)
+function cleanGoneList(g) {
+  if (!g || typeof g !== 'object') return {};
+  return Object.fromEntries(Object.entries(g).filter(([who, at]) => typeof who === 'string' && who.length <= 120 && Number.isFinite(at))
+    .sort((a, b) => b[1] - a[1]).slice(0, 20));
+}
+const charsKey = (e) => JSON.stringify([(e.chars || []).map((c) => [c.who, c.name, c.lvl, c.real]), Object.entries(e.gone || {}).sort()]);
 const same = (a, b) => !!a && !!b && a.id === b.id && a.name === b.name && a.code === b.code && a.founder === b.founder && charsKey(a) === charsKey(b);
-// (a world's entry with what another entry of it knows of your characters added)
-const withChars = (e, was) => { const chars = mergeChars(was?.chars, e.chars); return chars.length ? { ...e, chars } : e; };
+// (a world's entry with what another entry of it knows of your characters added, deleted ones left out)
+function withChars(e, was) {
+  const all = {};
+  for (const list of [was?.gone, e.gone]) for (const [who, at] of Object.entries(list || {})) all[who] = Math.max(at, all[who] ?? -Infinity);
+  const gone = cleanGoneList(all);
+  const chars = mergeChars(was?.chars, e.chars).filter((c) => !(c.real <= (gone[c.who] ?? -Infinity)));
+  const { chars: _c, gone: _g, ...out } = e;
+  return { ...out, ...(chars.length ? { chars } : {}), ...(Object.keys(gone).length ? { gone } : {}) };
+}
 function clean(list) {
   if (!Array.isArray(list)) return [];
   const out = [], seen = new Set();
@@ -63,8 +76,8 @@ function clean(list) {
     if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !ID.test(e.id) || seen.has(e.id)) continue;
     if (typeof e.founder !== 'string' || !e.founder.startsWith('a:')) continue;
     seen.add(e.id);
-    const chars = cleanChars(e.chars);
-    out.push({ id: e.id, name: String(e.name ?? 'A co-op world').slice(0, 32), code: /^[A-Z0-9]{5}$/.test(e.code || '') ? e.code : null, founder: e.founder.slice(0, 60), ...(chars.length ? { chars } : {}) });
+    const chars = cleanChars(e.chars), gone = cleanGoneList(e.gone);
+    out.push({ id: e.id, name: String(e.name ?? 'A co-op world').slice(0, 32), code: /^[A-Z0-9]{5}$/.test(e.code || '') ? e.code : null, founder: e.founder.slice(0, 60), ...(chars.length ? { chars } : {}), ...(Object.keys(gone).length ? { gone } : {}) });
   }
   return out.slice(0, INDEX_MAX);
 }
@@ -128,14 +141,49 @@ export function noteWorld(g, W, S = null) {
   if (same(entry(g, e.id), e)) return Promise.resolve(null);
   return change(g, (list) => [withChars(e, list.find((x) => x.id === e.id)), ...list.filter((x) => x.id !== e.id)]);
 }
-// Off your list (you are no longer a member of it).
+// Off your list (you are no longer a member of it, or you deleted your characters in it).
 export function forgetWorld(g, id) { return change(g, (list) => list.filter((x) => x.id !== id)); }
+
+// Delete characters of yours from a shared world (Online, Delete): whos, or all of yours when null. They go from the
+// world's checkpoint, with a note of the deletion (game/coopkeep.js coopGone) so no device's copy brings them back,
+// and from your list of worlds; the world itself, and everyone else's characters in it, stay. Returns { left, gone }
+// (left: how many of yours it still keeps; with none, and no save of it here, take it off the list: forgetWorld;
+// gone: { who: when }, to lay over this device's save of it: Coop.goneFromSave). Throws when it
+// can't be done now: someone is playing the world (its host's game keeps the characters then), or the save program
+// can't be reached.
+export async function deleteChars(g, e, whos = null) {
+  const key = g.coop.me()?.key, at = Date.now();
+  const base = { coop: { id: e.id, name: e.name, founder: e.founder, persistent: true, code: e.code, members: [] } };
+  const session = await claimWorld(g, base);
+  if (!session) throw new Error('Sign in to the save service to change this shared world.');
+  if (session.active) throw new Error(`Someone is playing ${e.name} right now. Delete once it is closed.`);
+  let left = 0, gone;
+  try {
+    const snap = session.snapshot;
+    if (!snap) throw new Error('That world could not be read.');
+    const mine = keptAll(snap.chars?.[key]);
+    gone = Object.fromEntries((whos || mine.map((c) => c.who)).map((who) => [who, at]));
+    // (the checkpoint as a world's save, to lay the deletion over it: base has its members from restoreCheckpoint)
+    mergeGone(base, { [key]: gone });
+    const chars = keptOf(base), all = goneOf(base);
+    if (chars) snap.chars = chars; else delete snap.chars;
+    if (all) snap.gone = all; else delete snap.gone;
+    left = keptAll(snap.chars?.[key]).length;
+    await session.finish(snap);
+  } catch (err) {
+    session.release().catch(() => {});
+    throw err;
+  }
+  // your list of worlds: the deleted ones out of it (and noted, for devices that still list them)
+  await change(g, (list) => list.map((x) => (x.id === e.id ? withChars({ ...x, chars: [], gone }, x) : x)));
+  return { left, gone };
+}
 
 // A shared world this device has never had, from its last checkpoint:
 //   { active: code }   someone is hosting it now: join them (their game hands your character back);
 //   { S, session }     the world with your character in it, the store's session claimed: host it;
 //   { none: snapshot } no character of yours is kept in it (nothing claimed): make one.
-export async function resumeElsewhere(g, e) {
+export async function resumeElsewhere(g, e, want = null) {
   const key = g.coop.me()?.key;
   const base = { coop: { id: e.id, name: e.name, founder: e.founder, persistent: true, code: e.code, members: [] } };
   const session = await claimWorld(g, base);
@@ -143,7 +191,7 @@ export async function resumeElsewhere(g, e) {
   if (session.active) return { active: session.code };
   try {
     // (several characters of yours kept: you pick, game/coopkeep.js chooseKept)
-    const K = chooseKept(null, base.coopKept?.[key], base.coop, 0, (text) => window.confirm(text))?.S;
+    const K = (want && pickKept(null, base.coopKept?.[key], base.coop, want)?.S) || chooseKept(null, base.coopKept?.[key], base.coop, 0, (text) => window.confirm(text))?.S;
     if (!K) { await session.release(); return { none: session.snapshot }; }
     K.coop = { ...(K.coop || {}), ...base.coop };
     restoreCheckpoint(K, session.snapshot);

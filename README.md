@@ -2457,14 +2457,28 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     **Several characters in one world.** A world keeps up to four characters per player, not only the last one
     played: play Aisha on the PC and Mihe on the phone in the same world, and the world keeps both. When the world
     keeps another character of yours that this device hasn't seen there yet, or one played since this device last
-    saved the world, you are asked which to play. The world's card on the Online screen lists your other characters
-    it keeps ("Also yours in this world") with a **Play as** button for each, to switch any time; the one this device
-    had stays kept in the world. The card learns them from this device's save of the world and from your account's
+    saved the world, you are asked which to play. The world's card on the Online screen lists every character of
+    yours it keeps, a row each with its level, day and when it was last played, and a **Play** button on each row to
+    switch any time; the one this device had stays kept in the world. The card learns them from this device's save of the world and from your account's
     list of worlds, which names your characters in each world as your devices last saw them. A device that
     has never had the world asks which one, when it keeps more than one. Past four, the one played longest ago goes.
     Before, a world kept one character per player, so the device that played last pushed the other character out.
     Only characters saved after this update are kept, so play once (or save) on the device that has your character
     first.
+  - **The Online screen** (`js/ui/coopui.js`). Your worlds come first, one card each, newest played on top: the
+    world's name, a tag (Shared, Local, or Not on this device yet), its founder and its code, then a row for each of
+    your characters in it. Below them: New world, Join by code (with the character to bring on a first visit) and
+    Open a solo save online, then the open worlds listed nearby.
+    **Deleting a character** (Manage, top right of Your worlds). Manage turns each row's Play into **Delete**. Deleting
+    a character from a shared world removes it from that world for good, on all your devices: the world's checkpoint
+    and your account's list lose it, and the world notes the deletion, so a device that still has an old copy can't
+    bring it back by saving the world (the copy is dropped when that device opens the world, or joins whoever hosts
+    it). The world, and the other players' characters in it, stay. A world with none of your characters left comes
+    off your list (a world not on the device with nothing of yours in it has **Remove**). It can't be done while
+    someone has the world open. A device that still has the deleted character as its own save of the world brings it
+    back only if you play it there again, so delete it on each device that shows it. A local world's character is
+    deleted from this device only (for the founder, the world goes with it, as it lives only on the devices that
+    play it).
   - **Play on a device that has never had the world** (`js/game/worldindex.js`; shared worlds, signed in). Your
     account keeps a list of the shared worlds you are in, in the save program's world store: a world goes on it when
     you come into it or host it, and when Online opens on a device that has it saved. On any device you sign in on,

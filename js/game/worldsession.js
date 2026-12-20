@@ -1,18 +1,19 @@
 import { whole, applyWhole } from './coopsync.js';
-import { keptOf, mergeKept } from './coopkeep.js';
+import { keptOf, mergeKept, goneOf, mergeGone } from './coopkeep.js';
 
 // Only the fields shared over the multiplayer link travel to the world store.
 export function checkpoint(S, edits = S.edits) {
   const { founder, members, code } = S.coop;
   // (and the members' kept characters, for whichever device they come back on: game/coopkeep.js)
-  const chars = keptOf(S);
-  return { founder, members: structuredClone(members), code, time: S.t, share: whole(S, edits), ...(chars ? { chars } : {}) };
+  const chars = keptOf(S), gone = goneOf(S);
+  return { founder, members: structuredClone(members), code, time: S.t, share: whole(S, edits), ...(chars ? { chars } : {}), ...(gone ? { gone } : {}) };
 }
 
 export function restoreCheckpoint(S, data) {
   if (S.coop.founder !== data.founder) throw new Error('World creator mismatch.');
   applyWhole(S, data.share);
   Object.assign(S.coop, { code: data.code, members: data.members, persistent: true });
+  mergeGone(S, data.gone); // (characters deleted from the world: game/coopkeep.js)
   mergeKept(S, data.chars);
   S.t = data.time;
   S.lastHour = Math.floor(S.t / 3600) % 24;

@@ -113,6 +113,16 @@ was dropped for this.)
   worlds not on the device; Play (`resumeElsewhere`) claims the world: an active session is joined by code, an idle
   one is restored from its checkpoint onto the character kept in `chars` and hosted, and a member with nothing kept
   is offered a new character made in the checkpoint's world.
+- **Deleting a character** (Online, Manage; `worldindex.js deleteChars`, `coopkeep.js` `coopGone`). Delete claims
+  the world (refused while it is active), lays `{[member]: {[who]: at}}` over it (`mergeGone`: each the later time,
+  `GONE_MAX` 40 a member, members only), drops those characters from its kept records, and finishes with the
+  checkpoint's `chars` and `gone` rewritten; the account's list entry loses them too (its `gone`, so another device's
+  copy of the list doesn't add them back). A kept record is deleted while `real <= at` (`isGone`): `putKept` refuses
+  it, `restoreCheckpoint` and a host's welcome (`gone`) apply the deletions before the kept characters, and every
+  checkpoint carries `gone` on. A save of the character newer than the deletion (played again) is kept again. The
+  device's own save of the world goes when its own character is deleted (`Coop.forgetSave`); another character's
+  deletion is laid over the save (`Coop.goneFromSave`). With none of yours left, the world comes off the list
+  (`forgetWorld`). The SharedWorld DO stores the snapshot as it is, so no server change was needed.
 - The founder can close the session and save the current state into a chosen solo slot. This keeps the
   code and membership under privateWorld for reopening. Other members keep their own co-op copies.
   Reopen from the updated solo slot to include private progress. Coordinate before taking turns hosting.

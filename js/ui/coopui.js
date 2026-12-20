@@ -1,9 +1,10 @@
 import { claimWorld, restoreCheckpoint } from '../game/worldsession.js';
-import { syncIndex, cached, entry, forgetWorld, resumeElsewhere, mergeChars } from '../game/worldindex.js';
+import { syncIndex, cached, entry, entryOf, forgetWorld, resumeElsewhere, mergeChars, deleteChars } from '../game/worldindex.js';
 import { putKept, othersKept, whoOf, seenKept } from '../game/coopkeep.js';
 // The co-op screens (game/coop.js): Online on the title (your co-op worlds, a new one, joining one by its code or
 // from the list of open worlds), the bar that shows you are online, the chat, and the host's "let them in?".
 import { el, esc } from './dom.js';
+import { icon } from './icons.js';
 import { Dir, isLocal, validCode } from '../net/link.js';
 import { MAX_MEMBERS } from '../game/coop.js';
 import { CLASSES } from '../data/classes.js';
@@ -49,50 +50,36 @@ export function installCoopUI(UI) {
   };
 
   // ------------------------------------------------------------------ Online, from the title
-  P.openCoop = function openCoop(note = '') {
-    const g = this.g, C = g.coop, me = C.me(), signed = !!g.cloud?.account;
-    const worlds = C.worlds();
-    // Your other characters a shared world keeps (game/coopkeep.js), as this device's save of it and your account's
-    // list of worlds (game/worldindex.js, from your other devices) last saw them: a Play as for each.
-    const alsoOf = (id, list) => {
-      const S = C.savedWorld(id);
-      if (!S?.coop.persistent || !me?.key) return [];
-      const mine = whoOf(S);
-      return mergeChars(othersKept(S, me.key), list?.find((e) => e.id === id)?.chars).filter((c) => c.who !== mine);
-    };
-    const alsoHTML = (id, list) => {
-      const others = alsoOf(id, list);
-      return others.length ? `<small class="muted">Also yours in this world: ${others.map((c) => `${esc(c.name)} · Lv ${c.lvl}`).join(', ')}</small>
-        <div class="row">${others.map((c) => `<button class="btn" data-as="${esc(id)}" data-who="${esc(c.who)}">Play as ${esc(c.name)}</button>`).join('')}</div>` : '';
-    };
+  // Your worlds as cards: each world with a row for each character of yours in it (this device's own, the others the
+  // world keeps: game/coopkeep.js, and the shared worlds of your account this device has never had:
+  // game/worldindex.js), each with its own Play. opt.manage: the Manage toggle is on, and each row's Play is a Delete.
+  P.openCoop = function openCoop(note = '', opt = {}) {
+    const g = this.g, C = g.coop, me = C.me(), signed = !!g.cloud?.account, manage = !!opt.manage;
+    const key = me?.key;
+    const here = C.worlds(), onDevice = new Set(here.map(w => w.id));
     const slots = g.listSaves().filter(s => s.meta).map(({slot, meta}) =>
       `<option value="${slot}">${slot} · ${esc(meta.name)} · Lv ${meta.lvl} · Day ${meta.day} · ${esc(this.ago(meta.real))}</option>`).join('');
-    const m = this.open('wide coop', `<h2>Online co-op</h2>
-      <p class="muted">Play one world with up to ${MAX_MEMBERS} friends: each of you with your own character, in the same New World at the same time. Any member can open a saved world. Play joins an active session or resumes the last checkpoint. Shared worlds need a signed-in account. Local worlds only sync while connected.</p>
+    const m = this.open('wide coop', `<div class="coop-head"><h2>Online co-op</h2>${signed ? `<span class="coop-me" title="Your account">${icon('user')}${esc(me.name)}</span>` : ''}</div>
+      <p class="muted coop-intro">One New World with up to ${MAX_MEMBERS} friends at the same time, each with your own character.</p>
       ${note ? `<p class="bad">${esc(note)}</p>` : ''}
-      <h3>You</h3>
-      ${signed ? `<p>Playing as <b>${esc(me.name)}</b> (your account).</p>` : `<div class="row"><label>Your name <input id="coopname" maxlength="20" value="${esc(me?.name || '')}" placeholder="what others see"></label>${me ? '' : '<small class="muted">Sign in on the title screen to use your account\'s name.</small>'}</div>`}
-      <h3>Your co-op worlds</h3>
-      ${worlds.length ? `<div class="col">${worlds.map(w => {
-        const S = C.savedWorld(w.id);
-        const code = S?.coop.code || w.meta.coop.code;
-        return `<div class="pcard coopw"><b>${esc(w.name)}</b> <small>${esc(w.meta.name)} · Lv ${w.meta.lvl} · ${S ? (S.coop.persistent ? 'Shared world' : 'Local Day ' + (Math.floor(S.t / 86400) + 1)) : 'Invitation needed'}</small>
-        ${S?.coop.persistent ? `<div class="col" data-also="${esc(w.id)}">${alsoHTML(w.id, cached(g))}</div>` : ''}
-        <div class="row">${S || code ? `<button class="btn primary" data-play="${esc(w.id)}">${S ? 'Play' : 'Request to join'}</button>` : 'Ask a member for the code.'}</div></div>`;
-      }).join('')}</div>` : ''}
-      <div data-elsewhere class="col"></div>
-      <p class="muted" data-none ${worlds.length ? 'hidden' : ''}>None yet.</p>
-      <div class="row"><input id="coopnew" maxlength="32" placeholder="New world's name"><button class="btn" data-new>Make a new co-op world</button></div>
-      ${slots ? `<h3>Host a single-player save</h3>
-        <p class="muted">Play from a copy. Your original slot stays intact. A world switched back to solo resumes its previous membership and code.</p>
-        <select data-solo style="max-width:100%">${slots}</select>
-        <button class="btn primary" data-share>Open online</button>` : ''}
-      <h3>Join a world</h3>
-      ${slots ? `<label>First visit <select data-visitor style="max-width:100%"><option value="">Create a new character</option>${slots}</select></label>
-        <p class="muted">Bring a copy of your character, gear, bag, coins and recipes. Your companions and quests stay home. Progress saves separately in the world you join. If you already have a character there, you are asked which one to play.</p>` : ''}
-      <div class="row"><input id="coopcode" maxlength="5" placeholder="CODE" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;width:7em"><button class="btn primary" data-join>Join</button></div>
-      <div data-list class="col"></div>
-      <p class="fine">Your browsers connect to each other directly (WebRTC); the free PeerJS service only introduces you, and open worlds are listed on free public MQTT services (a world's name, its host's name and how many are in it, nothing else). Like any game played this way, the players in your world can see your IP address. Some school, work or mobile networks block these connections.${isLocal() ? ' (Test mode: this browser only.)' : ''}</p>
+      ${signed ? '' : `<div class="row"><label>Your name <input id="coopname" maxlength="20" value="${esc(me?.name || '')}" placeholder="what others see"></label>${me ? '' : '<small class="muted">Sign in on the title screen to use your account\'s name and to play shared worlds.</small>'}</div>`}
+      <div class="coop-sec"><h3>Your worlds</h3><button class="btn coop-manage${manage ? ' on' : ''}" data-manage>${manage ? icon('check') + 'Done' : icon('gear') + 'Manage'}</button></div>
+      ${manage ? '<p class="muted coop-hint">Delete a character to remove it from that world for good, on all your devices. The world, and other players\' characters in it, stay. A world with none of your characters left comes off your list.</p>' : ''}
+      <div class="coop-worlds" data-worlds></div>
+      <div class="coop-sec"><h3>Start or join</h3></div>
+      <div class="coop-start">
+        <div class="coop-panel"><b>${icon('castle')}New world</b>
+          <div class="coop-inline"><input id="coopnew" maxlength="32" placeholder="World name"><button class="btn primary" data-new>Create</button></div></div>
+        <div class="coop-panel"><b>${icon('people')}Join by code</b>
+          <div class="coop-inline"><input id="coopcode" maxlength="5" placeholder="CODE" autocapitalize="characters" spellcheck="false" class="coop-code"><button class="btn primary" data-join>Join</button></div>
+          ${slots ? `<label class="coop-sub">Bring a character on your first visit<select data-visitor><option value="">Make a new one</option>${slots}</select></label>` : ''}</div>
+        ${slots ? `<div class="coop-panel"><b>${icon('globe')}Open a solo save online</b>
+          <div class="coop-inline"><select data-solo>${slots}</select><button class="btn" data-share>Open</button></div>
+          <small class="muted">Plays from a copy: your save slot stays as it is.</small></div>` : ''}
+      </div>
+      <div class="coop-sec"><h3>Open worlds</h3></div>
+      <div data-list class="coop-worlds"></div>
+      <p class="fine">Shared worlds are saved online for every member (signed in); local worlds live on the devices that play them and only sync while connected. Play joins whoever is hosting a world, or opens it from its last save. Your browsers connect to each other directly (WebRTC); the free PeerJS service only introduces you, and open worlds are listed on free public MQTT services (a world's name, its host's name and how many are in it, nothing else). Like any game played this way, the players in your world can see your IP address. Some school, work or mobile networks block these connections.${isLocal() ? ' (Test mode: this browser only.)' : ''}</p>
       <div class="row"><button class="btn" data-close>Back</button></div>`, { onClose: () => { Dir.stopBrowse(); Dir.onChange = null; } });
     const name = () => {
       if (signed) return C.me();
@@ -117,56 +104,169 @@ export function installCoopUI(UI) {
     const join = code => read(m.querySelector('[data-visitor]')?.value, S => this.coopJoin(code, S));
     const list = m.querySelector('[data-list]');
     const fill = () => {
-      if (!list.isConnected) return;
+      if (!list?.isConnected) return;
       const rooms = [...Dir.rooms.values()].sort((a, b) => b.ts - a.ts);
       list.innerHTML = Dir.state === 'up'
-        ? (rooms.length ? `<h4>Open worlds</h4>${rooms.map((r) => `<div class="pcard"><b>${esc(r.name)}</b> <small>hosted by ${esc(r.host)} · ${r.n}/${r.max} in it · Day ${r.day}</small> <button class="btn small" data-code="${esc(r.code)}">Join</button></div>`).join('')}` : '<p class="muted">No open worlds listed right now. A friend can give you their world\'s code.</p>')
-        : Dir.state === 'down' ? '<p class="muted">The list of open worlds can\'t be reached right now. Joining by code still works.</p>' : '<p class="muted">Looking for open worlds…</p>';
+        ? (rooms.length ? rooms.map((r) => `<div class="coop-world kind-open"><div class="coop-wh">${icon('globe')}<div class="coop-wt"><b>${esc(r.name)}</b><small>Hosted by ${esc(r.host)} · ${r.n}/${r.max} playing · Day ${r.day}</small></div><button class="btn primary" data-code="${esc(r.code)}">Join</button></div></div>`).join('')
+          : '<p class="muted coop-none">No open worlds listed right now. A friend can give you their world\'s code.</p>')
+        : Dir.state === 'down' ? '<p class="muted coop-none">The list of open worlds can\'t be reached right now. Joining by code still works.</p>' : '<p class="muted coop-none">Looking for open worlds…</p>';
       this.bind(list, '[data-code]', (d) => { join(d.code); });
     };
     Dir.onChange = fill; Dir.browse(); fill();
-    // Your account's shared worlds this device has never had (game/worldindex.js): shown from the list as last seen,
-    // then as the save program has it (with the shared worlds saved here added to it).
-    const elsewhere = m.querySelector('[data-elsewhere]'), here = new Set(worlds.map(w => w.id));
-    const showElsewhere = (list) => {
-      if (!elsewhere.isConnected || !list) return;
-      const far = list.filter(e => !here.has(e.id));
-      elsewhere.innerHTML = far.map(e => `<div class="pcard coopw"><b>${esc(e.name)}</b> <small>Shared world · not on this device yet</small>
-        <div class="row"><button class="btn primary" data-far="${esc(e.id)}">Play</button></div></div>`).join('');
-      m.querySelector('[data-none]').hidden = !!(worlds.length || far.length);
-      this.bind(elsewhere, '[data-far]', d => {
-        if (!name()) return;
-        const e = far.find(x => x.id === d.far);
-        if (e) this.resumeRemoteWorld(e);
+
+    // ---- your worlds
+    const lvlOf = (S) => Object.values(S?.player?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || S?.player?.lvl || 1;
+    // (your other characters a shared world on this device keeps, as its save and your account's list last saw them)
+    const othersIn = (S, entries) => {
+      if (!S?.coop.persistent || !key) return [];
+      const mine = whoOf(S);
+      return mergeChars(othersKept(S, key), entries?.find((e) => e.id === S.coop.id)?.chars).filter((c) => c.who !== mine);
+    };
+    let entries = signed ? cached(g) : [];
+    const worldsOf = () => {
+      const out = [];
+      for (const w of here) {
+        const S = C.savedWorld(w.id), shared = !!S?.coop.persistent;
+        const chars = S ? [{ who: whoOf(S), name: S.player?.name || w.meta.name, lvl: lvlOf(S) || w.meta.lvl, day: Math.floor((S.t || 0) / 86400) + 1, real: w.meta.real, own: true }] : [];
+        for (const c of othersIn(S, entries)) chars.push({ ...c, own: false });
+        out.push({ id: w.id, name: w.name, kind: S ? (shared ? 'shared' : 'local') : 'invite', S, chars, code: S?.coop.code || w.meta.coop?.code || null,
+          founder: (S?.coop.members || []).find((x) => x.key === S.coop.founder)?.name || '', real: w.meta.real || 0 });
+      }
+      for (const e of entries) {
+        if (onDevice.has(e.id)) continue;
+        const chars = (e.chars || []).map((c) => ({ ...c, own: false }));
+        out.push({ id: e.id, name: e.name, kind: 'far', e, chars, code: e.code, founder: '', real: Math.max(0, ...chars.map((c) => c.real || 0)) });
+      }
+      return out.sort((a, b) => b.real - a.real);
+    };
+    const hue = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+    const tags = { shared: ['Shared', 'shared'], local: ['Local', 'local'], far: ['Not on this device yet', 'far'], invite: ['Invitation needed', 'far'] };
+    const charRow = (w, c, first) => {
+      const sub = [`Lv ${c.lvl}`, c.day ? `Day ${c.day}` : '', c.real > 1 ? this.ago(c.real) : ''].filter(Boolean).join(' · ');
+      const lvl = `data-name="${esc(c.name)}" data-lvl="${c.lvl}"`;
+      const act = manage
+        ? (c.own ? `<button class="btn danger" data-delown="${esc(w.id)}" ${lvl}>${icon('trash')}Delete</button>`
+          : w.kind === 'far' ? `<button class="btn danger" data-delfar="${esc(w.id)}" data-who="${esc(c.who)}" ${lvl}>${icon('trash')}Delete</button>`
+          : `<button class="btn danger" data-delc="${esc(w.id)}" data-who="${esc(c.who)}" ${lvl}>${icon('trash')}Delete</button>`)
+        : c.own ? `<button class="btn primary" data-play="${esc(w.id)}">Play</button>`
+        : w.kind === 'far' ? `<button class="btn${first ? ' primary' : ''}" data-far="${esc(w.id)}" data-who="${esc(c.who)}">Play</button>`
+        : `<button class="btn" data-as="${esc(w.id)}" data-who="${esc(c.who)}">Play</button>`;
+      return `<div class="coop-char${c.own ? ' own' : ''}"><span class="coop-av" style="--h:${hue(c.who)}">${esc((String(c.name || '?').trim()[0] || '?').toUpperCase())}</span>
+        <div class="coop-who"><b>${esc(c.name)}${c.own && w.kind === 'shared' && w.chars.length > 1 ? ' <i>this device</i>' : ''}</b><small>${sub}</small></div>${act}</div>`;
+    };
+    const card = (w) => {
+      const [tag, cls] = tags[w.kind];
+      const meta = [`<span class="coop-tag ${cls}">${tag}</span>`, w.founder ? `by ${esc(w.founder)}` : '', w.code ? `code <b class="coop-cd">${esc(w.code)}</b>` : ''].filter(Boolean).join(' · ');
+      const rows = w.chars.length ? w.chars.map((c, i) => charRow(w, c, i === 0)).join('')
+        : w.kind === 'far' ? `<div class="coop-char empty"><div class="coop-who"><small>No character of yours is kept here yet.</small></div>${manage
+          ? `<button class="btn danger" data-delfar="${esc(w.id)}">${icon('trash')}Remove</button>` : `<button class="btn primary" data-far="${esc(w.id)}">Play</button>`}</div>`
+        : `<div class="coop-char empty"><div class="coop-who"><small>${w.code ? 'Your save of this world is missing here.' : 'Ask a member for the code.'}</small></div>${manage
+          ? `<button class="btn danger" data-forget="${esc(w.id)}">${icon('trash')}Remove</button>` : w.code ? `<button class="btn primary" data-play="${esc(w.id)}">Request to join</button>` : ''}</div>`;
+      return `<div class="coop-world kind-${w.kind}"><div class="coop-wh">${icon(w.kind === 'local' ? 'home' : 'castle')}<div class="coop-wt"><b>${esc(w.name)}</b><small>${meta}</small></div></div><div class="coop-chars">${rows}</div></div>`;
+    };
+    const box = m.querySelector('[data-worlds]');
+    const paint = () => {
+      if (!box?.isConnected) return;
+      const all = worldsOf();
+      box.innerHTML = all.length ? all.map(card).join('') : '<p class="muted coop-none">No worlds yet. Make one below, or join a friend\'s with their code.</p>';
+      this.bind(box, '[data-play]', playOwn);
+      this.bind(box, '[data-as]', playAs);
+      this.bind(box, '[data-far]', playFar);
+      this.bind(box, '[data-delown]', delOwn);
+      this.bind(box, '[data-delc]', delOther);
+      this.bind(box, '[data-delfar]', delFar);
+      this.bind(box, '[data-forget]', (d) => {
+        const w = here.find((x) => x.id === d.forget);
+        if (!w || !window.confirm(`Take ${w.name} off this device's list? You can join it again with its code.`)) return;
+        C.forgetSave(w.id);
+        again(`${w.name} is off this device's list.`);
       });
     };
-    // (the Play as lines again, once the list is fetched)
-    const fillAlso = (list) => {
-      if (!list) return;
-      for (const box of m.querySelectorAll?.('[data-also]') || []) {
-        if (!box.isConnected) continue;
-        box.innerHTML = alsoHTML(box.dataset.also, list);
-        this.bind(box, '[data-as]', playAs);
-      }
-    };
-    if (signed) {
-      showElsewhere(cached(g));
-      syncIndex(g, worlds.map(w => C.savedWorld(w.id))).then((list) => { showElsewhere(list); fillAlso(list); }).catch(e => console.warn('World list:', e));
-    }
-    this.bind(m, '[data-play]', d => {
+    const playOwn = (d) => {
       if (!name()) return;
       const S = C.savedWorld(d.play);
-      const code = S?.coop.code || worlds.find(w => w.id === d.play)?.meta.coop.code;
+      const code = S?.coop.code || here.find(w => w.id === d.play)?.meta.coop.code;
       if (S?.coop.persistent) return this.resumeSharedWorld(d.play);
       if (code) this.coopJoin(code, null, d.play, !!S);
       else this.coopOpenSaved(d.play);
-    });
-    // (Play as: one of your other characters this world keeps; the one this device has stays kept in the world)
+    };
+    // (Play on another character of yours this world keeps: the one this device has stays kept in the world)
     const playAs = (d) => {
       if (!name()) return;
       if (C.savedWorld(d.as)?.coop.persistent) this.resumeSharedWorld(d.as, false, Date.now() + 65000, d.who);
     };
-    this.bind(m, '[data-as]', playAs);
+    const playFar = (d) => {
+      if (!name()) return;
+      const e = entries.find(x => x.id === d.far);
+      if (e) this.resumeRemoteWorld(e, false, Date.now() + 65000, d.who || null);
+    };
+    if (signed) syncIndex(g, here.map(w => C.savedWorld(w.id))).then((l) => { if (l) { entries = l; paint(); } }).catch(e => console.warn('World list:', e));
+
+    // ---- Manage: delete characters (game/worldindex.js deleteChars, game/coopkeep.js coopGone)
+    this.bind(m, '[data-manage]', () => { if (!m.busy) this.openCoop('', { manage: !manage }); });
+    const again = (msg) => { if (this.modal === m) this.openCoop('', { manage: true }); if (msg) this.toast(msg, 6000); };
+    const work = async (fn) => {
+      if (m.busy) return;
+      m.busy = true;
+      this.toast('Deleting…', 3000);
+      try { await fn(); } catch (e) { this.toast(e?.message || String(e), 9000); } finally { m.busy = false; }
+    };
+    const inIt = (id) => C.online && C.world?.id === id;
+    const lost = (nm) => `${nm} is removed from this world for good, on all your devices: the character's level, gear and progress there are lost. The world, and everyone else's characters in it, stay. This can't be undone.`;
+    // (this device's own character in a world)
+    const delOwn = (d) => {
+      const S = C.savedWorld(d.delown), w = here.find((x) => x.id === d.delown);
+      if (!S || !w) return;
+      if (inIt(w.id)) return this.toast('Leave this world first.');
+      const nm = S.player?.name || w.meta.name || 'your character', lvl = lvlOf(S);
+      if (!S.coop.persistent) {
+        const only = S.coop.founder === key
+          ? 'This world is saved only on the devices that have played it, so on this device the world goes too.'
+          : 'This deletes your save of this world on this device. If you join it again, its host may still have your character.';
+        if (!window.confirm(`Delete ${nm} (level ${lvl}) in ${w.name}?\n\n${only} This can't be undone.`)) return;
+        C.forgetSave(w.id);
+        return again(`${nm} deleted.`);
+      }
+      if (!signed) return this.toast('Sign in to delete a character from a shared world.');
+      if (!window.confirm(`Delete ${nm} (level ${lvl}) from ${w.name}?\n\n${lost(nm)}`)) return;
+      return work(async () => {
+        const r = await deleteChars(g, entryOf(S.coop), [whoOf(S)]);
+        C.forgetSave(w.id);
+        if (!r.left) await forgetWorld(g, w.id);
+        again(`${nm} deleted from ${w.name}.`);
+      });
+    };
+    // (another character of yours a world on this device keeps)
+    const delOther = (d) => {
+      const S = C.savedWorld(d.delc);
+      if (!S || !key) return;
+      if (inIt(d.delc)) return this.toast('Leave this world first.');
+      if (!signed) return this.toast('Sign in to delete a character from a shared world.');
+      if (!window.confirm(`Delete ${d.name} (level ${d.lvl}) from ${S.coop.name}?\n\n${lost(d.name)}`)) return;
+      return work(async () => {
+        const r = await deleteChars(g, entryOf(S.coop), [d.who]);
+        C.goneFromSave(d.delc, { [key]: r.gone });
+        again(`${d.name} deleted from ${S.coop.name}.`);
+      });
+    };
+    // (a shared world of yours not on this device: one character, or with none kept, the world off your list)
+    const delFar = (d) => {
+      const e = entries.find((x) => x.id === d.delfar);
+      if (!e) return;
+      const text = d.who ? `Delete ${d.name} (level ${d.lvl}) from ${e.name}?\n\n${lost(d.name)}`
+        : `Take ${e.name} off your list? Any character of yours it keeps is deleted. You can join it again with its code.`;
+      if (!window.confirm(text)) return;
+      return work(async () => {
+        let r = null;
+        try { r = await deleteChars(g, e, d.who ? [d.who] : null); } catch (err) {
+          if (err?.status !== 403) throw err; // (no longer a member, or the world is gone: nothing of yours to delete)
+        }
+        if (!r || !r.left) await forgetWorld(g, e.id);
+        again(d.who ? `${d.name} deleted from ${e.name}.` : `${e.name} is off your list.`);
+      });
+    };
+    paint();
+
     this.bind(m, '[data-new]', () => {
       if (!name()) return;
       const wn = m.querySelector('#coopnew').value.trim() || `${C.me().name}'s world`;
@@ -228,7 +328,8 @@ export function installCoopUI(UI) {
   // A shared world this device has never had (game/worldindex.js): its last checkpoint with the character the world
   // kept for you (game/coopkeep.js), hosted from here; or the session someone has open, joined; or, with no
   // character of yours kept in it, a new one made for it.
-  P.resumeRemoteWorld = async function resumeRemoteWorld(e, retry = false, deadline = Date.now() + 65000) {
+  // want: the mark of one of your characters the world keeps, to play that one (a row's Play on the Online screen).
+  P.resumeRemoteWorld = async function resumeRemoteWorld(e, retry = false, deadline = Date.now() + 65000, want = null) {
     const g = this.g, C = g.coop;
     const m = this.open('small', `<h2>Resuming ${esc(e.name)}…</h2><p>Fetching the world and your character…</p><button class="btn" data-cancel>Cancel</button>`);
     this.bind(m, '[data-cancel]', () => this.openCoop());
@@ -236,9 +337,9 @@ export function installCoopUI(UI) {
       await C.finishing;
       if (retry) await new Promise(resolve => setTimeout(resolve, 1600));
       if (this.modal !== m) return;
-      const r = await resumeElsewhere(g, e);
+      const r = await resumeElsewhere(g, e, want);
       if (this.modal !== m) { await r.session?.release?.(); return; }
-      if (r.active) return this.coopJoin(r.active, null, e.id, false, deadline);
+      if (r.active) return this.coopJoin(r.active, null, e.id, false, deadline, want);
       if (r.none) {
         if (!window.confirm(`No character of yours is kept in ${e.name} yet. (The world keeps your character once you have played it with this version of the game.)\n\nMake a new character for this world? Cancel to go back; you can also play it once on the device that has your character, then come back here.`)) return this.openCoop();
         return this.coopRemoteNew(e, r.none);

@@ -188,3 +188,77 @@ test('the list carries your characters in each world, merged across devices', as
   // (junk in the list is cleaned)
   assert.deepEqual(WI.mergeChars([], [{ who: 'a', name: 'A', lvl: 1, real: 5 }, { who: 'a', name: 'A2', lvl: 2, real: 9 }]).map((c) => c.name), ['A2']);
 });
+
+// Online, Manage, Delete (game/worldindex.js deleteChars): a character of yours taken out of a shared world for good.
+// The world notes the deletion (gone), so a device that still has a copy of it can't bring it back by saving the
+// world again; only playing that character again after the deletion does.
+test('deleting a character from a shared world: out of its checkpoint and your list, on every device', async () => {
+  const { w, host, pc } = await sharedWorld();
+  // (Mihee's second character there, played on the phone after the PC's)
+  const alt = makeGame('overlord_nw_r_mihee_alt_', 'Mihee');
+  alt.S.coop = { ...w }; alt.S.created = pc.S.created + 5; alt.S.player.name = 'Aisha';
+  const host2 = makeGame('overlord_nw_r_wawa_d_', 'Wawa');
+  host2.S = host.S;
+  assert.ok(K.putKept(host.S, 'a:mihee', K.record(alt.serialize())));
+  let s = await claimWorld(host, host.S, host.S.edits || []);
+  await s.finish(checkpoint(host.S, host.S.edits || []));
+  const aisha = K.whoOf(alt.S), mihee = K.whoOf(pc.S);
+  // (the PC knows both: its save keeps them, and the list has them)
+  const pcS = { ...pc.S, coop: { ...w, persistent: true }, coopKept: structuredClone(host.S.coopKept) };
+  let list = await WI.syncIndex(pc, [pcS]);
+  assert.deepEqual(list.find((e) => e.id === w.id).chars.map((c) => c.name).sort(), ['Aisha', 'Mihee']);
+  // the phone deletes Aisha
+  const phone = makeGame('overlord_nw_r_mihee_phone_d_', 'Mihee');
+  const r = await WI.deleteChars(phone, WI.entryOf(w), [aisha]);
+  assert.equal(r.left, 1, 'Mihee is still kept');
+  assert.ok(r.gone[aisha] > 0);
+  s = await claimWorld(makeGame('overlord_nw_r_wawa_d2_', 'Wawa'), { coop: { ...w } });
+  assert.deepEqual(K.keptAll(s.snapshot.chars['a:mihee']).map((c) => c.who), [mihee], 'out of the checkpoint');
+  assert.ok(s.snapshot.gone['a:mihee'][aisha], 'and noted there');
+  assert.ok(s.snapshot.share, 'the world itself stays');
+  await s.release();
+  assert.deepEqual(WI.cached(phone).find((e) => e.id === w.id).chars.map((c) => c.who), [mihee], 'the account\'s list: Aisha off it');
+  // the PC still has a copy of her in its save of the world, and lists her: its list loses her when it syncs
+  list = await WI.syncIndex(pc, [pcS]);
+  assert.deepEqual(list.find((e) => e.id === w.id).chars.map((c) => c.name), ['Mihee'], 'the stale copy does not put her back on the list');
+  // and when the PC opens the world, the checkpoint takes her out of its save, so its next checkpoint can't bring her back
+  s = await claimWorld(pc, pcS, []);
+  assert.deepEqual(K.keptAll(pcS.coopKept['a:mihee']).map((c) => c.who), [mihee]);
+  assert.ok(!K.putKept(pcS, 'a:mihee', host.S.coopKept['a:mihee']), 'an old copy of her is refused');
+  await s.finish(checkpoint(pcS, []));
+  s = await claimWorld(makeGame('overlord_nw_r_wawa_d3_', 'Wawa'), { coop: { ...w } });
+  assert.deepEqual(K.keptAll(s.snapshot.chars['a:mihee']).map((c) => c.who), [mihee]);
+  await s.release();
+  // played again after the deletion (a device that still has her as its own save): she is back
+  const again = K.record(alt.serialize());
+  assert.ok(again.real >= r.gone[aisha]);
+  again.real = r.gone[aisha] + 1;
+  assert.ok(K.putKept(pcS, 'a:mihee', again), 'a newer save of her is kept');
+});
+
+test('deleting: refused while someone plays the world; deleting all of yours leaves none', async () => {
+  const { w, host } = await sharedWorld();
+  const open = await claimWorld(host, host.S, host.S.edits || []);
+  const phone = makeGame('overlord_nw_r_mihee_phone_e_', 'Mihee');
+  await assert.rejects(WI.deleteChars(phone, WI.entryOf(w), null), /playing .* right now/);
+  await open.release();
+  const r = await WI.deleteChars(phone, WI.entryOf(w), null);
+  assert.equal(r.left, 0);
+  const res = await WI.resumeElsewhere(phone, WI.entryOf(w));
+  assert.ok(res.none, 'nothing of yours kept now');
+  await assert.rejects(WI.deleteChars(makeGame('overlord_nw_r_zed_e_', 'Zed'), WI.entryOf(w), null), (e) => e.status === 403, 'not a member');
+});
+
+test('Play on one character of several, by its mark, on a device that never had the world', async () => {
+  const { w, host, pc } = await sharedWorld();
+  const alt = makeGame('overlord_nw_r_mihee_alt2_', 'Mihee');
+  alt.S.coop = { ...w }; alt.S.created = pc.S.created + 9; alt.S.player.name = 'Aisha'; alt.S.coin = 75;
+  assert.ok(K.putKept(host.S, 'a:mihee', K.record(alt.serialize())));
+  const s = await claimWorld(host, host.S, host.S.edits || []);
+  await s.finish(checkpoint(host.S, host.S.edits || []));
+  const phone = makeGame('overlord_nw_r_mihee_phone_f_', 'Mihee');
+  const r = await WI.resumeElsewhere(phone, WI.entryOf(w), K.whoOf(pc.S));
+  assert.equal(r.S.player.name, 'Mihee', 'the one picked, not the last played');
+  assert.equal(r.S.coin, 4242);
+  await r.session.release();
+});

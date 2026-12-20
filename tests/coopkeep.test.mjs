@@ -552,3 +552,57 @@ test('joining a host: your characters it keeps go into your save of the world, s
   assert.equal(asked, was, 'not again');
   answer = true;
 });
+
+// Online, Manage, Delete: a character deleted from a world is noted in it (coopGone), so an old copy of it on
+// another device can't put it back; only a save of it newer than the deletion (played again) is kept again.
+test('a deleted character stays deleted: old copies refused, a newer one kept, the note carried by checkpoints', () => {
+  const h = hostGame();
+  const a = makeGame('overlord_nw_gone_a_'); a.S.coop = W(); a.S.player.name = 'Aisha';
+  const b = makeGame('overlord_nw_gone_b_'); b.S.coop = W(); b.S.created = a.S.created + 3; b.S.player.name = 'Mihe';
+  const ra = K.record(a.serialize()), rb = K.record(b.serialize());
+  rb.real = ra.real + 10;
+  assert.ok(K.putKept(h.S, ME, ra)); assert.ok(K.putKept(h.S, ME, rb));
+  assert.equal(K.keptAll(h.S.coopKept[ME]).length, 2);
+  const at = ra.real + 20;
+  assert.ok(K.mergeGone(h.S, { [ME]: { [ra.who]: at }, 'a:zed': { x: 5 }, [HOST]: { bad: 'x' } }));
+  assert.deepEqual(K.keptAll(h.S.coopKept[ME]).map((c) => c.name), ['Mihe'], 'taken out of what the world keeps');
+  assert.deepEqual(Object.keys(h.S.coopGone), [ME], 'members only, numbers only');
+  assert.equal(K.putKept(h.S, ME, ra), false, 'an old copy is refused');
+  assert.equal(K.putKept(h.S, ME, { ...ra, real: at }), false, 'saved as it was deleted: still refused');
+  // carried by a checkpoint to the next host, which drops its own old copy
+  const data = checkpoint(h.S, h.S.edits || []);
+  assert.deepEqual(data.gone, { [ME]: { [ra.who]: at } });
+  const next = makeGame('overlord_nw_gone_n_', 'Wawa');
+  next.S.coop = W();
+  K.putKept(next.S, ME, ra);
+  restoreCheckpoint(next.S, data);
+  assert.deepEqual(K.keptAll(next.S.coopKept[ME]).map((c) => c.name), ['Mihe']);
+  assert.ok(!checkpoint(next.S, []).chars[ME].alts, 'and its checkpoint does not bring her back');
+  // a later deletion note never moves back in time
+  K.mergeGone(next.S, { [ME]: { [ra.who]: at - 100 } });
+  assert.equal(next.S.coopGone[ME][ra.who], at);
+  // played again after the deletion: kept again
+  assert.ok(K.putKept(next.S, ME, { ...ra, real: at + 1 }));
+  assert.equal(K.keptAll(next.S.coopKept[ME]).length, 2);
+  // no deletions: nothing in the checkpoint
+  assert.equal(checkpoint(hostGame().S, []).gone, undefined);
+});
+
+test('joining a host: characters deleted from the world come out of your save of it, and are not offered', () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc_g_');
+  pc.S.player.name = 'Aisha';
+  assert.ok(pc.save('auto'));
+  const aisha = K.whoOf(pc.S);
+  const phone = memberGame(hostGame(), 'overlord_nw_phone_g_');
+  phone.S.created = pc.S.created + 5; phone.S.player.name = 'Mihe';
+  K.putKept(phone.S, ME, h.S.coopKept[ME]); // (the phone saw the world keep her)
+  assert.ok(phone.save('auto', true));
+  K.mergeGone(h.S, { [ME]: { [aisha]: Date.now() } }); // (deleted on the PC)
+  assert.ok(!h.S.coopKept?.[ME]);
+  const was = asked;
+  const r = join(phone, { ...welcome(h), gone: K.goneOf(h.S) });
+  assert.equal(asked, was, 'not offered');
+  assert.equal(r.entered.player.name, 'Mihe');
+  assert.deepEqual(K.othersKept(r.entered, ME), [], 'and not listed');
+  assert.ok(r.entered.coopGone[ME][aisha]);
+});

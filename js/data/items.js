@@ -93,9 +93,15 @@ export const WEAPONS = {
   // knock aside. Only a Gunner is trained in them (cls 'gun'); anyone else fires one at -15 accuracy.
   musket: { name: 'Musket', vis: 'gun', dmg: [6, 12], range: 6, cls: 'gun', dtype: 'pierce', two: true, ranged: true, gun: true, pierce: 0.4, critMult: 2, price: 480, weight: 5 },
   pistol: { name: 'Pistol', vis: 'pistol', dmg: [4, 9], range: 4, cls: 'gun', dtype: 'pierce', ranged: true, gun: true, pierce: 0.3, critMult: 2, price: 320, weight: 2 },
+  // thrown: true — a Ninja's or an Assassin's throwing steel. Thrown from the hand at range (Dexterity, like any ranged
+  // weapon), with no point-blank penalty, and a pair can be thrown one from each hand (Two-Weapon Fighting).
+  shuriken: { name: 'Shuriken', vis: 'shuriken', dmg: [2, 5], range: 5, cls: 'simple', dtype: 'slash', crit: 12, critMult: 2, ranged: true, thrown: true, price: 45, weight: 0 },
+  kunai: { name: 'Kunai', vis: 'kunai', dmg: [3, 6], range: 4, cls: 'simple', dtype: 'pierce', crit: 10, critMult: 2, ranged: true, thrown: true, price: 55, weight: 1 },
+  // a braided lash: one hand, reaches two cells like a spear, and a nimble hand wields it with finesse (a Beast Tamer's)
+  whip: { name: 'Whip', vis: 'whip', dmg: [2, 5], range: 2, cls: 'simple', dtype: 'slash', crit: 6, finesse: true, price: 30, weight: 1, noMetal: true },
 };
 // the metals each weapon is made in (crude to adamantite unless listed): no smith makes a katana or a gun of crude iron
-const WEAPON_MATS = { knuckles: ['iron', 'steel', 'mithril'], katana: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], musket: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], pistol: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'] };
+const WEAPON_MATS = { knuckles: ['iron', 'steel', 'mithril'], katana: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], musket: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], pistol: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], shuriken: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], kunai: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'] };
 for (const [k, w] of Object.entries(WEAPONS)) {
   const mats = w.noMetal ? ['iron'] : WEAPON_MATS[k] || ['crude', 'iron', 'steel', 'mithril', 'orichalcum', 'adamantite'];
   for (const m of mats) {
@@ -315,6 +321,9 @@ const KIND_TEXT = {
   katana: 'A curved, single-edged sword of the southern lands, rare in the Kingdom. Light and very sharp: it finds a critical cut more often than any straight sword, and cuts deeper when it does.',
   musket: 'A long black-powder gun. Guns came into this world with the players of YGGDRASIL; a few southern and dwarven smiths copy them. The ball goes through 40% of armour and is too fast to knock aside, but only a Gunner is trained to shoot one well.',
   pistol: 'A short black-powder gun for one hand. Less reach than a musket, but it leaves the other hand free. The ball goes through 30% of armour and cannot be deflected; only a Gunner is trained to shoot one well.',
+  shuriken: 'A flat throwing star of sharpened steel. A Ninja throws them from the hand faster than the eye can follow; they are thrown at range, with Dexterity, and land a critical cut more often than most.',
+  kunai: 'A short leaf-bladed throwing knife with a ring at the pommel. Heavier than a shuriken and shorter in reach, it goes in deeper. Thrown at range, with Dexterity.',
+  whip: 'A braided leather lash. It cracks two cells away, over an ally\'s shoulder, and a nimble hand uses it with finesse (Str or Dex, the better). The tool of a Beast Tamer.',
 };
 const MAT_TEXT = {
   crude: 'Crude work: soft, badly tempered iron from a goblin\'s forge or a village smith in a hurry.',

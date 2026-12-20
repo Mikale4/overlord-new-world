@@ -29,7 +29,7 @@ const RAR_MULT = { common: 1, fine: 1, rare: 1.5, legend: 2, divine: 2, world: 2
 export const WEAPON_ESSENCE = {
   dagger: 'keen', shortsword: 'keen', longsword: 'true', greatsword: 'cruel', handaxe: 'serrated', battleaxe: 'cruel', greataxe: 'brutal',
   mace: 'stunning', club: 'stunning', spear: 'sundering', halberd: 'sundering', shortbow: 'true', longbow: 'true', staff: 'arcane', wand: 'arcane',
-  wraps: 'countering', knuckles: 'stunning', katana: 'keen', musket: 'sundering', pistol: 'true',
+  wraps: 'countering', knuckles: 'stunning', katana: 'keen', musket: 'sundering', pistol: 'true', shuriken: 'keen', kunai: 'serrated', whip: 'true',
 };
 const ATTR_AFFIX = { str: 'mighty', dex: 'deft', con: 'hardy', int: 'clever', wis: 'wise', cha: 'charming' };
 const WARD_AFFIX = { fire: 'emberward', cold: 'frostward', lightning: 'stormward', negative: 'deathward', mental: 'warded' };
@@ -218,7 +218,7 @@ export function purgePlan(id, k) {
 export const WELDS = [
   ['dagger', 'dagger', 'shortsword'], ['shortsword', 'shortsword', 'longsword'], ['longsword', 'longsword', 'greatsword'], ['longsword', 'dagger', 'katana'],
   ['handaxe', 'handaxe', 'battleaxe'], ['battleaxe', 'battleaxe', 'greataxe'], ['spear', 'battleaxe', 'halberd'], ['spear', 'greataxe', 'halberd'],
-  ['club', 'club', 'mace'], ['shortbow', 'shortbow', 'longbow'], ['wraps', 'wraps', 'knuckles'], ['pistol', 'pistol', 'musket'],
+  ['club', 'club', 'mace'], ['shortbow', 'shortbow', 'longbow'], ['wraps', 'wraps', 'knuckles'], ['pistol', 'pistol', 'musket'], ['shuriken', 'dagger', 'kunai'],
   ['clothes', 'clothes', 'gambeson'], ['leather_armor', 'leather_armor', 'studded_armor'], ['hide_armor', 'leather_armor', 'studded_armor'], ['robe', 'robe', 'magerobe'],
   ['chainshirt', 'chainshirt', 'chainmail'], ['chainmail', 'chainmail', 'banded'], ['banded', 'banded', 'fullplate'],
   ['buckler', 'buckler', 'wooden_shield'], ['wooden_shield', 'wooden_shield', 'iron_shield'], ['iron_shield', 'iron_shield', 'tower_shield'],

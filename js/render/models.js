@@ -281,6 +281,14 @@ function weaponGrid(type, metal) {
     case 'mace': g.box(0, 0, -2, 0, 0, 8, wood).box(-1, -1, 9, 1, 1, 11, m); break;
     case 'club': g.box(0, 0, -2, 0, 0, 6, wood).box(-1, -1, 7, 1, 1, 13, shade(wood, 1.2)); break;
     case 'dagger': g.box(0, 0, -1, 0, 0, 1, grip).box(-1, 0, 2, 1, 0, 2, 0x5a5a5a).box(0, 0, 3, 0, 0, 7, m); break;
+    case 'shuriken': g.box(0, -2, 2, 0, 2, 2, m).box(0, 0, 0, 0, 0, 4, m).box(0, -1, 1, 0, 1, 3, shade(m, 0.85)).set(0, 0, 2, 0x16161a); break;
+    case 'kunai': g.set(0, 0, -3, 0x3a3a3a).box(0, 0, -2, 0, 0, 0, grip).box(0, -1, 2, 0, 1, 4, m).box(0, 0, 1, 0, 0, 6, m); break;
+    case 'whip': {
+      g.box(0, 0, -2, 0, 0, 1, grip);
+      const lash = metal === 'steel' ? m : metal === 'flame' ? 0xa83a1a : metal === 'dark' ? 0x22202a : 0x5a3a22;
+      for (let i = 0; i <= 12; i++) { const t = i / 12; g.set(0, -Math.round(t * t * 6), 2 + Math.round(t * 8), i === 12 ? shade(lash, 1.3) : lash); }
+      break;
+    }
     case 'spear': g.box(0, 0, -8, 0, 0, 16, wood).box(0, -1, 17, 0, 1, 18, m).set(0, 0, 19, m).set(0, 0, 20, m); break;
     case 'banner': { const emp = metal === 'empire'; g.box(0, 0, -8, 0, 0, 24, wood).box(0, -1, 22, 0, 8, 22, 0xb8902a).box(0, 1, 13, 0, 8, 21, emp ? 0x26306e : 0xa8282a).box(0, 4, 13, 0, 5, 21, emp ? 0xd4a82a : 0xe8e0d0).set(0, 0, 25, 0x9aa0a8); break; }
     case 'halberd': g.box(0, 0, -8, 0, 0, 16, wood).box(0, -4, 12, 0, -1, 15, m).box(0, 1, 13, 0, 2, 13, m).set(0, 0, 17, m).set(0, 0, 18, m).set(0, 0, 19, m); break;
@@ -324,7 +332,7 @@ let DETAILED = true, folkFailed = false;
 export function setDetailedPeople(on) { DETAILED = on !== false; }
 export function detailedPeople() { return DETAILED; }
 // how a weapon is carried when not fighting (a turn of the fist about x): blades lowered, a spear upright
-const REST_TILT = { sword: 1.0, katana: 1.0, pistol: 1.1, dagger: 1.1, axe: 0.9, mace: 0.9, club: 0.9, holy: 0.8, wand: 0.9, greatsword: 0.55, twin: 0.55, flamberge: 0.55, greataxe: 0.6, spear: -1.45, halberd: -1.45, banner: -1.45 };
+const REST_TILT = { sword: 1.0, katana: 1.0, pistol: 1.1, dagger: 1.1, kunai: 1.1, whip: 0.3, axe: 0.9, mace: 0.9, club: 0.9, holy: 0.8, wand: 0.9, greatsword: 0.55, twin: 0.55, flamberge: 0.55, greataxe: 0.6, spear: -1.45, halberd: -1.45, banner: -1.45 };
 // how far a long tail swings (Cocytus's trails along the floor and barely stirs)
 const TAIL_SWAY = { cocytus: 0.05, demiurge: 0.16, demiurge_demon: 0.18, jaldabaoth: 0.16 };
 function folkHumanoid(sp) {
@@ -871,6 +879,7 @@ function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest) {
   else if (wpn === 'pistol' && !calm) wr = -totR; // aimed straight ahead
   else if (wpn === 'wand' && (type === 'cast' || type === 'channel' || type === 'raise')) wr = -totR;
   else if (wpn === 'dagger' && type === 'thrust') wr = -totR;
+  else if ((wpn === 'shuriken' || wpn === 'kunai') && !calm) wr = -totR; // ready to throw, point at the foe
   if (carry) wr = -2.36 - totR;
   if (R.twin) wl = carry ? -2.36 - totL : wr;
   const k = act ? 1 : Math.min(1, dt * 10);
@@ -957,8 +966,8 @@ export function attackAnim(model) {
   if (w === 'spear' || w === 'banner' || w === 'dagger' || w === 'twin_dagger' || w === 'rapier') return 'thrust';
   if (w === 'club' || w === 'mace' || w === 'holy' || w === 'hammer' || w === 'greataxe' || w === 'flamberge' || w === 'axe' || w === 'halberd') return 'smash';
   if (w === 'bow') return 'draw';
-  if (w === 'gun' || w === 'pistol') return 'shoot';
-  return 'slash';
+  if (w === 'gun' || w === 'pistol' || w === 'shuriken' || w === 'kunai') return 'shoot'; // a thrown blade leaves the hand
+  return 'slash'; // a sword's cut, and a whip's lash
 }
 export function flash(model) { model.userData.flash = 0.25; }
 // a model's own materials: one, or a ghost's two (its body seen through, what it wears solid)

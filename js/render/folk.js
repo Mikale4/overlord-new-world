@@ -997,6 +997,26 @@ function weaponGrid(type, metal) {
     case 'greatsword': case 'twin': wrap(-12, 0); g.ell(0, 0, -13.5, 1.4, 1.4, 1.4, md); g.box(-1, -6, 1, 1, 6, 2, md); g.box(0, -7, 1, 0, 7, 2, m); blade(3, 54, 2, 8); break;
     case 'flamberge': wrap(-12, 0); g.ell(0, 0, -13.5, 1.6, 1.6, 1.6, 0x5a0a0a); g.box(-1, -7, 1, 1, 7, 2, md); for (let z = 3; z <= 58; z++) { const off = Math.round(Math.sin(z * 0.45) * 1.2), w = z > 52 ? Math.max(0, 58 - z) >> 1 : 2; for (let y = -w; y <= w; y++) g.set(0, y + off, z, y === 0 ? glow(0xc8202a) : Math.abs(y) === w ? ml : m); } break;
     case 'dagger': wrap(-4, 0); g.box(-1, -2, 1, 1, 2, 1, BRASS); blade(2, 15, 1, 4); break;
+    // a Ninja's throwing steel (data/items.js): a four-pointed star held at the fingertips; a leaf-bladed kunai with a ring
+    case 'shuriken': for (let y = -6; y <= 6; y++) for (let z = -6; z <= 6; z++) {
+      const a = Math.abs(y), b = Math.abs(z), hi = Math.max(a, b), lo = Math.min(a, b);
+      if (hi <= 6 && lo <= Math.max(0, 2 - (hi >> 1))) g.set(0, y, z + 7, a + b === 0 ? 0x101014 : hi >= 5 ? ml : lo === 0 && hi > 1 ? md : m);
+    } break;
+    case 'kunai': for (let a = 0; a < 12; a++) { const t = (a / 12) * Math.PI * 2; g.set(0, Math.round(Math.sin(t) * 2), -7 + Math.round(Math.cos(t) * 2), md); }
+      wrap(-4, 0); blade(1, 14, 2, 7); break;
+    // a Beast Tamer's whip: a short grip and the lash hanging from it in a slack curve (metal: steel a chain, flame a
+    // dragon's sinew, blood a leather lash set with iron barbs, anything else plain plaited leather)
+    case 'whip': {
+      wrap(-6, 2); g.ell(0, 0, -7.5, 1.2, 1.2, 1.2, md);
+      const chain = metal === 'steel', col = metal === 'flame' ? [0x8a2a14, 0xc0401a] : metal === 'dark' ? [0x16141a, 0x2a2430] : [LEATHER_D, LEATHER];
+      for (let i = 0; i <= 44; i++) {
+        const t = i / 44, z = 3 + Math.round(t * 20), y = -Math.round(t * t * 16 - Math.sin(t * 5) * 1.5);
+        g.set(0, y, z, chain ? (i & 2 ? m : md) : metal === 'flame' && i > 38 ? ml : col[(i >> 1) & 1]);
+        if (i < 14 && !chain) g.set(1, y, z, col[0]);
+        if (metal === 'blood' && i % 7 === 3) g.set(0, y + 1, z, 0xb0b4bc);
+      }
+      break;
+    }
     case 'axe': g.box(0, 0, -8, 0, 0, 26, (x, y, z) => ((z & 7) === 0 ? WOOD_D : WOOD_L)); for (let z = 20; z <= 27; z++) for (let y = 1; y <= 7 - Math.abs(z - 23.5) * 0.5; y++) g.set(0, y, z, y > 5 ? ml : m); g.box(-1, -1, 22, 1, 1, 25, md); break;
     case 'greataxe': g.box(0, 0, -16, 0, 0, 34, (x, y, z) => ((z & 7) === 0 ? WOOD_D : WOOD)); for (const s of [1, -1]) for (let z = 24; z <= 35; z++) for (let y = 1; y <= 10 - Math.abs(z - 29.5) * 0.6; y++) g.set(0, s * y, z, y > 8 ? ml : m); g.box(-1, -1, 26, 1, 1, 33, md); g.set(0, 0, 36, ml); break;
     case 'mace': case 'holy': {

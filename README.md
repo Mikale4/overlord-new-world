@@ -1434,6 +1434,35 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Equipment slots with level requirements; class training decides which weapons and armour ranks you can use
   without penalty (others are allowed but cost accuracy, evasion and spellcasting). 231 items, materials from iron to
   adamantite. Hand wraps and knuckles add to bare-fist damage.
+- **Shuriken, kunai, more daggers and whips** (the owner's; every item and number here is this game's own). The
+  Ninja, the Assassin and the Beast Tamer now each have weapons of their own, and a weapon art that goes with them:
+  - **Shuriken and kunai** are throwing weapons, held in one hand. They are thrown at range (shuriken 5 cells, kunai
+    4) with no point-blank penalty, and they hit with Dexterity like any ranged weapon. The item window says
+    "Thrown". Each comes in iron, steel, mithril, orichalcum and adamantite (the Smithy sells iron, the Den steel;
+    the smith upgrades them like any other weapon). A pair can be thrown, one from each hand, by anyone with
+    Two-Weapon Fighting. In battle the figure throws: a shuriken spins flat as it flies, a kunai flies point first.
+    Welding a shuriken and a dagger makes a kunai.
+  - **Whips** reach two cells, like a spear, but take one hand. A nimble fighter uses one with finesse (Strength or
+    Dexterity, the better). The plain Whip is sold at the General Goods and the Smithy.
+  - **Named weapons** (16 new): daggers — Cutpurse's Knife (level 3), Parrying Dagger (9), Moonsilver Kris (24,
+    Dex +2, bleeding), Nightshade Stiletto (34, poison and blinding), Kingsbane Dirk (48, Dex +3, criticals ×2.25);
+    shuriken — Shadowpetal Stars (14, blinding), Windmill Shuriken (30, range 6, bleeding), Eclipse Stars (50, Dex +2,
+    blinding and bleeding); kunai — Scout's Kunai (6), Serpent-tongue Kunai (22, poison), Black Lotus Kunai (42,
+    Dex +2, bleeding and festering); whips — Braided Bullwhip (5), Barbed Lash (16, bleeding), Thornvine Whip (26,
+    rooting and poison), Chain Whip (38, stunning), Dragon-sinew Whip (55, range 3, fire and burning). The Den sells
+    the knives and throwing steel by guild rank (copper to adamantite), the Smithy the whips and the Parrying Dagger,
+    the Armoury the Thornvine Whip, the General Goods the Cutpurse's Knife. Some also turn up in thieves' dens,
+    pockets and bandits' loot, and an Eight Edge Assassin can drop the Nightshade Stiletto.
+  - **Weapon arts** (passives; the level-2 slot of each class, rolled among three like every class skill, and every
+    one of the three works only with that weapon in hand):
+    - Ninja 2: **Shuriken Arts** (+1 range, +8 Accuracy, +8% critical chance), **Rain of Steel** (+3 damage per hit,
+      +6 Accuracy) or **Hidden Blades** (+12% critical chance, +4 Evasion), with a shuriken or kunai.
+    - Assassin 2: **Knife Work** (+10% critical chance, +5 Accuracy), **Between the Ribs** (+5% critical chance,
+      critical hits ×0.25 more) or **Quick Knife** (+2 damage per hit, +5 Accuracy, +5 Evasion), with a dagger or
+      kunai.
+    - Beast Tamer 2: **Whip Crack** (+8 Accuracy, +6% critical chance, +3 Evasion), **Lash Mastery** (+3 damage per
+      hit, +6 Accuracy) or **Cracking Guard** (+6 Evasion, +2 Defence), with a whip.
+  - Tests: `tests/thrown_whip.test.mjs`.
 - **A weapon in each hand** (Two-Weapon Fighting; the rules are this game's own). The off-hand slot takes a shield,
   or for some classes a second weapon:
   - **Who can:** a Thief from level 2, a Gunner from 6 (a pistol in each hand) and a Samurai from 5. Not a Ranger at
@@ -1444,8 +1473,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     with a ranged weapon in hand; this game's own), one of Bow Mastery, Deadly Precision or Swift Hunter. A ranger who
     rolled Two-Weapon Fighting, Off-Hand Parry or Two-Weapon Mastery in those slots before keeps it.
     Among the advanced classes: an Assassin, a Ninja or a Berserker from level 1, and a Sword Master from 4.
-  - **What pairs:** one-handed melee weapons go together (a sword and a dagger, two hand axes, two stilettos), and a
-    pistol goes with a pistol. Two-handed weapons, bows, wands and hand wraps never go in the off hand. If the main
+  - **What pairs:** one-handed melee weapons go together (a sword and a dagger, two hand axes, two stilettos), a
+    pistol goes with a pistol, and a throwing weapon (shuriken or kunai) goes with a throwing weapon. Two-handed weapons, bows, wands and hand wraps never go in the off hand. If the main
     hand changes to something the off-hand weapon cannot go with, or is emptied, the off-hand weapon goes back to the
     pack.
   - **How to equip:** a weapon's item window has an **Off hand** button beside Equip. When the weapon can't go there,

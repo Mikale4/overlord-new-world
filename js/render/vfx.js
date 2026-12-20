@@ -187,6 +187,24 @@ export class VFX {
       for (const m of g.userData.mats) m.dispose(); g.traverse((c) => c.geometry?.dispose());
     });
   }
+  // A thrown blade (data/items.js shuriken, kunai): a star spins flat as it flies; a kunai flies point first.
+  thrown(from, to, o = {}) {
+    const g = new THREE.Group(), steel = new THREE.MeshLambertMaterial({ color: o.col || 0xc0c6cc }), dark = new THREE.MeshLambertMaterial({ color: 0x2a2a30 });
+    const star = o.kind === 'shuriken';
+    if (star) {
+      const a = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.02, 0.06), steel), b = a.clone(); b.rotation.y = Math.PI / 2;
+      const c = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.025, 0.1), dark); c.rotation.y = Math.PI / 4;
+      g.add(a, b, c);
+    } else {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.015, 0.2), steel); blade.position.z = 0.08;
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.12), dark); grip.position.z = -0.08;
+      g.add(blade, grip);
+    }
+    const d = from.distanceTo(to);
+    return this.fly(g, from, to, Math.min(420, 100 + d * 34), { arc: Math.min(0.5, 0.05 + d * 0.04), orient: !star, spin: star ? 26 : 0 }).then(() => {
+      steel.dispose(); dark.dispose(); g.traverse((x) => x.geometry?.dispose());
+    });
+  }
   // A gunshot: a flash and a gout of white smoke at the muzzle, then a lead ball too fast to follow, with a faint streak.
   bullet(from, to, o = {}) {
     const dir = to.clone().sub(from).normalize();
@@ -342,6 +360,7 @@ export class VFX {
       p.y += Math.sin(k * Math.PI) * f.arc;
       f.obj.position.copy(p);
       if (f.orient && p.distanceToSquared(f.last) > 1e-6) f.obj.lookAt(p.clone().add(p.clone().sub(f.last)));
+      else if (f.spin) f.obj.rotation.y += f.spin * dt; // a throwing star turns flat as it flies
       if (f.trail) {
         f.trail.acc = (f.trail.acc || 0) + dt * f.trail.rate;
         while (f.trail.acc > 1) { f.trail.acc--; this.p({ x: p.x + rnd(-0.05, 0.05), y: p.y + rnd(-0.05, 0.05), z: p.z + rnd(-0.05, 0.05), vx: rnd(-0.3, 0.3), vy: rnd(-0.3, 0.3), vz: rnd(-0.3, 0.3), life: 0.35, size: f.trail.size, size1: 0, col: f.trail.col }); }

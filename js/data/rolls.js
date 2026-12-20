@@ -96,6 +96,10 @@ export const POOLS = {
   aimed_shot: ['aimed_shot', 'twin_arrows', 'hunting_arrow'],
   keen_eye: ['keen_eye', 'eagle_eye', 'woodcraft'],
   two_weapon: ['two_weapon', 'ambidextrous_guard', 'weapon_finesse'],
+  // a weapon art (Assassin, Ninja, Beast Tamer): every one of the three works with the class's own weapon
+  knife_work: ['knife_work', 'between_the_ribs', 'quick_knife'],
+  shuriken_arts: ['shuriken_arts', 'rain_of_steel', 'hidden_blades'],
+  whip_crack: ['whip_crack', 'lash_mastery', 'cracking_guard'],
   steady_draw: ['steady_draw', 'stave_guard', 'weapon_finesse'],
   standoff: ['standoff', 'hide_in_brush', 'field_dressing'],
   hunters_mark: ['hunters_mark', 'flush_out', 'predators_focus'],

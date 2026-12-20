@@ -217,7 +217,7 @@ export function noHands(c) {
   const R = RACES[c.race];
   return !!R?.gearSlots && !R.gearSlots.includes('main');
 }
-const HELD = { bow: 'a bow', gun: 'a gun', pistol: 'a pistol', katana: 'a katana', sword: 'a sword', greatsword: 'a greatsword', dagger: 'a dagger', staff: 'a staff' };
+const HELD = { bow: 'a bow', gun: 'a gun', pistol: 'a pistol', katana: 'a katana', sword: 'a sword', greatsword: 'a greatsword', dagger: 'a dagger', staff: 'a staff', shuriken: 'shuriken', kunai: 'a kunai', whip: 'a whip' };
 export const heldText = (ws) => ws.map((w) => HELD[w] || `a ${w}`).join(' or ');
 // Why this body cannot use the ability, or null.
 export function handsNeed(c, id) {
@@ -353,7 +353,7 @@ export function weaponOf(c) {
 // Two weapons at once (Two-Weapon Fighting, data/abilities.js): what a weapon is to the hands. A one-handed melee
 // weapon pairs with another; a pistol pairs with a pistol. Two-handed weapons, bows, wands and hand wraps never go in
 // the off hand.
-const handKind = (W) => (!W || W.two || W.unarmed || W.magic ? null : W.ranged ? (W.gun ? 'pistol' : null) : 'melee');
+const handKind = (W) => (!W || W.two || W.unarmed || W.magic ? null : W.ranged ? (W.gun ? 'pistol' : W.thrown ? 'thrown' : null) : 'melee');
 export const canDualWield = (c) => passives(c).some((id) => ABILITIES[id]?.mods?.twoWeapon);
 // Why the weapon id cannot go in c's off hand beside the main-hand weapon (or null if it can)
 export function offHandProblem(c, id, mainId = c.equip.main) {
@@ -364,7 +364,7 @@ export function offHandProblem(c, id, mainId = c.equip.main) {
   if (!k) return it.weapon.two ? 'It needs both hands' : 'It cannot be held in the off hand';
   const m = ITEMS[mainId];
   if (m?.type !== 'weapon' || m.weapon.unarmed) return 'Hold a weapon in your main hand first';
-  if (handKind(m.weapon) !== k) return k === 'pistol' ? 'A second pistol needs a pistol in the main hand' : 'Your main-hand weapon must be a one-handed melee weapon';
+  if (handKind(m.weapon) !== k) return k === 'pistol' ? 'A second pistol needs a pistol in the main hand' : k === 'thrown' ? 'A second throwing weapon needs a shuriken or kunai in the main hand' : 'Your main-hand weapon must be a one-handed melee weapon';
   return null;
 }
 // The weapon in the off hand that is in use (none if it is a shield, or no longer fits beside the main hand)
@@ -381,6 +381,9 @@ export const PASSIVE_WHEN = {
   gun: { text: 'a gun in hand', test: (k) => (k.gun ? null : 'you are not holding a musket or pistol') },
   shield: { text: 'a shield', test: (k) => (k.shield ? null : 'you are not carrying a shield') },
   unarmed: { text: 'bare fists (wraps and knuckles count)', test: (k) => (k.unarmed ? null : `you are holding ${k.weaponName || 'a weapon'}`) },
+  thrown: { text: 'a shuriken or kunai in hand', test: (k) => (k.thrown ? null : 'you are not holding a shuriken or kunai') },
+  knife: { text: 'a dagger or kunai in hand', test: (k) => (k.knife ? null : 'you are not holding a dagger or kunai') },
+  whip: { text: 'a whip in hand', test: (k) => (k.whip ? null : 'you are not holding a whip') },
   // a Spiritualist's: they work in battle while a prayer or chant is gathering (rpg/worship.js reads derived().wor)
   worship: { text: 'while you pray or chant', test: () => 'only while a prayer or chant of yours is gathering, in battle' },
 };
@@ -434,7 +437,7 @@ export function derived(c, ctx = {}) {
 
   // Passives (some only work under a condition: see PASSIVE_WHEN)
   const offIt = ITEMS[c.equip.off];
-  const pstate = passiveStates(c, { A, L, unarmored, body: bodyItem, worn, heaviest, ranged: !!W.ranged, sword: !!W.sword, gun: !!W.gun, shield: offIt?.type === 'shield', unarmed: !!W.unarmed, weaponName: w.name }, ctx.without);
+  const pstate = passiveStates(c, { A, L, unarmored, body: bodyItem, worn, heaviest, ranged: !!W.ranged, sword: !!W.sword, gun: !!W.gun, shield: offIt?.type === 'shield', unarmed: !!W.unarmed, thrown: !!W.thrown, knife: w.kind === 'dagger' || w.kind === 'kunai', whip: w.kind === 'whip', weaponName: w.name }, ctx.without);
   // the passives that are switched on, and the enchantments of what is worn (an item's mods work like a passive's)
   const on = [...pstate.filter((p) => p.active).map((p) => p.mods), ...items.filter((it) => it.mods).map((it) => it.mods), ...uniqueMods(c, purse())]; // a race passive's: Born Talent, Ore-Fed Fur, Dragon's Hoard
   const P = (k) => on.reduce((s, m) => s + (typeof m[k] === 'number' ? m[k] : 0), 0);
@@ -1402,6 +1405,7 @@ export function itemStats(it, grow = 1) {
     row('Accuracy', signed(W.acc || 0), W.acc || 0);
     row('Range', W.minRange ? `${W.minRange}–${W.range}` : W.ranged ? `1–${W.range}` : W.range > 1 ? `${W.range} (reach)` : '1');
     row('Hands', W.two ? 'Two' : 'One');
+    if (W.thrown) row('Thrown', 'from the hand: no point-blank penalty; a pair can be thrown, one from each hand (Two-Weapon Fighting)');
     if (W.pierce) row('Goes through armour', `${Math.round(W.pierce * 100)}% of defence ignored; cannot be deflected`, W.pierce);
     row('Training', TRAINING[W.cls] || W.cls);
     if (it.kind && WEAPONS[it.kind]) row('Type', WEAPONS[it.kind].name); // techniques that need a dagger, a sword, a bow...

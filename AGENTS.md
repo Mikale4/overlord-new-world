@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Shuriken, kunai, more daggers and whips** for the Ninja, Assassin and Beast Tamer (the owner's ask): new kinds
+  shuriken/kunai (`thrown: true`, ranged, Dex, iron–adamantite, pair in two hands: character.js handKind 'thrown')
+  and whip (reach 2, one hand, finesse, noMetal); 16 named weapons (data/gear.js "knives, throwing steel and
+  whips"); shops and loot (treasure.js SHOP_RANKS fence/smith/armor/general, den pool, POCKETS, bandit, eight_edge;
+  society.js base stock); weapon-art passives at level 2 with roll pools (abilities.js shuriken_arts/knife_work/
+  whip_crack and their two alternatives; rolls.js POOLS; PASSIVE_WHEN thrown/knife/whip); models (models.js and
+  folk.js weaponGrid), thrown missile (vfx.thrown, spin now applied in update), battleview loose(); forge essence
+  and the shuriken+dagger weld; ui.js pack groups. Tests: tests/thrown_whip.test.mjs.
 - **Frieren starts at level 73** with the build the owner approved (the console build's classes, her own kit).
   `sim/frieren.js`: `FRIEREN_BUILD`, `FRIEREN_LVL`, `buildFrieren` (goal attrs as before, `paid` 65, the two points
   of 66-73 into Con, `fbuild` mark), `rebuildFrieren(n)` for a traveller from an older save (only if every class is

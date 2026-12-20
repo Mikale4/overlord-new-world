@@ -144,7 +144,7 @@ const PACK_CATS = [['weapon', 'Weapons'], ['armor', 'Armour'], ['shield', 'Shiel
   ['acc', 'Trinkets'], ['consumable', 'Potions and food'], ['scroll', 'Scrolls'], ['book', 'Books'], ['tool', 'Tools'], ['material', 'Materials'], ['quest', 'Quest']];
 const WEAPON_GROUP = { dagger: 'Daggers', shortsword: 'Swords', longsword: 'Swords', greatsword: 'Greatswords', katana: 'Katanas', handaxe: 'Axes', battleaxe: 'Axes', greataxe: 'Greataxes',
   mace: 'Maces and clubs', club: 'Maces and clubs', spear: 'Spears and halberds', halberd: 'Spears and halberds', shortbow: 'Bows', longbow: 'Bows', staff: 'Staves', wand: 'Wands',
-  wraps: 'Fist weapons', knuckles: 'Fist weapons', musket: 'Firearms', pistol: 'Firearms' };
+  wraps: 'Fist weapons', knuckles: 'Fist weapons', musket: 'Firearms', pistol: 'Firearms', shuriken: 'Throwing weapons', kunai: 'Throwing weapons', whip: 'Whips' };
 const ARMOUR_GROUP = { cloth: 'Clothing and robes', light: 'Light armour', medium: 'Medium armour', heavy: 'Heavy armour' };
 function packSub(it) {
   if (it.type === 'weapon') return WEAPON_GROUP[it.kind] || 'Other weapons';

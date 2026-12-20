@@ -67,7 +67,7 @@ export const CACHE_GEAR = {
 // What a monster can drop, added to its loot ([item, chance, min, max]), and what a thief can lift from it in
 // battle (steal: one item, once a battle).
 export const BOSS_GEAR = {
-  bandit: { loot: [['hunting_knife', 0.08, 1, 1]], steal: 'hunting_knife' },
+  bandit: { loot: [['hunting_knife', 0.08, 1, 1], ['cutpurse_knife', 0.05, 1, 1]], steal: 'hunting_knife' },
   mercenary: { loot: [['gambeson', 0.1, 1, 1]], steal: 'steel_sallet' },
   merc_captain: { loot: [['brigandine', 0.35, 1, 1], ['kite_shield', 0.2, 1, 1]], steal: 'viper_fang' },
   imperial_captain: { loot: [['steel_sallet', 0.3, 1, 1]], steal: 'kite_shield' },
@@ -85,7 +85,7 @@ export const BOSS_GEAR = {
   skeletal_dragon: { steal: 'dragon_scale' }, // only ever raised by a necromancer, and summoned things leave nothing behind
   soul_eater: { loot: [['bloodthirst', 0.3, 1, 1]] },
   vampire_bride: { loot: [['bloodthirst', 0.1, 1, 1], ['velvet_masque', 0.12, 1, 1]], steal: 'nightveil' },
-  eight_edge: { loot: [['nightveil', 0.4, 1, 1]], steal: 'quicksilver_ring' },
+  eight_edge: { loot: [['nightveil', 0.4, 1, 1], ['nightshade_stiletto', 0.2, 1, 1]], steal: 'quicksilver_ring' },
 };
 // Gazef Stronoff carries the Kingdom's treasures only from the muster for the Katze Plains (day 150): at Carne the
 // nobles had kept them from him (as in the story, volume 1). Beaten while he has them on, he leaves them to you.
@@ -134,10 +134,10 @@ export const BLACKMARKET_CANON = ['sealing_crystal'];
 
 // Shops bring out their better pieces for adventurers of higher rank (guild rank ids, sim/society.js RANKS).
 export const SHOP_RANKS = {
-  general: [['copper', ['gambeson', 'fur_hat', 'buckler', 'rabbit_foot', 'hunting_knife', 'ash_quarterstaff']], ['iron', ['wolfskin_cloak', 'snakestone']]],
+  general: [['copper', ['gambeson', 'fur_hat', 'buckler', 'rabbit_foot', 'hunting_knife', 'ash_quarterstaff', 'cutpurse_knife']], ['iron', ['wolfskin_cloak', 'snakestone']]],
   village: [['copper', ['gambeson', 'buckler', 'ash_quarterstaff', 'fur_hat']]],
-  smith: [['iron', ['kite_shield', 'steel_sallet', 'spiked_knuckles']], ['silver', ['brigandine', 'spiked_shield', 'ember_blade']], ['gold', ['rimebite_axe', 'tiger_claws']], ['platinum', ['thunderhead_spear', 'bonebreaker', 'carrion_hook']], ['mithril', ['blightbarb_spear']]],
-  armor: [['iron', ['brigandine', 'archer_bracers', 'hunter_recurve']], ['silver', ['scout_leathers', 'ranger_cloak']], ['gold', ['lion_helm', 'elven_longbow']], ['mithril', ['dragonscale_mail']]],
+  smith: [['iron', ['kite_shield', 'steel_sallet', 'spiked_knuckles', 'parrying_dagger', 'braided_bullwhip']], ['silver', ['brigandine', 'spiked_shield', 'ember_blade']], ['gold', ['rimebite_axe', 'tiger_claws', 'barbed_lash']], ['platinum', ['thunderhead_spear', 'bonebreaker', 'carrion_hook']], ['mithril', ['blightbarb_spear', 'chain_whip']], ['adamantite', ['dragonsinew_whip']]],
+  armor: [['iron', ['brigandine', 'archer_bracers', 'hunter_recurve']], ['silver', ['scout_leathers', 'ranger_cloak']], ['gold', ['lion_helm', 'elven_longbow']], ['platinum', ['thornvine_whip']], ['mithril', ['dragonscale_mail']]],
   magic: [['iron', ['ember_core', 'wellspring_ring']], ['silver', ['wand_sparks', 'storm_glass']], ['gold', ['sage_robe', 'spellward_amulet', 'staff_winter']], ['mithril', ['archmage_robe', 'dragon_scale', 'moonwell_amulet']], ['orichalcum', ['archmage_staff', 'sage_diadem']], ['adamantite', ['staff_sage']]],
   temple: [['silver', ['pilgrim_vestments', 'bonebreaker']], ['mithril', ['saint_vestments']]],
   // the clothier dresses a Bard for the stage (data/gear.js), as well as for the road
@@ -148,7 +148,8 @@ export const SHOP_RANKS = {
   inn_fine: [['copper', ['lute', 'shepherd_pipes', 'tambourine', 'minstrel_doublet', 'troubadour_ring']], ['iron', ['feathered_cap', 'songbird_brooch', 'tavern_fiddle', 'lyre']],
     ['silver', ['lute_fine', 'silver_flute']], ['gold', ['troupe_coat', 'cittern_wayfarer', 'tabor', 'chorus_locket']], ['platinum', ['performers_cape', 'travelling_harp', 'muse_pendant']],
     ['mithril', ['velvet_masque', 'lute_moonwood', 'windsinger_flute', 'tuning_charm']], ['orichalcum', ['maestro_regalia', 'thunderskin_drum', 'starstrung_harp', 'virtuoso_signet']], ['adamantite', ['swansong_lute', 'golden_voice_circlet']]],
-  fence: [['copper', ['viper_fang']], ['silver', ['nightveil', 'boots_striding']], ['gold', ['gravethorn_dirk']]],
+  fence: [['copper', ['viper_fang', 'scout_kunai']], ['silver', ['nightveil', 'boots_striding', 'shadowpetal_star']], ['gold', ['gravethorn_dirk', 'serpent_kunai']],
+    ['platinum', ['moonsilver_kris', 'windmill_shuriken']], ['mithril', ['nightshade_stiletto', 'black_lotus_kunai']], ['adamantite', ['kingsbane_dirk', 'eclipse_star']]],
   // the Bareares' purple potion once you are known (data/canon_items.js); the red one when Nfirea has finally made it
   alchemy: [['gold', ['potion_purple']], ['adamantite', ['potion_red']]],
 };
@@ -187,7 +188,7 @@ export const BUILDING_LOOT = {
   manor: { pool: ['gemstone', 'potion_healing', 'quicksilver_ring', 'spellward_amulet', 'snakestone', 'silk_finery', 'feathered_cap', 'lute_fine', 'slashed_silks', 'silver_flute'], n: [1, 3], coin: [200, 900] },
   guild: { pool: ['potion_healing', 'archer_bracers', 'boots_striding', 'snakestone', 'rabbit_foot'], n: [1, 3], coin: [50, 400] },
   barracks: { pool: ['rations', 'gambeson', 'steel_sallet', 'kite_shield', 'brigandine'], n: [1, 3], coin: [20, 150] },
-  den: { pool: ['lockpick', 'smoke_pellet', 'viper_fang', 'gravethorn_dirk', 'nightveil', 'dark_salve'], n: [1, 3], coin: [80, 500] },
+  den: { pool: ['lockpick', 'smoke_pellet', 'viper_fang', 'gravethorn_dirk', 'nightveil', 'dark_salve', 'cutpurse_knife', 'scout_kunai', 'shadowpetal_star'], n: [1, 3], coin: [80, 500] },
   temple: { pool: ['holy_water', 'potion_healing', 'pilgrim_vestments', 'bonebreaker'], n: [1, 2], coin: [20, 200] },
 };
 
@@ -197,7 +198,7 @@ export const POCKETS = {
   mage: ['ember_core', 'storm_glass', 'spellward_amulet', 'wellspring_ring'],
   merchant: ['rabbit_foot', 'snakestone', 'gemstone'],
   priest: ['holy_water', 'snakestone'],
-  mercenary: ['viper_fang', 'hunting_knife'],
+  mercenary: ['viper_fang', 'hunting_knife', 'cutpurse_knife'],
   guildmaster: ['quicksilver_ring', 'spellward_amulet'],
   mayor: ['gemstone', 'spellward_amulet'],
 };

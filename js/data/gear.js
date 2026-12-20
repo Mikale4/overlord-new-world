@@ -154,6 +154,42 @@ export function defineGear(add, W) {
   add('champion_belt', { name: 'Champion\'s Belt', type: 'acc', slot: 'acc', def: 3, attr: { str: 2, con: 2 }, hpPct: 0.1, value: 80000, weight: 1, lvl: 32, rarity: 'legend',
     desc: 'The gold belt of a grand champion of the arena. Strength +2, Constitution +2, Max HP +10%, Defence +3.' });
 
+  // ---------------------------------------------------------------- knives, throwing steel and whips: all invented
+  // An Assassin's daggers (Knife Work, data/abilities.js), a Ninja's shuriken and kunai (Shuriken Arts), a Beast
+  // Tamer's whips (Whip Crack), beginner to end. Shops by guild rank and loot: data/treasure.js.
+  wpn('cutpurse_knife', 'dagger', { name: 'Cutpurse\'s Knife', dmg: [3, 6], w: { crit: 12 }, eva: 1, value: 150, lvl: 3, vis: { weapon: 'dagger', metal: 'iron' },
+    desc: 'A thin, short blade, sharp enough to part a purse string in a crowd. +12% critical chance, +1 Evasion.' });
+  wpn('parrying_dagger', 'dagger', { name: 'Parrying Dagger', dmg: [4, 8], w: { crit: 10 }, def: 1, eva: 3, value: 1600, lvl: 9, rarity: 'fine', vis: { weapon: 'dagger', metal: 'steel' },
+    desc: 'A broad-guarded dagger made to catch a blade and turn it. Good in either hand: +1 Defence, +3 Evasion, +10% critical chance.' });
+  wpn('moonsilver_kris', 'dagger', { name: 'Moonsilver Kris', dmg: [9, 17], w: { crit: 14 }, attr: { dex: 2 }, onHit: ['bleed', 0.3, 3, 5], value: 26000, lvl: 24, rarity: 'rare', vis: { weapon: 'dagger', metal: 'mithril' },
+    desc: 'A wavy mithril blade that leaves a ragged wound. Dexterity +2, +14% critical chance, and a 30% chance with every blow to make the foe bleed.' });
+  wpn('nightshade_stiletto', 'dagger', { name: 'Nightshade Stiletto', dmg: [12, 22], w: { crit: 15, acc: 6 }, onHits: [['poison', 0.4, 3, 10], ['blind', 0.15, 2]], value: 90000, lvl: 34, rarity: 'rare', vis: { weapon: 'dagger', metal: 'dark' },
+    desc: 'A black needle of a blade with a hollow groove of nightshade. +6 accuracy, +15% critical chance; 40% chance with every blow to poison, and 15% to blind for 2 turns.' });
+  wpn('kingsbane_dirk', 'dagger', { name: 'Kingsbane Dirk', dmg: [16, 30], w: { crit: 18, critMult: 2.25 }, attr: { dex: 3 }, value: 180000, lvl: 48, rarity: 'rare', vis: { weapon: 'dagger', metal: 'adamantite' },
+    desc: 'An adamantite dirk with no maker\'s mark, said to have been made for one throat. Dexterity +3, +18% critical chance, and its critical cuts deal ×2.25.' });
+  wpn('shadowpetal_star', 'shuriken', { name: 'Shadowpetal Stars', dmg: [5, 10], w: { crit: 14 }, onHit: ['blind', 0.15, 1], value: 5200, lvl: 14, rarity: 'fine', vis: { weapon: 'shuriken', metal: 'dark' },
+    desc: 'Blackened eight-pointed stars that vanish against the night. +14% critical chance, and a 15% chance with every throw to blind for a turn.' });
+  wpn('windmill_shuriken', 'shuriken', { name: 'Windmill Shuriken', dmg: [10, 19], w: { range: 6, crit: 14 }, onHit: ['bleed', 0.25, 3, 6], value: 40000, lvl: 30, rarity: 'rare', vis: { weapon: 'shuriken', metal: 'mithril' },
+    desc: 'Large four-bladed mithril stars that sail far on the wind. Reach 6 cells; +14% critical chance and a 25% chance with every throw to make the foe bleed.' });
+  wpn('eclipse_star', 'shuriken', { name: 'Eclipse Stars', dmg: [16, 30], w: { range: 6, crit: 16 }, attr: { dex: 2 }, onHits: [['blind', 0.2, 2], ['bleed', 0.25, 3, 10]], value: 200000, lvl: 50, rarity: 'rare', vis: { weapon: 'shuriken', metal: 'orichalcum' },
+    desc: 'Orichalcum stars with a dark ring at the heart. Dexterity +2, reach 6 cells, +16% critical chance; every throw has a 20% chance to blind for 2 turns and 25% to make the foe bleed.' });
+  wpn('scout_kunai', 'kunai', { name: 'Scout\'s Kunai', dmg: [4, 8], w: { acc: 4 }, value: 700, lvl: 6, rarity: 'fine', vis: { weapon: 'kunai', metal: 'steel' },
+    desc: 'A plain, well-balanced throwing knife with a cord through the ring. +4 accuracy.' });
+  wpn('serpent_kunai', 'kunai', { name: 'Serpent-tongue Kunai', dmg: [8, 16], onHit: ['poison', 0.35, 3, 7], value: 21000, lvl: 22, rarity: 'rare', vis: { weapon: 'kunai', metal: 'mithril' },
+    desc: 'A forked kunai, its grooves stained green. 35% chance with every throw to poison the foe.' });
+  wpn('black_lotus_kunai', 'kunai', { name: 'Black Lotus Kunai', dmg: [14, 26], w: { crit: 14 }, attr: { dex: 2 }, onHits: [['bleed', 0.3, 3, 9], ['fester', 0.2, 2]], value: 95000, lvl: 42, rarity: 'rare', vis: { weapon: 'kunai', metal: 'dark' },
+    desc: 'A kunai of black steel with a lotus cut through the ring. Dexterity +2, +14% critical chance; every throw has a 30% chance to make the foe bleed and 20% to make the wound fester (no regeneration, heals restore half).' });
+  wpn('braided_bullwhip', 'whip', { name: 'Braided Bullwhip', dmg: [3, 7], w: { crit: 8 }, value: 800, lvl: 5, rarity: 'fine', vis: { weapon: 'whip', metal: 'wood' },
+    desc: 'Twelve plaits of oxhide, tapering to a cracker that breaks the sound. Reach 2 cells; +8% critical chance.' });
+  wpn('barbed_lash', 'whip', { name: 'Barbed Lash', dmg: [6, 12], onHit: ['bleed', 0.3, 3, 4], value: 6200, lvl: 16, rarity: 'fine', vis: { weapon: 'whip', metal: 'blood' },
+    desc: 'A lash woven with hooked iron barbs. Reach 2 cells; a 30% chance with every blow to make the foe bleed.' });
+  wpn('thornvine_whip', 'whip', { name: 'Thornvine Whip', dmg: [9, 18], onHits: [['root', 0.2, 1], ['poison', 0.25, 3, 6]], value: 25000, lvl: 26, rarity: 'rare', vis: { weapon: 'whip', metal: 'wood' },
+    desc: 'A living vine from the Great Forest that a druid taught to hold a shape. Reach 2 cells; every blow has a 20% chance to root the foe for a turn and 25% to poison it.' });
+  wpn('chain_whip', 'whip', { name: 'Chain Whip', dmg: [13, 24], w: { acc: 5 }, onHit: ['stun', 0.1, 1], value: 65000, lvl: 38, rarity: 'rare', vis: { weapon: 'whip', metal: 'steel' },
+    desc: 'Linked steel bars on a short grip: it lands like a mace. Reach 2 cells, +5 accuracy, and a 10% chance with every blow to stun.' });
+  wpn('dragonsinew_whip', 'whip', { name: 'Dragon-sinew Whip', dmg: [18, 34], w: { range: 3, crit: 10 }, extra: ['fire', 12], onHit: ['burn', 0.25, 2, 10], value: 230000, lvl: 55, rarity: 'rare', vis: { weapon: 'whip', metal: 'flame' },
+    desc: 'A dragon\'s sinew, still warm. It cracks three cells away: +10% critical chance, +12 fire damage per hit, and a 25% chance with every blow to set the foe burning.' });
+
   // ---------------------------------------------------------------- the arenas' prizes (rpg/arena.js): all invented
   // E-Rantel's Proving Ground (beginner to early)
   add('pit_wraps', { name: 'Pit-fighter\'s Wraps', type: 'hands', slot: 'hands', def: 1, crit: 2, mods: { atkFlat: 1 }, value: 140, weight: 0, lvl: 2, rarity: 'fine',

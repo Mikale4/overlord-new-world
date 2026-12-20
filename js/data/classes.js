@@ -81,10 +81,10 @@ export const CLASSES = {
     grants: { 1: ['instant_slash'], 4: ['domain', 'two_weapon'], 8: ['sixfold_slash'] }, desc: 'Brain Unglaus and Gazef Stronoff walk this path. Lightning-fast sword arts.' },
   assassin: { name: 'Assassin', tier: 'advanced', max: 10, hp: 7, mp: 0, sp: 3, bab: 0.55, growth: { dex: 0.55, int: 0.2 }, armor: 'light', weapons: 'simple',
     req: [{ cls: 'thief', lvl: 5 }, { karmaMax: 50 }, { deed: 'sneak_kills', n: 8, text: 'Finish 8 foes with sneak attacks or backstabs' }],
-    grants: { 1: ['assassinate', 'two_weapon'], 3: ['shadow_step'], 6: ['flow_accel', 'two_weapon_mastery'] }, desc: 'Killing as a craft.' },
+    grants: { 1: ['assassinate', 'two_weapon'], 2: ['knife_work'], 3: ['shadow_step'], 6: ['flow_accel', 'two_weapon_mastery'] }, desc: 'Killing as a craft.' },
   ninja: { name: 'Ninja', tier: 'advanced', max: 10, hp: 7, mp: 2, sp: 3, bab: 0.5, growth: { dex: 0.5, wis: 0.25 }, armor: 'light', weapons: 'simple',
     req: [{ cls: 'thief', lvl: 6 }, { cls: 'monk', lvl: 3 }, { level: 14 }],
-    grants: { 1: ['shadow_step', 'smoke_bomb', 'two_weapon'], 4: ['flurry'], 7: ['flow_accel', 'two_weapon_mastery'] }, desc: 'Shadow arts, as practised by the twins of Blue Rose.' },
+    grants: { 1: ['shadow_step', 'smoke_bomb', 'two_weapon'], 2: ['shuriken_arts'], 4: ['flurry'], 7: ['flow_accel', 'two_weapon_mastery'] }, desc: 'Shadow arts, as practised by the twins of Blue Rose.' },
   priest: { name: 'Priest', tier: 'advanced', max: 10, hp: 6, mp: 5, sp: 0, bab: 0.3, growth: { wis: 0.6, cha: 0.3 }, armor: 'medium', weapons: 'simple', caster: 'divine',
     req: [{ cls: 'cleric', lvl: 5 }, { flag: 'temple_ordained', text: 'Be ordained by a temple of the Four Gods (Father Anselm in E-Rantel, or the capital\'s chapel priest)' }, { deed: 'healed', n: 400, text: 'Heal 400 HP in total' }],
     grants: { 1: ['middle_cure'], 3: ['turn_undead'], 9: ['mass_cure'], 10: ['raise_dead'] }, desc: 'An ordained servant of the gods. Raise Dead is a 5th-tier spell: it needs a divine caster level of 20 (cleric 10 and priest 10, say), so a priest who wants it keeps up their cleric levels.' },
@@ -99,7 +99,7 @@ export const CLASSES = {
     grants: { 1: ['arcane_strike'], 3: ['enchant_weapon'], 10: ['haste'] }, desc: 'Blade and spell woven together.' },
   beast_tamer: { name: 'Beast Tamer', tier: 'advanced', max: 10, hp: 7, mp: 3, sp: 2, bab: 0.4, growth: { wis: 0.35, dex: 0.3, cha: 0.25 }, armor: 'medium', weapons: 'martial', caster: 'nature', casterMult: 0.5,
     req: [{ cls: 'ranger', lvl: 4 }, { cls: 'druid', lvl: 2 }, { deed: 'kills_beast', n: 20, text: 'Defeat 20 beasts' }],
-    grants: { 1: ['beast_command'], 4: ['summon_wolf'], 5: ['howl'] }, desc: 'Like Aura Bella Fiora, master of beasts.' },
+    grants: { 1: ['beast_command'], 2: ['whip_crack'], 4: ['summon_wolf'], 5: ['howl'] }, desc: 'Like Aura Bella Fiora, master of beasts.' },
 
   // ---------------- Rare jobs ----------------
   sword_saint: { name: 'Sword Saint', tier: 'rare', max: 5, hp: 12, sp: 5, bab: 0.8, growth: { dex: 0.5, str: 0.5 }, armor: 'medium', weapons: 'martial',

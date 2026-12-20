@@ -988,11 +988,13 @@ export class BattleView {
     if (this.actCtx) Object.assign(this.actCtx, { kind: 'shot', from, to: tm ? this.chest(tm) : to });
     await this.loose(m, from, to, tm);
   }
-  // one missile from a held weapon: an arrow from a bow, a ball from a gun (with its flash, smoke and report)
+  // one missile from a held weapon: an arrow from a bow, a ball from a gun (with its flash, smoke and report), a thrown blade
   loose(m, from, to, tm) {
     const w = m.userData.weapon;
     if (w === 'gun' || w === 'pistol') { this.sfx('gunshot', { pistol: w === 'pistol' }, m); this.shake(w === 'gun' ? 0.12 : 0.06); return this.vfx.bullet(from, to, { pistol: w === 'pistol' }); }
     // a Bard's instrument too unwieldy to swing (a lyre, a harp, a war drum: data/gear.js) sends its note instead
+    // a Ninja's shuriken or kunai (data/items.js thrown) leaves the hand
+    if (w === 'shuriken' || w === 'kunai') { this.sfx('swing', {}, m); return this.vfx.thrown(from, to, { kind: w }); }
     if (w === 'lyre' || w === 'harp' || w === 'wardrum') { this.sfx('cast', {}, m); this.vfx.ring(from.clone().setY(from.y - 0.6), 0.2, 1.1, 0xe0c8ff, 0.4, { a: 0.5 }); return this.vfx.orb(from, to, 0xd8c0ff, { size: 0.45, arc: 0.2 }); }
     this.sfx('bow', {}, m); this.sfx('arrow', {}, tm || m);
     return this.vfx.arrow(from, to);

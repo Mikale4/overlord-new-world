@@ -143,7 +143,8 @@ Done, and deployed:
   orbit, pulse, spray, glint, star). Each particle puts a normal-blend core in the smoke batch under its
   additive light so it reads on bright daylight ground. auras.js `Batch` is now exported. Settings → Weapon
   graphics (`weaponFxOptions`, merged into DEFAULT_SETTINGS and the ui.js select loop); Models Own/Plain
-  rebuilds models via applySettings. Story characters (presetModel) and created NPCs (modelForNPC) show none.
+  rebuilds models via applySettings. Story characters (presetModel) and world NPCs and teamed-up NPCs
+  (modelForNPC, a random look) show none; companions, the people you made and battle units (modelForChar) do.
 - **Auras rework** (the owner's ask: "a level 30 aura looks exactly… the same as a level 100 aura"; karma, class and
   mastery auras): js/render/auras.js rewritten, keeping `auraOptions` and the `Auras` API (update/select/rows/
   points) that game.js, ui.js and tests/frieren.test.mjs use. Two `Batch` ShaderMaterial point clouds (additive

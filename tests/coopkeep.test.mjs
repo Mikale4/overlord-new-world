@@ -203,6 +203,8 @@ test('a different character on this device: you choose which to play', () => {
   const phone = memberGame(hostGame(), 'overlord_nw_phone6_');
   phone.S.created = pc.S.created + 5; phone.S.player.name = 'New One'; phone.S.coin = 1;
   assert.ok(phone.save('auto', true));
+  // (the PC played it after this phone last saved the world)
+  localStorage.setItem('overlord_nw_phone6_coop_' + W().id + '_meta', JSON.stringify({ real: h.S.coopKept[ME].real - 60000 }));
   let was = asked;
   answer = true;
   assert.equal(join(phone, welcome(h)).entered?.coin, 4321, 'OK: the kept one');
@@ -279,7 +281,7 @@ test('a shared world\'s checkpoints carry the kept characters to whoever hosts n
 // owner's phone kept loading a level 1 "Mihe" made there in a friend's world, never the level 75 Aisha the world
 // kept from the PC.
 const { installCoopUI } = await import('../js/ui/coopui.js');
-function resumeOn(device, snapshot) {
+function resumeOn(device, snapshot, want = null) {
   class FakeUI {}
   installCoopUI(FakeUI);
   const ui = Object.create(FakeUI.prototype), out = { played: null, session: null, toasts: [], back: null };
@@ -293,7 +295,7 @@ function resumeOn(device, snapshot) {
   const sent = [];
   device.cloud = { account: { name: 'Mihee' }, backend: { kind: 'relay', req: async (_m, _p, cmd) => { sent.push(cmd.op); return cmd.op === 'claim' ? { lease: 'L1', rev: 4, snapshot: JSON.parse(JSON.stringify(snapshot)) } : { rev: 5 }; } } };
   out.sent = sent;
-  return ui.resumeSharedWorld(W().id).then(() => out);
+  return ui.resumeSharedWorld(W().id, false, Date.now() + 65000, want).then(() => out);
 }
 function sharedDevice(prefix, name, coin, made) {
   const g = makeGame(prefix, name);
@@ -315,6 +317,8 @@ test('resuming a shared world from its checkpoint offers the character the world
   assert.ok(data.chars?.[ME]);
   // the phone has its own save of the same world, with another character made there
   const phone = sharedDevice('overlord_nw_phone9_', 'Mihe', 3, pc.S.created + 99);
+  const older = (prefix) => localStorage.setItem(prefix + 'coop_' + W().id + '_meta', JSON.stringify({ real: data.chars[ME].real - 60000 }));
+  older('overlord_nw_phone9_');
   let was = asked;
   answer = true;
   let r = await resumeOn(phone, data);
@@ -327,7 +331,9 @@ test('resuming a shared world from its checkpoint offers the character the world
   assert.ok(r.toasts.some((t) => /Aisha is back/.test(t)));
   // Cancel: this device's own
   answer = false;
-  r = await resumeOn(sharedDevice('overlord_nw_phone9b_', 'Mihe', 3, pc.S.created + 99), data);
+  const phone2 = sharedDevice('overlord_nw_phone9b_', 'Mihe', 3, pc.S.created + 99);
+  older('overlord_nw_phone9b_');
+  r = await resumeOn(phone2, data);
   assert.equal(r.played?.player.name, 'Mihe');
   answer = true;
 });
@@ -352,4 +358,141 @@ test('resuming: the same character, newer in the world, is played without asking
   const bare = checkpoint(hostGame().S);
   r = await resumeOn(sharedDevice('overlord_nw_phone10c_', 'Mihe', 5), bare);
   assert.equal(r.played.coin, 5);
+});
+
+// A world keeps every character of yours (up to four), not only the last one played: the owner's phone played Mihe
+// in a friend's world after the PC played Aisha there, and the world kept only Mihe, so no other device could get
+// Aisha back.
+test('two characters of yours in one world: the world keeps both, whichever device played last', () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc11_');
+  pc.S.player.name = 'Aisha'; pc.S.coin = 7500;
+  assert.ok(pc.save('auto'));
+  const phone = memberGame(h, 'overlord_nw_phone11_');
+  phone.S.created = pc.S.created + 7; phone.S.player.name = 'Mihe';
+  const realNow = Date.now;
+  try { Date.now = () => realNow() + 60000; assert.ok(phone.save('auto')); } finally { Date.now = realNow; }
+  const all = K.keptAll(h.S.coopKept[ME]);
+  assert.deepEqual(all.map((c) => c.name), ['Mihe', 'Aisha'], 'both, the last played first');
+  assert.equal(K.openKept(h.S.coopKept[ME], W()).player.name, 'Mihe');
+  // (the PC saving Aisha again: she is the last played, Mihe still kept)
+  try { Date.now = () => realNow() + 120000; pc.S.coin = 7600; assert.ok(pc.save('auto')); } finally { Date.now = realNow; }
+  assert.deepEqual(K.keptAll(h.S.coopKept[ME]).map((c) => c.name), ['Aisha', 'Mihe']);
+  // the checkpoint carries both, and a next host has both
+  const data = checkpoint(h.S);
+  const next = makeGame('overlord_nw_pc11b_'); next.S.coop = W();
+  restoreCheckpoint(next.S, JSON.parse(JSON.stringify(data)));
+  assert.deepEqual(K.keptAll(next.S.coopKept[ME]).map((c) => [c.name, c.real]), K.keptAll(h.S.coopKept[ME]).map((c) => [c.name, c.real]));
+  // (a host whose save has only one of them, given the other: both, nothing dropped)
+  const old = hostGame(); old.S.coopKept = { [ME]: K.keptAll(h.S.coopKept[ME])[1] };
+  K.mergeKept(old.S, data.chars);
+  assert.equal(K.keptAll(old.S.coopKept[ME]).length, 2);
+});
+
+test('at most four characters a player in one world; the oldest goes first', () => {
+  const h = hostGame();
+  const base = { real: 1000, lvl: 1, day: 1, data: K.packKept('{}') };
+  for (let i = 0; i < 6; i++) K.putKept(h.S, ME, { ...base, who: 'c' + i, name: 'N' + i, real: 1000 + i });
+  const all = K.keptAll(h.S.coopKept[ME]);
+  assert.deepEqual(all.map((c) => c.name), ['N5', 'N4', 'N3', 'N2']);
+  assert.equal(all.length, 1 + K.ALTS_MAX);
+  // (nothing newer: nothing changes, the same object stays)
+  const r = h.S.coopKept[ME];
+  assert.equal(K.putKept(h.S, ME, { ...base, who: 'c2', name: 'N2', real: 999 }), false);
+  assert.equal(h.S.coopKept[ME], r);
+  // a record that came in with junk alts: cleaned
+  const clean = K.cleanRecord({ ...base, who: 'a', name: 'A', alts: [null, { who: 'a', real: 5, data: 'x' }, { ...base, who: 'b', name: 'B' }, 'x'] });
+  assert.deepEqual(clean.alts.map((c) => c.who), ['b']);
+});
+
+test('a checkpoint leaves out other characters before anyone\'s last-played one', () => {
+  const h = hostGame();
+  const big = 'A'.repeat(K.KEEP_MAX - 10), r = (who, name, real, data = big) => ({ who, name, real, lvl: 1, day: 1, data });
+  K.putKept(h.S, HOST, r('h1', 'Wawa', 100)); // (the oldest of all, and still in)
+  for (const [who, name, real] of [['m1', 'Aisha', 5000], ['m2', 'Big1', 4000], ['m3', 'Big2', 3000], ['m4', 'Big3', 2000]]) K.putKept(h.S, ME, r(who, name, real));
+  const out = K.keptOf(h.S);
+  assert.equal(out[HOST].name, 'Wawa');
+  assert.equal(out[ME].name, 'Aisha');
+  assert.deepEqual(out[ME].alts.map((c) => c.name), ['Big1', 'Big2'], 'the one that does not fit is left out');
+  assert.ok(JSON.stringify(out).length < K.CHARS_MAX + 10000);
+  // (a small one still fits)
+  K.putKept(h.S, ME, r('m5', 'Mihe', 4500, 'B'.repeat(50)));
+  assert.deepEqual(K.keptOf(h.S)[ME].alts.map((c) => c.name), ['Mihe', 'Big1', 'Big2']);
+});
+
+test('resuming: another character older than this device\'s last save is not asked about; Play as picks it, the world keeps both', async () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc12_');
+  pc.S.player.name = 'Aisha'; pc.S.coin = 7500;
+  assert.ok(pc.save('auto'));
+  const data = checkpoint(h.S);
+  const aisha = data.chars[ME].who;
+  // the phone played Mihe after that
+  const phone = sharedDevice('overlord_nw_phone12_', 'Mihe', 3, pc.S.created + 99);
+  localStorage.setItem('overlord_nw_phone12_coop_' + W().id + '_meta', JSON.stringify({ real: data.chars[ME].real + 60000 }));
+  let was = asked;
+  let r = await resumeOn(phone, data);
+  assert.equal(asked, was, 'not asked: the phone has seen the world since Aisha was played');
+  assert.equal(r.played.player.name, 'Mihe');
+  // the Online card shows her, from what this device saw of the world
+  assert.deepEqual(K.othersKept(r.played, ME).map((c) => c.name), ['Aisha']);
+  // Play as Aisha: no question, Aisha comes in, Mihe stays in the world
+  was = asked;
+  r = await resumeOn(phone, data, aisha);
+  assert.equal(asked, was);
+  assert.equal(r.played.player.name, 'Aisha');
+  assert.equal(r.played.coin, 7500);
+  assert.equal(r.played.flags['carne.raided'], 1);
+  const names = K.keptAll(r.played.coopKept[ME]).map((c) => c.name).sort();
+  assert.deepEqual(names, ['Aisha', 'Mihe'], 'the world keeps the phone\'s Mihe too');
+  const mihe = K.keptAll(r.played.coopKept[ME]).find((c) => c.name === 'Mihe');
+  assert.equal(K.openKept(mihe, W()).coin, 3, 'Mihe as the phone had her');
+  assert.ok(mihe.real <= data.chars[ME].real + 60000, 'kept as of the phone\'s last save, not as new');
+  assert.equal(K.keptOf(r.played)[ME].alts?.length, 1, 'and the next checkpoint carries both');
+  // a Play as for a character the world no longer keeps: this device's own, and you are told
+  r = await resumeOn(sharedDevice('overlord_nw_phone12b_', 'Mihe', 4, pc.S.created + 99), data, 'c-gone');
+  assert.equal(r.played.player.name, 'Mihe');
+  assert.ok(r.toasts.some((t) => /no longer kept/.test(t)));
+});
+
+test('joining a host with Play as: that character; the one this device had goes to the world', () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc13_');
+  pc.S.player.name = 'Aisha'; pc.S.coin = 7500;
+  assert.ok(pc.save('auto'));
+  const aisha = h.S.coopKept[ME].who;
+  const phone = memberGame(h, 'overlord_nw_phone13_');
+  phone.S.created = pc.S.created + 3; phone.S.player.name = 'Mihe'; phone.S.coin = 9;
+  const realNow = Date.now;
+  try { Date.now = () => realNow() + 60000; assert.ok(phone.save('auto', true)); } finally { Date.now = realNow; }
+  h.S.coopKept[ME] = K.keptAll(h.S.coopKept[ME]).find((c) => c.name === 'Aisha'); // (as if the host never got Mihe)
+  const C = phone.coop, out = { entered: null };
+  C.role = 'guest'; C.ready = false; C.meKey = ME;
+  C.ui = { want: aisha, create: () => {} };
+  C.enter = (S) => { out.entered = S; };
+  const was = asked;
+  C.welcomed(welcome(h));
+  assert.equal(asked, was);
+  assert.equal(out.entered?.player.name, 'Aisha');
+  assert.equal(C.ui.want, null, 'used once');
+  assert.deepEqual(K.keptAll(h.S.coopKept[ME]).map((c) => c.name).sort(), ['Aisha', 'Mihe'], 'the host keeps Mihe');
+});
+
+test('a device with no save of the world and several characters kept: you pick', async () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc14_');
+  pc.S.player.name = 'Aisha'; pc.S.coin = 7500;
+  assert.ok(pc.save('auto'));
+  const phone = memberGame(h, 'overlord_nw_phone14_');
+  phone.S.created = pc.S.created + 3; phone.S.player.name = 'Mihe';
+  const realNow = Date.now;
+  try { Date.now = () => realNow() + 60000; assert.ok(phone.save('auto')); } finally { Date.now = realNow; }
+  const kept = h.S.coopKept[ME];
+  let was = asked;
+  answer = true;
+  assert.equal(K.chooseKept(null, kept, W(), 0, (t) => window.confirm(t)).S.player.name, 'Mihe', 'OK: the last played');
+  assert.equal(asked, was + 1);
+  answer = false;
+  assert.equal(K.chooseKept(null, kept, W(), 0, (t) => window.confirm(t)).S.player.name, 'Aisha', 'Cancel: the other');
+  answer = true;
+  // one kept: no question
+  was = asked;
+  assert.equal(K.chooseKept(null, K.keptAll(kept)[1], W(), 0, (t) => window.confirm(t)).S.player.name, 'Aisha');
+  assert.equal(asked, was);
 });

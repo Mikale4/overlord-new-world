@@ -46,7 +46,7 @@ import { canRecall, recall } from './pursuit.js';
 import { CoopGuild } from './coopguild.js';
 import { CoopTrade } from './cooptrade.js';
 import { CoopWanted } from './coopwanted.js';
-import { CoopKeep, openKept, whoOf, chooseKept } from './coopkeep.js';
+import { CoopKeep, openKept, whoOf, chooseKept, pickKept, keptAll } from './coopkeep.js';
 import { noteWorld } from './worldindex.js';
 
 export const MAX_MEMBERS = 10;
@@ -397,7 +397,8 @@ export class Coop {
     }
     this.hostName = m.hostName; this.code = W.code || this.code;
     this.pending = m;
-    const kept = this.mineOf(local, m);
+    const pick = this.mineOf(local, m), kept = pick?.S || null;
+    const was = kept && keptAll(m.kept).find((c) => c.who === whoOf(kept));
     let mine = kept || local;
     // You chose a character to bring (Online, Join a world), but you already have one in this world: which to play.
     // Bringing the new one replaces the old one in this world only; the save it came from stays as it is.
@@ -416,7 +417,9 @@ export class Coop {
     }
     if (mine) {
       this.enter(mine, m);
-      if (kept) g.ui.toast?.(`${m.kept.name} is back: the world kept your character from your last time here (Day ${m.kept.day}).`, 8000);
+      // (the character this device had, when you chose another: the world keeps it too)
+      if (kept && mine === kept && pick.left) this.conn?.send({ t: 'keep', r: pick.left });
+      if (kept && mine === kept) g.ui.toast?.(`${kept.player?.name || 'Your character'} is back: the world kept your character from your last time here${was ? ` (Day ${was.day})` : ''}.`, 8000);
     } else this.ui?.create?.(W, (cfg, visitor) => {
       if (this.guest && this.pending === m) g.coopNewCharacter(cfg, m, visitor);
     });
@@ -424,9 +427,13 @@ export class Coop {
   // The character the world kept for you (m.kept, game/coopkeep.js) when it is the one to play: this device has none
   // here, or an older save of the same character. This device's own is another character: you choose. null: play
   // this device's (or make one).
-  mineOf(local, m) {
+  // Returns { S, left } (game/coopkeep.js chooseKept) or null. With a character picked on the Online card (want: its
+  // mark), that one.
+  mineOf(local, m, want = this.ui?.want) {
     const real = store.json(this.g.savePrefix() + 'coop_' + m.world.id + '_meta')?.real || 0;
-    return chooseKept(local, m.kept, m.world, real, (text) => window.confirm(text));
+    if (this.ui?.want) this.ui.want = null;
+    const picked = want && pickKept(local, m.kept, m.world, want, real);
+    return picked || chooseKept(local, m.kept, m.world, real, (text) => window.confirm(text));
   }
   // A shared world you are in goes on your account's list, so Play finds it on your other devices (game/worldindex.js).
   noteWorld() { noteWorld(this.g, this.world).catch((e) => console.warn('World list:', e)); }

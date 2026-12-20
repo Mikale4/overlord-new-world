@@ -1,6 +1,6 @@
 import * as LS from './localsave.js';
 import { claimWorld, restoreCheckpoint } from './worldsession.js';
-import { openKept } from './coopkeep.js';
+import { chooseKept } from './coopkeep.js';
 // Your account's shared worlds, so Play works on a device that has never had them (docs/ONLINE.md "Play on another
 // device").
 //
@@ -107,7 +107,8 @@ export async function resumeElsewhere(g, e) {
   if (!session) throw new Error('Sign in to the save service to resume this shared world.');
   if (session.active) return { active: session.code };
   try {
-    const K = openKept(base.coopKept?.[key], base.coop);
+    // (several characters of yours kept: you pick, game/coopkeep.js chooseKept)
+    const K = chooseKept(null, base.coopKept?.[key], base.coop, 0, (text) => window.confirm(text))?.S;
     if (!K) { await session.release(); return { none: session.snapshot }; }
     K.coop = { ...(K.coop || {}), ...base.coop };
     restoreCheckpoint(K, session.snapshot);

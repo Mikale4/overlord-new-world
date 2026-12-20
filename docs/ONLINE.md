@@ -93,9 +93,14 @@ was dropped for this.)
   Repeat visits use the per-world save on that device. There is no automatic write-back to the solo source.
 - **Your character on another device.** As built (`js/game/coopkeep.js`): the world keeps each member's latest
   character. A member's game sends its own part of the save (not the shared world) to the host after its co-op
-  saves (`{t:'keep'}`), the host keeps it in its save (`S.coopKept`, newest wins, members only) and hands it back in
-  its welcome (`kept`). A device with no copy plays the kept one; an older copy of the same character (`S.created`)
-  gives way to it; a different character asks which to play. A member who picked a save to bring (Join a world)
+  saves (`{t:'keep'}`), the host keeps it in its save (`S.coopKept`, members only) and hands it back in its welcome
+  (`kept`). A member's record keeps up to four characters, one per `who` (`S.created`), each its newest: the last
+  played on top, the others in `alts` (`ALTS_MAX` 3, the oldest dropped). Checkpoints carry everyone's top record
+  before any alts (`keptOf`, `CHARS_MAX`). A device with no copy plays the kept one (asked which, with several); an
+  older copy of the same character gives way to it; another character played since this device last saved the
+  world (`coop_<id>_meta.real`) asks which to play. The Online card's **Play as** (`want`) picks any kept one. The
+  character a device had when another is picked is kept too (`left`, sent as `{t:'keep'}` or put in the restored
+  save). A member who picked a save to bring (Join a world)
   but already has a character in that world is asked too: OK brings the picked one in its place (in this world
   only; the save it came from is untouched), Cancel plays the one already there (`Coop.welcomed`, `ui.visitor`).
 - **Play on another device.** As built (`js/game/worldindex.js`): each signed-in account keeps a list of its shared

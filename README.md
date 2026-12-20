@@ -2452,11 +2452,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     in and when you leave. The host's save keeps it, and a shared world's checkpoints carry it to whoever hosts
     next. Join from a device with no copy of the world (a phone after playing on a PC) and the host hands your
     character back, instead of asking you to make one. If this device's own copy is the same character but older,
-    the newer one is played. If it is a different character (one made before this was built), you are asked which
-    to play; the other is replaced in that world. **Play** with nobody hosting chooses the same way, from the world's last checkpoint,
-    when this device has its own save of the world. Before, it always played this device's own character, so a
-    level 1 character made on a phone stood in for the level 75 one played on the PC. Only characters saved after this update are kept, so play once (or
-    save) on the device that has your character first.
+    the newer one is played. **Play** with nobody hosting chooses the same way, from the world's last checkpoint,
+    when this device has its own save of the world.
+    **Several characters in one world.** A world keeps up to four characters per player, not only the last one
+    played: play Aisha on the PC and Mihe on the phone in the same world, and the world keeps both. When another
+    character of yours was played there since this device last saved the world, you are asked which to play. The
+    world's card on the Online screen lists your other characters it keeps ("Also yours in this world") with a
+    **Play as** button for each, to switch any time; the one this device had stays kept in the world. A device that
+    has never had the world asks which one, when it keeps more than one. Past four, the one played longest ago goes.
+    Before, a world kept one character per player, so the device that played last pushed the other character out.
+    Only characters saved after this update are kept, so play once (or save) on the device that has your character
+    first.
   - **Play on a device that has never had the world** (`js/game/worldindex.js`; shared worlds, signed in). Your
     account keeps a list of the shared worlds you are in, in the save program's world store: a world goes on it when
     you come into it or host it, and when Online opens on a device that has it saved. On any device you sign in on,

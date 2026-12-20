@@ -1,5 +1,6 @@
 import { claimWorld, restoreCheckpoint } from '../game/worldsession.js';
 import { syncIndex, cached, entry, forgetWorld, resumeElsewhere } from '../game/worldindex.js';
+import { putKept, othersKept, whoOf } from '../game/coopkeep.js';
 // The co-op screens (game/coop.js): Online on the title (your co-op worlds, a new one, joining one by its code or
 // from the list of open worlds), the bar that shows you are online, the chat, and the host's "let them in?".
 import { el, esc } from './dom.js';
@@ -62,8 +63,11 @@ export function installCoopUI(UI) {
       ${worlds.length ? `<div class="col">${worlds.map(w => {
         const S = C.savedWorld(w.id);
         const code = S?.coop.code || w.meta.coop.code;
+        // (your other characters this world keeps, as this device last saw it: game/coopkeep.js)
+        const others = S?.coop.persistent ? othersKept(S, me?.key) : [];
         return `<div class="pcard coopw"><b>${esc(w.name)}</b> <small>${esc(w.meta.name)} · Lv ${w.meta.lvl} · ${S ? (S.coop.persistent ? 'Shared world' : 'Local Day ' + (Math.floor(S.t / 86400) + 1)) : 'Invitation needed'}</small>
-        <div class="row">${S || code ? `<button class="btn primary" data-play="${esc(w.id)}">${S ? 'Play' : 'Request to join'}</button>` : 'Ask a member for the code.'}</div></div>`;
+        ${others.length ? `<small class="muted">Also yours in this world: ${others.map((c) => `${esc(c.name)} · Lv ${c.lvl}`).join(', ')}</small>` : ''}
+        <div class="row">${S || code ? `<button class="btn primary" data-play="${esc(w.id)}">${S ? 'Play' : 'Request to join'}</button>` : 'Ask a member for the code.'}${others.map((c) => `<button class="btn" data-as="${esc(w.id)}" data-who="${esc(c.who)}">Play as ${esc(c.name)}</button>`).join('')}</div></div>`;
       }).join('')}</div>` : ''}
       <div data-elsewhere class="col"></div>
       <p class="muted" data-none ${worlds.length ? 'hidden' : ''}>None yet.</p>
@@ -137,6 +141,11 @@ export function installCoopUI(UI) {
       if (code) this.coopJoin(code, null, d.play, !!S);
       else this.coopOpenSaved(d.play);
     });
+    // (Play as: one of your other characters this world keeps; the one this device has stays kept in the world)
+    this.bind(m, '[data-as]', d => {
+      if (!name()) return;
+      if (C.savedWorld(d.as)?.coop.persistent) this.resumeSharedWorld(d.as, false, Date.now() + 65000, d.who);
+    });
     this.bind(m, '[data-new]', () => {
       if (!name()) return;
       const wn = m.querySelector('#coopnew').value.trim() || `${C.me().name}'s world`;
@@ -151,7 +160,8 @@ export function installCoopUI(UI) {
   };
 
   // Open one of your co-op worlds and host it.
-  P.resumeSharedWorld = async function resumeSharedWorld(id, retry = false, deadline = Date.now() + 65000) {
+  // want: the mark of one of your characters the world keeps, to play it (Online, Play as).
+  P.resumeSharedWorld = async function resumeSharedWorld(id, retry = false, deadline = Date.now() + 65000, want = null) {
     const g = this.g, C = g.coop, S = C.savedWorld(id);
     if (!S) {
       // (never had here: from your account's list of shared worlds)
@@ -166,19 +176,28 @@ export function installCoopUI(UI) {
       if (this.modal !== m) return;
       const session = await claimWorld(g, S);
       if (this.modal !== m) { await session?.release?.(); return; }
-      if (session?.active) return this.coopJoin(session.code, null, id, false, deadline);
+      if (session?.active) return this.coopJoin(session.code, null, id, false, deadline, want);
       // The character the world kept for you, from the device you last played it on (game/coopkeep.js chooseKept),
-      // as joining a host offers it: a newer save of this one, or another character of yours (you choose).
-      const kept = session?.snapshot?.chars?.[C.me()?.key];
+      // as joining a host offers it: a newer save of this one, or another character of yours (you choose); or the
+      // one picked (want). The world goes on keeping the one this device had (left).
+      const kept = session?.snapshot?.chars?.[C.me()?.key], key = C.me()?.key;
       let play = S;
       try {
-        const K = kept ? C.mineOf(S, { kept, world: S.coop }) : null;
-        if (K) { K.coop = { ...(K.coop || {}), ...S.coop }; restoreCheckpoint(K, session.snapshot); play = K; }
+        const pick = kept ? C.mineOf(S, { kept, world: S.coop }, want) : null;
+        if (pick) {
+          const K = pick.S;
+          K.coop = { ...(K.coop || {}), ...S.coop };
+          restoreCheckpoint(K, session.snapshot);
+          for (const [k, r] of Object.entries(S.coopKept || {})) putKept(K, k, r);
+          if (pick.left) putKept(K, key, pick.left);
+          play = K;
+        }
       } catch (e) { await session?.release(); throw e; }
       if (this.modal !== m) { await session?.release?.(); return; }
+      if (want && whoOf(play) !== want) this.toast('That character is no longer kept in this world.', 6000);
       this.close(true); Dir.stopBrowse(); this.setScreen(null);
       if (g.loadState(play) === false) { await session?.release(); return; }
-      if (play !== S) this.toast(`${kept.name} is back: the world kept your character from your last time here (Day ${kept.day}).`, 8000);
+      if (play !== S) this.toast(`${play.player.name} is back: the world kept your character from your last time here.`, 8000);
       this.coopHost(true, session);
     } catch (e) {
       if (this.modal === m) this.openCoop(e.message);
@@ -253,7 +272,7 @@ export function installCoopUI(UI) {
   };
 
   // Join by code: wait to be let in, then your character in it (or a new one).
-  P.coopJoin = function coopJoin(code, visitor, expectedId, play = false, deadline = 0) {
+  P.coopJoin = function coopJoin(code, visitor, expectedId, play = false, deadline = 0, want = null) {
     const g = this.g, C = g.coop;
     const m = this.open('small', `<h2>Joining ${esc(code)}…</h2><p data-st class="muted">${play ? 'Checking for an active session… If nobody is hosting, your saved world will open.' : 'Connecting…'}</p><div class="row"><button class="btn" data-cancel>Cancel</button></div>`);
     const st = (t) => { const p = m.querySelector('[data-st]'); if (p) p.textContent = t; };
@@ -266,7 +285,7 @@ export function installCoopUI(UI) {
     this.bind(m, '[data-cancel]', () => { cancel(); this.close(true); this.openCoop(); });
     Dir.stopBrowse();
     C.join(code, {
-      expectedId, cancelled: () => cancelled || this.modal !== m,
+      expectedId, want, cancelled: () => cancelled || this.modal !== m,
       // (the character you chose to bring: if you already have one in this world, you are asked which to play)
       visitor: visitor ? { name: String(visitor.player?.name || 'your character').slice(0, 30), lvl: Object.values(visitor.player?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || 1 } : null,
       waiting: (t) => st(t),

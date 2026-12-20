@@ -124,6 +124,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Co-op: a world keeps all your characters** (`js/game/coopkeep.js` putKept/keptAll/keptOf/chooseKept/pickKept/othersKept,
+  `coop.js` mineOf/welcomed, `ui/coopui.js` openCoop "Play as"/resumeSharedWorld, `worldindex.js` resumeElsewhere).
+  Up to 4 characters per member per world (top + `alts`). The owner played Aisha (PC) and Mihe (phone) in wawaa's
+  world; the old single slot let the phone push Aisha out. `chooseKept` returns `{S, left}` now. Tests:
+  tests/coopkeep.test.mjs (19).
 - **Resume a shared world with the character it kept** (owner's report: phone, signed in as mihe, had a level 1
   "Mihe" in wawaa's world and never the level 75 Aisha played there on the PC). ui/coopui.js resumeSharedWorld (the
   device has its own save, nobody hosts) loaded the device's save and only merged the checkpoint's `chars` into

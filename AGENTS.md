@@ -124,6 +124,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Several on-hit effects per weapon; skills and counters roll them** (owner: "a main weapon pistol with poison and
+  bleed on-hit effects means its able to apply both... while using a skill. Counterattacks... should also work with
+  all on-hit effects"). affixes.js `onHitsOf(x)` (x.onHits, else [x.onHit]) and setOnHit; a forged piece keeps
+  every on-hit affix (`onHits`, `onHit` = the first); forge.js no longer refuses or replaces a second on-hit kind
+  (only elements are one of a kind; mergeAffixes too). combat.js `weaponRiders(u, t)`: Flame Blade, added damage and
+  each on-hit status; used by weapon-art hits, the off-hand blow (its own weapon's), and now counterBlow when the
+  counter lands. Free strikes and Overwatch shots still carry none. Codex/card text: poison and bleed say
+  "+ 0.4 × your level a turn" (applyStatus adds lvl×0.4). Tests: tests/onhit.test.mjs (5).
 - **Online: live portraits of your characters** (owner: "instead of a boring letter... a portrait of the character
   and they're animated and move their head around"). render/faces.js (one shared renderer, per-row 2D canvases,
   head look-around/nod/tilt over the idle), coopkeep.js `face` on kept records (faceOf/cleanFace/keptFace), worldindex

@@ -10,7 +10,7 @@ import { unitFromMonster } from '../rpg/combat.js';
 export function zaryusuUnit(side = 'ally') {
   const u = unitFromMonster('zaryusu', side, { uid: 'duel_zaryusu' });
   u.s.extra = ['cold', 6];
-  u.s.onHit = ['slow', 0.25, 2];
+  u.s.onHit = ['slow', 0.25, 2]; u.s.onHits = null;
   if (side === 'ally') u.controlled = false;
   return u;
 }

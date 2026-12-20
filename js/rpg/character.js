@@ -515,7 +515,7 @@ export function derived(c, ctx = {}) {
       atkFlat: (oStat + bab * 0.5 + P('atkFlat')) * (master ? 1 : 0.5),
       crit: crit - (W.crit || 0) + (OW.crit || 0), critMult: (OW.critMult || 1.5) + (race.critDmg || 0),
       range: (OW.range || 1) + (OW.ranged ? P('range') : 0), ranged: !!OW.ranged, gun: !!OW.gun, pierce: OW.pierce || 0,
-      extra: offW.extra || null, onHit: offW.onHit || null, prof: oProf, master,
+      extra: offW.extra || null, onHit: offW.onHit || null, onHits: AF.onHitsOf(offW), prof: oProf, master,
       saviorK: offW.savior ? saviorMul(c) : 1, // World Savior in the off hand: what it has grown to (hitDamage)
     };
   }
@@ -523,7 +523,7 @@ export function derived(c, ctx = {}) {
     L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8) + slipMove, slipMove, speed,
     weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, gun: !!W.gun, pierce: W.pierce || 0,
     atkFlat, atkPct, matk, natk, heal, patk, pres, worship, wor, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
-    dmgTypePct, bane, traits, traitN, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null,
+    dmgTypePct, bane, traits, traitN, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null, onHits: AF.onHitsOf(w),
     ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
     saviorK: ITEMS[c.equip?.main]?.savior ? saviorMul(c) : 1, // World Savior in the main hand: what it has grown to (hitDamage)
     nullify: P('nullify'), spellImmune: P('spellImmune'), standoff: P('standoff'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
@@ -1126,7 +1126,7 @@ export function gearGain(c) {
   for (const k of GEAR_NUM) { const v = r((d[k] || 0) - (d0[k] || 0)); if (v) g.num[k] = v; }
   for (const [k, b] of Object.entries(d.resist || {})) { const a = d0.resist?.[k] ?? 1; if (b !== a) g.resist[k] = a > 0 && b > 0 ? { mul: b / a } : { set: b }; }
   g.immune = (d.immune || []).filter((x) => !(d0.immune || []).includes(x));
-  if (c.equip.main && !d.weapon?.weapon?.unarmed) g.weapon = { dtype: d.dtype, range: d.range, minRange: d.minRange, ranged: d.ranged, gun: d.gun, extra: d.extra, onHit: d.onHit };
+  if (c.equip.main && !d.weapon?.weapon?.unarmed) g.weapon = { dtype: d.dtype, range: d.range, minRange: d.minRange, ranged: d.ranged, gun: d.gun, extra: d.extra, onHit: d.onHit, onHits: d.onHits };
   g.shield = d.shield; g.worldItem = d.worldItem; g.offhand = d.offhand || null;
   return g;
 }
@@ -1345,7 +1345,8 @@ export function itemStats(it, grow = 1) {
   for (const [k, v] of Object.entries(it.resist || {})) row(k === 'mental' ? 'Mind magic' : `${k[0].toUpperCase() + k.slice(1)} damage`, k === 'mental' && v === 0 ? 'immune (charm, fear, sleep)' : resistText(v), 1 - v, true);
   if (it.disguise) row('Disguise', `${Math.round(it.disguise * 100)}%`, it.disguise);
   if (it.extra) row('Added damage', `+${it.extra[1]} ${it.extra[0]} per hit`, it.extra[1]);
-  if (it.onHit) row('On hit', `${Math.round(it.onHit[1] * 100)}% chance: ${STATUS_SHOWN[it.onHit[0]] || it.onHit[0]} (${it.onHit[2]} turn${it.onHit[2] > 1 ? 's' : ''})`, it.onHit[1], true);
+  // (poison, bleeding and burning tick for the weapon's number plus 0.4 for each of the wielder's levels: combat.js applyStatus)
+  for (const h of AF.onHitsOf(it)) row('On hit', `${Math.round(h[1] * 100)}% chance: ${STATUS_SHOWN[h[0]] || h[0]} (${h[3] && ['poison', 'bleed', 'burn'].includes(h[0]) ? `${h[3]} + 0.4 × your level a turn, ` : ''}${h[2]} turn${h[2] > 1 ? 's' : ''})`, h[1], true);
   const M = it.mods || {};
   if (M.regen) row('Regeneration', `${Math.round(M.regen * 1000) / 10}% HP per turn`, M.regen);
   if (M.mpRegen) row('MP regeneration', `${Math.round(M.mpRegen * 1000) / 10}% MP per turn`, M.mpRegen);

@@ -45,10 +45,22 @@ const attr = (a) => (t, g) => { t.attr[a] = (t.attr[a] || 0) + half(g); };
 const ward = (k) => (t, g) => { t.resist[k] = r2((t.resist[k] ?? 1) * (1 - 0.08 * g)); };
 // one added element to a weapon: the same element adds up; another is refused before it gets here (rpg/forge.js)
 const element = (dtype) => (t, g) => { if (!t.extra) t.extra = [dtype, 2 * g + 1]; else if (t.extra[0] === dtype) t.extra = [dtype, t.extra[1] + 2 * g + 1]; };
+// Every status a weapon (or a fighter's sheet: rpg/character.js derived) leaves with a blow, each [status, chance,
+// turns, value]: its onHits when it has several, else its one onHit. A weapon can carry several kinds (Venomous and
+// Serrated: poison and bleed), each rolled with every blow (rpg/combat.js weaponRiders).
+export const onHitsOf = (x) => (x?.onHits?.length ? x.onHits : x?.onHit ? [x.onHit] : []);
+// (one kind of on-hit status changed on a piece, or added to it: its onHit stays the first, for what reads only one)
+function setOnHit(t, st, f) {
+  const list = onHitsOf(t).map((h) => [...h]), i = list.findIndex((h) => h[0] === st);
+  const now = f(i >= 0 ? list[i] : null);
+  if (!now) return;
+  if (i >= 0) list[i] = now; else list.push(now);
+  t.onHit = list[0];
+  if (list.length > 1) t.onHits = list; else delete t.onHits;
+}
 const onHit = (st, ch, turns, val) => (t, g) => {
   const o = [st, r2(ch(g)), turns, val ? val(g) : undefined].filter((x) => x !== undefined);
-  if (!t.onHit) t.onHit = o;
-  else if (t.onHit[0] === st) t.onHit = [st, r2(Math.min(0.6, t.onHit[1] + o[1])), Math.max(t.onHit[2], turns), ...(val ? [(t.onHit[3] || 0) + val(g)] : [])];
+  setOnHit(t, st, (h) => (h ? [st, r2(Math.min(0.6, h[1] + o[1])), Math.max(h[2], turns), ...(val ? [(h[3] || 0) + val(g)] : [])] : o));
 };
 const byGroup = (w, other) => (t, g, grp) => (grp === 'weapon' ? w(t, g) : other(t, g, grp));
 
@@ -68,8 +80,8 @@ export const AFFIXES = {
   hallowed: { name: 'Hallowed', of: 'of Light', on: ['weapon'], x: 'element', el: 'holy', apply: element('holy'), text: (g) => `+${2 * g + 1} holy damage a blow` },
   accursed: { name: 'Grave', of: 'of the Grave', on: ['weapon'], x: 'element', el: 'negative', apply: element('negative'), text: (g) => `+${2 * g + 1} negative damage a blow` },
   // ---- a blow that leaves something behind (one to a blade)
-  venomous: { name: 'Venomous', of: 'of Venom', on: ['weapon'], x: 'onhit', st: 'poison', apply: onHit('poison', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g) => `${10 + 5 * g}% to poison (${1 + g} a turn, 3 turns)` },
-  serrated: { name: 'Serrated', of: 'of Bleeding', on: ['weapon'], x: 'onhit', st: 'bleed', apply: onHit('bleed', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g) => `${10 + 5 * g}% to make bleed (${1 + g} a turn, 3 turns)` },
+  venomous: { name: 'Venomous', of: 'of Venom', on: ['weapon'], x: 'onhit', st: 'poison', apply: onHit('poison', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g) => `${10 + 5 * g}% to poison (${1 + g} + 0.4 × your level a turn, 3 turns)` },
+  serrated: { name: 'Serrated', of: 'of Bleeding', on: ['weapon'], x: 'onhit', st: 'bleed', apply: onHit('bleed', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g) => `${10 + 5 * g}% to make bleed (${1 + g} + 0.4 × your level a turn, 3 turns)` },
   stunning: { name: 'Stunning', of: 'of Concussion', on: ['weapon'], x: 'onhit', st: 'stun', apply: onHit('stun', (g) => 0.02 + 0.02 * g, 1), text: (g) => `${2 + 2 * g}% to stun for a turn` },
   vampiric: { name: 'Vampiric', of: 'of the Leech', on: ['weapon'], apply: (t, g) => mod(t, 'drain', 0.03 * g), text: (g) => `drains ${3 * g}% of weapon damage as HP` },
   // ---- magic
@@ -114,10 +126,10 @@ export const RESONANCES = [
   { id: 'duellist', name: 'Duellist\'s', needs: ['keen', 'true'], apply: (t, m) => (t.weapon ? (addW(t, 'crit', m), addW(t, 'acc', 2 * m)) : (add(t, 'crit', m), add(t, 'acc', 2 * m))), text: (m) => `+${m}% critical chance, +${2 * m} accuracy` },
   { id: 'executioner', name: 'Executioner\'s', needs: ['keen', 'brutal'], apply: (t, m) => { addW(t, 'critMult', 0.05 * m, 1.5); addW(t, 'crit', m); }, text: (m) => `+×${(0.05 * m).toFixed(2)} critical damage, +${m}% critical chance` },
   { id: 'volcanic', name: 'Volcanic', needs: ['flaming', 'cruel'], apply: (t, m) => { if (t.extra) t.extra = [t.extra[0], t.extra[1] + 2 * m]; }, text: (m) => `+${2 * m} more added damage` },
-  { id: 'glacial', name: 'Glacial', needs: ['frost', 'stunning'], apply: (t, m) => { if (t.extra) t.extra = [t.extra[0], t.extra[1] + m]; if (t.onHit) t.onHit = [t.onHit[0], r2(t.onHit[1] + 0.02 * m), ...t.onHit.slice(2)]; }, text: (m) => `+${m} more added damage, +${2 * m}% to stun` },
+  { id: 'glacial', name: 'Glacial', needs: ['frost', 'stunning'], apply: (t, m) => { if (t.extra) t.extra = [t.extra[0], t.extra[1] + m]; setOnHit(t, 'stun', (h) => h && ['stun', r2(h[1] + 0.02 * m), ...h.slice(2)]); }, text: (m) => `+${m} more added damage, +${2 * m}% to stun` },
   { id: 'tempest', name: 'Tempest', needs: ['shocking', 'true'], apply: (t, m) => { if (t.extra) t.extra = [t.extra[0], t.extra[1] + m]; addW(t, 'acc', 2 * m); }, text: (m) => `+${m} more added damage, +${2 * m} accuracy` },
   { id: 'sunforged', name: 'Sunforged', needs: ['hallowed', 'blessed'], apply: (t, m) => { add(t, 'heal', m); t.mods.bane = { ...(t.mods.bane || {}), undead: r2((t.mods.bane?.undead || 0) + 0.04 * m) }; }, text: (m) => `+${m} healing power, +${4 * m}% damage to the undead` },
-  { id: 'blighted', name: 'Blighted', needs: ['accursed', 'venomous'], apply: (t, m) => { if (t.extra) t.extra = [t.extra[0], t.extra[1] + m]; if (t.onHit?.[0] === 'poison') t.onHit = ['poison', t.onHit[1], t.onHit[2], (t.onHit[3] || 0) + m]; }, text: (m) => `+${m} more added damage, poison +${m} a turn` },
+  { id: 'blighted', name: 'Blighted', needs: ['accursed', 'venomous'], apply: (t, m) => { if (t.extra) t.extra = [t.extra[0], t.extra[1] + m]; setOnHit(t, 'poison', (h) => h && ['poison', h[1], h[2], (h[3] || 0) + m]); }, text: (m) => `+${m} more added damage, poison +${m} a turn` },
   { id: 'bloodletter', name: 'Bloodletter\'s', needs: ['serrated', 'vampiric'], apply: (t, m) => mod(t, 'drain', 0.02 * m), text: (m) => `drains a further ${2 * m}%` },
   { id: 'archmage', name: 'Archmage\'s', needs: ['arcane', 'sage'], apply: (t, m) => { add(t, 'matk', m); mod(t, 'mpPct', 0.02 * m); }, text: (m) => `+${m} spell power, +${2 * m}% max MP` },
   { id: 'wallbreaker', name: 'Wallbreaker', needs: ['sundering', 'cruel'], apply: (t, m) => mod(t, 'ignoreDef', 0.02 * m), text: (m) => `ignores a further ${2 * m}% of Defence` },
@@ -167,6 +179,7 @@ export function forgedItem(p, aff, id) {
   const t = { ...p, id, plain: p.id, affixes: { ...aff }, forged: true, attr: { ...(p.attr || {}) }, resist: { ...(p.resist || {}) }, mods: { ...(p.mods || {}) } };
   if (p.weapon) t.weapon = { ...p.weapon };
   if (p.dmg) t.dmg = [...p.dmg];
+  if (p.onHits) t.onHits = p.onHits.map((h) => [...h]);
   const keys = Object.keys(aff).filter((k) => AFFIXES[k] && aff[k] > 0).sort((a, b) => aff[b] - aff[a] || a.localeCompare(b));
   for (const k of keys) if (AFFIXES[k].on.includes(grp)) AFFIXES[k].apply(t, gradeOf(aff[k]), grp);
   const res = resonancesOf(aff);

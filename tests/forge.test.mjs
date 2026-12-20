@@ -1,6 +1,6 @@
 // Combining gear (data/affixes.js, rpg/forge.js, game/game.js forge*): affixes live in the item id, so a combined
-// piece is an ordinary item the items table makes on demand; essence poured in adds up by grade; one element and one
-// on-hit effect at a time; resonances ring when two affixes meet; distil, purge, weld and fold do what they say,
+// piece is an ordinary item the items table makes on demand; essence poured in adds up by grade; one element at a
+// time (on-hit effects: tests/onhit.test.mjs); resonances ring when two affixes meet; distil, purge, weld and fold do what they say,
 // cost what they say, and never touch a locked piece.
 import test from 'node:test';
 import assert from 'node:assert/strict';

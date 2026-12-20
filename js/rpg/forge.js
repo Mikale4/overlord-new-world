@@ -16,7 +16,7 @@
 // keeps what was poured in from being lost if it fails, and lich dust sometimes makes it flawless (twice the points).
 // What you poured in is used up even when a try fails, unless ectoplasm held it.
 import { ITEMS, WEAPONS, tierOf, forgeableBase } from '../data/items.js';
-import { AFFIXES, MAX_POINTS, FORGE_SLOTS, gradeOf, groupOf, affixFits, forgeParts, forgeId, essenceId, resonancesOf, ELEMENT_OF, ONHIT_OF } from '../data/affixes.js';
+import { AFFIXES, MAX_POINTS, FORGE_SLOTS, gradeOf, groupOf, affixFits, forgeParts, forgeId, essenceId, resonancesOf, ELEMENT_OF, ONHIT_OF, onHitsOf } from '../data/affixes.js';
 import { METALS, SMITH_TIER, TEMPER_METAL, WORK_SKILL, smithCanWork, selfCanWork } from './smithing.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -70,7 +70,7 @@ export function ownEssences(p) {
     if (ELEMENT_OF[W.dtype]) s.add(ELEMENT_OF[W.dtype]);
   }
   if (p.extra && ELEMENT_OF[p.extra[0]]) s.add(ELEMENT_OF[p.extra[0]]);
-  if (p.onHit) { const k = ONHIT_OF[p.onHit[0]] || { burn: 'flaming', slow: 'frost' }[p.onHit[0]]; if (k) s.add(k); }
+  for (const h of onHitsOf(p)) { const k = ONHIT_OF[h[0]] || { burn: 'flaming', slow: 'frost' }[h[0]]; if (k) s.add(k); }
   if (p.matk > 0) s.add('arcane');
   if (p.mp > 0) s.add('sage');
   if (p.heal > 0) s.add('blessed');
@@ -157,9 +157,9 @@ export function infusePlan(hostId, feederId, k, opts = {}) {
   const offer = essencesOf(feederId).find((e) => e.k === k);
   if (!offer) return { why: `${ITEMS[feederId]?.name || 'That'} holds no ${A.name.toLowerCase()} essence.` };
   if (A.x === 'element' && plain.extra && plain.extra[0] !== A.el) return { why: `${plain.name} already carries ${plain.extra[0]} damage, and a blade takes one element.` };
-  if (A.x === 'onhit' && plain.onHit && plain.onHit[0] !== A.st) return { why: `${plain.name} already leaves ${plain.onHit[0]} behind, and a blade takes one such thing.` };
   const aff = { ...P.aff }, replaced = [];
-  if (A.x) for (const o of Object.keys(aff)) if (o !== k && AFFIXES[o].x === A.x) { replaced.push(o); delete aff[o]; }
+  // (a blade takes one element; it can leave several things behind: poison, bleeding, a stun, each its own chance)
+  if (A.x === 'element') for (const o of Object.keys(aff)) if (o !== k && AFFIXES[o].x === A.x) { replaced.push(o); delete aff[o]; }
   const before = aff[k] || 0, slots = slotsOf(hostId);
   if (!before && Object.keys(aff).length >= slots) {
     if (!opts.drop || !aff[opts.drop]) return { full: true, slots, choices: Object.keys(aff) };
@@ -246,9 +246,9 @@ export function mergeAffixes(list, plainId) {
   for (const a of list) for (const [k, v] of Object.entries(a)) sum[k] = Math.min(MAX_POINTS, (sum[k] || 0) + v);
   const lost = [];
   for (const k of Object.keys(sum)) if (!affixFits(k, grp, p.type)) { lost.push(k); delete sum[k]; }
-  for (const x of ['element', 'onhit']) {
+  for (const x of ['element']) {
     const ks = Object.keys(sum).filter((k) => AFFIXES[k].x === x).sort((a, b) => sum[b] - sum[a]);
-    const own = x === 'element' ? p.extra && ELEMENT_OF[p.extra[0]] : p.onHit && ONHIT_OF[p.onHit[0]];
+    const own = p.extra && ELEMENT_OF[p.extra[0]];
     for (const k of ks) if ((own && k !== own) || (!own && k !== ks[0])) { lost.push(k); delete sum[k]; }
   }
   const keep = Object.keys(sum).sort((a, b) => sum[b] - sum[a] || a.localeCompare(b));

@@ -13,6 +13,7 @@ import { Racial, wildBeastFor } from './racial.js';
 import { talentOf, practiceBonus, fallenHost } from '../data/unique.js';
 import { BREAKS } from '../data/spiritualist.js';
 import { SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
+import { onHitsOf } from '../data/affixes.js';
 
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -54,7 +55,7 @@ export function unitFromChar(c, side, o = {}) {
   const u = {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, offhand: d.offhand },
+    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, onHits: d.onHits, offhand: d.offhand },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying || 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
@@ -1117,11 +1118,8 @@ export class Battle {
       anyHit = true;
       const ls = (ab.lifesteal || 0) + (physical ? u.s.drain || 0 : 0);
       if (ls && dealt > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) this.drink(u, Math.round(dealt * ls)); // a vampire keeps what overflows (Blood Pool)
-      // flame blade
-      if (physical && this.has(u, 'flameblade') && t.alive) this.damage(t, Math.round(4 + u.lvl * 0.6), 'fire', u, {});
-      // an enchanted weapon (data/gear.js): added damage of its kind, and a chance at its status, with every blow
-      if (physical && u.s.extra && t.alive) this.damage(t, u.s.extra[1], u.s.extra[0], u, {});
-      if (physical && u.s.onHit && t.alive) { const [sid, ch, turns, val] = u.s.onHit; this.applyStatus(u, t, sid, ch, turns, val, WEAPON_BLOW); }
+      // Flame Blade, and the weapon's own added damage and on-hit statuses, with every blow of a weapon art too
+      if (physical) this.weaponRiders(u, t);
       // execute
       if (ab.execute && t.alive && !t.boss && t.hp / t.maxHp < ab.execute) { this.emit({ type: 'text', text: `${u.name} finishes ${t.name}!` }); this.damage(t, t.hp + 999, 'true', u, { execute: true }); }
     }
@@ -1145,7 +1143,16 @@ export class Battle {
   // u's stats with the off-hand weapon in place of the main hand's
   offStats(u) {
     const s = u.s, o = s.offhand;
-    return { ...s, dmg: o.dmg, dtype: o.dtype, acc: o.acc, atkFlat: o.atkFlat, crit: o.crit, critMult: o.critMult, range: o.range, ranged: o.ranged, gun: o.gun, pierce: o.pierce, extra: o.extra, onHit: o.onHit, offhand: null };
+    return { ...s, dmg: o.dmg, dtype: o.dtype, acc: o.acc, atkFlat: o.atkFlat, crit: o.crit, critMult: o.critMult, range: o.range, ranged: o.ranged, gun: o.gun, pierce: o.pierce, extra: o.extra, onHit: o.onHit, onHits: o.onHits, offhand: null };
+  }
+  // What a weapon blow that landed carries besides its damage (u's sheet as it stands: the main hand's, or the off
+  // hand's in offhandBlow): Flame Blade's fire, an enchanted weapon's added damage of its kind (data/gear.js extra),
+  // and a chance at each status the weapon leaves (data/affixes.js onHitsOf: a Venomous, Serrated pistol rolls poison
+  // and bleeding both). Plain attacks, weapon arts, the off-hand blow and counter-attacks all carry them.
+  weaponRiders(u, t) {
+    if (this.has(u, 'flameblade') && t.alive) this.damage(t, Math.round(4 + u.lvl * 0.6), 'fire', u, {});
+    if (u.s.extra && t.alive) this.damage(t, u.s.extra[1], u.s.extra[0], u, {});
+    for (const [sid, ch, turns, val] of onHitsOf(u.s)) if (t.alive) this.applyStatus(u, t, sid, ch, turns, val, WEAPON_BLOW);
   }
   offhandBlow(u, t) {
     const o = u.s.offhand, s0 = u.s;
@@ -1155,9 +1162,7 @@ export class Battle {
       const dealt = this.strike(u, t, ABILITIES.attack, 'attack', { physical: true, offhand: true });
       if (dealt == null) return;
       if (u.s.drain && dealt > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) this.drink(u, Math.round(dealt * u.s.drain));
-      if (this.has(u, 'flameblade') && t.alive) this.damage(t, Math.round(4 + u.lvl * 0.6), 'fire', u, {});
-      if (u.s.extra && t.alive) this.damage(t, u.s.extra[1], u.s.extra[0], u, {});
-      if (u.s.onHit && t.alive) { const [sid, ch, turns, val] = u.s.onHit; this.applyStatus(u, t, sid, ch, turns, val, WEAPON_BLOW); }
+      this.weaponRiders(u, t);
     } finally { u.s = s0; }
   }
   // Counter-attack: t, attacked by u (a weapon blow, a shot, a skill or a spell that harms; landed or dodged), may answer
@@ -1174,6 +1179,8 @@ export class Battle {
       text: shot ? (dodged ? `${t.name} slips it and fires back!` : `${t.name} fires back!`) : dodged ? `${t.name} slips the blow and counters!` : `${t.name} counters!` });
     const back = this.strike(t, u, ABILITIES.attack, 'attack', { physical: true });
     if (back > 0 && t.s.drain && t.alive && !u.tags.includes('undead') && !u.tags.includes('construct')) this.drink(t, Math.round(back * t.s.drain));
+    // a counter is a blow of the weapon like any other: its added damage and on-hit statuses go with it
+    if (back != null && t.alive && u.alive) this.weaponRiders(t, u);
   }
   // whether t's plain Attack reaches u from where t stands (its weapon's reach, a bow's least range, a clear line for a
   // shot, smoke, a hidden caster): what a counter-attack needs

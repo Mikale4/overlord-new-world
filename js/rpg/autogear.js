@@ -16,7 +16,7 @@
 //              within a budget, best gain or best value first, and consumables topped up to the counts you set.
 import * as CH from './character.js';
 import { ITEMS, RECIPES, isEquip } from '../data/items.js';
-import { groupOf } from '../data/affixes.js';
+import { groupOf, onHitsOf } from '../data/affixes.js';
 import { charAI, TRAITS } from './traits.js';
 import { foldPlan, forgeable } from './forge.js';
 
@@ -62,7 +62,7 @@ export function statVector(c, d) {
   const h = CH.hitDamage(d, true), avg = (h[0] + h[1]) / 2 + (d.extra ? d.extra[1] : 0); // World Savior as it has grown
   const hitP = clamp((d.acc - 20) / 100, 0.25, 0.97), critF = 1 + clamp(d.crit, 0, 100) / 100 * Math.max(0, d.critMult - 1);
   let atk = avg * hitP * critF * (1 + 0.5 * ((d.pierce || 0) + (d.ignoreDef || 0)));
-  if (d.onHit) atk += d.onHit[1] * 10;
+  for (const h of onHitsOf(d)) atk += h[1] * 10;
   const o = CH.offHit(d, true);
   if (o) atk += ((o.dmg[0] + o.dmg[1]) / 2) * clamp((o.acc - 20) / 100, 0.25, 0.97);
   // each kind of damage taken: 1 is normal, 0.5 half, 0 none, below 0 healed by it

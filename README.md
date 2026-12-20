@@ -1346,9 +1346,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     weapon's own, such as Viper's Fang's poison).
 - **On-hit effects.** A weapon can carry several: a pistol worked with Venomous and Serrated rolls its poison chance
   and its bleeding chance, each on its own, with every blow of it that lands. The blows that carry them: a plain
-  Attack, each hit of a weapon technique (Snipe, Quick Draw's two shots, Piercing Round on everyone in its line), and a
-  counter-attack. Spells don't, and neither do free strikes and Overwatch shots, which are plain damage. In the off
-  hand, the follow-up blow rolls the off-hand weapon's own effects, not the main hand's. Poison, bleeding and burning
+  Attack, each hit of a weapon technique (Snipe, Quick Draw's two shots, Piercing Round on everyone in its line), a
+  counter-attack, a Zone of Control free strike and an Overwatch shot (these three also carry the weapon's added
+  damage and Flame Blade). Spells don't. In the off hand, the follow-up blow rolls the off-hand weapon's own effects,
+  not the main hand's. Poison, bleeding and burning
   tick for the weapon's number plus 0.4 for each of the wielder's levels (Venomous V's "6 a turn" is about 36 a turn
   at level 75), before the target's resistances. At the anvil, pouring a second kind of on-hit essence into a weapon
   keeps the first, and welding two weapons keeps the on-hit affixes of both while there is room. Only the elements

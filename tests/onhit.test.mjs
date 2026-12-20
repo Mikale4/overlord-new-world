@@ -1,6 +1,6 @@
 // On-hit effects: a weapon carries several (Venomous and Serrated on one pistol), the anvil keeps them all, and every
-// blow of the weapon rolls each of them: a plain Attack, each hit of a weapon technique, and a counter-attack. The
-// off-hand follow-up rolls the off-hand weapon's own.
+// blow of the weapon rolls each of them: a plain Attack, each hit of a weapon technique, a counter-attack, a free
+// strike and an Overwatch shot. The off-hand follow-up rolls the off-hand weapon's own.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';
@@ -99,6 +99,22 @@ test('a counter-attack rolls them too (when it lands)', () => {
     assert.ok(has(g, 'poison') && has(g, 'bleed'), `seed ${seed}: the goblin is poisoned and bleeding (${g.statuses.map((s) => s.id)})`);
   }
   assert.ok(landed > 30, `landed ${landed}, missed ${missed}`);
+});
+
+test('free strikes and Overwatch shots roll them too (when they land)', () => {
+  for (const kind of ['zoc', 'overwatch']) {
+    let landed = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const { b, u, g } = fight(BOTH, null, seed);
+      b.events.length = 0;
+      b.freeStrike(u, g, kind);
+      assert.ok(b.events.some((e) => e.react === kind && e.uid === u.uid), `${kind}: the gunner fires`);
+      if (b.events.some((e) => e.type === 'miss' && e.src === u.uid)) { assert.ok(!has(g, 'poison') && !has(g, 'bleed'), 'a miss leaves nothing'); continue; }
+      landed++;
+      assert.ok(has(g, 'poison') && has(g, 'bleed'), `${kind}, seed ${seed}: poisoned and bleeding (${g.statuses.map((s) => s.id)})`);
+    }
+    assert.ok(landed > 20, `${kind}: landed ${landed}`);
+  }
 });
 
 test('the off-hand follow-up rolls the off-hand pistol\'s own', () => {

@@ -130,7 +130,7 @@ Done, and deployed:
   every on-hit affix (`onHits`, `onHit` = the first); forge.js no longer refuses or replaces a second on-hit kind
   (only elements are one of a kind; mergeAffixes too). combat.js `weaponRiders(u, t)`: Flame Blade, added damage and
   each on-hit status; used by weapon-art hits, the off-hand blow (its own weapon's), and now counterBlow when the
-  counter lands. Free strikes and Overwatch shots still carry none. Codex/card text: poison and bleed say
+  counter lands, and freeStrike (Zone of Control, Overwatch) when it lands. Codex/card text: poison and bleed say
   "+ 0.4 × your level a turn" (applyStatus adds lvl×0.4). Tests: tests/onhit.test.mjs (5).
 - **Online: live portraits of your characters** (owner: "instead of a boring letter... a portrait of the character
   and they're animated and move their head around"). render/faces.js (one shared renderer, per-row 2D canvases,

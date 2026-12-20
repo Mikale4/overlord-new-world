@@ -721,13 +721,15 @@ export class Battle {
   // Whether h's own blows would mend t instead of hurting it (a wraith's negative touch on a lich): then h holds back
   // from the blows it does not choose, free strikes, overwatch shots and counters.
   feeds(h, t) { const r = t.resist?.[h.s.dtype]; return r != null && r < 0; }
-  // A reaction attack outside the attacker's turn.
+  // A reaction attack outside the attacker's turn (Zone of Control's free strike, an Overwatch shot). One that lands
+  // carries the weapon's riders like any blow of it: added damage, Flame Blade, each on-hit status.
   freeStrike(h, u, kind) {
     if (kind === 'zoc') h.reacted = (h.reacted || 0) + 1;
     h.fx = Math.sign(u.x - h.x); h.fz = Math.sign(u.z - h.z);
     this.emit({ type: 'act', uid: h.uid, ability: 'attack', tx: u.x, tz: u.z, tuid: u.uid, anim: kind === 'overwatch' ? 'shoot' : 'attack', react: kind,
       text: kind === 'overwatch' ? `${h.name} fires at the movement! (Overwatch)` : `${h.name} strikes as ${u.name} breaks away! (Free strike)` });
-    this.strike(h, u, ABILITIES.attack, 'attack', { scale: kind === 'zoc' && !this.has(h, 'guard') ? 0.75 : 1 });
+    const landed = this.strike(h, u, ABILITIES.attack, 'attack', { scale: kind === 'zoc' && !this.has(h, 'guard') ? 0.75 : 1 });
+    if (landed != null && h.alive && u.alive) this.weaponRiders(h, u);
   }
   // Knock t back n cells away from src. Walls and bodies stop it hard; ledges drop it.
   push(src, t, n) {

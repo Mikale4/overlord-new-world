@@ -79,9 +79,10 @@ export const AFFIXES = {
   shocking: { name: 'Storm-touched', of: 'of Storms', on: ['weapon'], x: 'element', el: 'lightning', apply: element('lightning'), text: (g) => `+${2 * g + 1} lightning damage a blow` },
   hallowed: { name: 'Hallowed', of: 'of Light', on: ['weapon'], x: 'element', el: 'holy', apply: element('holy'), text: (g) => `+${2 * g + 1} holy damage a blow` },
   accursed: { name: 'Grave', of: 'of the Grave', on: ['weapon'], x: 'element', el: 'negative', apply: element('negative'), text: (g) => `+${2 * g + 1} negative damage a blow` },
-  // ---- a blow that leaves something behind (one to a blade)
+  // ---- a blow that leaves something behind (a blade can carry several, each rolled on its own)
   venomous: { name: 'Venomous', of: 'of Venom', on: ['weapon'], x: 'onhit', st: 'poison', apply: onHit('poison', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g) => `${10 + 5 * g}% to poison (${1 + g} + 0.4 × your level a turn, 3 turns)` },
   serrated: { name: 'Serrated', of: 'of Bleeding', on: ['weapon'], x: 'onhit', st: 'bleed', apply: onHit('bleed', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g) => `${10 + 5 * g}% to make bleed (${1 + g} + 0.4 × your level a turn, 3 turns)` },
+  searing: { name: 'Searing', of: 'of Cinders', on: ['weapon'], x: 'onhit', st: 'burn', apply: onHit('burn', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g) => `${10 + 5 * g}% to set burning (${1 + g} + 0.4 × your level a turn, 3 turns)` },
   stunning: { name: 'Stunning', of: 'of Concussion', on: ['weapon'], x: 'onhit', st: 'stun', apply: onHit('stun', (g) => 0.02 + 0.02 * g, 1), text: (g) => `${2 + 2 * g}% to stun for a turn` },
   vampiric: { name: 'Vampiric', of: 'of the Leech', on: ['weapon'], apply: (t, g) => mod(t, 'drain', 0.03 * g), text: (g) => `drains ${3 * g}% of weapon damage as HP` },
   // ---- magic

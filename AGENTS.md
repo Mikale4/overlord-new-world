@@ -124,6 +124,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Searing: an on-hit burning affix** (owner asked for burning on ranged weapons, "like Venomous"). affixes.js
+  `searing` (x 'onhit', st 'burn'; 10+5g%, 1+g a turn, 3 turns, exactly Venomous's numbers); ONHIT_OF.burn is now
+  searing, so the Flamberge's own burn gives a Searing essence (its fire still gives Flaming); MATERIAL_ESSENCE
+  alchemist_fire adds searing 1. README affix count corrected to 37. Tests: tests/onhit.test.mjs (7).
 - **Several on-hit effects per weapon; skills and counters roll them** (owner: "a main weapon pistol with poison and
   bleed on-hit effects means its able to apply both... while using a skill. Counterattacks... should also work with
   all on-hit effects"). affixes.js `onHitsOf(x)` (x.onHits, else [x.onHit]) and setOnHit; a forged piece keeps

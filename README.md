@@ -1345,15 +1345,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Flame Blade's fire, and a roll for each status it leaves on a hit (Venomous, Serrated, Stunning, or a named
     weapon's own, such as Viper's Fang's poison).
 - **On-hit effects.** A weapon can carry several: a pistol worked with Venomous and Serrated rolls its poison chance
-  and its bleeding chance, each on its own, with every blow of it that lands. The blows that carry them: a plain
-  Attack, each hit of a weapon technique (Snipe, Quick Draw's two shots, Piercing Round on everyone in its line), a
-  counter-attack, a Zone of Control free strike and an Overwatch shot (these three also carry the weapon's added
-  damage and Flame Blade). Spells don't. In the off hand, the follow-up blow rolls the off-hand weapon's own effects,
-  not the main hand's. Poison, bleeding and burning
-  tick for the weapon's number plus 0.4 for each of the wielder's levels (Venomous V's "6 a turn" is about 36 a turn
-  at level 75), before the target's resistances. At the anvil, pouring a second kind of on-hit essence into a weapon
-  keeps the first, and welding two weapons keeps the on-hit affixes of both while there is room. Only the elements
-  (Flaming, Frost, Shocking, Hallowed, Accursed) are one at a time. Tests: `tests/onhit.test.mjs`.
+  and its bleeding chance, each on its own, with every blow of it that lands. Searing does the same for burning (10%
+  to 35% by grade, 3 turns, fire damage; anything that regenerates doesn't while it burns). Searing's essence comes
+  from the Flamberge, from Alchemist's Fire (1 point a flask), or from a piece already worked with it. The blows that
+  carry these effects: a plain Attack, each hit of a weapon technique (Snipe, Quick Draw's two shots, Piercing Round
+  on everyone in its line), a counter-attack, a Zone of Control free strike and an Overwatch shot (these three also
+  carry the weapon's added damage and Flame Blade). Spells don't. In the off hand, the follow-up blow rolls the
+  off-hand weapon's own effects, not the main hand's. Poison, bleeding and burning tick for the weapon's number plus
+  0.4 for each of the wielder's levels (Venomous V's or Searing V's "6 a turn" is about 36 a turn at level 75),
+  before the target's resistances. At the anvil, pouring a second kind of on-hit essence into a weapon keeps the
+  first, and welding two weapons keeps the on-hit affixes of both while there is room. Only the elements (Flaming,
+  Frost, Shocking, Hallowed, Accursed) are one at a time. Tests: `tests/onhit.test.mjs`.
 - **How the auto battle plays these combinations** (your companions on Auto, and every enemy):
   - **Counters, on both sides.** On Guard and Mind's Eye are weighed by the counters they will draw: the foes in
     reach, and nearly all of those taunted to you. A sword master surrounded by foes he taunted closes his eyes. Taunt
@@ -1677,10 +1679,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     trinket has an essence of its own, read off what it does (a dagger is Keen, a greataxe Brutal, a mace Stunning,
     armour Guarding, a ring that raises Strength Mighty, a robe that raises spell power Arcane), and so do many
     materials (an Ember Core is Flaming, a Rime Shard Frost, Storm Glass Shocking or Grounded, Troll Hide Mending, a
-    Dragon Scale Guarding or Emberward, Holy Water Hallowed, Lich Dust Accursed or Vampiric, History of the Kingdom Clever, The Six Great Gods Wise). Better and rarer gear gives more points. The same affix poured in
-    again adds up: grade I at 1 point, II at 2, III at 4, IV at 8, V at 16. There are 34 affixes: edge (Keen, Cruel,
-    True, Brutal, Sundering), elements (Flaming, Frost, Shocking, Hallowed, Accursed: one at a time), effects on a
-    hit (Venomous, Serrated, Stunning: a weapon can carry all three, each rolled on its own), Vampiric, magic (Arcane, Blessed, Sage, Flowing, Commanding),
+    Dragon Scale Guarding or Emberward, Holy Water Hallowed, Lich Dust Accursed or Vampiric, Alchemist's Fire
+    Flaming or Searing, History of the Kingdom Clever, The Six Great Gods Wise). Better and rarer gear gives more
+    points. The same affix poured in again adds up: grade I at 1 point, II at 2, III at 4, IV at 8, V at 16. There are
+    37 affixes: edge (Keen, Cruel, True, Brutal, Sundering), elements (Flaming, Frost, Shocking, Hallowed, Accursed:
+    one at a time), effects on a hit (Venomous for poison, Serrated for bleeding, Searing for burning, Stunning: a
+    weapon can carry all four, each rolled on its own), Vampiric, magic (Arcane, Blessed, Sage, Flowing, Commanding),
     body (Guarding, Warded, Nimble, Vital, Mending, Countering, Striding), four wards against an element, and six
     attributes. A piece has room for 2 affixes (common), 3 (fine, rare) or 4 (legendary, divine); a full piece asks
     which one to burn away. The story's own gear, cursed pieces and World Items take none.

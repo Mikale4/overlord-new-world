@@ -70,6 +70,24 @@ function fight(main, off, seed = 5) {
 const go = (b, a, id, t) => { b.cur = a; a.acted = a.moved = false; b.events.length = 0; b.act(a, id, t.x, t.z, { free: true }); };
 const has = (t, id) => t.statuses.some((s) => s.id === id);
 
+test('Searing burns on a hit, like Venomous poisons; Flamberge and Alchemist\'s Fire hold its essence', () => {
+  const A = AF.AFFIXES.searing;
+  assert.ok(A && A.x === 'onhit' && A.st === 'burn' && A.on.includes('weapon'));
+  assert.equal(AF.ONHIT_OF.burn, 'searing');
+  const it = ITEMS[AF.forgeId('pistol_adamantite', { searing: 16, serrated: 16, venomous: 16 })];
+  assert.deepEqual(kinds(it), ['bleed', 'burn', 'poison']);
+  assert.deepEqual(AF.onHitsOf(it).find((h) => h[0] === 'burn'), ['burn', 0.35, 3, 6], 'grade V: 35%, 3 turns, 6 a turn, as Venomous V');
+  assert.ok(FG.essencesOf('flamberge').some((e) => e.k === 'searing'), 'the Flamberge\'s own burn');
+  assert.ok(FG.essencesOf('flamberge').some((e) => e.k === 'flaming'), 'and its fire');
+  assert.ok(FG.essencesOf('alchemist_fire').some((e) => e.k === 'searing' && e.p === 1), 'a flask of Alchemist\'s Fire');
+  const p = FG.infusePlan('pistol_adamantite', 'alchemist_fire', 'searing');
+  assert.ok(p.to && !p.why, p.why);
+  // and in battle: a skill's hit sets the target burning, and the burn ticks as fire
+  const { b, u, g } = fight(AF.forgeId('pistol_steel', { searing: 8 }));
+  go(b, u, 'snipe', g);
+  assert.ok(has(g, 'burn'), `burning (${g.statuses.map((s) => s.id)})`);
+});
+
 test('a skill fired from the weapon rolls each of its on-hit effects', () => {
   for (const id of ['snipe', 'crippling_shot', 'quick_draw']) {
     const { b, u, g } = fight(BOTH);

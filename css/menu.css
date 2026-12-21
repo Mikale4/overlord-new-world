@@ -405,6 +405,24 @@ button.ncard:hover { border-color: rgba(226,191,110,0.6); transform: translateY(
 .pm-more { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .pm-more small { flex-basis: 100%; }
 
+/* ---------------------------------------------------------------- sections one at a time (Career); quests fold */
+.segbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+.segb { display: inline-flex; align-items: center; gap: 7px; font: inherit; font-family: var(--display); font-size: 13px; letter-spacing: .04em; color: var(--text); cursor: pointer; padding: 7px 14px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(0,0,0,0.25)); border: 1px solid rgba(255,255,255,0.12); transition: border-color .15s, box-shadow .2s; }
+.segb svg { width: 16px; height: 16px; color: var(--gold); }
+.segb:hover { border-color: rgba(226,191,110,0.55); }
+.segb.on { border-color: #ffe3a3; color: var(--gold2); background: radial-gradient(120% 120% at 0 0, rgba(255,210,120,0.2), transparent 60%), rgba(155,114,255,0.2); box-shadow: 0 0 12px rgba(255,205,120,0.3); }
+.seg > h3:first-child { display: none; }
+.seg { animation: cpIn .22s ease; }
+.qfold > b[data-qfold] { cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.qchev { display: inline-block; width: 7px; height: 7px; margin-left: 2px; border-right: 2px solid var(--gold); border-bottom: 2px solid var(--gold); transform: rotate(-45deg); transition: transform .2s; }
+.qfold.open .qchev { transform: rotate(45deg); }
+.qfold { position: relative; }
+.qfold .qab { position: absolute; top: 10px; right: 10px; }
+.qfold > b[data-qfold], .qfold > small { padding-right: 96px; }
+.qfold .qdesc { display: none; }
+.qfold.open .qdesc { display: block; animation: cpIn .2s ease; }
+
 @media (max-width: 720px), (max-height: 480px) {
   .cs-top { grid-template-columns: 1fr; }
   .cs-stats, .cs-crafts { grid-template-columns: 1fr; }

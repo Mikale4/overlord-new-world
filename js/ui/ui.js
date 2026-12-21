@@ -1853,15 +1853,16 @@ export class UI {
     const g = this.g, S = g.S, ctx = g.questCtx();
     const where = new Map(questTargets(g).map((t) => [t.q, t]));
     body.innerHTML = `<h3>Adventurer rank: ${esc(Q.rankName(S.rank))}${S.rank !== 'none' ? ` · ${S.rankPts} merit points` : ''}</h3>
-      ${S.quests.length ? S.quests.map((q) => `<div class="qcard ${Q.questReady(q, ctx) ? 'ready' : ''}"><b>${esc(q.title)}</b><small>${q.giver === 'guild' ? 'Adventurers\' Guild' : esc(q.giverName || S.npcs[q.giver]?.name || '')}${q.deadline ? ` · due ${fmtDate(q.deadline)}` : ''}</small>
-        <p>${esc(q.desc)}</p>${q.kind === 'hunt' ? `<p class="muted"><small>${esc(KT.tierName(KT.tierOf(q)))}${q.tier ? '' : ' rank'} · ${esc(KT.levelText(q))}</small></p>` : ''}<p class="hl">${esc(Q.questProgressText(q, ctx))}${Q.questReady(q, ctx) ? ' — ready to report' : ''}</p>${(() => { const t = where.get(q); return t?.what ? `<p class="qwhere"><span class="qn" style="background:${t.col}">${t.n}</span>${esc(t.what)}${t.x != null ? ` — ${howFar(t)}` : ''}.</p>` : ''; })()}
+      ${S.quests.length ? S.quests.map((q) => `<div class="qcard qfold ${Q.questReady(q, ctx) ? 'ready' : ''} ${this.qOpen?.[q.id] ? 'open' : ''}" data-qid="${esc(q.id)}"><b data-qfold="${esc(q.id)}">${esc(q.title)} <i class="qchev" title="Tap to read the request"></i></b><small>${q.giver === 'guild' ? 'Adventurers\' Guild' : esc(q.giverName || S.npcs[q.giver]?.name || '')}${q.deadline ? ` · due ${fmtDate(q.deadline)}` : ''}</small>
+        <p class="qdesc">${esc(q.desc)}</p>${q.kind === 'hunt' ? `<p class="muted"><small>${esc(KT.tierName(KT.tierOf(q)))}${q.tier ? '' : ' rank'} · ${esc(KT.levelText(q))}</small></p>` : ''}<p class="hl">${esc(Q.questProgressText(q, ctx))}${Q.questReady(q, ctx) ? ' — ready to report' : ''}</p>${(() => { const t = where.get(q); return t?.what ? `<p class="qwhere"><span class="qn" style="background:${t.col}">${t.n}</span>${esc(t.what)}${t.x != null ? ` — ${howFar(t)}` : ''}.</p>` : ''; })()}
         ${q.race && S.teams[q.race.team] ? `<p class="warn">Racing ${esc(RV.nameIn(S.teams[q.race.team]))}: they mean to report by ${fmtDate(q.race.until)}, ${fmtClock(q.race.until)}. Whoever reports first is paid.</p>` : ''}
-        ${q.kind === 'saga' ? '' : `<button class="btn danger" data-ab="${q.id}">Abandon</button>`}</div>`).join('') : '<p class="muted">No active quests. The Adventurers\' Guild in E-Rantel posts requests every morning; people may ask you for help too.</p>'}
+        ${q.kind === 'saga' ? '' : `<button class="btn mini danger qab" data-ab="${q.id}">Abandon</button>`}</div>`).join('') : '<p class="muted">No active quests. The Adventurers\' Guild in E-Rantel posts requests every morning; people may ask you for help too.</p>'}
       ${(() => { // co-op: the wanted players you hunt (game/coopwanted.js)
         const hs = questTargets(g).filter((t) => String(t.q.id).startsWith('hunt_'));
         return hs.map((t) => `<div class="qcard wanted"><b>${esc(t.title)}</b><small>A wanted player's poster, from the Guild's board</small><p>Bring them in (beat them in a town) or kill them (beat them anywhere else), and the town pays you.</p><p class="qwhere"><span class="qn" style="background:${t.col}">${t.n}</span> ${esc(t.what)}${t.x != null ? ` (${esc(howFar(t))})` : ''}</p><button class="btn danger" data-hdrop="${esc(t.q.id.slice(5))}">Give up</button></div>`).join('');
       })()}
       <p class="muted">Completed: ${S.questsDone.length}</p>`;
+    this.bind(body, '[data-qfold]', (d, n) => { const O = (this.qOpen ||= {}); O[d.qfold] = !O[d.qfold]; n.closest('.qcard').classList.toggle('open', O[d.qfold]); });
     this.bind(body, '[data-ab]', (d) => { const q = S.quests.find((x) => x.id === d.ab); if (q) g.failQuest(q, 'Abandoned.'); this.renderTab(); });
     this.bind(body, '[data-hdrop]', (d) => { g.coop?.wanted?.drop(d.hdrop); this.renderTab(); });
   }
@@ -2512,6 +2513,7 @@ export class UI {
       }
     }
     body.innerHTML = `<div class="career">${h}</div>`;
+    this.segmentize($('.career', body), 'career');
 
     // ---- wiring
     const re = () => this.renderTab();

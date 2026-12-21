@@ -172,6 +172,24 @@ export function installMenuHub(UI) {
     return shelf;
   };
 
+  // A long page in sections, one shown at a time: each top-level <h3> in `box` starts a section and becomes a button
+  // along the top. The sections are all drawn (their bindings stay), only hidden; a page asked to focus on something
+  // (menuFocus) opens the section that holds it. The choice is kept in ui.segOpen[key].
+  P.segmentize = function (box, key) {
+    const O = (this.segOpen ||= {}), secs = [];
+    for (const k of [...box.children]) { if (k.tagName === 'H3') secs.push({ h: k, nodes: [] }); else if (secs.length) secs[secs.length - 1].nodes.push(k); }
+    if (secs.length < 2) return;
+    const wraps = secs.map((x, i) => { const w = el('section', 'seg'); x.h.before(w); w.append(x.h, ...x.nodes); w.dataset.seg = i; return w; });
+    const f = this.menuFocus && box.querySelector(`[data-focus="${this.menuFocus}"]`);
+    if (f?.closest('.seg')) O[key] = +f.closest('.seg').dataset.seg;
+    if (!(O[key] >= 0 && O[key] < secs.length)) O[key] = 0;
+    const bar = el('div', 'segbar', secs.map((x, i) => `<button class="segb" data-segb="${i}">${x.h.innerHTML}</button>`).join(''));
+    box.prepend(bar);
+    const show = () => { wraps.forEach((w, i) => { w.hidden = i !== O[key]; }); bar.querySelectorAll('.segb').forEach((b, i) => b.classList.toggle('on', i === O[key])); };
+    this.bind(bar, '[data-segb]', (d) => { O[key] = +d.segb; show(); });
+    show();
+  };
+
   // ---------------------------------------------------------------- back
   // What Escape and the right button do. True when it did something.
   P.goBack = function () {

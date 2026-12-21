@@ -154,6 +154,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Party**: a card for each of you with their face and health; Character, Equipment, Auto-equip and who commands
   them in battle on the card, and the rest (Wait here, Follow me, Go home, Join your guild or lair, Dismiss) under
   More.
+- **Career**: Rank and lands, Trade, Service (and the Tomb, once it knows you) as buttons along the top, one shown
+  at a time; the page remembers which, and a counter that sends you to your shop opens Trade.
+- **Quests**: each quest shows its title, who gave it, when it is due, how far along it is, where to go and any race
+  against another team; tap the title to read the request itself. Abandon is a small button in the corner.
 - One right-click does one thing: with a card open it closes the card, and the page stays.
 
 **Menus keep your place**

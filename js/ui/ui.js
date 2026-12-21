@@ -2854,31 +2854,56 @@ export class UI {
     const temper = (id) => { const m = L.m[id]; if (!m) return ''; if (m.amb <= 0) return 'no will to climb'; if (m.accepted) return m.tries ? `tried you ${m.tries}×, has accepted their place` : 'content with their place'; return m.tries ? `tried you ${m.tries}×, not done yet` : m.amb >= 0.6 ? 'ambitious' : m.amb >= 0.35 ? 'restless' : 'mostly content'; };
     const jobs = (id) => [...(S.made?.[id]?.types || []).filter((j) => j !== 'need'), ...(LR.canNeed(S.made?.[id]) ? ['need'] : [])].map((j) => `<button class="btn mini ${S.made[id].job === j ? 'on' : ''}" data-ljob="${id}:${j}" title="${esc(j === 'need' ? LR.NEED_JOB : LR.JOBS[j] || '')}">${{ fighter: 'With me', guard: 'Guard', hunter: 'Hunt', laborer: 'Dig', need: NEED.NEED_NAME }[j] || j}</button>`).join('');
     const doing = (id) => { const m = S.made?.[id]; return m?.job === 'need' ? `<p class="muted"><small>${NEED.NEED_NAME}: ${g.lairHere(id) ? `now ${esc({ guard: 'standing guard', hunter: 'hunting', laborer: L.dig ? 'digging' : 'gathering' }[m.now] || 'resting')}${m.why ? ` — ${esc(m.why)}` : ''}` : 'chooses their work once they are back at the lair'}</small></p>` : ''; };
-    body.innerHTML = `<h3>${esc(D.name)} <small>your lair since ${fmtDate(L.since)}</small></h3>
-      <p>Governed by you alone: no city taxes it, and no watch defends it. Party size ${g.maxParty() + 1} · beds ${LR.bedsUsed(S)}/${LR.beds(S)} · food in the hoard ${food} (${Math.ceil(mouths / 2)} a day for ${mouths} who eat)${L.hungry ? ' · <span class="warn">going hungry</span>' : ''} · talked about: ${L.notoriety >= LR.RAID.notoriety ? '<span class="warn">widely</span>' : L.notoriety > 5 ? 'a little' : 'hardly'}</p>
-      <p class="muted">Those who command keep members in line: you keep ${LR.COMMAND.lord}, your second ${LR.COMMAND.second}, each lieutenant ${LR.COMMAND.lieutenant}. Kept in line: ${Math.min(cmd.n, cmd.cap)}/${cmd.n}${cmd.unruly ? ` · <span class="warn">${cmd.unruly} unruly, working at half</span>` : ''}.${LR.ofRank(S, 'second').length ? '' : ' With no second, orders to dig can only be given at the lair itself.'}</p>
+    const fed = Math.ceil(mouths / 2), kept = Math.min(cmd.n, cmd.cap), wide = L.notoriety >= LR.RAID.notoriety;
+    const tile = (k, ic, n, v, f, fam, sub = '') => `<button class="ltile fam-${fam}" data-lrt="${k}">${icon(ic)}<span><small>${n}</small><b>${v}</b>${f != null ? `<span class="ltr"><i style="--f:${clamp(f, 0, 1)}"></i></span>` : ''}${sub ? `<em>${sub}</em>` : ''}</span></button>`;
+    const noSecond = LR.ofRank(S, 'second').length ? '' : ' With no second, orders to dig can only be given at the lair itself.';
+    const command = `<p class="stp-d">Those who command keep members in line: you keep ${LR.COMMAND.lord}, your second ${LR.COMMAND.second}, each lieutenant ${LR.COMMAND.lieutenant}.${noSecond}</p>`;
+    const LRT = {
+      rule: ['crown', 'Your lair', `<p>Governed by you alone: no city taxes it, and no watch defends it.</p>${command}`, 'fate'],
+      party: ['users', 'Party size', `<div class="stp-v">${g.maxParty() + 1}</div><p class="stp-d">How many walk with you, you included.</p>`, 'swift'],
+      beds: ['home', 'Beds', `<div class="stp-v">${LR.bedsUsed(S)}<small> of ${LR.beds(S)} taken</small></div>`, 'life'],
+      food: ['leaf', 'Food in the hoard', `<div class="stp-v">${food}</div><p class="stp-d">${fed} a day for ${mouths} who eat.</p>${L.hungry ? '<p class="warn">Going hungry.</p>' : ''}`, 'stam'],
+      order: ['crown', 'Kept in line', `<div class="stp-v">${kept}<small> of ${cmd.n}</small></div>${cmd.unruly ? `<p class="warn">${cmd.unruly} unruly, working at half.</p>` : ''}${command}`, 'might'],
+      talk: ['eye', 'Talked about', `<div class="stp-v">${wide ? 'Widely' : L.notoriety > 5 ? 'A little' : 'Hardly'}</div><p class="stp-d">A lair full of monsters gets talked about, and so does its hunting. Once it is talked about widely, the Adventurers' Guild may send a team to clear it.</p>`, 'arcane'],
+      budget: ['star', 'Lair level budget', `<div class="stp-v">${LB.used}<small> of ${LB.total}</small></div><p class="stp-d">Twice your level: the levels the members you raise may have between them.</p>`, 'xp'],
+    };
+    body.innerHTML = `<h3>${esc(D.name)} <small>your lair since ${fmtDate(L.since)}</small> <button class="ibtn" data-lrt="rule" title="How it is ruled">${icon('eye')}</button></h3>
+      <div class="ltiles">${tile('party', 'users', 'Party', g.maxParty() + 1, null, 'swift')}${tile('beds', 'home', 'Beds', `${LR.bedsUsed(S)}/${LR.beds(S)}`, LR.beds(S) ? LR.bedsUsed(S) / LR.beds(S) : 0, 'life')}${tile('food', 'leaf', 'Food', food, fed ? food / (fed * 7) : 1, 'stam', L.hungry ? '<span class="warn">going hungry</span>' : `${fed} a day`)}${tile('order', 'crown', 'Kept in line', `${kept}/${cmd.n}`, cmd.n ? kept / cmd.n : 1, 'might', cmd.unruly ? `<span class="warn">${cmd.unruly} unruly</span>` : '')}${tile('talk', 'eye', 'Talked about', wide ? 'widely' : L.notoriety > 5 ? 'a little' : 'hardly', L.notoriety / LR.RAID.notoriety, wide ? 'might' : 'arcane')}${tile('budget', 'star', 'Level budget', `${LB.used}/${LB.total}`, LB.total ? LB.used / LB.total : 0, 'xp')}</div>
       ${raid}${ch}${this.coopBandLine?.() || ''}
-      <h4>The ranks</h4>
-      <p class="muted">Raise new members yourself at the lair: your own people, or a people already in it (${LR.lairRaces(S).map((r) => esc(RACES[r].name)).join(', ')}). Lair level budget ${LB.used}/${LB.total} (twice your level).</p>
+      <h4>${icon('people')} The ranks <small>${ids.length}</small></h4>
+      <p class="muted">Raise new members yourself at the lair: your own people, or a people already in it (${LR.lairRaces(S).map((r) => esc(RACES[r].name)).join(', ')}). Level budget ${LB.used}/${LB.total}.</p>
       <div class="row"><button class="btn" data-lraise>${icon('people')} Raise a member…</button></div>
       ${g.autoGroup('lair').length ? this.autoBtns('lair', 'the lair') : ''}
       ${ids.length ? ids.map((id) => { const c = S.companions[id], r = L.ranks[id], here = g.lairHere(id), wy = S.party.includes(id); return `<div class="qcard"><b>${name(id)}</b> <small>${esc(LR.RANKS[r].name)} · ${esc(kind(id))} · level ${CH.totalLevel(c)} · ${wy ? 'with you' : here ? 'at the lair' : 'away'}${c.injured ? ' · hurt' : ''} · ${esc(temper(id))}</small>
         <div class="row">${jobs(id)} <button class="btn mini" data-lup="${id}" ${r === 'second' || r === 'thrall' ? 'disabled' : ''}>Raise</button> <button class="btn mini" data-ldown="${id}" ${r === 'thrall' ? 'disabled' : ''}>Lower</button> <button class="btn mini" data-lout="${id}">Drive out</button>${g.dressable(c) ? ` <button class="btn mini" data-leq="${id}">Equipment</button> <button class="btn mini" data-aeone="${id}">Auto-equip</button>` : ''}</div>${doing(id)}</div>`; }).join('') : '<p class="muted">Nobody serves in it yet. Its old master\'s kind will come in time, while there are beds; monsters you beat in the wild may submit; and those of the story you beat may ask to follow you.</p>'}
-      <h4>Rooms <small>${used}/${D.size} dug</small></h4>
+      <h4>${icon('castle')} Rooms <small>${used}/${D.size} dug</small></h4>
       ${L.dig ? `<p>Digging: <b>${esc(LR.ROOMS[L.dig.room].name)}</b>, ${Math.ceil(L.dig.left)} of ${L.dig.need} days' labour left (set members to Dig, or hire a crew to finish it at once).</p>` : ''}
-      <div class="board">${LR.ROOM_ORDER.map((id) => {
+      <p class="muted"><small>Tap a room for what it does, what it takes, and Dig it out or Hire hands.</small></p>
+      <div class="btiles">${LR.ROOM_ORDER.map((id) => {
         const R = LR.ROOMS[id], lv = L.rooms[id] || 0, pr = LR.digCheck(S, id, at), hr = LR.hireCheck(S, id, at), digging = L.dig?.room === id;
-        // what stands in the way: for the room being dug, only what stops a crew finishing it; for the rest, what stops ordering it
-        const why = digging ? hr : L.dig ? pr : [...new Set([...pr, ...hr])];
-        const price = LR.hirePrice(S, id), pay = `A crew digs it out at once: ${LR.WORK[R.work].name}, with ${LR.handsDanger(D).why}`;
-        return `<div class="qcard"><b>${esc(R.name)}</b> <small>${lv}/${R.max} · ${R.mat.map(([it, n]) => `${n} ${esc(ITEMS[it].name.toLowerCase())}`).join(', ')} · ${R.labour} days' labour</small><p>${esc(R.desc)}</p>${lv < R.max ? `<div class="row"><button class="btn mini" data-ldig="${id}" ${pr.length ? 'disabled' : ''}>Dig it out</button> <button class="btn mini" data-lhire="${id}" ${hr.length ? 'disabled' : ''} title="${esc(pay)}">Hire hands: done at once (${fmtCoins(price)})</button></div>${digging ? '<p class="muted"><small>Being dug now.</small></p>' : ''}${why.length ? `<p class="muted"><small>${esc(why.join(' '))}</small></p>` : ''}` : ''}</div>`;
+        const st = digging ? 'dig' : lv >= R.max ? 'built' : !pr.length || !hr.length ? 'ok' : 'no';
+        return `<button class="btile ${st}" data-lroom="${id}"><b>${esc(R.name)}</b><small>${digging ? 'being dug' : `${lv}/${R.max}${lv < R.max ? ` · ${R.labour} days` : ''}`}</small></button>`;
       }).join('')}</div>
-      <h4>The hoard <small>${at ? 'you are here' : 'only to hand when you are at the lair'}</small></h4>
+      <h4>${icon('bag')} The hoard <small>${L.hoard.reduce((k, x) => k + x.n, 0)}</small></h4>
+      <p class="muted"><small>${at ? 'You are here: take what you need, or put things in.' : 'Only to hand when you are at the lair.'}</small></p>
       ${L.hoard.length ? `<p>${L.hoard.map((x) => `${esc(ITEMS[x.id]?.name || x.id)} ×${x.n}${at ? ` <button class="btn mini" data-ltake="${x.id}">Take</button>` : ''}`).join(' · ')}</p>` : '<p class="muted">Empty.</p>'}
       ${at ? `<div class="row"><button class="btn mini" data-lput>Put your food and building stuff in the hoard</button></div>` : ''}
+      <h4>${icon('crown')} Your rule</h4>
       <div class="row"><button class="btn" data-lstep>Step down</button><button class="btn" data-labandon>Abandon it</button></div>
       <p class="muted"><small>Tired of ${esc(D.name)}? Beat another lair's master in its own lair, and you can take that one instead: your people and the hoard come with you; what you dug here stays here. Step down and your second rules here; abandon it and everyone in it scatters.</small></p>
       ${this.lairLog(L)}`;
+    this.segmentize(body, 'lair', 'H4');
+    this.bind(body, '[data-lrt]', (d, n) => { const [ic, t, html, fam] = LRT[d.lrt]; this.statPop(n, `<div class="stp-h">${icon(ic)} ${t}</div>${html}`, fam); });
+    this.bind(body, '[data-lroom]', (d, n) => {
+      const id = d.lroom, R = LR.ROOMS[id], lv = L.rooms[id] || 0, pr = LR.digCheck(S, id, at), hr = LR.hireCheck(S, id, at), digging = L.dig?.room === id;
+      // what stands in the way: for the room being dug, only what stops a crew finishing it; for the rest, what stops ordering it
+      const why = digging ? hr : L.dig ? pr : [...new Set([...pr, ...hr])];
+      const price = LR.hirePrice(S, id), pay = `A crew digs it out at once: ${LR.WORK[R.work].name}, with ${LR.handsDanger(D).why}`;
+      const pop = this.statPop(n, `<div class="stp-h">${icon('castle')} ${esc(R.name)}</div><p><small>${lv}/${R.max} · ${R.mat.map(([it, k]) => `${k} ${esc(ITEMS[it].name.toLowerCase())}`).join(', ')} · ${R.labour} days' labour</small></p><p class="stp-d">${esc(R.desc)}</p>
+        ${lv < R.max ? `<div class="row"><button class="btn mini" data-ldig="${id}" ${pr.length ? 'disabled' : ''}>Dig it out</button> <button class="btn mini" data-lhire="${id}" ${hr.length ? 'disabled' : ''} title="${esc(pay)}">Hire hands: done at once (${fmtCoins(price)})</button></div>${digging ? '<p class="muted"><small>Being dug now.</small></p>' : ''}${why.length ? `<p class="muted"><small>${esc(why.join(' '))}</small></p>` : ''}` : '<p class="muted"><small>Dug out as far as it goes.</small></p>'}`, digging ? 'mana' : lv >= R.max ? 'xp' : why.length ? 'guard' : 'life');
+      this.bind(pop, '[data-lhire]', (dd) => { pop.remove(); this.lairHire(dd.lhire, at); });
+      this.bind(pop, '[data-ldig]', (dd) => { pop.remove(); const err = LR.orderDig(S, dd.ldig, at); if (err) this.toast(err); else { g.journal(`You ordered the ${LR.ROOMS[dd.ldig].name.toLowerCase()} dug out of ${D.name}.`); g.needsNow(); } this.renderTab(); });
+    });
     this.bind(body, '[data-ljob]', (d) => { const [id, j] = d.ljob.split(':'); const err = g.setJob(id, S.made[id].job === j ? (j === 'fighter' ? 'guard' : null) : j); if (err) this.toast(err); this.renderTab(); });
     this.bind(body, '[data-leq]', (d) => { this.sel = d.leq; this.menuTab = 'inv'; this.renderTab(); this.markTab(); });
     this.bindAuto(body, 'lair', 'the lair');
@@ -2886,8 +2911,6 @@ export class UI {
     this.bind(body, '[data-lup]', (d) => { const err = LR.promote(S, d.lup); if (err) this.toast(err); this.renderTab(); });
     this.bind(body, '[data-ldown]', (d) => { const err = LR.demote(S, d.ldown); if (err) this.toast(err); else if (L.ranks[d.ldown] === 'thrall') { S.made[d.ldown].types = ['laborer']; if (S.party.includes(d.ldown)) g.dismiss(d.ldown, true); g.setJob(d.ldown, 'laborer'); } this.renderTab(); });
     this.bind(body, '[data-lout]', (d) => { if (confirm(`Drive ${S.companions[d.lout].name} out of the lair?${S.npcs[d.lout]?.story ? ' They will take to the road, and think less of you for it.' : ''}`)) { g.lairGone(d.lout, 'Driven out of your lair'); this.renderTab(); } });
-    this.bind(body, '[data-lhire]', (d) => this.lairHire(d.lhire, at));
-    this.bind(body, '[data-ldig]', (d) => { const err = LR.orderDig(S, d.ldig, at); if (err) this.toast(err); else { g.journal(`You ordered the ${LR.ROOMS[d.ldig].name.toLowerCase()} dug out of ${D.name}.`); g.needsNow(); } this.renderTab(); });
     this.bind(body, '[data-ltake]', (d) => { const n = LR.hoardTake(S, d.ltake, LR.hoardN(S, d.ltake)); if (n) CH.invAdd(S.inv, d.ltake, n); this.renderTab(); });
     this.bind(body, '[data-lput]', () => {
       let k = 0;
@@ -2912,7 +2935,7 @@ export class UI {
       this.menuTab = 'lair'; this.backToMenu();
     } }, { label: 'Not now', fn: () => { this.menuTab = 'lair'; this.backToMenu(); } }]);
   }
-  lairLog(L) { const log = (L.log || []).slice(-8).reverse(); return log.length ? `<h4>What has happened there</h4>${log.map((e) => `<p class="muted"><small>${fmtDate(e.t)}</small> ${esc(e.text)}</p>`).join('')}` : ''; }
+  lairLog(L) { const log = (L.log || []).slice(-8).reverse(); return log.length ? `<h4>${icon('scroll')} What happened</h4>${log.map((e) => `<p class="muted"><small>${fmtDate(e.t)}</small> ${esc(e.text)}</p>`).join('')}` : ''; }
   // Your land (rpg/estate.js): travel there and back, how it stands, and what to build on each of its 24 lots.
   openLand(lot = null) { this.landLot = lot; if (this.g.mode === 'explore') this.openMenu('land'); else { this.menuTab = 'land'; this.renderTab(); this.markTab(); } }
   landCost(q) {

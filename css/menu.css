@@ -412,7 +412,9 @@ button.ncard:hover { border-color: rgba(226,191,110,0.6); transform: translateY(
 .segb svg { width: 16px; height: 16px; color: var(--gold); }
 .segb:hover { border-color: rgba(226,191,110,0.55); }
 .segb.on { border-color: #ffe3a3; color: var(--gold2); background: radial-gradient(120% 120% at 0 0, rgba(255,210,120,0.2), transparent 60%), rgba(155,114,255,0.2); box-shadow: 0 0 12px rgba(255,205,120,0.3); }
-.seg > h3:first-child { display: none; }
+.seg > .seg-h { display: none; }
+.segb small { font-family: var(--ui, inherit); font-size: 11px; color: var(--muted, #b9aecb); letter-spacing: 0; }
+.btile.dig { border-color: rgba(140,200,255,0.6); box-shadow: 0 0 10px rgba(120,190,255,0.25); }
 .seg { animation: cpIn .22s ease; }
 .qfold > b[data-qfold] { cursor: pointer; display: flex; align-items: center; gap: 6px; }
 .qchev { display: inline-block; width: 7px; height: 7px; margin-left: 2px; border-right: 2px solid var(--gold); border-bottom: 2px solid var(--gold); transform: rotate(-45deg); transition: transform .2s; }

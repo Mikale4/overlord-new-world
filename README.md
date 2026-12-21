@@ -156,6 +156,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   More.
 - **Career**: Rank and lands, Trade, Service (and the Tomb, once it knows you) as buttons along the top, one shown
   at a time; the page remembers which, and a counter that sends you to your shop opens Trade.
+- **Lair**: party size, beds, food, how many are kept in line, how widely it is talked about and the level budget as
+  tiles (tap for the whole of each; the eye by its name for how a lair is ruled); The ranks, Rooms, The hoard, Your rule
+  and What happened as buttons along the top, one shown at a time. Each room is a tile (gold when dug to the full, blue
+  while it is being dug); a tap shows what it does and takes, with Dig it out and Hire hands.
 - **Quests**: each quest shows its title, who gave it, when it is due, how far along it is, where to go and any race
   against another team; tap the title to read the request itself. Abandon is a small button in the corner.
 - One right-click does one thing: with a card open it closes the card, and the page stays.

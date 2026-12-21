@@ -126,11 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
-- **Career in sections; quests fold.** menuhub.js `segmentize(box, key)`: each top-level `<h3>` in `box` starts a
+- **Career and Lair in sections; quests fold.** menuhub.js `segmentize(box, key)`: each top-level `<h3>` in `box` starts a
   section, wrapped in `section.seg[data-seg]`, with a `.segbar` of `.segb` buttons on top; all sections are drawn
   (their body-level bindings keep working), only hidden. The open one is `ui.segOpen[key]`; a `menuFocus` target
   (`data-focus`) opens the section that holds it. tab_career calls it on `.career`. Quests: `.qcard.qfold`, the title
   `b[data-qfold]` toggles `.open` (kept in `ui.qOpen[id]`), which shows `.qdesc`; Abandon is `.qab` in the corner.
+  `segmentize(box, key, tag)` takes another heading tag (tab_lair uses 'H4'); what comes before the first heading
+  stays on top, above the buttons. Lair: `.ltiles` of `button.ltile[data-lrt]` (pops from `LRT`), rooms as
+  `button.btile.(built|dig|ok|no)[data-lroom]` whose pop holds `[data-ldig]`/`[data-lhire]` (bound on the pop).
 - **The other menu pages trimmed (World, People, Followers, Chronicle, Land, Journal, Guild, Party).** menuhub.js `boxShelf(body, key,
   boxes, def)`: a row of `.cbox` buttons and one `.cpanel`; a box is {id, ic, n, count, html, bind(panel), hide};
   the open one is kept in `ui.boxOpen[key]`. Bindings for what a box holds go in its `bind`, since the panel is drawn

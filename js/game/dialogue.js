@@ -341,10 +341,22 @@ const TRICK_TALK = [
   [6, 'Why "Trap Trick"?', '"Somebody was putting hats on things at night. Statues. A bell. A proctor\'s lantern. That\'s what they called whoever it was." She straightens her own hat. "Nobody ever found out."'],
   [12, 'Who taught you?', '"Nobody taught me cards. Somebody taught me candles." A pause. "Then I taught somebody else candles. He was hopeless. Then he wasn\'t. I don\'t know which part I\'m prouder of."'],
   [18, 'Do you miss home?', '"There\'s a cat sitting on my pillow out of spite." She looks at the road. "I miss the spite."'],
-  [25, 'What is the Wonder Garden?', '"A place where nothing is the size it should be. The flowers are taller than you and the teacups are bigger than that." She shrugs. "I go there when I need to be somewhere else for a moment. You can\'t come. It isn\'t personal."'],
+  [25, 'What is the Wonder Garden?', '"A place where nothing is the size it should be. The flowers are taller than you and the teacups are bigger than that." She shrugs. "I go there when I need to be somewhere else for a moment." She shrugs again. "There\'s a door in the ground in an alley in Thistlewick. It opens for me, and for whoever\'s with me. Nobody else. It isn\'t personal."'],
   [30, 'What is your real name?', 'She looks at you for a long moment, and then at her cards.\n\n"Maron."\n\n"Don\'t put it on a poster."'],
   [40, 'Why travel with anyone?', '"A trick needs somebody watching." She fans the deck and closes it again. "Otherwise it\'s just a woman throwing cards at a fence."'],
+  // her own game's (the owner's Trap Trick: its README and godot/scripts/ch1-3.gd): Reiner of the farm, the Mage Academy
+  // at Thistlewick, the baton that became a staff. In this game Thistlewick is down a trail from the Roadside Waystation.
+  [8, 'Who is Reiner?', '"A boy from the farm past the third milestone. The Academy took him without a spark in him, and his lantern went up last on the board, and dark." She cuts the deck. "Somebody had to teach him candles. He doesn\'t know who I am after school. Keep it that way."'],
+  [14, 'Tell me about Thistlewick.', '"A market town with the Mage Academy on the hill over it. Owl House, Hare House, and a board of lanterns with every pupil on it in order, and a High Table at the top who think the order was their idea." A card turns over by itself. "And a Proctor with a lantern, out every night after whoever puts hats on things. It\'s three hours down the trail from the Roadside Waystation. Go and look, if you like."'],
+  [20, 'What about the black staff?', '"Somebody crossing the roofs one night dropped a baton. Reiner picked it up, and it was a staff a little taller than he is, black as the inside of a hat." She doesn\'t look up. "Whoever dropped it hasn\'t asked for it back. It\'s where it should be. I have cards."'],
 ];
+// where she is, when it's her own country (game/ttland.js: the places down the trail)
+const TRICK_HERE = {
+  town: '"Thistlewick. The baker\'s is the one with the queue, and the fishmonger shouts at everybody; don\'t take it personally." She glances up at the rooftops. "If there\'s a hat on anything in the morning, I was with you all night."',
+  farm: '"Reiner\'s farm. Mind the hens. They were here first, and they know it."',
+  academy: '"The Academy." She straightens her hat. "Don\'t run on the stairs. The Proctor hears it from the roof."',
+  garden: '"My garden. You came in with me, so you\'re allowed. Don\'t touch anything bigger than you are." She considers it. "That\'s everything."',
+};
 const SUIT_WORD = { S: 'spades', H: 'hearts', C: 'clubs', D: 'diamonds' }, RANK_WORD = { 11: 'Jack', 12: 'Queen', 13: 'King', 14: 'Ace' };
 function trickTalk(g, n, ent, back) {
   const S = g.S, c = n.traveler || S.companions.trap_trick, day = dayOf(S.t), hour = Math.floor(hourOf(S.t));
@@ -355,6 +367,8 @@ function trickTalk(g, n, ent, back) {
     else if (n.chatDay !== day) { n.chatDay = day; remember(n, day, label, { aff: 3, trust: 5 }); }
     return reply(text);
   } }));
+  const home = g.city?.tt ? TRICK_HERE[g.tt?.name] : null;
+  if (home) opts.unshift({ label: 'Where are we?', fn: () => reply(home) });
   // her show, in the afternoon where she has stopped (sim/traptrick.js showing)
   if (ttShowing(n, hour)) opts.unshift({ label: 'Watch the show', fn: () => {
     const seen = n.watchDay === day;
@@ -410,7 +424,7 @@ function trickTalk(g, n, ent, back) {
     if (ent) opts.push(attackOpt(g, n, ent));
   }
   opts.push(bye());
-  const hello = ttShowing(n, hour) ? '"Show\'s on. Stand where you can see."' : n.trust >= 15 ? '"You again." She almost smiles. "Good."' : '"Pick a card. Any card." A pause. "Not that one."';
+  const hello = home ? '"Home," she says, as if it were a card she hadn\'t meant to show. "Don\'t make anything of it."' : ttShowing(n, hour) ? '"Show\'s on. Stand where you can see."' : n.trust >= 15 ? '"You again." She almost smiles. "Good."' : '"Pick a card. Any card." A pause. "Not that one."';
   return { who: n.maron ? 'Trap Trick (Maron)' : n.name, sub: `${n.title || 'Stage Magician'} · ${c ? CH.buildLabel(c) + ' · ' : ''}Lv ${c ? CH.totalLevel(c) : n.lvl}`, text: hello, opts };
 }
 

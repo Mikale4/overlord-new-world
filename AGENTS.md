@@ -126,6 +126,32 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Thistlewick: Trap Trick's own country, walkable (#302-#305).** The owner: "we're just gonna combine these games
+  together", her town, the hills, the Academy and Reiner's farm with all her models, "her dimension as well... only if
+  they have her in the party", no TT battle mechanics or storyline. README "Thistlewick, her own country".
+  - Getting there: world/structures.js ttTrail paints a signpost at TT_TRAIL.sign (603,588), south of the Roadside
+    Waystation, with a PATH south. Game.lookAhead gives "Read: the trail to Thistlewick" there (ttTrail) and
+    Game.ttTrailMenu/goToTT/enterTT/leaveTT/ttClose (game.js, after leaveEstate) do the trip: 3 hours each way,
+    S.pos/S.edits keep the borderlands spot, S.tt = {here, place, pos}. loadState re-enters TT land when S.tt.here.
+  - Each place is its own World on world/thistlewick.js TTGenerator: TT_GROUND (block 98, unseen, unbreakable) under
+    y 24, her scene (tt/land.js TTStage, baked in 5aed4d097) drawn at offset TT_PLACES[place].O. city = {region:
+    'tt_'+place, tt:true}; coop's mapId is then 'city:tt_<place>', so others see you only in the same place.
+  - game/ttland.js TTLand: physics.js moveBody calls world.after, which runs tt/walk.js TTPlace.step (her stage.gd
+    collide: colliders, blocks, shut doors, walk rects, floors and ramps). camLimit samples every 0.2 m (her 14 steps
+    jumped her thin walls at this camera's distance) and keeps the camera in the farm kitchen (walled()). Doors,
+    the alley hatch, the cat, the garden's rings and floating cards, TTFolk (22 townsfolk, tt/ttfolk.js
+    TTFolkView bubbles; hidden 21-6 but the patrols), TTHens (town street; farm run, feed). lookAhead/use: talk,
+    roads (10 minutes between places), farm kitchen in/out, hearth (rest 1 h), hens, Academy signs (campus.gd:
+    timetable, BOOKS, Owl/Hare House in/out, bed sleep to 7:00 from 18 to 7, locked doors), the hatch (only with
+    'trap_trick' in S.party) and the garden's circle back.
+  - Maps: tools/tt_map.mjs renders assets/tt/<place>_map.jpg (TT_MAP rects, 6 px/m); ui.js ttMap and the corner map
+    (gen.mapImage) use them.
+  - Her talk (game/dialogue.js TRICK_TALK): Reiner (8), Thistlewick (14), the black staff (20, Reiner's in her game;
+    she keeps to cards); TRICK_HERE "Where are we?" and a "Home" greeting in her country. Her Wonder Garden line now
+    says the alley hatch opens for her and whoever is with her.
+  - Tests: tests/ttwalk.test.mjs (7: trail, maps, walking, folk and hens, camera, what E does, her talk).
+    Browser-checked with Playwright: trail, town, talk bubble, farm and kitchen, Academy and Owl House, garden with
+    her in the party, save/load, leaving. Not checked: a phone-size screen in her places.
 - **Her garden is top tier (Trap Trick).** The owner: "any skill or passive that mentions the garden has to be at the
   max level of the class", Wonderland is "her domain expansion", and Paradox puts her "in the garden for 2 turns. And
   if she is the only person alive, that passive cannot trigger." README "The Wonder Garden is top tier".

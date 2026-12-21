@@ -14,7 +14,7 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { VX } from '../render/vox.js';
 
-export const TT_LOD = { near: 12, far: 40, small: 24, keep: 20 };
+export const TT_LOD = { near: 12, far: 40, small: 24, keep: 20, apart: 300 };
 
 // ------------------------------------------------------------------------------------------ loading
 async function gunzip(buf) {
@@ -204,13 +204,16 @@ export class TTStage {
     for (const pc of this.pieces) {
       const P = pc.g.position, d = Math.max(0, Math.hypot(P.x - x, P.y - y, P.z - z) - pc.r);
       if (pc.near && d > TT_LOD.small) { pc.g.visible = false; continue; }
+      // her rooms kept far off from the rest (the farm's kitchen, the Academy's boarding houses, at x 600): only the
+      // side you are on is drawn
+      if (!pc.rec.cloud && Math.abs(P.x - x) > TT_LOD.apart) { pc.g.visible = false; continue; }
       const n = pc.kind.lods.length, lod = pc.rec.cloud || pc.rec.nofog ? n - 1 : Math.min(n - 1, d < TT_LOD.near ? 0 : d < TT_LOD.far ? 1 : 2);
       if (lod !== pc.lod) this.setLod(pc, lod); else this.geo(pc.k, lod);
       pc.g.visible = true;
     }
     for (const pt of this.patches) {
       const d = Math.hypot(pt.c[0] - x, pt.c[1] - z) - 6.4;
-      const show = !pt.near || d < pt.near;
+      const show = (!pt.near || d < pt.near) && Math.abs(pt.c[0] - x) < TT_LOD.apart;
       if (show && !pt.meshes) this.buildPatch(pt);
       if (pt.meshes) for (const m of pt.meshes) m.visible = show;
     }

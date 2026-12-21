@@ -11,7 +11,7 @@ function def(id, key, name, color, o = {}) {
     top: o.top ?? color, bottom: o.bottom ?? color, side: o.side ?? color,
     solid: o.solid ?? true, opaque: o.opaque ?? true, liquid: !!o.liquid, cross: !!o.cross,
     glass: !!o.glass, light: o.light || 0, hard: o.hard ?? 1, drop: o.drop || null, var: o.var ?? 0.07,
-    spots: o.spots || null, interact: o.interact || null, tool: o.tool || 'pick',
+    spots: o.spots || null, interact: o.interact || null, tool: o.tool || 'pick', unseen: !!o.unseen,
   };
   BLOCKS[id] = b; B[key] = id;
   return b;
@@ -124,6 +124,9 @@ def(94, 'LAVA', 'Lava', '#e2561c', { light: 15, hard: 0, var: 0.22, spots: '#ffc
 def(95, 'BLOSSOM', 'Cherry blossom', '#f2b6c8', { spots: '#e48aa8', var: 0.1, tool: 'axe' });
 def(96, 'SWARM', 'Crawling floor', '#2a1c14', { hard: 0, var: 0.3, spots: '#6a4026' });
 def(97, 'COINS', 'Heaped gold coin', '#e0b23a', { hard: 0, var: 0.18, spots: '#fff0a0' });
+// Trap Trick's places (world/thistlewick.js): the ground under her streets, fields and floors, which she draws herself
+// (js/tt/land.js). It is there to be stood on and is never drawn (unseen), dug or built on.
+def(98, 'TT_GROUND', 'Ground', '#6a8a4a', { opaque: false, hard: 0, var: 0, unseen: true });
 
 export const isSolid = (id) => BLOCKS[id] ? BLOCKS[id].solid : false;
 export const isOpaque = (id) => BLOCKS[id] ? BLOCKS[id].opaque : false;

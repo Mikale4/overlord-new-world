@@ -5295,8 +5295,10 @@ stopped, she gives a show, and **Watch the show** is in her talk (+3 trust once 
 (50 copper, +4 trust). The crowd tips her more at E-Rantel. She levels up while she travels, along her own road
 (data/trick.js TRICK_BUILD).
 
-**Talking to her.** She introduces herself as Trap Trick. Her topics open as trust grows (at 0, 6, 12, 18, 25, 30
-and 40), and each one gives +5 trust once a day. At **30** she tells you her real name, **Maron**, and from then on
+**Talking to her.** She introduces herself as Trap Trick. Her topics open as trust grows (at 0, 6, 8, 12, 14, 18, 20,
+25, 30 and 40), and each one gives +5 trust once a day. From 8 she talks about her own game's people and places:
+**Reiner** (8), **Thistlewick** (14, and that it is down the trail from the Roadside Waystation) and **the black
+staff** (20). In her own country (below) she greets you with "Home", and **Where are we?** gets a line for each place. At **30** she tells you her real name, **Maron**, and from then on
 the talk window calls her Trap Trick (Maron). **"Show me a trick."** is a three-card pick, once a day. At 10 trust
 you can practise a duel with her. At **15** she travels with you for three days. At **32** she joins your party with
 no time limit. At **45**, with a guild or lair, she joins it. These follow the same rules as Frieren: karma
@@ -5383,6 +5385,40 @@ faces and hands. This game moves her:
 
 With Detailed models off, she is the classic blocky body in the same colours, with cards in one hand and the
 umbrella in the other.
+
+**Thistlewick, her own country** (the owner's ask: bring her town, the hills, the Academy and Reiner's farm over
+from her game, *Trap Trick*, with all her models, but not her battle system or her story). These are her own scenes,
+voxel for voxel, baked from her game (tools/bake_tt.mjs), walked the way her game walks them (her floors, walls and
+doors, js/tt/walk.js). Each place is a map of its own, like your land.
+- **Getting there.** A signpost stands just south of the **Roadside Waystation**: *Read: the trail to Thistlewick*.
+  The trail takes **3 hours** on foot. Your horse waits at the post, and you can't set out from a wagon. You come back
+  the same way, to the same post.
+- **Thistlewick.** Her market town, with its **22 townsfolk** going about their day: the baker and the baker's boy,
+  the smith, the fruit seller, fishmonger and flower seller crying their wares, the minstrel, the woodcutter, two
+  guards on patrol, children running about. Walk up to one and **Talk to** them for one of their own lines, in a speech
+  bubble over their head. From 9 PM to 6 AM everyone but the guards is indoors. Hens peck about the south street and
+  scatter when you come close. A cat on a wall turns its head to watch you.
+- **The ways out of town.** The **south road**: walk on to Reiner's farm, take the trail back to the borderlands, or
+  stay. The **east road** goes up to the Mage Academy. Walking between her places takes 10 minutes.
+- **Reiner's farm.** The yard, the barn, the well, the beehives and the old oak. Go in at the cottage door to the
+  kitchen. **Sit by the hearth** to rest an hour. **Scatter grain** for the hens in their run, and they come running.
+- **The Mage Academy.** The grounds inside the gate, the great hall and its floors and stairs, Owl House and Hare
+  House. Its doors open as you walk up to them and shut behind you. Her signs work as in her game. The
+  **timetable** gives the first years' day. The **library** gives one of her ten books to read. The house doors take
+  you in and out of **Owl House** and **Hare House**. A dormitory **bed** lets you sleep until 7:00, from 6 PM to
+  7 AM. A **locked door** tells you why it stays shut.
+- **The Wonder Garden.** At the end of the alley off the market square there is a hatch in the ground. **With Trap
+  Trick in your party** it opens, and you both go down into her garden: its summoning rings turn and its cards float.
+  Step out of the circle in the middle, then back into it, to come up in the alley again. Without her, the hatch
+  will not move.
+- **The map.** The Map tab and the corner map show her own overhead picture of the place you are in, with its
+  landmarks and you on it (indoors, the Map tab says which room you are in).
+- **Saving.** Save anywhere there and you load back to the same spot. The borderlands keep your place by the
+  signpost.
+- **What is not there.** No monsters and no fights, no digging or building (her ground can't be broken), and no
+  watch or crimes. The Chronicle won't send you anywhere from there; take the trail back first. Her own battle
+  system and her story stay in her game.
+- **The camera** comes in closer at walls, as hers does, and stays inside the room you are in.
 
 **Settings → Aura graphics** controls quality, animation, density, distance, count,
 target filter, battle effects, style and what it shows. On a slow phone use Minimal,

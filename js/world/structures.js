@@ -5,6 +5,7 @@ import { B } from '../data/blocks.js';
 import { WORLD, PLACES, heightAt, roadInfo, restY } from './geo.js';
 import { hash2, hash3 } from '../core/math.js';
 import { STOPS as COACH_STOPS } from '../rpg/coach.js';
+import { TT_TRAIL } from './thistlewick.js';
 import { WORLD_CHESTS } from '../data/treasure.js';
 import { RELIC_SITES, relicSpots } from '../data/legends.js';
 import { KEEPER_SITES, keeperSpots } from '../data/bosses.js';
@@ -877,6 +878,19 @@ function coachStops(out, stops) {
     });
   }
 }
+// The trail to Trap Trick's town (world/thistlewick.js TT_TRAIL): a signpost with a lantern, and the trail running off
+// south through the grass.
+function ttTrail(out) {
+  const [sx, sz] = TT_TRAIL.sign;
+  out.push({
+    id: 'tt_trail', bbox: [sx - 1, 4, sz - 1, sx + 3, 60, sz + 9],
+    paint(p) {
+      const g = groundAt(p, sx, sz, 58);
+      if (g != null) { p.set(sx, g + 1, sz, B.LOG); p.set(sx, g + 2, sz, B.SIGN); p.set(sx + 1, g + 1, sz, B.FENCE); p.set(sx + 1, g + 2, sz, B.FENCE); p.set(sx + 1, g + 3, sz, B.LANTERN); }
+      for (let i = 1; i <= 8; i++) { const x = sx + (i > 4 ? 1 : 0), z = sz + i, gy = groundAt(p, x, z, 58); if (gy != null) { p.set(x, gy, z, B.PATH); if (PLANT_BLOCKS.has(p.get(x, gy + 1, z))) p.set(x, gy + 1, z, 0); } }
+    },
+  });
+}
 
 // --- Nazarick (surface) ---------------------------------------------------------------------------
 function nazarickPlan(out) {
@@ -1569,6 +1583,7 @@ export function buildPlan() {
   stablePlan(out);
   provingPlan(out);
   coachStops(out, COACH_STOPS);
+  ttTrail(out);
   nazarickPlan(out);
   wiseKingPlan(out);
   goblinCampPlan(out);

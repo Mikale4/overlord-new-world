@@ -2402,7 +2402,43 @@ export class UI {
     body.appendChild(el('div', 'legend', svc.map((s) => `<div><span class="glyph" style="color:${CAT_COLOR[s.cat]};border-color:${CAT_COLOR[s.cat]}">${esc(s.glyph)}</span><b>${esc(s.name)}</b> <small>door ${s.x}, ${s.z}</small>${s.keeper ? ` · ${esc(s.keeper)}${s.hours ? `, there ${esc(s.hours)}` : ''}` : ''}${s.note ? `<br><span class="muted">${esc(s.note)}</span>` : s.buys ? `<br><span class="muted">Buys ${esc(s.buys.join(', ').toLowerCase())}.</span>` : s.cat === 'trade' || s.cat === 'inn' ? '<br><span class="muted">Sells, but buys nothing.</span>' : ''}</div>`).join('') + '<p class="muted">Red arrow: you. Yellow: quest targets. Blue ⌂: your home. A shop trades with you whenever its keeper is awake and you can find them, at work or not.</p>'));
   }
   // The map of a foreign city you walk (world/arwintar.js): its roofs and streets, its landmarks, and you.
+  // Trap Trick's places (world/thistlewick.js): her own overhead picture (tools/tt_map.mjs), and only the ground it
+  // covers (the houses she keeps far off, the farm's kitchen and the Academy's boarding houses, are not on it)
+  ttMap(body) {
+    const g = this.g, G = g.city.gen, M = g.world.plan.meta[g.city.region] || {}, [x0, z0, x1, z1] = G.view(), W = x1 - x0, H = z1 - z0, N = Math.max(W, H);
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 512; cv.className = 'mapcv';
+    body.appendChild(cv);
+    const cw = cv.clientWidth || 512, res = Math.min(1536, Math.max(512, Math.round(cw * (window.devicePixelRatio || 1))));
+    cv.width = cv.height = res;
+    const ctx = cv.getContext('2d');
+    ctx.scale(res / 512, res / 512);
+    const u = 512 / cw, sc = 512 / N, ox = (512 - W * sc) / 2, oz = (512 - H * sc) / 2, at = (x, z) => [ox + (x - x0) * sc, oz + (z - z0) * sc];
+    ctx.fillStyle = '#100c14'; ctx.fillRect(0, 0, 512, 512);
+    if (G.picture) { ctx.imageSmoothingEnabled = true; ctx.drawImage(G.picture.img, ox, oz, W * sc, H * sc); }
+    else {
+      const c = document.createElement('canvas'); c.width = G.X; c.height = G.Z;
+      const c2 = c.getContext('2d'), img = c2.createImageData(G.X, G.Z); img.data.set(G.mapImage()); c2.putImageData(img, 0, 0);
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(c, x0, z0, W, H, ox, oz, W * sc, H * sc);
+    }
+    ctx.font = `600 ${Math.round(11 * u)}px sans-serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    for (const l of M.landmarks || []) {
+      const [x, y] = at(l.x, l.z), name = l.name.replace(/^the /, '').replace(/^./, (c) => c.toUpperCase());
+      ctx.fillStyle = '#1a140c'; ctx.fillRect(x - 2.5 * u, y - 2.5 * u, 5 * u, 5 * u);
+      ctx.fillStyle = '#f0e6cc'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3 * u;
+      ctx.strokeText(name, x, y - 4 * u); ctx.fillText(name, x, y - 4 * u);
+    }
+    const p = g.player.body.pos, inside = p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1;
+    if (inside) {
+      const [px, pz] = at(p.x, p.z);
+      ctx.save(); ctx.translate(px, pz); ctx.rotate(-g.player.yaw + Math.PI);
+      ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+    }
+    this.mapParty(body, cv, x0 - ox / sc, z0 - oz / sc, 512 / sc, 512 / sc);
+    body.appendChild(el('p', 'muted', `${esc(G.full)}. You are ${inside ? 'in ' : 'indoors: '}${esc(g.placeName().replace(/^[^:]+: /, ''))}. ${esc(M.exitNote || '')}`));
+  }
   cityMap(body) {
+    if (this.g.city.tt) return this.ttMap(body);
     const g = this.g, plan = g.world.plan, region = g.city.region, M = plan.meta[region], WX = g.world.X, WZ = g.world.Z || WX, N = Math.max(WX, WZ); // a map taller than it is wide (the Tomb) keeps its shape
     const cv = document.createElement('canvas');
     cv.width = 512; cv.height = 512; cv.className = 'mapcv';

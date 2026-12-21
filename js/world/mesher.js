@@ -11,8 +11,8 @@ const M = 7; // light margin
 const RX = CS + 2 * M, RZ = CS + 2 * M;
 const ridx = (x, y, z) => (y * RZ + z) * RX + x;
 
-const OPAQUE = new Uint8Array(256), SOLIDISH = new Uint8Array(256), EMIT = new Uint8Array(256), CROSS = new Uint8Array(256), ROOF = new Uint8Array(256);
-for (const b of BLOCKS) if (b) { OPAQUE[b.id] = b.opaque ? 1 : 0; SOLIDISH[b.id] = b.solid && !b.liquid ? 1 : 0; EMIT[b.id] = b.light; CROSS[b.id] = isCross(b.id) ? 1 : 0; }
+const OPAQUE = new Uint8Array(256), SOLIDISH = new Uint8Array(256), EMIT = new Uint8Array(256), CROSS = new Uint8Array(256), ROOF = new Uint8Array(256), UNSEEN = new Uint8Array(256);
+for (const b of BLOCKS) if (b) { OPAQUE[b.id] = b.opaque ? 1 : 0; SOLIDISH[b.id] = b.solid && !b.liquid ? 1 : 0; EMIT[b.id] = b.light; CROSS[b.id] = isCross(b.id) ? 1 : 0; UNSEEN[b.id] = b.unseen ? 1 : 0; }
 OPAQUE[0] = 0;
 // Roofs are built as stairs of whole blocks (world/structures.js); each step is drawn as a slope down to the step
 // below it, so a roof reads as pitched. Only the drawing changes: a body still stands on the steps.
@@ -173,7 +173,7 @@ export function meshChunk(world, cx, cz, opts = {}) {
     const rx = lx + M, rz = lz + M;
     const i = ridx(rx, y, rz);
     const b = blk[i];
-    if (!b) continue;
+    if (!b || UNSEEN[b]) continue; // (Trap Trick's ground: she draws it herself)
     const C = COL[b];
     const wx = wx0 + lx, wz = wz0 + lz;
     curPat = PATS[b];

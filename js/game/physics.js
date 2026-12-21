@@ -115,9 +115,12 @@ export function unwedge(world, body, wish = { x: 0, z: 0 }) {
 
 // body: {pos:{x,y,z}, vel:{x,y,z}, onGround}. wish: desired horizontal velocity {x,z}. Returns body.
 // o.unwedge: out of blocks you are wedged in first (the player: unwedge above).
+// world.after (a map with rules of its own: Trap Trick's places, game/ttland.js): told of each step once it is taken,
+// with where the body was and whether it stood on something then, to keep it out of what that map has in the way.
 export function moveBody(world, body, wish, dt, o = {}) {
   const p = body.pos, v = body.vel;
   if (o.unwedge && !o.fly && unwedge(world, body, wish)) return body;
+  const prev = world.after ? { x: p.x, y: p.y, z: p.z } : null, wasGround = body.onGround;
   const water = inWater(world, p);
   body.inWater = water;
   const accel = body.onGround ? 14 : water ? 5 : 3;
@@ -158,6 +161,7 @@ export function moveBody(world, body, wish, dt, o = {}) {
     v.y = 0;
   } else { p.y = ny; body.onGround = false; }
   if (p.y < 1) p.y = 1;
+  if (prev) world.after(body, prev, wasGround, o);
   return body;
 }
 

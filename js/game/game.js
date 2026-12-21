@@ -74,6 +74,8 @@ import { meetGuest } from '../cine/scenes/flowers.js';
 import { spawnFrieren, travelHour, upgradeFrieren, rebuildFrieren, available as guestCacheAvailable } from '../sim/frieren.js';
 import { takeToRoad, backOnRoad, roamHour, roams } from '../sim/roamers.js';
 import { spawnTrapTrick, trickHour } from '../sim/traptrick.js';
+import { TTLand, loadTT } from './ttland.js';
+import { TTGenerator, TT_TRAIL, TT_PLACES } from '../world/thistlewick.js';
 import { Auras, auraOptions } from '../render/auras.js';
 import { WeaponFx, weaponFxOptions } from '../render/weaponfx.js';
 import { SIG_OPTS } from '../render/signature.js';
@@ -494,6 +496,7 @@ export class Game {
     const S = this.S;
     this.mapSwap = true; // (placePlayer: you did not walk here from where you stood, and your horse does not follow)
     this.endCourt();
+    this.ttClose();
     this.city = null; this.tomb = null;
     this.entities.clear();
     this.convoy = null; this.aboard = null; // the wagon you ride with comes back with the map (convoyCheck)
@@ -639,7 +642,8 @@ export class Game {
     const S = this.S;
     const p = this.player.body.pos, here = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw };
     // in a foreign city, where you stand there is kept apart from where you left the borderlands
-    if (this.city?.estate) { S.estate.pos = here; (S.cityEdits ||= {}).estate = this.world.serializeEdits(); }
+    if (this.city?.tt && S.tt) S.tt.pos = here; // (her places keep nothing you change: there is nothing to change)
+    else if (this.city?.estate) { S.estate.pos = here; (S.cityEdits ||= {}).estate = this.world.serializeEdits(); }
     else if (this.city?.road && S.road) { S.road.pos = here; (S.cityEdits ||= {})['road_' + S.road.region] = this.world.serializeEdits(); }
     else if (this.city && S.abroad) { S.abroad.pos = here; (S.cityEdits ||= {})[this.city.region] = this.world.serializeEdits(); }
     else { S.pos = here; S.edits = this.world.serializeEdits(); }
@@ -873,7 +877,9 @@ export class Game {
     this.riding = false; this.lastRide = null;
     this.loading = true; // loading an older save doesn't write over the newest autosave
     try {
-      if (S.estate?.here) this.enterEstate(S.estate.pos);
+      const tt = S.tt?.here ? { ...S.tt } : null;
+      if (tt) { this.enterWorld(null); S.tt = tt; this.enterTT(tt.place, tt.pos, { load: true }); } // (the borderlands under you while her place loads)
+      else if (S.estate?.here) this.enterEstate(S.estate.pos);
       else if (S.road) this.enterRoad(S.road.pos);
       else if (S.abroad && TR.CITY_MAPS[S.abroad.region]) this.enterCity(S.abroad.region, S.abroad.pos);
       else this.enterWorld(null);
@@ -1008,6 +1014,7 @@ export class Game {
     this.cineWorld?.frame(dt, previous); // world events: their guards, places to watch from, one you watch live (js/cine/world.js)
     if (this.mode === 'battle' || this.mode === 'cinema') return;
     this.updateCamera(dt);
+    this.tt?.update(dt); // Trap Trick's places: her scene, her townsfolk, her doors (game/ttland.js)
     this.envUpdate(dt);
     this.r.updateChunks(this.world, pos.x, pos.z, 5);
     if (this.mode === 'explore' && free) {
@@ -1188,6 +1195,7 @@ export class Game {
     let d = wantDist;
     const hit = this.world.raycast(target.x, target.y, target.z, dir.x, dir.y, dir.z, d + 0.3, test);
     if (hit) d = Math.max(0.3, hit.dist - 0.25);
+    if (this.tt) d = this.tt.camLimit(target, dir, d); // her walls and ceilings are not blocks
     this.camSmooth = this.camSmooth == null ? d : this.camSmooth + (d - this.camSmooth) * Math.min(1, dt * (d < this.camSmooth ? 20 : 4));
     cam.position.copy(target).addScaledVector(dir, this.camSmooth);
     cam.lookAt(target);
@@ -1491,6 +1499,7 @@ export class Game {
     const S = this.S, pos = this.player.body.pos;
     const rn = this.city.gen.regionName(pos.x, pos.z);
     if (rn !== this.lastRegion) { this.lastRegion = rn; this.ui.region(rn); }
+    if (this.city.tt) { if (S.player.hp <= 0) S.player.hp = 1; return; } // (her places: no law of this game's, no story of it)
     if (this.city.region === 'capital' && S.abroad?.region === 'capital' && CAR.regionClosed(S, 'capital', S.t) && this.mode === 'explore') return this.warExpel();
     this.exposureCheck();
     this.guardCheck();
@@ -1772,6 +1781,7 @@ export class Game {
     if (this.tomb || this.city?.tomb) return 'Not from inside the Great Tomb of Nazarick.';
     if (this.city?.road || S.road) return 'Not on the long road.';
     if (this.city?.estate) return 'Not from your land: leave it first.';
+    if (this.city?.tt) return 'Not from Thistlewick: take the trail back to the borderlands first.';
     if (this.convoy || this.aboard) return 'Not while you ride with a wagon.';
     if (S.coopDown) return 'Not while you are down.';
     return null;
@@ -3600,6 +3610,8 @@ export class Game {
       if (this.entities.unseenBy(e, pos)) return { label: `Sneak up on ${n.name} (unseen)`, ent: e, unseen: true };
       return { label: `Talk to ${n.name}`, ent: e };
     }
+    // in Trap Trick's places: what is there is hers (game/ttland.js), and only those with you besides
+    if (this.tt) return this.tt.lookAhead(pos, P.yaw) || compT;
     // blocks in front of the player
     const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
     const plan = this.world.plan;
@@ -3616,6 +3628,8 @@ export class Game {
       // the Borderland Post's signposts (rpg/coach.js)
       const stop = def.interact === 'sign' && !this.city && Object.keys(CO.STOPS).find((id) => CO.STOPS[id].sign[0] === x && CO.STOPS[id].sign[1] === z);
       if (stop) return { label: 'Read: Borderland Post coach times', coach: stop };
+      // the signpost south of the Roadside Waystation: the trail to Thistlewick (world/thistlewick.js TT_TRAIL)
+      if (def.interact === 'sign' && !this.city && x === TT_TRAIL.sign[0] && z === TT_TRAIL.sign[1]) return { label: 'Read: the trail to Thistlewick', ttTrail: true };
       const labels = { bed: 'Sleep', chest: 'Open chest', board: info.guild || info.war ? 'Read' : 'Read the quest board', sign: 'Read sign', forge: 'Use forge', anvil: 'Use anvil', alchemy: 'Use alchemy table', kitchen: 'Cook', campfire: 'Cook at campfire', altar: 'Pray at altar', counter: 'Mind the shop', treasury: 'Open', ledger: 'Read' };
       const what = def.interact === 'bed' && this.rentedBed(info) ? 'Your rented bed · Room ' + (info.room + 1)
         : def.interact === 'sign' && info.premises ? (CAR.biz(this.S).shops[info.premises] ? 'Yours' : CAR.PREMISES[info.premises]?.buy ? 'For sale' : 'To let') : info.label;
@@ -3665,6 +3679,8 @@ export class Game {
       return;
     }
     if (t.coach) { this.ui.openCoach({ stop: t.coach }); return; }
+    if (t.tt) { this.tt?.use(t); return; }
+    if (t.ttTrail) { this.ttTrailMenu(); return; }
     if (t.tomb) { this.tomb?.use(t.tomb); return; }
     if (t.court) { this.court?.use(t.court); return; }
     if (t.riot) { this.riot?.use(t.riot); return; }
@@ -4602,6 +4618,7 @@ export class Game {
     this.endCourt();
     this.entities.clear();
     this.convoy = null; this.aboard = null; // the wagon you ride with comes back with the map (convoyCheck)
+    this.ttClose();
     this.world = new World(S.flags, cityGenerator(region, S.flags));
     this.city = { region, gen: this.world.gen };
     this.world.loadEdits(S.cityEdits?.[region]);
@@ -4650,6 +4667,7 @@ export class Game {
     this.entities.clear();
     this.convoy = null; this.aboard = null;
     if (this.riding) this.riding = false;
+    this.ttClose();
     this.world = new World(S.flags, new LongRoadGenerator(T.region, S.flags));
     this.city = { region: 'road', gen: this.world.gen, road: true };
     this.world.loadEdits(S.cityEdits?.['road_' + T.region]);
@@ -4770,6 +4788,7 @@ export class Game {
     if (!S.estate) return;
     this.entities.clear();
     this.convoy = null; this.aboard = null;
+    this.ttClose();
     this.world = new World(S.flags, new EstateGenerator(S.flags, S.estate));
     this.city = { region: 'estate', gen: this.world.gen, estate: true };
     this.world.loadEdits(S.cityEdits?.estate);
@@ -4830,6 +4849,93 @@ export class Game {
     this.advanceTime(h * HOUR);
     this.journal(`${h} hours on the road bring you back to the borderlands.`);
     this.autosave('left land', true);
+  }
+  // ------------------------------------------------------------------ Thistlewick (game/ttland.js, world/thistlewick.js)
+  // Trap Trick's own places, down a trail from the Roadside Waystation: her market town, Reiner's farm, the Mage
+  // Academy and (with her in your party) her Wonder Garden. Each is a map of its own, like your land: S.pos and
+  // S.edits keep where you left the borderlands, S.tt { here, place, pos } where you are in hers.
+  ttTrailHours() { return TT_TRAIL.hours; }
+  ttTrailProblem() {
+    const S = this.S;
+    if (this.city || this.tomb || S.abroad || S.road) return 'The trail to Thistlewick starts in the borderlands.';
+    if (this.scenes?.active || !['explore', 'menu'].includes(this.mode)) return 'Not now.';
+    if (this.aboard || this.convoy) return 'Not while you ride with a wagon.';
+    return null;
+  }
+  ttTrailMenu() {
+    const why = this.ttTrailProblem();
+    if (why) return this.ui.toast(why);
+    const h = TT_TRAIL.hours, horse = this.riding ? ` Your horse waits here at the post; the trail is too narrow for it.` : '';
+    this.ui.choice(`A signpost: THISTLEWICK, down a narrow trail through the hills to the south. (${h} hours on foot)${horse}`, [
+      { label: 'Take the trail', fn: () => this.goToTT() },
+      { label: 'Not now', fn: () => {} },
+    ]);
+  }
+  async goToTT() {
+    const why = this.ttTrailProblem();
+    if (why) { this.ui.toast(why); return why; }
+    if (this.ttLoading) return 'Not now.';
+    const S = this.S;
+    if (this.riding) this.dismount(null); // your horse waits at the signpost
+    const p = this.player.body.pos, at = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw };
+    this.ui.close?.(true);
+    let loaded;
+    try { this.ttLoading = true; loaded = await loadTT('town'); } catch (e) { this.ui.toast('The trail is lost in the hills today. (Thistlewick could not be loaded.)'); return 'failed'; } finally { this.ttLoading = false; }
+    if (this.city || this.mode === 'battle') return 'Not now.'; // (something happened while it loaded)
+    S.pos = at; S.edits = this.world.serializeEdits();
+    this.advanceTime(TT_TRAIL.hours * HOUR);
+    this.enterTT('town', TT_PLACES.town.arrive.trail, { loaded });
+    this.journal(`After ${TT_TRAIL.hours} hours down the trail through the hills you come into Thistlewick, a market town of Trap Trick's own world.`);
+    this.autosave('thistlewick', true);
+    return null;
+  }
+  /** Into one of her places: at { x, y, z, yaw } in this game's coordinates (a saved spot), or [x, z, yaw (, y)] in
+   *  hers (TT_PLACES arrive); o: { loaded, minutes (on foot between her places), load (from a save) }. */
+  async enterTT(place, at = null, o = {}) {
+    const S = this.S;
+    let loaded = o.loaded;
+    if (!loaded) {
+      try { this.ttLoading = true; loaded = await loadTT(place); } catch (e) { this.ui.toast(`${TT_PLACES[place]?.name || 'That place'} could not be loaded.`); if (o.load) { S.tt = null; } return false; } finally { this.ttLoading = false; }
+    }
+    if (S !== this.S) return false; // (another game was loaded meanwhile)
+    if (o.load && !S.tt?.here) return false;
+    this.endCourt();
+    this.ttClose();
+    this.entities.clear();
+    this.convoy = null; this.aboard = null;
+    this.world = new World(S.flags, new TTGenerator(place, S.flags));
+    this.city = { region: 'tt_' + place, gen: this.world.gen, tt: true };
+    this.intKey = null;
+    this.r.clearChunks();
+    this.tt = new TTLand(this, place, loaded);
+    S.tt = { here: true, place, pos: null };
+    const p = this.player.body.pos;
+    if (at && !Array.isArray(at)) { p.x = at.x; p.y = at.y; p.z = at.z; this.player.yaw = at.yaw || 0; if (this.camera) this.camera.yaw = this.player.yaw + Math.PI; }
+    else this.tt.put(at || TT_PLACES[place].arrive[Object.keys(TT_PLACES[place].arrive)[0]]);
+    this.world.getChunk(Math.floor(p.x) >> 5, Math.floor(p.z) >> 5);
+    this.player.body.vel = { x: 0, y: 0, z: 0 };
+    this.refreshPlayerModel();
+    if (this.mode !== 'menu') this.mode = 'explore';
+    this.lastRegion = null;
+    this.r.updateChunks(this.world, p.x, p.z, 400);
+    this.ui.showHUD();
+    if (o.minutes) this.advanceTime(o.minutes * MIN);
+    return true;
+  }
+  /** Her place's scene off the stage (any way you leave it: the trail, a story event, the Teleportation spell). */
+  ttClose() {
+    if (this.tt) { this.tt.dispose(); this.tt = null; }
+    if (this.S?.tt) this.S.tt.here = false;
+  }
+  leaveTT() {
+    const S = this.S;
+    if (!this.city?.tt) return;
+    this.ui.close?.(true);
+    this.enterWorld(null); // back at the signpost where you set out
+    S.tt = null;
+    this.advanceTime(TT_TRAIL.hours * HOUR);
+    this.journal(`${TT_TRAIL.hours} hours back up the trail bring you out by the Roadside Waystation.`);
+    this.autosave('left thistlewick', true);
   }
   // Build, pull down or finish something on your land: what changed is drawn again when you are next out walking
   // there (lots: the lots that changed; what you had dug or placed on them is cleared).
@@ -5100,6 +5206,7 @@ export class Game {
     this.scenes.clearActors();
     this.entities.clear();
     this.convoy = null; this.aboard = null;
+    this.ttClose();
     this.world = new World(S.flags, cityGenerator('nazarick', S.flags));
     this.city = { region: 'nazarick', gen: this.world.gen, tomb: true };
     this.intKey = null;
@@ -5151,6 +5258,7 @@ export class Game {
     this.scenes.clearActors();
     this.entities.clear();
     this.convoy = null; this.aboard = null;
+    this.ttClose();
     this.world = new World(S.flags, cityGenerator('berkana', S.flags));
     this.city = { region: 'berkana', gen: this.world.gen, visit: true };
     this.intKey = null;

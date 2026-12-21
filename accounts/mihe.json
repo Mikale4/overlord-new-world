@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Anya",
-    "lvl": 6,
+    "lvl": 8,
     "race": "Zombie",
     "date": "2nd of the Lower Fire Month",
-    "time": "12:00 am",
+    "time": "5:20 am",
     "day": 2,
-    "real": 1797893540275,
-    "place": "E-Rantel",
-    "ver": "mxxve65ve1ab63"
+    "real": 1797893722276,
+    "place": "Goblin Camp",
+    "ver": "mxxvi2lgc042c5"
    },
-   "ver": "mxxve65ve1ab63",
-   "real": 1797893540275,
-   "dsha": "fa7062289903c3d4e5262d085cadeb4f4ca1305b"
+   "ver": "mxxvi2lgc042c5",
+   "real": 1797893722276,
+   "dsha": "ecee28677738ef1b622c765e2c5bbfab58992078"
   },
   "auto2": {
    "meta": {

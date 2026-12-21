@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Maya",
-    "lvl": 3,
-    "race": "Human",
-    "date": "2nd of the Lower Fire Month",
-    "time": "5:58 pm",
-    "day": 2,
-    "real": 1797883725066,
-    "place": "Carne Village",
-    "ver": "mxxpjsp78455a2"
+    "lvl": 1,
+    "race": "Fallen Angel",
+    "date": "1st of the Lower Fire Month",
+    "time": "7:00 am",
+    "day": 1,
+    "real": 1797884334519,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxxpwuyfe7c738"
    },
-   "ver": "mxxpjsp78455a2",
-   "real": 1797883725066,
-   "dsha": "2eb3fa6b52c41d59c0cdc7f756afd087ccc3360b"
+   "ver": "mxxpwuyfe7c738",
+   "real": 1797884334519,
+   "dsha": "da8f9dffb8c0df31b3c33e55ed7fc5e7ee27e083"
   },
   "auto2": {
    "meta": {

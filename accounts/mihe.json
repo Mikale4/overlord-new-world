@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Anya",
-    "lvl": 20,
+    "lvl": 22,
     "race": "Zombie",
     "date": "5th of the Lower Fire Month",
-    "time": "5:45 pm",
+    "time": "7:26 pm",
     "day": 5,
-    "real": 1797896380543,
-    "place": "Dragon Tusk Village",
-    "ver": "mxxx31q7736f96"
+    "real": 1797896539964,
+    "place": "E-Rantel",
+    "ver": "mxxx6gqk90e405"
    },
-   "ver": "mxxx31q7736f96",
-   "real": 1797896380543,
-   "dsha": "456f024cef35742f13cbeb274a3465ea6d58c71c"
+   "ver": "mxxx6gqk90e405",
+   "real": 1797896539964,
+   "dsha": "0d7a8e0499c9c215ecc38fec0f15c217420cba12"
   },
   "auto2": {
    "meta": {

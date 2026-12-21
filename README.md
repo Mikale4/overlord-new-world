@@ -2228,7 +2228,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     character's kind from one turn to the next.
   - **The skills, in the middle:** a grid of tiles that scrolls up and down, not sideways. Each tile shows the
     skill's icon in its element's colour, its name, its cost (MP, SP or free), its tier, and the turns left on a
-    cooldown. A skill you can't use now is greyed and says why ("Not enough MP", "Ready in 2 turns"). **1 to 9**
+    cooldown. A skill you can't use now is greyed and says why ("Not enough MP", "Ready in 2 turns"). A skill your
+    gear or body rules out for the whole fight isn't shown at all, and doesn't count in the kinds or the search:
+    bow shots with a gun or sword, melee-only arts with a bow or gun, shield skills with no shield, bare-fist arts
+    with a weapon in hand, flasks with no hands, songs with no voice. Gear can't change mid-fight, so they come
+    back as soon as you carry the right thing. **1 to 9**
     pick the first nine tiles shown. With more than ten skills a search box filters them by name (Enter picks the
     first match, Esc clears it).
   - **The star** on a tile pins it to Pinned. Pins are kept on that character in your save.

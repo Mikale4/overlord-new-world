@@ -741,7 +741,10 @@ export class BattleView {
     if (!this.b.canFlee) { this.toast('You cannot flee from this battle!'); return; }
     this.order({ op: 'flee', uid: u.uid });
   }
-  skillList(u) { return u.abilities.filter((id) => id !== 'attack' && ABILITIES[id] && !ABILITIES[id].fieldOnly && ABILITIES[id].kind !== 'passive'); }
+  // the skills the panel offers: not the plain attack, field-only spells or passives, and not what this unit's gear
+  // (or body) rules out for the whole fight (the owner: "if i cant use the skill because im wearing wrong equipment
+  // then it shouldnt even be visible here"); what is only out of reach now (MP, cooldown, used) still shows, greyed
+  skillList(u) { return u.abilities.filter((id) => id !== 'attack' && ABILITIES[id] && !ABILITIES[id].fieldOnly && ABILITIES[id].kind !== 'passive' && !this.b?.outOfReach?.(u, id)); }
   keys() {
     const inp = this.g.input, u = this.cur;
     if (inp.was('q')) this.camYawT += Math.PI / 4;

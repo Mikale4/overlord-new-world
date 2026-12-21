@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Battle panel hides skills your gear can't use.** The owner: "if i cant use the skill because im wearing wrong
+  equipment then it shouldnt even be visible here. its just taking up space". `Battle.outOfReach(u, id)`
+  (rpg/combat.js) gives the whole-fight reasons canUse gives (wrong weapon kind, melee/edged needs, shield, bare
+  fists, noHands + alchemy, noVoice + song); `BattleView.skillList` (game/battleview.js) drops those, so the grid,
+  the kinds rail counts, 1-9 and the search all skip them. MP/SP, cooldown and once-per-battle still show greyed.
+  tests/skill_reach.test.mjs. README "Your commands in battle".
 - **Flame auras (#314).** The owner: "tone down on the aura animations. Make them a bit more subtle. And they
   should be a bit more fiery-like animation, like how they are in Frieren (the anime) and Overlord (the anime)."
   README "What an aura looks like".

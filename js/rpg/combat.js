@@ -865,6 +865,17 @@ export class Battle {
     const m = value.match(/^(matk|heal|tatk)(\d+)/);
     return m ? Math.round(10 + (src.s[m[1]] || 0) * +m[2] * 1.5) : 0;
   }
+  // Out of reach for the whole battle because of what is in hand or what you are: the wrong weapon, no shield, no
+  // hands to throw a flask, no voice to sing. Gear does not change mid-fight, so the battle panel leaves these skills
+  // out instead of showing them greyed (game/battleview.js skillList). The same checks as canUse makes.
+  outOfReach(u, id) {
+    const ab = ABILITIES[id];
+    if (!ab) return null;
+    if (ab.requires?.shield && !u.shield && !u.wingShield) return 'Needs a shield';
+    if (u.noHands && ab.school === 'alchemy') return 'No hands to throw or pour a flask';
+    if (u.noVoice && ab.school === 'song') return 'No voice to sing with';
+    return ((u.kind === 'char' || u.handsCheck) && this.gearNeeds(u, ab.requires)) || null;
+  }
   // What a technique needs in hand (people only: a monster's claws and jaws are always to hand).
   gearNeeds(u, R) {
     if (!R) return null;

@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Anya",
-    "lvl": 9,
+    "lvl": 10,
     "race": "Zombie",
     "date": "2nd of the Lower Fire Month",
-    "time": "8:49 am",
+    "time": "12:24 pm",
     "day": 2,
-    "real": 1797894077135,
-    "place": "Eastern Hills",
-    "ver": "mxxvpoen81dc23"
+    "real": 1797894222063,
+    "place": "Carne Village",
+    "ver": "mxxvss8f6ba64f"
    },
-   "ver": "mxxvpoen81dc23",
-   "real": 1797894077135,
-   "dsha": "5ef57efafde01182c6d0566c5438a4f3bff2d23a"
+   "ver": "mxxvss8f6ba64f",
+   "real": 1797894222063,
+   "dsha": "2b6176ce311dbcdca22032b6cd646f88761db6b1"
   },
   "auto2": {
    "meta": {

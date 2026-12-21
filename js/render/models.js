@@ -577,6 +577,7 @@ export function classicHumanoid(sp) {
 // magical beast likewise, in its own body, with the armour it wears drawn as barding in that armour's colours.
 export function dragonModel(look = {}, o = {}) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  if (look.grand && !DETAILED) look = { ...look, grand: 0 }; // a Dragon Lord's greater body is a Detailed model; off, the young one's
   const A = look.barding ? ARMOR[look.barding] || ARMOR.leather : null;
   const B = buildBeastRace(A ? { ...look, barding: { body: look.armorCol ?? A.body, trim: A.trim } } : { ...look, barding: null }, { scale: o.scale || 0.42 }, mat);
   const root = new THREE.Group(); root.add(B.body);
@@ -610,6 +611,7 @@ export function quadruped(type, o = {}) {
     horse: { c: 0x6a4a30, c2: 0x3a2a1a, bw: 8, bh: 9, bl: 20, leg: 13, head: [5, 7, 9], scale: 1.25, tail: 0x2a1a10 },
     roach: { c: 0x5a3218, c2: 0x8a5a34, bw: 7, bh: 3, bl: 14, leg: 2, head: [4, 3, 3], scale: 0.75 },
     roach_king: { c: 0x2a1a12, c2: 0x4a2a18, bw: 7, bh: 3, bl: 14, leg: 2, head: [4, 3, 3], scale: 1.5 },
+    frost_dragon: { c: 0xb9d3e3, c2: 0xeef4f7, bw: 10, bh: 9, bl: 24, leg: 11, head: [6, 6, 11], scale: 1.8 }, // (it had none: with Detailed models off a frost dragon failed to build)
     skeletal_dragon: { c: 0xdcd4c0, c2: 0x8a826e, bw: 10, bh: 9, bl: 26, leg: 12, head: [6, 6, 11], scale: 2, bony: true },
     platinum_dragon: { c: 0xd9dcd6, c2: 0xa8a88e, bw: 11, bh: 10, bl: 27, leg: 12, head: [7, 7, 12], scale: 2.1 },
   }[type] || {};

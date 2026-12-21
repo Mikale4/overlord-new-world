@@ -324,6 +324,9 @@ This game's own:
   rules).
 - Their looks. They use the game's own presets and dragon body: Azuth's crimson suit, the platinum armour, Rigrit's
   dark robe.
+- **The greater dragons' body** (owner's request: the evolved and superior dragons get a grander, bigger model).
+  Tsaindorcus, Olasird'arc and a dragon you play once it is a Dragon Lord are drawn in it. Their shape and their size
+  (Olasird'arc about 5.3 m, Tsaindorcus about 6.4 m) are this game's own; no figure is taken from the books.
 
 Not done:
 - **No scenes** for Tsaindorcus, Riku Aganeia, Rigrit or Red Drop, and no place for them in the world.

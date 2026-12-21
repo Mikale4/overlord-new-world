@@ -426,8 +426,8 @@ const DRAGON = [
   { base: 0xaac8dc, belly: 0xe6eff4, ridge: 0x7494b0, horn: 0xd4dde4, eye: 0x9ee6ff, body: [13, 11.8, 21], fat: true, specs: true }, // Hejinmal
 ];
 // Tsaindorcus Vaision, the Platinum Dragon Lord: white gold, crowned, bigger than any of Feo Berkana's (the colours
-// are the books' name for him; the build is the frost dragons' own body)
-const PLATINUM = { base: 0xd9dcd6, belly: 0xf4f0e0, ridge: 0xa8a88e, horn: 0xf2e6c0, eye: 0x8fd8ff, body: [12.5, 11.5, 23], crown: true };
+// are the books' name for him; the build is the greater dragons' body, grandDragon, with a metal's shine on its scales)
+const PLATINUM = { base: 0xd9dcd6, belly: 0xf4f0e0, ridge: 0xa8a88e, horn: 0xf2e6c0, eye: 0x8fd8ff, body: [12.5, 11.5, 23], crown: true, metal: true };
 function frostDragon(M, P) {
   const L = 18, [bx, by, bz] = P.body, cy = L + 12;
   const scale = (c, x, y, z) => { const h = H(Math.floor(x / 2), Math.floor(y / 2), Math.floor(z / 2)); return h < 0.18 ? shade(c, 0.86) : h > 0.86 ? tint(c, 0.16) : c; };
@@ -502,6 +502,116 @@ function frostDragon(M, P) {
   path(Tl, pts, (x, y, z) => scale(P.base, x, y, z));
   for (let i = 2; i < N; i += 3) { const [x, y, z, r] = pts[i]; Tl.set(x, y + r + 1, z, P.ridge); Tl.set(x, y + r + 2, z - 0.5, P.ridge); }
   const e = pts[N]; Tl.ell(e[0], e[1], e[2] - 2, 3, 0.7, 3, P.ridge);
+}
+
+// A greater dragon (owner's request: the frost dragons' lord, a dragon you play who has become a Dragon Lord, and the
+// Platinum Dragon Lord are grander than the rest): the same frost dragon, but a third bigger and heavier everywhere,
+// with its wings half spread and raised over its back, the membrane scalloped between the fingers, a long arched neck,
+// a heavy skull under a crown of three pairs of horns and a frill of spines at the jaw, armoured plates down the spine,
+// thick legs with four claws to a foot, and a long tail ending in a spade. P.metal: scales with a metal's shine (the
+// Platinum Dragon Lord). All of the shape is this game's own.
+// a flat triangle of voxels (a wing's membrane), its far edge scalloped: sag 0..1 pulls the edge b→c in at its middle
+function tri(g, a, b, c, col, sag = 0) {
+  const lab = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), lac = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+  const nu = Math.ceil(lab * 2.2), nv = Math.ceil(lac * 2.2);
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+    const u = i / nu, v = j / nv, w = u + v; if (w > 1) continue;
+    if (sag && w > 0.55 && w > 1 - sag * Math.sin(Math.PI * (w ? v / w : 0))) continue;
+    g.set(a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * v, a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * v, a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * v, typeof col === 'function' ? col(Math.round(a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * v), Math.round(a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * v), Math.round(a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * v)) : col);
+  }
+}
+function grandDragon(M, P) {
+  const L = 22, bx = P.body[0] * 1.2, by = P.body[1] * 1.15, bz = P.body[2] * 1.15, cy = L + 14;
+  const hi = P.metal ? 0.34 : 0.16, lo = P.metal ? 0.8 : 0.86;
+  const scale = (c, x, y, z) => { const h = H(Math.floor(x / 2), Math.floor(y / 2), Math.floor(z / 2)); return h < 0.18 ? shade(c, lo) : h > (P.metal ? 0.8 : 0.86) ? tint(c, hi) : c; };
+  const plates = (z) => ((Math.floor(z / 2) % 2 === 0) ? shade(P.belly, 0.88) : P.belly); // the belly's broad plates
+  const coat = (x, y, z) => (y < cy - by * 0.42 ? plates(z) : scale(P.base, x, y, z));
+  const T = M.part('torso', null, [0, L, 0]);
+  T.ell(0, cy, -2, bx, by, bz, coat); // the barrel of the body
+  T.ell(0, cy + 1, 15, bx * 0.94, by * 1.02, 10.5, coat); // a deep chest
+  for (const s of [-1, 1]) {
+    T.ell(s * bx * 0.68, cy + by * 0.32, 13, bx * 0.44, by * 0.58, 7.5, coat); // the shoulders
+    T.ell(s * bx * 0.66, cy + by * 0.18, -16, bx * 0.47, by * 0.64, 9.5, coat); // the haunches
+  }
+  // the neck: thick at the chest, arched up and forward, pale plates down the throat
+  const npts = [[0, cy + 4, 22, 8.4], [0, cy + 11, 29, 7.2], [0, cy + 19, 34, 6.2], [0, cy + 27, 37.5, 5.4], [0, cy + 33, 40.5, 4.9]];
+  const neckZ = (y) => { const t = Math.max(0, Math.min(1, (y - (cy + 4)) / 29)); return 22 + t * 18.5; };
+  path(T, npts, (x, y, z) => (z - neckZ(y) > 3.2 ? plates(y) : scale(P.base, x, y, z)));
+  // armoured plates down the spine, tallest over the back, from the skull to the root of the tail
+  // (the body's top is measured first: measured as it goes, each plate would stand on the last one)
+  const ridge = [];
+  for (let z = 40; z >= -27; z -= 3) ridge.push([z, topY(T, 0, z)]);
+  for (const [z, y] of ridge) {
+    if (y == null) continue;
+    const n = z > 22 ? 3 : z > -20 ? 5 : 4;
+    for (let k = 1; k <= n; k++) {
+      const c = k === n ? tint(P.ridge, P.metal ? 0.45 : 0.28) : P.ridge;
+      T.set(0, y + k, z - k * 0.6, c);
+      if (k < n - 1) { T.set(0, y + k, z - k * 0.6 + 1, c); T.set(0, y + k, z - k * 0.6 - 1, c); }
+    }
+  }
+  // the wings: raised over the back and half spread, three long fingers and the membrane between them, scalloped
+  const mem = (x, y, z) => { const h = H(x, Math.floor(y / 2), Math.floor(z / 2)); return h < 0.16 ? shade(P.ridge, 0.85) : mix(P.ridge, P.base, P.metal ? 0.55 : 0.38); };
+  const bone = (x, y, z) => scale(P.ridge, x, y, z);
+  for (const s of [-1, 1]) {
+    const J0 = [s * bx * 0.78, cy + by * 0.72, 10], J1 = [s * (bx + 8), cy + by + 13, 5], J2 = [s * (bx + 13), cy + by + 25, -3];
+    const F = [[s * (bx + 27), cy + by + 31, -13], [s * (bx + 31), cy + by + 13, -24], [s * (bx + 23), cy + by - 2, -34], [s * (bx + 8), cy + by * 0.35, -38]];
+    const back = [s * bx * 0.86, cy + by * 0.5, -22];
+    path(T, [[...J0, 2.4], [...J1, 1.9]], bone);
+    path(T, [[...J1, 1.9], [...J2, 1.5]], bone);
+    for (let i = 0; i < 3; i++) path(T, [[...J2, 1.2], [...F[i], 0.45]], bone);
+    tri(T, J2, F[0], F[1], mem, 0.18);
+    tri(T, J2, F[1], F[2], mem, 0.18);
+    tri(T, J2, F[2], F[3], mem, 0.14);
+    tri(T, J2, F[3], J1, mem);
+    tri(T, J1, F[3], J0, mem);
+    tri(T, J0, F[3], back, mem, 0.1);
+    T.ell(...J2, 1.9, 1.9, 1.9, P.horn); // the claw at the wrist
+    path(T, [[J2[0], J2[1] + 1.5, J2[2] + 1, 0.9], [J2[0] + s * 0.5, J2[1] + 4.5, J2[2] + 3.5, 0.35]], P.horn);
+  }
+  // the head: a heavy skull, a long snout, a brow over each eye, three pairs of horns, a frill of spines at the jaw
+  const hy = cy + 34, Hd = M.part('head', 'torso', [0, hy, 42]);
+  const hc = (x, y, z) => scale(P.base, x, y, z);
+  Hd.ell(0, hy + 3, 45, 6, 5.2, 6.8, hc);
+  path(Hd, [[0, hy + 2.6, 48, 4.6], [0, hy + 1.6, 58, 3.3]], hc);
+  for (const s of [-1, 1]) {
+    Hd.ell(s * 3.7, hy + 6, 48.5, 2.1, 1.3, 3.4, P.ridge);
+    eye(Hd, s, hy + 4, 50, glow(P.eye), 0x0a1a2a);
+    path(Hd, [[s * 3, hy + 6.5, 45, 1.9], [s * 5, hy + 10.5, 39, 1.5], [s * 6.6, hy + 12.5, 32, 1.05], [s * 7.1, hy + 12, 26, 0.65], [s * 6.7, hy + 10.5, 21.5, 0.35]], P.horn); // the great horns, swept back
+    path(Hd, [[s * 4.8, hy + 4, 43, 1.25], [s * 8.2, hy + 5, 39, 0.9], [s * 10.2, hy + 5.6, 35, 0.55], [s * 11.2, hy + 6.6, 32, 0.3]], P.horn); // the second pair, out to the sides
+    path(Hd, [[s * 2.1, hy + 7.5, 48, 0.85], [s * 2.7, hy + 10.5, 46, 0.5], [s * 2.9, hy + 12, 45, 0.3]], P.horn); // the brow horns
+    for (const [dy, dz] of [[1.5, -0.5], [-0.5, 0.5], [-2.5, 1]]) path(Hd, [[s * 4.9, hy + dy, 42 + dz, 0.9], [s * 8.2, hy + dy - 1.5, 38 + dz, 0.45]], P.ridge); // the frill
+    const zf = frontZ(Hd, s, hy + 2); if (zf != null) Hd.set(s, hy + 2, zf, 0x24384a); // nostrils
+  }
+  for (let z = 38; z <= 47; z += 2) { const y = topY(Hd, 0, z); if (y != null) { Hd.set(0, y + 1, z, P.horn); Hd.set(0, y + 2, z - 1, P.horn); } } // a crest down the skull
+  const fang = (g, at) => { for (let z = 49; z <= 58; z++) for (const x of [-2, -1, 1, 2]) { const y = at(g, x, z); if (y != null && (z + x) % 2 === 0) g.set(x, y, z, 0xf2f6f8); } };
+  fang(Hd, bottomY);
+  const J = M.part('jaw', 'head', [0, hy + 0.6, 44]);
+  path(J, [[0, hy + 0.2, 44, 3.5], [0, hy - 0.6, 56, 2.6]], (x, y, z) => (y < hy - 0.8 ? P.belly : hc(x, y, z)));
+  for (const z of [46, 49, 52]) path(J, [[0, hy - 2.5, z, 0.7], [0, hy - 5, z - 1.5, 0.3]], P.ridge); // spines under the chin
+  fang(J, topY);
+  // the legs: heavy, plated at the knee, four claws to a foot and one behind
+  const legC = (x, y, z) => scale(P.base, x, y, z), claw = P.metal ? 0x3a3428 : 0x1a2430;
+  for (const id of LEGS) {
+    const s = SIDE[id], front = id[0] === 'F', x = s * (bx - 3.5), lx = s * (bx - 2.5);
+    const up = front ? [[x, L + 11, 14, 5.2], [lx, L - 1, 16, 4.1]] : [[x, L + 12, -16, 6.6], [lx, L + 1, -10, 5]];
+    const lo = front ? [[lx, L - 1, 16, 4.1], [lx, 5, 15, 3.3], [lx, 2, 17, 3]] : [[lx, L + 1, -10, 4.3], [lx, 7, -19, 3.3], [lx, 2, -17, 3]];
+    const [U, D] = leg(M, id, up, lo, legC, legC);
+    U.ell(lx, front ? L - 1 : L + 1, front ? 18.5 : -7.5, 2.6, 2.4, 1.6, P.ridge); // the knee plate
+    const fz = front ? 18 : -14;
+    D.ell(lx, 1.8, fz, 3.7, 1.8, 4.1, shade(P.base, 0.85));
+    for (const dx of [-2.3, -0.8, 0.8, 2.3]) D.line(lx + dx, 1.2, fz + 3.3, lx + dx * 1.15, 0, fz + 6.2, claw);
+    D.line(lx, 1.5, fz - 3.6, lx, 0, fz - 5.4, claw);
+  }
+  // the tail: long and heavy, plates along it, and a spade at its end
+  const Tl = M.part('tail', 'torso', [0, L + 12, -26]);
+  const N = 32, pts = [];
+  for (let i = 0; i <= N; i++) { const t = i / N; pts.push([Math.sin(t * 3.5) * 5 * t, L + 12 - t * 10 + Math.sin(t * Math.PI) * 3, -26 - t * 64, 8 - t * 7]); }
+  path(Tl, pts, (x, y, z) => scale(P.base, x, y, z));
+  for (let i = 2; i < N; i += 3) { const [x, y, z, r] = pts[i]; for (let k = 1; k <= (i < N / 2 ? 3 : 2); k++) Tl.set(x, y + r + k, z - k * 0.5, k > 1 ? tint(P.ridge, 0.2) : P.ridge); }
+  const e = pts[N];
+  Tl.ell(e[0], e[1], e[2] - 3, 4.6, 0.8, 4.2, P.ridge);
+  for (const s of [-1, 1]) path(Tl, [[e[0] + s * 3, e[1], e[2] - 1, 0.8], [e[0] + s * 6, e[1], e[2] + 2, 0.35]], P.ridge);
 }
 
 // a Skeletal Dragon: a dragon's bones raised by necromancy, the books' undead that no spell of the sixth tier or lower
@@ -688,9 +798,10 @@ function magicalBeast(M, P) {
 
 // ------------------------------------------------------------------------------------------ building
 const SPECIES = {
-  frost_dragon: { k: 1.6, variants: DRAGON.length, build: (M, v) => frostDragon(M, DRAGON[v]) },
+  // (Olasird'arc, variant 0, is drawn as a greater dragon: grandDragon)
+  frost_dragon: { k: 1.6, variants: DRAGON.length, build: (M, v) => (v === 0 ? grandDragon : frostDragon)(M, DRAGON[v]) },
   skeletal_dragon: { k: 2.2, variants: 1, build: (M) => skeletalDragon(M) },
-  platinum_dragon: { k: 1.9, variants: 1, build: (M) => frostDragon(M, PLATINUM) }, // the Platinum Dragon Lord (data/monsters.js tsaindorcus)
+  platinum_dragon: { k: 3.1, variants: 1, build: (M) => grandDragon(M, PLATINUM) }, // the Platinum Dragon Lord (data/monsters.js tsaindorcus): the greatest of them
   wolf: { k: 1, variants: WOLF.length, build: (M, v) => canine(M, WOLF[v], false) },
   dire_wolf: { k: 1.4, variants: DIRE.length, build: (M, v) => canine(M, DIRE[v], true) },
   hell_hound: { k: 1.3, variants: HELL.length, build: (M, v) => canine(M, HELL[v], true) },
@@ -731,9 +842,10 @@ export function buildBeast(type, o, mat) {
 // look.feature the underside, look.eyes, look.horns (null: swept back; 'crown': a second pair and a crest; 'straight').
 export function dragonPalette(look = {}) {
   const base = look.skin ?? DRAGON[1].base;
-  return { base, belly: look.feature ?? DRAGON[1].belly, ridge: mix(shade(base, 0.62), 0x3a4a6a, 0.25), horn: tint(mix(base, 0xd8d0c0, 0.6), 0.3), eye: look.eyes ?? DRAGON[1].eye, body: [10, 9.2, 21], crown: look.horns === 'crown', horns: look.horns };
+  return { base, belly: look.feature ?? DRAGON[1].belly, ridge: mix(shade(base, 0.62), 0x3a4a6a, 0.25), horn: tint(mix(base, 0xd8d0c0, 0.6), 0.3), eye: look.eyes ?? DRAGON[1].eye, body: [10, 9.2, 21], crown: look.horns === 'crown', horns: look.horns, ...(look.grand ? { grand: true } : {}) };
 }
-export const dragonData = (look) => { const P = dragonPalette(look); return measured('d:' + JSON.stringify(P), (M) => frostDragon(M, P)); };
+// look.grand: one who has become a Dragon Lord (game/entities.js lookForChar) is drawn as a greater dragon
+export const dragonData = (look) => { const P = dragonPalette(look); return measured('d:' + JSON.stringify(P), (M) => (P.grand ? grandDragon : frostDragon)(M, P)); };
 export function buildDragon(look, o, mat) { return rigBeast(dragonData(look), SPECIES.frost_dragon.k * (o.scale || 1), mat); }
 // A magical beast in the colours and shape a look gives it: look.skin the fur, look.feature the mana markings,
 // look.eyes, look.horns, look.ears, look.mane, look.tailShape; look.barding { body, trim } when it wears armour.

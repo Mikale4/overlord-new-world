@@ -822,8 +822,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     (Acid Flask and the other flasks, from Alchemist), two weapons, or a lockpick. Those show "(no hands for it)" on
     the class cards and are greyed out in battle with the reason. A Fighter's Shield Bash is a blow of the wing. Horses will not carry it, no disguise hides it, and townsfolk are terrified of it. Its line: Young
     Dragon (Rime Breath, a line of frost; Wing Buffet), then Dragon Lord at level 40 (Dragon Fear; Fortress), with
-    branches Wyrm Ravager (Wyrm Rake) and Frostwyrm Sorcerer (Glacial Storm). A frost dragon lives about 1,500 years
-    in this game's reckoning.
+    branches Wyrm Ravager (Wyrm Rake) and Frostwyrm Sorcerer (Glacial Storm). Once it has a level of Dragon Lord it is
+    drawn in the greater dragons' body (see The greater dragons, under Sound and look), in the colours you chose: about 2.1 m
+    tall at its full growth, where a young one of the same growth stands 1.5 m (Detailed models only). A frost dragon
+    lives about 1,500 years in this game's reckoning.
   - **Death Knight** (the undead knight Ainz makes with Create Undead: a tower shield, a flamberge, red points of
     light for eyes): +3 Strength, +2 Constitution, +10% max HP, undead (holy +50%, negative energy heals it, immune to
     poison, sleep, fear and bleeding). Two rules are the books' own: once a battle it survives a killing blow at 1 HP,
@@ -3564,7 +3566,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
         at 88: as tough as plate, a sword, Cleave, Power Strike and Fortress, flying, deaf to fear, charm and sleep)
         that **stays the whole battle**, but only while he does (owner's rule): he moves it, so when he falls, it falls
         with him, an empty suit of armour. Once a battle. His level, numbers and the armour's kit
-        are this game's own.
+        are this game's own. He is drawn as the greatest of the greater dragons (see Sound and look), about 6.4 m tall.
       - **Rigrit Bers Caurau**, of the Thirteen Heroes, once of Blue Rose, fights as a necromancer and summoner
         (Mage 15, Necromancer 15, Summoner 10, Archmage 5, this game's own build and level).
     - **Up to two of yours can enter** (this game's own). Choose who goes in on the Tournament tab: you, the
@@ -5326,6 +5328,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   proportions are this game's). They trot with knees and hocks that fold, open
   their jaws to bite, and fall onto their side when they die. "Detailed models" in Settings switches people and
   animals back to the old blocky models.
+- **The greater dragons** (owner's request: the dragons who have risen above the rest get a grander, bigger body):
+  Olasird'arc Haylilyal, lord of Feo Berkana's frost dragons, Tsaindorcus Vaision, the Platinum Dragon Lord, and a
+  dragon you play once it is a Dragon Lord. A third bigger and heavier everywhere than a frost dragon, with its
+  wings raised over its back and half spread (three long fingers, the membrane scalloped between them), a long
+  arched neck, a heavy skull under three pairs of horns with a frill of spines at the jaw, armoured plates down the
+  spine, thick legs with four claws to a foot, and a long tail ending in a spade. Olasird'arc in his hall stands
+  about 5.3 m tall, three times a man and twice the height of his wives and of Hejinmal; Tsaindorcus about 6.4 m,
+  his scales with a metal's shine. (Before, the Platinum Dragon Lord was drawn smaller than one of Olasird'arc's
+  wives.) The shapes are this game's own. It is a Detailed model: with Detailed models off every dragon is the old
+  blocky beast, and a Dragon Lord you play keeps a young dragon's body.
 - **Colours: Vivid or Legacy colours** (Settings; Vivid unless you choose otherwise). It changes how people,
   monsters, animals and held things are shaded. The land and buildings look the same either way.
   - **Vivid** shades each face the way Trap Trick's own game does: the painted colour is darkened before the screen

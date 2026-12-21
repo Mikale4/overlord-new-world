@@ -75,6 +75,9 @@ export function lookForChar(c) {
     // a dragon or a magical beast you play grows as it gains levels, to half again its starting size by level 25
     // (this game's); a magical beast's armour is drawn as barding over its back
     ...(RACES[c.race]?.beast ? { scale: 1 + Math.min(0.5, 0.02 * Object.values(c.classes || {}).reduce((a, b) => a + b, 0)) } : {}),
+    // a dragon you play who has become a Dragon Lord (the Frost Dragon's racial class) takes the greater dragon's body
+    // (render/beasts.js grandDragon, with Detailed models on)
+    ...(RACES[c.race]?.beast === 'frost_dragon' && (c.classes?.dragon_lord | 0) > 0 ? { grand: 1 } : {}),
     ...(RACES[c.race]?.beast === 'magical_beast' ? { barding: body ? body.vis?.armor || 'leather' : null } : {}),
   };
 }

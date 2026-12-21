@@ -126,6 +126,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The greater dragons (owner's request: a grander, bigger model for the evolved dragons).** render/beasts.js
+  `grandDragon(M, P)` (P.body ×1.2/1.15/1.15, raised half-spread wings built with `tri` membranes, three pairs of
+  horns, spine plates, spade tail; `P.metal` shines). Used by SPECIES frost_dragon variant 0 (Olasird'arc), by
+  platinum_dragon (k 3.1, PLATINUM.metal), and by a played dragon's look with `grand` (game/entities.js lookForChar:
+  race frost_dragon with `dragon_lord` > 0; beasts.js dragonPalette/dragonData). models.js dragonModel drops `grand`
+  when Detailed models is off. The spine plates read every `topY` before placing any (measured as they went, each
+  plate stood on the last and made a pole). About 60k triangles each (merged), against 26k for a frost dragon:
+  tests/models.test.mjs allows the greater ones 65k and 3–7.5 m at scale 1, and checks they tower over the rest.
+  Also fixed: the classic (Detailed off) quadruped table had no `frost_dragon`, so every frost dragon threw
+  (`def.head` undefined) with Detailed models off. tests/grand_dragon.test.mjs. Checked in renders: Olasird'arc 5.3 m
+  tall in his hall's look, Tsaindorcus 6.4 m, a played Dragon Lord 2.1 m at full growth (a young one 1.5 m).
 - **Red Drop disbanded (owner's rule: no source shows its other members), `HOUSE_VER` 12.** CURATED `red_drop` and
   KINDS.red_drop are gone; `own: 'azuth'` (30) and `own: 'luisenberg'` (32) are SOLOS in the tournament pool. The save
   program marks a house row missing from a newer list `out`, so the ladder drops h~red_drop. tests/reddrop_cup.test.mjs

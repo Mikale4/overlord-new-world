@@ -7,6 +7,7 @@ import { buildFolk, rigFolk } from '../js/render/folk.js';
 import { buildHorror } from '../js/render/horror.js';
 
 const tris = (o) => { let n = 0; o.traverse((m) => { if (m.isMesh && m.geometry.index) n += m.geometry.index.count / 3; }); return n; };
+const GRAND = (type, v) => type === 'platinum_dragon' || (type === 'frost_dragon' && v % 3 === 0); // (three frost dragon variants: 0, and 3 which wraps to 0, is the lord)
 
 test('every animal and colour variant builds a quad rig with knees, a head and a tail', () => {
   for (const type of BEASTS) for (let v = 0; v < 4; v++) {
@@ -19,9 +20,12 @@ test('every animal and colour variant builds a quad rig with knees, a head and a
     // a roach is as long as your arm, and low; Kyouhukou stands about 30 cm tall (the story's)
     if (type === 'roach_king') assert.ok(B.height > 0.3 && B.height < 0.6, type + ' height ' + B.height);
     else if (type === 'skeletal_dragon') assert.ok(B.height > 3 && B.height < 6, type + ' height ' + B.height); // a dragon's bones tower over a man
+    // the greater dragons (render/beasts.js grandDragon: the frost dragons' lord, variant 0, and the Platinum Dragon Lord)
+    // are far bigger than the rest, and allowed more triangles: there are only ever one or two of them about
+    else if (GRAND(type, v)) assert.ok(B.height > 3 && B.height < 7.5, type + ' height ' + B.height);
     else assert.ok(B.height > (type === 'roach' ? 0.15 : 0.5) && B.height < 3.2, type + ' height ' + B.height);
     const n = tris(B.body);
-    assert.ok(n > (type === 'roach_king' ? 800 : 2000) && n < 40000, type + ' triangles ' + n); // Kyouhukou is a foot tall
+    assert.ok(n > (type === 'roach_king' ? 800 : 2000) && n < (GRAND(type, v) ? 65000 : 40000), type + ' triangles ' + n); // Kyouhukou is a foot tall
   }
   // the knees hang under the hips: each shin joint sits below its leg joint
   const W = buildBeast('wolf', { variant: 0 }, new THREE.MeshLambertMaterial());
@@ -110,4 +114,13 @@ test('Frieren uses the articulated staff rig up close and can still use classic 
   } finally {
     setDetailedPeople(prior);
   }
+});
+
+test('the greater dragons are grander than the rest: the lord over his wives and Hejinmal, and the Platinum Dragon Lord over all', () => {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const h = (t, v, scale) => buildBeast(t, { variant: v, scale }, mat).height;
+  // as Feo Berkana draws them (data/monsters.js looks): the lord at 1.6, a wife at 1.3, Hejinmal at 1.2
+  const lord = h('frost_dragon', 0, 1.6), wife = h('frost_dragon', 1, 1.3), hej = h('frost_dragon', 2, 1.2), plat = h('platinum_dragon', 0, 1);
+  assert.ok(lord > wife * 1.5 && lord > hej * 1.5, `the lord ${lord} over a wife ${wife} and Hejinmal ${hej}`);
+  assert.ok(plat > lord, `Tsaindorcus ${plat} over Olasird'arc ${lord}`);
 });

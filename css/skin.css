@@ -223,6 +223,8 @@ kbd { background: linear-gradient(180deg, #3a2c58, #1a1228); border: 1px solid r
 .tchip { border-radius: 2px; }
 .bt-round { background: radial-gradient(120% 90% at 50% -30%, rgba(132,88,240,0.32), transparent 65%), linear-gradient(180deg, #1d1630, #0b0812); border-right-color: rgba(226,191,110,0.45); border-radius: 2px 0 0 2px; }
 .bt-side .cmd.skipnow { background: linear-gradient(180deg, rgba(120,84,200,0.55), rgba(30,20,52,0.85)); box-shadow: 0 0 14px rgba(155,114,255,0.45); }
+.bt-side .cmd.skipnow.pulse { animation-name: skipPulseV; }
+@keyframes skipPulseV { 0%, 100% { transform: scale(1); box-shadow: 0 0 14px rgba(155,114,255,0.45); } 50% { transform: scale(1.14); box-shadow: 0 0 24px 7px rgba(196,160,255,.9), 0 0 6px rgba(255,230,168,.9) inset; border-color: #ffe6a8; color: #fff; } }
 .tchip.ally { background: linear-gradient(180deg, rgba(50,100,190,0.8), rgba(20,36,80,0.85)); }
 .tchip.enemy { background: linear-gradient(180deg, rgba(170,30,50,0.8), rgba(70,10,20,0.85)); }
 .tchip.now { border-color: var(--gold2); animation: skinBreath 1.8s ease-in-out infinite; }

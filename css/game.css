@@ -356,7 +356,12 @@ details summary { cursor: pointer; color: var(--gold); margin: 8px 0; }
 .bt-round small { font-size: 8.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .bt-round b { font-family: var(--display); font-size: 17px; font-weight: 600; color: var(--gold2); text-shadow: 0 0 10px rgba(240,200,120,0.35); }
 .bt-round b + small { letter-spacing: .04em; text-transform: none; }
-.bt-side .cmd.skipnow { border-color: rgba(240,216,152,0.7); color: #ffe6a8; animation: skipIn .5s ease-out; }
+.bt-side .cmd.skipnow { border-color: rgba(240,216,152,0.7); color: #ffe6a8; }
+.bt-side .cmd.skipnow.fresh { animation: skipIn .5s ease-out; }
+/* a fight between players: waiting on the other's answer; pressed again after the prompt (both screens pulse) */
+.bt-side .cmd.skipnow.asking { opacity: .72; cursor: progress; }
+.bt-side .cmd.skipnow.pulse { animation: skipPulse .9s ease-in-out infinite; }
+@keyframes skipPulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,214,120,0); } 50% { transform: scale(1.14); box-shadow: 0 0 18px 5px rgba(255,214,120,.8); border-color: #fff0c4; color: #fff; } }
 @keyframes skipIn { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
 .bt-acting.skipping { color: #ffe6a8; letter-spacing: .04em; }
 .tchip span { max-width: 74px; overflow: hidden; text-overflow: ellipsis; }

@@ -126,6 +126,22 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Skip by vote in a fight between two players.** The owner: "if there is a fight between 2 players (like a
+  real-time fight, not the arena), pressing the skip button should prompt both players with a choice. if both players
+  agree to skip then it happens. both players can skip as early as round 1. ... to prevent prompt spamming, the prompt
+  only appears the first time. if players deny to skip, but then hit the skip button again, instead of a prompt, the
+  skip button will now pulsate, alerting both players visually that it has been pressed again." game/cooppvp.js: the
+  pure vote (`newVote`, `skipPress` → ask|wait|go|ping, `skipHeard` → prompt|pulse|go, `skipPulsing`; SKIP_ASK_MS
+  20 s, SKIP_PULSE_MS 15 s) and CoopPvp.skipPress/gotSkip/skipGo over one message, `v.sk` {bid, a: ask|yes|no|ping|go}.
+  A press while the other's press still pulses is the second yes (that is how a later agreement happens without a
+  second prompt). skipGo sets the vote done and calls BattleView.startSkip(true) on each game; the owner's game sends
+  `go` to the watchers. The skip itself is view-only (instant waits, `this.auto` on), so the shared battle stays in
+  step through the usual orders: checked in a two-page browser run (scratch harness relaying `C.send` between two
+  games): same round, turn and HP on both at every sample, to the end, no errors. battleview.js: `pvpSkip()`,
+  canSkip from round 1 for the fight's two players (not watchers, not shared monster fights), `skipPulse()`, the
+  button's `asking`/`pulse` classes (the pulse keeps its beat across redraws with a negative animation-delay), and
+  `fresh` so the slide-in plays once instead of on every redraw. tests/pvp_skip.test.mjs. Note for test tools:
+  Playwright waits for a pulsing button to stop moving before it clicks; click it with `force: true`.
 - **Guests start day 1 at a random stop of their route.** The owner: "on day 1, have rimuru always start in a random
   place on the map instead of always starting in carne village. actually, that goes for all guest characters. they have
   their routines, so on day 1, they should start on one of their routine locations randomly". sim/rimuru.js and

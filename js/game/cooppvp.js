@@ -15,6 +15,7 @@
 // bounty if anyone saw). Defending yourself costs nothing. Attacking someone whose wanted poster you hold is no crime,
 // and beating them brings them in (game/coopwanted.js).
 import * as CH from '../rpg/character.js';
+import { esc } from '../ui/dom.js';
 
 export const ASK_MS = 8000; // how long to wait for the other game to answer an attack
 export const STRUCK_MS = 30 * 60 * 1000; // how long someone who attacked you counts as having struck first (real time)
@@ -32,6 +33,41 @@ export function pvpOutcome(meta, me, state) {
   return { role: def ? 'def' : 'atk', won: mineWon, lost: mineLost, other: def ? meta.pvpAtk : meta.pvpDef, town: !!meta.pvpTown };
 }
 
+// Skip in a fight between players (the owner: "pressing the skip button should prompt both players with a choice. if
+// both players agree to skip then it happens. both players can skip as early as round 1. ... to prevent prompt
+// spamming, the prompt only appears the first time. if players deny to skip, but then hit the skip button again,
+// instead of a prompt, the skip button will now pulsate, alerting both players visually that it has been pressed
+// again"). The first press asks the other player; after that a press makes the button pulse on both screens for
+// SKIP_PULSE_MS, and pressing it while the other player's press still pulses is the second yes: the fight skips.
+export const SKIP_ASK_MS = 20000; // how long the other player has to answer the one prompt (unanswered is a no)
+export const SKIP_PULSE_MS = 15000; // how long a press after the prompt pulses, and stands as a yes
+export const newVote = (bid) => ({ bid, asked: false, waiting: 0, mine: 0, theirs: 0, done: false });
+// You press Skip: 'ask' (the prompt goes to the other player), 'wait' (still waiting on their answer), 'go' (they
+// pressed it too, just now: you both agree) or 'ping' (a press after the prompt: the button pulses on both screens).
+export function skipPress(v, now) {
+  if (v.done) return 'done';
+  if (v.waiting && now - v.waiting < SKIP_ASK_MS + 4000) return 'wait';
+  v.waiting = 0;
+  if (v.theirs && now - v.theirs < SKIP_PULSE_MS) return 'go';
+  if (!v.asked) { v.asked = true; v.waiting = now; return 'ask'; }
+  v.mine = now;
+  return 'ping';
+}
+// The other player pressed it: their first press ('ask': 'prompt' you, or 'go' if you had asked too at the same
+// time), or a later one ('ping': 'pulse', or 'go' if your own press still stands).
+export function skipHeard(v, a, now) {
+  if (v.done) return 'done';
+  if (a === 'ask') {
+    if (v.waiting && now - v.waiting < SKIP_ASK_MS + 4000) return 'go';
+    v.asked = true;
+    return 'prompt';
+  }
+  v.theirs = now;
+  return v.mine && now - v.mine < SKIP_PULSE_MS ? 'go' : 'pulse';
+}
+// Is the Skip button pulsing (a press after the prompt, either player's, still standing)?
+export const skipPulsing = (v, now) => !!v && !v.done && [v.mine, v.theirs].some((t) => t && now - t < SKIP_PULSE_MS);
+
 export class CoopPvp {
   constructor(g, C) {
     this.g = g; this.C = C;
@@ -39,6 +75,7 @@ export class CoopPvp {
     C.on('v.atk', (from, m) => this.gotAttack(from, m));
     C.on('v.kit', (from, m) => this.gotKit(from, m));
     C.on('v.no', (from, m) => { if (this.asking?.key === from) this.asking = null; this.g.ui.toast?.(String(m.why || 'Not now.').slice(0, 140), 4000); });
+    C.on('v.sk', (from, m) => this.gotSkip(from, m));
     (C.menu ||= []).push((key, R) => this.menu(key, R));
   }
   get S() { return this.g.S; }
@@ -96,6 +133,76 @@ export class CoopPvp {
     g.journal(`${this.C.nameOf(from)} attacked you!`, true);
     this.C.send(from, { k: 'v.kit', kit: this.C.battle.kit() });
   }
+  // ------------------------------------------------------------------ Skip, by vote
+  // The fight between players this game is in, as a player of it (not watching): { b, cb, other }, or null.
+  skipFight() {
+    const g = this.g, b = g.battle, cb = b?.coop, me = this.C.meKey, M = b?.meta;
+    if (!b?.shared || !M?.coopPvp || !cb || cb.watch || g.battleView?.b !== b || g.battleView.over || b.state !== 'active') return null;
+    if (M.pvpAtk !== me && M.pvpDef !== me) return null;
+    return { b, cb, other: M.pvpAtk === me ? M.pvpDef : M.pvpAtk };
+  }
+  voteFor(cb) { if (this.vote?.bid !== cb.bid) { this.closeAsk(); this.vote = newVote(cb.bid); } return this.vote; }
+  closeAsk() { this.askClose?.(); this.askClose = null; }
+  // How the Skip button looks (BattleView.renderUI): asking (waiting on the other's answer) or pulsing.
+  skipLook() {
+    const F = this.skipFight(), v = F && this.vote?.bid === F.cb.bid ? this.vote : null, now = performance.now();
+    if (!F) return null;
+    const name = this.C.nameOf(F.other);
+    return {
+      asking: !!v?.waiting && now - v.waiting < SKIP_ASK_MS + 4000,
+      pulse: skipPulsing(v, now), theirs: !!v?.theirs && now - v.theirs < SKIP_PULSE_MS,
+      first: !v?.asked, name,
+    };
+  }
+  // (BattleView.cmd 'skip') this player pressed Skip
+  skipPress() {
+    const F = this.skipFight(), g = this.g, v0 = g.battleView;
+    if (!F) return;
+    const { cb, other } = F, v = this.voteFor(cb), name = this.C.nameOf(other);
+    // the other player is not in the world any more (Auto plays their side): nobody to ask
+    if (!this.C.person(other)) { this.skipGo(F); return; }
+    const r = skipPress(v, performance.now());
+    if (r === 'wait') { g.ui.toast?.(`Waiting for ${name} to answer…`, 2500); return; }
+    if (r === 'done') return;
+    if (r === 'go') { this.C.send(other, { k: 'v.sk', bid: cb.bid, a: 'go' }); this.skipGo(F); return; }
+    this.C.send(other, { k: 'v.sk', bid: cb.bid, a: r });
+    if (r === 'ask') { g.ui.toast?.(`Asking ${name} to skip to the end…`, 3000); v0.log(`<i>You asked ${esc(name)} to skip to the end.</i>`); }
+    else v0.log(`<i>You pressed Skip again.</i>`);
+    v0.skipPulse();
+  }
+  gotSkip(from, m) {
+    const g = this.g, b = g.battle, cb = b?.coop;
+    if (!cb || cb.bid !== m.bid || !b.meta?.coopPvp) return;
+    // (watching it) the players agreed: the view races on with them
+    if (cb.watch) { if (m.a === 'go' && from === cb.owner) g.battleView?.startSkip?.(true); return; }
+    const F = this.skipFight();
+    if (!F || F.other !== from) return;
+    const v = this.voteFor(cb), name = this.C.nameOf(from), view = g.battleView;
+    if (m.a === 'yes' || m.a === 'go') { if (m.a === 'yes' && !v.waiting) return; v.waiting = 0; g.ui.toast?.(`${name} agreed: skipping to the end.`, 3000); this.skipGo(F); return; }
+    if (m.a === 'no') { if (!v.waiting) return; v.waiting = 0; g.ui.toast?.(`${name} wants to fight on.`, 3500); view.log(`<i>${esc(name)} wants to fight on.</i>`); view.renderUI(); return; }
+    const r = skipHeard(v, m.a === 'ask' ? 'ask' : 'ping', performance.now());
+    if (r === 'done') return;
+    if (r === 'go') { this.C.send(from, { k: 'v.sk', bid: cb.bid, a: 'go' }); this.skipGo(F); return; }
+    if (r === 'pulse') { view.log(`<i>${esc(name)} pressed Skip again.</i>`); view.skipPulse(); return; }
+    // the one prompt
+    this.closeAsk();
+    this.askClose = g.ui.coopPrompt(`${esc(name)} wants to skip to the end of this fight: Auto plays both sides out at once.`, 'Skip', 'Fight on', (yes) => {
+      this.askClose = null;
+      const F2 = this.skipFight();
+      if (!F2 || F2.cb.bid !== cb.bid || v.done) return;
+      this.C.send(from, { k: 'v.sk', bid: cb.bid, a: yes ? 'yes' : 'no' });
+      if (yes) this.skipGo(F2);
+      else { view.log(`<i>You chose to fight on.</i>`); view.renderUI(); }
+    }, SKIP_ASK_MS);
+  }
+  // Both agreed (or there is nobody left to ask): this game skips, and the owner's tells anyone watching
+  skipGo(F) {
+    const v = this.voteFor(F.cb);
+    v.done = true; v.waiting = 0;
+    this.closeAsk();
+    if (F.cb.owner === this.C.meKey) for (const k of F.cb.watchers || []) this.C.send(k, { k: 'v.sk', bid: F.cb.bid, a: 'go' });
+    this.g.battleView.startSkip(true);
+  }
   // (the attacker) their game answered: the fight starts
   gotKit(from, m) {
     const g = this.g, C = this.C, R = C.person(from);
@@ -117,6 +224,7 @@ export class CoopPvp {
   // (Game.endBattle, before anything else: the battle's state as the engine left it) how a fight between players
   // ended, for this game's player
   ended(b) {
+    this.closeAsk();
     const g = this.g, o = pvpOutcome(b.meta, this.C.meKey, b.state);
     if (!o) return null;
     const name = this.C.nameOf(o.other);

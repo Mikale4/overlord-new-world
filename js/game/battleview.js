@@ -18,6 +18,7 @@ import { el, esc } from '../ui/dom.js';
 import { icon, abilityIcon } from '../ui/icons.js';
 import { AB_ROLES, abRole } from '../ui/abroles.js';
 import { BELL, boutRounds } from '../rpg/arena.js';
+import { SKIP_PULSE_MS } from './cooppvp.js';
 import { newCrowd, crowdHear, moodOf } from '../rpg/crowd.js';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -1519,8 +1520,14 @@ export class BattleView {
       : !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${theirs ? (u.name === theirs ? `${esc(theirs)} is deciding…` : `${esc(theirs)} is deciding for ${esc(u.name)}…`) : `${esc(u.name)} is acting…`}${W?.note ? ` <small>${esc(W.note)}</small>` : ''}</div>` : '';
     // the round, always in view at the head of the turn order (a bout with a bell counts to it)
     const bell = W && W.bell !== false, rn = bell ? Math.min(BELL, this.roundNow()) : this.roundNow();
-    const round = `<div class="bt-round" title="${bell ? `The bell rings after round ${BELL}: then the judges decide` : `A round ends once everyone has had a turn.${this.skipStuck ? '' : ` A fight still going in round ${SKIP_AFTER} can be skipped to its end.`}`}"><small>Round</small><b>${rn}</b>${bell ? `<small>of ${BELL}</small>` : ''}</div>`;
-    const skipBtn = this.canSkip() ? `<button class="cmd small skipnow" data-cmd="skip" title="${W && !W.play ? 'Skip to the end of the bout' : 'Skip to the end: Auto fights the rest out at once, your side too'}">${icon('next')}<span>Skip</span></button>` : '';
+    const round = `<div class="bt-round" title="${bell ? `The bell rings after round ${BELL}: then the judges decide` : `A round ends once everyone has had a turn.${this.skipStuck ? '' : this.pvpSkip() ? ' Either of you can ask to skip to the end from round 1: it skips if you both agree.' : ` A fight still going in round ${SKIP_AFTER} can be skipped to its end.`}`}"><small>Round</small><b>${rn}</b>${bell ? `<small>of ${BELL}</small>` : ''}</div>`;
+    // (a fight between players: the vote's state; a pulse keeps its beat across redraws)
+    const sv = this.pvpSkip() ? this.g.coop.pvp.skipLook() : null;
+    const skipTitle = sv ? (sv.asking ? `Waiting for ${sv.name} to answer` : sv.theirs ? `${sv.name} pressed Skip: press it too and you both skip to the end` : sv.first ? `Ask ${sv.name} to skip to the end: if you both agree, Auto plays both sides out at once` : `Press Skip again: it pulses on ${sv.name}'s screen, and if they press it too you both skip`)
+      : W && !W.play ? 'Skip to the end of the bout' : 'Skip to the end: Auto fights the rest out at once, your side too';
+    const canSkip = this.canSkip(), fresh = canSkip && !this.skipShown; // (it slides in once, not on every redraw)
+    this.skipShown = canSkip;
+    const skipBtn = canSkip ? `<button class="cmd small skipnow${fresh ? ' fresh' : ''}${sv?.asking ? ' asking' : ''}${sv?.pulse ? ' pulse' : ''}" data-cmd="skip" title="${esc(skipTitle)}"${sv?.pulse ? ` style="animation-delay:-${(performance.now() % 900) / 1000}s"` : ''}>${icon('next')}<span>${sv?.asking ? 'Asking…' : 'Skip'}</span></button>` : '';
     this.main.classList.toggle('war', !!b.war);
     this.main.innerHTML = `${b.war ? this.warStrip(b) : ''}<div class="bt-order">${round}${order}</div>${card}${actions ? `<div class="bt-bar">${actions}</div>` : acting}
       <div class="bt-side"><button class="cmd small" data-cmd="speed" title="Battle speed">${icon('fast')}<span>×${this.speed}</span></button>${b.coop?.watch ? (this.over ? '' : `<button class="cmd small" data-cmd="leave" title="Stop watching this fight">${icon('back')}<span>Stop watching</span></button>`) : this.ownerAuto && !this.over ? `<button class="cmd small on" data-cmd="takeover" title="Auto is playing your turns: take them back">${icon('auto')}<span>Take over</span></button>` : ''}${skipBtn}${(W && !W.play) || b.coop?.watch || this.skip ? '' : `<button class="cmd small ${this.auto ? 'on' : ''}" data-cmd="autoall" title="Let the party fight on its own">${icon('auto')}<span>Auto ${this.auto ? 'on' : 'off'}</span></button>`}<button class="cmd small ${this.showLog ? 'on' : ''}" data-cmd="log" title="Battle log">${icon('book')}</button></div>`;
@@ -1717,16 +1724,32 @@ export class BattleView {
   // Skip is offered for a bout watched from the stands (someone else's) at once, as it always was, and for a fight of
   // yours (a Ranked bout too) only once it is still going in round SKIP_AFTER. Never in a fight shared with other
   // players (every game there plays the same turns as they come), nor once a skip has given up on a stand-off.
+  // A fight between two players (game/cooppvp.js) is the exception: Skip from round 1, by vote of both.
   canSkip() {
     const b = this.b, W = this.watch;
-    if (!b || this.over || this.skip || this.skipStuck || b.state !== 'active' || b.shared || b.coop?.watch) return false;
+    if (!b || this.over || this.skip || this.skipStuck || b.state !== 'active') return false;
+    if (this.pvpSkip()) return true;
+    if (b.shared || b.coop?.watch) return false;
     if (W && !W.play) return true;
     return this.roundNow() >= SKIP_AFTER;
   }
+  // Are you a player in a fight between players (not watching it)? Skip there goes by vote (cooppvp.js skipPress).
+  pvpSkip() {
+    const b = this.b, M = b?.meta, me = this.g?.coop?.meKey;
+    return !!(b?.shared && M?.coopPvp && !b.coop?.watch && me && (M.pvpAtk === me || M.pvpDef === me));
+  }
+  // A press after the prompt (yours or the other player's): the button pulses on both screens (cooppvp.js), and the
+  // screen is drawn again when the pulse has run out.
+  skipPulse() {
+    this.renderUI();
+    clearTimeout(this.pulseT);
+    this.pulseT = setTimeout(() => { if (this.b && !this.over) this.renderUI(); }, SKIP_PULSE_MS + 60);
+  }
   // Skip: Auto fights the rest of it out, your side too, with no pauses; the field races on to the end (advance).
-  startSkip() {
-    if (!this.canSkip()) return;
-    const W = this.watch, yours = !W || W.play, wasManual = !this.auto;
+  // force: both players of a fight between players agreed (or you are watching theirs, and they did).
+  startSkip(force = false) {
+    if (force ? (!this.b || this.over || this.skip || this.b.state !== 'active') : !this.canSkip()) return;
+    const W = this.watch, yours = this.b.coop?.watch ? false : !W || W.play, wasManual = !this.auto;
     if (yours) this.auto = true;
     this.skip = true; this.skipAt = this.roundNow(); this.skipYield = 0; this.skipLow = {}; this.skipMoved = this.skipAt; this.skipProgress();
     for (const tw of this.tweens.splice(0)) { tw.fn(1); tw.res(); }
@@ -1771,7 +1794,7 @@ export class BattleView {
   }
   cmd(c) {
     if (c === 'speed') { this.speed = SPEEDS[(SPEEDS.indexOf(this.speed) + 1) % SPEEDS.length]; this.renderUI(); return; }
-    if (c === 'skip') { this.startSkip(); return; }
+    if (c === 'skip') { if (this.pvpSkip()) this.g.coop.pvp.skipPress(); else this.startSkip(); return; }
     if (c === 'autoall') { if (this.skip || (this.watch && !this.watch.play)) return; this.auto = !this.auto; this.renderUI(); if (this.auto && this.mine(this.cur) && !this.busy) this.autoTurn(); return; }
     if (c === 'log') { this.showLog = !this.showLog; this.renderUI(); this.logEl.scrollTop = this.logEl.scrollHeight; return; }
     if (c === 'leave') { if (this.b?.coop?.watch) this.leaveShared('watch'); return; }

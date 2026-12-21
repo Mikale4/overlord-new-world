@@ -2253,9 +2253,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   end: over in round N". A fight that only drags is skipped to its end, however long it takes. A real stand-off is
   not: when 60 rounds go by with neither side losing ground (nobody falls, and neither side's health sets a new low
   by 1% or more, because both heal back what they take or nothing gets through), or 600 rounds in all, the skip gives
-  up ("No end in sight") and the fight goes on before your eyes, still on Auto, so you can take over or flee. There is no Skip in a co-op fight
-  shared with other players, since every game there plays the same turns as they come. A bout you only watch from
-  the stands can be skipped at once, as before.
+  up ("No end in sight") and the fight goes on before your eyes, still on Auto, so you can take over or flee. There is no Skip in a fight against monsters
+  shared with other players, since every game there plays the same turns as they come. A fight between two players is
+  the exception: Skip there goes by vote, from round 1 (see Fighting other players). A bout you only watch from the
+  stands can be skipped at once, as before.
 - **Experience is not split.** Everyone in your party gets the whole of a battle's experience, as much as if they
   had fought it alone, however many of you there are. Each is paid by their **own** level against each foe's: a foe
   above you teaches more (up to ×2.5), one below you less (down to ×0.1). So a high-level friend beside you (Frieren,
@@ -2692,6 +2693,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       who beat them gets the one try at their gear. The winner is offered it as soon as the fight is over, and keeps
       it for 2 minutes even if the loser wakes at once.
     - Running ends it for both. It gives no experience, no coin and no loot: nobody can farm a friend.
+    - **Skip, by vote** (`js/game/cooppvp.js` skipPress, gotSkip). Either player can press Skip from round 1. The first
+      press asks the other player ("Ann wants to skip to the end of this fight", Skip or Fight on, 20 seconds to
+      answer; no answer is a no), and the button reads "Asking…" until they do. Both say yes and both games skip:
+      Auto plays both sides out at once, the field racing to the end (with the stand-off rule above). The question
+      is asked only once a fight. After a no, pressing Skip again asks nothing: the button pulses on both screens for
+      15 seconds, and the battle log says who pressed it. Pressing it yourself while it pulses for the other player's
+      press is your yes, and both games skip. Anyone watching the fight races on with them. An opponent who has left
+      the world is not waited on.
     - The law: attacking a player in a town is assault (karma falls; a bounty if anyone sees). Beating a player outside
       a town who did not attack you first in the last half hour is murder (karma falls further; a bounty if seen).
       Fighting back costs nothing.

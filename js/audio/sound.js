@@ -456,6 +456,8 @@ const SFX = {
     this.tone({ f: 100, f2: 50, d: 0.3, g: 0.18, pan: o.pan }); this.noise({ at: 0.18, filter: 'lowpass', f: 600, d: 0.2, g: 0.1, pan: o.pan });
   },
   summon(o) { this.tone({ f: 200, f2: 800, type: 'sine', a: 0.3, d: 0.3, g: 0.06, pan: o.pan, verb: 0.5, vib: [6, 10] }); this.noise({ filter: 'bandpass', f: 400, f2: 3000, q: 2, a: 0.3, d: 0.2, g: 0.05, pan: o.pan }); },
+  // a deck riffled: Trap Trick's cards in the air (game/ttnight.js)
+  riffle() { if (!this.gate('riffle', 0.15)) return; for (let i = 0; i < 8; i++) this.noise({ at: i * 0.022 + rand(0, 0.006), filter: 'bandpass', f: rand(2600, 4400), q: 1.4, d: 0.025, g: 0.04 }); this.noise({ at: 0.19, filter: 'bandpass', f: 1800, q: 0.9, d: 0.06, g: 0.05 }); },
   vanish(o) { this.noise({ filter: 'bandpass', f: 2500, f2: 500, q: 1, a: 0.02, d: 0.3, g: 0.06, pan: o.pan }); },
   // the arena's stands (rpg/crowd.js): a roar that swells with the size of what happened, a gasp, a groan, boos
   crowd(o) {

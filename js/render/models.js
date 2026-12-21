@@ -6,6 +6,8 @@ import { SIGNATURE } from './signature.js';
 import { LOOK, toLin } from './vox.js';
 export { BREW_COL };
 import { buildBeast, buildBeastRace } from './beasts.js';
+import { umbrella as ttUmbrellaMesh } from './ttprops.js';
+import { ttUpdate } from './ttacts.js';
 import { buildHorror } from './horror.js';
 
 const S = 0.0625; // voxel size in metres
@@ -391,7 +393,12 @@ function folkHumanoid(sp) {
 const TT_S = 0.024;
 function trapTrickOwn(sp) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const F = rigTrapTrick(sp, mat), J = F.joints, M = F.meta, sc = sp.ownScale || 1;
+  // her own jointed umbrella from her game (render/ttprops.js) in her left fist, in place of the furled one drawn in one
+  // piece: it opens, spins and is held her way (render/ttacts.js)
+  const own = sp.shield === 'umbrella';
+  const F = rigTrapTrick(own ? { ...sp, shield: null } : sp, mat), J = F.joints, M = F.meta, sc = sp.ownScale || 1;
+  let umb = null;
+  if (own) { const U = ttUmbrellaMesh(mat), grip = new THREE.Group(); grip.add(U.root); grip.rotation.z = Math.PI; F.handL.add(grip); umb = { obj: U, grip }; }
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body); body.add(F.root); body.scale.setScalar(sc);
   F.root.position.y = 0.5 * TT_S; // (the soles' voxels stand on the ground, as in her game)
@@ -406,6 +413,7 @@ function trapTrickOwn(sp) {
       F, J, blinkT: 2 + Math.random() * 3, blink: 0, face: 'smug',
       panels: M.panels.map((p) => ({ j: J[p.name], dx: Math.sin(p.th), dz: Math.cos(p.th), f: 0, v: 0 })),
       hair: chain('hair', false), locks: chain('hair', true), tails: chain('tail', false), dangles: M.dangles.map((d) => J[d.name]).filter(Boolean),
+      umb,
     },
   };
   root.userData.weapon = sp.weapon || 'none'; root.userData.metal = sp.metal;
@@ -978,7 +986,7 @@ export function animate(model, dt, state, speed = 1) {
   if (u.arms2) u.arms2.forEach((a, i) => { a.rotation.x = Math.sin(t * 1.3 + i * 1.9) * 0.08 - (act ? 0.35 : 0); a.rotation.z = (i ? -1 : 1) * Math.sin(t * 0.9 + i) * 0.05; });
   if (u.flames) u.flames.rotation.y = t * 0.6;
   if (u.wings) u.wings.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (-0.5 + Math.sin(t * 2) * 0.12); });
-  if (R.tt) ttMotion(R, t, dt, state, act);
+  if (R.tt) { ttMotion(R, t, dt, state, act); ttUpdate(model, R, dt, state, act); } // (her own moves from her game over this game's)
 }
 // The Dark Young: a slow lumbering gait on its goat legs, the trunk swaying, every tentacle writhing on its own
 // rhythm (each joint further out swings wider, so the motion travels down it), the arms and the front of the

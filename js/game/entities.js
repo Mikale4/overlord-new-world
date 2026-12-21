@@ -1,5 +1,6 @@
 // Things that move in the world: embodied NPCs following their routines, monster packs, companions.
 import { currentHunt } from '../sim/tempestHunt.js';
+import { TT_ID, ttHauntNow } from '../sim/traptrick.js';
 import { totalLevel } from '../rpg/character.js';
 import { visibleLevel } from '../rpg/presence.js';
 import { THREE } from '../render/renderer.js';
@@ -183,6 +184,8 @@ export class Entities {
     return this.sleepMap[n.id] || null;
   }
   npcTarget(n, hour, day) {
+    // Trap Trick: by night on a perch somewhere high or empty, or on the ground beside you (game/ttnight.js)
+    if (n.id === TT_ID) return this.g.ttNight?.target(n) || null;
     if (n.traveler && n.route) {
       const {x,z,queue}=n.route;
       return {x,z:!this.g.city && !this.g.tomb && carneWell(x,z) ? PLACES.carne.z+3 : z,loose:true,act:queue.length?'idle':'wander'};
@@ -209,12 +212,14 @@ export class Entities {
       let e = this.npc.get(n.id);
       if(n.id==='rimuru' && e && !e.talking && e.form!==n.preset) { this.remove(e); e=null; }
       // the people of a foreign city (sim/cityfolk.js) live only on its map, and the borderlands' only on theirs
-      const away = (REGIONS[n.place] || n.place === 'estate' ? n.place : null) !== city; // (and your guild's on your land, only there)
+      // (and your guild's on your land, only there; and Trap Trick wherever she haunts tonight, Thistlewick's places too)
+      const pl = n.id === TT_ID ? ttHauntNow(S, n) : n.place;
+      const away = (REGIONS[pl] || pl === 'estate' || (pl && pl.startsWith('tt_')) ? pl : null) !== city;
       // (nor someone standing in a scene being played, on the riot's line, or at court: game.js offStage)
       if (!n.alive || n.away || n.hiddenFromWorld || away || this.g.offStage?.(n.id)) { if (e) this.remove(e); continue; }
       const tg = this.npcTarget(n, hour, day);
       // nobody stays home inside the wall of flame on the night of the demons in the capital (game/riot.js)
-      if (!tg || (city === 'capital' && this.g.riot?.keepsOut(tg.x, tg.z))) { if (e) this.remove(e); continue; }
+      if (!tg || tg.pending || (city === 'capital' && this.g.riot?.keepsOut(tg.x, tg.z))) { if (e) this.remove(e); continue; }
       plans.push([n, e, tg]);
     }
     // two sent to one spot stand side by side, not inside each other (sim/npcs.js spreadOut); a clerk's place behind a
@@ -222,7 +227,7 @@ export class Entities {
     const w = this.g.world, solid = (x, y, z) => !w.hasChunk(x >> 5, z >> 5) || w.isSolid(x, y, z);
     const taken = [...(this.clerks?.values() || [])].map((c) => Math.floor(c.body.pos.x) + ',' + Math.floor(c.body.pos.z));
     const room = (x, y, z) => { const b = w.getBlock(x, y, z); return !b || b === B.CHAIR || !!BLOCKS[b]?.cross; };
-    const near = plans.filter(([, , tg]) => Math.hypot(tg.x - P.x, tg.z - P.z) <= NPC_DROP + 4);
+    const near = plans.filter(([, , tg]) => !tg.ttOwn && Math.hypot(tg.x - P.x, tg.z - P.z) <= NPC_DROP + 4);
     // worked out again only when someone is sent somewhere new (or a clerk comes or goes)
     const sig = near.map(([n, , tg]) => `${n.id}:${tg.x},${tg.z},${tg.act}`).join('|') + '#' + taken.join('|');
     if (sig !== this.spreadSig || w.plan !== this.spreadPlan) {
@@ -377,7 +382,7 @@ export class Entities {
       const p = e.body.pos;
       if (Math.abs(p.x - P.x) < 40 && Math.abs(p.z - P.z) < 40) near.push(e);
     }
-    const fixed = (e) => e.kind === 'clerk' || e.lying || e.talking || e.remotePose || e.state === 'sleep' || (e.kind === 'npc' && (!e.arrived || e.path));
+    const fixed = (e) => e.kind === 'clerk' || e.lying || e.talking || e.remotePose || e.state === 'sleep' || e.ttScene || e.tgt?.perch || (e.kind === 'npc' && (!e.arrived || e.path));
     const give = (e) => (fixed(e) ? 0 : e.kind === 'comp' ? 2 : 1);
     for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
       const a = near[i], b = near[j], pa = a.body.pos, pb = b.body.pos;
@@ -469,6 +474,7 @@ export class Entities {
     });
   }
   updateCompanion(e, dt, P) {
+    if (e.ttScene) { e.state = 'idle'; return; } // (Trap Trick doing a trick: game/tttricks.js has her)
     const pl = this.g.player;
     const wc = this.g.S.companions[e.compId];
     if (wc?.waitAt) { // told to wait: stays put, idle, until you come back for them
@@ -1039,6 +1045,7 @@ export class Entities {
       const dist = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z);
       if (e.kind === 'npc') {
         if (this.g.coop?.npcMotion?.follow(e,dt)) continue;
+        if (e.npcId === TT_ID && this.g.ttNight?.own(e, dt)) continue; // on her perch, or in her scene (game/ttnight.js)
         const p=e.body.pos, x=p.x, z=p.z;
         if (dist < 64 || !e.arrived) this.updateNPC(e, dt, P);
         if (!e.lying && e.arrived && !e.path && !e.talking && dist < 40) moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {});

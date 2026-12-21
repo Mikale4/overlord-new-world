@@ -126,6 +126,37 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Trap Trick only at night, high up; caught looking; her tricks as scenes (#308-#310).** The owner: "only be found
+  roaming at night... standing or walking on buildings, inside empty buildings... fortress walls... if the player looks
+  at her... a cutscene will play every time where she notices shes being watched by you and teleports to you", "she
+  likes to favor the academy and e-rantel slightly more", "Make sure that the tricks she does are visual", "port over
+  all of her interactions with herself from her game", teleports need "proper animation and effects", and "there
+  shouldnt be an option to see her emote", her gestures go into her talk, scenes and idles. README "Where she is" /
+  "Look up" / "Show me a trick.".
+  - sim/traptrick.js: night = 20:00-05:00 (ttNightHour, nightOf: the small hours belong to the night before).
+    TT_HAUNTS weights (erantel 6, tt_academy 6, tt_town/capital/arwintar 2, the rest 1); hauntOf(S, night) by
+    `tthaunt:${created}:${night}`; ttHauntNow(S, n) is null by day, in a party, away or in a guild. trickHour pays
+    each night she had alone (gold, nights, grow), from N.paid up to the night before, the last 7 at most, so the
+    same however the hours were skipped. The tour, the stops, showing() and "Watch the show" are gone.
+  - game/ttnight.js TTNight (g.ttNight): entities.js npcTarget asks target(n) for her. perch(haunt): seed
+    `ttperch:${created}:${night}:${half}:${hop}` picks a kind (wall 4, roof 4, ridge 5, room 2, desk 3) then a place;
+    candidates come from plan.buildings (roof, and room for EMPTY_KINDS), city walls (ER.walls with ellSD, the four
+    foreign wallSD) and in TT land TT_RIDGES and three desks per classroom. resolve() returns 'pending' until the
+    chunks are loaded (entities skips pending targets), else a polyline she walks (own(e, dt): 1 m/s, rests, sits
+    on walls 45% of the time, sits on desks with fidgets; not talkable up there). frame(dt, free) (game.js
+    updateExplore): watched() = on screen within 48 m, no blocks (world.raycast / TTPlace.solid) and not behind your
+    own body (behindYou), for 0.5 s -> drop(e): 5 shots (caught: notice with lookYaw, checked to turn toward the
+    camera; line; go: vanish spin + cardWhirl + cardFlight; flight; here: framing() side shot, cardPuff, appear) and
+    then gnd = she is beside you, talkable, until you go 40 m off, 2 h pass, dawn or a region change (puff, hop++).
+    Nothing of this is saved: co-op safe.
+  - render/ttacts.js: her 14 own actions from her game plus notice/vanish/appear/snap/offer/tada/parasol;
+    render/ttprops.js ttFx (cardPuff/cardWhirl/cardFlight/flick), stepped in game.js every frame.
+  - game/tttricks.js ttTrick(g, e, kind): cards, rain, hat, behind, ring, each a Cutscene with framing() (exported).
+    dialogue.js trickTalk: "Show me a trick." once a day (kind by `tttrick:${created}:${day}`; cards first asks for a
+    pick), then reopens her talk with the trick's last line; her replies, hello and goodbye play gestures (ttDo).
+  - Checked in the browser: E-Rantel walls/roofs/rooms and the Academy ridges/desks; the drop scene end to end; all
+    five tricks; the trick from her talk and back. Not yet: the cat (#311), teleport effects elsewhere (#313), auras
+    (#314).
 - **Thistlewick: Trap Trick's own country, walkable (#302-#305).** The owner: "we're just gonna combine these games
   together", her town, the hills, the Academy and Reiner's farm with all her models, "her dimension as well... only if
   they have her in the party", no TT battle mechanics or storyline. README "Thistlewick, her own country".

@@ -78,6 +78,8 @@ import { TTLand, loadTT } from './ttland.js';
 import { TTGenerator, TT_TRAIL, TT_PLACES } from '../world/thistlewick.js';
 import { Auras, auraOptions } from '../render/auras.js';
 import { WeaponFx, weaponFxOptions } from '../render/weaponfx.js';
+import { ttFx } from '../render/ttprops.js';
+import { TTNight } from './ttnight.js';
 import { SIG_OPTS } from '../render/signature.js';
 import { estimate } from '../rpg/presence.js';
 import * as TH from '../rpg/threat.js';
@@ -282,6 +284,7 @@ export class Game {
     this.titleT = 0;
     this.notices = [];
     this.sound = new Sound(this.settings);
+    this.ttNight = new TTNight(this); // Trap Trick by night (game/ttnight.js)
     if (typeof window !== 'undefined') this.sound.attach(window);
     this.cloud = new Cloud(store, { devicePrefix: SAVE_PREFIX }); // your account, when you sign in to one (game/account.js)
     this.coop = new Coop(this); // a co-op world, online with others (game/coop.js)
@@ -332,6 +335,7 @@ export class Game {
     if (this.S?.coop && (this.mode === 'rally' || this.mode === 'cutscene' || this.mode === 'cinema')) this.advanceTime(dt * this.coopScale(), { realtime: true, noTick: true });
     this.auras.update(this, dt);
     this.weaponFx.update(this, dt);
+    ttFx.step(dt); // Trap Trick's cards in the air (render/ttprops.js)
     this.r.update(dt, performance.now() / 1000, this.r.camera.position); this.r.render();
     this.noticeView.update();
     this.brawlView.update(dt);
@@ -1004,6 +1008,7 @@ export class Game {
     if (this.mode === 'battle') return;
     this.entities.update(dt);
     if (this.mode === 'battle') return;
+    this.ttNight?.frame(dt, free); // Trap Trick on her perch: are you looking at her? (game/ttnight.js)
     this.wteams?.update(dt); // the teams of the road near you (game/wteams.js)
     if (this.mode === 'battle') return;
     if (S.npcs.rimuru?.traveler && free) meetRimuru(this);

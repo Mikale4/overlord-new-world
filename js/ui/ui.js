@@ -590,7 +590,7 @@ export class UI {
     if (st.step === 5) body = `<div class="col">${Object.entries(ORIGINS).map(([id, o]) => `<button class="pick wide ${st.origin === id ? 'on' : ''}" data-origin="${id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small></button>`).join('')}</div>${this.kitHTML(st.race, st.cls)}`;
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-tempest ${st.rimuru!==false?'checked':''}> Guest · Rimuru Tempest (wandering slime)</label>`;
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-guest ${st.frieren!==false?'checked':''}> Guest · Frieren (travels alone and can claim wilderness treasure)</label>`;
-    if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-trick ${st.traptrick!==false?'checked':''}> Guest · Trap Trick (a stage magician touring the towns; card magic of her own)</label>`;
+    if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-trick ${st.traptrick!==false?'checked':''}> Guest · Trap Trick (a stage magician found only at night, somewhere high; card magic of her own)</label>`;
     // each step keeps where you were in it (picking a race lower down the list does not throw you back to the top)
     const was = $('.create-body', sc);
     if (was && this.csNow != null) this.scrollMem.set(`create|${this.csNow}`, this.snapScroll(was));
@@ -967,7 +967,7 @@ export class UI {
       <label class="chk"><input id="fps" type="checkbox" ${s.showFps ? 'checked' : ''}> Show frame rate (at the top: frames a second, the game's own work a frame, the slowest frame, and the graphics setting)</label>
       ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.rimuru ? `<label class="chk"><input type="checkbox" data-add-tempest> Add Rimuru permanently to this save at level 1.</label>` : ''}
       ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.frieren ? `<label class="chk"><input type="checkbox" data-add-guest> Add Frieren permanently to this save. She can claim wilderness chests.</label>` : ''}
-      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.trap_trick ? `<label class="chk"><input type="checkbox" data-add-trick> Add Trap Trick permanently to this save. She tours the towns and gives a show in the afternoon.</label>` : ''}
+      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.trap_trick ? `<label class="chk"><input type="checkbox" data-add-trick> Add Trap Trick permanently to this save. She is about only at night, on roofs and walls and in empty buildings; look up.</label>` : ''}
       <h3>Aura graphics</h3>
       <p class="muted">Visible from level 30. Off hides the effects and keeps danger estimates active. Target follows your interaction prompt or battle inspection.</p>
       ${auraOptions.map(([k,label,choices,def]) => `<label>${label} <select data-aura="${k}">${choices.map(x=>`<option ${x===(s[k] ?? def)?'selected':''}>${x}</option>`).join('')}</select></label>`).join('')}

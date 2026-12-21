@@ -8,7 +8,7 @@ import * as CH from '../js/rpg/character.js';
 import { ITEMS } from '../js/data/items.js';
 import { ABILITIES } from '../js/data/abilities.js';
 import { TRICK_BUILD, POKER, TRICK_CLASSES, TRICK_ABILITIES } from '../js/data/trick.js';
-import { buildTrapTrick, spawnTrapTrick, trickHour, showing, ttStartLevel, TT_LOW, TT_HIGH, TT_STOPS, SHOW_TO } from '../js/sim/traptrick.js';
+import { buildTrapTrick, spawnTrapTrick, trickHour, ttStartLevel, TT_LOW, TT_HIGH, TT_HAUNTS, hauntOf, ttHauntNow, nightOf, ttNightHour } from '../js/sim/traptrick.js';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -320,7 +320,7 @@ test('whole fights on Auto, at her first level and at her last, end without a fa
   }
 });
 
-test('in the world: she starts at level 18 to 23, tours the towns and gives a show in the afternoon', () => {
+test('in the world: she starts at level 18 to 23, and is about only at night, mostly at E-Rantel and the Academy', () => {
   const levels = new Set();
   for (let i = 0; i < 40; i++) levels.add(ttStartLevel({ created: 1000 + i * 7919 }));
   assert.ok([...levels].every((l) => l >= TT_LOW && l <= TT_HIGH));
@@ -331,22 +331,42 @@ test('in the world: she starts at level 18 to 23, tours the towns and gives a sh
   assert.ok(n && n.traveler);
   assert.equal(CH.totalLevel(n.traveler), ttStartLevel(S));
   assert.equal(n.preset, 'trap_trick');
-  // hours go by: she walks between the coach stops, rests a day or so at each, and plays to a crowd
+  // night is eight in the evening to five in the morning; the small hours belong to the night before
+  assert.ok(ttNightHour(20) && ttNightHour(23) && ttNightHour(0) && ttNightHour(4));
+  assert.ok(!ttNightHour(5) && !ttNightHour(12) && !ttNightHour(19));
+  assert.equal(nightOf(3 * 86400 + 2 * 3600), 2);
+  assert.equal(nightOf(3 * 86400 + 22 * 3600), 3);
+  // by day she is nowhere; by night in one haunt for the whole night
+  S.t = 3 * 86400 + 12 * 3600;
+  assert.equal(ttHauntNow(S, n), null);
+  S.t = 3 * 86400 + 21 * 3600;
+  const h = ttHauntNow(S, n);
+  assert.ok(TT_HAUNTS.some(([p]) => p === h), h);
+  S.t = 4 * 86400 + 3 * 3600;
+  assert.equal(ttHauntNow(S, n), h, 'the same place after midnight');
+  // she favours E-Rantel and the Academy
+  const count = {};
+  for (let k = 0; k < 2000; k++) { const p = hauntOf(S, k); count[p] = (count[p] || 0) + 1; }
+  const top = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([p]) => p).sort();
+  assert.deepEqual(top, ['erantel', 'tt_academy']);
+  assert.ok(Object.keys(count).length >= 8, Object.keys(count).join(','));
+  // with someone, or in a guild, she is not out on the roofs
+  n.inParty = true; assert.equal(ttHauntNow(S, n), null); n.inParty = false;
+  // the nights go by: each one she has had to herself teaches her something and leaves her a little richer, the same
+  // however the hours were skipped
   const g = { S };
-  const gold = n.gold, places = new Set();
-  let shows = 0;
-  for (let h = 0; h < 24 * 12; h++) {
-    S.t = h * 3600;
-    const hour = h % 24, before = n.shows || 0;
-    if (hour >= 14 && hour < SHOW_TO && n.route?.rest > 0) assert.ok(showing(n, hour));
-    trickHour(g, hour);
-    if ((n.shows || 0) > before) shows++;
-    if (n.place) places.add(n.place);
-  }
-  assert.ok(shows >= 3, `${shows} shows`);
-  assert.ok(n.gold > gold);
-  assert.ok(places.size >= 2, [...places].join(','));
-  assert.ok(TT_STOPS.length >= 4);
+  S.t = 0;
+  const S2 = structuredClone(S), g2 = { S: S2 };
+  const gold = n.gold, xp = n.traveler.xp ?? 0, lvl = CH.totalLevel(n.traveler);
+  for (let hh = 0; hh < 24 * 6; hh++) { S.t = hh * 3600; trickHour(g, hh % 24); }
+  S2.t = 24 * 6 * 3600 - 3600; trickHour(g2, 23);
+  assert.ok(n.gold > gold && n.nights >= 5, `${n.nights} nights`);
+  assert.ok(CH.totalLevel(n.traveler) > lvl || (n.traveler.xp ?? 0) > xp);
+  assert.equal(S2.npcs.trap_trick.nights, n.nights, 'a long sleep counts the same nights');
+  assert.equal(S2.npcs.trap_trick.gold, n.gold);
+  // a very long absence only counts her last week
+  const S3 = structuredClone(S2); S3.t = 60 * 86400; trickHour({ S: S3 }, 0);
+  assert.equal(S3.npcs.trap_trick.nights - S2.npcs.trap_trick.nights, 7);
 });
 
 test('talking to her: trust grows, she says her name at 30, and three days together end on their own', async () => {

@@ -5289,17 +5289,42 @@ so everyone in a co-op world meets the same Trap Trick. Tests: `tests/traptrick.
 
 ![Trap Trick, front and back: top hat, pink curls, navy dress with a card-trimmed skirt](docs/traptrick.png)
 
-**Where she is.** She tours five towns by their coach stops: E-Rantel, the Roadside Waystation, Carne, Hollin and
-the Proving Ground. She walks by day and stays a few hours at each stop. From **2 to 5 pm**, wherever she has
-stopped, she gives a show, and **Watch the show** is in her talk (+3 trust once a day). You can **toss a coin in**
-(50 copper, +4 trust). The crowd tips her more at E-Rantel. She levels up while she travels, along her own road
-(data/trick.js TRICK_BUILD).
+**Where she is.** Only at **night**, from **8 pm to 5 am**. By day she is nowhere. Each night she haunts one place,
+picked from the world's seed: E-Rantel or the Academy most often (about three nights in ten each), then
+Thistlewick, the Royal Capital and Arwintar, then Carne, the Roadside Waystation, Hollin, the Holy City, the
+Council State and the dwarves' tunnels. She is never in the streets. She is somewhere **high or hidden**:
+- on a roof, walking its ridge (any building in the city or village),
+- on the town walls, pacing the walkway or sitting on its edge (E-Rantel's three rings, and the walls of the
+  Capital, Arwintar, the Holy City and the Council State),
+- inside an empty building or one shut for the night (a warehouse, smithy, shop, apothecary, stable or an empty
+  house),
+- at the Academy, on the ridges of its roofs or sitting on a pupil's desk in an empty classroom, and in Thistlewick on
+  its rooftops.
+Her spot changes after midnight. There is no routine and no walking between towns: one place a night. On her perch
+you cannot talk to her (she is out of reach).
+
+**Look up.** If you look at her (she is on your screen within about 48 m, with nothing in the way) for half a
+second, a scene plays, every time: she notices you, turns her head to you and smirks, says a line (the first time,
+and then by where you found her), tips her hat, spins up onto her toes and goes in a whirl of cards. The cards fly
+to you, and she drops in beside you, out of the last of them. Now she is on the ground and you can talk to her as
+normal. She goes back up (in a puff of cards) when you leave her (40 m), after two hours, or at dawn. The next
+time she picks a new spot. Each night she spent alone gives her gold and experience, the same however the hours
+passed (a long absence counts her last week only). She levels along her own road (data/trick.js TRICK_BUILD).
 
 **Talking to her.** She introduces herself as Trap Trick. Her topics open as trust grows (at 0, 6, 8, 12, 14, 18, 20,
 25, 30 and 40), and each one gives +5 trust once a day. From 8 she talks about her own game's people and places:
 **Reiner** (8), **Thistlewick** (14, and that it is down the trail from the Roadside Waystation) and **the black
 staff** (20). In her own country (below) she greets you with "Home", and **Where are we?** gets a line for each place. At **30** she tells you her real name, **Maron**, and from then on
-the talk window calls her Trap Trick (Maron). **"Show me a trick."** is a three-card pick, once a day. At 10 trust
+the talk window calls her Trap Trick (Maron). **"Show me a trick."** (once a day) plays a trick as a scene, where she
+stands. The day decides which: **the card** (pick one of three face-down cards; she flicks yours to you and names it,
+and now and then it is a Joker she did not put there), **the rain** (umbrella up, a snap, and it rains diamonds on
+you both), **the hat** (a card flicked into her hat comes out of it in a whirl, and the last one from behind your ear),
+**behind you** (she goes in a whirl and is behind you) and **the ring** (a fan of cards, a fencer's stance, and
+fifty-two cards fly round you both and back to her hand). Her talk is acted too: she waves, tips her hat, curtsies,
+points, twirls her umbrella and so on as she speaks. These are the animations she had in her own game (wave,
+point, curtsy, spin, peace sign, hat tip, hat bow, look around, hat fix, heel rock, lazy twirl, umbrella twirl, en
+garde and card fan), plus this game's own (notice, vanish, appear, snap, offer, ta-da, parasol). When she is calm
+she does them on her own, as idles. At 10 trust
 you can practise a duel with her. At **15** she travels with you for three days. At **32** she joins your party with
 no time limit. At **45**, with a guild or lair, she joins it. These follow the same rules as Frieren: karma
 −100 or better, her affection not below zero, and room in the party. She is one more name for **Join your guild /

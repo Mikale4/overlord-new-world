@@ -5,7 +5,8 @@ import { MONSTERS as HUNT_FOES } from '../data/monsters.js';
 import { bond, requiredTrust, appearance } from '../sim/rimuru.js';
 import { ABILITIES } from '../data/abilities.js';
 import { study } from '../sim/frieren.js';
-import { showing as ttShowing } from '../sim/traptrick.js';
+import { ttPlay } from '../render/ttacts.js';
+import { ttTrick, TT_TRICKS } from './tttricks.js';
 import { estimate } from '../rpg/presence.js';
 import * as CH from '../rpg/character.js';
 import { ITEMS } from '../data/items.js';
@@ -350,6 +351,14 @@ const TRICK_TALK = [
   [14, 'Tell me about Thistlewick.', '"A market town with the Mage Academy on the hill over it. Owl House, Hare House, and a board of lanterns with every pupil on it in order, and a High Table at the top who think the order was their idea." A card turns over by itself. "And a Proctor with a lantern, out every night after whoever puts hats on things. It\'s three hours down the trail from the Roadside Waystation. Go and look, if you like."'],
   [20, 'What about the black staff?', '"Somebody crossing the roofs one night dropped a baton. Reiner picked it up, and it was a staff a little taller than he is, black as the inside of a hat." She doesn\'t look up. "Whoever dropped it hasn\'t asked for it back. It\'s where it should be. I have cards."'],
 ];
+// what she does while she says it: her own moves from her own game (render/ttacts.js), on her model where she stands
+const TRICK_DO = { 'Where are you from?': 'lookAround', 'Is that deck magic?': 'cardFan', 'Why "Trap Trick"?': 'hatFix', 'Who taught you?': 'heelRock',
+  'Do you miss home?': 'lookAround', 'What is the Wonder Garden?': 'umbrellaTwirl', 'What is your real name?': 'hatBow', 'Why travel with anyone?': 'cardFan',
+  'Who is Reiner?': 'snap', 'Tell me about Thistlewick.': 'point', 'What about the black staff?': 'enGarde' };
+function ttDo(g, ent, name, o) {
+  const e = ent || g.entities?.comp?.get('trap_trick') || g.entities?.npc?.get('trap_trick');
+  if (e?.model) ttPlay(e.model, name, o);
+}
 // where she is, when it's her own country (game/ttland.js: the places down the trail)
 const TRICK_HERE = {
   town: '"Thistlewick. The baker\'s is the one with the queue, and the fishmonger shouts at everybody; don\'t take it personally." She glances up at the rooftops. "If there\'s a hat on anything in the morning, I was with you all night."',
@@ -357,42 +366,37 @@ const TRICK_HERE = {
   academy: '"The Academy." She straightens her hat. "Don\'t run on the stairs. The Proctor hears it from the roof."',
   garden: '"My garden. You came in with me, so you\'re allowed. Don\'t touch anything bigger than you are." She considers it. "That\'s everything."',
 };
-const SUIT_WORD = { S: 'spades', H: 'hearts', C: 'clubs', D: 'diamonds' }, RANK_WORD = { 11: 'Jack', 12: 'Queen', 13: 'King', 14: 'Ace' };
-function trickTalk(g, n, ent, back) {
-  const S = g.S, c = n.traveler || S.companions.trap_trick, day = dayOf(S.t), hour = Math.floor(hourOf(S.t));
-  const again = { label: 'Keep talking', fn: () => trickTalk(g, n, ent, back) };
-  const reply = (text) => ({ who: n.maron ? 'Trap Trick (Maron)' : n.name, text, opts: [again, bye()] });
+function trickTalk(g, n, ent, back, first = true) {
+  const S = g.S, c = n.traveler || S.companions.trap_trick, day = dayOf(S.t);
+  const again = { label: 'Keep talking', fn: () => trickTalk(g, n, ent, back, false) };
+  const goodbye = { label: 'Goodbye', fn: () => { ttDo(g, ent, n.trust >= 30 ? 'hatBow' : n.trust >= 10 ? 'curtsy' : 'hatTip'); return null; } };
+  const reply = (text, act) => { if (act) ttDo(g, ent, act); return { who: n.maron ? 'Trap Trick (Maron)' : n.name, text, opts: [again, goodbye] }; };
   const opts = TRICK_TALK.filter(([need]) => n.trust >= need).map(([need, label, text]) => ({ label: need === 30 && n.maron ? 'Maron' : label, fn: () => {
     if (need === 30 && !n.maron) { n.maron = true; remember(n, day, 'Told you her name', { aff: 6, trust: 4 }); }
     else if (n.chatDay !== day) { n.chatDay = day; remember(n, day, label, { aff: 3, trust: 5 }); }
-    return reply(text);
+    return reply(text, TRICK_DO[label]);
   } }));
   const home = g.city?.tt ? TRICK_HERE[g.tt?.name] : null;
-  if (home) opts.unshift({ label: 'Where are we?', fn: () => reply(home) });
-  // her show, in the afternoon where she has stopped (sim/traptrick.js showing)
-  if (ttShowing(n, hour)) opts.unshift({ label: 'Watch the show', fn: () => {
-    const seen = n.watchDay === day;
-    n.watchDay = day;
-    if (!seen) remember(n, day, 'Watched her show', { aff: 3, trust: 3 });
-    const tip = 50;
-    return { who: n.name, text: 'Cards fly out over the crowd and come back to her hand in order. A boy\'s hat turns out to have a dove in it, and then a smaller hat, and then nothing at all. She opens the umbrella and it rains cards on the front row, every one the Queen of Diamonds. Nobody claps at first, and then everybody does.\n\nShe bows exactly once.', opts: [
-      ...(n.tipDay !== day ? [{ label: `Toss a coin in · ${fmtCoins(tip)}`, off: S.coin < tip, fn: () => {
-        if (S.coin < tip) return reply('"Clapping is free."');
-        S.coin -= tip; n.gold += tip; n.tipDay = day;
-        remember(n, day, 'Tipped her show', { aff: 2, trust: 4 });
-        return reply('The coin never lands in the hat. It lands in her hand, and she hasn\'t looked up. "Thank you."');
-      } }] : []), again, bye()] };
-  } });
-  // a card trick, once a day
-  if (n.cardDay !== day) opts.push({ label: '"Show me a trick."', fn: () => {
-    const rng = new RNG(hashStr(`ttcard:${S.created}:${day}`)), pick = (k) => () => {
+  if (home) opts.unshift({ label: 'Where are we?', fn: () => reply(home, g.tt?.name === 'garden' ? 'tada' : 'point') });
+  // a trick, once a day: played out where she stands, cards and all (game/tttricks.js)
+  if (n.cardDay !== day && (ent || g.entities?.comp?.get('trap_trick'))) opts.push({ label: '"Show me a trick."', fn: () => {
+    const kind = TT_TRICKS[new RNG(hashStr(`tttrick:${S.created}:${day}`)).int(0, TT_TRICKS.length - 1)];
+    const start = (pickK) => {
       n.cardDay = day;
-      remember(n, day, 'Picked a card', { aff: 2, trust: 3 });
-      if (rng.chance(0.15)) return reply(`You turn it over. A Joker, grinning.\n\n"That one\'s not supposed to be in there." She takes it back and it is the ${['two of clubs', 'nine of hearts', 'Queen of Diamonds'][k]}. "There."`);
-      const r = rng.int(2, 14), su = ['S', 'H', 'C', 'D'][rng.int(0, 3)];
-      return reply(`"${RANK_WORD[r] || r} of ${SUIT_WORD[su]}," she says, before you turn it over. It is.\n\n"You were going to pick the ${['right', 'left', 'middle'][k]} one. You didn\'t. That\'s fine."`);
+      remember(n, day, kind === 'cards' ? 'Picked a card' : 'Watched a trick', { aff: 2, trust: 3 });
+      g.endTalk();
+      ttTrick(g, ent || g.entities.comp.get('trap_trick'), kind, { pick: pickK, seed: hashStr(`ttcard:${S.created}:${day}`) },
+        (text) => {
+          // and the conversation goes on from there
+          const e = ent || g.entities?.comp?.get('trap_trick');
+          if (e && ent) { e.talking = true; g.talkingEnt = e; }
+          if (text) g.ui.openDialogue?.(reply(text));
+        });
+      return null;
     };
-    return { who: n.name, text: 'She fans three cards face down. "Pick one. Don\'t show me."', opts: [{ label: 'The left one', fn: pick(0) }, { label: 'The middle one', fn: pick(1) }, { label: 'The right one', fn: pick(2) }] };
+    if (kind !== 'cards') return start(null);
+    ttDo(g, ent, 'cardFan');
+    return { who: n.name, text: 'She fans three cards face down. "Pick one. Don\'t show me."', opts: [{ label: 'The left one', fn: () => start(0) }, { label: 'The middle one', fn: () => start(1) }, { label: 'The right one', fn: () => start(2) }] };
   } });
   if (!n.inParty && c) {
     if (n.trust >= 10 && n.sparred !== day) opts.push({ label: 'Practice a duel', fn: () => {
@@ -407,13 +411,15 @@ function trickTalk(g, n, ent, back) {
     if (!n.guildNPC && n.trust >= 45 && S.player.karma >= -100) for (const w of [S.guild && 'guild', LR.holds(S) && 'lair'].filter(Boolean)) opts.push({ label: 'Join my ' + w, fn: () => {
       const err = g.guestJoin(n.id, w);
       if (err) return reply(err);
+      ttDo(g, ent, 'curtsy');
       return { who: n.name, text: w === 'lair' ? '"Somewhere dark with a lot of doors. I\'ll fit in."' : '"Do I get a room with a mirror? I need a mirror."', opts: [bye()] };
     } });
     opts.push({ label: n.trust < 32 ? 'Travel together for three days' : 'Join my party', fn: () => {
-      if (n.trust < 15 || n.aff < 0 || S.player.karma < -100) return reply('"I don\'t know you yet. Come and see a show."');
+      if (n.trust < 15 || n.aff < 0 || S.player.karma < -100) return reply('"I don\'t know you yet. Look up more often."', 'hatFix');
       const err = g.recruit(n);
       if (err) return reply(err);
       n.until = n.trust < 32 ? S.t + 3 * DAY : 0;
+      ttDo(g, ent, n.until ? 'umbrellaTwirl' : 'peace');
       return { who: n.name, text: n.until ? '"Three days. I\'ll bring the umbrella."' : '"All right. Somebody has to watch your back, and you\'ve seen the front."', opts: [bye('Set out')] };
     } });
   }
@@ -423,8 +429,11 @@ function trickTalk(g, n, ent, back) {
     opts.push({ label: 'Any news?', fn: () => news(g, n, ent) });
     if (ent) opts.push(attackOpt(g, n, ent));
   }
-  opts.push(bye());
-  const hello = home ? '"Home," she says, as if it were a card she hadn\'t meant to show. "Don\'t make anything of it."' : ttShowing(n, hour) ? '"Show\'s on. Stand where you can see."' : n.trust >= 15 ? '"You again." She almost smiles. "Good."' : '"Pick a card. Any card." A pause. "Not that one."';
+  opts.push(goodbye);
+  // her hello: a wave for a friend, her hat tipped for anyone else, the first time a curtsy
+  if (first) ttDo(g, ent, !n.met ? 'curtsy' : n.trust >= 15 ? 'wave' : 'hatTip');
+  n.met = true;
+  const hello = home ? '"Home," she says, as if it were a card she hadn\'t meant to show. "Don\'t make anything of it."' : n.trust >= 15 ? '"You again." She almost smiles. "Good."' : '"Pick a card. Any card." A pause. "Not that one."';
   return { who: n.maron ? 'Trap Trick (Maron)' : n.name, sub: `${n.title || 'Stage Magician'} · ${c ? CH.buildLabel(c) + ' · ' : ''}Lv ${c ? CH.totalLevel(c) : n.lvl}`, text: hello, opts };
 }
 

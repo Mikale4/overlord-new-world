@@ -5465,12 +5465,10 @@ Levels are not on the list: you need what the things above need, and no more.
 
 ## Guest travelers and visible presence
 
-**Every world has all four guests**: Rimuru Tempest, Frieren, Trap Trick and Rudeus Greyrat. There is nothing to
-tick at character creation and nothing to add in Settings: a new world starts with all four, and an older save made
-without one of them gets that guest the next time it loads (a guest already in the save, alive or dead, is left as
-they are). In co-op the host's world has them.
-
-**Rudeus Greyrat** is guest four, after Trap Trick. He starts at level 48 in new and existing worlds.
+**Rudeus Greyrat** is guest four, after Trap Trick. He starts at level 48. Like the other three guests he has a box
+on the last page of character creation (**Guest · Rudeus Greyrat**, ticked to start with): untick it and he is not in
+that world, and loading the save keeps him out. Settings has **Add Rudeus Greyrat permanently** for a world made without
+him (solo, or as the co-op host). A world from before his box has him, as it always did.
 Each new world picks his starting stop from the waystation, mine, foothills, E-Rantel and Carne.
 The world saves his route. Nearby viewers share the introduction clock and skip controls in co-op.
 His outfits change from a road cloak at 48 to academy whites at 55, the grey travelling coat at 65
@@ -5505,7 +5503,8 @@ each rank, adds plating at 11 and 21 and an extra Gatling round at 26. The Gatli
 
 **Rimuru Tempest** starts as a level 1 slime at 7 am on day 1, at one of the five stops of his daily route, picked
 at random for each new world: around Carne at **490, 424**, **456, 380**, **537, 357** or **484, 433**, or at
-Hollin Hamlet (**346, 429**). He starts moving at 9 am. An older save that never had him starts him at level 1.
+Hollin Hamlet (**346, 429**). He starts moving at 9 am. Keep him checked at creation or add him permanently
+from Settings as the host or solo player. Older saves start him at level 1 when enabled.
 Walk up slowly, talk or share food. Rushing and cornering a young slime can lead to a fight.
 Friendship belongs to each player. His earliest friends keep a bonus even after he evolves.
 
@@ -5558,7 +5557,8 @@ to their own roads. Killed, someone is still dead. Anyone of the story released 
 again when the save loads. In a co-op world turned back to a dawn, whoever you let go after it is back where they
 served (as the dead and the lost are).
 
-**Frieren** travels alone, in every world (see above). On the first morning she is at one of the
+**Frieren** travels alone. Leave her checked on the last page of character creation, or
+use Settings in solo play or as the co-op host to add her permanently. On the first morning she is at one of the
 four stops of her route, picked at random for each new world: the meadow at **484, 433** or **456, 380** near Carne,
 Hollin Hamlet (**346, 429**) or E-Rantel (**622, 691**). She travels by day, so she may already have moved on if you
 arrive late. (Trap Trick already keeps a random haunt each night.) Approach facing her within 11 blocks with a clear
@@ -5615,7 +5615,9 @@ quest, dungeon and player storage are excluded. New caches require review.
 ### Trap Trick (Maron)
 
 **Trap Trick** is the third guest, a stage magician from the owner's own game, *Trap Trick*. Her classes,
-abilities, numbers, lines and routes are this game's own. She is in every world (see above). Each world rolls her starting level, from **18 to 23**, out of the world's own seed,
+abilities, numbers, lines and routes are this game's own. She is in a new world unless you untick **Guest · Trap
+Trick** on the last page of character creation. On an older save, or as the co-op host, go to **Settings** and tick
+**Add Trap Trick permanently**. Each world rolls her starting level, from **18 to 23**, out of the world's own seed,
 so everyone in a co-op world meets the same Trap Trick. Tests: `tests/traptrick.test.mjs`.
 
 ![Trap Trick, front and back: top hat, pink curls, navy dress with a card-trimmed skirt](docs/traptrick.png)

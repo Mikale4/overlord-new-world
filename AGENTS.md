@@ -126,11 +126,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
-- **All four guests in every world, no toggles** (owner's rule). Rimuru, Frieren, Trap Trick and Rudeus: the
-  creation-step checkboxes (`data-tempest`/`data-guest`/`data-trick`) and the Settings "Add ... permanently" boxes are
-  gone, and `cfg.rimuru/frieren/traptrick` are no longer read. game.js `spawnGuests(S)` (each spawn is a no-op when the
-  guest is already in `S.npcs`, dead or alive) runs in newGame (not for a co-op visitor, `CP.share`) and on load for
-  solo/host, so an older save made without one gets them. The `enable*` methods stay (tests use them).
+- **Guest toggles back, and a fourth for Rudeus.** (The owner tried "no toggles" (4b6585cd9) and reverted it.)
+  Creation step 5 has `data-greyrat` → `st.rudeus` → `cfg.rudeus` beside the other three boxes. newGame spawns him
+  unless `cfg.rudeus === false`, and then sets `S.noGreyrat`, which loadState checks before its spawnGreyrat (a world
+  without the flag still gets him on load, as before). Settings "Add Rudeus Greyrat permanently" calls
+  Game.enableRudeus (clears the flag, spawns him). Tests: tests/guest_toggle.test.mjs.
 - **Overclocked Core (Automaton's Unique race passive) reworked (owner's buff).** No longer a once-a-battle use with
   a shutdown: rpg/racial.js uqEndTurn, after a turn the automaton took (not `forced`, a lost one), OC_ODDS 30% of
   another straight after (`ct += 100`, `ocNow`: combat.js next takes it before anyone), up to OC_MAX 3 a round
@@ -586,8 +586,8 @@ Done, and deployed:
     - Topics by trust. At trust 30 she reveals 'Maron' (`n.maron`).
     - Show, tip, "Show me a trick", duel at 10, three days at 15, party at 32, guild/lair at 45.
     - Game.talkTo routes trap_trick through coop like rimuru and frieren.
-  - **In every world.** game.js spawnGuests (newGame, and on load for an older save). Game.enableTrapTrick stays
-    for tests; the creation checkbox and the Settings box are gone.
+  - **Enabling her.** Game.enableTrapTrick, the new-game checkbox (`traptrick`), or Settings "Add Trap Trick
+    permanently" (solo or host).
   - **Items.** tt_deck 'Fifty-Two Wonders' (kind 'cards', tatk, grow), tt_umbrella 'Raincheck' (off hand, grants
     open_umbrella, status 'brolly'), tt_dress 'Curtain Call'. All are `only: 'trap_trick'`, rarity 'legend'.
   - **Models.** presetModel('trap_trick') with DETAILED is her own model (see "Trap Trick's own model" above); a

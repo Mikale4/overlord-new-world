@@ -131,9 +131,6 @@ import { guardianTalk } from './guardtalk.js';
 import { KEEPER_SITES } from '../data/bosses.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
-// the four guests are in every world (owner's rule: no choosing them at creation, no adding them later); each spawn
-// does nothing when that guest is already in the save, alive, dead or travelling with you
-const spawnGuests = (S) => { spawnRimuru(S); spawnGreyrat(S); spawnFrieren(S); spawnTrapTrick(S); };
 // what Nfirea Bareare pays the Swords of Darkness for his herb trip (this game's figure; the story gives none here)
 const SWORDS_FEE = 1500;
 // How people in town come to see what you are (Game.exposureCheck): the stare that sets them shouting, and how
@@ -505,8 +502,11 @@ export class Game {
       delete S.player.metTempest; delete S.player.rimuruBond;
       CH.payAttrPoints(S.player);
     }
-    // the four guests (owner's rule: always, no choosing at creation): Rimuru, Rudeus, Frieren and Trap Trick
-    if (!CP?.share) spawnGuests(S);
+    if (!CP?.share && cfg.rimuru!==false) spawnRimuru(S);
+    // Rudeus, the fourth guest: in unless his box was cleared at creation (noGreyrat keeps him out when the save loads)
+    if (!CP?.share && cfg.rudeus !== false) spawnGreyrat(S); else if (!CP?.share) S.noGreyrat = true;
+    if (!CP?.share && cfg.frieren) spawnFrieren(S);
+    if (!CP?.share && cfg.traptrick) spawnTrapTrick(S);
     const o = ORIGINS[cfg.origin] || ORIGINS.carne;
     if (visitor) this.journal(`You arrive in ${CP.world.name} near ${o.name} with your gear and belongings.`);
     else this.journal(`You wake in an unfamiliar place: ${o.name}. You remember who you are, but not how you came to be here.`);
@@ -813,7 +813,7 @@ export class Game {
     S.settings = this.settings;
     S.made ||= {};
     if (!S.coop || this.coop?.host) backOnRoad(S); // whoever of the story you let go before is on the road now (sim/roamers.js)
-    if (!S.coop || this.coop?.host) spawnGuests(S); // every world has all four guests: an older one made without some of them gets them now
+    if ((!S.coop || this.coop?.host) && !S.noGreyrat) spawnGreyrat(S); // (a world made without him: see newGame)
     // attribute points are paid as levels are earned now (character.js payAttrPoints): an older save's waiting levels pay theirs
     for (const c of [S.player, ...Object.values(S.companions || {})]) if (c?.classes) CH.payAttrPoints(c);
     // Frieren's Constitution went from 12 to 16 (sim/frieren.js upgradeFrieren): every build of hers in this save, once
@@ -4230,7 +4230,9 @@ export class Game {
   enableTrapTrick() {
     if (this.S?.npcs && (!this.S.coop || this.coop?.host)) spawnTrapTrick(this.S);
   }
-
+  enableRudeus() {
+    if (this.S?.npcs && (!this.S.coop || this.coop?.host)) { delete this.S.noGreyrat; spawnGreyrat(this.S); }
+  }
   // ------------------------------------------------------------------ party
   recruit(n, wage = 0) {
     const S = this.S;

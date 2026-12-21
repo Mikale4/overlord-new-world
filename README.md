@@ -2562,7 +2562,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       did not yet know of him), Enri Emmot takes his place, always: she is under the same protection, so even dead she
       stands in. If you got to Hamsuke before Momon did (killed her, beat her and let her flee, or took her into your
       guild), Momon never tamed her, and Lupusregina Beta has her place. Lupusregina is then on no other team in your
-      world: the Pleiades come as three, and she is not one of the maids who stand in on Sebas's team.
+      world: she is not one of the maids who stand in on Sebas's team, and the Pleiades are still four (see below).
     - **Sebas Tian's company**: Sebas, Solution, Brain and Climb, who worked together in the capital (Sebas 100,
       Solution 57, Brain 30, Climb 14). If Brain is with you in your world, a battle maid takes his place: one of the
       five Pleiades not already in this team, picked again each time the team is beaten (every Pleiad is in some
@@ -2591,7 +2591,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       shield, Kaijali as a cleric, the archer as a ranger and the warrior as a fighter (this game's own builds). The
       team is there from the day Enri blows the horn (day 8); before that, or in a world where she never does, there is
       no troop. They are Enri's, and so the Sorcerer King's: one you kill is raised and stays on the team.
-    - **The Pleiades**: Yuri Alpha, Lupusregina Beta, Shizu (CZ2128 Delta) and Entoma.
+    - **The Pleiades**: Yuri Alpha, Lupusregina Beta, Shizu (CZ2128 Delta) and Entoma, always four of the battle
+      maids. While Lupusregina stands in for Hamsuke on Darkness, Solution Epsilon takes her place, or Narberal Gamma
+      if Solution is dead in your world (both then fight on two teams, as the maids who stand in on Sebas's do). With
+      both gone too, the Pleiades come as three. Aureole Omega, the hidden seventh, never leaves the Tomb and never
+      fights here.
     - **The guests' parties**, on the ladder only: in the world every guest still travels alone, and the three are
       adventurers they hired just for the arena (this game's own). Each guest leads three (generated, a front-liner,
       a healer and one of any kind, within two of the guest's level): **Frieren's party** (Frieren 73), **Rimuru's

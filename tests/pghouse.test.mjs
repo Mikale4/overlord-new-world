@@ -104,13 +104,18 @@ test('the story\'s teams: who is in them, and those in your service left out', (
   for (const [S, why] of firsts) {
     const D3 = houseTeam('darkness', S), P = houseTeam('pleiades', S);
     assert.deepEqual([mem(D3).length, mem(D3).includes('lupusregina'), mem(D3).includes('hamsuke'), D3.stood, D3[why]], [4, true, false, [lup], ['Hamsuke']], JSON.stringify(S));
-    assert.deepEqual([mem(P).length, mem(P).includes('lupusregina'), P.lent, P.empty], [3, false, [lup], false]);
+    // (owner's rule) the Pleiades stay four: Solution in Lupusregina's place
+    assert.deepEqual([mem(P).length, mem(P).includes('lupusregina'), mem(P).includes('solution'), P.lent, P.stood, P.empty], [4, false, true, [lup], [MONSTERS.solution.name], false]);
     for (let g = 0; g < 16; g++) assert.ok(!mem(houseTeam('capital_raid', { ...S, companions: { ...S.companions, brain: {} } }, g)).includes('lupusregina'), 'never a stand-in on Sebas\'s too');
     assert.ok(withIds(S).includes('hamsuke') && !withIds(S).includes('lupusregina'));
   }
   // a defence from such a world: the challenge comes as that world has it
   const farD = houseOf({ S: null }, { house: 'darkness', with: ['hamsuke'], g: 0 }), farP = houseOf({ S: null }, { house: 'pleiades', with: ['hamsuke'], g: 0 });
-  assert.ok(farD.mons.some((m) => m.mid === 'lupusregina') && !farP.mons.some((m) => m.mid === 'lupusregina') && farP.mons.length === 3);
+  assert.ok(farD.mons.some((m) => m.mid === 'lupusregina') && !farP.mons.some((m) => m.mid === 'lupusregina') && farP.mons.length === 4);
+  // Solution not there either (dead in your world): Narberal; neither: three
+  const noSol = W({ 'hamsuke.dead': 1 }, {}, { solution: { alive: false } });
+  assert.deepEqual(mem(houseTeam('pleiades', noSol)).sort(), ['cz', 'entoma', 'narberal', 'yuri']);
+  assert.equal(mem(houseTeam('pleiades', W({ 'hamsuke.dead': 1 }, {}, { solution: { alive: false }, narberal: { alive: false } }))).length, 3);
   assert.equal(houseTeam('darkness', { flags: {}, companions: {}, npcs: { nfirea: { alive: true } } }).chars.length, 2);
   const names = (T) => [...T.mons.map((m) => m.name), ...T.chars.map((c) => c.name)].sort();
   // (owner's choice) Sebas's team: Sebas and Solution, with Brain and Climb, who fought beside him in the capital

@@ -261,8 +261,12 @@ export const CURATED = [
       { npc: 'carne_goblin_1', build: { cls: 'cleric', equip: { main: 'mace_iron', body: 'leather_armor' } } },
       { npc: 'carne_goblin_2', build: { cls: 'ranger', equip: { main: 'shortbow', body: 'leather_armor' } } },
       { npc: 'carne_goblin_3', build: { cls: 'fighter', equip: { main: 'club', off: 'wooden_shield', body: 'leather_armor' } } }] },
+  // (owner's rule) always four of the battle maids: with Lupusregina lent to Darkness (standing in for Hamsuke there),
+  // Solution Epsilon takes her place, or Narberal Gamma if Solution is not there in your world. Both are on other
+  // teams too (Sebas's company, Darkness as Nabe), as the maids who stand in on Sebas's are; Aureole Omega, the hidden
+  // seventh, never leaves the Tomb and is no fighter here.
   { id: 'pleiades', name: 'The Pleiades', about: 'Yuri Alpha, Lupusregina Beta, CZ2128 Delta (Shizu) and Entoma Vasilissa Zeta: battle maids of the Great Tomb of Nazarick.',
-    members: [{ mon: 'yuri' }, LUPUS, { mon: 'cz', name: 'Shizu' }, { mon: 'entoma' }] },
+    members: [{ mon: 'yuri' }, { ...LUPUS, standFirst: [{ mon: 'solution' }, { mon: 'narberal' }] }, { mon: 'cz', name: 'Shizu' }, { mon: 'entoma' }] },
   // (owner's choice) Fluder Paradyne, the Empire's court wizard, with a Fog Knight (in the story he kept a captured Death
   // Knight under the Imperial Magic Academy to study; here it is one of the Katze fog's knights, as high as they come,
   // data/monsters.js fog_knight) and two of the Empire's soldiers (KINDS.empire_soldier). Fluder is fought nowhere

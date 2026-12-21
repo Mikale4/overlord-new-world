@@ -126,6 +126,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The Pleiades arena team is always four battle maids (owner's rule).** game/pghouse.js: the Pleiades' Lupusregina
+  slot has `standFirst: [solution, narberal]`, so while she is lent to Darkness (standing in for Hamsuke) Solution
+  Epsilon takes her place, or Narberal Gamma if Solution is dead in that world; only with both gone too are they
+  three. Both then fight on two teams, as the maids who stand in on Sebas's do. Aureole Omega stays out (no monster
+  record; she never leaves the Tomb). tests/pghouse.test.mjs updated (four with Solution; Narberal; three).
 - **itemstats.test test 1 fixed (it had failed since Raincheck was added).** Not a broken test: Trap Trick's umbrella
   (data/items.js tt_umbrella) has `reflect: 0.2` and `noFall: true`, both real (rpg/trickery.js tkReflectOdds,
   combat.js and game.js falls), but rpg/character.js itemStats showed neither, so its item window hid them.

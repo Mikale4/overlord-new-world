@@ -19,7 +19,7 @@ import { BrawlView } from './brawlview.js';
 import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, connectGrid, xpShare, countNames, fightUnseen } from '../rpg/combat.js';
 import * as CH from '../rpg/character.js';
 import { monsterAllyUnit } from '../rpg/monsterally.js';
-import { ITEMS, RECIPES, isEquip, canRune } from '../data/items.js';
+import { ITEMS, RECIPES, isEquip, canRune, rootOf } from '../data/items.js';
 import * as FG from '../rpg/forge.js';
 import * as AG from '../rpg/autogear.js';
 import * as AF from '../data/affixes.js';
@@ -1010,7 +1010,7 @@ export class Game {
     P.state = this.mode === 'down' ? 'dead' : aboard ? 'sit' : this.riding ? 'ride' : P.body.inWater ? 'swim' : spd > 4 ? 'run' : spd > 0.4 ? 'walk' : this.dozing ? 'sleep' : this.resting ? 'sit' : 'idle';
     this.rideState = spd > 4 ? 'run' : spd > 0.4 ? 'walk' : 'idle'; // the horse's gait under you
     if (this.sound?.ctx) this.footsteps(dt, spd, jump && wasGround && !fly, wasGround, P.body.fallSpeed || 0);
-    if (P.body.fallSpeed > 17 && !fly) { const d = Math.round((P.body.fallSpeed - 16) * 4); S.player.hp = Math.max(1, S.player.hp - d); this.ui.toast(`You land hard (-${d} HP).`); }
+    if (P.body.fallSpeed > 17 && !fly && !ITEMS[rootOf(S.player.equip?.off)]?.noFall) { /* (Raincheck held: no harm from a fall) */ const d = Math.round((P.body.fallSpeed - 16) * 4); S.player.hp = Math.max(1, S.player.hp - d); this.ui.toast(`You land hard (-${d} HP).`); }
     P.body.fallSpeed = 0;
     if (pos.y < 2) { pos.y = this.world.surfaceY(Math.floor(pos.x), Math.floor(pos.z)); }
     const edge = this.world.gen.margin || 1; // a foreign city's map stops short of its own edge

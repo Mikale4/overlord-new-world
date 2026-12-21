@@ -5,6 +5,7 @@
 import { ABILITIES } from '../data/abilities.js';
 import { SUITS, cardName, cardK, court, POKER, WONDERLAND as WL, BLACK_CAT as BC, catMul } from '../data/trick.js';
 import { clamp } from '../core/math.js';
+import { ITEMS, rootOf } from '../data/items.js';
 
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 const SUIT_LIST = ['S', 'H', 'C', 'D'];
@@ -644,6 +645,28 @@ export const Trickery = {
     if (this.has(t, 'brolly') && this.hostile(u, t) && (!physical || shot)) { k = 0.6; notes.push('Under the umbrella −40%'); }
     if (physical && this.has(u, 'herring') && this.hostile(u, t)) { m += BC.fed; notes.push('Herrings +50%'); }
     return { m, k, notes };
+  },
+  // Raincheck held in the off hand (data/items.js tt_umbrella: reflect, noFall), open or furled: the item, or null
+  tkBrolly(t) { const id = t?.ref?.equip?.off; const it = id ? ITEMS[rootOf(id)] : null; return it?.reflect || it?.noFall ? it : null; },
+  // The odds that what u sends at t with ab comes back on u (Raincheck's reflect): a shot, a throw or a spell from a foe,
+  // not a blow struck at arm's length, never a World Item's power, never one already turned back (no ping-pong)
+  tkReflectOdds(u, t, ab, id) {
+    const it = this.tkBrolly(t);
+    if (!it?.reflect || !ab || this.mirror || t === u || !u?.alive || !t.alive || !this.hostile(u, t) || ab.worldPower) return 0;
+    if (ab.kind === 'heal' || ab.kind === 'buff' || ab.kind === 'summon') return 0;
+    const physical = ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat);
+    const shot = ab.kind === 'ranged' || (ab.range === 'weapon' && u.s.ranged) || (id === 'attack' && u.s.ranged);
+    if (physical ? !shot : !(ab.power || ab.status?.length || ab.slay || ab.dispel)) return 0;
+    return it.reflect;
+  },
+  tkReflects(u, t, ab, id) { const p = this.tkReflectOdds(u, t, ab, id); return p > 0 && this.rng.chance(p); },
+  // It comes back: the umbrella turns it, and fn plays the attack out on its sender (combat.js resolveOn, counterBlow,
+  // freeStrike), who is its own foe for that long (combat.js hostile) and the one it falls on; a kill is hers (kill)
+  tkReflect(u, t, fn) {
+    this.emit({ type: 'reflect', uid: t.uid, src: u.uid, text: `${t.name}'s umbrella turns it back on ${u.name}! (Raincheck)` });
+    const m0 = this.mirror, b0 = this.mirrorBy;
+    this.mirror = u; this.mirrorBy = t;
+    try { fn(); } finally { this.mirror = m0; this.mirrorBy = b0; }
   },
   // her card plays never miss a hatted foe
   tkSure(u, t, ab) { return ab.school === 'trick' && this.has(t, 'hatted') && this.hostile(u, t); },

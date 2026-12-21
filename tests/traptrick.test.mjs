@@ -626,3 +626,88 @@ test('her cat\'s model is the cat from her game, walking, running and lying down
   M.playAction(m, 'attack', 0.5);
   for (let i = 0; i < 10; i++) M.animate(m, 0.033, 'ready');
 });
+
+test('Raincheck held: 1 time in 5 a shot or a spell aimed at her comes back at its sender; melee and friends never', () => {
+  const { b, T, E } = fight(40, { foes: ['ogre', 'ogre'] });
+  const [o, o2] = E;
+  assert.equal(b.tkReflectOdds(o, T, ABILITIES.attack, 'attack'), 0, 'a club in the face is not turned back');
+  o.s.ranged = true;
+  assert.equal(b.tkReflectOdds(o, T, ABILITIES.attack, 'attack'), 0.2, 'a shot is');
+  o.s.ranged = false;
+  assert.equal(b.tkReflectOdds(o, T, ABILITIES.magic_arrow, 'magic_arrow'), 0.2, 'a spell is');
+  assert.equal(b.tkReflectOdds(o, T, ABILITIES.sleep, 'sleep'), 0.2, 'a spell that only puts to sleep is too');
+  assert.equal(b.tkReflectOdds(T, T, ABILITIES.magic_arrow, 'magic_arrow'), 0, 'her own');
+  const off = T.ref.equip.off; T.ref.equip.off = null;
+  assert.equal(b.tkReflectOdds(o, T, ABILITIES.magic_arrow, 'magic_arrow'), 0, 'not held, no reflect');
+  T.ref.equip.off = off;
+  // the roll is the battle's own seeded dice: about 1 in 5 over many tries
+  let n = 0; for (let i = 0; i < 2000; i++) if (b.tkReflects(o, T, ABILITIES.magic_arrow, 'magic_arrow')) n++;
+  assert.ok(n > 320 && n < 480, String(n));
+  // forced: the arrow turns back. She takes nothing; the sender takes the hit; no ping-pong; her kill
+  b.tkReflects = function (u, t, ab, id) { return this.tkReflectOdds(u, t, ab, id) > 0; };
+  const th = T.hp, oh = o.hp; b.events = [];
+  b.resolveOn(o, T, ABILITIES.magic_arrow, 'magic_arrow', false);
+  assert.equal(T.hp, th, 'she takes nothing');
+  assert.ok(o.hp < oh, 'the sender is hit by its own spell');
+  assert.ok(b.events.some((e) => e.type === 'reflect' && e.uid === T.uid && e.src === o.uid));
+  assert.ok(!b.mirror); assert.equal(b.hostile(o, o), false, 'the mirror is closed after');
+  assert.equal(b.events.filter((e) => e.type === 'reflect').length, 1, 'no ping-pong');
+  // a spell that only puts to sleep lands on the sender, resisted as a foe would resist it
+  b.resolveOn(o2, T, ABILITIES.sleep, 'sleep', false);
+  assert.ok(!b.has(T, 'sleep'), 'she is not put to sleep');
+  // her kill when it fells its sender
+  o.hp = 1; const kills = T.deeds?.kills || 0;
+  b.resolveOn(o, T, ABILITIES.magic_arrow, 'magic_arrow', false);
+  assert.equal(o.alive, false);
+  if (T.deeds) assert.equal(T.deeds.kills, kills + 1, 'the kill is hers');
+  assert.ok(T.alive && T.hp === th);
+});
+
+test('Raincheck held: a shot answered by its counter or its overwatch can come back too; the AI weighs the odds', () => {
+  const { b, T, E } = fight(40, { foes: ['skeleton_archer'], at: 8 });
+  const [o] = E;
+  assert.ok(o.s.ranged);
+  const plain = b.expectedDamage(o, T, ABILITIES.magic_arrow, 'magic_arrow', false, {});
+  const out = {};
+  const off = T.ref.equip.off; T.ref.equip.off = null;
+  const bare = b.expectedDamage(o, T, ABILITIES.magic_arrow, 'magic_arrow', false, {});
+  T.ref.equip.off = off;
+  b.expectedDamage(o, T, ABILITIES.magic_arrow, 'magic_arrow', false, out);
+  assert.ok(Math.abs(plain - bare * 0.8) <= Math.max(1, bare * 0.02), `${plain} vs ${bare}`);
+  assert.ok(out.risk > 0, 'the AI counts what comes back at it');
+  // counter: she strikes at o from range and o answers with its bow; forced reflect bounces it back
+  b.tkReflects = function (u, t, ab, id) { return this.tkReflectOdds(u, t, ab, id) > 0; };
+  o.s.counter = 1; // it always answers
+  const th = T.hp, oh = o.hp; b.events = [];
+  b.counterBlow(T, o);
+  assert.ok(b.events.some((e) => e.type === 'act' && e.react === 'counter' && e.uid === o.uid), 'it fires back');
+  assert.ok(b.events.some((e) => e.type === 'reflect' && e.uid === T.uid && e.src === o.uid), 'off her umbrella');
+  assert.equal(T.hp, th, 'she takes nothing');
+  assert.ok(o.hp < oh, 'its own shot hits it');
+  // Overwatch: a shot at her as she moves
+  const oh2 = o.hp; b.events = [];
+  b.freeStrike(o, T, 'overwatch');
+  assert.ok(b.events.some((e) => e.type === 'reflect'));
+  assert.equal(T.hp, th); assert.ok(o.hp < oh2);
+  // a club swung back at her from beside her is not turned
+  const club = unitFromMonster('ogre', 'enemy', { lvl: 40 }); club.x = 4; club.z = 6; club.s.counter = 1;
+  b.units.push(club); b.events = [];
+  b.counterBlow(T, club);
+  assert.ok(b.events.some((e) => e.type === 'act' && e.react === 'counter' && e.uid === club.uid));
+  assert.ok(!b.events.some((e) => e.type === 'reflect'));
+});
+
+test('Raincheck held: no harm from a fall when knocked off a ledge; without it the fall hurts', () => {
+  const { b, T, E } = fight(40);
+  const g = b.grid;
+  for (let z = 0; z < g.h; z++) for (let x = 0; x <= 2; x++) g.height[z * g.w + x] = 14;
+  const o = E[0]; o.x = 4; o.z = 6;
+  const hp = T.hp;
+  b.push(o, T, 1);
+  assert.equal(T.x, 2, 'knocked off the ledge');
+  assert.equal(T.hp, hp, 'no harm from the fall');
+  T.x = 3; T.z = 6; T.ref.equip.off = null;
+  b.push(o, T, 1);
+  assert.equal(T.x, 2);
+  assert.ok(T.hp < hp, 'without the umbrella the fall hurts');
+});

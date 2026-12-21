@@ -140,7 +140,9 @@ add('tt_deck', { name: 'Fifty-Two Wonders', type: 'weapon', slot: 'main', kind: 
   desc: 'A deck of fifty-two cards and two Jokers with navy argyle backs and a gold heart in the middle. Thrown, its cards cut like knives, and it is the hand her card magic is dealt from. She says it is an ordinary deck. It is not an ordinary deck.' });
 add('tt_umbrella', { name: 'Raincheck', type: 'shield', slot: 'off', only: 'trap_trick', rarity: 'legend',
   def: 2, eva: 6, mdef: 3, grow: { def: 0.08, eva: 0.06, mdef: 0.06 }, grants: ['open_umbrella'], value: 36000, weight: 1, lvl: 1, vis: { shield: 'umbrella' },
-  desc: 'A navy umbrella whose panels are playing cards, hearts and spades and the Queen of Diamonds, with a curled black handle. Open, it turns arrows, shots and spells aside; closed, it keeps the rain off nothing at all.' });
+  // held, open or furled (rpg/trickery.js tkBrolly): no harm from a fall, and a shot, a throw or a spell at her comes back on its sender 1 time in 5
+  reflect: 0.2, noFall: true,
+  desc: 'A navy umbrella whose panels are playing cards, hearts and spades and the Queen of Diamonds, with a curled black handle. While she holds it she takes no harm from a fall, and 1 time in 5 an arrow, a shot, a thrown thing or a spell aimed at her bounces off it and hits whoever sent it instead. Open, it turns arrows, shots and spells aside; closed, it keeps the rain off nothing at all.' });
 add('tt_dress', { name: 'Curtain Call', type: 'armor', slot: 'body', wc: 'cloth', dress: true, only: 'trap_trick', rarity: 'legend',
   def: 4, mdef: 4, eva: 4, tatk: 4, grow: { def: 0.12, mdef: 0.1, eva: 0.05, tatk: 0.1 }, value: 38000, weight: 1, lvl: 1,
   vis: { armor: 'dress', armorCol: 0x1e2260, gown: { bodice: 0x131641, trim: 0xf7f4fd, band: 0x3a5fe0, sleeve: 0x1e2260 } },

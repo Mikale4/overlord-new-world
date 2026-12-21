@@ -292,6 +292,7 @@ export class Battle {
   foesOf(u) { return this.units.filter((v) => v.alive && !v.stowed && this.hostile(u, v) && (!v.prop || v.aiTarget)); }
   isBad(id) { return BAD.has(id); }
   hostile(a, b) {
+    if (a === b) return this.mirror === a; // only while its own attack comes back on it (rpg/trickery.js tkReflect)
     // charmed (Charm Person, Enthrall, a succubus's gaze...): until the charm runs out or a blow wakes it, it turns on
     // its own side and leaves everyone else be. Only its own view changes: its friends still take it for one of theirs.
     // (Free strikes and overwatch need it both ways: a charmed one walks past those who charmed it unharmed.)
@@ -775,6 +776,8 @@ export class Battle {
     h.fx = Math.sign(u.x - h.x); h.fz = Math.sign(u.z - h.z);
     this.emit({ type: 'act', uid: h.uid, ability: 'attack', tx: u.x, tz: u.z, tuid: u.uid, anim: kind === 'overwatch' ? 'shoot' : 'attack', react: kind,
       text: kind === 'overwatch' ? `${h.name} fires at the movement! (Overwatch)` : `${h.name} strikes as ${u.name} breaks away! (Free strike)` });
+    // an Overwatch shot at Trap Trick may come back off her umbrella (rpg/trickery.js tkReflect)
+    if (this.tkReflects(h, u, ABILITIES.attack, 'attack')) { this.tkReflect(h, u, () => { if (this.strike(h, h, ABILITIES.attack, 'attack', {}) != null && h.alive) this.weaponRiders(h, h); }); return; }
     const landed = this.strike(h, u, ABILITIES.attack, 'attack', { scale: kind === 'zoc' && !this.has(h, 'guard') ? 0.75 : 1 });
     if (landed != null && h.alive && u.alive) this.weaponRiders(h, u);
   }
@@ -804,7 +807,7 @@ export class Battle {
       x = nx; z = nz; path.push([x, z]);
     }
     if (path.length > 1) { t.x = x; t.z = z; this.emit({ type: 'push', uid: t.uid, path, text: `${t.name} is knocked back!` }); if (t.worship) this.worshipShaken(t, 'push'); const r = this.carry(t, x, z); if (r) this.emit({ type: 'push', uid: r.uid, path }); }
-    if (fell >= 3 && t.alive && !this.uqHas(t, 'bafolk')) this.damage(t, Math.round((fell - 2) * 5 + t.maxHp * 0.03 * fell), 'blunt', src, { env: true, text: `${t.name} falls ${fell} blocks.` });
+    if (fell >= 3 && t.alive && !this.uqHas(t, 'bafolk') && !this.tkBrolly(t)?.noFall) this.damage(t, Math.round((fell - 2) * 5 + t.maxHp * 0.03 * fell), 'blunt', src, { env: true, text: `${t.name} falls ${fell} blocks.` });
     if (slam && t.alive) {
       const dmg = Math.round(4 + src.lvl * 0.9 + slam.left * 3);
       this.emit({ type: 'react', react: 'slam', uid: t.uid, text: slam.unit ? `${t.name} crashes into ${slam.unit.name}!` : `${t.name} slams into the wall!` });
@@ -1156,6 +1159,8 @@ export class Battle {
     }
     this.wingCut = null;
     t = this.uqWings(u, t, ab); // an angel's Sheltering Wings (rpg/racial.js)
+    // Raincheck held (data/items.js tt_umbrella): a shot, a throw or a spell at her goes back on whoever sent it, 1 in 5
+    if (this.tkReflects(u, t, ab, id)) { this.tkReflect(u, t, () => this.resolveOn(u, u, ab, id, false)); return; }
     if (ab.kind === 'heal') {
       if (ab.revive) return;
       const prac = u.ref && this.uqHas(u, 'elf') ? practiceBonus(u.ref, id) : 0; // Centuries of Practice
@@ -1191,23 +1196,23 @@ export class Battle {
       if (dealt == null) { this.ctrMark(u, t, true); continue; } // dodged (a miss, Lucky Star, Deflect): it can still be answered
       anyHit = true;
       const ls = (ab.lifesteal || 0) + (physical ? u.s.drain || 0 : 0);
-      if (ls && dealt > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) this.drink(u, Math.round(dealt * ls)); // a vampire keeps what overflows (Blood Pool)
+      if (ls && dealt > 0 && t !== u && !t.tags.includes('undead') && !t.tags.includes('construct')) this.drink(u, Math.round(dealt * ls)); // a vampire keeps what overflows (Blood Pool)
       // Flame Blade, and the weapon's own added damage and on-hit statuses, with every blow of a weapon art too
       if (physical) this.weaponRiders(u, t);
       // execute
-      if (ab.execute && t.alive && !t.boss && t.hp / t.maxHp < ab.execute) { this.emit({ type: 'text', text: `${u.name} finishes ${t.name}!` }); this.damage(t, t.hp + 999, 'true', u, { execute: true }); }
+      if (ab.execute && t.alive && t !== u && !t.boss && t.hp / t.maxHp < ab.execute) { this.emit({ type: 'text', text: `${u.name} finishes ${t.name}!` }); this.damage(t, t.hp + 999, 'true', u, { execute: true }); }
     }
     // Two-Weapon Fighting: a plain Attack follows up with the weapon in the off hand, at the same foe if it is in reach
-    if (id === 'attack' && u.s.offhand && t.alive && u.alive && this.hostile(u, t) && cheb(u.x, u.z, t.x, t.z) <= u.s.offhand.range) this.offhandBlow(u, t);
+    if (id === 'attack' && u.s.offhand && t.alive && u.alive && t !== u && this.hostile(u, t) && cheb(u.x, u.z, t.x, t.z) <= u.s.offhand.range) this.offhandBlow(u, t);
     if (!u.alive) return;
-    if (anyHit) this.uqOnHit(u, t, ab, id, physical, gored); // Hive Mark, Rotting Bite, Gore Charge's knockback
+    if (anyHit && t !== u) this.uqOnHit(u, t, ab, id, physical, gored); // Hive Mark, Rotting Bite, Gore Charge's knockback
     if (gored) u.run = null; // the run is spent on one blow
     // Death, True Death, Grasp Heart: a living foe that lives through the blow may die all the same
     if (ab.slay && t.alive && (anyHit || !ab.power) && this.hostile(u, t)) this.trySlay(u, t, ab);
     if ((anyHit || ab.power == null || ab.power === 0) && t.alive) for (const [sid, ch, turns, val] of ab.status || []) this.applyStatus(u, t, sid, ch, turns, val, ab);
     // knockback: abilities that shove, and brutes' plain blows
     const push = ab.push || (id === 'attack' && u.kind === 'monster' && u.traits.has('brute') && !u.s.ranged ? 1 : 0);
-    if (anyHit && push && t.alive && cheb(u.x, u.z, t.x, t.z) <= 1) this.push(u, t, push);
+    if (anyHit && push && t.alive && t !== u && cheb(u.x, u.z, t.x, t.z) <= 1) this.push(u, t, push);
     // a monk flows away after landing a blow
     if (anyHit && u === this.cur && u.traits.has('flow') && ab.kind === 'melee') u.extraMove = Math.max(u.extraMove, 2);
   }
@@ -1270,6 +1275,8 @@ export class Battle {
     const shot = t.s.ranged;
     this.emit({ type: 'act', uid: t.uid, ability: 'attack', tx: u.x, tz: u.z, tuid: u.uid, anim: shot ? 'shoot' : 'attack', react: 'counter',
       text: shot ? (dodged ? `${t.name} slips it and fires back!` : `${t.name} fires back!`) : dodged ? `${t.name} slips the blow and counters!` : `${t.name} counters!` });
+    // a shot answered at Trap Trick may come back off her umbrella (rpg/trickery.js tkReflect)
+    if (this.tkReflects(t, u, ABILITIES.attack, 'attack')) { this.tkReflect(t, u, () => { if (this.strike(t, t, ABILITIES.attack, 'attack', { physical: true }) != null && t.alive) this.weaponRiders(t, t); }); return; }
     const back = this.strike(t, u, ABILITIES.attack, 'attack', { physical: true });
     if (back > 0 && t.s.drain && t.alive && !u.tags.includes('undead') && !u.tags.includes('construct')) this.drink(t, Math.round(back * t.s.drain));
     // a counter is a blow of the weapon like any other: its added damage and on-hit statuses go with it
@@ -1353,12 +1360,14 @@ export class Battle {
     let flank = 0;
     if (physical && cheb(u.x, u.z, t.x, t.z) <= 1) flank = dot > 0 ? 0 : dot === 0 ? 1 : 2;
     if (sneak || offguard) flank = 2;
+    const mirrored = this.mirror === u && t === u; // its own attack, turned back on it (rpg/trickery.js tkReflect): it lands, straight on
+    if (mirrored) flank = 0;
     if (flank === 2 && !sneak && this.uqHas(t, 'dullahan')) flank = 1; // Head Watch: nobody gets behind a dullahan
     if (flank === 2) acc += 15;
     const dh = this.h(u.x, u.z) - this.h(t.x, t.z);
     if (dh >= 2) acc += 5;
     acc += this.uqAcc(u, t, dh); // Hive Mark, Born Leader, a beast's back, Sure-Footed
-    const chance = physical ? clamp(acc - eva, 5, 98) : ab.sure || this.tkSure(u, t, ab) ? 100 : clamp(92 - eva * 0.25 + (this.spellPower(u, ab) - t.s.mdef) * 0.3, 55, 99);
+    const chance = mirrored ? 100 : physical ? clamp(acc - eva, 5, 98) : ab.sure || this.tkSure(u, t, ab) ? 100 : clamp(92 - eva * 0.25 + (this.spellPower(u, ab) - t.s.mdef) * 0.3, 55, 99);
     let lo, hi, dtype;
     if (ab.stat === 'matk' || ab.stat === 'heal' || ab.stat === 'tatk') {
       let arm = t.s.mdef * (1 - (ab.ignoreMdef || 0)) * (this.has(t, 'mdef_up') ? 1 + this.stat(t, 'mdef_up').value : 1);
@@ -1463,7 +1472,7 @@ export class Battle {
         if (fx === 'harm' && ab.energy === 'negative') return { heal: 0, harm: Math.round(amt * Math.max(0, t.resist?.negative ?? 1)), notes: ['Negative energy withers the living'] };
         return fx === 'harm' ? { heal: 0, harm: amt, notes: ['Positive energy burns the undead'] } : { heal: Math.min(amt, t.maxHp - t.hp), over: Math.max(0, amt - (t.maxHp - t.hp)), notes: [...(ab.tkCard ? [`Plays ${ab.tkCard}`] : []), ...(u.traits.has('overheal') && amt > t.maxHp - t.hp ? ['Excess becomes a ward'] : [])] };
       }
-      if (!ab.power) return { status: (ab.status || []).map(([sid, ch]) => `${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`), notes: ab.tkCard ? [`Plays ${ab.tkCard}`] : [] };
+      if (!ab.power) { const rf = this.tkReflectOdds(u, t, ab, id); return { status: (ab.status || []).map(([sid, ch]) => `${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`), notes: [...(ab.tkCard ? [`Plays ${ab.tkCard}`] : []), ...(rf ? [`Raincheck: ${Math.round(rf * 100)}% it comes back at you`] : [])] }; }
       const sneak = this.has(u, 'hidden');
       // World Savior's Last Blow from the off hand is struck with the club's own dice (strike)
       const offClub = ab.saviorLast && u.kind === 'char' && u.s.offhand && !ITEMS[u.ref?.equip?.main]?.savior && ITEMS[u.ref?.equip?.off]?.savior, s0 = u.s;
@@ -1500,6 +1509,7 @@ export class Battle {
       if (t.luck > 0 && this.hostile(u, t)) notes.push('Lucky Star: the first blow that lands misses');
       if (t.talent === 'mana_sight' && !c.physical) notes.push('Mana Sight: −15%');
       if (t.shield && t.traits.has('block') && c.physical) { const fx2 = Math.sign(u.x - t.x), fz2 = Math.sign(u.z - t.z); if (fx2 * t.fx + fz2 * t.fz > 0) notes.push(`Shield may block (${Math.round(100 * stackChance(this.has(t, 'guard') || this.has(t, 'defend') ? 0.4 : 0.25, traitN(t, 'block')))}%)`); }
+      { const rf = this.tkReflectOdds(u, t, ab, id); if (rf) notes.push(`Raincheck: ${Math.round(rf * 100)}% it comes back at you`); }
       if (t.traits.has('deflect') && isWeaponShot(u, ab, id) && !u.s.gun) notes.push(`May deflect (${Math.round(100 * stackChance(0.3, traitN(t, 'deflect')))}%)`);
       if (this.has(t, 'guard') && c.physical && cheb(u.x, u.z, t.x, t.z) <= 1) notes.push('On guard: likely counter');
       if (t.s.nullify && u.lvl < t.s.nullify && c.physical) { k = 0; notes.push('Too weak to pierce its defences'); }
@@ -1682,6 +1692,7 @@ export class Battle {
     return true;
   }
   kill(t, src) {
+    if (src === t && this.mirrorBy) src = this.mirrorBy; // felled by its own attack off Trap Trick's umbrella: hers (tkReflect)
     if (t.worship) this.endWorship(t); // a prayer or chant dies with the one who gathered it
     this.uqDying(t); // the swallowed spill out, a ghost is thrown out, a rider gets down (rpg/racial.js)
     t.alive = false; t.hp = 0;

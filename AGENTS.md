@@ -126,6 +126,21 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Raincheck (`tt_umbrella`): reflect and no fall damage, to the owner's spec.** Item fields `reflect: 0.2, noFall: true`
+  (data/items.js). trickery.js: `tkBrolly(t)` (the held off-hand item when it has either field), `tkReflectOdds(u, t, ab, id)`
+  (0 for melee, heals/buffs/summons, World Item powers, friends, self, or while a reflection is already playing; else 0.2
+  for shots: `kind 'ranged'`, `range 'weapon'` or plain Attack with `u.s.ranged`; and for any non-physical spell with power,
+  statuses, slay or dispel), `tkReflects` (one `rng.chance` roll), `tkReflect(u, t, fn)` (emits `reflect`, sets
+  `this.mirror = u` / `this.mirrorBy = t` around `fn`). combat.js: `resolveOn` rolls it per target after uqWings and
+  re-runs the ability `resolveOn(u, u, …)`; `counterBlow` and `freeStrike` roll it for counters and Overwatch;
+  `hostile(a, a)` is true only while `mirror === a` (so statuses roll resistance, debuffs go down the offensive path);
+  `attackCalc` gives the mirrored blow 100% to hit and no flank; `kill` credits `mirrorBy`; lifesteal, execute, offhandBlow,
+  uqOnHit and push skip `t === u`; `push` skips fall damage under `noFall`; forecast notes the odds. battleai
+  `expectedDamage` scales by `1 - odds` and adds the reflected share to `out.risk`. battleview: `reflect` event (callout,
+  spark, orb back to the sender). game.js: no world fall damage for the player holding it. Tests: 3 new in traptrick.test.
+  Also: raceclass.js `FAMILY` now lists `cats_paw` (nature) and Rudeus's five job classes (arcane), which had no family
+  (raceclass.test was failing). Still failing, left as found: requirements.test, where Rudeus's `silent_magic` 3/5,
+  `earth_magic` 1/5 and `storm_magic` 1/5 grant spells above the tier their own caster levels allow.
 - **Rudeus rebuilt in the game's voxel style.** His looks and suits were built on `classicHumanoid` (the old blocky body,
   big voxels); everyone else uses `folkHumanoid` (people.js, 2.4 cm voxels). New `js/render/greyvox.js` rebuilds all eight
   over the detailed body as CANON entries (`GREY_CANON`, merged into guardians.js `CANON`), keeping the contributor's

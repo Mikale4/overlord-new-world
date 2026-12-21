@@ -789,13 +789,17 @@ export const BattleAI = {
     if (isWeaponShot(u, ab, id) && !u.s.gun && t.traits.has('deflect')) e *= 1 - stackChance(0.3, traitN(t, 'deflect')); // bullets are too fast to knock aside
     if (t.s.nullify && u.lvl < t.s.nullify && c.physical) e = 0;
     if (ab.tier && t.s.spellImmune >= ab.tier) e = 0;
+    // Raincheck (rpg/trickery.js tkReflectOdds): one shot, throw or spell in five at Trap Trick comes back on its sender,
+    // about as hard as it would have struck her
+    const rf = this.tkReflectOdds(u, t, ab, id), back = e * rf;
+    e *= 1 - rf;
     if (out) {
       out.strike = Math.max(0, e * keep);
       // An attack that harms can be answered once it is over, landed or dodged, by each foe it struck at whose weapon
       // reaches the attacker (its own counter chance, and more On Guard): a blow, a shot or a spell, and one chance
       // however many cuts it strikes (combat.js counterBlow).
       const cc = ab.power && this.hostile(t, u) && !this.feeds(t, u) && !this.noCounter(u, t, ab) && this.reachesCell(t, u.x, u.z) ? this.counterChance(t) : 0;
-      out.risk = cc ? cc * this.plainHit(t, u) : 0;
+      out.risk = (cc ? cc * this.plainHit(t, u) : 0) + back;
     }
     // a plain Attack with a weapon in each hand: the off-hand blow follows (combat.js offhandBlow; no counter answers it)
     if (id === 'attack' && u.s.offhand && cheb(u.x, u.z, t.x, t.z) <= u.s.offhand.range) {

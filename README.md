@@ -5602,7 +5602,14 @@ cat's. She takes its first level at her second level, so every Trap Trick you me
 **Her things** are Legendary, only she can use them, and each can be tempered to +3 with 4 affixes.
 - **Fifty-Two Wonders** is her deck, a weapon that runs on Trick power and grows with her.
 - **Raincheck** is her umbrella, carried in the off hand. It grants **Open the Umbrella**, which cuts ranged blows and spells by 40%
-  and stops knockback.
+  and stops knockback. While she simply holds it:
+  - **No fall damage.** Knocked off a ledge in battle, or dropping a long way in the world, she lands unhurt.
+  - **1 time in 5, what is sent at her goes back.** An arrow, a gunshot, a thrown weapon or a spell (harmful spells and
+    curses alike) bounces off the umbrella. She takes nothing; whoever sent it is hit by it instead, with all its effects,
+    resisted as that attacker would resist it. This covers shots fired as a counter and Overwatch shots too. Melee blows are never
+    turned back, and World Item powers never are. From an area spell only her own share comes back. A reflected attack always
+    lands and cannot be reflected again. If it kills its sender, the kill is hers. The roll comes first; if it fails and
+    the umbrella is open, the 40% cut still applies. The attack forecast shows the odds, and the battle AI weighs them.
 - **Curtain Call** is her signature dress.
 
 No other card or umbrella weapon exists. The black staff from her own game stays in her own game.

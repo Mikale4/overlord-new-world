@@ -846,6 +846,8 @@ export class BattleView {
       case 'damage': await this.onDamage(e, m, u); break;
       case 'miss': await this.onMiss(e, m); break;
       case 'block': if (m) { this.sfx('block', {}, m); playAction(m, 'block', 0.45); this.vfx.hit(this.chest(m), 'blunt', { blocked: true }); this.callout(m, 'Block', 'react'); this.hitstop(0.05); this.shake(0.1); } break;
+      // Trap Trick's umbrella turns it back (rpg/trickery.js tkReflect): it flashes on her, and flies back at its sender
+      case 'reflect': if (m) { const sm = this.models.get(e.src); this.sfx('deflect', {}, m); playAction(m, 'block', 0.4); this.vfx.hit(this.chest(m), 'pierce', { blocked: true }); this.vfx.glow(this.chest(m), 1.1, 0xbfe0ff, 0.35); this.callout(m, 'Reflect', 'react'); if (sm && sm !== m) await this.vfx.orb(this.chest(m), this.chest(sm), 0xbfe0ff, { size: 0.5, speed: 1.3 }); } break;
       case 'deflect': if (m) { this.sfx('deflect', {}, m); playAction(m, 'block', 0.35); this.vfx.hit(this.chest(m), 'pierce', { blocked: true }); this.callout(m, 'Deflect', 'react'); } await this.wait(this.missileGap() ?? 0.12); break;
       case 'absorb': if (m) { this.sfx('shield', {}, m); this.vfx.glow(this.chest(m), 1.6, 0x7ab0ff, 0.35); this.float(m, `(${e.amount})`, 'absorb'); } break;
       case 'ward': if (m) { this.sfx('shield', {}, m); this.vfx.buff(m.position, 0xfff0a0); this.float(m, `+${e.amount} ward`, 'absorb'); } await this.wait(0.1); break;
@@ -973,7 +975,7 @@ export class BattleView {
     const tp = tm ? tm.position.clone() : this.wpos(e.tx, e.tz);
     const out = [];
     for (let j = i + 1; j < events.length && events[j].type !== 'act'; j++) out.push(events[j]);
-    const first = out.find((x) => ['damage', 'miss', 'block', 'deflect', 'immune'].includes(x.type) && x.uid !== e.uid);
+    const first = out.find((x) => ['damage', 'miss', 'block', 'deflect', 'reflect', 'immune'].includes(x.type) && x.uid !== e.uid);
     const missed = first && (first.type === 'miss' || first.type === 'deflect');
     this.frameShot(m.position, tp);
     if (e.react) this.callout(m, e.react === 'zoc' ? 'Free strike' : e.react === 'counter' ? 'Counter' : 'Overwatch', 'react');

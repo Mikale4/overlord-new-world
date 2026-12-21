@@ -32,6 +32,9 @@ export const FAMILY = {
   // Trap Trick's own job classes (data/trick.js, hers alone): card magic, counted with the arcane casters
   grand_prestidigitator: 'arcane', arcane_jester: 'arcane', hex_dealer: 'arcane', mad_hatter: 'arcane', phantom_puppeteer: 'arcane',
   masquerade_sorceress: 'arcane', cheshire_trickster: 'arcane', queen_of_spades: 'arcane', grand_trickster: 'arcane',
+  cats_paw: 'nature', // her black cat (data/trick.js): a beast-companion class, counted with Beast Tamer
+  // Rudeus's job classes (data/greyrat.js): mana shaped by study, counted with the arcane casters
+  silent_magic: 'arcane', earth_magic: 'arcane', storm_magic: 'arcane', engineering: 'arcane', mk_pilot: 'arcane',
   monk: 'monk',
 };
 export const FAMILY_NAME = { martial: 'Warriors', hunter: 'Rangers', shadow: 'Rogues', divine: 'Priests', arcane: 'Arcane casters', nature: 'Druids', monk: 'Monks' };

@@ -74,6 +74,22 @@
     "lvl": 3,
     "race": "Human",
     "date": "2nd of the Lower Fire Month",
+    "time": "5:58 pm",
+    "day": 2,
+    "real": 1797883725066,
+    "place": "Carne Village",
+    "ver": "mxxpjsp78455a2"
+   },
+   "ver": "mxxpjsp78455a2",
+   "real": 1797883725066,
+   "dsha": "2eb3fa6b52c41d59c0cdc7f756afd087ccc3360b"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Maya",
+    "lvl": 3,
+    "race": "Human",
+    "date": "2nd of the Lower Fire Month",
     "time": "5:57 pm",
     "day": 2,
     "real": 1797882409473,
@@ -83,22 +99,6 @@
    "ver": "mxxorlkx645b31",
    "real": 1797882409473,
    "dsha": "4ae51af7affdbfb9e88c999e9cad8361c1b27e21"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Ryu",
-    "lvl": 1,
-    "race": "Human",
-    "date": "1st of the Lower Fire Month",
-    "time": "11:42 am",
-    "day": 1,
-    "real": 1797834009912,
-    "place": "E-Rantel",
-    "ver": "mxwvy88ocdd8f0"
-   },
-   "ver": "mxwvy88ocdd8f0",
-   "real": 1797834009912,
-   "dsha": "ba7b2fecf292df22a76b02e066d9931cb9e215c5"
   }
  }
 }

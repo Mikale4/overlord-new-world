@@ -126,9 +126,12 @@ import * as THREE from '../../vendor/three/three.module.min.js';
     opts = opts || {};
     const jit = opts.jitter != null ? opts.jitter : grid.jit;
     const off = opts.offset || [0, 0, 0], cy = Math.cos(-(opts.yaw || 0)), sy = Math.sin(-(opts.yaw || 0));
-    const out = { lit: { p: [], n: [], c: [], i: [] }, glow: { p: [], n: [], c: [], i: [] } };
+    const out = { lit: { p: [], n: [], c: [], i: [], k: [] }, glow: { p: [], n: [], c: [], i: [], k: [] } };
     const solid = opts.solid || ((x, y, z) => grid.has(x, y, z));
-    const col = new THREE.Color(), V = LOOK.vivid, cb = [0, 0, 0], sb = [0, 0, 0];
+    // opts.raw (tools/bake_tt.mjs): each vertex's colour as painted (0..1, not linear) in c and its shade in k, kept
+    // apart, so a mesh baked ahead can be coloured either way (Vivid or Legacy) when it is loaded (js/tt/land.js)
+    const RAW = !!opts.raw;
+    const col = new THREE.Color(), V = LOOK.vivid || RAW, cb = [0, 0, 0], sb = [0, 0, 0];
     // a voxel's colour as the shading scales it: as painted (vivid) or made linear first (legacy)
     const baseOf = (rgb, c) => {
       if (V) { c[0] = ((rgb >> 16) & 255) / 255; c[1] = ((rgb >> 8) & 255) / 255; c[2] = (rgb & 255) / 255; }
@@ -136,6 +139,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
       return c;
     };
     const push3 = (A, c, k) => (V ? A.push(toLin(c[0] * k), toLin(c[1] * k), toLin(c[2] * k)) : A.push(Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k)));
+    const pushC = (B, c, k) => (RAW ? (B.c.push(c[0], c[1], c[2]), B.k.push(k)) : push3(B.c, c, k));
     /* one face, n x n squares: corners and ambient occlusion interpolate across it; colour comes from the grid's tex */
     const emitFine = (B, C4, aos, n, F, j, rgb, nx, ny, nz) => {
       const L = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -151,7 +155,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
           const q = P(u, w), px = q[0] - off[0], py = q[1] - off[1], pz = q[2] - off[2];
           B.p.push((px * cy + pz * sy) * s, py * s, (-px * sy + pz * cy) * s); B.n.push(nx, ny, nz);
           const kk = F.s * A(u, w) * j;
-          push3(B.c, sb, kk);
+          pushC(B, sb, kk);
         }
         B.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
       }
@@ -207,7 +211,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
           const px = q[0] - off[0], py = q[1] - off[1], pz = q[2] - off[2];
           B.p.push((px * cy + pz * sy) * s, py * s, (-px * sy + pz * cy) * s); B.n.push(nx, dy, nz);
           const k = (g ? 1 : F.s * AO[aos[ci]]) * j;
-          push3(B.c, cb, k);
+          pushC(B, cb, k);
         });
         if (aos[0] + aos[2] > aos[1] + aos[3]) B.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
         else B.i.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
@@ -217,7 +221,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
       const F = FACES[L.fi], na = NAX[L.fi], ax = AXES[L.fi], B = L.g ? out.glow : out.lit;
       const [dx, dy, dz] = F.d, nx = dx * cy + dz * sy, nz = -dx * sy + dz * cy;
       baseOf(L.rgb, cb);
-      const cols = L.aos.map(a => { const t = []; push3(t, cb, (L.g ? 1 : F.s * AO[a]) * L.j); return t; });
+      const cols = L.aos.map(a => { const t = [], kk = (L.g ? 1 : F.s * AO[a]) * L.j; if (RAW) t.push(cb[0], cb[1], cb[2], kk); else push3(t, cb, kk); return t; });
       const cells = [...L.cells.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]), done = new Set();
       const ck = (u, w) => (u + 1024) * 4096 + w + 1024, has = (u, w) => L.cells.has(ck(u, w)) && !done.has(ck(u, w));
       for (const [u0, w0] of cells) {
@@ -234,7 +238,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
           q[ax[1]] = cr[ax[1]] ? w1 + 0.5 : w0 - 0.5;
           const px = q[0] - off[0], py = q[1] - off[1], pz = q[2] - off[2];
           B.p.push((px * cy + pz * sy) * s, py * s, (-px * sy + pz * cy) * s); B.n.push(nx, dy, nz);
-          B.c.push(cols[ci][0], cols[ci][1], cols[ci][2]);
+          B.c.push(cols[ci][0], cols[ci][1], cols[ci][2]); if (RAW) B.k.push(cols[ci][3]);
         });
         const a = L.aos;
         if (a[0] + a[2] > a[1] + a[3]) B.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -243,6 +247,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
     }
     const mk = B => {
       if (!B.i.length) return null;
+      if (RAW) return { raw: true, p: B.p, n: B.n, c: B.c, k: B.k, i: B.i, s };
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3));
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3));
@@ -255,8 +260,8 @@ import * as THREE from '../../vendor/three/three.module.min.js';
     // the grid itself, for a build that draws voxels as boxes rather than triangles (tools/roblox, render/boxes.js):
     // on the first of the two meshes, with how it was placed; the other is marked as drawn with it
     const first = res.lit || res.glow;
-    if (first) first.userData.vox = { grid, s, off, yaw: opts.yaw || 0 };
-    if (res.lit && res.glow) res.glow.userData.voxWith = true;
+    if (first && !RAW) first.userData.vox = { grid, s, off, yaw: opts.yaw || 0 };
+    if (res.lit && res.glow && !RAW) res.glow.userData.voxWith = true;
     return res;
   }
 

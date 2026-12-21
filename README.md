@@ -2553,12 +2553,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     their ratings rise and fall all day and they earn their tiers like anyone. Forty generated teams, a wild mix of every playable
     race and class but each with a front-liner and a healer, levels 5 to 100, built as a player's would be (advanced
     classes, attribute points, gear for their level). And teams of the story's people, chosen by this game's player:
-    - **Darkness**: Momon, Nabe and Hamsuke.
+    - **Darkness**: Momon, Nabe and Hamsuke, with Nfirea Bareare, the apothecary they once guarded. He fights as an
+      alchemist (this game's build) at his level in the world, 6, and grows from there as the team is beaten. If he
+      has died in your world, Darkness comes without him, three strong, with nobody in his place.
     - **Sebas Tian's company**: Sebas, Solution, Brain and Climb, who worked together in the capital (Sebas 100,
       Solution 57, Brain 30, Climb 14). If Brain is with you in your world, a battle maid takes his place: one of the
       five Pleiades not already in this team, picked again each time the team is beaten (every Pleiad is in some
       team, so the pick is among those not in this one). Once the royal capital has fallen in your world (day 252),
-      Brain is gone unless you ever recruited him (in the story Shalltear kills him there), and so is Climb (killed
+      Brain is gone unless you ever recruited him (in the story Cocytus kills him there), and so is Climb (killed
       by Ainz): two different maids take their places, neither of them Solution. Either one is gone sooner if he died
       in your world. The team's card says who is with you and who is dead.
     - **The King's blades**: Gazef (32) and three knights of the Re-Estize Kingdom, men of the Kingdom with names of
@@ -2592,8 +2594,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       caster (Malmvist and Edström sit it out). Succulent appears as himself, a fencer in dark clothes (this game's own
       look), not in the maid's dress of the raid night.
     - **The Eight Fingers' leaders**: Zero of the security division, Hilma Cygnaeus of narcotics and Cocco Doll of
-      the slave trade, the three division heads the story names (a team of three). Hilma and Cocco Doll don't fight in
-      the story; here Hilma is a level 22 alchemist and Cocco Doll a level 20 thief, with looks of this game's own.
+      the slave trade, the three division heads the story names, with one of their underlings. Hilma and Cocco Doll
+      don't fight in the story; here Hilma is a level 22 alchemist and Cocco Doll a level 20 thief, with looks of this
+      game's own. The underling is made up (this game's own): a human thief of about 20 with a name of their own, on
+      the ladder as "Of the Eight Fingers", who grows into the shadow classes (Assassin, Ninja) as the team is beaten.
     - **Blue Rose** without Evileye: Lakyus, Gagaran, Tia and Tina, as they fight beside you (levels 29 to 31), with
       Kilineiram, Fel Iron and Gaze Bane.
 

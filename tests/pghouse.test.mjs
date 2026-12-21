@@ -64,9 +64,17 @@ test('a made-up team: four real fighters, built as a player\'s are, one to hold 
 
 test('the story\'s teams: who is in them, and those in your service left out', () => {
   const D = houseTeam('darkness');
-  assert.deepEqual([...D.mons.map((m) => m.name), ...D.chars.map((c) => c.name)].sort(), ['Hamsuke', 'Momon', 'Nabe']);
+  assert.deepEqual([...D.mons.map((m) => m.name), ...D.chars.map((c) => c.name)].sort(), ['Hamsuke', 'Momon', 'Nabe', 'Nfirea Bareare']);
   assert.equal(D.mons.find((m) => m.mid === 'narberal').preset, 'nabe', 'Narberal as Nabe');
   assert.equal(D.chars[0].monster, 'hamsuke', 'Hamsuke in her own body');
+  // (owner's choice) Nfirea Bareare, the apothecary they guarded: an alchemist at his level in the world
+  const nf = D.chars.find((c) => c.name === 'Nfirea Bareare');
+  assert.ok(nf.classes.alchemist && CH.totalLevel(nf) === 6 && nf.sex === 'm', JSON.stringify(nf.classes));
+  // dead in your world: Darkness without him, nobody in his place
+  const noNf = houseTeam('darkness', { flags: {}, companions: {}, npcs: { nfirea: { alive: false } } });
+  assert.deepEqual([noNf.mons.length + noNf.chars.length, noNf.fell, noNf.stood], [3, ['Nfirea Bareare'], []]);
+  assert.ok(!noNf.empty && withIds({ flags: {}, companions: {}, npcs: { nfirea: { alive: false } } }).includes('nfirea'));
+  assert.equal(houseTeam('darkness', { flags: {}, companions: {}, npcs: { nfirea: { alive: true } } }).chars.length, 2);
   const names = (T) => [...T.mons.map((m) => m.name), ...T.chars.map((c) => c.name)].sort();
   // (owner's choice) Sebas's team: Sebas and Solution, with Brain and Climb, who fought beside him in the capital
   assert.deepEqual(names(houseTeam('capital_raid')), [MONSTERS.sebas.name, MONSTERS.solution.name, 'Brain Unglaus', MONSTERS.climb.name].sort());
@@ -88,7 +96,7 @@ test('the story\'s teams: who is in them, and those in your service left out', (
   }
   assert.ok(seen.size >= 3, 'and not always the same maid');
   assert.ok(!houseTeam('capital_raid', S).empty && !emptyFor(S).includes('capital_raid'));
-  // (owner's rule) when the royal capital has fallen in your world, Brain (unless you ever recruited him: Shalltear kills
+  // (owner's rule) when the royal capital has fallen in your world, Brain (unless you ever recruited him: Cocytus kills
   // him there in the story) and Climb (killed by Ainz) are gone: two different maids, neither of them Solution
   const late = (flags, comp = {}) => ({ flags: { 'kingdom.fallen': 1, ...flags }, companions: comp, npcs: {} });
   const two = new Set();
@@ -229,12 +237,18 @@ test('the teams added later: the lizardmen, the Pleiades, the guests\' parties, 
   assert.equal(au.find((u) => u.mid === 'succulent').model, 'succulent_own');
   // the Eight Fingers' leaders: Zero, and the two division heads the story names, built here (this game's own)
   const EF = houseTeam('eight_fingers');
-  assert.deepEqual(names(EF), ['Cocco Doll', 'Hilma Cygnaeus', MONSTERS.zero.name].sort());
   const hilma = EF.chars.find((c) => c.name === 'Hilma Cygnaeus'), cocco = EF.chars.find((c) => c.name === 'Cocco Doll');
   assert.equal(hilma.classes.alchemist, 22);
   assert.equal(cocco.classes.thief, 20);
   assert.equal(hilma.preset, 'hilma');
-  assert.equal(houseRows().find((r) => r.id === 'eight_fingers').sum.length, 3);
+  // (owner's choice) and one of their underlings, made up here: a human thief about Cocco Doll's level
+  const ul = EF.chars.filter((c) => c !== hilma && c !== cocco);
+  assert.equal(ul.length, 1);
+  assert.ok(ul[0].id.startsWith('hg_') && ul[0].race === 'human' && ul[0].classes.thief > 0 && Math.abs(CH.totalLevel(ul[0]) - 20) <= 2, JSON.stringify(ul[0].classes));
+  assert.equal(EF.mons.length + EF.chars.length, 4);
+  const efRow = houseRows().find((r) => r.id === 'eight_fingers');
+  assert.equal(efRow.sum.length, 4);
+  assert.equal(efRow.sum[3].c, 'Of the Eight Fingers');
   // and no house team is ever more than four
   for (const T of CURATED) assert.ok(T.members.length <= 4, T.id);
 });

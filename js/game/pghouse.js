@@ -32,7 +32,7 @@ import { spawnRimuru, synthesize } from '../sim/rimuru.js';
 import { buildGreyrat, studyNext } from '../sim/greyrat.js';
 import { buildTrapTrick, trickNext, spendTrick } from '../sim/traptrick.js';
 
-export const HOUSE_VER = 8;
+export const HOUSE_VER = 9;
 export const GEN_COUNT = 40;
 export const TEAM_SIZE = 4;
 
@@ -80,7 +80,7 @@ function genPlan(seed, role, kind = null) {
   if (!cls) { race = 'human'; cls = R.start[0]; }
   const sex = K?.sex || (r.chance(0.5) ? 'f' : 'm');
   const id = 'hg_' + seed.replace(/[^a-z0-9]/gi, '_');
-  const name = K ? `${r.pick(K.first)} ${r.pick(K.last)}` : `${r.pick(FIRST)} ${r.pick(EPITHET)}`;
+  const name = K ? `${r.pick(sex === 'f' && K.firstF ? K.firstF : K.first)} ${r.pick(K.last)}` : `${r.pick(FIRST)} ${r.pick(EPITHET)}`;
   return { r, R, K, race, cls, sex, id, name, look: { seed: id, sex, hair: r.pick(HAIR), hairStyle: r.int(0, 5), beard: sex === 'm' && r.chance(0.35) } };
 }
 // (owner's rule) Gazef Stronoff's team is Gazef and three of the Kingdom's knights: men of the Re-Estize Kingdom, human,
@@ -99,6 +99,13 @@ const KINDS = {
     first: ['Anselm', 'Bastian', 'Conrad', 'Dietmar', 'Egon', 'Florian', 'Gunther', 'Helmut', 'Jonas', 'Lukas', 'Matthias', 'Oskar', 'Reinhold', 'Sigmund',
       'Theo', 'Volker', 'Wilm', 'Anton'],
     last: ['Bruck', 'Dahl', 'Eber', 'Frey', 'Gast', 'Holm', 'Kern', 'Lang', 'Mohr', 'Rau', 'Stein', 'Wendt', 'Auer', 'Brenner'] },
+  // (owner's rule) the Eight Fingers' leaders bring one of their underlings: a human of the Kingdom's underworld, man or
+  // woman, a thief who grows in the thief's trades (assassin, ninja), in leather with a steel dagger. Who, the name and
+  // the level are this game's own.
+  ef_underling: { race: 'human', cls: 'thief', kit: { main: 'dagger_steel', body: 'leather_armor' }, prefer: (id) => (FAMILY[id] === 'shadow' && id !== 'bard' ? 5 : 1),
+    first: ['Arlo', 'Bran', 'Corin', 'Dace', 'Ennis', 'Fenn', 'Gord', 'Hollis', 'Jory', 'Kell', 'Lom', 'Moss', 'Orrin', 'Pell', 'Rook', 'Tam', 'Vane', 'Wick'],
+    firstF: ['Ada', 'Bryn', 'Cass', 'Dell', 'Etta', 'Gilly', 'Hesper', 'Ivy', 'Jessa', 'Kit', 'Lark', 'Mag', 'Nell', 'Ros', 'Tess', 'Wren'],
+    last: ['Ashby', 'Blackwell', 'Crane', 'Dunmore', 'Fallow', 'Grimm', 'Hask', 'Kettle', 'Marr', 'Nettle', 'Quill', 'Rask', 'Sallow', 'Thorne', 'Vesk', 'Wexley'] },
 };
 // the best of a list of pieces (best first) a fighter of this level can wear, tempered as workUp would (rpg/arena.js)
 const bestOf = (ids, lvl) => {
@@ -210,8 +217,11 @@ const MAIDS = [{ mon: 'yuri' }, { mon: 'lupusregina' }, { mon: 'narberal' }, { m
 // (owner's rule) The guest leads (lead): with the guest in your service, the whole party is disbanded in your world.
 const guestTeam = (guest, lvl, name, about) => ({ id: `${guest}_party`, name, about, members: [{ guest, lvl, lead: true }, ...fill(`${guest}_party`, lvl, ['front', 'heal', 'any'])] });
 export const CURATED = [
-  { id: 'darkness', name: 'Darkness', about: 'Momon, Nabe and Hamsuke: the adamantite team of E-Rantel.',
-    members: [{ mon: 'momon' }, { mon: 'narberal', name: 'Nabe', preset: 'nabe' }, { recruit: 'hamsuke' }] },
+  // (owner's choice) with Nfirea Bareare, the apothecary's grandson Momon was hired to guard: here an alchemist (this
+  // game's build), at his level in the world (sim/npcs.js); dead in your world, he is not in it (fate, no stand-in)
+  { id: 'darkness', name: 'Darkness', about: 'Momon, Nabe and Hamsuke, the adamantite team of E-Rantel, with Nfirea Bareare, the apothecary they once guarded.',
+    members: [{ mon: 'momon' }, { mon: 'narberal', name: 'Nabe', preset: 'nabe' }, { recruit: 'hamsuke' },
+      { npc: 'nfirea', fate: 'nfirea', build: { cls: 'alchemist', equip: { main: 'dagger_iron', body: 'robe', hands: 'leather_gloves' } } }] },
   // (owner's choice) the four who worked together in the royal capital: Sebas and Solution, and Brain and Climb, who went
   // with Sebas into the Eight Fingers' house
   { id: 'capital_raid', name: 'Sebas Tian\'s company', about: 'Sebas Tian and Solution Epsilon, with Brain Unglaus and Climb, who fought beside Sebas in the royal capital.',
@@ -259,9 +269,10 @@ export const CURATED = [
   // Cygnaeus of narcotics and Cocco Doll of the slave trade (the others are not named). Hilma and Cocco Doll are not
   // fighters in the story and are nowhere else in the game: how they fight here, their levels and their looks are this
   // game's own (Hilma an alchemist, for the drug trade; Cocco Doll a thief)
-  { id: 'eight_fingers', name: 'The Eight Fingers\' leaders', about: 'Three heads of the Eight Fingers\' divisions: Zero of security, Hilma Cygnaeus of narcotics and Cocco Doll of the slave trade.',
+  { id: 'eight_fingers', name: 'The Eight Fingers\' leaders', about: 'Three heads of the Eight Fingers\' divisions, Zero of security, Hilma Cygnaeus of narcotics and Cocco Doll of the slave trade, with one of their underlings.',
     members: [{ mon: 'zero' }, { npc: 'hilma', preset: 'hilma', rec: { name: 'Hilma Cygnaeus', sex: 'f', lvl: 22 }, build: { cls: 'alchemist', equip: { main: 'dagger_steel', body: 'silk_finery', hands: 'leather_gloves' } } },
-      { npc: 'cocco_doll', preset: 'cocco_doll', rec: { name: 'Cocco Doll', sex: 'm', lvl: 20 }, build: { cls: 'thief', equip: { main: 'dagger_steel', body: 'silk_finery' } } }] },
+      { npc: 'cocco_doll', preset: 'cocco_doll', rec: { name: 'Cocco Doll', sex: 'm', lvl: 20 }, build: { cls: 'thief', equip: { main: 'dagger_steel', body: 'silk_finery' } } },
+      ...fill('eight_fingers', 20, ['skirm'], 'ef_underling')] },
   // the Blue Rose live at the capital's inn (sim/cityfolk.js), not among the records of sim/npcs.js: rec is theirs as
   // there; how they fight is sim/teamup.js BUILDS
   { id: 'blue_rose', name: 'Blue Rose', about: 'Lakyus Alvein Dale Aindra, Gagaran, Tia and Tina: the Kingdom\'s adamantite team, without Evileye.',
@@ -390,15 +401,16 @@ const memberName = (m, T = null) => m.name || (m.own ? OWN[m.own].name : m.gen ?
 // the house's team? (the house's own fighters never are)
 export const withYou = (S, m) => !!((m.recruit || m.guest) && S?.companions?.[m.recruit || m.guest]);
 // (owner's rule) fate: a member who is dead in your world is not in the team either, and a stand-in takes the place.
-// In the story Brain is killed by Shalltear and Climb by Ainz when the royal capital falls (sim/director.js
+// In the story Brain is killed by Cocytus and Climb by Ainz when the royal capital falls (sim/director.js
 // kingdom_falls): so once it has fallen in your world, Brain is gone unless you ever recruited him (recruited, he was
 // not there to die), and Climb is gone. Either is gone, too, if he died in your world before that.
 const FATES = {
   brain: (S) => !!S.flags?.['brain.dead'] || S.npcs?.brain?.alive === false || (!!S.flags?.['kingdom.fallen'] && !S.flags?.['brain.joined']),
   climb: (S) => !!S.flags?.['climb.dead'] || S.npcs?.climb?.alive === false || !!S.flags?.['kingdom.fallen'],
+  nfirea: (S) => !!S.flags?.['nfirea.dead'] || S.npcs?.nfirea?.alive === false,
 };
 const fallen = (S, m) => !!(m.fate && S?.flags && FATES[m.fate](S)) && !withYou(S, m);
-const memberKey = (m) => m.recruit || m.guest || m.mon;
+const memberKey = (m) => m.recruit || m.guest || m.mon || m.npc;
 // Not in the team in your world: with you, dead, or (a team built for a defence from another world's game,
 // game/pground.js houseOf) named in that defence's list of those gone from its world.
 const away = (S, m) => withYou(S, m) || fallen(S, m) || !!(memberKey(m) && S?.houseGone?.[memberKey(m)]);
@@ -523,7 +535,7 @@ export function houseRows() {
 // a { gen } member as the ladder's list names their work: a Kingdom knight, or their race and the class they began in
 function genWork(T, m) {
   const P = genRole(T, m);
-  return m.kind === 'kingdom_knight' ? 'Knight of the Kingdom' : m.kind === 'empire_soldier' ? 'Soldier of the Empire' : `${RACES[P.race].name} ${CLASSES[P.cls].name}`;
+  return m.kind === 'kingdom_knight' ? 'Knight of the Kingdom' : m.kind === 'empire_soldier' ? 'Soldier of the Empire' : m.kind === 'ef_underling' ? 'Of the Eight Fingers' : `${RACES[P.race].name} ${CLASSES[P.cls].name}`;
 }
 export function sumOf(T) {
   return [...T.chars.map((c) => ({ n: c.name, c: c.monster ? 'Monster' : Object.keys(c.classes || {}).filter((k) => !CLASSES[k]?.racial).sort((a, b) => c.classes[b] - c.classes[a]).map((k) => CLASSES[k]?.name || k).slice(0, 2).join('/') || RACES[c.race]?.name || '?', l: CH.totalLevel(c) })),

@@ -682,7 +682,9 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
   fighter within two of the team's level). Each fighter takes levels in their race's line and in their class's
   family, reaches the advanced classes, spends attribute points as they go and wears gear for their level.
 - **Curated teams** (chosen by the player who asked for them), people from the story:
-  - **Darkness:** Momon, Nabe and Hamsuke.
+  - **Darkness:** Momon, Nabe, Hamsuke and Nfirea Bareare (`{npc: 'nfirea'}`, his record in `sim/npcs.js`, built as an
+    alchemist by `build`). He has `fate: 'nfirea'` and no stand-in: dead in your world (`nfirea.dead`, or his record
+    not alive), he is left out and the team fights as three. `memberKey` counts `npc` members too, so he goes in `with`.
   - **Sebas Tian's company:** Sebas, Solution, Brain and Climb. Brain and Climb have stand-ins (`stand` in the
     member's record): a battle maid fights in the place of each who is gone, one of the Pleiades not in this team and
     not already standing in, picked in order from `pgstand:<id>:<g>` so every game picks the same, and again each
@@ -716,8 +718,10 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
   - **Six Arms:** four of them, Zero, Peshurian, Succulent and Davernoch (no house team is more than four; which four
     is this game's choice). Succulent is drawn as himself (`succulent_own`), not in the raid night's disguise.
   - **The Eight Fingers' leaders:** Zero (security), Hilma Cygnaeus (narcotics) and Cocco Doll (slave trade), the
-    division heads the story names. Hilma (alchemist 22) and Cocco Doll (thief 20) exist only here; their builds,
-    levels and looks (`hilma`, `cocco_doll`) are this game's own.
+    division heads the story names, and one underling (`{gen, kind: 'ef_underling'}`: a made-up human thief at 20,
+    named from the kind's lists, women's first names from `firstF`; "Of the Eight Fingers" on the row). Hilma
+    (alchemist 22) and Cocco Doll (thief 20) exist only here; their builds, levels and looks (`hilma`, `cocco_doll`)
+    are this game's own.
   - **Blue Rose:** Lakyus, Gagaran, Tia and Tina, without Evileye (their builds as in `sim/teamup.js`; their records
     are in the team, since they live at the capital's inn in `sim/cityfolk.js`).
   - A member who is with you in your world (recruited, or a guest travelling with you) is left out of their team
@@ -755,7 +759,7 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
   characters; monsters stop at 24 gear steps and 12 of toughness. A team grows, but its tier comes from its rating
   alone.
 - **Names:** every generated team's name is unique (`genName`: a name another team already has is drawn again from the
-  team's id). `HOUSE_VER` 7.
+  team's id). `HOUSE_VER` 9 (Nfirea and the underling were added with 9).
 - **Beaten in the world** (the teams of the road, `js/game/wteams.js`): the 40 generated teams are also met in each
   player's own world. A team beaten there (not in a friendly bout) counts as a defeat on the ladder:
   - The game sends `POST /pg/world {id}`, and the save program adds one to `g` on that team's row.

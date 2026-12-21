@@ -126,8 +126,18 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Darkness and the Eight Fingers' leaders filled to four (owner's choice), `HOUSE_VER` 9.** pghouse.js: Darkness gets
+  Nfirea Bareare (`{npc: 'nfirea', fate: 'nfirea', build: alchemist}`, level 6 from his sim/npcs.js record; `FATES.nfirea`
+  = `nfirea.dead` or his record not alive; no stand-in, so a world where he died meets Darkness as three).
+  `memberKey` now counts `npc` members, so he travels in `with`/`houseGone`. The Eight Fingers get one underling
+  (`fill('eight_fingers', 20, ['skirm'], 'ef_underling')`: new `KINDS.ef_underling`, a human thief leaning to the
+  shadow family, names of this game's own; `genPlan` now takes `firstF` for women's first names where a kind has
+  them); row label "Of the Eight Fingers" (`genWork`). Tests: pghouse 5/5, pground 10/10, pgworker 18/18,
+  wteams 12/12, coopguild 9/9. Told the owner: the Kingdom's fall IS in the timeline (director.js `kingdom_war`
+  day 238, `kingdom_falls` day 252, background chronicle events), so the Brain/Climb rule fires there; offered to
+  change it. Still unanswered: should Gazef (dies at Katze, day 160) leave the King's blades the same way?
 - **Sebas's company after the fall of the royal capital (owner's rule).** pghouse.js `FATES`: once `kingdom.fallen`
-  (director.js `kingdom_falls`, day 252), Brain is gone unless `brain.joined` (ever recruited; Shalltear kills him
+  (director.js `kingdom_falls`, day 252), Brain is gone unless `brain.joined` (ever recruited; Cocytus kills him
   there in the story) and Climb is gone (Ainz kills him); either is gone on his own death too (`brain.dead`,
   `npcs.<id>.alive === false`, `climb.dead`). `away` = with you, fallen, or in `S.houseGone` (a challenge built from a
   defence's `with` list: pground.js `houseOf` now sets `houseGone`, not `gone`, which is a checkpoint key).

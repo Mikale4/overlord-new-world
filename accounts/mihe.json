@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Anya",
-    "lvl": 3,
+    "lvl": 5,
     "race": "Zombie",
     "date": "1st of the Lower Fire Month",
-    "time": "12:08 pm",
+    "time": "6:02 pm",
     "day": 1,
-    "real": 1797893006413,
+    "real": 1797893211101,
     "place": "Great Forest of Tob",
-    "ver": "mxxv2q8e24f598"
+    "ver": "mxxv7465586295"
    },
-   "ver": "mxxv2q8e24f598",
-   "real": 1797893006413,
-   "dsha": "032c48365b47ebc23195bfbd289a841ce587086f"
+   "ver": "mxxv7465586295",
+   "real": 1797893211101,
+   "dsha": "80e9d2942c1d27221112238691e5f1c27a08b0cc"
   },
   "auto2": {
    "meta": {

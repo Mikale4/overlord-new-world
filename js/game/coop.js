@@ -638,12 +638,13 @@ export class Coop {
     if (withChar || sig !== this.lastSig) { a.c = JSON.parse(sig); this.lastSig = sig; }
     // your party, following you
     a.f = [];
+    const sigs = (this.folSig ||= {}); // (made before the first full send: `withChar ||` skips anything after it)
     for (const [id, e] of g.entities.comp) {
       const c = S.companions[id] || S.npcs[id];
       if (!c || !e.model?.visible) continue;
       const f = { id, x: +e.body.pos.x.toFixed(2), y: +e.body.pos.y.toFixed(2), z: +e.body.pos.z.toFixed(2), r: +(e.yaw || 0).toFixed(2), s: e.state };
       const key = this.meKey + ':' + id, fs = JSON.stringify(S.companions[id] ? charSig(c) : { npc: { id: c.id, race: c.race, sex: c.sex, look: c.look, preset: c.preset }, name: c.name });
-      if (withChar || (this.folSig ||= {})[key] !== fs) { f.c = JSON.parse(fs); this.folSig[key] = fs; }
+      if (withChar || sigs[key] !== fs) { f.c = JSON.parse(fs); sigs[key] = fs; }
       a.f.push(f);
     }
     this.party.tag(a);

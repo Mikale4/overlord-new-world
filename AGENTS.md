@@ -126,6 +126,15 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Rudeus in two-player co-op, tested; one crash fixed.** Two browsers (host and guest, each with their own storage)
+  through the local PeerJS/MQTT servers. These matched on both screens: his start spot, level and route, the intro (host-timed,
+  `metGreyrat` per player), the talk lock ("busy" for the other player), Help with testing from the guest raising his level on
+  the host, the host's study changing his look, recruiting by either player (the other gets "traveling with someone else"),
+  the MK choice in `fellowBuild`, dismissal (back on his road, suit kept). In a shared fight, both when his owner starts it and
+  when his owner joins someone else's: the suit unit, boarding, Stone Gatling, leaving, hull damage, the hull breaking with the
+  20% shock, with `battleHash` equal after every order and no drift. Fixed: coop.js `myAvatar` threw on the first full avatar
+  send that carried a follower (`withChar ||` skipped the `this.folSig ||= {}`), which stopped that frame's sync for the guest who
+  had just recruited him. Not covered: a player leaving and coming back with him (the test's rejoin step did not reach the world).
 - **Career and Lair in sections; quests fold.** menuhub.js `segmentize(box, key)`: each top-level `<h3>` in `box` starts a
   section, wrapped in `section.seg[data-seg]`, with a `.segbar` of `.segb` buttons on top; all sections are drawn
   (their body-level bindings keep working), only hidden. The open one is `ui.segOpen[key]`; a `menuFocus` target

@@ -5310,10 +5310,13 @@ Levels are not on the list: you need what the things above need, and no more.
 ## Guest travelers and visible presence
 
 **Rudeus Greyrat** is guest four, after Trap Trick. He starts at level 48 in new and existing worlds.
-Look around the waystation, mine, foothills, E-Rantel and Carne. Ask about research once per day
+Each new world picks his starting stop from the waystation, mine, foothills, E-Rantel and Carne.
+The world saves his route. Nearby viewers share the introduction clock and skip controls in co-op.
+His outfits change from a road cloak at 48 to academy whites at 55, the grey travelling coat at 65
+and a dark mantle at 85. The outfit levels and armor variations are this game's own. Ask about research once per day
 for 10 trust. While he travels independently, help test joints once a day for two iron ingots
-and 20 trust. At 30 trust invite him along. At 60 trust and 120 maximum MP, pay eight iron
-ingots for a personal Field Harness. It fires two rounds and drains 10% maximum MP each turn.
+and 20 trust. At 30 trust invite him along. Only Rudeus can pilot armor. He takes no commissions.
+Old harness flags no longer deploy a suit.
 
 The following progression and balance are this game's own. Silent Caster grants Laplace Factor
 (double MP) and Demon Eye of Foresight (+12 evasion). Earth Mage grants Stone Cannon and Quagmire.
@@ -5328,8 +5331,11 @@ Magical Engineer to 9 and reach character level 54 to unlock his exclusive Magic
 | 31 | MK Zero | 15% | 7 |
 
 Pick one in conversation or let him bring the latest. The passive deploys a fresh suit next to
-him when space allows. Move onto it to board. Tap Exit to park it when an adjacent square is free.
-Empty mana forces an exit. The suit takes hits first, while sleep, fear, stun and charm can reach
+him when space allows. Move onto it with at least 100 current MP to board.
+Tap Exit to park it when an adjacent square is free. At zero MP the armor shuts down and ejects
+Rudeus to an adjacent tile. If surrounded, he lands on the nearest free tile within one height step.
+Each model has a different silhouette, from MK II’s buckler to MK Zero’s tower shield.
+Late arrivals deploy their suit too. Battle snapshots retain the model, pilot, hull and mana. The suit takes hits first, while sleep, fear, stun and charm can reach
 the pilot. A wreck costs a seated pilot 20% maximum HP. Magic Armor Pilot improves hull capacity
 each rank, adds plating at 11 and 21 and an extra Gatling round at 26. The Gatling is mounted only.
 
@@ -5846,8 +5852,8 @@ after gear changes, and no separate aura for remote co-op player avatars. Use th
 
 ## Not finished yet
 
-- Rudeus uses one travelling appearance and the suits share one model. His introduction plays
-  solo only. A completely surrounded pilot may have no legal adjacent tile for deployment or exit.
+- Magic Armor needs an open adjacent tile to deploy. If the entire battlefield has no legal
+  landing tile during an emergency exit, the suit leaves play and Rudeus stays on his tile.
 
 
 - Shared co-op storage requires a separate Worker deployment with the WORLDS binding. GitHub Pages alone

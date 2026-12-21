@@ -15,7 +15,8 @@
 // fight goes on for the rest. Afterwards each game pays its own player: full XP for every kill (no split), the coin
 // split evenly between the players, the items dealt out in turn.
 import { invRemove } from '../rpg/character.js';
-import { Battle, unitFromChar } from '../rpg/combat.js';
+import { deploy } from '../rpg/frames.js';
+import { Battle, unitFromChar, makeNeutral } from '../rpg/combat.js';
 import { esc } from '../ui/dom.js';
 import { RNG } from '../core/math.js';
 import { ITEMS } from '../data/items.js';
@@ -571,6 +572,8 @@ export class CoopBattle {
       if (!best) continue;
       u.x = best[0]; u.z = best[1]; u.ct = 0;
       b.add(u);
+      const frame=deploy(b,u,makeNeutral);
+      if(frame) b.emit({type:'arrive',uid:frame.uid,unit:frame,from:{x:frame.x,z:frame.z}});
       b.emit({ type: 'arrive', uid: u.uid, unit: u, from: { x: h.x, z: h.z }, text: `${u.name} joins the fight!` });
     }
     const v = this.view, wasBusy = v.busy;
@@ -810,6 +813,7 @@ export function battleHash(b) {
   fields([b.state,b.cur?.uid]);
   for (const u of b.units) {
     fields([u.uid,u.hp,u.mp,u.sp,u.x,u.z,u.alive,u.ct,u.acted,u.moved,u.statuses,u.cd,u.ward]);
+    if(u.frameId || u.pilot) fields([u.frameId,u.insideFrame,u.pilot,u.occupied,u.model,u.owner,u.hits,u.drain,u.plating,u.maxHp,u.weaponKind,u.oldWeapon,u.cds.frame_fire,u.abilities]);
     if (u.worship) fields([u.worship]); // a Spiritualist's prayer or chant gathering (rpg/worship.js)
   }
   for (const key of Object.keys(b.invs || {}).sort()) {

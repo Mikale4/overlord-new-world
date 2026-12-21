@@ -424,7 +424,8 @@ export class Battle {
       const t = this.foesOf(u).sort((a, b) => cheb(u.x, u.z, a.x, a.z) - cheb(u.x, u.z, b.x, b.z))[0];
       if (t) { u.fx = Math.sign(t.x - u.x); u.fz = Math.sign(t.z - u.z); if (!u.fx && !u.fz) u.fz = 1; }
       this.add(u);
-      MK.deploy(this,u,makeNeutral);
+      const frame=MK.deploy(this,u,makeNeutral);
+      if(frame)this.emit({type:'arrive',uid:frame.uid,unit:frame,from:{x:frame.x,z:frame.z}});
       if (u.waveText) this.emit({ type: 'wave', side: u.side, text: u.waveText }); // the first of a battle's reinforcements (rpg/war.js)
       if ((this.rain || g.water[this.idx(u.x, u.z)]) && !u.flying) this.soak(u, true);
       const verb = u.tags?.includes('undead') ? 'lurches out of the dark, drawn by the living' : u.tags?.includes('beast') ? 'comes bounding in to the sound of the fight' : 'comes running to join the fight';
@@ -709,7 +710,7 @@ export class Battle {
       }
     }
     // cannot end on an occupied cell
-    for (const [k, n] of out) { const occ = this.unitAt(n.x, n.z); if (occ && occ !== u && !(occ.pilot===u.uid && u.maxMp && u.mp>=Math.ceil(u.maxMp*occ.drain))) out.delete(k); }
+    for (const [k, n] of out) { const occ = this.unitAt(n.x, n.z); if (occ && occ !== u && !MK.canBoard(u,occ)) out.delete(k); }
     return out;
   }
   move(u, x, z) {
@@ -1013,6 +1014,8 @@ export class Battle {
     const outer = this.ctrQ, q = this.ctrQ = { by: u, list: [] };
     let r;
     try { r = fn(); } finally { this.ctrQ = outer; }
+    // Finish the paid shot at the original coordinates, eject before retaliation.
+    if(u.insideFrame && u.mp<=0) MK.exit(this,u,true);
     if (q.list.length && this.tkDom?.uid === u.uid && u.alive && this.state === 'active') this.tkDomCards(u, q.list.map((e) => e[0])); // Wonderland's cards (rpg/trickery.js)
     if (q.list.length && this.state === 'active') { for (const [t, dodged] of q.list) { this.counterBlow(u, t, ab || {}, dodged); this.catDoor(u, t); } this.checkEnd(); } // (the cat by Trap Trick's side: rpg/trickery.js catDoor)
     return r;

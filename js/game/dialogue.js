@@ -2363,7 +2363,7 @@ void CLASSES; void SOC.FACTIONS;
 
 import {available as suits} from '../rpg/frames.js';
 import {frames} from '../data/greyrat.js';
-import {commission,research} from '../sim/greyrat.js';
+import {research} from '../sim/greyrat.js';
 function greyratTalk(g,n,ent){
   const S=g.S,p=S.player,c=n.traveler||S.companions.rudeus;
   const back={label:'Back',fn:()=>greyratTalk(g,n,ent)};
@@ -2378,9 +2378,8 @@ function greyratTalk(g,n,ent){
     CH.invRemove(S.inv,'iron_ingot',2);p.forgeDay=day;p.greyratTrust=(p.greyratTrust||0)+20;
     research(n);return reply('That saves me a trip to the forge. Come see how it fits tomorrow.');
   }});
-  if(!p.fieldHarness)opts.push({label:'Commission Field Harness · 60 trust, 120 max MP, 8 iron ingots',fn:()=>reply(commission(S))});
   for(const k of suits(c))opts.push({label:'Deploy '+frames[k][0]+' · '+Math.round(frames[k][2]*100)+'% MP per turn',fn:()=>{
-    c.frame=k;return reply('I’ll bring the '+frames[k][0]+' to our next fight.');
+    c.frame=k;return reply('I’ll bring the '+frames[k][0]+' to our next fight. I need at least 100 MP to board it.');
   }});
   if(n.traveler && !n.guildNPC){
     opts.push({label:'Travel together · 30 trust',fn:()=>trust<30?reply('Let’s get to know each other first.'):reply(g.recruit(n)||'I’ll pack my tools.')});

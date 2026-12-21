@@ -1,5 +1,6 @@
+export const greyratLook = level => level >= 85 ? 'rudeus_master' : level >= 65 ? 'rudeus' : level >= 55 ? 'rudeus_academy' : 'rudeus_road';
 export const frames = {
-  field:['Field Harness',.48,.10,2], one:['MK I',1.25,.08,4],
+  one:['MK I',1.25,.08,4],
   two:['MK II',.75,.01,3], three:['MK III',1.55,.04,5], zero:['MK Zero',2.2,.15,7]
 };
 const passive=(name,desc,mods={})=>({name,kind:'passive',school:'martial',desc,mods});
@@ -21,7 +22,7 @@ export const studies={
   earth_magic:{...caster,name:'Earth Mage',max:15,grants:{1:['stone_round'],5:['mud_sink'],10:['stone_slug']},desc:'Manipulate soil and compress stone.'},
   storm_magic:{...caster,name:'Storm Mage',max:15,grants:{1:['rain_front'],5:['dragon_lightning']},desc:'Harness thunder and rain.'},
   engineering:{...caster,name:'Magical Engineer',max:9,grants:{},desc:'Develop the control circuits for Magic Armor.'},
-  mk_pilot:{...caster,name:'Magic Armor Pilot',max:31,req:[{level:54},{cls:'engineering',lvl:9}],grants:{},desc:'Park one chosen suit beside you. Move onto it to board. Each rank adds 4% hull capacity.'}
+  mk_pilot:{...caster,name:'Magic Armor Pilot',max:31,req:[{level:54},{cls:'engineering',lvl:9}],grants:{},desc:'Park one chosen suit beside you. Move onto it with at least 100 MP to board. At 0 MP you eject. Each rank adds 4% hull capacity.'}
 };
 for(let i=1;i<=31;i++){
   const key=({1:'one',6:'two',16:'three',31:'zero'})[i], id='mk_rank_'+i;

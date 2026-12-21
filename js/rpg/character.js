@@ -1,3 +1,4 @@
+import {greyratLook} from '../data/greyrat.js';
 // Characters: the player, companions, custom guild NPCs. Pure functions over plain objects so the
 // state serialises directly into save files.
 import { CLASSES, ARMOR_RANK, TEMPEST } from '../data/classes.js';
@@ -971,6 +972,7 @@ export function addClassLevel(c, id, initial = false, choose = null) {
   for (const x of cl.grants?.[c.classes[id]] || []) { const r = rollSlot(c, id, x, seen, choose); if (r) { rolls.push(r); seen.add(slotPick(c, id, x)); } }
   for (const [a, g] of Object.entries(cl.growth || {})) c.grow[a] = (c.grow[a] || 0) + g;
   const L = prev + 1;
+  if(c.id==='rudeus') c.preset=greyratLook(L);
   c.peak = Math.max(peak, L);
   const after = derived(c);
   c.hp += after.maxHp - before.maxHp; c.mp += after.maxMp - before.maxMp; c.sp += after.maxSp - before.maxSp;

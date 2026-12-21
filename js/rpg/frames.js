@@ -1,6 +1,6 @@
 import {frames,gatling} from '../data/greyrat.js';
 export function available(c){
-  if(c?.id!=='rudeus') return c?.fieldHarness?['field']:[];
+  if(c?.id!=='rudeus') return [];
   return ['one','two','three','zero'].filter((_,i)=>c.classes.mk_pilot>=[1,6,16,31][i]);
 }
 function space(b,u){
@@ -15,18 +15,23 @@ export function deploy(b,u,make){
   const pos=space(b,u);
   if(!pos)return;
   const [name,mult,drain,hits]=frames[k];
-  const f=make(name,{uid:'frame:'+u.uid,model:'magic_frame',lvl:u.lvl,hp:Math.ceil(u.maxHp*mult*(1+.04*(u.ref.classes.mk_pilot||0)))});
-  Object.assign(f,pos,{side:u.side,prop:true,aiTarget:true,pilot:u.uid,tags:['construct','prop'],drain,hits,immune:['sleep','fear','stun','charm','poison','bleed']});
+  const f=make(name,{uid:'frame:'+u.uid,model:'magic_frame_'+k,lvl:u.lvl,hp:Math.ceil(u.maxHp*mult*(1+.04*(u.ref.classes.mk_pilot||0)))});
+  Object.assign(f,pos,{owner:u.owner,side:u.side,prop:true,aiTarget:true,pilot:u.uid,tags:['construct','prop'],drain,hits,immune:['sleep','fear','stun','charm','poison','bleed']});
   const rank=u.ref.id==='rudeus'?u.ref.classes.mk_pilot:0;
   f.s.def=u.s.def; f.s.mdef=u.s.mdef;
   f.plating=rank>=21?.15:rank>=11?.08:0;
   if(rank>=26) f.hits++;
   u.frameId=f.uid;
   b.add(f);
+  return f;
 }
 export const hull=(b,u)=>u.frameId&&b.units.find(v=>v.uid===u.frameId);
+export function canBoard(u,f){
+  return u.ref?.id==='rudeus' && u.alive && !u.insideFrame && u.mp>=100 &&
+    f?.alive && f.pilot===u.uid && u.frameId===f.uid;
+}
 export function board(b,u,f){
-  if(!f?.alive||f.pilot!==u.uid||u.insideFrame||!u.alive||u.mp<Math.ceil(u.maxMp*f.drain)||!u.maxMp)return;
+  if(!canBoard(u,f))return;
   u.insideFrame=true;
   f.alive=false; f.occupied=true;
   u.oldWeapon=u.weaponKind; u.weaponKind=gatling.kind;
@@ -35,7 +40,18 @@ export function board(b,u,f){
 }
 export function exit(b,u,forced=false){
   if(!u.insideFrame)return false;
-  const f=hull(b,u),pos=space(b,u);
+  const f=hull(b,u);
+  let pos=space(b,u);
+  // Emergency ejection in a surrounded square. Leave the suit where it stopped.
+  if(!pos && forced && f.hp>0){
+    let best=Infinity;
+    for(let z=0;z<b.grid.h;z++)for(let x=0;x<b.grid.w;x++){
+      const d=Math.max(Math.abs(u.x-x),Math.abs(u.z-z));
+      if(d<best && b.free(x,z) && Math.abs(b.h(x,z)-b.h(u.x,u.z))<=1){
+        best=d;pos={x,z};
+      }
+    }
+  }
   if(!pos&&!forced)return false;
   u.insideFrame=f.occupied=false;
   u.weaponKind=u.oldWeapon;
@@ -44,7 +60,7 @@ export function exit(b,u,forced=false){
     Object.assign(f,{alive:true,x:u.x,z:u.z,side:u.side});
     Object.assign(u,pos);
   }
-  b.emit({type:'text',text:u.name+' leaves '+f.name+'.'});
+  b.emit({type:'text',text:forced && f.hp>0 ? f.name+' powers down at 0 MP and ejects '+u.name+'.' : u.name+' leaves '+f.name+'.'});
   return true;
 }
 export function intercept(b,u,n){

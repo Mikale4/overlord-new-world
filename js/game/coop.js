@@ -23,6 +23,7 @@ import { member, resumeWorld } from './worldresume.js';
 import * as L from '../net/link.js';
 import { CoopNPC } from './coopnpc.js';
 import { CoopSleep } from './coopsleep.js';
+import { meetRudeus, quagmire } from '../cine/scenes/quagmire.js';
 import { TempestIntro } from './cooptempest.js';
 import { CoopFrieren } from './coopfrieren.js';
 import * as CS from './coopsync.js';
@@ -99,6 +100,7 @@ export class Coop {
     this.trap_trick = new CoopFrieren(g, this, 'trap_trick');
     this.rudeus = new CoopFrieren(g,this,'rudeus');
     this.tempestIntro=new TempestIntro(g,this);
+    this.greyratIntro=new TempestIntro(g,this,'rudeus',quagmire,meetRudeus,'metGreyrat');
     this.party = new CoopParty(g, this); // parties between players (game/coopparty.js)
     this.battle = new CoopBattle(g, this); // battles together (game/coopbattle.js)
     this.death = new CoopDeath(g, this); // falling, being raised, the pouch and the try for your gear (game/coopdeath.js)

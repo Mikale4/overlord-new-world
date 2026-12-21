@@ -299,14 +299,14 @@ export class BattleView {
     const b = this.b;
     for (const u of b.units) {
       let m = this.models.get(u.uid);
-      if (!m && u.alive) m = this.addModel(u);
+      if (!m && (u.alive || u.occupied)) m = this.addModel(u);
       if (!m) continue;
       const ud = m.userData;
       ud.anim = null; ud.act = null; ud.nudge = null;
       ud.stowed = !!u.stowed; ud.on = u.mount || null; // swallowed or inside a foe; on a beast's back (rpg/racial.js)
       if (ud.stowed) ud.wasStowed = true; else if (ud.wasStowed) { m.visible = true; ud.wasStowed = false; }
       if (!u.stowed) m.position.copy(this.wpos(u.x, u.z));
-      if (!u.alive && !ud.dead) { ud.dead = true; ud.label?.classList.add('dead'); }
+      if (!u.alive && !u.occupied && !ud.dead) { ud.dead = true; ud.label?.classList.add('dead'); }
       else if (u.alive && ud.dead) { ud.dead = false; ud.label?.classList.remove('dead'); } // raised (Raise Dead)
     }
     for (const uid of [...this.models.keys()]) if (!b.units.some((u) => u.uid === uid)) this.removeModel(uid);
@@ -1400,6 +1400,7 @@ export class BattleView {
       if (!u) continue;
       const ud = m.userData;
       if (u.pilot) {
+        if(u.alive && ud.dead){ud.dead=false;ud.label?.classList.remove('dead');}
         m.visible = u.alive;
         if (!u.alive) {
           if (ud.label) ud.label.style.display = 'none';
@@ -1410,7 +1411,7 @@ export class BattleView {
       }
       if (ud.pilotParts && !!u.insideFrame !== !!ud.boarded) {
         ud.boarded = !!u.insideFrame;
-        if (!ud.suit) m.add(ud.suit = presetModel('magic_frame'));
+        if (!ud.suit) m.add(ud.suit = presetModel(this.unit(u.frameId).model));
         ud.suit.visible = ud.boarded;
         for (const part of ud.pilotParts) {
           if (ud.boarded) part.userData.beforeFrame = part.visible;
@@ -1469,10 +1470,10 @@ export class BattleView {
       }
       const lab = ud.label;
       if (!lab) continue;
-      v.copy(m.position); v.y += (ud.height || 1.8) + 0.35;
+      v.copy(m.position); v.y += (ud.boarded ? ud.suit.userData.height : ud.height || 1.8) + 0.35;
       v.project(cam);
       const on = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
-      lab.style.display = on && sv.alive ? 'block' : 'none';
+      lab.style.display = on && (u.pilot ? u.alive : sv.alive) ? 'block' : 'none';
       lab.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px, ${(-v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
       const health = u.insideFrame ? this.unit(u.frameId) : u.pilot ? u : sv;
       const hpw = `${Math.max(0, (health.hp / health.maxHp) * 100)}%`;

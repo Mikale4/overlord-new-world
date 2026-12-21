@@ -497,7 +497,7 @@ export class Game {
       for (const key of ['sightUntil', 'exposedUntil']) {
         if (S.player[key]) S.player[key] = S.t + Math.max(0, S.player[key] - visitor.t);
       }
-      delete S.player.metFlowers;
+      delete S.player.metFlowers; delete S.player.metGreyrat;
       delete S.player.metTempest; delete S.player.rimuruBond;
       CH.payAttrPoints(S.player);
     }
@@ -1037,7 +1037,7 @@ export class Game {
     this.wteams?.update(dt); // the teams of the road near you (game/wteams.js)
     if (this.mode === 'battle') return;
     if (S.npcs.rimuru?.traveler && free) meetRimuru(this);
-    if (S.npcs.rudeus?.traveler && free && !this.coop?.online) meetRudeus(this);
+    if (S.npcs.rudeus?.traveler && free) meetRudeus(this);
     if (S.npcs.frieren && free) meetGuest(this,bloom);
     if (this.mode === 'cinema') return;
     this.live?.update(dt);
@@ -1373,8 +1373,8 @@ export class Game {
     trickHour(this, hour, this.talkingEnt?.npcId === 'trap_trick' || !!this.offStage?.('trap_trick')); // sim/traptrick.js
     const S = this.S;
     const scholar=S.npcs.rudeus;
-    if(scholar?.traveler && hour===18 && scholar.studyDay!==Math.floor(S.t/86400)){scholar.studyDay=Math.floor(S.t/86400);research(scholar);}
-    roamHour(S, hour, (id) => this.talkingEnt?.npcId === id || !!this.offStage?.(id)); // those of the story you let go (sim/roamers.js)
+    if(scholar?.traveler && !this.coop?.greyratIntro?.session && hour===18 && scholar.studyDay!==Math.floor(S.t/86400)){scholar.studyDay=Math.floor(S.t/86400);research(scholar);}
+    roamHour(S, hour, (id) => (id==='rudeus' && (this.coop?.greyratIntro?.session || this.coop?.rudeus?.lock)) || this.talkingEnt?.npcId === id || !!this.offStage?.(id)); // those of the story you let go (sim/roamers.js)
     // the rival teams (rpg/rivals.js): paid for their own jobs, promoted, broken up; and the races they win
     for (const l of RV.hourly(S, S.t)) { this.journal(l.text); if (l.chronicle) this.chronicle(l.text, 'erantel'); if (l.rumor) this.rumor('rival_' + dayOf(S.t) + '_' + l.text.length, l.text.charAt(0).toLowerCase() + l.text.slice(1), 'erantel'); }
     for (const { q, team } of RV.racesLost(S, S.t)) {

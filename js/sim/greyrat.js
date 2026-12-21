@@ -1,3 +1,5 @@
+import {RNG,hashStr} from '../core/math.js';
+export const firstStop=S=>new RNG(hashStr('greyrat:start:'+(S.created??S.seed??0))).int(0,stopsOf('rudeus').length-1);
 import * as CH from '../rpg/character.js';
 import {stopsOf} from './roamers.js';
 import {dayOf} from './time.js';
@@ -10,7 +12,7 @@ export function spawnGreyrat(S){
     for(let i=0;i<v;i++)CH.addClassLevel(c,k,true);
   c.equip.main='aqua_heartia';
   CH.restore(c);
-  const stops=stopsOf(c.id),stop=Math.floor(Math.abs(Number(S.seed)||0))%stops.length;
+  const stops=stopsOf(c.id),stop=firstStop(S);
   const {x,z,place}=stops[stop];
   return S.npcs.rudeus={id:c.id,name:c.name,race:c.race,sex:c.sex,role:'mage',title:'Quagmire',
     sched:'wander',roamer:true,place,lvl:48,karma:c.karma,unique:true,alive:true,aff:0,trust:0,fear:0,mem:[],traits:[],
@@ -21,15 +23,6 @@ export function research(n){
   if(!c||n.inParty||!n.alive||n.guildNPC||CH.totalLevel(c)>=100)return;
   const k=c.classes.engineering<9?'engineering':(c.classes.mk_pilot||0)<31?'mk_pilot':c.classes.earth_magic<15?'earth_magic':'storm_magic';
   CH.addClassLevel(c,k,true);
-  n.lvl=CH.totalLevel(c);
+  n.lvl=CH.totalLevel(c); n.preset=c.preset;
   CH.restore(c);
-}
-export function commission(S){
-  const p=S.player;
-  if(p.fieldHarness)return 'You already own a harness.';
-  if((p.greyratTrust||0)<60||CH.derived(p).maxMp<120)return 'You need 60 trust and 120 maximum MP.';
-  if(CH.invCount(S.inv,'iron_ingot')<8)return 'Bring eight iron ingots.';
-  CH.invRemove(S.inv,'iron_ingot',8);
-  p.fieldHarness=true;
-  return 'Fitted. Step onto the harness in battle to board it. It needs 10% of your maximum mana each turn.';
 }

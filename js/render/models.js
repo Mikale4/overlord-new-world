@@ -1447,7 +1447,8 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
-  if(name==='rudeus'||name==='magic_frame')return greyModel(name==='magic_frame');
+  if(['rudeus','rudeus_road','rudeus_academy','rudeus_master'].includes(name))return greyModel(name);
+  if(['magic_frame','magic_frame_one','magic_frame_two','magic_frame_three','magic_frame_zero'].includes(name))return greyModel(name,name.slice(12)||'one');
   if(name==='rimuru') return tempestGel();
   if(name==='rimuru_human'||name==='rimuru_lord') return humanoid({race:'human',sex:'f',canon:name,weapon:'sword',metal:'steel',hair:0x92d3f2,skin:0xffdfca,armor:'cloth',armorCol:name==='rimuru_lord'?0x191a28:0x304789,scale:.88});
   if (name === 'frieren') {
@@ -1470,22 +1471,36 @@ export function presetModel(name, o = {}) {
 }
 
 // Half-cell detailing on the common humanoid skeleton, including the articulated gun arm.
-function greyModel(suit){
-  const root=classicHumanoid({race:'human',sex:'m',weapon:'none',scale:suit?1.48:1,hair:0xb68146,skin:0xffdfca,armor:'cloth'});
-  const R=root.userData.rig,ink=0x232031,rim=0xced3df,iron=0x5c6173,steel=0x9297aa,robe=0x68636b,
-    hair=0xc08a50,skin=0xffdbb9,boot=0x583c33,blue=0x4cdcff;
+function greyModel(name,suit){
+  const light=suit==='two', assault=suit==='three', siege=suit==='zero';
+  const student=name==='rudeus_academy', road=name==='rudeus_road', master=name==='rudeus_master';
+  const scale=siege?1.78:assault?1.56:light?1.18:suit?1.48:road?.87:student?.94:1;
+  const root=classicHumanoid({race:'human',sex:'m',weapon:'none',scale,hair:0xb68146,skin:0xffdfca,armor:'cloth'});
+  const R=root.userData.rig,ink=0x232031,rim=0xced3df,iron=siege?0x292533:light?0x495c70:assault?0x213748:0x5c6173,steel=siege?0x51495c:light?0xdce7ee:assault?0x537991:0x9297aa,robe=student?0xf2ece2:road?0xbdb3a8:master?0x373448:0x68636b,
+    hair=0xc08a50,skin=0xffdbb9,boot=0x583c33,blue=siege?0xff9851:assault?0x56ffca:0x4cdcff;
   function part(joint,key,draw){
     for(const o of [...joint.children])if(o.isMesh)joint.remove(o);
-    joint.add(new THREE.Mesh(cached('grey:'+suit+key,()=>{
+    joint.add(new THREE.Mesh(cached('grey:'+name+key,()=>{
       const g=new Grid();draw(g);return g.geometry(0,0,0,S/2);
     }),root.userData.mat));
   }
   part(R.head,'face',g=>{
     if(suit){
+      if(light){
+        g.box(-5,0,-5,4,10,4,steel).box(-5,6,5,4,8,5,ink).box(-4,7,6,3,7,6,blue);
+        for(const d of [-1,1])g.box(d*6,5,-5,d*6,14,-4,iron);
+        return;
+      }
+      if(assault)g.box(-1,12,-6,1,20,4,ink).box(0,14,5,0,19,5,blue);
+      if(siege)for(const d of [-1,1])for(let i=0;i<8;i++){
+        const x=d*(6+Math.floor(i/2));
+        g.box(x-1,8+2*i,-2,x+1,10+2*i,1,i===7?blue:steel);
+      }
       g.box(-6,0,-6,5,12,5,iron).box(-7,11,-7,6,12,6,rim).box(-4,13,-4,3,14,3,steel).box(-1,15,-1,0,17,0,iron);
       for(let i=0;i<4;i++)g.box(-5,3+i*2,6,4,3+i*2,6,i===3?blue:ink);
       g.box(-1,1,7,0,11,7,steel);return;
     }
+    if(master||student)g.box(-1,master?-14:-8,-9,1,1,-7,hair).box(-1,-3,-9,1,-2,-7,boot);
     g.box(-6,0,-6,5,12,5,skin).box(-7,9,-7,6,13,5,hair).box(-5,14,-5,4,14,4,0xe5ad68)
       .box(-6,2,-7,5,10,-5,0x956037).box(-2,-4,-8,1,3,-6,hair).box(-2,0,-8,1,1,-6,ink)
       .box(0,15,0,0,17,0,hair).set(1,18,0,hair).box(-1,2,6,0,2,6,0xc08067);
@@ -1498,10 +1513,29 @@ function greyModel(suit){
   });
   part(R.torso,'coat',g=>{
     if(suit){
+      if(light){
+        g.box(-7,0,-4,6,19,4,iron);
+        for(let i=0;i<4;i++)g.box(-8,i*5,-5,7,i*5+3,5,steel);
+        g.box(-1,6,6,0,18,6,blue);
+        return;
+      }
+      if(assault||siege)for(const d of [-1,1]){
+        const x=d*8;
+        g.box(x-3,4,-13,x+3,siege?28:23,-8,iron);
+        for(let i=0;i<4;i++)g.box(x-2,9+i*3,-14,x+2,9+i*3,-14,blue);
+      }
+      if(siege)g.box(-4,9,8,4,17,9,ink).box(-2,11,10,2,15,10,blue);
       g.box(-9,0,-6,8,19,5,iron);
       for(let i=0;i<5;i++){const w=9+i;g.box(-w,i*4,-7,w-1,i*4+3,6,steel).box(-w,i*4,-7,w-1,i*4,6,iron);}
       for(let i=0;i<10;i++)g.box(-i,10+i,-8,i,10+i,7,i%3?iron:rim);
     }else{
+      if(student){
+        g.box(-7,-3,-4,6,19,4,robe).box(-1,-3,5,0,20,5,0x902f30).box(-7,3,-5,6,4,6,ink)
+          .box(-4,19,-4,3,21,4,0x902f30).box(3,12,5,5,15,5,iron).set(4,13,6,rim);
+        return;
+      }
+      if(road)g.box(-8,11,-9,7,21,-4,robe).box(-6,10,6,5,15,6,ink).box(-5,11,7,4,14,7,robe).set(3,13,8,ink).set(-4,13,8,ink);
+      if(master)g.box(-11,2,-7,10,17,-6,ink).box(-10,-18,-7,9,2,-6,robe).box(-10,-19,-7,9,-19,-6,0xe4bc72);
       g.box(-7,0,-4,6,19,3,robe).box(-3,0,4,2,18,4,ink);
       for(let i=0;i<15;i++){
         const w=7+Math.floor(i/4);
@@ -1517,12 +1551,21 @@ function greyModel(suit){
       if(suit)for(let i=0;i<5;i++)g.box(-4,-20+i*4,-4,3,-18+i*4,4,i===2?rim:steel);
     });
     part(R['arm'+s],'arm',g=>{
+      if(light){g.box(-3,-20,-3,2,0,2,iron).box(-4,-4,-4,3,2,3,steel).box(-3,-17,-3,2,-10,3,steel);return;}
+      if(siege||assault){
+        const w=siege?10:8;
+        g.box(-w,-5,-8,w-1,5,7,iron).box(-w,-2,-9,w-1,-1,8,blue);
+        if(siege)g.box(-8,6,-7,7,8,6,steel);
+      }
       g.box(-3,-19,-3,2,0,2,suit?iron:robe).box(-4,-18,-4,3,-15,3,ink).box(-2,-21,-2,1,-19,1,suit?steel:s==='L'?boot:skin);
       if(suit)for(let i=0;i<3;i++)g.box(-7+i,-3-i*4,-7+i,6-i,i===0?3:-1-i*4,6-i,i===1?iron:steel);
     });
   }
   if(suit){
     part(R.lHand,'shield',g=>{
+      if(light){g.box(-6,-6,6,6,6,7,steel).box(-4,-4,8,4,4,8,iron).box(-1,-1,9,1,1,9,blue);return;}
+      if(siege){g.box(-14,-21,6,14,26,9,iron).box(-11,-18,10,11,23,10,steel).box(-1,-16,11,1,21,11,blue);return;}
+      if(assault)for(const d of [-1,1])g.box(d*9,-10,10,d*9,20,11,blue);
       for(let i=-18;i<23;i++){
         const w=Math.max(1,Math.min(12,i+19,24-i));
         g.box(-w,i,6,w,i,8,steel).box(-w+1,i,9,w-1,i,9,iron).set(0,i,10,rim);

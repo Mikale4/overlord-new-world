@@ -1,3 +1,4 @@
+import {greyratLook} from '../data/greyrat.js';
 // Things that move in the world: embodied NPCs following their routines, monster packs, companions.
 import { currentHunt } from '../sim/tempestHunt.js';
 import { TT_ID, ttHauntNow } from '../sim/traptrick.js';
@@ -79,6 +80,7 @@ export function lookForChar(c) {
 }
 // Party members you made can have their own bodies: golems, beasts, homunculi, imps, the dead.
 export function modelForChar(c) {
+  if(c.id==='rudeus') return presetModel(greyratLook(totalLevel(c)));
   if (c.preset) return presetModel(c.preset, { seed: c.id, look: { sex: c.sex } }); // someone of the story, in their own likeness
   if (c.form || c.monster) return presetModel(c.form || MONSTERS[c.monster]?.model || 'bandit', { seed: c.id, look: c.form === 'golem' || c.form === 'homunculus' || c.form === 'imp' || c.form === 'wisp' ? {} : { sex: c.sex } });
   return humanoid(lookForChar(c));
@@ -210,7 +212,8 @@ export class Entities {
     for (const n of Object.values(S.npcs)) {
       if (n.inParty) continue;
       let e = this.npc.get(n.id);
-      if(n.id==='rimuru' && e && !e.talking && e.form!==n.preset) { this.remove(e); e=null; }
+      if(n.id==='rudeus') n.preset=greyratLook(n.traveler?totalLevel(n.traveler):n.lvl);
+      if((n.id==='rimuru'||n.id==='rudeus') && e && !e.talking && e.form!==n.preset) { this.remove(e); e=null; }
       // the people of a foreign city (sim/cityfolk.js) live only on its map, and the borderlands' only on theirs
       // (and your guild's on your land, only there; and Trap Trick wherever she haunts tonight, Thistlewick's places too)
       const pl = n.id === TT_ID ? ttHauntNow(S, n) : n.place;

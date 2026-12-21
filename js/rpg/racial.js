@@ -110,18 +110,28 @@ export const Racial = {
       this.emit({ type: 'status', uid: u.uid, status: 'stood', text: `${u.name} sets their feet. (Mountain's Root: Defence +30%)` });
     }
     // Overclocked Core (owner's rule): after a turn it took (not one lost: forced), OC_ODDS of another straight after
-    // (ocNow: combat.js next takes it first), up to OC_MAX a round. Each costs OC_COST of max HP, never the last one, and
-    // leaves it Slowed until the end of its next turn (2: the extra turn, then the one after; a fresh one sets it back to 2).
+    // (ocNow: combat.js next takes it first), up to OC_MAX a round. Each costs OC_COST of max HP and leaves it Slowed
+    // until the end of its next turn (2: the extra turn, then the one after; a fresh one sets it back to 2). One that
+    // cannot pay it (owner's rule) burns out: dead, with no extra turn (only Undying holds it back, at 1 HP).
     if (!forced && this.state === 'active' && this.uqHas(u, 'automaton')) {
       const R = this.round || 0;
       if (u.ocRound !== R || u.ocN == null) { u.ocRound = R; u.ocN = 0; }
       if (u.ocN < OC_MAX && this.rng.chance(OC_ODDS)) {
-        u.ocN++; u.ct += 100; u.ocNow = true;
-        const cost = Math.min(Math.max(1, Math.round(u.maxHp * OC_COST)), u.hp - 1);
-        if (cost > 0) { u.hp -= cost; this.emit({ type: 'damage', uid: u.uid, amount: cost, dtype: 'true', src: u.uid, kill: false, text: `${u.name} takes ${cost} damage.` }); }
-        const sl = this.stat(u, 'slow');
-        if (sl) sl.turns = Math.max(sl.turns, 2); else u.statuses.push({ id: 'slow', turns: 2 });
-        this.emit({ type: 'callout', uid: u.uid, label: 'Overclocked Core', text: `${u.name}'s core runs past its limit: another turn! (${u.ocN} of ${OC_MAX} this round${cost > 0 ? `, ${cost} HP` : ''}, Slowed)` });
+        u.ocN++;
+        const cost = Math.max(1, Math.round(u.maxHp * OC_COST));
+        u.hp -= cost;
+        const burnt = u.hp <= 0 && !(u.undying > 0);
+        this.emit({ type: 'damage', uid: u.uid, amount: cost, dtype: 'true', src: u.uid, kill: burnt, text: `${u.name} takes ${cost} damage.` });
+        if (burnt) {
+          this.emit({ type: 'callout', uid: u.uid, label: 'Overclocked Core', text: `${u.name}'s core runs past its limit and burns out: it cannot pay the cost.` });
+          this.kill(u, null); // its own doing: no one's kill
+        } else {
+          if (u.hp <= 0) { u.undying--; u.hp = 1; this.emit({ type: 'text', uid: u.uid, text: `${u.name} refuses to fall! (Undying${u.undying ? `: ${u.undying} more this battle` : ''})` }); }
+          u.ct += 100; u.ocNow = true;
+          const sl = this.stat(u, 'slow');
+          if (sl) sl.turns = Math.max(sl.turns, 2); else u.statuses.push({ id: 'slow', turns: 2 });
+          this.emit({ type: 'callout', uid: u.uid, label: 'Overclocked Core', text: `${u.name}'s core runs past its limit: another turn! (${u.ocN} of ${OC_MAX} this round, ${cost} HP, Slowed)` });
+        }
       }
     }
     // a possession lasts the one turn

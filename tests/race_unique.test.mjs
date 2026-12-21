@@ -301,14 +301,19 @@ test('Overclocked Core (Automaton): a 30% chance of another turn as one ends, up
   // a new round: it can come again
   b.round = 2; b.cur = a; a.ct = 0; b.endTurn(a);
   assert.ok(a.ct >= 100, 'new round');
-  // never the last HP
-  a.hp = 3; a.ocN = 0; b.cur = a; a.ct = 0; b.endTurn(a);
-  assert.equal(a.hp, 1);
-  a.ocN = 0; b.cur = a; a.ct = 0; b.endTurn(a);
-  assert.ok(a.alive && a.hp === 1 && a.ct >= 100, 'at 1 HP it still runs, at no cost');
   // a turn lost (forced) does not set it off
   a.ocN = 0; b.cur = a; a.ct = 0; b.endTurn(a, true);
   assert.ok(a.ct < 100);
+  // (owner's rule) exactly 20 HP left pays it and dies: one that cannot pay the cost burns out
+  a.hp = 21; a.ocN = 0; b.cur = a; a.ct = 0; b.endTurn(a);
+  assert.ok(a.alive && a.hp === 1 && a.ct >= 100, '21 HP pays 20');
+  a.ocN = 0; b.cur = a; a.ct = 0; b.endTurn(a);
+  assert.ok(!a.alive, 'burnt out');
+  assert.ok(b.events.some((e) => e.type === 'callout' && /burns out/.test(e.text)));
+  // Undying holds it back at 1 HP, and it gets the turn
+  const a2 = unit('automaton'), b3 = battle([[a2, 4, 5]], [[foe(), 10, 5]]);
+  a2.hp = 5; a2.maxHp = 200; a2.undying = 1; b3.rng.chance = (p) => p === OC_ODDS; b3.cur = a2; a2.ct = 0; b3.endTurn(a2);
+  assert.ok(a2.alive && a2.hp === 1 && a2.undying === 0 && a2.ct >= 100);
   // only an automaton
   const h = unit('human'), b2 = battle([[h, 4, 5]], [[foe(), 10, 5]]); b2.rng.chance = () => true; b2.cur = h; h.ct = 0; b2.endTurn(h);
   assert.ok(h.ct < 100 && !h.ocNow);

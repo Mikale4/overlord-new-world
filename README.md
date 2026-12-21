@@ -904,8 +904,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     that hits an ally beside it (see *The Fallen Angel* below).
     *Insectoid*, **Molt**: once, at low HP, sheds every ailment and heals. *Doppelganger*, **Copycat** *(use)*: borrows
     a touched unit's race passive and best skill. *Automaton*, **Overclocked Core**: each turn it ends, a 30%
-    chance of another straight away (up to 3 a round), each costing 10% of max HP (never the last) and leaving it
-    Slowed to the end of its next turn. *Dragonoid*, **Bloodline Breath** *(use)*: a cone of its scales' element. *Slime*, **Swallow Whole**
+    chance of another straight away (up to 3 a round), each costing 10% of max HP and leaving it Slowed to the
+    end of its next turn. One that cannot pay the 10% burns out and dies. *Dragonoid*, **Bloodline Breath** *(use)*: a cone of its scales' element. *Slime*, **Swallow Whole**
     *(use)*: a foe swallowed dissolves inside. *Brain eater*, **Brain Feast**: eating a mind shows every foe's next move
     on its card. *Birdman*, **Stooping Dive**: +40% and no counter after flying or from above. *Succubus*, **Fatal
     Allure**: humanoid foes nearby may not bring themselves to target her. *Magical beast*, **Mount** *(use)*: an ally

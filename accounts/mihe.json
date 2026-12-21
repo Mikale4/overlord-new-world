@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Anya",
-    "lvl": 10,
+    "lvl": 11,
     "race": "Zombie",
-    "date": "2nd of the Lower Fire Month",
-    "time": "12:24 pm",
-    "day": 2,
-    "real": 1797894222063,
-    "place": "Carne Village",
-    "ver": "mxxvss8f6ba64f"
+    "date": "4th of the Lower Fire Month",
+    "time": "9:41 am",
+    "day": 4,
+    "real": 1797894466196,
+    "place": "E-Rantel",
+    "ver": "mxxvy0lw979492"
    },
-   "ver": "mxxvss8f6ba64f",
-   "real": 1797894222063,
-   "dsha": "2b6176ce311dbcdca22032b6cd646f88761db6b1"
+   "ver": "mxxvy0lw979492",
+   "real": 1797894466196,
+   "dsha": "ce2f996542fb6e67b8afd02bdf988be5b2881750"
   },
   "auto2": {
    "meta": {

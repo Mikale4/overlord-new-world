@@ -54,19 +54,19 @@
   },
   "auto": {
    "meta": {
-    "name": "Maya",
-    "lvl": 3,
-    "race": "Fallen Angel",
+    "name": "Anya",
+    "lvl": 1,
+    "race": "Zombie",
     "date": "1st of the Lower Fire Month",
-    "time": "12:42 pm",
+    "time": "7:00 am",
     "day": 1,
-    "real": 1797885295013,
-    "place": "Great Forest of Tob",
-    "ver": "mxxqhg2tb54bbe"
+    "real": 1797892382237,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxxupcm6fbe7e2"
    },
-   "ver": "mxxqhg2tb54bbe",
-   "real": 1797885295013,
-   "dsha": "a9442ba8f71399001a4dd323760e1ab22e25a217"
+   "ver": "mxxupcm6fbe7e2",
+   "real": 1797892382237,
+   "dsha": "b8d2d476c03cf9c0d4336e4a2491f839847a311a"
   },
   "auto2": {
    "meta": {

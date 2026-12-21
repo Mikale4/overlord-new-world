@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Overclocked Core (Automaton's Unique race passive) reworked (owner's buff).** No longer a once-a-battle use with
+  a shutdown: rpg/racial.js uqEndTurn, after a turn the automaton took (not `forced`, a lost one), OC_ODDS 30% of
+  another straight after (`ct += 100`, `ocNow`: combat.js next takes it before anyone), up to OC_MAX 3 a round
+  (`ocRound`/`ocN` against `this.round`). Each costs OC_COST 10% of max HP, never the last one, and Slowed (2 turns:
+  the extra one and the next). The `uqAct: 'overclock'` case and its AI value are gone ('shutdown' kept in DISABLING
+  for old saves). The Automaton racial class's own Overclock skill is untouched. tests/race_unique.test.mjs rewritten.
 - **Rotting Bite (Zombie's Unique race passive): bare hands only (owner's nerf), counters count.** rpg/racial.js
   uqRot (split out of uqOnHit; also called from combat.js counterBlow and resolveOn's harmful laid-on hand): a physical
   blow at arm's length while `u.unarmed` (no weapon; wraps and knuckles count, as for monk skills), or any id in

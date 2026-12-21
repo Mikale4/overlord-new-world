@@ -13,6 +13,8 @@ const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, 
 let AB_ID = null; // ability object -> id (attackCalc is handed the ability, not its id)
 const abId = (ab) => (AB_ID ||= new Map(Object.entries(ABILITIES).map(([k, v]) => [v, k]))).get(ab);
 const fleshy = (t) => !t.tags?.includes('construct');
+// Overclocked Core (automaton; owner's rule): the odds of an extra turn as one ends, the most a round, and its cost
+export const OC_ODDS = 0.3, OC_MAX = 3, OC_COST = 0.1;
 // Rotting Bite (zombie; owner's rule, bare hands only): the skills the hand itself does, a grab, a touch, a palm, a
 // pointed finger. These leave rot whatever is held and at any range (Blight Touch, 4 cells). (tests/race_unique.test.mjs
 // checks every id is a real ability.)
@@ -107,9 +109,21 @@ export const Racial = {
       u.statuses.push({ id: 'stood', turns: 99 });
       this.emit({ type: 'status', uid: u.uid, status: 'stood', text: `${u.name} sets their feet. (Mountain's Root: Defence +30%)` });
     }
-    // Overclocked Core: a second turn straight after this one, then the shutdown
-    if (u.overclock === 1) { u.overclock = 2; u.ct += 100; this.emit({ type: 'callout', uid: u.uid, label: 'Overclocked Core', text: `${u.name} runs past every limit: another turn!` }); }
-    else if (u.overclock === 2) { u.overclock = 3; u.statuses.push({ id: 'shutdown', turns: 1 }); this.emit({ type: 'status', uid: u.uid, status: 'shutdown', text: `${u.name} shuts down to cool. (Overclock)` }); }
+    // Overclocked Core (owner's rule): after a turn it took (not one lost: forced), OC_ODDS of another straight after
+    // (ocNow: combat.js next takes it first), up to OC_MAX a round. Each costs OC_COST of max HP, never the last one, and
+    // leaves it Slowed until the end of its next turn (2: the extra turn, then the one after; a fresh one sets it back to 2).
+    if (!forced && this.state === 'active' && this.uqHas(u, 'automaton')) {
+      const R = this.round || 0;
+      if (u.ocRound !== R || u.ocN == null) { u.ocRound = R; u.ocN = 0; }
+      if (u.ocN < OC_MAX && this.rng.chance(OC_ODDS)) {
+        u.ocN++; u.ct += 100; u.ocNow = true;
+        const cost = Math.min(Math.max(1, Math.round(u.maxHp * OC_COST)), u.hp - 1);
+        if (cost > 0) { u.hp -= cost; this.emit({ type: 'damage', uid: u.uid, amount: cost, dtype: 'true', src: u.uid, kill: false, text: `${u.name} takes ${cost} damage.` }); }
+        const sl = this.stat(u, 'slow');
+        if (sl) sl.turns = Math.max(sl.turns, 2); else u.statuses.push({ id: 'slow', turns: 2 });
+        this.emit({ type: 'callout', uid: u.uid, label: 'Overclocked Core', text: `${u.name}'s core runs past its limit: another turn! (${u.ocN} of ${OC_MAX} this round${cost > 0 ? `, ${cost} HP` : ''}, Slowed)` });
+      }
+    }
     // a possession lasts the one turn
     const p = this.stat(u, 'possessed');
     if (p) this.endPossession(u, p);
@@ -485,7 +499,6 @@ export const Racial = {
         this.emit({ type: 'status', uid: u.uid, status: 'wolfform', text: `${u.name} throws back their head and becomes the wolf! (+35% damage, +2 move)` });
         return;
       }
-      case 'overclock': u.overclock = 1; this.emit({ type: 'callout', uid: u.uid, label: 'Overclocked Core', text: `${u.name}'s gears scream: a second turn comes straight after this one.` }); return;
       case 'copy': {
         if (!t) return;
         if (u.mimic) this.endMimic(u);
@@ -629,10 +642,6 @@ export const Racial = {
         if (this.has(u, 'wolfform') || !foes.some((f) => cheb(f.x, f.z, u.x, u.z) <= 7)) return 0;
         const caster = (u.abilities || []).some((a) => ABILITIES[a]?.kind === 'spell' && ABILITIES[a].power) && u.s.matk > (u.s.atkFlat || 0) * 1.5;
         return caster ? 0 : this.dps(u) * 0.35 * 2.5 + 4;
-      }
-      case 'overclock': {
-        const close = foes.filter((f) => cheb(f.x, f.z, u.x, u.z) <= this.moveRange(u) + (u.s.range || 1) + 1);
-        return close.length ? 6 + Math.min(this.dps(u), Math.min(...close.map((f) => f.hp))) * 0.8 : 0;
       }
       case 'copy': {
         if (!t) return 0;

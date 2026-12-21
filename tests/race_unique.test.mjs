@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';
 import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
 import { ABILITIES } from '../js/data/abilities.js';
-import { HAND_SKILLS } from '../js/rpg/racial.js';
+import { HAND_SKILLS, OC_ODDS } from '../js/rpg/racial.js';
 import { RACE_ORDER } from '../js/data/races.js';
 import { UNIQUE, hoardPct, furState, TALENTS, rollTalent, rollTalents } from '../js/data/unique.js';
 
@@ -278,16 +278,40 @@ test('Copycat (Doppelganger): another\'s race passive and best skill for 3 turns
   assert.equal(d.mimic, null, 'gone after 3 turns');
 });
 
-test('Overclocked Core (Automaton): a second turn straight after, then a shutdown', () => {
-  const a = unit('automaton'), f = foe(), b = battle([[a, 4, 5]], [[f, 10, 5]]);
-  b.cur = a; a.ct = 0;
-  assert.ok(b.act(a, 'uq_automaton', 4, 5));
-  b.endTurn(a);
-  assert.ok(a.ct >= 100, 'next up at once');
-  b.cur = a; a.acted = false; a.ct -= 100; b.endTurn(a);
-  assert.ok(b.has(a, 'shutdown'));
-  b.startTurn(a);
-  assert.ok(b.skipTurn, 'the turn after is lost');
+test('Overclocked Core (Automaton): a 30% chance of another turn as one ends, up to 3 a round, each 10% HP and Slowed', () => {
+  assert.equal(ABILITIES.uq_automaton.kind, 'passive');
+  const a = unit('automaton'), f = foe(), b = battle([[a, 4, 5]], [[f, 10, 5], [foe(), 12, 9]]);
+  a.hp = a.maxHp = 200; b.round = 1;
+  // no luck: nothing happens
+  b.rng.chance = () => false; b.cur = a; a.ct = 0; b.endTurn(a);
+  assert.ok(a.ct < 100 && !b.has(a, 'slow') && a.hp === 200);
+  // luck, every time: three extra turns this round and no more, 20 HP each, Slowed
+  b.rng.chance = (p) => p === OC_ODDS;
+  for (let i = 1; i <= 4; i++) {
+    b.cur = a; a.ct = 0; b.endTurn(a);
+    if (i <= 3) {
+      assert.ok(a.ct >= 100 && a.ocNow, `extra turn ${i}`);
+      assert.equal(a.hp, 200 - 20 * i);
+      assert.ok(b.has(a, 'slow'), 'slowed');
+    } else assert.ok(a.ct < 100 && a.hp === 140, 'not a fourth this round');
+  }
+  // the extra turn comes before anyone else who is ready
+  f.ct = 150; a.ct = 0; a.ocN = 0; b.cur = a; b.endTurn(a);
+  assert.equal(b.next(), a, 'straight after');
+  // a new round: it can come again
+  b.round = 2; b.cur = a; a.ct = 0; b.endTurn(a);
+  assert.ok(a.ct >= 100, 'new round');
+  // never the last HP
+  a.hp = 3; a.ocN = 0; b.cur = a; a.ct = 0; b.endTurn(a);
+  assert.equal(a.hp, 1);
+  a.ocN = 0; b.cur = a; a.ct = 0; b.endTurn(a);
+  assert.ok(a.alive && a.hp === 1 && a.ct >= 100, 'at 1 HP it still runs, at no cost');
+  // a turn lost (forced) does not set it off
+  a.ocN = 0; b.cur = a; a.ct = 0; b.endTurn(a, true);
+  assert.ok(a.ct < 100);
+  // only an automaton
+  const h = unit('human'), b2 = battle([[h, 4, 5]], [[foe(), 10, 5]]); b2.rng.chance = () => true; b2.cur = h; h.ct = 0; b2.endTurn(h);
+  assert.ok(h.ct < 100 && !h.ocNow);
 });
 
 test('Bloodline Breath (Dragonoid): a cone of the scales\' element, foes only', () => {

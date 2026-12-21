@@ -21,7 +21,7 @@ import { onHitsOf } from '../data/affixes.js';
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 export { STATUS_NAMES };
-const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen', 'shutdown']); // shutdown: an automaton after its Overclocked Core (rpg/racial.js)
+const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen', 'shutdown']); // shutdown: (the old Overclocked Core's; kept for a battle saved with it on)
 const STANCES = new Set(['defend', 'fortress', 'guard', 'overwatch']); // last until the unit's next turn starts
 const MAGIC_SCHOOL = { arcane: 1, necro: 1, nature: 1, divine: 1, song: 1, spirit: 1, worship: 1, trick: 1 }; // trick: Trap Trick's card magic (rpg/trickery.js)
 const MENTAL = new Set(['fear', 'charm', 'sleep', 'taunt', 'atk_down']);
@@ -373,10 +373,11 @@ export class Battle {
   next() {
     if (this.state !== 'active') return null;
     for (let guard = 0; guard < 2000; guard++) {
-      const ready = this.alive().filter((u) => u.ct >= 100 && !u.prop).sort((a, b) => b.ct - a.ct); // a prop never takes a turn
+      // a prop never takes a turn; an automaton's extra turn (Overclocked Core, rpg/racial.js) comes before anyone's
+      const ready = this.alive().filter((u) => u.ct >= 100 && !u.prop).sort((a, b) => (b.ocNow ? 1 : 0) - (a.ocNow ? 1 : 0) || b.ct - a.ct);
       if (ready.length) {
         const u = ready[0];
-        u.ct -= 100;
+        u.ct -= 100; u.ocNow = false;
         this.cur = u; u.moved = false; u.acted = false; this.turn++;
         this.countRound(u);
         this.startTurn(u);

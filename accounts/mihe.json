@@ -54,19 +54,19 @@
   },
   "auto": {
    "meta": {
-    "name": "Crimson",
-    "lvl": 10,
-    "race": "Werewolf",
-    "date": "3rd of the Lower Fire Month",
-    "time": "9:31 am",
-    "day": 3,
-    "real": 1797390702621,
+    "name": "Ryu",
+    "lvl": 1,
+    "race": "Human",
+    "date": "1st of the Lower Fire Month",
+    "time": "7:00 am",
+    "day": 1,
+    "real": 1797821209002,
     "place": "Re-Estize Borderlands",
-    "ver": "mxpk0m59e1a973"
+    "ver": "mxwobuzu132d2c"
    },
-   "ver": "mxpk0m59e1a973",
-   "real": 1797390702621,
-   "dsha": "8b3d76bfac1111d8c3dcf1a7a8a5ca74c7b40eb3"
+   "ver": "mxwobuzu132d2c",
+   "real": 1797821209002,
+   "dsha": "522ff5723e5e6a86fcbb498ce9d4092ec0b8d464"
   },
   "auto2": {
    "meta": {

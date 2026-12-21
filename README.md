@@ -55,7 +55,8 @@ Tests (Node 20+): `npm test` (or `node --test tests/*.test.mjs`)
 | Jump | Space | ⤒ |
 | Talk / use / gather; get on and off your horse | E or Enter | ✋ |
 | Dialogue options | click or 1–9 | tap |
-| Menu (character, inventory, party, quests, journal, map, Chronicle, world, people, guild, system) | Tab or Esc (Backspace closes a window too) | ☰ |
+| Menu (a hub of five pictures: Character, Guild/Lair & Followers, Adventure, Records, System) | Tab or Esc | ☰ |
+| Back (a pop-up, a page to the hub, a window shut, a conversation's way out) | Esc, Backspace or right-click | ← and ✕ |
 | Character / Inventory / Quests / Map / Chronicle | C / I / J / M / N | from ☰ |
 | Wait or rest | T | ◷ |
 | Lantern | L | — |
@@ -92,6 +93,42 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   clock the HUD shows the day you are on, counted from the day you arrived (**Day 1**, **Day 2**...), beside the
   calendar date; the journal dates every entry the same way (tests/clock.test.mjs). The dates in this README count
   the day you arrive as day 0, so "day 5" here is **Day 6** on the HUD.
+
+**The menu, as pictures**
+- Esc, Tab or ☰ opens a small hub of five picture tiles in place of a row of fourteen tabs. Each tile is alive:
+  - **Character** (Character, Inventory, Party): your party standing together, drawn live, breathing and shifting
+    their weight. A gold star on it when someone has a level or attribute points waiting.
+  - **Guild & Followers** (or **Lair & Followers**): your own people at home, drawn the same way, or the banner (the
+    skull for a lair) when you have none yet.
+  - **Adventure** (Map, Quests, Chronicle, Career): the borderlands around where you stand, with the roads, the
+    villages and towns, and you as a pulsing marker; the number of active quests on it.
+  - **Records** (Journal, People, World, Land): the faces of the three people who think best of you.
+  - **System**: saves and settings.
+- A tile opens its group: chips along the top move between its pages, ← Menu goes back to the hub. A page asked for
+  by name (C, I, J, M, N, a window going back to the menu, a link from one page to another) opens its group at it.
+- **Back, everywhere.** Esc (or Backspace) and the right mouse button go back one step: a pop-up closes first,
+  then a page goes back to the hub, and the hub or any other window closes. In a conversation they take its way out:
+  Back to the last question, or Goodbye (also Leave, Never mind, Not now and the like) at the top; a conversation
+  with no way out (a choice you must make) stays. A held finger is still a hold (it asks for more of a thing), not
+  Back. In battle, right-clicking a skill tile still shows its card.
+
+**The Character page, as bars**
+- Along the top, the faces of everyone whose sheet you can see (you, your party, your own people at home), alive;
+  a gold star on whoever has a level or points to spend.
+- A card of the one chosen: their bust, name, race, level, build, karma, and XP, HP, MP and SP as bars.
+- The six attributes and every battle stat (Damage, Defence, Magic defence, Accuracy, Evasion, Critical, Speed,
+  Move, Technique, Fortitude, and Spell, Healing, Nature and Worship power, Presence, Regeneration, Counter and
+  Bloodthirst for those who have them) are bars with no numbers on them. A bar is as long as the stat is strong
+  against what a level-100 master of it has, and the stronger it is the more it shows: lit, then glowing, then a
+  sheen running along it, then burning, with embers off its end. Each family of stat has its own colour (might,
+  guard, arcane, holy, swift, fate). A green dot means passives add to it.
+- **Tap a bar (or hold it) for the number**: a card with the value, what each passive adds, and what the stat does.
+  The weapon, the off hand and the casting are small cards that open the same way; resistances and immunities are
+  chips.
+- The long lists are **boxes** that open one at a time below: Spells & skills (the shelf with its search, kinds and
+  groups), Passives (searchable, each one's effect, the ones switched off and why), Classes (hold one for every
+  level; all classes and requirements), Battle traits, Personality, and Deeds & crafts (the crafts as bars). The
+  level-up choice, the Codexes, the Fall and the dice rows stay in the open.
 
 **Menus keep your place**
 - Every menu tab, window and page remembers where you were in it, and which sections you had unfolded. Spending a
@@ -1276,8 +1313,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   (Devotion, Arcane Well, Nature's Bond, Ancestors' Ward) also give back 2% of max MP at the start of each turn in
   battle. Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
   area, formula, statuses with their chance and duration). Tap a skill in character creation or in battle for a popup.
-- **Hold a class to see every level of it.** Hold a finger (or the mouse button) on a class for half a second, or
-  right-click it: at character creation, on the level-up list, among the classes someone has, or under All classes
+- **Hold a class to see every level of it.** Hold a finger (or the mouse button) on a class for half a second: at
+  character creation, on the level-up list, among the classes someone has, or under All classes
   and requirements. A list opens with each level of the class and the skills and passives it teaches there (in the
   form your race and calling give them, with your race's own skill from that family at level 1), the levels already
   taken ticked, the next one marked, skills already known ticked, and what every level adds (HP, MP, SP, combat,
@@ -5934,7 +5971,8 @@ js/data/                 races, classes, abilities, items, monsters, blocks, the
                          (household.js), the Ninth and Sixth Floors' people and days (ninth_folk.js,
                          sixth_folk.js), the keepers of the other floors (deep_folk.js)
 js/ui/                   all menus and screens, the mini-map and town maps (minimap.js), the co-op screens
-                         (coopui.js: the co-op panel, the player menu, prompts between players), the arenas'
+                         (coopui.js: the co-op panel, the player menu, prompts between players; menuhub.js: the menu's hub of pictures, its
+                         groups of pages and Back; charsheet.js: the Character page as bars and boxes), the arenas'
                          Ranked Ladder tab (pgui.js; its game side is
                          js/game/pground.js, the house's teams js/game/pghouse.js, unseen bouts js/game/pgwork.js)
 js/net/link.js           online co-op's connections (PeerJS) and the list of open worlds (MQTT)

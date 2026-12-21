@@ -43,6 +43,8 @@ import * as WAR from '../rpg/war.js';
 import { partyMarkers, MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR, spreadMarker } from './minimap.js';
 import * as H from '../sim/hunting.js';
 import { installCoopUI } from './coopui.js';
+import { installMenuHub } from './menuhub.js';
+import { installCharSheet } from './charsheet.js';
 import { rankedHTML, bindRanked } from './pgui.js';
 import { PG_ARENA, rosterOf } from '../game/pground.js';
 import { ROMANCE_STAGE, PROPERTIES } from '../game/dialogue.js';
@@ -66,7 +68,6 @@ import * as NEED from '../rpg/needs.js';
 import * as QL from '../render/quality.js';
 
 
-const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['career', 'Career'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['chronicle', 'Chronicle'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['land', 'Land'], ['system', 'System']];
 const hex = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');
 const pct = (a, b) => `${clamp(b ? (a / b) * 100 : 0, 0, 100)}%`;
 // The list under the borderlands map: each active quest's number and colour, what to do next, and how far.
@@ -180,6 +181,7 @@ export class UI {
     this.subs = el('div', 'subtitles'); this.root.appendChild(this.subs);
     this.promptEl = el('div', 'prompt hidden'); this.root.appendChild(this.promptEl);
     this.mini = new MiniMap(this);
+    this.installBack(); // the right button is Back (ui/menuhub.js)
     this.modal = null;
     this.menuTab = 'char';
     this.sel = 'player';
@@ -297,7 +299,8 @@ export class UI {
   // Sub-windows opened from the menu go back to it when closed.
   backToMenu() { const g = this.g; if (this.modal || !g.S) return; if (g.mode === 'menu') g.mode = 'explore'; this.openMenu(this.menuTab); }
   bind(root, sel, fn) { root.querySelectorAll(sel).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); fn(b.dataset, b); })); }
-  // Hold something down (a finger or the mouse, half a second, without moving) or right-click it, to ask more of it.
+  // Hold something down (a finger or the mouse, half a second, without moving), to ask more of it. (The right button
+  // is Back: ui/menuhub.js goBack.)
   // A tap or click is as it was; the click that ends a hold does nothing else (a held Take button takes no level).
   // Asked again of the same element and selector (a screen drawn again), it only takes the new fn.
   hold(root, sel, fn, ms = 450) {
@@ -319,12 +322,6 @@ export class UI {
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) root.addEventListener(ev, stop);
     root.addEventListener('scroll', stop, true);
     root.addEventListener('click', (e) => { if (fired) { fired = false; e.stopPropagation(); e.preventDefault(); } }, true);
-    root.addEventListener('contextmenu', (e) => {
-      const n = at(e);
-      if (!n) return;
-      e.preventDefault();
-      if (!fired && !this.popEl) { stop(); fn(n.dataset, n); }
-    });
   }
   message(title, text, after) {
     const m = this.open('small', `<h2>${esc(title)}</h2><p class="pre">${esc(text)}</p><div class="row"><button class="btn" data-ok>OK</button></div>`, { scrollKey: null }); // a new message is read from its start
@@ -565,7 +562,7 @@ export class UI {
       ${CLASS_STYLE[st.cls] ? `<div class="style-box"><div class="role">${icon('target')} ${esc(CLASS_STYLE[st.cls].role)}</div><p>${esc(CLASS_STYLE[st.cls].style)}</p>
         <div class="traitlist">${(CLASS_TRAITS[st.cls] || []).map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div></div>` : ''}
       ${this.raceClassHTML(st.race, st.cls)}
-      <p class="muted hold-hint">Hold a class above (or right-click it) to see what every level of it teaches.</p>
+      <p class="muted hold-hint">Hold a class above to see what every level of it teaches.</p>
       <p><b>Starting skills</b> <small>(tap one to see what it does)</small><br><span class="muted">Each line is a roll: when you begin, one of the three is yours, a third each. So is every skill and passive a class teaches you later.</span></p>
       ${(cls.grants?.[1] || []).map((a) => { const me = { race: st.race }, o = CH.slotOptions(me, st.cls, a); return `<p class="rollline">${o.map((x) => CH.raceSwap(me, x)).filter((x) => ABILITIES[x]).map((x) => `<button class="chip skillchip ${ABILITIES[x].kind === 'passive' ? 'pas' : ''}" data-skill="${x}">${icon(abilityIcon(ABILITIES[x]))}${esc(ABILITIES[x].name)}${ABILITIES[x].kind === 'passive' ? ' <small>passive</small>' : ''}</button>`).join('<span class="muted"> or </span>')}</p>`; }).join('')}
       ${(() => { const f = CH.raceFeatureFor(st.race, st.cls); return f && ABILITIES[f] ? `<p class="rollline"><button class="chip skillchip pas" data-skill="${f}">${icon(abilityIcon(ABILITIES[f]))}${esc(ABILITIES[f].name)} <small>passive</small></button> <span class="muted">yours as ${esc(CH.featureAs({ race: st.race }))}, not rolled</span></p>` : ''; })()}
@@ -799,8 +796,8 @@ export class UI {
     // Esc, or Backspace (which only closes): Backspace still works if the page around the game takes Esc away
     const back = inp.was('Backspace');
     if (inp.was('Escape') || back) {
-      if (this.modal && !this.modal.classList.contains('scene') && !this.modal.classList.contains('dlg') && !this.modal.classList.contains('abroad')) this.close();
-      else if (!this.modal && g.mode === 'explore' && !back) this.openMenu();
+      // back: the pop-up on top, a page to the menu's hub, a window shut, a conversation's way out (ui/menuhub.js)
+      if (!this.goBack() && !this.modal && g.mode === 'explore' && !back) this.openMenu();
       return;
     }
     if (g.mode === 'explore' && !this.modal) {
@@ -1000,17 +997,8 @@ export class UI {
   }
 
   // ------------------------------------------------------------------ menu
-  // focus: the part of the tab to scroll to and flash (data-focus), e.g. a shop's card from its counter
-  openMenu(tab, focus) {
-    if (this.g.mode !== 'explore') return;
-    if (tab) this.menuTab = tab;
-    this.menuFocus = focus || null;
-    this.g.mode = 'menu';
-    const m = this.open('menu', `<div class="tabs">${TABS.map(([id, n]) => `<button class="tab ${this.menuTab === id ? 'on' : ''}" data-tab="${id}">${id === 'guild' && (this.g.S.lair || this.g.S.coopMember?.kind === 'lair') ? 'Lair' : n}</button>`).join('')}<button class="tab x" data-close>✕</button></div><div class="tabbody"></div>`, { onClose: () => { if (this.g.mode === 'menu') this.g.mode = 'explore'; } });
-    this.bind(m, '[data-tab]', (d) => { this.menuTab = d.tab; m.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === d.tab)); this.renderTab(); });
-    this.renderTab();
-  }
-  markTab() { this.modal?.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === this.menuTab)); }
+  // openMenu(tab, focus), the hub of pictures and the groups of pages: ui/menuhub.js. focus: the part of the page to
+  // scroll to and flash (data-focus), e.g. a shop's card from its counter.
   renderTab() {
     const body = this.modal?.querySelector('.tabbody');
     if (!body) return;
@@ -1027,142 +1015,9 @@ export class UI {
     if (f) { body.scrollTop = f.getBoundingClientRect().top - body.getBoundingClientRect().top - 8; f.classList.add('focus'); }
   }
   charSel() { return this.sel === 'player' ? this.g.S.player : this.g.S.companions[this.sel] || this.g.S.player; }
-  // all: the character sheet also lists your followers and guild members who are not with you (to level them up).
-  selector(body, all = false) {
-    const S = this.g.S;
-    const ids = ['player', ...S.party];
-    const follower = (id) => !ids.includes(id) && S.companions[id] && (S.made?.[id] || S.guild?.members?.includes(id)) && S.npcs[id]?.alive !== false;
-    if (all) { for (const id of Object.keys(S.companions)) if (follower(id)) ids.push(id); } else if (follower(this.sel)) ids.push(this.sel); // (a follower's Equipment button)
-    if (!ids.includes(this.sel)) this.sel = 'player';
-    if (ids.length < 2) { this.sel = 'player'; return; }
-    const r = el('div', 'row selrow', ids.map((id) => { const c = id === 'player' ? S.player : S.companions[id]; return `<button class="btn ${this.sel === id ? 'on' : ''} ${id === 'player' || S.party.includes(id) ? '' : 'away'}" data-sel="${id}">${esc(c.name)}${c.pendingLevels ? ' ★' : ''}</button>`; }).join(''));
-    body.appendChild(r);
-    this.bind(r, '[data-sel]', (d) => { this.sel = d.sel; this.renderTab(); });
-  }
+  // selector(body, all): whose page it is, as faces (ui/charsheet.js)
+  // tab_char: ui/charsheet.js
 
-  tab_char(body) {
-    this.selector(body, true);
-    const g = this.g, c = this.charSel(), A = CH.effAttrs(c), L = CH.totalLevel(c);
-    g.saviorSync(c); // World Savior as it has grown, whoever holds it
-    const d = CH.derived(c);
-    // a monster in your service (Hamsuke, a beast you made) fights in its own body (game.js monsterAlly): its sheet
-    // shows what it is, the stats it fights with and its kind's own attacks
-    const M = c.monster && MONSTERS[c.monster], mu = M ? g.monsterAlly(c) : null;
-    const ctx = { flags: g.S.flags, hasItem: (id) => CH.invCount(g.S.inv, id) > 0 };
-    const nextXP = CH.xpToNext(L + c.pendingLevels);
-    const pb = CH.passiveBreakdown(c), hit = CH.hitDamage(d, true); // as a blow lands: World Savior's growth counted
-    const bon = {};
-    for (const x of pb) for (const f of x.diffs) (bon[f.k] ||= []).push({ ...f, name: x.name });
-    const B = (k) => (bon[k] ? ` <span class="pbonus" title="${esc(bon[k].map((f) => `${f.name}: ${f.v > 0 ? '+' : ''}${f.v}${f.unit}`).join(', '))}">(${bon[k].map((f) => `${f.v > 0 ? '+' : ''}${f.v}${f.unit === '%' ? '%' : ''}`).join(' ')})</span>` : '');
-    const resist = Object.entries(d.resist || {}).filter(([, v]) => v !== 1).map(([k, v]) => `${k} ${v < 0 ? 'absorbs' : v === 0 ? 'immune' : v < 1 ? `−${Math.round((1 - v) * 100)}%` : `+${Math.round((v - 1) * 100)}% weak`}`);
-    const box = el('div', 'charsheet');
-    box.innerHTML = `
-      <div class="cols2"><div>
-        <h2>${esc(c.name)} <small>${esc(M ? `${monsterKind(M)} · ${M.name}` : RACES[c.race].name)} · Level ${L}${(c.peak || 0) > L ? ` of ${L + c.pendingLevels}: ${c.pendingLevels} to choose` : ''}</small></h2>
-        ${M ? `<p>Karma ${c.karma} (${CH.karmaLabel(c.karma)})<br><span class="muted">Fights in its own body: its kind's own attacks, and the skills and passives its classes have taught it, as they teach anyone (below). Every level makes it stronger, and so does every attribute point you spend on it; its personality counts too (shown in green beside its stats). What its kind makes of each kind of training does count: one feature for each kind of class it has levels in (on its class cards).</span></p>`
-          : `<p>${esc(CH.buildLabel(c))}<br><span class="muted">Racial levels ${CH.racialLevel(c)} · Job levels ${CH.jobLevel(c)} · Karma ${c.karma} (${CH.karmaLabel(c.karma)})</span></p>`}
-        <div class="bar xp"><i style="width:${pct(c.xp, nextXP)}"></i><span>XP ${c.xp}/${nextXP}</span></div>
-        <table class="stats">${CH.ATTRS.map((a) => `<tr><td>${CH.ATTR_NAMES[a]}</td><td class="num">${A[a]}</td><td class="muted">${CH.mod(A[a]) >= 0 ? '+' : ''}${CH.mod(A[a])}</td><td>${c.attrPoints ? `<button class="sbtn" data-attr="${a}">+</button>` : ''}</td></tr>`).join('')}</table>
-        ${c.attrPoints ? `<p class="hl">${c.attrPoints} attribute point(s) to spend.</p>` : ''}
-      </div><div>${M ? this.monsterStats(c, M, mu) : `
-        <table class="stats pairs">
-          <tr><td>HP</td><td>${Math.round(c.hp)}/${d.maxHp}${B('maxHp')}</td><td>MP</td><td>${Math.round(c.mp)}/${d.maxMp}${B('maxMp')}</td></tr>
-          <tr><td>SP</td><td>${Math.round(c.sp)}/${d.maxSp}${B('maxSp')}</td><td>Damage</td><td>${hit[0]}–${hit[1]} ${d.dtype}${B('hit')}${d.saviorK !== 1 ? ` <small title="World Savior: every blow it has landed makes the whole blow stronger">(World Savior ×${+d.saviorK.toFixed(2)})</small>` : ''}</td></tr>
-          <tr><td>Defence</td><td>${Math.round(d.def)}${B('def')}</td><td>Magic def.</td><td>${Math.round(d.mdef)}${B('mdef')}</td></tr>
-          <tr><td>Accuracy</td><td>${Math.round(d.acc)}${B('acc')}</td><td>Evasion</td><td>${Math.round(d.eva)}${B('eva')}</td></tr>
-          <tr><td>Critical</td><td>${Math.round(d.crit)}%${B('crit')}, ×${d.critMult} dmg</td><td>Move / Speed</td><td>${d.move}${B('move')} / ${Math.round(d.speed)}</td></tr>
-          ${d.maxMp ? `<tr><td>Spell power</td><td>${Math.round(d.matk)}${B('matk')}</td><td>Healing power</td><td>${Math.round(d.heal)}${B('heal')}</td></tr>` : ''}
-          ${d.cast.nature ? `<tr><td>Nature power</td><td>${Math.round(d.natk)}</td><td colspan="2"></td></tr>` : ''}
-          ${d.worship ? `<tr><td title="What a Spiritualist's prayers and chants work with: 60% of Healing power and 60% of Presence">Worship power</td><td>${Math.round(d.worship)}${B('worship')}</td><td>Presence</td><td>${Math.round(d.pres)}${B('pres')}</td></tr>` : ''}
-          <tr><td title="How well your weapon techniques stun, bleed, knock down and the like: your weapon's attribute and your battle training">Technique</td><td>${Math.round(d.patk)}</td><td title="Resistance to being stunned, poisoned, knocked down or bled: Constitution and level">Fortitude</td><td>${Math.round(d.fort)}</td></tr>
-          ${d.regen || d.counter || d.killHeal ? `<tr><td colspan="4">${[d.regen ? `Regenerates ${Math.round(d.regen * 1000) / 10}% HP a turn${B('regen')}` : '', d.counter ? `Counter ${Math.round(d.counter * 100)}%${B('counter')}` : '', d.killHeal ? `Heals ${Math.round(d.killHeal * 100)}% HP on a kill${B('killHeal')}` : ''].filter(Boolean).join(' · ')}</td></tr>` : ''}
-          <tr><td>Weapon</td><td colspan="3">${esc(d.weapon.name)}${d.ranged ? ` (range ${d.range}${B('range')})` : ''}${d.weapon.fist ? ` <small>fists ${d.weapon.fist[0]}–${d.weapon.fist[1]}${d.weapon.bonus ? ` + ${esc(d.weapon.name)} ${d.weapon.bonus[0]}–${d.weapon.bonus[1]}` : ''}</small>` : ''}</td></tr>
-          ${d.offhand ? (() => { const o = CH.offHit(d, true); return `<tr><td title="Two-Weapon Fighting: every plain Attack strikes again with this">Off hand</td><td colspan="3">${esc(o.name)}: ${o.dmg[0]}–${o.dmg[1]} ${esc(o.dtype)}${o.grownK !== 1 ? ` <small>(World Savior ×${+o.grownK.toFixed(2)})</small>` : ''}, accuracy ${Math.round(o.acc)}, critical ${Math.round(o.crit)}%${d.offhand.master ? '' : ' <small>(half the damage bonus, −10 accuracy)</small>'}</td></tr>`; })() : ''}
-          ${d.cast.arcane + d.cast.divine + d.cast.nature ? `<tr><td>Caster lv</td><td colspan="3">${['arcane', 'divine', 'nature'].filter((k) => d.cast[k]).map((k) => `${k} ${d.cast[k]} (tier ${CH.maxTier(c, k)})`).join(', ')}</td></tr>` : ''}
-        </table>
-        ${pb.length ? `<div class="pbox"><b>Passives at work</b> <small>(already included in the stats above, shown in green)</small>${pb.map((x) => `<div class="${x.active ? '' : 'off'}"><span class="pn" data-skill="${x.id}">${esc(x.name)}</span> ${x.active ? esc(CH.passiveEffectText(x) || 'active') : `<span class="poff">off — ${esc(x.why)}</span>`}</div>`).join('')}</div>` : ''}
-        ${resist.length ? `<p><b>Resistances:</b> ${esc(resist.join(', '))}</p>` : ''}
-        ${(d.immune || []).length ? `<p><b>Immune:</b> ${esc(d.immune.join(', '))}</p>` : ''}
-        ${d.sunWeak ? '<p class="warn">Weakened in sunlight.</p>' : ''}${d.armorOver ? '<p class="warn">Wearing armour beyond your training.</p>' : ''}`}
-      </div></div>`;
-    body.appendChild(box);
-    this.bind(box, '[data-attr]', (dd) => { CH.spendAttr(c, dd.attr); this.renderTab(); });
-    this.bind(box, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
-    // Level up
-    if (c.pendingLevels > 0) {
-      const lv = el('div', 'levelup');
-      const ch = CH.levelChoices(c, ctx);
-      lv.innerHTML = `<h3>${(c.peak || 0) > L ? `Choose level ${L + 1} again <small>(${c.pendingLevels} to choose: the Codex of Unmaking unwrote them) — choose a class</small>` : `Advance to level ${L + 1} <small>(${c.pendingLevels} pending) — choose a class</small>`}</h3>
-        <p class="muted hold-hint">Hold a class (or right-click it) to see what every level of it teaches.</p>
-        <div class="classlist">${ch.map((s) => this.classCard(c, s)).join('')}</div>`;
-      body.appendChild(lv);
-      this.bind(lv, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
-      this.hold(lv, '[data-hold]', (dd) => this.classLevelsPop(dd.hold, c));
-      this.bind(lv, '[data-lvl]', dd => this.takeLevel(c,dd.lvl));
-    }
-    // The Codex of Unmaking, read to whoever this is
-    if (L && CH.invCount(g.S.inv, 'codex_unmaking')) {
-      const cx = el('div', 'row');
-      const near = g.canReachFollower(c);
-      cx.innerHTML = `<button class="btn" data-unmake ${near ? '' : 'disabled'}>Read the Codex of Unmaking ${c === g.S.player ? 'yourself' : 'to ' + esc(c.name)}</button>${near ? '' : `<small class="muted">${esc(c.name)} is not with you.</small>`}`;
-      body.appendChild(cx);
-      this.bind(cx, '[data-unmake]', () => this.confirmUnmake(c));
-    }
-    // The Codex of Rebirth: another race, and every level chosen again
-    if (CH.invCount(g.S.inv, 'codex_rebirth') && !c.monster && !c.form && !c.beast && !c.preset && !c.canon && !c.predation) {
-      const cx = el('div', 'row');
-      const near = g.canReachFollower(c);
-      cx.innerHTML = `<button class="btn" data-rebirth ${near ? '' : 'disabled'}>Read the Codex of Rebirth ${c === g.S.player ? 'yourself' : 'to ' + esc(c.name)}</button>${near ? '' : `<small class="muted">${esc(c.name)} is not with you.</small>`}`;
-      body.appendChild(cx);
-      this.bind(cx, '[data-rebirth]', () => this.confirmRebirth(c));
-    }
-    // The Fall (rpg/character.js fall): an angel whose karma has sunk to −150 may fall, whenever it chooses
-    if (c === g.S.player && CH.canFall(c)) {
-      const cx = el('div', 'row');
-      cx.innerHTML = `<button class="btn" data-fall>Fall from heaven</button><small class="muted">Your karma is ${c.karma}: heaven no longer holds you.</small>`;
-      body.appendChild(cx);
-      this.bind(cx, '[data-fall]', () => g.offerFall(true));
-    }
-    // A Bard's skills the dice picked (before Bards chose, or made at a higher level): choose each, once
-    const unch = CH.unrolledSlots(c).length ? [] : CH.unchosenSlots(c);
-    if (unch.length) {
-      const ro = el('div', 'row');
-      ro.innerHTML = `<button class="btn" data-choosedice>Choose the ${unch.length} ${esc(CLASSES[unch[0][0]].name)} skill${unch.length > 1 ? 's' : ''} the dice picked</button><small class="muted">A Bard chooses what each level teaches. These were rolled: choose each once.</small>`;
-      body.appendChild(ro);
-      this.bind(ro, '[data-choosedice]', () => this.chooseDiceSlots(c));
-    }
-    // Levels taken before skills were rolled: roll them all, once, if the player wants to
-    const old = CH.unrolledSlots(c);
-    if (old.length) {
-      const ro = el('div', 'row');
-      ro.innerHTML = `<button class="btn" data-rollold>Roll the ${old.length} skill${old.length > 1 ? 's' : ''} learned before rolls</button><small class="muted">Every skill and passive a class teaches is now a roll among three. ${esc(c.isPlayer ? 'Yours' : c.name + '\'s')} from before keep${c.isPlayer ? '' : ''} the class's own unless rolled, once, here. It cannot be undone.</small>`;
-      body.appendChild(ro);
-      this.bind(ro, '[data-rollold]', () => { const rs = CH.rollOld(c); g.sfx('levelup'); if (rs.length) this.rollPop(c, rs, 'Every class level from before', () => {}); this.renderTab(); });
-    }
-    // Abilities
-    const ab = el('div');
-    const act = CH.actives(c).filter((id) => id !== 'attack'), pas = CH.passives(c);
-    const waits = CH.pendingSpells(c);
-    ab.innerHTML = `${M ? this.monsterKit(c, M) : `<h3>Skills, spells &amp; passives <small class="muted">(tap one for all of it)</small></h3><div data-abshelf></div>
-      ${waits.length ? `<p class="muted">Taught but beyond your tier: ${waits.map((w) => `<span class="pn" data-skill="${w.id}">${esc(ABILITIES[w.id].name)}</span> (tier ${w.tier}: ${w.type} caster level ${w.need}, you have ${w.have})`).join(' · ')}</p>` : ''}
-      ${this.uniqueHTML(c)}<h3>Classes <small class="muted">(hold one to see every level)</small></h3>${this.callingHTML(c)}<div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on" data-hold="${k}"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b><small>${esc(CLASSES[k].desc || '')}</small></div>`).join('')}</div>
-      ${(() => { const tr = [...new Set(Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || []))].filter((t) => !(CH.noHands(c) && HAND_TRAITS.has(t))); const gt = this.gearPerksHTML(c); return tr.length || gt ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}${gt}</div>` : ''; })()}
-      <details><summary>All classes and requirements</summary><p class="muted hold-hint">Hold a class (or right-click it) to see what every level of it teaches.</p><div class="classlist">${CH.levelChoices(c, ctx).filter((s) => !s.cur).map((s) => this.classCard(c, s, true)).join('')}</div></details>`}
-      ${c.traits?.length || c.personality ? `<h3>Personality</h3>${(c.traits || []).map((t) => `<p><b>${esc(PER.PERSONA[t]?.name || t)}.</b> ${esc(PER.PERSONA[t]?.desc || '')}</p>`).join('')}${c.personality ? `<p class="muted">${esc(c.personality)}</p>` : ''}` : ''}
-      <h3>Deeds</h3><p>${Object.entries(c.deeds).map(([k, v]) => `${esc(DEED_NAMES[k] || k)}: ${v}`).join(' · ') || '<span class="muted">Nothing of note yet.</span>'}</p>
-      <h3>Crafts &amp; skills</h3><p>${Object.entries(CH.SKILLS).map(([k, n]) => `${n} ${Math.floor(c.skills[k] || 0)}`).join(' · ')}</p>
-      ${c.bio ? `<p class="muted">${esc(c.bio)}</p>` : ''}`;
-    body.appendChild(ab);
-    this.bind(ab, '[data-cast]', (dd) => this.castFromSheet(c, dd.cast));
-    this.bind(ab, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
-    this.hold(ab, '[data-hold]', (dd) => this.classLevelsPop(dd.hold, c));
-    // the spells, skills and passives, in compartments (drawn after the binds above: the shelf binds its own)
-    const shelf = $('[data-abshelf]', ab);
-    if (shelf) {
-      const own = M ? [...new Set(M.abilities || [])].filter((id) => ABILITIES[id]) : [], ownSet = new Set(own);
-      this.abShelf(shelf, c, [...own.map((id) => ({ id, own: true })), ...act.filter((id) => !ownSet.has(id)).map((id) => ({ id })), ...pas.map((id) => ({ id, b: pb.find((x) => x.id === id) }))], { ownName: M ? `Its own (${M.name})` : null });
-    }
-  }
   // Ask before the Codex of Unmaking is read to someone, then show their sheet to choose the levels again.
   confirmUnmake(c) {
     const g = this.g, L = CH.totalLevel(c), you = c === g.S.player;
@@ -4492,4 +4347,6 @@ export class UI {
   }
 }
 installCoopUI(UI); // the co-op screens (ui/coopui.js)
+installMenuHub(UI); // the menu as pictures, and Back (ui/menuhub.js)
+installCharSheet(UI); // the Character page as bars and boxes (ui/charsheet.js)
 void MONSTERS; void fmtDuration; void isNight; void HOUR; void DAY;

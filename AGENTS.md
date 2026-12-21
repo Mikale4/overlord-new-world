@@ -126,6 +126,15 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The menu as pictures; the Character page as bars; Back on Esc and the right button.** js/ui/menuhub.js
+  (installMenuHub: openMenu → showHub / showGroup, GROUPS, drawHead, markTab redraws the header when a link goes to
+  another group, renderTab wraps the old one; goBack + installBack), js/ui/charsheet.js (installCharSheet: selector
+  as faces, tab_char as bars and boxes, statPop, STATS/ATTR_INFO caps from a level 1/30/60/100 calibration), js/render/
+  group.js (addGroup: one shared renderer, live full-length groups in 2D canvases, aspect per picture), css/menu.css
+  (loaded after both skins). ui.js: TABS, the old openMenu/markTab/selector/tab_char removed; hold() no longer fires on
+  right-click (right-click is Back); Esc calls goBack. Pages keep `.tab[data-tab]` chips inside `.tabs.mhead`, so the
+  old cross-page links (menuTab=…; renderTab; markTab) still work. Playwright: tiles and chips pulse/animate, click
+  with {force:true}.
 - **Skip by vote in a fight between two players.** The owner: "if there is a fight between 2 players (like a
   real-time fight, not the arena), pressing the skip button should prompt both players with a choice. if both players
   agree to skip then it happens. both players can skip as early as round 1. ... to prevent prompt spamming, the prompt

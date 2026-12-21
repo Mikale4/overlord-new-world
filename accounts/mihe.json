@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Anya",
-    "lvl": 1,
+    "lvl": 3,
     "race": "Zombie",
     "date": "1st of the Lower Fire Month",
-    "time": "10:24 am",
+    "time": "12:08 pm",
     "day": 1,
-    "real": 1797892832183,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxxuyzsnb919a3"
+    "real": 1797893006413,
+    "place": "Great Forest of Tob",
+    "ver": "mxxv2q8e24f598"
    },
-   "ver": "mxxuyzsnb919a3",
-   "real": 1797892832183,
-   "dsha": "236d6d3749d3f3bacf6469e0b9de362a823199b4"
+   "ver": "mxxv2q8e24f598",
+   "real": 1797893006413,
+   "dsha": "032c48365b47ebc23195bfbd289a841ce587086f"
   },
   "auto2": {
    "meta": {

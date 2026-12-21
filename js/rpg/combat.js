@@ -1067,7 +1067,7 @@ export class Battle {
         const bx = t.x - t.fx, bz = t.z - t.fz;
         const spots = [[bx, bz], ...DIRS8.map(([dx, dz]) => [t.x + dx, t.z + dz])];
         const s = spots.find(([x, z]) => this.free(x, z));
-        if (s) { u.x = s[0]; u.z = s[1]; u.fx = Math.sign(t.x - u.x); u.fz = Math.sign(t.z - u.z); this.emit({ type: 'teleport', uid: u.uid, x: u.x, z: u.z }); }
+        if (s) { u.x = s[0]; u.z = s[1]; u.fx = Math.sign(t.x - u.x); u.fz = Math.sign(t.z - u.z); this.emit({ type: 'teleport', uid: u.uid, x: u.x, z: u.z, fx: 'shadow' }); }
       }
       for (const [sid, ch, turns, val] of ab.selfStatus || []) this.applyStatus(u, u, sid, ch, turns, val);
       return true;

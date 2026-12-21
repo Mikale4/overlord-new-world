@@ -103,7 +103,7 @@ export class NinthFloor extends Household {
     const g = this.g, who = this.lay.sebas ? 'Sebas Tian' : 'Pestonya', stay = mayStay(this.S);
     if (this.staying) return;
     this.v.say(who, `${who === 'Sebas Tian' ? 'Sebas' : 'Pestonya'} finds you. "${who === 'Sebas Tian' ? (stay ? 'Forgive me. The floor keeps its own hours at night. The Guest Room is made up, if you would stay; if not,' : 'Forgive me. The floor keeps its own hours at night, and guests do not stay for them.') : stay ? 'It is very late, and the maids are going to bed! The Guest Room is ready for you, if you want it. If not,' : 'It is very late, and the maids are going to bed. Guests too! Woof.'} Allow me to see you out."${stay ? '' : '\n\nThe Gate over the gold ring is waiting.'}`,
-      [...(stay ? [{ label: 'Stay the night in the Guest Room', fn: () => this.sleep() }] : []), { label: 'Step through the Gate', fn: () => g.leaveTomb('back') }]);
+      [...(stay ? [{ label: 'Stay the night in the Guest Room', fn: () => this.sleep() }] : []), { label: 'Step through the Gate', fn: () => g.warp('gate', () => g.leaveTomb('back')) }]);
   }
 
   // ------------------------------------------------------------------ talking
@@ -176,7 +176,7 @@ export class NinthFloor extends Household {
     this.thrown = true;
     g.journal(`You tried to push past ${guard.name} to the master's door on the Ninth Floor of Nazarick, and were shown out of the Tomb. Its favour has cooled (-15), and it will not have you back as a guest for a week.`, true);
     this.v.say('Shown out', `You take one step. ${guard.id === 'sebas' ? 'Sebas' : 'Sebas, who was not there a moment ago,'} has your arm, very gently, in a grip like a closed door. "I am afraid," he says, "that the visit is over."\n\nHe walks you to the gold ring, and the Gate.`, [
-      { label: 'Step through the Gate', fn: () => g.leaveTomb('back') },
+      { label: 'Step through the Gate', fn: () => g.warp('gate', () => g.leaveTomb('back')) },
     ]);
   }
   // The maid who keeps a room in the east wing: the shop, the chair, the camera, the bed.

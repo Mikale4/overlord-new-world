@@ -216,7 +216,7 @@ export class TombFloor extends Household {
   closingTime() {
     const g = this.g;
     this.v.say('A Message', 'A voice speaks inside your head, calm and clear: the maid on watch at the Ninth Floor\'s station. "The Tomb closes to guests for the night. A Gate is open for you."\n\nThe dark of a Gate is standing beside you.',
-      [{ label: 'Step through the Gate', fn: () => g.leaveTomb('back') }]);
+      [{ label: 'Step through the Gate', fn: () => g.warp('gate', () => g.leaveTomb('back')) }]);
   }
   use(e) {
     if (e.floorBench) return this.bench();
@@ -343,7 +343,7 @@ export class TombFloor extends Household {
       for (const c of party) c.hp = Math.max(1, c.hp - Math.round(CH.derived(c).maxHp * 0.1));
       const to = t.to;
       return this.v.say('A trap', `The floor goes out from under you. You fall, and keep falling, through a dark with no sides to it, and come down hard on stone somewhere else: a narrow passage much like the one you left, in a part of the catacombs you do not know.\n\n(A teleport trap: it has put you down in the old passages of ${FLOOR_DEFS[to.floor].name}. The fall cost everyone a little health.)`,
-        [{ label: 'Get up', fn: () => this.v.toFloor(to.floor, { x: to.x + 1.0001, z: to.z + 1.0001, yaw: 0, drop: true }) }]);
+        [{ label: 'Get up', fn: () => g.warp('shadow', () => this.v.toFloor(to.floor, { x: to.x + 1.0001, z: to.z + 1.0001, yaw: 0, drop: true })) }]);
     }
     // the alarm: the floor's watch comes, and walks the guest back out of the passages
     const cost = N.alarmDay !== dayOf(S.t);

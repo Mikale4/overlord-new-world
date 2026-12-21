@@ -5,6 +5,7 @@
 import { THREE } from '../render/renderer.js';
 import { humanoid, animate, playAction, attackAnim, flash, setGlow, setFaded, disposeModel, presetModel, BREW_COL } from '../render/models.js';
 import { VFX, ELEM } from '../render/vfx.js';
+import { warpShape, warpOutFx, warpInFx, warpStreakFx, WARP_OUT, WARP_GAP, WARP_IN } from '../render/warp.js';
 import { ABILITIES, abilityFacts } from '../data/abilities.js';
 import { CHARGE } from '../data/spiritualist.js';
 import { cardName } from '../data/trick.js';
@@ -814,7 +815,7 @@ export class BattleView {
     switch (e.type) {
       case 'move': await this.settle(); if (m) await this.runPath(m, e.path); break;
       case 'push': if (m) await this.pushAnim(m, e.path); break;
-      case 'teleport': await this.settle(); if (m) await this.blink(m, e.x, e.z); break;
+      case 'teleport': await this.settle(); if (m) await this.blink(m, e.x, e.z, e.fx); break;
       case 'act': { const prev = e.react === 'counter' ? this.actCtx : null; await this.settle(); await this.playAct(e, events, i, prev); break; }
       case 'damage': await this.onDamage(e, m, u); break;
       case 'miss': await this.onMiss(e, m); break;
@@ -848,8 +849,10 @@ export class BattleView {
       case 'vanish': if (m) { this.sfx('vanish', {}, m); this.vfx.burst(this.chest(m), 18, { col: [0x8a8a90, 0x5a5a60], glow: false, speed: 1.5, up: 1, g: -0.5, life: 0.8, size: 0.16, size1: 0.3 }); this.removeModel(e.uid); } await this.wait(0.15); break;
       case 'summon': await this.settle(); await this.onSummon(e); break;
       // swallowed whole (Swallow Whole) or slipped inside a foe (Possession): off the field until let out (rpg/racial.js)
-      case 'stow': if (m) { await this.settle(); this.vfx.burst(this.chest(m), 16, { col: [0x6ad08a, 0x2a6a3a], glow: false, speed: 1.4, up: 0.6, g: -0.4, life: 0.6, size: 0.16, size1: 0.3 }); m.userData.stowed = m.userData.wasStowed = true; for (const [, o] of this.models) if (o.userData.on === e.uid) o.userData.on = null; m.userData.on = null; } await this.wait(0.2); break;
-      case 'unstow': if (m) { m.userData.stowed = false; m.visible = true; m.userData.wasStowed = false; m.position.copy(this.wpos(e.x, e.z)); this.vfx.burst(this.chest(m), 16, { col: [0x6ad08a, 0x2a6a3a], glow: false, speed: 1.6, up: 0.8, g: -0.4, life: 0.6, size: 0.16, size1: 0.3 }); } await this.wait(0.25); break;
+      case 'stow': if (m && e.host === e.uid) { await this.settle(); await this.warpOut(m, 'garden'); m.visible = false; m.userData.stowed = m.userData.wasStowed = true; m.userData.gardenOut = true; for (const [, o] of this.models) if (o.userData.on === e.uid) o.userData.on = null; m.userData.on = null; break; }
+        if (m) { await this.settle(); this.vfx.burst(this.chest(m), 16, { col: [0x6ad08a, 0x2a6a3a], glow: false, speed: 1.4, up: 0.6, g: -0.4, life: 0.6, size: 0.16, size1: 0.3 }); m.userData.stowed = m.userData.wasStowed = true; for (const [, o] of this.models) if (o.userData.on === e.uid) o.userData.on = null; m.userData.on = null; } await this.wait(0.2); break;
+      case 'unstow': if (m && m.userData.gardenOut) { m.userData.gardenOut = false; m.userData.stowed = false; m.userData.wasStowed = false; m.position.copy(this.wpos(e.x, e.z)); await this.warpIn(m, 'garden'); break; }
+        if (m) { m.userData.stowed = false; m.visible = true; m.userData.wasStowed = false; m.position.copy(this.wpos(e.x, e.z)); this.vfx.burst(this.chest(m), 16, { col: [0x6ad08a, 0x2a6a3a], glow: false, speed: 1.6, up: 0.8, g: -0.4, life: 0.6, size: 0.16, size1: 0.3 }); } await this.wait(0.25); break;
       // Mount: the rider climbs onto the beast's back and rides there (update: a rider sits on its beast)
       case 'mount': { const bm = this.models.get(e.beast); if (m && bm) { await this.settle(); const a = m.position.clone(), to = bm.position.clone(); to.y += (bm.userData.height || 1.6) * 0.55; await this.tween(0.3, (k) => { m.position.lerpVectors(a, to, k); m.position.y += Math.sin(k * Math.PI) * 0.6; }); m.userData.on = e.beast; } break; }
       case 'dismount': if (m) { const bm = this.models.get(m.userData.on); m.userData.on = null; m.position.copy(bm ? bm.position : this.wpos(u?.x ?? 0, u?.z ?? 0)); } break;
@@ -907,12 +910,30 @@ export class BattleView {
     }
     m.position.copy(pts[pts.length - 1]);
   }
-  async blink(m, x, z) {
-    this.vfx.burst(this.chest(m), 16, { col: [0x4a3a5a, 0x2a2030], glow: false, speed: 1.4, up: 0.6, g: -0.4, life: 0.6, size: 0.16, size1: 0.3 });
-    await this.wait(0.12);
+  // A teleport on the field (render/warp.js): drawn up into a thread of light and gone, a streak across, and drawn
+  // back out of the light where it lands. style: the magic's look (arcane, cards, garden, grin, shadow, gate).
+  async blink(m, x, z, style = 'arcane') {
+    const from = this.chest(m);
+    await this.warpOut(m, style);
     m.position.copy(this.wpos(x, z));
-    this.vfx.burst(this.chest(m), 16, { col: [0x4a3a5a, 0x2a2030], glow: false, speed: 1.4, up: 0.6, g: -0.4, life: 0.6, size: 0.16, size1: 0.3 });
-    await this.wait(0.1);
+    warpStreakFx(this.vfx, this.r.scene, from, this.chest(m), style);
+    await this.wait(WARP_GAP);
+    await this.warpIn(m, style);
+  }
+  async warpOut(m, style = 'arcane') {
+    const ud = m.userData, s0 = ud.warpS0 || (ud.warpS0 = m.scale.clone());
+    this.sfx('vanish', {}, m);
+    warpOutFx(this.vfx, this.r.scene, m.position.clone(), ud.height || 1.8, style, this.r.camera);
+    await this.tween(WARP_OUT, (k) => { const w = warpShape(k, true); m.scale.set(s0.x * w.sx, s0.y * w.sy, s0.z * w.sx); ud.spin = w.spin; });
+    m.visible = false; ud.spin = 0; m.scale.copy(s0);
+  }
+  async warpIn(m, style = 'arcane') {
+    const ud = m.userData, s0 = ud.warpS0 || m.scale.clone();
+    m.scale.set(s0.x * 0.03, s0.y * 1.35, s0.z * 0.03); m.visible = true;
+    this.sfx('summon', {}, m);
+    warpInFx(this.vfx, this.r.scene, m.position.clone(), ud.height || 1.8, style);
+    await this.tween(WARP_IN, (k) => { const w = warpShape(k, false); m.scale.set(s0.x * w.sx, s0.y * w.sy, s0.z * w.sx); ud.spin = w.spin; });
+    m.scale.copy(s0); ud.spin = 0; ud.warpS0 = null;
   }
   frameShot(a, b, hold = 1.4) {
     const c = a.clone().add(b).multiplyScalar(0.5);
@@ -1361,7 +1382,9 @@ export class BattleView {
       const sv = this.sv(u), has = (id) => sv.statuses.some((x) => x.id === id); // what has been shown so far
       const disabled = sv.statuses.some((s) => s.id === 'sleep' || s.id === 'stun' || s.id === 'frozen');
       if (!ud.anim && !ud.dead && u.alive && !ud.act) ud.yawT = Math.atan2(u.fx || 0, u.fz || 1);
-      m.rotation.y = angLerp(m.rotation.y, ud.yawT ?? m.rotation.y, 1 - Math.exp(-bdt * 14));
+      // (less the turn a teleport gives it, which is added back after: render/warp.js warpShape)
+      const yaw0 = m.rotation.y - (ud.spun || 0);
+      m.rotation.y = angLerp(yaw0, ud.yawT ?? yaw0, 1 - Math.exp(-bdt * 14)) + (ud.spin || 0); ud.spun = ud.spin || 0;
       const state = ud.dead ? 'dead' : ud.anim || (has('sleep') ? 'sleep' : disabled ? 'hit' : has('praying') ? 'kneel' : 'ready'); // (a Spiritualist kneels to pray)
       animate(m, bdt, state);
       // eyes on the nearest foe

@@ -7,6 +7,8 @@ import { startingKit } from '../data/kits.js';
 import { World } from '../world/world.js';
 import { Renderer, THREE } from '../render/renderer.js';
 import { humanoid, animate, playAction, disposeModel, setDetailedPeople, detailedPeople, setVividColours } from '../render/models.js';
+import { VFX } from '../render/vfx.js';
+import { WARP, warpShape, warpOutFx, warpInFx, WARP_OUT, WARP_GAP, WARP_IN } from '../render/warp.js';
 import { Input } from './input.js';
 import { moveBody, bodyFits } from './physics.js';
 import { Entities, lookForChar, GUARD_ROLES, GUARD_RANGE } from './entities.js';
@@ -336,6 +338,8 @@ export class Game {
     this.auras.update(this, dt);
     this.weaponFx.update(this, dt);
     ttFx.step(dt); // Trap Trick's cards in the air (render/ttprops.js)
+    if (this.warping && !['explore', 'menu', 'dialogue', 'scene'].includes(this.mode)) this.warpEnd(); // (a fight or a scene took over)
+    if (this.wvfx) { this.wvfxT = (this.wvfxT || 0) + dt; this.wvfx.update(dt, this.wvfxT); }
     this.r.update(dt, performance.now() / 1000, this.r.camera.position); this.r.render();
     this.noticeView.update();
     this.brawlView.update(dt);
@@ -1013,6 +1017,7 @@ export class Game {
     if (this.mode === 'battle') return;
     this.entities.update(dt);
     if (this.mode === 'battle') return;
+    this.warpFrame(dt); // a teleport in the middle of happening (render/warp.js)
     this.ttNight?.frame(dt, free); // Trap Trick on her perch: are you looking at her? (game/ttnight.js)
     this.wteams?.update(dt); // the teams of the road near you (game/wteams.js)
     if (this.mode === 'battle') return;
@@ -4427,6 +4432,78 @@ export class Game {
     if (!ITEMS[id]?.canon) return;
     (this.S.canonGot ||= {})[id] = true;
   }
+  // ------------------------------------------------------------------ teleporting, seen (render/warp.js)
+  // Never a cut: where the party stands, each of them is drawn up into a thread of light and gone; the screen
+  // flashes the magic's colour; move() does the teleport (everything a teleport changes, at once); and where they
+  // land, each is drawn back out of the light. Nobody walks meanwhile. Without a screen (the tests) move() just runs.
+  warp(style, move) {
+    if (!this.r?.gl || typeof document === 'undefined' || this.warping) { move(); return; }
+    this.wvfx ||= new VFX(this.r.scene);
+    const W = this.warping = { style, t: 0, phase: 'out', move, moved: false, bodies: this.warpBodies() };
+    W.s0 = W.bodies.map((m) => m.scale.clone());
+    W.pin = { ...this.player.body.pos };
+    for (const m of W.bodies) warpOutFx(this.wvfx, this.r.scene, m.position.clone(), m.userData.height || 1.8, style, this.r.camera);
+    this.sfx('vanish');
+  }
+  // the warp's light alone, at a spot in the world: someone else's teleport (Trap Trick hopping between perches)
+  warpLight(out, feet, h, style) {
+    if (!this.r?.gl || typeof document === 'undefined') return;
+    this.wvfx ||= new VFX(this.r.scene);
+    if (out) warpOutFx(this.wvfx, this.r.scene, feet, h, style, this.r.camera); else warpInFx(this.wvfx, this.r.scene, feet, h, style);
+  }
+  // who goes: you, and the companions and the horse beside you
+  warpBodies() {
+    const p = this.player.body.pos, near = (e) => e?.model && e.body && Math.hypot(e.body.pos.x - p.x, e.body.pos.z - p.z) < 8;
+    return [this.player.model, ...[...(this.entities.comp?.values?.() || [])].filter(near).map((e) => e.model), ...(near(this.entities.horse) && this.entities.horse.model !== this.player.model ? [this.entities.horse.model] : [])].filter(Boolean);
+  }
+  warpShapeAll(k, out) {
+    const W = this.warping, w = warpShape(k, out);
+    W.bodies.forEach((m, i) => { const s0 = W.s0[i]; m.scale.set(s0.x * w.sx, s0.y * w.sy, s0.z * w.sx); m.rotation.y += w.spin; });
+  }
+  warpFlash() {
+    let d = this.warpDiv;
+    if (!d) { d = this.warpDiv = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;transition:opacity .28s ease-out'; document.body.appendChild(d); }
+    const c = '#' + (WARP[this.warping?.style]?.main ?? 0x8a7aff).toString(16).padStart(6, '0');
+    d.style.transition = 'none'; d.style.background = `radial-gradient(ellipse at 50% 50%, #ffffff 0%, ${c} 35%, transparent 80%)`; d.style.opacity = '0.85';
+    requestAnimationFrame(() => { d.style.transition = 'opacity .45s ease-out'; d.style.opacity = '0'; });
+  }
+  warpFrame(dt) {
+    const W = this.warping;
+    if (!W) return;
+    W.t += dt;
+    const P = this.player.body;
+    if (W.phase !== 'in') { P.pos.x = W.pin.x; P.pos.z = W.pin.z; P.vel = { x: 0, y: 0, z: 0 }; }
+    if (W.phase === 'out') {
+      this.warpShapeAll(Math.min(1, W.t / WARP_OUT), true);
+      if (W.t < WARP_OUT) return;
+      W.bodies.forEach((m, i) => m.scale.copy(W.s0[i]));
+      this.warpFlash();
+      W.moved = true; W.move();
+      W.bodies = this.warpBodies(); W.s0 = W.bodies.map((m) => m.scale.clone());
+      W.pin = { ...P.pos };
+      W.phase = 'gap'; W.t = 0;
+    }
+    if (W.phase === 'gap') {
+      W.bodies.forEach((m, i) => m.scale.set(W.s0[i].x * 0.001, W.s0[i].y * 0.001, W.s0[i].z * 0.001));
+      if (W.t < WARP_GAP + 0.12) return;
+      for (const m of W.bodies) warpInFx(this.wvfx, this.r.scene, m.position.clone(), m.userData.height || 1.8, W.style);
+      this.sfx('summon');
+      W.phase = 'in'; W.t = 0;
+    }
+    if (W.phase === 'in') {
+      this.warpShapeAll(Math.min(1, W.t / WARP_IN), false);
+      if (W.t >= WARP_IN) this.warpEnd();
+    }
+  }
+  // done (or cut short: whatever the teleport does still happens)
+  warpEnd() {
+    const W = this.warping;
+    if (!W) return;
+    this.warping = null;
+    W.bodies.forEach((m, i) => m.scale.copy(W.s0[i]));
+    if (!W.moved) W.move();
+  }
+
   // Ring of Ainz Ooal Gown: the Tomb's wards let its bearer through, so it carries you to the Tomb from anywhere
   // in the borderlands (data/canon_gear.js). The party follows, as with Teleportation.
   // The Ring of Ainz Ooal Gown (data/canon_gear.js): the Tomb's wards open to it. Outside, it takes you onto any floor
@@ -4467,19 +4544,24 @@ export class Game {
     if (err) return err;
     const S = this.S, v = this.tomb;
     if (v) {
-      if (dest === 'out') { v.outBy = 'ring'; this.journal('The guild ring carries you out of the Tomb, back where you were.'); this.leaveTomb('back'); return null; }
-      return v.ringTo(dest);
+      if (dest === 'out') { v.outBy = 'ring'; this.journal('The guild ring carries you out of the Tomb, back where you were.'); this.warp('ring', () => this.leaveTomb('back')); return null; }
+      if (dest === v.stage) return 'You are there already.';
+      if (dest !== 'ninth' && (!FLOOR_DEFS[dest] || !mayVisit(S, dest))) return `${FLOOR_DEFS[dest]?.name || 'That place'} is not open to you.`;
+      this.warp('ring', () => v.ringTo(dest));
+      return null;
     }
     if (dest === 'outside') {
       const T = PLACES.nazarick, at = TR.landingSpot(this.world, T.x, T.z, heightAt, null);
       if (!at) return 'There is no open ground at the Tomb to arrive on.';
-      const p = this.player.body.pos, from = { x: p.x, y: p.y, z: p.z };
-      p.x = at.x + 0.5; p.y = at.y; p.z = at.z + 0.5;
-      this.player.body.vel = { x: 0, y: 0, z: 0 };
-      this.intKey = null; this.lastRegion = null; this.flyTime = 0;
-      this.r.updateChunks(this.world, p.x, p.z, 400);
-      this.horseAlong(from); // your horse comes too, as with Teleportation
-      this.advanceTime(60);
+      this.warp('ring', () => {
+        const p = this.player.body.pos, from = { x: p.x, y: p.y, z: p.z };
+        p.x = at.x + 0.5; p.y = at.y; p.z = at.z + 0.5;
+        this.player.body.vel = { x: 0, y: 0, z: 0 };
+        this.intKey = null; this.lastRegion = null; this.flyTime = 0;
+        this.r.updateChunks(this.world, p.x, p.z, 400);
+        this.horseAlong(from); // your horse comes too, as with Teleportation
+        this.advanceTime(60);
+      });
       S.visited ||= {}; S.visited.nazarick = true;
       this.journal('The guild ring carries you through the Tomb\'s wards to its doors.');
       return null;
@@ -4491,7 +4573,7 @@ export class Game {
     NZ.guestVisit(S, S.t);
     S.visited ||= {}; S.visited.nazarick = true;
     this.journal(`The guild ring carries you through the Tomb's wards to ${dest === 'ninth' ? 'the Ninth Floor' : FLOOR_DEFS[dest].name}.`);
-    this.enterTomb('guest', '', 'ring', null, dest);
+    this.warp('ring', () => this.enterTomb('guest', '', 'ring', null, dest));
     return null;
   }
   // Generosity: pour the experience Avarice stored into someone in the party
@@ -6754,15 +6836,19 @@ export class Game {
       const at = TR.landingSpot(this.world, D.x, D.z, heightAt, D.near ?? null);
       if (!at) return `There is no open ground at ${D.name} to arrive on.`;
       const p = this.player.body.pos, from = { x: p.x, y: p.y, z: p.z };
-      p.x = at.x + 0.5; p.y = at.y; p.z = at.z + 0.5;
-      this.player.body.vel = { x: 0, y: 0, z: 0 };
-      this.intKey = null; this.lastRegion = null; this.flyTime = 0;
-      this.r.updateChunks(this.world, p.x, p.z, 400);
       // the spell carries the party, and the horse with it: ridden, you arrive in the saddle; tied up beside you, it
       // arrives beside you (or just outside, if you land indoors). A horse left elsewhere stays where it was.
       const hadHorse = this.horseWithYou(from);
-      this.horseAlong(from);
-      if (!A.instant) this.advanceTime(TR.TELEPORT.minutes * 60); // Greater Teleportation and Gate take no time to cast
+      // seen to happen (warp): the party drawn up into the light here, and out of it there
+      this.warp(A.gate ? 'gate' : 'arcane', () => {
+        const p = this.player.body.pos, from = { x: p.x, y: p.y, z: p.z };
+        p.x = at.x + 0.5; p.y = at.y; p.z = at.z + 0.5;
+        this.player.body.vel = { x: 0, y: 0, z: 0 };
+        this.intKey = null; this.lastRegion = null; this.flyTime = 0;
+        this.r.updateChunks(this.world, p.x, p.z, 400);
+        this.horseAlong(from);
+        if (!A.instant) this.advanceTime(TR.TELEPORT.minutes * 60); // Greater Teleportation and Gate take no time to cast
+      });
       // Gate: the portal reaches the companions you left waiting in the borderlands too, and they step through
       const pulled = A.gate ? S.party.filter((pid) => { const x = S.companions[pid]; if (!x?.waitAt || x.waitAt.city || x.caravan) return false; x.waitAt = null; return true; }).map((pid) => S.companions[pid].name) : [];
       const left = S.party.filter((pid) => S.companions[pid]?.waitAt).map((pid) => S.companions[pid].name);

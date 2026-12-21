@@ -126,6 +126,18 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Teleports are seen everywhere (#313).** The owner: "teleporting should have proper animation and effects. It
+  shouldn't just be an instant cut off. This applies to all teleporting situations." New `js/render/warp.js`: styles
+  (`WARP`), `warpShape(k, out)` for the body (thin, stretch, one full turn), `warpOutFx`/`warpStreakFx`/`warpInFx`.
+  Battle: `battleview.blink(m, x, z, style)` = warpOut + streak + warpIn; the `teleport` event carries `fx` (combat
+  teleportBehind 'shadow'; trickery flip/Prestige 'cards', tkBlink 'garden', Vanishing Grin 'grin'); the Wonder
+  Garden `stow`/`unstow` on oneself plays garden out/in. The update loop's yaw lerp is spin-aware (`ud.spin`/`ud.spun`).
+  World: `game.warp(style, move)` delays `move()` by WARP_OUT while the player, companions within 8 m and the horse
+  shrink, flashes, moves, then grows them back (`warpFrame` in updateExplore; `warpEnd` if the mode changes). Without
+  `r.gl` (node tests) `move()` runs at once, so tests stay synchronous. Used by Teleportation (castField), the Guild
+  ring, every Gate in and out of the Tomb, the floor directory and the teleport trap. Scenes: `teleport` in
+  `cine/player.js` shapes the body over the tween for warp styles ('flash' maps to arcane). Trap Trick's roof hops in
+  `ttnight.js` vanish/arrive when seen within 40 m. Not changed: the co-op battle "Teleport to…" rally (network timing).
 - **Trap Trick's black cat: the Cat's Paw class (#311).** The owner: "Bring over her cat too. Her cat is a summon that
   appears at the start of every battle, for the rest of the battle... You can make one of the classes decided to just
   that cat, with skills and further passives. Level 1 of that class should obviously be unlocking the summon passive."

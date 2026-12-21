@@ -11,6 +11,7 @@
 import { THREE } from '../render/renderer.js';
 import { presetModel, animate, playAction, flash, setGlow, disposeModel } from '../render/models.js';
 import { VFX } from '../render/vfx.js';
+import { WARP, warpShape, warpOutFx, warpInFx } from '../render/warp.js';
 import { modelForNPC } from '../game/entities.js';
 import { destroyCells, buildCells, applyCells, undoCells, blockColor } from './terrain.js';
 import { toColor } from './compile.js';
@@ -451,10 +452,35 @@ R('move', {
   },
   end(P, s) { const a = A(P, s.who); if (!a) return; a.x = s.to.x; a.z = s.to.z; a.dy = s.to.dy || 0; a.moving = false; if (s.yawEnd != null) a.yaw = s.yawEnd; },
 });
+// A teleport (the default 'flash', or one of render/warp.js's looks): never a cut. The actor is drawn up into a
+// thread of light over the first half and out of it at the other end over the second (render/warp.js). The other
+// fx (smoke, portal, ...) still play their own puff at each end.
+const warpStyle = (s) => (!s.fx || s.fx === 'flash' ? 'arcane' : WARP[s.fx] ? s.fx : null);
+const warpBody = (a, k, out) => { const w = warpShape(k, out), b = a.base * a.scale; a.model.scale.set(b * w.sx, b * w.sy, b * w.sx); };
 R('teleport', {
-  start(P, s, quick) { fxSpawn(P, A(P, s.who), s.fx || 'flash', s.color, quick); },
-  tick(P, s, k) { const a = A(P, s.who); if (a && k >= 0.5 && !s.moved) { s.moved = true; a.x = s.to.x; a.z = s.to.z; a.dy = s.to.dy || 0; if (s.yawEnd != null) a.yaw = s.yawEnd; } },
-  end(P, s, quick) { const a = A(P, s.who); if (!a) return; a.x = s.to.x; a.z = s.to.z; a.dy = s.to.dy || 0; if (s.yawEnd != null) a.yaw = s.yawEnd; s.moved = false; P.place(a); fxSpawn(P, a, s.fx || 'flash', s.color, quick); },
+  start(P, s, quick) {
+    const a = A(P, s.who), st = warpStyle(s);
+    if (a) s.h = P.height(a);
+    if (st && a && !quick) { warpOutFx(P.vfx, P.g.r.scene, P.feet(a), s.h, st, P.g.r.camera); P.sfx('vanish', {}); }
+    else fxSpawn(P, a, s.fx || 'flash', s.color, quick);
+  },
+  tick(P, s, k, quick) {
+    const a = A(P, s.who); if (!a) return;
+    const st = !quick && warpStyle(s);
+    if (st) warpBody(a, k < 0.5 ? k * 2 : (k - 0.5) * 2, k < 0.5);
+    if (k >= 0.5 && !s.moved) {
+      s.moved = true; a.x = s.to.x; a.z = s.to.z; a.dy = s.to.dy || 0; if (s.yawEnd != null) a.yaw = s.yawEnd;
+      if (st) { P.place(a); warpInFx(P.vfx, P.g.r.scene, P.feet(a), s.h || 1.8, st); P.sfx('summon', {}); }
+    }
+  },
+  end(P, s, quick) {
+    const a = A(P, s.who); if (!a) return;
+    const st = !quick && warpStyle(s), was = s.moved;
+    a.x = s.to.x; a.z = s.to.z; a.dy = s.to.dy || 0; if (s.yawEnd != null) a.yaw = s.yawEnd; s.moved = false; P.place(a);
+    a.model.scale.setScalar(a.base * a.scale);
+    if (!st) fxSpawn(P, a, s.fx || 'flash', s.color, quick);
+    else if (!was) warpInFx(P.vfx, P.g.r.scene, P.feet(a), s.h || P.height(a), st);
+  },
 });
 R('face', {
   tick(P, s, k) { const a = A(P, s.who); if (a && s.yawEnd != null) a.yaw = lerpAngle(s.yawFrom ?? a.yaw, s.yawEnd, ease(k)); },

@@ -67,7 +67,7 @@ export class SixthFloor extends Household {
   closingTime() {
     const g = this.g, aura = !!this.lay.aura;
     this.v.say(aura ? 'Aura Bella Fiora' : 'Mare Bello Fiore', `${aura ? 'Aura drops onto the path in front of you. "Bedtime! For the floor, I mean. Even the beasts. Out you go, guest."' : 'Mare finds you, holding his staff in both hands. "U-um. It\'s night now. Guests have to go. S-sorry."'}\n\nThe Gate on the arena sand is waiting.`,
-      [{ label: 'Step through the Gate', fn: () => g.leaveTomb('back') }]);
+      [{ label: 'Step through the Gate', fn: () => g.warp('gate', () => g.leaveTomb('back')) }]);
   }
 
   // ------------------------------------------------------------------ talking

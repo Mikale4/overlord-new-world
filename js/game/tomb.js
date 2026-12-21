@@ -292,7 +292,7 @@ export class TombVisit {
   }
   // The floors the Pleiad on watch (or the Gate) can send you to, and which of them are open to you.
   floorDirectory(title, pre = '') {
-    const S = this.S, opts = FLOOR_ORDER.filter((id) => id !== this.stage).map((id) => ({ label: `${FLOOR_DEFS[id].title}${mayVisit(S, id) ? '' : ' (not open to you)'}`, off: !mayVisit(S, id), fn: () => this.toFloor(id) }));
+    const S = this.S, opts = FLOOR_ORDER.filter((id) => id !== this.stage).map((id) => ({ label: `${FLOOR_DEFS[id].title}${mayVisit(S, id) ? '' : ' (not open to you)'}`, off: !mayVisit(S, id), fn: () => this.g.warp('gate', () => this.toFloor(id)) }));
     const shut = FLOOR_ORDER.filter((id) => !mayVisit(S, id));
     this.say(title, `${pre}${shut.length ? `\n\n(Not open to you: ${shut.map((id) => `${FLOOR_DEFS[id].name}, for ${needs(id)}`).join('; ')}.)` : ''}`, [...opts, { label: 'Not now', fn: () => null }]);
   }
@@ -520,11 +520,11 @@ export class TombVisit {
   gateUsed() {
     const g = this.g;
     if (this.stage === 'escort') return this.up();
-    if (this.stage === 'ninth') return g.leaveTomb('back');
+    if (this.stage === 'ninth') return g.warp('gate', () => g.leaveTomb('back'));
     if (this.stage === 'sixth' || (this.floor && this.stage === this.floor.D.id)) return this.say('The Gate', `The Gate stands ${this.stage === 'sixth' ? 'on the sand' : 'beside you'}, waiting. Where to?`, [
-      { label: 'Back up to the Ninth Floor', fn: () => this.toNinth() },
+      { label: 'Back up to the Ninth Floor', fn: () => g.warp('gate', () => this.toNinth()) },
       { label: 'To another floor', fn: () => this.floorDirectory('The Gate', 'Where should the Gate take you?') },
-      { label: 'Out of the Tomb', fn: () => g.leaveTomb('back') },
+      { label: 'Out of the Tomb', fn: () => g.warp('gate', () => g.leaveTomb('back')) },
       { label: 'Stay a while', fn: () => null },
     ]);
     if (this.stage === 'after') return g.leaveTomb(this.why === 'captive' ? 'push' : 'back');
@@ -563,7 +563,7 @@ export class TombVisit {
     const come = n === 1 ? (called ? 'Somewhere far off a bell begins to toll. Before it has rung three times the Tomb\'s defenders are coming down the passage for you.'
       : 'Every lamp around you gutters at once, and somewhere far off a bell begins to toll. The Tomb knows whose hand the ring is on: its enemy\'s. Before the bell has rung three times its defenders are coming down the passage for you.')
       : 'The bell takes up its tolling again, and more of the Tomb\'s defenders come for you, more of them than last time.';
-    const ring = NZ.ringBearer(this.S) ? [{ label: 'Use the ring and get out before they reach you', fn: () => { this.outBy = 'ring'; g.journal('You broke into the Great Tomb of Nazarick on its own ring, and got out again before its defenders reached you.'); g.leaveTomb('back'); } }] : [];
+    const ring = NZ.ringBearer(this.S) ? [{ label: 'Use the ring and get out before they reach you', fn: () => { this.outBy = 'ring'; g.journal('You broke into the Great Tomb of Nazarick on its own ring, and got out again before its defenders reached you.'); g.warp('ring', () => g.leaveTomb('back')); } }] : [];
     this.say('The Tomb knows you', `${text ? text + '\n\n' : ''}${come}\n\n(${foes.length} of them: ${[...new Set(foes.map((u) => u.name))].join(', ')}, level ${Math.max(...foes.map((u) => u.lvl || 0))}.)`, [
       { label: 'Fight', fight: true, threat: g.threat?.(foes), fn: () => this.defend(foes) },
       ...ring,

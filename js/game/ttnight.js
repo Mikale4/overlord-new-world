@@ -28,6 +28,7 @@ import { Cutscene } from './cutscene.js';
 import { framing } from './tttricks.js';
 import { ttPlay, ttSit, ttFace } from '../render/ttacts.js';
 import { ttFx } from '../render/ttprops.js';
+import { warpShape, WARP_OUT, WARP_IN } from '../render/warp.js';
 
 const TAU = Math.PI * 2;
 const wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
@@ -73,7 +74,7 @@ export class TTNight {
     const here = haunt && (haunt.startsWith('tt_') || REGIONS[haunt] ? haunt === region : !g.city);
     if (!here) {
       // gone at dawn (or wherever she went): in a puff of cards, if you were near enough to see it
-      if (e && !e.sceneHidden && e.model.visible && this.near(e, 40)) this.puff(e.body.pos, 12);
+      if (e && !e.sceneHidden && e.model.visible && this.near(e, 40)) { this.puff(e.body.pos, 12); this.g.warpLight?.(true, new THREE.Vector3(e.body.pos.x, e.body.pos.y, e.body.pos.z), e.model.userData.height || 1.9, 'cards'); }
       this.gnd = null;
       return null;
     }
@@ -194,21 +195,46 @@ export class TTNight {
   /* ----------------------------------------------------------------------------- her on her perch -- */
   // every frame, before entities.js would move her: true when this has her (on a perch, or in the scene)
   own(e, dt) {
-    if (e.ttScene) return true;
     const tg = e.tgt, P = tg?.perch;
+    // (a hop cut short by a scene, or by her coming down: she is herself again at once)
+    if (e.hop && (e.ttScene || !P)) { e.model.scale.copy(e.hop.s0); e.yaw = e.hop.yaw0; e.hop = null; }
+    if (e.ttScene) return true;
     if (!P) { e.talkable = true; if (e.ppSit) { ttSit(e.model, null); e.ppSit = false; } return false; }
     e.talkable = false; e.arrived = true; e.path = null; e.needPath = false;
     const m = e.model;
     if (e.ppFor !== P) {
-      // to a new perch: gone from where she was (in a puff, if you could see it) and there
-      if (e.ppFor && !e.sceneHidden && m.visible && this.near(e, 40)) this.puff(e.body.pos, 10);
+      // to a new perch: if you can see her, she is drawn up into her cards where she was, and out of them there
+      // (render/warp.js); unseen, she is simply there
+      const feet = () => new THREE.Vector3(e.body.pos.x, e.body.pos.y, e.body.pos.z), h = m.userData.height || 1.9;
+      if (!e.hop && e.ppFor && !e.sceneHidden && m.visible && this.near(e, 40)) {
+        e.hop = { t: 0, s0: m.scale.clone(), yaw0: e.yaw };
+        this.g.warpLight?.(true, feet(), h, 'cards'); this.g.sfx?.('riffle');
+        try { ttPlay(m, 'vanish'); } catch { /* (the classic body has no such act) */ }
+      }
+      if (e.hop && !e.hop.moved) {
+        const H = e.hop, w = warpShape(Math.min(1, (H.t += dt) / WARP_OUT), true);
+        m.scale.set(H.s0.x * w.sx, H.s0.y * w.sy, H.s0.z * w.sx); e.yaw = H.yaw0 + w.spin; e.state = 'idle';
+        if (H.t < WARP_OUT) return true;
+        m.scale.set(H.s0.x * 0.001, H.s0.y * 0.001, H.s0.z * 0.001); H.moved = true; H.t = -0.12;
+      }
       const s0 = P.len * (0.25 + (hashStr(P.key || '') % 50) / 100);
       e.pp = { s: s0, goal: s0, rest: 1 + Math.random() * 3, sit: false, sk: 0, look: P.face ?? e.yaw };
       e.ppFor = P;
       const at = pointAt(P, s0); e.body.pos.x = at[0]; e.body.pos.y = at[1]; e.body.pos.z = at[2];
-      if (e.spawnedOnce && !e.sceneHidden && this.near(e, 40)) { this.puff(e.body.pos, 10); this.g.sfx?.('riffle'); }
-      e.spawnedOnce = true;
       if (P.kind === 'desk') { e.pp.sit = true; e.yaw = P.face; }
+      if (e.hop) { e.hop.yaw0 = e.yaw; e.hop.landed = false; }
+      else if (e.spawnedOnce && !e.sceneHidden && this.near(e, 40)) { this.puff(e.body.pos, 10); this.g.sfx?.('riffle'); }
+      e.spawnedOnce = true;
+    }
+    // coming out of the light on the new perch
+    if (e.hop?.moved) {
+      const H = e.hop;
+      H.t += dt;
+      if (H.t < 0) return true;
+      if (!H.landed) { H.landed = true; this.g.warpLight?.(false, new THREE.Vector3(e.body.pos.x, e.body.pos.y, e.body.pos.z), m.userData.height || 1.9, 'cards'); this.g.sfx?.('riffle'); }
+      const w = warpShape(Math.min(1, H.t / WARP_IN), false);
+      m.scale.set(H.s0.x * w.sx, H.s0.y * w.sy, H.s0.z * w.sx); e.yaw = H.yaw0 + w.spin;
+      if (H.t >= WARP_IN) { m.scale.copy(H.s0); e.yaw = H.yaw0; e.hop = null; }
     }
     const pp = e.pp;
     if (P.kind === 'desk') { sitOn(e, 0); e.state = 'idle'; this.deskFidget(e, dt); return true; }
@@ -276,7 +302,7 @@ export class TTNight {
       const P = g.player.body.pos, far = !e || Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z) > LEAVE_RANGE;
       if (e?.talking) this.gnd.t = S.t;
       else if (n.inParty || far || S.t - this.gnd.t > GROUND_HOURS * HOUR || (g.city?.region || null) !== this.gnd.region) {
-        if (e && !n.inParty && e.model.visible && this.near(e, 40)) this.puff(e.body.pos, 12);
+        if (e && !n.inParty && e.model.visible && this.near(e, 40)) { this.puff(e.body.pos, 12); this.g.warpLight?.(true, new THREE.Vector3(e.body.pos.x, e.body.pos.y, e.body.pos.z), e.model.userData.height || 1.9, 'cards'); }
         this.gnd = null; this.hop++; this.cool = 6;
         g.entities.syncT = 0;
       }

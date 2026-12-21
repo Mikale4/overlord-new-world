@@ -1292,6 +1292,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   wards turn it aside. An Archmage casts 5th-tier arcane spells whatever their caster level. Your horse comes through
   with you: ridden, you arrive in the saddle; tied up within 40 blocks of you, it arrives beside you. A horse left
   further off stays where it is (the Guild's ring of recall works the same way).
+- **Teleports are seen, not cut.** Every teleport plays a vanish where you stood and an arrival where you land, in the
+  world, in the Tomb, in battle and in scenes. The body thins to a thread and turns as it goes, a column of light and a
+  ring mark the spot, and the same happens in reverse at the other end. Each kind has its own colour: violet-blue for
+  Teleportation and Dimensional Move, deep purple through a Gate, gold for the Guild's ring, dark violet when a foe
+  steps into someone's shadow (or a trap throws you to another floor), Trap Trick's swap tricks in a whirl of cards,
+  her Wonder Garden in cards and petals, and her Vanishing Grin with a grin left hanging in the air. Companions close
+  to you and your horse vanish and arrive with you. Trap Trick hopping between rooftops at night does the same.
 - **Spells and skills in compartments** (Character tab, and a companion's or a beast's sheet). One list of everything
   they can do, with a row of kinds and how many of each: attacks, healing, support, hexes and control, summoning,
   utility, passives. All shows each kind folded shut with its count and the first few names. Inside a kind, the

@@ -330,7 +330,7 @@ export const Trickery = {
     u.moved = true;
     u.fx = Math.sign(x - u.x) || u.fx; u.fz = Math.sign(z - u.z) || u.fz;
     u.x = x; u.z = z;
-    this.emit({ type: 'teleport', uid: u.uid, x, z, text: `${u.name} steps through the Wonder Garden and out somewhere else.` });
+    this.emit({ type: 'teleport', uid: u.uid, x, z, fx: 'garden', text: `${u.name} steps through the Wonder Garden and out somewhere else.` });
     this.tkLand(u);
     this.checkEnd();
     return true;
@@ -387,7 +387,7 @@ export const Trickery = {
       case 'flip': {
         if (u.mount) this.dismount(u);
         u.x = tx; u.z = tz;
-        this.emit({ type: 'teleport', uid: u.uid, x: tx, z: tz, text: `${u.name} flips through the air and lands light as a card.` });
+        this.emit({ type: 'teleport', uid: u.uid, x: tx, z: tz, fx: 'cards', text: `${u.name} flips through the air and lands light as a card.` });
         this.applyStatus(u, u, 'eva_up', 1, 1, 15);
         this.tkLand(u);
         return;
@@ -527,7 +527,7 @@ export const Trickery = {
       case 'grin': {
         if (u.mount) this.dismount(u);
         u.x = tx; u.z = tz;
-        this.emit({ type: 'teleport', uid: u.uid, x: tx, z: tz, text: `${u.name} fades away, all but the grin, and is somewhere else.` });
+        this.emit({ type: 'teleport', uid: u.uid, x: tx, z: tz, fx: 'grin', text: `${u.name} fades away, all but the grin, and is somewhere else.` });
         this.tkLand(u);
         if (u.alive) this.applyStatus(u, u, 'hidden', 1, 2);
         return;
@@ -543,8 +543,8 @@ export const Trickery = {
         if (u.mount) this.dismount(u);
         const ax = u.x, az = u.z;
         u.x = t.x; u.z = t.z; t.x = ax; t.z = az;
-        this.emit({ type: 'teleport', uid: u.uid, x: u.x, z: u.z, text: `${u.name} and ${t.name} trade places in a blink. (The Prestige)` });
-        this.emit({ type: 'teleport', uid: t.uid, x: t.x, z: t.z });
+        this.emit({ type: 'teleport', uid: u.uid, x: u.x, z: u.z, fx: 'cards', text: `${u.name} and ${t.name} trade places in a blink. (The Prestige)` });
+        this.emit({ type: 'teleport', uid: t.uid, x: t.x, z: t.z, fx: 'cards' });
         if (this.hostile(u, t)) this.applyStatus(u, t, 'offguard', 1, 1);
         this.tkLand(u); this.tkLand(t);
         return;

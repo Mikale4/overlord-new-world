@@ -126,6 +126,25 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Curated house teams filled to four (owner's picks), HOUSE_VER 8.** js/game/pghouse.js. New member kinds:
+  `{gen, kind, lvl}` (a house fighter by `genFighter(seed, lvl, role, kind)`, `KINDS.kingdom_knight` /
+  `empire_soldier` force race, class, sex, names, kit and a class preference; seeds `${T.id}:${index}`), `{own, lvl}`
+  (a story person built here from `OWN`: forced class levels with `c.paid = 0` then `payAttrPoints`, so attribute points
+  are paid), and `stand: [...]` on a member (a stand-in pool used when that member is with you; `standIn` picks one
+  not in the team from `pgstand:<id>:<g>`). Heavy armour comes from `bestOf(HEAVY, lvl)` (adamantite/steel/iron
+  fullplate, tempered by level), never workUp, which turns fullplate into mithril/orichalcum (wc medium: no Knight
+  class). Teams: `capital_raid` Sebas, Solution, Brain (stand-in: one of the five Pleiades not in this team; the owner
+  said "a random battle maid that isn't already on a team", but all six are on teams, so it is the five not on this
+  one, as told), Climb; `kings_blades` Gazef + 3 kingdom knights (~32); `fluder` Fluder 45 (mage/necromancer/
+  summoner/archmage, this game's own) + Fog Knight (74 up) + 2 Empire soldiers; NEW `four_knights` Baziwood 28,
+  Nimble, Leinas, Natel 27 (`leinas`, `natel` presets new in render/models.js, looks this game's own); `wanderers`
+  removed; NEW `frieren_party` 73, `rimuru_party` 65, `rudeus_party` 48, `trap_trick_party` 20 (`guestTeam`: guest +
+  front/heal/any adventurers ±2). Guests grow by their own paths in `levelUp` (c.id swapped to the real id while
+  choosing, as class `only` checks c.id; the house Rudeus keeps id `rudeus` because MK frames check it): Frieren
+  FRIEREN_PATH, Rudeus `studyNext` (now exported from sim/greyrat.js with `buildGreyrat`), Trap Trick `trickNext` +
+  `spendTrick`. The generic fallback now prefers classes of the same FAMILY as the main class (Fluder stays a caster
+  until the arcane classes run out). pgui.js card: "Y takes the place". Darkness and The Eight Fingers' leaders are
+  still three each (asked the owner). Tests: pghouse 5/5, pground 10/10, pgworker 18/18, wteams 12/12, coopguild 9/9.
 - **Every world has its own Ranked Ladder (owner's rule: "every world created day one, it's the world's ranked ladder").**
   Client: `ladderWorld(S)` in pground.js (`c.<S.coop.id>` for a co-op world, `s.<S.wid>` for a single-player one, `S.wid`
   = `S.created` in base 36, set lazily, the same on every device); `ProvingWorlds.inWorld(path)` adds `?w=` to every

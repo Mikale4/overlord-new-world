@@ -683,15 +683,25 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
   family, reaches the advanced classes, spends attribute points as they go and wears gear for their level.
 - **Curated teams** (chosen by the player who asked for them), people from the story:
   - **Darkness:** Momon, Nabe and Hamsuke.
-  - **Sebas and Solution:** the two of them.
-  - **The King's blades:** Gazef, Brain and Climb.
+  - **Sebas Tian's company:** Sebas, Solution, Brain and Climb. Brain is the one member with a stand-in (`stand` in
+    the member's record): when he is with you, a battle maid fights in his place, one of the Pleiades not in this
+    team, picked from `pgstand:<id>:<g>` so every game picks the same one, and again each time the team is beaten.
+  - **The King's blades:** Gazef with three knights of the Kingdom (`{gen, kind: 'kingdom_knight'}`: human men,
+    built and named by `genFighter` with the kind's names and kit, heavy plate so they take the Knight class).
+  - **Fluder Paradyne:** Fluder (`{own: 'fluder'}`, built in `OWN`), a Fog Knight (from 74, rising as the team
+    is beaten) and two Empire soldiers (`kind: 'empire_soldier'`).
+  - **The Four Imperial Knights:** Baziwood, Nimble, Leinas and Natel (`{own}`), with looks `leinas` and `natel`
+    new in `render/models.js`.
   - **The Swords of Darkness:** Peter, Lukrut, Ninya and Dyne.
   - **Foresight:** Hekkeran, Imina, Roberdyck and Arche.
   - **The lizardmen of the lake:** Zaryusu (with Frost Pain), Crusch (a druid, in this team only), Zenberu and
     Shasryu (a warrior, in this team only).
   - **The Pleiades:** Yuri Alpha, Lupusregina Beta, Shizu (CZ2128 Delta) and Entoma.
-  - **Frieren and Rimuru:** a duo at level 65 (this game's own level), built as they level up in the world (Frieren
-    along her path of study, Rimuru through his Tempest stages and looks, with Predator samples for his level).
+  - **The guests' parties** (`guestTeam` in `pghouse.js`): Frieren (73), Rimuru (65), Rudeus (48) and Trap Trick
+    (20), each with three generated adventurers (front-liner, healer, any) within two of the guest's level. Each
+    guest is built and grows as they level up in the world (Frieren along her path of study, Rimuru through his
+    Tempest stages and looks with Predator samples, Rudeus by `studyNext`, Trap Trick by `trickNext`). The old
+    Frieren and Rimuru duo (`wanderers`) was taken off with list version 8.
   - **The Tomb:** Ainz, Albedo, Aura and Mare.
   - **Jaldabaoth:** Demiurge as Jaldabaoth, with the Evil Lords Wrath, Envy and Greed (level 80; their levels, looks
     and stats are this game's own).
@@ -703,12 +713,13 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
     levels and looks (`hilma`, `cocco_doll`) are this game's own.
   - **Blue Rose:** Lakyus, Gagaran, Tia and Tina, without Evileye (their builds as in `sim/teamup.js`; their records
     are in the team, since they live at the capital's inn in `sim/cityfolk.js`).
-  - A member who is with you in your world (recruited, or Frieren or Rimuru travelling with you) is left out of their
-    team when you meet it. A team everyone in which is with you is empty for you: the game sends those teams' ids
-    (`skip` on `POST /pg/bout`) and the save program doesn't pick them; if one comes up all the same (an older save
-    program), the bout is called off. Your game also sends, when you put up a defence, which of the story's people
-    are with you (`with` on `POST /pg/enter`), so a house team that challenges your defence is built as your world has
-    it; one that would be empty is called off (`void` on `POST /pg/chore/result`), with no change to anyone.
+  - A member who is with you in your world (recruited, or a guest travelling with you) is left out of their team
+    when you meet it, or stood in for if the member has a stand-in. A team everyone in which is with you is empty
+    for you: the game sends those teams' ids (`skip` on `POST /pg/bout`) and the save program doesn't pick them; if
+    one comes up all the same (an older save program), the bout is called off. Your game also sends, when you put up
+    a defence, which of the story's people are with you (`with` on `POST /pg/enter`), so a house team that challenges
+    your defence is built as your world has it; one that would be empty is called off (`void` on
+    `POST /pg/chore/result`), with no change to anyone.
 - **They grow** (this game's own rule, like the arenas' champions): every time a house team loses, to a player or in a
   house challenge, the save program counts it (`g` on its row) and every game builds the team that much stronger
   (`houseTeam(id, S, g)`): defeat by defeat, a level, a round of better gear (tempered and affixed for every slot), a

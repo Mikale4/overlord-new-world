@@ -65,7 +65,7 @@ export function rankedHTML(ui, id) {
     const T = B.theirs, H = T.house ? houseTeam(T.house, S, T.g || 0) : null, grew = T.house ? growText(T.g) : '';
     const theirs = H ? houseFaces(H) : fourOf(T.kit?.chars);
     const r = st.top.find((x) => x.key === B.bout.opp)?.r;
-    out += `<div class="qcard pg-opp"><b>${esc(T.house ? T.name : `${T.name}'s defence`)}</b><small>${r != null ? `rated ${r} · ` : ''}${T.house ? `one of the house's teams${H?.about ? `: ${esc(H.about)}` : ''}` : 'another player of this world'}${H?.left?.length ? ` · without ${esc(H.left.join(' and '))}, who is with you in your world` : ''}</small>${grew ? `<small>${esc(grew)}</small>` : ''}
+    out += `<div class="qcard pg-opp"><b>${esc(T.house ? T.name : `${T.name}'s defence`)}</b><small>${r != null ? `rated ${r} · ` : ''}${T.house ? `one of the house's teams${H?.about ? `: ${esc(H.about)}` : ''}` : 'another player of this world'}${H?.left?.length ? ` · without ${esc(H.left.join(' and '))}, who ${H.left.length > 1 ? 'are' : 'is'} with you in your world${H.stood?.length ? `; ${esc(H.stood.join(' and '))} ${H.stood.length > 1 ? 'take' : 'takes'} the place` : ''}` : ''}</small>${grew ? `<small>${esc(grew)}</small>` : ''}
       ${four(theirs, true)}</div>`;
     const last = S.pgAtk?.length ? pickChars(g, S.pgAtk).map((c) => keyOf(g, c)) : null;
     const atk = ui.pgAtk || last || def.slice();

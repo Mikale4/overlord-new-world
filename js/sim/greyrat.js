@@ -4,14 +4,21 @@ import * as CH from '../rpg/character.js';
 import {stopsOf} from './roamers.js';
 import {dayOf} from './time.js';
 
-export function spawnGreyrat(S){
-  if(S.npcs.rudeus)return S.npcs.rudeus;
+// Rudeus as he starts (level 48), for the world and for the Ranked Ladder's house team (game/pghouse.js)
+export function buildGreyrat(){
   const c=CH.newCharacter({id:'rudeus',name:'Rudeus Greyrat',race:'human',sex:'m',fixedKit:true,karma:180,rollSeed:329});
   c.preset='rudeus';
   for(const [k,v] of Object.entries({mage:15,silent_magic:15,earth_magic:10,storm_magic:5,engineering:3}))
     for(let i=0;i<v;i++)CH.addClassLevel(c,k,true);
   c.equip.main='aqua_heartia';
   CH.restore(c);
+  return c;
+}
+// what his studies take up next: engineering to 9, then the Magic Armor, then earth and storm magic
+export const studyNext=c=>(c.classes.engineering||0)<9?'engineering':(c.classes.mk_pilot||0)<31?'mk_pilot':(c.classes.earth_magic||0)<15?'earth_magic':'storm_magic';
+export function spawnGreyrat(S){
+  if(S.npcs.rudeus)return S.npcs.rudeus;
+  const c=buildGreyrat();
   const stops=stopsOf(c.id),stop=firstStop(S);
   const {x,z,place}=stops[stop];
   return S.npcs.rudeus={id:c.id,name:c.name,race:c.race,sex:c.sex,role:'mage',title:'Quagmire',
@@ -21,8 +28,7 @@ export function spawnGreyrat(S){
 export function research(n){
   const c=n.traveler;
   if(!c||n.inParty||!n.alive||n.guildNPC||CH.totalLevel(c)>=100)return;
-  const k=c.classes.engineering<9?'engineering':(c.classes.mk_pilot||0)<31?'mk_pilot':c.classes.earth_magic<15?'earth_magic':'storm_magic';
-  CH.addClassLevel(c,k,true);
+  CH.addClassLevel(c,studyNext(c),true);
   n.lvl=CH.totalLevel(c); n.preset=c.preset;
   CH.restore(c);
 }

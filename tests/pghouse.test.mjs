@@ -9,6 +9,7 @@ import { CLASSES } from '../js/data/classes.js';
 import { RACES } from '../js/data/races.js';
 import { ITEMS } from '../js/data/items.js';
 import { MONSTERS } from '../js/data/monsters.js';
+import { FAMILY } from '../js/data/raceclass.js';
 import * as CH from '../js/rpg/character.js';
 
 test('the list the ladder keeps: every team once, the same every time, ids the save program takes', () => {
@@ -66,15 +67,48 @@ test('the story\'s teams: who is in them, and those in your service left out', (
   assert.equal(D.mons.find((m) => m.mid === 'narberal').preset, 'nabe', 'Narberal as Nabe');
   assert.equal(D.chars[0].monster, 'hamsuke', 'Hamsuke in her own body');
   const names = (T) => [...T.mons.map((m) => m.name), ...T.chars.map((c) => c.name)].sort();
-  // Sebas and Solution, the two of them (Climb and Brain are the King's blades)
-  assert.deepEqual(names(houseTeam('capital_raid')), [MONSTERS.sebas.name, MONSTERS.solution.name].sort());
-  // Brain in your service: the King's blades are Gazef and Climb
+  // (owner's choice) Sebas's team: Sebas and Solution, with Brain and Climb, who fought beside him in the capital
+  assert.deepEqual(names(houseTeam('capital_raid')), [MONSTERS.sebas.name, MONSTERS.solution.name, 'Brain Unglaus', MONSTERS.climb.name].sort());
+  // Brain in your service: not on it; one of the battle maids not already in the team takes his place, picked anew as
+  // the team is beaten (the same pick for everyone, from its defeats)
   const S = { companions: { brain: {} } };
-  const kb = houseTeam('kings_blades', S);
-  assert.equal(names(kb).length, 2);
-  assert.ok(!names(kb).some((n) => /Brain/.test(n)));
-  assert.deepEqual(kb.left, ['Brain Unglaus']);
-  assert.equal(houseTeam('kings_blades').chars.length + houseTeam('kings_blades').mons.length, 3);
+  const maids = ['yuri', 'lupusregina', 'narberal', 'cz', 'entoma'], seen = new Set();
+  for (let g = 0; g < 24; g++) {
+    const kb = houseTeam('capital_raid', S, g);
+    assert.equal(kb.chars.length + kb.mons.length, 4);
+    assert.ok(!names(kb).some((n) => /Brain/.test(n)));
+    assert.deepEqual(kb.left, ['Brain Unglaus']);
+    const sub = kb.mons.filter((m) => !['sebas', 'solution', 'climb'].includes(m.mid));
+    assert.equal(sub.length, 1);
+    assert.ok(maids.includes(sub[0].mid), sub[0].mid);
+    assert.deepEqual(kb.stood, [sub[0].name]);
+    assert.equal(houseTeam('capital_raid', S, g).mons.find((m) => m.mid === sub[0].mid)?.mid, sub[0].mid, 'the same pick every time');
+    seen.add(sub[0].mid);
+  }
+  assert.ok(seen.size >= 3, 'and not always the same maid');
+  assert.ok(!houseTeam('capital_raid', S).empty && !emptyFor(S).includes('capital_raid'));
+  // (owner's choice) Gazef and three knights of the Kingdom: human men in heavy plate, with the Knight class
+  const kb = houseTeam('kings_blades');
+  assert.deepEqual(kb.mons.map((m) => m.mid), ['gazef']);
+  assert.equal(kb.chars.length, 3);
+  for (const c of kb.chars) {
+    assert.ok(c.race === 'human' && c.sex === 'm' && c.classes.knight > 0, c.name);
+    assert.equal(ITEMS[c.equip.body].wc, 'heavy');
+    assert.ok(Math.abs(CH.totalLevel(c) - 32) <= 2);
+  }
+  assert.ok(houseRows().find((r) => r.id === 'kings_blades').sum.slice(1).every((x) => x.c === 'Knight of the Kingdom'));
+  // (owner's choice) Fluder with a Fog Knight and two soldiers of the Empire; the Four Imperial Knights
+  const Fl = houseTeam('fluder');
+  assert.deepEqual(Fl.mons.map((m) => m.mid), ['fog_knight']);
+  assert.ok(Fl.mons[0].lvl >= 74);
+  const fl = Fl.chars.find((c) => c.name === 'Fluder Paradyne');
+  assert.ok(fl.classes.archmage === 5 && fl.classes.necromancer && fl.preset === 'fluder');
+  assert.equal(Fl.chars.filter((c) => c !== fl && c.race === 'human' && ITEMS[c.equip.body].wc === 'heavy').length, 2);
+  assert.ok(houseTeam('fluder', null, 40).mons[0].lvl > 74, 'the Fog Knight only gets higher');
+  assert.ok(!Object.keys(houseTeam('fluder', null, 30).chars.find((c) => c.name === 'Fluder Paradyne').classes).some((k) => FAMILY[k] === 'martial'), 'Fluder grows as a caster (while a caster\'s class is left to him)');
+  assert.deepEqual(names(houseTeam('four_knights')), ['Baziwood Peshmel', 'Leinas Rockbruise', 'Natel Inyem Dale Gradantes', 'Nimble Arc Dale Anoch']);
+  for (const c of houseTeam('four_knights').chars) assert.ok(c.preset && ITEMS[c.equip.body].wc === 'heavy' && CH.totalLevel(c) >= 27 && c.attrPoints === 0, c.name);
+  assert.equal(houseTeam('four_knights').chars.find((c) => c.name === 'Leinas Rockbruise').sex, 'f');
   // the Swords of Darkness, as they fight beside you; Foresight, as they join you
   assert.deepEqual(houseTeam('swords_of_darkness').chars.map((c) => c.name.split(' ')[0]).sort(), ['Dyne', 'Lukrut', 'Ninya', 'Peter']);
   const F = houseTeam('foresight');
@@ -99,7 +133,7 @@ test('the story\'s teams: who is in them, and those in your service left out', (
   assert.equal(houseTeam('nobody'), null);
 });
 
-test('the teams added later: the lizardmen, the Pleiades, Frieren and Rimuru, Ainz\'s, Jaldabaoth\'s, Shalltear\'s and Blue Rose', () => {
+test('the teams added later: the lizardmen, the Pleiades, the guests\' parties, Ainz\'s, Jaldabaoth\'s, Shalltear\'s and Blue Rose', () => {
   const names = (T) => [...T.mons.map((m) => m.name), ...T.chars.map((c) => c.name)].sort();
   const Lz = houseTeam('lizardmen');
   assert.deepEqual(names(Lz), ['Crusch Lulu', 'Shasryu Shasha', 'Zaryusu Shasha', 'Zenberu Gugu']);
@@ -113,16 +147,33 @@ test('the teams added later: the lizardmen, the Pleiades, Frieren and Rimuru, Ai
   assert.deepEqual(houseTeam('nazarick').mons.map((m) => m.mid), ['ainz', 'albedo', 'aura', 'mare']);
   assert.deepEqual(houseTeam('jaldabaoth').mons.map((m) => m.mid), ['jaldabaoth', 'evil_lord_wrath', 'evil_lord_envy', 'evil_lord_greed']);
   for (const id of ['aura', 'mare', 'yuri', 'cz', 'evil_lord_wrath', 'evil_lord_envy', 'evil_lord_greed']) assert.ok(MONSTERS[id] && MONSTERS[id].unique, id);
-  // Frieren and Rimuru: a duo, each as the game makes them (Frieren at 73, as she starts; Rimuru at 65); less whichever
-  // of them has joined you
-  const W = houseTeam('wanderers');
-  assert.deepEqual(names(W), ['Frieren', 'Rimuru Tempest']);
-  for (const c of W.chars) assert.equal(CH.totalLevel(c), c.name === 'Frieren' ? 73 : 65);
-  const R = W.chars.find((c) => c.name === 'Rimuru Tempest');
+  // (owner's rule) every guest leads a party of their own: the guest, as the game makes them, and three adventurers of
+  // the house's own at about the guest's level (one to hold the line, one to heal, one more); less the guest if they
+  // are with you (the three still fight)
+  const LV = { frieren: 73, rimuru: 65, rudeus: 48, trap_trick: 20 }, GN = { frieren: 'Frieren', rimuru: 'Rimuru Tempest', rudeus: 'Rudeus Greyrat', trap_trick: 'Trap Trick' };
+  for (const [gid, L] of Object.entries(LV)) {
+    const P = houseTeam(`${gid}_party`), g = P.chars.find((c) => c.name === GN[gid]);
+    assert.equal(P.chars.length, 4, gid);
+    assert.equal(CH.totalLevel(g), L, gid);
+    for (const c of P.chars.filter((x) => x !== g)) assert.ok(Math.abs(CH.totalLevel(c) - L) <= 2 && c.id.startsWith('hg_'), `${gid}: ${c.name}`);
+    const away = houseTeam(`${gid}_party`, { companions: { [gid]: {} } });
+    assert.deepEqual(away.left, [GN[gid]]);
+    assert.ok(away.chars.length === 3 && !away.empty, gid);
+  }
+  assert.ok(!CURATED.some((T) => T.id === 'wanderers'), 'Frieren and Rimuru no longer a duo');
+  const R = houseTeam('rimuru_party').chars.find((c) => c.name === 'Rimuru Tempest');
   assert.ok(Object.keys(R.classes).every((k) => k.startsWith('tempest_')) && R.preset === 'rimuru_human');
   assert.ok(R.learned.length > 0, 'Great Sage has fused spells for him');
-  assert.deepEqual(names(houseTeam('wanderers', { companions: { rimuru: {} } })), ['Frieren']);
-  assert.ok(houseTeam('wanderers', { companions: { rimuru: {}, frieren: {} } }).empty);
+  // the guests grow along their own roads when beaten: Rudeus to his Magic Armor (it answers only to him), Trap Trick
+  // along hers, with her deck, umbrella and dress; Frieren in her studies
+  const Ru = houseTeam('rudeus_party', null, 30).chars.find((c) => c.name === 'Rudeus Greyrat');
+  assert.equal(Ru.id, 'rudeus');
+  assert.ok(Ru.classes.engineering === 9 && Ru.classes.mk_pilot > 0);
+  const TT = houseTeam('trap_trick_party', null, 20).chars.find((c) => c.name === 'Trap Trick');
+  assert.ok(CH.totalLevel(TT) > 20 && Object.keys(TT.classes).every((k) => CLASSES[k].only === 'trap_trick'));
+  assert.ok(['tt_deck', 'tt_umbrella', 'tt_dress'].every((it) => Object.values(TT.equip).some((x) => String(x).startsWith(it))));
+  const Fr = houseTeam('frieren_party', null, 30).chars.find((c) => c.name === 'Frieren');
+  assert.ok(Object.keys(Fr.classes).filter((k) => !Object.keys(houseTeam('frieren_party').chars.find((c) => c.name === 'Frieren').classes).includes(k)).every((k) => CLASSES[k].only === 'frieren'), 'her new classes are her studies');
   // Shalltear and three of her Vampire Brides: four fighters on the field, each one their own
   const Sh = houseTeam('shalltear');
   assert.deepEqual(Sh.mons.map((m) => m.mid), ['shalltear', 'vampire_bride', 'vampire_bride', 'vampire_bride']);

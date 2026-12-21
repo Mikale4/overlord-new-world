@@ -2554,15 +2554,31 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     race and class but each with a front-liner and a healer, levels 5 to 100, built as a player's would be (advanced
     classes, attribute points, gear for their level). And teams of the story's people, chosen by this game's player:
     - **Darkness**: Momon, Nabe and Hamsuke.
-    - **Sebas and Solution**: the two of them alone (Sebas 100, Solution 57, as the story's levels have them).
-    - **The King's blades**: Gazef, Brain and Climb.
+    - **Sebas Tian's company**: Sebas, Solution, Brain and Climb, who worked together in the capital (Sebas 100,
+      Solution 57, Brain 30, Climb 14). If Brain is with you in your world, a battle maid takes his place: one of the
+      five Pleiades not already in this team, picked again each time the team is beaten (every Pleiad is in some
+      team, so the pick is among those not in this one).
+    - **The King's blades**: Gazef (32) and three knights of the Re-Estize Kingdom, men of the Kingdom with names of
+      this game's own, at Gazef's level give or take two, in heavy plate, with the Knight class.
+    - **Fluder Paradyne** (45), with a Fog Knight and two soldiers of the Baharuth Empire (43 to 47, in heavy plate).
+      In the story Fluder studied a Death Knight the Empire had captured; here a Fog Knight (drawn on the Death
+      Knight's body) stands for it, this game's own choice. The Fog Knight starts at 74 and only rises, as the team is
+      beaten. Fluder's build (Mage, Necromancer, Summoner and Archmage) and his level are this game's own; he grows
+      as a caster.
+    - **The Four Imperial Knights**: Baziwood Peshmel (28), Nimble Arc Dale Anoch, Leinas Rockbruise and Natel Inyem
+      Dale Gradantes (27 each), the Emperor's four great knights. Their builds and levels are this game's own, and so
+      are the looks of Leinas and Natel.
     - **The Swords of Darkness** and **Foresight**.
     - **The lizardmen of the lake**: Zaryusu with Frost Pain (his blows carry its cold and its chance to slow, and he
       has its Icy Burst, as wherever he is fought), Crusch, Zenberu and Shasryu. Crusch fights as a druid
       and Shasryu as a warrior in this team only (this game's own builds); the people in the world are unchanged.
     - **The Pleiades**: Yuri Alpha, Lupusregina Beta, Shizu (CZ2128 Delta) and Entoma.
-    - **Frieren and Rimuru**, a duo: Frieren at 73 as she starts, Rimuru at 65 (this game's own levels), on the ladder
-      only while neither of them is with you.
+    - **The guests' parties**: each guest leads a party of their own with three adventurers (generated, a front-liner,
+      a healer and one of any kind, within two of the guest's level): **Frieren's party** (Frieren 73), **Rimuru's
+      party** (65), **Rudeus's party** (48) and **Trap Trick's party** (20). The levels are this game's own. A beaten
+      guest grows the way they do in the world (Frieren along her studies, Rimuru through his Tempest stages, Rudeus
+      through Engineering and then his Magic Armor, Trap Trick along her own road). A guest who is with you is left
+      out, and the three adventurers still fight.
     - **Ainz, Albedo, Aura and Mare**, all at 100.
     - **Jaldabaoth**: Demiurge as Jaldabaoth, with the Evil Lords Wrath, Envy and Greed at level 80 (the Evil Lords'
       levels, looks and stats are this game's own).

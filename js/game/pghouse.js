@@ -24,13 +24,15 @@ import { STORY_RECRUITS } from '../data/story_recruits.js';
 import { NAMED_NPCS } from '../sim/npcs.js';
 import { fighterFor } from '../sim/teamup.js';
 import * as CH from '../rpg/character.js';
-import { gearFor, gearUp } from '../rpg/arena.js';
+import { gearFor, gearUp, workUp } from '../rpg/arena.js';
 import { unitFromMonster } from '../rpg/combat.js';
 import { RNG, hashStr } from '../core/math.js';
 import { spawnFrieren, FRIEREN_PATH } from '../sim/frieren.js';
 import { spawnRimuru, synthesize } from '../sim/rimuru.js';
+import { buildGreyrat, studyNext } from '../sim/greyrat.js';
+import { buildTrapTrick, trickNext, spendTrick } from '../sim/traptrick.js';
 
-export const HOUSE_VER = 7;
+export const HOUSE_VER = 8;
 export const GEN_COUNT = 40;
 export const TEAM_SIZE = 4;
 
@@ -65,20 +67,44 @@ export const genLevel = (n) => Math.round(5 + (n * 95) / (GEN_COUNT - 1));
 const genId = (n) => `g${String(n + 1).padStart(2, '0')}`;
 
 // Who one fighter of a made-up team is (cheap: no levels yet): its race, the class it began in, its name and look.
-function genPlan(seed, role) {
-  const r = new RNG(hashStr(seed)), R = ROLES[role];
+// kind: a kind of fighter set by who they serve (KINDS: the Kingdom's knights), else anyone at all.
+function genPlan(seed, role, kind = null) {
+  const r = new RNG(hashStr(seed)), R = ROLES[role], K = KINDS[kind];
   // a race that can begin in this kind of work at all
-  let race = null, cls = null;
+  let race = K?.race || null, cls = K?.cls || null;
   for (let k = 0; k < 20 && !cls; k++) {
     race = r.pick(RACE_ORDER.filter((x) => RACES[x]));
     const ok = R.start.filter((c) => CH.classAllowed(race, c));
     if (ok.length) cls = r.pick(ok);
   }
   if (!cls) { race = 'human'; cls = R.start[0]; }
-  const sex = r.chance(0.5) ? 'f' : 'm';
+  const sex = K?.sex || (r.chance(0.5) ? 'f' : 'm');
   const id = 'hg_' + seed.replace(/[^a-z0-9]/gi, '_');
-  return { r, R, race, cls, sex, id, name: `${r.pick(FIRST)} ${r.pick(EPITHET)}`, look: { seed: id, sex, hair: r.pick(HAIR), hairStyle: r.int(0, 5), beard: sex === 'm' && r.chance(0.35) } };
+  const name = K ? `${r.pick(K.first)} ${r.pick(K.last)}` : `${r.pick(FIRST)} ${r.pick(EPITHET)}`;
+  return { r, R, K, race, cls, sex, id, name, look: { seed: id, sex, hair: r.pick(HAIR), hairStyle: r.int(0, 5), beard: sex === 'm' && r.chance(0.35) } };
 }
+// (owner's rule) Gazef Stronoff's team is Gazef and three of the Kingdom's knights: men of the Re-Estize Kingdom, human,
+// who began as fighters, wear a knight's heavy armour and take up the Knight class (and the knightly classes past it)
+// as soon as they can. Fluder Paradyne's has two soldiers of the Baharuth Empire: men of its army, fighters in heavy
+// armour with spears, warriors and knights by trade. Who they are, their names and their levels are this game's own.
+// (heavy: a knight's plate stays heavy plate, the best metal of it their level allows; a better metal of some plates
+// is lighter, and the Knight class asks for heavy armour)
+const HEAVY = ['fullplate_adamantite', 'fullplate_steel', 'fullplate_iron'];
+const KINDS = {
+  kingdom_knight: { race: 'human', cls: 'fighter', sex: 'm', kit: { main: 'longsword_iron', off: 'kite_shield', body: HEAVY, head: 'greathelm' }, prefer: (id) => (/knight/.test(id) ? 8 : 1),
+    first: ['Aldric', 'Bertram', 'Cedric', 'Doran', 'Edmund', 'Falk', 'Garret', 'Harlan', 'Ivor', 'Jorund', 'Kaspar', 'Leopold', 'Marek', 'Nils',
+      'Osric', 'Piet', 'Rainer', 'Stefan', 'Tobias', 'Ulrich', 'Viktor', 'Walther'],
+    last: ['Hartwig', 'Vogel', 'Brandt', 'Kessler', 'Marr', 'Albrecht', 'Roth', 'Ostner', 'Falke', 'Lindell', 'Graumann', 'Weiss', 'Dorne', 'Hale'] },
+  empire_soldier: { race: 'human', cls: 'fighter', sex: 'm', kit: { main: 'spear_iron', off: 'kite_shield', body: HEAVY, head: 'greathelm' }, prefer: (id) => (id === 'warrior' || /knight/.test(id) ? 5 : 1),
+    first: ['Anselm', 'Bastian', 'Conrad', 'Dietmar', 'Egon', 'Florian', 'Gunther', 'Helmut', 'Jonas', 'Lukas', 'Matthias', 'Oskar', 'Reinhold', 'Sigmund',
+      'Theo', 'Volker', 'Wilm', 'Anton'],
+    last: ['Bruck', 'Dahl', 'Eber', 'Frey', 'Gast', 'Holm', 'Kern', 'Lang', 'Mohr', 'Rau', 'Stein', 'Wendt', 'Auer', 'Brenner'] },
+};
+// the best of a list of pieces (best first) a fighter of this level can wear, tempered as workUp would (rpg/arena.js)
+const bestOf = (ids, lvl) => {
+  const id = ids.find((x) => (ITEMS[x]?.lvl || 1) <= lvl) || ids[ids.length - 1], n = lvl >= 26 ? 3 : lvl >= 15 ? 2 : lvl >= 7 ? 1 : 0;
+  return n && ITEMS[`${id}+${n}`] ? `${id}+${n}` : id;
+};
 // The deeds a veteran of the ladder has to their name (the classes that ask for them: data/classes.js req), and what
 // a temple has given them: the house's fighters have fought their way up, so a class asks only its level, its classes
 // and its attributes of them.
@@ -86,11 +112,12 @@ const VETERAN = {};
 for (const C of Object.values(CLASSES)) for (const q of C.req || []) if (q.deed) VETERAN[q.deed] = Math.max(VETERAN[q.deed] || 0, q.n);
 const VET_CTX = { flags: { temple_ordained: true } };
 // One fighter of a made-up team, the same every time for the same seed.
-export function genFighter(seed, lvl, role) {
-  const P = genPlan(seed, role), { r, R, race, cls, sex, id } = P;
+export function genFighter(seed, lvl, role, kind = null) {
+  const P = genPlan(seed, role, kind), { r, R, K, race, cls, sex, id } = P;
   const c = CH.newCharacter({ id, name: P.name, race, sex, cls, attrs: BASE_ATTRS[role], rollSeed: CH.seedOf(id), look: P.look });
   // its kit first (a class can ask for the armour it wears), and the deeds of a veteran
-  for (const [slot, it] of Object.entries(gearFor(race, cls, lvl))) if (ITEMS[it]) c.equip[slot] = it;
+  const kit = K?.kit ? Object.fromEntries(Object.entries(K.kit).map(([slot, it]) => [slot, Array.isArray(it) ? bestOf(it, lvl) : workUp(it, lvl)])) : gearFor(race, cls, lvl);
+  for (const [slot, it] of Object.entries(kit)) if (ITEMS[it]) c.equip[slot] = it;
   if (lvl >= 8) Object.assign(c.deeds, VETERAN);
   // the rest of its levels, one at a time, among what it could take at each (a player's own choices): mostly the work
   // it began in, and the higher classes of that work as soon as it can take them; its race's own line now and then;
@@ -105,6 +132,7 @@ export function genFighter(seed, lvl, role) {
       const C = CLASSES[st.id], held = (c.classes[st.id] || 0) > 0, mine = fams.has(FAMILY[st.id]), higher = C.tier && C.tier !== 'base';
       let x = C.racial ? 1.2 : mine ? (higher ? 14 : 6) : higher ? 1 : 0.3;
       if (held) x *= 2.5;
+      if (K?.prefer) x *= K.prefer(st.id);
       return x;
     };
     const pick = r.weighted(opts, w);
@@ -163,16 +191,33 @@ export function genShell(n, i) {
 // --------------------------------------------------------------------------------- the teams of the story's people
 // Members: { mon } a fighter of data/monsters.js at its level there (or lvl); { recruit } one of the story's people
 // who can join you (data/story_recruits.js), as they are when they join; { npc } a story adventurer as they fight beside
-// you (sim/teamup.js fighterFor; build: how they fight here when the game has no build of theirs); { guest } Frieren
-// or Rimuru, the wanderers who can join you (sim/frieren.js, sim/rimuru.js), built as the game builds them, at lvl.
+// you (sim/teamup.js fighterFor; build: how they fight here when the game has no build of theirs); { guest } one of the
+// guests who can join you, Frieren, Rimuru, Rudeus or Trap Trick (sim/frieren.js, sim/rimuru.js, sim/greyrat.js,
+// sim/traptrick.js), built as the game builds them, at lvl; { gen } one of the house's own fighters, made up as the
+// made-up teams' are (genFighter: gen is the kind of work, kind who they serve), at lvl (fill below).
 // Who is in each team was chosen by the game's owner; the levels are this game's.
+// (owner's rule) Every guest leads a team of their own on the ladder: the guest and three adventurers of the house's own,
+// at about the guest's level (two either way, the same for a team always: this game's own). And no house team is more
+// than four.
+const fill = (id, lvl, roles, kind = null) => {
+  const r = new RNG(hashStr('pgfill:' + id));
+  return roles.map((role) => ({ gen: role === 'any' ? r.pick(['front', 'arcane', 'skirm']) : role, kind, lvl: Math.max(1, Math.min(CH.MAX_LEVEL, lvl + r.int(-2, 2))) }));
+};
+// (owner's rule) stand: who takes a member's place when that member is with you (Brain in your service is not on Sebas's
+// team): one of these picked at random, none already in that team. The pick is made again each time the team is beaten
+// (the same for everyone, from its count of defeats). The battle maids of the Pleiades:
+const MAIDS = [{ mon: 'yuri' }, { mon: 'lupusregina' }, { mon: 'narberal' }, { mon: 'solution' }, { mon: 'cz', name: 'Shizu' }, { mon: 'entoma' }];
+const guestTeam = (guest, lvl, name, about) => ({ id: `${guest}_party`, name, about, members: [{ guest, lvl }, ...fill(`${guest}_party`, lvl, ['front', 'heal', 'any'])] });
 export const CURATED = [
   { id: 'darkness', name: 'Darkness', about: 'Momon, Nabe and Hamsuke: the adamantite team of E-Rantel.',
     members: [{ mon: 'momon' }, { mon: 'narberal', name: 'Nabe', preset: 'nabe' }, { recruit: 'hamsuke' }] },
-  { id: 'capital_raid', name: 'Sebas and Solution', about: 'Sebas Tian and Solution Epsilon, as they went about the royal capital.',
-    members: [{ mon: 'sebas' }, { mon: 'solution' }] },
-  { id: 'kings_blades', name: 'The King\'s blades', about: 'Gazef Stronoff, Brain Unglaus and Climb.',
-    members: [{ mon: 'gazef' }, { recruit: 'brain' }, { mon: 'climb' }] },
+  // (owner's choice) the four who worked together in the royal capital: Sebas and Solution, and Brain and Climb, who went
+  // with Sebas into the Eight Fingers' house
+  { id: 'capital_raid', name: 'Sebas Tian\'s company', about: 'Sebas Tian and Solution Epsilon, with Brain Unglaus and Climb, who fought beside Sebas in the royal capital.',
+    members: [{ mon: 'sebas' }, { mon: 'solution' }, { recruit: 'brain', stand: MAIDS }, { mon: 'climb' }] },
+  // (owner's choice) Gazef and three of the Kingdom's knights (KINDS.kingdom_knight: made up, this game's own)
+  { id: 'kings_blades', name: 'The King\'s blades', about: 'Gazef Stronoff, the Kingdom\'s Warrior-Captain, with three knights of the Re-Estize Kingdom.',
+    members: [{ mon: 'gazef' }, ...fill('kings_blades', 32, ['front', 'front', 'front'], 'kingdom_knight')] },
   { id: 'swords_of_darkness', name: 'The Swords of Darkness', about: 'Peter Mork, Lukrut Volve, Ninya and Dyne Woodwonder: silver-plate adventurers of E-Rantel.',
     members: [{ npc: 'peter' }, { npc: 'lukrut' }, { npc: 'ninya' }, { npc: 'dyne' }] },
   { id: 'foresight', name: 'Foresight', about: 'Hekkeran Termite, Imina, Roberdyck Goltron and Arche Eeb Rile Furt: workers of the Empire.',
@@ -182,8 +227,22 @@ export const CURATED = [
       { npc: 'shasryu', preset: 'shasryu', build: { cls: 'warrior', equip: { main: 'greatsword_iron', body: 'hide_armor' } } }] },
   { id: 'pleiades', name: 'The Pleiades', about: 'Yuri Alpha, Lupusregina Beta, CZ2128 Delta (Shizu) and Entoma Vasilissa Zeta: battle maids of the Great Tomb of Nazarick.',
     members: [{ mon: 'yuri' }, { mon: 'lupusregina' }, { mon: 'cz', name: 'Shizu' }, { mon: 'entoma' }] },
-  { id: 'wanderers', name: 'Frieren and Rimuru', about: 'Frieren the mage and Rimuru Tempest, the two wanderers, together: a team of two.',
-    members: [{ guest: 'frieren', lvl: 73 }, { guest: 'rimuru', lvl: 65 }] }, // (Frieren as she starts: sim/frieren.js FRIEREN_BUILD)
+  // (owner's choice) Fluder Paradyne, the Empire's court wizard, with a Fog Knight (in the story he kept a captured Death
+  // Knight under the Imperial Magic Academy to study; here it is one of the Katze fog's knights, as high as they come,
+  // data/monsters.js fog_knight) and two of the Empire's soldiers (KINDS.empire_soldier). Fluder is fought nowhere
+  // else in the game: how he fights here and his level are this game's own (FLUDER below)
+  { id: 'fluder', name: 'Fluder Paradyne', about: 'Fluder Paradyne, the Empire\'s Triple Caster, with the Fog Knight he keeps to study and two soldiers of the Baharuth Empire.',
+    members: [{ own: 'fluder', lvl: 45 }, { mon: 'fog_knight' }, ...fill('fluder', 45, ['front', 'front'], 'empire_soldier')] },
+  // (owner's choice) the Emperor's Four Imperial Knights (OWN above: their levels and builds are this game's own)
+  { id: 'four_knights', name: 'The Four Imperial Knights', about: 'Baziwood Peshmel, Nimble Arc Dale Anoch, Leinas Rockbruise and Natel Inyem Dale Gradantes: the Four Knights of the Baharuth Empire.',
+    members: [{ own: 'baziwood', lvl: 28 }, { own: 'nimble', lvl: 27 }, { own: 'leinas', lvl: 27 }, { own: 'natel', lvl: 27 }] },
+  // (owner's rule) each guest with three adventurers of the house's own. Frieren as she starts (sim/frieren.js
+  // FRIEREN_BUILD), Rudeus as he starts (sim/greyrat.js); Rimuru's and Trap Trick's levels are this game's own (in the
+  // world Trap Trick starts at 18 to 23, by the world)
+  guestTeam('frieren', 73, 'Frieren\'s party', 'Frieren the mage, with three adventurers.'),
+  guestTeam('rimuru', 65, 'Rimuru\'s party', 'Rimuru Tempest, with three adventurers.'),
+  guestTeam('rudeus', 48, 'Rudeus\'s party', 'Rudeus Greyrat, Quagmire, with three adventurers.'),
+  guestTeam('trap_trick', 20, 'Trap Trick\'s party', 'Trap Trick the stage magician, with three adventurers.'),
   { id: 'nazarick', name: 'Ainz Ooal Gown', about: 'Ainz Ooal Gown with Albedo, and the twin Guardians of the Sixth Floor, Aura and Mare.',
     members: [{ mon: 'ainz' }, { mon: 'albedo' }, { mon: 'aura' }, { mon: 'mare' }] },
   { id: 'jaldabaoth', name: 'Jaldabaoth', about: 'Demiurge as Jaldabaoth, with his three Evil Lords: Wrath, Envy and Greed.',
@@ -208,6 +267,36 @@ export const CURATED = [
     members: [{ npc: 'lakyus', rec: { name: 'Lakyus Alvein Dale Aindra', sex: 'f', lvl: 31, preset: 'lakyus' } }, { npc: 'gagaran', rec: { name: 'Gagaran', sex: 'f', lvl: 30, preset: 'gagaran' } },
       { npc: 'tia', rec: { name: 'Tia', sex: 'f', lvl: 29, preset: 'tia' } }, { npc: 'tina', rec: { name: 'Tina', sex: 'f', lvl: 29, preset: 'tina' } }] },
 ];
+// { own } a person of the story the game fights nowhere else, built here: who they are is the story's, how they fight
+// (classes, attributes, gear) and their levels this game's own. Fluder Paradyne, a human mage who has studied the undead
+// (Necromancer) and summoning, an Archmage (data/classes.js archmage names him). The Four Imperial Knights, the
+// Emperor's guard, fighters all, each of them some way short of Gazef Stronoff: Baziwood Peshmel "Thunderbolt", Nimble
+// Arc Dale Anoch "Fierce Wind", Leinas Rockbruise "Heavy Blast" and Natel Inyem Dale Gradantes "the Immovable" (their
+// titles are the story's; what each fights with is this game's, after them).
+const KNIGHT = { race: 'human', karma: 20, attrs: { str: 16, con: 14, dex: 13 }, spend: ['str', 'con', 'dex'] };
+const OWN = {
+  fluder: { name: 'Fluder Paradyne', sex: 'm', preset: 'fluder', race: 'human', karma: 0, attrs: { int: 18, wis: 14, con: 12, dex: 10 }, spend: ['int'],
+    classes: [['mage', 15], ['necromancer', 15], ['summoner', 10], ['archmage', 5]], equip: { main: 'staff_oak', body: 'robe', head: 'wizard_hat' } },
+  baziwood: { ...KNIGHT, name: 'Baziwood Peshmel', sex: 'm', preset: 'baziwood', spend: ['str', 'dex', 'con'],
+    classes: [['fighter', 15], ['warrior', 8], ['swordmaster', 5]], equip: { main: 'longsword_iron', body: HEAVY, head: 'greathelm' } },
+  nimble: { ...KNIGHT, name: 'Nimble Arc Dale Anoch', sex: 'm', preset: 'nimble', attrs: { dex: 16, str: 15, con: 13 }, spend: ['dex', 'str', 'con'],
+    classes: [['fighter', 12], ['swordmaster', 10], ['knight', 5]], equip: { main: 'longsword_iron', off: 'kite_shield', body: HEAVY, head: 'greathelm' } },
+  leinas: { ...KNIGHT, name: 'Leinas Rockbruise', sex: 'f', preset: 'leinas', spend: ['str', 'str', 'con'],
+    classes: [['fighter', 12], ['berserker', 10], ['warrior', 5]], equip: { main: 'spear_iron', body: HEAVY, head: 'greathelm' } },
+  natel: { ...KNIGHT, name: 'Natel Inyem Dale Gradantes', sex: 'm', preset: 'natel', attrs: { con: 16, str: 15, dex: 12 }, spend: ['con', 'str'],
+    classes: [['fighter', 12], ['knight', 10], ['warrior', 5]], equip: { main: 'longsword_iron', off: 'tower_shield', body: HEAVY, head: 'greathelm' } },
+};
+function ownChar(m) {
+  const B = OWN[m.own], c = CH.newCharacter({ id: 'hc_' + m.own, name: B.name, race: B.race, sex: B.sex, look: { seed: 'hc_' + m.own, sex: B.sex }, karma: B.karma, attrs: B.attrs, fixedKit: true, rollSeed: CH.seedOf(m.own) });
+  c.paid = 0; // (a point to spend every fourth level, as anyone's: rpg/character.js payAttrPoints)
+  for (const [cls, n] of B.classes) for (let i = 0; i < n; i++) CH.addClassLevel(c, cls, true);
+  CH.payAttrPoints(c);
+  for (let k = 0; k < 40 && (c.attrPoints || 0) > 0; k++) CH.spendAttr(c, B.spend[k % B.spend.length]);
+  for (const [slot, it] of Object.entries(B.equip)) { const id = Array.isArray(it) ? bestOf(it, m.lvl) : workUp(it, m.lvl); if (ITEMS[id]) c.equip[slot] = id; }
+  c.preset = B.preset; c.tactic = 'balanced';
+  CH.restore(c);
+  return c;
+}
 // the record of an { npc } member
 const npcRec = (m) => NAMED_NPCS.find((x) => x.id === m.npc) || (m.rec && { id: m.npc, ...m.rec });
 
@@ -238,35 +327,42 @@ function npcChar(m) {
 // in her own studies (the classes she grows into, FRIEREN_PATH), Rimuru through his evolutions (data/classes.js TEMPEST),
 // with the analyses his levels ask for (Predator: 12 by level 50, 30 by 75, 60 by 100) and the spells Great Sage
 // fuses from them (sim/rimuru.js synthesize).
+// Rudeus keeps his own id: his Magic Armor answers only to him (rpg/frames.js). The others take a house id, and their
+// own back for a level (levelUp: a class or a thing only they can have knows them by it).
+const BUILD = { frieren: () => spawnFrieren({ npcs: {} }).traveler, rimuru: () => spawnRimuru({ npcs: {} }).traveler, rudeus: () => buildGreyrat(), trap_trick: () => buildTrapTrick(1) };
 function guestChar(id, lvl) {
-  const S0 = { npcs: {} };
-  const c = (id === 'frieren' ? spawnFrieren(S0) : spawnRimuru(S0)).traveler;
-  c.id = 'hc_' + id;
+  const c = BUILD[id]();
+  c.guestOf = id;
+  if (id !== 'rudeus') c.id = 'hc_' + id;
   levelTo(c, lvl);
   c.tactic = 'balanced';
   CH.restore(c);
   return c;
 }
-// One more level for a character of a house team: as that character grows in the game (Frieren and Rimuru), or in the
-// class they have the most levels in that they can still take (else any they can), and its attribute points where
-// they are strongest.
+// One more level for a character of a house team: as that character grows in the game (the guests), or in the class
+// they have the most levels in that they can still take (else one of the same kind of work as their strongest class,
+// a higher one first, else any they can), and its attribute points where they are strongest.
 function levelUp(c) {
   const next = CH.totalLevel(c) + 1;
   if (next > CH.MAX_LEVEL) return false;
   let cls = null;
+  // (a class that is one guest's alone knows them by their own id: rpg/character.js; Rimuru's evolutions likewise)
+  const id0 = c.id, own = c.guestOf || (c.predation ? 'rimuru' : null);
+  if (own) c.id = own;
   if (c.predation) {
     cls = 'tempest_' + TEMPEST.findLast(([l]) => next >= l)[0];
     c.predation.samples = Math.max(c.predation.samples, next >= 100 ? 60 : next >= 75 ? 30 : next >= 50 ? 12 : 0);
-  } else if (c.preset === 'frieren') cls = FRIEREN_PATH.find((k) => CH.classStatus(c, k).ok);
+  } else if (own === 'frieren' || c.preset === 'frieren') cls = FRIEREN_PATH.find((k) => CH.classStatus(c, k).ok);
+  else if (own === 'rudeus') cls = studyNext(c);
+  else if (own === 'trap_trick') cls = trickNext(c);
   if (!cls) {
     const opts = CH.levelChoices(c, VET_CTX).filter((st) => st.ok && !st.hidden && !off(st.id));
-    cls = opts.sort((a, b) => (c.classes[b.id] || 0) - (c.classes[a.id] || 0))[0]?.id;
+    const main = Object.keys(c.classes).filter((k) => !CLASSES[k]?.racial).sort((a, b) => c.classes[b] - c.classes[a])[0];
+    const fam = FAMILY[main], score = (id) => (c.classes[id] || 0) * 100 + (fam && FAMILY[id] === fam ? 10 : 0) + (CLASSES[id]?.tier && CLASSES[id].tier !== 'base' ? 1 : 0);
+    cls = opts.sort((a, b) => score(b.id) - score(a.id))[0]?.id;
   }
-  if (!cls) return false;
+  if (!cls) { c.id = id0; return false; }
   c.pendingLevels++;
-  // (an evolution of Rimuru's is his alone: rpg/character.js addClassLevel knows him by his id)
-  const id0 = c.id;
-  if (c.predation) c.id = 'rimuru';
   const ok = CH.addClassLevel(c, cls);
   c.id = id0;
   if (!ok) { c.pendingLevels--; return false; }
@@ -275,6 +371,7 @@ function levelUp(c) {
     if (next === 75) c.preset = 'rimuru_lord';
     synthesize(c);
   }
+  if (own === 'trap_trick') spendTrick(c); // (her points go where hers always go: sim/traptrick.js)
   for (let k = 0; k < 20 && (c.attrPoints || 0) > 0; k++) CH.spendAttr(c, topAttr(c));
   return true;
 }
@@ -282,24 +379,39 @@ function levelTo(c, lvl) { for (let k = 0; k < 200 && CH.totalLevel(c) < Math.mi
 const topAttr = (c, n = 0) => { const e = CH.effAttrs(c); return [...CH.ATTRS].sort((a, b) => e[b] - e[a])[n]; };
 
 const monLevel = (m) => m.lvl || MONSTERS[m.mon]?.lvl || 1;
-const memberLevel = (m) => (m.mon ? monLevel(m) : m.guest ? m.lvl : m.recruit ? STORY_RECRUITS[m.recruit].classes.reduce((s, [, n]) => s + n, 0) : npcRec(m)?.lvl || 1);
-const GUEST_NAME = { frieren: 'Frieren', rimuru: 'Rimuru Tempest' };
-const memberName = (m) => m.name || (m.mon ? MONSTERS[m.mon].name : m.guest ? GUEST_NAME[m.guest] : m.recruit ? STORY_RECRUITS[m.recruit].name : npcRec(m)?.name || '?');
-// Is this member with you in your own world (recruited: one of the story's people, or Frieren or Rimuru), and so not in
-// the house's team?
+const memberLevel = (m) => (m.mon ? monLevel(m) : m.guest || m.gen || m.own ? m.lvl : m.recruit ? STORY_RECRUITS[m.recruit].classes.reduce((s, [, n]) => s + n, 0) : npcRec(m)?.lvl || 1);
+const GUEST_NAME = { frieren: 'Frieren', rimuru: 'Rimuru Tempest', rudeus: 'Rudeus Greyrat', trap_trick: 'Trap Trick' };
+// a { gen } member's seed: its team and its place in it
+const genSeed = (T, m) => `${T.id}:${T.members.indexOf(m)}`;
+const genRole = (T, m) => genPlan(genSeed(T, m), m.gen, m.kind);
+const memberName = (m, T = null) => m.name || (m.own ? OWN[m.own].name : m.gen ? genRole(T, m).name : m.mon ? MONSTERS[m.mon].name : m.guest ? GUEST_NAME[m.guest] : m.recruit ? STORY_RECRUITS[m.recruit].name : npcRec(m)?.name || '?');
+// Is this member with you in your own world (recruited: one of the story's people, or one of the guests), and so not in
+// the house's team? (the house's own fighters never are)
 export const withYou = (S, m) => !!((m.recruit || m.guest) && S?.companions?.[m.recruit || m.guest]);
 
 // A curated team as you face it: its people, less any of them who are in your service in your world. If every one of
-// them is (all of Foresight, or Frieren and Rimuru both, recruited), there is no team: empty, and the ladder doesn't
-// match you with it (game/pground.js find).
-export function curatedTeam(T, S = null) {
-  const use = T.members.filter((m) => !withYou(S, m));
+// them is (all of Foresight recruited), there is no team: empty, and the ladder doesn't match you with it
+// (game/pground.js find). A guest's team without its guest (with you) is their three adventurers.
+const genCache = new Map();
+function genChar(T, m) {
+  const key = `${genSeed(T, m)}:${m.lvl}`;
+  if (!genCache.has(key)) { if (genCache.size > 60) genCache.clear(); genCache.set(key, genFighter(genSeed(T, m), m.lvl, m.gen, m.kind)); }
+  return JSON.parse(JSON.stringify(genCache.get(key)));
+}
+function standIn(T, m, g) {
+  const ok = m.stand.filter((x) => !T.members.some((y) => y.mon === x.mon));
+  return ok.length ? new RNG(hashStr(`pgstand:${T.id}:${g | 0}`)).pick(ok) : null;
+}
+export function curatedTeam(T, S = null, g = 0) {
+  const gone = T.members.filter((m) => withYou(S, m));
+  const use = T.members.map((m) => (gone.includes(m) ? (m.stand ? standIn(T, m, g) : null) : m)).filter(Boolean);
   const chars = [], mons = [];
   for (const m of use) {
     if (m.mon) mons.push({ id: 'hm_' + (m.key || m.mon), mid: m.mon, lvl: monLevel(m), name: memberName(m), preset: m.preset || null });
-    else chars.push(m.guest ? guestChar(m.guest, m.lvl) : m.recruit ? recruitChar(m.recruit) : npcChar(m));
+    else chars.push(m.own ? ownChar(m) : m.gen ? genChar(T, m) : m.guest ? guestChar(m.guest, m.lvl) : m.recruit ? recruitChar(m.recruit) : npcChar(m));
   }
-  return { id: T.id, name: T.name, about: T.about, lvl: teamLevel(T.members), chars, mons, left: T.members.filter((m) => !use.includes(m)).map(memberName), empty: !use.length };
+  const stood = use.filter((m) => !T.members.includes(m)).map((m) => memberName(m));
+  return { id: T.id, name: T.name, about: T.about, lvl: teamLevel(T.members), chars, mons, left: gone.map((m) => memberName(m, T)), stood, empty: !use.length };
 }
 const teamLevel = (members) => Math.round(members.reduce((s, m) => s + memberLevel(m), 0) / members.length);
 // The house teams that are empty in your world (everyone in them is with you): the ladder leaves them out of your
@@ -379,8 +491,13 @@ function growMon(x, g) {
 export function houseRows() {
   const rows = [];
   for (let n = 0; n < GEN_COUNT; n++) { const T = genTeam(n, true); rows.push({ id: T.id, name: T.name, lvl: T.lvl, sum: T.sum }); }
-  for (const T of CURATED) rows.push({ id: T.id, name: T.name, lvl: teamLevel(T.members), sum: T.members.map((m) => ({ n: memberName(m), c: 'From the story', l: memberLevel(m) })) });
+  for (const T of CURATED) rows.push({ id: T.id, name: T.name, lvl: teamLevel(T.members), sum: T.members.map((m) => ({ n: memberName(m, T), c: m.gen ? genWork(T, m) : m.guest ? 'Guest' : 'From the story', l: memberLevel(m) })) });
   return rows;
+}
+// a { gen } member as the ladder's list names their work: a Kingdom knight, or their race and the class they began in
+function genWork(T, m) {
+  const P = genRole(T, m);
+  return m.kind === 'kingdom_knight' ? 'Knight of the Kingdom' : m.kind === 'empire_soldier' ? 'Soldier of the Empire' : `${RACES[P.race].name} ${CLASSES[P.cls].name}`;
 }
 export function sumOf(T) {
   return [...T.chars.map((c) => ({ n: c.name, c: c.monster ? 'Monster' : Object.keys(c.classes || {}).filter((k) => !CLASSES[k]?.racial).sort((a, b) => c.classes[b] - c.classes[a]).map((k) => CLASSES[k]?.name || k).slice(0, 2).join('/') || RACES[c.race]?.name || '?', l: CH.totalLevel(c) })),
@@ -393,7 +510,7 @@ export function houseTeam(id, S = null, g = 0) {
   g = Math.max(0, Math.min(10000, g | 0));
   const C = CURATED.find((x) => x.id === id);
   if (C) {
-    const T = curatedTeam(C, S);
+    const T = curatedTeam(C, S, g);
     for (const c of T.chars) growChar(c, g);
     for (const x of T.mons) growMon(x, g);
     return { ...T, g };

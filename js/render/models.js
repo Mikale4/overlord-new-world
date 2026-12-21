@@ -1330,6 +1330,10 @@ export const PRESETS = {
   // among them, and Nimble Arc Dale Anoch, a baron's second son (the books); how they look is this game's
   baziwood: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0xd4b050, trim: 0x26306e, weapon: 'sword', metal: 'steel', cape: 0x26306e, hair: 0x2a2018, hairStyle: 1, beard: 'stubble', build: 'stocky' },
   nimble: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0xd4b050, trim: 0x26306e, weapon: 'sword', metal: 'steel', shield: true, cape: 0x26306e, hair: 0x8a6a3a, hairStyle: 0, build: 'slim' },
+  // the other two of the Four, on the Ranked Ladder only (game/pghouse.js four_knights): Leinas Rockbruise, the one
+  // woman among them, and Natel Inyem Dale Gradantes (the books); how they look, and what they carry, is this game's
+  leinas: { race: 'human', sex: 'f', armor: 'plate', armorCol: 0xd4b050, trim: 0x26306e, weapon: 'spear', metal: 'steel', cape: 0x26306e, hair: 0x3a2418, hairStyle: 3, build: 'slim' },
+  natel: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0xd4b050, trim: 0x26306e, weapon: 'sword', metal: 'steel', shield: true, cape: 0x26306e, hair: 0x1a1a1a, hairStyle: 1, build: 'stocky' },
   // the Royal Guard in the throne room, and the nobles who stand about at court
   royal_guard: { race: 'human', armor: 'plate', armorCol: 0xd0d0d8, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0xa32b2b },
   courtier: { race: 'human', armor: 'fine', weapon: 'none' },

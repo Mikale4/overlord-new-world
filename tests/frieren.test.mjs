@@ -39,11 +39,10 @@ import { bloom } from '../js/game/game.js';
 import { meetGuest } from '../js/cine/scenes/flowers.js';
 import * as T from '../vendor/three/three.module.min.js';
 
-test('existing solo world opts in once, trusts once per day, keeps the same build after travel',()=>{
+test('every world has her once, trusts once per day, keeps the same build after travel',()=>{
   const g=makeGame(), S=g.S;
-  assert.equal(S.npcs.frieren,undefined);
-  g.enableFrieren();
   const n=S.npcs.frieren, c=n.traveler;
+  assert.ok(n,'in a new world without asking');
   g.enableFrieren();
   assert.equal(S.npcs.frieren,n);
   assert.equal(CH.totalLevel(c),73);

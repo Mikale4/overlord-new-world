@@ -386,12 +386,10 @@ test('talking to her: trust grows, she says her name at 30, and three days toget
   g.input = { clearMove() {} };
   g.simAcc = 0;
   g.refreshPlayerModel = () => {};
-  g.newGame({ name: 'Mihe', sex: 'f', race: 'human', cls: 'cleric', attrs: { str: 10, dex: 10, con: 12, int: 10, wis: 16, cha: 10 }, look: {}, origin: 'road', traptrick: false });
+  g.newGame({ name: 'Mihe', sex: 'f', race: 'human', cls: 'cleric', attrs: { str: 10, dex: 10, con: 12, int: 10, wis: 16, cha: 10 }, look: {}, origin: 'road' });
   g.mode = 'explore';
   const S = g.S;
-  assert.equal(S.npcs.trap_trick, undefined, 'left out of this world');
-  g.enableTrapTrick();
-  const n = S.npcs.trap_trick;
+  const n = S.npcs.trap_trick; // every world has her now (no choosing at creation)
   assert.ok(n);
   const menu = () => buildDialogue(g, 'npc', { npc: n, ent: {} });
   assert.equal(menu().who, 'Trap Trick');

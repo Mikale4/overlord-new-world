@@ -54,19 +54,19 @@
   },
   "auto": {
    "meta": {
-    "name": "Larp",
+    "name": "Maya",
     "lvl": 1,
     "race": "Human",
     "date": "1st of the Lower Fire Month",
-    "time": "7:00 am",
+    "time": "7:04 am",
     "day": 1,
-    "real": 1797881193975,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxxo1jp31b6e4c"
+    "real": 1797881274714,
+    "place": "Carne Village",
+    "ver": "mxxo39zu49d023"
    },
-   "ver": "mxxo1jp31b6e4c",
-   "real": 1797881193975,
-   "dsha": "fe549f643d8f59a7211d66ae3f5b8a0a4bc63fd6"
+   "ver": "mxxo39zu49d023",
+   "real": 1797881274714,
+   "dsha": "7be7db3c503407b45e0fe40d9473600a9b548e98"
   },
   "auto2": {
    "meta": {

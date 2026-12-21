@@ -1500,6 +1500,9 @@ export function itemStats(it, grow = 1) {
     else row(name, Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? Object.entries(v).map(([a, b]) => `${a} ${b}`).join(', ') : 'yes', undefined, true);
   }
   for (const id of it.grants || []) row(`Grants: ${ABILITIES[id]?.name || id}`, `${ABILITIES[id]?.desc || ABILITIES[id]?.name || id}${ABILITIES[id]?.uses ? ` (${ABILITIES[id].uses === 1 ? 'once' : ABILITIES[id].uses + ' times'} a battle)` : ''}`, 1, true);
+  // Raincheck (data/items.js tt_umbrella; rpg/trickery.js tkReflectOdds, combat.js and game.js falls)
+  if (it.reflect) row('Turns it back', `${Math.round(it.reflect * 100)}% chance: an arrow, a shot, a thrown weapon or a spell aimed at you hits whoever sent it (not a blow at arm's length, nor a World Item's power)`, it.reflect, true);
+  if (it.noFall) row('Falls', 'no harm from a fall while you hold it', 1, true);
   if (it.charges) row('Charges', `${it.charges} in all; then it is spent`, it.charges);
   if (it.worldItem) row('World Item', 'untouched by other World Items\' powers', 1, true);
   if (it.savior) row('Grows', '+4% damage for good with every blow it lands, in either hand (up to 250 blows)', 1, true); // World Savior (data/canon_items.js)

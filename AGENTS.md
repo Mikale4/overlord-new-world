@@ -126,6 +126,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **itemstats.test test 1 fixed (it had failed since Raincheck was added).** Not a broken test: Trap Trick's umbrella
+  (data/items.js tt_umbrella) has `reflect: 0.2` and `noFall: true`, both real (rpg/trickery.js tkReflectOdds,
+  combat.js and game.js falls), but rpg/character.js itemStats showed neither, so its item window hid them.
+  itemStats now has rows "Turns it back" and "Falls"; the test's SHOWN set has both, and a new test checks the rows.
+  itemstats 9/9, traptrick 31/31.
 - **The greater dragons (owner's request: a grander, bigger model for the evolved dragons).** render/beasts.js
   `grandDragon(M, P)` (P.body ×1.2/1.15/1.15, raised half-spread wings built with `tri` membranes, three pairs of
   horns, spine plates, spade tail; `P.metal` shines). Used by SPECIES frost_dragon variant 0 (Olasird'arc), by
@@ -159,7 +164,7 @@ Done, and deployed:
     ui.js shows a house slot's `what` and its beaten count.
   - render/models.js presets `azuth`, `luisenberg`, `rigrit`, `riku_aganeia`; `magic_frame_azuth` (greyvox `MK.azuth`,
     no shield).
-  - Known failure before this work: itemstats.test test 1 (`tt_umbrella.reflect`), fails with these changes stashed too.
+  - (itemstats.test test 1, `tt_umbrella.reflect`, failed before this work; fixed since, see above.)
 - **The Kingdom's war as events, the Sorcerer King's protection, story deaths on the ladder, Enri's goblin troop
   (owner's rules), `HOUSE_VER` 10.**
   - sim/director.js: new `palace_visit` (day 103: `nazami.dead`), `caravan_attacked` (day 234), `royal_army` (day 250:

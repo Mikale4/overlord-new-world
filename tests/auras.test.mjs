@@ -1,7 +1,7 @@
 // Auras: what someone's aura shows is decided by level steps, class kinds, karma, mastered classes and World Items
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { auraTier, kindOfClass, auraKind, karmaAura, masteredClasses, AURA_KINDS, auraOptions } from '../js/render/auras.js';
+import { auraTier, kindOfClass, auraKind, karmaAura, masteredClasses, AURA_KINDS, auraOptions, flameShape } from '../js/render/auras.js';
 import { CLASSES } from '../js/data/classes.js';
 
 test('the aura changes shape at 45, 60, 75, 90 and 100', () => {
@@ -40,10 +40,26 @@ test('a class counts as mastered at its last level', () => {
   assert.deepEqual(masteredClasses({}), []);
 });
 
-test('the new aura settings exist, with Dynamic and everything shown by default', () => {
+test('the aura settings exist, with Flame and everything shown by default', () => {
   const o = Object.fromEntries(auraOptions.map(([k, , c, d]) => [k, { c, d }]));
-  assert.deepEqual(o.auraStyle.c, ['Dynamic', 'Classic']);
-  assert.equal(o.auraStyle.d, 'Dynamic');
+  assert.deepEqual(o.auraStyle.c, ['Flame', 'Dynamic', 'Classic']);
+  assert.equal(o.auraStyle.d, 'Flame');
   assert.equal(o.auraLayers.d, 'Everything');
   assert.equal(o.auraMotion.d, 'Flowing');
+});
+
+test('the flame climbs the body and lengthens with the level, past the head from 75, embers from 90', () => {
+  const L = [30, 45, 60, 75, 90, 100].map(flameShape);
+  for (let i = 1; i < L.length; i++) { assert.ok(L[i].reach >= L[i - 1].reach); assert.ok(L[i].len > L[i - 1].len); }
+  assert.ok(L[0].reach < 0.5, 'at 30 it stays low on the body');
+  assert.ok(L[5].reach <= 0.95);
+  assert.deepEqual(L.map((x) => x.tall), [false, false, false, true, true, true]);
+  assert.deepEqual(L.map((x) => x.embers), [false, false, false, false, true, true]);
+});
+
+test('every kind of power has the colours its flame needs', () => {
+  for (const [k, K] of Object.entries(AURA_KINDS)) {
+    assert.equal(K.col.length, 2, k);
+    if (K.fire) assert.equal(K.fire.length, 3, k);
+  }
 });

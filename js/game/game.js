@@ -256,6 +256,9 @@ export class Game {
     // saves written before they were packed: packed now, which gives back most of the browser's room (game/localsave.js)
     LS.packAll();
     this.settings = { ...DEFAULT_SETTINGS, ...(store.json(SETTINGS_KEY) || {}) };
+    // Aura style Flame became the default (the owner asked for subtler, more fire-like auras): a Dynamic saved before
+    // then is moved to it once; choosing Dynamic again in Settings keeps it
+    if (!this.settings.auraFlame) { if (this.settings.auraStyle === 'Dynamic') this.settings.auraStyle = 'Flame'; this.settings.auraFlame = 1; }
     setDetailedPeople(this.settings.detailed !== false);
     setVividColours(this.settings.colours !== 'legacy'); // Settings → Colours: Vivid, or Legacy colours (render/vox.js LOOK)
     this.applySkin();

@@ -126,6 +126,24 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Flame auras (#314).** The owner: "tone down on the aura animations. Make them a bit more subtle. And they
+  should be a bit more fiery-like animation, like how they are in Frieren (the anime) and Overlord (the anime)."
+  README "What an aura looks like".
+  - New default Style 'Flame': `drawFlame` in render/auras.js. Tongues of particles rooted along the body up to
+    `flameShape(lvl).reach`, rising `len`; radius follows `bodyR(f)`, the outline at height fraction f.
+  - What each step adds: tall tongues off the shoulders from 75; a wider haze from 60; embers and a ground glow
+    from 90.
+  - Colours: `AURA_KINDS[k].fire` = [root, body, tip] for flame, infernal and dragon; other kinds whiten their
+    first colour for the root and tip in their second.
+  - Black smoke in the smoke batch for shadow, death and infernal (only when What it shows is not Level only) and
+    for evil or fiend karma.
+  - Extras: Saint and Good get a halo ring, Fiend gets red eyes; stars are small and slow; a World Item gives
+    hue-cycling tips. No wings, orbs, rings or waves: those stay in 'Dynamic' (drawAura, unchanged), and Classic
+    is unchanged too.
+  - Saved settings: game.js moves a saved auraStyle 'Dynamic' to 'Flame' once (`settings.auraFlame` flag).
+  - Tests: tests/auras.test.mjs (options, flameShape steps, kind colours).
+  - Checked in a preview page at levels 30 to 100, every kind and karma, day and night, and in the game (no
+    errors).
 - **Battle command panel and the Nazarick interface (#315, #316).** The owner: "once a character has so many
   skills, scrolling through all of them horizontally like that is not very optimal... Please modernize and
   compartmentalize and just make a better UI for manual play during battle", and "all UIs across the game... look

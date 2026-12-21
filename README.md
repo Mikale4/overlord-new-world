@@ -5529,8 +5529,37 @@ target filter, battle effects, style and what it shows. On a slow phone use Mini
 Still or Off. Visible strength begins at level 30 for martial and magical characters alike.
 
 **What an aura looks like** (the owner's ask: a level 30 aura and a level 100 aura must look different, and
-there must be karma, class and mastery auras; every look here is this game's own). Style **Dynamic** (the
-default) builds the aura in layers that join as the level rises:
+there must be karma, class and mastery auras; then: subtler, and burning like fire, as auras do in the *Frieren*
+and *Overlord* anime; every look here is this game's own).
+
+Style **Flame** (the default) is power burning off the body. Tongues of soft light cling to the figure's
+outline and lick upward. Each is hot at its root, takes the colour of the class's kind, and fades at its tip.
+A few dozen faint particles overlap into the glow, so it stays quiet around ordinary people and only towers at
+the top:
+
+- **30:** a low, faint flame about the legs.
+- **45 and 60:** it climbs to the waist and then the chest, the tongues grow longer, and from 60 a wider glow
+  breathes round it.
+- **75:** it covers the whole body, and tall tongues rise off the shoulders past the head.
+- **90:** the tall tongues reach higher, a few embers lift off the tips, and the ground under the feet glows.
+- **100:** the flame towers over the head.
+- **The kind sets the colours:**
+  - warriors burn yellow, orange and red
+  - arcane casters blue and violet; divine casters gold
+  - the grave burns violet with green tips
+  - and so on, as listed under "The class's kind" below
+  - shadow, death and hellfire burn with black smoke in the flame (red-black for hellfire)
+- **What it shows: Everything** adds these to the flame:
+  - **Good:** gold tips and a thin golden ring over the head.
+  - **Saint:** a white-gold flame and a brighter ring.
+  - **Evil:** black smoke rising in the flame.
+  - **Fiend:** a crimson flame in heavy smoke, with red eyes.
+  - **Mastered classes:** a small star for each class at its last level, turning slowly overhead.
+  - **World Item:** tips that shift slowly through every colour.
+- **Saved settings:** a setting saved with Dynamic before Flame existed (Dynamic was the default) is moved to
+  Flame once. Choose Dynamic again in Settings to keep it.
+
+Style **Dynamic** builds the aura in layers that join as the level rises:
 
 - **30:** a faint haze of colour around the body and a thin column of rising motes.
 - **45:** a ring of light on the ground with a glow running round it, and the class's mark (below).
@@ -5549,7 +5578,8 @@ undead lines: wisps sinking), Infernal (demon and devil lines: embers and red sm
 Storm and Spark (sky and storm lines; Gunners and automata: crackling arcs) and Dragon (dragon lines: embers).
 A monster with no classes gets the kind of what it is.
 
-**What it shows: Everything** adds these on top (Level and class leaves them off; Level only drops the mark too):
+**What it shows: Everything** adds these on top in Dynamic (Level and class leaves them off; Level only drops the
+mark, and in Flame the black smoke of the dark kinds, too):
 
 - **Karma.** Good (150 or more): a golden halo and light drifting up. Saint (500 or more): the halo, wings of
   light behind the back, and white feathers falling. Evil (−150 or less): a dark pool at the feet with wisps

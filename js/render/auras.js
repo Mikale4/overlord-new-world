@@ -14,9 +14,10 @@ export const auraOptions = [
   ['auraLimit', 'Maximum visible', [1,2,4,6,8,12], 4],
   ['auraFilter', 'Show on', ['Everyone','Enemies','Target'], 'Everyone'],
   ['auraBattle', 'Battle effects', ['Off','On'], 'On'],
-  // Dynamic: the aura grows in shape as well as strength from level 30 to 100, and shows the kind of power behind it
-  // (class, karma, mastered classes, a World Item). Classic: the plain coloured swirl of before.
-  ['auraStyle', 'Style', ['Dynamic','Classic'], 'Dynamic'],
+  // Flame (the default): a soft flame clinging to the body that climbs and grows with the level, coloured by the
+  // kind of power behind it. Dynamic: the layered rings, strands, orbs and marks of before. Both show class, karma,
+  // mastered classes and a World Item. Classic: the plain coloured swirl from before both.
+  ['auraStyle', 'Style', ['Flame','Dynamic','Classic'], 'Flame'],
   ['auraLayers', 'What it shows', ['Everything','Level and class','Level only'], 'Everything'],
 ];
 function color(c, m) {
@@ -35,7 +36,7 @@ function color(c, m) {
 // The kinds of power an aura can show: two colours (main, accent), how its motes move (rise > 0 up, < 0 they sink),
 // and a mark of its own that appears from level 45 and grows with the level.
 export const AURA_KINDS = {
-  flame: { name: 'a fighter\'s fire', col: [0xff7a1a, 0xffd04a], rise: 1.3, flick: 1, mark: 'tongues' },
+  flame: { name: 'a fighter\'s fire', col: [0xff7a1a, 0xffd04a], fire: [0xffb52e, 0xff5a0e, 0xd8281a], rise: 1.3, flick: 1, mark: 'tongues' },
   shadow: { name: 'creeping shadow', col: [0x9a7ae0, 0x5a4a8a], rise: 0.4, mark: 'smoke' },
   ki: { name: 'a monk\'s ki', col: [0xffffff, 0x9ad8ff], rise: 0.9, mark: 'rings' },
   song: { name: 'a bard\'s song', col: [0xffa0e0, 0xa0e0ff], rise: 0.7, hop: 1, mark: 'notes' },
@@ -44,10 +45,10 @@ export const AURA_KINDS = {
   divine: { name: 'holy light', col: [0xffe08a, 0xfff6e0], rise: 0.7, mark: 'rays' },
   spirit: { name: 'drifting spirits', col: [0xa8d8ff, 0xf0f8ff], rise: 0.5, mark: 'orbs' },
   death: { name: 'the grave', col: [0xa070ff, 0x60ff9a], rise: -0.6, mark: 'wisps' },
-  infernal: { name: 'hellfire', col: [0xff3a20, 0xffa040], rise: 1.1, flick: 1, mark: 'embers' },
+  infernal: { name: 'hellfire', col: [0xff3a20, 0xffa040], fire: [0xff8a2a, 0xff2a14, 0x9a0a0a], rise: 1.1, flick: 1, mark: 'embers' },
   frost: { name: 'frost', col: [0xa8e8ff, 0xffffff], rise: -0.35, mark: 'snow' },
   storm: { name: 'the storm', col: [0x8aa0ff, 0xffffff], rise: 0.9, flick: 1, mark: 'crackle' },
-  dragon: { name: 'dragon\'s heat', col: [0xffb030, 0xff4020], rise: 1.0, mark: 'embers' },
+  dragon: { name: 'dragon\'s heat', col: [0xffb030, 0xff4020], fire: [0xffd25a, 0xffa020, 0xff4020], rise: 1.0, mark: 'embers' },
   spark: { name: 'sparks and powder', col: [0xffe070, 0x80c8ff], rise: 1.0, flick: 1, mark: 'crackle' },
 };
 const CLASS_KIND = {
@@ -379,6 +380,110 @@ function drawExtras(S, row, put, px, py, pz, t, N, H) {
   }
 }
 
+// ---- Flame auras (Style: Flame, the default) ---------------------------------------------------------------------
+// Power burning off the body like a flame: tongues of soft light that cling to the figure's outline and lick
+// upward, each one hot at its root and fading at its tip. Low and faint at 30, climbing the body as the level rises,
+// past the head from 75, towering at 100. A few dozen faint particles that overlap into a glow, so it stays subtle.
+// Dark kinds (and evil karma) burn with black smoke in the flame. This game's own drawing.
+const FLAME_DARK = new Set(['shadow', 'death', 'infernal']);
+// how far the body's outline stands from its middle at a fraction f of its height (legs, chest, head), in metres
+const bodyR = (f) => 0.15 + 0.1 * Math.sin(Math.PI * Math.min(1, Math.max(0, (f - 0.3) / 0.6)));
+const FL_MAIN = [0, 0, 0], FL_TIP = [0, 0, 0], FL_CORE = [0, 0, 0], FL_HUE = [0, 0, 0];
+const set3 = (o, c) => { o[0] = c[0]; o[1] = c[1]; o[2] = c[2]; return o; };
+const flameCol = (core, main, tip, ph, out) => (ph < 0.45 ? mix(core, main, ph / 0.45, out) : mix(main, tip, (ph - 0.45) / 0.55, out));
+export function flameShape(lvl) { // how high it starts and how long its tongues are, in body heights (tests read it)
+  const P = Math.min(1, Math.max(0, (lvl - 30) / 70)), tier = auraTier(lvl);
+  return { reach: Math.min(0.95, 0.45 + 0.1 * tier + 0.2 * P), len: 0.28 + 0.35 * P + 0.05 * tier, tall: tier >= 3, embers: tier >= 4 };
+}
+
+function drawFlame(G, S, row, px, py, pz, t, q) {
+  const { power: P, tier, H } = row, K = AURA_KINDS[row.kind] || AURA_KINDS.flame;
+  const N = (x, min = 1) => Math.max(min, Math.round(x * q));
+  const put = (x, y, z, c, a, s) => G.put(px + x, py + y, pz + z, c, a, s);
+  const smoke = (x, y, z, c, a, s) => S.put(px + x, py + y, pz + z, c, a, s);
+  const ex = row.layers > 1, karma = ex ? row.karma : null, BH = 1.8 * H;
+  // a hot root, the kind's colour, and tips in its second colour (the fire kinds burn yellow, orange, then red);
+  // karma at its ends recolours the flame
+  const main = set3(FL_MAIN, rgb(K.fire ? K.fire[1] : K.col[0])), tip = set3(FL_TIP, rgb(K.fire ? K.fire[2] : K.col[1]));
+  const core = K.fire ? mix(rgb(K.fire[0]), WHITE, 0.1 * P, FL_CORE) : mix(main, WHITE, 0.15 + 0.2 * P, FL_CORE);
+  if (karma === 'saint') { mix(main, GOLD, 0.6, main); set3(tip, WHITE); mix(core, WHITE, 0.4, core); } else if (karma === 'good') set3(tip, GOLD);
+  else if (karma === 'fiend') { set3(main, CRIMSON); set3(tip, SMOKE_RED); set3(core, rgb(0xff6040)); }
+  const A = 0.13 + 0.07 * P + 0.01 * tier, fk = K.flick ? 1 : 0.5, spd0 = 0.4 + 0.3 * Math.abs(K.rise);
+  const shape = flameShape(row.lvl), len0 = shape.len * H, reach = shape.reach;
+  const world = ex && row.world;
+  const hue = (i, n) => { HUE.setHSL(((i / n) + t * 0.08) % 1, 0.9, 0.65); FL_HUE[0] = HUE.r; FL_HUE[1] = HUE.g; FL_HUE[2] = HUE.b; return FL_HUE; };
+  // the sheath: tongues rooted along the body up to `reach`, each a run of particles rising, swaying and thinning
+  const nT = N(9 + 3 * tier + 6 * P, 7), m = N(11, 8);
+  for (let i = 0; i < nT; i++) {
+    const a0 = ((i + 0.6 * fr(i, 1)) / nT) * TAU, root = (0.02 + (reach - 0.02) * fr(i, 3)) * BH;
+    const len = len0 * (0.6 + 0.8 * fr(i, 4)), spd = spd0 * (0.8 + 0.4 * fr(i, 5)), tp = world ? hue(i, nT) : tip;
+    for (let j = 0; j < m; j++) {
+      const ph = (fr(i, 2) + t * spd + j / m) % 1, y = root + ph * len, f = y / BH;
+      let r = (bodyR(f) + 0.05 + 0.03 * ph) * H;
+      if (f > 1) r *= Math.max(0.35, 1 - (f - 1) * 1.6); // above the head the tongues draw in to points
+      const a = a0 + 0.22 * Math.sin(t * 2.1 + i * 1.7 + ph * 3.2);
+      const env = Math.min(1, ph * 8) * (1 - ph) ** 1.4, fl = 1 - fk * 0.3 * (0.5 + 0.5 * Math.sin(t * 12 + i * 5.3 + j * 1.9));
+      put(r * Math.cos(a), y, r * Math.sin(a), flameCol(core, main, tp, ph, TMP), A * env * fl, (0.17 + 0.05 * P) * H * (1 - 0.55 * ph));
+    }
+  }
+  // 60+: a faint wider glow round the flame, rising slowly
+  if (tier >= 2) for (let i = 0, n = N(4 + 2 * tier, 3); i < n; i++) {
+    const ph = (fr(i, 6) + t * spd0 * 0.45) % 1, a = fr(i, 7) * TAU + t * 0.1, y = (0.1 + ph * (1.6 + 0.2 * tier)) * H;
+    const r = (bodyR(y / BH) + 0.14) * H;
+    put(r * Math.cos(a), y, r * Math.sin(a), main, (0.03 + 0.03 * P) * Math.sin(ph * Math.PI), 0.5 * H);
+  }
+  // 75+: tall tongues off the shoulders and head, rising past it (higher at 90 and 100)
+  if (shape.tall) {
+    const n = N(2 + 2 * (tier - 2), 2), mm = N(14, 10), tall = (0.35 + 0.2 * (tier - 3)) * H * (0.8 + 0.4 * P);
+    for (let i = 0; i < n; i++) {
+      const a0 = ((i + 0.5 * fr(i, 8)) / n) * TAU + 0.3, spd = spd0 * 0.8 * (0.8 + 0.4 * fr(i, 9)), tp = world ? hue(i + 3, n) : tip;
+      for (let j = 0; j < mm; j++) {
+        const ph = (fr(i, 10) + t * spd + j / mm) % 1, y = (1.35 + 0.35 * fr(i, 11)) * H + ph * tall, r = (0.2 - 0.07 * ph) * H;
+        const a = a0 + 0.4 * Math.sin(t * 1.7 + i * 2.3 + ph * 4);
+        const env = Math.min(1, ph * 8) * (1 - ph) ** 2.2, fl = 1 - fk * 0.3 * (0.5 + 0.5 * Math.sin(t * 11 + i * 3.7 + j * 2.3));
+        put(r * Math.cos(a), y, r * Math.sin(a), flameCol(core, main, tp, ph, TMP), A * 0.8 * env * fl, 0.15 * H * (1 - 0.35 * ph));
+      }
+    }
+  }
+  // 90+: a few embers lifting off the tips, and a glow on the ground
+  if (shape.embers) {
+    for (let i = 0, n = N(3 + 2 * (tier - 4), 2); i < n; i++) {
+      const ph = (fr(i, 12) + t * 0.45 * (0.7 + 0.6 * fr(i, 13))) % 1, a = fr(i, 14) * TAU + ph * 1.5, r = (0.25 + 0.3 * fr(i, 15) + 0.15 * ph) * H;
+      put(r * Math.cos(a), (1 + 1.2 * ph) * H, r * Math.sin(a), core, (1 - ph) ** 2 * 0.7 * (0.6 + 0.4 * Math.sin(t * 9 + i * 4)), 0.022 * H);
+    }
+    put(0, 0.08 * H, 0, main, 0.05 + 0.03 * (tier - 4), 1.2 * H);
+  }
+  // black smoke in the flame: the shadow, death and hellfire kinds (their mark), and evil karma
+  const dark = (row.layers > 0 && FLAME_DARK.has(row.kind)) || karma === 'evil' || karma === 'fiend';
+  if (dark) {
+    const fiend = karma === 'fiend', n = N((fiend ? 10 : 6) + 3 * tier, 4), sc = row.kind === 'infernal' || fiend ? SMOKE_RED : SMOKE_DARK;
+    for (let i = 0; i < n; i++) {
+      const ph = (fr(i, 16) + t * spd0 * 0.6) % 1, a = fr(i, 17) * TAU + 0.3 * Math.sin(t + i), y = (0.05 + reach * 1.8 * fr(i, 18)) * H + ph * len0 * 1.6;
+      const r = (bodyR(y / BH) + 0.08) * H;
+      smoke(r * Math.cos(a), y, r * Math.sin(a), sc, (0.16 + 0.1 * P) * (fiend ? 1.5 : 1) * Math.min(1, ph * 6) * (1 - ph), (0.22 + 0.25 * ph) * H);
+    }
+  }
+  if (!ex) return;
+  const yaw = row.model.rotation?.y || 0, fx = Math.sin(yaw), fz = Math.cos(yaw), sx = fz, sz = -fx;
+  const haloed = karma === 'saint' || karma === 'good';
+  if (haloed) { // a thin golden ring over the head
+    const n = N(karma === 'saint' ? 18 : 12, 8), R = 0.22 * H;
+    for (let i = 0; i < n; i++) { const a = (i / n) * TAU + t * 0.3; put(R * Math.cos(a), 1.98 * H, R * Math.sin(a), GOLD, (karma === 'saint' ? 0.55 : 0.4) * (0.85 + 0.15 * Math.sin(t * 1.5 + i)), 0.07 * H); }
+  }
+  if (karma === 'fiend') { // eyes that glow red out of the smoke
+    const eye = 0.055 * H, glare = 0.6 + 0.2 * Math.sin(t * 2);
+    for (const side of [-1, 1]) put(fx * 0.17 * H + side * sx * eye, 1.68 * H, fz * 0.17 * H + side * sz * eye, CRIMSON, glare, 0.06 * H);
+  }
+  // a small star for every class at its last level, turning slowly over the head in that class's colour
+  const ns = Math.min(8, row.stars.length), ys = (haloed ? 2.2 : 2.08) * H, RS = 0.38 * H;
+  for (let i = 0; i < ns; i++) {
+    const a = (i / ns) * TAU + t * 0.35, x = RS * Math.cos(a), z = RS * Math.sin(a), y = ys + 0.03 * H * Math.sin(t * 1.5 + i);
+    const c = rgb(AURA_KINDS[kindOfClass(row.stars[i])]?.col[0] ?? 0xffffff), tw = 0.5 + 0.15 * Math.sin(t * 3 + i * 2), d = 0.06 * H;
+    put(x, y, z, WHITE, tw, 0.09 * H);
+    put(x + d, y, z, c, tw * 0.8, 0.045 * H); put(x - d, y, z, c, tw * 0.8, 0.045 * H); put(x, y + d, z, c, tw * 0.8, 0.045 * H); put(x, y - d, z, c, tw * 0.8, 0.045 * H);
+  }
+}
+
 // Particle batches, depth-tested. Only rebuild the shortlist five times a second.
 export class Auras {
   init(scene) {
@@ -441,10 +546,11 @@ export class Auras {
     if (s.auraStyle === 'Classic') this.classic(s, t / 1.8);
     else {
       const q = ({ Minimal: 0.55, Standard: 0.8, High: 1 }[s.auraQuality] || 0.55) * ({ Sparse: 0.6, Normal: 1, Dense: 1.5 }[s.auraDensity] || 1);
+      const draw = s.auraStyle === 'Dynamic' ? drawAura : drawFlame;
       for (const row of this.rows) {
         if (!row.model.visible || !row.model.parent) continue;
         const p = row.model.position;
-        drawAura(G, Sm, row, p.x, p.y, p.z, t, q);
+        draw(G, Sm, row, p.x, p.y, p.z, t, q);
       }
     }
     G.flush(); Sm.flush();

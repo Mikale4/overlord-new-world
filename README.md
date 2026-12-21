@@ -5319,7 +5319,7 @@ she has (+40% at level 50).
 **Her deck** (the Magician's Deck passive, from Magician 1) is a real deck: 52 cards and 2 Jokers, shuffled when a
 fight begins.
 - **Drawing.** She starts with 3 cards and draws 1 each turn, up to 5 in hand. Card Sharp (Arcane Harlequin 3) draws
-  2, and Full Sleeve (Wicked Wonder 3) raises the cap to 7. When the deck runs out, her played cards are shuffled back
+  2, and Full Sleeve (Wicked Wonder 1) raises the cap to 7. When the deck runs out, her played cards are shuffled back
   in.
 - **Suits.** Every card play uses the cards she holds. Spades cut, hearts mend, clubs knock and diamonds guard, and
   a higher card hits harder.
@@ -5333,11 +5333,26 @@ fight begins.
 - **Hat Trick** (Mad Hatter 1) puts a top hat on a foe. Her cards never miss it, and it may fumble. If it falls, the hat
   comes home with two cards.
 - **Phantom Double** (Phantom Illusionist 1) is a pair of doubles that take blows aimed at her.
-- **Into the Wonder Garden** (Phantom Illusionist 3) and **Wonderland** (Wicked Wonder 1) put the Wonder Garden
-  onto the field.
 - **Long Throw** (Grand Prestidigitator 10) is a passive: her thrown card plays reach 2 cells farther.
-- **Paradox** (Grand Trickster 3) is once a battle: the blow that would fell her didn't happen.
-- **Grand Finale** (Grand Trickster 5) plays every card in her hand at once.
+- **Grand Finale** (Grand Trickster 3) plays every card in her hand at once.
+
+**The Wonder Garden is top tier.** Everything of hers that opens it sits at the top rank of its class:
+- **Into the Wonder Garden** (Phantom Illusionist 5). She steps into the garden and nothing on the field can touch
+  her. At the start of her next turn she steps out at a cell she chose within 6, with 15% of her HP back and 2 cards
+  drawn.
+- **Wonderland** (Wicked Wonder 5) is her domain. Once a battle, the Wonder Garden comes down over the whole field
+  until the start of her third turn after. While it stands:
+  - her card plays never miss;
+  - at the start of each foe's turn the garden deals it a card off her deck: 4 + 40% of Trick power by the card,
+    never missing, and a court card does its suit's worst;
+  - foes shrink (−20% damage) and are slowed, and her friends (and she) grow (+20% damage);
+  - she draws a card more each turn.
+  When it closes she is spent: no card plays on that turn. The field glows pink and petals fall while it stands.
+- **Paradox** (Grand Trickster 5) is a passive, once a battle: the blow that would fell her didn't happen (anything
+  but an execution).
+  - She is left at 1 HP, rid of poison, burning and bleeding, and in the Wonder Garden for 2 turns: she sits out her
+    next turn there and steps out at the start of the one after, with 15% of her HP back and 2 cards drawn.
+  - It can't happen when she is the last of her side still alive. A summoned creature doesn't count.
 
 On Auto she plays all of this herself. In tests she beat ogre packs at levels 20 to 50 and vampire brides at 73. A
 pair of elder lich bosses at 73 still beats her: they outrange her and she can't heal through it.

@@ -64,6 +64,7 @@ export class VFX {
     for (const f of this.flights) { this.scene.remove(f.obj); f.done(); }
     this.flights = [];
     this.setGround([]);
+    this.setDomain([]);
     this.GLOW.list.length = 0; this.SOLID.list.length = 0;
   }
 
@@ -284,7 +285,32 @@ export class VFX {
       this.groundFx.set(k, g);
     }
   }
+  // Trap Trick's domain (Wonderland, rpg/trickery.js): the Wonder Garden's glow over every open cell of the field, drawn
+  // as one instanced mesh (a field can be hundreds of cells), with petals drifting down at a steady rate over all of it
+  setDomain(points) {
+    const key = points.length ? points.length + ':' + points.map((p) => p.x.toFixed(1) + ',' + p.z.toFixed(1)).join(';') : '';
+    if (this.domFx?.key === key) return;
+    if (this.domFx) { this.scene.remove(this.domFx.mesh); this.domFx.mesh.geometry.dispose(); this.domFx.mesh.material.dispose(); this.domFx = null; }
+    if (!points.length) return;
+    const geo = new THREE.PlaneGeometry(1.15, 1.15); geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({ map: glowTex, color: GROUND_COL.wonder, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.3 });
+    const mesh = new THREE.InstancedMesh(geo, mat, points.length), M = new THREE.Matrix4();
+    points.forEach((p, i) => { M.makeTranslation(p.x, p.y + 0.06, p.z); mesh.setMatrixAt(i, M); });
+    mesh.instanceMatrix.needsUpdate = true; mesh.frustumCulled = false;
+    this.scene.add(mesh);
+    this.domFx = { key, mesh, mat, points, acc: 0 };
+  }
   stepGround(dt, time) {
+    const D = this.domFx;
+    if (D) {
+      D.mat.opacity = 0.26 + Math.sin(time * 1.4) * 0.06;
+      D.acc += dt;
+      while (D.acc > 0.03) {
+        D.acc -= 0.03;
+        const P = D.points[(Math.random() * D.points.length) | 0];
+        this.p({ x: P.x + rnd(-0.5, 0.5), y: P.y + rnd(1.4, 2.4), z: P.z + rnd(-0.5, 0.5), vx: rnd(-0.3, 0.3), vy: -rnd(0.3, 0.6), vz: rnd(-0.3, 0.3), g: 0, drag: 0.4, life: rnd(2, 3), size: 0.07, size1: 0.05, col: pick([0xff9ad8, 0xffe08a, 0xc89aff, 0xffffff]) });
+      }
+    }
     for (const g of this.groundFx.values()) {
       g.acc += dt;
       const P = g.pos;

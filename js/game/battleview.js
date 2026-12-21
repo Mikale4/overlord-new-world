@@ -1244,6 +1244,8 @@ export class BattleView {
     // a guardian's marks (rpg/bossrules.js): where a star will fall, the eye of the storm, seeds, the peak
     for (const c of this.b.bqMarks?.() || []) { if (this.b.grid.blocked[this.b.idx(c.x, c.z)]) continue; const p = this.wpos(c.x, c.z); cells.push({ x: p.x, y: p.y, z: p.z, type: c.type, key: 'bq:' + c.type + ':' + c.x + ',' + c.z }); }
     this.vfx.setGround(cells);
+    // Trap Trick's domain (Wonderland, rpg/trickery.js): the Wonder Garden over the whole field
+    this.vfx.setDomain((this.b.tkDomCells?.() || []).map(([x, z]) => this.wpos(x, z)));
   }
   float(model, text, cls, dtype) {
     const f = el('div', 'floater ' + cls + (dtype && dtype !== 'weapon' ? ' el-' + dtype : ''));

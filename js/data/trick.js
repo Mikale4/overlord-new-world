@@ -20,15 +20,15 @@ export const TRICK_CLASSES = {
     req: [{ cls: 'magician', lvl: 5 }, { level: 12 }], grants: { 1: ['harlequin_flip'], 3: ['card_sharp'], 5: ['evasion'] },
     desc: 'The magician as acrobat: a flip out of reach, and hands fast enough to draw two cards for every one.' },
   phantom_illusionist: { ...T, name: 'Phantom Illusionist', racial: true, max: 5, hp: 5, mp: 4, sp: 1, bab: 0.3, growth: { int: 0.5, cha: 0.2 }, caster: 'arcane', casterMult: 0.5,
-    req: [{ cls: 'magician', lvl: 5 }, { level: 25 }], grants: { 1: ['phantom_double'], 3: ['into_the_garden'], 5: ['smoke_and_mirrors'] },
+    req: [{ cls: 'magician', lvl: 5 }, { level: 25 }], grants: { 1: ['phantom_double'], 3: ['smoke_and_mirrors'], 5: ['into_the_garden'] },
     desc: 'The magician as illusionist: doubles that take the blows meant for her, and a door into the Wonder Garden, which is hers.' },
   fate_dealer: { ...T, name: 'Fate Dealer', racial: true, max: 5, hp: 5, mp: 3, sp: 2, bab: 0.3, growth: { int: 0.3, wis: 0.2, cha: 0.2 },
     req: [{ cls: 'magician', lvl: 5 }, { level: 35 }], grants: { 1: ['stack_the_deck'], 3: ['loaded_deck'], 5: ['deal_fate'] },
     desc: 'The magician as dealer: a deck that never gives her a bad card twice, and a hand dealt to everyone else.' },
   wicked_wonder: { ...T, name: 'Wicked Wonder', racial: true, max: 5, hp: 7, mp: 5, sp: 3, bab: 0.35, growth: { int: 0.4, dex: 0.4, cha: 0.3 }, caster: 'arcane', casterMult: 0.5,
     req: [{ cls: 'magician', lvl: 5 }, { anyOf: [{ cls: 'arcane_harlequin', lvl: 5 }, { cls: 'phantom_illusionist', lvl: 5 }], text: 'Arcane Harlequin 5 or Phantom Illusionist 5' }, { level: 50 }],
-    grants: { 1: ['wonderland'], 3: ['full_sleeve'], 5: ['jokers_wild'] },
-    desc: 'Where the magician ends up: the Wonder Garden brought onto the field, a sleeve with no bottom, and more Jokers than any honest deck holds.' },
+    grants: { 1: ['full_sleeve'], 3: ['jokers_wild'], 5: ['wonderland'] },
+    desc: 'Where the magician ends up: a sleeve with no bottom, more Jokers than any honest deck holds, and at the top of it Wonderland, her domain: the Wonder Garden brought down over the whole field.' },
 
   // ---------------- her jobs
   grand_prestidigitator: { ...T, name: 'Grand Prestidigitator', tier: 'advanced', max: 15, hp: 5, mp: 3, sp: 2, bab: 0.35, growth: { dex: 0.35, int: 0.35, cha: 0.1 }, armor: 'light', weapons: 'simple', caster: 'arcane', casterMult: 0.5,
@@ -56,8 +56,8 @@ export const TRICK_CLASSES = {
     req: [{ cls: 'hex_dealer', lvl: 10 }, { cls: 'fate_dealer', lvl: 5 }, { level: 60 }], grants: { 1: ['off_with_their_heads'], 3: ['royal_decree'], 5: ['spade_court'] },
     desc: 'The highest card in the deck, by her reckoning. A spade that ends fights, and a decree that her side wins them.' },
   grand_trickster: { ...T, name: 'Grand Trickster', tier: 'rare', max: 5, hp: 8, mp: 5, sp: 3, bab: 0.4, growth: { int: 0.5, dex: 0.5, cha: 0.3 }, armor: 'light', weapons: 'simple', caster: 'arcane', casterMult: 0.5,
-    req: [{ cls: 'wicked_wonder', lvl: 3 }, { cls: 'cheshire_trickster', lvl: 5 }, { cls: 'queen_of_spades', lvl: 3 }, { level: 75 }], grants: { 1: ['the_prestige'], 3: ['paradox'], 5: ['grand_finale'] },
-    desc: 'The last trick (with the Paradox Magician in it): two places traded in a blink, a fall that did not happen, and every card in her hand played at once.' },
+    req: [{ cls: 'wicked_wonder', lvl: 3 }, { cls: 'cheshire_trickster', lvl: 5 }, { cls: 'queen_of_spades', lvl: 3 }, { level: 75 }], grants: { 1: ['the_prestige'], 3: ['grand_finale'], 5: ['paradox'] },
+    desc: 'The last trick (with the Paradox Magician in it): two places traded in a blink, every card in her hand played at once, and at the top of it a fall that did not happen.' },
 };
 // the order she grows into them on her own (sim/traptrick.js), once each is open to her
 export const TRICK_PATH = ['grand_prestidigitator', 'arcane_harlequin', 'arcane_jester', 'hex_dealer', 'mad_hatter', 'phantom_illusionist', 'fate_dealer', 'phantom_puppeteer',
@@ -94,7 +94,7 @@ export const TRICK_ABILITIES = {
   diamond_guard: { ...TK, ...DECK, name: 'Diamond Guard', kind: 'buff', tk: 'card', card: 'D', range: 4, target: 'ally', desc: 'Plays her highest diamond on a friend within 4 (or herself): a barrier of 6 + 70% of Trick power, by the card, for 3 turns. A court diamond also raises their Magic Defence by 25%.' },
   show_hand: { ...TK, ...DECK, name: 'Show Hand', kind: 'spell', tk: 'showhand', cd: 2, range: 5, aoe: 1, target: 'cell', dtype: 'arcane', desc: 'Lays down her whole hand (3 cards at least) as a poker hand, and it goes off on the foes within 1 of a cell within 5: 8 + Trick power × the hand (high card 70%, a pair 100%, two pair 130%, three of a kind 160%, a straight 190%, a flush 210%, a full house 250%, four of a kind 290%, a straight flush 340%, five of a kind 370%, a royal flush 400%; a straight flush or better reaches 2 cells). Jokers are wild. Her hand is empty after.' },
   // (Grand Prestidigitator 10; rpg/combat.js abilityRange: TK_LONG)
-  long_throw: { ...TK, name: 'Long Throw', kind: 'passive', mods: {}, desc: 'A flick of the wrist that sends a card the length of a stage: her attacking plays and curses that reach 5 or more (Spade Edge, Show Hand, Off With Their Heads, Deal Fate, Juggler\'s Volley, Hex Card, Bad Beat, Dead Man\'s Hand, Hat Trick, Dance Puppet, Mistress of Illusions, Wonderland) reach 2 cells farther.' },
+  long_throw: { ...TK, name: 'Long Throw', kind: 'passive', mods: {}, desc: 'A flick of the wrist that sends a card the length of a stage: her attacking plays and curses that reach 5 or more (Spade Edge, Show Hand, Off With Their Heads, Deal Fate, Juggler\'s Volley, Hex Card, Bad Beat, Dead Man\'s Hand, Hat Trick, Dance Puppet, Mistress of Illusions) reach 2 cells farther.' },
   watch_closely: { ...TK, name: 'Watch Closely', kind: 'passive', mods: { eva: 5, crit: 5 }, desc: 'Look at this hand, not that one: +5 Evasion and +5% critical-hit chance.' },
   // ---- Arcane Harlequin
   harlequin_flip: { ...TK, name: 'Harlequin Flip', kind: 'utility', tk: 'flip', quick: true, sp: 4, cd: 3, range: 3, target: 'cell', desc: 'A flip to an empty cell within 3, and +15 Evasion until her next turn. It leaves her action free.' },
@@ -108,7 +108,9 @@ export const TRICK_ABILITIES = {
   loaded_deck: { ...TK, name: 'Loaded Deck', kind: 'passive', mods: {}, desc: 'A card under 5 she draws goes straight back, and she draws again (once for each draw).' },
   deal_fate: { ...TK, ...DECK, name: 'Deal Fate', kind: 'spell', tk: 'fate', mp: 8, cd: 4, range: 5, aoe: 2, target: 'cell', dtype: 'arcane', desc: 'Deals a card off the top of her deck to every foe within 2 of a cell within 5: each takes 4 + 50% of Trick power by its card, and a court card does its suit\'s worst to it (a spade bleeds it, a heart charms it, a club may stun it, a diamond cracks its armour).' },
   // ---- Wicked Wonder
-  wonderland: { ...TK, name: 'Wonderland', kind: 'spell', tk: 'wonder', mp: 12, cd: 5, range: 5, aoe: 2, target: 'cell', desc: 'The Wonder Garden spills onto the field within 2 of a cell within 5, for 3 rounds. A foe that starts its turn in it shrinks (−20% damage) and is slowed; a friend grows (+20% damage).' },
+  // her domain: the Wonder Garden over the whole field, once a battle (rpg/trickery.js tkDomTurn). Everything of hers that
+  // opens the garden sits at the top rank of its class (Into the Wonder Garden, Wonderland, Paradox).
+  wonderland: { ...TK, name: 'Wonderland', kind: 'spell', tk: 'wonder', mp: 20, uses: 1, target: 'self', desc: 'Her domain. Once a battle, the Wonder Garden comes down over the whole field until the start of her third turn after. While it stands: her card plays never miss; at the start of each foe\'s turn the garden deals it a card off her deck (4 + 40% of Trick power by the card, and it never misses; a court card does its suit\'s worst), and the foe shrinks (−20% damage) and is slowed; her friends (and she) grow (+20% damage); and she draws a card more each turn. When it closes she is spent: no card plays on that turn.' },
   full_sleeve: { ...TK, name: 'Full Sleeve', kind: 'passive', mods: {}, desc: 'She can hold 7 cards, and starts each fight with 4.' },
   jokers_wild: { ...TK, name: 'Jokers Wild', kind: 'passive', mods: {}, desc: 'Two more Jokers in her deck (4), and a Joker plays at 135%.' },
   // ---- Grand Prestidigitator
@@ -150,7 +152,7 @@ export const TRICK_ABILITIES = {
   spade_court: { ...TK, name: 'Spade Court', kind: 'passive', mods: {}, desc: 'Every spade she plays counts as a court card.' },
   // ---- Grand Trickster
   the_prestige: { ...TK, name: 'The Prestige', kind: 'utility', tk: 'prestige', mp: 10, cd: 4, range: 8, target: 'any', desc: 'She and anyone within 8 trade places in a blink. A foe moved so is Off Guard for a turn.' },
-  paradox: { ...TK, name: 'Paradox', kind: 'passive', mods: {}, desc: 'Once a battle, the blow that would fell her did not happen (anything but an execution): she is left at 1 HP, rid of poison, burning and bleeding, in the Wonder Garden, and steps out at the start of her next turn.' },
+  paradox: { ...TK, name: 'Paradox', kind: 'passive', mods: {}, desc: 'Once a battle, the blow that would fell her did not happen (anything but an execution): she is left at 1 HP, rid of poison, burning and bleeding, in the Wonder Garden for 2 turns: she sits out her next turn there and steps out at the start of the one after, with 15% of her HP back and 2 cards drawn. It cannot happen when she is the last of her side still alive.' },
   grand_finale: { ...TK, ...DECK, name: 'Grand Finale', kind: 'spell', tk: 'finale', mp: 16, cd: 6, target: 'self', aoe: 6, desc: 'Every card in her hand at once, at full strength: spades and clubs at random foes within 6, hearts on the most hurt friend, diamonds as barriers on the friend with the least. Then she draws a fresh hand of 5.' },
   // ---- her umbrella (data/items.js tt_umbrella grants it)
   open_umbrella: { ...TK, name: 'Open the Umbrella', kind: 'buff', sp: 2, cd: 3, target: 'self', selfStatus: [['brolly', 1, 2]], desc: 'Raincheck, open over her shoulder for 2 turns: arrows, shots, thrown things and spells do 40% less to her, and nothing can knock her back.' },

@@ -213,8 +213,16 @@ export const Trickery = {
   // At the start of u's turn (after its burns and regeneration, combat.js startTurn): she steps out of the Wonder
   // Garden; a hatted foe may fumble with the hat; she draws.
   tkStartTurn(u) {
+    if (u.tk?.burnt) u.tk.burnt = false; // spent for one turn after Wonderland closed
+    if (this.tkDom) { this.tkDomTurn(u); if (!u.alive || this.state !== 'active') return; }
     if (u.garden) {
       const g = u.garden;
+      // Paradox keeps her there 2 turns: the first passes in the garden
+      if (--g.turns > 0) {
+        this.emit({ type: 'skip', uid: u.uid, text: `${u.name} is still in the Wonder Garden, and steps out at the start of her next turn.` });
+        this.skipTurn = true;
+        return;
+      }
       u.garden = null;
       this.unstow(u, g);
       this.emit({ type: 'text', uid: u.uid, text: `${u.name} steps out of the Wonder Garden.` });
@@ -234,7 +242,43 @@ export const Trickery = {
         this.skipTurn = true;
       }
     }
-    if (u.tk && !u.stowed) this.tkDraw(u, this.tkHas(u, 'card_sharp') ? 2 : 1);
+    if (u.tk && !u.stowed) this.tkDraw(u, (this.tkHas(u, 'card_sharp') ? 2 : 1) + (this.tkDom?.uid === u.uid ? 1 : 0));
+  },
+  // ---------------------------------------------------------------- Wonderland, her domain (Wicked Wonder 5)
+  // tkDom: { uid, side, left } while the Wonder Garden holds the whole field. At the start of every turn while it stands:
+  // a foe is dealt a card off her deck (a sure blow) and shrinks and is slowed; a friend (and she) grows. Her own turns
+  // count it down, and when it closes at the start of her third turn after, she is spent for that turn.
+  tkDomTurn(u) {
+    const D = this.tkDom, src = this.units.find((v) => v.uid === D.uid);
+    if (!src?.alive) { this.tkDom = null; this.emit({ type: 'text', text: 'The Wonder Garden fades from the field.' }); this.emit({ type: 'ground' }); return; }
+    if (u === src && --D.left <= 0) {
+      this.tkDom = null;
+      if (u.tk) u.tk.burnt = true;
+      this.emit({ type: 'callout', uid: u.uid, label: 'Wonderland closes', text: `The Wonder Garden lifts from the field, and ${u.name} is spent: no card plays this turn. (Wonderland)` });
+      this.emit({ type: 'ground' });
+      return;
+    }
+    if (u.stowed) return;
+    if (u.side === D.side) { if (this.tkBrief(src, u, 'atk_up', 0.2)) this.emit({ type: 'text', uid: u.uid, text: `${u.name} grows in the Wonder Garden. (+20% damage this turn)` }); return; }
+    if (u.side === 'neutral' || !this.hostile(src, u)) return;
+    const c = src.tk && this.tkPull(src);
+    if (c) {
+      src.tk.disc.push(c);
+      const k = cardK(c.r);
+      this.emit({ type: 'text', uid: u.uid, text: `The Wonder Garden deals ${u.name} ${cardName(c)}.` });
+      this.resolveOn(src, u, { ...ABILITIES.wonderland, tk: null, kind: 'spell', power: 0.4 * k, base: 4 * k, aoe: 0, sure: true, dtype: 'arcane' }, 'wonderland', false);
+      if (u.alive && court(c)) this.tkFlourish(src, u, c);
+      if (!u.alive) return;
+    }
+    const a = this.tkBrief(src, u, 'atk_down', 0.2, TRICK_ILL), b = this.tkBrief(src, u, 'slow', 0, TRICK_ILL);
+    if (a || b) this.emit({ type: 'text', uid: u.uid, text: `${u.name} shrinks in the Wonder Garden.` });
+  },
+  // the cells under her domain, for the battle view (game/battleview.js syncGround)
+  tkDomCells() {
+    if (!this.tkDom) return [];
+    const out = [];
+    for (let z = 0; z < this.grid.h; z++) for (let x = 0; x < this.grid.w; x++) if (!this.grid.blocked[this.idx(x, z)] && !this.groundAt(x, z)) out.push([x, z]);
+    return out;
   },
   // The play itself (combat.js actNow, after its costs are paid). sneak: she was hidden when she played it.
   tkAct(u, id, ab, tx, tz, sneak) {
@@ -324,8 +368,9 @@ export const Trickery = {
         return;
       }
       case 'wonder': {
-        this.addGround(this.tkCells(tx, tz, ab.aoe || 2), 'wonder', 3, u);
-        this.emit({ type: 'text', uid: u.uid, text: `The Wonder Garden spills onto the field: flowers taller than people, and everything the wrong size.` });
+        this.tkDom = { uid: u.uid, side: u.side, left: 3 };
+        this.emit({ type: 'phase', uid: u.uid, title: 'Wonderland', sub: u.name, text: `${u.name} opens Wonderland. The Wonder Garden comes down over the whole field: flowers taller than people, everything the wrong size, and every card of hers finds its mark.` });
+        this.emit({ type: 'ground' });
         return;
       }
       case 'trap': {
@@ -428,8 +473,8 @@ export const Trickery = {
   },
   // into the Wonder Garden: off the field (as one swallowed is, rpg/racial.js stow) until the start of her next turn,
   // when she steps out at (x, z) or the nearest free cell to it
-  tkGarden(u, x, z, text) {
-    u.garden = { x, z };
+  tkGarden(u, x, z, text, turns = 1) {
+    u.garden = { x, z, turns };
     this.emit({ type: 'text', uid: u.uid, text });
     this.stow(u, u);
   },
@@ -512,7 +557,7 @@ export const Trickery = {
     return { m, k, notes };
   },
   // her card plays never miss a hatted foe
-  tkSure(u, t, ab) { return ab.school === 'trick' && this.has(t, 'hatted') && this.hostile(u, t); },
+  tkSure(u, t, ab) { return ab.school === 'trick' && (this.has(t, 'hatted') || this.tkDom?.uid === u.uid) && this.hostile(u, t); },
   // A double (Phantom Double) or a mask (Masquerade) takes a blow aimed at t alone that would have landed
   // (combat.js strikeRoll). Area blows find the real one.
   tkDecoy(u, t, ab) {
@@ -527,10 +572,12 @@ export const Trickery = {
   // Paradox: once a battle, the blow that would fell her did not happen (combat.js damage)
   tkSave(t) {
     if (!this.tkHas(t, 'paradox') || t.paradoxUsed || t.stowed || t.garden) return false;
+    // not when she is the last of her side still alive (a summoned creature or a prop does not count)
+    if (!this.units.some((v) => v !== t && v.alive && v.side === t.side && !v.summoner && !v.prop)) return false;
     t.paradoxUsed = true; t.hp = 1;
     t.statuses = t.statuses.filter((s) => !['poison', 'burn', 'bleed', 'rot'].includes(s.id));
     this.emit({ type: 'callout', uid: t.uid, label: 'Paradox', text: `The blow that would have felled ${t.name} did not happen. (Paradox)` });
-    this.tkGarden(t, t.x, t.z, `${t.name} is in the Wonder Garden.`);
+    this.tkGarden(t, t.x, t.z, `${t.name} is in the Wonder Garden, for 2 turns.`, 2);
     return true;
   },
   // a hatted foe falls: the hat comes home with 2 cards in it (combat.js kill)
@@ -639,12 +686,14 @@ export const Trickery = {
         return each * (ab.tk === 'pickup' ? Math.min(8, fs.length * 4) * 0.8 : 2.4) - cost;
       }
       case 'wonder': {
+        // her domain, once a battle: about 2 to 3 cards dealt to each foe, a shrunk and slowed foe and a grown friend for
+        // 3 rounds, set against the turn she is spent when it closes
+        if (this.tkDom) return 0;
+        const A = { ...ab, tk: null, kind: 'spell', power: 0.4, base: 4, aoe: 0, sure: true, dtype: 'arcane' };
         let v = 0;
-        for (const x of this.tkArea(tx, tz, ab.aoe || 2)) {
-          if (x.side === u.side) v += this.dps(x) * 0.2 * 2;
-          else if (this.hostile(u, x)) v += this.dps(x) * 0.2 * 2 + this.statusValue(u, x, 'slow', 1, 2, 0, C, TRICK_ILL) * 0.5;
-        }
-        return v - cost;
+        for (const f of C.foes) if (!f.stowed) v += Math.min(this.expectedDamage(u, f, A, id, false) * 2.5, f.hp) + this.dps(f) * 0.2 * 3 + this.statusValue(u, f, 'slow', 1, 2, 0, C, TRICK_ILL) * 1.5;
+        for (const f of C.friends) v += this.dps(f) * 0.2 * 3;
+        return v - (8 + P * 0.6) - cost;
       }
       case 'trap': {
         if (!T.hand.length) return 0;

@@ -126,6 +126,26 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Her garden is top tier (Trap Trick).** The owner: "any skill or passive that mentions the garden has to be at the
+  max level of the class", Wonderland is "her domain expansion", and Paradox puts her "in the garden for 2 turns. And
+  if she is the only person alive, that passive cannot trigger." README "The Wonder Garden is top tier".
+  - data/trick.js grants: Phantom Illusionist 1 phantom_double, 3 smoke_and_mirrors, 5 into_the_garden; Wicked Wonder
+    1 full_sleeve, 3 jokers_wild, 5 wonderland; Grand Trickster 1 the_prestige, 3 grand_finale, 5 paradox. A test
+    checks that every ability whose text names the Wonder Garden or Wonderland sits at its class's `max`.
+  - Wonderland: `uses: 1`, target self, mp 20. rpg/trickery.js `this.tkDom = { uid, side, left: 3 }` (packed with
+    the battle by coopbattle pack, as it copies Battle fields). `tkDomTurn(u)` runs at the top of tkStartTurn: her own
+    turns count it down; at 0 it closes and sets `u.tk.burnt`. Foes are dealt a sure card (resolveOn with sure, 0.4/4
+    × cardK, court flourish) and shrink + slow; her side grows. `tkSure` covers every foe while it is hers. combat.js
+    canUse: `school === 'trick' && u.tk.burnt` → 'Spent (Wonderland)'. She draws +1 per turn while it stands. AI
+    'wonder' case values ~2.5 cards per foe plus shrink/slow/grow, minus her spent turn.
+  - Look: `tkDomCells()` (open cells with no other ground) → battleview syncGround → vfx `setDomain` (one
+    InstancedMesh of glow quads, petals at a fixed 33/s). The opening is a 'phase' event (banner).
+  - Paradox: `tkGarden(u, x, z, text, turns)`; `u.garden.turns` 2 from tkSave. tkStartTurn decrements and skips her
+    turn while turns remain. tkSave returns false when no other living, non-summoned, non-prop unit of her side
+    exists. Old saves with no `turns` step out as before.
+  - tests/rolls.test.mjs now leaves her tree out of the pool checks: her classes never roll (rolls.js falls back to
+    the class's own skill). Those 5 checks had failed since her tree was added.
+  - Tests: traptrick 17 pass; rolls 18 pass.
 - **Vivid colours (the default) and Legacy colours.** The owner asked for the Trap Trick look on everyone: "let this
   be the default moving forward. And then the Overlord colors can be called legacy colors". Settings `colours`
   ('vivid' | 'legacy', DEFAULT_SETTINGS 'vivid'). README "Colours: Vivid or Legacy colours".

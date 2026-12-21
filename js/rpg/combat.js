@@ -832,6 +832,7 @@ export class Battle {
     // what is in hand: a person's, or a monster in your service's (game.js monsterAlly), not a wild monster's
     const need = (u.kind === 'char' || u.handsCheck) && this.gearNeeds(u, ab.requires);
     if (need) return need;
+    if (ab.school === 'trick' && u.tk?.burnt) return 'Spent (Wonderland)'; // the turn after her domain closes (rpg/trickery.js)
     if (ab.tk) { const w = this.tkWhy(u, ab); if (w) return w; } // her cards: the right one in hand (rpg/trickery.js)
     if (ab.target === 'corpse' && !this.corpses.length) return 'No corpses';
     if (ab.revive && !this.corpses.some((c) => this.fallenAt(u, c.x, c.z))) return 'No one has fallen';

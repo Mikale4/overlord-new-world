@@ -7,7 +7,7 @@ import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
 import * as CH from '../js/rpg/character.js';
 import { ITEMS } from '../js/data/items.js';
 import { ABILITIES } from '../js/data/abilities.js';
-import { TRICK_BUILD, POKER } from '../js/data/trick.js';
+import { TRICK_BUILD, POKER, TRICK_CLASSES, TRICK_ABILITIES } from '../js/data/trick.js';
 import { buildTrapTrick, spawnTrapTrick, trickHour, showing, ttStartLevel, TT_LOW, TT_HIGH, TT_STOPS, SHOW_TO } from '../js/sim/traptrick.js';
 
 const store = new Map();
@@ -156,13 +156,90 @@ test('a double or a mask takes a blow aimed at her alone; an area blow finds her
   assert.equal(b.stat(T, 'decoy'), undefined, 'the last double is gone');
 });
 
-test('Paradox: once a battle the blow that would fell her does not happen', () => {
+test('Paradox: once a battle the blow that would fell her does not happen; 2 turns in the garden', () => {
   const { b, T } = fight(80);
   if (!T.passives.includes('paradox')) T.passives.push('paradox');
+  // the last of her side still alive: it cannot happen
+  assert.equal(b.tkSave(T), false, 'not when she is the only one of her side alive');
+  assert.equal(T.paradoxUsed, undefined);
+  // with a friend on the field it does
+  const F = unitFromMonster('wolf', 'ally', { lvl: 40 }); F.x = 2; F.z = 2; b.units.push(F);
   assert.ok(b.tkSave(T));
   assert.equal(T.hp, 1);
-  assert.ok(T.garden, 'she is in the Wonder Garden');
+  assert.ok(T.garden && T.stowed, 'she is in the Wonder Garden');
   assert.equal(b.tkSave(T), false, 'only once');
+  // her next turn passes in the garden; she steps out at the start of the one after
+  b.skipTurn = false;
+  b.tkStartTurn(T);
+  assert.ok(T.garden && T.stowed && b.skipTurn, 'the first turn passes in the garden');
+  b.skipTurn = false;
+  b.tkStartTurn(T);
+  assert.ok(!T.garden && !T.stowed, 'out at the start of the second');
+  assert.ok(T.hp > 1, 'with 15% of her HP back');
+  assert.ok(T.x >= 0 && T.z >= 0);
+  // a friend summoned by her side does not count as one still alive
+  const g = fight(80); g.T.passives.push('paradox');
+  const S = unitFromMonster('wolf', 'ally', { lvl: 40, summoner: g.T.uid }); S.x = 2; S.z = 2; g.b.units.push(S);
+  assert.equal(g.b.tkSave(g.T), false);
+});
+
+test('everything of hers that opens the Wonder Garden sits at the top rank of its class', () => {
+  const garden = Object.keys(TRICK_ABILITIES).filter((id) => /Wonder Garden|Wonderland/.test(TRICK_ABILITIES[id].desc) && id !== 'long_throw');
+  assert.deepEqual(garden.sort(), ['into_the_garden', 'paradox', 'wonderland']);
+  for (const id of garden) {
+    const [cid, C] = Object.entries(TRICK_CLASSES).find(([, c]) => Object.values(c.grants).some((l) => l.includes(id)));
+    const at = +Object.keys(C.grants).find((k) => C.grants[k].includes(id));
+    assert.equal(at, C.max, `${id} at ${cid} ${at}, its top rank is ${C.max}`);
+  }
+  assert.equal(TRICK_CLASSES.phantom_illusionist.grants[5][0], 'into_the_garden');
+  assert.equal(TRICK_CLASSES.wicked_wonder.grants[5][0], 'wonderland');
+  assert.equal(TRICK_CLASSES.grand_trickster.grants[5][0], 'paradox');
+  assert.ok(!/Wonderland/.test(TRICK_ABILITIES.long_throw.desc), 'Wonderland is not a reach-5 play any more');
+});
+
+test('Wonderland, her domain: the whole field, sure blows, cards dealt, once a battle, spent after', () => {
+  const { b, T, E } = fight(90, { foes: ['ogre', 'ogre'] });
+  if (!T.abilities.includes('wonderland')) T.abilities.push('wonderland');
+  T.mp = T.maxMp = Math.max(T.maxMp, 40);
+  b.cur = T;
+  assert.equal(b.canUse(T, 'wonderland'), null);
+  b.act(T, 'wonderland', T.x, T.z);
+  assert.ok(b.tkDom && b.tkDom.uid === T.uid, 'the domain stands');
+  assert.ok(b.events.some((e) => e.type === 'phase' && e.title === 'Wonderland'));
+  assert.ok(b.tkDomCells().length > 100, 'it covers the field');
+  T.acted = false; T.mp = T.maxMp;
+  assert.equal(b.canUse(T, 'wonderland'), 'Already used', 'once a battle');
+  // her card plays never miss inside it, at any foe
+  assert.ok(b.tkSure(T, E[0], ABILITIES.spade_edge));
+  // a foe's turn: dealt a card off her deck, shrunk and slowed
+  const hp = E[0].hp, pile = T.tk.deck.length + T.tk.disc.length + T.tk.hand.length;
+  b.tkStartTurn(E[0]);
+  assert.ok(E[0].hp < hp || !E[0].alive, 'the garden deals it a card');
+  assert.ok(b.events.some((e) => /The Wonder Garden deals/.test(e.text || '')));
+  assert.equal(T.tk.deck.length + T.tk.disc.length + T.tk.hand.length, pile, 'the card goes back to her pile');
+  if (E[0].alive) assert.ok(b.has(E[0], 'slow') || b.has(E[0], 'atk_down') || E[0].immune?.length, 'shrunk and slowed');
+  // her own turns: a card more, and it counts down; it closes at the start of her third turn after
+  const n = T.tk.hand.length;
+  T.tk.hand.length = Math.min(n, 2);
+  const before = T.tk.hand.length;
+  b.tkStartTurn(T);
+  assert.equal(T.tk.hand.length, Math.min(b.tkMax(T), before + (T.passives.includes('card_sharp') ? 2 : 1) + 1), 'a card more while it stands');
+  assert.ok(b.has(T, 'atk_up'), 'she grows in it');
+  b.tkStartTurn(T);
+  assert.ok(b.tkDom, 'still standing after her second turn');
+  b.tkStartTurn(T);
+  assert.equal(b.tkDom, null, 'closed at the start of her third');
+  assert.ok(T.tk.burnt);
+  T.acted = false;
+  assert.equal(b.canUse(T, 'spade_edge'), 'Spent (Wonderland)');
+  b.tkStartTurn(T);
+  assert.ok(!T.tk.burnt, 'spent for one turn only');
+  // the battle AI opens it when it is worth it
+  const g = fight(90, { foes: ['ogre', 'ogre', 'ogre'], at: 6 });
+  if (!g.T.abilities.includes('wonderland')) g.T.abilities.push('wonderland');
+  g.T.mp = g.T.maxMp = Math.max(g.T.maxMp, 40);
+  const C = { foes: g.E, friends: [g.T], hpF: 1 };
+  assert.ok(g.b.tkValue(g.T, 'wonderland', ABILITIES.wonderland, { x: g.T.x, z: g.T.z }, g.T.x, g.T.z, { ...C, foes: g.E }) > 0);
 });
 
 test('the battle AI plays her free deck work first, then a full turn', () => {

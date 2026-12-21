@@ -15,10 +15,13 @@ const { FORM_OF } = await import('../js/data/callings.js');
 const RL = await import('../js/data/rolls.js');
 const CH = await import('../js/rpg/character.js');
 
-const JOBS = Object.keys(CLASSES).filter((k) => !CLASSES[k].racial);
+const { TRICK_CLASSES } = await import('../js/data/trick.js');
+// Trap Trick's own tree (data/trick.js) is hers alone and teaches exactly what it names: nothing in it is rolled
+// (data/rolls.js slotOptions falls back to the class's own skill), so it is left out of the pool checks here.
+const JOBS = Object.keys(CLASSES).filter((k) => !CLASSES[k].racial && !TRICK_CLASSES[k]);
 const slots = (cls) => Object.entries(CLASSES[cls].grants || {}).flatMap(([lv, ids]) => ids.map((id) => [+lv, id]));
 const NEW = { ...ROLL_SKILLS, ...KIN_SKILLS, ...RACIAL_SKILLS };
-const RACIALS = Object.keys(CLASSES).filter((k) => CLASSES[k].racial);
+const RACIALS = Object.keys(CLASSES).filter((k) => CLASSES[k].racial && !TRICK_CLASSES[k]);
 
 test('the new skills are their own: none replaces a skill the game already had', () => {
   for (const [id, a] of Object.entries(NEW)) assert.equal(ABILITIES[id], a, `${id} is shadowed by an older ability of that id`);

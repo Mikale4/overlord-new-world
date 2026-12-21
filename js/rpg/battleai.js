@@ -1174,9 +1174,15 @@ export const BattleAI = {
   },
   // Every (cell, ability or item, target) option, valued; the best worth doing, or null.
   bestPlan(u, C) {
-    const reach = [...this.reachable(u).values()];
+    let reach = [...this.reachable(u).values()];
     const start = reach.find((n) => n.x === u.x && n.z === u.z) || { x: u.x, z: u.z, cost: 0 };
     const pos = new Map(reach.map((n) => [n.x + ',' + n.z, this.posValue(u, n, C)]));
+    // Trap Trick stepping through her Wonderland can stand almost anywhere (rpg/trickery.js tkBlinkCells): only the
+    // best-placed cells, and the best within a card's throw of a foe, are weighed for what to do from them
+    if (reach.length > 64 && this.tkBlinks?.(u)) {
+      const v = (n) => pos.get(n.x + ',' + n.z), by = reach.filter((n) => n !== start).sort((a, b) => v(b) - v(a));
+      reach = [...new Set([start, ...by.slice(0, 32), ...by.filter((n) => C.foes.some((f) => cheb(n.x, n.z, f.x, f.z) <= 5)).slice(0, 24)])];
+    }
     // standing still to act keeps the move for afterwards: shoot, then back off
     const canAfter = (C.role.after || C.hpF < 0.5 || u.traits.has('flow')) && !this.has(u, 'root');
     const bestAfter = canAfter ? Math.max(...pos.values()) : pos.get(start.x + ',' + start.z);

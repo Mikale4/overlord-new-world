@@ -110,7 +110,7 @@ export const TRICK_ABILITIES = {
   // ---- Wicked Wonder
   // her domain: the Wonder Garden over the whole field, once a battle (rpg/trickery.js tkDomTurn). Everything of hers that
   // opens the garden sits at the top rank of its class (Into the Wonder Garden, Wonderland, Paradox).
-  wonderland: { ...TK, name: 'Wonderland', kind: 'spell', tk: 'wonder', mp: 20, uses: 1, target: 'self', desc: 'Her domain. Once a battle, the Wonder Garden comes down over the whole field until the start of her third turn after. While it stands: her card plays never miss; at the start of each foe\'s turn the garden deals it a card off her deck (4 + 40% of Trick power by the card, and it never misses; a court card does its suit\'s worst), and the foe shrinks (−20% damage) and is slowed; her friends (and she) grow (+20% damage); and she draws a card more each turn. When it closes she is spent: no card plays on that turn.' },
+  wonderland: { ...TK, name: 'Wonderland', kind: 'spell', tk: 'wonder', mp: 20, uses: 1, target: 'self', desc: 'Her domain. Once a battle, the whole field becomes the Wonder Garden until the start of her third turn after. While it stands: every foe is slowed, and nothing resists or removes it; her friends regenerate 6% of their HP each turn and have +20 Evasion; she moves by stepping through the garden to any open cell within 10; each time she attacks, 60% of the time 1 to 3 cards off her deck fly at the foes she struck (5 + 45% of Trick power each, by the card); and her Evasion counts for nothing, but once a round the first attack that would hit her (spells too) misses. It ends at once if she falls or is stunned, asleep or frozen.' },
   full_sleeve: { ...TK, name: 'Full Sleeve', kind: 'passive', mods: {}, desc: 'She can hold 7 cards, and starts each fight with 4.' },
   jokers_wild: { ...TK, name: 'Jokers Wild', kind: 'passive', mods: {}, desc: 'Two more Jokers in her deck (4), and a Joker plays at 135%.' },
   // ---- Grand Prestidigitator
@@ -158,10 +158,15 @@ export const TRICK_ABILITIES = {
   open_umbrella: { ...TK, name: 'Open the Umbrella', kind: 'buff', sp: 2, cd: 3, target: 'self', selfStatus: [['brolly', 1, 2]], desc: 'Raincheck, open over her shoulder for 2 turns: arrows, shots, thrown things and spells do 40% less to her, and nothing can knock her back.' },
 };
 
-export const TRICK_STATUS_NAMES = { decoy: 'Phantom double', masked: 'Masked', hatted: 'Hatted', brolly: 'Under the umbrella' };
+export const TRICK_STATUS_NAMES = { decoy: 'Phantom double', masked: 'Masked', hatted: 'Hatted', brolly: 'Under the umbrella', wslow: 'Slowed in Wonderland', wgarden: 'In Wonderland', wland: 'Wonderland' };
+// Wonderland, her domain (rpg/trickery.js tkDom...): its numbers
+export const WONDERLAND = { rounds: 3, blink: 10, regen: 0.06, eva: 20, cardChance: 0.6, cardsMax: 3, cardPower: 0.45, cardBase: 5 };
 export const TRICK_STATUS_HELP = {
   decoy: 'the next blow aimed at them alone strikes a double or a mask instead',
   masked: 'the first blow aimed at them alone strikes only the mask',
   hatted: 'Trap Trick\'s cards never miss it and strike 25% harder; it may fumble with the hat and lose its turn',
   brolly: 'ranged blows and spells do 40% less; cannot be knocked back',
+  wslow: 'slowed while Trap Trick\'s Wonderland stands; nothing resists or removes it',
+  wgarden: 'regenerates 6% of HP each turn and has +20 Evasion while Wonderland stands',
+  wland: 'moves by stepping through the garden (any open cell within 10); 60% of the time her attacks send 1 to 3 cards after the foes struck; no Evasion, but the first attack each round that would hit her misses',
 };

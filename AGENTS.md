@@ -132,12 +132,22 @@ Done, and deployed:
   - data/trick.js grants: Phantom Illusionist 1 phantom_double, 3 smoke_and_mirrors, 5 into_the_garden; Wicked Wonder
     1 full_sleeve, 3 jokers_wild, 5 wonderland; Grand Trickster 1 the_prestige, 3 grand_finale, 5 paradox. A test
     checks that every ability whose text names the Wonder Garden or Wonderland sits at its class's `max`.
-  - Wonderland: `uses: 1`, target self, mp 20. rpg/trickery.js `this.tkDom = { uid, side, left: 3 }` (packed with
-    the battle by coopbattle pack, as it copies Battle fields). `tkDomTurn(u)` runs at the top of tkStartTurn: her own
-    turns count it down; at 0 it closes and sets `u.tk.burnt`. Foes are dealt a sure card (resolveOn with sure, 0.4/4
-    × cardK, court flourish) and shrink + slow; her side grows. `tkSure` covers every foe while it is hers. combat.js
-    canUse: `school === 'trick' && u.tk.burnt` → 'Spent (Wonderland)'. She draws +1 per turn while it stands. AI
-    'wonder' case values ~2.5 cards per foe plus shrink/slow/grow, minus her spent turn.
+  - Wonderland, rebuilt to the owner's own rules (a second pass the same day; the first pass's shrink/grow, cards at
+    the foes' turn start, sure blows, +1 draw and burnout are gone). `uses: 1`, target self, mp 20. Numbers in
+    data/trick.js `WONDERLAND` (rounds 3, blink 10, regen 0.06, eva 20, cardChance 0.6, cardsMax 3, cardPower 0.45,
+    cardBase 5). rpg/trickery.js `this.tkDom = { uid, side, left, dodge }` (packed with the battle by coopbattle
+    pack). `tkDomLive()` ends it when she is dead or has stun/sleep/frozen/shutdown (not charm). Marks `wslow`,
+    `wgarden`, `wland` (`dom: true`, re-added at each turn start, stripped by tkDomEnd) are only for the battle card;
+    the rules are worked out live:
+    - combat.js `slowed(u)` (Slow or `tkDomSlowed`) in speedOf and moveRange.
+    - attackCalc eva: 0 for her (`tkDomOwn`), +20 for her side (`tkDomEva`).
+    - strikeRoll: `tkDomDodge` after tkDecoy (a double still takes a blow first); `dodge` resets at her turn start.
+    - reachable/move: `tkBlinks` → `tkBlinkCells` (open cells within 10) / `tkBlink` ('teleport' event, tkLand).
+    - withCounters: after her action, `tkDomCards(u, struck)` from the ctrQ list.
+    - tkDomTurn at the top of tkStartTurn: her turns count down and reset the dodge; her side regenerates (fester
+      stops it).
+    - battleai bestPlan weighs only 56 of her ~400 blink cells (top by posValue, plus top within 5 of a foe): her
+      domain turn went from ~180 ms to ~57 ms in node.
   - Look: `tkDomCells()` (open cells with no other ground) → battleview syncGround → vfx `setDomain` (one
     InstancedMesh of glow quads, petals at a fixed 33/s). The opening is a 'phase' event (banner).
   - Paradox: `tkGarden(u, x, z, text, turns)`; `u.garden.turns` 2 from tkSave. tkStartTurn decrements and skips her
@@ -145,7 +155,7 @@ Done, and deployed:
     exists. Old saves with no `turns` step out as before.
   - tests/rolls.test.mjs now leaves her tree out of the pool checks: her classes never roll (rolls.js falls back to
     the class's own skill). Those 5 checks had failed since her tree was added.
-  - Tests: traptrick 17 pass; rolls 18 pass.
+  - Tests: traptrick 18 pass; rolls 18 pass; the ai_* and battleai files pass.
 - **Vivid colours (the default) and Legacy colours.** The owner asked for the Trap Trick look on everyone: "let this
   be the default moving forward. And then the Overlord colors can be called legacy colors". Settings `colours`
   ('vivid' | 'legacy', DEFAULT_SETTINGS 'vivid'). README "Colours: Vivid or Legacy colours".

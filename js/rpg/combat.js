@@ -26,7 +26,7 @@ const MAGIC_SCHOOL = { arcane: 1, necro: 1, nature: 1, divine: 1, song: 1, spiri
 const MENTAL = new Set(['fear', 'charm', 'sleep', 'taunt', 'atk_down']);
 // Festering: what a heal restores on a festering body (the rest is lost)
 export { FESTER_HEAL };
-const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mark', 'taunt', 'silence', 'rot', 'coiled', 'engulfed', 'hatted']);
+const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'wslow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mark', 'taunt', 'silence', 'rot', 'coiled', 'engulfed', 'hatted']);
 // What it costs in experience to cast a spell paid for in experience (Wish Upon a Star): a share of the next level.
 export const xpCostOf = (c, ab) => (ab?.xpCost && c ? Math.round(xpToNext(totalLevel(c) + (c.pendingLevels || 0)) * ab.xpCost) : 0);
 const MIND = new Set(['charm', 'fear', 'sleep']);
@@ -364,7 +364,7 @@ export class Battle {
   speedOf(u) {
     let s = u.s.speed;
     if (this.has(u, 'haste')) s *= 1.5;
-    if (this.has(u, 'slow')) s *= 0.6;
+    if (this.slowed(u)) s *= 0.6;
     return Math.max(3, s);
   }
   next() {
@@ -641,9 +641,11 @@ export class Battle {
   }
 
   // ---------------------------------------------------------------- movement
+  // slowed: the Slow status, or a foe under Trap Trick's Wonderland (rpg/trickery.js), which nothing resists or removes
+  slowed(u) { return this.has(u, 'slow') || this.tkDomSlowed(u); }
   moveRange(u) {
     if (this.has(u, 'root')) return 0;
-    let m = u.s.move + (this.has(u, 'haste') ? 1 : 0) - (this.has(u, 'slow') ? 1 : 0) + (u.worship?.kind === 'chant' ? u.wor?.danceMove || 0 : 0);
+    let m = u.s.move + (this.has(u, 'haste') ? 1 : 0) - (this.slowed(u) ? 1 : 0) + (u.worship?.kind === 'chant' ? u.wor?.danceMove || 0 : 0);
     return Math.max(1, this.uqMove(u, m)); // wolf form, Blood Scent
   }
   // Every cell u can end its move on, each with the way there (prev), what it costs in move (cost) and what the ground
@@ -656,6 +658,7 @@ export class Battle {
     const start = { x: u.x, z: u.z, cost: 0, harm: 0, prev: null };
     out.set(u.x + ',' + u.z, start);
     if (!this.canMove(u)) return out;
+    if (this.tkBlinks(u)) return this.tkBlinkCells(u, out); // her own move in Wonderland: a step through the garden (rpg/trickery.js)
     const max = u.moved ? u.extraMove : this.moveRange(u);
     const through = traitN(u, 'slippery') >= 2; // Slippery twice over: through the enemy's squares (never stopping on one)
     const sure = this.uqHas(u, 'bafolk'); // Sure-Footed: a cell higher up, twice as far down, no cost to climb
@@ -697,6 +700,7 @@ export class Battle {
     if (!this.canMove(u)) return false;
     const r = this.reachable(u).get(x + ',' + z);
     if (!r) return false;
+    if (this.tkBlinks(u)) return this.tkBlink(u, x, z);
     const path = [];
     for (let n = r; n; n = n.prev) path.unshift([n.x, n.z]);
     if (u.moved) u.extraMove = 0;
@@ -832,7 +836,6 @@ export class Battle {
     // what is in hand: a person's, or a monster in your service's (game.js monsterAlly), not a wild monster's
     const need = (u.kind === 'char' || u.handsCheck) && this.gearNeeds(u, ab.requires);
     if (need) return need;
-    if (ab.school === 'trick' && u.tk?.burnt) return 'Spent (Wonderland)'; // the turn after her domain closes (rpg/trickery.js)
     if (ab.tk) { const w = this.tkWhy(u, ab); if (w) return w; } // her cards: the right one in hand (rpg/trickery.js)
     if (ab.target === 'corpse' && !this.corpses.length) return 'No corpses';
     if (ab.revive && !this.corpses.some((c) => this.fallenAt(u, c.x, c.z))) return 'No one has fallen';
@@ -980,6 +983,7 @@ export class Battle {
     const outer = this.ctrQ, q = this.ctrQ = { by: u, list: [] };
     let r;
     try { r = fn(); } finally { this.ctrQ = outer; }
+    if (q.list.length && this.tkDom?.uid === u.uid && u.alive && this.state === 'active') this.tkDomCards(u, q.list.map((e) => e[0])); // Wonderland's cards (rpg/trickery.js)
     if (q.list.length && this.state === 'active') { for (const [t, dodged] of q.list) this.counterBlow(u, t, ab || {}, dodged); this.checkEnd(); }
     return r;
   }
@@ -1258,6 +1262,7 @@ export class Battle {
     let r = this.attackRoll(u, t, ab, !!o.sneak);
     if (r.hit && this.lucky(u, t)) return null; // Lucky Star (Born Talent)
     if (r.hit && this.tkDecoy(u, t, ab)) return null; // a double or a mask takes it (rpg/trickery.js)
+    if (r.hit && this.tkDomDodge(u, t)) return null; // once a round in her Wonderland, the first blow that would land on her misses
     if (physical && !isWeaponShot(u, ab, id) && this.has(u, 'sheathed')) { this.unstat(u, 'sheathed'); u.drew = true; } // drawn, hit or miss
     if (!r.hit) {
       this.emit({ type: 'miss', uid: t.uid, src: u.uid, text: `${u.name} misses ${t.name}.` });
@@ -1305,7 +1310,8 @@ export class Battle {
     const drawn = physical && !shot && u.traits.has('iaido') && this.has(u, 'sheathed');
     let acc = u.s.acc + (steady ? 10 : 0) + (ab.acc || 0) + (this.stat(u, 'acc_up')?.value || 0) + (this.has(u, 'bless') ? 10 : 0) - (this.has(u, 'blind') ? 30 : 0) + this.worshipAcc(u);
     const offguard = this.has(t, 'offguard');
-    const eva = t.s.eva + (this.stat(t, 'eva_up')?.value || 0) - (this.disabled(t) ? 100 : 0) + (this.has(t, 'defend') ? 10 : 0) - (offguard ? 20 : 0) + (t.worship?.kind === 'chant' ? t.wor?.danceEva || 0 : 0);
+    // in her own Wonderland Trap Trick has no Evasion (her once-a-round dodge stands in for it); her friends have +20 (rpg/trickery.js)
+    const eva = this.tkDomOwn(t) ? 0 : t.s.eva + (this.stat(t, 'eva_up')?.value || 0) - (this.disabled(t) ? 100 : 0) + (this.has(t, 'defend') ? 10 : 0) - (offguard ? 20 : 0) + (t.worship?.kind === 'chant' ? t.wor?.danceEva || 0 : 0) + this.tkDomEva(t);
     // flanking
     const fromX = Math.sign(u.x - t.x), fromZ = Math.sign(u.z - t.z);
     const dot = fromX * t.fx + fromZ * t.fz;

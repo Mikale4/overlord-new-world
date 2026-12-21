@@ -5340,14 +5340,18 @@ fight begins.
 - **Into the Wonder Garden** (Phantom Illusionist 5). She steps into the garden and nothing on the field can touch
   her. At the start of her next turn she steps out at a cell she chose within 6, with 15% of her HP back and 2 cards
   drawn.
-- **Wonderland** (Wicked Wonder 5) is her domain. Once a battle, the Wonder Garden comes down over the whole field
-  until the start of her third turn after. While it stands:
-  - her card plays never miss;
-  - at the start of each foe's turn the garden deals it a card off her deck: 4 + 40% of Trick power by the card,
-    never missing, and a court card does its suit's worst;
-  - foes shrink (−20% damage) and are slowed, and her friends (and she) grow (+20% damage);
-  - she draws a card more each turn.
-  When it closes she is spent: no card plays on that turn. The field glows pink and petals fall while it stands.
+- **Wonderland** (Wicked Wonder 5) is her domain. Once a battle, the whole battlefield becomes the Wonder Garden
+  until the start of her third turn after. The field glows pink and petals fall while it stands.
+  - **Foes** are all slowed. Nothing resists it and nothing removes it while it stands.
+  - **Her friends** (not her) regenerate 6% of their HP at the start of each turn and have +20 Evasion.
+  - **She** moves by stepping through the garden: her move puts her on any open cell within 10 at once, with no
+    path and no free strikes on the way.
+  - **Her attacks**: whenever she attacks, with a skill or a plain attack, 60% of the time 1 to 3 cards off her deck
+    fly after the foes she struck, each for 5 + 45% of Trick power by the card.
+  - **Her defence**: her Evasion counts for nothing in it. Instead, once a round, the first attack that would hit
+    her misses: an automatic dodge, spells included. A round runs from the start of her turn to the start of her
+    next.
+  - It ends at once if she falls or is stunned, asleep or frozen.
 - **Paradox** (Grand Trickster 5) is a passive, once a battle: the blow that would fell her didn't happen (anything
   but an execution).
   - She is left at 1 HP, rid of poison, burning and bleeding, and in the Wonder Garden for 2 turns: she sits out her

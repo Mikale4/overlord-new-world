@@ -197,49 +197,83 @@ test('everything of hers that opens the Wonder Garden sits at the top rank of it
   assert.ok(!/Wonderland/.test(TRICK_ABILITIES.long_throw.desc), 'Wonderland is not a reach-5 play any more');
 });
 
-test('Wonderland, her domain: the whole field, sure blows, cards dealt, once a battle, spent after', () => {
+test('Wonderland, her domain: foes slowed past removing, friends mended, she steps through the garden and dodges once a round', () => {
   const { b, T, E } = fight(90, { foes: ['ogre', 'ogre'] });
+  const F = unitFromMonster('wolf', 'ally', { lvl: 60 }); F.x = 2; F.z = 2; b.units.push(F);
   if (!T.abilities.includes('wonderland')) T.abilities.push('wonderland');
   T.mp = T.maxMp = Math.max(T.maxMp, 40);
   b.cur = T;
   assert.equal(b.canUse(T, 'wonderland'), null);
+  const sp = b.speedOf(E[0]);
   b.act(T, 'wonderland', T.x, T.z);
   assert.ok(b.tkDom && b.tkDom.uid === T.uid, 'the domain stands');
   assert.ok(b.events.some((e) => e.type === 'phase' && e.title === 'Wonderland'));
   assert.ok(b.tkDomCells().length > 100, 'it covers the field');
   T.acted = false; T.mp = T.maxMp;
   assert.equal(b.canUse(T, 'wonderland'), 'Already used', 'once a battle');
-  // her card plays never miss inside it, at any foe
-  assert.ok(b.tkSure(T, E[0], ABILITIES.spade_edge));
-  // a foe's turn: dealt a card off her deck, shrunk and slowed
-  const hp = E[0].hp, pile = T.tk.deck.length + T.tk.disc.length + T.tk.hand.length;
+  // every foe is slowed, and taking its statuses away does not help
+  assert.ok(b.slowed(E[0]) && b.speedOf(E[0]) < sp);
+  assert.ok(b.has(E[0], 'wslow'));
+  E[0].statuses = [];
+  assert.ok(b.slowed(E[0]), 'nothing removes it');
   b.tkStartTurn(E[0]);
-  assert.ok(E[0].hp < hp || !E[0].alive, 'the garden deals it a card');
-  assert.ok(b.events.some((e) => /The Wonder Garden deals/.test(e.text || '')));
-  assert.equal(T.tk.deck.length + T.tk.disc.length + T.tk.hand.length, pile, 'the card goes back to her pile');
-  if (E[0].alive) assert.ok(b.has(E[0], 'slow') || b.has(E[0], 'atk_down') || E[0].immune?.length, 'shrunk and slowed');
-  // her own turns: a card more, and it counts down; it closes at the start of her third turn after
-  const n = T.tk.hand.length;
-  T.tk.hand.length = Math.min(n, 2);
-  const before = T.tk.hand.length;
+  assert.ok(b.has(E[0], 'wslow'), 'the mark comes back');
+  assert.equal(b.slowed(T), false); assert.equal(b.slowed(F), false);
+  // her friends: +20 Evasion and 6% of their HP back each turn
+  assert.equal(b.tkDomEva(F), 20); assert.equal(b.tkDomEva(T), 0);
+  F.hp = Math.round(F.maxHp / 2);
+  const fh = F.hp;
+  b.tkStartTurn(F);
+  assert.equal(F.hp, fh + Math.max(1, Math.round(F.maxHp * 0.06)));
+  // her: no Evasion, but once a round the first blow that would land misses
+  assert.ok(b.tkDomOwn(T));
+  const withDom = b.attackCalc(E[0], T, ABILITIES.attack).chance;
+  assert.ok(b.tkDomDodge(E[0], T), 'the first blow misses');
+  assert.equal(b.tkDomDodge(E[0], T), false, 'once a round');
+  // her move is a step through the garden: any open cell within 10, at once
+  const far = [...b.reachable(T).values()].find((n) => Math.max(Math.abs(n.x - T.x), Math.abs(n.z - T.z)) >= 8);
+  assert.ok(far, 'cells far beyond her walk');
+  T.moved = false;
+  assert.ok(b.move(T, far.x, far.z));
+  assert.equal(T.x, far.x); assert.equal(T.z, far.z);
+  assert.ok(b.events.some((e) => e.type === 'teleport' && e.uid === T.uid));
+  // her blows may send 1 to 3 cards after the foes struck
+  const chance = b.rng.chance; b.rng.chance = () => true;
+  const hp = E[1].hp, pile = T.tk.deck.length + T.tk.disc.length + T.tk.hand.length;
+  b.tkDomCards(T, [E[1]]);
+  b.rng.chance = chance;
+  assert.ok(b.events.some((e) => / flies at /.test(e.text || '')));
+  assert.ok(E[1].hp < hp || !E[1].alive || b.events.some((e) => e.type === 'miss' && e.uid === E[1].uid));
+  assert.equal(T.tk.deck.length + T.tk.disc.length + T.tk.hand.length, pile, 'the cards go back to her pile');
+  // her turns count it down; the dodge comes back each one; it closes at the start of her third, marks and all
   b.tkStartTurn(T);
-  assert.equal(T.tk.hand.length, Math.min(b.tkMax(T), before + (T.passives.includes('card_sharp') ? 2 : 1) + 1), 'a card more while it stands');
-  assert.ok(b.has(T, 'atk_up'), 'she grows in it');
+  assert.ok(b.tkDom.dodge, 'her dodge is back');
   b.tkStartTurn(T);
-  assert.ok(b.tkDom, 'still standing after her second turn');
+  assert.ok(b.tkDom, 'still standing');
   b.tkStartTurn(T);
-  assert.equal(b.tkDom, null, 'closed at the start of her third');
-  assert.ok(T.tk.burnt);
-  T.acted = false;
-  assert.equal(b.canUse(T, 'spade_edge'), 'Spent (Wonderland)');
-  b.tkStartTurn(T);
-  assert.ok(!T.tk.burnt, 'spent for one turn only');
+  assert.equal(b.tkDom, null, 'closed at the start of her third turn after');
+  assert.ok(!b.units.some((v) => v.statuses.some((x) => x.dom)), 'the marks are gone');
+  assert.equal(b.slowed(E[0]), false);
+  assert.ok(withDom >= b.attackCalc(E[0], T, ABILITIES.attack).chance, 'her Evasion counts again');
+});
+
+test('Wonderland ends at once if she is stunned or falls; Auto opens it', () => {
+  const { b, T, E } = fight(90, { foes: ['ogre', 'ogre'] });
+  if (!T.abilities.includes('wonderland')) T.abilities.push('wonderland');
+  T.mp = T.maxMp = Math.max(T.maxMp, 40);
+  b.cur = T;
+  b.act(T, 'wonderland', T.x, T.z);
+  assert.ok(b.slowed(E[0]));
+  T.statuses.push({ id: 'stun', turns: 1 });
+  assert.equal(b.slowed(E[0]), false, 'her being stunned lifts it');
+  assert.equal(b.tkDom, null);
   // the battle AI opens it when it is worth it
   const g = fight(90, { foes: ['ogre', 'ogre', 'ogre'], at: 6 });
   if (!g.T.abilities.includes('wonderland')) g.T.abilities.push('wonderland');
   g.T.mp = g.T.maxMp = Math.max(g.T.maxMp, 40);
-  const C = { foes: g.E, friends: [g.T], hpF: 1 };
-  assert.ok(g.b.tkValue(g.T, 'wonderland', ABILITIES.wonderland, { x: g.T.x, z: g.T.z }, g.T.x, g.T.z, { ...C, foes: g.E }) > 0);
+  g.b.cur = g.T;
+  g.b.runAI(g.T);
+  assert.ok(g.b.events.some((e) => e.type === 'phase' && e.title === 'Wonderland'), 'Auto opens Wonderland');
 });
 
 test('the battle AI plays her free deck work first, then a full turn', () => {

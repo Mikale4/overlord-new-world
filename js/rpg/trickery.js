@@ -3,13 +3,15 @@
 // marks they leave (a top hat, a double, a mask, a card lying face down, the Wonder Garden), and what the battle AI
 // (rpg/battleai.js) makes of each (tkValue). Only one with Magician's Deck (her Magician class) has a deck.
 import { ABILITIES } from '../data/abilities.js';
-import { SUITS, cardName, cardK, court, POKER } from '../data/trick.js';
+import { SUITS, cardName, cardK, court, POKER, WONDERLAND as WL } from '../data/trick.js';
 import { clamp } from '../core/math.js';
 
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 const SUIT_LIST = ['S', 'H', 'C', 'D'];
 const HEART_CLEANSE = ['poison', 'bleed', 'burn', 'fester', 'blind', 'slow', 'fear'];
 const TEA_CLEANSE = ['fear', 'charm', 'slow', 'blind'];
+// what leaves her incapacitated, ending Wonderland at once (combat.js DISABLING, less a charm: a charmed one still acts)
+const DISABLED_BY = new Set(['stun', 'sleep', 'frozen', 'shutdown']);
 // what the ills of her cards are rolled as: a trick (her Trick power against Magic Defence, combat.js statusOddsRaw)
 const TRICK_ILL = { kind: 'debuff', school: 'trick', stat: 'tatk', mp: 1 };
 // the suit a card plays as: a Joker as the suit asked of it
@@ -213,7 +215,6 @@ export const Trickery = {
   // At the start of u's turn (after its burns and regeneration, combat.js startTurn): she steps out of the Wonder
   // Garden; a hatted foe may fumble with the hat; she draws.
   tkStartTurn(u) {
-    if (u.tk?.burnt) u.tk.burnt = false; // spent for one turn after Wonderland closed
     if (this.tkDom) { this.tkDomTurn(u); if (!u.alive || this.state !== 'active') return; }
     if (u.garden) {
       const g = u.garden;
@@ -242,36 +243,108 @@ export const Trickery = {
         this.skipTurn = true;
       }
     }
-    if (u.tk && !u.stowed) this.tkDraw(u, (this.tkHas(u, 'card_sharp') ? 2 : 1) + (this.tkDom?.uid === u.uid ? 1 : 0));
+    if (u.tk && !u.stowed) this.tkDraw(u, this.tkHas(u, 'card_sharp') ? 2 : 1);
   },
   // ---------------------------------------------------------------- Wonderland, her domain (Wicked Wonder 5)
-  // tkDom: { uid, side, left } while the Wonder Garden holds the whole field. At the start of every turn while it stands:
-  // a foe is dealt a card off her deck (a sure blow) and shrinks and is slowed; a friend (and she) grows. Her own turns
-  // count it down, and when it closes at the start of her third turn after, she is spent for that turn.
+  // tkDom: { uid, side, left, dodge } while the whole field is the Wonder Garden. The owner's rules: every foe is
+  // slowed, and nothing resists or removes it; her friends regenerate and have +20 Evasion; she moves by stepping
+  // through the garden; her attacks may send cards after the foes struck; her Evasion counts for nothing, but once a
+  // round the first blow that would land on her misses. Her own turns count it down (it closes at the start of her
+  // third turn after), and it ends at once if she falls or is stunned, asleep or frozen.
+  tkDomSrc() { const D = this.tkDom; return D ? this.units.find((v) => v.uid === D.uid) || null : null; },
+  // whether it still stands (ending it if she is down)
+  tkDomLive() {
+    if (!this.tkDom) return false;
+    const s = this.tkDomSrc();
+    if (s?.alive && !s.statuses.some((x) => x.id !== 'charm' && DISABLED_BY.has(x.id))) return true;
+    this.tkDomEnd(s?.alive ? `${s.name} is overcome, and the Wonder Garden lifts from the field.` : 'The Wonder Garden fades from the field.');
+    return false;
+  },
+  tkDomEnd(text) {
+    this.tkDom = null;
+    for (const v of this.units) if (v.statuses.some((x) => x.dom)) v.statuses = v.statuses.filter((x) => !x.dom);
+    this.emit({ type: 'text', text });
+    this.emit({ type: 'ground' });
+  },
+  // the mark each one wears while it stands (what the battle card shows): the rules themselves are worked out here
+  tkDomMark(v) {
+    const D = this.tkDom;
+    if (!D || !v.alive || v.stowed || v.prop) return;
+    const id = v.uid === D.uid ? 'wland' : v.side === D.side ? 'wgarden' : v.side !== 'neutral' ? 'wslow' : null;
+    if (id && !this.has(v, id)) v.statuses.push({ id, turns: 999, dom: true });
+  },
+  tkDomSlowed(u) {
+    const D = this.tkDom;
+    return !!D && u.alive && !u.stowed && !u.prop && u.side !== D.side && u.side !== 'neutral' && this.tkDomLive();
+  },
+  tkDomOwn(t) { return this.tkDom?.uid === t.uid && this.tkDomLive(); },
+  tkDomEva(t) { const D = this.tkDom; return D && t.side === D.side && t.uid !== D.uid && !t.stowed && this.tkDomLive() ? WL.eva : 0; },
+  // once a round (from the start of her turn to the start of her next), the first blow that would land on her misses
+  tkDomDodge(u, t) {
+    const D = this.tkDom;
+    if (!D || D.uid !== t.uid || !D.dodge || !this.hostile(u, t) || !this.tkDomLive()) return false;
+    D.dodge = false;
+    this.emit({ type: 'callout', uid: t.uid, label: 'Not there', text: `${t.name} is simply somewhere else when ${u.name}'s blow lands. (Wonderland: once a round)` });
+    this.emit({ type: 'miss', uid: t.uid, src: u.uid });
+    return true;
+  },
+  // at the start of every turn while it stands
   tkDomTurn(u) {
-    const D = this.tkDom, src = this.units.find((v) => v.uid === D.uid);
-    if (!src?.alive) { this.tkDom = null; this.emit({ type: 'text', text: 'The Wonder Garden fades from the field.' }); this.emit({ type: 'ground' }); return; }
-    if (u === src && --D.left <= 0) {
-      this.tkDom = null;
-      if (u.tk) u.tk.burnt = true;
-      this.emit({ type: 'callout', uid: u.uid, label: 'Wonderland closes', text: `The Wonder Garden lifts from the field, and ${u.name} is spent: no card plays this turn. (Wonderland)` });
-      this.emit({ type: 'ground' });
+    if (!this.tkDomLive()) return;
+    const D = this.tkDom;
+    if (u.uid === D.uid) {
+      D.dodge = true;
+      if (--D.left <= 0) this.tkDomEnd(`The Wonder Garden lifts from the field, and the world is the right size again. (Wonderland ends)`);
+      else this.tkDomMark(u);
       return;
     }
     if (u.stowed) return;
-    if (u.side === D.side) { if (this.tkBrief(src, u, 'atk_up', 0.2)) this.emit({ type: 'text', uid: u.uid, text: `${u.name} grows in the Wonder Garden. (+20% damage this turn)` }); return; }
-    if (u.side === 'neutral' || !this.hostile(src, u)) return;
-    const c = src.tk && this.tkPull(src);
-    if (c) {
-      src.tk.disc.push(c);
-      const k = cardK(c.r);
-      this.emit({ type: 'text', uid: u.uid, text: `The Wonder Garden deals ${u.name} ${cardName(c)}.` });
-      this.resolveOn(src, u, { ...ABILITIES.wonderland, tk: null, kind: 'spell', power: 0.4 * k, base: 4 * k, aoe: 0, sure: true, dtype: 'arcane' }, 'wonderland', false);
-      if (u.alive && court(c)) this.tkFlourish(src, u, c);
-      if (!u.alive) return;
+    this.tkDomMark(u);
+    if (u.side === D.side && u.hp < u.maxHp && !this.has(u, 'fester')) { // regeneration: festering stops it, as it stops every kind
+      const got = this.heal(u, Math.max(1, Math.round(u.maxHp * WL.regen)), this.tkDomSrc(), true);
+      if (got) this.emit({ type: 'text', uid: u.uid, text: `The Wonder Garden mends ${u.name} (+${got} HP).` });
     }
-    const a = this.tkBrief(src, u, 'atk_down', 0.2, TRICK_ILL), b = this.tkBrief(src, u, 'slow', 0, TRICK_ILL);
-    if (a || b) this.emit({ type: 'text', uid: u.uid, text: `${u.name} shrinks in the Wonder Garden.` });
+  },
+  // her move while it stands: any open cell within reach, straight through the garden (combat.js reachable and move)
+  tkBlinks(u) { return this.tkDom?.uid === u.uid && !u.stowed && this.tkDomLive(); },
+  tkBlinkCells(u, out) {
+    const start = out.get(u.x + ',' + u.z), R = WL.blink;
+    for (let z = u.z - R; z <= u.z + R; z++) for (let x = u.x - R; x <= u.x + R; x++) {
+      if ((x === u.x && z === u.z) || !this.inside(x, z) || this.grid.blocked[this.idx(x, z)] || this.unitAt(x, z)) continue;
+      const g = this.groundAt(x, z);
+      if (g?.type === 'bones') continue;
+      out.set(x + ',' + z, { x, z, cost: 1, harm: g ? Math.max(0, this.groundHarm(u, g, true)) : 0, prev: start });
+    }
+    return out;
+  },
+  tkBlink(u, x, z) {
+    if (u.mount) this.dismount(u);
+    if (u.moved) u.extraMove = 0;
+    u.moved = true;
+    u.fx = Math.sign(x - u.x) || u.fx; u.fz = Math.sign(z - u.z) || u.fz;
+    u.x = x; u.z = z;
+    this.emit({ type: 'teleport', uid: u.uid, x, z, text: `${u.name} steps through the Wonder Garden and out somewhere else.` });
+    this.tkLand(u);
+    this.checkEnd();
+    return true;
+  },
+  // after an attack of hers while it stands (combat.js withCounters): 60% of the time 1 to 3 cards off her deck fly
+  // after the foes she struck
+  tkDomCards(u, struck) {
+    const foes = () => struck.filter((t) => t.alive && !t.stowed && this.hostile(u, t));
+    if (!u.tk || !foes().length || !this.tkDomLive() || !this.rng.chance(WL.cardChance)) return;
+    const n = 1 + Math.floor(this.rng.float() * WL.cardsMax);
+    this.emit({ type: 'callout', uid: u.uid, label: 'Wonderland', text: `${n === 1 ? 'A card slips' : `${n} cards slip`} out of the Wonder Garden after ${u.name}'s blow.` });
+    for (let i = 0; i < n && u.alive; i++) {
+      const fs = foes();
+      if (!fs.length) break;
+      const c = this.tkPull(u);
+      if (!c) break;
+      u.tk.disc.push(c);
+      const t = this.rng.pick(fs), k = cardK(c.r);
+      this.emit({ type: 'text', uid: t.uid, text: `${cardName(c)} flies at ${t.name}.` });
+      this.resolveOn(u, t, { ...ABILITIES.wonderland, tk: null, kind: 'spell', target: 'enemy', power: WL.cardPower * k, base: WL.cardBase * k, aoe: 0, dtype: 'arcane' }, 'wonderland', false);
+    }
   },
   // the cells under her domain, for the battle view (game/battleview.js syncGround)
   tkDomCells() {
@@ -368,8 +441,9 @@ export const Trickery = {
         return;
       }
       case 'wonder': {
-        this.tkDom = { uid: u.uid, side: u.side, left: 3 };
-        this.emit({ type: 'phase', uid: u.uid, title: 'Wonderland', sub: u.name, text: `${u.name} opens Wonderland. The Wonder Garden comes down over the whole field: flowers taller than people, everything the wrong size, and every card of hers finds its mark.` });
+        this.tkDom = { uid: u.uid, side: u.side, left: WL.rounds, dodge: true };
+        for (const v of this.units) this.tkDomMark(v);
+        this.emit({ type: 'phase', uid: u.uid, title: 'Wonderland', sub: u.name, text: `${u.name} opens Wonderland. The Wonder Garden comes down over the whole field: flowers taller than people, everything the wrong size, and the enemy too slow to catch her.` });
         this.emit({ type: 'ground' });
         return;
       }
@@ -557,7 +631,7 @@ export const Trickery = {
     return { m, k, notes };
   },
   // her card plays never miss a hatted foe
-  tkSure(u, t, ab) { return ab.school === 'trick' && (this.has(t, 'hatted') || this.tkDom?.uid === u.uid) && this.hostile(u, t); },
+  tkSure(u, t, ab) { return ab.school === 'trick' && this.has(t, 'hatted') && this.hostile(u, t); },
   // A double (Phantom Double) or a mask (Masquerade) takes a blow aimed at t alone that would have landed
   // (combat.js strikeRoll). Area blows find the real one.
   tkDecoy(u, t, ab) {
@@ -686,14 +760,18 @@ export const Trickery = {
         return each * (ab.tk === 'pickup' ? Math.min(8, fs.length * 4) * 0.8 : 2.4) - cost;
       }
       case 'wonder': {
-        // her domain, once a battle: about 2 to 3 cards dealt to each foe, a shrunk and slowed foe and a grown friend for
-        // 3 rounds, set against the turn she is spent when it closes
+        // her domain, once a battle: every foe slowed for 3 rounds past resisting, her friends mended and harder to hit,
+        // and she slips about the field and sends cards after her blows
         if (this.tkDom) return 0;
-        const A = { ...ab, tk: null, kind: 'spell', power: 0.4, base: 4, aoe: 0, sure: true, dtype: 'arcane' };
+        const fs = C.foes.filter((f) => !f.stowed);
+        if (!fs.length) return 0;
+        const A = { ...ab, tk: null, kind: 'spell', target: 'enemy', power: WL.cardPower, base: WL.cardBase, aoe: 0, dtype: 'arcane' };
         let v = 0;
-        for (const f of C.foes) if (!f.stowed) v += Math.min(this.expectedDamage(u, f, A, id, false) * 2.5, f.hp) + this.dps(f) * 0.2 * 3 + this.statusValue(u, f, 'slow', 1, 2, 0, C, TRICK_ILL) * 1.5;
-        for (const f of C.friends) v += this.dps(f) * 0.2 * 3;
-        return v - (8 + P * 0.6) - cost;
+        for (const f of fs) v += this.dps(f) * 0.4 * WL.rounds * 0.6;
+        for (const f of C.friends) if (f !== u) v += Math.min(f.maxHp - f.hp + f.maxHp * WL.regen, f.maxHp * WL.regen * WL.rounds) * 0.5 + this.incoming(f, C) * 0.2;
+        v += this.incoming(u, C) * 0.6;
+        v += WL.cardChance * 2 * WL.rounds * Math.min(...fs.map((f) => this.expectedDamage(u, f, A, id, false)));
+        return v - cost;
       }
       case 'trap': {
         if (!T.hand.length) return 0;

@@ -126,6 +126,27 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Battle command panel and the Nazarick interface (#315, #316).** The owner: "once a character has so many
+  skills, scrolling through all of them horizontally like that is not very optimal... Please modernize and
+  compartmentalize and just make a better UI for manual play during battle", and "all UIs across the game... look
+  very bland and boring... I shouldn't be seeing these very bland brown boxes, brown borders... dynamic looking UIs
+  ... in theme with the game." README "Your commands in battle" and "Interface: Nazarick or Classic".
+  - Panel: `battleview.panelHTML(u)` builds the bar for each mode (idle deck, items, charge, target `.bt-aim`);
+    `bindPanel`/`bindTiles` wire it. Deck = `.bt-cats` rail (Pinned, All, the kinds from `abRole`, search when more
+    than 10 skills) + `.bt-grid` vertical tile grid + `.bt-cmds`. `skillView(u)` picks the kind (`catMem[uid]`) and
+    query (`skQ`); `this.shown` is what 1-9 index; `[`/`]` call `stepCat`. Pins live in `u.ref.favSkills` (saved
+    with the character; `favMem` by name for refless units). Right-click or a 480 ms touch hold opens
+    `ui.skillPop`; mouse hover fills `.bt-peek` above the bar. `--barh` on `.bt-main` keeps `.bt-card` above the
+    bar; landscape phones (max-height 520) put the card at the top.
+  - `AB_ROLES`/`abRole` moved from ui.js to new `js/ui/abroles.js` (ui.js and battleview import them).
+  - Skin: new `css/skin.css` (`<link id="skin">` after game.css) on top of the base game.css. Setting `uiSkin`
+    'nazarick' (default) / 'classic'; `game.applySkin()` disables the link for Classic. Tokens on `:root`
+    (`--gold`, `--violet`, `--corners` bracket layers, `--gilt`, `--obsidian`). Buttons are clip-path chamfers:
+    the gold edge is the background, `::before` is the inset fill, `::after` the sweep; glows must be box-shadow,
+    since clip-path cuts filter shadows. Animations use the `scale`/`translate` properties, not `transform`.
+    `body.lowfx` and prefers-reduced-motion stop them. Magic circles: `assets/ui/circle-outer.svg` and
+    `circle-inner.svg` (runes made up), behind `.screen.title`, `.screen.death` and `.bt-banner`.
+  - Checked in the browser at 1100x700, 390x844 and 844x390 touch, Classic too: no page errors.
 - **Teleports are seen everywhere (#313).** The owner: "teleporting should have proper animation and effects. It
   shouldn't just be an instant cut off. This applies to all teleporting situations." New `js/render/warp.js`: styles
   (`WARP`), `warpShape(k, out)` for the body (thin, stretch, one full turn), `warpOutFx`/`warpStreakFx`/`warpInFx`.

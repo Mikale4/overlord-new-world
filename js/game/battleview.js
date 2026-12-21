@@ -16,9 +16,13 @@ import { TRAITS, CLASS_STYLE } from '../rpg/traits.js';
 import { lookForChar, modelForNPC, modelForMonster, modelForChar } from './entities.js';
 import { el, esc } from '../ui/dom.js';
 import { icon, abilityIcon } from '../ui/icons.js';
+import { AB_ROLES, abRole } from '../ui/abroles.js';
 import { BELL, boutRounds } from '../rpg/arena.js';
 import { newCrowd, crowdHear, moodOf } from '../rpg/crowd.js';
 
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const CAT_SHORT = { attack: 'Attacks', heal: 'Healing', support: 'Support', control: 'Hexes', summon: 'Summons', utility: 'Utility' };
+const CAT_IC = { fav: 'star', all: 'grid', attack: 'sword', heal: 'heart', support: 'shield', control: 'hex', summon: 'skull', utility: 'spark' };
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const COL = {
   base: null, move: C(0.22, 0.52, 1.0), path: C(1, 0.86, 0.4), dest: C(1, 0.95, 0.6), target: C(0.95, 0.25, 0.18),
@@ -749,8 +753,9 @@ export class BattleView {
       if (inp.was(' ')) this.cancel();
       return;
     }
-    const list = this.skillList(u);
+    const list = this.mode === 'idle' && this.shown ? this.shown : this.skillList(u);
     for (let i = 0; i < 9; i++) if (inp.was(String(i + 1)) && list[i]) { this.choose(list[i]); return; }
+    if (this.mode === 'idle' && (inp.was('[') || inp.was(']'))) { this.stepCat(u, inp.was(']') ? 1 : -1); return; }
     if (inp.was(' ')) { if (this.mode === 'target') this.cancel(); else this.endTurnCmd(); return; }
     if (inp.was('o')) { this.overwatch(); return; }
     if (inp.was('i')) { this.mode = this.mode === 'items' ? 'idle' : 'items'; this.renderUI(); return; }
@@ -1488,50 +1493,7 @@ export class BattleView {
         ${show.traits?.has('combo') ? `<div class="pips">Combo ${[1, 2, 3, 4].map((k) => `<i class="${(sh.combo?.n || 0) >= k ? 'on' : ''}"></i>`).join('')}</div>` : ''}
         ${sts ? `<div class="sts">${sts}</div>` : ''}${traits || pas ? `<div class="traits">${pas}${traits}</div>` : ''}</div>`;
     }
-    let actions = '';
-    if (u && this.mine(u) && !this.auto && !this.over && b.state === 'active' && !this.busy) {
-      if (this.mode === 'items') {
-        const items = b.bag(u).filter((s) => ITEMS[s.id]?.use?.battle && s.n > 0);
-        actions = `<div class="bt-tray">${items.map((s) => `<button class="skill" data-item="${s.id}">${icon('flask')}<b>${esc(ITEMS[s.id].name)} ×${s.n}</b><em>${esc(ITEMS[s.id].desc || '')}</em></button>`).join('') || '<p class="muted">No usable items.</p>'}</div>
-          <div class="bt-cmds"><button class="cmd" data-cmd="back">${icon('back')}<span>Back</span><kbd>Esc</kbd></button></div>`;
-      } else if (this.mode === 'charge' && this.sel) {
-        const A = ABILITIES[this.sel.ab], pray = A.worship === 'prayer';
-        const opts = b.worshipCharges(u, this.sel.ab);
-        actions = `<div class="bt-hint">${icon(abilityIcon(A))} <b>${esc(A.name)}</b> — how many turns will you ${pray ? 'pray' : 'chant'}? It lands at the start of your turn when they are up, and you take that turn as usual. Until then you ${pray ? 'kneel: no moving or acting' : 'dance: you can move but not act'}. Stun, sleep, frost, charm, fear or silence${pray ? ', or being knocked back,' : ''} breaks it and loses the MP.</div>
-          <div class="bt-skills">${opts.map((o) => `<button class="skill ${A.dtype && A.dtype !== 'weapon' ? 'el-' + A.dtype : ''}" data-charge="${o.n}" ${o.ok ? '' : 'disabled'}>${icon(abilityIcon(A))}<b>${o.n} turn${o.n > 1 ? 's' : ''} · ×${CHARGE[o.n].mul}</b><small>${o.ok ? `${o.mp} MP` : `${o.mp} MP — not enough`} · lasts ${CHARGE[o.n].turns}</small><kbd>${o.n}</kbd></button>`).join('')}</div>
-          <div class="bt-cmds"><button class="cmd" data-cmd="back">${icon('x')}<span>Cancel</span><kbd>Esc</kbd></button></div>`;
-      } else if (this.mode === 'target' && this.sel) {
-        const A = this.sel.item ? null : ABILITIES[this.sel.ab];
-        const name = this.sel.item ? ITEMS[this.sel.item].name : A.name;
-        const gather = A?.worship && this.sel.charge ? ` <small>gathered ${this.sel.charge} turn${this.sel.charge > 1 ? 's' : ''}${A.target === 'cell' ? ': a mark foes can see and step out of' : A.target === 'enemy' || A.target === 'ally' ? ': it follows them' : ''}</small>` : '';
-        actions = `<div class="bt-hint">${icon(this.sel.item ? 'flask' : abilityIcon(A))} <b>${esc(name)}</b>${gather} — ${this.touch ? 'tap a lit tile, then tap again to confirm' : 'hover to preview, click to use'}.</div>
-          ${A ? `<div class="bt-skillinfo"><p>${esc(A.desc || '')}</p><div class="facts">${abilityFacts(this.sel.ab).map((f) => `<span>${esc(f)}</span>`).join('')}</div></div>` : `<div class="bt-skillinfo"><p>${esc(ITEMS[this.sel.item].desc || '')}</p></div>`}
-          <div class="bt-cmds"><button class="cmd" data-cmd="back">${icon('x')}<span>Cancel</span><kbd>Esc</kbd></button></div>`;
-      } else {
-        const list = this.skillList(u);
-        const skills = list.map((id, i) => {
-          const A = ABILITIES[id], why = b.canUse(u, id);
-          const cost = [A.mp ? `${A.mp} MP` : '', A.sp ? `${A.sp} SP` : '', A.tier ? `T${A.tier}` : ''].filter(Boolean).join(' · ');
-          return `<button class="skill ${A.dtype && A.dtype !== 'weapon' ? 'el-' + A.dtype : ''}" data-ab="${id}" ${why ? 'disabled' : ''} title="${esc((A.desc || '') + (why ? ' — ' + why : ''))}">${icon(abilityIcon(A))}<b>${esc(A.name)}</b><small>${esc(why || cost || 'free')}</small>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}</button>`;
-        }).join('');
-        const idle = !u.acted && !(u.oppActs > 0); // an action Opportunist gave back does not make the turn an idle one
-        const W = u.worship, pray = W?.kind === 'prayer';
-        const guardLabel = W && u.acted ? (pray ? 'Keep praying' : 'Keep chanting') : idle && u.traits.has('guardstance') ? 'Guard' : idle && !u.moved ? 'Defend' : 'End turn';
-        const hint = [b.canMove(u) ? 'blue: move' : '', !u.acted ? `red: attack (enemies you can reach are lit too — ${this.touch ? 'tap' : 'click'} one to move in and strike)` : ''].filter(Boolean).join(' · ');
-        const wAb = W && ABILITIES[W.id];
-        const wLine = wAb ? `<div class="bt-hint">${icon(pray ? 'sun' : 'note')} <b>${pray ? 'Praying' : 'Chanting'}: ${esc(wAb.name)}</b> — lands at the start of ${W.left <= 1 ? 'your next turn' : `your turn after ${W.left - 1} more`}${pray ? '' : ' (wherever you dance to)'}.</div>` : '';
-        actions = `${wLine}<div class="bt-hint">${hint || (W ? 'You kneel this turn.' : 'Turn done.')}</div>
-          ${skills ? `<div class="bt-skills">${skills}</div>` : ''}
-          <div class="bt-cmds">
-            <button class="cmd" data-cmd="items" ${u.acted ? 'disabled' : ''}>${icon('flask')}<span>Items</span><kbd>I</kbd></button>
-            ${b.canOverwatch(u) ? `<button class="cmd" data-cmd="overwatch">${icon('eye')}<span>Overwatch</span><kbd>O</kbd></button>` : ''}
-            ${W && b.canStopWorship(u) ? `<button class="cmd" data-cmd="stopw" title="Let it go: its MP is lost${W.began !== b.turn ? ', and you get this turn back' : ''}">${icon('x')}<span>${pray ? 'Stop praying' : 'Stop chanting'}</span></button>` : ''}
-            <button class="cmd main" data-cmd="wait">${icon(guardLabel === 'End turn' ? 'hourglass' : 'guard')}<span>${guardLabel}</span><kbd>Space</kbd></button>
-            <button class="cmd" data-cmd="auto">${icon('auto')}<span>Auto</span></button>
-            ${b.canFlee ? `<button class="cmd" data-cmd="flee" ${u.acted ? 'disabled' : ''}>${icon('run')}<span>Flee</span></button>` : ''}
-          </div>`;
-      }
-    }
+    const actions = u && this.mine(u) && !this.auto && !this.over && b.state === 'active' && !this.busy ? this.panelHTML(u) : '';
     const W = this.watch;
     const theirs = b.shared && u?.controlled && !this.mine(u) && u.owner ? this.g.coop?.nameOf(u.owner) : null;
     const acting = !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${theirs ? (u.name === theirs ? `${esc(theirs)} is deciding…` : `${esc(theirs)} is deciding for ${esc(u.name)}…`) : `${esc(u.name)} is acting…`}${W ? ` <small>${W.bell === false ? `Round ${boutRounds(b.turn, this.watchN)}` : `Round ${Math.min(BELL, boutRounds(b.turn, this.watchN))} of ${BELL}`}${W.note ? ` · ${esc(W.note)}` : ''}</small>` : ''}</div>` : '';
@@ -1544,6 +1506,147 @@ export class BattleView {
     this.main.querySelectorAll('[data-charge]').forEach((bt) => bt.onclick = () => this.choose(this.sel?.ab, null, +bt.dataset.charge));
     this.main.querySelectorAll('[data-info]').forEach((bt) => bt.onclick = (e) => { e.stopPropagation(); this.g.ui.skillPop(bt.dataset.info, this.cur?.ref); });
     this.main.querySelectorAll('[data-item]').forEach((bt) => bt.onclick = () => this.choose(null, bt.dataset.item));
+    this.bindPanel();
+  }
+
+  // ------------------------------------------------------------------ the command panel (manual play)
+  // A unit's spells and skills in compartments: a rail of kinds (pinned, all, attacks, healing, support, hexes,
+  // summons, utility) beside a grid of compact tiles, a search when there are many, and the turn's commands in a
+  // column of their own. 1-9 use the first nine tiles shown, [ and ] change the kind, long-press (or right-click) a
+  // tile for its full card, and the star pins it to Pinned (kept on the character, so it lasts between fights).
+  favs(u) { const r = u.ref && typeof u.ref === 'object' ? u.ref : null; return new Set(r ? r.favSkills || [] : (this.favMem ||= {})[u.name] || []); }
+  toggleFav(u, id) {
+    const f = this.favs(u);
+    f.has(id) ? f.delete(id) : f.add(id);
+    const r = u.ref && typeof u.ref === 'object' ? u.ref : null;
+    if (r) r.favSkills = [...f]; else (this.favMem ||= {})[u.name] = [...f];
+  }
+  // the kinds this unit has, each with its skills in the unit's own order
+  skillCats(u) {
+    const list = this.skillList(u), favs = this.favs(u), by = {};
+    for (const id of list) (by[abRole(ABILITIES[id])] ||= []).push(id);
+    const cats = [];
+    const pinned = list.filter((id) => favs.has(id));
+    if (pinned.length) cats.push(['fav', 'Pinned', pinned]);
+    cats.push(['all', 'All', list]);
+    for (const [r, n] of AB_ROLES) if (by[r]) cats.push([r, CAT_SHORT[r] || n, by[r]]);
+    return cats;
+  }
+  // what the grid shows now: [header or null, ids][] (All is split by kind), and the same ids flat for the hotkeys
+  skillView(u) {
+    const cats = this.skillCats(u), mem = (this.catMem ||= {});
+    let cat = mem[u.uid] || 'all';
+    if (!cats.some((c) => c[0] === cat)) cat = mem[u.uid] = 'all';
+    const q = (this.skQ || '').trim().toLowerCase();
+    const hit = (id) => !q || [ABILITIES[id].name, ABILITIES[id].desc || ''].join(' ').toLowerCase().includes(q);
+    let groups;
+    if (q) groups = [[null, this.skillList(u).filter(hit)]];
+    else if (cat === 'all' && cats.length > 3) groups = cats.filter((c) => c[0] !== 'all' && c[0] !== 'fav').map((c) => [c[1], c[2]]);
+    else groups = [[null, cats.find((c) => c[0] === cat)[2]]];
+    return { cats, cat, q, groups, flat: groups.flatMap((g) => g[1]) };
+  }
+  tileHTML(u, id, i, favs) {
+    const A = ABILITIES[id], why = this.b.canUse(u, id), cd = u.cds?.[id] > 0 ? u.cds[id] : 0;
+    const cost = [A.mp ? `<i class="mp">${A.mp} MP</i>` : '', A.sp ? `<i class="sp">${A.sp} SP</i>` : ''].join('') || '<i class="free">free</i>';
+    return `<button class="skill ${A.dtype && A.dtype !== 'weapon' ? 'el-' + A.dtype : ''}${why ? ' off' : ''}${cd ? ' cd' : ''}" data-ab="${id}" ${why ? 'aria-disabled="true"' : ''} title="${esc((A.desc || '') + (why ? ' — ' + why : ''))}">`
+      + `<span class="sk-ic">${icon(abilityIcon(A))}</span><span class="sk-tx"><b>${esc(A.name)}</b><small>${why ? `<i class="why">${esc(why)}</i>` : cost}</small></span>`
+      + `${A.tier ? `<span class="sk-tier">${ROMAN[A.tier] || A.tier}</span>` : ''}${cd ? `<span class="sk-cd">${cd}</span>` : ''}`
+      + `<span class="sk-fav${favs.has(id) ? ' on' : ''}" data-fav="${id}" title="${favs.has(id) ? 'Unpin' : 'Pin to Pinned'}">${icon('star')}</span>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}</button>`;
+  }
+  gridHTML(u, V) {
+    const favs = this.favs(u);
+    let i = 0;
+    const html = V.groups.filter((g) => g[1].length).map(([h, ids]) => `${h ? `<div class="sk-h">${esc(h)} <small>${ids.length}</small></div>` : ''}${ids.map((id) => this.tileHTML(u, id, i++, favs)).join('')}`).join('');
+    return html || `<p class="sk-none">${V.q ? 'Nothing matches.' : 'No spells or skills.'}</p>`;
+  }
+  panelHTML(u) {
+    const b = this.b, cmd = (c, ic, label, key, extra = '') => `<button class="cmd" data-cmd="${c}" ${extra}>${icon(ic)}<span>${label}</span>${key ? `<kbd>${key}</kbd>` : ''}</button>`;
+    const shell = (top, rail, grid, cmds) => `${top}<div class="bt-deck">${rail ? `<nav class="bt-cats">${rail}</nav>` : ''}<div class="bt-grid">${grid}</div><div class="bt-cmds">${cmds}</div></div><div class="bt-peek"></div>`;
+    if (this.mode === 'items') {
+      const items = b.bag(u).filter((s) => ITEMS[s.id]?.use?.battle && s.n > 0);
+      const grid = items.map((s) => `<button class="skill item" data-item="${s.id}"><span class="sk-ic">${icon('flask')}</span><span class="sk-tx"><b>${esc(ITEMS[s.id].name)}</b><small><i class="n">×${s.n}</i> ${esc(ITEMS[s.id].desc || '')}</small></span></button>`).join('') || '<p class="sk-none">No usable items.</p>';
+      return shell('<div class="bt-hint">' + icon('flask') + ' <b>Items</b> — use one instead of acting this turn.</div>', '', grid, cmd('back', 'back', 'Back', 'Esc', 'class="cmd main"'));
+    }
+    if (this.mode === 'charge' && this.sel) {
+      const A = ABILITIES[this.sel.ab], pray = A.worship === 'prayer';
+      const opts = b.worshipCharges(u, this.sel.ab);
+      const grid = opts.map((o) => `<button class="skill ${A.dtype && A.dtype !== 'weapon' ? 'el-' + A.dtype : ''}${o.ok ? '' : ' off'}" data-charge="${o.n}" ${o.ok ? '' : 'disabled'}><span class="sk-ic">${icon(abilityIcon(A))}</span><span class="sk-tx"><b>${o.n} turn${o.n > 1 ? 's' : ''} · ×${CHARGE[o.n].mul}</b><small>${o.ok ? `<i class="mp">${o.mp} MP</i>` : `<i class="why">${o.mp} MP — not enough</i>`} lasts ${CHARGE[o.n].turns}</small></span><kbd>${o.n}</kbd></button>`).join('');
+      return shell(`<div class="bt-hint">${icon(abilityIcon(A))} <b>${esc(A.name)}</b> — how many turns will you ${pray ? 'pray' : 'chant'}? It lands at the start of your turn when they are up, and you take that turn as usual. Until then you ${pray ? 'kneel: no moving or acting' : 'dance: you can move but not act'}. Stun, sleep, frost, charm, fear or silence${pray ? ', or being knocked back,' : ''} breaks it and loses the MP.</div>`, '', grid, cmd('back', 'x', 'Cancel', 'Esc', 'class="cmd main"'));
+    }
+    if (this.mode === 'target' && this.sel) {
+      const A = this.sel.item ? null : ABILITIES[this.sel.ab];
+      const name = this.sel.item ? ITEMS[this.sel.item].name : A.name;
+      const gather = A?.worship && this.sel.charge ? ` <small>gathered ${this.sel.charge} turn${this.sel.charge > 1 ? 's' : ''}${A.target === 'cell' ? ': a mark foes can see and step out of' : A.target === 'enemy' || A.target === 'ally' ? ': it follows them' : ''}</small>` : '';
+      return `<div class="bt-aim"><span class="sk-ic ${A?.dtype && A.dtype !== 'weapon' ? 'el-' + A.dtype : ''}">${icon(this.sel.item ? 'flask' : abilityIcon(A))}</span><div class="bt-aim-tx"><div class="bt-hint"><b>${esc(name)}</b>${gather} — ${this.touch ? 'tap a lit tile, then tap again to confirm' : 'hover to preview, click to use'}.</div>
+        ${A ? `<div class="bt-skillinfo"><p>${esc(A.desc || '')}</p><div class="facts">${abilityFacts(this.sel.ab).map((f) => `<span>${esc(f)}</span>`).join('')}</div></div>` : `<div class="bt-skillinfo"><p>${esc(ITEMS[this.sel.item].desc || '')}</p></div>`}</div>
+        <div class="bt-cmds">${cmd('back', 'x', 'Cancel', 'Esc', 'class="cmd main"')}</div></div>`;
+    }
+    const V = this.skillView(u);
+    this.shown = V.flat;
+    const idle = !u.acted && !(u.oppActs > 0); // an action Opportunist gave back does not make the turn an idle one
+    const W = u.worship, pray = W?.kind === 'prayer';
+    const guardLabel = W && u.acted ? (pray ? 'Keep praying' : 'Keep chanting') : idle && u.traits.has('guardstance') ? 'Guard' : idle && !u.moved ? 'Defend' : 'End turn';
+    const hint = [b.canMove(u) ? '<em class="mv">blue</em> move' : '', !u.acted ? `<em class="at">red</em> attack (enemies you can reach are lit too — ${this.touch ? 'tap' : 'click'} one to move in and strike)` : ''].filter(Boolean).join(' · ');
+    const wAb = W && ABILITIES[W.id];
+    const wLine = wAb ? `<div class="bt-hint">${icon(pray ? 'sun' : 'note')} <b>${pray ? 'Praying' : 'Chanting'}: ${esc(wAb.name)}</b> — lands at the start of ${W.left <= 1 ? 'your next turn' : `your turn after ${W.left - 1} more`}${pray ? '' : ' (wherever you dance to)'}.</div>` : '';
+    const many = this.skillList(u).length > 10;
+    const rail = V.cats.length > 1 || many ? V.cats.map(([k, n, ids]) => `<button class="bt-cat${k === V.cat && !V.q ? ' on' : ''} c-${k}" data-cat="${k}" title="${esc(n)}">${icon(CAT_IC[k] || 'spark')}<span>${esc(n)}</span><small>${ids.length}</small></button>`).join('')
+      + (many ? `<label class="bt-q">${icon('search')}<input type="search" data-skq placeholder="Find a skill" value="${esc(this.skQ || '')}"></label>` : '') : '';
+    const cmds = [
+      `<button class="cmd main" data-cmd="wait">${icon(guardLabel === 'End turn' ? 'hourglass' : 'guard')}<span>${guardLabel}</span><kbd>Space</kbd></button>`,
+      cmd('items', 'flask', 'Items', 'I', u.acted ? 'disabled' : ''),
+      b.canOverwatch(u) ? cmd('overwatch', 'eye', 'Overwatch', 'O') : '',
+      W && b.canStopWorship(u) ? `<button class="cmd" data-cmd="stopw" title="Let it go: its MP is lost${W.began !== b.turn ? ', and you get this turn back' : ''}">${icon('x')}<span>${pray ? 'Stop praying' : 'Stop chanting'}</span></button>` : '',
+      cmd('auto', 'auto', 'Auto', ''),
+      b.canFlee ? cmd('flee', 'run', 'Flee', '', u.acted ? 'disabled' : '') : '',
+    ].join('');
+    const list = this.skillList(u);
+    return shell(`${wLine}<div class="bt-hint">${hint || (W ? 'You kneel this turn.' : 'Turn done.')}</div>`, list.length ? rail : '', list.length ? this.gridHTML(u, V) : '<p class="sk-none">No spells or skills: attack, move, or use an item.</p>', cmds);
+  }
+  // what a tile does when touched: the grid is drawn again on a search without drawing the panel (the box keeps focus)
+  bindPanel() {
+    const bar = this.main.querySelector('.bt-bar'), u = this.cur;
+    if (!bar || !u) { this.main.style.removeProperty('--barh'); return; }
+    this.main.style.setProperty('--barh', bar.offsetHeight + 'px');
+    bar.querySelectorAll('[data-cat]').forEach((bt) => bt.onclick = () => { (this.catMem ||= {})[u.uid] = bt.dataset.cat; this.skQ = ''; this.renderUI(); });
+    const q = bar.querySelector('[data-skq]');
+    if (q) {
+      q.oninput = () => {
+        this.skQ = q.value;
+        const V = this.skillView(u); this.shown = V.flat;
+        bar.querySelector('.bt-grid').innerHTML = this.gridHTML(u, V);
+        bar.querySelectorAll('.bt-cat').forEach((c) => c.classList.toggle('on', !V.q && c.dataset.cat === V.cat));
+        this.bindTiles(bar, u);
+      };
+      q.onkeydown = (e) => { if (e.key === 'Enter' && this.shown?.[0]) { e.preventDefault(); q.blur(); this.choose(this.shown[0]); } else if (e.key === 'Escape') { this.skQ = ''; q.blur(); this.renderUI(); } };
+    }
+    this.bindTiles(bar, u);
+  }
+  bindTiles(bar, u) {
+    const peek = bar.querySelector('.bt-peek');
+    bar.querySelectorAll('.bt-grid [data-ab]').forEach((bt) => {
+      const id = bt.dataset.ab;
+      bt.onclick = (e) => {
+        if (bt.dataset.held) { delete bt.dataset.held; return; }
+        if (e.target.closest('[data-fav]')) { e.stopPropagation(); this.toggleFav(u, id); this.renderUI(); return; }
+        this.choose(id);
+      };
+      bt.oncontextmenu = (e) => { e.preventDefault(); this.g.ui.skillPop(id, u.ref); };
+      let t = 0;
+      bt.onpointerdown = (e) => { if (e.pointerType !== 'mouse') t = setTimeout(() => { bt.dataset.held = '1'; this.g.ui.skillPop(id, u.ref); }, 480); };
+      bt.onpointerup = bt.onpointerleave = bt.onpointercancel = () => clearTimeout(t);
+      if (peek && !this.touch) {
+        bt.onmouseenter = () => { const A = ABILITIES[id], why = this.b.canUse(u, id); peek.innerHTML = `<b>${esc(A.name)}</b>${why ? ` <i class="why">${esc(why)}</i>` : ''} — ${esc(A.desc || '')}`; peek.classList.add('on'); };
+        bt.onmouseleave = () => peek.classList.remove('on');
+      }
+    });
+  }
+  // [ and ]: the kind before or after
+  stepCat(u, d) {
+    const V = this.skillView(u), i = V.cats.findIndex((c) => c[0] === V.cat);
+    (this.catMem ||= {})[u.uid] = V.cats[(i + d + V.cats.length) % V.cats.length][0];
+    this.skQ = '';
+    this.renderUI();
   }
   // Trap Trick's hand (rpg/trickery.js): her own side sees the cards, the other side only how many she holds
   tkHand(u) {

@@ -159,17 +159,6 @@ const packSubOrder = (t, k) => { const i = SUB_ORDER.indexOf(k); return i < 0 ? 
 
 // The spells and skills on a character sheet in compartments, as the pack is (UI.abShelf): a tab for what each does,
 // split into where it came from (the class that taught it, a tome or manual, the race, the gear) or its school and tier.
-const AB_ROLES = [['attack', 'Attacks'], ['heal', 'Healing'], ['support', 'Support'], ['control', 'Hexes and control'], ['summon', 'Summoning'], ['utility', 'Utility'], ['passive', 'Passives']];
-function abRole(A) {
-  if (A.kind === 'passive') return 'passive';
-  if (A.kind === 'heal') return 'heal';
-  if (A.kind === 'buff') return 'support';
-  if (A.kind === 'summon') return 'summon';
-  if (A.kind === 'debuff') return 'control';
-  if (A.kind === 'melee' || A.kind === 'ranged') return 'attack';
-  if (A.kind === 'spell') return A.power || A.base || A.dtype ? 'attack' : 'control';
-  return 'utility';
-}
 const AB_SCHOOL = { arcane: 'Arcane magic', necro: 'Necromancy', divine: 'Divine magic', nature: 'Nature magic', spirit: 'Spirit magic', song: 'Songs', alchemy: 'Alchemy', ki: 'Ki', racial: 'Racial', monster: 'Its kind\'s own' };
 function abSchool(A) {
   const s = AB_SCHOOL[A.school];
@@ -180,6 +169,7 @@ function abSchool(A) {
 const AB_SHORT = { melee: 'Melee', ranged: 'Ranged', spell: 'Spell', heal: 'Heal', buff: 'Support', debuff: 'Hex', summon: 'Summon', utility: 'Utility' };
 
 import { auraOptions } from '../render/auras.js';
+import { AB_ROLES, abRole } from './abroles.js';
 import { weaponFxOptions } from '../render/weaponfx.js';
 export class UI {
   constructor(game) {
@@ -963,6 +953,7 @@ export class UI {
       <label class="chk"><input id="inv" type="checkbox" ${s.invertY ? 'checked' : ''}> Invert camera Y</label>
       <label class="chk"><input id="film" type="checkbox" ${s.filmLook !== false ? 'checked' : ''}> Film look (tone mapping, sun haze, vignette)</label>
       <label>Colours <select id="cols">${[['vivid', 'Vivid: shaded like Trap Trick, deep creases, brighter light'], ['legacy', 'Legacy colours: the earlier, flatter Overlord look']].map(([v, n]) => `<option ${(s.colours === 'legacy' ? 'legacy' : 'vivid') === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
+      <label>Interface <select id="uiskin">${[['nazarick', 'Nazarick: obsidian and gold, rune buttons, a turning magic circle'], ['classic', 'Classic: the earlier plain panels']].map(([v, n]) => `<option ${(s.uiSkin === 'classic' ? 'classic' : 'nazarick') === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
       <label class="chk"><input id="detp" type="checkbox" ${s.detailed !== false ? 'checked' : ''}> Detailed models (people and animals in fine 2.4 cm voxels; off is faster on slow phones)</label>
       <label class="chk"><input id="fps" type="checkbox" ${s.showFps ? 'checked' : ''}> Show frame rate (at the top: frames a second, the game's own work a frame, the slowest frame, and the graphics setting)</label>
       ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.rimuru ? `<label class="chk"><input type="checkbox" data-add-tempest> Add Rimuru permanently to this save at level 1.</label>` : ''}
@@ -1000,7 +991,7 @@ export class UI {
         s[key] = typeof def === 'number' ? Number(value) : value;
       }
       s.graphics = $('#gfx', m).value; s.viewDistance = +$('#vd', m).value; s.pixelRatio = +$('#pr', m).value; s.timeScale = +$('#ts', m).value; s.sens = +$('#sens', m).value;
-      s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.colours = $('#cols', m).value; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked; s.threatInfo = $('#thr', m).value; s.minimap = $('#mm', m).value; s.showFps = $('#fps', m).checked; s.musicStyle = $('#mstyle', m).value;
+      s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.colours = $('#cols', m).value; s.uiSkin = $('#uiskin', m).value; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked; s.threatInfo = $('#thr', m).value; s.minimap = $('#mm', m).value; s.showFps = $('#fps', m).checked; s.musicStyle = $('#mstyle', m).value;
       m.querySelectorAll('[data-vol]').forEach((r) => { s[r.dataset.vol] = +r.value; });
       this.g.saveSettings(); this.g.applySettings();
       this.toast('Settings applied.');

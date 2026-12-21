@@ -2220,6 +2220,26 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   the battle AI weighs the ground by what it really does: the damage on the way and at the start of its next turn if
   the fire will still be burning, more the more hurt it is. It never walks or charges into flames that would kill
   it. The undead keep off holy ground, the living off defiled ground, and the fire-proof ignore the fire.
+- **Your commands in battle** (game/battleview.js panelHTML; ui/abroles.js). On your own turn the panel at the
+  bottom has three parts:
+  - **Kinds, on the left:** Pinned (only when you have pinned something), All, then whichever of Attacks, Healing,
+    Support, Hexes, Summons and Utility this character has, each with a count. All is grouped under those headings
+    when there are more than three kinds. **[** and **]** step through them, and the panel keeps each
+    character's kind from one turn to the next.
+  - **The skills, in the middle:** a grid of tiles that scrolls up and down, not sideways. Each tile shows the
+    skill's icon in its element's colour, its name, its cost (MP, SP or free), its tier, and the turns left on a
+    cooldown. A skill you can't use now is greyed and says why ("Not enough MP", "Ready in 2 turns"). **1 to 9**
+    pick the first nine tiles shown. With more than ten skills a search box filters them by name (Enter picks the
+    first match, Esc clears it).
+  - **The star** on a tile pins it to Pinned. Pins are kept on that character in your save.
+  - **The full card:** right-click a tile, or hold it for half a second on a touch screen. Hovering with a mouse
+    shows the skill's line above the panel.
+  - **Commands, on the right:** Defend first (Guard for a guard stance, End turn once you have moved or acted,
+    Keep praying or Keep chanting while you worship), then Items, Overwatch, Stop praying or chanting, Auto and
+    Flee, as each applies. Items and charged moves (how much to put in) open in the same grid, with Back or Cancel.
+  - **Choosing a target** swaps the panel for the skill's card and a Cancel button.
+  - **On a phone** the kinds become a strip across the top and the grid shows three tiles a row. In a landscape
+    phone the unit card moves to the top left so the panel has the bottom of the screen.
 - **Experience is not split.** Everyone in your party gets the whole of a battle's experience, as much as if they
   had fought it alone, however many of you there are. Each is paid by their **own** level against each foe's: a foe
   above you teaches more (up to ×2.5), one below you less (down to ×0.1). So a high-level friend beside you (Frieren,
@@ -5081,6 +5101,22 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     colour. The light that falls on characters is 1.5 times stronger to match.
   - **Legacy colours** is this game's earlier, flatter look, as it was before.
   - Switching rebuilds every model in view at once. Tests: `tests/colours.test.mjs`.
+- **Interface: Nazarick or Classic** (Settings; Nazarick unless you choose otherwise; css/skin.css,
+  assets/ui/circle-*.svg, game.applySkin).
+  - **Nazarick** dresses every window, menu and screen in obsidian and gold:
+    - panels with gilt corner brackets
+    - cut-cornered rune buttons that catch a sweep of light when you point at them
+    - tabs marked with a gem when chosen, and headings in gold
+    - dialogue choices numbered on gold diamonds
+    - bars that shimmer
+    - violet orbs for the touch buttons
+  - **On the title screen and the death screen** a magic circle turns slowly behind everything. Its runes are
+    this game's own. A smaller circle opens behind the banner that ends a battle: gold for a victory, red for a
+    defeat.
+  - **In battle**, the unit whose turn it is pulses in the turn order, and the main command glows.
+  - **Classic** is the earlier plain look, as it was before.
+  - **Fast graphics or reduced motion:** with either one (your system's reduced-motion setting), the circles,
+    sweeps, shimmer and pulses stand still and the glass blur is dropped.
 - **The ground follows the land a quarter metre at a time.** Under the blocks the land's height runs smoothly; where
   it stands a quarter, a half or three quarters above the last whole block, a low block of the ground's own stuff
   (grass, sand, snow, stone, a road's gravel) sits on top only that high. Slopes and roadsides rise in quarter steps

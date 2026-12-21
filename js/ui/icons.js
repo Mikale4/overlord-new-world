@@ -55,6 +55,9 @@ const P = {
   wagon: '<path d="M2 14h17V8H5z"/><path d="M19 10h3"/><circle cx="7" cy="17" r="2.5"/><circle cx="16" cy="17" r="2.5"/>',
   banner: '<path d="M6 21V3"/><path d="M6 4h12l-3 4 3 4H6"/>',
   note: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
+  grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/>',
+  hex: '<path d="M12 2.8l7.8 4.5v9.4L12 21.2l-7.8-4.5V7.3z"/><path d="M9 9l6 6M15 9l-6 6"/>',
   moonSmall: '<path d="M18 14.5A7 7 0 1 1 9.5 6a5.5 5.5 0 0 0 8.5 8.5z"/>',
 };
 export function icon(name, cls = '') {

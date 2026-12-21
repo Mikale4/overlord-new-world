@@ -241,6 +241,24 @@ Done:
   Kingdom is shut to anyone from E-Rantel: you are put out of the capital if you are there, turned back at its gate
   if you are on your way, and wagons sent there come home unsold. After it the Kingdom is no more: its land is
   closed, it leaves the nations, and the road west flies the Sorcerer Kingdom's banners. Told, not played.
+  - **The war's story** (the books, volume 14; the days are this game's own), each told in the chronicle on its day:
+    the Imperial Palace (`palace_visit`, day 103: Aura and Mare come on a dragon as Nazarick's answer to the workers'
+    raid, and Mare kills many soldiers and Nazami Enec of the Four Imperial Knights); the caravan (`caravan_attacked`,
+    day 234: a noble house's men fall on a caravan under the Sorcerer Kingdom's flag); the Royal Army's end
+    (`royal_army`, day 250: 400,000 men; the nobles murder King Regent Zanac and offer his head; the Sorcerer King has
+    them put to death and resolves to destroy every land that has not surrendered; the army is gone in under an
+    hour); and the fall (`kingdom_falls`, day 252: the gate broken; Brain dies fighting Cocytus, unless he was ever in
+    your guild; Renner kills King Ramposa III and is taken into Nazarick; Climb duels the Sorcerer King and is killed,
+    unless he is with you; Blue Rose get out and leave the Kingdom, unless they are with you; the city razed and only
+    Ro-Lente Castle left). Flags: `nazami.dead`, `zanac.dead`, `ramposa.dead`, `renner.taken`, `brain.dead`,
+    `climb.dead`, `bluerose.fled`; `gazef.dead` is now set at Katze. The Ranked Ladder's story teams follow them
+    (game/pghouse.js).
+- **The Sorcerer King's protection** (this game's own rule, the player's; `rpg/wards.js`, game/game.js `wardKilled`):
+  a loyal subject of the Tomb killed by the player outside the arena is raised by Ainz 24 to 48 hours later, and the
+  Tomb turns on the player (enemy, heat 100, the hunt sent at once, standing -60 or lower). Enri, Nemu and Lizzie from
+  the first day; Nfirea from `herb_trip`; Hamsuke once Momon tamed her; Enri's goblins after `goblins`; Renner after
+  `capital_riot`; the lake's lizardmen after `lizard_second`; Gondo once he is the Sorcerer King's rune-smith; the
+  Death Knights on patrol. The Tomb's own (Lupusregina and the rest) count as its fallen, as before.
 - **What you see:** the World tab lists what is going on now and where your world has left the story; with
   spoilers on, coming events say what they turn on.
 - **Lasting effects:** flags, people alive, dead or gone, Momon's rank, where the Bareares live, prices, rumours
@@ -252,7 +270,10 @@ Not done:
   whatever you did. What changes is who lives, who stays and how the world takes it.
 - **The Holy Kingdom as scenes:** the north, the Great Wall and the liberation army's camps are not places you can
   go; you never meet its people (the canon ones are not added as figures). The Tomb does not notice its master away.
-- **The Kingdom's war as scenes:** no battles to join, no scenes in the royal capital; it is shut, then gone.
+- **The Kingdom's war as scenes:** no battles to join, no scenes in the royal capital; it is shut, then gone. Its
+  story (the caravan, the Royal Army, the fall) is told, not played.
+- **Carne's later battle in the books** (the Third Battle of Carne Village, where Enri summons a goblin army with the
+  second horn) is not in the game.
 - **The later story:** the volumes after the Kingdom's fall.
 
 ## Stage 5: events as in-world scenes (partial)

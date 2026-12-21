@@ -13,6 +13,18 @@ const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, 
 let AB_ID = null; // ability object -> id (attackCalc is handed the ability, not its id)
 const abId = (ab) => (AB_ID ||= new Map(Object.entries(ABILITIES).map(([k, v]) => [v, k]))).get(ab);
 const fleshy = (t) => !t.tags?.includes('construct');
+// Rotting Bite (zombie; owner's rule, bare hands only): the skills the hand itself does, a grab, a touch, a palm, a
+// pointed finger. These leave rot whatever is held and at any range (Blight Touch, 4 cells). (tests/race_unique.test.mjs
+// checks every id is a real ability.)
+export const HAND_SKILLS = new Set([
+  // the Zombie's own, and its racial classes' (Grave Brute, Plague Priest) and the undead's
+  'grasping_hands', 'grave_grip', 'gut_punch', 'blight_touch', 'death_fist',
+  // spells and prayers laid on with the hand (a negative-energy touch withers the living)
+  'chill_touch', 'touch_of_undeath', 'shocking_grasp', 'frostbite', 'grave_touch', 'lay_on_hands',
+  // other bodies' grabs and touches, should a zombie come by them
+  'chilling_touch', 'soul_chill', 'dissolving_touch', 'corroding_touch', 'troll_grip', 'grab_and_squeeze', 'scaled_fist',
+  'claw_of_the_wyrm', 'icefall', 'mana_fist',
+]);
 const DISABLED = ['stun', 'sleep', 'frozen', 'shutdown', 'engulfed']; // a foe in one of these does nothing next turn
 const humanoid = (t) => t.tags?.includes('humanoid') && !t.tags.includes('undead') && !t.tags.includes('construct');
 // one no bigger than u (Body Toss, Swallow Whole): not a boss, not a giant of a thing, not much stouter than u
@@ -305,13 +317,17 @@ export const Racial = {
       t.statuses.push({ id: 'hivemark', turns: 99, src: u.uid });
       this.emit({ type: 'status', uid: t.uid, status: 'hivemark', text: `${t.name} is marked for the hive. (Hive Mark)` });
     }
-    if (physical) this.uqRot(u, t);
+    this.uqRot(u, t, id, physical);
     if (gored && t.alive && !ab.push) this.push(u, t, 1);
   },
-  // Rotting Bite (zombie): a blow landed at arm's length (weapon or fists; a counter-attack too, combat.js counterBlow)
-  // on a fleshy foe: no healing or regeneration for 3 turns (combat.js heal), a fresh blow back up to 3
-  uqRot(u, t) {
-    if (!t.alive || !this.hostile(u, t) || !this.uqHas(u, 'zombie') || !fleshy(t) || cheb(u.x, u.z, t.x, t.z) > 1) return;
+  // Rotting Bite (zombie; owner's rule: bare hands only) on a fleshy foe: no healing or regeneration for 3 turns
+  // (combat.js heal), a fresh one back up to 3. What counts: a blow at arm's length with no weapon in hand (bare fists;
+  // hand wraps and knuckles count, as for a monk's skills), a plain Attack, a counter-attack (combat.js counterBlow) or a
+  // weapon art done with the fists; and any of HAND_SKILLS, whatever is held and at any range (a harmful laid-on hand:
+  // combat.js resolveOn). Not a weapon's blow, nor any other spell.
+  uqRot(u, t, id, physical) {
+    if (!t.alive || !this.hostile(u, t) || !this.uqHas(u, 'zombie') || !fleshy(t)) return;
+    if (!HAND_SKILLS.has(id) && !(physical && u.unarmed && cheb(u.x, u.z, t.x, t.z) <= 1)) return;
     const ex = this.stat(t, 'rot');
     if (ex) ex.turns = Math.max(ex.turns, 3); else { t.statuses.push({ id: 'rot', turns: 3, src: u.uid, fresh: t === this.cur }); this.emit({ type: 'status', uid: t.uid, status: 'rot', text: `Rot sets into ${t.name}'s wound. (Rotting Bite)` }); }
   },

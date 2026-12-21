@@ -126,10 +126,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
-- **Rotting Bite (Zombie's Unique race passive): clearer text, and counters leave rot (owner's rule).** data/unique.js
-  says what counts: any blow landed at arm's length, weapon or bare-handed, weapon skills and counterattacks; not
-  spells, shots or throws from farther off, nor constructs. rpg/racial.js uqRot (split out of uqOnHit) is now called
-  from combat.js counterBlow too. tests/race_unique.test.mjs: fists and a counter both leave rot. README updated.
+- **Rotting Bite (Zombie's Unique race passive): bare hands only (owner's nerf), counters count.** rpg/racial.js
+  uqRot (split out of uqOnHit; also called from combat.js counterBlow and resolveOn's harmful laid-on hand): a physical
+  blow at arm's length while `u.unarmed` (no weapon; wraps and knuckles count, as for monk skills), or any id in
+  HAND_SKILLS (grabs, touches, palms, a pointed finger: Grasping Hands, Grave Grip, Gut Punch, Blight Touch at 4 cells,
+  Chill Touch...), whatever is held and at any range. A weapon's blow and other spells leave none. data/unique.js text
+  and README say so. tests/race_unique.test.mjs: sword no, fists yes, counters both ways, hand skills with a sword and
+  at range, Magic Arrow no; every HAND_SKILLS id is a real ability.
 - **The Pleiades arena team is always four battle maids (owner's rule).** game/pghouse.js: the Pleiades' Lupusregina
   slot has `standFirst: [solution, narberal]`, so while she is lent to Darkness (standing in for Hamsuke) Solution
   Epsilon takes her place, or Narberal Gamma if Solution is dead in that world; only with both gone too are they

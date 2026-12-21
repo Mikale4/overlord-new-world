@@ -1169,6 +1169,7 @@ export class Battle {
       if (fx === 'harm') {
         this.damage(t, amt, ab.energy === 'negative' ? 'negative' : 'holy', u, { spell: true });
         if (t.alive) for (const [sid, ch, turns, val] of ab.harmStatus || []) this.applyStatus(u, t, sid, ch, turns, val, ab);
+        this.uqRot(u, t, id, false); // a zombie's hand laid on in harm: Rotting Bite (rpg/racial.js HAND_SKILLS)
       } else if (fx === 'heal') {
         const got = this.heal(t, amt, u); if (u.kind === 'char') u.deeds.healed = (u.deeds.healed || 0) + got;
         for (const [sid, ch, turns, val] of ab.status || []) this.applyStatus(u, t, sid, ch, turns, val, ab);
@@ -1281,7 +1282,7 @@ export class Battle {
     if (back > 0 && t.s.drain && t.alive && !u.tags.includes('undead') && !u.tags.includes('construct')) this.drink(t, Math.round(back * t.s.drain));
     // a counter is a blow of the weapon like any other: its added damage and on-hit statuses go with it
     if (back != null && t.alive && u.alive) this.weaponRiders(t, u);
-    if (back != null && t.alive && u.alive) this.uqRot(t, u); // and a zombie's Rotting Bite (rpg/racial.js)
+    if (back != null && t.alive && u.alive) this.uqRot(t, u, 'attack', true); // a zombie's Rotting Bite, bare-handed (rpg/racial.js)
   }
   // whether t's plain Attack reaches u from where t stands (its weapon's reach, a bow's least range, a clear line for a
   // shot, smoke, a hidden caster): what a counter-attack needs

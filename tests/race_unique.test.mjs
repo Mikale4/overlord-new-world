@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';
 import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
 import { ABILITIES } from '../js/data/abilities.js';
+import { HAND_SKILLS } from '../js/rpg/racial.js';
 import { RACE_ORDER } from '../js/data/races.js';
 import { UNIQUE, hoardPct, furState, TALENTS, rollTalent, rollTalents } from '../js/data/unique.js';
 
@@ -347,29 +348,49 @@ test('Mount (Magical Beast): the rider goes where the beast goes', () => {
 });
 
 test('Reassemble (Skeleton), Rotting Bite (Zombie)', () => {
+  for (const id of HAND_SKILLS) assert.ok(ABILITIES[id] && ABILITIES[id].kind !== 'passive', `hand skill ${id}`);
   const s = unit('skeleton'), f = foe(), b = battle([[s, 4, 5]], [[f, 10, 9], [foe(), 12, 10]]);
   b.damage(s, 99999, 'true', f, {});
   assert.ok(!s.alive && s.bones);
   for (let i = 0; i < 40 && !s.alive; i++) b.uqBones();
   assert.ok(s.alive && s.hp === Math.round(s.maxHp * 0.3), 'it rises');
-  const z = unit('zombie'), g = foe(), b2 = sure(battle([[z, 4, 5]], [[g, 5, 5]]));
+  // (owner's rule) Rotting Bite: bare hands only. A blow with a weapon in hand leaves no rot...
+  const armed = () => { const c = char('zombie'); c.equip.main = 'longsword_iron'; return unitFromChar(c, 'ally'); };
+  const z = armed(), g = foe(), b2 = sure(battle([[z, 4, 5]], [[g, 5, 5]]));
   g.hp = g.maxHp = 999;
+  assert.ok(!z.unarmed, 'a sword in hand');
   b2.act(z, 'attack', 5, 5);
-  assert.ok(b2.has(g, 'rot'));
-  const hp = g.hp; b2.heal(g, 50, g);
-  assert.equal(g.hp, hp, 'no healing');
-  // bare-handed counts as well as a weapon
-  const zc = char('zombie'); zc.equip.main = null; zc.equip.off = null;
-  const zb = unitFromChar(zc, 'ally'), g1 = foe(), b4 = sure(battle([[zb, 4, 5]], [[g1, 5, 5]]));
+  assert.ok(!b2.has(g, 'rot'), 'not with a weapon');
+  // ...bare-handed, it does
+  const bare = () => { const c = char('zombie'); c.equip.main = null; c.equip.off = null; return unitFromChar(c, 'ally'); };
+  const zb = bare(), g1 = foe(), b4 = sure(battle([[zb, 4, 5]], [[g1, 5, 5]]));
   g1.hp = g1.maxHp = 999; assert.ok(zb.unarmed, 'bare-handed');
   b4.act(zb, 'attack', 5, 5);
   assert.ok(b4.has(g1, 'rot'), 'fists');
-  // (owner's rule) a counter-attack leaves rot too: the foe strikes the zombie, the zombie answers
-  const z2 = unit('zombie'), g2 = foe(), b3 = sure(battle([[z2, 4, 5]], [[g2, 5, 5]]));
-  z2.hp = z2.maxHp = 9999; g2.hp = g2.maxHp = 999; z2.s.counter = 1; b3.cur = g2;
-  b3.act(g2, 'attack', 4, 5);
-  assert.ok(b3.events.some((e) => e.react === 'counter'), 'it countered');
-  assert.ok(b3.has(g2, 'rot'), 'the counter leaves rot');
+  const hp = g1.hp; b4.heal(g1, 50, g1);
+  assert.equal(g1.hp, hp, 'no healing');
+  // a counter-attack: bare-handed it leaves rot, with a weapon it does not
+  for (const [z2, want] of [[bare(), true], [armed(), false]]) {
+    const g2 = foe(), b3 = sure(battle([[z2, 4, 5]], [[g2, 5, 5]]));
+    z2.hp = z2.maxHp = 9999; g2.hp = g2.maxHp = 999; z2.s.counter = 1; b3.cur = g2;
+    b3.act(g2, 'attack', 4, 5);
+    assert.ok(b3.events.some((e) => e.react === 'counter'), 'it countered');
+    assert.equal(b3.has(g2, 'rot'), want, `counter, ${want ? 'bare-handed' : 'with a weapon'}`);
+  }
+  // a skill done with the hand: whatever is held (Grasping Hands, the Zombie's own) and at range (Blight Touch, 4 cells)
+  for (const [id, x] of [['grasping_hands', 5], ['blight_touch', 8]]) {
+    const z3 = armed(), g3 = foe(), b5 = sure(battle([[z3, 4, 5]], [[g3, x, 5]]));
+    g3.hp = g3.maxHp = 999; z3.mp = z3.maxMp = 999; z3.sp = z3.maxSp = 999;
+    if (!z3.abilities.includes(id)) z3.abilities.push(id);
+    assert.ok(!z3.unarmed);
+    assert.ok(b5.act(z3, id, x, 5), id);
+    assert.ok(b5.has(g3, 'rot'), id);
+  }
+  // and not a spell that is not done with the hand
+  const z4 = armed(), g4 = foe(), b6 = sure(battle([[z4, 4, 5]], [[g4, 5, 5]]));
+  g4.hp = g4.maxHp = 999; z4.mp = z4.maxMp = 999; if (!z4.abilities.includes('magic_arrow')) z4.abilities.push('magic_arrow');
+  assert.ok(b6.act(z4, 'magic_arrow', 5, 5));
+  assert.ok(!b6.has(g4, 'rot'), 'not a spell');
 });
 
 test('Head Watch (Dullahan): aim from the head; no backstab', () => {

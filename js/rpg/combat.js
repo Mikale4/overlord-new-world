@@ -1,3 +1,4 @@
+import * as MK from './frames.js';
 // Turn-based tactical squad combat on a height-mapped grid cut from the voxel world.
 // Pure logic: produces event lists that the battle view animates.
 import { ABILITIES, STATUS_NAMES, isSpellAb, FESTER_HEAL } from '../data/abilities.js';
@@ -151,6 +152,7 @@ export class Battle {
     for (const u of o.enemies || []) this.add(u);
     for (const u of o.neutrals || []) this.add(u);
     this.place(o.placement);
+    for(const unit of [...this.units]) MK.deploy(this,unit,makeNeutral);
     this.cur = null;
     this.surprise = o.surprise || null; // the side that caught the other unaware: it takes the first turns
     // Others who heard the fight and are on their way (game.js: whoHears). Each is a unit with .at, the tick of
@@ -422,6 +424,7 @@ export class Battle {
       const t = this.foesOf(u).sort((a, b) => cheb(u.x, u.z, a.x, a.z) - cheb(u.x, u.z, b.x, b.z))[0];
       if (t) { u.fx = Math.sign(t.x - u.x); u.fz = Math.sign(t.z - u.z); if (!u.fx && !u.fz) u.fz = 1; }
       this.add(u);
+      MK.deploy(this,u,makeNeutral);
       if (u.waveText) this.emit({ type: 'wave', side: u.side, text: u.waveText }); // the first of a battle's reinforcements (rpg/war.js)
       if ((this.rain || g.water[this.idx(u.x, u.z)]) && !u.flying) this.soak(u, true);
       const verb = u.tags?.includes('undead') ? 'lurches out of the dark, drawn by the living' : u.tags?.includes('beast') ? 'comes bounding in to the sound of the fight' : 'comes running to join the fight';
@@ -451,8 +454,8 @@ export class Battle {
     for (const u of this.units) o[u.uid] = { hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, sp: u.sp, maxSp: u.maxSp, fury: u.fury, combo: u.combo ? { n: u.combo.n } : null, alive: u.alive, statuses: u.statuses.map((s) => ({ id: s.id, turns: s.turns })) };
     return o;
   }
-  has(u, id) { return u.statuses.some((s) => s.id === id); }
-  stat(u, id) { return u.statuses.find((s) => s.id === id); }
+  has(u, id) { return !!this.stat(u,id); }
+  stat(u, id) { return u.statuses.find((s) => s.id === id) || (u.insideFrame ? MK.hull(this,u).statuses.find(s=>s.id===id) : undefined); }
   unstat(u, id) { u.statuses = u.statuses.filter((s) => s.id !== id); }
   disabled(u) { return u.statuses.some((s) => DISABLING.has(s.id)); }
   charmed(u) { return u.statuses.some((s) => s.id === 'charm'); }
@@ -561,6 +564,7 @@ export class Battle {
   }
 
   startTurn(u) {
+    if(u.frameId) MK.upkeep(this,u);
     u.reacted = 0; u.extraMove = 0; u.drew = false; u.oppActs = 0;
     u.statuses = u.statuses.filter((s) => s.id !== 'offguard'); // they have their wits about them now
     if (u.fury) u.fury = Math.max(0, u.fury - 12);
@@ -705,7 +709,7 @@ export class Battle {
       }
     }
     // cannot end on an occupied cell
-    for (const [k, n] of out) { const occ = this.unitAt(n.x, n.z); if (occ && occ !== u) out.delete(k); }
+    for (const [k, n] of out) { const occ = this.unitAt(n.x, n.z); if (occ && occ !== u && !(occ.pilot===u.uid && u.maxMp && u.mp>=Math.ceil(u.maxMp*occ.drain))) out.delete(k); }
     return out;
   }
   move(u, x, z) {
@@ -740,6 +744,7 @@ export class Battle {
         }
       }
       seg.push([x, z]);
+      if(u.frameId && i===path.length-1) MK.board(this,u,this.unitAt(x,z));
       u.x = x; u.z = z;
       if (u.rider) this.carry(u, x, z); // the one on its back comes too (Mount)
       const g = this.groundAt(x, z);
@@ -824,6 +829,8 @@ export class Battle {
     return [0, ab.range ?? 1];
   }
   canUse(u, id) {
+    if(id==='frame_exit')return u.insideFrame?null:'On foot';
+    if(id==='frame_fire'&&!u.insideFrame)return 'On foot';
     const ab = ABILITIES[id];
     if (!ab) return 'Unknown';
     if (u.acted) return 'Already acted';
@@ -1018,6 +1025,7 @@ export class Battle {
     if (e) e[1] = e[1] && dodged; else q.list.push([t, dodged]);
   }
   actNow(u, id, tx, tz, opts = {}) {
+    if(id==='frame_exit')return MK.exit(this,u);
     const ab = ABILITIES[id];
     if (ab?.worship) return this.beginWorship(u, id, tx, tz, opts); // a Spiritualist's prayer or chant (rpg/worship.js)
     const why = opts.free ? null : this.canUse(u, id);
@@ -1170,7 +1178,7 @@ export class Battle {
       t.statuses = t.statuses.filter((st) => BAD.has(st.id));
       if (t.statuses.length < n) this.emit({ type: 'text', text: `${t.name}'s spells and blessings are torn away.` });
     }
-    const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (ab.hits || 1);
+    const hits = id==='frame_fire' ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (ab.hits || 1);
     const physical = ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat);
     let anyHit = false;
     const gored = this.goring(u, t, ab, physical); // Gore Charge: worked out before the blow can move anyone
@@ -1493,7 +1501,7 @@ export class Battle {
       if (this.has(t, 'guard') && c.physical && cheb(u.x, u.z, t.x, t.z) <= 1) notes.push('On guard: likely counter');
       if (t.s.nullify && u.lvl < t.s.nullify && c.physical) { k = 0; notes.push('Too weak to pierce its defences'); }
       if (ab.tier && t.s.spellImmune >= ab.tier) { k = 0; notes.push('Immune to this tier'); }
-      const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (ab.hits || 1);
+      const hits = id==='frame_fire' ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (ab.hits || 1);
       const min = Math.max(k ? 1 : 0, Math.round(c.lo * k * 0.9)) * hits, max = Math.round(c.hi * k * 1.1 * hits);
       if (ab.push) notes.push(`Knockback ${ab.push}`);
       for (const [sid, ch] of ab.status || []) notes.push(`${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`);
@@ -1517,6 +1525,11 @@ export class Battle {
 
   // Apply damage after resistances. Returns damage dealt (negative-energy healing returns 0).
   damage(t, amount, dtype, src, o = {}) {
+    if(t.insideFrame && t.alive && amount>0){
+      const shock=MK.intercept(this,t,amount);
+      if(!shock)return amount;
+      amount=shock; dtype='true'; o={env:true};
+    }
     if (!t.alive) return 0;
     if (!o.dot && !o.env) this.ctrMark(src, t, false); // struck at by an attack in progress: it may answer once it is over (act)
     if (o.text) this.emit({ type: 'text', text: o.text });
@@ -1799,6 +1812,13 @@ export class Battle {
     return [src.s.patk ?? src.s.matk, t.s.fort ?? t.s.mdef];
   }
   applyStatus(src, t, id, chance, turns, value, ab) {
+    if(t.insideFrame && BAD.has(id) && !['sleep','stun','fear','charm'].includes(id)){
+      const f=MK.hull(this,t);
+      if(f.immune.includes(id)||this.rng.float()>=chance)return false;
+      f.statuses=f.statuses.filter(s=>s.id!==id);
+      f.statuses.push({id,turns,value});
+      return true;
+    }
     if (!t.alive) return false;
     // a World Item's power (Downfall of Castle and Country): nothing resists it but another World Item. The target's
     // mind is taken: it changes sides for the rest of the battle and fights on its own, as Shalltear did
@@ -2103,7 +2123,7 @@ export class Battle {
     if (this.state !== 'active') return;
     if (this.war) return this.warEnd();
     const foes = this.alive('enemy').filter((u) => !u.prop); // a guardian's bells and kegs are not foes still standing
-    const friends = this.units.filter((u) => u.alive && u.side === 'ally' && !u.summoner);
+    const friends = this.units.filter((u) => u.alive && u.side === 'ally' && !u.summoner && !u.pilot);
     if (!foes.length && this.coming.length) { this.arrive(true); if (this.alive('enemy').length) return; }
     if (!foes.length) { this.state = 'victory'; this.emit({ type: 'end', text: 'Victory!' }); }
     else if (!friends.length) { this.state = 'defeat'; this.emit({ type: 'end', text: 'Your party has fallen.' }); }

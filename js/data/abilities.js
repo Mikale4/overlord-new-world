@@ -1,3 +1,4 @@
+import {arts} from './greyrat.js';
 // Skills, martial arts and spells. The combat engine interprets these fields generically:
 // kind melee|ranged|spell|heal|buff|debuff|summon|passive|utility; school; tier (spell tier); mp/sp cost; cd turns;
 // range (cells, 'weapon' = weapon reach); minRange; aoe (radius) or line; target enemy|ally|self|cell|any;
@@ -429,6 +430,7 @@ Object.assign(ABILITIES, UNIQUE_ABILITIES);
 // the powers of this game's own World weapons, usable while one is held (data/legends.js)
 Object.assign(ABILITIES, LEGEND_ABILITIES);
 Object.assign(ABILITIES, TRICK_ABILITIES); // Trap Trick's card magic (data/trick.js, rpg/trickery.js)
+Object.assign(ABILITIES, arts);
 // The Spiritualist's prayers, chants and passives (data/spiritualist.js; this game's own)
 for (const [id, a] of Object.entries(SPIRIT_SKILLS)) ABILITIES[id] = a;
 for (const [id, a] of Object.entries(FALLEN_PRAYERS)) ABILITIES[id] = a; // a Fallen Angel's forms of them

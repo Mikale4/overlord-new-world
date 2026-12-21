@@ -1447,6 +1447,7 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
+  if(name==='rudeus'||name==='magic_frame')return greyModel(name==='magic_frame');
   if(name==='rimuru') return tempestGel();
   if(name==='rimuru_human'||name==='rimuru_lord') return humanoid({race:'human',sex:'f',canon:name,weapon:'sword',metal:'steel',hair:0x92d3f2,skin:0xffdfca,armor:'cloth',armorCol:name==='rimuru_lord'?0x191a28:0x304789,scale:.88});
   if (name === 'frieren') {
@@ -1466,4 +1467,82 @@ export function presetModel(name, o = {}) {
   if (FIELD_PROPS[name]) return fieldProp(name);
   const p = PRESETS[name] || PRESETS.bandit;
   return humanoid(randomLook(o.seed || name, p.race, { ...p, ...o.look }));
+}
+
+// Half-cell detailing on the common humanoid skeleton, including the articulated gun arm.
+function greyModel(suit){
+  const root=classicHumanoid({race:'human',sex:'m',weapon:'none',scale:suit?1.48:1,hair:0xb68146,skin:0xffdfca,armor:'cloth'});
+  const R=root.userData.rig,ink=0x232031,rim=0xced3df,iron=0x5c6173,steel=0x9297aa,robe=0x68636b,
+    hair=0xc08a50,skin=0xffdbb9,boot=0x583c33,blue=0x4cdcff;
+  function part(joint,key,draw){
+    for(const o of [...joint.children])if(o.isMesh)joint.remove(o);
+    joint.add(new THREE.Mesh(cached('grey:'+suit+key,()=>{
+      const g=new Grid();draw(g);return g.geometry(0,0,0,S/2);
+    }),root.userData.mat));
+  }
+  part(R.head,'face',g=>{
+    if(suit){
+      g.box(-6,0,-6,5,12,5,iron).box(-7,11,-7,6,12,6,rim).box(-4,13,-4,3,14,3,steel).box(-1,15,-1,0,17,0,iron);
+      for(let i=0;i<4;i++)g.box(-5,3+i*2,6,4,3+i*2,6,i===3?blue:ink);
+      g.box(-1,1,7,0,11,7,steel);return;
+    }
+    g.box(-6,0,-6,5,12,5,skin).box(-7,9,-7,6,13,5,hair).box(-5,14,-5,4,14,4,0xe5ad68)
+      .box(-6,2,-7,5,10,-5,0x956037).box(-2,-4,-8,1,3,-6,hair).box(-2,0,-8,1,1,-6,ink)
+      .box(0,15,0,0,17,0,hair).set(1,18,0,hair).box(-1,2,6,0,2,6,0xc08067);
+    for(const d of [-1,1]){
+      const x=d<0?-4:2;
+      g.box(x,5,6,x+1,6,6,0x689238).box(x,7,6,x+1,7,6,boot).set(x,6,6,ink)
+       .box(d*6,5,-4,d*6,10,5,hair);
+      for(let i=0;i<6;i++)g.box(d*i,11-i%4,6,d*i,13,6,i===2?0xe5ad68:hair);
+    }
+  });
+  part(R.torso,'coat',g=>{
+    if(suit){
+      g.box(-9,0,-6,8,19,5,iron);
+      for(let i=0;i<5;i++){const w=9+i;g.box(-w,i*4,-7,w-1,i*4+3,6,steel).box(-w,i*4,-7,w-1,i*4,6,iron);}
+      for(let i=0;i<10;i++)g.box(-i,10+i,-8,i,10+i,7,i%3?iron:rim);
+    }else{
+      g.box(-7,0,-4,6,19,3,robe).box(-3,0,4,2,18,4,ink);
+      for(let i=0;i<15;i++){
+        const w=7+Math.floor(i/4);
+        g.box(-w,-i,-5,w-1,-i,4,i===14?rim:robe).box(-3,-i,4,2,-i,5,ink);
+      }
+      g.box(-8,2,-5,7,3,5,rim).box(4,-9,6,5,3,6,rim).box(-9,13,-5,8,18,5,robe)
+       .box(-9,12,-5,8,12,5,rim).box(-8,18,-6,7,20,5,ink).box(-2,17,6,1,18,6,rim);
+    }
+  });
+  for(const s of ['L','R']){
+    part(R['leg'+s],'leg',g=>{
+      g.box(-3,-23,-3,2,0,2,ink).box(-3,-23,-3,2,-13,2,suit?iron:boot).box(-3,-23,3,2,-20,5,suit?steel:boot);
+      if(suit)for(let i=0;i<5;i++)g.box(-4,-20+i*4,-4,3,-18+i*4,4,i===2?rim:steel);
+    });
+    part(R['arm'+s],'arm',g=>{
+      g.box(-3,-19,-3,2,0,2,suit?iron:robe).box(-4,-18,-4,3,-15,3,ink).box(-2,-21,-2,1,-19,1,suit?steel:s==='L'?boot:skin);
+      if(suit)for(let i=0;i<3;i++)g.box(-7+i,-3-i*4,-7+i,6-i,i===0?3:-1-i*4,6-i,i===1?iron:steel);
+    });
+  }
+  if(suit){
+    part(R.lHand,'shield',g=>{
+      for(let i=-18;i<23;i++){
+        const w=Math.max(1,Math.min(12,i+19,24-i));
+        g.box(-w,i,6,w,i,8,steel).box(-w+1,i,9,w-1,i,9,iron).set(0,i,10,rim);
+      }
+    });
+    part(R.rHand,'gun',g=>{
+      g.box(-5,-5,1,5,6,13,iron).box(-4,-4,13,4,4,15,ink);
+      for(const x of [-2,2])for(const y of [-2,2])g.box(x-1,y-1,16,x+1,y+1,30,ink).set(x,y,31,blue);
+      for(const z of [19,27])g.box(-4,-4,z,4,4,z+1,steel);
+    });
+  }else{
+    part(R.rHand,'staff',g=>{
+      g.box(-1,-23,3,0,23,4,boot).box(-1,-22,3,0,-21,4,rim);
+      for(let i=0;i<7;i++)for(const d of [-1,1])g.box(d*i,22+i,3,d*i+1,23+i,4,ink);
+      for(let i=0;i<10;i++){const w=5-Math.floor(i/2);g.box(-w,35+i,1,w,35+i,6,i%3?ink:iron);}
+      for(let i=0;i<60;i++)g.set(Math.round(8*Math.cos(i*.105)),31,4+Math.round(6*Math.sin(i*.105)),rim);
+      g.box(-4,28,2,4,34,6,0x247ae2).box(-3,29,1,3,33,7,blue).box(-2,32,8,0,33,8,0xedffff);
+    });
+    R.rHand.children[0].rotation.z=-.17;
+  }
+  root.userData.weapon=suit?'gatling':'staff';
+  return root;
 }

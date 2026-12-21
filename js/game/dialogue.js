@@ -151,6 +151,7 @@ function talkOpt(g, n, opts, back) {
   opts.push({ label: `"Let's talk."${fresh ? ` (${fresh} new)` : ''}`, fn: () => CV.topicMenu(g, n, back) });
 }
 function npcRoot(g, n, ent) {
+  if(n?.id==='rudeus' && n.alive)return greyratTalk(g,n,ent);
   if(n?.id==='rimuru' && n.alive) return tempestTalk(g,n,ent);
   if (n?.id === 'trap_trick' && n.alive && !n.guildNPC) return trickTalk(g, n, ent);
   if (n?.roamer && n.traveler && n.alive) return roamerTalk(g, n, ent);
@@ -541,6 +542,7 @@ function roamerTalk(g, n, ent) {
 }
 
 function npcMenu(g, n, ent, calmed) {
+  if(n.id==='rudeus')return greyratTalk(g,n,ent);
   if(n.id==='rimuru') return tempestTalk(g,n,ent);
   if (n.id==='frieren') return scholarTalk(g,n,ent);
   if (n.id === 'trap_trick' && !n.guildNPC) return trickTalk(g, n, ent);
@@ -1698,6 +1700,7 @@ function companion(g, id) {
     who: c.name, sub: `${RACES[c.race].name} · ${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)}`,
     text: `${c.waitAt ? `Waiting for you at ${c.waitAt.place}. ` : ''}${n?.romance ? `${ROMANCE_STAGE[n.romance]}. ` : ''}HP ${Math.round(c.hp)}/${d.maxHp} · MP ${Math.round(c.mp)}/${d.maxMp}.${c.pendingLevels ? ` ${c.name} can advance ${c.pendingLevels} level(s) — open the Party menu.` : ''}${S.hires[id] ? ` Paid ${fmtCoins(S.hires[id].wage)} each morning.` : ''}${c.karma > 150 && S.player.karma < -150 && !PER.hasTrait(c, 'loyal') && !PER.hasTrait(c, 'devoted') ? `\n\n${c.name} has been looking at you differently lately.` : ''}${c.traits?.length ? `\n\n${c.traits.map((t) => PER.PERSONA[t]?.name).filter(Boolean).join(', ')}.` : ''}${c.personality ? ` ${c.personality}` : ''}`,
     opts: [
+      ...(id==='rudeus' && n?[{label:'Talk to Rudeus · Magic Armor',fn:()=>greyratTalk(g,n,null)}]:[]),
       ...(id==='rimuru' && n ? [{label:'Talk to Rimuru',fn:()=>tempestTalk(g,n,null)},
         ...(CH.totalLevel(c)>=5?[{label:'Switch form',fn:()=>{c.preferHuman=c.preset==='rimuru';appearance(n,c,c.preferHuman);g.entities.syncCompanions();}}]:[])]:[]),
       ...(id==='frieren' && n ? [{label:'About your travels…',fn:()=>scholarTalk(g,n,null,{label:'Back',fn:()=>companion(g,id)})}] : []),
@@ -2357,3 +2360,33 @@ function rivalTalk(g, n, ent) {
   return { who: n.name, sub: tm.name, text, opts };
 }
 void CLASSES; void SOC.FACTIONS;
+
+import {available as suits} from '../rpg/frames.js';
+import {frames} from '../data/greyrat.js';
+import {commission,research} from '../sim/greyrat.js';
+function greyratTalk(g,n,ent){
+  const S=g.S,p=S.player,c=n.traveler||S.companions.rudeus;
+  const back={label:'Back',fn:()=>greyratTalk(g,n,ent)};
+  const reply=text=>({who:n.name,text,opts:[back,bye()]});
+  const trust=p.greyratTrust||0,day=Math.floor(S.t/86400);
+  const opts=[{label:'Ask about his research',fn:()=>{
+    if(p.researchDay!==day){p.researchDay=day;p.greyratTrust=(p.greyratTrust||0)+10;}
+    return reply('A suit is easy to move. The trick is making it stop exactly when your hand stops. I broke three cups this morning.');
+  }}];
+  if(n.traveler && p.forgeDay!==day)opts.push({label:'Help with testing · 2 iron ingots',fn:()=>{
+    if(p.forgeDay===day||CH.invCount(S.inv,'iron_ingot')<2)return reply('I need two iron ingots for the joints.');
+    CH.invRemove(S.inv,'iron_ingot',2);p.forgeDay=day;p.greyratTrust=(p.greyratTrust||0)+20;
+    research(n);return reply('That saves me a trip to the forge. Come see how it fits tomorrow.');
+  }});
+  if(!p.fieldHarness)opts.push({label:'Commission Field Harness · 60 trust, 120 max MP, 8 iron ingots',fn:()=>reply(commission(S))});
+  for(const k of suits(c))opts.push({label:'Deploy '+frames[k][0]+' · '+Math.round(frames[k][2]*100)+'% MP per turn',fn:()=>{
+    c.frame=k;return reply('I’ll bring the '+frames[k][0]+' to our next fight.');
+  }});
+  if(n.traveler && !n.guildNPC){
+    opts.push({label:'Travel together · 30 trust',fn:()=>trust<30?reply('Let’s get to know each other first.'):reply(g.recruit(n)||'I’ll pack my tools.')});
+    if(trust>=40)for(const w of [S.guild&&'guild',LR.holds(S)&&'lair'].filter(Boolean))
+      opts.push({label:'Join my '+w,fn:()=>reply(g.guestJoin(n.id,w)||'Will there be space for a workshop?')});
+    if(ent)opts.push(attackOpt(g,n,ent));
+  }
+  return {who:n.name,sub:'Quagmire · Lv '+n.lvl+' · Trust '+trust,text:'Have you seen a smith nearby? I have a few ideas for the next prototype.',opts:[...opts,bye()]};
+}

@@ -5309,6 +5309,31 @@ Levels are not on the list: you need what the things above need, and no more.
 
 ## Guest travelers and visible presence
 
+**Rudeus Greyrat** is guest four, after Trap Trick. He starts at level 48 in new and existing worlds.
+Look around the waystation, mine, foothills, E-Rantel and Carne. Ask about research once per day
+for 10 trust. While he travels independently, help test joints once a day for two iron ingots
+and 20 trust. At 30 trust invite him along. At 60 trust and 120 maximum MP, pay eight iron
+ingots for a personal Field Harness. It fires two rounds and drains 10% maximum MP each turn.
+
+The following progression and balance are this game's own. Silent Caster grants Laplace Factor
+(double MP) and Demon Eye of Foresight (+12 evasion). Earth Mage grants Stone Cannon and Quagmire.
+Storm Mage grants Cumulonimbus. While roaming he studies each evening. Once recruited, advance
+Magical Engineer to 9 and reach character level 54 to unlock his exclusive Magic Armor Pilot class.
+
+| Pilot rank | Suit | MP per turn | Base Gatling rounds |
+|---|---|---|---|
+| 1 | MK I | 8% | 4 |
+| 6 | MK II | 1% | 3 |
+| 16 | MK III | 4% | 5 |
+| 31 | MK Zero | 15% | 7 |
+
+Pick one in conversation or let him bring the latest. The passive deploys a fresh suit next to
+him when space allows. Move onto it to board. Tap Exit to park it when an adjacent square is free.
+Empty mana forces an exit. The suit takes hits first, while sleep, fear, stun and charm can reach
+the pilot. A wreck costs a seated pilot 20% maximum HP. Magic Armor Pilot improves hull capacity
+each rank, adds plating at 11 and 21 and an extra Gatling round at 26. The Gatling is mounted only.
+
+
 **Rimuru Tempest** starts as a level 1 slime at 7 am on day 1, at one of the five stops of his daily route, picked
 at random for each new world: around Carne at **490, 424**, **456, 380**, **537, 357** or **484, 433**, or at
 Hollin Hamlet (**346, 429**). He starts moving at 9 am. Keep him checked at creation or add him permanently
@@ -5820,6 +5845,10 @@ Current limits include hourly off-screen travel, a fixed signature outfit even
 after gear changes, and no separate aura for remote co-op player avatars. Use the same game version on all devices for co-op.
 
 ## Not finished yet
+
+- Rudeus uses one travelling appearance and the suits share one model. His introduction plays
+  solo only. A completely surrounded pilot may have no legal adjacent tile for deployment or exit.
+
 
 - Shared co-op storage requires a separate Worker deployment with the WORLDS binding. GitHub Pages alone
   cannot activate it. Device-only hosts use local saves. Abrupt closure can lose changes since the last

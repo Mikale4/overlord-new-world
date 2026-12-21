@@ -1100,6 +1100,11 @@ export const BattleAI = {
     return C;
   },
   runAI(u) {
+    if(u.frameId && !u.insideFrame && this.canMove(u)){
+      const f=this.units.find(v=>v.uid===u.frameId);
+      if(f?.alive && u.mp>=u.maxMp*.3 && (u.hp<u.maxHp*.7 || this.foesOf(u).some(v=>v.lvl>=u.lvl*.65)))
+        this.move(u,f.x,f.z);
+    }
     // waiting (u.waits: his own turns of it): he stands and lets them come at him (game/raid.js); then he toys with
     // them for u.toying more turns (bestPlan)
     if (u.waits > 0 && u.hp > u.maxHp * 0.75) {
@@ -1199,7 +1204,7 @@ export const BattleAI = {
     // a charmed one only strikes its own side: it does not mend, bless or summon for anyone, or use the party's things
     const charmed = this.charmed(u);
     const harmful = (ab) => ab && !['heal', 'buff', 'summon', 'utility'].includes(ab.kind) && ab.target !== 'ally' && ab.target !== 'corpse' && (ab.target !== 'self' || (ab.power && ab.aoe));
-    const ids = [...new Set(['attack', ...u.abilities])].filter((id) => !this.canUse(u, id) && !(holdBack && ABILITIES[id]?.superTier) && !toyed(ABILITIES[id]) && !ABILITIES[id]?.saviorLast && (!charmed || harmful(ABILITIES[id])));
+    const ids = [...new Set(['attack', ...u.abilities])].filter((id) => id!=='frame_exit' && !this.canUse(u, id) && !(holdBack && ABILITIES[id]?.superTier) && !toyed(ABILITIES[id]) && !ABILITIES[id]?.saviorLast && (!charmed || harmful(ABILITIES[id])));
     // what each choice leaves for its next turns: a buff before the big art, a big art not wasted (lookahead)
     const look = this.lookahead(u, C);
     for (const id of ids) {

@@ -13,6 +13,7 @@ import { dayOf } from './time.js';
 // the story gave them, or the borderlands' towns. Hamsuke stays by the forest's southern edge, north of Carne.
 const FOREST = [[456, 380, 'tob'], [537, 357, 'tob']];
 export const HAUNTS = {
+  rudeus: ['waystation','mine','foothills','erantel','carne'],
   hamsuke: [FOREST[0], FOREST[1], 'carne', 'hollin'],
   brain: ['hideout', 'waystation', 'erantel', 'proving'],
   clementine: ['erantel', 'proving', 'waystation', 'crypt'],

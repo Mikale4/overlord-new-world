@@ -180,6 +180,7 @@ export class BattleView {
     if (u.kind === 'char') model = u.npcRec ? modelForNPC(u.npcRec) : modelForChar(u.ref); // (a team out with you: as themselves, sim/teamup.js)
     else if (u.kind === 'npc') model = u.npcRec ? modelForNPC(u.npcRec) : presetModel(u.model || 'bandit', { seed: u.uid, look: u.look });
     else model = u.npcRec ? modelForNPC(u.npcRec) : u.model ? presetModel(u.model, { seed: u.lookSeed || u.uid, look: u.look }) : modelForMonster(u.mid); // (lookSeed: Snickerglass's copies look just like it)
+    if (u.frameId) model.userData.pilotParts = model.children.slice();
     model.position.copy(this.wpos(u.x, u.z));
     model.rotation.y = Math.atan2(u.fx, u.fz);
     model.userData.yawT = model.rotation.y;
@@ -761,7 +762,7 @@ export class BattleView {
   // the skills the panel offers: not the plain attack, field-only spells or passives, and not what this unit's gear
   // (or body) rules out for the whole fight (the owner: "if i cant use the skill because im wearing wrong equipment
   // then it shouldnt even be visible here"); what is only out of reach now (MP, cooldown, used) still shows, greyed
-  skillList(u) { return u.abilities.filter((id) => id !== 'attack' && ABILITIES[id] && !ABILITIES[id].fieldOnly && ABILITIES[id].kind !== 'passive' && !this.b?.outOfReach?.(u, id)); }
+  skillList(u) { return u.abilities.filter((id) => id !== 'frame_exit' && id !== 'attack' && ABILITIES[id] && !ABILITIES[id].fieldOnly && ABILITIES[id].kind !== 'passive' && !this.b?.outOfReach?.(u, id)); }
   keys() {
     const inp = this.g.input, u = this.cur;
     if (inp.was('q')) this.camYawT += Math.PI / 4;
@@ -1028,20 +1029,20 @@ export class BattleView {
     else if (anim === 'punch') this.vfx.glow(cp.clone().addScaledVector(dir, 0.35), 0.5, 0xffe8c0, 0.12);
   }
   async shotAct(e, u, m, tm, tp, missed) {
-    const w = m.userData.weapon, bow = w === 'bow', gun = w === 'gun' || w === 'pistol', song = w === 'lyre' || w === 'harp' || w === 'wardrum';
+    const w = e.ability==='frame_fire' ? 'gatling' : m.userData.weapon, bow = w === 'bow', gun = w === 'gatling' || w === 'gun' || w === 'pistol', song = w === 'lyre' || w === 'harp' || w === 'wardrum';
     playAction(m, bow ? 'draw' : song ? 'channel' : 'shoot', 0.55);
     await this.wait(gun ? 0.22 : 0.36);
     const dir = tp.clone().sub(m.position).setY(0).normalize();
     const from = m.position.clone().addScaledVector(dir, gun ? (w === 'gun' ? 1.1 : 0.75) : 0.3); from.y += (m.userData.height || 1.8) * (gun ? 0.72 : 0.68);
     const to = tm ? this.chest(tm) : tp.clone().setY(tp.y + 1);
     if (missed) to.add(new THREE.Vector3(rnd(-0.8, 0.8), rnd(0.3, 0.9), rnd(-0.8, 0.8))).addScaledVector(dir, 1.2);
-    if (this.actCtx) Object.assign(this.actCtx, { kind: 'shot', from, to: tm ? this.chest(tm) : to });
+    if (this.actCtx) Object.assign(this.actCtx, { kind: 'shot', gatling:w==='gatling', from, to: tm ? this.chest(tm) : to });
     await this.loose(m, from, to, tm);
   }
   // one missile from a held weapon: an arrow from a bow, a ball from a gun (with its flash, smoke and report), a thrown blade
   loose(m, from, to, tm) {
     const w = m.userData.weapon;
-    if (w === 'gun' || w === 'pistol') { this.sfx('gunshot', { pistol: w === 'pistol' }, m); this.shake(w === 'gun' ? 0.12 : 0.06); return this.vfx.bullet(from, to, { pistol: w === 'pistol' }); }
+    if (this.actCtx?.gatling || w === 'gun' || w === 'pistol') { this.sfx('gunshot', { pistol: w === 'pistol' }, m); this.shake(w === 'gun' ? 0.12 : 0.06); return this.vfx.bullet(from, to, { pistol: w === 'pistol' }); }
     // a Bard's instrument too unwieldy to swing (a lyre, a harp, a war drum: data/gear.js) sends its note instead
     // a Ninja's shuriken or kunai (data/items.js thrown) leaves the hand
     if (w === 'shuriken' || w === 'kunai') { this.sfx('swing', {}, m); return this.vfx.thrown(from, to, { kind: w }); }
@@ -1398,6 +1399,26 @@ export class BattleView {
       const u = this.unit(uid);
       if (!u) continue;
       const ud = m.userData;
+      if (u.pilot) {
+        m.visible = u.alive;
+        if (!u.alive) {
+          if (ud.label) ud.label.style.display = 'none';
+          if (ud.ring) ud.ring.visible = false;
+          continue;
+        }
+        m.position.copy(this.wpos(u.x,u.z));
+      }
+      if (ud.pilotParts && !!u.insideFrame !== !!ud.boarded) {
+        ud.boarded = !!u.insideFrame;
+        if (!ud.suit) m.add(ud.suit = presetModel('magic_frame'));
+        ud.suit.visible = ud.boarded;
+        for (const part of ud.pilotParts) {
+          if (ud.boarded) part.userData.beforeFrame = part.visible;
+          part.visible = ud.boarded ? false : part.userData.beforeFrame;
+        }
+        if (!ud.boarded) m.position.copy(this.wpos(u.x,u.z));
+      }
+      if (ud.boarded) animate(ud.suit,bdt,'idle');
       if (ud.stowed) { m.visible = false; if (ud.label) ud.label.style.display = 'none'; if (ud.ring) ud.ring.visible = false; continue; }
       if (ud.on) {
         const bm = this.models.get(ud.on);
@@ -1453,7 +1474,8 @@ export class BattleView {
       const on = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
       lab.style.display = on && sv.alive ? 'block' : 'none';
       lab.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px, ${(-v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
-      const hpw = `${Math.max(0, (sv.hp / sv.maxHp) * 100)}%`;
+      const health = u.insideFrame ? this.unit(u.frameId) : u.pilot ? u : sv;
+      const hpw = `${Math.max(0, (health.hp / health.maxHp) * 100)}%`;
       if (lab._hp !== hpw) { lab._hp = hpw; lab.querySelector('i').style.width = hpw; lab.querySelector('b').style.width = hpw; }
       const sig = sv.statuses.map((s) => s.id).join(',') + '|' + (sv.fury | 0) + '|' + (sv.combo?.n || 0);
       if (lab._sig !== sig) {
@@ -1624,6 +1646,7 @@ export class BattleView {
     const rail = V.cats.length > 1 || many ? V.cats.map(([k, n, ids]) => `<button class="bt-cat${k === V.cat && !V.q ? ' on' : ''} c-${k}" data-cat="${k}" title="${esc(n)}">${icon(CAT_IC[k] || 'spark')}<span>${esc(n)}</span><small>${ids.length}</small></button>`).join('')
       + (many ? `<label class="bt-q">${icon('search')}<input type="search" data-skq placeholder="Find a skill" value="${esc(this.skQ || '')}"></label>` : '') : '';
     const cmds = [
+      u.insideFrame ? cmd('exitframe','back','Exit · '+this.unit(u.frameId).hp+' HP','') : '',
       `<button class="cmd main" data-cmd="wait">${icon(guardLabel === 'End turn' ? 'hourglass' : 'guard')}<span>${guardLabel}</span><kbd>Space</kbd></button>`,
       cmd('items', 'flask', 'Items', 'I', u.acted ? 'disabled' : ''),
       b.canOverwatch(u) ? cmd('overwatch', 'eye', 'Overwatch', 'O') : '',
@@ -1803,6 +1826,7 @@ export class BattleView {
     if (this.busy || !this.cur || !this.mine(this.cur)) return;
     if (c === 'items') { this.mode = 'items'; this.renderUI(); }
     else if (c === 'back') this.cancel();
+    else if (c === 'exitframe') this.order({op:'act',uid:this.cur.uid,id:'frame_exit',x:this.cur.x,z:this.cur.z});
     else if (c === 'wait') this.endTurnCmd();
     else if (c === 'overwatch') this.overwatch();
     else if (c === 'stopw') this.stopWorship();

@@ -1,3 +1,4 @@
+import {spawnGreyrat,research} from '../sim/greyrat.js';
 import * as LS from './localsave.js';
 import { member as worldMember } from './worldresume.js';
 import { canPursue } from './pursuit.js';
@@ -71,6 +72,7 @@ import { buildCityRoster, BLUE_ROSE } from '../sim/cityfolk.js';
 import * as TU from '../sim/teamup.js';
 import * as CM from '../sim/commission.js';
 import { spawnRimuru, rimuruHour, absorb, synthesize, appearance, bond } from '../sim/rimuru.js';
+import { meetRudeus } from '../cine/scenes/quagmire.js';
 import { meetRimuru } from '../cine/scenes/predator.js';
 import { meetGuest } from '../cine/scenes/flowers.js';
 import { spawnFrieren, travelHour, upgradeFrieren, rebuildFrieren, available as guestCacheAvailable } from '../sim/frieren.js';
@@ -500,6 +502,7 @@ export class Game {
       CH.payAttrPoints(S.player);
     }
     if (!CP?.share && cfg.rimuru!==false) spawnRimuru(S);
+    if(!CP?.share) spawnGreyrat(S);
     if (!CP?.share && cfg.frieren) spawnFrieren(S);
     if (!CP?.share && cfg.traptrick) spawnTrapTrick(S);
     const o = ORIGINS[cfg.origin] || ORIGINS.carne;
@@ -808,6 +811,7 @@ export class Game {
     S.settings = this.settings;
     S.made ||= {};
     if (!S.coop || this.coop?.host) backOnRoad(S); // whoever of the story you let go before is on the road now (sim/roamers.js)
+    if(!S.coop || this.coop?.host) spawnGreyrat(S);
     // attribute points are paid as levels are earned now (character.js payAttrPoints): an older save's waiting levels pay theirs
     for (const c of [S.player, ...Object.values(S.companions || {})]) if (c?.classes) CH.payAttrPoints(c);
     // Frieren's Constitution went from 12 to 16 (sim/frieren.js upgradeFrieren): every build of hers in this save, once
@@ -1033,6 +1037,7 @@ export class Game {
     this.wteams?.update(dt); // the teams of the road near you (game/wteams.js)
     if (this.mode === 'battle') return;
     if (S.npcs.rimuru?.traveler && free) meetRimuru(this);
+    if (S.npcs.rudeus?.traveler && free && !this.coop?.online) meetRudeus(this);
     if (S.npcs.frieren && free) meetGuest(this,bloom);
     if (this.mode === 'cinema') return;
     this.live?.update(dt);
@@ -1367,6 +1372,8 @@ export class Game {
     travelHour(this,hour);
     trickHour(this, hour, this.talkingEnt?.npcId === 'trap_trick' || !!this.offStage?.('trap_trick')); // sim/traptrick.js
     const S = this.S;
+    const scholar=S.npcs.rudeus;
+    if(scholar?.traveler && hour===18 && scholar.studyDay!==Math.floor(S.t/86400)){scholar.studyDay=Math.floor(S.t/86400);research(scholar);}
     roamHour(S, hour, (id) => this.talkingEnt?.npcId === id || !!this.offStage?.(id)); // those of the story you let go (sim/roamers.js)
     // the rival teams (rpg/rivals.js): paid for their own jobs, promoted, broken up; and the races they win
     for (const l of RV.hourly(S, S.t)) { this.journal(l.text); if (l.chronicle) this.chronicle(l.text, 'erantel'); if (l.rumor) this.rumor('rival_' + dayOf(S.t) + '_' + l.text.length, l.text.charAt(0).toLowerCase() + l.text.slice(1), 'erantel'); }
@@ -3731,7 +3738,7 @@ export class Game {
     if (t.travelHome) return this.ui.openAbroad('home');
   }
   talkTo(n, ent) {
-    if (['rimuru','frieren','trap_trick'].includes(n.id) && this.coop?.online) {
+    if (['rimuru','frieren','trap_trick','rudeus'].includes(n.id) && this.coop?.online) {
       return this.coop[n.id].talk(ent, () => this.openNpcTalk(this.S.npcs[n.id], ent));
     }
     this.openNpcTalk(n, ent);
@@ -3743,7 +3750,7 @@ export class Game {
     this.nazSoundTalk(n);
     this.ui.openDialogue(this.dialogueFor('npc', { npc: n, ent }));
   }
-  endTalk() { this.coop?.frieren?.end(); this.coop?.rimuru?.end(); this.coop?.trap_trick?.end(); if (this.talkingEnt) { this.talkingEnt.talking = false; this.talkingEnt = null; } }
+  endTalk() { this.coop?.frieren?.end(); this.coop?.rimuru?.end(); this.coop?.trap_trick?.end(); this.coop?.rudeus?.end(); if (this.talkingEnt) { this.talkingEnt.talking = false; this.talkingEnt = null; } }
   // A conversation that turns into something done together (game/convo.js option `scene`, game/scenes.js s_talk_*):
   // the talk window closes and the scene plays where you stand. Returns why it cannot happen now, or null.
   talkScene(id, n) {
@@ -4206,7 +4213,7 @@ export class Game {
     if (n.lairNPC && S.lair?.lost) return `"I answer to ${S.companions[S.lair.lost.by]?.name || 'someone else'} now."`;
     if (S.party.length >= this.maxParty()) return `Your party is full (${this.maxParty() + 1} including you).`;
     const R = n.recruit || { cls: { priest: 'cleric', mage: 'mage', apothecary: 'alchemist', thug: 'thief', adventurer: 'fighter', guard: 'fighter', farmer: 'warrior', smith: 'warrior' }[n.role] || 'fighter', lvl: Math.max(1, n.lvl || 1) };
-    if ((['rimuru','frieren','trap_trick'].includes(n.id) || n.roamer) && S.coop) {
+    if ((['rimuru','frieren','trap_trick','rudeus'].includes(n.id) || n.roamer) && S.coop) {
       if (n.inParty || (!n.traveler && !S.companions[n.id])) return n.name+' is traveling with someone else.';
       n.fellow = this.coop.meKey || this.coop.me()?.key;
     }
@@ -4237,7 +4244,7 @@ export class Game {
     delete S.hires[id];
     const n = S.npcs[id];
     if (n) { n.inParty = false; }
-    if ((['rimuru','frieren','trap_trick'].includes(id) || n?.roamer) && n && !n.guildNPC && S.companions[id]) { // (back on their road: sim/roamers.js)
+    if ((['rimuru','frieren','trap_trick','rudeus'].includes(id) || n?.roamer) && n && !n.guildNPC && S.companions[id]) { // (back on their road: sim/roamers.js)
       delete n.fellowBuild;
       delete n.fellow;
       n.traveler=S.companions[id];

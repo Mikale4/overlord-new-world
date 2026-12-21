@@ -958,6 +958,7 @@ export function levelChoices(c, ctx = {}) {
 
 export function addClassLevel(c, id, initial = false, choose = null) {
   const cl = CLASSES[id];
+  if(cl?.only==='rudeus' && (c.id!=='rudeus' || (id==='mk_pilot' && (totalLevel(c)<54 || !(c.classes.engineering>=9)))))return false;
   if (!cl || (cl.tempest && c.id!=='rimuru')) return false;
   if (!initial) { if (c.pendingLevels <= 0) return false; payAttrPoints(c); c.pendingLevels--; } // the level's point, if not paid when it was earned
   upgradeGrowth(c); // levels from before a class's growth changed are made good first, so the new one counts once
@@ -1360,7 +1361,7 @@ function settleOffHand(c, inv) {
 // trinket on an accessory strap (an instrument, now a two-handed weapon), and on a Bard anything not a Bard's gear.
 // Who a piece is for: someone's signature gear (it.only: a character's id) is theirs alone, and a dress is a woman's.
 const GROW_NAME = { dmg: 'damage', def: 'Defence', mdef: 'Magic defence', eva: 'Evasion', tatk: 'Trick power', acc: 'Accuracy', mp: 'Max MP' };
-export const OWNER_NAME = { trap_trick: 'Trap Trick', frieren: 'Frieren' };
+export const OWNER_NAME = { rudeus:'Rudeus Greyrat', trap_trick: 'Trap Trick', frieren: 'Frieren' };
 export function ownerProblem(c, it) {
   if (it?.only && c?.id !== it.only) return `Only ${OWNER_NAME[it.only] || 'its owner'} can use this`;
   if (it?.dress && c?.sex !== 'f') return 'Only women wear dresses';

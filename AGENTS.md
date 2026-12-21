@@ -147,7 +147,7 @@ Done, and deployed:
     coopguild 9, milestones 6, nazarick_folk 6.
   - Open: the owner said an armour should work like Rudeus's Magic Armor, but not which (not the goblins'); ask.
     Offered: Pleiades as three while Lupusregina is on Darkness; the lead rule for Fluder/Sebas/Shalltear/Jaldabaoth;
-    the books' Carne battles (vol 8, vol 9) as events.
+    the Third Battle of Carne Village (the goblin army of the second horn) as an event.
 - **Darkness and the Eight Fingers' leaders filled to four (owner's choice), `HOUSE_VER` 9.** pghouse.js: Darkness gets
   Nfirea Bareare (`{npc: 'nfirea', fate: 'nfirea', build: alchemist}`, level 6 from his sim/npcs.js record; `FATES.nfirea`
   = `nfirea.dead` or his record not alive; no stand-in, so a world where he died meets Darkness as three).

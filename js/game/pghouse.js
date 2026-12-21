@@ -33,7 +33,7 @@ import { spawnRimuru, synthesize } from '../sim/rimuru.js';
 import { buildGreyrat, studyNext } from '../sim/greyrat.js';
 import { buildTrapTrick, trickNext, spendTrick } from '../sim/traptrick.js';
 
-export const HOUSE_VER = 11;
+export const HOUSE_VER = 12;
 export const GEN_COUNT = 40;
 export const TEAM_SIZE = 4;
 
@@ -74,7 +74,7 @@ function genPlan(seed, role, kind = null) {
   // a race that can begin in this kind of work at all
   let race = K?.race || null, cls = K?.cls || null;
   for (let k = 0; k < 20 && !cls; k++) {
-    race = K?.race || r.pick(RACE_ORDER.filter((x) => RACES[x])); // (a kind of one people, any work: Red Drop's)
+    race = K?.race || r.pick(RACE_ORDER.filter((x) => RACES[x])); // (a kind of one people, in any work)
     const ok = R.start.filter((c) => CH.classAllowed(race, c));
     if (ok.length) cls = r.pick(ok);
   }
@@ -107,12 +107,6 @@ const KINDS = {
     first: ['Arlo', 'Bran', 'Corin', 'Dace', 'Ennis', 'Fenn', 'Gord', 'Hollis', 'Jory', 'Kell', 'Lom', 'Moss', 'Orrin', 'Pell', 'Rook', 'Tam', 'Vane', 'Wick'],
     firstF: ['Ada', 'Bryn', 'Cass', 'Dell', 'Etta', 'Gilly', 'Hesper', 'Ivy', 'Jessa', 'Kit', 'Lark', 'Mag', 'Nell', 'Ros', 'Tess', 'Wren'],
     last: ['Ashby', 'Blackwell', 'Crane', 'Dunmore', 'Fallow', 'Grimm', 'Hask', 'Kettle', 'Marr', 'Nettle', 'Quill', 'Rask', 'Sallow', 'Thorne', 'Vesk', 'Wexley'] },
-  // Red Drop's members the books do not name: adventurers of the Re-Estize Kingdom, human, in whatever work the role
-  // asks (a healer, a caster), with an adventurer's gear. Who they are, their names and their levels are this game's own.
-  red_drop: { race: 'human',
-    first: ['Aurel', 'Bastien', 'Corvin', 'Dorian', 'Evrard', 'Gaspard', 'Lucan', 'Matthis', 'Roland', 'Sylvan', 'Theodric', 'Valen'],
-    firstF: ['Adele', 'Beatrix', 'Celine', 'Elise', 'Isolde', 'Liesel', 'Margit', 'Odile', 'Rosalind', 'Sabine'],
-    last: ['Varre', 'Montrose', 'Halden', 'Ostery', 'Lanvale', 'Crestwood', 'Dunlevy', 'Rivière', 'Aubrecht', 'Fennick'] },
 };
 // the best of a list of pieces (best first) a fighter of this level can wear, tempered as workUp would (rpg/arena.js)
 const bestOf = (ids, lvl) => {
@@ -304,13 +298,6 @@ export const CURATED = [
     members: [{ mon: 'zero', fate: 'sixarms' }, { npc: 'hilma', preset: 'hilma', rec: { name: 'Hilma Cygnaeus', sex: 'f', lvl: 22 }, build: { cls: 'alchemist', equip: { main: 'dagger_steel', body: 'silk_finery', hands: 'leather_gloves' } } },
       { npc: 'cocco_doll', preset: 'cocco_doll', rec: { name: 'Cocco Doll', sex: 'm', lvl: 20 }, build: { cls: 'thief', equip: { main: 'dagger_steel', body: 'silk_finery' } } },
       ...fill('eight_fingers', 20, ['skirm'], 'ef_underling')] },
-  // (owner's choice) Red Drop, the Kingdom's other adamantite team, led by Azuth Aindra, Lakyus's uncle, a former noble
-  // (the books, the anime). He fights from a crimson Powered Suit, a YGGDRASIL piece he bought: it flies and carries a
-  // heavy magic machine gun (data/greyrat.js SUITS, rpg/frames.js; owner's rule: it costs no mana, and it is a little
-  // weaker than Rudeus's Magic Armor). Of the others the books name only Luisenberg Alberion; the two more here are
-  // made up (KINDS.red_drop). Luisenberg's kit, both made-up members and all of their levels are this game's own.
-  { id: 'red_drop', name: 'Red Drop', about: 'Azuth Aindra in his crimson Powered Suit, with Luisenberg Alberion and two more of the Kingdom\'s other adamantite team.',
-    members: [{ own: 'azuth', lvl: 30, lead: true }, { own: 'luisenberg', lvl: 32 }, ...fill('red_drop', 30, ['heal', 'arcane'], 'red_drop')] },
   // the Blue Rose live at the capital's inn (sim/cityfolk.js), not among the records of sim/npcs.js: rec is theirs as
   // there; how they fight is sim/teamup.js BUILDS
   { id: 'blue_rose', name: 'Blue Rose', about: 'Lakyus Alvein Dale Aindra, Gagaran, Tia and Tina: the Kingdom\'s adamantite team, without Evileye.',
@@ -689,14 +676,19 @@ export const houseFaces = (T) => [...T.chars, ...T.mons.map((x) => ({ id: x.id, 
 // The tournament is not the gauntlet: that one is still the arena's own beasts and gladiators (rpg/arena.js).
 const workersLost = (S) => S?.arcsDone?.workers_raid != null && !S.flags?.['workers.spared']; // (they never come out)
 // The story's fighters on no team: Evileye, who has none of her own (owner's rule: she fights alone); Rigrit Bers Caurau
-// and Tsaindorcus Vaision (owner's rule: no team for them either); and the rest the game fights anywhere, each in their
-// own kit (data/monsters.js, sim/npcs.js, sim/teamup.js BUILDS): Clementine, Khajit, Nigun, Go Gin of the Imperial
-// Arena, Lockmeier, the two of Six Arms who sit out its team, the three worker leaders of the raid on the Tomb, the
+// and Tsaindorcus Vaision (owner's rule: no team for them either); Azuth Aindra and Luisenberg Alberion of Red Drop;
+// and the rest the game fights anywhere, each in their own kit (data/monsters.js, sim/npcs.js, sim/teamup.js
+// BUILDS): Clementine, Khajit, Nigun, Go Gin of the Imperial Arena, Lockmeier, the two of Six Arms who sit out its team, the three worker leaders of the raid on the Tomb, the
 // three leaders of E-Rantel's mithril teams, Gondo Firebeard, the frost dragons of Feo Berkana, the quagoa's lord, and
 // the Tomb's Area Guardians Kyouhukou and Neuronist. out: when the story has taken them in your world.
 export const SOLOS = [
   { npc: 'evileye', rec: { name: 'Evileye', sex: 'f', lvl: 45, preset: 'evileye' } },
   { own: 'rigrit', lvl: 45 },
+  // Red Drop's two the books name: Azuth Aindra, Lakyus's uncle, in his crimson Powered Suit (data/greyrat.js SUITS,
+  // rpg/frames.js; owner's rule: no mana, a little weaker than Rudeus's MK I), and Luisenberg Alberion. Red Drop is no
+  // team on the ladder (owner's rule): the story shows no more of it, so it is not filled with made-up members.
+  // Luisenberg's kit and both their levels are this game's own.
+  { own: 'azuth', lvl: 30 }, { own: 'luisenberg', lvl: 32 },
   { mon: 'tsaindorcus' },
   { mon: 'clementine', out: (S) => !!S.flags?.['clementine.joined'] },
   { mon: 'khajit' }, { mon: 'nigun' }, { mon: 'go_gin' }, { mon: 'lockmeier' },

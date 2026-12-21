@@ -300,7 +300,8 @@ None of them has a scene or a place in the world yet.
 From the story:
 - **Red Drop** is the Re-Estize Kingdom's other adamantite team. **Azuth Aindra** leads it; he is Lakyus's uncle,
   and he fights as a fighter and sniper in a **Powered Suit** that flies and carries a machine gun. **Luisenberg
-  Alberion** is a member. These are the two of its members the game names.
+  Alberion** is a member. No source found names or shows the rest, so Red Drop is not a team on the ladder (owner's
+  rule: no made-up members for it). The two fight alone in the tournament.
 - **Tsaindorcus Vaision** is the Platinum Dragon Lord, one of the councillors of the Argland Council State. He uses
   wild magic, and he moves an empty suit of platinum armour from afar. In it he goes by **Riku Aganeia**.
 - **Riku Aganeia did not fight the mind-controlled Shalltear.** A claim heard while this was being planned said it
@@ -318,15 +319,14 @@ This game's own:
 - Their numbers (hit points, attack and the rest), and how Wild Magic works in battle (a blast of true damage over
   an area).
 - Luisenberg's kit, and Rigrit's mix of classes beyond Necromancer.
-- Red Drop's other two members (a healer and a caster, with names of their own).
 - The Powered Suit's numbers (owner's rule: no MP, a little weaker than Rudeus's MK I).
 - Riku Aganeia as a summon that stays the whole battle (owner's rule).
-- Their looks. They use the game's own presets and dragon body: Red Drop's crimson, the platinum armour, Rigrit's
+- Their looks. They use the game's own presets and dragon body: Azuth's crimson suit, the platinum armour, Rigrit's
   dark robe.
 
 Not done:
 - **No scenes** for Tsaindorcus, Riku Aganeia, Rigrit or Red Drop, and no place for them in the world.
-- **No curated team** for Tsaindorcus and Rigrit (owner's rule).
+- **No curated team** for Tsaindorcus, Rigrit or Red Drop (owner's rule).
 
 ## Stage 7: testing across systems (ongoing)
 

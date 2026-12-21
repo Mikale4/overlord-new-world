@@ -126,6 +126,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Red Drop disbanded (owner's rule: no source shows its other members), `HOUSE_VER` 12.** CURATED `red_drop` and
+  KINDS.red_drop are gone; `own: 'azuth'` (30) and `own: 'luisenberg'` (32) are SOLOS in the tournament pool. The save
+  program marks a house row missing from a newer list `out`, so the ladder drops h~red_drop. tests/reddrop_cup.test.mjs
+  test 1 checks it.
 - **Red Drop, Azuth's Powered Suit, Tsaindorcus and Riku Aganeia, Rigrit, and a tournament that draws everyone
   (owner's rules), `HOUSE_VER` 11.** tests/reddrop_cup.test.mjs 8/8.
   - data/greyrat.js `SUITS.powered_suit` (×1.15 hull, 3 rounds, `noMp`, `fly`, `fire: 'frame_gun'`) and the art
@@ -135,8 +139,8 @@ Done, and deployed:
   - data/monsters.js `tsaindorcus` (88, `platinum_dragon` body, render/beasts.js PLATINUM) and `riku_aganeia` (75,
     preset). abilities.js `wild_magic`, `summon_riku` (uses 1, `summon.of: .85`, turns 99 = whole battle; combat.js
     `summonLevel` reads `of`).
-  - pghouse.js: KINDS.red_drop, OWN `azuth` (fighter 15 + ranger 15, `suit`), `luisenberg`, `rigrit`; CURATED
-    `red_drop` (Azuth, Luisenberg + two `fill`). Tournament pool: `SOLOS`, `poolDefs` (curated members, solos,
+  - pghouse.js: OWN `azuth` (fighter 15 + ranger 15, `suit`), `luisenberg`, `rigrit` (Red Drop as a team: removed, see
+    above). Tournament pool: `SOLOS`, `poolDefs` (curated members, solos,
     generated teams' members; one key per person), `cupOut` (the world's story), `cupPool`, `cupSlot`, `cupFighter`
     (grown by `growChar`/`growMon` by the slot's g), `cupUnit`. rpg/arena.js `cupField` draws the pool within the
     band and ±`CUP_NEAR` (4) of the level, gladiators fill the rest; `cupBeat` counts `S.cupBeaten[key]` for every

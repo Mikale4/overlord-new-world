@@ -15,16 +15,20 @@ const flatGrid = (w = 13, h = 11) => ({ w, h, ox: 0, oz: 0, height: new Int16Arr
 const world = (o = {}) => ({ t: 0, flags: {}, npcs: {}, companions: {}, arenas: {}, ...o });
 const azuth = () => PG.cupFighter({ key: 'own:azuth', g: 0 }).char;
 
-test('Red Drop: Azuth Aindra leads it in his Powered Suit, with Luisenberg Alberion and two made-up adventurers', () => {
-  assert.equal(PG.HOUSE_VER, 11);
-  const T = PG.houseTeam('red_drop', world());
-  assert.deepEqual(T.chars.map((c) => c.name).slice(0, 2), ['Azuth Aindra', 'Luisenberg Alberion']);
-  assert.equal(T.chars.length, 4, 'four, as every house team');
-  assert.ok(T.chars.every((c) => c.race === 'human'), 'Kingdom adventurers, all of them');
-  const a = T.chars[0];
+test('Red Drop is no team (the story shows only two of it): Azuth and Luisenberg fight alone in the tournament', () => {
+  assert.equal(PG.HOUSE_VER, 12, 'the ladder is sent the list without it');
+  assert.equal(PG.houseTeam('red_drop', world()), null);
+  assert.ok(!PG.houseRows().some((r) => r.id === 'red_drop'));
+  assert.ok(!PG.CURATED.some((T) => T.members.some((m) => m.own === 'azuth' || m.own === 'luisenberg')), 'on no curated team');
+  const pool = PG.cupPool(world()), az = pool.find((p) => p.key === 'own:azuth'), lu = pool.find((p) => p.key === 'own:luisenberg');
+  assert.ok(az && lu, 'both in the draw');
+  assert.equal(az.lvl, 30); assert.equal(lu.lvl, 32);
+  assert.ok(!pool.some((p) => /red.?drop/i.test(p.key)), 'no made-up members of it');
+  const a = azuth();
+  assert.equal(a.name, 'Azuth Aindra');
   assert.equal(a.suit, 'powered_suit');
   assert.equal(a.classes.fighter, 15); assert.equal(a.classes.ranger, 15); // (the books: Fighter, Sniper)
-  assert.ok(PG.houseRows().some((r) => r.id === 'red_drop'));
+  assert.equal(PG.cupFighter({ key: 'own:luisenberg', g: 0 }).char.name, 'Luisenberg Alberion');
 });
 
 test('the Powered Suit: no mana to board or to keep up or to fire, a little weaker than MK I', () => {

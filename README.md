@@ -2614,12 +2614,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       After the Six Arms night Zero is dead, and the other three come without him.
     - **Blue Rose** without Evileye: Lakyus, Gagaran, Tia and Tina, as they fight beside you (levels 29 to 31), with
       Kilineiram, Fel Iron and Gaze Bane.
-    - **Red Drop**, the Kingdom's other adamantite team: **Azuth Aindra** (level 30), its leader and Lakyus's uncle,
-      and **Luisenberg Alberion** (32), the two the story names, with two adventurers made up for it (this game's own:
-      a healer and a caster, about 30, with names of their own, Kingdom humans like the rest). Azuth fights as the
-      books have him, a fighter and a sniper (Fighter 15, Ranger 15 here), with a longbow, in plate, and in his
-      **Powered Suit**. Luisenberg's kit (a greatsword fighter, then warrior and knight) and everyone's levels are this
-      game's own.
+    - **No Red Drop** (owner's rule): the story names only two of the Kingdom's other adamantite team, and shows no
+      more of it, so it is not made up into a team of four. Its two, **Azuth Aindra** and **Luisenberg Alberion**, are
+      in the tournaments instead (below, Arenas, Tournament), each alone. Azuth fights as the books have him, a fighter
+      and a sniper (Fighter 15, Ranger 15 here), with a longbow, in plate, and in his **Powered Suit**. Luisenberg's
+      kit (a greatsword fighter, then warrior and knight) and both their levels (30 and 32) are this game's own.
       - **The Powered Suit** works as Rudeus's Magic Armor does (it waits beside him at the start of the fight, he
         steps onto it to get in, it takes the blows meant for him, and when it breaks he is thrown clear and loses a
         fifth of his hit points) **but uses no MP at all** (owner's rule): none to get in, none each turn, none to
@@ -3535,7 +3534,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Who you meet: everyone** (owner's rule). The rest of the draw is the story's people and the ladder's: every
       member of every curated team on the Ranked Ladder (above, The Ranked Ladder), every member of the forty
       generated house teams, and the story's fighters who have no team: **Evileye** (level 45, alone, as she has no
-      team of her own), **Rigrit Bers Caurau** (45), **Tsaindorcus Vaision** (88), Clementine, Khajit, Nigun, Go Gin,
+      team of her own), **Rigrit Bers Caurau** (45), **Tsaindorcus Vaision** (88), **Azuth Aindra** (30, in his Powered
+      Suit) and **Luisenberg Alberion** (32) of Red Drop, Clementine, Khajit, Nigun, Go Gin,
       Lockmeier, Malmvist and Edström of Six Arms, the three worker leaders of the raid on the Tomb (Gringham, Erya,
       Parpatra), the three mithril team leaders of E-Rantel (Igvarge, Moknach, Belliba), Gondo Firebeard, the frost
       dragons of Feo Berkana (Olasird'arc, Hejinmal), the quagoa's lord Pe Riyuro, and the Tomb's Area Guardians

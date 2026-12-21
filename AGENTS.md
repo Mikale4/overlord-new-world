@@ -126,6 +126,28 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Trap Trick's black cat: the Cat's Paw class (#311).** The owner: "Bring over her cat too. Her cat is a summon that
+  appears at the start of every battle, for the rest of the battle... You can make one of the classes decided to just
+  that cat, with skills and further passives. Level 1 of that class should obviously be unlocking the summon passive."
+  README "Her black cat (Cat's Paw)". The cat's name is never given (in her game it is never revealed).
+  - data/trick.js: cats_paw (advanced, max 10, req magician 1) granting the_black_cat, two_herrings, by_scent,
+    go_on_then, ring_the_bell, nine_lives, by_that_door, three_herrings, black_cat_crossing, whats_your_name; the
+    cat's own cat_pounce. BLACK_CAT numbers and catMul(catLv, named) = (0.6 + 0.04 lv) x 1.25 if named. TRICK_BUILD
+    puts cats_paw 1 at her level 2 (then 3, 5, 7, 10); Grand Trickster 5 by level 88. herring status name/help.
+  - data/monsters.js tt_cat (beast, summon). rpg/trickery.js: catArrives(u) from tkOpening and combat.js arrive();
+    mkMonster tt_cat at her level, summonTurns 999, scaled by catMul, onHits bleed (+ mark with Crossing); u.cat /
+    c.catOf. catTurn (By Scent, door reset) from tkStartTurn; catSave (Nine Lives) beside tkSave in damage();
+    catDoor in withCounters; catFed at the end of weaponRiders; herring +50% in tkMult (physical). Her cat skills
+    have ab.cat: tkWhy (needs the cat), tkTargets catgo, tkAct -> catAct, tkValue -> catValue (Auto uses them).
+    catReach is a 4-way BFS of free cells (8 steps, up 3 / down 5) for Go On, Then.
+  - render/models.js ttCat: CAST.beasts.cat() from tt/cast.js (cached per colour setting), rigged as a 'quad' with
+    R.tails (3 parts) swaying in animate; falls back to a small black wolf body if the build throws.
+  - sim/traptrick.js catTrapTrick(n), called in game.js loadState (host or solo): an unrecruited Trap Trick without
+    cats_paw is unmade and rebuilt on TRICK_BUILD at the same level. One in your party is left alone; S.ttCatTold
+    puts one journal line about the new class.
+  - tests/traptrick.test.mjs: 9 new tests (28 in all). Checked in the browser: the cat at her feet in a fight, in the
+    turn order, her cat skills on her bar, Go On, Then run and pounce (42 damage, Bleeding). Still to do: teleport
+    effects elsewhere (#313), auras subtler and flame-like (#314).
 - **Trap Trick only at night, high up; caught looking; her tricks as scenes (#308-#310).** The owner: "only be found
   roaming at night... standing or walking on buildings, inside empty buildings... fortress walls... if the player looks
   at her... a cutscene will play every time where she notices shes being watched by you and teleports to you", "she
@@ -155,8 +177,7 @@ Done, and deployed:
     dialogue.js trickTalk: "Show me a trick." once a day (kind by `tttrick:${created}:${day}`; cards first asks for a
     pick), then reopens her talk with the trick's last line; her replies, hello and goodbye play gestures (ttDo).
   - Checked in the browser: E-Rantel walls/roofs/rooms and the Academy ridges/desks; the drop scene end to end; all
-    five tricks; the trick from her talk and back. Not yet: the cat (#311), teleport effects elsewhere (#313), auras
-    (#314).
+    five tricks; the trick from her talk and back. The cat came next (#311, above).
 - **Thistlewick: Trap Trick's own country, walkable (#302-#305).** The owner: "we're just gonna combine these games
   together", her town, the hills, the Academy and Reiner's farm with all her models, "her dimension as well... only if
   they have her in the party", no TT battle mechanics or storyline. README "Thistlewick, her own country".

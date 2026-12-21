@@ -3,7 +3,7 @@
 // marks they leave (a top hat, a double, a mask, a card lying face down, the Wonder Garden), and what the battle AI
 // (rpg/battleai.js) makes of each (tkValue). Only one with Magician's Deck (her Magician class) has a deck.
 import { ABILITIES } from '../data/abilities.js';
-import { SUITS, cardName, cardK, court, POKER, WONDERLAND as WL } from '../data/trick.js';
+import { SUITS, cardName, cardK, court, POKER, WONDERLAND as WL, BLACK_CAT as BC, catMul } from '../data/trick.js';
 import { clamp } from '../core/math.js';
 
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
@@ -23,7 +23,7 @@ export const Trickery = {
   tkHas(u, p) { return !!u?.passives?.includes(p); },
 
   // ---------------------------------------------------------------- the deck
-  tkOpening() { for (const u of this.units) if (u.alive) this.tkOf(u); },
+  tkOpening() { for (const u of [...this.units]) if (u.alive) { this.tkOf(u); this.catArrives(u); } },
   // her deck, dealt the first time it is wanted (the fight's start, or her arrival in it)
   tkOf(u) {
     if (!u.tk && this.tkHas(u, 'magicians_deck')) {
@@ -173,6 +173,7 @@ export const Trickery = {
   // ---------------------------------------------------------------- the engine's hooks
   // why u cannot use a card play now (combat.js canUse)
   tkWhy(u, ab) {
+    if (ab.cat) return this.catOfU(u) ? null : 'Her cat is not on the field'; // what she asks of her cat needs no deck
     const T = this.tkOf(u);
     if (!T) return 'No deck';
     const H = T.hand;
@@ -197,6 +198,7 @@ export const Trickery = {
       case 'flip': return open(ab.range, (x, z) => Math.abs(this.h(x, z) - this.h(fx, fz)) <= 4);
       case 'grin': return open(ab.range);
       case 'garden': return [[fx, fz], ...open(ab.range)];
+      case 'catgo': return this.catGoTargets(u, ab).map((v) => [v.x, v.z]);
       case 'trap': return open(ab.range, (x, z) => !this.groundAt(x, z));
       case 'strings': case 'prestige': {
         const out = [];
@@ -217,6 +219,7 @@ export const Trickery = {
   // At the start of u's turn (after its burns and regeneration, combat.js startTurn): she steps out of the Wonder
   // Garden; a hatted foe may fumble with the hat; she draws.
   tkStartTurn(u) {
+    if (u.catOf) this.catTurn(u);
     if (this.tkDom) { this.tkDomTurn(u); if (!u.alive || this.state !== 'active') return; }
     if (u.garden) {
       const g = u.garden;
@@ -359,6 +362,7 @@ export const Trickery = {
   },
   // The play itself (combat.js actNow, after its costs are paid). sneak: she was hidden when she played it.
   tkAct(u, id, ab, tx, tz, sneak) {
+    if (ab.cat) return this.catAct(u, ab, this.unitAt(tx, tz));
     const T = this.tkOf(u), t = this.unitAt(tx, tz);
     if (!T) return;
     switch (ab.tk) {
@@ -638,6 +642,7 @@ export const Trickery = {
       if (this.tkHas(u, 'tangled_strings') && (this.has(t, 'root') || this.has(t, 'charm'))) { m += 0.3; notes.push('Tangled Strings +30%'); }
     }
     if (this.has(t, 'brolly') && this.hostile(u, t) && (!physical || shot)) { k = 0.6; notes.push('Under the umbrella −40%'); }
+    if (physical && this.has(u, 'herring') && this.hostile(u, t)) { m += BC.fed; notes.push('Herrings +50%'); }
     return { m, k, notes };
   },
   // her card plays never miss a hatted foe
@@ -675,6 +680,189 @@ export const Trickery = {
     this.tkDraw(s, 2);
   },
 
+  // ---------------------------------------------------------------- her black cat (Cat's Paw, data/trick.js)
+  // u.cat: the uid of her cat on the field; the cat's catOf: hers. It is a tt_cat (data/monsters.js) of her level, as
+  // strong as her Cat's Paw levels make it (catMul), and it stays to the end, past her if she falls (a summon of 999 turns).
+  catOwner(c) { return c?.catOf ? this.units.find((v) => v.uid === c.catOf) || null : null; },
+  catOfU(u) { const c = u?.cat ? this.units.find((v) => v.uid === u.cat) : null; return c?.alive && !c.stowed ? c : null; },
+  catLevels(u) { return u?.ref?.classes?.cats_paw || 0; },
+  // The Black Cat (Cat's Paw 1): at her feet when the fight begins (or when she arrives in it)
+  catArrives(u) {
+    if (u.cat || !u.alive || u.stowed || !this.tkHas(u, 'the_black_cat')) return null;
+    // the free cell beside her nearest the way she faces (out to 3 cells, if she is hemmed in)
+    let at = null;
+    for (let r = 1; r <= 3 && !at; r++) {
+      let best = Infinity;
+      for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        const x = u.x + dx, z = u.z + dz;
+        if (!this.free(x, z) || Math.abs(this.h(x, z) - this.h(u.x, u.z)) > 2 || this.grid.water?.[this.idx(x, z)]) continue;
+        const d = Math.hypot(dx - (u.fx || 0), dz - (u.fz || 0));
+        if (d < best) { best = d; at = [x, z]; }
+      }
+    }
+    if (!at) return null;
+    const named = this.tkHas(u, 'whats_your_name'), m = catMul(Math.max(1, this.catLevels(u)), named);
+    const c = this.mkMonster('tt_cat', u.side, { lvl: Math.max(1, u.lvl || 1), summoner: u.uid, summonTurns: 999, controlled: u.controlled });
+    c.maxHp = Math.max(1, Math.round(c.maxHp * m)); c.hp = c.maxHp;
+    c.s.dmg = c.s.dmg.map((v) => v * m);
+    c.s.def = Math.round(c.s.def * m); c.s.mdef = Math.round(c.s.mdef * m); c.s.fort = Math.round(c.s.fort * m);
+    if (named) { c.s.eva += 10; c.s.move += 1; }
+    if (this.tkHas(u, 'by_scent')) c.s.acc += 15;
+    // its claws may leave a foe bleeding; with Black Cat Crossing, Marked too
+    c.s.onHits = [['bleed', 0.25, 2, 3], ...(this.tkHas(u, 'black_cat_crossing') ? [['mark', 0.5, 2]] : [])];
+    c.catOf = u.uid; c.x = at[0]; c.z = at[1]; c.fx = u.fx; c.fz = u.fz;
+    if (u.owner) c.owner = u.owner;
+    this.add(c);
+    u.cat = c.uid;
+    this.emit({ type: 'summon', uid: c.uid, unit: c, text: `${u.name}'s black cat is sitting at her feet, and the bell on its collar rings once. (The Black Cat)` });
+    return c;
+  },
+  // At the start of the cat's turn: By Scent finds the hidden near it; I Sit by That Door is ready again.
+  catTurn(c) {
+    c.doorUsed = false;
+    const o = this.catOwner(c);
+    if (!o || !c.alive || !this.tkHas(o, 'by_scent')) return;
+    for (const v of this.units) if (v.alive && !v.stowed && this.hostile(c, v) && this.has(v, 'hidden') && cheb(v.x, v.z, c.x, c.z) <= BC.scent) {
+      this.unstat(v, 'hidden');
+      this.emit({ type: 'callout', uid: v.uid, label: 'Found', text: `The black cat has ${v.name}'s scent, and ${v.name} is hidden no longer. (By Scent)` });
+    }
+  },
+  // Nine Lives: once a fight, the blow that would fell the cat does not (combat.js damage)
+  catSave(t) {
+    if (!t.catOf || t.livesUsed || t.stowed) return false;
+    const o = this.catOwner(t);
+    if (!o || !this.tkHas(o, 'nine_lives')) return false;
+    t.livesUsed = true;
+    t.hp = Math.max(1, Math.round(t.maxHp * (this.tkHas(o, 'whats_your_name') ? BC.livesNamed : BC.lives)));
+    t.statuses = t.statuses.filter((s) => !['poison', 'burn', 'bleed', 'rot'].includes(s.id));
+    this.emit({ type: 'callout', uid: t.uid, label: 'Nine Lives', text: `That should have been the end of the black cat. It lands on its feet. (Nine Lives)` });
+    return true;
+  },
+  // I Sit by That Door: u struck at t (one of hers) from beside her; the cat beside her answers (combat.js withCounters)
+  catDoor(u, t) {
+    if (!t.cat || !this.tkHas(t, 'by_that_door') || !u.alive || !t.alive || this.state !== 'active' || !this.hostile(t, u)) return;
+    const c = this.catOfU(t);
+    if (!c || c === u || c.doorUsed || this.disabled(c) || cheb(c.x, c.z, t.x, t.z) > 1 || cheb(u.x, u.z, t.x, t.z) > 1 || !this.answers(c, u)) return;
+    c.doorUsed = true;
+    c.fx = Math.sign(u.x - c.x); c.fz = Math.sign(u.z - c.z);
+    this.emit({ type: 'act', uid: c.uid, ability: 'attack', tx: u.x, tz: u.z, tuid: u.uid, anim: 'attack', react: 'counter', text: `The black cat goes for ${u.name}. Nobody comes through that door. (I Sit by That Door)` });
+    const back = this.strike(c, u, ABILITIES.attack, 'attack', { physical: true });
+    if (back != null && c.alive && u.alive) this.weaponRiders(c, u);
+  },
+  // a fed cat's blow has landed: one herring the fewer (combat.js weaponRiders)
+  catFed(c) {
+    const s = this.stat(c, 'herring');
+    if (s && --s.value <= 0) c.statuses = c.statuses.filter((x) => x !== s);
+  },
+  // the cells the cat can run to (four ways round, up to 8 steps, climbing as a cat climbs), each with the cell it came from
+  catReach(c) {
+    const seen = new Map([[c.x + ',' + c.z, null]]), q = [[c.x, c.z, 0]];
+    while (q.length) {
+      const [x, z, n] = q.shift();
+      if (n >= 8) continue;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
+        if (seen.has(k) || !this.free(nx, nz)) continue;
+        const dh = this.h(nx, nz) - this.h(x, z);
+        if (dh > 3 || dh < -5) continue;
+        seen.set(k, [x, z]); q.push([nx, nz, n + 1]);
+      }
+    }
+    return seen;
+  },
+  // where the cat lands to pounce on v: where it is, if it is beside v already; else the cell beside v nearest it
+  catLanding(c, v, reach) {
+    if (cheb(c.x, c.z, v.x, v.z) <= 1) return [c.x, c.z];
+    let best = null, bd = Infinity;
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      const x = v.x + dx, z = v.z + dz;
+      if ((!dx && !dz) || !reach.has(x + ',' + z) || Math.abs(this.h(x, z) - this.h(v.x, v.z)) > 2) continue;
+      const d = cheb(c.x, c.z, x, z);
+      if (d < bd) { bd = d; best = [x, z]; }
+    }
+    return best;
+  },
+  // Go On, Then: the foes the cat can be sent at
+  catGoTargets(u, ab) {
+    const c = this.catOfU(u);
+    if (!c || this.disabled(c) || this.has(c, 'root')) return [];
+    const reach = this.catReach(c);
+    return this.units.filter((v) => v.alive && !v.stowed && !v.prop && this.hostile(c, v) && !this.has(v, 'hidden') && cheb(c.x, c.z, v.x, v.z) <= (ab.range || BC.go) && this.catLanding(c, v, reach));
+  },
+  // what she asks of the cat (combat.js actNow, through tkAct)
+  catAct(u, ab, t) {
+    const c = this.catOfU(u);
+    if (!c) return;
+    switch (ab.tk) {
+      case 'herring': {
+        const three = this.tkHas(u, 'three_herrings');
+        this.emit({ type: 'text', uid: c.uid, text: three ? `"...Three herrings." The black cat eats all three.` : `"And what do I get?" "Two herrings." The black cat eats.` });
+        this.heal(c, Math.round(c.maxHp * (three ? BC.herrings3 : BC.herring)), u);
+        const s = this.stat(c, 'herring'), n = three ? 2 : 1;
+        if (s) { s.value = Math.max(s.value, n); s.turns = 3; } else c.statuses.push({ id: 'herring', turns: 3, value: n, src: u.uid });
+        this.emit({ type: 'status', uid: c.uid, status: 'herring', text: `${c.name}: fed (its next ${n > 1 ? 'two blows' : 'blow'} +50%).` });
+        return;
+      }
+      case 'bell': {
+        this.emit({ type: 'callout', uid: c.uid, label: 'Ring the Bell', text: `The bell on the black cat's collar rings out, hard.` });
+        const CLEAR = ['charm', 'fear', 'sleep'];
+        for (const v of this.tkArea(c.x, c.z, BC.bell)) {
+          if (v.side === u.side) {
+            if (v.statuses.some((s) => CLEAR.includes(s.id))) { v.statuses = v.statuses.filter((s) => !CLEAR.includes(s.id)); this.emit({ type: 'text', uid: v.uid, text: `${v.name} shakes it off. (Ring the Bell)` }); }
+          } else if (this.hostile(u, v)) this.applyStatus(u, v, 'silence', 0.6, 1, 0, TRICK_ILL);
+        }
+        return;
+      }
+      case 'catgo': {
+        if (!t || !this.hostile(c, t)) return;
+        const reach = this.catReach(c), at = this.catLanding(c, t, reach);
+        if (!at) return;
+        if (at[0] !== c.x || at[1] !== c.z) {
+          const path = [];
+          for (let p = at; p; p = reach.get(p[0] + ',' + p[1])) path.unshift(p);
+          this.emit({ type: 'text', uid: c.uid, text: `${u.name} points. The black cat goes.` });
+          this.walk(c, path);
+          // stopped short on the way (a blow as it passed, a card face down)
+          if (!c.alive || !t.alive || this.state !== 'active' || cheb(c.x, c.z, t.x, t.z) > 1) return;
+        }
+        c.fx = Math.sign(t.x - c.x); c.fz = Math.sign(t.z - c.z);
+        this.emit({ type: 'act', uid: c.uid, ability: 'cat_pounce', tx: t.x, tz: t.z, tuid: t.uid, anim: 'attack', text: `The black cat pounces on ${t.name}! (Go On, Then)` });
+        this.resolveOn(c, t, { ...ABILITIES.cat_pounce, charge: false }, 'cat_pounce', false);
+        return;
+      }
+    }
+  },
+  // the battle AI's worth of what she asks of the cat (tkValue)
+  catValue(u, ab, tx, tz, C) {
+    const c = this.catOfU(u);
+    if (!c) return 0;
+    const cost = this.resourceCost(u, ab), avg = (c.s.dmg[0] + c.s.dmg[1]) / 2;
+    switch (ab.tk) {
+      case 'herring': {
+        const three = this.tkHas(u, 'three_herrings'), s = this.stat(c, 'herring');
+        let v = this.healValue(u, c, c.maxHp * (three ? BC.herrings3 : BC.herring), C);
+        if ((!s || s.value < (three ? 2 : 1)) && C.foes.some((f) => !f.stowed && cheb(f.x, f.z, c.x, c.z) <= (c.s.move || 6) + 1)) v += avg * BC.fed * 0.7 * (three ? 1.6 : 1);
+        return v - cost;
+      }
+      case 'catgo': {
+        const t = this.unitAt(tx, tz);
+        if (!t || !this.hostile(c, t)) return 0;
+        const e = this.expectedDamage(c, t, { ...ABILITIES.cat_pounce, charge: false }, 'cat_pounce', false);
+        return Math.min(e, t.hp) + (e >= t.hp * 0.95 ? 12 + this.dps(t) * 2 : 0) - cost;
+      }
+      case 'bell': {
+        let v = 0;
+        for (const f of this.tkArea(c.x, c.z, BC.bell)) {
+          if (f.side === u.side) { for (const s of f.statuses) if (['charm', 'fear', 'sleep'].includes(s.id)) v += 6 + this.dps(f) * Math.min(2, s.turns); }
+          else if (this.hostile(u, f)) v += this.statusValue(u, f, 'silence', 0.6, 1, 0, C, TRICK_ILL);
+        }
+        return v - cost;
+      }
+    }
+    return 0;
+  },
+
   // ---------------------------------------------------------------- the battle AI's worth of a play
   // What using ab (one of hers) from `from` at (tx, tz) is worth, in HP, less what it costs (rpg/battleai.js actionValue).
   // The free deck work, before the turn's plan (battleai.js runAI): each one worth its cost, where she stands
@@ -694,6 +882,7 @@ export const Trickery = {
     return did;
   },
   tkValue(u, id, ab, from, tx, tz, C) {
+    if (ab.cat) return this.catValue(u, ab, tx, tz, C);
     const T = u.tk;
     if (!T) return 0;
     const P = u.s.tatk || 0, t = this.unitAt(tx, tz), cost = this.resourceCost(u, ab);

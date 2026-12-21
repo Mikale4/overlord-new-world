@@ -459,3 +459,170 @@ test('her model is her own, from her game: her joints, faces and hands, animated
   M.setDetailedPeople(false);
   try { assert.ok(!M.presetModel('trap_trick').userData.rig.tt); } finally { M.setDetailedPeople(true); }
 });
+
+// ---------------------------------------------------------------- her black cat (Cat's Paw)
+// her, with the passives of the Cat's Paw levels asked for (on top of her road at level L), her cat beside her
+function catFight(L, extra = [], opts = {}) {
+  const r = fight(L, opts), { b, T } = r;
+  for (const p of extra) if (!T.passives.includes(p)) T.passives.push(p);
+  if (T.cat) { const c = b.units.find((v) => v.uid === T.cat); b.units = b.units.filter((v) => v !== c); T.cat = null; }
+  const C = b.catArrives(T);
+  return { ...r, C };
+}
+
+test('the black cat: Cat\'s Paw 1, at her feet from the start of every fight to its end, as strong as her Cat\'s Paw levels', async () => {
+  const { catMul, BLACK_CAT } = await import('../js/data/trick.js');
+  assert.equal(TRICK_CLASSES.cats_paw.grants[1][0], 'the_black_cat');
+  assert.equal(TRICK_BUILD[1][0], 'cats_paw', 'her second level is Cat\'s Paw');
+  assert.ok(!CH.passives(buildTrapTrick(1)).includes('the_black_cat'));
+  // a level 20 Trap Trick comes into the fight with her cat
+  const c = buildTrapTrick(20), T = unitFromChar(c, 'ally', { controlled: false });
+  const E = [unitFromMonster('ogre', 'enemy', { lvl: 20 })];
+  T.x = 3; T.z = 6; E[0].x = 10; E[0].z = 6;
+  const b = new Battle({ grid: flatGrid(), seed: 3, allies: [T], enemies: E, inv: [] });
+  const cat = b.units.find((v) => v.mid === 'tt_cat');
+  assert.ok(cat, 'her cat is on the field');
+  assert.equal(cat.catOf, T.uid); assert.equal(T.cat, cat.uid);
+  assert.equal(cat.side, 'ally');
+  assert.equal(cat.summonTurns, 999, 'for the whole fight');
+  assert.ok(Math.max(Math.abs(cat.x - T.x), Math.abs(cat.z - T.z)) <= 1, 'at her feet');
+  assert.ok(b.events.some((e) => e.type === 'summon' && e.uid === cat.uid));
+  const plain = unitFromMonster('tt_cat', 'ally', { lvl: 20 });
+  const lv = c.classes.cats_paw;
+  assert.ok(lv >= 1);
+  assert.equal(cat.maxHp, Math.round(plain.maxHp * catMul(lv, false)));
+  assert.ok(cat.s.onHits.some((h) => h[0] === 'bleed'), 'claws that leave a foe bleeding');
+  assert.ok(catMul(10, true) > catMul(10, false) && catMul(10, false) > catMul(1, false));
+  assert.equal(BLACK_CAT.lives, 0.4);
+  // a summon whose time never runs out, and is not gone when she falls
+  for (let i = 0; i < 5; i++) b.tickStatuses?.(cat);
+  T.hp = 0; T.alive = false; b.kill?.(T, null);
+  assert.ok(cat.alive, 'the cat stays when she falls');
+  // with only the cat left on her side, the fight is lost
+  b.checkEnd();
+  assert.equal(b.state, 'defeat');
+});
+
+test('Two Herrings: no action of hers, the cat mended, its next blow that lands +50%, then gone', () => {
+  const { b, T, C, E } = catFight(30, ['two_herrings']);
+  const ab = ABILITIES.two_herrings;
+  assert.ok(ab.quick && ab.cat);
+  C.hp = Math.round(C.maxHp / 2);
+  const hp = C.hp;
+  b.cur = T; T.acted = false;
+  assert.equal(b.canUse(T, 'two_herrings'), null);
+  b.actNow(T, 'two_herrings', T.x, T.z);
+  assert.ok(C.hp > hp, 'mended');
+  assert.equal(b.stat(C, 'herring')?.value, 1);
+  assert.ok(!T.acted, 'her action is not spent');
+  // fed: +50% on a physical blow at a foe
+  const { m, notes } = b.tkMult(C, E[0], ABILITIES.attack, true, false);
+  assert.ok(notes.includes('Herrings +50%'), JSON.stringify(notes));
+  assert.equal(m, 0.5);
+  assert.equal(b.tkMult(C, E[0], ABILITIES.attack, false, false).m, 0, 'blows only, not spells');
+  b.catFed(C);
+  assert.ok(!b.has(C, 'herring'), 'eaten');
+  // with her cat gone, she cannot ask it of the cat
+  C.alive = false; T.cds.two_herrings = 0;
+  assert.match(b.canUse(T, 'two_herrings') || '', /cat/);
+});
+
+test('Go On, Then: the cat runs to a foe she points at and pounces', () => {
+  const { b, T, C, E } = catFight(30, ['go_on_then'], { at: 8 });
+  const foe = E[0];
+  foe.x = C.x + 4; foe.z = C.z;
+  const cells = b.targetCells(T, 'go_on_then');
+  assert.ok(cells.some(([x, z]) => x === foe.x && z === foe.z), JSON.stringify(cells));
+  const hp = foe.hp;
+  b.cur = T; T.acted = false; T.sp = 99;
+  b.actNow(T, 'go_on_then', foe.x, foe.z);
+  assert.ok(Math.max(Math.abs(C.x - foe.x), Math.abs(C.z - foe.z)) <= 1, 'the cat is beside the foe');
+  assert.ok(b.events.some((e) => e.type === 'act' && e.uid === C.uid && e.ability === 'cat_pounce'));
+  assert.ok(foe.hp < hp || b.events.some((e) => e.type === 'miss' || e.miss), 'pounced');
+  // a foe farther than 5 from the cat cannot be sent for
+  foe.x = C.x + 9 > 14 ? 14 : C.x + 9; foe.z = C.z;
+  if (Math.max(Math.abs(C.x - foe.x), Math.abs(C.z - foe.z)) > 5) assert.ok(!b.targetCells(T, 'go_on_then').some(([x, z]) => x === foe.x && z === foe.z));
+});
+
+test('Ring the Bell: friends near the cat shake off charm, fear and sleep; foes near it may fall silent', () => {
+  const { b, T, C, E } = catFight(40, ['ring_the_bell'], { seed: 2 });
+  T.x = C.x + 1; T.z = C.z;
+  T.statuses.push({ id: 'sleep', turns: 2 }, { id: 'fear', turns: 2 });
+  const foe = E[0]; foe.x = C.x - 1; foe.z = C.z;
+  b.cur = T; T.acted = false; T.mp = 99;
+  b.actNow(T, 'ring_the_bell', T.x, T.z);
+  assert.ok(!b.has(T, 'sleep') && !b.has(T, 'fear'));
+  assert.ok(b.events.some((e) => e.label === 'Ring the Bell'));
+});
+
+test('Nine Lives: once a fight the cat lands on its feet with 40% of its HP; the next fall is real', () => {
+  const { b, T, C } = catFight(50, ['nine_lives']);
+  C.statuses.push({ id: 'bleed', turns: 3, value: 4 });
+  b.damage(C, C.hp + 50, { physical: true });
+  assert.ok(C.alive, 'saved');
+  assert.equal(C.hp, Math.round(C.maxHp * 0.4));
+  assert.ok(!b.has(C, 'bleed'));
+  b.damage(C, C.hp + 50, { physical: true });
+  assert.ok(!C.alive || C.hp <= 0, 'only once');
+  // What's Your Name: 60%, and a quicker, harder-to-hit cat
+  const r = catFight(60, ['nine_lives', 'whats_your_name']);
+  const plain = catFight(60, ['nine_lives']).C;
+  assert.ok(r.C.s.eva >= plain.s.eva + 10 && r.C.s.move === plain.s.move + 1 && r.C.maxHp > plain.maxHp);
+  r.b.damage(r.C, r.C.hp + 50, { physical: true });
+  assert.equal(r.C.hp, Math.round(r.C.maxHp * 0.6));
+});
+
+test('I Sit by That Door: a foe that strikes her from beside her, with the cat beside her, takes the cat\'s claws', () => {
+  const { b, T, C, E } = catFight(60, ['by_that_door']);
+  const foe = E[0];
+  C.x = T.x; C.z = T.z - 1; foe.x = T.x + 1; foe.z = T.z;
+  b.state = 'active';
+  const before = b.events.length;
+  b.catDoor(foe, T);
+  assert.ok(b.events.slice(before).some((e) => e.type === 'act' && e.uid === C.uid && e.react === 'counter'));
+  // once a turn of the cat's
+  const n = b.events.length;
+  b.catDoor(foe, T);
+  assert.equal(b.events.length, n);
+  b.catTurn(C);
+  b.catDoor(foe, T);
+  assert.ok(b.events.length > n, 'ready again on its turn');
+});
+
+test('By Scent: the hidden within 3 of the cat are found when its turn begins', () => {
+  const { b, C, E } = catFight(40, ['by_scent']);
+  const foe = E[0]; foe.x = C.x + 2; foe.z = C.z;
+  foe.statuses.push({ id: 'hidden', turns: 3 });
+  b.catTurn(C);
+  assert.ok(!b.has(foe, 'hidden'));
+  assert.ok(b.events.some((e) => e.label === 'Found'));
+});
+
+test('an older save: a Trap Trick met before the cat is rebuilt on her road, same level, with Cat\'s Paw', async () => {
+  const { catTrapTrick } = await import('../js/sim/traptrick.js');
+  const c = buildTrapTrick(40);
+  // as she was built before Cat's Paw: its levels in Magician's place
+  const k = c.classes.cats_paw; delete c.classes.cats_paw;
+  const n = { id: 'trap_trick', lvl: 40, traveler: c };
+  c.preset = 'trap_trick';
+  c.classes.magician = (c.classes.magician || 0) + k;
+  catTrapTrick(n);
+  assert.equal(CH.totalLevel(c), 40);
+  assert.ok(c.classes.cats_paw >= 1, JSON.stringify(c.classes));
+  assert.ok(CH.passives(c).includes('the_black_cat'));
+  // with her in the party, she is left as she is
+  const d = buildTrapTrick(40); delete d.classes.cats_paw;
+  catTrapTrick({ id: 'trap_trick', lvl: 40, traveler: d, inParty: true });
+  assert.ok(!d.classes.cats_paw);
+});
+
+test('her cat\'s model is the cat from her game, walking, running and lying down by this game\'s beast animation', async () => {
+  const M = await import('../js/render/models.js');
+  const m = M.presetModel('tt_cat'), R = m.userData.rig;
+  assert.equal(R.kind, 'quad'); assert.ok(R.cat);
+  assert.equal(R.legs.length, 4); assert.equal(R.shins.length, 4); assert.equal(R.tails.length, 3);
+  assert.ok(m.userData.height > 0.3 && m.userData.height < 0.8, 'cat-sized: ' + m.userData.height);
+  for (const st of ['idle', 'walk', 'run', 'ready', 'dead']) for (let i = 0; i < 20; i++) M.animate(m, 0.033, st);
+  M.playAction(m, 'attack', 0.5);
+  for (let i = 0; i < 10; i++) M.animate(m, 0.033, 'ready');
+});

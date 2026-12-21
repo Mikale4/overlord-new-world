@@ -77,6 +77,27 @@ export function buildTrapTrick(L) {
   CH.restore(c);
   return c;
 }
+// Her black cat came with Cat's Paw (data/trick.js), a class her road takes from her second level. A Trap Trick from a
+// save before it, still out on her own nights, is made again along the road as it is now: the same level and the same
+// attributes, her classes taken again in the road's order. One who is with you, or has joined you for good, keeps the
+// levels she has (the cat is there for the levels to come).
+export function catTrapTrick(n) {
+  const c = n?.traveler;
+  if (!c?.classes || c.preset !== TT_ID || c.classes.cats_paw || n.inParty || n.fellowBuild || n.guildNPC) return false;
+  const L = CH.totalLevel(c);
+  if (L < 2) return false;
+  const back = CH.unmakeLevels(c);
+  if (!back) return false;
+  if (c.attrPoints > 0) c.ttSpent = 0; // what she had spent comes back, and goes again in the same order
+  while (c.pendingLevels > 0) {
+    const id = trickNext(c);
+    if (!id) break;
+    CH.addClassLevel(c, id);
+  }
+  spendTrick(c);
+  n.lvl = CH.totalLevel(c);
+  return true;
+}
 export function spawnTrapTrick(S) {
   if (S.npcs[TT_ID]) return S.npcs[TT_ID];
   const c = buildTrapTrick(ttStartLevel(S));

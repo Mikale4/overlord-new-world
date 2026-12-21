@@ -4,6 +4,7 @@ import { RNG, hashStr } from '../core/math.js';
 import { buildFolk, rigFolk, rigTrapTrick, FOLK_S, raceHair, BREW_COL, signatureMesh, clearFolkCache } from './folk.js';
 import { SIGNATURE } from './signature.js';
 import { LOOK, toLin } from './vox.js';
+import { CAST } from '../tt/cast.js';
 export { BREW_COL };
 import { buildBeast, buildBeastRace } from './beasts.js';
 import { umbrella as ttUmbrellaMesh } from './ttprops.js';
@@ -653,6 +654,32 @@ export function quadruped(type, o = {}) {
   return root;
 }
 
+// Trap Trick's black cat, from her own game (tt/cast.js CAST.beasts.cat: her 2.4 cm voxels, a jointed body, head, jaw,
+// two-part legs and a three-part tail; the wine collar, the bell, the white bib, feet and tail tip). Its meshes are
+// built once for each colour look and shared; each cat has its own materials (a hit flash or a fade is its own). It is
+// drawn a little larger than life (k), to be seen on the battle grid, and moves as a four-legged beast ('quad').
+const TT_CAT = new Map();
+function ttCat(o = {}) {
+  const key = LOOK.vivid ? 'v' : 'l';
+  let R = TT_CAT.get(key);
+  if (!R) { R = CAST.beasts.cat().build(); TT_CAT.set(key, R); }
+  const k = 1.3 * (o.scale || 1), s = R.scale;
+  const mat = R.mat.clone(), gmat = R.gmat.clone(), inner = R.root.clone(true);
+  inner.traverse((m) => { if (m.material === R.mat) m.material = mat; else if (m.material === R.gmat) m.material = gmat; });
+  const P = (n) => inner.getObjectByName(n);
+  const body = new THREE.Group(); body.add(inner); body.scale.setScalar(k);
+  const root = new THREE.Group(); root.add(body);
+  root.userData.rig = {
+    body, torso: P('body'), head: P('head'), jaw: P('jaw'), tail: P('tail1'), tails: [P('tail1'), P('tail2'), P('tail3')],
+    legs: ['FL', 'FR', 'BL', 'BR'].map((n) => P('up' + n)), shins: ['FL', 'FR', 'BL', 'BR'].map((n) => P('lo' + n)),
+    kind: 'quad', cat: true, lieY: 3.2 * s * k, lieX: 8 * s * k, legH: 8 * s * k,
+  };
+  root.userData.mat = mat; root.userData.farMats = [gmat];
+  root.userData.height = 17 * s * k;
+  addShadow(root, 0.32 * k);
+  return root;
+}
+
 // A towering horror for the Katze Plains event (Dark Young): the detailed one (horror.js), or a blocky stand-in.
 export function horror(scale = 6) {
   if (DETAILED) {
@@ -783,6 +810,11 @@ export function animate(model, dt, state, speed = 1) {
     });
     const ap = act ? act.t / act.dur : 0;
     if (R.tail) { R.tail.rotation.y = Math.sin(t * (state === 'ready' ? 5 : 3)) * 0.3; R.tail.rotation.x = run ? 0.3 : lying ? -0.2 : 0; }
+    // a cat's tail (Trap Trick's black cat): held up, the tip curled, a slow wave passing down it (a quick one in a fight)
+    if (R.tails) R.tails.forEach((p, i) => {
+      p.rotation.y = Math.sin(t * (state === 'ready' ? 3.4 : 2) - i * 0.9) * (0.16 + i * 0.1);
+      p.rotation.x = lying ? (i ? 0.1 : -0.25) : i === 0 ? 0.55 + (run ? -0.2 : 0) : i === 2 ? 0.45 : 0.15;
+    });
     R.head.rotation.x = lying ? 0.3 : act ? -Math.sin(ap * Math.PI) * 0.6 : state === 'ready' ? 0.12 + Math.sin(t * 3) * 0.05 : Math.sin(t * 1.5) * 0.05;
     // the jaw opens to bite, and bares a little in a fight
     if (R.jaw) R.jaw.rotation.x = act && act.type !== 'stagger' && act.type !== 'dodge' ? Math.sin(Math.min(1, ap * 1.6) * Math.PI) * 0.55 : state === 'ready' ? 0.08 : run ? 0.12 : 0;
@@ -1429,6 +1461,7 @@ export function presetModel(name, o = {}) {
     return humanoid(sp);
   }
   if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
+  if (name === 'tt_cat') { try { return ttCat(o); } catch (e) { console.warn('Trap Trick\'s cat failed; drawn as a small dark beast.', e); return quadruped('wolf', { color: 0x25222c, scale: 0.5 }); } }
   if (name === 'horror') return horror(o.scale || 6);
   if (FIELD_PROPS[name]) return fieldProp(name);
   const p = PRESETS[name] || PRESETS.bandit;

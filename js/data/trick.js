@@ -58,19 +58,28 @@ export const TRICK_CLASSES = {
   grand_trickster: { ...T, name: 'Grand Trickster', tier: 'rare', max: 5, hp: 8, mp: 5, sp: 3, bab: 0.4, growth: { int: 0.5, dex: 0.5, cha: 0.3 }, armor: 'light', weapons: 'simple', caster: 'arcane', casterMult: 0.5,
     req: [{ cls: 'wicked_wonder', lvl: 3 }, { cls: 'cheshire_trickster', lvl: 5 }, { cls: 'queen_of_spades', lvl: 3 }, { level: 75 }], grants: { 1: ['the_prestige'], 3: ['grand_finale'], 5: ['paradox'] },
     desc: 'The last trick (with the Paradox Magician in it): two places traded in a blink, every card in her hand played at once, and at the top of it a fall that did not happen.' },
+  // the black cat from her own game (it sits by the garden door, works for herrings, and has never been asked its name):
+  // a class that is all about the cat (rpg/trickery.js catArrives and the rest; the cat is data/monsters.js tt_cat)
+  cats_paw: { ...T, name: 'Cat\'s Paw', tier: 'advanced', max: 10, hp: 5, mp: 2, sp: 3, bab: 0.35, growth: { dex: 0.35, wis: 0.2, cha: 0.15 }, armor: 'light', weapons: 'simple',
+    req: [{ cls: 'magician', lvl: 1 }], grants: { 1: ['the_black_cat'], 2: ['two_herrings'], 3: ['by_scent'], 4: ['go_on_then'], 5: ['ring_the_bell'], 6: ['nine_lives'], 7: ['by_that_door'], 8: ['three_herrings'], 9: ['black_cat_crossing'], 10: ['whats_your_name'] },
+    desc: 'Her black cat: a wine collar, a bell, four white feet and a white tip to its tail. It is at her feet when every fight begins and stays to the end, and everything in this class is the cat\'s: what it is fed, what it can smell, what it guards, and the lives it has to spare.' },
 };
 // the order she grows into them on her own (sim/traptrick.js), once each is open to her
-export const TRICK_PATH = ['grand_prestidigitator', 'arcane_harlequin', 'arcane_jester', 'hex_dealer', 'mad_hatter', 'phantom_illusionist', 'fate_dealer', 'phantom_puppeteer',
+export const TRICK_PATH = ['grand_prestidigitator', 'cats_paw', 'arcane_harlequin', 'arcane_jester', 'hex_dealer', 'mad_hatter', 'phantom_illusionist', 'fate_dealer', 'phantom_puppeteer',
   'masquerade_sorceress', 'cheshire_trickster', 'wicked_wonder', 'queen_of_spades', 'grand_trickster'];
 // The road she grows along while she travels alone (sim/traptrick.js trickNext): each step is a class and the level to
-// take it to, in order; a step whose gate is not open yet waits while the next open one is taken. Her tree has 110
-// levels in it and she reaches 100, so this is where she leaves the 10 out: the Grand Trickster by level 81, then the
-// rest. (Once she travels with you for good, her levels are yours to choose.)
-export const TRICK_BUILD = [['magician', 5], ['grand_prestidigitator', 8], ['arcane_harlequin', 5], ['arcane_jester', 3], ['grand_prestidigitator', 10],
-  ['hex_dealer', 4], ['mad_hatter', 5], ['phantom_illusionist', 5], ['fate_dealer', 5], ['arcane_jester', 5], ['phantom_puppeteer', 4],
-  ['masquerade_sorceress', 5], ['wicked_wonder', 3], ['cheshire_trickster', 5], ['hex_dealer', 10], ['queen_of_spades', 3], ['grand_prestidigitator', 14],
-  ['mad_hatter', 7], ['grand_trickster', 5], ['queen_of_spades', 5], ['wicked_wonder', 5], ['mad_hatter', 10], ['arcane_jester', 9], ['phantom_puppeteer', 8],
+// take it to, in order; a step whose gate is not open yet waits while the next open one is taken. Her tree has 120
+// levels in it and she reaches 100, so this is where she leaves the 20 out: the cat from her second level, the Grand
+// Trickster by level 88, then the rest. (Once she travels with you for good, her levels are yours to choose.)
+export const TRICK_BUILD = [['magician', 1], ['cats_paw', 1], ['magician', 5], ['grand_prestidigitator', 8], ['cats_paw', 3], ['arcane_harlequin', 5], ['arcane_jester', 3], ['grand_prestidigitator', 10],
+  ['hex_dealer', 4], ['mad_hatter', 5], ['cats_paw', 5], ['phantom_illusionist', 5], ['fate_dealer', 5], ['arcane_jester', 5], ['phantom_puppeteer', 4],
+  ['masquerade_sorceress', 5], ['wicked_wonder', 3], ['cats_paw', 7], ['cheshire_trickster', 5], ['hex_dealer', 10], ['queen_of_spades', 3], ['grand_prestidigitator', 14],
+  ['mad_hatter', 7], ['grand_trickster', 5], ['cats_paw', 10], ['queen_of_spades', 5], ['wicked_wonder', 5], ['mad_hatter', 10], ['arcane_jester', 9], ['phantom_puppeteer', 8],
   ['masquerade_sorceress', 9], ['grand_prestidigitator', 15], ['cheshire_trickster', 10], ['arcane_jester', 10], ['phantom_puppeteer', 10], ['masquerade_sorceress', 10]];
+// Her black cat in battle (rpg/trickery.js catArrives): as strong as her level makes a tt_cat, times 0.6 and 4% more for
+// every Cat's Paw level (64% at the first, 100% at the tenth), and a quarter more once she has asked its name.
+export const BLACK_CAT = { base: 0.6, perLevel: 0.04, named: 1.25, lives: 0.4, livesNamed: 0.6, herring: 0.25, herrings3: 0.4, fed: 0.5, scent: 3, bell: 2, go: 5 };
+export const catMul = (catLv, named) => (BLACK_CAT.base + BLACK_CAT.perLevel * catLv) * (named ? BLACK_CAT.named : 1);
 
 // ---------------- the cards
 export const SUITS = { S: 'spade', H: 'heart', C: 'club', D: 'diamond' };
@@ -156,9 +165,23 @@ export const TRICK_ABILITIES = {
   grand_finale: { ...TK, ...DECK, name: 'Grand Finale', kind: 'spell', tk: 'finale', mp: 16, cd: 6, target: 'self', aoe: 6, desc: 'Every card in her hand at once, at full strength: spades and clubs at random foes within 6, hearts on the most hurt friend, diamonds as barriers on the friend with the least. Then she draws a fresh hand of 5.' },
   // ---- her umbrella (data/items.js tt_umbrella grants it)
   open_umbrella: { ...TK, name: 'Open the Umbrella', kind: 'buff', sp: 2, cd: 3, target: 'self', selfStatus: [['brolly', 1, 2]], desc: 'Raincheck, open over her shoulder for 2 turns: arrows, shots, thrown things and spells do 40% less to her, and nothing can knock her back.' },
+  // ---- Cat's Paw: her black cat (rpg/trickery.js, the cat's part). What she asks of it needs it on the field and on its
+  // feet; none of it needs her deck.
+  the_black_cat: { ...TK, name: 'The Black Cat', kind: 'passive', mods: {}, desc: 'When every fight begins, her black cat is sitting at her feet, and it stays for the whole fight (if she falls, it stays by her). It fights on her side and is led as she is: by you, or on Auto. It is as strong as a cat of her level can be, at 64% with the first Cat\'s Paw level and 4% more for every level after (100% at the tenth). It claws (a blow that may leave the foe Bleeding) and pounces (a leap of 2 or 3 cells at a foe, 120%, that may Blind it). If it falls, it is gone for the rest of the fight.' },
+  two_herrings: { ...TK, name: 'Two Herrings', kind: 'utility', tk: 'herring', cat: true, quick: true, sp: 3, cd: 3, target: 'self', desc: '"And what do I get?" "Two herrings." The cat, wherever it is on the field, eats: it heals 25% of its HP, and its next blow that lands in its next 3 turns strikes 50% harder. It leaves her action free.' },
+  by_scent: { ...TK, name: 'By Scent', kind: 'passive', mods: {}, desc: 'The cat goes by its nose: +15 Accuracy for it, and at the start of each of its turns every Hidden foe within 3 cells of it is found (no longer Hidden).' },
+  go_on_then: { ...TK, name: 'Go On, Then', kind: 'utility', tk: 'catgo', cat: true, quick: true, sp: 4, cd: 3, range: 5, target: 'enemy', desc: 'She points; the cat goes. It streaks to a foe within 5 cells of the cat (anyone it can reach a cell beside), lands there and pounces (120%, and it may Blind the foe for a turn), without spending its own turn. It leaves her action free.' },
+  ring_the_bell: { ...TK, name: 'Ring the Bell', kind: 'debuff', tk: 'bell', cat: true, mp: 5, cd: 4, target: 'self', desc: 'The bell on the cat\'s collar, rung hard ("like having a bell go off in there"): friends within 2 cells of the cat (she too, if she is there) shake off Charm, Fear and Sleep, and foes within 2 cells of it may be Silenced for a turn.' },
+  nine_lives: { ...TK, name: 'Nine Lives', kind: 'passive', mods: {}, desc: 'Once a fight, the blow that would fell the cat does not: it lands on its feet with 40% of its HP, rid of poison, burning and bleeding (anything but an execution).' },
+  by_that_door: { ...TK, name: 'I Sit by That Door', kind: 'passive', mods: {}, desc: '"I sit by that door for a living. Nobody came through it." While the cat is beside her, a foe that strikes at her from beside her is struck back by the cat, if it can reach it (once between the cat\'s turns).' },
+  three_herrings: { ...TK, name: '...Three Herrings', kind: 'passive', mods: {}, desc: 'Two Herrings becomes three: the cat heals 40% of its HP, and its next two blows that land strike 50% harder.' },
+  black_cat_crossing: { ...TK, name: 'Black Cat Crossing', kind: 'passive', mods: {}, desc: 'Bad luck to cross it: every blow the cat lands may leave the foe Marked for 2 turns (50%), taking 20% more damage from everyone.' },
+  whats_your_name: { ...TK, name: 'What\'s Your Name?', kind: 'passive', mods: {}, desc: '"One of these days you\'ll ask me what my name is." She asked. (It told her. It is not telling you.) The cat is a quarter stronger in everything (HP, blows, Defence and Magic Defence), has +10 Evasion and +1 move, and Nine Lives sets it on its feet with 60% of its HP.' },
+  // the cat's own (data/monsters.js tt_cat)
+  cat_pounce: { name: 'Pounce', kind: 'melee', school: 'monster', sp: 5, cd: 3, range: 3, charge: true, power: 1.2, dtype: 'slash', target: 'enemy', status: [['blind', 0.3, 1]], desc: 'The black cat\'s: a leap in a straight line at a foe 2 or 3 cells away, all claws: 120% damage as slashing damage, with a 30% chance to Blind it for 1 turn. The leap is its move, so it pounces before moving.' },
 };
 
-export const TRICK_STATUS_NAMES = { decoy: 'Phantom double', masked: 'Masked', hatted: 'Hatted', brolly: 'Under the umbrella', wslow: 'Slowed in Wonderland', wgarden: 'In Wonderland', wland: 'Wonderland' };
+export const TRICK_STATUS_NAMES = { decoy: 'Phantom double', masked: 'Masked', hatted: 'Hatted', brolly: 'Under the umbrella', wslow: 'Slowed in Wonderland', wgarden: 'In Wonderland', wland: 'Wonderland', herring: 'Fed herrings' };
 // Wonderland, her domain (rpg/trickery.js tkDom...): its numbers
 export const WONDERLAND = { rounds: 3, blink: 9, regen: 0.06, eva: 20, cardChance: 0.6, cardsMax: 3, cardPower: 0.45, cardBase: 5 };
 export const TRICK_STATUS_HELP = {
@@ -169,4 +192,5 @@ export const TRICK_STATUS_HELP = {
   wslow: 'slowed while Trap Trick\'s Wonderland stands; nothing resists or removes it',
   wgarden: 'regenerates 6% of HP each turn and has +20 Evasion while Wonderland stands',
   wland: 'moves by stepping through the garden (any open cell up to 9 steps away); 60% of the time her attacks send 1 to 3 cards after the foes struck; no Evasion, but the first attack each round that would hit her misses',
+  herring: 'its next blow that lands (or next two, with three herrings) strikes 50% harder',
 };

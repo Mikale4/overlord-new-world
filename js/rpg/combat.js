@@ -415,6 +415,7 @@ export class Battle {
       if ((this.rain || g.water[this.idx(u.x, u.z)]) && !u.flying) this.soak(u, true);
       const verb = u.tags?.includes('undead') ? 'lurches out of the dark, drawn by the living' : u.tags?.includes('beast') ? 'comes bounding in to the sound of the fight' : 'comes running to join the fight';
       this.emit({ type: 'arrive', uid: u.uid, unit: u, from: { x: h.x, z: h.z }, text: `${u.name} ${verb}!` });
+      this.catArrives(u); // her black cat comes with her (rpg/trickery.js)
     }
   }
   preview(n = 8) {
@@ -984,7 +985,7 @@ export class Battle {
     let r;
     try { r = fn(); } finally { this.ctrQ = outer; }
     if (q.list.length && this.tkDom?.uid === u.uid && u.alive && this.state === 'active') this.tkDomCards(u, q.list.map((e) => e[0])); // Wonderland's cards (rpg/trickery.js)
-    if (q.list.length && this.state === 'active') { for (const [t, dodged] of q.list) this.counterBlow(u, t, ab || {}, dodged); this.checkEnd(); }
+    if (q.list.length && this.state === 'active') { for (const [t, dodged] of q.list) { this.counterBlow(u, t, ab || {}, dodged); this.catDoor(u, t); } this.checkEnd(); } // (the cat by Trap Trick's side: rpg/trickery.js catDoor)
     return r;
   }
   // an attack in progress marks each one it struck at (by damage, or a blow that missed) for its one chance to answer
@@ -1194,6 +1195,7 @@ export class Battle {
     if (u.s.extra && t.alive) this.damage(t, u.s.extra[1], u.s.extra[0], u, {});
     for (const [sid, ch, turns, val] of onHitsOf(u.s)) if (t.alive) this.applyStatus(u, t, sid, ch, turns, val, WEAPON_BLOW);
     if (u.s.brew) this.brewSplash(u);
+    if (u.catOf) this.catFed(u); // a fed cat's herring spent (rpg/trickery.js)
   }
   // An Alchemist's held brew (character.js brewWeapon, data/items.js BREWS): what the flask does for the thrower's
   // side when it lands. A healing brew's spray reaches the most hurt living ally within 3 cells of the thrower (never
@@ -1546,7 +1548,7 @@ export class Battle {
       if (t.hp <= 0 && !o.execute && this.bqSave(t, src, o)) { dmgEv.kill = false; this.bqFlush(); return amount; }
       this.bqHurt(t); this.bqFlush();
     }
-    if (t.hp <= 0 && !o.execute && this.tkSave(t)) { dmgEv.kill = false; return amount; } // Paradox (rpg/trickery.js)
+    if (t.hp <= 0 && !o.execute && (this.tkSave(t) || this.catSave(t))) { dmgEv.kill = false; return amount; } // Paradox; her cat's Nine Lives (rpg/trickery.js)
     const ruin = this.uqRuinOf(t, src, amount, o); // Wings of Ruin: paid back once the blow is done (rpg/racial.js)
     if (t.hp <= 0) {
       if (t.undying > 0) { t.undying--; t.hp = 1; this.emit({ type: 'text', uid: t.uid, text: `${t.name} refuses to fall! (Undying${t.undying ? `: ${t.undying} more this battle` : ''})` }); return amount; }

@@ -5333,8 +5333,9 @@ lair** in the Party tab once she travels with you for good.
 **Her classes** are hers alone, and her tree is apart from everyone else's.
 - **Magician** is her human racial class. Its four evolutions are racial too: the **Arcane Harlequin**, **Phantom
   Illusionist**, **Fate Dealer** and **Wicked Wonder**.
-- Her nine job classes: **Grand Prestidigitator**, **Arcane Jester**, **Hex Dealer**, **Mad Hatter**, **Phantom
-  Puppeteer**, **Masquerade Sorceress**, **Cheshire Trickster**, **Queen of Spades** and **Grand Trickster**.
+- Her ten job classes: **Grand Prestidigitator**, **Arcane Jester**, **Hex Dealer**, **Mad Hatter**, **Phantom
+  Puppeteer**, **Masquerade Sorceress**, **Cheshire Trickster**, **Queen of Spades**, **Grand Trickster** and
+  **Cat's Paw** (her black cat, below).
 - The owner's class sheet had fifteen job classes that overlapped, so six were folded into others. The header of
   data/trick.js says which went where.
 - Her jobs are arcane, so as a human she gets Academy Schooling: Max MP +15%.
@@ -5388,6 +5389,41 @@ fight begins.
 
 On Auto she plays all of this herself. In tests she beat ogre packs at levels 20 to 50 and vampire brides at 73. A
 pair of elder lich bosses at 73 still beats her: they outrange her and she can't heal through it.
+
+**Her black cat (Cat's Paw).** The black cat from her own game, with its wine collar, its bell, four white feet and a
+white tip to its tail. Cat's Paw is a job class of 10 levels (it needs Magician 1), and everything in it is the
+cat's. She takes its first level at her second level, so every Trap Trick you meet already has it.
+- **The Black Cat** (Cat's Paw 1) is a passive. When every fight begins, her cat is sitting at her feet (it rings
+  its bell once), and it stays to the end: if she falls, it stays. It fights on her side and is led as she is, by
+  you or on Auto. If it falls, it is gone for the rest of that fight. When only the cat is left on her side, the
+  fight is lost.
+- It is a cat of her level. It is 64% as strong as it could be with one Cat's Paw level, and 4% stronger for each
+  level after (100% at the tenth): HP, blows, Defence and Magic Defence. It claws, and a claw may leave a foe
+  Bleeding. It pounces with **Pounce**, a leap of 2 or 3 cells for 120% that may Blind the foe for a turn.
+- **Two Herrings** (Cat's Paw 2) is a free action, 3 SP: wherever the cat is, it eats. It heals 25% of its HP, and
+  its next blow that lands in its next 3 turns strikes 50% harder.
+- **By Scent** (Cat's Paw 3) is a passive: +15 Accuracy for the cat, and at the start of each of its turns every
+  Hidden foe within 3 cells of it is found.
+- **Go On, Then** (Cat's Paw 4) is a free action, 4 SP: she points at a foe within 5 cells of the cat. The cat runs
+  to a cell beside it (climbing as a cat climbs) and pounces, without spending its own turn.
+- **Ring the Bell** (Cat's Paw 5), 5 MP: friends within 2 cells of the cat shake off Charm, Fear and Sleep, and foes
+  within 2 cells of it may be Silenced for a turn.
+- **Nine Lives** (Cat's Paw 6) is a passive, once a fight: the blow that would fell the cat doesn't. It lands on its
+  feet with 40% of its HP, rid of poison, burning and bleeding (anything but an execution).
+- **I Sit by That Door** (Cat's Paw 7) is a passive. While the cat is beside her, a foe that strikes at her from
+  beside her is struck back by the cat, once between the cat's turns.
+- **...Three Herrings** (Cat's Paw 8) is a passive: Two Herrings heals 40% and feeds the cat's next two blows.
+- **Black Cat Crossing** (Cat's Paw 9) is a passive: every blow the cat lands may leave the foe Marked for 2 turns
+  (50%), and a Marked foe takes 20% more damage from everyone.
+- **What's Your Name?** (Cat's Paw 10) is a passive. The cat is a quarter stronger in everything, has +10 Evasion and
+  +1 move, and Nine Lives sets it on its feet with 60% of its HP. She asked its name, and it told her. It isn't
+  telling you.
+- The cat is its own model from her game, built from the same parts, and this game's beast animation moves it: it
+  walks, runs, pounces and lies down, and its three-part tail sways and curls.
+- **Older saves.** A Trap Trick met before Cat's Paw existed, and not yet in your party, is rebuilt on her road at
+  the same level, so she has her cat too. One already travelling with you keeps her levels as they are. The journal
+  says once that she has a new class: her next levels can go into it, or a Codex of Unmaking lets her choose them
+  again now.
 
 **Her things** are Legendary, only she can use them, and each can be tempered to +3 with 4 affixes.
 - **Fifty-Two Wonders** is her deck, a weapon that runs on Trick power and grows with her.

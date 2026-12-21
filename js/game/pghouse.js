@@ -215,7 +215,7 @@ export const CURATED = [
   // (owner's choice) the four who worked together in the royal capital: Sebas and Solution, and Brain and Climb, who went
   // with Sebas into the Eight Fingers' house
   { id: 'capital_raid', name: 'Sebas Tian\'s company', about: 'Sebas Tian and Solution Epsilon, with Brain Unglaus and Climb, who fought beside Sebas in the royal capital.',
-    members: [{ mon: 'sebas' }, { mon: 'solution' }, { recruit: 'brain', stand: MAIDS }, { mon: 'climb' }] },
+    members: [{ mon: 'sebas' }, { mon: 'solution' }, { recruit: 'brain', stand: MAIDS, fate: 'brain' }, { mon: 'climb', stand: MAIDS, fate: 'climb' }] },
   // (owner's choice) Gazef and three of the Kingdom's knights (KINDS.kingdom_knight: made up, this game's own)
   { id: 'kings_blades', name: 'The King\'s blades', about: 'Gazef Stronoff, the Kingdom\'s Warrior-Captain, with three knights of the Re-Estize Kingdom.',
     members: [{ mon: 'gazef' }, ...fill('kings_blades', 32, ['front', 'front', 'front'], 'kingdom_knight')] },
@@ -389,39 +389,63 @@ const memberName = (m, T = null) => m.name || (m.own ? OWN[m.own].name : m.gen ?
 // Is this member with you in your own world (recruited: one of the story's people, or one of the guests), and so not in
 // the house's team? (the house's own fighters never are)
 export const withYou = (S, m) => !!((m.recruit || m.guest) && S?.companions?.[m.recruit || m.guest]);
+// (owner's rule) fate: a member who is dead in your world is not in the team either, and a stand-in takes the place.
+// In the story Brain is killed by Shalltear and Climb by Ainz when the royal capital falls (sim/director.js
+// kingdom_falls): so once it has fallen in your world, Brain is gone unless you ever recruited him (recruited, he was
+// not there to die), and Climb is gone. Either is gone, too, if he died in your world before that.
+const FATES = {
+  brain: (S) => !!S.flags?.['brain.dead'] || S.npcs?.brain?.alive === false || (!!S.flags?.['kingdom.fallen'] && !S.flags?.['brain.joined']),
+  climb: (S) => !!S.flags?.['climb.dead'] || S.npcs?.climb?.alive === false || !!S.flags?.['kingdom.fallen'],
+};
+const fallen = (S, m) => !!(m.fate && S?.flags && FATES[m.fate](S)) && !withYou(S, m);
+const memberKey = (m) => m.recruit || m.guest || m.mon;
+// Not in the team in your world: with you, dead, or (a team built for a defence from another world's game,
+// game/pground.js houseOf) named in that defence's list of those gone from its world.
+const away = (S, m) => withYou(S, m) || fallen(S, m) || !!(memberKey(m) && S?.houseGone?.[memberKey(m)]);
 
 // A curated team as you face it: its people, less any of them who are in your service in your world. If every one of
 // them is (all of Foresight recruited), there is no team: empty, and the ladder doesn't match you with it
 // (game/pground.js find). A team whose leader (lead: a guest's party) is with you is disbanded: empty as well.
-const disbanded = (S, T) => T.members.some((m) => m.lead && withYou(S, m)) || T.members.every((m) => withYou(S, m));
+const disbanded = (S, T) => T.members.some((m) => m.lead && away(S, m)) || T.members.every((m) => away(S, m));
 const genCache = new Map();
 function genChar(T, m) {
   const key = `${genSeed(T, m)}:${m.lvl}`;
   if (!genCache.has(key)) { if (genCache.size > 60) genCache.clear(); genCache.set(key, genFighter(genSeed(T, m), m.lvl, m.gen, m.kind)); }
   return JSON.parse(JSON.stringify(genCache.get(key)));
 }
-function standIn(T, m, g) {
-  const ok = m.stand.filter((x) => !T.members.some((y) => y.mon === x.mon));
-  return ok.length ? new RNG(hashStr(`pgstand:${T.id}:${g | 0}`)).pick(ok) : null;
+// Stand-ins for the gone members, in the team's order: each one picked from its pool, none already in the team and no
+// two the same (Brain and Climb both gone: two different maids, neither Solution).
+function standIns(T, gone, g) {
+  const rng = new RNG(hashStr(`pgstand:${T.id}:${g | 0}`)), used = new Set(T.members.map((y) => y.mon).filter(Boolean)), out = new Map();
+  for (const m of gone) {
+    if (!m.stand) continue;
+    const ok = m.stand.filter((x) => !used.has(x.mon));
+    if (!ok.length) continue;
+    const x = rng.pick(ok); used.add(x.mon); out.set(m, x);
+  }
+  return out;
 }
 export function curatedTeam(T, S = null, g = 0) {
-  const gone = T.members.filter((m) => withYou(S, m));
-  const use = disbanded(S, T) ? [] : T.members.map((m) => (gone.includes(m) ? (m.stand ? standIn(T, m, g) : null) : m)).filter(Boolean);
+  const gone = T.members.filter((m) => away(S, m)), sub = standIns(T, gone, g);
+  const use = disbanded(S, T) ? [] : T.members.map((m) => (gone.includes(m) ? sub.get(m) || null : m)).filter(Boolean);
   const chars = [], mons = [];
   for (const m of use) {
     if (m.mon) mons.push({ id: 'hm_' + (m.key || m.mon), mid: m.mon, lvl: monLevel(m), name: memberName(m), preset: m.preset || null });
     else chars.push(m.own ? ownChar(m) : m.gen ? genChar(T, m) : m.guest ? guestChar(m.guest, m.lvl) : m.recruit ? recruitChar(m.recruit) : npcChar(m));
   }
   const stood = use.filter((m) => !T.members.includes(m)).map((m) => memberName(m));
-  return { id: T.id, name: T.name, about: T.about, lvl: teamLevel(T.members), chars, mons, left: gone.map((m) => memberName(m, T)), stood, empty: !use.length };
+  // left: with you; fell: dead in your world (the card says which)
+  const left = gone.filter((m) => !fallen(S, m)).map((m) => memberName(m, T)), fell = gone.filter((m) => fallen(S, m)).map((m) => memberName(m, T));
+  return { id: T.id, name: T.name, about: T.about, lvl: teamLevel(T.members), chars, mons, left, fell, stood, empty: !use.length };
 }
 const teamLevel = (members) => Math.round(members.reduce((s, m) => s + memberLevel(m), 0) / members.length);
 // The house teams that are empty in your world (everyone in them is with you, or their leader is): the ladder leaves
 // them out of your matches.
 export const emptyFor = (S) => CURATED.filter((T) => disbanded(S, T)).map((T) => T.id);
-// The ids of the story's people in your service who are in a house team: your defence carries them up to the ladder
-// (game/pground.js enter), so a house team that challenges it comes as your world has it.
-export const withIds = (S) => [...new Set(CURATED.flatMap((T) => T.members).filter((m) => withYou(S, m)).map((m) => m.recruit || m.guest))];
+// The ids of the story's people in a house team who are not in it in your world (in your service, or dead): your
+// defence carries them up to the ladder (game/pground.js enter), so a house team that challenges it comes as your world
+// has it.
+export const withIds = (S) => [...new Set(CURATED.flatMap((T) => T.members).filter((m) => away(S, m)).map(memberKey))];
 
 // ------------------------------------------------------------------------------------------------ growth
 // (this game's own; owner's rule) Like the arenas' champions (rpg/arena.js champKit), a house team comes back stronger

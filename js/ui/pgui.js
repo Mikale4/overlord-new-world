@@ -34,6 +34,16 @@ function picker(ui, kind, keys, roster) {
 }
 const four = (chars, big = false) => `<div class="pg-four">${chars.map((c) => `<div class="pg-card">${face(c, big)}<b>${esc(c.name)}</b><small>lv ${c.lvl ?? totalLevel(c)}${c.classes ? ` · ${esc(what(c))}` : ''}</small></div>`).join('')}</div>`;
 
+// Who of a house team's people is not in it in your world (pghouse.js curatedTeam: left with you, fell dead), and who
+// takes their places.
+function awayText(H) {
+  const who = (xs, what) => `without ${xs.join(' and ')}, who ${xs.length > 1 ? 'are' : 'is'} ${what} in your world`;
+  const bits = [];
+  if (H?.left?.length) bits.push(who(H.left, 'with you'));
+  if (H?.fell?.length) bits.push(who(H.fell, 'dead'));
+  if (bits.length && H.stood?.length) bits.push(`${H.stood.join(' and ')} ${H.stood.length > 1 ? 'take their places' : 'takes the place'}`);
+  return bits.length ? ` · ${esc(bits.join('; '))}` : '';
+}
 // The tab. id: the arena whose screen it is on (a win there earns that arena's fame and marks).
 export function rankedHTML(ui, id) {
   const g = ui.g, S = g.S, P = g.pg, why = P.why();
@@ -65,7 +75,7 @@ export function rankedHTML(ui, id) {
     const T = B.theirs, H = T.house ? houseTeam(T.house, S, T.g || 0) : null, grew = T.house ? growText(T.g) : '';
     const theirs = H ? houseFaces(H) : fourOf(T.kit?.chars);
     const r = st.top.find((x) => x.key === B.bout.opp)?.r;
-    out += `<div class="qcard pg-opp"><b>${esc(T.house ? T.name : `${T.name}'s defence`)}</b><small>${r != null ? `rated ${r} · ` : ''}${T.house ? `one of the house's teams${H?.about ? `: ${esc(H.about)}` : ''}` : 'another player of this world'}${H?.left?.length ? ` · without ${esc(H.left.join(' and '))}, who ${H.left.length > 1 ? 'are' : 'is'} with you in your world${H.stood?.length ? `; ${esc(H.stood.join(' and '))} ${H.stood.length > 1 ? 'take' : 'takes'} the place` : ''}` : ''}</small>${grew ? `<small>${esc(grew)}</small>` : ''}
+    out += `<div class="qcard pg-opp"><b>${esc(T.house ? T.name : `${T.name}'s defence`)}</b><small>${r != null ? `rated ${r} · ` : ''}${T.house ? `one of the house's teams${H?.about ? `: ${esc(H.about)}` : ''}` : 'another player of this world'}${awayText(H)}</small>${grew ? `<small>${esc(grew)}</small>` : ''}
       ${four(theirs, true)}</div>`;
     const last = S.pgAtk?.length ? pickChars(g, S.pgAtk).map((c) => keyOf(g, c)) : null;
     const atk = ui.pgAtk || last || def.slice();

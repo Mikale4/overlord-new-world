@@ -683,9 +683,13 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
   family, reaches the advanced classes, spends attribute points as they go and wears gear for their level.
 - **Curated teams** (chosen by the player who asked for them), people from the story:
   - **Darkness:** Momon, Nabe and Hamsuke.
-  - **Sebas Tian's company:** Sebas, Solution, Brain and Climb. Brain is the one member with a stand-in (`stand` in
-    the member's record): when he is with you, a battle maid fights in his place, one of the Pleiades not in this
-    team, picked from `pgstand:<id>:<g>` so every game picks the same one, and again each time the team is beaten.
+  - **Sebas Tian's company:** Sebas, Solution, Brain and Climb. Brain and Climb have stand-ins (`stand` in the
+    member's record): a battle maid fights in the place of each who is gone, one of the Pleiades not in this team and
+    not already standing in, picked in order from `pgstand:<id>:<g>` so every game picks the same, and again each
+    time the team is beaten. Gone: with you, or dead in your world (`fate`, `FATES` in `pghouse.js`): Brain once the
+    Kingdom has fallen (`kingdom.fallen`, sim/director.js `kingdom_falls`) unless `brain.joined` (ever recruited),
+    or on `brain.dead`; Climb once it has fallen, or if he died. A defence carries both kinds in `with`
+    (`withIds`), and a challenge to it is built with them as `houseGone` (game/pground.js `houseOf`).
   - **The King's blades:** Gazef with three knights of the Kingdom (`{gen, kind: 'kingdom_knight'}`: human men,
     built and named by `genFighter` with the kind's names and kit, heavy plate so they take the Knight class).
   - **Fluder Paradyne:** Fluder (`{own: 'fluder'}`, built in `OWN`), a Fog Knight (from 74, rising as the team

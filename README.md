@@ -2557,7 +2557,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Sebas Tian's company**: Sebas, Solution, Brain and Climb, who worked together in the capital (Sebas 100,
       Solution 57, Brain 30, Climb 14). If Brain is with you in your world, a battle maid takes his place: one of the
       five Pleiades not already in this team, picked again each time the team is beaten (every Pleiad is in some
-      team, so the pick is among those not in this one).
+      team, so the pick is among those not in this one). Once the royal capital has fallen in your world (day 252),
+      Brain is gone unless you ever recruited him (in the story Shalltear kills him there), and so is Climb (killed
+      by Ainz): two different maids take their places, neither of them Solution. Either one is gone sooner if he died
+      in your world. The team's card says who is with you and who is dead.
     - **The King's blades**: Gazef (32) and three knights of the Re-Estize Kingdom, men of the Kingdom with names of
       this game's own, at Gazef's level give or take two, in heavy plate, with the Knight class.
     - **Fluder Paradyne** (45), with a Fog Knight and two soldiers of the Baharuth Empire (43 to 47, in heavy plate).

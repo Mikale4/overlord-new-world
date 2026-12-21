@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Sebas's company after the fall of the royal capital (owner's rule).** pghouse.js `FATES`: once `kingdom.fallen`
+  (director.js `kingdom_falls`, day 252), Brain is gone unless `brain.joined` (ever recruited; Shalltear kills him
+  there in the story) and Climb is gone (Ainz kills him); either is gone on his own death too (`brain.dead`,
+  `npcs.<id>.alive === false`, `climb.dead`). `away` = with you, fallen, or in `S.houseGone` (a challenge built from a
+  defence's `with` list: pground.js `houseOf` now sets `houseGone`, not `gone`, which is a checkpoint key).
+  `standIns` picks in order, no two the same, none in the team (Brain and Climb gone: two different maids, never
+  Solution). `curatedTeam` returns `left` (with you) and `fell` (dead); pgui.js `awayText` says which. `withIds`
+  now sends the fallen too (`brain`, `climb`), so the server needs no change. pghouse 5/5, pground 10/10.
 - **A guest's party is disbanded when the guest is with you (owner's rule: "the whole team is disbanded", not three
   adventurers without them).** pghouse.js: the guest member has `lead: true`; `disbanded(S, T)` (a leader with you,
   or everyone) makes `curatedTeam` empty and puts the team in `emptyFor` (so `skip`, and a challenge from it is void).

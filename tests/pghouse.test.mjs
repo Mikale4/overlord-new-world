@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { houseRows, houseTeam, genTeam, genLevel, GEN_COUNT, CURATED, HOUSE_VER, houseFaces, houseMonUnits, emptyFor, withIds, growLevels, growCount, growText } from '../js/game/pghouse.js';
 import { houseLvl } from '../server/worker.js';
+import { houseOf } from '../js/game/pground.js';
 import { CLASSES } from '../js/data/classes.js';
 import { RACES } from '../js/data/races.js';
 import { ITEMS } from '../js/data/items.js';
@@ -87,6 +88,34 @@ test('the story\'s teams: who is in them, and those in your service left out', (
   }
   assert.ok(seen.size >= 3, 'and not always the same maid');
   assert.ok(!houseTeam('capital_raid', S).empty && !emptyFor(S).includes('capital_raid'));
+  // (owner's rule) when the royal capital has fallen in your world, Brain (unless you ever recruited him: Shalltear kills
+  // him there in the story) and Climb (killed by Ainz) are gone: two different maids, neither of them Solution
+  const late = (flags, comp = {}) => ({ flags: { 'kingdom.fallen': 1, ...flags }, companions: comp, npcs: {} });
+  const two = new Set();
+  for (let g = 0; g < 16; g++) {
+    const T = houseTeam('capital_raid', late({}), g), sub = T.mons.filter((m) => !['sebas', 'solution'].includes(m.mid));
+    assert.equal(T.mons.length + T.chars.length, 4);
+    assert.ok(!names(T).some((n) => /Brain|Climb/.test(n)));
+    assert.deepEqual(T.fell, ['Brain Unglaus', MONSTERS.climb.name]);
+    assert.deepEqual(T.left, []);
+    assert.equal(sub.length, 2);
+    assert.ok(sub.every((m) => maids.includes(m.mid)) && sub[0].mid !== sub[1].mid, sub.map((m) => m.mid).join());
+    two.add(sub.map((m) => m.mid).sort().join());
+  }
+  assert.ok(two.size >= 3, 'not always the same two');
+  // ever recruited (released since): Brain lived, only Climb is gone; in your service: with you, and Climb dead
+  const rel = houseTeam('capital_raid', late({ 'brain.joined': 1 }));
+  assert.ok(names(rel).includes('Brain Unglaus') && !names(rel).includes(MONSTERS.climb.name));
+  assert.deepEqual([rel.left, rel.fell, rel.stood.length], [[], [MONSTERS.climb.name], 1]);
+  const kept = houseTeam('capital_raid', late({ 'brain.joined': 1 }, { brain: {} }));
+  assert.deepEqual([kept.left, kept.fell, kept.stood.length, kept.mons.length + kept.chars.length], [['Brain Unglaus'], [MONSTERS.climb.name], 2, 4]);
+  // before the fall nobody is gone; killed in your world, Brain is gone then too
+  assert.deepEqual(names(houseTeam('capital_raid', { flags: {}, companions: {}, npcs: {} })), names(houseTeam('capital_raid')));
+  assert.deepEqual(houseTeam('capital_raid', { flags: { 'brain.dead': 1 }, companions: {}, npcs: {} }).fell, ['Brain Unglaus']);
+  // a defence put up from a world past the fall carries both, so a challenge from this team comes as that world has it
+  assert.deepEqual(withIds(late({})).sort(), ['brain', 'climb']);
+  const far = houseOf({ S: null }, { house: 'capital_raid', with: withIds(late({})), g: 3 });
+  assert.deepEqual(far.mons.map((m) => m.mid).sort(), houseTeam('capital_raid', late({}), 3).mons.map((m) => m.mid).sort());
   // (owner's choice) Gazef and three knights of the Kingdom: human men in heavy plate, with the Knight class
   const kb = houseTeam('kings_blades');
   assert.deepEqual(kb.mons.map((m) => m.mid), ['gazef']);

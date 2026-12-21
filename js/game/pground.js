@@ -106,10 +106,11 @@ export const attackKeys = (g) => pickChars(g, g.S.pgAtk).map((c) => keyOf(g, c))
 // A side of a bout as battle units. A party a player entered: as entered. A house team (game/pghouse.js): built from
 // its id, as you face it in your world. Throws if a party holds something this version of the game doesn't know.
 // A house team as a bout's side faces it: in the world of side.with (the story's people in the service of the player
-// whose defence it challenges: a house team's challenge, chore) or else in yours, after side.g defeats (pghouse.js
-// growth).
+// whose defence it challenges, and those dead in that world: a house team's challenge, chore) or else in yours, after
+// side.g defeats (pghouse.js growth).
 export function houseOf(g, side) {
-  const you = Array.isArray(side.with) ? { companions: Object.fromEntries(side.with.map((k) => [k, true])) } : g.S;
+  const ids = Array.isArray(side.with) ? Object.fromEntries(side.with.map((k) => [k, true])) : null;
+  const you = ids ? { companions: ids, houseGone: ids } : g.S;
   return houseTeam(side.house, you, side.g || 0);
 }
 export function sideUnits(g, side, key, as) {

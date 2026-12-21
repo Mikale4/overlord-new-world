@@ -157,8 +157,12 @@ details.bsec[open], .invlist details.packsec[open] { border-color: rgba(226,191,
 .modal.dlg .who small { display: inline; color: var(--violet2); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
 .modal.dlg .say { color: #f4ecdd; }
 .opt { position: relative; background: linear-gradient(90deg, rgba(60,42,96,0.5), rgba(14,10,22,0.6) 70%); border: 1px solid rgba(155,114,255,0.2); border-left: 2px solid rgba(226,191,110,0.45); border-radius: 2px; padding: 9px 12px; font-family: var(--font); font-size: 15px; transition: background .15s, border-color .15s, transform .12s, padding .12s; }
-.opt span { display: inline-grid; place-items: center; min-width: 20px; height: 20px; font-size: 11px; color: #1c1206; background: linear-gradient(180deg, #ffe7a8, #c99a46); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); font-family: var(--ui); font-weight: 700; flex: none; }
+.opt > span:first-child { display: inline-grid; place-items: center; min-width: 20px; height: 20px; font-size: 11px; color: #1c1206; background: linear-gradient(180deg, #ffe7a8, #c99a46); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); font-family: var(--ui); font-weight: 700; flex: none; }
 .opt:hover:not(:disabled) { background: linear-gradient(90deg, rgba(110,76,180,0.62), rgba(30,20,48,0.6) 75%); border-color: rgba(226,191,110,0.55); border-left-color: var(--gold2); transform: translateX(3px); box-shadow: -6px 0 16px -8px rgba(255,210,120,0.6); }
+/* level and danger chips (on choices to fight, prompts and buttons): solid and high in contrast, so they read at a glance */
+.threat span, .opt .threat span { font-size: 12px; padding: 4px 8px; border-radius: 2px; font-weight: 700; letter-spacing: .03em; }
+.threat .tlv, .opt .threat .tlv { background: linear-gradient(180deg, #2c2140, #120c1c); color: #ffe7b0; border: 1px solid rgba(226,191,110,0.7); box-shadow: inset 0 1px 0 rgba(255,231,168,0.18); }
+.threat .tdg, .opt .threat .tdg { box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 1px 3px rgba(0,0,0,0.5); }
 
 /* ---------------------------------------------------------------- title screen: a turning magic circle */
 .screen.title, .screen.death { background: radial-gradient(ellipse at 50% 45%, rgba(60,30,110,0.18), rgba(0,0,0,0.78) 75%); }

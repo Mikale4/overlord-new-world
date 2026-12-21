@@ -162,7 +162,9 @@ Done, and deployed:
     (`--gold`, `--violet`, `--corners` bracket layers, `--gilt`, `--obsidian`). Buttons are clip-path chamfers:
     the gold edge is the background, `::before` is the inset fill, `::after` the sweep; glows must be box-shadow,
     since clip-path cuts filter shadows. Animations use the `scale`/`translate` properties, not `transform`.
-    `body.lowfx` and prefers-reduced-motion stop them. Magic circles: `assets/ui/circle-outer.svg` and
+    `body.lowfx` and prefers-reduced-motion stop them. Dialogue numbers are `.opt > span:first-child` only: the
+    level and danger chips (`.threat`, ui.threatChip) are spans in the same button, and a wider `.opt span` cut
+    them into the gold diamond, unreadable (the owner caught it). Magic circles: `assets/ui/circle-outer.svg` and
     `circle-inner.svg` (runes made up), behind `.screen.title`, `.screen.death` and `.bt-banner`.
   - Checked in the browser at 1100x700, 390x844 and 844x390 touch, Classic too: no page errors.
 - **Teleports are seen everywhere (#313).** The owner: "teleporting should have proper animation and effects. It

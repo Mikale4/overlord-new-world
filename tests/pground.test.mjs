@@ -253,7 +253,12 @@ test('the ladder hears who of the story is in your service: the house teams of t
   assert.deepEqual([...enter.body.with].sort(), ['arche', 'hekkeran', 'imina', 'roberdyck']);
   await A.pg.find();
   const bout = sent.find((x) => x.path.endsWith('/pg/bout'));
-  assert.deepEqual(bout.body.skip, ['foresight'], 'Foresight, all four of them yours');
+  // and Enri's goblin troop, which a new world does not have until she blows the horn (day 8)
+  assert.deepEqual(bout.body.skip, ['foresight', 'goblin_troop'], 'Foresight, all four of them yours');
+  A.S.flags = { ...(A.S.flags || {}), 'carne.goblins': 1 };
+  sent.length = 0;
+  await A.pg.find();
+  assert.deepEqual(sent.find((x) => x.path.endsWith('/pg/bout')).body.skip, ['foresight'], 'the troop once it is summoned');
 });
 
 test('the trading post between worlds is closed: a save caught mid-sale or mid-purchase is put right', async () => {

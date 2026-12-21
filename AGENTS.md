@@ -126,6 +126,28 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The Kingdom's war as events, the Sorcerer King's protection, story deaths on the ladder, Enri's goblin troop
+  (owner's rules), `HOUSE_VER` 10.**
+  - sim/director.js: new `palace_visit` (day 103: `nazami.dead`), `caravan_attacked` (day 234), `royal_army` (day 250:
+    `zanac.dead`); `kingdom_falls` now kills Brain (unless `brain.joined` or `S.npcs.brain`) and Climb (unless in
+    your party), sets `ramposa.dead`, `renner.taken`, sends the Blue Rose away (`bluerose.fled`); `katze` sets
+    `gazef.dead`. Chronicle text in each; journal lines for Brain/Climb if you knew them.
+  - rpg/wards.js (new): `loyal(S, id)` (Enri, Nemu, Lizzie always; Renner after `capital_riot`; goblins after
+    `goblins`; Nfirea after `herb_trip`; Hamsuke tamed; lake lizardmen after `lizard_second`; Gondo `gondo.sorcerer`;
+    `dk_patrol_*`) and `raising(S, id)`. game.js `wardKilled(id)` (called by dialogue.js NPC/road fights, raid.js
+    Tenmu, `uniqueKilled` for Hamsuke): Tomb folk → `nazarickFallen`; loyal → stance enemy, heat 100, huntDue,
+    faction ≤ -60, `naz.wards[id] = {t, back}`; `nazarickPeriodic` raises them 24-48 h later. tests/wards.test.mjs 3/3.
+  - pghouse.js: member `ward` (WARDS) and `first` (GOT_FIRST), `deadHere` for any member, `lent` (Lupusregina on
+    Darkness is on no other team), team `since` (SINCE/notYet). Darkness: Nfirea `standFirst: [ENRI]`, Hamsuke
+    `standFirst: [LUPUS]`. Gazef, Fluder, Sebas, Shalltear, Jaldabaoth `lead`. Six Arms and Zero `fate: 'sixarms'`.
+    Four Knights: Nazami Enec (`OWN.nazami`, two tower shields, preset `nazami` in models.js/folk.js; not yet looked
+    at in a browser) in place of Natel, who was wrongly there (a general, not one of the Four). New `goblin_troop`
+    (carne_goblin_0..3, `since: 'goblins'`). pgui.js away text "not theirs" / "on another team".
+  - Tests: pghouse 6/6, wards 3/3, kingdom_fall 10/10, events 23, war 13, clock 4, pground, pgworker, wteams,
+    coopguild 9, milestones 6, nazarick_folk 6.
+  - Open: the owner said an armour should work like Rudeus's Magic Armor, but not which (not the goblins'); ask.
+    Offered: Pleiades as three while Lupusregina is on Darkness; the lead rule for Fluder/Sebas/Shalltear/Jaldabaoth;
+    the books' Carne battles (vol 8, vol 9) as events.
 - **Darkness and the Eight Fingers' leaders filled to four (owner's choice), `HOUSE_VER` 9.** pghouse.js: Darkness gets
   Nfirea Bareare (`{npc: 'nfirea', fate: 'nfirea', build: alchemist}`, level 6 from his sim/npcs.js record; `FATES.nfirea`
   = `nfirea.dead` or his record not alive; no stand-in, so a world where he died meets Darkness as three).

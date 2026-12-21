@@ -1643,6 +1643,7 @@ export function startNPCFight(g, targets, place, verb, o = {}) {
         if (!n) continue;
         if (!u.alive) {
           g.npcDie(n.id, `Killed by ${S.player.name}`);
+          g.wardKilled?.(n.id); // (Enri: the Tomb comes after you, and she is raised)
           if (n.race === 'lizardman' && ['greenclaw', 'smallfang', 'razortail', 'redeye', 'dragontusk'].includes(n.place)) g.setFlag('lake.killer', 1); // (sim/director.js lakeEmpty: who got there first)
           S.coin += Math.floor((n.gold || 0) * 0.6);
           if (!['guard', 'captain', 'undead_guard'].includes(n.role) || verb) g.crime('murder', n.place, null, `killed ${n.name}`, ['guard', 'captain'].includes(n.role) ? 400 : 250);
@@ -2300,7 +2301,7 @@ function rivalSpare(g, id, down) {
       { label: 'Finish them', fn: () => ({
         who: tm.name, sub, text: `Kill ${listNames(down)} where they lie? They are helpless. Nobody would ever know, except you.`,
         opts: [{ label: 'Do it', fn: () => {
-          for (const n of down) { g.npcDie(n.id, `Killed on the road by ${S.player.name}`); }
+          for (const n of down) { g.npcDie(n.id, `Killed on the road by ${S.player.name}`); g.wardKilled?.(n.id); }
           S.coin += purse; CH.addKarma(pc(g), -40 * down.length);
           RV.note(S, id, 'Murdered our friends on the road', [100, 0, 40]);
           g.journal(`You killed ${listNames(down)} on the road, and took ${fmtCoins(purse)} from their bodies.`, true);

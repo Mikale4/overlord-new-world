@@ -70,10 +70,47 @@ test('the story\'s teams: who is in them, and those in your service left out', (
   // (owner's choice) Nfirea Bareare, the apothecary they guarded: an alchemist at his level in the world
   const nf = D.chars.find((c) => c.name === 'Nfirea Bareare');
   assert.ok(nf.classes.alchemist && CH.totalLevel(nf) === 6 && nf.sex === 'm', JSON.stringify(nf.classes));
-  // dead in your world: Darkness without him, nobody in his place
+  // (owner's rule) dead in your world: Enri Emmot, the girl he loves, takes his place, always: she is under the Sorcerer
+  // King's protection, and if a player kills her he raises her again, so her own death does not keep her out
   const noNf = houseTeam('darkness', { flags: {}, companions: {}, npcs: { nfirea: { alive: false } } });
-  assert.deepEqual([noNf.mons.length + noNf.chars.length, noNf.fell, noNf.stood], [3, ['Nfirea Bareare'], []]);
+  assert.deepEqual([noNf.mons.length + noNf.chars.length, noNf.fell, noNf.stood], [4, ['Nfirea Bareare'], ['Enri Emmot']]);
+  const enri = noNf.chars.find((c) => c.name === 'Enri Emmot');
+  assert.ok(enri && enri.sex === 'f' && enri.classes.fighter > 0 && enri.equip.main === 'spear_iron', JSON.stringify(enri?.classes));
   assert.ok(!noNf.empty && withIds({ flags: {}, companions: {}, npcs: { nfirea: { alive: false } } }).includes('nfirea'));
+  for (const S of [{ flags: { 'enri.dead': 1 }, companions: {}, npcs: { nfirea: { alive: false }, enri: { alive: false } } }, { flags: {}, companions: { nfirea: {} }, npcs: {} }]) {
+    const D2 = houseTeam('darkness', S);
+    assert.deepEqual([D2.mons.length + D2.chars.length, D2.stood], [4, ['Enri Emmot']], JSON.stringify(S));
+    assert.ok(!withIds(S).includes('enri'), 'Enri is never counted gone');
+  }
+  assert.deepEqual(houseTeam('darkness', { flags: {}, companions: { nfirea: {} }, npcs: {} }).left, ['Nfirea Bareare']);
+  // (owner's rule) once Momon has taken his job he is the Sorcerer King's: killed by a player, he is raised, and stays
+  const after = { flags: {}, companions: {}, npcs: { nfirea: { alive: false } }, arcsDone: { herb_trip: 1 } };
+  assert.deepEqual([houseTeam('darkness', after).fell, houseTeam('darkness', after).stood, withIds(after).includes('nfirea')], [[], [], false]);
+  // and anyone the Tomb is about to raise (rpg/wards.js raising) is not counted dead either
+  const raisingL = { flags: { 'hamsuke.dead': 1 }, companions: {}, npcs: {}, t: 10, naz: { wards: { hamsuke: { t: 0, back: 99 } } } };
+  assert.ok(houseTeam('darkness', raisingL).mons.length + houseTeam('darkness', raisingL).chars.length === 4);
+  // (owner's rule) Hamsuke: Momon tamed her, so she is the Sorcerer King's, and killed by a player she is raised again:
+  // still on Darkness. Got to first by you (killed, fled, or taken into your guild): Lupusregina Beta in her place, and
+  // then on no other team in your world (not the Pleiades', not a stand-in on Sebas's); dead herself, still there.
+  const mem = (T) => [...T.mons.map((m) => m.mid), ...T.chars.map((c) => c.monster || c.name)];
+  const W = (flags, comp = {}, npcs = {}) => ({ flags, companions: comp, npcs });
+  for (const S of [W({}), W({ 'hamsuke.gone': 1 }), W({ 'hamsuke.gone': 1, 'hamsuke.dead': 1 })]) {
+    assert.ok(mem(houseTeam('darkness', S)).includes('hamsuke') && !mem(houseTeam('darkness', S)).includes('lupusregina'), JSON.stringify(S.flags));
+    assert.ok(mem(houseTeam('pleiades', S)).includes('lupusregina'));
+  }
+  const lup = MONSTERS.lupusregina.name;
+  const firsts = [[W({ 'hamsuke.dead': 1 }), 'fell'], [W({ 'hamsuke.fled': 1 }), 'never'], [W({ 'hamsuke.player': 1 }), 'never'], [W({ 'hamsuke.player': 1 }, { hamsuke: {} }), 'left'],
+    [W({ 'hamsuke.dead': 1 }, {}, { lupusregina: { alive: false } }), 'fell']];
+  for (const [S, why] of firsts) {
+    const D3 = houseTeam('darkness', S), P = houseTeam('pleiades', S);
+    assert.deepEqual([mem(D3).length, mem(D3).includes('lupusregina'), mem(D3).includes('hamsuke'), D3.stood, D3[why]], [4, true, false, [lup], ['Hamsuke']], JSON.stringify(S));
+    assert.deepEqual([mem(P).length, mem(P).includes('lupusregina'), P.lent, P.empty], [3, false, [lup], false]);
+    for (let g = 0; g < 16; g++) assert.ok(!mem(houseTeam('capital_raid', { ...S, companions: { ...S.companions, brain: {} } }, g)).includes('lupusregina'), 'never a stand-in on Sebas\'s too');
+    assert.ok(withIds(S).includes('hamsuke') && !withIds(S).includes('lupusregina'));
+  }
+  // a defence from such a world: the challenge comes as that world has it
+  const farD = houseOf({ S: null }, { house: 'darkness', with: ['hamsuke'], g: 0 }), farP = houseOf({ S: null }, { house: 'pleiades', with: ['hamsuke'], g: 0 });
+  assert.ok(farD.mons.some((m) => m.mid === 'lupusregina') && !farP.mons.some((m) => m.mid === 'lupusregina') && farP.mons.length === 3);
   assert.equal(houseTeam('darkness', { flags: {}, companions: {}, npcs: { nfirea: { alive: true } } }).chars.length, 2);
   const names = (T) => [...T.mons.map((m) => m.name), ...T.chars.map((c) => c.name)].sort();
   // (owner's choice) Sebas's team: Sebas and Solution, with Brain and Climb, who fought beside him in the capital
@@ -134,6 +171,12 @@ test('the story\'s teams: who is in them, and those in your service left out', (
     assert.ok(Math.abs(CH.totalLevel(c) - 32) <= 2);
   }
   assert.ok(houseRows().find((r) => r.id === 'kings_blades').sum.slice(1).every((x) => x.c === 'Knight of the Kingdom'));
+  // (owner's rule) Gazef dead in your world (the duel at the Katze Plains: sim/director.js katze): "there is no real
+  // leadership" without him, and the team is disbanded
+  for (const S of [{ flags: {}, companions: {}, npcs: { gazef: { alive: false } } }, { flags: { 'gazef.dead': 1 }, companions: {}, npcs: {} }]) {
+    assert.ok(houseTeam('kings_blades', S).empty && emptyFor(S).includes('kings_blades'), JSON.stringify(S));
+  }
+  assert.ok(!houseTeam('kings_blades', { flags: {}, companions: {}, npcs: { gazef: { alive: true } } }).empty);
   // (owner's choice) Fluder with a Fog Knight and two soldiers of the Empire; the Four Imperial Knights
   const Fl = houseTeam('fluder');
   assert.deepEqual(Fl.mons.map((m) => m.mid), ['fog_knight']);
@@ -143,16 +186,22 @@ test('the story\'s teams: who is in them, and those in your service left out', (
   assert.equal(Fl.chars.filter((c) => c !== fl && c.race === 'human' && ITEMS[c.equip.body].wc === 'heavy').length, 2);
   assert.ok(houseTeam('fluder', null, 40).mons[0].lvl > 74, 'the Fog Knight only gets higher');
   assert.ok(!Object.keys(houseTeam('fluder', null, 30).chars.find((c) => c.name === 'Fluder Paradyne').classes).some((k) => FAMILY[k] === 'martial'), 'Fluder grows as a caster (while a caster\'s class is left to him)');
-  assert.deepEqual(names(houseTeam('four_knights')), ['Baziwood Peshmel', 'Leinas Rockbruise', 'Natel Inyem Dale Gradantes', 'Nimble Arc Dale Anoch']);
+  assert.deepEqual(names(houseTeam('four_knights')), ['Baziwood Peshmel', 'Leinas Rockbruise', 'Nazami Enec', 'Nimble Arc Dale Anoch']);
   for (const c of houseTeam('four_knights').chars) assert.ok(c.preset && ITEMS[c.equip.body].wc === 'heavy' && CH.totalLevel(c) >= 27 && c.attrPoints === 0, c.name);
   assert.equal(houseTeam('four_knights').chars.find((c) => c.name === 'Leinas Rockbruise').sex, 'f');
+  // Nazami Enec, "the Unassailable": a great shield in each hand and no blade (he strikes with them: Shield Bash, a
+  // Fighter's skill); killed by Mare at the Imperial Palace (sim/director.js palace_visit), and the Four are three
+  const nz = houseTeam('four_knights').chars.find((c) => c.name === 'Nazami Enec');
+  assert.ok(!nz.equip.main && nz.equip.off.startsWith('tower_shield') && nz.preset === 'nazami' && nz.classes.fighter >= 4, JSON.stringify(nz.equip));
+  const FK = houseTeam('four_knights', { flags: { 'nazami.dead': 1 }, companions: {}, npcs: {} });
+  assert.deepEqual([FK.chars.length, FK.fell, FK.stood, FK.empty], [3, ['Nazami Enec'], [], false]);
   // the Swords of Darkness, as they fight beside you; Foresight, as they join you
   assert.deepEqual(houseTeam('swords_of_darkness').chars.map((c) => c.name.split(' ')[0]).sort(), ['Dyne', 'Lukrut', 'Ninya', 'Peter']);
   const F = houseTeam('foresight');
   assert.equal(F.chars.length, 4);
   assert.ok(F.chars.every((c) => CH.totalLevel(c) > 1 && Object.keys(c.classes).length));
   // all four of Foresight with you: there is no one left in it to face, and the ladder doesn't match you with it
-  const all = { companions: { hekkeran: {}, imina: {}, roberdyck: {}, arche: {} } };
+  const all = { flags: { 'carne.goblins': 1 }, companions: { hekkeran: {}, imina: {}, roberdyck: {}, arche: {} } };
   assert.equal(houseTeam('foresight', all).chars.length, 0);
   assert.ok(houseTeam('foresight', all).empty);
   assert.deepEqual(emptyFor(all), ['foresight']);
@@ -195,10 +244,10 @@ test('the teams added later: the lizardmen, the Pleiades, the guests\' parties, 
     for (const c of P.chars.filter((x) => x !== g)) assert.ok(Math.abs(CH.totalLevel(c) - L) <= 2 && c.id.startsWith('hg_'), `${gid}: ${c.name}`);
     const away = houseTeam(`${gid}_party`, { companions: { [gid]: {} } });
     assert.ok(away.empty && !away.chars.length && !away.mons.length, `${gid}: disbanded`);
-    assert.deepEqual(emptyFor({ companions: { [gid]: {} } }), [`${gid}_party`], `${gid}: skipped, and only that party`);
+    assert.deepEqual(emptyFor({ flags: { 'carne.goblins': 1 }, companions: { [gid]: {} } }), [`${gid}_party`], `${gid}: skipped, and only that party`);
   }
   // a stand-in or a plain member with you never disbands a team: only a leader does
-  assert.ok(!emptyFor({ companions: { brain: {}, arche: {} } }).length);
+  assert.ok(!emptyFor({ flags: { 'carne.goblins': 1 }, companions: { brain: {}, arche: {} } }).length);
   assert.ok(!CURATED.some((T) => T.id === 'wanderers'), 'Frieren and Rimuru no longer a duo');
   const R = houseTeam('rimuru_party').chars.find((c) => c.name === 'Rimuru Tempest');
   assert.ok(Object.keys(R.classes).every((k) => k.startsWith('tempest_')) && R.preset === 'rimuru_human');
@@ -235,6 +284,12 @@ test('the teams added later: the lizardmen, the Pleiades, the guests\' parties, 
   const au = houseMonUnits(SA, 'pgb', 'enemy');
   assert.equal(new Set(au.map((u) => u.uid)).size, 4);
   assert.equal(au.find((u) => u.mid === 'succulent').model, 'succulent_own');
+  // after the Six Arms night (sim/director.js six_arms: Sebas kills four of them and Zero, Succulent is taken) there
+  // are no Six Arms left to face, and the Eight Fingers fight on without Zero
+  const broken = { flags: { 'sixarms.broken': 1 }, companions: {}, npcs: {} };
+  assert.ok(houseTeam('six_arms', broken).empty && emptyFor(broken).includes('six_arms'));
+  const EF3 = houseTeam('eight_fingers', broken);
+  assert.deepEqual([EF3.mons.length, EF3.chars.length, EF3.fell, EF3.empty], [0, 3, [MONSTERS.zero.name], false]);
   // the Eight Fingers' leaders: Zero, and the two division heads the story names, built here (this game's own)
   const EF = houseTeam('eight_fingers');
   const hilma = EF.chars.find((c) => c.name === 'Hilma Cygnaeus'), cocco = EF.chars.find((c) => c.name === 'Cocco Doll');
@@ -279,4 +334,30 @@ test('a house team comes back stronger every time it is beaten: levels, gear, dr
   // the story's own pieces stay as they are
   const L9 = houseTeam('lizardmen', null, 9);
   assert.equal(houseMonUnits(L9, 'pgb', 'enemy')[0].s.extra[0], 'cold');
+});
+
+// (owner's choice) Enri's goblin troop: there from the day Enri blows the horn, and Enri's (so the Sorcerer King's):
+// killed by a player, a goblin is raised again and stays on the team.
+test('Enri\'s goblin troop: only once the horn is blown, four goblins, and a goblin you kill stays on', () => {
+  const T = CURATED.find((x) => x.id === 'goblin_troop');
+  assert.ok(T && T.members.length === 4);
+  const G = houseTeam('goblin_troop');
+  assert.deepEqual(G.chars.map((c) => c.name), ['Jugem', 'Kaijali', 'Goblin Archer', 'Goblin Warrior']);
+  for (const c of G.chars) { assert.equal(c.race, 'goblin', c.name); assert.ok(CH.totalLevel(c) >= 8 && c.equip.main && c.equip.body, c.name); }
+  assert.ok(G.chars[1].classes.cleric && G.chars[2].classes.ranger, 'Kaijali the cleric, an archer');
+  // before the horn (or in a world where it is never blown): no troop
+  const before = { flags: {}, companions: {}, npcs: {}, arcsDone: {} };
+  assert.ok(houseTeam('goblin_troop', before).empty);
+  assert.ok(emptyFor(before).includes('goblin_troop'));
+  const after = { flags: { 'carne.goblins': 1 }, companions: {}, npcs: {}, arcsDone: { goblins: 200 }, t: 300 };
+  assert.equal(houseTeam('goblin_troop', after).chars.length, 4);
+  assert.ok(!emptyFor(after).includes('goblin_troop'));
+  // Jugem killed by you: the Tomb will raise him (rpg/wards.js), so he is still the troop's
+  const raised = { ...after, npcs: { carne_goblin_0: { alive: false } }, naz: { wards: { carne_goblin_0: { t: 300, back: 330 } } } };
+  assert.equal(houseTeam('goblin_troop', raised).chars.length, 4);
+  // dead some other way, and not to be raised: he fell
+  const dead = { ...after, npcs: { carne_goblin_0: { alive: false } } };
+  const D = houseTeam('goblin_troop', dead);
+  assert.equal(D.chars.length, 3);
+  assert.deepEqual(D.fell, ['Jugem']);
 });

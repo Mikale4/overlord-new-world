@@ -403,7 +403,10 @@ export class WorkersRaid {
     g.ui.closeScene(); g.mode = 'explore';
     g.startBattle({ enemies: standing(this.v, [beastUnit(S)], ['raid_beast']), allies, center: SAND, title: hamsukeIn(S) ? 'Hamsuke, on the sand of the Amphitheatre' : 'Aura\'s wolf, on the sand of the Amphitheatre', canFlee: false, from: TSPOT.beast, meta: { workers: true, nazarick: true, lethal: false }, onEnd: (res) => {
       g.mode = 'scene';
-      if (res.state === 'victory') return this.tenmuWon('fought');
+      if (res.state === 'victory') {
+        if (hamsukeIn(S)) { g.setFlag('hamsuke.dead', 1); g.wardKilled?.('hamsuke'); } // Momon's beast, killed: raised again (game.js wardKilled)
+        return this.tenmuWon('fought');
+      }
       this.out.beaten = true;
       this.out.tenmu = 'lost';
       this.down('raid_erya');

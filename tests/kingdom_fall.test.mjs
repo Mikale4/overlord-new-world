@@ -179,3 +179,42 @@ test('what people say while the war lasts, and once word of the fall has come', 
   // and abroad: every land the story reaches hears of it, by day
   for (const city of ['arwintar', 'theocracy', 'argland', 'dwarves', 'holy']) assert.ok(TR.CITIES[city].rumours.some(([d, t]) => d >= 252 && /Re-Estize/.test(t)), city);
 });
+
+// (owner's rule: build the story up to the fall) Why the war comes, the Royal Army's end, and what the fall does to
+// the people of the story: Brain (unless ever yours), Climb, King Ramposa III, Renner, Blue Rose; and before it, the
+// Imperial Palace's day (Nazami Enec) and Gazef at Katze. The ladder's house teams follow them (game/pghouse.js).
+test('the war\'s story: the caravan, the plains, the fall; and the house teams as the world has them after', async () => {
+  const S = base.S, { houseTeam } = await import('../js/game/pghouse.js');
+  let last = 0;
+  for (const id of ['palace_visit', 'caravan_attacked', 'kingdom_war', 'royal_army', 'kingdom_falls']) {
+    assert.ok(outcome(S, id) != null, id);
+    const c = S.chronicle.find((x) => x.id === id);
+    assert.ok(c && c.t >= last, `${id} in order`); last = c.t;
+  }
+  assert.match(S.chronicle.find((x) => x.id === 'palace_visit').text, /Aura and Mare.*Nazami Enec/);
+  assert.match(S.chronicle.find((x) => x.id === 'royal_army').text, /400,000.*King Regent Zanac.*under an hour/);
+  const fall = S.chronicle.find((x) => x.id === 'kingdom_falls').text;
+  assert.match(fall, /Brain Unglaus makes a last stand against the Floor Guardian Cocytus/);
+  assert.match(fall, /Renner kills her father, King Ramposa III/);
+  assert.match(fall, /only Ro-Lente Castle is left standing/);
+  for (const f of ['nazami.dead', 'zanac.dead', 'ramposa.dead', 'renner.taken', 'brain.dead', 'climb.dead', 'gazef.dead', 'kingdom.fallen']) assert.ok(S.flags[f], f);
+  assert.equal(S.npcs.gazef.alive, false);
+  // the teams: Gazef's knights disbanded with him; the Four Imperial Knights three; the Six Arms gone; Sebas with two
+  // maids in Brain's and Climb's places; Darkness as it was
+  assert.ok(houseTeam('kings_blades', S).empty);
+  assert.equal(houseTeam('four_knights', S).chars.length, 3);
+  assert.ok(houseTeam('six_arms', S).empty);
+  const sb = houseTeam('capital_raid', S);
+  assert.deepEqual([sb.mons.length + sb.chars.length, sb.fell.length, sb.stood.length], [4, 2, 2]);
+  const D = houseTeam('darkness', S);
+  assert.equal(D.mons.length + D.chars.length, 4);
+});
+
+test('Brain lives through the fall if he was ever in your guild: he was not there', () => {
+  const g = makeGame();
+  until(g, at(251));
+  g.setFlag('brain.joined', 1);
+  until(g, at(253));
+  assert.ok(!g.S.flags['brain.dead']);
+  assert.doesNotMatch(g.S.chronicle.find((x) => x.id === 'kingdom_falls').text, /Brain/);
+});

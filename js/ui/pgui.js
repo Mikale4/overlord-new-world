@@ -34,13 +34,16 @@ function picker(ui, kind, keys, roster) {
 }
 const four = (chars, big = false) => `<div class="pg-four">${chars.map((c) => `<div class="pg-card">${face(c, big)}<b>${esc(c.name)}</b><small>lv ${c.lvl ?? totalLevel(c)}${c.classes ? ` · ${esc(what(c))}` : ''}</small></div>`).join('')}</div>`;
 
-// Who of a house team's people is not in it in your world (pghouse.js curatedTeam: left with you, fell dead), and who
+// Who of a house team's people is not in it in your world (pghouse.js curatedTeam: left with you, fell dead, never
+// theirs, lent to another team), and who
 // takes their places.
 function awayText(H) {
   const who = (xs, what) => `without ${xs.join(' and ')}, who ${xs.length > 1 ? 'are' : 'is'} ${what} in your world`;
   const bits = [];
   if (H?.left?.length) bits.push(who(H.left, 'with you'));
   if (H?.fell?.length) bits.push(who(H.fell, 'dead'));
+  if (H?.never?.length) bits.push(who(H.never, 'not theirs'));
+  if (H?.lent?.length) bits.push(who(H.lent, 'on another team'));
   if (bits.length && H.stood?.length) bits.push(`${H.stood.join(' and ')} ${H.stood.length > 1 ? 'take their places' : 'takes the place'}`);
   return bits.length ? ` · ${esc(bits.join('; '))}` : '';
 }

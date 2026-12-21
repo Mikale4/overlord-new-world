@@ -149,6 +149,8 @@ export function randomLook(seed, race = 'human', o = {}) {
     hairStyle: o.hairStyle ?? (race === 'human' ? pick : pool[Math.min(pick, pool.length - 1)] ?? pick), shirt: o.shirt ?? r.pick([0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a]),
     pants: o.pants ?? r.pick([0x4a3a2a, 0x3a3a4a, 0x5a4a3a, 0x2a2a2a]), armor: o.armor || 'cloth', armorCol: o.armorCol, helm: o.helm || 'none',
     weapon: o.weapon || 'none', metal: o.metal || 'iron', shield: !!o.shield, cape: o.cape ?? null, beard: o.beard,
+    // a shield on each arm (Nazami Enec): the right one of this kind, and the left one too
+    ...(o.shieldR ? { shieldR: o.shieldR, shield: o.shieldR } : {}),
     scale: o.scale, apron: o.apron,
     // a few canon characters carry gear of their own
     ...(o.regalia ? { regalia: o.regalia } : {}), ...(o.trim != null ? { trim: o.trim } : {}), ...(o.gloves != null ? { gloves: o.gloves } : {}),
@@ -558,6 +560,7 @@ export function classicHumanoid(sp) {
   } else if (sp.shield) {
     const big = sp.shield === 'tower';
     lHand.add(new THREE.Mesh(cached('shield' + sp.shield + sp.metal, () => { const g = new Grid(); const c = big ? 0x2a2630 : 0x6a4a2a; g.box(-2, big ? -10 : -4, -4, -2, big ? 12 : 4, big ? 5 : 3, c).box(-2, big ? -10 : -4, -4, -2, big ? -10 : -4, big ? 5 : 3, 0x8a8a8a); if (big) g.box(-3, 2, -1, -3, 6, 2, 0x8a1a1a); else g.box(-3, -1, -1, -3, 1, 1, 0xa0a0a0); return g.geometry(); }), mat));
+    if (sp.shieldR) { const r = new THREE.Mesh(lHand.children[lHand.children.length - 1].geometry, mat); r.rotation.y = Math.PI; rHand.add(r); } // the same shield on the right arm, facing out
   }
   root.userData.rig = { body, hips, torso, head, armL, armR, legL, legR, lHand, rHand, legLen, scale, kind: 'humanoid' };
   if (sp.bigArm) armR.scale.setScalar(sp.bigArm);
@@ -1331,9 +1334,10 @@ export const PRESETS = {
   baziwood: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0xd4b050, trim: 0x26306e, weapon: 'sword', metal: 'steel', cape: 0x26306e, hair: 0x2a2018, hairStyle: 1, beard: 'stubble', build: 'stocky' },
   nimble: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0xd4b050, trim: 0x26306e, weapon: 'sword', metal: 'steel', shield: true, cape: 0x26306e, hair: 0x8a6a3a, hairStyle: 0, build: 'slim' },
   // the other two of the Four, on the Ranked Ladder only (game/pghouse.js four_knights): Leinas Rockbruise, the one
-  // woman among them, and Natel Inyem Dale Gradantes (the books); how they look, and what they carry, is this game's
+  // woman among them, and Nazami Enec "the Unassailable", with a great shield on each arm (the books); how they look
+  // otherwise, and what Leinas carries, is this game's
   leinas: { race: 'human', sex: 'f', armor: 'plate', armorCol: 0xd4b050, trim: 0x26306e, weapon: 'spear', metal: 'steel', cape: 0x26306e, hair: 0x3a2418, hairStyle: 3, build: 'slim' },
-  natel: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0xd4b050, trim: 0x26306e, weapon: 'sword', metal: 'steel', shield: true, cape: 0x26306e, hair: 0x1a1a1a, hairStyle: 1, build: 'stocky' },
+  nazami: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0xd4b050, trim: 0x26306e, weapon: 'none', metal: 'steel', shieldR: 'tower', cape: 0x26306e, hair: 0x1a1a1a, hairStyle: 1, build: 'stocky' },
   // the Royal Guard in the throne room, and the nobles who stand about at court
   royal_guard: { race: 'human', armor: 'plate', armorCol: 0xd0d0d8, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0xa32b2b },
   courtier: { race: 'human', armor: 'fine', weapon: 'none' },

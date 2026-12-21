@@ -14,6 +14,7 @@
 //
 // Every game builds a house team the same way from its id, so the save program keeps only its name, level and
 // rating. HOUSE_VER goes up whenever the list changes; a game that knows a newer list than the ladder has sends it.
+import { raising, loyal } from '../rpg/wards.js';
 import { RACES, RACE_ORDER } from '../data/races.js';
 import { CLASSES, BASE_CLASSES, TEMPEST } from '../data/classes.js';
 import { FAMILY } from '../data/raceclass.js';
@@ -32,7 +33,7 @@ import { spawnRimuru, synthesize } from '../sim/rimuru.js';
 import { buildGreyrat, studyNext } from '../sim/greyrat.js';
 import { buildTrapTrick, trickNext, spendTrick } from '../sim/traptrick.js';
 
-export const HOUSE_VER = 9;
+export const HOUSE_VER = 10;
 export const GEN_COUNT = 40;
 export const TEAM_SIZE = 4;
 
@@ -213,22 +214,36 @@ const fill = (id, lvl, roles, kind = null) => {
 // (owner's rule) stand: who takes a member's place when that member is with you (Brain in your service is not on Sebas's
 // team): one of these picked at random, none already in that team. The pick is made again each time the team is beaten
 // (the same for everyone, from its count of defeats). The battle maids of the Pleiades:
-const MAIDS = [{ mon: 'yuri' }, { mon: 'lupusregina' }, { mon: 'narberal' }, { mon: 'solution' }, { mon: 'cz', name: 'Shizu' }, { mon: 'entoma' }];
+// (owner's rule) Lupusregina is of the Tomb: killed by a player, she is raised again, and the Tomb comes after them
+// (game.js nazarickFallen), so her death does not keep her out of a team (ward).
+const LUPUS = { mon: 'lupusregina', ward: 'tomb' };
+const MAIDS = [{ mon: 'yuri' }, LUPUS, { mon: 'narberal' }, { mon: 'solution' }, { mon: 'cz', name: 'Shizu' }, { mon: 'entoma' }];
+// (owner's rule) Nfirea gone from Darkness: Enri Emmot, the girl he loves, takes his place, always. She is under the
+// Sorcerer King's protection, so only a player can kill her, and he raises her again (game/game.js wardKilled):
+// ward, her death in your world does not keep her out of the team. How Enri fights (a fighter with a spear, in
+// leather) is this game's own; her level is her record's in the world (sim/npcs.js).
+const ENRI = { npc: 'enri', ward: 'enri', build: { cls: 'fighter', equip: { main: 'spear_iron', body: 'leather_armor' } } };
+// (owner's rule) Hamsuke is the Sorcerer King's too once Momon has tamed her (ward: killed by a player, she is raised
+// again). If you got to the Wise King of the Forest first (killed it, beat it and it fled, or took it into your
+// guild: first), Momon never tamed her, and Lupusregina Beta has her place on Darkness, and is then on no other team
+// in your world (lent: not with the Pleiades, and not one of the maids who stand in on Sebas's).
 // (owner's rule) The guest leads (lead): with the guest in your service, the whole party is disbanded in your world.
 const guestTeam = (guest, lvl, name, about) => ({ id: `${guest}_party`, name, about, members: [{ guest, lvl, lead: true }, ...fill(`${guest}_party`, lvl, ['front', 'heal', 'any'])] });
 export const CURATED = [
   // (owner's choice) with Nfirea Bareare, the apothecary's grandson Momon was hired to guard: here an alchemist (this
-  // game's build), at his level in the world (sim/npcs.js); dead in your world, he is not in it (fate, no stand-in)
+  // game's build), at his level in the world (sim/npcs.js); with you (or killed before Momon took his job, when the
+  // Sorcerer King did not yet know of him), Enri stands in for him. (owner's rule) All of Darkness are the Sorcerer
+  // King's: any of them killed by a player is raised again (rpg/wards.js), and stays on the team.
   { id: 'darkness', name: 'Darkness', about: 'Momon, Nabe and Hamsuke, the adamantite team of E-Rantel, with Nfirea Bareare, the apothecary they once guarded.',
-    members: [{ mon: 'momon' }, { mon: 'narberal', name: 'Nabe', preset: 'nabe' }, { recruit: 'hamsuke' },
-      { npc: 'nfirea', fate: 'nfirea', build: { cls: 'alchemist', equip: { main: 'dagger_iron', body: 'robe', hands: 'leather_gloves' } } }] },
+    members: [{ mon: 'momon' }, { mon: 'narberal', name: 'Nabe', preset: 'nabe' }, { recruit: 'hamsuke', ward: 'hamsuke', first: 'hamsuke', standFirst: [LUPUS] },
+      { npc: 'nfirea', ward: 'nfirea', standFirst: [ENRI], build: { cls: 'alchemist', equip: { main: 'dagger_iron', body: 'robe', hands: 'leather_gloves' } } }] },
   // (owner's choice) the four who worked together in the royal capital: Sebas and Solution, and Brain and Climb, who went
   // with Sebas into the Eight Fingers' house
   { id: 'capital_raid', name: 'Sebas Tian\'s company', about: 'Sebas Tian and Solution Epsilon, with Brain Unglaus and Climb, who fought beside Sebas in the royal capital.',
-    members: [{ mon: 'sebas' }, { mon: 'solution' }, { recruit: 'brain', stand: MAIDS, fate: 'brain' }, { mon: 'climb', stand: MAIDS, fate: 'climb' }] },
+    members: [{ mon: 'sebas', lead: true }, { mon: 'solution' }, { recruit: 'brain', stand: MAIDS, fate: 'brain' }, { mon: 'climb', stand: MAIDS, fate: 'climb' }] },
   // (owner's choice) Gazef and three of the Kingdom's knights (KINDS.kingdom_knight: made up, this game's own)
   { id: 'kings_blades', name: 'The King\'s blades', about: 'Gazef Stronoff, the Kingdom\'s Warrior-Captain, with three knights of the Re-Estize Kingdom.',
-    members: [{ mon: 'gazef' }, ...fill('kings_blades', 32, ['front', 'front', 'front'], 'kingdom_knight')] },
+    members: [{ mon: 'gazef', lead: true }, ...fill('kings_blades', 32, ['front', 'front', 'front'], 'kingdom_knight')] },
   { id: 'swords_of_darkness', name: 'The Swords of Darkness', about: 'Peter Mork, Lukrut Volve, Ninya and Dyne Woodwonder: silver-plate adventurers of E-Rantel.',
     members: [{ npc: 'peter' }, { npc: 'lukrut' }, { npc: 'ninya' }, { npc: 'dyne' }] },
   { id: 'foresight', name: 'Foresight', about: 'Hekkeran Termite, Imina, Roberdyck Goltron and Arche Eeb Rile Furt: workers of the Empire.',
@@ -236,17 +251,27 @@ export const CURATED = [
   { id: 'lizardmen', name: 'The lizardmen of the lake', about: 'Zaryusu Shasha with Frost Pain, Crusch Lulu of the Red Eye, Zenberu Gugu of the Dragon Tusk and Shasryu Shasha of the Green Claw.',
     members: [{ mon: 'zaryusu' }, { npc: 'crusch', preset: 'crusch', build: { cls: 'druid', equip: { main: 'staff_oak', body: 'robe' } } }, { recruit: 'zenberu' },
       { npc: 'shasryu', preset: 'shasryu', build: { cls: 'warrior', equip: { main: 'greatsword_iron', body: 'hide_armor' } } }] },
+  // (owner's choice) four of the nineteen goblins Enri Emmot summoned with the Horn of the Goblin General, as the world has
+  // them (sim/npcs.js carne_goblin_0..3: Jugem, who leads the troop, Kaijali, its cleric, an archer and a warrior). The
+  // troop exists from the day Enri blows the horn (sim/director.js goblins; since: before that, and in a world where she
+  // never did, there is no team). How they fight here is this game's own. Enri's, and so the Sorcerer King's: killed by
+  // a player, they are raised again (rpg/wards.js) and stay on the team.
+  { id: 'goblin_troop', name: 'Enri\'s goblin troop', since: 'goblins', about: 'Jugem, Kaijali and two more of the goblins Enri Emmot summoned with the Horn of the Goblin General, who call her General.',
+    members: [{ npc: 'carne_goblin_0', build: { cls: 'fighter', equip: { main: 'handaxe_iron', off: 'wooden_shield', body: 'hide_armor' } } },
+      { npc: 'carne_goblin_1', build: { cls: 'cleric', equip: { main: 'mace_iron', body: 'leather_armor' } } },
+      { npc: 'carne_goblin_2', build: { cls: 'ranger', equip: { main: 'shortbow', body: 'leather_armor' } } },
+      { npc: 'carne_goblin_3', build: { cls: 'fighter', equip: { main: 'club', off: 'wooden_shield', body: 'leather_armor' } } }] },
   { id: 'pleiades', name: 'The Pleiades', about: 'Yuri Alpha, Lupusregina Beta, CZ2128 Delta (Shizu) and Entoma Vasilissa Zeta: battle maids of the Great Tomb of Nazarick.',
-    members: [{ mon: 'yuri' }, { mon: 'lupusregina' }, { mon: 'cz', name: 'Shizu' }, { mon: 'entoma' }] },
+    members: [{ mon: 'yuri' }, LUPUS, { mon: 'cz', name: 'Shizu' }, { mon: 'entoma' }] },
   // (owner's choice) Fluder Paradyne, the Empire's court wizard, with a Fog Knight (in the story he kept a captured Death
   // Knight under the Imperial Magic Academy to study; here it is one of the Katze fog's knights, as high as they come,
   // data/monsters.js fog_knight) and two of the Empire's soldiers (KINDS.empire_soldier). Fluder is fought nowhere
   // else in the game: how he fights here and his level are this game's own (FLUDER below)
   { id: 'fluder', name: 'Fluder Paradyne', about: 'Fluder Paradyne, the Empire\'s Triple Caster, with the Fog Knight he keeps to study and two soldiers of the Baharuth Empire.',
-    members: [{ own: 'fluder', lvl: 45 }, { mon: 'fog_knight' }, ...fill('fluder', 45, ['front', 'front'], 'empire_soldier')] },
+    members: [{ own: 'fluder', lvl: 45, lead: true }, { mon: 'fog_knight' }, ...fill('fluder', 45, ['front', 'front'], 'empire_soldier')] },
   // (owner's choice) the Emperor's Four Imperial Knights (OWN above: their levels and builds are this game's own)
-  { id: 'four_knights', name: 'The Four Imperial Knights', about: 'Baziwood Peshmel, Nimble Arc Dale Anoch, Leinas Rockbruise and Natel Inyem Dale Gradantes: the Four Knights of the Baharuth Empire.',
-    members: [{ own: 'baziwood', lvl: 28 }, { own: 'nimble', lvl: 27 }, { own: 'leinas', lvl: 27 }, { own: 'natel', lvl: 27 }] },
+  { id: 'four_knights', name: 'The Four Imperial Knights', about: 'Baziwood Peshmel, Nimble Arc Dale Anoch, Leinas Rockbruise and Nazami Enec: the Four Knights of the Baharuth Empire.',
+    members: [{ own: 'baziwood', lvl: 28 }, { own: 'nimble', lvl: 27 }, { own: 'leinas', lvl: 27 }, { own: 'nazami', lvl: 27, fate: 'nazami' }] },
   // (owner's rule) each guest with three adventurers of the house's own. Frieren as she starts (sim/frieren.js
   // FRIEREN_BUILD), Rudeus as he starts (sim/greyrat.js); Rimuru's and Trap Trick's levels are this game's own (in the
   // world Trap Trick starts at 18 to 23, by the world)
@@ -257,20 +282,20 @@ export const CURATED = [
   { id: 'nazarick', name: 'Ainz Ooal Gown', about: 'Ainz Ooal Gown with Albedo, and the twin Guardians of the Sixth Floor, Aura and Mare.',
     members: [{ mon: 'ainz' }, { mon: 'albedo' }, { mon: 'aura' }, { mon: 'mare' }] },
   { id: 'jaldabaoth', name: 'Jaldabaoth', about: 'Demiurge as Jaldabaoth, with his three Evil Lords: Wrath, Envy and Greed.',
-    members: [{ mon: 'jaldabaoth' }, { mon: 'evil_lord_wrath' }, { mon: 'evil_lord_envy' }, { mon: 'evil_lord_greed' }] },
+    members: [{ mon: 'jaldabaoth', lead: true }, { mon: 'evil_lord_wrath' }, { mon: 'evil_lord_envy' }, { mon: 'evil_lord_greed' }] },
   { id: 'shalltear', name: 'Shalltear Bloodfallen', about: 'Shalltear Bloodfallen, Guardian of the First, Second and Third Floors, with three of her Vampire Brides.',
-    members: [{ mon: 'shalltear' }, { mon: 'vampire_bride', key: 'bride_1' }, { mon: 'vampire_bride', key: 'bride_2' }, { mon: 'vampire_bride', key: 'bride_3' }] },
+    members: [{ mon: 'shalltear', lead: true }, { mon: 'vampire_bride', key: 'bride_1' }, { mon: 'vampire_bride', key: 'bride_2' }, { mon: 'vampire_bride', key: 'bride_3' }] },
   // four of the six, as every house team is at most four (the game's own choice: their leader, their armoured front
   // line, their illusionist and their caster; Malmvist and Edström, fencers like Succulent, sit it out). Succulent as
   // himself, not in the maid's dress of the night of the raid (render/models.js succulent_own)
   { id: 'six_arms', name: 'Six Arms', about: 'Four of the Eight Fingers\' Six Arms: Zero, Peshurian, Succulent and Davernoch.',
-    members: [{ mon: 'zero' }, { mon: 'peshurian' }, { mon: 'succulent', preset: 'succulent_own' }, { mon: 'davernoch' }] },
+    members: [{ mon: 'zero', fate: 'sixarms' }, { mon: 'peshurian', fate: 'sixarms' }, { mon: 'succulent', preset: 'succulent_own', fate: 'sixarms' }, { mon: 'davernoch', fate: 'sixarms' }] },
   // the heads of the Eight Fingers' divisions the story names: Zero of the security division (Six Arms' leader), Hilma
   // Cygnaeus of narcotics and Cocco Doll of the slave trade (the others are not named). Hilma and Cocco Doll are not
   // fighters in the story and are nowhere else in the game: how they fight here, their levels and their looks are this
   // game's own (Hilma an alchemist, for the drug trade; Cocco Doll a thief)
   { id: 'eight_fingers', name: 'The Eight Fingers\' leaders', about: 'Three heads of the Eight Fingers\' divisions, Zero of security, Hilma Cygnaeus of narcotics and Cocco Doll of the slave trade, with one of their underlings.',
-    members: [{ mon: 'zero' }, { npc: 'hilma', preset: 'hilma', rec: { name: 'Hilma Cygnaeus', sex: 'f', lvl: 22 }, build: { cls: 'alchemist', equip: { main: 'dagger_steel', body: 'silk_finery', hands: 'leather_gloves' } } },
+    members: [{ mon: 'zero', fate: 'sixarms' }, { npc: 'hilma', preset: 'hilma', rec: { name: 'Hilma Cygnaeus', sex: 'f', lvl: 22 }, build: { cls: 'alchemist', equip: { main: 'dagger_steel', body: 'silk_finery', hands: 'leather_gloves' } } },
       { npc: 'cocco_doll', preset: 'cocco_doll', rec: { name: 'Cocco Doll', sex: 'm', lvl: 20 }, build: { cls: 'thief', equip: { main: 'dagger_steel', body: 'silk_finery' } } },
       ...fill('eight_fingers', 20, ['skirm'], 'ef_underling')] },
   // the Blue Rose live at the capital's inn (sim/cityfolk.js), not among the records of sim/npcs.js: rec is theirs as
@@ -283,8 +308,9 @@ export const CURATED = [
 // (classes, attributes, gear) and their levels this game's own. Fluder Paradyne, a human mage who has studied the undead
 // (Necromancer) and summoning, an Archmage (data/classes.js archmage names him). The Four Imperial Knights, the
 // Emperor's guard, fighters all, each of them some way short of Gazef Stronoff: Baziwood Peshmel "Thunderbolt", Nimble
-// Arc Dale Anoch "Fierce Wind", Leinas Rockbruise "Heavy Blast" and Natel Inyem Dale Gradantes "the Immovable" (their
-// titles are the story's; what each fights with is this game's, after them).
+// Arc Dale Anoch "Fierce Wind", Leinas Rockbruise "Heavy Blast" and Nazami Enec "the Unassailable", who fights behind two
+// great shields (their titles, and Nazami's shields, are the story's; the rest of what each fights with is this game's:
+// Nazami, with no weapon in his hand, strikes with his shields, Shield Bash, data/abilities.js).
 const KNIGHT = { race: 'human', karma: 20, attrs: { str: 16, con: 14, dex: 13 }, spend: ['str', 'con', 'dex'] };
 const OWN = {
   fluder: { name: 'Fluder Paradyne', sex: 'm', preset: 'fluder', race: 'human', karma: 0, attrs: { int: 18, wis: 14, con: 12, dex: 10 }, spend: ['int'],
@@ -295,8 +321,8 @@ const OWN = {
     classes: [['fighter', 12], ['swordmaster', 10], ['knight', 5]], equip: { main: 'longsword_iron', off: 'kite_shield', body: HEAVY, head: 'greathelm' } },
   leinas: { ...KNIGHT, name: 'Leinas Rockbruise', sex: 'f', preset: 'leinas', spend: ['str', 'str', 'con'],
     classes: [['fighter', 12], ['berserker', 10], ['warrior', 5]], equip: { main: 'spear_iron', body: HEAVY, head: 'greathelm' } },
-  natel: { ...KNIGHT, name: 'Natel Inyem Dale Gradantes', sex: 'm', preset: 'natel', attrs: { con: 16, str: 15, dex: 12 }, spend: ['con', 'str'],
-    classes: [['fighter', 12], ['knight', 10], ['warrior', 5]], equip: { main: 'longsword_iron', off: 'tower_shield', body: HEAVY, head: 'greathelm' } },
+  nazami: { ...KNIGHT, name: 'Nazami Enec', sex: 'm', preset: 'nazami', attrs: { con: 16, str: 15, dex: 12 }, spend: ['con', 'str'],
+    classes: [['fighter', 12], ['knight', 10], ['warrior', 5]], equip: { off: 'tower_shield', body: HEAVY, head: 'greathelm' } },
 };
 function ownChar(m) {
   const B = OWN[m.own], c = CH.newCharacter({ id: 'hc_' + m.own, name: B.name, race: B.race, sex: B.sex, look: { seed: 'hc_' + m.own, sex: B.sex }, karma: B.karma, attrs: B.attrs, fixedKit: true, rollSeed: CH.seedOf(m.own) });
@@ -399,26 +425,59 @@ const genRole = (T, m) => genPlan(genSeed(T, m), m.gen, m.kind);
 const memberName = (m, T = null) => m.name || (m.own ? OWN[m.own].name : m.gen ? genRole(T, m).name : m.mon ? MONSTERS[m.mon].name : m.guest ? GUEST_NAME[m.guest] : m.recruit ? STORY_RECRUITS[m.recruit].name : npcRec(m)?.name || '?');
 // Is this member with you in your own world (recruited: one of the story's people, or one of the guests), and so not in
 // the house's team? (the house's own fighters never are)
-export const withYou = (S, m) => !!((m.recruit || m.guest) && S?.companions?.[m.recruit || m.guest]);
-// (owner's rule) fate: a member who is dead in your world is not in the team either, and a stand-in takes the place.
-// In the story Brain is killed by Cocytus and Climb by Ainz when the royal capital falls (sim/director.js
-// kingdom_falls): so once it has fallen in your world, Brain is gone unless you ever recruited him (recruited, he was
-// not there to die), and Climb is gone. Either is gone, too, if he died in your world before that.
+export const withYou = (S, m) => !!((m.recruit || m.guest || m.npc) && S?.companions?.[m.recruit || m.guest || m.npc]);
+// (owner's rule) A member who is dead in your world is not in the team either, and a stand-in takes the place if the
+// member has one. Dead: their record in your world (S.npcs) is dead, or the flag the game sets when one of the story's
+// people dies (brain.dead, hamsuke.dead...). fate: what the story does to them that the record may not show
+// (sim/director.js): Brain is killed by Cocytus and Climb by Ainz when the royal capital falls (kingdom_falls; Brain
+// lives if you ever recruited him: he was not there to die); Sebas kills Zero, Peshurian and Davernoch on the Six Arms
+// night, and Succulent is taken (six_arms); Mare kills Nazami Enec at the Imperial Palace (palace_visit).
 const FATES = {
-  brain: (S) => !!S.flags?.['brain.dead'] || S.npcs?.brain?.alive === false || (!!S.flags?.['kingdom.fallen'] && !S.flags?.['brain.joined']),
-  climb: (S) => !!S.flags?.['climb.dead'] || S.npcs?.climb?.alive === false || !!S.flags?.['kingdom.fallen'],
-  nfirea: (S) => !!S.flags?.['nfirea.dead'] || S.npcs?.nfirea?.alive === false,
+  brain: (S) => !!S.flags?.['kingdom.fallen'] && !S.flags?.['brain.joined'],
+  climb: (S) => !!S.flags?.['kingdom.fallen'],
+  sixarms: (S) => !!S.flags?.['sixarms.broken'],
+  nazami: (S) => !!S.flags?.['nazami.dead'],
 };
-const fallen = (S, m) => !!(m.fate && S?.flags && FATES[m.fate](S)) && !withYou(S, m);
+// ward: under the Sorcerer King's protection in your world, so a death there does not count (he raises them again)
+const WARDS = {
+  enri: () => true,
+  tomb: () => true,
+  nfirea: (S) => !!S && loyal(S, 'nfirea'), // (owner's rule: all of Darkness are the Sorcerer King's)
+  hamsuke: (S) => !!S?.flags?.['hamsuke.gone'] && !S.flags['hamsuke.player'], // Momon tamed her (sim/director.js hamsuke)
+};
+// first: you got to them before the story did, so they were never the team's (alive and not with you: elsewhere)
+const GOT_FIRST = {
+  hamsuke: (S) => !!(S?.flags && (S.flags['hamsuke.player'] || S.flags['hamsuke.fled'] || (S.flags['hamsuke.dead'] && !S.flags['hamsuke.gone']))),
+};
 const memberKey = (m) => m.recruit || m.guest || m.mon || m.npc;
-// Not in the team in your world: with you, dead, or (a team built for a defence from another world's game,
-// game/pground.js houseOf) named in that defence's list of those gone from its world.
-const away = (S, m) => withYou(S, m) || fallen(S, m) || !!(memberKey(m) && S?.houseGone?.[memberKey(m)]);
+const deadHere = (S, m) => { const k = memberKey(m); return !!k && (!!S.flags?.[k + '.dead'] || S.npcs?.[k]?.alive === false); };
+// (owner's rule) and anyone the Tomb will raise again (rpg/wards.js raising: killed by a player, not yet raised)
+const warded = (S, m) => !!(m.ward && WARDS[m.ward](S)) || raising(S, memberKey(m));
+const fallen = (S, m) => !warded(S, m) && !!(S?.flags && (deadHere(S, m) || (m.fate && FATES[m.fate](S)))) && !withYou(S, m);
+const never = (S, m) => !!(m.first && GOT_FIRST[m.first](S)) && !withYou(S, m) && !fallen(S, m);
+// Lupusregina standing in for Hamsuke on Darkness is on no other team (lent)
+const lent = (S, m, T) => m.mon === 'lupusregina' && !!T && T.id !== 'darkness' && lupusOnDarkness(S);
+const gone = (S, m) => !!(memberKey(m) && S?.houseGone?.[memberKey(m)]);
+// Not in the team in your world: with you, dead, never the team's, lent to another, or (a team built for a defence
+// from another world's game, game/pground.js houseOf) named in that defence's list of those gone from its world.
+const away = (S, m, T = null) => withYou(S, m) || fallen(S, m) || never(S, m) || lent(S, m, T) || gone(S, m);
+let DARK = null;
+function lupusOnDarkness(S) {
+  if (!S) return false;
+  DARK ||= CURATED.find((T) => T.id === 'darkness');
+  return DARK.members.some((m) => m.standFirst?.includes(LUPUS) && away(S, m, DARK)) && !disbanded(S, DARK);
+}
 
 // A curated team as you face it: its people, less any of them who are in your service in your world. If every one of
 // them is (all of Foresight recruited), there is no team: empty, and the ladder doesn't match you with it
-// (game/pground.js find). A team whose leader (lead: a guest's party) is with you is disbanded: empty as well.
-const disbanded = (S, T) => T.members.some((m) => m.lead && away(S, m)) || T.members.every((m) => away(S, m));
+// (game/pground.js find). A team whose leader (lead: a guest's party, Gazef with his knights, Fluder with his soldiers,
+// Sebas, Shalltear with her Brides, Jaldabaoth with his Evil Lords) is with you or dead is disbanded (owner's rule, for
+// Gazef: "there is no real leadership" without him): empty as well. So is a team left with only its made-up fighters
+// (the Eight Fingers' underling).
+// since: a team the story has not made yet in your world is not there either (Enri's goblins before the horn)
+const SINCE = { goblins: (S) => !!S.flags?.['carne.goblins'] };
+const notYet = (S, T) => !!(S && T.since && !SINCE[T.since](S));
+const disbanded = (S, T) => notYet(S, T) || T.members.some((m) => m.lead && away(S, m, T)) || T.members.every((m) => m.gen || away(S, m, T));
 const genCache = new Map();
 function genChar(T, m) {
   const key = `${genSeed(T, m)}:${m.lvl}`;
@@ -427,28 +486,32 @@ function genChar(T, m) {
 }
 // Stand-ins for the gone members, in the team's order: each one picked from its pool, none already in the team and no
 // two the same (Brain and Climb both gone: two different maids, neither Solution).
-function standIns(T, gone, g) {
+function standIns(T, gone, g, S) {
   const rng = new RNG(hashStr(`pgstand:${T.id}:${g | 0}`)), used = new Set(T.members.map((y) => y.mon).filter(Boolean)), out = new Map();
   for (const m of gone) {
+    const first = (m.standFirst || []).find((x) => !away(S, x, T)); // (Enri for Nfirea, Lupusregina for Hamsuke)
+    if (first) { out.set(m, first); if (first.mon) used.add(first.mon); continue; }
     if (!m.stand) continue;
-    const ok = m.stand.filter((x) => !used.has(x.mon));
+    const ok = m.stand.filter((x) => !used.has(x.mon) && !lent(S, x, T));
     if (!ok.length) continue;
     const x = rng.pick(ok); used.add(x.mon); out.set(m, x);
   }
   return out;
 }
 export function curatedTeam(T, S = null, g = 0) {
-  const gone = T.members.filter((m) => away(S, m)), sub = standIns(T, gone, g);
-  const use = disbanded(S, T) ? [] : T.members.map((m) => (gone.includes(m) ? sub.get(m) || null : m)).filter(Boolean);
+  const out = T.members.filter((m) => away(S, m, T)), sub = standIns(T, out, g, S);
+  const use = disbanded(S, T) ? [] : T.members.map((m) => (out.includes(m) ? sub.get(m) || null : m)).filter(Boolean);
   const chars = [], mons = [];
   for (const m of use) {
     if (m.mon) mons.push({ id: 'hm_' + (m.key || m.mon), mid: m.mon, lvl: monLevel(m), name: memberName(m), preset: m.preset || null });
     else chars.push(m.own ? ownChar(m) : m.gen ? genChar(T, m) : m.guest ? guestChar(m.guest, m.lvl) : m.recruit ? recruitChar(m.recruit) : npcChar(m));
   }
   const stood = use.filter((m) => !T.members.includes(m)).map((m) => memberName(m));
-  // left: with you; fell: dead in your world (the card says which)
-  const left = gone.filter((m) => !fallen(S, m)).map((m) => memberName(m, T)), fell = gone.filter((m) => fallen(S, m)).map((m) => memberName(m, T));
-  return { id: T.id, name: T.name, about: T.about, lvl: teamLevel(T.members), chars, mons, left, fell, stood, empty: !use.length };
+  // left: with you; fell: dead in your world; never: never the team's in your world (Hamsuke, if you got to her
+  // first); lent: on another team in your world (Lupusregina, standing in on Darkness). The card says which.
+  const why = (m) => (fallen(S, m) ? 'fell' : never(S, m) ? 'never' : lent(S, m, T) ? 'lent' : 'left');
+  const of = (k) => out.filter((m) => why(m) === k).map((m) => memberName(m, T));
+  return { id: T.id, name: T.name, about: T.about, lvl: teamLevel(T.members), chars, mons, left: of('left'), fell: of('fell'), never: of('never'), lent: of('lent'), stood, empty: !use.length };
 }
 const teamLevel = (members) => Math.round(members.reduce((s, m) => s + memberLevel(m), 0) / members.length);
 // The house teams that are empty in your world (everyone in them is with you, or their leader is): the ladder leaves
@@ -457,7 +520,7 @@ export const emptyFor = (S) => CURATED.filter((T) => disbanded(S, T)).map((T) =>
 // The ids of the story's people in a house team who are not in it in your world (in your service, or dead): your
 // defence carries them up to the ladder (game/pground.js enter), so a house team that challenges it comes as your world
 // has it.
-export const withIds = (S) => [...new Set(CURATED.flatMap((T) => T.members).filter((m) => away(S, m)).map(memberKey))];
+export const withIds = (S) => [...new Set(CURATED.flatMap((T) => T.members.filter((m) => away(S, m, T) && !lent(S, m, T))).map(memberKey))];
 
 // ------------------------------------------------------------------------------------------------ growth
 // (this game's own; owner's rule) Like the arenas' champions (rpg/arena.js champKit), a house team comes back stronger

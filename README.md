@@ -2554,8 +2554,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     race and class but each with a front-liner and a healer, levels 5 to 100, built as a player's would be (advanced
     classes, attribute points, gear for their level). And teams of the story's people, chosen by this game's player:
     - **Darkness**: Momon, Nabe and Hamsuke, with Nfirea Bareare, the apothecary they once guarded. He fights as an
-      alchemist (this game's build) at his level in the world, 6, and grows from there as the team is beaten. If he
-      has died in your world, Darkness comes without him, three strong, with nobody in his place.
+      alchemist (this game's build) at his level in the world, 6, and grows from there as the team is beaten. All four
+      are the Sorcerer King's (see "The Sorcerer King's protection" below): killed by you outside the arena, they are
+      raised and stay on the team. If Nfirea is with you, or died before Momon took his job (when the Sorcerer King
+      did not yet know of him), Enri Emmot takes his place, always: she is under the same protection, so even dead she
+      stands in. If you got to Hamsuke before Momon did (killed her, beat her and let her flee, or took her into your
+      guild), Momon never tamed her, and Lupusregina Beta has her place. Lupusregina is then on no other team in your
+      world: the Pleiades come as three, and she is not one of the maids who stand in on Sebas's team.
     - **Sebas Tian's company**: Sebas, Solution, Brain and Climb, who worked together in the capital (Sebas 100,
       Solution 57, Brain 30, Climb 14). If Brain is with you in your world, a battle maid takes his place: one of the
       five Pleiades not already in this team, picked again each time the team is beaten (every Pleiad is in some
@@ -2564,19 +2569,26 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       by Ainz): two different maids take their places, neither of them Solution. Either one is gone sooner if he died
       in your world. The team's card says who is with you and who is dead.
     - **The King's blades**: Gazef (32) and three knights of the Re-Estize Kingdom, men of the Kingdom with names of
-      this game's own, at Gazef's level give or take two, in heavy plate, with the Knight class.
+      this game's own, at Gazef's level give or take two, in heavy plate, with the Knight class. Gazef leads them: once
+      he is dead in your world (in the story he dies at the Katze Plains, day 160), the team is disbanded.
     - **Fluder Paradyne** (45), with a Fog Knight and two soldiers of the Baharuth Empire (43 to 47, in heavy plate).
       In the story Fluder studied a Death Knight the Empire had captured; here a Fog Knight (drawn on the Death
       Knight's body) stands for it, this game's own choice. The Fog Knight starts at 74 and only rises, as the team is
       beaten. Fluder's build (Mage, Necromancer, Summoner and Archmage) and his level are this game's own; he grows
       as a caster.
-    - **The Four Imperial Knights**: Baziwood Peshmel (28), Nimble Arc Dale Anoch, Leinas Rockbruise and Natel Inyem
-      Dale Gradantes (27 each), the Emperor's four great knights. Their builds and levels are this game's own, and so
-      are the looks of Leinas and Natel.
+    - **The Four Imperial Knights**: Baziwood Peshmel (28), Nimble Arc Dale Anoch, Leinas Rockbruise and Nazami Enec
+      (27 each), the Emperor's four great knights. Nazami, "the Unassailable", fights with a great shield in each hand
+      and no weapon. Their builds and levels are this game's own, and so are the looks of Leinas and Nazami. After the
+      Imperial Palace's day (day 103), when Mare kills Nazami, the Four come as three.
     - **The Swords of Darkness** and **Foresight**.
     - **The lizardmen of the lake**: Zaryusu with Frost Pain (his blows carry its cold and its chance to slow, and he
       has its Icy Burst, as wherever he is fought), Crusch, Zenberu and Shasryu. Crusch fights as a druid
       and Shasryu as a warrior in this team only (this game's own builds); the people in the world are unchanged.
+    - **Enri's goblin troop**: Jugem, Kaijali and two more of the nineteen goblins Enri Emmot summoned with the Horn
+      of the Goblin General, at their levels in the world (8 to 10). Jugem fights as a fighter with a hand axe and
+      shield, Kaijali as a cleric, the archer as a ranger and the warrior as a fighter (this game's own builds). The
+      team is there from the day Enri blows the horn (day 8); before that, or in a world where she never does, there is
+      no troop. They are Enri's, and so the Sorcerer King's: one you kill is raised and stays on the team.
     - **The Pleiades**: Yuri Alpha, Lupusregina Beta, Shizu (CZ2128 Delta) and Entoma.
     - **The guests' parties**, on the ladder only: in the world every guest still travels alone, and the three are
       adventurers they hired just for the arena (this game's own). Each guest leads three (generated, a front-liner,
@@ -2592,17 +2604,21 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Six Arms**, four of them, as no house team is more than four: Zero, Peshurian, Succulent and Davernoch (levels
       26 to 32). Which four is this game's choice: their leader, their armoured front line, their illusionist and their
       caster (Malmvist and Edström sit it out). Succulent appears as himself, a fencer in dark clothes (this game's own
-      look), not in the maid's dress of the raid night.
+      look), not in the maid's dress of the raid night. After the Six Arms night (day 57), when Sebas kills Zero,
+      Peshurian and Davernoch and Succulent is taken, there is no team.
     - **The Eight Fingers' leaders**: Zero of the security division, Hilma Cygnaeus of narcotics and Cocco Doll of
       the slave trade, the three division heads the story names, with one of their underlings. Hilma and Cocco Doll
       don't fight in the story; here Hilma is a level 22 alchemist and Cocco Doll a level 20 thief, with looks of this
       game's own. The underling is made up (this game's own): a human thief of about 20 with a name of their own, on
       the ladder as "Of the Eight Fingers", who grows into the shadow classes (Assassin, Ninja) as the team is beaten.
+      After the Six Arms night Zero is dead, and the other three come without him.
     - **Blue Rose** without Evileye: Lakyus, Gagaran, Tia and Tina, as they fight beside you (levels 29 to 31), with
       Kilineiram, Fel Iron and Gaze Bane.
 
-    Anyone recruited into your own world is left out of their team when you meet it, and a team everyone in which is
-    with you is never matched with you. Which story people make up each team was the player's choice, and the teams'
+    Anyone recruited into your own world is left out of their team when you meet it, and so is anyone dead in your
+    world, unless the Sorcerer King will raise them; a team everyone in which is with you or dead is never matched
+    with you. A team whose leader is with you or dead (a guest, Gazef, Fluder, Sebas, Shalltear, Jaldabaoth) is
+    disbanded. The card says who is with you, who fell, and who was never the team's. Which story people make up each team was the player's choice, and the teams'
     own levels are this game's. **A house team beaten comes back stronger** (this game's own rule, like the arenas'
     champions): every defeat, by a player or by another house team, is a step, in turn a level, better gear (a round
     of the tempering and affixes a player's would get, for every slot), a level, and a week of drills (+2 to a main
@@ -4425,6 +4441,23 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Opposing:** Father Anselm in E-Rantel connects you with those who work against the Tomb (scouting it at night,
   carrying word abroad, breaking undead patrols). The Tomb's attention builds as "heat" and it sends shadow demons
   to hunt you; going abroad lets it cool.
+- **The Sorcerer King's protection** (this game's own rule, the player's; rpg/wards.js, game/game.js wardKilled;
+  tests/wards.test.mjs). Anyone of the Tomb, and any loyal subject of the Tomb, killed by you in a fight outside the
+  arena is raised by Ainz 24 to 48 hours later, and the Tomb comes after
+  you: its stance turns to enemy, its heat to the full, the shadow demons are sent at once, and your standing with it
+  drops to -60 or lower. If you were serving the Tomb, that is over. A bout on the Ranked Ladder or in an arena
+  never counts. Who is protected, and from when:
+  - Enri Emmot, Nemu Emmot and Lizzie Bareare, from the first day.
+  - Nfirea Bareare, from the day Momon takes the job of guarding him (day 4).
+  - Hamsuke, once Momon has tamed her. If you got to her first, she was never his.
+  - Enri's goblins, once she has blown the horn.
+  - Princess Renner, from the Night of the Demons (her deal with Demiurge). Nothing in the game lets you fight her yet,
+    so for now this only matters if a way is added.
+  - The lizardmen of the five tribes, once Cocytus has taken the lake.
+  - Gondo Firebeard, once he is the Sorcerer King's rune-smith.
+  - The Death Knights on patrol.
+  - Lupusregina and everyone else of the Tomb, always (as before, they count as the Tomb's fallen, with its revenge).
+  Raised, they are back where they were, and the chronicle, the rumours and your journal say so.
 
 **Beyond the map**
 - Walk to where a road leaves the map (west to the Royal Capital and on to the Holy Kingdom, east to Arwintar and
@@ -4479,9 +4512,26 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     kingdom that is no more.
   - Arwintar, the Holy City, the Council State, the dwarves and Elmsport hear of the war and the fall on their
     days, and E-Rantel, Carne and Hollin talk about both.
-  - **The story's** (the books, volume 14): the Sorcerer Kingdom's war on the Re-Estize Kingdom; its army taking
-    the royal capital and destroying it; the Kingdom's end. Why the war comes, how it is fought, and what becomes of
-    the people in the capital are left out. It is told, not played as a scene.
+  - **The road to it** (sim/director.js), told in the chronicle on its day:
+    - **Day 103, the Imperial Palace**: as Nazarick's answer to the workers' raid, Aura and Mare come to the palace
+      in Arwintar on a dragon. Mare kills many soldiers and Nazami Enec, one of the Four Imperial Knights. The
+      Empire's army and order fall a little.
+    - **Day 234, the caravan**: a noble house's men fall on a caravan flying the Sorcerer Kingdom's flag. The
+      Kingdom and the Sorcerer Kingdom fall out badly.
+    - **Day 238**: the Sorcerer Kingdom declares war (as before).
+    - **Day 250, the Royal Army's end**: four hundred thousand of the Kingdom march against him. The nobles murder
+      King Regent Zanac and offer his head; the Sorcerer King has them put to death and resolves to destroy every
+      land that has not surrendered. The Royal Army is wiped out in under an hour.
+    - **Day 252, the fall**: the gate is broken. Brain Unglaus dies fighting Cocytus, unless you ever had him in your
+      guild (he was not there). Renner kills King Ramposa III and is taken into Nazarick. Climb duels the Sorcerer
+      King and is killed, unless he is with you. The Blue Rose get out of the city, unless they are with you, and
+      leave the Kingdom. The city is razed; only Ro-Lente Castle is left standing. Your journal marks Brain's death
+      if you ever fought him or talked with him, and Climb's if you met him.
+  - Gazef dies at the Katze Plains (day 160), as before; the game now marks him dead, so his team is disbanded.
+  - **The story's** (the books, volume 14): the Sorcerer Kingdom's war on the Re-Estize Kingdom; the caravan; the
+    Royal Army's end; its army taking the royal capital and destroying it; the Kingdom's end; and what becomes of
+    Brain, Climb, King Ramposa III, Zanac, Renner and the Blue Rose. Nazami Enec's death is the story's too. The days
+    are this game's own. It is told, not played as a scene.
   - **This game's own:** the days; the gates shut, the watch putting people from E-Rantel out, travellers and
     wagons turned back; the war's span and its prices; the banners on the road after; the titles; and what people
     say, at home and abroad.

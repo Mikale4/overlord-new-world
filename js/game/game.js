@@ -60,6 +60,7 @@ import { CapitalRiot } from './riot.js';
 import * as CT from '../rpg/court.js';
 import { SPOTS as TOMB_SPOTS } from '../world/tomb.js';
 import * as NZ from '../rpg/nazarick.js';
+import * as WARD from '../rpg/wards.js';
 import * as INV from '../rpg/invasion.js';
 import * as TR from '../rpg/travel.js';
 import * as GB from '../rpg/guildbase.js';
@@ -3029,6 +3030,8 @@ export class Game {
   }
   uniqueKilled(mid) {
     const S = this.S;
+    // Momon's Hamsuke, under the Sorcerer King's protection: the Tomb comes for you, and she is raised (wardKilled)
+    if (mid === 'hamsuke' && S.flags['hamsuke.gone'] && !S.flags['hamsuke.player']) { this.setFlag('hamsuke.dead', 1); this.wardKilled('hamsuke'); return; }
     const map = { hamsuke: 'hamsuke.dead', brain: 'brain.dead', clementine: 'clementine.dead', khajit: 'khajit.dead', nigun: 'nigun.dead' };
     if (map[mid]) this.setFlag(map[mid], 1);
     const turn = MS.turnForKill(mid);
@@ -3446,6 +3449,25 @@ export class Game {
     this.chronicle(`${name} of the Great Tomb of Nazarick dies by ${S.player.name}'s hand.`, 'nazarick', { spoiler: true });
     this.journal(`${name} is dead. The Tomb will know who did it, and its master can raise the dead.`, true);
     void back;
+  }
+  // (owner's rule) A loyal subject of the Tomb (rpg/wards.js: Enri Emmot, Hamsuke, the lizardmen under Cocytus...),
+  // killed by a player out in the world: whoever did it has made an enemy of the Tomb. Its shadows come for them at
+  // once, and keep coming (rpg/nazarick.js heat), and in a day or two its master raises the dead one again
+  // (nazarickPeriodic). Called when someone dies by your hand (game/dialogue.js; uniqueKilled; game/raid.js for
+  // Hamsuke on the Amphitheatre's sand). An arena's bouts and the Ranked Ladder kill nobody, and never come here.
+  wardKilled(id) {
+    const S = this.S, n = S.npcs[id];
+    // (owner's rule) one of the Tomb's own, out in the world (Lupusregina at Carne): raised again, and the Tomb's
+    // revenge comes after you, as for any of its people you kill (nazarickFallen)
+    if (NZ_FOLK_IDS.has(id) && n?.alive === false) { this.nazarickFallen(id); return true; }
+    if (!WARD.loyal(S, id) || (n ? n.alive !== false : !S.flags[id + '.dead'])) return false;
+    const N = NZ.naz(S), r = new RNG(((S.t | 0) ^ 0xe471) >>> 0);
+    if (N.stance === 'servant') this.journal('You served the Tomb. That is over now.', true);
+    N.stance = 'enemy'; N.heat = 100; N.huntDue = true; S.factions.nazarick = Math.min(S.factions.nazarick ?? 0, -60);
+    (N.wards ||= {})[id] = { t: S.t, back: S.t + (24 + Math.floor(r.float(0, 1) * 25)) * HOUR };
+    this.setFlag(id + '.killed', 1);
+    this.journal(`${id === 'hamsuke' ? 'Hamsuke' : n.name} was under the Sorcerer King's protection. Nazarick will know who did it, and its master can raise the dead.`, true);
+    return true;
   }
   defeat(battle) {
     const S = this.S;
@@ -4389,8 +4411,29 @@ export class Game {
       // one of the Tomb's own household killed by an intruder (rpg/invasion.js slain): back at their post, quietly
       if (N.fallen[id]?.minor) continue;
       const name = FOLK[id]?.name || MONSTERS[id]?.name || id;
+      const rec = S.npcs[id]; // (one of them out in the world, Lupusregina at Carne: back at her post too)
+      if (rec && rec.alive === false) { rec.alive = true; delete rec.deathCause; delete rec.deathT; this.setFlag('dead.' + id, 0); }
       this.chronicle(`Ainz Ooal Gown raises ${name} from the dead, in the Great Tomb of Nazarick.`, 'nazarick', { spoiler: true });
       this.journal(`For a moment the air smells of blood and cold stone, and you are sure, without knowing how, that ${name} is walking again.`, true);
+    }
+    // the one the Sorcerer King protects, killed by your hand (wardKilled): raised again, and home
+    for (const [id, w] of Object.entries(N.wards || {})) {
+      if (S.t < w.back) continue;
+      delete N.wards[id];
+      const n = S.npcs[id];
+      if (n && n.alive !== false || !n && !S.flags[id + '.dead']) continue;
+      if (n) { n.alive = true; delete n.deathCause; delete n.deathT; }
+      this.setFlag('dead.' + id, 0); this.setFlag(id + '.dead', 0);
+      if (id === 'hamsuke') {
+        this.chronicle('The Sorcerer King raises Hamsuke from the dead. By evening the great beast is at Momon\'s side again in E-Rantel, as if nothing had happened.', 'erantel', { seen: true });
+        this.rumor('raised_hamsuke', 'Momon\'s great beast was killed, they say, and now it is back, walking the streets beside him. The Sorcerer King brought it back.', 'erantel');
+        this.journal('Hamsuke is alive again. The Sorcerer King has raised her.', true);
+        continue;
+      }
+      const [they, them] = n.sex === 'f' ? ['She is', 'her'] : n.sex === 'm' ? ['He is', 'him'] : ['They are', 'them'];
+      this.chronicle(`The Sorcerer King raises ${n.name} from the dead. ${they} back in ${this.placeLabel(n.place)} by evening, whole, and nobody there will say a word about it to strangers.`, n.place, { seen: true });
+      this.rumor('raised_' + id, `${n.name} of ${this.placeLabel(n.place)} was dead, and now is not. They say the Sorcerer King himself brought ${them} back.`, n.place);
+      this.journal(`${n.name} is alive again. The Sorcerer King has raised ${them}.`, true);
     }
     if (this.mode !== 'explore' || this.scenes.active || this.ui.modalOpen?.() || S.abroad) return;
     if (NZ.summonsDue(S, S.t)) return this.scenes.nazarickSummons();

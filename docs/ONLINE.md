@@ -683,8 +683,12 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
   family, reaches the advanced classes, spends attribute points as they go and wears gear for their level.
 - **Curated teams** (chosen by the player who asked for them), people from the story:
   - **Darkness:** Momon, Nabe, Hamsuke and Nfirea Bareare (`{npc: 'nfirea'}`, his record in `sim/npcs.js`, built as an
-    alchemist by `build`). He has `fate: 'nfirea'` and no stand-in: dead in your world (`nfirea.dead`, or his record
-    not alive), he is left out and the team fights as three. `memberKey` counts `npc` members too, so he goes in `with`.
+    alchemist by `build`). `memberKey` counts `npc` members too, so he goes in `with`. Nfirea has
+    `standFirst: [ENRI]`: with you, or dead before he is warded, Enri Emmot (`ward: 'enri'`, always warded) fights in
+    his place. Hamsuke has `ward: 'hamsuke'` (warded once Momon tamed her: `hamsuke.gone` without `hamsuke.player`),
+    `first: 'hamsuke'` (`GOT_FIRST`: you killed her before Momon, beat her and she fled, or took her into your guild,
+    so she is `never` the team's) and `standFirst: [LUPUS]`: Lupusregina takes her place, and is then `lent`, on no
+    other team (the Pleiades come as three; `standIns` does not pick her for Sebas's team; `withIds` leaves her out).
   - **Sebas Tian's company:** Sebas, Solution, Brain and Climb. Brain and Climb have stand-ins (`stand` in the
     member's record): a battle maid fights in the place of each who is gone, one of the Pleiades not in this team and
     not already standing in, picked in order from `pgstand:<id>:<g>` so every game picks the same, and again each
@@ -692,17 +696,24 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
     Kingdom has fallen (`kingdom.fallen`, sim/director.js `kingdom_falls`) unless `brain.joined` (ever recruited),
     or on `brain.dead`; Climb once it has fallen, or if he died. A defence carries both kinds in `with`
     (`withIds`), and a challenge to it is built with them as `houseGone` (game/pground.js `houseOf`).
-  - **The King's blades:** Gazef with three knights of the Kingdom (`{gen, kind: 'kingdom_knight'}`: human men,
-    built and named by `genFighter` with the kind's names and kit, heavy plate so they take the Knight class).
+  - **The King's blades:** Gazef (`lead`) with three knights of the Kingdom (`{gen, kind: 'kingdom_knight'}`: human
+    men, built and named by `genFighter` with the kind's names and kit, heavy plate so they take the Knight class).
+    Gazef dead (`gazef.dead`, which sim/director.js `katze` now sets, or his record): disbanded.
   - **Fluder Paradyne:** Fluder (`{own: 'fluder'}`, built in `OWN`), a Fog Knight (from 74, rising as the team
     is beaten) and two Empire soldiers (`kind: 'empire_soldier'`).
-  - **The Four Imperial Knights:** Baziwood, Nimble, Leinas and Natel (`{own}`), with looks `leinas` and `natel`
-    new in `render/models.js`.
+  - **The Four Imperial Knights:** Baziwood, Nimble, Leinas and Nazami Enec (`{own}`), with looks `leinas` and
+    `nazami` in `render/models.js` (Nazami: a tower shield in each hand, `shieldR: 'tower'`, and no weapon; `off` is a
+    tower shield). Nazami has `fate: 'nazami'` (`nazami.dead`, set by sim/director.js `palace_visit`, day 103).
   - **The Swords of Darkness:** Peter, Lukrut, Ninya and Dyne.
   - **Foresight:** Hekkeran, Imina, Roberdyck and Arche.
   - **The lizardmen of the lake:** Zaryusu (with Frost Pain), Crusch (a druid, in this team only), Zenberu and
     Shasryu (a warrior, in this team only).
-  - **The Pleiades:** Yuri Alpha, Lupusregina Beta, Shizu (CZ2128 Delta) and Entoma.
+  - **Enri's goblin troop:** Jugem, Kaijali, the archer and the warrior (`{npc: 'carne_goblin_0'}` to `_3`, built by
+    `build`). The team has `since: 'goblins'` (`SINCE`, `notYet`): in a world without `carne.goblins` (sim/director.js
+    `goblins`, day 8, never if Enri was dead or with you) it is disbanded, so it is in `skip`. With no `S` (the list
+    the ladder keeps) it is there. The goblins are warded through `rpg/wards.js` (`raising`).
+  - **The Pleiades:** Yuri Alpha, Lupusregina Beta (the shared `LUPUS` member, `ward: 'tomb'`), Shizu (CZ2128 Delta)
+    and Entoma.
   - **The guests' parties** (`guestTeam` in `pghouse.js`): Frieren (73), Rimuru (65), Rudeus (48) and Trap Trick (20),
     each with three generated adventurers (front-liner, healer, any) within two of the guest's level, hired for the
     arena only: the parties are not world teams (`sim/wteams.js` has only the generated `g01`–`g40`), and in the world
@@ -716,16 +727,20 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
     and stats are this game's own).
   - **Shalltear Bloodfallen:** Shalltear with three of her Vampire Brides.
   - **Six Arms:** four of them, Zero, Peshurian, Succulent and Davernoch (no house team is more than four; which four
-    is this game's choice). Succulent is drawn as himself (`succulent_own`), not in the raid night's disguise.
+    is this game's choice). Succulent is drawn as himself (`succulent_own`), not in the raid night's disguise. All
+    four have `fate: 'sixarms'` (`sixarms.broken`, the Six Arms night): after it, no team.
   - **The Eight Fingers' leaders:** Zero (security), Hilma Cygnaeus (narcotics) and Cocco Doll (slave trade), the
     division heads the story names, and one underling (`{gen, kind: 'ef_underling'}`: a made-up human thief at 20,
     named from the kind's lists, women's first names from `firstF`; "Of the Eight Fingers" on the row). Hilma
     (alchemist 22) and Cocco Doll (thief 20) exist only here; their builds, levels and looks (`hilma`, `cocco_doll`)
-    are this game's own.
+    are this game's own. Zero has `fate: 'sixarms'`.
   - **Blue Rose:** Lakyus, Gagaran, Tia and Tina, without Evileye (their builds as in `sim/teamup.js`; their records
     are in the team, since they live at the capital's inn in `sim/cityfolk.js`).
   - A member who is with you in your world (recruited, or a guest travelling with you) is left out of their team
-    when you meet it, or stood in for if the member has a stand-in. A team everyone in which is with you is empty
+    when you meet it, or stood in for if the member has a stand-in. So is one dead in your world (`deadHere`: the
+    record not alive, or `<id>.dead`) or by the story (`fate`), unless warded (`ward`, or `rpg/wards.js` `raising`:
+    killed by a player and not yet raised by the Tomb). `away` is `withYou`, `fallen`, `never`, `lent` or `gone`; the
+    card says which (`left`, `fell`, `never`, `lent`). A team whose `lead` member is away is disbanded. A team everyone in which is with you is empty
     for you: the game sends those teams' ids (`skip` on `POST /pg/bout`) and the save program doesn't pick them; if
     one comes up all the same (an older save program), the bout is called off. Your game also sends, when you put up
     a defence, which of the story's people are with you (`with` on `POST /pg/enter`), so a house team that challenges
@@ -759,7 +774,8 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
   characters; monsters stop at 24 gear steps and 12 of toughness. A team grows, but its tier comes from its rating
   alone.
 - **Names:** every generated team's name is unique (`genName`: a name another team already has is drawn again from the
-  team's id). `HOUSE_VER` 9 (Nfirea and the underling were added with 9).
+  team's id). `HOUSE_VER` 10 (Nazami Enec in place of Natel, and Enri's goblin troop, with 10; Nfirea and the
+  underling were added with 9).
 - **Beaten in the world** (the teams of the road, `js/game/wteams.js`): the 40 generated teams are also met in each
   player's own world. A team beaten there (not in a friendly bout) counts as a defeat on the ladder:
   - The game sends `POST /pg/world {id}`, and the save program adds one to `g` on that team's row.

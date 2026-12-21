@@ -35,6 +35,7 @@ export const clemInStory = (G) => !G.flag('clementine.dead') && !G.flag('clement
 const clemFate = (G) => (G.flag('clementine.dead') ? 'dead' : G.flag('clementine.joined') ? 'in your guild' : G.flag('clementine.gone') ? 'gone' : 'hunting you');
 // The Wise King of the Forest, beaten by you before Momon came: dead, sworn to you, or fled deeper into the forest.
 export const hamsukeBeaten = (G) => (G.flag('hamsuke.dead') ? 'slain' : G.flag('hamsuke.player') ? 'joined' : G.flag('hamsuke.fled') ? 'fled' : null);
+const BLUE_ROSE = ['lakyus', 'gagaran', 'tia', 'tina', 'evileye'];
 const brainGuild = (G) => !!G.S.npcs.brain?.guildNPC && alive(G, 'brain');
 // The Great Lake's own people, in the five tribes' villages: empty when three in four of them are dead (or gone with
 // you), and somebody got there before the dead did (this game's).
@@ -594,6 +595,17 @@ export const TIMELINE = [
     }[G.flag('foresight.hired') ? 'hired' : G.flag('foresight.stopped') ? 'stopped' : how];
     G.journal?.(`${text}${join}`, true);
   } },
+  // Nazarick's answer to the workers the Empire sent into its tomb (the books, volume 7): the dark elves Aura and Mare
+  // come to the Imperial Palace in Arwintar on a dragon and name themselves of the Great Tomb of Nazarick, and Mare
+  // alone kills many of the Empire's soldiers, the Imperial Knight Nazami Enec among them. The day and the hour are
+  // this game's. (game/pghouse.js: the Four Imperial Knights are three after it.)
+  { id: 'palace_visit', t: at(103, 11), after: ['workers_raid'], run(G) {
+    G.setFlag('nazami.dead', 1);
+    G.nation('empire', { military: -4, stability: -5 });
+    G.chronicle('Two dark elf children, Aura and Mare, come down on the Imperial Palace in Arwintar on the back of a dragon and name themselves of the Great Tomb of Nazarick, in answer for the workers the Empire sent into it. Mare alone kills many of the palace\'s soldiers, and Nazami Enec of the Four Imperial Knights among them.', 'arwintar', { id: 'palace_visit', spoiler: true });
+    G.rumor('palace_visit', 'something came down on the Imperial Palace in Arwintar out of the sky. A dragon, they say, and two children on its back, and half the palace guard is dead. One of the Four Imperial Knights too.', 'erantel', { offmap: true, delay: 3 });
+    newsAbroad(G, 'arwintar', 'palace_visit');
+  } },
   { id: 'ultimatum', t: at(140, 0), run(G) {
     G.rumor('ultimatum', 'the Empire will march on the Katze Plains this autumn as always — but this year it claims an ally: a magic caster king named Ainz Ooal Gown, who says E-Rantel is rightfully his.', 'erantel', { offmap: true });
     G.relation('kingdom|empire', -15);
@@ -728,6 +740,13 @@ export const TIMELINE = [
   // the capital are left out. The days; the Kingdom's gates shut to anyone from E-Rantel while it lasts, and its land
   // closed after (rpg/careers.js regionClosed); travellers and wagons turned back (game.js shutOut, warExpel;
   // rpg/careers.js caravanTick); the war's span (sim/spans.js); and what people say of it are this game's.
+  // Why the war comes (the books, volume 14): a noble of the Kingdom attacks a merchant caravan flying the Sorcerer
+  // Kingdom's flag. Which noble, where, and the day are left out or this game's.
+  { id: 'caravan_attacked', t: at(234, 16), after: ['sorcerer_kingdom'], run(G) {
+    G.relation('kingdom|sorcerer', -30);
+    G.chronicle('Men of a noble house of the Re-Estize Kingdom fall on a merchant caravan flying the Sorcerer Kingdom\'s flag, on the road out of E-Rantel.', 'erantel', { id: 'caravan_attacked' });
+    G.rumor('caravan_attacked', 'some Kingdom lord\'s men robbed a caravan under the Sorcerer King\'s banner. Robbed it and killed the drivers. Nobody thinks that will be the end of it.', 'erantel', { delay: 0.5 });
+  } },
   { id: 'kingdom_war', t: at(238, 9), after: ['sorcerer_kingdom'], run(G) {
     G.setFlag('kingdom.war', 1);
     G.relation('kingdom|sorcerer', -100);
@@ -735,12 +754,45 @@ export const TIMELINE = [
     G.rumor('kingdom_war', 'it\'s war with the Kingdom. The Sorcerer King\'s army is marching west, and no coach goes to the royal capital any more.', 'erantel', { delay: 0.3 });
     for (const r of ['arwintar', 'capital']) newsAbroad(G, r, 'kingdom_war');
   } },
+  // The Battle at the Re-Estize Plains (the books, volume 14): the Royal Army, some 400,000, half a day's march from
+  // the capital, faces the Sorcerer Kingdom's undead. Its nobles murder King Regent Zanac and offer his head to the
+  // Sorcerer King, who has them put to death for it and resolves that every land of the Kingdom that has not
+  // surrendered will be destroyed; the army is wiped out in under an hour. The day and the hour are this game's.
+  { id: 'royal_army', t: at(250, 10), after: ['kingdom_war'], run(G) {
+    G.setFlag('zanac.dead', 1);
+    G.nation('kingdom', { military: -60, stability: -30 });
+    G.chronicle('On the plains half a day\'s march from the royal capital, the Kingdom\'s last army, some 400,000 strong, stands against the Sorcerer Kingdom\'s undead. Before a blow is struck, nobles of its own murder King Regent Zanac and offer his head to the Sorcerer King for their lives. He has them put to death for it, and resolves that every land of the Kingdom that has not surrendered will be destroyed. The Royal Army is wiped out in under an hour.', 'capital', { id: 'royal_army', spoiler: true });
+    G.rumor('royal_army', 'the Kingdom\'s whole army, out by its capital: gone in an hour. And they say its own lords cut the Regent\'s head off and tried to buy their lives with it.', 'erantel', { offmap: true, delay: 1 });
+    for (const r of ['arwintar', 'capital']) newsAbroad(G, r, 'royal_army');
+  } },
+  // The fall of the royal capital (the books, volume 14): its gate is broken; Brain Unglaus makes a last stand against
+  // the Floor Guardian Cocytus and is killed; in Ro-Lente Castle Princess Renner kills her father King Ramposa III in
+  // front of the Sorcerer King and is taken into Nazarick, and Climb is killed in a duel with the Sorcerer King; Blue
+  // Rose get out of the city before it falls; the city is razed, and only Ro-Lente Castle is left standing. Brain
+  // lives if you ever had him in your guild (he was not there), and the Blue Rose you have with you are with you
+  // (this game's).
   { id: 'kingdom_falls', t: at(252, 15), after: ['kingdom_war'], run(G) {
+    const S = G.S;
     G.setFlag('kingdom.war', 0); G.setFlag('kingdom.fallen', 1);
-    G.nationSet('kingdom', { exists: false, desc: 'A kingdom that is no more. The Sorcerer Kingdom\'s army took its royal capital and destroyed it.' });
+    G.nationSet('kingdom', { exists: false, desc: 'A kingdom that is no more. The Sorcerer Kingdom\'s army took its royal capital and razed it; only Ro-Lente Castle still stands.' });
     G.nation('sorcerer', { military: 4, stability: 3 });
-    G.chronicle('The Sorcerer Kingdom\'s army takes the royal capital of the Re-Estize Kingdom and destroys it. The Re-Estize Kingdom is no more.', 'capital', { id: 'kingdom_falls', spoiler: true });
-    G.rumor('kingdom_falls', 'the royal capital is gone. The Sorcerer King\'s army took it and destroyed it, and there is no Re-Estize Kingdom any more.', 'erantel', { offmap: true, delay: 1 });
+    const brain = !G.flag('brain.dead') && !G.flag('brain.joined') && !S.npcs.brain;
+    if (brain) G.setFlag('brain.dead', 1);
+    const climb = S.npcs.climb ? alive(G, 'climb') && !withYou(G, 'climb') : true;
+    if (climb) { G.setFlag('climb.dead', 1); G.npcDie('climb', 'Killed in a duel with the Sorcerer King in Ro-Lente Castle'); }
+    G.setFlag('ramposa.dead', 1); G.setFlag('renner.taken', 1);
+    const fled = [];
+    for (const id of BLUE_ROSE) {
+      const n = S.npcs[id];
+      if (!n?.alive || n.inParty || n.guildNPC || n.lairNPC) continue;
+      G.npcSet(id, { away: true, fled: true }); fled.push(id);
+    }
+    if (fled.length) G.setFlag('bluerose.fled', 1);
+    G.chronicle(`The Sorcerer Kingdom's army breaks the gate of the royal capital of the Re-Estize Kingdom.${brain ? ' Brain Unglaus makes a last stand against the Floor Guardian Cocytus, and is killed.' : ''} In Ro-Lente Castle Princess Renner kills her father, King Ramposa III, in front of the Sorcerer King, and is taken into the Great Tomb of Nazarick${climb ? '; Climb, her guard, is killed in a duel with the Sorcerer King' : ''}.${fled.length ? ' Blue Rose get out of the city before it falls.' : ''} The city is razed, and only Ro-Lente Castle is left standing. The Re-Estize Kingdom is no more.`, 'capital', { id: 'kingdom_falls', spoiler: true });
+    G.rumor('kingdom_falls', 'the royal capital is gone. The Sorcerer King\'s army razed it, all of it but the castle, and there is no Re-Estize Kingdom any more. The King is dead, and the princess with the golden hair is gone, nobody knows where.', 'erantel', { offmap: true, delay: 1 });
+    // those you knew, when the word reaches you
+    if (brain && (G.flag('brain.beaten') || S.talkRecs?.brain)) G.journal?.('Brain Unglaus is dead. He stood at the capital\'s broken gate against one of the Sorcerer King\'s generals, and did not run.', true);
+    if (climb && (S.npcs.climb?.met || S.talkRecs?.climb)) G.journal?.('Climb is dead, killed in Ro-Lente Castle fighting the Sorcerer King himself, for his princess.', true);
     for (const r of ['arwintar', 'holy']) newsAbroad(G, r, 'kingdom_falls');
     G.careerEvent?.('kingdom_falls');
   } },
@@ -817,7 +869,7 @@ function lizardsSubmit(G, present, zaryusu) {
 }
 function katze(G, present, gazef) {
   G.chronicle(`At the Katze Plains, Ainz Ooal Gown casts the super-tier spell Iä Shub-Niggurath. Some 70,000 soldiers die instantly; five Dark Youngs trample the rest.${gazef ? ' Gazef Stronoff dies in a duel with the Sorcerer King.' : ''}`, 'katze', { seen: present });
-  if (gazef) G.npcDie('gazef', 'Killed in a duel with the Sorcerer King at the Katze Plains');
+  if (gazef) { G.npcDie('gazef', 'Killed in a duel with the Sorcerer King at the Katze Plains'); G.setFlag('gazef.dead', 1); }
   G.setFlag('katze.camp', 0);
   G.nation('kingdom', { military: -45, stability: -20, economy: -10 });
   G.nationSet('sorcerer', { exists: true, military: 100, economy: 30, stability: 60, desc: 'A kingdom ruled by the undead Sorcerer King Ainz Ooal Gown from E-Rantel. Its undead labourers and Death Knight patrols are feared, but its laws are applied with strange fairness.' });

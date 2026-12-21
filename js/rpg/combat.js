@@ -375,6 +375,7 @@ export class Battle {
         const u = ready[0];
         u.ct -= 100;
         this.cur = u; u.moved = false; u.acted = false; this.turn++;
+        this.countRound(u);
         this.startTurn(u);
         if (!u.alive || this.state !== 'active') { this.cur = null; continue; }
         if (this.skipTurn) { this.skipTurn = false; this.endTurn(u, true); continue; }
@@ -391,6 +392,16 @@ export class Battle {
       this.uqBones(); // a skeleton's bones, gathering themselves (Reassemble)
     }
     return null;
+  }
+  // The round, shown on the battle screen (a long fight offers to skip to its end, game/battleview.js). A round ends
+  // once everyone on the field has had a turn in it; one quick enough to come round again first (hasted, a fast
+  // beast) takes that turn in the same round. The uids that have had theirs are a plain list, so a co-op battle
+  // packs it like the rest (game/coopbattle.js pack).
+  countRound(u) {
+    const seen = (this.roundIn ||= []);
+    if (!this.round) this.round = 1;
+    else if (seen.includes(u.uid) && this.alive().every((v) => v.prop || seen.includes(v.uid))) { this.round++; seen.length = 0; }
+    if (!seen.includes(u.uid)) seen.push(u.uid);
   }
   // Those on their way step onto the field at the free cell nearest where they come from, and wait for their
   // first turn like everyone else (they arrive with an empty charge, having run). If the field is cleared before

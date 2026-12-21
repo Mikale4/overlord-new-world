@@ -126,6 +126,24 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Guests start day 1 at a random stop of their route.** The owner: "on day 1, have rimuru always start in a random
+  place on the map instead of always starting in carne village. actually, that goes for all guest characters. they have
+  their routines, so on day 1, they should start on one of their routine locations randomly". sim/rimuru.js and
+  sim/frieren.js export `firstStop(S)`: a stop index from an RNG seeded by `S.created` (else `S.seed`), so a world
+  keeps its start on reload and each new world differs; spawnRimuru/spawnFrieren place the traveller there with
+  `route.stop` set to it, so the route goes on from that stop. Trap Trick needed nothing: `hauntOf` already picks a
+  random weighted haunt each night. tests/guest_start.test.mjs.
+- **Round counter and Skip for long fights.** The owner: "if the fight is taking way too long, even some several
+  rounds there should eventually appear a skip button. also there should be a round counter on screen", then "dont
+  let skip be usable early on. skip should only be used after scores of rounds". `Battle.countRound` (rpg/combat.js;
+  `round` and `roundIn`, a plain uid list so coopbattle.js pack keeps it) ends a round once every live non-prop unit
+  has had a turn. battleview.js: `.bt-round` chip at the head of `.bt-order` (sticky on a phone), `canSkip` (a
+  bout watched from the stands at once, as before; any fight of yours, the Ranked Ladder included, from SKIP_AFTER =
+  40; never `b.shared` or `skipStuck`), `startSkip` (your side to Auto, flush waits/tweens, Auto takes your turn if
+  it was yours), `advance` yields every ~30 ms while skipping and `skipTick` snaps the models; it gives up on a
+  stand-off: `skipProgress` (no side's HP share, the fallen as 0 and summons left out, set a new low by 1% for
+  STANDOFF = 60 rounds) or SKIP_CAP = 600 rounds. (A flat 150-round cap cut off a fight that was only dragging.) `afterAction` now hands the rest of a turn to Auto whenever Auto is on (it only did in
+  co-op, so turning Auto on mid-blow could leave a solo fight waiting). tests/rounds.test.mjs. README "The round and Skip".
 - **Battle panel hides skills your gear can't use.** The owner: "if i cant use the skill because im wearing wrong
   equipment then it shouldnt even be visible here. its just taking up space". `Battle.outOfReach(u, id)`
   (rpg/combat.js) gives the whole-fight reasons canUse gives (wrong weapon kind, melee/edged needs, shield, bare

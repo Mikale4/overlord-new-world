@@ -14,6 +14,9 @@ const stops = [
   {x:484,z:433,place:'carne'}, {x:346,z:429,place:'hollin'},
   {x:456,z:380,place:'carne'}, {x:622,z:691,place:'erantel'},
 ];
+// Day 1: she starts at one of her route's stops, picked at random for each new world, not always in Carne (as
+// Rimuru does, sim/rimuru.js firstStop).
+export const firstStop = S => new RNG(hashStr('frieren:start:'+(S?.created??S?.seed??0))).int(0, stops.length-1);
 // Allow only reviewed wilderness caches. Newly added chests and all seals default to protected.
 const free = new Set('carne_meadow hollin_brook road_ditch forest_edge tob_oak lake_shore east_hills goblin_ridge lizard_marsh tribe_hoard tomb_field katze_edge far_nw'.split(' '));
 export const chestKey = c => `${c.x},${restY(c.x,c.z)},${c.z}`;
@@ -83,9 +86,10 @@ export function spawnFrieren(S) {
   c.learned='zoltraak fly clean locate_object focus_magic chain_dragon_lightning frost_dart blur shocking_grasp greater_teleportation magic_shield mana_sight flower_field deep_veil arcane_bulwark vermilion_nova greater_hardening flame_resistance stoneskin silence light'.split(' ').filter(id=>!CH.knownAbilities(c).includes(id));
   Object.assign(c.equip,{main:'frieren_staff',body:'frieren_coat',feet:'boots',acc1:'frieren_drops'});
   CH.restore(c);
+  const i=firstStop(S);
   return S.npcs.frieren={id:c.id,name:c.name,role:'mage',title:'Wandering Mage',race:'elf',sex:'f',lvl:CH.totalLevel(c),karma:150,
-    sched:'wander',place:'carne',look:{seed:c.id},preset:c.id,unique:true,alive:true,aff:0,trust:0,fear:0,mem:[],traits:[],
-    gold:38000,traveler:c,bag:[],route:{...stops[0],stop:0,rest:10,queue:[]},suppression:c.suppression};
+    sched:'wander',place:stops[i].place,look:{seed:c.id},preset:c.id,unique:true,alive:true,aff:0,trust:0,fear:0,mem:[],traits:[],
+    gold:38000,traveler:c,bag:[],route:{...stops[i],stop:i,rest:10,queue:[]},suppression:c.suppression};
 }
 export function study(c,id) {
   const spell=ITEMS[id]?.teaches, a=ABILITIES[spell];

@@ -6,6 +6,10 @@ import { hunt } from './tempestHunt.js';
 import { dayOf } from './time.js';
 
 const stops=[[490,424],[456,380],[537,357],[484,433],[346,429]];
+const stopPlace=i=>i===4?'hollin':'carne';
+// Day 1: he starts at one of his route's stops, picked at random for each new world (the owner: "on day 1, have rimuru
+// always start in a random place ... they should start on one of their routine locations randomly"), not always in Carne.
+export const firstStop=S=>new RNG(hashStr('tempest:start:'+(S?.created??S?.seed??0))).int(0,stops.length-1);
 const prey='wolf boar goblin goblin_archer goblin_shaman hobgoblin dire_wolf quagoa ogre troll skeleton skeleton_archer skeleton_warrior zombie ghoul wraith imp hell_hound chain_wraith grave_lich frost_dragon'.split(' ');
 // Game-specific traits distilled from each prey type after its direct techniques.
 const echoes={
@@ -26,9 +30,10 @@ export function spawnRimuru(S) {
   c.preset='rimuru';
   CH.addClassLevel(c,'tempest_1',true);
   CH.restore(c);
+  const i=firstStop(S),[x,z]=stops[i];
   return S.npcs.rimuru={id:c.id,name:c.name,race:c.race,sex:c.sex,role:'adventurer',title:'Wandering Slime',
-    sched:'wander',place:'carne',lvl:1,karma:c.karma,unique:true,alive:true,aff:0,trust:0,fear:0,mem:[],traits:[],
-    look:{seed:c.id},preset:c.preset,traveler:c,gold:0,route:{x:490,z:424,stop:0,queue:[]}};
+    sched:'wander',place:stopPlace(i),lvl:1,karma:c.karma,unique:true,alive:true,aff:0,trust:0,fear:0,mem:[],traits:[],
+    look:{seed:c.id},preset:c.preset,traveler:c,gold:0,route:{x,z,stop:i,queue:[]}};
 }
 export function bond(player,level) {
   const b=player.rimuruBond??={trust:0};

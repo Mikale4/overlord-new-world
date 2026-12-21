@@ -35,6 +35,11 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const angLerp = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
 const SPEEDS = [1, 1.5, 2, 3, 4];
+// A fight of yours offers to skip to its end (Auto fights the rest out at once) only once it is plainly going nowhere:
+// still going after scores of rounds, dragged out or with neither side able to kill the other (the owner: "skip
+// should only be used after scores of rounds"). A skip gives up on a stand-off, and the fight is watched again, once
+// STANDOFF rounds go by with neither side losing ground (skipProgress), or SKIP_CAP rounds in all.
+const SKIP_AFTER = 40, STANDOFF = 60, SKIP_CAP = 600;
 // events that start something new, so an area blow's side-by-side reactions stop before them
 const VOLLEY_END = new Set(['act', 'move', 'teleport', 'summon', 'arrive', 'end']);
 // how far into each melee swing (0..1 of the animation) the weapon meets the target
@@ -85,7 +90,7 @@ export class BattleView {
     this.flip = !!(battle.meta?.coopPvp && battle.meta.pvpDef && battle.meta.pvpDef === this.g.coop?.meKey);
     // a bout watched from the stands (game.js spectateBout): nobody here is yours to move, unless it is a bout of
     // yours (watch.play, the Ranked Ladder): your four are yours, by hand or on Auto, as in any fight
-    this.watch = battle.meta?.spectate || null; this.skip = false;
+    this.watch = battle.meta?.spectate || null; this.skip = false; this.skipStuck = false;
     this.watchN = battle.units.filter((u) => /_[ab]$/.test(u.uid)).length;
     this.busy = false; this.sel = null; this.pending = null; this.over = false; this.cur = null; this.inspect = null; this.hover = null; this.preview = null; this.disp = null; this.dispSig = null; this.playing = 0;
     this.clock = 0; this.waits = []; this.tweens = []; this.freezeT = 0; this.slowT = 0; this.slowK = 1; this.shakeA = 0; this.punch = 0;
@@ -217,6 +222,15 @@ export class BattleView {
     const b = this.b;
     while (b && b.state === 'active' && this.b === b) {
       if (this.watch && this.watch.bell !== false && b.turn >= BELL * this.watchN) break; // the bell: the judges decide (rpg/arena.js simulate)
+      // skipping: the turns run with no pauses, a slice of time at a go, then the page is let breathe and the field
+      // drawn as it stands, so a long fight races to its end on screen instead of freezing the game
+      if (this.skip && performance.now() - (this.skipYield || 0) > 30) {
+        await new Promise((r) => setTimeout(r, 0));
+        if (this.b !== b) return;
+        if (this.skip) this.skipTick();
+        this.skipYield = performance.now();
+        if (b.state !== 'active') break;
+      }
       // (a co-op battle taken up part way through a turn: that turn goes on)
       const resumed = this.resumeTurn && b.cur?.alive;
       const u = resumed ? b.cur : b.next();
@@ -229,7 +243,7 @@ export class BattleView {
         await this.play(b.events.splice(0));
         continue;
       }
-      this.focus(u);
+      if (this.skip) this.cur = u; else this.focus(u); // (skipping, the camera holds still rather than leap about)
       // charmed: it is not yours to move this turn. It turns on its own side, and every game plays it the same.
       const ctl = u.controlled && !b.charmed(u);
       // another player's to move (co-op): their game sends what they do, and it is played here as it comes
@@ -252,7 +266,8 @@ export class BattleView {
     this.fc.classList.add('hidden');
     const st = this.flip ? ({ victory: 'defeat', defeat: 'victory' }[this.b.state] || this.b.state) : this.b.state;
     if (this.watch) { this.watchEnd(); return; }
-    this.banner(st === 'victory' ? 'Victory' : st === 'fled' ? 'Escaped' : st === 'defeat' ? 'Defeat' : 'Battle over', '', st);
+    if (this.skip) this.snapModels();
+    this.banner(st === 'victory' ? 'Victory' : st === 'fled' ? 'Escaped' : st === 'defeat' ? 'Defeat' : 'Battle over', this.skip ? `Skipped to the end: over in round ${this.roundNow()}` : '', st);
     this.sfx(st === 'victory' ? 'victory' : st === 'defeat' ? 'defeat' : 'fled');
     if (st === 'victory') for (const u of this.b.units) if (u.alive && this.ds(u) === 'ally') { const m = this.models.get(u.uid); if (m) playAction(m, 'cheer', 1.4); }
     this.renderUI();
@@ -318,7 +333,8 @@ export class BattleView {
     if (!u.alive || b.cur !== u) { this.advance(); return; }
     if (u.acted && !b.canMove(u) && !this.keepsKneeling(u)) { b.endTurn(u); await this.play(b.events.splice(0)); if(this.b===b) this.advance(); return; }
     if (b.shared && !this.mine(u)) { this.awaitOrder(u); return; }
-    if (this.auto && b.shared) { this.order({ op: 'ai', uid: u.uid }); return; }
+    // on Auto now (turned on, or a skip, while the blow played): Auto plays the rest of the turn, alone or in co-op
+    if (this.auto) { this.order({ op: 'ai', uid: u.uid }); return; }
     this.mode = 'idle'; this.sel = null; this.pending = null; this.preview = null;
     this.showIdle();
     this.renderUI();
@@ -1499,10 +1515,15 @@ export class BattleView {
     const actions = u && this.mine(u) && !this.auto && !this.over && b.state === 'active' && !this.busy ? this.panelHTML(u) : '';
     const W = this.watch;
     const theirs = b.shared && u?.controlled && !this.mine(u) && u.owner ? this.g.coop?.nameOf(u.owner) : null;
-    const acting = !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${theirs ? (u.name === theirs ? `${esc(theirs)} is deciding…` : `${esc(theirs)} is deciding for ${esc(u.name)}…`) : `${esc(u.name)} is acting…`}${W ? ` <small>${W.bell === false ? `Round ${boutRounds(b.turn, this.watchN)}` : `Round ${Math.min(BELL, boutRounds(b.turn, this.watchN))} of ${BELL}`}${W.note ? ` · ${esc(W.note)}` : ''}</small>` : ''}</div>` : '';
+    const acting = this.skip && !this.over ? `<div class="bt-acting skipping">${icon('next')} Skipping to the end…</div>`
+      : !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${theirs ? (u.name === theirs ? `${esc(theirs)} is deciding…` : `${esc(theirs)} is deciding for ${esc(u.name)}…`) : `${esc(u.name)} is acting…`}${W?.note ? ` <small>${esc(W.note)}</small>` : ''}</div>` : '';
+    // the round, always in view at the head of the turn order (a bout with a bell counts to it)
+    const bell = W && W.bell !== false, rn = bell ? Math.min(BELL, this.roundNow()) : this.roundNow();
+    const round = `<div class="bt-round" title="${bell ? `The bell rings after round ${BELL}: then the judges decide` : `A round ends once everyone has had a turn.${this.skipStuck ? '' : ` A fight still going in round ${SKIP_AFTER} can be skipped to its end.`}`}"><small>Round</small><b>${rn}</b>${bell ? `<small>of ${BELL}</small>` : ''}</div>`;
+    const skipBtn = this.canSkip() ? `<button class="cmd small skipnow" data-cmd="skip" title="${W && !W.play ? 'Skip to the end of the bout' : 'Skip to the end: Auto fights the rest out at once, your side too'}">${icon('next')}<span>Skip</span></button>` : '';
     this.main.classList.toggle('war', !!b.war);
-    this.main.innerHTML = `${b.war ? this.warStrip(b) : ''}<div class="bt-order">${order}</div>${card}${actions ? `<div class="bt-bar">${actions}</div>` : acting}
-      <div class="bt-side"><button class="cmd small" data-cmd="speed" title="Battle speed">${icon('fast')}<span>×${this.speed}</span></button>${b.coop?.watch ? (this.over ? '' : `<button class="cmd small" data-cmd="leave" title="Stop watching this fight">${icon('back')}<span>Stop watching</span></button>`) : this.ownerAuto && !this.over ? `<button class="cmd small on" data-cmd="takeover" title="Auto is playing your turns: take them back">${icon('auto')}<span>Take over</span></button>` : ''}${W && !W.play ? (this.over ? '' : `<button class="cmd small" data-cmd="skip" title="Skip to the end of the bout">${icon('next')}<span>Skip</span></button>`) : b.coop?.watch || this.skip ? '' : `${W && this.auto && !this.over ? `<button class="cmd small" data-cmd="skip" title="Auto is fighting it: skip to the end of the bout">${icon('next')}<span>Skip</span></button>` : ''}<button class="cmd small ${this.auto ? 'on' : ''}" data-cmd="autoall" title="Let the party fight on its own">${icon('auto')}<span>Auto ${this.auto ? 'on' : 'off'}</span></button>`}<button class="cmd small ${this.showLog ? 'on' : ''}" data-cmd="log" title="Battle log">${icon('book')}</button></div>`;
+    this.main.innerHTML = `${b.war ? this.warStrip(b) : ''}<div class="bt-order">${round}${order}</div>${card}${actions ? `<div class="bt-bar">${actions}</div>` : acting}
+      <div class="bt-side"><button class="cmd small" data-cmd="speed" title="Battle speed">${icon('fast')}<span>×${this.speed}</span></button>${b.coop?.watch ? (this.over ? '' : `<button class="cmd small" data-cmd="leave" title="Stop watching this fight">${icon('back')}<span>Stop watching</span></button>`) : this.ownerAuto && !this.over ? `<button class="cmd small on" data-cmd="takeover" title="Auto is playing your turns: take them back">${icon('auto')}<span>Take over</span></button>` : ''}${skipBtn}${(W && !W.play) || b.coop?.watch || this.skip ? '' : `<button class="cmd small ${this.auto ? 'on' : ''}" data-cmd="autoall" title="Let the party fight on its own">${icon('auto')}<span>Auto ${this.auto ? 'on' : 'off'}</span></button>`}<button class="cmd small ${this.showLog ? 'on' : ''}" data-cmd="log" title="Battle log">${icon('book')}</button></div>`;
     this.logEl.classList.toggle('hidden', !this.showLog);
     this.main.querySelectorAll('[data-cmd]').forEach((bt) => bt.onclick = () => this.cmd(bt.dataset.cmd));
     this.main.querySelectorAll('[data-ab]').forEach((bt) => bt.onclick = () => this.choose(bt.dataset.ab));
@@ -1689,16 +1710,68 @@ export class BattleView {
     this.toast('Your turns are yours again.');
     this.renderUI();
   }
+  // ------------------------------------------------------------------ rounds and skipping
+  // The round on screen: a bout's own count, the one its bell rings at (rpg/arena.js boutRounds), or the battle's
+  // (rpg/combat.js countRound).
+  roundNow() { const b = this.b; return !b ? 1 : this.watch ? boutRounds(b.turn, this.watchN) : Math.max(1, b.round || 0); }
+  // Skip is offered for a bout watched from the stands (someone else's) at once, as it always was, and for a fight of
+  // yours (a Ranked bout too) only once it is still going in round SKIP_AFTER. Never in a fight shared with other
+  // players (every game there plays the same turns as they come), nor once a skip has given up on a stand-off.
+  canSkip() {
+    const b = this.b, W = this.watch;
+    if (!b || this.over || this.skip || this.skipStuck || b.state !== 'active' || b.shared || b.coop?.watch) return false;
+    if (W && !W.play) return true;
+    return this.roundNow() >= SKIP_AFTER;
+  }
+  // Skip: Auto fights the rest of it out, your side too, with no pauses; the field races on to the end (advance).
+  startSkip() {
+    if (!this.canSkip()) return;
+    const W = this.watch, yours = !W || W.play, wasManual = !this.auto;
+    if (yours) this.auto = true;
+    this.skip = true; this.skipAt = this.roundNow(); this.skipYield = 0; this.skipLow = {}; this.skipMoved = this.skipAt; this.skipProgress();
+    for (const tw of this.tweens.splice(0)) { tw.fn(1); tw.res(); }
+    for (const w of this.waits.splice(0)) w.res();
+    this.clearTiles(); this.fc.classList.add('hidden');
+    this.mode = 'idle'; this.sel = null; this.pending = null; this.preview = null;
+    if (yours) this.log(`<i>Skipped in round ${this.skipAt}: Auto fights the rest out.</i>`);
+    this.renderUI();
+    // it was your move: Auto takes it (on Auto already, the turn is being played by advance)
+    const u = this.cur;
+    if (wasManual && u && this.mine(u) && !this.busy && !this.b.charmed(u)) this.autoTurn();
+  }
+  // How long since the fight last went anywhere, in rounds: each side's health left (the fallen count as none, the
+  // summoned not at all) as a share of its whole, and a new low on either side by 1% or more is ground lost. A fight
+  // that drags still sets new lows every few rounds; one where neither side can be killed (both heal or regrow what
+  // they take, or nothing gets through) never does.
+  skipProgress() {
+    const sides = {}, n = this.roundNow();
+    for (const u of this.b.units) {
+      if (u.prop || u.summoner) continue;
+      const t = (sides[u.side] ||= { hp: 0, max: 0 });
+      t.max += u.maxHp || 0; if (u.alive) t.hp += Math.max(0, u.hp || 0);
+    }
+    for (const [k, t] of Object.entries(sides)) {
+      const f = t.max ? t.hp / t.max : 0;
+      if (this.skipLow[k] == null || f < this.skipLow[k] - 0.01) { if (this.skipLow[k] != null) this.skipMoved = n; this.skipLow[k] = f; }
+    }
+    return n - this.skipMoved;
+  }
+  // While skipping: the field drawn as the rules have it and the round kept up. A stand-off (STANDOFF rounds with no
+  // ground lost, or SKIP_CAP rounds in all) is given up on, and the fight goes on before your eyes, still on Auto, to
+  // take over or flee.
+  skipTick() {
+    this.snapModels();
+    const n = this.roundNow(), el = this.main.querySelector('.bt-round b');
+    if (el) el.textContent = String(this.watch && this.watch.bell !== false ? Math.min(BELL, n) : n);
+    if (this.skipProgress() < STANDOFF && n - this.skipAt < SKIP_CAP) return;
+    this.skip = false; this.skipStuck = true;
+    this.toast('No end in sight: the fight goes on before your eyes.');
+    this.log(`<i>Round ${n}: no end in sight, so the skip stops here.</i>`);
+    this.renderUI();
+  }
   cmd(c) {
     if (c === 'speed') { this.speed = SPEEDS[(SPEEDS.indexOf(this.speed) + 1) % SPEEDS.length]; this.renderUI(); return; }
-    if (c === 'skip') {
-      if (!this.watch || this.over || this.skip || (this.watch.play && !this.auto)) return;
-      this.skip = true;
-      for (const tw of this.tweens.splice(0)) { tw.fn(1); tw.res(); }
-      for (const w of this.waits.splice(0)) w.res();
-      this.renderUI();
-      return;
-    }
+    if (c === 'skip') { this.startSkip(); return; }
     if (c === 'autoall') { if (this.skip || (this.watch && !this.watch.play)) return; this.auto = !this.auto; this.renderUI(); if (this.auto && this.mine(this.cur) && !this.busy) this.autoTurn(); return; }
     if (c === 'log') { this.showLog = !this.showLog; this.renderUI(); this.logEl.scrollTop = this.logEl.scrollHeight; return; }
     if (c === 'leave') { if (this.b?.coop?.watch) this.leaveShared('watch'); return; }

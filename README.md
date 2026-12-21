@@ -2244,6 +2244,18 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Choosing a target** swaps the panel for the skill's card and a Cancel button.
   - **On a phone** the kinds become a strip across the top and the grid shows three tiles a row. In a landscape
     phone the unit card moves to the top left so the panel has the bottom of the screen.
+- **The round and Skip** (game/battleview.js roundNow, canSkip, startSkip; rpg/combat.js countRound). The round
+  stands at the head of the turn order in every fight. A round ends once everyone on the field has had a turn in it;
+  someone quick enough to come round again first (hasted, a fast beast) takes that turn in the same round, and the
+  fallen don't hold a round open. A bout with a bell shows "of 80". **Skip** appears in a fight of yours only once
+  it is still going in **round 40**, when it is plainly dragging or neither side can kill the other. It hands your
+  side to Auto and fights the rest out at once, the field racing on to the end, and the result says "Skipped to the
+  end: over in round N". A fight that only drags is skipped to its end, however long it takes. A real stand-off is
+  not: when 60 rounds go by with neither side losing ground (nobody falls, and neither side's health sets a new low
+  by 1% or more, because both heal back what they take or nothing gets through), or 600 rounds in all, the skip gives
+  up ("No end in sight") and the fight goes on before your eyes, still on Auto, so you can take over or flee. There is no Skip in a co-op fight
+  shared with other players, since every game there plays the same turns as they come. A bout you only watch from
+  the stands can be skipped at once, as before.
 - **Experience is not split.** Everyone in your party gets the whole of a battle's experience, as much as if they
   had fought it alone, however many of you there are. Each is paid by their **own** level against each foe's: a foe
   above you teaches more (up to ×2.5), one below you less (down to ×0.1). So a high-level friend beside you (Frieren,
@@ -2423,7 +2435,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     away. **Find opponent:** the save program picks a defence near your rating and level and the fight's seed, and you
     see their four with big moving portraits. Then **choose your four** to attack with (the game remembers the last
     four, and the picker stays on screen). **Fight** it as any fight of yours: your four are yours to move by hand,
-    or switch Auto on (and off again) whenever you like, and Skip to the end while Auto has it; their defence fights
+    or switch Auto on (and off again) whenever you like, and Skip to the end once the bout is still going in round 40; their defence fights
     on Auto. Or take **Just the result**, both sides on Auto. No items and no fleeing either way, and the bell and the
     judges' decision as in any bout. Ratings work as in chess:
     everyone starts at 1000, and beating a side rated above you gains more. **Tiers by rating** (this game's own
@@ -5217,8 +5229,9 @@ Levels are not on the list: you need what the things above need, and no more.
 
 ## Guest travelers and visible presence
 
-**Rimuru Tempest** starts as a level 1 slime near Carne at **490, 424** at 7 am.
-He starts moving at 9 am. Keep him checked at creation or add him permanently
+**Rimuru Tempest** starts as a level 1 slime at 7 am on day 1, at one of the five stops of his daily route, picked
+at random for each new world: around Carne at **490, 424**, **456, 380**, **537, 357** or **484, 433**, or at
+Hollin Hamlet (**346, 429**). He starts moving at 9 am. Keep him checked at creation or add him permanently
 from Settings as the host or solo player. Older saves start him at level 1 when enabled.
 Walk up slowly, talk or share food. Rushing and cornering a young slime can lead to a fight.
 Friendship belongs to each player. His earliest friends keep a bonus even after he evolves.
@@ -5273,9 +5286,10 @@ again when the save loads. In a co-op world turned back to a dawn, whoever you l
 served (as the dead and the lost are).
 
 **Frieren** travels alone. Leave her checked on the last page of character creation, or
-use Settings in solo play or as the co-op host to add her permanently. Look in the meadow at
-**484, 433 near Carne on the first morning**. She travels by day, so she may already
-have moved on if you arrive late. Approach facing her within 11 blocks with a clear
+use Settings in solo play or as the co-op host to add her permanently. On the first morning she is at one of the
+four stops of her route, picked at random for each new world: the meadow at **484, 433** or **456, 380** near Carne,
+Hollin Hamlet (**346, 429**) or E-Rantel (**622, 691**). She travels by day, so she may already have moved on if you
+arrive late. (Trap Trick already keeps a random haunt each night.) Approach facing her within 11 blocks with a clear
 line of sight. The flower scene plays once per player. Skip has the same outcome.
 In solo worlds the flowers remain on open grass. In co-op the display is local.
 

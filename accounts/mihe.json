@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Maya",
-    "lvl": 2,
+    "lvl": 3,
     "race": "Fallen Angel",
     "date": "1st of the Lower Fire Month",
-    "time": "11:43 am",
+    "time": "12:27 pm",
     "day": 1,
-    "real": 1797885024172,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxxqbn3gc5e8d0"
+    "real": 1797885194606,
+    "place": "Great Forest of Tob",
+    "ver": "mxxqfalqdd7e29"
    },
-   "ver": "mxxqbn3gc5e8d0",
-   "real": 1797885024172,
-   "dsha": "febc1b3e7f1b58e093b12b6e9958d9be1069c0b0"
+   "ver": "mxxqfalqdd7e29",
+   "real": 1797885194606,
+   "dsha": "56c52b2ecb918502a1d021611c8a7fa6fd36a345"
   },
   "auto2": {
    "meta": {

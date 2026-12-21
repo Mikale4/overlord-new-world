@@ -132,6 +132,10 @@ Done, and deployed:
   - data/trick.js grants: Phantom Illusionist 1 phantom_double, 3 smoke_and_mirrors, 5 into_the_garden; Wicked Wonder
     1 full_sleeve, 3 jokers_wild, 5 wonderland; Grand Trickster 1 the_prestige, 3 grand_finale, 5 paradox. A test
     checks that every ability whose text names the Wonder Garden or Wonderland sits at its class's `max`.
+  - Into the Wonder Garden, made top tier ("bigger healing, more cards, whatever you think is good"): range 8 (was 6);
+    stepping in strips HEART_CLEANSE (poison, bleed, burn, fester, blind, slow, fear); she steps out with 30% HP and 3
+    cards (was 15% and 2). trickery.js `GARDEN_OUT` { step, paradox }: tkGarden stores heal/draw on `u.garden`;
+    Paradox keeps 15% and 2. Wonderland's teleport was cut to 9 steps (|dx|+|dz|) at the owner's word.
   - Wonderland, rebuilt to the owner's own rules (a second pass the same day; the first pass's shrink/grow, cards at
     the foes' turn start, sure blows, +1 draw and burnout are gone). `uses: 1`, target self, mp 20. Numbers in
     data/trick.js `WONDERLAND` (rounds 3, blink 9, regen 0.06, eva 20, cardChance 0.6, cardsMax 3, cardPower 0.45,

@@ -183,6 +183,26 @@ test('Paradox: once a battle the blow that would fell her does not happen; 2 tur
   assert.equal(g.b.tkSave(g.T), false);
 });
 
+test('Into the Wonder Garden: what ails her stays behind; out within 8 with 30% of her HP and 3 cards', () => {
+  const { b, T } = fight(60);
+  if (!T.abilities.includes('into_the_garden')) T.abilities.push('into_the_garden');
+  assert.deepEqual(b.abilityRange(T, ABILITIES.into_the_garden), [0, 8]);
+  T.hp = Math.round(T.maxHp * 0.3);
+  T.statuses.push({ id: 'poison', turns: 3, value: 4 }, { id: 'slow', turns: 2 }, { id: 'decoy', turns: 2, value: 1 });
+  T.mp = 99; T.acted = false;
+  b.act(T, 'into_the_garden', 3, 10);
+  assert.ok(T.garden && T.stowed, 'she is in the Wonder Garden');
+  assert.ok(!T.statuses.some((s) => s.id === 'poison' || s.id === 'slow'), 'the poison and the slow stay behind');
+  assert.ok(T.statuses.some((s) => s.id === 'decoy'), 'her own marks go with her');
+  const hp = T.hp, hand = T.tk.hand.length;
+  b.skipTurn = false;
+  b.tkStartTurn(T);
+  assert.ok(!T.garden && !T.stowed, 'out at the start of her next turn');
+  assert.equal(T.x, 3); assert.equal(T.z, 10);
+  assert.equal(T.hp, Math.min(T.maxHp, hp + Math.round(T.maxHp * 0.3)), '30% of her HP back');
+  assert.ok(T.tk.hand.length >= Math.min(b.tkMax(T), hand + 3), '3 cards drawn (then her turn\'s own draw)');
+});
+
 test('everything of hers that opens the Wonder Garden sits at the top rank of its class', () => {
   const garden = Object.keys(TRICK_ABILITIES).filter((id) => /Wonder Garden|Wonderland/.test(TRICK_ABILITIES[id].desc) && id !== 'long_throw');
   assert.deepEqual(garden.sort(), ['into_the_garden', 'paradox', 'wonderland']);

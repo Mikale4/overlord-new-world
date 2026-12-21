@@ -5338,8 +5338,9 @@ fight begins.
 
 **The Wonder Garden is top tier.** Everything of hers that opens it sits at the top rank of its class:
 - **Into the Wonder Garden** (Phantom Illusionist 5). She steps into the garden and nothing on the field can touch
-  her. At the start of her next turn she steps out at a cell she chose within 6, with 15% of her HP back and 2 cards
-  drawn.
+  her; poison, bleeding, burning, festering, blindness, slowness and fear stay behind on the field. At the start of
+  her next turn she steps out at a cell she chose within 8, with 30% of her HP back and 3 cards drawn. (Paradox's
+  garden still gives 15% and 2.)
 - **Wonderland** (Wicked Wonder 5) is her domain. Once a battle, the whole battlefield becomes the Wonder Garden
   until the start of her third turn after. The field glows pink and petals fall while it stands.
   - **Foes** are all slowed. Nothing resists it and nothing removes it while it stands.

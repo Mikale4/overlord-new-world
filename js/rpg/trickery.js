@@ -10,6 +10,8 @@ const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 const SUIT_LIST = ['S', 'H', 'C', 'D'];
 const HEART_CLEANSE = ['poison', 'bleed', 'burn', 'fester', 'blind', 'slow', 'fear'];
 const TEA_CLEANSE = ['fear', 'charm', 'slow', 'blind'];
+// what she steps out of the Wonder Garden with
+const GARDEN_OUT = { step: { heal: 0.3, draw: 3 }, paradox: { heal: 0.15, draw: 2 } };
 // what leaves her incapacitated, ending Wonderland at once (combat.js DISABLING, less a charm: a charmed one still acts)
 const DISABLED_BY = new Set(['stun', 'sleep', 'frozen', 'shutdown']);
 // what the ills of her cards are rolled as: a trick (her Trick power against Magic Defence, combat.js statusOddsRaw)
@@ -227,8 +229,8 @@ export const Trickery = {
       u.garden = null;
       this.unstow(u, g);
       this.emit({ type: 'text', uid: u.uid, text: `${u.name} steps out of the Wonder Garden.` });
-      this.heal(u, Math.round(u.maxHp * 0.15), u);
-      if (u.tk) this.tkDraw(u, 2);
+      this.heal(u, Math.round(u.maxHp * (g.heal ?? 0.15)), u);
+      if (u.tk) this.tkDraw(u, g.draw ?? 2);
       this.tkLand(u);
       if (!u.alive) return;
     }
@@ -397,7 +399,12 @@ export const Trickery = {
         this.emit({ type: 'text', uid: u.uid, text: `${u.name} hands out masks.` });
         return;
       }
-      case 'garden': return this.tkGarden(u, tx, tz, `${u.name} steps into the Wonder Garden, which is hers, and is gone.`);
+      case 'garden': {
+        // what ails her stays behind on the field
+        const left = u.statuses.filter((x) => HEART_CLEANSE.includes(x.id));
+        if (left.length) u.statuses = u.statuses.filter((x) => !left.includes(x));
+        return this.tkGarden(u, tx, tz, `${u.name} steps into the Wonder Garden, which is hers, and is gone${left.length ? ', and what ailed her stays behind' : ''}.`, 1, GARDEN_OUT.step);
+      }
       case 'stack': {
         this.tkDraw(u, 2);
         const low = this.tkLow(u);
@@ -549,8 +556,9 @@ export const Trickery = {
   },
   // into the Wonder Garden: off the field (as one swallowed is, rpg/racial.js stow) until the start of her next turn,
   // when she steps out at (x, z) or the nearest free cell to it
-  tkGarden(u, x, z, text, turns = 1) {
-    u.garden = { x, z, turns };
+  // out: what she steps out with (Into the Wonder Garden: 30% of her HP and 3 cards; Paradox: 15% and 2)
+  tkGarden(u, x, z, text, turns = 1, out = GARDEN_OUT.paradox) {
+    u.garden = { x, z, turns, heal: out.heal, draw: out.draw };
     this.emit({ type: 'text', uid: u.uid, text });
     this.stow(u, u);
   },
@@ -745,7 +753,8 @@ export const Trickery = {
         const threat = this.incoming(u, C);
         if (threat < u.hp * 0.5) return 0;
         const there = this.posValue(u, { x: tx, z: tz, cost: 0 }, C);
-        return threat * 1.2 + u.maxHp * 0.15 + 2 * card + there * 0.3 - cost;
+        const ails = u.statuses.reduce((v, x) => v + (HEART_CLEANSE.includes(x.id) ? 3 + (x.value || 2) * x.turns : 0), 0);
+        return threat * 1.2 + u.maxHp * GARDEN_OUT.step.heal + GARDEN_OUT.step.draw * card + ails + there * 0.3 - cost;
       }
       case 'stack': return Math.min(2, this.tkMax(u) - T.hand.length) * card * 0.8 - cost;
       case 'shuffle': {

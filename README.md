@@ -5335,6 +5335,8 @@ him when space allows. Move onto it with at least 100 current MP to board.
 Tap Exit to park it when an adjacent square is free. At zero MP the armor shuts down and ejects
 Rudeus to an adjacent tile. If surrounded, he lands on the nearest free tile within one height step.
 Each model has a different silhouette, from MK II’s buckler to MK Zero’s tower shield.
+His four looks and four suits are drawn on the same detailed voxel body as everyone else. With Detailed models off
+in Settings they use the plain blocky version. The Gatling is held level, aimed straight ahead.
 Late arrivals deploy their suit too. Battle snapshots retain the model, pilot, hull and mana. The suit takes hits first, while sleep, fear, stun and charm can reach
 the pilot. A wreck costs a seated pilot 20% maximum HP. Magic Armor Pilot improves hull capacity
 each rank, adds plating at 11 and 21 and an extra Gatling round at 26. The Gatling is mounted only.

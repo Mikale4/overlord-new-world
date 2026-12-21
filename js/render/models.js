@@ -10,6 +10,7 @@ import { buildBeast, buildBeastRace } from './beasts.js';
 import { umbrella as ttUmbrellaMesh } from './ttprops.js';
 import { ttUpdate } from './ttacts.js';
 import { buildHorror } from './horror.js';
+import { GREY_LOOKS, GREY_SCALE, GREY_COL } from './greyvox.js';
 
 const S = 0.0625; // voxel size in metres
 const geoCache = new Map();
@@ -362,7 +363,7 @@ function folkHumanoid(sp) {
   const worn = L.ghost ? new THREE.MeshLambertMaterial({ vertexColors: true }) : null;
   if (L.ghost) { mat.transparent = true; mat.opacity = mat.userData.opacity = 0.62; }
   const F = rigFolk(built, mat, worn || mat), J = F.joints;
-  if (sp.metal === 'crescent' && F.weapon) F.weapon.rotation.z = .26; // keep the crescent clear of the ear and cape
+  if ((sp.metal === 'crescent' || sp.metal === 'aqua_heartia') && F.weapon) F.weapon.rotation.z = .26; // keep the crescent (or Rudeus's crystal and its ring) clear of the ear and cape
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body); body.add(F.root); body.scale.setScalar(sc);
   root.userData.rig = {
@@ -1071,6 +1072,7 @@ function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest) {
   else if (wpn === 'spear' || wpn === 'halberd') wr = calm ? -totR - Math.PI / 2 + (poleRest ? 0.03 : 0.12) : swing ? 0 : -totR + 0.1;
   else if (wpn === 'gun') wr = calm ? -totR - Math.PI / 2 + 0.2 : -totR; // carried muzzle-up; levelled at the foe in a fight
   else if (wpn === 'pistol' && !calm) wr = -totR; // aimed straight ahead
+  else if (wpn === 'gatling') wr = -totR; // the Magic Armor's gatling (Rudeus's suits): always levelled straight ahead
   else if (wpn === 'wand' && (type === 'cast' || type === 'channel' || type === 'raise')) wr = -totR;
   else if (wpn === 'dagger' && type === 'thrust') wr = -totR;
   else if ((wpn === 'shuriken' || wpn === 'kunai') && !calm) wr = -totR; // ready to throw, point at the foe
@@ -1447,8 +1449,8 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
-  if(['rudeus','rudeus_road','rudeus_academy','rudeus_master'].includes(name))return greyModel(name);
-  if(['magic_frame','magic_frame_one','magic_frame_two','magic_frame_three','magic_frame_zero'].includes(name))return greyModel(name,name.slice(12)||'one');
+  if (GREY_LOOKS.includes(name)) return greyPreset(name);
+  if(['magic_frame','magic_frame_one','magic_frame_two','magic_frame_three','magic_frame_zero'].includes(name))return greyPreset(name,name.slice(12)||'one');
   if(name==='rimuru') return tempestGel();
   if(name==='rimuru_human'||name==='rimuru_lord') return humanoid({race:'human',sex:'f',canon:name,weapon:'sword',metal:'steel',hair:0x92d3f2,skin:0xffdfca,armor:'cloth',armorCol:name==='rimuru_lord'?0x191a28:0x304789,scale:.88});
   if (name === 'frieren') {
@@ -1468,6 +1470,23 @@ export function presetModel(name, o = {}) {
   if (FIELD_PROPS[name]) return fieldProp(name);
   const p = PRESETS[name] || PRESETS.bandit;
   return humanoid(randomLook(o.seed || name, p.race, { ...p, ...o.look }));
+}
+
+// Rudeus and his Magic Armor (MK I, II, III, Zero): with Detailed models on, built over the detailed body like everyone
+// else (render/greyvox.js); with them off, or if that build fails, the classic models below (greyModel).
+function greyPreset(name, suit) {
+  if (DETAILED) {
+    const sp = suit
+      ? { race: 'human', sex: 'm', canon: 'magic_frame_' + suit, weapon: 'gatling', metal: 'mk_' + suit, shield: 'mk_' + suit, hair: 0x232031, skin: 0xffdbb9, armor: 'plate', armorCol: GREY_COL[suit], scale: GREY_SCALE[suit] }
+      : { race: 'human', sex: 'm', canon: name, weapon: 'staff', metal: 'aqua_heartia', hair: 0xc08a50, skin: 0xffdbb9, armor: 'cloth', armorCol: GREY_COL[name], scale: GREY_SCALE[name] };
+    try {
+      const m = folkHumanoid(sp);
+      // (the far stand-in on the Fast setting is the classic body, render/lod.js: a gun and a tower shield stand in for the suit's)
+      m.userData.spec = suit ? { ...sp, canon: undefined, weapon: 'gun', metal: 'steel', shield: 'tower' } : sp;
+      return m;
+    } catch (e) { console.warn('Rudeus\'s detailed model failed; drawn the classic way.', name, e); }
+  }
+  return greyModel(name, suit);
 }
 
 // Half-cell detailing on the common humanoid skeleton, including the articulated gun arm.

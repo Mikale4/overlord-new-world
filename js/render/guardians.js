@@ -46,6 +46,7 @@
 // Gargantua: a castle golem of grey stone thirty metres tall, a small head sunk between boulder shoulders, red eyes,
 //   and a red heart of light in its chest with red lines running out over the stone.
 import { VX } from './vox.js';
+import { GREY_CANON, GREY_METALS, greyWeapon } from './greyvox.js';
 
 const H = VX.hash3, glow = VX.glow, TAU = Math.PI * 2;
 const ch = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -1496,10 +1497,13 @@ export const CANON = {
   victim: { look: victimLook, dress: victim },
   pandora: { look: pandoraLook, dress: pandora },
   gargantua: { look: gargantuaLook, dress: gargantua },
+  // Rudeus's four outfits and his Magic Armor (render/greyvox.js)
+  ...GREY_CANON,
 };
 // their weapons (named by "metal"): the parasol, Decapitation Fang, the Spuit Lance, Albedo's bardiche, Mare's staff
-export const CANON_METALS = new Set(['crescent', 'parasol', 'fang', 'spuit', 'bardiche', 'yggdrasil', 'cards']);
+export const CANON_METALS = new Set(['crescent', 'parasol', 'fang', 'spuit', 'bardiche', 'yggdrasil', 'cards', ...GREY_METALS]);
 export function canonWeapon(metal) {
+  if (GREY_METALS.has(metal)) return greyWeapon(metal); // Aqua Heartia, the Magic Armor's gatlings
   if (metal === 'crescent') return crescentGrid();
   if (metal === 'cards') return cardsGrid();
   if (metal === 'parasol') return parasolGrid();

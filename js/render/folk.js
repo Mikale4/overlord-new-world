@@ -10,6 +10,7 @@ import { ainzRegalia, guildStaff } from './ainz.js';
 import { CANON, CANON_METALS, canonWeapon, umbrellaGrid } from './guardians.js';
 import { signatureGrid, SIGNATURE } from './signature.js';
 import { TRAPTRICK } from './traptrick.js';
+import { GREY_SHIELDS, greyShield } from './greyvox.js';
 
 const S = 0.024, OLD = 0.0625, TAU = Math.PI * 2;
 const H = VX.hash3, glow = VX.glow;
@@ -1302,7 +1303,8 @@ export function heldGeos(sp) {
   const weapon = sp.weapon && sp.weapon !== 'none' && sp.weapon !== 'fist' ? (SIGNATURE[sp.sig] ? sigGeo(sp.sig) : cachedGeo('w:' + sp.weapon + ':' + sp.metal, () => VX.meshGrid(weaponGrid(sp.weapon === 'twin' ? 'greatsword' : sp.weapon === 'twin_dagger' ? 'dagger' : sp.weapon, sp.metal || 'iron'), S, {}))) : null;
   const shieldKind = sp.shield === 'tower' || sp.shield === 'umbrella' ? sp.shield : sp.shield ? ((ARMOR_ALIAS[sp.armor] || sp.armor) === 'plate' ? 'heater' : 'round') : null;
   // (Trap Trick's umbrella, furled, is carried in the off hand like a cane: render/guardians.js umbrellaGrid)
-  const shield = shieldKind ? cachedGeo('s:' + shieldKind + ':' + (sp.cape ?? 0x2a4a8a), () => VX.meshGrid(shieldKind === 'umbrella' ? umbrellaGrid() : shieldGrid(shieldKind, sp.cape ?? 0x2a4a8a), S, {})) : null;
+  // (the Magic Armor's own shields: render/greyvox.js)
+  const shield = GREY_SHIELDS.has(sp.shield) ? cachedGeo('s:' + sp.shield, () => VX.meshGrid(greyShield(sp.shield), S, {})) : shieldKind ? cachedGeo('s:' + shieldKind + ':' + (sp.cape ?? 0x2a4a8a), () => VX.meshGrid(shieldKind === 'umbrella' ? umbrellaGrid() : shieldGrid(shieldKind, sp.cape ?? 0x2a4a8a), S, {})) : null;
   // knuckles (or wraps) on both fists; a Legend or World pair has a model of its own
   const fistSig = (sp.weapon === 'fist' || sp.weapon === 'none') && SIGNATURE[sp.sig];
   const knuckles = fistSig ? sigGeo(sp.sig) : sp.weapon === 'fist' ? cachedGeo('k:' + (sp.metal || 'iron'), () => VX.meshGrid(knuckleGrid(sp.metal || 'iron'), S, {})) : null;

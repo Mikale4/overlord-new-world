@@ -126,6 +126,19 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Rudeus rebuilt in the game's voxel style.** His looks and suits were built on `classicHumanoid` (the old blocky body,
+  big voxels); everyone else uses `folkHumanoid` (people.js, 2.4 cm voxels). New `js/render/greyvox.js` rebuilds all eight
+  over the detailed body as CANON entries (`GREY_CANON`, merged into guardians.js `CANON`), keeping the contributor's
+  colours and design. Looks: road cloak (hood, chest flap, satchel), academy whites (red stripe, badge, collar),
+  grey coat, dark master mantle with a long cape; each has the ahoge, the gloved left hand, and the Aqua Heartia staff
+  (`greyWeapon('aqua_heartia')`, through `CANON_METALS`). Suits (`magic_frame_one/two/three/zero`): plated bodies with
+  bands, helms (MK I antenna, MK II rounded with fins, MK III crest, Zero horns), lit visors, thrusters on III/Zero,
+  the gatling (`greyWeapon('mk_*')`) and own shields (`GREY_SHIELDS` in folk.js heldGeos). models.js `greyPreset`
+  builds them when Detailed models is on and falls back to the old `greyModel` when it is off or on an error;
+  `userData.spec` gives lod.js a classic far stand-in. holdWeapon now levels a 'gatling' straight ahead when ready
+  or firing (before, it pointed up, on both bodies). His kit and mechanics are unchanged. Checked: pictures of all
+  eight beside Frieren, Climb, Momon and the Death Knight; animations; a two-player fight with boarding, firing and
+  leaving MK II (same battle hash on both screens, no errors).
 - **Rudeus in two-player co-op, tested; one crash fixed.** Two browsers (host and guest, each with their own storage)
   through the local PeerJS/MQTT servers. These matched on both screens: his start spot, level and route, the intro (host-timed,
   `metGreyrat` per player), the talk lock ("busy" for the other player), Help with testing from the guest raising his level on

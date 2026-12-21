@@ -962,6 +962,7 @@ export class UI {
       <label>Camera sensitivity <input id="sens" type="range" min="0.4" max="2" step="0.1" value="${s.sens}"></label>
       <label class="chk"><input id="inv" type="checkbox" ${s.invertY ? 'checked' : ''}> Invert camera Y</label>
       <label class="chk"><input id="film" type="checkbox" ${s.filmLook !== false ? 'checked' : ''}> Film look (tone mapping, sun haze, vignette)</label>
+      <label>Colours <select id="cols">${[['vivid', 'Vivid: shaded like Trap Trick, deep creases, brighter light'], ['legacy', 'Legacy colours: the earlier, flatter Overlord look']].map(([v, n]) => `<option ${(s.colours === 'legacy' ? 'legacy' : 'vivid') === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
       <label class="chk"><input id="detp" type="checkbox" ${s.detailed !== false ? 'checked' : ''}> Detailed models (people and animals in fine 2.4 cm voxels; off is faster on slow phones)</label>
       <label class="chk"><input id="fps" type="checkbox" ${s.showFps ? 'checked' : ''}> Show frame rate (at the top: frames a second, the game's own work a frame, the slowest frame, and the graphics setting)</label>
       ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.rimuru ? `<label class="chk"><input type="checkbox" data-add-tempest> Add Rimuru permanently to this save at level 1.</label>` : ''}
@@ -999,7 +1000,7 @@ export class UI {
         s[key] = typeof def === 'number' ? Number(value) : value;
       }
       s.graphics = $('#gfx', m).value; s.viewDistance = +$('#vd', m).value; s.pixelRatio = +$('#pr', m).value; s.timeScale = +$('#ts', m).value; s.sens = +$('#sens', m).value;
-      s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked; s.threatInfo = $('#thr', m).value; s.minimap = $('#mm', m).value; s.showFps = $('#fps', m).checked; s.musicStyle = $('#mstyle', m).value;
+      s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.colours = $('#cols', m).value; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked; s.threatInfo = $('#thr', m).value; s.minimap = $('#mm', m).value; s.showFps = $('#fps', m).checked; s.musicStyle = $('#mstyle', m).value;
       m.querySelectorAll('[data-vol]').forEach((r) => { s[r.dataset.vol] = +r.value; });
       this.g.saveSettings(); this.g.applySettings();
       this.toast('Settings applied.');

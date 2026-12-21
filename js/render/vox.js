@@ -24,6 +24,16 @@ import * as THREE from '../../vendor/three/three.module.min.js';
    - Colours are 0xRRGGBB; VX.glow(c) makes a voxel unlit (gems, highlights).
    ========================================================================== */
 
+  /* COLOURS. Vivid (the default): face shade, occlusion and jitter scale each voxel's colour as it was painted, and only
+     then is it turned linear for the renderer, the way Trap Trick shades -- shadowed faces and creases go properly dark
+     and the paint reads as painted. Legacy colours (Settings): the scale is applied to the linear colour instead, this
+     game's look before, which keeps shadowed faces close to the lit ones (flatter, paler). Read when a mesh is built,
+     so a switch needs the models rebuilt (folk.js clearMeshCaches). */
+  export const LOOK = { vivid: true };
+  const LUT = new Float32Array(4097);
+  for (let i = 0; i <= 4096; i++) { const x = i / 4096; LUT[i] = x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }
+  export const toLin = v => (v >= 1 ? 1 : v <= 0 ? 0 : LUT[(v * 4096 + 0.5) | 0]);
+
   const GLOW = 0x1000000;
   const glow = c => (c & 0xffffff) | GLOW;
   const isGlow = c => (c & GLOW) !== 0;
@@ -118,8 +128,14 @@ import * as THREE from '../../vendor/three/three.module.min.js';
     const off = opts.offset || [0, 0, 0], cy = Math.cos(-(opts.yaw || 0)), sy = Math.sin(-(opts.yaw || 0));
     const out = { lit: { p: [], n: [], c: [], i: [] }, glow: { p: [], n: [], c: [], i: [] } };
     const solid = opts.solid || ((x, y, z) => grid.has(x, y, z));
-    const col = new THREE.Color();
-    const sub = new THREE.Color();
+    const col = new THREE.Color(), V = LOOK.vivid, cb = [0, 0, 0], sb = [0, 0, 0];
+    // a voxel's colour as the shading scales it: as painted (vivid) or made linear first (legacy)
+    const baseOf = (rgb, c) => {
+      if (V) { c[0] = ((rgb >> 16) & 255) / 255; c[1] = ((rgb >> 8) & 255) / 255; c[2] = (rgb & 255) / 255; }
+      else { col.setHex(rgb); c[0] = col.r; c[1] = col.g; c[2] = col.b; }
+      return c;
+    };
+    const push3 = (A, c, k) => (V ? A.push(toLin(c[0] * k), toLin(c[1] * k), toLin(c[2] * k)) : A.push(Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k)));
     /* one face, n x n squares: corners and ambient occlusion interpolate across it; colour comes from the grid's tex */
     const emitFine = (B, C4, aos, n, F, j, rgb, nx, ny, nz) => {
       const L = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -129,13 +145,13 @@ import * as THREE from '../../vendor/three/three.module.min.js';
         const u0 = i / n, u1 = (i + 1) / n, w0 = k / n, w1 = (k + 1) / n, mid = P((u0 + u1) / 2, (w0 + w1) / 2);
         let c = grid.tex.color(mid[0], mid[1], mid[2], rgb);
         if (c == null || c < 0) c = rgb;
-        sub.setHex(c & 0xffffff);
+        baseOf(c & 0xffffff, sb);
         const base = B.p.length / 3;
         for (const [u, w] of [[u0, w0], [u1, w0], [u1, w1], [u0, w1]]) {
           const q = P(u, w), px = q[0] - off[0], py = q[1] - off[1], pz = q[2] - off[2];
           B.p.push((px * cy + pz * sy) * s, py * s, (-px * sy + pz * cy) * s); B.n.push(nx, ny, nz);
           const kk = F.s * A(u, w) * j;
-          B.c.push(Math.min(1, sub.r * kk), Math.min(1, sub.g * kk), Math.min(1, sub.b * kk));
+          push3(B.c, sb, kk);
         }
         B.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
       }
@@ -145,7 +161,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
     const merge = opts.merge != null ? opts.merge : grid.merge, pend = merge ? new Map() : null;
     grid.each((x, y, z, v) => {
       const g = isGlow(v), B = g ? out.glow : out.lit, rgb = v & 0xffffff;
-      col.setHex(rgb);
+      baseOf(rgb, cb);
       const j = 1 + (hash3(x, y, z) - 0.5) * 2 * (g ? jit * 0.3 : jit);
       for (let fi = 0; fi < 6; fi++) {
         const F = FACES[fi];
@@ -191,7 +207,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
           const px = q[0] - off[0], py = q[1] - off[1], pz = q[2] - off[2];
           B.p.push((px * cy + pz * sy) * s, py * s, (-px * sy + pz * cy) * s); B.n.push(nx, dy, nz);
           const k = (g ? 1 : F.s * AO[aos[ci]]) * j;
-          B.c.push(Math.min(1, col.r * k), Math.min(1, col.g * k), Math.min(1, col.b * k));
+          push3(B.c, cb, k);
         });
         if (aos[0] + aos[2] > aos[1] + aos[3]) B.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
         else B.i.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
@@ -200,8 +216,8 @@ import * as THREE from '../../vendor/three/three.module.min.js';
     if (pend) for (const L of pend.values()) {          // the greedy pass: grow each rectangle along u, then along w
       const F = FACES[L.fi], na = NAX[L.fi], ax = AXES[L.fi], B = L.g ? out.glow : out.lit;
       const [dx, dy, dz] = F.d, nx = dx * cy + dz * sy, nz = -dx * sy + dz * cy;
-      col.setHex(L.rgb);
-      const cols = L.aos.map(a => { const k = (L.g ? 1 : F.s * AO[a]) * L.j; return [Math.min(1, col.r * k), Math.min(1, col.g * k), Math.min(1, col.b * k)]; });
+      baseOf(L.rgb, cb);
+      const cols = L.aos.map(a => { const t = []; push3(t, cb, (L.g ? 1 : F.s * AO[a]) * L.j); return t; });
       const cells = [...L.cells.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]), done = new Set();
       const ck = (u, w) => (u + 1024) * 4096 + w + 1024, has = (u, w) => L.cells.has(ck(u, w)) && !done.has(ck(u, w));
       for (const [u0, w0] of cells) {
@@ -350,4 +366,4 @@ import * as THREE from '../../vendor/three/three.module.min.js';
     return m;
   }
 
-  export const VX = { Grid, Model, glow, isGlow, meshGrid, meshPair, object, litMat, glowMat, grainMat, hash3, sky };
+  export const VX = { Grid, Model, glow, isGlow, meshGrid, meshPair, object, litMat, glowMat, grainMat, hash3, sky, LOOK, toLin };

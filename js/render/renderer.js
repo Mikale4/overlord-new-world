@@ -4,6 +4,7 @@ import { meshChunk } from '../world/mesher.js';
 import { WORLD } from '../world/geo.js';
 import { clamp, lerp, smoothstep, hash2 } from '../core/math.js';
 import { profileOf, renderScale, viewChunks } from './quality.js';
+import { LOOK } from './vox.js';
 
 const TERRAIN_VS = `
 attribute vec3 acol; attribute vec2 lit; attribute float apat;
@@ -356,7 +357,10 @@ export class Renderer {
     this.U.uFogFar.value = far; this.U.uFogNear.value = far * (mist > 0.3 ? 0.05 : 0.45);
     this.scene.fog.color.copy(fogCol); this.scene.fog.near = this.U.uFogNear.value; this.scene.fog.far = far;
     this.sun.position.copy(lightDir).multiplyScalar(60);
-    const gain = this.settings.filmLook !== false ? 1.3 : 1; // tone mapping darkens the lit models; give them back their light
+    // tone mapping darkens the lit models; give them back their light. Vivid colours (vox.js LOOK, the default) shade the
+    // models the way Trap Trick does, deeper in the creases and the sides away from the light, and light them half again
+    // as brightly, so a lit face shows its colour as it was painted
+    const gain = (this.settings.filmLook !== false ? 1.3 : 1) * (LOOK.vivid ? 1.5 : 1);
     this.sun.color.copy(sunCol); this.sun.intensity = 1.5 * gain;
     this.hemi.color.copy(amb).multiplyScalar(1.4); this.hemi.groundColor.copy(amb).multiplyScalar(0.55); this.hemi.intensity = 1.2 * gain;
     this.cloudMat.color.copy(new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.55, 0.57, 0.6), cloud)).multiplyScalar(0.25 + 0.75 * day + dusk * 0.2);

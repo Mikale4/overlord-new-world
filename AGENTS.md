@@ -126,6 +126,33 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Vivid colours (the default) and Legacy colours.** The owner asked for the Trap Trick look on everyone: "let this
+  be the default moving forward. And then the Overlord colors can be called legacy colors". Settings `colours`
+  ('vivid' | 'legacy', DEFAULT_SETTINGS 'vivid'). README "Colours: Vivid or Legacy colours".
+  - render/vox.js `LOOK.vivid` and `toLin` (a 4097-entry sRGB→linear LUT). In meshGrid, Vivid multiplies the
+    painted sRGB colour by the shade k (face × AO × jitter) and then converts it to linear, as Trap Trick's r128
+    legacy pipeline effectively does. Legacy converts first and then multiplies (flatter). models.js Grid.geometry
+    does the same for classic bodies.
+  - renderer.js updateEnv: the character lights (sun, hemi) get ×1.5 under Vivid. Terrain and props use their own
+    shaders and are untouched.
+  - models.js `setVividColours(on)` flips LOOK, clears geoCache and folk.js CACHE (`clearFolkCache`). It returns
+    true on a change; game.js applySettings then calls rebuildModels/refreshPlayerModel.
+  - Why (measured): with equal light (×π for the newer three.js), the colour pipeline alone is only 5–9% darker.
+    The flat, dull look came from dimmer character lights, the Film look, shade and AO applied in linear space,
+    and muted villager palettes.
+  - Tests: tests/colours.test.mjs (3).
+- **Trap Trick's own model.** render/traptrick.js is her game's js/trap-trick.js (Mikale4/trap-trick) as an ES
+  module, unchanged but for the wrapper. `TRAPTRICK.build()` gives {model, meta:{S,J,C,panels,chains,dangles,
+  sockets}}.
+  - folk.js trapTrickGeo (cached 'tt:own') meshes it and its head/hand variants. rigTrapTrick(sp, mat) assembles it,
+    hides 'crown', and puts grip groups at the gripL/gripR sockets. heldGeos(sp) (split out of buildFolk) gives the
+    weapon, twin, umbrella shield and knuckles.
+  - models.js trapTrickOwn(sp) maps her joints onto the humanoid rig contract (hips, spine, head, uArm/fArm,
+    thigh/shin, handL/R). `rig.splay` 0.36 opens her arms like her own idle. `rig.tt` drives ttMotion: skirt panel
+    flare from knee/foot (ported from her anim.js) plus pace, hair, bow tails, belt cards, blinks, a face by state
+    or action, and grip/relax hands.
+  - presetModel('trap_trick') uses it under DETAILED, with humanoid(sp) as the fallback and for Detailed off.
+  - docs/traptrick.png was redrawn from it. Tests: tests/traptrick.test.mjs (15).
 - **Trap Trick (Maron), the third guest.** She is the owner's own character, from their game Trap Trick. The owner
   asked: "get real creative and unique... make develop new mechanics." README "Trap Trick (Maron)" has the player's
   view. Code:
@@ -156,10 +183,11 @@ Done, and deployed:
     permanently" (solo or host).
   - **Items.** tt_deck 'Fifty-Two Wonders' (kind 'cards', tatk, grow), tt_umbrella 'Raincheck' (off hand, grants
     open_umbrella, status 'brolly'), tt_dress 'Curtain Call'. All are `only: 'trap_trick'`, rarity 'legend'.
-  - **Models.** presetModel('trap_trick') has the detailed rig plus a classic weaponGrid 'cards' case and a classic
-    umbrella shield. render/signature.js SIGNATURE has tt_deck. vfx.js has 'trapcard' and 'wonder' grounds.
-    battleview.js tkHand shows her hand face up to her side and face down to foes.
-  - **Tests.** tests/traptrick.test.mjs (14). The itemstats SHOWN set gained tatk and grow.
+  - **Models.** presetModel('trap_trick') with DETAILED is her own model (see "Trap Trick's own model" above); a
+    classic weaponGrid 'cards' case and a classic umbrella shield serve Detailed off. render/signature.js
+    SIGNATURE has tt_deck. vfx.js has 'trapcard' and 'wonder' grounds. battleview.js tkHand shows her hand face up
+    to her side and face down to foes.
+  - **Tests.** tests/traptrick.test.mjs (15). The itemstats SHOWN set gained tatk and grow.
   - **Balance, from SP sims.** Ogre packs: L20 5/6, L35 6/6, L50 4/6. Vampire brides at L73: 3/3. A pair of elder
     lich bosses at L73: 0/3. They outrange her; this is left as a matchup.
   - **Owner choices not yet confirmed:** the level 18-23 start, Maron at trust 30, Int+Dex, Magician as racial, the 15→9

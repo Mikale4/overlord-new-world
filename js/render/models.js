@@ -1,8 +1,9 @@
 // Voxel character and monster models built from small voxel grids, with simple procedural animation.
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
-import { buildFolk, rigFolk, FOLK_S, raceHair, BREW_COL, signatureMesh } from './folk.js';
+import { buildFolk, rigFolk, rigTrapTrick, FOLK_S, raceHair, BREW_COL, signatureMesh, clearFolkCache } from './folk.js';
 import { SIGNATURE } from './signature.js';
+import { LOOK, toLin } from './vox.js';
 export { BREW_COL };
 import { buildBeast, buildBeastRace } from './beasts.js';
 import { buildHorror } from './horror.js';
@@ -34,7 +35,7 @@ class Grid {
     const F = [[1, 0, 0, [0, 1, 0], [0, 0, 1]], [-1, 0, 0, [0, 0, 1], [0, 1, 0]], [0, 1, 0, [0, 0, 1], [1, 0, 0]], [0, -1, 0, [1, 0, 0], [0, 0, 1]], [0, 0, 1, [1, 0, 0], [0, 1, 0]], [0, 0, -1, [0, 1, 0], [1, 0, 0]]];
     for (const [key, c] of this.m) {
       const x = ((key >> 16) & 255) - 128, y = ((key >> 8) & 255) - 128, z = (key & 255) - 128;
-      const rgb = lin(c);
+      const rgb = LOOK.vivid ? [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255] : lin(c);   // (vox.js LOOK)
       for (const [nx, ny, nz, u, v] of F) {
         if (this.m.has(this.k(x + nx, y + ny, z + nz))) continue;
         const bx = x + (nx > 0 ? 1 : 0), by = y + (ny > 0 ? 1 : 0), bz = z + (nz > 0 ? 1 : 0);
@@ -43,7 +44,8 @@ class Grid {
           pos.push((bx + u[0] * cu + v[0] * cv + ox) * s, (by + u[1] * cu + v[1] * cv + oy) * s, (bz + u[2] * cu + v[2] * cv + oz) * s);
           nrm.push(nx, ny, nz);
           const sh = ny > 0 ? 1.0 : ny < 0 ? 0.7 : 0.9;
-          col.push(rgb[0] * sh, rgb[1] * sh, rgb[2] * sh);
+          if (LOOK.vivid) col.push(toLin(rgb[0] * sh), toLin(rgb[1] * sh), toLin(rgb[2] * sh));
+          else col.push(rgb[0] * sh, rgb[1] * sh, rgb[2] * sh);
         }
         idx.push(n0, n0 + 1, n0 + 2, n0, n0 + 2, n0 + 3);
       }
@@ -336,6 +338,14 @@ function weaponGrid(type, metal) {
 // Detailed people (folk.js, Trap Trick's 2.4 cm builder) or the classic blocky ones; a setting chooses.
 let DETAILED = true, folkFailed = false;
 export function setDetailedPeople(on) { DETAILED = on !== false; }
+// Settings → Colours: Vivid (true, the default) or Legacy colours (false). Returns whether it changed; if it did, every
+// cached mesh is forgotten and the caller rebuilds the models that are showing (Game.applySettings).
+export function setVividColours(on) {
+  on = on !== false;
+  if (LOOK.vivid === on) return false;
+  LOOK.vivid = on; geoCache.clear(); clearFolkCache();
+  return true;
+}
 export function detailedPeople() { return DETAILED; }
 // how a weapon is carried when not fighting (a turn of the fist about x): blades lowered, a spear upright
 const REST_TILT = { sword: 1.0, katana: 1.0, pistol: 1.1, dagger: 1.1, kunai: 1.1, whip: 0.3, axe: 0.9, mace: 0.9, club: 0.9, holy: 0.8, wand: 0.9, greatsword: 0.55, twin: 0.55, flamberge: 0.55, greataxe: 0.6, spear: -1.45, halberd: -1.45, banner: -1.45 };
@@ -373,6 +383,80 @@ function folkHumanoid(sp) {
   if (sp.bigArm) J.uArmR.scale.setScalar(sp.bigArm); // Zenberu's right arm, far bigger than his left
   addShadow(root, 0.4 * sc * (d.r.big ? 1.15 : 1));
   return root;
+}
+
+// Trap Trick in her own model from her own game (render/traptrick.js, rigged by folk.js rigTrapTrick), at her game's
+// size: 1.65 m to the top of her head, 1.92 m to the top of her hat. Her joints drive this game's animation (animate);
+// her skirt panels, ringlets, bow tails and dangling cards move on their own, and she blinks and changes face (ttMotion).
+const TT_S = 0.024;
+function trapTrickOwn(sp) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const F = rigTrapTrick(sp, mat), J = F.joints, M = F.meta, sc = sp.ownScale || 1;
+  const root = new THREE.Group(), body = new THREE.Group();
+  root.add(body); body.add(F.root); body.scale.setScalar(sc);
+  F.root.position.y = 0.5 * TT_S; // (the soles' voxels stand on the ground, as in her game)
+  const chain = (kind, front) => M.chains.filter((c) => c.kind === kind && !!c.front === front).flatMap((c) => c.names.map((n, i) => ({ j: J[n], i })));
+  root.userData.rig = {
+    body, hips: F.frames.hips, torso: J.spine, head: J.head, armL: J.uArmL, armR: J.uArmR, legL: J.thighL, legR: J.thighR,
+    shinL: J.shinL, shinR: J.shinR, foreL: J.fArmL, foreR: J.fArmR, lHand: F.handL, rHand: F.handR, rWeapon: F.weapon, frame: F.root,
+    legLen: M.J.pelvis * TT_S / S, scale: sc, kind: 'humanoid', mirror: true, lieY: 0.16 * sc,
+    rest: REST_TILT[sp.weapon] || 0, twin: !!F.held.twin, cradle: false,
+    splay: 0.36, // her arms held a little out from her sides, clear of the skirt, as in her game
+    tt: {
+      F, J, blinkT: 2 + Math.random() * 3, blink: 0, face: 'smug',
+      panels: M.panels.map((p) => ({ j: J[p.name], dx: Math.sin(p.th), dz: Math.cos(p.th), f: 0, v: 0 })),
+      hair: chain('hair', false), locks: chain('hair', true), tails: chain('tail', false), dangles: M.dangles.map((d) => J[d.name]).filter(Boolean),
+    },
+  };
+  root.userData.weapon = sp.weapon || 'none'; root.userData.metal = sp.metal;
+  root.userData.shield = !!sp.shield;
+  root.userData.mat = mat;
+  root.userData.height = 80.5 * TT_S * sc;
+  root.userData.spec = sp; // (the far stand-in on the Fast setting is the classic body: render/lod.js)
+  addShadow(root, 0.4 * sc);
+  return root;
+}
+// Her secondary motion and face, after the pose (animate): each skirt panel flares out from the knee under it and with
+// her pace, the ringlets and bow tails stream back as she moves, the cards on her hem and hat swing; she blinks every
+// few seconds, smiles in a fight, winces when struck, shuts her eyes asleep or fallen.
+const _tk = new THREE.Vector3(), _tq = new THREE.Quaternion();
+function ttMotion(R, t, dt, state, act) {
+  const T = R.tt, moving = state === 'walk' || state === 'run', run = state === 'run', lying = state === 'dead' || state === 'sleep';
+  const knees = ['L', 'R'].map((s) => {
+    const th = T.J['thigh' + s], sh = T.J['shin' + s], x0 = s === 'L' ? 3 : -3;
+    const k = _tk.set(0, -14, 0).applyQuaternion(th.quaternion), kx = x0 + k.x, kz = k.z;
+    _tq.copy(th.quaternion).multiply(sh.quaternion);
+    const f = _tk.set(0, -13, 0).applyQuaternion(_tq);
+    return { kx, kz, fx: kx + f.x, fz: kz + f.z };
+  });
+  const v = moving ? (run ? 6 : 2.6) : 0, k = Math.min(dt, 0.05);
+  for (const p of T.panels) {
+    let push = 0;
+    for (const q of knees) push = Math.max(push, (q.kx * p.dx + q.kz * p.dz - 3.6) * 0.07, (q.fx * p.dx + q.fz * p.dz - 8) * 0.055);
+    const tgt = 0.02 + push + Math.max(-0.14, Math.min(0.22, -v * p.dz * 0.035)) + (lying ? 0.1 : 0);
+    p.v += (150 * (tgt - p.f) - 13 * p.v) * k; p.f += p.v * k;
+    p.f = Math.max(-0.2, Math.min(1.3, p.f));
+    p.j.rotation.x = -p.f;
+  }
+  const back = moving ? (run ? 0.38 : 0.16) : 0.02;
+  for (const h of T.hair) h.j.rotation.x = back * (h.i ? 0.6 : 1) + Math.sin(t * 1.7 + h.i) * 0.025;
+  for (const h of T.locks) h.j.rotation.x = -back * 0.25 + Math.sin(t * 1.9 + h.i) * 0.02;
+  for (const h of T.tails) h.j.rotation.x = back * 1.2 + Math.sin(t * 2.3 + h.i) * 0.04;
+  for (const [i, d] of T.dangles.entries()) { d.rotation.x = Math.sin(t * 2.1 + i) * (moving ? 0.25 : 0.08) - (moving ? 0.1 : 0); d.rotation.z = Math.sin(t * 1.6 + i * 2) * 0.06; }
+  // her face
+  T.blinkT -= dt;
+  if (T.blinkT <= 0) { T.blink = 0.13; T.blinkT = 2 + Math.random() * 3.5; }
+  if (T.blink > 0) T.blink -= dt;
+  const type = act?.type;
+  let face = state === 'ready' ? 'smile' : 'smug';
+  if (type === 'cheer' || type === 'wave' || type === 'raise') face = 'happy';
+  else if (type === 'cast' || type === 'channel' || type === 'draw' || type === 'shoot') face = 'wink';
+  else if (type === 'stagger' || state === 'hit') face = 'surprised';
+  if (lying || state === 'doze') face = 'blink';
+  else if (T.blink > 0 && (face === 'smug' || face === 'smile' || face === 'surprised')) face = 'blink';
+  T.F.setVariant('head', face);
+  T.F.setVariant('handR', R.rWeapon ? 'grip' : 'relax');
+  T.F.setVariant('handL', T.F.handL.children.length ? 'grip' : 'relax');
 }
 
 // Build a humanoid. Returns a Group with userData.rig for animation.
@@ -836,6 +920,7 @@ export function animate(model, dt, state, speed = 1) {
   const mx = R.mirror ? -1 : 1;
   if (act?.left) { [al, ar] = [ar, al]; [alz, arz] = [-arz, -alz]; } // a blow with the off hand: the arms trade places
   R.armL.rotation.x = al; R.armR.rotation.x = ar; R.armL.rotation.z = alz * mx; R.armR.rotation.z = arz * mx;
+  if (R.splay) { R.armL.rotation.z += R.splay; R.armR.rotation.z -= R.splay; } // (Trap Trick's arms clear her skirt)
   R.torso.rotation.x = state === 'hit' && !act ? -0.25 : tx;
   R.torso.rotation.y = ty * mx;
   if (R.shinL) {
@@ -893,6 +978,7 @@ export function animate(model, dt, state, speed = 1) {
   if (u.arms2) u.arms2.forEach((a, i) => { a.rotation.x = Math.sin(t * 1.3 + i * 1.9) * 0.08 - (act ? 0.35 : 0); a.rotation.z = (i ? -1 : 1) * Math.sin(t * 0.9 + i) * 0.05; });
   if (u.flames) u.flames.rotation.y = t * 0.6;
   if (u.wings) u.wings.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (-0.5 + Math.sin(t * 2) * 0.12); });
+  if (R.tt) ttMotion(R, t, dt, state, act);
 }
 // The Dark Young: a slow lumbering gait on its goat legs, the trunk swaying, every tentacle writhing on its own
 // rhythm (each joint further out swings wider, so the motion travels down it), the arms and the front of the
@@ -1328,7 +1414,12 @@ export function presetModel(name, o = {}) {
     return humanoid({race:'elf', sex:'f', canon:'frieren', weapon:'staff', metal:'crescent',
       hair:0xdddaf0, skin:0xffdfcb, armor:'cloth', armorCol:0xfffbf4, scale:.91});
   }
-  if (name === 'trap_trick') return humanoid({ race: 'human', sex: 'f', canon: 'trap_trick', weapon: 'cards', metal: 'cards', shield: 'umbrella', hair: 0xf2559f, skin: 0xffe2cf, armor: 'dress', armorCol: 0x1e2260, scale: 0.9 });
+  if (name === 'trap_trick') {
+    // her own model from her own game (trapTrickOwn) with Detailed models on; the classic blocky body with them off
+    const sp = { race: 'human', sex: 'f', canon: 'trap_trick', weapon: 'cards', metal: 'cards', shield: 'umbrella', hair: 0xf2559f, skin: 0xffe2cf, armor: 'dress', armorCol: 0x1e2260, scale: 0.9 };
+    if (DETAILED) { try { return trapTrickOwn(sp); } catch (e) { console.warn('Trap Trick\'s own model failed; she is drawn as a dressed townswoman.', e); } }
+    return humanoid(sp);
+  }
   if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
   if (name === 'horror') return horror(o.scale || 6);
   if (FIELD_PROPS[name]) return fieldProp(name);

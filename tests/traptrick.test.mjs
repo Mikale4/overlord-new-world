@@ -276,3 +276,33 @@ test('her model: drawn in her own dress with her deck and umbrella, on either se
   assert.ok(c.userData.rig.lHand.children.length > 0, 'the umbrella in her off hand');
   assert.ok(c.userData.rig.rHand.children.length > 0, 'the deck in her hand');
 });
+
+test('her model is her own, from her game: her joints, faces and hands, animated by this game', async () => {
+  const M = await import('../js/render/models.js');
+  const { TRAPTRICK } = await import('../js/render/traptrick.js');
+  const m = M.presetModel('trap_trick'), R = m.userData.rig, T = R.tt;
+  assert.ok(T, 'detailed models on: her own model, not a dressed townswoman');
+  const { model } = TRAPTRICK.build();
+  for (const n of model.order) assert.ok(T.J[n], 'her joint ' + n);
+  assert.equal(T.panels.length, 12, 'twelve skirt panels');
+  assert.deepEqual(Object.keys(T.F.active).sort(), ['handL', 'handR', 'head']);
+  assert.ok(Math.abs(m.userData.height - 80.5 * 0.024) < 1e-9, '1.92 m to the top of her hat');
+  assert.ok(R.rHand.children.length > 0 && R.lHand.children.length > 0, 'deck in her right hand, umbrella in her left');
+  // posed by the game's animation: standing, walking (the skirt flares from the knee coming forward), fighting, fallen
+  for (const st of ['idle', 'walk', 'run', 'ready', 'sit', 'dead']) for (let i = 0; i < 20; i++) M.animate(m, 0.033, st);
+  M.animate(m, 0.033, 'idle'); M.playAction(m, 'attack', 0.5);
+  for (let i = 0; i < 20; i++) M.animate(m, 0.033, 'walk');
+  assert.ok(Math.max(...T.panels.map((p) => -p.j.rotation.x)) > 0.15, 'a panel flares as she walks');
+  assert.equal(T.F.active.handR, 'grip');
+  for (let i = 0; i < 30; i++) M.animate(m, 0.033, 'dead');
+  assert.equal(T.F.active.head, 'blink', 'eyes shut, fallen');
+  // the hips stand at her own pelvis, so her soles meet the ground
+  for (let i = 0; i < 90; i++) M.animate(m, 0.033, 'idle'); // (she gets up again over a second or two)
+  m.updateMatrixWorld(true);
+  const THREE = await import('../vendor/three/three.module.min.js');
+  const b = new THREE.Box3(); m.traverseVisible((o) => { if (o.isMesh && o !== m.userData.shadow) b.expandByObject(o); });
+  assert.ok(Math.abs(b.min.y) < 0.03, 'soles on the ground: ' + b.min.y.toFixed(3));
+  // with Detailed models off she is the classic blocky body, as everyone is
+  M.setDetailedPeople(false);
+  try { assert.ok(!M.presetModel('trap_trick').userData.rig.tt); } finally { M.setDetailedPeople(true); }
+});

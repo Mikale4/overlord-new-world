@@ -9,6 +9,7 @@ import { PEOPLE } from './people.js';
 import { ainzRegalia, guildStaff } from './ainz.js';
 import { CANON, CANON_METALS, canonWeapon, umbrellaGrid } from './guardians.js';
 import { signatureGrid, SIGNATURE } from './signature.js';
+import { TRAPTRICK } from './traptrick.js';
 
 const S = 0.024, OLD = 0.0625, TAU = Math.PI * 2;
 const H = VX.hash3, glow = VX.glow;
@@ -1264,6 +1265,10 @@ function cachedGeo(key, fn) {
   return v;
 }
 
+// Settings → Colours switched (vox.js LOOK): forget every cached mesh so the next build uses the new shading. Models that
+// are showing keep theirs until rebuilt (Game.applySettings rebuilds them).
+export function clearFolkCache() { CACHE.clear(); }
+
 // the lowest row of the left fist (where the grip goes), and the finished, meshed model
 function handLow(M, r) { let lowY = 99; M.parts.fArmL.grid.each((x, y) => { if (y < lowY && Math.abs(x - r.armX) <= 1) lowY = y; }); return lowY; }
 function finish(M, r, lowY, extras, own) {
@@ -1287,6 +1292,12 @@ export function buildFolk(sp, R) {
     if (A.off) reseatHead(out, A.r, A.off, A.r.HR);
     return out;
   });
+  return { data, ...heldGeos(sp), scale: D.scale };
+}
+
+// What a person carries, meshed (cached): the weapon, a second one in the off hand, a shield (or Trap Trick's umbrella),
+// knuckles. Shared by the townsfolk builder and Trap Trick's own model (rigTrapTrick).
+export function heldGeos(sp) {
   // a Legend, Divine or World weapon has a model of its own (render/signature.js), held the way its base type is
   const weapon = sp.weapon && sp.weapon !== 'none' && sp.weapon !== 'fist' ? (SIGNATURE[sp.sig] ? sigGeo(sp.sig) : cachedGeo('w:' + sp.weapon + ':' + sp.metal, () => VX.meshGrid(weaponGrid(sp.weapon === 'twin' ? 'greatsword' : sp.weapon === 'twin_dagger' ? 'dagger' : sp.weapon, sp.metal || 'iron'), S, {}))) : null;
   const shieldKind = sp.shield === 'tower' || sp.shield === 'umbrella' ? sp.shield : sp.shield ? ((ARMOR_ALIAS[sp.armor] || sp.armor) === 'plate' ? 'heater' : 'round') : null;
@@ -1297,7 +1308,7 @@ export function buildFolk(sp, R) {
   const knuckles = fistSig ? sigGeo(sp.sig) : sp.weapon === 'fist' ? cachedGeo('k:' + (sp.metal || 'iron'), () => VX.meshGrid(knuckleGrid(sp.metal || 'iron'), S, {})) : null;
   // a second weapon of its own in the off hand (Two-Weapon Fighting); a pair (Momon's swords) is the same one twice
   const offGeo = sp.offWeapon ? (SIGNATURE[sp.offSig] ? sigGeo(sp.offSig) : cachedGeo('w:' + sp.offWeapon + ':' + (sp.offMetal || 'iron'), () => VX.meshGrid(weaponGrid(sp.offWeapon, sp.offMetal || 'iron'), S, {}))) : null;
-  return { data, weapon, offGeo, shield, knuckles, scale: D.scale, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger' || !!offGeo, bow: sp.weapon === 'bow' };
+  return { weapon, offGeo, shield, knuckles, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger' || !!offGeo, bow: sp.weapon === 'bow' };
 }
 
 // A ghost's own voxels, part by part (Sets of grid keys): built a second time with its skin and hair in other colours,
@@ -1450,6 +1461,48 @@ export function rigFolk(built, mat, worn = mat) {
     handR.add(r); handL.add(l);
   }
   return { root, frames, joints, handR, handL, weapon: built.bow ? null : weapon };
+}
+
+// ------------------------------------------------------------------------------------------ Trap Trick's own model
+// Her model from her own game (render/traptrick.js, the same 2.4 cm voxels as everyone here): every part, and every face and
+// hand shape, meshed once and cached like the rest.
+function trapTrickGeo() {
+  return cachedGeo('tt:own' + (FOLK_OPTS.merge ? ':m' : ''), () => {
+    const { model: M, meta } = TRAPTRICK.build();
+    const out = meshModel(M), variants = {}, defaults = {};
+    for (const name of M.order) {
+      const P = M.parts[name];
+      for (const v in P.variants) (variants[name] || (variants[name] = {}))[v] = VX.meshGrid(P.variants[v], S, { offset: P.pivot, yaw: P.yaw, ...meshOpts() });
+      if (P.o.defaultVariant) defaults[name] = P.o.defaultVariant;
+    }
+    return { ...out, variants, defaults, meta };
+  });
+}
+// Her rig: her own joints (hips, spine, chest, neck, head, hat, arms, hands, legs, twelve skirt panels, ringlets, the back
+// bow's tails, the cards that dangle), her faces and hand shapes to swap, and fists that hold what she carries.
+export function rigTrapTrick(sp, mat) {
+  const data = trapTrickGeo(), held = heldGeos(sp);
+  const { root, frames, joints } = assemble(data, mat);
+  const variants = {}, active = {};
+  for (const name in data.variants) for (const v in data.variants[name]) {
+    const m = meshOf(data.variants[name][v], mat); m.visible = false; joints[name].add(m);
+    (variants[name] || (variants[name] = {}))[v] = m;
+  }
+  const setVariant = (name, v) => { const V = variants[name]; if (!V?.[v] || active[name] === v) return; for (const k in V) V[k].visible = k === v; active[name] = v; };
+  for (const name in data.defaults) setVariant(name, data.defaults[name]);
+  if (joints.crown) joints.crown.visible = false; // the top of her hair: it shows only with her hat off
+  // the fists close on a point two voxels below the wrist (her game's grip socket)
+  const at = (n) => { const g = new THREE.Group(), q = data.meta.sockets['grip' + n].at; g.position.set(q[0] * S, q[1] * S, q[2] * S); joints['hand' + n].add(g); return g; };
+  const handR = at('R'), handL = at('L');
+  let weapon = null;
+  if (held.weapon) {
+    weapon = meshOf(held.weapon, mat); weapon.userData.wfx = 'main';
+    (held.bow ? handL : handR).add(weapon);
+    if (held.twin) { const o = meshOf(held.offGeo || held.weapon, mat); o.userData.wfx = 'off'; handL.add(o); }
+  }
+  if (held.shield) handL.add(meshOf(held.shield, mat));
+  if (held.knuckles) { const r = meshOf(held.knuckles, mat), l = meshOf(held.knuckles, mat); r.userData.wfx = 'main'; l.userData.wfx = 'off'; r.userData.fist = l.userData.fist = true; handR.add(r); handL.add(l); }
+  return { root, frames, joints, handR, handL, weapon: held.bow ? null : weapon, setVariant, active, meta: data.meta, held };
 }
 
 export const FOLK_S = S;

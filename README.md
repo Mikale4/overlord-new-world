@@ -5067,6 +5067,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   proportions are this game's). They trot with knees and hocks that fold, open
   their jaws to bite, and fall onto their side when they die. "Detailed models" in Settings switches people and
   animals back to the old blocky models.
+- **Colours: Vivid or Legacy colours** (Settings; Vivid unless you choose otherwise). It changes how people,
+  monsters, animals and held things are shaded. The land and buildings look the same either way.
+  - **Vivid** shades each face the way Trap Trick's own game does: the painted colour is darkened before the screen
+    turns it into light. Folds, creases and the undersides of sleeves come out deep, and lit faces keep their full
+    colour. The light that falls on characters is 1.5 times stronger to match.
+  - **Legacy colours** is this game's earlier, flatter look, as it was before.
+  - Switching rebuilds every model in view at once. Tests: `tests/colours.test.mjs`.
 - **The ground follows the land a quarter metre at a time.** Under the blocks the land's height runs smoothly; where
   it stands a quarter, a half or three quarters above the last whole block, a low block of the ground's own stuff
   (grass, sand, snow, stone, a road's gravel) sits on top only that high. Slopes and roadsides rise in quarter steps
@@ -5343,8 +5350,19 @@ pair of elder lich bosses at 73 still beats her: they outrange her and she can't
 
 No other card or umbrella weapon exists. The black staff from her own game stays in her own game.
 
-**Model.** Her look is from the owner's design: top hat, pink curls, a navy dress with a card-trimmed skirt, cards
-in one hand and the umbrella in the other. The detailed and classic models both have her.
+**Model.** With **Detailed models** on (the default), she is her own model from her own game, *Trap Trick*. It is
+the same build, voxel for voxel, ported unchanged: 53 parts and about 19,600 voxels. That covers her top hat with
+its card, her curls and bow, the card-trimmed skirt in twelve panels, the cards hanging from her belt, and her
+faces and hands. This game moves her:
+- Her skirt flares out from her knees as she walks and runs.
+- Her back hair and bow tails stream behind her when she moves. The cards at her belt swing.
+- She blinks every few seconds.
+- Her face changes with what she is doing: smug most of the time, a smile in a fight, a wink when she casts, happy
+  when she cheers or waves, surprised when hit, eyes shut when down or asleep.
+- Her hands grip her deck and umbrella and rest open when empty.
+
+With Detailed models off, she is the classic blocky body in the same colours, with cards in one hand and the
+umbrella in the other.
 
 **Settings → Aura graphics** controls quality, animation, density, distance, count,
 target filter, battle effects, style and what it shows. On a slow phone use Minimal,

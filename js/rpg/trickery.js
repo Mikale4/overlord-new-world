@@ -310,6 +310,8 @@ export const Trickery = {
   tkBlinkCells(u, out) {
     const start = out.get(u.x + ',' + u.z), R = WL.blink;
     for (let z = u.z - R; z <= u.z + R; z++) for (let x = u.x - R; x <= u.x + R; x++) {
+      // a move of 9 counted in steps (|dx| + |dz|), as any walk is; walls and bodies between do not matter
+      if (Math.abs(x - u.x) + Math.abs(z - u.z) > R) continue;
       if ((x === u.x && z === u.z) || !this.inside(x, z) || this.grid.blocked[this.idx(x, z)] || this.unitAt(x, z)) continue;
       const g = this.groundAt(x, z);
       if (g?.type === 'bones') continue;

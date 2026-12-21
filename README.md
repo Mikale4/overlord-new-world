@@ -5344,7 +5344,7 @@ fight begins.
   until the start of her third turn after. The field glows pink and petals fall while it stands.
   - **Foes** are all slowed. Nothing resists it and nothing removes it while it stands.
   - **Her friends** (not her) regenerate 6% of their HP at the start of each turn and have +20 Evasion.
-  - **She** moves by stepping through the garden: her move puts her on any open cell within 10 at once, with no
+  - **She** moves by stepping through the garden: her move becomes a teleport onto any open cell up to 9 steps away (counted like a walk, |dx| + |dz|), whatever stands between, with no
     path and no free strikes on the way.
   - **Her attacks**: whenever she attacks, with a skill or a plain attack, 60% of the time 1 to 3 cards off her deck
     fly after the foes she struck, each for 5 + 45% of Trick power by the card.

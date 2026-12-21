@@ -230,8 +230,10 @@ test('Wonderland, her domain: foes slowed past removing, friends mended, she ste
   const withDom = b.attackCalc(E[0], T, ABILITIES.attack).chance;
   assert.ok(b.tkDomDodge(E[0], T), 'the first blow misses');
   assert.equal(b.tkDomDodge(E[0], T), false, 'once a round');
-  // her move is a step through the garden: any open cell within 10, at once
-  const far = [...b.reachable(T).values()].find((n) => Math.max(Math.abs(n.x - T.x), Math.abs(n.z - T.z)) >= 8);
+  // her move is a step through the garden: any open cell up to 9 steps away (|dx| + |dz|), at once
+  const cells = [...b.reachable(T).values()], steps = (n) => Math.abs(n.x - T.x) + Math.abs(n.z - T.z);
+  assert.ok(cells.every((n) => steps(n) <= 9), 'no farther than 9 steps');
+  const far = cells.find((n) => steps(n) >= 8);
   assert.ok(far, 'cells far beyond her walk');
   T.moved = false;
   assert.ok(b.move(T, far.x, far.z));

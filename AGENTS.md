@@ -134,7 +134,7 @@ Done, and deployed:
     checks that every ability whose text names the Wonder Garden or Wonderland sits at its class's `max`.
   - Wonderland, rebuilt to the owner's own rules (a second pass the same day; the first pass's shrink/grow, cards at
     the foes' turn start, sure blows, +1 draw and burnout are gone). `uses: 1`, target self, mp 20. Numbers in
-    data/trick.js `WONDERLAND` (rounds 3, blink 10, regen 0.06, eva 20, cardChance 0.6, cardsMax 3, cardPower 0.45,
+    data/trick.js `WONDERLAND` (rounds 3, blink 9, regen 0.06, eva 20, cardChance 0.6, cardsMax 3, cardPower 0.45,
     cardBase 5). rpg/trickery.js `this.tkDom = { uid, side, left, dodge }` (packed with the battle by coopbattle
     pack). `tkDomLive()` ends it when she is dead or has stun/sleep/frozen/shutdown (not charm). Marks `wslow`,
     `wgarden`, `wland` (`dom: true`, re-added at each turn start, stripped by tkDomEnd) are only for the battle card;
@@ -142,11 +142,11 @@ Done, and deployed:
     - combat.js `slowed(u)` (Slow or `tkDomSlowed`) in speedOf and moveRange.
     - attackCalc eva: 0 for her (`tkDomOwn`), +20 for her side (`tkDomEva`).
     - strikeRoll: `tkDomDodge` after tkDecoy (a double still takes a blow first); `dodge` resets at her turn start.
-    - reachable/move: `tkBlinks` → `tkBlinkCells` (open cells within 10) / `tkBlink` ('teleport' event, tkLand).
+    - reachable/move: `tkBlinks` → `tkBlinkCells` (open cells up to 9 steps away, |dx|+|dz|) / `tkBlink` ('teleport' event, tkLand).
     - withCounters: after her action, `tkDomCards(u, struck)` from the ctrQ list.
     - tkDomTurn at the top of tkStartTurn: her turns count down and reset the dodge; her side regenerates (fester
       stops it).
-    - battleai bestPlan weighs only 56 of her ~400 blink cells (top by posValue, plus top within 5 of a foe): her
+    - battleai bestPlan weighs only 56 of her ~180 blink cells (top by posValue, plus top within 5 of a foe): her
       domain turn went from ~180 ms to ~57 ms in node.
   - Look: `tkDomCells()` (open cells with no other ground) → battleview syncGround → vfx `setDomain` (one
     InstancedMesh of glow quads, petals at a fixed 33/s). The opening is a 'phase' event (banner).

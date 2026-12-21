@@ -1802,33 +1802,46 @@ export class UI {
       return homes.map((w) => { const err = g.guestJoinErr(id, w); return `<button class="btn" data-gjoin="${id}|${w}" ${err ? `disabled title="${esc(err)}"` : ''}>Join your ${w}</button>`; }).join('')
         + (n.until ? `<small class="muted">Only with you for three days: she can join your ${homes.join(' or ')} once she joins your party for good.</small>` : '');
     };
+    // each one a card: their face, their health, what you do most; the rest under More
+    const more = (id) => {
+      const c = S.companions[id];
+      return `<div class="stp-h">${icon('user')} ${esc(c.name)}</div>${c.waitAt ? `<p class="muted">Waiting at ${esc(c.waitAt.place)}${this.nearComp(id) ? '' : ' — go to them to bring them along'}</p>` : ''}
+        <div class="pm-more">${c.waitAt ? (this.nearComp(id) ? `<button class="btn" data-follow="${id}">Follow me</button>` : '') : `<button class="btn" data-wait="${id}">Wait here</button>${S.house || (g.city?.estate && g.landManor()) ? `<button class="btn" data-home="${id}">Go home</button>` : ''}`}
+        ${guestJoin(id)}<button class="btn danger" data-dis="${id}">${S.npcs[id]?.guildNPC ? (S.npcs[id].lairNPC ? 'Send to the lair' : 'Send to the guild') : 'Dismiss'}</button></div>`;
+    };
     list.innerHTML = ids.map((id) => {
       const c = id === 'player' ? S.player : S.companions[id];
       const d = CH.derived(c);
-      return `<div class="pcard"><b>${esc(c.name)}</b> <small>${esc(RACES[c.race].name)} · ${esc(CH.buildLabel(c))} · Lv ${CH.totalLevel(c)}${c.pendingLevels ? ' · ★ level up' : ''}</small>
-        <div class="bar hp"><i style="width:${pct(c.hp, d.maxHp)}"></i><span>${Math.round(c.hp)}/${d.maxHp}</span></div>
-        ${id === 'player' ? (g.dressable(c) ? '<div class="row"><button class="btn" data-aeone="player">Auto-equip</button></div>' : '') : `<div class="row"><button class="btn" data-view="${id}">Character</button><button class="btn" data-eq="${id}">Equipment</button>${g.dressable(c) ? `<button class="btn" data-aeone="${id}">Auto-equip</button>` : ''}
-        <button class="btn" data-tac="${id}">Battle: ${c.tactic === 'manual' ? 'you command' : 'acts alone'}</button>
-        ${c.waitAt ? `<span class="muted">Waiting at ${esc(c.waitAt.place)}${this.nearComp(id) ? '' : ' — go to them to bring them along'}</span>${this.nearComp(id) ? `<button class="btn" data-follow="${id}">Follow me</button>` : ''}` : `<button class="btn" data-wait="${id}">Wait here</button>${S.house || (g.city?.estate && g.landManor()) ? `<button class="btn" data-home="${id}">Go home</button>` : ''}`}
-        ${guestJoin(id)}${S.hires[id] ? `<small>${fmtCoins(S.hires[id].wage)}/day</small>` : ''}${S.npcs[id]?.romance ? `<small class="hl">${esc(ROMANCE_STAGE[S.npcs[id].romance])}</small>` : ''}<button class="btn danger" data-dis="${id}">${S.npcs[id]?.guildNPC ? (S.npcs[id].lairNPC ? 'Send to the lair' : 'Send to the guild') : 'Dismiss'}</button></div>`}</div>`;
+      const tags = id === 'player' ? '' : `${c.waitAt ? `<em>${icon('clock')} waiting at ${esc(c.waitAt.place)}</em>` : ''}${S.hires[id] ? `<em>${icon('coin')} ${fmtCoins(S.hires[id].wage)}/day</em>` : ''}${S.npcs[id]?.romance ? `<em class="rom">${icon('heart')} ${esc(ROMANCE_STAGE[S.npcs[id].romance])}</em>` : ''}`;
+      return `<div class="pmem" data-pmem="${id}"><span class="pface"><canvas></canvas><b>${esc((c.name || '?')[0])}</b></span>
+        <div class="pm-main"><b>${esc(c.name)}</b> <small>${esc(RACES[c.race].name)} · ${esc(CH.buildLabel(c))} · Lv ${CH.totalLevel(c)}${c.pendingLevels ? ' · <span class="hl">★ level up</span>' : ''}</small>
+          <div class="bar hp"><i style="width:${pct(c.hp, d.maxHp)}"></i><span>${Math.round(c.hp)}/${d.maxHp}</span></div>${tags ? `<div class="patt">${tags}</div>` : ''}</div>
+        <div class="pm-acts">${id === 'player' ? (g.dressable(c) ? '<button class="btn mini" data-aeone="player">Auto-equip</button>' : '') : `<button class="btn mini" data-view="${id}">${icon('user')} Character</button><button class="btn mini" data-eq="${id}">${icon('bag')} Equipment</button>${g.dressable(c) ? `<button class="btn mini" data-aeone="${id}">Auto-equip</button>` : ''}
+          <button class="btn mini tog ${c.tactic === 'manual' ? 'on' : ''}" data-tac="${id}" title="In battle">${icon('sword')} ${c.tactic === 'manual' ? 'You command' : 'Acts alone'}</button><button class="btn mini" data-more="${id}">More…</button>`}</div></div>`;
     }).join('');
     body.appendChild(list);
+    let fk = 0;
+    list.querySelectorAll('[data-pmem]').forEach((t) => { const id = t.dataset.pmem, c = id === 'player' ? S.player : S.companions[id], cv = t.querySelector('canvas'); if (fk++ < 8 && addFace(cv, () => modelForChar(c), id)) t.classList.add('lit'); else cv.remove(); });
+    const acts = (root, done = () => {}) => {
+      this.bind(root, '[data-dis]', (d) => { done(); g.dismiss(d.dis); if (S.npcs[d.dis]?.guildNPC && S.made?.[d.dis]?.job === 'fighter') S.made[d.dis].job = null; this.sel = 'player'; this.renderTab(); });
+      this.bind(root, '[data-wait]', (d) => { done(); g.companionWait(d.wait, 'here'); this.renderTab(); });
+      this.bind(root, '[data-home]', (d) => { done(); g.companionWait(d.home, 'home'); this.renderTab(); });
+      this.bind(root, '[data-follow]', (d) => { done(); g.companionFollow(d.follow); this.renderTab(); });
+      this.bind(root, '[data-gjoin]', (d) => {
+        done();
+        const [id, w] = d.gjoin.split('|'), name = S.companions[id]?.name || id, back = () => { this.menuTab = 'party'; this.backToMenu(); };
+        const go = (stay) => { const err = g.guestJoin(id, w, stay); if (err) this.toast(err); else this.toast(`${name} is one of your ${w === 'lair' ? 'lair' : 'guild'} now.`); back(); };
+        this.choice(`${name} joins your ${w}, and lives there from now on. Keep ${name} with you for now, or send them there?`, [
+          { label: 'Keep them with me', fn: () => go(true) },
+          { label: `Send them to the ${w} now`, fn: () => go(false) },
+          { label: 'Not now', fn: back },
+        ]);
+      });
+    };
     this.bind(list, '[data-view]', (d) => { this.sel = d.view; this.menuTab = 'char'; this.renderTab(); this.markTab(); });
     this.bind(list, '[data-eq]', (d) => { this.sel = d.eq; this.menuTab = 'inv'; this.renderTab(); this.markTab(); });
     this.bind(list, '[data-tac]', (d) => { const c = S.companions[d.tac]; c.tactic = c.tactic === 'manual' ? 'auto' : 'manual'; this.renderTab(); });
-    this.bind(list, '[data-dis]', (d) => { g.dismiss(d.dis); if (S.npcs[d.dis]?.guildNPC && S.made?.[d.dis]?.job === 'fighter') S.made[d.dis].job = null; this.sel = 'player'; this.renderTab(); });
-    this.bind(list, '[data-wait]', (d) => { g.companionWait(d.wait, 'here'); this.renderTab(); });
-    this.bind(list, '[data-home]', (d) => { g.companionWait(d.home, 'home'); this.renderTab(); });
-    this.bind(list, '[data-follow]', (d) => { g.companionFollow(d.follow); this.renderTab(); });
-    this.bind(list, '[data-gjoin]', (d) => {
-      const [id, w] = d.gjoin.split('|'), name = S.companions[id]?.name || id, back = () => { this.menuTab = 'party'; this.backToMenu(); };
-      const go = (stay) => { const err = g.guestJoin(id, w, stay); if (err) this.toast(err); else this.toast(`${name} is one of your ${w === 'lair' ? 'lair' : 'guild'} now.`); back(); };
-      this.choice(`${name} joins your ${w}, and lives there from now on. Keep ${name} with you for now, or send them there?`, [
-        { label: 'Keep them with me', fn: () => go(true) },
-        { label: `Send them to the ${w} now`, fn: () => go(false) },
-        { label: 'Not now', fn: back },
-      ]);
-    });
+    this.bind(list, '[data-more]', (d, n) => { const pop = this.statPop(n, more(d.more), 'fate'); acts(pop, () => pop.remove()); });
     this.bindAuto(body, 'party', 'the party');
     const guildNPCs = (S.guild?.members || []).filter((id) => !S.party.includes(id) && S.npcs[id]?.alive);
     if (guildNPCs.length) body.appendChild(el('p', 'muted', `Guild members waiting at your base: ${guildNPCs.map((id) => esc(S.companions[id].name)).join(', ')}. Talk to them there to bring them along.`));
@@ -1854,12 +1867,37 @@ export class UI {
   }
   tab_journal(body) {
     const S = this.g.S;
-    // how far this game has come (game/completion.js): each part opens to what is done, left and missed
+    // how far this game has come (game/completion.js): a ring, and a bar for each part (a tap: what is done, left
+    // and missed)
     const C = completion(S, { plan: this.g.city ? null : this.g.world.plan });
-    const comp = `<details class="completion"><summary><b>Completion: ${C.pct}%</b> <small class="muted">${C.parts.map((p) => `${esc(p.name)} ${p.have}/${p.need}`).join(' · ')}</small></summary>
-      ${C.parts.map((p) => `<details><summary>${esc(p.name)} <small>${p.have} of ${p.need}</small></summary><ul class="reqs">${p.items.map((i) => `<li class="${i.done ? 'ok' : i.missed ? 'no' : ''}">${esc(i.name)}${i.why ? ` <small class="muted">${esc(i.why)}</small>` : ''}${i.missed ? ' <small>(missed)</small>' : ''}</li>`).join('')}</ul></details>`).join('')}
-      <p class="muted">100% is every event of the story you could be at, everyone in it who can join you, every chest not in an ordinary person's home, every place, the best horse and the coach, a guild or lair of your own that turns a profit, and everything the Proving Ground has to win. Missed: gone for good in this game.</p></details>`;
-    body.innerHTML = `${comp}<h3>Journal</h3><div class="journal">${S.journal.slice().reverse().map((j) => `<p class="${j.important ? 'hl' : ''}"><small>${fmtDay(j.t)} · ${fmtDate(j.t)}, ${fmtClock(j.t)}</small> ${esc(j.text)}</p>`).join('')}</div>`;
+    const top = el('div', 'jcomp');
+    top.innerHTML = `<button class="jring" data-jring style="--p:${C.pct}"><b>${C.pct}%</b><small>complete</small></button><div class="jparts">${C.parts.map((p, i) => { const miss = p.items.filter((x) => x.missed).length; return `<button class="jpart fam-${p.have >= p.need ? 'xp' : 'fate'}" data-cpart="${i}"><span><b>${esc(p.name)}</b><small>${p.have}/${p.need}${miss ? ` · ${miss} missed` : ''}</small></span><span class="ltr"><i style="--f:${p.need ? clamp(p.have / p.need, 0, 1) : 0}"></i></span></button>`; }).join('')}</div>`;
+    body.appendChild(top);
+    this.bind(top, '[data-jring]', (d, n) => this.statPop(n, `<div class="stp-h">${icon('crown')} Completion</div><div class="stp-v">${C.pct}%</div><p class="stp-d">100% is every event of the story you could be at, everyone in it who can join you, every chest not in an ordinary person's home, every place, the best horse and the coach, a guild or lair of your own that turns a profit, and everything the Proving Ground has to win. Missed: gone for good in this game.</p>`, 'fate'));
+    this.bind(top, '[data-cpart]', (d, n) => { const p = C.parts[+d.cpart]; this.statPop(n, `<div class="stp-h">${icon('check')} ${esc(p.name)}</div><div class="stp-v">${p.have}<small> of ${p.need}</small></div><ul class="reqs">${p.items.map((i) => `<li class="${i.done ? 'ok' : i.missed ? 'no' : ''}">${esc(i.name)}${i.why ? ` <small class="muted">${esc(i.why)}</small>` : ''}${i.missed ? ' <small>(missed)</small>' : ''}</li>`).join('')}</ul>`, 'fate').classList.add('tall'); });
+    // the journal, a day at a time (newest first), or everything that matches a search
+    const J = S.journal.slice().reverse(), byDay = new Map();
+    for (const j of J) { const d = dayOf(j.t); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(j); }
+    const days = [...byDay.keys()];
+    if (this.jDay == null || !byDay.has(this.jDay)) this.jDay = days[0];
+    const sec = el('div', 'jsec', `<div class="row packbar"><h3 class="ph">Journal <small>${J.length} entries</small></h3><input type="search" data-jq placeholder="Search every day" value="${esc(this.jq || '')}"></div>
+      <div class="jdays">${days.map((d) => { const xs = byDay.get(d); return `<button class="jday ${d === this.jDay ? 'on' : ''}" data-jday="${d}"><b>${esc(fmtDay(xs[0].t))}</b><small>${xs.length}${xs.some((j) => j.important) ? ' ★' : ''}</small></button>`; }).join('')}</div><div class="journal jlist"></div>`);
+    body.appendChild(sec);
+    const list = $('.jlist', sec), strip = $('.jdays', sec);
+    const draw = () => {
+      const q = (this.jq || '').toLowerCase().trim();
+      strip.classList.toggle('dim', !!q);
+      if (q) {
+        const xs = J.filter((j) => j.text.toLowerCase().includes(q));
+        list.innerHTML = `<p class="muted"><small>${xs.length} found</small></p>` + xs.map((j) => `<p class="${j.important ? 'hl' : ''}"><small>${fmtDay(j.t)} · ${fmtDate(j.t)}, ${fmtClock(j.t)}</small> ${esc(j.text)}</p>`).join('');
+      } else {
+        const xs = byDay.get(this.jDay) || [];
+        list.innerHTML = xs.length ? `<h4>${esc(fmtDay(xs[0].t))} · ${esc(fmtDate(xs[0].t))}</h4>` + xs.map((j) => `<p class="${j.important ? 'hl' : ''}"><small>${fmtClock(j.t)}</small> ${esc(j.text)}</p>`).join('') : '<p class="muted">Nothing written yet.</p>';
+      }
+    };
+    $('[data-jq]', sec).addEventListener('input', (e) => { this.jq = e.target.value; draw(); });
+    this.bind(strip, '[data-jday]', (d) => { this.jDay = +d.jday; this.jq = ''; $('[data-jq]', sec).value = ''; strip.querySelectorAll('.jday').forEach((x) => x.classList.toggle('on', +x.dataset.jday === this.jDay)); draw(); });
+    draw();
   }
 
   // Refresh only the party overlay. Rebuilding the terrain or the tab here
@@ -2727,17 +2765,42 @@ export class UI {
     const B = g.guildBudget(), land = S.guild.base === 'estate';
     const st = this.gn ||= { name: '', race: 'human', sex: 'f', cls: 'fighter', lvl: 1, karma: 0, personality: '', bio: '', traits: [] };
     st.lvl = Math.min(st.lvl, Math.max(1, Math.min(B.maxLevel, B.total - B.used)));
-    body.innerHTML = `<h3>${esc(S.guild.name)} <small>founded ${fmtDate(S.guild.founded)}</small></h3>
-      <p>Base: ${land ? 'the manor house on your land' : `${esc(PROPERTIES[S.guild.base]?.name || S.guild.base || '?')}${S.house !== S.guild.base ? ' <span class="warn">(you no longer own it)</span>' : ''}`} · Party size ${g.maxParty() + 1} · NPC level budget ${B.used}/${B.total} (grows with your level)</p>
+    const baseName = land ? 'the manor house on your land' : `${esc(PROPERTIES[S.guild.base]?.name || S.guild.base || '?')}${S.house !== S.guild.base ? ' <span class="warn">(you no longer own it)</span>' : ''}`;
+    const baseNote = land ? 'On your land each room is a building of its own, put up on a lot from the Land tab. Your people live in the barracks there (else the manor) and work in the rooms for their jobs.' : S.house === S.guild.base ? `The rooms are dug out under the house: a stair goes down from its floor. Your people work in the rooms for their jobs.${EST.manor(S) ? ' With a manor on your land, you can move the guild\'s seat there from the Land tab, and put the rooms up as buildings of their own.' : ''}` : '';
+    const idleHome = GB.idleAtBase(S).map((c) => esc(c.name)).join(', ') || 'none';
+    const tile = (k, ic, n, v, f, fam, sub = '') => `<button class="ltile fam-${fam}" data-gst="${k}">${icon(ic)}<span><small>${n}</small><b>${v}</b>${f != null ? `<span class="ltr"><i style="--f:${clamp(f, 0, 1)}"></i></span>` : ''}${sub ? `<em>${sub}</em>` : ''}</span></button>`;
+    const members = S.guild.members.map((id) => [id, S.companions[id]]).filter(([, c]) => c);
+    body.innerHTML = `<h3 class="ph">${esc(S.guild.name)} <small>founded ${fmtDate(S.guild.founded)}</small></h3>
       ${this.coopBandLine?.() || ''}
-      <h4 data-focus="rooms">Rooms of the base</h4>
-      ${land ? '<p class="muted">On your land each room is a building of its own, put up on a lot from the Land tab. Your people live in the barracks there (else the manor) and work in the rooms for their jobs.</p>' : S.house === S.guild.base ? `<p class="muted">The rooms are dug out under the house: a stair goes down from its floor. Your people work in the rooms for their jobs.${EST.manor(S) ? ' With a manor on your land, you can move the guild\'s seat there from the Land tab, and put the rooms up as buildings of their own.' : ''}</p>` : ''}
-      <p class="muted">Upkeep ${fmtCoins(GB.upkeep(S))} a day${S.guild.unpaid ? ' · <span class="warn">unpaid: the rooms stand empty</span>' : ''}. Members at the base without a job: ${GB.idleAtBase(S).map((c) => esc(c.name)).join(', ') || 'none'}.</p>
-      <div class="board">${GB.ORDER.map((id) => { const U = GB.UPGRADES[id], has = S.guild.rooms?.[id], pr = GB.buildCheck(S, id); return `<div class="qcard"><b>${esc(U.name)}</b><small>${has ? (S.guild.unpaid ? 'built · not staffed' : 'built') : `${fmtCoins(U.cost)} · then ${U.upkeep}c a day · level ${U.lvl}`}</small><p>${esc(U.desc)}</p>${has ? '' : land ? `<button class="btn mini" data-landroom="${id}">Build it on your land</button>` : `<button class="btn mini" data-room="${id}" ${pr.length ? `disabled title="${esc(pr.join(' '))}"` : ''}>Build</button>`}</div>`; }).join('')}</div>
-      ${GB.built(S, 'vault') || S.guild.treasury ? `<p data-focus="treasury">Treasury: <b>${fmtCoins(S.guild.treasury || 0)}</b> <button class="btn mini" data-dep="100">Deposit 100</button> <button class="btn mini" data-dep="1000">Deposit 1000</button> <button class="btn mini" data-wd="${S.guild.treasury || 0}">Withdraw all</button></p>` : ''}
-      <h4>Members</h4>${S.guild.members.map((id) => { const c = S.companions[id]; return c ? `<p>${esc(c.name)} — ${esc(RACES[c.race].name)} ${esc(CH.buildLabel(c))}, karma ${c.karma}${S.party.includes(id) ? ' (with you)' : ''}${S.npcs[id]?.alive === false ? ' (dead)' : ''}</p>` : ''; }).join('') || '<p class="muted">No guild NPCs yet.</p>'}
+      <div class="ltiles">${tile('base', 'castle', 'Base', `<span class="lv-s">${land ? 'Your land' : esc(PROPERTIES[S.guild.base]?.name || S.guild.base || '?')}</span>`, null, 'fate', S.house !== S.guild.base && !land ? '<span class="warn">you no longer own it</span>' : '')}${tile('party', 'users', 'Party size', g.maxParty() + 1, null, 'swift')}${tile('budget', 'star', 'NPC level budget', `${B.used}<small> of ${B.total}</small>`, B.total ? B.used / B.total : 0, 'arcane')}${tile('upkeep', 'coin', 'Upkeep a day', fmtCoins(GB.upkeep(S)), null, 'might', S.guild.unpaid ? '<span class="warn">unpaid: the rooms stand empty</span>' : '')}${GB.built(S, 'vault') || S.guild.treasury ? tile('vault', 'crown', 'Treasury', fmtCoins(S.guild.treasury || 0), null, 'fate') : ''}</div>
+      ${GB.built(S, 'vault') || S.guild.treasury ? `<div class="row" data-focus="treasury"><button class="btn mini" data-dep="100">Deposit 100</button> <button class="btn mini" data-dep="1000">Deposit 1000</button> <button class="btn mini" data-wd="${S.guild.treasury || 0}">Withdraw all</button></div>` : ''}
+      <h4 data-focus="rooms">Rooms of the base <small class="muted">tap one</small></h4>
+      <div class="btiles">${GB.ORDER.map((id) => { const U = GB.UPGRADES[id], has = S.guild.rooms?.[id], pr = GB.buildCheck(S, id); return `<button class="btile ${has ? 'built' : land || !pr.length ? 'ok' : 'no'}" data-groom="${id}"><b>${esc(U.name)}</b><small>${has ? (S.guild.unpaid ? 'built · not staffed' : 'built') : `${fmtCoins(U.cost)} · level ${U.lvl}`}</small></button>`; }).join('')}</div>
+      <h4>Members <small>${members.length}</small></h4>
+      <div class="pgrid gmembers">${members.map(([id, c]) => `<div class="ptile ${S.npcs[id]?.alive === false ? 'dead' : ''}" data-gm="${esc(id)}"><span class="pface"><canvas></canvas><b>${esc((c.name || '?')[0])}</b></span><span class="pinfo"><b>${esc(c.name)}</b><small>${esc(RACES[c.race].name)} ${esc(CH.buildLabel(c))}</small><span class="patt"><em>karma ${c.karma}</em>${S.party.includes(id) ? `<em class="inp">${icon('users')} with you</em>` : ''}${S.npcs[id]?.alive === false ? '<em class="dead">dead</em>' : ''}</span></span></div>`).join('') || '<p class="muted">No guild NPCs yet.</p>'}</div>
       <div class="row"><button class="btn primary" data-gofollow>${icon('people')} Commission a member (any race, class and job)</button></div>
-      <h4>Quick commission</h4>
+      <div class="gshelf"></div>`;
+    let fk = 0;
+    body.querySelectorAll('[data-gm]').forEach((t) => { const c = S.companions[t.dataset.gm], cv = t.querySelector('canvas'); if (fk++ < 12 && S.npcs[t.dataset.gm]?.alive !== false && addFace(cv, () => modelForChar(c), t.dataset.gm)) t.classList.add('lit'); else cv.remove(); });
+    const GST = {
+      base: ['castle', 'Base', `<p>${baseName}</p>${baseNote ? `<p class="stp-d">${baseNote}</p>` : ''}`, 'fate'],
+      party: ['users', 'Party size', `<div class="stp-v">${g.maxParty() + 1}</div><p class="stp-d">How many walk with you, you included.</p>`, 'swift'],
+      budget: ['star', 'NPC level budget', `<div class="stp-v">${B.used}<small> of ${B.total}</small></div><p class="stp-d">The levels your guild's NPCs may have between them. It grows with your level.</p>`, 'arcane'],
+      upkeep: ['coin', 'Upkeep', `<div class="stp-v">${fmtCoins(GB.upkeep(S))}<small> a day</small></div>${S.guild.unpaid ? '<p class="warn">Unpaid: the rooms stand empty.</p>' : ''}<p class="stp-d">Members at the base without a job: ${idleHome}.</p>`, 'might'],
+      vault: ['crown', 'Treasury', `<div class="stp-v">${fmtCoins(S.guild.treasury || 0)}</div>`, 'fate'],
+    };
+    this.bind(body, '[data-gst]', (d, n) => { const [ic, t, html, fam] = GST[d.gst]; this.statPop(n, `<div class="stp-h">${icon(ic)} ${t}</div>${html}`, fam); });
+    this.bind(body, '[data-groom]', (d, n) => {
+      const id = d.groom, U = GB.UPGRADES[id], has = S.guild.rooms?.[id], pr = GB.buildCheck(S, id);
+      const pop = this.statPop(n, `<div class="stp-h">${icon('castle')} ${esc(U.name)}</div><p><small>${has ? (S.guild.unpaid ? 'Built · not staffed' : 'Built') : `${fmtCoins(U.cost)} · then ${U.upkeep}c a day · level ${U.lvl}`}</small></p><p class="stp-d">${esc(U.desc)}</p>
+        ${has ? '' : land ? `<div class="row"><button class="btn primary" data-landroom="${id}">Build it on your land</button></div>` : pr.length ? `<p class="warn">${esc(pr.join(' '))}</p>` : `<div class="row"><button class="btn primary" data-room="${id}">Build</button></div>`}`, has ? 'xp' : pr.length && !land ? 'guard' : 'fate');
+      this.bind(pop, '[data-room]', (dd) => { pop.remove(); if (GB.build(S, dd.room, S.t)) { g.sfx('levelup'); g.journal(`The guild's ${GB.UPGRADES[dd.room].name.toLowerCase()} ${dd.room === 'workshop' ? 'are' : 'is'} built.`, true); } else this.toast(GB.buildCheck(S, dd.room)[0] || 'Cannot build that.'); this.renderTab(); });
+      this.bind(pop, '[data-landroom]', () => { pop.remove(); this.menuTab = 'land'; this.landLot = EST.lotsOf(S).findIndex((l) => !l); this.renderTab(); this.markTab(); });
+    });
+    // the quick commission, a long form, in a box of its own
+    const read = () => { st.name = $('#gnn', body).value; st.race = $('#gnr', body).value; st.sex = $('#gns', body).value; st.cls = $('#gnc', body).value; st.lvl = +$('#gnl', body).value || 1; st.karma = +$('#gnk', body).value; st.personality = $('#pset', body).value; st.bio = $('#gnb', body).value; $('#gcost', body).textContent = fmtCoins(g.guildNPCCost(st.lvl)); };
+    this.boxShelf(body.querySelector('.gshelf'), 'guild', [
+      { id: 'quick', ic: 'spark', n: 'Quick form', count: `${fmtCoins(g.guildNPCCost(st.lvl))} at level ${st.lvl}`, html: () => `
       <div class="formgrid">
         <label>Name <input id="gnn" maxlength="30" value="${esc(st.name)}"></label>
         <label>Race <select id="gnr">${RACE_ORDER.map((r) => `<option value="${r}" ${st.race === r ? 'selected' : ''}>${RACES[r].name}</option>`).join('')}</select></label>
@@ -2750,19 +2813,19 @@ export class UI {
       ${this.personaHTML(st)}
       <p class="muted">A quick commission gets a random face. To design their looks, use Commission a member above, or change them later from Followers.</p>
       <p>Cost: <b id="gcost">${fmtCoins(g.guildNPCCost(st.lvl))}</b> · You have ${fmtCoins(S.coin)}</p>
-      <div class="row"><button class="btn primary" data-mk>Create NPC</button></div>`;
-    const read = () => { st.name = $('#gnn', body).value; st.race = $('#gnr', body).value; st.sex = $('#gns', body).value; st.cls = $('#gnc', body).value; st.lvl = +$('#gnl', body).value || 1; st.karma = +$('#gnk', body).value; st.personality = $('#pset', body).value; st.bio = $('#gnb', body).value; $('#gcost', body).textContent = fmtCoins(g.guildNPCCost(st.lvl)); };
-    body.querySelectorAll('input,select,textarea').forEach((i) => i.addEventListener('change', read));
-    this.bindPersona(body, st, () => { read(); this.renderTab(); });
-    this.bind(body, '[data-mk]', () => {
-      read();
-      const res = g.createNPC('guild', { ...st, type: 'fighter', look: { ...LK.randomLook(st.race, st.sex), sex: st.sex } });
-      if (res.err) this.toast(res.err); else { const c = S.companions[res.id]; if (c) { c.karma = st.karma; c.personality = st.personality; c.bio = st.bio; c.traits = PER.cleanTraits(st.traits); } this.gn = null; this.renderTab(); }
-    });
-    this.bind(body, '[data-room]', (d) => { if (GB.build(S, d.room, S.t)) { g.sfx('levelup'); g.journal(`The guild's ${GB.UPGRADES[d.room].name.toLowerCase()} ${d.room === 'workshop' ? 'are' : 'is'} built.`, true); } else this.toast(GB.buildCheck(S, d.room)[0] || 'Cannot build that.'); this.renderTab(); });
+      <div class="row"><button class="btn primary" data-mk>Create NPC</button></div>`,
+        bind: (pn) => {
+          pn.querySelectorAll('input,select,textarea').forEach((i) => i.addEventListener('change', read));
+          this.bindPersona(pn, st, () => { read(); this.renderTab(); });
+          this.bind(pn, '[data-mk]', () => {
+            read();
+            const res = g.createNPC('guild', { ...st, type: 'fighter', look: { ...LK.randomLook(st.race, st.sex), sex: st.sex } });
+            if (res.err) this.toast(res.err); else { const c = S.companions[res.id]; if (c) { c.karma = st.karma; c.personality = st.personality; c.bio = st.bio; c.traits = PER.cleanTraits(st.traits); } this.gn = null; this.renderTab(); }
+          });
+        } },
+    ]);
     this.bind(body, '[data-dep]', (d) => { const n = GB.deposit(S, +d.dep); if (n) g.sfx('coin'); else this.toast('The vault is not built or staffed.'); this.renderTab(); });
     this.bind(body, '[data-wd]', (d) => { if (GB.withdraw(S, +d.wd)) g.sfx('coin'); this.renderTab(); });
-    this.bind(body, '[data-landroom]', () => { this.menuTab = 'land'; this.landLot = EST.lotsOf(S).findIndex((l) => !l); this.renderTab(); this.markTab(); });
     this.bind(body, '[data-gofollow]', () => { this.menuTab = 'followers'; this.mk = 'guild'; this.mkst = null; this.renderTab(); this.markTab(); });
   }
   // Your lair (rpg/lair.js): its people and their ranks, what they do, the rooms dug out of it, and its hoard.

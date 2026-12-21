@@ -107,7 +107,7 @@ export function installCharSheet(UI) {
     p.style.left = `${clamp(a.left + a.width / 2 - w / 2, 6, innerWidth - w - 6)}px`;
     p.style.top = `${below ? a.bottom + 8 : Math.max(6, a.top - h - 8)}px`;
     p.classList.add(below ? 'down' : 'up');
-    const off = (e) => { if (!p.isConnected) { removeEventListener('pointerdown', off, true); return; } if (!p.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) { p.remove(); removeEventListener('pointerdown', off, true); } };
+    const off = (e) => { if (!p.isConnected) { removeEventListener('pointerdown', off, true); return; } if (e.button === 2) return; /* the right button is Back: goBack closes it, one step */ if (!p.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) { p.remove(); removeEventListener('pointerdown', off, true); } };
     setTimeout(() => addEventListener('pointerdown', off, true), 0);
     return p;
   };

@@ -126,12 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
-- **The other menu pages trimmed (World, People, Followers, Chronicle, Land).** menuhub.js `boxShelf(body, key,
+- **The other menu pages trimmed (World, People, Followers, Chronicle, Land, Journal, Guild, Party).** menuhub.js `boxShelf(body, key,
   boxes, def)`: a row of `.cbox` buttons and one `.cpanel`; a box is {id, ic, n, count, html, bind(panel), hide};
   the open one is kept in `ui.boxOpen[key]`. Bindings for what a box holds go in its `bind`, since the panel is drawn
   when it opens. Tap cards use charsheet.js `statPop(anchor, html, fam)` (returns the pop: bind buttons inside it, and
   remove it before renderTab). Followers' Create and Land's Build here now live in those pops. css/menu.css has the
-  styles (ncard/relchip/dbar, ptile/pdb, mtile/pips, ctl/ctn/clegend, ltile/btile).
+  styles (ncard/relchip/dbar, ptile/pdb, mtile/pips, ctl/ctn/clegend, ltile/btile, jring/jpart/jday, pmem). The
+  Guild's quick-commission form and Party's Wait/Home/Join/Dismiss are bound inside their box or pop. statPop's
+  outside-pointerdown ignores the right button, so a right-click closes a card by goBack alone (one step).
 - **The menu as pictures; the Character page as bars; Back on Esc and the right button.** js/ui/menuhub.js
   (installMenuHub: openMenu → showHub / showGroup, GROUPS, drawHead, markTab redraws the header when a link goes to
   another group, renderTab wraps the old one; goBack + installBack), js/ui/charsheet.js (installCharSheet: selector

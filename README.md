@@ -145,6 +145,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Land**: hands, wages, store and raid risk as tiles (tap for the whole of each); your people, each day's yield,
   the store, the guild and the works as boxes; on an empty lot every building is a tile, lit when you can build it,
   and a tap shows its price, materials, what it makes and Build here.
+- **Journal**: how far the game has come as a ring, with a bar for each part of it (tap the ring for what 100% is, a
+  part for what is done, left and missed); the journal itself a day at a time, the days as a strip (a star on a day
+  with something important), newest first, and a search through every day.
+- **Guild**: base, party size, NPC level budget, upkeep and treasury as tiles (tap for the whole of each); the rooms
+  as tiles, lit when you can build one, gold once built, with a tap for what it does and Build; the members as faces;
+  the quick commission form in a box of its own.
+- **Party**: a card for each of you with their face and health; Character, Equipment, Auto-equip and who commands
+  them in battle on the card, and the rest (Wait here, Follow me, Go home, Join your guild or lair, Dismiss) under
+  More.
+- One right-click does one thing: with a card open it closes the card, and the page stays.
 
 **Menus keep your place**
 - Every menu tab, window and page remembers where you were in it, and which sections you had unfolded. Spending a

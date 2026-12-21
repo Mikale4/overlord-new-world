@@ -320,7 +320,8 @@ This game's own:
   an area).
 - Luisenberg's kit, and Rigrit's mix of classes beyond Necromancer.
 - The Powered Suit's numbers (owner's rule: no MP, a little weaker than Rudeus's MK I).
-- Riku Aganeia as a summon that stays the whole battle (owner's rule).
+- Riku Aganeia as a summon that stays the whole battle, and falls when Tsaindorcus does, since he moves it (owner's
+  rules).
 - Their looks. They use the game's own presets and dragon body: Azuth's crimson suit, the platinum armour, Rigrit's
   dark robe.
 

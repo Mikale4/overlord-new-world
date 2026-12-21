@@ -52,10 +52,10 @@ test('the Powered Suit: no mana to board or to keep up or to fire, a little weak
   assert.ok(!u.insideFrame && !u.flying, 'broken, it throws him clear, on his feet');
 });
 
-test('Tsaindorcus Vaision calls up Riku Aganeia once, and the armour stays the whole battle', () => {
+test('Tsaindorcus Vaision calls up Riku Aganeia once: it stays the battle, and falls when he does', () => {
   const T = MONSTERS.tsaindorcus, R = MONSTERS.riku_aganeia, ab = ABILITIES.summon_riku;
   assert.ok(T.flying && T.unique && T.abilities.includes('summon_riku') && T.abilities.includes('wild_magic'));
-  assert.equal(ab.uses, 1); assert.ok(ab.summon.turns >= 90, 'not one that fades');
+  assert.equal(ab.uses, 1); assert.ok(ab.summon.turns >= 80 && ab.summon.turns < 90, 'a whole battle (the bell is at 80), but bound to him');
   assert.ok(R.tags.includes('construct') && R.immune.includes('fear') && R.immune.includes('charm'));
   const d = unitFromMonster('tsaindorcus', 'enemy'), foe = unitFromChar(azuth(), 'ally');
   const b = new Battle({ grid: flatGrid(), seed: 5, allies: [foe], enemies: [d], inv: [] });
@@ -66,6 +66,10 @@ test('Tsaindorcus Vaision calls up Riku Aganeia once, and the armour stays the w
   assert.equal(riku.lvl, Math.round(plain * ab.summon.of), 'at a share of his own level');
   d.acted = false;
   assert.equal(b.canUse(d, 'summon_riku'), 'Already used', 'once a battle');
+  b.damage(d, d.hp + 9999, 'true', foe);
+  assert.ok(!d.alive, 'the dragon falls');
+  assert.ok(!riku.alive, 'and with no one to move it, so does the armour');
+  assert.ok(b.log.some((t) => t.includes('Riku Aganeia falls still')));
 });
 
 test('Rigrit and Evileye fight alone in the tournaments; Tsaindorcus too', () => {

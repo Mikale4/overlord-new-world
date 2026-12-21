@@ -240,8 +240,9 @@ export const MONSTERS = {
     desc: 'The Platinum Dragon Lord, the most powerful of the dragon lords who sit on the Council of Argland, who fought beside the Thirteen Heroes two hundred years ago. His scales are white gold.' },
   // Riku Aganeia: the empty suit of shining platinum armour the Platinum Dragon Lord moves from afar (the books; the anime
   // shows it in the royal capital, where it fought the Sorcerer King, who was Pandora's Actor in his shape, and teleported
-  // away when Albedo came). Nothing is inside it to frighten, charm or put to sleep.
-  riku_aganeia: { name: 'Riku Aganeia', lvl: 75, model: 'riku_aganeia', tags: ['construct', 'summon'], hp: 2.8, atk: 2.2, def: 2.4, eva: 10, move: 5, flying: true, abilities: ['attack', 'cleave', 'power_strike', 'fortress'], loot: [], coin: [0, 0], dtype: 'slash', unique: true, immune: ['fear', 'charm', 'sleep', 'poison', 'bleed', 'stun'],
+  // away when Albedo came). Nothing is inside it to frighten, charm or put to sleep. hollow: with no one to move it (its
+  // summoner fallen) it falls too (rpg/combat.js).
+  riku_aganeia: { name: 'Riku Aganeia', hollow: true, lvl: 75, model: 'riku_aganeia', tags: ['construct', 'summon'], hp: 2.8, atk: 2.2, def: 2.4, eva: 10, move: 5, flying: true, abilities: ['attack', 'cleave', 'power_strike', 'fortress'], loot: [], coin: [0, 0], dtype: 'slash', unique: true, immune: ['fear', 'charm', 'sleep', 'poison', 'bleed', 'stun'],
     desc: 'An empty suit of platinum armour, moved from far away by the Platinum Dragon Lord. It calls itself Riku Aganeia.' },
   hejinmal: { name: 'Hejinmal', lvl: 24, model: 'frost_dragon', look: { variant: 2, scale: 1.2 }, tags: ['beast', 'dragon'], hp: 2.6, atk: 1.0, def: 1.1, move: 3, abilities: ['bite', 'frost_breath'], loot: [], coin: [0, 0], dtype: 'slash', unique: true, resist: { cold: 0, fire: 1.25 },
     desc: 'A young frost dragon, the son of Olasird\'arc Haylilyal: fat, unhurried, and fonder of the dwarves\' old books than of fighting anyone.' },

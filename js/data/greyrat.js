@@ -15,7 +15,7 @@ export const SUITS = {
   powered_suit:{name:'Powered Suit',model:'magic_frame_azuth',mult:1.15,drain:0,hits:3,fire:'frame_gun',noMp:true,fly:true},
 };
 export const arts={
-  laplace_reserve:passive('Laplace Factor','Double maximum MP.',{mpPct:1}),
+  laplace_reserve:passive('Laplace Factor','Silent Caster. Laplace\'s factor: maximum MP doubled (+100%).',{mpPct:1}),
   foresight_eye:passive('Demon Eye of Foresight','Read movement for +12 evasion.',{eva:12}),
   stone_round:{...earth,name:'Stone Cannon',mp:6,power:1.15,desc:'Compress and fire a stone at a distant foe.'},
   stone_slug:{...earth,name:'Overcharged Stone Cannon',mp:35,power:2.35,cd:3,desc:'Fire a high-density stone slug.'},

@@ -1771,8 +1771,8 @@ export class Battle {
       }
       this.emit({ type: 'text', uid: t.uid, text: bound.length ? `As ${t.name} dies, threads of pink light run out of it into everyone round it: ${bound.join(', ')} ${bound.length === 1 ? 'is' : 'are'} bound where they stand.` : `As ${t.name} dies, threads of pink light run out of it, and find nobody near enough to hold.` });
     }
-    // Summons vanish with their master
-    for (const v of this.units) if (v.alive && v.summoner === t.uid && v.summonTurns < 90) { v.alive = false; this.emit({ type: 'vanish', uid: v.uid, text: `${v.name} vanishes.` }); }
+    // Summons vanish with their master (an empty armour he moved falls still: data/monsters.js hollow)
+    for (const v of this.units) if (v.alive && v.summoner === t.uid && v.summonTurns < 90) { v.alive = false; this.emit({ type: 'vanish', uid: v.uid, text: MONSTERS[v.mid]?.hollow ? `${v.name} falls still, an empty suit of armour with no one to move it.` : `${v.name} vanishes.` }); }
   }
 
   // The power a spell works with: healing power for heals and divine spells, nature power (Wisdom) for nature

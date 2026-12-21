@@ -3562,7 +3562,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
         damage over an area), and on his first turn calls up **Riku Aganeia**, the platinum armour he moves from
         afar in the story. It is a summon, not a suit (owner's rule): **a very strong one** (at 85% of his level, 75
         at 88: as tough as plate, a sword, Cleave, Power Strike and Fortress, flying, deaf to fear, charm and sleep)
-        that **stays the whole battle**, even if he falls. Once a battle. His level, numbers and the armour's kit
+        that **stays the whole battle**, but only while he does (owner's rule): he moves it, so when he falls, it falls
+        with him, an empty suit of armour. Once a battle. His level, numbers and the armour's kit
         are this game's own.
       - **Rigrit Bers Caurau**, of the Thirteen Heroes, once of Blue Rose, fights as a necromancer and summoner
         (Mage 15, Necromancer 15, Summoner 10, Archmage 5, this game's own build and level).

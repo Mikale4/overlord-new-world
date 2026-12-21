@@ -137,8 +137,8 @@ Done, and deployed:
     MP, has no upkeep, never ejects for MP. `c.suit` on a char deploys it (combat.js deploy). Flying while boarded
     (`wasFlying`). worship.js, battleai.js (boards a noMp suit at any MP), battleview.js, coopbattle.js checksum.
   - data/monsters.js `tsaindorcus` (88, `platinum_dragon` body, render/beasts.js PLATINUM) and `riku_aganeia` (75,
-    preset). abilities.js `wild_magic`, `summon_riku` (uses 1, `summon.of: .85`, turns 99 = whole battle; combat.js
-    `summonLevel` reads `of`).
+    preset). abilities.js `wild_magic`, `summon_riku` (uses 1, `summon.of: .85`, turns 80: a whole battle, and under 90 so it falls with
+    Tsaindorcus, owner's rule; monsters.js `hollow` gives the falling line; combat.js `summonLevel` reads `of`).
   - pghouse.js: OWN `azuth` (fighter 15 + ranger 15, `suit`), `luisenberg`, `rigrit` (Red Drop as a team: removed, see
     above). Tournament pool: `SOLOS`, `poolDefs` (curated members, solos,
     generated teams' members; one key per person), `cupOut` (the world's story), `cupPool`, `cupSlot`, `cupFighter`

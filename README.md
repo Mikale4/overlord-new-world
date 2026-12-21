@@ -909,8 +909,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     on its card. *Birdman*, **Stooping Dive**: +40% and no counter after flying or from above. *Succubus*, **Fatal
     Allure**: humanoid foes nearby may not bring themselves to target her. *Magical beast*, **Mount** *(use)*: an ally
     rides on its back.
-  - **Undead.** *Skeleton*, **Reassemble**: rises once with 30% HP if left alone. *Zombie*, **Rotting Bite**: a foe hit
-    cannot heal for 3 turns. *Dullahan*, **Head Watch** *(use)*: sets its head down to see and aim from it; nobody gets
+  - **Undead.** *Skeleton*, **Reassemble**: rises once with 30% HP if left alone. *Zombie*, **Rotting Bite**: any blow it
+    lands at arm's length (weapon or bare-handed, a counterattack too; not a spell, a shot from farther off, or a
+    construct) stops that foe healing or regenerating for 3 turns. *Dullahan*, **Head Watch** *(use)*: sets its head down to see and aim from it; nobody gets
     behind it. *Ghost*, **Possession** *(use)*: takes a foe's next turn. *Death knight*, **Undying**: once a battle a
     killing blow leaves 1 HP.
   - **Dragon.** *Frost dragon*, **Dragon's Hoard**: HP, damage, magic, Presence and Defence rise with the party's gold

@@ -1281,6 +1281,7 @@ export class Battle {
     if (back > 0 && t.s.drain && t.alive && !u.tags.includes('undead') && !u.tags.includes('construct')) this.drink(t, Math.round(back * t.s.drain));
     // a counter is a blow of the weapon like any other: its added damage and on-hit statuses go with it
     if (back != null && t.alive && u.alive) this.weaponRiders(t, u);
+    if (back != null && t.alive && u.alive) this.uqRot(t, u); // and a zombie's Rotting Bite (rpg/racial.js)
   }
   // whether t's plain Attack reaches u from where t stands (its weapon's reach, a bow's least range, a clear line for a
   // shot, smoke, a hidden caster): what a counter-attack needs

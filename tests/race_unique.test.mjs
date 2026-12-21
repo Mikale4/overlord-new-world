@@ -358,6 +358,18 @@ test('Reassemble (Skeleton), Rotting Bite (Zombie)', () => {
   assert.ok(b2.has(g, 'rot'));
   const hp = g.hp; b2.heal(g, 50, g);
   assert.equal(g.hp, hp, 'no healing');
+  // bare-handed counts as well as a weapon
+  const zc = char('zombie'); zc.equip.main = null; zc.equip.off = null;
+  const zb = unitFromChar(zc, 'ally'), g1 = foe(), b4 = sure(battle([[zb, 4, 5]], [[g1, 5, 5]]));
+  g1.hp = g1.maxHp = 999; assert.ok(zb.unarmed, 'bare-handed');
+  b4.act(zb, 'attack', 5, 5);
+  assert.ok(b4.has(g1, 'rot'), 'fists');
+  // (owner's rule) a counter-attack leaves rot too: the foe strikes the zombie, the zombie answers
+  const z2 = unit('zombie'), g2 = foe(), b3 = sure(battle([[z2, 4, 5]], [[g2, 5, 5]]));
+  z2.hp = z2.maxHp = 9999; g2.hp = g2.maxHp = 999; z2.s.counter = 1; b3.cur = g2;
+  b3.act(g2, 'attack', 4, 5);
+  assert.ok(b3.events.some((e) => e.react === 'counter'), 'it countered');
+  assert.ok(b3.has(g2, 'rot'), 'the counter leaves rot');
 });
 
 test('Head Watch (Dullahan): aim from the head; no backstab', () => {

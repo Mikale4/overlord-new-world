@@ -305,11 +305,15 @@ export const Racial = {
       t.statuses.push({ id: 'hivemark', turns: 99, src: u.uid });
       this.emit({ type: 'status', uid: t.uid, status: 'hivemark', text: `${t.name} is marked for the hive. (Hive Mark)` });
     }
-    if (physical && this.uqHas(u, 'zombie') && fleshy(t) && cheb(u.x, u.z, t.x, t.z) <= 1) {
-      const ex = this.stat(t, 'rot');
-      if (ex) ex.turns = Math.max(ex.turns, 3); else { t.statuses.push({ id: 'rot', turns: 3, src: u.uid, fresh: t === this.cur }); this.emit({ type: 'status', uid: t.uid, status: 'rot', text: `Rot sets into ${t.name}'s wound. (Rotting Bite)` }); }
-    }
+    if (physical) this.uqRot(u, t);
     if (gored && t.alive && !ab.push) this.push(u, t, 1);
+  },
+  // Rotting Bite (zombie): a blow landed at arm's length (weapon or fists; a counter-attack too, combat.js counterBlow)
+  // on a fleshy foe: no healing or regeneration for 3 turns (combat.js heal), a fresh blow back up to 3
+  uqRot(u, t) {
+    if (!t.alive || !this.hostile(u, t) || !this.uqHas(u, 'zombie') || !fleshy(t) || cheb(u.x, u.z, t.x, t.z) > 1) return;
+    const ex = this.stat(t, 'rot');
+    if (ex) ex.turns = Math.max(ex.turns, 3); else { t.statuses.push({ id: 'rot', turns: 3, src: u.uid, fresh: t === this.cur }); this.emit({ type: 'status', uid: t.uid, status: 'rot', text: `Rot sets into ${t.name}'s wound. (Rotting Bite)` }); }
   },
   // Blood Pool (vampire): drink what a blow drained; past full HP it is kept, up to half max HP
   drink(u, amt) {

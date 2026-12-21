@@ -126,6 +126,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Rotting Bite (Zombie's Unique race passive): clearer text, and counters leave rot (owner's rule).** data/unique.js
+  says what counts: any blow landed at arm's length, weapon or bare-handed, weapon skills and counterattacks; not
+  spells, shots or throws from farther off, nor constructs. rpg/racial.js uqRot (split out of uqOnHit) is now called
+  from combat.js counterBlow too. tests/race_unique.test.mjs: fists and a counter both leave rot. README updated.
 - **The Pleiades arena team is always four battle maids (owner's rule).** game/pghouse.js: the Pleiades' Lupusregina
   slot has `standFirst: [solution, narberal]`, so while she is lent to Darkness (standing in for Hamsuke) Solution
   Epsilon takes her place, or Narberal Gamma if Solution is dead in that world; only with both gone too are they

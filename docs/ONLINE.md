@@ -71,7 +71,7 @@ was dropped for this.)
    (`js/game/coophire.js`, see Inside the world); players' guilds and lairs (`js/game/coopguild.js`, see Inside the
    world); players on the wanted posters (`js/game/coopwanted.js`, see Fighting players).
 3. **Done:** offline activities, commissions between players, players' guilds and lairs.
-4. **Done:** the Proving Ground expansion (option A: what players share across worlds): the ladder and the trading
+4. **Done:** the Proving Ground expansion (option A): each world's Ranked Ladder and the trading
    post (`js/game/pground.js`, `server/worker.js`; see The Proving Ground expansion). It needs the save program
    redeployed once, and says so in the game until it is.
 
@@ -428,7 +428,7 @@ Solo worlds keep their clock exactly as now. In co-op:
     they attacked you in the last half hour of real time. Beating a player outside a town who did not attack you
     first is murder (karma −60; a bounty if seen). The one attacked never commits a crime by fighting back.
   - Attacking a player's character while they are offline: see Offline activities.
-  - Players on the wanted posters: see the next part. The Proving Ground across worlds: see The Proving Ground
+  - Players on the wanted posters: see the next part. The Proving Ground's Ranked Ladder: see The Proving Ground
     expansion, at the end.
 - **Players on the wanted posters, as built** (`js/game/coopwanted.js`, `tests/coopwanted.test.mjs`):
   - Who is on them: a player with a murder that people saw (of anyone: a villager, a guard, another player) while
@@ -569,17 +569,19 @@ In solo, dying ends the game and you load a save. A shared world cannot be loade
 
 ## The Proving Ground expansion (option A)
 
-The Proving Ground is where PvP happens inside a world, and where players share across worlds: fights against other
-players' saved parties (played by Auto) and rankings. (It had a trading post between worlds too, on E-Rantel's
+The Proving Ground is where PvP happens inside a world: fights against other players' saved parties (played by Auto)
+and rankings, on that world's own Ranked Ladder (every world has its own; until 21 December 2026 one ladder was
+shared by all worlds). (It had a trading post between worlds too, on E-Rantel's
 Other worlds tab; it was taken out at the owner's word, since players trade with each other in their own world.)
 
 ### How it is built
 
 - **Where it is kept:** the save program (`server/worker.js`, the Cloudflare Worker that already keeps accounts and
-  saves), on the repository's `saves` branch: `pg/ladder.json` (everyone's place on the ladder), `pg/party/<name>.json`
-  (the party each account entered) and `pg/trade.json` (the trading post, and what waits for each player there). It
-  is tied to accounts: one entry on the ladder per account, whichever of its saves entered it. No co-op world is
-  needed: it works from a single-player game too, as long as you are signed in.
+  saves), on the repository's `saves` branch: for each world, `pg/w/<world>/ladder.json` (everyone's place on that
+  world's ladder) and `pg/w/<world>/party/<name>.json` (the party each account entered there); `pg/worlds.json` (the
+  worlds whose ladder is in use); and `pg/trade.json` (the trading post, and what waits for each player there). It is
+  tied to accounts: one entry per account on each world's ladder. No co-op world is needed: it works from a
+  single-player game too, as long as you are signed in (that world's ladder is you and its house teams).
 - **Every change is one write of one file**, made only if nobody else wrote that file first (otherwise it is read
   again and tried again). So a listing can be bought once, a bout settled once, and two players buying the same thing
   at the same moment can't both get it.
@@ -608,10 +610,24 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
 - Every arena (the Proving Ground, the Royal Lists, the Imperial Arena) has a **Ranked Ladder** tab, in place of the
   old Today tab. It is the same ladder from all three. (E-Rantel's Other worlds tab, with the trading post between
   worlds, is gone.)
+- **Every world has its own ladder** (owner's rule), from the world's first day, and no one from any other world is
+  on it. Every ladder request names the world (`?w=`, `ladderWorld` in `pground.js`): `c.<id>` for a co-op world, its
+  `S.coop.id`, shared by everyone who plays it; `s.<id>` for a single-player world, from the save's `S.created` (in
+  base 36, kept as `S.wid`), so it is the same on every device that loads the save. The save program keeps each
+  world's ladder under `pg/w/<world>/` (`ladder.json` and `party/<account>.json`), where `<world>` is `c~<id>` for a
+  co-op world and `s~<account>~<id>` for a single-player one, so no other account can reach a single-player world's
+  ladder (`pgWorldDir` in `server/worker.js`). A ladder request without a world (a game older than this change) is
+  refused with 409 and asks for a reload; the trading post's paths need no world. Ratings, tiers, the day's bouts,
+  defences, the house teams and their growth are all per world. The one ladder shared before (`pg/ladder.json`,
+  `pg/party/`) is no longer used; its standings stay in the saves branch's history, and every world's ladder started
+  fresh on 21 December 2026. A world's ladder is made the first time it is asked for, in the season then running,
+  with its hour set to the one before (so no hour before it existed is settled). When the game changes worlds, it
+  forgets the last world's ladder (`ProvingWorlds.inWorld`) and sends the house list to the new one.
 - **Your defence:** exactly four, chosen from you, the companions in your party, the people you made at the guild
   and your lair's members (alive, not away with a caravan), as they are now, at full health. Put it up again
   whenever you like (not in the middle of a bout); take it down, and no one is matched with it (your rating is kept
-  for when you come back). Players and house teams can be matched with your defence while you are away.
+  for when you come back). This world's other players and its house teams can be matched with your defence while
+  you are away.
 - **Find opponent:** the save program picks a defence near your rating and level (the six nearest by rating and
   level, not the one you fought last if anyone else is there) and the seed. You see their four, with big moving
   portraits, then choose **your four** to attack with. The game remembers the last four you attacked with (your
@@ -629,7 +645,7 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
   Everyone starts in Copper. Matching (`pgPick`) looks in the seeker's tier first and falls back to everyone. `GET /pg`
   gives `tier` (yours), `tiers` (each tier's lines, count and top thirty) and your rank within your tier; the tab has a
   button per tier.
-- **Seasons** (`PG_SEASON`, `pgSeason` in `server/worker.js`; this game's own rule). The ladder file carries
+- **Seasons** (`PG_SEASON`, `pgSeason` in `server/worker.js`; this game's own rule). Each world's ladder file carries
   `season` and `seasonAt`. When `PG_SEASON` is above the file's season, the next write of the ladder (any `pgChange`
   on it, the hourly cron included) and the next `GET /pg` start it again: every row's rating back to 1000, wins,
   losses and history cleared, any found bout (`open`) dropped, and the house chores cleared. Defences, the day's
@@ -647,7 +663,7 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
   Centuries of Practice, and Rimuru's Predator analysing the monsters that fell to your side when he stood at the
   end of a bout you won. Only for your attacking four: a defence is fought in another player's game. Anything added
   later that teaches a skill or spell in a fight goes in `learned` too.
-- The tab shows your rating, your place, your bouts today (10 a day, days in UTC), how many of today's fights still
+- The tab shows your rating, your place, your bouts today (10 a day on each world's ladder, days in UTC), how many of today's fights still
   pay fame, your last twelve bouts (yours, and those others fought against your defence), and the top thirty, with
   house teams marked (and how many times each has been beaten). Outside the top thirty, your own row is shown under
   it.
@@ -711,8 +727,12 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
   that hour is settled on the odds against other house teams (`pgOdds`: rating plus 40 a level, on the Elo curve),
   with the same rating change and growth as a fought bout, noted in their history. This runs from Cloudflare's
   hourly schedule (`scheduled` in `server/worker.js`, `triggers.crons` in `wrangler.jsonc`, at two minutes past) and
-  also before any chore is handed out, so it happens whether or not anyone is online; after a long stop only the last
-  24 hours are settled. Players' defences are only challenged in fought bouts, never on the odds.
+  also before any chore is handed out and on `GET /pg` when the ladder is behind, so it happens whether or not anyone
+  is online; after a long stop only the last 24 hours are settled. The hourly round reads `pg/worlds.json` (the worlds
+  whose ladder is in use: each noted when its ladder is asked for, at most every 6 hours per running copy of the
+  program, `PG_TOUCH`) and settles `PG_CRON_LADDERS` (12) of them an hour, in turn (`pgCronPick`), one write each,
+  skipping ladders with no house team; a world not asked for in 30 days (`PG_IDLE`) drops off the list until it is
+  asked for again. Players' defences are only challenged in fought bouts, never on the odds.
 - **Growth stops:** level 100, the best gear round, and 12 weeks of drills (`DRILL_MAX` in `pghouse.js`) for
   characters; monsters stop at 24 gear steps and 12 of toughness. A team grows, but its tier comes from its rating
   alone.

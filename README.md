@@ -2497,13 +2497,21 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     capability) is used instead, as before; those accounts are separate from the repository's.
   - The protection is basic, as asked: the repository is public, so anyone could read the saves and the hashes.
     Don't use a password you use anywhere else.
-- **The Ranked Ladder and the Proving Ground across worlds** (`js/game/pground.js`, `js/game/pghouse.js`,
+- **The Ranked Ladder, one for each world, and the Proving Ground** (`js/game/pground.js`, `js/game/pghouse.js`,
   `js/game/pgwork.js`, `js/ui/pgui.js`, the save program; the full rules in `docs/ONLINE.md`, The Ranked Ladder, as
   built). For anyone signed in to an account, in any world (a co-op world or not):
-  - **The Ranked Ladder** (every arena's first tab, in place of the old Today tab; one ladder for all three arenas).
+  - **Every world has a Ranked Ladder of its own** (owner's rule), from the world's first day: no one from any other
+    world is on it. A co-op world's ladder is shared by everyone who plays that world. A single-player world's ladder
+    is yours and that world's house teams' (it is kept under your account, so it is the same on every device you play
+    the world on). Your rating, tier, bouts and defence on one world's ladder have nothing to do with another's. The
+    one ladder all worlds shared before (until 21 December 2026) is retired: its standings stay in the saves branch's
+    history, every world's ladder started fresh, and a defence has to be put up again on each world's ladder. A game
+    older than this change is asked to reload the page.
+  - **The Ranked Ladder** (every arena's first tab, in place of the old Today tab; one ladder for all three arenas of
+    a world).
     Put up a **defence of four**, chosen from you, your party, the people you made at the guild and your lair's
     members (a defence put up before the ladder was four against four is faced as its strongest four, and a fifth is
-    refused). Players from every world, and the house's own teams, can be matched against it, even while you are
+    refused). The other players of this world (in a co-op world) and this world's house teams can be matched against it, even while you are
     away. **Find opponent:** the save program picks a defence near your rating and level and the fight's seed, and you
     see their four with big moving portraits. Then **choose your four** to attack with (the game remembers the last
     four, and the picker stays on screen). **Fight** it as any fight of yours: your four are yours to move by hand,
@@ -2518,13 +2526,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     fought from. **Fame from your first 10 ranked fights of each game day** (the ladder took the place of the Today
     tab, where a new player earned fame): each of them pays fame at that arena, +6 for a win and +2 for a loss; after
     the tenth a win pays its marks only and a loss costs nothing. 10 bouts a day (the save program's count, per
-    account, days in UTC), so in practice every ranked fight you can take in a day pays; a bout found and not fought
+    account on each world's ladder, days in UTC), so in practice every ranked fight you can take in a day pays; a bout found and not fought
     within 15 minutes counts as a loss. The tab shows your rating, your place, how many of today's fights still pay
     fame, your last bouts (and those others fought against your defence) and the top thirty.
   - **Seasons** (this game's own rule). The save program can start the ladder again: every rating back to 1,000 (so
     everyone is in Copper), every win, loss and past bout cleared, and any bout found and not yet fought dropped.
     Defences stay up, the day's count of bouts is kept, and the house teams keep the strength they have grown from
     their wins in the world. Season 2 began on 20 December 2026; the tab says so for a week after a season begins.
+    A world's ladder made later starts in the season then running.
   - **Nothing is lost in a ranked bout** (this game's own rule). Both sides fight as copies of themselves, so anything
     a bout does to gear, charges or health is undone after it; any effect added later that destroys or removes
     equipment is only for that bout. Nothing can be stolen on the ladder (Pickpocket is refused there). **What is
@@ -2532,11 +2541,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     and Rimuru's Predator (his Tempest line) analyses the monsters that fell to your side, when he is on his feet at
     the end of a bout you won, as after any battle of yours. That is when you attack with him; a defence is fought
     in other players' games.
-  - **The house's teams** (this game's own) climb the same ladder and challenge players' defences too. **They play
-    every hour**: each team challenges 1, 2 or 3 times an hour (some are keener than others, and each keeps its own
-    pace). A game with the ladder open fights some of those challenges unseen, for real; whatever is left of an hour's
-    challenges when it ends is settled by the save program on the odds (rating and level against rating and level, the
-    stronger more likely to win), every hour, with no one online (up to the last 24 hours if it was ever stopped). So
+  - **The house's teams** (this game's own) climb the ladder and challenge players' defences too. Every world has
+    its own house teams on its ladder, with their own ratings, tiers and growth: a team beaten in one world is no
+    stronger in another. **They play every hour**: each team challenges 1, 2 or 3 times an hour (some are keener than
+    others, and each keeps its own pace). A game with the ladder open fights some of those challenges unseen, for
+    real; whatever is left of an hour's challenges when it ends is settled by the save program on the odds (rating and
+    level against rating and level, the stronger more likely to win), with no one online. Its hourly round settles 12
+    worlds' ladders an hour, in turn (every world each hour while 12 or fewer are in use; each one catches up on up to
+    the last 24 hours when its turn comes). A world's ladder nobody has opened in 30 days is left out of the round until
+    someone opens it again, and then its last 24 hours are settled. No hour before a world's ladder was made is settled. So
     their ratings rise and fall all day and they earn their tiers like anyone. Forty generated teams, a wild mix of every playable
     race and class but each with a front-liner and a healer, levels 5 to 100, built as a player's would be (advanced
     classes, attribute points, gear for their level). And teams of the story's people, chosen by this game's player:

@@ -126,6 +126,19 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Every world has its own Ranked Ladder (owner's rule: "every world created day one, it's the world's ranked ladder").**
+  Client: `ladderWorld(S)` in pground.js (`c.<S.coop.id>` for a co-op world, `s.<S.wid>` for a single-player one, `S.wid`
+  = `S.created` in base 36, set lazily, the same on every device); `ProvingWorlds.inWorld(path)` adds `?w=` to every
+  /pg request but /pg/trade, and on a world change drops st/bout/houseSent/asked. pgui.js text says "this world's
+  ladder". Server (server/worker.js): `pgWorldDir(key, w)` → `c~<id>` or `s~<account>~<id>` (no/bad w: 409
+  `PG_NO_WORLD`, "reload"); each world's files at `pg/w/<dir>/ladder.json` and `party/<key>.json`; `ladderInit` starts
+  a new ladder in the current season with `hour = pgHour()-1` (no hours before it settled); `pgTouch` notes the world
+  in `pg/worlds.json` at most every 6 h per isolate (`PG_TOUCH`; `pgTouchReset` for tests), worlds idle 30 days drop
+  off (`PG_IDLE`); the hourly cron settles `PG_CRON_LADDERS` (12) worlds an hour in turn (`pgCronPick`), skipping
+  ones with no house team; GET /pg settles the backlog when the ladder is behind; `/` gives `pgWorlds: 1`. The old
+  shared `pg/ladder.json` and `pg/party/` are no longer read (kept in the saves branch's history); every world
+  started fresh, defences must be put up again. Tests: pgworker 18/18 (two new: separate worlds, cron rotation),
+  pground 10/10 (one new: worlds kept apart), pghouse, wteams, coopguild pass. README and docs/ONLINE.md updated.
 - **Raincheck (`tt_umbrella`): reflect and no fall damage, to the owner's spec.** Item fields `reflect: 0.2, noFall: true`
   (data/items.js). trickery.js: `tkBrolly(t)` (the held off-hand item when it has either field), `tkReflectOdds(u, t, ab, id)`
   (0 for melee, heals/buffs/summons, World Item powers, friends, self, or while a reflection is already playing; else 0.2

@@ -38,7 +38,7 @@ const four = (chars, big = false) => `<div class="pg-four">${chars.map((c) => `<
 export function rankedHTML(ui, id) {
   const g = ui.g, S = g.S, P = g.pg, why = P.why();
   faces = [];
-  const intro = `<p class="muted">The Ranked Ladder: players of every world, and the house's own teams, fight here four against four. Put up a defence of four for others to challenge while you are away. Then find an opponent: see who they are, pick the four you fight them with, and fight: by hand or on Auto, as in any fight of yours (your defence always fights on Auto), or take just the result, both sides on Auto. A win moves your rating up and earns ${RANKED_WIN.marks} marks here; a loss costs a little rating. Your first ${RANKED_FAME_BOUTS} ranked fights of each day pay fame here too: +${RANKED_WIN.fame} for a win, +${RANKED_LOSS_FAME} for a loss. Nothing can be stolen, and whatever a bout does to anyone's gear is undone after it; what your people learn in it, they keep. No potions, and no running.</p>`;
+  const intro = `<p class="muted">The Ranked Ladder${S.coop ? ' of this world: its players' : ' of this world: you'} and the house's own teams${S.coop ? '' : ' of this world'} fight here four against four (every world has a ladder of its own, from its first day). Put up a defence of four for ${S.coop ? 'the others' : 'the house teams'} to challenge while you are away. Then find an opponent: see who they are, pick the four you fight them with, and fight: by hand or on Auto, as in any fight of yours (your defence always fights on Auto), or take just the result, both sides on Auto. A win moves your rating up and earns ${RANKED_WIN.marks} marks here; a loss costs a little rating. Your first ${RANKED_FAME_BOUTS} ranked fights of each day pay fame here too: +${RANKED_WIN.fame} for a win, +${RANKED_LOSS_FAME} for a loss. Nothing can be stolen, and whatever a bout does to anyone's gear is undone after it; what your people learn in it, they keep. No potions, and no running.</p>`;
   if (why) return `${intro}<p class="warn">${esc(why)}</p>`;
   if (P.stale()) setTimeout(() => P.refresh(), 0);
   const state = `${P.busy ? `<p class="muted">${esc(P.busy)}</p>` : ''}${P.err ? `<p class="warn">${esc(P.err)}</p>` : ''}`;
@@ -65,7 +65,7 @@ export function rankedHTML(ui, id) {
     const T = B.theirs, H = T.house ? houseTeam(T.house, S, T.g || 0) : null, grew = T.house ? growText(T.g) : '';
     const theirs = H ? houseFaces(H) : fourOf(T.kit?.chars);
     const r = st.top.find((x) => x.key === B.bout.opp)?.r;
-    out += `<div class="qcard pg-opp"><b>${esc(T.house ? T.name : `${T.name}'s defence`)}</b><small>${r != null ? `rated ${r} · ` : ''}${T.house ? `one of the house's teams${H?.about ? `: ${esc(H.about)}` : ''}` : 'from another world'}${H?.left?.length ? ` · without ${esc(H.left.join(' and '))}, who is with you in your world` : ''}</small>${grew ? `<small>${esc(grew)}</small>` : ''}
+    out += `<div class="qcard pg-opp"><b>${esc(T.house ? T.name : `${T.name}'s defence`)}</b><small>${r != null ? `rated ${r} · ` : ''}${T.house ? `one of the house's teams${H?.about ? `: ${esc(H.about)}` : ''}` : 'another player of this world'}${H?.left?.length ? ` · without ${esc(H.left.join(' and '))}, who is with you in your world` : ''}</small>${grew ? `<small>${esc(grew)}</small>` : ''}
       ${four(theirs, true)}</div>`;
     const last = S.pgAtk?.length ? pickChars(g, S.pgAtk).map((c) => keyOf(g, c)) : null;
     const atk = ui.pgAtk || last || def.slice();

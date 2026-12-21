@@ -4,7 +4,7 @@
 // The game's page can't hold a key to the repository (anyone could read it, and with it rewrite the game), so this
 // program holds it instead (the GITHUB_TOKEN secret, a key that can change only this repository's files) and does only
 // what accounts need: make one, sign in, and list, read, write, roll over and delete that account's saves (and the
-// Proving Ground across worlds, below: the ladder and the trading post, kept under pg/ on the same branch). It never
+// Proving Ground, below: each world's Ranked Ladder and the trading post, kept under pg/ on the same branch). It never
 // writes anywhere but the `saves` branch, which the website isn't built from, so saving never changes the game.
 //
 // On the branch:
@@ -25,7 +25,7 @@ This branch is written by the game's save program (server/worker.js on the main 
 
 - accounts/<name>.json: an account and what is in each of its save slots
 - data/<name>/<version>.txt: the saves themselves, gzipped and base64'd
-- pg/: the Proving Ground across worlds (the ladder, the parties entered on it, the trading post)
+- pg/: the Proving Ground (each world's Ranked Ladder under pg/w/, the parties entered on it, the trading post)
 
 Passwords are not kept here, only salted hashes of slow hashes of them.
 `;
@@ -174,11 +174,12 @@ async function body(req, max = 1 << 20) {
 const PROOF = /^[0-9a-f]{64}$/;
 
 // ------------------------------------------------------------------------------------------------ the Proving Ground
-// Across worlds (docs/ONLINE.md, step 4): every account can enter one party on a ladder, fight other accounts' entered
-// parties on Auto, and buy and sell things at a trading post. On the branch:
-//   pg/ladder.json        everyone's place on the ladder: { rows: { <name>: row } } (row: PG_ROW below)
-//   pg/party/<name>.json  the party each account entered, as its game sent it
-//   pg/trade.json         the trading post: { rows: { <id>: listing }, owed: { <name>: [what waits for them] } }
+// (docs/ONLINE.md, step 4) Every world has a Ranked Ladder of its own: each account can enter one party on the ladder
+// of the world it plays, fight the parties entered there, and buy and sell things at a trading post. On the branch:
+//   pg/w/<world>/ladder.json        that world's ladder: { rows: { <name>: row } } (row: PG_ROW below)
+//   pg/w/<world>/party/<name>.json  the party each account entered on it, as its game sent it
+//   pg/worlds.json                  the worlds whose ladder is in use (for the hourly round)
+//   pg/trade.json                   the trading post: { rows: { <id>: listing }, owed: { <name>: [what waits for them] } }
 // Each change is one write of one file, tried again if someone else wrote it first, so a listing can be bought once
 // and a bout settled once.
 //
@@ -188,7 +189,7 @@ const PROOF = /^[0-9a-f]{64}$/;
 // challenger's game reports; and a party, or a thing put up for sale, comes from a save kept in the player's own
 // browser. Someone who changes the game's code or their save can lie about both. Every result says which game
 // reported it.
-export const PG_BOUTS = 10;              // bouts a day for each account (days in UTC)
+export const PG_BOUTS = 10;              // bouts a day for each account on each world's ladder (days in UTC)
 export const PG_TTL = 15 * 60 * 1000;    // a bout not reported in this long was walked away from: a loss
 export const PG_START = 1000, PG_K = 32;  // a new entry's rating; how far one bout moves it
 const PG_MAX_ROWS = 2000, PG_MAX_KIT = 300000, PG_HIST = 12;
@@ -225,7 +226,48 @@ export const isHouse = (k) => typeof k === 'string' && k.startsWith('h~');
 export const houseLvl = (l0, g) => Math.min(100, l0 + ((Math.max(0, g | 0) + 1) >> 1));
 function houseBeaten(R) { if (!R?.house) return; R.g = (R.g || 0) + 1; R.lvl = houseLvl(R.l0 ?? R.lvl, R.g); }
 const PG_OWED_MAX = 60;
-const LADDER = 'pg/ladder.json', TRADE = 'pg/trade.json', partyPath = (key) => `pg/party/${key}.json`;
+const TRADE = 'pg/trade.json';
+// (owner's rule) Every world has a Ranked Ladder of its own, from its first day: the players of that world and that
+// world's own house teams, and no one from any other world. The game names its world in every ladder request (?w=):
+// 'c.<id>' for a co-op world (every member of it shares that ladder), 's.<id>' for a single-player world (kept under the
+// account, so no other account ever reaches it). On the branch, each world's under pg/w/<world>/: ladder.json and
+// party/<name>.json. (The one ladder all worlds shared before, pg/ladder.json and pg/party/, is no longer used; its
+// standings stay in the branch's history.) pg/worlds.json lists the worlds whose ladder is in use, for the hourly round.
+export const PG_NO_WORLD = 'Every world has its own Ranked Ladder now. Reload the page to get the latest version of the game.';
+export function pgWorldDir(key, w) {
+  const m = /^([cs])\.([a-z0-9]{6,48})$/.exec(String(w || ''));
+  if (!m || !/^[a-z0-9_-]{1,40}$/.test(String(key || ''))) throw new Fail(409, PG_NO_WORLD);
+  return m[1] === 'c' ? `c~${m[2]}` : `s~${key}~${m[2]}`;
+}
+const ladderPath = (dir) => `pg/w/${dir}/ladder.json`, partyIn = (dir) => (key) => `pg/w/${dir}/party/${key}.json`;
+const isLadder = (path) => /^pg\/w\/[^/]+\/ladder\.json$/.test(path);
+// The list of worlds whose ladder is in use (pg/worlds.json: { rows: { <world>: { at, made } } }), each noted when its
+// ladder is asked for, at most every PG_TOUCH (this program's memory saves it asking the file every time); a world
+// not asked for in PG_IDLE drops off the list and its house teams wait until someone opens it again (then the last
+// PG_CATCHUP hours are settled). The hourly round settles PG_CRON_LADDERS of them each hour, in turn.
+const WORLDS = 'pg/worlds.json';
+export const PG_TOUCH = 6 * 3600000, PG_IDLE = 30 * 86400000, PG_CRON_LADDERS = 12;
+const touched = new Map();
+export const pgTouchReset = () => touched.clear(); // (the tests: a fresh program's memory)
+async function pgTouch(gh, dir, now) {
+  if (now - (touched.get(dir) || 0) < PG_TOUCH) return;
+  touched.set(dir, now);
+  await pgChange(gh, WORLDS, () => ({ rows: {} }), (W) => {
+    const r = W.rows[dir];
+    if (r && now - r.at < PG_TOUCH) return new Keep(null);
+    W.rows[dir] = { at: now, made: r?.made || now };
+    for (const [k, x] of Object.entries(W.rows)) if (now - x.at >= PG_IDLE) delete W.rows[k];
+    return null;
+  }, `Proving Ground: ${dir} is in use`).catch((e) => { touched.delete(dir); console.warn('worlds list', e); });
+}
+// Which worlds' ladders the hourly round settles in hour H: PG_CRON_LADDERS of those in use, a different few each
+// hour, so every one of them is settled at least every ceil(n / PG_CRON_LADDERS) hours.
+export function pgCronPick(rows, H, now = H * PG_HOUR) {
+  const all = Object.entries(rows || {}).filter(([, x]) => now - (x.at || 0) < PG_IDLE).map(([k]) => k).sort();
+  if (all.length <= PG_CRON_LADDERS) return all;
+  const at = (H * PG_CRON_LADDERS) % all.length;
+  return [...all, ...all].slice(at, at + PG_CRON_LADDERS);
+}
 // (owner's request) Seasons: the ladder starts again when PG_SEASON goes up. The first time the save program touches a
 // ladder of an older season (any change, the hourly cron, or GET /pg), it sets everyone back to the starting rating
 // (so everyone is in Copper), clears every record and history, and calls off bouts left open and house challenges
@@ -326,9 +368,20 @@ export function pgRounds(L, now = Date.now(), rnd = Math.random) {
   L.hour = Math.max(L.hour, H - 1);
   return n;
 }
-// The Worker's hourly cron: the hour that has just ended, settled (pgRounds).
+// The Worker's hourly cron: in the worlds whose ladders are in use (pgCronPick), the hours that have ended, settled
+// (pgRounds), one world after another. Returns how many challenges were settled in each.
 export async function pgHourly(gh, now = Date.now()) {
-  return pgChange(gh, LADDER, ladderInit, (L) => { const was = L.hour, n = pgRounds(L, now); return n || L.hour !== was ? n : new Keep(0); }, 'Proving Ground: the house teams\' hour');
+  const f = await gh.readJSON(WORLDS), out = {};
+  for (const dir of pgCronPick(f?.json.rows, pgHour(now), now)) {
+    try {
+      out[dir] = await pgChange(gh, ladderPath(dir), ladderInit, (L) => {
+        if (!Object.keys(L.rows).length) return new Keep(0);
+        const was = L.hour, n = pgRounds(L, now);
+        return n || L.hour !== was ? n : new Keep(0);
+      }, `Proving Ground: the house teams' hour (${dir})`);
+    } catch (e) { console.warn('house round', dir, e); }
+  }
+  return out;
 }
 // Change one of the Proving Ground's files, trying again if it was written at the same moment. fn(doc) changes doc and
 // returns the answer, or returns new Keep(answer) to write nothing. init(): the file when there is none yet.
@@ -338,7 +391,7 @@ async function pgChange(gh, path, init, fn, message) {
   for (let tries = 0; tries < 7; tries++) {
     const f = await gh.readJSON(path);
     const doc = f ? f.json : init();
-    const fresh = path === LADDER && pgSeason(doc); // a ladder of an older season starts again first (pgSeason)
+    const fresh = isLadder(path) && pgSeason(doc); // a ladder of an older season starts again first (pgSeason)
     const out = fn(doc);
     if (out instanceof Keep && !fresh) return out.v;
     const r = await gh.write(path, JSON.stringify(doc), f ? f.sha : null, fresh ? `${message} (and the ladder starts again: season ${PG_SEASON})` : message);
@@ -347,7 +400,8 @@ async function pgChange(gh, path, init, fn, message) {
   }
   throw new Fail(503, 'The Proving Ground was busy. Try again in a moment.');
 }
-const ladderInit = () => ({ rows: {}, season: PG_SEASON });
+// a world's ladder made new: in this season, and its house teams' hours counted from now (none before it was made)
+const ladderInit = () => ({ rows: {}, season: PG_SEASON, hour: pgHour(Date.now()) - 1 });
 const tradeInit = () => ({ rows: {}, owed: {} });
 // A bout open too long is a loss for whoever walked away from it (not a change to the other side).
 function pgStale(rows, key, now) {
@@ -368,10 +422,17 @@ function owe(T, key, entry) {
 
 export async function provingGround(gh, key, path, M, req, url) {
   const now = Date.now();
+  // the ladder of the world the game is playing (pgWorldDir), for everything but the old trading post
+  const trade = path === '/pg/trade' || path.startsWith('/pg/trade/');
+  const dir = trade ? null : pgWorldDir(key, url.searchParams.get('w'));
+  const LADDER = dir && ladderPath(dir), partyPath = dir && partyIn(dir);
+  if (dir) await pgTouch(gh, dir, now);
   // the ladder, your place on it, your bout, your record
   if (path === '/pg' && M === 'GET') {
     let f = await gh.readJSON(LADDER);
-    if (f && (f.json.season || 1) < PG_SEASON) f = { json: await pgChange(gh, LADDER, ladderInit, (L) => L, 'Proving Ground: a new season') };
+    // a ladder of an older season starts again; hours its house teams have not played yet are settled (pgRounds)
+    const behind = f && (f.json.hour ?? -Infinity) < pgHour(now) - 1 && Object.values(f.json.rows || {}).some((r) => r.house && !r.out);
+    if (f && ((f.json.season || 1) < PG_SEASON || behind)) f = { json: await pgChange(gh, LADDER, ladderInit, (L) => { pgRounds(L, now); return L; }, 'Proving Ground: the house teams\' hours') };
     let rows = f?.json.rows || {};
     if (rows[key]?.open && now - rows[key].open.at >= PG_TTL) rows = await pgChange(gh, LADDER, ladderInit, (L) => (pgStale(L.rows, key, now) == null ? new Keep(L.rows) : L.rows), `Proving Ground: ${key} walked away from a bout`);
     const all = Object.entries(rows).filter(([, r]) => !r.out).sort((a, b) => b[1].r - a[1].r);
@@ -668,7 +729,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     try {
       const url = new URL(req.url), path = url.pathname.replace(/\/+$/, '') || '/', M = req.method;
-      if (path === '/' && M === 'GET') return json({ ok: true, service: 'overlord-saves', ready: !!env.GITHUB_TOKEN, pg: 1, pgHouse: 1, worlds: !!env.WORLDS });
+      if (path === '/' && M === 'GET') return json({ ok: true, service: 'overlord-saves', ready: !!env.GITHUB_TOKEN, pg: 1, pgHouse: 1, pgWorlds: 1, worlds: !!env.WORLDS });
       if (!env.GITHUB_TOKEN) throw new Fail(503, 'The save storage isn\'t set up yet: it has no key to the repository.');
       const gh = repo(env);
 

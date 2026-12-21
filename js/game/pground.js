@@ -1,6 +1,6 @@
 // The Ranked Ladder in every arena, and the trading post at E-Rantel's Proving Ground (docs/ONLINE.md, The Proving
-// Ground expansion), shared by every account on the save program (server/worker.js, provingGround), whatever world
-// each plays in.
+// Ground expansion), on the save program (server/worker.js, provingGround). (Owner's rule) Every world has a ladder of
+// its own, from its first day: the players of that world and that world's own house teams (ladderWorld).
 //
 // - The Ranked Ladder (the Ranked Ladder tab of all three arenas, js/ui/pgui.js). Put up a defence of four, chosen
 //   from you, your party, the guild's people you made and your lair's members. Find opponent: the save program picks
@@ -164,6 +164,16 @@ export function unknownIn(kit) {
   return null;
 }
 
+// (owner's rule) Which world's ladder this save is on: a co-op world's own (every member of it shares it), or a
+// single-player world's (the save program keeps it under your account). A single-player world is known by when it
+// was made (S.created, on its first day), kept in the save as S.wid the first time it asks the ladder.
+export function ladderWorld(S) {
+  if (!S) return null;
+  if (S.coop?.id) return 'c.' + String(S.coop.id).toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!S.wid) S.wid = (+S.created > 0 ? +S.created : Date.now()).toString(36); // the same on every device that loads it
+  return 's.' + S.wid;
+}
+
 export class ProvingWorlds {
   constructor(g) {
     this.g = g;
@@ -189,10 +199,21 @@ export class ProvingWorlds {
     if (!c.account) return 'Sign in to an account to take part (Menu, then Account, or on the title screen). Your party and your sales are kept with your account.';
     return null;
   }
+  // Every ladder request names the world it is for (ladderWorld; not the old trading post's). Another world loaded:
+  // what was shown of the last one's ladder is forgotten.
+  inWorld(path) {
+    if (!(path === '/pg' || path.startsWith('/pg/')) || path.startsWith('/pg/trade')) return path;
+    const w = ladderWorld(this.g.S);
+    if (!w) throw fail('off', 'Load a world first.');
+    if (this.w && this.w !== w) { this.st = null; this.bout = null; this.houseSent = false; this.asked = 0; }
+    this.w = w;
+    return `${path}${path.includes('?') ? '&' : '?'}w=${encodeURIComponent(w)}`;
+  }
   async req(method, path, body) {
     const b = this.relay();
     if (!b) throw fail('off', this.why() || 'Not signed in.');
-    try { return await b.req(method, path, body); } catch (e) {
+    const at = this.inWorld(path);
+    try { return await b.req(method, at, body); } catch (e) {
       if (e.status === 404 && path.startsWith('/pg')) { this.old = true; this.emit(); throw fail('old', OLD); }
       throw e;
     }
@@ -226,7 +247,7 @@ export class ProvingWorlds {
       const lvl = Math.max(1, Math.round(chars.reduce((t, c) => t + CH.totalLevel(c), 0) / chars.length));
       // with: the story's people in your service, so a house team that challenges your defence comes without them
       const r = await this.req('POST', '/pg/enter', { name: S.player.name, lvl, kit: partyKit(chars), sum: partySum(chars), with: withIds(S), game: PG_GAME });
-      g.journal(`You put up your defence on the Ranked Ladder: ${chars.map((c) => c.name).join(', ')}. Players from every world, and the house's teams, can now be matched against it.`);
+      g.journal(`You put up your defence on this world's Ranked Ladder: ${chars.map((c) => c.name).join(', ')}. ${S.coop ? 'The other players of this world' : 'This world\'s house teams'}${S.coop ? ', and its house teams,' : ''} can now be matched against it.`);
       this.st = await this.req('GET', '/pg');
       await this.house();
       return r;

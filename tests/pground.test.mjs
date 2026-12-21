@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { pgHour } from '../server/worker.js';
 import { RelayBackend } from '../js/game/account.js';
-import { ProvingWorlds, partyKit, unknownIn, tradeable, OLD, rosterOf, pickChars, PG_TEAM, RANKED_WIN, rankedFame, RANKED_FAME_BOUTS, RANKED_LOSS_FAME } from '../js/game/pground.js';
+import { ProvingWorlds, ladderWorld, partyKit, unknownIn, tradeable, OLD, rosterOf, pickChars, PG_TEAM, RANKED_WIN, rankedFame, RANKED_FAME_BOUTS, RANKED_LOSS_FAME } from '../js/game/pground.js';
 import { HOUSE_VER } from '../js/game/pghouse.js';
 import { newCharacter, addClassLevel, gainXP, invCount, invAdd, totalLevel } from '../js/rpg/character.js';
 import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
@@ -41,26 +41,29 @@ const hero = (name, cls, lvl, isPlayer = false) => {
   c.pendingLevels = 0; c.tactic = 'auto'; if (isPlayer) c.isPlayer = true;
   return c;
 };
+const realNow = Date.now;
 // A player's game, as much of it as the Proving Ground uses: the player, two in the party, and one made at the guild
 // (on the roster without being in the party). house: false leaves the house's teams off the ladder (this world never
 // sends them), so two players meet each other.
-async function player(name, cls, lvl, { down = null, house = false, sent = null } = {}) {
+// world: the co-op world they play in (owner's rule: every world has its own ladder; the players here share one), or
+// null for a single-player world of their own.
+async function player(name, cls, lvl, { down = null, house = false, sent = null, world = 'testcoop01' } = {}) {
   const b = new RelayBackend('https://w.example', (url, o) => { sent?.push({ path: new URL(url).pathname, body: o?.body ? JSON.parse(o.body) : null }); return down?.on ? Promise.reject(new Error('offline')) : toWorker(url, o); });
   const a = await b.create(name, 'pass');
   b.setAuth(a.auth);
   const me = hero(name, cls, lvl, true), friend = hero(name + "'s friend", 'cleric', lvl), sword = hero(name + "'s sword", 'fighter', lvl), shot = hero(name + "'s guild archer", 'ranger', lvl);
   friend.id = 'f1'; sword.id = 'f2'; shot.id = 'f3';
-  const S = { player: me, party: ['f1', 'f2'], companions: { f1: friend, f2: sword, f3: shot }, made: { f3: {} }, npcs: {}, coin: 1000, inv: [], arenas: {} };
+  const S = { player: me, party: ['f1', 'f2'], companions: { f1: friend, f2: sword, f3: shot }, made: { f3: {} }, npcs: {}, coin: 1000, inv: [], arenas: {}, created: realNow() - 86400000, ...(world ? { coop: { id: world } } : {}) };
   const g = { S, journals: [], saves: 0, cloud: { backend: b, account: { key: a.key, name: a.name, kind: 'relay' } }, partyChars: () => [me, friend, sword], journal(t) { this.journals.push(t); }, autosave() { this.saves++; return true; }, monsterAlly: (c) => unitFromMonster(c.monster, 'ally', { lvl: totalLevel(c), name: c.name, uid: c.id }) };
   g.pg = new ProvingWorlds(g);
   if (!house) g.pg.houseSent = true;
   return g;
 }
 const FOUR = ['player', 'f1', 'f2', 'f3'];
-const realNow = Date.now;
+const LAD = 'pg/w/c~testcoop01/ladder.json';
 test.afterEach(() => { Date.now = realNow; });
 
-test('two worlds on the ladder: entered, a bout found, fought on Auto and reported, ratings moved both ways', async () => {
+test('two players of one world on its ladder: entered, a bout found, fought on Auto and reported, ratings moved both ways', async () => {
   globalThis.fetch = fakeGitHub();
   const A = await player('Alda', 'fighter', 4), R = await player('Ren', 'mage', 3);
   assert.equal(A.pg.why(), null);
@@ -125,14 +128,14 @@ test('the house\'s teams: put on the ladder once, fought like anyone, and challe
   await A.pg.enter(FOUR);
   assert.equal(A.pg.err, '');
   assert.equal(A.pg.st.house, HOUSE_VER, 'the list was sent');
-  let L = gh.json('pg/ladder.json');
+  let L = gh.json(LAD);
   const house = Object.keys(L.rows).filter((k) => k.startsWith('h~'));
   assert.ok(house.length >= 40, `${house.length} house teams`);
   assert.ok(house.includes('h~darkness') && house.includes('h~foresight') && house.includes('h~swords_of_darkness'));
   // another game finds the list there, and doesn't send it again
   const B = await player('Bera', 'mage', 4, { house: true });
   await B.pg.enter(FOUR);
-  assert.equal(gh.json('pg/ladder.json').house.at, L.house.at, 'not sent twice');
+  assert.equal(gh.json(LAD).house.at, L.house.at, 'not sent twice');
   // matched with someone near: a house team, here, of all those on the ladder
   for (let i = 0; i < 6 && !A.pg.bout?.theirs.house; i++) {
     if (A.pg.bout) { A.pg.fight(false, FOUR); while (A.pg.busy) await new Promise((r) => setTimeout(r, 5)); }
@@ -144,7 +147,7 @@ test('the house\'s teams: put on the ladder once, fought like anyone, and challe
   await new Promise((r) => setTimeout(r, 0));
   while (A.pg.busy) await new Promise((r) => setTimeout(r, 5));
   assert.equal(A.pg.err, '');
-  L = gh.json('pg/ladder.json');
+  L = gh.json(LAD);
   assert.equal(L.rows[opp].w + L.rows[opp].l, 1, 'the house team\'s record moved');
   assert.equal(L.rows[opp].hist[0].att, false, 'it defended');
   // a challenge from the house: handed to a game that asks, fought there on Auto, and reported (the save program's
@@ -152,11 +155,11 @@ test('the house\'s teams: put on the ladder once, fought like anyone, and challe
   const rnd = Math.random;
   Math.random = () => 0;
   try { await A.pg.chore(); } finally { Math.random = rnd; }
-  L = gh.json('pg/ladder.json');
+  L = gh.json(LAD);
   assert.deepEqual(L.chores, {}, 'settled');
-  // (the hour before was settled first, by the odds: every house team made its challenges for it)
+  // (this world's ladder was made this hour: there is no hour before it for the odds to settle)
   assert.equal(L.hour, pgHour() - 1);
-  assert.ok(Object.values(L.rows).filter((r) => r.house && !r.out).every((r) => r.hh >= pgHour() - 1));
+  assert.ok(!Object.values(L.rows).some((r) => r.hist?.some((x) => x.odds)), 'nothing settled by the odds yet');
   const att = Object.entries(L.rows).filter(([k, r]) => k.startsWith('h~') && r.hh === pgHour() && r.hc === 1);
   assert.equal(att.length, 1, 'one house team challenged this hour');
   const [hk, H] = att[0], def = L.rows[H.hist[0].vs];
@@ -166,7 +169,7 @@ test('the house\'s teams: put on the ladder once, fought like anyone, and challe
   assert.equal(H.hist[0].d + def.hist[0].d, 0, 'what one gained the other lost');
   // not again within the minute
   await A.pg.chore();
-  assert.equal(Object.values(gh.json('pg/ladder.json').rows).filter((r) => r.hh === pgHour()).length, 1);
+  assert.equal(Object.values(gh.json(LAD).rows).filter((r) => r.hh === pgHour()).length, 1);
 });
 
 test('fame from the ranked ladder: the first ten fights of the game\'s day pay it, a win more than a loss', () => {
@@ -286,4 +289,25 @@ test('without an account, or with a save program not yet updated, the tab says w
   await B.pg.refresh();
   assert.equal(B.pg.why(), OLD);
   assert.match(B.pg.err, /hasn't been updated/);
+});
+
+test('every world its own ladder: players of another world are never met, and a single-player world\'s ladder is its own', async () => {
+  globalThis.fetch = fakeGitHub();
+  const A = await player('Alda', 'fighter', 4), R = await player('Ren', 'mage', 3, { world: 'othercoop9' }), M = await player('Mira', 'cleric', 3, { world: null });
+  for (const g of [A, R, M]) await g.pg.enter(FOUR);
+  assert.equal(ladderWorld(A.S), 'c.testcoop01');
+  assert.equal(ladderWorld(M.S), 's.' + M.S.wid);
+  assert.equal(M.S.wid, M.S.created.toString(36), 'a single-player world is known by the day it was made');
+  for (const g of [A, R, M]) {
+    assert.deepEqual(g.pg.st.top.map((x) => x.name), [g.S.player.name], `${g.S.player.name} is alone on their world's ladder`);
+    await g.pg.find();
+    assert.match(g.pg.err, /no one else on the ladder/);
+  }
+  assert.ok(A.journals.some((t) => /this world's Ranked Ladder/.test(t)));
+  // the game loads another world: what it showed of the last one's ladder is forgotten, and the next ask is that world's
+  A.S = { ...A.S, coop: { id: 'othercoop9' } };
+  await A.pg.refresh();
+  assert.deepEqual(A.pg.st.top.filter((x) => !x.house).map((x) => x.name), ['Ren']);
+  assert.ok(A.pg.st.top.some((x) => x.house), 'and that world\'s house teams, sent by the first game there that knew them');
+  assert.equal(A.pg.st.me, null, 'Alda has no defence on that world\'s ladder');
 });

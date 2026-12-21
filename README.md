@@ -130,6 +130,22 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   level; all classes and requirements), Battle traits, Personality, and Deeds & crafts (the crafts as bars). The
   level-up choice, the Codexes, the Fall and the dice rows stay in the open.
 
+**The other pages, trimmed**
+- Every page keeps all it said before; what was a wall of text is now something to tap. Lists that run long are
+  **boxes** that open one at a time, and a tile, bar or chip opens a small card with the whole of it.
+- **World**: the nations as cards of bars (tap one for its ruler, numbers and story). Boxes: News, Going on now,
+  Relations (chips coloured from At war to Allied), Your standing (a bar each way from the middle, red for bad, green
+  for good; tap for the number), Teams of E-Rantel, Off the story, Rumours, and Coming events with spoilers on.
+- **People**: everyone you have met as a tile with their face, attitude, romance, a pink bar for affection and a blue
+  one for trust; tap for the numbers and what they remember of you. A search box once you know more than six.
+- **Followers**: your creations against your limit as gems (tap the eye for the rules); the ways to create as tiles,
+  lit when you can use one; tap one for who it is for, what it makes, the price or what you still need, and Create.
+- **Chronicle**: the map with what you picked beside it on a wide screen; the story as a strip along its days, the
+  event now (or next) in view; what the marks mean as a row of marks (tap the eye for the whole of it).
+- **Land**: hands, wages, store and raid risk as tiles (tap for the whole of each); your people, each day's yield,
+  the store, the guild and the works as boxes; on an empty lot every building is a tile, lit when you can build it,
+  and a tap shows its price, materials, what it makes and Build here.
+
 **Menus keep your place**
 - Every menu tab, window and page remembers where you were in it, and which sections you had unfolded. Spending a
   point, equipping, buying or picking a race no longer throws you back to the top; switching tabs and back, closing

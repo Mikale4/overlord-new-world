@@ -27,7 +27,8 @@ import { PLACES, ROADS, heightAt, biomeAt, BIOME, WORLD } from '../world/geo.js'
 import { fmtDate, fmtClock, fmtHour, fmtDay, hourOf, dayOf, partOfDay, fmtDuration, isNight, HOUR, DAY } from '../sim/time.js';
 import { fmtCoins, clamp, RNG } from '../core/math.js';
 import { startingKit, RACE_KITS } from '../data/kits.js';
-import { lookForChar, modelForChar } from '../game/entities.js';
+import { lookForChar, modelForChar, modelForNPC } from '../game/entities.js';
+import { addFace } from '../render/faces.js';
 import { Portrait } from '../render/portrait.js';
 import * as PER from '../data/personality.js';
 import { CLASS_STYLE, CLASS_TRAITS, TRAITS, monsterTraits, HAND_TRAITS } from '../rpg/traits.js';
@@ -2020,10 +2021,12 @@ export class UI {
       body.appendChild(c);
       c.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => this.close()));
     }
-    // the map
+    // the map, with what you picked beside it on a wide screen
+    const top = el('div', 'chron-top');
+    body.appendChild(top);
     const cv = document.createElement('canvas');
     cv.className = 'mapcv';
-    body.appendChild(cv);
+    top.appendChild(cv);
     const cw = cv.clientWidth || 512, res = Math.min(1536, Math.max(512, Math.round(cw * (window.devicePixelRatio || 1))));
     cv.width = cv.height = res;
     const ctx = cv.getContext('2d');
@@ -2134,8 +2137,8 @@ export class UI {
       if (best) { this.chronSel = best; this.renderTab(); }
     };
     // what you picked
-    const card = el('div', 'qcard');
-    body.appendChild(card);
+    const card = el('div', 'qcard chron-card');
+    top.appendChild(card);
     const can = (fn) => (busy ? `<p class="warn">${esc(busy)}</p>` : fn());
     const travelBtn = (key, dest) => `<button class="btn" data-ctravel="${esc(key)}">Travel there (${esc(co ? 'at once' : CHR.aboutTime(CHR.travelSecs(g, pp, dest)))})</button>`;
     const [kind, id] = sel ? [sel.slice(0, 1), sel.slice(2)] : [null, null];
@@ -2176,11 +2179,16 @@ export class UI {
     }
     if (!card.innerHTML) card.innerHTML = '<p class="muted">Tap a mark on the map: one of the story\'s events, someone whose door is still open, one of your quests, or a place you have been.</p>';
     if (S.abroad && !busy) card.insertAdjacentHTML('beforeend', `<div class="row"><button class="btn" data-chome>Go home to the borderlands (${co ? 'at once' : `about ${REGIONS[S.abroad.region]?.days || '?'} days on foot`})</button></div>`);
-    // the story, in order
-    const list = el('div', 'journal', nodes.map((n) => `<p class="${n.state === 'now' ? 'warn' : n.state === 'next' ? 'hl' : n.state === 'done' ? '' : 'muted'}" data-csel="s:${esc(n.id)}" style="cursor:pointer"><small>${esc(when(n))} · ${{ done: n.seen ? 'you were there' : 'happened', now: 'now', next: 'next', later: 'to come' }[n.state]}</small> ${esc(known(n) ? `${n.name}, ${n.where}` : 'Something yet to come')}</p>`).join(''));
-    body.appendChild(el('h3', '', 'The story'));
-    body.appendChild(list);
-    body.appendChild(el('p', 'muted', 'The story\'s events come at their times. When one is due you are asked, wherever you are: go, and the Chronicle takes you there at once, or let it happen without you. Red: now. Gold: next. Brown: done (brighter where you were there). Green diamonds: people whose door is still open. Numbered circles: your quests. Squares: places you have been. Blue triangles: lands beyond the map. Travelling anywhere but to the story takes the time the walk would take.' + (spoil ? '' : ' (Turn on spoilers in System to see what is to come.)')));
+    // the story, in order: a strip along its days, the one now (or next) in view
+    const stateWord = (n) => ({ done: n.seen ? 'you were there' : 'happened', now: 'now', next: 'next', later: 'to come' }[n.state]);
+    const strip = el('div', 'ctl', nodes.map((n) => `<button class="ctn st-${n.state}${n.state === 'done' && n.seen ? ' seen' : ''}${sel === 's:' + n.id ? ' on' : ''}" data-csel="s:${esc(n.id)}" title="${esc(`${when(n)} · ${stateWord(n)}`)}"><i></i><small>${esc(fmtDay(n.start))} · ${esc(stateWord(n))}</small><b>${esc(known(n) ? n.name : 'Something yet to come')}</b><span>${esc(known(n) ? n.where : '')}</span></button>`).join(''));
+    body.appendChild(el('h3', 'ph', `The story <small>${nodes.filter((n) => n.state === 'done').length} of ${nodes.length} past</small>`));
+    body.appendChild(strip);
+    requestAnimationFrame(() => { const f = strip.querySelector('.ctn.on') || strip.querySelector('.st-now, .st-next'); if (f) strip.scrollLeft = f.offsetLeft - strip.clientWidth / 2 + f.offsetWidth / 2; });
+    // what the marks mean, as marks (the whole of it on a tap)
+    const leg = el('div', 'clegend', `<span><i class="lg-now"></i>Now</span><span><i class="lg-next"></i>Next</span><span><i class="lg-done"></i>Done</span><span><i class="lg-door"></i>Door still open</span><span><i class="lg-q">1</i>Your quests</span><span><i class="lg-been"></i>Been there</span><span><i class="lg-land"></i>Lands beyond</span><button class="ibtn" data-chelp aria-label="How the Chronicle works">${icon('eye')}</button>`);
+    body.appendChild(leg);
+    this.bind(leg, '[data-chelp]', (d, n) => this.statPop(n, `<div class="stp-h">${icon('hourglass')} The Chronicle</div><p class="stp-d">The story's events come at their times. When one is due you are asked, wherever you are: go, and the Chronicle takes you there at once, or let it happen without you. Red: now. Gold: next. Brown: done (brighter where you were there). Green diamonds: people whose door is still open. Numbered circles: your quests. Squares: places you have been. Blue triangles: lands beyond the map. Travelling anywhere but to the story takes the time the walk would take.${spoil ? '' : ' (Turn on spoilers in System to see what is to come.)'}</p>`, 'fate'));
     // what the buttons do
     const done = (err) => { if (err) this.toast(err, 5000); };
     this.bind(body, '[data-csel]', (d) => { this.chronSel = d.csel; this.renderTab(); });
@@ -2344,18 +2352,29 @@ export class UI {
     const g = this.g, S = g.S;
     const N = S.nations;
     const chron = S.chronicle.filter((c) => c.seen || c.heard || (g.settings.spoilers && !c.spoiler) || (g.settings.spoilers && c.spoiler && S.t > c.t));
-    body.innerHTML = `
-      <h3>Nations</h3><div class="nations">${Object.entries(N).filter(([, n]) => n.exists).map(([, n]) => `<div class="ncard"><b>${esc(n.name)}</b><small>${esc(n.ruler)}</small>
-        <div class="minibars"><span>Military</span><div class="bar thin"><i style="width:${n.military}%"></i></div><span>Economy</span><div class="bar thin"><i style="width:${n.economy}%"></i></div><span>Stability</span><div class="bar thin"><i style="width:${n.stability}%"></i></div></div><p class="muted">${esc(n.desc)}</p></div>`).join('')}</div>
-      <h3>Relations</h3><p>${SOC.RELATION_PAIRS.filter(([a, b]) => N[a]?.exists && N[b]?.exists).map(([a, b]) => `${esc(N[a].name)} — ${esc(N[b].name)}: <b>${SOC.relLabel(S.relations[a + '|' + b] || 0)}</b>`).join('<br>')}</p>
-      <h3>Your standing</h3><p>${Object.entries(SOC.FACTIONS).map(([k, f]) => `${esc(f.name)}: <b>${Math.round(S.factions[k] || 0)}</b>`).join(' · ')}</p>
-      <h3>Adventurer teams of E-Rantel</h3><p>${Object.entries(S.teams).filter(([, t]) => !t.hidden && !t.region).map(([tid, t]) => `${esc(t.name)} (${t.rank}) — ${t.alive ? ({ quest: t.racing ? 'racing you for a contract' : S.teamUp?.team === tid ? 'out on a job with you' : 'out on a job', absent: 'away', hunting: 'out of town', hurt: 'in town, nursing their wounds' }[t.status] || 'in town') : 'disbanded'}${t.rival && t.alive ? ` <span class="muted">· rivals: ${esc(RV.standing(t))}</span>` : ''}`).join('<br>')}</p>
-      ${(() => { const O = goingOn(g, g.settings.spoilers); return O.length ? `<h3>Going on now</h3><div class="journal">${O.map((o) => `<p><small>since ${fmtDate(o.from)} · ${esc(o.label)}</small> ${esc(o.text)}</p>`).join('')}</div>` : ''; })()}
-      <h3>News <small>${g.settings.spoilers ? '(including events you have not heard of)' : '(what you have seen or heard)'}</small></h3>
-      <div class="journal">${chron.slice().reverse().map((c) => `<p class="${c.seen ? 'hl' : ''}"><small>${fmtDate(c.t)}${c.seen ? ' · witnessed' : c.heard ? ' · heard' : ' · unseen'}</small> ${esc(c.text)}</p>`).join('') || '<p class="muted">Nothing yet. Talk to people to hear the news.</p>'}</div>
-      ${(() => { const D = divergences(S).filter((d) => g.settings.spoilers || !d.secret); return D.length ? `<h3>Where your world has left the story</h3><div class="journal">${D.map((d) => `<p><small>${fmtDate(d.t)} · ${esc(d.label)}</small> ${esc(d.note)}</p>`).join('')}</div>` : ''; })()}
-      <h3>Rumours heard</h3><div class="journal">${S.rumors.filter((r) => S.heard[r.id]).reverse().map((r) => `<p><small>${fmtDate(S.heard[r.id])}</small> ${esc(r.text)}</p>`).join('') || '<p class="muted">None yet.</p>'}</div>
-      ${g.settings.spoilers ? `<h3>Coming events (spoilers)</h3><p class="muted">${upcoming(S.t, 3).map((e) => `${esc(e.label || e.id)} — ${fmtDate(e.t)}${e.hinge ? `<br><small>Turns on: ${esc(e.hinge)}</small>` : ''}`).join('<br>')}</p>` : ''}`;
+    // the nations as cards of bars (a tap: what each is, and the numbers)
+    const nats = Object.entries(N).filter(([, n]) => n.exists);
+    const top = el('div', 'nations');
+    top.innerHTML = nats.map(([k, n]) => `<button class="ncard" data-nat="${k}"><b>${esc(n.name)}</b><small>${esc(n.ruler)}</small>
+      <div class="minibars"><span>Military</span><div class="bar thin"><i style="width:${n.military}%"></i></div><span>Economy</span><div class="bar thin"><i style="width:${n.economy}%"></i></div><span>Stability</span><div class="bar thin"><i style="width:${n.stability}%"></i></div></div></button>`).join('');
+    body.appendChild(top);
+    this.bind(top, '[data-nat]', (d, n) => { const x = N[d.nat]; this.statPop(n, `<div class="stp-h">${icon('globe')} ${esc(x.name)}</div><p>${esc(x.ruler)}</p><div class="stp-from"><span>Military <b>${Math.round(x.military)}</b></span><span>Economy <b>${Math.round(x.economy)}</b></span><span>Stability <b>${Math.round(x.stability)}</b></span></div><p class="stp-d">${esc(x.desc)}</p>`); });
+    const rel = SOC.RELATION_PAIRS.filter(([a, b]) => N[a]?.exists && N[b]?.exists);
+    const teams = Object.entries(S.teams).filter(([, t]) => !t.hidden && !t.region);
+    const going = goingOn(g, g.settings.spoilers), D = divergences(S).filter((d) => g.settings.spoilers || !d.secret);
+    const rum = S.rumors.filter((r) => S.heard[r.id]).reverse();
+    const lines = (xs, f, none) => `<div class="journal">${xs.map(f).join('') || `<p class="muted">${none}</p>`}</div>`;
+    this.boxShelf(body, 'world', [
+      { id: 'news', ic: 'scroll', n: 'News', count: chron.length, html: () => `<p class="muted"><small>${g.settings.spoilers ? 'Including events you have not heard of.' : 'What you have seen or heard.'}</small></p>${lines(chron.slice().reverse(), (c) => `<p class="${c.seen ? 'hl' : ''}"><small>${fmtDate(c.t)}${c.seen ? ' · witnessed' : c.heard ? ' · heard' : ' · unseen'}</small> ${esc(c.text)}</p>`, 'Nothing yet. Talk to people to hear the news.')}` },
+      { id: 'going', ic: 'hourglass', n: 'Going on now', count: going.length, hide: !going.length, html: () => lines(going, (o) => `<p><small>since ${fmtDate(o.from)} · ${esc(o.label)}</small> ${esc(o.text)}</p>`, '') },
+      { id: 'rel', ic: 'banner', n: 'Relations', count: rel.length, html: () => `<div class="relchips">${rel.map(([a, b]) => { const v = S.relations[a + '|' + b] || 0, L = SOC.relLabel(v); return `<span class="relchip r-${L.toLowerCase().replace(/ /g, '')}">${esc(N[a].name)} <i>${esc(L)}</i> ${esc(N[b].name)}</span>`; }).join('')}</div>` },
+      { id: 'stand', ic: 'crown', n: 'Your standing', count: Object.keys(SOC.FACTIONS).length, html: () => `<p class="muted"><small>From −100 to +100. Tap one for the number.</small></p><div class="standing">${Object.entries(SOC.FACTIONS).map(([k, f]) => { const v = clamp(Math.round(S.factions[k] || 0), -100, 100); return `<button class="dbar ${v < 0 ? 'neg' : v > 0 ? 'pos' : ''}" data-fac="${k}" style="--v:${Math.abs(v) / 100}"><span>${esc(f.name)}</span><span class="dtr"><i></i></span></button>`; }).join('')}</div>`,
+        bind: (pn) => this.bind(pn, '[data-fac]', (d, n) => this.statPop(n, `<div class="stp-h">${icon('crown')} ${esc(SOC.FACTIONS[d.fac].name)}</div><div class="stp-v">${Math.round(S.factions[d.fac] || 0)}<small> of ±100</small></div>`, (S.factions[d.fac] || 0) < 0 ? 'might' : 'fate')) },
+      { id: 'teams', ic: 'users', n: 'Teams', count: teams.length, html: () => `<p class="muted"><small>Adventurer teams of E-Rantel.</small></p><p>${teams.map(([tid, t]) => `${esc(t.name)} (${t.rank}) — ${t.alive ? ({ quest: t.racing ? 'racing you for a contract' : S.teamUp?.team === tid ? 'out on a job with you' : 'out on a job', absent: 'away', hunting: 'out of town', hurt: 'in town, nursing their wounds' }[t.status] || 'in town') : 'disbanded'}${t.rival && t.alive ? ` <span class="muted">· rivals: ${esc(RV.standing(t))}</span>` : ''}`).join('<br>')}</p>` },
+      { id: 'left', ic: 'hex', n: 'Off the story', count: D.length, hide: !D.length, html: () => lines(D, (d) => `<p><small>${fmtDate(d.t)} · ${esc(d.label)}</small> ${esc(d.note)}</p>`, '') },
+      { id: 'rumours', ic: 'chat', n: 'Rumours', count: rum.length, html: () => lines(rum, (r) => `<p><small>${fmtDate(S.heard[r.id])}</small> ${esc(r.text)}</p>`, 'None yet.') },
+      { id: 'coming', ic: 'eye', n: 'Coming (spoilers)', count: 3, hide: !g.settings.spoilers, html: () => `<p class="muted">${upcoming(S.t, 3).map((e) => `${esc(e.label || e.id)} — ${fmtDate(e.t)}${e.hinge ? `<br><small>Turns on: ${esc(e.hinge)}</small>` : ''}`).join('<br>')}</p>` },
+    ], 'news');
   }
   // ------------------------------------------------------------------ career: titles and lands, trade, service
   tab_career(body) {
@@ -2506,12 +2525,31 @@ export class UI {
       re();
     });
   }
+  // Everyone you have met, as faces: how they feel about you at a glance, all of it on a tap
   tab_people(body) {
     const S = this.g.S;
     const met = Object.values(S.npcs).filter((n) => n.met).sort((a, b) => (b.aff - a.aff));
-    body.innerHTML = `<h3>People you have met (${met.length})</h3>${met.map((n) => `<div class="pcard"><b>${esc(n.name)}</b> <small>${esc(n.title || ROLE_INFO[n.role]?.title || '')} · ${esc(PLACES[n.place]?.name || REGIONS[n.place]?.name || n.place)}${n.alive ? '' : ' · <span class="warn">dead</span>'}${n.inParty ? ' · in your party' : ''}</small>
-      <p>Attitude: <b>${attitude(n)}</b> (affection ${n.aff}, trust ${n.trust}${n.fear ? `, fear ${n.fear}` : ''})${n.romance ? ` · <span class="hl">${icon('heart')} ${esc(ROMANCE_STAGE[n.romance])}</span>` : ''}</p>
-      ${n.mem.length ? `<p class="muted">${n.mem.slice(-4).map((m) => esc(m.text)).join(' · ')}</p>` : ''}</div>`).join('') || '<p class="muted">You have not spoken to anyone yet.</p>'}${this.g.wteams?.peopleHtml() || ''}`;
+    const where = (n) => PLACES[n.place]?.name || REGIONS[n.place]?.name || n.place;
+    body.innerHTML = `<div class="row packbar"><h3 class="ph">People you have met <small>${met.length}</small></h3>${met.length > 6 ? `<input type="search" data-ppq placeholder="Search by name, title or place" value="${esc(this.ppq || '')}">` : ''}</div><div class="pgrid"></div>${this.g.wteams?.peopleHtml() || ''}`;
+    const grid = $('.pgrid', body);
+    const dv = (v) => clamp((v || 0) / 100, -1, 1);
+    const draw = () => {
+      const q = (this.ppq || '').toLowerCase();
+      const xs = met.filter((n) => !q || [n.name, n.title || ROLE_INFO[n.role]?.title || '', where(n)].join(' ').toLowerCase().includes(q));
+      grid.innerHTML = xs.map((n) => { const at = attitude(n); return `<button class="ptile ${n.alive ? '' : 'dead'}" data-pp="${esc(n.id)}"><span class="pface"><canvas></canvas><b>${esc((n.name || '?')[0])}</b></span><span class="pinfo"><b>${esc(n.name)}</b><small>${esc(n.title || ROLE_INFO[n.role]?.title || '')} · ${esc(where(n))}</small>
+        <span class="patt"><em class="att-${esc(String(at).toLowerCase().replace(/[^a-z]/g, ''))}">${esc(at)}</em>${n.romance ? `<em class="rom">${icon('heart')} ${esc(ROMANCE_STAGE[n.romance])}</em>` : ''}${n.inParty ? `<em class="inp">${icon('users')} in your party</em>` : ''}${n.alive ? '' : '<em class="dead">dead</em>'}</span>
+        <span class="pdb"><i title="Affection" class="aff ${n.aff < 0 ? 'neg' : ''}" style="--v:${Math.abs(dv(n.aff))}"></i><i title="Trust" class="tru ${n.trust < 0 ? 'neg' : ''}" style="--v:${Math.abs(dv(n.trust))}"></i></span></span></button>`; }).join('') || '<p class="muted">' + (met.length ? 'No one here matches.' : 'You have not spoken to anyone yet.') + '</p>';
+      let k = 0;
+      grid.querySelectorAll('[data-pp]').forEach((t) => { const cv = t.querySelector('canvas'), n = S.npcs[t.dataset.pp]; if (k++ < 12 && n.alive !== false && addFace(cv, () => modelForNPC(n), n.id)) t.classList.add('lit'); else cv.remove(); });
+      this.bind(grid, '[data-pp]', (d, node) => {
+        const n = S.npcs[d.pp];
+        this.statPop(node, `<div class="stp-h">${icon('user')} ${esc(n.name)}</div><p>${esc(n.title || ROLE_INFO[n.role]?.title || '')} · ${esc(where(n))}${n.alive ? '' : ' · <span class="warn">dead</span>'}${n.inParty ? ' · in your party' : ''}</p>
+          <div class="stp-from"><span>${esc(attitude(n))}</span><span>Affection <b>${n.aff}</b></span><span>Trust <b>${n.trust}</b></span>${n.fear ? `<span>Fear <b>${n.fear}</b></span>` : ''}${n.romance ? `<span>${icon('heart')} ${esc(ROMANCE_STAGE[n.romance])}</span>` : ''}</div>
+          ${n.mem.length ? `<p class="stp-d">${n.mem.slice(-4).map((m) => esc(m.text)).join('<br>')}</p>` : ''}`, n.aff < 0 ? 'might' : 'fate');
+      });
+    };
+    $('[data-ppq]', body)?.addEventListener('input', (e) => { this.ppq = e.target.value; draw(); });
+    draw();
   }
   // Your own people: everything you have made, their jobs, and the ways you can make more.
   tab_followers(body) {
@@ -2537,17 +2575,21 @@ export class UI {
     }).join('');
     const methods = Object.entries(CR.METHODS).map(([id, M]) => {
       const st = CR.status(S, id, w);
-      return `<div class="mcard ${st.ok ? 'open' : 'locked'}"><div class="mk-ic">${icon(M.icon)}</div><div class="mk-main"><b>${esc(M.name)}</b><small>${esc(M.by)}</small><p>${esc(M.desc)}</p>
-        <p class="muted">Makes: ${st.opts.types.map((t) => esc(CR.NPC_TYPES[t]?.name || t)).join(', ')}</p>
-        ${st.ok ? `<button class="btn primary" data-mk="${id}">${icon('spark')} Create…</button>` : `<ul class="reqs">${st.why.map((x) => `<li class="no">${esc(x)}</li>`).join('')}</ul>`}</div></div>`;
+      return `<button class="mtile ${st.ok ? 'open' : 'locked'}" data-mtile="${id}"><span class="mt-ic">${icon(M.icon)}</span><b>${esc(M.name)}</b><small>${st.ok ? 'Ready: tap to create' : `${st.why.length} requirement${st.why.length > 1 ? 's' : ''} to meet`}</small></button>`;
     }).join('');
-    body.innerHTML = `<h3>Your people <small>${cap.used}/${cap.max} creations</small></h3>
-      <p class="muted">You can keep 1 creation, +1 per 5 levels, +2 with a home of your own and +3 as a guild leader. Guild members do not count. Workers live at your home and fill its storage chest each morning; merchants, couriers, scouts and spies work out in the world; mounts and familiars travel with you.</p>
+    body.innerHTML = `<h3 class="ph">Your people <span class="pips" title="${cap.used} of ${cap.max}">${Array.from({ length: Math.max(cap.max, cap.used) }, (_, i) => `<i class="${i < cap.used ? 'on' : ''}"></i>`).join('')}</span> <small>${cap.used}/${cap.max} creations</small> <button class="ibtn" data-howmany aria-label="How many">${icon('eye')}</button></h3>
       ${g.autoGroup('followers').length ? this.autoBtns('followers', 'your people') : ''}
       ${cards || '<p class="muted">No one yet.</p>'}
-      <h3>Ways to create</h3><p class="muted">Each race and class has its own way, with its own price. Requirements you do not meet are listed.</p>
-      <div class="mgrid">${methods}</div>
+      <h3>Ways to create <small class="muted">each race and class has its own, with its own price · tap one</small></h3>
+      <div class="mtiles">${methods}</div>
       <details class="types"><summary>What each kind of NPC does</summary>${Object.values(CR.NPC_TYPES).map((T) => `<p>${icon(T.icon)} <b>${esc(T.name)}</b> — ${esc(T.desc)}</p>`).join('')}</details>`;
+    this.bind(body, '[data-howmany]', (d, n) => this.statPop(n, `<div class="stp-h">${icon('users')} How many</div><div class="stp-v">${cap.used}<small> of ${cap.max}</small></div><p class="stp-d">You can keep 1 creation, +1 per 5 levels, +2 with a home of your own and +3 as a guild leader. Guild members do not count. Workers live at your home and fill its storage chest each morning; merchants, couriers, scouts and spies work out in the world; mounts and familiars travel with you.</p>`, 'fate'));
+    this.bind(body, '[data-mtile]', (d, n) => {
+      const M = CR.METHODS[d.mtile], st = CR.status(S, d.mtile, w);
+      const p = this.statPop(n, `<div class="stp-h">${icon(M.icon)} ${esc(M.name)}</div><p class="muted"><small>${esc(M.by)}</small></p><p>${esc(M.desc)}</p><p class="stp-d">Makes: ${st.opts.types.map((t) => esc(CR.NPC_TYPES[t]?.name || t)).join(', ')}</p>
+        ${st.ok ? `<div class="row"><button class="btn primary" data-mk="${d.mtile}">${icon('spark')} Create…</button></div>` : `<ul class="reqs">${st.why.map((x) => `<li class="no">${esc(x)}</li>`).join('')}</ul>`}`, st.ok ? 'fate' : 'guard');
+      this.bind(p, '[data-mk]', (dd) => { p.remove(); this.mk = dd.mk; this.mkst = null; this.renderTab(); });
+    });
     body.querySelectorAll('[data-job]').forEach((sel) => sel.addEventListener('change', () => { const err = g.setJob(sel.dataset.job, sel.value || null); if (err) this.toast(err); this.renderTab(); }));
     this.bind(body, '[data-along]', (d) => { const m = S.made[d.along]; m.withYou = m.withYou === false; g.entities.syncCompanions?.(); this.renderTab(); });
     this.bind(body, '[data-eqm]', (d) => { this.sel = d.eqm; this.menuTab = 'inv'; this.renderTab(); this.markTab(); });
@@ -2555,7 +2597,6 @@ export class UI {
     // (someone of the story takes to the road, and can be found and asked back: sim/roamers.js)
     this.bind(body, '[data-rel]', (d) => { const nm = S.companions[d.rel].name; if (confirm(S.npcs[d.rel]?.story ? `Release ${nm}? They will take to the road, where you can find them and ask them back.` : `Release ${nm} for good?`)) { g.releaseMade(d.rel); this.renderTab(); } });
     this.bind(body, '[data-edm]', (d) => { this.editMade = d.edm; this.ed = null; this.renderTab(); });
-    this.bind(body, '[data-mk]', (d) => { this.mk = d.mk; this.mkst = null; this.renderTab(); });
   }
   // Rewrite someone you made, as Ainz rewrote Albedo's settings: name, looks, personality and setting.
   // They must be with you, or at home where you are (Game.rewriteMade).
@@ -2816,8 +2857,9 @@ export class UI {
   tab_land(body) {
     const g = this.g, S = g.S, E = S.estate;
     if (!E) {
-      body.innerHTML = `<h3>Land of your own</h3>
-        <p>Beyond the borderlands there is land to be had for anyone who can pay for a charter: a stretch of country of your own, a map you travel to and back from this tab. You build it up yourself, lot by lot: a manor house, cottages for tenants, farms, a lumber camp, a quarry and mine, a smithy, a still-room, storehouses, a market hall, a chapel, stables, watchtowers and a palisade, and, once your guild's seat is there, the guild's own buildings. What the land makes comes into its store each day.</p>
+      body.innerHTML = `<h3 class="ph">Land of your own</h3>
+        <p>Beyond the borderlands there is land to be had for anyone who can pay for a charter: a stretch of country of your own, a map you travel to and back from this tab. You build it up yourself, lot by lot, and what the land makes comes into its store each day.</p>
+        <div class="bchips">${['a manor house', 'cottages for tenants', 'farms', 'a lumber camp', 'a quarry and mine', 'a smithy', 'a still-room', 'storehouses', 'a market hall', 'a chapel', 'stables', 'watchtowers', 'a palisade', "the guild's own buildings, once your guild's seat is there"].map((x) => `<span>${esc(x)}</span>`).join('')}</div>
         <div class="board">${EST.SITE_ORDER.map((k) => { const P = EST.SITES[k]; return `<div class="qcard"><b>${esc(P.name)}</b><small>${fmtCoins(P.price)}</small><p>${esc(P.desc)}</p></div>`; }).join('')}</div>
         <p class="muted">Charters are sold by Panasolei at E-Rantel's city hall, and by the city's clerk: ask them whether there is any property for sale. You can hold one charter, and keep your house in town as well.</p>`;
       return;
@@ -2838,32 +2880,56 @@ export class UI {
     if (S.guild && S.guild.base !== 'estate') guild = `<p>${esc(S.guild.name)} has its seat in your house in town.${EST.manor(S) ? '' : ' Once the manor house here stands, the guild can move its seat to your land.'}</p>${EST.manor(S) ? '<p class="muted">Moving the seat: the rooms dug under your town house stay there, empty, and are the guild\'s again if the seat moves back. Here each room is a building you put up on a lot, and your guild\'s people come to live here.</p><div class="row"><button class="btn" data-seat="estate">Move the guild\'s seat to your land</button></div>' : ''}`;
     else if (S.guild) guild = `<p>${esc(S.guild.name)} has its seat in the manor house here. Its rooms are the guild buildings on your lots: ${Object.keys(EST.landRooms(S)).map((r) => GB.UPGRADES[r].name).join(', ') || 'none yet'}. Its guards make raids less likely.</p>${S.house ? '<div class="row"><button class="btn" data-seat="house">Move the seat back to your house in town</button></div>' : ''}`;
     else guild = `<p class="muted">With the manor house built, you can found a guild with its seat on your land (Guild tab).</p>`;
-    body.innerHTML = `<h3>${esc(P.name)} <small>yours since ${fmtDate(E.bought)}</small></h3>
-      <p class="muted">${esc(P.desc)}</p>
+    // how it stands, as tiles (a tap: the whole of it)
+    const hands = EST.hands(S), used = EST.storeUsed(S), cap = EST.storeCap(S), risk = EST.raidChance(S), pct = Math.round(risk * 1000) / 10;
+    const storeLine = `${items.slice(0, 12).map((x) => `${esc(ITEMS[x.id]?.name || x.id)} ×${x.n}`).join(', ') || 'nothing'}${items.length > 12 ? ', …' : ''}`;
+    const yieldLine = `${Object.entries(yl).map(([id, n]) => `${n} ${esc(ITEMS[id].name.toLowerCase())}`).join(', ') || 'nothing yet'}${conv.length ? '; ' + conv.join('; ') : ''}${EST.hasBuilt(S, 'market') ? '; the market hall sells the surplus' : ''}`;
+    const tile = (k, ic, n, v, f, fam, sub = '') => `<button class="ltile fam-${fam}" data-lst="${k}">${icon(ic)}<span><small>${n}</small><b>${v}</b>${f != null ? `<span class="ltr"><i style="--f:${clamp(f, 0, 1)}"></i></span>` : ''}${sub ? `<em>${sub}</em>` : ''}</span></button>`;
+    body.innerHTML = `<h3 class="ph">${esc(P.name)} <small>yours since ${fmtDate(E.bought)}</small> <button class="ibtn" data-lsite aria-label="About this land">${icon('eye')}</button></h3>
       <div class="row">${here ? `<button class="btn primary" data-leave>Take the road back to the borderlands (${h} hours)</button>` : `<button class="btn primary" data-go ${why ? 'disabled' : ''}>Travel to your land (${h} hours)</button>`}</div>
       ${!here && why ? `<p class="muted">${esc(why)}</p>` : ''}
-      <h4>How it stands</h4>
-      <p>Hands: <b>${working}</b> of ${EST.hands(S)} at work (the manor's household, and everyone in the cottages old enough to work and not too old) · Wages ${fmtCoins(EST.wages(S))} a day${E.unpaid ? ' <span class="warn">unpaid: nobody is working</span>' : ''} · Store ${EST.storeUsed(S)} of ${EST.storeCap(S)} · Raid risk ${Math.round(EST.raidChance(S) * 1000) / 10}% a night${E.raids ? ` (raided ${E.raids} time${E.raids === 1 ? '' : 's'})` : ''}${E.raidsBeaten ? ` · beaten off ${E.raidsBeaten} time${E.raidsBeaten === 1 ? '' : 's'}` : ''}</p>
-      <p class="muted">Raiders come in the night. While you are away they take a share of the store; while you are here they come up the road in, and you can go down and meet them with the guild's guards and whoever of your people will stand with you.</p>
-      ${folk.length ? `<h4>Your people</h4><div class="board">${folk.map((n) => `<div class="qcard"><b>${esc(n.name)}</b><small>${esc(TEN.jobTitle(n))}${n.land?.kin ? ` · ${esc(n.land.kin === 'child' ? (n.sex === 'f' ? 'daughter' : 'son') : n.land.kin === 'sibling' ? (n.sex === 'f' ? 'his sister' : 'his brother') : n.land.kin)}` : ''}</small><p>${esc(TEN.jobText(n).replace(/^./, (c) => c.toUpperCase()))}.${n.injuredTill > S.t ? ' Hurt, mending.' : ''} <span class="muted">${esc(LAND_MOOD[attitude(n)] || '')}</span></p></div>`).join('')}</div>` : ''}
-      <p>Each day: ${Object.entries(yl).map(([id, n]) => `${n} ${esc(ITEMS[id].name.toLowerCase())}`).join(', ') || 'nothing yet'}${conv.length ? '; ' + conv.join('; ') : ''}${EST.hasBuilt(S, 'market') ? '; the market hall sells the surplus' : ''}.</p>
+      <div class="ltiles">${tile('hands', 'users', 'Hands at work', `${working}<small> of ${hands}</small>`, hands ? working / hands : 0, 'life')}${tile('wages', 'coin', 'Wages a day', fmtCoins(EST.wages(S)), null, 'fate', E.unpaid ? '<span class="warn">unpaid: nobody is working</span>' : '')}${tile('store', 'bag', 'Store', `${used}<small> of ${cap}</small>`, cap ? used / cap : 0, 'mana')}${tile('raid', 'skull', 'Raid risk a night', `${pct}%`, risk / 0.25, 'might', E.raids || E.raidsBeaten ? `raided ${E.raids || 0} · beaten off ${E.raidsBeaten || 0}` : '')}</div>
       ${idle.length ? `<p class="warn">Standing idle for want of hands: ${idle.map((x) => `${EST.BUILDINGS[x.kind].name} (lot ${x.lot + 1}, needs ${x.need})`).join(', ')}. Build tenant cottages.</p>` : ''}
-      <p>In the store: ${items.slice(0, 12).map((x) => `${esc(ITEMS[x.id]?.name || x.id)} ×${x.n}`).join(', ') || 'nothing'}${items.length > 12 ? ', …' : ''}. <span class="muted">${here ? 'Open it at the chest in the manor or in a storehouse.' : 'You can take from it when you are there.'}</span></p>
-      <h4>The guild</h4>${guild}
-      <h4>Works</h4>
-      <div class="board"><div class="qcard"><b>${esc(W.name)}</b><small>${wp ? (wp.building ? `being built, ready ${fmtDate(wp.done)} ${fmtClock(wp.done)}` : 'built') : this.landCost(EST.quote(S, 'palisade'))}</small><p>${esc(W.desc)}</p>${wp ? '' : `<button class="btn mini" data-works="palisade" ${wpr.length ? `disabled title="${esc(wpr.join(' '))}"` : ''}>Build</button>${wpr.length ? `<small class="warn">${esc(wpr.join(' '))}</small>` : ''}`}</div></div>
+      <div class="lshelf"></div>
       <h4 data-focus="lots">The lots <small>as they lie: the north lane, the main road (both sides), the south lane</small></h4>
       <div class="lots">${Array.from({ length: EST.LOT_COUNT }, (_, i) => lotCard(i)).join('')}</div>
       <div class="lotpane" data-focus="lot"></div>`;
+    const LST = {
+      hands: ['users', 'Hands', `<div class="stp-v">${working}<small> of ${hands} at work</small></div><p class="stp-d">The manor's household, and everyone in the cottages old enough to work and not too old.</p>`, 'life'],
+      wages: ['coin', 'Wages', `<div class="stp-v">${fmtCoins(EST.wages(S))}<small> a day</small></div>${E.unpaid ? '<p class="warn">Unpaid: nobody is working.</p>' : ''}`, 'fate'],
+      store: ['bag', 'The store', `<div class="stp-v">${used}<small> of ${cap}</small></div><p>${storeLine}.</p><p class="stp-d">${here ? 'Open it at the chest in the manor or in a storehouse.' : 'You can take from it when you are there.'} Each day: ${yieldLine}.</p>`, 'mana'],
+      raid: ['skull', 'Raids', `<div class="stp-v">${pct}%<small> a night</small></div>${E.raids ? `<p>Raided ${E.raids} time${E.raids === 1 ? '' : 's'}${E.raidsBeaten ? ` · beaten off ${E.raidsBeaten} time${E.raidsBeaten === 1 ? '' : 's'}` : ''}.</p>` : E.raidsBeaten ? `<p>Beaten off ${E.raidsBeaten} time${E.raidsBeaten === 1 ? '' : 's'}.</p>` : ''}<p class="stp-d">Raiders come in the night. While you are away they take a share of the store; while you are here they come up the road in, and you can go down and meet them with the guild's guards and whoever of your people will stand with you.</p>`, 'might'],
+    };
+    this.bind(body, '[data-lst]', (d, n) => { const [ic, t, html, fam] = LST[d.lst]; this.statPop(n, `<div class="stp-h">${icon(ic)} ${t}</div>${html}`, fam); });
+    this.bind(body, '[data-lsite]', (d, n) => this.statPop(n, `<div class="stp-h">${icon('home')} ${esc(P.name)}</div><p class="stp-d">${esc(P.desc)}</p>`, 'fate'));
+    this.boxShelf(body.querySelector('.lshelf'), 'land', [
+      { id: 'folk', ic: 'people', n: 'Your people', count: folk.length, hide: !folk.length, html: () => `<div class="board">${folk.map((n) => `<div class="qcard"><b>${esc(n.name)}</b><small>${esc(TEN.jobTitle(n))}${n.land?.kin ? ` · ${esc(n.land.kin === 'child' ? (n.sex === 'f' ? 'daughter' : 'son') : n.land.kin === 'sibling' ? (n.sex === 'f' ? 'his sister' : 'his brother') : n.land.kin)}` : ''}</small><p>${esc(TEN.jobText(n).replace(/^./, (c) => c.toUpperCase()))}.${n.injuredTill > S.t ? ' Hurt, mending.' : ''} <span class="muted">${esc(LAND_MOOD[attitude(n)] || '')}</span></p></div>`).join('')}</div>` },
+      { id: 'day', ic: 'leaf', n: 'Each day', count: Object.keys(yl).length ? `${Object.keys(yl).length} goods` : 'nothing yet', html: () => `<p>Each day: ${yieldLine}.</p>` },
+      { id: 'store', ic: 'bag', n: 'In the store', count: `${items.length} kinds`, html: () => `<p>${storeLine}. <span class="muted">${here ? 'Open it at the chest in the manor or in a storehouse.' : 'You can take from it when you are there.'}</span></p>` },
+      { id: 'guild', ic: 'castle', n: 'The guild', count: S.guild ? (S.guild.base === 'estate' ? 'seated here' : 'in town') : 'none', html: () => guild, bind: (pn) => this.bind(pn, '[data-seat]', (d) => { const w = g.moveGuildSeat(d.seat); if (w) this.toast(w); this.renderTab(); }) },
+      { id: 'works', ic: 'shield', n: 'Works', count: wp ? (wp.building ? 'building' : 'built') : 'none', html: () => `<div class="board"><div class="qcard"><b>${esc(W.name)}</b><small>${wp ? (wp.building ? `being built, ready ${fmtDate(wp.done)} ${fmtClock(wp.done)}` : 'built') : this.landCost(EST.quote(S, 'palisade'))}</small><p>${esc(W.desc)}</p>${wp ? '' : `<button class="btn mini" data-works="palisade" ${wpr.length ? `disabled title="${esc(wpr.join(' '))}"` : ''}>Build</button>${wpr.length ? `<small class="warn">${esc(wpr.join(' '))}</small>` : ''}`}</div></div>`,
+        bind: (pn) => this.bind(pn, '[data-works]', (d) => { if (EST.buildWorks(S, d.works, S.t)) { g.sfx('coin'); g.journal(`You ordered a ${EST.WORKS[d.works].name.toLowerCase()} built round your land.`); } else this.toast(EST.worksCheck(S, d.works)[0] || 'Cannot build that.'); this.renderTab(); }) },
+    ]);
     const pane = body.querySelector('.lotpane');
     if (sel != null) {
       const l = E.lots[sel];
       if (!l) {
         const groups = [['home', 'Home and people'], ['people', 'For the people'], ['work', 'Work'], ['defence', 'Defence'], ['guild', 'Guild buildings']];
-        pane.innerHTML = `<h4>${esc(lotName(sel))}: empty</h4><p class="muted">Builders are paid now and take the materials from the land's store; whatever the store lacks they buy in at three times its worth.</p>` + groups.map(([gk, gname]) => {
+        pane.innerHTML = `<h4>${esc(lotName(sel))}: empty <small class="muted">tap a building</small></h4>` + groups.map(([gk, gname]) => {
           const list = EST.BUILD_ORDER.filter((k) => EST.BUILDINGS[k].group === gk);
-          return `<h5>${gname}</h5><div class="board">${list.map((k) => { const D = EST.BUILDINGS[k], pr = EST.buildCheck(S, sel, k); return `<div class="qcard"><b>${esc(D.name)}</b><small>${this.landCost(EST.quote(S, k))}${D.hands ? ` · needs ${D.hands} hand${D.hands > 1 ? 's' : ''}` : ''}${D.max > 1 ? ` · up to ${D.max}` : ''}</small><p>${esc(D.desc)}${D.make ? ` Makes ${Object.entries(D.make).map(([id, n]) => `${n} ${ITEMS[id].name.toLowerCase()}`).join(' and ')} a day (${esc(P.short.toLowerCase())}: ${Object.keys(D.make).map((id) => `×${P.mul[id] || 1}`).join(', ')}).` : ''}</p><button class="btn mini" data-build="${k}" ${pr.length ? 'disabled' : ''}>Build here</button>${pr.length ? `<small class="warn">${esc(pr.join(' '))}</small>` : ''}</div>`; }).join('')}</div>`;
-        }).join('');
+          return `<h5>${gname}</h5><div class="btiles">${list.map((k) => { const D = EST.BUILDINGS[k], pr = EST.buildCheck(S, sel, k), q = EST.quote(S, k); return `<button class="btile ${pr.length ? 'no' : 'ok'}" data-btile="${k}"><b>${esc(D.name)}</b><small>${fmtCoins(q.total)} · ${q.days} days${D.hands ? ` · ${D.hands} hand${D.hands > 1 ? 's' : ''}` : ''}</small></button>`; }).join('')}</div>`;
+        }).join('') + '<p class="muted">Builders are paid now and take the materials from the land\'s store; whatever the store lacks they buy in at three times its worth.</p>';
+        this.bind(pane, '[data-btile]', (d, n) => {
+          const k = d.btile, D = EST.BUILDINGS[k], pr = EST.buildCheck(S, sel, k);
+          const pop = this.statPop(n, `<div class="stp-h">${icon('home')} ${esc(D.name)}</div><p><small>${this.landCost(EST.quote(S, k))}${D.hands ? ` · needs ${D.hands} hand${D.hands > 1 ? 's' : ''}` : ''}${D.max > 1 ? ` · up to ${D.max}` : ''}</small></p><p class="stp-d">${esc(D.desc)}${D.make ? ` Makes ${Object.entries(D.make).map(([id, m]) => `${m} ${ITEMS[id].name.toLowerCase()}`).join(' and ')} a day (${esc(P.short.toLowerCase())}: ${Object.keys(D.make).map((id) => `×${P.mul[id] || 1}`).join(', ')}).` : ''}</p>
+            ${pr.length ? `<p class="warn">${esc(pr.join(' '))}</p>` : `<div class="row"><button class="btn primary" data-build="${k}">Build here</button></div>`}`, pr.length ? 'guard' : 'fate');
+          this.bind(pop, '[data-build]', (dd) => {
+            pop.remove();
+            if (!EST.build(S, sel, dd.build, S.t)) { this.toast(EST.buildCheck(S, sel, dd.build)[0] || 'Cannot build that.'); return; }
+            g.sfx('coin'); g.journal(`You ordered a ${EST.BUILDINGS[dd.build].name.toLowerCase()} built on ${lotName(sel).replace(/^Lot/, 'lot')}: ready in ${EST.BUILDINGS[dd.build].days} days.`);
+            g.landChanged([sel]); this.menuFocus = 'lot'; this.renderTab();
+          });
+        });
       } else {
         const D = EST.BUILDINGS[l.b], s2 = st.find((x) => x.lot === sel);
         pane.innerHTML = `<h4>${esc(lotName(sel))}: ${esc(D.name)}</h4><p>${esc(D.desc)}</p>
@@ -2874,12 +2940,6 @@ export class UI {
     this.bind(body, '[data-go]', () => { const w = g.goToLand(); if (w) this.toast(w); });
     this.bind(body, '[data-leave]', () => g.leaveEstate());
     this.bind(body, '[data-lot]', (d) => { this.landLot = +d.lot; this.menuFocus = 'lot'; this.renderTab(); });
-    this.bind(body, '[data-build]', (d) => {
-      if (!EST.build(S, sel, d.build, S.t)) { this.toast(EST.buildCheck(S, sel, d.build)[0] || 'Cannot build that.'); return; }
-      g.sfx('coin'); g.journal(`You ordered a ${EST.BUILDINGS[d.build].name.toLowerCase()} built on ${lotName(sel).replace(/^Lot/, 'lot')}: ready in ${EST.BUILDINGS[d.build].days} days.`);
-      g.landChanged([sel]); this.menuFocus = 'lot'; this.renderTab();
-    });
-    this.bind(body, '[data-works]', (d) => { if (EST.buildWorks(S, d.works, S.t)) { g.sfx('coin'); g.journal(`You ordered a ${EST.WORKS[d.works].name.toLowerCase()} built round your land.`); } else this.toast(EST.worksCheck(S, d.works)[0] || 'Cannot build that.'); this.renderTab(); });
     this.bind(body, '[data-demolish]', () => {
       const back = () => { this.menuTab = 'land'; this.menuFocus = 'lot'; this.backToMenu(); };
       this.choice(`Pull down the ${EST.BUILDINGS[E.lots[sel].b].name.toLowerCase()} on lot ${sel + 1}? Nothing comes back.`, [
@@ -2887,7 +2947,6 @@ export class UI {
         { label: 'Keep it', fn: back },
       ]);
     });
-    this.bind(body, '[data-seat]', (d) => { const w = g.moveGuildSeat(d.seat); if (w) this.toast(w); this.renderTab(); });
   }
   tab_system(body) {
     const g = this.g, S = g.S;

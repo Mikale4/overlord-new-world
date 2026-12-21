@@ -150,6 +150,28 @@ export function installMenuHub(UI) {
   };
   P.renderTab = function () { this.markTab(); return baseRender.call(this); };
 
+  // ---------------------------------------------------------------- boxes
+  // A page's long parts as boxes in a row, one open at a time below them (key: which page; remembered while you
+  // play). boxes: [{ id, ic, n, count, html() or html, bind(panel), hide }]; def: the one open at first, if any.
+  P.boxShelf = function (body, key, boxes, def = null) {
+    const B = (this.boxOpen ||= {}), xs = boxes.filter((b) => !b.hide);
+    if (!(key in B)) B[key] = def;
+    if (B[key] && !xs.some((b) => b.id === B[key])) B[key] = null;
+    const shelf = el('div', 'cboxes');
+    shelf.innerHTML = `<div class="cbox-row">${xs.map((b) => `<button class="cbox ${B[key] === b.id ? 'on' : ''}" data-cbox="${b.id}">${icon(b.ic)}<span><b>${esc(b.n)}</b><small>${esc(String(b.count ?? ''))}</small></span></button>`).join('')}</div><div class="cpanel"></div>`;
+    body.appendChild(shelf);
+    const panel = shelf.querySelector('.cpanel');
+    const draw = () => {
+      const b = xs.find((x) => x.id === B[key]);
+      panel.className = 'cpanel' + (b ? ' open' : '');
+      panel.innerHTML = b ? (typeof b.html === 'function' ? b.html() : b.html) : '';
+      if (b) b.bind?.(panel);
+    };
+    this.bind(shelf, '[data-cbox]', (d) => { B[key] = B[key] === d.cbox ? null : d.cbox; shelf.querySelectorAll('.cbox').forEach((n) => n.classList.toggle('on', n.dataset.cbox === B[key])); draw(); });
+    draw();
+    return shelf;
+  };
+
   // ---------------------------------------------------------------- back
   // What Escape and the right button do. True when it did something.
   P.goBack = function () {

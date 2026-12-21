@@ -148,8 +148,8 @@ test('the teams added later: the lizardmen, the Pleiades, the guests\' parties, 
   assert.deepEqual(houseTeam('jaldabaoth').mons.map((m) => m.mid), ['jaldabaoth', 'evil_lord_wrath', 'evil_lord_envy', 'evil_lord_greed']);
   for (const id of ['aura', 'mare', 'yuri', 'cz', 'evil_lord_wrath', 'evil_lord_envy', 'evil_lord_greed']) assert.ok(MONSTERS[id] && MONSTERS[id].unique, id);
   // (owner's rule) every guest leads a party of their own: the guest, as the game makes them, and three adventurers of
-  // the house's own at about the guest's level (one to hold the line, one to heal, one more); less the guest if they
-  // are with you (the three still fight)
+  // the house's own at about the guest's level (one to hold the line, one to heal, one more); with the guest in your
+  // service the whole party is disbanded (owner's rule: no three adventurers without them), and the ladder skips it
   const LV = { frieren: 73, rimuru: 65, rudeus: 48, trap_trick: 20 }, GN = { frieren: 'Frieren', rimuru: 'Rimuru Tempest', rudeus: 'Rudeus Greyrat', trap_trick: 'Trap Trick' };
   for (const [gid, L] of Object.entries(LV)) {
     const P = houseTeam(`${gid}_party`), g = P.chars.find((c) => c.name === GN[gid]);
@@ -157,9 +157,11 @@ test('the teams added later: the lizardmen, the Pleiades, the guests\' parties, 
     assert.equal(CH.totalLevel(g), L, gid);
     for (const c of P.chars.filter((x) => x !== g)) assert.ok(Math.abs(CH.totalLevel(c) - L) <= 2 && c.id.startsWith('hg_'), `${gid}: ${c.name}`);
     const away = houseTeam(`${gid}_party`, { companions: { [gid]: {} } });
-    assert.deepEqual(away.left, [GN[gid]]);
-    assert.ok(away.chars.length === 3 && !away.empty, gid);
+    assert.ok(away.empty && !away.chars.length && !away.mons.length, `${gid}: disbanded`);
+    assert.deepEqual(emptyFor({ companions: { [gid]: {} } }), [`${gid}_party`], `${gid}: skipped, and only that party`);
   }
+  // a stand-in or a plain member with you never disbands a team: only a leader does
+  assert.ok(!emptyFor({ companions: { brain: {}, arche: {} } }).length);
   assert.ok(!CURATED.some((T) => T.id === 'wanderers'), 'Frieren and Rimuru no longer a duo');
   const R = houseTeam('rimuru_party').chars.find((c) => c.name === 'Rimuru Tempest');
   assert.ok(Object.keys(R.classes).every((k) => k.startsWith('tempest_')) && R.preset === 'rimuru_human');

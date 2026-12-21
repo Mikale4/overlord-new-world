@@ -697,11 +697,14 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
   - **The lizardmen of the lake:** Zaryusu (with Frost Pain), Crusch (a druid, in this team only), Zenberu and
     Shasryu (a warrior, in this team only).
   - **The Pleiades:** Yuri Alpha, Lupusregina Beta, Shizu (CZ2128 Delta) and Entoma.
-  - **The guests' parties** (`guestTeam` in `pghouse.js`): Frieren (73), Rimuru (65), Rudeus (48) and Trap Trick
-    (20), each with three generated adventurers (front-liner, healer, any) within two of the guest's level. Each
-    guest is built and grows as they level up in the world (Frieren along her path of study, Rimuru through his
-    Tempest stages and looks with Predator samples, Rudeus by `studyNext`, Trap Trick by `trickNext`). The old
-    Frieren and Rimuru duo (`wanderers`) was taken off with list version 8.
+  - **The guests' parties** (`guestTeam` in `pghouse.js`): Frieren (73), Rimuru (65), Rudeus (48) and Trap Trick (20),
+    each with three generated adventurers (front-liner, healer, any) within two of the guest's level, hired for the
+    arena only: the parties are not world teams (`sim/wteams.js` has only the generated `g01`–`g40`), and in the world
+    each guest still roams alone. Each guest is built and grows as they level up in the world (Frieren along her path of
+    study, Rimuru through his Tempest stages and looks with Predator samples, Rudeus by `studyNext`, Trap Trick by
+    `trickNext`). The guest is the party's leader (`lead`): with the guest in your service the whole party is disbanded
+    (empty, so it is in `skip` and a challenge from it is void). The old Frieren and Rimuru duo (`wanderers`) was taken
+    off with list version 8.
   - **The Tomb:** Ainz, Albedo, Aura and Mare.
   - **Jaldabaoth:** Demiurge as Jaldabaoth, with the Evil Lords Wrath, Envy and Greed (level 80; their levels, looks
     and stats are this game's own).

@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **A guest's party is disbanded when the guest is with you (owner's rule: "the whole team is disbanded", not three
+  adventurers without them).** pghouse.js: the guest member has `lead: true`; `disbanded(S, T)` (a leader with you,
+  or everyone) makes `curatedTeam` empty and puts the team in `emptyFor` (so `skip`, and a challenge from it is void).
+  Brain's stand-in and plain members never disband a team. No HOUSE_VER bump (rows unchanged). pghouse 5/5.
+  Owner: the parties are arena-only "headcanon fluff" (adventurers hired for the arena); in the world each guest still
+  roams alone. Their cards say so; they are not world teams (wteams has only g01–g40). Keep it that way.
 - **Curated house teams filled to four (owner's picks), HOUSE_VER 8.** js/game/pghouse.js. New member kinds:
   `{gen, kind, lvl}` (a house fighter by `genFighter(seed, lvl, role, kind)`, `KINDS.kingdom_knight` /
   `empire_soldier` force race, class, sex, names, kit and a class preference; seeds `${T.id}:${index}`), `{own, lvl}`

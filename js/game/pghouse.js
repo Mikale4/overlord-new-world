@@ -207,7 +207,8 @@ const fill = (id, lvl, roles, kind = null) => {
 // team): one of these picked at random, none already in that team. The pick is made again each time the team is beaten
 // (the same for everyone, from its count of defeats). The battle maids of the Pleiades:
 const MAIDS = [{ mon: 'yuri' }, { mon: 'lupusregina' }, { mon: 'narberal' }, { mon: 'solution' }, { mon: 'cz', name: 'Shizu' }, { mon: 'entoma' }];
-const guestTeam = (guest, lvl, name, about) => ({ id: `${guest}_party`, name, about, members: [{ guest, lvl }, ...fill(`${guest}_party`, lvl, ['front', 'heal', 'any'])] });
+// (owner's rule) The guest leads (lead): with the guest in your service, the whole party is disbanded in your world.
+const guestTeam = (guest, lvl, name, about) => ({ id: `${guest}_party`, name, about, members: [{ guest, lvl, lead: true }, ...fill(`${guest}_party`, lvl, ['front', 'heal', 'any'])] });
 export const CURATED = [
   { id: 'darkness', name: 'Darkness', about: 'Momon, Nabe and Hamsuke: the adamantite team of E-Rantel.',
     members: [{ mon: 'momon' }, { mon: 'narberal', name: 'Nabe', preset: 'nabe' }, { recruit: 'hamsuke' }] },
@@ -239,10 +240,10 @@ export const CURATED = [
   // (owner's rule) each guest with three adventurers of the house's own. Frieren as she starts (sim/frieren.js
   // FRIEREN_BUILD), Rudeus as he starts (sim/greyrat.js); Rimuru's and Trap Trick's levels are this game's own (in the
   // world Trap Trick starts at 18 to 23, by the world)
-  guestTeam('frieren', 73, 'Frieren\'s party', 'Frieren the mage, with three adventurers.'),
-  guestTeam('rimuru', 65, 'Rimuru\'s party', 'Rimuru Tempest, with three adventurers.'),
-  guestTeam('rudeus', 48, 'Rudeus\'s party', 'Rudeus Greyrat, Quagmire, with three adventurers.'),
-  guestTeam('trap_trick', 20, 'Trap Trick\'s party', 'Trap Trick the stage magician, with three adventurers.'),
+  guestTeam('frieren', 73, 'Frieren\'s party', 'Frieren the mage, with three adventurers she hired for the arena.'),
+  guestTeam('rimuru', 65, 'Rimuru\'s party', 'Rimuru Tempest, with three adventurers he hired for the arena.'),
+  guestTeam('rudeus', 48, 'Rudeus\'s party', 'Rudeus Greyrat, Quagmire, with three adventurers he hired for the arena.'),
+  guestTeam('trap_trick', 20, 'Trap Trick\'s party', 'Trap Trick the stage magician, with three adventurers she hired for the arena.'),
   { id: 'nazarick', name: 'Ainz Ooal Gown', about: 'Ainz Ooal Gown with Albedo, and the twin Guardians of the Sixth Floor, Aura and Mare.',
     members: [{ mon: 'ainz' }, { mon: 'albedo' }, { mon: 'aura' }, { mon: 'mare' }] },
   { id: 'jaldabaoth', name: 'Jaldabaoth', about: 'Demiurge as Jaldabaoth, with his three Evil Lords: Wrath, Envy and Greed.',
@@ -391,7 +392,8 @@ export const withYou = (S, m) => !!((m.recruit || m.guest) && S?.companions?.[m.
 
 // A curated team as you face it: its people, less any of them who are in your service in your world. If every one of
 // them is (all of Foresight recruited), there is no team: empty, and the ladder doesn't match you with it
-// (game/pground.js find). A guest's team without its guest (with you) is their three adventurers.
+// (game/pground.js find). A team whose leader (lead: a guest's party) is with you is disbanded: empty as well.
+const disbanded = (S, T) => T.members.some((m) => m.lead && withYou(S, m)) || T.members.every((m) => withYou(S, m));
 const genCache = new Map();
 function genChar(T, m) {
   const key = `${genSeed(T, m)}:${m.lvl}`;
@@ -404,7 +406,7 @@ function standIn(T, m, g) {
 }
 export function curatedTeam(T, S = null, g = 0) {
   const gone = T.members.filter((m) => withYou(S, m));
-  const use = T.members.map((m) => (gone.includes(m) ? (m.stand ? standIn(T, m, g) : null) : m)).filter(Boolean);
+  const use = disbanded(S, T) ? [] : T.members.map((m) => (gone.includes(m) ? (m.stand ? standIn(T, m, g) : null) : m)).filter(Boolean);
   const chars = [], mons = [];
   for (const m of use) {
     if (m.mon) mons.push({ id: 'hm_' + (m.key || m.mon), mid: m.mon, lvl: monLevel(m), name: memberName(m), preset: m.preset || null });
@@ -414,9 +416,9 @@ export function curatedTeam(T, S = null, g = 0) {
   return { id: T.id, name: T.name, about: T.about, lvl: teamLevel(T.members), chars, mons, left: gone.map((m) => memberName(m, T)), stood, empty: !use.length };
 }
 const teamLevel = (members) => Math.round(members.reduce((s, m) => s + memberLevel(m), 0) / members.length);
-// The house teams that are empty in your world (everyone in them is with you): the ladder leaves them out of your
-// matches.
-export const emptyFor = (S) => CURATED.filter((T) => T.members.every((m) => withYou(S, m))).map((T) => T.id);
+// The house teams that are empty in your world (everyone in them is with you, or their leader is): the ladder leaves
+// them out of your matches.
+export const emptyFor = (S) => CURATED.filter((T) => disbanded(S, T)).map((T) => T.id);
 // The ids of the story's people in your service who are in a house team: your defence carries them up to the ladder
 // (game/pground.js enter), so a house team that challenges it comes as your world has it.
 export const withIds = (S) => [...new Set(CURATED.flatMap((T) => T.members).filter((m) => withYou(S, m)).map((m) => m.recruit || m.guest))];

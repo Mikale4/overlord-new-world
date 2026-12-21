@@ -2573,12 +2573,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       has its Icy Burst, as wherever he is fought), Crusch, Zenberu and Shasryu. Crusch fights as a druid
       and Shasryu as a warrior in this team only (this game's own builds); the people in the world are unchanged.
     - **The Pleiades**: Yuri Alpha, Lupusregina Beta, Shizu (CZ2128 Delta) and Entoma.
-    - **The guests' parties**: each guest leads a party of their own with three adventurers (generated, a front-liner,
+    - **The guests' parties**, on the ladder only: in the world every guest still travels alone, and the three are
+      adventurers they hired just for the arena (this game's own). Each guest leads three (generated, a front-liner,
       a healer and one of any kind, within two of the guest's level): **Frieren's party** (Frieren 73), **Rimuru's
       party** (65), **Rudeus's party** (48) and **Trap Trick's party** (20). The levels are this game's own. A beaten
       guest grows the way they do in the world (Frieren along her studies, Rimuru through his Tempest stages, Rudeus
-      through Engineering and then his Magic Armor, Trap Trick along her own road). A guest who is with you is left
-      out, and the three adventurers still fight.
+      through Engineering and then his Magic Armor, Trap Trick along her own road). With the guest in your service the
+      whole party is disbanded in your world: you never meet it, and it never challenges your defence.
     - **Ainz, Albedo, Aura and Mare**, all at 100.
     - **Jaldabaoth**: Demiurge as Jaldabaoth, with the Evil Lords Wrath, Envy and Greed at level 80 (the Evil Lords'
       levels, looks and stats are this game's own).

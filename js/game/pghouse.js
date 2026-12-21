@@ -26,14 +26,14 @@ import { NAMED_NPCS } from '../sim/npcs.js';
 import { fighterFor } from '../sim/teamup.js';
 import * as CH from '../rpg/character.js';
 import { gearFor, gearUp, workUp } from '../rpg/arena.js';
-import { unitFromMonster } from '../rpg/combat.js';
+import { unitFromMonster, unitFromChar } from '../rpg/combat.js';
 import { RNG, hashStr } from '../core/math.js';
 import { spawnFrieren, FRIEREN_PATH } from '../sim/frieren.js';
 import { spawnRimuru, synthesize } from '../sim/rimuru.js';
 import { buildGreyrat, studyNext } from '../sim/greyrat.js';
 import { buildTrapTrick, trickNext, spendTrick } from '../sim/traptrick.js';
 
-export const HOUSE_VER = 10;
+export const HOUSE_VER = 11;
 export const GEN_COUNT = 40;
 export const TEAM_SIZE = 4;
 
@@ -74,7 +74,7 @@ function genPlan(seed, role, kind = null) {
   // a race that can begin in this kind of work at all
   let race = K?.race || null, cls = K?.cls || null;
   for (let k = 0; k < 20 && !cls; k++) {
-    race = r.pick(RACE_ORDER.filter((x) => RACES[x]));
+    race = K?.race || r.pick(RACE_ORDER.filter((x) => RACES[x])); // (a kind of one people, any work: Red Drop's)
     const ok = R.start.filter((c) => CH.classAllowed(race, c));
     if (ok.length) cls = r.pick(ok);
   }
@@ -107,6 +107,12 @@ const KINDS = {
     first: ['Arlo', 'Bran', 'Corin', 'Dace', 'Ennis', 'Fenn', 'Gord', 'Hollis', 'Jory', 'Kell', 'Lom', 'Moss', 'Orrin', 'Pell', 'Rook', 'Tam', 'Vane', 'Wick'],
     firstF: ['Ada', 'Bryn', 'Cass', 'Dell', 'Etta', 'Gilly', 'Hesper', 'Ivy', 'Jessa', 'Kit', 'Lark', 'Mag', 'Nell', 'Ros', 'Tess', 'Wren'],
     last: ['Ashby', 'Blackwell', 'Crane', 'Dunmore', 'Fallow', 'Grimm', 'Hask', 'Kettle', 'Marr', 'Nettle', 'Quill', 'Rask', 'Sallow', 'Thorne', 'Vesk', 'Wexley'] },
+  // Red Drop's members the books do not name: adventurers of the Re-Estize Kingdom, human, in whatever work the role
+  // asks (a healer, a caster), with an adventurer's gear. Who they are, their names and their levels are this game's own.
+  red_drop: { race: 'human',
+    first: ['Aurel', 'Bastien', 'Corvin', 'Dorian', 'Evrard', 'Gaspard', 'Lucan', 'Matthis', 'Roland', 'Sylvan', 'Theodric', 'Valen'],
+    firstF: ['Adele', 'Beatrix', 'Celine', 'Elise', 'Isolde', 'Liesel', 'Margit', 'Odile', 'Rosalind', 'Sabine'],
+    last: ['Varre', 'Montrose', 'Halden', 'Ostery', 'Lanvale', 'Crestwood', 'Dunlevy', 'Rivière', 'Aubrecht', 'Fennick'] },
 };
 // the best of a list of pieces (best first) a fighter of this level can wear, tempered as workUp would (rpg/arena.js)
 const bestOf = (ids, lvl) => {
@@ -298,6 +304,13 @@ export const CURATED = [
     members: [{ mon: 'zero', fate: 'sixarms' }, { npc: 'hilma', preset: 'hilma', rec: { name: 'Hilma Cygnaeus', sex: 'f', lvl: 22 }, build: { cls: 'alchemist', equip: { main: 'dagger_steel', body: 'silk_finery', hands: 'leather_gloves' } } },
       { npc: 'cocco_doll', preset: 'cocco_doll', rec: { name: 'Cocco Doll', sex: 'm', lvl: 20 }, build: { cls: 'thief', equip: { main: 'dagger_steel', body: 'silk_finery' } } },
       ...fill('eight_fingers', 20, ['skirm'], 'ef_underling')] },
+  // (owner's choice) Red Drop, the Kingdom's other adamantite team, led by Azuth Aindra, Lakyus's uncle, a former noble
+  // (the books, the anime). He fights from a crimson Powered Suit, a YGGDRASIL piece he bought: it flies and carries a
+  // heavy magic machine gun (data/greyrat.js SUITS, rpg/frames.js; owner's rule: it costs no mana, and it is a little
+  // weaker than Rudeus's Magic Armor). Of the others the books name only Luisenberg Alberion; the two more here are
+  // made up (KINDS.red_drop). Luisenberg's kit, both made-up members and all of their levels are this game's own.
+  { id: 'red_drop', name: 'Red Drop', about: 'Azuth Aindra in his crimson Powered Suit, with Luisenberg Alberion and two more of the Kingdom\'s other adamantite team.',
+    members: [{ own: 'azuth', lvl: 30, lead: true }, { own: 'luisenberg', lvl: 32 }, ...fill('red_drop', 30, ['heal', 'arcane'], 'red_drop')] },
   // the Blue Rose live at the capital's inn (sim/cityfolk.js), not among the records of sim/npcs.js: rec is theirs as
   // there; how they fight is sim/teamup.js BUILDS
   { id: 'blue_rose', name: 'Blue Rose', about: 'Lakyus Alvein Dale Aindra, Gagaran, Tia and Tina: the Kingdom\'s adamantite team, without Evileye.',
@@ -323,6 +336,21 @@ const OWN = {
     classes: [['fighter', 12], ['berserker', 10], ['warrior', 5]], equip: { main: 'spear_iron', body: HEAVY, head: 'greathelm' } },
   nazami: { ...KNIGHT, name: 'Nazami Enec', sex: 'm', preset: 'nazami', attrs: { con: 16, str: 15, dex: 12 }, spend: ['con', 'str'],
     classes: [['fighter', 12], ['knight', 10], ['warrior', 5]], equip: { off: 'tower_shield', body: HEAVY, head: 'greathelm' } },
+  // Azuth Aindra of Red Drop: the books give him the Fighter and Sniper classes (a ranger here, the bow) and call him the
+  // weakest of his team in a fight but its best at leading it; what makes him dangerous is his Powered Suit (suit:
+  // data/greyrat.js SUITS, rpg/frames.js), which he boards and fights from. His levels are this game's own.
+  azuth: { name: 'Azuth Aindra', sex: 'm', preset: 'azuth', race: 'human', karma: 30, attrs: { dex: 16, str: 14, con: 13, cha: 14 }, spend: ['dex', 'con', 'str'],
+    classes: [['fighter', 15], ['ranger', 15]], equip: { main: 'longbow_iron', body: HEAVY, head: 'greathelm' }, suit: 'powered_suit' },
+  // Luisenberg Alberion of Red Drop: the books name him and no more, so all of how he fights is this game's own (a
+  // swordsman in plate, Red Drop's front line)
+  luisenberg: { name: 'Luisenberg Alberion', sex: 'm', preset: 'luisenberg', race: 'human', karma: 20, attrs: { str: 16, con: 15, dex: 12 }, spend: ['str', 'con', 'dex'],
+    classes: [['fighter', 15], ['warrior', 12], ['knight', 5]], equip: { main: 'greatsword_iron', body: HEAVY, head: 'greathelm' } },
+  // Rigrit Bers Caurau, of the Thirteen Heroes and once of Blue Rose (Evileye took her place): the Dead Spirit Sorcerer,
+  // an old human necromancer who beat Evileye when Evileye was the Land-Ruining Vampire (the books). A mage, a
+  // necromancer, a summoner of the dead, an Archmage; she has no team (owner's rule) and fights alone in the arenas'
+  // tournaments (SOLOS below). Her levels are this game's own (the books give none).
+  rigrit: { name: 'Rigrit Bers Caurau', sex: 'f', preset: 'rigrit', race: 'human', karma: 40, attrs: { int: 18, wis: 15, con: 11, dex: 10 }, spend: ['int', 'wis'],
+    classes: [['mage', 15], ['necromancer', 15], ['summoner', 10], ['archmage', 5]], equip: { main: 'staff_oak', body: 'robe', head: 'wizard_hat' } },
 };
 function ownChar(m) {
   const B = OWN[m.own], c = CH.newCharacter({ id: 'hc_' + m.own, name: B.name, race: B.race, sex: B.sex, look: { seed: 'hc_' + m.own, sex: B.sex }, karma: B.karma, attrs: B.attrs, fixedKit: true, rollSeed: CH.seedOf(m.own) });
@@ -332,6 +360,7 @@ function ownChar(m) {
   for (let k = 0; k < 40 && (c.attrPoints || 0) > 0; k++) CH.spendAttr(c, B.spend[k % B.spend.length]);
   for (const [slot, it] of Object.entries(B.equip)) { const id = Array.isArray(it) ? bestOf(it, m.lvl) : workUp(it, m.lvl); if (ITEMS[id]) c.equip[slot] = id; }
   c.preset = B.preset; c.tactic = 'balanced';
+  if (B.suit) c.suit = B.suit; // (a suit of their own, parked beside them in a fight: rpg/frames.js)
   CH.restore(c);
   return c;
 }
@@ -635,13 +664,116 @@ export function houseMonUnits(T, key, side) {
     const u = unitFromMonster(x.mid, side, { lvl: x.lvl, name: x.name, uid: `${key}~${x.id}`, controlled: false });
     u.side = side; u.controlled = false; u.owner = key;
     if (side !== 'ally') u.fz = -1;
-    if (x.preset) u.model = x.preset; // drawn as the team knows them (Narberal as Nabe, in her adventurer's cloak)
-    const b = x.boost || {};
-    if (b.hp) u.maxHp = u.hp = Math.round(u.maxHp * (1 + b.hp));
-    if (b.dmg) u.s.dmg = u.s.dmg.map((v) => v * (1 + b.dmg));
-    if (b.def) u.s.def = Math.round(u.s.def * (1 + b.def) * 10) / 10;
-    return u;
+    return monDress(u, x);
   });
+}
+// a house monster as its team knows it, and as its defeats have made it
+function monDress(u, x) {
+  if (x.preset) u.model = x.preset; // drawn as the team knows them (Narberal as Nabe, in her adventurer's cloak)
+  const b = x.boost || {};
+  if (b.hp) u.maxHp = u.hp = Math.round(u.maxHp * (1 + b.hp));
+  if (b.dmg) u.s.dmg = u.s.dmg.map((v) => v * (1 + b.dmg));
+  if (b.def) u.s.def = Math.round(u.s.def * (1 + b.def) * 10) / 10;
+  return u;
 }
 // What a portrait of each of a house team's fighters is drawn from (render/faces.js, through entities.modelForChar).
 export const houseFaces = (T) => [...T.chars, ...T.mons.map((x) => ({ id: x.id, name: x.name, preset: x.preset || MONSTERS[x.mid]?.model, lvl: x.lvl }))];
+
+// ------------------------------------------------------------------------------------------------ for the tournaments
+// (owner's rule) Everyone on the ladder fights in the arenas' tournaments too, one at a time: the people of every
+// curated team, the made-up teams' fighters, and the story's fighters who are on no team at all (SOLOS). Your world's
+// draw has them as your world has them: one who is with you, dead, or not the team's in your world (as curatedTeam
+// reckons it) is not in it, nor a team the story has not made yet, nor the made-up members of a team that is no more.
+// And each of them comes back stronger for every tournament match they lose in your world (S.cupBeaten, counted by
+// rpg/arena.js), by the ladder's own steps (growChar, growMon): a level, better gear, a level, a week of drills.
+// The tournament is not the gauntlet: that one is still the arena's own beasts and gladiators (rpg/arena.js).
+const workersLost = (S) => S?.arcsDone?.workers_raid != null && !S.flags?.['workers.spared']; // (they never come out)
+// The story's fighters on no team: Evileye, who has none of her own (owner's rule: she fights alone); Rigrit Bers Caurau
+// and Tsaindorcus Vaision (owner's rule: no team for them either); and the rest the game fights anywhere, each in their
+// own kit (data/monsters.js, sim/npcs.js, sim/teamup.js BUILDS): Clementine, Khajit, Nigun, Go Gin of the Imperial
+// Arena, Lockmeier, the two of Six Arms who sit out its team, the three worker leaders of the raid on the Tomb, the
+// three leaders of E-Rantel's mithril teams, Gondo Firebeard, the frost dragons of Feo Berkana, the quagoa's lord, and
+// the Tomb's Area Guardians Kyouhukou and Neuronist. out: when the story has taken them in your world.
+export const SOLOS = [
+  { npc: 'evileye', rec: { name: 'Evileye', sex: 'f', lvl: 45, preset: 'evileye' } },
+  { own: 'rigrit', lvl: 45 },
+  { mon: 'tsaindorcus' },
+  { mon: 'clementine', out: (S) => !!S.flags?.['clementine.joined'] },
+  { mon: 'khajit' }, { mon: 'nigun' }, { mon: 'go_gin' }, { mon: 'lockmeier' },
+  { mon: 'malmvist', fate: 'sixarms' }, { mon: 'edstrom', fate: 'sixarms' },
+  { mon: 'gringham', out: workersLost }, { mon: 'erya', out: workersLost }, { mon: 'parpatra', out: workersLost },
+  { npc: 'igvarge' }, { npc: 'moknach' }, { npc: 'belliba' },
+  { recruit: 'gondo' },
+  { mon: 'olasirdarc', out: (S) => ['yours', 'killed'].includes(S.flags?.['berkana.lord']) }, { mon: 'hejinmal' }, { mon: 'pe_riyuro' },
+  { mon: 'kyouhukou' }, { mon: 'neuronist' },
+];
+// one person's key in the draw and in S.cupBeaten (the same person on two teams, Zero, is one; three Vampire Brides, one)
+const personKey = (T, m) => (m.own ? 'own:' + m.own : m.gen ? 'gen:' + genSeed(T, m) : m.mon ? 'mon:' + m.mon : m.guest ? 'guest:' + m.guest : m.recruit ? 'rec:' + m.recruit : 'npc:' + m.npc);
+let POOL = null;
+function poolDefs() {
+  if (POOL) return POOL;
+  POOL = new Map();
+  const put = (key, d) => { if (!POOL.has(key)) POOL.set(key, { key, ...d }); };
+  for (const T of CURATED) for (const m of T.members) put(personKey(T, m), { m, T, lvl: memberLevel(m), name: memberName(m, T) });
+  for (const m of SOLOS) put(personKey(null, m), { m, T: null, lvl: memberLevel(m), name: memberName(m) });
+  for (let n = 0; n < GEN_COUNT; n++) {
+    const H = genHead(n), T = { name: genName(n) };
+    H.roles.forEach((role, i) => { const P = genPlan(`${H.id}:${i}`, role); put(`gen:${H.id}:${i}`, { gt: n, i, T, lvl: H.lv[i], name: P.name, race: P.race, cls: P.cls }); });
+  }
+  return POOL;
+}
+// out of your world's draw (see above)
+function cupOut(S, d) {
+  if (d.gt != null || !S) return false;
+  const { m, T } = d;
+  if (T && notYet(S, T)) return true;
+  if (m.gen) return !!T && disbanded(S, T);
+  return withYou(S, m) || fallen(S, m) || never(S, m) || gone(S, m) || !!m.out?.(S);
+}
+export const cupBeatenOf = (S, key) => Math.max(0, S?.cupBeaten?.[key] | 0);
+// Who can be drawn in your world: [{ key, name, lvl, g, what }] (lvl: with the levels their defeats have brought).
+export function cupPool(S) {
+  const out = [];
+  for (const d of poolDefs().values()) {
+    if (cupOut(S, d)) continue;
+    const g = cupBeatenOf(S, d.key);
+    out.push({ key: d.key, name: d.name, lvl: Math.min(CH.MAX_LEVEL, d.lvl + growLevels(g)), g, what: cupWhat(d) });
+  }
+  return out;
+}
+// what the draw says of them: their people and their work, or "from the story", and their team
+function cupWhat(d) {
+  const { m, T } = d, team = T?.name ? `, of ${T.name}` : '';
+  if (d.gt != null) return `${RACES[d.race]?.name || ''} ${CLASSES[d.cls]?.name || ''}${team}`.trim();
+  if (m.gen) return `${genWork(T, m)}${team}`;
+  if (m.own) { const B = OWN[m.own], top = [...B.classes].sort((a, b) => b[1] - a[1])[0][0]; return `${RACES[B.race]?.name || ''} ${CLASSES[top]?.name || ''}${team}`.trim(); }
+  return `${m.guest ? 'Guest' : 'From the story'}${team}`;
+}
+// One of them as a slot of a tournament's draw (rpg/arena.js cupField keeps it in the save as it is).
+export const cupSlot = (p) => ({ kind: 'house', key: p.key, id: 'cup_' + p.key.replace(/[^a-z0-9]/gi, '_'), name: p.name, lvl: p.lvl, g: p.g, what: p.what });
+// The fighter a slot fights as: { char } or { mon } (as houseTeam builds them, then grown by slot.g defeats).
+const cupCache = new Map();
+export function cupFighter(f) {
+  const d = poolDefs().get(f?.key);
+  if (!d) return null;
+  const g = Math.max(0, Math.min(10000, f.g | 0)), ck = `${d.key}:${g}`;
+  if (!cupCache.has(ck)) {
+    let out;
+    if (d.gt != null) out = { char: growChar(houseTeam(genId(d.gt)).chars[d.i], g) };
+    else if (d.m.mon) out = { mon: growMon({ id: 'hm_' + d.m.mon, mid: d.m.mon, lvl: monLevel(d.m), name: d.name, preset: d.m.preset || null }, g) };
+    else {
+      const m = d.m, c = m.own ? ownChar(m) : m.gen ? genChar(d.T, m) : m.guest ? guestChar(m.guest, m.lvl) : m.recruit ? recruitChar(m.recruit) : npcChar(m);
+      out = { char: growChar(c, g) };
+    }
+    if (cupCache.size > 80) cupCache.clear();
+    cupCache.set(ck, JSON.stringify(out));
+  }
+  return JSON.parse(cupCache.get(ck));
+}
+// A slot as a battle unit (rpg/arena.js foeUnits)
+export function cupUnit(f, side, o = {}) {
+  const h = cupFighter(f);
+  if (!h) return null;
+  if (h.char) return unitFromChar(h.char, side, o);
+  return monDress(unitFromMonster(h.mon.mid, side, { lvl: h.mon.lvl, name: h.mon.name, ...o }), h.mon);
+}

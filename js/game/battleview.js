@@ -1031,7 +1031,7 @@ export class BattleView {
     else if (anim === 'punch') this.vfx.glow(cp.clone().addScaledVector(dir, 0.35), 0.5, 0xffe8c0, 0.12);
   }
   async shotAct(e, u, m, tm, tp, missed) {
-    const w = e.ability==='frame_fire' ? 'gatling' : m.userData.weapon, bow = w === 'bow', gun = w === 'gatling' || w === 'gun' || w === 'pistol', song = w === 'lyre' || w === 'harp' || w === 'wardrum';
+    const w = e.ability==='frame_fire' || e.ability==='frame_gun' ? 'gatling' : m.userData.weapon, bow = w === 'bow', gun = w === 'gatling' || w === 'gun' || w === 'pistol', song = w === 'lyre' || w === 'harp' || w === 'wardrum';
     playAction(m, bow ? 'draw' : song ? 'channel' : 'shoot', 0.55);
     await this.wait(gun ? 0.22 : 0.36);
     const dir = tp.clone().sub(m.position).setY(0).normalize();

@@ -292,6 +292,42 @@ You can take part where an event has a scene or a battle (the list in Stage 5, t
 watch). What you do there changes how the events after it go (Stage 4), through the Katze Plains and the cession:
 who is alive, who comes home from the levy, and who stays in E-Rantel.
 
+## Outside the Tomb: the arena's story people (partial)
+
+Added for the tournament and the Ranked Ladder (`js/game/pghouse.js`, `js/data/monsters.js`; tests/reddrop_cup.test.mjs).
+None of them has a scene or a place in the world yet.
+
+From the story:
+- **Red Drop** is the Re-Estize Kingdom's other adamantite team. **Azuth Aindra** leads it; he is Lakyus's uncle,
+  and he fights as a fighter and sniper in a **Powered Suit** that flies and carries a machine gun. **Luisenberg
+  Alberion** is a member. These are the two of its members the game names.
+- **Tsaindorcus Vaision** is the Platinum Dragon Lord, one of the councillors of the Argland Council State. He uses
+  wild magic, and he moves an empty suit of platinum armour from afar. In it he goes by **Riku Aganeia**.
+- **Riku Aganeia did not fight the mind-controlled Shalltear.** A claim heard while this was being planned said it
+  did; that is wrong. In the anime, Overlord IV episode 11, the armour fights Pandora's Actor, who is disguised as
+  Ainz, and it leaves when Albedo arrives. Shalltear was mind-controlled by Kaire of the Black Scripture with the
+  World Item **Downfall of Castle and Country**. Sources: the episode's recaps (The Cinemaholic, Anime News
+  Network's review), Epicstream's "Is Riku Aganeia stronger than Ainz", and the fan wiki's pages for Kaire and
+  Downfall of Castle and Country.
+- **Rigrit Bers Caurau** was one of the Thirteen Heroes, and was in Blue Rose before Evileye. She is a necromancer.
+- **Evileye** is of Blue Rose. The ladder's Blue Rose fights without her, and in the tournament she fights alone
+  (owner's rule).
+
+This game's own:
+- Every level: Azuth 30, Luisenberg 32, Evileye and Rigrit 45, Tsaindorcus 88, the armour 85% of his.
+- Their numbers (hit points, attack and the rest), and how Wild Magic works in battle (a blast of true damage over
+  an area).
+- Luisenberg's kit, and Rigrit's mix of classes beyond Necromancer.
+- Red Drop's other two members (a healer and a caster, with names of their own).
+- The Powered Suit's numbers (owner's rule: no MP, a little weaker than Rudeus's MK I).
+- Riku Aganeia as a summon that stays the whole battle (owner's rule).
+- Their looks. They use the game's own presets and dragon body: Red Drop's crimson, the platinum armour, Rigrit's
+  dark robe.
+
+Not done:
+- **No scenes** for Tsaindorcus, Riku Aganeia, Rigrit or Red Drop, and no place for them in the world.
+- **No curated team** for Tsaindorcus and Rigrit (owner's rule).
+
 ## Stage 7: testing across systems (ongoing)
 
 Each change is covered by the node tests (`tests/`), plus a browser check of the built game.

@@ -611,6 +611,7 @@ export function quadruped(type, o = {}) {
     roach: { c: 0x5a3218, c2: 0x8a5a34, bw: 7, bh: 3, bl: 14, leg: 2, head: [4, 3, 3], scale: 0.75 },
     roach_king: { c: 0x2a1a12, c2: 0x4a2a18, bw: 7, bh: 3, bl: 14, leg: 2, head: [4, 3, 3], scale: 1.5 },
     skeletal_dragon: { c: 0xdcd4c0, c2: 0x8a826e, bw: 10, bh: 9, bl: 26, leg: 12, head: [6, 6, 11], scale: 2, bony: true },
+    platinum_dragon: { c: 0xd9dcd6, c2: 0xa8a88e, bw: 11, bh: 10, bl: 27, leg: 12, head: [7, 7, 12], scale: 2.1 },
   }[type] || {};
   const c = o.color || def.c;
   const g = (part, fn, ox, oy, oz) => new THREE.Mesh(cached('q' + type + part + c, () => fn().geometry(ox, oy, oz)), mat);
@@ -1350,6 +1351,15 @@ export const PRESETS = {
   lakyus: { race: 'human', sex: 'f', armor: 'plate', armorCol: 0xe8e8f0, trim: 0xd4a82a, cape: 0x2a4a9a, weapon: 'sword', metal: 'dark', hair: 0xe8c860, hairStyle: 0, eyes: 0x3a9a5a },
   // Evileye: child-sized, in a reddish robe, her face behind a mask (the books); the mask's look is this game's
   evileye: { race: 'human', sex: 'f', armor: 'robe', armorCol: 0x8a2a2a, helm: 'hood', faceMask: 'evileye', weapon: 'none', hair: 0xe8d8a0, hairStyle: 0, scale: 0.78 },
+  // Red Drop, the Kingdom's other adamantite team (game/pghouse.js): Azuth Aindra, Lakyus's uncle, a former noble, on foot
+  // (his crimson Powered Suit is a unit of its own, render/greyvox.js MK.azuth); Luisenberg Alberion, whose look the
+  // books do not give (this game's own). Rigrit Bers Caurau, the old necromancer of the Thirteen Heroes, once of Blue
+  // Rose. Riku Aganeia, the empty platinum armour the Platinum Dragon Lord moves from afar. Their colours past what the
+  // books say are this game's own.
+  azuth: { race: 'human', sex: 'm', skin: 0xf1cfae, armor: 'plate', armorCol: 0x8a1f22, trim: 0xd4a82a, weapon: 'bow', metal: 'steel', hair: 0xd8b860, hairStyle: 1, cape: 0x8a1f22 },
+  luisenberg: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0x5a1c20, trim: 0x9a9aa2, weapon: 'sword', metal: 'steel', hair: 0x2a2018, hairStyle: 1, build: 'stocky' },
+  rigrit: { race: 'human', sex: 'f', armor: 'robe', armorCol: 0x3e3550, trim: 0x9a8a5a, weapon: 'staff', hair: 0xe6e2dc, hairStyle: 2, lines: true, build: 'slim', scale: 0.86 },
+  riku_aganeia: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0xdfe2e4, trim: 0xd8c27a, helm: 'greathelm', weapon: 'sword', metal: 'mithril', scale: 1.12 },
   // Tina, one of the twin ninjas: slim, blonde (the books, for her sister); the dark garb is this game's
   tina: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x1c1c26, weapon: 'dagger', metal: 'steel', hair: 0xe8d070, hairStyle: 5, build: 'slim', cape: 0x2a3a6a },
   // Tia, her twin: the same, told apart here by a red scarf for Tina's blue (this game's)
@@ -1458,7 +1468,7 @@ function tempestGel() {
 
 export function presetModel(name, o = {}) {
   if (GREY_LOOKS.includes(name)) return greyPreset(name);
-  if(['magic_frame','magic_frame_one','magic_frame_two','magic_frame_three','magic_frame_zero'].includes(name))return greyPreset(name,name.slice(12)||'one');
+  if(['magic_frame','magic_frame_one','magic_frame_two','magic_frame_three','magic_frame_zero','magic_frame_azuth'].includes(name))return greyPreset(name,name.slice(12)||'one');
   if(name==='rimuru') return tempestGel();
   if(name==='rimuru_human'||name==='rimuru_lord') return humanoid({race:'human',sex:'f',canon:name,weapon:'sword',metal:'steel',hair:0x92d3f2,skin:0xffdfca,armor:'cloth',armorCol:name==='rimuru_lord'?0x191a28:0x304789,scale:.88});
   if (name === 'frieren') {
@@ -1472,7 +1482,7 @@ export function presetModel(name, o = {}) {
     if (DETAILED) { try { return trapTrickOwn(sp); } catch (e) { console.warn('Trap Trick\'s own model failed; she is drawn as a dressed townswoman.', e); } }
     return humanoid(sp);
   }
-  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
+  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon' || name === 'platinum_dragon') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
   if (name === 'tt_cat') { try { return ttCat(o); } catch (e) { console.warn('Trap Trick\'s cat failed; drawn as a small dark beast.', e); return quadruped('wolf', { color: 0x25222c, scale: 0.5 }); } }
   if (name === 'horror') return horror(o.scale || 6);
   if (FIELD_PROPS[name]) return fieldProp(name);
@@ -1485,12 +1495,12 @@ export function presetModel(name, o = {}) {
 function greyPreset(name, suit) {
   if (DETAILED) {
     const sp = suit
-      ? { race: 'human', sex: 'm', canon: 'magic_frame_' + suit, weapon: 'gatling', metal: 'mk_' + suit, shield: 'mk_' + suit, hair: 0x232031, skin: 0xffdbb9, armor: 'plate', armorCol: GREY_COL[suit], scale: GREY_SCALE[suit] }
+      ? { race: 'human', sex: 'm', canon: 'magic_frame_' + suit, weapon: 'gatling', metal: 'mk_' + suit, shield: suit === 'azuth' ? null : 'mk_' + suit, hair: 0x232031, skin: 0xffdbb9, armor: 'plate', armorCol: GREY_COL[suit], scale: GREY_SCALE[suit] }
       : { race: 'human', sex: 'm', canon: name, weapon: 'staff', metal: 'aqua_heartia', hair: 0xc08a50, skin: 0xffdbb9, armor: 'cloth', armorCol: GREY_COL[name], scale: GREY_SCALE[name] };
     try {
       const m = folkHumanoid(sp);
       // (the far stand-in on the Fast setting is the classic body, render/lod.js: a gun and a tower shield stand in for the suit's)
-      m.userData.spec = suit ? { ...sp, canon: undefined, weapon: 'gun', metal: 'steel', shield: 'tower' } : sp;
+      m.userData.spec = suit ? { ...sp, canon: undefined, weapon: 'gun', metal: 'steel', shield: suit === 'azuth' ? null : 'tower' } : sp; // (Azuth's suit carries only its gun)
       return m;
     } catch (e) { console.warn('Rudeus\'s detailed model failed; drawn the classic way.', name, e); }
   }
@@ -1499,12 +1509,12 @@ function greyPreset(name, suit) {
 
 // Half-cell detailing on the common humanoid skeleton, including the articulated gun arm.
 function greyModel(name,suit){
-  const light=suit==='two', assault=suit==='three', siege=suit==='zero';
+  const red=suit==='azuth', light=suit==='two', assault=suit==='three'||red, siege=suit==='zero'; // (red: Azuth Aindra's Powered Suit)
   const student=name==='rudeus_academy', road=name==='rudeus_road', master=name==='rudeus_master';
-  const scale=siege?1.78:assault?1.56:light?1.18:suit?1.48:road?.87:student?.94:1;
+  const scale=red?1.66:siege?1.78:assault?1.56:light?1.18:suit?1.48:road?.87:student?.94:1;
   const root=classicHumanoid({race:'human',sex:'m',weapon:'none',scale,hair:0xb68146,skin:0xffdfca,armor:'cloth'});
-  const R=root.userData.rig,ink=0x232031,rim=0xced3df,iron=siege?0x292533:light?0x495c70:assault?0x213748:0x5c6173,steel=siege?0x51495c:light?0xdce7ee:assault?0x537991:0x9297aa,robe=student?0xf2ece2:road?0xbdb3a8:master?0x373448:0x68636b,
-    hair=0xc08a50,skin=0xffdbb9,boot=0x583c33,blue=siege?0xff9851:assault?0x56ffca:0x4cdcff;
+  const R=root.userData.rig,ink=0x232031,rim=0xced3df,iron=red?0x8a1f22:siege?0x292533:light?0x495c70:assault?0x213748:0x5c6173,steel=red?0xc8403a:siege?0x51495c:light?0xdce7ee:assault?0x537991:0x9297aa,robe=student?0xf2ece2:road?0xbdb3a8:master?0x373448:0x68636b,
+    hair=0xc08a50,skin=0xffdbb9,boot=0x583c33,blue=red?0xffc65a:siege?0xff9851:assault?0x56ffca:0x4cdcff;
   function part(joint,key,draw){
     for(const o of [...joint.children])if(o.isMesh)joint.remove(o);
     joint.add(new THREE.Mesh(cached('grey:'+name+key,()=>{
@@ -1589,7 +1599,7 @@ function greyModel(name,suit){
     });
   }
   if(suit){
-    part(R.lHand,'shield',g=>{
+    if(!red)part(R.lHand,'shield',g=>{ // (Azuth's Powered Suit carries only its gun)
       if(light){g.box(-6,-6,6,6,6,7,steel).box(-4,-4,8,4,4,8,iron).box(-1,-1,9,1,1,9,blue);return;}
       if(siege){g.box(-14,-21,6,14,26,9,iron).box(-11,-18,10,11,23,10,steel).box(-1,-16,11,1,21,11,blue);return;}
       if(assault)for(const d of [-1,1])g.box(d*9,-10,10,d*9,20,11,blue);

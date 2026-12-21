@@ -834,7 +834,7 @@ export class Battle {
   }
   canUse(u, id) {
     if(id==='frame_exit')return u.insideFrame?null:'On foot';
-    if(id==='frame_fire'&&!u.insideFrame)return 'On foot';
+    if(MK.FIRE.has(id)&&!u.insideFrame)return 'On foot';
     const ab = ABILITIES[id];
     if (!ab) return 'Unknown';
     if (u.acted) return 'Already acted';
@@ -1018,7 +1018,7 @@ export class Battle {
     let r;
     try { r = fn(); } finally { this.ctrQ = outer; }
     // Finish the paid shot at the original coordinates, eject before retaliation.
-    if(u.insideFrame && u.mp<=0) MK.exit(this,u,true);
+    if(u.insideFrame && u.mp<=0 && MK.drains(this,u)) MK.exit(this,u,true);
     if (q.list.length && this.tkDom?.uid === u.uid && u.alive && this.state === 'active') this.tkDomCards(u, q.list.map((e) => e[0])); // Wonderland's cards (rpg/trickery.js)
     if (q.list.length && this.state === 'active') { for (const [t, dodged] of q.list) { this.counterBlow(u, t, ab || {}, dodged); this.catDoor(u, t); } this.checkEnd(); } // (the cat by Trap Trick's side: rpg/trickery.js catDoor)
     return r;
@@ -1186,7 +1186,7 @@ export class Battle {
       t.statuses = t.statuses.filter((st) => BAD.has(st.id));
       if (t.statuses.length < n) this.emit({ type: 'text', text: `${t.name}'s spells and blessings are torn away.` });
     }
-    const hits = id==='frame_fire' ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (ab.hits || 1);
+    const hits = MK.FIRE.has(id) ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (ab.hits || 1);
     const physical = ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat);
     let anyHit = false;
     const gored = this.goring(u, t, ab, physical); // Gore Charge: worked out before the blow can move anyone
@@ -1514,7 +1514,7 @@ export class Battle {
       if (this.has(t, 'guard') && c.physical && cheb(u.x, u.z, t.x, t.z) <= 1) notes.push('On guard: likely counter');
       if (t.s.nullify && u.lvl < t.s.nullify && c.physical) { k = 0; notes.push('Too weak to pierce its defences'); }
       if (ab.tier && t.s.spellImmune >= ab.tier) { k = 0; notes.push('Immune to this tier'); }
-      const hits = id==='frame_fire' ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (ab.hits || 1);
+      const hits = MK.FIRE.has(id) ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (ab.hits || 1);
       const min = Math.max(k ? 1 : 0, Math.round(c.lo * k * 0.9)) * hits, max = Math.round(c.hi * k * 1.1 * hits);
       if (ab.push) notes.push(`Knockback ${ab.push}`);
       for (const [sid, ch] of ab.status || []) notes.push(`${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`);
@@ -1916,7 +1916,8 @@ export class Battle {
     }
   }
   // A summoned creature's level: its own, raised by a quarter of a character summoner's level.
-  summonLevel(u, sm) { return (sm.lvl ?? MONSTERS[sm.id].lvl) + (u.kind === 'char' ? Math.floor(u.lvl * 0.25) : 0); }
+  // (sm.of: a share of the summoner's own level instead, the Platinum Dragon Lord's armour, so it grows as he does)
+  summonLevel(u, sm) { if (sm.of) return Math.max(1, Math.round(u.lvl * sm.of)); return (sm.lvl ?? MONSTERS[sm.id].lvl) + (u.kind === 'char' ? Math.floor(u.lvl * 0.25) : 0); }
   // What a summon would bring, without putting it on the field (the AI weighs a summon by this).
   // corpse: the body Animate Dead would raise (the first lying, if none is named).
   summonPreview(u, ab, corpse = null) {

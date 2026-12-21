@@ -126,6 +126,25 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Red Drop, Azuth's Powered Suit, Tsaindorcus and Riku Aganeia, Rigrit, and a tournament that draws everyone
+  (owner's rules), `HOUSE_VER` 11.** tests/reddrop_cup.test.mjs 8/8.
+  - data/greyrat.js `SUITS.powered_suit` (×1.15 hull, 3 rounds, `noMp`, `fly`, `fire: 'frame_gun'`) and the art
+    `frame_gun`. rpg/frames.js `suitOf`/`spec` (SUITS before the MK frames), `FIRE`, `drains`; a noMp suit boards at 0
+    MP, has no upkeep, never ejects for MP. `c.suit` on a char deploys it (combat.js deploy). Flying while boarded
+    (`wasFlying`). worship.js, battleai.js (boards a noMp suit at any MP), battleview.js, coopbattle.js checksum.
+  - data/monsters.js `tsaindorcus` (88, `platinum_dragon` body, render/beasts.js PLATINUM) and `riku_aganeia` (75,
+    preset). abilities.js `wild_magic`, `summon_riku` (uses 1, `summon.of: .85`, turns 99 = whole battle; combat.js
+    `summonLevel` reads `of`).
+  - pghouse.js: KINDS.red_drop, OWN `azuth` (fighter 15 + ranger 15, `suit`), `luisenberg`, `rigrit`; CURATED
+    `red_drop` (Azuth, Luisenberg + two `fill`). Tournament pool: `SOLOS`, `poolDefs` (curated members, solos,
+    generated teams' members; one key per person), `cupOut` (the world's story), `cupPool`, `cupSlot`, `cupFighter`
+    (grown by `growChar`/`growMon` by the slot's g), `cupUnit`. rpg/arena.js `cupField` draws the pool within the
+    band and ±`CUP_NEAR` (4) of the level, gladiators fill the rest; `cupBeat` counts `S.cupBeaten[key]` for every
+    loser (your matches in `cupFought`, the rest in `cupRound`). The gauntlet is untouched (a test checks it).
+    ui.js shows a house slot's `what` and its beaten count.
+  - render/models.js presets `azuth`, `luisenberg`, `rigrit`, `riku_aganeia`; `magic_frame_azuth` (greyvox `MK.azuth`,
+    no shield).
+  - Known failure before this work: itemstats.test test 1 (`tt_umbrella.reflect`), fails with these changes stashed too.
 - **The Kingdom's war as events, the Sorcerer King's protection, story deaths on the ladder, Enri's goblin troop
   (owner's rules), `HOUSE_VER` 10.**
   - sim/director.js: new `palace_visit` (day 103: `nazami.dead`), `caravan_attacked` (day 234), `royal_army` (day 250:

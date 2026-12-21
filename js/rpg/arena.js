@@ -23,6 +23,7 @@ import { MONSTERS } from '../data/monsters.js';
 import { startingKit } from '../data/kits.js';
 import { reworkPlan } from './smithing.js';
 import { Battle, unitFromChar, unitFromMonster, plural, connectGrid } from './combat.js';
+import { cupPool, cupSlot, cupUnit } from '../game/pghouse.js'; // (the ladder's people in the tournaments: only ever called, never at load)
 
 // ------------------------------------------------------------------------------------------ the arenas
 // band: the levels of its fighters; purse: how well it pays; beasts: [monster, lowest level it is put in at];
@@ -219,7 +220,7 @@ function beastPack(pool, lvl, want, rr, tag) {
 // The battle units for a list of foes (each fight builds them fresh).
 export function foeUnits(foes, side = 'enemy', o = {}) {
   return foes.map((f, i) => {
-    const u = f.kind === 'beast' ? unitFromMonster(f.mid, side, { lvl: f.lvl, name: f.name, uid: `${f.id}_${i}`, ...o }) : unitFromChar(fighterChar(f), side, { uid: `${f.id}_${i}`, ...o });
+    const u = f.kind === 'house' ? cupUnit(f, side, { uid: `${f.id}_${i}`, ...o }) : f.kind === 'beast' ? unitFromMonster(f.mid, side, { lvl: f.lvl, name: f.name, uid: `${f.id}_${i}`, ...o }) : unitFromChar(fighterChar(f), side, { uid: `${f.id}_${i}`, ...o });
     if (f.kind === 'beast') beastGrown(u, f);
     u.arenaFoe = f.id;
     return u;
@@ -539,11 +540,24 @@ export const cupRounds = (c) => ((c?.size || c?.slots?.length || 8) > 8 ? ['the 
 export const cupRoundName = (c, k = c.round) => cupRounds(c)[k] || 'the tournament';
 // a slot that is yours: you, or one of your party (s.char: 'player' or the companion's id)
 export const cupOwn = (s) => !!(s && (s.you || s.ours));
-// The field: fighters at the arena's level for you (the band caps it), each a real gladiator.
+// The field: fighters at the arena's level for you (the band caps it). (owner's rule) Everyone on the ladder is in the
+// tournaments too, and the story's fighters on no team (game/pghouse.js cupPool): those of them near the level of the
+// fight (within CUP_NEAR levels of it) and inside the arena's band as the gladiators are
+// (a ring for copper plates asks nobody far above it in), drawn for the day, and the arena's own gladiators in the
+// places left. They are who they are: their levels are their own (growth aside), the band only says who comes.
 const CUP_OFFS = [-3, -2, -1, 0, 0, 1, 2, 1, -2, -1, 0, 1, 0, -1, 2, 1];
+export const CUP_NEAR = 4;
 export function cupField(S, id, L, n = 7) {
   const A = ARENAS[id], d = dayOf(S.t), lvl = levelIn(A, L, S), [lo, hi] = bandOf(S, A);
-  return CUP_OFFS.slice(0, n).map((off, i) => gladiator(id, `${d}_cup${i}`, clamp(lvl + off, Math.max(1, lo - 2), hi + 2)));
+  const them = cupPool(S).filter((p) => p.lvl >= Math.max(1, lo - 2) && p.lvl <= hi + 2 && Math.abs(p.lvl - lvl) <= CUP_NEAR);
+  const picked = new RNG(hashStr(`${id}:${d}:cupfolk`)).shuffle(them).slice(0, n).map(cupSlot);
+  return [...picked, ...CUP_OFFS.slice(picked.length, n).map((off, i) => gladiator(id, `${d}_cup${picked.length + i}`, clamp(lvl + off, Math.max(1, lo - 2), hi + 2)))];
+}
+// One of the ladder's people beaten in a tournament in your world: they come back stronger for it (pghouse cupFighter)
+export function cupBeat(S, f) {
+  if (f?.kind !== 'house' || !f.key) return;
+  S.cupBeaten ||= {};
+  S.cupBeaten[f.key] = (S.cupBeaten[f.key] | 0) + 1;
 }
 export function cupState(S, id) { const c = rec(S, id).cup; return c && c.day === dayOf(S.t) ? c : null; }
 // Enter: pays the fees and draws the bracket. you: your name (or null to put down only others); others: those of your
@@ -594,6 +608,7 @@ export function cupFought(S, id, key, winSide, res = {}) {
   (c.decided ||= {})[key] = { winner: winSide, rounds: res.rounds, decision: !!res.decision, own: true };
   const W = winSide === 'a' ? m.a : m.b, Lo = winSide === 'a' ? m.b : m.a, lines = [];
   if (m.mine !== 'both') { if (cupOwn(W)) { r.wins++; r.fame += 6; r.marks += 5; } else r.losses++; }
+  cupBeat(S, Lo);
   const nm = (x) => (x.you ? 'you' : `${x.name}${cupOwn(x) ? ' (yours)' : ''}`);
   if (c.party) lines.push(`${cap(m.name)}: ${nm(W)} beat ${nm(Lo)}${cupHow(res)}.`.replace(': you beat', ': You beat'));
   if (cupMine(S, id).length) { c.log.push(...lines); return { lines, won: null, out: false, next: cupNext(S, id), roundDone: false }; }
@@ -789,6 +804,7 @@ function cupRound(S, id, c, decided = {}) {
     else {
       const res = seen ? { winner: seen.winner === 'a' ? 'A' : 'B', rounds: seen.rounds, decision: seen.decision } : simulate([c.slots[a]], [c.slots[b]], cupSeed(c, id, k));
       w = res.winner === 'A' ? a : b;
+      cupBeat(S, c.slots[w === a ? b : a]);
       lines.push(`${cap(cupRoundName(c))}: ${c.slots[w].name} beat ${c.slots[w === a ? b : a].name}${res.decision ? ' on the judges\' decision' : res.rounds ? ` in ${res.rounds} round${res.rounds === 1 ? '' : 's'}` : ''}${seen ? ' (you watched it)' : ''}.`);
       const bet = c.bets?.[`${c.round}:${k}`];
       if (bet && !bet.settled) {

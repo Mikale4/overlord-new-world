@@ -2614,6 +2614,20 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       After the Six Arms night Zero is dead, and the other three come without him.
     - **Blue Rose** without Evileye: Lakyus, Gagaran, Tia and Tina, as they fight beside you (levels 29 to 31), with
       Kilineiram, Fel Iron and Gaze Bane.
+    - **Red Drop**, the Kingdom's other adamantite team: **Azuth Aindra** (level 30), its leader and Lakyus's uncle,
+      and **Luisenberg Alberion** (32), the two the story names, with two adventurers made up for it (this game's own:
+      a healer and a caster, about 30, with names of their own, Kingdom humans like the rest). Azuth fights as the
+      books have him, a fighter and a sniper (Fighter 15, Ranger 15 here), with a longbow, in plate, and in his
+      **Powered Suit**. Luisenberg's kit (a greatsword fighter, then warrior and knight) and everyone's levels are this
+      game's own.
+      - **The Powered Suit** works as Rudeus's Magic Armor does (it waits beside him at the start of the fight, he
+        steps onto it to get in, it takes the blows meant for him, and when it breaks he is thrown clear and loses a
+        fifth of his hit points) **but uses no MP at all** (owner's rule): none to get in, none each turn, none to
+        fire, and it never shuts down for want of it. The trade-off (owner's rule) is that it is a little weaker than
+        Rudeus's first suit, MK I: its hull is 1.15× his hit points (MK I: 1.25×) and its **Magic Machine Gun** fires 3
+        rounds (MK I's Gatling: 4), range 8, piercing, partly through armour, every turn. It flies while he is inside.
+        No Magic Armor ranks: Azuth is not a Magic Armor Pilot. Drawn in Red Drop's red (crimson plate, gold glow),
+        on the same detailed voxel body as Rudeus's suits, carrying only its gun.
 
     Anyone recruited into your own world is left out of their team when you meet it, and so is anyone dead in your
     world, unless the Sorcerer King will raise them; a team everyone in which is with you or dead is never matched
@@ -3518,6 +3532,40 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     the stands and bet on it.
     - **Choose the draw: eight or sixteen** (this game's own). Sixteen has a first round before the
       quarter-finals: one more match to win, and every match won pays its fame and marks; the purse is the same.
+    - **Who you meet: everyone** (owner's rule). The rest of the draw is the story's people and the ladder's: every
+      member of every curated team on the Ranked Ladder (above, The Ranked Ladder), every member of the forty
+      generated house teams, and the story's fighters who have no team: **Evileye** (level 45, alone, as she has no
+      team of her own), **Rigrit Bers Caurau** (45), **Tsaindorcus Vaision** (88), Clementine, Khajit, Nigun, Go Gin,
+      Lockmeier, Malmvist and Edström of Six Arms, the three worker leaders of the raid on the Tomb (Gringham, Erya,
+      Parpatra), the three mithril team leaders of E-Rantel (Igvarge, Moknach, Belliba), Gondo Firebeard, the frost
+      dragons of Feo Berkana (Olasird'arc, Hejinmal), the quagoa's lord Pe Riyuro, and the Tomb's Area Guardians
+      Kyouhukou and Neuronist. Each fights alone, in their own kit (the same one they have on the ladder or
+      anywhere else in the game). About 260 in all.
+      - **Drawn for the fight's level:** only those within 4 levels of the level the draw is made for, and inside
+        the arena's own band (as its gladiators are), so a Copper draw at E-Rantel is never Tsaindorcus. Who is
+        drawn changes every day, at each arena. Where too few are close enough, the arena's own gladiators make up
+        the eight or sixteen, as before.
+      - **Your world's story counts**, as it does for the ladder's teams: no one who is with you, dead (unless the
+        Sorcerer King raises them), or not yet on their team in your world; not the made-up members of a team that
+        is no more; not Clementine once she has joined you, not the three worker leaders once the raid on the Tomb has
+        killed them, not Six Arms' two after the Six Arms night, not Olasird'arc once Feo Berkana's lord is yours or
+        dead.
+      - **Beaten, they come back stronger** (owner's rule, the ladder's own growth): each match one of them loses in
+        your world's tournaments, to you or to anyone else in the draw, is a step, by the ladder's steps in turn (a
+        level, better gear, a level, a week of drills). The count is your world's own (a tournament defeat in one
+        world is not one in another) and apart from their growth on the ladder. Their card in the bracket says how
+        many times they have been beaten in tournaments.
+      - **The gauntlet is not the tournament:** it is still the arena's own (beasts and gladiators of its city, by
+        turns), with no one from the curated teams or the ladder in it.
+      - **Tsaindorcus Vaision**, the Platinum Dragon Lord of the Argland Council State, fights as a dragon (flying,
+        bite, tail, Dragon Fear) with **Wild Magic**, the dragons' own magic in the story (here: a blast of true
+        damage over an area), and on his first turn calls up **Riku Aganeia**, the platinum armour he moves from
+        afar in the story. It is a summon, not a suit (owner's rule): **a very strong one** (at 85% of his level, 75
+        at 88: as tough as plate, a sword, Cleave, Power Strike and Fortress, flying, deaf to fear, charm and sleep)
+        that **stays the whole battle**, even if he falls. Once a battle. His level, numbers and the armour's kit
+        are this game's own.
+      - **Rigrit Bers Caurau**, of the Thirteen Heroes, once of Blue Rose, fights as a necromancer and summoner
+        (Mage 15, Necromancer 15, Summoner 10, Archmage 5, this game's own build and level).
     - **Up to two of yours can enter** (this game's own). Choose who goes in on the Tournament tab: you, the
       companions in your party, the people you made at the guild and your lair's members, at a fee each. Every one of
       them is a fighter of their own in the draw, still one against one, so your own people can be drawn against each

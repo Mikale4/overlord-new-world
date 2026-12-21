@@ -1106,7 +1106,7 @@ export const BattleAI = {
   runAI(u) {
     if(u.frameId && !u.insideFrame && this.canMove(u)){
       const f=this.units.find(v=>v.uid===u.frameId);
-      if(f?.alive && u.mp>=100 && (u.hp<u.maxHp*.7 || this.foesOf(u).some(v=>v.lvl>=u.lvl*.65)))
+      if(f?.alive && (f.noMp || u.mp>=100) && (u.hp<u.maxHp*.7 || this.foesOf(u).some(v=>v.lvl>=u.lvl*.65)))
         this.move(u,f.x,f.z);
     }
     // waiting (u.waits: his own turns of it): he stands and lets them come at him (game/raid.js); then he toys with

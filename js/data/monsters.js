@@ -233,6 +233,16 @@ export const MONSTERS = {
     desc: 'The lord of the frost dragons, who took the dwarves\' royal palace in Feo Berkana for his own two hundred years ago and has sat on their throne since, with his consorts and his children about him.' },
   frost_dragon: { name: 'Frost Dragon', lvl: 28, model: 'frost_dragon', look: { variant: 1, scale: 1.3 }, tags: ['beast', 'dragon'], hp: 2.6, atk: 1.3, def: 1.2, eva: 6, move: 4, abilities: ['bite', 'tail_lash', 'frost_breath'], loot: [['gemstone', 0.6, 1, 2]], coin: [0, 0], dtype: 'slash', resist: { cold: 0, fire: 1.25 }, immune: ['slow'],
     desc: 'A dragon of the mountains\' cold, pale as old ice, whose breath freezes what it touches. Those of Feo Berkana are Olasird\'arc Haylilyal\'s consorts and children.' },
+  // Tsaindorcus Vaision, the Platinum Dragon Lord, of the Argland Council State, once one of the Thirteen Heroes (the
+  // books, the anime): in the story he does not leave the Council State and fights through his armour; here he can be
+  // met only in the arenas' tournaments and calls it up himself (summon_riku). His level and numbers are this game's own.
+  tsaindorcus: { name: 'Tsaindorcus Vaision', lvl: 88, model: 'platinum_dragon', tags: ['beast', 'dragon', 'boss'], hp: 3.2, atk: 2.0, def: 2.0, eva: 6, mag: 2.4, move: 5, flying: true, abilities: ['bite', 'tail_lash', 'wild_magic', 'dragon_fear', 'summon_riku'], loot: [], coin: [0, 0], dtype: 'slash', unique: true, immune: ['fear', 'charm', 'sleep', 'slow'],
+    desc: 'The Platinum Dragon Lord, the most powerful of the dragon lords who sit on the Council of Argland, who fought beside the Thirteen Heroes two hundred years ago. His scales are white gold.' },
+  // Riku Aganeia: the empty suit of shining platinum armour the Platinum Dragon Lord moves from afar (the books; the anime
+  // shows it in the royal capital, where it fought the Sorcerer King, who was Pandora's Actor in his shape, and teleported
+  // away when Albedo came). Nothing is inside it to frighten, charm or put to sleep.
+  riku_aganeia: { name: 'Riku Aganeia', lvl: 75, model: 'riku_aganeia', tags: ['construct', 'summon'], hp: 2.8, atk: 2.2, def: 2.4, eva: 10, move: 5, flying: true, abilities: ['attack', 'cleave', 'power_strike', 'fortress'], loot: [], coin: [0, 0], dtype: 'slash', unique: true, immune: ['fear', 'charm', 'sleep', 'poison', 'bleed', 'stun'],
+    desc: 'An empty suit of platinum armour, moved from far away by the Platinum Dragon Lord. It calls itself Riku Aganeia.' },
   hejinmal: { name: 'Hejinmal', lvl: 24, model: 'frost_dragon', look: { variant: 2, scale: 1.2 }, tags: ['beast', 'dragon'], hp: 2.6, atk: 1.0, def: 1.1, move: 3, abilities: ['bite', 'frost_breath'], loot: [], coin: [0, 0], dtype: 'slash', unique: true, resist: { cold: 0, fire: 1.25 },
     desc: 'A young frost dragon, the son of Olasird\'arc Haylilyal: fat, unhurried, and fonder of the dwarves\' old books than of fighting anyone.' },
   pe_riyuro: { name: 'Pe Riyuro', lvl: 18, model: 'hobgoblin', look: { skin: 0x2e2620, armor: 'hide', armorCol: 0x2a221c, scale: 1.2 }, tags: ['humanoid', 'demihuman', 'boss'], hp: 1.8, atk: 1.25, def: 1.4, move: 4, abilities: ['attack', 'brutal_swing', 'war_shout'], loot: [['mithril_ore', 1, 1, 3], ['gemstone', 0.5, 1, 2]], coin: [40, 160], dtype: 'slash', unique: true, resist: { pierce: 0.7, slash: 0.85 },

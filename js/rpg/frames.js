@@ -1,5 +1,16 @@
-import {frames,gatling} from '../data/greyrat.js';
+import {frames,gatling,SUITS} from '../data/greyrat.js';
+// Rudeus's Magic Armor (data/greyrat.js frames) and the other suits worked the same way (SUITS: Azuth Aindra's Powered
+// Suit), each answering to its own pilot: parked beside them as a unit of its own, boarded by moving onto it, a hull
+// that takes the blows while they are in it, and its gun. Rudeus's cost MP (100 to board, a share of it every turn, and
+// the gatling's); a suit with noMp costs none, and never throws its pilot out for want of it.
+const suitOf=(c)=>c?.suit&&SUITS[c.suit]?c.suit:null;
+const spec=(k)=>SUITS[k]?{...SUITS[k],k}:frames[k]&&{name:frames[k][0],mult:frames[k][1],drain:frames[k][2],hits:frames[k][3],model:'magic_frame_'+k,fire:'frame_fire',k};
+export const FIRE=new Set(['frame_fire','frame_gun']);
+// whether being in this unit's suit costs MP (Rudeus's), so that running dry throws them out
+export const drains=(b,u)=>{const f=hull(b,u);return !!f&&!f.noMp;};
+const boardMp=(u,f)=>(f?.noMp?0:100);
 export function available(c){
+  if(suitOf(c)) return [suitOf(c)];
   if(c?.id!=='rudeus') return [];
   return ['one','two','three','zero'].filter((_,i)=>c.classes.mk_pilot>=[1,6,16,31][i]);
 }
@@ -14,9 +25,9 @@ export function deploy(b,u,make){
   if(!k||u.frameId)return;
   const pos=space(b,u);
   if(!pos)return;
-  const [name,mult,drain,hits]=frames[k];
-  const f=make(name,{uid:'frame:'+u.uid,model:'magic_frame_'+k,lvl:u.lvl,hp:Math.ceil(u.maxHp*mult*(1+.04*(u.ref.classes.mk_pilot||0)))});
-  Object.assign(f,pos,{owner:u.owner,side:u.side,prop:true,aiTarget:true,pilot:u.uid,tags:['construct','prop'],drain,hits,immune:['sleep','fear','stun','charm','poison','bleed']});
+  const S=spec(k),{name,mult,drain,hits}=S;
+  const f=make(name,{uid:'frame:'+u.uid,model:S.model,lvl:u.lvl,hp:Math.ceil(u.maxHp*mult*(1+.04*(u.ref.classes?.mk_pilot||0)))});
+  Object.assign(f,pos,{owner:u.owner,side:u.side,prop:true,aiTarget:true,pilot:u.uid,tags:['construct','prop'],drain,hits,immune:['sleep','fear','stun','charm','poison','bleed'],fire:S.fire,noMp:!!S.noMp,fly:!!S.fly});
   const rank=u.ref.id==='rudeus'?u.ref.classes.mk_pilot:0;
   f.s.def=u.s.def; f.s.mdef=u.s.mdef;
   f.plating=rank>=21?.15:rank>=11?.08:0;
@@ -27,7 +38,7 @@ export function deploy(b,u,make){
 }
 export const hull=(b,u)=>u.frameId&&b.units.find(v=>v.uid===u.frameId);
 export function canBoard(u,f){
-  return u.ref?.id==='rudeus' && u.alive && !u.insideFrame && u.mp>=100 &&
+  return available(u.ref).length>0 && u.alive && !u.insideFrame && u.mp>=boardMp(u,f) &&
     f?.alive && f.pilot===u.uid && u.frameId===f.uid;
 }
 export function board(b,u,f){
@@ -35,7 +46,8 @@ export function board(b,u,f){
   u.insideFrame=true;
   f.alive=false; f.occupied=true;
   u.oldWeapon=u.weaponKind; u.weaponKind=gatling.kind;
-  u.abilities=[...u.abilities,'frame_exit','frame_fire'];
+  u.abilities=[...u.abilities,'frame_exit',f.fire||'frame_fire'];
+  if(f.fly){u.wasFlying=!!u.flying;u.flying=true;}
   b.emit({type:'callout',uid:u.uid,label:f.name,text:u.name+' boards '+f.name+'.'});
 }
 export function exit(b,u,forced=false){
@@ -55,12 +67,13 @@ export function exit(b,u,forced=false){
   if(!pos&&!forced)return false;
   u.insideFrame=f.occupied=false;
   u.weaponKind=u.oldWeapon;
+  if(f.fly)u.flying=!!u.wasFlying;
   u.abilities=u.abilities.filter(id=>!id.startsWith('frame_'));
   if(f.hp>0&&pos){
     Object.assign(f,{alive:true,x:u.x,z:u.z,side:u.side});
     Object.assign(u,pos);
   }
-  b.emit({type:'text',text:forced && f.hp>0 ? f.name+' powers down at 0 MP and ejects '+u.name+'.' : u.name+' leaves '+f.name+'.'});
+  b.emit({type:'text',text:forced && f.hp>0 ? f.name+' powers down at 0 MP and ejects '+u.name+'.' : forced ? f.name+' breaks apart and '+u.name+' is thrown clear.' : u.name+' leaves '+f.name+'.'});
   return true;
 }
 export function intercept(b,u,n){
@@ -87,7 +100,7 @@ export function upkeep(b,u){
     if(!f.hp)break;
   }
   f.statuses=f.statuses.filter(s=>s.turns>0);
-  if(u.insideFrame){
+  if(u.insideFrame&&!f.noMp){
     u.mp=Math.max(0,u.mp-Math.ceil(u.maxMp*f.drain));
     if(!u.mp)exit(b,u,true);
   }

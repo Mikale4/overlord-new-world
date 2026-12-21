@@ -56,11 +56,14 @@ const MK = {
   two: { iron: 0x495c70, steel: 0xdce7ee, glow: 0x4cdcff },
   three: { iron: 0x213748, steel: 0x537991, glow: 0x56ffca },
   zero: { iron: 0x292533, steel: 0x51495c, glow: 0xff9851 },
+  // Azuth Aindra's Powered Suit (data/greyrat.js SUITS): not Rudeus's, but built on the same body; crimson, as the
+  // books and the anime have it, with thrusters on the back for its flight (their shape is this game's own)
+  azuth: { iron: 0x8a1f22, steel: 0xc8403a, glow: 0xffc65a },
 };
 export const GREY_LOOKS = ['rudeus_road', 'rudeus_academy', 'rudeus', 'rudeus_master'];
 // how big each is drawn (the classic models' sizes), and the colour of the classic stand-in drawn for it far away
-export const GREY_SCALE = { rudeus_road: 0.93, rudeus_academy: 1, rudeus: 1, rudeus_master: 1, one: 1.46, two: 1.18, three: 1.54, zero: 1.74 };
-export const GREY_COL = { ...ROBE, one: MK.one.iron, two: MK.two.steel, three: MK.three.iron, zero: MK.zero.iron };
+export const GREY_SCALE = { rudeus_road: 0.93, rudeus_academy: 1, rudeus: 1, rudeus_master: 1, one: 1.46, two: 1.18, three: 1.54, zero: 1.74, azuth: 1.66 };
+export const GREY_COL = { ...ROBE, one: MK.one.iron, two: MK.two.steel, three: MK.three.iron, zero: MK.zero.iron, azuth: MK.azuth.iron };
 
 // ================================================================================================ Rudeus
 function rudeusLook(v) {
@@ -210,7 +213,7 @@ const suitLook = (k) => ({ fem: false, ...(k === 'two' ? { h: 2 } : { big: true,
 
 function suitDress(k) {
   return (M, r) => {
-    const P = M.parts, C = MK[k], light = k === 'two', assault = k === 'three', siege = k === 'zero';
+    const P = M.parts, C = MK[k], light = k === 'two', assault = k === 'three' || k === 'azuth', siege = k === 'zero';
     const tor = P.torso.grid, hd = P.head.grid, hips = P.hips.grid, b = r.b;
     const { K, Hp, Wt, Sh, E, Wr, B, W, FZ, Z0, HR, armX, chestX } = r, top = r.topRow;
     const lit = VX.glow(C.glow), ink = RG.ink, rim = RG.rim, ironD = shade(C.iron, 0.7), steelD = shade(C.steel, 0.8);
@@ -375,7 +378,7 @@ export const GREY_CANON = {
   ...Object.fromEntries(GREY_LOOKS.map((v) => [v, { look: () => rudeusLook(v), dress: rudeusDress(v) }])),
   ...Object.fromEntries(Object.keys(MK).map((k) => ['magic_frame_' + k, { look: () => suitLook(k), dress: suitDress(k) }])),
 };
-export const GREY_METALS = new Set(['aqua_heartia', 'mk_one', 'mk_two', 'mk_three', 'mk_zero']);
+export const GREY_METALS = new Set(['aqua_heartia', 'mk_one', 'mk_two', 'mk_three', 'mk_zero', 'mk_azuth']);
 export const greyWeapon = (metal) => (metal === 'aqua_heartia' ? aquaHeartiaGrid() : gatlingGrid(metal.slice(3)));
-export const GREY_SHIELDS = new Set(['mk_one', 'mk_two', 'mk_three', 'mk_zero']);
+export const GREY_SHIELDS = new Set(['mk_one', 'mk_two', 'mk_three', 'mk_zero']); // (Azuth's Powered Suit carries only its gun)
 export const greyShield = (name) => suitShieldGrid(name.slice(3));

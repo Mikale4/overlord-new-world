@@ -425,6 +425,9 @@ const DRAGON = [
   { base: 0xb9d3e3, belly: 0xeef4f7, ridge: 0x7d9cb8, horn: 0xdfe6ea, eye: 0xa8ecff, body: [10, 9.2, 21] }, // a consort
   { base: 0xaac8dc, belly: 0xe6eff4, ridge: 0x7494b0, horn: 0xd4dde4, eye: 0x9ee6ff, body: [13, 11.8, 21], fat: true, specs: true }, // Hejinmal
 ];
+// Tsaindorcus Vaision, the Platinum Dragon Lord: white gold, crowned, bigger than any of Feo Berkana's (the colours
+// are the books' name for him; the build is the frost dragons' own body)
+const PLATINUM = { base: 0xd9dcd6, belly: 0xf4f0e0, ridge: 0xa8a88e, horn: 0xf2e6c0, eye: 0x8fd8ff, body: [12.5, 11.5, 23], crown: true };
 function frostDragon(M, P) {
   const L = 18, [bx, by, bz] = P.body, cy = L + 12;
   const scale = (c, x, y, z) => { const h = H(Math.floor(x / 2), Math.floor(y / 2), Math.floor(z / 2)); return h < 0.18 ? shade(c, 0.86) : h > 0.86 ? tint(c, 0.16) : c; };
@@ -687,6 +690,7 @@ function magicalBeast(M, P) {
 const SPECIES = {
   frost_dragon: { k: 1.6, variants: DRAGON.length, build: (M, v) => frostDragon(M, DRAGON[v]) },
   skeletal_dragon: { k: 2.2, variants: 1, build: (M) => skeletalDragon(M) },
+  platinum_dragon: { k: 1.9, variants: 1, build: (M) => frostDragon(M, PLATINUM) }, // the Platinum Dragon Lord (data/monsters.js tsaindorcus)
   wolf: { k: 1, variants: WOLF.length, build: (M, v) => canine(M, WOLF[v], false) },
   dire_wolf: { k: 1.4, variants: DIRE.length, build: (M, v) => canine(M, DIRE[v], true) },
   hell_hound: { k: 1.3, variants: HELL.length, build: (M, v) => canine(M, HELL[v], true) },

@@ -6,6 +6,14 @@ export const frames = {
 const passive=(name,desc,mods={})=>({name,kind:'passive',school:'martial',desc,mods});
 const earth={kind:'spell',school:'arcane',tier:3,stat:'matk',range:9,dtype:'blunt',target:'enemy'};
 export const gatling = {kind:'gatling',range:8,dtype:'pierce',power:.48,stat:'matk'};
+// Other suits worked like Rudeus's (rpg/frames.js), each answering to one pilot (c.suit names it). Azuth Aindra's
+// Powered Suit (Overlord: the leader of Red Drop, Lakyus's uncle): a crimson suit of YGGDRASIL make, about three metres
+// tall, that flies and carries a heavy magic machine gun (the books and the anime). Owner's rule: it costs no MP to
+// board, to keep or to fire, and for that it is a little weaker than Rudeus's MK I: a smaller hull (mult) and a shorter
+// burst (hits). Its numbers are this game's own.
+export const SUITS = {
+  powered_suit:{name:'Powered Suit',model:'magic_frame_azuth',mult:1.15,drain:0,hits:3,fire:'frame_gun',noMp:true,fly:true},
+};
 export const arts={
   laplace_reserve:passive('Laplace Factor','Double maximum MP.',{mpPct:1}),
   foresight_eye:passive('Demon Eye of Foresight','Read movement for +12 evasion.',{eva:12}),
@@ -15,6 +23,7 @@ export const arts={
   rain_front:{...earth,name:'Cumulonimbus',mp:32,cd:4,target:'cell',aoe:2,power:1.25,dtype:'lightning',status:[['stun',.25,1]],desc:'Call down a thunderstorm that can stun.'},
   frame_exit:{name:'Exit armor',kind:'support',target:'self',range:0,quick:true,desc:'Step out and leave the armor parked. Free action.'},
   frame_fire:{...gatling,name:'Stone Gatling',kind:'ranged',target:'enemy',mp:18,cd:1,hits:4,desc:'Fire a burst of mana-driven stone rounds.'},
+  frame_gun:{kind:'ranged',school:'martial',name:'Magic Machine Gun',target:'enemy',range:8,dtype:'pierce',power:.55,ignoreDef:.25,cd:1,hits:3,desc:'Powered Suit. A burst of three rounds from the suit\'s heavy magic machine gun at one enemy within 8 cells: 55% weapon damage each, through a quarter of their armour. Costs nothing.'},
 };
 const caster={only:'rudeus',tier:'advanced',hp:4,mp:6,sp:1,bab:.25,growth:{int:.6,wis:.25},armor:'cloth',weapons:'simple',caster:'arcane'};
 export const studies={

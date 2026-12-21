@@ -814,6 +814,7 @@ export function battleHash(b) {
   for (const u of b.units) {
     fields([u.uid,u.hp,u.mp,u.sp,u.x,u.z,u.alive,u.ct,u.acted,u.moved,u.statuses,u.cd,u.ward]);
     if(u.frameId || u.pilot) fields([u.frameId,u.insideFrame,u.pilot,u.occupied,u.model,u.owner,u.hits,u.drain,u.plating,u.maxHp,u.weaponKind,u.oldWeapon,u.cds.frame_fire,u.abilities]);
+    if (u.cds.frame_gun != null) fields([u.cds.frame_gun]); // a Powered Suit's gun (rpg/frames.js SUITS)
     if (u.worship) fields([u.worship]); // a Spiritualist's prayer or chant gathering (rpg/worship.js)
   }
   for (const key of Object.keys(b.invs || {}).sort()) {

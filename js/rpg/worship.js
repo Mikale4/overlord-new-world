@@ -1,4 +1,4 @@
-import {exit as eject} from './frames.js';
+import {exit as eject, drains} from './frames.js';
 // The Spiritualist's prayers and chants in battle (data/spiritualist.js; this game's own). Mixed into Battle
 // (combat.js) like the battle AI.
 //
@@ -300,7 +300,7 @@ export const Worship = {
       if (ab.drain && t.alive) {
         const f = Math.min(1, ab.drain * L.k), m = Math.min(t.mp, Math.round(t.maxMp * f)), s = Math.min(t.sp, Math.round(t.maxSp * f));
         t.mp -= m; t.sp -= s;
-        if(t.insideFrame && t.mp<=0)eject(this,t,true);
+        if(t.insideFrame && t.mp<=0 && drains(this,t))eject(this,t,true);
         if (m || s) this.emit({ type: 'text', uid: t.uid, text: `${t.name} loses ${[m && `${m} MP`, s && `${s} SP`].filter(Boolean).join(' and ')} to shame.` });
       }
       if (t.alive) for (const [sid, ch, turns, val] of sts) this.applyStatus(u, t, sid, ch, turns, val, LA);

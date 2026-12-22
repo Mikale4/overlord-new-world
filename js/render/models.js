@@ -1350,6 +1350,9 @@ export const PRESETS = {
   // the Royal Guard in the throne room, and the nobles who stand about at court
   royal_guard: { race: 'human', armor: 'plate', armorCol: 0xd0d0d8, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0xa32b2b },
   courtier: { race: 'human', armor: 'fine', weapon: 'none' },
+  // people of the fallen Kingdom on the road with what they could carry (sim/director.js refugee_road)
+  refugee: { race: 'human', armor: 'cloth', shirt: 0x6e6658, pants: 0x4a4436, weapon: 'staff', metal: 'wood' },
+  refugee_f: { race: 'human', sex: 'f', armor: 'cloth', shirt: 0x7a5e52, pants: 0x4e4438, weapon: 'none', hairStyle: 'long' },
   // The night of the demons in the royal capital (game/riot.js). "Jaldabaoth": Demiurge in his suit, masked (the books
   // give him a mask; this one is this game's). His maids wore masks too (the books); theirs are this game's.
   jaldabaoth: { race: 'demon', sex: 'm', canon: 'jaldabaoth', weapon: 'none', scale: 1.02 },

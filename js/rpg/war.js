@@ -31,6 +31,8 @@ export const LV = {
   // the Kingdom's war (STORY below): a noble house's men, the Kingdom's border watch, and the Sorcerer Kingdom's dead
   // (a Death Knight is a Death Knight, whoever it walks with)
   skeleton_warrior: [4, 22], skeleton_archer: [4, 20], death_knight: [35, 35],
+  // after the fall (STORY.refugees): men of a broken noble house turned robber, and the people they rob
+  bandit: [3, 18], mercenary: [4, 24], merc_captain: [6, 30],
 };
 // rows of soldiers: [monster, level relative to the party's, how many, extra] (extra: name, standard, head, line: false)
 const R = (mid, rel, n = 1, o = {}) => ({ mid, rel, n, ...o });
@@ -207,6 +209,19 @@ export const STORY = {
     enemy: [R('soldier', 0, 1, { name: 'Sergeant of the Watch' }), R('soldier', -1, 3, { name: 'Watchman' }), R('kingdom_archer', -2, 2, { name: 'Watch Bowman' })],
     waves: [
       { at: 20, units: [R('soldier', -1, 2, { name: 'Rider of the Watch' })], text: 'Riders come galloping up the road from the west, from the watch\'s camp, to see what the shouting is.' },
+    ],
+  }),
+  // The refugees on the West Road (sim/director.js refugee_road; this game's own, after the fall of volume 14): a column
+  // of the fallen Kingdom's people making for E-Rantel, and the men of a noble house whose lord died with the Royal
+  // Army, turned robber, out of the south. Break them and the column gets through.
+  refugees: () => ({
+    side: 'erantel', title: 'The refugees on the West Road', objective: 'break',
+    field: { x: 300, z: 703, dir: { x: 0, z: 1 } },
+    march: 'Armed men come up out of the fields south of the road. The people of the column drop their bundles and run for the cart.',
+    ally: [R('soldier', -1, 1, { name: 'Old Soldier of the Kingdom' }), R('levy', -3, 3, { name: 'Refugee with a Pitchfork' })],
+    enemy: [R('merc_captain', -2, 1, { name: 'Sergeant of the Broken House' }), R('mercenary', -3, 3, { name: 'Deserter' }), R('kingdom_archer', -2, 2, { name: 'Deserter with a Bow' })],
+    waves: [
+      { at: 20, flank: true, units: [R('bandit', -1, 3, { name: 'Robber' })], text: 'More of them come running along the road from both ends, robbers who have joined in for what they can get.' },
     ],
   }),
   // The raid on the prison camp north of Varrow (sim/director.js holy_camp): the liberation army under Remedios

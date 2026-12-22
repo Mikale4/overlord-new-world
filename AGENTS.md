@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **After the fall (#336), the last piece of "work on the rest of the story".** director.js: `refugee_road` (day 256
+  11:00, `{300,703}`, this game's own; scene s_refugee_road → refugeeFight/refugeeEnd, STORY.refugees, objective
+  break; win → `refugees.safe`, karma +15, erantel +6; LIVE with a cart and six refugees (new presets `refugee`,
+  `refugee_f` in models.js), robbers from the south; INVOLVES silver+ or servant; TURNS refugees). Told (vols 15-16):
+  `elf_war` (262), `elf_journey` (266, sets `ainz.journey`), `elf_king_dies` (281: Decem Hougan outmatched by Ainz,
+  killed by Antilene in his throne room, elven treasures taken; `elfking.dead`, clears `ainz.journey`,
+  theocracy|sorcerer -10). LV bandit/mercenary/merc_captain. tests/after_fall.test.mjs (3; base save at day 255).
+  The timeline now ends on day 281. `ainz.journey` is only a flag: nothing in the Tomb or E-Rantel reads it yet.
 - **The Kingdom's war as battles (#335), the third piece of "work on the rest of the story".** Two fights on the
   borderlands map (the Kingdom itself is shut to E-Rantel's people during the war, so nothing is played inside it):
   `caravan_attacked` (day 234 16:00) now has `where {462,698}`, a scene (scenes.js s_caravan_attacked →

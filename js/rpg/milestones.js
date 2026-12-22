@@ -39,6 +39,7 @@ export const TURNS = {
   caravan: { flags: ['caravan.saved'], w: 0.25, text: 'You stood with a caravan under the Sorcerer Kingdom\'s flag on the West Road, and its drivers came home' },
   border_watch: { flags: ['border.watch_saved'], w: 0.2, text: 'You held the West Road on the night the dead crossed, and the Kingdom\'s border watch got away' },
   border_marched: { flags: ['border.marched'], w: 0.2, text: 'You marched into the Kingdom with the Sorcerer King\'s army on the night it crossed' },
+  refugees: { flags: ['refugees.safe'], w: 0.2, text: 'You broke the robbers on the West Road, and a column of the fallen Kingdom\'s people came safe to E-Rantel' },
   holy_camp: { flags: ['holy.camp_you'], w: 0.3, text: 'You broke a prison camp in the north of the Holy Kingdom with its liberation army, and every prisoner walked out' },
   carne_gate: { flags: ['carne.held'], w: 0.3, text: 'You held the south gate of Carne against Prince Barbro\'s army, and Carne still stands' },
   bluerose: { flags: ['bluerose.saved'], w: 0.35, text: 'You got Gagaran and Tia out of Jaldabaoth\'s fire' },

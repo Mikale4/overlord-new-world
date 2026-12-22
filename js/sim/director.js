@@ -888,6 +888,41 @@ export const TIMELINE = [
     for (const r of ['arwintar', 'holy']) newsAbroad(G, r, 'kingdom_falls');
     G.careerEvent?.('kingdom_falls');
   } },
+  // ---------------------------------------------------------------- after the fall
+  // The refugees on the West Road (this game's own): people of the fallen Kingdom's western towns on the road to
+  // E-Rantel, where they hear the dead keep the peace and nobody starves, set on by the men of a noble house whose lord
+  // died with the Royal Army. Be there and break them (game/scenes.js s_refugee_road, rpg/war.js STORY.refugees), and
+  // the column gets through (`refugees.safe`).
+  { id: 'refugee_road', label: 'The refugees on the West Road', t: at(256, 11), after: ['kingdom_falls'], where: { x: 300, z: 703, r: 90 }, scene: 'refugee_road', run(G, present) {
+    const safe = !!G.flag('refugees.safe');
+    G.chronicle(safe ? `A column of the fallen Kingdom's people, making for E-Rantel along the West Road, is set on by the men of a noble house whose lord died with the Royal Army. ${G.S.player.name} breaks them, and the column comes in at E-Rantel's west gate that evening.`
+      : 'A column of the fallen Kingdom\'s people, making for E-Rantel along the West Road, is set on by the men of a noble house whose lord died with the Royal Army. Those who get away come in at E-Rantel\'s west gate with nothing.', 'erantel', { id: 'refugee_road', seen: present });
+    G.rumor('refugee_road', safe ? 'a whole column of them came in from the west yesterday, from the Kingdom that was. Somebody on the road saw off the robbers who went for them. Now they\'re queuing at the Hall for work.'
+      : 'they come in at the west gate every day now, from the Kingdom that was, with nothing. Robbers on the West Road, they say, their own lord\'s men. Coming here was the safe choice. Think about that.', 'erantel', { delay: 0.5 });
+  } },
+  // The Slane Theocracy's war on the Elf Country (the books, volumes 15 and 16): the Theocracy throws its armies at the
+  // Elf Country to be rid of the Elf King and stand ready against the Sorcerer Kingdom. The days are this game's.
+  { id: 'elf_war', label: 'The Theocracy\'s war on the elves', t: at(262, 9), after: ['kingdom_falls'], run(G) {
+    G.setFlag('elf.war', 1);
+    G.chronicle('The Slane Theocracy throws its armies against the Elf Country in the great forest, to finish its long war and be rid of the Elf King before it must stand against the Sorcerer Kingdom.', 'theocracy', { id: 'elf_war', spoiler: true });
+    G.rumor('elf_war', 'the Theocracy\'s marching on the elves, every legion it has, they say. Not on us. Not yet.', 'erantel', { offmap: true, delay: 2 });
+  } },
+  // The Sorcerer King's journey (the books, volume 15): he leaves with the Floor Guardians Aura and Mare for the Elf
+  // Country, and they stay in a village of dark elves. Told, not shown (no Floor Guardian is put on screen).
+  { id: 'elf_journey', label: 'The Sorcerer King\'s journey', t: at(266, 8), after: ['elf_war'], run(G) {
+    G.setFlag('ainz.journey', 1);
+    G.chronicle('The Sorcerer King leaves on a journey with the dark elf Floor Guardians Aura and Mare, for the Elf Country, and stays with them in a village of dark elves in the great forest.', 'theocracy', { id: 'elf_journey', spoiler: true });
+    G.rumor('elf_journey', 'His Majesty\'s gone travelling, they say, him and two children from the Tomb. Nobody will say where. The city runs the same without him, which is the strangest thing of all.', 'erantel', { delay: 1 });
+  } },
+  // The Elf King's death (the books, volume 16): in the elven capital the Sorcerer King meets the Elf King, Decem
+  // Hougan, and outmatches him; the Elf King flees to his throne room, where the Theocracy's Antilene kills him. The
+  // Sorcerer Kingdom carries off the elven treasures, and the Theocracy has its kill but not a true victory.
+  { id: 'elf_king_dies', label: 'The Elf King\'s death', t: at(281, 18), after: ['elf_journey'], run(G) {
+    G.setFlag('elfking.dead', 1); G.setFlag('ainz.journey', 0);
+    G.relation('theocracy|sorcerer', -10);
+    G.chronicle('In the elven capital the Sorcerer King meets the Elf King, Decem Hougan, and outmatches him. The Elf King flees to his throne room, and there the Slane Theocracy\'s Antilene kills him. The Sorcerer Kingdom carries off the elven treasures: the Theocracy has its kill, but not the victory it went to war for.', 'theocracy', { id: 'elf_king_dies', spoiler: true });
+    G.rumor('elf_king_dies', 'the elves\' king is dead. The Theocracy got him, they say, but His Majesty was there first, and came home with the elves\' treasure-house. The priests in the Theocracy must be spitting.', 'erantel', { offmap: true, delay: 2 });
+  } },
 ];
 
 // ------------------------------------------------------------------ what the events share

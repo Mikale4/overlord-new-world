@@ -4659,6 +4659,19 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **This game's own:** the days; the gates shut, the watch putting people from E-Rantel out, travellers and
     wagons turned back; the war's span and its prices; the banners on the road after; the titles; and what people
     say, at home and abroad.
+- **After the fall** (sim/director.js refugee_road, elf_war, elf_journey, elf_king_dies; tests/after_fall.test.mjs).
+  - **Day 256, the refugees on the West Road** (this game's own; 11 in the morning, about 320 m west of E-Rantel's
+    walls). A column of the fallen Kingdom's people with a cart, making for E-Rantel, is set on by the men of a noble
+    house whose lord died with the Royal Army: a sergeant, three deserters and two bowmen out of the fields to the
+    south, and three robbers late from the flanks. Stand with the column (an old soldier and three refugees with
+    pitchforks) and break them: karma, standing in E-Rantel, a turning point, and the chronicle and gossip say the
+    column came in. Keep out of it and they come in with nothing. Put to you when you are near, or from anywhere if
+    you are silver rank or better (the guild posted for escorts) or serve the Tomb.
+  - **Told in the chronicle** (the books, volumes 15 and 16): day 262, the Slane Theocracy throws its armies against
+    the Elf Country; day 266, the Sorcerer King leaves on a journey there with Aura and Mare and stays in a village of
+    dark elves (E-Rantel talks about him being away); day 281, in the elven capital he outmatches the Elf King, Decem
+    Hougan, who flees to his throne room and is killed there by the Theocracy's Antilene. The Sorcerer Kingdom
+    carries off the elven treasures, and the Theocracy's standing with it drops. None of these is a place you can go.
 - **Arwintar is a city you walk.** Take the east road to the Empire and the coach sets you down in the yard outside
   the West Gate of a walled capital on its own map: avenues to a central plaza and its market stalls, the Imperial
   Palace behind its railings and barred gate (opened for an audience with the Emperor: see *Audiences at court*),
@@ -6173,13 +6186,14 @@ These are honestly missing or only partial. None of them has a button pretending
   and your spouse do not age, nor does anyone outside your family and your land. An heir starts again at copper (or
   no) rank. A child is only born at home (nights on the road do not count), and the time scales are short so you
   can see them grow up, marry, grow old and die in one game.
-- **The story after the Kingdom's fall is not in the game, and the Holy Kingdom's war and the Kingdom's fall are
-  mostly told.** The timeline runs to the royal capital's fall (day 252). Of the Holy Kingdom only one stretch of
+- **The Holy Kingdom's war, the Kingdom's fall and what comes after are mostly told.** The timeline runs to the royal capital's fall (day 252). Of the Holy Kingdom only one stretch of
   its north is a place (the Great Wall, Varrow, the liberation army's camp; see *The north*); Kalinsha, its other
   cities, its south and its capital are not, and the Sorcerer King's battle with Jaldabaoth is told. The Tomb does
   not notice its master away. Of the war on the Re-Estize Kingdom you can fight at the caravan and the crossing; the
-  rest (E-Naeurl, the Royal Army's end, the fall) is told, and the royal capital is simply shut, then gone. The
-  volumes after it are not in the game.
+  rest (E-Naeurl, the Royal Army's end, the fall) is told, and the royal capital is simply shut, then gone. After
+  the fall, volumes 15 and 16 (the Theocracy's war on the elves, the Sorcerer King's journey, the Elf King's death)
+  are told in the chronicle; the Elf Country is not a place. The timeline ends on day 281; anything after volume 16
+  is not in the game.
 - **Not every creature in the books is a playable race.** You can be a young frost dragon, a Death Knight, a ghost
   or a succubus, but not the other dragons (a Platinum Dragon Lord's kind, or a grown Dragon Lord's full size), the
   other undead as a race to start as (a Soul Eater, a vampire bride; an Elder Lich only as a skeleton's racial class

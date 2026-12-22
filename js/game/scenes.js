@@ -996,6 +996,40 @@ export class Scenes {
     this.say('The crossing', fought ? 'You are knocked down in the road, and the dead walk on over the watch. Nobody gets away to the west.' : 'From the dark you hear it: horses, shouting, and then nothing at all. The dead walk on west down the road.', done);
   }
 
+  // The refugees on the West Road, day 256 (refugee_road; this game's own, after the Kingdom's fall): a column of its
+  // people set on by a dead lord's men turned robber. Break them (rpg/war.js STORY.refugees) and the column gets through.
+  s_refugee_road() {
+    const g = this.g, P = g.player.body.pos;
+    this.actor('merc_captain', P, 0, { dist: 8 });
+    const threat = g.warThreat('refugees');
+    this.say('The refugees on the West Road', 'A dozen armed men come up out of the fields south of the road, in the colours of some noble house of the Kingdom that is no more, and spread out round the column. The people of the column are farmers, old men, women with children on their backs. One old soldier steps out in front of them with a rusty spear.\n\n"Their lord died with the Royal Army," a woman behind you says. "They\'ve been following us since the border."', [
+      { label: 'Stand with the column', fight: true, threat, fn: () => this.refugeeFight() },
+      { label: 'Keep out of it (it happens without you)', fn: () => this.finish(true) },
+    ]);
+  }
+  refugeeFight() {
+    const g = this.g, S = g.S;
+    if (this.dry) return;
+    this.clearActors();
+    g.ui.closeScene();
+    g.mode = 'explore';
+    g.startWarBattle('refugees', { onEnd: (res) => {
+      g.mode = 'scene';
+      if (res.state === 'victory') {
+        g.setFlag('refugees.safe', 1);
+        CH.addKarma(S.player, 15); g.factionRep('erantel', 6);
+        for (const c of g.partyChars()) CH.addDeed(c, 'protected', 3);
+      }
+      this.refugeeEnd(res.state);
+    } });
+  }
+  refugeeEnd(fought) {
+    const done = [{ label: 'Continue', fn: () => this.finish(true) }];
+    this.clearActors();
+    if (fought === 'victory') return this.say('The column', 'The sergeant goes down, and the rest of them scatter into the fields. The column picks up its bundles. The old soldier leans on his spear and looks at you a long while.\n\n"I fought for the King thirty years," he says. "And now I\'m taking my grandchildren to the Sorcerer King\'s city, because it\'s the only place left where men like that get hanged." He shakes his head. "Thank you."', done);
+    this.say('The column', fought ? 'You are knocked into the ditch. When you climb out the men are gone and so is the cart, and the column is picking itself up off the road, fewer than it was.' : 'From the field you hear it: shouting, a child crying, then the robbers laughing. When they have gone the column picks itself up and walks on east with nothing.', done);
+  }
+
   s_katze_spectacle() {
     const g = this.g, S = g.S, s = S.service;
     const intro = 'A single spell from the Sorcerer King kills a hundred and eighty thousand soldiers of the Kingdom. From where they fell, enormous black shapes rise, things of mouths and hooves and tentacles, and begin to trample what is left of the army.';

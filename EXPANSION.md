@@ -272,6 +272,21 @@ Done:
     the place, the night, the Elder Lich officer, every word said and both fights are this game's own; no Floor
     Guardian or Ainz is on either field. E-Naeurl is told, not played (the Kingdom is shut to you, and it is far off
     this map).
+- **After the Kingdom's fall** (`sim/director.js` refugee_road, elf_war, elf_journey, elf_king_dies;
+  tests/after_fall.test.mjs).
+  - **The story's** (the books, volumes 15 and 16, *The Half-Elf Demigod*), told in the chronicle: the Slane
+    Theocracy throws its armies against the Elf Country to be rid of the Elf King before it must face the Sorcerer
+    Kingdom (`elf_war`, day 262); the Sorcerer King goes on a journey to the Elf Country with Aura and Mare, and they
+    stay in a village of dark elves (`elf_journey`, day 266); in the elven capital he outmatches the Elf King, Decem
+    Hougan, who flees to his throne room and is killed there by the Theocracy's Antilene; the Sorcerer Kingdom
+    carries off the elven treasures, and the Theocracy has its kill but not a true victory (`elf_king_dies`, day
+    281). Flags `elf.war`, `ainz.journey` (while he is away), `elfking.dead`. The days, the rumours, and the
+    Theocracy's standing with the Sorcerer Kingdom falling by 10 are this game's own. No Floor Guardian or Ainz is put
+    on screen; none of it is a place you can go.
+  - **This game's own:** the refugees on the West Road (`refugee_road`, day 256, game/scenes.js s_refugee_road,
+    rpg/war.js STORY.refugees): a column of the fallen Kingdom's people making for E-Rantel, set on by the men of a
+    noble house whose lord died with the Royal Army. Stand with them and break the robbers (`refugees.safe`), or keep
+    out of it and they come in with nothing.
 - **The Sorcerer King's protection** (this game's own rule, the player's; `rpg/wards.js`, game/game.js `wardKilled`):
   a loyal subject of the Tomb killed by the player outside the arena is raised by Ainz 24 to 48 hours later, and the
   Tomb turns on the player (enemy, heat 100, the hunt sent at once, standing -60 or lower). Enri, Nemu and Lizzie from
@@ -330,7 +345,8 @@ Not done:
   shown. The Tomb does not notice its master away.
 - **The rest of the Kingdom's war:** the caravan and the crossing can be fought; E-Naeurl, the Royal Army's end and
   the fall are told, not played, and there are no scenes in the royal capital (it is shut, then gone).
-- **The later story:** the volumes after the Kingdom's fall.
+- **The later story:** volumes 15 and 16 are told, not played (the Elf Country is not a place); the timeline ends
+  with the Elf King's death (day 281). Anything after volume 16 is not in the game.
 
 ## Stage 5: events as in-world scenes (partial)
 

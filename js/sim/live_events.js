@@ -53,6 +53,7 @@ export const INVOLVES = {
   six_arms: (G) => or(yours(G, ['brain']), G.flag('raid.joined') && 'you went into the Eight Fingers\' brothel with Sebas and Climb'),
   caravan_attacked: (G) => or(servant(G) && 'the Tomb you serve keeps watch over the Sorcerer Kingdom\'s trade', rankAt(G, 'iron') && 'the merchants\' guild asked the adventurers\' guild in E-Rantel for guards on it'),
   border_crossing: (G) => servant(G) && 'the Tomb you serve is sending the Sorcerer King\'s army over the border tonight',
+  refugee_road: (G) => or(servant(G) && 'the Tomb you serve wants the Sorcerer King\'s roads kept safe', rankAt(G, 'silver') && 'the adventurers\' guild in E-Rantel put up a notice for escorts on the West Road'),
   carne_third: (G) => or(yours(G, [...CARNE, 'nfirea', 'lizzie']), G.S.origin === 'carne' && 'you have been living at the forest\'s edge by Carne',
     met(G, 'enri') && 'you know Enri Emmot', G.flag('carne.emmots') && 'you fought for Carne when the knights came'),
   massacre: (G) => or(G.S.service?.army && `you serve in the ${G.S.service.army === 'empire' ? 'Empire\'s' : 'Kingdom\'s'} army`, yours(G, ['brain'])),
@@ -109,6 +110,7 @@ export const TEASE = {
   six_arms: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus comes back from the old butler\'s house white in the face. "The Eight Fingers took the girl he saved. Tuare. They left a letter: he is to come to a warehouse in the south, alone, tonight." He checks his katana. "He is not going alone. Neither am I."'
     : 'Word in the street: the Eight Fingers took a girl from a house in the capital to get at the old man who keeps it, and told him to come to a warehouse in the south, alone, tonight. He is going. He is not going alone.',
   carne_third: () => 'Soldiers under a prince\'s banner are marching up the road from E-Rantel to Carne Village. Thousands of them, and not toward the Katze Plains.',
+  refugee_road: () => 'A column of people from the fallen Kingdom is coming east down the West Road toward E-Rantel, with everything they own on their backs. There were armed men on the road behind them, a carter says, and not the Sorcerer King\'s.',
   caravan_attacked: () => 'A merchant caravan flying the Sorcerer Kingdom\'s flag leaves E-Rantel by the West Road this afternoon. Riders in a Kingdom lord\'s colours were seen in the trees along the road this morning.',
   border_crossing: (G) => (servant(G) ? 'The Sorcerer King\'s army crosses into the Kingdom tonight by the West Road, days before the day he named. Whoever serves the Tomb may walk with it.'
     : 'There is a fire on the West Road where it leaves the Sorcerer Kingdom tonight: the Kingdom\'s border watch. And something is coming down the road toward it from the east, very quietly.'),
@@ -497,6 +499,23 @@ export const LIVE = {
       { m: 0, scene: true },
       { m: 0, drop: [...rk, 'knight', 'master', 'g1', 'g2'] },
       { m: 90, drop: ['w1', 'w2'] },
+    ] };
+  },
+  // The refugees on the West Road (this game's own): a column of the fallen Kingdom's people with a cart, coming east;
+  // the deserters out of the fields to the south.
+  refugee_road: () => {
+    const folk = [[-16, 0, 'refugee'], [-13, 1, 'refugee_f'], [-11, -1, 'refugee'], [-8, 1, 'refugee_f'], [-6, 0, 'refugee'], [-3, -1, 'refugee_f']], fk = folk.map((_, i) => 'f' + i);
+    const men = [[-8, 40], [-2, 42], [4, 40], [9, 42]], mk = men.map((_, i) => 'm' + i);
+    return { at: { x: 300, z: 703 }, r: 90, where: 'on the West Road out of the Kingdom that was', beats: [
+      { m: -30, put: [['cart', 'wagon', [-24, 0], { yaw: Math.PI / 2, name: 'A refugee cart' }], ...folk.map(([dx, dz, p], i) => [fk[i], p, [dx - 20, dz]])],
+        go: folk.map(([dx, dz], i) => [fk[i], [dx, dz]]), say: ['A woman in the column', 'Two more days to E-Rantel. They say nobody starves there. They say the dead dig the fields.'] },
+      { m: -12, put: [...men.map(([dx, dz], i) => [mk[i], 'mercenary', [dx, dz]]), ['sgt', 'merc_captain', [0, 46]]],
+        go: [...men.map(([dx], i) => [mk[i], [dx, 12], { run: true }]), ['sgt', [0, 15]]], say: ['An old man in the column', 'Men in the field. Armed. Those are Lord... those were his men.'] },
+      { m: -4, go: [...men.map(([dx], i) => [mk[i], [dx, 5], { run: true }]), ['sgt', [0, 7]]],
+        say: [['A sergeant in a dead lord\'s colours', 'Everything on the cart, and anything else you\'ve got. There\'s no King to hang us now.'], ['An old soldier in the column', 'Get behind me. All of you, behind me.']] },
+      { m: 0, scene: true },
+      { m: 0, drop: [...fk, ...mk, 'sgt'] },
+      { m: 60, drop: ['cart'] },
     ] };
   },
   // The crossing (volume 14: the Sorcerer Kingdom's army crosses before the day it named): the Kingdom's border watch

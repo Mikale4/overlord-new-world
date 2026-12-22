@@ -372,11 +372,19 @@ export class Battle {
     if (this.slowed(u)) s *= 0.6;
     return Math.max(3, s);
   }
+  // who is ready for a turn now, first in line first: a prop never takes a turn; an automaton's extra turn
+  // (Overclocked Core, rpg/racial.js) comes before anyone's
+  readyNow(but = []) { return this.alive().filter((u) => u.ct >= 100 && !u.prop && !but.includes(u.uid)).sort((a, b) => (b.ocNow ? 1 : 0) - (a.ocNow ? 1 : 0) || b.ct - a.ct); }
   next() {
     if (this.state !== 'active') return null;
+    // turns taken together (a fight between players' games: openTogether) still open: the first of them
+    if (this.open?.length) {
+      const left = this.openUnits();
+      this.open = left.map((u) => u.uid);
+      if (left.length) { this.cur = left[0]; return left[0]; }
+    }
     for (let guard = 0; guard < 2000; guard++) {
-      // a prop never takes a turn; an automaton's extra turn (Overclocked Core, rpg/racial.js) comes before anyone's
-      const ready = this.alive().filter((u) => u.ct >= 100 && !u.prop).sort((a, b) => (b.ocNow ? 1 : 0) - (a.ocNow ? 1 : 0) || b.ct - a.ct);
+      const ready = this.readyNow();
       if (ready.length) {
         const u = ready[0];
         u.ct -= 100; u.ocNow = false;
@@ -385,6 +393,7 @@ export class Battle {
         this.startTurn(u);
         if (!u.alive || this.state !== 'active') { this.cur = null; continue; }
         if (this.skipTurn) { this.skipTurn = false; this.endTurn(u, true); continue; }
+        if (this.shared) this.openTogether(u);
         return u;
       }
       this.clock++;
@@ -403,6 +412,37 @@ export class Battle {
   // once everyone on the field has had a turn in it; one quick enough to come round again first (hasted, a fast
   // beast) takes that turn in the same round. The uids that have had theirs are a plain list, so a co-op battle
   // packs it like the rest (game/coopbattle.js pack).
+  // Turns taken together (a fight shared between players' games, game/coopbattle.js): when the turns next in line
+  // after u's are other players' own (one each, on u's side, theirs to command), they all begin now, at once, and
+  // each player gives the orders for their own as they like. The orders are still played one at a time, in the one
+  // order the fight's owner puts them in, on every game alike; u stays the current turn until an order for another
+  // comes (applyOrder makes the turn an order is for the current one while it is played).
+  openTogether(u) {
+    const theirs = (v) => v.controlled && v.owner && v.side === u.side && !this.charmed(v);
+    if (!theirs(u)) return;
+    const owners = new Set([u.owner]), open = [u.uid];
+    for (let guard = 0; guard < 16; guard++) {
+      const v = this.readyNow(open)[0];
+      if (!v || !theirs(v) || owners.has(v.owner)) break;
+      v.ct -= 100; v.ocNow = false;
+      v.moved = false; v.acted = false; this.turn++;
+      this.countRound(v);
+      this.cur = v;
+      this.startTurn(v);
+      if (this.state !== 'active') { this.cur = u.alive ? u : null; return; }
+      if (v.alive && this.skipTurn) { this.skipTurn = false; this.endTurn(v, true); }
+      else if (v.alive) { owners.add(v.owner); open.push(v.uid); }
+      this.cur = u;
+    }
+    if (open.length < 2) return;
+    this.open = open;
+    this.emit({ type: 'together', uids: [...open], text: `${open.map((id) => this.units.find((w) => w.uid === id).name).join(' and ')} act at the same time.` });
+  }
+  // the turns open together now (openTogether), those still standing
+  openUnits() { return (this.open || []).map((id) => this.units.find((u) => u.uid === id)).filter((u) => u?.alive); }
+  isOpen(u) { return !!u && (u === this.cur || !!this.open?.includes(u.uid)); }
+  // What the battle AI weighs once a turn is weighed once for each of the turns open together (openTogether).
+  get turnKey() { return this.open?.length ? this.turn + ':' + (this.cur?.uid || '') : this.turn; }
   countRound(u) {
     const seen = (this.roundIn ||= []);
     if (!this.round) this.round = 1;
@@ -441,6 +481,7 @@ export class Battle {
     const sim = this.alive().filter((u) => !u.prop).map((u) => ({ u, ct: u.ct }));
     const out = [];
     if (this.cur && this.cur.alive) out.push(this.cur);
+    for (const u of this.openUnits()) if (!out.includes(u)) out.push(u);
     for (let g = 0; g < 500 && out.length < n; g++) {
       const ready = sim.filter((s) => s.ct >= 100).sort((a, b) => b.ct - a.ct);
       if (ready.length) { ready[0].ct -= 100; out.push(ready[0].u); continue; }
@@ -642,6 +683,7 @@ export class Battle {
     u.statuses = u.statuses.filter((s) => s.turns > 0 || STANCES.has(s.id));
     u.ct += (u.moved ? 0 : 20) + (acted ? 0 : 20); // waiting brings your next turn sooner
     this.uqEndTurn(u, forced); // Mountain's Root, Overclocked Core, a possession's end (rpg/racial.js)
+    if (this.open?.length) this.open = this.open.filter((id) => id !== u.uid); // (turns taken together: the rest go on)
     this.cur = null;
     if (this.war?.escape && u.alive && u.side === 'ally' && !this.edgeDist('ally', u.x, u.z)) this.leave(u); // off the field
     this.checkEnd();
@@ -1890,7 +1932,7 @@ export class Battle {
     const held = beguiled && turns <= HELD_MAX;
     if ((id === 'poison' || id === 'burn' || id === 'bleed') && value) value = Math.round(value + src.lvl * 0.4);
     const ex = this.stat(t, id);
-    const fresh = t === this.cur;
+    const fresh = this.isOpen(t); // (its own turn: or one of the turns open together, openTogether)
     if (ex) { ex.turns = Math.max(ex.turns, turns); ex.value = Math.max(ex.value || 0, value || 0); ex.src = src.uid; if (fresh) ex.fresh = true; if (held) ex.held = true; }
     else t.statuses.push({ id, turns, value, src: src.uid, fresh, ...(held ? { held: true } : {}) });
     this.emit({ type: 'status', uid: t.uid, status: id, text: `${t.name}: ${STATUS_NAMES[id] || id}.` });

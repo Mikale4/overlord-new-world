@@ -122,7 +122,7 @@ export const BossRules = {
   bqForce(t, id, turns, value, src) {
     if (!t?.alive) return false;
     if (t.immune?.includes(id) && t !== src) { this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is immune to ${STATUS_NAMES[id]?.toLowerCase() || id}.` }); return false; }
-    const ex = this.stat(t, id), fresh = t === this.cur;
+    const ex = this.stat(t, id), fresh = this.isOpen(t);
     if (ex) { ex.turns = Math.max(ex.turns, turns); if (value != null) ex.value = value; ex.src = src?.uid; if (fresh) ex.fresh = true; }
     else t.statuses.push({ id, turns, value, src: src?.uid, fresh, bq: 1 });
     this.emit({ type: 'status', uid: t.uid, status: id, text: `${t.name}: ${STATUS_NAMES[id] || id}.` });
@@ -446,8 +446,8 @@ R.three_bells = {
       this.bqSay(B, 'D-DONG. THE ORDER... IS... KEPT.');
       return 0;
     }
-    if (t.bqPeal === this.turn) return 0; // one peal for a blow, however many cuts it strikes
-    t.bqPeal = this.turn;
+    if (t.bqPeal === this.turnKey) return 0; // one peal for a blow, however many cuts it strikes
+    t.bqPeal = this.turnKey;
     this.emit({ type: 'react', react: 'peal', uid: t.uid, text: `${t.name} peals out of turn!` });
     for (const v of this.units) if (v.alive && !v.prop && v !== B && cheb(v.x, v.z, t.x, t.z) <= 2) this.bqHit(v, v.maxHp * 0.08, 'sonic', B, `The peal deafens ${v.name}.`);
     return 0;

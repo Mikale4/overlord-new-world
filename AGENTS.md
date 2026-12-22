@@ -126,6 +126,20 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Co-op: turns taken together (#339).** combat.js: `openTogether(u)` (called from next() in a shared fight) opens the
+  turns next in line (readyNow: CT 100+, same sort) while each is a different player's, on u's side, controlled, not
+  charmed; begins each (ct-100, turn++, countRound, startTurn) and keeps them in `b.open`. next() hands back the
+  first open unit left before any new turn; endTurn drops the unit; `isOpen(u)`, `openUnits()`, `turnKey` (per-unit
+  key for AI caches: battleai dps/dpsVs/summonWorth, bossrules bqPeal) and status `fresh: this.isOpen(t)` (combat,
+  bossrules, racial, worship). battleHash includes open. battleview.js: in a shared fight advance()/afterAction play
+  the player's own open unit (`ownOpen`, `playOwn`); `inFlight` stops a second order while one is on its way; an
+  order applied for another unit sets b.cur to it, and a target/charge/items choice of mine is kept (`kept`,
+  restoreChoice). UI: "Choosing at the same time as …" (.bt-together, css), open turns ringed and chipped ' now'.
+  coopbattle.js: `together(b, uid, from)` lets the owner take a request for an open turn made before other orders
+  (stale n) and pump play an open unit's order while that player chooses; idle Auto is per open turn (`cb.waits`
+  Map keyed uid:turn). VERSION onw-coop-11 (lockstep changed: older games are told to reload).
+  tests/coop_together.test.mjs (7); coopbattle 26/26. Two-player browser run (SP/coopnet/together.cjs): both
+  opened together, B moved and ended while A had an item targeted, A's choice kept and used, hashes equal, no drift.
 - **Co-op: wages, upkeep and income for players who were offline (#338).** game.js: the own parts of daily() are now
   `ownDaily(day, away)` (wages, HR.daily, creationsDaily with healer, careersDaily, GB.guildDaily, lairDaily(day,
   away), EST.estateDaily(..., {raids: !away})), setting `S.ownDay` (own, not in coopsync SHARED). `ownCatchUp()`

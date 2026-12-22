@@ -2821,8 +2821,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Afterwards each player's own game pays them: full XP for every kill (no split), the coin split evenly between the
       players who stayed to the end, and the items dealt out in turn. Your character and bag keep what the fight did
       to them. A story foe beaten in the fight counts for the player who started it.
-    - Not built: the suggested simultaneous turns (players whose turns come back to back acting at the same time).
-      Turns are taken one after another, as in solo.
+    - When players' turns come back to back (one each, on your side, with no foe's turn between), they are taken
+      together: all of them begin at once, and each of you chooses for your own while the others choose for theirs.
+      The bar shows "Choosing at the same time as …", and every turn open now is ringed. Orders are played as they
+      are given, in the one order the fight's owner puts them in, so every game still plays the same fight. If a
+      teammate's order plays while you are picking a target, your choice is kept. Your own units still go one at a
+      time.
   - **Falling in a co-op world** (`js/game/coopdeath.js`). A shared world cannot be loaded back, so a lost fight does
     not end the game: you go down where you fell, unable to move, and others see you lying there. There is no timer:
     "Wake at the temple now" is there at once, and you lie there only as long as you choose.
@@ -6135,7 +6139,6 @@ These are honestly missing or only partial. None of them has a button pretending
   guild), hiring players, players' guilds and lairs, players on the wanted posters, and the Proving Ground across
   worlds (which needs the save program redeployed once). The save program can't fight ladder bouts itself, so the
   challenger's game reports them (see The Proving Ground across worlds).
-  Simultaneous turns in a fight together are not built.
 
 - **The workers' raid happens on its one night.** You can come in late (until half past one), by the doors, or by
   Gate from inside the Tomb as its guest, but not on another night: the story fixes it. Dragon Hunt's second way in

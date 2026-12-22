@@ -109,7 +109,7 @@ export const Worship = {
     this.emit({ type: 'callout', uid: u.uid, label: w.kind === 'prayer' ? 'Prayer broken' : 'Chant broken', text: `${u.name} is ${BROKEN_BY[sid] || 'shaken'}: the ${w.kind} is broken, and ${ab?.name || 'it'} is lost with its ${w.paid} MP.` });
   },
   // Let it go on purpose, on one's own turn: its MP is lost. A turn the gathering took is given back.
-  canStopWorship(u) { return !!u?.worship && this.cur === u && this.state === 'active' && u.alive; },
+  canStopWorship(u) { return !!u?.worship && this.isOpen(u) && this.state === 'active' && u.alive; },
   stopWorship(u) {
     if (!this.canStopWorship(u)) return false;
     const w = u.worship, ab = ABILITIES[w.id];
@@ -279,7 +279,7 @@ export const Worship = {
       }
       if (ab.choir) {
         this.unstat(u, 'choir');
-        u.statuses.push({ id: 'choir', turns: ab.choir.turns, value: amt(ab.choir), r: this.worshipAoe(u, ab), src: u.uid, fresh: this.cur === u });
+        u.statuses.push({ id: 'choir', turns: ab.choir.turns, value: amt(ab.choir), r: this.worshipAoe(u, ab), src: u.uid, fresh: this.isOpen(u) });
         this.emit({ type: 'status', uid: u.uid, status: 'choir', text: `A choir that is not there sings on round ${u.name}.` });
       }
       return;

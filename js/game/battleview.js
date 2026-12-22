@@ -93,6 +93,7 @@ export class BattleView {
     // yours (watch.play, the Ranked Ladder): your four are yours, by hand or on Auto, as in any fight
     this.watch = battle.meta?.spectate || null; this.skip = false; this.skipStuck = false;
     this.watchN = battle.units.filter((u) => /_[ab]$/.test(u.uid)).length;
+    this.inFlight = null; this.shownTurn = null; this.kept = null;
     this.busy = false; this.sel = null; this.pending = null; this.over = false; this.cur = null; this.inspect = null; this.hover = null; this.preview = null; this.disp = null; this.dispSig = null; this.playing = 0;
     this.clock = 0; this.waits = []; this.tweens = []; this.freezeT = 0; this.slowT = 0; this.slowK = 1; this.shakeA = 0; this.punch = 0;
     this.lunged = []; this.actCtx = null; this.shot = null;
@@ -248,10 +249,14 @@ export class BattleView {
       if (this.skip) this.cur = u; else this.focus(u); // (skipping, the camera holds still rather than leap about)
       // charmed: it is not yours to move this turn. It turns on its own side, and every game plays it the same.
       const ctl = u.controlled && !b.charmed(u);
-      // another player's to move (co-op): their game sends what they do, and it is played here as it comes
-      if (ctl && b.shared && !this.mine(u)) { this.awaitOrder(u); return; }
+      if (ctl && b.shared) {
+        // turns taken together (rpg/combat.js openTogether): yours, if one of those open now is yours, is played here
+        const own = this.mine(u) ? u : this.ownOpen();
+        if (own) { if (own !== u && !this.skip) this.focus(own); this.playOwn(own); return; }
+        // another player's to move (co-op): their game sends what they do, and it is played here as it comes
+        this.awaitOrder(u); return;
+      }
       if (ctl && !this.auto) { this.beginPlayerTurn(u); return; }
-      if (ctl && b.shared) { this.order({ op: 'ai', uid: u.uid }); return; } // yours on Auto: everyone's game plays it
       if (!this.skip) this.renderUI();
       await this.wait(0.2);
       if (this.b !== b) return;
@@ -315,12 +320,45 @@ export class BattleView {
   focus(u) { this.cur = u; this.camCenter = this.wpos(u.x, u.z); this.pan.set(0, 0, 0); this.shot = null; }
 
   beginPlayerTurn(u) {
+    // (back to it after another player's order played: turns taken together. What you were choosing is kept.)
+    const key = u.uid + ':' + this.b.turn, again = this.shownTurn === key, k = this.kept;
+    this.shownTurn = key; this.kept = null;
     this.cur = u; this.mode = 'idle'; this.sel = null; this.pending = null; this.preview = null;
-    this.banner(u.name, 'Your move', 'turn');
-    this.sfx('turn');
+    if (!again) {
+      const w = this.withYou(u);
+      this.banner(u.name, w ? `Your move, with ${w}` : 'Your move', 'turn');
+      this.sfx('turn');
+    }
     this.showIdle();
+    if (again && k?.uid === u.uid) this.restoreChoice(u, k);
     this.renderUI();
     if (this.b?.shared) this.g.coop?.battle?.pump(); // (Auto may have played it already, if you left your turns to it)
+  }
+  // ------------------------------------------------------------------ turns taken together (co-op)
+  // When players' turns come back to back, they are open at once (rpg/combat.js openTogether): each player chooses
+  // for their own, and the orders are played as they come, in the one order the fight's owner gives them.
+  ownOpen() { const b = this.b; return b?.open?.length ? b.openUnits().find((w) => this.mine(w) && !b.charmed(w)) || null : null; }
+  // who else is choosing now, for the banner and the panel
+  withYou(u) {
+    const b = this.b;
+    if (!b?.shared || !b.open?.length) return '';
+    return [...new Set(b.openUnits().filter((w) => w !== u && !this.mine(w)).map((w) => this.g.coop?.nameOf?.(w.owner) || w.name))].join(' and ');
+  }
+  // a turn of your own to play: by hand, or on Auto (an order every game plays). While an order of yours for it is
+  // still on its way (another's was played first), it waits for that.
+  playOwn(u) {
+    if (this.inFlight === u.uid) { this.awaitOrder(u); return; }
+    if (!this.auto) { this.beginPlayerTurn(u); return; }
+    this.cur = u;
+    this.order({ op: 'ai', uid: u.uid }); // yours on Auto: everyone's game plays it
+  }
+  // what you were choosing when another player's order was played (a skill and its targets, the bag), if it still can be
+  restoreChoice(u, k) {
+    if (k.mode === 'items') { this.mode = 'items'; return; }
+    if (!k.sel || (k.sel.ab && this.b.canUse(u, k.sel.ab))) return;
+    this.sel = k.sel; this.mode = k.mode;
+    if (k.mode === 'charge') { this.clearTiles(true); return; }
+    if (!this.showTargets().length) { this.sel = null; this.mode = 'idle'; this.showIdle(); }
   }
   async afterAction() {
     const b = this.b, u = this.cur;
@@ -334,12 +372,13 @@ export class BattleView {
     if (b.shared && b.gone?.includes(this.g.coop?.meKey)) { this.leaveShared('fled'); return; }
     if (!u.alive || b.cur !== u) { this.advance(); return; }
     if (u.acted && !b.canMove(u) && !this.keepsKneeling(u)) { b.endTurn(u); await this.play(b.events.splice(0)); if(this.b===b) this.advance(); return; }
-    if (b.shared && !this.mine(u)) { this.awaitOrder(u); return; }
+    if (b.shared && !this.mine(u)) { const own = this.ownOpen(); if (own) this.playOwn(own); else this.awaitOrder(u); return; }
     // on Auto now (turned on, or a skip, while the blow played): Auto plays the rest of the turn, alone or in co-op
     if (this.auto) { this.order({ op: 'ai', uid: u.uid }); return; }
     this.mode = 'idle'; this.sel = null; this.pending = null; this.preview = null;
     this.showIdle();
     this.renderUI();
+    if (b.shared) this.g.coop?.battle?.pump(); // (another player's order may have come while this one played)
   }
   // ------------------------------------------------------------------ orders
   // Everything a player does on their turn goes through here. Alone it happens at once; in a co-op battle it is sent
@@ -349,14 +388,20 @@ export class BattleView {
     const b = this.b;
     if (!b) return;
     if (!b.shared) { this.applyOrder(cmd, true); return; }
-    if (this.busy || this.playing || this.over || !this.mine(b.cur) || b.cur.uid!==cmd.uid) return;
+    const u = this.unit(cmd.uid);
+    if (this.busy || this.playing || this.over || !this.mine(u) || !b.isOpen(u)) return;
     this.busy = true; this.fc.classList.add('hidden'); this.clearTiles(); this.renderUI();
+    this.inFlight = u.uid; // (until it comes back to be played: coopbattle.js pump)
     this.g.coop.battle.order(b, cmd);
   }
   // What a player did, done to the battle (on every game alike), then shown.
   async applyOrder(cmd, mine) {
     const b = this.b, u = cmd.uid && this.unit(cmd.uid);
     if (!b || !u || b.state !== 'active') return;
+    // (turns taken together) another player's order, played while you were choosing for your own: kept, to go back to
+    const own = this.cur;
+    if (own && own !== u && this.mine(own) && b.isOpen(own) && ['target', 'charge', 'items'].includes(this.mode)) this.kept = { uid: own.uid, mode: this.mode, sel: this.sel };
+    if (b.open?.includes(u.uid)) b.cur = u; // (the turn it is for is the current one while it is played: on every game alike)
     this.cur = u;
     const x = cmd.x | 0, z = cmd.z | 0;
     let ok = true;
@@ -387,7 +432,7 @@ export class BattleView {
     if (!ok) {
       this.busy = false;
       if (mine) { this.toast('Cannot do that.'); this.sel = null; this.cancel(); }
-      else this.awaitOrder(u);
+      else { const o = b.shared && this.ownOpen(); if (o) this.playOwn(o); else this.awaitOrder(u); }
       return;
     }
     this.sel = null; if (this.mode === 'target' || this.mode === 'charge') this.mode = 'idle'; // (the turn may end on its own now, and is drawn again)
@@ -564,7 +609,13 @@ export class BattleView {
     this.paint(path.slice(1, -1), COL.path);
     this.paint([path[path.length - 1]], COL.dest);
   }
+  // (turns taken together: weighed as on the unit's own turn, whichever of those open now the battle has as current)
   forecastFor(cell, id, item, ap) {
+    const b = this.b, was = b.cur;
+    if (b.open?.length && this.cur && b.isOpen(this.cur)) b.cur = this.cur;
+    try { return this.forecastNow(cell, id, item, ap); } finally { b.cur = was; }
+  }
+  forecastNow(cell, id, item, ap) {
     const u = this.cur, b = this.b;
     if (!item && ABILITIES[id]?.revive) { // Raise Dead: who lies there, and what they get up with
       const A = ABILITIES[id], v = b.fallenAt(u, cell[0], cell[1]);
@@ -1465,7 +1516,7 @@ export class BattleView {
         ring.visible = u.alive && !ud.dead;
         ring.position.set(m.position.x, m.position.y + 0.06, m.position.z);
         ring.rotation.y = Math.atan2(u.fx || 0, u.fz || 1);
-        const isCur = this.cur === u;
+        const isCur = this.cur === u || !!this.b.open?.includes(u.uid); // (turns taken together: all of them)
         const mat = isCur ? this.ringMat.cur : this.ringMat[this.ds(u)];
         if (ring.userData.rmesh.material !== mat) { ring.userData.rmesh.material = mat; ring.userData.notch.material = mat; }
         ring.scale.setScalar(ring.userData.sc * (isCur ? pulse * 1.15 : 1));
@@ -1485,7 +1536,7 @@ export class BattleView {
         lab._sig = sig;
         lab.querySelector('.ust').innerHTML = sv.statuses.filter((s) => STATUS_ICON[s.id]).slice(0, 5).map((s) => `<span class="${GOOD.has(s.id) ? 'g' : 'b'}" title="${esc(STATUS_NAMES[s.id] || s.id)}">${icon(STATUS_ICON[s.id])}</span>`).join('');
       }
-      lab.classList.toggle('cur', this.cur === u);
+      lab.classList.toggle('cur', this.cur === u || !!this.b.open?.includes(u.uid));
     }
     // forecast panel follows its unit (desktop); docked on phones
     if (!this.fc.classList.contains('hidden')) {
@@ -1522,7 +1573,7 @@ export class BattleView {
     const b = this.b;
     if (!b) return;
     const u = this.cur;
-    const order = b.preview(10).map((x) => `<div class="tchip ${this.ds(x)}${x === u ? ' now' : ''}${x.boss ? ' boss' : ''}" title="${esc(x.name)}">${icon(unitIcon(x))}<span>${esc(x.name)}</span><i style="width:${Math.max(0, this.sv(x).hp / this.sv(x).maxHp * 100)}%"></i></div>`).join('');
+    const order = b.preview(10).map((x, i) => `<div class="tchip ${this.ds(x)}${x === u || (i < (b.open?.length || 0) && b.open.includes(x.uid)) ? ' now' : ''}${x.boss ? ' boss' : ''}" title="${esc(x.name)}">${icon(unitIcon(x))}<span>${esc(x.name)}</span><i style="width:${Math.max(0, this.sv(x).hp / this.sv(x).maxHp * 100)}%"></i></div>`).join('');
     const show = u && this.sv(u).alive ? u : null, sh = show && this.sv(show);
     let card = '';
     if (show) {
@@ -1541,8 +1592,11 @@ export class BattleView {
     const actions = u && this.mine(u) && !this.auto && !this.over && b.state === 'active' && !this.busy ? this.panelHTML(u) : '';
     const W = this.watch;
     const theirs = b.shared && u?.controlled && !this.mine(u) && u.owner ? this.g.coop?.nameOf(u.owner) : null;
+    // turns taken together (co-op): the others choosing now, at the same time as you (or as each other)
+    const together = b.shared && b.open?.length > 1 ? [...new Set(b.openUnits().filter((w) => !this.mine(w)).map((w) => this.g.coop?.nameOf?.(w.owner) || w.name))] : [];
+    const withNote = actions && together.length ? `<div class="bt-together" title="Your turns came back to back: you both choose now, and each order is played as it is given">${icon('users')} Choosing at the same time as ${together.map(esc).join(' and ')}</div>` : '';
     const acting = this.skip && !this.over ? `<div class="bt-acting skipping">${icon('next')} Skipping to the end…</div>`
-      : !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${theirs ? (u.name === theirs ? `${esc(theirs)} is deciding…` : `${esc(theirs)} is deciding for ${esc(u.name)}…`) : `${esc(u.name)} is acting…`}${W?.note ? ` <small>${esc(W.note)}</small>` : ''}</div>` : '';
+      : !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${together.length > 1 ? `${together.map(esc).join(' and ')} are deciding at the same time…` : theirs ? (u.name === theirs ? `${esc(theirs)} is deciding…` : `${esc(theirs)} is deciding for ${esc(u.name)}…`) : `${esc(u.name)} is acting…`}${W?.note ? ` <small>${esc(W.note)}</small>` : ''}</div>` : '';
     // the round, always in view at the head of the turn order (a bout with a bell counts to it)
     const bell = W && W.bell !== false, rn = bell ? Math.min(BELL, this.roundNow()) : this.roundNow();
     const round = `<div class="bt-round" title="${bell ? `The bell rings after round ${BELL}: then the judges decide` : `A round ends once everyone has had a turn.${this.skipStuck ? '' : this.pvpSkip() ? ' Either of you can ask to skip to the end from round 1: it skips if you both agree.' : ` A fight still going in round ${SKIP_AFTER} can be skipped to its end.`}`}"><small>Round</small><b>${rn}</b>${bell ? `<small>of ${BELL}</small>` : ''}</div>`;
@@ -1554,7 +1608,7 @@ export class BattleView {
     this.skipShown = canSkip;
     const skipBtn = canSkip ? `<button class="cmd small skipnow${fresh ? ' fresh' : ''}${sv?.asking ? ' asking' : ''}${sv?.pulse ? ' pulse' : ''}" data-cmd="skip" title="${esc(skipTitle)}"${sv?.pulse ? ` style="animation-delay:-${(performance.now() % 900) / 1000}s"` : ''}>${icon('next')}<span>${sv?.asking ? 'Asking…' : 'Skip'}</span></button>` : '';
     this.main.classList.toggle('war', !!b.war);
-    this.main.innerHTML = `${b.war ? this.warStrip(b) : ''}<div class="bt-order">${round}${order}</div>${card}${actions ? `<div class="bt-bar">${actions}</div>` : acting}
+    this.main.innerHTML = `${b.war ? this.warStrip(b) : ''}<div class="bt-order">${round}${order}</div>${card}${withNote}${actions ? `<div class="bt-bar">${actions}</div>` : acting}
       <div class="bt-side"><button class="cmd small" data-cmd="speed" title="Battle speed">${icon('fast')}<span>×${this.speed}</span></button>${b.coop?.watch ? (this.over ? '' : `<button class="cmd small" data-cmd="leave" title="Stop watching this fight">${icon('back')}<span>Stop watching</span></button>`) : this.ownerAuto && !this.over ? `<button class="cmd small on" data-cmd="takeover" title="Auto is playing your turns: take them back">${icon('auto')}<span>Take over</span></button>` : ''}${skipBtn}${(W && !W.play) || b.coop?.watch || this.skip ? '' : `<button class="cmd small ${this.auto ? 'on' : ''}" data-cmd="autoall" title="Let the party fight on its own">${icon('auto')}<span>Auto ${this.auto ? 'on' : 'off'}</span></button>`}<button class="cmd small ${this.showLog ? 'on' : ''}" data-cmd="log" title="Battle log">${icon('book')}</button></div>`;
     this.logEl.classList.toggle('hidden', !this.showLog);
     this.main.querySelectorAll('[data-cmd]').forEach((bt) => bt.onclick = () => this.cmd(bt.dataset.cmd));

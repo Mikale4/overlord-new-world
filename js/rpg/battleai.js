@@ -179,9 +179,9 @@ export const BattleAI = {
   },
   // Rough damage a unit deals in a turn against a typical target.
   dps(a) {
-    if (!a._dps || a._dpsTurn !== this.turn) {
+    if (!a._dps || a._dpsTurn !== this.turnKey) {
       const dummy = { s: { def: 6, mdef: 5, eva: 12, nullify: 0 } };
-      a._dps = this.expectedHit(a, dummy); a._dpsTurn = this.turn;
+      a._dps = this.expectedHit(a, dummy); a._dpsTurn = this.turnKey;
     }
     return a._dps;
   },
@@ -189,10 +189,10 @@ export const BattleAI = {
   // soft practice target, since a ghost cleric's negative energy mends the walking dead it is aimed at.
   dpsVs(a, foes) {
     if (!foes?.length) return this.dps(a);
-    if (a._dpsV == null || a._dpsVTurn !== this.turn) {
+    if (a._dpsV == null || a._dpsVTurn !== this.turnKey) {
       let m = 0;
       for (const f of foes) if (f.alive) m = Math.max(m, this.expectedHit(a, f));
-      a._dpsV = m; a._dpsVTurn = this.turn;
+      a._dpsV = m; a._dpsVTurn = this.turnKey;
     }
     return a._dpsV;
   },
@@ -860,7 +860,7 @@ export const BattleAI = {
   // of these foes lands on it; one felled at a blow gets next to nothing done before it is gone.
   summonWorth(u, ab, C, tx, tz) {
     // weighed once a turn (it is asked for every cell the summon could land on, from every cell u could stand on)
-    if (this._swTurn !== this.turn) { this._sw = new Map(); this._swTurn = this.turn; }
+    if (this._swTurn !== this.turnKey) { this._sw = new Map(); this._swTurn = this.turnKey; }
     const sm = ab.summon || {};
     const corpse = sm.fromCorpse ? this.corpses.findLast((k) => k.x === tx && k.z === tz) || this.corpses[0] : null;
     const key = `${u.uid}|${ab.name}|${corpse ? corpse.lvl : ''}|${C.foes.length}`;

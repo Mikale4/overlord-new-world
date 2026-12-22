@@ -353,7 +353,7 @@ export const Racial = {
     if (!t.alive || !this.hostile(u, t) || !this.uqHas(u, 'zombie') || !fleshy(t)) return;
     if (!HAND_SKILLS.has(id) && !(physical && u.unarmed && cheb(u.x, u.z, t.x, t.z) <= 1)) return;
     const ex = this.stat(t, 'rot');
-    if (ex) ex.turns = Math.max(ex.turns, 3); else { t.statuses.push({ id: 'rot', turns: 3, src: u.uid, fresh: t === this.cur }); this.emit({ type: 'status', uid: t.uid, status: 'rot', text: `Rot sets into ${t.name}'s wound. (Rotting Bite)` }); }
+    if (ex) ex.turns = Math.max(ex.turns, 3); else { t.statuses.push({ id: 'rot', turns: 3, src: u.uid, fresh: this.isOpen(t) }); this.emit({ type: 'status', uid: t.uid, status: 'rot', text: `Rot sets into ${t.name}'s wound. (Rotting Bite)` }); }
   },
   // Blood Pool (vampire): drink what a blow drained; past full HP it is kept, up to half max HP
   drink(u, amt) {
@@ -395,7 +395,7 @@ export const Racial = {
       t.statuses = t.statuses.filter((s) => !this.isBad(s.id));
       const n = Math.min(Math.round(t.maxHp * 0.25), t.maxHp - t.hp);
       t.hp += n;
-      t.statuses.push({ id: 'molted', turns: 2, fresh: t === this.cur });
+      t.statuses.push({ id: 'molted', turns: 2, fresh: this.isOpen(t) });
       this.emit({ type: 'heal', uid: t.uid, amount: n, text: `${t.name} splits its shell and steps out of it, whole and soft. (Molt: +${n} HP, ailments shed, Defence −40% for 2 turns)` });
     }
   },

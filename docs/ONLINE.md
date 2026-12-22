@@ -288,7 +288,7 @@ Solo worlds keep their clock exactly as now. In co-op:
 
 ### Battles
 - **(suggested)** A fight belongs to the party that started it; other parties nearby get a "join the fight" choice.
-- **(suggested)** When several players' turns come back to back, they act at the same time.
+- **When several players' turns come back to back, they act at the same time** (built: see Turns taken together below).
 - **If a player does nothing for 2 minutes on their turn, Auto takes over for them.** **(suggested)** It keeps playing
   for them until they touch the controls again.
 - **(suggested)** Enemies grow with the number of players, the way the Tomb's defenders already size to the party.
@@ -323,7 +323,15 @@ Solo worlds keep their clock exactly as now. In co-op:
   who stayed to the end, the items dealt out in turn (in the same order on every game). Each player's real character
   and bag take what the fight did to the copy it played with (charges, things used). A story foe's consequences count
   for the owner.
-- **Not built:** simultaneous turns. Players' turns are taken one after another, as in solo.
+- **Turns taken together** (`rpg/combat.js` openTogether, `tests/coop_together.test.mjs`). When the turns next in line
+  belong to different players (one each, on the same side, units they command themselves: not a companion on the
+  AI, and not with a foe's turn between them), they all begin at once. Each player chooses for their own while the
+  others choose for theirs; the battle bar says who else is choosing ("Choosing at the same time as Mira"), and every
+  open turn is ringed. Orders still go to the fight's owner, who puts them in one sequence, and every game plays them
+  in that order as they come, so the battle stays the same everywhere. An order made before another player's was
+  played (they were quicker) is still played, after theirs; the engine checks it then, as for any order. A
+  teammate's order that plays while you are choosing a target or have the bag open leaves your choice as it was.
+  Each turn's 2-minute idle timer runs on its own. A player's units take their turns one at a time, as before.
 - A player whose side loses goes down (see Death), as do the others in the fight who lost with them.
 
 ### Offline activities

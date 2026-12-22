@@ -265,6 +265,22 @@ Done:
   and what people say.
 - **A place to act first:** Khajit's crypt under E-Rantel's cemetery, until the night of the rite.
 
+The Third Battle of Carne Village (volume 9; sim/director.js `carne_third`, game/scenes.js `s_carne_third`,
+rpg/war.js `STORY.carne_third`):
+- **The story's:** while the Kingdom gathers its army, Prince Barbro takes about five thousand men to Carne to seize
+  it from the Sorcerer King. His men close round the village so that its people have nowhere to run. Enri Emmot
+  blows the second Horn of the Goblin General, and because she has gained levels in a commander class, it calls an
+  army of about five thousand goblins under a goblin strategist: heavy infantry, beast riders, archers, mages,
+  clerics, an assassin squad and Redcaps. The army routs the prince. The Redcaps cut down his fleeing men, and
+  Lupusregina Beta takes Barbro.
+- **This game's own:** the day and hour (day 155, 10:00); the field south of the village; the herald's and
+  villagers' lines; Lupusregina's words; that you can fight at the gate beside the villagers and Enri's troop; the
+  looks, kits and levels of the army's corps (only some of them are on the field; the beast riders are told, not
+  fought); that the army camps east of the village afterwards, with its Strategist, a Redcap and a heavy
+  infantryman living there; and the other ways it can go. With no Enri, nobody blows the horn. If she never blew
+  the first horn, this one calls only a troop. Either way Carne stands only if you hold the gate, and is sacked
+  otherwise.
+
 Not done:
 - **Stopping the great events:** the Katze Plains, the cession and the Sorcerer King's visit to the dwarves happen
   whatever you did. What changes is who lives, who stays and how the world takes it.
@@ -272,8 +288,6 @@ Not done:
   go; you never meet its people (the canon ones are not added as figures). The Tomb does not notice its master away.
 - **The Kingdom's war as scenes:** no battles to join, no scenes in the royal capital; it is shut, then gone. Its
   story (the caravan, the Royal Army, the fall) is told, not played.
-- **Carne's later battle in the books** (the Third Battle of Carne Village, where Enri summons a goblin army with the
-  second horn) is not in the game.
 - **The later story:** the volumes after the Kingdom's fall.
 
 ## Stage 5: events as in-world scenes (partial)

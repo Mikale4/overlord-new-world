@@ -22,6 +22,10 @@ export const CAMPS = {
 export const LV = {
   levy: [1, 8], soldier: [3, 16], guard: [5, 20], kingdom_archer: [3, 16], kingdom_knight: [6, 24], kingdom_standard: [4, 18],
   imperial: [5, 26], imperial_archer: [5, 24], imperial_mage: [6, 26], imperial_standard: [6, 26], imperial_captain: [9, 30], horror: [90, 90],
+  // Carne (STORY below): the villagers stay villagers, Enri's goblins stay her goblins, and the army of the Goblin
+  // General's horn is stronger than any of Prince Barbro's men (the Redcaps most of all)
+  carne_militia: [2, 8], hobgoblin: [5, 14], goblin_archer: [4, 12], goblin_shaman: [5, 14],
+  goblin_heavy: [10, 30], goblin_bowman: [8, 28], goblin_mage: [9, 30], goblin_cleric: [9, 30], redcap: [20, 45],
 };
 // rows of soldiers: [monster, level relative to the party's, how many, extra] (extra: name, standard, head, line: false)
 const R = (mid, rel, n = 1, o = {}) => ({ mid, rel, n, ...o });
@@ -117,6 +121,44 @@ export const ESCAPE = {
   ],
 };
 
+// Field battles of the story, outside the war on the plain (game/scenes.js starts them, and says what they are worth).
+// Each is made for the save S and for how the event is going (o).
+//
+// The Third Battle of Carne Village (sim/director.js carne_third; the story's volume 9): Prince Barbro brings his
+// army to Carne to take it from the Sorcerer King, and when his men close round the village Enri Emmot blows the
+// second Horn of the Goblin General. Because she has led her goblins for months, it calls an army, not a troop. You
+// fight at the south gate with the villagers (and her troop, if she has one) until it comes. o.horn: 'army' (the
+// story), 'troop' (she never blew the first horn: this one calls the troop she should have had) or none (no Enri,
+// no horn), and with nobody coming you need only hold until the prince gives it up. The field is the open ground
+// south of the village fields, across the road from E-Rantel. Who stands where, and the order of things on the field,
+// are this game's.
+const TROOP = (S) => (S.flags?.['carne.goblins'] && S.npcs?.carne_goblin_0?.alive !== false
+  ? [R('hobgoblin', -1, 1, { name: 'Jugem' }), R('goblin_shaman', -2, 1, { name: 'Kaijali' }), R('hobgoblin', -2, 2, { name: 'Goblin of Carne' }), R('goblin_archer', -2, 2, { name: 'Goblin Archer of Carne' })]
+  : []);
+export const STORY = {
+  carne_third: (S, o = {}) => ({
+    // with the army coming, break the prince's line; with nobody coming, hold the gate until he gives it up
+    side: 'carne', title: 'The Third Battle of Carne Village', objective: o.horn === 'army' ? 'break' : 'hold', hold: o.horn === 'army' ? 0 : 70,
+    field: { x: 470, z: 515, dir: { x: 0, z: 1 } },
+    march: 'Prince Barbro\'s men come up the road from the south. You go out of the gate to meet them.',
+    ally: [...TROOP(S), R('carne_militia', -6, 4)],
+    enemy: [R('kingdom_standard', -3, 1, { name: 'Prince Barbro\'s Standard' }), R('kingdom_knight', -2, 2, { name: 'Knight of the Prince' }), R('soldier', -3, 5), R('kingdom_archer', -4, 2), R('levy', -6, 6)],
+    waves: [
+      { at: 22, flank: true, units: [R('soldier', -3, 2), R('levy', -6, 4)], text: 'More of the prince\'s men come round both sides of the palisade. Nobody in the village has anywhere left to run.' },
+      ...(o.horn === 'army' ? [{ at: 34, side: 'ally', units: [R('goblin_heavy', 0, 4), R('redcap', 0, 2), R('goblin_bowman', -1, 3), R('goblin_mage', -1, 2), R('goblin_cleric', -1, 1)],
+        text: 'A horn sounds from inside the village, long and low. Then the ground behind you is full of goblins: rank after rank of them, in armour, under banners, more than you can count. The Goblin General\'s army has come.' }] : []),
+      ...(o.horn === 'troop' ? [{ at: 34, side: 'ally', units: [R('hobgoblin', -1, 2), R('goblin_archer', -2, 2), R('goblin_shaman', -2, 1)],
+        text: 'A horn sounds from inside the village. A troop of goblins steps out of nowhere behind you, and their leader shouts for orders.' }] : []),
+    ],
+  }),
+};
+// The battle with this id: one of the war's (orders and the rout at Katze) or one of the story's.
+export function fieldDef(id, S, o = {}) {
+  if (id === 'escape') return ESCAPE;
+  if (BATTLES[id]) return BATTLES[id];
+  return STORY[id]?.(S || {}, o) || null;
+}
+
 // ------------------------------------------------------------------------------------------- who fights
 // Which army's orders you take: you serve in it and have reported at the camp (or, as a noble of the Kingdom who
 // answered the levy in person, you came with your retinue).
@@ -169,7 +211,7 @@ export function forces(def, P, make) {
   const list = (rows, side) => rows.flatMap((r) => Array.from({ length: r.n }, () => one(r, side)));
   return {
     ally: list(def.ally, 'ally'), enemy: list(def.enemy, 'enemy'),
-    waves: (def.waves || []).map((w) => ({ ...w, units: list(w.units, 'enemy') })),
+    waves: (def.waves || []).map((w) => ({ ...w, units: list(w.units, w.side || 'enemy') })),
   };
 }
 // Where each starts, in world blocks: two lines facing each other across the field, the front ranks 7 apart, the
@@ -197,7 +239,11 @@ export function formation(def, F, partyN = 1) {
     });
   };
   place(F.ally, 'ally'); place(F.enemy, 'enemy');
-  for (const w of F.waves) w.units.forEach((u, i) => { u.wp = at(15 + (i % 2), (i - (w.units.length - 1) / 2) * 2); });
+  // (help for our side comes up behind our line; a flanking wave comes in on both sides of the field)
+  for (const w of F.waves) w.units.forEach((u, i) => {
+    const sgn = w.side === 'ally' ? -1 : 1;
+    u.wp = w.flank ? at(sgn * (1 + (i >> 1) % 3), (i % 2 ? 1 : -1) * 14) : at(sgn * (15 + (i % 2)), (i - (w.units.length - 1) / 2) * 2);
+  });
   return { you: at(def.objective === 'escape' ? -2 : -3, 0), facing: Math.atan2(d.x, d.z) };
 }
 

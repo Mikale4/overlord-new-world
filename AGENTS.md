@@ -126,6 +126,22 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The Third Battle of Carne Village (volume 9), the first piece of "work on the rest of the story".** director.js
+  `carne_third` at(155, 10), `who: ['enri']`, wait 72. `needs`: `no_enri` / `with_you` / `no_troop` (no `carne.goblins`).
+  The story run sets `carne.third`, `carne.goblin_army` and `barbro.dead`, and brings in the new NPCs carne_goblin_4..6
+  (Goblin Strategist, canon; Redcap and Heavy Infantry, `late`). Alt: `carne.held` (set by the scene when you hold)
+  means Carne stands, otherwise `carne.sacked`; `no_troop` also sets `carne.goblins` and brings in the troop.
+  live_events.js LIVE/TEASE/INVOLVES. scenes.js `s_carne_third`, then `carneThirdFight` (`startWarBattle('carne_third',
+  { horn, onEnd })`; it drops the live actors first), `carneThirdEnd`, and `carneBarbro` (Lupusregina; a servant variant).
+  war.js `STORY.carne_third(S, o)` + `fieldDef(id, S, o)`. Waves take `side: 'ally'` (they come up behind our line)
+  and `flank: true` (they come in from both sides). The objective is 'break' with the army and 'hold' 70 without it.
+  LV rows were added for the goblins and militia. game.js `warForces`/`warThreat`/`startWarBattle` take `o`;
+  `def.march` is the journal line; `o.onEnd` overrides warDone. monsters.js: goblin_heavy, goblin_bowman, goblin_mage,
+  goblin_cleric, redcap, carne_militia (models.js presets of the same names). milestones `carne_gate` turns on
+  `carne.held`. structures.js: the army's 10 tents east of the village with `carne.goblin_army`. Also fixed: Carne's
+  goblin tents and campfire used to be drawn at the village's level, so the campfire was buried under the grass;
+  they now stand on the local ground. Tests: carne_third 7/7, war 13, events, chronicle, milestones, models, monsters,
+  coopstory all pass; completion fails as it did before (pre-existing).
 - **Character sheet shows a vampire's sunlight weakness.** charsheet.js tab_char passed no ctx to `derived`, so
   `sunWeak` was never true there and its chip never showed. It now passes `{ sun: g.battleCtx().sun }` for you and your
   party (mode explore or menu): the chip reads "weakened in sunlight: −15% damage and defence" and the Damage/Defence
@@ -227,7 +243,7 @@ Done, and deployed:
     coopguild 9, milestones 6, nazarick_folk 6.
   - Open: the owner said an armour should work like Rudeus's Magic Armor, but not which (not the goblins'); ask.
     Offered: Pleiades as three while Lupusregina is on Darkness; the lead rule for Fluder/Sebas/Shalltear/Jaldabaoth;
-    the Third Battle of Carne Village (the goblin army of the second horn) as an event.
+    the Third Battle of Carne Village (the goblin army of the second horn) as an event (since built: `carne_third`).
 - **Darkness and the Eight Fingers' leaders filled to four (owner's choice), `HOUSE_VER` 9.** pghouse.js: Darkness gets
   Nfirea Bareare (`{npc: 'nfirea', fate: 'nfirea', build: alchemist}`, level 6 from his sim/npcs.js record; `FATES.nfirea`
   = `nfirea.dead` or his record not alive; no stand-in, so a world where he died meets Darkness as three).

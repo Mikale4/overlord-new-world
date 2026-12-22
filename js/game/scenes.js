@@ -761,6 +761,81 @@ export class Scenes {
     delete S.eventJoin?.[ev.id];
     g.enterTomb(why, '', null, ev);
   }
+  // ------------------------------------------------------------------ Carne, day 155 (sim/director.js carne_third)
+  // The Third Battle of Carne Village: Prince Barbro's army at the south gate. Go out and hold it with the villagers
+  // (and Enri's goblins, if she has them) until the horn is answered (rpg/war.js STORY carne_third, a field battle);
+  // watch from the palisade; or go. What answers the horn: the Goblin General's army (the story), the troop she should
+  // have had (she never blew the first horn), or nothing (no Enri). Without the army, Carne stands only if you hold.
+  s_carne_third(ev) {
+    const g = this.g, S = g.S, C = PLACES.carne, gate = { x: C.x, z: C.z + 60 };
+    const why = ev?.needs?.(g) || null, horn = !why ? 'army' : why === 'no_troop' ? 'troop' : null;
+    for (let i = 0; i < 3; i++) this.actor('soldier', gate, i, { dist: 14 });
+    const troop = g.flag('carne.goblins') && g.S.npcs.carne_goblin_0?.alive !== false;
+    const intro = `Prince Barbro's army is drawn up on the south road under the royal banner: thousands of men, the prince's own knights at the front, levies behind them as far as you can see. A herald has ordered Carne to open its gate in the name of the Crown, and Carne has refused. Now the soldiers are coming round both sides of the palisade.\n\n`
+      + (horn === 'army' ? 'Enri Emmot stands inside the south gate with an old horn in her hands: the second of the two the Sorcerer King gave her. Her goblins stand around her. Nobody says anything.'
+        : horn === 'troop' ? 'Enri Emmot stands inside the south gate with a horn in her hands. She has never blown it. Nobody in Carne knows what it will bring.'
+          : 'There is nobody at Carne to blow a horn now. The villagers have their bows' + (troop ? ', and the goblins their axes' : '') + ', and that is all.');
+    const threat = g.warThreat('carne_third', { horn });
+    this.say('The Third Battle of Carne Village', intro, [
+      { label: 'Go out of the south gate and fight', fight: true, threat, fn: () => this.carneThirdFight(horn) },
+      { label: 'Watch from the palisade', fn: () => this.carneThirdEnd(horn, null) },
+      { label: 'Get away from here', fn: () => { if (horn !== 'army') g.journal('You left Carne to Prince Barbro\'s men.'); this.finish(true); } },
+    ]);
+  }
+  carneThirdFight(horn) {
+    const g = this.g, S = g.S;
+    if (this.dry) return; // (sized up already: the danger is the war's own, warThreat)
+    this.clearActors();
+    // the soldiers and the people of the gate drawn while it came: the battle has its own (rpg/war.js)
+    const R = g.live?.run;
+    if (R?.ev?.id === 'carne_third') for (const [k, e] of Object.entries(R.actors)) { g.entities.remove(e); delete R.actors[k]; }
+    g.ui.closeScene();
+    g.mode = 'explore';
+    g.startWarBattle('carne_third', { horn, onEnd: (res) => {
+      g.mode = 'scene';
+      const won = res.state === 'victory';
+      if (won || horn === 'army') {
+        if (won) {
+          CH.addKarma(S.player, 30); g.factionRep('carne', 30);
+          for (const id of ['enri', 'nemu', 'carne_chief', 'carne_goblin_0', 'carne_goblin_1', 'nfirea']) { const n = g.npc(id); if (n?.alive) remember(n, dayOf(S.t), 'You stood at the south gate when Prince Barbro came', { aff: 30, trust: 25 }); }
+          for (const c of g.partyChars()) CH.addDeed(c, 'protected', 3);
+          g.chronicle(`At the Third Battle of Carne Village, ${S.player.name} went out of the south gate with the villagers and held it against Prince Barbro's men.`, 'carne', { seen: true, id: 'carne_third_fought' });
+        }
+        if (horn !== 'army') g.setFlag('carne.held', 1);
+      }
+      this.carneThirdEnd(horn, res.state);
+    } });
+  }
+  // How it ends: the army routs the prince (the story), or the gate holds or falls. fought: the battle's state, or null.
+  carneThirdEnd(horn, fought) {
+    const g = this.g, S = g.S;
+    this.clearActors();
+    const done = [{ label: 'Continue', fn: () => this.finish(true) }];
+    if (horn !== 'army') {
+      if (fought === 'victory') return this.say('Carne holds', `By noon the prince has had enough. His men fall back down the road toward E-Rantel, banner and all, leaving their dead in front of the gate. ${horn === 'troop' ? 'The goblins of the horn whoop after them. ' : ''}Behind you, somebody inside the palisade starts to laugh, and then everyone is laughing and crying at once. Carne still stands.`, done);
+      return this.say('Carne falls', `${fought ? 'There are too many of them. You are carried back from the gate, and the prince\'s men pour in past you.' : 'From the palisade you watch the gate give way.'} By evening the stores are empty, the animals driven off, and smoke goes up from the barns. The soldiers march back toward E-Rantel singing.`, done);
+    }
+    const text = (fought === 'victory' ? 'You hold the gate until the horn sounds. ' : fought ? 'You are driven back to the gate, and then the horn sounds. ' : 'From the palisade you see Enri lift the horn to her lips. ')
+      + 'It is a long, low note that you feel in your teeth, and the ground behind the village fills with goblins: heavy infantry in plate, archers and mages and priests, beast riders sweeping round the flanks, and among them goblins in red caps who move like something else entirely. Five thousand of them, in ranks, under banners.\n\n'
+      + 'Prince Barbro\'s army does not so much break as evaporate. The Redcaps go after the men who run, and do not come back until there is nobody left to go after.';
+    this.say('The Goblin General\'s army', text, [
+      { label: 'Look for the prince', fn: () => this.carneBarbro() },
+      { label: 'Go back inside the gate', fn: () => this.finish(true) },
+    ]);
+  }
+  // Prince Barbro runs for the trees with a handful of riders; Lupusregina Beta is waiting there (the story's: she takes
+  // him). What she says is this game's.
+  carneBarbro() {
+    const g = this.g, S = g.S, C = PLACES.carne;
+    this.actor('lupusregina', { x: C.x + 30, z: C.z - 30 }, 0, { dist: 6 });
+    const servant = S.naz?.stance === 'servant';
+    this.say('Prince Barbro',
+      'You find the prince\'s horse first, dead at the edge of the forest, and then the prince, on his knees in the grass, his fine helmet gone. A red-haired maid in a black and white habit is standing over him, leaning on a great holy symbol as though it were a walking stick.\n\n'
+      + (servant ? '"Oh, it\'s you!" Lupusregina Beta beams at you. "You can tell the master you saw me do my job, then. Every bit of it. Run along, there\'s a good servant."'
+        : '"Ah-ah." Lupusregina Beta wags a finger at you without looking round. "This one\'s spoken for. Off you go, now." She smiles. The prince starts to cry.'),
+      [{ label: 'Leave him to her', fn: () => { S.flags['barbro.seen'] = S.t; this.finish(true); } }]);
+  }
+
   s_katze_spectacle() {
     const g = this.g, S = g.S, s = S.service;
     const intro = 'A single spell from the Sorcerer King kills a hundred and eighty thousand soldiers of the Kingdom. From where they fell, enormous black shapes rise, things of mouths and hooves and tentacles, and begin to trample what is left of the army.';

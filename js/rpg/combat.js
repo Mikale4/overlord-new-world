@@ -163,7 +163,9 @@ export class Battle {
     // A field battle of the war (rpg/war.js): see warSetup.
     this.war = o.war ? this.warSetup(o.war) : null;
     this.opening();
-    if (this.coming.length) this.emit({ type: 'text', text: `The noise carries. More are on their way: ${countNames(this.coming)}.` });
+    // only the enemy's reinforcements are heard coming; help for your side (a war battle's ally wave) is a surprise
+    const theirs = this.coming.filter((u) => u.side !== 'ally');
+    if (theirs.length) this.emit({ type: 'text', text: `The noise carries. More are on their way: ${countNames(theirs)}.` });
     this.begun = true;
     this.bqSetup(o); // a level-90 guardian's own rules, and what the game before the fight left (rpg/bossrules.js)
   }

@@ -1203,6 +1203,12 @@ export const PRESETS = {
   goblin_archer: { race: 'goblin', armor: 'hide', weapon: 'bow', metal: 'wood' },
   goblin_shaman: { race: 'goblin', armor: 'robe', armorCol: 0x5a4a2a, weapon: 'staff', metal: 'wood' },
   hobgoblin: { race: 'goblin', armor: 'leather', weapon: 'axe', scale: 1.0, shield: true },
+  // the Goblin General's army at Carne (data/monsters.js): the looks are this game's (the Redcaps in red hoods)
+  goblin_heavy: { race: 'goblin', armor: 'plate', armorCol: 0x6a6e76, helm: 'helm', weapon: 'sword', metal: 'iron', shield: true, scale: 1.05 },
+  goblin_mage: { race: 'goblin', armor: 'robe', armorCol: 0x2a3a6a, weapon: 'staff', metal: 'wood' },
+  goblin_cleric: { race: 'goblin', armor: 'robe', armorCol: 0xc8c0a0, weapon: 'mace', metal: 'iron' },
+  redcap: { race: 'goblin', armor: 'leather', armorCol: 0x9a1a1a, helm: 'hood', weapon: 'axe', metal: 'steel', scale: 1.05 },
+  carne_militia: { race: 'human', armor: 'cloth', shirt: 0x6a7a4a, pants: 0x4a4030, weapon: 'bow', metal: 'wood' },
   ogre: { race: 'orc', armor: 'hide', weapon: 'club', scale: 1.7, skin: 0xa08a60 },
   troll: { race: 'orc', armor: 'hide', weapon: 'club', scale: 1.9, skin: 0x5a6a5a },
   // the bafolk war bands at the Holy Kingdom's front (data/monsters.js): hide and bone, the look this game's

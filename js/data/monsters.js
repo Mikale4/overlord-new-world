@@ -24,6 +24,21 @@ export const MONSTERS = {
   // and a monster may take it for a lair (rpg/lair.js)
   goblin_chief: { name: 'Goblin Chieftain', lvl: 7, model: 'hobgoblin', look: { scale: 1.2, armorCol: 0x5a2a1a, cape: 0x6a1a1a }, tags: ['humanoid', 'demihuman'], hp: 1.4, atk: 1.15, def: 1.1, move: 4, abilities: ['attack', 'power_strike', 'war_shout'], loot: [['goblin_ear', 1, 1, 1], ['handaxe_iron', 0.5, 1, 1], ['gemstone', 0.15, 1, 1]], coin: [40, 160], dtype: 'slash',
     desc: 'The biggest hobgoblin in the Goblin Camp, with a red rag for a cloak. He keeps the rest in line by beating whoever looks at him wrong.' },
+  // The goblin army of the second Horn of the Goblin General (sim/director.js carne_third: the Third Battle of Carne
+  // Village). The story names the corps (heavy infantry, archers, mages, clerics, the Redcaps); their looks and kits
+  // here are this game's.
+  goblin_heavy: { name: 'Goblin Heavy Infantryman', lvl: 12, model: 'goblin_heavy', tags: ['humanoid', 'demihuman'], hp: 1.35, atk: 1.05, def: 1.45, move: 3, abilities: ['attack', 'shield_bash', 'power_strike'], loot: [], coin: [0, 0], dtype: 'slash',
+    desc: 'A goblin of the Heavy Infantry Corps of the Goblin General\'s army, in plate, behind a tower shield, in a line that does not bend.' },
+  goblin_bowman: { name: 'Goblin Corps Archer', lvl: 11, model: 'goblin_archer', tags: ['humanoid', 'demihuman'], hp: 0.85, atk: 1.0, def: 0.7, eva: 8, move: 4, ranged: 6, abilities: ['attack', 'aimed_shot'], loot: [], coin: [0, 0], dtype: 'pierce',
+    desc: 'A goblin bowman of the Goblin General\'s army. They shoot in volleys, on a word.' },
+  goblin_mage: { name: 'Goblin Mage', lvl: 12, model: 'goblin_mage', tags: ['humanoid', 'demihuman'], hp: 0.8, atk: 0.6, def: 0.6, mag: 1.15, move: 4, ranged: 5, abilities: ['magic_arrow', 'fireball', 'attack'], loot: [], coin: [0, 0], dtype: 'arcane',
+    desc: 'A goblin magic caster of the Goblin General\'s army.' },
+  goblin_cleric: { name: 'Goblin Cleric', lvl: 12, model: 'goblin_cleric', tags: ['humanoid', 'demihuman'], hp: 0.9, atk: 0.7, def: 0.8, mag: 1.05, move: 4, abilities: ['light_healing', 'middle_cure', 'bless', 'attack'], loot: [], coin: [0, 0], dtype: 'blunt',
+    desc: 'A goblin priest of the Goblin General\'s army, who keeps the line on its feet.' },
+  redcap: { name: 'Redcap Goblin', lvl: 30, model: 'redcap', tags: ['humanoid', 'demihuman'], hp: 1.4, atk: 1.4, def: 1.1, eva: 6, move: 5, abilities: ['attack', 'power_strike', 'cleave'], loot: [], coin: [0, 0], dtype: 'slash',
+    desc: 'A Redcap of the Goblin General\'s army: far stronger than any goblin has a right to be, and merciless with a beaten enemy.' },
+  carne_militia: { name: 'Carne Archer', lvl: 4, model: 'carne_militia', tags: ['humanoid', 'human'], hp: 0.8, atk: 0.85, def: 0.7, move: 4, ranged: 6, abilities: ['attack'], loot: [], coin: [0, 0], dtype: 'pierce',
+    desc: 'A villager of Carne with a hunting bow. The goblins have been teaching them to shoot.' },
   quagoa: { name: 'Quagoa', lvl: 7, model: 'goblin', look: { skin: 0x4a3a30, armor: 'hide', armorCol: 0x3a3028, weapon: 'none', scale: 0.85 }, tags: ['humanoid', 'demihuman'], hp: 1.1, atk: 1.05, def: 1.25, move: 4, abilities: ['attack', 'brutal_swing'], loot: [['iron_ore', 0.4, 1, 2], ['gemstone', 0.06, 1, 1]], coin: [5, 30], dtype: 'slash', resist: { pierce: 0.8 },
     desc: 'A mole-like demi-human of the deep tunnels with fur hard enough to turn a blade. They eat ore, and dwarves.' },
   quagoa_lord: { name: 'Quagoa Clan Lord', lvl: 12, model: 'hobgoblin', look: { skin: 0x3a2e26, armor: 'hide', armorCol: 0x2e2620, scale: 1.1 }, tags: ['humanoid', 'demihuman'], hp: 1.5, atk: 1.2, def: 1.35, move: 4, abilities: ['attack', 'brutal_swing', 'war_shout'], loot: [['mithril_ore', 0.5, 1, 2], ['gemstone', 0.3, 1, 1]], coin: [30, 120], dtype: 'slash', resist: { pierce: 0.7, slash: 0.85 } },

@@ -783,11 +783,20 @@ function carnePlan(out) {
           p.set(tx + 1, base + 8, tz + 1, B.LANTERN);
         }
       }
+      // a tent of green cloth and a fire, on the ground where they stand (the land rises east of the village: the
+      // village's own level would bury them)
+      const ground = (x, z) => Math.max(base, Math.round(heightAt(x, z)));
+      const tent = (gx, gz) => { const y0 = ground(gx, gz); for (let i = 0; i < 3; i++) for (let dz = -2; dz <= 2; dz++) { p.set(gx - 2 + i, y0 + 1 + i, gz + dz, B.CLOTH_GREEN); p.set(gx + 2 - i, y0 + 1 + i, gz + dz, B.CLOTH_GREEN); } };
+      const fire = (x, z) => p.set(x, ground(x, z) + 1, z, B.CAMPFIRE);
       if (flags['carne.goblins']) {
-        for (const [gx, gz] of [[515, 410], [522, 418], [512, 400]]) {
-          for (let i = 0; i < 3; i++) for (let dz = -2; dz <= 2; dz++) { p.set(gx - 2 + i, base + 1 + i, gz + dz, B.CLOTH_GREEN); p.set(gx + 2 - i, base + 1 + i, gz + dz, B.CLOTH_GREEN); }
-        }
-        p.set(518, base + 1, 408, B.CAMPFIRE);
+        for (const [gx, gz] of [[515, 410], [522, 418], [512, 400]]) tent(gx, gz);
+        fire(518, 408);
+      }
+      // the Goblin General's army camps outside the palisade after the Third Battle (sim/director.js carne_third): rows
+      // of its tents east of the village, beyond the goblins' own and the east field (where, and how many, is this game's)
+      if (flags['carne.goblin_army']) {
+        for (let r = 0; r < 5; r++) for (let k = 0; k < 2; k++) tent(531 + k * 7, 392 + r * 7);
+        fire(534, 402); fire(534, 416);
       }
     },
   });

@@ -51,6 +51,8 @@ export const INVOLVES = {
   lizard_first: (G) => or(yours(G, LAKE), G.S.origin === 'lake' && 'you have been living on the shore of the great lake', (G.S.factions?.lizardmen || 0) >= 20 && 'the Green Claw count you a friend'),
   lizard_second: (G) => or(yours(G, LAKE), G.S.origin === 'lake' && 'you have been living on the shore of the great lake', (G.S.factions?.lizardmen || 0) >= 20 && 'the Green Claw count you a friend'),
   six_arms: (G) => or(yours(G, ['brain']), G.flag('raid.joined') && 'you went into the Eight Fingers\' brothel with Sebas and Climb'),
+  carne_third: (G) => or(yours(G, [...CARNE, 'nfirea', 'lizzie']), G.S.origin === 'carne' && 'you have been living at the forest\'s edge by Carne',
+    met(G, 'enri') && 'you know Enri Emmot', G.flag('carne.emmots') && 'you fought for Carne when the knights came'),
   massacre: (G) => or(G.S.service?.army && `you serve in the ${G.S.service.army === 'empire' ? 'Empire\'s' : 'Kingdom\'s'} army`, yours(G, ['brain'])),
   workers_leave: (G) => or(met(G, 'hekkeran') && 'you know Hekkeran of Foresight, who took the job', met(G, 'arche') && 'you know Arche of Foresight, who said this job would be her last'),
   dwarf_visit: (G) => or(yours(G, ['gondo']), met(G, 'gondo') && 'you know Gondo Firebeard, of Feo Jera'),
@@ -104,6 +106,7 @@ export const TEASE = {
   lizard_second: () => 'A second army has come to the great lake, and a giant in ice-blue armour walks at the head of it.',
   six_arms: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus comes back from the old butler\'s house white in the face. "The Eight Fingers took the girl he saved. Tuare. They left a letter: he is to come to a warehouse in the south, alone, tonight." He checks his katana. "He is not going alone. Neither am I."'
     : 'Word in the street: the Eight Fingers took a girl from a house in the capital to get at the old man who keeps it, and told him to come to a warehouse in the south, alone, tonight. He is going. He is not going alone.',
+  carne_third: () => 'Soldiers under a prince\'s banner are marching up the road from E-Rantel to Carne Village. Thousands of them, and not toward the Katze Plains.',
   massacre: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus means to stand beside Gazef Stronoff on the Katze Plains. He asks you to come with him.'
     : 'The Kingdom\'s army and the Empire\'s are drawn up on the Katze Plains. The battle is expected at noon.',
   workers_leave: () => 'The worker teams the noble hired are gathering outside the Singing Apple Pavilion this morning with their packs and their horses, to ride for the tomb in the Kingdom. Foresight are among them.',
@@ -452,6 +455,27 @@ export const LIVE = {
       } },
       { m: 36, do: (g, L, quick) => { if (!saved()) L.beat({ drop: DH }, quick); } },
       { m: 40, drop: [...DH, ...OG, 'yuri', 'entoma'] },
+    ] };
+  },
+  // The Third Battle of Carne Village (volume 9): Prince Barbro's army on the south road, his herald at the gate, his
+  // men closing round the palisade, and Enri Emmot with the horn. The lines and where everyone stands are this game's.
+  carne_third: (G, why) => {
+    const enri = free(G, 'enri'), jugem = free(G, 'carne_goblin_0') && !!G.flag('carne.goblins');
+    const men = [[-8, 96], [-4, 98], [0, 97], [4, 98], [8, 96], [-6, 102], [2, 103], [6, 102]], keys = men.map((_, i) => 's' + i);
+    return { at: P('carne'), r: 90, where: 'at Carne Village', beats: [
+      { m: -50, put: [...men.map(([dx, dz], i) => [keys[i], i < 5 ? 'soldier' : 'levy', [dx, dz]]), ['flag', 'kingdom_standard', [0, 106]]],
+        go: men.map(([dx, dz], i) => [keys[i], [dx, dz - 30]]), say: ['A villager on the watchtower', 'Soldiers on the south road! Hundreds of them, under a royal banner!'] },
+      { m: -40, put: [...(enri ? [['enri', '@enri', [0, 32], { face: [0, 60] }]] : []), ...(jugem ? [['jugem', '@carne_goblin_0', [3, 33], { face: [0, 60] }]] : []), ['herald', 'kingdom_knight', [0, 78]]],
+        go: [['herald', [0, 46]], ['flag', [0, 80]]],
+        say: [['A herald', 'In the name of Prince Barbro of the Re-Estize Kingdom: open your gate! This village shelters servants of the Crown\'s enemy.'],
+          ...(enri ? [['Enri Emmot', 'Carne is nobody\'s enemy. We won\'t open the gate to men who come with their swords out.']] : [['A villager', 'Don\'t open it! Whatever they say, don\'t open it!']])] },
+      { m: -25, put: [['f1', 'soldier', [-60, 40]], ['f2', 'soldier', [60, 40]], ['f3', 'levy', [-62, 10]], ['f4', 'levy', [62, 10]]],
+        go: [['f1', [-44, 28], { run: true }], ['f2', [44, 28], { run: true }], ['f3', [-46, 4], { run: true }], ['f4', [46, 4], { run: true }], ['herald', [0, 70]]],
+        say: jugem ? ['Jugem', 'General! They\'re coming round both sides of the wall. There are far too many of them for us.'] : ['A villager', 'They\'re all round us! There\'s no way out to the forest!'] },
+      { m: -10, act: keys.slice(0, 3).map((k) => [k, 'attack']),
+        ...(enri ? { say: ['Enri Emmot', why ? 'Then I\'ll blow the horn. It\'s all we have.' : 'Then I\'ll blow the other horn.'] } : {}) },
+      { m: 0, scene: true },
+      { m: 0, drop: [...keys, 'flag', 'herald', 'f1', 'f2', 'f3', 'f4', 'enri', 'jugem'] },
     ] };
   },
   massacre: (G) => ({ at: { x: 790, z: 878 }, r: 200, view: 60, where: 'on the Katze Plains', beats: [

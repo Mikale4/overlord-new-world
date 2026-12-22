@@ -619,6 +619,43 @@ export const TIMELINE = [
     G.rumor('muster', 'every village had to send men to the Katze Plains. Two hundred thousand of them, or more.', 'erantel');
     G.careerEvent?.('muster');
   } },
+  // The Third Battle of Carne Village (volume 9). While the Kingdom's army gathers, Prince Barbro takes some five
+  // thousand men to Carne to seize it from the Sorcerer King. When they close round the village, Enri Emmot blows the
+  // second Horn of the Goblin General; because she has led her goblins since the first, it calls an army of goblins (its
+  // heavy infantry, beast riders, archers, mages, clerics, assassins and Redcaps, under a strategist), and the army
+  // routs the prince's men. The Redcaps cut down those who run; Lupusregina Beta takes the prince. The day and the hour
+  // are this game's, and so is what happens when it goes another way: with no Enri, or an Enri who never blew the first
+  // horn (whose horn calls only the troop she should have had), Carne has the villagers, and you, if you are there
+  // (game/scenes.js s_carne_third: hold the south gate, and Carne stands; lose, or be elsewhere, and it is sacked).
+  { id: 'carne_third', label: 'The Third Battle of Carne Village', t: at(155, 10), where: P('carne', 90), scene: 'carne_third', altScene: { no_enri: 'carne_third', no_troop: 'carne_third' },
+    who: ['enri'], wait: 72, hinge: 'Enri Emmot alive, at home in Carne, and her goblins with her (months of leading them are what make the second horn call an army)',
+    needs: (G) => (!alive(G, 'enri') ? 'no_enri' : withYou(G, 'enri') ? 'with_you' : !G.flag('carne.goblins') ? 'no_troop' : null),
+    alt(G, present, why) {
+      G.setFlag('carne.third', 1);
+      if (why === 'no_troop') { // her first horn, at last: a troop, months late
+        G.setFlag('carne.goblins', 1);
+        for (let i = 0; i < 4; i++) G.npcSet('carne_goblin_' + i, { away: false });
+      }
+      const held = !!G.flag('carne.held');
+      if (held) {
+        G.chronicle(`Prince Barbro's soldiers are beaten off at the south gate of Carne Village by its villagers${why === 'no_troop' ? ', a troop of goblins,' : ''} and ${G.S.player.name}. The prince turns his army back toward E-Rantel.`, 'carne', { seen: present });
+        G.rumor('carne_third', 'a prince of the Kingdom marched on Carne with thousands of men, and a village of farmers sent him home again.', 'carne');
+      } else {
+        G.setFlag('carne.sacked', 1);
+        G.chronicle('Prince Barbro\'s soldiers break into Carne Village. They take its stores and its livestock, burn what they cannot carry, and march back toward E-Rantel with nothing the Sorcerer King will miss.', 'carne', { seen: present, spoiler: true });
+        G.rumor('carne_third', 'the prince\'s men sacked Carne. They say there were no goblins there to stop them this time.', 'carne');
+      }
+      const how = { no_enri: 'Enri Emmot was dead: nobody blew the second horn', with_you: 'Enri Emmot was away with you: nobody blew the second horn', no_troop: 'Enri Emmot had never led her goblins: her horn called a troop, not an army' }[why];
+      return `${how}. ${held ? 'Carne held the gate all the same.' : 'Prince Barbro\'s men sacked Carne.'}`;
+    },
+    run(G, present) {
+      G.setFlag('carne.third', 1); G.setFlag('carne.goblin_army', 1); G.setFlag('barbro.dead', 1);
+      for (let i = 4; i < 7; i++) G.npcSet('carne_goblin_' + i, { away: false });
+      G.chronicle('Prince Barbro marches some five thousand men on Carne Village to take it from the Sorcerer King. When they close round the palisade, Enri Emmot blows the second Horn of the Goblin General, and an army of five thousand goblins answers it. The prince\'s army is routed; the Redcaps cut down those who run. Prince Barbro is never seen again.', 'carne', { seen: present });
+      G.rumor('carne_third', 'Prince Barbro marched on Carne and never came back. The Emmot girl blew a horn and five thousand goblins came out of nowhere. They call her General now, and they mean it.', 'carne');
+      G.rumor('barbro_gone', 'the King\'s first son is missing. Went off to Carne with his army before the war, people whisper, and not one of his officers came home.', 'capital', { offmap: true, delay: 5 });
+      G.nation?.('kingdom', { military: -2, stability: -3 });
+    } },
   { id: 'massacre', label: 'The Katze Plains', t: at(160, 12), where: { x: 790, z: 878, r: 200 }, scene: 'katze_spectacle', altScene: { no_gazef: 'katze_spectacle' }, hinge: 'Gazef Stronoff alive to duel the Sorcerer King (the massacre happens either way)',
     needs: (G) => (!alive(G, 'gazef') ? 'no_gazef' : null),
     alt(G, present) { katze(G, present, false); return 'Gazef Stronoff was already dead: nobody rode out to duel the Sorcerer King at Katze.'; },

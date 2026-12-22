@@ -120,6 +120,13 @@ const NAMED = [
   { id: 'carne_goblin_1', name: 'Kaijali', sex: 'm', race: 'goblin', role: 'goblin_ally', place: 'carne', home: 'carne_barn', preset: 'goblin_shaman', away: true, canon: true, lvl: 8, bio: 'The goblin troop\'s cleric.' },
   { id: 'carne_goblin_2', name: 'Goblin Archer', sex: 'm', race: 'goblin', role: 'goblin_ally', place: 'carne', home: 'carne_barn', preset: 'goblin_archer', away: true, lvl: 8 },
   { id: 'carne_goblin_3', name: 'Goblin Warrior', sex: 'm', race: 'goblin', role: 'goblin_ally', place: 'carne', home: 'carne_barn', preset: 'hobgoblin', away: true, lvl: 8 },
+  // the Goblin General's army that stays at Carne after the Third Battle (sim/director.js carne_third): its strategist
+  // (the story's) and two of its soldiers, who stand for the rest of it (this game's)
+  { id: 'carne_goblin_4', name: 'Goblin Strategist', sex: 'm', race: 'goblin', role: 'goblin_ally', place: 'carne', home: 'carne_barn', preset: 'goblin_mage', away: true, canon: true, lvl: 20,
+    bio: 'The strategist of the goblin army that answered the second Horn of the Goblin General at Carne. He calls Enri Emmot "General" and means it.' },
+  { id: 'carne_goblin_5', name: 'Redcap Goblin', sex: 'm', race: 'goblin', role: 'goblin_ally', place: 'carne', home: 'carne_barn', preset: 'redcap', away: true, late: true, lvl: 30,
+    bio: 'One of the Redcaps of the goblin army at Carne. Polite to the villagers. Nobody asks what they did to the prince\'s men who ran.' },
+  { id: 'carne_goblin_6', name: 'Goblin Heavy Infantryman', sex: 'm', race: 'goblin', role: 'goblin_ally', place: 'carne', home: 'carne_barn', preset: 'goblin_heavy', away: true, late: true, lvl: 12 },
   { id: 'dk_patrol_0', name: 'Death Knight', role: 'undead_guard', place: 'erantel', home: 'er_barracks_e', preset: 'death_knight', away: true, lvl: 35, post: 0, shift: 0, sched: 'guard', silent: true },
   { id: 'dk_patrol_1', name: 'Death Knight', role: 'undead_guard', place: 'erantel', home: 'er_barracks_e', preset: 'death_knight', away: true, lvl: 35, post: 3, shift: 1, silent: true },
   { id: 'dk_patrol_2', name: 'Death Knight', role: 'undead_guard', place: 'erantel', home: 'er_barracks_e', preset: 'death_knight', away: true, lvl: 35, post: 4, shift: 0, silent: true },

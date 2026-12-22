@@ -3585,15 +3585,15 @@ export class Game {
 
   // ------------------------------------------------------------------ the war on the Katze Plains (rpg/war.js)
   // Both armies' soldiers are sized to your party: the levies stay farmers, the knight captains stay dangerous.
-  warForces(id) {
-    const def = id === 'escape' ? WAR.ESCAPE : WAR.BATTLES[id];
+  warForces(id, o = {}) {
+    const def = WAR.fieldDef(id, this.S, o);
     const chars = this.partyChars(), P = chars.reduce((s, c) => s + CH.totalLevel(c), 0) / chars.length;
     return { def, F: WAR.forces(def, P, (mid, side, o) => unitFromMonster(mid, side, o)) };
   }
   // the danger of an order, counting the soldiers on your side and those who will come up against you
-  warThreat(id) {
-    const { F } = this.warForces(id);
-    const later = F.waves.flatMap((w) => w.units);
+  warThreat(id, o = {}) {
+    const { F } = this.warForces(id, o);
+    const later = F.waves.filter((w) => w.side !== 'ally').flatMap((w) => w.units);
     for (const u of later) u.joins = true;
     return this.threat([...F.enemy, ...later], F.ally);
   }
@@ -3609,21 +3609,22 @@ export class Game {
     return null;
   }
   // The battle itself: you, your companions and your company in the front of your line under its banner, theirs
-  // across the field, more of them on the way. o.onEnd: who called it carries on afterwards (the rout at Katze).
+  // across the field, more of them on the way. o.onEnd: who called it carries on afterwards (the rout at Katze, the
+  // story's own field battles: rpg/war.js STORY), and o goes to the battle's making (fieldDef).
   startWarBattle(id, o = {}) {
-    const S = this.S, { def, F } = this.warForces(id), escape = id === 'escape';
+    const S = this.S, { def, F } = this.warForces(id, o), escape = id === 'escape';
     const at = WAR.formation(def, F, this.partyChars().length);
     this.placePlayer({ x: at.you.x, z: at.you.z }, at.facing);
     this.camera.yaw = at.facing + Math.PI;
     const coming = F.waves.flatMap((w) => w.units.map((u, i) => { u.at = w.at; if (!i) u.waveText = w.text; return u; }));
-    this.journal(escape ? 'The world has gone silent. The men around you are running.' : `${def.title}: your company marches out.`);
+    this.journal(escape ? 'The world has gone silent. The men around you are running.' : def.march || `${def.title}: your company marches out.`);
     this.startBattle({
       enemies: F.enemy, allies: F.ally, coming, center: def.field, w: 25, h: 19, title: def.title,
       surprise: def.surprise ? 'ally' : null, canFlee: !escape,
       from: { x: def.field.x + def.field.dir.x * 10, z: def.field.z + def.field.dir.z * 10 },
       war: { dir: def.field.dir, objective: def.objective, hold: def.hold || 0, escape },
       meta: { war: id, lethal: false },
-      onEnd: (res, battle) => { if (escape) o.onEnd?.(res, battle); else this.warDone(id, res); },
+      onEnd: (res, battle) => { if (o.onEnd) o.onEnd(res, battle); else this.warDone(id, res); },
     });
   }
   // After a battle of the war: what it is worth, the news of it, and the march back to camp.

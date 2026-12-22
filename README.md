@@ -256,6 +256,18 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     vampire hunt (Igvarge lives) and no battle in the sky. Momon is made adamantite after the capital instead.
   - **The Wise King gone with Momon** (tamed as in the story): the forest's southern edge near Carne has one more
     band of monsters about.
+  - **The Third Battle of Carne Village** (day 155, between the muster and Katze): Prince Barbro brings his army to
+    Carne to take it from the Sorcerer King. You see his men come up the south road, his herald at the gate and his
+    soldiers closing round the palisade, then choose: go out of the south gate and fight, watch from the palisade,
+    or leave. The fight is a field battle like the war's (both lines under banners, morale, routs), with Carne's
+    villagers with their bows and Enri's goblin troop beside you. Partway through, Enri blows the second Horn of the
+    Goblin General and her goblin army comes up behind your line: Goblin Heavy Infantry, the Goblin Archer Corps,
+    Goblin Mages, Goblin Clerics and Redcaps, stronger than any of the prince's men. Afterwards you can look for the
+    prince and find Lupusregina Beta standing over him. The army camps east of the village from then on, and its
+    Strategist, a Redcap and a heavy infantryman live at Carne. It goes another way if Enri is dead or travelling
+    with you (nobody blows the horn), or if she never blew the first horn (this one calls only the troop she should
+    have had). Then you have to hold the gate until the prince gives up. Hold it and Carne stands; lose, or stay out
+    of it, and his men sack the village.
   - **Others:** Hollin saved; Enri's parents saved at Carne. If Gazef is dead, the Sunlight Scripture finds nobody
     to kill and nobody duels the Sorcerer King at Katze. If Enri is dead or away with you, nobody blows the goblin
     horn. If Zaryusu Shasha is dead or away with you, the lizard tribes fight the first army divided and lose more.

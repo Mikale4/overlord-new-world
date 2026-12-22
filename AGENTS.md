@@ -126,6 +126,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Character sheet shows a vampire's sunlight weakness.** charsheet.js tab_char passed no ctx to `derived`, so
+  `sunWeak` was never true there and its chip never showed. It now passes `{ sun: g.battleCtx().sun }` for you and your
+  party (mode explore or menu): the chip reads "weakened in sunlight: −15% damage and defence" and the Damage/Defence
+  numbers show the cut. Browser-checked at noon (shown) and 11 pm (gone).
 - **Online characters can join other worlds and found new ones.** game.js `onlineChars()` (each on-device co-op
   save's own character + `othersKept`, dead left out) and `onlineSnapshot(id, who)` (a detached {player, inv, coin,
   learnedRecipes, t}; kept alts via `openKept`). coopui.js: one `brought` option list (solo optgroup + online

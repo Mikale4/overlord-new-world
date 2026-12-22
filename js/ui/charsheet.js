@@ -116,7 +116,11 @@ export function installCharSheet(UI) {
     this.selector(body, true);
     const g = this.g, c = this.charSel(), A = CH.effAttrs(c), L = CH.totalLevel(c);
     g.saviorSync(c); // World Savior as it has grown, whoever holds it
-    const d = CH.derived(c);
+    // (out in daylight right now, for you and whoever travels with you: a vampire's sheet shows the sunlight weakness
+    // and the lowered damage and defence, as a fight here would start)
+    let sun = false;
+    try { sun = (g.mode === 'menu' || g.mode === 'explore') && (c === g.S?.player || (g.S?.party || []).includes(c.id)) && !!g.battleCtx().sun; } catch { /* not out in the world */ }
+    const d = CH.derived(c, sun ? { sun } : {});
     // a monster in your service (Hamsuke, a beast you made) fights in its own body (game.js monsterAlly): its sheet
     // shows what it is, the stats it fights with and its kind's own attacks
     const M = c.monster && MONSTERS[c.monster], mu = M ? g.monsterAlly(c) : null;
@@ -161,7 +165,7 @@ export function installCharSheet(UI) {
           ${d.offhand ? `<button class="gcard" data-gear="off">${icon('dagger')}<span><b>${esc(CH.offHit(d, true).name)}</b><small>off hand</small></span></button>` : ''}
           ${d.cast.arcane + d.cast.divine + d.cast.nature ? `<button class="gcard" data-gear="cast">${icon('spark')}<span><b>Casting</b><small>${['arcane', 'divine', 'nature'].filter((k) => d.cast[k]).map((k) => `${k} tier ${CH.maxTier(c, k)}`).join(', ')}</small></span></button>` : ''}
         </div>
-        ${resist.length || (d.immune || []).length || d.sunWeak || d.armorOver ? `<div class="cs-res">${resist.map((r) => `<span class="rchip ${r.v > 1 ? 'weak' : r.v <= 0 ? 'strong' : ''}">${esc(r.k)} <b>${esc(r.t)}</b></span>`).join('')}${(d.immune || []).map((x) => `<span class="rchip strong">${icon('guard')} immune to ${esc(x)}</span>`).join('')}${d.sunWeak ? '<span class="rchip weak">weakened in sunlight</span>' : ''}${d.armorOver ? '<span class="rchip weak">armour beyond your training</span>' : ''}</div>` : ''}
+        ${resist.length || (d.immune || []).length || d.sunWeak || d.armorOver ? `<div class="cs-res">${resist.map((r) => `<span class="rchip ${r.v > 1 ? 'weak' : r.v <= 0 ? 'strong' : ''}">${esc(r.k)} <b>${esc(r.t)}</b></span>`).join('')}${(d.immune || []).map((x) => `<span class="rchip strong">${icon('guard')} immune to ${esc(x)}</span>`).join('')}${d.sunWeak ? '<span class="rchip weak" title="A vampire out in daylight: 15% less damage and defence, shown in the numbers above. A hood that hides your face, shade, a roof or nightfall ends it; in battle it is the Sunlight weakness status.">weakened in sunlight: −15% damage and defence</span>' : ''}${d.armorOver ? '<span class="rchip weak">armour beyond your training</span>' : ''}</div>` : ''}
       </div>`}`;
     body.appendChild(box);
     const bust = $('.cs-bust canvas', box);

@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Co-op: wages, upkeep and income for players who were offline (#338).** game.js: the own parts of daily() are now
+  `ownDaily(day, away)` (wages, HR.daily, creationsDaily with healer, careersDaily, GB.guildDaily, lairDaily(day,
+  away), EST.estateDaily(..., {raids: !away})), setting `S.ownDay` (own, not in coopsync SHARED). `ownCatchUp()`
+  (co-op only; null ownDay → set to today; ownDay >= today → nothing, e.g. after a rewind) runs the missed days
+  (last OWN_CATCHUP_MAX = 30) with S.t set to each midnight and the journal captured, restores S.t, and returns
+  `{lines, log}`. coopaway.js tick → `returned(g.ownCatchUp())`, which merges it into the "While you were away"
+  summary. lair.js LR.daily ctx.away: no challenge, no raid. estate.js estateDaily o.raids === false: no raiders.
+  Daily order change: CM.daily and injuries now come before the wages (no effect). tests/coop_ownaway.test.mjs (6).
 - **Co-op: a party member's hires join the leader's fights (#337).** coophire.js: problem() no longer refuses a
   member ("Only the leader..."), only when the party has no room (`P.room()`, which for a member is its leader's free
   places); hire() sends `lead` in h.ask, gotAsk sets `P.asked` for that leader too; gotOpened calls

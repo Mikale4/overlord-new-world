@@ -2925,7 +2925,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     granary, the guild) with your companions. They can watch its fight (the very fight, turn for turn), attack it
     (it fights on Auto and never dies: beaten, it goes back to bed and the winner takes 5% of its coin), or pick its
     pocket (up to 2%), each once a day per player. Beaten by monsters, it loses 5% of its coin and rests 8 hours.
-    Back in the world you see a summary of what happened, and its gains are yours.
+    Back in the world you see a summary of what happened, and its gains are yours. What you own also ran while you
+    were gone: your game runs each day you missed (the last 30 at most) for the wages of those you hired, your
+    horse's fodder, the people you made, your fiefs, shops and army pay, the guild's rooms, your lair and your land,
+    and the summary says what that came to. No raids or lair challenges are set for those days.
   - **Hiring players** (`js/game/coophire.js`). Set your terms in the co-op panel (a price for each battle or day,
     and how many) and whether you are for hire while you are here; while you are away, choose "Available for hire".
     Others hire you from the request board's "Players for hire" or by walking up to you, paying the whole price up
@@ -6131,7 +6134,7 @@ These are honestly missing or only partial. None of them has a button pretending
   premises another player owns, votes, what your character does while you are offline (guarding a lair, not a
   guild), hiring players, players' guilds and lairs, players on the wanted posters, and the Proving Ground across
   worlds (which needs the save program redeployed once). The save program can't fight ladder bouts itself, so the
-  challenger's game reports them (see The Proving Ground across worlds). Wages, upkeep and income do not run for a player who is offline.
+  challenger's game reports them (see The Proving Ground across worlds).
   Simultaneous turns in a fight together are not built.
 
 - **The workers' raid happens on its one night.** You can come in late (until half past one), by the doors, or by

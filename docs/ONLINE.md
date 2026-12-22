@@ -391,8 +391,16 @@ Solo worlds keep their clock exactly as now. In co-op:
   fights on Auto beside the lord's people, whether the lord fights it there or lets them meet it unseen. A raid held
   teaches it half what the raiders are worth (adventurers are worth no experience, as for the lord); beaten, it rests
   8 hours. Each raid is in the summary on return. It can be attacked and pickpocketed like any character away.
-- Not done: guarding a guild (a guild's base is never raided). Wages, upkeep, income, ageing and raids on what a
-  player owns do not happen while they are away, and the hours away are not made up on return.
+- **Wages, upkeep and income** (`Game.ownDaily`, `Game.ownCatchUp`, `tests/coop_ownaway.test.mjs`): on return, the
+  player's own game runs every day turn the world went through without them (the last 30 at most), for what is
+  theirs alone: the wages of those they hired, their horse's fodder, the people they made (work, earnings, upkeep),
+  their fiefs, shops and army pay, the guild's rooms, their lair's work and food, and their land (tenants' wages, the
+  fields and workshops, the market). Nothing that needs them there: no raids are set on their lair or land and no
+  challenge comes in their lair for those days. What it came to is in the summary on return (with what their
+  character did, if anything), and each day's lines under "What happened". (S.ownDay, their own: the last day turn
+  their game ran.)
+- Not done: guarding a guild (a guild's base is never raided). Ageing and raids on what a player owns do not happen
+  while they are away.
 
 ### Fighting players
 - PvP is part of the point. **PvP is always on, everywhere.** Players can attack each other whenever they want.

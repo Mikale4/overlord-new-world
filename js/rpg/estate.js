@@ -246,9 +246,10 @@ export function dailyYield(S) {
   return out;
 }
 
-// Once a day. present: you are on your land (raiders do not come while you are there). rnd: 0..1.
+// Once a day. present: you are on your land (raiders do not come while you are there). rnd: 0..1. o.raids: false
+// for a co-op player who is offline (Game.ownCatchUp): the wages, the work and the market, no raiders.
 // Returns journal lines.
-export function estateDaily(S, day, present, rnd = Math.random) {
+export function estateDaily(S, day, present, rnd = Math.random, o = {}) {
   const E = S.estate, log = [];
   if (!E) return log;
   const pay = wages(S);
@@ -299,7 +300,7 @@ export function estateDaily(S, day, present, rnd = Math.random) {
   }
   // raiders: while you are away they take what they want; while you are there they come up the road in that
   // night, and you can go out and meet them (game.js landRaid)
-  if (rnd() < raidChance(S)) {
+  if (o.raids !== false && rnd() < raidChance(S)) {
     const seed = Math.floor(rnd() * 1e9), kind = raidKind(S, seed);
     if (present) E.raidAt = { t: day * 86400 + Math.floor((21 + rnd() * 4) * 3600), seed, kind };
     else {

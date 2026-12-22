@@ -24,8 +24,8 @@
 // the one who beat it gets KO_SHARE of the coin it carries; a pickpocket gets up to PICK_SHARE. Each player can take
 // money from a given offline character once a day: the host's game keeps count and pays out ('a.take' / 'a.took').
 // Losing to it is losing to its player (game/cooppvp.js: knocked out in a town, down elsewhere).
-// What is not done while a player is away: wages, upkeep, income, ageing and raids on what they own. The hours away
-// are not made up on return (game/coop.js).
+// Wages, upkeep and income for the days a player missed are run by their own game on return (Game.ownCatchUp), into
+// the same summary. What is not done while a player is away: ageing and raids on what they own.
 import * as CH from '../rpg/character.js';
 import { MONSTERS, ENCOUNTERS, monsterXP } from '../data/monsters.js';
 import { unitFromChar, unitFromMonster } from '../rpg/combat.js';
@@ -289,9 +289,15 @@ export class CoopAway {
     if (force) C.syncSoon();
   }
   // Back in the world: what your character did while you were away, yours now.
-  returned() {
+  // own: the day turns run for what you own (Game.ownCatchUp), into the same summary.
+  returned(own = null) {
     const S = this.S, C = this.C, me = C.meKey, e = this.entry(me);
-    if (!pending(e)) return;
+    if (!pending(e)) {
+      if (!own) return;
+      this.g.journal(`While you were away: ${own.lines.join(' ')}`, true);
+      this.g.ui.coopAwaySummary?.({ lines: own.lines, log: own.log });
+      return;
+    }
     const r = settleReturn(e);
     for (const [id, n] of Object.entries(r.xp)) {
       const c = id === 'player' ? S.player : S.companions?.[id];
@@ -303,9 +309,9 @@ export class CoopAway {
     S.coopAway[me] = r.entry;
     C.syncSoon();
     const xpTxt = Object.entries(r.xp).filter(([, n]) => n > 0).map(([id, n]) => `${id === 'player' ? 'you' : S.companions?.[id]?.name || 'a companion'} +${n} XP`);
-    const sums = [...r.lines, xpTxt.length ? `Experience: ${xpTxt.join(', ')}.` : '', r.coin ? `Earned ${fmtCoins(r.coin)}.` : '', r.lost ? `Lost ${fmtCoins(r.lost)}.` : ''].filter(Boolean);
+    const sums = [...r.lines, xpTxt.length ? `Experience: ${xpTxt.join(', ')}.` : '', r.coin ? `Earned ${fmtCoins(r.coin)}.` : '', r.lost ? `Lost ${fmtCoins(r.lost)}.` : '', ...(own?.lines || [])].filter(Boolean);
     this.g.journal(`While you were away: ${sums.join(' ') || 'nothing much.'}`, true);
-    this.g.ui.coopAwaySummary?.({ lines: sums, log: r.log });
+    this.g.ui.coopAwaySummary?.({ lines: sums, log: [...r.log, ...(own?.log || [])] });
   }
 
   // ------------------------------------------------------------------ the host: those who are away
@@ -347,7 +353,7 @@ export class CoopAway {
   tick() {
     const C = this.C;
     if (!this.S?.coop || (C.guest && !C.ready)) return;
-    this.returned();
+    this.returned(this.g.ownCatchUp?.() || null); // (wages, upkeep and income for the days you missed: Game.ownCatchUp)
     this.write();
   }
   // Where a character away is now: { m, x, y, z, r, s, fight } or null (not in the world, or nowhere this game can

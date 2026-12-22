@@ -134,6 +134,8 @@ import { whoOf as keptWho, othersKept as keptOthers, openKept } from './coopkeep
 const SAVE_PREFIX = 'overlord_nw_save_';
 // what Nfirea Bareare pays the Swords of Darkness for his herb trip (this game's figure; the story gives none here)
 const SWORDS_FEE = 1500;
+// A co-op player back in the world: at most this many of the day turns they missed are run for what they own (ownCatchUp)
+export const OWN_CATCHUP_MAX = 30;
 // How people in town come to see what you are (Game.exposureCheck): the stare that sets them shouting, and how
 // much of it fades each second
 const STARE_AT = 2.5, STARE_FADE = 0.1;
@@ -1440,33 +1442,17 @@ export class Game {
       for (const r of ordersStarting(day, S.arcsDone)) this.rumor(r.id, r.text, r.who === 'cocytus' ? 'greenclaw' : r.who === 'albedo' || r.who === 'mare' ? 'erantel' : 'carne', r.offmap ? { offmap: true } : {});
       if (day % 3 === 0) SOC.tickNations(S, new RNG(day * 13 + 5));
     }
-    // wages
-    for (const [id, h] of Object.entries(S.hires)) {
-      if (!S.party.includes(id)) continue;
-      if (S.coin >= h.wage) { S.coin -= h.wage; }
-      else { this.journal(`${S.companions[id]?.name} leaves your service: you could not pay their wage.`); this.dismiss(id, true); }
-    }
     // commissions past their days run out (sim/commission.js)
     const gone = CM.daily(S, S.t);
     for (const id of gone) this.journal(`${S.npcs[id]?.name || 'Your hire'}'s commission has run its ${CM.COMMISSION_DAYS} days. They go home.`, true);
     if (gone.length) { this.entities.syncCompanions?.(); this.entities.syncT = 0; }
-    // your horse's fodder (rpg/horses.js)
-    const fed = HR.daily(S);
-    if (fed) this.journal(fed);
     // a battle wound is gone within the day (an eight-hour rest mends it sooner: fullRest): yours, your party's, your
     // people's, and those who walk their own road (Frieren, Rimuru, anyone of the story you let go: sim/roamers.js),
     // who camp every night (their records are the world's: the game that runs it mends them)
-    const healer = CR.hasHome(S) && Object.entries(S.made || {}).some(([id, m]) => jobNow(m) === 'healer' && !m.gone && !m.pending && S.companions[id]);
     for (const ch of [S.player, ...Object.values(S.companions)]) if (ch.injured) ch.injured = 0;
     if (this.runsWorld()) for (const n of Object.values(S.npcs)) if (n?.traveler?.injured) n.traveler.injured = 0;
-    // the people you made work, earn and cost upkeep
-    this.creationsDaily(day, healer);
-    // lands, shops and soldiering
-    this.careersDaily(day);
-    // the guild's rooms, and the Tomb
-    for (const l of GB.guildDaily(S, day)) this.journal(l);
-    this.lairDaily(day);
-    for (const l of EST.estateDaily(S, day, !!this.city?.estate)) this.journal(l);
+    // wages, upkeep and income: what is yours alone
+    this.ownDaily(day);
     this.needsNow(day); // (raiders set on your land tonight: those set to Necessary stand guard)
     if (S.estate) { TEN.folkDaily(S, !S.estate.unpaid); this.landLives(day); this.landFolk(); } // its people, paid or not, to today's work
     this.nazarickDaily(day);
@@ -1494,6 +1480,51 @@ export class Game {
     // a guild member in love with you stays that way
     for (const id of Object.keys(S.companions)) this.personaFloor(id);
     this.autosave('day');
+  }
+
+  // What is yours alone, at the day's turn: the wages of those you hired, your horse's fodder, the people you made
+  // (their work, earnings and upkeep), your careers (fiefs, shops, soldiering), the guild's rooms, your lair and your
+  // land. away: run for a co-op player who was offline (ownCatchUp): no raids on what they own and no challenges in
+  // their lair, nothing that needs them there.
+  ownDaily(day, away = false) {
+    const S = this.S;
+    // wages
+    for (const [id, h] of Object.entries(S.hires || {})) {
+      if (!S.party.includes(id)) continue;
+      if (S.coin >= h.wage) { S.coin -= h.wage; }
+      else { this.journal(`${S.companions[id]?.name} leaves your service: you could not pay their wage.`); this.dismiss(id, true); }
+    }
+    // your horse's fodder (rpg/horses.js)
+    const fed = HR.daily(S);
+    if (fed) this.journal(fed);
+    // the people you made work, earn and cost upkeep
+    const healer = CR.hasHome(S) && Object.entries(S.made || {}).some(([id, m]) => jobNow(m) === 'healer' && !m.gone && !m.pending && S.companions[id]);
+    this.creationsDaily(day, healer);
+    // lands, shops and soldiering
+    this.careersDaily(day);
+    // the guild's rooms, your lair, your land
+    for (const l of GB.guildDaily(S, day)) this.journal(l);
+    this.lairDaily(day, away);
+    for (const l of EST.estateDaily(S, day, !!this.city?.estate, Math.random, { raids: !away })) this.journal(l);
+    S.ownDay = day;
+  }
+  // A co-op player back in the world (game/coopaway.js tick): the day turns that passed while they were offline (the
+  // world's clock went on with the others; their own game ran none of them) are run now for what is theirs alone
+  // (ownDaily, away), the last OWN_CATCHUP_MAX at most. Returns { lines, log } for the summary, once; or null.
+  ownCatchUp() {
+    const S = this.S;
+    if (!S?.coop || this.mode === 'battle') return null;
+    const now = dayOf(S.t);
+    if (S.ownDay == null) { S.ownDay = now; return null; } // (a character from before this was kept: from now on)
+    if (S.ownDay >= now) return null; // (none missed; or the world was turned back since: game/coopvote.js)
+    const missed = now - S.ownDay, from = Math.max(S.ownDay + 1, now - OWN_CATCHUP_MAX + 1);
+    const t0 = S.t, coin0 = S.coin, log = [];
+    this.journal = (text) => { log.push(String(text)); };
+    try { for (let d = from; d <= now; d++) { S.t = d * DAY; this.ownDaily(d, true); } } finally { delete this.journal; S.t = t0; }
+    S.ownDay = now;
+    const delta = Math.round(S.coin - coin0), ran = now - from + 1;
+    const lines = [`${missed} day${missed > 1 ? 's' : ''} went by for what you own${ran < missed ? ` (the last ${ran} counted)` : ''}: wages, upkeep and income ${delta > 0 ? `left you ${fmtCoins(delta)} better off` : delta < 0 ? `cost you ${fmtCoins(-delta)}` : 'came out even'}.`];
+    return { lines, log: [...new Set(log)].slice(-30) };
   }
 
   // ------------------------------------------------------------------ periodic checks (every real second)
@@ -7650,10 +7681,10 @@ export class Game {
     if (dead && n?.story) this.setFlag(`${n.story}.dead`, 1);
     this.entities.syncCompanions?.();
   }
-  lairDaily(day) {
+  lairDaily(day, away = false) {
     const S = this.S, L = S.lair;
     if (!L || L.lost) return;
-    const ev = LR.daily(S, { rng: Math.random, t: S.t, lord: CH.totalLevel(S.player), here: (id) => this.lairHere(id) });
+    const ev = LR.daily(S, { rng: Math.random, t: S.t, lord: CH.totalLevel(S.player), here: (id) => this.lairHere(id), away });
     const D = LR.LAIRS[L.id];
     for (const l of ev.log) this.journal(`${D.name}: ${l}`);
     if (ev.built) this.setFlag(`lair_${L.id}.${ev.built}`, L.rooms[ev.built]);

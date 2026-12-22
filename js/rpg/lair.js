@@ -418,8 +418,9 @@ export function daily(S, ctx) {
   // the members' own pecking order: now and then one climbs past whoever is just over them (not past you)
   out.rivalry = rivalry(S, rng, t);
   if (out.rivalry) out.log.push(out.rivalry.text);
-  // a challenge to you: rare; only from your second and lieutenants who have not accepted their place
-  if (!L.challenge && t >= (L.calm || 0)) {
+  // a challenge to you: rare; only from your second and lieutenants who have not accepted their place (not while you
+  // are offline, in a co-op world: ctx.away)
+  if (!L.challenge && !ctx.away && t >= (L.calm || 0)) {
     for (const id of [...ofRank(S, 'second'), ...ofRank(S, 'lieutenant')]) {
       const m = L.m[id];
       if (!m || m.accepted || m.amb <= 0 || t < (m.next || 0) || S.npcs[id]?.away) continue;
@@ -429,8 +430,8 @@ export function daily(S, ctx) {
   }
   // notoriety: a lair full of monsters gets talked about
   L.notoriety += Math.floor(ids.length / 4);
-  // raids
-  if (!L.raid && t >= L.nextRaid) {
+  // raids (none set on the lair of a player who is offline: ctx.away)
+  if (!L.raid && !ctx.away && t >= L.nextRaid) {
     const adv = L.notoriety >= RAID.notoriety && (rng() < 0.6 || !D.raiders) && !D.late;
     L.raid = adv ? { kind: 'adventurers', at: t + RAID.warn * DAY, posted: t, seed: Math.floor(rng() * 1e9), rank: advRank(ctx.lord, L.failed || 0) }
       : { kind: 'kin', at: t + Math.round(rng() * 0.5 * DAY), seed: Math.floor(rng() * 1e9) };

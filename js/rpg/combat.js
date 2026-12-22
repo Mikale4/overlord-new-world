@@ -63,7 +63,7 @@ export function unitFromChar(c, side, o = {}) {
     s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, tatk: d.tatk || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, onHits: d.onHits, offhand: d.offhand, brew: d.brew || null },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
-    resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying || 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
+    resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying || 0, immortal: d.immortal || 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
     worldItem: d.worldItem, thrall: d.thrall, // a World Item worn; the Crown of Wisdom's hold on its wearer (no orders reach them)
     wor: d.wor && Object.keys(d.wor).length ? d.wor : null, // a Spiritualist's passives that work while a prayer or chant gathers (rpg/worship.js)
     controlled: d.thrall ? false : o.controlled ?? side === 'ally', ai: c.tactic || 'balanced', look: c.look, race: c.race, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: 1,
@@ -848,6 +848,7 @@ export class Battle {
     if (ab.itemCharges && u.ref && chargesLeft(u.ref, ab.itemCharges) <= 0) return 'No charges left';
     if (ab.copies && !this.sideHolds(u, ab.copies)) return `Your side holds no ${ITEMS[ab.copies]?.name || ab.copies}`;
     if (this.has(u, 'silence') && isSpellAb(ab)) return 'Silenced';
+    if (u.risen && id !== 'attack') return 'Risen: no spells or skills'; // True Immortality's price
     if (ab.superTier && u.kind === 'char' && totalLevel(u.ref) < 70) return 'Needs level 70';
     if (ab.xpCost && u.kind === 'char' && (u.ref.xp || 0) < xpCostOf(u.ref, ab)) return 'Not enough experience';
     if (ab.requires?.shield && !u.shield && !u.wingShield) return 'Needs a shield';
@@ -1092,7 +1093,7 @@ export class Battle {
       const t = this.unitAt(tx, tz);
       if (t && t.alive && t.summoner && this.hostile(u, t) && !this.bearsWorldItem(t)) {
         this.emit({ type: 'text', text: `A sphere of darkness opens on ${t.name} and swallows it whole.` });
-        t.undying = 0;
+        t.undying = 0; t.immortal = 0;
         this.kill(t, u);
         this.checkEnd();
         return true;
@@ -1694,7 +1695,21 @@ export class Battle {
     this.emit({ type: 'revive', uid: v.uid, src: u.uid, x: v.x, z: v.z, amount: v.hp, text: ab.revive >= 1 ? `${v.name} rises again, whole.` : `${v.name} rises again, weak but standing.` });
     return true;
   }
+  // True Immortality (a vampire with every vampire racial class at max: data/abilities.js): once a battle it dies and
+  // rises at once with full HP, its spells and skills gone for the rest of the fight (canUse, useItem: u.risen)
+  riseImmortal(t) {
+    if (t.dissolved || t.left || t.stowed) return false;
+    t.immortal = 0; t.risen = true;
+    if (t.worship) this.endWorship(t); // what it was gathering dies with it
+    this.emit({ type: 'death', uid: t.uid, text: `${t.name} falls.` });
+    t.hp = t.maxHp; t.alive = true;
+    t.statuses = [{ id: 'risen', turns: 999 }]; t.combo = null;
+    this.emit({ type: 'revive', uid: t.uid, src: t.uid, x: t.x, z: t.z, amount: t.hp, label: 'True Immortality',
+      text: `${t.name} rises again with full HP! (True Immortality: no spells or skills for the rest of the battle)` });
+    return true;
+  }
   kill(t, src) {
+    if (t.immortal > 0 && this.riseImmortal(t)) return; // True Immortality: it falls, and rises at once
     if (src === t && this.mirrorBy) src = this.mirrorBy; // felled by its own attack off Trap Trick's umbrella: hers (tkReflect)
     if (t.worship) this.endWorship(t); // a prayer or chant dies with the one who gathered it
     this.uqDying(t); // the swallowed spill out, a ghost is thrown out, a rider gets down (rpg/racial.js)
@@ -1995,10 +2010,10 @@ export class Battle {
     if (!t || !t.alive || !this.hostile(u, t)) return;
     if (this.bearsWorldItem(t)) { this.emit({ type: 'immune', uid: t.uid, text: `The World Item ${t.name} bears holds against Longinus. The spear is spent for nothing.` }); return; }
     this.emit({ type: 'text', text: `${by === 'ouroboros' ? 'Longinus\'s power, copied by Ouroboros,' : 'Longinus'} pierces ${t.name}, and ${t.name} is erased from the world.` });
-    t.undying = 0;
+    t.undying = 0; t.immortal = 0;
     this.kill(t, u);
     this.emit({ type: 'text', text: `The spear takes ${u.name} with it.` });
-    u.undying = 0;
+    u.undying = 0; u.immortal = 0;
     this.kill(u, null);
     this.checkEnd();
   }
@@ -2037,7 +2052,7 @@ export class Battle {
     if (U.cast) {
       const abId = U.cast;
       const ab = ABILITIES[abId];
-      if (this.has(u, 'silence')) return false; // a scroll is read aloud
+      if (this.has(u, 'silence') || u.risen) return false; // a scroll is read aloud (and is magic: none after True Immortality)
       const cells = this.targetCells(u, abId);
       if (!cells.some(([x, z]) => x === tx && z === tz)) return false;
       stack.n--; if (stack.n <= 0) inv.splice(inv.indexOf(stack), 1);

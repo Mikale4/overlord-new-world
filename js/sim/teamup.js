@@ -47,7 +47,7 @@ export const BUILDS = {
   gagaran: { classes: [['warrior', 15], ['fighter', 10], ['berserker', 5]], equip: { main: 'fel_iron', body: 'gaze_bane' } },
   tia: { classes: [['thief', 15], ['ninja', 10], ['assassin', 4]], equip: { main: 'shortsword_steel', off: 'dagger_steel', body: 'studded_armor' } },
   tina: { classes: [['thief', 15], ['ninja', 10], ['assassin', 4]], equip: { main: 'shortsword_steel', off: 'dagger_steel', body: 'studded_armor' } },
-  evileye: { race: 'vampire', classes: [['vampire', 5], ['true_vampire', 5], ['mage', 15], ['archmage', 5], ['summoner', 10], ['necromancer', 5]], equip: { main: 'staff_oak', body: 'robe' } },
+  evileye: { race: 'vampire', classes: [['vampire', 5], ['blood_magus', 5], ['mage', 15], ['archmage', 5], ['summoner', 10], ['necromancer', 5]], equip: { main: 'staff_oak', body: 'robe' } },
 };
 
 export const team = (S, tid) => S.teams?.[tid] || null;

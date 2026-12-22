@@ -750,6 +750,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   and how society treats it. Race traits are all real rules: elves get +10 evasion in battles fought in the forest,
   goblins are harder to notice and hit 15% harder from behind or from hiding, lizardmen swim 60% faster, and
   vampires drink 10% of the damage their weapon hits deal and regenerate 1% of max HP each turn in battle.
+- **True Vampire** is the vampire's last racial class: one level, opened only when Vampire, Blood Knight, Blood
+  Magus and Night Stalker are all at 5 (the owner's rule). With it come two passives (Vampire race, True Vampire):
+  **Daywalker**, the sun no longer weakens you (no more -15% damage and defence outdoors by day, and the Sunlight
+  spell cannot leave you weakened; holy and fire still hurt as before), and **True Immortality**: once a battle, when
+  you die you rise at once with full HP, but for the rest of that battle you have only your plain attack, moving,
+  waiting and potions (no spells, scrolls or active skills; passives still work). Being erased (Longinus, a Black
+  Hole) is not a death you rise from. An older save with True Vampire above 1 gets those levels back to choose again.
 - The eight races added from the books and the battle maids:
   - **Half-Elf:** +1 attribute point at creation, +5% experience, +4 accuracy, mind effects 10% weaker.
   - **Werewolf** (like Lupusregina Beta): +1 move in battle, +5 accuracy, regenerates 2% of max HP each turn, and

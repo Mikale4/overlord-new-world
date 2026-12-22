@@ -93,6 +93,10 @@ export const ABILITIES = {
   pt_lazy: { name: 'Lazy', kind: 'passive', school: 'martial', personality: true, mods: { regen: 0.03 }, desc: 'Their personality: well rested, they regain 3% of their maximum HP each turn in battle.' },
   pt_jealous: { name: 'Jealous', kind: 'passive', school: 'martial', personality: true, mods: { atkPct: 0.08 }, desc: 'Their personality: +8% damage.' },
   pt_cowardly: { name: 'Cowardly', kind: 'passive', school: 'martial', personality: true, mods: { eva: 6, move: 1, atkPct: -0.1, traits: ['coward'], panic: 1 }, desc: 'Their personality: +6 Evasion and +1 Move, but 10% less damage. Below 30% HP, a 1 in 3 chance each turn to panic and be Afraid for a turn; under the AI they run when hurt.' },
+  // True Vampire, the vampire's one-level capstone (every other vampire racial class at max first: character.js
+  // lineMastered). The rule is the owner's; the numbers are this game's own.
+  daywalker: { name: 'Daywalker', kind: 'passive', school: 'racial', mods: { sunproof: 1, immune: ['sunweak'] }, desc: 'True Vampire (the vampire\'s last racial class, one level, opened only with Vampire, Blood Knight, Blood Magus and Night Stalker all at max). The sun no longer weakens you: no more 15% less damage and defence outdoors by day, hood or no hood, and the Sunlight spell cannot leave you weakened. Holy and fire still hurt you as much as before.' },
+  true_immortality: { name: 'True Immortality', kind: 'passive', school: 'racial', mods: { immortal: 1 }, desc: 'True Vampire (the vampire\'s last racial class, one level, opened only with Vampire, Blood Knight, Blood Magus and Night Stalker all at max). Once a battle, when you die you rise again at once with full HP. From then until the battle ends you cannot cast spells, read scrolls or use any active skill: only your plain attack, moving, waiting and potions. Your passives still work. (Something that erases you outright, like Longinus, is not a death you rise from.)' },
   bloodlust: { name: 'Bloodlust', kind: 'passive', school: 'martial', mods: { killHeal: 0.15 }, desc: 'Each time you kill a foe you recover 15% of your maximum HP.' },
   instant_slash: { name: 'Martial Art: Instant Slash', kind: 'melee', school: 'martial', sp: 10, cd: 2, range: 1, power: 1.5, dtype: 'weapon', target: 'enemy', critBonus: 40, acc: 25, desc: 'Needs a sword, katana, greatsword or dagger. A lightning-fast draw-cut at an adjacent enemy: 150% weapon damage, +25 accuracy and +40% critical chance.', requires: { weapon: ['sword', 'katana', 'greatsword', 'dagger'] } },
   sixfold_slash: { name: 'Martial Art: Sixfold Slash', kind: 'melee', school: 'martial', sp: 22, cd: 4, range: 1, power: 0.55, hits: 6, dtype: 'weapon', target: 'enemy', desc: 'Needs a sword, katana or greatsword. Gazef Stronoff\'s signature art: six cuts at one adjacent enemy, each rolled separately for 55% weapon damage (330% if all six land).', requires: { weapon: ['sword', 'katana', 'greatsword'] } },
@@ -472,7 +476,7 @@ export const STATUS_NAMES = {
   stun: 'Stunned', sleep: 'Asleep', charm: 'Charmed', fear: 'Afraid', root: 'Rooted', slow: 'Slowed', haste: 'Hasted', poison: 'Poisoned', burn: 'Burning', fester: 'Festering',
   bleed: 'Bleeding', regen: 'Regenerating', blind: 'Blinded', atk_up: 'Attack up', atk_down: 'Attack down', def_up: 'Defence up', def_down: 'Defence down',
   mdef_up: 'Magic defence up', eva_up: 'Evasion up', acc_up: 'Accuracy up', shield: 'Shielded', hidden: 'Hidden', mark: 'Marked', taunt: 'Taunted',
-  guarded: 'Guarded', fortress: 'Fortress', rage: 'Rage', bless: 'Blessed', flameblade: 'Flame blade', defend: 'Defending', sunweak: 'Sunlight weakness',
+  guarded: 'Guarded', fortress: 'Fortress', rage: 'Rage', bless: 'Blessed', flameblade: 'Flame blade', defend: 'Defending', sunweak: 'Sunlight weakness', risen: 'Risen',
   wet: 'Soaked', frozen: 'Frozen', guard: 'On guard', overwatch: 'Overwatch', empower: 'Empowered', offguard: 'Off guard', rout: 'Routing', sheathed: 'Blade sheathed',
   silence: 'Silenced', mindward: 'Mind guarded', widen: 'Widen Magic', twin: 'Twin Magic', triplet: 'Triplet Magic', penetrate: 'Penetrate Magic', silentcast: 'Silent Magic',
   ward_fire: 'Warded: fire', ward_cold: 'Warded: cold', ward_lightning: 'Warded: lightning', ward_negative: 'Warded: negative energy', ward_holy: 'Warded: holy',
@@ -487,6 +491,7 @@ export const STATUS_NAMES = {
 // Festering (combat.js heal): every heal on a festering unit restores this share of it
 export const FESTER_HEAL = 0.5;
 export const STATUS_HELP = {
+  risen: 'died and rose again (True Immortality): no spells, scrolls or active skills for the rest of the battle; plain attacks and passives still work',
   sheathed: 'their next melee blow comes from the sheath: +25% damage, +20% critical chance',
   stun: 'loses their next turn', sleep: 'skips turns until damaged (a succubus\'s sleep lasts its turns, blows or not)', charm: 'attacks their own side until damaged (a succubus\'s charm lasts its turns, blows or not); leaves yours alone', frozen: 'loses a turn', fear: 'runs away and deals 20% less damage',
   root: 'cannot move', slow: 'turns come 40% later, 1 less move', haste: 'turns come 50% sooner, 1 more move', poison: 'takes damage each turn', burn: 'takes fire damage each turn',

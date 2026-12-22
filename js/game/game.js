@@ -816,6 +816,8 @@ export class Game {
     if ((!S.coop || this.coop?.host) && !S.noGreyrat) spawnGreyrat(S); // (a world made without him: see newGame)
     // attribute points are paid as levels are earned now (character.js payAttrPoints): an older save's waiting levels pay theirs
     for (const c of [S.player, ...Object.values(S.companions || {})]) if (c?.classes) CH.payAttrPoints(c);
+    // True Vampire is one level now: anyone holding more gets the rest back to choose again
+    for (const c of [S.player, ...Object.values(S.companions || {})]) { const n = c?.classes && CH.trimTrueVampire(c); if (n) this.journal(`True Vampire is a single level now: ${c === S.player ? 'your' : c.name + "'s"} other ${n} level${n > 1 ? 's are' : ' is'} free to choose again.`); }
     // Frieren's Constitution went from 12 to 16 (sim/frieren.js upgradeFrieren): every build of hers in this save, once
     for (const c of [...Object.values(S.companions || {}), S.npcs?.frieren?.traveler, S.npcs?.frieren?.fellowBuild]) upgradeFrieren(c);
     // her build at the start is level 73 now (sim/frieren.js FRIEREN_BUILD): one still on her road gets it, once

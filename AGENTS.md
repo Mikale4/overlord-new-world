@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Vampire capstone: True Vampire, Daywalker, True Immortality.** (Owner's rule.) `true_vampire` is now `max: 1`, req
+  vampire/blood_knight/blood_magus/night_stalker all 5, grants both old skills at 1. character.js `racialLine`/
+  `lineMastered` (every racial class whose root is the race, at max) → knownAbilities adds `daywalker` (mods
+  `sunproof` + immune `sunweak`; derived skips the sun penalty) and `true_immortality` (`immortal`). combat.js
+  `riseImmortal` from `kill()`: death + revive events, full HP, statuses cleared to `risen`; `canUse` refuses all but
+  `attack` while `u.risen`, scrolls too. Erase/Black Hole zero `immortal`. `trimTrueVampire` on load refunds levels
+  over 1 as pendingLevels (with growth). Evileye's teamup kit swapped true_vampire 5 → blood_magus 5.
+  tests/vampire_mastery.test.mjs (7).
 - **Guest toggles back, and a fourth for Rudeus.** (The owner tried "no toggles" (4b6585cd9) and reverted it.)
   Creation step 5 has `data-greyrat` → `st.rudeus` → `cfg.rudeus` beside the other three boxes. newGame spawns him
   unless `cfg.rudeus === false`, and then sets `S.noGreyrat`, which loadState checks before its spawnGreyrat (a world

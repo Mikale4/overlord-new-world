@@ -247,6 +247,7 @@ export function knownAbilities(c) {
   const uq = !c.monster && uqId(c.race); // the race's Unique race passive (data/unique.js)
   if (uq) set.add(uq);
   if (!c.monster && c.race === 'fallen_angel' && (c.classes?.bard || 0) > 0) set.add('fallen_muse'); // a Fallen Angel Bard's Song of the Fall
+  if (lineMastered(c, 'vampire')) { set.add('daywalker'); set.add('true_immortality'); } // True Vampire, with the line it needs
   for (const t of c.traits || []) if (ABILITIES['pt_' + t]) set.add('pt_' + t); // personality (data/personality.js)
   // a racial ability in your calling's form replaces the plain one, but not the same skill a job class gives (a
   // Ranger's own Volley stays when a Sky Archer's Volley takes its gun form)
@@ -512,7 +513,7 @@ export function derived(c, ctx = {}) {
   if (resist.mental === 0) { immune.add('charm'); immune.add('fear'); immune.add('sleep'); }
   // Vampires are weakened in sunlight unless hooded.
   let sunWeak = false;
-  if (race.sunWeak && ctx.sun) {
+  if (race.sunWeak && ctx.sun && !P('sunproof')) { // (Daywalker: the sun no longer touches a vampire who has mastered the line)
     const head = ITEMS[c.equip.head];
     if (!(head && (head.disguise || 0) > 0)) { sunWeak = true; def *= 0.85; } // and 15% less damage (the battle's Sunlight status; hitDamage for the sheet)
   }
@@ -549,7 +550,7 @@ export function derived(c, ctx = {}) {
     L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8) + slipMove, slipMove, speed,
     weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, gun: !!W.gun, pierce: W.pierce || 0,
     atkFlat, atkPct, matk, natk, heal, patk, pres, worship, tatk, wor, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
-    dmgTypePct, bane, traits, traitN, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null, onHits: AF.onHitsOf(w), brew: w.brewFx || null,
+    dmgTypePct, bane, traits, traitN, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), immortal: P('immortal') > 0 ? 1 : 0, avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null, onHits: AF.onHitsOf(w), brew: w.brewFx || null,
     ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
     saviorK: ITEMS[c.equip?.main]?.savior ? saviorMul(c) : 1, // World Savior in the main hand: what it has grown to (hitDamage)
     nullify: P('nullify'), spellImmune: P('spellImmune'), standoff: P('standoff'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
@@ -1097,6 +1098,27 @@ export function unmakeLevels(c, o = {}) {
 }
 
 // The race a racial class belongs to: its own race requirement, or that of the class it grows from.
+// A race's whole racial line: its own racial classes and every branch that grows from them (the vampire's: Vampire,
+// True Vampire, Blood Knight, Blood Magus and Night Stalker). Mastered: every one of them at its max level.
+const LINES = {};
+export function racialLine(race) { return (LINES[race] ||= Object.keys(CLASSES).filter((k) => CLASSES[k].racial && (racialRoot(k) || []).includes(race))); }
+export function lineMastered(c, race) {
+  if (c?.monster || classRace(c) !== race) return false;
+  const line = racialLine(race);
+  return line.length > 0 && line.every((k) => (c.classes?.[k] || 0) >= (CLASSES[k].max || 1));
+}
+// True Vampire went from 5 levels to 1 (the owner's rule): levels over it in an older save are given back to be
+// chosen again, with the growth they gave (as the Seeds of the World Tree do). Returns how many.
+export function trimTrueVampire(c) {
+  const cl = CLASSES.true_vampire, lv = c?.classes?.true_vampire || 0, n = lv - cl.max;
+  if (n <= 0) return 0;
+  for (const [a, g] of Object.entries(cl.growth || {})) c.grow[a] = (c.grow[a] || 0) - g * n;
+  c.classes.true_vampire = cl.max;
+  c.peak = Math.max(c.peak || 0, totalLevel(c) + n);
+  c.pendingLevels = (c.pendingLevels || 0) + n;
+  clampVitals(c);
+  return n;
+}
 export function racialRoot(id, seen = new Set()) {
   const cl = CLASSES[id];
   if (!cl || seen.has(id)) return null;

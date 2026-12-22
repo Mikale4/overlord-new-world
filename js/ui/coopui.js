@@ -61,6 +61,11 @@ export function installCoopUI(UI) {
     const here = C.worlds(), onDevice = new Set(here.map(w => w.id));
     const slots = g.listSaves().filter(s => s.meta).map(({slot, meta}) =>
       `<option value="${slot}">${slot} · ${esc(meta.name)} · Lv ${meta.lvl} · Day ${meta.day} · ${esc(this.ago(meta.real))}</option>`).join('');
+    // (characters made in online worlds on this device, to bring to another world or found a new one: Game.onlineChars)
+    let online = [];
+    try { online = g.onlineChars(); } catch (e) { console.warn('Online characters:', e); }
+    const onl = online.map((c, i) => `<option value="@${i}">${esc(c.world)} · ${esc(c.name)} · Lv ${c.lvl} · Day ${c.day}</option>`).join('');
+    const brought = (slots && onl ? `<optgroup label="Solo saves">${slots}</optgroup><optgroup label="Online characters">${onl}</optgroup>` : slots || onl);
     const m = this.open('wide coop', `<div class="coop-head"><h2>Online co-op</h2>${signed ? `<span class="coop-me" title="Your account">${icon('user')}${esc(me.name)}</span>` : ''}</div>
       <p class="muted coop-intro">One New World with up to ${MAX_MEMBERS} friends at the same time, each with your own character.</p>
       ${note ? `<p class="bad">${esc(note)}</p>` : ''}
@@ -71,10 +76,11 @@ export function installCoopUI(UI) {
       <div class="coop-sec"><h3>Start or join</h3></div>
       <div class="coop-start">
         <div class="coop-panel"><b>${icon('castle')}New world</b>
-          <div class="coop-inline"><input id="coopnew" maxlength="32" placeholder="World name"><button class="btn primary" data-new>Create</button></div></div>
+          <div class="coop-inline"><input id="coopnew" maxlength="32" placeholder="World name"><button class="btn primary" data-new>Create</button></div>
+          ${brought ? `<label class="coop-sub">Play as<select data-founder><option value="">Make a new one</option>${brought}</select></label>` : ''}</div>
         <div class="coop-panel"><b>${icon('people')}Join by code</b>
           <div class="coop-inline"><input id="coopcode" maxlength="5" placeholder="CODE" autocapitalize="characters" spellcheck="false" class="coop-code"><button class="btn primary" data-join>Join</button></div>
-          ${slots ? `<label class="coop-sub">Bring a character on your first visit<select data-visitor><option value="">Make a new one</option>${slots}</select></label>` : ''}</div>
+          ${brought ? `<label class="coop-sub">Bring a character on your first visit<select data-visitor><option value="">Make a new one</option>${brought}</select></label>` : ''}</div>
         ${slots ? `<div class="coop-panel"><b>${icon('globe')}Open a solo save online</b>
           <div class="coop-inline"><select data-solo>${slots}</select><button class="btn" data-share>Open</button></div>
           <small class="muted">Plays from a copy: your save slot stays as it is.</small></div>` : ''}
@@ -92,7 +98,8 @@ export function installCoopUI(UI) {
       if (m.busy || !name()) return;
       m.busy = true;
       try {
-        const S = slot ? await g.soloSnapshot(slot) : null;
+        const o = slot?.[0] === '@' ? online[+slot.slice(1)] : null;
+        const S = o ? g.onlineSnapshot(o.id, o.who) : slot ? await g.soloSnapshot(slot) : null;
         if (this.modal === m) go(S);
       } catch (e) { this.toast(e.message); }
       finally { m.busy = false; }
@@ -289,6 +296,8 @@ export function installCoopUI(UI) {
     this.bind(m, '[data-new]', () => {
       if (!name()) return;
       const wn = m.querySelector('#coopnew').value.trim() || `${C.me().name}'s world`;
+      const pick = m.querySelector('[data-founder]')?.value;
+      if (pick) return read(pick, (S) => this.coopFoundWith(C.newWorld(wn), S));
       this.close(true); Dir.stopBrowse();
       this.showCreate({ coopNew: C.newWorld(wn) });
     });
@@ -393,6 +402,32 @@ export function installCoopUI(UI) {
     if (g.loadState(S) !== false) this.coopHost(true);
   };
   // (opening a saved world that someone else has open: back to Online, its code ready to join)
+  // A new world founded by a character you already have (a solo save's, or one from another online world): it arrives
+  // with its levels, gear and bag, and the world it came from keeps it as it is. The guests are chosen here, as they
+  // are at character creation.
+  P.coopFoundWith = function coopFoundWith(W, visitor) {
+    const g = this.g;
+    const box = (k, text) => `<label class="chk"><input type="checkbox" data-g="${k}" checked> ${text}</label>`;
+    const lvl = Object.values(visitor.player?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || 1;
+    const m = this.open('small', `<h2>${esc(W.name)}</h2>
+      <p class="muted">A new world, founded by ${esc(visitor.player?.name || 'your character')} (level ${lvl}), who comes with the same levels, gear and bag. Where the character came from, it stays as it is.</p>
+      ${box('rimuru', 'Guest · Rimuru Tempest (wandering slime)')}
+      ${box('frieren', 'Guest · Frieren (travels alone and can claim wilderness treasure)')}
+      ${box('traptrick', 'Guest · Trap Trick (a stage magician found only at night, somewhere high; card magic of her own)')}
+      ${box('rudeus', 'Guest · Rudeus Greyrat (a travelling mage who studies on the road and builds Magic Armor)')}
+      <div class="row"><button class="btn primary" data-go>Create</button><button class="btn" data-back>Back</button></div>`);
+    this.bind(m, '[data-back]', () => this.openCoop());
+    this.bind(m, '[data-go]', () => {
+      const on = (k) => !!m.querySelector(`[data-g="${k}"]`)?.checked;
+      const cfg = { origin: 'carne', rimuru: on('rimuru'), frieren: on('frieren'), traptrick: on('traptrick'), rudeus: on('rudeus') };
+      this.close(true); Dir.stopBrowse(); this.setScreen(null);
+      g.coopNewWorld(cfg, W, visitor).then(() => this.coopChanged()).catch((e) => {
+        g.save(g.coopSlot(), true);
+        g.toTitle();
+        this.openCoop(e.message || String(e));
+      });
+    });
+  };
   P.coopHost = function coopHost(fromSaved = false, session = null) {
     const g = this.g, code = g.S?.coop?.code;
     this.toast('Opening your world to others…');

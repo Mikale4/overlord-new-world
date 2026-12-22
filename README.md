@@ -2954,6 +2954,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     asks for reduced motion, and its initial where the device can't draw 3D, or for a character last saved before
     this version until it is played again). Below them: New world, Join by code (with the character to bring on a first visit) and
     Open a solo save online, then the open worlds listed nearby.
+    **Bringing a character you already have.** New world's **Play as** and Join's **Bring a character** list your solo
+    saves and your characters made in online worlds (this device's own in each world it has, and your others that
+    world keeps). The character arrives with its levels, gear, bag and coin, not its companions or its old world's
+    story; where it came from, it stays as it is (a copy). A new world founded this way asks for its four guests
+    (Rimuru, Frieren, Trap Trick, Rudeus) as character creation does. A character in a world this device has never
+    opened can be brought once you have played it here.
     **Deleting a character** (Manage, top right of Your worlds). Manage turns each row's Play into **Delete**. Deleting
     a character from a shared world removes it from that world for good, on all your devices: the world's checkpoint
     and your account's list lose it, and the world notes the deletion, so a device that still has an old copy can't

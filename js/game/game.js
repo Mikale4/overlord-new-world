@@ -129,6 +129,7 @@ import '../cine/scenes/demo.js';
 import '../cine/scenes/shalltear.js';
 import { guardianTalk } from './guardtalk.js';
 import { KEEPER_SITES } from '../data/bosses.js';
+import { whoOf as keptWho, othersKept as keptOthers, openKept } from './coopkeep.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
 // what Nfirea Bareare pays the Swords of Darkness for his herb trip (this game's figure; the story gives none here)
@@ -462,7 +463,7 @@ export class Game {
   // ------------------------------------------------------------------ new game / save / load
   newGame(cfg) {
     const CP = this.coopPending; this.coopPending = null;
-    const visitor = CP?.share && CP.visitor;
+    const visitor = CP?.visitor || null; // (joining someone's world, or founding a new one: coopNewWorld)
     const race = RACES[visitor ? visitor.player.race : cfg.race];
     const player = visitor?.player || CH.newCharacter({ id: 'player', name: cfg.name, race: cfg.race, sex: cfg.sex, look: cfg.look, attrs: cfg.attrs, cls: cfg.cls, isPlayer: true, karma: 0, bio: cfg.bio || '', rollSeed: cfg.rollSeed, picks: cfg.picks });
     const inv = visitor?.inv || [];
@@ -585,6 +586,35 @@ export class Game {
     if (!S?.player || S.coop || S.dead) throw new Error('Choose a living single-player character.');
     return S;
   }
+  // Your characters made in online worlds on this device (Online: "Bring a character", New world "Play as"): this
+  // device's own in each world it has, and your others that world keeps (game/coopkeep.js). [{ id, world, who, name,
+  // lvl, day }], the newest world first. Dead ones are left out.
+  onlineChars() {
+    const C = this.coop, key = C.me()?.key, out = [];
+    for (const w of C.worlds()) {
+      let S = null;
+      try { S = C.savedWorld(w.id); } catch (e) { console.warn(e); }
+      if (!S?.player || !S.coop) continue;
+      const lvl = (P) => Object.values(P?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || P?.lvl || 1;
+      if (!S.dead) out.push({ id: w.id, world: S.coop.name || w.name, who: keptWho(S), name: S.player.name, lvl: lvl(S.player), day: Math.floor((S.t || 0) / 86400) + 1 });
+      for (const c of keptOthers(S, key)) out.push({ id: w.id, world: S.coop.name || w.name, who: c.who, name: c.name, lvl: c.lvl, day: c.day });
+    }
+    return out;
+  }
+  // A detached copy of one of those characters, to bring into another world or found a new one with (Game.newGame's
+  // visitor: the character, its gear and bag). The world it came from keeps it as it is.
+  onlineSnapshot(id, who) {
+    const C = this.coop, S = C.savedWorld(id);
+    if (!S?.player || !S.coop) throw new Error('That world\'s save could not be read on this device.');
+    let src = S;
+    if (who && who !== keptWho(S)) {
+      const c = keptOthers(S, C.me()?.key).find((x) => x.who === who);
+      src = c && openKept(c, S.coop);
+      if (!src?.player) throw new Error('That character is no longer kept in its world.');
+    } else if (S.dead) throw new Error('Choose a living character.');
+    if (src.dead) throw new Error('Choose a living character.');
+    return JSON.parse(JSON.stringify({ player: src.player, inv: src.inv || [], coin: src.coin || 0, learnedRecipes: src.learnedRecipes || [], t: src.t || 0 }));
+  }
   hostSnapshot(S, name) {
     const resume = S.privateWorld;
     // Never replace a newer local campaign by picking an old solo autosave.
@@ -609,7 +639,8 @@ export class Game {
     return false;
   }
   // A new co-op world, opened for others as soon as it is made: W from Coop.newWorld.
-  coopNewWorld(cfg, W) { this.coopPending = { world: W }; this.newGame(cfg); return this.coop.openHost(); }
+  // (visitor: a character you brought, from a solo save or another world, who founds it: Online, New world, Play as)
+  coopNewWorld(cfg, W, visitor = null) { this.coopPending = { world: W, visitor }; this.newGame(cfg); return this.coop.openHost(); }
   // Your first character in a world someone else hosts (m: the host's welcome).
   coopNewCharacter(cfg, m, visitor = null) {
     this.coopPending = { world: m.world, share: m.share, time: m.time, visitor };

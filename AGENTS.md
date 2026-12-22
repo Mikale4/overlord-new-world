@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Online characters can join other worlds and found new ones.** game.js `onlineChars()` (each on-device co-op
+  save's own character + `othersKept`, dead left out) and `onlineSnapshot(id, who)` (a detached {player, inv, coin,
+  learnedRecipes, t}; kept alts via `openKept`). coopui.js: one `brought` option list (solo optgroup + online
+  `@i` values) feeds Join's `data-visitor` and New world's new `data-founder`; `read()` picks onlineSnapshot for `@`.
+  `coopFoundWith(W, visitor)` asks the four guest boxes, then `coopNewWorld(cfg, W, visitor)`; newGame now takes
+  `CP.visitor` without `CP.share`. Far (never-on-device) worlds' characters are not listed. tests/online_bring.test.mjs (4).
 - **Vampire capstone: True Vampire, Daywalker, True Immortality.** (Owner's rule.) `true_vampire` is now `max: 1`, req
   vampire/blood_knight/blood_magus/night_stalker all 5, grants both old skills at 1. character.js `racialLine`/
   `lineMastered` (every racial class whose root is the race, at max) → knownAbilities adds `daywalker` (mods

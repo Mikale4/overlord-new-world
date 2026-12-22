@@ -2933,6 +2933,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     one (or each day). Away, your character goes with them a pace behind and fights on Auto, and you come back to the
     pay and half of what it learned. It ends when done, after 10 days, or when either of you leaves the party or the
     world; whatever was not earned goes back to the hirer.
+    A member of someone's party can hire too. Whoever they hire takes one of the leader's free places (no free place,
+    no hire: a party is still the leader plus 4 at most, or 3 without a guild or lair). A player they hire joins the
+    party through its leader. A character they hire fights on Auto in every fight the party fights together: the
+    member's own, and the ones the others start (not in the Tomb, not in a fight between players).
   - **Votes** (`js/game/coopvote.js`). The host can ask, from the co-op panel, to turn the world back to any dawn
     since the world began (back to Day 1), to change the clock's speed (10×, 20× or 30×), or to remove a member. The others vote with a bar at the top of the screen; it passes with a
     majority of *all* the other members voting yes (2 of 3, 3 of 4), within two minutes; a rewind needs only two people,
@@ -6127,7 +6131,7 @@ These are honestly missing or only partial. None of them has a button pretending
   premises another player owns, votes, what your character does while you are offline (guarding a lair, not a
   guild), hiring players, players' guilds and lairs, players on the wanted posters, and the Proving Ground across
   worlds (which needs the save program redeployed once). The save program can't fight ladder bouts itself, so the
-  challenger's game reports them (see The Proving Ground across worlds). A party member's hires do not come into fights their leader starts. Wages, upkeep and income do not run for a player who is offline.
+  challenger's game reports them (see The Proving Ground across worlds). Wages, upkeep and income do not run for a player who is offline.
   Simultaneous turns in a fight together are not built.
 
 - **The workers' raid happens on its one night.** You can come in late (until half past one), by the doors, or by

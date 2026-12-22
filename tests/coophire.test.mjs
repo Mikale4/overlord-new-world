@@ -27,7 +27,7 @@ function world({ renHere = false } = {}) {
     person(k) { return this.here[k] ? { key: k, name: this.nameOf(k) } : null; },
     send(to, m) { if (to === 'A') { handlers.get(m.k)?.('A', m); return true; } if (!this.here[to]) return false; sent.push([to, m]); return true; },
     syncSoon() {}, mapId: () => 'world', players: new Map(),
-    party: { p: null, leader: false, inParty: () => false, room: () => 3, activeComps: () => [], add(k, n) { this.added = [k, n]; } },
+    party: { p: null, leader: false, inParty: () => false, room: () => 3, activeComps: () => [], add(k, n) { this.added = [k, n]; }, bring(k, n) { this.brought = [k, n]; this.add(k, n); }, asked: new Map() },
     deliver(from, m) { handlers.get(m.k)?.(from, m); },
   };
   const g = { S, journal: (t) => lines.push(t), ui: { toast: (t) => lines.push('toast: ' + t) }, sfx() {}, entities: {}, maxParty: () => 3, partyChars: () => [S.player], monsterAlly() { throw new Error('none'); } };
@@ -192,4 +192,47 @@ test('by the day: one day\'s pay at each day\'s turn; it runs out', () => {
   assert.equal(S.coopAway.R.got.coin, 200);
   C.hire.flush();
   assert.equal(S.coin, 800, 'all earned: nothing back');
+});
+
+test('a member of a party hires too; a player they hire joins the party through its leader', () => {
+  const { S, C, sent } = world({ renHere: true });
+  renAway(S, { per: 50, n: 2, unit: 'battle' });
+  S.coopAway.R.act = 'train'; S.coopAway.R.forHire = true;
+  // Alda is a member of Bea's party, which has a place free
+  C.party.p = { id: 'p1', leader: 'B', members: [{ key: 'B' }, { key: 'A' }] }; C.party.leader = false;
+  assert.equal(C.hire.problem('R'), null, 'not only the leader');
+  assert.equal(C.hire.hire('R'), null);
+  assert.equal(sent.at(-1)[1].k, 'h.ask');
+  assert.equal(sent.at(-1)[1].lead, 'B', 'they are told whose party they would join');
+  C.deliver('R', { k: 'h.yes', terms: { per: 50, n: 2, unit: 'battle' }, comps: 0 });
+  assert.deepEqual(C.party.brought, ['R', 0], 'brought in through the leader');
+  // no free place in the party: refused before anything is paid
+  C.party.room = () => 0;
+  S.coopJobs = {};
+  assert.match(C.hire.problem('R'), /no free place/);
+});
+
+test('the one asked by a member takes the word of that member\'s leader', () => {
+  const { S, C } = world({ renHere: true });
+  S.coopForHire = true; S.coopTerms = { per: 50, n: 2, unit: 'battle' };
+  C.here.B = true;
+  let answer = null;
+  C.hire.g.ui.coopPrompt = (text, y, n, cb) => { answer = cb; };
+  C.deliver('B', { k: 'h.ask', terms: { per: 50, n: 2, unit: 'battle' }, lead: 'K' });
+  answer(true);
+  assert.ok(C.party.asked.has('B') && C.party.asked.has('K'), 'the hirer and their party\'s leader');
+});
+
+test('a member\'s stand-ins come into the fights the others start, by the contracts their kit names', () => {
+  const { S, C } = world();
+  renAway(S);
+  const j = H.openJob('B>R:1', { per: 40, n: 3, unit: 'battle', by: 'B', byName: 'Bea', to: 'R', toName: 'Ren', stand: true, comps: 0 }, S.t);
+  S.coopJobs = { [j.id]: j };
+  const us = C.hire.memberStands('B', [j.id], {});
+  assert.equal(us.length, 1);
+  assert.equal(us[0].standIn, j.id); assert.equal(us[0].owner, 'B', 'under the member who hired them'); assert.equal(us[0].controlled, false, 'on Auto');
+  assert.deepEqual(C.hire.memberStands('X', [j.id], {}), [], 'not theirs: nobody');
+  assert.deepEqual(C.hire.memberStands('B', ['B>R:other'], {}), [], 'a contract this game does not know: nobody');
+  S.coopJobs[j.id] = H.endJob(j, 'let_go');
+  assert.deepEqual(C.hire.memberStands('B', [j.id], {}), [], 'a contract that is over: nobody');
 });

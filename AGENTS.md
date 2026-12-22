@@ -126,6 +126,15 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Co-op: a party member's hires join the leader's fights (#337).** coophire.js: problem() no longer refuses a
+  member ("Only the leader..."), only when the party has no room (`P.room()`, which for a member is its leader's free
+  places); hire() sends `lead` in h.ask, gotAsk sets `P.asked` for that leader too; gotOpened calls
+  `C.party.bring`. `unitsOf(j, ctx)` (standUnits uses it) and `memberStands(key, ids, ctx)` (on, stand, by===key, id
+  in the kit's list; owner = key). coopparty.js: `hired()` = C.hire.placesTaken(); update() sends p.comps =
+  active + hired; changed() allows room + free - hired; `bring`/`gotBring` (p.bring: the leader adds a player a
+  member hired). coopbattle.js: kit() adds `stands` (contract ids, none in the Tomb); unitsFor (side 'ally', not in
+  the Tomb) adds `memberStands` with the member's hint. Tests: coophire (3 new), coopparty (1), coopbattle (1); all
+  coop*.test 157 pass. Docs: ONLINE.md (Hiring a player), README (Hiring players; not-finished bullet).
 - **Sun icon on the HUD (#340, owner said "Yes, do that").** ui.js `sunState(c)`: 'weak' when a sunWeak race (Vampire)
   gets `CH.derived(c, {sun}).sunWeak` from `g.battleCtx().sun` (daylight, open sky over the player); 'hooded' when a
   head item with `disguise` > 0 is all that stops it; null otherwise (Daywalker/sunproof, shade, night, in battle).

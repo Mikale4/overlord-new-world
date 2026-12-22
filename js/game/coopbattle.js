@@ -98,7 +98,10 @@ export class CoopBattle {
       return { id: n.id, ref: JSON.parse(JSON.stringify(u.ref)), hired: hired ? 1 : 0, caution: C?.caution || 0, lvl: n.lvl || 1 };
     };
     const helpers = g.tomb ? [] : [...TU.withYou(S).map((n) => helper(n, false)), ...CM.hiredIds(S).map((id) => S.npcs[id]).filter((n) => n && n.alive !== false).map((n) => helper(n, true))];
-    return { chars: g.partyChars().map((c) => JSON.parse(JSON.stringify(c))), bag, helpers };
+    // and the characters of players away you hired (game/coophire.js): named by their contracts, which the game whose
+    // fight it is reads for itself
+    const stands = g.tomb ? [] : (this.C.hire?.standIns?.() || []).map((j) => j.id);
+    return { chars: g.partyChars().map((c) => JSON.parse(JSON.stringify(c))), bag, helpers, stands };
   }
   // A stopped owner cannot send the usual decision checkpoints. Only restart
   // presentation when there is no animation left and nobody can give input.
@@ -278,6 +281,11 @@ export class CoopBattle {
       u.owner = J.key;
       const f = (J.av.f || []).find((x) => x.id === h.id) || J.av;
       if (hintAt && f) u.hint = hintAt(f.x, f.z);
+      out.push(u);
+    }
+    // and the characters of players away they hired, on Auto (not in the Tomb, not in a fight between players)
+    if (side === 'ally' && !this.g.tomb && this.C.hire?.memberStands) for (const u of this.C.hire.memberStands(J.key, J.kit.stands, ctx)) {
+      if (hintAt && J.av && Number.isFinite(J.av.x)) u.hint = hintAt(J.av.x, J.av.z);
       out.push(u);
     }
     return out;

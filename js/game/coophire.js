@@ -7,8 +7,11 @@
 //   - Hiring a player who is here asks them. If they take it, the hirer pays the whole price, they join the hirer's
 //     party and play their own character in the hirer's fights (game/coopbattle.js), as any party member does.
 //   - Hiring a character whose player is away: it comes with you, a pace behind, with the companions there is room
-//     for, and they fight on Auto in your fights. It is rested for each fight (as it always is while its player is
-//     away), and learns half what the fight teaches.
+//     for, and they fight on Auto in your fights, and in the fights of the party you are in (a member's stand-ins come
+//     with them into the fights the others start: game/coopbattle.js unitsFor). It is rested for each fight (as it
+//     always is while its player is away), and learns half what the fight teaches.
+//   - A member of a party hires too: what they hire takes one of the leader's free places (game/coopparty.js), and a
+//     player they hire who is here joins the party through its leader (CoopParty.bring).
 // The Guild holds the money: the host's game keeps the contract (S.coopJobs, shared) and pays the one hired as the
 // job is done, their price for each battle fought together (one they were in to its end, won or lost) or for each
 // day. It ends when it is done, after MAX_DAYS, when either of them leaves the party or the world, when the hirer
@@ -147,8 +150,7 @@ export class CoopHire {
     if (this.on().some((j) => j.by === me && j.to === key)) return 'You have hired them already.';
     if ((S.coin || 0) < priceOf(o.terms)) return `You cannot pay ${fmtCoins(priceOf(o.terms))} up front.`;
     const P = this.C.party;
-    if (P.p && !P.leader) return 'Only the leader of your party can hire for it.';
-    if (!(P.p && P.inParty(key)) && P.room() < 1) return 'Your party is full. Send a companion to wait (Party menu) to make room.';
+    if (!(P.p && P.inParty(key)) && P.room() < 1) return P.p && !P.leader ? 'Your party has no free place for them: its leader has none to give.' : 'Your party is full. Send a companion to wait (Party menu) to make room.';
     if (S.coopDown || g.mode === 'battle') return 'Not now.';
     return null;
   }
@@ -159,7 +161,8 @@ export class CoopHire {
     const o = this.offerOf(key), C = this.C;
     if (o.here) {
       this.asked.set(key, { t: Date.now(), terms: o.terms });
-      if (!C.send(key, { k: 'h.ask', terms: o.terms })) { this.asked.delete(key); return 'They cannot be reached.'; }
+      const lead = C.party.p && !C.party.leader ? C.party.p.leader : undefined; // (a member hiring: the one whose party they join)
+      if (!C.send(key, { k: 'h.ask', terms: o.terms, lead })) { this.asked.delete(key); return 'They cannot be reached.'; }
       return null;
     }
     const e = C.away.entry(key), comps = Math.max(0, Math.min((e.kit.chars.length || 1) - 1, C.party.room() - 1));
@@ -194,6 +197,7 @@ export class CoopHire {
       if (!yes) { no(`${C.meName} turned the job down.`); return; }
       if (P.p && !P.inParty(from)) { this.g.ui.toast?.('Leave your party first.'); no(`${C.meName} is in another party.`); return; }
       P.asked.set(from, Date.now()); // (their party's word, when it comes, is taken)
+      if (m.lead && C.party.p == null) P.asked.set(String(m.lead).slice(0, 80), Date.now()); // (from its leader, when a member of it hires you)
       C.send(from, { k: 'h.yes', terms: t, comps: P.activeComps().length });
     }, ASK_FOR);
   }
@@ -241,7 +245,7 @@ export class CoopHire {
     const name = C.away.entry(m.to)?.name || C.nameOf(m.to);
     g.journal(`You hire ${name}: ${termsText(o.terms)}, paid up front. The Guild pays them as the job is done, and gives back what they do not earn.`, true);
     g.sfx?.('coin');
-    if (!o.stand && !C.party.inParty(m.to)) C.party.add(m.to, o.comps);
+    if (!o.stand && !C.party.inParty(m.to)) C.party.bring(m.to, o.comps);
     if (o.stand) { g.entities?.syncCompanions?.(); g.ui.partyChanged?.(); }
   }
   // (the host) one battle fought, reported by the one hired (here) or by the hirer (a character away)
@@ -369,15 +373,19 @@ export class CoopHire {
 
   // ------------------------------------------------------------------ in battle (game/game.js)
   // The units of your stand-ins, for a fight of yours: each fresh and rested, on Auto.
-  standUnits(ctx) {
-    const out = [];
-    for (const j of this.standIns()) {
-      const e = this.C.away.entry(j.to);
-      if (!e?.kit?.chars?.length) continue;
-      const kit = { chars: JSON.parse(JSON.stringify(e.kit.chars.slice(0, 1 + (j.comps || 0)))) };
-      for (const u of kitUnits(this.g, kit, j.to, 'ally', ctx)) { u.standIn = j.id; u.owner = undefined; out.push(u); }
-    }
-    return out;
+  standUnits(ctx) { return this.standIns().flatMap((j) => this.unitsOf(j, ctx)); }
+  // one contract's: the character and the companions hired with it, from its player's entry
+  unitsOf(j, ctx) {
+    const e = this.C.away.entry(j.to);
+    if (!e?.kit?.chars?.length) return [];
+    const kit = { chars: JSON.parse(JSON.stringify(e.kit.chars.slice(0, 1 + (j.comps || 0)))) };
+    return kitUnits(this.g, kit, j.to, 'ally', ctx).map((u) => { u.standIn = j.id; u.owner = undefined; return u; });
+  }
+  // (the one whose fight it is) the stand-ins a party member brings: the contracts their kit names, as this game
+  // knows them (theirs, on, for a character away), under the member's command (on Auto)
+  memberStands(key, ids, ctx) {
+    if (!Array.isArray(ids) || !ids.length) return [];
+    return this.on().filter((j) => j.stand && j.by === key && ids.includes(j.id)).flatMap((j) => this.unitsOf(j, ctx).map((u) => { u.owner = key; return u; }));
   }
   // A fight of yours is over: each contract it counts for is reported to the host.
   ended(battle) {

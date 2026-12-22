@@ -228,7 +228,9 @@ was dropped for this.)
     (a price in gold for each battle or each day, and how many: up to 20 battles or 10 days) and ticks whether they
     are for hire while they are here; while they are away their character is for hire if its activity is "Available
     for hire". Whoever is for hire shows on the request board ("Players for hire") and in the menu you get by walking
-    up to them. Only the leader of a party (or someone on their own) hires, and only with room in the party.
+    up to them. Anyone hires, with room in the party: a member of a party hires into one of its leader's free places
+    (the characters they hire count among what they bring, game/coopparty.js), and a player a member hires joins the
+    party through its leader (`p.bring`; the one hired takes the leader's word because the `h.ask` named the leader).
     - A player who is here is asked (a bar at the top, for a minute). If they take it, the hirer pays the whole price
       at once, the hired player joins the hirer's party and plays their own character in the fights the hirer starts
       (see Battles), and the Guild pays them their price after each fight they were in to its end (won or lost), or
@@ -240,8 +242,12 @@ was dropped for this.)
       days, when the one hired leaves the party or the world (or their player comes back, for a character), when the
       hirer lets them go or leaves the world, or when a hired character falls in a fight. The part not earned goes
       back to the hirer at once, or when they are next in the world.
-    - Not built: hiring for the fights a party member starts (a member's hires do not come into their leader's fights)
-      and posting a request for a player who is not for hire.
+    - A member's hires come into the party's fights: a player they hired is in the party and is asked like anyone in
+      it; a character they hired is named in the member's kit (`stands`: the contracts), and the game whose fight it
+      is makes its units from its own copy of those contracts (`CoopHire.memberStands`: theirs, on, for a character
+      away), on Auto, under the member (not in the Tomb, not in a fight between players). The member's game reports
+      the fight for the contract, as for one of their own.
+    - Not built: posting a request for a player who is not for hire.
 
 ### Time
 In solo the clock is yours: it stops for menus, conversations and battles, and jumps when you sleep, stand a watch,

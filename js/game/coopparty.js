@@ -4,7 +4,8 @@
 // it; the leader's game decides who is in it and how much room each has. A player takes one place in the party, as an
 // NPC does, under the leader's normal capacity (Game.maxParty: you plus 3, plus one with a guild or lair, plus the
 // barracks); the companions a player brings come only while there is room, and the rest wait (at their home if they
-// have one, otherwise where they stand) until their player leaves the party. Movement is independent.
+// have one, otherwise where they stand) until their player leaves the party. The characters a member hired (players
+// away: game/coophire.js) count among what they bring. Movement is independent.
 // Nearby members may follow a teleport or trip abroad by accepting a prompt. Anyone can
 // leave at any time; if the leader goes (leaves, or drops out of the world), the next member leads.
 import { CITY_MAPS } from '../rpg/travel.js';
@@ -25,6 +26,7 @@ export class CoopParty {
     C.on('p.leave', (from) => this.gotLeave(from));
     C.on('p.go', (from, m) => this.gotGo(from, m));
     C.on('p.comps', (from, m) => this.gotComps(from, m));
+    C.on('p.bring', (from, m) => this.gotBring(from, m));
     C.listen('left', (key) => this.gone(key));
     C.listen('reset', () => this.clear());
   }
@@ -40,6 +42,8 @@ export class CoopParty {
   myComps() { return this.p && !this.leader ? this.p.members.find((m) => m.key === this.me)?.comps ?? 0 : null; }
   // (a member) the places the leader has still free: a companion you take on now can have one (gotComps)
   free() { return this.p && !this.leader ? this.p.free || 0 : 0; }
+  // the places the characters you hired take (game/coophire.js): they count among what you bring
+  hired() { return this.C.hire?.placesTaken?.() || 0; }
   // companions with you now (not waiting somewhere, not away with a caravan)
   activeComps() { const S = this.g.S; return S.party.filter((id) => { const c = S.companions[id]; return c && !c.waitAt && !c.caravan; }); }
   // Room in your party for another player: free places under your full capacity (one for them, the rest for theirs).
@@ -77,6 +81,20 @@ export class CoopParty {
       if (kind === 'invite') { if (this.p) { g.ui.toast('Leave your party first.'); return; } this.asked.set(from, Date.now()); this.C.send(from, { k: 'p.yes', comps: this.activeComps().length }); }
       else this.add(from, m.comps || 0);
     }, ASK_FOR);
+  }
+  // A player you hired who is here joins your party: yours, or through its leader when you are a member of one
+  // (their place is one of the leader's free places; game/coophire.js).
+  bring(key, comps) {
+    if (!this.p || this.leader) { this.add(key, comps); return; }
+    this.C.send(this.p.leader, { k: 'p.bring', key, comps: comps | 0 });
+  }
+  // (the leader) a member brings in a player they hired (who agreed to this party: gotState takes it only if they did)
+  gotBring(from, m) {
+    if (!this.leader || !this.inParty(from)) return;
+    const key = String(m.key || '');
+    if (!key || this.inParty(key)) return;
+    if (this.room() < 1) { this.C.send(from, { k: 'p.no', why: `${this.C.meName}'s party has no free place for ${this.C.nameOf(key)}.` }); }
+    this.add(key, m.comps | 0);
   }
   // they said yes to your invitation
   gotYes(from, m) {
@@ -188,7 +206,8 @@ export class CoopParty {
     const g = this.g, S = g.S;
     if (S) {
       const room = this.myComps(); // null: you lead, or you are on your own
-      const allow = room == null ? null : room + this.free(); // (the leader's free places: theirs to take, gotComps)
+      // (the leader's free places: theirs to take, gotComps; less the places your stand-ins take, game/coophire.js)
+      const allow = room == null ? null : Math.max(0, room + this.free() - this.hired());
       const active = this.activeComps();
       if (allow != null && active.length > allow) {
         const home = !!(S.house || g.landManor?.());
@@ -277,7 +296,7 @@ export class CoopParty {
     if (!this.p || !this.g.S) { this.sentComps = null; return; }
     // a member whose companions with them changed tells the leader (room for them: gotComps); a leader whose free
     // places changed (a companion of theirs hired or sent away) tells everyone
-    if (!this.leader) { const n = this.activeComps().length; if (n !== this.sentComps) { this.sentComps = n; this.C.send(this.p.leader, { k: 'p.comps', n }); } }
+    if (!this.leader) { const n = this.activeComps().length + this.hired(); if (n !== this.sentComps) { this.sentComps = n; this.C.send(this.p.leader, { k: 'p.comps', n }); } }
     else if (this.room() !== this.toldRoom) this.tell();
   }
   // what your avatar tells the others about your party (the leader's key: whom to ask to join it)

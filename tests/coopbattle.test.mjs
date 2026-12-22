@@ -159,6 +159,22 @@ function invitationFixture() {
   return {b,g,C,sent,prompts,handlers};
 }
 
+test('a party member brings the characters they hired (players away) into a fight together; never into the Tomb or a fight between players', () => {
+  const g = game('A'), C = link('A');
+  const stand = unitFromChar(hero('warrior', 5, 'Ren'), 'ally', { controlled: false, uid: 'R~player' });
+  C.hire = { memberStands: (key, ids) => (key === 'B' && ids?.includes('B>R:1') ? [Object.assign(stand, { owner: key, standIn: 'B>R:1' })] : []) };
+  const cb = new CoopBattle(g, C);
+  const me = hero('fighter', 3, 'Bo'); me.isPlayer = true;
+  const J = { key: 'B', av: { x: 3, z: 4 }, kit: { chars: [me], bag: [], helpers: [], stands: ['B>R:1'] } };
+  const at = (x, z) => ({ x, z });
+  const us = cb.unitsFor(J, {}, at, 'ally', []);
+  assert.deepEqual(us.map((u) => u.uid), ['B~player', 'R~player']);
+  assert.equal(us[1].owner, 'B'); assert.equal(us[1].standIn, 'B>R:1'); assert.deepEqual(us[1].hint, { x: 3, z: 4 }, 'beside the one who hired them');
+  assert.deepEqual(cb.unitsFor(J, {}, at, 'enemy').map((u) => u.uid), ['B~player'], 'not in a fight between players');
+  g.tomb = {};
+  assert.deepEqual(cb.unitsFor(J, {}, at, 'ally', []).map((u) => u.uid), ['B~player'], 'not in the Tomb');
+});
+
 test('Proving Ground and other encounters automatically ask every teammate regardless of avatar cache',()=>{
   for (const o of [{solo:true,meta:{arena:'erantel',solo:true}}, {meta:{duel:true}}, {war:true}, {meta:{raid:true}}, {meta:{tomb:true}}, {meta:{cine:true}}]) {
     const {b,C,g,sent,handlers,prompts}=invitationFixture();

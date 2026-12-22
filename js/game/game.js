@@ -69,7 +69,7 @@ import { BASE_HOUSES, buildPlan, erZone } from '../world/structures.js';
 import { REGIONS } from '../data/regions.js';
 import { cityGenerator } from '../world/cities.js';
 import { LongRoadGenerator, roadName, roadSecondsPerPace, roadPoint } from '../world/longroad.js';
-import { buildCityRoster, BLUE_ROSE } from '../sim/cityfolk.js';
+import { buildCityRoster, BLUE_ROSE, northSettle } from '../sim/cityfolk.js';
 import * as TU from '../sim/teamup.js';
 import * as CM from '../sim/commission.js';
 import { spawnRimuru, rimuruHour, absorb, synthesize, appearance, bond } from '../sim/rimuru.js';
@@ -233,6 +233,7 @@ const AUTOSAVE_EVERY = 3 * 60000, AUTOSAVE_KEEP = 5 * 60000; // real millisecond
 
 // (the Tomb's own people, wherever they stand, are nobody to sound out for it: Game.nazSoundTalk)
 const NZ_FOLK_IDS = new Set([...NAZ_FOLK.map((f) => f.id), 'ainz', 'momon', 'nabe', 'narberal', 'sebas', 'solution', 'entoma', 'yuri', 'shizu', 'lupusregina']);
+const NORTH_RIDE = 2 * DAY; // Elmsport to the north of the Holy Kingdom, or back, up the coast road (game.js enterNorth)
 const FLAG_AREAS = { carne: [470, 440, 70], hollin: [330, 432, 50], erantel: [745, 700, 140], nazarick: [240, 600, 70], hideout: [872, 318, 50], lizardmen: [235, 200, 50], katze: [790, 878, 50], savior: [858, 978, 72], cemetery: [660, 680, 40], tob: [TOB_SCAR.x, TOB_SCAR.z, TOB_SCAR.r + 8] };
 
 export function bloom(world, pos, radius=3) {
@@ -944,6 +945,7 @@ export class Game {
       if (tt) { this.enterWorld(null); S.tt = tt; this.enterTT(tt.place, tt.pos, { load: true }); } // (the borderlands under you while her place loads)
       else if (S.estate?.here) this.enterEstate(S.estate.pos);
       else if (S.road) this.enterRoad(S.road.pos);
+      else if (S.abroad?.north) this.enterCity('holy_north', S.abroad.pos); // (up north from Elmsport: world/roble.js)
       else if (S.abroad && TR.CITY_MAPS[S.abroad.region]) this.enterCity(S.abroad.region, S.abroad.pos);
       else this.enterWorld(null);
     } finally { this.loading = false; }
@@ -1356,7 +1358,7 @@ export class Game {
     } else if (so?.only?.size) runDirector(this, S.t, so);
     const day = dayOf(S.t), hour = Math.floor(hourOf(S.t));
     if (hour !== S.lastHour) { S.lastHour = hour; this.hourly(hour); }
-    if (day !== S.lastDay) { S.lastDay = day; this.daily(day); }
+    if (day !== S.lastDay) { S.lastDay = day; this.daily(day); if (this.city?.region === 'holy_north') northSettle(S); }
   }
   hourly(hour) {
     const S = this.S;
@@ -1774,7 +1776,12 @@ export class Game {
   flagChanged(k) {
     // the borderlands are built afresh, flags and all, when you come back (enterWorld); in a city, only what it
     // paints from this flag (the capital's burned houses) is repainted
-    if (this.city) { for (const id of this.city.gen.flagged(k)) this.world.regenerateStructure(id); this.cityShelter(); return; }
+    if (this.city) {
+      for (const id of this.city.gen.flagged(k)) this.world.regenerateStructure(id);
+      this.cityShelter();
+      if (this.city.region === 'holy_north' && (k.startsWith('holy.') || k.startsWith('sorcerer.'))) northSettle(this.S); // who is up north follows the war
+      return;
+    }
     // your shops and the rooms under your guild house repaint on their own (world/structures.js ownedPlan)
     if (k.startsWith('shop.')) { this.world?.regenerateStructure('shop_' + k.slice(5)); return; }
     if (k.startsWith('guild.')) { for (const id of BASE_HOUSES) this.world?.regenerateStructure('under_' + id); return; }
@@ -3792,6 +3799,7 @@ export class Game {
     if (t.travel) return this.ui.openTravel(t.travel);
     if (t.roadEnd) return this.roadEnd(t.roadEnd);
     if (t.travelHome && this.city?.estate) return this.ui.choice(`Take the road back to the borderlands? (${EST.travelHours(this.S)} hours)`, [{ label: 'Set out', fn: () => this.leaveEstate() }, { label: 'Stay', fn: () => {} }]);
+    if (t.travelHome && this.city?.region === 'holy_north') return this.ui.choice('Ride back down the coast road to Elmsport? (two days)', [{ label: 'Set out', fn: () => this.leaveNorth() }, { label: 'Stay', fn: () => {} }]);
     if (t.travelHome) return this.ui.openAbroad('home');
   }
   talkTo(n, ent) {
@@ -4819,6 +4827,7 @@ export class Game {
     const fresh = new Set(Object.keys(roster).filter((id) => !S.npcs[id]));
     for (const id of fresh) S.npcs[id] = roster[id];
     this.settleCanon(roster); // Gazef at home in the capital, Blue Rose in from their jobs
+    if (region === 'holy_north') northSettle(S); // who is in the north of the Holy Kingdom now (sim/cityfolk.js)
     // Foresight, met for the first time after the tomb job took them or they set out for it (sim/director.js)
     if (region === 'arwintar') for (const id of FORESIGHT) if (fresh.has(id)) settleForesight(S, id, S.npcs[id]);
     TL.applyTailors(S.npcs);
@@ -4961,6 +4970,37 @@ export class Game {
     this.enterWorld(null); // where you left the borderlands
     this.journal(T.home ? `After ${T.days} days on the road you are back in the borderlands.` : `You turn back, and are on the borderlands again.`, true);
     this.autosave('road end', true);
+  }
+  // The north of the Holy Kingdom (world/roble.js): two days' ride up the coast road from Elmsport, a map of its own
+  // like a foreign city's. S.abroad.region stays 'holy' (Elmsport keeps the coach, your wagon and the way home);
+  // S.abroad.north says you are up north, S.abroad.pos where you stand there; S.pos and S.edits keep the borderlands.
+  enterNorth() {
+    const S = this.S, A = S.abroad;
+    if (A?.region !== 'holy' || A.north) return 'Only from Elmsport, in the Holy Kingdom.';
+    if (this.convoy?.spawned() || this.aboard) return 'Not while you are on the road with a wagon.';
+    if (!this.city) { const p = this.player.body.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw }; S.edits = this.world.serializeEdits(); }
+    this.ui.close?.(true);
+    this.advanceTime(NORTH_RIDE); // (what happens up north while you are on the road goes on without you: sim/director.js presentAt)
+    if (S.abroad !== A) return null; // (something on the way changed where you are)
+    A.north = true;
+    const fresh = !S.discovered.holy_north;
+    S.discovered.holy_north = S.discovered.holy_north || S.t;
+    this.enterCity('holy_north', null);
+    this.journal(TR.frontPhase(S) === 'war' ? 'Two days up the coast road, past burned farms and empty villages, you come into the north of the Holy Kingdom. The liberation army is camped in the western hills.' : 'Two days up the coast road you come into the north of the Holy Kingdom, under the Great Wall.', true);
+    if (fresh && MS.claim(S, 'place', 'holy_north')) this.firstXP(MS.ABROAD_W, 'First time in the north of the Holy Kingdom');
+    return null;
+  }
+  leaveNorth() {
+    const S = this.S;
+    if (this.city?.region !== 'holy_north') return;
+    this.endCourt();
+    (S.cityEdits ||= {}).holy_north = this.world.serializeEdits();
+    delete S.abroad.north; delete S.abroad.pos;
+    this.enterWorld(null); // (the borderlands under you while you are in Elmsport, as when you load a game there)
+    this.advanceTime(NORTH_RIDE);
+    this.journal('Two days down the coast road, and you are back in Elmsport.', true);
+    if (S.abroad) { this.mode = 'abroad'; this.ui.openAbroad(); }
+    this.autosave('left the north', true);
   }
   leaveCity() {
     const S = this.S;

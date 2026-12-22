@@ -35,6 +35,8 @@ export const TURNS = {
   dragonhunt: { flags: ['dragonhunt.saved'], w: 0.2, text: 'Dragon Hunt are alive because of you' },
   zero: { flags: ['sixarms.zero'], val: 'you', w: 0.3, text: 'You beat Zero of Six Arms to his knees' },
   succulent: { flags: ['sixarms.succulent'], val: 'you', w: 0.2, text: 'You beat Succulent of Six Arms' },
+  holy_wall: { flags: ['holy.wall_held'], w: 0.3, text: 'You held a gate yard of the Great Wall the night it fell, and its garrison got away alive' },
+  holy_camp: { flags: ['holy.camp_you'], w: 0.3, text: 'You broke a prison camp in the north of the Holy Kingdom with its liberation army, and every prisoner walked out' },
   carne_gate: { flags: ['carne.held'], w: 0.3, text: 'You held the south gate of Carne against Prince Barbro\'s army, and Carne still stands' },
   bluerose: { flags: ['bluerose.saved'], w: 0.35, text: 'You got Gagaran and Tia out of Jaldabaoth\'s fire' },
   jaldabaoth: { flags: ['jaldabaoth.beaten'], w: 0.5, text: 'You beat Jaldabaoth' },

@@ -26,6 +26,8 @@ export const LV = {
   // General's horn is stronger than any of Prince Barbro's men (the Redcaps most of all)
   carne_militia: [2, 8], hobgoblin: [5, 14], goblin_archer: [4, 12], goblin_shaman: [5, 14],
   goblin_heavy: [10, 30], goblin_bowman: [8, 28], goblin_mage: [9, 30], goblin_cleric: [9, 30], redcap: [20, 45],
+  // the Holy Kingdom (STORY below): its people are as strong as they are, whoever fights beside them
+  remedios: [31, 31], gustav: [22, 22], neia: [12, 12], holy_paladin: [12, 24], holy_soldier: [5, 14], holy_archer: [5, 14], holy_priest: [9, 20], wall_soldier: [7, 18],
 };
 // rows of soldiers: [monster, level relative to the party's, how many, extra] (extra: name, standard, head, line: false)
 const R = (mid, rel, n = 1, o = {}) => ({ mid, rel, n, ...o });
@@ -149,6 +151,36 @@ export const STORY = {
         text: 'A horn sounds from inside the village, long and low. Then the ground behind you is full of goblins: rank after rank of them, in armour, under banners, more than you can count. The Goblin General\'s army has come.' }] : []),
       ...(o.horn === 'troop' ? [{ at: 34, side: 'ally', units: [R('hobgoblin', -1, 2), R('goblin_archer', -2, 2), R('goblin_shaman', -2, 1)],
         text: 'A horn sounds from inside the village. A troop of goblins steps out of nowhere behind you, and their leader shouts for orders.' }] : []),
+    ],
+  }),
+  // The night the Great Wall falls (sim/director.js holy_wall): the hill tribes are over this stretch of it and
+  // through its gate, and you stand in the gate yard behind it with its garrison while the men on the Wall get down.
+  // Hold six rounds and they are away west. Who comes, in what order, and the yard itself (world/roble.js) are this
+  // game's; Jaldabaoth's own demons come in at the end, as they did at the Wall's main gate.
+  holy_wall: () => ({
+    side: 'holy', title: 'The fall of the Great Wall', objective: 'hold', hold: 60,
+    field: { x: 166, z: 100, dir: { x: 1, z: 0 } },
+    march: 'Horns all along the Wall. The hill tribes are on it, and the gate is open: you run down into the yard behind it with the garrison.',
+    ally: [R('wall_soldier', 0, 1, { name: 'Captain of the Wall' }), R('wall_soldier', -2, 3), R('holy_archer', -3, 2)],
+    enemy: [R('bafolk_warrior', -1, 3), R('bafolk_archer', -2, 2), R('ogre', -1, 1)],
+    waves: [
+      { at: 18, units: [R('bafolk_chief', 0, 1), R('bafolk_warrior', -2, 2)], text: 'More of them come through the gate under a war chief\'s standard of skulls and horns.' },
+      { at: 36, flank: true, units: [R('bafolk_warrior', -2, 2), R('bafolk_shaman', -2, 1)], text: 'Ladders on the Wall to either side of you: they are coming down off it into the yard.' },
+      { at: 48, units: [R('hell_hound', -2, 2), R('imp', -3, 2)], text: 'Far up the Wall to the north the sky is red: the main gate is burning, and something there is laughing. Demons come down the Wall walk toward you out of the smoke.' },
+    ],
+  }),
+  // The raid on the prison camp north of Varrow (sim/director.js holy_camp): the liberation army under Remedios
+  // Custodio and Gustav Montagnes comes out of the dark at the camp's south gate. Break the war bands keeping it and the
+  // prisoners walk out. The camp, its keepers and the order of things are this game's.
+  holy_camp: () => ({
+    side: 'holy', title: 'The raid on the prison camp', objective: 'break',
+    field: { x: 114, z: 70, dir: { x: 0, z: -1 } },
+    march: 'Remedios Custodio draws her sword, and the liberation army goes up the meadow toward the camp\'s gate at a run.',
+    ally: [R('remedios', 0, 1, { name: 'Remedios Custodio' }), R('gustav', 0, 1, { name: 'Gustav Montagnes' }), R('holy_paladin', -1, 2), R('holy_soldier', -2, 3), R('holy_priest', -2, 1)],
+    enemy: [R('bafolk_chief', 1, 1, { name: 'Keeper of the Camp' }), R('bafolk_warrior', -1, 4), R('bafolk_archer', -2, 2), R('bafolk_shaman', -1, 1)],
+    waves: [
+      { at: 20, flank: true, units: [R('bafolk_warrior', -1, 2), R('ogre', 0, 1)], text: 'The war bands sleeping in the camp\'s tents come out round both sides of the palisade.' },
+      { at: 42, units: [R('bafolk_warrior', 0, 3), R('bafolk_archer', -1, 2)], text: 'Torches on the hill: a war band out hunting has seen the fire and is coming back.' },
     ],
   }),
 };

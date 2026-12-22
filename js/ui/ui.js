@@ -24,6 +24,8 @@ import { upcoming, divergences } from '../sim/director.js';
 import * as CHR from '../sim/chronicle.js';
 import { goingOn } from '../sim/spans.js';
 import { PLACES, ROADS, heightAt, biomeAt, BIOME, WORLD } from '../world/geo.js';
+import { FIELDS as NORTH_FIELDS } from '../world/roble.js';
+const NORTH_FRONT = NORTH_FIELDS.front; // (where the front's fight is, up north)
 import { fmtDate, fmtClock, fmtHour, fmtDay, hourOf, dayOf, partOfDay, fmtDuration, isNight, HOUR, DAY } from '../sim/time.js';
 import { fmtCoins, clamp, RNG } from '../core/math.js';
 import { startingKit, RACE_KITS } from '../data/kits.js';
@@ -3279,7 +3281,7 @@ export class UI {
     if (!walk) g.mode = 'abroad';
     else if (g.mode === 'explore') g.mode = 'dialogue';
     const tab = walk ? venue : this.abTab && (['market', 'inn', 'news', 'home', ...C.special].includes(this.abTab)) ? this.abTab : 'market';
-    const names = { market: walk ? 'The plaza market' : 'Market', inn: 'Inn', news: 'Rumours', court: A.region === 'capital' ? 'The royal court' : 'The Imperial court', blackmarket: 'Eight Fingers', arena: 'Imperial Arena', temple: 'The Cathedral of the Six', tunnels: 'The tunnels', council: 'The Council', home: 'Journey home', academy: 'The Imperial Magic Academy', armoury: 'The Imperial Armoury', chapel: 'The Temple of the Four' };
+    const names = { market: walk ? 'The plaza market' : 'Market', inn: 'Inn', news: 'Rumours', court: A.region === 'capital' ? 'The royal court' : 'The Imperial court', blackmarket: 'Eight Fingers', arena: 'Imperial Arena', temple: 'The Cathedral of the Six', tunnels: 'The tunnels', council: 'The Council', home: 'Journey home', academy: 'The Imperial Magic Academy', armoury: 'The Imperial Armoury', chapel: TR.TEMPLE_HEAL[A.region]?.title || 'The Temple of the Four' };
     if (C.special.includes('front')) names.front = TR.FRONT_TEXT[TR.frontPhase(S)].tab;
     const tabs = ['market', 'inn', 'news', ...C.special, 'home'];
     const deliveries = S.quests.filter((q) => q.state === 'active' && q.kind === 'abroad' && q.target.region === A.region && CH.invCount(S.inv, q.target.item) > 0);
@@ -3300,7 +3302,7 @@ export class UI {
     } else if (tab === 'chapel') {
       const T = TR.TEMPLE_HEAL[A.region], p = T.each * (1 + S.party.length), ok = S.player.karma >= T.minKarma;
       const hurt = g.partyChars().filter((c) => { const d = CH.derived(c); return c.hp < d.maxHp || c.mp < d.maxMp || c.injured; }).length;
-      body = `<p>The Temple of the Four Great Gods: Fire, Water, Wind and Earth. Its priests heal anyone who brings the offering, ${fmtCoins(T.each)} for each of you.</p>${ok ? '' : '<p class="warn">The priest has heard what you have done. The Four do not bless you.</p>'}<p class="muted">${hurt ? `${hurt} of your party ${hurt === 1 ? 'is' : 'are'} hurt or spent.` : 'Nobody in your party is hurt.'}</p><div class="row"><button class="btn primary" data-heal ${!ok || S.coin < p ? 'disabled' : ''}>Healing for everyone (${fmtCoins(p)})</button></div>`;
+      body = `<p>${esc(T.text || 'The Temple of the Four Great Gods: Fire, Water, Wind and Earth. Its priests heal anyone who brings the offering,')} ${fmtCoins(T.each)} for each of you.</p>${ok ? '' : '<p class="warn">The priest has heard what you have done. The Four do not bless you.</p>'}<p class="muted">${hurt ? `${hurt} of your party ${hurt === 1 ? 'is' : 'are'} hurt or spent.` : 'Nobody in your party is hurt.'}</p><div class="row"><button class="btn primary" data-heal ${!ok || S.coin < p ? 'disabled' : ''}>Healing for everyone (${fmtCoins(p)})</button></div>`;
     } else if (tab === 'court') {
       const Ct = CT.COURTS[A.region], pr = walk ? CT.audienceCheck(S, A.region, g.careerCtx()) : ['The court is in the city: walk to it.'];
       const last = S.audiences?.[A.region];
@@ -3319,7 +3321,8 @@ export class UI {
     } else if (tab === 'front') {
       const t = TR.frontFight(S, CH.totalLevel(S.player)), F = TR.FRONT_TEXT[t.phase], done = A.frontDay === dayOf(S.t), H = S.holyFront || {};
       const rec = H.won || H.lost ? `<p class="muted">Your record at the front: ${H.won || 0} won${H.lost ? `, ${H.lost} lost or fled` : ''}${H.warWon ? `; ${H.warWon} with the liberation army` : ''}.</p>` : '';
-      body = `<p>${esc(F.about)} The bounty is ${fmtCoins(t.bounty)} a band${S.flags['holy.asked'] ? ', more for you: the envoys asked for you by name' : ''}.</p>${rec}<p class="warn">This is no arena: they kill.</p><div class="row"><button class="btn primary" data-front ${done ? 'disabled' : ''}>${done ? 'You fought today' : esc(F.go)}${done ? '' : this.threatChip(g.threat(t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l }))))}</button></div>`;
+      const north = walk ? '' : `<p class="muted">Or go up yourself: the north of the Holy Kingdom is two days up the coast road${t.phase === 'watch' ? ', under the Great Wall' : t.phase === 'war' ? ', where the liberation army is camped in the hills' : ''}. You can walk it, talk to the people there and fight where the fighting is.</p><div class="row"><button class="btn" data-north>Ride north (two days)</button></div>`;
+      body = `<p>${esc(F.about)} The bounty is ${fmtCoins(t.bounty)} a band${S.flags['holy.asked'] ? ', more for you: the envoys asked for you by name' : ''}.</p>${rec}<p class="warn">This is no arena: they kill.</p><div class="row"><button class="btn primary" data-front ${done ? 'disabled' : ''}>${done ? 'You fought today' : esc(F.go)}${done ? '' : this.threatChip(g.threat(t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l }))))}</button></div>${north}`;
     } else if (tab === 'council') {
       const knows = S.flags['nazarick.seen'] || S.flags['ainz.met'];
       body = `<p>The Council State's envoys ask every traveller from the Kingdom the same questions: about a white tomb, about a masked magic caster, about undead that do not rot.</p>${S.flags['argland.told'] ? '<p class="muted">You have told them what you know.</p>' : knows ? `<div class="row"><button class="btn primary" data-council>Tell them what you know (600c)</button></div>${NZ.friendly(S) ? '<p class="warn">You deal with the Tomb. It will learn of this.</p>' : ''}` : '<p class="muted">You know nothing they want.</p>'}`;
@@ -3384,7 +3387,9 @@ export class UI {
     });
     this.bind(m, '[data-front]', () => {
       const t = TR.frontFight(S, CH.totalLevel(S.player)), F = TR.FRONT_TEXT[t.phase]; A.frontDay = dayOf(S.t);
-      g.abroadBattle({ enemies: t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l })), title: F.title, canFlee: true, meta: { lethal: true } }, (res) => {
+      // up north, the fight is where the war bands are (world/roble.js FIELDS.front): over the Wall, by the prison camp, or in the hills past the breach
+      const at = g.city?.region === 'holy_north' ? NORTH_FRONT[t.phase] : null;
+      g.abroadBattle({ enemies: t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l })), title: F.title, canFlee: true, meta: { lethal: true }, ...(at ? { at, atYaw: Math.PI / 2 } : {}) }, (res) => {
         const H = (S.holyFront ||= { won: 0, lost: 0, warWon: 0 });
         if (res.state !== 'victory') { H.lost++; return; }
         H.won++; if (t.phase === 'war') H.warWon++;
@@ -3392,6 +3397,7 @@ export class UI {
         g.journal(t.phase === 'war' ? `You broke one of Jaldabaoth's war bands with the Holy Kingdom's liberation army. Bounty: ${fmtCoins(t.bounty)}.` : t.phase === 'after' ? `You hunted down one of the last war bands in the hills of the Holy Kingdom. Bounty: ${fmtCoins(t.bounty)}.` : `You drove a war band of the hill tribes back over the Great Wall. Bounty: ${fmtCoins(t.bounty)}.`, true);
       });
     });
+    this.bind(m, '[data-north]', () => { const err = g.enterNorth(); if (err) this.toast(err); });
     this.bind(m, '[data-home]', (d) => { const err = g.journey(null, d.home, true); if (err) this.toast(err); });
     this.bind(m, '[data-walkhome]', () => { const err = g.journey(null, 'walk', true, true); if (err) this.toast(err); });
     this.bind(m, '[data-wagonalone]', () => { const w = CAR.wagonWaiting(S, A.region); if (!w) return; CAR.sendHome(S, w, S.t); g.journal(`${w.name} sets off home without you.`, true); g.convoyCheck(); this.openAbroad('home'); });

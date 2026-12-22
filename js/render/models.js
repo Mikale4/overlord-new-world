@@ -1367,6 +1367,17 @@ export const PRESETS = {
   azuth: { race: 'human', sex: 'm', skin: 0xf1cfae, armor: 'plate', armorCol: 0x8a1f22, trim: 0xd4a82a, weapon: 'bow', metal: 'steel', hair: 0xd8b860, hairStyle: 1, cape: 0x8a1f22 },
   luisenberg: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0x5a1c20, trim: 0x9a9aa2, weapon: 'sword', metal: 'steel', hair: 0x2a2018, hairStyle: 1, build: 'stocky' },
   rigrit: { race: 'human', sex: 'f', armor: 'robe', armorCol: 0x3e3550, trim: 0x9a8a5a, weapon: 'staff', hair: 0xe6e2dc, hairStyle: 2, lines: true, build: 'slim', scale: 0.86 },
+  // The Holy Kingdom (the books): Remedios Custodio in the silver plate and white surcoat handed down to the Paladin
+  // Order's commanders, bobbed brown hair; Neia Baraja, a squire, short fair hair and her father's glare, with a bow.
+  // Gustav Montagnes's looks are this game's (the books say little of them), and so is every colour past these.
+  remedios: { race: 'human', sex: 'f', armor: 'plate', armorCol: 0xc8ccd4, trim: 0xf2f2ee, cape: 0xf4f4f0, weapon: 'sword', metal: 'mithril', hair: 0x6a4a2a, hairStyle: 0, eyes: 0x3a2a1a },
+  gustav: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0xa8acb4, trim: 0xd8c27a, cape: 0xe8e8e0, weapon: 'sword', metal: 'steel', shield: true, hair: 0x3a2a1a, hairStyle: 0, beard: 'short' },
+  neia: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0xd8d4c8, cape: 0xe8e8e0, weapon: 'bow', metal: 'wood', hair: 0xe0c880, hairStyle: 0, eyes: 0x1a1410, scale: 0.92 },
+  holy_paladin: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0xc8ccd4, trim: 0xd8c27a, cape: 0xf0f0ec, helm: 'helm', weapon: 'sword', metal: 'steel', shield: true },
+  holy_soldier: { race: 'human', sex: 'm', armor: 'chain', armorCol: 0x8a8e98, cape: 0xe8e8e0, helm: 'helm', weapon: 'spear', metal: 'steel' },
+  holy_archer: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x8a7a5a, cape: 0xe8e8e0, weapon: 'bow', metal: 'wood' },
+  holy_priest: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0xe8e8e0, trim: 0xd8c27a, weapon: 'mace', metal: 'steel' },
+  wall_soldier: { race: 'human', sex: 'm', armor: 'chain', armorCol: 0x7a7e88, cape: 0x3a4a8a, helm: 'helm', weapon: 'spear', metal: 'steel' },
   riku_aganeia: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0xdfe2e4, trim: 0xd8c27a, helm: 'greathelm', weapon: 'sword', metal: 'mithril', scale: 1.12 },
   // Tina, one of the twin ninjas: slim, blonde (the books, for her sister); the dark garb is this game's
   tina: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x1c1c26, weapon: 'dagger', metal: 'steel', hair: 0xe8d070, hairStyle: 5, build: 'slim', cape: 0x2a3a6a },

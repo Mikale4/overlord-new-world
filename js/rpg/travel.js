@@ -201,8 +201,17 @@ CITY_SHOPS.theocracy = {
   relics: { name: 'The sacristy of the Cathedral', sells: ['holy_water', 'holy_symbol', 'vestments', 'holy_mace', 'scroll_healing', 'scroll_summon_angel', 'scroll_summon_angel_2', 'scroll_holy_light_spell', 'scroll_holy_ray', 'book_gods', 'tome_summon_angel_2', 'tome_holy_light_spell', 'tome_holy_ray', 'tome_anti_evil_protection'], buys: ['magic'] },
 };
 // The Temple of the Four in the capital heals for an offering, each traveller in the party; it turns away those
-// whose deeds it has heard of.
-export const TEMPLE_HEAL = { capital: { each: 40, minKarma: -100 } };
+// whose deeds it has heard of. In the north of the Holy Kingdom (world/roble.js) the liberation army's field priest
+// does the same in her hospital tent (this game's), for less, and turns away only the worst.
+export const TEMPLE_HEAL = {
+  capital: { each: 40, minKarma: -100 },
+  holy: { each: 20, minKarma: -250, title: 'The field hospital', text: 'The liberation army\'s field hospital: cots under canvas, and a priest of the Holy Kingdom who heals anyone who comes in from the fighting, for what they can give,' },
+};
+// The north of the Holy Kingdom: the stores of the Wall's garrison before the war, and the liberation army's
+// quartermaster during it (sim/cityfolk.js buildNorthRoster): arms, armour and what keeps soldiers alive.
+CITY_SHOPS.holy = {
+  quartermaster: { name: 'The quartermaster\'s stores', sells: ['potion_minor', 'potion_healing', 'antidote', 'rations', 'holy_water', 'spear_steel', 'longsword_steel', 'mace_steel', 'chainmail_steel', 'kite_shield', 'shortbow'], buys: ['weapon', 'armor'] },
+};
 // Market abroad: the city's own goods are cheap; what it wants sells high.
 export function cityStock(dest, shop = null) {
   const R = REGIONS[dest], C = CITIES[dest], V = shop && CITY_SHOPS[dest]?.[shop];

@@ -235,7 +235,8 @@ Done:
 - **The Holy Kingdom** (`data/regions.js`, `rpg/travel.js`; tests/holy.test.mjs): a land fourteen days down the West
   Road, its town Elmsport (this game's) a city screen with a market, inn, rumours and a front whose fights follow
   the war: wall raids before it, the liberation army during it, the last bands after. Its war is told (chronicle,
-  rumours, the World tab, what E-Rantel's people say), not played as scenes.
+  rumours, the World tab, what E-Rantel's people say); its north you can ride up to and walk (see *The north of the
+  Holy Kingdom* below).
 - **The Kingdom's fall** (`sim/director.js` kingdom_war, kingdom_falls; tests/kingdom_fall.test.mjs): the Sorcerer
   Kingdom's war on the Re-Estize Kingdom (day 238) and the royal capital's fall (day 252). While the war lasts the
   Kingdom is shut to anyone from E-Rantel: you are put out of the capital if you are there, turned back at its gate
@@ -281,11 +282,34 @@ rpg/war.js `STORY.carne_third`):
   the first horn, this one calls only a troop. Either way Carne stands only if you hold the gate, and is sacked
   otherwise.
 
+The north of the Holy Kingdom (volumes 12 and 13; world/roble.js, sim/cityfolk.js `buildNorthRoster`/`northSettle`,
+sim/director.js `holy_wall`, `holy_camp`, `holy_rebuilt`, game/scenes.js `s_holy_wall`, `s_holy_camp`, rpg/war.js
+`STORY.holy_wall`, `STORY.holy_camp`; tests/roble.test.mjs):
+- **The story's:** the Great Wall of the Roble Holy Kingdom against the demi-human tribes of the Abelion Hills;
+  Jaldabaoth leading the tribes over it, the north overrun and the Holy Queen Calca Bessarez lost; the people of the
+  north kept in prison camps by his army; the liberation army of what was left of the north's soldiers and paladins,
+  led by Holy Knight Commander Remedios Custodio (the holy sword Safarlink; bobbed brown hair, silver plate under a
+  white surcoat; no use for the undead) with Gustav Montagnes, vice-captain of the Paladin Order, at her side; the
+  liberation army breaking a prison camp and freeing the people in it; Neia Baraja, a squire with her father's
+  glaring eyes and his bow, who believes the Sorcerer King is alive after his fall and, after the war, preaches that
+  he is justice.
+- **This game's own:** the map (a stretch of the Wall with its towers and gate and a breach the war leaves in it, the
+  hills behind, the meadows north of the Wall); the village of Varrow and its sixteen people; the Wall's garrison and
+  its captain; the night the Wall falls as a fight in the gate yard (day 195, 3 am: hold it and the garrison lives to
+  join the liberation army; run, or be elsewhere, and they die on the Wall); where the prison camp and the liberation
+  army's camp stand, and what is in them (pens, watchtowers, a field hospital and its priest, a quartermaster, a
+  sergeant who sends you at the war bands); the raid on the camp (day 213, 11 pm) as a fight beside Remedios and
+  Gustav, the Keeper of the Camp, and that when the army goes without you some of Varrow's people die in it; Gustav's
+  looks (the books do not describe him); everyone's levels and kits; every word they say (the facts are the books');
+  Remedios being with the envoys from day 202 to 207; that the Sorcerer King is not seen here; and Varrow rebuilt on
+  day 242.
+
 Not done:
 - **Stopping the great events:** the Katze Plains, the cession and the Sorcerer King's visit to the dwarves happen
   whatever you did. What changes is who lives, who stays and how the world takes it.
-- **The Holy Kingdom as scenes:** the north, the Great Wall and the liberation army's camps are not places you can
-  go; you never meet its people (the canon ones are not added as figures). The Tomb does not notice its master away.
+- **The rest of the Holy Kingdom:** only one stretch of its north is a place (the Wall, Varrow, the camps). Kalinsha
+  and its other cities, its south and its capital are not; the Sorcerer King's battle with Jaldabaoth is told, not
+  shown. The Tomb does not notice its master away.
 - **The Kingdom's war as scenes:** no battles to join, no scenes in the royal capital; it is shut, then gone. Its
   story (the caravan, the Royal Army, the fall) is told, not played.
 - **The later story:** the volumes after the Kingdom's fall.

@@ -220,7 +220,7 @@ export class Entities {
       // the people of a foreign city (sim/cityfolk.js) live only on its map, and the borderlands' only on theirs
       // (and your guild's on your land, only there; and Trap Trick wherever she haunts tonight, Thistlewick's places too)
       const pl = n.id === TT_ID ? ttHauntNow(S, n) : n.place;
-      const away = (REGIONS[pl] || pl === 'estate' || (pl && pl.startsWith('tt_')) ? pl : null) !== city;
+      const away = (REGIONS[pl] || pl === 'estate' || pl === 'holy_north' || (pl && pl.startsWith('tt_')) ? pl : null) !== city;
       // (nor someone standing in a scene being played, on the riot's line, or at court: game.js offStage)
       if (!n.alive || n.away || n.hiddenFromWorld || away || this.g.offStage?.(n.id)) { if (e) this.remove(e); continue; }
       const tg = this.npcTarget(n, hour, day);

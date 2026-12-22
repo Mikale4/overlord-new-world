@@ -4576,9 +4576,28 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Sorcerer Kingdom for help and hoping for Momon (day 204); the Sorcerer King going himself with the squire Neia
     Baraja, while Momon keeps E-Rantel (day 207); his fall fighting Jaldabaoth, believed dead (day 219); his return,
     Jaldabaoth destroyed and the north freed, and Neia preaching that he is justice (day 226). These are told in the
-    chronicle, the rumours and the World tab; none of it is played as a scene, and you never meet those people.
+    chronicle, the rumours and the World tab, except what happens in the north you can ride up to (below).
+  - **The north** (world/roble.js; tests/roble.test.mjs). From Elmsport's front, **Ride north (two days)** up the
+    coast road to a stretch of the Great Wall, the village of Varrow below it and the hills behind, a map you walk;
+    the road south at its bottom edge takes you back to Elmsport (two days). It changes with the war:
+    - Before it: the Wall manned, its captain and garrison on the gate and the walkway; Varrow's farmers at work.
+    - **The night the Wall falls** (day 195, 3 am), if you are up there: go down into the gate yard and hold it while
+      the garrison gets off the Wall (a war battle you must last), or run west. Held, the garrison lives and joins the
+      liberation army; otherwise they die on the Wall. After it the Wall has a breach, Varrow is burned and its people
+      are in a prison camp's pens in the meadows north of the Wall.
+    - **The liberation army's camp** in the western hills: Remedios Custodio (from day 202 to 207 she is away with the
+      envoys) and Gustav Montagnes, paladins and soldiers, a quartermaster's stores, a field hospital whose priest
+      heals your party for 2 silver a head, and a sergeant who sends you against the war bands (the front's fights,
+      fought on the ground up there). Remedios, Gustav and Neia each have things to talk about as the war goes.
+    - **The raid on the prison camp** (day 213, 11 pm), if you are up there: go with Remedios and Gustav (a battle to
+      break the Keeper of the Camp's line), watch, or stay out. With you every prisoner walks out; without you some of
+      Varrow's people die. The pens come down either way, and Varrow's people live in the camp until the north is
+      freed.
+    - Neia Baraja comes to the camp after the Sorcerer King falls; once the north is freed she preaches that he is
+      justice. On day 242 Varrow is rebuilt, its people go home, the camp is struck and the breach is shored up.
   - **This game's own:** the days; Elmsport and everything in it (its inn, the Lantern and Anchor, and its
-    people's talk); the front and its fights, bounties and phases; the bafolk war bands (Warrior, Archer, Hill
+    people's talk); the north's map, Varrow, the garrison, the two camps and what happens to their people (see
+    EXPANSION.md for which parts are the books'); the front and its fights, bounties and phases; the bafolk war bands (Warrior, Archer, Hill
     Shaman, War Chief), their levels, gear and looks; the road there through the Kingdom; the refugees in the south;
     the envoys asking for you; being named for fighting; and what E-Rantel's people say while their king is away.
 - **The Kingdom's fall** (sim/director.js kingdom_war, kingdom_falls; rpg/careers.js regionClosed; sim/spans.js;

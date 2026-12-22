@@ -836,6 +836,85 @@ export class Scenes {
       [{ label: 'Leave him to her', fn: () => { S.flags['barbro.seen'] = S.t; this.finish(true); } }]);
   }
 
+  // ------------------------------------------------------------------ the north of the Holy Kingdom (world/roble.js)
+  // The night the Great Wall falls (sim/director.js holy_wall). What anyone says, and the yard, are this game's.
+  s_holy_wall() {
+    const g = this.g;
+    this.actor('wall_soldier', { x: 184, z: 100 }, 0, { dist: 10 });
+    this.actor('wall_soldier', { x: 184, z: 100 }, 1, { dist: 10 });
+    const threat = g.warThreat('holy_wall');
+    this.say('The Great Wall falls', 'Three hours before dawn the horns start, and they do not stop. Fire runs along the top of the Great Wall from the north, tower after tower, faster than any army could climb. The hill tribes are on the Wall. Somewhere up there, at the main gate, something has broken it open as if it were made of straw.\n\nThe captain of this stretch is shouting his men down off the walk. "We cannot hold the Wall. We can hold the yard. Anyone with a weapon, to the gate! Give them time to get down!"',
+      [
+        { label: 'Go down into the gate yard and hold it', fight: true, threat, fn: () => this.holyWallFight() },
+        { label: 'Run west, now, while you can', fn: () => this.holyWallEnd(null) },
+      ]);
+  }
+  holyWallFight() {
+    const g = this.g, S = g.S;
+    if (this.dry) return;
+    this.clearActors();
+    g.ui.closeScene();
+    g.mode = 'explore';
+    g.startWarBattle('holy_wall', { onEnd: (res) => {
+      g.mode = 'scene';
+      if (res.state === 'victory') {
+        g.setFlag('holy.wall_held', 1);
+        CH.addKarma(S.player, 20); g.factionRep('holy', 12);
+        for (const c of g.partyChars()) CH.addDeed(c, 'protected', 2);
+        for (const id of ['rn_wallcap', 'rn_wall_0', 'rn_wall_1', 'rn_wall_2', 'rn_wall_3', 'rn_wallquarter']) { const n = g.npc(id); if (n?.alive) remember(n, dayOf(S.t), 'You held the gate yard with us the night the Wall fell', { aff: 30, trust: 25 }); }
+      }
+      this.holyWallEnd(res.state);
+    } });
+  }
+  holyWallEnd(fought) {
+    const g = this.g;
+    this.clearActors();
+    const away = () => { this.finish(true); g.placePlayer({ x: 52, z: 82 }, Math.PI / 2); };
+    if (fought === 'victory') return this.say('The gate yard holds', 'You hold the yard until the last man is down off the Wall, and then you fall back together, step by step, through the burning barracks and out into the dark. Behind you the gate and the Wall go up in flames. Nobody follows you far: there is too much to loot.\n\nBy dawn you are in the hills west of Varrow with the garrison of this stretch of the Wall, all of them, and the captain will not stop shaking your hand.', [{ label: 'Continue', fn: away }]);
+    this.say('The Wall is lost', `${fought ? 'There are too many of them. The yard breaks, and the garrison with it; you get out through the barracks with the fire at your back.' : 'You go west without looking back. Behind you the yard is full of fighting, and then it is not.'} By dawn you are in the hills west of Varrow with a handful of soldiers who got down off the Wall alone. Below you, the hill tribes pour through the gate into the Holy Kingdom.`, [{ label: 'Continue', fn: away }]);
+  }
+  // The raid on the prison camp (sim/director.js holy_camp). Remedios Custodio and Gustav Montagnes are the books';
+  // the night, the camp and every word they say are this game's.
+  s_holy_camp() {
+    const g = this.g, S = g.S, P = g.player.body.pos, undead = !!RACES[S.player.race]?.undead;
+    this.actor('remedios', P, 0, { dist: 3 });
+    this.actor('gustav', P, 1, { dist: 3 });
+    const threat = g.warThreat('holy_camp');
+    const intro = 'A runner finds you in the dark: the liberation army is going for the prison camp north of Varrow tonight. Remedios Custodio is already armed, a white surcoat over silver plate, the holy sword at her hip.\n\n'
+      + (undead ? '"You." She looks at you the way she would look at a corpse that had sat up. "I know what you are. Tonight it does not matter. Tonight there are people in pens up there. Fight beside us or get out of my way."'
+        : '"There are people in pens up there," she says. "Ours. Children. Tonight they come home." Gustav Montagnes, at her shoulder, adds more quietly: "The war bands keeping it are not many. If we are quick, we lose nobody in the pens. Will you come?"');
+    this.say('The raid on the prison camp', intro, [
+      { label: 'Go with them', fight: true, threat, fn: () => this.holyCampFight() },
+      { label: 'Watch from the hill', fn: () => this.holyCampEnd(null) },
+      { label: 'Stay out of it', fn: () => this.finish(true) },
+    ]);
+  }
+  holyCampFight() {
+    const g = this.g, S = g.S;
+    if (this.dry) return;
+    this.clearActors();
+    g.ui.closeScene();
+    g.mode = 'explore';
+    g.startWarBattle('holy_camp', { onEnd: (res) => {
+      g.mode = 'scene';
+      if (res.state === 'victory') {
+        g.setFlag('holy.camp_you', 1);
+        CH.addKarma(S.player, 25); g.factionRep('holy', 12);
+        const H = (S.holyFront ||= { won: 0, lost: 0, warWon: 0 }); H.won++; H.warWon++;
+        for (const c of g.partyChars()) CH.addDeed(c, 'protected', 3);
+        for (const id of ['remedios', 'gustav', 'rn_sergeant', 'rn_priest']) { const n = g.npc(id); if (n?.alive) remember(n, dayOf(S.t), 'You went into the prison camp with us, and nobody in the pens died', { aff: 20, trust: 20 }); }
+      }
+      this.holyCampEnd(res.state);
+    } });
+  }
+  holyCampEnd(fought) {
+    const g = this.g;
+    this.clearActors();
+    const done = [{ label: 'Continue', fn: () => this.finish(true) }];
+    if (fought === 'victory') return this.say('The camp is broken', 'The last of its keepers run for the hills, and the paladins break the pens open with their sword hilts. The people inside come out slowly, as if they do not believe it: farmers from Varrow, mostly, thin and filthy and alive. All of them.\n\nRemedios Custodio stands in the middle of it with her sword still drawn, as if she is waiting for someone else to fight. Gustav takes the count. "Every one," he tells her. She nods once, and only then puts the sword away.', done);
+    this.say('The camp is broken', `${fought ? 'You are carried back down the meadow, and the fight goes on without you.' : 'From the hill you watch the torches go up the meadow, and hear the fighting at the gate.'} By dawn the camp is burning and its keepers are gone. The paladins bring the prisoners out of the pens: most of them. Not all. The army buries the rest before it marches.`, done);
+  }
+
   s_katze_spectacle() {
     const g = this.g, S = g.S, s = S.service;
     const intro = 'A single spell from the Sorcerer King kills a hundred and eighty thousand soldiers of the Kingdom. From where they fell, enormous black shapes rise, things of mouths and hooves and tentacles, and begin to trample what is left of the army.';

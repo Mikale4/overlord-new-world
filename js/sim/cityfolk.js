@@ -26,6 +26,7 @@ export function buildCityRoster(plan, region = 'arwintar', seed = 7713) {
   if (region === 'theocracy') return buildHolyRoster(plan, seed);
   if (region === 'argland') return buildCouncilRoster(plan, seed);
   if (region === 'dwarves') return buildFeoRoster(plan, seed);
+  if (region === 'holy_north') return buildNorthRoster(plan, seed);
   const rng = new RNG(seed ^ hashStr(region));
   const B = plan.buildings, M = plan.meta;
   const npcs = {};
@@ -596,3 +597,119 @@ function buildFeoRoster(plan, seed) {
   return npcs;
 }
 const SMITHS_IDS = ['feo_smith_0', 'feo_smith_1', 'feo_smith_2'];
+
+// ------------------------------------------------------------------ the north of the Holy Kingdom (world/roble.js)
+// From the books: the Holy Knight Commander Remedios Custodio, who leads the liberation army; her adjutant Gustav
+// Montagnes; the squire Neia Baraja, who attended the Sorcerer King and, after, preaches that he is justice. Their
+// levels, where they stand in the camp, and everyone else here (the Wall's garrison, the people of Varrow, the camp's
+// quartermaster, priest and sergeant, its paladins and soldiers) are this game's. Who is here follows the war:
+// northSettle, on every arrival and every change of the story's flags while you are here (game.js).
+const RN_M = ['Ambrosio', 'Benedicto', 'Cesar', 'Dario', 'Esteban', 'Fabio', 'Gaspar', 'Hugo', 'Ignacio', 'Joaquin', 'Lucio', 'Marco', 'Nicanor', 'Octavio', 'Pascual', 'Rafael', 'Sergio', 'Tomas', 'Valerio'];
+const RN_F = ['Alba', 'Beatriz', 'Celia', 'Dalia', 'Elena', 'Flora', 'Gracia', 'Ines', 'Julia', 'Lucia', 'Marta', 'Nieves', 'Olivia', 'Paloma', 'Rosa', 'Sofia', 'Teresa', 'Vera'];
+const RN_FAM = ['Abrantes', 'Baeza', 'Carmona', 'Dorado', 'Escobar', 'Ferrer', 'Galvez', 'Herrera', 'Ibarra', 'Lozano', 'Medina', 'Navarro', 'Olmedo', 'Pardo', 'Quintero', 'Robles', 'Salcedo', 'Toledo', 'Varela'];
+export const NORTH_TITLES = { wallcap: 'Captain of the Wall', wall: 'Soldier of the Wall', quarter: 'Quartermaster', priest: 'Field priest', sergeant: 'Sergeant of the liberation army', paladin: 'Paladin', soldier: 'Soldier of the liberation army', prisoner: 'Prisoner', refugee: 'Freed from the camp' };
+const RN_PALADIN = { armor: 'plate', armorCol: 0xc8ccd4, trim: 0xd8c27a, cape: 0xf0f0ec, helm: 'helm', weapon: 'sword', metal: 'steel', shield: true };
+const RN_SOLDIER = { armor: 'chain', armorCol: 0x8a8e98, cape: 0xe8e8e0, helm: 'helm', weapon: 'spear', metal: 'steel' };
+const RN_WALL = { armor: 'chain', armorCol: 0x7a7e88, cape: 0x3a4a8a, helm: 'helm', weapon: 'spear', metal: 'steel' };
+function buildNorthRoster(plan, seed) {
+  const rng = new RNG(seed ^ hashStr('holy_north'));
+  const B = plan.buildings, M = plan.meta, SP = M.spots, H = M.holy_north;
+  const npcs = {};
+  const name = (sex, fam = rng.pick(RN_FAM)) => `${rng.pick(sex === 'f' ? RN_F : RN_M)} ${fam}`;
+  const at = (x, z, d = 0) => ({ x: x + rng.int(-d, d), y: null, z: z + rng.int(-d, d), loose: true });
+  const add = (n) => {
+    const info = ROLE_INFO[n.role] || ROLE_INFO.villager, r = new RNG(hashStr(n.id));
+    const lvl = n.lvl || r.int(info.lvl[0], info.lvl[1]);
+    npcs[n.id] = {
+      race: 'human', alive: true, aff: 0, trust: 0, fear: 0, met: false, mem: [], gold: Math.round(20 + lvl * lvl * 6 * r.float(0.5, 1.5)),
+      karma: 60, title: info.title, sched: info.sched, traits: [], place: 'holy_north', city: 'holy_north', ...n, lvl, look: { seed: n.id, ...(n.look || {}) },
+    };
+  };
+  // the story's three
+  add({ id: 'remedios', name: 'Remedios Custodio', sex: 'f', role: 'hero', title: 'Holy Knight Commander', preset: 'remedios', sched: 'camp', canon: true, lvl: 31,
+    campAt: at(SP.hq.x - 2, SP.hq.z - 2), workAt: at(SP.hq.x, SP.hq.z + 6), north: 'command',
+    bio: 'Holy Knight Commander of the Roble Holy Kingdom\'s paladins, and the strongest of them: she carries the holy sword Safarlink. She leads what is left of the north\'s army, and believes in justice the way other people believe in the ground under their feet.' });
+  add({ id: 'gustav', name: 'Gustav Montagnes', sex: 'm', role: 'hero', title: 'Vice-Commander of the Paladin Order', preset: 'gustav', sched: 'camp', canon: true, lvl: 22,
+    campAt: at(SP.hq.x + 2, SP.hq.z - 2), workAt: at(SP.hq.x - 1, SP.hq.z + 1), north: 'command',
+    bio: 'Remedios Custodio\'s adjutant, and the one who does the thinking she leaves to others: the maps, the stores, the count of the living and the dead.' });
+  add({ id: 'neia', name: 'Neia Baraja', sex: 'f', role: 'hero', title: 'Squire of the Paladin Order', preset: 'neia', sched: 'camp', canon: true, lvl: 12,
+    campAt: at(SP.preach.x - 3, SP.preach.z), workAt: at(SP.preach.x, SP.preach.z), north: 'neia',
+    bio: 'A squire of the paladins, with a glare she got from her father that makes strangers step back from her. She was set to attend the Sorcerer King while he was in the Holy Kingdom.' });
+  // the Wall's garrison, before the war (and after it, in the camp, if you held the Wall with them)
+  const bar = B.rn_barracks, posts = M.posts || [];
+  add({ id: 'rn_wallcap', name: name('m'), sex: 'm', role: 'guard', title: NORTH_TITLES.wallcap, sched: 'official', home: 'rn_barracks', bed: 0, workAt: at(H.landmarks[0].x - 6, H.landmarks[0].z + 3), venue: 'front', north: 'wall', look: { ...RN_WALL, helm: null, armor: 'plate' }, lvl: 18,
+    bio: 'Keeps this stretch of the Great Wall: its gate, its towers and the men on them. The hill tribes raid it every season, and every season he sends them back over it.' });
+  for (let i = 0; i < 4; i++) {
+    const sex = rng.chance(0.25) ? 'f' : 'm';
+    add({ id: `rn_wall_${i}`, name: name(sex), sex, role: 'guard', title: NORTH_TITLES.wall, home: 'rn_barracks', bed: (i + 1) % Math.max(1, bar?.beds.length || 1), post: i, shift: i % 2, north: 'wall', look: RN_WALL, lvl: 8 + (i % 3) });
+  }
+  add({ id: 'rn_wallquarter', name: name('f'), sex: 'f', role: 'clerk', title: 'Keeper of the Wall\'s stores', sched: 'official', home: 'rn_barracks', bed: 0, work: 'rn_barracks:work', venue: 'quartermaster', north: 'wall', look: { shirt: 0x5a5a6a, apron: true }, lvl: 5,
+    bio: 'Keeps the garrison\'s stores in the barracks behind the gate, and sells what can be spared to the volunteers who come up from Elmsport.' });
+  // the people of Varrow: at home before the war; in the demi-humans' pens while the prison camp stands; in the
+  // liberation army's camp once it is broken; home again when the village is rebuilt
+  const houses = Object.keys(B).filter((k) => k.startsWith('rn_house'));
+  houses.forEach((h, i) => {
+    const fam = RN_FAM[(i * 5 + 3) % RN_FAM.length];
+    for (let k = 0; k < 2; k++) {
+      const sex = k ? 'f' : 'm', id = `rn_vil_${i * 2 + k}`;
+      add({ id, name: name(sex, fam), sex, role: k ? 'villager' : 'farmer', home: h, bed: k, north: 'village', look: { shirt: [0x6a5a3a, 0x8a6a4a, 0x5a6a4a][(i + k) % 3] },
+        pen: H.pens[(i * 2 + k) % H.pens.length], refuge: H.camp[(i * 2 + k) % H.camp.length],
+        bio: `Farms outside Varrow, the last village before the Great Wall, as ${sex === 'f' ? 'her' : 'his'} family always has.` });
+    }
+  });
+  // the liberation army's camp in the western hills
+  add({ id: 'rn_quarter', name: name('m'), sex: 'm', role: 'clerk', title: NORTH_TITLES.quarter, sched: 'camp', campAt: at(SP.quarter.x + 3, SP.quarter.z + 5), workAt: at(SP.quarter.x, SP.quarter.z), venue: 'quartermaster', north: 'camp', look: { ...RN_SOLDIER, helm: null, apron: true }, lvl: 9,
+    bio: 'Keeps the liberation army\'s stores: what was carried out of the burning towns, what was taken back from the war bands, and never enough of either.' });
+  add({ id: 'rn_priest', name: name('f'), sex: 'f', role: 'priest', title: NORTH_TITLES.priest, sched: 'camp', campAt: at(SP.hospital.x, SP.hospital.z + 3), workAt: at(SP.hospital.x, SP.hospital.z), venue: 'chapel', north: 'camp', look: { armor: 'priest', armorCol: 0xe8e8e0, trim: 0xd8c27a }, lvl: 16,
+    bio: 'A priest of the Holy Kingdom who runs the field hospital, healing anyone who comes in from the fighting for what they can give.' });
+  add({ id: 'rn_sergeant', name: name('m'), sex: 'm', role: 'guard', title: NORTH_TITLES.sergeant, sched: 'camp', campAt: at(48, 60), workAt: at(74, 75), venue: 'front', north: 'camp', look: { ...RN_SOLDIER, armor: 'plate', helm: null }, lvl: 17,
+    bio: 'Sends the volunteers out against the war bands, two or three days a week, and counts how many come back.' });
+  for (let i = 0; i < 4; i++) {
+    const sex = i % 2 ? 'f' : 'm', p = H.camp[i % H.camp.length];
+    add({ id: `rn_pal_${i}`, name: name(sex), sex, role: 'guard', title: NORTH_TITLES.paladin, sched: i < 2 ? 'guard' : 'camp', post: 4 + (i % 2), shift: i % 2, campAt: at(p.x, p.z, 1), workAt: at(SP.hq.x + (i - 1.5) * 3, SP.hq.z + 8), north: 'camp', look: RN_PALADIN, lvl: 14 + i });
+  }
+  for (let i = 0; i < 6; i++) {
+    const sex = rng.chance(0.35) ? 'f' : 'm', p = H.camp[(i + 3) % H.camp.length];
+    add({ id: `rn_sol_${i}`, name: name(sex), sex, role: 'guard', title: NORTH_TITLES.soldier, sched: 'camp', campAt: at(p.x, p.z, 2), workAt: at(22 + (i % 3) * 2, 74 + (i >> 1) * 3), north: 'camp', look: RN_SOLDIER, lvl: 6 + (i % 4) });
+  }
+  return npcs;
+}
+// Who of the north is here now, and where they sleep and keep their day, by the story's flags and the day. A
+// record of `north` kinds; only the people of this map (n.city 'holy_north').
+export function northSettle(S) {
+  const F = S.flags || {}, day = Math.floor((S.t || 0) / 86400);
+  const war = !!F['holy.war'], freed = !!F['holy.freed'], rebuilt = !!F['holy.rebuilt'];
+  const camp = war && !rebuilt; // the liberation army's camp stands
+  const pens = war && !F['holy.camp_freed'] && !freed; // the prison camp stands
+  for (const n of Object.values(S.npcs || {})) {
+    if (n.city !== 'holy_north' || !n.north || n.inParty || n.guildNPC) continue;
+    switch (n.north) {
+      case 'command': // Remedios and Gustav, while the war lasts (Remedios south with the envoys, days 202 to 208)
+        n.away = !war || freed || (n.id === 'remedios' && day >= 202 && day < 208);
+        break;
+      case 'neia': // with the Sorcerer King until he falls (sim/director.js holy_fall); in the camp after, preaching
+        n.away = !F['sorcerer.fallen'] && !freed;
+        if (rebuilt) { n.campAt = { x: 100, y: null, z: 133, loose: true }; n.workAt = { x: 103, y: null, z: 131, loose: true }; n.title = 'Preacher of the Sorcerer King\'s justice'; }
+        else if (freed) n.title = 'Preacher of the Sorcerer King\'s justice';
+        break;
+      case 'wall': // the garrison: on the Wall before the war; lost with it, unless you held your stretch with them
+        if (!war) { n.away = false; break; }
+        if (!F['holy.wall_held']) { n.alive = false; break; }
+        n.away = rebuilt; // (home to the south once the north is rebuilt)
+        if (!n.walled) { n.walled = true; n.sched = 'camp'; n.home = null; n.post = null; n.campAt = { x: 30 + (hashStr(n.id) % 20), y: null, z: 58, loose: true }; n.workAt = { x: 66, y: null, z: 72 + (hashStr(n.id) % 8), loose: true }; }
+        if (n.venue === 'front' || n.venue === 'quartermaster') n.venue = null; // (the camp's own keep the front and the stores now)
+        break;
+      case 'camp': n.away = !camp; break;
+      case 'village': {
+        if (!war || rebuilt) { n.away = false; n.sched = ROLE_INFO[n.role]?.sched || 'villager'; delete n.campAt; delete n.workAt; delete n.prisoner; n.title = ROLE_INFO[n.role]?.title || 'Villager'; break; }
+        // those the raid could not save, when it was made without you (sim/director.js holy_camp)
+        const k = +n.id.split('_').pop();
+        if (F['holy.camp_freed'] && !F['holy.camp_you'] && k % 5 === 4) { n.alive = false; break; }
+        n.away = false; n.sched = 'camp';
+        if (pens) { n.campAt = n.workAt = { ...n.pen, loose: true }; n.prisoner = true; n.title = NORTH_TITLES.prisoner; }
+        else { n.campAt = n.workAt = { ...n.refuge, loose: true }; delete n.prisoner; n.title = NORTH_TITLES.refugee; }
+        break;
+      }
+    }
+  }
+}

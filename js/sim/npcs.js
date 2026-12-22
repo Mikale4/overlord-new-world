@@ -358,6 +358,10 @@ function routine(n, hour, day, story) {
       return h >= 22 || h < 6 ? { act: 'patrol', anchor: 'center' } : { act: 'work', anchor: 'field' };
     case 'special':
       return { act: 'wander', anchor: 'center' };
+    case 'camp': // a camp in the field, or a prisoner's pen (sim/cityfolk.js buildNorthRoster): asleep where they bed down, at their work by day
+      if (h < 5.5 || h >= 22) return { act: 'sleep', anchor: 'camp' };
+      if (h < 7 || h >= 19) return { act: 'social', anchor: 'camp' };
+      return { act: 'work', anchor: 'work' };
     case 'arena': // Arwintar's arena-goers (sim/cityfolk.js): in the stands by day, at the inn after
       if (h < 6.5 || h >= 22.5) return { act: 'sleep', anchor: 'bed' };
       if (h < 9.5) return { act: 'home', anchor: 'home' };
@@ -538,6 +542,7 @@ export function resolveAnchor(plan, n, anchor, day = 0, sleep = null) {
     case 'labor': { const ids = Object.keys(B).filter((k) => B[k].kind === 'warehouse' && B[k].place === n.place); return ids.length ? (B[r.pick(ids)].work || B[r.pick(ids)].inside) : jit(placeCenter()); }
     case 'post': { const posts = guardPosts(plan); const p = posts[(n.post || 0) % posts.length]; return { x: p.x + r.int(-2, 2), y: p.y ?? null, z: p.z + r.int(-2, 2), loose: true }; }
     case 'muster': return n.muster;
+    case 'camp': return n.campAt ? jit(n.campAt, 1) : jit(placeCenter(), 6);
     case 'lair': { // between the lair's mouth and its heart (rpg/lair.js; the location's anchors, sim/quests.js)
       const at = (k) => { const [a, b] = (k || '').split('.'); return plan.meta[a]?.[b] || null; };
       const A = at(n.lairAt), E = at(n.lairFrom) || A;

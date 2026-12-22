@@ -481,6 +481,98 @@ export const CONVOS = {
     },
   },
 
+  // ------------------------------------------------------------------ the north of the Holy Kingdom (world/roble.js)
+  // From the books: Remedios Custodio, Holy Knight Commander, with the holy sword Safarlink, who served the Holy Queen
+  // Calca Bessarez and has no use for the undead; Gustav Montagnes, her adjutant; Neia Baraja, a squire with her
+  // father's glare and his gift for the bow, who attended the Sorcerer King and came to believe he is justice.
+  remedios: {
+    open: (c) => (c.undead ? `Remedios Custodio does not take her hand off her sword. "Speak. Quickly."` : `"Well?" Remedios Custodio looks at you as if you were a problem she could cut through.`),
+    topics: [
+      { id: 'queen', label: '"The Holy Queen..."', to: 'q1', when: (c) => c.f('holy.war') },
+      { id: 'sword', label: '"That sword."', to: 'sw1' },
+      { id: 'king', label: '"The Sorcerer King is helping you."', to: 'k1', when: (c) => c.f('sorcerer.abroad') || c.f('sorcerer.fallen') },
+      { id: 'camp', label: '"The camp, the other night..."', to: 'cp1', when: (c) => c.f('holy.camp_you') },
+    ],
+    nodes: {
+      q1: { text: `"Her Majesty is lost." She says it flatly, the way you would report a count of arrows. "I was not there. I should have been there. That is all there is to say about it, and I will not say it again."`, opts: [
+        { label: '"Then what now?"', to: 'q2' },
+        { label: '"I\'m sorry."', aff: 2, reply: `"Sorry does not kill demi-humans." She looks away. "...But thank you."` },
+      ] },
+      q2: { text: `"Now we kill every one of them north of the Wall, and we bring our people home, and then we find out who let the Wall fall." Her jaw sets. "Justice first. Grief after."`, opts: [
+        { label: '"And if nobody let it fall? If it was just too strong?"', to: 'q3' },
+      ] },
+      q3: { text: `For a long moment she says nothing. "Then I was not strong enough," she says at last. "And I will be, next time." She turns away. "Go and help Gustav. He always has something."`, opts: [
+        { label: '"Nobody could have been."', aff: 3, reply: `"Don't," she says. But her shoulders come down, a little.` },
+      ] },
+      sw1: { text: `She draws it a hand's breadth, and the steel shines with its own light. "Safarlink. One of the holy swords of the Holy Kingdom. It cuts what is evil and does not care how hard it is."`, opts: [
+        { label: '"It suits you."', aff: 2, reply: `"It suits whoever is strong enough to carry it," she says. But she looks pleased.` },
+      ] },
+      k1: { text: `"An undead king." Her lip curls. "Gustav says we need him. Gustav is probably right. I do not have to like it." She lowers her voice. "The dead do not do anything for nothing. Watch what he wants."`, opts: [
+        { label: '"He might just want allies."', reply: `"Then he wants something." She turns back to her maps.` },
+        { label: '"I\'ll watch."', trust: 3, reply: `"Good." For a moment she almost looks grateful.` },
+      ] },
+      cp1: { text: `"Every one of them walked out." She says it like an accusation, and then stops. "That has not happened before. Not once, in all of this." She holds out a gauntleted hand. "You fight like a paladin. Whatever you are."`, opts: [
+        { label: 'Take her hand', aff: 5, trust: 5, reply: `Her grip would break a smaller hand. "Come back when we march again."` },
+      ] },
+    },
+  },
+  gustav: {
+    open: () => `Gustav Montagnes looks up from a list of names. "Yes? I have a moment. Perhaps two."`,
+    topics: [
+      { id: 'army', label: '"How did the liberation army come together?"', to: 'a1', when: (c) => c.f('holy.war') },
+      { id: 'remedios', label: '"Your commander..."', to: 'r1' },
+      { id: 'list', label: '"What is the list?"', to: 'l1', when: (c) => c.f('holy.war') },
+    ],
+    nodes: {
+      a1: { text: `"What was left of the northern army, what was left of the paladins, and anyone who could hold a spear and had nowhere to run to." He taps the map. "We cannot fight their army in the field. So we break what we can reach: the camps, the supply lines, the bands that wander too far."`, opts: [
+        { label: '"Is it enough?"', reply: `"No," says Gustav. "But it is what there is."` },
+      ] },
+      r1: { text: `"She is the strongest paladin in the Holy Kingdom, and the most honest person I have ever met." He chooses the next words carefully. "She sees the world as justice and injustice. It makes her very brave. It makes my work... interesting."`, opts: [
+        { label: '"Interesting how?"', to: 'r2' },
+        { label: '"You do the thinking for her."', reply: `"I do the counting," he says. "Someone must."` },
+        { label: '"You admire her."', aff: 2, reply: `"I would follow her into the Abelion Hills," he says. "I just want to have a map with me when I do."` },
+      ] },
+      r2: { text: `"There are things a commander has to weigh. Ten lives here against a hundred there. Food for the soldiers, or for the people we free." He rubs his eyes. "She does not weigh. She charges. Usually she is right to. When she is not, it is my task to be standing where she cannot see."`, opts: [
+        { label: '"That sounds lonely."', to: 'r3' },
+      ] },
+      r3: { text: `Gustav laughs, short and surprised. "Nobody in this camp has time to be lonely." Then, more quietly: "Her sister would have known how to talk to her. Kelart was a priestess; she could make Remedios listen. She was with the Queen." He does not say what that means. He does not have to.`, opts: [
+        { label: '"I\'m sorry."', aff: 3, trust: 2, reply: `"So are we all," he says, and goes back to his list.` },
+      ] },
+      l1: { text: `"The people taken from the villages north of here. Names, where they were from, who came out of the camps alive." He turns it so you can see it: long, and most of it not crossed off. "I mean to cross off every one."`, opts: [
+        { label: '"I\'ll help."', trust: 3, reply: `"Then go and see the sergeant at the gate," he says. "He always needs more."` },
+      ] },
+    },
+  },
+  neia: {
+    open: () => `Neia Baraja turns her glare on you. It is not meant unkindly: her eyes simply look like that. "Can I help you?"`,
+    topics: [
+      { id: 'eyes', label: '"People step back from you."', to: 'e1' },
+      { id: 'him', label: '"The Sorcerer King..."', to: 'h1', when: (c) => c.f('sorcerer.fallen') && !c.f('holy.freed') },
+      { id: 'justice', label: '"You preach about him now."', to: 'j1', when: (c) => c.f('holy.freed') },
+    ],
+    nodes: {
+      e1: { text: `"I know." She sighs. "I have my father's eyes. He was a famous archer, and people stepped back from him too. I got his bow arm as well, so it is not all bad."`, opts: [
+        { label: '"He taught you?"', to: 'e2' },
+        { label: '"I like your eyes."', aff: 3, reply: `Neia blinks, and for a second she does not look frightening at all. "That is... nobody has said that before."` },
+      ] },
+      e2: { text: `"From when I could hold a bow." She turns hers over in her hands. "I wanted to be a paladin, so I am a squire, and I am not very good at the sword. But when I draw, I hear him. 'Breathe out. Don't think about the arrow. Think about where it is already going.'"`, opts: [
+        { label: '"Show me."', to: 'e3' },
+      ] },
+      e3: { text: `She nocks, draws and looses in one movement, without seeming to aim. Far off, the arrow stands in a fence post, dead centre. Neia lowers the bow and, for the first time, looks a little pleased with herself. "That is the only thing I am really good at."`, opts: [
+        { label: '"It\'s a lot to be good at."', aff: 3, reply: `"Maybe." She goes to fetch the arrow. "Thank you."` },
+        { label: '"Teach me."', trust: 2, reply: `"I can try," says Neia. "Breathe out first."` },
+      ] },
+      h1: { text: `"He is not dead." She says it before you have finished. "They did not find a body. He went to fight the demon so that we would not have to, and he is not dead, and he will come back." She grips her bow. "Until he does, I will fight in his place."`, opts: [
+        { label: '"And if he doesn\'t?"', reply: `"He will," says Neia, and that is the end of it.` },
+        { label: '"I hope you\'re right."', aff: 3, reply: `"I am," she says. But she smiles.` },
+      ] },
+      j1: { text: `"He is justice." She says it simply. "Not the justice of the temples, that waits for the gods. Justice that has the strength to act. When we were dying, who came? Not the gods. Him." Her eyes burn. "Justice without strength is only a wish."`, opts: [
+        { label: '"He\'s undead."', reply: `"Then the undead were better to us than the living were." She does not raise her voice. She does not need to.` },
+        { label: '"Strength first, then."', trust: 3, reply: `"Strength so that justice can be done," she corrects you, gently. "Come and listen, some evening."` },
+      ] },
+    },
+  },
+
   lakyus: {
     open: () => `Lakyus sets down her cup. "Yes?"`,
     topics: [

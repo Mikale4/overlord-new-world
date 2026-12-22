@@ -727,6 +727,16 @@ export const TIMELINE = [
   // Jaldabaoth and falls, and most believe him dead; he comes back and destroys him, and the north is freed. Neia
   // preaches that he is justice. The days, the town of Elmsport, the front there and what you do at it
   // (rpg/travel.js frontFight), the envoys asking for you, and the war's spans (sim/spans.js) are this game's.
+  // In the north of the Holy Kingdom yourself (world/roble.js), on the night the Wall falls: this stretch of it, its
+  // garrison and their gate yard, and you with them if you choose. The Wall falls whatever you do (the books); holding
+  // the gate yard long enough gets its garrison off the Wall and away west alive. The stretch, the garrison, the fight
+  // and what it saves are this game's. Jaldabaoth is never seen here: only the fire, far up the Wall at its main gate.
+  { id: 'holy_wall', label: 'The Great Wall falls', t: at(195, 3), abroad: 'holy', map: 'holy_north', scene: 'holy_wall',
+    run(G, present) {
+      G.setFlag('holy.war', 1); // (sim/director.js holy_invasion an hour on says the rest)
+      if (!present) return;
+      G.chronicle(G.flag('holy.wall_held') ? `On the night the Great Wall falls, ${G.S.player.name} holds a gate yard behind it with its garrison long enough for them to get off the Wall and away west.` : `${G.S.player.name} is on the Great Wall the night it falls, and gets away west with what is left of its garrison.`, 'holy', { seen: true, id: 'holy_wall_you' });
+    } },
   { id: 'holy_invasion', t: at(195, 4), run(G) {
     G.setFlag('holy.war', 1);
     G.nation('holy', { military: -35, stability: -30, economy: -20 });
@@ -754,6 +764,16 @@ export const TIMELINE = [
     G.rumor('holy_aid', 'the Sorcerer King has gone to the Holy Kingdom himself, to fight Jaldabaoth. Momon stays to keep the peace here.', 'erantel', { delay: 0.5 });
     newsAbroad(G, 'holy', 'holy_aid');
   } },
+  // The liberation army breaks the camps where the demi-humans keep the north's people (the books: after it takes the
+  // city of Loyts it raids them, freeing thousands). This camp, north of Varrow, its night and how it goes are this
+  // game's; the Sorcerer King has his own part of the war elsewhere and is not here. Beside you, or without you, the
+  // camp is broken; without you (or if you fall) it costs some of its prisoners' lives (sim/cityfolk.js northSettle).
+  { id: 'holy_camp', label: 'The raid on the prison camp', t: at(213, 23), after: ['holy_aid'], abroad: 'holy', map: 'holy_north', scene: 'holy_camp',
+    run(G, present) {
+      G.setFlag('holy.camp_freed', 1);
+      G.chronicle(G.flag('holy.camp_you') ? `In the night the liberation army breaks a prison camp of Jaldabaoth's army north of Varrow, with ${G.S.player.name} at the front beside Remedios Custodio. Its prisoners walk out alive, all of them.` : 'In the night the liberation army breaks a prison camp of Jaldabaoth\'s army north of the village of Varrow and frees the people kept in it, though not all of them live to walk out.', 'holy', { seen: !!present, id: 'holy_camp' });
+      G.rumor('holy_camp', 'the Holy Kingdom\'s liberation army is breaking the demi-humans\' camps in the north, one after another, and freeing the people in them.', 'erantel', { offmap: true, delay: 3 });
+    } },
   { id: 'holy_fall', t: at(219, 20), after: ['holy_aid'], run(G) {
     G.setFlag('sorcerer.fallen', 1);
     G.chronicle('In the north of the Holy Kingdom the Sorcerer King meets Jaldabaoth in battle, and falls. His body is not found; most there believe him dead.', 'holy', { id: 'holy_fall', spoiler: true });
@@ -771,6 +791,12 @@ export const TIMELINE = [
     G.rumor('holy_return', 'the Sorcerer King is back from the Holy Kingdom. He destroyed the demon Jaldabaoth and saved the whole country, and some of its people call him justice itself now.', 'erantel', { offmap: true, delay: 4 });
     if (fought) { G.factionRep('holy', 10); G.journal?.('The Holy Kingdom remembers the foreigners who fought in its liberation army: you are among the names it gives.', true); }
     newsAbroad(G, 'holy', 'holy_return');
+  } },
+  // The people of the north go home (this game's day): Varrow is rebuilt, the liberation army's camp is struck, and the
+  // Wall's garrison is back on it (world/roble.js).
+  { id: 'holy_rebuilt', t: at(242, 9), after: ['holy_return'], run(G) {
+    G.setFlag('holy.rebuilt', 1);
+    G.chronicle('In the north of the Holy Kingdom the people taken by Jaldabaoth\'s army go home to what is left of their villages, and begin to build them again.', 'holy', { id: 'holy_rebuilt' });
   } },
   // The Sorcerer Kingdom goes to war with the Re-Estize Kingdom, takes its royal capital and destroys it, and the
   // Kingdom is no more (the books, volume 14). Why the war comes, how it is fought, and what becomes of the people in
@@ -968,6 +994,7 @@ function presentAt(G, ev) {
   if (G.live?.run?.ev.id === ev.id) return true;
   if (S.eventSkip?.[ev.id] != null || !G.canWitness()) return false;
   if (ev.abroad && S.abroad?.region !== ev.abroad) return false;
+  if (ev.map && G.city?.region !== ev.map) return false; // (only on its own map of that land: the north of the Holy Kingdom, world/roble.js)
   // in the foreign city it happens in: anywhere in it, unless it has a place in the city's streets of its own
   if (ev.abroad && !(ev.where && G.city?.region === ev.abroad)) return true;
   return !!ev.where && G.playerNear(ev.where.x, ev.where.z, ev.where.r, ev.abroad || null);

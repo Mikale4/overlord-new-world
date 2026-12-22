@@ -126,6 +126,28 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The north of the Holy Kingdom as a place (#334), the second piece of "work on the rest of the story".** New
+  `world/roble.js` (NorthGenerator, region `holy_north`, 224x224, seed 23): the Great Wall (`rn_wall`, gate always
+  open, breach rubble after `holy.war`, shored with timber after `holy.freed`), Varrow (rn_house_0..7, rn_barracks,
+  burn `holy.war`, rebuilt `holy.rebuilt`/`holy.freed`), the prison camp (`rn_prison`, during the war until
+  `holy.camp_freed`/`holy.freed`) and the liberation army's camp (`rn_libcamp`, from `holy.war` to `holy.rebuilt`).
+  `FIELDS` are the fights' grounds (wall, camp, front.watch/war/after), all flattened (0 blocked cells). Registered
+  first in cities.js CITY_GENERATORS. Reached only from Elmsport: ui.js front tab "Ride north (two days)" ->
+  game.js `enterNorth()` (2 days, `S.abroad.north = true`, borderlands S.pos/S.edits kept); the south edge exit ->
+  `leaveNorth()` back to the Elmsport screen. Load: `S.abroad.north` -> `enterCity('holy_north', S.abroad.pos)`.
+  People: cityfolk.js `buildNorthRoster` (remedios, gustav, neia; rn_wallcap + rn_wall_0..3 + rn_wallquarter;
+  rn_vil_0..15; rn_quarter, rn_priest, rn_sergeant, rn_pal_0..3, rn_sol_0..5) and `northSettle(S)` (who is away,
+  dead, a prisoner or a refugee, from the flags and the day), run on enterCity, on holy.*/sorcerer.* flag changes and
+  daily. New npcs.js sched/anchor `camp` (n.campAt). Events: director.js `holy_wall` at(195,3) and `holy_camp`
+  at(213,23) with a new `map` field (presentAt needs `G.city.region === ev.map`), `holy_rebuilt` at(242,9); no LIVE
+  entries (the scene is the prompt, only on the map). scenes.js `s_holy_wall` (hold the gate yard ->
+  `holy.wall_held`, garrison lives) and `s_holy_camp` (with Remedios and Gustav -> `holy.camp_you`; without you
+  every 5th villager dies). war.js STORY `holy_wall` (hold 60) and `holy_camp` (break). Monsters/models: remedios 31,
+  gustav 22, neia 12, holy_paladin, holy_soldier, holy_archer, holy_priest, wall_soldier. Venues: `front` (captain,
+  sergeant; fights placed at FIELDS.front[phase]), `quartermaster` (travel.js CITY_SHOPS.holy), `chapel` (priest;
+  TEMPLE_HEAL.holy, 20c, with its own title/text). convos.js remedios, gustav, neia. Milestones holy_wall,
+  holy_camp. tests/roble.test.mjs (7). Canon vs own in EXPANSION.md. Next: #335 the Kingdom's war as battles, then
+  #336 the later story.
 - **The Third Battle of Carne Village (volume 9), the first piece of "work on the rest of the story".** director.js
   `carne_third` at(155, 10), `who: ['enri']`, wait 72. `needs`: `no_enri` / `with_you` / `no_troop` (no `carne.goblins`).
   The story run sets `carne.third`, `carne.goblin_army` and `barbro.dead`, and brings in the new NPCs carne_goblin_4..6

@@ -729,6 +729,7 @@ const VENUE_LABEL = {
   court: 'I would like a hearing at court.', blackmarket: 'I hear you sell what the law forbids.',
   relics: 'Browse the sacristy (holy water, scrolls and books)', temple: 'Ask the priests for healing and a blessing',
   arcana: 'Trade (potions, rings and books of magic)', tunnels: 'I hear the Council pays for every quagoa band driven back.', council: 'The Council wants news from the Kingdom? I may have some.',
+  front: 'I want to fight. Where are the war bands?', quartermaster: 'Trade (the stores)',
 };
 function cityNews(g, n, ent) {
   const S = g.S, rng = new RNG(hashStr(n.id) + dayOf(S.t) * 7);

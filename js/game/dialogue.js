@@ -1225,7 +1225,7 @@ function capitalOptions(g, n, ent, opts) {
   const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
   const spar = g.sparWith?.(n);
   if (spar) {
-    const foes = () => [unitFromMonster(n.id, 'enemy', { lvl: n.lvl })], th = g.threat(foes(), [], { solo: true });
+    const foes = () => [unitFromMonster(n.id, 'enemy', { lvl: n.lvl })], th = g.threat(foes(), [], { solo: true, sport: true });
     opts.push({ label: n.id === 'gazef' ? '"Would you cross swords with me? A practice bout."' : '"Would you spar with me?"', threat: spar.ready ? th : null, fn: () => {
       if (!spar.ready) return { who: n.name, text: spar.why, opts: [back] };
       const said = n.id === 'gazef' ? '"Gladly." Gazef draws, and a couple of the guardsmen at the bridge drift over to watch. "Until one of us yields. I will not hold back much; neither should you."' : '"Y-yes! Please!" Climb draws, and sets his feet exactly as somebody taught him. "Until one of us yields."';
@@ -1338,7 +1338,7 @@ function joinNow(g, n, said) {
 function zenberuOptions(g, n, ent, opts) {
   const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, d = g.zenberuDuel();
   if (d) {
-    const foes = () => [unitFromMonster('zenberu', 'enemy', { lvl: d.lvl })], th = g.threat(foes(), [], { solo: true });
+    const foes = () => [unitFromMonster('zenberu', 'enemy', { lvl: d.lvl })], th = g.threat(foes(), [], { solo: true, sport: true });
     opts.push({ label: '"I challenge you, chief." (single combat)', threat: d.sore ? null : th, fn: () => {
       if (d.sore) return { who: n.name, text: 'Zenberu rolls his great right shoulder and grins. "Ha! Not today. One good fight a day is enough, even for me. Tomorrow, and then again!"', opts: [back] };
       return { who: n.name, text: `Zenberu's grin shows every tooth he has. "Good! Everyone, back! Make a ring!" The Dragon Tusk crowd in around the mud of the clearing, shouting.\n\nYou against him alone, until one of you yields: your companions stand back with the crowd. Nobody dies of it.\n\n${sizeUp(g, foes(), th, 1)}`,

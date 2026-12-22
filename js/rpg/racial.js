@@ -581,7 +581,7 @@ export const Racial = {
       t.fellOnce = true; t.ours = true;
       if (!t.summoner && t.mid) {
         this.xpPool += MONSTERS[t.mid] ? monsterXP(t.mid, t.lvl) || 0 : 0;
-        if (!t.noLoot) { const l = rollLoot(this.rng, t.mid); this.coinLoot += l.coin; this.itemLoot.push(...l.items); }
+        if (!t.noLoot) { const l = rollLoot(this.rng, t.mid, this.lootK || 1); this.coinLoot += l.coin; this.itemLoot.push(...l.items); }
       }
       if (!t.summoner && !t.noLoot) for (const id of t.carries || []) this.itemLoot.push([id, 1]);
       if (t.carries) t.carries = [];

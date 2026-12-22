@@ -52,7 +52,8 @@ export const BattleAI = {
     return r;
   },
   // Party characters plan with full care; most monsters with a little less (they are not all tacticians).
-  smart(u) { return u.side === 'ally' || u.boss || u.traits.has('focus') || u.kind === 'char'; },
+  // On Easy (rpg/difficulty.js) every foe plans as the plainer monsters do, the story's and the bosses too.
+  smart(u) { return !u.easyAI && (u.side === 'ally' || u.boss || u.traits.has('focus') || u.kind === 'char'); },
 
   // ------------------------------------------------------------ estimates
   // Expected damage of one plain Attack by a on t: what a counter-attack deals (combat.js resolveOn answers with a plain
@@ -62,7 +63,7 @@ export const BattleAI = {
     const phys = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * (1 + (a.s.atkPct || 0)) * 20 / (20 + Math.max(0, t.s.def)) * Math.max(0, t.resist?.[a.s.dtype] ?? 1);
     const hit = clamp(a.s.acc - t.s.eva, 5, 98) / 100;
     const v = phys * hit * (1 + (a.s.crit || 0) / 100 * ((a.s.critMult || 1.5) - 1));
-    return t.s.nullify && a.lvl < t.s.nullify ? v * 0.1 : v;
+    return (t.s.nullify && a.lvl < t.s.nullify ? v * 0.1 : v) * (a.foeK || 1); // a foe the world's difficulty made harder (or softer)
   },
   // Expected damage of one plain attack (or its best ready damaging skill) by a on t. The skills count every blow they
   // strike: Sixfold Slash is six cuts at 55%, not one (a fighter whose damage is all in its weapon arts was rated by its
@@ -70,7 +71,8 @@ export const BattleAI = {
   expectedHit(a, t, out = null) {
     // what t takes from a kind of harm: nothing from what it drinks in (a wraith's touch on a lich)
     const takes = (dtype) => Math.max(0, t.resist?.[dtype] ?? 1);
-    let best = this.plainHit(a, t);
+    const k = a.foeK || 1;
+    let best = this.plainHit(a, t) / k;
     if (out) { out.spell = false; out.id = 'attack'; }
     const [lo, hi] = a.s.dmg;
     const crit = (bonus) => 1 + ((a.s.crit || 0) + bonus) / 100 * ((a.s.critMult || 1.5) - 1);
@@ -92,7 +94,7 @@ export const BattleAI = {
       } else continue;
       if (v > best) { best = v; if (out) { out.spell = spell; out.id = id; } }
     }
-    return best;
+    return best * k;
   },
   // Of the harm coming at t before its next turn, the share that is blows (a weapon's, or an art's) rather than spells,
   // and of the spells, the share that can miss at all: dodging and armour are worth that much (Evasion against an elder
@@ -1369,11 +1371,11 @@ export const BattleAI = {
     // how far t is from being able to strike u, not how far it stands: an archer that has you in range is as close
     // as a sword at your side, and keeping the swords at arm's length does nothing about it
     const d = cheb(ox, oz, t.x, t.z), gap = Math.max(0, d - (t.s.ranged ? t.s.range : t.s.range || 1));
-    let s = (1 - t.hp / t.maxHp) * 40 + (t.isPlayer ? 8 : 0) + (t.side === 'neutral' ? 6 : 0) - gap * 3 + (t.s.heal > 6 ? 5 : 0);
+    let s = (1 - t.hp / t.maxHp) * (u.easyAI ? 10 : 40) + (t.isPlayer ? 8 : 0) + (t.side === 'neutral' ? 6 : 0) - gap * 3 + (t.s.heal > 6 ? 5 : 0);
     const st = u.style;
     if (st === 'brute' || st === 'relentless') s -= d * 3;
     if (st === 'coward') s += t.hp < 30 ? 12 : -t.hp / 20;
-    if (st === 'pack') s += this.units.filter((v) => v.alive && v !== u && v.side === u.side && cheb(v.x, v.z, t.x, t.z) <= 1).length * 8;
+    if (st === 'pack' && !u.easyAI) s += this.units.filter((v) => v.alive && v !== u && v.side === u.side && cheb(v.x, v.z, t.x, t.z) <= 1).length * 8;
     if (st === 'flanker' || st === 'skirmish') s += t.s.ranged || t.s.heal > 6 ? 8 : 0;
     if (this.has(t, 'mark')) s += 8;
     if (u.combo?.uid === t.uid) s += 6 * u.combo.n; // keep the chain going

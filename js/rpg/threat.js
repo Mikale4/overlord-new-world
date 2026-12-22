@@ -42,7 +42,8 @@ function evOf(b, u, t, id) {
   try {
     const f = b.forecast(u, t, id, 6, 5);
     if (!f) return 0;
-    if (ab.kind === 'heal') return f.harm || 0; // a healing spell burns the undead
+    const k = u.foeK || 1; // a foe the world's difficulty made harder or softer (combat.js damage)
+    if (ab.kind === 'heal') return (f.harm || 0) * k; // a healing spell burns the undead
     if (f.min == null) return 0;
     let ev = (f.chance / 100) * ((f.min + f.max) / 2) * (1 + ((f.crit || 0) / 100) * ((u.s.critMult || 1.5) - 1));
     const physical = ab.kind === 'melee' || ab.kind === 'ranged';
@@ -56,7 +57,7 @@ function evOf(b, u, t, id) {
       const r = Math.max(0, t.resist?.[DOT[sid]] ?? 1);
       ev += (f.chance / 100) * Math.min(1, ch) * (turns || 1) * Math.max(1, b.statusAmount(u, val) || 3) * r;
     }
-    return ev;
+    return ev * k;
   } finally { [t.x, t.z, t.fx, t.fz] = save; }
 }
 const DOT = { poison: 'poison', burn: 'fire', bleed: 'bleed' };

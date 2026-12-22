@@ -18,6 +18,7 @@ import * as CS from './coopsync.js';
 import * as LS from './localsave.js';
 import { backFromRoad } from '../sim/roamers.js';
 import { HOUR, START_TIME, dayOf, fmtDay, fmtClock } from '../sim/time.js';
+import { DIFFICULTY, diffId } from '../rpg/difficulty.js';
 
 const { SEP } = CS;
 // Every dawn is kept: only a device with no room left lets the oldest go (CoopVote.store), and the first morning can
@@ -171,6 +172,7 @@ export const VOTE_TEXT = {
   rewind: (a) => (a.fresh ? `start the world over from Day 1, with the chests opened since full again` : `turn the world back to dawn on ${fmtDay(a.t)} (${fmtClock(a.t)})`),
   speed: (a) => `set the clock to ${a.speed}× (a day lasts ${Math.round(1440 / a.speed)} real minutes)`,
   remove: (a) => `remove ${a.name} from the world`,
+  difficulty: (a) => `set the world's difficulty to ${DIFFICULTY[a.diff]?.name || 'Normal'}`,
 };
 // How many yes votes pass a vote among n voters: a majority of all of them.
 export const needed = (n) => (n > 0 ? Math.floor(n / 2) + 1 : 0);
@@ -247,6 +249,8 @@ export class CoopVote {
     if (kind === 'speed' && !SPEEDS.includes(arg.speed)) return 'Not a speed the clock runs at.';
     if (kind === 'handoff') return 'Close the session first. Any member can then host it.';
     if (kind === 'remove' && !C.world.members.some((m) => m.key === arg.key)) return 'They are not a member.';
+    if (kind === 'difficulty' && (!DIFFICULTY[arg.diff] || arg.diff === 'insane')) return 'Insane can only be chosen when a world is made.';
+    if (kind === 'difficulty' && arg.diff === diffId(this.S)) return 'The world is at that difficulty already.';
     const voters = this.voters(kind, arg);
     const v = { id: Date.now().toString(36), kind, arg, by: C.meName, text: VOTE_TEXT[kind](arg), need: neededFor(kind, voters.length), voters, yes: [], no: [], until: Date.now() + VOTE_MS };
     this.v = v;
@@ -323,6 +327,8 @@ export class CoopVote {
     if (v.kind === 'speed') { S.coopScale = v.arg.speed; C.syncSoon(); return; }
     if (v.kind === 'rewind') { this.rewindTo = v.arg.day; this.fresh = !!v.arg.fresh && v.arg.day === dawnOf(START_TIME); this.tryRewind(); return; }
     if (v.kind === 'remove') { this.remove(v.arg.key, v.arg.name); return; }
+    // (rpg/difficulty.js: shared, so it goes to everyone with the rest of the world)
+    if (v.kind === 'difficulty' && DIFFICULTY[v.arg.diff] && v.arg.diff !== 'insane') { S.difficulty = v.arg.diff; C.syncSoon(); C.say({ sys: `The world's difficulty is now ${DIFFICULTY[v.arg.diff].name}.` }); return; }
   }
 
   // Turning the world back. Not while anyone is in a fight, a scene or down: it waits until nobody is.

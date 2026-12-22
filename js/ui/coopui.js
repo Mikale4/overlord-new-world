@@ -19,6 +19,7 @@ import { termsText, priceOf, whyText, MAX_N, MAX_PER, MAX_DAYS } from '../game/c
 import { markWords, WANTED_KARMA } from '../game/coopwanted.js';
 import { fmtCoins } from '../core/math.js';
 import { fmtDay, fmtClock, START_TIME } from '../sim/time.js';
+import * as DF from '../rpg/difficulty.js';
 
 export function installCoopUI(UI) {
   const P = UI.prototype;
@@ -175,7 +176,9 @@ export function installCoopUI(UI) {
     };
     const card = (w) => {
       const [tag, cls] = tags[w.kind];
-      const meta = [`<span class="coop-tag ${cls}">${tag}</span>`, w.founder ? `by ${esc(w.founder)}` : '', w.code ? `code <b class="coop-cd">${esc(w.code)}</b>` : ''].filter(Boolean).join(' · ');
+      // (the world's difficulty, from this device's save of it; Normal goes unsaid)
+      const df = w.S && DF.diffId(w.S) !== 'normal' ? DF.diffName(w.S) : '';
+      const meta = [`<span class="coop-tag ${cls}">${tag}</span>`, df ? `<b>${esc(df)}</b>` : '', w.founder ? `by ${esc(w.founder)}` : '', w.code ? `code <b class="coop-cd">${esc(w.code)}</b>` : ''].filter(Boolean).join(' · ');
       const rows = w.chars.length ? w.chars.map((c, i) => charRow(w, c, i === 0)).join('')
         : w.kind === 'far' ? `<div class="coop-char empty"><div class="coop-who"><small>No character of yours is kept here yet.</small></div>${manage
           ? `<button class="btn danger" data-delfar="${esc(w.id)}">${icon('trash')}Remove</button>` : `<button class="btn primary" data-far="${esc(w.id)}">Play</button>`}</div>`
@@ -391,7 +394,7 @@ export function installCoopUI(UI) {
     const g = this.g, W = { id: e.id, name: e.name, founder: snap.founder, persistent: true, members: snap.members, code: snap.code };
     this.close(true); Dir.stopBrowse(); this.setScreen(null);
     this.toast(`Make your character for ${W.name}.`, 5000);
-    this.showCreate({ coopJoin: W, go: (cfg) => {
+    this.showCreate({ coopJoin: W, share: snap.share, go: (cfg) => {
       g.coopPending = { world: W, share: snap.share, time: snap.time };
       g.newGame(cfg);
       if (!g.save(g.coopSlot(), true)) return this.openCoop('Your new character could not be saved on this device.');
@@ -419,11 +422,20 @@ export function installCoopUI(UI) {
       ${box('frieren', 'Guest · Frieren (travels alone and can claim wilderness treasure)')}
       ${box('traptrick', 'Guest · Trap Trick (a stage magician found only at night, somewhere high; card magic of her own)')}
       ${box('rudeus', 'Guest · Rudeus Greyrat (a travelling mage who studies on the road and builds Magic Armor)')}
+      <div data-diffbox></div>
       <div class="row"><button class="btn primary" data-go>Create</button><button class="btn" data-back>Back</button></div>`);
+    // the world's difficulty (rpg/difficulty.js), as at character creation
+    let diff = 'normal';
+    const showDiff = () => {
+      const b = m.querySelector('[data-diffbox]'); if (!b) return;
+      b.innerHTML = DF.pickerHTML(diff, true, esc);
+      for (const x of b.querySelectorAll('[data-diff]')) x.onclick = () => { diff = x.dataset.diff; showDiff(); };
+    };
+    showDiff();
     this.bind(m, '[data-back]', () => this.openCoop());
     this.bind(m, '[data-go]', () => {
       const on = (k) => !!m.querySelector(`[data-g="${k}"]`)?.checked;
-      const cfg = { origin: 'carne', rimuru: on('rimuru'), frieren: on('frieren'), traptrick: on('traptrick'), rudeus: on('rudeus') };
+      const cfg = { origin: 'carne', difficulty: diff, rimuru: on('rimuru'), frieren: on('frieren'), traptrick: on('traptrick'), rudeus: on('rudeus') };
       this.close(true); Dir.stopBrowse(); this.setScreen(null);
       g.coopNewWorld(cfg, W, visitor).then(() => this.coopChanged()).catch((e) => {
         g.save(g.coopSlot(), true);
@@ -659,8 +671,8 @@ export function installCoopUI(UI) {
       cur = `<div class="pcard"><b>Vote:</b> ${esc(v.by)} asks to ${esc(v.text)}. <small>Yes ${v.yes.length} of ${v.need} needed · no ${v.no.length} · ${left} s left</small>
         ${can && mine == null ? '<div class="row"><button class="btn small primary" data-vote="y">Vote yes</button><button class="btn small" data-vote="n">Vote no</button></div>' : can ? `<small> · you voted ${mine ? 'yes' : 'no'}</small>` : ''}</div>`;
     }
-    return `<h3>The world</h3><p class="muted">The clock runs at ${sc}× (a day lasts ${Math.round(1440 / sc)} real minutes).</p>${cur}
-      ${C.host ? `<div class="row wrap"><button class="btn small" data-ask="rewind">Turn the world back…</button><button class="btn small" data-ask="speed">Clock speed…</button><button class="btn small" data-ask="remove">Remove a member…</button></div>
+    return `<h3>The world</h3><p class="muted">The clock runs at ${sc}× (a day lasts ${Math.round(1440 / sc)} real minutes). Difficulty: <b>${esc(DF.diffName(g.S))}</b>.</p>${cur}
+      ${C.host ? `<div class="row wrap"><button class="btn small" data-ask="rewind">Turn the world back…</button><button class="btn small" data-ask="speed">Clock speed…</button><button class="btn small" data-ask="difficulty">Difficulty…</button><button class="btn small" data-ask="remove">Remove a member…</button></div>
       <p class="muted">${others ? `Turning the world back needs two people: you and ${neededFor('rewind', others) === 1 ? 'one other player' : 'the others'} online in the world voting yes. The clock's speed and removing a member need a majority of the world's ${others} other member${others > 1 ? 's' : ''} (${needed(others)}), in the world` : 'Each needs nobody else: you are the only member'}. A rewind turns back the date and the story, as far back as Day 1, and brings back whoever has died since; never anyone's levels, items, coin, companions or what they own.</p>`
       : '<p class="muted">The host can ask to turn the world back, change the clock\'s speed, or remove a member. Turning the world back needs two people: the host and one other player online voting yes. The rest need a majority of all the other members.</p>'}`;
   };
@@ -681,6 +693,10 @@ export function installCoopUI(UI) {
     if (kind === 'speed') {
       const sc = C.timeScale();
       return this.choice(`The clock runs at ${sc}×. Ask for:`, [...SPEEDS.filter((s) => s !== sc).map((s) => ({ label: `${s}× (a day lasts ${Math.round(1440 / s)} real minutes)`, fn: () => ask('speed', { speed: s }) })), back]);
+    }
+    if (kind === 'difficulty') {
+      const cur = DF.diffId(g.S);
+      return this.choice(`The world is at ${DF.diffName(g.S)}. Ask the others to change it to (Insane only when a world is made):`, [...DF.LEVELS.filter((d) => d !== cur && d !== 'insane').map((d) => ({ label: `${DF.DIFFICULTY[d].name}: ${DF.DIFFICULTY[d].blurb}`, fn: () => ask('difficulty', { diff: d }) })), back]);
     }
     if (kind === 'remove') {
       const who = (C.world?.members || []).filter((x) => x.key !== C.meKey);

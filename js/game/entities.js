@@ -17,6 +17,7 @@ import { questGround, questQuarry, regionKeyAt, SPAWN_CLEAR } from '../sim/hunti
 import { biomeAt, BIOME, settlementAt, heightAt, katzeMask, forestMask, PLACES } from '../world/geo.js';
 import { LOCATIONS, groupGone, questReady, soughtMonsters } from '../sim/quests.js';
 import * as CT from '../sim/contracts.js';
+import * as DF from '../rpg/difficulty.js';
 import { RNG, hashStr, clamp } from '../core/math.js';
 import { hourOf, dayOf, isNight } from '../sim/time.js';
 import { REGIONS } from '../data/regions.js';
@@ -98,6 +99,10 @@ export function modelForMonster(mid) {
   const m = MONSTERS[mid];
   return presetModel(m.model, { seed: mid + Math.random(), look: m.look });
 }
+
+// An ordinary monster, that the world's difficulty may add to a group or leave out of one: never someone of the
+// story, nor a boss (rpg/difficulty.js packSize).
+const plainMonster = (mid) => !!MONSTERS[mid] && !MONSTERS[mid].unique && !(MONSTERS[mid].tags || []).includes('boss');
 
 export class Entities {
   constructor(game) {
@@ -626,7 +631,7 @@ export class Entities {
     members.sort((x, y) => y[1] - x[1]);
     let sum = members.reduce((s, m) => s + m[1], 0);
     while (members.length > 1 && sum > budget) { sum -= members.pop()[1]; }
-    return members;
+    return DF.packSize(this.g.S, members, rng, plainMonster); // one fewer, or more, by the world's difficulty
   }
   spawnWild() {
     const S = this.g.S, P = this.g.player.body.pos;
@@ -702,8 +707,10 @@ export class Entities {
         if (killed.includes(gi)) return;
         // someone of the story who died somewhere else, or joined your guild, is not at home any more
         if (groupGone(S, g)) return;
-        const members = [];
+        let members = [];
         for (const [mid, n, lv] of g) for (let i = 0; i < n; i++) members.push([mid, lv || MONSTERS[mid].lvl]);
+        // the world's difficulty (rpg/difficulty.js): the same each time this group stands here, and in every player's game
+        members = DF.packSize(S, members, new RNG(hashStr(`${lid}:${gi}`)), plainMonster);
         // spread groups between entry and anchor
         const t = L.groups.length > 1 ? gi / (L.groups.length - 1) : 1;
         const [ek, ekk] = (L.entry || L.anchor).split('.');
@@ -899,11 +906,12 @@ export class Entities {
   // beasts hear and smell better.
   noticeRate(pack, P, aggro, dt, ctx = this.senseCtx()) {
     let best = 0;
+    const k = DF.noticeK(this.g.S); // the world's difficulty: monsters quicker or slower to notice you
     for (const e of pack.ents) {
       const tags = MONSTERS[e.mid]?.tags || [];
       best = Math.max(best, this.senseOf(e, P, aggro, dt, ctx, { darkSight: tags.includes('undead') || tags.includes('demon') || tags.includes('beast'), keenEars: tags.includes('beast') }));
     }
-    return best;
+    return best * k;
   }
   // Guards looking for you while you are wanted where you are (a bounty, or a monster seen in town): each one
   // notices you the way a monster group does, out to 14 paces, and game.guardCheck sends them for you once one

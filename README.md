@@ -65,6 +65,34 @@ Tests (Node 20+): `npm test` (or `node --test tests/*.test.mjs`)
 
 Everything listed here is playable and was exercised in a real browser (Playwright) and/or by the headless tests.
 
+**World difficulty** (rpg/difficulty.js)
+- Every new world is Easy, Normal, Hard or Insane, chosen at the last step of character creation, and on the form
+  for founding an online world with a character you already have. A character joining someone's world plays it at
+  the host's difficulty. Normal is the game as it was, and every save made before this counts as Normal.
+- **Easy:** foes have 75% of their health and deal 75% of their harm, and fight plainly (no lookahead, no ganging
+  up on the weakest). One fewer in each group (never none). Monsters notice you 30% slower; fewer road ambushes.
+  Shops sell 10% cheaper and buy 10% higher. No wound from being robbed, and any hour's rest mends a wound.
+  Beaten by monsters alone, you are left for dead: you wake in the nearest town, wounded, a quarter of your purse
+  gone. Online, the temple asks nothing and monsters make you drop no coin (a player who beats you still does).
+- **Hard:** foes have 125% health and deal 115% harm; one more in groups of two or more; monsters notice you 25%
+  sooner; more road ambushes. 20% more XP and coin from fights. Shops sell 10% dearer. Only a night (6+ hours'
+  sleep) in a real bed mends a wound: not the ground, not a bedroll, not the turn of the day. Online, the temple
+  asks twice its fee.
+- **Insane:** foes have 150% health and deal 135% harm; one more in every group, a second one about a third of the
+  time; monsters notice you 50% sooner; many more ambushes. 40% more XP and coin, rare drops half again as likely.
+  Shops sell 25% dearer and pay 25% less. A wound takes two nights in a real bed. **One life** (alone): beaten by
+  monsters, or killed at the Tomb's doors, the life is over. The save that ends it is written at once, and from then
+  on no save of that life loads; while it lives, only its latest save loads. Load game shows why and keeps a list of
+  the lives that ended (name, level, classes, how and when). A grown heir starts a new life. An Insane solo world
+  cannot be opened online; in an online Insane world there is no one life, and losing works as on Hard.
+- What it touches: every fight in the world, story foes included (their levels stay as they are; the danger
+  rating counts it). The arena, the Ranked Ladder, tournaments, wagers, practice bouts, Zenberu's challenge,
+  fights between players and the Proving Ground are untouched. Bosses and story characters are never added to or
+  taken out of a group.
+- Changing it later: alone, from the System menu, to any level but Insane (leaving Insane gives up its one life).
+  Online, the host asks the others to vote (Co-op, The world, Difficulty), never to Insane. The System menu, the
+  save list, the online world panel and your worlds on the Online screen (when not Normal) show the difficulty.
+
 **Money**
 - Four coins: copper, silver, gold and platinum. 10 copper make a silver, 10 silver a gold, and 100 gold a platinum,
   so a fortune reads 60p 2s 7c instead of 6000g 2s 7c. Prices and purses are kept in copper underneath; only how

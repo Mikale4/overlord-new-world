@@ -63,7 +63,7 @@ export class CoachRide extends Convoy {
     const dead = battle.units.filter((u) => u.wagon === this.w.id && u.hired != null && !u.alive).map((u) => u.hired).sort((a, b) => b - a);
     for (const i of dead) { const ge = this.guards[i]; if (ge) { g.entities.remove(ge); this.guards.splice(i, 1); } T.guards = Math.max(0, (T.guards || 0) - 1); }
     if (dead.length) g.journal(`${dead.length === 1 ? 'One of the coach\'s guards' : `${dead.length} of the coach's guards`} fell in the fight.`, true);
-    for (const u of battle.units) if (u.alive && u.ent && u.ent.hpLeft != null) u.ent.hpLeft = u.hp;
+    for (const u of battle.units) if (u.alive && u.ent && u.ent.hpLeft != null) u.ent.hpLeft = u.foeHpK ? u.hp / u.foeHpK : u.hp; // (as it was before the world's difficulty: rpg/difficulty.js)
     if (!this.halt || !packs.includes(this.halt.pack)) return;
     this.brawl = null; this.regroup = 20;
     const foes = this.halt.foes, thieves = this.halt.thieves;

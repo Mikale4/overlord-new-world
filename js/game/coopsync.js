@@ -25,6 +25,8 @@ export const SHARED = {
   coopEvents: 1,
   // the clock's speed, as the members voted (game/coopvote.js)
   coopScale: 0, coopRewind: 0,
+  // the world's difficulty, chosen when it was made and changed only by a vote (rpg/difficulty.js, game/coopvote.js)
+  difficulty: 0,
   // what each member's character does while they are offline, and what it did (game/coopaway.js)
   coopAway: 1,
   coopJobs: 1,

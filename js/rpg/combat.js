@@ -275,6 +275,13 @@ export class Battle {
       u.uid = `${u.uid.replace(/_[a-z0-9]{1,6}$/, '')}_b${(this.addSeq = (this.addSeq || 0) + 1)}`;
       const s = this.units.find((v) => v.uid === u.summoner);
       if (s?.owner) u.owner = s.owner;
+      // what a foe calls up is as hard as the world's difficulty made the foe (rpg/difficulty.js toughen)
+      if (s?.foeTough && !u.foeTough && u.side === s.side) {
+        u.foeTough = true;
+        if (s.foeHpK) { u.maxHp = Math.max(1, Math.round(u.maxHp * s.foeHpK)); u.hp = Math.max(1, Math.round(u.hp * s.foeHpK)); u.foeHpK = s.foeHpK; }
+        if (s.foeK) u.foeK = s.foeK;
+        if (s.easyAI) u.easyAI = true;
+      }
     }
     this.units.push(u);
     return u;
@@ -1592,6 +1599,8 @@ export class Battle {
       amount=shock; dtype='true'; o={env:true};
     }
     if (!t.alive) return 0;
+    // the world's difficulty (rpg/difficulty.js): a foe's harm, on every blow, spell and lingering hurt it deals another
+    if (src?.foeK && src !== t && amount > 0) amount *= src.foeK;
     if (!o.dot && !o.env) this.ctrMark(src, t, false); // struck at by an attack in progress: it may answer once it is over (act)
     if (o.text) this.emit({ type: 'text', text: o.text });
     // Elements meeting water: lightning arcs and stuns, fire turns to steam, frost freezes.
@@ -1769,7 +1778,7 @@ export class Battle {
       t.ours = ours; // game.js endBattle: the experience of a kill the army made is the party's only in part
       if (!t.summoner && t.mid) {
         this.xpPool += (monsterXP(t.mid, t.lvl) || 0) * (ours ? 1 : 0.35);
-        if (ours && !t.noLoot) { const l = rollLoot(this.rng, t.mid); this.coinLoot += l.coin; this.itemLoot.push(...l.items); }
+        if (ours && !t.noLoot) { const l = rollLoot(this.rng, t.mid, this.lootK || 1); this.coinLoot += l.coin; this.itemLoot.push(...l.items); }
       }
       if (ours && !t.summoner && !t.noLoot) for (const id of t.carries || []) this.itemLoot.push([id, 1]); // the story's gear it had on it
       if (t.carries) t.carries = [];

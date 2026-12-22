@@ -1109,7 +1109,7 @@ export class Scenes {
     const g = this.g;
     this.active = { id: 'nazarick' };
     g.mode = 'scene';
-    this.say('You were warned', `${text ? text + ' ' : ''}The air goes cold. Something is standing behind you. You never see what it is.`, [{ label: '...', fn: () => { this.clearActors(); this.active = null; g.ui.closeScene(); g.S.dead = true; g.mode = 'dead'; g.ui.showDeath('the Great Tomb of Nazarick'); } }]);
+    this.say('You were warned', `${text ? text + ' ' : ''}The air goes cold. Something is standing behind you. You never see what it is.`, [{ label: '...', fn: () => { this.clearActors(); this.active = null; g.ui.closeScene(); g.S.dead = true; g.mode = 'dead'; g.endLifeIf?.('the Great Tomb of Nazarick'); g.ui.showDeath('the Great Tomb of Nazarick'); } }]);
   }
   // ------------------------------------------------------------------ the watch on the Tomb (rpg/nazarick.js WATCH)
   // It comes up out of the grass: shadow demons and an Eight Edge Assassin; after you have beaten that, Narberal

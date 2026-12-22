@@ -4,6 +4,8 @@ import { REGIONS } from '../data/regions.js';
 import { ITEMS, rootOf } from '../data/items.js';
 import { categoryOf } from '../sim/society.js';
 import { regionClosed } from './careers.js';
+import { MONSTERS } from '../data/monsters.js';
+import { packSize, ambushK } from './difficulty.js';
 
 const DAY = 86400;
 const day = (t) => Math.floor(t / DAY);
@@ -44,7 +46,7 @@ export function journeyQuote(S, dest, mode, ctx = {}) {
   const have = (S.inv.find((x) => x.id === 'rations')?.n || 0);
   if (fare > S.coin) problems.push(`The fare is ${fare}c for ${people} ${people > 1 ? 'travellers' : 'traveller'}.`);
   if (rations && have < rations) warnings.push(`You have ${have} of the ${rations} rations you need. You will forage and arrive late, hungry and weak.`);
-  const risk = clamp(R.danger * M.risk + (ctx.warDanger || 0), 0.02, 0.9);
+  const risk = clamp(R.danger * M.risk * ambushK(S) + (ctx.warDanger || 0), 0.02, 0.9); // (more or fewer ambushes by the world's difficulty: rpg/difficulty.js)
   return { dest, mode, days: days + (rations && have < rations ? Math.ceil((rations - have) / people / 2) : 0), fare, rations: Math.min(rations, have), short: Math.max(0, rations - have), risk, people, problems, warnings };
 }
 export function payJourney(S, q) {
@@ -69,9 +71,11 @@ const AMBUSH_TEXT = {
   dwarves: 'Quagoa on the mountain trail',
   holy: 'Raiders on the road to the Holy Kingdom',
 };
-export function ambushParty(dest, lvl, rng) {
+// S: the save, for the world's difficulty (one fewer or more of them: rpg/difficulty.js packSize)
+export function ambushParty(dest, lvl, rng, S = null) {
   const list = AMBUSH[dest] || AMBUSH.capital, n = clamp(2 + Math.floor(rng() * 3), 2, list.length);
-  return { title: AMBUSH_TEXT[dest] || 'Ambush on the road', members: list.slice(0, n).map(([m, d]) => [m, clamp(Math.round(lvl + d), 2, 40)]) };
+  const members = list.slice(0, n).map(([m, d]) => [m, clamp(Math.round(lvl + d), 2, 40)]);
+  return { title: AMBUSH_TEXT[dest] || 'Ambush on the road', members: S ? packSize(S, members, { float: rng }, (m) => !!MONSTERS[m] && !MONSTERS[m].unique && !(MONSTERS[m].tags || []).includes('boss')) : members };
 }
 
 // ------------------------------------------------------------------ the cities

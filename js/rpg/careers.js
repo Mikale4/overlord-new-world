@@ -8,6 +8,7 @@ import { ROADS } from '../world/geo.js';
 import { unitFromMonster, unitFromChar, fightUnseen } from './combat.js';
 import { MONSTERS } from '../data/monsters.js';
 import { ambushParty } from './travel.js';
+import { ambushK } from './difficulty.js';
 import { fmtCoins, hashStr } from '../core/math.js';
 import { NEEDS } from '../sim/monsterview.js';
 
@@ -382,7 +383,7 @@ export function caravanPlan(S, w, dest, o = {}, now = S.t) {
   const strength = guards * 8 + riders.reduce((a, c) => a + CH.totalLevel(c) * 2, 0);
   const threat = 12 + r.danger * 60 + value / 400;
   const cover = 1.4 - Math.min(1.2, strength / threat);
-  const risk = clamp(r.danger * cover, 0.01, 0.9);
+  const risk = clamp(r.danger * cover * ambushK(S), 0.01, 0.9); // (more or fewer ambushes by the world's difficulty: rpg/difficulty.js)
   if (o.ride && !canRide(w.at, dest)) problems.push('There is no road there to ride along.');
   // riding to a land beyond the map: the road to the edge of the borderlands is as safe as any road here, and
   // the long road beyond carries the land's own danger
@@ -407,7 +408,7 @@ export function robbersFor(S, w, leg, rng) {
   const T = w.trip, esc = (T.escorts || []).map((id) => S.companions[id]).filter(Boolean);
   const lvl = esc.length ? esc.reduce((a, c) => a + CH.totalLevel(c), 0) / esc.length : Math.max(3, Math.min(12, Math.round(3 + (T.danger ?? REGIONS[T.to]?.danger ?? 0.25) * 20)));
   const a = T.amb?.[leg], p = a ? loneLeg(T, leg).parts[a.part] : null;
-  if (p?.kind === 'road') return ambushParty(p.region, lvl, rng).members;
+  if (p?.kind === 'road') return ambushParty(p.region, lvl, rng, S).members;
   const n = Math.max(2, Math.min(7, 2 + Math.floor((T.guards || 0) / 2) + esc.length + Math.floor(rng() * 2))), out = [];
   for (let i = 0; i < n; i++) out.push([i === n - 1 && n >= 3 ? 'bandit_archer' : 'bandit', Math.max(2, Math.min(40, Math.round(lvl + rng() * 2.5 - 1.5)))]);
   if (lvl >= 10) out[0] = ['merc_captain', Math.max(MONSTERS.merc_captain.lvl, Math.round(lvl))];

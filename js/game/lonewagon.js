@@ -146,7 +146,7 @@ export class LoneWagon extends WagonBody {
     const chars = g.partyChars(), lvl = chars.reduce((a, c) => a + CH.totalLevel(c), 0) / chars.length;
     const rng = new RNG(((S.t | 0) ^ 0x10e5) + w.id.length);
     let members, title = null;
-    if (at.kind === 'road') { const A = TR.ambushParty(at.region, lvl, () => rng.float(0, 1)); members = A.members; title = A.title; }
+    if (at.kind === 'road') { const A = TR.ambushParty(at.region, lvl, () => rng.float(0, 1), S); members = A.members; title = A.title; }
     else {
       const n = clamp(2 + Math.floor((T.guards || 0) / 2) + (T.escorts?.length || 0) + rng.int(0, 1), 2, 7);
       members = [];
@@ -208,7 +208,7 @@ export class LoneWagon extends WagonBody {
     for (const i of dead) { const ge = this.guards[i]; if (ge) { g.entities.remove(ge); this.guards.splice(i, 1); } T.guards = Math.max(0, (T.guards || 0) - 1); }
     if (dead.length) g.journal(`${dead.length === 1 ? 'One of the guards' : `${dead.length} of the guards`} of ${this.w.name} fell in the fight.`, true);
     // whoever came through it is as hurt as the battle left them
-    for (const u of battle.units) if (u.alive && u.ent && u.ent.hpLeft != null) u.ent.hpLeft = u.hp;
+    for (const u of battle.units) if (u.alive && u.ent && u.ent.hpLeft != null) u.ent.hpLeft = u.foeHpK ? u.hp / u.foeHpK : u.hp; // (as it was before the world's difficulty: rpg/difficulty.js)
     if (!this.halt || !packs.includes(this.halt.pack)) return;
     const pk = this.halt.pack, out = T.halt?.leg === 'out';
     this.halt = null; this.brawl = null; this.regroup = 20;

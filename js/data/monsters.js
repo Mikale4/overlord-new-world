@@ -372,10 +372,11 @@ for (const [id, g] of Object.entries(BOSS_GEAR)) {
 // The story's equipment its people carry (data/treasure.js CANON_HOLDERS): combat.js unitFromMonster gives it to
 // the unit, which can use its powers, be robbed of it, and drops it when it falls.
 for (const [id, items] of Object.entries(CANON_HOLDERS)) if (MONSTERS[id]) MONSTERS[id].carries = items;
-export function rollLoot(rng, id) {
+// k: how much likelier its rare drops are (a chance under a third), as the world's difficulty has it (rpg/difficulty.js)
+export function rollLoot(rng, id, k = 1) {
   const m = MONSTERS[id];
   const out = [];
-  for (const [item, ch, a, b] of m.loot || []) if (rng.chance(ch)) out.push([item, rng.int(a, b)]);
+  for (const [item, ch, a, b] of m.loot || []) if (rng.chance(ch < 1 / 3 ? Math.min(1 / 3, ch * k) : ch)) out.push([item, rng.int(a, b)]);
   const coin = m.coin ? rng.int(m.coin[0], m.coin[1]) : 0;
   return { items: out, coin };
 }

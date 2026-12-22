@@ -3,6 +3,7 @@ import { el, esc, $ } from './dom.js';
 import { openSoundtrack } from './soundtrack.js';
 import { Game } from '../game/game.js';
 import * as CH from '../rpg/character.js';
+import * as DF from '../rpg/difficulty.js';
 import { RACES, RACE_ORDER, ORIGINS } from '../data/races.js';
 import { CLASSES, BASE_CLASSES, DEED_NAMES } from '../data/classes.js';
 import { ABILITIES, abilityFacts, STATUS_NAMES } from '../data/abilities.js';
@@ -584,6 +585,9 @@ export class UI {
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-guest ${st.frieren!==false?'checked':''}> Guest · Frieren (travels alone and can claim wilderness treasure)</label>`;
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-trick ${st.traptrick!==false?'checked':''}> Guest · Trap Trick (a stage magician found only at night, somewhere high; card magic of her own)</label>`;
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-greyrat ${st.rudeus!==false?'checked':''}> Guest · Rudeus Greyrat (a travelling mage who studies on the road and builds Magic Armor)</label>`;
+    // the world's difficulty (rpg/difficulty.js): chosen by whoever makes the world; one you join is its host's
+    if (st.step === 5 && !st.coop?.coopJoin) body += DF.pickerHTML(st.difficulty || 'normal', !!st.coop?.coopNew, esc);
+    if (st.step === 5 && st.coop?.coopJoin) body += `<p class="muted">This world's difficulty is the host's: <b>${esc(DF.diffName({ difficulty: DF.sharedDiff(st.coop.share || this.g.coop?.pending?.share) }))}</b>.</p>`;
     // each step keeps where you were in it (picking a race lower down the list does not throw you back to the top)
     const was = $('.create-body', sc);
     if (was && this.csNow != null) this.scrollMem.set(`create|${this.csNow}`, this.snapScroll(was));
@@ -615,6 +619,7 @@ export class UI {
     const grey = sc.querySelector('[data-greyrat]');
     if (grey) grey.onchange = () => { st.rudeus = grey.checked; };
     this.bind(sc, '[data-origin]', (d) => { st.origin = d.origin; re(); });
+    this.bind(sc, '[data-diff]', (d) => { st.difficulty = d.diff; re(); });
     this.bind(sc, '[data-back]', () => {
       if (st.step) { st.step--; re(); return; }
       this.g.clearPreview();
@@ -628,7 +633,7 @@ export class UI {
     this.g.setPreview(lookForChar({ id: 'preview', race: st.race, sex: st.sex, look: { ...st.look }, equip: startingKit(st.race, st.cls).equip })); // shows the starting kit
   }
   rollStartingSkills(st) {
-    const cfg = { rimuru:st.rimuru!==false, frieren: st.frieren!==false, traptrick: st.traptrick!==false, rudeus: st.rudeus!==false, name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
+    const cfg = { difficulty: st.coop?.coopJoin ? 'normal' : st.difficulty || 'normal', rimuru:st.rimuru!==false, frieren: st.frieren!==false, traptrick: st.traptrick!==false, rudeus: st.rudeus!==false, name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
     // Only the accepted preview's seed goes into the game.
     const first = CH.newCharacter({ name: cfg.name, race: cfg.race, cls: cfg.cls, rollSeed: cfg.rollSeed }), rs = CH.rollsTaken(first);
     const keep = () => this.beginGame(st, cfg);
@@ -862,10 +867,11 @@ export class UI {
   showDeath(by) {
     this.close(true);
     this.hideHUD();
-    const autos = this.g.listSaves().filter((s) => s.slot.startsWith('auto') && s.meta);
+    // (none of a life that has ended on Insane: rpg/difficulty.js lifeBlock)
+    const autos = this.g.listSaves().filter((s) => s.slot.startsWith('auto') && s.meta && !this.g.loadBlock(s.slot));
     const heirs = this.g.heirsNow?.() || []; // a grown child of yours can go on (game.js inherit)
-    const sc = el('div', 'screen death');
-    sc.innerHTML = `<div class="title-box"><h1>You died</h1><p>Killed by ${esc(by)} on ${fmtDate(this.g.S.t)} (${fmtDay(this.g.S.t).toLowerCase()} in the New World).</p><p class="muted">The New World does not care that you were special somewhere else.</p>
+    const sc = el('div', 'screen death'), E = this.g.S.ended;
+    sc.innerHTML = `<div class="title-box"><h1>${E ? 'Your life is over' : 'You died'}</h1><p>Killed by ${esc(by)} on ${fmtDate(this.g.S.t)} (${fmtDay(this.g.S.t).toLowerCase()} in the New World).</p>${E ? `<p class="muted">Insane has one life. ${esc(E.name)}'s save cannot be loaded again: it stays in Load game as the record of who ${esc(E.name)} was (Lv ${E.lvl} ${esc(E.race)}${E.cls ? `, ${esc(E.cls)}` : ''}).</p>` : '<p class="muted">The New World does not care that you were special somewhere else.</p>'}
       ${heirs.length ? `<p>${heirs.length > 1 ? 'Your grown children are' : 'Your grown child is'} still living. Go on as ${heirs.length > 1 ? 'one of them' : heirs[0].sex === 'f' ? 'her' : 'him'}, with everything you leave behind:</p>` : ''}
       <div class="col tmenu">${heirs.map((k) => `<button class="btn big" data-a="heir" data-id="${esc(k.id)}">Go on as ${esc(k.name)} <small>your ${k.sibling ? (k.sex === 'f' ? 'sister' : 'brother') : k.sex === 'f' ? 'daughter' : 'son'} · Lv ${k.lvl || 1} ${esc(CLASSES[k.trade]?.name || 'Fighter')}</small></button>`).join('')}${autos.map((a, i) => `<button class="btn ${i || heirs.length ? '' : 'big'}" data-a="load" data-slot="${a.slot}">${i ? 'An earlier autosave' : 'Load the latest autosave'} <small>${esc(this.saveWhen(a.meta))}</small></button>`).join('')}<button class="btn" data-a="saves">Load another save</button><button class="btn" data-a="title">Title screen</button></div></div>`;
     this.setScreen(sc);
@@ -881,9 +887,14 @@ export class UI {
   openSaves(mode, fromTitle, back) {
     const saves = this.g.listSaves();
     const AUTO = { auto: 'Autosave (latest)', auto2: 'Autosave (earlier)', auto3: 'Autosave (earliest)' };
+    // Insane's one life (rpg/difficulty.js): a save of it that cannot be loaded, and why; the lives that have ended
+    const lives = this.g.livesKept(), block = {};
+    for (const s of saves) block[s.slot] = s.meta ? DF.lifeBlock(s.meta, saves.filter((x) => x.slot !== s.slot).map((x) => x.meta), lives) : null;
+    const ended = Object.values(lives).filter((L) => L.ended).sort((a, b) => (b.ended.real || 0) - (a.ended.real || 0));
     const m = this.open('small', `<h2>${mode === 'save' ? 'Save game' : 'Load game'}</h2><div class="col">${saves.filter((s) => (mode === 'load' ? !AUTO[s.slot] || s.slot === 'auto' || s.meta : !AUTO[s.slot])).map((s) => `
-      <div class="saverow"><div><b>${AUTO[s.slot] || 'Slot ' + s.slot}</b><br><small>${s.meta ? `${esc(s.meta.name)} · Lv ${s.meta.lvl} ${esc(s.meta.race)} · ${esc(s.meta.date)} ${esc(s.meta.time)} · ${esc(s.meta.place || '')}${AUTO[s.slot] && s.meta.real ? ` · ${esc(this.ago(s.meta.real))}` : ''}${s.meta.remote ? ' · saved on another device' : ''}` : 'Empty'}</small></div>
-      <div>${mode === 'save' ? `<button class="btn" data-save="${s.slot}">Save</button>` : `<button class="btn" data-load="${s.slot}" ${s.meta ? '' : 'disabled'}>Load</button>`}${s.meta ? `<button class="btn" data-exp="${s.slot}" title="Export to a file">⤓</button>` : ''}${s.meta && !AUTO[s.slot] ? `<button class="btn danger" data-del="${s.slot}">✕</button>` : ''}</div></div>`).join('')}</div>
+      <div class="saverow"><div><b>${AUTO[s.slot] || 'Slot ' + s.slot}</b><br><small>${s.meta ? `${esc(s.meta.name)} · Lv ${s.meta.lvl} ${esc(s.meta.race)}${s.meta.diff && s.meta.diff !== 'normal' ? ` · <b>${esc(DF.DIFFICULTY[s.meta.diff]?.name || s.meta.diff)}</b>` : ''} · ${esc(s.meta.date)} ${esc(s.meta.time)} · ${esc(s.meta.place || '')}${AUTO[s.slot] && s.meta.real ? ` · ${esc(this.ago(s.meta.real))}` : ''}${s.meta.remote ? ' · saved on another device' : ''}${mode === 'load' && block[s.slot] ? `<br><span class="bad">${esc(block[s.slot])}</span>` : ''}` : 'Empty'}</small></div>
+      <div>${mode === 'save' ? `<button class="btn" data-save="${s.slot}">Save</button>` : `<button class="btn" data-load="${s.slot}" ${s.meta && !block[s.slot] ? '' : 'disabled'} ${block[s.slot] ? `title="${esc(block[s.slot])}"` : ''}>Load</button>`}${s.meta ? `<button class="btn" data-exp="${s.slot}" title="Export to a file">⤓</button>` : ''}${s.meta && !AUTO[s.slot] ? `<button class="btn danger" data-del="${s.slot}">✕</button>` : ''}</div></div>`).join('')}</div>
+      ${mode === 'load' && ended.length ? `<h3 class="sub">Lives ended on Insane</h3><div class="col">${ended.map((L) => `<div class="saverow"><div><b>${esc(L.ended.name || L.name || 'Someone')}</b><br><small>Lv ${L.ended.lvl ?? '?'} ${esc(L.ended.race || '')}${L.ended.cls ? ` · ${esc(L.ended.cls)}` : ''}<br>${esc(L.ended.how || 'Died')} on Day ${L.ended.day ?? '?'} (${esc(L.ended.date || '')})</small></div></div>`).join('')}</div>` : ''}
       ${mode === 'load' ? '<p class="muted">The game autosaves every few minutes, before and after every battle, when you arrive somewhere and after you sleep. The two earlier autosaves are kept at least five minutes apart.</p>' : ''}
       <p class="muted">${this.g.cloud?.account ? `These are the saves of your account <b>${esc(this.g.cloud.account.name)}</b>: sign in on another device and they are there.${this.g.cloud.problem ? ' ' + esc(this.g.cloud.problem) : ''}` : 'These saves are on this device only.'} ⤓ exports a save to a file you can keep; Import brings one back.</p>
       <div class="row"><button class="btn" data-import>Import a save…</button><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: back ? () => this.backToMenu() : null });
@@ -3067,6 +3078,8 @@ export class UI {
       ${INSTALL.installed() ? '' : '<button class="btn" data-a="install">Install the game</button>'}
       <button class="btn danger" data-a="title">Save and quit to title</button></div>
       <p class="muted">${g.lastAutosave ? `Last autosave ${esc(this.ago(g.lastAutosave))}.` : 'Not autosaved yet this session.'}</p>
+      <h3>Difficulty: ${esc(DF.diffName(S))}</h3><ul class="difflines">${DF.diffOf(S).lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+      <div class="col narrow">${S.coop ? '<p class="muted">In a shared world the host asks the others to change it (Co-op, The world).</p>' : '<button class="btn" data-a="diff">Change difficulty…</button>'}</div>
       <h3>Stuck?</h3><p class="muted">If you ever end up somewhere you can't walk out of, this takes you back to the last open ground you stood on. It costs an hour.</p>
       <div class="col narrow"><button class="btn" data-a="stuck" ${g.mode === 'explore' || g.mode === 'menu' ? '' : 'disabled'}>Climb out</button></div>
       <h3>Statistics</h3><p>Days in the New World: ${dayOf(S.t) + 1} · Battles ${S.stats.battles} (won ${S.stats.won}, fled ${S.stats.fled}) · Kills ${S.stats.kills} · Quests ${S.stats.quests} · Crimes ${S.stats.crimes}</p>`;
@@ -3080,7 +3093,24 @@ export class UI {
       if (d.a === 'install') this.installGame(() => this.backToMenu());
       if (d.a === 'title') { g.autosave('quit', true); this.close(true); g.toTitle(); }
       if (d.a === 'stuck') { this.close(true); g.mode = 'explore'; g.climbOut(); this.toast('Back on open ground.'); }
+      if (d.a === 'diff') this.openDifficulty();
     });
+  }
+  // Change a solo world's difficulty (rpg/difficulty.js): to any but Insane, which only a new world can have. Leaving
+  // Insane gives up its one life for good: the world goes on as Hard (or easier), and its saves load as any do.
+  openDifficulty() {
+    const g = this.g, S = g.S, cur = DF.diffId(S), back = () => { this.menuTab = 'system'; this.backToMenu(); };
+    const set = (d) => {
+      if (S.life) { delete S.life; delete S.saveN; }
+      S.difficulty = d;
+      g.journal(`You set the world's difficulty to ${DF.DIFFICULTY[d].name}.`);
+      this.toast(`Difficulty: ${DF.DIFFICULTY[d].name}.`);
+      back();
+    };
+    this.choice(`The world is at ${DF.diffName(S)}.${cur === 'insane' ? ' Leaving Insane gives up its one life for good: you cannot set it back.' : ' Insane can only be chosen when a world is made.'} Change it to:`, [
+      ...DF.LEVELS.filter((d) => d !== cur && d !== 'insane').map((d) => ({ label: `${DF.DIFFICULTY[d].name}: ${DF.DIFFICULTY[d].blurb}`, fn: () => set(d) })),
+      { label: 'Keep it', fn: back },
+    ]);
   }
   // "2 minutes ago", for autosaves
   ago(t) { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} minute${m === 1 ? '' : 's'} ago` : m < 1440 ? `${Math.round(m / 60)} hour${Math.round(m / 60) === 1 ? '' : 's'} ago` : `${Math.round(m / 1440)} day${Math.round(m / 1440) === 1 ? '' : 's'} ago`; }
@@ -3436,7 +3466,7 @@ export class UI {
     if (memo.size > 80) memo.clear();
     const sizeUp = (key, foes, solo) => {
       const kk = `${id}:${d}:${key}:${side.P}:${Math.round(side.L * 10)}`;
-      if (!memo.has(kk)) memo.set(kk, g.threat(ARN.foeUnits(foes), [], { solo }));
+      if (!memo.has(kk)) memo.set(kk, g.threat(ARN.foeUnits(foes), [], { solo, sport: true }));
       return memo.get(kk);
     };
     // backing yourself: the stake chosen above (this.arStake) and what the house would pay on you for this fight
@@ -3491,7 +3521,7 @@ export class UI {
         // the danger of a match for the one of yours you would play in it
         const cupChip = (m, me) => {
           const opp = me === m.a ? m.b : m.a, kk = `${id}:${d}:cup:${m.key}:${me.char || 'player'}`;
-          if (!memo.has(kk)) memo.set(kk, g.threat(ARN.cupOwn(opp) ? [g.cupUnit(opp, 'enemy')] : ARN.foeUnits([opp]), [], { solo: true, as: me.char && me.char !== 'player' ? me.char : null }));
+          if (!memo.has(kk)) memo.set(kk, g.threat(ARN.cupOwn(opp) ? [g.cupUnit(opp, 'enemy')] : ARN.foeUnits([opp]), [], { solo: true, sport: true, as: me.char && me.char !== 'player' ? me.char : null }));
           const t = memo.get(kk);
           return this.threatChip(t) + (selfStake ? ` <small>· ${fmtCoins(selfStake)} on ${me.you ? 'you' : esc(me.name)} pays ${ARN.payAt(ARN.selfOdds(t?.edge))}×</small>` : '');
         };
@@ -4477,6 +4507,7 @@ export class UI {
     const place = g.placeAt();
     const canSleep = bed || roll;
     const m = this.open('small', `<h2>${bed ? 'Bed' : 'Rest'}</h2><p>${fmtDate(S.t)}, ${fmtClock(S.t)}. ${bed ? 'A proper bed: full recovery after 6+ hours of sleep.' : roll ? 'You can sleep in your bedroll. Monsters may find you outside settlements.' : 'Without a bed or bedroll you can only wait and doze; recovery is slow.'}</p>
+      ${DF.diffId(S) !== 'normal' && g.partyChars().some((c) => c.injured) ? `<p class="muted">${esc(DF.diffName(S))}: ${esc(DF.healText(S))}</p>` : ''}
       <div class="col">
         <button class="btn" data-w="1">Wait 1 hour</button><button class="btn" data-w="3">Wait 3 hours</button>
         ${canSleep ? `<button class="btn primary" data-s="${untilMorning.toFixed(2)}">Sleep until morning (${Math.round(untilMorning)} h)</button><button class="btn" data-s="8">Sleep 8 hours</button>` : ''}
@@ -4505,18 +4536,20 @@ export class UI {
       : `${bed ? 'This bed is not yours: you' : 'With no bed of yours and no bedroll, you'} can lie down and sleep as the hours go by, getting back a little more than awake, and get up whenever you like. (A full rest needs a room you paid for, a bed of your own, or a bedroll: general stores and inns sell them.)`;
     const m = this.open('small', `<h2>${bed ? 'Bed' : 'Rest'}</h2><p>${fmtDate(S.t)}, ${fmtClock(S.t)}. ${how}</p>
       <p class="muted">${g.coop.online ? 'Everyone online must agree to skip time. You sleep where you are.' : 'Resting alone leaves the shared clock unchanged.'}</p>
+      ${DF.diffId(S) !== 'normal' && g.partyChars().some((c) => c.injured) ? `<p class="muted">${esc(DF.diffName(S))}: ${esc(DF.healText(S))}</p>` : ''}
       <div class="col">
         ${g.coop.online ? '<button class="btn primary" data-sleep-all>Sleep together · skip 8 hours</button>' : ''}
         ${full ? '<button class="btn" data-s>Full rest without skipping time</button>' : ''}
         <button class="btn${full ? '' : ' primary'}" data-d>Lie down and sleep here</button>
       </div><div class="row"><button class="btn" data-close>Cancel</button></div>`);
-    this.bind(m, '[data-sleep-all]', () => { this.close(true); g.coop.sleep.request(full); });
+    // (in a bed or not: on Hard and Insane only a night in a real bed mends a wound, rpg/difficulty.js)
+    this.bind(m, '[data-sleep-all]', () => { this.close(true); g.sleepBed = !!bed || !!lair; g.coop.sleep.request(full); });
     this.bind(m, '[data-s]', () => {
       this.close(true);
       const ok = g.rest(8, true, where);
       this.toast(ok ? 'You wake rested.' : 'Interrupted! You are up before you have rested.', 4000);
     });
-    this.bind(m, '[data-d]', () => { this.close(true); const err = g.doze(); if (err) this.toast(err); });
+    this.bind(m, '[data-d]', () => { this.close(true); const err = g.doze(!!bed); if (err) this.toast(err); });
   }
 }
 installCoopUI(UI); // the co-op screens (ui/coopui.js)

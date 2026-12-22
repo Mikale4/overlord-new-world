@@ -19,6 +19,7 @@ import { ITEMS } from '../data/items.js';
 import { ABILITIES } from '../data/abilities.js';
 import { THREE } from '../render/renderer.js';
 import { fmtCoins } from '../core/math.js';
+import * as DF from '../rpg/difficulty.js';
 
 export const OWED_MS = 2 * 60 * 1000; // a player who beat you keeps their one try at your gear this long after you wake
 export const LOOT_COOL_MS = 60 * 60 * 1000; // after a try at your gear, none again for this long (real time)
@@ -89,7 +90,8 @@ export class CoopDeath {
   // Your side lost a fight in a co-op world (Game.defeat): down where you stand. o.by: the player who beat you.
   fall(battle, o = {}) {
     const g = this.g, S = this.S, p = g.player.body.pos, now = Date.now();
-    const lost = dropOf(S.coin);
+    // (Easy: brought down by monsters, nothing spills; beaten by a player, the purse does as ever: rpg/difficulty.js)
+    const lost = o.by || DF.diffOf(S).pouch ? dropOf(S.coin) : 0;
     if (lost) { S.coin -= lost; this.dropPouch(lost, p); }
     S.coopDown = { since: now, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), map: this.C.mapId(), by: o.by || null, byName: o.byName || null, first: null, rolled: false, lost };
     for (const c of g.partyChars()) { c.hp = 0; }
@@ -137,7 +139,8 @@ export class CoopDeath {
     if (g.tomb) g.leaveTomb('carne');
     const where = this.temple();
     if (where) g.placePlayer(where.at, where.yaw);
-    const chars = g.partyChars(), fee = Math.min(S.coin, feeOf(chars.length - 1));
+    // the temple's fee by the world's difficulty (rpg/difficulty.js): nothing on Easy, twice over on Hard and Insane
+    const chars = g.partyChars(), fee = Math.min(S.coin, Math.round(feeOf(chars.length - 1) * DF.diffOf(S).fee));
     S.coin -= fee;
     for (const c of chars) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 3); }
     g.mode = 'explore';

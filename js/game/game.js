@@ -88,6 +88,7 @@ import { TTNight } from './ttnight.js';
 import { SIG_OPTS } from '../render/signature.js';
 import { estimate } from '../rpg/presence.js';
 import * as TH from '../rpg/threat.js';
+import * as DF from '../rpg/difficulty.js';
 import * as RV from '../rpg/rivals.js';
 import * as SM from '../rpg/smithing.js';
 import * as TL from '../rpg/tailor.js';
@@ -489,6 +490,9 @@ export class Game {
       shopStock: {}, gave: {}, scenesSeen: {}, dead: false, made: {},
     };
     this.S = S;
+    // the world's difficulty (rpg/difficulty.js), chosen at its making; one you join is the host's (CS.applyWhole below)
+    S.difficulty = DF.DIFFICULTY[cfg.difficulty] ? cfg.difficulty : 'normal';
+    if (S.difficulty === 'insane' && !CP) { S.life = DF.newLife(); S.saveN = 0; } // one life (alone only)
     RV.ensureRivals(S);
     // a co-op world (game/coop.js): a new one you open, or one you come into, whose world is its host's
     if (CP) {
@@ -587,6 +591,9 @@ export class Game {
     if (!meta) throw new Error('Choose a saved character.');
     const S = meta.remote ? JSON.parse((await this.cloud.fetch(slot)).data) : store.json(this.savePrefix() + slot);
     if (!S?.player || S.coop || S.dead) throw new Error('Choose a living single-player character.');
+    // (Insane's one life: an ended life, or an older save of one, goes nowhere: rpg/difficulty.js)
+    const why = this.loadBlock(slot) || (S.ended ? 'This life has ended.' : null);
+    if (why) throw new Error(why);
     return S;
   }
   // Your characters made in online worlds on this device (Online: "Bring a character", New world "Play as"): this
@@ -620,6 +627,8 @@ export class Game {
   }
   hostSnapshot(S, name) {
     const resume = S.privateWorld;
+    // an Insane world alone has one life, and online there is none to lose (rpg/difficulty.js): it stays alone
+    if (S.life) throw new Error('This is an Insane world with one life: it cannot be taken online. Make a new world online instead.');
     // Never replace a newer local campaign by picking an old solo autosave.
     if (resume && this.coop.savedWorld(resume.id)?.t > S.t) {
       throw new Error('A newer copy exists. Open it from Your co-op worlds.');
@@ -719,9 +728,10 @@ export class Game {
     // a co-op world keeps one save of its own on each player's device (game/coop.js), apart from the solo slots
     const coop = this.S.coop;
     if (coop) slot = this.coopSlot();
+    if (this.S.life) this.S.saveN = (this.S.saveN || 0) + 1; // a life's saves, counted (Insane: only the latest loads)
     try {
       const data = this.serialize(), P = this.savePrefix();
-      const meta = { name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName(), ver: newVer(), ...(coop ? { coop: { shared: true, id: coop.id, name: coop.name, founder: coop.founder, code: coop.code }, t: this.S.t } : {}) };
+      const meta = { ...DF.lifeMeta(this.S), diff: DF.diffId(this.S), name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName(), ver: newVer(), ...(coop ? { coop: { shared: true, id: coop.id, name: coop.name, founder: coop.founder, code: coop.code }, t: this.S.t } : {}) };
       // (a co-op world: your character goes to the world to keep for your other devices, game/coopkeep.js; this
       // device's storage full or not)
       if (coop) try { this.coop?.keep?.mine(data, !quiet || urgent); } catch (e) { console.error(e); }
@@ -744,6 +754,7 @@ export class Game {
         return true;
       }
       if (!coop) this.cloudSync?.saved(slot, { urgent });
+      this.noteLife();
       return true;
     } catch (e) { console.error(e); if (!quiet || !this.saveWarned) { this.saveWarned = true; this.ui?.toast('Save failed: ' + e.message); } return false; }
   }
@@ -812,7 +823,14 @@ export class Game {
     });
   }
   slotMeta(slot) { return this.listSaves().find((s) => s.slot === slot)?.meta || null; }
+  // Why a slot can't be loaded (null: it can): on Insane only the latest save of a life, never once it has ended.
+  loadBlock(slot) {
+    const all = this.listSaves(), me = all.find((x) => x.slot === slot)?.meta;
+    return DF.lifeBlock(me, all.filter((x) => x.slot !== slot).map((x) => x.meta), store.json(DF.LIVES_KEY) || {});
+  }
   load(slot) {
+    const blocked = this.loadBlock(slot);
+    if (blocked) { this.ui?.toast(blocked, 6000); return false; }
     if (this.slotMeta(slot)?.remote) {
       // newer online than on this device: fetch it first
       this.ui?.toast('Fetching your save…');
@@ -834,6 +852,12 @@ export class Game {
     this.ui.toast('Enemies close by. You have a few seconds to back away before they come for you.');
   }
   loadState(S) {
+    // Insane (rpg/difficulty.js): a life that has ended, or an older save of one, whichever way it came (a slot, a file)
+    if (S.life && !S.coop) {
+      const L = (store.json(DF.LIVES_KEY) || {})[S.life];
+      const why = DF.lifeBlock({ life: S.life, lifeN: S.saveN || 0, ended: S.ended || null }, [], L ? { [S.life]: L } : {});
+      if (why) { this.ui?.toast(why, 6000); if (!this.S || this.mode === 'title' || this.mode === 'dead') this.ui?.showTitle(); return false; }
+    }
     if (S.coop && !worldMember(S.coop, this.coop?.me()?.key) &&
         !(this.coop?.guest && this.coop.worldId === S.coop.id)) {
       this.ui?.toast('Join the active session by invitation.');
@@ -1449,7 +1473,8 @@ export class Game {
     // a battle wound is gone within the day (an eight-hour rest mends it sooner: fullRest): yours, your party's, your
     // people's, and those who walk their own road (Frieren, Rimuru, anyone of the story you let go: sim/roamers.js),
     // who camp every night (their records are the world's: the game that runs it mends them)
-    for (const ch of [S.player, ...Object.values(S.companions)]) if (ch.injured) ch.injured = 0;
+    // (on Hard and Insane only a bed mends a wound: rpg/difficulty.js; the world's own travellers keep to the old way)
+    if (DF.healsDaily(S)) for (const ch of [S.player, ...Object.values(S.companions)]) if (ch.injured) ch.injured = 0;
     if (this.runsWorld()) for (const n of Object.values(S.npcs)) if (n?.traveler?.injured) n.traveler.injured = 0;
     // wages, upkeep and income: what is yours alone
     this.ownDaily(day);
@@ -2399,6 +2424,8 @@ export class Game {
   // o.surprise: you would catch them unaware (an ambush)
   threat(enemies, extraAllies = [], o = {}) {
     if (!enemies?.length) return null;
+    // as hard as the world's difficulty would make them in the fight (rpg/difficulty.js), unless it is for sport
+    if (!o.sport) enemies = DF.toughened(enemies, this.S);
     enemies = enemies.map(u => estimate(u, this.S.player, this.S.t));
     const as = o.as ? this.battleAllies().filter((u) => u.uid === o.as).slice(0, 1) : [];
     const r = TH.assess([...(as.length ? as : o.solo ? this.battleAllies().slice(0, 1) : this.battleAllies(undefined, enemies)), ...extraAllies], enemies, this.S.inv, o);
@@ -2499,7 +2526,7 @@ export class Game {
     if (stop.length) { this.ui.toast(stop[0]); return; }
     const chars = this.partyChars(), lvl = chars.reduce((a, c) => a + CH.totalLevel(c), 0) / chars.length;
     const r = new RNG((S.t | 0) ^ 0xc4055), met = CAR.crossRoll(S, w, 'out', () => r.float(0, 1));
-    CAR.rideRoad(S, w, 'out', met ? r.float(0.25, 0.8) : null, met ? TR.ambushParty(T.to, lvl, () => r.float(0, 1)) : null);
+    CAR.rideRoad(S, w, 'out', met ? r.float(0.25, 0.8) : null, met ? TR.ambushParty(T.to, lvl, () => r.float(0, 1), this.S) : null);
     if (this.aboard) this.aboard = null;
     cv.end();
     const p = this.player.body.pos;
@@ -2532,7 +2559,7 @@ export class Game {
     const T = w.trip, chars = this.partyChars(), lvl = chars.reduce((a, c) => a + CH.totalLevel(c), 0) / chars.length;
     const r = new RNG((S.t | 0) ^ 0xb4c4);
     const met = CAR.crossRoll(S, w, 'back', () => r.float(0, 1));
-    CAR.rideRoad(S, w, 'back', met ? r.float(0.25, 0.8) : null, met ? TR.ambushParty(region, lvl, () => r.float(0, 1)) : null);
+    CAR.rideRoad(S, w, 'back', met ? r.float(0.25, 0.8) : null, met ? TR.ambushParty(region, lvl, () => r.float(0, 1), this.S) : null);
     S.abroad = null;
     this.ui.close?.(true);
     if (this.city) (S.cityEdits ||= {})[this.city.region] = this.world.serializeEdits();
@@ -2824,11 +2851,14 @@ export class Game {
     if (o.from) dir = { x: o.from.x - pos.x, z: o.from.z - pos.z };
     const indoors = this.interior();
     const rain = !indoors && !this.world.isSolid(Math.floor(pos.x), Math.floor(pos.y) + 3, Math.floor(pos.z)) && (this.weather?.rain || 0) > 0.15 && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
+    // the world's difficulty (rpg/difficulty.js): its foes as hard as it makes them, those coming to the noise too
+    if (!DF.friendly(o.meta)) { DF.toughen(o.enemies, S); DF.toughen(coming, S); }
     const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, fleeBonus: o.fleeBonus, title: o.title || 'Battle', ctx: { sun, rain, ...this.battleLand(indoors) }, placement: { anchor, dir }, surprise: o.surprise || null, coming, war: o.war, bossMods: o.bossMods });
     // none of them on ground your side can get to (across deep water, beyond a wall or a drop): there is no fight to
     // be had from here (a battle with nobody in it would never end)
     if (!o.war && !battle.units.some((u) => u.side === 'enemy') && !coming.length) { this.ui?.toast?.('You cannot get at them from where you stand.'); return null; }
     battle.meta = o.meta || {};
+    if (!DF.friendly(battle.meta)) battle.lootK = DF.rareK(S); // rare drops on Insane (data/monsters.js rollLoot)
     const sage=battle.units.find(u=>u.side==='ally' && u.ref?.predation);
     if(sage) for(const foe of battle.units.filter(u=>u.side==='enemy')) {
       const weak=Object.entries(foe.resist||{}).filter(([,v])=>v>1).map(([k])=>k);
@@ -3009,7 +3039,9 @@ export class Game {
       const helpers = battle.units.filter((u) => u.side === 'ally' && u.npcRec && !battle.meta?.solo && !theirs(u)).length;
       // Experience is not split, and each of you is paid as if you had fought alone: by your own level, not the
       // party's (a level 65 friend beside you does not make a troll worth less to you), ×0.1 to ×2.5 (battleXP)
-      const paid = chars.map((c) => ({ c, ...battleXP(kills, CH.totalLevel(c) + (c.pendingLevels || 0), { spar: !!battle.meta?.spar, helpers, n: chars.length }) }));
+      // and more of it on a harder world (rpg/difficulty.js), from a fight that was not for sport
+      const xk = sport || DF.friendly(battle.meta) ? 1 : DF.xpK(S);
+      const paid = chars.map((c) => { const r = battleXP(kills, CH.totalLevel(c) + (c.pendingLevels || 0), { spar: !!battle.meta?.spar, helpers, n: chars.length }); return { c, ...r, xp: Math.round(r.xp * xk), first: Math.round(r.first * xk) }; });
       for (const { c, xp: share, first } of paid) {
         // Avarice and Generosity (data/canon_gear.js): the black gauntlet takes what its wearer earns, to give later
         if (CH.wears(c, 'avarice')) { c.avarice = (c.avarice || 0) + share + first; summary.push(`Avarice stores ${share + first} XP`); continue; }
@@ -3025,7 +3057,7 @@ export class Game {
       }
       // White Dragon Bone feeds on its wearer's mind with every victory
       for (const c of chars) if (CH.feedBone(c)) this.journal(`The White Dragon Bone hardens around ${c.name}. Something is missing from ${c === S.player ? 'your' : 'their'} thoughts (Intelligence ${c.attrs.int}).`);
-      res.coin = Math.round(res.coin * PER.coinMul(chars)); // a greedy companion picks every corpse clean
+      res.coin = Math.round(res.coin * PER.coinMul(chars) * (DF.friendly(battle.meta) ? 1 : DF.coinK(S))); // a greedy companion picks every corpse clean (and a harder world pays more: rpg/difficulty.js)
       // Gazef carries the Kingdom's treasures from the muster for the Katze Plains on (data/treasure.js)
       if (lead && !battle.meta?.duel && dayOf(S.t) >= TRE.GAZEF_TREASURES.from && battle.units.some((u) => u.mid === 'gazef' && u.side === 'enemy' && !u.alive)) for (const id of TRE.GAZEF_TREASURES.items) res.items.push([id, 1]);
       // a commissioned adventurer who takes a cut of the purse (sim/commission.js share) takes it here
@@ -3593,23 +3625,29 @@ export class Game {
       return;
     }
     const humans = battle.units.filter((u) => u.side === 'enemy' && u.tags?.includes('human') && u.alive);
-    if (battle.meta.lethal === false || (humans.length && !battle.meta.lethal)) {
-      const lost = Math.floor(S.coin * (battle.meta.take ?? 0.5));
+    const robbed = battle.meta.lethal === false || (humans.length && !battle.meta.lethal);
+    // Easy (rpg/difficulty.js): beaten by monsters, you are left for dead, not killed: a quarter of your purse is lost
+    const left = !robbed && !S.coop && DF.diffOf(S).lose === 'left';
+    if (robbed || left) {
+      const lost = Math.floor(S.coin * (robbed ? (battle.meta.take ?? 0.5) : 0.25));
       S.coin -= lost;
-      for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.15)); c.injured = 3; }
+      const hurt = left || DF.diffOf(S).robbedHurt; // (Easy: no wound from being robbed)
+      for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.15)); if (hurt) c.injured = 3; }
       if (this.city) { // the watch finds you in the street and drags you to the gate
         this.advanceTime(6 * HOUR);
         this.placePlayer(this.world.plan.meta[this.city.region].arrival);
-        this.journal(`You were beaten and left in the gutter. ${lost ? `They took ${fmtCoins(lost)}. ` : ''}Hours later the watch carries you out to the West Gate, badly hurt.`, true);
+        this.journal(left ? `You went down and were left for dead. ${lost ? `${fmtCoins(lost)} was lost from your purse. ` : ''}Hours later the watch carries you out to the West Gate, badly hurt.`
+          : `You were beaten and left in the gutter. ${lost ? `They took ${fmtCoins(lost)}. ` : ''}Hours later the watch carries you out to the West Gate, badly hurt.`, true);
         return;
       }
       const place = ['erantel', 'carne', 'waystation'].reduce((a, b) => (this.distTo(b) < this.distTo(a) ? b : a));
       this.advanceTime(6 * HOUR);
       const P = PLACES[place];
       // robbers take the horse you rode in on
-      const horse = this.horseInFight && S.horse ? S.horse.name : null;
+      const horse = robbed && this.horseInFight && S.horse ? S.horse.name : null;
       if (horse) { S.horse = null; this.riding = false; }
       const p = this.player.body.pos; p.x = P.x + 0.5; p.z = P.z + 4.5; p.y = this.world.surfaceY(Math.floor(p.x), Math.floor(p.z));
+      if (left) { this.journal(`You went down, and ${battle.units.find((u) => u.side === 'enemy')?.name || 'your enemies'} left you for dead. ${lost ? `${fmtCoins(lost)} was lost from your purse. ` : ''}Hours later someone finds you and carries you to ${P.name}, badly hurt.`, true); return; }
       this.journal(`You were beaten and left for dead. ${lost ? `They took ${fmtCoins(lost)}${horse ? `, and ${horse}` : ''}. ` : horse ? `They took ${horse}. ` : ''}Hours later you come to near ${P.name}, badly hurt.`, true);
       return;
     }
@@ -3617,7 +3655,42 @@ export class Game {
     if (S.coop && this.coop?.death) { this.coop.death.fall(battle, battle.meta?.coopBy ? { by: battle.meta.coopBy, byName: battle.meta.coopByName } : {}); return; }
     S.dead = true;
     this.mode = 'dead';
-    this.ui.showDeath(battle.units.filter((u) => u.side === 'enemy').map((u) => u.name)[0] || 'your enemies');
+    const by = battle.units.filter((u) => u.side === 'enemy').map((u) => u.name)[0] || 'your enemies';
+    this.endLifeIf(by); // Insane: there is no loading back (rpg/difficulty.js)
+    this.ui.showDeath(by);
+  }
+  // Insane, alone: the life is over. It is written down at once (closing the game now changes nothing): the save that
+  // ends it, which cannot be loaded, and this device's list of lives, with the record of who it was.
+  // The Insane lives this device and the account know of (rpg/difficulty.js): this device's list, with the saves'
+  // own summaries (from another device, signed in) added.
+  livesKept() {
+    const L = { ...(store.json(DF.LIVES_KEY) || {}) };
+    for (const { meta: m } of this.listSaves()) {
+      if (!m?.life) continue;
+      const was = L[m.life] || {};
+      L[m.life] = { ...was, n: Math.max(was.n || 0, m.ended ? was.n || 0 : m.lifeN || 0), name: was.name || m.name, ...(m.ended && !was.ended ? { ended: { ...m.ended, name: m.name, lvl: m.lvl, race: m.race, date: m.date } } : {}) };
+    }
+    return L;
+  }
+  endLifeIf(by) { if (DF.oneLife(this.S)) this.endLife(by); }
+  endLife(by) {
+    const S = this.S, P = S.player;
+    S.ended = { day: dayOf(S.t) + 1, how: `Killed by ${String(by).slice(0, 60)}`, date: fmtDate(S.t), name: P.name, lvl: CH.totalLevel(P), race: RACES[P.race]?.name || P.race,
+      cls: Object.entries(P.classes || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => `${CLASSES[id]?.name || id} ${n}`).join(', '), real: Date.now() };
+    try { this.save('auto', true, true); } catch (e) { console.error(e); }
+    this.noteLife(true);
+  }
+  // This device's list of the Insane lives (rpg/difficulty.js lifeBlock): how far each has been saved, and how it ended.
+  noteLife(force) {
+    const S = this.S;
+    if (!S?.life) return;
+    try {
+      const L = store.json(DF.LIVES_KEY) || {};
+      const was = L[S.life] || {};
+      if (was.ended && !force) return;
+      L[S.life] = { n: Math.max(was.n || 0, S.saveN || 0), name: S.player.name, ...(S.ended ? { ended: S.ended } : {}) };
+      store.set(DF.LIVES_KEY, JSON.stringify(L));
+    } catch (e) { console.error(e); }
   }
   distTo(place) { if (this.city) return 1e9; const P = PLACES[place], p = this.player.body.pos; return Math.hypot(P.x - p.x, P.z - p.z); }
 
@@ -4195,13 +4268,13 @@ export class Game {
   buyPrice(id, npc, place) {
     const it = ITEMS[id];
     const f = SOC.priceFactor(this.S, place || npc?.place || 'erantel', SOC.categoryOf(it));
-    return Math.max(1, Math.round(it.value * f * this.priceMods(npc)));
+    return Math.max(1, Math.round(it.value * f * this.priceMods(npc) * DF.buyK(this.S))); // (and the world's difficulty: rpg/difficulty.js)
   }
   sellPrice(id, npc, place, shop) {
     const it = ITEMS[id];
     const f = SOC.priceFactor(this.S, place || npc?.place || 'erantel', SOC.categoryOf(it));
     const fence = shop?.fence ? 0.5 : 1;
-    return Math.max(0, Math.floor(it.value * 0.4 * f * fence / this.priceMods(npc)));
+    return Math.max(0, Math.floor(it.value * 0.4 * f * fence * DF.sellK(this.S) / this.priceMods(npc)));
   }
   // What a shop has out: its everyday stock and the better pieces it brings out for your guild rank (data/treasure.js).
   shopItems(shopId) {
@@ -4250,16 +4323,18 @@ export class Game {
       if (outdoors && !this.placeAt() && Math.random() < 0.012) { interrupted = true; this.ui.toast('You are woken by something approaching!'); this.entities.spawnT = 0; break; }
     }
     this.resting = false;
-    if (sleeping && !interrupted && hours >= 6) this.fullRest(hours);
+    if (sleeping && !interrupted && hours >= 6) this.fullRest(hours, where === 'bed' || where === 'fortress');
+    else if (!interrupted && DF.diffOf(S).heal === 'any' && hours >= 1) for (const c of this.partyChars()) c.injured = 0; // (Easy: any rest mends a wound)
     this.entities.syncT = 0;
     if (!interrupted) this.autosave('rest', true);
     return !interrupted;
   }
   // A night's sleep: full HP, MP and SP, and eight hours of it mends a battle wound (the wound first: it lowers max HP).
   // Less than eight still restores; the wound goes at the turn of the day (daily()) all the same.
-  fullRest(hours = 8) {
+  // How long, and whether in a real bed, mends a wound or not by the world's difficulty (rpg/difficulty.js restMends).
+  fullRest(hours = 8, bed = true) {
     const S=this.S;
-    for (const c of this.partyChars()) { if (hours >= 8 && c.injured) c.injured = 0; CH.restore(c); }
+    for (const c of this.partyChars()) { if (c.injured && DF.restMends(S, c, hours, true, bed)) c.injured = 0; CH.restore(c); }
     const p = this.player.body.pos;
     this.slept();
     const here = S.house && this.buildingAt(Math.floor(p.x), Math.floor(p.z)) === S.house ? S.house : this.atLandHome() ? this.landManor().id : null;
@@ -4280,7 +4355,9 @@ export class Game {
       this.dozing = this.resting = false;
     }
     const rested = complete && this.S.t >= until;
-    if (full && rested) this.fullRest();
+    const bed = this.sleepBed ?? !!(this.restAtLair?.() || this.nearRentedBed?.());
+    this.sleepBed = null;
+    if (full && rested) this.fullRest(8, bed);
     else this.slept();
     this.entities.syncT = 0;
     this.ui.toast(rested ? 'You wake after eight hours.' : 'A world event woke you early.');
@@ -4288,9 +4365,10 @@ export class Game {
   }
   // (a co-op world) Lie down and sleep where there is no bed of yours: on the bare ground, or in someone else's bed.
   // The clock runs on as ever; you recover a little faster than awake (DOZE_RATE) until you get up (move or jump).
-  doze() {
+  doze(bed = false) {
     if (this.mode !== 'explore' || this.riding || this.aboard) return 'Not now.';
     this.dozing = true;
+    this.dozeBed = !!bed; // someone else's bed is a bed all the same (rpg/difficulty.js: Hard mends only in one)
     this.dozeAt = this.S.t; // eight hours of it mend a battle wound (wake())
     this.slept();
     this.ui.toast('You lie down and sleep where you are. Move to get up.', 5000);
@@ -4305,10 +4383,11 @@ export class Game {
   wake() {
     if (!this.dozing) return;
     this.dozing = false;
-    const mended = this.S && this.dozeAt != null && this.S.t - this.dozeAt >= 8 * HOUR && this.partyChars().filter((c) => c.injured);
+    const slept = this.S && this.dozeAt != null ? (this.S.t - this.dozeAt) / HOUR : 0;
+    const mended = this.S && this.dozeAt != null && this.partyChars().filter((c) => c.injured && DF.restMends(this.S, c, slept, true, this.dozeBed));
     for (const c of mended || []) c.injured = 0;
     this.dozeAt = null;
-    if (this.mode === 'explore') this.ui.toast(mended?.length ? 'You get up. Eight hours\' sleep has mended your wounds.' : 'You get up.', mended?.length ? 3000 : 1500);
+    if (this.mode === 'explore') this.ui.toast(mended?.length ? 'You get up. The sleep has mended your wounds.' : 'You get up.', mended?.length ? 3000 : 1500);
   }
 
   enableRimuru() {
@@ -4764,14 +4843,14 @@ export class Game {
     const lvl = this.partyChars().reduce((a, c) => a + CH.totalLevel(c), 0) / this.partyChars().length;
     const r = new RNG((S.t | 0) ^ 0x7a11), at = r.float(0.25, 0.8);
     if (coach) { // on the coach, down the road itself: whoever waits on it steps out ahead of the coach on the way
-      const ambush = r.float(0, 1) < q.risk, A = ambush ? TR.ambushParty(region, lvl, () => r.float(0, 1)) : null;
+      const ambush = r.float(0, 1) < q.risk, A = ambush ? TR.ambushParty(region, lvl, () => r.float(0, 1), this.S) : null;
       S.road = { region, home: !!home, days: q.days, since: S.t, amb: null, coach: coachTrip(home ? 'back' : 'out', A ? at : null, A) };
       this.journal(`You take your seat on the coach ${home ? 'home' : `for ${REGIONS[region].name}`}, along ${roadName(region)}: ${q.days} day${q.days === 1 ? '' : 's'} on the road. (Jump or E to climb down and walk beside it.)`, true);
       this.enterRoad(null);
       return null;
     }
     if (walk) { // on foot along the road itself (world/longroad.js): whoever waits on it stands on it, somewhere in the middle
-      const ambush = r.float(0, 1) < q.risk, A = ambush ? TR.ambushParty(region, lvl, () => r.float(0, 1)) : null;
+      const ambush = r.float(0, 1) < q.risk, A = ambush ? TR.ambushParty(region, lvl, () => r.float(0, 1), this.S) : null;
       S.road = { region, home: !!home, days: q.days, since: S.t, amb: A ? { f: at, members: A.members, title: A.title, done: false } : null };
       if (q.short) for (const c of this.partyChars()) c.hp = Math.max(1, Math.round(c.hp * 0.7));
       this.journal(home ? `You set out for home on foot along ${roadName(region)}: ${q.days} days on the road.` : `You set out on foot along ${roadName(region)} for ${REGIONS[region].name}: ${q.days} days on the road.`, true);
@@ -4791,7 +4870,7 @@ export class Game {
     const ambush = r.float(0, 1) < q.risk;
     if (!ambush) return finish(), null;
     this.advanceTime(q.days * DAY * at);
-    const A = TR.ambushParty(region, lvl, () => r.float(0, 1));
+    const A = TR.ambushParty(region, lvl, () => r.float(0, 1), this.S);
     this.mode = 'explore';
     this.journal(`On the road ${home ? 'home' : 'to ' + REGIONS[region].name}: ${A.title}!`, true);
     // You see them before they close in: stand and fight, or try to get away unseen. If they spot you trying,
@@ -5800,7 +5879,7 @@ export class Game {
   // (o.enemies: the foes as battle units already; o.as: the companion of yours who fights it, in a tournament)
   arenaBack(id, foes, solo, stake, o = {}) {
     if (!stake) return { bet: null };
-    const t = this.threat(o.enemies || ARN.foeUnits(foes), [], { solo, as: o.as }), bet = ARN.backSelf(this.S, id, stake, t?.edge);
+    const t = this.threat(o.enemies || ARN.foeUnits(foes), [], { solo, as: o.as, sport: true }), bet = ARN.backSelf(this.S, id, stake, t?.edge);
     if (typeof bet === 'string') return { err: bet };
     const who = o.as ? this.S.companions?.[o.as]?.name : null;
     this.journal(`You put ${fmtCoins(stake)} on ${who || 'yourself'} at ${ARN.ARENAS[id].name}; the house pays ${bet.pays}× if ${who ? 'they win' : 'you win'}.`);
@@ -5831,7 +5910,7 @@ export class Game {
   // and your side sized up against each of the fights to come. Returns { p, pays }.
   gauntletPrice(id, target) {
     const S = this.S, side = this.arenaSide(), edges = [];
-    for (let k = 1; k <= target; k++) { const w = ARN.gauntletWave(S, id, side.L, side.P, k); edges.push(this.threat(ARN.foeUnits(w.foes), [], {})?.edge || 0); }
+    for (let k = 1; k <= target; k++) { const w = ARN.gauntletWave(S, id, side.L, side.P, k); edges.push(this.threat(ARN.foeUnits(w.foes), [], { sport: true })?.edge || 0); }
     const p = ARN.gauntletOdds(edges);
     return { p, pays: ARN.gauntletPays(p), edges };
   }
@@ -6346,6 +6425,7 @@ export class Game {
     for (const cid of [...S.party]) { this.dismiss(cid, true); if (S.companions[cid] && S.house) S.companions[cid].waitAt = null; }
     S.room = null;
     S.dead = false;
+    if (S.ended) { S.ended = null; S.life = DF.newLife(); S.saveN = 0; } // (Insane: the one who fell is a record now; the heir is a life of their own: rpg/difficulty.js)
     this.journal(`${P.name} is dead. ${k.name} buried ${P.sex === 'f' ? 'her' : 'him'}, and goes on.`, true);
     this.journal(`Everything your ${word} left is yours: ${fmtCoins(S.coin)}${S.house ? ', the house' : ''}${S.estate ? ', the land' : ''}${S.guild ? `, and the guild, "${S.guild.name}"` : ''}. What was only ${P.sex === 'f' ? 'hers' : 'his'} died with ${P.sex === 'f' ? 'her' : 'him'}: the plate and its rank${dropped.length ? `, ${dropped.length} contract${dropped.length > 1 ? 's' : ''}` : ''}, and whatever ${P.sex === 'f' ? 'she' : 'he'} was to the Tomb.`, true);
     if (mate) this.spouseMoveIn?.(mate, this.homes()[0]?.id);

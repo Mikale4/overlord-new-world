@@ -446,7 +446,7 @@ export class Convoy extends WagonBody {
     const dead = battle.units.filter((u) => u.wagon === this.w.id && u.hired != null && !u.alive).map((u) => u.hired).sort((a, b) => b - a);
     for (const i of dead) { const ge = this.guards[i]; if (ge) { g.entities.remove(ge); this.guards.splice(i, 1); } T.guards = Math.max(0, (T.guards || 0) - 1); }
     if (dead.length) g.journal(`${dead.length === 1 ? 'One of your hired guards' : `${dead.length} of your hired guards`} fell in the fight.`, true);
-    for (const u of battle.units) if (u.alive && u.ent && u.ent.hpLeft != null) u.ent.hpLeft = u.hp; // as hurt as the battle left them
+    for (const u of battle.units) if (u.alive && u.ent && u.ent.hpLeft != null) u.ent.hpLeft = u.foeHpK ? u.hp / u.foeHpK : u.hp; // (as it was before the world's difficulty: rpg/difficulty.js) // as hurt as the battle left them
     if (!this.halt || !packs.includes(this.halt.pack)) return;
     const cross = this.halt.cross, wild = !!this.leg.foes;
     this.brawl = null; this.regroup = 20;

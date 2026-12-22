@@ -126,6 +126,27 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **World difficulty (#348).** The owner asked for Easy/Normal/Hard/Insane at world creation (solo and online),
+  approved the plan, "one life on Insane", better rewards for the higher levels. rpg/difficulty.js holds the table
+  (DIFFICULTY: foeHp/foeDmg, pack, easyAI, notice, ambush, xp/coin/rare, buy/sell, heal 'any'/'rest'/'bed'/'bed2',
+  lose 'left'/'dead'/'oneLife', robbedHurt, fee, pouch, the `lines` the UI shows). S.difficulty (shared: coopsync
+  SHARED depth 0); no field = Normal. Hooks: game.js startBattle toughens enemies and their summons (combat.js add)
+  unless DF.friendly(meta) (arena, spar, unhurt, coopPvp, coopAway, sport); combat.js damage multiplies by src.foeK;
+  battleai plainHit/expectedHit/threat and threat.js evOf count foeK, `easyAI` turns off smart(); a foe's wound is
+  remembered as base HP (hpLeft / foeHpK in coachride, convoy, lonewagon); Game.threat toughens copies (arena,
+  wager, gauntlet, spar and Zenberu callers pass sport). Group sizes: entities.js rollGroup and the location groups
+  (seeded by place and group, same in every co-op game) and travel.js ambushParty(…, S) through DF.packSize (never a
+  unique or boss). noticeRate × noticeK; journeyQuote and careers wagon risk × ambushK. XP/coin × xpK/coinK, loot
+  rollLoot(rng, id, k) raises only chances under a third. Prices buyPrice/sellPrice. Wounds: daily heals only on
+  Easy/Normal; fullRest(hours, bed) and wake() use DF.restMends; openRestCoop sets g.sleepBed / doze(bed). defeat:
+  Easy alone = left for dead (25% coin, town); Insane alone = endLife (S.ended, saved at once, this device's
+  LIVES_KEY registry). Saves carry life/lifeN/ended/diff in their meta; Game.loadBlock / load / loadState /
+  soloSnapshot refuse an ended life or an older save of a live one; hostSnapshot refuses an Insane world with a life;
+  inherit starts a new life. coopdeath: fee × diff fee, no pouch on Easy unless o.by. UI: creation step 5 picker
+  (DF.pickerHTML), coopFoundWith picker, joiner sees the host's (DF.sharedDiff), System menu shows it and
+  openDifficulty (never to Insane), coopvote kind 'difficulty' (never Insane), death screen "Your life is over",
+  save rows with difficulty + reason + "Lives ended on Insane". tests/difficulty.test.mjs (12). Not escape-proof:
+  closing the game in the middle of a fight on Insane goes back to the last save before it, as on any level.
 - **Long skirts walk (#347).** The owner: legs came out through long dresses when walking. render/models.js
   SKIRT_STEP by people.js `raw.skirtK` ('long' = L.long; 'dress' = mid-calf; 'knee'/'mini' and trousers keep the full
   stride): long walk/run thigh 0.25/0.3 rad, knee 0.45 of it; dress 0.35/0.4, knee 0.8; the skirt joint scales out

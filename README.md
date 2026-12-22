@@ -6186,7 +6186,7 @@ These are honestly missing or only partial. None of them has a button pretending
   and your spouse do not age, nor does anyone outside your family and your land. An heir starts again at copper (or
   no) rank. A child is only born at home (nights on the road do not count), and the time scales are short so you
   can see them grow up, marry, grow old and die in one game.
-- **The Holy Kingdom's war, the Kingdom's fall and what comes after are mostly told.** The timeline runs to the royal capital's fall (day 252). Of the Holy Kingdom only one stretch of
+- **The Holy Kingdom's war, the Kingdom's fall and what comes after are mostly told.** The timeline runs to the Elf King's death (day 281). Of the Holy Kingdom only one stretch of
   its north is a place (the Great Wall, Varrow, the liberation army's camp; see *The north*); Kalinsha, its other
   cities, its south and its capital are not, and the Sorcerer King's battle with Jaldabaoth is told. The Tomb does
   not notice its master away. Of the war on the Re-Estize Kingdom you can fight at the caravan and the crossing; the

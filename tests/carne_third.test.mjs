@@ -89,7 +89,7 @@ test('the event: between the muster and Katze, at Carne, waiting for Enri, with 
   assert.ok(def.beats.some((b) => b.scene), 'a turning point');
   const keys = new Set(def.beats.flatMap((b) => (b.put || []).map((p) => p[0])));
   assert.ok(keys.has('enri') && keys.has('jugem') && keys.has('herald'));
-  for (const b of def.beats) for (const [k, m] of b.put || []) assert.ok(m[0] === '@' || m in MONSTERS || ['soldier', 'levy', 'kingdom_standard', 'kingdom_knight'].includes(m), `${k}: ${m}`);
+  for (const b of def.beats) for (const [k, m] of b.put || []) assert.ok(m[0] === '@' || m in MONSTERS || ['soldier', 'levy', 'kingdom_standard', 'knight_kingdom'].includes(m), `${k}: ${m}`);
   const dropped = new Set(def.beats.flatMap((b) => b.drop || []));
   for (const k of keys) assert.ok(dropped.has(k), `${k} goes when it is over`);
 });

@@ -4620,8 +4620,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       in Arwintar on a dragon. Mare kills many soldiers and Nazami Enec, one of the Four Imperial Knights. The
       Empire's army and order fall a little.
     - **Day 234, the caravan**: a noble house's men fall on a caravan flying the Sorcerer Kingdom's flag. The
-      Kingdom and the Sorcerer Kingdom fall out badly.
-    - **Day 238**: the Sorcerer Kingdom declares war (as before).
+      Kingdom and the Sorcerer Kingdom fall out badly. **You can be there** (see *Battles of the war* below).
+    - **Day 238**: the Sorcerer Kingdom declares war, and names the day its army will march.
+    - **Day 239, the crossing**: days before that day its army crosses into the Kingdom by night and cuts the roads
+      behind it, so no word reaches the royal capital. **You can be there** (below).
+    - **Day 244, E-Naeurl**: the undead come against a port city on the Kingdom's northern coast. Azuth Aindra of Red
+      Drop stands in its defence and it holds: the Kingdom's only victory of the war. Told, in the chronicle.
     - **Day 250, the Royal Army's end**: four hundred thousand of the Kingdom march against him. The nobles murder
       King Regent Zanac and offer his head; the Sorcerer King has them put to death and resolves to destroy every
       land that has not surrendered. The Royal Army is wiped out in under an hour.
@@ -4631,10 +4635,27 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       leave the Kingdom. The city is razed; only Ro-Lente Castle is left standing. Your journal marks Brain's death
       if you ever fought him or talked with him, and Climb's if you met him.
   - Gazef dies at the Katze Plains (day 160), as before; the game now marks him dead, so his team is disbanded.
+  - **Battles of the war** (game/scenes.js s_caravan_attacked, s_border_crossing; rpg/war.js STORY; tests/
+    kingdom_war.test.mjs). Both are put to you when you are near, like the other live events.
+    - **The caravan** (day 234, 4 in the afternoon, on the West Road about 160 m west of E-Rantel's walls). Its two
+      wagons stop to water the horses; riders in a noble house's colours come out of the trees to the north. Stand
+      with its guards (the caravan master, three guards and two drivers, with the wagons as cover) against a knight,
+      six men-at-arms and two bowmen, two of them coming late from the flank. Break them and the drivers live: karma,
+      standing in E-Rantel, a turning point, and the chronicle and gossip say so. The war comes all the same. It is
+      also put to you from anywhere if you are iron rank or better (the merchants asked the guild for guards) or
+      serve the Tomb.
+    - **The crossing** (day 239, 10 at night, where the West Road leaves this map). The Kingdom's border watch at its
+      fire, and the dead coming down the road from the east. If you serve the Tomb, an Elder Lich offers you a place:
+      march with a Death Knight, skeleton warriors and archers and break the watch before it can send word. Otherwise
+      you can hold the road for 50 seconds of battle time while the watch gets away, against skeletons, then a Death
+      Knight (level 35, whatever your level), then more skeletons from the fields. Either way the roads west are
+      already cut, so no word reaches the capital. Each side is a turning point.
   - **The story's** (the books, volume 14): the Sorcerer Kingdom's war on the Re-Estize Kingdom; the caravan; the
     Royal Army's end; its army taking the royal capital and destroying it; the Kingdom's end; and what becomes of
-    Brain, Climb, King Ramposa III, Zanac, Renner and the Blue Rose. Nazami Enec's death is the story's too. The days
-    are this game's own. It is told, not played as a scene.
+    Brain, Climb, King Ramposa III, Zanac, Renner and the Blue Rose. Nazami Enec's death is the story's too. So are
+    the false start date and the early crossing with word cut off, and E-Naeurl (a port on the northern coast, lesser
+    undead with a Death Knight and a Death Warrior, Azuth Aindra saving it, the Kingdom's only victory). The days are
+    this game's own. Except for the caravan and the crossing it is told, not played as a scene.
   - **This game's own:** the days; the gates shut, the watch putting people from E-Rantel out, travellers and
     wagons turned back; the war's span and its prices; the banners on the road after; the titles; and what people
     say, at home and abroad.
@@ -6153,11 +6174,12 @@ These are honestly missing or only partial. None of them has a button pretending
   no) rank. A child is only born at home (nights on the road do not count), and the time scales are short so you
   can see them grow up, marry, grow old and die in one game.
 - **The story after the Kingdom's fall is not in the game, and the Holy Kingdom's war and the Kingdom's fall are
-  only told.** The timeline runs to the royal capital's fall (day 252). The Holy Kingdom's war is in the chronicle,
-  the rumours and the front's fights at Elmsport, but none of it is a scene: you cannot go north, see the Great Wall
-  or the liberation army's camps, or meet Remedios, Neia or the Sorcerer King there. The Tomb does not notice its
-  master away. The war on the Re-Estize Kingdom has no battles you can join and no scenes; the royal capital is
-  simply shut, then gone. The volumes after it are not in the game.
+  mostly told.** The timeline runs to the royal capital's fall (day 252). Of the Holy Kingdom only one stretch of
+  its north is a place (the Great Wall, Varrow, the liberation army's camp; see *The north*); Kalinsha, its other
+  cities, its south and its capital are not, and the Sorcerer King's battle with Jaldabaoth is told. The Tomb does
+  not notice its master away. Of the war on the Re-Estize Kingdom you can fight at the caravan and the crossing; the
+  rest (E-Naeurl, the Royal Army's end, the fall) is told, and the royal capital is simply shut, then gone. The
+  volumes after it are not in the game.
 - **Not every creature in the books is a playable race.** You can be a young frost dragon, a Death Knight, a ghost
   or a succubus, but not the other dragons (a Platinum Dragon Lord's kind, or a grown Dragon Lord's full size), the
   other undead as a race to start as (a Soul Eater, a vampire bride; an Elder Lich only as a skeleton's racial class

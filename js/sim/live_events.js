@@ -51,6 +51,8 @@ export const INVOLVES = {
   lizard_first: (G) => or(yours(G, LAKE), G.S.origin === 'lake' && 'you have been living on the shore of the great lake', (G.S.factions?.lizardmen || 0) >= 20 && 'the Green Claw count you a friend'),
   lizard_second: (G) => or(yours(G, LAKE), G.S.origin === 'lake' && 'you have been living on the shore of the great lake', (G.S.factions?.lizardmen || 0) >= 20 && 'the Green Claw count you a friend'),
   six_arms: (G) => or(yours(G, ['brain']), G.flag('raid.joined') && 'you went into the Eight Fingers\' brothel with Sebas and Climb'),
+  caravan_attacked: (G) => or(servant(G) && 'the Tomb you serve keeps watch over the Sorcerer Kingdom\'s trade', rankAt(G, 'iron') && 'the merchants\' guild asked the adventurers\' guild in E-Rantel for guards on it'),
+  border_crossing: (G) => servant(G) && 'the Tomb you serve is sending the Sorcerer King\'s army over the border tonight',
   carne_third: (G) => or(yours(G, [...CARNE, 'nfirea', 'lizzie']), G.S.origin === 'carne' && 'you have been living at the forest\'s edge by Carne',
     met(G, 'enri') && 'you know Enri Emmot', G.flag('carne.emmots') && 'you fought for Carne when the knights came'),
   massacre: (G) => or(G.S.service?.army && `you serve in the ${G.S.service.army === 'empire' ? 'Empire\'s' : 'Kingdom\'s'} army`, yours(G, ['brain'])),
@@ -107,6 +109,9 @@ export const TEASE = {
   six_arms: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus comes back from the old butler\'s house white in the face. "The Eight Fingers took the girl he saved. Tuare. They left a letter: he is to come to a warehouse in the south, alone, tonight." He checks his katana. "He is not going alone. Neither am I."'
     : 'Word in the street: the Eight Fingers took a girl from a house in the capital to get at the old man who keeps it, and told him to come to a warehouse in the south, alone, tonight. He is going. He is not going alone.',
   carne_third: () => 'Soldiers under a prince\'s banner are marching up the road from E-Rantel to Carne Village. Thousands of them, and not toward the Katze Plains.',
+  caravan_attacked: () => 'A merchant caravan flying the Sorcerer Kingdom\'s flag leaves E-Rantel by the West Road this afternoon. Riders in a Kingdom lord\'s colours were seen in the trees along the road this morning.',
+  border_crossing: (G) => (servant(G) ? 'The Sorcerer King\'s army crosses into the Kingdom tonight by the West Road, days before the day he named. Whoever serves the Tomb may walk with it.'
+    : 'There is a fire on the West Road where it leaves the Sorcerer Kingdom tonight: the Kingdom\'s border watch. And something is coming down the road toward it from the east, very quietly.'),
   massacre: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus means to stand beside Gazef Stronoff on the Katze Plains. He asks you to come with him.'
     : 'The Kingdom\'s army and the Empire\'s are drawn up on the Katze Plains. The battle is expected at noon.',
   workers_leave: () => 'The worker teams the noble hired are gathering outside the Singing Apple Pavilion this morning with their packs and their horses, to ride for the tomb in the Kingdom. Foresight are among them.',
@@ -465,7 +470,7 @@ export const LIVE = {
     return { at: P('carne'), r: 90, where: 'at Carne Village', beats: [
       { m: -50, put: [...men.map(([dx, dz], i) => [keys[i], i < 5 ? 'soldier' : 'levy', [dx, dz]]), ['flag', 'kingdom_standard', [0, 106]]],
         go: men.map(([dx, dz], i) => [keys[i], [dx, dz - 30]]), say: ['A villager on the watchtower', 'Soldiers on the south road! Hundreds of them, under a royal banner!'] },
-      { m: -40, put: [...(enri ? [['enri', '@enri', [0, 32], { face: [0, 60] }]] : []), ...(jugem ? [['jugem', '@carne_goblin_0', [3, 33], { face: [0, 60] }]] : []), ['herald', 'kingdom_knight', [0, 78]]],
+      { m: -40, put: [...(enri ? [['enri', '@enri', [0, 32], { face: [0, 60] }]] : []), ...(jugem ? [['jugem', '@carne_goblin_0', [3, 33], { face: [0, 60] }]] : []), ['herald', 'knight_kingdom', [0, 78]]],
         go: [['herald', [0, 46]], ['flag', [0, 80]]],
         say: [['A herald', 'In the name of Prince Barbro of the Re-Estize Kingdom: open your gate! This village shelters servants of the Crown\'s enemy.'],
           ...(enri ? [['Enri Emmot', 'Carne is nobody\'s enemy. We won\'t open the gate to men who come with their swords out.']] : [['A villager', 'Don\'t open it! Whatever they say, don\'t open it!']])] },
@@ -476,6 +481,37 @@ export const LIVE = {
         ...(enri ? { say: ['Enri Emmot', why ? 'Then I\'ll blow the horn. It\'s all we have.' : 'Then I\'ll blow the other horn.'] } : {}) },
       { m: 0, scene: true },
       { m: 0, drop: [...keys, 'flag', 'herald', 'f1', 'f2', 'f3', 'f4', 'enri', 'jugem'] },
+    ] };
+  },
+  // The caravan on the West Road (volume 14's cause of the war): its wagons watering at the roadside, a noble house's
+  // riders out of the trees to the north. The lines and the staging are this game's.
+  caravan_attacked: () => {
+    const riders = [[-10, -40], [-4, -42], [4, -42], [10, -40]], rk = riders.map((_, i) => 'r' + i);
+    return { at: { x: 462, z: 698 }, r: 90, where: 'on the West Road out of E-Rantel', beats: [
+      { m: -40, put: [['w1', 'wagon', [-7, 0], { yaw: -Math.PI / 2 }], ['w2', 'wagon', [6, 0], { yaw: -Math.PI / 2 }], ['master', 'guard', [-1, 3], { name: 'The caravan master' }], ['g1', 'guard', [-8, -3]], ['g2', 'guard', [7, -3]]],
+        say: ['The caravan master', 'Water the horses and be quick about it. I want us well down the road before dark.'] },
+      { m: -12, put: [...riders.map(([dx, dz], i) => [rk[i], 'soldier', [dx, dz]]), ['knight', 'knight_kingdom', [0, -45]]],
+        go: [...riders.map(([dx], i) => [rk[i], [dx, -14], { run: true }]), ['knight', [0, -17], { run: true }]], say: ['A caravan guard', 'Riders! Out of the trees, north side!'] },
+      { m: -4, go: [...riders.map(([dx], i) => [rk[i], [dx, -6], { run: true }]), ['knight', [0, -8]]], act: [['r1', 'attack'], ['r2', 'attack']],
+        say: [['A knight in a noble house\'s colours', 'That flag is an insult to the Kingdom. Take the wagons. Leave nobody to tell of it.'], ['The caravan master', 'Close up! Close up round the wagons!']] },
+      { m: 0, scene: true },
+      { m: 0, drop: [...rk, 'knight', 'master', 'g1', 'g2'] },
+      { m: 90, drop: ['w1', 'w2'] },
+    ] };
+  },
+  // The crossing (volume 14: the Sorcerer Kingdom's army crosses before the day it named): the Kingdom's border watch
+  // at its fire where the West Road leaves this map, and the dead coming down the road from the east. This game's own.
+  border_crossing: () => {
+    const dead = [[40, -2], [40, 2], [43, -2], [43, 2], [46, -2], [46, 2]], dk = dead.map((_, i) => 'd' + i);
+    const watch = [['sgt', [-5, 1]], ['w1', [-8, 3]], ['w2', [-7, -2]], ['w3', [-10, 0]]];
+    return { at: { x: 40, z: 712 }, r: 80, where: 'where the West Road leaves the Sorcerer Kingdom', beats: [
+      { m: -30, put: [['fire', 'prop_beacon', [-6, 4]], ...watch.map(([k, p]) => [k, 'soldier', p, { face: [-6, 4] }])],
+        say: ['A watchman of the Kingdom', 'Quiet night. They say the war won\'t start for days yet.'] },
+      { m: -14, put: [...dead.map(([dx, dz], i) => [dk[i], 'skeleton', [dx, dz]]), ['dknight', 'death_knight', [36, 0]], ['lich', 'elder_lich', [50, 0]]],
+        go: [...dead.map(([dx, dz], i) => [dk[i], [dx - 28, dz]]), ['dknight', [7, 0]], ['lich', [20, 0]]], say: ['A watchman of the Kingdom', 'Sergeant... there\'s something on the road.'] },
+      { m: -4, act: [['w1', 'idle']], say: ['The sergeant of the watch', 'Who goes there? In the King\'s name, who goes there?'] },
+      { m: 0, scene: true },
+      { m: 0, drop: [...dk, 'dknight', 'lich', 'fire', ...watch.map(([k]) => k)] },
     ] };
   },
   massacre: (G) => ({ at: { x: 790, z: 878 }, r: 200, view: 60, where: 'on the Katze Plains', beats: [

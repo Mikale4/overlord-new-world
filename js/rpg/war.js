@@ -28,6 +28,9 @@ export const LV = {
   goblin_heavy: [10, 30], goblin_bowman: [8, 28], goblin_mage: [9, 30], goblin_cleric: [9, 30], redcap: [20, 45],
   // the Holy Kingdom (STORY below): its people are as strong as they are, whoever fights beside them
   remedios: [31, 31], gustav: [22, 22], neia: [12, 12], holy_paladin: [12, 24], holy_soldier: [5, 14], holy_archer: [5, 14], holy_priest: [9, 20], wall_soldier: [7, 18],
+  // the Kingdom's war (STORY below): a noble house's men, the Kingdom's border watch, and the Sorcerer Kingdom's dead
+  // (a Death Knight is a Death Knight, whoever it walks with)
+  skeleton_warrior: [4, 22], skeleton_archer: [4, 20], death_knight: [35, 35],
 };
 // rows of soldiers: [monster, level relative to the party's, how many, extra] (extra: name, standard, head, line: false)
 const R = (mid, rel, n = 1, o = {}) => ({ mid, rel, n, ...o });
@@ -167,6 +170,43 @@ export const STORY = {
       { at: 18, units: [R('bafolk_chief', 0, 1), R('bafolk_warrior', -2, 2)], text: 'More of them come through the gate under a war chief\'s standard of skulls and horns.' },
       { at: 36, flank: true, units: [R('bafolk_warrior', -2, 2), R('bafolk_shaman', -2, 1)], text: 'Ladders on the Wall to either side of you: they are coming down off it into the yard.' },
       { at: 48, units: [R('hell_hound', -2, 2), R('imp', -3, 2)], text: 'Far up the Wall to the north the sky is red: the main gate is burning, and something there is laughing. Demons come down the Wall walk toward you out of the smoke.' },
+    ],
+  }),
+  // The caravan on the West Road (sim/director.js caravan_attacked; the books, volume 14): a noble house's men come
+  // out of the trees at a merchant caravan flying the Sorcerer Kingdom's flag. Drive them off and its drivers live.
+  // The men, the road and the fight are this game's.
+  caravan: () => ({
+    side: 'erantel', title: 'The caravan on the West Road', objective: 'break',
+    field: { x: 462, z: 698, dir: { x: 0, z: -1 } },
+    march: 'Riders come out of the trees north of the road under a Kingdom lord\'s colours, and the caravan closes up round its wagons.',
+    ally: [R('guard', -1, 1, { name: 'Caravan Master' }), R('guard', -2, 3, { name: 'Caravan Guard' }), R('levy', -5, 2, { name: 'Wagon Driver' })],
+    enemy: [R('kingdom_knight', 0, 1, { name: 'Knight of the Noble House' }), R('soldier', -1, 4, { name: 'Man-at-arms' }), R('kingdom_archer', -2, 2, { name: 'Bowman of the House' })],
+    waves: [
+      { at: 22, flank: true, units: [R('soldier', -1, 2, { name: 'Man-at-arms' })], text: 'More riders come out of the trees on both sides of the last wagon. They mean to leave nobody to tell of it.' },
+    ],
+  }),
+  // The crossing (sim/director.js border_crossing): where the West Road leaves this map, on the night the Sorcerer
+  // Kingdom's army crosses into the Kingdom before the day it named. Hold the road while the Kingdom's border watch gets
+  // away (watch), or, serving the Tomb, march with the dead and overrun it (tomb). This game's own.
+  crossing_watch: () => ({
+    side: 'kingdom', title: 'The crossing', objective: 'hold', hold: 50,
+    field: { x: 40, z: 712, dir: { x: 1, z: 0 } },
+    march: 'The watchmen run for their horses. You turn to face the road east, and what is walking down it.',
+    ally: [R('soldier', 0, 1, { name: 'Sergeant of the Watch' }), R('soldier', -2, 3, { name: 'Watchman' }), R('kingdom_archer', -3, 2, { name: 'Watch Bowman' })],
+    enemy: [R('skeleton_warrior', -1, 4), R('skeleton_archer', -2, 2)],
+    waves: [
+      { at: 16, units: [R('death_knight', 0, 1)], text: 'Out of the dark on the road a Death Knight comes walking, a head taller than any man, its flamberge over its shoulder. The watchmen still in the saddle make a sound you will remember.' },
+      { at: 32, flank: true, units: [R('skeleton_warrior', -1, 3)], text: 'More of the dead come out of the fields on either side of the road, in step, without a sound.' },
+    ],
+  }),
+  crossing_tomb: () => ({
+    side: 'sorcerer', title: 'The crossing', objective: 'break',
+    field: { x: 40, z: 712, dir: { x: -1, z: 0 } },
+    march: 'The dead go down the road toward the watch\'s fire without a sound, and you go with them.',
+    ally: [R('death_knight', 0, 1), R('skeleton_warrior', -1, 4), R('skeleton_archer', -2, 2)],
+    enemy: [R('soldier', 0, 1, { name: 'Sergeant of the Watch' }), R('soldier', -1, 3, { name: 'Watchman' }), R('kingdom_archer', -2, 2, { name: 'Watch Bowman' })],
+    waves: [
+      { at: 20, units: [R('soldier', -1, 2, { name: 'Rider of the Watch' })], text: 'Riders come galloping up the road from the west, from the watch\'s camp, to see what the shouting is.' },
     ],
   }),
   // The raid on the prison camp north of Varrow (sim/director.js holy_camp): the liberation army under Remedios

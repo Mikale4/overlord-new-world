@@ -126,6 +126,22 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The Kingdom's war as battles (#335), the third piece of "work on the rest of the story".** Two fights on the
+  borderlands map (the Kingdom itself is shut to E-Rantel's people during the war, so nothing is played inside it):
+  `caravan_attacked` (day 234 16:00) now has `where {462,698}`, a scene (scenes.js s_caravan_attacked →
+  caravanFight/caravanEnd, STORY.caravan in war.js, objective break) and a LIVE staging with two wagons (live.js `put`
+  takes preset 'wagon' → `g.coachOnRoad(x,z,yaw,null,name)`, which gained a `name` param); win → `caravan.saved`,
+  karma +10, erantel +8, and the chronicle/rumour say the drivers lived. New `border_crossing` (day 239 22:00, after
+  kingdom_war, `{40,712}`): servant of the Tomb → STORY.crossing_tomb (march with a Death Knight and skeletons, break
+  the watch, `border.marched`, nazarick +8); anyone else → STORY.crossing_watch (hold 50, skeletons then a Death
+  Knight at 16 and a flank at 32, `border.watch_saved`, karma +15, crown +6). Sets `kingdom.crossed`. New `enaeurl`
+  (day 244, told; `enaeurl.held`). kingdom_war's chronicle now says it names the day. LV gained skeleton_warrior,
+  skeleton_archer, death_knight [35,35]. INVOLVES: caravan for iron+ or servant; crossing for servant only. TURNS
+  caravan, border_watch, border_marched. Fixed the Carne herald's preset ('kingdom_knight' → 'knight_kingdom'; the
+  old name drew a bandit) and its test list. tests/kingdom_war.test.mjs (4; runs the world to day 233 once and loads
+  that save for each case, because three full runs to day 245 timed out). Browser-checked all three ways in.
+  Canon (vol 14): the false start date and early crossing with word cut off; E-Naeurl. The watch, the lich, the
+  places, the days and all the words are this game's own. Next: piece D (#336), the story after the fall.
 - **The north of the Holy Kingdom as a place (#334), the second piece of "work on the rest of the story".** New
   `world/roble.js` (NorthGenerator, region `holy_north`, 224x224, seed 23): the Great Wall (`rn_wall`, gate always
   open, breach rubble after `holy.war`, shored with timber after `holy.freed`), Varrow (rn_house_0..7, rn_barracks,

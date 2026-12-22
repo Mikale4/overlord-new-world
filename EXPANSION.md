@@ -241,19 +241,37 @@ Done:
   Kingdom's war on the Re-Estize Kingdom (day 238) and the royal capital's fall (day 252). While the war lasts the
   Kingdom is shut to anyone from E-Rantel: you are put out of the capital if you are there, turned back at its gate
   if you are on your way, and wagons sent there come home unsold. After it the Kingdom is no more: its land is
-  closed, it leaves the nations, and the road west flies the Sorcerer Kingdom's banners. Told, not played.
+  closed, it leaves the nations, and the road west flies the Sorcerer Kingdom's banners. Mostly told; the caravan
+  and the crossing can be fought (below).
   - **The war's story** (the books, volume 14; the days are this game's own), each told in the chronicle on its day:
     the Imperial Palace (`palace_visit`, day 103: Aura and Mare come on a dragon as Nazarick's answer to the workers'
     raid, and Mare kills many soldiers and Nazami Enec of the Four Imperial Knights); the caravan (`caravan_attacked`,
-    day 234: a noble house's men fall on a caravan under the Sorcerer Kingdom's flag); the Royal Army's end
+    day 234: a noble house's men fall on a caravan under the Sorcerer Kingdom's flag); the declaration (day 238), in
+    which the Sorcerer Kingdom names a day for the war to start; the crossing (`border_crossing`, day 239: its armies
+    cross the border before the day it named and cut off word from the lands they enter, so that the Kingdom's rulers
+    do not know the war has begun); E-Naeurl (`enaeurl`, day 244: the war's first great battle, at a port city on the
+    Kingdom's northern coast that the Sorcerer Kingdom wants to close its ring; lesser undead for the most part, with a
+    Death Knight and a Death Warrior among them; Azuth Aindra of Red Drop saves the city, the Kingdom's only victory of
+    the war, and the Sorcerer King turns his forces away from it); the Royal Army's end
     (`royal_army`, day 250: 400,000 men; the nobles murder King Regent Zanac and offer his head; the Sorcerer King has
     them put to death and resolves to destroy every land that has not surrendered; the army is gone in under an
     hour); and the fall (`kingdom_falls`, day 252: the gate broken; Brain dies fighting Cocytus, unless he was ever in
     your guild; Renner kills King Ramposa III and is taken into Nazarick; Climb duels the Sorcerer King and is killed,
     unless he is with you; Blue Rose get out and leave the Kingdom, unless they are with you; the city razed and only
     Ro-Lente Castle left). Flags: `nazami.dead`, `zanac.dead`, `ramposa.dead`, `renner.taken`, `brain.dead`,
-    `climb.dead`, `bluerose.fled`; `gazef.dead` is now set at Katze. The Ranked Ladder's story teams follow them
-    (game/pghouse.js).
+    `climb.dead`, `bluerose.fled`, `kingdom.crossed`, `enaeurl.held`; `gazef.dead` is now set at Katze. The Ranked
+    Ladder's story teams follow them (game/pghouse.js).
+  - **Battles you can be in** (this game's own, on the books' events; game/scenes.js s_caravan_attacked,
+    s_border_crossing; rpg/war.js STORY caravan, crossing_watch, crossing_tomb; sim/live_events.js;
+    tests/kingdom_war.test.mjs). The caravan: on the West Road west of E-Rantel, against the noble house's
+    knight, men-at-arms and bowmen; win and its drivers live (`caravan.saved`), but the attack was made and the war
+    comes. The crossing: where the West Road leaves this map, by night. Serving the Tomb, you may march with the dead
+    (a Death Knight, skeleton warriors and archers) against the Kingdom's border watch (`border.marched`); anyone
+    else may hold the road while the watch gets away (`border.watch_saved`), against skeletons and then a Death Knight.
+    Either way no word reaches the royal capital: the roads behind the army are cut. The border watch, its sergeant,
+    the place, the night, the Elder Lich officer, every word said and both fights are this game's own; no Floor
+    Guardian or Ainz is on either field. E-Naeurl is told, not played (the Kingdom is shut to you, and it is far off
+    this map).
 - **The Sorcerer King's protection** (this game's own rule, the player's; `rpg/wards.js`, game/game.js `wardKilled`):
   a loyal subject of the Tomb killed by the player outside the arena is raised by Ainz 24 to 48 hours later, and the
   Tomb turns on the player (enemy, heat 100, the hunt sent at once, standing -60 or lower). Enri, Nemu and Lizzie from
@@ -310,8 +328,8 @@ Not done:
 - **The rest of the Holy Kingdom:** only one stretch of its north is a place (the Wall, Varrow, the camps). Kalinsha
   and its other cities, its south and its capital are not; the Sorcerer King's battle with Jaldabaoth is told, not
   shown. The Tomb does not notice its master away.
-- **The Kingdom's war as scenes:** no battles to join, no scenes in the royal capital; it is shut, then gone. Its
-  story (the caravan, the Royal Army, the fall) is told, not played.
+- **The rest of the Kingdom's war:** the caravan and the crossing can be fought; E-Naeurl, the Royal Army's end and
+  the fall are told, not played, and there are no scenes in the royal capital (it is shut, then gone).
 - **The later story:** the volumes after the Kingdom's fall.
 
 ## Stage 5: events as in-world scenes (partial)

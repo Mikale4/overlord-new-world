@@ -804,18 +804,47 @@ export const TIMELINE = [
   // closed after (rpg/careers.js regionClosed); travellers and wagons turned back (game.js shutOut, warExpel;
   // rpg/careers.js caravanTick); the war's span (sim/spans.js); and what people say of it are this game's.
   // Why the war comes (the books, volume 14): a noble of the Kingdom attacks a merchant caravan flying the Sorcerer
-  // Kingdom's flag. Which noble, where, and the day are left out or this game's.
-  { id: 'caravan_attacked', t: at(234, 16), after: ['sorcerer_kingdom'], run(G) {
+  // Kingdom's flag. Which noble, where, and the day are left out or this game's. You can be there, on the West Road
+  // (game/scenes.js s_caravan_attacked, rpg/war.js STORY.caravan): drive them off and the drivers live
+  // (`caravan.saved`), but the attack was made, and the war comes all the same (this game's).
+  { id: 'caravan_attacked', label: 'The caravan on the West Road', t: at(234, 16), after: ['sorcerer_kingdom'], where: { x: 462, z: 698, r: 90 }, scene: 'caravan_attacked', run(G, present) {
     G.relation('kingdom|sorcerer', -30);
-    G.chronicle('Men of a noble house of the Re-Estize Kingdom fall on a merchant caravan flying the Sorcerer Kingdom\'s flag, on the road out of E-Rantel.', 'erantel', { id: 'caravan_attacked' });
-    G.rumor('caravan_attacked', 'some Kingdom lord\'s men robbed a caravan under the Sorcerer King\'s banner. Robbed it and killed the drivers. Nobody thinks that will be the end of it.', 'erantel', { delay: 0.5 });
+    const saved = !!G.flag('caravan.saved');
+    G.chronicle(saved ? `Men of a noble house of the Re-Estize Kingdom fall on a merchant caravan flying the Sorcerer Kingdom's flag, on the road out of E-Rantel. ${G.S.player.name} and the caravan's guards drive them off, and its drivers live. The attack was made all the same.`
+      : 'Men of a noble house of the Re-Estize Kingdom fall on a merchant caravan flying the Sorcerer Kingdom\'s flag, on the road out of E-Rantel.', 'erantel', { id: 'caravan_attacked', seen: present });
+    G.rumor('caravan_attacked', saved ? 'some Kingdom lord\'s men went for a caravan under the Sorcerer King\'s banner on the West Road. They were driven off, and the drivers all came home, but they did it. Nobody thinks that will be the end of it.'
+      : 'some Kingdom lord\'s men robbed a caravan under the Sorcerer King\'s banner. Robbed it and killed the drivers. Nobody thinks that will be the end of it.', 'erantel', { delay: 0.5 });
   } },
   { id: 'kingdom_war', t: at(238, 9), after: ['sorcerer_kingdom'], run(G) {
     G.setFlag('kingdom.war', 1);
     G.relation('kingdom|sorcerer', -100);
-    G.chronicle('The Sorcerer Kingdom declares war on the Re-Estize Kingdom.', 'capital', { id: 'kingdom_war' });
+    G.chronicle('The Sorcerer Kingdom declares war on the Re-Estize Kingdom, and names the day its army will march.', 'capital', { id: 'kingdom_war' });
     G.rumor('kingdom_war', 'it\'s war with the Kingdom. The Sorcerer King\'s army is marching west, and no coach goes to the royal capital any more.', 'erantel', { delay: 0.3 });
     for (const r of ['arwintar', 'capital']) newsAbroad(G, r, 'kingdom_war');
+  } },
+  // The crossing (the books, volume 14): the Sorcerer Kingdom gives a false day for the war to start, moves its armies
+  // across the border before it, and cuts off word from the lands they enter, so that the Kingdom's rulers do not know
+  // the war has begun. The night, the place (where the West Road leaves this map), the Kingdom's border watch there
+  // and the undead on the road are this game's. If you serve the Tomb you may march with them (`border.marched`: the
+  // watch is overrun); anyone else on the road can hold it while the watch gets away (`border.watch_saved`). Either
+  // way no word reaches the royal capital: the roads west are already cut (game/scenes.js s_border_crossing).
+  { id: 'border_crossing', label: 'The crossing', t: at(239, 22), after: ['kingdom_war'], where: { x: 40, z: 712, r: 80 }, scene: 'border_crossing', run(G, present) {
+    G.setFlag('kingdom.crossed', 1);
+    const you = G.S.player.name;
+    G.chronicle(G.flag('border.marched') ? `Days before the day it named, the Sorcerer Kingdom's army crosses into the Re-Estize Kingdom by night, and ${you} marches with it. The Kingdom's watch on the West Road is overrun before it can send word, and the roads behind the army are cut.`
+      : G.flag('border.watch_saved') ? `Days before the day it named, the Sorcerer Kingdom's army crosses into the Re-Estize Kingdom by night. ${you} holds the West Road while the Kingdom's border watch gets away into the hills, but the roads behind the army are cut, and no word of it reaches the royal capital.`
+        : 'Days before the day it named, the Sorcerer Kingdom\'s army crosses into the Re-Estize Kingdom by night, and cuts the roads behind it. No word of it reaches the royal capital: its rulers do not know the war has begun.', 'capital', { id: 'border_crossing', seen: present, spoiler: !present });
+    G.rumor('border_crossing', 'the dead went west down the road in the night, rank on rank of them, and not a sound out of any of them. The day the Sorcerer King named is not for days yet.', 'erantel', { delay: 0.5 });
+  } },
+  // The Battle of E-Naeurl (the books, volume 14): the war's first great battle. To close the ring round the Kingdom
+  // the Sorcerer Kingdom goes for the port city of E-Naeurl, on the Kingdom's northern coast, with lesser undead, a
+  // Death Knight and a Death Warrior among them; Azuth Aindra of the adamantite team Red Drop saves the city, the
+  // Kingdom's only victory of the war, and the Sorcerer King turns his forces away from it. The day is this game's.
+  // Told, not played: the Kingdom is shut to anyone from E-Rantel, and E-Naeurl is far off this map.
+  { id: 'enaeurl', label: 'E-Naeurl', t: at(244, 12), after: ['border_crossing'], run(G) {
+    G.setFlag('enaeurl.held', 1);
+    G.chronicle('The Sorcerer Kingdom\'s undead come against E-Naeurl, a port city on the Kingdom\'s northern coast: lesser undead for the most part, with a Death Knight and a Death Warrior among them. Azuth Aindra of the adamantite team Red Drop stands in the city\'s defence, and E-Naeurl holds, the only victory the Kingdom will have in this war. The Sorcerer King turns his army away from the city.', 'capital', { id: 'enaeurl', spoiler: true });
+    G.rumor('enaeurl', 'they say the dead got thrown back from some port in the north of the Kingdom. One adamantite did it, a man in a walking iron suit that shoots fire. First thing that\'s gone the Kingdom\'s way all year.', 'erantel', { offmap: true, delay: 2 });
   } },
   // The Battle at the Re-Estize Plains (the books, volume 14): the Royal Army, some 400,000, half a day's march from
   // the capital, faces the Sorcerer Kingdom's undead. Its nobles murder King Regent Zanac and offer his head to the

@@ -915,6 +915,87 @@ export class Scenes {
     this.say('The camp is broken', `${fought ? 'You are carried back down the meadow, and the fight goes on without you.' : 'From the hill you watch the torches go up the meadow, and hear the fighting at the gate.'} By dawn the camp is burning and its keepers are gone. The paladins bring the prisoners out of the pens: most of them. Not all. The army buries the rest before it marches.`, done);
   }
 
+  // ------------------------------------------------------------------ the Kingdom's war (sim/director.js)
+  // The caravan on the West Road, day 234 (caravan_attacked; the books, volume 14): a noble house's men come out of the
+  // trees at a merchant caravan flying the Sorcerer Kingdom's flag. Stand with its guards (rpg/war.js STORY.caravan)
+  // and its drivers live; the attack was made all the same, and the war comes. The words are this game's.
+  s_caravan_attacked() {
+    const g = this.g, P = g.player.body.pos;
+    this.actor('knight_kingdom', P, 0, { dist: 8 });
+    const threat = g.warThreat('caravan');
+    this.say('The caravan on the West Road', 'Riders come out of the trees north of the road, a dozen of them under the colours of some noble house of the Kingdom, and they do not slow down. The caravan master is shouting for the wagons to close up.\n\n"They\'re no robbers," says the guard next to you, white in the face. "That\'s a lord\'s badge. They know whose flag this is. They want it seen."', [
+      { label: 'Stand with the caravan', fight: true, threat, fn: () => this.caravanFight() },
+      { label: 'Get off the road (it happens without you)', fn: () => this.finish(true) },
+    ]);
+  }
+  caravanFight() {
+    const g = this.g, S = g.S;
+    if (this.dry) return;
+    this.clearActors();
+    g.ui.closeScene();
+    g.mode = 'explore';
+    g.startWarBattle('caravan', { onEnd: (res) => {
+      g.mode = 'scene';
+      if (res.state === 'victory') {
+        g.setFlag('caravan.saved', 1);
+        CH.addKarma(S.player, 10); g.factionRep('erantel', 8);
+        for (const c of g.partyChars()) CH.addDeed(c, 'protected', 2);
+      }
+      this.caravanEnd(res.state);
+    } });
+  }
+  caravanEnd(fought) {
+    const done = [{ label: 'Continue', fn: () => this.finish(true) }];
+    this.clearActors();
+    if (fought === 'victory') return this.say('The caravan', 'The knight goes down, and the rest of them turn their horses and ride for the trees. The drivers come out from under the wagons one by one. Nobody on the caravan is dead.\n\n"They\'ll say we started it," the caravan master says, looking west. "It won\'t matter what anybody says. They did it under that badge, on this road. The Sorcerer King will hear of it by tonight."', done);
+    this.say('The caravan', fought ? 'You are dragged clear of the road. When you can see again the riders are gone, and so are the wagons. The drivers are lying where they fell.' : 'From the trees you hear it: shouting, horses, then nothing. When you go back to the road the wagons are gone, and the drivers are lying where they fell.', done);
+  }
+  // The crossing, day 239 (border_crossing; the books, volume 14: the Sorcerer Kingdom's army crosses before the day it
+  // named, and cuts the roads behind it). Where the West Road leaves this map, the Kingdom's border watch at its fire.
+  // Serving the Tomb, you may march with the dead (rpg/war.js STORY.crossing_tomb); anyone else may hold the road
+  // while the watch gets away (crossing_watch). The watch, the lich's words and the rest are this game's.
+  s_border_crossing() {
+    const g = this.g, S = g.S, P = g.player.body.pos;
+    if (S.naz?.stance === 'servant') {
+      this.actor('elder_lich', P, 0, { dist: 6 });
+      const threat = g.warThreat('crossing_tomb');
+      return this.say('The crossing', 'The dead are on the West Road, rank on rank, walking west in the dark without a sound: skeletons in step, and a Death Knight at their head. An Elder Lich in a black robe turns its burning eyes on you.\n\n"You serve the Tomb," it says. "Our orders: the Kingdom\'s watch at the border sends no word west tonight. You may walk with us."', [
+        { label: 'March with them', fight: true, threat, fn: () => this.crossingFight('tomb') },
+        { label: 'Stand aside and let them pass', fn: () => this.crossingEnd(null, true) },
+      ]);
+    }
+    this.actor('soldier', P, 0, { dist: 6 });
+    const threat = g.warThreat('crossing_watch');
+    this.say('The crossing', 'A fire by the road at the border, and the Kingdom\'s watch round it: a handful of men and their horses, a quiet night, the war not to start for days yet. Then the horses start to scream.\n\nDown the road from the east the dead are coming, rank on rank of them, without a sound. The sergeant stares at them, and then at you. "Somebody has to get word to the capital," he says. "Somebody has to."', [
+      { label: 'Hold the road while they get away', fight: true, threat, fn: () => this.crossingFight('watch') },
+      { label: 'Get off the road (it happens without you)', fn: () => this.crossingEnd(null, false) },
+    ]);
+  }
+  crossingFight(side) {
+    const g = this.g, S = g.S;
+    if (this.dry) return;
+    this.clearActors();
+    g.ui.closeScene();
+    g.mode = 'explore';
+    g.startWarBattle('crossing_' + side, { onEnd: (res) => {
+      g.mode = 'scene';
+      if (res.state === 'victory') {
+        if (side === 'tomb') { g.setFlag('border.marched', 1); g.factionRep('nazarick', 8); }
+        else { g.setFlag('border.watch_saved', 1); CH.addKarma(S.player, 15); g.factionRep('crown', 6); for (const c of g.partyChars()) CH.addDeed(c, 'protected', 2); }
+      }
+      this.crossingEnd(res.state, side === 'tomb');
+    } });
+  }
+  crossingEnd(fought, tomb) {
+    const done = [{ label: 'Continue', fn: () => this.finish(true) }];
+    this.clearActors();
+    if (tomb) return this.say('The crossing', fought === 'victory' ? 'The watch\'s fire is scattered across the road, and nobody is left to ride west with the news. The dead step over what is left of the watch and walk on into the Kingdom. Behind them the road is quiet.'
+      : fought ? 'You are knocked down in the road. The dead walk past you, and over the watch, without slowing. By the time you are up again they are gone west, and nobody got away.'
+        : 'You stand aside. The dead walk past you for a long time. Then there is shouting at the border, for a little while, and then nothing.', done);
+    if (fought === 'victory') return this.say('The crossing', 'The last of the watch gallop away into the hills to the north while you hold the road, and the dead let you be and walk on west. The sergeant\'s men will live. But the roads to the capital are already the dead\'s: whoever they tell, it will be too late to matter.', done);
+    this.say('The crossing', fought ? 'You are knocked down in the road, and the dead walk on over the watch. Nobody gets away to the west.' : 'From the dark you hear it: horses, shouting, and then nothing at all. The dead walk on west down the road.', done);
+  }
+
   s_katze_spectacle() {
     const g = this.g, S = g.S, s = S.service;
     const intro = 'A single spell from the Sorcerer King kills a hundred and eighty thousand soldiers of the Kingdom. From where they fell, enormous black shapes rise, things of mouths and hooves and tentacles, and begin to trample what is left of the army.';

@@ -2279,12 +2279,12 @@ export class Game {
   // A Borderland Post coach (a scenery entity): stopped on the road by robbers, or standing at a stop to be boarded
   // (stop: its id; game/entities.js syncCoaches). It blocks its cells of a battle grid as cover, as your own wagon
   // does (game/convoy.js), and you can't walk through it or its team.
-  coachOnRoad(x, z, yaw, stop = null) {
+  coachOnRoad(x, z, yaw, stop = null, name = 'The Borderland Post') {
     const E = this.entities, near = stop ? Math.floor(heightAt(x, z)) + 1 : this.player.body.pos.y;
     const y = E.groundY?.(Math.floor(x), Math.floor(z), near) ?? near;
     const inner = wagonModel(11), outer = new THREE.Group(); outer.add(inner); outer.userData.height = 2.0;
     const U = inner.userData;
-    const e = E.makeEnt('scene', outer, x, y, z, { yaw, scenery: true, name: 'The Borderland Post', coachStop: stop, talkable: !!stop, reach: 3.4, reachMid: 1.05,
+    const e = E.makeEnt('scene', outer, x, y, z, { yaw, scenery: true, name, coachStop: stop, talkable: !!stop, reach: 3.4, reachMid: 1.05,
       update: (_, dt) => {
         const P = this.player.body.pos;
         if (Math.hypot(P.x - x, P.z - z) > 40) return;

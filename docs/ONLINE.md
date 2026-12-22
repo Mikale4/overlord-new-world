@@ -103,9 +103,13 @@ was dropped for this.)
   The account's world list (`worldindex.js`) names your characters per world (`chars`, merged across devices), so
   every device's card can offer them. The Online card's **Play as** (`want`) picks any kept one. The
   character a device had when another is picked is kept too (`left`, sent as `{t:'keep'}` or put in the restored
-  save). A member who picked a save to bring (Join a world)
-  but already has a character in that world is asked too: OK brings the picked one in its place (in this world
-  only; the save it came from is untouched), Cancel plays the one already there (`Coop.welcomed`, `ui.visitor`).
+  save). A member who picked a save to bring (Join a world), or left it on **Make a new one** (`ui.fresh`, set by
+  the Join-by-code card only, not by Play or resume), but already has a character in that world is asked once
+  (not first which kept one): OK brings the picked one, or opens character creation, Cancel plays the one already
+  there (`Coop.welcomed`, `ui.visitor`). The one set aside is never written over: it goes to the world's keeping
+  (`{t:'keep'}` to the host) and into the new character's own save (`setAside`, put in `started`), so the Online card
+  lists it with a Play button. The card lists kept characters for a world joined by its code too, not only shared
+  ones (Play then joins by the code: `coopJoin(code, null, id, false, 0, who)`).
 - **Play on another device.** As built (`js/game/worldindex.js`): each signed-in account keeps a list of its shared
   worlds (`{id, name, code, founder}`) in the world store, as a record of its own (id `ix` + 46 hex characters of
   SHA-256 of `onw-worlds:<member key>`, code `INDEX`, one member: the account), claimed and released like a world.

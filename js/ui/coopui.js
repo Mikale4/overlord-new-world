@@ -110,7 +110,8 @@ export function installCoopUI(UI) {
       if (saved) this.coopHost(true);
       else this.message('Save failed', 'Free up device storage before opening this world online.');
     }));
-    const join = code => read(m.querySelector('[data-visitor]')?.value, S => this.coopJoin(code, S));
+    // ("Make a new one" chosen: a new character, even where you already have one in that world: game/coop.js welcomed)
+    const join = code => { const sel = m.querySelector('[data-visitor]'); read(sel?.value, S => this.coopJoin(code, S, undefined, false, 0, null, !!sel && !sel.value)); };
     const list = m.querySelector('[data-list]');
     const fill = () => {
       if (!list?.isConnected) return;
@@ -125,9 +126,10 @@ export function installCoopUI(UI) {
 
     // ---- your worlds
     const lvlOf = (S) => Object.values(S?.player?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || S?.player?.lvl || 1;
-    // (your other characters a shared world on this device keeps, as its save and your account's list last saw them)
+    // (your other characters a world on this device keeps, as its save and your account's list last saw them: a
+    // shared one's, or one you join by its code)
     const othersIn = (S, entries) => {
-      if (!S?.coop.persistent || !key) return [];
+      if (!S?.coop || !key || (!S.coop.persistent && !S.coop.code)) return [];
       const mine = whoOf(S);
       return mergeChars(othersKept(S, key), entries?.find((e) => e.id === S.coop.id)?.chars).filter((c) => c.who !== mine);
     };
@@ -219,7 +221,9 @@ export function installCoopUI(UI) {
     // (Play on another character of yours this world keeps: the one this device has stays kept in the world)
     const playAs = (d) => {
       if (!name()) return;
-      if (C.savedWorld(d.as)?.coop.persistent) this.resumeSharedWorld(d.as, false, Date.now() + 65000, d.who);
+      const S = C.savedWorld(d.as);
+      if (S?.coop.persistent) this.resumeSharedWorld(d.as, false, Date.now() + 65000, d.who);
+      else if (S?.coop.code) this.coopJoin(S.coop.code, null, d.as, false, 0, d.who); // (a world joined by its code, while it is hosted)
     };
     const playFar = (d) => {
       if (!name()) return;
@@ -449,7 +453,7 @@ export function installCoopUI(UI) {
   };
 
   // Join by code: wait to be let in, then your character in it (or a new one).
-  P.coopJoin = function coopJoin(code, visitor, expectedId, play = false, deadline = 0, want = null) {
+  P.coopJoin = function coopJoin(code, visitor, expectedId, play = false, deadline = 0, want = null, fresh = false) {
     const g = this.g, C = g.coop;
     const m = this.open('small', `<h2>Joining ${esc(code)}…</h2><p data-st class="muted">${play ? 'Checking for an active session… If nobody is hosting, your saved world will open.' : 'Connecting…'}</p><div class="row"><button class="btn" data-cancel>Cancel</button></div>`);
     const st = (t) => { const p = m.querySelector('[data-st]'); if (p) p.textContent = t; };
@@ -462,7 +466,7 @@ export function installCoopUI(UI) {
     this.bind(m, '[data-cancel]', () => { cancel(); this.close(true); this.openCoop(); });
     Dir.stopBrowse();
     C.join(code, {
-      expectedId, want, cancelled: () => cancelled || this.modal !== m,
+      expectedId, want, fresh: !visitor && fresh, cancelled: () => cancelled || this.modal !== m,
       // (the character you chose to bring: if you already have one in this world, you are asked which to play)
       visitor: visitor ? { name: String(visitor.player?.name || 'your character').slice(0, 30), lvl: Object.values(visitor.player?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || 1 } : null,
       waiting: (t) => st(t),

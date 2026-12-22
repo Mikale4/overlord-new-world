@@ -126,6 +126,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Join by code: "Make a new one" (#342).** The card's join passes `fresh` (select present, value "") to coopJoin →
+  `ui.fresh`. coop.js welcomed: with `bring` or `fresh`, no chooseKept questions (local, else the newest kept); if a
+  character exists, one confirm (OK: new one / bring; Cancel: play it). On OK the old one goes `{t:'keep'}` to the
+  host and is held in `this.setAside`; `started(m)` puts it (and m.kept, m.gone) into the new save before its first
+  save, so nothing writes over it. coopui othersIn/playAs: kept characters show for worlds joined by code too
+  (playAs joins by `S.coop.code`). Browser check (SP/coopnet/newchar.cjs): Cancel → Mira; OK → creation → Kael; host
+  keeps [Kael, Mira]; Online card lists both; Play Mira → same who, coin 777, fighter 5; no errors.
 - **Trust under every name (#341).** sim/npcs.js `trustOf(S, n)` (Rudeus: player.greyratTrust; Rimuru: rimuruBond
   trust+bonus, read without calling bond(); else n.trust; null when none) and `withTrust(S, n, line)`. Used for the
   talk header (`sub`) of ordinary people (npcMenu), Frieren, Trap Trick, Rimuru, roamers, children, commissioned,

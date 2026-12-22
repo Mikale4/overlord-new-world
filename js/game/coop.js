@@ -47,7 +47,7 @@ import { canRecall, recall } from './pursuit.js';
 import { CoopGuild } from './coopguild.js';
 import { CoopTrade } from './cooptrade.js';
 import { CoopWanted } from './coopwanted.js';
-import { CoopKeep, openKept, whoOf, chooseKept, pickKept, keptAll, seenKept, putKept, goneOf, mergeGone } from './coopkeep.js';
+import { CoopKeep, openKept, whoOf, chooseKept, pickKept, keptAll, seenKept, putKept, goneOf, mergeGone, record } from './coopkeep.js';
 import { noteWorld } from './worldindex.js';
 
 export const MAX_MEMBERS = 10;
@@ -360,7 +360,7 @@ export class Coop {
     const c = await L.join(code, { who: me.name });
     if (ui?.cancelled?.()) { c.close(); return null; }
     this.pending = null;
-    this.role = 'guest'; this.conn = c; this.code = code; this.meKey = me.key; this.meName = me.name; this.ui = ui;
+    this.role = 'guest'; this.conn = c; this.code = code; this.meKey = me.key; this.meName = me.name; this.ui = ui; this.setAside = null;
     this.heard = performance.now();
     c.onData = (m) => { this.heard = performance.now(); try { this.guestGot(m); } catch (e) { console.error(e); } };
     this.beatT = setInterval(() => this.beat(), BEAT_EVERY);
@@ -407,15 +407,31 @@ export class Coop {
     }
     this.hostName = m.hostName; this.code = W.code || this.code;
     this.pending = m;
-    const pick = this.mineOf(local, m), kept = pick?.S || null;
+    // You chose a character to bring (Online, Join a world), or chose "Make a new one", but you already have one in
+    // this world: which to play, asked once (not first which of your kept ones). The one set aside is kept by the
+    // world with your other characters there (Online, Play as: game/coopkeep.js), and any save a brought character
+    // came from stays as it is.
+    const bring = this.ui?.visitor, fresh = !bring && !!this.ui?.fresh;
+    const pick = bring || fresh ? (local ? null : chooseKept(null, m.kept, W, 0, () => true)) : this.mineOf(local, m), kept = pick?.S || null;
     const was = kept && keptAll(m.kept).find((c) => c.who === whoOf(kept));
     let mine = kept || local;
-    // You chose a character to bring (Online, Join a world), but you already have one in this world: which to play.
-    // Bringing the new one replaces the old one in this world only; the save it came from stays as it is.
-    const bring = this.ui?.visitor;
-    if (mine && bring) {
+    if (mine && (bring || fresh)) {
       const old = mine.player?.name || 'your character', lvl = Object.values(mine.player?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || 1;
-      if (window.confirm(`You already have ${old} (level ${lvl}, Day ${Math.floor((mine.t || 0) / 86400) + 1}) in ${W.name}. You chose to bring ${bring.name} (level ${bring.lvl}).\n\nOK: bring ${bring.name}. ${old} is replaced in this world (your ${bring.name} save stays as it is).\nCancel: play ${old}.`)) mine = null;
+      const had = `You already have ${old} (level ${lvl}, Day ${Math.floor((mine.t || 0) / 86400) + 1}) in ${W.name}.`;
+      const keeps = `The world keeps ${old}: you can play ${old} again later (Online, Play as).`;
+      const ok = window.confirm(bring
+        ? `${had} You chose to bring ${bring.name} (level ${bring.lvl}).\n\nOK: bring ${bring.name}. ${keeps} Your ${bring.name} save stays as it is.\nCancel: play ${old}.`
+        : `${had} You chose to make a new character.\n\nOK: make a new one. ${keeps}\nCancel: play ${old}.`);
+      if (ok) {
+        // (the characters set aside, to the world's keeping: this device's own, and one the world had handed back)
+        // and to your own copy of the world too (started), so no save of the new one ever writes over the old one
+        const aside = [];
+        try { if (mine === local) aside.push(record(JSON.stringify(local))); } catch (e) { console.warn(e); }
+        if (pick?.left) aside.push(pick.left);
+        for (const r of aside) this.conn?.send({ t: 'keep', r });
+        this.setAside = aside;
+        mine = null;
+      }
     }
     if (mine?.coop.persistent && !W.persistent) return this.lost("This session lacks the shared save. Reload the game.");
     if (!W.persistent && mine && mine.t > m.time + 600) {
@@ -475,6 +491,10 @@ export class Coop {
     this.pending = null;
     this.guild.tick();
     this.keep.at = 0; // (your character goes to the world to keep as you come in)
+    // (the character you set aside for this new one: kept in this save as well as by the world: welcomed)
+    // (and the others of yours it keeps, so Play as lists them all)
+    try { if (m.kept) putKept(g.S, this.meKey, m.kept); if (m.gone) mergeGone(g.S, m.gone); } catch (e) { console.warn(e); }
+    if (this.setAside) { for (const r of this.setAside) try { putKept(g.S, this.meKey, r); } catch (e) { console.warn(e); } this.setAside = null; }
     g.save(g.coopSlot(), true);
     this.noteWorld();
     this.sys(`You are in ${m.world.name}, hosted by ${m.hostName}.`);

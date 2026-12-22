@@ -2988,6 +2988,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     story; where it came from, it stays as it is (a copy). A new world founded this way asks for its four guests
     (Rimuru, Frieren, Trap Trick, Rudeus) as character creation does. A character in a world this device has never
     opened can be brought once you have played it here.
+    **A new character in a world where you already have one.** Join by code with **Make a new one** left chosen: if you
+    already have a character in that world, the game asks once. OK opens character creation; Cancel plays the one you
+    have. The one you set aside is not written over: the world keeps it, and so does your new character's save, so
+    it stays on the Online card with its own Play button, as it was (level, gear, bag, coin). The same goes for one
+    set aside when you bring another character.
     **Deleting a character** (Manage, top right of Your worlds). Manage turns each row's Play into **Delete**. Deleting
     a character from a shared world removes it from that world for good, on all your devices: the world's checkpoint
     and your account's list lose it, and the world notes the deletion, so a device that still has an old copy can't

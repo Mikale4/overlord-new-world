@@ -762,6 +762,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   and how society treats it. Race traits are all real rules: elves get +10 evasion in battles fought in the forest,
   goblins are harder to notice and hit 15% harder from behind or from hiding, lizardmen swim 60% faster, and
   vampires drink 10% of the damage their weapon hits deal and regenerate 1% of max HP each turn in battle.
+- **The sun on the HUD.** A vampire (Vampire race) standing in daylight under open sky is weakened: -15% damage and
+  defence. While that is so, a sun icon shows under your coin: "Sunlight: −15% damage and defence". Go under a roof
+  or into shade, wait for night, or wear a hood or helm that hides your face, and it goes. With the hood on, the icon
+  turns grey and reads "Hooded from the sun". A vampire in your party who is weakened gets a small sun beside their
+  name. A Daywalker (True Vampire class) never sees it. In battle the same thing is the Sunlight status.
 - **True Vampire** is the vampire's last racial class: one level, opened only when Vampire, Blood Knight, Blood
   Magus and Night Stalker are all at 5 (the owner's rule). With it come two passives (Vampire race, True Vampire):
   **Daywalker**, the sun no longer weakens you (no more -15% damage and defence outdoors by day, and the Sunlight

@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Sun icon on the HUD (#340, owner said "Yes, do that").** ui.js `sunState(c)`: 'weak' when a sunWeak race (Vampire)
+  gets `CH.derived(c, {sun}).sunWeak` from `g.battleCtx().sun` (daylight, open sky over the player); 'hooded' when a
+  head item with `disguise` > 0 is all that stops it; null otherwise (Daywalker/sunproof, shade, night, in battle).
+  renderHUD shows `.sunchip` under the coin and `.sunmini` beside a weakened party member's name (SUN_SVG, an inline
+  svg). CSS in game.css after `.lvlup`. Checked in the browser: noon → chip, helm → grey "Hooded", night → none,
+  vampire companion → mini sun; no page errors.
 - **After the fall (#336), the last piece of "work on the rest of the story".** director.js: `refugee_road` (day 256
   11:00, `{300,703}`, this game's own; scene s_refugee_road → refugeeFight/refugeeEnd, STORY.refugees, objective
   break; win → `refugees.safe`, karma +15, erantel +6; LIVE with a cart and six refugees (new presets `refugee`,

@@ -123,6 +123,13 @@ td.num small { margin-left: 3px; }
 .date b { color: var(--gold2); font-weight: 600; }
 .coin { font-size: 12px; color: var(--gold); margin-top: 3px; }
 .lvlup { font-size: 12px; color: #9af07a; margin-top: 3px; }
+/* a vampire under the sun (ui.js sunState) */
+.sunchip { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #ffcf5a; margin-top: 3px; text-shadow: 0 0 6px rgba(255,170,40,0.35); }
+.sunchip svg { width: 15px; height: 15px; flex: none; filter: drop-shadow(0 0 3px rgba(255,180,60,0.6)); }
+.sunchip.shade { color: #a8a6b4; text-shadow: none; }
+.sunchip.shade svg { filter: none; opacity: 0.7; }
+.sunmini { display: inline-flex; color: #ffcf5a; margin-right: -2px; }
+.sunmini svg { width: 11px; height: 11px; }
 .wanted { font-size: 12px; color: #ff8a6a; margin-top: 3px; }
 .mini { display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--muted); }
 .mini span { width: 54px; overflow: hidden; white-space: nowrap; }

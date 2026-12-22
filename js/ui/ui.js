@@ -28,6 +28,8 @@ import { FIELDS as NORTH_FIELDS } from '../world/roble.js';
 const NORTH_FRONT = NORTH_FIELDS.front; // (where the front's fight is, up north)
 import { fmtDate, fmtClock, fmtHour, fmtDay, hourOf, dayOf, partOfDay, fmtDuration, isNight, HOUR, DAY } from '../sim/time.js';
 import { fmtCoins, clamp, RNG } from '../core/math.js';
+// the sun, for the HUD's sunlight chip (a disc and eight rays)
+const SUN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg>';
 import { startingKit, RACE_KITS } from '../data/kits.js';
 import { lookForChar, modelForChar, modelForNPC } from '../game/entities.js';
 import { addFace } from '../render/faces.js';
@@ -733,17 +735,20 @@ export class UI {
     // the quest due soonest is the one shown under the clock
     const due = (q) => Math.min(q.deadline || 1e15, q.race?.until || 1e15); // a rival racing you for it brings the day closer
     const quest = S.quests.filter((q) => q.state === 'active').sort((a, b) => due(a) - due(b))[0];
+    const sun = this.sunState(c), sunOf = (p) => this.sunState(p) === 'weak';
     this.hud.innerHTML = `
       <div class="hud-l">
         <div class="pname">${esc(CAR.styledName(S))}<small>Level ${CH.totalLevel(c)}${(c.peak || 0) > CH.totalLevel(c) ? ` of ${CH.totalLevel(c) + c.pendingLevels} (choose again)` : ''} ${esc(RACES[c.race].name)} ${esc(CLASSES[topClass]?.name || '')}</small></div>
         <div class="bar hp"><i style="width:${pct(c.hp, d.maxHp)}"></i><span>${Math.round(c.hp)}/${d.maxHp}</span></div>
         ${d.maxMp ? `<div class="bar mp"><i style="width:${pct(c.mp, d.maxMp)}"></i><span>${Math.round(c.mp)}/${d.maxMp}</span></div>` : ''}
         <div class="bar sp"><i style="width:${pct(c.sp, d.maxSp)}"></i><span>${Math.round(c.sp)}/${d.maxSp}</span></div>
-        ${party.map((p) => { const pd = CH.derived(p); return `<div class="mini"><span>${esc(p.name.split(' ')[0])}</span><div class="bar hp thin"><i style="width:${pct(p.hp, pd.maxHp)}"></i></div></div>`; }).join('')}
+        ${party.map((p) => { const pd = CH.derived(p); return `<div class="mini"><span>${esc(p.name.split(' ')[0])}</span>${sunOf(p) ? `<b class="sunmini" title="${esc(p.name)} is weakened by the sun: −15% damage and defence">${SUN_SVG}</b>` : ''}<div class="bar hp thin"><i style="width:${pct(p.hp, pd.maxHp)}"></i></div></div>`; }).join('')}
         <div class="coin">${fmtCoins(S.coin)}</div>
         ${party.concat([c]).some((p) => p.pendingLevels) ? '<div class="lvlup">Level up available — open Character (C)</div>' : ''}
         ${bounty.length ? `<div class="wanted">Wanted: ${bounty.map(([p, v]) => `${esc(PLACES[p]?.name || REGIONS[p]?.name || p)} ${fmtCoins(v)}`).join(', ')}</div>` : ''}
         ${c.injured ? '<div class="wanted">Injured</div>' : ''}
+        ${sun === 'weak' ? `<div class="sunchip" title="You stand in daylight under open sky. Shade, a roof, nightfall or a hood lifts it.">${SUN_SVG}<span>Sunlight: −15% damage and defence</span></div>`
+          : sun === 'hooded' ? `<div class="sunchip shade" title="Your hood keeps the sun off you.">${SUN_SVG}<span>Hooded from the sun</span></div>` : ''}
       </div>
       <div class="hud-r">
         <div class="clock">${fmtClock(S.t)} <small>${partOfDay(h)}</small></div>
@@ -754,6 +759,16 @@ export class UI {
       </div>
       ${g.input.touch ? '' : '<button class="hudbtn" data-menu>Menu (Tab)</button>'}`;
     const mb = this.hud.querySelector('[data-menu]'); if (mb) mb.onclick = () => this.openMenu();
+  }
+  // A vampire under the sun (data/races.js sunWeak; rpg/character.js derived): 'weak' while it cuts their damage and
+  // defence, 'hooded' when a hood is all that keeps it off, null otherwise (no weakness, a Daywalker, shade or night).
+  sunState(c) {
+    const g = this.g;
+    if (!RACES[c.race]?.sunWeak || g.mode === 'battle') return null;
+    const sun = !!g.battleCtx?.().sun;
+    if (!sun) return null;
+    if (CH.derived(c, { sun }).sunWeak) return 'weak';
+    return (ITEMS[c.equip?.head]?.disguise || 0) > 0 ? 'hooded' : null;
   }
   buildTouch() {
     const t = el('div', 'touch hidden');

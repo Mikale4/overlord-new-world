@@ -168,7 +168,7 @@ export function cutAfter(st, day, S, edits) {
 
 // ------------------------------------------------------------------ the votes
 export const VOTE_TEXT = {
-  rewind: (a) => `turn the world back to dawn on ${fmtDay(a.t)} (${fmtClock(a.t)})`,
+  rewind: (a) => (a.fresh ? `start the world over from Day 1, with the chests opened since full again` : `turn the world back to dawn on ${fmtDay(a.t)} (${fmtClock(a.t)})`),
   speed: (a) => `set the clock to ${a.speed}× (a day lasts ${Math.round(1440 / a.speed)} real minutes)`,
   remove: (a) => `remove ${a.name} from the world`,
 };
@@ -321,7 +321,7 @@ export class CoopVote {
   carryOut(v) {
     const C = this.C, S = this.S;
     if (v.kind === 'speed') { S.coopScale = v.arg.speed; C.syncSoon(); return; }
-    if (v.kind === 'rewind') { this.rewindTo = v.arg.day; this.tryRewind(); return; }
+    if (v.kind === 'rewind') { this.rewindTo = v.arg.day; this.fresh = !!v.arg.fresh && v.arg.day === dawnOf(START_TIME); this.tryRewind(); return; }
     if (v.kind === 'remove') { this.remove(v.arg.key, v.arg.name); return; }
   }
 
@@ -339,22 +339,26 @@ export class CoopVote {
       if (!this.waitSaid) { this.waitSaid = true; C.say({ sys: `The world is turned back as soon as nobody is in a fight, a scene or down (${who} is).` }); }
       return;
     }
-    this.rewindTo = null; this.waitSaid = false;
+    const fresh = !!this.fresh;
+    this.rewindTo = null; this.waitSaid = false; this.fresh = false;
     const st = this.load(), past = this.pastAt(st, day);
     if (!past) { C.say({ sys: 'That dawn is not kept on the host\'s device any more: the world stays as it is.' }); return; }
     const res = rewound(CS.index(S, C.edits()), past.idx, S.npcs, past.t);
     const epoch = (S.coopRewind || 0) + 1;
     CS.applyWhole(S, shareOf(res));
+    // (a fresh start from Day 1: the chests opened since are full again, as they were: Game.freshChests)
+    if (fresh && g.freshChests) S.chests = g.freshChests(S.chests);
     S.coopRewind = epoch;
     delete S.coopEvents;
     S.t = past.t;
     this.settle(past);
-    this.store(cutAfter(st, day, S, C.edits()));
+    // (the world as it is now is that dawn's: kept, even on a device that had kept none, the first morning built)
+    this.store(cutAfter(st || { latest: null, back: [] }, day, S, C.edits()));
     g.coopRebuild();
     C.base = CS.index(S, C.edits());
     C.toAll({ t: 'reworld', time: S.t, share: CS.whole(S, C.edits()) });
     C.send('*', { k: 'w.rewound', day });
-    C.say({ sys: `The world is turned back to dawn on ${fmtDay(S.t)}. What everyone has stays theirs; what the world remembers is as it was then.` });
+    C.say({ sys: `The world is turned back to dawn on ${fmtDay(S.t)}${fresh ? ', and the chests opened since are full again' : ''}. What everyone has stays theirs; what the world remembers is as it was then.` });
     g.ui.toast?.(`The world is turned back to dawn on ${fmtDay(S.t)}.`, 6000);
   }
   // (every game) the clock's day and hour as the world's now, and your standing with the factions as at that dawn

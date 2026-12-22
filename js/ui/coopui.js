@@ -13,12 +13,12 @@ import { CLASSES } from '../data/classes.js';
 import { RACES } from '../data/races.js';
 import { ITEMS } from '../data/items.js';
 import { stock, tradable } from '../game/cooptrade.js';
-import { SPEEDS, needed, neededFor } from '../game/coopvote.js';
+import { SPEEDS, needed, neededFor, dawnOf } from '../game/coopvote.js';
 import { ACTS, carried, KO_SHARE, PICK_SHARE } from '../game/coopaway.js';
 import { termsText, priceOf, whyText, MAX_N, MAX_PER, MAX_DAYS } from '../game/coophire.js';
 import { markWords, WANTED_KARMA } from '../game/coopwanted.js';
 import { fmtCoins } from '../core/math.js';
-import { fmtDay, fmtClock } from '../sim/time.js';
+import { fmtDay, fmtClock, START_TIME } from '../sim/time.js';
 
 export function installCoopUI(UI) {
   const P = UI.prototype;
@@ -673,7 +673,10 @@ export function installCoopUI(UI) {
       const ds = V.dawns(), now = g.S.t;
       if (!ds.length) { this.toast('No dawn is kept yet: this device keeps the world as it is at each dawn (and when you first played it).', 5000); return; }
       return this.choice('Turn the world back to which dawn? Any since the world began, back to Day 1. The date, the story, the people and the land go back, and whoever has died since lives again (your own people too, back where they served); everyone keeps their levels, items, coin, companions and what they own. (Going back to Day 1 itself leaves the land as it is now.)', [
-        ...ds.map((d) => { const h = (now - d.t) / 3600; return { label: `${fmtDay(d.t)}, ${fmtClock(d.t)} (${h < 24 ? `${Math.max(1, Math.round(h))} hour${Math.round(h) > 1 ? 's' : ''} ago` : `${(h / 24).toFixed(1)} days ago`})${d.first ? ': the world as it began' : ''}`, fn: () => ask('rewind', { day: d.day, t: d.t }) }; }), back]);
+        ...ds.map((d) => { const h = (now - d.t) / 3600; return { label: `${fmtDay(d.t)}, ${fmtClock(d.t)} (${h < 24 ? `${Math.max(1, Math.round(h))} hour${Math.round(h) > 1 ? 's' : ''} ago` : `${(h / 24).toFixed(1)} days ago`})${d.first ? ': the world as it began' : ''}`, fn: () => ask('rewind', { day: d.day, t: d.t }) }; }),
+        // (Day 1 as a fresh start: the chests opened since full again too: Game.freshChests)
+        ...ds.filter((d) => d.day === dawnOf(START_TIME)).map((d) => ({ label: `${fmtDay(d.t)}, a fresh start: as the world began, and every chest opened since full again (not one that held a World Item or another one-of-a-kind piece)`, fn: () => ask('rewind', { day: d.day, t: d.t, fresh: true }) })),
+        back]);
     }
     if (kind === 'speed') {
       const sc = C.timeScale();

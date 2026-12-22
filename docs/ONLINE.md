@@ -587,6 +587,13 @@ In solo, dying ends the game and you load a save. A shared world cannot be loade
     what their own device kept for that dawn (if it kept it). The events after that dawn are to come again: everyone
     is asked about them again. The dawns after it are dropped. First-time rewards are each player's own and do not
     pay twice.
+    **Day 1, a fresh start** (the vote `rewind` with `arg.fresh`, Day 1's dawn only): as Day 1 above, and then
+    `Game.freshChests` over the chests the rewind kept: an empty chest is dropped (filled again, the same roll, when
+    next opened; a player's own chest comes back empty, as it began); a cache in the wild (`TRE.WORLD_CHESTS`) is
+    dropped too, unless it holds a one-of-a-kind piece (`canon`, or rarity `world`), which stays as it is; any other
+    chest with something in it stays (it may be a house's, a guild's, a lair's or a room's store). A chest filled
+    again never holds a piece of the story's gear someone already has (`canonGot`, kept by every rewind). A device
+    that kept no dawn at all can still carry it out (the first morning built, and kept from then).
   - **The clock's speed** is the world's own (shared), not the host's setting: 20× (a game day in 72 real minutes)
     until the members vote otherwise. The Time flow setting is for solo worlds.
   - **Removing a member**: gone from the members' list on every game, sent out of the world if they are in it (told

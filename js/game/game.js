@@ -4008,7 +4008,8 @@ export class Game {
       const L = CHEST_LOOT[info.loot] || (bid ? (this.chestOwner(bid) && TRE.BUILDING_LOOT[kind]) || CHEST_LOOT.home : CHEST_LOOT.wild);
       const items = [];
       if (!mine) {
-        for (const id of L.always || []) if (ITEMS[id]) items.push({ id, n: 1 });
+        // (never a second of a piece of the story's own gear that someone already has: a chest filled again)
+        for (const id of L.always || []) if (ITEMS[id] && !(ITEMS[id].canon && S.canonGot?.[id])) items.push({ id, n: 1 });
         for (let i = 0; i < rng.int(L.n[0], L.n[1]); i++) { const id = rng.pick(L.pool); if (ITEMS[id]) { const ex = items.find((x) => x.id === id && ITEMS[id].stack); if (ex) ex.n++; else items.push({ id, n: 1 }); } }
       }
       S.chests[key] = { items, coin: mine ? 0 : rng.int(L.coin[0], L.coin[1]) };
@@ -4118,6 +4119,22 @@ export class Game {
   }
   // A smashed chest's wreck, once there is nothing in it, is gone from the ground for good in the borderlands (they
   // keep your changes to the world); a city's streets are drawn afresh, so there the splinters stay.
+  // A world started over from Day 1 (game/coopvote.js, a fresh start): the chests opened since are shut and full
+  // again, filled as they were the first time (the same roll, by where they stand). Kept as they are: a chest with
+  // anything in it that is not a cache in the wild (it may be someone's own store: a house's, a guild's, a lair's, a
+  // room's), and a cache in the wild that held a one-of-a-kind piece (a World Item, a World weapon, a piece of the
+  // story's own gear), which is in someone's pack and is not made twice. chests: S.chests; returns the new one.
+  freshChests(chests) {
+    const out = {}, wild = new Map(TRE.WORLD_CHESTS.map((c) => [wildChestKey(c), c]));
+    const unique = (id) => !!(ITEMS[id]?.canon || ITEMS[id]?.rarity === 'world');
+    for (const [key, ch] of Object.entries(chests || {})) {
+      const c = wild.get(key);
+      if (c) { if (c.always.some(unique)) out[key] = ch; continue; }
+      const empty = !(ch?.items || []).length && !(ch?.coin > 0);
+      if (!empty) out[key] = ch;
+    }
+    return out;
+  }
   dropChest(key) {
     if (this.city || !/^\d+,\d+,\d+$/.test(key || '')) return;
     const [x, y, z] = key.split(',').map(Number);

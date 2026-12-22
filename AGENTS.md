@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Day 1, a fresh start (#343).** coopvote: `rewind` vote with `arg.fresh` (honoured for Day 1's dawn only: carryOut
+  sets `this.fresh`); tryRewind runs `g.freshChests(S.chests)` after applyWhole (the rewind's KEEP set keeps chests;
+  this prunes them) and says so. Game.freshChests: drop empty chests and wild caches (WORLD_CHESTS by wildChestKey),
+  except caches with a unique piece (canon or rarity 'world'); keep any other non-empty chest (could be storage).
+  Chest fill skips canon items in `canonGot`. Fixed: tryRewind crashed (`store(null)`) on a device with no kept dawn.
+  coopui coopAskVote('rewind') lists "Day 1, a fresh start: ..." after the dawns. tests/coop_fresh.test.mjs (3).
+  Browser (SP/coopnet/fresh.cjs): host asks, friend votes yes → both Day 1 7 am; chests, cleared, arcsDone empty;
+  Hamsuke (joinStory, guild + party) and a hired villager still recruited; no errors. For world K9F24 the user runs it.
 - **Join by code: "Make a new one" (#342).** The card's join passes `fresh` (select present, value "") to coopJoin →
   `ui.fresh`. coop.js welcomed: with `bring` or `fresh`, no chooseKept questions (local, else the newest kept); if a
   character exists, one confirm (OK: new one / bring; Cancel: play it). On OK the old one goes `{t:'keep'}` to the

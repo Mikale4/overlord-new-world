@@ -2951,6 +2951,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     the story, the people and the land, never anyone's levels, items, coin, companions or what they own; whoever
     died or was lost since comes back (your own lair and guild people too, Clementine included, back where they
     served); it waits until nobody is in a fight. A removed member's character leaves with them.
+    **Day 1, a fresh start** is one more choice under Turn the world back: the world as it began, as above, and the
+    chests opened since full again (shut, and filled as they were the first time). Bosses beaten and events played
+    come back with the story; the people players recruited stay theirs (party, guild, lair). Not refilled: a chest
+    that still holds anything and is not a cache in the wild (it may be someone's own store), and a cache that held a
+    World Item, a World weapon or a piece of the story's own gear, so none is ever made twice.
   - **Saving and coming back.** A co-op world is saved on every member's device, apart from solo saves (and not sent
     to your account's online slots; the world keeps your character instead, see below). Any saved member can open the world without the creator.
     **Shared world** uses the save Worker after deployment (see docs/ONLINE.md). The first signed-in member

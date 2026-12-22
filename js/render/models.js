@@ -372,6 +372,7 @@ function folkHumanoid(sp) {
     body, hips: F.frames.hips, torso: J.torso, head: J.head, armL: J.uArmL, armR: J.uArmR, legL: J.thighL, legR: J.thighR,
     shinL: J.shinL, shinR: J.shinR, foreL: J.fArmL, foreR: J.fArmR, lHand: F.handL, rHand: F.handR, rWeapon: F.weapon, frame: F.root, parasol: sp.metal === 'parasol',
     legLen: d.r.Hp * FOLK_S / S, scale: sc, kind: 'humanoid', mirror: true, lieY: (d.r.dC + 1.5) * FOLK_S * sc,
+    skirt: J.skirt || null, skirtK: d.r.skirt || null,
     rest: REST_TILT[sp.weapon] || 0, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger' || (!!sp.offWeapon && built.twin), cradle: !!d.cradle,
   };
   root.userData.weapon = sp.weapon || 'none'; root.userData.metal = sp.metal;
@@ -781,6 +782,12 @@ function addShadow(root, r) {
 }
 
 // Procedural animation. state: idle | walk | run | attack | cast | hit | dead | sleep | sit | swim
+// The walk in a long skirt, by what it covers (people.js skirtK): the swing of the thigh (walking, running), the knee's
+// fold as a share of it, and how far the skirt swells sideways (sx) and front to back (sz) at the full stride
+export const SKIRT_STEP = {
+  long: { amp: [0.25, 0.3], knee: 0.45, sx: [0.05, 0.12], sz: [0.2, 0.45] },
+  dress: { amp: [0.35, 0.4], knee: 0.8, sx: [0.08, 0.1], sz: [0.35, 0.45] },
+};
 export function animate(model, dt, state, speed = 1) {
   const u = model.userData, R = u.rig;
   if (!R) return;
@@ -849,8 +856,12 @@ export function animate(model, dt, state, speed = 1) {
   }
   const moving = state === 'walk' || state === 'run';
   const f = state === 'run' ? 12 : 7.5;
-  const amp = moving ? (state === 'run' ? 0.85 : 0.55) : 0;
+  // in a skirt to the floor or to mid-calf, shorter steps and a softer knee, and the skirt swells out front and back with
+  // each stride, so the legs move inside it and never poke through it (measured: tests/skirt_walk.test.mjs)
+  const SK = R.skirt && SKIRT_STEP[R.skirtK], fast = state === 'run' ? 1 : 0;
+  const amp = moving ? (SK ? SK.amp[fast] : fast ? 0.85 : 0.55) : 0;
   const sw = Math.sin(t * f) * amp;
+  if (SK) { const p = moving ? Math.abs(Math.sin(t * f)) : 0; R.skirt.scale.set(1 + SK.sx[fast] * p, 1, 1 + SK.sz[fast] * p); }
   // in the saddle ('ride'): thighs forward and astride the horse's back, knees bent down its flanks
   const ride = state === 'ride';
   const seated = state === 'sit' || state === 'doze'; // 'doze': asleep sitting up (no bed for them tonight)
@@ -978,7 +989,7 @@ export function animate(model, dt, state, speed = 1) {
     else if (ride) { kl = kr = 1.3; el = er = -0.75; }
     else if (state === 'swim') { kl = 0.4 + Math.sin(t * 4) * 0.3; kr = 0.4 - Math.sin(t * 4) * 0.3; el = er = -0.3; }
     else if (moving) {
-      const c = Math.cos(t * f), k = amp * (state === 'run' ? 1.6 : 1.15);
+      const c = Math.cos(t * f), k = amp * (SK ? SK.knee : state === 'run' ? 1.6 : 1.15);
       kl = 0.05 + Math.max(0, -c) * k; kr = 0.05 + Math.max(0, c) * k;
       el = er = state === 'run' ? -1.1 : -0.3;
     } else if (state === 'ready') {

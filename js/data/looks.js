@@ -2,7 +2,7 @@
 // look), and a random look that uses all of them. Every option is drawn by the renderer (render/folk.js and
 // render/people.js); tests/looks.test.mjs builds a figure with and without each one and checks that it changes.
 import { RACE_LOOK } from '../render/models.js';
-import { HAIR_STYLES, HAIR_NAME, HEIGHTS, BUILDS, RACE_BEARDS, PAINTS, METALS_WORN, plainFace, smallFolk, raceHair } from '../render/folk.js';
+import { HAIR_STYLES, HAIR_NAME, HEIGHTS, BUILDS, RACE_BEARDS, PAINTS, METALS_WORN, plainFace, smallFolk, raceHair, femWear, FEM_HAIR } from '../render/folk.js';
 import { PALETTE, PANTS } from '../rpg/tailor.js';
 import { RNG } from '../core/math.js';
 
@@ -202,9 +202,11 @@ export function lookOptions(race, sex) {
   const rows = [swatch('skin', R.skinLabel ?? (R.bones ? 'Bone' : R.construct ? 'Plating' : R.insect || race === 'lizardman' ? 'Scales' : R.bull ? 'Hide' : R.slime ? 'Gel' : 'Skin'), skinsFor(race), 'Body')];
   if (!smallFolk(race)) rows.push(choice('height', 'Height', HEIGHTS, 'Body'));
   rows.push(choice('build', 'Build', Object.entries(BUILD_NAME), 'Body'));
-  if (!R.noHair && race !== 'skeleton') {
+  // (a woman of the hairless peoples in FEM_HAIR may choose hair: none unless she does)
+  const optHair = fem && FEM_HAIR.has(race);
+  if ((!R.noHair && race !== 'skeleton') || optHair) {
     rows.push(swatch('hair', 'Colour', hairsFor(race), 'Hair'));
-    rows.push(choice('hairStyle', 'Style', raceHair(race, sex).map((i) => [i, HAIR_NAME[styles[i]]]), 'Hair'));
+    rows.push(choice('hairStyle', 'Style', [...(optHair ? [[null, 'None']] : []), ...raceHair(race, sex).map((i) => [i, HAIR_NAME[styles[i]]])], 'Hair'));
     if (!fem && RACE_BEARDS[race]) rows.push(choice('beard', 'Facial hair', RACE_BEARDS[race].map((b) => [b, BEARD_NAME[b]]), 'Hair'));
   }
   const eyes = eyesFor(race);
@@ -233,21 +235,26 @@ export function lookOptions(race, sex) {
   }
   if (R.wolf) rows.push(swatch('tailCol', 'Tail', WOLF_TAILS, 'Race', 'Hair'));
   if (FEATURE[race]) rows.push(swatch('feature', FEATURE[race].label, FEATURE[race].values, 'Race'));
-  rows.push(...(RACE_ROWS[race] || []));
-  // a skeleton in plain clothes is bare bones; what it wears under leather or mail is its old clothes, unchosen
+  // a bafolk woman's beard is hers to choose (none unless she does)
+  rows.push(...(RACE_ROWS[race] || []).map((row) => (fem && row.key === 'tuft' ? choice('tuft', 'Beard', [[null, 'None'], ['goatee', 'Goatee'], ['long', 'Long']], 'Race') : row)));
+  // a skeleton in plain clothes is bare bones; what it wears under leather or mail is its old clothes, unchosen. A woman's
+  // plain clothes are her people's (render/folk.js femWear): the rows name them
   if (!R.bones) {
-    rows.push(swatch('shirt', fem ? 'Dress' : 'Clothes', PALETTE, 'Clothes'));
-    rows.push(swatch('pants', fem ? 'Legwear' : 'Trousers', PANTS, 'Clothes'));
+    const w = fem ? femWear(race) : 'man', [top, legs] = CLOTHES_ROWS[w] || CLOTHES_ROWS.man;
+    rows.push(swatch('shirt', top, PALETTE, 'Clothes'));
+    if (legs) rows.push(swatch('pants', legs, PANTS, 'Clothes'));
   }
   return rows;
 }
 export const LOOK_GROUPS = ['Body', 'Hair', 'Face', 'Race', 'Clothes'];
+// the Clothes rows by what is worn: [the clothes, the legs] (no legs row where none show: under a gown, a wrap's bare legs)
+const CLOTHES_ROWS = { man: ['Clothes', 'Trousers'], none: ['Clothes', 'Trousers'], dress: ['Dress', 'Legwear'], gown: ['Gown', null], wrap: ['Wraps', null], revealing: ['Outfit', 'Stockings and gloves'], top: ['Top', 'Hip cloth'] };
 
 // What a row shows as chosen: the look's own value, or what the figure is drawn with when it has none.
 export function lookValue(look, key, race, sex) {
   if (look[key] != null) return look[key];
   const R = RACE_LOOK[race] || RACE_LOOK.human;
-  const D = { height: 0, build: 'average', hairStyle: raceHair(race, sex)[0] ?? 0, stitches: false, freckles: false, scar: null, earring: null, noHorns: false, noHalo: false, wingTips: null, eye2: null, paint: null, glasses: null, tailCol: null, eyes: R.eyes ?? null, wings: R.wings ?? null, feature: featureDefault(race),
+  const D = { height: 0, build: 'average', hairStyle: sex === 'f' && FEM_HAIR.has(race) ? null : raceHair(race, sex)[0] ?? 0, stitches: false, freckles: false, scar: null, earring: null, noHorns: false, noHalo: false, wingTips: null, eye2: null, paint: null, glasses: null, tailCol: null, eyes: R.eyes ?? null, wings: R.wings ?? null, feature: featureDefault(race),
     beard: R.beard && sex !== 'f' ? 'long' : 'none' };
   return key in D ? D[key] : null;
 }
@@ -291,5 +298,13 @@ export function randomLook(race, sex, seed = (Math.random() * 1e9) | 0) {
   // only what this race and sex can choose (no hair on the hairless, no shirt on bare bones)
   const keys = new Set(lookOptions(race, sex).map((x) => x.key));
   for (const k of Object.keys(L)) if (!keys.has(k)) delete L[k];
+  // a woman's clothes in her people's colours, most often: hide and earth for a wrap; black, wine and violet for a succubus
+  if (fem && L.shirt != null && r.chance(0.75)) {
+    const w = femWear(race);
+    if (w === 'wrap') L.shirt = r.pick([0x7a5a3a, 0x9a8a6a, 0x8a3a2a, 0xb08a3a, 0x4a6a3a]);
+    else if (w === 'revealing') { L.shirt = r.pick([0x1a1a1e, 0x8a1a2a, 0x4a2a5a, 0x2a2a2a]); if (L.pants != null) L.pants = r.pick([0x1a1a1e, 0x2a2a2a, 0x5a2a2a]); }
+  }
+  // a woman of a hairless people with hair of her own, now and then (an automaton or a doppelganger often, a death knight seldom)
+  if (fem && FEM_HAIR.has(race) && !r.chance(race === 'death_knight' ? 0.25 : 0.6)) delete L.hairStyle;
   return L;
 }

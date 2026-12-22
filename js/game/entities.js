@@ -61,9 +61,10 @@ export function lookForChar(c) {
     ...randomLook(c.id, c.race, {}), ...c.look, race: c.race, sex: c.sex,
     // an Alchemist's brew in the weapon hand (data/items.js BREWS) is drawn as a flask of its colour
     weapon: w?.brew && w.type !== 'weapon' ? 'flask' : w?.vis?.weapon || 'none', metal: w?.brew && w.type !== 'weapon' ? w.brew.col : w?.vis?.metal || 'iron',
-    // a robe, gi or silk takes the wearer's dye (a tailor's fitting, rpg/tailor.js); armour keeps its own colour
+    // a robe, gi or silk takes the wearer's dye (a tailor's fitting, rpg/tailor.js), or else the colour of their clothes
+    // (the Clothes colour chosen in creation); armour keeps its own colour
     // (a cloth dress takes a dye over its own colour; data/items.js DRESSES)
-    armor: body?.vis?.armor || (c.look.armor || 'cloth'), armorCol: body?.vis?.armor === 'dress' && body.wc === 'cloth' && c.look.dye != null ? c.look.dye : body?.vis?.armorCol ?? (body?.wc === 'cloth' && c.look.dye != null ? c.look.dye : c.look.armorCol),
+    armor: body?.vis?.armor || (c.look.armor || 'cloth'), armorCol: body?.vis?.armor === 'dress' && body.wc === 'cloth' && c.look.dye != null ? c.look.dye : body?.vis?.armorCol ?? (body?.wc === 'cloth' ? c.look.dye ?? c.look.shirt ?? c.look.armorCol : c.look.armorCol),
     ...(body?.vis?.gown ? { gown: body.vis.gown } : {}),
     helm: head?.vis?.helm || 'none', shield: off && off.type !== 'weapon' ? (off.vis?.shield || true) : false,
     // a second weapon in the off hand (Two-Weapon Fighting)

@@ -728,8 +728,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   defence), and fear, charm and sleep land less often), trap spotting and insight. Charisma gives prices, persuasion,
   and in battle the force of the fear, charm and taunts you put on foes and a bard's songs. Defence, fortitude and
   magic defence count only a positive modifier, so 8 gives the same as 10 there. The creation screen says the same.
-- **Appearance** is designed on a live 3D figure you can turn, in five groups. Every choice is drawn, and a test
-  builds a figure with and without each one and checks that it changes.
+- **Appearance** is designed on a live 3D figure: drag it (mouse or finger, anywhere off the panel) to turn it. It
+  is shown in your class's starting kit, and every colour row changes what you see on it: the Clothes colour shows
+  on plain clothes, a robe, vestments, a gi or silk, as the shirt under a hide jerkin and as the padded sleeves under
+  a samurai's mail; armour keeps its own colour (tests/creation_preview.test.mjs). There are five groups. Every
+  choice is drawn, and a test builds a figure with and without each one and checks that it changes.
   - Body: skin (bone, plating, scales, hide or gel for the races that have them), five heights and four builds.
   - Hair: 14 colours and 13 styles; for men, six kinds of facial hair.
   - Face: 10 eye colours, an odd second eye, freckles, a scar over an eye or on the cheek, face paint, spectacles and
@@ -739,7 +742,24 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     scales, a quagoa's claws and a zern's wing cases.
   - Clothes: 15 colours for the shirt or dress and 8 for trousers or legwear.
   A race without hair or a face (skeletons, insectoids, automatons, minotaurs and the like) gets only the rows that
-  fit it. Picking a race rolls a random look that can use every option.
+  fit it.
+- **Women of every race** (this game's own designs; render/people.js, render/folk.js FEM_WEAR and FEM_HAIR;
+  tests/fem_looks.test.mjs) look like women of their own people. Each has a softer face (lashes, a fuller mouth; an
+  automaton's face plate gets painted lashes and lips), a narrower waist and a bust, and the broad peoples (dwarves,
+  orcs, ogres, trolls, minotaurs, quagoa, brain eaters, death knights) have a woman's build of their own, broad but
+  not a man's. Horns are smaller
+  on a bull woman, and a goat woman has no chin tuft unless you give her one (a Beard row for bafolk women). An
+  automaton, doppelganger or death knight woman may have hair (a Hair row with None first). Beasts keep their fur and
+  manes: no human hair. What she wears out of armour suits her people: a dress for humans, elves, dwarves and most
+  others; a gown for vampires, angels, fallen angels, ghosts, demons and brain eaters; a wrap of hide and cloth for
+  the wild peoples (orcs, goblins, ogres, trolls, lizardmen, beastmen and the like); a bound top and hip cloth for a
+  naga; and for a succubus a short laced bustier skirt with stockings and long gloves, the cut her silk finery takes
+  too. The Clothes rows are named for what they colour (Dress and Legwear, Gown, Wraps, Outfit and Stockings and
+  gloves, Top and Hip cloth).
+- **Walking in a long skirt.** In a gown, robe or dress to the floor or to mid-calf, the stride is shorter and the
+  knee bends less, and the skirt swells out front and back with each step, so the legs move inside it instead of
+  coming out through it; only the feet show at the hem (render/models.js SKIRT_STEP; tests/skirt_walk.test.mjs
+  measures every voxel of the legs through a whole walk and run). Short skirts and trousers keep the full stride. Picking a race rolls a random look that can use every option.
 - **Looks follow the race.** Hair colours, eye colours, skins and face details are each race's own: elves get silver,
   gold and green-tinted hair and leaf-green or violet eyes, dark elves silver, white and lilac hair, dwarves copper
   and iron-grey beards, vampires red eyes and pale skin, demons gold or ember eyes and red, charcoal or mauve skin,

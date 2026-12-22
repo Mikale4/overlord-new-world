@@ -180,5 +180,9 @@ test('looks: black or ash wings, crimson tips, a cracked halo or none, one to th
   const rows = lookOptions('fallen_angel', 'f'), keys = rows.map((r) => r.key);
   for (const k of ['wings', 'wingTips', 'noHalo', 'wingPairs', 'skin', 'hair', 'eyes']) assert.ok(keys.includes(k), k);
   assert.deepEqual(rows.find((r) => r.key === 'noHalo').values.map((v) => v[1]), ['Cracked', 'None']);
-  for (let i = 0; i < 30; i++) for (const k of Object.keys(randomLook('fallen_angel', 'm', i))) assert.ok(keys.includes(k), k);
+  // each sex's random look uses only that sex's rows (a woman's gown hides her legwear, so she has no Legwear row)
+  for (const sex of ['m', 'f']) {
+    const own = lookOptions('fallen_angel', sex).map((r) => r.key);
+    for (let i = 0; i < 30; i++) for (const k of Object.keys(randomLook('fallen_angel', sex, i))) assert.ok(own.includes(k), `${sex} ${k}`);
+  }
 });

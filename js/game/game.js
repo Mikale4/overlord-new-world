@@ -328,7 +328,7 @@ export class Game {
   }
   update(dt) {
     if (this.S) GOODWILL.mul = PER.warmth(this.partyChars()); // a charming companion warms people to you (sim/npcs.remember)
-    this.input.moveEnabled = this.mode !== 'battle'; // in battle every tap picks a tile, so no walking joystick
+    this.input.moveEnabled = this.mode !== 'battle' && this.mode !== 'create'; // in battle every tap picks a tile, and in creation every drag turns the figure, so no walking joystick
     if (this.mode === 'title' || this.mode === 'create') this.updateTitle(dt);
     else if (this.mode === 'cutscene') this.updateCutscene(dt);
     else if (this.mode === 'cinema') this.updateCinema(dt);

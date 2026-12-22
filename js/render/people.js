@@ -43,18 +43,20 @@ import { VX } from './vox.js';
     woman: { K: 18.5, Hp: 33.5, Wt: 38, Sh: 52.5, UA: 9, FA: 8, legX: 3, thR: 2.3, knR: 1.9, caR: 2.1, anR: 1.6, hipW: 4.6, wW: 3.6, wC: 4.5, dW: 2.7, dC: 3.0, bust: 0.8, upR: 1.8, foR: 1.5, head: 13, jaw: 'v' },
     man:   { K: 20.5, Hp: 36.5, Wt: 41, Sh: 56.5, UA: 10, FA: 9, legX: 3, thR: 2.3, knR: 2.0, caR: 2.2, anR: 1.8, hipW: 4.7, wW: 4.6, wC: 5.4, dW: 3.0, dC: 3.3, bust: 0, upR: 2.0, foR: 1.8, head: 13, jaw: 'square' },
     big:   { K: 21.5, Hp: 38.5, Wt: 43, Sh: 59.5, UA: 10, FA: 9, legX: 4, thR: 3.0, knR: 2.3, caR: 2.6, anR: 2.0, hipW: 6.0, wW: 5.8, wC: 6.4, dW: 3.8, dC: 3.9, bust: 0, upR: 2.6, foR: 2.0, head: 13, jaw: 'square' },
+    // (Overlord's own: a woman of the big peoples, an orc, an ogre, a minotaur, a dwarf: broad and strong, but a woman's shape)
+    bigwoman: { K: 20.5, Hp: 36.5, Wt: 41, Sh: 56.5, UA: 9, FA: 8, legX: 4, thR: 2.8, knR: 2.1, caR: 2.4, anR: 1.8, hipW: 5.8, wW: 4.5, wC: 5.6, dW: 3.4, dC: 3.5, bust: 1.0, upR: 2.3, foR: 1.8, head: 13, jaw: 'v' },
     teen:  { K: 18.5, Hp: 33.5, Wt: 37, Sh: 51.5, UA: 9, FA: 8, legX: 3, thR: 2.1, knR: 1.8, caR: 2.0, anR: 1.6, hipW: 4.2, wW: 3.9, wC: 4.6, dW: 2.7, dC: 2.9, bust: 0, upR: 1.8, foR: 1.5, head: 13, jaw: 'v' },
     kid:   { K: 11.5, Hp: 21.5, Wt: 25, Sh: 36.5, UA: 7, FA: 6, legX: 2, thR: 1.6, knR: 1.5, caR: 1.5, anR: 1.4, hipW: 3.4, wW: 3.2, wC: 3.6, dW: 2.3, dC: 2.5, bust: 0, upR: 1.5, foR: 1.5, head: 12, jaw: 'v' },
   };
   const seedOf = L => { let h = 7; const s = JSON.stringify(L); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
 
   function build(L) {
-    const kind = L.kid ? 'kid' : L.teen ? 'teen' : L.big ? 'big' : (L.fem != null ? (L.fem ? 'woman' : 'man') : (L.dress ? 'woman' : 'man'));
+    const kind = L.kid ? 'kid' : L.teen ? 'teen' : L.big ? (L.fem ? 'bigwoman' : 'big') : (L.fem != null ? (L.fem ? 'woman' : 'man') : (L.dress ? 'woman' : 'man'));
     const b = Object.assign({}, BODY[kind]);
     if (L.h) { b.K += Math.round(L.h / 2); b.Hp += L.h; b.Wt += L.h; b.Sh += L.h; }
     // L.girth: a slighter or heavier frame, every girth of the build scaled (lengths stay)
     if (L.girth && L.girth !== 1) for (const k of ['thR', 'knR', 'caR', 'anR', 'hipW', 'wW', 'wC', 'dW', 'dC', 'upR', 'foR']) b[k] = Math.round(b[k] * L.girth * 100) / 100;
-    const fem = kind === 'woman' || (kind === 'kid' && !!L.dress), story = !!L.story;
+    const fem = kind === 'woman' || kind === 'bigwoman' || (kind === 'kid' && !!L.dress), story = !!L.story;
     const young = fem || kind === 'kid' || kind === 'teen';                // big eyes, a soft mouth
     const M = new VX.Model(S);
     const seed = seedOf(L);
@@ -62,6 +64,12 @@ import { VX } from './vox.js';
     const hairC = typeof L.hair === 'number' ? L.hair : HAIR[L.hair || 'brown'], hairL = tint(hairC, 0.22), hairD = shade(hairC, L.story && ((hairC >> 16) & 255) + ((hairC >> 8) & 255) + (hairC & 255) > 560 ? 0.86 : 0.72);
     const eyeC = L.eye || EYES[seed % EYES.length];
     const shirt = L.shirt || 0x8a6a4a, legs = L.legs || 0x4a3a30, boots = L.boots || 0x4e3628;
+    // Overlord's own garments for the women of other peoples (folk.js describe): L.top, a band of cloth or hide over the
+    // bust (a bustier laced up the front, or a wrap with a strap over one shoulder), the arms, shoulders and middle bare;
+    // L.skirtLen 'mini' or 'knee' (L.ragged: a hide's torn hem); L.bareLegs; L.stock { col, thigh } stockings to the
+    // thigh; L.longGloves to the elbow; L.barefoot; L.hipWrap, cloth round the hips where there are no legs (a naga)
+    const bare = (x, y, z) => (z >= 1 ? skin : skin2), bareArm = L.top != null && !L.sleeve;
+    const hipC = L.hipWrap ?? (L.top != null && L.dress ? L.dress : L.bareLegs ? skin : legs);
     const mail = !!L.tabard || !!L.mail, robe = !!(L.dress && L.long && L.sleeve);
     const sleeve = L.uniform || L.sleeve || shirt;
     const { K, Hp, Wt, Sh } = b;
@@ -88,7 +96,7 @@ import { VX } from './vox.js';
     /* ================================================================ HIPS == */
     const hips = M.part('hips', null, [0, Hp, 0]);
     for (let y = Hp + 0.5; y <= Wt - 1; y++) for (let x = -8; x <= 8; x++) for (let z = -6; z <= 6; z++)
-      if ((x / (b.hipW + 0.45)) ** 2 + (z / (b.dW + 0.45)) ** 2 <= 1) hips.set(x, y, z, noise(legs, x, y, z));
+      if ((x / (b.hipW + 0.45)) ** 2 + (z / (b.dW + 0.45)) ** 2 <= 1) hips.set(x, y, z, noise(hipC, x, y, z));
     // a tunic's skirt to mid-thigh (men and boys): a hollow shell, so the legs swing inside it
     const tunic = !L.dress && L.tunic !== false;
     let tunicHem = Wt;
@@ -116,15 +124,17 @@ import { VX } from './vox.js';
       const t = (y - 3) / (K - 3);
       return t < 0.6 ? b.anR + (b.caR - b.anR) * Math.sin(Math.max(0, t - 0.05) / 0.55 * Math.PI / 2) : b.caR + (b.knR - b.caR) * (t - 0.6) / 0.4;
     };
-    const shoe = L.shoes || (fem ? 0x5a3a2e : boots);
+    const shoe = L.barefoot ? skin : L.shoes || (fem ? 0x5a3a2e : boots);
+    const stockTop = L.stock ? Math.round(Hp - 9) : -1;
+    const legC = (x, y, z) => (L.stock ? (y <= stockTop ? (y === stockTop ? tint(L.stock.col, 0.22) : noise(L.stock.col, x, y, z, 0.1)) : bare(x, y, z)) : L.bareLegs ? bare(x, y, z) : noise(legs, x, y, z, 0.12));
     for (const s of [1, -1]) {
       const n = s > 0 ? 'L' : 'R', cx = s * b.legX;
       const th = M.part('thigh' + n, 'hips', [cx, Hp, 0]);
-      for (let y = K + 0.5; y <= Hp - 0.5; y++) th.disc(cx, 0, legR(y), y, y, (x, yy, z) => noise(legs, x, yy, z, 0.12));
+      for (let y = K + 0.5; y <= Hp - 0.5; y++) th.disc(cx, 0, legR(y), y, y, legC);
       const sh = M.part('shin' + n, 'thigh' + n, [cx, K, 0]);
       for (let y = 3; y <= K - 0.5; y++) {
         const boot = y <= bootTop, r = boot ? Math.max(legR(y) + 0.35, b.anR + 0.5) : legR(y);
-        sh.disc(cx, 0, r, y, y, (x, yy, z) => boot ? (H(x, yy, z) < 0.2 ? shade(shoe, 0.9) : shoe) : L.patch && s < 0 && yy >= K - 4 && z >= 1 && Math.abs(x - cx) <= 1 ? (yy === Math.round(K - 4) ? shade(L.patch, 0.8) : L.patch) : noise(legs, x, yy, z, 0.12));
+        sh.disc(cx, 0, r, y, y, (x, yy, z) => boot ? (H(x, yy, z) < 0.2 ? shade(shoe, 0.9) : shoe) : L.patch && s < 0 && yy >= K - 4 && z >= 1 && Math.abs(x - cx) <= 1 ? (yy === Math.round(K - 4) ? shade(L.patch, 0.8) : L.patch) : legC(x, yy, z));
       }
       if (bootTop > 4)                                                    // the boot top, turned down
         sh.disc(cx, 0, Math.max(legR(bootTop) + 0.35, b.anR + 0.5) + 0.6, bootTop, bootTop, (x, y, z) => x * s <= 0 ? -1 : tint(shoe, 0.16));
@@ -138,7 +148,7 @@ import { VX } from './vox.js';
         if (y === 1 && z === toe && ex === fw - 1 && fw > 1) continue;
         ft.set(x, y, z, y === 0 ? shade(shoe, 0.5) : (y === 1 && z <= heel + 1 ? shade(shoe, 0.8) : shoe));
       }
-      if (fem) ft.set(cx, 2, toe - 2, BRASS);
+      if (fem && !L.barefoot) ft.set(cx, 2, toe - 2, BRASS);
     }
 
     /* ======================================================= DRESS SKIRT == */
@@ -147,8 +157,8 @@ import { VX } from './vox.js';
       const halves = story && !L.long, pleat = !!L.uniform;
       skirt = M.part('skirt', 'hips', [0, Wt, 0]);
       const skF = halves ? M.part('skirtF', 'hips', [0, Wt - 1, 0]) : skirt, skB = halves ? M.part('skirtB', 'hips', [0, Wt - 1, 0]) : skirt;
-      const hem = pleat ? Math.round(K + 1) : L.long ? 2 : Math.round(K - (kind === 'kid' ? 3 : 7));
-      const flare = pleat ? 3.4 : L.long ? 5.4 : (kind === 'kid' ? 2.6 : 4.6), span = Wt - 1 - hem;
+      const hem = L.skirtLen === 'mini' ? Math.round(Hp - 5) : L.skirtLen === 'knee' ? Math.round(K + (kind === 'kid' ? 1 : 2)) : pleat ? Math.round(K + 1) : L.long ? 2 : Math.round(K - (kind === 'kid' ? 3 : 7));
+      const flare = L.skirtLen === 'mini' ? 1.4 : L.skirtLen === 'knee' ? 2.4 : pleat ? 3.4 : L.long ? 5.4 : (kind === 'kid' ? 2.6 : 4.6), span = Wt - 1 - hem;
       const trim = L.trim || tint(L.dress, 0.3);
       for (let y = hem; y <= Wt - 1; y++) {
         const t = (Wt - 1 - y) / span, rx = b.hipW + 0.8 + flare * Math.pow(t, 1.1), rz = b.dW + 1.2 + flare * 0.8 * t;
@@ -157,8 +167,9 @@ import { VX } from './vox.js';
           if (y < Wt - 1 && (x / (rx - 1.2)) ** 2 + (z / (rz - 1.2)) ** 2 < 1) continue;
           const f = Math.cos(Math.atan2(z / rz, x / rx) * (pleat ? 14 : 10) + 0.3);
           let c = pleat ? (f < -0.35 ? shade(L.dress, 0.74) : f > 0.75 ? tint(L.dress, 0.08) : L.dress) : t > 0.22 && f < -0.55 ? shade(L.dress, 0.84) : (t > 0.22 && f > 0.8 ? tint(L.dress, 0.07) : noise(L.dress, x, y, z, 0.1));
+          if (L.ragged && y <= hem + 1 && H(x * 3, y, z * 5) < (y === hem ? 0.45 : 0.15)) continue;   // a hide's torn hem
           if (y === hem) c = shade(L.dress, 0.74);
-          else if (y === hem + 2 && !robe) c = trim;
+          else if (y === hem + 2 && !robe && !L.ragged) c = trim;
           (y >= Wt - 2 ? skirt : z >= 0 ? skF : skB).set(x, y, z, c);
         }
       }
@@ -191,6 +202,17 @@ import { VX } from './vox.js';
         if (y === Wt) return L.band || BRASS;
         if (ax === Math.round(p[0]) && z === 0) return shade(L.uniform, 0.85);
         return noise(L.uniform, x, y, z, 0.12);
+      }
+      if (L.top != null) {
+        const span = Math.max(1, topRow - Wt), [lo, hi] = L.topBand || [0.34, 0.86], y0 = Math.ceil(Wt + lo * span), y1 = Math.floor(Wt + hi * span);
+        if (y >= y0 && y <= y1) {
+          if (L.lace && front && ax === 0) return (y & 1) ? 0x1a1014 : shade(L.top, 0.7);                 // laced up the front
+          if (y === y0 || y === y1) return L.topTrim ?? shade(L.top, 0.78);
+          return noise(L.top, x, y, z, 0.14);
+        }
+        // a strap from the band over the right shoulder, front and back
+        if (L.strap && y > y1 && Math.abs(x + (y - y1) * ((p[0] - 1) / Math.max(1, topRow - y1)) - 1) <= 0.8) return shade(L.top, 0.9);
+        return bare(x, y, z);
       }
       if (L.braces && z !== 0 && (ax === 3) && y < topRow) return y === Wt + 1 && z > 0 ? BRASS : L.braces;
       if (L.dress && !robe) {                                             // a bodice laced over the chemise
@@ -724,9 +746,11 @@ import { VX } from './vox.js';
     }
 
     /* ================================================================ ARMS == */
-    const sleeveCol = (x, y, z) => mail ? (((x + z + y) & 1) ? STEEL : STEEL_D) : noise(sleeve, x, y, z, 0.14);
-    const cuffCol = mail ? STEEL_L : (robe || L.uniform ? (L.band || BRASS) : tint(sleeve, 0.2));
-    const puff = L.dress && !robe && !L.uniform;
+    const sleeveCol = (x, y, z) => bareArm ? bare(x, y, z) : mail ? (((x + z + y) & 1) ? STEEL : STEEL_D) : noise(sleeve, x, y, z, 0.14);
+    // L.padded: mail to the elbow over a padded coat, whose sleeves show below it in the sleeve colour
+    const foreCol = mail && L.padded ? (x, y, z) => noise(sleeve, x, y, z, 0.14) : sleeveCol;
+    const cuffCol = mail && !L.padded ? STEEL_L : (robe || L.uniform ? (L.band || BRASS) : tint(sleeve, 0.2));
+    const puff = L.dress && !robe && !L.uniform && !bareArm;
     for (const s of [1, -1]) {
       const n = s > 0 ? 'L' : 'R', ax = s * armX;
       const ua = M.part('uArm' + n, 'torso', [ax, Sh, 0]);
@@ -737,12 +761,13 @@ import { VX } from './vox.js';
       for (let y = Wr + 0.5; y <= E - 0.5; y++) {
         if (L.rolled) fa.disc(ax, 0, 1.5, y, y, (x, yy, z) => z < 0 ? skin2 : skin);
         else if (robe) fa.disc(ax, 0, b.foR + 0.2 + Math.max(0, (Wr + 4.5 - y)) * 0.35, y, y, sleeveCol);
-        else fa.disc(ax, 0, b.foR, y, y, sleeveCol);
+        else if (L.longGloves != null) fa.disc(ax, 0, b.foR, y, y, (x, yy, z) => (yy >= E - 1.5 ? tint(L.longGloves, 0.2) : noise(L.longGloves, x, yy, z, 0.1)));   // gloves to the elbow
+        else fa.disc(ax, 0, b.foR, y, y, foreCol);
       }
       if (L.rolled) { fa.disc(ax, 0, 2.0, E - 1.5, E - 0.5, tint(sleeve, 0.12)); }
-      else if (!robe) fa.disc(ax, 0, b.foR + 0.45, Wr + 0.5, Wr + 0.5, cuffCol);
+      else if (!robe && !bareArm) fa.disc(ax, 0, b.foR + 0.45, Wr + 0.5, Wr + 0.5, cuffCol);
       // the hand: a palm, the fingers on the inner side, a thumb in front
-      const hand = L.gloves || skin, hand2 = L.gloves ? shade(L.gloves, 0.85) : skin2;
+      const glove = L.gloves ?? L.longGloves, hand = glove || skin, hand2 = glove ? shade(glove, 0.85) : skin2;
       if (story) {                                                        // hands of their own: they turn at the wrist and take shapes
         const w = Math.round(Wr - 0.5);
         M.part('hand' + n, 'fArm' + n, [ax, w + 0.5, 0], { defaultVariant: 'relax' });
@@ -873,7 +898,10 @@ import { VX } from './vox.js';
     M.info = { kind, top: (top + 1) * S, seat: b.thR + 0.3, dress: !!L.dress, ua: b.UA * S, fa: (b.FA + 1.5) * S,
       thigh: (Hp - K) * S, shin: K * S, hip: Hp * S, head: (Sh + 1.5) * S, eye: (B + 6) * S, sh: Sh * S, armX: armX * S };   // (ua, fa: shoulder to elbow, elbow to the middle of the fist)
     // (for folk.js: the same measurements in voxel rows, so races and gear can be added in the same model space)
-    M.raw = { kind, b, fem, K, Hp, Wt, Sh, E, Wr, B, topRow, armX, chestX, W, Z0, FZ, HR, hcz, hrx, hrz, skin, skin2, hairC, hairD, eyeC, inSkull, frontOf, backOf, prof, tunicHem };
+    // skirtK: what the skirt covers, for the walk (render/models.js animate): 'long' to the floor, 'dress' to mid-calf,
+    // 'knee' or 'mini' (the legs swing free below it)
+    const skirtK = L.dress ? (L.long ? 'long' : L.skirtLen || (kind === 'kid' ? 'knee' : 'dress')) : null;
+    M.raw = { kind, b, fem, K, Hp, Wt, Sh, E, Wr, B, topRow, armX, chestX, W, Z0, FZ, HR, hcz, hrx, hrz, skin, skin2, hairC, hairD, eyeC, inSkull, frontOf, backOf, prof, tunicHem, skirtK };
     return M;
   }
 

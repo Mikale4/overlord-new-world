@@ -63,7 +63,8 @@ label.chk input { width: auto; }
 .death h1 { color: #e05a4a; font-size: 2.2em; }
 
 /* Character creation */
-.screen.create { justify-content: flex-start; align-items: stretch; padding: 12px; pointer-events: none; }
+.screen.create { justify-content: flex-start; align-items: stretch; padding: 12px; }
+#ui > .screen.create { pointer-events: none; } /* the figure behind it is dragged to turn (above #ui > *) */
 .create-panel { pointer-events: auto; width: min(520px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; max-height: 100%; }
 .steps { display: flex; flex-wrap: wrap; gap: 4px; }
 .step { font: inherit; font-size: 12px; background: none; color: var(--muted); border: 1px solid transparent; border-radius: 5px; padding: 4px 7px; cursor: pointer; }

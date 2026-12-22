@@ -97,6 +97,22 @@ export const RACE_BEARDS = {
   ghost: ['none', 'stubble', 'moustache', 'short', 'long'], succubus: ['none', 'stubble', 'goatee', 'moustache'],
 };
 // a race's hair styles as indices into the list for one's sex (what look.hairStyle holds)
+// What a woman wears in plain clothes, by people (this game's own choices): 'dress' unless named here. A wrap for the
+// peoples of hide and the wild, a gown for the night's and heaven's, a succubus's revealing clothes (her nature is to
+// tempt), a naga's top (no legs for a skirt), and nothing more for bare bones or a death knight's dead flesh.
+const FEM_WEAR = {
+  succubus: 'revealing', naga: 'top',
+  vampire: 'gown', angel: 'gown', fallen_angel: 'gown', ghost: 'gown', demon: 'gown', brain_eater: 'gown',
+  lizardman: 'wrap', orc: 'wrap', ogre: 'wrap', troll: 'wrap', goblin: 'wrap', beastman: 'wrap', minotaur: 'wrap', bafolk: 'wrap', birdman: 'wrap',
+  quagoa: 'wrap', frost_giant: 'wrap', zern: 'wrap', insectoid: 'wrap',
+  skeleton: 'none', death_knight: 'none',
+};
+export const femWear = (race) => FEM_WEAR[race] || 'dress';
+// The hairless peoples whose women may still choose hair (a style chosen; none unless one is): an automaton's (Shizu's
+// people: CZ2128 Delta has hers), a doppelganger's in the shape it takes, a death knight's that grew before it died.
+// The beasts and the peoples with heads of their own (a lizard's, a cat's, a goat's...) keep their own heads.
+export const FEM_HAIR = new Set(['automaton', 'doppelganger', 'death_knight']);
+export const womansHair = (sp, R) => sp.sex === 'f' && FEM_HAIR.has(sp.race) && sp.hairStyle != null && !R.beast;
 export const raceHair = (race, sex) => { const list = HAIR_STYLES[sex === 'f' ? 'f' : 'm']; return (RACE_HAIR[race] || RACE_HAIR.human).map((n) => list.indexOf(n)).filter((i) => i >= 0); };
 
 // ------------------------------------------------------------------------------------------ the description
@@ -126,7 +142,7 @@ function describe(sp, R) {
   // hair
   const hs = sp.hairStyle ?? 0, styles = fem ? HAIR_STYLES.f : HAIR_STYLES.m;
   L.style = typeof hs === 'string' ? (styles.includes(hs) ? hs : styles[0]) : styles[hs % styles.length]; // by name, or by its number
-  if (R.noHair || race === 'skeleton') L.bald = true;
+  if ((R.noHair || race === 'skeleton') && !womansHair(sp, R)) L.bald = true;
   // facial hair: a style by name, true for a short beard; dwarf men wear a long one unless they choose otherwise
   const bd = sp.beard === 'none' || sp.beard === false ? null : sp.beard ?? (R.beard && !fem ? 'long' : null);
   if (bd && !R.noHair) L.beard = bd === true ? (race === 'dwarf' ? 'long' : true) : bd === 'short' ? true : bd;
@@ -144,23 +160,35 @@ function describe(sp, R) {
   // a dullahan's head off its shoulders (carried, or floating over them): its hair hangs from it, not down the back
   if (R.collar && headOff(sp)) L.loose = true;
   // clothes by armour
-  const shirt = sp.shirt ?? 0x7a5a3a, pants = sp.pants ?? 0x4a3a2a, monstrous = !!(R.bones || R.insect || R.construct);
+  const shirt = sp.shirt ?? 0x7a5a3a, pants = sp.pants ?? 0x4a3a2a, monstrous = !!(R.bones || R.insect || (R.construct && !fem));
   L.shirt = shirt; L.legs = pants;
   const armed = sp.weapon && sp.weapon !== 'none';
-  // a woman in plain clothes wears a dress over a linen chemise, and hose in her legwear colour
-  if (armor === 'cloth' && fem && !armed && !monstrous && !L.kid) { L.dress = shirt; L.shirt = 0xf1ece2; L.legs = sp.pants ?? 0xe8dcc8; }
-  if (armor === 'cloth' && L.kid && fem) { L.dress = shirt; L.shirt = 0xf1ece2; }
+  // a woman in plain clothes wears what her people wear (FEM_WEAR): a dress over a linen chemise and hose in her legwear
+  // colour; a gown to the floor; a wrap of hide or cloth over the bust and a short skirt, bare-armed and barefoot; a
+  // succubus's bustier, short skirt, stockings and long gloves; a naga's top and a cloth round the hips
+  const wear = armor === 'cloth' && fem ? femWear(race) : null;
+  if (wear === 'revealing') { const st = sp.pants ?? 0x1a1418; L.dress = shirt; L.top = shirt; L.lace = true; L.topBand = [0.3, 0.84]; L.skirtLen = 'mini'; L.stock = { col: st }; L.longGloves = st; L.shoes = shade(st, 0.75); }
+  else if (wear === 'wrap') { L.dress = shirt; L.top = shirt; L.strap = true; L.topBand = [0.42, 0.84]; L.skirtLen = 'knee'; L.ragged = true; L.bareLegs = true; L.barefoot = !R.bird; }
+  else if (wear === 'top') { L.top = shirt; L.strap = true; L.topBand = [0.4, 0.84]; L.tunic = false; L.hipWrap = sp.pants ?? shade(shirt, 0.8); }
+  else if (wear === 'gown' && !armed && !L.kid) { L.dress = shirt; L.long = true; L.shirt = 0xf1ece2; L.legs = sp.pants ?? 0xe8dcc8; }
+  else if (wear === 'dress' && !armed && !monstrous && !L.kid) { L.dress = shirt; L.shirt = 0xf1ece2; L.legs = sp.pants ?? 0xe8dcc8; }
+  if (armor === 'cloth' && L.kid && fem && !L.dress && wear !== 'none') { L.dress = shirt; L.shirt = 0xf1ece2; }
   if (armor === 'robe' || armor === 'priest') { L.dress = col; L.long = true; L.sleeve = col; L.shirt = col; L.band = sp.trim ?? (armor === 'priest' ? BRASS : (sp.armorCol != null ? tint(col, 0.45) : ar.trim)); L.fem = fem; }
   if (sp.gloves) L.gloves = sp.gloves;
   if (armor === 'leather') { L.vest = col; L.shirt = sp.shirt ?? 0xc8b898; L.sleeve = shade(L.shirt, 0.95); L.legs = sp.pants ?? 0x3a3028; L.boots = LEATHER_D; }
-  if (armor === 'hide') { L.shirt = col; L.rolled = true; L.legs = shade(col, 0.75); L.boots = LEATHER_D; }
-  if (armor === 'chain') { L.mail = true; L.shirt = col; L.legs = sp.pants ?? 0x4a4a52; L.boots = LEATHER_D; if (sp.cape) L.tabard = sp.cape; }
+  // hide: a jerkin of hide over a shirt in the wearer's clothes colour, sleeves rolled, trousers in theirs
+  if (armor === 'hide') { L.vest = col; L.shirt = sp.shirt ?? col; L.rolled = true; L.legs = sp.pants ?? shade(col, 0.75); L.boots = LEATHER_D; }
+  // mail over a padded coat: the coat's sleeves in the wearer's clothes colour
+  if (armor === 'chain') { L.mail = true; L.shirt = col; if (sp.shirt != null) { L.sleeve = sp.shirt; L.padded = true; } L.legs = sp.pants ?? 0x4a4a52; L.boots = LEATHER_D; if (sp.cape) L.tabard = sp.cape; }
   if (armor === 'plate' || armor === 'darkplate') { L.mail = true; L.shirt = col; L.legs = col; L.boots = shade(col, 0.8); L.gloves = shade(col, 0.85); }
-  if (armor === 'gi') { L.shirt = col; L.legs = col; L.belt = 0x1a1a1a; L.shoes = 0x3a2a1e; }
+  if (armor === 'gi') { L.shirt = col; L.legs = sp.pants ?? col; L.belt = 0x1a1a1a; L.shoes = 0x3a2a1e; }
   // silk finery: a gown to the floor over a linen chemise, or a buttoned doublet over a linen shirt; gold at the edges
   if (armor === 'fine') {
-    if (fem && !L.kid) { L.dress = col; L.long = true; L.shirt = 0xf4efe2; L.trim = BRASS; L.legs = 0xe8dcc8; }
-    else { L.vest = col; L.shirt = 0xf4efe2; L.sleeve = col; L.legs = sp.pants ?? 0x2a2a2e; L.boots = LEATHER_D; }
+    // (a succubus's silk is cut as her own clothes are: FEM_WEAR); a gown of its own colour has sleeves in the wearer's
+    // clothes colour, and slippers in her legwear colour show under the hem
+    if (fem && !L.kid && femWear(race) === 'revealing') { const st = sp.pants ?? 0x1a1418; L.dress = col !== shirt ? shirt : col; L.top = col; L.topTrim = BRASS; L.lace = true; L.topBand = [0.3, 0.84]; L.skirtLen = 'mini'; L.stock = { col: st }; L.longGloves = st; L.shoes = shade(st, 0.75); L.trim = BRASS; }
+    else if (fem && !L.kid) { L.dress = col; L.long = true; L.shirt = col !== shirt ? shirt : 0xf4efe2; L.trim = BRASS; L.legs = 0xe8dcc8; if (sp.pants != null) L.shoes = shade(sp.pants, 0.85); }
+    else { L.vest = col; L.shirt = col !== shirt ? shirt : 0xf4efe2; L.sleeve = col; L.legs = sp.pants ?? 0x2a2a2e; L.boots = LEATHER_D; }
     L.band = BRASS;
   }
   // a dress (data/items.js DRESSES): to the knee or the floor over a linen chemise, its bodice, hem trim, girdle and
@@ -501,21 +529,28 @@ function tusks(M, r, kind) {
 }
 function fangs(M, r, long) { const hd = M.parts.head.grid; for (const x of [-1, 1]) { hd.set(x, r.B + 1, r.FZ, 0xffffff); if (long) { hd.set(x, r.B, r.FZ, 0xffffff); hd.set(x, r.B + 1, r.FZ + 1, 0xf4f0f0); } } }
 // a doppelganger's own face: three holes, or (this game's choice) smooth and featureless, a shape not yet taken
-function blankFace(M, r, skin, smooth) {
-  const hd = M.parts.head.grid, { B, FZ, W } = r;
-  carve(hd, (x, y, z) => y >= r.B && !r.inSkull(x, y, z));
-  hd.paint((x, y, z) => y >= B && z === FZ, skin);
+// (with hair kept, only the skull is the face's: the locks outside it stay, and so does hair painted on the crown)
+const hairOf = (r) => new Set([r.hairC, r.hairD, tint(r.hairC, 0.22), shade(r.hairC, 0.62)]);
+function blankFace(M, r, skin, smooth, hair) {
+  const hd = M.parts.head.grid, { B, FZ, W } = r, H0 = hair ? hairOf(r) : null;
+  carve(hd, (x, y, z, v) => y >= r.B && !r.inSkull(x, y, z) && !(H0 && H0.has(v)));
+  hd.paint((x, y, z, v) => y >= B && z === FZ && !(H0 && H0.has(v)), skin);
   if (smooth) { hd.paint((x, y, z) => y >= B + 3 && y <= B + 9 && z === FZ && Math.abs(x) <= 3, tint(skin, 0.12)); return; }
   for (const s of [1, -1]) hd.box(s * 2, B + 6, FZ, s * 3, B + 7, FZ, 0x080808);
   hd.box(-1, B + 2, FZ, 1, B + 2, FZ, 0x080808);
   void W;
 }
-function constructFace(M, r, skin, eye) {
-  const hd = M.parts.head.grid, { B, FZ, W, HR } = r, lo = shade(skin, 0.7);
-  carve(hd, (x, y, z) => y >= r.B && !r.inSkull(x, y, z));
-  hd.paint((x, y) => y >= B, (x, y, z) => (y === B + 4 || (z === FZ && y === B + HR - 3) ? lo : skin));
-  for (let x = -(W - 1); x <= W - 1; x++) hd.set(x, B + 6, FZ, Math.abs(x) >= 2 && Math.abs(x) <= 3 ? glow(eye) : 0x202428);
-  hd.box(-2, B + 1, FZ, 2, B + 2, FZ, 0x2a2e34);
+function constructFace(M, r, skin, eye, hair, fem) {
+  const hd = M.parts.head.grid, { B, FZ, W, HR } = r, lo = shade(skin, 0.7), H0 = hair ? hairOf(r) : null;
+  if (hair) carve(hd, (x, y, z, v) => y >= r.B && !r.inSkull(x, y, z) && !H0.has(v)); // the nose and ears go; the hair stays
+  else carve(hd, (x, y, z) => y >= r.B && !r.inSkull(x, y, z));
+  hd.paint((x, y, z, v) => y >= B && !(H0 && H0.has(v)), (x, y, z) => (y === B + 4 || (z === FZ && y === B + HR - 3) ? lo : skin));
+  for (let x = -(W - 1); x <= W - 1; x++) if (!H0 || !H0.has(hd.get(x, B + 6, FZ))) hd.set(x, B + 6, FZ, Math.abs(x) >= 2 && Math.abs(x) <= 3 ? glow(eye) : 0x202428);
+  if (fem) {
+    // a woman's (this game's own): lashes etched over the lenses and a smaller mouth-grille, tinted like a doll's lips
+    for (const s of [1, -1]) { hd.set(s * 3, B + 7, FZ, 0x1a1c20); hd.set(s * 4, B + 7, FZ, 0x1a1c20); }
+    hd.box(-1, B + 1, FZ, 1, B + 1, FZ, mix(skin, 0xc9506c, 0.45));
+  } else hd.box(-2, B + 1, FZ, 2, B + 2, FZ, 0x2a2e34);
 }
 function seams(M, r, col) { for (const n of ['uArmL', 'uArmR', 'fArmL', 'fArmR', 'thighL', 'thighR', 'shinL', 'shinR']) M.parts[n].grid.paint((x, y) => y % 5 === 0, col); void r; }
 function scales(M, r, skin) { const s2 = shade(skin, 0.82); for (const n in M.parts) if (n !== 'head') M.parts[n].grid.paint((x, y, z, v) => v === r.skin || v === r.skin2, (x, y, z) => ((x + y * 2 + z) % 3 === 0 ? s2 : skin)); }
@@ -596,7 +631,7 @@ function reseatHead(out, r, mode, HR) {
 // an ogre's heavy brow
 function ogreBrow(M, r, skin) { const hd = M.parts.head.grid; for (let x = -4; x <= 4; x++) if (x !== 0) hd.set(x, r.B + 8, r.FZ + 1, shade(skin, 0.85)); hd.set(0, r.B + 7, r.FZ + 1, shade(skin, 0.9)); }
 // a minotaur's head: a bull's skull and muzzle, ears out to the sides, horns that sweep out and up, a forelock between them
-function bullHead(M, r, skin, eye, horn, ring) {
+function bullHead(M, r, skin, eye, horn, ring, fem) {
   const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, lo = shade(skin, 0.8), muz = mix(skin, 0x9a8a80, 0.45), hornD = shade(horn, 0.55), lock = shade(skin, 0.6);
   clearHead(M, r);
   // a thick neck out of the shoulders, then the skull, then a long muzzle
@@ -607,7 +642,10 @@ function bullHead(M, r, skin, eye, horn, ring) {
     hd.box(s * 2, B + 1, FZ + 7, s * 3, B + 2, FZ + 7, 0x1a1210);                                                         // nostrils
     hd.box(s * (W + 1), B + 7, FZ - 3, s * (W + 1), B + 8, FZ - 2, 0x1a1210); hd.set(s * (W + 1), B + 8, FZ - 2, glow(eye)); hd.set(s * (W + 1), B + 7, FZ - 3, 0xf0ece0);
     hd.line(s * W, B + 10, -1, s * (W + 5), B + 9, -2, skin, 0.8); hd.line(s * (W + 1), B + 9, -1, s * (W + 5), B + 8, -2, lo, 0.6);    // ears
-    for (let t = 0; t <= 1; t += 0.03) hd.ell(s * (W - 1 + t * 9), B + 13 + t * t * 8, 0.5 + t * 3, 2.1 - t * 1.5, 2.1 - t * 1.5, 2.1 - t * 1.5, t > 0.78 ? hornD : horn);
+    // (a cow's horns, a woman's: shorter and finer than a bull's, and lashes over the eye; this game's own)
+    const hk = fem ? 0.72 : 1, hr = fem ? 1.7 : 2.1;
+    for (let t = 0; t <= 1; t += 0.03) hd.ell(s * (W - 1 + t * 9 * hk), B + 13 + t * t * 8 * hk, 0.5 + t * 3 * hk, hr - t * 1.3, hr - t * 1.3, hr - t * 1.3, t > 0.78 ? hornD : horn);
+    if (fem) { hd.set(s * (W + 1), B + 9, FZ - 2, 0x1a1210); hd.set(s * (W + 1), B + 9, FZ - 1, 0x1a1210); }
   }
   hd.ell(0, B + 14, 1, 2.6, 1.6, 1.8, (x, y, z) => noise(lock, x, y, z, 0.3));
   // a ring through the nose
@@ -691,7 +729,8 @@ function catHead(M, r, fur, eye, kind, mark, fem) {
   hd.box(-1, B + 5, nz + 1, 1, B + 5, nz + 1, 0x3a2224); hd.set(0, B + 4, nz + 1, 0x3a2224); hd.set(0, B + 3, nz, shade(muz, 0.6));
   for (const s of [1, -1]) {
     for (let x = 2; x <= 4; x++) for (let y = B + 7; y <= B + 8; y++) { const z = frontZ(hd, s * x, y); hd.set(s * x, y, z, x === 3 ? 0x101010 : glow(eye)); }
-    hd.box(s * 2, B + 9, frontZ(hd, s * 2, B + 9), s * 4, B + 9, frontZ(hd, s * 2, B + 9), shade(fur, 0.7));
+    hd.box(s * 2, B + 9, frontZ(hd, s * 2, B + 9), s * 4, B + 9, frontZ(hd, s * 2, B + 9), fem ? 0x1a1010 : shade(fur, 0.7));
+    if (fem) hd.set(s * 5, B + 9, frontZ(hd, s * 5, B + 9), 0x1a1010);                                                    // a lash's flick
     for (let k = 0; k < 4; k++) hd.box(s * (3 + Math.floor(k / 2)), B + 11 + k, -1, s * (6 - (k === 3 ? 1 : 0)), B + 11 + k, 0, (x, y, z) => (z === 0 && k < 2 ? inner : fur));
     hd.set(s, B + 2, nz, 0xf8f4ec);                                                                                       // fangs
     hd.line(s * 3, B + 4, FZ, s * 7, B + 5, FZ - 1, 0xf0ece0); hd.line(s * 3, B + 3, FZ, s * 7, B + 3, FZ - 1, 0xf0ece0);  // whiskers
@@ -1274,7 +1313,7 @@ export function clearFolkCache() { CACHE.clear(); }
 function handLow(M, r) { let lowY = 99; M.parts.fArmL.grid.each((x, y) => { if (y < lowY && Math.abs(x - r.armX) <= 1) lowY = y; }); return lowY; }
 function finish(M, r, lowY, extras, own) {
   let topY = 0; for (const n of ['head', 'hat']) if (M.parts[n]) M.parts[n].grid.each((x, y) => { if (y > topY) topY = y; });
-  return { ...meshModel(M, own), r: { Hp: r.Hp, E: r.E, Wr: r.Wr, B: r.B, HR: r.HR, armX: r.armX, dC: r.b.dC, big: r.kind === 'big', top: (topY + 1) * S }, hand: lowY + 2.2, extras };
+  return { ...meshModel(M, own), r: { Hp: r.Hp, E: r.E, Wr: r.Wr, B: r.B, HR: r.HR, armX: r.armX, dC: r.b.dC, big: r.kind === 'big' || r.kind === 'bigwoman', skirt: r.skirtK || null, top: (topY + 1) * S }, hand: lowY + 2.2, extras };
 }
 
 const sigGeo = (id) => cachedGeo('w:sig:' + id, () => VX.meshGrid(signatureGrid(id), S, {}));
@@ -1347,12 +1386,12 @@ function dressFolk(sp, R, D) {
   if (race === 'skeleton' && ['cracked', 'mossy', 'charred'].includes(sp.wear)) boneWear(M, r, sp.wear, skin);
   if (race === 'lizardman') { reptileHead(M, r, skin, eyes, sp.crest); scales(M, r, skin); }
   if (R.insect) { insectHead(M, r, skin, eyes || 0x30ff90, sp.antennae); scales(M, r, skin); }
-  if (R.blank) blankFace(M, r, skin, sp.face === 'smooth');
+  if (R.blank) blankFace(M, r, skin, sp.face === 'smooth', womansHair(sp, R));
   if (R.tentacles) tentacleHead(M, r, skin, eyes || 0xf4f0e8, sp.feelers);
-  if (R.bull) { bullHead(M, r, skin, eyes || 0x3a1a10, sp.feature ?? R.horn, sp.ring); furCoat(M, r, skin); }
+  if (R.bull) { bullHead(M, r, skin, eyes || 0x3a1a10, sp.feature ?? R.horn, sp.ring, sp.sex === 'f'); furCoat(M, r, skin); }
   if (R.troll) { trollFace(M, r, skin, sp.nose, !!sp.warts); trollHide(M, r); }
   if (R.cat) { catHead(M, r, skin, eyes || 0xe8c020, sp.beast, sp.feature ?? R.mane, sp.sex === 'f'); catBody(M, r, sp.beast, sp.feature ?? R.mane); }
-  if (R.goat) { goatHead(M, r, skin, eyes || 0xd8a020, sp.feature ?? R.horn, sp.horns, sp.tuft); furCoat(M, r, skin); }
+  if (R.goat) { goatHead(M, r, skin, eyes || 0xd8a020, sp.feature ?? R.horn, sp.horns, sp.sex === 'f' ? (sp.tuft === 'goatee' ? null : sp.tuft === 'long' ? 'long' : 'none') : sp.tuft === 'goatee' ? null : sp.tuft); furCoat(M, r, skin); }
   if (R.bird) { birdHead(M, r, skin, eyes || 0xe8c020, sp.feature ?? R.beak, sp.crest); feathers(M, r); talons(M, r, sp.feature ?? R.beak); }
   if (R.serpent) serpentBody(M, r, sp.feature ?? R.coil, sp.pattern);
   if (R.giant) frostRime(M, r, sp.rime);
@@ -1363,7 +1402,7 @@ function dressFolk(sp, R, D) {
   if (sp.headShape === 'mushroom') mushroomHead(M, r, sp.feature ?? 0x8a3a2c, skin, eyes || 0x1a1410);
   if (plainFace(race, R) && !sp.headShape) faceMarks(M, r, sp);
   if (sp.glasses) spectacles(M, r, sp.glasses);
-  if (R.construct) { constructFace(M, r, skin, eyes || 0x40e0ff); seams(M, r, sp.joints ?? shade(skin, 0.7)); }
+  if (R.construct) { constructFace(M, r, skin, eyes || 0x40e0ff, womansHair(sp, R), sp.sex === 'f'); seams(M, r, sp.joints ?? shade(skin, 0.7)); }
   if (race === 'goblin') goblinEars(M, r, skin, sp.ears);
   if (R.tusks) tusks(M, r, sp.tusks);
   if (race === 'vampire' || R.wolf) fangs(M, r, sp.fangs === 'long');

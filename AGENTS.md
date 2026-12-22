@@ -126,6 +126,30 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Long skirts walk (#347).** The owner: legs came out through long dresses when walking. render/models.js
+  SKIRT_STEP by people.js `raw.skirtK` ('long' = L.long; 'dress' = mid-calf; 'knee'/'mini' and trousers keep the full
+  stride): long walk/run thigh 0.25/0.3 rad, knee 0.45 of it; dress 0.35/0.4, knee 0.8; the skirt joint scales out
+  (sx, sz) by |sin| of the stride so the forward thigh stays inside. folkHumanoid rig exposes `skirt` (J.skirt) and
+  `skirtK` (finish r.skirt). Split panels were rejected (seams gape, more draw calls). tests/skirt_walk.test.mjs
+  rotates every leg voxel through 32 phases against the skirt's shell per height (32 bearings): worst ≤ 1.6 voxels
+  above the hem for woman, man, bigwoman, big man in robes and a mid-calf dress (the old stride: > 8).
+- **Clothes colours in creation (#346).** Dead rows (dye.mjs in SP listed them): hide (warrior, druid, shaman) is now
+  a jerkin over a shirt in the Clothes colour with trousers in Trousers; chain (samurai) has padded sleeves in the
+  Clothes colour below the mail (people.js L.padded); gi trousers take Trousers; silk 'fine' (bard): a woman's gown
+  has sleeves/slippers in her colours, a succubus's silk is her revealing cut (stockings in Trousers). entities.js
+  lookForChar: cloth robe/gi/silk takes look.dye, else look.shirt (the Clothes colour); a cloth dress takes the dye
+  only if one is set; armour keeps armorCol. tests/creation_preview.test.mjs checks Clothes and Trousers change the
+  preview for 7 race/sex pairs × every base class.
+- **Turning the creation figure (#345).** `#ui > *` (pointer-events auto) outranked `.screen.create`'s none, so drags
+  never reached canvas#game; css/game.css `#ui > .screen.create { pointer-events: none }` (the panel keeps auto).
+  On touch the left 42% was the walking joystick: game.js moveEnabled is false in 'create' too. Playwright
+  (SP/create_drag.cjs): desktop drag yaw 0 → 1.2; Pixel 7 touch centre and left both turn it; panel stays at the bottom.
+- **Women of every race (#344).** The owner: women should look like women of their race without breaking it;
+  succubi dress provocatively; beasts need no human hair. people.js `bigwoman` build (Sh must be x.5); folk.js
+  FEM_WEAR (dress / gown / wrap / top / revealing / none) cuts a cloth woman's outfit by race, FEM_HAIR (automaton,
+  doppelganger, death knight) may have hair; constructFace gives lashes and lips; bull women smaller horns, goat women
+  no tuft by default (bafolk "Beard" row, None first). looks.js CLOTHES_ROWS names the rows per wear; randomLook picks
+  her people's colours 75% of the time. tests/fem_looks.test.mjs (3). Designs are this game's own.
 - **Day 1, a fresh start (#343).** coopvote: `rewind` vote with `arg.fresh` (honoured for Day 1's dawn only: carryOut
   sets `this.fresh`); tryRewind runs `g.freshChests(S.chests)` after applyWhole (the rewind's KEEP set keeps chests;
   this prunes them) and says so. Game.freshChests: drop empty chests and wild caches (WORLD_CHESTS by wildChestKey),

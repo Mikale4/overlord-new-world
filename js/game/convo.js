@@ -9,7 +9,7 @@
 //   checks: the outcome of each persuasion or insight check you tried: tried once, it stays as it fell
 // An option with `scene` opens something done together there and then (game/scenes.js talkWhy / startTalk).
 import { CONVOS } from '../data/convos.js';
-import { remember, attitude } from '../sim/npcs.js';
+import { remember, attitude, withTrust } from '../sim/npcs.js';
 import { dayOf } from '../sim/time.js';
 import { RACES } from '../data/races.js';
 import { CLASSES } from '../data/classes.js';
@@ -112,7 +112,7 @@ export function topicMenu(g, n, back, line) {
   }));
   opts.push(back);
   const c = ctxOf(g, n);
-  return { who: n.name, sub: C.sub ? textOf(C.sub, c) : (n.title || ''), text: line || textOf(C.open || '"What is it?"', c), opts };
+  return { who: n.name, sub: withTrust(g.S, n, C.sub ? textOf(C.sub, c) : (n.title || '')), text: line || textOf(C.open || '"What is it?"', c), opts };
 }
 
 // A check: tried once and remembered. The chance follows the attribute and skill as the rest of the game's talk does.

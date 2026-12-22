@@ -574,6 +574,18 @@ export function remember(n, day, text, delta = {}) {
   if (delta.trust) n.trust = clamp(n.trust + delta.trust, -100, 100);
   if (delta.fear) n.fear = clamp(n.fear + delta.fear, 0, 100);
 }
+// How much someone trusts you, wherever it is kept: Rudeus's in the player's greyratTrust (game/dialogue.js
+// greyratTalk), Rimuru's in their bond with him (sim/rimuru.js bond: trust plus the bonus for meeting him young),
+// everyone else's on themselves. null for someone who keeps no trust.
+export function trustOf(S, n) {
+  if (!n) return null;
+  const p = S?.player;
+  if (n.id === 'rudeus') return p?.greyratTrust || 0;
+  if (n.id === 'rimuru') return (p?.rimuruBond?.trust || 0) + (p?.rimuruBond?.bonus || 0);
+  return typeof n.trust === 'number' ? n.trust : null;
+}
+// The line under a name when you talk to them, with " · Trust 30" on the end (as Rudeus's has always shown it)
+export function withTrust(S, n, line = '') { const v = trustOf(S, n); return v == null ? line : line ? `${line} · Trust ${v}` : `Trust ${v}`; }
 export function attitude(n) {
   if (n.fear > 60) return 'terrified';
   if (n.aff <= -60) return 'hateful';

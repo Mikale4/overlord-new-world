@@ -126,6 +126,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Trust under every name (#341).** sim/npcs.js `trustOf(S, n)` (Rudeus: player.greyratTrust; Rimuru: rimuruBond
+  trust+bonus, read without calling bond(); else n.trust; null when none) and `withTrust(S, n, line)`. Used for the
+  talk header (`sub`) of ordinary people (npcMenu), Frieren, Trap Trick, Rimuru, roamers, children, commissioned,
+  team-up, companions, and convo.js topicMenu. Frieren's/Trap Trick's recruit labels carry "· 15 trust"/"· 32
+  trust" (tests match with startsWith). ui.js People tab uses trustOf. tests/requirements fails before and after.
 - **Co-op: turns taken together (#339).** combat.js: `openTogether(u)` (called from next() in a shared fight) opens the
   turns next in line (readyNow: CT 100+, same sort) while each is a different player's, on u's side, controlled, not
   charmed; begins each (ct-100, turn++, countRound, startTurn) and keeps them in `b.open`. next() hands back the

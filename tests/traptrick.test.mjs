@@ -402,7 +402,7 @@ test('talking to her: trust grows, she says her name at 30, and three days toget
   }
   assert.ok(n.trust >= 15, `trust ${n.trust}`);
   // three days on the road together, then she goes back to hers
-  const go = menu().opts.find((o) => o.label === 'Travel together for three days');
+  const go = menu().opts.find((o) => o.label.startsWith('Travel together for three days'));
   assert.ok(go);
   go.fn();
   assert.ok(n.inParty && S.companions.trap_trick);

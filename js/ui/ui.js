@@ -19,7 +19,7 @@ import * as LK from '../data/looks.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import * as KT from '../sim/contracts.js';
-import { ROLE_INFO, attitude } from '../sim/npcs.js';
+import { ROLE_INFO, attitude, trustOf } from '../sim/npcs.js';
 import { upcoming, divergences } from '../sim/director.js';
 import * as CHR from '../sim/chronicle.js';
 import { goingOn } from '../sim/spans.js';
@@ -2598,15 +2598,15 @@ export class UI {
     const draw = () => {
       const q = (this.ppq || '').toLowerCase();
       const xs = met.filter((n) => !q || [n.name, n.title || ROLE_INFO[n.role]?.title || '', where(n)].join(' ').toLowerCase().includes(q));
-      grid.innerHTML = xs.map((n) => { const at = attitude(n); return `<button class="ptile ${n.alive ? '' : 'dead'}" data-pp="${esc(n.id)}"><span class="pface"><canvas></canvas><b>${esc((n.name || '?')[0])}</b></span><span class="pinfo"><b>${esc(n.name)}</b><small>${esc(n.title || ROLE_INFO[n.role]?.title || '')} · ${esc(where(n))}</small>
+      grid.innerHTML = xs.map((n) => { const at = attitude(n), tr = trustOf(S, n) || 0; return `<button class="ptile ${n.alive ? '' : 'dead'}" data-pp="${esc(n.id)}"><span class="pface"><canvas></canvas><b>${esc((n.name || '?')[0])}</b></span><span class="pinfo"><b>${esc(n.name)}</b><small>${esc(n.title || ROLE_INFO[n.role]?.title || '')} · ${esc(where(n))}</small>
         <span class="patt"><em class="att-${esc(String(at).toLowerCase().replace(/[^a-z]/g, ''))}">${esc(at)}</em>${n.romance ? `<em class="rom">${icon('heart')} ${esc(ROMANCE_STAGE[n.romance])}</em>` : ''}${n.inParty ? `<em class="inp">${icon('users')} in your party</em>` : ''}${n.alive ? '' : '<em class="dead">dead</em>'}</span>
-        <span class="pdb"><i title="Affection" class="aff ${n.aff < 0 ? 'neg' : ''}" style="--v:${Math.abs(dv(n.aff))}"></i><i title="Trust" class="tru ${n.trust < 0 ? 'neg' : ''}" style="--v:${Math.abs(dv(n.trust))}"></i></span></span></button>`; }).join('') || '<p class="muted">' + (met.length ? 'No one here matches.' : 'You have not spoken to anyone yet.') + '</p>';
+        <span class="pdb"><i title="Affection" class="aff ${n.aff < 0 ? 'neg' : ''}" style="--v:${Math.abs(dv(n.aff))}"></i><i title="Trust" class="tru ${tr < 0 ? 'neg' : ''}" style="--v:${Math.abs(dv(tr))}"></i></span></span></button>`; }).join('') || '<p class="muted">' + (met.length ? 'No one here matches.' : 'You have not spoken to anyone yet.') + '</p>';
       let k = 0;
       grid.querySelectorAll('[data-pp]').forEach((t) => { const cv = t.querySelector('canvas'), n = S.npcs[t.dataset.pp]; if (k++ < 12 && n.alive !== false && addFace(cv, () => modelForNPC(n), n.id)) t.classList.add('lit'); else cv.remove(); });
       this.bind(grid, '[data-pp]', (d, node) => {
         const n = S.npcs[d.pp];
         this.statPop(node, `<div class="stp-h">${icon('user')} ${esc(n.name)}</div><p>${esc(n.title || ROLE_INFO[n.role]?.title || '')} · ${esc(where(n))}${n.alive ? '' : ' · <span class="warn">dead</span>'}${n.inParty ? ' · in your party' : ''}</p>
-          <div class="stp-from"><span>${esc(attitude(n))}</span><span>Affection <b>${n.aff}</b></span><span>Trust <b>${n.trust}</b></span>${n.fear ? `<span>Fear <b>${n.fear}</b></span>` : ''}${n.romance ? `<span>${icon('heart')} ${esc(ROMANCE_STAGE[n.romance])}</span>` : ''}</div>
+          <div class="stp-from"><span>${esc(attitude(n))}</span><span>Affection <b>${n.aff}</b></span><span>Trust <b>${trustOf(S, n) || 0}</b></span>${n.fear ? `<span>Fear <b>${n.fear}</b></span>` : ''}${n.romance ? `<span>${icon('heart')} ${esc(ROMANCE_STAGE[n.romance])}</span>` : ''}</div>
           ${n.mem.length ? `<p class="stp-d">${n.mem.slice(-4).map((m) => esc(m.text)).join('<br>')}</p>` : ''}`, n.aff < 0 ? 'might' : 'fate');
       });
     };

@@ -316,7 +316,7 @@ test('guild and permanent party invitations work for an online guest',()=>{
       g.assignGuildRooms=()=>{};
     }
     const label=guild?'Join my guild':'Join my party';
-    buildDialogue(g,'npc',{npc:n,ent:{}}).opts.find(o=>o.label===label).fn();
+    buildDialogue(g,'npc',{npc:n,ent:{}}).opts.find(o=>o.label.startsWith(label)).fn();
     assert.equal(n.fellow,'guest');
     assert.ok(S.companions.frieren && !n.traveler);
     assert.ok(guild ? S.guild.members.includes(n.id) : S.party.includes(n.id) && n.until===0);

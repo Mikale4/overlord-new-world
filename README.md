@@ -5569,6 +5569,13 @@ His outfits change from a road cloak at 48 to academy whites at 55, the grey tra
 and a dark mantle at 85. The outfit levels and armor variations are this game's own. Ask about research once per day
 for 10 trust. While he travels independently, help test joints once a day for two iron ingots
 and 20 trust. At 30 trust invite him along. Only Rudeus can pilot armor. He takes no commissions.
+
+**Trust, under every name.** When you talk to anyone who keeps trust in you, the line under their name ends with
+it, as Rudeus's always has: "Innkeeper · Trust 12", "Wandering Mage · Trust 20", Rimuru's with the bonus for having
+met him young counted in. Your companions show it too. Frieren's and Trap Trick's invitations say what they need
+("Travel together for three days · 15 trust", "Join my party · 32 trust"), as Rudeus's "Travel together · 30 trust"
+and Rimuru's "Travel together · 18/25 trust" do. The People tab reads the same numbers (it used to show 0 for Rudeus
+and Rimuru, whose trust is kept apart). The world teams' trust was already on their line.
 Old harness flags no longer deploy a suit.
 
 The following progression and balance are this game's own. Silent Caster grants Laplace Factor

@@ -12,7 +12,7 @@ import * as CH from '../rpg/character.js';
 import { ITEMS } from '../data/items.js';
 import { RACES } from '../data/races.js';
 import { CLASSES } from '../data/classes.js';
-import { ROLE_INFO, remember, attitude, scheduleFor, resolveAnchor } from '../sim/npcs.js';
+import { ROLE_INFO, remember, attitude, scheduleFor, resolveAnchor, withTrust } from '../sim/npcs.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import { unitFromMonster, unitFromChar } from '../rpg/combat.js';
@@ -318,7 +318,7 @@ function scholarTalk(g,n,ent,back) {
       if(err) return reply(err);
       return {who:n.name,text:w==='lair'?'Somewhere quiet to read. That will do.':'I’ll need a shelf. Perhaps two.',opts:[bye()]};
     }});
-    opts.push({label:n.trust<32?'Travel together for three days':'Join my party',fn:()=>{
+    opts.push({label:n.trust<32?'Travel together for three days · 15 trust':'Join my party · 32 trust',fn:()=>{
       if(n.trust<15 || n.aff<0 || S.player.karma < -100) return reply('I’d like to know a little more about you first.');
       const err=g.recruit(n);
       if(err) return reply(err);
@@ -332,7 +332,7 @@ function scholarTalk(g,n,ent,back) {
     opts.push(attackOpt(g,n,ent));
   }
   opts.push(bye());
-  return {who:n.name,sub:n.title,text:n.trust>=15?'I was wondering when I’d see you again.':'Do you know of any old books for sale around here?',opts};
+  return {who:n.name,sub:withTrust(S,n,n.title),text:n.trust>=15?'I was wondering when I’d see you again.':'Do you know of any old books for sale around here?',opts};
 }
 
 // Trap Trick (sim/traptrick.js): a stage magician a long way from home, dry as a cracker and kinder than she lets on.
@@ -415,7 +415,7 @@ function trickTalk(g, n, ent, back, first = true) {
       ttDo(g, ent, 'curtsy');
       return { who: n.name, text: w === 'lair' ? '"Somewhere dark with a lot of doors. I\'ll fit in."' : '"Do I get a room with a mirror? I need a mirror."', opts: [bye()] };
     } });
-    opts.push({ label: n.trust < 32 ? 'Travel together for three days' : 'Join my party', fn: () => {
+    opts.push({ label: n.trust < 32 ? 'Travel together for three days · 15 trust' : 'Join my party · 32 trust', fn: () => {
       if (n.trust < 15 || n.aff < 0 || S.player.karma < -100) return reply('"I don\'t know you yet. Look up more often."', 'hatFix');
       const err = g.recruit(n);
       if (err) return reply(err);
@@ -435,7 +435,7 @@ function trickTalk(g, n, ent, back, first = true) {
   if (first) ttDo(g, ent, !n.met ? 'curtsy' : n.trust >= 15 ? 'wave' : 'hatTip');
   n.met = true;
   const hello = home ? '"Home," she says, as if it were a card she hadn\'t meant to show. "Don\'t make anything of it."' : n.trust >= 15 ? '"You again." She almost smiles. "Good."' : '"Pick a card. Any card." A pause. "Not that one."';
-  return { who: n.maron ? 'Trap Trick (Maron)' : n.name, sub: `${n.title || 'Stage Magician'} · ${c ? CH.buildLabel(c) + ' · ' : ''}Lv ${c ? CH.totalLevel(c) : n.lvl}`, text: hello, opts };
+  return { who: n.maron ? 'Trap Trick (Maron)' : n.name, sub: withTrust(S, n, `${n.title || 'Stage Magician'} · ${c ? CH.buildLabel(c) + ' · ' : ''}Lv ${c ? CH.totalLevel(c) : n.lvl}`), text: hello, opts };
 }
 
 function tempestTalk(g,n,ent) {
@@ -506,7 +506,7 @@ function tempestTalk(g,n,ent) {
     if(ent && !n.guildNPC) opts.push(attackOpt(g,n,ent));
   }
   opts.push(bye());
-  return {who:n.name,sub:CH.buildLabel(c)+' · Lv '+n.lvl,text:b.bonus && n.lvl>20?'I still remember you from when I was little.':n.lvl<=5?'You’re not here to hunt slimes, are you?':'Good to see you. What have you found out here?',opts};
+  return {who:n.name,sub:CH.buildLabel(c)+' · Lv '+n.lvl+' · Trust '+trust,text:b.bonus && n.lvl>20?'I still remember you from when I was little.':n.lvl<=5?'You’re not here to hunt slimes, are you?':'Good to see you. What have you found out here?',opts};
 }
 
 // Someone of the story who served you and was let go (sim/roamers.js): on the road now, with all they learned with you,
@@ -538,7 +538,7 @@ function roamerTalk(g, n, ent) {
   if (ent) opts.push(attackOpt(g, n, ent));
   opts.push(bye());
   const hello = ROAD_HELLO[n.id] || ['"Good to see you. The road\'s treated me well enough."', '"We parted on bad terms, you and I."'];
-  return { who: n.name, sub: `${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)} · on the road`, text: sore ? `${hello[1]}\n\n(${n.name} thinks too little of you to come back. A gift might help.)` : hello[0], opts };
+  return { who: n.name, sub: withTrust(S, n, `${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)} · on the road`), text: sore ? `${hello[1]}\n\n(${n.name} thinks too little of you to come back. A gift might help.)` : hello[0], opts };
 }
 
 function npcMenu(g, n, ent, calmed) {
@@ -556,7 +556,7 @@ function npcMenu(g, n, ent, calmed) {
   const MR = g.monsterReaction(n), day = dayOf(S.t);
   const mline = MR.why !== 'unseen' && n.monsterDay !== day ? MV.lineFor(n, MR, g.monsterCtx(n), day) : null;
   if (mline) n.monsterDay = day;
-  const node = { who: n.name, sub: titleOf(n) + (n.plate ? ` · ${n.plate} plate` : ''), text: calmed ? `${n.name} watches you warily.` : mline || greeting(g, n), opts };
+  const node = { who: n.name, sub: withTrust(S, n, titleOf(n) + (n.plate ? ` · ${n.plate} plate` : '')), text: calmed ? `${n.name} watches you warily.` : mline || greeting(g, n), opts };
   n.met = true;
   opts.push({ label: 'Tell me about yourself.', fn: () => ({ who: n.name, sub: titleOf(n), text: about(g, n), opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }) });
   talkOpt(g, n, opts, { label: 'Back', fn: () => npcMenu(g, n, ent) });
@@ -1296,7 +1296,7 @@ function hiredMenu(g, n, ent) {
   const o = [];
   talkOpt(g, n, o, { label: 'Back', fn: again });
   return {
-    who: n.name, sub: `Commissioned · ${C.left} of ${C.total} battle${C.total > 1 ? 's' : ''} left`,
+    who: n.name, sub: withTrust(S, n, `Commissioned · ${C.left} of ${C.total} battle${C.total > 1 ? 's' : ''} left`),
     text: `${first} is with you for ${C.left} more battle${C.left === 1 ? '' : 's'}, or ${left} more day${left === 1 ? '' : 's'}, whichever comes first.${C.share ? ` ${first} takes ${Math.round(C.share * 100)}% of the coin from every fight.` : ''}`,
     opts: [...o,
       { label: 'You can go. I won\'t need you after all.', fn: () => ({ who: n.name, text: `${refund ? `"Suit yourself." ${first} counts out ${fmtCoins(Math.round(back * refund))} for the battles not fought.` : `"Suit yourself. The coin stays with me: that was the deal."`}`,
@@ -1313,7 +1313,7 @@ function teamRoadMenu(g, n, ent) {
     lakyus: '"Blue Rose fights its own fights; we will not get in your way. But we will not let you fall, either."', gagaran: '"Point me at something big."', tia: '"Quiet out here."', tina: '"I\'ve got your back. Literally."', evileye: '"Hurry up. I want this done before nightfall."',
   }[n.id] || '"Lead on."';
   return {
-    who: n.name, sub: `${tm?.name || ''} · working a job with you`,
+    who: n.name, sub: withTrust(g.S, n, `${tm?.name || ''} · working a job with you`),
     text: `${lines}${q ? `\n\n(${q.title}: ${Q.questProgressText(q, g.questCtx())}.)` : ''}`,
     opts: [
       ...(() => { const o = []; talkOpt(g, n, o, { label: 'Back', fn: () => teamRoadMenu(g, n, ent) }); return o; })(),
@@ -1699,7 +1699,7 @@ function companion(g, id) {
   const d = CH.derived(c);
   const n = S.npcs[id];
   return {
-    who: c.name, sub: `${RACES[c.race].name} · ${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)}`,
+    who: c.name, sub: withTrust(S, n, `${RACES[c.race].name} · ${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)}`),
     text: `${c.waitAt ? `Waiting for you at ${c.waitAt.place}. ` : ''}${n?.romance ? `${ROMANCE_STAGE[n.romance]}. ` : ''}HP ${Math.round(c.hp)}/${d.maxHp} · MP ${Math.round(c.mp)}/${d.maxMp}.${c.pendingLevels ? ` ${c.name} can advance ${c.pendingLevels} level(s) — open the Party menu.` : ''}${S.hires[id] ? ` Paid ${fmtCoins(S.hires[id].wage)} each morning.` : ''}${c.karma > 150 && S.player.karma < -150 && !PER.hasTrait(c, 'loyal') && !PER.hasTrait(c, 'devoted') ? `\n\n${c.name} has been looking at you differently lately.` : ''}${c.traits?.length ? `\n\n${c.traits.map((t) => PER.PERSONA[t]?.name).filter(Boolean).join(', ')}.` : ''}${c.personality ? ` ${c.personality}` : ''}`,
     opts: [
       ...(id==='rudeus' && n?[{label:'Talk to Rudeus · Magic Armor',fn:()=>greyratTalk(g,n,null)}]:[]),
@@ -1968,7 +1968,7 @@ function childMenu(g, n, ent) {
     return { who: n.name, text: err || `"Really? I'll get my things!" ${first} is out of the door before you can change your mind.`, opts: [back] };
   } });
   opts.push(bye('Leave'));
-  return { who: n.name, sub: `${titleOf(n)} · ${FAM.STAGE_NAME[st]}`, text: FAM.childSays(n, st, day, 'greet', parent, sp?.name), opts };
+  return { who: n.name, sub: withTrust(S, n, `${titleOf(n)} · ${FAM.STAGE_NAME[st]}`), text: FAM.childSays(n, st, day, 'greet', parent, sp?.name), opts };
 }
 // The orphans a temple keeps (at its altar, with a priest in): take one home.
 function orphanage(g, temple, back) {

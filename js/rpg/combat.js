@@ -685,7 +685,8 @@ export class Battle {
     // cooldowns
     for (const k in u.cds) if (u.cds[k] > 0) u.cds[k] = ABILITIES[k]?.cdRounds ? Math.max(0, ABILITIES[k].cd - (this.round - (u.cdFrom?.[k] ?? this.round))) : u.cds[k] - 1;
     // summoned creatures expire
-    if (u.summonTurns) { u.summonTurns--; if (u.summonTurns <= 0) { u.alive = false; this.emit({ type: 'vanish', uid: u.uid, text: `${u.name} fades away.` }); this.checkEnd(); return; } }
+    // (90 turns or more is the whole battle: it is not counted down, and it outlives whoever called it, unless it is bound to them)
+    if (u.summonTurns && u.summonTurns < 90) { u.summonTurns--; if (u.summonTurns <= 0) { u.alive = false; this.emit({ type: 'vanish', uid: u.uid, text: `${u.name} fades away.` }); this.checkEnd(); return; } }
     // small SP regen each turn
     u.sp = u.s.endless ? u.maxSp : Math.min(u.maxSp, u.sp + Math.max(1, Math.round(u.maxSp * 0.06))); // the Gauntlets of Endurance: no fatigue
     // stunned, asleep or frozen: the turn is lost. Charmed (and nothing worse): it takes its turn against its own side,
@@ -1874,7 +1875,7 @@ export class Battle {
       this.emit({ type: 'text', uid: t.uid, text: bound.length ? `As ${t.name} dies, threads of pink light run out of it into everyone round it: ${bound.join(', ')} ${bound.length === 1 ? 'is' : 'are'} bound where they stand.` : `As ${t.name} dies, threads of pink light run out of it, and find nobody near enough to hold.` });
     }
     // Summons vanish with their master (an empty armour he moved falls still: data/monsters.js hollow)
-    for (const v of this.units) if (v.alive && v.summoner === t.uid && v.summonTurns < 90) { v.alive = false; this.emit({ type: 'vanish', uid: v.uid, text: MONSTERS[v.mid]?.hollow ? `${v.name} falls still, an empty suit of armour with no one to move it.` : `${v.name} vanishes.` }); }
+    for (const v of this.units) if (v.alive && v.summoner === t.uid && (v.summonTurns < 90 || v.bound)) { v.alive = false; this.emit({ type: 'vanish', uid: v.uid, text: MONSTERS[v.mid]?.hollow ? `${v.name} falls still, an empty suit of armour with no one to move it.` : `${v.name} vanishes.` }); }
   }
 
   // The power a spell works with: healing power for heals and divine spells, nature power (Wisdom) for nature
@@ -2020,6 +2021,7 @@ export class Battle {
       const lvl = this.summonLevel(u, sm);
       const z = unitFromMonster(sm.id, u.side, { lvl, summoner: u.uid, summonTurns: sm.turns + 2 * traitN(u, 'wild'), controlled: u.controlled, ...(sm.name ? { name: sm.name } : {}) });
       if (u.kind === 'char' && u.ref?.race === 'dark_elf' && MONSTERS[sm.id].tags.includes('beast')) { z.maxHp = Math.round(z.maxHp * 1.2); z.hp = z.maxHp; z.s.dmg = z.s.dmg.map((v) => v * 1.2); }
+      if (sm.bound) z.bound = true; // there for the whole battle, but not a moment past its summoner (Shalltear's double)
       this.fallSummon(u, z);
       z.x = spots[i][0]; z.z = spots[i][1]; z.ct = 40;
       z.fx = u.fx; z.fz = u.fz;

@@ -71,7 +71,22 @@ test('Ainz fights a whole battle with his kit without the AI stalling or errorin
   }
 });
 
-test('Shalltear fights with her own: Purification Javelin, Vermilion Nova and her Einherjar double, called once and gone in 5 turns', () => {
+test('Shalltear\'s double fights on until it is destroyed, past any number of its turns, and dies when she does', () => {
+  const S = unitFromMonster('shalltear', 'enemy', {}), t = unitFromMonster('troll', 'ally', { lvl: 90 });
+  t.maxHp = t.hp = 1e7; t.s.dmg = [1, 1];
+  const b = new Battle({ grid: flatGrid(), seed: 1, allies: [t], enemies: [S], inv: [] });
+  S.x = 7; S.z = 9; t.x = 7; t.z = 2; b.events = [];
+  b.doSummon(S, ABILITIES.einherjar, 8, 9);
+  const E = b.units.find((u) => u.mid === 'einherjar');
+  let turns = 0;
+  for (let i = 0; i < 400 && turns < 15 && b.state === 'active'; i++) { const u = b.next(); if (!u) break; if (u === E) turns++; b.runAI(u); b.events.length = 0; }
+  assert.equal(turns, 15);
+  assert.ok(E.alive);
+  b.damage(S, 1e9, 'slash', t, {});
+  assert.ok(!S.alive && !E.alive, 'she is down, and it goes with her');
+});
+
+test('Shalltear fights with her own: Purification Javelin, Vermilion Nova and her Einherjar double, called once and there until it is destroyed', () => {
   assert.ok(['purification_javelin', 'vermilion_nova', 'einherjar'].every((id) => MONSTERS.shalltear.abilities.includes(id) && ABILITIES[id]));
   assert.equal(MONSTERS.einherjar.abilities.join(), 'attack', 'the double has none of her skills or spells');
   const used = {};
@@ -89,7 +104,8 @@ test('Shalltear fights with her own: Purification Javelin, Vermilion Nova and he
       b.runAI(u);
       for (const e of b.events) {
         if (e.type === 'act' && !e.react && e.uid === S.uid) used[e.ability] = (used[e.ability] || 0) + 1;
-        if (e.type === 'summon' && e.unit.mid === 'einherjar') { doubles++; assert.equal(e.unit.summoner, S.uid); assert.ok(e.unit.summonTurns <= 7); }
+        if (e.type === 'summon' && e.unit.mid === 'einherjar') { doubles++; assert.equal(e.unit.summoner, S.uid); assert.ok(e.unit.summonTurns >= 90); }
+        if (e.type === 'vanish') assert.fail('nothing of hers fades away');
       }
       b.events.length = 0;
     }

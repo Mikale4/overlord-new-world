@@ -741,7 +741,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   light), the 9th-tier spell **Vermilion Nova**, and **Einherjar**, which calls up a double of herself as strong as she
   is but with none of her skills or spells. With those come her Vampire Charming Gaze, Blood Drain and Aura of Despair,
   and the True Vampire's Bloodlust. The names are the books'; the numbers are this game's: the javelin is 160% damage
-  as holy damage at up to 6 cells, and the double comes once a battle and fades after 5 turns.
+  as holy damage at up to 6 cells, and the double comes once a battle and never
+  fades: it fights on until it is destroyed, or until she falls.
 - Approaching Nazarick is not free: a maid warns you off, and coming back brings out the Tomb's watch (see below).
 - **Where people sleep.** Everyone who goes to bed lies down in a real bed, along it with their head on the pillow:
   their own if they have one (a couple, or a child with a parent, share one side by side, and never three to a bed).

@@ -126,6 +126,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Shalltear's Einherjar stays until it is killed, or she is (#376).** Owner: "Shalltear's clone skill ... should
+  stay on the field for as long as it's alive", and "If Shalltear dies, then the clone dies as well."
+  data/abilities.js einherjar: `summon.turns` 5 -> 99 and `bound: true`. 90 turns or more is the whole battle: those
+  are no longer counted down (they were, so after ten turns any of them vanished with its summoner), and they outlive
+  whoever called them unless `bound` (rpg/combat.js). Test: canon_kits.
 - **The Swords of Darkness can join your guild (#372).** Owner: "Swords of Darkness will only want to join you if you
   have not only a guild, but you must also have property ... they will only join if you catch them ... fighting
   Clementine or Khajiit ... you can kill Khajiit there. The Swords of Darkness will thank you, and after this whole
@@ -1394,7 +1399,7 @@ Done, and deployed:
     137 analyses and no synthesized spell.
   - data/monsters.js shalltear: + purification_javelin, vermilion_nova, einherjar, charm_gaze, bloodlust. New
     abilities purification_javelin / einherjar (data/abilities.js) and MONSTERS.einherjar (her double: her stats,
-    attack only, 5 turns, once a battle). Names are the story's (volume 3); numbers this game's. Blood Frenzy stays
+    attack only, once a battle, until it is destroyed: #376). Names are the story's (volume 3); numbers this game's. Blood Frenzy stays
     at the cave only (README: at the watch she stays in control).
   - Tests: rimuru.test.mjs "synthesis", canon_kits.test.mjs "Shalltear fights with her own".
 - **Breaking into the Tomb** (owner's request; README "Breaking into the Tomb"; this game's own rules).

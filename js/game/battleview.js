@@ -21,6 +21,7 @@ import { BELL, boutRounds } from '../rpg/arena.js';
 import { SKIP_PULSE_MS } from './cooppvp.js';
 import { newCrowd, crowdHear, moodOf } from '../rpg/crowd.js';
 import { BattleCine } from './battlecine.js';
+import { WonderDomain } from './domain.js';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const CAT_SHORT = { attack: 'Attacks', heal: 'Healing', support: 'Support', control: 'Hexes', summon: 'Summons', utility: 'Utility' };
@@ -60,13 +61,14 @@ export class BattleView {
     this.auto = false;
     this.showLog = window.innerWidth > 900;
     this.cine = new BattleCine(this); // clutch moments, shot up close (game/battlecine.js)
+    this.domain = new WonderDomain(this); this.lift = 0; // a fight taken to a world of its own (game/domain.js)
   }
   get r() { return this.g.r; }
   // Yours to command: a unit under orders (not on its own judgement) that, in a co-op battle (game/coopbattle.js), is
   // one of your own player's; everyone else's is moved by their player's game.
   mine(u) { return !!u?.controlled && (!this.b?.shared || u.owner === this.g.coop?.meKey); }
   get touch() { return this.g.input.touch; }
-  wpos(x, z) { const G = this.b.grid; x = Math.max(0, Math.min(G.w - 1, x | 0)); z = Math.max(0, Math.min(G.h - 1, z | 0)); const i = z * G.w + x; return new THREE.Vector3(G.ox + x + 0.5, G.floor ? G.floor[i] : G.height[i], G.oz + z + 0.5); }
+  wpos(x, z) { const G = this.b.grid; x = Math.max(0, Math.min(G.w - 1, x | 0)); z = Math.max(0, Math.min(G.h - 1, z | 0)); const i = z * G.w + x; return new THREE.Vector3(G.ox + x + 0.5, (G.floor ? G.floor[i] : G.height[i]) + (this.lift || 0), G.oz + z + 0.5); }
   unit(uid) { return this.b.units.find((v) => v.uid === uid); }
   chest(m) { return m.position.clone().setY(m.position.y + (m.userData.height || 1.8) * 0.58); }
   // play a sound, panned to where the model or point is on screen
@@ -152,6 +154,9 @@ export class BattleView {
     this.cine.reset(); this.cine.attach(this.root);
     this.root.style.display = 'block';
     document.body.classList.add('inbattle');
+    this.domain.preload(battle);
+    // (taken up part way through, with Wonderland standing: straight into it)
+    if (battle.tkDom && opts.resume && this.domain.full()) this.domain.load().then(() => { if (this.b === battle && battle.tkDom) this.domain.enter(); });
     this.syncGround();
     // the arena's crowd (rpg/crowd.js): the people in the stands round the sand watch and answer every blow
     this.crowd = battle.meta?.arena ? (battle.meta.crowd ||= newCrowd()) : null;
@@ -208,6 +213,7 @@ export class BattleView {
     return model;
   }
   end() {
+    this.domain.end();
     this.cine.end(); const cam = this.r.camera; if (this.cine.fov0 && cam.fov !== this.cine.fov0) { cam.fov = this.cine.fov0; cam.updateProjectionMatrix(); }
     this.r.setLeafCut(null);
     for (const [, m] of this.models) { this.r.scene.remove(m); this.r.scene.remove(m.userData.ring); m.userData.label?.remove(); disposeModel(m); }
@@ -980,10 +986,11 @@ export class BattleView {
       case 'callout': if (m) this.callout(m, e.label, 'gold'); await this.wait(0.1); break;
       // a guardian's own words, and the turns of its fight (rpg/bossrules.js)
       case 'say': if (m) { this.callout(m, `"${e.line}"`, 'say'); this.floaters[this.floaters.length - 1].life = 2.4; } await this.wait(0.35); break;
-      case 'phase': this.sfx('alert'); this.banner(e.title, e.sub || '', 'turn'); this.syncGround(); await this.wait(0.45); break;
+      case 'phase': if (e.dom === 'open') { this.sfx('alert'); if (await this.domain.open(e.uid)) { this.syncGround(); break; } }
+        this.sfx('alert'); this.banner(e.title, e.sub || '', 'turn'); this.syncGround(); await this.wait(0.45); break;
       case 'react': await this.onReact(e, m); break;
       case 'arc': { const from = this.models.get(e.from); if (m && from) { this.sfx('hit', { dtype: 'lightning' }, m); this.vfx.bolt(this.chest(from), this.chest(m), ELEM.lightning, 0.3); this.callout(m, 'Shock', 'react'); } await this.wait(0.1); break; }
-      case 'ground': this.syncGround(); break;
+      case 'ground': if (e.dom === 'close') await this.domain.close(); this.syncGround(); break;
       case 'end': await this.settle(); break;
       default: break;
     }
@@ -1406,7 +1413,7 @@ export class BattleView {
     for (const c of this.b.bqMarks?.() || []) { if (this.b.grid.blocked[this.b.idx(c.x, c.z)]) continue; const p = this.wpos(c.x, c.z); cells.push({ x: p.x, y: p.y, z: p.z, type: c.type, key: 'bq:' + c.type + ':' + c.x + ',' + c.z }); }
     this.vfx.setGround(cells);
     // Trap Trick's domain (Wonderland, rpg/trickery.js): the Wonder Garden over the whole field
-    this.vfx.setDomain((this.b.tkDomCells?.() || []).map(([x, z]) => this.wpos(x, z)));
+    this.vfx.setDomain(this.domain.on ? [] : (this.b.tkDomCells?.() || []).map(([x, z]) => this.wpos(x, z))); // (or, in full, the garden itself: game/domain.js)
   }
   float(model, text, cls, dtype) {
     const f = el('div', 'floater ' + cls + (dtype && dtype !== 'weapon' ? ' el-' + dtype : ''));
@@ -1475,7 +1482,7 @@ export class BattleView {
     for (const x of this.crowdEnts || []) if (x.model?.visible) animate(x.model, dt, x.state);
     if (!this.g.ui.modalOpen()) {
       this.camYawT -= inp.look.dx * 0.006;
-      this.camPitch = Math.min(1.35, Math.max(this.cut ? 0.8 : 0.45, this.camPitch + inp.look.dy * 0.004));
+      this.camPitch = Math.min(1.35, Math.max(this.cut && !this.domain.on ? 0.8 : 0.45, this.camPitch + inp.look.dy * 0.004));
       this.camDist = Math.min(26, Math.max(6, this.camDist + inp.zoom * 1.2));
       for (const c of inp.clicks) this.onClick(c.x, c.y, !!c.touch, c.button);
       // pan with WASD / arrows
@@ -1507,6 +1514,7 @@ export class BattleView {
     if (this.shakeA > 0) { const s = this.shakeA * 0.35; cam.position.x += rnd(-s, s); cam.position.y += rnd(-s, s); cam.position.z += rnd(-s, s); this.shakeA = Math.max(0, this.shakeA - dt * 1.8); }
     cam.lookAt(c.x, c.y + 0.8, c.z);
     this.cine.apply(cam, dt); // a clutch moment's shot, laid over this (game/battlecine.js)
+    this.domain.step(dt);
     // units
     const W = window.innerWidth, H = window.innerHeight, v = new THREE.Vector3();
     const pulse = 1 + Math.sin(this.clock * 6) * 0.06;

@@ -26,6 +26,7 @@ import { MONSTERS } from '../data/monsters.js';
 // [settings key, label, choices, default] (game.js DEFAULT_SETTINGS, ui.js Settings)
 export const battleFxOptions = [
   ['battleCine', 'Cinematic camera', ['Clutch moments', 'Every kill', 'Off'], 'Clutch moments'],
+  ['domainFx', 'Domains (Wonderland)', ['Full', 'Simple'], 'Full'],
 ];
 
 // A great skill: worth a shot of its own as it is used.
@@ -127,6 +128,15 @@ export class BattleCine {
     if (!this.on() || this.shot) return false;
     return this.begin({ kind, focus: uid, from: uid, prio: PRIO[kind] }, hold);
   }
+  // A shot of a scene (game/domain.js): eye and look as functions of its time 0..1 over dur; it stands until the next
+  // one or cut(). hard: a straight cut to it, not a glide from where the camera was.
+  scene(o, uid) {
+    this.shot = { kind: 'scene', focus: uid, from: uid, rig: { eye: o.eye, look: o.look, fov: o.fov || 46 }, t0: this.v.clock, until: this.v.clock + 90, dur: o.dur || 1.5, landed: true };
+    if (o.hard) this.blend = 1;
+    this.showBars(true);
+  }
+  // (straight: the field again at once, no glide back; the way out of a domain, a world away from the shot)
+  cut(straight) { if (this.shot?.kind === 'scene') { this.shot = null; this.showBars(false); this.last = now(); } if (straight) this.blend = 0; }
   // The blow lands (battleview onDamage / onMiss / onDeath): the slow part of the shot, then it holds a moment more.
   land(e) {
     const s = this.shot, v = this.v;
@@ -193,9 +203,9 @@ export class BattleCine {
       }
       tries.push({ eye, look, fov });
     }
-    const w = v.g.world;
-    const clear = (p) => { if (!w?.isSolid) return true; for (const dy of [0, -0.6]) if (w.isSolid(Math.floor(p.x), Math.floor(p.y + dy), Math.floor(p.z))) return false; return true; };
-    const sight = (p, q) => { if (!w?.isSolid) return true; for (let i = 1; i < 8; i++) { _b.lerpVectors(p, q, i / 8); if (w.isSolid(Math.floor(_b.x), Math.floor(_b.y), Math.floor(_b.z))) return false; } return true; };
+    const w = v.domain?.on ? null : v.g.world, D = v.domain?.on ? v.domain : null;
+    const clear = (p) => { if (D) return !D.solid(p) && !D.solid(_b.copy(p).setY(p.y - 0.4)); if (!w?.isSolid) return true; for (const dy of [0, -0.6]) if (w.isSolid(Math.floor(p.x), Math.floor(p.y + dy), Math.floor(p.z))) return false; return true; };
+    const sight = (p, q) => { if (D) { for (let i = 1; i < 8; i++) if (D.solid(_b.lerpVectors(p, q, i / 8))) return false; return true; } if (!w?.isSolid) return true; for (let i = 1; i < 8; i++) { _b.lerpVectors(p, q, i / 8); if (w.isSolid(Math.floor(_b.x), Math.floor(_b.y), Math.floor(_b.z))) return false; } return true; };
     for (const t of tries) {
       const ok = [0, 0.5, 1].every((k) => clear(t.eye(k))) && sight(t.eye(0), t.look()) && sight(t.eye(1), t.look());
       if (ok) return t;
@@ -211,7 +221,7 @@ export class BattleCine {
     this.blend += ((live ? 1 : 0) - this.blend) * (1 - Math.exp(-dt * (live ? 7 : 5)));
     if (this.blend < 0.002 && !live) { if (cam.fov !== this.fov0) { cam.fov = this.fov0; cam.updateProjectionMatrix(); } this.blend = 0; return; }
     if (live) {
-      const k = Math.min(1, (v.clock - live.t0) / (1.5 * this.sc()));
+      const k = Math.min(1, (v.clock - live.t0) / ((live.dur || 1.5) * this.sc()));
       this.eye = live.rig.eye(k); this.look = live.rig.look(k); this.fov = live.rig.fov;
     }
     if (!this.eye) return;

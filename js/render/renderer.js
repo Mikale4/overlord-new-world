@@ -370,6 +370,7 @@ export class Renderer {
     this.rainAmount = rain;
     this.dayFactor = day;
     this.storm = !!weather.storm;
+    this.scenery?.(this); // a fight in a place of its own (game/domain.js): its own light and sky, over all of this
   }
   viewDist() { return viewChunks(this.settings) * WORLD.CS + 8; }
 
@@ -381,6 +382,7 @@ export class Renderer {
     const lim = this.U.uFogFar.value + 1, CS = WORLD.CS, f = this.camera.getWorldDirection(this.fwd);
     const cull = profileOf(this.settings).fogCull; // the Fast setting only (render/quality.js)
     for (const g of this.chunkMeshes.values()) {
+      if (this.away) { g.visible = false; continue; } // (a fight taken out of the world, game/domain.js)
       if (!cull) { g.visible = true; continue; }
       const x0 = g.position.x - camPos.x, z0 = g.position.z - camPos.z, y0 = (g.userData.y0 ?? 0) - camPos.y, y1 = (g.userData.y1 ?? 128) - camPos.y;
       const near = f.x * (f.x > 0 ? x0 : x0 + CS) + f.z * (f.z > 0 ? z0 : z0 + CS) + f.y * (f.y > 0 ? y0 : y1);

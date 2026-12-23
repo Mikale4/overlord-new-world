@@ -207,7 +207,7 @@ export class TTStage {
       // her rooms kept far off from the rest (the farm's kitchen, the Academy's boarding houses, at x 600): only the
       // side you are on is drawn
       if (!pc.rec.cloud && Math.abs(P.x - x) > TT_LOD.apart) { pc.g.visible = false; continue; }
-      const n = pc.kind.lods.length, lod = pc.rec.cloud || pc.rec.nofog ? n - 1 : Math.min(n - 1, d < TT_LOD.near ? 0 : d < TT_LOD.far ? 1 : 2);
+      const n = pc.kind.lods.length, lod = pc.rec.cloud || pc.rec.nofog ? n - 1 : Math.min(n - 1, pc.rec.fine ?? 9, d < TT_LOD.near ? 0 : d < TT_LOD.far ? 1 : 2);
       if (lod !== pc.lod) this.setLod(pc, lod); else this.geo(pc.k, lod);
       pc.g.visible = true;
     }

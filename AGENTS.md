@@ -126,6 +126,15 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Wonderland is a place the fight moves to (#367).** The owner: "i wanted it to be like a domain expansion, literally we
+  are teleported to her wonderland and fight there. there should be a cinematic cutscene and everything." `js/game/domain.js`
+  (WonderDomain, owned by the battle view). trickery.js tells the view with `dom: 'open'` on its phase event and `dom: 'close'`
+  on its ground event; the rules are untouched. The garden is Trap Trick's own (assets/tt/garden, TTStage), grown by
+  `gardenScale` and stood LIFT (1500) metres over the world. `v.lift` is added in `wpos`, so models, effects, shots and
+  clicks all go with it; `shift()` moves what was already placed. renderer: `away` (the world's chunks not drawn) and
+  `scenery` (a function run last in updateEnv: the twilight). `boardOf(grid)` is the chessboard, pure and tested. In land.js a
+  piece's `fine` caps its level of detail. battlecine.js: `scene()` and `cut()` for a scene's own shots. A setting,
+  Settings → Battle graphics → Domains: Full or Simple. Another domain can be made the same way.
 - **Clutch-moment camera in battle (#366).** The owner: "impressive camera angles, dynamic, cinematic. It's got to be in
   clutch moments where it could be anything... when a character is just gonna die, or when a character is gonna die,
   but they end up dodging, or they end up surviving, or they end up coming back... but not all the time because then

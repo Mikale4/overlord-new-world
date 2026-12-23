@@ -5998,7 +5998,8 @@ fight begins.
   her next turn she steps out at a cell she chose within 8, with 30% of her HP back and 3 cards drawn. (Paradox's
   garden still gives 15% and 2.)
 - **Wonderland** (Wicked Wonder 5) is her domain. Once a battle, the whole battlefield becomes the Wonder Garden
-  until the start of her third turn after. The field glows pink and petals fall while it stands.
+  until the start of her third turn after. The fight is taken there and fought on a chessboard among her roses (see
+  Settings → Battle graphics → Domains).
   - **Foes** are all slowed. Nothing resists it and nothing removes it while it stands.
   - **Her friends** (not her) regenerate 6% of their HP at the start of each turn and have +20 Evasion.
   - **She** moves by stepping through the garden: her move becomes a teleport onto any open cell up to 9 steps away (counted like a walk, |dx| + |dz|), whatever stands between, with no
@@ -6224,6 +6225,14 @@ with black bars top and bottom, and the blow that decides it lands in slow motio
 At the faster battle speeds the shots are shorter, but not as short as the rest of the fight, so they can still be
 seen at ×4. A shot is never put inside a wall or behind one: with no clear place for it, the camera stays where it
 was. Skipping a fight skips them too.
+
+**Settings → Battle graphics → Domains (Wonderland)** (#367; `js/game/domain.js`): *Full* (the default) or *Simple*.
+In Full, when Trap Trick opens Wonderland the fight leaves the world for her Wonder Garden and is fought there until it
+closes. Her cards go up round her, a heart closes over the screen, and it opens on her garden: the Heart Castle and the
+moon, then down onto the field, then her. The field is a chessboard, a square to each cell, as high as the ground there
+was; what blocked the way is a hedge, a toadstool or a standing card. When the domain ends the heart closes again and
+everyone is back where they stood. Simple marks the open ground with a glow and petals instead. Only the drawing
+changes: the rules of Wonderland are the same in both, and in a co-op fight each player's own setting is used.
 
 **Settings → Weapon graphics**: Models (Own, or Plain for the ordinary model of the weapon's kind), Effects
 (Everything, Legend and up, Off), Amount, Distance and How many weapons. On a slow phone use Light or Off.

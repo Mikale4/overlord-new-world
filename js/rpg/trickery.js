@@ -270,7 +270,7 @@ export const Trickery = {
     this.tkDom = null;
     for (const v of this.units) if (v.statuses.some((x) => x.dom)) v.statuses = v.statuses.filter((x) => !x.dom);
     this.emit({ type: 'text', text });
-    this.emit({ type: 'ground' });
+    this.emit({ type: 'ground', dom: 'close' });
   },
   // the mark each one wears while it stands (what the battle card shows): the rules themselves are worked out here
   tkDomMark(v) {
@@ -457,7 +457,7 @@ export const Trickery = {
       case 'wonder': {
         this.tkDom = { uid: u.uid, side: u.side, left: WL.rounds, dodge: true };
         for (const v of this.units) this.tkDomMark(v);
-        this.emit({ type: 'phase', uid: u.uid, title: 'Wonderland', sub: u.name, text: `${u.name} opens Wonderland. The Wonder Garden comes down over the whole field: flowers taller than people, everything the wrong size, and the enemy too slow to catch her.` });
+        this.emit({ type: 'phase', dom: 'open', uid: u.uid, title: 'Wonderland', sub: u.name, text: `${u.name} opens Wonderland. The Wonder Garden comes down over the whole field: flowers taller than people, everything the wrong size, and the enemy too slow to catch her.` });
         this.emit({ type: 'ground' });
         return;
       }

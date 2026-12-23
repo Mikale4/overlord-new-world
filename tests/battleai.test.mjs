@@ -3,7 +3,8 @@
 // whole auto-run parties win fights they should win without throwing lives away.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Battle, unitFromChar, unitFromMonster, cheb } from '../js/rpg/combat.js';
+import { Battle, unitFromChar, unitFromMonster, cheb, sideOf } from '../js/rpg/combat.js';
+import { ABILITIES } from '../js/data/abilities.js';
 import { newCharacter, addClassLevel, gainXP, spendAttr } from '../js/rpg/character.js';
 import { startingKit } from '../js/data/kits.js';
 
@@ -285,4 +286,41 @@ test('a charm is worth more now that the charmed one turns on its friends', () =
   const C = b.aiContext(w);
   const near = b.statusValue(w, g, 'charm', 1, 2, 0, C), alone = (mate.alive = false, b.statusValue(w, g, 'charm', 1, 2, 0, b.aiContext(w)));
   assert.ok(near > alone, `with a friend of its beside it to strike (${near.toFixed(1)} > ${alone.toFixed(1)})`);
+});
+
+test('a blow into the back counts from afar too: a shot from behind is from behind however far off (#360)', () => {
+  const t = { x: 5, z: 5, fx: 0, fz: -1 }; // facing -z: its back is to +z
+  // next to it, as before: the three cells behind, the two beside, the three in front
+  assert.deepEqual([[4, 6], [5, 6], [6, 6]].map(([x, z]) => sideOf(t, x, z)), [2, 2, 2]);
+  assert.deepEqual([[4, 5], [6, 5]].map(([x, z]) => sideOf(t, x, z)), [1, 1]);
+  assert.deepEqual([[4, 4], [5, 4], [6, 4]].map(([x, z]) => sideOf(t, x, z)), [0, 0, 0]);
+  // from four cells off: straight behind and a little to one side are behind, square to its side is its flank
+  assert.equal(sideOf(t, 5, 9), 2); assert.equal(sideOf(t, 7, 9), 2); assert.equal(sideOf(t, 9, 6), 1); assert.equal(sideOf(t, 5, 1), 0);
+  // a gunner's shot from four cells behind lands as from behind (+15 accuracy, +25%), a spell from there does not flank
+  const c = newCharacter({ fixedKit: true, name: 'Gun', race: 'human', cls: 'gunner', equip: { main: 'pistol_iron', off: 'pistol_iron' }, attrs: { str: 10, dex: 16, con: 13, int: 10, wis: 10, cha: 10 } });
+  const g = unitFromChar(c, 'ally', { controlled: false }), o = unitFromMonster('ogre', 'enemy', { lvl: 5 });
+  const b = setup([g], [o], [[g, 5, 9], [o, 5, 5, 0, -1]]);
+  assert.equal(b.attackCalc(g, o, ABILITIES.attack).flank, 2, 'from behind, four cells off');
+  g.z = 1; assert.equal(b.attackCalc(g, o, ABILITIES.attack).flank, 0, 'in front of it');
+  g.z = 9; assert.equal(b.attackCalc(g, o, { ...ABILITIES.attack, kind: 'spell', stat: 'matk' }).flank, 0, 'a spell does not flank');
+});
+
+test('a gunner with two pistols on Auto shoots her mark in the back from where she stands off, not from beside it (#360)', () => {
+  const c = newCharacter({ fixedKit: true, name: 'Aisha', sex: 'f', race: 'human', cls: 'gunner', equip: { main: 'pistol_adamantite', off: 'pistol_adamantite', body: 'leather_armor' }, attrs: { str: 10, dex: 18, con: 13, int: 10, wis: 10, cha: 10 } });
+  for (let i = 1; i < 20; i++) { gainXP(c, 1e7); addClassLevel(c, 'gunner'); }
+  c.pendingLevels = 0; c.hp = 9999; c.mp = 9999; c.sp = 9999;
+  const a = unitFromChar(c, 'ally', { controlled: false }), f = ally('fighter', 3);
+  const os = [0, 1].map(() => unitFromMonster('ogre', 'enemy', { lvl: 20 }));
+  for (const o of os) o.hp = o.maxHp = 5000;
+  // the ogres face the fighter to the south; their backs are to the north, where she comes in from the east
+  const b = setup([a, f], os, [[a, 13, 2], [f, 7, 3], [os[0], 7, 5, 0, -1], [os[1], 8, 5, 0, -1]]);
+  let behind = 0;
+  for (let turn = 1; turn <= 4; turn++) {
+    b.events = []; turnOf(b, a);
+    for (const o of os) { o.fx = 0; o.fz = -1; } // still facing the fighter
+    b.runAI(a);
+    behind += b.events.filter((e) => e.type === 'damage' && e.src === a.uid && e.flank === 2).length;
+    assert.ok(Math.min(...os.map((o) => cheb(a.x, a.z, o.x, o.z))) >= 3, `turn ${turn}: she keeps her distance (at ${a.x},${a.z})`);
+  }
+  assert.ok(behind >= 2, 'and shoots them in the back: ' + behind);
 });

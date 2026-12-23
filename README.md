@@ -2377,6 +2377,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   the battle AI weighs the ground by what it really does: the damage on the way and at the start of its next turn if
   the fire will still be burning, more the more hurt it is. It never walks or charges into flames that would kill
   it. The undead keep off holy ground, the living off defiled ground, and the fire-proof ignore the fire.
+  - **Flanking, near or far (#360).** A weapon's blow from a foe's side does +10%; from behind it, +25% with +15
+    accuracy and +10% critical chance (and a back-stab art's own extra). Beside it, the three cells behind the way it
+    faces are behind it. A bow, a gun, a thrown blade or a long reach counts the same way from further off, by the
+    angle between the way the foe faces and the way the shot comes: a shot into its back is from behind however far
+    off the shooter stands. So a gunner or an archer on Auto shoots a foe in the back from where they stand off, and
+    does not walk up beside it to do it (Aisha, with two pistols, used to). Spells do not flank. A **sneak attack** is
+    something else: the first blow from hiding, from any side and any distance.
 - **Your commands in battle** (game/battleview.js panelHTML; ui/abroles.js). On your own turn the panel at the
   bottom has three parts:
   - **Kinds, on the left:** Pinned (only when you have pinned something), All, then whichever of Attacks, Healing,

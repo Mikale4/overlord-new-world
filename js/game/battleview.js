@@ -11,7 +11,7 @@ import { CHARGE } from '../data/spiritualist.js';
 import { cardName } from '../data/trick.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
-import { STATUS_NAMES, cheb } from '../rpg/combat.js';
+import { STATUS_NAMES, cheb, sideOf } from '../rpg/combat.js';
 import { TRAITS, CLASS_STYLE } from '../rpg/traits.js';
 import { lookForChar, modelForNPC, modelForMonster, modelForChar } from './entities.js';
 import { el, esc } from '../ui/dom.js';
@@ -531,7 +531,8 @@ export class BattleView {
     if (b.war?.escape) this.paint(b.exitCells(), COL.exit);
   }
   pathTo(n) { const p = []; for (let c = n; c; c = c.prev) p.unshift([c.x, c.z]); return p; }
-  // Best cell to strike t from this turn: behind or beside it, safe from free strikes, out of the fire.
+  // Best cell to strike t from this turn: behind or beside it, safe from free strikes, out of the fire. A bow or a gun
+  // shoots into its back from where it stands off (sideOf), so for one the cell further off is the better (#360).
   approach(u, t, id = 'attack') {
     const b = this.b;
     if (!b.canMove(u)) return null;
@@ -539,9 +540,9 @@ export class BattleView {
     for (const n of (this.reach || b.reachable(u)).values()) {
       if ((n.x === u.x && n.z === u.z) || b.unitAt(n.x, n.z)) continue;
       if (!b.targetCells(u, id, n.x, n.z).some(([x, z]) => x === t.x && z === t.z)) continue;
-      const dot = Math.sign(n.x - t.x) * t.fx + Math.sign(n.z - t.z) * t.fz;
-      const path = this.pathTo(n);
-      let s = (dot < 0 ? 3 : dot === 0 ? 1.5 : 0) - n.cost * 0.3 - b.pathThreats(u, path).length * 4;
+      const side = sideOf(t, n.x, n.z), path = this.pathTo(n);
+      let s = (side === 2 ? 3 : side === 1 ? 1.5 : 0) - n.cost * 0.3 - b.pathThreats(u, path).length * 4;
+      if (u.s.ranged) s += Math.min(3, cheb(n.x, n.z, t.x, t.z) - 1) * 0.8;
       const g = b.groundAt(n.x, n.z); if (g?.type === 'fire') s -= 8; if (g?.type === 'brambles') s -= 2;
       if (s > bs) { bs = s; best = { n, path }; }
     }

@@ -126,6 +126,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Shots in the back from afar (#360).** The owner: "does the battle ai know that ranged weapons can still do sneak
+  attacks without having to walk up behind the target to do it? because i see my aisha walk up behind the target so
+  that shes adjacent to them and then do her sneak attack, even ehough shes holding two ranged weapons?" and "like
+  aishas whole thing is that she wants to attack them from behind which she is doing, but shes walking right up to
+  them instead of keeping her distance". The from-behind bonus (combat.js attackCalc, flank 2) counted only next to
+  the target, so Auto walked a gunner up beside its back for it. Now combat.js sideOf counts a weapon's blow from
+  afar by the angle from the way the target faces (eight 45° slices, as the eight cells round it), and Auto shoots
+  from behind at range; battleview approach prefers the cell further off for a ranged weapon. Reproduced with a
+  level 20 to 90 gunner with two pistols against ogres facing away: before, she ended beside them; now she stays 4
+  cells off and her shots land "From behind". Tests: tests/battleai.test.mjs.
 - **The guild's quest board flat on its wall (#359).** The owner: "this request board is floating in the air and
   facing the wrong way" (E-Rantel's Adventurers' Guild, by the wall at 781,664). The board is 2 x 2 tiles on the
   wall at z 666; behind its lower tile at 782,28,665 is a window, and world/props.js propShape counted only opaque

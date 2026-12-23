@@ -43,6 +43,18 @@ export const HELD_MAX = 6;
 export const FALLEN_MUSE = { chance: 1.25, resist: 0.75 };
 
 export const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
+// Which side of t a weapon's blow from cell (x, z) comes at: 2 from behind, 1 its flank, 0 its front. Next to it, by the
+// eight cells round it (the three behind the way it faces are behind it). From further off (a bow, a gun, a thrown
+// blade, a long reach), by the angle between the way it faces and the way the blow comes, in the same eight slices of
+// 45°: a shot into its back is from behind however far off the shooter stands, so a gunner need not walk up to it
+// (#360: Aisha, a Ghost Gunner with two pistols, walked up behind her mark to shoot it in the back).
+export function sideOf(t, x, z) {
+  const dx = x - t.x, dz = z - t.z;
+  if (Math.max(Math.abs(dx), Math.abs(dz)) <= 1) { const dot = Math.sign(dx) * t.fx + Math.sign(dz) * t.fz; return dot > 0 ? 0 : dot === 0 ? 1 : 2; }
+  if (!t.fx && !t.fz) return 0;
+  const cos = (dx * t.fx + dz * t.fz) / (Math.hypot(dx, dz) * Math.hypot(t.fx, t.fz));
+  return cos >= 0.3827 ? 0 : cos > -0.3827 ? 1 : 2; // cos 67.5° and 112.5°: the slices' edges
+}
 // "2 Grey Wolves, an Ogre and a Troll": units (or anything with a name) counted by name, in the order first seen.
 export const plural = (n) => (/man$/.test(n) ? n.slice(0, -3) + 'men' : /[^aeiou]y$/.test(n) ? n.slice(0, -1) + 'ies' : /f$/.test(n) ? n.slice(0, -1) + 'ves' : /(s|x|ch|sh)$/.test(n) ? n + 'es' : /quagoa$/i.test(n) ? n : n + 's');
 export function countNames(list) {
@@ -1414,11 +1426,8 @@ export class Battle {
     const offguard = this.has(t, 'offguard');
     // in her own Wonderland Trap Trick has no Evasion (her once-a-round dodge stands in for it); her friends have +20 (rpg/trickery.js)
     const eva = this.tkDomOwn(t) ? 0 : t.s.eva + (this.stat(t, 'eva_up')?.value || 0) - (this.disabled(t) ? 100 : 0) + (this.has(t, 'defend') ? 10 : 0) - (offguard ? 20 : 0) + (t.worship?.kind === 'chant' ? t.wor?.danceEva || 0 : 0) + this.tkDomEva(t);
-    // flanking
-    const fromX = Math.sign(u.x - t.x), fromZ = Math.sign(u.z - t.z);
-    const dot = fromX * t.fx + fromZ * t.fz;
-    let flank = 0;
-    if (physical && cheb(u.x, u.z, t.x, t.z) <= 1) flank = dot > 0 ? 0 : dot === 0 ? 1 : 2;
+    // flanking: from its side or its back, next to it or from afar (sideOf)
+    let flank = physical ? sideOf(t, u.x, u.z) : 0;
     if (sneak || offguard) flank = 2;
     const mirrored = this.mirror === u && t === u; // its own attack, turned back on it (rpg/trickery.js tkReflect): it lands, straight on
     if (mirrored) flank = 0;

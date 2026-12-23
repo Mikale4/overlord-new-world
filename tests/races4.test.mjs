@@ -95,7 +95,8 @@ test('a ghost is hard to cut, has no feet, is drawn see-through and trailing awa
   const g = make('ghost', 'thief');
   assert.match(CH.equipProblem(g, 'boots') || '', /no feet/);
   assert.ok(CH.disguiseLevel({ ...g, equip: { ...g.equip, cloak: 'cloak', head: 'hood_mask' } }) < 0.35, 'you can see through a ghost');
-  const d = buildFolk(randomLook('g4', 'ghost', { sex: 'f' }), RACE_LOOK.ghost).data;
+  // (in leather, which ends at the hips: under a robe or a gown to the floor the wisp is hidden, ghost_look.test.mjs)
+  const d = buildFolk(randomLook('g4', 'ghost', { sex: 'f', armor: 'leather' }), RACE_LOOK.ghost).data;
   for (const n of ['thighL', 'shinR', 'footL']) assert.equal(voxels(d, n), 0, `no ${n}`);
   assert.ok(voxels(d, 'tail') > 0, 'the body trails away from the hips');
   const m = humanoid(randomLook('g4', 'ghost', { sex: 'f' }));

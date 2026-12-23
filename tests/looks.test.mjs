@@ -26,7 +26,8 @@ function checkRows(race, sex, every) {
     const pick = every ? vals : [...new Set([vals[0], vals[vals.length - 1], vals[1]])];
     const seen = new Map();
     for (const v of pick) {
-      const sp = LK.setLook(base(race, sex), row.key, v);
+      // (a ghost's wisp is hidden under a gown to the floor, which a ghost woman wears in plain clothes: seen in leather)
+      const sp = LK.setLook(row.key === 'wisp' ? { ...base(race, sex), armor: 'leather' } : base(race, sex), row.key, v);
       const s = sig(sp);
       if (seen.has(s)) bad.push(`${race} ${sex} ${row.key}: ${JSON.stringify(v)} draws the same as ${JSON.stringify(seen.get(s))}`);
       seen.set(s, v);

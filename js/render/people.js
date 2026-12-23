@@ -100,9 +100,13 @@ import { VX } from './vox.js';
     // a tunic's skirt to mid-thigh (men and boys): a hollow shell, so the legs swing inside it
     const tunic = !L.dress && L.tunic !== false;
     let tunicHem = Wt;
+    // cover: the hollow inside a tunic's or a dress's skirt, from its hem up (the inner radii across and front to back at
+    // a height), for whatever must stay under it (folk.js ghostWisp)
+    let cover = null;
     if (tunic) {
       tunicHem = Math.round(Hp - (kind === 'kid' ? 3.5 : 5.5));
       const span = Wt - 1 - tunicHem;
+      cover = { hem: tunicHem, at: (y) => { const t = Math.max(0, (Wt - 1 - y) / span); return [b.hipW + 0.6 + t * 1.3 - 1.1, b.dW + 0.8 + t * 1.1 - 1.1]; } };
       for (let y = tunicHem; y <= Wt - 1; y++) {
         const t = (Wt - 1 - y) / span, rx = b.hipW + 0.6 + t * 1.3, rz = b.dW + 0.8 + t * 1.1;
         for (let x = -Math.ceil(rx) - 1; x <= Math.ceil(rx) + 1; x++) for (let z = -Math.ceil(rz) - 1; z <= Math.ceil(rz) + 1; z++) {
@@ -159,6 +163,7 @@ import { VX } from './vox.js';
       const skF = halves ? M.part('skirtF', 'hips', [0, Wt - 1, 0]) : skirt, skB = halves ? M.part('skirtB', 'hips', [0, Wt - 1, 0]) : skirt;
       const hem = L.skirtLen === 'mini' ? Math.round(Hp - 5) : L.skirtLen === 'knee' ? Math.round(K + (kind === 'kid' ? 1 : 2)) : pleat ? Math.round(K + 1) : L.long ? 2 : Math.round(K - (kind === 'kid' ? 3 : 7));
       const flare = L.skirtLen === 'mini' ? 1.4 : L.skirtLen === 'knee' ? 2.4 : pleat ? 3.4 : L.long ? 5.4 : (kind === 'kid' ? 2.6 : 4.6), span = Wt - 1 - hem;
+      cover = { hem, at: (y) => { const t = Math.max(0, (Wt - 1 - y) / span); return [b.hipW + 0.8 + flare * Math.pow(t, 1.1) - 1.2, b.dW + 1.2 + flare * 0.8 * t - 1.2]; } };
       const trim = L.trim || tint(L.dress, 0.3);
       for (let y = hem; y <= Wt - 1; y++) {
         const t = (Wt - 1 - y) / span, rx = b.hipW + 0.8 + flare * Math.pow(t, 1.1), rz = b.dW + 1.2 + flare * 0.8 * t;
@@ -901,7 +906,7 @@ import { VX } from './vox.js';
     // skirtK: what the skirt covers, for the walk (render/models.js animate): 'long' to the floor, 'dress' to mid-calf,
     // 'knee' or 'mini' (the legs swing free below it)
     const skirtK = L.dress ? (L.long ? 'long' : L.skirtLen || (kind === 'kid' ? 'knee' : 'dress')) : null;
-    M.raw = { kind, b, fem, K, Hp, Wt, Sh, E, Wr, B, topRow, armX, chestX, W, Z0, FZ, HR, hcz, hrx, hrz, skin, skin2, hairC, hairD, eyeC, inSkull, frontOf, backOf, prof, tunicHem, skirtK };
+    M.raw = { kind, b, fem, K, Hp, Wt, Sh, E, Wr, B, topRow, armX, chestX, W, Z0, FZ, HR, hcz, hrx, hrz, skin, skin2, hairC, hairD, eyeC, inSkull, frontOf, backOf, prof, tunicHem, skirtK, cover };
     return M;
   }
 

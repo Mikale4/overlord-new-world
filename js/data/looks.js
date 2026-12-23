@@ -187,7 +187,7 @@ const RACE_ROWS = {
   magical_beast: [choice('horns', 'Horns', [[null, 'None'], ['antlers', 'Antlers'], ['crystal', 'Mana crystal'], ['ram', 'Ram']], 'Race'), choice('ears', 'Ears', [[null, 'Tall'], ['tufted', 'Tufted'], ['round', 'Round']], 'Race'),
     choice('mane', 'Mane', [[null, 'Ruff'], ['long', 'Long'], ['none', 'Sleek']], 'Race'), choice('tailShape', 'Tail', [[null, 'Plume'], ['twin', 'Twin tails'], ['club', 'Scaled club']], 'Race')],
   death_knight: [swatch('veins', 'Veins of light', [0xff3a1a, 0x8a4aff, 0x3affa0], 'Race', 'None')],
-  ghost: [choice('wisp', 'Below the waist', [[null, 'A trailing wisp'], ['short', 'Fading out'], ['chains', 'Chained']], 'Race')],
+  ghost: [choice('wisp', 'Below the waist (hidden under a long robe or gown)', [[null, 'A trailing wisp'], ['short', 'Fading out'], ['chains', 'Chained']], 'Race')],
   succubus: [choice('horns', 'Horn shape', [[null, 'Curled'], ['straight', 'Straight'], ['small', 'Small']], 'Race'), swatch('wings', 'Wings', [0xf4f0e8, 0x6a1a2a, 0x3a2a5a, 0x8a8a90], 'Race', 'Black')],
 };
 export const RACE_KEYS = [...new Set(Object.values(RACE_ROWS).flat().map((r) => r.key))];

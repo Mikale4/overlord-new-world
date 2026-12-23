@@ -931,16 +931,35 @@ function wings(M, r, col, dark, pairs = 1, hip = false, tip = null) {
   return out;
 }
 // A ghost's lower body (this game's design): the legs gone, and a wisp that tapers from the hips and trails behind,
-// or fades out short, or trails with the chains it was buried in.
+// or fades out short, or trails with the chains it was buried in. Under a skirt, a robe or a tunic (people.js cover)
+// the wisp hangs straight down inside it and only trails behind below the hem; under a robe to the floor none of it
+// shows. The part inside is drawn on the hips, so it moves with the skirt; only what is below the hem swings.
+// Returns whether any of it trails below (a 'tail' part).
 function ghostWisp(M, r, col, kind) {
   for (const n of ['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR']) if (M.parts[n]) carve(M.parts[n].grid, () => true);
-  const t = M.part('tail', 'hips', [0, r.Hp, 0]), R0 = r.b.hipW - 0.4, pale = tint(col, 0.35), len = kind === 'short' ? 0.45 : 1;
-  const n = Math.round(30 * len);
+  const R0 = r.b.hipW - 0.4, pale = tint(col, 0.35), len = kind === 'short' ? 0.45 : 1, top = r.Hp + 1, bot = 3;
+  const n = Math.round(30 * len), cov = r.cover, k0 = cov ? Math.max(0, Math.min(1, (top - cov.hem + 1) / (top - bot))) : 0;
+  const hips = M.parts.hips.grid, under = k0 < len;
+  const t = under ? M.part('tail', 'hips', [0, r.Hp, 0]) : null;
   for (let i = 0; i <= n; i++) {
-    const k = i / 30, rad = R0 * (1 - k * 0.85), y = r.Hp + 1 - k * (r.Hp - 3), z = -Math.pow(k, 1.6) * 12, x = Math.sin(k * 5) * 1.5 * k;
-    t.ell(x, y, z, rad, 1.2, rad, (X, Y, Z) => (H(X, Y, Z) < 0.3 + k * 0.4 ? pale : col));
+    const k = i / 30, y = top - k * (top - bot), tone = (X, Y, Z) => (H(X, Y, Z) < 0.3 + k * 0.4 ? pale : col);
+    let rad = R0 * (1 - k * 0.85);
+    if (!t || k < k0) {                                      // inside the skirt: straight down, and narrower than it
+      const [ix, iz] = cov.at(Math.max(cov.hem, Math.round(y)));
+      hips.ell(0, y, 0, Math.max(0.5, Math.min(rad, ix - 1.2)), 1.2, Math.max(0.5, Math.min(rad, iz - 1.2)), (X, Y, Z) => (hips.has(X, Y, Z) ? -1 : tone(X, Y, Z)));
+      continue;
+    }
+    const u = k0 ? (k - k0) / (1 - k0) : k, z = -Math.pow(u, 1.6) * 12 * (1 - k0), x = Math.sin(u * 5) * 1.5 * u;
+    t.ell(x, y, z, rad, 1.2, rad, tone);
   }
-  if (kind === 'chains') for (let i = 0; i < 7; i++) { const y = r.Hp - 1 - i * 2.2, z = -i * 1.6 - 1; for (const s of [-1, 1]) { const x = s * (R0 * (1 - i / 10) + 0.5); t.set(Math.round(x), Math.round(y), Math.round(z), i % 2 ? 0x5a5e66 : 0x8a8e96); t.set(Math.round(x), Math.round(y) - 1, Math.round(z), 0x5a5e66); } }
+  // the chains hang from the hips along the wisp; under a skirt, only the links below the hem show
+  if (kind === 'chains' && t) for (let i = 0; i < 7; i++) {
+    const y = r.Hp - 1 - i * 2.2, k = (top - y) / (top - bot);
+    if (cov && k < k0) continue;
+    const z = cov ? -Math.pow((k - k0) / (1 - k0), 1.6) * 12 * (1 - k0) - 1 : -i * 1.6 - 1;
+    for (const s of [-1, 1]) { const x = s * (R0 * (1 - i / 10) + 0.5); t.set(Math.round(x), Math.round(y), Math.round(z), i % 2 ? 0x5a5e66 : 0x8a8e96); t.set(Math.round(x), Math.round(y) - 1, Math.round(z), 0x5a5e66); }
+  }
+  return !!t;
 }
 // A Death Knight's veins of light (this game's): glowing lines running through the dead flesh of the arms, the chest
 // and the face.
@@ -1411,7 +1430,7 @@ function dressFolk(sp, R, D) {
   if (R.brow) ogreBrow(M, r, skin);
   if (R.zombie) { zombieRot(M, r); if (sp.stitches) zombieStitches(M, r); }
   if (sp.veins != null) deathVeins(M, r, sp.veins);
-  if (R.ghost) ghostWisp(M, r, sp.skin ?? skin, sp.wisp);
+  const wisp = R.ghost && ghostWisp(M, r, sp.skin ?? skin, sp.wisp);
   const extras = [];
   if (R.tail) { tail(M, r, sp.tailCol ?? skin, race === 'demon' && sp.tailCol == null ? 0x2a2020 : null); extras.push('tail'); }
   if (!R.bird && (R.wings || sp.wings)) extras.push(...wings(M, r, sp.wings || R.wings, race === 'demon', R.halo ? Math.max(1, Math.min(3, sp.wingPairs || 1)) : 1, false, sp.wingTips ?? null));
@@ -1421,7 +1440,7 @@ function dressFolk(sp, R, D) {
   if (R.goat) { shortTail(M, r, skin); extras.push('tail'); }
   if (R.bird) extras.push(...wings(M, r, sp.wings ?? skin, false, 1));
   if (R.hipWings) extras.push(...wings(M, r, sp.wings ?? R.hipWings, false, 1, true));
-  if (R.ghost) extras.push('tail');
+  if (wisp) extras.push('tail');
   if (R.serpent) extras.push('tail');
   // headgear
   if (sp.helm === 'greathelm' || sp.helm === 'horned' || sp.helm === 'momon') closedHelm(M, r, sp.helm, sp.helm === 'greathelm' ? (plate ? tint(D.col, 0.05) : 0xa8aeb6) : sp.helm === 'horned' ? 0x1e1c24 : 0x1a1820, sp.helm === 'greathelm' && sp.cape ? sp.cape : null, race === 'skeleton' || R.zombie ? (R.eyes || 0xff4030) : null);

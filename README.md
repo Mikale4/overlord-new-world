@@ -909,7 +909,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     game's): +2 Dexterity, +1 Wisdom, slashing,
     piercing and blunt damage halved, holy +50%, undead, flies, sneaks 20% more quietly, darkvision. No feet (it can
     wear no boots); below the waist it trails away into a wisp (long, short, or bound in chains) and its body (skin,
-    hair and wisp) is drawn half see-through. What it wears and carries is not: clothes, armour, a cloak, a crown, the
+    hair and wisp) is drawn half see-through. The wisp stays under its clothes: under a tunic, leather or a short
+    dress it hangs straight down inside and trails behind only below the hem; under a robe or a gown to the floor none
+    of it shows. What it wears and carries is not: clothes, armour, a cloak, a crown, the
     chains of its wisp, its weapon and shield are drawn solid over it. Its kit is clothes, not armour. Its line: Ghost
     (Chilling Touch; Evasion), then Wraith at level 22 (Wail of the Dead; Mist Form), with branches Poltergeist (Hurl)
     and Phantom Caster (Soul Siphon).

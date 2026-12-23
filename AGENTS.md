@@ -126,6 +126,15 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Ghost: the wisp no longer comes out through the clothes (#353).** The owner (screenshots of Aisha in the Robe of
+  the Archmage): "ghost's "tail" sticking out of the clothes". render/folk.js ghostWisp drew the wisp as its own
+  swinging 'tail' part from the hips, trailing 12 voxels back, so it went through the back of any robe, gown or
+  tunic. Now people.js keeps `cover` in M.raw (a tunic's or a dress skirt's hem and its inner radii by height) and
+  ghostWisp draws the part above the hem straight down on the hips (only where the hips are empty, narrower than the
+  skirt), and only what is below the hem as the 'tail' part, trailing from there; the chains likewise. Under a robe or
+  a gown to the floor there is no 'tail' part at all (extras gets 'tail' only when there is one). The looks row is
+  now "Below the waist (hidden under a long robe or gown)". Tests: ghost_look (new: robe and gown hide it, leather
+  and a man's tunic trail it, no tail to swing under the robe), races4 and looks now check the wisp in leather.
 - **Ranked Ladder board: team portraits, twelve to a page (#352).** The owner: the leaderboard "just shows their
   names", "I should not be scrolling so much", "changed into portraits of the teams", "more compact". ui/pgui.js
   topHTML: the <table> became .pglb cards (rank, name, rating, W–L, lv, four 30 px faces), PAGE = 12 with page

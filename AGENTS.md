@@ -127,11 +127,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 
 Done, and deployed:
 - **A long fight hits harder (#374).** Owner: "New rule in battle: after 40 rounds, every 5 rounds damage will be
-  increased by 15%. This goes for everyone on the battlefield." `RAMP`/`rampAt(round)` (rpg/combat.js): 1 up to round
-  44, then +0.15 at 45, 50, 55... (added, not compounded), read live as `battle.ramp`. Applied once, at the top of
+  increased by 15%. This goes for everyone on the battlefield." Then: "the damage
+  increase should be after round 20 ... it should still be 15. Um, at round 30, the skip button will be available
+  instead of round 40." (`SKIP_AFTER`, game/battleview.js.) `RAMP`/`rampAt(round)` (rpg/combat.js): 1 up to round
+  24, then +0.15 at 25, 30, 35... (added, not compounded), read live as `battle.ramp`. Applied once, at the top of
   `damage()`; a share of a blow already dealt (arc, Wings of Ruin, guardians' pull/contempt/redirect) passes
-  `grown: true` so it is not grown twice, and `execute` skips it. The forecast (note "Long fight +N%") and battleai's
-  sums multiply by it. `countRound` emits `{type:'ramp', pct}` → battleview banner; `.bt-round .grow` shows it.
+  `grown: true` so it is not grown twice, and `execute` skips it. The forecast (note "Long fight +N%"), battleai's
+  sums and the danger rating's paper fight (threat.js) multiply by it. `countRound` emits `{type:'ramp', pct}` → battleview banner; `.bt-round .grow` shows it.
   tests/longfight.test.mjs.
 - **The arenas are apart from the world (#371).** The owner: "In the arena, all arena modes, everyone is on a fresh plate.
   They're all healthy ... that shouldn't stick to them in the real world." Replaces "Arenas heal everyone after a fight".
@@ -774,7 +776,7 @@ Done, and deployed:
   `round` and `roundIn`, a plain uid list so coopbattle.js pack keeps it) ends a round once every live non-prop unit
   has had a turn. battleview.js: `.bt-round` chip at the head of `.bt-order` (sticky on a phone), `canSkip` (a
   bout watched from the stands at once, as before; any fight of yours, the Ranked Ladder included, from SKIP_AFTER =
-  40; never `b.shared` or `skipStuck`), `startSkip` (your side to Auto, flush waits/tweens, Auto takes your turn if
+  30 (40 until #374); never `b.shared` or `skipStuck`), `startSkip` (your side to Auto, flush waits/tweens, Auto takes your turn if
   it was yours), `advance` yields every ~30 ms while skipping and `skipTick` snaps the models; it gives up on a
   stand-off: `skipProgress` (no side's HP share, the fallen as 0 and summons left out, set a new low by 1% for
   STANDOFF = 60 rounds) or SKIP_CAP = 600 rounds. (A flat 150-round cap cut off a fight that was only dragging.) `afterAction` now hands the rest of a turn to Auto whenever Auto is on (it only did in

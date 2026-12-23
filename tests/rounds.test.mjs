@@ -61,15 +61,15 @@ test('the count packs as plain data, as a co-op battle is sent (game/coopbattle.
   assert.deepEqual(f.roundIn, b.roundIn);
 });
 
-test('Skip: at once for a bout watched from the stands, only from round 40 in a fight of yours, never in a shared one', () => {
+test('Skip: at once for a bout watched from the stands, only from round 30 in a fight of yours, never in a shared one', () => {
   const v = Object.create(BattleView.prototype);
   v.b = { state: 'active', round: 3, turn: 12 }; v.watch = null; v.over = false; v.skip = false; v.auto = false;
   assert.equal(v.roundNow(), 3);
   assert.equal(v.canSkip(), false, 'round 3: not yet');
-  v.b.round = 39; v.auto = true;
-  assert.equal(v.canSkip(), false, 'round 39, even on Auto: not yet');
-  v.b.round = 40; v.auto = false;
-  assert.equal(v.canSkip(), true, 'round 40: offered');
+  v.b.round = 29; v.auto = true;
+  assert.equal(v.canSkip(), false, 'round 29, even on Auto: not yet');
+  v.b.round = 30; v.auto = false;
+  assert.equal(v.canSkip(), true, 'round 30: offered');
   v.skipStuck = true;
   assert.equal(v.canSkip(), false, 'a skip that gave up on a stand-off is not offered again');
   v.skipStuck = false;
@@ -80,8 +80,8 @@ test('Skip: at once for a bout watched from the stands, only from round 40 in a 
   assert.equal(v.roundNow(), 1, 'a bout counts as its bell does');
   v.watch.play = true; v.auto = true;
   assert.equal(v.canSkip(), false, 'your own bout (the Ranked Ladder), even on Auto: not in round 1');
-  v.b.turn = 2 * 40;
-  assert.equal(v.canSkip(), true, 'your own bout in round 40');
+  v.b.turn = 2 * 30;
+  assert.equal(v.canSkip(), true, 'your own bout in round 30');
   v.over = true;
   assert.equal(v.canSkip(), false, 'over');
 });

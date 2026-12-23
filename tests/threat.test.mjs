@@ -14,8 +14,9 @@ import { senseRate } from '../js/sim/senses.js';
 
 const flat = () => ({ w: 13, h: 11, ox: 0, oz: 0, height: new Int16Array(143).fill(20), blocked: new Uint8Array(143), water: new Uint8Array(143), blockH: new Float32Array(143) });
 const KEY = { fighter: 'str', warrior: 'str', ranger: 'dex', thief: 'dex', cleric: 'wis', mage: 'int', monk: 'dex', druid: 'wis' };
+let heroes = 0; // (each with rolls of their own, but the same ones every time this is run: rpg/character.js rollSeed)
 const hero = (cls, lvl, race = 'human') => {
-  const c = newCharacter({ name: cls, race, cls, equip: startingKit(race, cls).equip, attrs: { str: 13, dex: 13, con: 13, int: 13, wis: 13, cha: 10, [KEY[cls]]: 16 } });
+  const c = newCharacter({ name: cls, race, cls, equip: startingKit(race, cls).equip, attrs: { str: 13, dex: 13, con: 13, int: 13, wis: 13, cha: 10, [KEY[cls]]: 16 }, rollSeed: 7919 * ++heroes });
   for (let i = 1; i < lvl; i++) { gainXP(c, 1e6); addClassLevel(c, cls); }
   c.pendingLevels = 0; c.hp = 9999; c.mp = 9999; c.sp = 9999;
   return c;

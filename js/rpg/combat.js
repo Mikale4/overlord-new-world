@@ -26,9 +26,9 @@ const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen', 'shutdown']); // 
 const STANCES = new Set(['defend', 'fortress', 'guard', 'overwatch']); // last until the unit's next turn starts
 const MAGIC_SCHOOL = { arcane: 1, necro: 1, nature: 1, divine: 1, song: 1, spirit: 1, worship: 1, trick: 1 }; // trick: Trap Trick's card magic (rpg/trickery.js)
 const MENTAL = new Set(['fear', 'charm', 'sleep', 'taunt', 'atk_down']);
-// The longer a fight drags on, the harder everyone in it hits (the owner's rule): past round 40, every fifth round
-// (45, 50, 55...) adds 15% to all the damage dealt on the field, by either side and by the ground itself, until it ends.
-export const RAMP = { after: 40, every: 5, step: 0.15 };
+// The longer a fight drags on, the harder everyone in it hits (the owner's rule): past round 20, every fifth round
+// (25, 30, 35...) adds 15% to all the damage dealt on the field, by either side and by the ground itself, until it ends.
+export const RAMP = { after: 20, every: 5, step: 0.15 };
 export const rampAt = (round) => 1 + RAMP.step * Math.max(0, Math.floor(((round || 0) - RAMP.after) / RAMP.every));
 // Festering: what a heal restores on a festering body (the rest is lost)
 export { FESTER_HEAL };

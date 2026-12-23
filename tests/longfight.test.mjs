@@ -1,5 +1,5 @@
-// A fight that drags on (rpg/combat.js RAMP). The owner: "after 40 rounds, every 5 rounds damage will be increased by
-// 15%. This goes for everyone on the battlefield."
+// A fight that drags on (rpg/combat.js RAMP). The owner: "every 5 rounds damage will be increased by 15%. This goes
+// for everyone on the battlefield", then "the damage increase should be after round 20 ... it should still be 15."
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 };
@@ -16,17 +16,17 @@ const dealTo = (b, round) => {
   return out;
 };
 
-test('nothing changes up to round 44; then +15% at 45, 50, 55 and on', () => {
-  for (const r of [0, 1, 40, 41, 44]) assert.equal(rampAt(r), 1, `round ${r}`);
-  assert.equal(rampAt(45), 1.15); assert.equal(rampAt(49), 1.15);
-  assert.equal(rampAt(50), 1.3); assert.ok(Math.abs(rampAt(55) - 1.45) < 1e-9); assert.ok(Math.abs(rampAt(100) - 2.8) < 1e-9);
+test('nothing changes up to round 24; then +15% at 25, 30, 35 and on', () => {
+  for (const r of [0, 1, 20, 21, 24]) assert.equal(rampAt(r), 1, `round ${r}`);
+  assert.equal(rampAt(25), 1.15); assert.equal(rampAt(29), 1.15);
+  assert.equal(rampAt(30), 1.3); assert.ok(Math.abs(rampAt(35) - 1.45) < 1e-9); assert.ok(Math.abs(rampAt(80) - 2.8) < 1e-9);
 });
 
 test('everyone on the field hits harder, either side, and so do fire, poison and the ground', () => {
   const b = fight(), [a, e] = b.units;
   const hit = (t, src, o) => b.damage(t, 100, 'true', src, o);
   assert.equal(hit(e, a), 100); assert.equal(hit(a, e), 100);
-  b.round = 50;
+  b.round = 30;
   assert.equal(hit(e, a), 130, 'yours'); assert.equal(hit(a, e), 130, 'theirs');
   assert.equal(hit(a, null, { dot: true }), 130, 'what lingers'); assert.equal(hit(e, null, { env: true }), 130, 'the ground');
   assert.equal(hit(a, e, { grown: true }), 100, 'a share of a blow already grown is not grown twice');
@@ -37,7 +37,7 @@ test('lightning arcing on through the water takes half of the blow, grown once',
   const [a, x, y] = b.units;
   for (const u of [x, y]) { u.hp = u.maxHp = 100000; u.resist = {}; u.statuses.push({ id: 'wet', turns: 9 }); }
   [y.x, y.z] = [x.x, x.z + 1];
-  b.round = 45; b.events.length = 0;
+  b.round = 25; b.events.length = 0;
   b.damage(x, 1000, 'lightning', a, { spell: true });
   const got = b.events.filter((v) => v.type === 'damage').map((v) => v.amount);
   assert.equal(got[0], 1725); // 1000 x 1.5 (soaked) x 1.15
@@ -46,7 +46,7 @@ test('lightning arcing on through the water takes half of the blow, grown once',
 
 test('the rise is told once each time, as the round comes round', () => {
   const b = fight();
-  const said = dealTo(b, 56).filter((e) => e.type === 'ramp').map((e) => e.pct);
+  const said = dealTo(b, 36).filter((e) => e.type === 'ramp').map((e) => e.pct);
   assert.deepEqual(said, [15, 30, 45]);
 });
 
@@ -54,7 +54,7 @@ test('the forecast and Auto count it', () => {
   const b = fight(), [a, e] = b.units;
   [a.x, a.z, e.x, e.z] = [5, 5, 6, 5];
   const was = b.forecast(a, e, 'attack'), exp = b.plainHit(a, e), kill = b.expectedHit(a, e);
-  b.round = 60;
+  b.round = 40;
   const now = b.forecast(a, e, 'attack');
   assert.ok(Math.abs(now.max / was.max - 1.6) < 0.06, `${was.max} -> ${now.max}`);
   assert.ok(now.notes.includes('Long fight +60%'));

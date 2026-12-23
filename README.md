@@ -2419,7 +2419,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   stands at the head of the turn order in every fight. A round ends once everyone on the field has had a turn in it;
   someone quick enough to come round again first (hasted, a fast beast) takes that turn in the same round, and the
   fallen don't hold a round open. A bout with a bell shows "of 80". **Skip** appears in a fight of yours only once
-  it is still going in **round 40**, when it is plainly dragging or neither side can kill the other. It hands your
+  it is still going in **round 30**, when it is plainly dragging or neither side can kill the other. It hands your
   side to Auto and fights the rest out at once, the field racing on to the end, and the result says "Skipped to the
   end: over in round N". A fight that only drags is skipped to its end, however long it takes. A real stand-off is
   not: when 60 rounds go by with neither side losing ground (nobody falls, and neither side's health sets a new low
@@ -2428,9 +2428,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   shared with other players, since every game there plays the same turns as they come. A fight between two players is
   the exception: Skip there goes by vote, from round 1 (see Fighting other players). A bout you only watch from the
   stands can be skipped at once, as before.
-- **A long fight hits harder** (rpg/combat.js RAMP, rampAt; tests/longfight.test.mjs). Once a fight is past round 40,
-  every fifth round (45, 50, 55 and on) adds 15% to all the damage on the field until it ends: +15% from round 45,
-  +30% from round 50, +45% from round 55. It counts for everyone, your side and theirs, and for fire, poison and the
+- **A long fight hits harder** (rpg/combat.js RAMP, rampAt; tests/longfight.test.mjs). Once a fight is past round 20,
+  every fifth round (25, 30, 35 and on) adds 15% to all the damage on the field until it ends: +15% from round 25,
+  +30% from round 30, +45% from round 35. It counts for everyone, your side and theirs, and for fire, poison and the
   ground as well. Healing does not grow with it, so a fight that only drags comes to an end. A banner tells you each
   time it rises, the round at the head of the turn order shows how much it is now, and the forecast and Auto count it.
 - **Experience is not split.** Everyone in your party gets the whole of a battle's experience, as much as if they
@@ -2620,7 +2620,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     away. **Find opponent:** the save program picks a defence near your rating and level and the fight's seed, and you
     see their four with big moving portraits. Then **choose your four** to attack with (the game remembers the last
     four, and the picker stays on screen). **Fight** it as any fight of yours: your four are yours to move by hand,
-    or switch Auto on (and off again) whenever you like, and Skip to the end once the bout is still going in round 40; their defence fights
+    or switch Auto on (and off again) whenever you like, and Skip to the end once the bout is still going in round 30; their defence fights
     on Auto. Or take **Just the result**, both sides on Auto. No items and no fleeing either way, and the bell and the
     judges' decision as in any bout. Ratings work as in chess:
     everyone starts at 1000, and beating a side rated above you gains more. **Tiers by rating** (this game's own

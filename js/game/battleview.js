@@ -46,7 +46,7 @@ const SPEEDS = [1, 1.5, 2, 3, 4];
 // still going after scores of rounds, dragged out or with neither side able to kill the other (the owner: "skip
 // should only be used after scores of rounds"). A skip gives up on a stand-off, and the fight is watched again, once
 // STANDOFF rounds go by with neither side losing ground (skipProgress), or SKIP_CAP rounds in all.
-const SKIP_AFTER = 40, STANDOFF = 60, SKIP_CAP = 600;
+const SKIP_AFTER = 30, STANDOFF = 60, SKIP_CAP = 600;
 // events that start something new, so an area blow's side-by-side reactions stop before them
 const VOLLEY_END = new Set(['act', 'move', 'teleport', 'summon', 'arrive', 'end']);
 // how far into each melee swing (0..1 of the animation) the weapon meets the target

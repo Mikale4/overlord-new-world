@@ -7,7 +7,7 @@
 // drunk, until one side is down. How much of your side is left standing (or of theirs) is the edge, and the
 // edge is turned into a rating by bands measured against 600 real battles fought on auto by the
 // combat engine (tests/threat.test.mjs checks the bands still hold).
-import { Battle, countNames } from './combat.js';
+import { Battle, countNames, rampAt } from './combat.js';
 import { ABILITIES } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
 import { racialLevel, jobLevel } from './character.js';
@@ -183,14 +183,17 @@ function fight(b, A, E, inv, L, o = {}) {
     }
     if (ta == null || te == null) break;
     if (t >= nextAt) { nextAt = e.filter((x) => x.at > t).reduce((m, x) => Math.min(m, x.at), Infinity); te = pick(a, e); }
-    const hitA = a.reduce((s, x) => s + (x.hp > 0 && (!x.melee || t >= 0.6) ? x.dpt[ta] * x.sp * (1 - (x.heal > 0 ? busyA : 0)) : 0), 0) * dt;
+    // a fight that drags on hits harder, both ways (combat.js RAMP); a round is over once the slowest has had a turn
+    const slow = Math.min(...a.map((x) => (x.hp > 0 ? x.sp : Infinity)), ...e.map((x) => (x.hp > 0 && x.at <= t ? x.sp : Infinity)));
+    const grown = rampAt(1 + Math.floor(t * slow));
+    const hitA = a.reduce((s, x) => s + (x.hp > 0 && (!x.melee || t >= 0.6) ? x.dpt[ta] * x.sp * (1 - (x.heal > 0 ? busyA : 0)) : 0), 0) * dt * grown;
     let hitE = 0;
-    for (const x of e) if (x.hp > 0 && x.at <= t && (!x.melee || t >= x.at + 0.6)) { const h = x.dpt[te] * x.sp * (1 - (x.heal > 0 ? busyE : 0)) * dt; hitE += h; x.dealt += h; }
+    for (const x of e) if (x.hp > 0 && x.at <= t && (!x.melee || t >= x.at + 0.6)) { const h = x.dpt[te] * x.sp * (1 - (x.heal > 0 ? busyE : 0)) * dt * grown; hitE += h; x.dealt += h; }
     e[ta].hp -= hitA; a[te].hp -= hitE;
     for (const [side, j] of [[a, ta], [e, te]]) for (const x of side) {
       if (x.hp <= 0 || x.at > t || (x.melee && t < x.at + 0.6)) continue;
-      if (x.ctr[j]) x.hp -= x.ctr[j] * x.sp * dt;
-      if (x.u.s.drain && x.melee) x.hp = Math.min(x.max, x.hp + x.dpt[j] * x.sp * dt * x.u.s.drain);
+      if (x.ctr[j]) x.hp -= x.ctr[j] * x.sp * dt * grown;
+      if (x.u.s.drain && x.melee) x.hp = Math.min(x.max, x.hp + x.dpt[j] * x.sp * dt * grown * x.u.s.drain);
     }
     for (const x of e) if (x.out && x.hp > 0 && x.hp < x.out) x.hp = 0;
     // healers mend whoever is being hit, as far as their turns allow; regeneration ticks on its own

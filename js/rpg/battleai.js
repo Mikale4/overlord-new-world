@@ -343,6 +343,7 @@ export const BattleAI = {
   },
   // Chance a status lands, as applyStatus works it out.
   landChance(src, t, ch, sid, ab) {
+    if (ab?.below && t.lvl >= ab.below && this.hostile(src, t)) return 0; // Command Mantra: too strong to be ordered
     return clamp(this.landOdds(src, t, ch, sid, ab), 0, 1);
   },
   // What putting status sid on t is worth, in HP.
@@ -482,7 +483,7 @@ export const BattleAI = {
     // Trap Trick's umbrella (rpg/trickery.js tkMult): 40% off what is shot, thrown or cast at her
     if (sid === 'brolly') return harm.reduce((s, h) => s + h.e * (h.spell ? 1 : h.far) * 0.4, 0) * Math.min(turns, 2) * keep(turns) + (C.foes.some((f) => f.abilities?.some((id) => ABILITIES[id]?.push)) ? 1 : 0);
     if (sid === 'mindward') return C.foes.some((f) => f.abilities.some((id) => (ABILITIES[id]?.status || []).some(([x]) => x === 'charm' || x === 'fear' || x === 'sleep'))) ? 3 + d * 0.3 : 0.5;
-    const nuke = t.abilities?.some((id) => ABILITIES[id]?.kind === 'spell' && ABILITIES[id].power && !this.canUse(t, id));
+    const nuke = t.abilities?.some((id) => ABILITIES[id]?.kind === 'spell' && ABILITIES[id].power && !ABILITIES[id].superTier && !this.canUse(t, id)); // metamagic never touches super-tier magic
     if (sid === 'twin' || sid === 'triplet' || sid === 'widen') return nuke ? d * (sid === 'triplet' ? 1.6 : sid === 'twin' ? 0.8 : 0.35) : 0;
     if (sid === 'penetrate') return nuke && C.foes.some((f) => f.s.spellImmune) ? d * 0.6 : 0;
     if (sid === 'silentcast') return this.has(t, 'hidden') && nuke ? d * 0.3 : 0;
@@ -717,7 +718,7 @@ export const BattleAI = {
         if (fed > 0) { s -= Math.min(fed, t.maxHp - t.hp) * 1.5 + 6; continue; }
         let v = Math.min(exp, t.hp);
         if (ab.execute && !t.boss && t.hp - exp < t.maxHp * ab.execute) v = t.hp;
-        if (ab.slay && !t.boss && !t.tags.includes('undead') && !t.tags.includes('construct') && exp < t.hp) v += (t.hp - exp) * ab.slay[0] * 0.6;
+        if (ab.slay && exp < t.hp) v += (t.hp - exp) * this.slayOdds(u, t, ab); // instant death, by levels (combat.js slayOdds)
         if (exp >= t.hp * 0.95 || v >= t.hp) v += 12 + this.dps(t) * 2 + (t.boss ? 30 : 0) + (u.traits.has('opportunist') ? 6 : 0);
         for (const [sid, ch, turns, val] of ab.status || []) s += this.statusValue(u, t, sid, ch, turns, val, C, ab) * (exp >= t.hp ? 0 : 1);
         // life drunk back with every blow: the art's own lifesteal, and a draining weapon's (Bloodthirst) on weapon blows,
@@ -1109,6 +1110,7 @@ export const BattleAI = {
     return C;
   },
   runAI(u) {
+    u.aiTurns = (u.aiTurns | 0) + 1; // its own turns so far (bestPlan: the Tomb's own open with their best)
     if(u.frameId && !u.insideFrame && this.canMove(u)){
       const f=this.units.find(v=>v.uid===u.frameId);
       if(f?.alive && (f.noMp || u.mp>=100) && (u.hp<u.maxHp*.7 || this.foesOf(u).some(v=>v.lvl>=u.lvl*.65)))
@@ -1203,7 +1205,8 @@ export const BattleAI = {
     const posOf = (n) => (n === start || (n.x === start.x && n.z === start.z) ? bestAfter : pos.get(n.x + ',' + n.z)) - n.cost * 0.1;
     let best = null, bs = -Infinity, bestDo = null, bsDo = -Infinity; // bestDo: the best that is not a buff or a guard
     // a monster keeps its super-tier magic back until it is hurt or faces an army, the way the story's mightiest do
-    const holdBack = u.kind === 'monster' && u.hp > u.maxHp * 0.6 && this.units.filter((v) => v.alive && this.hostile(u, v)).length < 6;
+    // (owner's rule) except the Tomb's own (u.allOut): they open every battle with everything they have
+    const holdBack = u.kind === 'monster' && !u.allOut && u.hp > u.maxHp * 0.6 && this.units.filter((v) => v.alive && this.hostile(u, v)).length < 6;
     // one who toys with his foes (u.toying: his own turns of it left; game/raid.js) lets them come at him: nothing that
     // strikes many at once, nothing past the third tier, until the turns run out or he is hurt
     const toy = u.toyTurn && u.hp > u.maxHp * 0.75;
@@ -1221,10 +1224,15 @@ export const BattleAI = {
       if (!ab || ab.fieldOnly || (ab.kind === 'utility' && !ab.teleportBehind && !ab.tk) || ab.worship) continue; // prayers and chants: below
       const selfOnly = ab.target === 'self' && !ab.power && !ab.aoe;
       const later = look ? look(id) : 0;
+      // (owner's rule) the Tomb's own (u.allOut) open every battle with their best: in their first three turns their
+      // super-tier, once-a-battle, seventh-tier-and-up and long-cooldown arts count for more, so they are spent at the
+      // start and not kept back (but not Perfect Warrior, which would silence a caster for the rest of the fight). An
+      // art that would do nothing here (an order the foe is too strong to obey) is worth nothing all the same.
+      const opening = u.allOut && (u.aiTurns | 0) <= 3 && (ab.superTier || ab.uses || (ab.tier ?? 0) >= 7 || (ab.cd ?? 0) >= 3) && !ab.selfStatus?.some(([sid]) => sid === 'silence') ? 1.35 : 1;
       for (const n of selfOnly ? [start] : reach) {
         if ((ab.charge || ab.still) && n !== start) continue; // a charge is the move; an aimed shot needs you not to have moved
         for (const [tx, tz] of this.targetCells(u, id, n.x, n.z)) {
-          const v = this.planValue(u, id, ab, n, tx, tz, C, start) + later;
+          const v = (this.planValue(u, id, ab, n, tx, tz, C, start) + later) * opening;
           if (v <= 0.5) continue;
           // a charge ends next to its target: value that cell, not the start
           let p = posOf(n);

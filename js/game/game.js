@@ -2862,6 +2862,8 @@ export class Game {
     const rain = !indoors && !this.world.isSolid(Math.floor(pos.x), Math.floor(pos.y) + 3, Math.floor(pos.z)) && (this.weather?.rain || 0) > 0.15 && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
     // the world's difficulty (rpg/difficulty.js): its foes as hard as it makes them, those coming to the noise too
     if (!DF.friendly(o.meta)) { DF.toughen(o.enemies, S); DF.toughen(coming, S); }
+    // (owner's rule) in the Tomb's own fights everyone on its side opens with their best (rpg/battleai.js bestPlan)
+    if (o.meta?.nazarick) for (const u of o.enemies || []) if (u.kind === 'monster') u.allOut = true;
     const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, fleeBonus: o.fleeBonus, title: o.title || 'Battle', ctx: { sun, rain, ...this.battleLand(indoors) }, placement: { anchor, dir }, surprise: o.surprise || null, coming, war: o.war, bossMods: o.bossMods });
     // none of them on ground your side can get to (across deep water, beyond a wall or a drop): there is no fight to
     // be had from here (a battle with nobody in it would never end)

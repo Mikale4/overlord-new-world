@@ -126,6 +126,27 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The Tomb's fighters: their kits, all out, and instant death by levels (#357).** The owner: "make sure all tomb
+  combatants have their real kits from the anime/light novel and that the AI knows how to use them. they should
+  start every battle off with using all of best skills and spells and everything else. ... the higher level ainz
+  is from the target, the more successful the instead death spells are (they have a % to to be successful)".
+  - Kits are in data/monsters.js. Three new records are in data/abilities.js:
+    - despair_aura_v (slay 0.3);
+    - frost_aura;
+    - command_mantra (`below: 40`, checked in combat.js applyStatus and battleai.js landChance).
+  - Albedo carries no shield, so she has no shield_bash.
+  - **allOut:**
+    - Set on the Tomb's own by TOMB_OWN in data/monsters.js, and by game.js startBattle for every monster in a
+      meta.nazarick fight.
+    - battleai.js bestPlan skips holdBack for them. In their first 3 turns (u.aiTurns, counted in runAI), super-tier,
+      `uses`, tier 7+ and cd 3+ arts count ×1.35, except anything that silences its user (Perfect Warrior).
+  - **Instant death:**
+    - combat.js slayOdds = slay[0] × clamp(SLAY.even + SLAY.per × (caster level − foe level), 0, SLAY.top) × will
+      (0.7–1.1), capped at SLAY.max.
+    - trySlay and the AI's planValue both use it.
+  - **Metamagic:** Twin and Triplet no longer copy super-tier spells, and the AI's metamagic value ignores them.
+  - The workers' raid still toys with the workers (u.toying).
+  - Tests: tests/tomb_kits.test.mjs.
 - **Tournament freeze fixed (#356).** The owner: "i tried doing this tournament and clicked on put your name down and
   then the game froze for about 15 seconds". Cause: cupMatches fought 3 trial bouts (simulate) for every other
   match of a 16 draw at once, 21 battles, 3.5 s on the server and much longer on a phone; wagerCard did the same.

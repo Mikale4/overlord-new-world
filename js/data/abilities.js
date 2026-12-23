@@ -238,6 +238,10 @@ export const ABILITIES = {
   infectious_bite: { name: 'Infectious Bite', kind: 'melee', school: 'racial', sp: 4, cd: 2, range: 1, power: 0.9, dtype: 'pierce', target: 'enemy', status: [['poison', 0.75, 3, 3]], desc: 'Zombie. A filthy bite at an adjacent enemy: 90% weapon damage (piercing) and a 75% chance to Poison them for 3 turns.' },
   hellflame: { name: 'Hellflame', kind: 'spell', school: 'racial', mp: 7, cd: 1, range: 5, power: 0.7, base: 9, stat: 'matk', dtype: 'fire', target: 'enemy', status: [['burn', 0.5, 2, 4]], desc: 'Demon. Infernal fire at one enemy within 5 cells: 9 + 70% of your Spell power, with a 50% chance to set them Burning for 2 turns.' },
   fear_aura: { name: 'Aura of Despair', kind: 'debuff', school: 'racial', mp: 8, cd: 4, target: 'self', aoe: 2, status: [['fear', 0.45, 2], ['atk_down', 0.6, 2, 0.2]], desc: 'Each enemy within 2 cells has a 45% chance to become Afraid for 2 turns, and a 60% chance to deal 20% less damage for 2 turns.' },
+  // the Tomb's own arts from the story, as this game plays them (owner's request: their real kits)
+  despair_aura_v: { name: 'Despair Aura V', kind: 'debuff', school: 'racial', mp: 20, cd: 5, target: 'self', aoe: 3, slay: [0.3], status: [['fear', 0.6, 2]], desc: 'Ainz Ooal Gown\'s. The fifth and last of his auras of despair, the one that kills: each enemy within 3 cells may be Afraid for 2 turns (60%), and a living one may simply die (instant death by levels: 9% against one of his own level, more for every level he has over them; never bosses, the undead or constructs).' },
+  frost_aura: { name: 'Frost Aura', kind: 'melee', school: 'racial', sp: 8, cd: 3, target: 'self', aoe: 2, power: 0.8, dtype: 'cold', status: [['slow', 0.6, 2], ['frozen', 0.25, 1]], desc: 'Cocytus\'s. The cold that always hangs about him, let loose: every enemy within 2 cells takes 80% weapon damage as cold, with a 60% chance to be Slowed for 2 turns and 25% to be Frozen for 1.' },
+  command_mantra: { name: 'Command Mantra', kind: 'debuff', school: 'racial', mp: 14, cd: 4, target: 'self', aoe: 3, below: 40, status: [['charm', 0.9, 2]], desc: 'Demiurge\'s. His voice gives an order no weaker mind can refuse: each enemy within 3 cells below level 40 has a 90% chance to be Charmed for 2 turns (they fight their own side; damage breaks it). Nobody of level 40 or more obeys it.' },
   holy_light: { name: 'Radiance', kind: 'spell', school: 'racial', mp: 6, cd: 1, range: 6, power: 0.6, base: 8, stat: 'heal', dtype: 'holy', target: 'enemy', vs: { undead: 1.5, demon: 1.5 }, desc: 'Angel. A beam of holy light at one enemy within 6 cells: 8 + 60% of your Healing power, ×1.5 against undead and demons.' },
   wing_shelter: { name: 'Wing Shelter', kind: 'buff', school: 'racial', mp: 6, cd: 3, range: 1, target: 'ally', status: [['shield', 1, 2, 'heal1']], desc: 'Angel. Shelter an adjacent ally or yourself beneath your wings: a barrier that soaks up 10 + 150% of your Healing power in damage for 2 turns.' },
   chitin: { name: 'Hardened Chitin', kind: 'passive', school: 'racial', mods: { def: 3, resist: { slash: 0.85 } }, desc: 'Insectoid. +3 defence, and slashing damage against you is reduced by 15%.' },
@@ -569,7 +573,7 @@ export function abilityFacts(id) {
   if (A.ignoreDef) f.push(`Ignores ${pct(A.ignoreDef)} of defence`);
   if (A.lifesteal) f.push(`Heals you ${pct(A.lifesteal)} of damage`);
   if (A.execute) f.push(`Kills non-bosses below ${pct(A.execute)} HP`);
-  if (A.slay) f.push(`${pct(A.slay[0])} chance: instant death (living, not bosses)`);
+  if (A.slay) f.push(`instant death by levels: ${pct(A.slay[0] * 0.3)} against an equal, more for every level the caster has over them (living, not bosses)`);
   if (A.dispel) f.push('Strips spells and blessings');
   if (A.reveal) f.push('Finds hidden enemies');
   if (A.blink) f.push('Teleports you');

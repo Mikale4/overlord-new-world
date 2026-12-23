@@ -7,7 +7,9 @@
 // Fields beyond the usual ones (combat.js, game.js castField):
 //   superTier: true     needs total level 70; costs no MP; once a battle; pierces any spell immunity
 //   blink: n            the caster appears on a free cell up to n away
-//   slay: [chance]      a living, non-boss target that survives may simply die (undead and constructs are spared)
+//   slay: [strength]    a living, non-boss target that survives may simply die (undead and constructs are spared);
+//                       the chance turns on levels (rpg/combat.js slayOdds): strength × 0.3 against an equal, more
+//                       for every level the caster has over them
 //   dispel: true        strips the target's helpful effects before anything else
 //   reveal: true        hidden enemies within the area are seen
 //   fieldFx: '...'      what it does outside battle (game.js fieldEffect)
@@ -203,7 +205,7 @@ sp('summon_monster_7', 'Summon Monster (7th Tier)', 7, 'arcane', 'summon', { cd:
 sp('explosion', 'Explosion', 8, 'arcane', 'spell', { cd: 2, range: 9, aoe: 2, target: 'cell', dtype: 'fire', ...roll(8, 0.95), ground: ['fire', 2] },
   (a) => `A huge explosion on a 5×5 area within 9 cells: ${D(a)} to everyone in it, allies included.`);
 sp('death', 'Death', 8, 'necro', 'spell', { cd: 3, range: 6, target: 'enemy', dtype: 'negative', ...roll(8, 0.8), slay: [0.35] },
-  (a) => `Command one living enemy within 6 cells to die: ${D(a)}, and if they live through it, a 35% chance they die anyway (not bosses, the undead or constructs).`);
+  (a) => `Command one living enemy within 6 cells to die: ${D(a)}, and if they live through it, they may die anyway (instant death by levels: 10% on one of your own level, more for every level you have over them; not bosses, the undead or constructs).`);
 sp('astral_smite', 'Astral Smite', 8, 'divine', 'spell', { cd: 2, range: 9, target: 'enemy', dtype: 'holy', ...roll(8, 1.6, 'heal'), sure: true },
   (a) => `A blow from the heavens on one enemy within 9 cells that never misses: ${D(a)}.`);
 sp('crystal_monitor', 'Crystal Monitor', 8, 'arcane', 'utility', { target: 'self', field: true, fieldOnly: true, fieldFx: 'scry' },
@@ -219,9 +221,9 @@ sp('summon_monster_8', 'Summon Monster (8th Tier)', 8, 'arcane', 'summon', { cd:
 sp('gate', 'Gate', 9, 'arcane', 'utility', { target: 'self', field: true, fieldOnly: true, teleport: true, instant: true, gate: true },
   'Outside battle: open a portal to any place you have stood before and walk the whole party through at once. Even from abroad.');
 sp('grasp_heart', 'Grasp Heart', 9, 'necro', 'spell', { cd: 3, range: 6, target: 'enemy', dtype: 'negative', ...roll(9, 1.1), status: [['stun', 1, 1]], slay: [0.5] },
-  (a) => `Crush the heart of one enemy within 6 cells: ${D(a)}; a living one that survives has a 50% chance to die anyway (not bosses), and is stunned for a turn if it lives.`);
+  (a) => `Crush the heart of one enemy within 6 cells: ${D(a)}; a living one that survives may die anyway (instant death by levels: 15% on one of your own level, 50% on one 20 levels below you; not bosses), and is stunned for a turn if it lives.`);
 sp('true_death', 'True Death', 9, 'necro', 'spell', { cd: 4, range: 6, target: 'enemy', dtype: 'negative', ...roll(9, 0.9), slay: [0.6] },
-  (a) => `A death that cannot be undone, on one living enemy within 6 cells: ${D(a)}, then a 60% chance they die (not bosses, the undead or constructs).`);
+  (a) => `A death that cannot be undone, on one living enemy within 6 cells: ${D(a)}, then they may die (instant death by levels: 18% on one of your own level, more for every level you have over them; not bosses, the undead or constructs).`);
 sp('vermilion_nova', 'Vermilion Nova', 9, 'arcane', 'spell', { cd: 2, range: 9, target: 'enemy', dtype: 'fire', ...roll(9, 1.5), status: [['burn', 0.8, 2, 25]] },
   (a) => `A column of crimson fire on one enemy within 9 cells: ${D(a)}, with an 80% chance to set them Burning.`);
 sp('summon_undead_9', 'Summon Undead (9th Tier)', 9, 'necro', 'summon', { cd: 7, target: 'cell', range: 3, summon: { id: 'death_knight', lvl: 55, n: 2, turns: 7 } },
@@ -285,7 +287,7 @@ sp('fallen_down', 'Fallen Down', 11, 'arcane', 'spell', { ...SUPER, range: 12, a
 sp('pantheon', 'Pantheon', 11, 'divine', 'summon', { ...SUPER, target: 'cell', range: 4, summon: { id: 'cherubim_gatekeeper', n: 6, turns: 6 } },
   'Call six Cherubim Gate Keepers onto free cells within 4 cells. They fight for you for 6 turns.');
 sp('ia_shub_niggurath', 'Iä Shub-Niggurath', 11, 'necro', 'spell', { ...SUPER, target: 'self', aoe: 30, dtype: 'negative', ...roll(11, 0.5), slay: [0.6], summonAfter: { id: 'dark_young', n: 2, turns: 6 } },
-  (a) => `A dark sacrifice: ${D(a)} to every living enemy on the field, each with a 60% chance to die outright (not bosses), and two Dark Young rise to fight for you for 6 turns.`);
+  (a) => `A dark sacrifice: ${D(a)} to every living enemy on the field, each of whom may die outright (instant death by levels: 18% on one of your own level, more for every level you have over them; not bosses), and two Dark Young rise to fight for you for 6 turns.`);
 sp('wish_upon_a_star', 'Wish Upon a Star', 11, 'arcane', 'buff', { ...SUPER, target: 'self', wish: true, xpCost: 0.5 },
   'A wish, paid for in experience (half of what your next level needs): everyone on your side is healed in full and every ailment lifted.');
 sp('dark_dream', 'Dark Dream', 11, 'arcane', 'debuff', { ...SUPER, target: 'self', aoe: 30, status: [['sleep', 1, 3]], sure: true },

@@ -34,6 +34,9 @@ const MIND = new Set(['charm', 'fear', 'sleep']);
 // A Bard's odds (landOdds): Presence against Magic Defence × over; each point past it is 1/per of the listed chance,
 // the multiplier kept between lo and hi, and the chance never past cap.
 export const BARD_ODDS = { over: 1.5, per: 50, lo: 0.35, hi: 1.5, cap: 0.95 };
+// instant death by levels (trySlay, slayOdds): the share of a spell's strength against an equal, the share added per
+// level of difference, the most that share can be, and the most any chance can be
+export const SLAY = { even: 0.3, per: 0.035, top: 2, max: 0.95 };
 // The longest a succubus's charm or sleep can hold through blows (Beguiling); a longer one breaks on a blow as any other.
 export const HELD_MAX = 6;
 // Song of the Fall (a Fallen Angel Bard's): a charm's chance on an angel or a human, and how much of its Magic Defence it resists with
@@ -90,7 +93,7 @@ export function unitFromMonster(id, side, o = {}) {
   const acts = (m.abilities || []).filter((a) => ABILITIES[a] && ABILITIES[a].kind !== 'passive');
   if (tr.has('brute') && !acts.includes('charge')) acts.push('charge');
   const u = {
-    uid: o.uid || `${id}_${Math.random().toString(36).slice(2, 7)}`, side, name: o.name || m.name, kind: 'monster', mid: id, lvl: st.lvl, boss,
+    uid: o.uid || `${id}_${Math.random().toString(36).slice(2, 7)}`, side, name: o.name || m.name, kind: 'monster', mid: id, lvl: st.lvl, boss, allOut: !!m.allOut, // allOut: the Tomb's own, who open with their best (rpg/battleai.js bestPlan)
     hp: st.hp, maxHp: st.hp, mp: st.mp, maxMp: st.mp, sp: st.sp, maxSp: st.sp,
     s: { atkFlat: 0, atkPct: 0, dmg: [st.atk * 0.85, st.atk * 1.15], matk: st.matk, natk: st.matk, heal: st.heal, patk: st.matk, pres: st.matk, fort: st.mdef, def: st.def, mdef: st.mdef, acc: st.acc, eva: st.eva, crit: st.crit, critMult: 1.5, move: st.move, speed: st.speed, range: ranged || 1, minRange: ranged ? 2 : 0, ranged: !!ranged, dtype: m.dtype || 'blunt', castFail: 0, regen: P('regen'), drain: 0, counter: P('counter'), killHeal: 0, nullify: P('nullify'), spellImmune: P('spellImmune') },
     abilities: acts, passives: pas, traits: tr, style: monsterStyle(tr), shield: tr.has('block'), fury: 0, combo: null, extraMove: 0, tags: m.tags, resist: m.resist || {}, immune: m.immune || [],
@@ -1179,10 +1182,11 @@ export class Battle {
     // rider half the time
     if (ab.aoe || ab.line || wide) for (const t of [...targets]) { const r = this.riderOf(t); if (r && !targets.includes(r) && (ab.target === 'ally' || ab.target === 'any' || this.hostile(u, r) || (ab.target === 'cell' && ab.power && r !== u))) targets.push(r); }
     else if (targets.length === 1 && this.hostile(u, targets[0])) { const r = this.riderOf(targets[0]); if (r && this.hostile(u, r) && this.rng.chance(0.5)) targets = [r]; }
-    // Twin and Triplet Magic: an attack spell cast two or three times at once. Penetrate Magic (and any super-tier
-    // spell) goes through magic immunity, and what it inflicts is harder to resist.
+    // Twin and Triplet Magic: an attack spell cast two or three times at once (never a super-tier one: as in the story,
+    // metamagic cannot touch super-tier magic, and the boost waits for the next tiered spell). Penetrate Magic (and
+    // any super-tier spell) goes through magic immunity, and what it inflicts is harder to resist.
     let casts = 1;
-    if (isSpell && ab.power && ab.kind === 'spell') {
+    if (isSpell && ab.power && ab.kind === 'spell' && !ab.superTier) {
       if (this.has(u, 'triplet')) { casts = 3; this.unstat(u, 'triplet'); } else if (this.has(u, 'twin')) { casts = 2; this.unstat(u, 'twin'); }
       if (casts > 1) this.emit({ type: 'callout', uid: u.uid, label: casts === 3 ? 'Triplet Magic' : 'Twin Magic', text: `${u.name} casts it ${casts === 3 ? 'three times' : 'twice'} at once!` });
     }
@@ -1920,6 +1924,8 @@ export class Battle {
       return true;
     }
     if (t.immune.includes(id) || (id === 'fear' && (this.has(t, 'rage') || t.traits.has('relentless')))) { if (BAD.has(id)) this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is immune to ${STATUS_NAMES[id]?.toLowerCase() || id}.` }); return false; }
+    // an order only the weaker must obey (Command Mantra): nobody of level ab.below or more is held by it
+    if (ab?.below && this.hostile(src, t) && t.lvl >= ab.below) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} is too strong to be ordered.` }); return false; }
     if (MIND.has(id) && this.has(t, 'mindward') && this.hostile(src, t)) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name}'s mind is guarded.` }); return false; }
     if (BAD.has(id) && this.hostile(src, t) && (ab?.superTier || ab?.irresistible)) { // the world itself bends: only the mightiest stand
       if (!this.rng.chance(chance * (t.boss ? 0.5 : 1))) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} resists.` }); return false; }
@@ -1953,13 +1959,21 @@ export class Battle {
     return true;
   }
 
-  // An instant death (Death, True Death, Grasp Heart, Iä Shub-Niggurath): only the living, never a boss, and a foe
-  // with a strong will or many more levels than the caster is likelier to shrug it off.
-  trySlay(u, t, ab) {
-    if (t.boss || t.tags.includes('undead') || t.tags.includes('construct') || t.immune.includes('death') || this.bearsWorldItem(t)) return false;
+  // An instant death (Death, True Death, Grasp Heart, Despair Aura V, Iä Shub-Niggurath): only the living, never a
+  // boss. (owner's rule, for fairness) It turns on levels: ab.slay[0] is the spell's strength, and the chance is
+  // ab.slay[0] × SLAY.even against a foe of the caster's own level, SLAY.per more for every level the caster has over
+  // them (and as much less for every level under), up to SLAY.max. So Grasp Heart (0.5) lands 15% of the time on an
+  // equal, 50% on one 20 levels down, 85% on one 40 down, and never on one 9 or more levels up. A strong will takes
+  // a little off (to 70%), a weak one adds a little (to 110%).
+  slayOdds(u, t, ab) {
+    if (!ab?.slay || t.boss || t.tags.includes('undead') || t.tags.includes('construct') || t.immune.includes('death') || this.bearsWorldItem(t)) return 0;
     const [pw, rs] = this.statusOdds(u, t, 'slay', ab);
-    let c = ab.slay[0] * clamp(1 - (rs - pw * 0.5) / 60, 0.35, 1.1);
-    if (t.lvl > u.lvl + 10) c *= 0.5;
+    const lv = clamp(SLAY.even + SLAY.per * ((u.castL ?? u.lvl) - t.lvl), 0, SLAY.top);
+    return clamp(ab.slay[0] * lv * clamp(1 - (rs - pw * 0.5) / 60, 0.7, 1.1), 0, SLAY.max);
+  }
+  trySlay(u, t, ab) {
+    const c = this.slayOdds(u, t, ab);
+    if (c <= 0) return false;
     if (!this.rng.chance(c)) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} clings to life.` }); return false; }
     this.emit({ type: 'text', text: `${t.name}'s life is simply ended.` });
     this.damage(t, t.hp + 999, 'true', u, { execute: true });

@@ -3232,6 +3232,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Damage and status spells of every tier.
   - Instant death: Death, True Death and Grasp Heart. A living foe that survives the blow may die anyway. Bosses,
     the undead and constructs are spared.
+    - **The chance depends on levels (#357).** Each spell has a strength. Against a foe of the caster's own level
+      the chance is 30% of that strength. Each level the caster has over the foe adds 3.5 points of that 30%; each
+      level under takes 3.5 off. A strong will takes a little off, a weak one adds a little, and no chance goes past
+      95%. For Grasp Heart (strength 50%): about 15% on an equal, 50% on a foe 20 levels down, 85% on one 40 down,
+      and none at all on a foe 9 or more levels above the caster. The numbers are this game's own.
   - Wards against one kind of harm (Flame Resistance, Anti-Evil Protection, Temperature Change and others) halve
     that kind of damage.
   - Silence stops spells and reading scrolls. Lesser Mind Protection stops charm, fear and sleep.
@@ -3508,9 +3513,36 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Abilities that copy a World Item (Ouroboros) count a piece carried by anyone on that side.
   - A piece you have already taken from them, they fight without, and without what it grants.
 - **Super-tier magic.** A monster keeps its super-tier magic back until it is below 60% HP or faces six or more
-  foes, as Ainz holds back until he truly needs it. Before this, Ainz opened every fight with Fallen Down.
-- **Left as they were:** the other fighters' lists (Gazef, Clementine, Narberal, Lupusregina, Shalltear, Albedo
-  and the rest). I could not confirm more of what they use, so nothing is added on a guess.
+  foes. **The Tomb's own are the exception (#357):** see below.
+- **The Tomb's fighters go all out (#357).** The owner asked that they "start every battle off with using all of
+  best skills and spells".
+  - Ainz, the Floor Guardians, Pandora's Actor, Sebas (both forms), Rubedo, Gargantua, Victim, the Pleiades,
+    Neuronist, Kyouhukou, the Evil Lords, the Eight Edge Assassins and the Vampire Brides never keep anything back.
+    This holds wherever they are met: in the Tomb, out in the world, or in the arena.
+  - In their first three turns their super-tier spells, once-a-battle arts, spells of the seventh tier and up, and
+    arts with a long cooldown are favoured. In a test against two level-97 fighters, Ainz opens with Triplet
+    Maximize Magic and Fallen Down, then a tripled Grasp Heart.
+  - An art that would do nothing still is not used. Command Mantra is never spent on a foe of level 40 or more.
+  - Only the workers' raid differs: there Ainz still toys with them, as in the story.
+- **Metamagic and super-tier magic.** Twin and Triplet Magic no longer copy a super-tier spell, as in the story.
+  The boost waits for the next tiered attack spell.
+- **Added to their kits (#357)**, from what the story shows them using:
+  - **Ainz:** Death and True Death, Despair Aura V and Time Stop (the fight with Shalltear), and Triplet Maximize
+    Magic.
+    - Despair Aura V is new. It strikes every enemy within 3 cells: each may be Afraid for 2 turns (60%), and a
+      living one may die outright (instant death by levels, strength 30%).
+  - **Shalltear:** Blood Frenzy.
+  - **Cocytus:** his Frost Aura. It deals 80% weapon damage as cold to every enemy within 2 cells, and may Slow
+    them (60%) or Freeze them (25%).
+  - **Mare:** Earth Surge, from his staff.
+  - **Demiurge** (and Jaldabaoth):
+    - Command Mantra: each enemy within 3 cells below level 40 is Charmed for 2 turns (90%). Nobody of level 40 or
+      more obeys it.
+    - Hellfire Wall, which Jaldabaoth used against Evileye.
+  - **This game's own choices:** Cocytus's Power Strike and Fortress, and Albedo's charm gaze. The story does not
+    show what they use there. Every number above is this game's own too.
+- **Left as they were:** the other fighters' lists (Gazef, Clementine, Narberal, Lupusregina and the rest). I could
+  not confirm more of what they use, so nothing is added on a guess.
 
 **The Tomb's people** (`js/data/nazarick_folk.js`, records in `js/data/canon_db.js`)
 - **Their records.** Each person's page shows what the story establishes about them:

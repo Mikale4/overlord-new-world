@@ -114,7 +114,10 @@ test('the sites appear only once the coffer is found, and hold their ground unti
   g.S.flags['savior.found'] = 1;
   E.syncLocations();
   const west = mine().filter((p) => p.loc === 'savior_west');
-  assert.equal(west.length, 2);
+  // one group, the Hollow Marshal and all seven fog knights (#365: the level-90 sites are fought as one)
+  assert.equal(west.length, 1);
+  assert.equal(west[0].members.length, 8);
+  assert.equal(west[0].members[0][0], 'hollow_marshal');
   assert.ok(west.every((p) => p.hostile === false));
   assert.ok(west.some((p) => p.members.some(([mid, lv]) => mid === 'hollow_marshal' && lv === 90)));
   assert.ok(west.every((p) => p.members.every(([, lv]) => lv === 90)), 'the escorts too');

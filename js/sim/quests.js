@@ -31,6 +31,12 @@ export const LOCATIONS = {
 // The reliquaries of this game's own World weapons (data/legends.js RELIC_SITES): a level-90 guardian and its
 // level-90 escorts at each, holding their ground until challenged, gone for good once beaten.
 Object.assign(LOCATIONS, RELIC_LOCATIONS, KEEPER_LOCATIONS);
+// The level-90 sites (#365; the owner: "There's like you have two separate groups. You have the lesser group, and then
+// you have where the boss is. That's not what I want... there should just be one big group"): the reliquaries, the
+// keepers' chests and the coffer's three chains are each held by one group, the guardian with all its escorts, that
+// stands at the guardian's ground and is fought all at once (game/entities.js syncLocations). Every place whose
+// members are all level 90.
+for (const L of Object.values(LOCATIONS)) if (L.groups.length > 1 && L.groups.every((g) => g.every((m) => m[2] === 90))) L.together = true;
 
 export const BOARD_TEMPLATES = [
   { k: 'goblin_bounty', rank: 'copper', w: 4, make: (r) => { const n = r.int(4, 9); return { kind: 'bring', title: `Goblin bounty (${n} ears)`, desc: `Goblins have been raiding the edge of the Great Forest. The guild pays a bounty for each goblin ear brought in.`, target: { item: 'goblin_ear', n }, reward: { coin: 20 * n + 40, pts: 4 + Math.floor(n / 2) } }; } },

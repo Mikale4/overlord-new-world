@@ -423,7 +423,7 @@ export const RELIC_MONSTERS = {
 // ------------------------------------------------------------------ the sites
 // x, z: the sealed reliquary on the borderlands map (flat ground, away from towns, roads, chests and the story's
 // places); the guardian stands 5 paces in front of it on the side you come from (the map's middle), its first
-// escorts further out. stone: what its ring of standing stones is made of (world/structures.js relicPlan).
+// escorts with it in one group (#365: sim/quests.js together). stone: what its ring of standing stones is made of (world/structures.js relicPlan).
 const S = (kind, weapon, boss, x, z, name, stone, cap, escorts, guards, hint) => ({ kind, weapon, boss, x, z, name, stone, cap, escorts, guards, hint });
 export const RELIC_SITES = [
   S('dagger', 'last_thread', 'thread_cutter', 984, 984, 'The Spindle Shrine', 'DARKSTONE', 'BONE', [['shadow_demon', 3]], [['shadow_demon', 2]], 'A grey thread is wound round the casket, and pulled tight. Whatever wound it is still here.'),
@@ -456,7 +456,8 @@ export function relicSpots(s) {
   const dx = 512 - s.x, dz = 512 - s.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
   return { anchor: { x: Math.round(s.x + ux * 5), z: Math.round(s.z + uz * 5) }, gate: { x: Math.round(s.x + ux * 16), z: Math.round(s.z + uz * 16) } };
 }
-// sim/quests.js LOCATIONS: the escorts first, then the guardian with two more. All level 90 (the owner's rule).
+// sim/quests.js LOCATIONS: the escorts, then the guardian with two more, all standing as one group (together, #365).
+// All level 90 (the owner's rule).
 export const RELIC_LOCATIONS = Object.fromEntries(RELIC_SITES.map((s) => ['relic_' + s.kind, {
   name: s.name, anchor: 'relic.' + s.kind, entry: 'relic.' + s.kind + 'Gate',
   groups: [s.escorts.map(([m, n]) => [m, n, 90]), [[s.boss, 1, 90], ...s.guards.map(([m, n]) => [m, n, 90])]],

@@ -2659,7 +2659,7 @@ export class Game {
             if (p.road && this.S.road?.amb) { this.S.road.amb.done = true; this.journal(`You beat off the ${this.S.road.amb.title.replace(/^./, (c) => c.toLowerCase())} and the road is clear.`, true); }
             if (p.loc) {
               const S = this.S;
-              (S.locKilled[p.loc] ||= []).push(p.gi);
+              (S.locKilled[p.loc] ||= []).push(...(p.gis || [p.gi])); // (a place held as one: all its groups at once)
               if (!Q.locGroupsLeft(S, p.loc)) this.locationCleared(p.loc); // (a group whose leader is gone for good is not waiting there)
             }
           } else if (res.state === 'fled') { p.cool = 12; p.state = 'return'; }

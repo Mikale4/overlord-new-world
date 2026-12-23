@@ -104,6 +104,12 @@ export function modelForMonster(mid) {
 // story, nor a boss (rpg/difficulty.js packSize).
 const plainMonster = (mid) => !!MONSTERS[mid] && !MONSTERS[mid].unique && !(MONSTERS[mid].tags || []).includes('boss');
 
+// Where the i-th of n shown members of a group stands from the group's spot: two abreast, or three abreast and a little
+// wider apart for a big group (#365).
+export function packSlot(n, i) {
+  const c = n > 4 ? 3 : 2, d = n > 4 ? 2 : 1.5;
+  return [(i % c) * d - (n > 4 ? d : 0), Math.floor(i / c) * d];
+}
 export class Entities {
   constructor(game) {
     this.g = game;
@@ -688,7 +694,8 @@ export class Entities {
     const pack = { id: 'p' + this.packSeq++, ents: [], state: 'wander', cool: 0, ...o };
     const shown = pack.members.slice(0, pack.show || 4); // a group shows four of its members, unless it says otherwise
     shown.forEach(([mid, , named], i) => {
-      let x = pack.home.x + (i % 2) * 1.5 - 0.5, z = pack.home.z + Math.floor(i / 2) * 1.5 - 0.5;
+      const [ox, oz] = packSlot(shown.length, i);
+      let x = pack.home.x + ox - 0.5, z = pack.home.z + oz - 0.5;
       let y = this.groundY(Math.floor(x), Math.floor(z), pack.home.y) ?? pack.home.y;
       // beside a tree's trunk there is no ground to stand on but up in its crown: stand at the group's spot instead
       if (y > pack.home.y + 2) { x = pack.home.x - 0.5; z = pack.home.z - 0.5; y = pack.home.y; }
@@ -719,8 +726,9 @@ export class Entities {
       if (d > 110) { for (const p of have) this.removePack(p); continue; }
       const killed = S.locKilled[lid] || [];
       // (a co-op world: a group another player beat here is gone from your game too)
-      for (const p of have) if (killed.includes(p.gi) && !p.inFight) this.removePack(p);
+      for (const p of have) if ((p.gis || [p.gi]).some((gi) => killed.includes(gi)) && !p.inFight) this.removePack(p);
       if (have.length) continue;
+      const parts = [];
       L.groups.forEach((g, gi) => {
         if (killed.includes(gi)) return;
         // someone of the story who died somewhere else, or joined your guild, is not at home any more
@@ -729,15 +737,23 @@ export class Entities {
         for (const [mid, n, lv] of g) for (let i = 0; i < n; i++) members.push([mid, lv || MONSTERS[mid].lvl]);
         // the world's difficulty (rpg/difficulty.js): the same each time this group stands here, and in every player's game
         members = DF.packSize(S, members, new RNG(hashStr(`${lid}:${gi}`)), plainMonster);
+        parts.push([gi, members]);
+      });
+      // A place held as one (#365, the level-90 sites: sim/quests.js together): everyone still standing there is one
+      // group at the guardian's ground, the guardian first, shown in full, and beaten in one fight. (Its groups are
+      // still counted one by one in S.locKilled, so a save from before, with one of them beaten, keeps that.)
+      const one = L.together && parts.length > 1;
+      const list = one ? [[parts[0][0], [...parts].reverse().flatMap(([, m]) => m), parts.map(([gi]) => gi)]] : parts.map(([gi, m]) => [gi, m, null]);
+      for (const [gi, members, gis] of list) {
         // spread groups between entry and anchor
-        const t = L.groups.length > 1 ? gi / (L.groups.length - 1) : 1;
+        const t = one ? 1 : L.groups.length > 1 ? gi / (L.groups.length - 1) : 1;
         const [ek, ekk] = (L.entry || L.anchor).split('.');
         const en = plan.meta[ek]?.[ekk] || a;
         const hx = Math.round(en.x + (a.x - en.x) * (0.35 + 0.65 * t)), hz = Math.round(en.z + (a.z - en.z) * (0.35 + 0.65 * t));
         const hy = a.y ?? this.g.world.groundNear(hx, hz)?.y ?? this.g.world.surfaceY(hx, hz);
         const yy = this.g.world.surfaceY(hx, hz, hy, 4, 8) ?? hy;
-        this.addPack({ members, home: { x: hx, y: yy, z: hz }, r: 4, wander: false, loc: lid, gi, aggro: mk === 'wiseking' ? 14 : 9, ...(L.hostile === false ? { hostile: false } : {}) });
-      });
+        this.addPack({ members, home: { x: hx, y: yy, z: hz }, r: 4, wander: false, loc: lid, gi, ...(gis ? { gis, show: members.length } : {}), aggro: mk === 'wiseking' ? 14 : 9, ...(L.hostile === false ? { hostile: false } : {}) });
+      }
     }
   }
   dropLoc(lid) { for (const p of this.packs.filter((q) => q.loc === lid)) this.removePack(p); }
@@ -1028,7 +1044,8 @@ export class Entities {
       if (pack.state === 'chase') { tx = P.x + (i ? Math.sin(i * 2.1) * 1.2 : 0); tz = P.z + (i ? Math.cos(i * 2.1) * 1.2 : 0); sp = e.speed; }
       else if (pack.state === 'flee') { const fx = p.x - pack.fleeFrom.x, fz = p.z - pack.fleeFrom.z, fl = Math.hypot(fx, fz) || 1; tx = p.x + fx / fl * 4; tz = p.z + fz / fl * 4; sp = e.speed; }
       else if (pack.state === 'return') {
-        tx = pack.home.x + 0.5 + (i % 2) * 1.5; tz = pack.home.z + 0.5 + Math.floor(i / 2) * 1.5; sp = e.speed * 0.7;
+        const [ox, oz] = packSlot(pack.ents.length, i);
+        tx = pack.home.x + 0.5 + ox; tz = pack.home.z + 0.5 + oz; sp = e.speed * 0.7;
         if (Math.hypot(tx - p.x, tz - p.z) < 1) pack.state = 'wander';
       } else if (pack.notice >= 0.5) { // something is out there: stop and look toward it
         moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {});

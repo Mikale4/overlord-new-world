@@ -126,6 +126,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **One group at every level-90 site (#365).** The owner: "There's like you have two separate groups. You have the
+  lesser group, and then you have where the boss is. That's not what I want. All of these, there should just be one
+  big group. So combine both groups into one and do not remove any of their teammates." sim/quests.js marks every
+  place whose members are all level 90 and that has more than one group `together` (the 24 reliquaries, the 4
+  keepers' chests, the coffer's 3 chains; savior_warden was one already). game/entities.js syncLocations builds one
+  pack from all its groups still standing (each still sized by the world's difficulty as before), guardian first,
+  at the guardian's ground, `show` = all of them (packSlot: three abreast past four), with `gis` = the group
+  indices; game.js marks all of them beaten in S.locKilled on a win. The data keep their two groups, so a save with
+  one beaten before keeps it beaten. Tests: tests/onegroup.test.mjs, tests/savior.test.mjs; checked in the browser
+  at the Sundered Throne (6 at once, plus the king's Cinder Crown in the fight).
 - **Hamsuke stays outdoors (#364).** The owner: "hamsuke is blocking the way of my other guild mates and they cant get
   out. hamsuke is too big for buildings. she should always be outside". sim/npcs.js `tooBig(n)` (NO_DOOR models:
   hamster, horse, soul_eater and the dragons; or look.scale 1.6 and up): resolveAnchor sends her bed, home, work,

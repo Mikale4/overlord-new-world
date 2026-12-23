@@ -3475,15 +3475,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   strongest club in the game within reach of a low-level party. Now:
   1. Touch the coffer at the heart of the Plains and you see three chains of bone running out of it into the fog,
      west, south and east. A quest starts, and the three chain sites appear on the map.
-  2. Each site has two fights: a guard, then the chain's holder. Beat both and the chain breaks, and you find a
-     page of the club's last bearer on the holder.
+  2. Each site is one fight: the chain's holder and all its guards stand together, and you fight them all at once
+     (#365). Win and the chain breaks, and you find a page of the club's last bearer on the holder.
      - **Everyone in these fights is level 90** (the owner's rule), the escorts as well as the holders.
-     - **The Drowned Muster** (west): four Fog Knights, then **the Hollow Marshal** (flamberge and tower shield)
-       with three more.
-     - **The Bone Wallow** (south): three Soul Eaters and a Chain Wraith, then **the Elder Soul Eater** with two
-       more Soul Eaters.
-     - **The Tally Stones** (east): two Grave Liches and a Fog Knight, then **the Tallykeeper**, a lich with
-       Blasphemy, Greater Word of Curse and Soul Siphon, a Grave Lich and a Chain Wraith.
+     - **The Drowned Muster** (west): **the Hollow Marshal** (flamberge and tower shield) with seven Fog Knights.
+     - **The Bone Wallow** (south): **the Elder Soul Eater** with five Soul Eaters and a Chain Wraith.
+     - **The Tally Stones** (east): **the Tallykeeper**, a lich with Blasphemy, Greater Word of Curse and Soul
+       Siphon, with three Grave Liches, a Fog Knight and a Chain Wraith.
   3. When all three chains are broken, the ground under the coffer heaves and **the Chain-Warden** rises, with
      two Chain Wraiths and a Fog Knight. Beat it for the last page, and the seal is gone.
   4. The coffer's lock (grade 3) is still to be picked or forced. Once the club is out, the quest is done.
@@ -6228,8 +6226,9 @@ World weapon behind a strong level-90 boss). All 96 are this game's own: names, 
     katana and shuriken.
   - Tier C: a 2% drop from those same monsters, and always from the guardian of that kind's World weapon.
 - **The World weapons.** Each lies in a sealed reliquary at a ring of standing stones out in the wilds (24 sites,
-  each in a clearing). An escort waits there, and the guardian stands with two more. Every one of them is level
-  90. The group does not attack until you challenge it, and once it is beaten it does not come back. The seal
+  each in a clearing). The guardian stands in front of its reliquary with all its escorts round it, one group that
+  you fight all at once (#365): six or seven of them in all, every one level 90. The group does not attack until you
+  challenge it, and once it is beaten it does not come back. The seal
   breaks when the guardian dies: the stones fall, the Journal says so, and the World weapon is in the chest. A
   World weapon cannot be tempered or runed, is never lost to a forced lock, and is never a contract reward.
 - **Each World weapon's power.** Each grants a skill while it is equipped. For example:
@@ -6301,7 +6300,8 @@ bosses… They all should be like level 90"):
 
 - Four World Items each lie in a chest whose seal breaks only when its keeper dies: Downfall of Castle and Country
   (the Marionette Abbess), Ouroboros (the Coil Without End), the Seeds of the World Tree (the Heartwood Warden) and
-  the Two Worlds Mandala (the Echo-Sage). The keepers stand by their chests with level-90 guards and escorts.
+  the Two Worlds Mandala (the Echo-Sage). Each keeper stands by its chest in one group with all its level-90 guards
+  and escorts, fought all at once (#365).
 - The Caloric Stone is no longer a Treasury gift: it lies under the black silk in the Mausoleum with the other World
   Items there, and the Avatara who come down for them are level 90.
 - The World Savior chain is level 90 (see World Savior). Longinus is carried by the level-90 horror of the Katze

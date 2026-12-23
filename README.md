@@ -5562,6 +5562,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   commission workers, they work there, and what they make goes into the land's store. You sleep in the manor's
   beds (the well-rested bonus at home), and companions you send home while you are on your land wait at the
   manor's door.
+- **Too big for a door (#364).** Hamsuke, and anyone else built on her scale (a horse, a Soul Eater, a dragon), never
+  goes indoors. As a member of your guild on your land she sleeps, rests and works out on the open grass inside the
+  palisade, north of the lots if her building stands in the north half and south if in the south half, clear of the
+  lanes and of every door. She takes no bed in the barracks. Away from your land she waits in front of the building,
+  four cells to the side of its door. With you in the party, she waits outside when you go into a building, three
+  cells out from where you went in and four to the side, and follows you again when you come out.
 - **Your spouse can live there.** Once the manor stands, ask your spouse to come and live with you at the manor on
   your land (or back to the house in town: they go where you ask, and your children with them). Married with no
   house in town, your spouse moves straight to the manor. A spouse at the manor keeps house there: out on the

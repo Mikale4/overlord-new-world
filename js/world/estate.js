@@ -380,6 +380,9 @@ export function estatePlan(E) {
     arrival: { x: 14, y: BASE + 1, z: ROAD_Z }, arrivalYaw: Math.PI / 2,
     jail: { x: 14, y: BASE + 1, z: ROAD_Z },
     streets,
+    // the open grass inside the palisade, north of the north lane and south of the south lane: where those too big for
+    // a door sleep and wait (sim/npcs.js tooBig); lane: the main road, which side is which
+    yard: { x0: TOWN.x0 + 6, x1: TOWN.x1 - 6, y: BASE + 1, north: TOWN.z0 + 3, south: TOWN.z1 - 3, lane: ROAD_Z },
     landmarks: [
       { id: 'square', name: 'the square', short: 'The square', x: 80, z: 80 },
       ...(mi >= 0 ? [{ id: 'manor', name: 'your manor house', short: 'Manor house', x: lotRect(mi).cx, z: lotRect(mi).cz }] : []),

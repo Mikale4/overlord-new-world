@@ -8,7 +8,7 @@ import { THREE } from '../render/renderer.js';
 import { humanoid, randomLook, presetModel, animate, playAction, disposeModel } from '../render/models.js';
 import { SIG_OPTS, sigOf, weaponAffinities, weaponTier } from '../render/signature.js';
 import { moveBody, findPath } from './physics.js';
-import { scheduleFor, resolveAnchor, sleepPlaces, seatAt, clerkName, spreadOut } from '../sim/npcs.js';
+import { scheduleFor, resolveAnchor, sleepPlaces, seatAt, clerkName, spreadOut, tooBig, NO_DOOR } from '../sim/npcs.js';
 import { biz, clerkOnDuty } from '../rpg/careers.js';
 import { ITEMS } from '../data/items.js';
 import { RACES } from '../data/races.js';
@@ -496,6 +496,24 @@ export class Entities {
       e.state = 'idle';
       return;
     }
+    // too big for a door (Hamsuke: sim/npcs.js tooBig): when you go in, she waits outside, three paces out from where
+    // you went in and four to one side, clear of the doorway, until you come out (#364)
+    const big = tooBig(this.g.S.npcs[e.compId]) || NO_DOOR.has(MONSTERS[wc?.monster]?.model);
+    if (big && this.g.interior()) {
+      if (!e.outside) {
+        const o = this.outP || P, dx = o.x - P.x, dz = o.z - P.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, s = e.slot % 2 ? 1 : -1;
+        e.outside = { x: o.x + ux * 3 + uz * s * 4, z: o.z + uz * 3 - ux * s * 4 }; // (she is two cells across: four to the side clears the path to the door)
+      }
+      const p = e.body.pos, d = Math.hypot(e.outside.x - p.x, e.outside.z - p.z);
+      if (d > 0.7 && d < 30) {
+        const sp = Math.min(4, d * 1.6 + 0.5), wish = { x: ((e.outside.x - p.x) / d) * sp, z: ((e.outside.z - p.z) / d) * sp };
+        moveBody(this.g.world, e.body, wish, dt, {});
+        e.yaw = this.lerpYaw(e.yaw, Math.atan2(wish.x, wish.z), dt * 8);
+        e.state = 'walk';
+      } else { moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {}); e.state = 'idle'; }
+      return;
+    }
+    e.outside = null;
     const a = pl.yaw + Math.PI + (e.slot - (this.comp.size - 1) / 2) * 0.7;
     const tx = P.x + Math.sin(a) * (1.8 + e.slot * 0.3), tz = P.z + Math.cos(a) * (1.8 + e.slot * 0.3);
     const p = e.body.pos;
@@ -1056,6 +1074,7 @@ export class Entities {
       }
     }
     this.spawnQueued();
+    if (this.comp.size && !this.g.interior()) this.outP = { x: P.x, z: P.z }; // where you last stood outdoors (updateCompanion: who waits outside)
     for (const e of this.list) {
       const dist = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z);
       if (e.kind === 'npc') {

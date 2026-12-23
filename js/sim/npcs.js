@@ -433,9 +433,33 @@ function seatsIn(b, free) {
   return out;
 }
 export function seatAt(sl) { const [ox, oz] = SEAT_OFF[sl.k % SEAT_OFF.length]; return { x: sl.seat.x + ox, y: sl.seat.y, z: sl.seat.z + oz }; }
+// Too big for a door (#364): Hamsuke and her like (render/models.js quadruped sizes: wider than a doorway or taller than
+// its lintel), or anyone drawn half again a person's size. They are never sent indoors (resolveAnchor: they sleep, rest
+// and work out in the open, clear of doors and lanes), take no bed (sleepPlaces), and wait outside when you go in with
+// them (game/entities.js updateCompanion).
+export const NO_DOOR = new Set(['hamster', 'horse', 'soul_eater', 'frost_dragon', 'skeletal_dragon', 'platinum_dragon', 'sebas_dragon']);
+export const tooBig = (n) => !!n && (NO_DOOR.has(n.preset) || (n.look?.scale || 1) >= 1.6);
+const INDOORS = new Set(['bed', 'home', 'work', 'tavern', 'guild', 'labor']);
+// Where one too big for a door waits by a building: on your land, the open grass inside the palisade north or south of
+// the lots, whichever side the building stands (world/estate.js meta.estate.yard), spread along it so two never share
+// a spot; anywhere else, three paces out from its door and four to one side (she is two cells across).
+function outdoorsBy(plan, n, b, r) {
+  const Y = n.place === 'estate' && plan.meta.estate?.yard;
+  const at = b?.center || b?.door;
+  if (Y) {
+    const x0 = at ? at.x : (Y.x0 + Y.x1) / 2, z0 = at ? at.z : Y.north;
+    const x = clamp(Math.round(x0 + ((hashStr(n.id) % 5) - 2) * 4), Y.x0, Y.x1);
+    return { x, y: Y.y, z: z0 < Y.lane ? Y.north : Y.south, loose: true };
+  }
+  if (b?.door && b.inside) {
+    const ox = Math.sign(b.door.x - b.inside.x), oz = Math.sign(b.door.z - b.inside.z), side = hashStr(n.id) % 2 ? 1 : -1;
+    return { x: b.door.x + ox * 3 + oz * side * 4, y: b.door.y, z: b.door.z + oz * 3 - ox * side * 4, loose: true };
+  }
+  return null;
+}
 export function sleepPlaces(plan, npcs, rented = null, free = null) {
   const B = plan.buildings, out = {}, homes = {};
-  for (const n of Object.values(npcs)) if (n.alive !== false && !n.inParty && !n.away && !n.bunk && !n.shelter && n.home && B[n.home]) (homes[n.home] ||= []).push(n);
+  for (const n of Object.values(npcs)) if (n.alive !== false && !n.inParty && !n.away && !n.bunk && !n.shelter && n.home && B[n.home] && !tooBig(n)) (homes[n.home] ||= []).push(n);
   for (const [hid, list] of Object.entries(homes)) {
     const b = B[hid], all = b.beds || [], load = new Map(), rest = [];
     const take = (n, bd) => { out[n.id] = { bed: bd.bed, stand: bd.stand }; load.set(bedKey(bd.bed), (load.get(bedKey(bd.bed)) || 0) + 1); };
@@ -525,6 +549,11 @@ export function resolveAnchor(plan, n, anchor, day = 0, sleep = null) {
   };
   // burned out of their house (the capital's fire), they sleep and keep what they saved where they shelter
   if (n.shelter && B[n.shelter] && (anchor === 'bed' || anchor === 'home')) { const s = B[n.shelter]; return s.spots.length ? s.spots[r.int(0, s.spots.length - 1)] : s.inside; }
+  // too big for a door: by the building, never in it (a guard's post on your land is out in the open already)
+  if (INDOORS.has(anchor) && tooBig(n) && !(anchor === 'work' && n.workAt)) {
+    const wb = anchor === 'work' && n.work ? B[n.work.split(':')[0]] : anchor === 'bed' || anchor === 'home' || anchor === 'work' ? home : null;
+    return outdoorsBy(plan, n, wb || home, r) || jit(placeCenter(), 6);
+  }
   switch (anchor) {
     case 'bed': if (n.bunk && home?.[n.bunk]) return home[n.bunk]; if (sleep) return sleep.stand || seatAt(sleep); if (home) { const bd = home.beds[Math.min(n.bed || 0, home.beds.length - 1)] || home.beds[0]; return bd?.stand || home.inside; } return jit(placeCenter(), 6);
     case 'home': if (home) return home.spots.length ? home.spots[r.int(0, home.spots.length - 1)] : home.inside; return jit(placeCenter(), 6);

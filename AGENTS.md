@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Hamsuke stays outdoors (#364).** The owner: "hamsuke is blocking the way of my other guild mates and they cant get
+  out. hamsuke is too big for buildings. she should always be outside". sim/npcs.js `tooBig(n)` (NO_DOOR models:
+  hamster, horse, soul_eater and the dragons; or look.scale 1.6 and up): resolveAnchor sends her bed, home, work,
+  tavern, guild and labour anchors outdoors (`outdoorsBy`: on your land the yard strips in world/estate.js
+  meta.estate.yard, north or south by the building's side of the main road, spread by id; elsewhere 3 out from the
+  door and 4 to the side), and sleepPlaces gives her no bed. game/entities.js updateCompanion: in the party, while
+  you are indoors she waits 3 out from where you last stood outdoors (entities.outP) and 4 to the side. Tests:
+  tests/toobig.test.mjs; checked in the browser with a barracks and a workshop on the land.
 - **Trap Trick's skill tags and descriptions match battle (#363).** The owner: "fix all of her skill descriptions/tag
   descriptions so that they are accurate" (Heart Mend's tag said Healing power, its text Trick power). data/abilities.js
   powerName now follows combat.js spellPower (school trick first: Trick; song: Presence), and the heal tag uses it; a

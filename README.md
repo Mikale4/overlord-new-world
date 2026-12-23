@@ -5402,6 +5402,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   crew from outside finishes it at once, for three times the building's price for what is still to build (a manor
   just ordered: 1p 20g; half built, half that). The confirmation says when it would stand for nothing more.
   You can pull a building down (not the manor while the guild sits in it).
+  **Pictures.** Every building you can order has a picture of it finished on its tile, the lot cards show a small one
+  of what stands or is going up there, a lot being built shows the building as it will be when it is done, and the
+  palisade has one in Works. They are the land's own blocks: the same building the land puts up on a lot. The lair's
+  rooms and the guild's rooms have pictures too: small rooms cut open and furnished with what they hold (beds in the
+  sleeping dens and the barracks, racks and armour stands in the armoury, chests and coin in the hoard, bars in the
+  cells, a timbered passage for the back tunnel, dummies and targets in the training yard). Each is drawn once, as
+  it is first needed, and kept on the device.
 - **Hands and wages.** The manor's household is 2 hands and each cottage 4. Working buildings take their hands in
   lot order; one without enough stands idle, and the Land tab says which. Each hand at work costs 3 copper a day.
   If you cannot pay, nobody works until you can.

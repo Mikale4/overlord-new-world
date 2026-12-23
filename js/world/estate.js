@@ -256,6 +256,9 @@ function finished(id, i, kind) {
   const paint = (p, fl) => { b.paint(p, fl); for (const e of extra) e(p); };
   return { id, bbox: lotBox(r), paint, meta: b.meta };
 }
+// A building as it stands once finished, on lot i (for its picture in the Land tab, render/thumbs.js): what the
+// land draws for it, the same blocks.
+export function lotPicture(i, kind) { return finished('pic_' + kind, i, kind); }
 // a stepped cut into the rock with iron in its walls, a hoist and the quarrymen's carts
 function quarry(id, i) {
   const r = lotRect(i);

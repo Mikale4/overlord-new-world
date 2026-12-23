@@ -126,6 +126,15 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Pictures for build options (#351).** The owner: "not drawings, I mean actual voxel models. In game models", a bed
+  for the dens, "a picture of a fully built manor. Even if the player hasn't fully built it yet." render/thumbs.js:
+  picture(key) / fillPictures(root) for keys land:<building|palisade>, lair:<room>, guild:<room>. A PicWorld of a
+  few chunks is painted (land: world/estate.js lotPicture(7, kind), the same finished() the land stands on a lot;
+  rooms: 7x5 cutaways furnished with block props, LAIR and GUILD tables), meshed with world/mesher.js meshChunk and
+  drawn with renderer.js's TERRAIN_VS/FS (now exported) by one offscreen WebGLRenderer, one picture per tick, freed
+  8 s after the last. Images go to the Cache Storage 'pics-<PIC_V>' (raise PIC_V when a building or room changes).
+  ui.js renderTab and menuhub.js boxShelf call fillPictures on what they draw; markup is <i class="bpic"
+  data-pic="..."> (css/menu.css). About 0.25 s a picture on this machine's software GL. tests/thumbs.test.mjs.
 - **Land: Hire workers; lair rooms share no cap (#350).** The owner asked for the lair's instant build on their land
   ("you hire workers and it's pretty expensive"). rpg/estate.js rushPrice/rushCheck/rush(S, at, now): `at` is a lot
   number or a work id ('palisade'); price RUSH (3) × the building's cost × the share still to build (min 100c);

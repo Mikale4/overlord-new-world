@@ -445,3 +445,14 @@ button.ncard:hover { border-color: rgba(226,191,110,0.6); transform: translateY(
 @media (prefers-reduced-motion: reduce) {
   .sb-tr i, .sb-tr i::after, .sb-tr::before, .sb-add, .selstar, .cs-pts { animation: none !important; }
 }
+
+/* Pictures of what you build (render/thumbs.js): the game's own blocks, drawn once and kept */
+.bpic { display: block; aspect-ratio: 3 / 2; margin: -3px -6px 4px; border-radius: 6px; background: radial-gradient(90% 80% at 50% 60%, rgba(255,230,180,0.08), rgba(0,0,0,0.25)) center / cover no-repeat; transition: opacity .25s; opacity: .35; }
+.bpic.lit { background-size: contain; background-position: center; opacity: 1; }
+.lotpic { margin: 4px 0 8px; display: flex; flex-direction: column; align-items: center; }
+.bpic.big { width: min(100%, 360px); margin: 0; background-color: rgba(0,0,0,0.22); }
+.lotpic figcaption { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.bpic.wide { width: min(100%, 260px); margin: 0 0 4px; }
+.lotc { position: relative; }
+.lotc .bpic.lotpic-s { position: absolute; right: 3px; top: 3px; width: 46%; max-width: 72px; margin: 0; border-radius: 4px; pointer-events: none; }
+.lotc:has(.lotpic-s) small { max-width: 52%; }

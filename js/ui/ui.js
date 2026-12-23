@@ -34,6 +34,7 @@ const SUN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy=
 import { startingKit, RACE_KITS } from '../data/kits.js';
 import { lookForChar, modelForChar, modelForNPC } from '../game/entities.js';
 import { addFace } from '../render/faces.js';
+import { fillPictures } from '../render/thumbs.js';
 import { Portrait } from '../render/portrait.js';
 import * as PER from '../data/personality.js';
 import { CLASS_STYLE, CLASS_TRAITS, TRAITS, monsterTraits, HAND_TRAITS } from '../rpg/traits.js';
@@ -1042,6 +1043,7 @@ export class UI {
     const fn = this['tab_' + this.menuTab];
     body.innerHTML = '';
     try { fn.call(this, body); } catch (e) { console.error(e); body.innerHTML = `<p class="warn">${esc(e.message)}</p>`; }
+    fillPictures(body); // the build tiles' pictures (render/thumbs.js), as each is ready
     this.tabNow = key;
     this.putScroll(body, this.scrollMem.get(key));
     const f = this.menuFocus && body.querySelector(`[data-focus="${this.menuFocus}"]`);
@@ -2816,7 +2818,7 @@ export class UI {
       <div class="ltiles">${tile('base', 'castle', 'Base', `<span class="lv-s">${land ? 'Your land' : esc(PROPERTIES[S.guild.base]?.name || S.guild.base || '?')}</span>`, null, 'fate', S.house !== S.guild.base && !land ? '<span class="warn">you no longer own it</span>' : '')}${tile('party', 'users', 'Party size', g.maxParty() + 1, null, 'swift')}${tile('budget', 'star', 'NPC level budget', `${B.used}<small> of ${B.total}</small>`, B.total ? B.used / B.total : 0, 'arcane')}${tile('upkeep', 'coin', 'Upkeep a day', fmtCoins(GB.upkeep(S)), null, 'might', S.guild.unpaid ? '<span class="warn">unpaid: the rooms stand empty</span>' : '')}${GB.built(S, 'vault') || S.guild.treasury ? tile('vault', 'crown', 'Treasury', fmtCoins(S.guild.treasury || 0), null, 'fate') : ''}</div>
       ${GB.built(S, 'vault') || S.guild.treasury ? `<div class="row" data-focus="treasury"><button class="btn mini" data-dep="100">Deposit 100</button> <button class="btn mini" data-dep="1000">Deposit 1000</button> <button class="btn mini" data-wd="${S.guild.treasury || 0}">Withdraw all</button></div>` : ''}
       <h4 data-focus="rooms">Rooms of the base <small class="muted">tap one</small></h4>
-      <div class="btiles">${GB.ORDER.map((id) => { const U = GB.UPGRADES[id], has = S.guild.rooms?.[id], pr = GB.buildCheck(S, id); return `<button class="btile ${has ? 'built' : land || !pr.length ? 'ok' : 'no'}" data-groom="${id}"><b>${esc(U.name)}</b><small>${has ? (S.guild.unpaid ? 'built · not staffed' : 'built') : `${fmtCoins(U.cost)} · level ${U.lvl}`}</small></button>`; }).join('')}</div>
+      <div class="btiles">${GB.ORDER.map((id) => { const U = GB.UPGRADES[id], has = S.guild.rooms?.[id], pr = GB.buildCheck(S, id); return `<button class="btile ${has ? 'built' : land || !pr.length ? 'ok' : 'no'}" data-groom="${id}"><i class="bpic" data-pic="guild:${id}"></i><b>${esc(U.name)}</b><small>${has ? (S.guild.unpaid ? 'built · not staffed' : 'built') : `${fmtCoins(U.cost)} · level ${U.lvl}`}</small></button>`; }).join('')}</div>
       <h4>Members <small>${members.length}</small></h4>
       ${members.length ? `<div class="row"><button class="btn" data-stripall="guild" ${g.gearWorn(members.map(([, c]) => c)) ? '' : 'disabled'} title="Take off everything the guild's members wear and put it in your pack">Remove all</button></div>` : ''}
       <div class="pgrid gmembers">${members.map(([id, c]) => `<div class="ptile ${S.npcs[id]?.alive === false ? 'dead' : ''}" data-gm="${esc(id)}"><span class="pface"><canvas></canvas><b>${esc((c.name || '?')[0])}</b></span><span class="pinfo"><b>${esc(c.name)}</b><small>${esc(RACES[c.race].name)} ${esc(CH.buildLabel(c))}</small><span class="patt"><em>karma ${c.karma}</em>${S.party.includes(id) ? `<em class="inp">${icon('users')} with you</em>` : ''}${S.npcs[id]?.alive === false ? '<em class="dead">dead</em>' : ''}</span></span></div>`).join('') || '<p class="muted">No guild NPCs yet.</p>'}</div>
@@ -2924,7 +2926,7 @@ export class UI {
       <div class="btiles">${LR.ROOM_ORDER.map((id) => {
         const R = LR.ROOMS[id], lv = L.rooms[id] || 0, pr = LR.digCheck(S, id, at), hr = LR.hireCheck(S, id, at), digging = L.dig?.room === id;
         const st = digging ? 'dig' : lv >= R.max ? 'built' : !pr.length || !hr.length ? 'ok' : 'no';
-        return `<button class="btile ${st}" data-lroom="${id}"><b>${esc(R.name)}</b><small>${digging ? 'being dug' : `${lv}/${R.max}${lv < R.max ? ` · ${R.labour} days` : ''}`}</small></button>`;
+        return `<button class="btile ${st}" data-lroom="${id}"><i class="bpic" data-pic="lair:${id}"></i><b>${esc(R.name)}</b><small>${digging ? 'being dug' : `${lv}/${R.max}${lv < R.max ? ` · ${R.labour} days` : ''}`}</small></button>`;
       }).join('')}</div>
       <h4>${icon('bag')} The hoard <small>${L.hoard.reduce((k, x) => k + x.n, 0)}</small></h4>
       <p class="muted"><small>${at ? 'You are here: take what you need, or put things in.' : 'Only to hand when you are at the lair.'}</small></p>
@@ -3016,7 +3018,7 @@ export class UI {
     const lotCard = (i) => {
       const l = E.lots[i], D = l && EST.BUILDINGS[l.b], idleHere = l && idle.some((x) => x.lot === i);
       const state = !l ? 'empty' : l.building ? 'busy' : idleHere ? 'idle' : 'up';
-      return `<button class="lotc ${state} ${sel === i ? 'on' : ''}" data-lot="${i}"><b>${i + 1}</b><small>${!l ? 'empty' : esc(D.name)}${l?.building ? ' (building)' : idleHere ? ' (idle)' : ''}</small></button>`;
+      return `<button class="lotc ${state} ${sel === i ? 'on' : ''}" data-lot="${i}">${l ? `<i class="bpic lotpic-s" data-pic="land:${l.b}"></i>` : ''}<b>${i + 1}</b><small>${!l ? 'empty' : esc(D.name)}${l?.building ? ' (building)' : idleHere ? ' (idle)' : ''}</small></button>`;
     };
     const items = E.store.items.slice().sort((a, b) => b.n - a.n);
     const W = EST.WORKS.palisade, wp = E.works?.palisade, wpr = EST.worksCheck(S, 'palisade');
@@ -3051,7 +3053,7 @@ export class UI {
       { id: 'day', ic: 'leaf', n: 'Each day', count: Object.keys(yl).length ? `${Object.keys(yl).length} goods` : 'nothing yet', html: () => `<p>Each day: ${yieldLine}.</p>` },
       { id: 'store', ic: 'bag', n: 'In the store', count: `${items.length} kinds`, html: () => `<p>${storeLine}. <span class="muted">${here ? 'Open it at the chest in the manor or in a storehouse.' : 'You can take from it when you are there.'}</span></p>` },
       { id: 'guild', ic: 'castle', n: 'The guild', count: S.guild ? (S.guild.base === 'estate' ? 'seated here' : 'in town') : 'none', html: () => guild, bind: (pn) => this.bind(pn, '[data-seat]', (d) => { const w = g.moveGuildSeat(d.seat); if (w) this.toast(w); this.renderTab(); }) },
-      { id: 'works', ic: 'shield', n: 'Works', count: wp ? (wp.building ? 'building' : 'built') : 'none', html: () => `<div class="board"><div class="qcard"><b>${esc(W.name)}</b><small>${wp ? (wp.building ? `being built, ready ${fmtDate(wp.done)} ${fmtClock(wp.done)}` : 'built') : this.landCost(EST.quote(S, 'palisade'))}</small><p>${esc(W.desc)}</p>${wp ? (wp.building ? `<button class="btn mini" data-rush="palisade">Hire workers: ${fmtCoins(EST.rushPrice(S, 'palisade', S.t))}, finished now</button>` : '') : `<button class="btn mini" data-works="palisade" ${wpr.length ? `disabled title="${esc(wpr.join(' '))}"` : ''}>Build</button>${wpr.length ? `<small class="warn">${esc(wpr.join(' '))}</small>` : ''}`}</div></div>`,
+      { id: 'works', ic: 'shield', n: 'Works', count: wp ? (wp.building ? 'building' : 'built') : 'none', html: () => `<div class="board"><div class="qcard"><i class="bpic wide" data-pic="land:palisade"></i><b>${esc(W.name)}</b><small>${wp ? (wp.building ? `being built, ready ${fmtDate(wp.done)} ${fmtClock(wp.done)}` : 'built') : this.landCost(EST.quote(S, 'palisade'))}</small><p>${esc(W.desc)}</p>${wp ? (wp.building ? `<button class="btn mini" data-rush="palisade">Hire workers: ${fmtCoins(EST.rushPrice(S, 'palisade', S.t))}, finished now</button>` : '') : `<button class="btn mini" data-works="palisade" ${wpr.length ? `disabled title="${esc(wpr.join(' '))}"` : ''}>Build</button>${wpr.length ? `<small class="warn">${esc(wpr.join(' '))}</small>` : ''}`}</div></div>`,
         bind: (pn) => { this.bind(pn, '[data-rush]', (d) => this.landRushAsk(d.rush)); this.bind(pn, '[data-works]', (d) => { if (EST.buildWorks(S, d.works, S.t)) { g.sfx('coin'); g.journal(`You ordered a ${EST.WORKS[d.works].name.toLowerCase()} built round your land.`); } else this.toast(EST.worksCheck(S, d.works)[0] || 'Cannot build that.'); this.renderTab(); }); } },
     ]);
     const pane = body.querySelector('.lotpane');
@@ -3061,7 +3063,7 @@ export class UI {
         const groups = [['home', 'Home and people'], ['people', 'For the people'], ['work', 'Work'], ['defence', 'Defence'], ['guild', 'Guild buildings']];
         pane.innerHTML = `<h4>${esc(lotName(sel))}: empty <small class="muted">tap a building</small></h4>` + groups.map(([gk, gname]) => {
           const list = EST.BUILD_ORDER.filter((k) => EST.BUILDINGS[k].group === gk);
-          return `<h5>${gname}</h5><div class="btiles">${list.map((k) => { const D = EST.BUILDINGS[k], pr = EST.buildCheck(S, sel, k), q = EST.quote(S, k); return `<button class="btile ${pr.length ? 'no' : 'ok'}" data-btile="${k}"><b>${esc(D.name)}</b><small>${fmtCoins(q.total)} · ${q.days} days${D.hands ? ` · ${D.hands} hand${D.hands > 1 ? 's' : ''}` : ''}</small></button>`; }).join('')}</div>`;
+          return `<h5>${gname}</h5><div class="btiles">${list.map((k) => { const D = EST.BUILDINGS[k], pr = EST.buildCheck(S, sel, k), q = EST.quote(S, k); return `<button class="btile ${pr.length ? 'no' : 'ok'}" data-btile="${k}"><i class="bpic" data-pic="land:${k}"></i><b>${esc(D.name)}</b><small>${fmtCoins(q.total)} · ${q.days} days${D.hands ? ` · ${D.hands} hand${D.hands > 1 ? 's' : ''}` : ''}</small></button>`; }).join('')}</div>`;
         }).join('') + '<p class="muted">Builders are paid now and take the materials from the land\'s store; whatever the store lacks they buy in at three times its worth.</p>';
         this.bind(pane, '[data-btile]', (d, n) => {
           const k = d.btile, D = EST.BUILDINGS[k], pr = EST.buildCheck(S, sel, k);
@@ -3076,7 +3078,7 @@ export class UI {
         });
       } else {
         const D = EST.BUILDINGS[l.b], s2 = st.find((x) => x.lot === sel);
-        pane.innerHTML = `<h4>${esc(lotName(sel))}: ${esc(D.name)}</h4><p>${esc(D.desc)}</p>
+        pane.innerHTML = `<h4>${esc(lotName(sel))}: ${esc(D.name)}</h4><figure class="lotpic"><i class="bpic big" data-pic="land:${l.b}"></i>${l.building ? '<figcaption>When it is finished</figcaption>' : ''}</figure><p>${esc(D.desc)}</p>
           <p>${l.building ? `Being built: ready ${fmtDate(l.done)}, ${fmtClock(l.done)}.` : s2 ? (s2.ok ? (E.unpaid ? '<span class="warn">Idle: the wages are unpaid.</span>' : 'At work.') : `<span class="warn">Idle: it needs ${s2.need} hand${s2.need > 1 ? 's' : ''} and none are free.</span>`) : 'Standing.'}</p>
           ${l.building ? `<div class="row"><button class="btn primary" data-rush="${sel}">Hire workers: ${fmtCoins(EST.rushPrice(S, sel, S.t))}, finished now</button></div>` : '<div class="row"><button class="btn danger" data-demolish>Pull it down (nothing comes back)</button></div>'}`;
       }

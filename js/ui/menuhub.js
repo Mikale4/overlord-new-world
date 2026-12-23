@@ -10,6 +10,7 @@
 //
 // Back, everywhere (goBack): Escape or a right-click closes the pop-up on top, then goes from a page to the hub, and
 // from the hub (or any other window) out; in a conversation it takes its way out (Back, Goodbye, Leave...).
+import { fillPictures } from '../render/thumbs.js';
 import { el, esc } from './dom.js';
 import { icon } from './icons.js';
 import { addGroup } from '../render/group.js';
@@ -166,6 +167,7 @@ export function installMenuHub(UI) {
       panel.className = 'cpanel' + (b ? ' open' : '');
       panel.innerHTML = b ? (typeof b.html === 'function' ? b.html() : b.html) : '';
       if (b) b.bind?.(panel);
+      if (b) fillPictures(panel);
     };
     this.bind(shelf, '[data-cbox]', (d) => { B[key] = B[key] === d.cbox ? null : d.cbox; shelf.querySelectorAll('.cbox').forEach((n) => n.classList.toggle('on', n.dataset.cbox === B[key])); draw(); });
     draw();

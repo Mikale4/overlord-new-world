@@ -505,4 +505,5 @@ export class Renderer {
   render() { this.gl.render(this.scene, this.camera); }
 }
 
-export { THREE };
+// the terrain's shaders, for pictures of buildings drawn apart from the world (render/thumbs.js)
+export { THREE, TERRAIN_VS, TERRAIN_FS };

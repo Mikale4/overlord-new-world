@@ -8,7 +8,7 @@ import * as CH from '../js/rpg/character.js';
 import { ITEMS } from '../js/data/items.js';
 import { ABILITIES } from '../js/data/abilities.js';
 import { TRICK_BUILD, POKER, TRICK_CLASSES, TRICK_ABILITIES } from '../js/data/trick.js';
-import { buildTrapTrick, spawnTrapTrick, trickHour, ttStartLevel, TT_LOW, TT_HIGH, TT_HAUNTS, hauntOf, ttHauntNow, nightOf, ttNightHour } from '../js/sim/traptrick.js';
+import { buildTrapTrick, spawnTrapTrick, trickHour, ttStartLevel, TT_LOW, TT_HIGH, TT_HAUNTS, hauntOf, ttHauntNow, nightOf, ttNightHour, ttWhere, TT_HAUNT_NAMES } from '../js/sim/traptrick.js';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -367,6 +367,26 @@ test('in the world: she starts at level 18 to 23, and is about only at night, mo
   // a very long absence only counts her last week
   const S3 = structuredClone(S2); S3.t = 60 * 86400; trickHour({ S: S3 }, 0);
   assert.equal(S3.npcs.trap_trick.nights - S2.npcs.trap_trick.nights, 7);
+});
+
+test('the People screen says where she is in words: Thistlewick\'s town and its Academy apart, by night and by day (#358)', () => {
+  const S = { npcs: {}, created: 4242, t: 0 };
+  spawnTrapTrick(S);
+  const n = S.npcs.trap_trick, names = { erantel: 'E-Rantel' }, nameOf = (k) => names[k];
+  const night = (p) => { for (let d = 1; d < 400; d++) if (hauntOf(S, d) === p) return d; return -1; };
+  for (const p of ['tt_academy', 'tt_town']) {
+    const d = night(p);
+    S.t = d * 86400 + 22 * 3600;
+    assert.equal(ttWhere(S, n, nameOf), `${TT_HAUNT_NAMES[p]}, tonight till five`);
+    assert.ok(!ttWhere(S, n, nameOf).includes('tt_'));
+    // by day: nobody sees her, and where she will be tonight
+    S.t = d * 86400 + 13 * 3600;
+    assert.equal(ttWhere(S, n, nameOf), `nobody sees her by day; tonight, from eight: ${TT_HAUNT_NAMES[p]}`);
+  }
+  assert.notEqual(TT_HAUNT_NAMES.tt_academy, TT_HAUNT_NAMES.tt_town);
+  const d = night('erantel'); S.t = d * 86400 + 21 * 3600;
+  assert.equal(ttWhere(S, n, nameOf), 'E-Rantel, tonight till five');
+  n.inParty = true; assert.equal(ttWhere(S, n, nameOf), null); n.inParty = false;
 });
 
 test('talking to her: trust grows, she says her name at 30, and three days together end on their own', async () => {

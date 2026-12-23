@@ -243,6 +243,13 @@ export class TTNight {
       e.state = 'idle';
       if (pp.sit) sitOn(e, 0); else if (e.ppSit) { ttSit(m, null); e.ppSit = false; }
       e.yaw = turn(e.yaw, pp.sit ? P.sitYaw : pp.look, dt * 2.5);
+      // now and then, standing at rest, a flourish of her cards: a little flutter up there that catches the eye of
+      // someone in the street looking about for her (#358)
+      if (!pp.sit && (e.ppT = (e.ppT ?? 2 + Math.random() * 4) - dt) <= 0) {
+        e.ppT = 9 + Math.random() * 6;
+        try { ttPlay(m, 'cardFan'); } catch { /* (the classic body has no such act) */ }
+        if (!e.sceneHidden && m.visible && this.near(e, 60)) this.puff(e.body.pos, 5);
+      }
       if (pp.rest <= 0) {
         // up again, and off to another spot along it (if there is room to walk)
         pp.sit = false;

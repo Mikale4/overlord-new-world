@@ -5895,6 +5895,11 @@ Council State and the dwarves' tunnels. She is never in the streets. She is some
   its rooftops.
 Her spot changes after midnight. There is no routine and no walking between towns: one place a night. On her perch
 you cannot talk to her (she is out of reach).
+- **Finding her (#358).** Thistlewick's market town and the Mage Academy are two maps of their own: the Academy is on
+  its hill east of the town, and she is there three times as often as in the town. The **People** screen says which
+  one in words ("the Mage Academy, east of Thistlewick, tonight till five"), not as a code; by day it says nobody sees
+  her and where she will be tonight. Tap her tile for where to look. Standing at rest on a roof or a wall, she now and
+  then fans her cards and a few flutter up from her hands: a little flicker up there to catch your eye from the street.
 
 **Look up.** If you look at her (she is on your screen within about 48 m, with nothing in the way) for half a
 second, a scene plays, every time: she notices you, turns her head to you and smirks, says a line (the first time,

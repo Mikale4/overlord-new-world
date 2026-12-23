@@ -30,6 +30,16 @@ export function hauntOf(S, night) {
   for (const [place, w] of TT_HAUNTS) if ((r -= w) < 0) return place;
   return TT_HAUNTS[0][0];
 }
+// Where she is, in words (the People screen): by night tonight's haunt; by day nobody sees her, so where she will be
+// tonight. Thistlewick's places are maps of their own (the market town, and the Academy on its hill east of it), so
+// they are named apart: the Academy is not the town. nameOf: a borderlands or foreign key to its name.
+export const TT_HAUNT_NAMES = { tt_town: 'Thistlewick, the market town', tt_academy: 'the Mage Academy, east of Thistlewick' };
+export function ttWhere(S, n, nameOf = (k) => k) {
+  if (!n?.traveler || n.inParty || n.guildNPC || n.away || n.alive === false) return null;
+  const name = (k) => TT_HAUNT_NAMES[k] || nameOf(k) || k, now = ttHauntNow(S, n);
+  return now ? `${name(now)}, tonight till five` : `nobody sees her by day; tonight, from eight: ${name(hauntOf(S, nightOf(S.t)))}`;
+}
+export const TT_SEEK = 'By night she is somewhere high or empty: walking a roof\'s ridge, on top of a city wall, in a dark empty building, or on the Academy\'s roofs and classroom desks. Look up. Turn the camera until she is on your screen with nothing in the way, and she knows.';
 // where she is right now (null by day, or when she is with someone)
 export function ttHauntNow(S, n = S?.npcs?.[TT_ID]) {
   if (!n?.alive || n.away || n.guildNPC || n.inParty || !n.traveler) return null;

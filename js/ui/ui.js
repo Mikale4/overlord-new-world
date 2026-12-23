@@ -49,6 +49,7 @@ import * as CO from '../rpg/coach.js';
 import * as WAR from '../rpg/war.js';
 import { partyMarkers, MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR, spreadMarker } from './minimap.js';
 import * as H from '../sim/hunting.js';
+import { TT_ID, ttWhere, TT_SEEK } from '../sim/traptrick.js';
 import { installCoopUI } from './coopui.js';
 import { installMenuHub } from './menuhub.js';
 import { installCharSheet } from './charsheet.js';
@@ -2610,7 +2611,9 @@ export class UI {
   tab_people(body) {
     const S = this.g.S;
     const met = Object.values(S.npcs).filter((n) => n.met).sort((a, b) => (b.aff - a.aff));
-    const where = (n) => PLACES[n.place]?.name || REGIONS[n.place]?.name || n.place;
+    const placeName = (k) => PLACES[k]?.name || REGIONS[k]?.name || k;
+    // (Trap Trick: by night where she haunts, by day where she will be tonight: sim/traptrick.js ttWhere)
+    const where = (n) => (n.id === TT_ID && ttWhere(S, n, placeName)) || placeName(n.place);
     body.innerHTML = `<div class="row packbar"><h3 class="ph">People you have met <small>${met.length}</small></h3>${met.length > 6 ? `<input type="search" data-ppq placeholder="Search by name, title or place" value="${esc(this.ppq || '')}">` : ''}</div><div class="pgrid"></div>${this.g.wteams?.peopleHtml() || ''}`;
     const grid = $('.pgrid', body);
     const dv = (v) => clamp((v || 0) / 100, -1, 1);
@@ -2624,7 +2627,7 @@ export class UI {
       grid.querySelectorAll('[data-pp]').forEach((t) => { const cv = t.querySelector('canvas'), n = S.npcs[t.dataset.pp]; if (k++ < 12 && n.alive !== false && addFace(cv, () => modelForNPC(n), n.id)) t.classList.add('lit'); else cv.remove(); });
       this.bind(grid, '[data-pp]', (d, node) => {
         const n = S.npcs[d.pp];
-        this.statPop(node, `<div class="stp-h">${icon('user')} ${esc(n.name)}</div><p>${esc(n.title || ROLE_INFO[n.role]?.title || '')} · ${esc(where(n))}${n.alive ? '' : ' · <span class="warn">dead</span>'}${n.inParty ? ' · in your party' : ''}</p>
+        this.statPop(node, `<div class="stp-h">${icon('user')} ${esc(n.name)}</div><p>${esc(n.title || ROLE_INFO[n.role]?.title || '')} · ${esc(where(n))}${n.alive ? '' : ' · <span class="warn">dead</span>'}${n.inParty ? ' · in your party' : ''}</p>${n.id === TT_ID && ttWhere(S, n) ? `<p class="stp-d">${esc(TT_SEEK)}</p>` : ''}
           <div class="stp-from"><span>${esc(attitude(n))}</span><span>Affection <b>${n.aff}</b></span><span>Trust <b>${trustOf(S, n) || 0}</b></span>${n.fear ? `<span>Fear <b>${n.fear}</b></span>` : ''}${n.romance ? `<span>${icon('heart')} ${esc(ROMANCE_STAGE[n.romance])}</span>` : ''}</div>
           ${n.mem.length ? `<p class="stp-d">${n.mem.slice(-4).map((m) => esc(m.text)).join('<br>')}</p>` : ''}`, n.aff < 0 ? 'might' : 'fate');
       });

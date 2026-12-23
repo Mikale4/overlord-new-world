@@ -126,6 +126,15 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Finding Trap Trick in Thistlewick (#358).** The owner: "i noticed that if trap trick is roaming around in
+  thistlewick, theres no way for the player to see her". Checked in the browser in her town and at the Academy by
+  night: every roof and desk perch can be seen from the streets or rooms (a 2 m grid of standing spots against
+  ttnight.js clear()), looking at her starts her scene, and she lands beside you. What was broken: the People screen
+  printed her haunt as a raw key ("tt_academy", "tt_town"), so "Thistlewick" read as the town while she was mostly
+  at the Academy, a separate map east of it (6 of her 8 Thistlewick nights). Now sim/traptrick.js ttWhere names the
+  place in words, by night and by day (TT_HAUNT_NAMES), and her tile's pop-up says where to look (TT_SEEK).
+  game/ttnight.js own(): at rest on a ridge or wall she fans her cards every 9 to 15 s and a few flutter up (a cue
+  from the street). Test: tests/traptrick.test.mjs (ttWhere).
 - **The Tomb's fighters: their kits, all out, and instant death by levels (#357).** The owner: "make sure all tomb
   combatants have their real kits from the anime/light novel and that the AI knows how to use them. they should
   start every battle off with using all of best skills and spells and everything else. ... the higher level ainz

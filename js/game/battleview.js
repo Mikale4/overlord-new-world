@@ -23,6 +23,8 @@ import { newCrowd, crowdHear, moodOf } from '../rpg/crowd.js';
 import { BattleCine } from './battlecine.js';
 import { Spectacle } from './spectacle.js';
 import { WonderDomain } from './domain.js';
+import { BattleTalk, isBout } from './battletalk.js';
+import { hashStr } from '../core/math.js';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const CAT_SHORT = { attack: 'Attacks', heal: 'Healing', support: 'Support', control: 'Hexes', summon: 'Summons', utility: 'Utility' };
@@ -105,6 +107,7 @@ export class BattleView {
     this.lunged = []; this.actCtx = null; this.shot = null;
     this.vfx = new VFX(this.r.scene);
     this.spec = new Spectacle(this); // what every skill and spell looks like (game/spectacle.js)
+    this.speech = []; this.talk = new BattleTalk({ units: () => this.b?.units || [], mode: () => this.g.settings?.battleTalk || 'Everyone', mine: (u) => this.mine(u), bout: isBout(battle.meta), seed: hashStr(this.b.units.map((u) => u.uid + u.hp).join()) }); // who speaks up (game/battletalk.js)
     const G = battle.grid;
     // the tactical grid: additive tiles, nearly invisible until something lights them
     const geo = new THREE.BoxGeometry(0.9, 0.04, 0.9);
@@ -323,6 +326,7 @@ export class BattleView {
     if (this.skip) this.snapModels();
     this.banner(st === 'victory' ? 'Victory' : st === 'fled' ? 'Escaped' : st === 'defeat' ? 'Defeat' : 'Battle over', this.skip ? `Skipped to the end: over in round ${this.roundNow()}` : '', st);
     this.sfx(st === 'victory' ? 'victory' : st === 'defeat' ? 'defeat' : 'fled');
+    { const w = !this.skip && /^(victory|defeat)$/.test(this.b.state) && this.talk.won(this.b.state === 'victory' ? 'ally' : 'enemy'); if (w) this.speech.push(w); }
     if (st === 'victory') for (const u of this.b.units) if (u.alive && this.ds(u) === 'ally') { const m = this.models.get(u.uid); if (m) playAction(m, 'cheer', 1.4); }
     this.renderUI();
     const b = this.b;
@@ -935,6 +939,7 @@ export class BattleView {
     if (!this.b) return;
     if (e.snap) this.showSnap(e.snap, side ? e.uid || '-' : null);
     if (e.text) this.log(esc(e.text), e);
+    for (const x of this.talk.hear(e)) this.speech.push(x);
     const m = e.uid && this.models.get(e.uid);
     const u = e.uid && this.unit(e.uid);
     switch (e.type) {
@@ -987,7 +992,7 @@ export class BattleView {
       case 'skip': if (m) this.float(m, (STATUS_NAMES[u?.statuses.find((s) => ['stun', 'sleep', 'charm', 'frozen', 'shutdown', 'engulfed', 'possessed'].includes(s.id))?.id] || 'Skips') + '', 'status'); await this.wait(0.35); break;
       case 'callout': if (m) this.callout(m, e.label, 'gold'); await this.wait(0.1); break;
       // a guardian's own words, and the turns of its fight (rpg/bossrules.js)
-      case 'say': if (m) { this.callout(m, `"${e.line}"`, 'say'); this.floaters[this.floaters.length - 1].life = 2.4; } await this.wait(0.35); break;
+      case 'say': if (m) this.speak(m, e.line); await this.wait(0.35); break;
       case 'phase': if (e.dom === 'open') { this.sfx('alert'); if (await this.domain.open(e.uid)) { this.syncGround(); break; } }
         this.sfx('alert'); this.banner(e.title, e.sub || '', 'turn'); this.syncGround(); await this.wait(0.45); break;
       case 'react': await this.onReact(e, m); break;
@@ -1440,6 +1445,23 @@ export class BattleView {
     const n = this.floaters.filter((x) => x.model === model && x.callout && x.t < 0.4).length;
     this.floaters.push({ el: f, model, t: 0, callout: true, life: 1.1, oy: 0.55 + n * 0.32 });
   }
+  // Words over someone's head, there long enough to be read at any battle speed.
+  speak(model, line) {
+    this.callout(model, `"${line}"`, 'say');
+    for (const f of this.floaters) if (f.say && f.model === model) f.life = 0; // one thing at a time from one mouth
+    Object.assign(this.floaters[this.floaters.length - 1], { say: true, life: 1.9 + line.length * 0.045, oy: 0.62 });
+  }
+  // what people say of their own accord (game/battletalk.js), each after its own short pause
+  stepTalk(dt) {
+    for (const x of [...this.speech]) {
+      x.delay -= dt * Math.max(1, this.speed * 0.6);
+      if (x.delay > 0) continue;
+      this.speech.splice(this.speech.indexOf(x), 1);
+      const m = this.models.get(x.uid), u = this.unit(x.uid);
+      if (this.skip || !m || !u || m.visible === false) continue;
+      this.speak(m, x.line); this.log(`<i>${esc(u.name)}: "${esc(x.line)}"</i>`);
+    }
+  }
   // The stands answer an event (rpg/crowd.js): a share of the crowd jumps up and cheers or throws up its arms, the
   // noise of it, and now and then one of them shouts something you can read over their head.
   crowdHears(e) {
@@ -1526,7 +1548,7 @@ export class BattleView {
     if (this.shakeA > 0) { const s = this.shakeA * 0.35; cam.position.x += rnd(-s, s); cam.position.y += rnd(-s, s); cam.position.z += rnd(-s, s); this.shakeA = Math.max(0, this.shakeA - dt * 1.8); }
     cam.lookAt(c.x, c.y + 0.8, c.z);
     this.cine.apply(cam, dt); // a clutch moment's shot, laid over this (game/battlecine.js)
-    this.domain.step(dt); this.spec.step(dt);
+    this.domain.step(dt); this.spec.step(dt); this.stepTalk(dt);
     // units
     const W = window.innerWidth, H = window.innerHeight, v = new THREE.Vector3();
     const pulse = 1 + Math.sin(this.clock * 6) * 0.06;
@@ -1638,7 +1660,14 @@ export class BattleView {
       v.copy(f.model.position); v.y += (f.model.userData.height || 1.8) + (f.callout ? f.oy : 0.25 + f.t * 0.9);
       v.project(cam);
       const sc = f.callout ? (f.t < 0.12 ? 0.6 + f.t / 0.12 * 0.6 : 1.2 - Math.min(0.2, (f.t - 0.12) * 0.8)) : f.t < 0.1 ? 0.6 + f.t * 6 : 1.2 - Math.min(0.2, f.t * 0.4);
-      f.el.style.transform = `translate(${(v.x * 0.5 + 0.5) * W + (f.dx || 0)}px, ${(-v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%) scale(${sc})`;
+      let fx = (v.x * 0.5 + 0.5) * W + (f.dx || 0), fy = (-v.y * 0.5 + 0.5) * H;
+      if (f.say) { // words are kept inside the picture (between the black bars of a clutch moment's shot, too)
+        f.w ??= f.el.offsetWidth * 0.55; f.h ??= f.el.offsetHeight * 1.1;
+        const bar = this.cine.shot ? H * 0.11 : 44;
+        if (v.z > 1) { fx = W / 2; fy = H - bar - 40; } // the speaker is behind the camera
+        fx = Math.min(W - f.w - 6, Math.max(f.w + 6, fx)); fy = Math.min(H - bar - 12, Math.max(bar + f.h + 8, fy));
+      }
+      f.el.style.transform = `translate(${fx}px, ${fy}px) translate(-50%, -100%) scale(${sc})`;
       f.el.style.opacity = String(Math.max(0, 1 - Math.max(0, f.t - f.life * 0.6) / (f.life * 0.4)));
       if (f.t > f.life) { f.el.remove(); this.floaters.splice(this.floaters.indexOf(f), 1); }
     }

@@ -126,6 +126,15 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Characters speak up in battle (#369).** The owner: "During battle, I want characters to feel more alive as well. When they
+  take damage, they can, this doesn't have to be every time they take damage, but over the course of the battle, they can
+  spatter some lines." `js/data/battlelines.js` has the lines by moment (start, hurt, hard, low, close, dying, fallen, back,
+  last, win..., and out/mate for bouts): COMMON, TRAIT_LINES (data/personality.js traits), OWN (story recruits and guests; each
+  must have every moment, the test checks), KIND (foes), NOISE (beasts, mindless dead), SILENT (the Tomb's named people: no
+  words of ours in their mouths). `js/game/battletalk.js` (BattleTalk, `v.talk`) hears each event as playOne shows it and
+  returns who says what; it emits no event and uses no roll of the battle, so co-op and results are untouched. The view shows
+  it with `speak` (a bubble that lasts by its length in real seconds, not battle time). Setting `battleTalk`. Text only: voiced
+  lines would cost ElevenLabs credits, and need the owner's OK first (#249).
 - **Every skill and spell has a look of its own (#368).** The owner: "we need an upgrade in how skills visually look,
   skills, spells, and everything. A lot of them share this very placeholderish, genericish, small animation", "Just like how
   they are in the anime. Or in a light novel", and for the rest "you can come up with appropriate renditions of your own...
@@ -138,7 +147,6 @@ Done, and deployed:
   needs its method: tests/spellooks.test.mjs checks that every active skill's form has one. `renderer.dusk` (0..1) darkens
   the world at the end of updateEnv; `spec.lamp` is one point light, there (dark) for the whole fight so that no material is
   built again. Setting `spellFx` (Spectacular/Simple); Simple is the old code paths, untouched.
-  Next (#369): characters speaking up in battle.
 - **Wonderland is a place the fight moves to (#367).** The owner: "i wanted it to be like a domain expansion, literally we
   are teleported to her wonderland and fight there. there should be a cinematic cutscene and everything." `js/game/domain.js`
   (WonderDomain, owned by the battle view). trickery.js tells the view with `dom: 'open'` on its phase event and `dom: 'close'`

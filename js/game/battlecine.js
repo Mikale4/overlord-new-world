@@ -28,6 +28,7 @@ export const battleFxOptions = [
   ['battleCine', 'Cinematic camera', ['Clutch moments', 'Every kill', 'Off'], 'Clutch moments'],
   ['domainFx', 'Domains (Wonderland)', ['Full', 'Simple'], 'Full'],
   ['spellFx', 'Skill and spell effects', ['Spectacular', 'Simple'], 'Spectacular'],
+  ['battleTalk', 'Characters speak in battle', ['Everyone', 'Not my own character', 'Off'], 'Everyone'],
 ];
 
 // A great skill: worth a shot of its own as it is used.

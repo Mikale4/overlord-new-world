@@ -6258,6 +6258,24 @@ An ordinary skill takes about as long as before; a great one takes up to about a
 faster speeds). Simple keeps the small effects of before, and is the one to use on a slow phone. Only the drawing
 changes; no rule or number does.
 
+**Settings → Battle graphics → Characters speak in battle** (#369): *Everyone* (the default), *Not my own character*, or
+*Off*. People say something now and then during a fight, in a bubble over their head and in the battle log.
+
+- **When.** As the fight begins; on a heavy wound; when they are down to a third of their life, or to the last sliver of it;
+  when a friend is close to falling, or falls (they call the friend's name); their own last words; coming back, and whoever
+  brought them back; being healed; a great skill; felling a boss; being the last one standing; winning. Small wounds,
+  kills, dodges and blocks only sometimes: never every hit, and nobody repeats a line in the same fight.
+- **Who says what.** Rimuru, Rudeus, Frieren, Trap Trick, Brain, Clementine, Hamsuke, Zenberu, Foresight and Gondo each have
+  words of their own. Everyone else speaks by their personality (Devoted, Cowardly, Cruel and so on), and your foes by
+  what they are: soldiers, bandits, goblins, ogres, lizardmen, bafolk, demons, liches, dragons. Beasts and the mindless
+  dead only growl, howl and rattle.
+- **In a bout** (the arena, the Ranked Ladder, sparring, a duel) nobody has last words: they yield.
+- All the lines are this game's own. The Tomb's named people say nothing here, and the keepers of the World Items keep the
+  lines they had. The words are written, not voiced.
+
+It is only for show: no roll or rule changes. (`js/data/battlelines.js` has the lines, `js/game/battletalk.js` decides who
+speaks and when.)
+
 **Settings → Weapon graphics**: Models (Own, or Plain for the ordinary model of the weapon's kind), Effects
 (Everything, Legend and up, Off), Amount, Distance and How many weapons. On a slow phone use Light or Off.
 

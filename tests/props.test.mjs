@@ -48,6 +48,26 @@ test('props suit their neighbours: beds join head to foot, chairs face tables, l
   assert.equal(propShape(B.BOOKSHELF, around({ '0,0,1': B.PLASTER }), 0.1, opaque).ctx.r, 2);
 });
 
+test('a notice board of four tiles faces one way, flat on its wall, even with a window behind one tile (#359)', () => {
+  // the E-Rantel guild's: a 2 x 2 board on the wall at +z; behind the lower right tile is a window's glass
+  const wallZ = (x, y) => (x === 1 && y === 0 ? B.GLASS : B.PLASTER);
+  const tile = (x, y) => {
+    const m = {};
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
+      const X = x + dx, Y = y + dy;
+      m[`${dx},${dy},0`] = X >= 0 && X <= 1 && Y >= 0 && Y <= 1 ? B.BOARD : 0;
+      m[`${dx},${dy},-1`] = 0; // the room in front
+      m[`${dx},${dy},1`] = wallZ(X, Y);
+    }
+    return propShape(B.BOARD, around(m), 0.3, opaque).ctx;
+  };
+  for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) assert.equal(tile(x, y).r, 2, `tile ${x},${y} faces the room (-z), its back to the wall`);
+  // a board alone before a window still turns its back to the glass
+  assert.equal(propShape(B.BOARD, around({ '0,0,1': B.GLASS }), 0.3, opaque).ctx.r, 2);
+  // a shelf with another behind it (not beside it) is not swayed by it: against its own wall it faces the room
+  assert.equal(propShape(B.BOOKSHELF, around({ '0,0,1': B.PLASTER, '0,0,-1': B.BOOKSHELF, '0,0,-2': B.PLASTER, '1,0,0': 0, '-1,0,0': 0 }), 0.3, opaque).ctx.r, 2);
+});
+
 test('a chunk with furniture meshes its props, and the far version is lighter', () => {
   const w = new World({});
   // the waystation inn (tables, chairs, beds, chests, lanterns)

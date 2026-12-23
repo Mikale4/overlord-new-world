@@ -573,11 +573,22 @@ export function propShape(id, at, hash, opaque) {
     ctx.mask = (join(at(1, 0, 0)) ? 1 : 0) | (join(at(-1, 0, 0)) ? 2 : 0) | (join(at(0, 0, 1)) ? 4 : 0) | (join(at(0, 0, -1)) ? 8 : 0);
   }
   if (D.face || D.chair) {
-    // the front toward the open side, the back to a wall; a chair faces a table
-    let best = 0, score = -9;
+    // the front toward the open side, the back to a wall (a window's glass is wall too); a chair faces a table. A
+    // prop of several tiles (a notice board) faces one way as a whole: each tile weighs its neighbours' sides with its
+    // own (those beside it and above or below it), so the tile with a window behind it does not turn round on its own
+    // and stand out from the wall (#359)
+    const wall = (b) => opaque(b) || b === B.GLASS;
+    const tiles = [[0, 0, 0]];
+    if (D.stack) for (const [ox, oy, oz] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]]) if (at(ox, oy, oz) === id) tiles.push([ox, oy, oz]);
+    let best = 0, score = -Infinity;
     for (let r = 0; r < 4; r++) {
-      const [dx, dz] = DIRS[r], fr = at(dx, 0, dz), bk = at(-dx, 0, -dz);
-      const s = (opaque(fr) ? -4 : 1) + (opaque(bk) ? 2 : 0) + (D.chair && fr === B.TABLE ? 6 : 0) - r * 0.01;
+      const [dx, dz] = DIRS[r];
+      let s = -r * 0.01;
+      for (const [ox, oy, oz] of tiles) {
+        if (ox * dx + oz * dz !== 0) continue; // (one in front or behind is not part of this face: two back to back)
+        const fr = at(ox + dx, oy, oz + dz), bk = at(ox - dx, oy, oz - dz);
+        s += (wall(fr) ? -4 : 1) + (wall(bk) ? 2 : 0) + (D.chair && fr === B.TABLE ? 6 : 0);
+      }
       if (s > score) { score = s; best = r; }
     }
     ctx.r = best;

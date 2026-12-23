@@ -5642,7 +5642,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Furniture and clutter are real shapes built from 1/16 m voxels, meshed into the world: barrels, crates, chests,
   beds, bookshelves, tables, chairs, benches, lanterns, anvils, campfires, the alchemy table, notice boards, altars,
   signposts, tombstones, fences, weapon racks, sacks, pots, rocks, stumps and bushes. They fit their neighbours: a
-  shelf turns its back to the wall, a chair faces its table, fences join up. A lantern stands on what is under it,
+  shelf turns its back to the wall (a window's glass counts as wall), a chair faces its table, fences join up. A
+  board or shelf of several tiles faces one way as a whole, so the E-Rantel guild's quest board hangs flat on its
+  wall even where a window is behind one tile (#359: that tile used to turn round and stand out in the room). A lantern stands on what is under it,
   hangs from a ceiling, or juts from a wall on a bracket. With none of these next to it, it hangs on a chain from
   the beam or roof further up, or stands on an iron post. No lantern floats. Far from the player props are drawn
   coarser.

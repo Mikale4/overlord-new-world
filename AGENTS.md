@@ -126,6 +126,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The guild's quest board flat on its wall (#359).** The owner: "this request board is floating in the air and
+  facing the wrong way" (E-Rantel's Adventurers' Guild, by the wall at 781,664). The board is 2 x 2 tiles on the
+  wall at z 666; behind its lower tile at 782,28,665 is a window, and world/props.js propShape counted only opaque
+  blocks as a wall, so that one tile turned to face the glass: its back to the room, standing out 0.85 m from the
+  wall. Now glass counts as wall, and a prop of several tiles (stack) scores its facing with the tiles beside and
+  above or below it, so the whole board faces one way. Seen in the browser before and after. Test:
+  tests/props.test.mjs.
 - **Finding Trap Trick in Thistlewick (#358).** The owner: "i noticed that if trap trick is roaming around in
   thistlewick, theres no way for the player to see her". Checked in the browser in her town and at the Academy by
   night: every roof and desk perch can be seen from the streets or rooms (a 2 m grid of standing spots against

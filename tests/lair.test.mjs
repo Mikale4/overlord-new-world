@@ -156,9 +156,12 @@ test('digging out a room takes materials and days of the members\' labour', () =
   // with nothing to dig, labourers gather what the mine has round it
   LR.daily(S, { rng: () => 0.99, t: S.t + 6 * DAY, lord: 10, here });
   assert.ok(LR.hoardN(S, 'iron_ore') > 0);
-  // the lair's size caps what can be dug
+  // the rooms share no cap: past the mine's old size of 6, every room can still be dug to its own max
   S.lair.rooms = { dens: 3, larder: 1, armoury: 1, hoard: 1 };
-  assert.ok(LR.digCheck(S, 'walls', true).some((w) => /no more room/.test(w)));
+  assert.ok(!LR.digCheck(S, 'walls', true).some((w) => /no more room|as much as/.test(w)));
+  S.lair.rooms = Object.fromEntries(LR.ROOM_ORDER.map((r) => [r, LR.ROOMS[r].max]));
+  assert.equal(Object.values(S.lair.rooms).reduce((x, y) => x + y, 0), LR.ROOMS_MAX);
+  for (const r of LR.ROOM_ORDER) assert.ok(LR.digCheck(S, r, true).some((w) => /as much as the lair can take/.test(w)), r);
 });
 
 // Hired hands (the Lair tab's Hire hands): a crew that digs the whole room out at once, for a steep price: the labour

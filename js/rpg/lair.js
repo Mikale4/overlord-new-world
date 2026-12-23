@@ -63,7 +63,8 @@ export const COMMAND = { lord: 2, second: 4, lieutenant: 4 };
 
 // The rooms a lair can be dug out with (never new buildings). Each costs materials (from the hoard, and your pack if
 // you are there to give the order) and days of labour from the members set to dig, or from hands you hire (work: what
-// kind of work it is, for what they ask); size caps the levels a lair takes.
+// kind of work it is, for what they ask). Every room can be dug to its own max, whatever else the lair has dug: they
+// share no cap (a lair's old `size` no longer limits them).
 export const ROOMS = {
   dens: { name: 'Sleeping dens', max: 3, mat: [['stone', 12], ['wood', 8]], labour: 6, work: 'dig', desc: 'Room for four more members.' },
   larder: { name: 'Larder', max: 1, mat: [['wood', 10], ['stone', 6]], labour: 4, work: 'dig', desc: 'Hunters bring in half as much again, and members resting at the lair heal fully each day.' },
@@ -75,6 +76,8 @@ export const ROOMS = {
   tunnel: { name: 'Back tunnel', max: 1, mat: [['stone', 10]], labour: 10, work: 'rock', desc: 'When raiders win, the members at the lair get out by it instead of dying.' },
 };
 export const ROOM_ORDER = Object.keys(ROOMS);
+// every room at its max: all a lair can have dug
+export const ROOMS_MAX = ROOM_ORDER.reduce((a, r) => a + ROOMS[r].max, 0);
 
 // The jobs a member can have (the names are the made-NPC jobs, rpg/creation.js NPC_TYPES): fighter goes with you;
 // the rest are at the lair.
@@ -266,12 +269,10 @@ export function drop(S, id) { if (!S.lair) return; delete S.lair.ranks[id]; dele
 // over; away, the order passes down the chain through your second (atLair false), and what it needs of your pack is
 // sent along with it.
 export function digCheck(S, room, atLair) {
-  const L = S.lair, R = ROOMS[room], D = lairDef(S), out = [];
+  const L = S.lair, R = ROOMS[room], out = [];
   if (!holds(S)) return ['You hold no lair.'];
   if (!R) return ['No such room.'];
   if ((L.rooms[room] || 0) >= R.max) out.push(`${R.name}: as much as the lair can take.`);
-  const used = Object.values(L.rooms).reduce((a, b) => a + b, 0) + (L.dig ? 1 : 0);
-  if (used >= D.size) out.push(`${D.name} has no more room to dig (${D.size} in all).`);
   if (L.dig) out.push(`The ${ROOMS[L.dig.room].name.toLowerCase()} is still being dug.`);
   if (!atLair && !ofRank(S, 'second').length) out.push('Nobody is there to pass the order on: be at the lair, or name a second.');
   for (const [it, n] of R.mat) { const h = hoardN(S, it), p = invN(S, it); if (h + p < n) out.push(`Need ${n} ${ITEMS[it].name.toLowerCase()} (${h} in the hoard, ${p} in your pack).`); }
@@ -472,9 +473,8 @@ export function assignNeeds(S, ctx = {}) {
   if (L.dig) needs.push({ job: 'laborer', want: Infinity, why: `the ${ROOMS[L.dig.room].name.toLowerCase()} is being dug out (${Math.ceil(L.dig.left)} days' labour left)` });
   else {
     // what the rooms still to dig want, that labourers can gather here
-    // (only while there is room left in it to dig: its size caps the rooms it takes)
-    const gives = new Set(D.gather.map(([it]) => it)), short = {}, full = Object.values(L.rooms).reduce((a, b) => a + b, 0) >= D.size;
-    if (!full) for (const r of ROOM_ORDER) if ((L.rooms[r] || 0) < ROOMS[r].max) for (const [it, n] of ROOMS[r].mat) if (gives.has(it) && hoardN(S, it) < n && hoardN(S, it) < hoardCap(S)) short[it] = Math.max(short[it] || 0, n - hoardN(S, it));
+    const gives = new Set(D.gather.map(([it]) => it)), short = {};
+    for (const r of ROOM_ORDER) if ((L.rooms[r] || 0) < ROOMS[r].max) for (const [it, n] of ROOMS[r].mat) if (gives.has(it) && hoardN(S, it) < n && hoardN(S, it) < hoardCap(S)) short[it] = Math.max(short[it] || 0, n - hoardN(S, it));
     const list = Object.entries(short).sort((a, b) => b[1] - a[1]);
     if (list.length) needs.push({ job: 'laborer', want: Math.max(1, Math.min(3, list.length + 1)) - on('laborer').length, why: `the rooms still to dig want ${list.slice(0, 2).map(([it, n]) => `${n} more ${ITEMS[it].name.toLowerCase()}`).join(' and ')}` });
   }

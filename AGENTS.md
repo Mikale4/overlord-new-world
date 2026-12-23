@@ -126,6 +126,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Land: Hire workers; lair rooms share no cap (#350).** The owner asked for the lair's instant build on their land
+  ("you hire workers and it's pretty expensive"). rpg/estate.js rushPrice/rushCheck/rush(S, at, now): `at` is a lot
+  number or a work id ('palisade'); price RUSH (3) × the building's cost × the share still to build (min 100c);
+  rush sets the job's `done` to now, and game.js landRush runs estateHourly so finishBuilds marks it standing with the
+  usual journal, folk sync and redraw. ui.js landRushAsk: a choice() with the price and the date it would stand
+  anyway; buttons "Hire workers: <price>, finished now" on a lot being built and on the palisade card. The owner also
+  asked that every upgradable thing get its own upgrades instead of sharing a total: lair rooms were capped by the
+  lair's `size` (3-6) against 12 room levels; digCheck and the Necessary gather check no longer use `size` (the field
+  stays in LAIRS, unused), LR.ROOMS_MAX (12) is the Lair tab's "n/12 dug". Guild rooms already had no shared cap.
+  Land: 24 lots for 48 building slots (sum of BUILDINGS max) is still a shared limit; asked the owner before
+  enlarging world/estate.js. tests/estate_rush.test.mjs (3); lair.test and needs.test changed to the new rule.
 - **Remove / Remove all (#349).** The owner asked for a Remove button per character in the Inventory tab, Remove all
   for the party beside it, and Remove all in the guild/lair section. game.js stripGear(chars) unequips every slot into
   S.inv (CH.unequip, so garment colours stay), skips `cursed` pieces (they break), redresses with redressed(c, true)

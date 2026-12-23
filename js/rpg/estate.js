@@ -8,6 +8,7 @@ import * as CH from './character.js';
 import * as GB from './guildbase.js';
 import { jobNow } from './needs.js';
 import { DAY } from '../sim/time.js';
+import { fmtCoins } from '../core/math.js';
 import { yearsOld } from './lifespan.js';
 import { raidKind, burnTarget, burn } from './tenants.js'; // (each imports the other; used only inside functions)
 
@@ -167,6 +168,35 @@ export function buildWorks(S, id, now) {
   pay(S, q);
   (S.estate.works ||= {})[id] = { start: now, done: now + q.days * DAY, building: true };
   return true;
+}
+// Hire workers (the Land tab, on a building or a work going up): a crew from outside, as many hands as it takes,
+// working day and night, who finish it at once. As the lair's crew (rpg/lair.js hireHands) it is dear: RUSH times the
+// building's price for the part of it still to build (all of it, just ordered). Its materials were paid for when it
+// was ordered. `at` is a lot (a number) or a work's id ('palisade').
+export const RUSH = 3;
+const jobAt = (S, at) => (typeof at === 'number' ? S.estate?.lots?.[at] : S.estate?.works?.[at]);
+const defAt = (S, at) => { const j = jobAt(S, at); return typeof at === 'number' ? j && BUILDINGS[j.b] : WORKS[at]; };
+export function rushPrice(S, at, now) {
+  const j = jobAt(S, at), D = defAt(S, at);
+  if (!j?.building || !D) return 0;
+  const left = Math.min(1, Math.max(0, (j.done - now) / Math.max(1, j.done - j.start)));
+  return Math.max(100, Math.ceil((D.cost * RUSH * left) / 10) * 10);
+}
+export function rushCheck(S, at, now) {
+  if (!S.estate) return ['You hold no land.'];
+  const j = jobAt(S, at);
+  if (!j || !defAt(S, at)) return ['Nothing is being built there.'];
+  if (!j.building) return ['It is already built.'];
+  const price = rushPrice(S, at, now);
+  return (S.coin || 0) < price ? [`A crew asks ${fmtCoins(price)} to finish it at once; you have ${fmtCoins(S.coin || 0)}.`] : [];
+}
+// Pay the crew: the build is due now, and finishBuilds marks it standing (game.js landRush runs it at once).
+export function rush(S, at, now) {
+  const why = rushCheck(S, at, now);
+  if (why.length) return why[0];
+  S.coin -= rushPrice(S, at, now);
+  jobAt(S, at).done = now;
+  return null;
 }
 // Pull a building down to free its lot: nothing comes back. A guild room goes with it.
 export function demolish(S, lot) {

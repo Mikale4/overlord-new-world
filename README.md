@@ -2183,11 +2183,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     morning, and again when raiders are on the way; their card says what and why. In order: everyone guards when a
     raid is coming (the strongest first); hunters when food is short (enough to cover a day's eating, more when it is
     nearly gone); a guard when thralls are held and nobody watches them; everyone digs a room you ordered; gather
-    what the rooms not yet dug still want (not once the lair is full); one lays in food when there are under a week's
+    what the rooms not yet dug to their max still want; one lays in food when there are under a week's
     stores; otherwise they keep watch. Thralls, and anyone with only one kind of work, cannot take it.
   - **Food:** members eat from the hoard, one share for every two mouths (the dead do not eat). After three hungry
     days the weakest leaves.
-  - **Rooms, not buildings,** paid in materials and days of labour, up to the lair's size. The materials come out of
+  - **Rooms, not buildings,** paid in materials and days of labour. Every room can be dug to its own max (dens 3,
+    traps 2, walls 2, the rest 1: 12 in all), whatever else the lair has dug; they share no cap. The materials come out of
     the hoard first and then your pack, wherever you are: away from the lair the order goes through your second and
     what it needs from your pack is sent along ("Need 12 stone (1 in the hoard, 4 in your pack)"):
     - sleeping dens (4 more beds each);
@@ -5397,6 +5398,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   many may stand. You pay when you order it. The builders take the materials from the land's store and buy in
   whatever it lacks at three times its worth. While it goes up you see foundations, log scaffolds at the corners
   and stacked materials on the lot; when it is done the finished building stands there and the journal says so.
+  **Hire workers** (on the lot of a building going up, and on the palisade in Works), as the lair's Hire hands: a
+  crew from outside finishes it at once, for three times the building's price for what is still to build (a manor
+  just ordered: 1p 20g; half built, half that). The confirmation says when it would stand for nothing more.
   You can pull a building down (not the manor while the guild sits in it).
 - **Hands and wages.** The manor's household is 2 hands and each cottage 4. Working buildings take their hands in
   lot order; one without enough stands idle, and the Land tab says which. Each hand at work costs 3 copper a day.

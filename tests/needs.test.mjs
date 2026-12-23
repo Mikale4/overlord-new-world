@@ -76,8 +76,8 @@ test('a lair set to Necessary: to arms when raiders come, hunting when food runs
   let built = null;
   for (let d = 2; d < 8 && !built; d++) { LR.hoardAdd(S, 'raw_meat', 20); built = LR.daily(S, { rng: () => 0.99, t: S.t + d * DAY, lord: 10, here }).built; }
   assert.equal(built, 'dens', 'Necessary dug it out');
-  // nothing pressing (every room it can take dug, food for weeks): they keep watch
-  S.lair.rooms = { dens: 3, larder: 1, armoury: 1, hoard: 1 };
+  // nothing pressing (every room dug to its max, food for weeks): they keep watch
+  S.lair.rooms = Object.fromEntries(LR.ROOM_ORDER.map((r) => [r, LR.ROOMS[r].max]));
   S.lair.dig = null;
   LR.hoardAdd(S, 'raw_meat', 100);
   const lines = LR.assignNeeds(S, { here });

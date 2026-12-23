@@ -2918,7 +2918,7 @@ export class UI {
       ${ids.length ? `<div class="row"><button class="btn" data-stripall="lair" ${g.gearWorn(ids.map((id) => S.companions[id])) ? '' : 'disabled'} title="Take off everything the lair's members wear and put it in your pack">Remove all</button></div>` : ''}
       ${ids.length ? ids.map((id) => { const c = S.companions[id], r = L.ranks[id], here = g.lairHere(id), wy = S.party.includes(id); return `<div class="qcard"><b>${name(id)}</b> <small>${esc(LR.RANKS[r].name)} · ${esc(kind(id))} · level ${CH.totalLevel(c)} · ${wy ? 'with you' : here ? 'at the lair' : 'away'}${c.injured ? ' · hurt' : ''} · ${esc(temper(id))}</small>
         <div class="row">${jobs(id)} <button class="btn mini" data-lup="${id}" ${r === 'second' || r === 'thrall' ? 'disabled' : ''}>Raise</button> <button class="btn mini" data-ldown="${id}" ${r === 'thrall' ? 'disabled' : ''}>Lower</button> <button class="btn mini" data-lout="${id}">Drive out</button>${g.dressable(c) ? ` <button class="btn mini" data-leq="${id}">Equipment</button> <button class="btn mini" data-aeone="${id}">Auto-equip</button>` : ''}</div>${doing(id)}</div>`; }).join('') : '<p class="muted">Nobody serves in it yet. Its old master\'s kind will come in time, while there are beds; monsters you beat in the wild may submit; and those of the story you beat may ask to follow you.</p>'}
-      <h4>${icon('castle')} Rooms <small>${used}/${D.size} dug</small></h4>
+      <h4>${icon('castle')} Rooms <small>${used}/${LR.ROOMS_MAX} dug</small></h4>
       ${L.dig ? `<p>Digging: <b>${esc(LR.ROOMS[L.dig.room].name)}</b>, ${Math.ceil(L.dig.left)} of ${L.dig.need} days' labour left (set members to Dig, or hire a crew to finish it at once).</p>` : ''}
       <p class="muted"><small>Tap a room for what it does, what it takes, and Dig it out or Hire hands.</small></p>
       <div class="btiles">${LR.ROOM_ORDER.map((id) => {
@@ -2985,6 +2985,19 @@ export class UI {
     const mats = q.mat.map((m) => `${esc(ITEMS[m.id].name.toLowerCase())} ${m.n}${m.short ? ` <span class="muted">(${m.have} in the store, ${m.short} bought in for ${fmtCoins(m.price)})</span>` : ' <span class="muted">(from the store)</span>'}`).join(', ');
     return `<b>${fmtCoins(q.total)}</b> · ${q.days} days to build${mats ? ` · ${mats}` : ''}`;
   }
+  // Hire workers to finish a building (a lot) or the palisade on your land at once (rpg/estate.js rush), as the lair's
+  // crew: what it costs, and when it would stand for nothing more.
+  landRushAsk(at) {
+    const g = this.g, S = g.S, E = S.estate, job = typeof at === 'number' ? E?.lots?.[at] : E?.works?.[at];
+    const back = () => { this.menuTab = 'land'; if (typeof at === 'number') this.menuFocus = 'lot'; this.backToMenu(); };
+    if (!job?.building) { this.toast('Nothing is being built there.'); return; }
+    const D = typeof at === 'number' ? EST.BUILDINGS[job.b] : EST.WORKS[at], price = EST.rushPrice(S, at, S.t);
+    const what = typeof at === 'number' ? `the ${D.name.toLowerCase()} on lot ${at + 1}` : `the ${D.name.toLowerCase()} round your land`;
+    this.choice(`Hire workers to finish ${what} at once? A crew from outside brings as many hands as it takes and works day and night, at a rush price: ${EST.RUSH} times the building's price for what is still to build. Otherwise it stands ${fmtDate(job.done)}, ${fmtClock(job.done)}, for nothing more. You have ${fmtCoins(S.coin)}.`, [
+      { label: `Pay ${fmtCoins(price)}: finished now`, fn: () => { const err = g.landRush(at); if (err) this.toast(err, 4000); back(); } },
+      { label: 'Not now', fn: back },
+    ]);
+  }
   tab_land(body) {
     const g = this.g, S = g.S, E = S.estate;
     if (!E) {
@@ -3038,8 +3051,8 @@ export class UI {
       { id: 'day', ic: 'leaf', n: 'Each day', count: Object.keys(yl).length ? `${Object.keys(yl).length} goods` : 'nothing yet', html: () => `<p>Each day: ${yieldLine}.</p>` },
       { id: 'store', ic: 'bag', n: 'In the store', count: `${items.length} kinds`, html: () => `<p>${storeLine}. <span class="muted">${here ? 'Open it at the chest in the manor or in a storehouse.' : 'You can take from it when you are there.'}</span></p>` },
       { id: 'guild', ic: 'castle', n: 'The guild', count: S.guild ? (S.guild.base === 'estate' ? 'seated here' : 'in town') : 'none', html: () => guild, bind: (pn) => this.bind(pn, '[data-seat]', (d) => { const w = g.moveGuildSeat(d.seat); if (w) this.toast(w); this.renderTab(); }) },
-      { id: 'works', ic: 'shield', n: 'Works', count: wp ? (wp.building ? 'building' : 'built') : 'none', html: () => `<div class="board"><div class="qcard"><b>${esc(W.name)}</b><small>${wp ? (wp.building ? `being built, ready ${fmtDate(wp.done)} ${fmtClock(wp.done)}` : 'built') : this.landCost(EST.quote(S, 'palisade'))}</small><p>${esc(W.desc)}</p>${wp ? '' : `<button class="btn mini" data-works="palisade" ${wpr.length ? `disabled title="${esc(wpr.join(' '))}"` : ''}>Build</button>${wpr.length ? `<small class="warn">${esc(wpr.join(' '))}</small>` : ''}`}</div></div>`,
-        bind: (pn) => this.bind(pn, '[data-works]', (d) => { if (EST.buildWorks(S, d.works, S.t)) { g.sfx('coin'); g.journal(`You ordered a ${EST.WORKS[d.works].name.toLowerCase()} built round your land.`); } else this.toast(EST.worksCheck(S, d.works)[0] || 'Cannot build that.'); this.renderTab(); }) },
+      { id: 'works', ic: 'shield', n: 'Works', count: wp ? (wp.building ? 'building' : 'built') : 'none', html: () => `<div class="board"><div class="qcard"><b>${esc(W.name)}</b><small>${wp ? (wp.building ? `being built, ready ${fmtDate(wp.done)} ${fmtClock(wp.done)}` : 'built') : this.landCost(EST.quote(S, 'palisade'))}</small><p>${esc(W.desc)}</p>${wp ? (wp.building ? `<button class="btn mini" data-rush="palisade">Hire workers: ${fmtCoins(EST.rushPrice(S, 'palisade', S.t))}, finished now</button>` : '') : `<button class="btn mini" data-works="palisade" ${wpr.length ? `disabled title="${esc(wpr.join(' '))}"` : ''}>Build</button>${wpr.length ? `<small class="warn">${esc(wpr.join(' '))}</small>` : ''}`}</div></div>`,
+        bind: (pn) => { this.bind(pn, '[data-rush]', (d) => this.landRushAsk(d.rush)); this.bind(pn, '[data-works]', (d) => { if (EST.buildWorks(S, d.works, S.t)) { g.sfx('coin'); g.journal(`You ordered a ${EST.WORKS[d.works].name.toLowerCase()} built round your land.`); } else this.toast(EST.worksCheck(S, d.works)[0] || 'Cannot build that.'); this.renderTab(); }); } },
     ]);
     const pane = body.querySelector('.lotpane');
     if (sel != null) {
@@ -3065,12 +3078,13 @@ export class UI {
         const D = EST.BUILDINGS[l.b], s2 = st.find((x) => x.lot === sel);
         pane.innerHTML = `<h4>${esc(lotName(sel))}: ${esc(D.name)}</h4><p>${esc(D.desc)}</p>
           <p>${l.building ? `Being built: ready ${fmtDate(l.done)}, ${fmtClock(l.done)}.` : s2 ? (s2.ok ? (E.unpaid ? '<span class="warn">Idle: the wages are unpaid.</span>' : 'At work.') : `<span class="warn">Idle: it needs ${s2.need} hand${s2.need > 1 ? 's' : ''} and none are free.</span>`) : 'Standing.'}</p>
-          ${l.building ? '' : '<div class="row"><button class="btn danger" data-demolish>Pull it down (nothing comes back)</button></div>'}`;
+          ${l.building ? `<div class="row"><button class="btn primary" data-rush="${sel}">Hire workers: ${fmtCoins(EST.rushPrice(S, sel, S.t))}, finished now</button></div>` : '<div class="row"><button class="btn danger" data-demolish>Pull it down (nothing comes back)</button></div>'}`;
       }
     } else pane.innerHTML = '<p class="muted">Choose a lot to see it, or to build on it.</p>';
     this.bind(body, '[data-go]', () => { const w = g.goToLand(); if (w) this.toast(w); });
     this.bind(body, '[data-leave]', () => g.leaveEstate());
     this.bind(body, '[data-lot]', (d) => { this.landLot = +d.lot; this.menuFocus = 'lot'; this.renderTab(); });
+    this.bind(pane, '[data-rush]', (d) => this.landRushAsk(+d.rush));
     this.bind(body, '[data-demolish]', () => {
       const back = () => { this.menuTab = 'land'; this.menuFocus = 'lot'; this.backToMenu(); };
       this.choice(`Pull down the ${EST.BUILDINGS[E.lots[sel].b].name.toLowerCase()} on lot ${sel + 1}? Nothing comes back.`, [

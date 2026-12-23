@@ -5327,6 +5327,17 @@ export class Game {
     for (const d of done) this.journal(d.works ? `The ${EST.WORKS[d.works].name.toLowerCase()} round your land is finished.` : d.rebuilt ? `On your land: the ${EST.BUILDINGS[d.kind].name.toLowerCase()} on lot ${d.lot + 1} that the raiders burned stands again.` : `On your land: the ${EST.BUILDINGS[d.kind].name.toLowerCase()} on lot ${d.lot + 1} is finished.`, true);
     this.landChanged(done.filter((d) => d.lot != null).map((d) => d.lot));
   }
+  // Hire workers to finish a building (a lot) or a work ('palisade') on your land at once (rpg/estate.js rush): paid,
+  // it stands now, with the news and the land drawn again as for any build that is done.
+  landRush(at) {
+    const S = this.S, price = EST.rushPrice(S, at, S.t), err = EST.rush(S, at, S.t);
+    if (err) return err;
+    const what = typeof at === 'number' ? `the ${EST.BUILDINGS[S.estate.lots[at].b].name.toLowerCase()} on lot ${at + 1}` : `the ${EST.WORKS[at].name.toLowerCase()}`;
+    this.sfx('coin');
+    this.journal(`You paid a crew ${fmtCoins(price)} to finish ${what} of your land at once.`);
+    this.estateHourly();
+    return null;
+  }
   // ------------------------------------------------------------------ the people of your land (rpg/tenants.js)
   // Who lives there and who works where, after anything on the land changes: people moving in or out are news.
   landFolk(quiet = false) {

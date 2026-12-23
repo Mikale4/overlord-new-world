@@ -26,8 +26,12 @@
 //     Roberdyck Goltron; the magic caster Arche Eeb Rile Furt, whose family owes three hundred gold coins and who meant
 //     this to be her last job: https://anibase.net/en/character/mOp5R/Hekkeran-Termite,
 //     https://overlordmaruyama.fandom.com/wiki/Furt_Family). In the story they die in the Tomb with the other workers;
-//     here, hire them away from that job (game.js hireForesight) and, once the others have gone in and not come out,
-//     any of the four will join your guild. Their classes and levels are this game's.
+//     here, go in with them, or stop them at its doors, and save them from its master, and the four of them will ask to
+//     join your guild together (the owner's rule: game/owed.js). Their classes and levels are this game's.
+//   The Swords of Darkness, the silver-plate team of E-Rantel (Peter Mork, its leader; the ranger Lukrut Volve; Ninya,
+//     who learns magic in half the time it takes others; the druid Dyne Woodwonder). In the story Clementine kills all
+//     four at the Bareare shop; here, fight beside them there, against her or against Khajit, and win, and they will ask
+//     to join your guild together (the same rule). Their classes and levels are this game's (sim/teamup.js has the same).
 //   Gondo Firebeard of Feo Jera, the son of a master runesmith who calls himself a "rune developer", though his own
 //     rune-cutting is below an apprentice's. The story gives him total level 11: Weapon Smith 4, Armor Smith 3, Item
 //     Smith 3, Rune Smith 1 (https://grand-library-of-nazarick.fandom.com/wiki/Gondo_Firebeard). This game has no
@@ -75,7 +79,8 @@ export const STORY_RECRUITS = {
     learned: ['two_weapon', 'ability_boost'],
     traits: ['charming', 'protective'],
     personality: 'Easy-going and quick to grin, and the first one into a fight with a blade in each hand. Keeps his team alive and his promises kept.',
-    bio: 'The leader of Foresight, a worker team of the Empire. You paid them more than a noble offered for a tomb in the Kingdom, and none of the teams who went to that tomb came back.',
+    join: 'Saved all four of us from the master of the Great Tomb, and took us into the guild',
+    bio: 'The leader of Foresight, a worker team of the Empire. A noble paid them to go into a tomb in the Kingdom, and they would have died there with the rest, if you had not stood between them and its master.',
   },
   imina: {
     name: 'Imina', race: 'half_elf', sex: 'f', preset: 'imina', karma: 0, world: true,
@@ -83,7 +88,8 @@ export const STORY_RECRUITS = {
     equip: { main: 'longbow_steel', body: 'leather_armor' },
     traits: ['cautious', 'loyal'],
     personality: 'Sharp-eyed, sharp-tongued and suspicious of anyone who smiles too much. Hekkeran is the exception.',
-    bio: 'Foresight\'s scout, and Hekkeran\'s partner. You hired her team away from a job none of the other workers came back from.',
+    join: 'Saved all four of us from the master of the Great Tomb, and took us into the guild',
+    bio: 'Foresight\'s scout, and Hekkeran\'s partner. Her team should have died in the Great Tomb. You are why they did not.',
   },
   roberdyck: {
     name: 'Roberdyck Goltron', race: 'human', sex: 'm', preset: 'roberdyck', karma: 60, world: true,
@@ -91,7 +97,8 @@ export const STORY_RECRUITS = {
     equip: { main: 'mace_steel', body: 'chainmail_steel' },
     traits: ['devoted', 'stoic'],
     personality: 'Calm, courteous and the oldest head on the team. Once a priest of a temple; now he heals for pay, and gives half of it away.',
-    bio: 'Foresight\'s cleric, who left his temple to work with them. You hired his team away from the tomb job, and they lived.',
+    join: 'Saved all four of us from the master of the Great Tomb, and took us into the guild',
+    bio: 'Foresight\'s cleric, who left his temple to work with them. He prayed to every god he knew in the Great Tomb, and it was you who answered.',
   },
   arche: {
     name: 'Arche Eeb Rile Furt', race: 'human', sex: 'f', preset: 'arche', karma: 30, world: true,
@@ -100,7 +107,44 @@ export const STORY_RECRUITS = {
     learned: ['fly'],
     traits: ['diligent', 'protective'],
     personality: 'Quiet, serious and older than her years. Every coin she earns goes to her little sisters. She does not talk about her parents.',
-    bio: 'The youngest of Foresight, a magic caster of a fallen noble house whose parents spent the family into debt. She meant the tomb job to be her last, to take her sisters away; you paid her team more not to go, and the job was a grave.',
+    bio: 'The youngest of Foresight, a magic caster of a fallen noble house whose parents spent the family into debt. She meant the tomb job to be her last, to take her sisters away; it would have been, but for you.',
+    join: 'Saved all four of us from the master of the Great Tomb, and took us into the guild',
+  },
+  peter: {
+    name: 'Peter Mork', race: 'human', sex: 'm', karma: 60, world: true,
+    classes: [['fighter', 9]],
+    equip: { main: 'longsword_steel', off: 'kite_shield', body: 'chainmail_iron' },
+    traits: ['protective', 'diligent'],
+    personality: 'Steady, fair and a little earnest. The kind of leader who takes the last watch himself, and thanks people for small things.',
+    join: 'Saved all four of us at the Bareare shop, and took us into the guild',
+    bio: 'The leader of the Swords of Darkness, a silver-plate team named after the four swords of the Black Knight. They would have died at the Bareare shop. You stood in the street beside them instead.',
+  },
+  lukrut: {
+    name: 'Lukrut Volve', race: 'human', sex: 'm', karma: 40, world: true,
+    classes: [['ranger', 8]],
+    equip: { main: 'shortbow', body: 'leather_armor' },
+    traits: ['charming', 'fearless'],
+    personality: 'Never stops talking and never misses a track. Flirts with everyone and means about half of it.',
+    join: 'Saved all four of us at the Bareare shop, and took us into the guild',
+    bio: 'The ranger of the Swords of Darkness, their eyes and ears. He had one arrow left when you came round the corner of the Bareare shop.',
+  },
+  ninya: {
+    name: 'Ninya', race: 'human', sex: 'm', karma: 50, world: true,
+    classes: [['mage', 8]],
+    equip: { main: 'staff_oak', body: 'robe' },
+    traits: ['studious', 'loyal'],
+    personality: 'Quiet, clever and careful. Learns magic in half the time it takes anyone else, and never says what the hurry is.',
+    join: 'Saved all four of us at the Bareare shop, and took us into the guild',
+    bio: 'The arcane caster of the Swords of Darkness, called "The Spellcaster": a talented youth with a hidden past, and somebody still to find. You are the reason there is time left to look.',
+  },
+  dyne: {
+    name: 'Dyne Woodwonder', race: 'human', sex: 'm', karma: 60, world: true,
+    classes: [['druid', 8]],
+    equip: { main: 'staff_oak', body: 'hide_armor' },
+    traits: ['stoic', 'devoted'],
+    personality: 'Formal, gentle and very large. Greets trees. Heals first and asks questions afterwards.',
+    join: 'Saved all four of us at the Bareare shop, and took us into the guild',
+    bio: 'The druid of the Swords of Darkness, who speaks like an old book and knows every herb in the Great Forest. He would have died at the door of an apothecary.',
   },
   gondo: {
     name: 'Gondo Firebeard', race: 'dwarf', sex: 'm', preset: 'gondo', karma: 20, world: true,

@@ -31,7 +31,7 @@
 import { presetModel } from '../render/models.js';
 import { TOMB, HOUSE5 } from '../world/tomb.js';
 import { FLOOR_DEFS } from './floor.js';
-import { modelForNPC } from './entities.js';
+import { modelForNPC, worldLook } from './entities.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
 import { ITEMS } from '../data/items.js';
 import { ABILITIES } from '../data/abilities.js';
@@ -110,7 +110,8 @@ const CAPSULE_IDS = ['raid_kyou', ...[0, 1, 2, 3, 4, 5].map((i) => 'raid_roach' 
 // Kyouhukou and as many of his kin as can get at you
 export function capsuleFoes(side = 'enemy') { return [unitFromMonster('kyouhukou', side, { uid: 'kyouhukou' }), ...[1, 2, 3, 4, 5, 6].map((i) => unitFromMonster('roach', side, { uid: 'roach' + i }))]; }
 
-// One of Foresight as they fight (data/story_recruits.js: their classes, gear and martial arts), on either side.
+// One of Foresight as they fight (data/story_recruits.js: their classes, gear and martial arts), on either side; or one
+// of the Swords of Darkness (game/scenes.js swordsUnits), who look as they do in the world.
 // The master of the Tomb on the sand: he stands and lets them come at him for a turn or two, and then takes his time,
 // one at a time, nothing that strikes many at once (rpg/battleai.js: waits, toying), unless they hurt him.
 export function ainzOnTheSand() {
@@ -121,7 +122,7 @@ export function ainzOnTheSand() {
 }
 export function foresightUnit(g, id, side) {
   const R = STORY_RECRUITS[id];
-  const c = CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex }, karma: R.karma, fixedKit: true });
+  const c = CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { ...(!R.preset && g.S.npcs[id] ? worldLook(g.S.npcs[id]) : {}), sex: R.sex }, karma: R.karma, fixedKit: true });
   for (const [cls, n] of R.classes) for (let i = 0; i < n; i++) {
     if (!Object.keys(c.classes).length) CH.addClassLevel(c, cls, true);
     else { c.pendingLevels++; CH.addClassLevel(c, cls); }

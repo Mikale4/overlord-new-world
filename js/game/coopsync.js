@@ -41,7 +41,7 @@ export const NPC_OWN = new Set(['aff', 'trust', 'fear', 'met', 'mem', 'haggled',
 export const NPC_FRESH = () => ({ aff: 0, trust: 0, fear: 0, met: false, mem: [] });
 // Flags that are a player's own: what they own and have built (the world is built from everyone's: coop.js
 // worldFlags), what they have seen and been told, their standing with someone.
-const OWN_FLAG = /^(ainz\.|awe\.|exposed\.|guild\.|houses\.|lair_|naz\.|nazarick\.(audience|seen|warned)|shop\.|shunned\.|writ\.|katze\.player|hamsuke\.player|kingdom\.deserter|empire\.deserter)|\.(spar_won|seen|watched|decided|stood|met|drink_won|drink_lost|told|asked)$|^(gazef\.(friend|debt)|raid\.joined|workers\.(joined|offer|stood)|sixarms\.joined|berkana\.argued|foresight\.(hired|stopped))$/;
+const OWN_FLAG = /^(ainz\.|awe\.|exposed\.|guild\.|houses\.|lair_|naz\.|nazarick\.(audience|seen|warned)|shop\.|shunned\.|writ\.|katze\.player|hamsuke\.player|kingdom\.deserter|empire\.deserter)|\.(spar_won|seen|watched|decided|stood|met|drink_won|drink_lost|told|asked)$|^(swords|foresight)\.owe$|^(gazef\.(friend|debt)|raid\.joined|workers\.(joined|offer|stood)|sixarms\.joined|berkana\.argued|foresight\.(hired|stopped))$/;
 export const ownFlag = (k) => OWN_FLAG.test(k);
 // Flags that change how the world is built (rpg/owned.js ownedFlags): everyone's together make the shared world.
 export const BUILT_FLAG = /^(shop\.|guild\.|houses\.|lair_[^.]+\.(held|larder|armoury|traps)$)/;

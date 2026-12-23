@@ -49,11 +49,14 @@ function eventItem(S, e) {
 }
 
 // ------------------------------------------------------------------ recruits
-export const RECRUITS = ['brain', 'clementine', 'hamsuke', 'zenberu', 'hekkeran', 'imina', 'roberdyck', 'arche', 'gondo'];
+export const RECRUITS = ['brain', 'clementine', 'hamsuke', 'zenberu', 'peter', 'lukrut', 'ninya', 'dyne', 'hekkeran', 'imina', 'roberdyck', 'arche', 'gondo'];
 const NAMES = { hekkeran: 'Hekkeran Termite', imina: 'Imina', roberdyck: 'Roberdyck Goltron', arche: 'Arche Eeb Rile Furt' };
 const recruitName = (id) => STORY_RECRUITS[id]?.name || NAMES[id] || id;
 // Too late: the story has gone past the chance to win them over (each one's own rule, data/story_recruits.js).
 const FORESIGHT_IDS = ['hekkeran', 'imina', 'roberdyck', 'arche'];
+// The Swords of Darkness ask to join only if you fought beside them at the Bareare shop (game/owed.js)
+const SWORDS_IDS = ['peter', 'lukrut', 'ninya', 'dyne'];
+const swordsLost = (S) => S.arcsDone?.clementine != null && !S.flags?.['swords.owe'];
 const foresightLost = (S) => S.arcsDone?.workers_back != null && !S.flags?.['foresight.saved'];
 const LATE = {
   hamsuke: (S) => S.arcsDone?.hamsuke != null && 'Momon came for it first', // beaten before that, or not at all
@@ -61,6 +64,7 @@ const LATE = {
   clementine: (S) => !!S.flags?.['clementine.gone'] && 'Gone',
   zenberu: (S) => !!S.flags?.['lizardmen.subjugated'] && 'The tribes have submitted to the Tomb',
   gondo: (S) => !!S.flags?.['gondo.sorcerer'] && 'Gone with the Sorcerer King\'s people',
+  ...Object.fromEntries(SWORDS_IDS.map((id) => [id, (S) => swordsLost(S) && 'You were not beside them at the Bareare shop'])),
   ...Object.fromEntries(FORESIGHT_IDS.map((id) => [id, (S) => foresightLost(S) && 'Lost in the Tomb with the other workers'])),
 };
 function recruitItem(S, id) {

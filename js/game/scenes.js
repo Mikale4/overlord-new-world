@@ -2,7 +2,9 @@ import { canPursue } from './pursuit.js';
 // Physical story scenes: when the player is close to a canon event as it happens, the event plays out
 // around them with actors and choices instead of resolving off-screen. Choices can change the outcome.
 import { presetModel } from '../render/models.js';
-import { resolveEvent, swordsDie, clemInStory } from '../sim/director.js';
+import { resolveEvent, clemInStory } from '../sim/director.js';
+import { SHOP_LINE } from '../sim/live_events.js';
+import { modelForNPC } from './entities.js';
 import { unitFromMonster, makeNeutral } from '../rpg/combat.js';
 import { PLACES } from '../world/geo.js';
 import { RACES } from '../data/races.js';
@@ -66,8 +68,10 @@ export class Scenes {
     const at = this.spotFor(ax, az) || { x: ax, y: this.g.world.surfaceY(Math.floor(ax), Math.floor(az), P.y, 6, 10) ?? P.y, z: az };
     const { x, y, z } = at;
     if (i === 0) { const fx = x - P.x, fz = z - P.z; this.g.camera.yaw = Math.atan2(-fx, -fz); this.g.camera.pitch = 0.3; this.g.player.yaw = Math.atan2(fx, fz); }
-    const model = presetModel(preset, { seed: preset + i, look: o.look });
-    const e = this.g.entities.makeEnt('scene', model, x, y, z, { yaw: Math.atan2(P.x - x, P.z - z) + (o.away ? Math.PI : 0), name: o.name || preset });
+    // '@id': that person of the world, as they look (as game/live.js puts them)
+    const n = preset[0] === '@' ? this.g.S.npcs[preset.slice(1)] : null;
+    const model = n ? modelForNPC(n) : presetModel(preset, { seed: preset + i, look: o.look });
+    const e = this.g.entities.makeEnt('scene', model, x, y, z, { yaw: Math.atan2(P.x - x, P.z - z) + (o.away ? Math.PI : 0), name: o.name || n?.name || preset });
     e.state = o.state || 'idle';
     this.actors.push(e);
     return e;
@@ -274,55 +278,107 @@ export class Scenes {
   }
 
   // ------------------------------------------------------------------ Bareare shop, day 7 evening
-  // Clementine at the Bareare shop. Beat her and she is yours to kill or let go (yielded); either way her cult's men
-  // take Nfirea out of the back while you fight (this game's rule: beating her does not stop the kidnapping), and the
-  // Swords of Darkness are already dead inside, unless you paid them to be elsewhere.
-  s_ambush_bareare() {
+  // The Swords of Darkness are there when whoever it is comes for Nfirea, unless you paid them to be elsewhere, or they
+  // travel with you: they come out into the street backwards, alive, and losing. Fight beside them and win, and they
+  // live, and owe you for it (the owner's rule: once the night is over they ask to join your guild, game/owed.js).
+  // Lose, run, or walk away, and they die there as the story has it (sim/director.js swordsDie).
+  swordsHere() {
+    const S = this.g.S;
+    return S.flags['swords.hired'] ? [] : ['peter', 'lukrut', 'ninya', 'dyne'].filter((id) => { const n = S.npcs[id]; return n?.alive && !n.inParty && !n.away && !n.guildNPC; });
+  }
+  // the four of them in the street before the shop, their weapons up and their backs to you
+  putSwords(ids, at, foe) {
+    ids.forEach((id, i) => {
+      this.hideNpc(id);
+      const e = this.actor('@' + id, { x: at.x + SHOP_LINE[i][0], z: at.z + SHOP_LINE[i][1] }, i + 1, { state: 'block', dist: 6 });
+      if (e && foe) e.yaw = Math.atan2(foe.body.pos.x - e.body.pos.x, foe.body.pos.z - e.body.pos.z);
+    });
+  }
+  swordsUnits(ids) { return ids.map((id) => { const u = RAID.foresightUnit(this.g, id, 'ally'); u.uid = 'sw_' + id; return u; }); }
+  // those of the scene who are beaten do not walk off with the rest when it is over
+  dropActors(presets) {
+    for (const e of this.actors.filter((x) => presets.includes(x.preset || x.name))) { delete e.borrowed; this.g.entities.remove(e); }
+    this.actors = this.actors.filter((x) => !presets.includes(x.preset || x.name));
+  }
+  // They are alive, and it was you: what they say, there in the street. foe: whom you beat, for what they remember.
+  swordsThanks(ids, foe, then) {
     const g = this.g, S = g.S;
+    if (!ids.length) return then();
+    g.setFlag('swords.saved', S.t);
+    g.setFlag('swords.owe', S.t);
+    for (const id of ids) remember(S.npcs[id], dayOf(S.t), `Stood beside us against ${foe} at the Bareare shop, when we were as good as dead`, { aff: 45, trust: 45 });
+    g.chronicle(`${S.player.name} fights beside the Swords of Darkness at the Bareare shop, and all of them walk away from it.`, 'erantel', { seen: true });
+    g.journal('The Swords of Darkness are alive because you fought beside them at the Bareare shop. They said they would find a way to thank you, once this night is over.', true);
+    CH.addKarma(S.player, 15);
+    CH.addDeed(S.player, 'protected', 1);
+    const lead = S.npcs[ids[0]];
+    for (const e of this.actors) if (e.state === 'block') { e.state = 'idle'; e.pose = 'idle'; }
+    this.say(lead.name, `${lead.name.split(' ')[0]} lowers ${ids[0] === 'peter' ? 'the split shield' : 'a hand that will not stop shaking'} slowly, as if the quiet might be a trick. "We were dead," he says. "All of us. It was only a question of the order."${ids.includes('lukrut') ? '\n\nLukrut sits down on the apothecary\'s step and begins to laugh, and for a while cannot stop.' : ''}${ids.includes('dyne') ? ' Dyne goes from one to the next with his big careful hands, and the bleeding slows.' : ''}${ids.includes('ninya') ? ' Ninya only looks at you, very white, and nods, and nods again.' : ''}\n\n"Thank you," ${lead.name.split(' ')[0]} says. "I don't know how anyone pays back a thing like that. But we will think of something. Let this night be over first."`, [{ label: 'Continue', fn: then }]);
+  }
+  // Nobody at home to take: Nfirea is with you, or dead. They come all the same.
+  s_empty_bareare(ev) { return clemInStory(this.g) ? this.s_ambush_bareare(ev) : this.s_khajit_bareare(ev); }
+  // Clementine at the Bareare shop. Beat her and she is yours to kill or let go (yielded); either way her cult's men
+  // take Nfirea out of the back while you fight (this game's rule: beating her does not stop the kidnapping), unless
+  // Khajit, who sent them, is dead already.
+  s_ambush_bareare() {
+    const g = this.g, S = g.S, at = { x: 692, z: 705 };
     const P = g.player.body.pos;
-    this.actor('clementine', { x: 692, z: 705 }, 0, { dist: Math.min(8, Math.hypot(692 - P.x, 705 - P.z)) });
-    const swords = ['peter', 'lukrut', 'ninya', 'dyne'].filter((id) => S.npcs[id]?.alive && !S.npcs[id].inParty && !S.npcs[id].away);
-    this.say('Something wrong at the apothecary',
-      `The door of the Bareare apothecary stands ajar. Inside, someone is laughing: a light, delighted laugh. A blonde woman in a cloak strung with adventurer plates steps into the street, stiletto in hand.${swords.length ? ' Behind her, on the shop floor, you can see a boot that is not moving.' : ''} She looks at you and smiles.\n\n"Oh? Did you want to play too?"`,
-      [
-        { label: 'Fight her', fight: true, fn: () => this.fight({
-          enemies: [unitFromMonster('clementine', 'enemy')],
-          title: 'Clementine', canFlee: true, meta: { lethal: true },
-        }, (res) => {
-          if (res.state === 'victory') {
-            // what you did with her was settled when she yielded (yield_clementine); the boy is gone all the same
-            g.setFlag('clementine.shop', 1);
-            this.say('The back door', `When you look up from her, the shop's back door is swinging. Two men in dark robes were carrying someone between them down the alley toward the west of the city: a young man with his fringe over his eyes, limp. By the time you reach the corner, they are gone.${swords.length ? '\n\nIn the shop, the Swords of Darkness lie where she left them.' : ''}`, [{ label: 'Continue', fn: () => this.finish(true) }]);
-          } else { this.say('Clementine', 'You get away. Behind you, the laughter starts again.', [{ label: 'Continue', fn: () => this.finish(true) }]); }
-        }) },
-        { label: 'Back away slowly', fn: () => { this.say('Clementine', '"Boring." She skips off into the dark. You will learn what happened inside the shop tomorrow, with everyone else.'); } },
-      ]);
+    const boy = !!S.npcs.nfirea?.alive && !S.npcs.nfirea.inParty && !S.npcs.nfirea.away, taken = boy && !S.flags['khajit.dead'];
+    const swords = this.swordsHere(), many = swords.length > 1;
+    const clem = this.actor('clementine', at, 0, { dist: Math.min(8, Math.hypot(at.x - P.x, at.z - P.z)) });
+    this.putSwords(swords, at, clem);
+    const lead = swords[0] && S.npcs[swords[0]].name.split(' ')[0];
+    const text = swords.length
+      ? `Steel is ringing inside the Bareare apothecary. Then the door flies open, and ${many ? 'the Swords of Darkness come' : `${S.npcs[swords[0]].name} of the Swords of Darkness comes`} out of it backwards into the street, weapons up. Every one of them is bleeding. ${swords.includes('peter') ? 'Peter\'s shield is split from rim to rim. ' : ''}${swords.includes('lukrut') ? 'Lukrut has one arrow left.' : ''}\n\nA blonde woman strolls out after them in a cloak strung with adventurer plates, twirling a stiletto. She has not a scratch on her. She sees you, and her whole face lights up. "Oh? Did you want to play too?"\n\n"Get away from here!" ${lead} shouts at you, without looking round. "She's only been playing with us!"`
+      : 'The door of the Bareare apothecary stands ajar. Inside, someone is laughing: a light, delighted laugh. A blonde woman in a cloak strung with adventurer plates steps into the street, stiletto in hand. She looks at you and smiles.\n\n"Oh? Did you want to play too?"';
+    this.say('Something wrong at the apothecary', text, [
+      { label: swords.length ? `Fight her beside ${many ? 'the Swords of Darkness' : lead}` : 'Fight her', fight: true, fn: () => this.fight({
+        enemies: [unitFromMonster('clementine', 'enemy')], allies: this.swordsUnits(swords),
+        title: 'Clementine', canFlee: true, meta: { lethal: true },
+      }, (res) => {
+        if (res.state !== 'victory') return this.say('Clementine', `You get away. Behind you, the laughter starts again.${swords.length ? ' So does the steel. Then there is only the laughter.' : ''}`, [{ label: 'Continue', fn: () => this.finish(true) }]);
+        // what you did with her was settled when she yielded (yield_clementine); the boy is gone all the same
+        g.setFlag('clementine.shop', 1);
+        this.dropActors(['clementine']);
+        const last = () => (taken ? this.say('The back door', 'Only then does somebody notice the shop\'s back door, swinging. Two men in dark robes were carrying someone between them down the alley toward the west of the city, while all of you were busy in front: a young man with his fringe over his eyes, limp. By the time you reach the corner, they are gone.', [{ label: 'Continue', fn: () => this.finish(true) }])
+          : this.say('The apothecary', boy ? 'Nfirea Bareare comes to the door of the shop with a lamp in his hand and his grandmother behind him, and looks at the blood on the stones. Whoever was meant to carry him off never came.' : 'The shop is quiet. Lizzie Bareare comes to the door with a lamp, looks at the blood on the stones, and goes back in for bandages.', [{ label: 'Continue', fn: () => this.finish(true) }]));
+        this.swordsThanks(swords, 'Clementine', last);
+      }) },
+      { label: 'Back away slowly', fn: () => { this.say('Clementine', swords.length ? '"Boring." She turns her back on you as if you were not there. You hear the steel start again before you reach the corner. It does not go on for long.' : '"Boring." She skips off into the dark. You will learn what happened inside the shop tomorrow, with everyone else.'); } },
+    ]);
   }
   // Clementine out of it (dead, hunting you, in your guild, gone): Khajit comes for Nfirea himself, with his men and
-  // his undead. Beat him here and the boy is not taken; the Swords are dead inside all the same, unless you hired them.
+  // his undead. Beat him here and the boy is not taken, and the Swords live.
   s_khajit_bareare() {
     const g = this.g, S = g.S, P = g.player.body.pos, at = { x: 692, z: 705 };
     const dist = Math.min(8, Math.hypot(at.x - P.x, at.z - P.z));
-    this.actor('khajit', at, 0, { dist }); this.actor('cultist', at, 1, { dist }); this.actor('cultist', at, 2, { dist });
-    const dead = swordsDie(g, 'khajit');
-    if (dead.length) g.chronicle(`Khajit Dale Badantel's undead kill ${dead.map((id) => S.npcs[id]?.name || id).join(', ')} in the Bareare apothecary.`, 'erantel', { seen: true });
+    const boy = !!S.npcs.nfirea?.alive && !S.npcs.nfirea.inParty && !S.npcs.nfirea.away;
+    const swords = this.swordsHere(), many = swords.length > 1, lead = swords[0] && S.npcs[swords[0]].name.split(' ')[0];
+    const kh = this.actor('khajit', at, 0, { dist }); this.actor('cultist', at, 1, { dist }); this.actor('cultist', at, 2, { dist });
+    this.putSwords(swords, at, kh);
+    const carried = boy ? ', and two of his robed men are carrying someone between them: a young man with his fringe over his eyes, limp, bound hand and foot. Nfirea Bareare.' : ', with two of his robed men, and his face is dark with anger. "Not here," he is saying. "Then where is the boy?"';
     this.say('Robed men at the apothecary',
-      `The door of the Bareare apothecary hangs off its hinges. A bald, gaunt man in black robes stands in the street outside, and two of his robed men are carrying someone between them: a young man with his fringe over his eyes, limp, bound hand and foot. Nfirea Bareare.${dead.length ? '\n\nInside, the Swords of Darkness lie dead among the broken shelves, and something that used to be a man is still standing over them.' : ''}\n\nThe bald man sees you. "Kill that one," he says, quite calmly.`,
+      `The door of the Bareare apothecary hangs off its hinges. A bald, gaunt man in black robes stands in the street outside${carried}${swords.length ? `\n\nBetween you and him, backed up against each other in the middle of the street, ${many ? 'are the Swords of Darkness' : `is ${S.npcs[swords[0]].name} of the Swords of Darkness`}, bleeding, with ${many ? 'their' : 'a'} weapon${many ? 's' : ''} up. Something that used to be a man is climbing out of the shop's window after them, and it does not mind the glass. "It won't stay down!" ${lead} shouts.` : ''}\n\nThe bald man sees you. "Kill that one too," he says, quite calmly.`,
       [
-        { label: 'Fight them for the boy', fight: true, fn: () => this.fight({
+        { label: swords.length ? `Fight them beside ${many ? 'the Swords of Darkness' : lead}` : boy ? 'Fight them for the boy' : 'Fight them', fight: true, fn: () => this.fight({
           enemies: [unitFromMonster('khajit', 'enemy'), unitFromMonster('cultist', 'enemy'), unitFromMonster('cultist', 'enemy'), unitFromMonster('zombie', 'enemy')],
-          neutrals: [makeNeutral('Nfirea Bareare', { hp: 14, npcId: 'nfirea' })],
+          allies: this.swordsUnits(swords),
+          neutrals: boy ? [makeNeutral('Nfirea Bareare', { hp: 14, npcId: 'nfirea' })] : [],
           title: 'Khajit Dale Badantel', canFlee: true, meta: { lethal: true },
         }, (res) => {
-          if (res.state === 'victory' && S.npcs.nfirea?.alive) {
+          if (res.state !== 'victory') return this.say('Gone', `By the time you are on your feet again, the robed men are gone${boy ? ', and the boy with them,' : ''} toward the west of the city where the cemetery is.${swords.length ? ' What they left in the street is not moving.' : ''}`, [{ label: 'Continue', fn: () => this.finish(true) }]);
+          g.setFlag('khajit.shop', 1);
+          this.dropActors(['khajit', 'cultist']);
+          const kept = boy && S.npcs.nfirea?.alive;
+          if (kept) {
             g.setFlag('nfirea.kept', 1);
             for (const id of ['nfirea', 'lizzie']) { const n = S.npcs[id]; if (n) remember(n, dayOf(S.t), id === 'nfirea' ? 'Cut me loose from Khajit\'s men in the street' : 'Saved my grandson from the cultists at our door', { aff: 45, trust: 35 }); }
             g.chronicle(`${S.player.name} stops the cult Zurrernorn carrying Nfirea Bareare off from his grandmother's shop, and Khajit Dale Badantel dies in the street.`, 'erantel', { seen: true });
-            this.clearActors();
-            this.say('Nfirea Bareare', 'You cut the ropes. Nfirea sits up in the street, white as chalk, and stares at what is left of the man who took him. "They wanted... me. My talent. He said something about a crown." He looks at the shop, and the light inside, and does not go in.', [{ label: 'Continue', fn: () => this.finish(true) }]);
-          } else this.say('Gone', 'By the time you are on your feet again, the robed men are gone, and the boy with them, toward the west of the city where the cemetery is.', [{ label: 'Continue', fn: () => this.finish(true) }]);
+          } else g.chronicle(`Khajit Dale Badantel of the cult Zurrernorn dies in the street outside the Bareare shop, by ${S.player.name}'s hand.`, 'erantel', { seen: true });
+          const last = () => (kept ? this.say('Nfirea Bareare', 'You cut the ropes. Nfirea sits up in the street, white as chalk, and stares at what is left of the man who took him. "They wanted... me. My talent. He said something about a crown." He looks at the shop, and the light inside, and does not go in.', [{ label: 'Continue', fn: () => this.finish(true) }]) : this.finish(true));
+          this.swordsThanks(swords, 'Khajit Dale Badantel and his dead', last);
         }) },
-        { label: 'Stay out of it', fn: () => this.say('Gone', 'You stay where you are. The robed men carry the boy away to the west, toward the cemetery, and nobody stops them.') },
+        { label: 'Stay out of it', fn: () => this.say('Gone', `You stay where you are. ${boy ? 'The robed men carry the boy away to the west, toward the cemetery, and nobody stops them.' : 'The robed men go away to the west, toward the cemetery, and nobody stops them.'}${swords.length ? ` ${many ? 'The Swords of Darkness try' : `${lead} tries`}. It does not take long.` : ''}`) },
       ]);
   }
 

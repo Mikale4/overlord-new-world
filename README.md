@@ -223,11 +223,23 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       each hand, as in the anime, each striking on its own: see A weapon in each hand), armour, a morning star for the undead and her
       martial arts; if you do not, she leaves the borderlands. You can kill her at any of those times.
     - **With her out of the story, Khajit comes for Nfirea himself.** His men take the boy from the shop, and the
-      Swords of Darkness die there all the same, at the hands of his undead. Without the Crown of Wisdom that only
-      Clementine carried, the rite is the lesser one: hundreds of the dead rise, not thousands.
-    - **The only way to keep the Swords of Darkness alive:** hire them away. Talk to Peter Mork in E-Rantel before
-      the herb trip leaves (day 4, 8 am) and pay three times Nfirea's fee (45 gold). They take your job out of town
-      and come back on day 7. If you do not, they die at the shop whoever comes for Nfirea.
+      Swords of Darkness die there all the same, at the hands of his undead, unless you are there. Without the Crown of
+      Wisdom that only Clementine carried, the rite is the lesser one: hundreds of the dead rise, not thousands.
+    - **The night at the Bareare shop** (day 6 at about 7:30 pm; the clock on screen calls it Day 7). *Take part* when
+      the event comes up and you are in the street when the Swords of Darkness come out of the shop backwards, bleeding,
+      with Clementine (or Khajit, two cultists and a zombie) after them. Fight, and the four of them fight beside you.
+      **Win and they live.** Lose, run or walk away, and they die there. Beat Clementine and Khajit's men still take
+      Nfirea out of the back while you fight; beat Khajit there and nobody is taken. With Nfirea in your party or dead
+      they come all the same and find nobody.
+    - **The Swords of Darkness join your guild, all four together** (`js/game/owed.js`), but only if you saved them that
+      night. From the next morning they come up to you and ask. You need **a guild** and **land of your own** (the
+      charter you buy from the Mayor of E-Rantel or the city's clerks). Without both they tell you what is missing and
+      come back when you have it. Say *Not now* and any of them will still say yes when you ask. They go to the guild's
+      house, or as many as your party has room for come with you: Peter (Fighter 9), Lukrut (Ranger 8), Ninya (Mage 8)
+      and Dyne (Druid 8), looking as they do in the world.
+    - **Hiring them away** also keeps them alive: talk to Peter Mork in E-Rantel before the herb trip leaves (day 4,
+      8 am) and pay three times Nfirea's fee (45 gold). They take your job out of town and come back on day 7. But you
+      did not save their lives, so they do not ask to join.
     - **Kill Khajit first** in the **Crypt under the Cemetery** (down the stairs in the old mausoleum in
       E-Rantel's cemetery; he and his cultists are there until the night of the rite, and a rumour of lights in
       the cemetery points there from day 2). There is no Dance of Death. Clementine still takes Nfirea, and Momon
@@ -308,7 +320,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **What is this game's own:** every outcome that is not the story's (the lesser rite, the rescue, Momon made
     gold, the Bareares staying, the divided tribes, the hunt that never was), and the crypt's guards. Also all of
     these, which the story does not have: Clementine's days at the dead places, sparing her, her revenge and her
-    joining; Khajit taking Nfirea himself; hiring the Swords of Darkness (and the fee); Brain, Hamsuke and
+    joining; Khajit taking Nfirea himself; hiring the Swords of Darkness (and the fee), saving them at the shop, and
+    their joining a guild (their classes and levels are this game's own); Brain, Hamsuke and
     Clementine joining a guild, and their class levels; Brain unkillable before Katze; Momon warning you off and
     fighting you (his level here, 45, is a guess); the stronger forest; the Tomb's revenge and its order
     (Shalltear, Albedo, Cocytus), the day or two before the dead are raised, and the half day of planning; and the
@@ -5733,7 +5746,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 - **The story:** every event of it you can be at, and the story to its end (the new Adventurers' Guild, day 181). An
   event that happened while you were elsewhere is missed for good.
-- **The story's recruits:** Brain, Clementine, Hamsuke, Zenberu, the four of Foresight and Gondo, each by the story's own
+- **The story's recruits:** Brain, Clementine, Hamsuke, Zenberu, the four Swords of Darkness, the four of Foresight and Gondo, each by the story's own
   rule and time. One the story has gone past (Brain after the Katze Plains, Zenberu after the tribes submit, Gondo once
   the Sorcerer King has taken him, Foresight lost in the Tomb) is shown as missed, not as still to do.
 - **Chests:** every chest except an ordinary person's in their home, an inn room's, and the guild's own under its house.
@@ -5831,13 +5844,13 @@ to travel with you, Frieren at 45 trust; both can now join a lair as well as a g
 challenges you for it (this game's own call).
 
 **Let go, they take to the road** (this game's own rule; sim/roamers.js). Someone of the story who served you
-(Hamsuke, Brain, Clementine, Zenberu, any of Foresight's four, Gondo) doesn't vanish when you **Release** them from
+(Hamsuke, Brain, Clementine, Zenberu, any of the four Swords of Darkness or of Foresight's four, Gondo) doesn't vanish when you **Release** them from
 your guild or **Drive them out** of your lair, or when they leave a lair hungry or slip out of its cells: they walk
 the borderlands' roads with the build, gear and everything they learned with you. Each keeps to a few haunts near
 where the story gave them (Hamsuke the forest's southern edge north of Carne, Carne and Hollin; Brain the Hillside
 trail, the Roadside Waystation, E-Rantel and the Proving Ground; Clementine E-Rantel, the Proving Ground, the Waystation and
 the Sunken Crypt's coach stop; Zenberu the Great Lake by Green Claw, Hollin and Carne; Gondo the Azerlisia
-Foothills, the Old Iron Mine and the Waystation; Foresight the borderlands' towns), starting from the one nearest where you let them go. By day they
+Foothills, the Old Iron Mine and the Waystation; Foresight and the Swords of Darkness the borderlands' towns), starting from the one nearest where you let them go. By day they
 walk from one to the next (about 30 m an hour) and stay a few hours at each; at night they camp. Talk to one to
 **Travel with me** (dismissed, they go back to the road), **Come back to my guild** or **Come back to my lair**, or
 offer a gift. Released, they think a little less of you (5 affection); driven out, hungry or challenged, more

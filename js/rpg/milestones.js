@@ -18,7 +18,7 @@ export const TURNS = {
   hollin: { flags: ['hollin.saved'], w: 0.3, text: 'You stood in the knights\' way, and Hollin still stands' },
   emmots: { flags: ['carne.emmots'], w: 0.25, text: 'Enri Emmot\'s parents are alive because you fought at Carne' },
   sunlight: { flags: ['gazef.friend'], w: 0.25, text: 'You rode out with Gazef Stronoff\'s men against the angels' },
-  swords: { flags: ['swords.hired'], w: 0.15, text: 'The Swords of Darkness are out of Clementine\'s way, on your coin' },
+  swords: { flags: ['swords.hired', 'swords.saved'], w: 0.15, text: 'The Swords of Darkness are alive because of you' },
   nfirea: { flags: ['nfirea.kept'], w: 0.3, text: 'Nfirea Bareare is safe from the cult' },
   clementine: { flags: ['clementine.spared'], kill: 'clementine', w: 0.35, text: 'You beat Clementine' },
   khajit: { kill: 'khajit', w: 0.3, text: 'You destroyed Khajit Dale Badantel' },

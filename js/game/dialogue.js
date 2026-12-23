@@ -1,5 +1,6 @@
 // Conversations. A node is {who, sub, text, opts:[{label, fn, off}]}. An option's fn returns the next node,
 // or nothing to close the conversation (it may open another screen such as a shop).
+import * as OW from './owed.js';
 import { currentHunt, huntUnits } from '../sim/tempestHunt.js';
 import { MONSTERS as HUNT_FOES } from '../data/monsters.js';
 import { bond, requiredTrust, appearance } from '../sim/rimuru.js';
@@ -1211,10 +1212,23 @@ function storyOptions(g, n, ent, opts) {
   if (n.id === 'carne_chief' && S.flags['carne.reward'] === 1) opts.push({ label: '"I was told you have something for me?"', fn: () => { const t = g.ainzReward(false); return { who: n.name, text: t, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }; } });
   if (n.id === 'zenberu') zenberuOptions(g, n, ent, opts);
   if (['hekkeran', 'imina', 'roberdyck', 'arche'].includes(n.id)) foresightOptions(g, n, ent, opts);
+  owedOptions(g, n, ent, opts);
   if (n.id === 'gondo') gondoOptions(g, n, ent, opts);
   if (n.city === 'capital' && SPARS.has(n.id)) capitalOptions(g, n, ent, opts);
   if (n.team && TU.TEAMUP[n.team]) teamUpOptions(g, n, ent, opts);
   if (CM.HIRES[n.id]) commissionOptions(g, n, ent, opts);
+}
+// Someone of a team that owes you their lives (game/owed.js): ask, and all of them join, if you have the guild and the
+// land for it; if not, they say what is missing.
+function owedOptions(g, n, ent, opts) {
+  const key = OW.teamOf(n.id);
+  if (!key || !OW.owes(g, key)) return;
+  const back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, l = OW.lack(g.S), T = OW.TEAMS[key];
+  opts.push({ label: `"Come and join my guild. All of you." (${T.name[0].toUpperCase() + T.name.slice(1)})`, fn: () => {
+    if (l) return { who: n.name, text: `"We would. You know we would." ${n.name.split(' ')[0]} hesitates. "But we want to do it properly. If you had ${OW.lackWords(l)}... then yes. All of us."\n\n(To get there: ${OW.HOW(l)}.)`, opts: [back] };
+    return { who: n.name, text: `"All of us?" ${n.name.split(' ')[0]} looks at you for a moment as if to be sure you mean it. "I'll fetch the others. They have been hoping you would say that."`,
+      opts: [...OW.welcome(g, key, (t) => ({ who: n.name, text: `"Then that's settled." ${t}`, opts: [bye('Good')] })), { label: 'Not yet', fn: () => npcMenu(g, n, ent) }] };
+  } });
 }
 // ------------------------------------------------------------------ the capital's people of the story
 // Gazef Stronoff and Climb (sim/cityfolk.js addCapitalCanon): a practice bout (to the first to yield: nobody is hurt

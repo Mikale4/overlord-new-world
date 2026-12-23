@@ -106,6 +106,9 @@ export function sideNodes(G) {
     out.push({ id: 'p:brain', name: 'Brain Unglaus', at: PLACES.hideout, what: `With the Death Contract mercenaries in the Hillside Cave, until Shalltear comes there (${by('hideout_massacre')}). Beat him and he may join your guild.` });
   if (free('zenberu') && !S.flags?.['lizardmen.subjugated'])
     out.push({ id: 'p:zenberu', name: 'Zenberu Gugu', at: PLACES.dragontusk, what: 'Chief of the Dragon Tusk. He takes on anyone in single combat (talk to him: attacking him is not a duel). Beaten, he may come with you if you lead a guild or a lair.' });
+  // the Swords of Darkness and the night at the Bareare shop (game/owed.js: beside them there, and they will join you)
+  if (['peter', 'lukrut', 'ninya', 'dyne'].every(free) && outcome(S, 'clementine') == null && !S.flags?.['swords.hired'] && !S.flags?.['swords.saved'])
+    out.push({ id: 'p:swords', name: 'The Swords of Darkness', at: { x: 692, z: 705 }, what: `Four silver-plate adventurers of E-Rantel. They will be at the Bareare shop (${by('clementine')}) when somebody comes there for Nfirea. Fight beside them and win, and with a guild and land of your own they will ask to join you.` });
   return out.filter((x) => x.at);
 }
 

@@ -13,6 +13,10 @@ const P = (id) => ({ x: PLACES[id].x, z: PLACES[id].z });
 const alive = (G, id) => !!G.S.npcs[id]?.alive;
 const free = (G, id) => alive(G, id) && !G.S.npcs[id]?.inParty;
 const SWORDS = ['peter', 'lukrut', 'ninya', 'dyne'];
+// Clementine is out of the story (sim/director.js clemInStory): Khajit comes in her place
+const clemOut = (G) => ['dead', 'spared', 'joined', 'gone'].some((k) => G.flag('clementine.' + k));
+// where the four of them stand in the street before the Bareare shop, from its middle (game/scenes.js)
+export const SHOP_LINE = [[3, 1], [5, 0], [5, 3], [3, 4]];
 // a row of people standing around a point, so nobody stands inside anybody else
 const row = (keys, x, z, dx = 1.4, dz = 0.9) => keys.map((k, i) => [k, { x: x + (i % 4) * dx - 2, z: z + Math.floor(i / 4) * dz }]);
 
@@ -97,7 +101,7 @@ export const TEASE = {
   sunlight: () => 'Warrior-Captain Gazef Stronoff is at Carne Village, and his scouts say strangers in white robes are closing in around it.',
   momon_registers: () => 'The adventurers\' inn in E-Rantel is full this morning: a pair of newcomers have been seen at the guild, and they are taking a room.',
   hamsuke: () => 'An escort from E-Rantel is taking a young apothecary into the Great Forest north of Carne for herbs: right into the territory of the Wise King of the Forest.',
-  clementine: (G, why) => why === 'khajit' ? 'Robed men have been seen around the Bareare apothecary in E-Rantel since dusk. They do not look like customers.'
+  clementine: (G, why) => why === 'khajit' || (why === 'no_nfirea' && clemOut(G)) ? 'Robed men have been seen around the Bareare apothecary in E-Rantel since dusk. They do not look like customers.'
     : 'A cheerful blonde woman in a cloak has been asking all over E-Rantel where the Bareare boy lives. Tonight she found out.',
   dance_of_death: () => 'The cemetery guards in E-Rantel have seen lights among the graves every night this week. Tonight there are a great many of them.',
   hideout_massacre: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus wants to go back to the Death Contract\'s cave in the eastern hills tonight, to settle things with his old company. He asks you to come.'
@@ -184,25 +188,45 @@ export const LIVE = {
       { m: 40, drop: [...keys, 'hamsuke'] },
     ] };
   },
+  // The Swords of Darkness, who brought Nfirea home from the forest, are at the shop when whoever it is comes for him.
+  // They are alive, and losing, when it comes out into the street: that is where you find them (game/scenes.js). What
+  // you do there decides how it ends for them; the words and the places are this game's.
   clementine: (G, why) => {
-    const at = { x: 692, z: 705 }, khajit = why === 'khajit';
-    return { at, r: 30, view: 9, where: 'at the Bareare apothecary in E-Rantel', beats: khajit ? [
+    const at = { x: 692, z: 705 }, clem = why !== 'khajit' && !clemOut(G);
+    const boy = why !== 'no_nfirea';
+    const errand = boy ? 'Nfirea said to come by for our pay. And supper, if his grandmother is in a good mood.' : alive(G, 'nfirea') ? 'The old lady will know where Nfirea has got to. Come on.' : 'We should look in on the old lady. She has nobody now.';
+    const sw = G.flag('swords.hired') ? [] : SWORDS.filter((id) => free(G, id) && !G.S.npcs[id].away && !G.S.npcs[id].guildNPC);
+    // in by the front, and out of it again backwards, with their weapons up
+    const came = sw.map((id, i) => [id, '@' + id, [9 + i * 1.4, 5 + (i % 2)]]), into = row(sw, at.x + 2, at.z), out = sw.map((id, i) => [id, '@' + id, SHOP_LINE[i]]);
+    const first = sw[0] && G.S.npcs[sw[0]]?.name;
+    // after the scene: those you stood with go home to their inn; otherwise they lie where they stood
+    const after = { m: 1, do: (g, L, quick) => {
+      if (!sw.length) return;
+      if (g.flag('swords.saved')) L.beat({ go: row(sw, at.x + 14, at.z + 12) }, quick);
+      else L.beat({ act: sw.map((id) => [id, 'dead']) }, quick);
+    } };
+    return { at, r: 30, view: 9, where: 'at the Bareare apothecary in E-Rantel', beats: !clem ? [
+      ...(sw.length ? [{ m: -27, put: came, go: into, say: [first, errand] }] : []),
       { m: -25, put: [['c1', 'cultist', [-16, -3]], ['c2', 'cultist', [-17, -1]], ['c3', 'cultist', [-15, -5]]], go: [['c1', [-1, 0]], ['c2', [-2, 1]], ['c3', [-4, -3]]] },
+      ...(sw.length ? [{ m: -20, drop: sw }] : []),
       { m: -18, drop: ['c1', 'c2'], put: [['khajit', 'khajit', [-18, -4]]], go: [['khajit', [-3, -2]]], say: ['A bald man in black robes', 'The boy. Only the boy. Quickly.'] },
-      { m: -9, say: ['(From inside the shop)', 'Shouting, a crash, a scream, cut short.'] },
-      { m: -2, put: [['c1', 'cultist', [-1, 0]], ['c2', 'cultist', [-2, 1]]] },
+      { m: -9, say: ['(From inside the shop)', sw.length ? 'A crash, breaking glass, and someone bellowing: "Behind me! All of you, behind me!"' : 'Breaking glass, and an old woman shouting.'] },
+      { m: -2, put: [['c1', 'cultist', [-1, 0]], ['c2', 'cultist', [-2, 1]], ...out], act: sw.map((id) => [id, 'block']) },
       { m: 0, scene: true },
+      after,
       { m: 4, go: [['khajit', { x: 660, z: 680 }], ['c1', { x: 661, z: 682 }], ['c2', { x: 659, z: 682 }], ['c3', { x: 662, z: 679 }]] },
-      { m: 12, drop: ['khajit', 'c1', 'c2', 'c3'] },
+      { m: 12, drop: ['khajit', 'c1', 'c2', 'c3', ...sw] },
     ] : [
+      ...(sw.length ? [{ m: -29, put: came, go: into, say: [first, errand] }] : []),
       { m: -25, put: [['clem', 'clementine', [-18, -2]]], go: [['clem', [-1, 0]]], say: ['A cheerful voice', 'Bareare, Bareare... here we are!'] },
-      { m: -20, drop: ['clem'] },
-      { m: -15, put: [['c1', 'cultist', [-8, 5]], ['c2', 'cultist', [-9, 6]]] },
-      { m: -9, say: ['(From inside the shop)', 'Steel, a crash, someone shouting a name. Then laughter: light and delighted.'] },
-      { m: -2, put: [['clem', 'clementine', [-1, 0]]] },
+      { m: -20, drop: ['clem', ...sw] },
+      ...(boy ? [{ m: -15, put: [['c1', 'cultist', [-8, 5]], ['c2', 'cultist', [-9, 6]]] }] : []),
+      { m: -9, say: ['(From inside the shop)', sw.length ? 'Steel, a crash, someone shouting a name. Then laughter: light and delighted. The steel does not stop.' : 'A crash. Then laughter: light and delighted.'] },
+      { m: -2, put: [['clem', 'clementine', [-1, 0]], ...out], act: sw.map((id) => [id, 'block']) },
       { m: 0, scene: true },
-      { m: 4, go: [['c1', { x: 660, z: 680 }], ['c2', { x: 661, z: 682 }]] },
-      { m: 12, drop: ['c1', 'c2', 'clem'] },
+      after,
+      ...(boy ? [{ m: 4, go: [['c1', { x: 660, z: 680 }], ['c2', { x: 661, z: 682 }]] }] : []),
+      { m: 12, drop: [...(boy ? ['c1', 'c2'] : []), 'clem', ...sw] },
     ] };
   },
   // The night of the Dance of Death: the dead come over the cemetery wall into the streets of E-Rantel. They are real

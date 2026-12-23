@@ -1,5 +1,6 @@
 // Those of the story who served you and were let go (this game's own rule; the story has none of it). Released from
-// your guild, or driven out of your lair, Hamsuke, Brain, Clementine, Zenberu, Foresight's four and Gondo don't vanish:
+// your guild, or driven out of your lair, Hamsuke, Brain, Clementine, Zenberu, the four Swords of Darkness, Foresight's
+// four and Gondo don't vanish:
 // they take to the roads as Frieren and Rimuru do, with the build, gear and all they learned with you, and can be met
 // there and asked back (game/dialogue.js roamerTalk). Frieren and Rimuru, let go from your guild or lair, go back to
 // their own roads (sim/frieren.js, sim/rimuru.js). Route and build live in the save (n.traveler, n.route), as theirs do.

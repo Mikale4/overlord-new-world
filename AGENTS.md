@@ -126,6 +126,20 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The Swords of Darkness can join your guild (#372).** Owner: "Swords of Darkness will only want to join you if you
+  have not only a guild, but you must also have property ... they will only join if you catch them ... fighting
+  Clementine or Khajiit ... you can kill Khajiit there. The Swords of Darkness will thank you, and after this whole
+  event passes over ... they'll ask to join you."
+  - `game/owed.js`: `TEAMS`, `owes`, `lack` (guild, and `EST.has` land), `ask`, `welcome`, `join`, `check` (from
+    game.js, by day, in the open). Foresight is in the same table for #373. Flags: `swords.saved`, `swords.owe`,
+    `swords.told` (something was missing), `swords.asked`. In co-op `swords.owe` is each player's own (coopsync OWN_FLAG).
+  - scenes.js `s_ambush_bareare`, `s_khajit_bareare`, `s_empty_bareare` (Nfirea dead or with you): `putSwords`,
+    `swordsUnits` (RAID.foresightUnit: no npcRec, so they take no share of the XP), `swordsThanks`. The live event's
+    beats (live_events.js `clementine`) put them in the street two minutes before.
+  - data/story_recruits.js: peter, lukrut, ninya, dyne with `world: true` (people already in the world: they keep that
+    look, entities.js `worldLook`) and `join` (what they remember). Hired away = alive, but not recruitable.
+  - A held event is put to you from when it stopped waiting (director.js `dueAt`, `S.eventHeld`).
+  - tests/swords.test.mjs. Completion counts the four; missed if you were not beside them.
 - **Wonderland lasts 5 rounds, and not once a battle (#375).** Owner: "Wonderland skills should last 5 rounds. And the
   one that, makes all opponents slowed ... is not once per battle. Only ... instead of dying, she goes to her Wonderland
   world ... just keep that once per battle. ... I'll let you determine what the cooldown should be". `WONDERLAND.rounds`

@@ -52,7 +52,7 @@ test('100%: what it is made of, and a new game at 0%', () => {
   assert.ok(story.items.some((i) => i.id === 'hollin_raid') && story.items.some((i) => i.id === 'feo_berkana') && story.items.some((i) => i.id === 'end'));
   assert.ok(!story.items.some((i) => i.id === 'world_item'), 'not a secret one');
   // everyone who can join
-  assert.deepEqual(part(C, 'recruits').items.map((i) => i.id), ['brain', 'clementine', 'hamsuke', 'zenberu', 'hekkeran', 'imina', 'roberdyck', 'arche', 'gondo']);
+  assert.deepEqual(part(C, 'recruits').items.map((i) => i.id), ['brain', 'clementine', 'hamsuke', 'zenberu', 'peter', 'lukrut', 'ninya', 'dyne', 'hekkeran', 'imina', 'roberdyck', 'arche', 'gondo']);
   // chests: the wild ones, the hoards, the story's people's, the empty houses'; never an ordinary person's own
   const chests = CMP.chestList(g.world.plan, S.npcs), kinds = new Set(chests.map((c) => c.kind));
   assert.deepEqual([...kinds].sort(), ['empty', 'hoard', 'story', 'wild']);

@@ -12,7 +12,7 @@ import { VFX } from '../render/vfx.js';
 import { WARP, warpShape, warpOutFx, warpInFx, WARP_OUT, WARP_GAP, WARP_IN } from '../render/warp.js';
 import { Input } from './input.js';
 import { moveBody, bodyFits } from './physics.js';
-import { Entities, lookForChar, GUARD_ROLES, GUARD_RANGE } from './entities.js';
+import { worldLook, Entities, lookForChar, GUARD_ROLES, GUARD_RANGE } from './entities.js';
 import { BattleView } from './battleview.js';
 import { NoticeView } from './noticeview.js';
 import { BrawlView } from './brawlview.js';
@@ -104,6 +104,7 @@ import * as WAR from '../rpg/war.js';
 import { wagonModel } from '../render/wagon.js';
 import { packSave, metaFor } from './saveio.js';
 import { Cloud, SLOTS, newVer } from './account.js';
+import * as OW from './owed.js';
 import * as PER from '../data/personality.js';
 import * as TRE from '../data/treasure.js';
 import * as H from '../sim/hunting.js';
@@ -1609,6 +1610,7 @@ export class Game {
     // the story's events: asked before one starts (game/live.js); Clementine, spared, comes back for you
     if (this.runsWorld() || S.coop) this.live?.check(); // (a co-op world: every player is asked, game/coopstory.js)
     this.clementineCheck();
+    if (this.runsWorld() || S.coop) OW.check(this); // those who owe you their lives come and ask to join your guild
     this.lairCheck();
     // stray monsters inside towns don't exist; fine.
     if (S.player.hp <= 0) S.player.hp = 1;
@@ -3219,7 +3221,7 @@ export class Game {
     // Feo Jera) leave where they lived and keep what they remember of you; the rest come into being as they join
     if (!R || (!S.guild && !lair) || was?.guildNPC || S.companions[id]) return null;
     if (was && (!R.world || !was.alive)) return null;
-    const c = was?.traveler || CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex }, karma: R.karma, bio: R.bio, personality: R.personality, fixedKit: true });
+    const c = was?.traveler || CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { ...(!R.preset && !R.monster && was ? worldLook(was) : {}), sex: R.sex }, karma: R.karma, bio: R.bio, personality: R.personality, fixedKit: true });
     for (const [cls, n] of R.classes) for (let i = 0; i < n; i++) {
       if (!Object.keys(c.classes).length) CH.addClassLevel(c, cls, true);
       else { c.pendingLevels++; CH.addClassLevel(c, cls); }
@@ -3298,8 +3300,9 @@ export class Game {
     this.ui.updateHUD?.();
     return null;
   }
-  // Hiring the Swords of Darkness away from Nfirea's herb trip (this game's rule, the one way to keep them from dying
-  // at the Bareare shop): three times his fee, while they are in town and nobody has hired them yet.
+  // Hiring the Swords of Darkness away from Nfirea's herb trip (this game's rule): three times his fee, while they are in
+  // town and nobody has hired them yet. They live, and stay the team they are: only those you fought beside at the
+  // Bareare shop ask to join your guild (game/owed.js).
   swordsHire() {
     const S = this.S, sw = ['peter', 'lukrut', 'ninya', 'dyne'].map((id) => S.npcs[id]);
     if (S.flags['swords.hired'] || S.flags['swords.saved'] || outcome(S, 'clementine') != null) return null;

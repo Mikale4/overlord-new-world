@@ -90,6 +90,9 @@ export function modelForChar(c) {
   if (c.form || c.monster) return presetModel(c.form || MONSTERS[c.monster]?.model || 'bandit', { seed: c.id, look: c.form === 'golem' || c.form === 'homunculus' || c.form === 'imp' || c.form === 'wisp' ? {} : { sex: c.sex } });
   return humanoid(lookForChar(c));
 }
+// How someone of the world looks, in full (hair, build and all), for the character they become when they join you with
+// no likeness of their own on record (game.js joinStory; game/raid.js foresightUnit).
+export const worldLook = (n) => randomLook(n.id, n.race || 'human', { sex: n.sex, ...(n.look || {}) });
 export function modelForNPC(n) {
   if (n.preset) return presetModel(n.preset, { seed: n.id, look: n.look });
   const L = n.look || {};

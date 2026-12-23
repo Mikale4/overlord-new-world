@@ -172,28 +172,34 @@ export const TIMELINE = [
     G.team('swords', { status: 'town' });
     G.journal?.('The Swords of Darkness are back in E-Rantel from the job you paid them for. They have heard about the Bareare shop, and they know what it would have meant for them.', true);
   } },
-  { id: 'clementine', label: 'The kidnapping at the Bareare shop', t: at(6, 19.5), where: { x: 692, z: 705, r: 30 }, scene: 'ambush_bareare', altScene: { khajit: 'khajit_bareare' }, who: ['nfirea'], wait: 48,
-    hinge: 'Nfirea Bareare at home (she waits for him up to two days); Clementine takes him, or Khajit\'s own men if she is out of it; the Swords of Darkness die there unless you hired them away',
+  { id: 'clementine', label: 'The kidnapping at the Bareare shop', t: at(6, 19.5), where: { x: 692, z: 705, r: 30 }, scene: 'ambush_bareare', altScene: { khajit: 'khajit_bareare', no_nfirea: 'empty_bareare' }, who: ['nfirea'], wait: 48,
+    hinge: 'Nfirea Bareare at home (she waits for him up to two days); Clementine takes him, or Khajit\'s own men if she is out of it; the Swords of Darkness die there unless you fight beside them and win, or hired them away',
     needs(G) {
-      if (!alive(G, 'nfirea') || withYou(G, 'nfirea')) return 'no_nfirea';
       if (G.flag('nfirea.kept')) return 'saved';
-      if (clemInStory(G)) return null;
-      return G.flag('khajit.dead') ? 'nobody' : 'khajit';
+      if (!clemInStory(G) && G.flag('khajit.dead')) return 'nobody';
+      if (!alive(G, 'nfirea') || withYou(G, 'nfirea')) return 'no_nfirea';
+      return clemInStory(G) ? null : 'khajit';
     },
     alt(G, present, why) {
-      if (why === 'saved') return 'You stopped Khajit\'s men at the Bareare shop: Nfirea Bareare was not taken.';
-      if (why === 'nobody') return `Clementine was ${clemFate(G)} and Khajit destroyed: nobody came for Nfirea Bareare, and the Swords of Darkness live.`;
+      const swords = G.flag('swords.saved') ? ', and the Swords of Darkness live because you fought beside them' : '';
+      if (why === 'saved') return `You stopped Khajit's men at the Bareare shop: Nfirea Bareare was not taken${swords}.`;
+      if (why === 'nobody') {
+        // (beaten there, by you, with nobody of theirs left to finish it)
+        if (G.flag('clementine.shop') || G.flag('khajit.shop')) return `You beat ${G.flag('clementine.shop') ? 'Clementine' : 'Khajit'} at the Bareare shop: nobody was taken${swords}.`;
+        return `Clementine was ${clemFate(G)} and Khajit destroyed: nobody came for Nfirea Bareare, and the Swords of Darkness live.`;
+      }
       if (why === 'khajit') {
         const dead = swordsDie(G, 'khajit');
         takeNfirea(G);
         G.chronicle(G.flag('clementine.shop') ? 'While Clementine fights in the street outside the Bareare apothecary, robed men of the cult Zurrernorn slip out of its back door with Nfirea Bareare and carry him off toward the cemetery.'
           : `Robed men of the cult Zurrernorn break into the Bareare apothecary at dusk, led by Khajit Dale Badantel himself. ${dead.length ? `${names(G, dead)} ${dead.length > 1 ? 'are' : 'is'} killed by his undead in the shop. ` : ''}They carry Nfirea off toward the cemetery.`, 'erantel', { seen: present });
+        if (G.flag('clementine.shop')) return `You beat Clementine at the Bareare shop${swords}. Khajit's men took Nfirea Bareare out of the back while you fought.`;
         return `With Clementine ${clemFate(G)}, Khajit came for Nfirea Bareare himself${dead.length ? `, and killed ${names(G, dead)}` : ''}.`;
       }
       // no_nfirea: whoever comes finds him away, and the Swords who walk in on them die
-      const dead = clemInStory(G) ? swordsDie(G, 'clementine') : G.flag('khajit.dead') ? [] : swordsDie(G, 'khajit');
-      G.chronicle(`${clemInStory(G) ? 'Clementine' : 'Khajit\'s men'} come to the Bareare shop for Nfirea, and he is not there.${dead.length ? ` ${names(G, dead)} walk in on them, and die.` : ''}`, 'erantel', { seen: present });
-      return `Nfirea Bareare was ${alive(G, 'nfirea') ? 'away with you' : 'dead'}: nobody took him${dead.length ? `; ${names(G, dead)} died at the shop` : ''}. The Dance of Death has no captive.`;
+      const dead = G.flag('clementine.shop') ? [] : swordsDie(G, clemInStory(G) ? 'clementine' : 'khajit');
+      G.chronicle(`${clemInStory(G) || G.flag('clementine.shop') ? 'Clementine comes' : 'Khajit\'s men come'} to the Bareare shop for Nfirea, and he is not there.${dead.length ? ` ${names(G, dead)} walk in on them, and die.` : ''}`, 'erantel', { seen: present });
+      return `Nfirea Bareare was ${alive(G, 'nfirea') ? 'away with you' : 'dead'}: nobody took him${dead.length ? `; ${names(G, dead)} died at the shop` : swords}. The Dance of Death has no captive.`;
     },
     run(G, present) {
       const dead = swordsDie(G, 'clementine');
@@ -945,8 +951,9 @@ function carneRaid(G, present, parents) {
   G.npcSet('ainz', { away: false, place: 'carne' });
 }
 // At the shop the Swords of Darkness, who brought Nfirea home, walk in on whoever came for him, and die: by
-// Clementine's hand, or Khajit's and his undead. Only those not there live: hired away from Nfirea's job (game.js
-// hireSwords, three times his fee), or travelling with you. Who died.
+// Clementine's hand, or Khajit's and his undead. They live if you were there and won beside them ('swords.saved':
+// game/scenes.js swordsThanks), if you hired them away from Nfirea's job (game.js hireSwords, three times his fee), or
+// if they were travelling with you. Who died.
 export function swordsDie(G, by) {
   if (G.flag('swords.hired') || G.flag('swords.saved')) return [];
   const dead = SWORDS.filter((id) => alive(G, id) && !withYou(G, id));
@@ -1038,9 +1045,14 @@ export const asStory = (S, id) => outcome(S, id) === 'story';
 // with you (until its wait runs out).
 function waits(G, ev, t) {
   if (ev.after?.some((id) => outcome(G.S, id) == null)) return true;
-  if (!ev.who?.some((id) => alive(G, id) && withYou(G, id))) return false;
-  return t < ev.t + (ev.wait ?? 24) * HOUR;
+  if (!whoWithYou(G, ev, t)) return false;
+  (G.S.eventHeld ||= {})[ev.id] = t; // how long it has waited: it is put to you from then (dueAt)
+  return true;
 }
+// One of its people travels with you, and it is still waiting for them to come home.
+const whoWithYou = (G, ev, t) => !!ev.who?.some((id) => alive(G, id) && withYou(G, id)) && t < ev.t + (ev.wait ?? 24) * HOUR;
+// When an event comes, as things stand: at its time, or when it stopped waiting for one of its people.
+const dueAt = (G, ev) => { const h = G.S.eventHeld?.[ev.id] || 0; return h > ev.t && h <= G.S.t ? h : ev.t; };
 // The story's version, or what happens instead; what happened is kept.
 function settle(G, ev, present) {
   const S = G.S, why = ev.needs?.(G) || null;
@@ -1112,7 +1124,7 @@ export function askable(G, ev) {
   if (!ev.live || ev.secret) return null;
   if (G.coop?.story?.theirs(ev.id)) return null; // (a co-op world: another player is taking part in it, game/coopstory.js)
   if (ev.after?.some((id) => outcome(S, id) == null)) return null; // asked about once what it comes after is over
-  if (ev.who?.some((id) => alive(G, id) && withYou(G, id))) return null;
+  if (whoWithYou(G, ev, S.t)) return null;
   const why = ev.needs?.(G) || null;
   if (!(why ? ev.altScene?.[why] : ev.scene)) return null; // going a way there is nothing to see
   const def = ev.live(G, why);
@@ -1122,7 +1134,7 @@ export function askable(G, ev) {
 const untouched = (S, id) => S.arcsDone[id] == null && S.eventAsked?.[id] == null && S.eventSkip?.[id] == null && S.eventJoin?.[id] == null;
 // (runDirector) a game that puts events to you (Game.asks), and this one not yet put to you
 function heldFor(G, ev, t) {
-  return !!G.asks?.() && t < ev.t + HOLD * HOUR && untouched(G.S, ev.id) && !!askable(G, ev);
+  return !!G.asks?.() && t < dueAt(G, ev) + HOLD * HOUR && untouched(G.S, ev.id) && !!askable(G, ev);
 }
 export function dueSoon(G, t) {
   const S = G.S;
@@ -1132,7 +1144,7 @@ export function dueSoon(G, t) {
     const a = askable(G, ev);
     if (!a) continue;
     const { why, def, start } = a;
-    if (t < start - (def.lead ?? 60) * MIN || t > ev.t + ((ev.late || 0) + HOLD) * HOUR) continue;
+    if (t < start - (def.lead ?? 60) * MIN || t > dueAt(G, ev) + ((ev.late || 0) + HOLD) * HOUR) continue;
     const near = G.playerNear(def.at.x, def.at.z, vicinity(def), ev.abroad || null);
     return { ev, why, start, def, how: near ? null : ev.involves(G, why), near };
   }

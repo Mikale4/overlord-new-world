@@ -67,9 +67,9 @@ const SEEN_KEEP = 300;
 export const tradeable = (id) => { const it = ITEMS[id]; return !!it && it.type !== 'quest' && it.rarity !== 'world' && !it.worldItem; };
 const fail = (code, message) => Object.assign(new Error(message), { code });
 
-// A party as it goes onto the ladder: deep copies, everyone at full health.
+// A party as it goes onto the ladder: deep copies, everyone at full health and unwounded.
 export function partyKit(chars) {
-  return { chars: chars.map((c) => { const x = JSON.parse(JSON.stringify(c)); CH.restore(x); return x; }) };
+  return { chars: chars.map((c) => CH.freshen(JSON.parse(JSON.stringify(c)))) };
 }
 export function partySum(chars) {
   return chars.map((c) => ({ n: c.name, c: c.monster ? 'Monster' : Object.keys(c.classes || {}).filter((k) => !CLASSES[k]?.racial).map((k) => CLASSES[k]?.name || k).slice(0, 2).join('/') || 'Adventurer', l: CH.totalLevel(c) }));
@@ -120,7 +120,8 @@ export function sideUnits(g, side, key, as) {
     if (!T) throw new Error(`a team of the house (${side.house}) this version doesn't know`);
     return [...kitUnits(g, { chars: T.chars }, key, as, ctx), ...houseMonUnits(T, key, as)];
   }
-  return kitUnits(g, { ...side.kit, chars: fourOf(side.kit?.chars) }, key, as, ctx);
+  // (fresh, whatever state they were entered in: a defence put up wounded does not stand wounded)
+  return kitUnits(g, partyKit(fourOf(side.kit?.chars)), key, as, ctx);
 }
 // The two sides of a bout as battle units: yours as allies, theirs as foes (on Auto; yours too, unless you fight it).
 export function boutUnits(g, mine, theirs) {

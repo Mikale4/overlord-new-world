@@ -106,8 +106,8 @@ export const MODES = {
   beasts: { name: 'Beast hunt', need: 0, desc: 'Beasts from the hills and beyond, starved for a day. Your whole party fights.' },
   duel: { name: 'Single combat', need: 1, desc: 'You alone against one fighter. Your companions watch from the gate. The crowd pays more to see it.' },
   team: { name: 'Team match', need: 1, desc: 'Your party against a team of the same size.' },
-  gauntlet: { name: 'Gauntlet', need: 1, desc: 'Five fights back to back with no rest between them. Take the pot after any of them, or lose it all by falling.' },
-  cup: { name: 'Tournament', need: 1, desc: 'Held every day, single combat. You choose the draw: eight fighters and three rounds, or sixteen and four. Put down up to two names, yours and any of your people\'s, from your party, your guild or your lair, each a fighter of their own: they can be drawn against each other. Those with you, you can play; the rest fight on their own while you watch. If any of yours wins it, the purse is yours. The arena\'s priests heal everyone between rounds.' },
+  gauntlet: { name: 'Gauntlet', need: 1, desc: 'Five fights back to back, each harder than the last. Take the pot after any of them, or lose it all by falling.' },
+  cup: { name: 'Tournament', need: 1, desc: 'Held every day, single combat. You choose the draw: eight fighters and three rounds, or sixteen and four. Put down up to two names, yours and any of your people\'s, from your party, your guild or your lair, each a fighter of their own: they can be drawn against each other. Those with you, you can play; the rest fight on their own while you watch. If any of yours wins it, the purse is yours. Everyone starts every match fresh.' },
   wager: { name: 'Wager', need: 0, desc: 'Bet on today\'s exhibition bouts between other fighters: single combat, pairs, a fighter against a beast, and three against three. The house pays out at the odds it set.' },
   champion: { name: 'Champion', need: 3, desc: 'Challenge the champion of the arena, once a day. Win or lose, the champion comes back stronger from every bout: a level, better gear, a new martial art or harder drills.' },
 };
@@ -317,9 +317,8 @@ export function lost(S, id, o) {
 }
 
 // ------------------------------------------------------------------------------------------ the gauntlet
-// Five fights in a row, harder each time, beasts and gladiators by turns, with no rest between them: what you
-// have left after one is what you start the next with (the game copies it back after every battle). Each fight
-// won adds to the pot; take it after any of them. Fall, and the pot is lost.
+// Five fights in a row, harder each time, beasts and gladiators by turns. You start each of them fresh, like every fight
+// in an arena (Game.startBattle). Each fight won adds to the pot; take it after any of them. Fall, and the pot is lost.
 export function gauntletWave(S, id, L, P, wave) {
   const A = ARENAS[id], d = dayOf(S.t), lvl = Math.max(1, levelIn(A, L, S) - 3 + wave), tag = `${id}_${d}_g${wave}`;
   let foes;
@@ -383,7 +382,7 @@ export function gauntletResult(S, id, wave, ok) {
   if (g.wave >= GAUNTLET_WAVES) return { done: true, ...gauntletCash(S, id), ...(bet ? { bet } : {}) };
   return bet ? { next: g.wave + 1, bet } : { next: g.wave + 1 };
 }
-// No rest between the fights: walk off the sand for long (to sleep, or to a temple) and the master pays you the pot
+// Walk off the sand for long (to sleep, or to a temple) and the master pays you the pot
 // as it stands and closes your gauntlet.
 export const gauntletLeft = (S, id) => { const g = gauntletState(S, id); return !!g && g.wave > 0 && S.t - (g.at ?? S.t) > 2 * HOUR; };
 export function gauntletCash(S, id) {

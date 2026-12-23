@@ -465,7 +465,7 @@ export class WorldTeams {
     if (!ours.length) return;
     h.left--;
     const Pe = W.persona(h.id);
-    if (ours.every((u) => !u.alive)) { h.left = 0; this.g.journal(`${Pe.name} went down in the fight. They drag themselves off to mend, and the contract is over.`, true); W.stateOf(S, h.id).laid = dayOf(S.t) + 1; }
+    if (!battle.meta?.arena && ours.every((u) => !u.alive)) { h.left = 0; this.g.journal(`${Pe.name} went down in the fight. They drag themselves off to mend, and the contract is over.`, true); W.stateOf(S, h.id).laid = dayOf(S.t) + 1; }
     else if (h.left <= 0) { this.g.journal(`That was the last fight you paid ${Pe.name} for. They wish you luck and go their own way.`, true); W.addTrust(W.stateOf(S, h.id), 3); }
     if (h.left <= 0) S.wtHire = null;
   }

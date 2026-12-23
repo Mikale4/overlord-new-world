@@ -612,6 +612,16 @@ export function passiveEffectText(b) {
 }
 
 export function restore(c) { const d = derived(c); c.hp = d.maxHp; c.mp = d.maxMp; c.sp = d.maxSp; }
+// At their best: no wound, and full HP, MP and SP (the wound first: it lowers max HP).
+export function freshen(c) { c.injured = 0; restore(c); return c; }
+// (owner's rule) The arenas are apart from the world: everyone goes into an arena's fight fresh, and what they were
+// before it is what they are after it. fn is run with each of them fresh, and then they are put back as they were.
+export function whileFresh(chars, fn) {
+  const was = [...new Set(chars)].map((c) => [c, c.hp, c.mp, c.sp, c.injured]);
+  try { for (const [c] of was) freshen(c); return fn(); } finally {
+    for (const [c, hp, mp, sp, injured] of was) Object.assign(c, { hp, mp, sp, injured });
+  }
+}
 // A class whose growth per level changed after people had levels in it (v: the change's number): a character made
 // before it (c.gv below v) gets the difference for the levels it already had, once (game.js loadState, and before
 // its next class level), so its old levels count the same as new ones. The Bard's 3 MP a level became Dexterity:

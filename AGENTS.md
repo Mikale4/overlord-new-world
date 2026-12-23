@@ -126,6 +126,15 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The arenas are apart from the world (#371).** The owner: "In the arena, all arena modes, everyone is on a fresh plate.
+  They're all healthy ... that shouldn't stick to them in the real world." Replaces "Arenas heal everyone after a fight".
+  A fight with `meta.arena`: `Game.startBattle` builds your side inside `CH.whileFresh` (character.js: every one of the
+  party fresh while the units are made, then put back as they were), so the characters themselves are never touched;
+  `endBattle` copies no HP/MP/SP or wound back (`sport`), pays back experience spent on spells (`meta.xpWas`), and keeps
+  the horse, a team out with you, commissions and hired teams from being hurt by it. `threat(..., { arena: true })` sizes
+  you up fresh. Co-op: the others' kits are freshened as they come in (startBattle, `coopbattle.js gotJoin`). The ladder:
+  `pground.js partyKit` and `sideUnits` use `CH.freshen` (a wounded entrant used to fight at 80% HP). Items and charges
+  used on the sand are still used. Tests: `tests/arenaapart.test.mjs`.
 - **Momon's trip, seen from the hollow (#370).** The owner took "Go there now", rode on to the hollow and found nobody at 11:10:
   "Where's the Momon event?" The Chronicle had put them down at Carne an hour early without a word, and the party was 90
   blocks behind them in the trees. Now (`js/game/live.js`): `start` says when an event's people come and when it comes to a
@@ -1205,8 +1214,7 @@ Done, and deployed:
   in `pgRounds` and `/pg/bout`); `/pg/enter` refuses more than four. The game: `pground.js fourOf` in `sideUnits`
   and the opponent card. Also `POST /pg/world` (a made-up team beaten in the world grows, once per account per 6 h)
   and GET /pg `houses`, for the world teams (not yet built). Tests: pgworker 15/15.
-- **Arenas heal everyone after a fight.** `endBattle`: `battle.meta.arena` counts as unhurt, and everyone who fought
-  (and the party) gets `CH.restore` and `injured = 0`; `defeat`'s arena branch does the same.
+- **(Superseded by #371, above.)** Arenas once healed everyone after a fight; now they leave everyone as they were.
 - **Ranked Ladder: tiers by rating, house teams play every hour, unique names.** `server/worker.js`: `PG_TIERS`
   (Copper <1100, Iron, Silver, Gold, Platinum, Mithril, Orichalcum, Adamantite 1700+), `pgTier`, `pgPick` looks in the
   seeker's tier first. `pgAppetite(key)` = 1-3 challenges an hour; `/pg/chore` hands out teams with challenges left this

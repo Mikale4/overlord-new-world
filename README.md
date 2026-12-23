@@ -1589,10 +1589,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   are mending until the same time the next day.
   - A practice bout (Frieren's, Gazef's or Climb's, Jugem's, Brain's) or a challenge to Zenberu leaves nobody
     wounded, you or them. A duel with a wanted felon, a lair challenge or raid and a rival guild's bout still do.
-  - **The arenas heal everyone** (this game's rule): after any fight in an arena (the Proving Ground, the Royal Lists,
-    the Imperial Arena: a bout off the card, a champion's bout, a tournament match, won or lost), everyone of yours who
-    fought is back to full HP, MP and SP with no wound. The Ranked Ladder never touched anyone anyway (its bouts fight
-    copies).
+  - **The arenas are apart from the world** (this game's rule): whatever state you walk in with, everyone starts an
+    arena's fight fresh, with full HP, MP and SP and no wound. When it is over, won or lost, everyone has exactly the
+    HP, MP, SP and wounds they had before it: nothing is lost on the sand and nothing is healed by it. That goes for
+    every mode in every arena (the Ranked Ladder, the day's card, each fight of the gauntlet, the tournament and the
+    champion). Nobody who fights beside you goes home hurt from one either, nor does your horse. What you do keep is
+    what the fight pays and teaches; a potion drunk or an item's charge spent there is still spent.
   - Tests: `tests/injury.test.mjs`.
 - Equipment slots with level requirements; class training decides which weapons and armour ranks you can use
   without penalty (others are allowed but cost accuracy, evasion and spellcasting). 231 items, materials from iron to
@@ -3683,7 +3685,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     elder lich or a soul eater half as much again).
   - *Single combat:* you alone; your companions watch.
   - *Team match:* your party against a team of the same size.
-  - *Gauntlet:* five fights in a row, beasts and gladiators by turns, harder each time, with no rest between them.
+  - *Gauntlet:* five fights in a row, beasts and gladiators by turns, harder each time. You start each of them fresh.
     Take the pot after any fight, or lose it by falling. Walk off the sand too long and you are paid what you have.
     **Backing yourself through it:** before the first fight you can put a stake on winning through to the third
     fight or to the end. The house sizes you up against each fight on the way (the danger rating's reckoning, fight

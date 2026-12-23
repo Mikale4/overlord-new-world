@@ -399,7 +399,7 @@ export class CoopHire {
       const foes = battle.state === 'victory' ? battle.units.filter((u) => u.side === 'enemy' && !u.alive && !u.left && u.mid).map((u) => [u.mid, u.lvl]) : [];
       const chars = C.away.entry(j.to)?.kit?.chars?.slice(0, 1 + (j.comps || 0)) || [];
       const xp = foes.length ? fightGains({ chars }, foes).xp : 0, xpBy = foes.length ? fightGainsBy(chars, foes) : null; // each by their own level
-      const fell = !us.find((u) => u.uid.endsWith('~player'))?.alive;
+      const fell = !battle.meta?.arena && !us.find((u) => u.uid.endsWith('~player'))?.alive; // (nobody falls for good on an arena's sand)
       if (j.unit === 'battle') C.send(C.hostKey(), { k: 'h.fought', id: j.id, bid, xp, xpBy, fell });
       else if (fell) C.send(C.hostKey(), { k: 'h.end', id: j.id, why: 'fell' });
     }

@@ -3511,7 +3511,7 @@ export class UI {
     if (memo.size > 80) memo.clear();
     const sizeUp = (key, foes, solo) => {
       const kk = `${id}:${d}:${key}:${side.P}:${Math.round(side.L * 10)}`;
-      if (!memo.has(kk)) memo.set(kk, g.threat(ARN.foeUnits(foes), [], { solo, sport: true }));
+      if (!memo.has(kk)) memo.set(kk, g.threat(ARN.foeUnits(foes), [], { solo, sport: true, arena: true }));
       return memo.get(kk);
     };
     // backing yourself: the stake chosen above (this.arStake) and what the house would pay on you for this fight
@@ -3535,14 +3535,14 @@ export class UI {
     // a game that can't reach the ladder (not signed in) has today's card here instead: the house's bouts, as before
     if (tab === 'ranked' && g.pg.why()) {
       const offers = ARN.offers(S, id, side.L, side.P, side.Lsolo);
-      body += `<h3>Today's card</h3><p class="muted">Until then, the house's own bouts: they count for your fame and marks here, not on the ladder. Bouts are to submission and the arena's priests see to the loser. ${S.party.length ? 'Your companions fight beside you, except in single combat.' : ''}</p>${stakeRow('Back yourself:', true)}<div class="board">${offers.map((o) => `<div class="qcard"><b>${esc(o.title)}</b><small>${pays(o)}</small><p class="muted">${esc(ARN.MODES[o.mode].desc)}</p>${foeList(o.foes)}
+      body += `<h3>Today's card</h3><p class="muted">Until then, the house's own bouts: they count for your fame and marks here, not on the ladder. Bouts are to submission. Everyone starts fresh, and nothing that happens on the sand follows you out. ${S.party.length ? 'Your companions fight beside you, except in single combat.' : ''}</p>${stakeRow('Back yourself:', true)}<div class="board">${offers.map((o) => `<div class="qcard"><b>${esc(o.title)}</b><small>${pays(o)}</small><p class="muted">${esc(ARN.MODES[o.mode].desc)}</p>${foeList(o.foes)}
         <button class="btn primary" data-offer="${o.key}" ${o.done || o.locked ? 'disabled' : ''}>${o.done ? 'Fought today' : o.locked ? esc(o.locked) : 'Fight'}${o.done || o.locked ? '' : chip(o.key, o.foes, o.solo)}</button></div>`).join('')}</div>`;
     } else if (tab === 'gauntlet') {
       const gs = ARN.gauntletState(S, id), lock = !ARN.canEnter(r, 'gauntlet');
       if (!gs && r.done.gauntlet) body = '<p>You have run the gauntlet today. It opens again at dawn.</p>';
       else {
         const w = ARN.gauntletWave(S, id, side.L, side.P, (gs?.wave || 0) + 1);
-        body = `<p>${esc(ARN.MODES.gauntlet.desc)} You fight on with the wounds and the spent mana you have: no rest, and no leaving the sand for long.</p>
+        body = `<p>${esc(ARN.MODES.gauntlet.desc)} You start every fight fresh, but don't leave the sand for long.</p>
           ${gs ? `<p>Fights won: <b>${gs.wave} of ${ARN.GAUNTLET_WAVES}</b> · the pot: <b>${fmtCoins(gs.pot)}</b>, ${gs.marks} marks, +${gs.fame} fame${gs.wave >= ARN.GAUNTLET_WAVES - 1 ? '' : ''}</p>` : ''}
           ${vitals()}
           ${gs?.bet ? `<p>Your stake: <b>${fmtCoins(gs.bet.stake)}</b> on winning through to fight ${gs.bet.target}, at ${gs.bet.pays}×${gs.bet.settled ? ' (paid)' : ''}.</p>` : ''}
@@ -3566,7 +3566,7 @@ export class UI {
         // the danger of a match for the one of yours you would play in it
         const cupChip = (m, me) => {
           const opp = me === m.a ? m.b : m.a, kk = `${id}:${d}:cup:${m.key}:${me.char || 'player'}`;
-          if (!memo.has(kk)) memo.set(kk, g.threat(ARN.cupOwn(opp) ? [g.cupUnit(opp, 'enemy')] : ARN.foeUnits([opp]), [], { solo: true, sport: true, as: me.char && me.char !== 'player' ? me.char : null }));
+          if (!memo.has(kk)) memo.set(kk, g.threat(ARN.cupOwn(opp) ? [g.cupUnit(opp, 'enemy')] : ARN.foeUnits([opp]), [], { solo: true, sport: true, arena: true, as: me.char && me.char !== 'player' ? me.char : null }));
           const t = memo.get(kk);
           return this.threatChip(t) + (selfStake ? ` <small>· ${fmtCoins(selfStake)} on ${me.you ? 'you' : esc(me.name)} pays ${ARN.payAt(ARN.selfOdds(t?.edge))}×</small>` : '');
         };
@@ -3580,7 +3580,7 @@ export class UI {
           ${mine.map((m) => {
             const yours = [m.a, m.b].filter(ARN.cupOwn), opp = m.mine === 'both' ? null : m.opp;
             const what = opp ? `${opp.kind === 'beast' ? '' : opp.kind === 'house' ? `${esc(opp.what || '')}, ` : `${esc(RACES[opp.race]?.name || '')} ${esc(CLASSES[opp.cls]?.name || '')}, `}lv ${opp.lvl}` : 'Two of yours, drawn against each other: play one of them, and the other fights you as they would anyone.';
-            return `<div class="qcard"><b>${esc(m.name.charAt(0).toUpperCase() + m.name.slice(1))}: ${m.a.you ? 'you' : esc(m.a.name)} against ${m.b.you ? 'you' : esc(m.b.name)}</b><small>${what}. The priests heal them before they go out. The other matches of the round are fought once all of yours in it are${watch ? ', except those you have bet on: they go first, and you watch them from the stands' : ''}.</small>
+            return `<div class="qcard"><b>${esc(m.name.charAt(0).toUpperCase() + m.name.slice(1))}: ${m.a.you ? 'you' : esc(m.a.name)} against ${m.b.you ? 'you' : esc(m.b.name)}</b><small>${what}. Both go out fresh. The other matches of the round are fought once all of yours in it are${watch ? ', except those you have bet on: they go first, and you watch them from the stands' : ''}.</small>
               <div class="row wrap">${yours.filter((me) => g.cupWithYou(me)).map((me) => `<button class="btn primary" data-cupas="${m.key}|${me.char || 'player'}">${me.you ? 'Fight' : `Fight as ${esc(me.name)}`}${cupChip(m, me)}</button>`).join('')}
               <button class="btn" data-cuphow="${m.key}|watch">${icon('eye')} Watch ${yours.length > 1 ? 'them' : yours[0].you ? 'yourself' : esc(yours[0].name)} fight it</button><button class="btn" data-cuphow="${m.key}|result">Just the result</button></div></div>`;
           }).join('')}

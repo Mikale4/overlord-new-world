@@ -2444,8 +2444,10 @@ export class Game {
     // as hard as the world's difficulty would make them in the fight (rpg/difficulty.js), unless it is for sport
     if (!o.sport) enemies = DF.toughened(enemies, this.S);
     enemies = enemies.map(u => estimate(u, this.S.player, this.S.t));
-    const as = o.as ? this.battleAllies().filter((u) => u.uid === o.as).slice(0, 1) : [];
-    const r = TH.assess([...(as.length ? as : o.solo ? this.battleAllies().slice(0, 1) : this.battleAllies(undefined, enemies)), ...extraAllies], enemies, this.S.inv, o);
+    // (o.arena: a fight in an arena, where your side goes in fresh)
+    const side = (...a) => (o.arena ? CH.whileFresh(this.partyChars(), () => this.battleAllies(...a)) : this.battleAllies(...a));
+    const as = o.as ? side().filter((u) => u.uid === o.as).slice(0, 1) : [];
+    const r = TH.assess([...(as.length ? as : o.solo ? side().slice(0, 1) : side(undefined, enemies)), ...extraAllies], enemies, this.S.inv, o);
     const own = enemies.filter((u) => !u.joins); // the level shown is of those you face, not who would join them
     return { danger: r.danger, edge: r.edge, cantHurt: r.cantHurt, why: r.why, lvl: TH.groupLevelText(own.length ? own : enemies), long: own.length === 1 ? TH.levelText(own[0], true) : null, n: own.length, joiners: enemies.length - own.length };
   }
@@ -2818,7 +2820,12 @@ export class Game {
     const share = accepted || [];
     // o.solo: you alone (a duel); your companions stand and watch. o.as: one of your companions alone instead (their
     // own match in an arena's tournament, rpg/arena.js), played by you, and the rest of you watch
-    const allies = o.as ? this.battleAllies().filter((u) => u.uid === o.as).slice(0, 1) : o.solo ? this.battleAllies().slice(0, 1) : this.battleAllies(undefined, [...o.enemies, ...(o.coming || [])]);
+    // an arena's fight is apart from the world: everyone comes onto the sand fresh (character.js whileFresh), and
+    // endBattle leaves them as they were before it
+    const apart = !!o.meta?.arena;
+    const side = (...a) => (apart ? CH.whileFresh(this.partyChars(), () => this.battleAllies(...a)) : this.battleAllies(...a));
+    if (apart) for (const J of share) for (const c of J.kit?.chars || []) CH.freshen(c); // (copies, sent by their own game)
+    const allies = o.as ? side().filter((u) => u.uid === o.as).slice(0, 1) : o.solo ? side().slice(0, 1) : side(undefined, [...o.enemies, ...(o.coming || [])]);
     if (!allies.length) return null;
     if (o.as) allies[0].controlled = true;
     for (const a of o.allies || []) allies.push(a);
@@ -2877,6 +2884,7 @@ export class Game {
     // be had from here (a battle with nobody in it would never end)
     if (!o.war && !battle.units.some((u) => u.side === 'enemy') && !coming.length) { this.ui?.toast?.('You cannot get at them from where you stand.'); return null; }
     battle.meta = o.meta || {};
+    if (apart) battle.meta.xpWas = this.partyChars().map((c) => [c, c.xp || 0]); // (endBattle)
     if (!DF.friendly(battle.meta)) battle.lootK = DF.rareK(S); // rare drops on Insane (data/monsters.js rollLoot)
     const sage=battle.units.find(u=>u.side==='ally' && u.ref?.predation);
     if(sage) for(const foe of battle.units.filter(u=>u.side==='enemy')) {
@@ -2989,8 +2997,11 @@ export class Game {
     const sport = !!battle.meta?.arena;
     if (sport) { res.coin = 0; res.items = []; }
     // a practice bout, or a challenge to the first to yield (Zenberu's): whoever goes down gets up again unwounded
-    // (and any fight in an arena: the arena's priests see to everyone after it, win or lose)
-    const unhurt = !!(battle.meta?.spar || battle.meta?.unhurt || battle.meta?.arena);
+    const unhurt = !!(battle.meta?.spar || battle.meta?.unhurt);
+    // (owner's rule) an arena's fight is apart from the world: whatever became of anyone on the sand stays there, and
+    // they are as they were before it (HP, MP, SP, wounds: none of it was touched; experience paid for a spell is
+    // paid back). Only what it taught them is kept.
+    if (sport) for (const [c, xp] of battle.meta.xpWas || []) c.xp = Math.max(c.xp || 0, xp);
     this.saviorReturn(this.saviorLent); // what World Savior grew in the fight is the club's
     // copy vitals and deeds back to characters (a duel was yours alone, or the one of yours who fought it: so is what
     // it teaches)
@@ -3000,23 +3011,22 @@ export class Game {
       if (u.standIn || u.guard) continue; // a character of a player away, hired or guarding your lair (game/coophire.js, coopguild.js): made afresh for each fight
       if (u.madeRef) { // a beast or undead you made, fighting in its own body
         const c = u.ref, d = CH.derived(c);
-        c.hp = u.alive ? Math.max(1, Math.round(d.maxHp * u.hp / u.maxHp)) : 1;
-        if (!u.alive && !unhurt) c.injured = Math.max(c.injured || 0, 2);
+        if (!sport) c.hp = u.alive ? Math.max(1, Math.round(d.maxHp * u.hp / u.maxHp)) : 1;
+        if (!u.alive && !unhurt && !sport) c.injured = Math.max(c.injured || 0, 2);
         if (battle.state === 'victory') CH.addDeed(c, 'battles_won', 1);
         continue;
       }
       if (u.kind !== 'char' || (u.side !== 'ally' && !(pvp && u.owner === me))) continue; // a rival fighting as a character is rebuilt each fight
       const c = u.ref, down = !u.alive && !u.left; // u.left: got off the field (the rout at Katze)
       // catching your breath once it is over: 15% of max MP back, whatever the outcome (MP_AFTER_BATTLE)
-      const maxMp = CH.derived(c).maxMp;
-      c.hp = down ? 1 : Math.max(1, u.hp); c.mp = Math.min(maxMp, Math.max(0, u.mp) + Math.round(maxMp * MP_AFTER_BATTLE)); c.sp = Math.max(0, u.sp);
-      if (down && !unhurt) c.injured = Math.max(c.injured || 0, 2);
+      if (!sport) {
+        const maxMp = CH.derived(c).maxMp;
+        c.hp = down ? 1 : Math.max(1, u.hp); c.mp = Math.min(maxMp, Math.max(0, u.mp) + Math.round(maxMp * MP_AFTER_BATTLE)); c.sp = Math.max(0, u.sp);
+        if (down && !unhurt) c.injured = Math.max(c.injured || 0, 2);
+      }
       for (const [k, v] of Object.entries(u.deeds)) if (k !== 'murders') CH.addDeed(c, k, v);
       if (battle.state === 'victory') CH.addDeed(c, 'battles_won', 1);
     }
-    // a fight in an arena (any bout of the three arenas, won or lost): everyone who fought it is healed back up after
-    // it, full HP, MP and SP, and no injury (this game's rule)
-    if (battle.meta?.arena) for (const c of new Set([...chars, ...this.partyChars()])) { c.injured = 0; CH.restore(c); }
     let summary = [];
     const yields = [];
     if (battle.state === 'victory' && !pvp && !away) {
@@ -3095,19 +3105,20 @@ export class Game {
     } else if (battle.state === 'fled' && !pvp && !away) { S.stats.fled++; this.ui.toast('You got away.'); }
     // your horse stood by through the fight: beasts and monsters go for it too, now and then
     const h = S.horse;
-    if (h && this.horseInFight && battle.state !== 'defeat' && battle.units.some((u) => u.side === 'enemy' && !u.tags?.includes('human')) && Math.random() < HR.WOUND) {
+    if (h && this.horseInFight && !sport && battle.state !== 'defeat' && battle.units.some((u) => u.side === 'enemy' && !u.tags?.includes('human')) && Math.random() < HR.WOUND) {
       h.lame = S.t + HR.LAME_DAYS * DAY;
       this.journal(`${h.name} took a wound in the fight and is lame. It will carry you only at a walk for a few days, unless the stablemaster sees to it.`, true);
     }
     this.horseInFight = false;
-    // those of a team out with you who went down go home to mend (sim/teamup.js drop); the rest go on with you
-    if (S.teamUp) for (const u of battle.units) if (u.side === 'ally' && u.npcRec && !u.alive && !theirs(u) && S.teamUp?.ids.includes(u.npcRec.id)) {
+    // those of a team out with you who went down go home to mend (sim/teamup.js drop); the rest go on with you (from an
+    // arena's sand, all of them do)
+    if (S.teamUp && !sport) for (const u of battle.units) if (u.side === 'ally' && u.npcRec && !u.alive && !theirs(u) && S.teamUp?.ids.includes(u.npcRec.id)) {
       const n = TU.drop(S, u.npcRec.id, S.t);
       if (n) this.journal(`${n.name} is hurt too badly to go on, and makes for town to mend.${S.teamUp ? '' : ` ${S.teams[n.team]?.name || 'The team'} are out of the job.`}`, true);
     }
-    if (battle.state === 'defeat' && S.teamUp && !battle.meta?.duel) this.teamUpEnd('beaten');
+    if (battle.state === 'defeat' && S.teamUp && !battle.meta?.duel && !sport) this.teamUpEnd('beaten');
     // the commissioned (sim/commission.js): the fight counts against their contract, a boss as two for most of them
-    const took = battle.units.filter((u) => u.side === 'ally' && u.hired && u.npcRec && !theirs(u)).map((u) => ({ id: u.npcRec.id, alive: u.alive || !!u.left }));
+    const took = battle.units.filter((u) => u.side === 'ally' && u.hired && u.npcRec && !theirs(u)).map((u) => ({ id: u.npcRec.id, alive: sport || u.alive || !!u.left }));
     if (took.length) {
       const boss = battle.units.some((u) => u.side === 'enemy' && (u.boss || MONSTERS[u.mid]?.unique));
       for (const r of CM.afterBattle(S, took, boss, S.t)) {
@@ -3610,11 +3621,10 @@ export class Game {
       this.journal(battle.meta.yieldText || 'You yield. They let you up and walk off laughing.', true);
       return;
     }
-    if (battle.meta.arena) { // bouts are fought to submission: the arena's priests keep the losers alive, and heal everyone after
+    if (battle.meta.arena) { // bouts are fought to submission, and nothing that happens on the sand is carried off it (endBattle)
       const who = battle.meta.solo ? this.soloChars(battle.meta) : this.partyChars();
-      for (const c of new Set([...who, ...this.partyChars()])) { c.injured = 0; CH.restore(c); }
       const where = ARN.ARENAS[battle.meta.arena]?.name || 'the arena';
-      this.journal(who.length === 1 && who[0] !== S.player ? `${who[0].name} is carried out of ${where} on a stretcher, to jeers. The arena's priests have them on their feet again within the hour, unhurt.` : `You are carried out of ${where} on a stretcher, to jeers. The arena's priests have you on your feet again within the hour, unhurt.`, true);
+      this.journal(who.length === 1 && who[0] !== S.player ? `${who[0].name} is carried out of ${where} on a stretcher, to jeers. The arena's priests have them on their feet again within the hour, just as they were before the bout.` : `You are carried out of ${where} on a stretcher, to jeers. The arena's priests have you on your feet again within the hour, just as you were before the bout.`, true);
       // (carried out to the arena's master and set down in front of them: arenaFight's end, Game.arenaReturn)
       return;
     }
@@ -5774,7 +5784,7 @@ export class Game {
     return { L: chars.reduce((a, c) => a + CH.totalLevel(c), 0) / chars.length, P: chars.length, Lsolo: CH.totalLevel(this.S.player) };
   }
   // A fight on the arena's own floor: you walk out onto the sand and your foes come in from the far side. after(res)
-  // runs once it is over (the battle's own end has already copied back your wounds and taught you what it taught).
+  // runs once it is over (the battle's own end has already taught you what it taught).
   // Who is in the stands round a fight on the sand (the arena's crowd, sched 'arena': sim/cityfolk.js): the battle
   // view makes them answer it (rpg/crowd.js).
   crowdNear(at, r = 45) {
@@ -5918,7 +5928,7 @@ export class Game {
   // (o.enemies: the foes as battle units already; o.as: the companion of yours who fights it, in a tournament)
   arenaBack(id, foes, solo, stake, o = {}) {
     if (!stake) return { bet: null };
-    const t = this.threat(o.enemies || ARN.foeUnits(foes), [], { solo, as: o.as, sport: true }), bet = ARN.backSelf(this.S, id, stake, t?.edge);
+    const t = this.threat(o.enemies || ARN.foeUnits(foes), [], { solo, as: o.as, sport: true, arena: true }), bet = ARN.backSelf(this.S, id, stake, t?.edge);
     if (typeof bet === 'string') return { err: bet };
     const who = o.as ? this.S.companions?.[o.as]?.name : null;
     this.journal(`You put ${fmtCoins(stake)} on ${who || 'yourself'} at ${ARN.ARENAS[id].name}; the house pays ${bet.pays}× if ${who ? 'they win' : 'you win'}.`);
@@ -5949,7 +5959,7 @@ export class Game {
   // and your side sized up against each of the fights to come. Returns { p, pays }.
   gauntletPrice(id, target) {
     const S = this.S, side = this.arenaSide(), edges = [];
-    for (let k = 1; k <= target; k++) { const w = ARN.gauntletWave(S, id, side.L, side.P, k); edges.push(this.threat(ARN.foeUnits(w.foes), [], { sport: true })?.edge || 0); }
+    for (let k = 1; k <= target; k++) { const w = ARN.gauntletWave(S, id, side.L, side.P, k); edges.push(this.threat(ARN.foeUnits(w.foes), [], { sport: true, arena: true })?.edge || 0); }
     const p = ARN.gauntletOdds(edges);
     return { p, pays: ARN.gauntletPays(p), edges };
   }
@@ -6010,8 +6020,6 @@ export class Game {
       return null;
     }
     const c = ARN.cupState(S, id), rd = nx.name, Rd = rd.charAt(0).toUpperCase() + rd.slice(1);
-    // the arena's priests see to them before every round
-    for (const x of [nx.a, nx.b]) { const ch = this.cupChar(x); if (ch) { CH.restore(ch); ch.injured = 0; } }
     const how = o.how || 'fight';
     if (how === 'watch' || how === 'result') {
       const a = [this.cupUnit(nx.a, 'ally')], b = [this.cupUnit(nx.b, 'enemy')], seed = ARN.cupSeed(c, id, nx.k);
@@ -6067,7 +6075,7 @@ export class Game {
   cupUnit(slot, side = 'ally') {
     if (!ARN.cupOwn(slot)) return ARN.foeUnits([slot], side, side === 'ally' ? { controlled: false } : {})[0];
     const c = JSON.parse(JSON.stringify(this.cupChar(slot)));
-    CH.restore(c); c.injured = 0;
+    CH.freshen(c);
     const uid = `cup_${slot.char || 'player'}`;
     const u = c.monster && MONSTERS[c.monster] ? this.monsterAlly(c) : unitFromChar(c, side, { controlled: false, ctx: this.battleCtx(), uid });
     u.side = side; u.controlled = false; u.uid = uid;
@@ -6080,7 +6088,6 @@ export class Game {
     if (!r) return;
     for (const l of r.lines) this.journal(l, / paid /.test(l));
     if (r.won) {
-      for (const ch of this.partyChars()) { CH.restore(ch); ch.injured = 0; }
       const by = r.won.by && r.won.by !== 'player' ? r.won.name : null;
       this.arenaPay(id, r.won, by ? `${by} won ${A.cup.name} for you` : `You won ${A.cup.name}`);
       this.rumor(`cup_${id}_${dayOf(S.t)}`, by ? `${by}, who fights with ${S.player.name}, won ${A.cup.name} at ${A.name}.` : `${S.player.name} won ${A.cup.name} at ${A.name}.`, id === 'erantel' ? 'erantel' : 'waystation', { offmap: id !== 'erantel' });

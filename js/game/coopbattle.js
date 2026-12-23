@@ -20,7 +20,7 @@
 // nearby can join a fight already on (they arrive at its edge) or watch it. A player who breaks away goes alone; the
 // fight goes on for the rest. Afterwards each game pays its own player: full XP for every kill (no split), the coin
 // split evenly between the players, the items dealt out in turn.
-import { invRemove } from '../rpg/character.js';
+import { invRemove, freshen } from '../rpg/character.js';
 import { deploy } from '../rpg/frames.js';
 import { Battle, unitFromChar, makeNeutral } from '../rpg/combat.js';
 import { esc } from '../ui/dom.js';
@@ -571,6 +571,7 @@ export class CoopBattle {
       return;
     }
     if (!m.kit?.chars?.length) return;
+    if (b.meta?.arena) m.kit.chars.forEach((c) => freshen(c)); // onto an arena's sand fresh, like everyone (Game.startBattle)
     const G = b.grid, hint = m.at ? { x: Math.floor(m.at.x) - G.ox, z: Math.floor(m.at.z) - G.oz } : null;
     const J = { key: from, kit: m.kit, av: { x: m.at?.x, z: m.at?.z } };
     const units = this.unitsFor(J, g.battleCtx(), null, 'ally', b.units.filter((u) => u.side === 'enemy' && u.alive)).map((u) => { u.hint = hint; return u; });
@@ -751,7 +752,7 @@ export class CoopBattle {
       const id = u.isPlayer ? 'player' : u.uid.slice(me.length+1), real = id === 'player' ? S.player : S.companions[id];
       if (!real) continue;
       const was = u.startRef || {};
-      if (typeof u.ref.xp === 'number' && typeof was.xp === 'number') real.xp = Math.max(0, (real.xp || 0) - Math.max(0, was.xp - u.ref.xp));
+      if (!b.meta?.arena && typeof u.ref.xp === 'number' && typeof was.xp === 'number') real.xp = Math.max(0, (real.xp || 0) - Math.max(0, was.xp - u.ref.xp));
       for (const [k, v] of Object.entries(u.ref.equip || {})) if (was.equip?.[k] !== v) real.equip[k] = v;
       if (u.ref.charges) real.charges = { ...(real.charges || {}), ...u.ref.charges };
       if (u.ref.saviorBlows != null) real.saviorBlows = u.ref.saviorBlows;

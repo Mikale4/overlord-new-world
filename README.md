@@ -5946,6 +5946,15 @@ lair** in the Party tab once she travels with you for good.
   the classes everyone else has. A save from before this, where she had levels in one of those, gives back just
   those levels when it loads. You choose them again from her tree, and the Journal says which classes they came
   from; the rest of her build stays as it was. Out on her own nights she retakes them along her road by herself.
+- **Her skill tags say what battle does (#363).** Every number and target on her skills' tags is read from the battle
+  code: a heal or a card names Trick power (Heart Mend and Tea Party said Healing power, her spades and clubs Spell
+  power); plays that hit several targets say how (Fifty-Two Pickup's 8 cards at random foes within 3, Juggler's Volley,
+  the Grand Finale, Wonderland's whole field, the cat's skills measured from the cat); ranges Long Throw lengthens say so
+  ("Range 5 (7 with Long Throw)"); barriers, curses, hats and court-card effects have tags with their numbers; and her
+  ills say their odds go by her Trick power against the target's Magic Defence. Her descriptions were put right where
+  they said more than battle does: only her spades and clubs can strike critically, a heart in Deal Fate *may* charm,
+  Hex Card and Hat Trick take 90% of the time, The Prestige moves no boss, Marionette Strings cannot pull a dwarf or a
+  foe under an open umbrella, and a Joker juggled or thrown in the Grand Finale plays as a heart or a spade.
 - **Magician** is her human racial class. Its four evolutions are racial too: the **Arcane Harlequin**, **Phantom
   Illusionist**, **Fate Dealer** and **Wicked Wonder**.
 - Her ten job classes: **Grand Prestidigitator**, **Arcane Jester**, **Hex Dealer**, **Mad Hatter**, **Phantom
@@ -5955,8 +5964,8 @@ lair** in the Party tab once she travels with you for good.
   data/trick.js says which went where.
 - Her jobs are arcane, so as a human she gets Academy Schooling: Max MP +15%.
 
-**Trick power** drives her card magic. It is the mean of her Intelligence and Dexterity, plus her trick levels and
-her gear. On top of that, **her act grows with her**: every card she throws in harm hits 0.8% harder for each level
+**Trick power** drives her card magic. Her Intelligence and Dexterity count the same in it (each one's modifier ×0.75, so
+only an even score adds), plus her trick levels and her gear. On top of that, **her act grows with her**: every card she throws in harm hits 0.8% harder for each level
 she has (+40% at level 50).
 
 **Her deck** (the Magician's Deck passive, from Magician 1) is a real deck: 52 cards and 2 Jokers, shuffled when a

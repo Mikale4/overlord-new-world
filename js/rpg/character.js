@@ -481,7 +481,7 @@ export function derived(c, ctx = {}) {
   const matk = (2 + mod(A.int) * 1.5 + cast.arcane * 0.8 + sum('matk')) * (1 + P('matkPct'));
   const natk = (2 + mod(A.wis) * 1.5 + cast.nature * 0.8 + sum('matk')) * (1 + P('natkPct'));
   const heal = (2 + Math.max(0, mod(A.wis)) * 1.5 + cast.divine * 0.8 + cast.nature * 0.5 + sum('heal')) * (1 + P('healPct'));
-  // Trick power (Trap Trick's card magic, data/trick.js): the mean of Intelligence and Dexterity, her trick levels, her
+  // Trick power (Trap Trick's card magic, data/trick.js): Intelligence and Dexterity the same, her trick levels, her
   // gear's; 0 for anyone with no trick levels
   const trickL = trickLevels(c);
   const tatk = trickL ? (2 + (mod(A.int) + mod(A.dex)) * 0.75 + trickL * 0.8 + sum('tatk')) * (1 + P('tatkPct')) : 0;

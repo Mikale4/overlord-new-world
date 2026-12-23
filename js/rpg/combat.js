@@ -2,6 +2,7 @@ import * as MK from './frames.js';
 // Turn-based tactical squad combat on a height-mapped grid cut from the voxel world.
 // Pure logic: produces event lists that the battle view animates.
 import { ABILITIES, STATUS_NAMES, isSpellAb, FESTER_HEAL } from '../data/abilities.js';
+import { longThrows } from '../data/trick.js';
 import { ITEMS, flaskHurts, flaskDamage, rootOf } from '../data/items.js';
 import { MONSTERS, monsterStats, monsterXP, rollLoot } from '../data/monsters.js';
 import { RACES } from '../data/races.js';
@@ -135,7 +136,6 @@ function monsterStyle(tr) {
   return tr.has('focus') ? 'caster' : 'balanced';
 }
 // Trap Trick's arts Long Throw does not carry farther: where she flips, grins or steps to, a trap laid, strings, the Prestige
-const TK_NEAR = new Set(['flip', 'grin', 'garden', 'trap', 'strings', 'prestige']);
 const isWeaponShot = (u, ab, id) => ab.kind === 'ranged' || (ab.range === 'weapon' && u.s.ranged) || (id === 'attack' && u.s.ranged);
 
 // ---------------------------------------------------------------------------------------------
@@ -896,7 +896,7 @@ export class Battle {
     if (ab.target === 'self' && !ab.range) return [0, 0];
     if (ab.worship === 'prayer' && u.wor?.far) return [0, (ab.range ?? 1) + u.wor.far]; // Far Prayer (rpg/worship.js)
     if (ab.school === 'song' && typeof ab.range === 'number' && u.traits?.has('carry')) return [0, ab.range + 1]; // a pipe or flute's Carrying Note
-    if (ab.school === 'trick' && typeof ab.range === 'number' && ab.range >= 5 && ab.target !== 'ally' && !TK_NEAR.has(ab.tk) && u.passives?.includes('long_throw')) return [0, ab.range + 2]; // Trap Trick's Long Throw
+    if (longThrows(ab) && u.passives?.includes('long_throw')) return [0, ab.range + 2]; // Trap Trick's Long Throw
     return [0, ab.range ?? 1];
   }
   canUse(u, id) {

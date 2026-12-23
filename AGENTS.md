@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Trap Trick's skill tags and descriptions match battle (#363).** The owner: "fix all of her skill descriptions/tag
+  descriptions so that they are accurate" (Heart Mend's tag said Healing power, its text Trick power). data/abilities.js
+  powerName now follows combat.js spellPower (school trick first: Trick; song: Presence), and the heal tag uses it; a
+  test in tests/traptrick.test.mjs checks every ability's power tag against spellPower. Her abilities (data/trick.js)
+  take `aim` (replaces the reach tag where the usual words would be wrong), `facts` (extra tags) and `odds` (adds the
+  Trick power vs Magic Defence note); `longThrows(ab)` in data/trick.js is the one Long Throw rule, used by combat.js
+  abilityRange and the "(7 with Long Throw)" range tag. Descriptions corrected: Magician's Deck (crits: spades and clubs
+  only), Deal Fate, Hex Card, Hat Trick, The Prestige, Marionette Strings, Juggler's Volley, Grand Finale.
 - **Trap Trick takes only her own classes (#362).** The owner, on her Character screen, which offered Shaman, the
   Spiritualist and the rest beside her Magician: "remember when i told you that trap trick uses her own classes, not
   the generic ones for all races? you still gave her the generic classes too,in addition to her own classes".
@@ -894,7 +902,7 @@ Done, and deployed:
     - Magician is her human racial class, and its 4 evolutions are racial too.
     - The sheet's 15 job classes became 9. The file header says which were folded into which.
     - All 9 jobs are in the arcane FAMILY (data/raceclass.js).
-  - **Trick power.** rpg/character.js derives tatk: the mean of Int and Dex, plus trick levels and gear.
+  - **Trick power.** rpg/character.js derives tatk: (Int mod + Dex mod) ×0.75, the two the same, plus trick levels and gear.
   - **Battle.** rpg/trickery.js is the Trickery mixin on Battle. Her deck lives in `u.tk = {deck, hand, disc, hats}`.
     - Deck functions: tkDraw, tkStartTurn, tkPoker, tkLand/tkSpring (Trap Card ground), tkDecoy, tkSave (Paradox),
       tkKill (a hat comes home with 2 cards), tkSure (a hatted foe is never missed), tkQuick (the AI plays a free

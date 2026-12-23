@@ -767,3 +767,27 @@ test('a Trap Trick from before the rule with levels in common classes has them c
   assert.equal(CH.totalLevel(t), 34);
   assert.ok(Object.keys(t.classes).every((k) => TRICK_CLASSES[k]), 'only hers: ' + Object.keys(t.classes).join(', '));
 });
+
+// #363: a tag that names a power names the one battle uses (combat.js spellPower), for every ability, hers and all
+test('every heal and spell tag names the power battle uses for it', async () => {
+  const { abilityFacts } = await import('../js/data/abilities.js');
+  const u = { s: { tatk: 1, worship: 2, heal: 3, natk: 4, pres: 5, matk: 6 }, traits: new Set() };
+  const name = { 1: 'Trick power', 2: 'Worship power', 3: 'Healing power', 4: 'Nature power', 5: 'Presence', 6: 'Spell power' };
+  const B = { stat: () => null, wl: null };
+  let n = 0;
+  for (const [id, A] of Object.entries(ABILITIES)) {
+    if (A.kind === 'passive') continue;
+    const tags = abilityFacts(id).filter((t) => / of (Trick|Worship|Healing|Nature|Spell) power|of Presence/.test(t));
+    if (!tags.length) continue;
+    const want = name[Battle.prototype.spellPower.call(B, u, A)];
+    for (const t of tags) { assert.ok(t.includes(want), `${id}: "${t}" should name ${want}`); n++; }
+  }
+  assert.ok(n > 50, 'tags checked');
+  // hers in particular, and the Long Throw reach on the ones it lengthens
+  assert.ok(abilityFacts('heart_mend').some((t) => t === 'Heals 6 + 70% of Trick power'));
+  assert.ok(abilityFacts('spade_edge').includes('Range 5 (7 with Long Throw)'));
+  assert.ok(abilityFacts('club_knock').includes('Range 4'));
+  assert.ok(abilityFacts('marionette_strings').includes('Range 6'));
+  assert.ok(!abilityFacts('go_on_then').some((t) => /Long Throw/.test(t)));
+  assert.ok(abilityFacts('fifty_two_pickup').some((t) => t.startsWith('8 cards at random foes within 3')));
+});

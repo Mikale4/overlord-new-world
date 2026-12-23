@@ -52,8 +52,8 @@ export function trickNext(c) {
   for (const [id, to] of TRICK_BUILD) if ((c.classes[id] || 0) < to && CH.classStatus(c, id).ok) return id;
   return TRICK_PATH.find((k) => CH.classStatus(c, k).ok) || null;
 }
-// Her attribute points (one every fourth level), as she spends them: Intelligence and Dexterity (her Trick power is the
-// mean of the two), and every fifth into Constitution.
+// Her attribute points (one every fourth level), as she spends them: Intelligence and Dexterity (her Trick power counts
+// the two the same), and every fifth into Constitution.
 const SPEND = ['int', 'dex', 'int', 'dex', 'con'];
 export function spendTrick(c) {
   CH.payAttrPoints(c);

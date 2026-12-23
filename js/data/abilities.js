@@ -16,7 +16,7 @@ import { RACIAL_SKILLS } from './roll_racial.js';
 import { SPIRIT_SKILLS, FALLEN_PRAYERS, CHARGE, chargeCost } from './spiritualist.js';
 import { UNIQUE_ABILITIES, UQ_STATUS_NAMES, UQ_STATUS_HELP } from './unique.js';
 import { LEGEND_ABILITIES } from './legends.js';
-import { TRICK_ABILITIES, TRICK_STATUS_NAMES, TRICK_STATUS_HELP } from './trick.js';
+import { TRICK_ABILITIES, TRICK_STATUS_NAMES, TRICK_STATUS_HELP, longThrows } from './trick.js';
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
 
@@ -522,7 +522,8 @@ export function abilityName(id) { return ABILITIES[id]?.name || id; }
 const DTYPE_NAME = { sonic: 'Sonic', fire: 'Fire', cold: 'Cold', lightning: 'Lightning', acid: 'Acid', holy: 'Holy', negative: 'Negative', arcane: 'Arcane', poison: 'Poison', pierce: 'Piercing', blunt: 'Blunt', slash: 'Slashing' };
 const GROUND_NAME = { fire: 'Burning ground', brambles: 'Brambles', smoke: 'Smoke', holy: 'Holy ground', unholy: 'Defiled ground', spirit: 'Spirit circle', bones: 'Wall of bones (impassable)' };
 // Which power a spell works with, as the skill window names it.
-const powerName = (A) => (A.school === 'worship' ? 'Worship' : A.stat === 'heal' || A.school === 'divine' ? 'Healing' : A.school === 'nature' || A.school === 'spirit' ? 'Nature' : A.school === 'song' ? 'Presence' : 'Spell');
+// the power an ability works with, as combat.js spellPower picks it (so a tag never names another)
+const powerName = (A) => (A.school === 'trick' ? 'Trick' : A.school === 'worship' ? 'Worship' : A.stat === 'heal' || A.school === 'divine' ? 'Healing' : A.school === 'nature' || A.school === 'spirit' ? 'Nature' : A.school === 'song' ? 'Presence' : 'Spell');
 const powerLabel = (A) => (powerName(A) === 'Presence' ? 'Presence' : powerName(A) + ' power');
 const pct = (v) => Math.round(v * 1000) / 10 + '%';
 const turnsTxt = (n) => `${n} turn${n === 1 ? '' : 's'}`;
@@ -555,18 +556,20 @@ export function abilityFacts(id) {
   if (A.still) f.push('Only before you move');
   if (A.flask) f.push('Thrown flask');
   if (A.fieldOnly) f.push('Outside battle only');
+  else if (A.aim) f.push(A.aim); // Trap Trick's (data/trick.js): where the usual words would be wrong
   else if (A.charge) f.push(`Charge 2–${A.range} cells`);
   else if (A.target === 'self') f.push(A.aoe ? `Everyone within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of you` : 'Yourself');
   else if (A.range === 'weapon') f.push('Weapon range');
-  else f.push((A.range ?? 1) <= 1 ? 'Adjacent' : `Range ${A.range}`);
-  if (A.aoe && A.target !== 'self') f.push(`Area ${2 * A.aoe + 1}×${2 * A.aoe + 1}`);
+  else f.push((A.range ?? 1) <= 1 ? 'Adjacent' : `Range ${A.range}${longThrows(A) ? ` (${A.range + 2} with Long Throw)` : ''}`);
+  if (A.aoe && A.target !== 'self' && !A.aim) f.push(`Area ${2 * A.aoe + 1}×${2 * A.aoe + 1}`);
   if (A.line) f.push(`Line of ${A.line}`);
   if (A.revive) f.push(`Raises a fallen ally with ${A.revive >= 1 ? 'full' : pct(A.revive)} HP`, 'Also mends a fall\'s wound outside battle');
-  if (A.kind === 'heal' && A.power != null && !A.revive) f.push(`Heals ${A.base || 0} + ${pct(A.power)} of ${A.stat === 'matk' ? 'Spell' : 'Healing'} power${A.energy === 'spirit' ? ' (living and undead)' : ''}`);
+  if (A.kind === 'heal' && A.power != null && !A.revive) f.push(`Heals ${A.base || 0} + ${pct(A.power)} of ${powerLabel(A)}${A.energy === 'spirit' ? ' (living and undead)' : ''}`);
   else if (A.power && A.stat) f.push(`${A.base || 0} + ${pct(A.power)} of ${powerLabel(A)}${A.hits === 'missiles' ? ' per bolt' : ''}`);
   else if (A.power) f.push(`${pct(A.power)} weapon damage${A.hits > 1 ? ` × ${A.hits} hits` : ''}`);
   if (A.addMatk) f.push(`+ ${pct(A.addMatk)} of Spell power`);
   if (A.power && A.dtype && A.dtype !== 'weapon' && DTYPE_NAME[A.dtype]) f.push(`${DTYPE_NAME[A.dtype]} damage`);
+  for (const x of A.facts || []) f.push(x);
   for (const [tag, m] of Object.entries(A.vs || {})) f.push(`×${m} vs ${tag}`);
   if (A.acc) f.push(`${A.acc > 0 ? '+' : ''}${A.acc} accuracy`);
   if (A.critBonus) f.push(`+${A.critBonus}% critical`);
@@ -581,6 +584,8 @@ export function abilityFacts(id) {
   for (const [sid, ch, turns, val] of A.status || []) f.push(`${ch < 1 ? pct(ch) + ' chance: ' : ''}${statusTxt(sid, val)}, ${turnsTxt(turns)}`);
   // a Bard's skill (character.js BARD_SKILLS): its odds go by Presence (rpg/combat.js landOdds)
   if (A.bardic && (A.status || []).some(([, ch]) => ch < 1)) f.push('Odds rise with your Presence against their Magic Defence, up to half as much again');
+  // Trap Trick's ills (combat.js landOdds): her Trick power against their Magic Defence
+  if (A.school === 'trick' && ((A.status || []).length || A.odds)) f.push('Odds go by your Trick power against their Magic Defence');
   for (const [sid, , turns, val] of A.selfStatus || []) f.push(`${A.allies ? 'You and allies' : 'You'}: ${statusTxt(sid, val)}, ${turnsTxt(turns)}`);
   if (A.cleanse) f.push(`Cures ${A.cleanse.join(', ')}`);
   if (A.ground) f.push(`${GROUND_NAME[A.ground[0]] || A.ground[0]}, ${turnsTxt(A.ground[1])}`);

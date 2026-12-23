@@ -5449,6 +5449,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   house in town to the manor house on your land, and back. On the land each room is a building of its own on a lot
   (see below), built with materials as well as coin. The rooms under the house stay there, empty, and are the
   guild's again if the seat comes back.
+  - **The Base tile is the road there (#361).** With the seat on your land, the Guild tab's Base tile reads "tap to
+    travel there · N hours", and a tap sets out for the land as the Land tab's Travel button does (the same hours on
+    the road, and only from the borderlands). On the land, or where you cannot set out from, a tap shows the base
+    and why.
 
 **Your land**
 - **A charter for land.** The Mayor of E-Rantel (Panasolei) and the city's clerks sell charters for tracts beyond

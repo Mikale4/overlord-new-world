@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The guild's Base tile travels to your land (#361).** The owner, on the Guild tab with the seat on the land: "i
+  should be able to travel to my base from here. you dont even need to make a new button. you can use that button
+  "your base"". ui.js tab_guild: when the seat is 'estate' and g.landTripProblem() is null, the Base tile's sub-line
+  reads "tap to travel there · N hours" and a tap calls g.goToLand(); otherwise it opens the base's pop as before,
+  with the reason (not on the land itself). Checked in the browser: the tile read "tap to travel there · 6 hours",
+  and a tap put the player on the land 6 hours later, with no page errors.
 - **Shots in the back from afar (#360).** The owner: "does the battle ai know that ranged weapons can still do sneak
   attacks without having to walk up behind the target to do it? because i see my aisha walk up behind the target so
   that shes adjacent to them and then do her sneak attack, even ehough shes holding two ranged weapons?" and "like

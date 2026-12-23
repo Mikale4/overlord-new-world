@@ -2809,6 +2809,8 @@ export class UI {
       return;
     }
     const B = g.guildBudget(), land = S.guild.base === 'estate';
+    // a guild seated on your land: its Base tile is the road there (#361), as the Land tab's Travel button
+    const landWhy = land ? g.landTripProblem() : 'no land', landGo = land && !landWhy;
     const st = this.gn ||= { name: '', race: 'human', sex: 'f', cls: 'fighter', lvl: 1, karma: 0, personality: '', bio: '', traits: [] };
     st.lvl = Math.min(st.lvl, Math.max(1, Math.min(B.maxLevel, B.total - B.used)));
     const baseName = land ? 'the manor house on your land' : `${esc(PROPERTIES[S.guild.base]?.name || S.guild.base || '?')}${S.house !== S.guild.base ? ' <span class="warn">(you no longer own it)</span>' : ''}`;
@@ -2818,7 +2820,7 @@ export class UI {
     const members = S.guild.members.map((id) => [id, S.companions[id]]).filter(([, c]) => c);
     body.innerHTML = `<h3 class="ph">${esc(S.guild.name)} <small>founded ${fmtDate(S.guild.founded)}</small></h3>
       ${this.coopBandLine?.() || ''}
-      <div class="ltiles">${tile('base', 'castle', 'Base', `<span class="lv-s">${land ? 'Your land' : esc(PROPERTIES[S.guild.base]?.name || S.guild.base || '?')}</span>`, null, 'fate', S.house !== S.guild.base && !land ? '<span class="warn">you no longer own it</span>' : '')}${tile('party', 'users', 'Party size', g.maxParty() + 1, null, 'swift')}${tile('budget', 'star', 'NPC level budget', `${B.used}<small> of ${B.total}</small>`, B.total ? B.used / B.total : 0, 'arcane')}${tile('upkeep', 'coin', 'Upkeep a day', fmtCoins(GB.upkeep(S)), null, 'might', S.guild.unpaid ? '<span class="warn">unpaid: the rooms stand empty</span>' : '')}${GB.built(S, 'vault') || S.guild.treasury ? tile('vault', 'crown', 'Treasury', fmtCoins(S.guild.treasury || 0), null, 'fate') : ''}</div>
+      <div class="ltiles">${tile('base', 'castle', 'Base', `<span class="lv-s">${land ? 'Your land' : esc(PROPERTIES[S.guild.base]?.name || S.guild.base || '?')}</span>`, null, 'fate', S.house !== S.guild.base && !land ? '<span class="warn">you no longer own it</span>' : landGo ? `tap to travel there · ${EST.travelHours(S)} hours` : '')}${tile('party', 'users', 'Party size', g.maxParty() + 1, null, 'swift')}${tile('budget', 'star', 'NPC level budget', `${B.used}<small> of ${B.total}</small>`, B.total ? B.used / B.total : 0, 'arcane')}${tile('upkeep', 'coin', 'Upkeep a day', fmtCoins(GB.upkeep(S)), null, 'might', S.guild.unpaid ? '<span class="warn">unpaid: the rooms stand empty</span>' : '')}${GB.built(S, 'vault') || S.guild.treasury ? tile('vault', 'crown', 'Treasury', fmtCoins(S.guild.treasury || 0), null, 'fate') : ''}</div>
       ${GB.built(S, 'vault') || S.guild.treasury ? `<div class="row" data-focus="treasury"><button class="btn mini" data-dep="100">Deposit 100</button> <button class="btn mini" data-dep="1000">Deposit 1000</button> <button class="btn mini" data-wd="${S.guild.treasury || 0}">Withdraw all</button></div>` : ''}
       <h4 data-focus="rooms">Rooms of the base <small class="muted">tap one</small></h4>
       <div class="btiles">${GB.ORDER.map((id) => { const U = GB.UPGRADES[id], has = S.guild.rooms?.[id], pr = GB.buildCheck(S, id); return `<button class="btile ${has ? 'built' : land || !pr.length ? 'ok' : 'no'}" data-groom="${id}"><i class="bpic" data-pic="guild:${id}"></i><b>${esc(U.name)}</b><small>${has ? (S.guild.unpaid ? 'built · not staffed' : 'built') : `${fmtCoins(U.cost)} · level ${U.lvl}`}</small></button>`; }).join('')}</div>
@@ -2831,13 +2833,16 @@ export class UI {
     this.bind(body, '[data-stripall="guild"]', () => this.stripAll(members.map(([, c]) => c), "the guild's members", 'guild'));
     body.querySelectorAll('[data-gm]').forEach((t) => { const c = S.companions[t.dataset.gm], cv = t.querySelector('canvas'); if (fk++ < 12 && S.npcs[t.dataset.gm]?.alive !== false && addFace(cv, () => modelForChar(c), t.dataset.gm)) t.classList.add('lit'); else cv.remove(); });
     const GST = {
-      base: ['castle', 'Base', `<p>${baseName}</p>${baseNote ? `<p class="stp-d">${baseNote}</p>` : ''}`, 'fate'],
+      base: ['castle', 'Base', `<p>${baseName}</p>${land && landWhy && !g.city?.estate ? `<p class="warn">${esc(landWhy)}</p>` : ''}${baseNote ? `<p class="stp-d">${baseNote}</p>` : ''}`, 'fate'],
       party: ['users', 'Party size', `<div class="stp-v">${g.maxParty() + 1}</div><p class="stp-d">How many walk with you, you included.</p>`, 'swift'],
       budget: ['star', 'NPC level budget', `<div class="stp-v">${B.used}<small> of ${B.total}</small></div><p class="stp-d">The levels your guild's NPCs may have between them. It grows with your level.</p>`, 'arcane'],
       upkeep: ['coin', 'Upkeep', `<div class="stp-v">${fmtCoins(GB.upkeep(S))}<small> a day</small></div>${S.guild.unpaid ? '<p class="warn">Unpaid: the rooms stand empty.</p>' : ''}<p class="stp-d">Members at the base without a job: ${idleHome}.</p>`, 'might'],
       vault: ['crown', 'Treasury', `<div class="stp-v">${fmtCoins(S.guild.treasury || 0)}</div>`, 'fate'],
     };
-    this.bind(body, '[data-gst]', (d, n) => { const [ic, t, html, fam] = GST[d.gst]; this.statPop(n, `<div class="stp-h">${icon(ic)} ${t}</div>${html}`, fam); });
+    this.bind(body, '[data-gst]', (d, n) => {
+      if (d.gst === 'base' && landGo) { const w = g.goToLand(); if (w) this.toast(w); return; } // on the road to your land
+      const [ic, t, html, fam] = GST[d.gst]; this.statPop(n, `<div class="stp-h">${icon(ic)} ${t}</div>${html}`, fam);
+    });
     this.bind(body, '[data-groom]', (d, n) => {
       const id = d.groom, U = GB.UPGRADES[id], has = S.guild.rooms?.[id], pr = GB.buildCheck(S, id);
       const pop = this.statPop(n, `<div class="stp-h">${icon('castle')} ${esc(U.name)}</div><p><small>${has ? (S.guild.unpaid ? 'Built · not staffed' : 'Built') : `${fmtCoins(U.cost)} · then ${U.upkeep}c a day · level ${U.lvl}`}</small></p><p class="stp-d">${esc(U.desc)}</p>

@@ -14,6 +14,7 @@ import { Worship } from './worship.js';
 import { Racial, wildBeastFor } from './racial.js';
 import { BossRules } from './bossrules.js';
 import { Trickery } from './trickery.js';
+import { TombArts, refitCarried } from './tombarts.js';
 import { talentOf, practiceBonus, fallenHost } from '../data/unique.js';
 import { BREAKS } from '../data/spiritualist.js';
 import { SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
@@ -32,7 +33,7 @@ export const RAMP = { after: 20, every: 5, step: 0.15 };
 export const rampAt = (round) => 1 + RAMP.step * Math.max(0, Math.floor(((round || 0) - RAMP.after) / RAMP.every));
 // Festering: what a heal restores on a festering body (the rest is lost)
 export { FESTER_HEAL };
-const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'wslow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mark', 'taunt', 'silence', 'rot', 'coiled', 'engulfed', 'hatted']);
+const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'wslow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mdef_down', 'mark', 'taunt', 'silence', 'rot', 'coiled', 'engulfed', 'hatted', 'dimlock']);
 // What it costs in experience to cast a spell paid for in experience (Wish Upon a Star): a share of the next level.
 export const xpCostOf = (c, ab) => (ab?.xpCost && c ? Math.round(xpToNext(totalLevel(c) + (c.pendingLevels || 0)) * ab.xpCost) : 0);
 const MIND = new Set(['charm', 'fear', 'sleep']);
@@ -112,7 +113,7 @@ export function unitFromMonster(id, side, o = {}) {
   const u = {
     uid: o.uid || `${id}_${Math.random().toString(36).slice(2, 7)}`, side, name: o.name || m.name, kind: 'monster', mid: id, lvl: st.lvl, boss, allOut: !!m.allOut, // allOut: the Tomb's own, who open with their best (rpg/battleai.js bestPlan)
     hp: st.hp, maxHp: st.hp, mp: st.mp, maxMp: st.mp, sp: st.sp, maxSp: st.sp,
-    s: { atkFlat: 0, atkPct: 0, dmg: [st.atk * 0.85, st.atk * 1.15], matk: st.matk, natk: st.matk, heal: st.heal, patk: st.matk, pres: st.matk, fort: st.mdef, def: st.def, mdef: st.mdef, acc: st.acc, eva: st.eva, crit: st.crit, critMult: 1.5, move: st.move, speed: st.speed, range: ranged || 1, minRange: ranged ? 2 : 0, ranged: !!ranged, dtype: m.dtype || 'blunt', castFail: 0, regen: P('regen'), drain: 0, counter: P('counter'), killHeal: 0, nullify: P('nullify'), spellImmune: P('spellImmune') },
+    s: { atkFlat: 0, atkPct: 0, dmg: [st.atk * 0.85, st.atk * 1.15], matk: st.matk, natk: st.matk, heal: st.heal, patk: st.matk, pres: st.matk, fort: st.mdef, def: st.def, mdef: st.mdef, acc: st.acc, eva: st.eva, crit: st.crit, critMult: 1.5, move: st.move, speed: st.speed, range: ranged || 1, minRange: ranged ? 2 : 0, ranged: !!ranged, dtype: m.dtype || 'blunt', castFail: 0, regen: P('regen'), drain: m.drain || 0, endless: P('endless'), counter: P('counter'), killHeal: 0, nullify: P('nullify'), spellImmune: P('spellImmune') },
     abilities: acts, passives: pas, traits: tr, style: monsterStyle(tr), shield: tr.has('block'), fury: 0, combo: null, extraMove: 0, tags: m.tags, resist: m.resist || {}, immune: m.immune || [],
     flying: !!m.flying, undying: P('undying'), statuses: [], controlled: o.controlled ?? false, ai: o.ai || (ranged ? 'ranged' : 'balanced'),
     carries: [...(m.carries || [])], // the story's equipment it has on it (data/treasure.js CANON_HOLDERS)
@@ -122,7 +123,7 @@ export function unitFromMonster(id, side, o = {}) {
   // (Zaryusu's Frost Pain: cold on each blow, and a chance to slow). Its granted art is in its abilities already.
   const w = m.wields && ITEMS[m.wields];
   if (w) { if (w.extra) u.s.extra = [...w.extra]; if (w.onHit) u.s.onHit = [...w.onHit]; if (w.onHits) u.s.onHits = w.onHits.map((x) => [...x]); }
-  return u;
+  return refitCarried(u); // the Spuit Lance drinks while she holds it (rpg/tombarts.js)
 }
 
 export function makeNeutral(name, o = {}) {
@@ -921,6 +922,8 @@ export class Battle {
     if ((ab.sp || 0) > u.sp) return 'Not enough SP';
     if (u.cds[id] > 0) return `Ready in ${u.cds[id]} ${ab.cdRounds ? 'round' : 'turn'}${ab.cdRounds && u.cds[id] === 1 ? '' : 's'}`;
     if (ab.uses && (u.uses[id] || 0) >= ab.uses) return 'Already used';
+    if (ab.superTier && !this.taSuperLeft(u)) return 'No more super-tier magic today'; // a monster's four a battle (rpg/tombarts.js)
+    if ((ab.blink || ab.teleportBehind) && this.has(u, 'dimlock')) return 'Space is locked';
     if (ab.steal && !ab.power && this.noSteal) return 'Nothing can be stolen here'; // the Ranked Ladder (Mug still hits)
     if (ab.itemCharges && u.ref && chargesLeft(u.ref, ab.itemCharges) <= 0) return 'No charges left';
     if (ab.copies && !this.sideHolds(u, ab.copies)) return `Your side holds no ${ITEMS[ab.copies]?.name || ab.copies}`;
@@ -1122,6 +1125,7 @@ export class Battle {
       if (ab.cdRounds) { u.cds[id] = ab.cd; (u.cdFrom ||= {})[id] = this.round; } // waits by the battle's rounds, not its user's turns
       else if (ab.cd) u.cds[id] = ab.cd + 1 - encoreCut(u, ab);
       if (ab.uses) u.uses[id] = (u.uses[id] || 0) + 1;
+      if (ab.superTier && u.kind === 'monster') u.superCast = (u.superCast || 0) + 1;
     }
     if (!ab.quick) u.acted = true; // metamagic is part of the casting: it leaves you your action for the spell
     // Centuries of Practice (an elf's): every use of a skill or spell counts toward its mastery
@@ -1145,6 +1149,7 @@ export class Battle {
     this.emit({ type: 'act', uid: u.uid, ability: id, tx, tz, tuid: this.unitAt(tx, tz)?.uid, charge: !!ab.charge, anim: ab.kind === 'melee' ? 'attack' : ab.kind === 'ranged' || (id === 'attack' && u.s.ranged) ? 'shoot' : 'cast', text: id === 'attack' ? null : `${u.name} uses ${ab.name}.` });
     if (ab.uqAct) { this.uqAct(u, id, ab, tx, tz); this.checkEnd(); return true; } // a race power (rpg/racial.js)
     if (ab.tk) { this.tkAct(u, id, ab, tx, tz, wasHidden); this.checkEnd(); return true; } // a card play (rpg/trickery.js)
+    if (ab.tombAct) { this.taAct(u, id, ab); return true; } // the cash-shop hourglass (rpg/tombarts.js)
     if (ab.tier >= 6 || ab.superTier) {
       const actor = u.ref || u.npcRec || u;
       if (actor.suppression) actor.suppression = 0;
@@ -1219,6 +1224,7 @@ export class Battle {
     try {
       for (let k = 0; k < casts && u.alive; k++) for (const t of targets) this.resolveOn(u, t, ab, id, wasHidden && k === 0);
     } finally { this.pen = false; this.wingCut = null; }
+    if (ab.slay && this.has(u, 'eclipse')) this.unstat(u, 'eclipse'); // the Goal of All Life: spent on this one death
     if (ab.summonAfter && u.alive) this.doSummon(u, { summon: ab.summonAfter }, u.x, u.z);
     if (ab.steal) this.steal(u, targets[0]);
     if (ab.ground) {
@@ -1242,6 +1248,7 @@ export class Battle {
     t = this.uqWings(u, t, ab); // an angel's Sheltering Wings (rpg/racial.js)
     // Raincheck held (data/items.js tt_umbrella): a shot, a throw or a spell at her goes back on whoever sent it, 1 in 5
     if (this.tkReflects(u, t, ab, id)) { this.tkReflect(u, t, () => this.resolveOn(u, u, ab, id, false)); return; }
+    if (this.taReturns(u, t, ab, id)) { this.taReturn(u, t, () => this.resolveOn(u, u, ab, id, false)); return; } // Albedo's Counter Arrow (rpg/tombarts.js)
     if (ab.kind === 'heal') {
       if (ab.revive) return;
       const prac = u.ref && this.uqHas(u, 'elf') ? practiceBonus(u.ref, id) : 0; // Centuries of Practice
@@ -1398,6 +1405,7 @@ export class Battle {
       this.emit({ type: 'deflect', uid: t.uid, src: u.uid, text: `${t.name} knocks the missile aside! (Deflect)` });
       return null;
     }
+    if (physical && this.taParries(u, t, ab, id)) return null; // Albedo's Parry and Parry Missile (rpg/tombarts.js)
     let dmg = r.dmg * (o.scale || 1);
     // World Savior (data/canon_items.js): stronger for every blow it has ever landed, in either hand (an off-hand blow
     // is the off hand's weapon); its Last Blow spends all of it (by then the charge is spent and the club gone from
@@ -1409,6 +1417,7 @@ export class Battle {
       this.emit({ type: 'block', uid: t.uid, src: u.uid, text: `${t.name} takes the blow on a shield. (Block)` });
     }
     const dealt = this.damage(t, Math.max(1, Math.round(dmg)), r.dtype, u, { crit: r.crit, spell: !physical, tier: ab.tier, ab: id, flank: r.flank, sneak: o.sneak });
+    if (this.undone) { this.undone = false; return null; } // Shalltear's Time Reverse: it never landed
     if (r.crit && u.kind === 'char') { u.deeds.crits = (u.deeds.crits || 0) + 1; if (u.sword) u.deeds.crits_sword = (u.deeds.crits_sword || 0) + 1; }
     if (dealt > 0) this.addFury(u, 8);
     if (savior && !ab.saviorLast && dealt > 0) u.ref.saviorBlows = Math.min(SAVIOR.cap, (u.ref.saviorBlows || 0) + 1);
@@ -1448,10 +1457,10 @@ export class Battle {
     const dh = this.h(u.x, u.z) - this.h(t.x, t.z);
     if (dh >= 2) acc += 5;
     acc += this.uqAcc(u, t, dh); // Hive Mark, Born Leader, a beast's back, Sure-Footed
-    const chance = mirrored ? 100 : physical ? clamp(acc - eva, 5, 98) : ab.sure || this.tkSure(u, t, ab) ? 100 : clamp(92 - eva * 0.25 + (this.spellPower(u, ab) - t.s.mdef) * 0.3, 55, 99);
+    const chance = mirrored || (physical && ab.sure) ? 100 : physical ? clamp(acc - eva, 5, 98) : ab.sure || this.tkSure(u, t, ab) ? 100 : clamp(92 - eva * 0.25 + (this.spellPower(u, ab) - t.s.mdef) * 0.3, 55, 99);
     let lo, hi, dtype;
     if (ab.stat === 'matk' || ab.stat === 'heal' || ab.stat === 'tatk') {
-      let arm = t.s.mdef * (1 - (ab.ignoreMdef || 0)) * (this.has(t, 'mdef_up') ? 1 + this.stat(t, 'mdef_up').value : 1);
+      let arm = t.s.mdef * (1 - (ab.ignoreMdef || 0)) * (this.has(t, 'mdef_up') ? 1 + this.stat(t, 'mdef_up').value : 1) * (1 - (this.stat(t, 'mdef_down')?.value || 0));
       // Trap Trick's cards (rpg/trickery.js) are half steel and half magic: the mean of Defence and Magic Defence turns them
       if (ab.stat === 'tatk') arm = (arm + t.s.def * (1 + (this.stat(t, 'def_up')?.value || 0) - (this.stat(t, 'def_down')?.value || 0))) / 2;
       // and her act grows with her (Magician's Deck): +0.8% to every card's harm for each level she has
@@ -1592,6 +1601,7 @@ export class Battle {
       if (t.talent === 'mana_sight' && !c.physical) notes.push('Mana Sight: −15%');
       if (t.shield && t.traits.has('block') && c.physical) { const fx2 = Math.sign(u.x - t.x), fz2 = Math.sign(u.z - t.z); if (fx2 * t.fx + fz2 * t.fz > 0) notes.push(`Shield may block (${Math.round(100 * stackChance(this.has(t, 'guard') || this.has(t, 'defend') ? 0.4 : 0.25, traitN(t, 'block')))}%)`); }
       { const rf = this.tkReflectOdds(u, t, ab, id); if (rf) notes.push(`Raincheck: ${Math.round(rf * 100)}% it comes back at you`); }
+      if (this.hostile(u, t)) notes.push(...this.taNotes(u, t, ab, id));
       if (t.traits.has('deflect') && isWeaponShot(u, ab, id) && !u.s.gun) notes.push(`May deflect (${Math.round(100 * stackChance(0.3, traitN(t, 'deflect')))}%)`);
       if (this.has(t, 'guard') && c.physical && cheb(u.x, u.z, t.x, t.z) <= 1) notes.push('On guard: likely counter');
       if (t.s.nullify && u.lvl < t.s.nullify && c.physical) { k = 0; notes.push('Too weak to pierce its defences'); }
@@ -1654,6 +1664,7 @@ export class Battle {
       amount *= r;
     }
     if (this.has(t, 'fortress')) amount *= 0.5;
+    if (this.has(t, 'mist') && dtype !== 'true' && !o.dot && !o.env) amount *= o.spell ? 0.6 : 0.25; // Shalltear's Mist Form
     if (o.spell && t.talent === 'mana_sight') amount *= 0.85; // Mana Sight (Born Talent): seen coming
     if (this.wingCut === t) amount *= 0.75; // Sheltering Wings: the wings take a quarter
     if (this.has(t, 'ward_' + dtype)) amount *= 0.5; // a ward against this kind of harm (Flame Resistance, Anti-Evil Protection...)
@@ -1670,6 +1681,7 @@ export class Battle {
       if (amount <= 0) { if (this.bq) this.bqFlush(); return 0; }
     }
     if (this.uqShed(t, amount, o)) return 0; // a lizardman's Shed Tail
+    if (this.taSave(t, amount, dtype, src, o)) { if (this.bq) this.bqFlush(); return 0; } // Time Reverse, Hermes Trismegistus (rpg/tombarts.js)
     t.hp -= amount;
     t.statuses = t.statuses.filter((s) => s.id !== 'sleep' && s.id !== 'charm' || o.dot || s.held); // a blow wakes them (not a succubus's hold)
     // Intercession (a Spiritualist's prayer): held back from death at 1 HP while it lasts
@@ -1989,11 +2001,15 @@ export class Battle {
   // them (and as much less for every level under), up to SLAY.max. So Grasp Heart (0.5) lands 15% of the time on an
   // equal, 50% on one 20 levels down, 85% on one 40 down, and never on one 9 or more levels up. A strong will takes
   // a little off (to 70%), a weak one adds a little (to 110%).
-  slayOdds(u, t, ab) {
-    if (!ab?.slay || t.boss || t.tags.includes('undead') || t.tags.includes('construct') || t.immune.includes('death') || this.bearsWorldItem(t)) return 0;
+  // With the Goal of All Life Is Death behind the caster (the eclipse status; Ainz's, data/tombkits.js) it takes the
+  // undead, constructs and the immune too, and twice as likely: only a boss at the plain odds, and still nobody who
+  // bears a World Item. (eclipse: ask as if it were on.)
+  slayOdds(u, t, ab, eclipse = this.has(u, 'eclipse')) {
+    if (!ab?.slay || this.bearsWorldItem(t)) return 0;
+    if (!eclipse && (t.boss || t.tags.includes('undead') || t.tags.includes('construct') || t.immune.includes('death'))) return 0;
     const [pw, rs] = this.statusOdds(u, t, 'slay', ab);
     const lv = clamp(SLAY.even + SLAY.per * ((u.castL ?? u.lvl) - t.lvl), 0, SLAY.top);
-    return clamp(ab.slay[0] * lv * clamp(1 - (rs - pw * 0.5) / 60, 0.7, 1.1), 0, SLAY.max);
+    return clamp(ab.slay[0] * lv * clamp(1 - (rs - pw * 0.5) / 60, 0.7, 1.1) * (eclipse && !t.boss ? 2 : 1), 0, SLAY.max);
   }
   trySlay(u, t, ab) {
     const c = this.slayOdds(u, t, ab);
@@ -2021,6 +2037,7 @@ export class Battle {
       const lvl = this.summonLevel(u, sm);
       const z = unitFromMonster(sm.id, u.side, { lvl, summoner: u.uid, summonTurns: sm.turns + 2 * traitN(u, 'wild'), controlled: u.controlled, ...(sm.name ? { name: sm.name } : {}) });
       if (u.kind === 'char' && u.ref?.race === 'dark_elf' && MONSTERS[sm.id].tags.includes('beast')) { z.maxHp = Math.round(z.maxHp * 1.2); z.hp = z.maxHp; z.s.dmg = z.s.dmg.map((v) => v * 1.2); }
+      if (z.mid === 'einherjar' && u.passives?.includes('spuit_drain') && !u.spuit) z.s.drain = 0; // (she has lost the lance, so her double has none)
       if (sm.bound) z.bound = true; // there for the whole battle, but not a moment past its summoner (Shalltear's double)
       this.fallSummon(u, z);
       z.x = spots[i][0]; z.z = spots[i][1]; z.ct = 40;
@@ -2123,6 +2140,7 @@ export class Battle {
     if (t.carries?.length && this.rng.chance(0.4)) {
       const id = this.rng.pick(t.carries);
       t.carries.splice(t.carries.indexOf(id), 1);
+      refitCarried(t);
       this.itemLoot.push([id, 1]);
       this.emit({ type: 'text', text: `${u.name} steals ${ITEMS[id]?.name || id} from ${t.name}!` });
       return;
@@ -2286,7 +2304,7 @@ export class Battle {
   }
 }
 
-Object.assign(Battle.prototype, BattleAI, Worship, Racial, BossRules, Trickery, { mkMonster: unitFromMonster, mkChar: unitFromChar });
+Object.assign(Battle.prototype, BattleAI, Worship, Racial, BossRules, Trickery, TombArts, { mkMonster: unitFromMonster, mkChar: unitFromChar });
 
 // Build a battle grid from the voxel world around (cx, cz) at height near ny.
 export function gridFromWorld(world, cx, cz, ny, w = 13, h = 11, isBlockSolid) {

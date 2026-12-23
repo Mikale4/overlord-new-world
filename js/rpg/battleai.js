@@ -26,7 +26,7 @@ const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen']);
 // damage buffs a unit puts on itself: weighed by its look at its next turns (lookahead), not by statusValue
 const LOOK = new Set(['atk_up', 'rage', 'bless', 'acc_up', 'flameblade']);
 const LOOK_TURNS = 3, LOOK_KEEP = 0.88; // how many of its next turns, and how much each turn further off counts
-const isWeaponShot = (u, ab, id) => ab.kind === 'ranged' || (ab.range === 'weapon' && u.s.ranged) || (id === 'attack' && u.s.ranged);
+export const isWeaponShot = (u, ab, id) => ab.kind === 'ranged' || (ab.range === 'weapon' && u.s.ranged) || (id === 'attack' && u.s.ranged);
 
 // keep: how far from the nearest foe it likes to end a turn; fear: how much it weighs danger; after:
 // whether it moves after acting (shoot, then back off).
@@ -88,7 +88,7 @@ export const BattleAI = {
         if ((ab.sp || 0) > a.sp || a.cds?.[id] > 0 || (ab.uses && (a.uses?.[id] || 0) >= ab.uses) || ab.superTier) continue;
         if (a.kind === 'char' && this.gearNeeds?.(a, ab.requires)) continue;
         const def = Math.max(0, t.s.def) * (1 - Math.min(1, (ab.ignoreDef || 0) + (a.s.ignoreDef || 0)));
-        const hit = clamp(a.s.acc + (ab.acc || 0) - t.s.eva, 5, 98) / 100;
+        const hit = ab.sure ? 1 : clamp(a.s.acc + (ab.acc || 0) - t.s.eva, 5, 98) / 100;
         v = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * ab.power * (1 + (a.s.atkPct || 0)) * 20 / (20 + def) * hit * crit(ab.critBonus || 0) * hits * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype);
         if (t.s.nullify && a.lvl < t.s.nullify) v *= 0.1;
       } else continue;
@@ -372,6 +372,9 @@ export const BattleAI = {
       else if (sid === 'blind') v = t.s.ranged || !t.s.dmg ? d * 0.25 * turns : d * 0.3 * turns;
       else if (sid === 'atk_down') v = d * (val || 0.2) * turns;
       else if (sid === 'mark') v = C.partyDps * 0.2 * Math.min(turns, 2) * 0.8;
+      // worn-down guard against magic: more from those of your side whose best blow is a spell
+      else if (sid === 'mdef_down') v = C.friends.reduce((s, f) => { const o = {}, e = this.expectedHit(f, t, o); return s + (o.spell ? e : 0); }, 0) * 0.6 * (val || 0.25) * Math.min(turns, 2);
+      else if (sid === 'dimlock') v = t.abilities.some((id) => ABILITIES[id]?.blink || ABILITIES[id]?.teleportBehind) ? d * 0.15 * turns : 0;
       else if (sid === 'def_down') v = C.partyDps * (val || 0.3) * 0.5 * Math.min(turns, 2);
       else if (sid === 'poison' || sid === 'burn' || sid === 'bleed') v = ((val || 3) + src.lvl * 0.4) * turns;
       // Festering: worth the regeneration it stops (passive or the status) and half of what its friends could heal on it
@@ -445,6 +448,8 @@ export const BattleAI = {
     }
     // halved blows that would still fell it twice over save little: what it is spared counts up to half again its HP
     if (sid === 'fortress') return Math.min(inc, t.hp * 1.5) * 0.5 * keep(1);
+    if (sid === 'mist') return Math.min(harm.reduce((s, h) => s + h.e * (h.spell ? 0.4 : 0.75), 0) * turns, t.hp * 1.2) * keep(turns); // Shalltear's Mist Form
+    if (sid === 'eclipse') return 0; // called with the death it is for (rpg/tombarts.js taQuick)
     if (sid === 'shield') return Math.min(this.statusAmount(src, val) || 0, inc * turns) * 0.9 * keep(turns) + (t.hp / t.maxHp < 0.5 ? 4 : 0);
     // Mending over the turns ahead: what it will have lost by then, up to what the mending gives, and worth that only
     // as much as it will need it (a song that tops up four friends who will still be at three quarters after the foes'
@@ -790,6 +795,7 @@ export const BattleAI = {
     e += rider * land * this.ramp;
     const keep = e > 0 ? strike / e : 1; // the blows' own share of what follows
     if (this.has(t, 'fortress')) e *= 0.5;
+    if (this.has(t, 'mist')) e *= physical ? 0.25 : 0.6; // Shalltear's Mist Form
     const sh = this.stat(t, 'shield'); if (sh) e = Math.max(0, e - (sh.value || 0) * 0.7);
     if (c.physical && t.shield && t.traits.has('block')) { const fx = Math.sign(u.x - t.x), fz = Math.sign(u.z - t.z); if (fx * t.fx + fz * t.fz > 0) e *= 1 - stackChance(this.has(t, 'guard') || this.has(t, 'defend') ? 0.4 : 0.25, traitN(t, 'block')) * 0.67; }
     if (isWeaponShot(u, ab, id) && !u.s.gun && t.traits.has('deflect')) e *= 1 - stackChance(0.3, traitN(t, 'deflect')); // bullets are too fast to knock aside
@@ -797,8 +803,12 @@ export const BattleAI = {
     if (ab.tier && t.s.spellImmune >= ab.tier) e = 0;
     // Raincheck (rpg/trickery.js tkReflectOdds): one shot, throw or spell in five at Trap Trick comes back on its sender,
     // about as hard as it would have struck her
-    const rf = this.tkReflectOdds(u, t, ab, id), back = e * rf;
+    const ta = this.taShotOdds(u, t, ab, id), rf = ta ? ta.back : this.tkReflectOdds(u, t, ab, id), back = e * rf;
     e *= 1 - rf;
+    // Albedo's own answers (rpg/tombarts.js): shots knocked aside, blows turned; and the heavy blows that come to nothing
+    // on her armour or on Shalltear's Time Reverse. Each of those spent is worth something, so it is not worth nothing.
+    const tp = this.taParryOdds(u, t, ab, id); if (tp && physical) e *= 1 - tp;
+    const sv = this.taSaves(t); if (sv?.left > 0 && (e / hits >= t.maxHp * 0.1 || e >= t.hp)) e *= 1 - 0.6 * Math.min(1, sv.left / hits);
     if (out) {
       out.strike = Math.max(0, e * keep);
       // An attack that harms can be answered once it is over, landed or dodged, by each foe it struck at whose weapon
@@ -872,7 +882,8 @@ export const BattleAI = {
     const key = `${u.uid}|${ab.name}|${corpse ? corpse.lvl : ''}|${C.foes.length}`;
     if (this._sw.has(key)) return this._sw.get(key);
     const bodies = this.summonPreview(u, ab, corpse);
-    const turns = Math.min((sm.turns || 5) + 2 * traitN(u, 'wild'), 4);
+    // (one that stays for the whole battle is worth more turns to the Tomb's own, who call it at the start)
+    const turns = Math.min((sm.turns || 5) + 2 * traitN(u, 'wild'), u.allOut && sm.turns >= 90 ? 7 : 4);
     const pressure = C.foes.reduce((s, f) => s + this.dps(f), 0);
     const foes = C.foes.filter((f) => f.alive);
     const hurts = (z) => (foes.length ? foes.reduce((s, f) => s + this.expectedHit(z, f), 0) / foes.length : this.dps(z));
@@ -1154,6 +1165,8 @@ export const BattleAI = {
     let C = this.aiContext(u, taunter);
     // Trap Trick's free deck work (Stack the Deck, Shuffle Up, Trap Card) first, where it stands (rpg/trickery.js)
     if (u.tk && this.tkQuick(u, C)) { if (this.state !== 'active' || !u.alive || this.cur !== u) return; C = this.aiContext(u, taunter); }
+    // Ainz's hourglass and the Goal of All Life Is Death: free, and only when they would do something (rpg/tombarts.js)
+    if (u.allOut && !this.charmed(u) && this.taQuick(u)) { if (this.state !== 'active' || !u.alive || this.cur !== u) return; C = this.aiContext(u, taunter); }
     // cowards break off when hurt
     if (u.style === 'coward' && C.hpF < 0.4 && !this.has(u, 'rage')) {
       this.emit({ type: 'text', text: `${u.name} backs away.` });
@@ -1228,7 +1241,7 @@ export const BattleAI = {
       // super-tier, once-a-battle, seventh-tier-and-up and long-cooldown arts count for more, so they are spent at the
       // start and not kept back (but not Perfect Warrior, which would silence a caster for the rest of the fight). An
       // art that would do nothing here (an order the foe is too strong to obey) is worth nothing all the same.
-      const opening = u.allOut && (u.aiTurns | 0) <= 3 && (ab.superTier || ab.uses || (ab.tier ?? 0) >= 7 || (ab.cd ?? 0) >= 3) && !ab.selfStatus?.some(([sid]) => sid === 'silence') ? 1.35 : 1;
+      const opening = u.allOut && (u.aiTurns | 0) <= 3 && (ab.superTier || ab.uses || (ab.tier ?? 0) >= 7 || (ab.cd ?? 0) >= 3) && !ab.selfStatus?.some(([sid]) => sid === 'silence') ? (ab.uses === 1 ? 1.65 : 1.35) : 1; // what there is one of, first (Shalltear's Einherjar)
       for (const n of selfOnly ? [start] : reach) {
         if ((ab.charge || ab.still) && n !== start) continue; // a charge is the move; an aimed shot needs you not to have moved
         for (const [tx, tz] of this.targetCells(u, id, n.x, n.z)) {

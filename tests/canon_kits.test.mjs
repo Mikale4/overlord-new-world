@@ -82,6 +82,7 @@ test('Shalltear\'s double fights on until it is destroyed, past any number of it
   for (let i = 0; i < 400 && turns < 15 && b.state === 'active'; i++) { const u = b.next(); if (!u) break; if (u === E) turns++; b.runAI(u); b.events.length = 0; }
   assert.equal(turns, 15);
   assert.ok(E.alive);
+  S.uses.time_reverse = 3; // (her Time Reverse spent: tests/tomb_kits.test.mjs)
   b.damage(S, 1e9, 'slash', t, {});
   assert.ok(!S.alive && !E.alive, 'she is down, and it goes with her');
 });

@@ -3577,7 +3577,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Only the workers' raid differs: there Ainz still toys with them, as in the story.
 - **Metamagic and super-tier magic.** Twin and Triplet Magic no longer copy a super-tier spell, as in the story.
   The boost waits for the next tiered attack spell.
-- **Added to their kits (#357)**, from what the story shows them using:
+- **Added to their kits (#357)**, from what the story shows them using (and much more since, #378 below):
   - **Ainz:** Death and True Death, Despair Aura V and Time Stop (the fight with Shalltear), and Triplet Maximize
     Magic.
     - Despair Aura V is new. It strikes every enemy within 3 cells: each may be Afraid for 2 turns (60%), and a
@@ -3592,8 +3592,49 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Hellfire Wall, which Jaldabaoth used against Evileye.
   - **This game's own choices:** Cocytus's Power Strike and Fortress, and Albedo's charm gaze. The story does not
     show what they use there. Every number above is this game's own too.
-- **Left as they were:** the other fighters' lists (Gazef, Clementine, Narberal, Lupusregina and the rest). I could
-  not confirm more of what they use, so nothing is added on a guess.
+- **The Tomb at its full strength (#378)** (`js/data/tombkits.js`, `js/rpg/tombarts.js`). The owner: "Include all of
+  their kit from the anime, manga, light novel, and video games that they've been in... All of the Tomb of Nazarick
+  needs to be at its strongest. Period."
+  - **Where each art comes from** is marked in the data (`tomb:`): **story** (the light novel, manga, anime and its
+    films), **mftd** (*Overlord: Mass for the Dead*, the mobile game that has shut down) or **own** (this game's own,
+    where neither gives anything). Collaborations with other games are left out, as the owner asked. No list of skills
+    could be found for *Escape from Nazarick* or *Lord of Nazarick*, so nothing is claimed from them. The words, the
+    looks and every number are this game's own.
+  - **Stronger all round.** The Floor Guardians have 7 to 11 times the HP of an ordinary creature of their level (they
+    had 5 to 8), and hit, cast and guard harder. Rubedo is still the strongest of all.
+  - **Ainz:** The Goal of All Life Is Death (free, once a battle: his next instant death also takes the undead,
+    constructs and bosses, and is twice as likely; a boss at its plain odds; never a World Item's bearer), the cash-shop
+    hourglass (free, once: his super-tier spells are ready again), True Dark, Cry of the Banshee, Pantheon, Creation,
+    Pale Riders and an Eternal Death that stay all battle, Dimensional Lock, and two arts of the mobile game. One
+    creature casts at most four super-tier spells a battle.
+  - **Albedo:** Hermes Trismegistus takes three heavy blows whole (a tenth of her HP or more), while she wears it.
+    Counter Arrow and Parry Missile: 20% of the shots at her go back at whoever fired, 25% are knocked aside, bullets
+    too. Parry: 25% of melee blows. Aegis, Walls of Jericho, her War Bicorn Lord, and seven arts of the mobile game.
+  - **Shalltear:** Time Reverse (three heavy blows a battle never landed, and mend her instead); the Spuit Lance
+    drinks 35% of what it does, until it is taken from her; her Einherjar's drinks too. Purification Javelin is now
+    three a battle, 260%, and never misses. Mist Form, Force Explosion, Brilliant Radiance, Implosion, Negative Impact
+    Shield, Greater Lethal, her household's wolves and bats, and four arts of the mobile game.
+  - **Cocytus:** Acalanatha, the God-Slaying Emperor Blade, Smite Frost Burn, Rakshasa, Yakshanarata, Decapitation
+    Fang, a freezing breath, Piercing Icicle and Ice Pillar.
+  - **Aura:** Fen and two more of her beasts, Rain Arrow, Shadow-Piercing Arrow, her breaths of terror and courage,
+    her whip, Targeting, Sky Eye. **Mare:** Petite Catastrophe, Dragon of the Earth, Rending Earth, Stream of Lava,
+    Phoenix Flame, Power of Gaia, Nature's Shelter, Elemental Form.
+  - **Demiurge** (and Jaldabaoth): Meteor Fall, Frost of Judecca, six Aspects of the Devil, Dimensional Lock, Sodom's
+    Fire and Brimstone; Demiurge also calls the Evil Lord of Wrath.
+  - **Pandora's Actor** borrows seven forms of the Forty-One, at less than their strength, as the story says he must:
+    no super-tier magic, and neither Ulbert's nor the World Champion's greatest art. The story names whom he can
+    become; what each form does here is this game's own.
+  - **Sebas** gains Palm of the Puppeteer, Ki Mending, Heel Drop, Killing Intent and his mobile-game arts; his dragon
+    form, a breath and a fall from the sky (this game's own). **Rubedo** and **Gargantua** are hardly seen fighting, so
+    their arts are this game's own. **The Pleiades**, Neuronist, Kyouhukou, the Evil Lords, the Vampire Brides, the
+    Eight Edge Assassins and Victim (his death holds everyone within 10 cells for 5 turns) are stronger too.
+  - **How they use it.** They still open with everything (#357), and what there is only one of comes first. The free
+    arts are called only when they would do something. What you point at one of them tells you beforehand how likely it
+    is to be turned, parried or undone, and Auto weighs that too.
+  - **It holds everywhere they are met**: the Tomb, its Treasury and its raids, the story's fights with them, the
+    tournaments and the Ranked Ladder.
+- **Left as they were:** the fighters outside the Tomb (Gazef, Clementine and the rest). I could not confirm more of
+  what they use, so nothing is added on a guess.
 
 **The Tomb's people** (`js/data/nazarick_folk.js`, records in `js/data/canon_db.js`)
 - **Their records.** Each person's page shows what the story establishes about them:

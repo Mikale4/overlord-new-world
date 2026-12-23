@@ -15,6 +15,7 @@
 // SIGN: the famous ones, by hand. Those marked (story) are drawn the way the story describes them, in our own shapes;
 // the rest of the list, and every form below, is this game's own.
 import { ABILITIES } from './abilities.js';
+import { TOMB_LOOKS } from './tombkits.js';
 
 // main, light, deep (what is dark in it), and the colours of its solid bits
 export const EL = {
@@ -80,6 +81,8 @@ export const SIGN = {
   dead_mans_hand: S('cards', 'negative'), fifty_two_pickup: S('cardrain', 'trick'), bad_beat: S('cardrain', 'trick'), pratfall: S('cardrain', 'trick'), off_with_their_heads: S('greatsword', 'trick'), grand_finale: S('fireworks', 'trick'),
   marionette_strings: S('strings', 'trick'), dance_puppet: S('strings', 'trick'), puppet_strings: S('strings', 'shadow'), ring_the_bell: S('bell', 'gold'),
   all_mad_here: S('dream', 'trick'), mistress_of_illusions: S('dream', 'trick'), heart_mend: S('heal', 'trick'), raise_dead: S('revive', 'holy'), summon_riku: S('ghosts', 'holy'), summon_dragon: S('gate', 'fire'), tea_party: S('healrain', 'trick'), royal_decree: S('halo', 'trick'),
+  // the Great Tomb's own, at full strength (data/tombkits.js)
+  ...Object.fromEntries(Object.entries(TOMB_LOOKS).map(([id, [form, el, rank]]) => [id, S(form, el, rank)])),
 };
 
 // --------------------------------------------------------------------------- what a name says it is made of

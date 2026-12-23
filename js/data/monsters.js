@@ -2,6 +2,7 @@ import { BOSS_GEAR, CANON_HOLDERS } from './treasure.js';
 import { RELIC_MONSTERS } from './legends.js';
 import { BOSS_MONSTERS } from './bosses.js';
 import { CANON_SUMMONS } from './canon_magic.js';
+import { TOMB_KITS, TOMB_SUMMONS } from './tombkits.js';
 // Creatures and enemy archetypes. Stats derive from level; mult scales them for elites and bosses.
 // tags: beast | humanoid | human | demihuman | undead | demon | angel | construct | boss | summon
 // model: a preset name from render/models.js. loot: [[itemId, chance, min, max]]. coin: [min,max] copper.
@@ -342,6 +343,15 @@ export const TOMB_OWN = ['ainz', 'albedo', 'shalltear', 'cocytus', 'aura', 'mare
   'rubedo', 'gargantua', 'victim', 'yuri', 'cz', 'entoma', 'narberal', 'solution', 'lupusregina', 'neuronist', 'kyouhukou',
   'evil_lord_wrath', 'evil_lord_envy', 'evil_lord_greed', 'eight_edge', 'vampire_bride'];
 for (const id of TOMB_OWN) if (MONSTERS[id]) MONSTERS[id].allOut = true;
+// (owner's rule, #378) and at their full strength: what each of them has in the story and in its own games, over the
+// records above (data/tombkits.js); and what they call to a fight, which fights as they do.
+for (const [id, m] of Object.entries(TOMB_SUMMONS)) if (!MONSTERS[id]) MONSTERS[id] = { ...m, allOut: true };
+for (const [id, { add = [], drop = [], ...stats }] of Object.entries(TOMB_KITS)) {
+  const m = MONSTERS[id];
+  if (!m) continue;
+  Object.assign(m, stats);
+  m.abilities = [...new Set([...m.abilities.filter((a) => !drop.includes(a)), ...add])];
+}
 
 // What a monster is, in a word, for a sheet: its own (kind: Hamsuke is a magical beast, not one of the peoples), else by its tags.
 const KINDS = [['undead', 'Undead'], ['demon', 'Demon'], ['angel', 'Angel'], ['dragon', 'Dragon'], ['construct', 'Construct'], ['spirit', 'Spirit'], ['beast', 'Beast'], ['demihuman', 'Demi-human'], ['human', 'Human']];

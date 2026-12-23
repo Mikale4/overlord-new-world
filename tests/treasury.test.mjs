@@ -119,7 +119,7 @@ test('Victim\'s death binds every enemy near it where they stand, and nobody fur
   const b = new Battle({ grid, seed: 3, allies: [near, far], enemies: [v, dk], inv: [] });
   const u = (x) => b.units.find((y) => y.name === x.name && y.side === x.side);
   const V = b.units.find((x) => x.mid === 'victim'), N = u(near), F = u(far), D = b.units.find((x) => x.mid === 'death_knight');
-  V.x = 2; V.z = 2; N.x = 3; N.z = 2; D.x = 1; D.z = 2; F.x = 12; F.z = 10; // the far one 10 cells off: more than its 6
+  V.x = 1; V.z = 2; N.x = 2; N.z = 2; D.x = 0; D.z = 2; F.x = 12; F.z = 10; // the far one 11 cells off: more than its 10
   const said = [];
   b.emit = ((emit) => (e) => { said.push(e); return emit.call(b, e); })(b.emit);
   b.kill(V, N);

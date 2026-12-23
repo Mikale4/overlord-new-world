@@ -17,6 +17,7 @@ import { BattleView } from './battleview.js';
 import { NoticeView } from './noticeview.js';
 import { BrawlView } from './brawlview.js';
 import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, connectGrid, xpShare, countNames, fightUnseen } from '../rpg/combat.js';
+import { refitCarried } from '../rpg/tombarts.js';
 import * as CH from '../rpg/character.js';
 import { monsterAllyUnit } from '../rpg/monsterally.js';
 import { ITEMS, RECIPES, isEquip, canRune, rootOf } from '../data/items.js';
@@ -2838,7 +2839,7 @@ export class Game {
     if (guard) { const u = unitFromMonster(guard.mid, 'ally', { lvl: guard.lvl, name: 'Shadow Demon', uid: 'shadow_guard' }); allies.push(u); this.journal('A shadow demon peels itself out of your shadow to fight beside you.'); }
     // o.center: a battle of the war is fought over its own field (rpg/war.js), not centred on you
     // the story's gear its holders carry (data/treasure.js): a piece that is already yours, they fight without
-    for (const u of [...o.enemies, ...(o.coming || [])]) if (u.carries) u.carries = u.carries.filter((id) => !S.canonGot?.[id]);
+    for (const u of [...o.enemies, ...(o.coming || [])]) if (u.carries) { u.carries = u.carries.filter((id) => !S.canonGot?.[id]); refitCarried(u); }
     // someone of the story who is beaten, not killed (storyYields), keeps what they carry: their loot is settled
     // afterwards, by whether you let them go (game/scenes.js yielded)
     for (const u of [...o.enemies, ...(o.coming || [])]) if (u.mid && MONSTERS[u.mid]?.unique && this.storyYields(u.mid)) u.noLoot = true;

@@ -1,0 +1,146 @@
+// The Great Tomb at its full strength (#378): data/tombkits.js (what each of them has, and whose it is) and
+// rpg/tombarts.js (Time Reverse, the armour's layers, Counter Arrow and Parry, the Spuit Lance, the Goal of All Life
+// Is Death, the cash-shop hourglass).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Battle, unitFromMonster } from '../js/rpg/combat.js';
+import { SUPER_CAP, TURN } from '../js/rpg/tombarts.js';
+import { ABILITIES, STATUS_NAMES, STATUS_HELP, abilityFacts } from '../js/data/abilities.js';
+import { MONSTERS, TOMB_OWN } from '../js/data/monsters.js';
+import { TOMB_ABILITIES, TOMB_KITS, TOMB_SUMMONS, TOMB_STATUS_NAMES } from '../js/data/tombkits.js';
+
+const flatGrid = (w = 15, h = 13) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
+// one of the Tomb's against n of something big and slow, dist cells off
+function fight(mid, foe = 'troll', n = 1, o = {}) {
+  const T = unitFromMonster(mid, 'enemy', {}), F = Array.from({ length: n }, (_, i) => unitFromMonster(foe, 'ally', { lvl: o.lvl || 90, uid: 'f' + i }));
+  const b = new Battle({ grid: flatGrid(), seed: o.seed || 5, allies: F, enemies: [T], inv: [] });
+  T.x = 7; T.z = 6 + (o.dist || 1); F.forEach((u, i) => { u.x = 7 + i; u.z = 6; });
+  const said = [], push = b.events.push.bind(b.events);
+  b.events.push = (...a) => { said.push(...a); return push(...a); };
+  return { b, T, F, f: F[0], said };
+}
+const always = (b, v) => { b.rng.chance = () => v; };
+
+test('every ability it adds is somebody\'s, has a source, words and facts, and no name twice', () => {
+  const held = new Set(Object.values(MONSTERS).flatMap((m) => m.abilities || []));
+  for (const [id, a] of Object.entries(TOMB_ABILITIES)) {
+    assert.equal(ABILITIES[id], a, `${id} took no other skill's place`);
+    assert.ok(['story', 'mftd', 'own'].includes(a.tomb), `${id}: where it is from`);
+    assert.ok(held.has(id), `${id} is used by nobody`);
+    assert.ok(a.desc.length > 20 && abilityFacts(id).length, id);
+    assert.deepEqual(Object.keys(ABILITIES).filter((k) => ABILITIES[k].name === a.name), [id], a.name);
+    for (const [s] of [...(a.status || []), ...(a.selfStatus || [])]) assert.ok(STATUS_NAMES[s], `${id}: ${s}`);
+    if (a.summon?.id) assert.ok(MONSTERS[a.summon.id], `${id} calls ${a.summon.id}`);
+  }
+  for (const id of Object.keys(TOMB_KITS)) { assert.ok(MONSTERS[id], id); for (const a of MONSTERS[id].abilities) assert.ok(ABILITIES[a], `${id}: ${a}`); }
+  for (const id of Object.keys(TOMB_SUMMONS)) assert.ok(MONSTERS[id].allOut, id);
+  for (const s of Object.keys(TOMB_STATUS_NAMES)) assert.ok(STATUS_NAMES[s] && STATUS_HELP[s], s);
+});
+
+test('none of them is left with a plain attack: each has strong arts to use, and uses them', () => {
+  for (const mid of ['ainz', 'albedo', 'shalltear', 'cocytus', 'aura', 'mare', 'demiurge', 'pandora', 'sebas', 'rubedo']) {
+    const { b, T, F } = fight(mid, 'troll', 3, { dist: 3 });
+    for (const f of F) { f.maxHp *= 4; f.hp = f.maxHp; }
+    let turns = 0, plain = 0; const used = new Set();
+    for (let g = 0; g < 200 && turns < 6 && b.state === 'active'; g++) {
+      const u = b.next(); if (!u) break;
+      b.events.length = 0;
+      const mine = []; const p = b.emit; b.emit = (e) => { if (e.type === 'act' && !e.react && e.uid === T.uid) mine.push(e.ability); return p.call(b, e); };
+      b.runAI(u); b.emit = p;
+      if (u === T) { turns++; for (const id of mine) { used.add(id); if (id === 'attack') plain++; } }
+    }
+    // (Ainz's Goal of All Life takes even these at a word: his fight may be over by then)
+    assert.ok(plain <= 1 && (used.size >= 3 || b.state !== 'active'), `${mid}: ${plain} plain blows, ${[...used]}`);
+  }
+});
+
+test('Time Reverse: three heavy blows never landed, and mended her; light ones and the fourth do land', () => {
+  const { b, T, f, said } = fight('shalltear');
+  T.hp = T.maxHp / 2;
+  b.damage(T, T.maxHp * 0.05, 'slash', f, {});
+  assert.ok(T.hp < T.maxHp / 2, 'a scratch lands');
+  for (let i = 0; i < 3; i++) { const h = T.hp; b.damage(T, T.maxHp * 0.12, 'slash', f, {}); assert.ok(T.hp > h, 'mended'); }
+  const h = T.hp; b.damage(T, T.maxHp * 0.12, 'slash', f, {});
+  assert.ok(T.hp < h, 'the fourth lands');
+  assert.equal(said.filter((e) => e.type === 'callout' && e.label === 'Time Reverse').length, 3);
+  // a poison ticking is no blow, and an execution is not turned back
+  const c = fight('shalltear'); c.b.damage(c.T, 9e9, 'slash', c.f, { dot: true }); assert.ok(!c.T.alive);
+});
+
+test('Hermes Trismegistus: three layers, while Albedo wears it', () => {
+  const { b, T, f } = fight('albedo');
+  assert.ok(T.carries.includes('hermes_trismegistus'));
+  for (let i = 0; i < 3; i++) { b.damage(T, 1e6, 'slash', f, {}); assert.equal(T.hp, T.maxHp); }
+  b.damage(T, T.maxHp * 0.2, 'slash', f, {}); assert.ok(T.hp < T.maxHp);
+  const c = fight('albedo'); c.T.carries = []; c.b.damage(c.T, c.T.maxHp * 0.2, 'slash', c.f, {});
+  assert.ok(c.T.hp < c.T.maxHp, 'without the armour, no layers');
+});
+
+test('Counter Arrow sends shots back, Parry Missile knocks them aside, Parry turns blows; the forecast says so', () => {
+  const s = fight('albedo', 'troll', 1, { dist: 5 }), shot = { ...ABILITIES.attack, kind: 'ranged', range: 8, power: 1, name: 'Shot' };
+  assert.deepEqual(s.b.taShotOdds(s.f, s.T, shot, 'x'), TURN);
+  always(s.b, true);
+  const h = s.f.hp; s.b.resolveOn(s.f, s.T, shot, 'x', false);
+  assert.ok(s.f.hp < h && s.T.hp === s.T.maxHp, 'it came back');
+  assert.ok(s.said.some((e) => e.type === 'reflect' && /Counter Arrow/.test(e.text)));
+  const m = fight('albedo'); always(m.b, true);
+  assert.equal(m.b.strike(m.f, m.T, ABILITIES.attack, 'attack', {}), null);
+  assert.ok(m.said.some((e) => e.type === 'deflect' && e.label === 'Parry'));
+  const F = m.b.forecast(m.f, m.T, 'attack'), notes = JSON.stringify(F);
+  assert.match(notes, /Parry/); assert.match(notes, /Hermes Trismegistus/);
+  // she cannot turn what she cannot see coming
+  m.b.applyStatus(m.f, m.T, 'stun', 1, 2, 0, ABILITIES.attack);
+  m.T.statuses = [{ id: 'stun', turns: 2 }]; assert.equal(m.b.taParryOdds(m.f, m.T, ABILITIES.attack, 'attack'), 0);
+});
+
+test('the Spuit Lance drinks while she holds it, and stops when it is stolen', () => {
+  const { b, T, f } = fight('shalltear');
+  assert.ok(T.s.drain >= 0.35);
+  assert.ok(unitFromMonster('einherjar', 'enemy', {}).s.drain >= 0.35, 'her double\'s too');
+  T.carries = ['spuit_lance']; b.rng.chance = (p) => p !== 0.45; b.steal(f, T);
+  assert.ok(!T.carries.length, 'taken'); assert.equal(T.s.drain, 0);
+});
+
+test('the Goal of All Life Is Death: the next instant death takes what has no life, once', () => {
+  const { b, T, f } = fight('ainz', 'death_knight', 1, { lvl: 70 });
+  const g = ABILITIES.grasp_heart;
+  assert.equal(b.slayOdds(T, f, g), 0, 'the undead are safe from it');
+  b.act(T, 'goal_of_all_life', T.x, T.z);
+  assert.ok(!T.acted && b.has(T, 'eclipse'), 'free, and lit');
+  assert.ok(b.slayOdds(T, f, g) > 0.5);
+  b.act(T, 'grasp_heart', f.x, f.z);
+  assert.ok(!b.has(T, 'eclipse'), 'spent'); assert.ok(b.canUse(T, 'goal_of_all_life'), 'once a battle');
+});
+
+test('the hourglass gives super-tier magic back; four of those a battle, and no more', () => {
+  const { b, T, f } = fight('ainz', 'troll', 1, { dist: 4 });
+  f.maxHp = f.hp = 1e7;
+  b.cur = T;
+  const cast = () => { T.acted = false; T.mp = T.maxMp; T.cds = {}; return b.act(T, 'fallen_down', f.x, f.z); };
+  assert.ok(!b.canUse(T, 'fallen_down')); cast();
+  assert.ok(b.canUse(T, 'fallen_down'), 'spent');
+  T.acted = false; b.act(T, 'cash_hourglass', T.x, T.z);
+  T.cds = {}; assert.ok(!b.canUse(T, 'fallen_down'), 'ready again');
+  cast(); assert.equal(T.superCast, 2);
+  T.superCast = SUPER_CAP; T.uses = {}; T.acted = false;
+  assert.match(String(b.canUse(T, 'fallen_down')), /super-tier/);
+});
+
+test('mist, worn-down guard against magic, and locked space', () => {
+  const hit = (st, o) => { const { b, T, f } = fight('shalltear'); T.uses.time_reverse = 3; if (st) T.statuses.push(st); const h = T.hp; b.damage(T, 400, 'slash', f, o || {}); return h - T.hp; };
+  const plain = hit(), mist = { id: 'mist', turns: 2 };
+  assert.ok(Math.abs(hit(mist) / plain - 0.25) < 0.02); assert.ok(Math.abs(hit(mist, { spell: true }) / plain - 0.6) < 0.02);
+  const { b, T, f } = fight('ainz', 'troll', 1, { dist: 4 }), sp = ABILITIES.true_dark, a = b.attackCalc(T, f, sp, false);
+  f.statuses.push({ id: 'mdef_down', turns: 2, value: 0.4 });
+  const c = b.attackCalc(T, f, sp, false);
+  assert.ok(c.lo * c.mult > a.lo * a.mult);
+  T.abilities.push('dimensional_move'); T.cds = {};
+  assert.ok(!b.canUse(T, 'dimensional_move')); T.statuses.push({ id: 'dimlock', turns: 2 });
+  assert.match(String(b.canUse(T, 'dimensional_move')), /Space/);
+});
+
+test('the Tomb\'s own are the strongest there are, and only they were changed', () => {
+  for (const id of TOMB_OWN) if (!['victim', 'neuronist'].includes(id)) assert.ok(TOMB_KITS[id], id);
+  assert.ok(!MONSTERS.noon_sentinel.abilities.includes('purification_javelin'), 'the javelin is Shalltear\'s');
+  assert.equal(ABILITIES.purification_javelin.uses, 3);
+});

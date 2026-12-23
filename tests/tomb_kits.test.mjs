@@ -95,7 +95,7 @@ test('Ainz opens with his best (super-tier magic in his first two turns), where 
 
 test('the other Guardians open with their strongest arts', () => {
   const d = duel('demiurge');
-  assert.match(opening(d.b, d.foe, 1)[0], /Hellfire Wall/);
+  assert.match(opening(d.b, d.foe, 1)[0], /Sodom's Fire|Hellfire|Star Falls|Meteor Fall/);
   const s = duel('shalltear');
   assert.match(opening(s.b, s.foe, 1)[0], /Einherjar/);
 });

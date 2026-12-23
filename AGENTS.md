@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The Tomb at full strength (#378).** Owner: "Include all of their kit from the anime, manga, light novel, and video
+  games that they've been in... All of the Tomb of Nazarick needs to be at its strongest. Period." `js/data/tombkits.js`
+  (data only): `TOMB_ABILITIES` (each marked `tomb: 'story' | 'mftd' | 'own'`; mftd = *Mass for the Dead*),
+  `TOMB_KITS` (stats, add, drop; laid over monsters.js records), `TOMB_SUMMONS`, `TOMB_LOOKS`. `js/rpg/tombarts.js`
+  (Battle mixin): `taSave` (Time Reverse, Hermes layers; `u.uses`), `taReturns`/`taParries` (Counter Arrow, Parry),
+  `refitCarried` (the lance's drain; call it whenever `u.carries` changes), `taQuick` (AI's free arts), `SUPER_CAP`.
+  Statuses `eclipse` (read by `slayOdds`), `mist`, `mdef_down`, `dimlock`. No collab games; nothing found for *Escape
+  from Nazarick* or *Lord of Nazarick*. The Noon Sentinel has its own `noon_javelin` now. tests/tomb_full.test.mjs.
 - **Ranked Ladder: every house bout is really fought (#377).** Owner: "How you judge a match is playing the match out
   ... they have to be simulated. But definitely not based on level". The odds are gone (`pgOdds`, the hourly cron's
   round, `pg/worlds.json`). `server/worker.js`: `pgRounds` only counts what is owed (`owe` on a house row, at most

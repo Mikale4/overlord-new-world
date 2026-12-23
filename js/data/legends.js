@@ -350,7 +350,7 @@ export const RELIC_MONSTERS = {
     { hp: 8.0, atk: 3.2, def: 1.8, eva: 28, move: 6, abilities: ['backstab', 'assassinate', 'poison_blade', 'shadow_step', 'last_thread_cut', 'evasion'], dtype: 'pierce', resist: { negative: 0.5 } },
     'A many-armed thing in grey wrappings that keeps the Last Thread. It has cut more lives short than anyone has counted.'),
   noon_sentinel: G('The Noon Sentinel', 'angel', { armorCol: 0xf4e6b0, helm: 'greathelm', weapon: 'sword', metal: 'gold', sig: 'wyrmtongue', scale: 1.9 }, ['angel'],
-    { hp: 8.5, atk: 2.8, def: 2.4, mag: 2.2, move: 5, flying: true, abilities: ['attack', 'holy_smite', 'evernoon_flare', 'holy_light', 'protection', 'purification_javelin'], dtype: 'holy', resist: { holy: 0, negative: 1.5 } },
+    { hp: 8.5, atk: 2.8, def: 2.4, mag: 2.2, move: 5, flying: true, abilities: ['attack', 'holy_smite', 'evernoon_flare', 'holy_light', 'protection', 'noon_javelin'], dtype: 'holy', resist: { holy: 0, negative: 1.5 } },
     'A great winged knight that stands its watch at noon, every hour of the day. It keeps Evernoon.'),
   sky_cleaver: G('The Sky-Cleaver', 'death_knight', { armorCol: 0x8aa0c8, cape: 0x1a2a5a, helm: 'greathelm', weapon: 'sword', metal: 'mithril', sig: 'kingsmourn', shield: false, scale: 1.9 }, ['construct'],
     { hp: 9.0, atk: 3.1, def: 2.6, move: 4, abilities: ['attack', 'skyrender_cleave', 'instant_slash', 'power_strike', 'war_cry', 'iron_body'], dtype: 'slash', resist: { lightning: 0.5, poison: 0 }, immune: ['fear', 'charm', 'sleep', 'poison', 'bleed'] },

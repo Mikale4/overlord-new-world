@@ -16,6 +16,7 @@ import { RACIAL_SKILLS } from './roll_racial.js';
 import { SPIRIT_SKILLS, FALLEN_PRAYERS, CHARGE, chargeCost } from './spiritualist.js';
 import { UNIQUE_ABILITIES, UQ_STATUS_NAMES, UQ_STATUS_HELP } from './unique.js';
 import { LEGEND_ABILITIES } from './legends.js';
+import { TOMB_ABILITIES, TOMB_STATUS_NAMES, TOMB_STATUS_HELP } from './tombkits.js';
 import { TRICK_ABILITIES, TRICK_STATUS_NAMES, TRICK_STATUS_HELP, longThrows } from './trick.js';
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
@@ -219,7 +220,8 @@ export const ABILITIES = {
   negative_burst: { name: 'Negative Burst', kind: 'spell', school: 'necro', tier: 4, mp: 24, cd: 3, target: 'self', aoe: 2, power: 1.0, base: 26, stat: 'matk', dtype: 'negative', desc: '4th tier. A wave of negative energy hits every enemy within 2 cells of you for 26 + 100% of your Spell power.' },
   create_death_knight: { name: 'Create Undead: Death Knight', kind: 'summon', school: 'necro', mp: 0, sp: 0, cd: 99, uses: 1, target: 'cell', range: 3, summon: { id: 'death_knight', n: 1, turns: 99 }, desc: 'Racial skill. Raise a Death Knight on a free cell within 3 cells. It serves you until the battle ends. Once per battle.' },
   // Shalltear Bloodfallen's own, from her fight with Ainz (the story names them; what each does in numbers is this game's)
-  purification_javelin: { name: 'Purification Javelin', kind: 'ranged', school: 'martial', sp: 12, cd: 2, range: 6, power: 1.6, dtype: 'holy', target: 'enemy', desc: 'Shalltear Bloodfallen\'s, a Valkyrie\'s skill. Throw a javelin of holy light at an enemy within 6 cells: 160% damage as holy damage, which the undead and demons feel most.' },
+  noon_javelin: { name: 'Javelin of Noon', kind: 'ranged', school: 'martial', sp: 12, cd: 2, range: 6, power: 1.6, dtype: 'holy', target: 'enemy', desc: 'The Noon Sentinel\'s. Throw a javelin of holy light at an enemy within 6 cells: 160% damage as holy damage, which the undead and demons feel most.' },
+  purification_javelin: { name: 'Purification Javelin', kind: 'ranged', school: 'martial', uses: 3, sp: 12, mp: 20, cd: 1, range: 8, power: 2.6, sure: true, dtype: 'holy', target: 'enemy', desc: 'Shalltear Bloodfallen\'s, a Valkyrie\'s skill, three times a battle. A great javelin of silver light, and the magic she puts into it makes sure of it: 260% damage as holy damage to an enemy within 8 cells, and it never misses. The undead and demons feel it most.' },
   einherjar: { name: 'Einherjar', kind: 'summon', school: 'martial', mp: 0, sp: 0, cd: 99, uses: 1, target: 'cell', range: 2, summon: { id: 'einherjar', n: 1, turns: 99, bound: true }, desc: 'Shalltear Bloodfallen\'s, a Valkyrie\'s skill. Once a battle, call up a double of herself on a free cell within 2 cells, as strong as she is but with none of her skills or spells. It never fades: it fights on until someone destroys it, or until she falls.' },
 
   // --- Summoner / battle mage / beast tamer ---
@@ -448,6 +450,7 @@ Object.assign(ABILITIES, UNIQUE_ABILITIES);
 Object.assign(ABILITIES, LEGEND_ABILITIES);
 Object.assign(ABILITIES, TRICK_ABILITIES); // Trap Trick's card magic (data/trick.js, rpg/trickery.js)
 Object.assign(ABILITIES, arts);
+for (const [id, x] of Object.entries(TOMB_ABILITIES)) if (!ABILITIES[id]) ABILITIES[id] = x; // the Great Tomb's own, at full strength (data/tombkits.js)
 // The Spiritualist's prayers, chants and passives (data/spiritualist.js; this game's own)
 for (const [id, a] of Object.entries(SPIRIT_SKILLS)) ABILITIES[id] = a;
 for (const [id, a] of Object.entries(FALLEN_PRAYERS)) ABILITIES[id] = a; // a Fallen Angel's forms of them
@@ -491,6 +494,7 @@ export const STATUS_NAMES = {
   grounded: 'Grounded', named: 'Being written', summit: 'On the peak', session: 'Court in session', adore: 'Kissed', chiming: 'Chiming', playdead: 'Playing dead',
   ...UQ_STATUS_NAMES,
   ...TRICK_STATUS_NAMES,
+  ...TOMB_STATUS_NAMES,
 };
 // Festering (combat.js heal): every heal on a festering unit restores this share of it
 export const FESTER_HEAL = 0.5;
@@ -515,6 +519,7 @@ export const STATUS_HELP = {
   grace: 'heals at the start of each of their turns', intercede: 'cannot drop below 1 HP', choir: 'the choir sings on: holy light on foes nearby each turn',
   ...UQ_STATUS_HELP,
   ...TRICK_STATUS_HELP,
+  ...TOMB_STATUS_HELP,
 };
 
 export function abilityName(id) { return ABILITIES[id]?.name || id; }
@@ -532,6 +537,7 @@ function statusTxt(sid, val) {
   if (sid === 'atk_down') return `−${pct(val || 0.2)} damage`;
   if (sid === 'def_up') return `+${pct(val)} defence`;
   if (sid === 'def_down') return `−${pct(val)} defence`;
+  if (sid === 'mdef_down') return `−${pct(val)} magic defence`;
   if (sid === 'mdef_up') return `+${pct(val)} magic defence`;
   if (sid === 'eva_up') return `+${val} evasion`;
   if (sid === 'acc_up') return `+${val} accuracy`;
@@ -552,7 +558,7 @@ export function abilityFacts(id) {
   if (A.superTier) f.push('Super-tier: total level 70 · pierces magic immunity');
   if (A.quick) f.push('Free: you still act this turn');
   if (A.cd && A.cd < 90) f.push(`Cooldown ${turnsTxt(A.cd)}`);
-  if (A.uses) f.push(`Once per battle`);
+  if (A.uses) f.push(A.uses > 1 ? `${A.uses} times per battle` : 'Once per battle');
   if (A.still) f.push('Only before you move');
   if (A.flask) f.push('Thrown flask');
   if (A.fieldOnly) f.push('Outside battle only');

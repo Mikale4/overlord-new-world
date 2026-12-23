@@ -578,6 +578,9 @@ details summary { cursor: pointer; color: var(--gold); margin: 8px 0; }
 .ust { display: flex; justify-content: center; gap: 2px; margin-top: 2px; }
 .ust span { display: inline-flex; width: 15px; height: 15px; border-radius: 4px; align-items: center; justify-content: center; background: rgba(120,60,180,0.55); }
 .ust span.g { background: rgba(50,110,200,0.6); }
+/* the harms that tick or spoil healing, each its own colour so they can be told apart at a glance */
+.ust span.s-poison { background: rgba(40,140,50,0.75); } .ust span.s-bleed { background: rgba(170,20,30,0.8); } .ust span.s-burn { background: rgba(210,90,20,0.8); }
+.ust span.s-fester { background: rgba(120,130,20,0.8); } .ust span.s-rot { background: rgba(90,60,30,0.85); }
 .ust .ic { width: 11px; height: 11px; color: #fff; }
 .floater { position: absolute; left: 0; top: 0; font-weight: 800; font-size: 18px; text-shadow: 0 2px 3px #000, 0 0 6px rgba(0,0,0,0.8); pointer-events: none; font-family: var(--ui); letter-spacing: .02em; }
 .floater.dmg { color: #fff; } .floater.crit { color: #ffd040; font-size: 26px; } .floater.heal { color: #70ff80; } .floater.miss { color: #b8b8b8; font-size: 14px; font-weight: 600; }

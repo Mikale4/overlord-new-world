@@ -58,6 +58,14 @@ const P = {
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
   grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/>',
   hex: '<path d="M12 2.8l7.8 4.5v9.4L12 21.2l-7.8-4.5V7.3z"/><path d="M9 9l6 6M15 9l-6 6"/>',
+  // statuses over a unit in battle (game/battleview.js STATUS_ICON)
+  heartCrack: '<path d="M12 21s-8.5-5.2-8.5-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.8C20.5 15.8 12 21 12 21z"/><path d="M12 7l-1.8 4.2 3.4 2.1-1.6 4.2"/>',
+  heartX: '<path d="M12 21s-8.5-5.2-8.5-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.8C20.5 15.8 12 21 12 21z"/><path d="M9.3 10.3l5.4 5.4M14.7 10.3l-5.4 5.4"/>',
+  venom: '<path d="M12 2.5s7 7.5 7 12.5a7 7 0 0 1-14 0c0-5 7-12.5 7-12.5z"/><circle cx="10" cy="15.5" r="1.6"/><circle cx="14.2" cy="12" r="1"/>',
+  eyeOff: '<path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><path d="M4 20 20 4"/>',
+  mute: '<path d="M4 4h16v12H9l-5 4z"/><path d="M9 7.5l6 5M15 7.5l-6 5"/>',
+  down: '<path d="M12 4v15"/><path d="M6 13l6 6 6-6"/>',
+  up: '<path d="M12 20V5"/><path d="M6 11l6-6 6 6"/>',
   moonSmall: '<path d="M18 14.5A7 7 0 1 1 9.5 6a5.5 5.5 0 0 0 8.5 8.5z"/>',
 };
 export function icon(name, cls = '') {

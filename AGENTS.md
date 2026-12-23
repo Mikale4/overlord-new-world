@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Battle: an icon over the unit for every harm (#355).** The owner: "does festering/rot also have a debuff sign over
+  the targets? because i havent seen it". game/battleview.js STATUS_ICON had none for Festering, Rot, Charmed, Blinded,
+  Silenced, Taunted or the stat ups and downs, so they never showed; and Poison and Bleeding shared one drop. Now:
+  Festering a cracked heart, Rot a crossed heart, Poison a bubbling drop; each tick-or-spoil harm has its own colour
+  (poison green, bleeding red, burning orange, festering olive, rot brown, css/game.css .ust span.s-*). Harmful ones
+  come first, up to six over a unit. New icons in ui/icons.js.
 - **Ghost: the wisp no longer comes out through the clothes (#353).** The owner (screenshots of Aisha in the Robe of
   the Archmage): "ghost's "tail" sticking out of the clothes". render/folk.js ghostWisp drew the wisp as its own
   swinging 'tail' part from the hips, trailing 12 voxels back, so it went through the back of any robe, gown or

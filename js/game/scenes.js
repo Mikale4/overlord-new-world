@@ -20,6 +20,7 @@ import { MONSTERS } from '../data/monsters.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
 import * as Q from '../sim/quests.js';
 import * as RAID from './raid.js';
+import * as OW from './owed.js';
 import * as LD from './lakeduel.js';
 import * as FJ from './feojera.js';
 import * as BK from './berkana.js';
@@ -778,23 +779,76 @@ export class Scenes {
       done('Outside the Pavilion', '"Now? Here, in the street?" Hekkeran looks at the purse, and at Gringham, and at Arche, and laughs out loud. "Done. His lordship can have his advance back. There are plenty of teams." He takes the gold. "Whatever this job of yours is, I hope it isn\'t a tomb."');
     } });
     opts.push({ label: 'Ride out with them to the tomb', fn: () => ride() }, { label: 'Let them go', fn: () => this.finish(true) });
-    this.say('Outside the Singing Apple Pavilion', `The street outside the Pavilion is full of horses and packs and people who fight for money: the teams the noble hired. Gringham of Heavy Masher, loud and huge in his plate; Erya Uzruth of Tenmu, with his nose in the air; old Parpatra Ogrion of Dragon Hunt, leaning on his spear. And Foresight, checking their straps: Hekkeran, Imina, Roberdyck, and Arche, very quiet.\n\n"Morning!" Hekkeran raises a hand to you. "Come to see us off? We're going to be rich."`, opts);
+    this.say('Outside the Singing Apple Pavilion', `The street outside the Pavilion is full of horses and packs and people who fight for money: the teams the noble hired. Gringham of Heavy Masher, loud and huge in his plate; Erya Uzruth of Tenmu, with his nose in the air; old Parpatra Ogrion of Dragon Hunt, leaning on his spear. And Foresight, checking their straps: Hekkeran, Imina, Roberdyck, and Arche, very quiet.\n\n"Morning!" Hekkeran raises a hand to you. "Come to see us off? We're going to be rich."\n\n(Keep Foresight off the job, and they live; but they will only ever join your guild if you save their lives, on the night they go in.)`, opts);
   }
   // The night the workers go into the Tomb (sim/director.js workers_raid), at the mausoleum's doors. Go down with them
   // (game/raid.js: the Amphitheatre and its master), go down with Lupusregina to watch if you serve the Tomb, or stay
-  // up top with Parpatra's team, who wait for a second way in.
-  s_workers_raid(ev) {
+  // up top with Parpatra's team, who wait for a second way in. And if you are the Tomb's own servant, you can stand in the
+  // doors first and tell them all to turn back (workersTurn), once. said: what has just been said, in place of the scene's
+  // own opening (you tried, and they are going in all the same).
+  s_workers_raid(ev, said = null) {
     const g = this.g, S = g.S, here = RAID.foresightGoing(S), servant = NZ.naz(S).stance === 'servant' || NZ.ringBearer(S), joined = !!g.flag('workers.joined') && here.length;
     if (S.t > ev.t + 15 * 60) return this.workersLate(ev, here, servant);
     // stay up top: Dragon Hunt look for a second way in, and what comes out to them is played out on the grass
     // (sim/live_events.js workers_raid, game/dragonhunt.js)
     const stay = { label: joined ? 'Stay up top with Parpatra\'s team' : 'Keep back, and watch the doors', fn: () => this.say('The doors', 'The torches go down the stair one by one, and the black doors stand open behind them. Parpatra\'s Dragon Hunt spread out across the grass with lanterns, looking for a second way in.', [{ label: 'Continue', fn: () => this.finish(true) }]) };
     const opts = [];
+    if (RAID.serves(S) && !g.flag('workers.asked')) opts.push({ label: 'Stand in the doors, and tell them all to turn back', fn: () => this.workersTurn(ev, here) });
     if (servant) opts.push({ label: 'Go down with Lupusregina, to watch from the guild\'s box', fn: () => this.intoTomb(ev, 'raidwatch') });
     opts.push({ label: joined ? 'Go down with Foresight' : 'Follow the workers down the stair', fn: () => this.intoTomb(ev, 'raid') }, stay);
+    if (said) return this.say('The doors of the mausoleum', said, opts);
     if (!here.length) return this.say('The doors of the mausoleum', `The black doors of the mausoleum stand open on a broad stair going down into the dark. The workers file in two by two with their torches: Gringham and Heavy Masher, then Erya Uzruth and his three elves. Foresight are not with them. Up on the grass, Parpatra's old team light their lanterns to look for another way in.${servant ? '\n\nSomething in the dark by the wall giggles. Lupusregina is sitting on it, swinging her heels. "There you are! Come and watch from the box!"' : ''}`, opts);
     const lupus = servant ? '\n\nSomething in the dark by the wall giggles. Lupusregina is sitting on it, swinging her heels. "There you are! The master\'s going to see the brave ones himself, down in the Amphitheatre. Come and watch from the box! Or go down with them, if you want to see it from the sand. Your choice!"' : '';
     this.say('The doors of the mausoleum', `The black doors of the mausoleum stand open on a broad stair going down into the dark. ${joined ? 'Hekkeran looks back at you from the top step, torch in hand. "Coming? Stay behind Roberdyck. If anything shines, don\'t touch it."' : 'The workers file in two by two with their torches: Heavy Masher, Tenmu, and last of all Foresight, from Arwintar.'} Up on the grass, Parpatra's old team light their lanterns to look for another way in.${lupus}`, opts);
+  }
+  // You serve the Tomb, and want them gone from its door before its master has to see to them (the owner's rule: they
+  // hardly ever listen). One try: warn them, or frighten them. Most of those who listen just go; a few would rather
+  // fight you than lose the job. Win, and they all back off; lose, and they go in.
+  workersTurn(ev, here) {
+    const g = this.g, S = g.S, pc = CH.effAttrs(S.player), clamp = (v, hi) => Math.max(0.03, Math.min(hi, v));
+    const warn = clamp(0.03 + (pc.cha - 10) * 0.002 + (S.player.skills?.persuasion || 0) / 2000, 0.15), scare = clamp(0.03 + (pc.str - 10) * 0.002, 0.12);
+    const hek = here.includes('hekkeran');
+    const ask = (p, how) => {
+      g.setFlag('workers.asked', S.t);
+      if (how === 'warn') CH.raiseSkill(S.player, 'persuasion', 3);
+      if (Math.random() < p) return this.workersUpset(ev, here, how);
+      this.s_workers_raid(ev, `${how === 'warn' ? 'You tell them what lives down there, and how many of it there are, and what became of the last people who came this near. You do not have to make any of it up.' : 'You tell them what will happen to the first one through this door, and you let them have a good look at who is telling them.'}\n\nFor a moment there is only the hiss of the torches. Then Gringham laughs, and it goes down the column from man to man. "Half the gold in it for us if we go home, is that it?" he says. "And the other half for you! Out of the way, friend." A big shoulder moves you off the step, not roughly.${hek ? '\n\nHekkeran looks at you a moment longer than the others do. "We took the money," he says, as if he were sorry about it.' : ''}\n\n(They will not listen. They are going in.)`);
+    };
+    this.say('The doors of the mausoleum', `You go up the steps ahead of them, and turn round in the open doors with the dark at your back, and put your arms out. The column stops. Torches, and faces over them, and none of the faces friendly.\n\n"What's this?" says Gringham.\n\n(They have been paid to be here, and they do not know you serve this house. It is not likely that they will listen. You can try once.)`, [
+      { label: `Warn them what lives down there (Charisma and Persuasion: ${Math.round(warn * 100)}%)`, fn: () => ask(warn, 'warn') },
+      { label: `Frighten them off (Strength: ${Math.round(scare * 100)}%)`, fn: () => ask(scare, 'scare') },
+      { label: 'Think better of it', fn: () => this.s_workers_raid(ev) },
+    ]);
+  }
+  // They are listening, all but the ones with the most to lose by it
+  workersUpset(ev, here, how) {
+    const g = this.g, S = g.S;
+    const foes = () => ['gringham', 'erya', 'hm2', 'hm3'].map((k) => { const u = RAID.teamUnit(k, 'enemy'), e = g.live?.run?.ev.id === ev.id && g.live.run.actors[k]; if (e) u.ent = e; return u; });
+    this.say('The doors of the mausoleum', `${how === 'warn' ? 'You tell them what lives down there, and how many of it there are, and what became of the last people who came this near. You do not have to make any of it up, and perhaps it shows.' : 'You tell them what will happen to the first one through this door, and you let them have a good look at who is telling them.'}\n\nNobody laughs. Somewhere at the back a man lowers his torch. ${here.length ? '"I said it," Imina says into the quiet. "No birds. I said it an hour ago." Hekkeran looks at Arche, and at the dark behind you, and slowly puts his swords away.' : 'Old Parpatra, down on the grass, takes his helmet off and scratches his head. "I did not get this old by not listening," he says.'}\n\n"No." Gringham has not moved. "No! I have spent that advance. I have men to pay." He hefts his mace, and two of his own come up on either side of him. Erya Uzruth is already drawing his sword, and smiling. "One fool on a doorstep," he says. "Allow me."\n\n(Beat them, and everyone goes home. Lose, and they go in.)`, [
+      { label: 'Fight them', fight: true, threat: g.threat(foes()), fn: () => this.fight({ enemies: foes(), title: 'At the doors of the mausoleum', canFlee: false, meta: { duel: true, lethal: false, yieldText: 'Gringham\'s mace put you down on the steps of the white tomb. They stepped over you, and went in.' } }, (res) => {
+        if (res.state === 'victory') return this.workersTurned(ev, here);
+        this.s_workers_raid(ev, `You go down on the steps, and somebody's boot moves you out of the way. "Anyone else?" Gringham asks the grassland at large. Nobody else says anything. One after another they pick their torches up again.${here.length ? '\n\nRoberdyck stops beside you long enough to lay a warm hand on your head. "I am sorry," he says. "You meant it kindly, I think." Then he goes down after the others.' : ''}\n\n(They are going in.)`);
+      }) },
+      { label: 'Stand aside, and let them in', fn: () => this.s_workers_raid(ev, 'You step down off the doorstep. "I thought so," says Gringham, and spits, and the torches start to move again. Those who had begun to turn round look at each other, and at the gold they have already spent, and fall in at the back.\n\n(They are going in.)') },
+    ]);
+  }
+  // They back off, all of them. Foresight know what they were turned back from, and who did it: they owe you for it as
+  // they would for their lives (game/owed.js).
+  workersTurned(ev, here) {
+    const g = this.g, S = g.S;
+    g.setFlag('workers.turned', S.t);
+    g.setFlag('dragonhunt.saved', 1); // (Parpatra's, who were to stay on the grass: they go home with the rest)
+    CH.addKarma(S.player, 10);
+    if (here.length) {
+      g.setFlag('foresight.owe', S.t);
+      for (const id of here) if (S.npcs[id]) remember(S.npcs[id], dayOf(S.t), 'Stood in the doors of the white tomb, and would not let us go in to die', { aff: 40, trust: 40 });
+    }
+    const go = () => {
+      if (g.live?.run?.ev.id === ev.id) g.live.stop();
+      this.finish(true);
+      if (here.length) OW.ask(g, 'foresight', { here: true });
+    };
+    this.say('The doors of the mausoleum', `Gringham sits on the steps with his mace across his knees and gets his breath back. His two men are holding each other up. Erya Uzruth is looking for his sword in the grass, and his elves are watching him look, and not helping.\n\n"All right," Gringham says at last. "All right. It is only money." He gets up. "Heavy Masher! We're going home."\n\nThey go by twos and threes, and then all together, the way people go when nobody wants to be last. The torches get small on the grassland. Behind you, in the dark of the open doors, someone sighs with real disappointment. "They were all ready for them down there, you know," says Lupusregina's voice. "He laughed, though. The master. He said you could have them." The black doors swing shut without a sound.${here.length ? '\n\nFour of the torches have not gone.' : ''}`, [{ label: 'Continue', fn: go }]);
   }
   // Come up to the doors after the workers have gone down (sim/director.js workers_raid late): the doors still stand
   // open, and you can follow them, an hour or more behind.

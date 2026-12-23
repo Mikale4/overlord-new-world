@@ -309,6 +309,10 @@ export const MONSTERS = {
     desc: 'The Overseer of the Floor Guardians, a succubus with black wings and horns, here in her full plate of black, Hermes Trismegistus, with a bardiche in her hands. Of all the Guardians she is the hardest to hurt.' },
   cocytus: { name: 'Cocytus', lvl: 100, model: 'cocytus', tags: ['boss'], hp: 7, atk: 4, def: 3.5, move: 5, abilities: ['attack', 'cleave', 'sixfold_slash', 'frost_aura', 'power_strike', 'fortress', 'nullify'], loot: [], coin: [0, 0], dtype: 'slash', unique: true, resist: { cold: 0 } },
   ainz: { name: 'Ainz Ooal Gown', lvl: 100, model: 'ainz', tags: ['undead', 'boss'], hp: 6, atk: 2, def: 3, mag: 5, move: 5, abilities: ['grasp_heart', 'reality_slash', 'negative_burst', 'hellflame_spell', 'black_hole', 'body_of_effulgent_beryl', 'explode_mine', 'perfect_warrior', 'fallen_down', 'ia_shub_niggurath', 'create_death_knight', 'death', 'true_death', 'despair_aura_v', 'time_stop', 'triplet_maximize_magic', 'fly', 'nullify', 'magic_immunity'], loot: [], coin: [0, 0], dtype: 'arcane', unique: true, resist: { negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'] },
+  // the same, trying his hand as a warrior on the sand of the Amphitheatre the night the workers come (game/raid.js; the
+  // story has him practise his sword on them): a sword, a round shield, arts of the body and no magic at all. How good
+  // he is at it is this game's.
+  ainz_warrior: { name: 'Ainz Ooal Gown', lvl: 100, model: 'ainz_warrior', tags: ['undead', 'boss'], hp: 4.5, atk: 2.1, def: 2.6, eva: 10, mag: 0.5, move: 5, abilities: ['attack', 'power_strike', 'cleave', 'shield_bash', 'fortress'], loot: [], coin: [0, 0], dtype: 'slash', unique: true, resist: { negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'] },
   // The Treasury's watch and the Tomb's last answer (rpg/treasury.js; game/treasury.js). Pandora's Actor fights with what
   // he can copy of the Forty-One (the story: he takes their forms and uses their powers, at a lesser strength); Demiurge
   // with the fire and the commanding voice the story gives him. Their numbers are this game's own.

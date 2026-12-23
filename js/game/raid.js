@@ -13,21 +13,28 @@
 //        story's; Hamsuke is Momon's beast by then, and if she is not in the Tomb in your game one of Aura's beasts,
 //        this game's, stands in for her). Stand with him, or watch; then Foresight come down on the same sand.
 //      Foresight: they try a side room, and it is a teleport trap (the story has traps of the kind; that it is
-//    theirs is this game's): it sets you down with them on the sand of the
-//    Amphitheatre on the Sixth Floor, where Ainz Ooal Gown comes out to meet them (the story's). Hekkeran is about to
-//    tell him that his friends sent them (the story's lie, and it enrages him). Let him, and Ainz will kill them all:
-//    stand with them, or stand aside and watch. Speak first and tell him the truth (a noble of the Empire paid for
-//    it), and he is calm enough to listen to you ask for their lives, or for the girl's: how likely he is to grant it
-//    turns on how you put it and what the Tomb thinks of you. Fight him (level 100) beside them and lose, and he
-//    takes the night out of your head and leaves you on the grass by Carne; win, and he lets you all go the same way.
+//        theirs is this game's): it sets you down with them on the sand of the Amphitheatre on the Sixth Floor, where
+//        Ainz Ooal Gown comes out to meet them (the story's). Win beside Heavy Masher or Dolf and he sends you there too,
+//        if you will go (this game's).
+//    On the sand (the owner's rules). Serve the Tomb, and you cannot raise a hand against him: you can only bargain for
+//    their lives, and he grants it to one who stands as high with him as FREE_FAVOR and to nobody else; refused, he
+//    kills them. Anyone else can stand with Foresight, or step away and watch them die. Stand with them and he fights you
+//    as a warrior first, with a sword and a shield and no magic (the story has him try his hand at it on them). Lose, and
+//    that is the end of it: they die, and you wake by Carne with the night gone from your head. Beat him, and he puts the
+//    sword away and fights you again as what he is. Beat him then (he is beaten, not killed) and his Guardians would have
+//    your head, but he holds them off: he has taken an interest in you. You are the Tomb's enemy, and he sets you and the
+//    four of them down outside it, remembering everything.
 //  - 'raidwatch': you serve the Tomb, and Lupusregina takes you down to watch from the guild's box over the north
 //    stands. Watch Hamsuke's test of Erya first, or have her take you to the bars of the Black Capsule to see Heavy
-//    Masher's end, or by Gate into a corner of the Room of Truth to see the fifth man's; then Foresight: watch (the fight is played out on the sand, and you see it), go down and face the
-//    four yourself, or ask the master to spare the girl, which is a favour asked of him and costs you in his regard.
+//    Masher's end, or by Gate into a corner of the Room of Truth to see the fifth man's; then Foresight: watch (the
+//    fight is played out on the sand, and you see it), go down and face the four yourself, or bargain for them, as above.
 //
-// Beat a guardian of the Tomb (its master, Kyouhukou, Hamsuke) and he lets the winners go with the night taken out of
-// their heads: this game's rule, as is every line, the traps, the box, the checks and the outcomes. The story has
-// all of them killed there.
+// Saved from him either way, Foresight owe you their lives: they ask to join your guild, all four together, as soon as
+// you are out (game/owed.js). The other teams, if they beat what the Tomb set on them, are let go with the night taken
+// out of their heads. Every line, the traps, the box, the checks and the outcomes are this game's own; that any of them
+// can live is too. The story has all of them killed there.
+import { dayOf } from '../sim/time.js';
+import { remember } from '../sim/npcs.js';
 import { presetModel } from '../render/models.js';
 import { TOMB, HOUSE5 } from '../world/tomb.js';
 import { FLOOR_DEFS } from './floor.js';
@@ -38,7 +45,7 @@ import { ABILITIES } from '../data/abilities.js';
 import { unitFromChar, unitFromMonster } from '../rpg/combat.js';
 import * as CH from '../rpg/character.js';
 import * as NZ from '../rpg/nazarick.js';
-import { clamp } from '../core/math.js';
+import * as OW from './owed.js';
 
 export const FORESIGHT_IDS = ['hekkeran', 'imina', 'roberdyck', 'arche'];
 const BASE = TOMB.base;
@@ -94,7 +101,7 @@ const TSPOT = {
   beast: { x: 40, z: 159, yaw: E }, after: { x: 51, z: 168, yaw: W },
 };
 // A worker of the other teams as a battle unit (data/monsters.js: gringham, erya, worker)
-function teamUnit(k, side) {
+export function teamUnit(k, side) {
   const id = k === 'gringham' || k === 'erya' ? k : 'worker';
   const u = unitFromMonster(id, side, { uid: 'tm_' + k, name: TNAME[k], model: PRESET[k] });
   u.key = k;
@@ -110,16 +117,20 @@ const CAPSULE_IDS = ['raid_kyou', ...[0, 1, 2, 3, 4, 5].map((i) => 'raid_roach' 
 // Kyouhukou and as many of his kin as can get at you
 export function capsuleFoes(side = 'enemy') { return [unitFromMonster('kyouhukou', side, { uid: 'kyouhukou' }), ...[1, 2, 3, 4, 5, 6].map((i) => unitFromMonster('roach', side, { uid: 'roach' + i }))]; }
 
-// One of Foresight as they fight (data/story_recruits.js: their classes, gear and martial arts), on either side; or one
-// of the Swords of Darkness (game/scenes.js swordsUnits), who look as they do in the world.
-// The master of the Tomb on the sand: he stands and lets them come at him for a turn or two, and then takes his time,
-// one at a time, nothing that strikes many at once (rpg/battleai.js: waits, toying), unless they hurt him.
-export function ainzOnTheSand() {
-  const u = unitFromMonster('ainz', 'enemy', {});
-  u.waits = 2; u.toying = 4;
-  u.waitLine = 'The master of the Tomb does not raise a hand. He lets them come.';
+// The master of the Tomb on the sand, as the warrior he is trying to be: a sword, a round shield, and none of his magic
+// (data/monsters.js ainz_warrior). o.waits: how many of his own turns he stands and lets them come at him first; then he
+// takes his time for o.toying more, nothing that strikes many at once, unless they hurt him (rpg/battleai.js).
+export function ainzFighter(side = 'enemy', o = {}) {
+  const u = unitFromMonster('ainz_warrior', side, {});
+  u.waits = o.waits || 0; u.toying = o.toying || 0;
+  u.waitLine = 'Ainz Ooal Gown settles the shield on his arm, and lets them come.';
   return u;
 }
+// and as himself: everything he has, from the first turn (rpg/battleai.js u.allOut)
+export const ainzHimself = () => unitFromMonster('ainz', 'enemy', { model: 'ainz_unmasked' });
+
+// One of Foresight as they fight (data/story_recruits.js: their classes, gear and martial arts), on either side; or one
+// of the Swords of Darkness (game/scenes.js swordsUnits), who look as they do in the world.
 export function foresightUnit(g, id, side) {
   const R = STORY_RECRUITS[id];
   const c = CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { ...(!R.preset && g.S.npcs[id] ? worldLook(g.S.npcs[id]) : {}), sex: R.sex }, karma: R.karma, fixedKit: true });
@@ -138,21 +149,21 @@ export const foresightHere = (S) => FORESIGHT_IDS.filter((id) => !S.npcs[id] || 
 // and of those, the ones at the Tomb that night: none, if you hired them away or talked them out of it
 export const foresightGoing = (S) => (S.flags['foresight.hired'] || S.flags['foresight.stopped'] ? [] : foresightHere(S));
 
-// How likely the master of the Tomb is to grant what you ask him for them: your bearing and your words, and above
-// all what the Tomb thinks of you (its servants by their rank; the Ring's bearer is one of the guild to it).
-export function pleaChance(S, base) {
-  const c = S.player, A = CH.effAttrs(c), N = NZ.naz(S);
-  let p = base + (A.cha - 10) * 0.025 + (c.skills?.persuasion || 0) / 250;
-  if (N.stance === 'servant') p += 0.1 + 0.08 * N.rank;
-  else if (N.stance === 'trader') p += 0.08;
-  else if (N.stance === 'enemy') p -= 0.15;
-  if (NZ.ringBearer(S)) p += 0.3;
-  return clamp(p, 0.03, 0.95);
-}
+// Whether you are the Tomb's servant to him tonight, who may bargain and may not fight; and how high you must stand with
+// him (favour: rpg/nazarick.js) for him to let four thieves walk out of his house because you asked. Past the
+// highest rank there is (Honoured Servant, 400).
+export const FREE_FAVOR = 500;
+export const serves = (S) => NZ.naz(S).stance === 'servant';
+export const canFree = (S) => (NZ.naz(S).favor || 0) >= FREE_FAVOR;
+const askLabel = (S) => `Bargain with him: spare them, and set them free (${FREE_FAVOR} favour with the Tomb; you have ${Math.floor(NZ.naz(S).favor || 0)})`;
+// The Guardians who come running when he goes down, and where they pull up
+const GUARD = { albedo: { x: 42, z: 158, yaw: E }, shalltear: { x: 42, z: 161, yaw: E }, cocytus: { x: 41, z: 153, yaw: E }, demiurge: { x: 41, z: 166, yaw: E } };
+const GNAME = { albedo: 'Albedo', shalltear: 'Shalltear Bloodfallen', cocytus: 'Cocytus', demiurge: 'Demiurge' };
 
 export class WorkersRaid {
-  // out.how: what came of Foresight ('lost', 'spared', 'arche', 'mine'); out.team: whom you went with ('fs', 'hm',
-  // 'tenmu', or 'hm5' with Dolf); out.hm, out.hm5 and out.tenmu: what came of those, if you saw it ('saved' or 'lost')
+  // out.how: what came of Foresight ('lost', 'won' or 'freed' if you saved them, 'mine' if you killed them); out.team: whom you went with ('fs', 'hm',
+  // 'tenmu', or 'hm5' with Dolf); out.hm, out.hm5 and out.tenmu: what came of those, if you saw it ('saved' or 'lost');
+  // out.aside: you serve him, and stood by on the sand while he killed Foresight, and remember it
   constructor(v) { this.v = v; this.g = v.g; this.out = { how: 'lost', fought: false, beaten: false, watched: false, team: 'fs', hm: null, hm5: null, tenmu: null }; }
   get S() { return this.g.S; }
   // Foresight standing where you are: drawn as the people you met in Arwintar, if you did
@@ -275,7 +286,7 @@ export class WorkersRaid {
     if (this.kyou) { this.kyou.state = 'dead'; this.kyou.pose = 'dead'; }
     const by = how === 'fought' ? 'you and Gringham and his men' : 'Gringham and his men';
     if (how === 'bars') return this.boxBack(`Against everything Lupusregina expected, Kyouhukou goes down, his crown rolling away across the floor, and the swarm drags him into the walls.\n\n"Oh no," Lupusregina says, delighted. "He'll sulk for a month." She listens to something only she can hear. "The master says the ones who beat a guardian go home. Without tonight in their heads. Back to the box!"`);
-    this.v.say('The Black Capsule', `Kyouhukou goes down, his little crown rolling away across the floor, and the swarm drags him back into the walls with it. For a moment there is nothing in the Capsule but ${by}, breathing hard in the torchlight.\n\nThen a Gate opens in the dark, and a skeleton in a black robe steps out of it and looks at the four of them, and at you, and at the crown on the floor. "Kyouhukou will be unbearable about this for a month," he says. "You beat one of my guardians in his own room. Go home, all of you. You will not remember the way." He lifts a hand. "[Control Amnesia]."`, [{ label: 'Continue', fn: () => this.leave() }]);
+    this.v.say('The Black Capsule', `Kyouhukou goes down, his little crown rolling away across the floor, and the swarm drags him back into the walls with it. For a moment there is nothing in the Capsule but ${by}, breathing hard in the torchlight.\n\nThen a Gate opens in the dark, and a skeleton in a black robe steps out of it and looks at the four of them, and at you, and at the crown on the floor. "Kyouhukou will be unbearable about this for a month," he says. "You beat one of my guardians in his own room. ${this.onward(how) ? `Go home, the four of you. You will not remember the way." He lifts a hand, "[Control Amnesia]," and they are gone.\n\nThe red lights turn to you. ${this.more()}` : 'Go home, all of you. You will not remember the way." He lifts a hand. "[Control Amnesia]."'}`, this.goOn(how));
   }
 
   // ------------------------------------------------------------------ Dolf, in the Room of Truth
@@ -368,9 +379,16 @@ export class WorkersRaid {
     if (how === 'fought' && this.neuronist) { this.neuronist.state = 'sit'; this.neuronist.pose = 'sit'; }
     if (how === 'corner') return this.boxBack('Against everything Lupusregina expected, the last of the Torturers goes down against the racks, and Dolf is still standing, bleeding, in the middle of the room with his sword up.\n\nNeuronist claps her long hands together. "Oh, bravo! Bravo!"\n\n"Oh no," Lupusregina says, delighted. "She\'ll want to keep him now." She listens to something only she can hear, and pouts. "The master says he goes home. Without tonight in his head. Back to the box!"');
     const t = how === 'fought'
-      ? 'The last of the Torturers goes down against the racks, and Neuronist Painkill sits down heavily on the boards, her tentacles limp. "Oh," she says faintly. "Oh, how very rude."\n\nA Gate opens in the corner, and a skeleton in a black robe steps out of it, and looks at her, and at the two of you. "You beat one of my guardians in her own room," he says. "Go home, both of you. You will not remember the way." He lifts a hand. "[Control Amnesia]."'
+      ? 'The last of the Torturers goes down against the racks, and Neuronist Painkill sits down heavily on the boards, her tentacles limp. "Oh," she says faintly. "Oh, how very rude."\n\nA Gate opens in the corner, and a skeleton in a black robe steps out of it, and looks at her, and at the two of you. "You beat one of my guardians in her own room," he says. ' + (this.onward(how) ? `"Go home," he tells Dolf. "You will not remember the way." He lifts a hand, "[Control Amnesia]," and Dolf is gone.\n\nThe red lights turn to you. ${this.more()}` : '"Go home, both of you. You will not remember the way." He lifts a hand. "[Control Amnesia]."')
       : 'Against all sense, the last of the Torturers goes down, and Dolf is still standing, bleeding, in the middle of the room with his sword up. Neuronist claps her long hands together. "Oh, bravo! Bravo! Ainz-sama, may I keep him?"\n\n"No." A Gate has opened in the corner, and a skeleton in a black robe stands in it. "He beat your own in your own room. Let him go." He looks at Dolf, and at you against the wall. "Both of them. You will not remember the way." He lifts a hand. "[Control Amnesia]."';
-    this.v.say('The Room of Truth', t, [{ label: 'Continue', fn: () => this.leave() }]);
+    this.v.say('The Room of Truth', t, this.goOn(how));
+  }
+  // You fought beside one of the other teams and won, and Foresight are still to come: the master asks you onto the sand
+  onward(how) { return how === 'fought' && this.here().length > 0; }
+  more() { return '"You, I would see again tonight," he says. "Four more of you are on their way to my Amphitheatre. Go and stand on the sand with them, if you are brave. Or go home with the others, and forget."'; }
+  goOn(how) {
+    if (!this.onward(how)) return [{ label: 'Continue', fn: () => this.leave() }];
+    return [{ label: 'Go through the Gate, to the Amphitheatre', fn: () => { this.v.torch = null; this.trap(false, 'gate'); } }, { label: 'Go home, and forget', fn: () => this.leave() }];
   }
 
   // ------------------------------------------------------------------ Tenmu, on the sand of the Amphitheatre
@@ -452,7 +470,7 @@ export class WorkersRaid {
     this.moveTenmu();
     if (!this.here().length) return v.say('The sand', 'Nobody else comes down onto the sand. After a while a skeleton in a black robe walks out across it to where you are, unhurried, and looks at you for a long moment. "You touched nothing," he says. "Forget." [Control Amnesia].', [{ label: 'Continue', fn: () => this.leave() }]);
     g.placePlayer({ x: SPOT.you.x, y: BASE + 1, z: SPOT.you.z }, SPOT.you.yaw);
-    this.trap(false, true);
+    this.trap(false, 'tenmu');
   }
   // Erya, his elves and the beast off the middle of the sand, where they are out of the way of what comes next
   moveTenmu() {
@@ -469,106 +487,175 @@ export class WorkersRaid {
   // those of a team who went down in a fight they won anyway
   fallen(units) { for (const u of units) if (!u.alive && u.key) this.down('raid_' + u.key); }
   // the room is a teleport trap: a circle of light on the floor, and somewhere else
-  // already: you are on the sand already (you came down with Tenmu), and Foresight come down in front of you
-  trap(held, already = false) {
-    const g = this.g, v = this.v;
-    if (!already) {
+  // already: you are on the sand before them ('tenmu': you came down with Erya; 'gate': the master sent you), and
+  // Foresight come down in front of you
+  trap(held, already = null) {
+    const g = this.g, v = this.v, S = this.S, own = serves(S);
+    if (already !== 'tenmu') {
       v.clear();
       v.stage = 'raid';
       g.placePlayer({ x: SPOT.you.x, y: BASE + 1, z: SPOT.you.z }, SPOT.you.yaw);
     }
     g.camera.yaw = SPOT.you.yaw + Math.PI;
     for (const id of this.here()) this.putFolk(id, SPOT[id]);
-    this.ainz = v.put('ainz', { ...SPOT.ainz, y: BASE + 1 }, { talk: 'Look at Ainz Ooal Gown', id: 'raid_ainz', name: 'Ainz Ooal Gown', reach: 5 });
+    this.putAinz('ainz_unmasked');
     const aura = v.find('raid_aura');
     if (aura) { aura.body.pos.x = SPOT.aura.x + 0.5; aura.body.pos.z = SPOT.aura.z + 0.5; } else v.put('aura', { ...SPOT.aura, y: BASE + 1 }, { talk: 'Look at Aura', id: 'raid_aura', name: 'Aura Bella Fiora' });
     v.put('mare', { ...SPOT.mare, y: BASE + 1 }, { talk: 'Look at Mare', id: 'raid_mare', name: 'Mare Bello Fiore' });
-    NZ.meetFolk(this.S, ['ainz', 'aura', 'mare']);
-    const first = already ? 'Then the middle of the sand lights up, and four more workers stumble out of nowhere with their weapons out: Foresight, from Arwintar. Hekkeran sees you and his mouth falls open. Aura goes back across the sand to stand by her brother, who has come out clutching a staff. '
-      : `${held ? '"Come out of there," you say, and Hekkeran laughs and turns round to answer you, and the whole floor of the room lights up under his feet, and under yours, a long way outside it. ' : 'A circle of light opens on the floor under all of you at once. '}Then there is sand under your boots, and air that smells of grass and summer, and a sky over you that cannot be a sky, a long way under the earth.\n\nYou are standing in an arena. Tiers of white seats go up all round it, full of figures that do not move: golems, row upon row, an audience of stone. Two dark-elf children stand on the sand in front of you, a girl with a whip at her belt and a boy clutching a staff. `;
-    v.say('The Amphitheatre', `${first}Between them a skeleton in a robe of black and gold, red lights in the holes of its eyes, comes walking across the sand toward you as if he has all the time in the world.\n\n"Thieves," he says, "in the tomb of my friends." He stops. "Before you die, I will hear who sent you."\n\nBeside you Hekkeran wets his lips. You can see him getting a story ready.`, [
+    NZ.meetFolk(S, ['ainz', 'aura', 'mare']);
+    const come = 'the middle of the sand lights up, and four more workers stumble out of nowhere with their weapons out: Foresight, from Arwintar. Hekkeran sees you and his mouth falls open.';
+    const first = already === 'tenmu' ? `Then ${come} Aura goes back across the sand to stand by her brother, who has come out clutching a staff. `
+      : already === 'gate' ? `The Gate lets you out on sand, in an arena, under a sky that cannot be a sky, a long way under the earth. Tiers of white seats go up all round it, full of golems that do not move. Two dark-elf children are waiting there, a girl with a whip at her belt and a boy clutching a staff. Then ${come} `
+        : `${held ? '"Come out of there," you say, and Hekkeran laughs and turns round to answer you, and the whole floor of the room lights up under his feet, and under yours, a long way outside it. ' : 'A circle of light opens on the floor under all of you at once. '}Then there is sand under your boots, and air that smells of grass and summer, and a sky over you that cannot be a sky, a long way under the earth.\n\nYou are standing in an arena. Tiers of white seats go up all round it, full of figures that do not move: golems, row upon row, an audience of stone. Two dark-elf children stand on the sand in front of you, a girl with a whip at her belt and a boy clutching a staff. `;
+    const walks = `${first}Between them a skeleton in a robe of black and gold, red lights in the holes of its eyes, comes walking across the sand toward you as if he has all the time in the world.\n\n"Thieves," he says, "in the tomb of my friends."`;
+    if (own) return v.say('The Amphitheatre', `${walks} Then the red lights find you, and he stops.\n\n"And you," says Ainz Ooal Gown. "One of mine, standing with them."\n\nFour heads turn. "One of his?" Imina says, very softly. Hekkeran does not say anything. He is looking at you as if you were a bridge, and he had just heard it crack.\n\n"I am listening," says the master of the Tomb. "Be quick."\n\n(You serve him. You cannot raise a hand against him here; you can only ask.)`, this.askOpts());
+    v.say('The Amphitheatre', `${walks} He stops. "Before you die, I will hear who sent you."\n\nBeside you Hekkeran wets his lips. You can see him getting a story ready.`, [
       { label: 'Let Hekkeran answer', fn: () => this.lie() },
       { label: 'Speak first: tell him the truth (a noble of the Empire paid for this)', fn: () => this.truth() },
-      { label: 'Draw steel beside Foresight', fight: true, threat: this.threat(), fn: () => this.fightAinz('drawn') },
+      { label: 'Draw steel beside Foresight', fight: true, threat: this.threat(), fn: () => this.challenge('drawn') },
     ]);
   }
-  threat() { return this.g.threat([unitFromMonster('ainz', 'enemy', {})], this.here().map((id) => foresightUnit(this.g, id, 'ally'))); }
+  // the master of the Tomb where he stands on the sand, as he is now: with his staff, or with a sword and a shield
+  putAinz(preset) {
+    this.v.drop('raid_ainz');
+    this.ainz = this.v.put(preset, { ...SPOT.ainz, y: BASE + 1 }, { talk: 'Look at Ainz Ooal Gown', id: 'raid_ainz', name: 'Ainz Ooal Gown', reach: 5 });
+    return this.ainz;
+  }
+  friends() { return this.here().map((id) => foresightUnit(this.g, id, 'ally')); }
+  threat(u = ainzFighter()) { return this.g.threat([u], this.friends()); }
   // the story's lie: his friends sent them. It is the worst thing anyone could have said.
   lie() {
     this.v.say('Ainz Ooal Gown', '"We were sent," Hekkeran says, "by your friends. Your old companions, the ones who built this place. They asked us to come and see how you were getting on—"\n\nThe skeleton does not move. The red lights in its eyes flare up like coals in a wind, and the air goes cold, and every golem in the stands turns its head at once.\n\n"Do not," it says, very quietly, "put my friends in your mouth." Then not quietly at all: "DO NOT SPEAK OF THEM!"\n\nThen, just as suddenly, it is calm again, which is worse. "I had thought I might be merciful to one or two of you. No longer."', [
-      { label: 'Stand with Foresight', fight: true, threat: this.threat(), fn: () => this.fightAinz('lie') },
+      { label: 'Stand with Foresight', fight: true, threat: this.threat(), fn: () => this.challenge('lie') },
       { label: 'Step away from them', fn: () => this.standAside('He does not look at you. He has eyes only for the four who lied to him about his friends.') },
     ]);
   }
-  // You tell him the truth: he listens. He knew it already (the story has him arrange the whole thing).
+  // You tell him the truth: he listens. He knew it already (the story has him arrange the whole thing). It buys you
+  // his patience, and the first blows of the fight.
   truth() {
-    const S = this.S, all = pleaChance(S, 0.08), girl = pleaChance(S, 0.3);
-    this.v.say('Ainz Ooal Gown', `"A noble of the Empire hired us," you say, before Hekkeran can open his mouth. "Several teams. He paid in advance, for a tomb nobody had explored. Nobody sent us here to steal from you on purpose. We came for the money."\n\nThe red lights rest on you for a long moment.\n\n"The truth," the skeleton says. "The first I have heard tonight." It sounds almost pleased. "I knew it already, of course. But you did not know that I knew it, and you said it anyway." Behind you Hekkeran lets his breath out very slowly.\n\n"You may ask me for something. One thing."`, [
-      { label: `Ask him to let all of you go (${Math.round(all * 100)}%)`, fn: () => this.plead('all', all) },
-      { label: `Ask him to let the girl go, at least (${Math.round(girl * 100)}%)`, fn: () => this.plead('arche', girl) },
-      { label: 'Ask for nothing, and stand aside', fn: () => this.standAside('"Nothing?" He sounds faintly disappointed. "Then stand aside, and keep your honesty. You will not keep the memory of it."') },
+    this.v.say('Ainz Ooal Gown', '"A noble of the Empire hired us," you say, before Hekkeran can open his mouth. "Several teams. He paid in advance, for a tomb nobody had explored. We came for the money. Nobody told us whose house it was."\n\nThe red lights rest on you for a long moment.\n\n"The truth," the skeleton says. "The first I have heard tonight." It sounds almost pleased. "I knew it already, of course. But you did not know that I knew it, and you said it anyway." Behind you Hekkeran lets his breath out very slowly.\n\n"It does not change what they came here to do. But I will give you what I would not give the others: a fair chance at it. Step away from them now, and live. Or stand with them, and you may have the first blows."', [
+      { label: 'Stand with Foresight', fight: true, threat: this.threat(), fn: () => this.challenge('truth') },
+      { label: 'Step away from them', fn: () => this.standAside('"Then stand aside," he says, "and keep your honesty. You will not keep the memory of it."') },
     ]);
   }
-  plead(what, p) {
-    const g = this.g, S = this.S, ok = Math.random() < p;
-    CH.raiseSkill(S.player, 'persuasion', 3);
-    if (what === 'all' && ok) return this.spared('"All of them." He considers the four of them as if they were furniture. "Very well. Thieves who did not know whose house they were in, and one honest one among them. I will take tonight out of your heads, and you will wake somewhere far from here. Do not come back." He lifts a hand. "[Control Amnesia]."');
-    if (what === 'arche' && ok) {
-      if (this.here().includes('arche')) {
-        g.setFlag('arche.spared', 1);
-        this.out.how = 'arche';
-        this.v.say('Ainz Ooal Gown', `"The girl." He looks at Arche, who is shaking, and not from cold. "Your sisters," he says to her, and she flinches as if he had struck her: he knows about her sisters. "Very well. She goes home, and remembers nothing." He turns the red lights back to the other three. "The rest of you came here to rob my friends. I will not be robbed."\n\nArche is gone between one breath and the next. Hekkeran looks at you, and almost smiles, and draws his swords.`, [
-          { label: 'Stand with the three of them', fight: true, fn: () => this.fightAinz('three') },
-          { label: 'Stand aside', fn: () => this.standAside('"Watch, then," he says. "You asked for one thing, and you have it."', ['hekkeran', 'imina', 'roberdyck']) },
-        ]);
-        this.dropFolk('arche');
-        return;
-      }
-    }
-    // no
-    this.v.say('Ainz Ooal Gown', `"No." He does not even sound angry. "You were honest, and you may keep your life for it. Not theirs." ${what === 'all' ? 'Hekkeran draws his swords. Imina already has an arrow on the string.' : 'Arche makes a small sound, and Hekkeran steps in front of her with his swords out.'}`, [
-      { label: 'Stand with Foresight after all', fight: true, threat: this.threat(), fn: () => this.fightAinz('refused') },
-      { label: 'Stand aside', fn: () => this.standAside('"Stand aside," he says, and you do.') },
+  // ------------------------------------------------------------------ the two fights
+  // He means to fight them as a warrior would, to see what he has learnt. (The story has him try his sword on them.)
+  challenge(why) {
+    const first = why === 'truth' ? '"Good," he says, and sounds as if he means it.' : why === 'lie' ? 'The red lights move from Hekkeran to you. "You too, then."' : 'You draw, and beside you four people who have fought together for years draw with you, without a word.';
+    this.putAinz('ainz_warrior');
+    this.v.say('Ainz Ooal Gown', `${first}\n\nHe holds his staff out to one side without looking, and lets go of it, and it is not there any more. Then he puts his bony hand into the air as if into a cupboard and draws out a long black sword, and then a round shield, and settles it on his arm with great care, like someone who has been taught how and is trying to remember.\n\n"I have been learning to use these," says the master of the Tomb. "My own people are too polite to tell me how badly it goes. You will not be. No magic. Only this." He raises the shield. "Come. Teach me something."\n\n"He's a caster," Arche whispers. "He must be a caster. Why is he holding a sword?"`, [
+      { label: 'Fight', fight: true, threat: this.threat(), fn: () => this.fightFighter(why) },
+      { label: 'Step away from them after all', fn: () => this.standAside('"No?" He lowers the sword a little. "Sensible."') },
     ]);
   }
-  dropFolk(id) { this.v.drop('raid_' + id); }
-  // Let go, all of you, your memories taken (he granted it, or you beat him)
-  spared(text) {
-    const g = this.g;
-    g.setFlag('workers.spared', 1);
-    this.out.how = 'spared';
-    this.v.say('Ainz Ooal Gown', text, [{ label: 'Continue', fn: () => this.leave() }]);
-  }
-  // ------------------------------------------------------------------ the fight
-  // You and the four of them against the master of the Tomb (level 100). He does not want you dead: beaten, you are
-  // put out of the Tomb with the night taken from you; beat him, and he lets you all go.
-  fightAinz(why) {
-    const g = this.g, ids = why === 'three' ? this.here().filter((id) => id !== 'arche') : this.here();
+  // Beaten here, or in the fight after it, you are not killed: it is over for them, and the night is taken from you.
+  fight(foe, title, then) {
+    const g = this.g, allies = this.friends();
+    for (const u of allies) u.hint = null;
     this.out.fought = true;
     g.setFlag('workers.stood', 1);
-    CH.addKarma(this.S.player, 5);
-    const allies = ids.map((id) => foresightUnit(g, id, 'ally'));
-    for (const u of allies) u.hint = null;
     g.ui.closeScene(); g.mode = 'explore';
-    g.startBattle({ enemies: [ainzOnTheSand()], allies, title: 'Ainz Ooal Gown, in the Amphitheatre', canFlee: false, from: SPOT.ainz, meta: { workers: true, nazarick: true, lethal: false }, onEnd: (res) => {
+    g.startBattle({ enemies: [foe], allies, title, canFlee: false, from: SPOT.ainz, meta: { workers: true, nazarick: true, lethal: false }, onEnd: (res) => {
       g.mode = 'scene';
-      if (res.state === 'victory') {
-        NZ.addHeat(this.S, 20);
-        return this.spared('The skeleton goes down on one knee on the sand. Then it stands up again, unhurried, and dusts off its robe, and looks at you for a long time.\n\n"Enough," it says. "That was... instructive. I have not been hurt like that since—" It stops. "No matter. You will not remember it, and neither will they. Go home, all of you, and do not come back." It lifts a hand. "[Control Amnesia]."');
-      }
+      if (res.state === 'victory') return then();
       this.out.beaten = true;
-      for (const id of ids) this.dropFolk(id);
-      if (why === 'three') this.out.how = 'arche';
-      this.v.say('The sand', `The last thing you see clearly is Hekkeran going down with both his swords still in his hands. Then a bony hand rests on your forehead, almost gently.\n\n"You stood with them," says a voice from very far away. "Foolish, and not without merit. Forget." [Control Amnesia].`, [{ label: 'Continue', fn: () => this.leave() }]);
+      this.out.how = 'lost';
+      for (const id of this.here()) this.down('raid_' + id);
+      this.v.say('The sand', `The last thing you see clearly is Hekkeran going down with both his swords still in his hands, and Imina screaming his name, and then not screaming.\n\nThen a bony hand rests on your forehead, almost gently.\n\n"You stood with them," says a voice from very far away. "Foolish, and not without merit. Forget." [Control Amnesia].`, [{ label: 'Continue', fn: () => this.leave() }]);
     } });
   }
-  // You stand aside, and see it: the master of the Tomb against Foresight on the sand, fought out in front of you.
-  standAside(said, ids = this.here()) {
-    const g = this.g;
-    this.v.say('Ainz Ooal Gown', `${said}\n\nYou step back to the wall of the arena. Hekkeran looks at you once, and nods, as if he understands. Then he turns back to the thing in the black robe and draws his swords.`, [
-      { label: 'Watch', fn: () => this.watchFight(ids, 'aside') },
+  fightFighter(why) {
+    CH.addKarma(this.S.player, 5);
+    this.fight(ainzFighter('enemy', { truth: { waits: 2, toying: 2 }, drawn: { waits: 1, toying: 2 } }[why] || {}), 'Ainz Ooal Gown, with a sword and a shield', () => this.revealed());
+  }
+  // the warrior beaten: he puts the sword away, and shows them what he is
+  revealed() {
+    const g = this.g, v = this.v;
+    this.beatFighter = true;
+    g.placePlayer({ x: SPOT.you.x, y: BASE + 1, z: SPOT.you.z }, SPOT.you.yaw);
+    this.putAinz('ainz_unmasked');
+    v.say('Ainz Ooal Gown', `The black sword goes spinning across the sand, and the shield after it, in two pieces. Hekkeran is laughing, high and breathless. "We did it. We did it! Did you see—"\n\n"So that is how far it takes me," says the master of the Tomb. He is looking at his empty hand with real interest. He does not sound like someone who has lost. "Thank you. That was very useful."\n\nHe puts out the hand, and a golden staff is in it, seven serpents with a jewel in the mouth of each. With the other he slides a ring off one finger.\n\nArche makes a noise you have never heard a person make, and folds up on the sand with both hands over her mouth. "Tenth tier," she says between her fingers. "It's more than tenth tier. There's no end to it. There's no end—"\n\n"I am not a warrior," says Ainz Ooal Gown. "I am a magic caster, and this is my house. Let us begin again."`, this.againOpts(true));
+  }
+  againOpts(rest) {
+    return [
+      { label: 'Face him as he is', fight: true, threat: this.threat(ainzHimself()), fn: () => this.fightHimself() },
+      ...(rest ? [{ label: 'Ask for a moment to see to your wounds', fn: () => this.breather() }] : [{ label: 'Not yet', fn: () => {} }]),
+      { label: 'Step away from Foresight', fn: () => this.standAside('"You have done more than enough," he says. "Stand aside."', true) },
+    ];
+  }
+  // He lets you have it: you are free on the sand to use what you carry, and he waits until you speak to him.
+  breather() {
+    this.resting = true;
+    this.g.ui.toast('He waits, leaning on his staff. Use your potions and your healing, then speak to Ainz Ooal Gown when you are ready.', 8000);
+  }
+  fightHimself() {
+    this.resting = false;
+    this.fight(ainzHimself(), 'Ainz Ooal Gown, master of the Great Tomb', () => this.won());
+  }
+  // Beaten, and not killed: his Guardians would have your head for it, and he holds them off.
+  won() {
+    const g = this.g, v = this.v, S = this.S, N = NZ.naz(S);
+    this.out.how = 'won';
+    g.setFlag('workers.spared', 1);
+    g.setFlag('foresight.owe', S.t);
+    CH.addKarma(S.player, 15);
+    CH.addDeed?.(S.player, 'protected', 4);
+    N.stance = 'enemy'; N.met ||= S.t || 1; N.summonAt = 0;
+    N.heat = Math.min(N.heat || 0, 20); N.huntDue = false; // he has called them off: only something new sends hunters after you
+    S.factions.nazarick = Math.min(S.factions.nazarick || 0, -40);
+    g.placePlayer({ x: SPOT.you.x, y: BASE + 1, z: SPOT.you.z }, SPOT.you.yaw);
+    const there = Object.keys(GUARD).filter((id) => !NZ.isFallen(S, id, S.t));
+    for (const id of there) v.put(id, { ...GUARD[id], y: BASE + 1 }, { talk: `Look at ${GNAME[id]}`, id: 'raid_g_' + id, name: GNAME[id] });
+    NZ.meetFolk(S, there);
+    const has = (id) => there.includes(id), rush = [
+      has('albedo') ? 'A woman in white with black wings is between you and him before he has finished falling, and the look on her lovely face is not a human one.' : null,
+      has('shalltear') ? 'A pale girl in a black dress has hold of the air beside your throat.' : null,
+      has('cocytus') ? 'Something huge and blue has come down off the wall with frost pouring from its jaws and a weapon in every hand.' : null,
+      has('demiurge') ? 'A man in a red suit is smiling, and there are flames under his skin.' : null,
+    ].filter(Boolean).join(' ');
+    v.say('Ainz Ooal Gown', `The staff goes down into the sand, and he goes down after it, onto one knee. The golems in the stands are on their feet. All of them.\n\n${rush} Aura's whip is off her belt. Even the boy with the staff has stopped looking frightened.\n\n"Ainz-sama." It might be any of them. "Give us the word. Please. Give us the word."\n\n"Enough."\n\nHe says it quite softly, and nobody on the sand moves.\n\n"I set the rules, and they kept to them, and I lost." He gets up, a little at a time, and leans on the staff. "Twice. I will not have it said that Nazarick answered that with a crowd." He looks at them, one after another, and one after another they step back. ${has('albedo') ? 'The one in white is last.' : 'It takes a while.'}`, [
+      { label: 'Say nothing', fn: () => this.interest() },
+      { label: `"I came for them. Not for you."`, fn: () => this.interest(true) },
     ]);
-    void g;
+  }
+  interest(spoke = false) {
+    const S = this.S;
+    this.v.say('Ainz Ooal Gown', `${spoke ? '"I know," he says. "That is the part that interests me."\n\n' : ''}He walks across the sand to you, and stands there, a head taller than you are, looking down.\n\n"${S.player.name}," he says, as if he were putting it away somewhere safe. "I will remember that. You broke into my house and struck me down in it, so you are an enemy of the Great Tomb of Nazarick, from tonight, and I will not pretend otherwise. But I have been here a long time, and I had begun to think there was nobody in this world worth the trouble of remembering." The red lights go to Foresight, who are holding each other up. "Take them. You have paid for them. I will not even take the night out of your heads. I would like you to remember it."\n\nHe lifts a hand, and the dark opens under all of you.\n\n"Get stronger," says Ainz Ooal Gown. "And then come back."\n\n(You are the Tomb's enemy now. Its master has called his people off for tonight: they send hunters after you only if you give them new cause.)`, [{ label: 'Continue', fn: () => this.g.leaveTomb('surface') }]);
+  }
+  // ------------------------------------------------------------------ the bargain
+  // You serve him: ask, on the sand or from the box, and he grants it to one he values highly enough (FREE_FAVOR), and
+  // to nobody else. No luck in it, and nothing lost by asking.
+  askOpts() {
+    const S = this.S;
+    return [
+      { label: askLabel(S), fn: () => this.bargain() },
+      { label: 'Say nothing, and step away from them', fn: () => this.standAside('"Nothing?" says the master of the Tomb. "Then stand aside."') },
+    ];
+  }
+  bargain(box = false) {
+    const g = this.g, S = this.S;
+    CH.raiseSkill(S.player, 'persuasion', 3);
+    if (!canFree(S)) {
+      this.v.say('Ainz Ooal Gown', `${box ? 'Lupusregina passes it on with a [Message], pouting. On the sand the master of the Tomb stops, and lifts his skull toward the box, toward you.' : 'You ask him for all four of them. You ask him well. He hears you out to the end, which is more than the others got.'}\n\n"You have been useful to me," ${box ? 'his voice says in your head' : 'he says'}, "and you may go on being useful. But this is a great deal to ask of me, and you have not yet done a great deal." There is no anger in it at all. "No."\n\n(He would grant it to one with ${FREE_FAVOR} favour. You have ${Math.floor(NZ.naz(S).favor || 0)}.)`, [
+        { label: 'Watch', fn: () => this.watchFight(this.here(), box ? 'box' : 'aside') },
+        { label: 'Look away', fn: () => (box ? this.watchAfter() : this.asideAfter()) },
+      ]);
+      return;
+    }
+    this.out.how = 'freed';
+    g.setFlag('workers.spared', 1);
+    g.setFlag('foresight.owe', S.t);
+    CH.addKarma(S.player, 10);
+    this.v.say('Ainz Ooal Gown', `${box ? 'Lupusregina passes it on with a [Message], and her eyebrows go up and stay up. On the sand the master of the Tomb stops, and lifts his skull toward the box, toward you.' : 'You ask him for all four of them: their lives, and the door, and their heads left as they are. Behind you nobody is breathing.'}\n\nHe says nothing for a long time.\n\n"I had plans for these," ${box ? 'his voice says in your head' : 'he says'} at last. "I dislike changing my plans. But I look at what you have done for this house, and I find that I dislike refusing you more." He turns the red lights on the four of them, and Arche's knees give, and Roberdyck catches her. "You came here to rob my friends. You are alive because of the one ${box ? 'up there' : 'standing next to you'}, and for no other reason. You will remember all of this, so that you do not forget that either. Go."\n\n"Everybody out, then," says ${box ? 'Lupusregina, and sighs, and snaps her fingers' : 'the dark-elf girl, sounding disappointed'}, and a Gate opens on the ${box ? 'carpet beside you, and another on the sand below' : 'sand'}.`, [{ label: 'Step into the Gate', fn: () => g.leaveTomb('surface') }]);
+  }
+  dropFolk(id) { this.v.drop('raid_' + id); }
+  // You stand aside, and see it: the master of the Tomb against Foresight on the sand, fought out in front of you.
+  // spent: he has put the sword away already, and there is no fight left to see
+  standAside(said, spent = false) {
+    this.v.say('Ainz Ooal Gown', `${said}\n\nYou step back to the wall of the arena. Hekkeran looks at you once, and nods, as if he understands. Then he turns back to the thing in the black robe and lifts his swords.`, [
+      ...(spent ? [] : [{ label: 'Watch', fn: () => this.watchFight(this.here(), 'aside') }]),
+      { label: 'Look away', fn: () => this.asideAfter() },
+    ]);
   }
   // the bout, from where you stand (the guild's box, or by the wall of the sand)
   watchFight(ids, how) {
@@ -579,33 +666,39 @@ export class WorkersRaid {
     const seat = how === 'box' ? BOX : { x: 58, y: BASE + 1, z: 159 };
     for (const id of ids) { const e = v.find('raid_' + id); if (e) e.model.visible = false; }
     if (this.ainz) this.ainz.model.visible = false;
-    g.spectateBout(null, null, null, { units: { a: folk, b: [ainzOnTheSand()] }, mid: SAND, seat, bell: false, title: 'Ainz Ooal Gown against Foresight', nameA: 'Foresight', nameB: 'Ainz Ooal Gown',
+    this.putAinz('ainz_warrior');
+    this.ainz.model.visible = false;
+    g.spectateBout(null, null, null, { units: { a: folk, b: [ainzFighter('enemy', { waits: 2, toying: 4 })] }, mid: SAND, seat, bell: false, title: 'Ainz Ooal Gown against Foresight', nameA: 'Foresight', nameB: 'Ainz Ooal Gown',
       note: how === 'box' ? 'from the guild\'s box' : 'from the wall of the arena', from: how === 'box' ? 'From the guild\'s box' : 'From the wall of the sand', onDone: (r) => {
         g.mode = 'scene';
         for (const id of ids) { const e = v.find('raid_' + id); if (e) { e.model.visible = true; e.state = 'dead'; e.pose = 'dead'; } }
         if (this.ainz) this.ainz.model.visible = true;
-        if (r.winner === 'a') { // they beat him: he lets them go, the night taken from them
-          NZ.addHeat(S, 10);
-          for (const id of ids) { const e = v.find('raid_' + id); if (e) { e.state = 'idle'; e.pose = 'idle'; } }
-          if (ids.length === 4) return this.spared('Against everything you have ever heard of him, the master of the Tomb stands back from the four of them with his robe smoking.\n\n"Enough," he says. "Well fought. You have bought your lives. Not your memories." He lifts a hand. "[Control Amnesia]."');
-        }
-        return how === 'box' ? this.watchAfter() : this.asideAfter(ids);
+        return how === 'box' ? this.watchAfter(r) : this.asideAfter(r);
       } });
   }
-  asideAfter(ids) {
-    const arche = !ids.includes('arche') && this.here().includes('arche');
-    this.v.say('The sand', `It does not take long. It was never going to.${arche ? ' At least the girl is not here to see it.' : ''}\n\nWhen it is over the skeleton turns and walks back across the sand to you, and the dark-elf girl yawns. "You told me the truth," he says, "or you had the sense to stand aside. Either way, you will not remember it." A bony hand on your forehead, almost gentle. "[Control Amnesia]."`, [{ label: 'Continue', fn: () => this.leave() }]);
+  // (should the four of them put the warrior down by themselves, he only puts the sword away and does it as himself)
+  asideAfter(r = null) {
+    const S = this.S, own = serves(S);
+    for (const id of this.here()) this.down('raid_' + id);
+    const t = r?.winner === 'a' ? 'Against all sense, the four of them put him down. The black sword goes spinning away across the sand, and Hekkeran is laughing. Then the master of the Tomb gets up, and takes a ring off one finger, and says one word you do not know. All four of them lie down on the sand at once, quite gently, and do not get up.' : 'It does not take long. It was never going to.';
+    if (own) return this.v.say('The sand', `${t}\n\nWhen it is over the skeleton stands there a while with the sword hanging from his hand. "Too slow on the left," he says, to himself. Then, to you: "You may go. Come by the front door next time." A Gate opens on the sand.`, [{ label: 'Step into the Gate', fn: () => { this.out.aside = true; this.g.leaveTomb('surface'); } }]);
+    this.v.say('The sand', `${t}\n\nWhen it is over the skeleton turns and walks back across the sand to you, and the dark-elf girl yawns. "You had the sense to stand aside," he says. "You will not remember it." A bony hand on your forehead, almost gentle. "[Control Amnesia]."`, [{ label: 'Continue', fn: () => this.leave() }]);
   }
   // Out: woken on the grass outside Carne Village in the morning, the night gone from your head (game.js leaveTomb)
   leave() { this.g.leaveTomb('carne'); }
   // after leaving: what you remember (nothing), and what the journal knows
   afterword() {
     const g = this.g, o = this.out, S = this.S;
+    if (o.how === 'won' || o.how === 'freed') return this.outside();
+    if (o.aside) {
+      g.journal('You went down into the Great Tomb of Nazarick with the workers, and stood by while its master killed Foresight on the sand of the Amphitheatre. He let you go, as one of his own.', true);
+      return this.v.say('Outside the Tomb', 'The Gate lets you out at the doors of the mausoleum, in the dark. They are shut. The grass is trampled where the workers stood, and there is nobody on it but you.');
+    }
     if (this.v.why === 'raidwatch') {
       // you remember all of it: Foresight's end (if they were there), and whatever else Lupusregina showed you
       const beast = hamsukeIn(S) ? 'Hamsuke' : 'one of Aura\'s beasts';
       const seen = [
-        this.hadForesight ? ({ lost: 'You watched from the guild\'s box of the Amphitheatre as the master of the Tomb killed Foresight on the sand.', mine: 'You went down onto the sand of the Amphitheatre and killed Foresight yourself, while the master of the Tomb watched.', arche: 'You asked the master of the Tomb for the girl, Arche of Foresight, and he gave her to you: she went home with the night taken from her head. The other three died on the sand.', spared: 'Foresight beat the master of the Tomb on the sand of the Amphitheatre, and he let them go, their memories taken.' })[o.how] : null,
+        this.hadForesight ? ({ lost: 'You watched from the guild\'s box of the Amphitheatre as the master of the Tomb killed Foresight on the sand.', mine: 'You went down onto the sand of the Amphitheatre and killed Foresight yourself, while the master of the Tomb watched.' })[o.how] : null,
         o.tenmu === 'lost' ? `You watched ${beast} kill Erya Uzruth of Tenmu on the sand; his own elves laughed at him.` : o.tenmu === 'saved' ? `You watched Erya Uzruth of Tenmu beat ${beast} on the sand; the master let him go, his memory taken.` : null,
         o.hm === 'lost' ? 'Through the bars of the Black Capsule you watched Kyouhukou\'s swarm take Gringham and Heavy Masher.' : o.hm === 'saved' ? 'Through the bars of the Black Capsule you watched Gringham and Heavy Masher beat Kyouhukou; the master let them go, their memories taken.' : null,
         o.hm5 === 'lost' ? 'In the Room of Truth on the Fifth Floor you watched Neuronist Painkill\'s Torturers take Dolf, the fifth man of Heavy Masher, and strap him to her table.' : o.hm5 === 'saved' ? 'In the Room of Truth on the Fifth Floor you watched Dolf of Heavy Masher beat Neuronist Painkill\'s Torturers; the master let him go, his memory taken.' : null,
@@ -616,15 +709,27 @@ export class WorkersRaid {
     }
     if (o.beaten) for (const c of g.partyChars()) c.hp = Math.max(1, c.hp);
     // who woke beside you outside Carne: whoever came out of it alive with you
-    const woke = [o.how === 'spared' ? 'Foresight, all four of them' : null, o.hm === 'saved' ? 'Gringham and three of Heavy Masher' : null, o.hm5 === 'saved' ? 'Dolf of Heavy Masher' : null, o.tenmu === 'saved' ? 'Erya Uzruth' : null].filter(Boolean);
+    const woke = [o.hm === 'saved' ? 'Gringham and three of Heavy Masher' : null, o.hm5 === 'saved' ? 'Dolf of Heavy Masher' : null, o.tenmu === 'saved' ? 'Erya Uzruth' : null].filter(Boolean);
     let t = 'You went into the Great Tomb of Nazarick with the workers. You remember the stair going down, and nothing after it, until you woke on the grass outside Carne Village.';
     t += woke.length ? ` ${andList(woke)} woke beside you, with no more idea how they got there than you have.` : '';
-    if (o.how === 'arche') t += ' Of Foresight, only Arche has been seen since: she walked home to Arwintar, knowing as little as you.';
     t += ' None of the others came out.';
     g.journal(t.replace(/^./, (c) => c.toUpperCase()), true);
     const last = o.team === 'hm' ? 'Gringham\'s broad back going down ahead of you' : o.team === 'hm5' ? 'Dolf digging at the gilt on a carving with his knife' : o.team === 'tenmu' ? 'Erya Uzruth complaining about the damp' : 'Hekkeran grinning over his shoulder at you';
-    const who = [o.how === 'spared' ? 'Hekkeran, Imina, Roberdyck and Arche' : null, o.hm === 'saved' ? 'Gringham and three of his men' : null, o.hm5 === 'saved' ? 'Dolf of Heavy Masher, the youngest of them' : null, o.tenmu === 'saved' ? 'Erya Uzruth, his sword across his knees' : null].filter(Boolean);
+    const who = [o.hm === 'saved' ? 'Gringham and three of his men' : null, o.hm5 === 'saved' ? 'Dolf of Heavy Masher, the youngest of them' : null, o.tenmu === 'saved' ? 'Erya Uzruth, his sword across his knees' : null].filter(Boolean);
     return this.v.say('Outside Carne Village', `You wake in wet grass with the sun in your eyes, outside the fence of Carne Village. Your head aches. You remember a stair going down into the dark under a white tomb, and torches, and ${last}. After that there is nothing at all.${o.beaten ? ' Every bone in your body hurts, and you do not know why.' : ''}${who.length ? `\n\nOthers are sitting up in the grass around you, holding their heads: ${andList(who)}. None of them knows how they got here either.` : ''}`);
+  }
+
+  // Out of the Tomb with Foresight, all of you remembering it; and then they ask to join you (game/owed.js)
+  outside() {
+    const g = this.g, o = this.out, won = o.how === 'won', here = this.here();
+    for (const id of here) if (this.S.npcs[id]) remember(this.S.npcs[id], dayOf(this.S.t), won ? 'Stood with us against the master of the Tomb, and beat him, and got us out alive' : 'Asked the master of the Tomb for our lives, and got them', { aff: 40, trust: 40 });
+    const others = [o.hm === 'saved' ? 'Gringham and three of his men' : null, o.hm5 === 'saved' ? 'Dolf of Heavy Masher' : null, o.tenmu === 'saved' ? 'Erya Uzruth' : null].filter(Boolean);
+    const rest = others.length ? ` ${andList(others)} ${others.length > 1 || o.hm === 'saved' ? 'were' : 'was'} let go before you, with the night taken out of ${others.length > 1 || o.hm === 'saved' ? 'their heads' : 'his head'}.` : '';
+    g.journal(won ? `You stood with Foresight on the sand of the Amphitheatre under the Great Tomb of Nazarick, and beat its master, Ainz Ooal Gown: first as the warrior he was playing at, and then as himself. He held his Guardians off you, said he would remember your name, and set you and Foresight down outside, alive. You are the Tomb's enemy now.${rest}`
+      : `You bargained with the master of the Great Tomb of Nazarick for the lives of Foresight, and because of all you have done for him he gave them to you. They remember everything.${rest}`, true);
+    this.v.say('Outside the Tomb', won ? `Grass. Stars, real ones. The doors of the mausoleum are shut behind you as if they had never been open.\n\nImina sits down where she is and starts to laugh, and then it is not laughing, and Hekkeran sits down next to her and puts his arms round her and does not make a joke. Roberdyck is thanking the gods by name, one after another. Arche is looking at you. "I saw what he was," she says. "I saw all of it. And you hit him."${rest}`
+      : `Grass. Stars, real ones. The doors of the mausoleum are shut behind you as if they had never been open.\n\nNobody says anything for a while. Roberdyck is thanking the gods by name, one after another. Imina has hold of Hekkeran's sleeve. "That thing down there," Hekkeran says at last. "It could have done it with one finger. It was going to. And it stopped because you asked." He looks at ${here.length > 1 ? 'the others' : 'the doors'}. "I don't know what you are to it. I'm not going to ask. But I know what we'd be without you."${rest}`,
+      [{ label: 'Continue', fn: () => OW.ask(g, 'foresight', { here: true }) }]);
   }
 
   // ------------------------------------------------------------------ watching, as the Tomb's servant
@@ -639,7 +744,7 @@ export class WorkersRaid {
     // Tenmu are on the sand first, with the beast that will test them; Foresight are brought down after
     for (const k of ['erya', ...ELVES]) this.putWorker(k, TSPOT[k]);
     this.putBeast();
-    this.ainz = v.put('ainz', { ...SPOT.ainz, y: BASE + 1 }, { talk: 'Look at Ainz Ooal Gown', id: 'raid_ainz', name: 'Ainz Ooal Gown', reach: 5 });
+    this.ainz = v.put('ainz_unmasked', { ...SPOT.ainz, y: BASE + 1 }, { talk: 'Look at Ainz Ooal Gown', id: 'raid_ainz', name: 'Ainz Ooal Gown', reach: 5 });
     v.put('aura', { ...SPOT.aura, y: BASE + 1 }, { talk: 'Look at Aura', id: 'raid_aura', name: 'Aura Bella Fiora' });
     v.put('mare', { ...SPOT.mare, y: BASE + 1 }, { talk: 'Look at Mare', id: 'raid_mare', name: 'Mare Bello Fiore' });
     NZ.meetFolk(S, ['lupusregina', 'ainz', 'aura', 'mare']);
@@ -688,14 +793,14 @@ export class WorkersRaid {
   clearCapsule() { this.v.torch = null; for (const id of [...HMK.map((k) => 'raid_' + k), 'raid_kyou', ...[0, 1, 2, 3, 4, 5].map((i) => 'raid_roach' + i)]) this.v.drop(id); this.kyou = null; }
   // Tenmu off the sand once their test is over, so Foresight can be brought down onto it
   clearTenmu() { for (const k of ['erya', ...ELVES]) this.v.drop('raid_' + k); if (this.beast) { this.v.drop('raid_beast'); this.beast = null; } }
-  // Foresight, for the master: watch them, go down and face them, or ask for the girl
+  // Foresight, for the master: watch them, go down and face them, or bargain for them
   foresightOpts() {
-    const g = this.g, S = this.S, N = NZ.naz(S), ask = N.rank >= 2 ? 1 : clamp(N.favor / 150, 0.05, 0.9);
+    const g = this.g, S = this.S;
     const folk = this.here(), show = (fn) => () => { this.foresightOnSand(); fn(); };
     return [
       { label: 'Watch Foresight face the master, from the box', fn: show(() => this.watchFight(folk, 'box')) },
       { label: 'Ask to go down and face Foresight yourself', fight: true, threat: g.threat(folk.map((id) => foresightUnit(g, id, 'enemy'))), fn: show(() => this.faceThem()) },
-      ...(folk.includes('arche') ? [{ label: `Ask the master to spare the girl of Foresight (${N.rank >= 2 ? 'an Agent may ask' : `${Math.round(ask * 100)}%`}; it costs you in his regard)`, fn: show(() => this.askForArche(ask)) }] : []),
+      { label: askLabel(S), fn: show(() => this.bargain(true)) },
     ];
   }
   // Foresight brought down onto the sand (Tenmu, if they are still there, are taken off it; their test went as the
@@ -725,28 +830,25 @@ export class WorkersRaid {
       this.v.say('The sand', 'They beat you down onto the sand, the four of them together, and Hekkeran stands over you with his swords and does not use them. Then a shadow falls over all of you, and the master of the Tomb steps past you as if you were not there. "Lie still," he says. "I will finish what you started."\n\nIt does not take long.\n\n(Favour with Nazarick: -5.)', [{ label: 'Go back up to the Gate', fn: () => this.watchOut() }]);
     } });
   }
-  askForArche(p) {
-    const S = this.S, ok = Math.random() < p, rest = this.here().filter((id) => id !== 'arche');
-    if (!ok) {
-      NZ.addFavor(S, -5);
-      return this.v.say('Lupusregina Beta', '"You want to ask him for one of them?" Lupusregina stares at you. Then she laughs. "No! Oh, no, no. He\'s busy. Watch, and be good." She does not pass it on.\n\n(Favour with Nazarick: -5.)', [{ label: 'Watch', fn: () => this.watchFight(this.here(), 'box') }]);
-    }
-    NZ.addFavor(S, -20);
-    this.S.flags['arche.spared'] = 1;
-    this.out.how = 'arche';
-    this.dropFolk('arche');
-    this.v.say('Ainz Ooal Gown', 'Lupusregina passes it on with a [Message], pouting. On the sand the master of the Tomb stops, and lifts his skull toward the box, toward you, for a long moment.\n\nThen he points one bony finger at the girl with the staff, and she is gone, as if she had never been there. "She goes home," his voice says in your head, "and remembers nothing of tonight. You will remember that you asked."\n\n(Favour with Nazarick: -20.)', [{ label: 'Watch the rest', fn: () => this.watchFight(rest, 'box') }]);
-  }
-  watchAfter() {
+  watchAfter(r = null) {
     const S = this.S;
-    if (this.out.how !== 'arche') { this.out.how = 'lost'; NZ.addFavor(S, 5); }
-    this.v.say('The guild\'s box', `It does not take long. It was never going to.\n\n"And that's that." Lupusregina stretches. "Fun, wasn't it? He'll be pleased you came." She snaps her fingers, and a Gate opens on the carpet behind you.${this.out.how === 'arche' ? '' : '\n\n(Favour with Nazarick: +5.)'}`, [{ label: 'Step into the Gate', fn: () => this.watchOut() }]);
+    this.out.how = 'lost';
+    NZ.addFavor(S, 5);
+    const t = r?.winner === 'a' ? 'Against all sense, the four of them put him down, and Lupusregina stops swinging her heels. Then the master of the Tomb gets up off the sand, and takes a ring off one finger, and says one word. All four of them lie down at once, quite gently, and do not get up.' : 'It does not take long. It was never going to.';
+    this.v.say('The guild\'s box', `${t}\n\n"And that's that." Lupusregina stretches. "Fun, wasn't it? He'll be pleased you came." She snaps her fingers, and a Gate opens on the carpet behind you.\n\n(Favour with Nazarick: +5.)`, [{ label: 'Step into the Gate', fn: () => this.watchOut() }]);
   }
   watchOut() { this.g.leaveTomb('back'); }
 
   // ------------------------------------------------------------------ talking, on the sand or in the box
   use(e) {
     const id = e.raid || e.tid;
+    if (this.resting && id === 'raid_ainz') return this.v.say('Ainz Ooal Gown', '"Take your time," says the master of the Tomb. He is leaning on the staff, and he has the air of someone who would be tapping a foot, if he had anything on it to tap. "I would not have it said that I beat the wounded."', this.againOpts(false));
+    if (this.resting && FORESIGHT_IDS.includes(id)) return this.v.say(...{
+      hekkeran: ['Hekkeran Termite', '"One more," Hekkeran says. His hands are shaking, and he looks at them until they stop. "Just one more. What\'s one more?"'],
+      imina: ['Imina', 'Imina is counting the arrows she has left, and then counting them again. "If we get out of here," she says, "I am never going underground again. Not even for a cellar."'],
+      roberdyck: ['Roberdyck Goltron', 'Roberdyck goes from one of them to the next with both hands full of light. "Stand still," he tells Hekkeran, and, to you, "I have a little left. I will keep it for you."'],
+      arche: ['Arche Eeb Rile Furt', 'Arche has got up. She is grey, and she is holding her staff in both hands. "My sisters are asleep," she says. "They don\'t know where I am. I have to be there when they wake up." She looks at the skeleton. "So."'],
+    }[id]);
     const lines = {
       hekkeran: ['Hekkeran Termite', '"Stay close," Hekkeran says, not taking his eyes off the skeleton. "And whatever happens, don\'t run. Things like that like it when you run."'],
       imina: ['Imina', 'Imina has an arrow on the string and is not breathing. "Level... I can\'t even see his level. Hekkeran. Hekkeran, I can\'t see it."'],

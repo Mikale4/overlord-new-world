@@ -126,6 +126,21 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Foresight can be saved from Ainz, and join your guild as a group (#373).** Owner: "The foresight can only be the
+  whole, the entire group of foresight ... only after you save them from Ainz ... If you defeat him [as a fighter],
+  then Ainz will reveal his true self, and then you must fight him again. And if you beat him ... Ainz won't be killed.
+  He'll just be defeated, and his guardians ... all going to want to attack you, but he will hold them off, and he will
+  take interest in you ... he will spare the foresight, and he will teleport all of you outside of the tomb." A servant
+  of the Tomb: "tell them to back away ... a very low percentage", "some people upset that want to fight you", "You must
+  have a tremendous amount of favor to bargain with Ainz", "you cannot challenge Ainz if you have this."
+  - **The owner's own exception to the canon-scenes rule:** these scenes with Ainz and the Guardians on screen were asked
+    for. The words are this game's own. It is not leave for more of them.
+  - `game/raid.js`: `ainzFighter` (MONSTERS.ainz_warrior) then `ainzHimself`; `againOpts`/`breather` between them;
+    `won`, `interest`, `bargain` (`FREE_FAVOR` 500, no chance in it), `asideAfter`; `afterword` asks through `game/owed.js`.
+  - `game/scenes.js`: `workersTurn`, `workersUpset`, `workersTurned` (flag `workers.turned`, outcome 'turned').
+  - Flag `foresight.owe` is what makes them ask. Hired away or warned off in Arwintar: alive, no `owe`. The old "ask for the
+    girl" and the odds of a plea are gone; `arche.spared` is still read for old saves.
+  - Tests: workersraid (the hundred days before the raid are lived once and copied), recruits, completion.
 - **Shalltear's Einherjar stays until it is killed, or she is (#376).** Owner: "Shalltear's clone skill ... should
   stay on the field for as long as it's alive", and "If Shalltear dies, then the clone dies as well."
   data/abilities.js einherjar: `summon.turns` 5 -> 99 and `bound: true`. 90 turns or more is the whole battle: those

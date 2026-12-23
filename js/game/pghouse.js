@@ -678,7 +678,7 @@ export const houseFaces = (T) => [...T.chars, ...T.mons.map((x) => ({ id: x.id, 
 // And each of them comes back stronger for every tournament match they lose in your world (S.cupBeaten, counted by
 // rpg/arena.js), by the ladder's own steps (growChar, growMon): a level, better gear, a level, a week of drills.
 // The tournament is not the gauntlet: that one is still the arena's own beasts and gladiators (rpg/arena.js).
-const workersLost = (S) => S?.arcsDone?.workers_raid != null && !S.flags?.['workers.spared']; // (they never come out)
+const workersLost = (S) => S?.arcsDone?.workers_raid != null && !S.flags?.['workers.spared'] && !S.flags?.['workers.turned']; // (they never come out)
 // The story's fighters on no team: Evileye, who has none of her own (owner's rule: she fights alone); Rigrit Bers Caurau
 // and Tsaindorcus Vaision (owner's rule: no team for them either); Azuth Aindra and Luisenberg Alberion of Red Drop;
 // and the rest the game fights anywhere, each in their own kit (data/monsters.js, sim/npcs.js, sim/teamup.js

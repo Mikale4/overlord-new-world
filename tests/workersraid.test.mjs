@@ -1,8 +1,9 @@
 // The workers' raid on the Tomb (sim/director.js workers_leave, workers_raid, workers_back; sim/live_events.js; game/
 // scenes.js s_workers_leave, s_workers_raid; game/raid.js): the morning they set out from Arwintar you can warn
 // Foresight off, pay them, ride with them or let them go; the night they go in you can go down with them and stand
-// with them before the master of the Tomb, tell him the truth and ask for their lives, or stand aside; serving the
-// Tomb, you can watch from the guild's box, face them yourself, or ask for the girl. Each way ends differently.
+// with them before the master of the Tomb, who fights as a warrior and then as himself, or stand aside; serving the
+// Tomb, you can tell them all to turn back at the doors, bargain with him for their lives, watch from the guild's box,
+// or face them yourself. Saved, all four ask to join your guild, if you have one and land (game/owed.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -18,6 +19,8 @@ const { TIMELINE, EVENT_BY_ID, outcome, dueSoon, divergences } = await import('.
 const { LIVE, INVOLVES } = await import('../js/sim/live_events.js');
 const NZ = await import('../js/rpg/nazarick.js');
 const RAID = await import('../js/game/raid.js');
+const OW = await import('../js/game/owed.js');
+const EST = await import('../js/rpg/estate.js');
 const { HOUSE5, TOMB } = await import('../js/world/tomb.js');
 const { B } = await import('../js/data/blocks.js');
 const { DAY, HOUR } = await import('../js/sim/time.js');
@@ -80,9 +83,18 @@ function fire(g, id) {
   assert.ok(g.scenes.start(ev.scene, ev));
   return ev;
 }
-// up to just before the raid, with everything before it as the story has it
+// up to just before the raid, with everything before it as the story has it. The hundred days before it are lived
+// through once, and every game that has not gone past them yet starts from there (keeping what the test gave it: how it
+// stands with the Tomb, a guild, land).
+let eve = null;
 function toRaid(g) {
-  until(g, EVENT_BY_ID.workers_raid.t - 2 * HOUR);
+  const t = EVENT_BY_ID.workers_raid.t - 2 * HOUR, S = g.S;
+  if (!eve) { const b = makeGame(); until(b, t); eve = JSON.stringify(b.S); }
+  if (S.t < t) {
+    const own = Object.fromEntries(['naz', 'guild', 'estate'].filter((k) => S[k]).map((k) => [k, S[k]]));
+    for (const k of Object.keys(S)) delete S[k];
+    Object.assign(S, JSON.parse(eve), own);
+  }
   assert.equal(outcome(g.S, 'workers_leave'), 'story');
   g.placePlayer({ x: T.x + 6, z: T.z + 40 }, Math.PI);
 }
@@ -145,7 +157,7 @@ test('put to you wherever you are; asked there outside the Pavilion in Arwintar,
   assert.ok(!shown[0].go.some((q) => q[0] === 'arche') && shown[1].go.some((q) => q[0] === 'arche'), 'warned off: back inside');
 });
 
-test('warned off outside the Pavilion: Foresight stay, the others go in without them, and the four can join your guild', () => {
+test('warned off outside the Pavilion: Foresight stay, the others go in without them; alive, and friends, but they never had to be saved', () => {
   const g = makeGame(), S = g.S;
   S.abroad = { region: 'arwintar' };
   NZ.naz(S).met = true; // you have stood in the Tomb: you know what is down there
@@ -164,7 +176,8 @@ test('warned off outside the Pavilion: Foresight stay, the others go in without 
   assert.deepEqual(alive(g), F);
   assert.ok(S.flags['foresight.saved']);
   assert.ok(S.journal.some((j) => /turned down/.test(j.text || j)));
-  assert.ok(g.foresightJoins('arche'));
+  S.estate = EST.newEstate('meadow', S.t);
+  assert.equal(OW.owes(g, 'foresight'), null, 'they do not ask to join for it');
   assert.ok(divergences(S).some((d) => d.id === 'workers_leave' && /talked Foresight out/.test(d.note)));
 });
 
@@ -197,12 +210,18 @@ test('a servant of the Tomb who warns them off pays for it; turned down, you can
   assert.match(INVOLVES.workers_raid(h), /rode out/);
 });
 
-test('with the workers into the Tomb: tell its master the truth and ask for all of them, and all of you wake by Carne', () => {
+const down = (g) => { pick(g, /Follow the workers down|Go down with Foresight/); pick(g, /Stay with Foresight/); pick(g, /Step in after him/); };
+const settle = (g) => { g.S.guild = { name: 'Red Test', members: [], rooms: {} }; g.S.estate = EST.newEstate('meadow', g.S.t); };
+const servant = (g, favor) => { const N = NZ.naz(g.S); N.stance = 'servant'; N.favor = favor; N.rank = NZ.rankFor ? NZ.rankFor(favor) : 2; };
+
+test('stand with Foresight: the master of the Tomb as a warrior, then as himself; beat both, and he spares all of you, and they ask to join', () => {
   const g = makeGame(), S = g.S;
+  settle(g);
   toRaid(g);
   g.setFlag('workers.joined', 1);
   fire(g, 'workers_raid');
   assert.match(g.shown.text, /Hekkeran looks back at you/);
+  assert.ok(!g.shown.opts.some((o) => /turn back/.test(o.label)), 'only the Tomb\'s servant would stand in its doors');
   pick(g, /Go down with Foresight/);
   assert.ok(g.tomb?.raid && g.city?.tomb);
   assert.equal(g.scenes.active.ev.id, 'workers_raid', 'the event waits on you in the Tomb');
@@ -216,52 +235,79 @@ test('with the workers into the Tomb: tell its master the truth and ask for all 
   const P = g.player.body.pos;
   assert.ok(Math.hypot(P.x - RAID.SAND.x, P.z - RAID.SAND.z) < 10, 'on the sand of the Amphitheatre');
   assert.equal(g.save('1'), false, 'nothing is saved inside the Tomb');
-  g.tomb.use(g.tomb.find('raid_arche'));
-  assert.match(g.shown.text, /Tenth tier/);
-  pick(g, /Continue/);
   // nothing else of the story while you are inside
   until(g, S.t + 10 * 60);
   assert.equal(outcome(S, 'workers_raid'), null);
-  g.tomb.say('again', 'again', [{ label: 'Back', fn: () => g.tomb.raid.trap() }]);
-  pick(g, /Back/);
   pick(g, /tell him the truth/);
   assert.match(g.shown.text, /The truth/);
-  const r = Math.random; Math.random = () => 0;
-  pick(g, /let all of you go/);
-  Math.random = r;
-  assert.match(g.shown.text, /Control Amnesia/);
+  pick(g, /Stand with Foresight/);
+  // first the sword and the shield
+  assert.match(g.shown.text, /round shield/);
+  assert.ok(g.shown.opts.find((o) => /^Fight/.test(o.label)).threat, 'the danger is shown');
+  pick(g, /^Fight/);
+  let foe = g.fought.enemies[0];
+  assert.equal(foe.mid, 'ainz_warrior');
+  assert.equal(foe.lvl, 100);
+  assert.equal(foe.waits, 2, 'the first blows are yours, for the truth');
+  assert.deepEqual(g.fought.allies.map((u) => u.name), ['Hekkeran Termite', 'Imina', 'Roberdyck Goltron', 'Arche Eeb Rile Furt']);
+  assert.ok(g.fought.allies.every((u) => u.lvl >= 14 && !u.controlled), 'as themselves, on their own judgement');
+  endFight(g, 'victory');
+  // then he shows you what he is; he gives you a moment first, if you ask
+  assert.match(g.shown.text, /I am a magic caster, and this is my house/);
+  pick(g, /moment to see to your wounds/);
+  assert.equal(g.mode, 'explore', 'free on the sand, to use what you carry');
+  g.tomb.use(g.tomb.find('raid_arche'));
+  assert.match(g.shown.text, /My sisters are asleep/);
+  pick(g, /Continue/);
+  g.tomb.use(g.tomb.find('raid_ainz'));
+  assert.match(g.shown.text, /Take your time/);
+  pick(g, /Face him as he is/);
+  foe = g.fought.enemies[0];
+  assert.equal(foe.mid, 'ainz');
+  assert.ok(g.fought.allies.length === 4 && g.fought.meta.nazarick && g.fought.meta.lethal === false);
+  endFight(g, 'victory');
+  // his Guardians would have your head for it, and he holds them off
+  assert.ok(['albedo', 'shalltear', 'cocytus', 'demiurge'].every((id) => g.tomb.find('raid_g_' + id)));
+  assert.match(g.shown.text, /Give us the word/);
+  pick(g, /Say nothing/);
+  assert.match(g.shown.text, /an enemy of the Great Tomb of Nazarick/);
+  assert.match(g.shown.text, /I will remember that/);
+  const N = NZ.naz(S);
+  assert.equal(N.stance, 'enemy');
+  assert.ok(N.heat <= 20 && !N.huntDue, 'no hunters for this');
+  assert.ok(!NZ.isFallen(S, 'ainz', S.t), 'beaten, not killed');
   pick(g, /Continue/);
   assert.ok(!g.tomb && !g.city, 'out, on the borderlands\' map');
   assert.equal(outcome(S, 'workers_raid'), 'spared');
   assert.deepEqual(alive(g), F);
-  assert.equal(Math.round((S.t % DAY) / HOUR), 7, 'you wake in the morning');
-  const C = PLACES.carne;
-  assert.ok(Math.hypot(P.x - C.x, P.z - C.z) < 40, 'outside Carne');
-  assert.equal(g.shown.title, 'Outside Carne Village');
-  assert.match(g.shown.text, /sitting up in the grass around you, holding their heads: Hekkeran, Imina, Roberdyck and Arche/);
+  assert.equal(g.shown.title, 'Outside the Tomb');
+  assert.ok(Math.hypot(P.x - T.x, P.z - T.z) < 40, 'by its doors');
+  assert.ok(S.journal.some((j) => /first as the warrior he was playing at, and then as himself/.test(j.text || j)));
   pick(g, /Continue/);
+  // and they ask, all four of them
+  assert.match(g.shown.text, /You have a guild\. You have land/);
+  pick(g, /Welcome all four of them/);
+  assert.ok(F.every((id) => S.npcs[id].guildNPC));
+  pick(g, /Continue/);
+  assert.equal(g.mode, 'explore');
+  assert.equal(OW.owes(g, 'foresight'), null, 'asked and answered');
   until(g, at(102));
-  assert.ok(S.flags['foresight.saved']);
-  assert.ok(F.every((id) => !S.npcs[id].away && S.npcs[id].alive));
-  assert.ok(S.journal.some((j) => /nothing in their heads/.test(j.text || j)));
-  assert.ok(divergences(S).some((d) => d.id === 'workers_raid' && /memories taken/.test(d.note)));
+  assert.ok(F.every((id) => S.npcs[id].alive && S.npcs[id].guildNPC));
+  assert.ok(!S.journal.some((j) => /back at the Singing Apple/.test(j.text || j)), 'they went home with you, not to Arwintar');
+  assert.ok(divergences(S).some((d) => d.id === 'workers_raid' && /You saved Foresight/.test(d.note)));
 });
 
-test('Hekkeran\'s lie: stand with them against the master of the Tomb and lose, and only you wake; beat him, and he lets all of you go', () => {
+test('lose to him, as the warrior or as himself, and that is the end of it: they die, and you wake by Carne', () => {
   const g = makeGame(), S = g.S;
+  settle(g);
   toRaid(g);
   fire(g, 'workers_raid');
-  pick(g, /Follow the workers down/);
-  pick(g, /Stay with Foresight/);
-  pick(g, /Step in after him/);
+  down(g);
   pick(g, /Let Hekkeran answer/);
   assert.match(g.shown.text, /your friends/);
-  assert.ok(g.shown.opts.find((o) => /Stand with/.test(o.label)).threat, 'the danger is shown');
   pick(g, /Stand with Foresight/);
-  assert.equal(g.fought.enemies[0].mid, 'ainz');
-  assert.equal(g.fought.enemies[0].lvl, 100);
-  assert.deepEqual(g.fought.allies.map((u) => u.name), ['Hekkeran Termite', 'Imina', 'Roberdyck Goltron', 'Arche Eeb Rile Furt']);
-  assert.ok(g.fought.allies.every((u) => u.lvl >= 14 && !u.controlled), 'as themselves, on their own judgement');
+  pick(g, /^Fight/);
+  assert.equal(g.fought.enemies[0].waits, 0, 'no first blows after that lie');
   endFight(g, 'defeat');
   assert.ok(!S.dead, 'beaten, not killed');
   assert.match(g.shown.text, /You stood with them/);
@@ -269,7 +315,11 @@ test('Hekkeran\'s lie: stand with them against the master of the Tomb and lose, 
   assert.equal(outcome(S, 'workers_raid'), 'story');
   assert.deepEqual(alive(g), []);
   assert.match(g.shown.text, /Every bone in your body hurts/);
+  assert.equal(Math.round((S.t % DAY) / HOUR), 7, 'you wake in the morning');
+  const C = PLACES.carne, P = g.player.body.pos;
+  assert.ok(Math.hypot(P.x - C.x, P.z - C.z) < 40, 'outside Carne');
   assert.ok(S.chronicle.some((c) => /Foresight among them/.test(c.text)));
+  assert.ok(!S.flags['foresight.owe']);
 
   const h = makeGame();
   toRaid(h);
@@ -278,86 +328,179 @@ test('Hekkeran\'s lie: stand with them against the master of the Tomb and lose, 
   pick(h, /Stay with Foresight/);
   pick(h, /Hold back/);
   pick(h, /Draw steel/);
+  pick(h, /^Fight/);
   endFight(h, 'victory');
-  assert.match(h.shown.text, /instructive/);
+  pick(h, /Face him as he is/);
+  endFight(h, 'defeat');
   pick(h, /Continue/);
-  assert.equal(outcome(h.S, 'workers_raid'), 'spared');
-  assert.deepEqual(alive(h), F);
-  assert.ok(NZ.naz(h.S).heat >= 15, 'the Tomb will remember you (20, less a night\'s cooling: rpg/nazarick.js)');
+  assert.equal(outcome(h.S, 'workers_raid'), 'story');
+  assert.deepEqual(alive(h), []);
+  assert.notEqual(NZ.naz(h.S).stance, 'enemy', 'and he bears you no grudge for it');
+});
+
+test('saved, but you have no guild and no land: they say what is missing, and ask again once you have both', () => {
+  const g = makeGame(), S = g.S;
+  toRaid(g);
+  fire(g, 'workers_raid');
+  down(g);
+  pick(g, /Draw steel/);
+  pick(g, /^Fight/); endFight(g, 'victory');
+  pick(g, /Face him as he is/); endFight(g, 'victory');
+  pick(g, /I came for them/);
+  assert.match(g.shown.text, /That is the part that interests me/);
+  pick(g, /Continue/); pick(g, /Continue/);
+  assert.match(g.shown.text, /First|If you had a guild of your own, and land/);
+  pick(g, /Continue/);
+  assert.ok(F.every((id) => !S.npcs[id].guildNPC));
+  until(g, at(102, 12));
+  assert.ok(F.every((id) => !S.npcs[id].away && S.npcs[id].alive), 'home in Arwintar');
+  assert.ok(S.journal.some((j) => /They have not forgotten what they owe you/.test(j.text || j)));
+  OW.check(g);
+  assert.equal(g.scenes.active, null, 'nothing to say while it is missing');
+  settle(g);
+  g.mode = 'explore';
+  OW.check(g);
+  assert.equal(g.scenes.active?.id, 'owed_foresight');
+  pick(g, /Not now/); pick(g, /Continue/);
+  assert.equal(OW.owes(g, 'foresight').length, 4, 'still theirs to give, if you ask them');
 });
 
 test('Foresight first met in Arwintar after it is all over: where each way left them', () => {
   const { settleForesight } = RAID_GAME;
   const meet = (flags) => Object.fromEntries(F.map((id) => { const n = { alive: true }; settleForesight({ flags }, id, n); return [id, n.alive ? (n.away ? 'away' : 'home') : 'dead']; }));
   assert.deepEqual(meet({ 'foresight.gone': 1, 'foresight.lost': 1 }), { hekkeran: 'dead', imina: 'dead', roberdyck: 'dead', arche: 'dead' }, 'as the story has it');
-  assert.deepEqual(meet({ 'foresight.gone': 1, 'foresight.lost': 1, 'arche.spared': 1, 'foresight.saved': 1 }), { hekkeran: 'dead', imina: 'dead', roberdyck: 'dead', arche: 'home' }, 'the girl you asked for');
+  assert.deepEqual(meet({ 'foresight.gone': 1, 'foresight.lost': 1, 'arche.spared': 1, 'foresight.saved': 1 }), { hekkeran: 'dead', imina: 'dead', roberdyck: 'dead', arche: 'home' }, 'the girl you asked for, in an old save');
   assert.deepEqual(meet({ 'foresight.gone': 1, 'foresight.lost': 0, 'workers.spared': 1, 'foresight.saved': 1 }), { hekkeran: 'home', imina: 'home', roberdyck: 'home', arche: 'home' }, 'all four let go');
   assert.deepEqual(meet({ 'foresight.gone': 1 }), { hekkeran: 'away', imina: 'away', roberdyck: 'away', arche: 'away' }, 'still on the job');
   assert.deepEqual(meet({ 'foresight.hired': 1 }).arche, 'away', 'on your job');
   assert.deepEqual(meet({ 'foresight.stopped': 1 }).arche, 'home', 'talked out of it');
 });
 
-test('truth told, the girl asked for: Arche goes home alone; stand aside and see the rest of it', () => {
+test('step away from them: he kills them with the sword, and you see it or you do not; and remember nothing', () => {
   const g = makeGame(), S = g.S;
   toRaid(g);
   fire(g, 'workers_raid');
-  pick(g, /Follow the workers down/);
-  pick(g, /Stay with Foresight/);
-  pick(g, /Step in after him/);
+  down(g);
   pick(g, /tell him the truth/);
-  const r = Math.random; Math.random = () => 0;
-  pick(g, /the girl go/);
-  Math.random = r;
-  assert.match(g.shown.text, /Your sisters/);
-  assert.ok(!g.tomb.find('raid_arche'), 'she is gone');
-  pick(g, /Stand aside/);
-  pick(g, /Watch/);
-  assert.equal(g.watched.units.a.length, 3, 'the three of them');
-  assert.equal(g.watched.units.b[0].mid, 'ainz');
+  pick(g, /Step away from them/);
+  pick(g, /^Watch/);
+  assert.equal(g.watched.units.a.length, 4);
+  assert.equal(g.watched.units.b[0].mid, 'ainz_warrior');
   assert.equal(g.watched.bell, false, 'to the end');
   endWatch(g, 'b');
   assert.ok(g.tomb.find('raid_hekkeran').state === 'dead');
   pick(g, /Continue/);
-  assert.equal(outcome(S, 'workers_raid'), 'arche');
-  assert.deepEqual(alive(g), ['arche']);
+  assert.equal(outcome(S, 'workers_raid'), 'story');
+  assert.deepEqual(alive(g), []);
   assert.match(g.shown.text, /You remember a stair/);
-  until(g, at(102));
-  assert.ok(!S.npcs.arche.away);
-  assert.ok(S.journal.some((j) => /back at the Singing Apple Pavilion in Arwintar, alone/.test(j.text || j)));
-
-  // asked and refused: they die, and you live
+  // the warrior beaten, and then you step away: there is no fight left to watch
   const h = makeGame();
   toRaid(h);
   fire(h, 'workers_raid');
-  pick(h, /Follow the workers down/);
-  pick(h, /Stay with Foresight/);
-  pick(h, /Step in after him/);
-  pick(h, /tell him the truth/);
-  Math.random = () => 0.999;
-  pick(h, /let all of you go/);
-  Math.random = r;
-  assert.match(h.shown.text, /Not theirs/);
-  pick(h, /Stand aside/);
-  pick(h, /Watch/);
-  endWatch(h, 'b');
-  pick(h, /Continue/);
-  assert.equal(outcome(h.S, 'workers_raid'), 'story');
+  down(h);
+  pick(h, /Draw steel/); pick(h, /^Fight/); endFight(h, 'victory');
+  pick(h, /Step away from Foresight/);
+  assert.ok(!h.shown.opts.some((o) => /^Watch/.test(o.label)));
+  pick(h, /Look away/); pick(h, /Continue/);
   assert.deepEqual(alive(h), []);
 });
 
-test('how likely the master is to listen: your words, and what the Tomb thinks of you', () => {
+test('a servant of the Tomb on the sand cannot fight him, only bargain: refused under 500 favour, granted at it', () => {
   const g = makeGame(), S = g.S;
-  const base = RAID.pleaChance(S, 0.08);
-  NZ.naz(S).stance = 'enemy';
-  assert.ok(RAID.pleaChance(S, 0.08) < base);
-  NZ.naz(S).stance = 'servant'; NZ.naz(S).rank = 3;
-  assert.ok(RAID.pleaChance(S, 0.08) > base + 0.3);
-  NZ.naz(S).stance = null; NZ.naz(S).rank = 0;
-  S.player.equip.acc1 = 'ring_aog';
-  assert.ok(RAID.pleaChance(S, 0.08) >= base + 0.3, 'the Ring\'s bearer is one of the guild to him');
+  settle(g); servant(g, RAID.FREE_FAVOR - 1);
+  toRaid(g);
+  fire(g, 'workers_raid');
+  down(g);
+  assert.match(g.shown.text, /One of mine, standing with them/);
+  assert.ok(!g.shown.opts.some((o) => o.fight || /Stand with|Draw steel/.test(o.label)), 'no hand raised against him');
+  const r = Math.random; Math.random = () => 0; // (no luck in it)
+  pick(g, /Bargain with him/);
+  Math.random = r;
+  assert.match(g.shown.text, /this is a great deal to ask of me/);
+  assert.ok(!g.shown.opts.some((o) => o.fight));
+  pick(g, /Look away/);
+  pick(g, /Step into the Gate/);
+  assert.equal(outcome(S, 'workers_raid'), 'story');
+  assert.deepEqual(alive(g), []);
+  assert.equal(NZ.naz(S).stance, 'servant');
+  assert.match(g.shown.text, /lets you out at the doors of the mausoleum/);
+  assert.ok(S.journal.some((j) => /as one of his own/.test(j.text || j)));
+
+  const h = makeGame();
+  settle(h); servant(h, RAID.FREE_FAVOR);
+  toRaid(h);
+  fire(h, 'workers_raid');
+  down(h);
+  Math.random = () => 0.999;
+  pick(h, /Bargain with him/);
+  Math.random = r;
+  assert.match(h.shown.text, /You will remember all of this/);
+  pick(h, /Step into the Gate/);
+  assert.equal(outcome(h.S, 'workers_raid'), 'spared');
+  assert.deepEqual(alive(h), F);
+  assert.equal(NZ.naz(h.S).stance, 'servant', 'and you serve him still');
+  assert.equal(NZ.naz(h.S).favor, RAID.FREE_FAVOR, 'it costs you nothing');
+  pick(h, /Continue/);
+  pick(h, /Welcome all four of them/);
+  assert.ok(F.every((id) => h.S.npcs[id].guildNPC));
 });
 
-test('serving the Tomb: watch from the guild\'s box, face them yourself, or ask the master for the girl', () => {
+test('the Tomb\'s servant in its doors: they hardly ever listen; when they do, some will fight you over it', () => {
+  const r = Math.random;
+  const start = (favor = 100) => { const g = makeGame(); settle(g); servant(g, favor); toRaid(g); fire(g, 'workers_raid'); return g; };
+  const odds = (g) => g.shown.opts.map((o) => +(o.label.match(/(\d+)%/)?.[1] ?? NaN)).filter(Number.isFinite);
+  // not listening: once, and they go in
+  const g = start();
+  pick(g, /tell them all to turn back/);
+  assert.ok(odds(g).length === 2 && odds(g).every((p) => p >= 3 && p <= 5), `a slim chance: ${odds(g)}`);
+  Math.random = () => 0.5;
+  pick(g, /Warn them/);
+  Math.random = r;
+  assert.match(g.shown.text, /They will not listen/);
+  assert.ok(!g.shown.opts.some((o) => /turn back/.test(o.label)), 'once');
+  pick(g, /Follow the workers down/);
+  assert.ok(g.tomb?.raid, 'still with them');
+  // the strongest and best-spoken there is
+  const m = start();
+  m.S.player.attrs.cha = 100; m.S.player.attrs.str = 100; (m.S.player.skills ||= {}).persuasion = 100;
+  pick(m, /tell them all to turn back/);
+  assert.deepEqual(odds(m), [15, 12]);
+  // listening, and beaten by the ones who were not
+  const h = start();
+  pick(h, /tell them all to turn back/);
+  Math.random = () => 0;
+  pick(h, /Frighten them off/);
+  Math.random = r;
+  assert.match(h.shown.text, /I have spent that advance/);
+  pick(h, /Fight them/);
+  assert.deepEqual(h.fought.enemies.map((u) => u.mid), ['gringham', 'erya', 'worker', 'worker']);
+  endFight(h, 'defeat');
+  assert.match(h.shown.text, /They are going in/);
+  pick(h, /guild's box/);
+  assert.equal(h.tomb.why, 'raidwatch');
+  // listening, and the upset ones beaten: everybody goes home
+  const k = start(), S = k.S;
+  pick(k, /tell them all to turn back/);
+  Math.random = () => 0;
+  pick(k, /Warn them/);
+  Math.random = r;
+  pick(k, /Fight them/);
+  endFight(k, 'victory');
+  assert.match(k.shown.text, /It is only money/);
+  pick(k, /Continue/);
+  assert.equal(outcome(S, 'workers_raid'), 'turned');
+  assert.equal(k.scenes.active?.id, 'owed_foresight', 'and Foresight, who know what they were turned back from, ask to join');
+  pick(k, /Not now/); pick(k, /Continue/);
+  assert.equal(NZ.naz(S).favor, 100);
+  until(k, at(104));
+  assert.deepEqual(alive(k), F);
+  assert.ok(S.journal.some((j) => /all of them alive and most of them poorer/.test(j.text || j)));
+  assert.ok(S.chronicle.some((c) => /Nobody goes in, and all of them live/.test(c.text)));
+  assert.ok(!S.flags['dragonhunt.lost']);
+  assert.equal(OW.owes(k, 'foresight').length, 4);
+});
+
+test('serving the Tomb: watch from the guild\'s box, face them yourself, or bargain for them', () => {
   const serve = (g) => { const N = NZ.naz(g.S); N.stance = 'servant'; N.favor = 100; N.rank = 2; };
   const g = makeGame(), S = g.S;
   serve(g);
@@ -398,32 +541,30 @@ test('serving the Tomb: watch from the guild\'s box, face them yourself, or ask 
   assert.equal(outcome(h.S, 'workers_raid'), 'story');
   assert.ok(h.S.journal.some((j) => /killed Foresight yourself/.test(j.text || j)));
 
-  // ask for the girl: an Agent may
+  // bargain for them from the box: the same rule
   const k = makeGame();
-  serve(k);
+  serve(k); NZ.naz(k.S).favor = RAID.FREE_FAVOR;
   toRaid(k);
   fire(k, 'workers_raid');
   pick(k, /guild's box/);
-  pick(k, /spare the girl/);
-  assert.equal(NZ.naz(k.S).favor, 80);
-  assert.match(k.shown.text, /You will remember that you asked/);
-  pick(k, /Watch the rest/);
-  assert.equal(k.watched.units.a.length, 3);
-  endWatch(k, 'b');
+  pick(k, /Bargain with him/);
+  assert.match(k.shown.text, /Lupusregina passes it on/);
   pick(k, /Step into the Gate/);
-  assert.equal(outcome(k.S, 'workers_raid'), 'arche');
-  assert.deepEqual(alive(k), ['arche']);
-
-  // a Curiosity who asks is laughed at
+  assert.equal(outcome(k.S, 'workers_raid'), 'spared');
+  assert.deepEqual(alive(k), F);
+  assert.ok(k.S.flags['foresight.owe']);
   const m = makeGame();
-  serve(m); NZ.naz(m.S).rank = 0; NZ.naz(m.S).favor = 0;
+  serve(m);
   toRaid(m);
   fire(m, 'workers_raid');
   pick(m, /guild's box/);
-  const r = Math.random; Math.random = () => 0.5;
-  pick(m, /spare the girl/);
-  Math.random = r;
-  assert.match(m.shown.text, /He's busy/);
+  pick(m, /Bargain with him/);
+  assert.match(m.shown.text, /You have 100/);
+  pick(m, /^Watch/);
+  assert.equal(m.watched.units.a.length, 4);
+  endWatch(m, 'b');
+  pick(m, /Step into the Gate/);
+  assert.deepEqual(alive(m), []);
 });
 
 test('every event of the raid is on the timeline in order, and its days are this game\'s', () => {
@@ -433,12 +574,12 @@ test('every event of the raid is on the timeline in order, and its days are this
   assert.ok(!EVENT_BY_ID.workers_raid.abroad, 'the raid is in the borderlands');
 });
 
-test('the master of the Tomb on the sand: he lets them come, then takes them one at a time, and nothing of theirs reaches him', async () => {
+test('the master of the Tomb as a warrior: he lets them come, no magic at all, and Foresight alone are no match for him', async () => {
   const { Battle } = await import('../js/rpg/combat.js');
   const { ABILITIES } = await import('../js/data/abilities.js');
   for (const seed of [1, 2, 3]) {
     const W = 13, H = 11, grid = { w: W, h: H, ox: 0, oz: 0, height: new Int16Array(W * H).fill(20), blocked: new Uint8Array(W * H), water: new Uint8Array(W * H), blockH: new Float32Array(W * H) };
-    const a = F.map((id) => RAID.foresightUnit(null, id, 'ally')), z = RAID.ainzOnTheSand();
+    const a = F.map((id) => RAID.foresightUnit(null, id, 'ally')), z = RAID.ainzFighter('enemy', { waits: 2, toying: 4 });
     a.forEach((u, i) => { u.hint = { x: 3, z: 3 + i }; }); z.hint = { x: 9, z: 5 };
     const bt = new Battle({ grid, allies: a, enemies: [z], seed, inv: [], canFlee: false, title: 'test' });
     let turns = 0, deadAt = null, waited = 0;
@@ -449,8 +590,8 @@ test('the master of the Tomb on the sand: he lets them come, then takes them one
       bt.runAI(u);
       if (u === z) {
         waited += bt.events.some((e) => /lets them come/.test(e.text || '')) ? 1 : 0;
-        const used = bt.events.map((e) => ABILITIES[e.ability]).filter(Boolean);
-        if (turns <= 6 && z.hp > z.maxHp * 0.75) assert.ok(!used.some((ab) => ab.aoe || ab.line || ab.superTier || (ab.kind === 'spell' && (ab.tier ?? 99) > 3)), `nothing that strikes many, or past the third tier, while he toys: ${used.map((ab) => ab.name)}`);
+        const used = bt.events.filter((e) => e.type === 'act' && e.uid === z.uid).map((e) => ABILITIES[e.ability]).filter(Boolean);
+        assert.ok(!used.some((ab) => ab.kind === 'spell' || ab.tier || ab.superTier || ab.mp), `no magic: ${used.map((ab) => ab.name)}`);
       }
       bt.events.length = 0;
       if (deadAt == null && a.some((x) => !x.alive)) deadAt = turns;
@@ -458,8 +599,6 @@ test('the master of the Tomb on the sand: he lets them come, then takes them one
     assert.equal(bt.state, 'defeat', 'Foresight lose');
     assert.equal(waited, 2, 'two turns of letting them come');
     assert.ok(deadAt >= 3, 'nobody dies before he lifts a hand');
-    assert.ok(turns >= 5, `a fight worth watching (${turns} of his turns)`);
-    assert.equal(z.hp, z.maxHp, 'nothing of theirs reaches him (his immunities)');
   }
 });
 
@@ -493,8 +632,9 @@ test('with Heavy Masher into the Black Capsule: win beside Gringham and they wak
   assert.equal(g.fought.center, RAID.CAPSULE, 'fought in the Capsule, not round the door');
   endFight(g, 'victory');
   assert.ok(S.flags['heavymasher.saved']);
-  assert.match(g.shown.text, /Kyouhukou will be unbearable/);
-  pick(g, /Continue/);
+  assert.match(g.shown.text, /You, I would see again tonight/);
+  assert.ok(g.shown.opts.some((o) => /Go through the Gate, to the Amphitheatre/.test(o.label)), 'on to the sand, to stand with Foresight');
+  pick(g, /Go home, and forget/);
   assert.ok(!g.tomb);
   assert.equal(outcome(S, 'workers_raid'), 'story');
   assert.deepEqual(alive(g), [], 'Foresight went on without you, and died');
@@ -573,7 +713,16 @@ test('hang back with Dolf: the trap sets the two of you down in the Room of Trut
   assert.ok(S.flags['heavymasher.fifth_saved'] && !S.flags['heavymasher.saved']);
   assert.match(g.shown.text, /how very rude/);
   assert.match(g.shown.text, /beat one of my guardians in her own room/);
-  pick(g, /Continue/);
+  const b = makeGame(); // or go on, and stand with Foresight on the sand
+  inTomb(b); pick(b, /Heavy Masher/); pick(b, /Hang back with Dolf/); pick(b, /Fight beside Dolf/); endFight(b, 'victory');
+  pick(b, /Go through the Gate, to the Amphitheatre/);
+  assert.equal(b.shown.title, 'The Amphitheatre');
+  assert.ok(F.every((id) => b.tomb.find('raid_' + id)) && !b.tomb.torch);
+  pick(b, /Draw steel/); pick(b, /^Fight/); endFight(b, 'victory'); pick(b, /Face him as he is/); endFight(b, 'victory');
+  pick(b, /Say nothing/); pick(b, /Continue/);
+  assert.equal(outcome(b.S, 'workers_raid'), 'spared');
+  assert.match(b.shown.text, /Dolf of Heavy Masher was let go before you/);
+  pick(g, /Go home, and forget/);
   assert.ok(!g.tomb);
   assert.equal(outcome(S, 'workers_raid'), 'story');
   assert.match(g.shown.text, /Dolf digging at the gilt/);
@@ -703,14 +852,12 @@ test('with Erya Uzruth onto the sand: Hamsuke tests him; watch, and his elves la
   assert.ok(F.every((id) => g.tomb.find('raid_' + id)) && g.tomb.find('raid_ainz') && g.tomb.find('raid_mare'));
   assert.equal(g.tomb.ents.filter((e) => e.tid === 'raid_aura').length, 1, 'one Aura');
   pick(g, /tell him the truth/);
-  const r = Math.random; Math.random = () => 0;
-  pick(g, /let all of you go/);
-  Math.random = r;
-  pick(g, /Continue/);
+  pick(g, /Stand with Foresight/); pick(g, /^Fight/); endFight(g, 'victory');
+  pick(g, /Face him as he is/); endFight(g, 'victory');
+  pick(g, /Say nothing/); pick(g, /Continue/);
   assert.equal(outcome(S, 'workers_raid'), 'spared');
   assert.ok(!S.flags['tenmu.saved']);
-  assert.match(g.shown.text, /Erya Uzruth complaining/);
-  assert.ok(S.journal.some((j) => /Foresight, all four of them woke beside you/.test(j.text || j)));
+  assert.match(g.shown.text, /And you hit him/);
 });
 
 test('with Erya Uzruth: no Hamsuke in the Tomb, so one of Aura\'s beasts; beat it beside him, and he goes home with the rest', () => {

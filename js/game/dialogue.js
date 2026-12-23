@@ -1364,25 +1364,16 @@ function zenberuOptions(g, n, ent, opts) {
   }
 }
 // Foresight: hired away from the noble's tomb job (game.js hireForesight) while they are in Arwintar with the job taken;
-// back from your job, each will join your guild if asked (game.js foresightJoins).
+// back from your job they are safe, and no more than friends (game/owed.js says how they come to join you).
 function foresightOptions(g, n, ent, opts) {
   const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, h = g.foresightHire();
   if (h && n.id === 'hekkeran') opts.push({ label: `Hire Foresight away from the noble's tomb job (${fmtCoins(h.price)}, more than he pays)`, fn: () => ({
-    who: n.name, text: '"Break a contract with a noble?" Hekkeran scratches his jaw. "It\'s not done. On the other hand..." He looks at the others. Roberdyck shrugs; Imina narrows her eyes at you. Arche says nothing, but she is looking at your purse the way a drowning girl looks at a rope.\n\n"What\'s the job?"',
+    who: n.name, text: '"Break a contract with a noble?" Hekkeran scratches his jaw. "It\'s not done. On the other hand..." He looks at the others. Roberdyck shrugs; Imina narrows her eyes at you. Arche says nothing, but she is looking at your purse the way a drowning girl looks at a rope.\n\n"What\'s the job?"\n\n(It keeps them out of the tomb, and alive. They will not join your guild for it: they only do that for someone who saves their lives.)',
     opts: [{ label: `Pay ${fmtCoins(h.price)}`, fn: () => {
       const err = g.hireForesight();
       return { who: n.name, text: err || '"Done. His lordship can find another team; there are plenty." He grins. "Whatever this is, I hope it isn\'t a tomb."', opts: [bye('Go')] };
     } }, back],
   }) });
-  if (g.foresightJoins(n.id)) {
-    const said = {
-      hekkeran: '"You knew. Somehow you knew, and you paid us to stay out of it." He holds out his hand. "Foresight owes you its life. I\'ll take your colours, if you\'ll have me."',
-      imina: '"Every team that went. Every single one." She is quiet for a long time. "Fine. Your guild. If he goes, I go anyway."',
-      roberdyck: '"The gods work through strange people," Roberdyck says. "I would be glad to work through you."',
-      arche: '"A steady wage. A house my sisters can live in." Arche looks up at you. "I meant to stop being a worker after that job. I think this is what I meant instead."',
-    }[n.id];
-    opts.push({ label: '"Join my guild."', fn: () => ({ who: n.name, text: said, opts: [...joinNow(g, n, `${n.name} takes your hand.`), { label: 'Not yet', fn: () => npcMenu(g, n, ent) }] }) });
-  }
 }
 // Gondo Firebeard: joins your guild if you lead one and back his runes; once he has, pay for his research, and in
 // time he cuts runes (game.js runeState, carveRune; rpg/smithing.js runePlan).

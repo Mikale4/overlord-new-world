@@ -177,7 +177,7 @@ export function chestLock(kind, loot, owned, rng) {
   return LOCKED_KINDS.has(kind) ? rng.int(1, 3) : rng.int(1, 2);
 }
 // One of Foresight met in Arwintar for the first time after the tomb job (their record made only now): where the story
-// has left them. Lost in the Tomb, dead (but Arche, if you asked its master for her); on the job, or on one of yours,
+// has left them. Lost in the Tomb, dead (but Arche, in an old save where you asked its master for her); on the job, or on one of yours,
 // away until they are back (sim/director.js workers_leave, workers_raid, workers_back).
 export function settleForesight(S, id, n) {
   const F = S.flags;
@@ -3085,8 +3085,9 @@ export class Game {
       }
       if (paid.some((x) => x.first)) {
         const names = firsts.map((m) => MONSTERS[m].name);
-        summary.push(`first ${names.join(', ')} slain: ${xpEach(paid.map((x) => [x.c === S.player ? 'you' : x.c.name, x.first]))}`);
-        this.journal(`First time you have killed ${names.length > 1 ? `these: ${names.join(', ')}` : `a ${names[0]}`}. You learn how they fight (${xpEach(paid.map((x) => [x.c === S.player ? 'you' : x.c.name, x.first]))}).`);
+        const one = firsts.some((m) => MONSTERS[m].unique); // (someone, not a kind of thing: beaten, and perhaps not killed)
+        summary.push(`first ${names.join(', ')} ${one ? 'beaten' : 'slain'}: ${xpEach(paid.map((x) => [x.c === S.player ? 'you' : x.c.name, x.first]))}`);
+        this.journal(`First time you have ${one ? 'beaten' : 'killed'} ${names.length > 1 ? `these: ${names.join(', ')}` : one ? names[0] : `a ${names[0]}`}. You learn how they fight (${xpEach(paid.map((x) => [x.c === S.player ? 'you' : x.c.name, x.first]))}).`);
       }
       // White Dragon Bone feeds on its wearer's mind with every victory
       for (const c of chars) if (CH.feedBone(c)) this.journal(`The White Dragon Bone hardens around ${c.name}. Something is missing from ${c === S.player ? 'your' : 'their'} thoughts (Intelligence ${c.attrs.int}).`);
@@ -3471,8 +3472,8 @@ export class Game {
     this.entities.syncT = 0;
     return back;
   }
-  // Hiring Foresight away from the noble's tomb job (sim/director.js workers_offer .. workers_raid; this game's rule,
-  // the one way to keep them alive): from the day they take it until the day they set out, while all four are in
+  // Hiring Foresight away from the noble's tomb job (sim/director.js workers_offer .. workers_raid; this game's rule: it
+  // keeps them alive, but they never ask to join you for it, as they do if you save them: game/owed.js): from the day they take it until the day they set out, while all four are in
   // Arwintar. They are away on your job until the other teams have gone in and not come back.
   foresightHire() {
     const S = this.S, F = FORESIGHT.map((id) => S.npcs[id]);
@@ -3505,12 +3506,6 @@ export class Game {
     this.entities.syncT = 0;
     this.journal('You rode out of Arwintar with the workers: days on the road into the Kingdom, then across the grassland west of Carne to a camp on the grass south of a white tomb. They mean to go in tonight.', true);
     this.autosave('workers camp', true);
-  }
-  // Foresight back from your job, the tomb job done without them (sim/director.js workers_back): any of the four
-  // joins your guild if you ask.
-  foresightJoins(id) {
-    const S = this.S, n = S.npcs[id];
-    return !!(FORESIGHT.includes(id) && S.guild && S.flags['foresight.saved'] && n?.alive && !n.guildNPC && !n.away && !n.inParty);
   }
   // Gondo Firebeard's runes (rpg/smithing.js runePlan). Once he is of your guild, pay for his research (old rune
   // books bought from the houses that still keep them, and the metal he will waste) and in RUNE_DAYS he can cut a

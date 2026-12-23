@@ -258,7 +258,7 @@ export function explain(r, d, cantHurt, enemies, o = {}) {
 const HIDDEN = new Set(['ainz', 'momon', 'nabe']);
 export function levelOf(u) {
   const n = u.npcRec;
-  if ((n && HIDDEN.has(n.id)) || u.mid === 'ainz') return { lvl: u.lvl, hidden: true };
+  if ((n && HIDDEN.has(n.id)) || u.mid === 'ainz' || u.mid === 'ainz_warrior') return { lvl: u.lvl, hidden: true };
   if (u.estimated) return { lvl: u.lvl };
   if (u.kind === 'char' && u.ref?.classes) return { lvl: u.lvl, racial: racialLevel(u.ref), job: jobLevel(u.ref) };
   const human = n ? n.race === 'human' || (!n.race && u.tags?.includes('human')) : u.tags?.includes('human');

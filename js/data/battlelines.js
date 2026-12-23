@@ -167,7 +167,7 @@ export const NOISE = {
 
 // ------------------------------------------------------------------------------------------------ who is who
 // The Tomb's named people (and those who only borrow a name) say nothing; the story has them speak, not this game.
-export const SILENT = new Set(('ainz albedo shalltear aura mare cocytus demiurge pandora rubedo gargantua sebas sebas_dragon victim jaldabaoth entoma yuri cz narberal solution lupusregina '
+export const SILENT = new Set(('ainz ainz_warrior albedo shalltear aura mare cocytus demiurge pandora rubedo gargantua sebas sebas_dragon victim jaldabaoth entoma yuri cz narberal solution lupusregina '
   + 'momon neuronist kyouhukou einherjar horror eight_edge vampire_bride evil_lord_wrath evil_lord_envy evil_lord_greed riku_aganeia tsaindorcus hamsuke_tomb').split(' '));
 const of = (kind, ids) => ids.split(' ').map((id) => [id, kind]);
 // monster id -> voice; the rest go by their tags (game/battletalk.js)

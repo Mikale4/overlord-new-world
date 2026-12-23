@@ -533,9 +533,10 @@ export const TIMELINE = [
   // The workers' raid on the Tomb (the story's volume 7): a noble of the Empire hires teams of workers to explore a
   // tomb newly found in the Kingdom; they go in, and none come out. Foresight are one of the teams, and in the story
   // they die there with the rest. The days are this game's; so are the ways out of it: hiring them away
-  // (game/game.js hireForesight), talking them out of it the morning they set out, riding with them and standing
-  // with them in the Amphitheatre, or, if you serve the Tomb, asking its master for the girl (game/scenes.js
-  // s_workers_leave and s_workers_raid, game/tomb.js raid). What the four do after is this game's too.
+  // (game/game.js hireForesight) or talking them out of it the morning they set out; standing with them against the
+  // master of the Tomb in the Amphitheatre, and beating him; or, if you serve him, turning every team back at his doors,
+  // or bargaining with him for the four (game/scenes.js s_workers_leave and s_workers_raid, game/raid.js). Saved in any
+  // of the last three ways, they ask to join your guild (game/owed.js). What the four do after is this game's too.
   { id: 'workers_offer', t: at(88, 10), run(G) {
     G.setFlag('workers.offer', 1);
     G.rumor('workers_offer', 'a noble of the Empire is hiring workers, several teams of them, to explore a tomb nobody has explored in the Kingdom. He pays in gold, up front.', 'waystation', { offmap: true });
@@ -560,9 +561,14 @@ export const TIMELINE = [
   // down, or, as the Tomb's guest that night, watch from the box (game/tomb.js raidInvite). (This game's.)
   { id: 'workers_raid', label: 'The workers in the Tomb', t: at(99, 22), late: 3.5, where: { x: 240, z: 640, r: 60 }, scene: 'workers_raid',
     altScene: { hired: 'workers_raid', stopped: 'workers_raid' },
-    hinge: 'Foresight on the tomb job, unless you hired them away, talked them out of it, or got them out of the Tomb alive',
-    needs: (G) => (G.flag('foresight.hired') ? 'hired' : G.flag('foresight.stopped') ? 'stopped' : G.flag('workers.spared') ? 'spared' : G.flag('arche.spared') ? 'arche' : null),
+    hinge: 'Foresight on the tomb job, unless you hired them away, talked them out of it, turned them back at the doors, or saved them from the Tomb\'s master',
+    // (arche: only an old save, where you could ask the Tomb's master for her alone)
+    needs: (G) => (G.flag('workers.turned') ? 'turned' : G.flag('foresight.hired') ? 'hired' : G.flag('foresight.stopped') ? 'stopped' : G.flag('workers.spared') ? 'spared' : G.flag('arche.spared') ? 'arche' : null),
     alt(G, present, why) {
+      if (why === 'turned') {
+        G.chronicle('The workers the noble hired come to the doors of the Great Tomb of Nazarick, and are turned back there by one who serves it. Nobody goes in, and all of them live.', 'nazarick', { seen: present });
+        return 'You turned the workers back at the doors of the Great Tomb of Nazarick, and none of them went in.';
+      }
       const others = teamsOut(G);
       if (why === 'hired' || why === 'stopped') {
         G.chronicle(`The workers the noble hired go down into the Great Tomb of Nazarick. ${others.length ? `Of all of them, only ${comeOut(others)}, and ${others.length === 1 && !/ and /.test(others[0]) ? 'he does' : 'they do'} not remember how.` : 'None of them come out.'} Foresight were not with them.`, 'nazarick', others.length ? { seen: present } : { spoiler: true });
@@ -570,9 +576,12 @@ export const TIMELINE = [
       }
       G.setFlag('foresight.lost', why === 'arche' ? 1 : 0);
       if (why === 'arche') for (const id of ['hekkeran', 'imina', 'roberdyck']) if (G.S.npcs[id] && !G.S.npcs[id].guildNPC) G.npcDie(id, 'Went into the Great Tomb of Nazarick with the other workers, and never came out');
-      const fs = why === 'spared' ? 'the four of Foresight' : 'Arche Eeb Rile Furt of Foresight';
-      G.chronicle(`The workers the noble hired go down into the Great Tomb of Nazarick. Of all of them, only ${comeOut([...others, fs])}, and ${others.length || why === 'spared' ? 'they do' : 'she does'} not remember how.`, 'nazarick', { seen: present });
-      return why === 'spared' ? 'Foresight came out of the Great Tomb of Nazarick alive: its master let them go, their memories taken.' : 'Arche of Foresight came out of the Great Tomb of Nazarick alive, because you asked its master for her.';
+      if (why === 'spared') {
+        G.chronicle(`The workers the noble hired go down into the Great Tomb of Nazarick. Foresight come out of it alive, all four of them, because of you, and they remember it.${others.length ? ` So ${others.length === 1 && !/ and /.test(others[0]) ? 'does' : 'do'} ${andList(others)}, who ${others.length === 1 && !/ and /.test(others[0]) ? 'does' : 'do'} not.` : ' None of the others do.'}`, 'nazarick', { seen: present });
+        return 'You saved Foresight from the master of the Great Tomb of Nazarick, and he let them go.';
+      }
+      G.chronicle(`The workers the noble hired go down into the Great Tomb of Nazarick. Of all of them, only ${comeOut([...others, 'Arche Eeb Rile Furt of Foresight'])}, and ${others.length ? 'they do' : 'she does'} not remember how.`, 'nazarick', { seen: present });
+      return 'Arche of Foresight came out of the Great Tomb of Nazarick alive, because you asked its master for her.';
     },
     run(G, present) {
       G.setFlag('foresight.lost', 1);
@@ -583,25 +592,33 @@ export const TIMELINE = [
   // Dragon Hunt, who stayed on the grass (sim/live_events.js workers_raid, game/dragonhunt.js): if nobody saw them
   // through it, they died there, as in the story
   { id: 'workers_surface', t: at(100, 2), run(G) {
+    if (G.flag('workers.turned')) return G.chronicle('The worker teams who were turned back at the doors of the Great Tomb of Nazarick ride home to Arwintar, and hand back what is left of the noble\'s advance.', 'arwintar', { seen: true });
     if (G.flag('dragonhunt.saved')) return G.chronicle('Parpatra Ogrion\'s Dragon Hunt, who stayed on the grass outside the Tomb the night the workers went in, come home to Arwintar. Nobody who went down the stair came back with them.', 'arwintar', { seen: true });
     G.setFlag('dragonhunt.lost', 1);
     G.chronicle('Parpatra Ogrion\'s Dragon Hunt, who stayed on the grass outside the Tomb the night the workers went in, are never seen again either.', 'nazarick', G.flag('dragonhunt.seen') ? { seen: true } : { spoiler: true });
   } },
   { id: 'workers_back', t: at(101, 12), run(G) {
-    const how = outcome(G.S, 'workers_raid');
-    if (!G.flag('foresight.hired') && !G.flag('foresight.stopped') && how !== 'spared' && how !== 'arche') return;
-    const back = how === 'arche' ? ['arche'] : FORESIGHT, others = [...teamsOut(G), ...(G.flag('dragonhunt.saved') ? ['Dragon Hunt, who never went in'] : [])];
-    const rest = others.length ? `Of the other teams, only ${andList(others)} came back.` : null;
-    for (const id of back) G.npcSet(id, { away: false });
+    const how = outcome(G.S, 'workers_raid'), kept = G.flag('foresight.hired') ? 'hired' : G.flag('foresight.stopped') ? 'stopped' : null;
+    if (!kept && how !== 'spared' && how !== 'arche' && how !== 'turned') return;
     G.setFlag('foresight.saved', 1);
-    const join = G.S.guild ? (back.length > 1 ? ' (Any of the four would join your guild now, if you asked.)' : ' (She would join your guild now, if you asked.)') : '';
-    const text = {
+    // home to Arwintar, but for any of them who are of your guild already
+    const back = (how === 'arche' && !kept ? ['arche'] : FORESIGHT).filter((id) => !G.S.npcs[id]?.guildNPC && !withYou(G, id));
+    for (const id of back) G.npcSet(id, { away: false });
+    if (!back.length) return;
+    const others = [...teamsOut(G), ...(G.flag('dragonhunt.saved') ? ['Dragon Hunt, who never went in'] : [])];
+    const rest = others.length ? `Of the other teams, only ${andList(others)} came back.` : null;
+    const owe = G.flag('foresight.owe') ? ' They have not forgotten what they owe you.' : '';
+    const text = how === 'turned' ? {
+      hired: 'Foresight are back at the Singing Apple Pavilion in Arwintar from the job you paid them for. They have heard that the other teams were turned back at the door of the noble\'s tomb, and rode home poorer.',
+      stopped: 'Foresight are still at the Singing Apple Pavilion in Arwintar. The other teams are back from the noble\'s tomb job with nothing to show for it: somebody turned them back at the door.',
+      turned: `Foresight are back at the Singing Apple Pavilion in Arwintar with the other teams, all of them alive and most of them poorer.${owe}`,
+    }[kept || how] : {
       hired: `Foresight are back at the Singing Apple Pavilion in Arwintar from the job you paid them for. ${rest ? `They have heard about the noble's tomb job. ${rest}` : 'They have heard that none of the teams who took the noble\'s tomb job came back.'}`,
       stopped: `Foresight are still at the Singing Apple Pavilion in Arwintar. ${rest ? `Word has come back from the Kingdom about the noble's tomb job. ${rest}` : 'Word has come back from the Kingdom: none of the teams who took the noble\'s tomb job came out of it.'} Hekkeran has stopped joking about the money they turned down.`,
-      spared: `Foresight are back at the Singing Apple Pavilion in Arwintar. They woke on the grass by a village in the Kingdom with their gear and their lives, and nothing in their heads between the stair down into the tomb and the morning. ${rest || 'None of the other teams came back.'}`,
+      spared: `Foresight are back at the Singing Apple Pavilion in Arwintar, with their gear and their lives.${owe} ${rest || 'None of the other teams came back.'}`,
       arche: `Arche Eeb Rile Furt is back at the Singing Apple Pavilion in Arwintar, alone. She woke on the grass in the Kingdom and walked home, and does not know where the other three are, or what happened to her. ${rest || 'Nobody else who went to the tomb came back.'}`,
-    }[G.flag('foresight.hired') ? 'hired' : G.flag('foresight.stopped') ? 'stopped' : how];
-    G.journal?.(`${text}${join}`, true);
+    }[kept || how];
+    G.journal?.(text, true);
   } },
   // Nazarick's answer to the workers the Empire sent into its tomb (the books, volume 7): the dark elves Aura and Mare
   // come to the Imperial Palace in Arwintar on a dragon and name themselves of the Great Tomb of Nazarick, and Mare
@@ -610,7 +627,7 @@ export const TIMELINE = [
   { id: 'palace_visit', t: at(103, 11), after: ['workers_raid'], run(G) {
     G.setFlag('nazami.dead', 1);
     G.nation('empire', { military: -4, stability: -5 });
-    G.chronicle('Two dark elf children, Aura and Mare, come down on the Imperial Palace in Arwintar on the back of a dragon and name themselves of the Great Tomb of Nazarick, in answer for the workers the Empire sent into it. Mare alone kills many of the palace\'s soldiers, and Nazami Enec of the Four Imperial Knights among them.', 'arwintar', { id: 'palace_visit', spoiler: true });
+    G.chronicle(`Two dark elf children, Aura and Mare, come down on the Imperial Palace in Arwintar on the back of a dragon and name themselves of the Great Tomb of Nazarick, in answer for the workers the Empire sent ${G.flag('workers.turned') ? 'to its doors' : 'into it'}. Mare alone kills many of the palace\'s soldiers, and Nazami Enec of the Four Imperial Knights among them.`, 'arwintar', { id: 'palace_visit', spoiler: true });
     G.rumor('palace_visit', 'something came down on the Imperial Palace in Arwintar out of the sky. A dragon, they say, and two children on its back, and half the palace guard is dead. One of the Four Imperial Knights too.', 'erantel', { offmap: true, delay: 3 });
     newsAbroad(G, 'arwintar', 'palace_visit');
   } },

@@ -154,12 +154,12 @@ test('100%: a recruit the story has gone past is missed, not left to do', () => 
   // Momon came for the Wise King first; the Katze Plains came and went with Brain unbeaten
   S.arcsDone.hamsuke = S.t; S.arcsDone.massacre = S.t;
   assert.ok(rec('hamsuke').missed && rec('brain').missed);
-  // the workers came back without Foresight; the tribes submitted; Gondo went with the Sorcerer King's people
-  S.arcsDone.workers_back = S.t;
+  // the workers went into the Tomb, and you did not save Foresight from its master; the tribes submitted; Gondo went with the Sorcerer King's people
+  S.arcsDone.workers_raid = S.t;
   S.flags['lizardmen.subjugated'] = 1; S.flags['gondo.sorcerer'] = 1;
   for (const id of ['hekkeran', 'imina', 'roberdyck', 'arche', 'zenberu', 'gondo']) assert.ok(rec(id).missed, id);
   // Foresight saved: open again; one who joined is done, whatever came after
-  S.flags['foresight.saved'] = 1; S.flags['zenberu.joined'] = 1;
+  S.flags['foresight.owe'] = 1; S.flags['zenberu.joined'] = 1;
   assert.ok(!rec('arche').missed && rec('zenberu').done && !rec('zenberu').missed);
   assert.ok(!CMP.missing(CMP.completion(S)).some((m) => m.item.id === 'hamsuke'), 'not left to do');
 });

@@ -57,7 +57,8 @@ const FORESIGHT_IDS = ['hekkeran', 'imina', 'roberdyck', 'arche'];
 // The Swords of Darkness ask to join only if you fought beside them at the Bareare shop (game/owed.js)
 const SWORDS_IDS = ['peter', 'lukrut', 'ninya', 'dyne'];
 const swordsLost = (S) => S.arcsDone?.clementine != null && !S.flags?.['swords.owe'];
-const foresightLost = (S) => S.arcsDone?.workers_back != null && !S.flags?.['foresight.saved'];
+// and Foresight only if you saved them from the master of the Tomb, or turned them back at its doors (the same)
+const foresightLost = (S) => S.arcsDone?.workers_raid != null && !S.flags?.['foresight.owe'];
 const LATE = {
   hamsuke: (S) => S.arcsDone?.hamsuke != null && 'Momon came for it first', // beaten before that, or not at all
   brain: (S) => S.arcsDone?.massacre != null && 'The Katze Plains have come and gone',
@@ -65,7 +66,7 @@ const LATE = {
   zenberu: (S) => !!S.flags?.['lizardmen.subjugated'] && 'The tribes have submitted to the Tomb',
   gondo: (S) => !!S.flags?.['gondo.sorcerer'] && 'Gone with the Sorcerer King\'s people',
   ...Object.fromEntries(SWORDS_IDS.map((id) => [id, (S) => swordsLost(S) && 'You were not beside them at the Bareare shop'])),
-  ...Object.fromEntries(FORESIGHT_IDS.map((id) => [id, (S) => foresightLost(S) && 'Lost in the Tomb with the other workers'])),
+  ...Object.fromEntries(FORESIGHT_IDS.map((id) => [id, (S) => foresightLost(S) && (S.flags['foresight.hired'] || S.flags['foresight.stopped'] ? 'You kept them off the tomb job, and never had to save them' : 'You did not save them from the master of the Tomb')])),
 };
 function recruitItem(S, id) {
   const done = !!S.flags?.[`${id}.joined`];

@@ -1198,6 +1198,8 @@ export function disposeModel(model) { model.traverse((o) => { if (o.material && 
 export const PRESETS = {
   ainz: { race: 'skeleton', armor: 'robe', armorCol: 0x1c1a28, trim: 0xd6b040, helm: 'mask', weapon: 'staff', metal: 'guild', cape: 0x1c1a28, skin: 0xe8e4da, regalia: true, gloves: 0x4a4652, scale: 1.08 },
   ainz_unmasked: { race: 'skeleton', armor: 'robe', armorCol: 0x1c1a28, trim: 0xd6b040, helm: 'none', weapon: 'staff', metal: 'guild', cape: 0x1c1a28, skin: 0xe8e4da, regalia: true, scale: 1.08 },
+  // with the sword and the round shield he is learning to use (game/raid.js)
+  ainz_warrior: { race: 'skeleton', armor: 'robe', armorCol: 0x1c1a28, trim: 0xd6b040, helm: 'none', weapon: 'sword', metal: 'dark', shield: true, cape: 0x1c1a28, skin: 0xe8e4da, regalia: true, scale: 1.08 },
   // Named people always have their own sex and hair: a preset without them would be drawn from the seed, and the same
   // man could turn up as a woman in one battle and with long curls in the next.
   momon: { race: 'human', sex: 'm', hairStyle: 0, armor: 'darkplate', armorCol: 0x1a1820, helm: 'momon', weapon: 'twin', metal: 'dark', cape: 0x8a1a1a, scale: 1.08 },

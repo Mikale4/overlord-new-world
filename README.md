@@ -525,17 +525,33 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       **keep back**. Down the stair, on the First Floor, the teams split up and Imina finds a bare room; step in after
       Hekkeran (or call him out, and the floor takes you all anyway) and the trap drops you all on the sand of the
       Sixth Floor's Amphitheatre in front of the master of the Tomb, with Aura and Mare. He asks who sent you.
-      - *Let Hekkeran answer:* he lies that the master's old friends sent them, the master flies into a rage, and you
-        either **stand with Foresight** (a real fight: you and the four against the level-100 master) or **step away**
-        and watch them fight him.
-      - *Tell him the truth first* (a noble of the Empire paid for it): you may ask him to let all of you go, or just
-        the girl (chances from your Charisma and Persuasion, and from how the Tomb sees you: a servant, a trader, its
-        enemy, or one who wears the guild's ring), or ask for nothing and stand aside.
-      - *Draw steel beside them* at once.
-      - However it goes, you wake the next morning on the grass outside Carne Village with the night gone from your
-        head. If he let them go, all four wake there too and are home in Arwintar on day 101; if he let only Arche go,
-        she comes home alone; if they fought him and lost, or he refused you, they are dead. Beat him in the fight and
-        he lets all of you go, but the Tomb remembers you (its heat on you rises).
+      - *Let Hekkeran answer:* he lies that the master's old friends sent them, and the master flies into a rage. *Tell
+        him the truth first* (a noble of the Empire paid for it), and he gives you the first blows. Or *draw steel* at
+        once.
+      - **Stand with Foresight** and he puts his staff away, takes up a sword and a round shield, and fights you as a
+        warrior, with no magic at all (level 100). You and the four of them fight him together.
+      - **Beat the warrior** and he shows you what he is. You may ask for a moment first, to heal and drink your
+        potions on the sand; then you fight Ainz Ooal Gown as himself, with everything he has.
+      - **Beat him again** and he is defeated, not killed. Albedo, Shalltear, Cocytus, Demiurge, Aura and Mare all want
+        your head for it, and he holds them off. You are the Tomb's enemy from then on, but he takes an interest in
+        you: he spares Foresight and sends all of you out by Gate, to the grass in front of the Tomb, with your
+        memories. No hunters are sent after you for that night alone.
+      - **Lose either fight** and it is over: Foresight die, and you wake the next morning outside Carne Village with
+        the night gone from your head. *Step away from them* instead and the same happens, whether you watch or not.
+    - **They join your guild, all four or none** (`js/game/owed.js`), but only if you saved them from Ainz. They ask as
+      soon as you are out. You need **a guild** and **land of your own**, as for the Swords of Darkness; without both
+      they tell you what is missing, and come and find you when you have it. *Not now* leaves it open. Each comes with
+      their own gear (Hekkeran with a blade in each hand). Hiring them away or warning them off keeps them alive and
+      friendly, but nobody had to save them, so they do not ask to join.
+    - **If you serve the Tomb** you cannot fight him. You can go with the workers to be rid of them, or for Foresight:
+      - *Stand in the doors and tell them all to turn back* (one try). They hardly ever listen: 3 to 15% if you warn
+        them (Charisma and Persuasion), 3 to 12% if you frighten them (Strength). If they do, Gringham, Erya and two of
+        Heavy Masher are angry enough about the money to fight you. Win, and every team goes home alive, and Foresight
+        owe you as if you had saved them from the master himself. Lose or stand aside, and they go in.
+      - *Go down with them*, and on the sand **bargain with him** for their lives. It takes **500 favour** with the
+        Tomb, and there is no luck in it. It costs none of the favour, and you stay his servant. With less he refuses,
+        and they die.
+      - Foresight ask to join a servant of the Tomb who saved them all the same.
     - **Late:** the doors stand open until half past one. Come up to them after the workers have gone down and you
       find the broken skeletons on the steps and Dragon Hunt's lanterns lying on the grass with nobody beside them.
       You can still *follow them down*: they have spent the time arguing at the first crossing, so you catch them up
@@ -544,12 +560,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       you down to the box by Message instead of sending you home (or you can go home).
     - **Serving the Tomb** (or wearing the Ring), Lupusregina finds you at the doors and takes you down by Gate to the guild's box over the
       Amphitheatre's north stands. You can *watch from the box* (+5 favour), *ask to go down and face them yourself*
-      (a fight against the four of them; win it for +15 favour), or *ask the master to spare the girl* (an Agent or
-      higher may simply ask; below that it is a chance from your favour; granted, it costs 20 favour, refused, 5).
+      (a fight against the four of them; win it for +15 favour), or *bargain for them* from there (500 favour, as
+      above).
     - Every fight you watch here is fought out on the battle screen, seen from where you stand (the wall of the sand
-      or the box), not decided off-screen. The master of the Tomb stands still for his first two turns and lets them
-      come at him, then for four turns takes them one at a time, with nothing that strikes many at once and no magic
-      past the third tier, unless they hurt him; nothing of theirs gets through his immunities.
+      or the box), not decided off-screen. He fights Foresight with the sword and the shield, standing still for his
+      first two turns to let them come at him. Alone they are no match for him.
     - **The other teams, below.** At the first crossing on the First Floor the teams split up, and you choose whom to
       go with: Foresight (above), **Gringham's Heavy Masher**, or **Erya Uzruth's Tenmu**.
       - *Heavy Masher:* down the left-hand passage the youngest of them, Dolf, stops to dig the gilt off a carving.
@@ -560,7 +575,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
         they stand) or **put your back to the wall and watch** it fought out. If they lose, the master of the Tomb
         takes the night out of your head ("this one touched nothing") and you wake outside Carne. If they win, with
         or without you, he lets all of you go with the same forgetting, and Gringham and three of his men wake
-        beside you.
+        beside you. If you fought and won, you can instead **go on through the Gate to the Amphitheatre**, where
+        Foresight are, and stand with them (the same after the fight beside Dolf, below).
       - *Dolf, the fifth man:* **hang back with him**, and the light takes the two of you to the Room of Truth: the
         ground floor of the Frozen Prison on the Fifth Floor (the two-storey house frozen over on the Glacier), a
         low lamplit room of dark boards with a long table with straps in the middle, racks of instruments, and four
@@ -596,8 +612,6 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Without Foresight.** If you hire Foresight away or warn them off, the raid still happens without them. The
       other three teams go in, and you can still be there for all of it.
 
-    Once they are back, any of the four who lived joins your guild if you lead one and ask; each comes with their own
-    gear (Hekkeran with a blade in each hand).
     - **Canon** (the novels' volume 7): Foresight is a worker team of the Empire, leader Hekkeran (who fights with
       two blades), Imina (his partner), the cleric Roberdyck and the magic caster Arche; they die in the Tomb with
       the other workers; Arche's family owes 300 gold coins and she meant to quit after that job and take her little
@@ -613,6 +627,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       front of Ainz, where Hekkeran lies that Ainz's friends sent them and Ainz flies into a rage
       ([Overlord Wiki: Workers Invasion](https://overlordmaruyama.fandom.com/wiki/Workers_Invasion)). The noble's
       name is given differently by different sources, so the game leaves him unnamed.
+    - **This game's own** (the owner's rules): that you can beat him, what he and his Guardians do about it, the bargain,
+      turning the teams back at the doors, and Foresight joining you. In the story Ainz fights them to practise as a
+      warrior, and all four die. The words are this game's own.
     - **Canon, the other teams' fates:**
       - Gringham and most of Heavy Masher were teleported into Kyouhukou's Black Capsule; one of them went to
         Neuronist Painkill's chamber instead, the Room of Truth in the Frozen Prison on the Fifth Floor, where she
@@ -5749,7 +5766,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   event that happened while you were elsewhere is missed for good.
 - **The story's recruits:** Brain, Clementine, Hamsuke, Zenberu, the four Swords of Darkness, the four of Foresight and Gondo, each by the story's own
   rule and time. One the story has gone past (Brain after the Katze Plains, Zenberu after the tribes submit, Gondo once
-  the Sorcerer King has taken him, Foresight lost in the Tomb) is shown as missed, not as still to do.
+  the Sorcerer King has taken him, Foresight not saved from Ainz) is shown as missed, not as still to do.
 - **Chests:** every chest except an ordinary person's in their home, an inn room's, and the guild's own under its house.
 - **Places:** every place on the borderlands map, and every foreign land with a city to walk.
 - **Travel:** the best horse, a ride on the Borderland Post, and every coach stop known.

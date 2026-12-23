@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
 
+const OW = await import('../js/game/owed.js');
+const EST = await import('../js/rpg/estate.js');
 const { Game, DEFAULT_SETTINGS, settleForesight } = await import('../js/game/game.js');
 const { World } = await import('../js/world/world.js');
 const { DAY, HOUR } = await import('../js/sim/time.js');
@@ -116,7 +118,7 @@ test('Foresight: left alone, they take the noble\'s tomb job, set out, and never
   assert.ok(g.S.flags['foresight.lost']);
 });
 
-test('Foresight hired away: they live, come back after the other teams are lost, and any of the four joins your guild', () => {
+test('Foresight hired away: they live, and come back after the other teams are lost; but they never had to be saved, and do not ask to join', () => {
   const g = makeGame();
   visit(g, 'arwintar');
   guild(g);
@@ -128,12 +130,14 @@ test('Foresight hired away: they live, come back after the other teams are lost,
   assert.equal(g.S.coin, 1000);
   assert.equal(g.foresightHire(), null, 'once');
   assert.ok(FORESIGHT.every((id) => g.S.npcs[id].away), 'out of the city on your job');
-  assert.equal(g.foresightJoins('arche'), false, 'not before the job is over');
   until(g, at(102));
   assert.equal(outcome(g.S, 'workers_raid'), 'hired');
   for (const id of FORESIGHT) assert.ok(g.S.npcs[id].alive && !g.S.npcs[id].away, id);
   assert.ok(g.S.chronicle.some((x) => /None of them come out\. Foresight were not with them/.test(x.text)));
-  assert.equal(g.foresightJoins('arche'), true);
+  g.S.estate = EST.newEstate('meadow', g.S.t);
+  assert.equal(OW.owes(g, 'foresight'), null, 'kept off the job: friends, and no more');
+  g.S.flags['foresight.owe'] = g.S.t;
+  assert.deepEqual(OW.owes(g, 'foresight'), FORESIGHT, 'saved: all of them');
   const c = g.joinStory('arche', true);
   assert.equal(c.preset, 'arche');
   assert.ok(c.learned.includes('fly'));
@@ -141,8 +145,6 @@ test('Foresight hired away: they live, come back after the other teams are lost,
   const h = g.joinStory('hekkeran', false);
   assert.equal(h.equip.off, 'shortsword_steel', 'a blade in each hand');
   assert.ok(CH.canDualWield(h));
-  assert.equal(g.foresightJoins('hekkeran'), false, 'already yours');
-  assert.equal(g.foresightJoins('imina'), true);
 });
 
 test('Foresight met for the first time after the tomb took them: they are not waiting at the inn', () => {

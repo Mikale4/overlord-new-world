@@ -627,6 +627,9 @@ export function sumOf(T) {
 // A house team by its id, as you face it in your world (S), after g defeats on the ladder (growth); null for an id
 // this version doesn't know.
 const cache = new Map();
+// Whether this version of the game knows a house team, without building it (a generated one takes a second to build).
+export const houseStory = (id) => CURATED.some((x) => x.id === id);
+export const houseKnown = (id) => houseStory(id) || (/^g\d+$/.test(id || '') && +id.slice(1) >= 1 && +id.slice(1) <= GEN_COUNT);
 export function houseTeam(id, S = null, g = 0) {
   g = Math.max(0, Math.min(10000, g | 0));
   const C = CURATED.find((x) => x.id === id);

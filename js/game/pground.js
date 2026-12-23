@@ -39,7 +39,7 @@ import { MONSTERS } from '../data/monsters.js';
 import { ABILITIES } from '../data/abilities.js';
 import { absorb } from '../sim/rimuru.js';
 import { dayOf } from '../sim/time.js';
-import { HOUSE_VER, houseRows, houseTeam, houseMonUnits, emptyFor, withIds } from './pghouse.js';
+import { houseKnown, houseStory, HOUSE_VER, houseRows, houseTeam, houseMonUnits, emptyFor, withIds } from './pghouse.js';
 
 export const PG_ARENA = 'erantel';
 // What a win on the Ranked Ladder earns at the arena you fought it from: the fame and marks of an even bout there
@@ -300,11 +300,12 @@ export class ProvingWorlds {
         if (!here()) return done; // another world loaded: these are given out again later
         if (Date.now() - t0 > 10 * 60000) break; // (a slow device: the rest are given out again, PG_TTL)
         if (C.b?.kit && unknownIn(C.b.kit)) continue; // a party this version can't build: left for a newer game to fight
-        if ([C.a, C.b].some((x) => x?.house && !houseTeam(x.house))) continue; // nor a house team it doesn't know
+        if ([C.a, C.b].some((x) => x?.house && !houseKnown(x.house))) continue; // nor a house team it doesn't know
         // the house team as the defender's world has it (without the story's people in their service); two house teams
         // whole
         const a = { ...C.a, with: C.b?.house ? [] : C.b?.with || [] }, b = C.b?.house ? { ...C.b, with: [] } : C.b;
-        if (houseOf(g, a).empty) { list.push({ id: C.id, void: true }); continue; } // all of them are theirs
+        // (only a story team can be all in someone's service; the sides are built on the thread, never here)
+        if (C.b?.kit && houseStory(C.a.house) && houseOf(g, a).empty) { list.push({ id: C.id, void: true }); continue; } // all of them are theirs
         const t = Date.now(), res = await boutAway(g, a, b, C.seed);
         list.push({ id: C.id, won: res.winner === 'a', rounds: res.rounds, decision: !!res.decision });
         done++;

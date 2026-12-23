@@ -1324,6 +1324,7 @@ export class Battle {
   // like any blow of t's own (never from the undead or constructs).
   counterBlow(u, t, ab, dodged) {
     if (!t.alive || !u.alive || t === u || this.state !== 'active' || !this.hostile(t, u)) return;
+    if (u.spare === t.side) return; // one your side would have alive (game/treasury.js: Pandora's Actor): not answered by reflex
     const cc = (t.s.counter || 0) + (this.has(t, 'guard') ? this.stat(t, 'guard').value || 0.5 : 0);
     if (!cc || this.disabled(t) || this.feeds(t, u) || this.noCounter(u, t, ab) || !this.answers(t, u) || !this.rng.chance(cc)) return;
     const shot = t.s.ranged;
@@ -1599,6 +1600,9 @@ export class Battle {
       amount=shock; dtype='true'; o={env:true};
     }
     if (!t.alive) return 0;
+    // one the other side would have alive (u.spare: game/treasury.js, Pandora's Actor with the Treasury in him) is not
+    // killed by what lingers on him (poison, fire, bleeding): only by a blow someone chose to strike at him
+    if (o.dot && t.spare && amount >= t.hp) amount = Math.max(0, t.hp - 1);
     // the world's difficulty (rpg/difficulty.js): a foe's harm, on every blow, spell and lingering hurt it deals another
     if (src?.foeK && src !== t && amount > 0) amount *= src.foeK;
     if (!o.dot && !o.env) this.ctrMark(src, t, false); // struck at by an attack in progress: it may answer once it is over (act)

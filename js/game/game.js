@@ -60,6 +60,7 @@ import { CapitalRiot } from './riot.js';
 import * as CT from '../rpg/court.js';
 import { SPOTS as TOMB_SPOTS } from '../world/tomb.js';
 import * as NZ from '../rpg/nazarick.js';
+import * as TRY from '../rpg/treasury.js';
 import * as WARD from '../rpg/wards.js';
 import * as INV from '../rpg/invasion.js';
 import * as TR from '../rpg/travel.js';
@@ -2964,6 +2965,8 @@ export class Game {
     this.player.model.visible = true;
     const res = co ? this.coop.battle.share2(battle, battle.results()) : battle.results();
     if (pvp || away) { res.coin = 0; res.items = []; }
+    // the Tomb's Overseer beaten in one of its fights: its master lets out what he keeps apart (rpg/treasury.js)
+    if (battle.state === 'victory' && battle.meta?.nazarick && !battle.meta?.arena && battle.units.some((u) => u.side === 'enemy' && u.mid === 'albedo')) TRY.albedoBeaten(S, S.t);
     // in the arena what the beasts carried and the gladiators' purses belong to the house: the prize is what you get
     const sport = !!battle.meta?.arena;
     if (sport) { res.coin = 0; res.items = []; }
@@ -4545,6 +4548,7 @@ export class Game {
     const lup = S.npcs.lupusregina;
     if (lup && lup.alive && lup.away === NZ.friendly(S)) this.npcSet('lupusregina', { away: !NZ.friendly(S), place: 'carne' });
     if (S.abroad || !this.player) return;
+    if (TRY.hunted(S)) { TRY.releaseCheck(S, S.t); TRY.sebasHour(S, S.t, this.sebasHere()); } // the Tomb's last answer (rpg/treasury.js)
     const pos = this.player.body.pos;
     // the resistance's scouting: night hours near (not too near) the Tomb
     const dn = Math.hypot(pos.x - PLACES.nazarick.x, pos.z - PLACES.nazarick.z);
@@ -4611,8 +4615,14 @@ export class Game {
     if (this.mode !== 'explore' || this.scenes.active || this.ui.modalOpen?.() || S.abroad) return;
     if (NZ.summonsDue(S, S.t)) return this.scenes.nazarickSummons();
     if (NZ.revengeDue(S, S.t) && !this.city && !this.tomb && !this.live?.run && !this.convoy && !this.aboard) return this.scenes.nazarickRevenge();
+    // once its enemy has beaten Albedo: Rubedo and Gargantua in the open, Sebas in the Tomb and the great cities
+    if (TRY.releaseDue(S, S.t) && !this.city && !this.tomb && !this.live?.run && !this.convoy && !this.aboard) return this.scenes.nazarickRelease();
+    if (TRY.sebasDue(S, S.t, this.sebasHere()) && !this.live?.run && !this.convoy && !this.aboard) return this.scenes.sebasHunt();
     if (N.huntDue && N.stance === 'enemy' || N.huntDue && NZ.activeOrder(S, 'enemy')?.kind === 'scout') return this.scenes.nazarickHunt();
   }
+  // where Sebas looks for the Tomb's enemy (rpg/treasury.js): in the Tomb, and in the great cities (E-Rantel, the
+  // Royal Capital, Arwintar, the Holy City, Feo Jera, the Council State, the Holy Kingdom)
+  sebasHere() { return !!(this.tomb || this.playerInErantel() || (this.city && REGIONS[this.city.region])); }
   nazarickRank(r) {
     const S = this.S, R = NZ.RANKS[r];
     this.journal(`Nazarick now counts you as: ${R.name}. ${R.perk}`, true);

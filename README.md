@@ -4363,6 +4363,47 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       above), only ones worn or held, never a World Item, never one you have. Give it back to him in time: +3
       favour. If it is late he comes through a Gate for it wherever you are: −20 favour, or −40 if you no longer
       have it.
+    - **The watch (#354):** four of the Tomb's own always stand it. Pandora's Actor is one, in his Hall of Arms; the
+      other three stand across the vault a few paces in from where the Ring sets you down. Each day three are drawn
+      from Shalltear, Cocytus, Aura, Mare, Demiurge, Albedo and Sebas. Anyone dead, or away on an order, is left out:
+      Cocytus while he is out on his snow or in his dome, and Albedo while she is in the Throne Room. If too few are
+      free, the Pleiades fill the places, so there are always four. A guest is told who is on the watch on arriving.
+      Attacking the watch makes you the Tomb's enemy.
+    - **Robbing it, as the Tomb's enemy:** arrive by the Ring and the watch comes for you at once. The heaps and racks
+      turn to a grey image, because Pandora's Actor has taken the whole Treasury into himself: kill him and all of it
+      dies with him. You can fight, or use the Ring to get out.
+      - **Kill everyone else and leave him standing,** and the fight stops. He offers a piece of the Treasury once a
+        day if you spare him. **Spare him** and the fight ends as a win. **Refuse** and it goes on, and he can be
+        killed like anyone else.
+      - While the others are alive, Auto will not strike him, and avoids any blow that could kill him. Your side does
+        not counter him. Poison, fire and bleeding cannot take his last point of health. Only a blow aimed at him kills
+        him.
+      - **Spared:** he deals with you from then on, even as the Tomb's enemy. Once a day he gives you one piece of the
+        Treasury (*The Treasury of Nazarick*, above), drawn at random from the pieces you do not have. Once you have
+        them all, he gives a chest of 50,000 coin instead.
+      - **Choosing the piece:** with Strength, Dexterity or Charisma at 40 or more (counted with gear), you can make
+        him let you choose it instead: Strength cows him, Dexterity takes it before he can close up, Charisma talks
+        him round.
+      - **Later visits:** the rest of the watch still fights you. He stands aside, since the bargain is his alone.
+        Beat them and he is waiting for you.
+      - **Killed with the Treasury in him:** it is gone for good. The vault is bare stone, the racks are empty, there
+        are no more gifts or loans, and there is no bargain. The World Items under the silk in the Mausoleum are not
+        his, so they stay. His master raises him, but not what he carried.
+    - **The Tomb's last answer:** once you are its enemy and have beaten Albedo in any of its fights, its master lets
+      out Rubedo and Gargantua.
+      - Twelve hours later they find you in the open, as the Tomb's revenge does: a fight to the death that you can
+        flee. Live through them and they come again 3 days later; flee, and a day later.
+      - In the same 12 hours **Sebas, in his true form**, starts looking for you, but only in the Tomb and the great
+        cities: E-Rantel, Re-Estize, Arwintar, the Holy City, Feo Jera, the Council State and the Holy Kingdom. Each
+        hour you spend in one of them he may find you (40%). He comes again 2 days after you beat him.
+      - They stop once you are no longer its enemy. Killed, they are raised like the rest.
+      - Rubedo is the strongest fighter in the game (11× health, 5.2× attack). Gargantua has 12× health, and Sebas's
+        dragon form 9×.
+      - **This game's own:** the story says only that Rubedo is Albedo's younger sister, the strongest being in the
+        Tomb, stronger than its master, and kept apart. It never shows her, so the game draws her in white armour
+        shut from head to foot, with a red cloak, and gives her no words. It also never shows Sebas's dragon form, so
+        his is drawn as a steel-grey dragon with gold eyes. Pandora's Actor's and Demiurge's arts in a fight, the
+        watch, the bargain and the hunters' timings are also this game's own.
   - **The Tenth Floor:**
     - the Hall of Statues, already built;
     - Ashurbanipal, the Great Library, now open off its west wall through a door framed in gold: rows of shelves,

@@ -79,6 +79,12 @@ full account.
 - **Eighth Floor:** the wilderness under an open sky, the great tree, and the cherry-blossom sanctuary with its
   shrine.
 - **The Treasury:** the hall of gold, as far as its sealed door.
+  - **Its watch and the raid (#354, this game's own):** four always stand it, Pandora's Actor one of them. The Tomb's
+    enemy meets them on arriving. Pandora's Actor carries the Treasury inside himself, so killing him loses it for
+    good; spared, he gives one piece a day. Once the Tomb's enemy has beaten Albedo, Rubedo and Gargantua hunt them in
+    the open, and Sebas in his dragon form hunts them in the Tomb and the great cities. From the story: Rubedo is
+    Albedo's sister and the Tomb's strongest, and is never shown; Sebas has a dragon form that is never shown. The
+    looks and the rules are this game's own.
 - **Tenth Floor:** Ashurbanipal, the Great Library, off the Hall of Statues.
 - **Getting about:** stairs that end in arches join the First to the Fifth, and the Seventh to the Eighth. The
   Pleiad's directory and each floor's Gate go to any floor your rank or the Ring opens: the First to the Fifth for a

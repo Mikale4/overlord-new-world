@@ -7,7 +7,7 @@ import { buildFolk, rigFolk } from '../js/render/folk.js';
 import { buildHorror } from '../js/render/horror.js';
 
 const tris = (o) => { let n = 0; o.traverse((m) => { if (m.isMesh && m.geometry.index) n += m.geometry.index.count / 3; }); return n; };
-const GRAND = (type, v) => type === 'platinum_dragon' || (type === 'frost_dragon' && v % 3 === 0); // (three frost dragon variants: 0, and 3 which wraps to 0, is the lord)
+const GRAND = (type, v) => type === 'platinum_dragon' || type === 'sebas_dragon' || (type === 'frost_dragon' && v % 3 === 0); // (three frost dragon variants: 0, and 3 which wraps to 0, is the lord)
 
 test('every animal and colour variant builds a quad rig with knees, a head and a tail', () => {
   for (const type of BEASTS) for (let v = 0; v < 4; v++) {

@@ -226,6 +226,7 @@ export class BattleView {
     const b = this.b;
     while (b && b.state === 'active' && this.b === b) {
       if (this.watch && this.watch.bell !== false && b.turn >= BELL * this.watchN) break; // the bell: the judges decide (rpg/arena.js simulate)
+      if (b.meta?.spare && this.spareAsk(b)) return; // the last one standing offers something for his life (game/treasury.js)
       // skipping: the turns run with no pauses, a slice of time at a go, then the page is let breathe and the field
       // drawn as it stands, so a long fight races to its end on screen instead of freezing the game
       if (this.skip && performance.now() - (this.skipYield || 0) > 30) {
@@ -265,6 +266,38 @@ export class BattleView {
       await this.play(b.events.splice(0));
     }
     if (this.b === b) this.finish();
+  }
+  // b.meta.spare { uid, title, text, yes, no, end }: once everyone else on his side is down and he still stands, the
+  // fight stops and he makes his offer (game/treasury.js: Pandora's Actor). Spare him and the fight is won and over;
+  // refuse and it goes on, and he may be killed like anyone else. Asked once. True while it waits for the answer.
+  spareAsk(b) {
+    const M = b.meta.spare, p = b.units.find((u) => u.uid === M.uid);
+    if (M.asked || b.shared || !p?.alive || b.state !== 'active') return false;
+    if (b.units.some((u) => u.alive && u.side === 'enemy' && u !== p && !u.prop)) return false;
+    M.asked = true;
+    if (this.skip) { this.skip = false; this.snapModels(); }
+    this.focus(p);
+    this.renderUI();
+    const el = document.createElement('div');
+    el.className = 'bt-parley';
+    el.innerHTML = `<div class="bt-parley-in"><h3>${esc(M.title)}</h3><p>${esc(M.text).replace(/\n/g, '<br>')}</p><div class="bt-parley-b"><button class="btn primary" data-k="spare">${esc(M.yes)}</button><button class="btn" data-k="fight">${esc(M.no)}</button></div></div>`;
+    this.root.appendChild(el);
+    el.addEventListener('click', (ev) => {
+      const k = ev.target.closest('button')?.dataset.k;
+      if (!k || this.b !== b) return;
+      el.remove();
+      p.spare = null;
+      if (k === 'spare') {
+        M.spared = true; b.spared = p.uid; b.state = 'victory';
+        b.emit({ type: 'end', text: M.end || `${p.name} is spared.` });
+        this.play(b.events.splice(0)).then(() => this.finish());
+        return;
+      }
+      M.declined = true;
+      this.log(`<b>${esc(p.name)}</b>: the offer is refused. The fight goes on.`);
+      this.advance();
+    });
+    return true;
   }
   finish() {
     if (this.over || !this.b) return;

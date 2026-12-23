@@ -27,6 +27,8 @@ import { Household } from './household.js';
 import * as CV from './convo.js';
 import { unitFromMonster } from '../rpg/combat.js';
 import { TREASURY_GIFTS, UNDER_SILK } from '../data/treasure.js';
+import * as TR from '../rpg/treasury.js';
+import { TreasuryWatch } from './treasury.js';
 
 const BASE = TOMB.base;
 const FN = Math.PI, FS = 0;
@@ -224,6 +226,10 @@ export class TombFloor extends Household {
     const t = e.floorThing;
     if (!t) return;
     // the story's people here, to the Tomb's enemy: hostile, and not refused for that alone (game/tomb.js confront)
+    if (t.kind === 'watch') return this.watchTalk(t.who, e);
+    // Pandora's Actor, to the Tomb's enemy: his bargain if it stands; the watch's fight if he still carries the Treasury
+    if (t.kind === 'pandora' && this.v.hostile && TR.hasPact(this.S)) return this.pactMenu();
+    if (t.kind === 'pandora' && this.v.hostile && !TR.treasuryLost(this.S)) return this.watchMeets();
     if (['cocytus', 'albedo', 'pandora'].includes(t.kind) && this.v.hostile && !INV.wonOver(this.S, t.kind, this.S.t)) return this.v.confront(this.v.personOf(e), () => this.use(e));
     if (t.kind === 'cocytus') return this.cocytus(e);
     if (t.kind === 'albedo') return this.albedo(e);
@@ -380,13 +386,16 @@ export class TombFloor extends Household {
   spawnTreasury() {
     const T = DEEP_SPOTS.treasury;
     this.mark(T.door, 'The black door', 'tdoor', { kind: 'door' }, { reach: 2.6 });
-    const pa = this.v.put('pandora', { ...T.pandora, y: BASE + 1 }, { talk: 'Speak to Pandora\'s Actor', id: 'pandora_t', name: 'Pandora\'s Actor' });
-    pa.floorThing = { kind: 'pandora' };
+    if (!NZ.isFallen(this.S, 'pandora', this.S.t)) {
+      const pa = this.v.put('pandora', { ...T.pandora, y: BASE + 1 }, { talk: 'Speak to Pandora\'s Actor', id: 'pandora_t', name: 'Pandora\'s Actor' });
+      pa.floorThing = { kind: 'pandora' };
+    }
     for (const [k, q] of PEDESTALS.entries()) this.mark({ x: q.x + (q.x < 177 ? 1 : -1), z: q.z }, 'Look at the pedestal', 'ped' + k, { kind: 'pedestal', k }, { reach: 2.2 });
     for (const [k, a] of AVATARA.entries()) this.mark({ x: a.side === 'W' ? 171 : 183, z: a.z + 0.5, yaw: a.side === 'W' ? Math.PI / 2 : -Math.PI / 2 }, 'Look at the Avatara', 'ava' + k, { kind: 'avatara' }, { reach: 1.8 });
     // the heaps of gold, by the way down the middle; and the racks down the walls of the Hall of Arms
-    for (const [k, [mx, mz]] of MOUNDS.entries()) this.mark({ x: mx < 177 ? 176 : 178, z: mz }, 'Look at the gold', 'gold' + k, { kind: 'gold' }, { reach: 2.4 });
+    if (!TR.treasuryLost(this.S)) for (const [k, [mx, mz]] of MOUNDS.entries()) this.mark({ x: mx < 177 ? 176 : 178, z: mz }, 'Look at the gold', 'gold' + k, { kind: 'gold' }, { reach: 2.4 });
     for (const [k, at] of [{ x: 169, z: 324 }, { x: 169, z: 329 }, { x: 185, z: 324 }, { x: 185, z: 328 }].entries()) this.mark(at, 'Look at the racks', 'rack' + k, { kind: 'rack' }, { reach: 2.2 });
+    this.spawnWatch(); // the watch of four (game/treasury.js)
   }
   blackDoor() {
     const g = this.g, S = this.S, N = NZ.naz(S), day = dayOf(S.t);
@@ -418,7 +427,8 @@ export class TombFloor extends Household {
     if (held) opts.push({ label: 'Ask for the Ring back', fn: () => { this.giveRingBack(); this.v.say('Pandora\'s Actor', '"Of course!" He returns it on the palm of his glove, with a bow. "Mind you take it off again before you go in there."'); } });
     const L = NZ.naz(S).borrowed;
     if (L) opts.push({ label: `Give back ${ITEMS[L.id].name}`, fn: () => this.giveBack() });
-    opts.push(this.v.attackOpt(this.v.personOf(e)));
+    if (TR.hasPact(S)) opts.push({ label: TR.pactReady(S, S.t) ? 'Today\'s piece of the Treasury (your bargain)' : 'Your bargain (today\'s piece had)', fn: () => this.pactMenu() });
+    opts.push(this.v.hostile ? { label: 'Attack', fight: true, fn: () => this.watchMeets() } : { label: 'Attack', fight: true, fn: () => this.watchAttack() });
     opts.push({ label: 'Leave him to his accounts', fn: () => null });
     this.v.say('Pandora\'s Actor', `The figure in the uniform of dull yellow-brown bows very deep, with a flourish of his cap. His face is a smooth egg with three dark holes in it.${ring ? ' "One who wears the Ring! Welcome, welcome, to the Hall of Arms." Then, quite seriously: "A word, if I may. The Avatara in there strike at anyone who walks among them wearing the Ring. Anyone at all. Leave it with me, and take it back on the way out."' : held ? ' "Your Ring is quite safe with me," he says, patting his breast pocket.' : ' "A guest! How wonderful. Do look round."'}`, opts);
   }
@@ -519,6 +529,7 @@ export class TombFloor extends Household {
   }
   // A heap of the Treasury's gold: a handful logged against your name, then a frown, then theft.
   gold() {
+    if (this.treasureNote('The gold')) return;
     const g = this.g, S = this.S, N = NZ.naz(S), took = N.goldTaken || 0, last = took >= GOLD_LIMIT || N.favor < GOLD_FAVOR;
     const take = () => {
       N.goldTaken = took + 1;
@@ -537,6 +548,7 @@ export class TombFloor extends Household {
   }
   // The racks of the Hall of Arms: Pandora's Actor lends one piece at a time, for a week, and writes it in his ledger.
   rack() {
+    if (this.treasureNote('The racks')) return;
     const S = this.S, N = NZ.naz(S), L = N.borrowed, day = dayOf(S.t);
     if (L) {
       const left = Math.max(0, Math.ceil((L.due - S.t) / DAY));
@@ -714,3 +726,4 @@ export class TombFloor extends Household {
     return this.v.say('Back', `The Gate lets you out where you stood. For a while afterwards you can still feel ${{ f5: 'the cold of the Glacier', f7: 'the heat of the lava', f8: 'that wind', treasury: 'the weight of all that gold' }[this.D.id] || 'the dark of the catacombs'} on your skin.`);
   }
 }
+Object.assign(TombFloor.prototype, TreasuryWatch); // the Treasury's watch and Pandora's Actor's bargain (game/treasury.js)

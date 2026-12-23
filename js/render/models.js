@@ -615,6 +615,7 @@ export function quadruped(type, o = {}) {
     frost_dragon: { c: 0xb9d3e3, c2: 0xeef4f7, bw: 10, bh: 9, bl: 24, leg: 11, head: [6, 6, 11], scale: 1.8 }, // (it had none: with Detailed models off a frost dragon failed to build)
     skeletal_dragon: { c: 0xdcd4c0, c2: 0x8a826e, bw: 10, bh: 9, bl: 26, leg: 12, head: [6, 6, 11], scale: 2, bony: true },
     platinum_dragon: { c: 0xd9dcd6, c2: 0xa8a88e, bw: 11, bh: 10, bl: 27, leg: 12, head: [7, 7, 12], scale: 2.1 },
+    sebas_dragon: { c: 0x6e7478, c2: 0xc9ccc8, bw: 11, bh: 10, bl: 26, leg: 12, head: [7, 7, 12], scale: 2 },
   }[type] || {};
   const c = o.color || def.c;
   const g = (part, fn, ox, oy, oz) => new THREE.Mesh(cached('q' + type + part + c, () => fn().geometry(ox, oy, oz)), mat);
@@ -1319,6 +1320,11 @@ export const PRESETS = {
   victim: { race: 'angel', canon: 'victim', weapon: 'none' },
   pandora: { race: 'doppelganger', sex: 'm', canon: 'pandora', weapon: 'none' },
   gargantua: { race: 'golem', canon: 'gargantua', weapon: 'none', scale: 18 },
+  // Gargantua as it fights (data/monsters.js gargantua): the same golem, at a size a battle's field can hold
+  gargantua_b: { race: 'golem', canon: 'gargantua', weapon: 'none', scale: 3.2 },
+  // Rubedo (data/monsters.js rubedo): the story never shows her, nor says what she looks like. This game draws no face
+  // and no form for her: armour shut head to foot, white with the red of her name, a red cloak, nothing of her showing.
+  rubedo: { race: 'human', sex: 'f', armor: 'plate', armorCol: 0xe8e2d8, trim: 0xa8141e, helm: 'greathelm', cape: 0xa8141e, skin: 0xd8d2c6, weapon: 'none', metal: 'mithril', scale: 1.02 },
   // Demiurge in his suit; and in his demon's form, the frog's head and the wings
   demiurge: { race: 'demon', sex: 'm', canon: 'demiurge', weapon: 'none', scale: 1.02 },
   demiurge_demon: { race: 'demon', sex: 'm', canon: 'demiurge_demon', weapon: 'none', scale: 1.02 },
@@ -1515,7 +1521,7 @@ export function presetModel(name, o = {}) {
     if (DETAILED) { try { return trapTrickOwn(sp); } catch (e) { console.warn('Trap Trick\'s own model failed; she is drawn as a dressed townswoman.', e); } }
     return humanoid(sp);
   }
-  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon' || name === 'platinum_dragon') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
+  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon' || name === 'platinum_dragon' || name === 'sebas_dragon') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
   if (name === 'tt_cat') { try { return ttCat(o); } catch (e) { console.warn('Trap Trick\'s cat failed; drawn as a small dark beast.', e); return quadruped('wolf', { color: 0x25222c, scale: 0.5 }); } }
   if (name === 'horror') return horror(o.scale || 6);
   if (FIELD_PROPS[name]) return fieldProp(name);

@@ -126,6 +126,27 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The Treasury raid (#354).** The owner: "If the player has the ring of ainz ooal gown then they should be able to
+  teleport to the treasurey. The treasury should be guarded by a team of 4 of ainz' guardians, one of them being
+  pandora's actor ... when they fight them, they need to leave pandora's actor alive and kill everyone else in the
+  battle ... you can decline and continue the battle or you can spare him and end the battle ... if you have high str,
+  high dex, and high cha, you can force him to let you pick out the one you want".
+  - **Data:** rpg/treasury.js has the watch (treasuryWatch, always 4), the bargain (spare, pactGive,
+    treasurePool, PICK_AT 40), and the Treasury lost (lose). It also has the hunters: albedoBeaten, releaseCheck and
+    releaseDue for Rubedo and Gargantua; sebasHour and sebasDue for Sebas.
+  - **The floor:** game/treasury.js is mixed into TombFloor. It spawns the watch, runs watchMeets (tomb.js toFloor
+    calls it in place of the alarm for a hostile arriving in the Treasury), watchFight, pactMenu and bareVault.
+  - **The battle:** meta.spare makes the fight stop for battleview.js spareAsk when the last foe still standing is
+    the one to spare. u.spare is the side that would keep him alive: battleai.js gives no value for striking him and
+    heavily penalises a blow that could kill him; combat.js stops counters against him and stops lingering damage
+    from killing him.
+  - **Albedo beaten:** game.js endBattle checks for it in any victory with meta.nazarick.
+  - **Hunts:** nazarickPeriodic starts scenes.nazarickRelease and sebasHunt; nazarickHourly rolls Sebas's search.
+    game.js sebasHere decides where he looks.
+  - **New monsters:** pandora, demiurge, rubedo, gargantua (model gargantua_b) and sebas_dragon. invasion.js FOES
+    pandora now fights as himself, not as Momon. New models: models.js rubedo and gargantua_b, and beasts.js
+    sebas_dragon (SEBAS palette).
+  - **Tests:** tests/treasury_watch.test.mjs.
 - **Battle: an icon over the unit for every harm (#355).** The owner: "does festering/rot also have a debuff sign over
   the targets? because i havent seen it". game/battleview.js STATUS_ICON had none for Festering, Rot, Charmed, Blinded,
   Silenced, Taunted or the stat ups and downs, so they never showed; and Poison and Bleeding shared one drop. Now:

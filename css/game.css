@@ -1077,3 +1077,10 @@ table.pgtop tr.ok td { color: var(--good, #9fd89f); }
 .difflines { margin: 6px 0 6px 18px; padding: 0; font-size: 0.92em; }
 .difflines li { margin: 2px 0; }
 .saverow .bad { color: #ffb0a0; }
+
+/* the last one standing makes an offer for his life (game/battleview.js spareAsk; game/treasury.js) */
+.bt-parley { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6,4,12,0.55); z-index: 30; }
+.bt-parley-in { max-width: min(560px, 92vw); max-height: 80vh; overflow-y: auto; padding: 18px 20px 16px; border-radius: 10px; background: linear-gradient(180deg, rgba(34,24,48,0.97), rgba(18,12,28,0.97)); border: 1px solid rgba(201,162,39,0.6); box-shadow: 0 10px 40px rgba(0,0,0,0.6); color: #eee6d6; }
+.bt-parley-in h3 { margin: 0 0 8px; font-size: 18px; color: #f0d78a; letter-spacing: .03em; }
+.bt-parley-in p { margin: 0 0 14px; line-height: 1.45; font-size: 14px; }
+.bt-parley-b { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }

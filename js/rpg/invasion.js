@@ -85,7 +85,7 @@ export const FOES = {
   b6_horned: F('aura_beast', 30, { beast: true }), b6_boar: F('aura_beast', 30, { beast: true }), b6_wolf: F('aura_beast', 30, { beast: true }),
   pinison: F('imperial_mage', 30),
   // the story's people put on a floor by their day (game/floor.js things), who fight as themselves
-  cocytus: F('cocytus', 100), albedo: F('albedo', 100), pandora: F('momon', 100),
+  cocytus: F('cocytus', 100), albedo: F('albedo', 100), pandora: F('pandora', 100),
 };
 // Whoever is not in the table fights by what they are (record race / figure), at a level by their standing.
 export function foeOf(id, p = {}) {

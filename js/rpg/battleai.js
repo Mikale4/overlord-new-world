@@ -704,6 +704,9 @@ export const BattleAI = {
         if (ab.skipTags && ab.skipTags.some((g) => t.tags.includes(g))) continue;
         const foe = this.hostile(u, t);
         if (!foe && !(ab.target === 'cell' && ab.power && (ab.aoe || ab.line))) continue;
+        // one your side would have alive (t.spare: game/treasury.js, Pandora's Actor with the Treasury in him): Auto does
+        // not strike him while the others stand, and above all never with what could kill him
+        if (foe && t.spare === u.side) { if (ab.power) { const e = this.expectedDamage(u, t, ab, id, sneak, {}); s -= e >= t.hp * 0.6 ? 400 : 15 + e * 0.3; } continue; }
         let exp = 0;
         const out = {};
         if (ab.power) exp = this.expectedDamage(u, t, ab, id, sneak, out);

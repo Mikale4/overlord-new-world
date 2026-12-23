@@ -124,7 +124,7 @@ export function guestVisit(S, now) { naz(S).visited = day(now); }
 export const TREASURY_STEP = 100;
 export function treasuryGift(S) {
   const N = naz(S);
-  if (N.stance !== 'servant' || N.rank < RANKS.length - 1) return null;
+  if (N.stance !== 'servant' || N.rank < RANKS.length - 1 || N.treasuryLost) return null; // (gone with Pandora's Actor: rpg/treasury.js lose)
   const given = N.treasury || 0, id = TREASURY_GIFTS[given];
   if (!id || N.favor < RANKS[RANKS.length - 1].favor + TREASURY_STEP * (given + 1)) return null;
   N.treasury = given + 1;

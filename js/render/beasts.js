@@ -428,6 +428,10 @@ const DRAGON = [
 // Tsaindorcus Vaision, the Platinum Dragon Lord: white gold, crowned, bigger than any of Feo Berkana's (the colours
 // are the books' name for him; the build is the greater dragons' body, grandDragon, with a metal's shine on its scales)
 const PLATINUM = { base: 0xd9dcd6, belly: 0xf4f0e0, ridge: 0xa8a88e, horn: 0xf2e6c0, eye: 0x8fd8ff, body: [12.5, 11.5, 23], crown: true, metal: true };
+// Sebas Tian in his true form (data/monsters.js sebas_dragon): the story says only that he is a dragonoid with a dragon's
+// form he does not show, and never shows it. This game's own: the greater dragons' body (grandDragon) in steel-grey with
+// pale silver underneath, horns like old ivory and eyes of a hard gold, without a crown.
+const SEBAS = { base: 0x6e7478, belly: 0xc9ccc8, ridge: 0x3c4246, horn: 0xe6dcc4, eye: 0xffc640, body: [12, 11, 22.5], metal: true };
 function frostDragon(M, P) {
   const L = 18, [bx, by, bz] = P.body, cy = L + 12;
   const scale = (c, x, y, z) => { const h = H(Math.floor(x / 2), Math.floor(y / 2), Math.floor(z / 2)); return h < 0.18 ? shade(c, 0.86) : h > 0.86 ? tint(c, 0.16) : c; };
@@ -801,7 +805,8 @@ const SPECIES = {
   // (Olasird'arc, variant 0, is drawn as a greater dragon: grandDragon)
   frost_dragon: { k: 1.6, variants: DRAGON.length, build: (M, v) => (v === 0 ? grandDragon : frostDragon)(M, DRAGON[v]) },
   skeletal_dragon: { k: 2.2, variants: 1, build: (M) => skeletalDragon(M) },
-  platinum_dragon: { k: 3.1, variants: 1, build: (M) => grandDragon(M, PLATINUM) }, // the Platinum Dragon Lord (data/monsters.js tsaindorcus): the greatest of them
+  platinum_dragon: { k: 3.1, variants: 1, build: (M) => grandDragon(M, PLATINUM) },
+  sebas_dragon: { k: 2.9, variants: 1, build: (M) => grandDragon(M, SEBAS) }, // Sebas's dragon form (this game's own look) // the Platinum Dragon Lord (data/monsters.js tsaindorcus): the greatest of them
   wolf: { k: 1, variants: WOLF.length, build: (M, v) => canine(M, WOLF[v], false) },
   dire_wolf: { k: 1.4, variants: DIRE.length, build: (M, v) => canine(M, DIRE[v], true) },
   hell_hound: { k: 1.3, variants: HELL.length, build: (M, v) => canine(M, HELL[v], true) },

@@ -12,6 +12,7 @@ import { dayOf, hourOf, HOUR } from '../sim/time.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as INV from '../rpg/invasion.js';
+import * as TR from '../rpg/treasury.js';
 import * as WAR from '../rpg/war.js';
 import { MONSTERS } from '../data/monsters.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
@@ -1597,6 +1598,56 @@ export class Scenes {
         }
         NZ.naz(S).revenge.at = S.t + 24 * HOUR;
         this.say('Away', 'You get away. They do not follow: they do not need to. They know where to find you.', [{ label: 'Continue', fn: end }]);
+      }) },
+    ]);
+  }
+  // The Tomb's last answer (rpg/treasury.js): its enemy has beaten its Overseer, and its master lets out what he keeps
+  // apart. Rubedo, whom the story never shows (this game draws her shut in armour, and gives her no words), and
+  // Gargantua, the Fourth Floor's golem. They come again every few days while you stay its enemy.
+  nazarickRelease() {
+    const g = this.g, S = g.S;
+    this.active = { id: 'naz_release' };
+    g.mode = 'scene';
+    g.input.clearMove();
+    const P = g.player.body.pos, at = { x: P.x + Math.sin(g.player.yaw) * 7, z: P.z + Math.cos(g.player.yaw) * 7 };
+    TR.RELEASE.units.forEach(([mid], i) => this.actor(MONSTERS[mid].model, at, i, { dist: i ? 9 : 5 }));
+    const units = () => TR.RELEASE.units.map(([mid, lvl]) => unitFromMonster(mid, 'enemy', { lvl }));
+    const end = () => { this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); };
+    const again = NZ.naz(S).release?.n;
+    this.say(TR.RELEASE.title, `${again ? 'Again. ' : ''}The ground shakes before anything is there to shake it. Then a Gate opens, wider than any you have seen, and something comes through it stooping: a golem of grey stone as tall as a tower, that has to fold itself to fit. Gargantua, the Fourth Floor's guardian, that the Tomb keeps for sieges.\n\nBeside its foot, out of a second Gate, steps a figure in armour shut from head to foot, white, with the red of a fresh wound at every edge of it. There is not a hand's breadth of whoever is inside showing. It does not speak. It does not need a weapon in its hands for you to know it is the most dangerous thing you have ever stood in front of.${again ? '' : '\n\n(You beat the Tomb\'s Overseer. Its master has let out Albedo\'s sister, Rubedo, said to be the strongest being in the Tomb, and its golem with her. They will keep coming while you are the Tomb\'s enemy.)'}`, [
+      { label: 'Fight for your life', threat: g.threat(units()), fight: true, fn: () => this.fight({ enemies: units(), title: TR.RELEASE.title, canFlee: true, meta: { lethal: true, nazarick: true } }, (res) => {
+        if (res.state === 'victory') {
+          TR.releaseSurvived(S, S.t);
+          g.nazarickFallen('rubedo'); g.nazarickFallen('gargantua');
+          g.chronicle(`${S.player.name} lives through Rubedo and Gargantua, let out of the Great Tomb of Nazarick to kill them.`, 'nazarick', { spoiler: true });
+          return this.say('Still standing', 'The golem goes down like a falling tower, and the white armour lies still beside it. Then both are gone, as if the Tomb had taken them back. Its master will raise them. And send them again.', [{ label: 'Continue', fn: end }]);
+        }
+        TR.releaseEscaped(S, S.t);
+        this.say('Away', 'You get away. Behind you the ground stops shaking, little by little. They will find you again.', [{ label: 'Continue', fn: end }]);
+      }) },
+    ]);
+  }
+  // Sebas Tian in his true form (rpg/treasury.js), looking for the Tomb's enemy in the Tomb and in the great cities. The
+  // story names the form and never shows it: this game's own (render/beasts.js SEBAS); he says nothing in it.
+  sebasHunt() {
+    const g = this.g, S = g.S;
+    this.active = { id: 'naz_sebas' };
+    g.mode = 'scene';
+    g.input.clearMove();
+    const P = g.player.body.pos, at = { x: P.x + Math.sin(g.player.yaw) * 8, z: P.z + Math.cos(g.player.yaw) * 8 };
+    this.actor(MONSTERS.sebas_dragon.model, at, 0, { dist: 7 });
+    const units = () => TR.SEBAS.units.map(([mid, lvl]) => unitFromMonster(mid, 'enemy', { lvl }));
+    const end = () => { this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); };
+    const where = g.tomb ? 'down the hall' : 'down the street, and people are screaming and running';
+    this.say(TR.SEBAS.title, `An old man in a butler's black coat is walking toward you ${where}, quite unhurried, pulling off his white gloves one finger at a time. You know him: Sebas Tian, the Tomb's butler. Halfway to you he stops being an old man. The coat splits, and what comes out of it is a dragon, steel-grey, its eyes the hard gold of the old man's; and it fills ${g.tomb ? 'the hall' : 'the street'} from wall to wall.\n\n(Sebas, in the true form the story names and never shows. He looks for the Tomb's enemy in the Tomb and in the great cities.)`, [
+      { label: 'Fight for your life', threat: g.threat(units()), fight: true, fn: () => this.fight({ enemies: units(), title: TR.SEBAS.title, canFlee: true, meta: { lethal: true, nazarick: true } }, (res) => {
+        if (res.state === 'victory') {
+          TR.sebasDone(S, S.t, true);
+          g.nazarickFallen('sebas');
+          return this.say('Still standing', 'The dragon goes down, and as it falls it is an old man again, lying very straight, his gloves in one hand. Then he is gone. The Tomb\'s master will raise him.', [{ label: 'Continue', fn: end }]);
+        }
+        TR.sebasDone(S, S.t, false);
+        this.say('Away', 'You get away from him, this time. He does not hurry after you. He will look again.', [{ label: 'Continue', fn: end }]);
       }) },
     ]);
   }

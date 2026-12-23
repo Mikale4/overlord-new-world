@@ -192,6 +192,7 @@ export class TombVisit {
     if (this.via === 'ring' && this.dest && this.dest !== 'ninth' && FLOOR_DEFS[this.dest]) return this.toFloor(this.dest, 'ring');
     this.ninth.spawn();
     this.openGate(SPOTS.ninthRing, 'Step into the Gate (leave the Tomb)', 0);
+    if (this.hostile && id === 'treasury') return this.floor.watchMeets(how === 'ring' ? `The ring sets you down in ${d.name}.` : `You come out in ${d.name}.`); // its watch, not the bell (game/treasury.js)
     if (this.hostile) return this.alarm(this.via === 'ring' ? 'The ring sets you down on the Ninth Floor, on a carpet of red and gold between walls of white marble.' : 'You come down the stair into a hall of grey stone, and through a Gate that opens for the ring onto the Ninth Floor.');
     if (this.via === 'ring') return this.say('The Ninth Floor', `The ring's magic lets go of you on the Ninth Floor, among the gold and the marble.\n\n${this.ninth.welcome()}`);
     const pre = this.via === 'surface' ? `You go down a broad stair from the mausoleum, a long way, into a hall of grey stone. At the foot of it a maid of the Tomb is waiting for you, hands folded. "Guests of your standing are received on the Ninth Floor," she says, and the air beside her folds into a Gate.\n\n(The catacombs are for ${needs('f1')}.)\n\n` : '';

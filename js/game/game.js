@@ -7002,6 +7002,25 @@ export class Game {
     if (n) { for (const r of rows) if (r.changes.length) this.redressed?.(r.c); this.refreshPlayerModel(); }
     return { n, errs };
   }
+  // Take everything off these characters and put it in your pack (the Inventory tab's Remove and Remove all, the
+  // Guild and Lair tabs' Remove all). A cursed piece stays on: taken off, it breaks, and a sweep never breaks anything.
+  // Returns { n: pieces taken off, kept: cursed pieces left on }.
+  stripGear(chars) {
+    const S = this.S;
+    let n = 0, kept = 0;
+    for (const c of new Set(chars)) {
+      if (!c?.equip) continue;
+      const worn = () => CH.SLOTS.filter((s) => c.equip[s]).length, had = worn();
+      for (const s of CH.SLOTS) { const id = c.equip[s]; if (id && !ITEMS[id]?.cursed) CH.unequip(c, S.inv, s); }
+      const left = worn();
+      n += had - left; kept += left;
+      if (had > left) this.redressed(c, true);
+    }
+    if (n) { this.refreshPlayerModel(); this.entities?.rebuildModels?.(); }
+    return { n, kept };
+  }
+  // How many pieces these characters wear between them (what Remove all would take off, cursed ones aside)
+  gearWorn(chars) { return [...new Set(chars)].reduce((t, c) => t + (c?.equip ? CH.SLOTS.filter((s) => c.equip[s] && !ITEMS[c.equip[s]]?.cursed).length : 0), 0); }
   autoSellPlan(market) { return AG.planSell(this.autoChars(), this.S.inv, this.autoCfg(), market, this.S.locked || {}); }
   // Sell the rows chosen: { n: pieces sold, got: coin, errs }
   autoSellApply(market, rows) {
@@ -7482,15 +7501,16 @@ export class Game {
   }
   idOfChar(c) { return c === this.S.player ? 'player' : Object.keys(this.S.companions).find((k) => this.S.companions[k] === c) || null; }
   // Someone's clothes changed: their figure follows, and so does the figure of one of your people at home.
-  redressed(c) {
+  // later: the caller rebuilds the models once when it has redressed everyone (stripGear)
+  redressed(c, later = false) {
     const S = this.S;
-    if (c === S.player) { this.refreshPlayerModel(); return; }
+    if (c === S.player) { if (!later) this.refreshPlayerModel(); return; }
     const id = this.idOfChar(c), n = id && S.npcs[id];
     if (n) {
       const L = lookForChar(c);
       n.look = { ...c.look, seed: id, armor: L.armor, armorCol: L.armorCol, helm: L.helm !== 'none' ? L.helm : undefined, cape: L.cape || undefined };
     }
-    this.entities.rebuildModels?.();
+    if (!later) this.entities.rebuildModels?.();
   }
   // Have a tailor make a garment from what you carry. pid: one of TL.PATTERNS; forId: who it is for ('player', a
   // companion's id), who must be here to be measured, or null for your pack. It is put on them if they can wear it.

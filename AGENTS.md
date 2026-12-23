@@ -126,6 +126,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Remove / Remove all (#349).** The owner asked for a Remove button per character in the Inventory tab, Remove all
+  for the party beside it, and Remove all in the guild/lair section. game.js stripGear(chars) unequips every slot into
+  S.inv (CH.unequip, so garment colours stay), skips `cursed` pieces (they break), redresses with redressed(c, true)
+  and rebuilds the models once; gearWorn(chars) counts what it would take. ui.js: tab_inv row [data-strip] one (at
+  once) / all (g.autoMembers('party'), asks via stripAll → choice, then backToMenu); tab_guild Members [data-stripall=
+  guild] (S.guild.members); tab_lair [data-stripall=lair] (LR.members, wherever they are). tests/strip_gear.test.mjs (3).
+  Also answered: releasing a member never returns gear (story characters keep it on the road; others take it with them).
 - **World difficulty (#348).** The owner asked for Easy/Normal/Hard/Insane at world creation (solo and online),
   approved the plan, "one life on Insane", better rewards for the higher levels. rpg/difficulty.js holds the table
   (DIFFICULTY: foeHp/foeDmg, pack, easyAI, notice, ambush, xp/coin/rare, buy/sell, heal 'any'/'rest'/'bed'/'bed2',

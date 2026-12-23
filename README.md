@@ -1950,6 +1950,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     and its window shows every affix, grade and resonance. **Lock** a piece in its window: combining will not use it
     up and auto-sell will not sell it.
 - **Auto gear** (rpg/autogear.js; tests/autogear.test.mjs), three buttons with their own settings, kept in your save:
+  - **Remove** and **Remove all** (in the pack, under the Auto-equip buttons): Remove takes off everything the selected
+    character wears; Remove all takes off everything the whole party wears (those waiting somewhere too), after asking.
+    The Guild tab (above its members) and the Lair tab (above the ranks) have a Remove all for all their members,
+    wherever they are. Everything taken off goes into your pack, colours kept, so the pack gets heavier. A cursed piece
+    that breaks when taken off (the Crown of Wisdom) is left on; take it off by hand if you mean to break it.
   - **Auto-equip** (in the pack: you, the selected companion, or the whole party; also at shops; and on the Party,
     Followers and Lair tabs, for each one or the whole group). Each character is
     rated on their own character sheet by a **profile**: Striker, Defender, Archer, Skirmisher, Arcane caster,

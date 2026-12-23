@@ -1428,8 +1428,14 @@ export class UI {
     const eq = el('div', 'equip');
     eq.innerHTML = `<h3>${esc(c.name)}'s equipment</h3><div class="slots">${CH.SLOTS.map((s) => { const it = ITEMS[c.equip[s]]; return `<button class="slot ${it ? '' : 'empty'}" data-slot="${s}"><small>${CH.SLOT_NAMES[s]}</small><b style="color:${it ? RARITY_COLOR[it.rarity || 'common'] : ''}">${it ? esc(it.name) : '—'}</b></button>`; }).join('')}</div>
       <p class="muted">Carrying ${CH.invWeight(S.inv).toFixed(1)} / ${g.weightLimit()} (heavier slows you) · ${fmtCoins(S.coin)} · Disguise ${Math.round(CH.disguiseLevel(c) * 100)}%</p>
-      <div class="row"><button class="btn" data-autoeq="one" ${g.dressable(c) ? '' : 'disabled'}>Auto-equip ${esc(c.isPlayer ? 'yourself' : c.name)}</button><button class="btn" data-autoeq="all">Auto-equip the party</button><button class="btn" data-autoset>Auto settings…</button></div>`;
+      <div class="row"><button class="btn" data-autoeq="one" ${g.dressable(c) ? '' : 'disabled'}>Auto-equip ${esc(c.isPlayer ? 'yourself' : c.name)}</button><button class="btn" data-autoeq="all">Auto-equip the party</button><button class="btn" data-autoset>Auto settings…</button></div>
+      <div class="row"><button class="btn" data-strip="one" ${g.gearWorn([c]) ? '' : 'disabled'} title="Take off everything ${esc(c.isPlayer ? 'you wear' : c.name + ' wears')} and put it in your pack">Remove</button><button class="btn" data-strip="all" ${g.gearWorn(g.autoMembers('party')) ? '' : 'disabled'} title="Take off everything the whole party wears and put it in your pack">Remove all</button></div>`;
     body.appendChild(eq);
+    // Remove: everything this character wears goes into the pack at once; Remove all (the whole party) asks first
+    this.bind(eq, '[data-strip]', (d) => {
+      if (d.strip === 'one') { this.stripDone(g.stripGear([c])); this.renderTab(); return; }
+      this.stripAll(g.autoMembers('party'), 'the party', 'inv');
+    });
     this.bind(eq, '[data-autoeq]', (d) => this.openAutoEquip(d.autoeq === 'one' ? [c] : g.autoChars()));
     this.bind(eq, '[data-autoset]', () => this.openAutoSettings('equip'));
     // tapping something worn shows its stats first (with Take off), rather than pulling it off at once
@@ -2812,10 +2818,12 @@ export class UI {
       <h4 data-focus="rooms">Rooms of the base <small class="muted">tap one</small></h4>
       <div class="btiles">${GB.ORDER.map((id) => { const U = GB.UPGRADES[id], has = S.guild.rooms?.[id], pr = GB.buildCheck(S, id); return `<button class="btile ${has ? 'built' : land || !pr.length ? 'ok' : 'no'}" data-groom="${id}"><b>${esc(U.name)}</b><small>${has ? (S.guild.unpaid ? 'built · not staffed' : 'built') : `${fmtCoins(U.cost)} · level ${U.lvl}`}</small></button>`; }).join('')}</div>
       <h4>Members <small>${members.length}</small></h4>
+      ${members.length ? `<div class="row"><button class="btn" data-stripall="guild" ${g.gearWorn(members.map(([, c]) => c)) ? '' : 'disabled'} title="Take off everything the guild's members wear and put it in your pack">Remove all</button></div>` : ''}
       <div class="pgrid gmembers">${members.map(([id, c]) => `<div class="ptile ${S.npcs[id]?.alive === false ? 'dead' : ''}" data-gm="${esc(id)}"><span class="pface"><canvas></canvas><b>${esc((c.name || '?')[0])}</b></span><span class="pinfo"><b>${esc(c.name)}</b><small>${esc(RACES[c.race].name)} ${esc(CH.buildLabel(c))}</small><span class="patt"><em>karma ${c.karma}</em>${S.party.includes(id) ? `<em class="inp">${icon('users')} with you</em>` : ''}${S.npcs[id]?.alive === false ? '<em class="dead">dead</em>' : ''}</span></span></div>`).join('') || '<p class="muted">No guild NPCs yet.</p>'}</div>
       <div class="row"><button class="btn primary" data-gofollow>${icon('people')} Commission a member (any race, class and job)</button></div>
       <div class="gshelf"></div>`;
     let fk = 0;
+    this.bind(body, '[data-stripall="guild"]', () => this.stripAll(members.map(([, c]) => c), "the guild's members", 'guild'));
     body.querySelectorAll('[data-gm]').forEach((t) => { const c = S.companions[t.dataset.gm], cv = t.querySelector('canvas'); if (fk++ < 12 && S.npcs[t.dataset.gm]?.alive !== false && addFace(cv, () => modelForChar(c), t.dataset.gm)) t.classList.add('lit'); else cv.remove(); });
     const GST = {
       base: ['castle', 'Base', `<p>${baseName}</p>${baseNote ? `<p class="stp-d">${baseNote}</p>` : ''}`, 'fate'],
@@ -2907,6 +2915,7 @@ export class UI {
       <p class="muted">Raise new members yourself at the lair: your own people, or a people already in it (${LR.lairRaces(S).map((r) => esc(RACES[r].name)).join(', ')}). Level budget ${LB.used}/${LB.total}.</p>
       <div class="row"><button class="btn" data-lraise>${icon('people')} Raise a member…</button></div>
       ${g.autoGroup('lair').length ? this.autoBtns('lair', 'the lair') : ''}
+      ${ids.length ? `<div class="row"><button class="btn" data-stripall="lair" ${g.gearWorn(ids.map((id) => S.companions[id])) ? '' : 'disabled'} title="Take off everything the lair's members wear and put it in your pack">Remove all</button></div>` : ''}
       ${ids.length ? ids.map((id) => { const c = S.companions[id], r = L.ranks[id], here = g.lairHere(id), wy = S.party.includes(id); return `<div class="qcard"><b>${name(id)}</b> <small>${esc(LR.RANKS[r].name)} · ${esc(kind(id))} · level ${CH.totalLevel(c)} · ${wy ? 'with you' : here ? 'at the lair' : 'away'}${c.injured ? ' · hurt' : ''} · ${esc(temper(id))}</small>
         <div class="row">${jobs(id)} <button class="btn mini" data-lup="${id}" ${r === 'second' || r === 'thrall' ? 'disabled' : ''}>Raise</button> <button class="btn mini" data-ldown="${id}" ${r === 'thrall' ? 'disabled' : ''}>Lower</button> <button class="btn mini" data-lout="${id}">Drive out</button>${g.dressable(c) ? ` <button class="btn mini" data-leq="${id}">Equipment</button> <button class="btn mini" data-aeone="${id}">Auto-equip</button>` : ''}</div>${doing(id)}</div>`; }).join('') : '<p class="muted">Nobody serves in it yet. Its old master\'s kind will come in time, while there are beds; monsters you beat in the wild may submit; and those of the story you beat may ask to follow you.</p>'}
       <h4>${icon('castle')} Rooms <small>${used}/${D.size} dug</small></h4>
@@ -2940,6 +2949,7 @@ export class UI {
     this.bind(body, '[data-ljob]', (d) => { const [id, j] = d.ljob.split(':'); const err = g.setJob(id, S.made[id].job === j ? (j === 'fighter' ? 'guard' : null) : j); if (err) this.toast(err); this.renderTab(); });
     this.bind(body, '[data-leq]', (d) => { this.sel = d.leq; this.menuTab = 'inv'; this.renderTab(); this.markTab(); });
     this.bindAuto(body, 'lair', 'the lair');
+    this.bind(body, '[data-stripall="lair"]', () => this.stripAll(ids.map((id) => S.companions[id]).filter(Boolean), "the lair's members", 'guild'));
     this.bind(body, '[data-lraise]', () => { this.menuTab = 'followers'; this.mk = 'lair'; this.mkst = null; this.renderTab(); this.markTab(); });
     this.bind(body, '[data-lup]', (d) => { const err = LR.promote(S, d.lup); if (err) this.toast(err); this.renderTab(); });
     this.bind(body, '[data-ldown]', (d) => { const err = LR.demote(S, d.ldown); if (err) this.toast(err); else if (L.ranks[d.ldown] === 'thrall') { S.made[d.ldown].types = ['laborer']; if (S.party.includes(d.ldown)) g.dismiss(d.ldown, true); g.setJob(d.ldown, 'laborer'); } this.renderTab(); });
@@ -4034,6 +4044,19 @@ export class UI {
   // The auto-equip buttons on the Party, Followers and Lair tabs: everyone the tab lists (game.js autoGroup), one of
   // them (data-aeone on their card), and the settings, whose Characters tab then lists the same people. Each window
   // comes back to the tab it was opened from.
+  // Remove all: take off everything a group wears and put it in your pack, once asked (game.js stripGear). tab: the
+  // menu tab to come back to.
+  stripAll(chars, who, tab) {
+    const g = this.g, n = g.gearWorn(chars), ret = () => { this.menuTab = tab; this.backToMenu(); };
+    if (!n) { this.toast('Nothing to take off.'); return; }
+    this.choice(`Take off everything ${who} wear${who === 'the party' ? 's' : ''} (${n} piece${n === 1 ? '' : 's'}) and put it in your pack? Your pack will be heavier.`, [
+      { label: 'Remove all', fn: () => { this.stripDone(g.stripGear(chars)); ret(); } },
+      { label: 'Cancel', fn: ret }]);
+  }
+  stripDone(res) {
+    const k = res.kept, one = k === 1;
+    this.toast(`${res.n ? `${res.n} piece${res.n === 1 ? '' : 's'} taken off and put in your pack.` : 'Nothing taken off.'}${k ? ` ${k} cursed piece${one ? '' : 's'} left on: taking ${one ? 'it' : 'them'} off would break ${one ? 'it' : 'them'}.` : ''}`, 5000);
+  }
   autoBtns(kind, label) { return `<div class="row"><button class="btn" data-aeall="${kind}">${icon('bag')} Auto-equip ${esc(label)}</button><button class="btn" data-aeopts="${kind}">Auto settings…</button></div>`; }
   bindAuto(body, kind, label) {
     const g = this.g, S = g.S, ret = () => { this.menuTab = kind; this.backToMenu(); };

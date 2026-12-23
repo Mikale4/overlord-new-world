@@ -126,6 +126,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Ranked Ladder board: team portraits, twelve to a page (#352).** The owner: the leaderboard "just shows their
+  names", "I should not be scrolling so much", "changed into portraits of the teams", "more compact". ui/pgui.js
+  topHTML: the <table> became .pglb cards (rank, name, rating, W–L, lv, four 30 px faces), PAGE = 12 with page
+  buttons (ui.pgPage; opens on your page), tap a card (ui.pgOpen) for the four bigger with names. Faces:
+  your own row from S.pgDef's chars; a house row from houseTeam(id, S, g) via houseFaces (HOUSE_FACES cache, per S);
+  a player's row from the new GET /pg/faces?k=a,b (server/worker.js; up to 12 player keys, reads each party file and
+  returns pgFace of each of the four: id, name, race, sex, look, equip main/off/body/head/cloak, classes,
+  preset/form/monster only), cached in FACES by the row's own `at`, so asked again only once it is put up anew;
+  pground.js faces() never marks the tab old or busy (a save program without the route: initials stay).
+  render/faces.js addFace(cv, make, seed, { still: name }): drawn once when on screen, kept by name (STILLS, up to
+  400), so the board costs nothing after the first look. The rules paragraph is a <details>. tests/pgworker.test.mjs.
 - **Pictures for build options (#351).** The owner: "not drawings, I mean actual voxel models. In game models", a bed
   for the dens, "a picture of a fully built manor. Even if the player hasn't fully built it yet." render/thumbs.js:
   picture(key) / fillPictures(root) for keys land:<building|palisade>, lair:<room>, guild:<room>. A PicWorld of a

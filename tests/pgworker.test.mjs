@@ -493,3 +493,20 @@ test('the hourly round settles every world\'s house teams, a few worlds each hou
   assert.equal(seen.size, 30);
   assert.equal(pgCronPick({ old: { at: 0 } }, 999999, 31 * 86400000).length, 0, 'a world not asked for in a month is left until it is opened again');
 });
+
+// (owner's ask) the board shows each team's four as faces: a player's four come from the party they put up
+test('the faces of players\' fours on the board: what draws them, for players only, and no more', async () => {
+  const T = await setup();
+  const look = { hair: 3, hairCol: 0x332211 };
+  const k = { chars: [{ id: 'p', name: 'Alda', race: 'elf', sex: 'f', look, equip: { main: 'sword', ring1: 'ring', body: 'robe' }, classes: { fighter: 12 }, inv: ['lots'], gold: 999, isPlayer: true }] };
+  assert.equal((await call('POST', '/pg/enter', { name: 'Alda', lvl: 12, kit: k, sum: [{ n: 'Alda', c: 'Fighter', l: 12 }], game: 'v1' }, T.Alda)).status, 200);
+  await enter(T, 'Ren', 10);
+  const r = await call('GET', `/pg/faces?k=alda,ren,mira,h~momon,../alda&w=${WORLD}`, null, T.Mira);
+  assert.equal(r.status, 200);
+  assert.deepEqual(Object.keys(r.j.faces).sort(), ['alda', 'ren'], 'players with a party up; not a house team, nor a path');
+  const f = r.j.faces.alda.f[0];
+  assert.deepEqual(f, { id: 'p', name: 'Alda', race: 'elf', sex: 'f', look, equip: { main: 'sword', body: 'robe' }, classes: { fighter: 12 } });
+  const row = (await call('GET', '/pg', null, T.Alda)).j.me;
+  assert.equal(r.j.faces.alda.at, row.at, 'as of when it was put up');
+  assert.equal((await call('GET', `/pg/faces?k=alda&w=${WORLD}`)).status, 401, 'only for those signed in');
+});

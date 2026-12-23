@@ -321,6 +321,20 @@ export function pgFourRows(L) {
   }
   return n;
 }
+// A character's face for the ladder's board: what js/game/entities.js modelForChar draws them from, and no more.
+const PLAYER_KEY = /^[a-z0-9_-]{3,20}$/, PG_FACES = 12, FACE_EQ = ['main', 'off', 'body', 'head', 'cloak'];
+const short = (v, n = 60) => (typeof v === 'string' ? v.slice(0, n) : undefined);
+export function pgFace(c) {
+  c = c && typeof c === 'object' ? c : {};
+  const equip = {}, classes = {};
+  for (const s of FACE_EQ) if (typeof c.equip?.[s] === 'string') equip[s] = c.equip[s].slice(0, 80);
+  for (const [k, v] of Object.entries(c.classes && typeof c.classes === 'object' ? c.classes : {}).slice(0, 30)) if (Number.isFinite(+v)) classes[k.slice(0, 40)] = +v;
+  let look = c.look && typeof c.look === 'object' && !Array.isArray(c.look) ? c.look : {};
+  if (JSON.stringify(look).length > 4000) look = {};
+  const f = { id: short(c.id) || '', name: short(c.name, 40) || '', race: short(c.race, 40), sex: short(c.sex, 10), look, equip, classes };
+  for (const k of ['preset', 'form', 'monster']) if (short(c[k])) f[k] = short(c[k]);
+  return f;
+}
 // A row as others see it.
 const pgPublic = (k, r) => ({ key: k, name: r.name, lvl: r.lvl, r: r.r, w: r.w, l: r.l, at: r.at, sum: (r.house ? r.sum : pgFour(r.sum, (s) => s.l)) || [], ...(r.house ? { house: 1, g: r.g || 0, ph: pgAppetite(k) } : {}) });
 // A side of a bout as the game gets it: an account's party as entered, or a house team (built by the game from its id).
@@ -445,6 +459,19 @@ export async function provingGround(gh, key, path, M, req, url) {
     // every house team's standing, for the teams met in the world (game/wteams.js): rating, record, growth and tier
     const houses = Object.fromEntries(all.filter(([k, r]) => r.house).map(([k, r]) => [k.slice(2), { r: r.r, w: r.w, l: r.l, g: r.g || 0, lvl: r.lvl, tier: pgTier(r.r) }]));
     return { ver: 1, bouts: PG_BOUTS, ttl: PG_TTL, season: { n: f?.json.season || PG_SEASON, at: f?.json.seasonAt || null }, house: f?.json.house?.ver || 0, houses, me: R ? { ...pgPublic(key, R), out: !!R.out, n: R.n || 0, hist: R.hist || [], open: R.open ? { id: R.open.id, opp: R.open.opp, oppName: R.open.oppName, at: R.open.at } : null } : null, rank, count: mine.length, top: mine.slice(0, 30).map(([k, r]) => pgPublic(k, r)), tier: t, tiers, round };
+  }
+  // (owner's ask) the faces of players' fours on the ladder's board (js/ui/pgui.js): for each player asked about (up
+  // to 12 at a time; a house team the game draws itself), enough of each of the four they put up to draw them
+  if (path === '/pg/faces' && M === 'GET') {
+    const keys = [...new Set(String(url.searchParams.get('k') || '').split(','))].filter((k) => PLAYER_KEY.test(k)).slice(0, PG_FACES);
+    const faces = {};
+    await Promise.all(keys.map(async (k) => {
+      try {
+        const t = await gh.readText(partyPath(k));
+        if (t) { const P = pgFourParty(JSON.parse(t)); faces[k] = { at: +P.at || 0, f: (P.kit?.chars || []).map(pgFace) }; }
+      } catch (e) { console.warn('ladder faces', k, e); } // (drawn with their initials)
+    }));
+    return { faces };
   }
   // enter your party (again): as it is in your game now
   if (path === '/pg/enter' && M === 'POST') {

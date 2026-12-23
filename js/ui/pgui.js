@@ -27,7 +27,8 @@ function histLine(h) {
 // One of yours as a pick: a portrait (drawn live once the tab is up), name, level and what they are.
 const what = (c) => (c.monster ? 'Monster' : buildLabel ? buildLabel(c) : RACES[c.race]?.name || '');
 let faces = [];
-const face = (c, big = false) => `<span class="pg-av${big ? ' big' : ''}" data-pgface="${faces.push(c) - 1}">${esc((String(c.name || '?').trim()[0] || '?').toUpperCase())}</span>`;
+const initial = (name) => esc((String(name || '?').trim()[0] || '?').toUpperCase());
+const face = (c, big = false, still = null) => `<span class="pg-av${big ? ' big' : ''}" data-pgface="${faces.push({ c, still }) - 1}">${initial(c.name)}</span>`;
 function picker(ui, kind, keys, roster) {
   const on = new Set(keys), full = on.size >= PG_TEAM;
   return `<div class="pg-pick">${roster.map((c) => { const k = keyOf(ui.g, c), sel = on.has(k); return `<button class="pg-who ${sel ? 'on' : ''}" data-pg${kind}="${esc(k)}" ${!sel && full ? 'disabled' : ''}>${face(c)}<b>${esc(c === ui.g.S.player ? `${c.name} (you)` : c.name)}</b><small>lv ${totalLevel(c)} · ${esc(what(c))}</small></button>`; }).join('')}</div>`;
@@ -96,28 +97,81 @@ export function rankedHTML(ui, id) {
   if (me.hist?.length) out += `<h3>Your last bouts</h3><ul class="reqs">${me.hist.map(histLine).join('')}</ul>`;
   return out + topHTML(ui, st, me);
 }
+// ---- the board: every tier's top thirty as cards, twelve to a page, each with its four's faces (stills, drawn once;
+// render/faces.js), its rating and record. Tap one for its four by name.
+const PAGE = 12;
+const FACES = new Map(); // a player's key → { at, f: [their four] } as they put it up (server /pg/faces), or { at, f: null }
+let asking = false;
+const want = new Set();
+const HOUSE_FACES = new Map();
+// (your own four as they look now: a new look or new gear is a new picture)
+const mark = (list) => { let h = 0; for (const ch of JSON.stringify(list.map((c) => [c.look, c.equip?.main, c.equip?.off, c.equip?.body, c.equip?.head, c.equip?.cloak]))) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
+function teamFaces(ui, r, me) {
+  const g = ui.g, S = g.S;
+  if (me && r.key === me.key) { const mine = pickChars(g, S.pgDef); if (mine.length) return { list: mine, tag: `me:${me.at}:${mark(mine)}` }; }
+  if (HOUSE_FACES.S !== S) { HOUSE_FACES.clear(); HOUSE_FACES.S = S; }
+  if (r.house) {
+    const id = r.key.slice(2), k = `${id}:${r.g || 0}`;
+    if (!HOUSE_FACES.has(k)) { let H = null; try { H = houseTeam(id, S, r.g || 0); } catch (e) { console.warn('house team', id, e); } HOUSE_FACES.set(k, H ? houseFaces(H).slice(0, PG_TEAM) : null); }
+    const list = HOUSE_FACES.get(k);
+    return list ? { list, tag: `h:${k}` } : null;
+  }
+  const F = FACES.get(r.key);
+  if (F && F.at === (r.at || 0)) return F.f ? { list: F.f, tag: `p:${r.key}:${F.at}` } : null;
+  want.add(r.key);
+  return null;
+}
+// the faces still to be had, asked for together; the board is drawn again when they come
+function askFaces(ui) {
+  if (asking || !want.size) return;
+  const keys = [...want].slice(0, PAGE), P = ui.g.pg, at = new Map((P.st?.tiers || [{ top: P.st?.top || [] }]).flatMap((T) => T.top).map((r) => [r.key, r.at || 0]));
+  for (const k of keys) want.delete(k);
+  asking = true;
+  P.faces(keys).then((got) => {
+    for (const k of keys) FACES.set(k, { at: at.get(k) ?? 0, f: got?.[k]?.f?.length ? got[k].f : null }); // (by the row's own time: asked again only once it is put up anew)
+    asking = false;
+    if (got && Object.keys(got).length) P.emit(); else askFaces(ui);
+  });
+}
+function card(ui, r, rank, me) {
+  const T = teamFaces(ui, r, me), mine = me && r.key === me.key, open = ui.pgOpen === r.key;
+  const names = (r.sum || []).map((x) => x.n);
+  const avs = T ? T.list.map((c, i) => face(c, false, `lb:${T.tag}:${i}:${c.id || c.name}`)).join('') : names.map((n) => `<span class="pg-av">${initial(n)}</span>`).join('');
+  const about = r.house ? `one of the house's teams${r.ph ? `, plays ${r.ph}× an hour` : ''}${r.g ? `, beaten ${r.g}× and grown for it` : ''}` : mine ? 'your defence' : 'a player of this world';
+  // opened: the four bigger, each with their name, what they are and their level (the row's list, as put up)
+  const who = (r.sum || []).map((x, i) => `<span class="pg-card">${T?.list[i] ? face(T.list[i], false, `lb:${T.tag}:${i}:${T.list[i].id || T.list[i].name}`) : `<span class="pg-av">${initial(x.n)}</span>`}<b>${esc(x.n)}</b><small>${esc(x.c)} · lv ${x.l}</small></span>`).join('');
+  return `<button class="pglb-card${mine ? ' me' : ''}${open ? ' open' : ''}${rank <= 3 ? ' top' : ''}" data-pglb="${esc(r.key)}" title="${esc(`${r.name}: ${names.join(', ')}`)}">
+    <span class="pglb-top"><span class="pglb-n">${rank}</span><b>${esc(r.name)}</b>${r.house ? '<i class="pglb-h" title="a house team">H</i>' : ''}</span>
+    <span class="pglb-four">${avs}</span>
+    <small class="pglb-rec"><b>${r.r.toLocaleString()}</b> · ${r.w}–${r.l} · lv ${r.lvl}</small>
+    ${open ? `<span class="pglb-more"><small class="muted">${esc(about)}</small><span class="pg-four">${who}</span></span>` : ''}</button>`;
+}
 function topHTML(ui, st, me) {
-  const row = (r, i) => `<tr class="${r.key === me?.key ? 'ok' : ''}"><td>${i + 1}</td><td>${esc(r.name)}${r.house ? ` <small class="muted">house${r.ph ? `, ${r.ph}× an hour` : ''}${r.g ? `, beaten ${r.g}×` : ''}</small>` : ''}</td><td>${r.lvl}</td><td>${r.r}</td><td>${r.w}–${r.l}</td></tr>`;
   // the tiers (server/worker.js PG_TIERS, by rating): yours to begin with, any of them to look at
   const T = st.tiers, sel = T ? Math.max(0, Math.min(T.length - 1, ui.pgTier ?? st.tier ?? 0)) : 0, top = T ? T[sel].top : st.top;
   const yours = me && !me.out && (!T || sel === (st.tier ?? 0));
   const span = (x) => (x.lo <= 0 ? `under ${(x.hi + 1).toLocaleString()}` : x.hi == null ? `${x.lo.toLocaleString()}+` : `${x.lo.toLocaleString()}–${x.hi.toLocaleString()}`);
-  // you, below them, when you are not among them
-  const you = yours && st.rank && !top.some((r) => r.key === me.key) ? `<tr><td colspan="5" class="muted">…</td></tr>${row({ ...me, key: me.key }, st.rank - 1)}` : '';
   const tabs = T ? `<div class="row wrap pgtiers">${T.map((x, i) => `<button class="btn small${i === sel ? ' primary' : ''}" data-pgtier="${i}">${esc(x.name)} <small>${x.count}</small></button>`).join('')}</div>` : '';
+  // the page: the one you are on, to begin with
+  const pages = Math.max(1, Math.ceil(top.length / PAGE)), at = yours ? top.findIndex((r) => r.key === me.key) : -1;
+  const pg = Math.max(0, Math.min(pages - 1, ui.pgPage ?? (at >= 0 ? Math.floor(at / PAGE) : 0)));
+  const list = top.slice(pg * PAGE, pg * PAGE + PAGE).map((r, i) => card(ui, r, pg * PAGE + i + 1, me)).join('');
+  // you, after them, when you are not among the thirty
+  const you = yours && st.rank && at < 0 ? `<p class="muted small pglb-you">Your place: #${st.rank} of ${st.count}</p><div class="pglb">${card(ui, { ...me, key: me.key }, st.rank, me)}</div>` : '';
+  const nav = pages > 1 ? `<div class="row pglb-pages">${Array.from({ length: pages }, (_, i) => `<button class="btn small${i === pg ? ' primary' : ''}" data-pgpage="${i}">${i * PAGE + 1}–${Math.min(top.length, i * PAGE + PAGE)}</button>`).join('')}</div>` : '';
   const next = st.round?.next ? Math.max(1, Math.round((st.round.next - Date.now()) / 60000)) : null;
-  return `<h3>${T ? `${esc(T[sel].name)} <small class="muted">rated ${span(T[sel])}${yours ? ' · your tier' : ''}</small>` : 'The top thirty'}</h3>${tabs}${top.length ? `<table class="tbl pgtop"><tr><th>#</th><th>Team</th><th>Lv</th><th>Rating</th><th>W–L</th></tr>${top.map(row).join('')}${you}</table>` : '<p class="muted">No one is in this tier yet.</p>'}
-    <p class="muted small">${T ? 'The ladder is in tiers by rating, named for the adventurers\' plates. Everyone starts at 1,000, in Copper, and earns the tiers above by winning; you are matched only with teams of your own tier. ' : ''}The save program picks who you fight (someone near your rating and level) and how the fight falls out (its seed); your game fights it and reports who won. ${st.bouts} bouts a day (days in UTC). The house's teams play on their own${st.round ? `: each challenges someone of its tier one to three times an hour, as keen as it is${next ? ` (the next round is settled in about ${next} minute${next === 1 ? '' : 's'})` : ''}` : ''}. Every time one loses, to you or to another house team, it comes back stronger.</p>`;
+  return `<h3>${T ? `${esc(T[sel].name)} <small class="muted">rated ${span(T[sel])}${yours ? ' · your tier' : ''}</small>` : 'The top thirty'}</h3>${tabs}${top.length ? `<div class="pglb">${list}</div>${nav}${you}` : '<p class="muted">No one is in this tier yet.</p>'}
+    <details class="pg-how"><summary>How the ladder works</summary><p class="muted small">${T ? 'The ladder is in tiers by rating, named for the adventurers\' plates. Everyone starts at 1,000, in Copper, and earns the tiers above by winning; you are matched only with teams of your own tier. ' : ''}The save program picks who you fight (someone near your rating and level) and how the fight falls out (its seed); your game fights it and reports who won. ${st.bouts} bouts a day (days in UTC). The house's teams play on their own${st.round ? `: each challenges someone of its tier one to three times an hour, as keen as it is${next ? ` (the next round is settled in about ${next} minute${next === 1 ? '' : 's'})` : ''}` : ''}. Every time one loses, to you or to another house team, it comes back stronger.</p></details>`;
 }
 // Draw the portraits the tab asked for (render/faces.js), alive; the initials stay where they can't be.
 function drawFaces(root) {
   for (const av of root.querySelectorAll('.pg-av[data-pgface]')) {
-    const c = faces[+av.dataset.pgface];
+    const e = faces[+av.dataset.pgface], c = e?.c;
     if (!c || av.querySelector('canvas')) continue;
     const cv = document.createElement('canvas');
     cv.className = 'coop-face';
     av.appendChild(cv);
-    if (!addFace(cv, () => modelForChar({ ...c, classes: c.classes || {}, equip: c.equip || {}, look: c.look || {} }), c.id || c.name)) { cv.remove(); break; }
+    if (!addFace(cv, () => modelForChar({ ...c, classes: c.classes || {}, equip: c.equip || {}, look: c.look || {} }), c.id || c.name, e.still ? { still: e.still } : undefined)) { cv.remove(); break; }
   }
 }
 // Drawn again when anything changes, while one of the two tabs is open.
@@ -136,7 +190,10 @@ export function bindRanked(ui, root) {
   const g = ui.g, P = g.pg;
   hook(ui);
   drawFaces(root);
-  ui.bind(root, '[data-pgtier]', (x) => { ui.pgTier = +x.pgtier; P.emit(); });
+  ui.bind(root, '[data-pgtier]', (x) => { ui.pgTier = +x.pgtier; ui.pgPage = null; ui.pgOpen = null; P.emit(); });
+  ui.bind(root, '[data-pgpage]', (x) => { ui.pgPage = +x.pgpage; ui.pgOpen = null; P.emit(); });
+  ui.bind(root, '[data-pglb]', (x) => { ui.pgOpen = ui.pgOpen === x.pglb ? null : x.pglb; P.emit(); });
+  askFaces(ui);
   const toggle = (list, k) => { const i = list.indexOf(k); if (i >= 0) list.splice(i, 1); else if (list.length < PG_TEAM) list.push(k); P.emit(); };
   ui.bind(root, '[data-pgre]', () => P.refresh());
   ui.bind(root, '[data-pgdef]', (x) => toggle(ui.pgDef ||= [], x.pgdef));

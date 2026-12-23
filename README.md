@@ -2613,6 +2613,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     account on each world's ladder, days in UTC), so in practice every ranked fight you can take in a day pays; a bout found and not fought
     within 15 minutes counts as a loss. The tab shows your rating, your place, how many of today's fights still pay
     fame, your last bouts (and those others fought against your defence) and the top thirty.
+  - **The board.** Each tier's top thirty are cards, twelve to a page (a button for each twelve; it opens on the
+    page you are on): the team's place, name, rating, wins and losses and level, and the faces of its four, drawn
+    from their own models. A house team's faces are drawn by the game; a player's come from the four they put up
+    (asked of the save program for the teams on the page). Tap a card for its four bigger, with each one's name,
+    what they are and their level. The faces are still pictures, drawn once each and kept while the game is open,
+    so a full page costs a phone nothing after the first look. Below them, "How the ladder works" opens the rules.
   - **Seasons** (this game's own rule). The save program can start the ladder again: every rating back to 1,000 (so
     everyone is in Copper), every win, loss and past bout cleared, and any bout found and not yet fought dropped.
     Defences stay up, the day's count of bouts is kept, and the house teams keep the strength they have grown from

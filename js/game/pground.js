@@ -219,6 +219,13 @@ export class ProvingWorlds {
       throw e;
     }
   }
+  // The faces of players' fours on the board (server /pg/faces): { key: { at, f: [their four] } }, or null when they
+  // can't be had (a save program without the route: the board keeps their initials). Never marks the tab busy.
+  async faces(keys) {
+    const b = this.relay();
+    if (!b || !keys.length) return null;
+    try { return (await b.req('GET', this.inWorld(`/pg/faces?k=${keys.join(',')}`)))?.faces || {}; } catch (e) { console.warn('ladder faces', e); return null; }
+  }
   // one thing at a time: what is going on shows on the tab, and the tab is drawn again when it is done
   async run(what, fn) {
     if (this.busy) return null;

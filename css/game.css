@@ -969,6 +969,29 @@ table.pgtop tr.ok td { color: var(--good, #9fd89f); }
 .pg-who.on { border-color: var(--gold); background: rgba(216,180,106,0.12); }
 .pg-who:disabled { opacity: 0.45; cursor: default; }
 @media (max-width: 520px) { .pg-av.big { width: 64px; height: 64px; font-size: 22px; } .pg-four { gap: 4px; } .pg-pick { grid-template-columns: 1fr 1fr; } }
+/* the Ranked Ladder's board: teams as cards with their four's faces, twelve to a page */
+.pglb { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 6px 0; }
+.pglb-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 6px 7px; border-radius: 10px; border: 1px solid #3d3226; background: rgba(0,0,0,0.22); color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.pglb-card:hover { border-color: rgba(216,180,106,0.5); }
+.pglb-card.me { border-color: var(--gold); background: rgba(216,180,106,0.12); }
+.pglb-card.open { grid-column: 1 / -1; }
+.pglb-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.pglb-top b { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pglb-n { flex: 0 0 auto; min-width: 20px; padding: 0 4px; border-radius: 6px; text-align: center; font-size: 11px; font-weight: 700; color: #1c140b; background: #b89a62; }
+.pglb-card.top .pglb-n { background: linear-gradient(180deg, #ffe39a, #d8b46a); }
+.pglb-h { flex: 0 0 auto; font-style: normal; font-size: 9px; padding: 0 4px; border-radius: 4px; border: 1px solid #5b4a33; color: var(--muted); }
+.pglb-four { display: flex; gap: 3px; }
+.pglb-four .pg-av { width: 30px; height: 30px; font-size: 12px; }
+.pglb-rec { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pglb-rec b { color: var(--gold, #d8b46a); font-weight: 700; }
+.pglb-more { display: block; }
+.pglb-more .pg-four { max-width: 520px; }
+.pglb-card.open .pglb-top b { white-space: normal; }
+.pglb-card.open > .pglb-four { display: none; }
+.pglb-pages { gap: 4px; flex-wrap: wrap; }
+.pglb-you { margin: 8px 0 0; }
+.pg-how { margin-top: 8px; }
+.pg-how summary { cursor: pointer; font-size: 12px; color: var(--muted); }
 .modal input[data-pgn], .modal input[data-pgp] { width: 7.5em; margin-left: 4px; }
 .modal .item .btn.mini { margin-left: auto; flex-shrink: 0; }
 

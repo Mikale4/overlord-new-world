@@ -12,7 +12,17 @@ let R = null;
 
 // Draw make() (a figure: entities.modelForChar of a character) in canvas, alive. seed: anything that tells one
 // character from another (its mark), so each looks about in its own way. False when this device can't draw it.
-export function addFace(canvas, make, seed = '') {
+// o.still: a name for a still picture instead (a long list's faces, the Ranked Ladder's board): drawn once, when it
+// first comes into view, and kept by that name, so the next time it is put up at once and costs nothing.
+const STILLS = new Map(), STILLS_MAX = 400;
+export function addFace(canvas, make, seed = '', o = {}) {
+  const kept = o.still && STILLS.get(o.still);
+  if (kept) {
+    canvas.width = PX; canvas.height = PX;
+    canvas.getContext('2d')?.drawImage(kept, 0, 0);
+    canvas.parentElement?.classList.add('has-face');
+    return true;
+  }
   if (!R && !begin()) return false;
   canvas.width = PX; canvas.height = PX;
   const ctx = canvas.getContext('2d');
@@ -20,7 +30,7 @@ export function addFace(canvas, make, seed = '') {
   let h = 2166136261;
   for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
-  R.list.push({ cv: canvas, ctx, make, rnd, model: null, failed: false, t: rnd() * 3, next: 0.6 + rnd() * 1.5, cur: { x: 0, y: 0, z: 0 }, tgt: { x: 0, y: 0, z: 0 }, nod: 0, side: rnd() < 0.5 ? -1 : 1 });
+  R.list.push({ cv: canvas, ctx, make, rnd, model: null, failed: false, t: rnd() * 3, next: 0.6 + rnd() * 1.5, cur: { x: 0, y: 0, z: 0 }, tgt: { x: 0, y: 0, z: 0 }, nod: 0, side: rnd() < 0.5 ? -1 : 1, still: o.still || null });
   return true;
 }
 
@@ -52,7 +62,7 @@ function end() {
 
 function frame(now) {
   if (!R) return;
-  R.list = R.list.filter((e) => { if (e.cv.isConnected) return true; if (e.model) disposeModel(e.model); return false; });
+  R.list = R.list.filter((e) => { if (e.cv.isConnected && !e.kept) return true; if (e.model) disposeModel(e.model); return false; });
   if (!R.list.length) { end(); return; }
   R.raf = requestAnimationFrame(frame);
   R.acc += Math.min(0.25, (now - R.last) / 1000); R.last = now;
@@ -60,7 +70,8 @@ function frame(now) {
   const dt = Math.min(0.15, R.acc); R.acc = 0;
   let built = false;
   for (const e of R.list) {
-    if (e.failed) continue;
+    if (e.failed || e.kept) continue;
+    if (e.still && !e.model) { const r = e.cv.getBoundingClientRect(); if (r.width === 0 || r.bottom < 0 || r.top > innerHeight) continue; } // (built only once it is seen)
     if (!e.model) {
       if (built) continue; // (one new figure a frame, so opening the screen doesn't stall)
       built = true;
@@ -69,13 +80,21 @@ function frame(now) {
     }
     const r = e.cv.getBoundingClientRect();
     if (r.width === 0 || r.bottom < 0 || r.top > innerHeight) continue;
-    pose(e, dt);
+    if (!e.still) pose(e, dt);
     R.scene.add(e.model);
     R.cam.position.copy(e.eye); R.cam.lookAt(e.aim);
     R.gl.render(R.scene, R.cam);
     R.scene.remove(e.model);
     e.ctx.clearRect(0, 0, PX, PX);
     e.ctx.drawImage(R.gl.domElement, 0, 0, PX, PX);
+    if (e.still) {
+      const c = document.createElement('canvas');
+      c.width = PX; c.height = PX;
+      c.getContext('2d')?.drawImage(e.cv, 0, 0);
+      STILLS.set(e.still, c);
+      if (STILLS.size > STILLS_MAX) STILLS.delete(STILLS.keys().next().value);
+      e.kept = true; // (its figure is let go at the next frame)
+    }
   }
 }
 

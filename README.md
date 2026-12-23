@@ -6234,6 +6234,30 @@ was; what blocked the way is a hedge, a toadstool or a standing card. When the d
 everyone is back where they stood. Simple marks the open ground with a glow and petals instead. Only the drawing
 changes: the rules of Wonderland are the same in both, and in a co-op fight each player's own setting is used.
 
+**Settings → Battle graphics → Skill and spell effects** (#368): *Spectacular* (the default) or *Simple*.
+In Spectacular every active skill, spell and art in the game has a look of its own, worked out from what it is
+(`js/data/spellooks.js`): what its name says it does (about 80 kinds: a storm, a bell, a hand out of the ground, jaws,
+a wall of fire, a drawn cut, a shell of plates...), its element's colours (or blood, bone, stone, shadow, stars), the
+magic circle of its school, and how great it is. `js/game/spectacle.js` plays it out with the pieces in
+`js/render/forms.js`.
+
+- **Magic circles.** Arcane, divine, nature, death, song, spirit and Trap Trick's own are different circles, turning
+  under the caster. From tier 7 they stand one over another; a tier 10 or super-tier spell raises a dome of them.
+- **The light goes out.** The greater the spell, the darker the field grows round it, and its own light falls on
+  everyone near.
+- **From the story**, drawn the way it describes them, in this game's own shapes: Fallen Down (a blinding column, and the
+  ground split under it), Ia Shub-Niggurath (a black breath over the field, then a black sphere that gathers and comes down),
+  Reality Slash (the space itself is cut and hangs open), Grasp Heart (a phantom heart, held up and crushed), Dragon
+  Lightning (lightning in a dragon's shape), Negative Burst (a wave of black light), Hell Flame (a small black flame, then
+  all of them burning), Sixfold Slash of Light (six cuts at once). Everything else is this game's own.
+- **Arms and claws**: cuts leave a bright trail; a drawn sword is one line across them; heavy blows split the ground;
+  thrusts, palms, tails, bites and claws each have their own. A plain attack stays quick and plain.
+- **Hard blows**: a critical hit or a killing blow flashes a cross of light on whoever takes it.
+
+An ordinary skill takes about as long as before; a great one takes up to about a second longer (at ×1; less at the
+faster speeds). Simple keeps the small effects of before, and is the one to use on a slow phone. Only the drawing
+changes; no rule or number does.
+
 **Settings → Weapon graphics**: Models (Own, or Plain for the ordinary model of the weapon's kind), Effects
 (Everything, Legend and up, Off), Amount, Distance and How many weapons. On a slow phone use Light or Off.
 

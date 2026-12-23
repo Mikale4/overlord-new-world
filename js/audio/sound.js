@@ -458,6 +458,10 @@ const SFX = {
   summon(o) { this.tone({ f: 200, f2: 800, type: 'sine', a: 0.3, d: 0.3, g: 0.06, pan: o.pan, verb: 0.5, vib: [6, 10] }); this.noise({ filter: 'bandpass', f: 400, f2: 3000, q: 2, a: 0.3, d: 0.2, g: 0.05, pan: o.pan }); },
   // a deck riffled: Trap Trick's cards in the air (game/ttnight.js)
   riffle() { if (!this.gate('riffle', 0.15)) return; for (let i = 0; i < 8; i++) this.noise({ at: i * 0.022 + rand(0, 0.006), filter: 'bandpass', f: rand(2600, 4400), q: 1.4, d: 0.025, g: 0.04 }); this.noise({ at: 0.19, filter: 'bandpass', f: 1800, q: 0.9, d: 0.06, g: 0.05 }); },
+  // great skills (game/spectacle.js): a heart held and beating, a bell overhead, a clock that runs and stops
+  heartbeat(o) { for (const at of [0, 0.17, 0.42, 0.59]) this.tone({ at, f: at === 0.17 || at === 0.59 ? 58 : 72, f2: 38, d: 0.16, g: 0.32, pan: o.pan }); },
+  bell(o) { [220, 442, 663, 1190].forEach((f, i) => this.tone({ f, type: 'sine', a: 0.004, d: 1.9 - i * 0.35, g: [0.13, 0.08, 0.05, 0.025][i], pan: o.pan, verb: 0.6, fm: [1.41, 0.02] })); },
+  clock(o) { for (let i = 0; i < 6; i++) this.noise({ at: i * 0.12, filter: 'bandpass', f: i % 2 ? 2100 : 3000, q: 8, d: 0.03, g: 0.16, pan: o.pan }); this.tone({ at: 0.74, f: 196, f2: 60, type: 'triangle', d: 0.9, g: 0.12, pan: o.pan, verb: 0.6 }); },
   vanish(o) { this.noise({ filter: 'bandpass', f: 2500, f2: 500, q: 1, a: 0.02, d: 0.3, g: 0.06, pan: o.pan }); },
   // the arena's stands (rpg/crowd.js): a roar that swells with the size of what happened, a gasp, a groan, boos
   crowd(o) {

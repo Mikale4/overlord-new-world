@@ -371,6 +371,14 @@ export class Renderer {
     this.dayFactor = day;
     this.storm = !!weather.storm;
     this.scenery?.(this); // a fight in a place of its own (game/domain.js): its own light and sky, over all of this
+    if (this.dusk > 0) this.dim(this.dusk);
+  }
+  // The light goes out of the world round a great spell, so that its own is what is seen (game/spectacle.js sets dusk, 0..1).
+  dim(k) {
+    const q = (1 - k) ** 1.4 + 0.05, p = q ** 0.7, tint = this._dusk || (this._dusk = new THREE.Color(0.02, 0.015, 0.05));
+    for (const c of [this.U.uSunCol.value, this.U.uAmb.value, this.cloudMat.color]) c.multiplyScalar(q);
+    for (const c of [this.sun.color, this.hemi.color, this.hemi.groundColor]) c.multiplyScalar(p); // the people a little less, so they are still seen
+    for (const c of [this.U.uFogCol.value, this.U.uHaze.value, this.skyU.uTop.value, this.skyU.uHor.value, this.skyU.uSunCol.value, this.scene.fog.color]) c.lerp(tint, k * 0.9);
   }
   viewDist() { return viewChunks(this.settings) * WORLD.CS + 8; }
 

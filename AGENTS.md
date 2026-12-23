@@ -126,6 +126,19 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Every skill and spell has a look of its own (#368).** The owner: "we need an upgrade in how skills visually look,
+  skills, spells, and everything. A lot of them share this very placeholderish, genericish, small animation", "Just like how
+  they are in the anime. Or in a light novel", and for the rest "you can come up with appropriate renditions of your own...
+  in theme with Overlord." Three files: `js/data/spellooks.js` chooses (lookOf(id, ability) → form, el, circle, rank, seed; SIGN
+  is the hand-made list, the story's ones marked), `js/render/forms.js` has the pieces (class Forms over VFX: circle, dome,
+  column, shell, ball, spikes, fall, meteor, dragon, clock, heart...; textures and shapes are made once and shared, only
+  materials are thrown away), `js/game/spectacle.js` (class Spectacle, `v.spec`, one per battle) plays them: `f_<form>` for
+  magic, `m_<form>` for blows, `shot` for bows and guns. Each returns when the blow lands, so the numbers come with it;
+  what lives longer is left running in vfx. `ab.hits === 'missiles'` keeps one missile per blow (actCtx.lands). A new form
+  needs its method: tests/spellooks.test.mjs checks that every active skill's form has one. `renderer.dusk` (0..1) darkens
+  the world at the end of updateEnv; `spec.lamp` is one point light, there (dark) for the whole fight so that no material is
+  built again. Setting `spellFx` (Spectacular/Simple); Simple is the old code paths, untouched.
+  Next (#369): characters speaking up in battle.
 - **Wonderland is a place the fight moves to (#367).** The owner: "i wanted it to be like a domain expansion, literally we
   are teleported to her wonderland and fight there. there should be a cinematic cutscene and everything." `js/game/domain.js`
   (WonderDomain, owned by the battle view). trickery.js tells the view with `dom: 'open'` on its phase event and `dom: 'close'`

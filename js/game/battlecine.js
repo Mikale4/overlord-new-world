@@ -27,6 +27,7 @@ import { MONSTERS } from '../data/monsters.js';
 export const battleFxOptions = [
   ['battleCine', 'Cinematic camera', ['Clutch moments', 'Every kill', 'Off'], 'Clutch moments'],
   ['domainFx', 'Domains (Wonderland)', ['Full', 'Simple'], 'Full'],
+  ['spellFx', 'Skill and spell effects', ['Spectacular', 'Simple'], 'Spectacular'],
 ];
 
 // A great skill: worth a shot of its own as it is used.

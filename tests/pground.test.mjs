@@ -150,26 +150,25 @@ test('the house\'s teams: put on the ladder once, fought like anyone, and challe
   L = gh.json(LAD);
   assert.equal(L.rows[opp].w + L.rows[opp].l, 1, 'the house team\'s record moved');
   assert.equal(L.rows[opp].hist[0].att, false, 'it defended');
-  // a challenge from the house: handed to a game that asks, fought there on Auto, and reported (the save program's
-  // dice held at their lowest: the first house team, against the nearest, a quick bout at these levels)
+  // the house teams' own bouts: taken a few at a time by a game being played, fought there for real, and reported
+  assert.ok(!Object.values(gh.json(LAD).rows).some((r) => r.hc), 'none yet: nothing is settled without a fight');
+  assert.ok(A.pg.st.round.due > 0, 'and some are waiting');
+  // (the save program's dice held at their lowest, so the pairings are the same every time)
   const rnd = Math.random;
+  let n = 0;
   Math.random = () => 0;
-  try { await A.pg.chore(); } finally { Math.random = rnd; }
+  try { n = await A.pg.work(2); } finally { Math.random = rnd; }
+  assert.equal(n, 2, 'two fought');
   L = gh.json(LAD);
-  assert.deepEqual(L.chores, {}, 'settled');
-  // (this world's ladder was made this hour: there is no hour before it for the odds to settle)
-  assert.equal(L.hour, pgHour() - 1);
-  assert.ok(!Object.values(L.rows).some((r) => r.hist?.some((x) => x.odds)), 'nothing settled by the odds yet');
+  assert.deepEqual(L.chores, {}, 'and reported');
   const att = Object.entries(L.rows).filter(([k, r]) => k.startsWith('h~') && r.hh === pgHour() && r.hc === 1);
-  assert.equal(att.length, 1, 'one house team challenged this hour');
-  const [hk, H] = att[0], def = L.rows[H.hist[0].vs];
-  assert.equal(H.hist[0].att, true);
-  assert.equal(def.hist[0].vs, hk);
-  assert.equal(def.hist[0].att, false);
-  assert.equal(H.hist[0].d + def.hist[0].d, 0, 'what one gained the other lost');
-  // not again within the minute
-  await A.pg.chore();
-  assert.equal(Object.values(gh.json(LAD).rows).filter((r) => r.hh === pgHour()).length, 1);
+  assert.equal(att.length, 2, 'two house teams challenged this hour');
+  for (const [hk, H] of att) {
+    const h = H.hist.find((x) => x.att), def = L.rows[h.vs].hist.find((x) => x.vs === hk && !x.att);
+    assert.ok(h.rounds > 0, 'a fight with rounds in it');
+    assert.equal(h.won, !def.won);
+    assert.equal(h.d + def.d, 0, 'what one gained the other lost');
+  }
 });
 
 test('fame from the ranked ladder: the first ten fights of the game\'s day pay it, a win more than a loss', () => {

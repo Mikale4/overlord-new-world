@@ -5,6 +5,6 @@
   "keep_vars": true,
   "durable_objects": { "bindings": [{ "name": "WORLDS", "class_name": "SharedWorld" }] },
   "migrations": [{ "tag": "shared-world-v1", "new_sqlite_classes": ["SharedWorld"] }],
-  // the Proving Ground's house teams play every hour (server/worker.js scheduled, pgHourly)
+  // (not used any more: the Ranked Ladder's house teams' bouts are fought in the games being played, server/worker.js scheduled)
   "triggers": { "crons": ["2 * * * *"] }
 }

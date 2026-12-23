@@ -2,7 +2,8 @@
 // against a stand-in for GitHub's API that keeps files in memory and refuses a write whose sha is out of date.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { pgTouchReset, pgCronPick, pgWorldDir, PG_NO_WORLD, PG_CRON_LADDERS, pgPick, pgDelta, pgExpect, PG_BOUTS, PG_TTL, PG_START, houseLvl, pgRounds, pgHour, pgAppetite, pgTier, PG_TIERS, PG_HOUR, PG_TEAM, PG_WORLD_GAP, PG_SEASON } from '../server/worker.js';
+import worker, * as SRV from '../server/worker.js';
+import { pgWorldDir, PG_NO_WORLD, PG_OWE_H, PG_CHORES, PG_DEF_H, pgHand, pgDue, pgPick, pgDelta, pgExpect, PG_BOUTS, PG_TTL, PG_START, houseLvl, pgRounds, pgHour, pgAppetite, pgTier, PG_TIERS, PG_HOUR, PG_TEAM, PG_WORLD_GAP, PG_SEASON } from '../server/worker.js';
 
 function fakeGitHub() {
   const files = new Map(); let n = 0;
@@ -47,7 +48,6 @@ const call = async (method, path, body, token, w) => {
 };
 async function setup(names = ['Alda', 'Ren', 'Mira']) {
   GH = fakeGitHub();
-  pgTouchReset();
   globalThis.fetch = GH.fetch;
   const T = {};
   for (const nm of names) T[nm] = (await call('POST', '/signup', { name: nm, proof: 'a'.repeat(64) })).j.token;
@@ -285,63 +285,90 @@ test('tiers by rating: everyone starts in Copper, and is matched within their ti
   assert.ok(pgPick({ me: { r: 2000, lvl: 40 }, a: { r: 1000, lvl: 40 } }, 'me'));
 });
 
-test('house teams play every hour on their own: 1 to 3 challenges each, settled by the odds when no game fights them; whoever loses grows', async () => {
-  const T = await setup(['Alda']);
+test('house teams challenge 1 to 3 times an hour, and no bout of theirs has a result until it is fought: what no game was there to fight is owed', async () => {
+  const T = await setup(['Alda', 'Ren']);
   await enter(T, 'Alda');
   const rows = Array.from({ length: 12 }, (_, i) => ({ id: 'g' + String(i + 1).padStart(2, '0'), name: 'Team ' + i, lvl: 10 + i * 5, sum: [] }));
   await call('POST', '/pg/house', { ver: 1, rows }, T.Alda);
-  const L0 = JSON.parse(GH.files.get(LAD).text);
-  const keys = Object.keys(L0.rows).filter((k) => k.startsWith('h~'));
+  const L = JSON.parse(GH.files.get(LAD).text);
+  const keys = Object.keys(L.rows).filter((k) => k.startsWith('h~'));
   assert.ok(keys.every((k) => [1, 2, 3].includes(pgAppetite(k))));
   assert.ok(new Set(keys.map(pgAppetite)).size > 1, 'some keener than others');
   const want = keys.reduce((s, k) => s + pgAppetite(k), 0);
-  // an hour's round: the hour just ended is settled (a ladder made new counts its hours from then: here, made in the
-  // hour before t0)
-  const t0 = 1800000000000;
-  const L = JSON.parse(GH.files.get(LAD).text);
-  assert.equal(L.hour, pgHour() - 1, 'a ladder made new has no hours before it to settle');
+  assert.equal(L.hour, pgHour() - 1, 'a ladder made new has no hours before it');
+  // an hour gone by with nobody playing: its challenges are owed, and nobody has won or lost anything
+  const t0 = 1800000000000, still = () => keys.every((k) => L.rows[k].w + L.rows[k].l === 0 && L.rows[k].r === PG_START && !L.rows[k].hist?.length && !L.rows[k].g);
   L.hour = pgHour(t0) - 2;
-  const settled = pgRounds(L, t0);
-  assert.equal(settled, want, 'every house team made its challenges, by the odds');
-  assert.equal(L.hour, pgHour(t0) - 1);
-  const hr = L.rows['h~g01'];
-  assert.ok(hr.hist.some((x) => x.odds && x.att), 'kept in its history as settled by the odds');
-  // a player's defence is never challenged by the odds
-  assert.equal(L.rows.alda.w + L.rows.alda.l, 0);
-  // the losers grew: every defeat counted
-  const losses = keys.reduce((s, k) => s + L.rows[k].l, 0), grown = keys.reduce((s, k) => s + (L.rows[k].g || 0), 0);
-  assert.equal(grown, losses);
-  for (const k of keys) assert.equal(L.rows[k].lvl, houseLvl(L.rows[k].l0, L.rows[k].g || 0));
-  // the same hour again: nothing more; the next hour: again; a day away: no more than a day of them
-  assert.equal(pgRounds(L, t0 + 1000), 0);
-  assert.equal(pgRounds(L, t0 + PG_HOUR), want);
-  assert.equal(pgRounds(L, t0 + 40 * PG_HOUR), 24 * want);
-  // a stronger team wins more often
-  let up = 0;
-  for (let i = 0; i < 400; i++) {
-    const M = { rows: { 'h~a': { house: 1, r: 1000, lvl: 60, w: 0, l: 0, l0: 60 }, 'h~b': { house: 1, r: 1000, lvl: 30, w: 0, l: 0, l0: 30 } }, hour: pgHour(t0) - 2 };
-    pgRounds(M, t0, Math.random);
-    up += M.rows['h~a'].w > M.rows['h~a'].l ? 1 : 0;
-  }
-  assert.ok(up > 300, `the level-60 team won ${up} of 400`);
+  assert.equal(pgRounds(L, t0), want, 'an hour of challenges owed');
+  assert.ok(still(), 'and not one result made up');
+  assert.equal(pgRounds(L, t0 + 1000), want, 'the same hour again: no more');
+  assert.equal(pgRounds(L, t0 + 40 * PG_HOUR), PG_OWE_H * want, 'nearly two days away: three hours\' worth, no more');
+  assert.ok(still());
+  // handed out in batches, one bout a team at a time, against anyone in the tier; never an owed one against a player
+  const got = pgHand(L, 'ren', 8, t0 + 40 * PG_HOUR);
+  assert.equal(got.length, 8);
+  assert.equal(new Set(got.map((c) => c.a)).size, 8, 'eight teams');
+  assert.ok(got.every((c) => c.b.startsWith('h~') && c.b !== c.a && c.seed > 0 && c.by === 'ren'));
+  assert.equal(pgHand(L, 'ren', 8, t0 + 40 * PG_HOUR).length, keys.length - 8, 'the rest; those being fought wait');
+  // nothing in the save program can settle a bout by itself
+  assert.equal(SRV.pgOdds, undefined);
 });
 
-test('the Worker\'s hourly cron settles the hour on the ladder', async () => {
-  const T = await setup(['Alda']);
-  await enter(T, 'Alda');
-  await call('POST', '/pg/house', { ver: 1, rows: [{ id: 'g01', name: 'A', lvl: 10, sum: [] }, { id: 'g02', name: 'B', lvl: 12, sum: [] }] }, T.Alda);
-  // an hour later (the ladder was made in this hour)
-  const waits = [], at = Date.now() + PG_HOUR;
-  await worker.scheduled({ scheduledTime: at }, env, { waitUntil: (p) => waits.push(p) });
-  await Promise.all(waits);
+test('a batch of challenges: fought by the game that asked, reported together, each spending what was owed first', async () => {
+  const T = await setup(['Alda', 'Ren']);
+  const rows = Array.from({ length: 10 }, (_, i) => ({ id: 'g' + String(i + 1).padStart(2, '0'), name: 'Team ' + i, lvl: 50, sum: [] }));
+  await call('POST', '/pg/house', { ver: 1, rows }, T.Alda);
+  const want = rows.reduce((n, r) => n + pgAppetite('h~' + r.id), 0);
+  let st = (await call('GET', '/pg', null, T.Alda)).j;
+  assert.equal(st.round.due, want, 'this hour\'s challenges wait to be fought');
+  // two hours later
+  const t0 = realNow() + 2 * PG_HOUR;
+  Date.now = () => t0;
+  st = (await call('GET', '/pg', null, T.Alda)).j;
+  assert.equal(st.round.due, 3 * want);
+  assert.equal(st.top.reduce((n, r) => n + r.w + r.l, 0), 0, 'hours went by and no one won or lost');
+  const { chores } = (await call('POST', '/pg/chores', { n: 99 }, T.Ren)).j;
+  assert.equal(chores.length, PG_CHORES, 'so many at a time');
+  assert.ok(chores.every((c) => c.a.house && c.b.house && c.seed));
+  // only by who fought them; a list with nothing of theirs in it is refused
+  const list = chores.map((c, i) => ({ id: c.id, won: i % 2 === 0, rounds: 9 }));
+  assert.equal((await call('POST', '/pg/chores/result', { list }, T.Alda)).status, 409);
+  assert.equal((await call('POST', '/pg/chores/result', { list: [{ id: chores[0].id }] }, T.Ren)).status, 400, 'a report without a winner is no report');
+  const w0 = GH.files.get(LAD).sha, r = (await call('POST', '/pg/chores/result', { list }, T.Ren)).j;
+  assert.equal(r.list.length, PG_CHORES);
+  assert.notEqual(GH.files.get(LAD).sha, w0);
   const L = JSON.parse(GH.files.get(LAD).text);
-  assert.equal(L.hour, pgHour(at) - 1);
-  assert.ok(L.rows['h~g01'].w + L.rows['h~g01'].l >= 1, 'the house teams played');
-  const st = (await call('GET', '/pg', null, T.Alda)).j;
-  assert.equal(st.tiers.length, PG_TIERS.length);
-  assert.equal(st.tiers[st.tier].name, PG_TIERS[pgTier(st.me.r)].name);
-  assert.ok(st.round.next > Date.now());
-  assert.ok(st.tiers.flatMap((x) => x.top).every((r) => !r.house || [1, 2, 3].includes(r.ph)));
+  assert.deepEqual(L.chores, {});
+  const R = Object.values(L.rows);
+  assert.equal(R.reduce((n, x) => n + x.w, 0), PG_CHORES);
+  assert.equal(R.reduce((n, x) => n + x.l, 0), PG_CHORES);
+  assert.equal(R.reduce((n, x) => n + (x.g || 0), 0), PG_CHORES, 'each loser grew');
+  for (const c of chores) assert.equal(L.rows['h~' + c.a.house].owe, 2 * pgAppetite('h~' + c.a.house) - 1, 'one owed bout the fewer');
+  st = (await call('GET', '/pg', null, T.Alda)).j;
+  assert.equal(st.round.due, 3 * want - PG_CHORES);
+  assert.equal((await call('POST', '/pg/chores/result', { list }, T.Ren)).status, 409, 'once');
+  // taken and never reported: given out again later, and no one the worse
+  const c2 = (await call('POST', '/pg/chores', { n: 2 }, T.Ren)).j.chores;
+  assert.equal(c2.length, 2);
+  Date.now = () => t0 + PG_TTL + 1000;
+  assert.ok((await call('POST', '/pg/chores', { n: 8 }, T.Alda)).j.chores.length === 8);
+  assert.ok(!JSON.parse(GH.files.get(LAD).text).chores[c2[0].id]);
+});
+
+test('a player\'s defence is challenged by the house at most so many times an hour, and never by an owed challenge', () => {
+  const now = 1800000000000, H = pgHour(now);
+  const L = { hour: H - 1, chores: {}, rows: { alda: { r: 1000, lvl: 50, w: 0, l: 0 } } };
+  for (let i = 0; i < 30; i++) L.rows['h~t' + i] = { house: 1, r: 1000 + (i % 2 ? 1 : -1) * (i + 3), lvl: 50, w: 0, l: 0 };
+  const got = pgHand(L, 'ren', 30, now);
+  const on = got.filter((c) => c.b === 'alda').length;
+  assert.ok(on > 0 && on <= PG_DEF_H, `${on} of them against her`);
+  for (let k = 0; k < 20; k++) { L.chores = {}; pgHand(L, 'ren', 30, now); }
+  assert.equal(L.rows.alda.dc, PG_DEF_H, 'the hour\'s most, and no more');
+  const M = { hour: H - 1, chores: {}, rows: { alda: { r: 1000, lvl: 50, w: 0, l: 0 }, 'h~a': { house: 1, r: 1000, lvl: 50, w: 0, l: 0, owe: 2 } } };
+  assert.equal(pgHand(M, 'ren', 5, now).length, 0, 'owed, with no one but a player to fight: it waits');
+  M.rows['h~a'].owe = 0;
+  assert.equal(pgHand(M, 'ren', 5, now).length, 1, 'this hour\'s own may');
+  assert.equal(pgDue(M, now), pgAppetite('h~a'));
 });
 
 test('the ladder is four against four: a fifth is refused, and a defence put up before the rule is faced as its strongest four', async () => {
@@ -429,16 +456,23 @@ test('a new season: a ladder of an older season starts again once, everyone at t
   await call('GET', '/pg', null, T.Ren);
   assert.equal(JSON.parse(GH.files.get(LAD).text).season, PG_SEASON);
   assert.equal(GH.files.get(LAD).sha, sha, 'started again once, not on every look');
-  // the hourly cron starts an old ladder again too
+  // from season 2 to 3 only the house's teams start again: their records were settled by dice, the players' were fought
   const L2 = JSON.parse(GH.files.get(LAD).text);
-  delete L2.season; L2.rows['h~g01'].r = 1300;
+  L2.season = 2; L2.seasonAt = 5;
+  Object.assign(L2.rows[ren], { r: 1180, w: 9, l: 3 });
+  Object.assign(L2.rows['h~g01'], { r: 1300, w: 62, l: 40, g: 6, lvl: houseLvl(10, 6), hist: [{ t: 1, odds: true }] });
   GH.files.set(LAD, { text: JSON.stringify(L2), sha: 'old2' });
-  const waits = [];
-  await worker.scheduled({ scheduledTime: Date.now() }, env, { waitUntil: (p) => waits.push(p) });
-  await Promise.all(waits);
-  const L3 = JSON.parse(GH.files.get(LAD).text);
+  const s3 = (await call('GET', '/pg', null, T.Ren)).j, L3 = JSON.parse(GH.files.get(LAD).text);
   assert.equal(L3.season, PG_SEASON);
-  assert.ok(Math.abs(L3.rows['h~g01'].r - PG_START) <= 40, 'back at the start (give or take the hour\'s own bouts)');
+  assert.equal(L3.seasonAt, 5, 'not a new season for the players');
+  assert.ok(s3.season.houseAt > 0);
+  assert.equal(s3.me.r, 1180); assert.equal(s3.me.w, 9); assert.equal(s3.me.l, 3);
+  assert.equal(L3.rows['h~g01'].r, PG_START); assert.equal(L3.rows['h~g01'].w + L3.rows['h~g01'].l, 0); assert.equal(L3.rows['h~g01'].hist.length, 0);
+  assert.equal(L3.rows['h~g01'].g, 6, 'its growth kept');
+  // the old hourly trigger settles nothing
+  const before = GH.files.get(LAD).sha;
+  await worker.scheduled({ scheduledTime: Date.now() + PG_HOUR }, env, { waitUntil: () => assert.fail('nothing to do') });
+  assert.equal(GH.files.get(LAD).sha, before);
 });
 
 test('every world has its own ladder: co-op worlds shared by their members, single-player worlds their account\'s alone', async () => {
@@ -470,28 +504,6 @@ test('every world has its own ladder: co-op worlds shared by their members, sing
   await call('POST', '/pg/house', { ver: 1, rows: [{ id: 'g01', name: 'A', lvl: 10, sum: [] }] }, T.Mira, 'c.otherworld9');
   assert.ok((await call('GET', '/pg', null, T.Mira, 'c.otherworld9')).j.houses.g01);
   assert.equal((await call('GET', '/pg', null, T.Alda)).j.houses.g01, undefined);
-  // the worlds in use are listed for the hourly round
-  const W = JSON.parse(GH.files.get('pg/worlds.json').text).rows;
-  assert.deepEqual(Object.keys(W).sort(), ['c~otherworld9', 'c~testworld1', 's~alda~myworld1', 's~ren~myworld1']);
-});
-
-test('the hourly round settles every world\'s house teams, a few worlds each hour, every world in turn', async () => {
-  const T = await setup(['Alda']);
-  for (const w of ['c.worldaaa1', 'c.worldbbb2']) await call('POST', '/pg/house', { ver: 1, rows: [{ id: 'g01', name: 'A', lvl: 10, sum: [] }, { id: 'g02', name: 'B', lvl: 12, sum: [] }] }, T.Alda, w);
-  const waits = [], at = Date.now() + PG_HOUR;
-  await worker.scheduled({ scheduledTime: at }, env, { waitUntil: (p) => waits.push(p) });
-  await Promise.all(waits);
-  for (const d of ['c~worldaaa1', 'c~worldbbb2']) {
-    const L = JSON.parse(GH.files.get(`pg/w/${d}/ladder.json`).text);
-    assert.equal(L.hour, pgHour(at) - 1, d);
-    assert.ok(L.rows['h~g01'].w + L.rows['h~g01'].l >= 1, `${d}: its house teams played`);
-  }
-  // many worlds: PG_CRON_LADDERS of them an hour, and every one within a turn
-  const rows = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`c~w${i}`, { at: 0 }]));
-  const seen = new Set(), H = 1000;
-  for (let h = H; h < H + Math.ceil(30 / PG_CRON_LADDERS); h++) { const p = pgCronPick(rows, h, 1); assert.equal(p.length, PG_CRON_LADDERS); p.forEach((x) => seen.add(x)); }
-  assert.equal(seen.size, 30);
-  assert.equal(pgCronPick({ old: { at: 0 } }, 999999, 31 * 86400000).length, 0, 'a world not asked for in a month is left until it is opened again');
 });
 
 // (owner's ask) the board shows each team's four as faces: a player's four come from the party they put up

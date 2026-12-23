@@ -1,6 +1,6 @@
 // The house's teams on the Ranked Ladder (game/pground.js, server/worker.js provingGround): teams the game itself puts
 // on the ladder beside the players' defences, so there is always someone to fight, and who challenge the players'
-// defences in their turn (the save program hands their challenges out as chores, and a player's game fights them).
+// defences in their turn (the save program hands their challenges out, and the players' games fight every one of them for real).
 //
 // - Made-up teams (GEN_COUNT of them, this game's own): four fighters each, of every playable race and every class a
 //   player can take, mixed up. Each still makes some sense: one to hold the line, one to heal, and two more of any

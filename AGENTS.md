@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Ranked Ladder: every house bout is really fought (#377).** Owner: "How you judge a match is playing the match out
+  ... they have to be simulated. But definitely not based on level". The odds are gone (`pgOdds`, the hourly cron's
+  round, `pg/worlds.json`). `server/worker.js`: `pgRounds` only counts what is owed (`owe` on a house row, at most
+  `PG_OWE_H` hours' worth); `pgHand` picks a batch; `POST /pg/chores` and `/pg/chores/result` (batches; the single
+  `/pg/chore` pair stays for games not reloaded); `pgDue`. `js/game/pground.js work()`: a background loop while the
+  game is open (every 5 s it looks; 5 bouts a batch; rests as long as each took; one a minute without threads).
+  `PG_SEASON` 3 resets only house rows (from season 2; `houseAt`). The Tomb's four had 62-40 from dice; in the real
+  battles tried they won every one. Never bring odds back. Tests: pgworker, pground.
 - **Foresight can be saved from Ainz, and join your guild as a group (#373).** Owner: "The foresight can only be the
   whole, the entire group of foresight ... only after you save them from Ainz ... If you defeat him [as a fighter],
   then Ainz will reveal his true self, and then you must fight him again. And if you beat him ... Ainz won't be killed.
@@ -1265,7 +1273,7 @@ Done, and deployed:
   and the opponent card. Also `POST /pg/world` (a made-up team beaten in the world grows, once per account per 6 h)
   and GET /pg `houses`, for the world teams (not yet built). Tests: pgworker 15/15.
 - **(Superseded by #371, above.)** Arenas once healed everyone after a fight; now they leave everyone as they were.
-- **Ranked Ladder: tiers by rating, house teams play every hour, unique names.** `server/worker.js`: `PG_TIERS`
+- **Ranked Ladder: tiers by rating, house teams play every hour, unique names.** (The odds below are gone: #377.) `server/worker.js`: `PG_TIERS`
   (Copper <1100, Iron, Silver, Gold, Platinum, Mithril, Orichalcum, Adamantite 1700+), `pgTier`, `pgPick` looks in the
   seeker's tier first. `pgAppetite(key)` = 1-3 challenges an hour; `/pg/chore` hands out teams with challenges left this
   hour (`hh`/`hc` on the row); `pgRounds` settles the rest of each ended hour on the odds (`pgOdds`, `pgSettle`), from

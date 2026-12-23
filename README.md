@@ -2675,7 +2675,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     everyone is in Copper), every win, loss and past bout cleared, and any bout found and not yet fought dropped.
     Defences stay up, the day's count of bouts is kept, and the house teams keep the strength they have grown from
     their wins in the world. Season 2 began on 20 December 2026; the tab says so for a week after a season begins.
-    A world's ladder made later starts in the season then running.
+    A world's ladder made later starts in the season then running. On 23 December 2026 the house teams alone started
+    again from 1,000, because most of their bouts until then had been settled by odds; players' ratings and records
+    stand.
   - **Nothing is lost in a ranked bout** (this game's own rule). Both sides fight as copies of themselves, so anything
     a bout does to gear, charges or health is undone after it; any effect added later that destroys or removes
     equipment is only for that bout. Nothing can be stolen on the ladder (Pickpocket is refused there). **What is
@@ -2686,13 +2688,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **The house's teams** (this game's own) climb the ladder and challenge players' defences too. Every world has
     its own house teams on its ladder, with their own ratings, tiers and growth: a team beaten in one world is no
     stronger in another. **They play every hour**: each team challenges 1, 2 or 3 times an hour (some are keener than
-    others, and each keeps its own pace). A game with the ladder open fights some of those challenges unseen, for
-    real; whatever is left of an hour's challenges when it ends is settled by the save program on the odds (rating and
-    level against rating and level, the stronger more likely to win), with no one online. Its hourly round settles 12
-    worlds' ladders an hour, in turn (every world each hour while 12 or fewer are in use; each one catches up on up to
-    the last 24 hours when its turn comes). A world's ladder nobody has opened in 30 days is left out of the round until
-    someone opens it again, and then its last 24 hours are settled. No hour before a world's ladder was made is settled. So
-    their ratings rise and fall all day and they earn their tiers like anyone. Forty generated teams, a wild mix of every playable
+    others, and each keeps its own pace). **Every one of those bouts is really fought**, four against four, with
+    everyone's own skills, spells, gear and tactics, to its end: your game fights them unseen while you play, a few at a
+    time on a background thread (at most half of one processor core; a browser without such threads fights one a
+    minute), and reports who won. Nothing is ever settled by rating, level or dice. It starts once the ladder of the
+    world you are in has been opened, and you must be signed in. While nobody plays, the challenges wait, up to three
+    hours' worth, and are fought when somebody does; the ladder doesn't move until then. A player's defence is
+    challenged at most three times an hour. So their ratings rise and fall as they win and lose, and they earn their
+    tiers like anyone. Forty generated teams, a wild mix of every playable
     race and class but each with a front-liner and a healer, levels 5 to 100, built as a player's would be (advanced
     classes, attribute points, gear for their level). And teams of the story's people, chosen by this game's player:
     - **Darkness**: Momon, Nabe and Hamsuke, with Nfirea Bareare, the apothecary they once guarded. He fights as an

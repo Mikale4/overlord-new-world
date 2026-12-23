@@ -680,11 +680,13 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
   button per tier.
 - **Seasons** (`PG_SEASON`, `pgSeason` in `server/worker.js`; this game's own rule). Each world's ladder file carries
   `season` and `seasonAt`. When `PG_SEASON` is above the file's season, the next write of the ladder (any `pgChange`
-  on it, the hourly cron included) and the next `GET /pg` start it again: every row's rating back to 1000, wins,
+  on it) and the next `GET /pg` start it again: every row's rating back to 1000, wins,
   losses and history cleared, any found bout (`open`) dropped, and the house chores cleared. Defences, the day's
   bout count (`n`) and the house teams' growth (`g`, `lvl`) are kept. `GET /pg` gives `season: {n, at}`, and the tab
   says a season began for a week after. The old standings stay in the saves branch's history. Season 2 (20 December
-  2026) is the first reset; raise `PG_SEASON` for the next one.
+  2026) is the first reset; raise `PG_SEASON` for the next one. Season 3 (23 December 2026) started only the house's
+  teams again (`houseAt`; from season 2, players' ratings and records stand), because their records had been settled by
+  dice.
 - **A win** pays the marks of an even bout (4) at the arena you fought it from. **Fame comes from the first 10 ranked
   fights of each game day** (`rankedFame` in `pground.js`, counted in the save as `S.pgFame`): each pays fame at
   that arena, 6 for a win and 2 for a loss. After the tenth, a win pays its marks only and a loss costs nothing.
@@ -788,21 +790,20 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
 - **The list:** a game that knows a newer list than the ladder sends it once (`POST /pg/house {ver, rows}`); teams
   left out of a newer list are taken off (their ratings kept). `GET /pg` returns the ladder's list version
   (`house`).
-- **Their challenges, every hour:** each house team challenges 1, 2 or 3 times an hour (`pgAppetite`, fixed by its
-  id; `ph` on its row). A game with the Ranked Ladder open asks now and then for one (`POST /pg/chore`, no more than
-  once a minute): the save program gives a house team that still has challenges left this hour (fewest made first),
-  its opponent (as the ladder would pick) and the seed. The game fights it unseen and reports it
-  (`POST /pg/chore/result`); only the game that was given it can report it, and one never reported is dropped after 15
-  minutes with no change to anyone. **When an hour ends** (`pgRounds`), whatever is left of each team's challenges
-  that hour is settled on the odds against other house teams (`pgOdds`: rating plus 40 a level, on the Elo curve),
-  with the same rating change and growth as a fought bout, noted in their history. This runs from Cloudflare's
-  hourly schedule (`scheduled` in `server/worker.js`, `triggers.crons` in `wrangler.jsonc`, at two minutes past) and
-  also before any chore is handed out and on `GET /pg` when the ladder is behind, so it happens whether or not anyone
-  is online; after a long stop only the last 24 hours are settled. The hourly round reads `pg/worlds.json` (the worlds
-  whose ladder is in use: each noted when its ladder is asked for, at most every 6 hours per running copy of the
-  program, `PG_TOUCH`) and settles `PG_CRON_LADDERS` (12) of them an hour, in turn (`pgCronPick`), one write each,
-  skipping ladders with no house team; a world not asked for in 30 days (`PG_IDLE`) drops off the list until it is
-  asked for again. Players' defences are only challenged in fought bouts, never on the odds.
+- **Their challenges, every one really fought** (the owner's rule: a match is judged by playing it out, never by
+  rating, level or dice). Each house team challenges 1, 2 or 3 times an hour (`pgAppetite`, fixed by its id; `ph` on
+  its row). The save program can't fight a battle (a free Worker has 10 ms of computing for a request; a bout takes
+  seconds), so the games being played do (`ProvingWorlds.work` in `js/game/pground.js`): while you play, in a world
+  whose ladder has been opened, your game asks for a few challenges at a time (`POST /pg/chores {n}`, `PG_CHORES` = 8
+  at most), fights each to its end with the battle engine on a background thread, rests as long as each one took, and
+  reports the batch (`POST /pg/chores/result {list: [{id, won, rounds, decision}]}`), one write for all of them. The
+  save program picks the teams (`pgHand`: the most waiting first, one bout a team at a time), their opponents (as the
+  ladder would) and the seeds. Only the game that was given a challenge can report it; one never reported is given out
+  again after 15 minutes. `/pg/chore` and `/pg/chore/result` are the same for one bout, for games not yet reloaded.
+  Challenges nobody was playing to fight are **owed** (`owe` on the row, `pgRounds`), up to 3 hours' worth a team
+  (`PG_OWE_H`), and fought when somebody plays again; until then nothing on the ladder moves. A player's defence is
+  challenged at most 3 times an hour (`PG_DEF_H`) and never by an owed challenge. `GET /pg` gives `round: {every, due}`
+  (`due`: how many are waiting). The hourly trigger in `wrangler.jsonc` does nothing any more.
 - **Growth stops:** level 100, the best gear round, and 12 weeks of drills (`DRILL_MAX` in `pghouse.js`) for
   characters; monsters stop at 24 gear steps and 12 of toughness. A team grows, but its tier comes from its rating
   alone.

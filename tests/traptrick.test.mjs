@@ -731,3 +731,39 @@ test('Raincheck held: no harm from a fall when knocked off a ledge; without it t
   assert.equal(T.x, 2);
   assert.ok(T.hp < hp, 'without the umbrella the fall hurts');
 });
+
+test('Trap Trick takes only her own classes: none of the ones everyone else has, at any level or after a respec (#362)', () => {
+  const own = new Set(Object.keys(TRICK_CLASSES));
+  for (const L of [1, 40, 100]) {
+    const c = buildTrapTrick(L), ch = CH.levelChoices(c);
+    assert.deepEqual(ch.filter((s) => !own.has(s.id)).map((s) => s.id), [], `level ${L}: nothing but hers offered`);
+    for (const id of ['fighter', 'shaman', 'spiritualist', 'mage', 'thief']) assert.match(CH.classBar(c, id) || '', /her own/, id + ' is barred to her');
+  }
+  // all her levels to choose again (a respec): her racial class to start, and nothing else
+  const r = CH.newCharacter({ id: 'trap_trick', name: 'Trap Trick', race: 'human', sex: 'f', fixedKit: true, attrs: { str: 9, dex: 15, con: 12, int: 15, wis: 11, cha: 14 } });
+  assert.deepEqual(CH.levelChoices(r).filter((s) => !s.hidden).map((s) => s.id), ['magician']);
+  // anyone else still has the common classes, and none of hers
+  const o = CH.newCharacter({ name: 'Other', race: 'human', sex: 'f', cls: 'fighter', attrs: { str: 14, dex: 12, con: 14, int: 10, wis: 10, cha: 10 } });
+  const och = CH.levelChoices(o).map((s) => s.id);
+  assert.ok(och.includes('fighter') && och.includes('shaman') && !och.some((id) => own.has(id)));
+});
+
+test('a Trap Trick from before the rule with levels in common classes has them chosen again from her own tree (#362)', async () => {
+  const { ownTrapTrick } = await import('../js/sim/traptrick.js');
+  // with you: levels in Shaman and Fighter, taken back with the rest, to be chosen from hers alone
+  const c = buildTrapTrick(20);
+  assert.equal(ownTrapTrick(c), null, 'her own road leaves nothing to undo');
+  c.classes.shaman = 3; c.classes.fighter = 2;
+  const st = ownTrapTrick(c);
+  assert.deepEqual(st.sort(), ['fighter', 'shaman']);
+  assert.equal(CH.totalLevel(c), 20, 'her own levels stay'); assert.equal(c.pendingLevels, 5, 'the five common ones wait to be chosen');
+  assert.ok(!c.classes.shaman && !c.classes.fighter);
+  const ch = CH.levelChoices(c).filter((s) => s.ok && !s.hidden).map((s) => s.id);
+  assert.ok(ch.length && ch.every((id) => TRICK_CLASSES[id]), 'chosen from hers: ' + ch.join(', '));
+  assert.ok(CH.addClassLevel(c, ch[0]));
+  // out on her own: taken again along her road at once
+  const t = buildTrapTrick(30); t.classes.mage = 4;
+  ownTrapTrick(t, true);
+  assert.equal(CH.totalLevel(t), 34);
+  assert.ok(Object.keys(t.classes).every((k) => TRICK_CLASSES[k]), 'only hers: ' + Object.keys(t.classes).join(', '));
+});

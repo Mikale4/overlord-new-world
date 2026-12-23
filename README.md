@@ -5942,6 +5942,10 @@ no time limit. At **45**, with a guild or lair, she joins it. These follow the s
 lair** in the Party tab once she travels with you for good.
 
 **Her classes** are hers alone, and her tree is apart from everyone else's.
+- **She takes nothing else (#362).** Her level-up list shows only her own tree: no Shaman, no Spiritualist, none of
+  the classes everyone else has. A save from before this, where she had levels in one of those, gives back just
+  those levels when it loads. You choose them again from her tree, and the Journal says which classes they came
+  from; the rest of her build stays as it was. Out on her own nights she retakes them along her road by herself.
 - **Magician** is her human racial class. Its four evolutions are racial too: the **Arcane Harlequin**, **Phantom
   Illusionist**, **Fate Dealer** and **Wicked Wonder**.
 - Her ten job classes: **Grand Prestidigitator**, **Arcane Jester**, **Hex Dealer**, **Mad Hatter**, **Phantom

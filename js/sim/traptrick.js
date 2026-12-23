@@ -6,7 +6,8 @@
 // she is on a given night follows from the world's seed and the night itself. Her card magic is rpg/trickery.js; her
 // classes and abilities data/trick.js.
 import * as CH from '../rpg/character.js';
-import { TRICK_ID, TRICK_BUILD, TRICK_PATH } from '../data/trick.js';
+import { TRICK_ID, TRICK_BUILD, TRICK_PATH, TRICK_CLASSES } from '../data/trick.js';
+import { CLASSES } from '../data/classes.js';
 import { RNG, hashStr } from '../core/math.js';
 import { dayOf, hourOf } from './time.js';
 
@@ -107,6 +108,32 @@ export function catTrapTrick(n) {
   spendTrick(c);
   n.lvl = CH.totalLevel(c);
   return true;
+}
+// She takes only her own classes (#362; character.js classBar). A build of hers from before that rule with levels in
+// the classes everyone else has gives those levels back, and only those, to be chosen again (the growth they gave goes
+// with them; her own classes, her attributes and the rest stay as they are): out on her own nights she takes them again
+// along her road at once; with you, or in your guild, you choose them, from her tree alone. Returns the names of the
+// classes she gave up, or null.
+export function ownTrapTrick(c, alone = false) {
+  if (!c?.classes || c.id !== TT_ID) return null;
+  const stray = Object.keys(c.classes).filter((k) => c.classes[k] > 0 && !TRICK_CLASSES[k]);
+  if (!stray.length) return null;
+  CH.payAttrPoints(c); // what her levels earned is paid before they move
+  let n = 0;
+  c.grow ||= {};
+  for (const k of stray) {
+    const l = c.classes[k];
+    n += l;
+    for (const [a, g] of Object.entries(CLASSES[k]?.growth || {})) c.grow[a] = (c.grow[a] || 0) - g * l;
+    delete c.classes[k];
+  }
+  c.pendingLevels = (c.pendingLevels || 0) + n;
+  if (alone) {
+    while (c.pendingLevels > 0) { const id = trickNext(c); if (!id) break; CH.addClassLevel(c, id); }
+    spendTrick(c);
+  }
+  CH.clampVitals(c);
+  return stray;
 }
 export function spawnTrapTrick(S) {
   if (S.npcs[TT_ID]) return S.npcs[TT_ID];

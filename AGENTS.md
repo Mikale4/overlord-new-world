@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Trap Trick takes only her own classes (#362).** The owner, on her Character screen, which offered Shaman, the
+  Spiritualist and the rest beside her Magician: "remember when i told you that trap trick uses her own classes, not
+  the generic ones for all races? you still gave her the generic classes too,in addition to her own classes".
+  character.js classBar: for c.id 'trap_trick', any class whose `only` is not 'trap_trick' is barred ("Trap Trick
+  follows her own tree"), so levelChoices drops it; classPlan already skipped barred ones. sim/traptrick.js
+  ownTrapTrick(c, alone): a build with levels outside TRICK_CLASSES loses just those (their growth subtracted) and
+  gets them back as pendingLevels; alone, she retakes them by trickNext. game.js load runs it on S.npcs.trap_trick
+  (travelling, host only) and S.companions.trap_trick (Journal note). Tests: traptrick.test.mjs (two new).
 - **The guild's Base tile travels to your land (#361).** The owner, on the Guild tab with the seat on the land: "i
   should be able to travel to my base from here. you dont even need to make a new button. you can use that button
   "your base"". ui.js tab_guild: when the seat is 'estate' and g.landTripProblem() is null, the Base tile's sub-line

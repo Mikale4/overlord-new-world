@@ -915,6 +915,8 @@ export function classBar(c, id) {
   if (CLASSES[id]?.tempest || c.id==='rimuru') return 'Rimuru evolves automatically.';
   // a class made for one character (data/classes.js only: Frieren's studies, Trap Trick's tree) is hers alone
   if (CLASSES[id]?.only && c.id !== CLASSES[id].only) return CLASSES[id].only === 'frieren' ? 'Only Frieren follows this path of study' : `${OWNER_NAME[CLASSES[id].only] || 'Its owner'}'s own: nobody else can take it`;
+  // and the other way round: Trap Trick takes only her own (data/trick.js), none of the classes everyone else has (#362)
+  if (c.id === 'trap_trick' && CLASSES[id]?.only !== 'trap_trick') return 'Trap Trick follows her own tree: her own classes only';
   const kind = kindClasses(c);
   if (kind && !kind.includes(id)) return `A ${MONSTERS[c.monster]?.name || 'monster'} is a dead knight with no will but the fight: warrior and knight classes (and the Samurai), and the Death Knight's own, only`;
   const race = classRace(c);

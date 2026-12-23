@@ -79,7 +79,7 @@ import { meetRimuru } from '../cine/scenes/predator.js';
 import { meetGuest } from '../cine/scenes/flowers.js';
 import { spawnFrieren, travelHour, upgradeFrieren, rebuildFrieren, available as guestCacheAvailable } from '../sim/frieren.js';
 import { takeToRoad, backOnRoad, roamHour, roams } from '../sim/roamers.js';
-import { spawnTrapTrick, trickHour, catTrapTrick } from '../sim/traptrick.js';
+import { spawnTrapTrick, trickHour, catTrapTrick, ownTrapTrick } from '../sim/traptrick.js';
 import { TTLand, loadTT } from './ttland.js';
 import { TTGenerator, TT_TRAIL, TT_PLACES } from '../world/thistlewick.js';
 import { Auras, auraOptions } from '../render/auras.js';
@@ -892,6 +892,13 @@ export class Game {
     // Trap Trick's black cat came with Cat's Paw (data/trick.js): one still out on her own nights has her levels taken again
     // along her road as it is now, once (sim/traptrick.js catTrapTrick); one with you keeps hers, and is told of it
     if (!S.coop || this.coop?.host) catTrapTrick(S.npcs?.trap_trick);
+    // she takes only her own classes (#362): a build of hers with levels in the common ones has them chosen again, once
+    {
+      const n = S.npcs?.trap_trick, mine = S.companions?.trap_trick;
+      if (n?.traveler && !n.inParty && !n.guildNPC && (!S.coop || this.coop?.host)) { const st = ownTrapTrick(n.traveler, true); if (st) n.lvl = CH.totalLevel(n.traveler); }
+      const st = mine && ownTrapTrick(mine);
+      if (st) (S.journal ||= []).push({ t: S.t, important: true, text: `Trap Trick takes only her own classes. Her levels in ${st.map((k) => CLASSES[k]?.name || k).join(', ')} are back to be chosen again, from her own tree (Character); the rest of her build is as it was.` });
+    }
     const ttc = S.companions?.trap_trick;
     if (ttc?.classes && !ttc.classes.cats_paw && !S.ttCatTold) { S.ttCatTold = true; (S.journal ||= []).push({ t: S.t, important: true, text: 'Trap Trick has a class she did not have before: Cat\'s Paw, her black cat (its first level brings the cat into every fight). Her next levels can go into it, or a Codex of Unmaking lets her take them again now.' }); }
     // someone of the story who joined before skills were rolled keeps the story's kit (character.js rollsOn)

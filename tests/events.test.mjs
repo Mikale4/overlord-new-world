@@ -392,6 +392,73 @@ test('an event is put to you before it happens: carry on and it goes by without 
   }
 });
 
+test('Momon and the Wise King: put it off, say no or wander away, and come to the hollow yourself: it is put to you there', async () => {
+  const { Live } = await import('../js/game/live.js');
+  const { PLACES } = await import('../js/world/geo.js');
+  const W = PLACES.wiseking;
+  const fresh = (mark) => {
+    const g = makeGame(), told = [];
+    g.setFlag('hamsuke.player', 1); // it serves you: Momon does not know, and comes for it all the same
+    g.asked = [];
+    g.ui.choice = (text, opts) => { g.asked.push({ text, opts }); };
+    g.ui.toast = (t) => told.push(t);
+    g.told = told;
+    Object.assign(g.entities, { groundY: () => 30, pathBudget: 0, packs: [], makeEnt: (kind, model, x, y, z, o) => ({ kind, model, body: { pos: { x, y, z }, vel: { x: 0, y: 0, z: 0 } }, ...o }), remove() {} });
+    g.live = new Live(g); g.mode = 'explore';
+    g.player.body.pos.x = 700; g.player.body.pos.z = 690;
+    until(g, at(5, 10.1));
+    for (const id of ['hollin_raid', 'carne_raid', 'sunlight', 'momon_registers']) (g.S.eventAsked ||= {})[id] ??= 1;
+    (g.S[mark] ||= {}).hamsuke = g.S.t;
+    return g;
+  };
+  const go = (g, x, z) => { g.player.body.pos.x = x; g.player.body.pos.z = z; };
+  for (const mark of ['eventAsked', 'eventSkip']) {
+    const g = fresh(mark);
+    go(g, W.x, W.z + 15);
+    g.live.check();
+    assert.equal(g.asked.length, 0, 'nobody is there yet at ten');
+    until(g, at(5, 11.2));
+    g.live.check(); g.live.check();
+    assert.equal(g.asked.length, 1, 'put to you once, now that it is going on');
+    assert.match(g.asked[0].text, /It has begun in the Great Forest.*comes to a head at about/s);
+    g.asked[0].opts[0].fn();
+    assert.equal(g.live.run?.ev.id, 'hamsuke');
+    assert.equal(g.live.run.why, 'joined');
+    assert.ok(g.live.run.actors.momon, 'and Momon is there');
+    g.live.update(0.1);
+    assert.ok(g.told.some((t) => /Momon is about \d+ blocks to the south/.test(t)), g.told.join(' | '));
+    // you wander off, and come back
+    go(g, 700, 690); g.live.update(0.1);
+    assert.equal(g.live.run, null);
+    g.live.check();
+    assert.equal(g.asked.length, 1, 'not out here');
+    go(g, W.x, W.z + 15); g.live.check();
+    assert.equal(g.asked.length, 2, 'back at the hollow: put to you again');
+    g.asked[1].opts[1].fn(); // carry on as usual
+    g.live.check();
+    assert.equal(g.asked.length, 2);
+  }
+});
+
+test('Hamsuke of your guild is not in the hollow for Momon to tame, whatever became of the flag', async () => {
+  const { hamsukeBeaten } = await import('../js/sim/director.js');
+  const g = makeGame();
+  assert.equal(hamsukeBeaten(g), null);
+  g.S.npcs.hamsuke = { id: 'hamsuke', name: 'Hamsuke', alive: true, guildNPC: true };
+  assert.equal(hamsukeBeaten(g), 'joined');
+});
+
+test('there before an event begins, you are told when its people come', async () => {
+  const { Live } = await import('../js/game/live.js');
+  const { EVENT_BY_ID } = await import('../js/sim/director.js');
+  const g = makeGame(), told = [];
+  g.ui.toast = (t) => told.push(t);
+  g.live = new Live(g); g.mode = 'explore';
+  until(g, at(5, 10.1));
+  assert.ok(g.live.start(EVENT_BY_ID.hamsuke, null));
+  assert.match(told.at(-1) || '', /You are early: they come at about 11:00.*head at about 2:00/);
+});
+
 test('Six Arms in the royal capital: put to you once the brothel raid is over, near it or not; you see it only near the warehouse', async () => {
   const { dueSoon, EVENT_BY_ID } = await import('../js/sim/director.js');
   const { LIVE } = await import('../js/sim/live_events.js');

@@ -379,6 +379,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     point. Walk away before that and it goes on without you, to the end it would have had. Once it is over, its
     people leave as the story has them: after the Sunlight Scripture, the angels, the casters, Gazef and his men are
     gone from the field the moment the scene closes, not left standing about.
+  - **There early** (an event may put you there an hour before its people come): you are told when they come, and when it
+    comes to a head. If whoever it follows is a way off, you are told how far and which way, a gold arrow on the
+    mini-map points to them, and gold dots are its people.
+  - **Put it off, said no, or walked away?** Come to where it happens while it is going on, and it is put to you again
+    there.
   - **Carry on as usual:** it happens without you, and you hear of it later.
   - **Let the time pass until it is over:** the clock runs on until it has happened, and you are told what came of it.
     Unavailable in co-op. Use Sleep together to request a shared time skip.

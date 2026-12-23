@@ -201,6 +201,13 @@ test('hosting moves between sessions, not by vote', () => {
   assert.equal(v.v, null);
 });
 
+test('a rewind keeps Hamsuke sworn to the player she serves', () => {
+  const now = new Map(Object.entries({ 'npcs|hamsuke|alive': 'true', 'npcs|hamsuke|guildNPC': 'true', 'flags|hamsuke.joined': '1', 'flags|hamsuke.player': '1', 'flags|hamsuke.gone': '1' }).map(([k, v]) => [k.replaceAll('|', CS.SEP), v]));
+  const out = V.rewound(now, new Map(), { hamsuke: { guildNPC: true, story: 'hamsuke', alive: true } }, 0);
+  assert.ok(out.has('flags' + CS.SEP + 'hamsuke.player') && out.has('flags' + CS.SEP + 'hamsuke.joined'));
+  assert.ok(!out.has('flags' + CS.SEP + 'hamsuke.gone'), 'Momon\'s day is still to come');
+});
+
 test('the rewind, on the host: back to a kept dawn, everyone sent the world', () => {
   store.clear();
   const C = link({ members: ['H', 'B'], online: ['B'] });
@@ -211,6 +218,7 @@ test('the rewind, on the host: back to a kept dawn, everyone sent the world', ()
   v.snapshot();
   const dawn0 = g.S.t;
   g.S.t = DAY + 7 * HOUR; g.S.npcs.b.alive = false; g.S.arcsDone.raid = 5; g.S.factions.kingdom = -30;
+  g.S.eventAsked = { early: 1, raid: DAY + 6 * HOUR }; g.S.eventSkip = { early: 1, raid: DAY + 6 * HOUR };
   v.snapshot();
   g.S.t = DAY + 15 * HOUR;
   const ds = v.dawns();
@@ -220,6 +228,7 @@ test('the rewind, on the host: back to a kept dawn, everyone sent the world', ()
   assert.equal(g.S.t, dawn0, 'the clock goes back');
   assert.equal(g.S.npcs.b.alive, true);
   assert.equal(g.S.arcsDone.raid, undefined);
+  assert.deepEqual([g.S.eventAsked, g.S.eventSkip], [{ early: 1 }, { early: 1 }], 'what you said about the days taken back is forgotten');
   assert.equal(g.S.factions.kingdom, 5, 'the host\'s own standing as it was then');
   assert.ok(g.rebuilt);
   assert.ok(C.sent.some(([to, m]) => to === 'all' && m.t === 'reworld' && m.time === dawn0));

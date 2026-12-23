@@ -2101,7 +2101,7 @@ export class UI {
     if (!ask) this.chronAsk = this.chronHow = null;
     if (ask) {
       const tease = ask.ev.cine ? (ask.cine?.ev?.announceText || `${ask.cine?.ev?.title || ask.name} is about to begin.`) : ask.ev.tease?.(g, ask.why) || 'Something is about to happen.';
-      const c = el('div', 'qcard ready', `<b>The Chronicle: ${esc(ask.name)}</b><p class="pre">${esc(tease)}</p><p class="muted">${esc(ask.where)}, ${ask.start > t ? `${esc(CHR.untilWords(t, ask.start))} (${esc(when(ask))})` : 'now'}.${this.chronHow ? ` You hear of it because ${esc(this.chronHow)}.` : ''} Go, and the Chronicle takes you there at once: no time passes on the way.${co ? ' (In a shared world, the first player to go has it, played out on their game.)' : ''}</p>
+      const c = el('div', 'qcard ready', `<b>The Chronicle: ${esc(ask.name)}</b><p class="pre">${esc(tease)}</p><p class="muted">${esc(ask.where)}, ${ask.start > t ? `${esc(CHR.untilWords(t, ask.start))} (${esc(when(ask))})` : 'now'}.${ask.t - Math.max(t, ask.start) > 1800 ? ` It comes to a head at about ${esc(fmtClock(ask.t))}.` : ''}${this.chronHow ? ` You hear of it because ${esc(this.chronHow)}.` : ''} Go, and the Chronicle takes you there at once: no time passes on the way.${co ? ' (In a shared world, the first player to go has it, played out on their game.)' : ''}</p>
         <div class="row"><button class="btn" data-cgo="${esc(ask.id)}">Go there now</button><button class="btn" data-cskip="${esc(ask.id)}">Let it happen without me</button><button class="btn" data-close>Decide later</button></div>`);
       body.appendChild(c);
       c.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => this.close()));

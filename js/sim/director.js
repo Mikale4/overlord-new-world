@@ -34,7 +34,9 @@ const SWORDS = ['peter', 'lukrut', 'ninya', 'dyne'];
 export const clemInStory = (G) => !G.flag('clementine.dead') && !G.flag('clementine.spared') && !G.flag('clementine.joined') && !G.flag('clementine.gone');
 const clemFate = (G) => (G.flag('clementine.dead') ? 'dead' : G.flag('clementine.joined') ? 'in your guild' : G.flag('clementine.gone') ? 'gone' : 'hunting you');
 // The Wise King of the Forest, beaten by you before Momon came: dead, sworn to you, or fled deeper into the forest.
-export const hamsukeBeaten = (G) => (G.flag('hamsuke.dead') ? 'slain' : G.flag('hamsuke.player') ? 'joined' : G.flag('hamsuke.fled') ? 'fled' : null);
+// (yours by where she is, too: a world turned back before this was kept has lost the flag: game/coopvote.js rewound)
+const sworn = (n) => !!n?.alive && !!(n.inParty || n.guildNPC || n.lairNPC);
+export const hamsukeBeaten = (G) => (G.flag('hamsuke.dead') ? 'slain' : G.flag('hamsuke.player') || sworn(G.S.npcs.hamsuke) ? 'joined' : G.flag('hamsuke.fled') ? 'fled' : null);
 const BLUE_ROSE = ['lakyus', 'gagaran', 'tia', 'tina', 'evileye'];
 const brainGuild = (G) => !!G.S.npcs.brain?.guildNPC && alive(G, 'brain');
 // The Great Lake's own people, in the five tribes' villages: empty when three in four of them are dead (or gone with
@@ -1135,6 +1137,22 @@ export function dueSoon(G, t) {
     return { ev, why, start, def, how: near ? null : ev.involves(G, why), near };
   }
   return null;
+}
+// An event going on (or about to be: S.t < start) where you stand that you were asked about before, and are not part of: you closed the Chronicle on
+// it, or said no, and came all the same. In the shape of dueSoon's, or null. (game/live.js puts it to you again.)
+export function cameTo(G, t) {
+  const S = G.S;
+  let soon = null;
+  for (const ev of ORDER) {
+    if (ev.t - 6 * HOUR > t) break;
+    if (!ev.live || ev.secret || S.arcsDone[ev.id] != null || S.eventJoin?.[ev.id] != null || (S.eventAsked?.[ev.id] ?? S.eventSkip?.[ev.id]) == null) continue;
+    if (t > ev.t + (ev.late || 0) * HOUR) continue;
+    const a = askable(G, ev);
+    if (!a || !G.playerNear(a.def.at.x, a.def.at.z, a.def.r, ev.abroad || null)) continue;
+    if (t >= a.start) return { ev, ...a, how: null, near: true };
+    soon ||= { ev, ...a, how: null, near: true }; // (its people are not there yet)
+  }
+  return soon;
 }
 // A scene of an event is over (game/scenes.js finish): settle it, as it now stands.
 export function resolveEvent(G, id, present = true) {

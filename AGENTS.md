@@ -126,6 +126,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Momon's trip, seen from the hollow (#370).** The owner took "Go there now", rode on to the hollow and found nobody at 11:10:
+  "Where's the Momon event?" The Chronicle had put them down at Carne an hour early without a word, and the party was 90
+  blocks behind them in the trees. Now (`js/game/live.js`): `start` says when an event's people come and when it comes to a
+  head; `pointOut` says where the one it follows is, with a gold arrow and dots on the mini-map (`js/ui/minimap.js`); an event
+  put off, turned down or left is put to you again when you come to its place while it lasts (`came`, director.js `cameTo`).
+  A rewind (`coopvote.js`) also forgets what you turned down after that dawn, and keeps `hamsuke.player` while Hamsuke serves
+  a player (Momon still comes, and finds an empty hollow: he does not know).
 - **Characters speak up in battle (#369).** The owner: "During battle, I want characters to feel more alive as well. When they
   take damage, they can, this doesn't have to be every time they take damage, but over the course of the battle, they can
   spatter some lines." `js/data/battlelines.js` has the lines by moment (start, hurt, hard, low, close, dying, fallen, back,

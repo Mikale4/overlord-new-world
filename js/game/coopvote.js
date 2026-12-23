@@ -79,6 +79,9 @@ export function rewound(cur, past, people = {}, t = null) {
     // a recruit who stays with a player stays recruited: the story does not send them back out to be met again
     const joined = n?.story && (n.guildNPC || n.lairNPC) ? 'flags' + SEP + n.story + '.joined' : null;
     if (joined && cur.has(joined)) out.set(joined, cur.get(joined));
+    // (the Wise King of the Forest, sworn to a player: it is not in its hollow for Momon to find: sim/director.js)
+    const sworn = 'flags' + SEP + 'hamsuke.player';
+    if (id === 'hamsuke' && cur.has(sworn)) out.set(sworn, cur.get(sworn));
     if (t == null || out.get(pre + 'alive') !== 'false') continue;
     const when = out.has(pre + 'deathT') ? JSON.parse(out.get(pre + 'deathT')) : null;
     if (typeof when !== 'number' || when < t) continue; // (dead before that dawn, or let go rather than killed)
@@ -377,7 +380,7 @@ export class CoopVote {
     const back = reviveOwn(S);
     if (back.length) g.reviveFallen?.(back);
     // (the events after that dawn are still to come: you are asked about them again)
-    for (const [id, t] of Object.entries(S.eventAsked || {})) if (!(t < S.t)) delete S.eventAsked[id];
+    for (const had of [S.eventAsked, S.eventSkip]) for (const [id, t] of Object.entries(had || {})) if (!(t < S.t)) delete had[id];
     for (const id of Object.keys(S.eventJoin || {})) delete S.eventJoin[id];
   }
   // (a guest) the host turned the world back: the world came with 'reworld' (coop.js); your own part of it here

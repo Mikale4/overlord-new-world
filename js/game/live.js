@@ -23,7 +23,7 @@
 import { presetModel, playAction } from '../render/models.js';
 import { findPath, moveBody } from './physics.js';
 import { MIN, HOUR, hourOf, dayOf, fmtClock } from '../sim/time.js';
-import { resolveEvent, outcome, dueSoon, EVENT_BY_ID } from '../sim/director.js';
+import { resolveEvent, outcome, dueSoon, cameTo, EVENT_BY_ID } from '../sim/director.js';
 import { MONSTERS } from '../data/monsters.js';
 import { modelForNPC } from './entities.js';
 
@@ -31,7 +31,7 @@ const PACE = 700; // blocks an hour, on foot and in a hurry: how long it takes t
 const hm = fmtClock;
 
 export class Live {
-  constructor(g) { this.g = g; this.run = null; }
+  constructor(g) { this.g = g; this.run = null; this.here = null; this.again = new Set(); }
 
   // ------------------------------------------------------------------ the prompt
   // Called every second or so: the next event worth seeing, an hour before it starts, is put to you once.
@@ -41,10 +41,22 @@ export class Live {
     this.resume();
     if (this.run) return;
     const due = dueSoon(g, S.t);
-    if (!due) { this.askCine(); return; }
+    if (!due) { if (!this.came()) this.askCine(); return; }
     (S.eventAsked ||= {})[due.ev.id] = S.t;
     if (!due.near) { g.ui.openChronicle(due.ev.id, due.how); return; } // the Chronicle opens on it (ui.js tab_chronicle)
+    this.here = due.ev.id;
     this.ask(due);
+  }
+  // You put off deciding (or said no) and came to where it happens all the same, and it is going on: it is put to you
+  // there, once each time you come (after a no, once more and no further). true if it was.
+  came() {
+    const g = this.g, S = g.S, c = cameTo(g, S.t);
+    if (!c) { this.here = null; return false; }
+    if (this.here === c.ev.id || S.t < c.start) return false;
+    this.here = c.ev.id;
+    if (S.eventSkip?.[c.ev.id] != null) { if (this.again.has(c.ev.id)) return false; this.again.add(c.ev.id); }
+    this.ask(c);
+    return true;
   }
   // A world event of the story (cine/world.js: Ainz and Shalltear in the northern clearing), about to begin: put to
   // you through the Chronicle once, if you could see it at all and are not there already.
@@ -75,7 +87,8 @@ export class Live {
     const d = Math.hypot(def.at.x - p.x, def.at.z - p.z), here = d < def.r * 0.9;
     const mins = Math.max(0, Math.round((start - S.t) / MIN)), road = Math.max(1, Math.round(d / PACE * 60));
     const spoil = !!S.settings?.spoilers || !!g.settings?.spoilers;
-    const text = `${ev.tease(g, why)}\n\n${here ? 'It is about to happen right here' : `It will happen ${def.where || 'nearby'}`}, ${mins ? `in about ${mins} minutes (at ${hm(start)})` : 'any moment now'}.${how ? ` You hear of it because ${how}.` : ''}${spoil && ev.label ? `\n\n(The story: ${ev.label}.)` : ''}`;
+    const begun = S.t > start + 2 * MIN, head = ev.t - Math.max(S.t, start) > 30 * MIN ? ` It comes to a head at about ${hm(ev.t)}.` : '';
+    const text = `${ev.tease(g, why)}\n\n${begun ? `It has begun${def.where ? ` ${def.where}` : ''}` : `${here ? 'It is about to happen right here' : `It will happen ${def.where || 'nearby'}`}, ${mins ? `in about ${mins} minutes (at ${hm(start)})` : 'any moment now'}`}.${head}${how ? ` You hear of it because ${how}.` : ''}${spoil && ev.label ? `\n\n(The story: ${ev.label}.)` : ''}`;
     // (a co-op world: the clock never jumps, so time cannot be let pass; and taking part makes it yours, played out
     // on your game, once the host's game says nobody else has it: game/coopstory.js)
     const co = S.coop && g.coop?.story;
@@ -127,6 +140,9 @@ export class Live {
     if (!def) return false;
     this.run = { ev, why, def, t0: ev.t, i: 0, actors: {}, packs: [], watch: null, close: 0, warned: 0, allowed: false };
     this.catchUp();
+    // (there before its people are: when they come, so an empty place is not taken for a missed event)
+    const S = g.S, from = ev.t + Math.min(0, def.beats[0]?.m || 0) * MIN;
+    if (S.t < from - 2 * MIN) g.ui.toast?.(`You are early: they come at about ${hm(from)}.${ev.t - from > 30 * MIN ? ` It comes to a head at about ${hm(ev.t)}.` : ''} Stay near.`, 9000);
     return true;
   }
   // Whatever happened before you got here is just where it is now: people stand where they walked to, lines unsaid.
@@ -167,8 +183,20 @@ export class Live {
       if (!this.run || g.mode !== 'explore' || g.ui.modalOpen?.() || g.scenes.active) return;
     }
     if (R.watch && !R.allowed) this.watching(dt);
+    this.pointOut();
     if (R.i >= B.length && S.eventPending?.[R.ev.id] != null) resolveEvent(g, R.ev.id, true);
     if (R.i >= B.length && outcome(S, R.ev.id) != null) this.end();
+  }
+  // The one it follows is a way off still (a party coming through the trees): you are told where, once. The mini-map
+  // shows them all the while (ui/minimap.js).
+  pointOut() {
+    const R = this.run, g = this.g, e = R?.def.focus && R.actors[R.def.focus];
+    if (!e || R.pointed) return;
+    R.pointed = true;
+    const P = g.player.body.pos, dx = e.body.pos.x - P.x, dz = e.body.pos.z - P.z, d = Math.hypot(dx, dz);
+    if (d < 25) return;
+    const way = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][(Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) + 8) % 8];
+    g.ui.toast?.(`${g.S.npcs[R.def.focus]?.name || e.name} is about ${Math.round(d / 10) * 10} blocks to the ${way}: the gold arrow on the mini-map.`, 8000);
   }
   // [a, b, d]: the actors a and b are within d of each other (or one of them is not there)
   close([a, b, d]) {
@@ -289,15 +317,16 @@ export class Live {
     delete e.wasGoing;
     return true;
   }
-  // You walked away before it was over: it goes on without you.
+  // You walked away before it was over: it goes on without you, unless you come back while it lasts (came).
   leave() {
     const g = this.g, R = this.run, S = g.S;
     if (!R) return;
     this.stop();
     delete S.eventJoin?.[R.ev.id];
     (S.eventSkip ||= {})[R.ev.id] = S.t;
+    this.here = null; this.again.delete(R.ev.id);
     if (S.eventPending?.[R.ev.id] != null) resolveEvent(g, R.ev.id, false);
-    else if (outcome(S, R.ev.id) == null) g.journal(`You leave ${R.def.where || 'the place'} before it is over. Whatever happens there will happen without you.`);
+    else if (outcome(S, R.ev.id) == null) g.journal(`You leave ${R.def.where || 'the place'} before it is over: it goes on without you. Come back while it lasts and you can still be part of it.`);
   }
   end() {
     const g = this.g, R = this.run;

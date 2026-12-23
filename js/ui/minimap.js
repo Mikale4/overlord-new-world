@@ -309,7 +309,14 @@ export class MiniMap {
       else if (e.kind === 'monster') dot(p.x, p.z, MONSTERS[e.mid]?.tags?.includes('boss') ? 4 : 3, '#e04040', hunted.has(e.mid) ? '#ffd24a' : '#000');
       else if (e.kind === 'comp') dot(p.x, p.z, 3, '#5aa0ff', '#000');
       else if (e.kind === 'clerk') dot(p.x, p.z, 2, 'rgba(240,232,210,0.85)'); // minding a shop of yours
+      else if (e.kind === 'scene' && e.live) dot(p.x, p.z, 3, '#ffd24a', '#000'); // the people of an event you came to see (game/live.js)
       else if (e.kind === 'horse' && !e.own) dot(p.x, p.z, 2.5, '#b08050', '#000');
+    }
+    // whoever that event follows, out of the mini-map's reach: a gold arrow at the rim
+    const LR = g.live?.run, led = LR?.def.focus && LR.actors[LR.def.focus];
+    if (led) {
+      const [sx, sz] = scr(led.body.pos.x, led.body.pos.z), a = Math.atan2(sz - r, sx - r);
+      if (Math.hypot(sx - r, sz - r) > r - 6) { ctx.save(); ctx.translate(r + Math.cos(a) * (r - 9), r + Math.sin(a) * (r - 9)); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-5, -6); ctx.lineTo(-2.5, 0); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fillStyle = '#ffd24a'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#000'; ctx.stroke(); ctx.restore(); }
     }
     // your horse, where you left it (rpg/horses.js): a brown diamond, or an arrow at the rim
     const hw = !g.city && S.horse?.wait;

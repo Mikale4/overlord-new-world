@@ -3725,6 +3725,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       the engine). A bet on it is settled when the round is fought. While you are in the tournament, the matches
       you have bet on are fought before yours and you watch them; you can also watch any other match before yours.
       A match you watched stands as the round's result.
+    - **The house's trials run in the background (#356):** the trial bouts for the odds, and the round's other
+      matches, are fought by background workers, so putting your names down no longer freezes the game. A match or
+      bout says "the house is still setting its odds" until its trials come back (usually a second or two), and
+      can be bet on after that. Where the browser cannot run workers, they are fought at once, as before.
     - **From the stands:** any day you can watch the tournament instead of fighting in it. Eight fighters, none of them you,
       fight round by round when you choose, and you can bet on every match. Each round is watched match by match
       in the battle view (or, with "Just the results", fought out unseen). Watching means you are not in it that

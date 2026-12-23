@@ -646,7 +646,38 @@ export function cupAfter(S, id, ok, decided = {}) {
 // rating's reckoning). It pays 0.9 over the chance it gives, between 1.1× and 9×.
 export const STAKES = [20, 100, 500, 2000, 10000];
 export const payAt = (p) => Math.round(clamp(0.9 / p, 1.1, 9) * 10) / 10;
-const trialOdds = (a, b, key, N) => { let wa = 0; for (let k = 0; k < N; k++) if (simulate(a, b, hashStr(`${key}:trial${k}`)).winner === 'A') wa++; return clamp((wa + 0.5) / (N + 1), 0.08, 0.92); };
+const oddsOf = (wa, N) => clamp((wa + 0.5) / (N + 1), 0.08, 0.92);
+const trialOdds = (a, b, key, N) => { let wa = 0; for (let k = 0; k < N; k++) if (simulate(a, b, hashStr(`${key}:trial${k}`)).winner === 'A') wa++; return oddsOf(wa, N); };
+// The house's trials off the game's thread (owner's report: putting a name down for a draw of sixteen froze the game
+// for about 15 seconds, while 21 trial bouts were fought for the odds on the other seven matches). With a runner
+// (game/trialpool.js: workers that fight simulate), odds not yet tried come back null and are filled in when their
+// trials come back, and the tournament's other matches are fought there too, ahead of time (c.pre), each with the
+// seed it is fought with anyway. Without one (the tests, or a browser that cannot), they are fought at once, as before.
+let RUN = null, ON_READY = null;
+const ASKED = new Map();
+export function setTrialRunner(run, onReady = null) { RUN = typeof run === 'function' ? run : null; ON_READY = onReady; }
+export const trialsOffThread = () => !!RUN;
+const runnerLost = () => { RUN = null; ASKED.clear(); ON_READY?.(); }; // a worker that fails: back to fighting them at once
+// store[k]: the odds (0-1), or null while their trials are out
+function oddsFor(store, k, a, b, key, N) {
+  if (store[k] != null) return store[k];
+  if (!RUN) return (store[k] = trialOdds(a, b, key, N));
+  if (!ASKED.has(key)) {
+    ASKED.set(key, Promise.all(Array.from({ length: N }, (_, i) => RUN(a, b, hashStr(`${key}:trial${i}`))))
+      .then((rs) => { store[k] ??= oddsOf(rs.filter((r) => r.winner === 'A').length, N); ASKED.delete(key); ON_READY?.(); }, runnerLost));
+  }
+  return null;
+}
+// a tournament match no one of yours is in, fought ahead of time (cupRound takes it from c.pre)
+function preFight(c, id, k, key) {
+  if (!RUN || c.pre?.[key] || ASKED.has(`pre:${id}:${c.day}:${key}`)) return;
+  const ak = `pre:${id}:${c.day}:${key}`, pair = [c.slots[c.alive[k]], c.slots[c.alive[k + 1]]];
+  ASKED.set(ak, RUN([pair[0]], [pair[1]], cupSeed(c, id, k)).then((res) => {
+    ASKED.delete(ak);
+    // still the same two in that place of the same round
+    if (c.slots[c.alive[k]] === pair[0] && c.slots[c.alive[k + 1]] === pair[1]) (c.pre ||= {})[key] = { winner: res.winner, rounds: res.rounds, decision: res.decision };
+  }, runnerLost));
+}
 const sideName = (s) => (s.length === 1 ? s[0].name : `${s.slice(0, -1).map((f) => f.name).join(', ')} and ${s.at(-1).name}`);
 function settle(S, r, stake, p, hit) {
   const pay = hit ? Math.round(stake * payAt(p)) : 0;
@@ -669,9 +700,8 @@ export function wagerCard(S, id, L) {
   if (!r.lines || r.lines.day !== d || r.lines.lvl !== lvl) r.lines = { day: d, lvl, p: {} };
   return Object.entries(WAGER_KINDS).map(([kind, title], i) => {
     const key = `w${i}`, rr = new RNG(hashStr(`${id}:${d}:wager:${kind}`)), [a, b] = wagerSides(A, id, d, lvl, kind, rr, S);
-    if (r.lines.p[key] == null) r.lines.p[key] = trialOdds(a, b, `${id}:${d}:${key}`, kind === 'team' ? 3 : 4);
-    const pA = r.lines.p[key];
-    return { key, kind, title, a, b, nameA: sideName(a), nameB: sideName(b), pA, payA: payAt(pA), payB: payAt(1 - pA), done: !!r.done[`wager_${key}`], result: (r.betLog?.day === d && r.betLog.list.find((x) => x.key === key)) || null };
+    const pA = oddsFor(r.lines.p, key, a, b, `${id}:${d}:${key}`, kind === 'team' ? 3 : 4); // null: still being tried
+    return { key, kind, title, a, b, nameA: sideName(a), nameB: sideName(b), pA, payA: pA == null ? null : payAt(pA), payB: pA == null ? null : payAt(1 - pA), done: !!r.done[`wager_${key}`], result: (r.betLog?.day === d && r.betLog.list.find((x) => x.key === key)) || null };
   });
 }
 // The first bout of the card (saves and callers from when there was only one).
@@ -683,6 +713,7 @@ export function wagerOpen(S, id, L, key, side, stake) {
   const r = rec(S, id), W = wagerCard(S, id, L).find((x) => x.key === key);
   if (!W) return 'That bout is not on the card.';
   if (W.done) return 'That bout has been fought today.';
+  if (side != null && W.pA == null) return 'The house is still setting its odds on that bout.';
   if (side != null || stake) {
     if (side !== 'a' && side !== 'b') return 'Back one side or the other.';
     if (!(stake > 0) || S.coin < stake) return 'You don\'t have that much.';
@@ -738,9 +769,9 @@ export function cupMatches(S, id) {
     if (cupOwn(c.slots[a]) || cupOwn(c.slots[b])) continue;
     const key = `${c.round}:${k}`;
     if (c.decided?.[key]) continue; // fought already, in front of you
-    if (c.lines[key] == null) c.lines[key] = trialOdds([c.slots[a]], [c.slots[b]], `${id}:${c.day}:cup:${key}`, 3);
-    const pA = c.lines[key];
-    out.push({ key, a: c.slots[a], b: c.slots[b], pA, payA: payAt(pA), payB: payAt(1 - pA), bet: c.bets[key] || null });
+    const pA = oddsFor(c.lines, key, [c.slots[a]], [c.slots[b]], `${id}:${c.day}:cup:${key}`, 3); // null: still being tried
+    preFight(c, id, k, key);
+    out.push({ key, a: c.slots[a], b: c.slots[b], pA, payA: pA == null ? null : payAt(pA), payB: pA == null ? null : payAt(1 - pA), bet: c.bets[key] || null });
   }
   return out;
 }
@@ -748,6 +779,7 @@ export function cupBet(S, id, key, side, stake) {
   const c = cupState(S, id), m = cupMatches(S, id).find((x) => x.key === key);
   if (!c || !m) return c?.decided?.[key] ? 'That match has been fought.' : 'That match is not being fought now.';
   if (m.bet) return 'You have bet on that match.';
+  if (m.pA == null) return 'The house is still setting its odds on that match.';
   if (side !== 'a' && side !== 'b') return 'Back one side or the other.';
   if (!(stake > 0) || S.coin < stake) return 'You don\'t have that much.';
   S.coin -= stake;
@@ -802,7 +834,7 @@ function cupRound(S, id, c, decided = {}) {
     // yours: decided already, and told (cupFought), which sees that none is left undecided
     if (cupOwn(c.slots[a]) || cupOwn(c.slots[b])) w = seen ? (seen.winner === 'a' ? a : b) : cupOwn(c.slots[a]) ? a : b;
     else {
-      const res = seen ? { winner: seen.winner === 'a' ? 'A' : 'B', rounds: seen.rounds, decision: seen.decision } : simulate([c.slots[a]], [c.slots[b]], cupSeed(c, id, k));
+      const res = seen ? { winner: seen.winner === 'a' ? 'A' : 'B', rounds: seen.rounds, decision: seen.decision } : c.pre?.[key] || simulate([c.slots[a]], [c.slots[b]], cupSeed(c, id, k)); // c.pre: fought ahead (preFight)
       w = res.winner === 'A' ? a : b;
       cupBeat(S, c.slots[w === a ? b : a]);
       lines.push(`${cap(cupRoundName(c))}: ${c.slots[w].name} beat ${c.slots[w === a ? b : a].name}${res.decision ? ' on the judges\' decision' : res.rounds ? ` in ${res.rounds} round${res.rounds === 1 ? '' : 's'}` : ''}${seen ? ' (you watched it)' : ''}.`);

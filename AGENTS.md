@@ -126,6 +126,15 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Tournament freeze fixed (#356).** The owner: "i tried doing this tournament and clicked on put your name down and
+  then the game froze for about 15 seconds". Cause: cupMatches fought 3 trial bouts (simulate) for every other
+  match of a 16 draw at once, 21 battles, 3.5 s on the server and much longer on a phone; wagerCard did the same.
+  - **Fix:** rpg/arena.js setTrialRunner takes a runner (game/trialpool.js: 2 module workers running
+    rpg/trialworker.js). oddsFor returns null while trials are out; the UI shows "still setting its odds", and
+    cupBet and wagerOpen refuse a bet until the odds are back. preFight also fights each non-own match ahead with its
+    cupSeed into c.pre, and cupRound takes it from there.
+  - **Wiring:** game.js setUI installs the runner, and ui.js refreshArena redraws the window quietly (ui.quiet skips
+    the page sound) when results come back. With no runner (node tests) everything is synchronous, as before.
 - **The Treasury raid (#354).** The owner: "If the player has the ring of ainz ooal gown then they should be able to
   teleport to the treasurey. The treasury should be guarded by a team of 4 of ainz' guardians, one of them being
   pandora's actor ... when they fight them, they need to leave pandora's actor alive and kill everyone else in the

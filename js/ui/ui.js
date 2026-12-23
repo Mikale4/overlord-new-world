@@ -240,7 +240,7 @@ export class UI {
   liveToasts() { return this.modal ? [...this.modal.querySelectorAll(':scope > .mtoasts > .toast:not(.out)')] : []; }
   error(e) { if (!this.lastErr || performance.now() - this.lastErr > 4000) { this.lastErr = performance.now(); this.g.sfx('error'); this.toast('Error: ' + (e?.message || e), 6000); } }
   open(cls, html, o = {}) {
-    this.g.sfx(this.modal ? 'page' : 'open');
+    if (!this.quiet) this.g.sfx(this.modal ? 'page' : 'open');
     const fresh = !this.modal, live = fresh ? [...this.toasts.querySelectorAll(':scope > .toast:not(.out)')] : this.liveToasts();
     this.close(true);
     const m = el('div', 'modal ' + cls + (fresh ? ' fresh' : ''));
@@ -3476,6 +3476,13 @@ export class UI {
   // An arena (rpg/arena.js): the Ranked Ladder (ui/pgui.js; today's card in its place for a game not signed in), the
   // gauntlet, the tournament, wagers, the champion, the quartermaster's prizes and your record there. Opened by the master of the ring (game/dialogue.js) and, between the fights of a
   // gauntlet or a tournament, by the game itself.
+  // The arena's window drawn again as it is, without a sound: the house's odds came back from its trials
+  // (rpg/arena.js setTrialRunner). Only when the arena's own window is the one open, on a tab that shows odds.
+  refreshArena() {
+    if (!this.modal?.classList.contains('arena') || !this.arId || !['cup', 'wager'].includes(this.arTab) || this.g.mode !== 'dialogue') return;
+    this.quiet = true;
+    try { this.openArena(this.arId, this.arNpc, this.arTab); } finally { this.quiet = false; }
+  }
   openArena(id, npc = null, tab = null) {
     const g = this.g, S = g.S, A = ARN.ARENAS[id];
     if (!A || !S) return;
@@ -3554,7 +3561,7 @@ export class UI {
         const pairs = []; for (let i = 0; i + 1 < c.alive.length; i += 2) {
           const m = ms.find((x) => x.key === `${c.round}:${i}`);
           const seen = c.decided?.[`${c.round}:${i}`], solo = mine.length && !c.watching; // yours are in it: watch a match before theirs
-          pairs.push(`<li>${nm(c.alive[i])} against ${nm(c.alive[i + 1])}${seen ? ` <small class="muted">fought: ${esc(c.slots[c.alive[i + (seen.winner === 'a' ? 0 : 1)]].name)} won${seen.decision ? ' on the judges\' decision' : ''}</small>` : ''}${m ? (m.bet ? ` <small class="good">your ${fmtCoins(m.bet.stake)} on ${esc(m.bet.name)} at ${ARN.payAt(m.bet.p)}×</small>${solo ? ` <button class="btn mini" data-cwatch1="${m.key}">${icon('eye')} Watch it now</button>` : ''}` : `<div class="row wrap">${betBtn(`data-cbet="${m.key}:a"`, m.a.name, m.payA)}${betBtn(`data-cbet="${m.key}:b"`, m.b.name, m.payB)}${solo ? `<button class="btn" data-cwatch1="${m.key}">${icon('eye')} Watch it now</button>` : ''}</div>`) : ''}</li>`);
+          pairs.push(`<li>${nm(c.alive[i])} against ${nm(c.alive[i + 1])}${seen ? ` <small class="muted">fought: ${esc(c.slots[c.alive[i + (seen.winner === 'a' ? 0 : 1)]].name)} won${seen.decision ? ' on the judges\' decision' : ''}</small>` : ''}${m ? (m.bet ? ` <small class="good">your ${fmtCoins(m.bet.stake)} on ${esc(m.bet.name)} at ${ARN.payAt(m.bet.p)}×</small>${solo ? ` <button class="btn mini" data-cwatch1="${m.key}">${icon('eye')} Watch it now</button>` : ''}` : `<div class="row wrap">${m.pA == null ? '<small class="muted">The house is still setting its odds on this one.</small>' : `${betBtn(`data-cbet="${m.key}:a"`, m.a.name, m.payA)}${betBtn(`data-cbet="${m.key}:b"`, m.b.name, m.payB)}`}${solo ? `<button class="btn" data-cwatch1="${m.key}">${icon('eye')} Watch it now</button>` : ''}</div>`) : ''}</li>`);
         }
         const w = c.champion != null ? c.slots[c.champion] : null;
         body += `${w ? `<p class="${ARN.cupOwn(w) ? 'good' : ''}">${w.you ? '<b>You won it.</b>' : w.ours ? `<b>${esc(w.name)} won it for you.</b>` : `${esc(w.name)} won it.`}</p>` : pairs.length ? `<h3>${esc((rdn[c.round] || '').replace(/^the (.*)$/, (_, x) => `The ${x}${/final$/.test(x) && x !== 'final' ? 's' : ''}`))}</h3>${mine.length ? stakeRow('Back the one you play:', true) : ''}${ms.length ? stakeRow('Stake on the other matches:') + watchRow() : ''}<ul class="reqs">${pairs.join('')}</ul>` : ''}
@@ -3583,7 +3590,7 @@ export class UI {
       if (r.done.cup && (!c || c.champion != null || c.out)) body += '<p class="muted">It is held again tomorrow.</p>';
     } else if (tab === 'wager') {
       const card = ARN.wagerCard(S, id, side.L);
-      const sideCol = (W, k, nmx, foes, pay, p) => `<div><b>${esc(nmx)}</b> <small class="muted">the house gives ${Math.round(p * 100)}%</small>${foeList(foes)}${W.done ? '' : betBtn(`data-bet="${W.key}:${k}"`, nmx.length > 24 ? (k === 'a' ? 'the first' : 'the second') : nmx, pay)}</div>`;
+      const sideCol = (W, k, nmx, foes, pay, p) => `<div><b>${esc(nmx)}</b> <small class="muted">${W.pA == null ? 'the house is still setting its odds' : `the house gives ${Math.round(p * 100)}%`}</small>${foeList(foes)}${W.done || W.pA == null ? '' : betBtn(`data-bet="${W.key}:${k}"`, nmx.length > 24 ? (k === 'a' ? 'the first' : 'the second') : nmx, pay)}</div>`;
       const res = (W) => { const x = W.result; return x ? `<p class="${x.hit ? 'good' : x.stake ? 'warn' : ''}">Went to <b>${esc(x.winner)}</b>${x.decision ? ' on the judges\' decision' : ''} after ${x.rounds} round${x.rounds === 1 ? '' : 's'}${x.watched ? ', in front of you' : ''}. ${!x.stake ? 'You watched it without a bet.' : x.hit ? `You won ${fmtCoins(x.pay)} on a stake of ${fmtCoins(x.stake)}.` : `You lost your stake of ${fmtCoins(x.stake)}.`}</p>` : ''; };
       body = `<p>${esc(ARN.MODES.wager.desc)} One bet on each bout. The odds come from the house's own trials of the two sides; the bout itself can go either way. It is fought when you bet, and you can watch it from the stands: what you see decides your bet. Each bout is fought once a day, so one you watch without a bet cannot be bet on after. You can also back yourself on the Champion tab and in the tournament, and bet on its other matches.</p>
         ${stakeRow('Stake:')}${watchRow()}

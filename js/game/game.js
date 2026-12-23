@@ -108,6 +108,7 @@ import * as TRE from '../data/treasure.js';
 import * as H from '../sim/hunting.js';
 import { Coop } from './coop.js';
 import { ProvingWorlds, rosterOf, pickChars } from './pground.js';
+import { trialPool } from './trialpool.js';
 import { WorldTeams } from './wteams.js';
 import * as CS from './coopsync.js';
 import { questTargets } from '../ui/minimap.js';
@@ -310,7 +311,14 @@ export class Game {
   savePrefix() { return this.cloud?.prefix() || SAVE_PREFIX; }
   get cloudSync() { return this.cloud; }
   sfx(name, o) { this.sound?.play(name, o); }
-  setUI(ui) { this.ui = ui; }
+  setUI(ui) {
+    this.ui = ui;
+    // the house's trial bouts (the odds on a tournament's other matches and the wager card, and those matches
+    // themselves) fought by workers, so putting a name down never freezes the game (rpg/arena.js setTrialRunner);
+    // the arena's window is drawn again, quietly, as they come back
+    const run = trialPool(2);
+    if (run) { let t = 0; ARN.setTrialRunner(run, () => { clearTimeout(t); t = setTimeout(() => this.ui?.refreshArena?.(), 350); }); }
+  }
   saveSettings() { try { store.set(SETTINGS_KEY, JSON.stringify(this.settings)); } catch { this.ui?.toast('Settings apply now but cannot be stored in this browser.'); } this.r.settings = this.settings; if (this.S) this.S.settings = this.settings; }
 
   // ------------------------------------------------------------------ lifecycle

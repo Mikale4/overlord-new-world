@@ -126,6 +126,18 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Clutch-moment camera in battle (#366).** The owner: "impressive camera angles, dynamic, cinematic. It's got to be in
+  clutch moments where it could be anything... when a character is just gonna die, or when a character is gonna die,
+  but they end up dodging, or they end up surviving, or they end up coming back... but not all the time because then
+  fights would just take too long." New js/game/battlecine.js: `clutchOf(e, out, unit, {mode, cool})` reads an act's
+  events ahead of drawing them (pure, tested) and names the moment (finale, fall, boss, revive, survive, dodge, big,
+  kill); `BattleCine` (battleview.js `this.cine`) shoots it. playAct calls `plan` (a great skill first gets `gatherFx`
+  and its name cut in, then `release` hands over to the moment it makes); onDamage/onMiss/deflect/onDeath/onRevive call
+  `land` (slow motion, then a short hold); update() calls `apply` after placing its own camera and blends to the rig.
+  `rigFor` tries both sides and higher up and refuses a place in or behind a block. Shots are on the battle clock ×
+  `sc()` = √speed, so ×4 still shows them. CSS .bt-cinebars/.bt-cutin, body.bt-cine hides the bars and names. Setting:
+  `battleFxOptions` (Settings → Battle graphics). tests/battlecine.test.mjs. This is stage 1 of the owner's "spectacular"
+  request; next are Wonderland as a place the fight moves to (#367) and the look of every skill (#368).
 - **One group at every level-90 site (#365).** The owner: "There's like you have two separate groups. You have the
   lesser group, and then you have where the boss is. That's not what I want. All of these, there should just be one
   big group. So combine both groups into one and do not remove any of their teammates." sim/quests.js marks every

@@ -511,6 +511,21 @@ details summary { cursor: pointer; color: var(--gold); margin: 8px 0; }
 .fc-traits div { font-size: 11px; color: var(--muted); margin-top: 3px; } .fc-traits b { color: var(--gold2); font-weight: normal; }
 .bt-banner { position: fixed; left: 50%; top: 22%; transform: translate(-50%, -10px) scale(0.96); opacity: 0; pointer-events: none !important; text-align: center; transition: opacity .25s, transform .3s; }
 .bt-banner.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+/* clutch moments shot up close (game/battlecine.js): black bars close in, the names over the heads give way */
+.bt-cinebars { position: fixed; inset: 0; pointer-events: none !important; z-index: 3; }
+.bt-cinebars > i { position: absolute; left: 0; right: 0; height: 11vh; background: #000; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.bt-cinebars > i:first-child { top: 0; transform: translateY(-100%); }
+.bt-cinebars > i:nth-child(2) { bottom: 0; transform: translateY(100%); }
+.bt-cinebars.on > i { transform: none; }
+body.bt-cine #labels > .ulabel, body.bt-cine #battle-ui > .bt-main, body.bt-cine #battle-ui > .bt-log, body.bt-cine #battle-ui > .bt-fc { opacity: 0; transition: opacity .25s; }
+#battle-ui > .bt-main, #battle-ui > .bt-log, #labels > .ulabel { transition: opacity .3s; }
+.bt-cutin { position: absolute; left: 0; right: 0; top: 76%; transform: translateY(-50%); text-align: center; opacity: 0; }
+.bt-cutin::before { content: ''; position: absolute; left: -5%; right: -5%; top: 50%; height: 4.2em; transform: translateY(-50%) skewY(-3deg); background: linear-gradient(90deg, transparent, rgba(10,6,18,.82) 18%, rgba(10,6,18,.82) 82%, transparent); border-top: 1px solid rgba(255,214,120,.55); border-bottom: 1px solid rgba(255,214,120,.55); }
+.bt-cutin b, .bt-cutin small { position: relative; display: block; }
+.bt-cutin b { font-family: var(--font); font-weight: normal; font-size: clamp(26px, 6vw, 58px); color: var(--gold2); letter-spacing: .08em; text-shadow: 0 0 18px rgba(255,190,90,.55), 0 2px 4px #000; }
+.bt-cutin small { font-size: 12px; letter-spacing: .4em; text-transform: uppercase; color: #e8dcc0; text-shadow: 0 1px 6px #000; }
+.bt-cutin.go { animation: bt-cutin 1.25s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes bt-cutin { 0% { opacity: 0; transform: translate(40%, -50%); } 18% { opacity: 1; transform: translate(0, -50%); } 78% { opacity: 1; transform: translate(-3%, -50%); } 100% { opacity: 0; transform: translate(-40%, -50%); } }
 .bt-banner b { display: block; font-family: var(--font); font-weight: normal; font-size: clamp(26px, 5vw, 46px); color: var(--gold2); letter-spacing: .06em; text-shadow: 0 2px 14px rgba(0,0,0,0.9), 0 0 24px rgba(216,180,106,0.4); }
 .bt-banner small { display: block; font-size: 12px; letter-spacing: .3em; text-transform: uppercase; color: #e8dcc0; text-shadow: 0 1px 6px #000; }
 .bt-banner.turn b { font-size: clamp(20px, 3.4vw, 30px); }

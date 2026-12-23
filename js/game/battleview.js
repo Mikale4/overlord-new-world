@@ -20,6 +20,7 @@ import { AB_ROLES, abRole } from '../ui/abroles.js';
 import { BELL, boutRounds } from '../rpg/arena.js';
 import { SKIP_PULSE_MS } from './cooppvp.js';
 import { newCrowd, crowdHear, moodOf } from '../rpg/crowd.js';
+import { BattleCine } from './battlecine.js';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const CAT_SHORT = { attack: 'Attacks', heal: 'Healing', support: 'Support', control: 'Hexes', summon: 'Summons', utility: 'Utility' };
@@ -58,6 +59,7 @@ export class BattleView {
     this.speed = 1;
     this.auto = false;
     this.showLog = window.innerWidth > 900;
+    this.cine = new BattleCine(this); // clutch moments, shot up close (game/battlecine.js)
   }
   get r() { return this.g.r; }
   // Yours to command: a unit under orders (not on its own judgement) that, in a co-op battle (game/coopbattle.js), is
@@ -147,6 +149,7 @@ export class BattleView {
     this.camCenter = this.center.clone(); this.pan = new THREE.Vector3();
     this.root.innerHTML = '<div class="bt-main"></div><div class="bt-fc hidden"></div><div class="bt-banner"></div><div class="bt-log"></div>';
     this.main = this.root.querySelector('.bt-main'); this.fc = this.root.querySelector('.bt-fc'); this.bannerEl = this.root.querySelector('.bt-banner'); this.logEl = this.root.querySelector('.bt-log');
+    this.cine.reset(); this.cine.attach(this.root);
     this.root.style.display = 'block';
     document.body.classList.add('inbattle');
     this.syncGround();
@@ -205,6 +208,7 @@ export class BattleView {
     return model;
   }
   end() {
+    this.cine.end(); const cam = this.r.camera; if (this.cine.fov0 && cam.fov !== this.cine.fov0) { cam.fov = this.cine.fov0; cam.updateProjectionMatrix(); }
     this.r.setLeafCut(null);
     for (const [, m] of this.models) { this.r.scene.remove(m); this.r.scene.remove(m.userData.ring); m.userData.label?.remove(); disposeModel(m); }
     this.models.clear();
@@ -303,6 +307,7 @@ export class BattleView {
     if (this.over || !this.b) return;
     if (this.b.shared && !this.g.coop.battle.confirmEnd(this.b)) return;
     this.over = true;
+    this.cine.wrap();
     this.clearTiles();
     this.fc.classList.add('hidden');
     const st = this.flip ? ({ victory: 'defeat', defeat: 'victory' }[this.b.state] || this.b.state) : this.b.state;
@@ -934,7 +939,7 @@ export class BattleView {
       case 'block': if (m) { this.sfx('block', {}, m); playAction(m, 'block', 0.45); this.vfx.hit(this.chest(m), 'blunt', { blocked: true }); this.callout(m, 'Block', 'react'); this.hitstop(0.05); this.shake(0.1); } break;
       // Trap Trick's umbrella turns it back (rpg/trickery.js tkReflect): it flashes on her, and flies back at its sender
       case 'reflect': if (m) { const sm = this.models.get(e.src); this.sfx('deflect', {}, m); playAction(m, 'block', 0.4); this.vfx.hit(this.chest(m), 'pierce', { blocked: true }); this.vfx.glow(this.chest(m), 1.1, 0xbfe0ff, 0.35); this.callout(m, 'Reflect', 'react'); if (sm && sm !== m) await this.vfx.orb(this.chest(m), this.chest(sm), 0xbfe0ff, { size: 0.5, speed: 1.3 }); } break;
-      case 'deflect': if (m) { this.sfx('deflect', {}, m); playAction(m, 'block', 0.35); this.vfx.hit(this.chest(m), 'pierce', { blocked: true }); this.callout(m, 'Deflect', 'react'); } await this.wait(this.missileGap() ?? 0.12); break;
+      case 'deflect': if (m) { this.cine.land(e); this.sfx('deflect', {}, m); playAction(m, 'block', 0.35); this.vfx.hit(this.chest(m), 'pierce', { blocked: true }); this.callout(m, 'Deflect', 'react'); } await this.wait(this.missileGap() ?? 0.12); break;
       case 'absorb': if (m) { this.sfx('shield', {}, m); this.vfx.glow(this.chest(m), 1.6, 0x7ab0ff, 0.35); this.float(m, `(${e.amount})`, 'absorb'); } break;
       case 'ward': if (m) { this.sfx('shield', {}, m); this.vfx.buff(m.position, 0xfff0a0); this.float(m, `+${e.amount} ward`, 'absorb'); } await this.wait(0.1); break;
       case 'heal': if (m) { this.sfx('heal', {}, m); this.vfx.heal(m.position); this.float(m, `+${e.amount}`, 'heal'); } await this.wait(0.08); break;
@@ -1064,6 +1069,9 @@ export class BattleView {
     const first = out.find((x) => ['damage', 'miss', 'block', 'deflect', 'reflect', 'immune'].includes(x.type) && x.uid !== e.uid);
     const missed = first && (first.type === 'miss' || first.type === 'deflect');
     this.frameShot(m.position, tp);
+    // a clutch moment, or a great skill: the camera comes down close for it (game/battlecine.js)
+    const moment = this.cine.plan(e, out);
+    if (moment && this.cine.shot?.kind === 'big') { if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z); await this.gatherFx(u, m, ab); this.cine.release(); }
     if (e.react) this.callout(m, e.react === 'zoc' ? 'Free strike' : e.react === 'counter' ? 'Counter' : 'Overwatch', 'react');
     if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z);
     this.actCtx = { uid: e.uid, n: 0, kind: null, anim: null, m, prev, area: !!(ab.aoe || ab.line || ab.cone || (e.ability === 'item' && e.aoe)) };
@@ -1083,6 +1091,20 @@ export class BattleView {
     else { this.sfx('chant', {}, m); this.vfx.burst(m.position.clone().setY(m.position.y + 0.2), 14, { col: [0xfff0b0, 0xffffff], speed: 0.6, up: 1.2, g: -0.4, life: 1, size: 0.06 }); }
     if (ab.target === 'cell') this.vfx.ring(this.wpos(e.tx, e.tz), 0.3, (ab.aoe || 1) + 0.9, col, 0.6);
     await this.wait(0.45);
+  }
+  // The colour of a skill's magic: its element, or its school's.
+  abCol(ab) { return ELEM[ab.dtype !== 'weapon' && ab.dtype] || { divine: ELEM.holy, nature: ELEM.nature, song: ELEM.sonic, spirit: ELEM.spirit, necro: ELEM.negative, trick: 0xe86ad8, martial: 0xffd27a, ki: 0x9af0ff, racial: 0xffb070, worship: ELEM.holy, alchemy: 0x9aff3a, monster: 0xff7060 }[ab.school] || ELEM.arcane; }
+  // A great skill gathers (game/battlecine.js): its name cut in across the screen while the camera circles its user,
+  // its colour gathering at their feet and in the air round them.
+  async gatherFx(u, m, ab) {
+    const col = this.abCol(ab), p = m.position.clone(), L = 1.2 * this.cine.sc();
+    playAction(m, this.castAnim(ab), 1.1);
+    this.sfx('cast', { dtype: ab.dtype || 'arcane' }, m);
+    this.vfx.ring(p, 0.2, 2.6, col, L, { inner: 0.9 });
+    this.vfx.disc(p, 2.2, col, L, { a: 0.35, fadeIn: true });
+    this.vfx.glow(this.chest(m), 2.6, col, L, { a: 0.7 });
+    this.vfx.burst(p.clone().setY(p.y + 0.1), 46, { col: [col, 0xffffff], speed: 1.4, up: 2.4, g: -1.2, drag: 1, life: L, size: 0.07 });
+    await this.cine.gather();
   }
   trailCol(u, ab) {
     if (ab.dtype && ab.dtype !== 'weapon' && ELEM[ab.dtype]) return ELEM[ab.dtype];
@@ -1242,6 +1264,7 @@ export class BattleView {
   missileGap() { const c = this.actCtx; return c?.kind === 'missiles' && c.n < c.lands.length ? 0 : null; }
   async onDamage(e, m, u) {
     if (!m) return;
+    this.cine.land(e);
     const src = e.src && this.models.get(e.src);
     const dir = src && src !== m ? m.position.clone().sub(src.position).setY(0).normalize() : null;
     this.vfx.hit(this.chest(m), e.dtype, { crit: e.crit, dir });
@@ -1262,6 +1285,7 @@ export class BattleView {
   }
   async onMiss(e, m) {
     if (!m) return;
+    this.cine.land(e);
     const s = Math.random() < 0.5 ? -1 : 1;
     playAction(m, 'dodge', 0.4, { dir: s });
     this.sfx('miss', {}, m);
@@ -1296,12 +1320,14 @@ export class BattleView {
     if (u?.tags?.includes('undead')) this.vfx.burst(p, 26, { col: [0x6a3a9a, 0x2a1a3a, 0x9a7ab0], speed: 1.5, up: 1, g: -0.4, drag: 1.5, life: 1, size: 0.16, size1: 0.3 });
     else this.vfx.dust(m.position.clone().setY(m.position.y + 0.1), 14, { speed: 2 });
     const lastFoe = u && u.side === 'enemy' && !this.b.units.some((v) => v.alive && v.side === 'enemy');
-    if (lastFoe || u?.boss) { this.slowmo(0.25, 0.9); this.frameShot(m.position, m.position, 1.4); this.shot.dist = 6.5; }
+    this.cine.land(e);
+    if ((lastFoe || u?.boss) && !this.cine.shot) { this.slowmo(0.25, 0.9); this.frameShot(m.position, m.position, 1.4); this.shot.dist = 6.5; }
     await this.wait(lastFoe ? 0.5 : 0.25);
   }
   // Raise Dead, Resurrection: the fallen stand up where they lay (or beside it), in a column of light.
   async onRevive(e, m) {
     const ud = m.userData;
+    this.cine.moment('revive', e.uid, 1.7); this.cine.land(e); // coming back: the camera rises with them
     ud.dead = false; ud.anim = null; ud.act = null;
     ud.label?.classList.remove('dead');
     m.position.copy(this.wpos(e.x, e.z));
@@ -1480,6 +1506,7 @@ export class BattleView {
     cam.position.set(c.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * dist, c.y + 1 + Math.sin(this.camPitch) * dist, c.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * dist);
     if (this.shakeA > 0) { const s = this.shakeA * 0.35; cam.position.x += rnd(-s, s); cam.position.y += rnd(-s, s); cam.position.z += rnd(-s, s); this.shakeA = Math.max(0, this.shakeA - dt * 1.8); }
     cam.lookAt(c.x, c.y + 0.8, c.z);
+    this.cine.apply(cam, dt); // a clutch moment's shot, laid over this (game/battlecine.js)
     // units
     const W = window.innerWidth, H = window.innerHeight, v = new THREE.Vector3();
     const pulse = 1 + Math.sin(this.clock * 6) * 0.06;

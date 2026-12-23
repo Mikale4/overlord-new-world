@@ -6207,6 +6207,24 @@ holds them, and affinities show as particles that don't cover the weapon; every 
 - **Legend glow.** Legend and Divine weapons also glow in their own colour along the blade with motes around
   it. World Items shimmer in every colour, with a ring of every colour turning at the tip.
 
+**Settings → Battle graphics → Cinematic camera** (#366; `js/game/battlecine.js`): *Clutch moments* (the default),
+*Every kill* or *Off*. In a clutch moment the battle camera leaves its place over the field for a close, moving shot
+with black bars top and bottom, and the blow that decides it lands in slow motion:
+
+- **The last of a side falls** (the blow that wins or loses the fight): low and close, sweeping round them.
+- **One of yours falls**, or **a boss or someone of the story is killed**: over the striker's shoulder, or low beside them.
+- **Someone comes back** (Raise Dead, Resurrection, a second life): the camera rises with them.
+- **A blow survived on a sliver of life** (12% or less left): "Still standing".
+- **A blow slipped on your last legs** (at 25% life or less): "Close call".
+- **A great skill** (tier 8 magic and above, super-tier, a World power, a race's own once-a-fight art, Wonderland, or a
+  skill with a six-turn wait or longer): the camera circles its user as it gathers, its name cut in across the screen.
+- **Any other killing blow** that cuts someone down from over half life in one blow, or with a critical hit, but not
+  within seven seconds of another shot. On *Every kill*, every killing blow, with the same wait between them.
+
+At the faster battle speeds the shots are shorter, but not as short as the rest of the fight, so they can still be
+seen at ×4. A shot is never put inside a wall or behind one: with no clear place for it, the camera stays where it
+was. Skipping a fight skips them too.
+
 **Settings → Weapon graphics**: Models (Own, or Plain for the ordinary model of the weapon's kind), Effects
 (Everything, Legend and up, Off), Amount, Distance and How many weapons. On a slow phone use Light or Off.
 

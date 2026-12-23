@@ -84,6 +84,7 @@ import { TTLand, loadTT } from './ttland.js';
 import { TTGenerator, TT_TRAIL, TT_PLACES } from '../world/thistlewick.js';
 import { Auras, auraOptions } from '../render/auras.js';
 import { WeaponFx, weaponFxOptions } from '../render/weaponfx.js';
+import { battleFxOptions } from './battlecine.js';
 import { ttFx } from '../render/ttprops.js';
 import { TTNight } from './ttnight.js';
 import { SIG_OPTS } from '../render/signature.js';
@@ -228,7 +229,7 @@ const NEAR = { nazarick: 60, lake: 75 }; // the mound, and the Great Lake's shor
 // Asleep with no bed of your own in a co-op world (Game.doze): HP and MP back per game hour, against 3% and 5% awake
 // (docs/ONLINE.md Time).
 export const DOZE_RATE = [0.05, 0.07];
-export const DEFAULT_SETTINGS = { ...Object.fromEntries([...auraOptions, ...weaponFxOptions].map(([key,,,value])=>[key,value])), graphics: 'quality', viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, filmLook: true, colours: 'vivid', uiSkin: 'nazarick', detailed: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45, minimap: 'rotate', minimapZoom: 1, showFps: false };
+export const DEFAULT_SETTINGS = { ...Object.fromEntries([...auraOptions, ...weaponFxOptions, ...battleFxOptions].map(([key,,,value])=>[key,value])), graphics: 'quality', viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, filmLook: true, colours: 'vivid', uiSkin: 'nazarick', detailed: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45, minimap: 'rotate', minimapZoom: 1, showFps: false };
 
 // Storage can be missing or throw (private windows, blocked site data, sandboxed frames): never let that stop the game.
 // Saves are kept packed, about a tenth of their size (game/localsave.js); set throws when there is no room.

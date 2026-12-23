@@ -126,6 +126,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **A long fight hits harder (#374).** Owner: "New rule in battle: after 40 rounds, every 5 rounds damage will be
+  increased by 15%. This goes for everyone on the battlefield." `RAMP`/`rampAt(round)` (rpg/combat.js): 1 up to round
+  44, then +0.15 at 45, 50, 55... (added, not compounded), read live as `battle.ramp`. Applied once, at the top of
+  `damage()`; a share of a blow already dealt (arc, Wings of Ruin, guardians' pull/contempt/redirect) passes
+  `grown: true` so it is not grown twice, and `execute` skips it. The forecast (note "Long fight +N%") and battleai's
+  sums multiply by it. `countRound` emits `{type:'ramp', pct}` → battleview banner; `.bt-round .grow` shows it.
+  tests/longfight.test.mjs.
 - **The arenas are apart from the world (#371).** The owner: "In the arena, all arena modes, everyone is on a fresh plate.
   They're all healthy ... that shouldn't stick to them in the real world." Replaces "Arenas heal everyone after a fight".
   A fight with `meta.arena`: `Game.startBattle` builds your side inside `CH.whileFresh` (character.js: every one of the

@@ -63,7 +63,7 @@ export const BattleAI = {
     const phys = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * (1 + (a.s.atkPct || 0)) * 20 / (20 + Math.max(0, t.s.def)) * Math.max(0, t.resist?.[a.s.dtype] ?? 1);
     const hit = clamp(a.s.acc - t.s.eva, 5, 98) / 100;
     const v = phys * hit * (1 + (a.s.crit || 0) / 100 * ((a.s.critMult || 1.5) - 1));
-    return (t.s.nullify && a.lvl < t.s.nullify ? v * 0.1 : v) * (a.foeK || 1); // a foe the world's difficulty made harder (or softer)
+    return (t.s.nullify && a.lvl < t.s.nullify ? v * 0.1 : v) * (a.foeK || 1) * this.ramp; // a foe the world's difficulty made harder (or softer)
   },
   // Expected damage of one plain attack (or its best ready damaging skill) by a on t. The skills count every blow they
   // strike: Sixfold Slash is six cuts at 55%, not one (a fighter whose damage is all in its weapon arts was rated by its
@@ -71,7 +71,7 @@ export const BattleAI = {
   expectedHit(a, t, out = null) {
     // what t takes from a kind of harm: nothing from what it drinks in (a wraith's touch on a lich)
     const takes = (dtype) => Math.max(0, t.resist?.[dtype] ?? 1);
-    const k = a.foeK || 1;
+    const k = (a.foeK || 1) * this.ramp;
     let best = this.plainHit(a, t) / k;
     if (out) { out.spell = false; out.id = 'attack'; }
     const [lo, hi] = a.s.dmg;
@@ -773,7 +773,7 @@ export const BattleAI = {
     const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : ab.hits || 1;
     const physical = ab.kind === 'melee' || ab.kind === 'ranged' || !!(ab.power && !ab.stat); // as combat.js resolveOn counts a weapon blow
     const land = hits * c.chance / 100; // blows expected to land
-    let e = (c.lo + c.hi) / 2 * c.mult * (c.chance / 100) * (1 + c.critChance / 100 * (c.critMult - 1)) * hits;
+    let e = (c.lo + c.hi) / 2 * c.mult * (c.chance / 100) * (1 + c.critChance / 100 * (c.critMult - 1)) * hits * this.ramp;
     const r = t.resist?.[c.dtype];
     if (r != null) e *= Math.max(0, r);
     if (this.has(t, 'wet')) { if (c.dtype === 'lightning') e *= 1.5; else if (c.dtype === 'fire') e *= 0.6; else if (c.dtype === 'cold') e += 12; }
@@ -787,7 +787,7 @@ export const BattleAI = {
       if (this.has(u, 'flameblade')) rider += (4 + u.lvl * 0.6) * Math.max(0, t.resist?.fire ?? 1) * (this.has(t, 'wet') ? 0.6 : 1);
       if (u.s.extra) rider += u.s.extra[1] * Math.max(0, t.resist?.[u.s.extra[0]] ?? 1);
     }
-    e += rider * land;
+    e += rider * land * this.ramp;
     const keep = e > 0 ? strike / e : 1; // the blows' own share of what follows
     if (this.has(t, 'fortress')) e *= 0.5;
     const sh = this.stat(t, 'shield'); if (sh) e = Math.max(0, e - (sh.value || 0) * 0.7);
@@ -820,7 +820,7 @@ export const BattleAI = {
     const c = this.attackCalc(u, t, ab, sneak), r = t.resist?.[c.dtype];
     if (r == null || r >= 0) return 0;
     const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : ab.hits || 1;
-    return (c.lo + c.hi) / 2 * c.mult * (c.chance / 100) * hits * -r;
+    return (c.lo + c.hi) / 2 * c.mult * (c.chance / 100) * hits * this.ramp * -r;
   },
   // Whether foe t is out of the fight for its next turn: stunned, asleep, frozen or charmed (combat.js startTurn); or
   // afraid, when the battle AI runs it (it only runs away; a player's own fighter can still strike). The status, or null.
@@ -918,9 +918,9 @@ export const BattleAI = {
       const c = this.attackCalc(u, T, ab, false);
       if (c.physical && T.s.nullify && u.lvl < T.s.nullify) continue;
       const hits = (ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : ab.hits || 1) + (id === 'attack' && u.s.offhand ? 0.8 : 0);
-      const per = (c.lo + c.hi) / 2 * (1 + c.critChance / 100 * (c.critMult - 1)) * Math.max(0, T.resist?.[c.dtype] ?? 1);
+      const per = this.ramp * (c.lo + c.hi) / 2 * (1 + c.critChance / 100 * (c.critMult - 1)) * Math.max(0, T.resist?.[c.dtype] ?? 1);
       const phys = c.physical || !ab.stat; // a weapon blow, as combat.js resolveOn counts one
-      const extra = phys && u.s.extra ? u.s.extra[1] * Math.max(0, T.resist?.[u.s.extra[0]] ?? 1) : 0;
+      const extra = phys && u.s.extra ? this.ramp * u.s.extra[1] * Math.max(0, T.resist?.[u.s.extra[0]] ?? 1) : 0;
       opts.push({ id, c, hits, per, phys, extra, sp: ab.sp || 0, mp: ab.mp || 0, cd: ab.cd || 0 });
     }
     if (!opts.length) return null;
@@ -1027,7 +1027,7 @@ export const BattleAI = {
             if (cheb(n.x, n.z, f.x, f.z) > (U.range || 4)) continue;
             let v = 0, hit = 0, kills = 0;
             for (const g of C.foes) if (cheb(g.x, g.z, f.x, f.z) <= (U.aoe || 0) && flaskHurts(U, g)) {
-              let d = flaskDamage(U, g) * (u.traits.has('brew') ? 1.25 : 1); // Field Alchemy
+              let d = flaskDamage(U, g) * this.ramp * (u.traits.has('brew') ? 1.25 : 1); // Field Alchemy
               const r = g.resist?.[U.dtype]; if (r != null) d *= Math.max(0, r);
               if (d <= 0) continue;
               hit++; if (d >= g.hp) kills++;

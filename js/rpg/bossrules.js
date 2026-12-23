@@ -166,7 +166,8 @@ export const BossRules = {
   bqMelee(B, src, o) { return !!src && !o.spell && !o.env && !o.dot && cheb(src.x, src.z, B.x, B.z) <= 1; },
   // what a rule's dmg hook left to happen once the blow has landed (a thread's pull, a riposte from the bench...)
   bqFlush() { const p = this.bqPending; if (!p?.length) return; this.bqPending = null; for (const f of p) f(); },
-  bqHit(t, n, dtype, src, text) { return t?.alive ? this.damage(t, Math.max(1, Math.round(n)), dtype, src, { env: true, bq: true, text }) : 0; },
+  // (grown: a share of a blow already dealt, which a long fight has grown once: combat.js RAMP)
+  bqHit(t, n, dtype, src, text, grown) { return t?.alive ? this.damage(t, Math.max(1, Math.round(n)), dtype, src, { env: true, bq: true, text, grown }) : 0; },
   bqProps(B, mid) { return this.units.filter((u) => u.alive && u.mid === mid && u.summoner === B.uid); },
 
   // ---------------------------------------------------------------- for Auto (rpg/battleai.js): what the rules mean
@@ -218,7 +219,7 @@ R.fate_thread = {
       return n;
     }
     B.bqd.pull = (B.bqd.pull || 0) + 1;
-    this.bqPending = [...(this.bqPending || []), () => this.bqHit(v, n * 0.35, 'true', B, `The thread pulls: ${v.name} feels it too.`)];
+    this.bqPending = [...(this.bqPending || []), () => this.bqHit(v, n * 0.35, 'true', B, `The thread pulls: ${v.name} feels it too.`, true)];
     return n;
   },
   aiBlow(B, u, t, ab, e) {
@@ -858,7 +859,7 @@ R.court_in_session = {
   },
   dmg(B, t, n, dtype, src, o) {
     if (src && t.side === B.side && src.side !== B.side) B.bqd.dealt[src.uid] = (B.bqd.dealt[src.uid] || 0) + n;
-    if (t === B && src && src.side !== B.side && this.has(B, 'session') && !o.dot) this.bqPending = [...(this.bqPending || []), () => this.bqHit(src, n * 0.5, 'true', B, `${src.name} is in contempt of court, and pays for it.`)];
+    if (t === B && src && src.side !== B.side && this.has(B, 'session') && !o.dot) this.bqPending = [...(this.bqPending || []), () => this.bqHit(src, n * 0.5, 'true', B, `${src.name} is in contempt of court, and pays for it.`, true)];
     return n;
   },
   aiBlow(B, u, t, ab, e) { return t === B && this.has(B, 'session') ? e * 0.5 : e; },
@@ -1012,7 +1013,7 @@ R.pack_bond = {
     const beast = this.units.find((u) => u.alive && u.side === B.side && u !== B && u.tags.includes('beast') && cheb(u.x, u.z, B.x, B.z) <= 1);
     if (!beast) return n;
     this.emit({ type: 'callout', uid: beast.uid, label: 'Shields', text: `${beast.name} throws itself in the way. ${B.name} takes only half.` });
-    this.bqHit(beast, n * 0.5, dtype, src);
+    this.bqHit(beast, n * 0.5, dtype, src, null, true);
     return n * 0.5;
   },
   aiBlow(B, u, t, ab, e) { return t === B && this.units.some((v) => v.alive && v.side === B.side && v !== B && v.tags.includes('beast') && cheb(v.x, v.z, B.x, B.z) <= 1) ? e * 0.6 : e; },
@@ -1057,7 +1058,7 @@ R.puppet_strings = {
     const m = this.units.find((u) => u.alive && u.mid === 'mannequin' && u.summoner === B.uid && cheb(u.x, u.z, B.x, B.z) <= 1);
     if (!m) return n;
     this.emit({ type: 'callout', uid: m.uid, label: 'Intercepts', text: `A mannequin throws itself in the way.` });
-    this.bqHit(m, n, dtype, src);
+    this.bqHit(m, n, dtype, src, null, true);
     return 0;
   },
   aiBlow(B, u, t, ab, e) { return t === B && this.units.some((m) => m.alive && m.mid === 'mannequin' && m.summoner === B.uid && cheb(m.x, m.z, B.x, B.z) <= 1) ? e * 0.2 : e; },

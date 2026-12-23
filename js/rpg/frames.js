@@ -92,8 +92,8 @@ export function upkeep(b,u){
     if(['burn','bleed','poison'].includes(s.id)){
       const n=Math.round(s.value||3);
       if(u.insideFrame){
-        const shock=intercept(b,u,n);
-        if(shock)b.damage(u,shock,'true',null,{env:true});
+        const shock=intercept(b,u,Math.round(n*(b.ramp||1)));
+        if(shock)b.damage(u,shock,'true',null,{env:true,grown:true});
       }else b.damage(f,n,'fire',null,{dot:true});
     }
     s.turns--;

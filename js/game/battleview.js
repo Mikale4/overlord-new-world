@@ -11,7 +11,7 @@ import { CHARGE } from '../data/spiritualist.js';
 import { cardName } from '../data/trick.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
-import { STATUS_NAMES, cheb, sideOf } from '../rpg/combat.js';
+import { STATUS_NAMES, cheb, sideOf, RAMP } from '../rpg/combat.js';
 import { TRAITS, CLASS_STYLE } from '../rpg/traits.js';
 import { lookForChar, modelForNPC, modelForMonster, modelForChar } from './entities.js';
 import { el, esc } from '../ui/dom.js';
@@ -991,6 +991,8 @@ export class BattleView {
       case 'arrive': await this.settle(); await this.onArrive(e); break;
       case 'skip': if (m) this.float(m, (STATUS_NAMES[u?.statuses.find((s) => ['stun', 'sleep', 'charm', 'frozen', 'shutdown', 'engulfed', 'possessed'].includes(s.id))?.id] || 'Skips') + '', 'status'); await this.wait(0.35); break;
       case 'callout': if (m) this.callout(m, e.label, 'gold'); await this.wait(0.1); break;
+      // a fight that drags on: everyone hits harder from here (rpg/combat.js RAMP)
+      case 'ramp': this.sfx('alert'); this.banner(`All damage +${e.pct}%`, 'The fight drags on', 'ramp'); this.renderUI(); await this.wait(0.5); break;
       // a guardian's own words, and the turns of its fight (rpg/bossrules.js)
       case 'say': if (m) this.speak(m, e.line); await this.wait(0.35); break;
       case 'phase': if (e.dom === 'open') { this.sfx('alert'); if (await this.domain.open(e.uid)) { this.syncGround(); break; } }
@@ -1710,7 +1712,7 @@ export class BattleView {
       : !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${together.length > 1 ? `${together.map(esc).join(' and ')} are deciding at the same time…` : theirs ? (u.name === theirs ? `${esc(theirs)} is deciding…` : `${esc(theirs)} is deciding for ${esc(u.name)}…`) : `${esc(u.name)} is acting…`}${W?.note ? ` <small>${esc(W.note)}</small>` : ''}</div>` : '';
     // the round, always in view at the head of the turn order (a bout with a bell counts to it)
     const bell = W && W.bell !== false, rn = bell ? Math.min(BELL, this.roundNow()) : this.roundNow();
-    const round = `<div class="bt-round" title="${bell ? `The bell rings after round ${BELL}: then the judges decide` : `A round ends once everyone has had a turn.${this.skipStuck ? '' : this.pvpSkip() ? ' Either of you can ask to skip to the end from round 1: it skips if you both agree.' : ` A fight still going in round ${SKIP_AFTER} can be skipped to its end.`}`}"><small>Round</small><b>${rn}</b>${bell ? `<small>of ${BELL}</small>` : ''}</div>`;
+    const round = `<div class="bt-round" title="${bell ? `The bell rings after round ${BELL}: then the judges decide` : `A round ends once everyone has had a turn.${this.skipStuck ? '' : this.pvpSkip() ? ' Either of you can ask to skip to the end from round 1: it skips if you both agree.' : ` A fight still going in round ${SKIP_AFTER} can be skipped to its end.`}`} Past round ${RAMP.after}, everyone's damage grows by ${RAMP.step * 100}% every ${RAMP.every} rounds${b.ramp > 1 ? `: +${Math.round((b.ramp - 1) * 100)}% now` : ''}."><small>Round</small><b>${rn}</b>${bell ? `<small>of ${BELL}</small>` : ''}${b.ramp > 1 ? `<small class="grow">+${Math.round((b.ramp - 1) * 100)}% dmg</small>` : ''}</div>`;
     // (a fight between players: the vote's state; a pulse keeps its beat across redraws)
     const sv = this.pvpSkip() ? this.g.coop.pvp.skipLook() : null;
     const skipTitle = sv ? (sv.asking ? `Waiting for ${sv.name} to answer` : sv.theirs ? `${sv.name} pressed Skip: press it too and you both skip to the end` : sv.first ? `Ask ${sv.name} to skip to the end: if you both agree, Auto plays both sides out at once` : `Press Skip again: it pulses on ${sv.name}'s screen, and if they press it too you both skip`)

@@ -26,6 +26,10 @@ const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen', 'shutdown']); // 
 const STANCES = new Set(['defend', 'fortress', 'guard', 'overwatch']); // last until the unit's next turn starts
 const MAGIC_SCHOOL = { arcane: 1, necro: 1, nature: 1, divine: 1, song: 1, spirit: 1, worship: 1, trick: 1 }; // trick: Trap Trick's card magic (rpg/trickery.js)
 const MENTAL = new Set(['fear', 'charm', 'sleep', 'taunt', 'atk_down']);
+// The longer a fight drags on, the harder everyone in it hits (the owner's rule): past round 40, every fifth round
+// (45, 50, 55...) adds 15% to all the damage dealt on the field, by either side and by the ground itself, until it ends.
+export const RAMP = { after: 40, every: 5, step: 0.15 };
+export const rampAt = (round) => 1 + RAMP.step * Math.max(0, Math.floor(((round || 0) - RAMP.after) / RAMP.every));
 // Festering: what a heal restores on a festering body (the rest is lost)
 export { FESTER_HEAL };
 const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'wslow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mark', 'taunt', 'silence', 'rot', 'coiled', 'engulfed', 'hatted']);
@@ -465,10 +469,16 @@ export class Battle {
   isOpen(u) { return !!u && (u === this.cur || !!this.open?.includes(u.uid)); }
   // What the battle AI weighs once a turn is weighed once for each of the turns open together (openTogether).
   get turnKey() { return this.open?.length ? this.turn + ':' + (this.cur?.uid || '') : this.turn; }
+  // What everyone's damage is multiplied by in this round (RAMP)
+  get ramp() { return rampAt(this.round); }
   countRound(u) {
     const seen = (this.roundIn ||= []);
     if (!this.round) this.round = 1;
-    else if (seen.includes(u.uid) && this.alive().every((v) => v.prop || seen.includes(v.uid))) { this.round++; seen.length = 0; }
+    else if (seen.includes(u.uid) && this.alive().every((v) => v.prop || seen.includes(v.uid))) {
+      const was = this.ramp;
+      this.round++; seen.length = 0;
+      if (this.ramp > was) this.emit({ type: 'ramp', pct: Math.round((this.ramp - 1) * 100), text: `Round ${this.round}, and still no end to it: everyone's damage is now +${Math.round((this.ramp - 1) * 100)}%.` });
+    }
     if (!seen.includes(u.uid)) seen.push(u.uid);
   }
   // Those on their way step onto the field at the free cell nearest where they come from, and wait for their
@@ -1528,7 +1538,7 @@ export class Battle {
           ...(ab.status || []).map(([sid]) => STATUS_NAMES[sid] || sid)].filter(Boolean);
         if (B && this.hostile(u, t)) {
           const hurt = B.harm && (!B.harmTags || B.harmTags.some((g) => t.tags.includes(g)));
-          return hurt ? { harm: Math.round((B.harm.base + B.harm.power * P) * k), notes: [] } : { status: (B.foeStatus || []).map(([sid]) => STATUS_NAMES[sid] || sid), notes: [] };
+          return hurt ? { harm: Math.round((B.harm.base + B.harm.power * P) * k * this.ramp), notes: [] } : { status: (B.foeStatus || []).map(([sid]) => STATUS_NAMES[sid] || sid), notes: [] };
         }
         const heal = ab.miracle ? t.maxHp : B?.heal ? Math.round((B.heal.base + B.heal.power * P) * k) : amt;
         if (!heal || (ab.kind !== 'heal' && !B)) return { status: tags, notes: [] };
@@ -1538,8 +1548,8 @@ export class Battle {
         const amt = Math.round((ab.base || 0) + (ab.power || 0) * (this.spellPower(u, ab) || 0));
         const fx = this.healEffect(ab, t);
         if (fx === 'none') return { heal: 0, notes: ['Negative energy cannot mend the living'] };
-        if (fx === 'harm' && ab.energy === 'negative') return { heal: 0, harm: Math.round(amt * Math.max(0, t.resist?.negative ?? 1)), notes: ['Negative energy withers the living'] };
-        return fx === 'harm' ? { heal: 0, harm: amt, notes: ['Positive energy burns the undead'] } : { heal: Math.min(amt, t.maxHp - t.hp), over: Math.max(0, amt - (t.maxHp - t.hp)), notes: [...(ab.tkCard ? [`Plays ${ab.tkCard}`] : []), ...(u.traits.has('overheal') && amt > t.maxHp - t.hp ? ['Excess becomes a ward'] : [])] };
+        if (fx === 'harm' && ab.energy === 'negative') return { heal: 0, harm: Math.round(amt * this.ramp * Math.max(0, t.resist?.negative ?? 1)), notes: ['Negative energy withers the living'] };
+        return fx === 'harm' ? { heal: 0, harm: Math.round(amt * this.ramp), notes: ['Positive energy burns the undead'] } : { heal: Math.min(amt, t.maxHp - t.hp), over: Math.max(0, amt - (t.maxHp - t.hp)), notes: [...(ab.tkCard ? [`Plays ${ab.tkCard}`] : []), ...(u.traits.has('overheal') && amt > t.maxHp - t.hp ? ['Excess becomes a ward'] : [])] };
       }
       if (!ab.power) { const rf = this.tkReflectOdds(u, t, ab, id); return { status: (ab.status || []).map(([sid, ch]) => `${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`), notes: [...(ab.tkCard ? [`Plays ${ab.tkCard}`] : []), ...(rf ? [`Raincheck: ${Math.round(rf * 100)}% it comes back at you`] : [])] }; }
       const sneak = this.has(u, 'hidden');
@@ -1549,7 +1559,8 @@ export class Battle {
       let c;
       try { c = this.attackCalc(u, t, ab, sneak); } finally { u.s = s0; }
       const notes = ab.tkCard ? [`Plays ${ab.tkCard}`] : [];
-      let k = c.mult;
+      let k = c.mult * this.ramp;
+      if (this.ramp > 1) notes.push(`Long fight +${Math.round((this.ramp - 1) * 100)}%`);
       // World Savior: what its blows have made it (strikeRoll)
       if (c.physical && this.saviorIn(u, ab)) {
         const m = ab.saviorLast ? saviorLastMul(u.ref) : saviorMul(u.ref);
@@ -1606,7 +1617,9 @@ export class Battle {
   }
 
   // Apply damage after resistances. Returns damage dealt (negative-energy healing returns 0).
+  // o.grown: harm that is a share of a blow already dealt (an arc, a lash back), which the long fight has grown once
   damage(t, amount, dtype, src, o = {}) {
+    if (amount > 0 && !o.grown && !o.execute) amount *= this.ramp;
     if(t.insideFrame && t.alive && amount>0){
       const shock=MK.intercept(this,t,amount);
       if(!shock)return amount;
@@ -1687,7 +1700,7 @@ export class Battle {
       for (const v of this.units) {
         if (v === t || v === src || !v.alive || !this.has(v, 'wet') || cheb(v.x, v.z, t.x, t.z) > 1) continue;
         this.emit({ type: 'arc', uid: v.uid, from: t.uid, text: `Lightning arcs through the water into ${v.name}!` });
-        this.damage(v, Math.round(amount * 0.5), 'lightning', src, { arc: true, spell: o.spell });
+        this.damage(v, Math.round(amount * 0.5), 'lightning', src, { arc: true, spell: o.spell, grown: true });
       }
     }
     if (freeze && t.alive) {

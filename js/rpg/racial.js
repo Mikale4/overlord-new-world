@@ -332,7 +332,7 @@ export const Racial = {
     if (!a.alive || !src.alive || this.state !== 'active') return;
     a.ruinUsed = true;
     this.emit({ type: 'callout', uid: a.uid, label: 'Wings of Ruin', text: `${a.name}'s black wings lash back at ${src.name}!` });
-    this.damage(src, Math.max(1, Math.round(amount * 0.25)), 'negative', a, { ruin: true, dot: true }); // (no blow to answer: dot)
+    this.damage(src, Math.max(1, Math.round(amount * 0.25)), 'negative', a, { ruin: true, dot: true, grown: true }); // (no blow to answer: dot)
   },
   // after u's blow (anyHit) on t: the hive's mark, rot, a minotaur's goring
   uqOnHit(u, t, ab, id, physical, gored) {

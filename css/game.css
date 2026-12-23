@@ -364,6 +364,7 @@ details summary { cursor: pointer; color: var(--gold); margin: 8px 0; }
 .bt-round small { font-size: 8.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .bt-round b { font-family: var(--display); font-size: 17px; font-weight: 600; color: var(--gold2); text-shadow: 0 0 10px rgba(240,200,120,0.35); }
 .bt-round b + small { letter-spacing: .04em; text-transform: none; }
+.bt-round small.grow { letter-spacing: .02em; text-transform: none; color: #ff8a5a; }
 .bt-side .cmd.skipnow { border-color: rgba(240,216,152,0.7); color: #ffe6a8; }
 .bt-side .cmd.skipnow.fresh { animation: skipIn .5s ease-out; }
 /* a fight between players: waiting on the other's answer; pressed again after the prompt (both screens pulse) */

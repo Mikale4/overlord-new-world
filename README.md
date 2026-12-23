@@ -2428,6 +2428,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   shared with other players, since every game there plays the same turns as they come. A fight between two players is
   the exception: Skip there goes by vote, from round 1 (see Fighting other players). A bout you only watch from the
   stands can be skipped at once, as before.
+- **A long fight hits harder** (rpg/combat.js RAMP, rampAt; tests/longfight.test.mjs). Once a fight is past round 40,
+  every fifth round (45, 50, 55 and on) adds 15% to all the damage on the field until it ends: +15% from round 45,
+  +30% from round 50, +45% from round 55. It counts for everyone, your side and theirs, and for fire, poison and the
+  ground as well. Healing does not grow with it, so a fight that only drags comes to an end. A banner tells you each
+  time it rises, the round at the head of the turn order shows how much it is now, and the forecast and Auto count it.
 - **Experience is not split.** Everyone in your party gets the whole of a battle's experience, as much as if they
   had fought it alone, however many of you there are. Each is paid by their **own** level against each foe's: a foe
   above you teaches more (up to ×2.5), one below you less (down to ×0.1). So a high-level friend beside you (Frieren,

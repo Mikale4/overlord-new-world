@@ -230,7 +230,7 @@ test('Wonderland, her domain: foes slowed past removing, friends mended, she ste
   assert.ok(b.events.some((e) => e.type === 'phase' && e.title === 'Wonderland'));
   assert.ok(b.tkDomCells().length > 100, 'it covers the field');
   T.acted = false; T.mp = T.maxMp;
-  assert.match(b.canUse(T, 'wonderland'), /^Ready in \d+ turns$/, 'a wait, not once a battle');
+  assert.match(b.canUse(T, 'wonderland'), /^Ready in \d+ rounds$/, 'a wait, not once a battle');
   // every foe is slowed, and taking its statuses away does not help
   assert.ok(b.slowed(E[0]) && b.speedOf(E[0]) < sp);
   assert.ok(b.has(E[0], 'wslow'));
@@ -267,12 +267,12 @@ test('Wonderland, her domain: foes slowed past removing, friends mended, she ste
   assert.ok(b.events.some((e) => / flies at /.test(e.text || '')));
   assert.ok(E[1].hp < hp || !E[1].alive || b.events.some((e) => e.type === 'miss' && e.uid === E[1].uid));
   assert.equal(T.tk.deck.length + T.tk.disc.length + T.tk.hand.length, pile, 'the cards go back to her pile');
-  // her turns count it down; the dodge comes back each one; it closes at the start of her fifth, marks and all
+  // the rounds count it down; the dodge comes back each one; it closes when five rounds have gone by, marks and all
   b.tkStartTurn(T);
   assert.ok(b.tkDom.dodge, 'her dodge is back');
-  for (let i = 0; i < 3; i++) { b.tkStartTurn(T); assert.ok(b.tkDom, 'still standing'); }
-  b.tkStartTurn(T);
-  assert.equal(b.tkDom, null, 'closed at the start of her fifth turn after');
+  for (let i = 0; i < 4; i++) { b.round++; b.tkStartTurn(T); b.tkStartTurn(T); assert.ok(b.tkDom, 'still standing, however many turns she takes'); }
+  b.round++; b.tkStartTurn(T);
+  assert.equal(b.tkDom, null, 'closed once five rounds have gone by');
   assert.ok(!b.units.some((v) => v.statuses.some((x) => x.dom)), 'the marks are gone');
   assert.equal(b.slowed(E[0]), false);
   assert.ok(withDom >= b.attackCalc(E[0], T, ABILITIES.attack).chance, 'her Evasion counts again');
@@ -285,13 +285,13 @@ test('Wonderland lasts 5 rounds and can be opened again after its wait; Paradox 
   b.cur = T;
   b.act(T, 'wonderland', T.x, T.z);
   assert.ok(b.tkDom);
-  const next = () => { T.acted = T.moved = false; T.mp = T.maxMp; T.hp = T.maxHp; b.startTurn(T); };
-  let up = 1, away = 0;
-  for (let i = 1; i <= 10; i++) { next(); if (b.tkDom) up++; else away++; T.acted = false; assert.match(String(b.canUse(T, 'wonderland')), /^Ready in/, `turn ${i}`); }
-  assert.equal(up, 5, 'open for five of her turns');
-  assert.equal(away, 6);
-  next(); T.acted = false; T.statuses = [];
-  assert.equal(b.canUse(T, 'wonderland'), null, 'ready again');
+  // (two of her turns to a round: it goes by the battle's rounds, not by hers)
+  const turn = () => { T.acted = T.moved = false; T.mp = T.maxMp; T.hp = T.maxHp; b.startTurn(T); T.acted = false; };
+  let up = 1;
+  for (let i = 1; i <= 9; i++) { b.round++; turn(); turn(); if (b.tkDom) up++; assert.match(String(b.canUse(T, 'wonderland')), new RegExp(`^Ready in ${10 - i} round`)); }
+  assert.equal(up, 5, 'it stood for five rounds');
+  b.round++; turn(); T.statuses = [];
+  assert.equal(b.canUse(T, 'wonderland'), null, 'ready again, ten rounds after');
   b.act(T, 'wonderland', T.x, T.z);
   assert.ok(b.tkDom && b.tkDom.uid === T.uid, 'and it opens again');
   assert.match(TRICK_ABILITIES.paradox.desc, /^Once a battle/);

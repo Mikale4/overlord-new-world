@@ -6009,9 +6009,9 @@ fight begins.
   her; poison, bleeding, burning, festering, blindness, slowness and fear stay behind on the field. At the start of
   her next turn she steps out at a cell she chose within 8, with 30% of her HP back and 3 cards drawn. (Paradox's
   garden still gives 15% and 2.)
-- **Wonderland** (Wicked Wonder 5) is her domain. The whole battlefield becomes the Wonder Garden for 5 rounds (until
-  the start of her fifth turn after), and it has a cooldown of 10, counted from when she opens it: about 5 rounds up and
-  5 away, as often as the fight lasts. The fight is taken there and fought on a chessboard among her roses (see
+- **Wonderland** (Wicked Wonder 5) is her domain. The whole battlefield becomes the Wonder Garden for 5 rounds, and she
+  can open it again 10 rounds after opening it: 5 rounds up and 5 away, as often as the fight lasts. Both go by the
+  battle's round counter, however many turns she takes in a round. The fight is taken there and fought on a chessboard among her roses (see
   Settings → Battle graphics → Domains).
   - **Foes** are all slowed. Nothing resists it and nothing removes it while it stands.
   - **Her friends** (not her) regenerate 6% of their HP at the start of each turn and have +20 Evasion.

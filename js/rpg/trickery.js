@@ -252,11 +252,11 @@ export const Trickery = {
     if (u.tk && !u.stowed) this.tkDraw(u, this.tkHas(u, 'card_sharp') ? 2 : 1);
   },
   // ---------------------------------------------------------------- Wonderland, her domain (Wicked Wonder 5)
-  // tkDom: { uid, side, left, dodge } while the whole field is the Wonder Garden. The owner's rules: every foe is
+  // tkDom: { uid, side, from, dodge } while the whole field is the Wonder Garden. The owner's rules: every foe is
   // slowed, and nothing resists or removes it; her friends regenerate and have +20 Evasion; she moves by stepping
   // through the garden; her attacks may send cards after the foes struck; her Evasion counts for nothing, but once a
-  // round the first blow that would land on her misses. Her own turns count it down (it closes at the start of her
-  // fifth turn after, WL.rounds), and it ends at once if she falls or is stunned, asleep or frozen.
+  // round the first blow that would land on her misses. It stands for WL.rounds rounds of the battle (from: the
+  // round it opened in) and closes at the start of her first turn after them, and it ends at once if she falls or is stunned, asleep or frozen.
   tkDomSrc() { const D = this.tkDom; return D ? this.units.find((v) => v.uid === D.uid) || null : null; },
   // whether it still stands (ending it if she is down)
   tkDomLive() {
@@ -300,7 +300,7 @@ export const Trickery = {
     const D = this.tkDom;
     if (u.uid === D.uid) {
       D.dodge = true;
-      if (--D.left <= 0) this.tkDomEnd(`The Wonder Garden lifts from the field, and the world is the right size again. (Wonderland ends)`);
+      if (this.round - D.from >= WL.rounds) this.tkDomEnd(`The Wonder Garden lifts from the field, and the world is the right size again. (Wonderland ends)`);
       else this.tkDomMark(u);
       return;
     }
@@ -455,7 +455,7 @@ export const Trickery = {
         return;
       }
       case 'wonder': {
-        this.tkDom = { uid: u.uid, side: u.side, left: WL.rounds, dodge: true };
+        this.tkDom = { uid: u.uid, side: u.side, from: this.round, dodge: true };
         for (const v of this.units) this.tkDomMark(v);
         this.emit({ type: 'phase', dom: 'open', uid: u.uid, title: 'Wonderland', sub: u.name, text: `${u.name} opens Wonderland. The Wonder Garden comes down over the whole field: flowers taller than people, everything the wrong size, and the enemy too slow to catch her.` });
         this.emit({ type: 'ground' });

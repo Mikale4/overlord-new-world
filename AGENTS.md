@@ -129,7 +129,9 @@ Done, and deployed:
 - **Wonderland lasts 5 rounds, and not once a battle (#375).** Owner: "Wonderland skills should last 5 rounds. And the
   one that, makes all opponents slowed ... is not once per battle. Only ... instead of dying, she goes to her Wonderland
   world ... just keep that once per battle. ... I'll let you determine what the cooldown should be". `WONDERLAND.rounds`
-  5, the skill's `cd` 10 counted from the opening (5 rounds up, about 5 away), `uses` gone. Paradox is as it was. Into
+  5, the skill's `cd` 10 counted from the opening (5 rounds up, 5 away), `uses` gone. Both go by `battle.round`
+  and not by her turns (she takes several to a round): `tkDom.from` is the round it opened in, and an ability with
+  `cdRounds: true` waits by rounds (`u.cdFrom`, combat.js act and startTurn). Paradox is as it was. Into
   the Wonder Garden (she alone steps out for a turn, cd 5) is not the domain and is as it was.
 - **A long fight hits harder (#374).** Owner: "New rule in battle: after 40 rounds, every 5 rounds damage will be
   increased by 15%. This goes for everyone on the battlefield." Then: "the damage
@@ -936,7 +938,7 @@ Done, and deployed:
   - Wonderland, rebuilt to the owner's own rules (a second pass the same day; the first pass's shrink/grow, cards at
     the foes' turn start, sure blows, +1 draw and burnout are gone). `cd: 10` (`uses: 1` until #375), target self, mp 20. Numbers in
     data/trick.js `WONDERLAND` (rounds 5, 3 until #375, blink 9, regen 0.06, eva 20, cardChance 0.6, cardsMax 3, cardPower 0.45,
-    cardBase 5). rpg/trickery.js `this.tkDom = { uid, side, left, dodge }` (packed with the battle by coopbattle
+    cardBase 5). rpg/trickery.js `this.tkDom = { uid, side, from, dodge }` (packed with the battle by coopbattle
     pack). `tkDomLive()` ends it when she is dead or has stun/sleep/frozen/shutdown (not charm). Marks `wslow`,
     `wgarden`, `wland` (`dom: true`, re-added at each turn start, stripped by tkDomEnd) are only for the battle card;
     the rules are worked out live:
@@ -945,7 +947,7 @@ Done, and deployed:
     - strikeRoll: `tkDomDodge` after tkDecoy (a double still takes a blow first); `dodge` resets at her turn start.
     - reachable/move: `tkBlinks` → `tkBlinkCells` (open cells up to 9 steps away, |dx|+|dz|) / `tkBlink` ('teleport' event, tkLand).
     - withCounters: after her action, `tkDomCards(u, struck)` from the ctrQ list.
-    - tkDomTurn at the top of tkStartTurn: her turns count down and reset the dodge; her side regenerates (fester
+    - tkDomTurn at the top of tkStartTurn: her turns reset the dodge and end it when its rounds are over; her side regenerates (fester
       stops it).
     - battleai bestPlan weighs only 56 of her ~180 blink cells (top by posValue, plus top within 5 of a foe): her
       domain turn went from ~180 ms to ~57 ms in node.

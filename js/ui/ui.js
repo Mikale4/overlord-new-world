@@ -1585,7 +1585,7 @@ export class UI {
     const line = (x) => {
       const A = x.A, bits = [];
       if (A.kind === 'passive') bits.push(x.hands ? 'Cannot use' : x.b ? (x.b.active ? 'On' : 'Off') : 'Passive');
-      else { bits.push(A.tier ? `Tier ${A.tier}` : AB_SHORT[A.kind] || 'Skill'); if (A.mp) bits.push(`${A.mp} MP`); if (A.sp) bits.push(`${A.sp} SP`); if (A.cd) bits.push(`cooldown ${A.cd}`); }
+      else { bits.push(A.tier ? `Tier ${A.tier}` : AB_SHORT[A.kind] || 'Skill'); if (A.mp) bits.push(`${A.mp} MP`); if (A.sp) bits.push(`${A.sp} SP`); if (A.cd) bits.push(`cooldown ${A.cd}${A.cdRounds ? ' rounds' : ''}`); }
       if (x.hands && A.kind !== 'passive') bits.push('no hands for it');
       const other = P.by === 'school' ? x.from : x.from.slice(1);
       if (other.length) bits.push((P.by === 'school' ? '' : 'also ') + other.join(', '));

@@ -683,7 +683,7 @@ export class Battle {
     if (!u.alive || this.state !== 'active') return;
     if (this.bq) { this.bqStartTurn(u); if (!u.alive || this.state !== 'active') return; } // a guardian's rules (rpg/bossrules.js)
     // cooldowns
-    for (const k in u.cds) if (u.cds[k] > 0) u.cds[k]--;
+    for (const k in u.cds) if (u.cds[k] > 0) u.cds[k] = ABILITIES[k]?.cdRounds ? Math.max(0, ABILITIES[k].cd - (this.round - (u.cdFrom?.[k] ?? this.round))) : u.cds[k] - 1;
     // summoned creatures expire
     if (u.summonTurns) { u.summonTurns--; if (u.summonTurns <= 0) { u.alive = false; this.emit({ type: 'vanish', uid: u.uid, text: `${u.name} fades away.` }); this.checkEnd(); return; } }
     // small SP regen each turn
@@ -918,7 +918,7 @@ export class Battle {
     if (ab.worship) { const w = this.worshipWhy(u, ab, id); if (w) return w; } // a prayer or chant: its MP by how long it gathers
     else if ((ab.mp || 0) > u.mp) return 'Not enough MP';
     if ((ab.sp || 0) > u.sp) return 'Not enough SP';
-    if (u.cds[id] > 0) return `Ready in ${u.cds[id]} turns`;
+    if (u.cds[id] > 0) return `Ready in ${u.cds[id]} ${ab.cdRounds ? 'round' : 'turn'}${ab.cdRounds && u.cds[id] === 1 ? '' : 's'}`;
     if (ab.uses && (u.uses[id] || 0) >= ab.uses) return 'Already used';
     if (ab.steal && !ab.power && this.noSteal) return 'Nothing can be stolen here'; // the Ranked Ladder (Mug still hits)
     if (ab.itemCharges && u.ref && chargesLeft(u.ref, ab.itemCharges) <= 0) return 'No charges left';
@@ -1118,7 +1118,8 @@ export class Battle {
       const cells = this.targetCells(u, id);
       if (!cells.some(([x, z]) => x === tx && z === tz)) return false;
       u.mp -= ab.mp || 0; u.sp -= ab.sp || 0;
-      if (ab.cd) u.cds[id] = ab.cd + 1 - encoreCut(u, ab);
+      if (ab.cdRounds) { u.cds[id] = ab.cd; (u.cdFrom ||= {})[id] = this.round; } // waits by the battle's rounds, not its user's turns
+      else if (ab.cd) u.cds[id] = ab.cd + 1 - encoreCut(u, ab);
       if (ab.uses) u.uses[id] = (u.uses[id] || 0) + 1;
     }
     if (!ab.quick) u.acted = true; // metamagic is part of the casting: it leaves you your action for the spell

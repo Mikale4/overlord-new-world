@@ -126,6 +126,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Wonderland lasts 5 rounds, and not once a battle (#375).** Owner: "Wonderland skills should last 5 rounds. And the
+  one that, makes all opponents slowed ... is not once per battle. Only ... instead of dying, she goes to her Wonderland
+  world ... just keep that once per battle. ... I'll let you determine what the cooldown should be". `WONDERLAND.rounds`
+  5, the skill's `cd` 10 counted from the opening (5 rounds up, about 5 away), `uses` gone. Paradox is as it was. Into
+  the Wonder Garden (she alone steps out for a turn, cd 5) is not the domain and is as it was.
 - **A long fight hits harder (#374).** Owner: "New rule in battle: after 40 rounds, every 5 rounds damage will be
   increased by 15%. This goes for everyone on the battlefield." Then: "the damage
   increase should be after round 20 ... it should still be 15. Um, at round 30, the skip button will be available
@@ -929,8 +934,8 @@ Done, and deployed:
     cards (was 15% and 2). trickery.js `GARDEN_OUT` { step, paradox }: tkGarden stores heal/draw on `u.garden`;
     Paradox keeps 15% and 2. Wonderland's teleport was cut to 9 steps (|dx|+|dz|) at the owner's word.
   - Wonderland, rebuilt to the owner's own rules (a second pass the same day; the first pass's shrink/grow, cards at
-    the foes' turn start, sure blows, +1 draw and burnout are gone). `uses: 1`, target self, mp 20. Numbers in
-    data/trick.js `WONDERLAND` (rounds 3, blink 9, regen 0.06, eva 20, cardChance 0.6, cardsMax 3, cardPower 0.45,
+    the foes' turn start, sure blows, +1 draw and burnout are gone). `cd: 10` (`uses: 1` until #375), target self, mp 20. Numbers in
+    data/trick.js `WONDERLAND` (rounds 5, 3 until #375, blink 9, regen 0.06, eva 20, cardChance 0.6, cardsMax 3, cardPower 0.45,
     cardBase 5). rpg/trickery.js `this.tkDom = { uid, side, left, dodge }` (packed with the battle by coopbattle
     pack). `tkDomLive()` ends it when she is dead or has stun/sleep/frozen/shutdown (not charm). Marks `wslow`,
     `wgarden`, `wland` (`dom: true`, re-added at each turn start, stripped by tkDomEnd) are only for the battle card;

@@ -256,7 +256,7 @@ export const Trickery = {
   // slowed, and nothing resists or removes it; her friends regenerate and have +20 Evasion; she moves by stepping
   // through the garden; her attacks may send cards after the foes struck; her Evasion counts for nothing, but once a
   // round the first blow that would land on her misses. Her own turns count it down (it closes at the start of her
-  // third turn after), and it ends at once if she falls or is stunned, asleep or frozen.
+  // fifth turn after, WL.rounds), and it ends at once if she falls or is stunned, asleep or frozen.
   tkDomSrc() { const D = this.tkDom; return D ? this.units.find((v) => v.uid === D.uid) || null : null; },
   // whether it still stands (ending it if she is down)
   tkDomLive() {
@@ -983,7 +983,7 @@ export const Trickery = {
         return each * (ab.tk === 'pickup' ? Math.min(8, fs.length * 4) * 0.8 : 2.4) - cost;
       }
       case 'wonder': {
-        // her domain, once a battle: every foe slowed for 3 rounds past resisting, her friends mended and harder to hit,
+        // her domain: every foe slowed for 5 rounds past resisting, her friends mended and harder to hit,
         // and she slips about the field and sends cards after her blows
         if (this.tkDom) return 0;
         const fs = C.foes.filter((f) => !f.stowed);

@@ -126,7 +126,7 @@ export const TRICK_ABILITIES = {
   // ---- Wicked Wonder
   // her domain: the Wonder Garden over the whole field, once a battle (rpg/trickery.js tkDomTurn). Everything of hers that
   // opens the garden sits at the top rank of its class (Into the Wonder Garden, Wonderland, Paradox).
-  wonderland: { ...TK, aim: 'The whole field, until the start of your third turn after', facts: ['Foes: Slowed, unresisted', 'Friends: regenerate 6% HP a turn, +20 evasion', 'You: move by teleport, up to 9 steps', 'Your attacks: 60% chance of 1 to 3 cards at those struck, 5 + 45% of Trick power each', 'Your Evasion counts for nothing; once a round the first blow at you misses'], name: 'Wonderland', kind: 'spell', tk: 'wonder', mp: 20, uses: 1, target: 'self', desc: 'Her domain. Once a battle, the whole field becomes the Wonder Garden until the start of her third turn after. While it stands: every foe is slowed, and nothing resists or removes it; her friends regenerate 6% of their HP each turn and have +20 Evasion; her move becomes a teleport: she steps through the garden onto any open cell up to 9 steps away, whatever stands between; each time she attacks, 60% of the time 1 to 3 cards off her deck fly at the foes she struck (5 + 45% of Trick power each, by the card); and her Evasion counts for nothing, but once a round the first attack that would hit her (spells too) misses. It ends at once if she falls or is stunned, asleep or frozen.' },
+  wonderland: { ...TK, aim: 'The whole field, for 5 rounds', facts: ['Foes: Slowed, unresisted', 'Friends: regenerate 6% HP a turn, +20 evasion', 'You: move by teleport, up to 9 steps', 'Your attacks: 60% chance of 1 to 3 cards at those struck, 5 + 45% of Trick power each', 'Your Evasion counts for nothing; once a round the first blow at you misses'], name: 'Wonderland', kind: 'spell', tk: 'wonder', mp: 20, cd: 10, target: 'self', desc: 'Her domain. The whole field becomes the Wonder Garden for 5 rounds, until the start of her fifth turn after; she can open it again 10 turns after opening it. While it stands: every foe is slowed, and nothing resists or removes it; her friends regenerate 6% of their HP each turn and have +20 Evasion; her move becomes a teleport: she steps through the garden onto any open cell up to 9 steps away, whatever stands between; each time she attacks, 60% of the time 1 to 3 cards off her deck fly at the foes she struck (5 + 45% of Trick power each, by the card); and her Evasion counts for nothing, but once a round the first attack that would hit her (spells too) misses. It ends at once if she falls or is stunned, asleep or frozen.' },
   full_sleeve: { ...TK, name: 'Full Sleeve', kind: 'passive', mods: {}, desc: 'She can hold 7 cards, and starts each fight with 4.' },
   jokers_wild: { ...TK, name: 'Jokers Wild', kind: 'passive', mods: {}, desc: 'Two more Jokers in her deck (4), and a Joker plays at 135%.' },
   // ---- Grand Prestidigitator
@@ -189,8 +189,9 @@ export const TRICK_ABILITIES = {
 };
 
 export const TRICK_STATUS_NAMES = { decoy: 'Phantom double', masked: 'Masked', hatted: 'Hatted', brolly: 'Under the umbrella', wslow: 'Slowed in Wonderland', wgarden: 'In Wonderland', wland: 'Wonderland', herring: 'Fed herrings' };
-// Wonderland, her domain (rpg/trickery.js tkDom...): its numbers
-export const WONDERLAND = { rounds: 3, blink: 9, regen: 0.06, eva: 20, cardChance: 0.6, cardsMax: 3, cardPower: 0.45, cardBase: 5 };
+// Wonderland, her domain (rpg/trickery.js tkDom...): its numbers. (rounds, #375, the owner: "Wonderland skills should last
+// 5 rounds", and not once a battle: its wait is the skill's own cd, counted from the opening, so 5 rounds up and 5 away)
+export const WONDERLAND = { rounds: 5, blink: 9, regen: 0.06, eva: 20, cardChance: 0.6, cardsMax: 3, cardPower: 0.45, cardBase: 5 };
 export const TRICK_STATUS_HELP = {
   decoy: 'the next blow aimed at them alone strikes a double or a mask instead',
   masked: 'the first blow aimed at them alone strikes only the mask',

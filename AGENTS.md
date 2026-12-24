@@ -139,6 +139,8 @@ Done, and deployed:
   bring, never looked whether the world kept a newer save of the character this device has: Cancel played the old copy and
   OK set it aside as the newest, and either wrote over what was played since on another device. The newest is taken first
   now (game/coopkeep.js `newerKept`). tests/coopkeep.test.mjs (25).
+  A party's fight in the new classes was played to the end on both, won and lost, with no difference between the two games.
+  The question boxes of online play (`.coopask`) were never wider than half the screen, and cut "Decline" off.
 - **Everything of the Roblox port deleted** (owner: "Yes, delete all the Roblox stuff"): tools/roblox, docs/ROBLOX.md, its
   tests, js/render/boxes.js, and its hooks in the game (render/vox.js kept every figure's voxel grid in memory for it;
   world/props.js propVoxels). It is in the git history if ever wanted.

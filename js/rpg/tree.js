@@ -6,7 +6,7 @@
 import { TREE_CLASSES, TREE, SLOTS_AT, WAS, isTree, raceBase, raceTree } from '../data/tree.js';
 import { treeOptions } from '../data/treekit.js';
 import { WYRM, elementGrowth } from '../data/wyrm.js';
-import { followsOf, roadFor } from '../data/follows.js';
+import { followsOf, roadFor, guestOf, guestStep } from '../data/follows.js';
 
 const sexOf = (c) => (c?.sex === 'f' ? 'f' : 'm');
 export const treeRace = (race) => !!raceBase(race);
@@ -21,7 +21,8 @@ export const classDescFor = (cl, c) => cl?.descs?.[sexOf(c) === 'f' ? 1 : 0] || 
 // c.taught: { class id: 1 }. Someone the player made or hired may take whatever the player has been taught
 // (ctx.taught: the player's own), a story companion or a guest only their own classes (c.follows), which nobody needs
 // to teach them.
-export const taught = (c, id, ctx = {}) => !!(c.taught?.[id] || ctx.taught?.[id] || c.follows?.includes(id));
+export const ownSet = (c) => c?.follows || followsOf(c);
+export const taught = (c, id, ctx = {}) => !!(c.taught?.[id] || ctx.taught?.[id] || ownSet(c)?.includes(id));
 export function teach(c, id) { if (!isTree(id) || c.taught?.[id]) return false; (c.taught ||= {})[id] = 1; return true; }
 
 const lv = (c, id) => c.classes?.[id] || 0;
@@ -33,18 +34,21 @@ export function treeStatus(c, id, ctx = {}, race = c.race) {
   const C = TREE_CLASSES[id], T = C.tree, cur = lv(c, id);
   if (cur >= C.max) return { id, ok: false, maxed: true, reqs: [], cur };
   const bar = (why) => ({ id, ok: false, barred: true, why, reqs: [{ ok: false, text: why }], cur });
-  if (c.follows && !c.follows.includes(id) && !cur) return bar(`${c.name} does not follow this path`);
+  const set = ownSet(c);
+  if (C.only && !set?.includes(id)) return bar('One person\'s own: nobody else can take it'); // (a guest's: data/guests.js)
+  if (set && !set.includes(id) && !cur) return bar(`${c.name} does not follow this path`);
   if (T.side === 'race') {
     const R = raceTree(T.root);
-    if (R.race !== race && !c.follows?.includes(id)) return bar('Another people\'s');
+    if (R.race !== race && !set?.includes(id)) return bar('Another people\'s');
     if (T.step === 'base') return { id, ok: true, reqs: [], cur }; // born with it
     const taken = held(c, 'race', 'adv').find((k) => k !== (T.step === 'adv' ? id : T.up));
     if (taken) return bar(`${nm(c, taken)} is the line taken: a people's line is walked once`);
   } else if (T.step !== 'base') {
-    const other = held(c, 'job', 'adv').find((k) => TREE_CLASSES[k].tree.root !== T.root);
-    if (other) return bar(`Advancements come from one job only: yours is ${nm(c, TREE_CLASSES[other].tree.root)}`);
-    const woke = T.step === 'wake' && held(c, 'job', 'wake').find((k) => k !== id);
-    if (woke) return bar(`Only one job can truly awaken: yours is ${nm(c, woke)}`);
+    // (a guest's own classes, and their partner's, are each counted by themselves: data/guests.js)
+    const other = held(c, T.side, 'adv').find((k) => TREE_CLASSES[k].tree.root !== T.root);
+    if (other) return bar(`${T.side === 'job' ? 'Advancements come from one job only: yours is' : `Of ${c.name}'s own bases, one is advanced: it is`} ${nm(c, TREE_CLASSES[other].tree.root)}`);
+    const woke = T.step === 'wake' && held(c, T.side, 'wake').find((k) => k !== id);
+    if (woke) return bar(`${T.side === 'job' ? 'Only one job can truly awaken: yours is' : 'One of these can truly awaken: it is'} ${nm(c, woke)}`);
   }
   if (cur) return { id, ok: true, reqs: [], cur };
   const reqs = [];
@@ -66,15 +70,17 @@ export function mainJob(c) {
   return best;
 }
 export const isMain = (c, root) => mainJob(c) === root;
+// ... and of a guest's own three bases, the same.
+export function ownJob(c) { const adv = held(c, 'own', 'adv')[0]; return adv ? TREE_CLASSES[adv].tree.root : held(c, 'own', 'base').sort((a, b) => lv(c, b) - lv(c, a))[0] || null; }
 export const hasTree = (c) => Object.keys(c?.classes || {}).some((k) => isTree(k) && c.classes[k] > 0);
 // levels in one job's whole line
 export const lineLevels = (c, root) => Object.keys(c.classes || {}).reduce((s, k) => s + (TREE_CLASSES[k]?.tree.root === root ? c.classes[k] : 0), 0);
 // The armour c is trained in: the main job's (an advancement may have its own: a Samurai's plate); light and cloth
 // before there is a job.
 export function treeArmor(c) {
-  const root = mainJob(c);
+  const root = mainJob(c) || ownJob(c);
   if (!root) return 'light';
-  const top = held(c, 'job', 'wake').concat(held(c, 'job', 'adv')).find((k) => TREE_CLASSES[k].armor && TREE_CLASSES[k].armor !== TREE_CLASSES[root].armor);
+  const side = TREE_CLASSES[root].tree.side, top = held(c, side, 'wake').concat(held(c, side, 'adv')).find((k) => TREE_CLASSES[k].armor && TREE_CLASSES[k].armor !== TREE_CLASSES[root].armor);
   return TREE_CLASSES[top || root].armor || 'light';
 }
 // The weapon kinds c is trained with: everything any of its classes teaches, and what every people teaches its own.
@@ -141,7 +147,7 @@ export function treePlan(c, want, rnd = Math.random) {
 function diceOf(c) { let h = 2166136261; for (const ch of `${c.rollSeed ?? c.id ?? c.name}|road`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return () => { h = (h + 0x6d2b79f5) >>> 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 // olds: [[an old class's id (or a tree one's), its levels], ...]
 export function roadOf(c, olds) {
-  const own = c.follows || followsOf(c) || roadFor(c);
+  const own = ownSet(c) || roadFor(c);
   if (own) return own;
   const to = olds.map(([k, n]) => [isTree(k) ? k : WAS[k]?.at(-1), n || 1]).filter(([k]) => k), jobs = to.filter(([k]) => TREE_CLASSES[k].tree.side === 'job');
   const deep = { base: 0, adv: 1, wake: 2 }, by = (l) => [...l].sort((a, b) => deep[TREE_CLASSES[b[0]].tree.step] - deep[TREE_CLASSES[a[0]].tree.step] || b[1] - a[1])[0]?.[0];
@@ -156,7 +162,9 @@ export function roadOf(c, olds) {
   return [...new Set([...lead.slice(0, cut), ...more, ...lead.slice(cut)])];
 }
 // The class the next level goes into, of someone whose record says "one more level of <old>".
-export const roadStep = (c, old) => roadOf(c, [[old, 1]]).find((k) => lv(c, k) < TREE_CLASSES[k].max) || null;
+// (a guest's own road says how far to go in each before the next: data/guests.js)
+export const guestNext = (c) => guestStep(c, (k) => treeStatus(c, k).ok);
+export const roadStep = (c, old) => (guestOf(c) ? guestNext(c) : null) || roadOf(c, [[old, 1]]).find((k) => lv(c, k) < TREE_CLASSES[k].max) || null;
 // The levels c has in what an old class id stood for: the old class's own, and those of the tree's in its place (a base's
 // whole line; an advancement and its awakening). For the rules that ask how much of a thief or a necromancer someone is.
 export function levelsAs(c, old) {

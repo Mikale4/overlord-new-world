@@ -21,6 +21,7 @@ import { TOMB_ABILITIES, TOMB_STATUS_NAMES, TOMB_STATUS_HELP } from './tombkits.
 import { OVERHAUL } from './overhaul.js';
 import { FORM_ABILITIES } from './wyrm.js';
 import { KIT_ABILITIES, kitWords } from './treekit.js';
+import { GUEST_SKILLS } from './guests.js';
 import { TRICK_ABILITIES, TRICK_STATUS_NAMES, TRICK_STATUS_HELP, longThrows } from './trick.js';
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
@@ -454,6 +455,7 @@ Object.assign(ABILITIES, UNIQUE_ABILITIES);
 Object.assign(ABILITIES, LEGEND_ABILITIES);
 if (OVERHAUL) Object.assign(ABILITIES, NEW_GUARD_ABILITIES);
 if (OVERHAUL) Object.assign(ABILITIES, FORM_ABILITIES); // the Wyrmling's Dragon Form (data/wyrm.js)
+if (OVERHAUL) Object.assign(ABILITIES, GUEST_SKILLS); // (data/guests.js)
 Object.assign(ABILITIES, KIT_ABILITIES); kitWords(TRAITS); // what the class tree teaches (data/treekit.js; none while the overhaul's switch is off)
 // the Martial Artist's bare guard grows with that job's own line under the tree (rpg/character.js unarmoredDef)
 if (OVERHAUL) for (const id of ['unarmored', 'stone_stance', 'wind_stance']) ABILITIES[id].desc = ABILITIES[id].desc.replace(/1 for every 3 character levels|a third of your level/, (t) => (t[0] === '1' ? '1 for every 2 levels in the Martial Artist\'s line' : 'half your levels in the Martial Artist\'s line'));

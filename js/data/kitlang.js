@@ -18,6 +18,8 @@
 //   behind · blink5 · cleanse · cleanall · dispel · reveal · revive.4 · quick · still · uses1 · ground:fire:3 · all
 //   sum:wolf:2:5 (who, how many, turns) · need:sword (or melee, shield, unarmed, edged...) · mp sp (which it costs)
 //   mp12 sp8 cd3 to say a cost outright
+//   later2 (a circle: it goes off two of your turns from now) · fx:beam:arcane (how it is drawn: data/spellooks.js)
+// 'pet' before the kind: a guest's partner's (Trap Trick's cat, Rimuru's dragon): a passive it has, a skill it learns.
 // A passive's words are its numbers: def+2 hp%10 when:shield regen3 trait:zoc resist:fire:25 (see MODS below).
 
 import { modsText } from './raceclass.js';
@@ -26,10 +28,10 @@ const DT = ['fire', 'cold', 'lightning', 'acid', 'holy', 'negative', 'arcane', '
 const KIND = { m: 'melee', r: 'ranged', s: 'spell', h: 'heal', b: 'buff', p: 'buff', a: 'buff', d: 'debuff', u: 'summon', g: 'buff', P: 'passive' };
 const NEED = { sword: { weapon: ['sword', 'katana', 'greatsword', 'rapier'] }, katana: { weapon: ['katana', 'sword'] }, bow: { weapon: ['bow'] }, gun: { weapon: ['gun', 'pistol'] }, dagger: { weapon: ['dagger', 'kunai'] }, whip: { weapon: ['whip'] }, melee: { melee: true }, edged: { melee: true, edged: true }, shield: { shield: true }, unarmed: { unarmed: true }, staff: { unarmed: true, weapon: ['staff'] }, axe: { weapon: ['axe', 'greataxe'] }, pole: { weapon: ['spear', 'halberd', 'javelin'] }, rapier: { weapon: ['rapier'] }, scythe: { weapon: ['scythe'] }, hammer: { weapon: ['hammer', 'mace', 'club', 'holy'] }, javelin: { weapon: ['javelin', 'spear'] }, fans: { weapon: ['fans'] }, thrown: { weapon: ['shuriken', 'kunai'] }, greatblade: { weapon: ['greatsword', 'greataxe', 'hammer', 'halberd'] }, none: null };
 // a status's usual strength
-const VAL = { atk_up: 0.2, atk_down: 0.2, def_up: 0.25, def_down: 0.25, mdef_up: 0.25, mdef_down: 0.25, eva_up: 15, acc_up: 10, regen: 0.05, bleed: 5, burn: 5, poison: 5, empower: 0.2, shield: 'best1' };
+const VAL = { atk_up: 0.2, atk_down: 0.2, def_up: 0.25, def_down: 0.25, mdef_up: 0.25, mdef_down: 0.25, eva_up: 15, acc_up: 10, regen: 0.05, bleed: 5, burn: 5, poison: 5, empower: 0.2, shield: 'best1', masked: 1, decoy: 2, hatted: 0 };
 // what a turn of it is worth, for costOf
 const WORTH = { stun: 8, sleep: 5, charm: 7, frozen: 7, fear: 4, root: 3, slow: 2, silence: 4, blind: 2.5, atk_down: 2, def_down: 2, mdef_down: 2, mark: 2.5, taunt: 1.2, poison: 1.4, burn: 1.4, bleed: 1.4, fester: 1.2, wet: 1,
-  atk_up: 1.6, def_up: 1.2, mdef_up: 1, eva_up: 1.2, acc_up: 0.7, haste: 3, regen: 1.6, empower: 1.8, shield: 3, hidden: 4, fortress: 5, guarded: 2, guard: 2, bless: 1.6, rage: 2.4, mindward: 0.8, flameblade: 1.2 };
+  atk_up: 1.6, def_up: 1.2, mdef_up: 1, eva_up: 1.2, acc_up: 0.7, haste: 3, regen: 1.6, empower: 1.8, shield: 3, hidden: 4, fortress: 5, guarded: 2, guard: 2, bless: 1.6, rage: 2.4, mindward: 0.8, flameblade: 1.2, masked: 3.5, decoy: 5, hatted: 4 };
 const pc = (v) => `${Math.round(v * 1000) / 10}%`;
 
 export const slug = (name) => 'k_' + name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -38,12 +40,12 @@ export const slug = (name) => 'k_' + name.toLowerCase().normalize('NFD').replace
 // word -> [mod, scale]: 'hp%10' is hpPct 0.10, 'def+2' is def 2
 const PM = {
   'def+': ['def', 1], 'mdef+': ['mdef', 1], 'acc+': ['acc', 1], 'eva+': ['eva', 1], 'crit+': ['crit', 1], 'critdmg+': ['critDmg', 0.01], 'fort+': ['fort', 1], 'move+': ['move', 1], 'range+': ['range', 1], 'dmg+': ['atkFlat', 1],
-  'atk%': ['atkPct', 0.01], 'matk%': ['matkPct', 0.01], 'natk%': ['natkPct', 0.01], 'heal%': ['healPct', 0.01], 'pres%': ['presPct', 0.01], 'hp%': ['hpPct', 0.01], 'mp%': ['mpPct', 0.01], 'counter%': ['counter', 0.01], 'drain%': ['drain', 0.01], 'killheal%': ['killHeal', 0.01],
+  'atk%': ['atkPct', 0.01], 'matk%': ['matkPct', 0.01], 'natk%': ['natkPct', 0.01], 'tatk%': ['tatkPct', 0.01], 'heal%': ['healPct', 0.01], 'pres%': ['presPct', 0.01], 'hp%': ['hpPct', 0.01], 'mp%': ['mpPct', 0.01], 'counter%': ['counter', 0.01], 'drain%': ['drain', 0.01], 'killheal%': ['killHeal', 0.01],
   'regen%': ['regen', 0.01], 'mpregen%': ['mpRegen', 0.01], 'avenge%': ['avenge', 0.01], 'ign%': ['ignoreDef', 0.01], 'str+': ['str', 1], 'dex+': ['dex', 1], 'con+': ['con', 1], 'int+': ['int', 1], 'wis+': ['wis', 1], 'cha+': ['cha', 1],
   // worked by rpg/arts.js, while the battle goes on
   'laststand%': ['lastStand', 0.01], 'hardy%': ['hardy', 0.01], 'opener%': ['opener', 0.01], 'finisher%': ['finisher', 0.01], 'exploit%': ['exploit', 0.01], 'momentum%': ['momentum', 0.01], 'pack%': ['packDmg', 0.01], 'lone%': ['lone', 0.01], 'thorns%': ['thorns', 0.01],
   'thrift%': ['thrift', 0.01], 'fresh%': ['fresh', 0.01], 'echo%': ['echo', 0.01], 'taken%': ['dmgRed', 0.01], 'cover%': ['cover', 0.01], 'inspire%': ['inspire', 0.01], 'ail%': ['ailPct', 0.01], 'ailturns+': ['ailTurns', 1], 'dot%': ['dotPct', 0.01], 'healed%': ['healUp', 0.01],
-  'summon%': ['summonPct', 0.01], 'far%': ['farDmg', 0.01], 'run%': ['runDmg', 0.01], 'killsp%': ['killSp', 0.01], 'critsp+': ['critSp', 1], 'first+': ['first', 1], 'gild%': ['gild', 0.01], 'tenacity%': ['tenacity', 0.01], 'skill%': ['skillPct', 0.01], 'area%': ['areaPct', 0.01], 'big%': ['bigDmg', 0.01],
+  'study%': ['study', 0.01], 'swing%': ['swing', 0.01], 'reap%': ['reap', 0.01], 'summon%': ['summonPct', 0.01], 'far%': ['farDmg', 0.01], 'run%': ['runDmg', 0.01], 'killsp%': ['killSp', 0.01], 'critsp+': ['critSp', 1], 'first+': ['first', 1], 'gild%': ['gild', 0.01], 'tenacity%': ['tenacity', 0.01], 'skill%': ['skillPct', 0.01], 'area%': ['areaPct', 0.01], 'big%': ['bigDmg', 0.01],
 };
 // how each of those battle passives reads
 export const ART_TEXT = {
@@ -58,9 +60,12 @@ export const ART_TEXT = {
   critSp: (v) => `a critical hit gives back ${v} SP`, first: () => 'you take the first turn of the battle, or one of the first', gild: (v) => `+${pc(v)} damage for each time your purse doubles past 100 copper (up to 10)`,
   tenacity: (v) => `stuns, sleep, charm, fear and roots land on you ${pc(v)} less often`, skillPct: (v) => `your skills (not the plain Attack) deal ${pc(v)} more damage`, areaPct: (v) => `your skills that cover an area deal ${pc(v)} more damage`,
   bigDmg: (v) => `+${pc(v)} damage to a foe with more health left than you`,
+  study: (v) => `+${pc(v)} damage for each time in a row you have struck the same foe (up to 5)`,
+  swing: (v) => `+${pc(v)} damage for each different foe in a row you have struck (up to 5)`,
+  reap: (v) => `+${pc(v)} damage for each foe you have felled this battle (up to 5)`,
 };
 export const ART_KEYS = Object.keys(ART_TEXT);
-const MORE_TEXT = { mpRegen: (v) => `you regain ${pc(v)} of your MP each turn`, killHeal: (v) => `a kill heals you ${pc(v)} of your health`, critDmg: (v) => `critical hits deal ×${v} more`, twoWeapon: (v) => (v > 1 ? 'your off-hand blow lands as surely as the first' : 'you can hold a second weapon in your off hand'), presPct: (v) => `Presence +${pc(v)}`, ignoreDef: (v) => `your weapon goes through ${pc(v)} of a foe's defence`, avenge: (v) => `when a friend falls, +${pc(v)} damage for 3 turns`, undying: () => 'once a battle, a blow that would kill you leaves you at 1 health', immortal: () => 'once a battle you rise again at full health',
+const MORE_TEXT = { mpRegen: (v) => `you regain ${pc(v)} of your MP each turn`, killHeal: (v) => `a kill heals you ${pc(v)} of your health`, critDmg: (v) => `critical hits deal ×${v} more`, twoWeapon: (v) => (v > 1 ? 'your off-hand blow lands as surely as the first' : 'you can hold a second weapon in your off hand'), presPct: (v) => `Presence +${pc(v)}`, tatkPct: (v) => `Trick power +${pc(v)}`, ignoreDef: (v) => `what you do goes through ${pc(v)} of a foe's defence (of their magic defence, if it is a spell)`, avenge: (v) => `when a friend falls, +${pc(v)} damage for 3 turns`, undying: () => 'once a battle, a blow that would kill you leaves you at 1 health', immortal: () => 'once a battle you rise again at full health',
   str: (v) => `Strength +${v}`, dex: (v) => `Dexterity +${v}`, con: (v) => `Constitution +${v}`, int: (v) => `Intelligence +${v}`, wis: (v) => `Wisdom +${v}`, cha: (v) => `Charisma +${v}`, sunproof: () => 'the sun no longer weakens you', armorPenalty: () => 'heavy armour slows you half as much' };
 const WHEN = { light: 'In light armour or none', melee: 'With a melee weapon or bare hands', ranged: 'With a ranged weapon', armoured: 'In medium or heavy armour', unarmoured: 'In cloth or nothing', sword: 'With a sword in hand', gun: 'With a gun in hand', shield: 'With a shield', unarmed: 'With bare fists, wraps or knuckles', thrown: 'With a throwing weapon', knife: 'With a dagger or kunai', whip: 'With a whip', axe: 'With an axe', pole: 'With a spear, halberd or javelin', rapier: 'With a rapier', scythe: 'With a scythe', hammer: 'With a warhammer, mace or club', fans: 'With war fans', staff: 'With a staff, wand, scepter, orb or grimoire', katana: 'With a katana', bow: 'With a bow', two: 'With a two-handed weapon', dual: 'With a weapon in each hand' };
 
@@ -91,12 +96,13 @@ export function readPassive(words) {
     else if (k === 'immune') (mods.immune ||= []).push(a);
     else if (k === 'resist') (mods.resist ||= {})[a] = Math.round((1 - b / 100) * 1000) / 1000;
     else if (k === 'dtype') (mods.dmgType ||= {})[a] = b / 100;
-    else if (k === 'bane') (mods.bane ||= {})[a] = b / 100;
+    else if (k === 'bane') { (mods.bane ||= {})[a] = b / 100; (mods.spellBane ||= {})[a] = b / 100; } // (a class's, not a weapon's: spells too)
     else if (k === 'two') mods.twoWeapon = +(a || 1);
     else if (k === 'undying' || k === 'immortal' || k === 'sunproof') mods[k] = 1;
     else if (k === 'armour') mods.armorPenalty = -1;
     else throw new Error(`kit: no such passive word: ${w}`);
   }
+  if (mods.ignoreDef) mods.ignoreMdef = mods.ignoreDef; // ... and so with going through armour
   return mods;
 }
 
@@ -110,7 +116,7 @@ export function costOf(A) {
   v += sumW(A.status, area) + sumW(A.selfStatus, A.allies ? 1 + 0.35 * (A.aoe || 1) : 0.9);
   v += (A.critBonus || 0) * 0.05 + (A.acc || 0) * 0.03 + (A.ignoreDef || 0) * 3 + (A.lifesteal || 0) * 6 + (A.push || 0) * 0.5 + (A.pull || 0) * 0.7 + (A.execute || 0) * 14 + (A.mpSteal || 0) * 6 + (A.perIll || 0) * 6 + (A.delay || 0) * 7;
   if (A.lowHp) v += 2; if (A.burst) v += 2; if (A.teleportBehind) v += 3; if (A.blink) v += 4; if (A.cleanse) v += A.cleanse === 'all' ? 4 : 2; if (A.dispel) v += 4; if (A.reveal) v += 1; if (A.charge) v += 1;
-  if (A.again) v += 12; if (A.revive) v += 24 + 20 * A.revive; if (A.ground) v += 2.5 * (A.ground[1] || 2) ** 0.7; if (A.summon) v += 5 + 3 * (A.summon.n || 1) + Math.min(8, A.summon.turns) * 0.6; if (A.sure) v += 0.6; if (A.steal) v += 1;
+  if (A.again) v += 12; if (A.revive) v += 24 + 20 * A.revive; if (A.ground) v += 2.5 * (A.ground[1] || 2) ** 0.7; if (A.summon) v += 5 + 3 * (A.summon.n || 1) + Math.min(8, A.summon.turns) * 0.6; if (A.sure) v += 0.6; if (A.steal) v += 1; if (A.draw) v += 1.2 * A.draw;
   if (A.hpCost) v -= A.hpCost * 40; if (A.uses) v *= 0.8; if (A.selfIll) v -= 3;
   return Math.max(2, v);
 }
@@ -118,25 +124,27 @@ const cdOf = (v, A) => (A.uses ? 0 : v < 4.5 ? 1 : v < 9 ? 2 : v < 15 ? 3 : v < 
 
 // ---------------- The words ----------------
 const TURNS = (n) => (n >= 90 ? 'for the rest of the battle' : `for ${n} turn${n === 1 ? '' : 's'}`);
-const ILL = { stun: 'Stun #', sleep: 'put # to Sleep', charm: 'Charm #', fear: 'Frighten #', root: 'Root #', slow: 'Slow #', poison: 'Poison #', burn: 'set # alight', bleed: 'make # Bleed', blind: 'Blind #', silence: 'Silence #', mark: 'Mark # (20% more damage taken)', taunt: 'Taunt #', fester: 'make # Fester (healing halved)', frozen: 'Freeze #', wet: 'soak #' };
+const ILL = { stun: 'Stun #', sleep: 'put # to Sleep', charm: 'Charm #', fear: 'Frighten #', root: 'Root #', slow: 'Slow #', poison: 'Poison #', burn: 'set # alight', bleed: 'make # Bleed', blind: 'Blind #', silence: 'Silence #', mark: 'Mark # (20% more damage taken)', taunt: 'Taunt #', fester: 'make # Fester (healing halved)', frozen: 'Freeze #', wet: 'soak #', hatted: 'put a hat on # (your cards never miss them and strike 25% harder, and they may fumble with it and lose a turn)' };
 const say = (id, v, foe) => {
   const n = typeof v === 'number' ? v : VAL[id];
   if (id === 'atk_up') return `+${pc(n)} damage`; if (id === 'atk_down') return `−${pc(n)} damage`; if (id === 'def_up') return `+${pc(n)} defence`; if (id === 'def_down') return `−${pc(n)} defence`;
   if (id === 'mdef_up') return `+${pc(n)} magic defence`; if (id === 'mdef_down') return `−${pc(n)} magic defence`; if (id === 'eva_up') return `+${n} evasion`; if (id === 'acc_up') return `+${n} accuracy`; if (id === 'regen') return `${pc(n)} of health back each turn`;
   if (id === 'empower') return `+${pc(n)} Spell, Nature and Healing power`; if (id === 'shield') return 'a barrier that soaks up damage (10 + 150% of the best of their powers)'; if (id === 'haste') return 'Haste'; if (id === 'hidden') return 'Hidden'; if (id === 'fortress') return 'half damage taken'; if (id === 'guarded') return 'you take the blows meant for them';
+  if (id === 'masked') return `${n > 1 ? `${n} masks` : 'a mask'} (the ${n > 1 ? `first ${n} blows` : 'first blow'} aimed at them alone strike${n > 1 ? '' : 's'} only the mask)`; if (id === 'decoy') return `${n} double${n > 1 ? 's' : ''} about you (a blow aimed at you alone strikes a double instead)`;
   if (id === 'guard') return 'On Guard (far more likely to strike back)'; if (id === 'bless') return 'a Blessing (+10 accuracy, +10% damage)'; if (id === 'rage') return 'Rage (+50% damage, −25% defence, no fear)'; if (id === 'mindward') return 'a guarded mind (no charm, fear or sleep)'; if (id === 'flameblade') return 'weapon hits that burn';
   if (id.startsWith('ward_')) return `half ${id.slice(5)} damage taken`;
   return id;
 };
 const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 export function skillText(A) {
-  const out = [], P = A.best ? 'your best power' : A.school === 'song' ? 'Presence' : A.stat === 'heal' || A.school === 'divine' ? 'Healing power' : A.school === 'nature' || A.school === 'spirit' ? 'Nature power' : 'Spell power';
+  const out = [], P = A.school === 'trick' ? 'Trick power' : A.best ? 'your best power' : A.school === 'song' ? 'Presence' : A.stat === 'heal' || A.school === 'divine' ? 'Healing power' : A.school === 'nature' || A.school === 'spirit' ? 'Nature power' : 'Spell power';
   const R = A.requires;
   if (R?.shield) out.push('Needs a shield.');
   else if (R?.weapon) out.push(`Needs ${R.unarmed ? 'bare fists, wraps, knuckles or a staff' : ({ sword: 'a sword', katana: 'a katana or sword', bow: 'a bow', gun: 'a gun', dagger: 'a dagger or kunai', whip: 'a whip', axe: 'an axe', spear: 'a spear, halberd or javelin', rapier: 'a rapier', scythe: 'a scythe', hammer: 'a warhammer, mace or club', javelin: 'a javelin or spear', fans: 'war fans', shuriken: 'shuriken or kunai', greatsword: 'a greatsword, greataxe, warhammer or halberd' })[R.weapon[0]] || `a ${R.weapon[0]}`}.`);
   else if (R?.unarmed) out.push('Needs bare fists, wraps or knuckles.');
   if (A.hpCost) out.push(`Costs you ${pc(A.hpCost)} of your health.`);
-  const n = A.range ?? 1, who = A.everyone ? 'every foe on the field' : A.target === 'self' && A.aoe ? `every foe within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of you` : A.line ? `everything in a line of ${A.line}` : A.cone ? `everything in a cone of ${A.cone}` : `${A.aoe ? 'a foe and everything' : 'one foe'}${A.aoe ? ` within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of it` : ''}${n === 'weapon' ? '' : n <= 1 ? ' beside you' : `, up to ${n} cells away`}`;
+  if (A.later) out.push(`A circle, drawn now. It goes off at the start of your ${['', 'next turn', 'second turn from now', 'third turn from now'][A.later]}.`);
+  const n = A.range ?? 1, who = A.later && A.target === 'cell' ? `every foe within ${A.aoe || 0} cell${A.aoe > 1 ? 's' : ''} of where you drew it (up to ${n} cells away)` : A.everyone ? 'every foe on the field' : A.target === 'self' && A.aoe ? `every foe within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of you` : A.line ? `everything in a line of ${A.line}` : A.cone ? `everything in a cone of ${A.cone}` : `${A.aoe ? 'a foe and everything' : 'one foe'}${A.aoe ? ` within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of it` : ''}${n === 'weapon' ? '' : n <= 1 ? ' beside you' : `, up to ${n} cells away`}`;
   if (A.teleportBehind) out.push(`Appear behind a foe up to ${n} cells away.`);
   if (A.charge) out.push(`Run up to ${A.range} cells straight at a foe.`);
   if (A.power && A.kind !== 'heal') {
@@ -172,7 +180,7 @@ export function skillText(A) {
   for (const [t, l] of Object.entries(byT)) out.push(`${A.allies ? (A.everyone ? 'Your whole side has' : `You and every friend within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} have`) : 'You have'} ${list(l)} ${TURNS(+t)}.`);
   if (A.cleanse) out.push(A.cleanse === 'all' || A.cleanse.length > 6 ? 'Every ill is lifted.' : 'Poison, burns, bleeding, blindness and festering are cured.');
   if (A.again) out.push(`${A.kind === 'buff' && !told ? `A friend up to ${n} cells away takes` : 'They take'} another turn at once.`); if (A.ground) out.push(`Leaves ${({ fire: 'fire', brambles: 'brambles', smoke: 'smoke', holy: 'holy ground', unholy: 'defiled ground', spirit: 'a spirit circle', bones: 'a wall of bones' })[A.ground[0]]} there ${TURNS(A.ground[1])}.`);
-  if (A.blink) out.push(`Move at once to a free cell up to ${A.blink} away.`); if (A.reveal) out.push('Nothing near can stay hidden.'); if (A.quick) out.push('It does not use up your action.'); if (A.still) out.push('Only before you move.'); if (A.uses) out.push(A.uses > 1 ? `${A.uses} times a battle.` : 'Once a battle.');
+  if (A.blink) out.push(`Move at once to a free cell up to ${A.blink} away.`); if (A.reveal) out.push('Nothing near can stay hidden.'); if (A.draw) out.push(`You draw ${A.draw > 1 ? `${A.draw} cards` : 'a card'}.`); if (A.quick) out.push('It does not use up your action.'); if (A.still) out.push('Only before you move.'); if (A.uses) out.push(A.uses > 1 ? `${A.uses} times a battle.` : 'Once a battle.');
   return out.join(' ');
 }
 
@@ -180,7 +188,9 @@ const ALL_ILLS = ['poison', 'fester', 'burn', 'bleed', 'blind', 'slow', 'root', 
 // 'Name|spec|look' (with the kit's defaults) -> [id, ability]
 export function readSkill(line, o = {}) {
   const [name, spec, look = ''] = line.split('|').map((x) => x.trim());
-  const words = spec.split(/\s+/), k = words.shift(), kind = KIND[k];
+  const words = spec.split(/\s+/);
+  if (words[0] === 'pet') return petSkill(name, words.slice(1), look, o);
+  const k = words.shift(), kind = KIND[k];
   if (!kind) throw new Error(`kit: ${name}: no such kind "${k}"`);
   const id = slug(name), school = o.school || 'martial';
   if (k === 'P') { const mods = passive(words); return [id, { name, kind, school, kit: true, mods, look, desc: '' }]; }
@@ -188,8 +198,8 @@ export function readSkill(line, o = {}) {
   A.target = { m: 'enemy', r: 'enemy', s: 'enemy', h: 'ally', b: 'self', p: 'self', a: 'ally', d: 'enemy', u: 'cell', g: 'cell' }[k];
   if (k === 'm') { A.range = 1; A.dtype = 'weapon'; A.requires = { melee: true }; }
   if (k === 'r') { A.range = 'weapon'; A.dtype = 'weapon'; A.power = 1; }
-  if (k === 's') { A.range = 5; A.stat = 'matk'; A.dtype = o.dtype || 'arcane'; }
-  if (k === 'h') { A.range = 5; A.stat = 'heal'; if (o.energy) A.energy = o.energy; }
+  if (k === 's') { A.range = 5; A.stat = school === 'trick' ? 'tatk' : 'matk'; A.dtype = o.dtype || 'arcane'; }
+  if (k === 'h') { A.range = 5; A.stat = school === 'trick' ? 'tatk' : 'heal'; if (o.energy) A.energy = o.energy; }
   if (k === 'a') A.range = 4; if (k === 'd') A.range = 4; if (k === 'u' || k === 'g') A.range = 3;
   if (k === 'p') { A.allies = true; A.aoe = 3; }
   let force = null, cost = null, cd = null;
@@ -225,6 +235,9 @@ export function readSkill(line, o = {}) {
     else if ((t = w.match(/^revive([\d.]+)$/))) { A.revive = +t[1]; A.field = true; A.range = Math.min(A.range, 3); }
     else if ((t = w.match(/^blink(\d)$/))) { A.blink = +t[1]; A.range = +t[1]; A.target = 'cell'; A.kind = 'utility'; }
     else if ((t = w.match(/^uses(\d)$/))) A.uses = +t[1];
+    else if ((t = w.match(/^draw(\d)$/))) A.draw = +t[1];
+    else if ((t = w.match(/^later(\d)$/))) A.later = +t[1];
+    else if ((t = w.match(/^fx:(\w+):(\w+)(?::(\d))?$/))) A.fx = [t[1], t[2], +(t[3] || 0)];
     else if ((t = w.match(/^ground:(\w+):(\d)$/))) A.ground = [t[1], +t[2]];
     else if ((t = w.match(/^sum:(\w+):(\d):(\d+)(?::(.+))?$/))) A.summon = { id: t[1], n: +t[2], turns: +t[3], ...(t[4] ? { name: t[4].replace(/_/g, ' ') } : {}) };
     else if ((t = w.match(/^need:(\w+)$/))) { if (!(t[1] in NEED)) throw new Error(`kit: ${name}: need ${t[1]}`); if (NEED[t[1]]) A.requires = NEED[t[1]]; else delete A.requires; }
@@ -246,10 +259,11 @@ export function readSkill(line, o = {}) {
   if (k === 'm' && A.requires?.melee && o.need && !words.some((w) => w.startsWith('need:'))) A.requires = NEED[o.need];
   if (k === 'r' && o.need && !words.some((w) => w.startsWith('need:'))) A.requires = NEED[o.need];
   if ((k === 'm' || k === 's' || k === 'd') && A.aoe && words.includes('self')) A.target = 'self';
+  if (A.later) { A.aoe ||= 1; if (A.target === 'enemy') A.target = 'cell'; } // drawn on the ground, foe there or not
   if (A.everyone) { A.target = 'self'; A.aoe = 9; delete A.range; } // (combat.js within: the whole field; 9 is how big it looks)
   if (A.teleportBehind && !A.power) A.kind = 'utility';
   if (k === 'h' && A.revive) A.power = undefined;
-  if (A.stat && !['arcane', 'necro', 'nature', 'divine', 'song', 'spirit'].includes(school)) A.best = true; // worked with whatever they are best at (rpg/arts.js arBest)
+  if (A.stat && !['arcane', 'necro', 'nature', 'divine', 'song', 'spirit', 'trick'].includes(school)) A.best = true; // worked with whatever they are best at (rpg/arts.js arBest)
   if (A.summon) A.summon.of ??= A.summon.n > 2 ? 0.55 : A.summon.n > 1 ? 0.65 : 0.8; // it grows with whoever calls it
   const v = costOf(A), res = force || o.res || (school === 'martial' ? 'sp' : 'mp');
   A[res] = cost ?? Math.max(2, Math.round(v * (res === 'mp' ? 1.35 : 1)));
@@ -257,6 +271,20 @@ export function readSkill(line, o = {}) {
   if (c) A.cd = c;
   A.look = look;
   for (const x of Object.keys(A)) if (A[x] === undefined) delete A[x];
+  return [id, A];
+}
+// A partner's: taught to the guest as a passive (it is the partner's to use), with what it gives the partner beside it:
+// pet { mods } a passive of its own, or pet { skill } a skill, which is made a second ability (id + '__pet').
+export const PET_NAME = { trick: 'The cat', arcane: 'The dragon' };
+function petSkill(name, words, look, o) {
+  const id = slug(name), who = PET_NAME[o.school] || 'Your partner', A = { name, kind: 'passive', school: o.school || 'arcane', kit: true, mods: {}, look, desc: '', who };
+  if (words[0] === 'P') A.pet = { mods: passive(words.slice(1)) };
+  else {
+    const [, S] = readSkill(`${name}|${words.join(' ')}|`, { school: 'monster', dtype: o.dtype || 'slash', res: 'sp' });
+    delete S.look;
+    if (S.requires) delete S.requires;
+    A.pet = { skill: `${id}__pet` }; A.made = S;
+  }
   return [id, A];
 }
 // A file of kits (data/kits/*.js): '# class need:x school:y', then 'm' and his lines, 'f' and hers, three to a slot;
@@ -278,4 +306,5 @@ export function readKits(text) {
   }
   return out;
 }
-export const fullText = (A, traits) => `${A.look ? `${A.look.replace(/\.?$/, '.')} ` : ''}${A.kind === 'passive' ? passiveText(A.mods, traits) : skillText(A)}`.trim();
+const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+export const fullText = (A, traits) => A.pet ? `${A.look ? `${A.look.replace(/\.?$/, '.')} ` : ''}${A.pet.skill ? `${A.who} learns this: ${lower(skillText(A.made))}` : `${A.who}'s own: ${lower(passiveText(A.pet.mods, traits))}`}`.trim() : `${A.look ? `${A.look.replace(/\.?$/, '.')} ` : ''}${A.kind === 'passive' ? passiveText(A.mods, traits) : skillText(A)}`.trim();

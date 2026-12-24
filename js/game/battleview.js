@@ -1450,6 +1450,7 @@ export class BattleView {
     }
     // a Dullahan's head, set down where it can see (Head Watch, rpg/racial.js)
     for (const u of this.b.units) if (u.alive && u.head) { const p = this.wpos(u.head.x, u.head.z); cells.push({ x: p.x, y: p.y, z: p.z, type: 'head', key: 'head:' + u.uid }); }
+    for (const [x, z] of this.b.arMarks?.() || []) { if (this.b.grid.blocked[this.b.idx(x, z)]) continue; const p = this.wpos(x, z); cells.push({ x: p.x, y: p.y, z: p.z, type: 'wmark', key: 'circle:' + x + ',' + z }); } // circles still to go off (rpg/arts.js)
     // a guardian's marks (rpg/bossrules.js): where a star will fall, the eye of the storm, seeds, the peak
     for (const c of this.b.bqMarks?.() || []) { if (this.b.grid.blocked[this.b.idx(c.x, c.z)]) continue; const p = this.wpos(c.x, c.z); cells.push({ x: p.x, y: p.y, z: p.z, type: c.type, key: 'bq:' + c.type + ':' + c.x + ',' + c.z }); }
     this.vfx.setGround(cells);

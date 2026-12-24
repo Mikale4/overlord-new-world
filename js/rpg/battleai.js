@@ -370,6 +370,7 @@ export const BattleAI = {
       else if (sid === 'fear') v = d * 0.55 * turns;
       else if (sid === 'root') v = t.s.ranged ? d * 0.1 : d * 0.75 * Math.min(turns, 2) * (C.friends.some((f) => cheb(f.x, f.z, t.x, t.z) <= 1) ? 0.4 : 1);
       else if (sid === 'slow') v = d * 0.35 * turns;
+      else if (sid === 'hatted') v = d * 0.3 + (src.tk ? Math.min(t.hp, this.dps(src) * 0.3 * turns) : 0); // it fumbles, and her cards find it
       else if (sid === 'blind') v = t.s.ranged || !t.s.dmg ? d * 0.25 * turns : d * 0.3 * turns;
       else if (sid === 'atk_down') v = d * (val || 0.2) * turns;
       else if (sid === 'mark') v = C.partyDps * 0.2 * Math.min(turns, 2) * 0.8;
@@ -449,6 +450,11 @@ export const BattleAI = {
     }
     // halved blows that would still fell it twice over save little: what it is spared counts up to half again its HP
     if (sid === 'fortress') return Math.min(inc, t.hp * 1.5) * 0.5 * keep(1);
+    if (sid === 'masked' || sid === 'decoy') { // Trap Trick's (rpg/trickery.js tkDecoy): the first blows at t alone strike something else
+      if (this.has(t, sid)) return 0;
+      const hits = C.foes.filter((f) => f.alive && !this.disabled(f)).map((f) => this.expectedHit(f, t)).sort((a, b) => b - a);
+      return Math.min(inc, hits.slice(0, val || 1).reduce((n, h) => n + h, 0)) * (sid === 'decoy' ? 0.7 : 0.6);
+    }
     if (sid === 'mist') return Math.min(harm.reduce((s, h) => s + h.e * (h.spell ? 0.4 : 0.75), 0) * turns, t.hp * 1.2) * keep(turns); // Shalltear's Mist Form
     if (sid === 'eclipse') return 0; // called with the death it is for (rpg/tombarts.js taQuick)
     if (sid === 'shield') return Math.min(this.statusAmount(src, val) || 0, inc * turns) * 0.9 * keep(turns) + (t.hp / t.maxHp < 0.5 ? 4 : 0);
@@ -721,6 +727,7 @@ export const BattleAI = {
         const out = {};
         if (ab.power) exp = this.expectedDamage(u, t, ab, id, sneak, out);
         if (ab.power && foe && this.bq) exp = this.bqAiBlow(u, t, ab, id, exp); // a level-90 guardian's own rule (rpg/bossrules.js)
+        if (!foe && ab.later) continue; // (a circle that goes off later spares its own: rpg/arts.js)
         if (!foe) { s -= exp * (t === u ? 2 : 1.6) + 6 + (ab.ground && (ab.ground[0] === 'fire' || ab.ground[0] === 'brambles') ? 4 : 0); continue; } // friendly fire (and flames or thorns left under them)
         // a blow the foe drinks in (negative energy on the undead) mends it: a loss, whatever it might also do
         const fed = ab.power ? this.fedBy(u, t, ab, sneak) : 0;
@@ -751,6 +758,7 @@ export const BattleAI = {
       // what an attack also does for you or your friends (an offered-up bite, a sermon that rallies)
       if (s > 0 && ab.selfStatus) for (const t of ab.allies ? C.friends.filter((f) => this.within(u, f, ab)) : [u]) for (const [sid, ch, turns, val] of ab.selfStatus) s += this.statusValue(u, t, sid, ch, turns, val, C, ab);
       if (ab.hpCost && s > 0) s -= this.arPrice(u, ab);
+      if (ab.later) s *= ab.later > 1 ? 0.55 : 0.7; // (they may have walked off it by then)
       return s - this.resourceCost(u, ab);
     } finally { u.x = ox; u.z = oz; u.moved = om; }
   },

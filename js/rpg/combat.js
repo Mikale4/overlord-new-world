@@ -687,6 +687,8 @@ export class Battle {
     if (!u.alive) return;
     this.wingCut = null;
     if (!this.uqStartTurn(u) || !u.alive) return; // the race passives (rpg/racial.js): coils, acid, allure, a ghost inside
+    this.arCircles(u); // circles drawn earlier that go off now (rpg/arts.js)
+    if (!u.alive || this.state !== 'active') return;
     this.tkStartTurn(u); // out of the Wonder Garden, a hat fumbled, a card drawn (rpg/trickery.js)
     if (!u.alive || this.state !== 'active') return;
     // Cowardly (personality): badly hurt, they may lose their nerve
@@ -1183,6 +1185,7 @@ export class Battle {
     // the story's equipment (data/canon_gear.js): a charge of a worn item spent (a wish)
     if (ab.saviorLast && u.ref) u.saviorHand = ITEMS[u.ref.equip?.main]?.savior ? 'main' : ITEMS[u.ref.equip?.off]?.savior ? 'off' : u.saviorHand;
     if (ab.itemCharges && u.ref) this.spendItemCharge(u, ab.itemCharges);
+    if (ab.later) return this.arDraw(u, id, ab, tx, tz), true; // a circle that goes off some turns on (rpg/arts.js)
     if (ab.kind === 'summon') return this.doSummon(u, ab, tx, tz), true;
     if (ab.revive) return this.revive(u, ab, tx, tz), true;
     if (ab.blink) { // Dimensional Move: step through space to a free cell
@@ -1326,6 +1329,7 @@ export class Battle {
     // knockback: abilities that shove, and brutes' plain blows
     const push = ab.push || (id === 'attack' && u.kind === 'monster' && u.traits.has('brute') && !u.s.ranged ? 1 : 0);
     if (anyHit && push && t.alive && t !== u && (ab.kit || cheb(u.x, u.z, t.x, t.z) <= 1)) this.push(u, t, push);
+    if (anyHit && t !== u && (u.s.art?.study || u.s.art?.swing)) this.arStruck(u, t);
     if (ab.kit && t !== u && u.alive && (anyHit || !ab.power)) this.arAfterHit(u, t, ab, id, dealtAll); // (rpg/arts.js)
     if (anyHit && id !== 'attack' && u.s.art?.echo && t !== u) this.arEcho(u, t, ab, id, physical);
     // a monk flows away after landing a blow
@@ -1487,7 +1491,7 @@ export class Battle {
     const chance = mirrored || (physical && ab.sure) ? 100 : physical ? clamp(acc - eva, 5, 98) : ab.sure || this.tkSure(u, t, ab) ? 100 : clamp(92 - eva * 0.25 + (this.spellPower(u, ab) - t.s.mdef) * 0.3, 55, 99);
     let lo, hi, dtype;
     if (ab.stat === 'matk' || ab.stat === 'heal' || ab.stat === 'tatk') {
-      let arm = t.s.mdef * (1 - (ab.ignoreMdef || 0)) * (this.has(t, 'mdef_up') ? 1 + this.stat(t, 'mdef_up').value : 1) * (1 - (this.stat(t, 'mdef_down')?.value || 0)) * (this.has(t, 'dragon') ? 1 + FORM.def : 1);
+      let arm = t.s.mdef * (1 - Math.min(1, (ab.ignoreMdef || 0) + (u.s.art?.ignoreMdef || 0))) * (this.has(t, 'mdef_up') ? 1 + this.stat(t, 'mdef_up').value : 1) * (1 - (this.stat(t, 'mdef_down')?.value || 0)) * (this.has(t, 'dragon') ? 1 + FORM.def : 1);
       // Trap Trick's cards (rpg/trickery.js) are half steel and half magic: the mean of Defence and Magic Defence turns them
       if (ab.stat === 'tatk') arm = (arm + t.s.def * (1 + (this.stat(t, 'def_up')?.value || 0) - (this.stat(t, 'def_down')?.value || 0))) / 2;
       // and her act grows with her (Magician's Deck): +0.8% to every card's harm for each level she has

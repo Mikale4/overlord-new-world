@@ -20,6 +20,7 @@ const line = (l, o, cls) => {
   if (KIT_ABILITIES[id]) { KIT_ERRORS.push(`"${A.name}" twice (${cls} and ${KIT_ABILITIES[id].by})`); return id; }
   A.by = cls;
   KIT_ABILITIES[id] = A;
+  if (A.pet?.skill) KIT_ABILITIES[A.pet.skill] = Object.assign(A.made, { by: cls, petOf: id, look: A.look }); // the partner's own skill
   return id;
 };
 if (OVERHAUL) for (const [cls, K] of Object.entries(KITS)) { // (nothing is read while the switch is off)

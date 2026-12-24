@@ -192,7 +192,6 @@ export class TombVisit {
     if (this.via === 'ring' && this.dest && this.dest !== 'ninth' && FLOOR_DEFS[this.dest]) return this.toFloor(this.dest, 'ring');
     this.ninth.spawn();
     this.openGate(SPOTS.ninthRing, 'Step into the Gate (leave the Tomb)', 0);
-    if (this.hostile && id === 'treasury') return this.floor.watchMeets(how === 'ring' ? `The ring sets you down in ${d.name}.` : `You come out in ${d.name}.`); // its watch, not the bell (game/treasury.js)
     if (this.hostile) return this.alarm(this.via === 'ring' ? 'The ring sets you down on the Ninth Floor, on a carpet of red and gold between walls of white marble.' : 'You come down the stair into a hall of grey stone, and through a Gate that opens for the ring onto the Ninth Floor.');
     if (this.via === 'ring') return this.say('The Ninth Floor', `The ring's magic lets go of you on the Ninth Floor, among the gold and the marble.\n\n${this.ninth.welcome()}`);
     const pre = this.via === 'surface' ? `You go down a broad stair from the mausoleum, a long way, into a hall of grey stone. At the foot of it a maid of the Tomb is waiting for you, hands folded. "Guests of your standing are received on the Ninth Floor," she says, and the air beside her folds into a Gate.\n\n(The catacombs are for ${needs('f1')}.)\n\n` : '';
@@ -253,6 +252,7 @@ export class TombVisit {
     const N = NZ.naz(this.S);
     if (this.forced && how === 'surface') return this.say(d.title, `The black doors of the mausoleum give way before you, and stay open behind you. A broad stair goes down from them into the dark, a long way, and at the foot of it, out of the dark of an arch of black stone, you come into the catacombs. Somewhere far below, a bell begins to toll.\n\n${this.floor.welcome()}`);
     if (this.forced) return typeof how === 'object' ? g.ui.toast(`Somewhere in the old passages of ${d.name}.`, 3500) : (how === 'gate' || !N.floorsSeen?.[id]) ? this.say(d.title, this.floor.welcome()) : g.ui.toast(`You come out on ${d.name}.`, 3500);
+    if (this.hostile && id === 'treasury') return this.floor.watchMeets(how === 'ring' ? `The ring sets you down in ${d.name}.` : `You come out in ${d.name}.`); // its watch, not the bell (game/treasury.js)
     if (this.hostile) return this.alarm(how === 'surface' ? 'The black doors of the mausoleum open for the ring, and shut behind you. A broad stair goes down from them into the dark, a long way, and at the foot of it you come out into the catacombs of the First Floor.'
       : how === 'ring' ? `The ring sets you down on ${d.name}.` : `You come out on ${d.name}.`);
     if (how === 'ring') return this.say(d.title, `The ring's magic lets go of you on ${d.name}.\n\n${this.floor.welcome()}`);

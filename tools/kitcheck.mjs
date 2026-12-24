@@ -9,6 +9,7 @@ kitWords(TRAITS);
 const bad = [...KIT_ERRORS], names = {};
 for (const [id, a] of Object.entries(ABILITIES)) if (!a.kit) names[a.name.toLowerCase()] = id;
 for (const [id, a] of Object.entries(KIT_ABILITIES)) {
+  if (id.endsWith('__pet')) continue; // (a partner's own skill, by the name of the passive that taught it)
   const n = a.name.toLowerCase();
   if (names[n]) bad.push(`name in use: "${a.name}" (${a.by}) is ${names[n]}`);
   names[n] = id;

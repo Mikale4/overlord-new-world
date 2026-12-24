@@ -6,6 +6,7 @@
 //
 // What each level teaches is a choice of three (data/treekit.js): a class only names its slots here.
 // Men and women share a base class; from the advancement on each has a kit and a growth of their own (gm, gf).
+import { GUEST_ROWS } from './guests.js';
 
 // The levels that teach something, by step of the line.
 export const SLOTS_AT = { base: [1, 3, 5, 7, 9, 11, 13, 15], adv: [1, 4, 7, 10], wake: [1, 5] };
@@ -354,7 +355,7 @@ const both = (n) => (Array.isArray(n) ? n : [n, n]);
 // The class records, as data/classes.js keeps them, with what the tree needs besides:
 //   tree: { side: 'job' | 'race', step: 'base' | 'adv' | 'wake', root, up }   names: [his, hers]   growths: { m, f }
 export const TREE_CLASSES = {};
-export const TREE = { job: {}, race: {}, kin: {} }; // root id -> { id, adv: [[advancement, awakening], ...] } (kin: CLOSED's)
+export const TREE = { job: {}, race: {}, kin: {}, own: {}, pet: {} }; // root id -> { id, adv: [[advancement, awakening], ...] } (kin: CLOSED's; own, pet: the guests', data/guests.js, with who: whose)
 export const WAS = {}; // an old class id -> the new ones that took it over, the first as its own place in the tree
 
 function add(id, row, side, step, root, up, arm) {
@@ -369,6 +370,7 @@ function add(id, row, side, step, root, up, arm) {
   if (row.shield) c.shield = true;
   if (row.cast) { c.caster = row.cast[0]; if (row.cast[1]) c.casterMult = row.cast[1]; }
   if (row.minTier) c.minTier = row.minTier;
+  for (const [l, ids] of Object.entries(row.gives || {})) (c.grants[l] ||= []).push(...ids); // taught outright, beside the three to choose from
   TREE_CLASSES[id] = c;
   for (const w of row.was || []) (WAS[w] ||= []).push(id);
 }
@@ -383,6 +385,18 @@ for (const [side, rows, p, at = side] of [['job', J, 'j'], ['race', R, 'r'], ['r
     add(wid, { d: a.d, ...w }, side, 'wake', root, aid, side === 'job' ? a.arm || b.arm : null);
     TREE[at][root].adv.push([aid, wid]);
     if (at === 'kin') TREE_CLASSES[aid].tree.free = TREE_CLASSES[wid].tree.free = true;
+  }
+}
+// The guests' own classes, and the lines of those who fight beside them: gb_ ga_ gw_ (side 'own'), cb_ ca_ cw_ ('pet').
+for (const [who, G] of Object.entries(GUEST_ROWS)) for (const [side, p] of [['own', 'g'], ['pet', 'c']]) for (const [k, b] of Object.entries(G[side] || {})) {
+  const root = `${p}b_${k}`, mine = (id) => { const c = TREE_CLASSES[id]; c.only = who; c.tree.free = true; if (G.trick) c.trick = true; if (G.tempest) c.tempest = true; };
+  add(root, b, side, 'base', root, null); mine(root);
+  TREE[side][root] = { id: root, who, adv: [] };
+  for (const [ak, a] of Object.entries(b.adv)) {
+    const aid = `${p}a_${ak}`, [wk, w] = Object.entries(a.wake)[0], wid = `${p}w_${wk}`;
+    add(aid, a, side, 'adv', root, root, b.arm); mine(aid);
+    add(wid, { d: a.d, ...w }, side, 'wake', root, aid, a.arm || b.arm); mine(wid);
+    TREE[side][root].adv.push([aid, wid]);
   }
 }
 // The base an old class was goes first in WAS: a Fighter is a Swordsman, a Monk a Martial Artist before a Monk.

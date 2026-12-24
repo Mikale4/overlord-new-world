@@ -1,3 +1,5 @@
+import { GUEST_SETS } from './guests.js';
+import { TREE } from './tree.js';
 // The story's people who can join you, and the classes that are theirs under the class tree (docs/CLASS_PLAN.md "Story
 // companions"; the owner's rules: they follow a player's rules, each one's whole set comes to exactly level 100, and the
 // player chooses which of their classes each level goes into). Nobody has to teach them these; they can take no other.
@@ -24,7 +26,22 @@ export const FOLLOWS = {
 };
 // The set c follows, by who they are: a companion by their story (or their own id), and the same person wherever else
 // they fight (a house team's Brain is 'hc_brain').
-export const followsOf = (c) => (c && (FOLLOWS[c.story] || FOLLOWS[String(c.id || '').replace(/^(hc|fs)_/, '')])) || null;
+const nameOf = (c) => String(c?.id || '').replace(/^(hc|fs)_/, '');
+export const followsOf = (c) => (c && (FOLLOWS[c.story] || FOLLOWS[nameOf(c)] || GUEST_CLASSES[nameOf(c)])) || null;
+// The four guests (data/guests.js): what each may take (their own three bases and their partner's line, some of
+// everyone's jobs, their people's), in the order they grow in by themselves first and the rest after.
+export const guestOf = (c) => (GUEST_SETS[nameOf(c)] ? nameOf(c) : null);
+const GUEST_CLASSES = Object.fromEntries(Object.entries(GUEST_SETS).map(([who, G]) => {
+  const line = (L) => [L.id, ...L.adv.flat()], mine = (T) => Object.values(T).filter((L) => L.who === who).flatMap(line);
+  return [who, [...new Set([...G.road.map(([k]) => k), ...mine(TREE.own), ...mine(TREE.pet), ...line(TREE.race[G.race]), ...G.jobs.flatMap((j) => line(TREE.job[j]))])]];
+}));
+// The class a guest's next level goes into when nobody chooses it: the first step of their road not yet walked (or, once
+// they have left the road, any class of theirs that is open: open(id) says so).
+export function guestStep(c, open) {
+  const who = guestOf(c), have = (k) => c.classes?.[k] || 0;
+  if (!who) return null;
+  return GUEST_SETS[who].road.find(([k, to]) => have(k) < to && open(k))?.[0] || GUEST_CLASSES[who].find((k) => open(k)) || null;
+}
 
 // People of the world whose own old classes say more than one line of the tree can hold, with a road written out for
 // them (the same people wherever they fight): Blue Rose, the Four Imperial Knights, Rigrit and the rest of the houses'.

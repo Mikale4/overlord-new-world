@@ -60,7 +60,28 @@ const OWN = {
   masquerade_sorceress: 'fan|mask:white,mask:violet,mask:gold|ffb0f0', cheshire_trickster: 'up|grin:cheshire|ff70e0', queen_of_spades: 'cross|crown:gold,card:black|e04070', grand_trickster: 'fan|card:red,card:blue,card:violet,card:gold,card:violet,card:blue,card:red|ffe0a0', cats_paw: 'up|cat:sit|ffb0c0',
   silent_magic: 'up|elements:four|a0b0ff', earth_magic: 'row|crystal:stone,fist:stone|c0a070', storm_magic: 'up|cloud:storm|80b0ff', water_magic: 'up|wave:water|60b0ff', engineering: 'trio|anvil:iron,gear:brass,gear:steel|e0a060', mk_pilot: 'up|mech:one|90a8d0',
 };
-export const CLASS_PICS = { ...J, ...OWN };
+// The guests' own classes in the tree (data/guests.js), as their owner approved them.
+const G = {
+  gb_battle_mage: OWN.elementalist, ga_mana_specialist: OWN.mana_specialist, gw_ancient_magus: OWN.ancient_magus, ga_demonbane: 'up|horns:demon|ff7070', gw_slayer: 'trio|staff:gold,skull:dark,skull:dark|ff6a6a', ga_barrage_mage: 'up|zoltraak:barrage|b0a0ff',
+  gw_zoltraak_master: 'up|zoltraak:master|b090ff', gb_scholar: OWN.magic_scholar, ga_researcher: OWN.arcane_researcher, gw_grand_magus: OWN.grand_magus, ga_grimoire_collector: 'up|books:heap|d0a870', gw_living_library: 'up|books:shelf|ffe0a0',
+  ga_folk_mage: 'cross|wand:iron,leaf:green|b0e090', gw_flammes_heir: 'up|flowers:blue|b0c8ff', gb_theorist: OWN.magical_theorist, ga_dispelling: OWN.spellbreaker, gw_transcendent: OWN.transcendent_mage, ga_barrier_mage: 'up|hexwall:blue|90c8ff',
+  gw_warden_ages: 'up|hexwall:zoltraak|c0a8ff', ga_spell_architect: 'up|circle:draft|70b0ff', gw_origin_mage: 'up|circle:origin|ffe0a0', gb_silent_caster: OWN.silent_magic, ga_earth_mage: OWN.earth_magic, gw_quagmire: 'up|mud:mire|c09060',
+  ga_storm_mage: OWN.storm_magic, gw_storm_emperor: 'up|cloud:emperor|a090ff', ga_water_mage: OWN.water_magic, gw_lord_winter: 'up|snow:flake|a0d0ff', gb_magical_engineer: OWN.engineering, ga_armor_pilot: OWN.mk_pilot, gw_zero_pilot: 'up|mech:zero|a0f0ff',
+  ga_stone_gunner: 'up|gatling:steel|ffb060', gw_arsenal: 'trio|gatling:gold,cannon:iron,cannon:iron|ffd070', ga_figurine_carver: 'up|figurine:stone|d8c8a0', gw_stone_legion: 'trio|figurine:gold,figurine:dark,figurine:stone|e8d0a0',
+  gb_demon_eyes: 'up|eye:demon|e060ff', ga_foresight_fighter: 'pair|eye:demon,fist:leather|ff90d0', gw_untouchable: 'up|echo:three|80e0ff', ga_farsight_marksman: 'up|scope:glass|90c8f0', gw_horizon_breaker: 'up|slug:stone|ffc080',
+  ga_magic_disruptor: 'up|absorb:stone|b080ff', gw_spell_eater: 'up|maw:hydra|60e0c0', gb_tempest_slime: 'up|slime:blue|70b8ff', ga_demon_slime: 'up|slime:demon|d060ff', gw_master_slime: 'up|slime:master|ffe080', ga_mimic_slime: 'up|gel:wolf|8098d0',
+  gw_thousand_shapes: 'up|gel:beasts|ffb060', ga_split_slime: 'up|gel:split|80d0ff', gw_slime_swarm: 'up|gel:swarm|ffe080', gb_predator: 'up|swallow:horns|50a0ff', ga_gluttony: 'up|glutton:black|a040ff', gw_beelzebuth: 'up|flylord:crown|e04080',
+  ga_soul_taker: 'up|merciless:hand|60a0e0', gw_harvest_king: 'up|harvest:scythe|c080ff', ga_thread_weaver: 'up|spider:web|a0b0d0', gw_world_weaver: 'up|weaver:world|90c0ff', gb_great_sage: 'up|mind:sage|60d0ff', ga_skill_fuser: 'up|fuse:two|d090ff',
+  gw_raphael: 'up|seraph:six|ffd890', ga_covenant_keeper: 'up|covenant:lock|70c8ff', gw_uriel: 'up|bastion:cube|ffd870', ga_lens_mage: 'up|lens:drop|ffd070', gw_megiddo: 'up|judgment:noon|ffb840', cb_tempest_dragon: 'up|stormwyrm:head|80b0ff',
+  ca_thunder_dragon: 'up|blackstorm:eye|9060ff', cw_storm_dragon: 'up|deathstorm:eyes|8080ff', ca_black_flame: 'up|dragonclaw:flame|c060ff', cw_hellfire: 'up|hellwyrm:fire|e060ff', ca_armored_dragon: 'up|dragonmail:storm|ffd060',
+  cw_colossal_dragon: 'up|truedragon:storm|ffd060', gb_magician: 'cross|wand:iron,hat:black|ff90d0', ga_fate_dealer: 'cross|dice:ivory,card:gold|ffe090', gw_queen_spades: 'cross|crown:gold,card:black|e04070', ga_hex_dealer: OWN.hex_dealer,
+  gw_black_card: 'trio|card:black,skull:dark,skull:dark|b060ff', ga_grand_prestidigitator: OWN.grand_prestidigitator, gw_paradox_magician: 'trio|hourglass:gold,card:violet,card:red|ffd0a0', gb_arcane_harlequin: 'one|cap:blue|90b0ff',
+  ga_arcane_jester: OWN.arcane_jester, gw_court_fools: 'fan|cap:pink,cap:gold,cap:blue|ffd0f0', ga_carnival_arcanist: 'up|tent:red|ffb060', gw_grand_trickster: OWN.grand_trickster, ga_trapeze_artist: 'up|trapeze:swing|80b0ff',
+  gw_big_top: 'up|bigtop:star|ffd070', gb_phantom_illusionist: 'up|door:garden|ffb0e0', ga_masquerade: 'pair|mask:gold,mask:white|ffc0e0', gw_mistress_illusions: 'up|mirror:eye|d0a0ff', ga_mad_hatter: OWN.mad_hatter,
+  gw_wonderland_witch: 'trio|mushroom:red,card:red,moon:gold|90ffb0', ga_phantom_puppeteer: OWN.phantom_puppeteer, gw_wicked_wonder: 'up|spiral:violet|ff70e0', cb_cats_paw: OWN.cats_paw, ca_alley_hunter: 'pair|slash:pink,paw:cat|ff80a0',
+  cw_shadow_panther: 'up|panther:night|b060ff', ca_lucky_cat: 'up|bell:gold|ffd070', cw_nine_lives: 'up|lives:nine|ff90b8', ca_moonlight_stray: 'cross|moon:silver,cat:sit|b0c0ff', cw_cheshire: OWN.cheshire_trickster,
+};
+export const CLASS_PICS = { ...J, ...OWN, ...G };
 for (const [k, v] of Object.entries(NOW)) CLASS_PICS[k] = J[v] || v;
 export const TREE_PICS = J;
 // 'cross|a:b,c|ffffff' → { layout, parts: [{ kind, metal, extra }], light }

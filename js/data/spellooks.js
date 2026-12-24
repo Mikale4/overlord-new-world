@@ -174,7 +174,7 @@ export function lookOf(id, A = ABILITIES[id]) {
   return L;
 }
 function make(id, A) {
-  const by = SIGN[id], s = id.toLowerCase(), hits = typeof A.hits === 'number' ? A.hits : 1;
+  const by = SIGN[id] || (A.fx && S(...A.fx)), s = id.toLowerCase(), hits = typeof A.hits === 'number' ? A.hits : 1;
   const magic = !!A.tier || ['spell', 'debuff', 'heal', 'summon', 'buff', 'utility'].includes(A.kind);
   let el = by?.el || elementOf(s, A);
   const circle = magic && CIRCLE[A.school] ? (el === 'blood' ? 'blood' : A.worship === 'chant' ? 'song' : CIRCLE[A.school]) : null;

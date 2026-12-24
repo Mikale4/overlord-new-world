@@ -20,7 +20,9 @@ import { ELEMENTS, WYRM_FORMS, formOf } from '../data/wyrm.js';
 import { WAS } from '../data/tree.js';
 import { DARK, treeOptions } from '../data/treekit.js';
 import { suitMods, setLines } from './sets.js';
-import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor, roadOf, roadStep, levelsAs, taught } from './tree.js';
+import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor, roadOf, roadStep, levelsAs, taught, ownSet } from './tree.js';
+import { EVOLVES } from '../data/guests.js';
+import { guestOf } from '../data/follows.js';
 import { artsOf } from './arts.js';
 export { growthOf, swapKits, treePlan, levelsAs };
 import { uqId, uniqueMods, uniqueState, talentOf, TALENTS, furState, ORE_FUR, oreTierOf } from '../data/unique.js';
@@ -42,7 +44,7 @@ export const SLOT_NAMES = { main: 'Main hand', off: 'Off hand', body: 'Body', he
 // (With the class tree: only while the Bard is their main job, rpg/tree.js.)
 export const bardLevels = (c) => (c?.classes?.bard || 0) + (OVERHAUL && c?.classes ? lineLevels(c, 'jb_bard') : 0);
 export const isBard = (c) => (c?.classes?.bard || 0) > 0 || (OVERHAUL && !!c?.classes && isMain(c, 'jb_bard'));
-export const bardFree = (c) => c?.race === 'fallen_angel';
+export const bardFree = (c) => c?.race === 'fallen_angel' || (OVERHAUL && guestOf(c) === 'trap_trick'); // (her deck, umbrella and dress stay hers, Bard or not)
 export const BARD_ONLY = 'A Bard plays an instrument and wears a Bard\'s gear: nothing else';
 export const bardRefuses = (c, it) => !!it && isBard(c) && !bardFree(c) && !bardGear(it);
 export { bardGear, raisesPresence };
@@ -257,6 +259,8 @@ export function knownAbilities(c) {
     for (const [lv, ids] of Object.entries(g)) if (l >= +lv) ids.forEach((i) => { const p = c.rolls?.[rollKey(k, i)] || i; if (!CLASSES[k].racial) { const x = raceSwap(c, p); set.add(x); jobs.add(x); return; } const f = callingSwap(c, p); if (f !== p) formed.add(p); set.add(raceSwap(c, f)); });
   }
   for (const id of c.learned || []) { const x = raceSwap(c, id); set.add(x); jobs.add(x); }
+  const grows = OVERHAUL && EVOLVES[guestOf(c)]; // Rimuru: what his body comes to by his whole level (data/guests.js)
+  if (grows) for (const [lv, ids] of Object.entries(grows)) if (totalLevel(c) >= +lv) for (const id of ids) { set.add(id); jobs.add(id); }
   for (const id of raceFeatures(c)) set.add(id);
   const wf = formOf(c); // the Dragon Form of a Wyrmling or a True Dragon
   if (wf) set.add(wf);
@@ -456,7 +460,8 @@ export function passiveStates(c, k, without) {
 // A signature piece that grows with its wearer (it.grow: so much a level, data/items.js tt_deck and the like)
 export const grown = (it, k, L) => (it?.grow?.[k] ? Math.floor(it.grow[k] * L) : 0);
 // levels in Trap Trick's own classes (data/trick.js)
-export const trickLevels = (c) => Object.entries(c?.classes || {}).reduce((s, [k, l]) => s + (CLASSES[k]?.trick ? l : 0), 0);
+// (under the class tree, whatever else she learns goes into the cards too: all her levels count, once she has one of hers)
+export const trickLevels = (c) => { const n = Object.entries(c?.classes || {}).reduce((s, [k, l]) => s + (CLASSES[k]?.trick ? l : 0), 0); return OVERHAUL && n && guestOf(c) === 'trap_trick' ? totalLevel(c) : n; };
 export function derived(c, ctx = {}) {
   const race = RACES[c.race] || RACES.human;
   const A = effAttrs(c);
@@ -734,7 +739,7 @@ export function gainXP(c, n) {
     c.pendingLevels++; gained++;
   }
   if (gained) payAttrPoints(c);
-  if (c.id==='rimuru' && c.predation) {
+  if (c.id==='rimuru' && c.predation && !OVERHAUL) { // (under the class tree his levels are chosen, or taken along his road: rpg/guests.js)
     while(c.pendingLevels && totalLevel(c)<MAX_LEVEL) {
       const next=totalLevel(c)+1;
       const stage=TEMPEST.findLast(([l])=>next>=l)[0];
@@ -805,11 +810,13 @@ function dice(s, n) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h
 export const seedOf = (s) => dice(String(s), 2 ** 31);
 export function rollSlot(c, cls, id, known = new Set(knownAbilities(c)), choose = null) {
   const key = rollKey(cls, id);
+  if (CLASSES[cls]?.tree && !slotOptions(c, cls, id).length) return null; // taught outright (data/guests.js gives)
   if ((!rollsOn(c) && !CLASSES[cls]?.tree) || c.rolls?.[key]) return null; // (the class tree gives nobody a skill unchosen, the story's people too)
   const options = slotOptions(c, cls, id), fresh = options.filter((x) => !known.has(slotForm(c, cls, x)));
   // a choose that gives back nothing leaves it to the dice (a new character's picks: only the slots it was shown)
   const from = fresh.length ? fresh : options, picked = choose ? choose(id, from, fresh.length) : undefined;
-  const choice = picked ?? from[dice(`${c.rollSeed ?? c.id ?? c.name}|${key}`, from.length)];
+  // (a guest nobody chooses for keeps to what was always theirs: the first of the three)
+  const choice = picked ?? from[CLASSES[cls]?.only ? 0 : dice(`${c.rollSeed ?? c.id ?? c.name}|${key}`, from.length)];
   if (!from.includes(choice)) throw new Error('Invalid skill choice');
   c.rolls ||= {};
   c.rolls[key] = choice;
@@ -1028,7 +1035,8 @@ export function fixClassCaps(c) {
 // Why c cannot take up this class, or null: a monster in your service with no hands is barred as a beast is.
 export function classBar(c, id) {
   if (OVERHAUL && WAS[id]) return 'No longer taught: it has its place in the class tree';
-  if (CLASSES[id]?.tempest || c.id==='rimuru') return 'Rimuru evolves automatically.';
+  if (CLASSES[id]?.tree) { const set = ownSet(c); if (CLASSES[id].only && !set?.includes(id)) return `${OWNER_NAME[CLASSES[id].only] || 'Its owner'}'s own: nobody else can take it`; if (set) return set.includes(id) ? null : `${c.name} does not follow this path`; }
+  else if (CLASSES[id]?.tempest || c.id==='rimuru') return 'Rimuru evolves automatically.';
   // a class made for one character (data/classes.js only: Frieren's studies, Trap Trick's tree) is hers alone
   if (CLASSES[id]?.only && c.id !== CLASSES[id].only) return CLASSES[id].only === 'frieren' ? 'Only Frieren follows this path of study' : `${OWNER_NAME[CLASSES[id].only] || 'Its owner'}'s own: nobody else can take it`;
   // and the other way round: Trap Trick takes only her own (data/trick.js), none of the classes everyone else has (#362)
@@ -1085,8 +1093,9 @@ const elementByName = (c) => { const k = Object.keys(ELEMENTS), s = String(c.id 
 export function addClassLevel(c, id, initial = false, choose = null) {
   if (OVERHAUL && WAS[id]) id = roadStep(c, id); // (a record of the world's that names an old trade: the next step of its road)
   const cl = CLASSES[id];
-  if(cl?.only==='rudeus' && (c.id!=='rudeus' || (id==='mk_pilot' && (totalLevel(c)<54 || !(c.classes.engineering>=9)))))return false;
-  if (!cl || (cl.tempest && c.id!=='rimuru')) return false;
+  if (cl?.tree && cl.only && !ownSet(c)?.includes(id)) return false;
+  if(!cl?.tree && cl?.only==='rudeus' && (c.id!=='rudeus' || (id==='mk_pilot' && (totalLevel(c)<54 || !(c.classes.engineering>=9)))))return false;
+  if (!cl || (cl.tempest && !cl.tree && c.id!=='rimuru')) return false;
   if (!initial) { if (c.pendingLevels <= 0) return false; payAttrPoints(c); c.pendingLevels--; } // the level's point, if not paid when it was earned
   upgradeGrowth(c); // levels from before a class's growth changed are made good first, so the new one counts once
   const before = derived(c), knew = new Set(knownAbilities(c)), was = callingOf(c);
@@ -1101,6 +1110,7 @@ export function addClassLevel(c, id, initial = false, choose = null) {
   for (const [a, g] of Object.entries(growthOf(cl, c))) c.grow[a] = (c.grow[a] || 0) + g;
   const L = prev + 1;
   if(c.id==='rudeus') c.preset=greyratLook(L);
+  if (OVERHAUL && guestOf(c) === 'rimuru') { if (L === 5) { c.preset = 'rimuru_human'; c.equip.main ||= 'katana_steel'; } if (L === 75) c.preset = 'rimuru_lord'; } // his shapes go by his whole level
   c.peak = Math.max(peak, L);
   const after = derived(c);
   c.hp += after.maxHp - before.maxHp; c.mp += after.maxMp - before.maxMp; c.sp += after.maxSp - before.maxSp;
@@ -1119,7 +1129,7 @@ export function addClassLevel(c, id, initial = false, choose = null) {
 export const choosesFree = (cls) => !!CLASSES[cls]?.choose;
 export function pickLevel(c, cls, inv, picks = {}, confirm = false) {
   const free = choosesFree(cls);
-  if ((!free && !invCount(inv,'seal_choice')) || !rollsOn(c) || !(c.pendingLevels>0)) return null;
+  if ((!free && !invCount(inv,'seal_choice')) || !(rollsOn(c) || CLASSES[cls]?.tree) || !(c.pendingLevels>0)) return null; // (the class tree's are chosen for everyone, the story's people too)
   const draft=structuredClone(c), rows=[];
   const r=addClassLevel(draft,cls,false,(id,options,fresh)=>{
     if (fresh>1) rows.push({id,options});
@@ -1138,10 +1148,9 @@ export const canReroll = r => r.rolls.some(x=>x.options.length-x.known.length>1)
 // A choosing class's slots the dice filled (levels taken before the Bard chose, or by a character made at a higher
 // level): each may be chosen once, from the character sheet. [cls, slot] pairs.
 export function unchosenSlots(c) {
-  if (!rollsOn(c)) return [];
   const out = [];
   for (const [k, l] of Object.entries(c.classes || {})) {
-    if (!choosesFree(k)) continue;
+    if (!choosesFree(k) || !(rollsOn(c) || CLASSES[k].tree)) continue;
     for (const [lv, ids] of Object.entries(CLASSES[k].grants || {})) if (l >= +lv) for (const id of ids) {
       const key = rollKey(k, id);
       if (c.rolls?.[key] && !c.picked?.[key] && slotChoices(c, k, id).length > 1) out.push([k, id]);
@@ -1514,7 +1523,7 @@ function settleOffHand(c, inv) {
 // trinket on an accessory strap (an instrument, now a two-handed weapon), and on a Bard anything not a Bard's gear.
 // Who a piece is for: someone's signature gear (it.only: a character's id) is theirs alone, and a dress is a woman's.
 const GROW_NAME = { dmg: 'damage', def: 'Defence', mdef: 'Magic defence', eva: 'Evasion', tatk: 'Trick power', acc: 'Accuracy', mp: 'Max MP' };
-export const OWNER_NAME = { rudeus:'Rudeus Greyrat', trap_trick: 'Trap Trick', frieren: 'Frieren' };
+export const OWNER_NAME = { rudeus:'Rudeus Greyrat', trap_trick: 'Trap Trick', frieren: 'Frieren', rimuru: 'Rimuru Tempest' };
 export function ownerProblem(c, it) {
   if (it?.only && c?.id !== it.only) return `Only ${OWNER_NAME[it.only] || 'its owner'} can use this`;
   if (it?.dress && c?.sex !== 'f') return 'Only women wear dresses';

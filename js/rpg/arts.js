@@ -12,13 +12,17 @@ const HOLD = new Set(['stun', 'sleep', 'charm', 'fear', 'frozen']); // never mad
 const DOTS = ['poison', 'burn', 'bleed'];
 const ILLS = ['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mdef_down', 'mark', 'silence', 'wet'];
 // The most one of these can come to, however many passives and copies add up
-const CAP = { dmgRed: 0.35, cover: 0.3, hardy: 0.5, thrift: 0.5, fresh: 0.5, echo: 0.6, tenacity: 0.75, thorns: 0.6, inspire: 0.3, ailTurns: 2, first: 1 };
+const CAP = { dmgRed: 0.35, cover: 0.3, hardy: 0.5, thrift: 0.5, fresh: 0.5, echo: 0.6, tenacity: 0.75, thorns: 0.6, inspire: 0.3, ailTurns: 2, first: 1, study: 0.3, swing: 0.3, reap: 0.3 };
 export const PURSE = { from: 100, most: 10 }; // a philosopher's gild: from this much copper, a step each doubling, at most this many
 
 // {passive: strength} of the battle passives switched on (character.js derived: the mods in force)
 export function artsOf(on) {
   let out = null;
   for (const m of on) for (const k of ART_KEYS) if (m[k]) { out ||= {}; out[k] = (out[k] || 0) + m[k]; }
+  for (const m of on) {
+    if (m.ignoreMdef) { out ||= {}; out.ignoreMdef = Math.min(0.6, (out.ignoreMdef || 0) + m.ignoreMdef); }
+    if (m.spellBane) { out ||= {}; out.spellBane ||= {}; for (const [k, v] of Object.entries(m.spellBane)) out.spellBane[k] = (out.spellBane[k] || 0) + v; }
+  }
   if (out) for (const k of Object.keys(out)) if (CAP[k]) out[k] = Math.min(out[k], CAP[k]);
   return out;
 }
@@ -54,6 +58,10 @@ export const Arts = {
       if (A.areaPct && (ab.aoe || ab.line || ab.cone)) add(A.areaPct, 'Area');
       if (A.bigDmg && t.hp > u.hp) add(A.bigDmg, 'Bigger foe');
       if (A.gild) add(A.gild * this.arGild(u), 'Purse');
+      if (A.study && u.arFoe === t.uid) add(A.study * Math.min(5, u.arSame || 0), 'Studied foe');
+      if (A.swing && u.arFoe && u.arFoe !== t.uid) add(A.swing * Math.min(5, (u.arSwing || 0) + 1), 'Another foe');
+      if (A.spellBane && ab.stat) for (const [k, v] of Object.entries(A.spellBane)) if (t.tags?.includes(k)) add(v, `Bane of the ${k}`);
+      if (A.reap) add(A.reap * Math.min(5, u.arFelled || 0), 'Harvest');
     }
     add(this.arFriends(u, 'inspire', 3), 'Inspired');
     if (ab.perIll) add(ab.perIll * this.arIlls(t), 'Ills');
@@ -76,9 +84,16 @@ export const Arts = {
   arPay(u, id, ab) {
     if (ab.hpCost) { const n = Math.min(u.hp - 1, Math.max(1, Math.round(u.maxHp * ab.hpCost))); u.hp -= n; this.emit({ type: 'text', uid: u.uid, text: `${u.name} pays ${n} health for it.` }); }
     if (id === 'attack') return;
+    if (ab.draw && u.tk) this.tkDraw(u, ab.draw); // (Trap Trick's own: cards into her hand)
     const A = u.s.art;
     if (A?.thrift && ((ab.mp || 0) || (ab.sp || 0)) && this.rng.chance(A.thrift)) { u.mp = Math.min(u.maxMp, u.mp + (ab.mp || 0)); u.sp = Math.min(u.maxSp, u.sp + (ab.sp || 0)); this.emit({ type: 'callout', uid: u.uid, label: 'Free', text: `${u.name} does it for nothing.` }); }
     if (A?.fresh && u.cds[id] > 0 && !ab.uses && this.rng.chance(A.fresh)) { u.cds[id] = 0; this.emit({ type: 'callout', uid: u.uid, label: 'Ready again', text: `${u.name} is ready to do that again.` }); }
+  },
+  // Who was struck last, and how many times, or how many different ones, in a row (study, swing)
+  arStruck(u, t) {
+    if (!this.hostile(u, t)) return;
+    if (u.arFoe === t.uid) { u.arSame = (u.arSame || 0) + 1; u.arSwing = 0; } else { u.arSame = 1; u.arSwing = u.arFoe ? (u.arSwing || 0) + 1 : 0; }
+    u.arFoe = t.uid;
   },
   // A blow has landed on t (resolveOn, once for all its hits): what the kit's own fields do after it. dealt: the harm done
   arAfterHit(u, t, ab, id, dealt) {
@@ -129,6 +144,7 @@ export const Arts = {
     let v = 0;
     if (ab.cleanse) for (const st of t.statuses) if (ab.cleanse.includes(st.id)) v += HOLD.has(st.id) ? this.dps(t) * Math.max(1, st.turns) : (st.value || 4) * Math.max(1, st.turns) * 0.8 + 2;
     if (ab.again && t !== u && !this.disabled(t)) v += this.dps(t) * 0.95;
+    if (ab.draw && t === u && u.tk) v += Math.min(ab.draw, this.tkMax(u) - u.tk.hand.length) * this.dps(u) * 0.12;
     return v;
   },
   // what paying in blood costs u: more the more it is hurt already
@@ -164,9 +180,34 @@ export const Arts = {
       if (ab.again && t !== u) { t.ct = Math.max(0, t.ct) + 100; t.ocNow = true; this.emit({ type: 'callout', uid: t.uid, label: 'Again!', text: `${t.name} takes another turn at once.` }); }
     }
   },
+  // ---- A circle drawn now that goes off later (ab.later: Frieren's Spell Architect): it lies where it was drawn, and
+  // goes off at the start of the caster's own turn, that many turns on, at whoever hostile stands in it then. It goes
+  // with its caster if they fall first.
+  arDraw(u, id, ab, tx, tz) {
+    (this.circles ||= []).push({ uid: u.uid, id, x: ab.target === 'self' ? u.x : tx, z: ab.target === 'self' ? u.z : tz, r: ab.aoe || 0, in: ab.later });
+    this.emit({ type: 'text', uid: u.uid, text: `${u.name} draws a circle and leaves it there. (${ab.name})` });
+    this.emit({ type: 'ground' });
+  },
+  arCircles(u) {
+    if (!this.circles?.length) return;
+    const due = [];
+    for (const c of this.circles) if (c.uid === u.uid && --c.in <= 0) due.push(c);
+    if (!due.length) return;
+    this.circles = this.circles.filter((c) => !due.includes(c));
+    this.emit({ type: 'ground' });
+    for (const c of due) {
+      if (!u.alive || this.state !== 'active') return;
+      const ab = { ...ABILITIES[c.id], later: 0 }, hit = this.units.filter((t) => t.alive && !t.stowed && this.hostile(u, t) && Math.max(Math.abs(t.x - c.x), Math.abs(t.z - c.z)) <= c.r);
+      this.emit({ type: 'act', uid: u.uid, ability: c.id, tx: c.x, tz: c.z, tuid: hit[0]?.uid, anim: 'cast', text: `${u.name}'s circle goes off! (${ab.name})` });
+      for (const t of hit) if (u.alive) this.resolveOn(u, t, ab, c.id, false);
+      if (ab.ground) { const cells = []; for (let x = c.x - c.r; x <= c.x + c.r; x++) for (let z = c.z - c.r; z <= c.z + c.r; z++) cells.push([x, z]); this.addGround(cells, ab.ground[0], ab.ground[1], u); }
+      this.checkEnd();
+    }
+  },
+  arMarks() { const out = []; for (const c of this.circles || []) if (this.units.some((u) => u.uid === c.uid && u.alive)) for (let x = c.x - c.r; x <= c.x + c.r; x++) for (let z = c.z - c.r; z <= c.z + c.r; z++) if (this.inside(x, z)) out.push([x, z]); return out; },
   // a critical blow, a kill, a blow taken up close
   arCrit(u) { const n = this.art(u, 'critSp'); if (n) u.sp = Math.min(u.maxSp, u.sp + n); },
-  arKill(u) { const k = this.art(u, 'killSp'); if (k) { u.sp = Math.min(u.maxSp, u.sp + Math.round(u.maxSp * k)); u.mp = Math.min(u.maxMp, u.mp + Math.round(u.maxMp * k)); } },
+  arKill(u) { u.arFelled = (u.arFelled || 0) + 1; const k = this.art(u, 'killSp'); if (k) { u.sp = Math.min(u.maxSp, u.sp + Math.round(u.maxSp * k)); u.mp = Math.min(u.maxMp, u.mp + Math.round(u.maxMp * k)); } },
   arThorns(t, src, amount, o) {
     const k = this.art(t, 'thorns');
     if (!k || !src || src === t || !src.alive || o.dot || o.env || o.thorns || o.spell || near(src, t) > 1 || !this.hostile(src, t)) return;

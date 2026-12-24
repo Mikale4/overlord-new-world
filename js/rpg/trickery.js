@@ -4,6 +4,10 @@
 // (rpg/battleai.js) makes of each (tkValue). Only one with Magician's Deck (her Magician class) has a deck.
 import { ABILITIES } from '../data/abilities.js';
 import { SUITS, cardName, cardK, court, POKER, WONDERLAND as WL, BLACK_CAT as BC, catMul } from '../data/trick.js';
+import { PARTNERS, petMul } from '../data/guests.js';
+import { OVERHAUL } from '../data/overhaul.js';
+import { lineLevels } from './tree.js';
+import { artsOf } from './arts.js';
 import { clamp } from '../core/math.js';
 import { ITEMS, rootOf } from '../data/items.js';
 
@@ -174,7 +178,7 @@ export const Trickery = {
   // ---------------------------------------------------------------- the engine's hooks
   // why u cannot use a card play now (combat.js canUse)
   tkWhy(u, ab) {
-    if (ab.cat) return this.catOfU(u) ? null : 'Her cat is not on the field'; // what she asks of her cat needs no deck
+    if (ab.cat) return this.catOfU(u) ? null : `${this.petOf(u).A} is not on the field`; // what she asks of her cat (or he of his dragon) needs no deck
     const T = this.tkOf(u);
     if (!T) return 'No deck';
     const H = T.hand;
@@ -708,10 +712,41 @@ export const Trickery = {
   // strong as her Cat's Paw levels make it (catMul), and it stays to the end, past her if she falls (a summon of 999 turns).
   catOwner(c) { return c?.catOf ? this.units.find((v) => v.uid === c.catOf) || null : null; },
   catOfU(u) { const c = u?.cat ? this.units.find((v) => v.uid === u.cat) : null; return c?.alive && !c.stowed ? c : null; },
-  catLevels(u) { return u?.ref?.classes?.cats_paw || 0; },
+  catLevels(u) { return OVERHAUL && u?.ref?.classes ? Math.max(lineLevels(u.ref, this.petOf(u).root), u.ref.classes.cats_paw || 0) : u?.ref?.classes?.cats_paw || 0; },
+  // whose partner it is: Trap Trick's cat, or Rimuru's dragon (data/guests.js PARTNERS)
+  petOf(u) { return this.tkHas(u, PARTNERS.dragon.call) ? PARTNERS.dragon : PARTNERS.cat; },
+  // What its line has taught it (data/kitlang.js 'pet'): its own passives, worked into its numbers, its own skills, and its size
+  petTaught(u, c) {
+    const P = this.petOf(u), on = [];
+    let k = 1;
+    for (const id of Object.keys(u.ref?.classes || {})) if (u.ref.classes[id] > 0 && P.size[id]) k = Math.max(k === 1 ? 0 : k, P.size[id]);
+    if (k !== 1) c.look = { ...c.look, scale: k };
+    for (const id of u.passives || []) {
+      const T = ABILITIES[id]?.pet;
+      if (T?.skill && !c.abilities.includes(T.skill)) c.abilities.push(T.skill);
+      if (T?.mods) on.push(T.mods);
+    }
+    for (const m of on) {
+      if (m.hpPct) c.maxHp = Math.max(1, Math.round(c.maxHp * (1 + m.hpPct)));
+      if (m.mpPct) c.maxMp = c.mp = Math.round(c.maxMp * (1 + m.mpPct));
+      c.s.atkPct = (c.s.atkPct || 0) + (m.atkPct || 0);
+      if (m.matkPct) for (const x of ['matk', 'natk', 'heal']) c.s[x] *= 1 + m.matkPct;
+      for (const x of ['atkFlat', 'def', 'mdef', 'acc', 'eva', 'crit', 'fort', 'move', 'regen', 'mpRegen', 'counter', 'drain', 'killHeal', 'ignoreDef']) if (m[x]) c.s[x] = (c.s[x] || 0) + m[x];
+      if (m.critDmg) c.s.critMult += m.critDmg;
+      if (m.traits) c.traits = new Set([...c.traits, ...m.traits]);
+      if (m.resist) { c.resist = { ...c.resist }; for (const [t, r] of Object.entries(m.resist)) c.resist[t] = (c.resist[t] ?? 1) * r; }
+      if (m.immune) c.immune = [...new Set([...(c.immune || []), ...m.immune])];
+      if (m.undying) c.undying = (c.undying || 0) + 1;
+    }
+    const art = artsOf(on);
+    if (art) c.s.art = art;
+    c.s.move = Math.min(8, c.s.move);
+    c.hp = c.maxHp;
+  },
   // The Black Cat (Cat's Paw 1): at her feet when the fight begins (or when she arrives in it)
   catArrives(u) {
-    if (u.cat || !u.alive || u.stowed || !this.tkHas(u, 'the_black_cat')) return null;
+    const P = this.petOf(u);
+    if (u.cat || !u.alive || u.stowed || !this.tkHas(u, P.call)) return null;
     // the free cell beside her nearest the way she faces (out to 3 cells, if she is hemmed in)
     let at = null;
     for (let r = 1; r <= 3 && !at; r++) {
@@ -725,20 +760,22 @@ export const Trickery = {
       }
     }
     if (!at) return null;
-    const named = this.tkHas(u, 'whats_your_name'), m = catMul(Math.max(1, this.catLevels(u)), named);
-    const c = this.mkMonster('tt_cat', u.side, { lvl: Math.max(1, u.lvl || 1), summoner: u.uid, summonTurns: 999, controlled: u.controlled });
+    const named = this.tkHas(u, 'whats_your_name'), lv = Math.max(1, this.catLevels(u)), m = lv > 10 ? petMul(lv) * (named ? BC.named : 1) : catMul(lv, named);
+    const c = this.mkMonster(P.mon, u.side, { lvl: Math.max(1, u.lvl || 1), summoner: u.uid, summonTurns: 999, controlled: u.controlled });
     c.maxHp = Math.max(1, Math.round(c.maxHp * m)); c.hp = c.maxHp;
     c.s.dmg = c.s.dmg.map((v) => v * m);
     c.s.def = Math.round(c.s.def * m); c.s.mdef = Math.round(c.s.mdef * m); c.s.fort = Math.round(c.s.fort * m);
     if (named) { c.s.eva += 10; c.s.move += 1; }
     if (this.tkHas(u, 'by_scent')) c.s.acc += 15;
     // its claws may leave a foe bleeding; with Black Cat Crossing, Marked too
-    c.s.onHits = [['bleed', 0.25, 2, 3], ...(this.tkHas(u, 'black_cat_crossing') ? [['mark', 0.5, 2]] : [])];
+    if (P === PARTNERS.cat) c.s.onHits = [['bleed', 0.25, 2, 3], ...(this.tkHas(u, 'black_cat_crossing') ? [['mark', 0.5, 2]] : [])];
+    else c.s.matk *= m;
+    if (OVERHAUL) this.petTaught(u, c);
     c.catOf = u.uid; c.x = at[0]; c.z = at[1]; c.fx = u.fx; c.fz = u.fz;
     if (u.owner) c.owner = u.owner;
     this.add(c);
     u.cat = c.uid;
-    this.emit({ type: 'summon', uid: c.uid, unit: c, text: `${u.name}'s black cat is sitting at her feet, and the bell on its collar rings once. (The Black Cat)` });
+    this.emit({ type: 'summon', uid: c.uid, unit: c, text: P === PARTNERS.cat ? `${u.name}'s black cat is sitting ${P.at}. (The Black Cat)` : `${c.name} is ${P.at}. (${ABILITIES[P.call].name})` });
     return c;
   },
   // At the start of the cat's turn: By Scent finds the hidden near it; I Sit by That Door is ready again.
@@ -820,7 +857,7 @@ export const Trickery = {
     switch (ab.tk) {
       case 'herring': {
         const three = this.tkHas(u, 'three_herrings');
-        this.emit({ type: 'text', uid: c.uid, text: three ? `"...Three herrings." The black cat eats all three.` : `"And what do I get?" "Two herrings." The black cat eats.` });
+        this.emit({ type: 'text', uid: c.uid, text: this.petOf(u) === PARTNERS.dragon ? `"Is this the next one? Is this the NEXT one?" ${c.name} reads three pages, very fast, and feels much better.` : three ? `"...Three herrings." The black cat eats all three.` : `"And what do I get?" "Two herrings." The black cat eats.` });
         this.heal(c, Math.round(c.maxHp * (three ? BC.herrings3 : BC.herring)), u);
         const s = this.stat(c, 'herring'), n = three ? 2 : 1;
         if (s) { s.value = Math.max(s.value, n); s.turns = 3; } else c.statuses.push({ id: 'herring', turns: 3, value: n, src: u.uid });
@@ -844,14 +881,26 @@ export const Trickery = {
         if (at[0] !== c.x || at[1] !== c.z) {
           const path = [];
           for (let p = at; p; p = reach.get(p[0] + ',' + p[1])) path.unshift(p);
-          this.emit({ type: 'text', uid: c.uid, text: `${u.name} points. The black cat goes.` });
+          this.emit({ type: 'text', uid: c.uid, text: `${u.name} points. ${this.petOf(u).A} goes.` });
           this.walk(c, path);
           // stopped short on the way (a blow as it passed, a card face down)
           if (!c.alive || !t.alive || this.state !== 'active' || cheb(c.x, c.z, t.x, t.z) > 1) return;
         }
         c.fx = Math.sign(t.x - c.x); c.fz = Math.sign(t.z - c.z);
-        this.emit({ type: 'act', uid: c.uid, ability: 'cat_pounce', tx: t.x, tz: t.z, tuid: t.uid, anim: 'attack', text: `The black cat pounces on ${t.name}! (Go On, Then)` });
-        this.resolveOn(c, t, { ...ABILITIES.cat_pounce, charge: false }, 'cat_pounce', false);
+        const go = this.petOf(u) === PARTNERS.dragon ? 'dragon_drop' : 'cat_pounce';
+        this.emit({ type: 'act', uid: c.uid, ability: go, tx: t.x, tz: t.z, tuid: t.uid, anim: 'attack', text: go === 'cat_pounce' ? `The black cat pounces on ${t.name}! (${ab.name})` : `${c.name} comes down on ${t.name}! (${ab.name})` });
+        this.resolveOn(c, t, { ...ABILITIES[go], charge: false }, go, false);
+        return;
+      }
+      // Changing Places: she and the cat, each where the other was, and nobody saw either of them go
+      case 'catswap': {
+        if (u.mount) this.dismount(u);
+        [u.x, u.z, c.x, c.z] = [c.x, c.z, u.x, u.z];
+        this.emit({ type: 'teleport', uid: u.uid, x: u.x, z: u.z, fx: 'grin', text: `${u.name} is where the cat was, and the cat is where ${u.name} was. (${ab.name})` });
+        this.emit({ type: 'teleport', uid: c.uid, x: c.x, z: c.z, fx: 'cards' });
+        this.tkLand(u);
+        if (u.alive) this.applyStatus(u, u, 'hidden', 1, 1);
+        if (c.alive) this.applyStatus(u, c, 'hidden', 1, 1);
         return;
       }
     }
@@ -871,8 +920,13 @@ export const Trickery = {
       case 'catgo': {
         const t = this.unitAt(tx, tz);
         if (!t || !this.hostile(c, t)) return 0;
-        const e = this.expectedDamage(c, t, { ...ABILITIES.cat_pounce, charge: false }, 'cat_pounce', false);
+        const go = this.petOf(u) === PARTNERS.dragon ? 'dragon_drop' : 'cat_pounce', e = this.expectedDamage(c, t, { ...ABILITIES[go], charge: false }, go, false);
         return Math.min(e, t.hp) + (e >= t.hp * 0.95 ? 12 + this.dps(t) * 2 : 0) - cost;
+      }
+      case 'catswap': { // out of a bad place, if the cat's is a better one
+        const here = this.posValue(u, { x: u.x, z: u.z, cost: 0 }, C), there = this.posValue(u, { x: c.x, z: c.z, cost: 0 }, C);
+        const v = (there - here) * 0.8 + (this.has(u, 'hidden') ? 0 : this.incoming(u, C) * 0.35);
+        return v > 4 ? v - cost : 0;
       }
       case 'bell': {
         let v = 0;

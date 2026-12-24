@@ -1,4 +1,5 @@
 import {frames,gatling,SUITS} from '../data/greyrat.js';
+import {OVERHAUL} from '../data/overhaul.js';
 // Rudeus's Magic Armor (data/greyrat.js frames) and the other suits worked the same way (SUITS: Azuth Aindra's Powered
 // Suit), each answering to its own pilot: parked beside them as a unit of its own, boarded by moving onto it, a hull
 // that takes the blows while they are in it, and its gun. Rudeus's cost MP (100 to board, a share of it every turn, and
@@ -9,10 +10,19 @@ export const FIRE=new Set(['frame_fire','frame_gun']);
 // whether being in this unit's suit costs MP (Rudeus's), so that running dry throws them out
 export const drains=(b,u)=>{const f=hull(b,u);return !!f&&!f.noMp;};
 const boardMp=(u,f)=>(f?.noMp?0:100);
+// Under the class tree (data/guests.js) his suits are Magic Armor Pilot's: MK I at its first level, II at 4, III at 7, and
+// MK Zero with the awakening. As ranks of the class of before (31 of them), so that what each rank gave is still given:
+// the plating at 5 and 10, the gatling's faster barrels with Zero's third level.
+export function rankOf(c){
+  const p=c?.classes||{},a=p.ga_armor_pilot||0,z=p.gw_zero_pilot||0;
+  const n=OVERHAUL&&a?z?(z>=3?31:25):[0,1,1,1,6,11,11,16,16,16,21][Math.min(10,a)]:p.mk_pilot||0;
+  return {rank:n,zero:OVERHAUL&&a?z>0:n>=31,hull:OVERHAUL&&a?.08*a+.1*z:.04*n};
+}
 export function available(c){
   if(suitOf(c)) return [suitOf(c)];
   if(c?.id!=='rudeus') return [];
-  return ['one','two','three','zero'].filter((_,i)=>c.classes.mk_pilot>=[1,6,16,31][i]);
+  const {rank,zero}=rankOf(c);
+  return ['one','two','three','zero'].filter((_,i)=>i===3?zero:rank>=[1,6,16][i]);
 }
 function space(b,u){
   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){
@@ -26,9 +36,9 @@ export function deploy(b,u,make){
   const pos=space(b,u);
   if(!pos)return;
   const S=spec(k),{name,mult,drain,hits}=S;
-  const f=make(name,{uid:'frame:'+u.uid,model:S.model,lvl:u.lvl,hp:Math.ceil(u.maxHp*mult*(1+.04*(u.ref.classes?.mk_pilot||0)))});
+  const f=make(name,{uid:'frame:'+u.uid,model:S.model,lvl:u.lvl,hp:Math.ceil(u.maxHp*mult*(1+rankOf(u.ref).hull))});
   Object.assign(f,pos,{owner:u.owner,side:u.side,prop:true,aiTarget:true,pilot:u.uid,tags:['construct','prop'],drain,hits,immune:['sleep','fear','stun','charm','poison','bleed'],fire:S.fire,noMp:!!S.noMp,fly:!!S.fly});
-  const rank=u.ref.id==='rudeus'?u.ref.classes.mk_pilot:0;
+  const {rank}=u.ref.id==='rudeus'?rankOf(u.ref):{rank:0};
   f.s.def=u.s.def; f.s.mdef=u.s.mdef;
   f.plating=rank>=21?.15:rank>=11?.08:0;
   if(rank>=26) f.hits++;

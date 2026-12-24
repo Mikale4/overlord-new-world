@@ -215,8 +215,15 @@ living among or near their own kind; once one has taught you, the other two of y
   of something else. The places in the tables above say which part of the world that area is in. In a city it is a yard, hall or room.
 - **Story characters can be mentors** where the class fits them (draft below, shown to the owner).
 
-- **No awakening mentors.** The advancement covers its true awakening: one mentor teaches the whole line (Brain teaches Samurai, and with it
-  Sword Saint). Working rule: once taught, the awakening opens when the advancement is maxed, even if the mentor has died since.
+- **No separate awakening mentors.** One mentor teaches the whole line, but the awakening does not open by itself: once the advancement is
+  maxed, you go back to the mentor who taught it and talk about the true awakening (the owner's rule). So a mentor who dies before then takes
+  the awakening too.
+- **Quests, as in DFO (the owner's rule).** Base job mentors and advancement mentors (race ones too) teach through quests. Draft:
+  | Step | When | Quest |
+  |---|---|---|
+  | Base job | when you meet the mentor and they trust you | one short quest that shows what the job is |
+  | Advancement | base maxed (15) | a chain of three: earn their respect, train with them, pass their trial |
+  | True awakening | advancement maxed (10), back to the same mentor | one long quest about the mentor's own story, ending in a hard boss fight and a scene |
 - So 109 mentors in all: 16 for base jobs, 48 for job advancements, 45 for racial advancements.
 - Default until the owner says otherwise: the 16 base job mentors cannot be lost; only advancement mentors can.
 

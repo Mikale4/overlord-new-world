@@ -215,6 +215,10 @@ living among or near their own kind; once one has taught you, the other two of y
   of something else. The places in the tables above say which part of the world that area is in. In a city it is a yard, hall or room.
 - **Story characters can be mentors** where the class fits them (draft below, shown to the owner).
 
+- **No awakening mentors.** The advancement covers its true awakening: one mentor teaches the whole line (Brain teaches Samurai, and with it
+  Sword Saint). Working rule: once taught, the awakening opens when the advancement is maxed, even if the mentor has died since.
+- So 109 mentors in all: 16 for base jobs, 48 for job advancements, 45 for racial advancements.
+
 ### Story characters as mentors (draft)
 | Who | Teaches | Where | Today in the game |
 |---|---|---|---|

@@ -114,4 +114,4 @@ damage, and the other 7 are ranged).
 ## Still to do
 1. Equipment: armour, then what each race's new bodies can wear (next with the owner).
 2. A full pass over classes, races and equipment together, with the owner.
-3. Male and female names in one go. Mentors: who, where and what they ask. Eclipse's place. Existing characters.
+3. Which weapon kinds each of the 16 bases is trained in. Male and female names in one go. Mentors: who, where and what they ask. Eclipse's place. Existing characters.

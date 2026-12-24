@@ -18,7 +18,7 @@ Rows marked (draft) were heard or suggested and are still to be read back to the
   advancement's word.
 - **Guests have only their own classes** (Frieren, Trap Trick, Rudeus, Rimuru: see "Guests and story companions"). "Vampire Hunter" is kept free for a future
   guest of the owner's.
-- Existing characters and saves must keep working (how: still to settle).
+- Existing saves must keep working; existing player characters start again at level 1 (see below).
 
 ## Jobs (16 bases)
 | Base | Advancements > true awakenings |
@@ -315,11 +315,12 @@ Draft, shown to the owner:
 
 Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own in the Great Forest instead.
 
-## Characters that already exist (suggested, not answered)
-- Nobody loses anything. An old character opens the save and finds it as it was, whatever its race or classes.
-- Once, and only if they want it, they may change over: every level comes back, and they pick a new line of the same level without needing
-  mentors for it. After that they play by the new rules. Those who never change over keep the old classes and skills for good.
-- A level 100 build in the new system: the race line (30) + one full job line (50) + 20 more in other base jobs.
+## Player characters that already exist (the owner's rule)
+- **Every existing player character goes back to level 1,** and has to go out and find mentors like anyone new.
+- (suggested, not answered) Only levels, classes and skills are reset. They keep their gear, money, guild, lair, land, companions, friends
+  and everything the story has already done in their world.
+- (suggested, not answered) A character of one of the 22 races no longer offered picks one of the 15 when it is reset.
+- A world already far along may have lost some mentors for good before its players ever look for them.
 
 ## Guests and story companions (the owner's rules)
 - **Guests have only classes of their own, 100 levels of them.** No generic class. At level 100 they have all of it, so there is nothing to mix.

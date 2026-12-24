@@ -14,8 +14,7 @@ Rows marked (draft) were heard or suggested and are still to be read back to the
   be maxed. ONE true awakening. A full line is 50 levels.
 - **Race classes:** one line only. The race's base (maxed), then ONE advancement, then its own awakening: 30 levels.
 - **Bodies:** every racial advancement and awakening has its own model, for all 15 races. Jobs do not change the body.
-- **Names:** advancements and awakenings have a male and a female name where it makes sense; skills, passives and growth may
-  differ by sex. Names must be ones an average player understands at a glance, and an awakening should not repeat the
+- **Names:** advancements and awakenings have a male and a female name where it makes sense (listed below). Names must be ones an average player understands at a glance, and an awakening should not repeat the
   advancement's word.
 - **Guests keep everything they have** (Frieren, Trap Trick, Rudeus and the rest). "Vampire Hunter" is kept free for a future
   guest of the owner's.
@@ -149,7 +148,11 @@ damage, and the other 7 are ranged).
 | Alchemist | Thrown brews, dagger, wand |
 | Engineer | Warhammer, pistol, musket |
 
-## Names by sex
+## Men and women
+**Fully different, like two different classes:** a man and a woman of the same class have their own skills, passives and growth.
+(draft) The base classes (16 jobs, 15 races) are shared and the split starts at the advancement: 186 classes, two kits each.
+
+### Names by sex
 Male / female where it sounds natural; every other name is shared.
 - **Jobs:** Swordsman / Swordswoman, Magic Swordsman / Magic Swordswoman, Priest / Priestess, Prophet / Prophetess, Warlock /
   Witch, Titan / Titaness, Pit King / Queen, Beast King / Queen, King / Queen of Thieves, Shinobi Lord / Lady, Lord / Lady of
@@ -161,4 +164,4 @@ Male / female where it sounds natural; every other name is shared.
 ## Still to do
 1. (equipment is settled)
 2. A full pass over classes, races and equipment together, with the owner.
-3. Which weapon kinds each of the 16 bases is trained in. Male and female names in one go. Mentors: who, where and what they ask. Eclipse's place. Existing characters.
+3. How a new character starts. Mentors: who, where and what they ask. Eclipse's place. Existing characters.

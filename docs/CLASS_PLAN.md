@@ -87,6 +87,8 @@ arcane, or the staff's own element where it has one (Winter's Breath: cold); two
 To follow from it when building: the Monk's Flurry of Blows and Rising Dragon take bare fists only, the Ash Quarterstaff stops
 being a melee staff, and Mare's Full Swing stays his own skill.
 
+**Every instrument is ranged and does sound damage** (today 12 of the 19 are swung for blunt damage).
+
 **Eight new kinds**, each with the full range from common to three Legendaries and one World weapon:
 | Weapon | Damage uses | Kind | For |
 |---|---|---|---|

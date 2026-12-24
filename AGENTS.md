@@ -1849,6 +1849,9 @@ Done, and deployed:
     dtype 'sonic' }`: lyre (3), travelling_harp and starstrung_harp (4), thunderskin_drum (3). Everything else is
     swung or beaten. Tempering works (`lute+N`); `items.js forgeableBase` refuses affixes on instruments. Clothes
     and trinkets are light on purpose: def ≤ 4, mdef ≤ 3, eva ≤ 2, no acc/crit; the test pins this.
+  - Owner: "bard weapon damage should be based on cha". `derived`: `w.instrument` makes `statMod` the Charisma modifier
+    (so `atkFlat` and `patk`; accuracy stays Dexterity), `itemStats` says "Damage uses Charisma". It goes by the
+    instrument, not the class: a Fallen Angel Bard's sword is still Strength.
   - The rule, `character.js`: `isBard(c)`, `bardRefuses(c, it)` (a Bard and a non-Bard item), `BARD_ONLY` (the
     refusal text, checked in `equipProblem` before the two-hand/shield check). `derived` and `weaponOf` ignore a
     refused item, so stale gear on a Bard counts for nothing (a sword is Unarmed). `bardMisfits` / `bardStrip(c,

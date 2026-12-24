@@ -47,6 +47,24 @@ test('a Bard has gear at every stage: instruments of four families and clothes a
   for (const id of BARD_GEAR) assert.ok(ITEMS[id].desc && ITEMS[id].value > 0 && ITEMS[id].pres > 0, `${id} has a description, a price and Presence`);
 });
 
+test('an instrument strikes with Charisma, swung or played, plain or tempered; Dexterity still aims it', () => {
+  const c = bard(10); wear(c, 'lute');
+  const up = (id, attr) => { const at = (n) => CH.derived({ ...c, equip: { ...c.equip, main: id }, attrs: { ...c.attrs, [attr]: c.attrs[attr] + n } }); return [at(0), at(10)]; };
+  for (const id of ['lute', 'lute+3', 'silver_flute', 'lyre', 'thunderskin_drum', 'choir_of_world']) {
+    assert.ok(ITEMS[id], id);
+    const [c0, c1] = up(id, 'cha'), [s0, s1] = up(id, 'str'), [d0, d1] = up(id, 'dex');
+    assert.equal(c1.atkFlat - c0.atkFlat, 5, `${id}: +10 Charisma, +5 damage`);
+    assert.ok(CH.hitDamage(c1)[1] > CH.hitDamage(c0)[1] && c1.patk > c0.patk, id);
+    assert.equal(s1.atkFlat, s0.atkFlat, `${id}: Strength adds nothing`);
+    assert.equal(d1.atkFlat, d0.atkFlat, `${id}: nor Dexterity`);
+    assert.equal(c1.acc, c0.acc, id); assert.ok(d1.acc > d0.acc, id);
+    assert.equal(CH.itemStats(ITEMS[id]).find((r) => r.label === 'Damage uses').value, 'Charisma', id);
+  }
+  // any other weapon is as it was: a Fallen Angel Bard, free of the gear rule, swings a mace with Strength
+  const f = { ...c, race: 'fallen_angel', equip: { ...c.equip, main: 'club' } }, g = (a) => CH.derived({ ...f, attrs: { ...f.attrs, [a]: f.attrs[a] + 10 } }).atkFlat - CH.derived(f).atkFlat;
+  assert.equal(g('cha'), 0); assert.equal(g('str'), 5);
+});
+
 test('instruments are two-handed weapons, weak to strike with; the unwieldy ones strike from range with sound', () => {
   const club = ITEMS.club, avg = (d) => (d[0] + d[1]) / 2;
   for (const id of INSTRUMENTS) {

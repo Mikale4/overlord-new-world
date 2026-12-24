@@ -790,8 +790,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   poison, bleeding, rooting, blinding and slowing land less often). Intelligence gives arcane magic and its MP.
   Wisdom gives divine and nature magic and their MP, magic defence (spells hit for less, as damage × 22 ÷ (22 + magic
   defence), and fear, charm and sleep land less often), trap spotting and insight. Charisma gives prices, persuasion,
-  and in battle the force of the fear, charm and taunts you put on foes and a bard's songs. Defence, fortitude and
-  magic defence count only a positive modifier, so 8 gives the same as 10 there. The creation screen says the same.
+  and in battle the force of the fear, charm and taunts you put on foes, a bard's songs and the damage of a bard's
+  instrument. Defence, fortitude and magic defence count only a positive modifier, so 8 gives the same as 10 there.
+  The creation screen says the same.
 - **Appearance** is designed on a live 3D figure: drag it (mouse or finger, anywhere off the panel) to turn it. It
   is shown in your class's starting kit, and every colour row changes what you see on it: the Clothes colour shows
   on plain clothes, a robe, vestments, a gi or silk, as the shirt under a hide jerkin and as the padded sleeves under
@@ -1222,7 +1223,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
         strike with**: even the best, untempered, does less than a plain wooden club, and none gives defence,
         evasion, accuracy or critical hits. The smith can still temper them (+1 to +5 damage) like any weapon,
         but works no affixes into them. What an instrument is for is its Presence and its battle trait, which
-        helps a Bard's songs:
+        helps a Bard's songs. **Their damage comes from Charisma**, melee or ranged, whoever holds one, and so
+        does how well weapon techniques take hold with one in hand; Dexterity still aims them:
         - **strings** (lute, tavern fiddle, fine lute, Wayfarer's Cittern, Moonwood Lute, Swansong Lute) bring
           **Encore**: a song with a cooldown of 2 or more comes back a turn sooner, except sleep, charm, stun and
           fear songs. Swung like a club, in melee.

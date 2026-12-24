@@ -34,7 +34,7 @@ export const ATTR_INFO = {
   con: { ic: 'heart', fam: 'life', d: 'HP, more of it with every level; SP, Defence and Fortitude.' },
   int: { ic: 'book', fam: 'arcane', d: 'Arcane spell power, and the aim of arcane magic.' },
   wis: { ic: 'eye', fam: 'holy', d: 'Magic defence, Healing power and Nature power; the aim of divine and nature magic.' },
-  cha: { ic: 'crown', fam: 'fate', d: 'Presence: what a Bard\'s songs and a Spiritualist\'s worship work with.' },
+  cha: { ic: 'crown', fam: 'fate', d: 'Presence: what a Bard\'s songs and a Spiritualist\'s worship work with. Weapon damage with a Bard\'s instrument.' },
 };
 const ATTR_CAP = 120;
 // The battle stats as bars. v: the number the bar measures; txt: how the card says it; show: whether this one has it

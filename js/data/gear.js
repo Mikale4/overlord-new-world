@@ -224,7 +224,7 @@ export function defineGear(add, W) {
   // what a Bard's odds rest on, rpg/combat.js landOdds) and for what it does for the songs, never for a fight. A
   // character with a Bard level wears nothing else (character.js bardOnly). Defence, Magic Defence and Evasion
   // stay low: a little below the plain clothes of the same level.
-  // Instruments are a Bard's weapons, always two-handed, and weak to strike with: a little better each tier, and even
+  // Instruments are a Bard's weapons, always two-handed, struck with Charisma (character.js derived), and weak to strike with: a little better each tier, and even
   // the best of them, untempered, does less than a plain wooden club (3-6). Tempering at a smith adds its little, as to
   // any weapon; affixes are not worked into them (items.js forgeableBase). Each family has its own battle trait (rpg/traits.js): strings Encore (a song back a turn
   // sooner), pipes and flutes Carrying Note (an aimed song reaches a cell further), drums Resonance (a song's ills on

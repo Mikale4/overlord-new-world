@@ -195,7 +195,7 @@ living among or near their own kind; once one has taught you, the other two of y
 |---|---|---|---|
 | Human | Champion: Imperial Arena, Arwintar | Gifted: Holy City of the Slane Theocracy | Survivor: Hollin Hamlet |
 | Elf | Wood Elf: Great Forest of Tob | High Elf: the arcanists' house, Council City | Grove Keeper: an ancient tree by the Great Lake (new) |
-| Dark Elf | Shadow Elf: Hillside Cave | Wildheart: near the Wise King's Hollow | Thorn Mage: a bramble hollow in the Great Forest (new) |
+| Dark Elf | Shadow Elf: a dark ravine in the Great Forest (new) | Wildheart: near the Wise King's Hollow | Thorn Mage: a bramble hollow in the Great Forest (new) |
 | Dwarf | Stone Guard: the bridge garrison, Feo Jera | Runesmith: the smiths' row, Feo Jera | Forge Warrior: Feo Berkana, the old capital |
 | Goblin | Hobgoblin: Goblin Camp | Cutthroat: a hideout on the forest trail (new) | Hexer: Goblin Camp |
 | Werewolf | Alpha: a pack's den in the Great Forest (new) | Moon Hunter: edge of the Katze Plains | Wolf Priest: standing stones in the Great Forest (new) |
@@ -208,6 +208,35 @@ living among or near their own kind; once one has taught you, the other two of y
 | Angel | Angel Knight: Elmsport, Roble Holy Kingdom | Archangel: a peak in the Azerlisia Foothills (new) | Guardian Angel: Carne Village |
 | Fallen Angel | Fallen Archangel: a ruined chapel (new) | Knight of Ruin: an old battlefield, Katze Plains | Apostate: hiding in the Holy City |
 | Automaton | War Automaton: Feo Jera | Gunner Frame: Old Iron Mine | Mage Frame: the Magic Academy, Arwintar |
+
+### Rules for every mentor (the owner's)
+- **Hints.** People in the world drop hints about mentors. Once you have heard of one or met them, they are marked on your map.
+- **Their own ground.** Each mentor gets a small area of their own to live and train in, built for them, so nothing is set down on top
+  of something else. The places in the tables above say which part of the world that area is in. In a city it is a yard, hall or room.
+- **Story characters can be mentors** where the class fits them (draft below, shown to the owner).
+
+### Story characters as mentors (draft)
+| Who | Teaches | Where | Today in the game |
+|---|---|---|---|
+| Brain Unglaus | Samurai | Hillside Cave, later Re-Estize | already has Samurai levels |
+| Gazef Stronoff | Warlord | Re-Estize | lives there |
+| Gagaran | Berserker | Re-Estize | already has Berserker levels |
+| Tia and Tina | Ninja | Re-Estize | already have Ninja levels |
+| Evileye | Blood Mage (Vampire) | Re-Estize | already a vampire Blood Magus |
+| Remedios Custodio | Paladin | the Roble Holy Kingdom | Holy Knight Commander |
+| Fluder Paradyne | Elemental Mage | Arwintar | at the Emperor's court |
+| Lizzie Bareare | Alchemist (base) | her shop, E-Rantel | lives there |
+| Nfirea Bareare | Apothecary | E-Rantel, later Carne | lives there |
+| Zenberu Gugu | Monk | Dragon Tusk Village | already has Monk levels |
+| Crusch Lulu | Shaman | Red Eye Village | lives there |
+| Gondo Firebeard | Runesmith (Dwarf) | Feo Jera | lives there |
+| Sebas Tian | Dragon Fist (Dragonkin) | Re-Estize, while he is posted there | never in dragon form |
+| Rigrit Bers Caurau | Necromancer | edge of the Katze Plains | only fights in the arena today: needs a place |
+| Tsaindorcus Vaision | Dragon Sage (Dragonkin) | Council City | only a foe today: needs a place |
+
+Story characters move, join you or die. Suggested (not answered): one teaches wherever they are, your party and guild included; if they
+die, a student of theirs takes over their training ground, so no class is ever lost.
+Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own in the Great Forest instead.
 
 ## Still to do
 1. (equipment is settled)

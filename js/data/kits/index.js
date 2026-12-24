@@ -16,5 +16,8 @@ import bard from './bard.js';
 import alchemist from './alchemist.js';
 import engineer from './engineer.js';
 import folk from './folk.js';
+import beastfolk from './beastfolk.js';
+import bloodless from './bloodless.js';
+import unearthly from './unearthly.js';
 
-export const KIT_TEXTS = [martial, ranger, knight, warrior, swordsman, lancer, thief, arcane, black, red, cleric, druid, seer, bard, alchemist, engineer, folk];
+export const KIT_TEXTS = [martial, ranger, knight, warrior, swordsman, lancer, thief, arcane, black, red, cleric, druid, seer, bard, alchemist, engineer, folk, beastfolk, bloodless, unearthly];

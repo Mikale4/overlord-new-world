@@ -140,7 +140,7 @@ export function giftWorth(S, id, item) {
   const W = words(id, S), r = rec(S, id), day = dayOf(S.t);
   if (r.giftDay === day) return { trust: 0, line: null, again: true };
   r.giftDay = day;
-  if (W.like?.[0].split('+').includes(item)) { r.liked = (r.liked || 0) + 1; return { trust: r.liked === 1 ? 12 : 5, line: W.like[2], liked: true }; }
+  if (W.like?.[0].split('+').includes(item)) { r.liked = (r.liked || 0) + 1; return { trust: r.liked === 1 ? 12 : 5, line: W.like[3]?.[item] || W.like[2], liked: true }; }
   return { trust: 2, line: null };
 }
 // Did this very mentor teach you? Where two teach one class, only the one who did.

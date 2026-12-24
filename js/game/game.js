@@ -6830,19 +6830,40 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ crafting
+  // Who makes a thing: you, or, for a work that takes a class (the Great Work, data/newgear.js), the best of those with
+  // you who have it.
+  craftMaker(r) {
+    if (!r.cls) return this.S.player;
+    return this.partyChars().filter((c) => c.classes?.[r.cls] > 0).sort((a, b) => CH.craftSkill(b, r.skill) - CH.craftSkill(a, r.skill))[0] || null;
+  }
+  // Why it cannot be made now, or null
+  craftProblem(r) {
+    const S = this.S, who = this.craftMaker(r);
+    if (!who) return `Only a ${CLASSES[r.cls].name} can make this.`;
+    if (CH.craftSkill(who, r.skill) < r.lvl) return `Requires ${r.skill} ${r.lvl}.`;
+    if (r.keep && !CH.invCount(S.inv, r.keep) && !this.partyChars().some((c) => Object.values(c.equip || {}).some((id) => id && rootOf(id) === r.keep))) return `Needs ${ITEMS[r.keep].name}.`;
+    for (const [id, n] of Object.entries(r.in)) if (CH.invCount(S.inv, id) < n) return `Missing ${ITEMS[id].name}.`;
+    if (r.coin && S.coin < r.coin) return `${fmtCoins(r.coin)} goes into the pot, and you have ${fmtCoins(S.coin)}.`;
+    if (r.daily && S.madeOn?.[r.id] === dayOf(S.t)) return 'Once a day.';
+    return null;
+  }
   craft(rid, station) {
     const S = this.S;
     const r = RECIPES.find((x) => x.id === rid);
     if (!r || r.station !== station) return 'Wrong station.';
-    if (CH.craftSkill(S.player, r.skill) < r.lvl) return `Requires ${r.skill} ${r.lvl}.`;
-    for (const [id, n] of Object.entries(r.in)) if (CH.invCount(S.inv, id) < n) return `Missing ${ITEMS[id].name}.`;
+    const why = this.craftProblem(r);
+    if (why) return why;
+    const who = this.craftMaker(r);
     for (const [id, n] of Object.entries(r.in)) CH.invRemove(S.inv, id, n);
+    if (r.coin) S.coin -= r.coin;
+    if (r.daily) (S.madeOn ||= {})[r.id] = dayOf(S.t);
     this.advanceTime(r.mins * 60);
-    CH.invAdd(S.inv, r.out, r.n);
-    const race = RACES[S.player.race];
-    CH.raiseSkill(S.player, r.skill, 2 * (race.craft?.[r.skill] || 1));
+    if (r.out) CH.invAdd(S.inv, r.out, r.n);
+    if (r.pays) S.coin += r.pays;
+    const race = RACES[who.race];
+    CH.raiseSkill(who, r.skill, 2 * (race.craft?.[r.skill] || 1));
     CH.addDeed(S.player, 'crafted', 1);
-    if (MS.claim(S, 'craft', r.id)) this.firstXP(MS.craftW(r), `First time you have made ${ITEMS[r.out]?.name || r.out}`, [S.player]);
+    if (r.out && MS.claim(S, 'craft', r.id)) this.firstXP(MS.craftW(r), `First time you have made ${ITEMS[r.out]?.name || r.out}`, [S.player]);
     return null;
   }
 

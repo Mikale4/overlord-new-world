@@ -38,6 +38,13 @@ export function hintLine(g, n, id) {
   g.journal(`Heard of ${m.name}, who teaches ${A(M.nameOf(id, pc(g)))}'s ways: ${M.whereNow(S, id)}.${M.spotOf(S, id) ? ' Marked on your map.' : ''}`, true);
   return say(M.words(id, S).hint);
 }
+// Asked for one mentor by name of what they teach: the hint, or where they are now when you have heard of them already.
+export function askFor(g, n, id) {
+  const S = g.S, m = MENTORS[id];
+  if (M.gone(S, id)) return `"There was somebody who taught it. ${m.name}." ${n.sex === 'f' ? 'She' : 'He'} looks at the lamps for a while. "There is nobody now."`;
+  if (S.mentors?.[id]?.heard != null || S.mentors?.[id]?.met != null) return `"${m.name}. You know the name already."\n\n(${M.whereNow(S, id)}.)`;
+  return hintLine(g, n, id);
+}
 const mapOf = (g) => g.city?.region || 'land';
 // "Who could teach me something?", asked of anyone: one name a day from each
 export function askTeachers(g, n, back) {

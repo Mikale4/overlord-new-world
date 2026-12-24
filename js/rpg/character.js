@@ -299,7 +299,7 @@ export function itemGrants(c) {
   const out = [];
   for (const s of SLOTS) {
     const it = ITEMS[c.equip?.[s]];
-    if (!it?.grants || (it.charges && chargesLeft(c, c.equip[s]) <= 0)) continue;
+    if (!it?.grants || (it.grantsFor && !c.classes?.[it.grantsFor]) || (it.charges && chargesLeft(c, c.equip[s]) <= 0)) continue; // (grantsFor: only in the hands of that class)
     for (const id of it.grants) if (ABILITIES[id] && !out.includes(id)) out.push(id);
   }
   return out;
@@ -1630,7 +1630,7 @@ export const resistText = (v) => (v < 0 ? 'absorbs' : v === 0 ? 'immune' : v ===
 // hands or armour weight, which the before -> after preview judges for the actual character).
 // grow: what World Savior has grown to (data/canon_items.js saviorMul), shown on its own Damage
 // the enchantment keys itemStats has a row of its own for; the rest are shown by a plain row (MOD_NAMES)
-const SHOWN_MODS = new Set(['regen', 'mpRegen', 'drain', 'counter', 'atkPct', 'atkFlat', 'presPct', 'move', 'range', 'mpPct', 'immune', 'bane', 'dmgType', 'undying', 'endless', 'traits', 'ignoreDef', 'natkPct', 'thrall', 'when', 'wor']);
+const SHOWN_MODS = new Set(['regen', 'mpRegen', 'drain', 'counter', 'atkPct', 'atkFlat', 'presPct', 'move', 'range', 'mpPct', 'immune', 'bane', 'dmgType', 'undying', 'endless', 'traits', 'ignoreDef', 'natkPct', 'thrall', 'when', 'wor', 'gild']);
 const MOD_NAMES = { tatkPct: 'Trick power bonus', def: 'Defence', mdef: 'Magic defence', acc: 'Accuracy', eva: 'Evasion', crit: 'Critical chance', fort: 'Fortitude', hpPct: 'Max HP bonus', matkPct: 'Spell power bonus', healPct: 'Healing power bonus', critDmg: 'Critical damage', armorPenalty: 'Armour penalty', killHeal: 'Heal on kill', speed: 'Speed' };
 // (c: whose hands it would be in, when the card is for someone: a sword uses Intelligence in Rimuru's)
 export function itemStats(it, grow = 1, c = null) {
@@ -1689,6 +1689,7 @@ export function itemStats(it, grow = 1, c = null) {
   if (M.immune) row('Immune to', M.immune.map((x) => STATUS_SHOWN[x] || x).join(', '), M.immune.length, true);
   for (const [k, v] of Object.entries(M.bane || {})) row(`Damage vs ${k}`, `+${Math.round(v * 100)}%`, v);
   for (const [k, v] of Object.entries(M.dmgType || {})) row(`${k[0].toUpperCase() + k.slice(1)} damage dealt`, `+${Math.round(v * 100)}%`, v);
+  if (M.gild) row('Purse', `+${Math.round(M.gild * 1000) / 10}% damage each time your purse doubles past 1 gold, 10 times at most`, M.gild, true); // (rpg/arts.js PURSE)
   if (M.undying) row('Deathward', 'once a battle, a killing blow leaves you at 1 HP', 1, true);
   if (M.endless) row('Endless stamina', 'SP refills at the start of every turn', 1, true);
   const set = OVERHAUL && setLines(it); // (data/sets.js)
@@ -1705,7 +1706,7 @@ export function itemStats(it, grow = 1, c = null) {
     if (typeof v === 'number') row(name, k.endsWith('Pct') ? `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}%` : signed(Math.round(v * 100) / 100), v);
     else row(name, Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? Object.entries(v).map(([a, b]) => `${a} ${b}`).join(', ') : 'yes', undefined, true);
   }
-  for (const id of it.grants || []) row(`Grants: ${ABILITIES[id]?.name || id}`, `${ABILITIES[id]?.desc || ABILITIES[id]?.name || id}${ABILITIES[id]?.uses ? ` (${ABILITIES[id].uses === 1 ? 'once' : ABILITIES[id].uses + ' times'} a battle)` : ''}`, 1, true);
+  for (const id of it.grants || []) row(`Grants: ${ABILITIES[id]?.name || id}`, `${it.grantsFor ? `Only to a ${CLASSES[it.grantsFor].name}. ` : ''}${ABILITIES[id]?.desc || ABILITIES[id]?.name || id}${ABILITIES[id]?.uses ? ` (${ABILITIES[id].uses === 1 ? 'once' : ABILITIES[id].uses + ' times'} a battle)` : ''}`, 1, true);
   // Raincheck (data/items.js tt_umbrella; rpg/trickery.js tkReflectOdds, combat.js and game.js falls)
   if (it.reflect) row('Turns it back', `${Math.round(it.reflect * 100)}% chance: an arrow, a shot, a thrown weapon or a spell aimed at you hits whoever sent it (not a blow at arm's length, nor a World Item's power)`, it.reflect, true);
   if (it.noFall) row('Falls', 'no harm from a fall while you hold it', 1, true);

@@ -126,6 +126,23 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **"Debuffs", never "ills" (owner: "When you say things like the ills you land happen 20% more often … do you mean
+  debuffs?").** On screen the word is debuff/debuffs everywhere (skills, passives, item powers, the damage breakdown). A passive that
+  makes them likelier to land multiplies what is left after resistance (`arts.js arOdds`), and its text says so with an
+  example (owner: "the debuff has a 50% chance. Does that mean it's now 70%": no, 60% with +20%).
+- **"Highest power" (owner: "what do you mean by best power? Do you mean your highest attribute stat?").** 500 race and
+  craftsman's skills work with the highest of five numbers on the sheet: Spell power, Nature power, Healing power,
+  Presence, Technique (`combat.js arBest`). Their text now says "your highest power", and the skill's window, the cards you
+  choose from and the battle's aim bar name which one that is and its number (`abilities.js highestPower`).
+- **The temple no longer sells the Priest class (#374).** Under the class tree a mentor teaches it, but Father Anselm still
+  took 1,000 copper to "open" it. Asked now, he names the mentor and marks her on the map (`mentortalk.js askFor`,
+  tests/vows.test.mjs). The Tome of Negative Energy opened the old Necromancer; it is now a gift Vesna Crane likes, and
+  a mentor's `like` can have a fourth part: a line for one gift by itself.
+- **The Philosopher's Stone (#374).** From the approved class table: "Philosopher works toward the Philosopher's Stone; the
+  Grand Alchemist makes it and can raise a friend once a battle". `data/newgear.js` `STONES` and `STONE_RECIPES`; a recipe can
+  now have `cls` (whose work it is: you or anyone with you, `game.js craftMaker`), `coin`, `keep`, `pays` and `daily`
+  (`craftProblem`). `grantsFor` on an item: its power is only for that class (`CH.itemGrants`). The screen is `ui.js
+  greatWork`. tests/greatwork.test.mjs. The other items for the new classes were never listed: ask before making any.
 - **Whole test set run on the live class tree (#374).** Real faults found and fixed: 30 skills were offered at a level
   where their spell tier could not be cast yet (Raise Dead from Cleric 15, Haste from Red Mage 13, several of the
   guests'), so what a class of the tree teaches can now be used from the level it is taught (rpg/character.js

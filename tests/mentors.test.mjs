@@ -62,7 +62,7 @@ test('what they say is whole: every part, of real things, places and people, and
     for (const k of ['hint', 'no', 'how', 'taught']) if (!W[k]) bad.push(`${id}: no ${k}`);
     if (W.hi?.length !== 3) bad.push(id + ': three greetings'); if (W.test?.length !== 3) bad.push(id + ': test needs ask, pass, fail'); if (!(W.talk?.length >= 4)) bad.push(id + ': talk');
     if (!MENTORS[id].npc) for (const k of ['about', 'story']) if (!W[k]) bad.push(`${id}: no ${k}`);
-    if (W.like?.length !== 3) bad.push(id + ': like'); else for (const i of W.like[0].split('+')) if (!ITEMS[i]) bad.push(`${id}: likes no such thing as ${i}`);
+    if (!(W.like?.length === 3 || (W.like?.length === 4 && Object.keys(W.like[3]).every((k) => W.like[0].split('+').includes(k))))) bad.push(id + ': like'); else for (const i of W.like[0].split('+')) if (!ITEMS[i]) bad.push(`${id}: likes no such thing as ${i}`);
     for (const k of ['values', 'hates']) if (!(W[k]?.length === 3 && W[k][1] > 0)) bad.push(`${id}: ${k}`);
     for (const [o] of W.ties || []) if (!MENTORS[o]) bad.push(`${id}: tied to ${o}`);
     if (!(W.chore?.length === 3)) bad.push(id + ': chore');
@@ -136,7 +136,7 @@ test('what you are and what you do: undead at the temple, a murder heard of, a g
   const v = ensure(g, 'jb_black'); root(g, 'jb_black'); assert.ok(v.trust > 15, 'the outcast on the Plains likes the dead better: ' + v.trust);
   (S.crimes ||= []).push({ kind: 'murder', t: S.t, place: 'erantel', witnesses: 0 }, { kind: 'murder', t: S.t, place: 'erantel', witnesses: 0 }); S.t += 86400;
   const was = v.trust; node = root(g, 'jb_black'); assert.ok(v.trust < was); assert.ok(node.text.includes(WORDS.jb_black.hates[2].slice(0, 20)));
-  CH.invAdd(S.inv, 'bone_dust', 2); const t0 = v.trust; let gift = pick(node, /brought you something/); node = gift.opts.find((o) => /^Bone Dust/.test(o.label)).fn(); assert.equal(v.trust, t0 + 12); assert.ok(node.text.includes(WORDS.jb_black.like[2].slice(0, 20)));
+  CH.invAdd(S.inv, 'bone_dust', 2); const t0 = v.trust; let gift = pick(node, /brought you something/); node = gift.opts.find((o) => /^Bone Dust/.test(o.label)).fn(); assert.equal(v.trust, t0 + 12); assert.ok(node.text.includes(WORDS.jb_black.like[3].bone_dust.slice(0, 20)));
   gift = pick(root(g, 'jb_black'), /brought you something/); assert.match(gift.opts[0].fn().text, /already/, 'one a day');
   c.taught = { jb_arcane: 1 }; node = root(g, 'jb_black'); assert.ok(node.text.includes(WORDS.jb_black.ties[1][2].slice(0, 20)));
   assert.ok(!find(node, /on your mind/)); v.trust = 60; node = pick(root(g, 'jb_black'), /on your mind/); assert.ok(node.text.includes(WORDS.jb_black.story.slice(0, 20)));

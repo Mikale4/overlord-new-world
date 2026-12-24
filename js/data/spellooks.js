@@ -81,7 +81,7 @@ export const SIGN = {
   spade_edge: S('cards', 'trick'), club_knock: S('cards', 'trick'), show_hand: S('cards', 'trick'), deal_fate: S('cards', 'trick'), jugglers_volley: S('cards', 'trick'), hat_trick: S('cards', 'trick'), hex_card: S('cards', 'trick'),
   dead_mans_hand: S('cards', 'negative'), fifty_two_pickup: S('cardrain', 'trick'), bad_beat: S('cardrain', 'trick'), pratfall: S('cardrain', 'trick'), off_with_their_heads: S('greatsword', 'trick'), grand_finale: S('fireworks', 'trick'),
   marionette_strings: S('strings', 'trick'), dance_puppet: S('strings', 'trick'), puppet_strings: S('strings', 'shadow'), ring_the_bell: S('bell', 'gold'),
-  all_mad_here: S('dream', 'trick'), mistress_of_illusions: S('dream', 'trick'), heart_mend: S('heal', 'trick'), raise_dead: S('revive', 'holy'), summon_riku: S('ghosts', 'holy'), summon_dragon: S('gate', 'fire'), tea_party: S('healrain', 'trick'), royal_decree: S('halo', 'trick'),
+  all_mad_here: S('dream', 'trick'), mistress_of_illusions: S('dream', 'trick'), heart_mend: S('heal', 'trick'), raise_dead: S('revive', 'holy'), elixir_of_life: S('revive', 'gold'), summon_riku: S('ghosts', 'holy'), summon_dragon: S('gate', 'fire'), tea_party: S('healrain', 'trick'), royal_decree: S('halo', 'trick'),
   // the eight new weapon kinds (data/newlegends.js)
   ...(OVERHAUL ? {
     first_morning_rise: S('sun', 'holy'), no_return_thrust: S('thrust', 'star'), worlds_autumn_fall: S('reaper', 'nature'), sunchaser_cast: S('sun', 'fire'),

@@ -423,12 +423,13 @@ export const ABILITIES = {
   // --- powers of the story's equipment (data/canon_gear.js): usable while the item is worn, whatever your classes ---
   // itemCharges: each use spends one of the worn item's charges. wish, erase, worldPower: combat.js
   rigrit_surge: { name: 'Surge', kind: 'buff', school: 'martial', item: 'rigrits_ring', uses: 1, target: 'self', selfStatus: [['atk_up', 1, 3, 0.3], ['def_up', 1, 3, 0.2]], desc: 'Rigrit\'s Ring. Once a battle, its wild magic drives you past your limit: +30% damage and +20% Defence for 3 turns.' },
+  elixir_of_life: { name: 'Elixir of Life', kind: 'heal', school: 'alchemy', item: 'philosophers_stone', uses: 1, mp: 30, range: 3, target: 'ally', revive: 0.6, field: true, desc: 'The Philosopher\'s Stone, in a Grand Alchemist\'s hands. A pinch of red powder in a cup of wine: once a battle, a friend who has fallen within 3 cells gets back up with 60% of their HP. Outside battle it mends a battle wound.' },
   summon_dominion: { name: 'Summon Dominion Authority', kind: 'summon', school: 'divine', tier: 7, item: 'sealing_crystal', uses: 1, target: 'cell', range: 3, summon: { id: 'dominion_authority', n: 1, turns: 6 }, desc: 'The Magic Sealing Crystal breaks, and the 7th-tier angel sealed in it fights for its breaker for 6 turns.' },
   undead_army: { name: 'Undead Army', kind: 'summon', school: 'necro', tier: 7, item: 'crown_wisdom', mp: 30, uses: 1, target: 'cell', range: 3, summon: { id: 'skeleton_warrior', n: 3, turns: 6 }, desc: 'The Crown of Wisdom. 7th tier, once a battle: three skeleton warriors claw their way up around a free cell within 3 cells and fight for 6 turns.' },
   icy_burst: { name: 'Icy Burst', kind: 'melee', school: 'martial', item: 'frost_pain', sp: 6, uses: 3, target: 'self', aoe: 1, power: 1.0, dtype: 'cold', status: [['frozen', 1, 1], ['slow', 0.5, 2]], desc: 'Frost Pain. Three times a battle, the blade breathes frost over the 8 cells around you: 100% weapon damage as cold to every enemy there, freezing each one solid for 1 turn (it loses that turn; a boss, or one far above you, shakes it off more often), and a 50% chance to Slow each one.' },
   dark_blade_impact: { name: 'Dark Blade Mega Impact', kind: 'melee', school: 'martial', item: 'kilineiram', sp: 14, mp: 10, cd: 5, range: 1, aoe: 1, power: 2.0, dtype: 'negative', target: 'enemy', requires: { melee: true }, desc: 'Kilineiram. Pour everything into one blow of darkness: 200% weapon damage as negative energy to an adjacent enemy and every enemy next to them.' },
   ginnungagap_rift: { name: 'Primordial Rift', kind: 'spell', school: 'arcane', item: 'ginnungagap', mp: 60, cd: 6, range: 8, target: 'cell', aoe: 3, power: 2.0, base: 120, stat: 'matk', dtype: 'arcane', desc: 'Ginnungagap. Tear open the void over a 7×7 area within 8 cells. Everyone caught in it is hit, friend or foe.' },
-  wish_upon_star: { name: 'Wish Upon a Star', kind: 'buff', school: 'divine', item: 'shooting_star', itemCharges: 'shooting_star', uses: 1, target: 'self', wish: true, desc: 'Shooting Star. A super-tier wish at no cost in experience: everyone on your side is healed in full (HP, MP and SP) and freed of every ailment. Each wish spends one of the ring\'s three charges.' },
+  wish_upon_star: { name: 'Wish Upon a Star', kind: 'buff', school: 'divine', item: 'shooting_star', itemCharges: 'shooting_star', uses: 1, target: 'self', wish: true, desc: 'Shooting Star. A super-tier wish at no cost in experience: everyone on your side is healed in full (HP, MP and SP) and freed of every debuff. Each wish spends one of the ring\'s three charges.' },
   summon_primal_fire: { name: 'Summon Primal Fire Elemental', kind: 'summon', school: 'arcane', item: 'staff_aog', mp: 80, uses: 1, target: 'cell', range: 3, summon: { id: 'primal_fire', n: 1, turns: 6 }, desc: 'The Staff of Ainz Ooal Gown. Once a battle, one of the seven gems calls a Primal Fire Elemental onto a free cell within 3 cells for 6 turns.' },
   downfall: { name: 'Downfall of Castle and Country', kind: 'debuff', school: 'arcane', item: 'downfall_castle', uses: 1, range: 6, target: 'enemy', status: [['charm', 1, 99]], worldPower: true, desc: 'A World Item\'s power, once a battle: one enemy within 6 cells is yours until the battle ends. No resistance or immunity helps, unless they bear a World Item.' },
   longinus_erase: { name: 'Longinus', kind: 'melee', school: 'martial', item: 'longinus', itemCharges: 'longinus', range: 2, target: 'enemy', erase: true, desc: 'One of the Twenty, once ever: thrust the spear into a foe within 2 cells and erase it, however strong, unless it bears a World Item. You are erased with it (you fall), and the spear is gone.' },
@@ -563,7 +564,17 @@ const GROUND_NAME = { fire: 'Burning ground', brambles: 'Brambles', smoke: 'Smok
 // Which power a spell works with, as the skill window names it.
 // the power an ability works with, as combat.js spellPower picks it (so a tag never names another)
 const powerName = (A) => (A.school === 'trick' ? 'Trick' : A.school === 'worship' ? 'Worship' : A.stat === 'heal' || A.school === 'divine' ? 'Healing' : A.school === 'nature' || A.school === 'spirit' ? 'Nature' : A.school === 'song' ? 'Presence' : 'Spell');
-const powerLabel = (A) => (A.best && A.school !== 'trick' && A.school !== 'worship' ? 'your best power' : powerName(A) === 'Presence' ? 'Presence' : powerName(A) + ' power');
+const powerLabel = (A) => (A.best && A.school !== 'trick' && A.school !== 'worship' ? 'your highest power' : powerName(A) === 'Presence' ? 'Presence' : powerName(A) + ' power');
+// A race's or a craftsman's own skill works with whichever of these five is highest (rpg/arts.js arBest). s: the numbers of
+// whoever uses it, a character's (character.js derived) or a unit's in battle.
+const POWERS = [['matk', 'Spell power'], ['natk', 'Nature power'], ['heal', 'Healing power'], ['pres', 'Presence'], ['patk', 'Technique']];
+const worksWithBest = (A) => !!(A?.best && A.power && A.school !== 'trick' && A.school !== 'worship');
+export function highestPower(A, s) {
+  if (!worksWithBest(A)) return '';
+  if (!s) return 'Highest power: the best of Spell power, Nature power, Healing power, Presence and Technique';
+  const [k, name] = POWERS.reduce((a, b) => ((s[b[0]] || 0) > (s[a[0]] || 0) ? b : a));
+  return `Highest power now: ${name}, ${Math.round(s[k] || 0)}`;
+}
 const pct = (v) => Math.round(v * 1000) / 10 + '%';
 const turnsTxt = (n) => `${n} turn${n === 1 ? '' : 's'}`;
 function statusTxt(sid, val) {
@@ -582,7 +593,7 @@ function statusTxt(sid, val) {
 }
 // The hard numbers behind a skill, generated from its data so they can never disagree with the rules:
 // cost, cooldown, reach, area, damage or healing formula, statuses with chance and duration, ground effects.
-export function abilityFacts(id) {
+export function abilityFacts(id, s = null) {
   const A = ABILITIES[id];
   if (!A) return [];
   if (A.kind === 'passive') return [A.mods?.when === 'worship' ? 'Passive · only while you pray or chant' : A.mods?.when ? 'Passive · only while its condition holds' : 'Passive · always on'];
@@ -604,9 +615,10 @@ export function abilityFacts(id) {
   if (A.aoe && A.target !== 'self' && !A.aim) f.push(`Area ${2 * A.aoe + 1}×${2 * A.aoe + 1}`);
   if (A.line) f.push(`Line of ${A.line}`);
   if (A.revive) f.push(`Raises a fallen ally with ${A.revive >= 1 ? 'full' : pct(A.revive)} HP`, 'Also mends a fall\'s wound outside battle');
-  if (A.kind === 'heal' && A.power != null && !A.revive) f.push(`Heals ${A.base || 0} + ${pct(A.power)} of ${powerLabel(A)}${A.energy === 'spirit' ? ' (living and undead)' : ''}`);
-  else if (A.power && A.stat) f.push(`${A.base || 0} + ${pct(A.power)} of ${powerLabel(A)}${A.hits === 'missiles' ? ' per bolt' : ''}`);
-  else if (A.power) f.push(`${pct(A.power)} weapon damage${A.hits > 1 ? ` × ${A.hits} hits` : ''}`);
+  if (A.kind === 'heal' && A.power != null && !A.revive) f.push(`Heals ${A.base ? A.base + ' + ' : ''}${pct(A.power)} of ${powerLabel(A)}${A.energy === 'spirit' ? ' (living and undead)' : ''}`);
+  else if (A.power && A.stat) f.push(`${A.base ? A.base + ' + ' : ''}${pct(A.power)} of ${powerLabel(A)}${A.hits === 'missiles' ? ' per bolt' : ''}`);
+  if (worksWithBest(A)) f.push(highestPower(A, s));
+  if (A.power && !A.stat && A.kind !== 'heal') f.push(`${pct(A.power)} weapon damage${A.hits > 1 ? ` × ${A.hits} hits` : ''}`);
   if (A.addMatk) f.push(`+ ${pct(A.addMatk)} of Spell power`);
   if (A.power && A.dtype && A.dtype !== 'weapon' && DTYPE_NAME[A.dtype]) f.push(`${DTYPE_NAME[A.dtype]} damage`);
   for (const x of A.facts || []) f.push(x);
@@ -653,8 +665,8 @@ function worshipFacts(A) {
   else if (A.target === 'self') f.push(`Within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of you when it lands`);
   else if (A.target === 'cell') f.push(`A marked spot within ${A.range}, area ${2 * A.aoe + 1}×${2 * A.aoe + 1}`);
   else f.push(`Range ${A.range} · follows its target`);
-  if (A.power && A.stat) f.push(`${A.base || 0} + ${pct(A.power)} of Worship power`);
-  else if (A.power) f.push(`Heals ${A.base || 0} + ${pct(A.power)} of Worship power`);
+  if (A.power && A.stat) f.push(`${A.base ? A.base + ' + ' : ''}${pct(A.power)} of Worship power`);
+  else if (A.power) f.push(`Heals ${A.base ? A.base + ' + ' : ''}${pct(A.power)} of Worship power`);
   if (A.power && A.dtype && DTYPE_NAME[A.dtype]) f.push(`${DTYPE_NAME[A.dtype]} damage`);
   for (const [tag, m] of Object.entries(A.vs || {})) f.push(`×${m} vs ${tag}`);
   if (A.ignoreMdef) f.push(`Ignores ${pct(A.ignoreMdef)} of magic defence`);

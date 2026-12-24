@@ -288,6 +288,7 @@ button.skillchip:hover { border-color: var(--gold); }
 .roll-card small { color: var(--muted); font-size: 11px; }
 .roll-card p { font-size: 11px; line-height: 1.35; margin: 4px 0 0; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
 .roll-card i { font-size: 11px; color: var(--muted); }
+.roll-card .rc-now { display: block; margin-top: 4px; color: var(--gold2); }
 .talent-cards .roll-card { font: inherit; color: inherit; text-align: left; display: flex; flex-direction: column; justify-content: flex-start; }
 .talent-cards .roll-card p { display: block; overflow: visible; } /* a gift kept for good is read whole */
 .roll-card.lit { background: rgba(212,170,90,0.22); border-color: var(--gold); }
@@ -1124,3 +1125,29 @@ table.pgtop tr.ok td { color: var(--good, #9fd89f); }
 .suit-row.on { border-left-color: var(--gold, #d8a83a); } .suit-row.on b { color: var(--gold, #d8a83a); } .suit-row.on span { color: inherit; }
 .suit-row em { display: block; font-style: normal; color: #8d8577; } .suit-row em.on { color: var(--text); }
 .pips { display: inline-flex; gap: 3px; margin-left: 5px; vertical-align: middle; } .pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid #8d8577; } .pips i.on { background: var(--gold, #d8a83a); border-color: var(--gold, #d8a83a); }
+
+/* The Great Work at the alchemy table (ui.js greatWork): black, white and red stones in a row, the next one lit */
+.greatwork { margin: 0 0 12px; padding: 10px 12px 12px; border: 1px solid #6a4a1e; border-radius: 10px; background: radial-gradient(120% 140% at 100% 0, rgba(196, 44, 28, 0.20), transparent 55%), linear-gradient(90deg, rgba(0,0,0,0.5), rgba(60,44,30,0.35)); }
+.greatwork h3 { margin: 0 0 8px; color: #f3cf7a; }
+.gw-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.gw-card { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 8px 10px 10px; border: 1px solid #3a2e22; border-radius: 8px; background: rgba(10, 7, 5, 0.55); }
+.gw-card b { font-family: var(--font); font-size: 15px; color: #f4e6c4; }
+.gw-card p { margin: 2px 0; font-size: 12.5px; }
+.gw-card .btn { margin-top: auto; align-self: flex-start; }
+.gw-card.next { border-color: #d8a23c; box-shadow: 0 0 14px rgba(216, 162, 60, 0.28); }
+.gw-card.done { border-color: #5f7a3a; }
+.gw-stone { display: block; height: 58px; }
+.gw-stone svg { height: 100%; overflow: visible; }
+.gw-black { --s1: #17141a; --s2: #3a3442; --s3: #262129; --s4: #0d0b10; --s5: #1c1821; --gl: rgba(120, 90, 160, 0.45); }
+.gw-white { --s1: #cfd6dc; --s2: #ffffff; --s3: #e6edf2; --s4: #a9b4be; --s5: #dbe3e9; --gl: rgba(210, 235, 255, 0.6); }
+.gw-red { --s1: #a3170f; --s2: #ff7a52; --s3: #e23a22; --s4: #6d0b0a; --s5: #c4231a; --gl: rgba(255, 70, 30, 0.85); }
+.gw-gold { --s1: #c08a1e; --s2: #ffe9a0; --s3: #f0c04a; --s4: #7a5210; --s5: #dba632; --gl: rgba(255, 200, 80, 0.7); }
+.gw-stone svg { filter: drop-shadow(0 0 7px var(--gl)); }
+.gw-b { fill: var(--s1); } .gw-f1 { fill: var(--s2); } .gw-f2 { fill: var(--s3); } .gw-f3 { fill: var(--s4); } .gw-f4 { fill: var(--s5); }
+.gw-card:not(.next):not(.done) .gw-stone { opacity: 0.55; }
+@media (max-width: 620px) {
+  .gw-row { grid-template-columns: 1fr; }
+  .gw-card { display: grid; grid-template-columns: 58px 1fr; column-gap: 12px; align-items: start; }
+  .gw-card > * { grid-column: 2; }
+  .gw-stone { grid-column: 1; grid-row: 1 / span 5; height: 50px; }
+}

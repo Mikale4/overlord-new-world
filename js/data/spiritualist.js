@@ -63,7 +63,7 @@ export const SPIRIT_SKILLS = {
   sp_renewal: P({ name: 'Prayer of Renewal', kind: 'heal', mp: 12, range: 5, target: 'ally', grace: { base: 5, power: 0.35, turns: 3 },
     desc: 'Prayer. Grace settles on one ally within 5 cells (or you): they heal 5 + 35% of your Worship power at the start of each of their turns, for 3 turns.' }),
   sp_cleansing: P({ name: 'Prayer of Cleansing', kind: 'heal', mp: 12, range: 5, target: 'ally', base: 6, power: 0.5, cleanseN: [1, 2, 99],
-    desc: 'Prayer. One ally within 5 cells (or you) is healed for 6 + 50% of your Worship power and freed of one ailment; two if gathered 2 turns, all of them if 3.' }),
+    desc: 'Prayer. One ally within 5 cells (or you) is healed for 6 + 50% of your Worship power and freed of one debuff; two if gathered 2 turns, all of them if 3.' }),
 
   // Spiritualist 9: while you chant
   sp_ecstatic_dance: W({ danceEva: 25, danceMove: 1 }, 'While you chant: +25 Evasion and +1 Move.', 'Ecstatic Dance'),
@@ -114,7 +114,7 @@ export const SPIRIT_SKILLS = {
 
   // Spiritualist 30: a prayer for everyone
   sp_benediction: P({ name: 'Benediction', kind: 'heal', mp: 30, cd: 3, target: 'self', everyone: true, base: 8, power: 0.5, chargeCleanse: 3,
-    desc: 'Prayer. Every ally on the field (and you) is healed for 8 + 50% of your Worship power. Gathered 3 turns, it also frees them of every ailment.' }),
+    desc: 'Prayer. Every ally on the field (and you) is healed for 8 + 50% of your Worship power. Gathered 3 turns, it also frees them of every debuff.' }),
   sp_grace: P({ name: 'Grace of Heaven', kind: 'buff', mp: 30, cd: 3, target: 'self', everyone: true, status: [['def_up', 1, 'c', 0.2], ['mdef_up', 1, 'c', 0.2]], shield: { base: 6, power: 0.3 },
     desc: 'Prayer. Every ally on the field (and you) gets 20% more defence and magic defence and a barrier that soaks 6 + 30% of your Worship power of damage.' }),
   sp_sanctuary: P({ name: 'Sanctuary', kind: 'buff', mp: 30, cd: 3, range: 6, target: 'cell', aoe: 2, sanctuary: { dr: 0.3 },
@@ -139,7 +139,7 @@ export const SPIRIT_SKILLS = {
   sp_intercession: P({ name: 'Intercession', kind: 'buff', mp: 30, range: 5, target: 'ally', intercede: [1, 2, 3],
     desc: 'Prayer. One ally within 5 cells (or you) cannot drop below 1 HP for 1 turn; 2 if gathered 2 turns, 3 if 3.' }),
   sp_requiem: P({ name: 'Requiem', kind: 'heal', mp: 30, range: 4, target: 'ally', revive: [0.15, 0.3, 0.45], grace: { base: 3, power: 0.15, turns: 3 }, cleanseN: [99, 99, 99],
-    desc: 'Prayer. An ally who fell in this fight, lying within 4 cells, rises with 15% of their HP (30% at 2 turns, 45% at 3), freed of every ailment, and heals 3 + 15% of your Worship power each turn for 3 turns.' }),
+    desc: 'Prayer. An ally who fell in this fight, lying within 4 cells, rises with 15% of their HP (30% at 2 turns, 45% at 3), freed of every debuff, and heals 3 + 15% of your Worship power each turn for 3 turns.' }),
 
   // Spiritualist 42: a chant for the fight
   sp_exaltation: C({ name: 'Exaltation', kind: 'buff', mp: 24, aoe: 3, allies: true, status: [['empower', 1, 'c', 0.2]],
@@ -166,7 +166,7 @@ export const SPIRIT_SKILLS = {
   sp_two_edges: C({ name: 'Psalm of Two Edges', kind: 'heal', mp: 32, aoe: 3, both: { heal: { base: 6, power: 0.4 }, harm: { base: 6, power: 0.4, dtype: 'holy' } },
     desc: 'Chant. Within 3 cells of you, your allies (and you) are healed for 6 + 40% of your Worship power and your foes take as much holy damage.' }),
   sp_dawn: C({ name: 'Hymn of Dawn', kind: 'heal', mp: 32, aoe: 3, both: { cleanse: true, harm: { base: 10, power: 0.6, dtype: 'holy' }, harmTags: ['undead', 'demon'] },
-    desc: 'Chant. Within 3 cells of you, your allies (and you) are freed of every ailment, and undead and demon foes take 10 + 60% of your Worship power (holy).' }),
+    desc: 'Chant. Within 3 cells of you, your allies (and you) are freed of every debuff, and undead and demon foes take 10 + 60% of your Worship power (holy).' }),
   sp_exultation: C({ name: 'Exultation', kind: 'heal', mp: 32, aoe: 3, both: { grace: { base: 4, power: 0.2, turns: 3 }, foeStatus: [['slow', 0.8, 'c']] },
     desc: 'Chant. Within 3 cells of you, your allies (and you) heal 4 + 20% of your Worship power each turn for 3 turns, and your foes are Slowed (80% chance).' }),
 
@@ -185,7 +185,7 @@ export const SPIRIT_SKILLS = {
 
   // Spiritualist 60: once a battle, always gathered for 3 turns
   sp_miracle: P({ name: 'Miracle', kind: 'heal', mp: 60, uses: 1, fixed: 3, target: 'self', everyone: true, miracle: true,
-    desc: 'Prayer, once a battle, always gathered for 3 turns. Every ally on the field (and you) is healed to full and freed of every ailment, and every ally who fell in this fight gets back up with half their HP.' }),
+    desc: 'Prayer, once a battle, always gathered for 3 turns. Every ally on the field (and you) is healed to full and freed of every debuff, and every ally who fell in this fight gets back up with half their HP.' }),
   sp_choir: C({ name: 'Choir of Heaven', kind: 'buff', mp: 60, uses: 1, fixed: 3, aoe: 4, allies: true, choir: { turns: 4, base: 8, power: 0.5 },
     grace: { base: 5, power: 0.25, turns: 4 }, status: [['atk_up', 1, 4, 0.2], ['def_up', 1, 4, 0.2]],
     desc: 'Chant, once a battle, always gathered for 3 turns. For 4 turns you and every ally within 4 cells deal 20% more damage, have 20% more defence and heal 5 + 25% of your Worship power each turn; and at the start of each of your turns, every foe within 4 cells of you takes 8 + 50% of your Worship power (holy).' }),
@@ -208,7 +208,7 @@ const FALLEN_NAMES = {
 const FALLEN_TEXT = {
   sp_smite: 'Prayer. Your fallen light strikes one foe within 6 cells for 8 + 55% of your Worship power (fallen light: arcane), ×1.5 against undead and demons. It follows them wherever they go.',
   sp_two_edges: 'Chant. Within 3 cells of you, your allies (and you) are healed for 6 + 40% of your Worship power and every foe takes as much fallen-light damage (arcane: none resists it, none is healed by it).',
-  sp_dawn: 'Chant. Within 3 cells of you, your allies (and you) are freed of every ailment, and every foe takes 10 + 60% of your Worship power (fallen light: arcane; none resists it, none is healed by it).',
+  sp_dawn: 'Chant. Within 3 cells of you, your allies (and you) are freed of every debuff, and every foe takes 10 + 60% of your Worship power (fallen light: arcane; none resists it, none is healed by it).',
   sp_descent: 'Prayer, once a battle, always gathered for 3 turns. Fallen light pours over every foe on the field: 24 + 180% of your Worship power (arcane), ×2 against undead and demons.',
   sp_hallowed_ground: 'While you pray, every foe next to you takes 3 + 10% of your Worship power (fallen light: arcane) at the start of each of your turns.',
 };

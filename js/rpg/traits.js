@@ -31,9 +31,9 @@ export const TRAITS = {
   virtuoso: { name: 'Virtuoso', desc: 'The good things your songs give (courage, haste, rest) last 1 turn longer on everyone they touch.' },
   encore: { name: 'Encore', desc: 'From a stringed instrument: a song comes back a turn sooner, unless it puts a foe to sleep, charms, stuns or frightens it. A song already ready every other turn stays so.' },
   carry: { name: 'Carrying Note', desc: 'From a pipe or flute: a song you aim at someone or somewhere reaches 1 cell further.' },
-  resonance: { name: 'Resonance', desc: 'From a drum or tambourine: the ills your songs lay on a foe (weakness, a broken guard, slowness) last 1 turn longer. Never sleep, charm, stun or fear.' },
+  resonance: { name: 'Resonance', desc: 'From a drum or tambourine: the debuffs your songs put on a foe (weakness, a broken guard, slowness) last 1 turn longer. Never sleep, charm, stun or fear.' },
   harmony: { name: 'Harmony', desc: 'From a harp or lyre: your healing songs heal 30% more, and the regeneration your songs give is 30% stronger.' },
-  spiritbound: { name: 'Spirit-bound', desc: 'Hexes, fear, slow and every other ill your spirits lay on a foe cling to them 1 turn longer.' },
+  spiritbound: { name: 'Spirit-bound', desc: 'Hexes, fear, slow and every other debuff your spirits put on a foe cling to them 1 turn longer.' },
   brew: { name: 'Field Alchemy', desc: 'Potions and salves you use (on yourself or an ally) heal 50% more, and flasks you throw (Alchemist\'s Fire, holy water) hit 25% harder.' },
 };
 

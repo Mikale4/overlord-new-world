@@ -266,7 +266,7 @@ export function defineGear(add, W) {
     desc: 'A long flute of pale bone with holes no human hand bored. Played on a hill, the wind takes up the tune and carries it on. Presence +12 and 5% more, and Carrying Note.' });
   // drums: Resonance
   instr('tambourine', 'tambourine', 'wood', [1, 3], { name: 'Tambourine', pres: 2, mods: { traits: ['resonance'] }, value: 70, lvl: 3,
-    desc: 'A hoop of goatskin with brass jingles, shaken and struck on the hip. Presence +2, and Resonance (the ills your songs lay on a foe last 1 turn longer).' });
+    desc: 'A hoop of goatskin with brass jingles, shaken and struck on the hip. Presence +2, and Resonance (the debuffs your songs put on a foe last 1 turn longer).' });
   instr('tabor', 'drum', 'wood', [2, 4], { name: 'Tabor and Stick', pres: 7, mods: { traits: ['resonance'] }, value: 4200, lvl: 12, rarity: 'fine',
     desc: 'A small drum hung from the shoulder and beaten with a stick, which does for a foe\'s head as well. Soldiers fall into step with it: Presence +7, and Resonance.' });
   instr('thunderskin_drum', 'wardrum', 'storm', [3, 5], { w: SONG, name: 'Thunderskin Drum', pres: 12, mods: { traits: ['resonance'], presPct: 0.05 }, value: 34000, lvl: 28, rarity: 'rare',
@@ -326,5 +326,5 @@ export function defineGear(add, W) {
     desc: 'A little silver tuning fork on a chain that rings on its own when you start to nod: you cannot be put to Sleep. Presence +6.' });
   bard('virtuoso_signet', { name: 'Signet of the Virtuoso', type: 'acc', slot: 'acc', pres: 9, attr: { cha: 2 }, mods: { presPct: 0.05 }, value: 105000, weight: 0, lvl: 33, rarity: 'legend',
     desc: 'A gold signet cut with a lyre, sealed on the letters of the greatest players of the age. Charisma +2, Presence +9 and 5% more.' });
-  if (OVERHAUL) defineNewGear(wpn); // the class overhaul's eight new kinds (data/newgear.js)
+  if (OVERHAUL) defineNewGear(wpn, add); // the class overhaul's eight new kinds, and the stones of the Great Work (data/newgear.js)
 }

@@ -25,7 +25,7 @@ const { RNG } = await import('../js/core/math.js');
 const CANON = []; defineCanonGear((id) => CANON.push(id), WEAPONS);
 const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 const hero = (equip = {}, lvl = 90, cls = 'fighter') => {
-  const c = CH.newCharacter({ name: 'H', race: 'human', cls, isPlayer: true, attrs: { str: 14, dex: 12, con: 12, int: 12, wis: 10, cha: 10 } });
+  const c = CH.newCharacter({ name: 'H', race: 'human', cls, isPlayer: true, rollSeed: 11, attrs: { str: 14, dex: 12, con: 12, int: 12, wis: 10, cha: 10 } });
   for (let i = 1; i < lvl; i++) { c.pendingLevels = 1; CH.addClassLevel(c, cls); }
   Object.assign(c.equip, equip);
   return c;
@@ -109,7 +109,7 @@ test('every piece comes from somewhere, and its holders carry it into battle', a
 test('Razor Edge cuts through armour, the Amulet of Immortality mends, Houyi\'s Bow ignores protection against shots', () => {
   // (a fighter's rolled passives can add their own armour-cutting: measure the sword's share on one hero)
   const edged = hero({ main: 'razor_edge' }), own = CH.derived(edged).ignoreDef;
-  delete edged.equip.main;
+  edged.equip.main = 'longsword_iron'; // (some of those want a blade in hand)
   assert.ok(Math.abs(own - CH.derived(edged).ignoreDef - 0.6) < 1e-9, `Razor Edge adds 0.6 (${own})`);
   assert.equal(CH.derived(hero({ acc1: 'amulet_immortality' })).regen, 0.05);
   const foe = unitFromMonster('death_knight', 'enemy', { lvl: 35 });

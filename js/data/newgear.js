@@ -34,7 +34,8 @@ export const NEW_NAMED = [
 ];
 
 // Taken in by data/gear.js: wpn is its own shape for a weapon.
-export function defineNewGear(wpn) {
+export function defineNewGear(wpn, add) {
+  for (const [id, o] of Object.entries(STONES)) add(id, { type: 'acc', slot: 'acc', weight: 0.2, ...o });
   for (const [kind, id, name, L, metal, { w, ...o }, desc] of NEW_NAMED) {
     const q = NEW_RATIO[kind] * F, r = Math.round;
     const caster = kind === 'orb' || kind === 'grimoire' ? { matk: r((6 + 0.45 * L) * F) } : kind === 'scepter' ? { matk: r((3 + 0.25 * L) * F), heal: r((5 + 0.35 * L) * F) } : kind === 'scythe' ? { matk: r((3 + 0.2 * L) * F) } : {};
@@ -42,6 +43,27 @@ export function defineNewGear(wpn) {
   }
 }
 const VIS = { warhammer: 'hammer' };
+
+// The Great Work (docs/CLASS_PLAN.md: "Philosopher works toward the Philosopher's Stone; the Grand Alchemist makes it and
+// can raise a friend once a battle"): a black stone, whitened, and reddened, each worn as a trinket on the way there. The
+// raising (data/abilities.js elixir_of_life) is a Grand Alchemist's alone: grantsFor, rpg/character.js itemGrants.
+export const STONES = {
+  black_stone: { name: 'The Black Stone', matk: 4, mods: { gild: 0.005 }, value: 1500, lvl: 20, rarity: 'rare',
+    desc: 'The first stage of the Great Work: a lump like burnt porridge that took a day, a gemstone and twenty gold. It smells dreadful. This is a very good sign.' },
+  white_stone: { name: 'The White Stone', matk: 8, mp: 15, mods: { gild: 0.01, mpRegen: 0.02 }, value: 8000, lvl: 30, rarity: 'rare',
+    desc: 'The second stage of the Great Work. It is white all the way through and always a little damp, like something that has just finished crying and feels better.' },
+  philosophers_stone: { name: 'The Philosopher\'s Stone', matk: 14, hpPct: 0.1, mods: { gild: 0.015, regen: 0.04 }, grants: ['elixir_of_life'], grantsFor: 'jw_grand_alchemist', value: 45000, lvl: 40, rarity: 'legend',
+    desc: 'The end of the Great Work: red, heavy, warm as an egg. Shave a little into iron and it is gold by supper. Shave a little into wine, and somebody who was gone sits up and asks what day it is.' },
+};
+// cls: the maker's class (you, or somebody with you). coin: copper that goes into the pot. keep: needed, not used up.
+// pays: copper that comes out. daily: once a day. (game/game.js craft, craftProblem)
+const work = (o) => ({ n: 1, station: 'alchemy', skill: 'alchemy', ...o });
+export const STONE_RECIPES = [
+  work({ id: 'black_stone', out: 'black_stone', in: { gemstone: 1, bone_dust: 4, alchemist_fire: 2 }, coin: 2000, lvl: 45, mins: 480, cls: 'ja_philosopher' }),
+  work({ id: 'white_stone', out: 'white_stone', in: { black_stone: 1, storm_glass: 1, holy_water: 4, mana_potion: 2 }, coin: 10000, lvl: 65, mins: 600, cls: 'ja_philosopher' }),
+  work({ id: 'philosophers_stone', out: 'philosophers_stone', in: { white_stone: 1, ember_core: 3, snakestone: 1 }, coin: 50000, lvl: 78, mins: 720, cls: 'jw_grand_alchemist' }),
+  work({ id: 'philosophers_gold', out: null, name: 'Gold, out of iron', in: { iron_ingot: 10 }, keep: 'philosophers_stone', pays: 2000, daily: true, lvl: 78, mins: 60, cls: 'jw_grand_alchemist' }),
+];
 
 // Plain ones on the shelf, and the named ones by guild rank (data/treasure.js SHOP_RANKS)
 export const NEW_STOCK = {

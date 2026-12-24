@@ -494,8 +494,8 @@ Solo worlds keep their clock exactly as now. In co-op:
 ### Death
 In solo, dying ends the game and you load a save. A shared world cannot be loaded back, so death needs its own rule.
 - You fall where you died and stay down until you choose to wake: there is no timer. While you lie there a party
-  member or any other player can bring you back with a skill that raises the fallen (Raise Dead, Resurrection and the like), with no other loss. (There is no
-  item that revives in the game yet.)
+  member or any other player can bring you back with a skill that raises the fallen (Raise Dead, Resurrection and the like, or the
+  Philosopher's Stone in a Grand Alchemist's hands), with no other loss.
 - When you choose to wake, you come to at the nearest temple, Injured, and pay the priests' fee.
 - **A fraction of the gold you were carrying drops where you died**, in a pouch anyone can take: your killer, a
   passer-by, or you if you get back first. The rest stays with you, and gold kept in your chests or guild vault is

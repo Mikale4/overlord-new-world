@@ -71,7 +71,7 @@ export const Arts = {
       if (A.reap) add(A.reap * Math.min(5, u.arFelled || 0), 'Harvest');
     }
     add(this.arFriends(u, 'inspire', 3), 'Inspired');
-    if (ab.perIll) add(ab.perIll * this.arIlls(t), 'Ills');
+    if (ab.perIll) add(ab.perIll * this.arIlls(t), 'Debuffs');
     return { m, notes };
   },
   // The share of a blow that is felt (damage)

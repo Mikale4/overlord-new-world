@@ -7,7 +7,7 @@ import { defineCanonGear } from './canon_gear.js';
 import { defineCanonItems } from './canon_items.js';
 import { defineLegends } from './legends.js';
 import { defineSets } from './sets.js';
-import { NEW_RECIPES, NEW_KIND_TEXT } from './newgear.js';
+import { NEW_RECIPES, STONE_RECIPES, NEW_KIND_TEXT } from './newgear.js';
 import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
 import { AFFIXES, FORGE_SLOTS, FORGED_RE, ESSENCE_RE, groupOf, parseCode, forgeId, forgeParts, essenceId, forgedItem, essenceItem } from './affixes.js';
 
@@ -386,7 +386,7 @@ for (const [id, a] of Object.entries(CANON_MARTIAL)) {
   add('manual_' + id, { name: 'Manual: ' + name, type: 'book', value: 400 + (a.sp || 6) * 120, weight: 1, teaches: id, canon: true, rarity: (a.sp || 0) >= 12 ? 'fine' : 'common',
     desc: `The martial art ${name}, written down by someone who had mastered it, drills and all. Two hours of practice teach it to anyone who fights by trade.` });
 }
-add('tome_negative_energy', { name: 'Tome of Negative Energy', type: 'book', value: 2400, weight: 1, desc: 'Forbidden study of death magic. A requirement for the Necromancer class.', rarity: 'fine' });
+add('tome_negative_energy', { name: 'Tome of Negative Energy', type: 'book', value: 2400, weight: 1, desc: OVERHAUL ? 'Forbidden study of death magic. It teaches nothing to a reader without a teacher, but somebody who works with the dead would be glad of it.' : 'Forbidden study of death magic. A requirement for the Necromancer class.', rarity: 'fine' });
 add('die_renewal', { name: 'Die of Renewal', type: 'material', stack: true, value: 1000, weight: 0.1, rarity: 'uncommon', desc: 'Carry to unlock Reroll beside Keep at level-up. Each reroll spends one die to change this level’s skills and passives wherever another result is possible.' });
 add('seal_choice', { name: 'Seal of Choice', type: 'material', stack: true, value: 1500, weight: 0.1, rarity: 'rare', desc: 'Carry to choose each skill and passive at one level-up. Takes priority over the Die of Renewal. One seal is spent when you confirm.' });
 // (the class tree: nothing is left to the dice, so neither has a use; the Magicians' Guild no longer sells them, and
@@ -627,7 +627,7 @@ export const RECIPES = [
   { id: 'flamberge', out: 'flamberge', n: 1, in: { greatsword_mithril: 1, ember_core: 4 }, station: 'anvil', skill: 'smithing', lvl: 45, mins: 360 },
   { id: 'dragonscale_mail', out: 'dragonscale_mail', n: 1, in: { dragon_scale: 6, mithril_ingot: 2, leather: 4 }, station: 'anvil', skill: 'smithing', lvl: 55, mins: 600 },
   { id: 'dragontooth_halberd', out: 'dragontooth_halberd', n: 1, in: { halberd_orichalcum: 1, dragon_scale: 2, ember_core: 3 }, station: 'anvil', skill: 'smithing', lvl: 58, mins: 480 },
-  ...(OVERHAUL ? NEW_RECIPES : []), // (data/newgear.js)
+  ...(OVERHAUL ? [...NEW_RECIPES, ...STONE_RECIPES] : []), // (data/newgear.js)
 ];
 
 // Thrown flasks: some only harm certain kinds (holy water burns undead and demons, nothing else).

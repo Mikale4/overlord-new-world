@@ -1846,7 +1846,7 @@ export class BattleView {
       const name = this.sel.item ? ITEMS[this.sel.item].name : A.name;
       const gather = A?.worship && this.sel.charge ? ` <small>gathered ${this.sel.charge} turn${this.sel.charge > 1 ? 's' : ''}${A.target === 'cell' ? ': a mark foes can see and step out of' : A.target === 'enemy' || A.target === 'ally' ? ': it follows them' : ''}</small>` : '';
       return `<div class="bt-aim"><span class="sk-ic ${A?.dtype && A.dtype !== 'weapon' ? 'el-' + A.dtype : ''}">${icon(this.sel.item ? 'flask' : abilityIcon(A))}</span><div class="bt-aim-tx"><div class="bt-hint"><b>${esc(name)}</b>${gather} — ${this.touch ? 'tap a lit tile, then tap again to confirm' : 'hover to preview, click to use'}.</div>
-        ${A ? `<div class="bt-skillinfo"><p>${esc(A.desc || '')}</p><div class="facts">${abilityFacts(this.sel.ab).map((f) => `<span>${esc(f)}</span>`).join('')}</div></div>` : `<div class="bt-skillinfo"><p>${esc(ITEMS[this.sel.item].desc || '')}</p></div>`}</div>
+        ${A ? `<div class="bt-skillinfo"><p>${esc(A.desc || '')}</p><div class="facts">${abilityFacts(this.sel.ab, u?.s).map((f) => `<span>${esc(f)}</span>`).join('')}</div></div>` : `<div class="bt-skillinfo"><p>${esc(ITEMS[this.sel.item].desc || '')}</p></div>`}</div>
         <div class="bt-cmds">${cmd('back', 'x', 'Cancel', 'Esc', 'class="cmd main"')}</div></div>`;
     }
     const V = this.skillView(u);

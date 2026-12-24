@@ -408,7 +408,7 @@ export const Racial = {
       const n = Math.min(Math.round(t.maxHp * 0.25), t.maxHp - t.hp);
       t.hp += n;
       t.statuses.push({ id: 'molted', turns: 2, fresh: this.isOpen(t) });
-      this.emit({ type: 'heal', uid: t.uid, amount: n, text: `${t.name} splits its shell and steps out of it, whole and soft. (Molt: +${n} HP, ailments shed, Defence −40% for 2 turns)` });
+      this.emit({ type: 'heal', uid: t.uid, amount: n, text: `${t.name} splits its shell and steps out of it, whole and soft. (Molt: +${n} HP, debuffs shed, Defence −40% for 2 turns)` });
     }
   },
 

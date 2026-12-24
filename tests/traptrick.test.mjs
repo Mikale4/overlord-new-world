@@ -799,9 +799,9 @@ test('every heal and spell tag names the power battle uses for it', async () => 
   let n = 0;
   for (const [id, A] of Object.entries(ABILITIES)) {
     if (A.kind === 'passive') continue;
-    const tags = abilityFacts(id).filter((t) => / of (Trick|Worship|Healing|Nature|Spell|your best) power|of Presence/.test(t));
+    const tags = abilityFacts(id).filter((t) => !t.startsWith('Highest power') && / of (Trick|Worship|Healing|Nature|Spell|your highest) power|of Presence/.test(t));
     if (!tags.length) continue;
-    const want = A.best && A.school !== 'trick' && A.school !== 'worship' ? 'your best power' : name[Battle.prototype.spellPower.call(B, u, A)];
+    const want = A.best && A.school !== 'trick' && A.school !== 'worship' ? 'your highest power' : name[Battle.prototype.spellPower.call(B, u, A)];
     for (const t of tags) { assert.ok(t.includes(want), `${id}: "${t}" should name ${want}`); n++; }
   }
   assert.ok(n > 50, 'tags checked');

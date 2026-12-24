@@ -50,11 +50,11 @@ const PM = {
 // how each of those battle passives reads
 export const ART_TEXT = {
   lastStand: (v) => `the less health you have, the harder you hit (up to +${pc(v)} damage)`, hardy: (v) => `the less health you have, the less you are hurt (up to −${pc(v)} damage taken)`,
-  opener: (v) => `+${pc(v)} damage to a foe at full health`, finisher: (v) => `+${pc(v)} damage to a foe under 30% health`, exploit: (v) => `+${pc(v)} damage to a foe suffering any ill`,
+  opener: (v) => `+${pc(v)} damage to a foe at full health`, finisher: (v) => `+${pc(v)} damage to a foe under 30% health`, exploit: (v) => `+${pc(v)} damage to a foe with any debuff on them`,
   momentum: (v) => `+${pc(v)} damage for each turn you have taken this battle (up to 5)`, packDmg: (v) => `+${pc(v)} damage for each friend next to your target (up to 3)`, lone: (v) => `+${pc(v)} damage while no friend is within 3 cells of you`,
   thorns: (v) => `whoever hits you up close takes ${pc(v)} of it back`, thrift: (v) => `${pc(v)} chance that a skill costs nothing`, fresh: (v) => `${pc(v)} chance that a skill is ready again at once`,
   echo: (v) => `${pc(v)} chance that an attack skill or spell strikes a second time at half strength (the plain Attack aside)`, dmgRed: (v) => `you take ${pc(v)} less damage`, cover: (v) => `friends within 2 cells take ${pc(v)} less damage`,
-  inspire: (v) => `friends within 3 cells deal ${pc(v)} more damage`, ailPct: (v) => `the ills you lay land ${pc(v)} more often`, ailTurns: (v) => `the ills you lay last ${v} turn${v > 1 ? 's' : ''} longer (not stuns, sleep, charm or fear)`,
+  inspire: (v) => `friends within 3 cells deal ${pc(v)} more damage`, ailPct: (v) => `your debuffs are ${pc(v)} likelier to land (a 50% chance becomes ${pc(0.5 * (1 + v))})`, ailTurns: (v) => `your debuffs last ${v} turn${v > 1 ? 's' : ''} longer (not stuns, sleep, charm or fear)`,
   dotPct: (v) => `your poison, burns and bleeding hurt ${pc(v)} more`, healUp: (v) => `healing does ${pc(v)} more for you`, summonPct: (v) => `what you summon has ${pc(v)} more health and damage`,
   farDmg: (v) => `+${pc(v)} damage for each cell past 3 between you and the foe (up to 5)`, runDmg: (v) => `+${pc(v)} damage for each cell you moved this turn (up to 5)`, killSp: (v) => `a kill gives back ${pc(v)} of your SP and MP`,
   critSp: (v) => `a critical hit gives back ${v} SP`, first: () => 'you take the first turn of the battle, or one of the first', gild: (v) => `+${pc(v)} damage for each time your purse doubles past 100 copper (up to 10)`,
@@ -139,7 +139,7 @@ const say = (id, v, foe) => {
 };
 const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 export function skillText(A) {
-  const out = [], P = A.school === 'trick' ? 'Trick power' : A.best ? 'your best power' : A.school === 'song' ? 'Presence' : A.stat === 'heal' || A.school === 'divine' ? 'Healing power' : A.school === 'nature' || A.school === 'spirit' ? 'Nature power' : 'Spell power';
+  const out = [], P = A.school === 'trick' ? 'Trick power' : A.best ? 'your highest power' : A.school === 'song' ? 'Presence' : A.stat === 'heal' || A.school === 'divine' ? 'Healing power' : A.school === 'nature' || A.school === 'spirit' ? 'Nature power' : 'Spell power';
   const R = A.requires;
   if (R?.shield) out.push('Needs a shield.');
   else if (R?.weapon) out.push(`Needs ${R.unarmed ? 'bare fists, wraps, knuckles or a staff' : ({ sword: 'a sword', katana: 'a katana or sword', bow: 'a bow', gun: 'a gun', dagger: 'a dagger or kunai', whip: 'a whip', axe: 'an axe', spear: 'a spear, halberd or javelin', rapier: 'a rapier', scythe: 'a scythe', hammer: 'a warhammer, mace or club', javelin: 'a javelin or spear', fans: 'war fans', shuriken: 'shuriken or kunai', greatsword: 'a greatsword, greataxe, warhammer or halberd' })[R.weapon[0]] || `a ${R.weapon[0]}`}.`);
@@ -163,7 +163,7 @@ export function skillText(A) {
   if (A.backBonus) out.push('Hits much harder from behind.');
   for (const [k, v] of Object.entries(A.vs || {})) out.push(`×${v} against ${k === 'undead' ? 'the undead' : `${k}s`}.`);
   if (A.lowHp) out.push(`×${A.lowHp.mul} on a foe under ${pc(A.lowHp.under)} health.`); if (A.execute) out.push(`A foe left under ${pc(A.execute)} health dies outright (never a boss).`);
-  if (A.perIll) out.push(`+${pc(A.perIll)} damage for each ill on them.`); if (A.burst) out.push('All the harm still to come from their poison, burns and bleeding lands at once.');
+  if (A.perIll) out.push(`+${pc(A.perIll)} damage for each debuff on them.`); if (A.burst) out.push('All the harm still to come from their poison, burns and bleeding lands at once.');
   if (A.bounce) out.push(`Leaps on to ${A.bounce} more foe${A.bounce > 1 ? 's' : ''} nearby.`); if (A.push) out.push(`Throws them back ${A.push} cell${A.push > 1 ? 's' : ''}.`); if (A.pull) out.push(`Drags them ${A.pull} cell${A.pull > 1 ? 's' : ''} toward you.`);
   if (A.lifesteal) out.push(`Heals you by ${pc(A.lifesteal)} of the damage.`); if (A.mpSteal) out.push(`Takes MP from them, ${pc(A.mpSteal)} of the damage.`);
   if (A.delay) out.push('Their next turn comes later.'); if (A.dispel) out.push('Tears away what magic protects them.');
@@ -180,7 +180,7 @@ export function skillText(A) {
   const byT = {};
   for (const [id, , t, v] of A.selfStatus || []) (byT[t] ||= []).push(say(id, v));
   for (const [t, l] of Object.entries(byT)) out.push(`${A.allies ? (A.everyone ? 'Your whole side has' : `You and every friend within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} have`) : 'You have'} ${list(l)} ${TURNS(+t)}.`);
-  if (A.cleanse) out.push(A.cleanse === 'all' || A.cleanse.length > 6 ? 'Every ill is lifted.' : 'Poison, burns, bleeding, blindness and festering are cured.');
+  if (A.cleanse) out.push(A.cleanse === 'all' || A.cleanse.length > 6 ? 'Every debuff is lifted.' : 'Poison, burns, bleeding, blindness and festering are cured.');
   if (A.again) out.push(`${A.kind === 'buff' && !told ? `A friend up to ${n} cells away takes` : 'They take'} another turn at once.`); if (A.ground) out.push(`Leaves ${({ fire: 'fire', brambles: 'brambles', smoke: 'smoke', holy: 'holy ground', unholy: 'defiled ground', spirit: 'a spirit circle', bones: 'a wall of bones' })[A.ground[0]]} there ${TURNS(A.ground[1])}.`);
   if (A.blink) out.push(`Move at once to a free cell up to ${A.blink} away.`); if (A.reveal) out.push('Nothing near can stay hidden.'); if (A.draw) out.push(`You draw ${A.draw > 1 ? `${A.draw} cards` : 'a card'}.`); if (A.quick) out.push('It does not use up your action.'); if (A.still) out.push('Only before you move.'); if (A.uses) out.push(A.uses > 1 ? `${A.uses} times a battle.` : 'Once a battle.');
   return out.join(' ');

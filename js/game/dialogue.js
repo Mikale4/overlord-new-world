@@ -1012,7 +1012,7 @@ function careerOptions(g, n, ent, opts) {
     else opts.push({ label: 'Where in the city could I open a shop?', fn: () => premisesMenu(g, n, ent, ['er_stall', 'er_shop']) });
   }
   // ordination (rpg/careers.js): what the Priest class asks for. Father Anselm in E-Rantel, the chapel priest in the capital.
-  if ((n.id === 'priest_er' || n.id === 'cap_priest') && (CH.levelsAs(pc(g), 'cleric') > 0 || S.flags.temple_ordained)) opts.push({ label: S.flags.temple_ordained ? 'About my vows...' : 'I want to be ordained a priest of the Four.', fn: () => ordainMenu(g, n, ent) });
+  if ((n.id === 'priest_er' || n.id === 'cap_priest') && (CH.levelsAs(pc(g), 'cleric') > 0 || S.flags.temple_ordained)) opts.push({ label: S.flags.temple_ordained ? 'About my vows...' : OVERHAUL ? 'How does a cleric become a priest of the Four?' : 'I want to be ordained a priest of the Four.', fn: () => ordainMenu(g, n, ent) });
   if (n.id === 'carne_chief' && B.licence) opts.push({ label: 'Could I sell goods from a corner of your store?', fn: () => premisesMenu(g, n, ent, ['carne_corner']) });
   if (n.id === 'way_keeper') {
     if (B.licence) opts.push({ label: 'Could I keep a stall in your yard?', fn: () => premisesMenu(g, n, ent, ['way_stall']) });
@@ -1140,9 +1140,15 @@ function titleMenu(g, n, ent) {
     back,
   ] };
 }
-// Asking to be ordained: the vows, the anointing and the blessing, an hour at the altar. Opens the Priest class.
+// Asking to be ordained: the vows, the anointing and the blessing, an hour at the altar. Opens the Priest class. Under
+// the class tree a mentor teaches it, so the temple takes no gift for it: it sends you to her.
 function ordainMenu(g, n, ent) {
   const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  if (OVERHAUL) {
+    const vows = S.flags.temple_ordained ? '"You took the vows. Keep them: heal whoever comes to you, and keep the lamps lit."' : '"The vows are four lines long. Anybody can say them. It is the forty years after that want teaching."';
+    const done = pc(g).taught?.ja_priest || pc(g).classes?.ja_priest;
+    return { who: n.name, text: `${vows}\n\n${done ? '"And you have learned it from the right person. I can tell by your hands. She makes everybody wash them."' : MT.askFor(g, n, 'ja_priest')}`, opts: [back] };
+  }
   if (S.flags.temple_ordained) return { who: n.name, text: '"You took the vows. Keep them: heal whoever comes to you, and keep the lamps lit."\n\n(You are a priest of the Four. The Priest class opens once you meet its other conditions: see the class list.)', opts: [back] };
   const q = CAR.ordinationCheck(S, g.careerCtx());
   const intro = q.undead

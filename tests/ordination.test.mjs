@@ -2,6 +2,7 @@
 // Anselm in E-Rantel (or the capital's chapel priest) does it for a cleric who has served, whom the temple knows, whose
 // heart is not dark and who brings the gift. The rite's holy water shows an undead for what it is, so a ghost cleric is
 // ordained only with a good heart and a name the town will vouch for.
+import './old_classes.mjs'; // (under the class tree a mentor teaches it: tests/vows.test.mjs)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

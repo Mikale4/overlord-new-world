@@ -289,7 +289,7 @@ sp('pantheon', 'Pantheon', 11, 'divine', 'summon', { ...SUPER, target: 'cell', r
 sp('ia_shub_niggurath', 'Iä Shub-Niggurath', 11, 'necro', 'spell', { ...SUPER, target: 'self', aoe: 30, dtype: 'negative', ...roll(11, 0.5), slay: [0.6], summonAfter: { id: 'dark_young', n: 2, turns: 6 } },
   (a) => `A dark sacrifice: ${D(a)} to every living enemy on the field, each of whom may die outright (instant death by levels: 18% on one of your own level, more for every level you have over them; not bosses), and two Dark Young rise to fight for you for 6 turns.`);
 sp('wish_upon_a_star', 'Wish Upon a Star', 11, 'arcane', 'buff', { ...SUPER, target: 'self', wish: true, xpCost: 0.5 },
-  'A wish, paid for in experience (half of what your next level needs): everyone on your side is healed in full and every ailment lifted.');
+  'A wish, paid for in experience (half of what your next level needs): everyone on your side is healed in full and every debuff lifted.');
 sp('dark_dream', 'Dark Dream', 11, 'arcane', 'debuff', { ...SUPER, target: 'self', aoe: 30, status: [['sleep', 1, 3]], sure: true },
   'Every enemy on the field falls into a dark sleep for 3 turns (bosses may resist).');
 sp('end_of_earth', 'End of Earth', 11, 'nature', 'spell', { ...SUPER, target: 'self', aoe: 30, dtype: 'blunt', ...roll(11, 0.8), status: [['stun', 0.5, 1]] },

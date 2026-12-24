@@ -1386,6 +1386,27 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Equipment slots with level requirements; class training decides which weapons and armour ranks you can use
   without penalty (others are allowed but cost accuracy, evasion and spellcasting). 231 items, materials from iron to
   adamantite. Hand wraps and knuckles add to bare-fist damage.
+- **How a debuff lands.** Its listed chance is first weighed against what resists it (Magic Defence for spells and the
+  mind, Fortitude for the body): from about a third of it on somebody far too tough, up to a tenth more on somebody
+  weak; a boss takes only 40% of that. A passive that makes your debuffs likelier to land then multiplies what is left:
+  with +20%, 50% becomes 60%, not 70%, and 30% becomes 36%.
+- **"Your highest power".** The skills of the races and of the crafts work with whichever is highest of five numbers on your
+  Character screen: Spell power, Nature power, Healing power, Presence or Technique. It is not an attribute itself, but
+  each grows mostly from one: Intelligence, Wisdom (Nature and Healing), Charisma, and for Technique the attribute of the
+  weapon in your hand. The skill's window, the cards you choose from when you level and the bar where you aim it in
+  battle all say which one it is for that character right now, and how much.
+- **The Philosopher's Stone** (the Alchemist's third road; every number here is this game's own). With an Alchemist of any
+  kind along, the alchemy table shows **The Great Work**: three stones, each made from the last, by you or by whoever
+  is with you and has the class.
+  - **The Black Stone:** a Philosopher, Alchemy 45, 20 gold, 8 hours. Worn: +4 spell power, and +0.5% damage each time
+    your purse doubles past 1 gold (10 times at most, as with all such powers).
+  - **The White Stone:** a Philosopher, Alchemy 65, 1 platinum, 10 hours. Worn: +8 spell power, +15 MP, 2% of your MP
+    back a turn, +1% damage a doubling.
+  - **The Philosopher's Stone:** a Grand Alchemist, Alchemy 78, 5 platinum, 12 hours. Worn: +14 spell power, +10% HP, 4%
+    of your HP back a turn, +1.5% damage a doubling. In a Grand Alchemist's hands, and nobody else's, it also grants
+    **Elixir of Life**: once a battle, for 30 MP, a friend who has fallen within 3 cells gets back up with 60% of their HP.
+    It mends a battle wound between fights and raises a fallen player in an online world. Auto uses it.
+  - With the Stone worn or in the pack, a Grand Alchemist can turn ten bars of iron into 20 gold, once a day.
 - **An Alchemist's brews** (the owner's idea; every number here is this game's own). An Alchemist can hold one of
   the flasks they already carry in the weapon hand and fight with it. Each attack throws a flask of it (range 1–4).
   Intelligence aims it and adds to its damage, as Dexterity does for a bow. The flask in hand is the one they brew
@@ -1926,14 +1947,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   realm (standing +20 there; guards who stop you stand down). The adventurers for hire take a monster with a name:
   Belliba and Gagaran at standing 30, Moknach at 40, Ilse Morrow at 50, Lakyus only at 70 with karma 150 (she sees
   the dead through any disguise), Tia and Tina whatever you are; Igvarge never.
-- **Ordination opens the Priest class.** Ask Father Anselm at E-Rantel's temple (or the chapel priest in the
-  capital) to be ordained a priest of the Four. The temple ordains a cleric who has served (Cleric 5), whom it
-  knows (standing with the temple 10: a 500c gift at the altar is +10, and so is
-  Father Anselm's errand with holy water to Carne), whose heart is not
-  dark (karma 50), for a gift of 1,000c; the rite takes an hour. Its holy water shows an undead for what it is
-  through any disguise, so a ghost or other undead cleric needs karma 150 and standing 50 as well, and any monster
-  seen for one needs that standing. Father Anselm is wary of a monster, never violent, so the dead can ask him. The
-  Priest class then wants its other conditions (Cleric 5, 400 HP healed in all).
+- **The temple does not sell the Priest class.** A mentor teaches it, as every class. A cleric who asks Father Anselm at
+  E-Rantel's temple (or the chapel priest in the capital) how to become a priest of the Four is told who does, and
+  she is marked on the map. Vows taken before the class tree came still stand, and he will speak of them. Father
+  Anselm is wary of a monster, never violent, so the dead can ask him too.
 - **Gifts at a temple's altar buy back a bad name, up to a point.** Give 50c, 5, 25, 50, 100 or 250 gold, each at the
   same rate: a point of karma for every 25c (5 gold is +20, 100 gold +400), and the temple's standing a point for
   every 50c. Each gift shows what it will buy before you give it, the altar shows your karma and your purse, and
@@ -1941,8 +1958,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   in one go: from Evil, enough to be counted Neutral (−149); from there, enough to reach 100. **No gold buys karma
   past 100.** A gift that would take you past it buys only up to 100; at 100 or more a gift buys none (the temple
   still thanks you, and its standing still rises) until your karma falls below 100 again. Karma earned past 100 by
-  deeds is never taken back by giving. So a name the Four count Good (150), and the karma 150 an undead cleric needs
-  to be ordained, have to be earned. The undead can give, though the altar will not hear them pray.
+  deeds is never taken back by giving. So a name the Four count Good (150) has to be earned. The undead can give, though the altar will not hear them pray.
 - How well you are hidden shows as Disguise on the inventory
   screen: a Traveller's Hood & Mask 70%, a closed helm 80%, a cloak over either +10%, and heavy body armour with
   them +15% (95% at most). The hood alone is enough for shops, the Guild and hired swords to deal with you, but

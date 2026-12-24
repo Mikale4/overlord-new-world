@@ -8,7 +8,7 @@ import * as DF from '../rpg/difficulty.js';
 import { RACES, RACE_ORDER, ORIGINS } from '../data/races.js';
 import { NEW_RACES } from '../rpg/moveover.js';
 import { CLASSES, BASE_CLASSES, DEED_NAMES } from '../data/classes.js';
-import { ABILITIES, abilityFacts, STATUS_NAMES } from '../data/abilities.js';
+import { ABILITIES, abilityFacts, highestPower, STATUS_NAMES } from '../data/abilities.js';
 import { FAMILY_NAME, rcId } from '../data/raceclass.js';
 import { FORM_OF, CALLING_NAME, CALLING_WHO, CALLING_ORDER } from '../data/callings.js';
 import { ITEMS, RECIPES, RARITY_COLOR, WEAPONS, isEquip, canTemper } from '../data/items.js';
@@ -193,6 +193,9 @@ import { auraOptions } from '../render/auras.js';
 import { AB_ROLES, abRole } from './abroles.js';
 import { weaponFxOptions } from '../render/weaponfx.js';
 import { battleFxOptions } from '../game/battlecine.js';
+// The numbers a skill that works with "your highest power" is measured by, when it is somebody's (abilities.js highestPower)
+const numbersOf = (id, c) => (ABILITIES[id]?.best && c?.attrs ? CH.derived(c) : null);
+const powerNow = (id, c) => { const t = highestPower(ABILITIES[id], numbersOf(id, c)); return t ? `<small class="rc-now">${esc(t)}</small>` : ''; };
 export class UI {
   constructor(game) {
     this.g = game;
@@ -694,7 +697,7 @@ export class UI {
     const p = el('div', 'skillpop rollpop');
     const card = (x) => {
       const f = CH.slotForm(o.c, o.cls, x), A = ABILITIES[f];
-      return `<button type="button" class="roll-card" data-pick="${x}"><b>${esc(A.name)}</b><small>${esc(A.kind === 'passive' ? 'passive' : A.kind)}${A.tier ? ' · tier ' + A.tier : ''}${o.now === f ? ' · yours now' : ''}</small><p>${esc(A.desc)}</p></button>`;
+      return `<button type="button" class="roll-card" data-pick="${x}"><b>${esc(A.name)}</b><small>${esc(A.kind === 'passive' ? 'passive' : A.kind)}${A.tier ? ' · tier ' + A.tier : ''}${o.now === f ? ' · yours now' : ''}</small><p>${esc(A.desc)}</p>${powerNow(f, o.c)}</button>`;
     };
     p.innerHTML = `<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Cancel">${icon('x')}</button>
       <h3>${esc(o.title)}</h3><p class="sp-kind">${esc(o.note)}</p>
@@ -1146,7 +1149,7 @@ export class UI {
       <h3>${icon(abilityIcon(A))} ${esc(A.name)}</h3><div class="sp-kind">${esc(this.abilityKind(A))}</div>
       <p>${esc(A.desc || '')}</p>
       ${when ? `<p class="sp-when">Works only with ${esc(when)}.</p>` : ''}
-      <div class="facts">${abilityFacts(id).map((f) => `<span>${esc(f)}</span>`).join('')}</div>
+      <div class="facts">${abilityFacts(id, numbersOf(id, c)).map((f) => `<span>${esc(f)}</span>`).join('')}</div>
       ${c && CH.handsNeed(c, id) ? `<p class="poff">${esc(c.name)} cannot use it: ${esc(CH.handsNeed(c, id).replace(/^N/, 'n'))}.</p>` : b ? (b.active ? `<p class="pnow">For ${esc(c.name)} right now: ${esc(CH.passiveEffectText(b) || 'active')}</p>` : `<p class="poff">Off for ${esc(c.name)} right now: ${esc(b.why)}.</p>`) : ''}
       ${id === 'uq_human' ? this.talentsHTML(c) : ''}
       ${this.formsHTML(id, c)}
@@ -1208,7 +1211,7 @@ export class UI {
     const state = hands ? `<div class="poff">Cannot use — ${esc(hands)}</div>` : b ? (b.active ? `<div class="pnow">Now: ${esc(CH.passiveEffectText(b) || 'active')}</div>` : `<div class="poff">Off — ${esc(b.why)}</div>`) : '';
     const cast = c && !hands && this.g.fieldCastable(c, id) ? `<button class="btn mini" data-cast="${id}">${icon('spark')} ${A.wyrmForm ? (c.dragonOut ? 'Fold it away' : 'Take the form') : 'Cast'}${cost ? ` (${cost})` : ''}</button>` : '';
     return `<div class="abcard ${hands || (b && !b.active) ? 'off' : ''}" data-skill="${id}"><b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(this.abilityKind(A))}</small><em>${esc(A.desc || '')}</em>
-      <div class="facts">${abilityFacts(id).map((f) => `<span>${esc(f)}</span>`).join('')}</div>${state}${cast}</div>`;
+      <div class="facts">${abilityFacts(id, numbersOf(id, c)).map((f) => `<span>${esc(f)}</span>`).join('')}</div>${state}${cast}</div>`;
   }
   // The stats a monster in your service fights with (game.js monsterAlly), and what the points spent on it added.
   monsterStats(c, M, mu) {
@@ -1425,7 +1428,7 @@ export class UI {
     const p = el('div', 'skillpop rollpop');
     const row = (r, i) => `<div class="roll-row"><div class="roll-head">${esc(CH.className(r.cls, c))}: ${esc(ABILITIES[CH.raceSwap(c, r.id)]?.kind === 'passive' ? 'a passive' : 'a skill')}</div><div class="roll-cards" data-row="${i}">${r.options.map((x) => {
       const f = CH.slotForm(c, r.cls, x), A = ABILITIES[f], gone = r.known.includes(x);
-      return `<div class="roll-card${gone ? ' gone' : ''}" data-opt="${x}" data-skill="${f}"><b>${esc(A.name)}</b><small>${esc(A.kind === 'passive' ? 'passive' : A.kind)}${A.tier ? ` · tier ${A.tier}` : ''}</small><p>${esc(A.desc)}</p>${gone ? '<i>already known</i>' : ''}</div>`;
+      return `<div class="roll-card${gone ? ' gone' : ''}" data-opt="${x}" data-skill="${f}"><b>${esc(A.name)}</b><small>${esc(A.kind === 'passive' ? 'passive' : A.kind)}${A.tier ? ` · tier ${A.tier}` : ''}</small><p>${esc(A.desc)}</p>${powerNow(f, c)}${gone ? '<i>already known</i>' : ''}</div>`;
     }).join('')}</div></div>`;
     p.innerHTML = `<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Close">${icon('x')}</button>
       <h3>${icon('star')} ${esc(c.name)}: ${esc(title)}</h3>
@@ -1740,8 +1743,8 @@ export class UI {
     const id = it.id, out = [], nm = (x) => ITEMS[x]?.name || x;
     const STN = { forge: 'a forge', anvil: 'an anvil', alchemy: 'an alchemy table', kitchen: 'a kitchen', campfire: 'a campfire' };
     if (it.teaches) { const A = ABILITIES[it.teaches]; if (A) out.push(['Teaches', `${A.name}. ${A.desc || ''}`]); }
-    for (const r of RECIPES.filter((x) => x.out === id)) out.push(['Made', `at ${STN[r.station] || r.station} from ${Object.entries(r.in).map(([k, n]) => `${n} ${nm(k)}`).join(' and ')}${r.n > 1 ? ` (makes ${r.n})` : ''} · ${CH.SKILLS[r.skill]} ${r.lvl}`]);
-    const into = [...new Set(RECIPES.filter((x) => x.in[id]).map((x) => nm(x.out)))];
+    for (const r of RECIPES.filter((x) => x.out === id)) out.push(['Made', `at ${STN[r.station] || r.station} from ${Object.entries(r.in).map(([k, n]) => `${n} ${nm(k)}`).join(' and ')}${r.n > 1 ? ` (makes ${r.n})` : ''}${r.coin ? ` and ${fmtCoins(r.coin)}` : ''} · ${CH.SKILLS[r.skill]} ${r.lvl}${r.cls ? ` · by a ${CLASSES[r.cls].name}` : ''}`]);
+    const into = [...new Set(RECIPES.filter((x) => x.in[id]).map((x) => (x.out ? nm(x.out) : x.name.toLowerCase())))];
     if (into.length) out.push(['Used to make', into.join(', ')]);
     const by = [...new Set(Object.values(MONSTERS).filter((m) => m.loot?.some((l) => l[0] === id)).map((m) => m.name))];
     if (by.length) out.push(['Dropped by', by.slice(0, 6).join(', ') + (by.length > 6 ? ` and ${by.length - 6} more` : '')]);
@@ -3882,18 +3885,37 @@ export class UI {
     const g = this.g, S = g.S, c = S.player;
     const list = RECIPES.filter((r) => r.station === station || (station === 'campfire' && r.station === 'kitchen' && r.skill === 'cooking' && r.lvl <= 10));
     const names = { forge: 'Forge', anvil: 'Anvil', alchemy: 'Alchemy table', kitchen: 'Kitchen', campfire: 'Campfire' };
-    const m = this.open('wide', `<h2>${names[station]}</h2><div class="board">${list.map((r) => {
+    const m = this.open('wide', `<h2>${names[station]}</h2>${station === 'alchemy' ? this.greatWork() : ''}<div class="board">${list.filter((r) => !r.cls).map((r) => {
       const have = Object.entries(r.in).map(([id, n]) => `<span class="${CH.invCount(S.inv, id) >= n ? 'ok' : 'no'}">${esc(ITEMS[id].name)} ${CH.invCount(S.inv, id)}/${n}</span>`).join(', ');
       const sk = CH.craftSkill(c, r.skill), fromCls = sk - (c.skills[r.skill] || 0);
       const can = Object.entries(r.in).every(([id, n]) => CH.invCount(S.inv, id) >= n) && sk >= r.lvl;
       return `<div class="qcard"><b>${esc(ITEMS[r.out].name)}${r.n > 1 ? ' ×' + r.n : ''}</b><small>${esc(CH.SKILLS[r.skill])} ${r.lvl} (you: ${Math.floor(sk)}${fromCls ? `, ${fromCls} from Alchemist levels` : ''}) · ${r.mins} min</small><p>${have}</p><button class="btn" data-r="${r.id}" ${can ? '' : 'disabled'}>Make</button></div>`;
     }).join('') || '<p class="muted">Nothing can be made here.</p>'}</div><div class="row"><button class="btn" data-close>Close</button></div>`);
-    this.bind(m, '[data-r]', (d) => { const err = g.craft(d.r, station === 'campfire' ? 'kitchen' : station); if (err) this.toast(err); else this.toast('Made ' + ITEMS[RECIPES.find((x) => x.id === d.r).out].name + '.'); this.openCraft(station); });
+    this.bind(m, '[data-r]', (d) => { const err = g.craft(d.r, station === 'campfire' ? 'kitchen' : station); const r = RECIPES.find((x) => x.id === d.r); this.toast(err || (r.out ? `Made ${/^the /i.test(ITEMS[r.out].name) ? ITEMS[r.out].name.replace(/^The/, 'the') : ITEMS[r.out].name}.` : `Ten bars of iron went in, and ${fmtCoins(r.pays)} came out.`)); this.openCraft(station); });
     if (station === 'forge' || station === 'anvil') {
       m.lastElementChild.insertAdjacentHTML('afterbegin', `<button class="btn primary" data-smithy>${station === 'forge' ? 'Melt down gear…' : 'Rework or temper gear…'}</button>${station === 'anvil' ? '<button class="btn primary" data-combine>Combine gear…</button>' : ''}`);
       this.bind(m, '[data-smithy]', () => this.openSmithy({ station }));
       this.bind(m, '[data-combine]', () => this.openForge({}));
     }
+  }
+  // The Great Work at the alchemy table (data/newgear.js STONE_RECIPES): its three stones in a row, the next one lit, for
+  // whoever has an Alchemist of any kind with them.
+  greatWork() {
+    const g = this.g, S = g.S, work = RECIPES.filter((r) => r.cls), who = g.partyChars();
+    if (!work.length || !who.some((c) => CH.isBrewer(c))) return '';
+    const has = (id) => CH.invCount(S.inv, id) > 0 || who.some((c) => Object.values(c.equip || {}).some((x) => x && rootOf(x) === id));
+    const got = work.map((r) => !!r.out && has(r.out)), at = got.lastIndexOf(true); // (each stone goes into the next)
+    const stone = (k) => `<span class="gw-stone gw-${k}"><svg viewBox="0 0 64 56" aria-hidden="true"><path class="gw-b" d="M12 38 L8 24 L20 9 L38 5 L55 17 L58 34 L46 49 L24 51 Z"/><path class="gw-f1" d="M20 9 L38 5 L34 22 L18 26 Z"/><path class="gw-f2" d="M38 5 L55 17 L48 31 L34 22 Z"/><path class="gw-f3" d="M8 24 L20 9 L18 26 L12 38 Z"/><path class="gw-f4" d="M34 22 L48 31 L46 49 L24 51 L18 26 Z"/></svg></span>`;
+    const card = (r, i) => {
+      const why = g.craftProblem(r), maker = g.craftMaker(r), done = i <= at && !!r.out;
+      const need = [...Object.entries(r.in).map(([id, n]) => [`${ITEMS[id].name} ${CH.invCount(S.inv, id)}/${n}`, CH.invCount(S.inv, id) >= n]),
+        ...(r.coin ? [[`${fmtCoins(r.coin)} for the pot`, S.coin >= r.coin]] : []), ...(r.keep ? [[`${ITEMS[r.keep].name} (not used up)`, has(r.keep)]] : [])];
+      const by = maker ? `${maker === S.player ? 'You' : esc(maker.name)}: ${CH.SKILLS[r.skill]} ${Math.floor(CH.craftSkill(maker, r.skill))} of ${r.lvl}` : `Takes a ${esc(CLASSES[r.cls].name)}`;
+      return `<div class="gw-card${done ? ' done' : ''}${i === at + 1 ? ' next' : ''}">${r.out ? stone(['black', 'white', 'red'][i]) : stone('gold')}<b>${esc(r.out ? ITEMS[r.out].name : r.name)}</b>
+        <small class="${maker && CH.craftSkill(maker, r.skill) >= r.lvl ? '' : 'no'}">${by} · ${r.mins / 60} h</small><p>${need.map(([t, ok]) => `<span class="${ok ? 'ok' : 'no'}">${esc(t)}</span>`).join(', ')}</p>
+        ${r.pays ? `<p class="muted">Pays ${fmtCoins(r.pays)}, once a day.</p>` : ''}<button class="btn" data-r="${r.id}" ${why ? `disabled title="${esc(why)}"` : ''}>${r.out ? 'Make' : 'Turn it'}</button></div>`;
+    };
+    return `<section class="greatwork"><h3>The Great Work</h3><div class="gw-row">${work.map(card).join('')}</div></section>`;
   }
   // Melting gear down into ingots and reworking it a metal up (rpg/smithing.js). opts.n: a smith who does it for a fee;
   // opts.station: 'forge' (melt) or 'anvil' (rework) when you do it yourself.

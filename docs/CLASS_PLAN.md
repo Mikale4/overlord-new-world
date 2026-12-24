@@ -426,7 +426,7 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
     awakening. (review) High Elf and Ancient Elf is what she takes unless the player chooses otherwise.
   - She keeps her own looks whatever elf line she takes (the evolved elf bodies are not used on her). The 10% HP her one Warrior level gave moves into her own classes.
   - Flamme's Apprentice and Demon Slayer are dropped: they were only there to bring her to 100.
-  **Trap Trick (the owner's rule: she gets generic classes too). Everything below is suggested, not answered.** The same rules as Frieren's:
+  **Trap Trick (the owner's rule: she gets generic classes too). Everything below is approved, names and pictures too.** The same rules as Frieren's:
   - Generic: Thief, Seer and Bard, all their advancements and awakenings open, advancing from whichever the player likes. (Not Arcane Mage: its Illusionist is what her own
     Phantom Illusionist already is.) Bard's rule about Bard gear must not take her deck, umbrella and dress away.
   - Her own: four bases of three branches. **The cat is a base class of its own, hers alone, and no branch of any other (the owner's rule).** The six classes of the owner's sheet that had been folded into others come back

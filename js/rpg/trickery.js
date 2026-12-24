@@ -687,7 +687,7 @@ export const Trickery = {
     // not when she is the last of her side still alive (a summoned creature or a prop does not count)
     if (!this.units.some((v) => v !== t && v.alive && v.side === t.side && !v.summoner && !v.prop)) return false;
     t.paradoxUsed = true; t.hp = 1;
-    t.statuses = t.statuses.filter((s) => !['poison', 'burn', 'bleed', 'rot'].includes(s.id));
+    t.statuses = t.statuses.filter((s) => !['poison', 'burn', 'bleed', 'rot', 'fester'].includes(s.id));
     this.emit({ type: 'callout', uid: t.uid, label: 'Paradox', text: `The blow that would have felled ${t.name} did not happen. (Paradox)` });
     this.tkGarden(t, t.x, t.z, `${t.name} is in the Wonder Garden, for 2 turns.`, 2);
     return true;

@@ -984,7 +984,7 @@ Done, and deployed:
   - Into the Wonder Garden, made top tier ("bigger healing, more cards, whatever you think is good"): range 8 (was 6);
     stepping in strips HEART_CLEANSE (poison, bleed, burn, fester, blind, slow, fear); she steps out with 30% HP and 3
     cards (was 15% and 2). trickery.js `GARDEN_OUT` { step, paradox }: tkGarden stores heal/draw on `u.garden`;
-    Paradox keeps 2 cards, and gives 50% (15% until the owner's "she returns with 50% hp instead of 15%"). Wonderland's teleport was cut to 9 steps (|dx|+|dz|) at the owner's word.
+    Paradox keeps 2 cards, and gives 50% (15% until the owner's "she returns with 50% hp instead of 15%"), and clears festering too, so nothing halves it. Wonderland's teleport was cut to 9 steps (|dx|+|dz|) at the owner's word.
   - Wonderland, rebuilt to the owner's own rules (a second pass the same day; the first pass's shrink/grow, cards at
     the foes' turn start, sure blows, +1 draw and burnout are gone). `cd: 10` (`uses: 1` until #375), target self, mp 20. Numbers in
     data/trick.js `WONDERLAND` (rounds 5, 3 until #375, blink 9, regen 0.06, eva 20, cardChance 0.6, cardsMax 3, cardPower 0.45,

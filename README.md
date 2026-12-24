@@ -6100,8 +6100,8 @@ fight begins.
   - It ends at once if she falls or is stunned, asleep or frozen.
 - **Paradox** (Grand Trickster 5) is a passive, once a battle: the blow that would fell her didn't happen (anything
   but an execution).
-  - She is left at 1 HP, rid of poison, burning and bleeding, and in the Wonder Garden for 2 turns: she sits out her
-    next turn there and steps out at the start of the one after, with 50% of her HP back and 2 cards drawn.
+  - She is left at 1 HP, rid of poison, burning, bleeding and festering, and in the Wonder Garden for 2 turns: she
+    sits out her next turn there and steps out at the start of the one after, with 50% of her HP back and 2 cards drawn.
   - It can't happen when she is the last of her side still alive. A summoned creature doesn't count.
 
 On Auto she plays all of this herself. In tests she beat ogre packs at levels 20 to 50 and vampire brides at 73. A

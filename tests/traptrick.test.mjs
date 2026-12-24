@@ -164,7 +164,9 @@ test('Paradox: once a battle the blow that would fell her does not happen; 2 tur
   assert.equal(T.paradoxUsed, undefined);
   // with a friend on the field it does
   const F = unitFromMonster('wolf', 'ally', { lvl: 40 }); F.x = 2; F.z = 2; b.units.push(F);
+  T.statuses.push({ id: 'fester', turns: 9 }, { id: 'bleed', turns: 9, value: 4 });
   assert.ok(b.tkSave(T));
+  assert.ok(!b.has(T, 'fester') && !b.has(T, 'bleed'), 'festering stays behind, so her healing is whole');
   assert.equal(T.hp, 1);
   assert.ok(T.garden && T.stowed, 'she is in the Wonder Garden');
   assert.equal(b.tkSave(T), false, 'only once');

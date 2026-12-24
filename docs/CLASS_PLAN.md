@@ -189,7 +189,27 @@ Base jobs (draft, shown to the owner):
 | Lancer | An imperial veteran | The Imperial Armoury, Arwintar |
 | Engineer | A dwarf inventor | The smiths' row, Feo Jera |
 
+Races (draft, shown to the owner): the race's base needs no mentor (a character starts with it). Each advancement has one, 45 in all,
+living among or near their own kind; once one has taught you, the other two of your race will not. (new) = a small spot to build.
+| Race | First | Second | Third |
+|---|---|---|---|
+| Human | Champion: Imperial Arena, Arwintar | Gifted: Holy City of the Slane Theocracy | Survivor: Hollin Hamlet |
+| Elf | Wood Elf: Great Forest of Tob | High Elf: the arcanists' house, Council City | Grove Keeper: an ancient tree by the Great Lake (new) |
+| Dark Elf | Shadow Elf: Hillside Cave | Wildheart: near the Wise King's Hollow | Thorn Mage: a bramble hollow in the Great Forest (new) |
+| Dwarf | Stone Guard: the bridge garrison, Feo Jera | Runesmith: the smiths' row, Feo Jera | Forge Warrior: Feo Berkana, the old capital |
+| Goblin | Hobgoblin: Goblin Camp | Cutthroat: a hideout on the forest trail (new) | Hexer: Goblin Camp |
+| Werewolf | Alpha: a pack's den in the Great Forest (new) | Moon Hunter: edge of the Katze Plains | Wolf Priest: standing stones in the Great Forest (new) |
+| Dragonkin | Wyrmling: a peak in the Azerlisia Foothills (new) | Dragon Fist: Azerlisia Foothills | Dragon Sage: Council City |
+| Slime | Predatory Slime: the marsh by the Great Lake | Doppelganger: Re-Estize, posing as a townsperson | Acid Ooze: Old Iron Mine |
+| Vampire | Blood Knight: Katze Plains | Blood Mage: a mansion in Re-Estize | Night Stalker: E-Rantel, only at night |
+| Skeleton | Skeleton Warrior: Katze Plains | Skeleton Archer: Katze Plains | Elder Lich: Sunken Crypt |
+| Zombie | Ghoul: E-Rantel's cemetery | Grave Brute: Katze Plains | Plague Priest: Sunken Crypt |
+| Ghost | Wraith: Katze Plains | Poltergeist: a haunted house in E-Rantel | Phantom Mage: the Magic Academy, Arwintar, at night |
+| Angel | Angel Knight: Elmsport, Roble Holy Kingdom | Archangel: a peak in the Azerlisia Foothills (new) | Guardian Angel: Carne Village |
+| Fallen Angel | Fallen Archangel: a ruined chapel (new) | Knight of Ruin: an old battlefield, Katze Plains | Apostate: hiding in the Holy City |
+| Automaton | War Automaton: Feo Jera | Gunner Frame: Old Iron Mine | Mage Frame: the Magic Academy, Arwintar |
+
 ## Still to do
 1. (equipment is settled)
 2. A full pass over classes, races and equipment together, with the owner.
-3. Mentors for races and advancements, and what they ask. Eclipse's place. Existing characters.
+3. Mentors for the 48 job advancements, and what every mentor asks. Eclipse's place. Existing characters.

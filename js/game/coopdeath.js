@@ -2,8 +2,8 @@
 // others cannot be loaded back, so here you go down instead:
 //   - you lie where you fell (the game's mode is 'down': you can look about, not move) for as long as you choose:
 //     there is no timer, and "Wake at the temple" is there from the first moment;
-//   - while you lie there another player can raise you, with Raise Dead or Resurrection cast by someone in their party
-//     who knows it and has the MP: you and the companions who fell with you get up, with no other loss;
+//   - while you lie there another player can raise you, with Raise Dead, Resurrection or any skill of a class that brings
+//     the fallen back, used by someone in their party who knows it and has the MP or SP: you and the companions who fell with you get up, with no other loss;
 //   - when you choose to wake instead, you come to at the nearest temple, Injured, and the priests take their fee;
 //   - half the coin you carried drops where you fell, in a pouch anyone can pick up (the world's shared part,
 //     S.coopPouches: the host's game decides who got it when two reach for it at once);
@@ -27,7 +27,8 @@ export const DROP = 0.5; // of the coin you carry, what drops in the pouch
 export const FEE_EACH = 40; // the priests' fee, for each of you they take in (as the capital's temple asks: rpg/travel.js)
 export const REACH = 4; // metres: near enough to a fallen player to count as having reached them
 export const LOOT_CHANCE = { common: 0.6, fine: 0.4, rare: 0.2, legend: 0.08, divine: 0.03, world: 0.01 };
-export const RAISE_SPELLS = ['raise_dead', 'resurrection'];
+// what can raise a fallen player: Raise Dead, Resurrection, and every skill of a class that brings a fallen friend back
+export const raises = (A) => !!A?.revive && !!A.field && !A.unfinished;
 const LOOT_SLOTS = ['main', 'off', 'body', 'head', 'hands', 'feet', 'cloak', 'acc1', 'acc2'];
 
 // ---------------------------------------------------------------------------------------------- the rules
@@ -55,7 +56,7 @@ export function raisers(chars) {
   const out = [];
   for (const c of chars || []) {
     const known = CH.knownAbilities(c);
-    for (const id of RAISE_SPELLS) { const A = ABILITIES[id]; if (A && known.includes(id) && (c.mp || 0) >= (A.mp || 0)) out.push({ c, id }); }
+    for (const id of known) { const A = ABILITIES[id]; if (raises(A) && (c.mp || 0) >= (A.mp || 0) && (c.sp || 0) >= (A.sp || 0)) out.push({ c, id }); }
   }
   return out;
 }
@@ -126,7 +127,7 @@ export class CoopDeath {
     const D = this.down;
     if (!D) { this.g.ui.coopDownBar?.(null); return; }
     const alone = !this.C.online || !this.C.people().length;
-    this.g.ui.coopDownBar?.({ text: alone ? 'You are down. Wake at the temple when you are ready.' : 'You are down. Another player can raise you with Raise Dead or Resurrection, or wake at the temple when you are ready.', wake: true });
+    this.g.ui.coopDownBar?.({ text: alone ? 'You are down. Wake at the temple when you are ready.' : 'You are down. Another player can raise you with a skill that brings back the fallen, like Raise Dead or Resurrection, or wake at the temple when you are ready.', wake: true });
   }
   // You chose to wake: you come to at the nearest temple, Injured, and pay the priests what you can of their fee.
   wake() {
@@ -179,7 +180,7 @@ export class CoopDeath {
   }
   gotRaise(from, m) {
     const g = this.g, D = this.down, A = ABILITIES[m.spell];
-    if (!D || !A || !RAISE_SPELLS.includes(m.spell)) { this.C.send(from, { k: 'd.up', ok: false, cid: m.cid, spell: m.spell }); return; }
+    if (!D || !raises(A)) { this.C.send(from, { k: 'd.up', ok: false, cid: m.cid, spell: m.spell }); return; }
     const full = (A.revive || 0) >= 1;
     this.S.coopDown = null;
     for (const c of g.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * (full ? 1 : 0.3))); c.injured = 0; }
@@ -197,7 +198,7 @@ export class CoopDeath {
     const g = this.g, A = ABILITIES[m.spell];
     if (!m.ok) { g.ui.toast?.(`${this.C.nameOf(from)} is not down any more.`); return; }
     const c = g.partyChars().find((x) => x.id === m.cid);
-    if (c && A) c.mp = Math.max(0, (c.mp || 0) - (A.mp || 0));
+    if (c && A) { c.mp = Math.max(0, (c.mp || 0) - (A.mp || 0)); if (A.sp) c.sp = Math.max(0, (c.sp || 0) - A.sp); }
     g.ui.toast?.(`${c?.name || 'You'} raised ${this.C.nameOf(from)} with ${A?.name || 'the spell'}.`, 4000);
   }
 
@@ -324,9 +325,9 @@ export class CoopDeath {
     const out = [], name = R.name;
     for (const r of raisers(this.g.partyChars())) {
       const A = ABILITIES[r.id];
-      out.push({ label: `${r.c.name}: ${A.name} on ${name} (${A.mp} MP)`, fn: () => { const why = this.raise(key, r.c.id, r.id); this.g.ui.toast(why || `${r.c.name} begins the rite over ${name}…`, 3000); } });
+      out.push({ label: `${r.c.name}: ${A.name} on ${name} (${A.mp ? `${A.mp} MP` : `${A.sp || 0} SP`})`, fn: () => { const why = this.raise(key, r.c.id, r.id); this.g.ui.toast(why || `${r.c.name} begins the rite over ${name}…`, 3000); } });
     }
-    if (!out.length) out.push({ label: `Raise ${name} (nobody with you knows Raise Dead or Resurrection, or has the MP)`, disabled: true, fn: () => {} });
+    if (!out.length) out.push({ label: `Raise ${name} (nobody with you knows a skill that raises the fallen, or has the MP for it)`, disabled: true, fn: () => {} });
     const why = rollProblem({ by: a.dby || null, first: a.dfirst || null, rolled: !!a.drolled }, this.C.meKey, 0, a.dcool ? 1 : 0);
     if (!why) out.push({ label: `Try to take something ${name} is wearing (one try)`, danger: true, fn: () => this.g.ui.coopLoot?.(key) });
     return out;

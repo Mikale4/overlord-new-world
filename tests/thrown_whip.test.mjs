@@ -1,6 +1,7 @@
 // The owner's weapons for the classes that had none of their own (this game's own): a Ninja's shuriken and kunai
 // (thrown at range, with Dexterity), more daggers for an Assassin, whips for a Beast Tamer; the weapon arts that
 // go with each; where each is sold or found.
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';

@@ -7303,8 +7303,8 @@ export class Game {
       t.hp = Math.max(t.hp, Math.round(CH.derived(t).maxHp * (A.revive >= 1 ? 1 : 0.3)));
       msg = `${c.name} calls ${t.name} back from the brink. Their battle wounds are gone${A.revive >= 1 ? ', and they stand whole' : ''}.`;
     } else if (A.kind === 'heal') {
-      const amt = Math.round((A.base || 0) + (A.power || 0) * d.heal);
-      const who = A.allies ? this.partyChars() : [t];
+      const amt = Math.round((A.base || 0) + (A.power || 0) * CH.healPower(d, A));
+      const who = A.allies || (A.aoe && A.target === 'self') ? this.partyChars() : [t];
       const parts = [];
       for (const x of who) {
         const undead = !!RACES[x.race]?.undead;

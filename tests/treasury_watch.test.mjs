@@ -106,7 +106,7 @@ test('Sebas looks for the Tomb\'s enemy only in the Tomb and the great cities', 
 // In a fight: the one to be spared is not killed by what lingers on him, nor struck by Auto on its own side.
 const flatGrid = (w = 13, h = 11) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 function hero(id, cls, lvl) {
-  const c = CH.newCharacter({ fixedKit: true, id, name: id, race: 'human', cls, equip: startingKit('human', cls).equip, attrs: { str: 30, dex: 14, con: 13, int: 10, wis: 10, cha: 10 } });
+  const c = CH.newCharacter({ fixedKit: true, rollSeed: 7, id, name: id, race: 'human', cls, equip: startingKit('human', cls).equip, attrs: { str: 30, dex: 14, con: 13, int: 10, wis: 10, cha: 10 } });
   for (let i = 1; i < lvl; i++) { CH.gainXP(c, 1e6); CH.addClassLevel(c, cls); }
   c.pendingLevels = 0; CH.restore(c);
   return c;

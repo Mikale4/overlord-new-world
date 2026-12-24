@@ -494,7 +494,7 @@ Solo worlds keep their clock exactly as now. In co-op:
 ### Death
 In solo, dying ends the game and you load a save. A shared world cannot be loaded back, so death needs its own rule.
 - You fall where you died and stay down until you choose to wake: there is no timer. While you lie there a party
-  member or any other player can bring you back with Raise Dead or Resurrection, with no other loss. (There is no
+  member or any other player can bring you back with a skill that raises the fallen (Raise Dead, Resurrection and the like), with no other loss. (There is no
   item that revives in the game yet.)
 - When you choose to wake, you come to at the nearest temple, Injured, and pay the priests' fee.
 - **A fraction of the gold you were carrying drops where you died**, in a pouch anyone can take: your killer, a
@@ -519,10 +519,10 @@ In solo, dying ends the game and you load a save. A shared world cannot be loade
     bar that says so and a "Wake at the temple now" button, there from the first moment. There is no timer (there
     was one of 3 minutes; it is gone). Your companions are down with you. Other players see you lying there, with
     "(down)" by your name.
-  - Raising: walk up to the fallen player and press Use. Each of your party who knows Raise Dead (the Priest class
-    grants it at its 10th level, once a divine caster level of 20 is reached) or Resurrection (a 7th-tier divine
-    spell, from its tome) and has the MP is offered. The fallen player and those who fell with them get up with 30%
-    of their health (Raise Dead) or all of it (Resurrection), their wounds healed; the caster pays the MP.
+  - Raising: walk up to the fallen player and press Use. Each of your party who knows Raise Dead (Cleric, level 15),
+    Resurrection (a 7th-tier divine spell, from its tome) or any other skill of a class that brings back the fallen,
+    and has the MP or SP for it, is offered. The fallen player and those who fell with them get up with 30% of their
+    health (all of it from Resurrection), their wounds healed; the caster pays the cost.
   - Waking: you come to outside the nearest temple on the map you are on (in the borderlands,
     E-Rantel's), Injured, at a fifth of your health, and the priests take 40 copper for each of you, or what you have.
     In a city with no temple you wake by its gate; in the Tomb, you are carried out to Carne first. Time is not

@@ -132,6 +132,10 @@ Done, and deployed:
   treeTaught; super-tier still waits for level 70, tomes still wait for the tier); and a class skill usable once a
   battle now gets the great-skill camera shot (game/battlecine.js bigSkill). Auto was measured with all sixteen jobs
   at levels 15, 40 and 70 (tests/ai_tree.test.mjs). The rest were tests written for the old classes.
+  Also: the healing spells of the tree's classes could not be cast between fights (`field` in data/kitlang.js now marks
+  every MP heal that reaches a friend; `CH.healPower` gives it the power it has in battle), and in an online world only
+  Raise Dead and Resurrection could raise a fallen player (game/coopdeath.js `raises`: now any skill that brings back
+  the fallen). tests/fieldheal.test.mjs.
 - **The class tree is LIVE (#374).** The owner: "Push it through into the live. After you're done pushing all of this through, then run your tests." `data/overhaul.js` LIVE is true and the online worlds' version is `onw-coop-12`. Old saves change over once when loaded (`rpg/moveover.js`); a copy from before is kept in the browser (`game.js keepOld`). `OVERHAUL=0` in node gives the old classes, for the tests built on them. README.md "Classes" is the chapter. Entries below that say "behind the switch" were written before this and are live now too.
 - **The race table's gifts, and every test in the class tree, behind the switch (#374).** Still nothing of it live.
   - `data/linegifts.js` `LINE_GIFTS`: what CLASS_PLAN.md's race table promises, taught outright beside the three to choose from. The Gifted's stronger talent and the Demigod's second (`data/unique.js` `talentsOf`, `CH.needsTalent`/`pickTalent`, the picker in `ui.js takeLevel`), the Survivor learning from each hit, the werewolves' and vampires' feud, slimes wearing another's shape (`rpg/racial.js wearShape`, drawn by `battleview.js wearing`). True Immortality stays with the True Vampire. `tests/line_gifts.test.mjs`.

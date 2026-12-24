@@ -478,6 +478,16 @@ export const grown = (it, k, L) => (it?.grow?.[k] ? Math.floor(it.grow[k] * L) :
 // levels in Trap Trick's own classes (data/trick.js)
 // (under the class tree, whatever else she learns goes into the cards too: all her levels count, once she has one of hers)
 export const trickLevels = (c) => { const n = Object.entries(c?.classes || {}).reduce((s, [k, l]) => s + (CLASSES[k]?.trick ? l : 0), 0); return OVERHAUL && n && guestOf(c) === 'trap_trick' ? totalLevel(c) : n; };
+// What a healing skill draws on outside a fight, as rpg/combat.js spellPower has it in one (d: derived).
+export function healPower(d, A) {
+  if (A.school === 'trick') return d.tatk || 0;
+  if (A.school === 'worship') return d.worship || 0;
+  if (A.best) return Math.max(d.matk || 0, d.natk || 0, d.heal || 0, d.pres || 0, d.patk || 0);
+  if (!A.kit || A.stat === 'heal' || A.school === 'divine') return d.heal || 0; // (the old healers' all drew on Healing power)
+  if (A.school === 'nature' || A.school === 'spirit') return d.natk ?? d.matk ?? 0;
+  if (A.school === 'song') return d.pres ?? d.matk ?? 0;
+  return d.matk || 0;
+}
 export function derived(c, ctx = {}) {
   const race = RACES[c.race] || RACES.human;
   const A = effAttrs(c);

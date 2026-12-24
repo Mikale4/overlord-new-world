@@ -1222,8 +1222,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - The character sheet shows how much of each stat comes from passives, and lists what each passive is doing right
   now, including when a conditional one is switched off and why (e.g. Unarmoured Discipline while wearing body armour;
   cloth such as a monk's gi does not count as armour).
-- Spells that work outside battle (heals, Continual Light, Fly, Raise Dead, Teleportation) can be cast from the
-  character sheet. Teleportation (Archmage) takes you and everyone following you to any named place you have stood in
+- Spells that work outside battle (the healing spells of every class, Continual Light, Fly, Raise Dead, Teleportation)
+  can be cast from the character sheet. A heal mends as much there as it would in battle. Teleportation (Archmage) takes you and everyone following you to any named place you have stood in
   yourself, or to your own house or guild base, for 30 MP and 5 minutes; it does not work abroad, and the Great Tomb's
   wards turn it aside. An Archmage casts 5th-tier arcane spells whatever their caster level. Your horse comes through
   with you: ridden, you arrive in the saddle; tied up within 40 blocks of you, it arrives beside you. A horse left
@@ -2698,8 +2698,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Falling in a co-op world** (`js/game/coopdeath.js`). A shared world cannot be loaded back, so a lost fight does
     not end the game: you go down where you fell, unable to move, and others see you lying there. There is no timer:
     "Wake at the temple now" is there at once, and you lie there only as long as you choose.
-    - Another player can walk up and raise you with Raise Dead (the Priest class, 10th level) or Resurrection (a
-      7th-tier divine spell, from its tome), cast by someone in their party with the MP. You and the companions who
+    - Another player can walk up and raise you with Raise Dead (Cleric, level 15), Resurrection (a 7th-tier divine
+      spell, from its tome) or any other skill that brings back the fallen, used by someone in their party with the MP
+      or SP for it. You and the companions who
       fell with you get up, healed of your wounds, with no other loss.
     - Wake when you choose: you come to outside the nearest temple (E-Rantel's, in the borderlands), Injured, and
       the priests take 40 copper a head, or what you have.

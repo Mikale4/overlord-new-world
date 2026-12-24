@@ -271,6 +271,8 @@ export function readSkill(line, o = {}) {
   A[res] = cost ?? Math.max(2, Math.round(v * (res === 'mp' ? 1.35 : 1)));
   const c = cd ?? cdOf(v, A);
   if (c) A.cd = c;
+  // healing magic mends between fights too, as the old healers' did (game.js castField); a fighter's second wind is for a fight
+  if (k === 'h' && !A.revive && A.mp && (A.target === 'ally' || A.aoe)) A.field = true;
   A.look = look;
   for (const x of Object.keys(A)) if (A[x] === undefined) delete A[x];
   return [id, A];

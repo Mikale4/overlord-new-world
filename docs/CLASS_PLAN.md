@@ -87,12 +87,21 @@ arcane, or the staff's own element where it has one (Winter's Breath: cold); two
 To follow from it when building: the Monk's Flurry of Blows and Rising Dragon take bare fists only, the Ash Quarterstaff stops
 being a melee staff, and Mare's Full Swing stays his own skill.
 
-(draft) Eight new kinds, each with the full range from common to three Legendaries and one World weapon: Scepter (Wisdom, holy;
-healers), Rapier (Dexterity, piercing; Duelist), Scythe (half Strength, half Intelligence, slashing; Grim Reaper, Black
-Mage), Javelin (Dexterity, piercing; Javelineer), Warhammer (Strength, blunt; Engineer, Forge Warrior), Crystal Orb
-(Intelligence, arcane; Seer), Grimoire (Intelligence, arcane; mages), War Fans (Charisma, slashing; Dancer).
+**Eight new kinds**, each with the full range from common to three Legendaries and one World weapon:
+| Weapon | Damage uses | Kind | For |
+|---|---|---|---|
+| Scepter | Wisdom | Holy | Cleric and Druid lines |
+| Rapier | Dexterity | Piercing | Duelist |
+| Scythe | Half Strength, half Intelligence | Slashing | Grim Reaper, Black Mage |
+| Javelin | Dexterity | Piercing | Javelineer |
+| Warhammer | Strength | Blunt | Engineer, Forge Warrior |
+| Crystal Orb | Half Intelligence, half Wisdom | Arcane | Seer |
+| Grimoire | Intelligence | Arcane | All the mages |
+| War Fans | Half Dexterity, half Charisma | Slashing | Dancer |
+
+(draft) A Grappler's throws and slams use Strength; punches stay on Dexterity.
 
 ## Still to do
-1. Equipment: the eight new weapons, then armour, then what each race's new bodies can wear (next with the owner).
+1. Equipment: armour, then what each race's new bodies can wear (next with the owner).
 2. A full pass over classes, races and equipment together, with the owner.
 3. Male and female names in one go. Mentors: who, where and what they ask. Eclipse's place. Existing characters.

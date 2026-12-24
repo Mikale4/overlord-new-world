@@ -1,6 +1,7 @@
 // The timeline's events: what each needs, what happens instead when it is missing, and what follows from that.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OVERHAUL } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -106,7 +107,7 @@ test('Clementine spared: she drops her part and hunts you; three times driven of
   assert.equal(c.equip.main, 'stiletto_clem');
   assert.equal(c.equip.body, 'clementine_mail');
   assert.ok(['stinger', 'flow_accel', 'greater_evasion', 'stride_of_wind'].every((a) => c.learned.includes(a)));
-  assert.equal(c.classes.assassin, 10);
+  if (OVERHAUL) assert.ok(c.classes.jb_thief === 15 && c.classes.ja_assassin, JSON.stringify(c.classes)); else assert.equal(c.classes.assassin, 10);
   assert.equal(c.preset, 'clementine');
   assert.ok(g.S.guild.members.includes('clementine') && g.S.npcs.clementine.guildNPC);
   assert.ok(g.S.party.includes('clementine'), 'she comes with you');
@@ -138,7 +139,7 @@ test('Brain Unglaus: only beaten before the Katze Plains; joins your guild as hi
   until(g, at(14));
   assert.equal(g.S.flags['brain.away'], 0);
   until(g, at(161));
-  assert.equal(g.storyYields('brain'), false, 'after Katze he can die');
+  assert.equal(g.storyYields('brain'), OVERHAUL, 'after Katze he can die (in the class tree he teaches, and a mentor is never killed)');
   assert.equal(g.S.flags['brain.away'], 0, 'home from Katze');
 });
 

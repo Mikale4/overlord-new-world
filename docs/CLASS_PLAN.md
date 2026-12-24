@@ -326,14 +326,14 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
 - **Guests have only classes of their own, 100 levels of them.** No generic class. At level 100 they have all of it, so there is nothing to mix.
   | Guest | Own levels today | To do |
   |---|---|---|
-  | Rimuru | 100 | nothing |
+  | Rimuru | 100, on one road | four lines side by side, see below |
   | Trap Trick | 120 | nothing |
   | Frieren | 80 (the rest is Arcane Magic Caster 15, Archmage 5, Warrior 1, Alchemist 1) | (suggested) Flamme's Apprentice 15 as her first class, Demon Slayer 5 as her last: 100 |
   | Rudeus | 85 (the rest is Arcane Magic Caster 15) | (suggested) Water Mage 15 as his first class: 100 |
-  Rimuru today has one road of seven stages (Slime 4, Unique Slime 10, Advanced Slime 15, Superior Slime 20, Demon Lord Seed 25, Demon Slime
-  25, Master Slime 1), one open at a time, so his levels are placed for him and there is nothing to choose. (suggested, not answered) Four
-  lines open side by side instead, 100 in all, keeping every skill he has: Slime 15, Demon Slime 10, Master Slime 5; Predator 15, Gluttony
-  10, Beelzebuth 5; Great Sage 15, Raphael 5; Storm Dragon's Friend 20. He would still absorb skills from monsters.
+  **Rimuru changes to four lines, side by side (approved), 100 in all;** the player chooses which one grows, from level 1:
+  Slime 15, Demon Slime 10, Master Slime 5 (body, healing, evolution); Predator 15, Gluttony 10, Beelzebuth 5 (devouring, absorbing skills);
+  Great Sage 15, Raphael 5 (magic, MP, fusing skills); Storm Dragon's Friend 20 (black lightning and black flame). It replaces the one road of
+  seven stages he has today. He keeps every skill he has and still absorbs skills from monsters. While he wanders alone he grows by himself.
   Whatever the generic classes gave them (spells, and Frieren's +10% HP from Warrior) moves into the new ones, so nobody gets weaker.
 - **Story companions follow the same rules as players and created characters** (the owner's rule): several maxed base classes, advancements
   from one base only (all three may be mastered), one true awakening, one race line. They get only classes that make sense for them, in a

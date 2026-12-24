@@ -1726,7 +1726,7 @@ export class Battle {
     t.hp -= amount;
     t.statuses = t.statuses.filter((s) => s.id !== 'sleep' && s.id !== 'charm' || o.dot || s.held); // a blow wakes them (not a succubus's hold)
     // Intercession (a Spiritualist's prayer): held back from death at 1 HP while it lasts
-    const held = t.hp <= 0 && !o.execute && this.has(t, 'intercede');
+    const held = t.hp <= 0 && this.has(t, 'intercede');
     if (held) t.hp = 1;
     const dmgEv = { type: 'damage', uid: t.uid, amount, crit: !!o.crit, dtype, src: src?.uid, flank: o.flank || 0, sneak: !!o.sneak, env: !!o.env, kill: t.hp <= 0 && !(t.undying > 0),
       text: `${t.name} takes ${amount}${o.crit ? ' (critical)' : ''} ${dtype === 'true' ? '' : dtype + ' '}damage.` };
@@ -1735,15 +1735,12 @@ export class Battle {
     this.uqHurt(t); // Blood Pool, Molt
     if (this.bq) {
       // a guardian's rules: one kept standing at 0 HP (the Cinder Crown, the Coil's tail, Snickerglass playing dead)
-      if (t.hp <= 0 && !o.execute && this.bqSave(t, src, o)) { dmgEv.kill = false; this.bqFlush(); return amount; }
+      if (t.hp <= 0 && this.bqSave(t, src, o)) { dmgEv.kill = false; this.bqFlush(); return amount; }
       this.bqHurt(t); this.bqFlush();
     }
-    if (t.hp <= 0 && !o.execute && (this.tkSave(t) || this.catSave(t))) { dmgEv.kill = false; return amount; } // Paradox; her cat's Nine Lives (rpg/trickery.js)
+    if (t.hp <= 0 && this.holdsOn(t, dmgEv)) return amount;
     const ruin = this.uqRuinOf(t, src, amount, o); // Wings of Ruin: paid back once the blow is done (rpg/racial.js)
-    if (t.hp <= 0) {
-      if (t.undying > 0) { t.undying--; t.hp = 1; this.emit({ type: 'text', uid: t.uid, text: `${t.name} refuses to fall! (Undying${t.undying ? `: ${t.undying} more this battle` : ''})` }); return amount; }
-      this.kill(t, src);
-    }
+    if (t.hp <= 0) this.kill(t, src);
     if (ruin) this.uqRuin(ruin, src, amount);
     if (t.morph && t.alive && !t.morphed && t.hp <= t.maxHp * t.morph.at) this.morph(t);
     this.addFury(t, 6);
@@ -1847,6 +1844,29 @@ export class Battle {
     this.emit({ type: 'revive', uid: t.uid, src: t.uid, x: t.x, z: t.z, amount: t.hp, label: 'True Immortality',
       text: `${t.name} rises again with full HP! (True Immortality: no spells or skills for the rest of the battle)` });
     return true;
+  }
+  // What keeps someone up when they should have died, or brings them straight back: Paradox (once), the cat's Nine
+  // Lives, Undying (1 HP). ev: the harm as it was told of, which did not kill after all. True Immortality is in kill.
+  holdsOn(t, ev = null) {
+    if (this.tkSave(t) || this.catSave(t)) { if (ev) ev.kill = false; return true; } // (rpg/trickery.js)
+    if (!(t.undying > 0)) return false;
+    t.undying--; t.hp = 1; if (ev) ev.kill = false;
+    this.emit({ type: 'text', uid: t.uid, text: `${t.name} refuses to fall! (Undying${t.undying ? `: ${t.undying} more this battle` : ''})` });
+    return true;
+  }
+  // Death itself, not a blow: instant death, the clock run out, a banishing. No shield, ward or level takes anything off
+  // it. What keeps the dying up still does (the owner's rule: "instant death can't kill through passives like that, but
+  // it does trigger the passives"): they are left with what it leaves them, and it is spent. True if t is dead.
+  endLife(t, src, o = {}) {
+    if (!t.alive) return true;
+    const held = this.has(t, 'intercede'), ev = { type: 'damage', uid: t.uid, amount: Math.max(1, Math.round(t.hp)), dtype: o.dtype || 'negative', src: src?.uid, flank: 0, kill: !held && !(t.undying > 0), text: o.text || `${t.name}'s life simply ends.` };
+    t.hp = held ? 1 : 0;
+    this.emit(ev);
+    if (held) { this.emit({ type: 'callout', uid: t.uid, label: 'Interceded', text: `Something holds ${t.name} back from death. (Intercession)` }); return false; }
+    if (this.bq) { const up = this.bqSave(t, src, { execute: true }); this.bqFlush(); if (up) { ev.kill = false; return false; } } // a guardian's rules (rpg/bossrules.js)
+    if (this.holdsOn(t, ev)) return false;
+    this.kill(t, src);
+    return !t.alive;
   }
   kill(t, src) {
     if (t.immortal > 0 && this.riseImmortal(t)) return; // True Immortality: it falls, and rises at once
@@ -2062,8 +2082,9 @@ export class Battle {
     const c = this.slayOdds(u, t, ab), clock = this.has(u, 'eclipse'); // (it leaves a clock on whoever it does not kill: rpg/tombarts.js)
     if (c <= 0) { if (clock) this.taClockOn(u, t, id); return false; }
     if (!this.rng.chance(c)) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} clings to life.` }); if (clock) this.taClockOn(u, t, id); return false; }
-    this.emit({ type: 'text', text: `${t.name}'s life is simply ended.` });
-    this.damage(t, t.hp + 999, 'true', u, { execute: true });
+    const text = `${t.name}'s life is simply ended.`;
+    if (t.insideFrame) { this.emit({ type: 'text', text }); this.damage(t, t.hp + 999, 'true', u, { execute: true }); } // (the suit is what it touches)
+    else this.endLife(t, u, { text });
     return true;
   }
   // Call of the Wild (a dark elf's): the beast of the land fought on (rpg/racial.js wildBeastFor)

@@ -25,8 +25,8 @@ export const TOMB_ABILITIES = {
     'Ainz Ooal Gown\'s. A wail that carries death in it goes out from the caster in a ring. A living enemy that hears it may simply die.'),
   goal_of_all_life: story('The Goal of All Life Is Death', 'buff', { school: 'racial', quick: true, uses: 1, target: 'self', selfStatus: [['eclipse', 1, 3]],
     facts: ['The next instant death works on anything: undead, constructs, bosses', 'Twice as likely (a boss: at its plain odds)', 'Whoever it touches and does not kill at once dies when their clock runs out, whatever their level',
-      'Rounds on the clock: True Death 2, Grasp Heart 3, Death 4, Cry of the Banshee 8, Despair Aura V 10, Iä Shub-Niggurath 15', 'Nothing takes the clock away; one who dies of it can still be brought back'] },
-    'Ainz Ooal Gown\'s, the hidden strength of an Eclipse. A clock opens behind him. The next instant death he calls takes even what has no life to end: the undead, constructs, and those too great to be killed at a word. Whoever lives through it has a clock of their own from then on, and dies when it runs out. Only a World Item\'s bearer is safe from it.'),
+      'Rounds on the clock: True Death 2, Grasp Heart 3, Death 4, Cry of the Banshee 8, Despair Aura V 10, Iä Shub-Niggurath 15', 'Nothing takes the clock away. A passive that keeps one alive at the last moment still does, and the dead can be raised'] },
+    'Ainz Ooal Gown\'s, the hidden strength of an Eclipse. A clock opens behind him. The next instant death he calls takes even what has no life to end: the undead, constructs, and those too great to be killed at a word. Whoever lives through it has a clock of their own from then on, and dies when it runs out, unless something in them will not let them fall. A World Item\'s bearer never has one.'),
   cash_hourglass: story('Cash-Shop Hourglass', 'buff', { school: 'racial', quick: true, uses: 1, target: 'self', tombAct: 'hourglass',
     facts: ['Every super-tier spell already cast is ready again', 'Four super-tier spells a battle at most'] },
     'Ainz Ooal Gown\'s, an item bought with real money in YGGDRASIL. He breaks an hourglass in his hand, and the super-tier magic he has already used is ready again.'),
@@ -305,7 +305,7 @@ export const CLOCK = { true_death: 2, grasp_heart: 3, death: 4, cry_of_the_bansh
 export const TOMB_STATUS_NAMES = { eclipse: 'The Goal of All Life', deathclock: 'Death\'s Clock', mist: 'Mist Form', mdef_down: 'Magic defence down', dimlock: 'Space locked' };
 export const TOMB_STATUS_HELP = {
   eclipse: 'their next instant death works on the undead, constructs and bosses too, is twice as likely (a boss: at its plain odds), and leaves a clock on whoever it does not kill',
-  deathclock: 'dies when the clock runs out; nothing takes it away, and only being brought back from death helps',
+  deathclock: 'dies when the clock runs out, and nothing takes it away; what keeps them alive at the last moment (Undying, Paradox) still does, once',
   mist: 'takes a quarter of the damage of weapons and three fifths of the damage of spells',
   mdef_down: 'their magic defence is lowered', dimlock: 'cannot use Dimensional Move, or any art that steps through space to come up behind someone',
 };

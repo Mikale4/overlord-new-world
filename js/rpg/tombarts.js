@@ -112,8 +112,8 @@ export const TombArts = {
     return done;
   },
   // The Goal of All Life Is Death (the owner's rule): t lived through the instant death it was spent on, and from now on
-  // has a clock. It dies at the end of its CLOCK'th turn from here, whatever its level, its wards or what would hold a
-  // blow off it (Undying, Intercession, Paradox); True Immortality and the raising of the dead still bring it back.
+  // has a clock. It dies at the end of its CLOCK'th turn from here, whatever its level, its shields or its wards. What
+  // keeps the dying up or brings them back does so here too (combat.js endLife), and the clock is spent on it.
   taClockOn(u, t, id) {
     if (!t.alive || t.prop) return;
     if (this.bearsWorldItem(t)) { this.emit({ type: 'immune', uid: t.uid, text: `The World Item ${t.name} bears turns the clock aside.` }); return; }
@@ -131,10 +131,7 @@ export const TombArts = {
     if (u.stowed) { u.statuses.push({ ...s, turns: 1 }); return; } // (out of the world for now: it is waiting when they come back)
     this.emit({ type: 'toll', uid: u.uid, left: 0, of: s.value, text: `The clock over ${u.name} runs out.` });
     if (u.insideFrame) { const out = `The clock does not care what ${u.name} is wearing.`; MK.exit(this, u, false, out) || MK.exit(this, u, true, out); }
-    const had = Math.max(1, Math.round(u.hp));
-    u.hp = 0;
-    this.emit({ type: 'damage', uid: u.uid, amount: had, dtype: 'negative', src: s.src, flank: 0, kill: true, text: `${u.name}'s life simply ends.` });
-    this.kill(u, this.units.find((v) => v.uid === s.src));
+    this.endLife(u, this.units.find((v) => v.uid === s.src));
   },
   // what the forecast says of a foe's reactions before you commit (combat.js forecast)
   taNotes(u, t, ab, id) {

@@ -118,11 +118,11 @@ const turn = (b, u) => { b.cur = u; b.startTurn(u); if (b.cur === u) b.endTurn(u
 test('the clock: who lives through that death dies its rounds later, on time, whatever their level', () => {
   for (const [id, n] of Object.entries(CLOCK)) {
     const { b, T, f, said } = fight('ainz', 'troll', 1, { dist: 2, lvl: 100 });
-    f.maxHp = f.hp = 1e7; f.undying = 3; f.lvl = 100; lives(b); b.cur = T; T.mp = T.maxMp;
+    f.maxHp = f.hp = 1e7; f.lvl = 100; lives(b); b.cur = T; T.mp = T.maxMp;
     b.act(T, 'goal_of_all_life', T.x, T.z); T.acted = false;
     b.taClockOn(T, f, id);
     assert.equal(b.stat(f, 'deathclock').turns, n, id);
-    f.statuses.push({ id: 'shield', turns: 9, value: 9e9 }, { id: 'intercede', turns: 9 });
+    f.statuses.push({ id: 'shield', turns: 99, value: 9e9 }, { id: 'fortress', turns: 99 });
     for (let i = 1; i < n; i++) { turn(b, f); assert.ok(f.alive, `${id}: alive after ${i}`); }
     turn(b, f); assert.ok(!f.alive, `${id}: dead after ${n}`);
     assert.deepEqual(said.filter((e) => e.type === 'toll').map((e) => e.left), [n, ...Array.from({ length: n }, (_, i) => n - i), 0], id);
@@ -132,6 +132,32 @@ test('the clock: who lives through that death dies its rounds later, on time, wh
   for (const [id, n] of Object.entries(CLOCK)) { assert.ok(ABILITIES[id].slay, id); assert.ok(facts.includes(`${ABILITIES[id].name} ${n}`), id); }
   assert.deepEqual(MONSTERS.ainz.abilities.filter((id) => ABILITIES[id].slay).sort(), Object.keys(CLOCK).sort(), 'every instant death he has');
 });
+
+// (the owner's rule) "Instant death skills and spells will not cancel those passives": they are set off, and spent
+test('what beats dying beats instant death, at once and by the clock: Undying, Intercession, Paradox, Nine Lives, True Immortality', () => {
+  for (const how of ['at once', 'by the clock', 'a finishing blow']) {
+    const one = (set) => {
+      const { b, T, F } = fight('ainz', 'troll', 2, { dist: 2, lvl: 60 }), f = F[0]; set(f, b, F);
+      if (how === 'at once') { b.rng.chance = () => true; assert.ok(b.trySlay(T, f, { slay: [1] }, 'death')); }
+      else if (how === 'a finishing blow') b.damage(f, f.hp + 999, 'true', T, { execute: true });
+      else { b.taClockOn(T, f, 'true_death'); for (let i = 0; i < CLOCK.true_death; i++) turn(b, f); }
+      return { b, T, f };
+    };
+    const again = ({ b, T, f }) => { b.endLife(f, T); return f.alive; };
+    assert.ok(!one(() => {}).f.alive, `${how}: an ordinary foe dies`);
+    let r = one((f) => { f.undying = 1; f.s.regen = 0; }); // a Death Knight, a Shaman
+    assert.ok(r.f.alive && r.f.hp === 1 && r.f.undying === 0 && !b0(r), `${how}: Undying leaves 1 HP, once`); assert.ok(!again(r));
+    r = one((f) => { f.statuses.push({ id: 'intercede', turns: 9 }); f.s.regen = 0; }); assert.ok(r.f.alive && r.f.hp === 1, `${how}: Intercession`);
+    r = one((f) => { f.passives = [...(f.passives || []), 'paradox']; }); assert.ok(r.f.alive && r.f.paradoxUsed && r.f.garden, `${how}: Paradox`);
+    r = one((f, b, F) => { F[1].cat = true; f.catOf = F[1].uid; F[1].passives = ['nine_lives']; }); assert.ok(r.f.alive && r.f.livesUsed && r.f.hp > 1, `${how}: Nine Lives`); assert.ok(!again(r));
+    r = one((f) => { f.immortal = 1; f.hp = 5; }); assert.ok(r.f.alive && r.f.risen && r.f.hp === r.f.maxHp, `${how}: True Immortality`); assert.ok(!again(r));
+  }
+  // no shield, halving or level of harm takes anything off death itself
+  const { b, T, f } = fight('ainz', 'troll', 1, { dist: 2, lvl: 60 });
+  f.statuses.push({ id: 'shield', turns: 9, value: 9e9 }, { id: 'fortress', turns: 9 }); b.rng.chance = () => true;
+  b.trySlay(T, f, { slay: [1] }, 'death'); assert.ok(!f.alive);
+});
+const b0 = ({ b, f }) => b.has(f, 'deathclock');
 
 test('the clock with the Cry of the Banshee: everyone it reaches, once a battle; without the Goal, nobody', () => {
   const { b, T, F } = fight('ainz', 'troll', 3, { dist: 2, lvl: 100 });

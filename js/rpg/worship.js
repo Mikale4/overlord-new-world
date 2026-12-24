@@ -289,8 +289,7 @@ export const Worship = {
       if (!u.alive || this.state !== 'active') break;
       if (ab.banish && (DARK(t) || t.summoner) && !t.boss && !this.bearsWorldItem(t) && t.hp < t.maxHp * (ab.banish[w.n - 1] ?? ab.banish[0])) {
         this.emit({ type: 'callout', uid: t.uid, label: 'Banished', text: `${t.name} is cast out of the world.` });
-        t.undying = 0;
-        this.damage(t, t.hp + 999, 'true', u, { execute: true });
+        this.endLife(t, u, { dtype: 'holy' });
         continue;
       }
       if (ab.power && ab.stat) {

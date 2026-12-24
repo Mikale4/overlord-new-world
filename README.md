@@ -3621,10 +3621,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Ainz:** The Goal of All Life Is Death (free, once a battle: his next instant death also takes the undead,
     constructs and bosses, and is twice as likely; a boss at its plain odds; never a World Item's bearer). **Whoever
     that death touches and does not kill at once has a clock over them, and dies when it runs out,** whatever their level
-    and whatever would hold off a blow: 2 rounds after True Death, 3 after Grasp Heart, 4 after Death, 8 after Cry
+    and their shields: 2 rounds after True Death, 3 after Grasp Heart, 4 after Death, 8 after Cry
     of the Banshee, 10 after Despair Aura V, 15 after Iä Shub-Niggurath. Cry of the Banshee and Despair Aura V reach
-    several at once, so each has half the chance to kill at once that it used to. Win before then, or raise them after. The cash-shop
-    hourglass (free, once: his super-tier spells are ready again), True Dark, Cry of the Banshee, Pantheon, Creation,
+    several at once, so each has half the chance to kill at once that it used to. Win before then, or raise them after.
+    - **Instant death, his and anyone's, sets off the passives that beat dying,** and does not go past them: Undying
+      and a Shaman's Ancestors' Watch (left at 1 HP), Paradox, the cat's Nine Lives, a vampire's True Immortality, and
+      Intercession while it lasts. Each is spent as it would be by a blow. So do a clock running out, a finishing blow
+      and a banishing prayer.
+    - The cash-shop hourglass (free, once: his super-tier spells are ready again), True Dark, Cry of the Banshee, Pantheon, Creation,
     Pale Riders and an Eternal Death that stay all battle, Dimensional Lock, and two arts of the mobile game. One
     creature casts at most four super-tier spells a battle.
   - **Albedo:** Hermes Trismegistus takes three heavy blows whole (a tenth of her HP or more), while she wears it.
@@ -6125,8 +6129,8 @@ fight begins.
     her misses: an automatic dodge, spells included. A round runs from the start of her turn to the start of her
     next.
   - It ends at once if she falls or is stunned, asleep or frozen.
-- **Paradox** (Grand Trickster 5) is a passive, once a battle: the blow that would fell her didn't happen (anything
-  but an execution).
+- **Paradox** (Grand Trickster 5) is a passive, once a battle: the blow that would fell her didn't happen,
+  instant death too.
   - She is left at 1 HP, rid of poison, burning, bleeding and festering, and in the Wonder Garden for 2 turns: she
     sits out her next turn there and steps out at the start of the one after, with 50% of her HP back and 2 cards drawn.
   - It can't happen when she is the last of her side still alive. A summoned creature doesn't count.
@@ -6153,7 +6157,7 @@ cat's. She takes its first level at her second level, so every Trap Trick you me
 - **Ring the Bell** (Cat's Paw 5), 5 MP: friends within 2 cells of the cat shake off Charm, Fear and Sleep, and foes
   within 2 cells of it may be Silenced for a turn.
 - **Nine Lives** (Cat's Paw 6) is a passive, once a fight: the blow that would fell the cat doesn't. It lands on its
-  feet with 40% of its HP, rid of poison, burning and bleeding (anything but an execution).
+  feet with 40% of its HP, rid of poison, burning and bleeding. Instant death too.
 - **I Sit by That Door** (Cat's Paw 7) is a passive. While the cat is beside her, a foe that strikes at her from
   beside her is struck back by the cat, once between the cat's turns.
 - **...Three Herrings** (Cat's Paw 8) is a passive: Two Herrings heals 40% and feeds the cat's next two blows.

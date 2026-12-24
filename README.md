@@ -786,7 +786,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   stays put, and nobody is pushed into a wall.
 
 **Character**
-- Creation in six steps: identity, race, class, point-buy attributes, appearance, origin.
+- Creation in six steps: identity, race, first steps (a first skill of your race's and a weapon), point-buy attributes, appearance, origin.
+  Nobody begins with a job class (see *Classes* below).
 - **Attributes** (each 8–16 at creation, 6 points to spend, more for lowering others; every 2 points is a modifier):
   Strength gives melee damage, forcing locks and facing people down. Dexterity gives bow and gun damage, accuracy,
   evasion, critical chance and turn speed. Constitution gives HP, stamina, a little defence and fortitude (stun,
@@ -799,7 +800,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   instrument. Defence, fortitude and magic defence count only a positive modifier, so 8 gives the same as 10 there.
   The creation screen says the same.
 - **Appearance** is designed on a live 3D figure: drag it (mouse or finger, anywhere off the panel) to turn it. It
-  is shown in your class's starting kit, and every colour row changes what you see on it: the Clothes colour shows
+  is shown in what you begin with, and every colour row changes what you see on it: the Clothes colour shows
   on plain clothes, a robe, vestments, a gi or silk, as the shirt under a hide jerkin and as the padded sleeves under
   a samurai's mail; armour keeps its own colour (tests/creation_preview.test.mjs). There are five groups. Every
   choice is drawn, and a test builds a figure with and without each one and checks that it changes.
@@ -845,7 +846,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   dullahan battle maid, wears her head on her neck, held on by her choker, and can take it off. So a Dullahan's head
   sits on its collar by default, as hers does. The Race row also lets you carry it in your arm or have it float
   above the collar; those two are this game's own.
-- 36 races (Human, Half-Elf, Elf, Dark Elf, Dwarf, Goblin, Orc, Ogre, Minotaur, Troll, Beastman, Bafolk, Quagoa,
+- 36 races in the world, fifteen of them open at creation (see *Classes* below) (Human, Half-Elf, Elf, Dark Elf, Dwarf, Goblin, Orc, Ogre, Minotaur, Troll, Beastman, Bafolk, Quagoa,
   Frost Giant, Naga, Zern, Lizardman, Birdman, Werewolf, Dragonoid, Frost Dragon, Magical Beast, Vampire, Skeleton, Zombie,
   Dullahan, Death Knight, Ghost, Demon, Succubus, Angel, Insectoid, Slime, Brain Eater, Doppelganger, Automaton). Each
   has its own stats, resistances, immunities, weaknesses (e.g. undead and sunlight, holy damage, poison immunity)
@@ -1037,16 +1038,96 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     (+5% at 50 gold up to +25% at 1,550).
   - Some of these share an idea with a racial class skill of the same race; the race passive has its own name so the
     two are never confused.
-- **The same class plays differently for every race.** Classes fall into seven families (warriors, rangers, rogues,
-  priests, arcane casters, druids, monks), and each of the 36 races (and the beasts that serve you) has its own
-  feature for each family: 259 racial
-  class features, all different within a family. You pick one up with your first level in that family. They are real
-  numbers and battle traits on the character sheet, for example:
-  - a Dwarf warrior holds the line (Guard Stance), but a Dwarf mage's armour spoils fewer spells;
-  - an Orc mage builds Fury like a berserker, and a Goblin archer starts every fight hidden;
-  - a Skeleton warrior blocks with a shield, and a Demon mage's fire burns 15% hotter;
-  - an Angel soldier hits the undead and demons 15% harder.
-  Creation shows your race's feature for every family, and the class step and class cards say what yours will be.
+- **You begin with a race and no class.** Fifteen races: Human, Elf, Dark Elf, Dwarf, Goblin, Werewolf, Dragonkin, Slime, Vampire, Skeleton, Zombie,
+  Ghost, Angel, Fallen Angel and Automaton. The other races are still in the world. You choose a first skill of your race's, and a dagger, shortsword,
+  club or staff to begin with. Every race can learn every job.
+- **Three steps: base (15 levels), advancement (10), true awakening (5).** Level 100 is still the most anyone reaches.
+  - **Jobs.** Sixteen bases: Martial Artist, Ranger, Knight, Warrior, Swordsman, Lancer, Thief, Arcane Mage, Black Mage, Red Mage, Cleric, Druid, Seer,
+    Bard, Alchemist and Engineer. Learn as many as you like. Each has three advancements, and each advancement its own true awakening: 48 of each. Your
+    advancements all come from one base (you may take all three), and you have one true awakening.
+  - **Race.** One line: your race's base, one of its advancements (three; a Goblin's are Hobgoblin, Cutthroat and Hexer), and that one's true
+    awakening. Your body changes with it. The race's base needs no teacher.
+- **You choose every skill and passive** from three. Nothing is rolled. From the advancement on, men and women learn different skills.
+- **Mentors teach.** 109 people around the world each teach one class; Frieren and Rudeus teach one of theirs as well. Many carry on lives of their own, and
+  the story can take them away.
+  - People drop hints about who teaches what and where. A mentor you have heard of or met is marked on the map.
+  - They want your trust first: at 0 they talk, at 30 they set you quests, and then a test. A base asks one or two quests and an easy test, an advancement about
+    three and a full one, a true awakening one long quest and the hardest. A fight is one of thirteen kinds of test; every one can be done on a phone.
+  - One mentor teaches a class's whole line. If they die before your awakening, you can no longer learn it from them. The teachers of the bases are never lost.
+  - Below 0 trust they refuse you, and at −50 they never teach you again. You can challenge a mentor, once a day; it costs trust, nobody dies of it, and losing
+    leaves you injured.
+  - Online, if another player has Frieren or Rudeus with them, the quest board teaches their class at once for platinum: 5 for a class, 20 for a true awakening.
+- **Weapons and armour.** What you can use is everything your classes have taught you. Your main job (the base your advancements come from, or your highest
+  base) decides the armour.
+- **Companions, hired people and guild members** follow the same rules. The story's people know their own classes. Someone you create or hire can learn any
+  class a mentor has taught you.
+- **Guests** (Frieren, Trap Trick, Rudeus, Rimuru) have classes only they can take, and now grow to level 100. Trap Trick's cat and Rimuru's Tempest Dragon
+  have lines of their own.
+- **Changing your mind.** The Codex of Unmaking gives back your levels and keeps what mentors taught you. The Codex of Rebirth and the Seeds of the World Tree
+  change your race to one of the fifteen.
+- **A character from before the class tree** begins again at level 1, and keeps gear, money, guild, land and companions, who keep their levels. One whose race
+  is no longer offered chooses one of the fifteen. The Guild's Dies of Renewal and Seals of Choice are bought back at full price.
+- **The Bard, its songs and its gear** (the Bard being your main job):
+  - **The Bard's rule** (this game's own; rpg/character.js isBard, bardRefuses, upgradeBard). A character whose
+    main job is Bard holds **only an instrument** as a weapon and wears **only a Bard's gear** in every
+    slot, body, head, hands, feet, cloak and both accessories. They may still take levels in any class they
+    like; what they wear is what the rule limits. Anything else left on a Bard counts for nothing in battle
+    or on the stat screens (a sword strikes as bare hands), and cannot be put on.
+    - **Presence counts as a Bard's gear.** Anything worn that raises Presence, by Presence itself, by
+      Charisma (which Presence is drawn from) or by a share of Presence, is fit for a Bard too, whatever it was
+      made as: Silk Finery, a Victor's Wreath, a Royal Tabard, a Laurel Crown, the Christmas Costume, the Beach
+      Swimsuit. Its window says "a Bard can wear it: it raises Presence". What is held stays an instrument: a
+      weapon or shield counts only if it is of the Bard's line.
+  - **A Bard's gear** (this game's own, all invented; data/gear.js, tests/bard_gear.test.mjs). Over thirty-five
+    pieces from level 1 to the end, all raising Presence. A Bard is a support unit, so the gear is built for
+    songs and Presence, not for fighting or standing in the line:
+    - **Instruments are two-handed weapons**, so no shield and no second weapon beside one. They are **weak to
+      strike with**: even the best, untempered, does less than a plain wooden club, and none gives defence,
+      evasion, accuracy or critical hits. The smith can still temper them (+1 to +5 damage) like any weapon,
+      but works no affixes into them. What an instrument is for is its Presence and its battle trait, which
+      helps a Bard's songs. **Their damage comes from Charisma**, melee or ranged, whoever holds one, and so
+      does how well weapon techniques take hold with one in hand; Dexterity still aims them:
+      - **strings** (lute, tavern fiddle, fine lute, Wayfarer's Cittern, Moonwood Lute, Swansong Lute) bring
+        **Encore**: a song with a cooldown of 2 or more comes back a turn sooner, except sleep, charm, stun and
+        fear songs. Swung like a club, in melee.
+      - **pipes and flutes** (shepherd's pipes, Silver Flute, Windsinger Flute) bring **Carrying Note**: an aimed
+        song reaches one cell further. A flute is a stick in the hand: melee.
+      - **drums** (tambourine, tabor, Thunderskin Drum) bring **Resonance**: a song's ill on a foe lasts a turn
+        longer, never sleep, charm, stun or fear. The tambourine and tabor are beaten on one foe in melee; the
+        Thunderskin war drum is too big to swing and strikes from range (3 cells) with a boom of sound.
+      - **harps** (lyre, Travelling Harp, Starstrung Harp) bring **Harmony**: a song heals 30% more and its
+        regeneration is 30% stronger. Too awkward to hit anyone with, a harp strikes from range (lyre 3 cells,
+        the big harps 4) with a plucked note of sonic force.
+      Instruments are drawn in the hands: lutes and fiddles, flutes, pipes, drums, lyres and harps each have
+      their own shape, and the ranged ones loose a glowing note at their target.
+    - **Clothes for every slot, light on protection:** doublet, slashed silks, troupe coat, court livery and the
+      Maestro's Regalia for the body; feathered cap, plumed hat, Velvet Masque (cannot be charmed) and the Golden
+      Voice Circlet for the head; motley cloak, Performer's Cape (cannot be silenced) and Peacock Mantle; kid and
+      virtuoso gloves; dancing shoes and stage boots. None gives more than 4 defence or 3 magic defence, below
+      the plain cloth and leather of the same level.
+    - **Trinkets for both accessory slots:** Troubadour's Ring, Songbird Brooch, Chorus Locket, Muse Pendant,
+      Tuning Charm (cannot be put to sleep) and the Virtuoso's Signet.
+    - **Where:** the Golden Pavilion inn in E-Rantel sells the line, more of it at each guild rank (copper to
+      adamantite); the Clothier sells the clothes by rank; the General store and Village Store sell pipes, a
+      lute and a tambourine. Bandit caches, crypt hoards and burgled manors hide some, and the vampire bride
+      sometimes drops the Velvet Masque. Auto-equip dresses a Bard only in a Bard's gear and knows a Bard wants
+      the instrument whose trait helps its songs.
+    - A dragon or a magical beast Bard has no hands for an instrument: it sings without one, and may still wear
+      a Bard's rings and amulet.
+  - **Songs cost no MP.** Every Bard skill (and each people's version of one) is free to use and has a cooldown
+    instead: the five level-1 verses (Vicious Mockery, Cutting Verse, Dirge, Honeyed Word, Banshee Note) 1 turn,
+    Lullaby 3 (longer than a succubus's 3-turn sleep, so it cannot be chained forever), the rest as before (2 to
+    5). Silence still stops a song, and Widen and Silent Magic still work on one.
+  - **No MP from the Bard: Dexterity instead.** Since its songs cost nothing, the Bard class gives no MP (it gave
+    3 a level). Each Bard level grows Dexterity by half a point (was a quarter), so 15 Bard levels give 7
+    Dexterity where they gave 3: better aim, dodging, light-blade damage and a quicker turn.
+    MP for spells from another class or a tome comes from that class, as for anyone else. An older save's Bard
+    levels get their extra Dexterity once when it loads, and MP the class no longer gives is let go.
+  - **Presence drives the odds of every Bard skill** (every skill a Bard level can hold, its people's versions
+    too: Honeyed Word, Seduce, Banshee Note...). Each point of Presence over one and a half times the foe's Magic
+    Defence adds 2% of the listed chance, up to half as much again; each point short of it takes 2% off, down to
+    a third. Never past 95%. A boss still takes only 40% of it, and a foe more than 10 levels above you half.
+    Other magic keeps its own, flatter odds. The skill's card says so.
 - **A guarded mind turns charm, fear and sleep aside.** Mind resistance below full (an Elf's 75%, a Dark Elf's 85%,
   a Half-Elf's 90%, a Naga's, Zern's or Magical Beast's 75%, a Doppelganger's, Brain Eater's or Succubus's 50%, the
   Spellward Amulet's 50%) multiplies the odds a foe's charm, fear or sleep lands on you by that much; an Ogre's dull
@@ -1062,231 +1143,6 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   on every kill during your turn. It restores one spent action per turn. When it does, two copies recover 2% of maximum SP and three recover 4%.
   You can attack, use a skill or use an item again. Normal costs and cooldowns apply. The battle AI takes the action back too. The same skill from two classes (Two-Weapon Fighting from Thief
   and Gunner) is one skill.
-- **Undead and demons pray to other powers.** A Human Cleric heals with life. Every undead Cleric (or Druid) channels
-  negative energy instead, whatever the race: Zombie, Skeleton, Vampire, Dullahan, Death Knight or Ghost:
-  - Dark Mending, Dark Cure Wounds and Mass Dark Cure mend the undead, the caster included, and wither the living;
-    the battle preview warns before you aim one at a living friend.
-  - Every other healing spell an undead can learn turns too: Heavy Recover from a tome becomes Heavy Dark Recover,
-    Cure Disease becomes Purge, a Paladin's Lay on Hands becomes Touch of the Grave, and so on (a test checks that
-    none is left that would burn its caster). A Shaman's Spirit Mend needs no change: spirits mend the living and
-    the dead alike, in battle and out of it. A Scroll of Light Healing is still life written down, and burns an
-    undead reader's target.
-  - Any undead race can become a Necromancer without the tome of negative energy (after 3 Mage levels).
-  - Unholy Smite replaces Holy Smite, and Desecrate (defiled ground that heals your undead and withers living foes)
-    replaces Consecrate.
-  - Rebuke Life (living enemies only) replaces Turn Undead, and the summon calls a wraith instead of an angel. A
-    wraith strikes only with negative energy, so among the undead it cannot hurt anything. It never lays that touch
-    on a foe it would mend (nor a free strike, overwatch shot or counter), and it has Touch of the Grave to mend an
-    undead friend, the caster included, once they are hurt enough to need it. The AI weighs a summon by what it can do
-    against the foes in front of it, so a wraith among the Sunken Crypt's dead is worth only its body and its mending.
-  - **A little of the other energy, learned badly.** Every Cleric learns two heals of the energy it does not channel,
-    at Cleric 10 and 13, once it is well along its path. A living cleric gets Faint Dark Mending and Faint Dark
-    Cure, to mend an undead friend. An undead cleric gets Faint Light Healing and Faint Cure Wounds, to mend a living
-    one, like Brain beside a Ghost Cleric. Each mends about half what the true spell does, costs more MP and reaches 4 cells instead of 5. Life
-    energy still burns the undead, the caster included, so the AI never aims one at its own kind.
-  - Undead and demon clerics start with a Death's-Head Fetish and Unholy Water in place of the holy symbol and holy
-    water. Both are sold at the fence and the black market.
-  A Demon priest calls hellfire instead: Hellfire Smite, Hellfire Burst and fire spirits. Life magic still mends a
-  living demon. Player demons, angels and automatons count as demons, angels and constructs, so holy ground,
-  smites and negative energy treat them as they treat monsters of that kind. The battle AI knows which side of the
-  grave each of its allies is on.
-- **Rolled skills.** Every skill and passive a class teaches, job or racial, is a roll among three, a third each. Thief 1 teaches
-  Backstab, Nimble and the rest: Nimble is one of Nimble, Quick Fingers or Light Feet, and Backstab one of Backstab,
-  Dirty Strike or Throat Slit. Two thieves are rarely the same thief.
-  - **Which three depends on who you are.** The pool for each slot is built from the most particular first: what only
-    your race learns, then what your kind of people learns, then the class's own skill and two others like it. The
-    kinds (data/rolls.js KINS) are: humans and their near kin (the class as written), brutes (orc, ogre, troll,
-    minotaur, frost giant, beastman, bafolk), small folk (goblin, quagoa), the wild-blooded (lizardman, naga,
-    werewolf, birdman, insectoid, zern, dragonoid), the dead (vampire, skeleton, zombie, dullahan, death knight),
-    ghosts, fiends (demon, succubus), angels, beasts (frost dragon, magical beast) and the strange (automaton, slime,
-    doppelganger, brain eater). Some examples:
-    - An orc berserker's Rage is one of Red Fury, War Frenzy or Berserk Rage. A human's is Berserk Rage, Battle
-      Trance or Blood Frenzy.
-    - A ghost samurai draws a blade that is not there: Phantom Draw, Spectral Cut and Passing Through go through
-      guard and armour. Its Mind's Eye may be Fade.
-    - A skeleton cleric's first healing is Siphon Life, Dark Mending or Dark Word. A vampire's is Blood Siphon,
-      Siphon Life or Dark Mending. A human's is Light Healing, Healing Word or Mending Prayer.
-    - A frost dragon warrior's Charge is Wing Dive, Predator's Leap or Charge. An insectoid samurai may roll Four-Armed
-      Style in place of Two-Weapon Fighting.
-  - Passives are rolled against passives and skills against skills. The dead and the damned are never offered holy
-    power, the dead never life-energy healing (their dark twins are offered instead), and a body with no hands nothing
-    that needs them. A test checks that every race has three different, usable options in every slot of every class
-    it can take.
-  - **When it is rolled.** When you take the level. The roll pops up: three cards per skill, a light running over
-    them that stops on yours (tap to see it land at once). Your first level is rolled the same way when you press
-    Begin. Only during character creation, **Reroll** rolls all starting skills and passives again as often as you
-    like. **Keep** starts the game with the displayed results. Reloading preserves your rolls. A skill you
-    already know from elsewhere is not rolled twice.
-  - **Level-up items.** The Magician Guild sells the Die of Renewal (10 gold base price, lowered from 15 at the owner's request) and Seal of Choice
-    (15 gold base price, lowered from 50 at the owner's request). Both can also appear in crypt hoards. Carry them in your bag when taking a class level.
-    Each **Reroll** spends one die and changes every result with an alternative. **Keep** is free.
-    A seal takes priority and lets you choose each available skill and passive without rolling. Confirm to spend
-    one seal for the entire level, or cancel to keep the seal and your pending level. Fixed grants cost nothing.
-  - **What it shows.** At creation, the Class step lists each starting skill as its three options, and "As a … " lists
-    what only your kind can roll in that class. Holding a class shows every level as "one of A · B · C", and the
-    levels you hold as what you rolled and what the others were.
-  - Story characters (Brain, Clementine, the Blue Roses and the rest) learn what the story gives them, not a roll.
-  - **Racial classes roll too** (data/roll_racial.js). A racial class's own power is one of three, all of its race.
-    For example:
-    - Vampire 1's Blood Drain is one of Blood Drain, Crimson Kiss or Night Claws.
-    - A Young Dragon's Wing Buffet is one of Wing Buffet, Dragon's Tail or Snow Squall.
-    - An Elder Lich raises one of a Death Knight, a skeletal dragon or a host of three wraiths.
-    - An Overlord's Aura of Despair is one of Aura of Despair, Shroud of Ending or Death's Regard.
-    - A Skeleton Priest's Desecrate is one of Desecrate, Unholy Communion or Grave Pall, all three 2nd tier.
-    - The class's own power keeps the form of your calling (Blood Drain is Blood Bolt for a vampire mage; see
-      "Racial classes change with your jobs"). The two others have one form whatever your calling.
-    - A job skill a racial class also teaches (War Cry, Evasion, Fortress) rolls as it does in the job, with your
-      race's and your kind's options first.
-    - **Gun forms for Gunners** (data/callings.js GUN_FORMS). Three racial hunter lines can be taken through Ranger or
-      Gunner levels, but rolled only bow skills: Gunner Frame (Automaton) and Sky Archer (Birdman) at level 3 (Volley,
-      Piercing Arrow or Barrage), Sky Archer at level 1 (Raptor's Eye, Plunging Shot or Pinning Feather), and Skeleton
-      Archer at levels 1 and 3. With more Gunner levels than Ranger levels (a tie goes to the one taken first), each
-      of these takes a gun form with its own name and the same job: Volley is Grapeshot, Piercing Arrow is Rifled
-      Ball (a line of 8), Barrage is Rolling Fire (+10 accuracy), Raptor's Eye is Falcon's Shot, Plunging Shot is
-      Plummeting Ball, Pinning Feather is Hobbling Shot, and Skeleton Archer's are Bone Ball, Grave-Cold Ball,
-      Dead-Still Aim, Unshaking Shot, Twin Barrels and Hunting Load. A Ranger keeps the bow skills, and the same
-      skill from a job class (a Ranger's own Volley, Ranger level 7) is never touched. A test checks that every bow
-      skill these lines can roll has a gun form, and that each one fires from a gun and not from a bow.
-    - A test checks that every one of the 266 new racial options works in battle for its race.
-  - Saves from before keep the skills they learned. The Character screen offers, once, to roll them all. A save that
-    rolled its job levels before racial levels rolled is offered its racial levels the same way. The Codex of
-    Unmaking casts the dice again for every level chosen anew.
-  - All the rolled options outside each class's own skill (about 200 for anyone, about 120 for kinds and races, 266
-    for the racial lines) are this game's own, not from the books.
-- Overlord-style levels: a total level split between **racial** classes (79, e.g. Skeleton → Skeleton Mage → Elder Lich
-  → Overlord) and **job** classes (28: 13 base, 12 advanced, 3 rare). Advanced classes need real prerequisites
-  (levels in other classes, attributes, karma, deeds such as killing undead or finishing guild work). Hybrid builds are
-  normal: every level up you choose which class gets the level. You get an attribute point every fourth level as soon
-  as you earn that level, so you can spend points while levels are still waiting for a class, and in either order. A
-  point you spend first can meet a class's attribute requirement.
-- **Samurai, Gunner and Alchemist** are base classes from the books, open at creation and at every level up:
-  - *Samurai* (heavy armour, martial weapons). **Drawn Blade:** you start a battle with the blade sheathed, and
-    sheathe it again after any turn without a melee blow. The next blow from the sheath does +25% damage with +20%
-    critical chance; the battle shows the sheathed blade on the unit and in the attack preview. **Bushido:** +2 magic
-    defence, +2 Fortitude, immune to fear. Skills:
-    - Iaijutsu, a sure, critical-prone draw cut;
-    - Kesa-giri, a diagonal cut that bleeds;
-    - Mind's Eye (+20 evasion and a guard);
-    - Swallow Cut (two cuts);
-    - Issen, a charge of up to 4 cells, only before moving.
-    Starts with an iron katana and a chain shirt.
-  - *Gunner* (light armour, guns), like CZ2128 Delta. A musket (range 6, two hands) or a pistol (range 4, one hand)
-    ignores 40% or 30% of the target's armour, can't be deflected, and crits for double. **Firearms Training:** +6
-    accuracy and +5% critical chance with a gun. **Steady Aim:** a shot before moving gets +10 accuracy and +10%
-    critical chance. Snipe and Deadeye only work before you move. Piercing Round hits everyone on a line of 6 cells,
-    allies included. Then Crippling Shot (slows) and Quick Draw (two shots). Guns are sold only at the fence (The
-    Den).
-  - *Alchemist* (light armour, simple weapons, half a caster level per level), like Lizzie and Nfirea Bareare.
-    Flasks and draughts are thrown on an arc and work from Intelligence:
-    - Acid Flask (lowers defence);
-    - Healing Draught (Embalming Draught for the undead);
-    - Fire Flask (burns an area);
-    - Noxious Flask (poisons and blinds);
-    - Quicksilver Tonic (haste);
-    - Alkahest (an acid burst).
-    **Field Alchemy:** your thrown flasks do +25% and your healing potions heal +50%. **Alchemical Lore:** +10% spell
-    power, and poison and acid do 25% less. Each Alchemist level counts as 3 levels of the Alchemy skill at an
-    alchemy bench. The craft card shows how much comes from the class. The apothecary trains Alchemist recruits.
-  The battle AI plays all three by the same rules. Its damage estimates include the drawn blade, Steady Aim, a gun's
-  armour piercing and Field Alchemy, and it never plans Snipe, Deadeye or Issen after moving. In battle a gun fires
-  with a muzzle flash, a puff of smoke and a lead ball, and sounds like black powder. Flasks fly on an arc and burst
-  where they land.
-- **Bard and Shaman** are base classes too, open at creation and at every level up:
-  - *Bard* (light armour, simple weapons). Works from **Presence**, which comes from Charisma. **Bardic Lore:**
-    Presence +15%, +2 magic defence, +3 evasion. Skills:
-    - Vicious Mockery: sonic damage to one foe, who may lose heart;
-    - Ballad of Valour: you and nearby allies deal 15% more damage with +8 accuracy;
-    - Lullaby: puts foes in an area to sleep;
-    - Song of Rest: nearby allies regenerate and resist magic;
-    - Discordant Chord: sonic damage to an area;
-    - Enthrall: charms one foe;
-    - Crescendo: you and nearby allies are hasted and hit 20% harder.
-    Starts with a lute in both hands, a minstrel's doublet and a motley cloak.
-    - **The Bard's rule** (this game's own; rpg/character.js isBard, bardRefuses, upgradeBard). A character with
-      even one Bard level holds **only an instrument** as a weapon and wears **only a Bard's gear** in every
-      slot, body, head, hands, feet, cloak and both accessories. They may still take levels in any class they
-      like; what they wear is what the rule limits. Anything else left on a Bard counts for nothing in battle
-      or on the stat screens (a sword strikes as bare hands), and cannot be put on.
-      - **Presence counts as a Bard's gear.** Anything worn that raises Presence, by Presence itself, by
-        Charisma (which Presence is drawn from) or by a share of Presence, is fit for a Bard too, whatever it was
-        made as: Silk Finery, a Victor's Wreath, a Royal Tabard, a Laurel Crown, the Christmas Costume, the Beach
-        Swimsuit. Its window says "a Bard can wear it: it raises Presence". What is held stays an instrument: a
-        weapon or shield counts only if it is of the Bard's line.
-      - **Taking up the Bard:** a character's first Bard level (a level-15 Fighter, say) first asks in a
-        popup, listing what will come off. Accepting takes the level and puts everything that is not a Bard's
-        gear back in the pack. Companions and NPCs follow the same rule.
-      - **When the rule came in:** every Bard level on a save, the player's and every companion's, lair
-        member's and follower's, was handed back once on loading, as levels to choose again (with the skills
-        those levels had rolled, and the Charisma and Dexterity they grew). Anyone who had Bard and another job
-        class also got one free **Codex of Unmaking**. A Spiritualist may put the handed-back levels into Bard
-        again, though the Spiritualist otherwise takes every level. An instrument left in an accessory slot
-        from before goes back to the pack.
-    - **A Bard's gear** (this game's own, all invented; data/gear.js, tests/bard_gear.test.mjs). Over thirty-five
-      pieces from level 1 to the end, all raising Presence. A Bard is a support unit, so the gear is built for
-      songs and Presence, not for fighting or standing in the line:
-      - **Instruments are two-handed weapons**, so no shield and no second weapon beside one. They are **weak to
-        strike with**: even the best, untempered, does less than a plain wooden club, and none gives defence,
-        evasion, accuracy or critical hits. The smith can still temper them (+1 to +5 damage) like any weapon,
-        but works no affixes into them. What an instrument is for is its Presence and its battle trait, which
-        helps a Bard's songs. **Their damage comes from Charisma**, melee or ranged, whoever holds one, and so
-        does how well weapon techniques take hold with one in hand; Dexterity still aims them:
-        - **strings** (lute, tavern fiddle, fine lute, Wayfarer's Cittern, Moonwood Lute, Swansong Lute) bring
-          **Encore**: a song with a cooldown of 2 or more comes back a turn sooner, except sleep, charm, stun and
-          fear songs. Swung like a club, in melee.
-        - **pipes and flutes** (shepherd's pipes, Silver Flute, Windsinger Flute) bring **Carrying Note**: an aimed
-          song reaches one cell further. A flute is a stick in the hand: melee.
-        - **drums** (tambourine, tabor, Thunderskin Drum) bring **Resonance**: a song's ill on a foe lasts a turn
-          longer, never sleep, charm, stun or fear. The tambourine and tabor are beaten on one foe in melee; the
-          Thunderskin war drum is too big to swing and strikes from range (3 cells) with a boom of sound.
-        - **harps** (lyre, Travelling Harp, Starstrung Harp) bring **Harmony**: a song heals 30% more and its
-          regeneration is 30% stronger. Too awkward to hit anyone with, a harp strikes from range (lyre 3 cells,
-          the big harps 4) with a plucked note of sonic force.
-        Instruments are drawn in the hands: lutes and fiddles, flutes, pipes, drums, lyres and harps each have
-        their own shape, and the ranged ones loose a glowing note at their target.
-      - **Clothes for every slot, light on protection:** doublet, slashed silks, troupe coat, court livery and the
-        Maestro's Regalia for the body; feathered cap, plumed hat, Velvet Masque (cannot be charmed) and the Golden
-        Voice Circlet for the head; motley cloak, Performer's Cape (cannot be silenced) and Peacock Mantle; kid and
-        virtuoso gloves; dancing shoes and stage boots. None gives more than 4 defence or 3 magic defence, below
-        the plain cloth and leather of the same level.
-      - **Trinkets for both accessory slots:** Troubadour's Ring, Songbird Brooch, Chorus Locket, Muse Pendant,
-        Tuning Charm (cannot be put to sleep) and the Virtuoso's Signet.
-      - **Where:** the Golden Pavilion inn in E-Rantel sells the line, more of it at each guild rank (copper to
-        adamantite); the Clothier sells the clothes by rank; the General store and Village Store sell pipes, a
-        lute and a tambourine. Bandit caches, crypt hoards and burgled manors hide some, and the vampire bride
-        sometimes drops the Velvet Masque. Auto-equip dresses a Bard only in a Bard's gear and knows a Bard wants
-        the instrument whose trait helps its songs.
-      - A dragon or a magical beast Bard has no hands for an instrument: it sings without one, and may still wear
-        a Bard's rings and amulet.
-    - **Songs cost no MP.** Every Bard skill (and each people's version of one) is free to use and has a cooldown
-      instead: the five level-1 verses (Vicious Mockery, Cutting Verse, Dirge, Honeyed Word, Banshee Note) 1 turn,
-      Lullaby 3 (longer than a succubus's 3-turn sleep, so it cannot be chained forever), the rest as before (2 to
-      5). Silence still stops a song, and Widen and Silent Magic still work on one.
-    - **No MP from the Bard: Dexterity instead.** Since its songs cost nothing, the Bard class gives no MP (it gave
-      3 a level). Each Bard level grows Dexterity by half a point (was a quarter), so 15 Bard levels give 7
-      Dexterity where they gave 3: better aim, dodging, light-blade damage and a quicker turn.
-      MP for spells from another class or a tome comes from that class, as for anyone else. An older save's Bard
-      levels get their extra Dexterity once when it loads, and MP the class no longer gives is let go.
-    - **A Bard chooses.** Every skill and passive a Bard level offers is your choice among its three, with no dice
-      and no Seal of Choice: at creation, and at every level up (Cancel keeps the level for later). A Bard whose
-      skills were rolled before this (an older save, or a Bard made at a higher level) gets a button on the
-      Character page, *Choose the N Bard skills the dice picked*: each of those can be chosen once.
-    - **Presence drives the odds of every Bard skill** (every skill a Bard level can hold, its people's versions
-      too: Honeyed Word, Seduce, Banshee Note...). Each point of Presence over one and a half times the foe's Magic
-      Defence adds 2% of the listed chance, up to half as much again; each point short of it takes 2% off, down to
-      a third. Never past 95%. A boss still takes only 40% of it, and a foe more than 10 levels above you half.
-      Other magic keeps its own, flatter odds. The skill's card says so.
-  - *Shaman* (light armour, simple weapons, half a caster level of nature magic per level). Talks to spirits and
-    ancestors, from Wisdom. **Ancestors' Ward:** +3 magic defence, 25% less negative-energy damage, and 2% of max MP
-    back each turn in battle. Skills:
-    - Spirit Bolt;
-    - Hex, which lowers a foe's defence and attack;
-    - Spirit Mend, which heals the living and the undead alike;
-    - Call Ancestor, a spirit that fights for you for 5 turns;
-    - Spirit Circle, which cleanses allies who stand in it;
-    - Ancestors' Watch, which leaves you at 1 HP once a battle instead of falling (it stacks with a Death Knight's
-      Undying: one save from each);
-    - Spirit Storm, cold damage to an area.
-  The battle AI plays both. Their kits, skills and numbers are this game's own (see *Not finished yet*).
 - **The Fallen Angel** is a playable race, and it is **this game's own**. The story has angels (summoned by the
   Theocracy; Victim is one) but never establishes a race of fallen angels; what it has here is invented, written to
   sit beside the story's angels without changing them. Sources for the angels it falls from:
@@ -1296,11 +1152,6 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **The race.** Heteromorph, **shunned** (people step aside; it is not attacked on sight). Charisma +2, Wisdom +1,
     Dexterity +1, Constitution −1. Negative damage halved, holy damage +25%, **Holy Water burns it**. Winged (ignores
     height in battle), darkvision. Ageless, and has no children the way mortals do (it can adopt).
-  - **Its five racial classes** (5 levels each). *Fallen Angel* (Bolt of Ruin at 1, Wings of Night at 3), then
-    *Fallen Archangel* (Fallen Angel 5, level 15: Bless, Smite Evil), then *Lord of the Fall* (Fallen Archangel 5,
-    level 30: Protection, Summon Angel). Two branches open at Fallen Angel 3: *Knight of Ruin* (with 2 warrior levels:
-    Blade of Ruin, Guard) and *Apostate* (with 2 priest levels: Ashen Mercy, Middle Cure). Every slot rolls 3 options
-    of its own, as every racial class does, and follows your calling.
   - **Fallen light.** Its holy spells turn dark: Holy Smite becomes Unholy Smite, Consecrate becomes Desecrate, Smite
     Evil becomes Grave Smite, Turn Undead becomes Rebuke. Its healing still mends the living (it is not undead). It
     never rolls a holy-damage skill.
@@ -1323,12 +1174,6 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     attacker drinks negative energy, so it is spared).
   - **Fallen summons.** A fallen angel's Summon Angel calls a *fallen* one: the same angel, black-winged, named
     "Fallen ...", its holy weapon turned to negative damage, its holy spells to dark ones.
-  - **A fallen Spiritualist.** Nearly every Spiritualist damage prayer is holy, so a fallen one learns the **fallen
-    version of all 18** (Smite of the Fallen, Lance of Dusk, Smouldering Psalm, Dirge of the Fallen, Pillar of Ruin,
-    Rain of Ash, Eclipse's Verdict, Wrath of the Fallen, Fallen Star Prayer, Last Rebellion, Black-Edged Psalm, Hymn
-    of Dusk, Fallen Verdict, Casting Down, Unmaking Shadow, Descent of the Fallen, Ashen Ground, Choir of the Fallen).
-    Their damage is arcane ("fallen light") at the same strength, and where a holy prayer only harmed the undead and
-    demons, the fallen one **harms every foe**; it never heals an undead foe by holy rule.
   - **Song of the Fall** (Fallen Angel **Bard** only, a passive on the sheet). Its charms on **angels and humans** land
     more easily: the chance is ×1.25, and the target resists with only **75% of its Magic Defence**. A Bard's 95%
     ceiling still holds. It does nothing to any other kind of foe or any other status.
@@ -1337,79 +1182,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **The Fall.** When an **Angel** player's karma sinks to **−150** or lower, the game asks once whether it falls (it
     never falls unasked). "Hold on to heaven" keeps it an angel; it is asked again only after its karma rises above
     −150 and sinks again, and the character sheet offers *Fall from heaven* while it can. Falling makes it a Fallen
-    Angel: Angel → Fallen Angel, Archangel → Fallen Archangel, Principality → Lord of the Fall, Dominion → Knight of
-    Ruin, Virtue → Apostate, each **at the same level**, growth and all; their skills are rolled again, and any rolled
-    holy skill from a job class is rolled again among what a fallen one can use. Job levels stay. Only the player
-    falls this way (companions have no karma of their own); a Codex of Rebirth can also make anyone a fallen angel,
-    or an angel again.
+    Angel: each of its angel classes becomes the fallen one in its place at the same level, growth and all. Job levels
+    stay. Only the player falls this way (companions have no karma of their own); a Codex of Rebirth can also make
+    anyone a fallen angel, or an angel again.
   - **Looks** (character creation, the barber and tailor, the people you make, lair recruits): ashen or pale skin;
     black, silver or white hair; red, violet or gold eyes; black, charcoal or ash-grey wings with plain, crimson or
     burnt tips; one, two or three pairs; a **cracked, dim halo** (broken in two places, one piece sagging) or none.
     This look is this game's own placeholder: the owner asked for the fallen angels of *Tactics Ogre: The Knight of
     Lodis*, and that design is not matched yet (see *Not finished yet*).
-- **The Spiritualist** is an archetype class, and it is this game's own (see *Not finished yet*). Only a **human**,
-  an **angel** or a **fallen angel** can take it, and only one who has **maxed Cleric (15), Bard (15) and Priest (10)**
-  and has no level in any other class but its own race's racial classes (the Codex of Unmaking can undo the others).
-  An angel or a fallen angel Spiritualist can still take levels in its own racial classes; every other level goes to
-  the Spiritualist. A fallen angel's prayers are the fallen ones (see *The Fallen Angel* below). It takes levels 41 to 100 (60 levels). From its first level on,
-  every level left goes to it: no other class can be taken.
-  - Per level: 7 HP, 6 MP, 1 SP; Wisdom and Charisma grow most (0.4 each), then Constitution (0.15) and Dexterity
-    (0.05). Light armour, simple weapons. It counts as half a divine caster level per level (divine caster level 55,
-    tier 8, at level 100), but it learns no spells of its own.
-  - It works from **Worship power**: 60% of Healing power plus 60% of Presence. The character sheet shows it.
-  - Every slot rolls 3 options, like every other class. Passives marked * work **only while a prayer or chant of
-    yours is gathering**.
-
-    | Level | The roll |
-    |---|---|
-    | 1 | Smite of Heaven / Lance of Dawn / Searing Psalm |
-    | 1 | Chant of Courage / Chant of the Steadfast / Chant of Quickening |
-    | 3 | Kneeling Ward* / Patient Faith* / Hallowed Ground* |
-    | 6 | Prayer for the Wounded / Prayer of Renewal / Prayer of Cleansing |
-    | 9 | Ecstatic Dance* / Rhythm of the Spheres* / Joyful Noise* |
-    | 12 | Hymn of Rebuke / Thunder Psalm / Dirge for the Dead |
-    | 15 | Pillar of Judgement / Rain of Lights / Sun's Verdict |
-    | 18 | Communion* / Fervour* / Devout Endurance* |
-    | 21 | Chant of Rest / Anthem of Life / Choral Shelter |
-    | 24 | Binding Prayer / Silencing Litany / Prayer of Awe |
-    | 27 | Unbroken Faith / Unshaken Voice / Untroubled Mind (these guard the prayer itself) |
-    | 30 | Benediction / Grace of Heaven / Sanctuary |
-    | 33 | Discord of the Spheres / Lament / Hymn of Shame |
-    | 36 | Shelter of the Kneeling* / Chorus* / Rapture |
-    | 39 | Prayer of Return / Intercession / Requiem |
-    | 42 | Exaltation / Hymn of the Host / Battle Psalm |
-    | 45 | Wrath from on High / Starfall Prayer / Last Judgement |
-    | 48 | Devotion's Echo / Fulfilment / Overflowing Grace |
-    | 51 | Psalm of Two Edges / Hymn of Dawn / Exultation |
-    | 54 | Swelling Voice / Far Prayer / Hallowed* |
-    | 57 | Final Verdict / Banishment / Unmaking Light |
-    | 60 | Miracle / Choir of Heaven / Descent of Light (once a battle, always gathered 3 turns) |
-
-  - **Prayers and chants gather.** You choose to gather one for 1, 2 or 3 turns. Beginning it is your action for the
-    turn, and you pay its MP then. It lands at the start of the turn when the gathering ends, and then you take that
-    turn as usual.
-
-    | Gathered | Strength | MP | What it leaves lasts |
-    |---|---|---|---|
-    | 1 turn | ×1 | ×1 | 2 turns |
-    | 2 turns | ×2.2 | ×1.6 | 3 turns |
-    | 3 turns | ×3.6 | ×2.2 | 4 turns |
-
-    On the turns between, a **prayer** kneels (no moving, no acting) and a **chant** dances (you can move, but not
-    act). You can **stop** on your own turn: its MP is lost, and a turn it took is given back to you. Stun, sleep,
-    frost, charm, fear and silence **break** either one, and being knocked back breaks a prayer. A broken one loses its
-    MP. Damage alone breaks neither. You can only gather one at a time.
-  - **Where it lands.** A prayer on one foe or friend follows them. If they are gone when it lands, it turns to
-    another in reach. A prayer on a spot leaves a **mark of light** on the ground that everyone can see, and it strikes
-    only the foes still standing in it (foes step out of it if they can). A chant lands round wherever the dancer
-    stands when it ends.
-  - **In battle:** choosing one asks how many turns to gather (with the MP of each). The forecast shows what it will
-    do as gathered. On a turn you kneel, the bar offers *Keep praying* or *Stop praying*. The unit kneels on the field,
-    and marks glow gold on the ground (pale blue for a mark that will become Sanctuary). Its status chip counts the
-    turns left.
-  - **Auto** gathers 3 turns when nothing can reach it, and 1 when a foe that can stun, silence, frighten, charm,
-    freeze, put to sleep or knock it down is near. Foes on Auto step out of marks, and they go after a Spiritualist at
-    prayer with their stuns and silences. In co-op, a prayer or chant is sent and played like any other battle order.
 - **The Codex of Unmaking** (200 gold at the Magicians' Guild; sometimes in a crypt hoard) unwrites every racial and
   job level of whoever it is read to: you, anyone in your party, or a follower or guild member where they live (your
   home or guild base). They keep their character level: every level waits to be chosen again, one at a time, on the
@@ -1436,40 +1216,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Codex of Unmaking: you, your party anywhere, a follower or guild member where they live. Not for Rimuru, the story's
   own figures, or monsters and beasts. (The Seeds of the World Tree and the Incense of Rebirth change the race but keep
   the job levels.)
-- **Racial classes change with your jobs**, in two ways:
-  - *Your calling.* Your calling is the kind of job you have the most levels in. Racial levels don't count, and ties
-    go to the job you took first. The callings are Steel (warriors and monks), Shadow (rogues and rangers), Arcane,
-    Faith (priests) and Wild (druids). Each of the 34 abilities racial classes teach for themselves (Blood Drain,
-    Bone Carapace, Hellflame, Radiance, Overclock, a werewolf's Savage Bite and the rest) has its own form for two to
-    five callings, 124 forms in all. A calling without a form keeps the original. A Vampire's Blood
-    Drain is Rend and Drink for a fighter, Jugular Bite for a thief, Blood Bolt for a mage, Blood Rite for a cleric
-    (the blood Empowers your prayers) and Bat Swarm for a druid. The form follows your build: put more levels into
-    another kind of job and your racial abilities change shape, and the level-up message says so. The character
-    sheet shows your calling and what it is made of, and every racial skill's window lists all five forms.
-  - *Branches.* Every racial line splits by job, the way Skeleton Warrior and Skeleton Mage always did. There are 56
-    branch classes, each needing levels in a kind of job (any mix counts), for example:
-    - Vampire → Blood Knight (3 warrior-job levels), Blood Magus or Night Stalker;
-    - Goblin → Goblin Cutthroat or Goblin Hexer;
-    - Zombie → Grave Brute or Plague Priest;
-    - Angel → Dominion or Virtue;
-    - Automaton → Gunner Frame or Spellforge Frame;
-    - Werewolf → Moon Hunter or Moon Priest, and Minotaur → Minotaur Axelord or Maze Warden;
-    - Naga → Coil Warden or Naga Sorcerer, and Birdman → Sky Archer or Storm Caller.
-    Each branch has its own signature skill. Caster branches add half caster levels to their tradition. The level-up
-    screen shows your race's branches with what each still needs. The Arch Devil, which used to give nothing, now
-    teaches Brimstone Rain.
-- 906 abilities: 259 racial class features; 188 calling forms of racial abilities; and 459 other skills, passives and
-  spells, including the racial and branch classes' own. Spells of tiers 1–7 and 10 are gated by caster level. Every
-  base class starts with a passive (Combat Training, Brawn, Keen Eye, Nimble, Devotion, Arcane Well, Nature's Bond,
-  Unarmoured Discipline, Bushido, Firearms Training, Alchemical Lore, Bardic Lore, Ancestors' Ward). Rangers and
-  Gunners also start with **Standoff** (this game's own): while they hold a ranged weapon (bow, crossbow, gun) they
-  begin every battle at least 4 cells from the nearest enemy, stepping back as little as that takes on ground the
-  fight can reach (in a cramped room, as far back as there is); with a blade in hand they start where they stood.
-  With others on their side to hold the front they hang further back: 5 cells with one or two, 6 with three or
-  more. Companions with either class get it too. The four casters'
-  (Devotion, Arcane Well, Nature's Bond, Ancestors' Ward) also give back 2% of max MP at the start of each turn in
-  battle. Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
-  area, formula, statuses with their chance and duration). Tap a skill in character creation or in battle for a popup.
+- Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach, area, formula,
+  statuses with their chance and duration). Tap a skill in character creation or in battle for a popup.
 - **Hold a class to see every level of it.** Hold a finger (or the mouse button) on a class for half a second: at
   character creation, on the level-up list, among the classes someone has, or under All classes
   and requirements. A list opens with each level of the class and the skills and passives it teaches there (in the
@@ -1675,7 +1423,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     the knives and throwing steel by guild rank (copper to adamantite), the Smithy the whips and the Parrying Dagger,
     the Armoury the Thornvine Whip, the General Goods the Cutpurse's Knife. Some also turn up in thieves' dens,
     pockets and bandits' loot, and an Eight Edge Assassin can drop the Nightshade Stiletto.
-  - **Weapon arts** (passives; the level-2 slot of each class, rolled among three like every class skill, and every
+  - **Weapon arts** (passives; the level-2 slot of each class, one of the three to choose from, and every
     one of the three works only with that weapon in hand):
     - Ninja 2: **Shuriken Arts** (+1 range, +8 Accuracy, +8% critical chance), **Rain of Steel** (+3 damage per hit,
       +6 Accuracy) or **Hidden Blades** (+12% critical chance, +4 Evasion), with a shuriken or kunai.

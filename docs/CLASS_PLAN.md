@@ -1,7 +1,7 @@
-# Class and race overhaul: the plan (BEING BUILT, NOT LIVE YET)
+# Class and race overhaul: the plan (LIVE)
 
-What the owner has settled in conversation. The owner said to start building ("You may begin on all work."). It is built behind a switch
-(js/data/overhaul.js) and nobody's game changes until all of it is ready.
+What the owner has settled in conversation. The owner said to start building ("You may begin on all work."). It was built behind a switch
+(js/data/overhaul.js), which is on now.
 Rows marked (draft) were heard or suggested. Rows marked (review) came out of the full review of the plan: gaps and clashes found, and how they are
 filled. They are my picks unless the owner says otherwise.
 

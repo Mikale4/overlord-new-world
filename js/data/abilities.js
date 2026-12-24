@@ -17,6 +17,7 @@ import { SPIRIT_SKILLS, FALLEN_PRAYERS, CHARGE, chargeCost } from './spiritualis
 import { UNIQUE_ABILITIES, UQ_STATUS_NAMES, UQ_STATUS_HELP } from './unique.js';
 import { LEGEND_ABILITIES } from './legends.js';
 import { TOMB_ABILITIES, TOMB_STATUS_NAMES, TOMB_STATUS_HELP } from './tombkits.js';
+import { KIT_ABILITIES, kitWords } from './treekit.js';
 import { TRICK_ABILITIES, TRICK_STATUS_NAMES, TRICK_STATUS_HELP, longThrows } from './trick.js';
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
@@ -448,6 +449,7 @@ for (const [id, a] of Object.entries({ ...ROLL_SKILLS, ...KIN_SKILLS, ...RACIAL_
 Object.assign(ABILITIES, UNIQUE_ABILITIES);
 // the powers of this game's own World weapons, usable while one is held (data/legends.js)
 Object.assign(ABILITIES, LEGEND_ABILITIES);
+Object.assign(ABILITIES, KIT_ABILITIES); kitWords(TRAITS); // what the class tree teaches (data/treekit.js; none while the overhaul's switch is off)
 Object.assign(ABILITIES, TRICK_ABILITIES); // Trap Trick's card magic (data/trick.js, rpg/trickery.js)
 Object.assign(ABILITIES, arts);
 for (const [id, x] of Object.entries(TOMB_ABILITIES)) if (!ABILITIES[id]) ABILITIES[id] = x; // the Great Tomb's own, at full strength (data/tombkits.js)

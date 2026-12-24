@@ -15,6 +15,11 @@ import { clamp, uid } from '../core/math.js';
 import * as PER from '../data/personality.js';
 import { poolFor, barredWhy, BARRED, kinOf, KINS, POOLS, KIN_OF } from '../data/rolls.js';
 import { worshipOf } from '../data/spiritualist.js';
+import { OVERHAUL } from '../data/overhaul.js';
+import { WAS } from '../data/tree.js';
+import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan } from './tree.js';
+import { artsOf } from './arts.js';
+export { growthOf, swapKits, treePlan };
 import { uqId, uniqueMods, uniqueState, talentOf, TALENTS, furState, ORE_FUR, oreTierOf } from '../data/unique.js';
 export { uqId, uniqueState, talentOf, TALENTS, furState, ORE_FUR, oreTierOf };
 // The party's purse (copper), for a frost dragon's hoard (data/unique.js hoardPct): game.js sets it to read S.coin.
@@ -31,7 +36,9 @@ export const SLOT_NAMES = { main: 'Main hand', off: 'Off hand', body: 'Body', he
 // whatever other classes they have. Taking a first Bard level takes off
 // everything else (bardStrip, asked first on the level-up screen).
 // A Fallen Angel is not bound by it (owner's): it plays in whatever it fought in before it fell.
-export const isBard = (c) => (c?.classes?.bard || 0) > 0;
+// (With the class tree: only while the Bard is their main job, rpg/tree.js.)
+export const bardLevels = (c) => (c?.classes?.bard || 0) + (OVERHAUL && c?.classes ? lineLevels(c, 'jb_bard') : 0);
+export const isBard = (c) => (c?.classes?.bard || 0) > 0 || (OVERHAUL && !!c?.classes && isMain(c, 'jb_bard'));
 export const bardFree = (c) => c?.race === 'fallen_angel';
 export const BARD_ONLY = 'A Bard plays an instrument and wears a Bard\'s gear: nothing else';
 export const bardRefuses = (c, it) => !!it && isBard(c) && !bardFree(c) && !bardGear(it);
@@ -246,7 +253,7 @@ export function knownAbilities(c) {
   for (const id of raceFeatures(c)) set.add(id);
   const uq = !c.monster && uqId(c.race); // the race's Unique race passive (data/unique.js)
   if (uq) set.add(uq);
-  if (!c.monster && c.race === 'fallen_angel' && (c.classes?.bard || 0) > 0) set.add('fallen_muse'); // a Fallen Angel Bard's Song of the Fall
+  if (!c.monster && c.race === 'fallen_angel' && bardLevels(c) > 0) set.add('fallen_muse'); // a Fallen Angel Bard's Song of the Fall
   if (lineMastered(c, 'vampire')) { set.add('daywalker'); set.add('true_immortality'); } // True Vampire, with the line it needs
   for (const t of c.traits || []) if (ABILITIES['pt_' + t]) set.add('pt_' + t); // personality (data/personality.js)
   // a racial ability in your calling's form replaces the plain one, but not the same skill a job class gives (a
@@ -314,15 +321,15 @@ export function passives(c) { return knownAbilities(c).filter((id) => ABILITIES[
 export function actives(c) { return knownAbilities(c).filter((id) => ABILITIES[id].kind !== 'passive'); }
 
 function allowedArmor(c) {
-  let r = ARMOR_RANK.cloth;
-  for (const k of Object.keys(c.classes)) { const cl = CLASSES[k]; if (cl?.armor) r = Math.max(r, ARMOR_RANK[cl.armor]); }
+  let r = OVERHAUL ? ARMOR_RANK[treeArmor(c)] : ARMOR_RANK.cloth;
+  for (const k of Object.keys(c.classes)) { const cl = CLASSES[k]; if (cl?.armor && !cl.tree) r = Math.max(r, ARMOR_RANK[cl.armor]); }
   return r;
 }
 // Rimuru's rule (the owner: "Sword weapons, when equipped with Rimuru, use the intelligence stat instead of any other
 // stat"): in his hands any sword (shortsword, longsword, greatsword, katana) aims and strikes with Intelligence, and he
 // is trained with every one of them.
 export const swordMind = (c) => Object.keys(c?.classes || {}).some((k) => CLASSES[k]?.tempest);
-const trainedWith = (c, W) => allowedWeapons(c).has(W.cls) || (!!W.sword && swordMind(c));
+const trainedWith = (c, W) => (OVERHAUL ? W.unarmed || treeWeapons(c).has(W.kind) || (!hasTree(c) && allowedWeapons(c).has(W.cls)) : allowedWeapons(c).has(W.cls)) || (!!W.sword && swordMind(c));
 function allowedWeapons(c) {
   const s = new Set(['simple']);
   for (const k of Object.keys(c.classes)) {
@@ -336,18 +343,19 @@ function allowedWeapons(c) {
 }
 // A crafting skill as it counts at a workbench: each Alchemist level counts as 3 levels of Alchemy.
 export const ALCHEMIST_SKILL = 3;
-export function craftSkill(c, skill) { return (c.skills?.[skill] || 0) + (skill === 'alchemy' ? ALCHEMIST_SKILL * (c.classes?.alchemist || 0) : 0); }
+export function craftSkill(c, skill) { return (c.skills?.[skill] || 0) + (skill === 'alchemy' ? ALCHEMIST_SKILL * alchemistLevels(c) : 0); }
 // Bare-fist damage grows with monk (and ninja) training.
 export function fistDamage(c) {
-  const lv = (c.classes.monk || 0) + (c.classes.ninja || 0);
+  const lv = (c.classes.monk || 0) + (c.classes.ninja || 0) + (OVERHAUL ? lineLevels(c, 'jb_martial') : 0);
   return [1 + Math.floor(lv * 0.5), 3 + lv];
 }
 // An Alchemist holds one of their brews in the weapon hand (data/items.js BREWS) and throws flasks of it
-export const isBrewer = (c) => (c?.classes?.alchemist || 0) > 0;
+export const alchemistLevels = (c) => (c?.classes?.alchemist || 0) + (OVERHAUL && c?.classes ? lineLevels(c, 'jb_alchemist') : 0);
+export const isBrewer = (c) => alchemistLevels(c) > 0;
 // A held brew as a weapon: its splash grows with the thrower's Alchemist levels (the flask is the same; the hand
 // that mixed it is surer). brewFx: what else it does when it lands (combat.js brewSplash).
 export function brewWeapon(c, it) {
-  const b = it.brew, L = c?.classes?.alchemist || 0;
+  const b = it.brew, L = alchemistLevels(c);
   return {
     id: it.id, name: it.name, kind: 'brew', weapon: { ...BREW_W, dtype: b.dtype }, dmg: [b.dmg[0] + Math.floor(L / 3), b.dmg[1] + Math.floor(L / 2)],
     onHits: b.onHits || null, matk: 0, vis: { weapon: 'flask', metal: b.col }, brewFx: { mend: b.mend ? Math.round(b.mend[0] + b.mend[1] * L) : 0, mana: b.mana ? Math.round(b.mana[0] + b.mana[1] * L) : 0, vigor: b.vigor ? Math.round(b.vigor[0] + b.vigor[1] * L) : 0, cleanse: !!b.cleanse, col: b.col },
@@ -498,7 +506,7 @@ export function derived(c, ctx = {}) {
   // bodily ones, as magic defence (Wisdom) resists spells and the mind-affecting ones.
   const patk = 2 + statMod * 1.5 + bab * 0.8;
   // a bard's levels train the voice: Presence is also what their songs work with
-  const pres = (2 + mod(A.cha) * 1.5 + L * 0.4 + (c.classes?.bard || 0) * 0.8 + sum('pres')) * (1 + P('presPct'));
+  const pres = (2 + mod(A.cha) * 1.5 + L * 0.4 + bardLevels(c) * 0.8 + sum('pres')) * (1 + P('presPct'));
   // a Spiritualist's prayers and chants (data/spiritualist.js): part of Healing power and part of Presence
   const worship = c.classes?.spiritualist ? worshipOf(heal, pres) : 0;
   // the passives that work only while a prayer or chant gathers: summed for battle (rpg/worship.js)
@@ -562,7 +570,7 @@ export function derived(c, ctx = {}) {
     ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
     saviorK: ITEMS[c.equip?.main]?.savior ? saviorMul(c) : 1, // World Savior in the main hand: what it has grown to (hitDamage)
     nullify: P('nullify'), spellImmune: P('spellImmune'), standoff: P('standoff'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
-    castFail, cast, passives: pstate, offhand,
+    castFail, cast, passives: pstate, offhand, art: artsOf(on),
   };
 }
 
@@ -667,7 +675,7 @@ export function upgradeBard(c) {
   const out = { bard: 0, other: 0, codex };
   for (const id of owed) {
     const lv = c.classes[id];
-    for (const [a, g] of Object.entries(CLASSES[id]?.growth || {})) c.grow[a] = (c.grow[a] || 0) - g * lv;
+    for (const [a, g] of Object.entries(growthOf(CLASSES[id], c))) c.grow[a] = (c.grow[a] || 0) - g * lv;
     delete c.classes[id];
     for (const k of Object.keys(c.rolls || {})) if (k.startsWith(`${id}:`)) delete c.rolls[k];
     for (const k of Object.keys(c.picked || {})) if (k.startsWith(`${id}:`)) delete c.picked[k];
@@ -750,6 +758,7 @@ export function unfitFor(c, id, swapped = false) {
 }
 // The three a slot offers c (as rolled: before the energy swap), most particular first: its race's, its kind's, anyone's.
 export function slotOptions(c, cls, id) {
+  if (CLASSES[cls]?.tree) return treeSlotOptions(c, cls, id); // the tree's three (data/treekit.js), his or hers
   const out = [], seen = new Set();
   for (const x of poolFor(classRace(c), cls, id, ABILITIES)) {
     const f = raceSwap(c, x);
@@ -913,7 +922,7 @@ export function fixClassCaps(c) {
   let n = 0;
   for (const [id, lv] of bad) {
     const keep = kind && !kind.includes(id) ? 0 : CLASSES[id].max, drop = lv - keep;
-    for (const [a, g] of Object.entries(CLASSES[id].growth || {})) c.grow[a] = (c.grow[a] || 0) - g * drop;
+    for (const [a, g] of Object.entries(growthOf(CLASSES[id], c))) c.grow[a] = (c.grow[a] || 0) - g * drop;
     if (keep) c.classes[id] = keep;
     else {
       delete c.classes[id];
@@ -930,6 +939,7 @@ export function fixClassCaps(c) {
 }
 // Why c cannot take up this class, or null: a monster in your service with no hands is barred as a beast is.
 export function classBar(c, id) {
+  if (OVERHAUL && WAS[id]) return 'No longer taught: it has its place in the class tree';
   if (CLASSES[id]?.tempest || c.id==='rimuru') return 'Rimuru evolves automatically.';
   // a class made for one character (data/classes.js only: Frieren's studies, Trap Trick's tree) is hers alone
   if (CLASSES[id]?.only && c.id !== CLASSES[id].only) return CLASSES[id].only === 'frieren' ? 'Only Frieren follows this path of study' : `${OWNER_NAME[CLASSES[id].only] || 'Its owner'}'s own: nobody else can take it`;
@@ -943,6 +953,7 @@ export function classBar(c, id) {
 }
 export function classStatus(c, id, ctx = {}) {
   const cl = CLASSES[id];
+  if (cl.tree) return treeStatus(c, id, ctx, classRace(c));
   const cur = c.classes[id] || 0;
   if (cur >= cl.max) return { id, ok: false, maxed: true, reqs: [], cur };
   // a Spiritualist gives every level left to the Spiritualist (data/classes.js spiritualist), but for an angel's or a
@@ -963,6 +974,7 @@ export function levelChoices(c, ctx = {}) {
     const cl = CLASSES[id];
     const st = classStatus(c, id, ctx);
     if (st.barred || st.locked) continue;
+    if (cl.tree) { out.push(treeShown(st) ? st : { ...st, hidden: true }); continue; }
     if (cl.racial) {
       const raceReq = (cl.req || []).find((r) => r.race);
       const chain = (cl.req || []).find((r) => r.cls);
@@ -991,7 +1003,7 @@ export function addClassLevel(c, id, initial = false, choose = null) {
   // every skill and passive a class teaches at this level is a roll among three (data/rolls.js)
   const seen = new Set(knew), rolls = [];
   for (const x of cl.grants?.[c.classes[id]] || []) { const r = rollSlot(c, id, x, seen, choose); if (r) { rolls.push(r); seen.add(slotPick(c, id, x)); } }
-  for (const [a, g] of Object.entries(cl.growth || {})) c.grow[a] = (c.grow[a] || 0) + g;
+  for (const [a, g] of Object.entries(growthOf(cl, c))) c.grow[a] = (c.grow[a] || 0) + g;
   const L = prev + 1;
   if(c.id==='rudeus') c.preset=greyratLook(L);
   c.peak = Math.max(peak, L);
@@ -1132,7 +1144,7 @@ export function lineMastered(c, race) {
 export function trimTrueVampire(c) {
   const cl = CLASSES.true_vampire, lv = c?.classes?.true_vampire || 0, n = lv - cl.max;
   if (n <= 0) return 0;
-  for (const [a, g] of Object.entries(cl.growth || {})) c.grow[a] = (c.grow[a] || 0) - g * n;
+  for (const [a, g] of Object.entries(growthOf(cl, c))) c.grow[a] = (c.grow[a] || 0) - g * n;
   c.classes.true_vampire = cl.max;
   c.peak = Math.max(c.peak || 0, totalLevel(c) + n);
   c.pendingLevels = (c.pendingLevels || 0) + n;
@@ -1166,7 +1178,7 @@ export function changeRace(c, race) {
     if (!cl?.racial) continue;
     const root = racialRoot(id);
     if (!root || root.includes(race)) continue;
-    for (const [a, g] of Object.entries(cl.growth || {})) c.grow[a] = (c.grow[a] || 0) - g * lv;
+    for (const [a, g] of Object.entries(growthOf(cl, c))) c.grow[a] = (c.grow[a] || 0) - g * lv;
     delete c.classes[id];
     n += lv;
   }
@@ -1191,8 +1203,8 @@ export function fall(c) {
   for (const [from, to] of Object.entries(FALL_OF)) {
     const lv = c.classes[from] || 0;
     if (!lv) continue;
-    for (const [a, g] of Object.entries(CLASSES[from].growth || {})) c.grow[a] = (c.grow[a] || 0) - g * lv;
-    for (const [a, g] of Object.entries(CLASSES[to].growth || {})) c.grow[a] = (c.grow[a] || 0) + g * lv;
+    for (const [a, g] of Object.entries(growthOf(CLASSES[from], c))) c.grow[a] = (c.grow[a] || 0) - g * lv;
+    for (const [a, g] of Object.entries(growthOf(CLASSES[to], c))) c.grow[a] = (c.grow[a] || 0) + g * lv;
     delete c.classes[from];
     c.classes[to] = lv;
     for (const k of Object.keys(c.rolls || {})) if (k.startsWith(`${from}:`)) delete c.rolls[k];

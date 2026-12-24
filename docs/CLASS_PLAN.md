@@ -1,6 +1,7 @@
-# Class and race overhaul: the plan (NOT BUILT YET)
+# Class and race overhaul: the plan (BEING BUILT, NOT LIVE YET)
 
-What the owner has settled in conversation. Nothing here is in the game until the owner says to start building.
+What the owner has settled in conversation. The owner said to start building ("You may begin on all work."). It is built behind a switch
+(js/data/overhaul.js) and nobody's game changes until all of it is ready.
 Rows marked (draft) were heard or suggested. Rows marked (review) came out of the full review of the plan: gaps and clashes found, and how they are
 filled. They are my picks unless the owner says otherwise.
 
@@ -173,7 +174,7 @@ The race's base teaches only simple weapons: dagger, shortsword, club, staff. Wi
 | Fallen Angel | Fallen Archangel: greatsword, scepter | Knight of Ruin: greatsword, scythe | Apostate: mace, scepter |
 | Automaton | War Automaton: greataxe, warhammer | Gunner Frame: pistol, musket | Mage Frame: staff, wand |
 
-### A weapon in the wrong hands (review: ASKED, not answered)
+### A weapon in the wrong hands (the owner agreed)
 Three jobs teach a weapon that uses a stat they do not grow. The fix is Rimuru's rule again, while that job is the main job:
 | Job | Weapon | Uses in their hands |
 |---|---|---|
@@ -188,8 +189,8 @@ Three jobs teach a weapon that uses a stat they do not grow. The fix is Rimuru's
 **Fully different, like two different classes:** a man and a woman of the same class have their own skills, passives and growth.
 (draft) The base classes (16 jobs, 15 races) are shared and the split starts at the advancement: 186 classes, two kits each.
 (review) The Draught of the Other Self changes someone's sex: their advancement and awakening kits change over with it, at the same levels.
-(review) Counting about eight skills a base, four an advancement and two an awakening, the whole plan needs about 1,350 skills. The game has
-1,993 today, so a large part of the kits can be put together from skills that already exist and work.
+(review) With three options each time, the plan needs several thousand options in all. The game has 1,993 skills today, and a large part of the kits is put
+together from those that already exist and work.
 
 ### Names by sex
 Male / female where it sounds natural; every other name is shared.
@@ -208,10 +209,10 @@ Every level after goes into the race or into a job a mentor has taught.
 
 - (review) **Any race can learn any job.** That is so today for all 15 but for the Spiritualist (humans and angels only), and the Spiritualist
   is now one of the Cleric's three. No numbers to meet (karma, attributes) either: the mentor's opinion of you takes their place.
-- (review: ASKED, not answered) **Skills are fixed, not rolled.** Today a level-up offers three skills by dice. With a kit made by hand for each class and
-  sex, each level teaches what that class teaches. The Die of Renewal and the Seal of Choice then have no use and are bought back.
-- (review: ASKED, not answered) **People you create or hire** can learn every class you have been taught yourself. Story companions and guests know their
-  own classes from the start and need no mentor.
+- **Every skill and passive is chosen, never rolled (the owner's rule), and still from three options.** Each time a class teaches something, the player
+  sees three and takes one. The Die of Renewal and the Seal of Choice have no use any more: they leave the Magicians' Guild and are bought back.
+- **People you create or hire** can learn every class you have been taught yourself (the owner agreed). Story companions and guests know their own
+  classes from the start and need no mentor.
 - (review) **Codexes.** What a mentor taught you stays taught: the Codex of Unmaking gives the levels back to spend again on any class you have been
   taught. The Codex of Rebirth offers the 15 races, and the new race's line needs its own mentor.
 - (review) **The Fall.** An angel who falls keeps its levels: Angel Knight to Knight of Ruin, Archangel to Fallen Archangel, Guardian Angel to Apostate,
@@ -454,5 +455,5 @@ there, and goes live in one go, when all 31 bases, all the advancements and awak
 bases and their mentors; then the lines in batches, each with its mentor, quests and test.
 
 ## Still to do
-1. The owner's word on the three points marked ASKED: skills fixed or rolled, who created people can learn from, and the weapon in the wrong hands.
-2. Items (the Philosopher's Stone and the rest), the last step before building.
+1. Build it, in the order above.
+2. Items (the Philosopher's Stone and the rest).

@@ -1,0 +1,39 @@
+// Checks the class tree's kits: every id exists, no name is used twice, three options a slot, sane numbers.
+//   node tools/kitcheck.mjs [class prefix to print]
+import { ABILITIES } from '../js/data/abilities.js';
+import { KIT_ABILITIES, OPTIONS, unwritten, kitWords } from '../js/data/treekit.js';
+import { TREE_CLASSES, SLOTS_AT } from '../js/data/tree.js';
+import { TRAITS } from '../js/rpg/traits.js';
+import { MONSTERS } from '../js/data/monsters.js';
+kitWords(TRAITS);
+const bad = [], names = {};
+for (const [id, a] of Object.entries(ABILITIES)) if (!a.kit) names[a.name.toLowerCase()] = id;
+for (const [id, a] of Object.entries(KIT_ABILITIES)) {
+  const n = a.name.toLowerCase();
+  if (names[n]) bad.push(`name in use: "${a.name}" (${a.by}) is ${names[n]}`);
+  names[n] = id;
+  if (a.summon && !MONSTERS[a.summon.id]) bad.push(`${a.name}: no monster ${a.summon.id}`);
+  for (const t of a.mods?.traits || []) if (!TRAITS[t]) bad.push(`${a.name}: no trait ${t}`);
+  if (/undefined|NaN/.test(a.desc)) bad.push(`${a.name}: ${a.desc}`);
+}
+for (const [cls, by] of Object.entries(OPTIONS)) {
+  const c = TREE_CLASSES[cls];
+  if (!c) { bad.push(`no such class: ${cls}`); continue; }
+  for (const sex of ['m', 'f']) {
+    const seen = new Set(), n = Object.keys(by[sex]).length;
+    if (n !== SLOTS_AT[c.tree.step].length) bad.push(`${cls} ${sex}: ${n} slots`);
+    for (const [s, ids] of Object.entries(by[sex])) {
+      if (ids.length !== 3) bad.push(`${cls} ${sex} ${s}: ${ids.length} options`);
+      for (const id of ids) { if (!ABILITIES[id] && !KIT_ABILITIES[id]) bad.push(`${cls} ${sex} ${s}: no skill "${id}"`); if (seen.has(id)) bad.push(`${cls} ${sex}: ${id} twice`); seen.add(id); }
+    }
+  }
+}
+console.log(bad.length ? bad.join('\n') : 'all good');
+console.log(`${Object.keys(KIT_ABILITIES).length} new skills, ${Object.keys(OPTIONS).length} of ${Object.keys(TREE_CLASSES).length} classes written`);
+const show = process.argv[2];
+if (show) for (const [cls, by] of Object.entries(OPTIONS)) if (cls.startsWith(show)) for (const sex of by.m === by.f ? ['m'] : ['m', 'f']) {
+  console.log(`\n## ${TREE_CLASSES[cls].names[sex === 'f' ? 1 : 0]} (${sex})`);
+  for (const [s, ids] of Object.entries(by[sex])) for (const id of ids) { const a = KIT_ABILITIES[id] || ABILITIES[id]; console.log(`${s} ${a.name} [${a.kind}${a.mp ? ` ${a.mp}MP` : ''}${a.sp ? ` ${a.sp}SP` : ''}${a.cd ? ` cd${a.cd}` : ''}] ${a.kit ? a.desc : '(in the game)'}`); }
+}
+if (bad.length) process.exitCode = 1;
+void unwritten;

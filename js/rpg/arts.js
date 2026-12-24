@@ -1,0 +1,152 @@
+// What the class tree's skills and passives do that the older ones never did (data/kitlang.js writes them): a skill
+// that leaps from foe to foe, gives a friend another turn, drinks MP, grows with each ill on its target or trusts to
+// luck; and passives that work while the battle goes on (ART_KEYS). Mixed into Battle (rpg/combat.js), like the race
+// powers and the rest; everything here is asked by the ability's own fields (ab.kit) or by u.s.art.
+import { ART_KEYS } from '../data/kitlang.js';
+import { ABILITIES } from '../data/abilities.js';
+import { clamp } from '../core/math.js';
+import { purse } from './character.js';
+
+const near = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
+const HOLD = new Set(['stun', 'sleep', 'charm', 'fear', 'frozen']); // never made to last longer
+const DOTS = ['poison', 'burn', 'bleed'];
+const ILLS = ['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mdef_down', 'mark', 'silence', 'wet'];
+// The most one of these can come to, however many passives and copies add up
+const CAP = { dmgRed: 0.35, cover: 0.3, hardy: 0.5, thrift: 0.5, fresh: 0.5, echo: 0.6, tenacity: 0.75, thorns: 0.6, inspire: 0.3, ailTurns: 2, first: 1 };
+export const PURSE = { from: 100, most: 10 }; // a philosopher's gild: from this much copper, a step each doubling, at most this many
+
+// {passive: strength} of the battle passives switched on (character.js derived: the mods in force)
+export function artsOf(on) {
+  let out = null;
+  for (const m of on) for (const k of ART_KEYS) if (m[k]) { out ||= {}; out[k] = (out[k] || 0) + m[k]; }
+  if (out) for (const k of Object.keys(out)) if (CAP[k]) out[k] = Math.min(out[k], CAP[k]);
+  return out;
+}
+
+export const Arts = {
+  art(u, k) { return u?.s?.art?.[k] || 0; },
+  arIlls(t) { return ILLS.reduce((n, id) => n + (this.has(t, id) ? 1 : 0), 0); },
+  // the best of what a body has: a race's or a craftsman's own power is worked with whatever they are best at (ab.best)
+  arBest(u) { const s = u.s; return Math.max(s.matk || 0, s.natk || 0, s.heal || 0, s.pres || 0, s.patk || 0); },
+  // the friends whose passives reach u
+  arFriends(u, k, r) { let best = 0; for (const v of this.units) if (v !== u && v.alive && v.side === u.side && v.s.art?.[k] && near(u, v) <= r) best = Math.max(best, v.s.art[k]); return best; },
+  arGild(u) {
+    const n = u.side === 'ally' ? purse() : (u.lvl || 1) ** 2 * 4; // (a foe's or a stranger's: what one of their level carries)
+    return clamp(Math.floor(Math.log2(Math.max(1, n) / PURSE.from)) + 1, 0, PURSE.most);
+  },
+  // What is added to a blow's multiplier (attackCalc), with the reasons the forecast shows: {m, notes}
+  arMult(u, t, ab) {
+    const A = u.s.art, notes = [];
+    let m = 0;
+    const add = (v, why) => { if (v) { m += v; notes.push(`${why} +${Math.round(v * 100)}%`); } };
+    if (A) {
+      const hp = u.hp / u.maxHp, th = t.hp / t.maxHp;
+      if (A.lastStand) add(A.lastStand * (1 - hp), 'Wounded');
+      if (A.opener && th >= 1) add(A.opener, 'Unhurt foe');
+      if (A.finisher && th < 0.3) add(A.finisher, 'Finisher');
+      if (A.exploit && this.arIlls(t)) add(A.exploit, 'Ailing foe');
+      if (A.momentum) add(A.momentum * Math.min(5, Math.max(0, (u.turnsTaken || 1) - 1)), 'Momentum');
+      if (A.packDmg) add(A.packDmg * Math.min(3, this.units.filter((v) => v.alive && v !== u && v.side === u.side && near(v, t) <= 1).length), 'Friends beside it');
+      if (A.lone && !this.units.some((v) => v.alive && v !== u && v.side === u.side && near(v, u) <= 3)) add(A.lone, 'Alone');
+      if (A.farDmg) add(A.farDmg * clamp(near(u, t) - 3, 0, 5), 'Distance');
+      if (A.runDmg) add(A.runDmg * Math.min(5, u.ran || 0), 'Run-up');
+      if (A.skillPct && ab !== ABILITIES.attack) add(A.skillPct, 'Skill');
+      if (A.areaPct && (ab.aoe || ab.line || ab.cone)) add(A.areaPct, 'Area');
+      if (A.bigDmg && t.hp > u.hp) add(A.bigDmg, 'Bigger foe');
+      if (A.gild) add(A.gild * this.arGild(u), 'Purse');
+    }
+    add(this.arFriends(u, 'inspire', 3), 'Inspired');
+    if (ab.perIll) add(ab.perIll * this.arIlls(t), 'Ills');
+    return { m, notes };
+  },
+  // The share of a blow that is felt (damage)
+  arTaken(t, src, o) {
+    let k = 1;
+    const A = t.s?.art;
+    if (A?.dmgRed) k *= 1 - A.dmgRed;
+    if (A?.hardy) k *= 1 - A.hardy * (1 - t.hp / t.maxHp);
+    if (!o.dot && !o.env) k *= 1 - this.arFriends(t, 'cover', 2);
+    return k;
+  },
+  // What a skill costs beyond MP and SP (canUse): null, or why it cannot be paid
+  arWhy(u, ab) {
+    if (ab.hpCost && u.hp <= Math.ceil(u.maxHp * ab.hpCost) + 1) return 'Not enough health';
+    return null;
+  },
+  arPay(u, id, ab) {
+    if (ab.hpCost) { const n = Math.min(u.hp - 1, Math.max(1, Math.round(u.maxHp * ab.hpCost))); u.hp -= n; this.emit({ type: 'text', uid: u.uid, text: `${u.name} pays ${n} health for it.` }); }
+    if (id === 'attack') return;
+    const A = u.s.art;
+    if (A?.thrift && ((ab.mp || 0) || (ab.sp || 0)) && this.rng.chance(A.thrift)) { u.mp = Math.min(u.maxMp, u.mp + (ab.mp || 0)); u.sp = Math.min(u.maxSp, u.sp + (ab.sp || 0)); this.emit({ type: 'callout', uid: u.uid, label: 'Free', text: `${u.name} does it for nothing.` }); }
+    if (A?.fresh && u.cds[id] > 0 && !ab.uses && this.rng.chance(A.fresh)) { u.cds[id] = 0; this.emit({ type: 'callout', uid: u.uid, label: 'Ready again', text: `${u.name} is ready to do that again.` }); }
+  },
+  // A blow has landed on t (resolveOn, once for all its hits): what the kit's own fields do after it. dealt: the harm done
+  arAfterHit(u, t, ab, id, dealt) {
+    if (ab.mpSteal && dealt > 0 && t.maxMp > 0) {
+      const n = Math.min(t.mp || 0, Math.round(dealt * ab.mpSteal));
+      if (n > 0) { t.mp -= n; u.mp = Math.min(u.maxMp, u.mp + n); this.emit({ type: 'text', uid: t.uid, text: `${u.name} drinks ${n} MP out of ${t.name}.` }); }
+    }
+    if (ab.burst && t.alive) {
+      const on = t.statuses.filter((s) => DOTS.includes(s.id));
+      const n = on.reduce((k, s) => k + Math.round(s.value || 3) * Math.max(1, s.turns), 0);
+      if (n) { t.statuses = t.statuses.filter((s) => !DOTS.includes(s.id)); this.damage(t, n, 'true', u, { spell: true }); }
+    }
+    if (ab.pull && t.alive && this.hostile(u, t)) this.arPull(u, t, ab.pull);
+    if (ab.delay && t.alive && this.hostile(u, t)) { t.ct = Math.max(0, t.ct - Math.round(100 * ab.delay * (t.boss ? 0.5 : 1))); this.emit({ type: 'text', uid: t.uid, text: `${t.name} loses time.` }); }
+    if (ab.bounce && !this.bouncing) {
+      this.bouncing = true;
+      try {
+        const hit = new Set([t.uid]);
+        let from = t;
+        for (let i = 0; i < ab.bounce && u.alive; i++) {
+          const v = this.units.filter((w) => w.alive && !hit.has(w.uid) && this.hostile(u, w) && near(from, w) <= 3).sort((a, b) => near(from, a) - near(from, b))[0];
+          if (!v) break;
+          hit.add(v.uid);
+          this.emit({ type: 'arc', uid: v.uid, from: from.uid, text: `It leaps to ${v.name}!` });
+          this.resolveOn(u, v, ab, id, false);
+          from = v;
+        }
+      } finally { this.bouncing = false; }
+    }
+  },
+  // Dragged toward u, cell by cell, as far as the ground allows (a boss stays where it is)
+  arPull(u, t, n) {
+    if (t.boss || t.prop || this.uqHas(t, 'dwarf')) { this.emit({ type: 'text', text: `${t.name} does not move.` }); return; }
+    const path = [[t.x, t.z]];
+    let x = t.x, z = t.z;
+    for (let i = 0; i < n; i++) {
+      if (Math.max(Math.abs(u.x - x), Math.abs(u.z - z)) <= 1) break;
+      const nx = x + Math.sign(u.x - x), nz = z + Math.sign(u.z - z);
+      if (!this.free(nx, nz) || (Math.abs(this.h(nx, nz) - this.h(x, z)) > 1 && !t.flying)) break;
+      x = nx; z = nz; path.push([x, z]);
+    }
+    if (path.length < 2) return;
+    t.x = x; t.z = z;
+    this.emit({ type: 'push', uid: t.uid, path, text: `${t.name} is dragged in!` });
+    const g = this.groundAt(x, z);
+    if (g && (g.type === 'fire' || g.type === 'brambles')) this.hazard(t, g, true);
+  },
+  // A buff has been cast (actNow, once): ills lifted, another turn given
+  arBlessed(u, ab, targets) {
+    for (const t of targets) {
+      if (!t.alive || this.hostile(u, t)) continue;
+      if (ab.cleanse) t.statuses = t.statuses.filter((s) => !ab.cleanse.includes(s.id));
+      if (ab.again && t !== u) { t.ct = Math.max(0, t.ct) + 100; t.ocNow = true; this.emit({ type: 'callout', uid: t.uid, label: 'Again!', text: `${t.name} takes another turn at once.` }); }
+    }
+  },
+  // a critical blow, a kill, a blow taken up close
+  arCrit(u) { const n = this.art(u, 'critSp'); if (n) u.sp = Math.min(u.maxSp, u.sp + n); },
+  arKill(u) { const k = this.art(u, 'killSp'); if (k) { u.sp = Math.min(u.maxSp, u.sp + Math.round(u.maxSp * k)); u.mp = Math.min(u.maxMp, u.mp + Math.round(u.maxMp * k)); } },
+  arThorns(t, src, amount, o) {
+    const k = this.art(t, 'thorns');
+    if (!k || !src || src === t || !src.alive || o.dot || o.env || o.thorns || o.spell || near(src, t) > 1 || !this.hostile(src, t)) return;
+    this.damage(src, Math.max(1, Math.round(amount * k)), 'pierce', t, { env: true, thorns: true, text: `${src.name} is hurt on ${t.name}'s thorns.` });
+  },
+  // An ill laid by src on t: how much likelier, how much longer, how much worse; how much less likely by t's tenacity
+  arOdds(src, t, id) { return (1 + this.art(src, 'ailPct')) * (HOLD.has(id) || id === 'root' ? 1 - this.art(t, 'tenacity') : 1); },
+  arTurns(src, id) { return HOLD.has(id) || id === 'root' ? 0 : this.art(src, 'ailTurns'); },
+  arDot(src, id) { return DOTS.includes(id) ? 1 + this.art(src, 'dotPct') : 1; },
+  // A battle begins (or someone joins it): who is quick off the mark; what a summoner's creatures are
+  arJoin(u) { if (this.art(u, 'first') && !u.arFirst) { u.arFirst = true; u.ct = Math.max(u.ct, 95); } },
+  arSummoned(u, z) { const k = this.art(u, 'summonPct'); if (k) { z.maxHp = Math.round(z.maxHp * (1 + k)); z.hp = z.maxHp; z.s.dmg = z.s.dmg.map((v) => v * (1 + k)); z.s.matk = Math.round(z.s.matk * (1 + k)); } },
+};

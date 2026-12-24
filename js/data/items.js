@@ -113,6 +113,7 @@ export const WEAPONS = {
 // the metals each weapon is made in (crude to adamantite unless listed): no smith makes a katana or a gun of crude iron
 const WEAPON_MATS = { knuckles: ['iron', 'steel', 'mithril'], katana: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], musket: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], pistol: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], shuriken: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], kunai: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'] };
 for (const [k, w] of Object.entries(WEAPONS)) {
+  w.kind = k;
   const mats = w.noMetal ? ['iron'] : WEAPON_MATS[k] || ['crude', 'iron', 'steel', 'mithril', 'orichalcum', 'adamantite'];
   for (const m of mats) {
     const M = MATERIALS[m];

@@ -88,7 +88,7 @@ To follow from it when building: the Monk's Flurry of Blows and Rising Dragon ta
 being a melee staff, and Mare's Full Swing stays his own skill.
 
 (draft) Eight new kinds, each with the full range from common to three Legendaries and one World weapon: Scepter (Wisdom, holy;
-healers), Rapier (Dexterity, piercing; Duelist), Scythe (the better of Strength and Intelligence, slashing; Grim Reaper, Black
+healers), Rapier (Dexterity, piercing; Duelist), Scythe (half Strength, half Intelligence, slashing; Grim Reaper, Black
 Mage), Javelin (Dexterity, piercing; Javelineer), Warhammer (Strength, blunt; Engineer, Forge Warrior), Crystal Orb
 (Intelligence, arcane; Seer), Grimoire (Intelligence, arcane; mages), War Fans (Charisma, slashing; Dancer).
 

@@ -7,7 +7,7 @@
 // what:  kind:metal (data/items.js WEAPONS vis), sig:<a named weapon's own model>, shield:<shape>:<colour>, or one of
 //   render/classprops.js's: fist arrow paw crown mask coin hourglass skull crystal moon horns leaf totem feather star
 //   dice gear cannon card anvil hat hexwall zoltraak circle
-//   nova rift books flowers cap mirror door marionette spiral tent mushroom
+//   nova rift books flowers cap mirror door marionette spiral tent mushroom cat slash panther bell lives grin trapeze bigtop
 // light: the colour behind it.
 const J = {
   // the class tree (data/tree.js)
@@ -57,7 +57,7 @@ const OWN = {
   grand_magus: 'up|nova:vermilion|ff9040', magical_theorist: 'trio|grimoire:star,gear:brass,gear:brass|b0c0ff', spellbreaker: 'up|circle:broken|60d8ff', transcendent_mage: 'up|rift:reality|70c8ff',
   flamme_apprentice: 'trio|staff:iron,leaf:green,star:gold|ffd0a0', demon_slayer: 'cross|staff:iron,horns:demon|ff9090',
   grand_prestidigitator: 'pair|fist:cloth,card:red|ffb0c0', arcane_jester: 'pair|cap:pink,dice:ivory|ff90e0', hex_dealer: 'fan|card:violet,card:blue,card:violet|a060ff', mad_hatter: 'one|hat:green|90ff90', phantom_puppeteer: 'up|marionette:doll|d0a0ff',
-  masquerade_sorceress: 'fan|mask:white,mask:violet,mask:gold|ffb0f0', cheshire_trickster: 'trio|moon:violet,paw:cat,paw:cat|ff80e0', queen_of_spades: 'cross|crown:gold,card:black|e04070', grand_trickster: 'fan|card:red,card:blue,card:violet,card:gold,card:violet,card:blue,card:red|ffe0a0', cats_paw: 'one|paw:cat|ffb0c0',
+  masquerade_sorceress: 'fan|mask:white,mask:violet,mask:gold|ffb0f0', cheshire_trickster: 'up|grin:cheshire|ff70e0', queen_of_spades: 'cross|crown:gold,card:black|e04070', grand_trickster: 'fan|card:red,card:blue,card:violet,card:gold,card:violet,card:blue,card:red|ffe0a0', cats_paw: 'up|cat:sit|ffb0c0',
   silent_magic: 'one|wand:iron|a0c0ff', earth_magic: 'row|crystal:stone,fist:stone|c0a070', storm_magic: 'cross|staff:iron,crystal:cold|80c8ff', water_magic: 'row|crystal:cold,orb:cold|70c0ff', engineering: 'row|gear:brass,gear:steel|c0a080', mk_pilot: 'cross|cannon:iron,shield:tower:3a4a6a|80ffe0',
 };
 export const CLASS_PICS = { ...J, ...OWN };

@@ -429,7 +429,7 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   **Trap Trick (the owner's rule: she gets generic classes too). Everything below is suggested, not answered.** The same rules as Frieren's:
   - Generic: Thief, Seer and Bard, all their advancements and awakenings open, advancing from whichever the player likes. (Not Arcane Mage: its Illusionist is what her own
     Phantom Illusionist already is.) Bard's rule about Bard gear must not take her deck, umbrella and dress away.
-  - Her own: the twenty classes of the owner's sheet and Cat's Paw make exactly three bases of three branches, so the six that had been folded into others come back
+  - Her own: four bases of three branches. **The cat is a base class of its own, hers alone, and no branch of any other (the owner's rule).** The six classes of the owner's sheet that had been folded into others come back
     as classes of their own (Paradox Magician, Black Card Sorceress, Court of Fools, Carnival Arcanist, Mistress of Illusions, Wonderland Witch). She keeps every
     skill she has: each goes to the class it belongs with.
     | Base (15) | Advancement (10) → true awakening (5) | How it plays |
@@ -438,12 +438,16 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
     | | Hex Dealer → Black Card Sorceress | curses that wear every foe down |
     | | Grand Prestidigitator → Paradox Magician | card traps, and undoing what went wrong (Paradox) |
     | Arcane Harlequin | Arcane Jester → Court of Fools | draws every blow and dodges it |
-    | | Cat's Paw → Cheshire Trickster | fights beside her cat, vanishing and pouncing |
     | | Carnival Arcanist → Grand Trickster | the big show: cards over the whole field |
+    | | Trapeze Artist → Star of the Big Top (new) | swings from foe to foe, hitting harder each time |
     | Phantom Illusionist | Masquerade Sorceress → Mistress of Illusions | masks that take blows meant for the team |
     | | Mad Hatter → Wonderland Witch | tea for friends, hats for foes, and Wonderland |
     | | Phantom Puppeteer → Wicked Wonder | strings: foes made to fight for her |
-    Class pictures, no two alike: Magician `cross|wand:iron,hat:black|ff90d0`; Fate Dealer `cross|dice:ivory,card:gold|ffe090`; Queen of Spades `cross|crown:gold,card:black|e04070`; Black Card Sorceress `trio|card:black,skull:dark,skull:dark|b060ff`; Paradox Magician `trio|hourglass:gold,card:violet,card:red|ffd0a0`; Arcane Harlequin `one|cap:blue|90b0ff`; Court of Fools `fan|cap:pink,cap:gold,cap:blue|ffd0f0`; Carnival Arcanist `up|tent:red|ffb060`; Phantom Illusionist `up|door:garden|ffb0e0`; Mistress of Illusions `up|mirror:eye|d0a0ff`; Masquerade Sorceress `pair|mask:gold,mask:white|ffc0e0`; Wonderland Witch `trio|mushroom:red,card:red,moon:gold|90ffb0`; Wicked Wonder `up|spiral:violet|ff70e0`. (Her other classes have theirs already.)
+    | Cat's Paw (all of it about the cat) | Alley Hunter → Shadow Panther (new) | her cat grows huge and does the hunting |
+    | | Lucky Cat → Keeper of Nine Lives (new) | her cat brings luck, and brings the fallen back |
+    | | Moonlight Stray (new) → Cheshire Trickster | she and her cat vanish, swap places and pounce |
+    All four bases may be maxed: 60, and one of them fully advanced makes 95, so 5 are left over.
+    Class pictures, no two alike: Magician `cross|wand:iron,hat:black|ff90d0`; Fate Dealer `cross|dice:ivory,card:gold|ffe090`; Queen of Spades `cross|crown:gold,card:black|e04070`; Black Card Sorceress `trio|card:black,skull:dark,skull:dark|b060ff`; Paradox Magician `trio|hourglass:gold,card:violet,card:red|ffd0a0`; Arcane Harlequin `one|cap:blue|90b0ff`; Court of Fools `fan|cap:pink,cap:gold,cap:blue|ffd0f0`; Carnival Arcanist `up|tent:red|ffb060`; Phantom Illusionist `up|door:garden|ffb0e0`; Mistress of Illusions `up|mirror:eye|d0a0ff`; Masquerade Sorceress `pair|mask:gold,mask:white|ffc0e0`; Wonderland Witch `trio|mushroom:red,card:red,moon:gold|90ffb0`; Wicked Wonder `up|spiral:violet|ff70e0`; Trapeze Artist `up|trapeze:swing|80b0ff`; Star of the Big Top `up|bigtop:star|ffd070`; Alley Hunter `pair|slash:pink,paw:cat|ff80a0`; Shadow Panther `up|panther:night|b060ff`; Lucky Cat `up|bell:gold|ffd070`; Keeper of Nine Lives `up|lives:nine|ff90b8`; Moonlight Stray `cross|moon:silver,cat:sit|b0c0ff`. (Her other classes have theirs already.)
   - Race: a human like any other: Human 15, then one of Champion/Heroine, Gifted/Demigoddess, Survivor/Immortal. She keeps her own looks.
   **Rimuru changes to four lines, side by side (approved), 100 in all;** the player chooses which one grows, from level 1:
   Slime 15, Demon Slime 10, Master Slime 5 (body, healing, evolution); Predator 15, Gluttony 10, Beelzebuth 5 (devouring, absorbing skills);

@@ -116,8 +116,18 @@ export const PROPS = {
     for (let k = 0; k < 8; k++) { const i = 12 + k * 5, o = (k % 2 ? -1 : 1) * (9 + (k * 5) % 6), n = 2 + k % 3; for (let q = 0; q < n; q++) g.box(20, Math.round((i + q * 2) * cy - o * cz), Math.round((i + q * 2) * cz + o * cy), 20, Math.round((i + q * 2) * cy - o * cz) + 1, Math.round((i + q * 2) * cz + o * cy), glow(q ? 0xc8b0ff : 0xffffff)); }
   },
   zoltraak(g, m) {
-    // 'barrage': a flight of thin beams, each out of a small circle of its own; else one great circle and beams bursting from all round it
-    if (m === 'barrage') { [[-13, 9, 25], [-17, 0, 33], [-9, -9, 24], [-3, 16, 17], [-1, -16, 18]].forEach(([y, z, l], i) => { sigil(g, 4.6, i, glow(0xffffff), glow(0xa078ff), 0, y, z); beam(g, i + 1, i + 5, y, z, 0.2, l, 0.9, 1.7); }); return; }
+    // 'barrage': a gate of light standing side on to us, and a storm of bolts pouring out of it; else one great circle, and beams bursting from it
+    if (m === 'barrage') {
+      sigil({ set: (x, y, z, c) => g.box(x, -26 + y * 0.34 - 0.4, z, x + 1, -26 + y * 0.34 + 0.4, z, c) }, 23, -3, glow(0xe8f4ff), glow(0x4a8cff), 6);
+      const C = [0x1c3a9a, 0x2f66e8, 0x62a4ff, 0xb4dcff, 0xffffff];
+      [[-22, 15, 20, 1.5], [-20, -15, 21, 1.5], [-6, 21, 22, 1.7], [-22, 3, 24, 1.9], [-4, -20, 20, 1.6], [-8, -8, 28, 2.3], [-6, 8, 30, 2.7], [8, 15, 27, 2.4], [10, -14, 25, 2.2], [14, -2, 31, 3.4], [26, 9, 20, 2.4]].forEach(([y, z, l, w], k) => {
+        for (let i = 0; i <= l; i += 0.5) {
+          const t = i / l, r = t > 0.9 ? w * Math.sqrt(1 - ((t - 0.9) / 0.1) ** 2 * 0.8) : w * Math.pow(t / 0.9, 0.8), Y = y + i * 0.97, Z = z + i * 0.2;
+          for (let v = -Math.ceil(r); v <= r; v++) for (let x = -Math.ceil(r); x <= r; x++) { const d = Math.hypot(v, x); if (d > r + 0.2) continue; const q = t * 4.4 + (Math.abs(v) < r * 0.45 ? 0.9 : -0.5); g.set(k + x, Math.round(Y), Math.round(Z + v), glow(C[Math.max(0, Math.min(4, Math.round(q)))])); }
+        }
+      });
+      return;
+    }
     sigil(g, 14, 0, glow(0xffffff), glow(0xa078ff), 6);
     [[1.62, 27, 2.6], [1.2, 33, 3.4], [0.78, 38, 4.4], [0.36, 33, 3.4], [-0.06, 27, 2.6]].forEach(([a, l, w], k) => beam(g, 3 + (k === 2 ? 4 : 0), 14 + (k === 2 ? 6 : 0), Math.cos(a) * 3, Math.sin(a) * 3, a, l, 1.2, w));
     for (let y = -6; y <= 6; y++) for (let z = -6; z <= 6; z++) { const d = Math.hypot(y, z); if (d <= 6) g.set(8, y, z, glow(d < 4.4 ? 0xffffff : 0xd4c0ff)); }
@@ -144,11 +154,15 @@ export const PROPS = {
     g.ell(6, 0, 0, 2, 2.6, 2.6, glow(0xffffff));
   },
   nova(g) {
-    // a small sun going off: white at the heart, vermilion at the rim, tongues of it thrown out all round
-    const at = (d) => glow(d < 0.42 ? 0xfffbe0 : d < 0.62 ? 0xffe060 : d < 0.82 ? 0xff9a28 : 0xf04a18);
-    for (let k = 0; k < 15; k++) { const a = (k / 15) * TAU + (k % 2) * 0.1, l = 15 + (k * 7) % 8; for (let r = 8; r <= l; r += 0.5) { const t = (r - 8) / (l - 8), w = 2.6 * (1 - t), b = a + t * 0.3; for (let u = -w; u <= w; u += 0.7) g.set(-1, Math.round(Math.cos(b) * r - Math.sin(b) * u), Math.round(Math.sin(b) * r + Math.cos(b) * u), glow(t < 0.3 ? 0xffa030 : t < 0.65 ? 0xf04a18 : 0xb01c10)); } }
-    for (let y = -10; y <= 10; y++) for (let z = -10; z <= 10; z++) { const d = Math.hypot(y, z) / 10; if (d > 1) continue; g.box(0, y, z, Math.round(Math.sqrt(1 - d * d) * 7), y, z, at(d + (((y * 7 + z * 13) % 5) - 2) * 0.03)); }
-    for (let k = 0; k < 10; k++) { const a = k * 2.4, r = 22 + (k * 5) % 5; g.box(1, Math.cos(a) * r, Math.sin(a) * r, 2, Math.cos(a) * r + 1, Math.sin(a) * r + 1, glow(k % 2 ? 0xff9a28 : 0xffe060)); }
+    // a small sun going off: a round, boiling body, hot where it faces us and red at its edge; loops of fire standing off it, tongues behind
+    // them, and the circle that holds it passing before and behind
+    const H = [0x7a1410, 0xc42a10, 0xf05a14, 0xff9224, 0xffc440, 0xffe88a, 0xfffdf0], hot = (h) => glow(H[Math.max(0, Math.min(6, Math.round(h * 6)))]), R = 15;
+    const boil = (x, y, z) => Math.sin(y * 0.52 + z * 0.3) + Math.sin(z * 0.6 - x * 0.45 + 1) + Math.sin(x * 0.5 + y * 0.37 + 2);
+    for (const [n, len, X, h, tw] of [[13, 15, -7, 0.06, 0.5], [17, 10, -3, 0.34, -0.4]]) for (let k = 0; k < n; k++) { const a = (k / n) * TAU + n, l = len * (0.65 + ((k * 7) % 5) * 0.12); for (let r = R - 3; r <= R + l; r += 0.5) { const t = (r - R + 3) / (l + 3), w = 3.6 * (1 - t), b = a + t * tw; for (let u = -w; u <= w; u += 0.7) g.set(X + t * 3, Math.round(Math.cos(b) * r - Math.sin(b) * u), Math.round(Math.sin(b) * r + Math.cos(b) * u), hot(h + (1 - t) * 0.22)); } }
+    for (let y = -R; y <= R; y++) for (let z = -R; z <= R; z++) { const d = (y * y + z * z) / (R * R); if (d > 1) continue; const X = Math.sqrt(1 - d) * R; for (let x = Math.round(X); x >= Math.max(-1, X - 7); x--) { const n = X / R; g.set(x, y, z, hot(0.02 + n * 0.62 + (z / R) * 0.16 - (y / R) * 0.1 + boil(x, y, z) * 0.1)); } }
+    for (const [a, q, r, w, X] of [[0.5, 1, 7, 1.7, 7], [2.0, -1, 8, 1.8, 5], [3.3, 1, 6, 1.5, 8], [4.3, -1, 8, 1.8, 6], [5.5, 1, 6, 1.5, 9]]) { // a loop: up out of the body, over toward us, and down into it again
+      const cy = Math.cos(a) * (R - 2), cz = Math.sin(a) * (R - 2); for (let t = 0; t <= 1; t += 0.012) { const e = t * Math.PI, o = Math.sin(e) * r * 1.5, u = Math.cos(e) * r * q; g.ell(X + Math.sin(e) * 5, cy + Math.cos(a) * o - Math.sin(a) * u, cz + Math.sin(a) * o + Math.cos(a) * u, w * 0.6, w * (1.1 - Math.sin(e) * 0.4), w * (1.1 - Math.sin(e) * 0.4), hot(0.86 - Math.sin(e) * 0.34)); } }
+    for (let k = 0; k < 420; k++) { const a = (k / 420) * TAU, c = Math.cos(a), q = Math.sin(a), put = (r, col, b = 0) => { const x = q * r * 0.93, y = c * r * 0.96 + q * r * 0.08, z = c * r * 0.3 - q * r * 0.34; g.box(x, y, z - b, x, y, z + b, col); }; put(27, glow(0xffe88a)); put(31, glow(0xffc440)); if (k % 14 < 7) put(29, glow(k % 28 < 14 ? 0xfffdf0 : 0xff9224), k % 14 < 2 ? 1 : 0); }
   },
   rift(g) {
     // the world cut open: a slanting tear, night and stars on the far side of it, and pieces of this side falling away
@@ -230,6 +244,84 @@ export const PROPS = {
     for (let z = -14; z <= 1; z++) g.ell(0, Math.sin(z * 0.2) * 1.2, z, 3.4, 3.6 + Math.max(0, -z - 9) * 0.3, 1, z % 5 ? 0xf4ead8 : 0xdccfb8);
     for (let z = 0; z <= 11; z++) { const r = 13 * Math.sqrt(1 - (z / 11.5) ** 2); for (let x = -r * 0.8; x <= r * 0.8; x++) for (let y = -r; y <= r; y++) if ((x / 0.8) ** 2 + y * y <= r * r) g.set(Math.round(x), Math.round(y), z, z === 0 ? 0xf0d8c0 : 0xe03058); }
     for (const [y, z, r] of [[-7, 4, 2.2], [1, 6, 2.6], [8, 3, 1.8], [-2, 1.5, 1.4], [5, 9, 1.4]]) g.ell(Math.sqrt(Math.max(0, 1 - (y / 13) ** 2 - (z / 11.5) ** 2)) * 10.4, y, z, 1.2, r, r, 0xfff8f0);
+  },
+  cat(g) {
+    // the black cat from Trap Trick's own game, sitting: a wine collar and its bell, four white feet, a white tip to the tail
+    const F = (x, y, z) => ((x * 3 + y * 5 + z * 7 + 90) % 11 < 3 ? 0x38334a : 0x2a2638), W = 0xf4f0e8;
+    for (let t = 0; t <= 1; t += 0.015) g.ell(-3 + t * 3, 8 + Math.sin(t * 3.4) * 6, -15 + t * 24, 1.8, 1.8, 1.8, t > 0.86 ? W : F);
+    g.ell(-3, 0, -7, 7, 7.5, 10, F); g.ell(1, 0, -3, 5, 5.5, 8, F);
+    for (const q of [-1, 1]) { g.ell(-1, q * 6, -12, 6.5, 3.4, 5, F); g.ell(6, q * 7.4, -16.4, 2.8, 2, 1.2, W); g.box(4, q * 3 - 1.6, -16, 7, q * 3 + 1.6, -5, F); g.box(4, q * 3 - 1.8, -17, 8, q * 3 + 1.8, -14, W); }
+    for (let k = 0; k < 90; k++) { const a = (k / 90) * TAU; g.box(1 + Math.cos(a) * 6, Math.sin(a) * 6.2, 2, 1 + Math.cos(a) * 6, Math.sin(a) * 6.2, 4, 0x9a1c44); }
+    g.ell(3, 0, 10, 6.5, 8, 6.8, F); g.ell(8.6, 0, 7, 1.8, 3, 2, 0x4a4560);
+    for (const q of [-1, 1]) {
+      for (let k = 0; k <= 8; k++) { const w = 3.4 * (1 - k / 9); g.box(1, q * (5 + k * 0.25) - w, 14 + k, 4, q * (5 + k * 0.25) + w, 14 + k, F); if (w > 1.2) g.box(5, q * (5 + k * 0.25) - w + 1.2, 14 + k, 5, q * (5 + k * 0.25) + w - 1.2, 14 + k, 0xd87898); }
+      g.ell(8.6, q * 3.6, 11, 1.2, 1.9, 1.8, glow(0xf8d040)); g.box(10, q * 3.6, 10, 10, q * 3.6, 12, 0x120c18);
+      for (const [z, d] of [[7, 0.05], [6, -0.12]]) for (let y = 4; y <= 12; y++) g.set(8, q * y, Math.round(z + (y - 4) * d), 0xd8d4e0);
+    }
+    g.box(10, -1, 8, 10, 1, 8, 0xf08ca8); g.set(10, 0, 7, 0xc05878);
+    g.ell(8, 0, 0.5, 2, 2.4, 2.4, GOLD[2]); g.box(10, -1, -0.5, 10, 1, -0.5, 0x5a4010); g.set(10, 0, -1.5, 0x5a4010);
+  },
+  slash(g) {
+    // four claws' worth, all at once
+    for (let k = 0; k < 4; k++) for (let t = 0; t <= 1; t += 0.012) { const w = Math.sin(t * Math.PI) * 1.9 + 0.2, y = -14 + k * 8 + (1 - t) * 11 + Math.sin(t * Math.PI) * 2.5, z = 17 - t * 34 - Math.abs(k - 1.5) * 2; for (let u = -w - 0.8; u <= w + 0.8; u += 0.5) g.set(k, Math.round(y + u), Math.round(z + u * 0.3), glow(Math.abs(u) < w * 0.55 ? 0xffffff : 0xff4a90)); }
+  },
+  panther(g) {
+    // the cat as the dark would have it: a great head, lamps for eyes, the night still coming off it
+    const F = (x, y, z) => ((x * 3 + y * 5 + z * 7 + 200) % 13 < 3 ? 0x3c2c5c : 0x281e42), E = glow(0xff50e0);
+    for (let k = 0; k < 13; k++) { const a = (k / 12) * Math.PI * 1.3 - 0.47, l = 8 + (k * 5) % 7; for (let t = 0; t <= 1; t += 0.03) { const r = 12 + t * l, b = a + Math.sin(t * 3) * 0.22, w = 2.6 * (1 - t); g.ell(-5, Math.cos(b) * r * 1.1, Math.sin(b) * r + 1, 0.6, w, w, glow(t < 0.45 ? 0x3a1c78 : 0x7a3ad0)); } }
+    g.ell(0, 0, 2, 9, 14, 12, F); g.ell(4, 0, 6, 7, 10, 6, F);
+    for (const q of [-1, 1]) {
+      g.ell(-1, q * 11, 13, 2.6, 4.6, 5, F); g.ell(1.6, q * 11, 13, 1, 2.6, 3, 0x6a3a7a);
+      g.ell(7, q * 8, -3, 4, 5, 5, F);
+      for (let y = 3; y <= 10; y++) { const h = y < 5 ? 0 : y < 9 ? 1 : 0; g.box(10, q * y, 4 + (y - 3) * 0.45 - h, 12, q * y, 4 + (y - 3) * 0.45 + h, y === 6 || y === 7 ? glow(0xffffff) : E); g.box(9, q * y, 7 + (y - 3) * 0.5, 13, q * y, 8 + (y - 3) * 0.5, 0x1a1230); }
+    }
+    g.ell(9, 0, 0, 5, 4, 5, F); g.ell(11, 0, -3, 4.6, 6.4, 3.4, F); g.box(14, -2, 0, 16, 2, 1, 0xb04a80); g.box(15, -1, -1, 15, 1, -1, 0xb04a80);
+    g.box(8, -6, -11, 14, 6, -6, 0x30081c); g.box(9, -4, -11, 15, 4, -10, 0xd04870); g.ell(6, 0, -13, 6, 7, 2.4, F);
+    for (const q of [-1, 1]) { for (let k = 0; k < 6; k++) g.box(14, q * 4.4 - (k < 2 ? 1 : 0), -6 - k, 15, q * 4.4 + (k < 4 ? 1 : 0), -6 - k, 0xfff8ea); for (let k = 0; k < 4; k++) g.box(13, q * 3.6, -11 + k, 14, q * 3.6 + (k < 2 ? 1 : 0), -11 + k, 0xfff8ea); for (let y = 0; y <= 2; y++) g.box(14, q * y, -6, 14, q * y, -6, 0xf0e8d8); }
+  },
+  bell(g) {
+    // the bell off its collar, and the wine ribbon it hangs from
+    g.ell(0, 0, -3, 10, 11, 11, (x, y, z) => (y < -4 && z > 0 ? GOLD[2] : z < -9 || y > 7 ? GOLD[0] : GOLD[1]));
+    for (let a = 0; a < 140; a++) { const t = (a / 140) * TAU; g.box(Math.cos(t) * 10.8, Math.sin(t) * 11.8, -4, Math.cos(t) * 10.8, Math.sin(t) * 11.8, -2, GOLD[2]); }
+    g.box(6, -1, -14, 11, 1, -6, 0x2a1a08); g.ell(9.6, 0, -7, 1.6, 2.6, 2.6, 0x2a1a08); g.ell(8.6, 0, -11, 1.6, 1.6, 1.6, 0x8a8e96);
+    const W = (x, y, z) => ((y + z + 90) % 7 < 2 ? 0x7a1434 : 0xb42452);
+    for (const q of [-1, 1]) { for (let t = 0; t <= 1; t += 0.02) { const w = Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.8) * 5; g.box(2, q * (1 + t * 14), 12 + t * 3 - w, 4, q * (1 + t * 14), 12 + t * 3 + w, W); } for (let t = 0; t < 11; t++) g.box(4, q * (2 + t * 0.9) - 1.6, 11 - t, 5, q * (2 + t * 0.9) + 1.6, 11 - t, W); }
+    g.ell(4, 0, 12, 2.4, 2.8, 3, 0xd83a68);
+  },
+  lives(g) {
+    // nine of them: eight small and pale about one that is still burning, with ears
+    const heart = (X, Y, Z, s, f) => { for (let y = -s * 1.3; y <= s * 1.3; y += 0.5) for (let z = -s * 1.3; z <= s * 1.3; z += 0.5) { const a = y / s, b = z / s, k = (a * a + b * b - 1) ** 3 - a * a * b * b * b; if (k <= 0) g.box(X - 1, Y + y, Z + z, X + Math.round(Math.max(0, 1 - a * a - b * b) * s * 0.5), Y + y, Z + z, f(a, b)); } };
+    for (let k = 0; k < 8; k++) { const a = TAU / 4 + (k / 8) * TAU; heart(0, Math.cos(a) * 19, Math.sin(a) * 19, 3.4, (u, v) => glow(v > 0.3 && u < 0 ? 0xffffff : k % 2 ? 0xff9ac8 : 0xc8a0ff)); }
+    for (const q of [-1, 1]) for (let k = 0; k <= 7; k++) { const w = 3.4 * (1 - k / 8); g.box(1, q * 6.4 - w, 7 + k, 3, q * 6.4 + w, 7 + k, glow(k < 5 && w > 1.4 ? 0xff5a90 : 0xf02a68)); }
+    heart(2, 0, 0, 9.5, (u, v) => glow(u < -0.25 && v > 0.35 && u > -0.75 ? 0xffd0e0 : u * u + v * v > 0.85 || v < -0.6 ? 0xc01850 : 0xf03a74));
+    for (const q of [-1, 1]) { g.ell(8, q * 3.6, 1.4, 1, 1.7, 1.9, glow(0xffe060)); g.box(9, q * 3.6, 0, 9, q * 3.6, 3, 0x2a0818); }
+  },
+  grin(g) {
+    // what is left when the cat has gone
+    for (let y = -19; y <= 19; y++) {
+      const e = Math.abs(y) / 19, hi = Math.round(-9 + e * e * 17), lo = Math.round(-17 + e * e * 25.5 - (1 - e) * 1); const x = Math.round((1 - e * e) * 6);
+      for (let z = lo; z <= hi; z++) { const edge = z === lo || z === hi || Math.abs(y) > 17, gap = (y + 80) % 5 === 0, mid = z === Math.round((lo + hi) / 2); g.box(x - 2, y, z, x, y, z, edge ? glow(0xff50c8) : gap || mid ? glow(0x8a2a8a) : glow(z > (lo + hi) / 2 ? 0xffffff : 0xf0e4ff)); }
+    }
+    for (const q of [-1, 1]) for (let y = -6; y <= 6; y++) for (let z = -5; z <= 5; z++) { const Z = z - q * y * 0.25, d = (y / 6) ** 2 + (Z / 4.2) ** 2; if (d <= 1) g.set(3, q * 9 + y, 9 + z, Math.abs(y) < 1.2 ? 0x18081c : glow(d > 0.72 ? 0x58c020 : d > 0.3 ? 0xb8f040 : 0xf4ffa0)); }
+    for (const [y0, z0, l, d] of [[-21, 17, 8, 1], [14, 19, 8, -1], [-24, 4, 6, 1], [19, 4, 6, -1]]) for (let t = 0; t <= 1; t += 0.05) g.box(-2, y0 + t * l, z0 + Math.sin(t * Math.PI) * 2.4 * 1 + t * d * 2, -1, y0 + t * l, z0 + 1 + Math.sin(t * Math.PI) * 2.4 + t * d * 2, glow(0xb040c0));
+  },
+  trapeze(g) {
+    // out over the crowd: the ropes, the bar, somebody hanging from it by the hands at the top of the swing
+    const k = 0.42, B = 6, at = (y, z) => y + (z - 24) * k;
+    for (const y of [-7, 7]) for (let z = B; z <= 24; z += 0.4) g.box(0, at(y, z), z, 1, at(y, z), z, (Math.floor(z * 1.4) % 3) ? 0xf0e4c8 : 0xc8b488);
+    g.box(-1, at(-10, B), B, 2, at(10, B), B + 1, GOLD[1]); for (const y of [-10, 10]) g.ell(0, at(y, B), B + 0.5, 1.6, 1.6, 1.6, GOLD[2]);
+    const limb = (a, b, r, c) => { for (let t = 0; t <= 1; t += 0.05) g.ell(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, r, r, r, c); }, O = at(0, B), SK = 0xf4dcc4, D = (x, y, z) => ((Math.floor((y + z + 90) / 3) + Math.floor((y - z + 90) / 3)) % 2 ? 0x3a6ae0 : 0xf4f4fa);
+    limb([1, O - 4, B], [1, O - 5, B - 7], 1.1, SK); limb([1, O + 3, B], [1, O - 1, B - 7], 1.1, SK);
+    g.ell(2, O - 3, B - 5, 2.8, 3, 3, SK); g.ell(1, O - 2.4, B - 4, 3, 3.4, 3, 0xf2559f); limb([0, O - 1, B - 4], [-1, O + 6, B - 5], 1.4, 0xf2559f);
+    limb([1, O - 3.4, B - 9], [1, O - 6, B - 16], 2.6, D); limb([1, O - 6, B - 16], [1, O - 13, B - 23], 1.7, D); limb([1, O - 6, B - 16], [2, O - 18, B - 17], 1.7, D); limb([1, O - 13, B - 23], [1, O - 15, B - 26], 1.2, 0xe0307a); limb([2, O - 18, B - 17], [2, O - 22, B - 17], 1.2, 0xe0307a);
+  },
+  bigtop(g) {
+    // a striped drum in the ring, two spotlights crossed, and the star of it in the air above
+    for (const q of [-1, 1]) for (let z = -16; z <= 24; z++) { const t = (z + 16) / 40, c = q * (18 - t * 30), w = 2 + t * 6; for (let y = -w; y <= w; y += 0.7) g.set(-9 + (q > 0 ? 1 : 0), Math.round(c + y), z, glow(Math.abs(y) > w * 0.72 ? 0x5a4a28 : 0x8a7238)); }
+    for (let z = -18; z <= -9; z++) for (let k = 0; k < 130; k++) { const a = (k / 130) * TAU, r = 1 + (-9 - z) * 0.025; g.set(Math.round(Math.cos(a) * 9 * r), Math.round(Math.sin(a) * 12 * r), z, z === -9 || z === -18 ? 0xf0c040 : Math.floor(k / 10) % 2 ? 0xe02858 : 0xf8f0e4); }
+    g.ell(0, 0, -9, 8.6, 11.6, 0.4, 0xf8dc80);
+    for (let y = -15; y <= 15; y++) for (let z = -15; z <= 15; z++) { const d = Math.hypot(y, z), a = Math.atan2(y, z), k = Math.abs((((a / TAU) * 5 + 10.5) % 1) - 0.5) * 2, R = 14.5 * (1 - 0.56 * k), e = d / R; if (e > 1) continue; const side = ((a / TAU) * 10 + 20) % 2 < 1; g.box(0, y, z + 9, Math.round((1 - e) * 5), y, z + 9, e > 0.9 ? GOLD[0] : side ? 0xffe880 : 0xe0a828); }
+    for (const [y, z] of [[-19, 18], [18, 20], [-16, 2], [19, 3], [0, 27]]) { g.box(0, y - 1, z, 0, y + 1, z, glow(0xffffff)); g.box(0, y, z - 1, 0, y, z + 1, glow(0xffffff)); }
   },
   moon(g, m) { const c = { gold: 0xffe080, silver: 0xd8e8ff, violet: 0xff80e0 }[m] || 0xffe080; for (let y = -10; y <= 10; y++) for (let z = -10; z <= 10; z++) if (Math.hypot(y, z) <= 10.2 && Math.hypot(y - 5, z - 2) > 8.6) for (const x of [0, 1]) g.set(x, y, z, x ? glow(c) : dark(c, 0.7)); },
   horns(g, m) {

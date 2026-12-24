@@ -129,7 +129,7 @@ damage, and the other 7 are ranged).
 - Ghosts wear no boots (no feet), as today; the rest is drawn solid on the see-through body.
 - In dragon form the gear is put away but lends its strength: the weapon to the claws and breath, the armour to the scales.
 
-## Weapons each job teaches (draft, shown to the owner)
+## Weapons each job teaches
 | Job | Weapons |
 |---|---|
 | Martial Artist | Knuckles, hand wraps, staff |

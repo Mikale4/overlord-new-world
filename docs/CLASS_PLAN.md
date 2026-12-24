@@ -398,10 +398,24 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
     Archmage, or she would be bound to that road. "Elementalist" is called **Battle Mage** (approved; the id stays `elementalist`).
     | Base (15) | Advancement (10) → true awakening (5) |
     |---|---|
-    | Battle Mage | Mana Specialist → Ancient Magus; Demonbane → The Slayer (new); Stormfire Mage → Cataclysm Mage (new) |
+    | Battle Mage | Mana Specialist → Ancient Magus; Demonbane → The Slayer (new); Barrage Mage → Zoltraak Master (new) |
     | Scholar of Magic | Arcane Researcher → Grand Magus; Grimoire Collector → Living Library (new); Folk Mage → Flamme's Heir (new) |
     | Magical Theorist | Master of Dispelling → Transcendent Mage; Barrier Mage → Warden of Ages (new); Spell Architect → Origin Mage (new) |
-    (suggested, not answered) The twelve new names. (review) Magical Theorist goes from 10 levels to 15, and Master of Dispelling from 5 to 10. The usual rules
+    The names are approved. **Each must play differently (the owner asked):**
+    | Line | How it plays |
+    |---|---|
+    | Battle Mage (base) | frost, lightning and fire against groups |
+    | Mana Specialist | ambusher: hides her mana, strikes from cover and from far off |
+    | Demonbane | one target at a time: hits harder the longer she studies one enemy |
+    | Barrage Mage | rapid fire: many quick, cheap beams that never miss, faster as the fight goes on (Zoltraak, no element) |
+    | Arcane Researcher | builds herself up, then one giant spell |
+    | Grimoire Collector | adaptable: the right spell for whatever she faces |
+    | Folk Mage | support: many small, cheap spells that help the team and hinder the enemy |
+    | Master of Dispelling | against casters: breaks spells, then tenth-tier magic |
+    | Barrier Mage | protector: shields the whole team |
+    | Spell Architect | planner: sets magic circles that go off on later turns |
+    (Stormfire Mage and Cataclysm Mage were dropped: Battle Mage, Elemental Mage and Archmage already do elemental storms.)
+    (review) Magical Theorist goes from 10 levels to 15, and Master of Dispelling from 5 to 10. The usual rules
     hold among her own classes as they do among the generic ones: all three bases may be maxed, advancements from one of them, one true awakening. So she can
     have three true awakenings: one generic, one of her own, one of the elf's (30 + 30 + 30 levels, and 10 left over).
   - Race: she is an elf like any other, with no race of her own: Elf 15, then any one of the elf's three lines (Wood Elf, High Elf, Grove Keeper) and its

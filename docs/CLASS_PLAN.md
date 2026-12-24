@@ -335,7 +335,7 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   mixing. (suggested) What each is built around:
   | Who | Line |
   |---|---|
-  | Brain | Swordsman, Samurai, Sword Saint |
+  | Brain | **100:** Swordsman 15, Samurai 10, Duelist 10, Sword Saint 5; Warrior 15; Thief 15 (his years with a band that robbed the roads); Human 15, Survivor 10, Immortal 5 |
   | Clementine | Thief, Assassin, Nightblade |
   | Hamsuke | her own beast line, and Warrior |
   | Zenberu | Martial Artist, Monk, Enlightened One, and his lizardman line |

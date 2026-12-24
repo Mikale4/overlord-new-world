@@ -48,7 +48,7 @@ import { canRecall, recall } from './pursuit.js';
 import { CoopGuild } from './coopguild.js';
 import { CoopTrade } from './cooptrade.js';
 import { CoopWanted } from './coopwanted.js';
-import { CoopKeep, openKept, whoOf, chooseKept, pickKept, keptAll, seenKept, putKept, goneOf, mergeGone, record } from './coopkeep.js';
+import { CoopKeep, openKept, whoOf, chooseKept, newerKept, pickKept, keptAll, seenKept, putKept, goneOf, mergeGone, record } from './coopkeep.js';
 import { noteWorld } from './worldindex.js';
 import { PREVIEW } from '../data/overhaul.js';
 
@@ -240,6 +240,7 @@ export class Coop {
   }
   hostGot(P, m) {
     const g = this.g, S = g.S, W = this.world;
+    if (m.t === 'bye') { P.conn.close(); return; } // (they leave, and all they sent before it is here: link.js finish)
     if (!S || !W) return;
     if (m.t === 'hello') {
       if (!this.ready) { P.hello = m; return; }
@@ -417,7 +418,9 @@ export class Coop {
     // world with your other characters there (Online, Play as: game/coopkeep.js), and any save a brought character
     // came from stays as it is.
     const bring = this.ui?.visitor, fresh = !bring && !!this.ui?.fresh;
-    const pick = bring || fresh ? (local ? null : chooseKept(null, m.kept, W, 0, () => true)) : this.mineOf(local, m), kept = pick?.S || null;
+    // (the one you have is its newest save, this device's or the world's: an old copy here must not be played, or set
+    // aside, as if it were the newest, which wrote over what was played since on another device)
+    const pick = bring || fresh ? (local ? newerKept(local, m.kept, W, this.savedReal(W.id)) : chooseKept(null, m.kept, W, 0, () => true)) : this.mineOf(local, m), kept = pick?.S || null;
     const was = kept && keptAll(m.kept).find((c) => c.who === whoOf(kept));
     let mine = kept || local;
     if (mine && (bring || fresh)) {
@@ -464,11 +467,13 @@ export class Coop {
   // mark), that one.
   // m.seen: what this device's save knew of them before the world's checkpoint was laid over it (resuming).
   mineOf(local, m, want = this.ui?.want) {
-    const real = store.json(this.g.savePrefix() + 'coop_' + m.world.id + '_meta')?.real || 0;
+    const real = this.savedReal(m.world.id);
     if (this.ui?.want) this.ui.want = null;
     const picked = want && pickKept(local, m.kept, m.world, want, real);
     return picked || chooseKept(local, m.kept, m.world, real, (text) => window.confirm(text), m.seen || seenKept(local, this.me()?.key));
   }
+  // When this device last saved a world (0: never).
+  savedReal(id) { return store.json(this.g.savePrefix() + 'coop_' + id + '_meta')?.real || 0; }
   // A shared world you are in goes on your account's list, so Play finds it on your other devices (game/worldindex.js).
   noteWorld() { noteWorld(this.g, this.world, this.g.S).catch((e) => console.warn('World list:', e)); }
   // Into the world: your own save of it, with the host's world laid over it.
@@ -546,7 +551,7 @@ export class Coop {
       for (const P of conns) { P.conn.onClose = P.conn.onData = null; c_send(P, { t: 'closed', why }); setTimeout(() => P.conn.close(), 300); }
       L.Dir.stopHost();
       setTimeout(() => link?.close(), 400);
-    } else if (conn) { conn.onClose = conn.onData = null; conn.close(); }
+    } else if (conn) { conn.onClose = conn.onData = null; conn.finish(); } // (your character is on its way to the world's keeping)
     g.ui.coopChanged?.(); // (quiet or not, the bar that said you were online goes)
     void quiet;
   }

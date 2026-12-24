@@ -79,6 +79,52 @@ test('one of a people no longer offered chooses one of the fifteen', () => {
   assert.equal(MOV.NEW_RACES.length, 15);
 });
 
+test('a lizardman and a magical beast are asked too: their lines are for those of the world', () => {
+  for (const [race, cls] of [['lizardman', { ranger: 15, thief: 12 }], ['magical_beast', { warrior: 15 }]]) {
+    const S = save(old({ id: 'player', race, isPlayer: true }, cls));
+    MOV.moveSave(S);
+    assert.equal(S.raceAsk, race);
+    assert.equal(MOV.chooseRace(S, race), null, 'not what they were');
+    assert.deepEqual(MOV.chooseRace(S, 'elf').classes, { rb_elf: 1 });
+    assert.equal(S.raceAsk, undefined);
+  }
+});
+
+test('one who was changed over without being asked is asked now, and keeps what they have done since', () => {
+  // (as such a save was left: level 1 of the old race, the level before it kept)
+  const left = () => {
+    const S = save(old({ id: 'player', race: 'lizardman', isPlayer: true }, { fighter: 15 }));
+    S.before = { player: structuredClone(S.player), t: S.t, lvl: 15 };
+    S.player = CH.newCharacter({ id: 'player', name: 'Old', race: 'lizardman', sex: 'f', cls: raceBase('lizardman'), isPlayer: true, rollSeed: 5 });
+    assert.ok(S.player.tv);
+    return S;
+  };
+  const S = left();
+  assert.equal(MOV.moveSave(S), null, 'not changed over twice'); assert.equal(S.raceAsk, 'lizardman');
+  assert.deepEqual(MOV.chooseRace(S, 'dwarf').classes, { rb_dwarf: 1 });
+  assert.equal(S.player.pendingLevels, 0);
+  MOV.moveSave(S); assert.equal(S.raceAsk, undefined, 'once');
+  // grown since: the job class stays, the race's levels are taken again
+  const T = left(), P = T.player;
+  CH.teach(P, 'jb_cleric'); for (let i = 0; i < 6; i++) CH.addClassLevel(P, 'jb_cleric', true); CH.addClassLevel(P, raceBase('lizardman'), true); CH.addClassLevel(P, raceBase('lizardman'), true);
+  P.karma = 12;
+  MOV.moveSave(T);
+  const c = MOV.chooseRace(T, 'elf');
+  assert.deepEqual(c.classes, { jb_cleric: 6, rb_elf: 1 }); assert.equal(c.pendingLevels, 2); assert.equal(c.karma, 12);
+  assert.ok(c.hp <= CH.derived(c).maxHp);
+});
+
+test('every piece of gear is still worn or in the pack after the change, the cursed crown whole', () => {
+  for (const it of Object.values(ITEMS)) {
+    const slot = it.slot === 'acc' ? 'acc1' : it.slot, P = old({ id: 'player', isPlayer: true }, { fighter: 15, knight: 10, warrior: 15 });
+    if (!slot) continue;
+    P.equip[slot] = it.id;
+    const S = save(P);
+    MOV.moveSave(S);
+    assert.equal(Object.values(S.player.equip).filter((x) => x === it.id).length + CH.invCount(S.inv, it.id), 1, it.id);
+  }
+});
+
 test('whoever serves the player keeps their level, in the classes in place of the old', () => {
   const cases = [
     [{ race: 'human' }, { fighter: 10, knight: 10, paladin: 10 }, 'jb_knight'],

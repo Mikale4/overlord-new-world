@@ -98,7 +98,24 @@ export class Conn {
   opened() { if (this.open) return; this.open = true; this.onOpen?.(); }
   closed() { if (!this.open && this.dead) return; this.open = false; if (this.dead) return; this.dead = true; this.onClose?.(); }
   close() { try { this.raw.close(); } catch { /* gone */ } this.closed(); }
+  // Close it once what was sent last has arrived. (Closing a link at once throws away what is still on its way: a
+  // leaving player's character, sent to be kept by the world, was lost.) The other side is told 'bye' and closes it;
+  // one that does not know the word: when nothing has been waiting to go out for half a second. FINISH ms at the most.
+  finish() {
+    if (this.ending) return;
+    if (!this.open) { this.close(); return; }
+    this.ending = true;
+    this.send({ t: 'bye' });
+    let still = 0, n = 0;
+    const T = setInterval(() => {
+      still = (this.raw.dataChannel?.bufferedAmount || 0) + (this.raw.bufferSize || 0) > 0 ? 0 : still + 1;
+      if (this.open && still < 5 && ++n < FINISH / 100) return;
+      clearInterval(T);
+      this.close();
+    }, 100);
+  }
 }
+const FINISH = 6000;
 
 // ---------------------------------------------------------------------------------------------- local (tests)
 // Pages of one browser, over a BroadcastChannel: the same calls, no network.

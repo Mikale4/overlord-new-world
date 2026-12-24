@@ -258,7 +258,11 @@ export function chooseKept(local, kept, W, real, ask, seen = null) {
     const S = openKept(c, W);
     if (S && ask(keptQuestion(local, c))) return pickKept(local, kept, W, c.who, real);
   }
-  const same = all.find((c) => c.who === mine && c.real > real), S = same && openKept(same, W);
+  return newerKept(local, kept, W, real);
+}
+// The world's newer save of this device's own character ({ S, left: null }), or null when this device's is the newest.
+export function newerKept(local, kept, W, real) {
+  const mine = whoOf(local), same = keptAll(kept).find((c) => c.who === mine && c.real > real), S = same && openKept(same, W);
   return S ? { S, left: null } : null;
 }
 // One character of yours the world keeps, by its mark (who), to play instead of this device's own (the Online card's

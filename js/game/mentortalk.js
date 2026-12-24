@@ -149,7 +149,7 @@ function teachOpts(g, n, ent, id, st, reply, backTo, again) {
     case 'barred': return [{ label: ask, fn: () => reply(st.kin
       ? (T.side === 'race' && TREE.race[T.root].race !== c.race ? `"No. This is for my own race, and you are not of it. It would not take in you if I tried."` : `"You already walk another way of ours. A race's line is walked once. I would not turn you off it if I could."`)
       : `"No. ${st.why}. Nobody can walk two roads to the end."`) }];
-    case 'lack': return [{ label: ask, fn: () => reply(`"Not yet. You have to know the trade under it first, all the way down."\n\n(Needs ${st.why}: you have ${st.have || 0}.)`) }];
+    case 'lack': return [{ label: ask, fn: () => reply(`"Not yet. You have to know the class before it first, all the way through."\n\n(Needs ${st.why}: you have ${st.have || 0}.)`) }];
     case 'wait': return [{ label: 'What comes after this?', fn: () => reply(`"More than you think. But not until what I gave you is part of you. Come back to me then, and we will talk about it."\n\n(Needs ${st.why}: you have ${st.have || 0}.)`) }];
     case 'cold': return [{ label: ask, fn: () => reply(`${lines(W.cold || 'I teach people I know. I do not know you.')}\n\n(${first(n.name)} teaches those they trust: ${M.TALK_AT}, and you have ${Math.max(0, tr(g, n))}. Talk with them, help them, bring them something they like, and let them hear good things of you.)`) }];
     case 'broken': case 'quest': {

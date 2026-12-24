@@ -110,6 +110,24 @@ test('flags that are a player\'s own', () => {
   assert.ok(CS.BUILT_FLAG.test('shop.er_stall') && CS.BUILT_FLAG.test('lair_hideout.held') && !CS.BUILT_FLAG.test('lair_hideout.traps2'));
 });
 
+test('a link you leave closes once the last of it has gone out, not before', async () => {
+  const { Conn } = await import('../js/net/link.js');
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const make = () => { const raw = { sent: [], shut: false, dataChannel: { bufferedAmount: 90000 }, send(s) { this.sent.push(s); }, close() { this.shut = true; } }; const c = new Conn(raw, 'host'); c.opened(); return [raw, c]; };
+  // the host closes it when it has read the goodbye, which comes after all the rest
+  const [r1, c1] = make();
+  c1.send({ t: 'keep', r: 1 }); c1.finish(); c1.finish();
+  assert.deepEqual(r1.sent.map((s) => JSON.parse(s).t), ['keep', 'bye']);
+  await wait(250); assert.equal(r1.shut, false, 'still going out');
+  c1.closed(); await wait(150); assert.equal(r1.shut, true);
+  // a host that does not know the word: when nothing is waiting any more
+  const [r2, c2] = make();
+  c2.finish(); await wait(700); assert.equal(r2.shut, false);
+  r2.dataChannel.bufferedAmount = 0; await wait(700); assert.equal(r2.shut, true);
+  // no link any more: at once
+  const [r3, c3] = make(); c3.open = false; c3.finish(); assert.equal(r3.shut, true);
+});
+
 test('a long message goes in pieces and is put back together; broken pieces are dropped', async () => {
   const { Conn } = await import('../js/net/link.js');
   const wire = [];

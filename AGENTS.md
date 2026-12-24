@@ -126,6 +126,19 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **An online world through the change to the class tree, tested with two players** (owner: "go ahead with the two-player
+  test and story tests"): two browsers on the version before, then the host moved on, then the guest, on a new device and
+  on the old one. Found and fixed: a lizardman's or a magical beast's player was not asked for one of the fifteen races
+  (their lines are in the tree for the world's own: rpg/moveover.js `offered`); those already changed over are asked when
+  the save next loads and keep the job levels taken since (`askLeft`, `chooseRace`); a Crown of Wisdom worn at the change
+  went to pieces, and goes to the pack whole now. tests/moveover.test.mjs (12). Two older faults of
+  playing on two devices came out too. (1) A guest who left lost the character just sent to the world's keeping, since the
+  link was closed at once with it still on its way (1 in 32 arrived, over PeerJS): a guest now leaves with `Conn.finish`
+  (net/link.js), which says 'bye' after all the rest and waits for the host to close it, 6 seconds at the most (32 in 32).
+  tests/coop.test.mjs. (2) Joining by code with "Make a new one" left chosen, as it is by default, or with a character to
+  bring, never looked whether the world kept a newer save of the character this device has: Cancel played the old copy and
+  OK set it aside as the newest, and either wrote over what was played since on another device. The newest is taken first
+  now (game/coopkeep.js `newerKept`). tests/coopkeep.test.mjs (25).
 - **Everything of the Roblox port deleted** (owner: "Yes, delete all the Roblox stuff"): tools/roblox, docs/ROBLOX.md, its
   tests, js/render/boxes.js, and its hooks in the game (render/vox.js kept every figure's voxel grid in memory for it;
   world/props.js propVoxels). It is in the git history if ever wanted.

@@ -1063,7 +1063,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Changing your mind.** The Codex of Unmaking gives back your levels and keeps what mentors taught you. The Codex of Rebirth and the Seeds of the World Tree
   change your race to one of the fifteen.
 - **A character from before the class tree** begins again at level 1, and keeps gear, money, guild, land and companions, who keep their levels. One whose race
-  is no longer offered chooses one of the fifteen. The Guild's Dies of Renewal and Seals of Choice are bought back at full price.
+  is no longer offered chooses one of the fifteen. The Guild's Dice of Renewal and Seals of Choice are bought back at full price.
 - **The Bard, its songs and its gear** (the Bard being your main job):
   - **The Bard's rule** (this game's own; rpg/character.js isBard, bardRefuses, upgradeBard). A character whose
     main job is Bard holds **only an instrument** as a weapon and wears **only a Bard's gear** in every
@@ -2883,7 +2883,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     opened can be brought once you have played it here.
     **A new character in a world where you already have one.** Join by code with **Make a new one** left chosen: if you
     already have a character in that world, the game asks once. OK opens character creation; Cancel plays the one you
-    have. The one you set aside is not written over: the world keeps it, and so does your new character's save, so
+    have, as you last played it on any device. The one you set aside is not written over: the world keeps it, and so does your new character's save, so
     it stays on the Online card with its own Play button, as it was (level, gear, bag, coin). The same goes for one
     set aside when you bring another character.
     **Deleting a character** (Manage, top right of Your worlds). Manage turns each row's Play into **Delete**. Deleting

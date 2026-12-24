@@ -247,6 +247,35 @@ test('a character chosen to bring when you already have one in the world: asked,
   assert.equal(asked, was);
 });
 
+test('joining by code with "Make a new one" (or another character) chosen: an old copy here never stands in for the newer one the world keeps', () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc9b_');
+  pc.S.coin = 111;
+  assert.ok(pc.save('auto'));
+  // (another device joins, and plays on after this one last saved)
+  const other = { ...JSON.parse(pc.serialize()), coin: 9999 }, r = K.record(JSON.stringify(other));
+  r.real = Date.now() + 60000;
+  assert.ok(K.putKept(h.S, ME, r));
+  const go = (ui) => {
+    const C = pc.coop, out = { entered: null, created: false, sent: [] };
+    C.role = 'guest'; C.ready = false; C.meKey = ME;
+    C.ui = { ...ui, create: () => { out.created = true; } };
+    C.conn = { send: (m) => { out.sent.push(m); return true; } };
+    C.enter = (S) => { out.entered = S; };
+    C.welcomed(welcome(h));
+    return out;
+  };
+  for (const ui of [{ fresh: true }, { visitor: { name: 'Aisha', lvl: 41 } }]) {
+    answer = false;
+    assert.equal(go(ui).entered?.coin, 9999, 'Cancel: the one you have, as you last played it');
+    answer = true;
+    const made = go(ui);
+    assert.equal(made.created, true, 'OK: the new one');
+    for (const m of made.sent) if (m.t === 'keep') K.putKept(h.S, ME, m.r);
+    const now = K.keptAll(h.S.coopKept[ME]).find((c) => c.who === K.whoOf(pc.S));
+    assert.equal(K.openKept(now, W()).coin, 9999, 'and the world still keeps the newer one, not the old copy from here');
+  }
+});
+
 test('a kept character of another world, or of a world of the same name by someone else, is not used', () => {
   const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc7_');
   assert.ok(pc.save('auto'));

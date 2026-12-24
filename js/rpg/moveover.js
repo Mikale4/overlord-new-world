@@ -14,6 +14,8 @@ import { guestMove, oldClasses, onRoad } from './guests.js';
 
 export const TREE_V = 1; // (c.tv on a player character: which tree they were made in or moved to)
 export const NEW_RACES = Object.values(TREE.race).map((R) => R.race);
+// (the lizardmen and the magical beasts have lines too, for those of the world: no player is one of them now)
+const offered = (race) => NEW_RACES.includes(race);
 const share = (v, m) => (m > 0 ? Math.min(1, Math.max(0, (v ?? m) / m)) : 1);
 
 // Somebody of the player's: the same level, along the road of what they were. Classes the tree left as they were (a
@@ -52,7 +54,7 @@ export function movePlayer(S, race = null) {
   const P = race ? S.before?.player : S.player;
   if (!OVERHAUL || !P?.classes || (!race && P.tv)) return null;
   const c = structuredClone(P), born = P.born || CH.guessBorn(P), from = P.race;
-  const to = race || (raceBase(from) ? from : 'human'), ask = !race && !raceBase(from);
+  const to = race || (offered(from) ? from : 'human'), ask = !race && !offered(from);
   if (!race) S.before = { player: structuredClone(P), t: S.t, lvl: CH.totalLevel(P) };
   c.attrs = Object.fromEntries(CH.ATTRS.map((a) => [a, Math.max(1, (born[a] ?? 10) - (RACES[from]?.attr?.[a] || 0) + (RACES[to].attr?.[a] || 0))]));
   Object.assign(c, { race: to, tv: TREE_V, born: { ...c.attrs }, classes: {}, grow: Object.fromEntries(CH.ATTRS.map((a) => [a, 0])), rolls: {}, picked: {}, rolledOld: 2, xp: 0, pendingLevels: 0, attrPoints: 0, rollSeed: Math.floor(Math.random() * 2 ** 31) });
@@ -63,12 +65,34 @@ export function movePlayer(S, race = null) {
   CH.addClassLevel(c, raceBase(to), true);
   S.player = c;
   if (ask) S.raceAsk = from; else delete S.raceAsk;
-  for (const [slot, id] of Object.entries(c.equip || {})) if (id && CH.equipProblem(c, id, slot)) CH.unequip(c, S.inv, slot);
-  CH.settleGear(c, S.inv);
+  packGear(S, c);
   CH.restore(c);
   return c;
 }
-export function chooseRace(S, race) { return S.raceAsk && raceBase(race) && RACES[race] ? movePlayer(S, race) : null; }
+// What they cannot wear any more goes to the pack, whole: a cursed piece that breaks when it is taken off too (it is
+// the change that takes it off, not they).
+function packGear(S, c) {
+  for (const [slot, id] of Object.entries(c.equip || {})) {
+    if (!id || !CH.equipProblem(c, id, slot)) continue;
+    if (ITEMS[id]?.cursed === 'breaks') { CH.invAdd(S.inv, id); c.equip[slot] = null; } else CH.unequip(c, S.inv, slot);
+  }
+  CH.settleGear(c, S.inv);
+}
+// The race they choose, when S.raceAsk says theirs is no longer offered.
+export function chooseRace(S, race) {
+  if (!S.raceAsk || !offered(race) || !RACES[race]) return null;
+  if (S.player.race !== S.raceAsk) return movePlayer(S, race);
+  // one who was changed over and left as they were (askLeft): what they have done since is kept, job classes and all;
+  // the levels of their old race are taken again in the new one's
+  const c = S.player;
+  if (CH.changeRace(c, race)) CH.addClassLevel(c, raceBase(race));
+  delete S.raceAsk;
+  packGear(S, c);
+  CH.clampVitals(c);
+  return c;
+}
+// For some hours a lizardman or a magical beast was changed over without being asked: they are asked now.
+function askLeft(S) { const P = S.player; if (P.tv && !S.raceAsk && !offered(P.race) && raceBase(P.race) && S.before?.player?.race === P.race) S.raceAsk = P.race; }
 
 // The Dice of Renewal and Seals of Choice in the pack are of no use now: bought back at their whole price. Copper.
 function buyBack(S) {
@@ -81,7 +105,8 @@ function buyBack(S) {
 // The whole save, once: { player: the level they were, people: [[name, level], ...], coin: paid for what is of no use
 // now }, or null if it was done already.
 export function moveSave(S) {
-  if (!OVERHAUL || !S?.player || S.player.tv) return null;
+  if (!OVERHAUL || !S?.player) return null;
+  if (S.player.tv) { askLeft(S); return null; }
   const lvl = CH.totalLevel(S.player), people = [];
   for (const c of [...Object.values(S.companions || {}), ...Object.values(S.npcs || {}).flatMap((n) => [n?.traveler, n?.fellowBuild])]) if (moveChar(c)) people.push([c.name, CH.totalLevel(c)]);
   movePlayer(S);

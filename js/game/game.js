@@ -547,7 +547,7 @@ export class Game {
     if (visitor) this.journal(`You arrive in ${CP.world.name} near ${o.name} with your gear and belongings.`);
     else this.journal(`You wake in an unfamiliar place: ${o.name}. You remember who you are, but not how you came to be here.`);
     if (!visitor) this.journal(race.acceptance === 'hostile' ? 'You are a heteromorph. Humans will attack what you are on sight. Keep your face hidden in towns.' : race.acceptance === 'shunned' ? 'You are a demi-human. Humans will be wary of you.' : 'Nobody here knows you. You have a little coin and the clothes on your back.');
-    if (OVERHAUL) this.journal('You have no trade yet: nobody is born with one. Those who teach are to be found all over, and people know of them. Ask anyone you talk to who could teach you.');
+    if (OVERHAUL) this.journal('You have no job class yet: nobody is born with one. Those who teach them are to be found all over, and people know of them. Ask anyone you talk to who could teach you.');
     if (!CP?.share) Q.refreshBoard(S, S.t, 77);
     this.enterWorld({ x: o.x, z: o.z });
     this.ui.toast(`${fmtDay(S.t)}: ${fmtDate(S.t)}, ${fmtClock(S.t)}`);

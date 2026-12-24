@@ -238,15 +238,32 @@ Job advancements (draft, shown to the owner; those in **bold** are story charact
 - **No separate awakening mentors.** One mentor teaches the whole line, but the awakening does not open by itself: once the advancement is
   maxed, you go back to the mentor who taught it and talk about the true awakening (the owner's rule). So a mentor who dies before then takes
   the awakening too.
-- **Quests, as in DFO, and then you fight the mentor (the owner's rule).** Every mentor, base job and advancement, race ones too, has a quest
-  line; when all of it is done, the last step is a fight with the mentor. Win it and they teach you.
+- **Quests, as in DFO, and then the mentor's own test (the owner's rule).** Every mentor, base job and advancement, race ones too, has a
+  quest line; when all of it is done, the last step is the mentor's test. Pass it and they teach you.
   | Step | When | Quest line (lengths are a draft) | Ends with |
   |---|---|---|---|
-  | Base job | the mentor trusts you | one or two short quests that show what the job is | a fight with the mentor, who holds back |
-  | Advancement | base maxed (15) | about three quests: earn their respect, train with them, prove it | a fight with the mentor at full strength |
-  | True awakening | advancement maxed (10), back to the same mentor | one long quest about the mentor's own story | a fight with the mentor in the awakened form |
-  Approved: one against one; a practice bout, so nobody dies or is injured; the mentor fights at your level with the class's own skills, so
-  you see the class before you have it; lose, and you may try again the next day.
+  | Base job | trust 30 | one or two short quests that show what the job is | the mentor's test, made easy: you are new |
+  | Advancement | base maxed (15) and trust 30 | about three quests | the mentor's test in full |
+  | True awakening | advancement maxed (10), back to the same mentor | one long quest about the mentor's own story | the mentor in the awakened form, or the hardest version of their test |
+- **Not every mentor wants a duel (the owner's rule).** Some test another trait of yours, or set a mini game. Draft of the tests:
+  | Test | What you do | Mentors |
+  |---|---|---|
+  | Duel | fight them, one against one | Swordsman, Samurai, Warrior, Monk, Brawler, Duelist, Blood Knight, Hobgoblin |
+  | Marksmanship | hit moving targets, far off, against the clock | Ranger, Gunner, Sharpshooter, Javelineer, Wood Elf, Skeleton Archer |
+  | Stealth | get past them unseen, or take something off them | Thief, Ninja, Assassin, Phantom Thief, Shadow Elf, Night Stalker |
+  | Rhythm | play, dance or drum in time | Bard, Minstrel, Dancer, War Drummer |
+  | Keep them alive | save the wounded while the danger goes on | Cleric, Priest, Apothecary, Guardian Angel |
+  | Hold the line | let nothing past you for a set time | Knight, Defender, Stone Guard, Grave Brute |
+  | Command | lead soldiers or a pack to a win without fighting yourself | Warlord, Alpha, Dragon Emperor's line |
+  | Making | brew, forge or build it right from clues | Alchemist, Transmuter, Artificer, Golemsmith, Runesmith |
+  | Riddles of magic | break a spell puzzle, or find the real one among copies | Arcane Mage, Sage, Illusionist, Chronomancer |
+  | Reading people | tell who is lying, or read a fortune rightly | Seer, Prophet, Fortune Teller, Doppelganger |
+  | Trade | turn a small purse into a big one in a day | Philosopher |
+  | Calm the beast | win a wild creature over without hurting it | Druid, Beast Tamer, Summoner, Wildheart |
+  | Temptation | a hard choice, with no right answer told to you | Paladin, Dark Knight, Warlock, Apostate |
+- **You can lose and still be accepted (the owner's rule).** Each test has a mark to reach, and it need not be a win. A duel: last long enough,
+  or take enough of the mentor's health. Other tests: a score. Below the mark, try again the next day.
+- Duels are one against one, practice bouts (nobody dies or is injured), with the mentor at your level using the class's own skills.
 - So 109 mentors in all: 16 for base jobs, 48 for job advancements, 45 for racial advancements.
 - The 16 base job mentors cannot be lost; only advancement mentors can.
 

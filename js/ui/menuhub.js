@@ -13,6 +13,7 @@
 import { fillPictures } from '../render/thumbs.js';
 import { el, esc } from './dom.js';
 import { icon } from './icons.js';
+import { OVERHAUL } from '../data/overhaul.js';
 import { addGroup } from '../render/group.js';
 import { addFace } from '../render/faces.js';
 import { modelForChar, modelForNPC } from '../game/entities.js';
@@ -23,12 +24,12 @@ import * as CH from '../rpg/character.js';
 export const GROUPS = [
   { id: 'hero', name: 'Character', tabs: ['char', 'inv', 'party'], ic: 'user' },
   { id: 'home', name: 'Guild & Followers', tabs: ['guild', 'followers'], ic: 'banner' },
-  { id: 'road', name: 'Adventure', tabs: ['map', 'quests', 'chronicle', 'career'], ic: 'map' },
+  { id: 'road', name: 'Adventure', tabs: ['map', 'quests', ...(OVERHAUL ? ['mentors'] : []), 'chronicle', 'career'], ic: 'map' },
   { id: 'books', name: 'Records', tabs: ['journal', 'people', 'world', 'land'], ic: 'book' },
   { id: 'sys', name: 'System', tabs: ['system'], ic: 'gear' },
 ];
-export const TAB_NAME = { char: 'Character', inv: 'Inventory', party: 'Party', guild: 'Guild', followers: 'Followers', map: 'Map', quests: 'Quests', chronicle: 'Chronicle', career: 'Career', journal: 'Journal', people: 'People', world: 'World', land: 'Land', system: 'System' };
-const TAB_ICON = { char: 'user', inv: 'bag', party: 'users', guild: 'castle', followers: 'people', map: 'map', quests: 'scroll', chronicle: 'hourglass', career: 'crown', journal: 'note', people: 'chat', world: 'globe', land: 'home', system: 'gear' };
+export const TAB_NAME = { char: 'Character', inv: 'Inventory', party: 'Party', guild: 'Guild', followers: 'Followers', map: 'Map', quests: 'Quests', mentors: 'Mentors', chronicle: 'Chronicle', career: 'Career', journal: 'Journal', people: 'People', world: 'World', land: 'Land', system: 'System' };
+const TAB_ICON = { char: 'user', inv: 'bag', party: 'users', guild: 'castle', followers: 'people', map: 'map', quests: 'scroll', mentors: 'star', chronicle: 'hourglass', career: 'crown', journal: 'note', people: 'chat', world: 'globe', land: 'home', system: 'gear' };
 export const groupOf = (tab) => GROUPS.find((G) => G.tabs.includes(tab)) || GROUPS[0];
 const lairOn = (S) => !!(S.lair || S.coopMember?.kind === 'lair');
 const tabName = (S, t) => (t === 'guild' && lairOn(S) ? 'Lair' : TAB_NAME[t]);

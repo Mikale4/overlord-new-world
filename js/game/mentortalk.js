@@ -1,0 +1,323 @@
+// Talking with a mentor (sim/mentors.js has the rules, data/mentorwords.js what each of them says), the errands they
+// set, and their test: a practice duel here, one against one, or one of the others (ui/mentortests.js).
+// A node is { who, sub, text, opts } as in game/dialogue.js.
+import * as M from '../sim/mentors.js';
+import { hoursHome } from '../sim/mentorfolk.js';
+import { MENTORS } from '../data/mentors.js';
+import { MENTOR_SPOTS } from '../data/mentorspots.js';
+import { TREE, TREE_CLASSES, raceBase } from '../data/tree.js';
+import { teach, taught, growthOf, treeArmor } from '../rpg/tree.js';
+import * as CH from '../rpg/character.js';
+import { unitFromChar } from '../rpg/combat.js';
+import { ITEMS, WEAPONS } from '../data/items.js';
+import { MONSTERS } from '../data/monsters.js';
+import { remember, withTrust } from '../sim/npcs.js';
+import { dayOf, hourOf, HOUR } from '../sim/time.js';
+import { fmtCoins, hashStr } from '../core/math.js';
+import { OVERHAUL } from '../data/overhaul.js';
+
+// What they say: a line of theirs is speech unless it has its own quotes in it.
+const say = (t) => (!t ? '' : t.includes('"') ? t : `"${t}"`);
+const lines = (...l) => l.filter(Boolean).map(say).join('\n\n');
+const first = (name) => name.replace(/^(Captain|Elder|Mother|Father|Sister|Brother|Magister|Sir|Dame|Marshal|Baron|High Priestess|The) /, '').split(' ')[0];
+const A = (w) => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
+const pc = (g) => g.S.player;
+const trustUp = (g, n, v, why, aff = 0) => remember(n, dayOf(g.S.t), why, { trust: v, aff });
+
+// ---------------- Hearing of someone ----------------
+// A hint dropped: written down, and on the map from now on.
+export function hintLine(g, n, id) {
+  const S = g.S, m = MENTORS[id];
+  M.hear(S, id, n?.name);
+  g.journal(`Heard of ${m.name}, who teaches ${A(M.nameOf(id, pc(g)))}'s ways: ${m.where}. Marked on your map.`, true);
+  return say(M.words(id).hint);
+}
+const mapOf = (g) => g.city?.region || 'land';
+// "Who could teach me something?", asked of anyone: one name a day from each
+export function askTeachers(g, n, back) {
+  const S = g.S, day = dayOf(S.t);
+  if (n.toldMentor === day) return { who: n.name, text: '"That\'s the only name I have for you today. Ask someone else, or ask me tomorrow."', opts: [back] };
+  const id = M.hintFrom(S, pc(g), n, mapOf(g), day);
+  if (!id) return { who: n.name, text: '"You know everyone I know already."', opts: [back] };
+  n.toldMentor = day;
+  return { who: n.name, text: hintLine(g, n, id), opts: [back] };
+}
+// A name let slip while talking of something else, now and then (dialogue.js news and gossip).
+export function slip(g, n) {
+  if (!OVERHAUL) return '';
+  const day = dayOf(g.S.t);
+  if (n.toldMentor === day || (hashStr(n.id + 'slip') + day) % 3) return '';
+  const id = M.hintFrom(g.S, pc(g), n, mapOf(g), day);
+  if (!id) return '';
+  n.toldMentor = day;
+  return '\n\n' + hintLine(g, n, id);
+}
+// The first errands a guild or a town sends a newcomer to: nobody starts with a job, so nobody starts lost.
+export function firstHints(g, ids) { let k = 0; for (const id of ids) if (M.hear(g.S, id)) k++; return k; }
+
+// ---------------- The conversation ----------------
+// id: the class they teach. back: where "Back" goes (someone of the story has a conversation of their own; this is a
+// part of it), or null for a mentor of this game's own, whose whole conversation this is. attack: the option to.
+export function mentorTalk(g, n, ent, o = {}) {
+  const S = g.S, c = pc(g), id = o.id || n.mentor, W = M.words(id), r = M.rec(S, id), day = dayOf(S.t), out = [];
+  const who = n.name, sub = () => withTrust(S, n, n.title || `Teaches ${A(M.nameOf(id, c))}'s ways`);
+  const seen = g.exposed?.() ?? true;
+  if (r.met == null) {
+    r.met = day;
+    if (r.heard == null) r.heard = day;
+    const v = M.firstView(id, c, seen);
+    if (v.trust) trustUp(g, n, v.trust, v.trust > 0 ? 'Liked the look of you' : 'Did not like the look of you');
+    M.newsOfYou(S, c, id); // from here on, they keep an ear out for what you do
+    g.journal(`Met ${who}, who teaches ${A(M.nameOf(id, c))}'s ways: ${MENTORS[id].where}.`, true);
+    if (!o.back) out.push(W.hi?.[0]);
+  } else if (r.day !== day) {
+    const nw = M.newsOfYou(S, c, id);
+    if (nw.trust) trustUp(g, n, nw.trust, nw.trust > 0 ? 'Heard good things of you' : 'Heard bad things of you');
+    out.push(...nw.lines);
+  }
+  const t = M.ties(S, c, id);
+  if (t.trust) { trustUp(g, n, t.trust, 'You learned from someone they know'); }
+  out.push(...t.lines);
+  const st = M.standing(S, c, id), firstToday = r.day !== day;
+  r.day = day;
+  if (!out.length && !o.back) out.push(st.at === 'refuse' ? W.no : (n.trust || 0) >= M.FRIEND_AT ? W.hi?.[2] : W.hi?.[1]);
+  else if (!out.length) out.push(W.hi?.[1] || W.how);
+  const again = () => mentorTalk(g, n, ent, o), backTo = { label: 'Back', fn: again };
+  const reply = (text, opts = [backTo]) => ({ who, sub: sub(), text, opts });
+  const opts = [];
+  // someone you were sent to by another mentor
+  const sent = o.back ? null : M.sentTo(S, n.id);
+  if (sent) opts.push({ label: sentLabel(S, sent), fn: () => sentReply(g, n, sent, backTo) });
+  opts.push(...teachOpts(g, n, ent, id, st, reply, backTo, again));
+  if (W.how) opts.push({ label: `What is ${A(M.nameOf(id, c))}?`, fn: () => reply(lines(W.how)) });
+  if (!o.back && W.about) opts.push({ label: 'Tell me about yourself.', fn: () => reply(lines(W.about) + `\n\n${who} is usually to be found here ${hoursHome(n)}.`) });
+  if (st.at !== 'refuse') opts.push({ label: 'Stay and talk a while.', fn: () => chat(g, n, id, reply, backTo) });
+  if (W.story && (n.trust || 0) >= M.FRIEND_AT) opts.push({ label: r.told ? 'Tell me that story again.' : 'Something is on your mind.', fn: () => { if (!r.told) { r.told = day; trustUp(g, n, 5, 'Listened'); } return reply(lines(W.story)); } });
+  if (W.chore && r.chore !== day) opts.push({ label: `${W.chore[0]} (${W.chore[1]} hour${W.chore[1] > 1 ? 's' : ''})`, fn: () => {
+    r.chore = day; trustUp(g, n, 5, 'Gave me a hand', 2);
+    g.advanceTime(W.chore[1] * HOUR, { sleeping: false });
+    return reply(`${W.chore[2].includes('"') ? W.chore[2] : W.chore[2]}`);
+  } });
+  const on = M.onwards(S, c, id).filter((a) => M.peek(S, a)?.heard == null);
+  if (on.length && taught(c, id) && (n.trust || 0) >= M.TALK_AT) opts.push({ label: 'Where do I go from here?', fn: () => {
+    const next = on[0], lv = c.classes?.[id] || 0;
+    return reply(`${lv >= 15 ? '"I have nothing left to teach you. ' : '"Finish what I gave you first. After that, '}there are three ways on from here, and I know who walks them."\n\n${hintLine(g, n, next)}`, [...(on.length > 1 ? [{ label: 'And the others?', fn: again }] : []), backTo]);
+  } });
+  if (!o.back) {
+    if (S.inv.some((s) => ITEMS[s.id] && ITEMS[s.id].type !== 'quest' && ITEMS[s.id].value > 0)) opts.push({ label: 'I brought you something.', fn: () => gift(g, n, id, reply, backTo) });
+    if (o.attack && !M.isBase(id)) opts.push(o.attack);
+    opts.push({ label: 'Goodbye', fn: () => null });
+  } else opts.push(o.back);
+  if (firstToday && out.length === 0) out.push(W.hi?.[1]);
+  return { who, sub: sub(), text: lines(...out), opts };
+}
+
+// What they teach, and what stands between you and it.
+function teachOpts(g, n, ent, id, st, reply, backTo, again) {
+  const S = g.S, c = pc(g), W = M.words(id), cls = st.step?.cls, name = cls ? M.nameOf(cls, c) : '';
+  const T = cls ? TREE_CLASSES[cls].tree : null, test = st.step?.tier === 2 ? W.wake?.test : W.test;
+  const wake = st.step?.tier === 2;
+  const ask = wake ? `I am ready for what comes after ${M.nameOf(id, c)}.` : `Teach me to be ${A(name)}.`;
+  switch (st.at) {
+    case 'done': return [];
+    case 'refuse': return [{ label: ask, off: true, fn: again }];
+    case 'barred': return [{ label: ask, fn: () => reply(st.kin
+      ? (T.side === 'race' && TREE.race[T.root].race !== c.race ? `"No. This is my people's, and you are not my people. It would not take in you if I tried."` : `"You already walk another way of ours. A people's line is walked once. I would not turn you off it if I could."`)
+      : `"No. ${st.why}. Nobody can walk two roads to the end."`) }];
+    case 'lack': return [{ label: ask, fn: () => reply(`"Not yet. You have to know the trade under it first, all the way down."\n\n(Needs ${st.why}: you have ${st.have || 0}.)`) }];
+    case 'wait': return [{ label: 'What comes after this?', fn: () => reply(`"More than you think. But not until what I gave you is part of you. Come back to me then, and we will talk about it."\n\n(Needs ${st.why}: you have ${st.have || 0}.)`) }];
+    case 'cold': return [{ label: ask, fn: () => reply(`${lines(W.cold || 'I teach people I know. I do not know you.')}\n\n(${first(n.name)} teaches those they trust: ${M.TALK_AT}, and you have ${Math.max(0, n.trust || 0)}. Talk with them, help them, bring them something they like, and let them hear good things of you.)`) }];
+    case 'quest': {
+      const [spec, title, text, done, extra] = st.quest, q = st.q;
+      if (spec === 'choose') return [{ label: wake ? ask : `What do you ask of me? (${st.i + 1} of ${st.of})`, fn: () => reply(lines(text), [...extra.map(([label, ans, tr, karma]) => ({ label, fn: () => {
+        if (karma) CH.addKarma(c, karma);
+        if (tr) trustUp(g, n, tr, tr > 0 ? 'Gave an answer they liked' : 'Gave an answer they did not like');
+        const e = { mentor: id, cls, id: `mt_${id}_${st.step.tier}_${st.i}`, kind: 'mentor', target: { do: 'choose' }, title };
+        errandDone(g, e, true);
+        return reply(lines(ans, done));
+      } })), { label: 'Let me think about it.', fn: again }]) }];
+      if (!q) return [{ label: wake ? ask : `What do you ask of me?${st.of > 1 ? ` (${st.i + 1} of ${st.of})` : ''}`, fn: () => reply(lines(text) + `\n\n(${title}: ${specWords(S, spec)})`, [
+        { label: 'I will do it.', fn: () => { const nq = M.makeQuest(S, c, id); if (nq) { S.quests.push(nq); g.journal(`${n.name} asks something of you: ${nq.title}.`, true); g.sfx?.('quest'); M.onWhere(S, whereOf(g), 0); } return null; } },
+        { label: 'Not now.', fn: again }]) }];
+      if (ready(g, q)) return [{ label: `It is done: ${q.title}`, fn: () => { errandDone(g, q, true); return reply(lines(done || 'Good.'), [{ label: 'Go on', fn: again }]); } }];
+      return [{ label: `About "${q.title}"…`, fn: () => reply(`${lines(text)}\n\n(${progressWords(g, q)})`, [backTo, { label: 'I cannot do this now. (Give the errand up)', fn: () => { S.quests = S.quests.filter((x) => x !== q); g.journal(`Gave up "${q.title}" for now. ${n.name} will ask again.`); return again(); } }]) }];
+    }
+    case 'tomorrow': return [{ label: `The test${wake ? ' of ' + name : ''} (tomorrow)`, off: true, fn: again }];
+    case 'test': return [{ label: S.mentors[id].last === 'fail' ? 'I want to try again.' : wake ? 'I am ready for the last test.' : 'I am ready to be tested.', fn: () => reply(lines(test?.[0]) + `\n\n(${testWords(id, st.step.tier)})`, [
+      { label: 'Begin.', fn: () => { beginTest(g, n, id, st.step); return null; } }, { label: 'Not yet.', fn: again }]) }];
+  }
+  return [];
+}
+const testWords = (id, tier) => ({
+  duel: 'A practice bout, you against them alone. Nobody dies in it and nobody is hurt after it. You need not win: hold out long enough, or hurt them enough.',
+  hold: 'Hold the line: let nothing past you until the time is up.', stealth: 'Get there unseen, take what you came for, and get out.', heal: 'Keep them alive until help comes.',
+  riddle: 'A riddle of magic. Take your time, or not: some of them move.', rhythm: 'Keep time with them.', marks: 'Hit what they send up, before the time runs out.',
+  calm: 'Win a wild thing over without hurting it.', read: 'Find out who is lying.', tempt: 'Hard choices. There is no right answer, and they will not tell you what they think of yours until the end.',
+  make: 'Make it right, from what you are told and what you see.', command: 'Win a battle without fighting in it.', trade: 'One day, one small purse. Make it a big one.',
+}[MENTORS[id].test] + (tier === 0 ? ' They go easy on beginners.' : tier === 2 ? ' This is the hardest they have.' : '') + ' If you fall short you may try again the next day.');
+
+// ---- a gift, a while's talk, someone you were sent to
+function gift(g, n, id, reply, backTo) {
+  const S = g.S, items = S.inv.filter((s) => { const it = ITEMS[s.id]; return it && it.type !== 'quest' && it.value > 0; }).sort((a, b) => ITEMS[a.id].value - ITEMS[b.id].value).slice(0, 14);
+  return reply('What will you give?', [...items.map((s) => ({ label: `${ITEMS[s.id].name} (${fmtCoins(ITEMS[s.id].value)})`, fn: () => {
+    const w = M.giftWorth(S, id, s.id);
+    if (w.again) return reply('"You gave me something today already. I can\'t keep taking. Tomorrow."');
+    CH.invRemove(S.inv, s.id, 1);
+    trustUp(g, n, w.trust, `Gave me ${ITEMS[s.id].name}`, w.liked ? 6 : 2);
+    return reply(`${w.line ? lines(w.line) : '"Thank you. You did not have to."'}\n\n(Trust +${w.trust})`);
+  } })), backTo]);
+}
+function chat(g, n, id, reply, backTo) {
+  const S = g.S, r = M.rec(S, id), W = M.words(id), L = [W.like?.[1], ...(W.talk || [])].filter(Boolean), k = (r.topic || 0) % L.length, fresh = r.talked !== dayOf(S.t);
+  r.topic = k + 1;
+  if (fresh) { r.talked = dayOf(S.t); trustUp(g, n, 3, 'Sat and talked'); }
+  return reply(`${lines(L[k])}${fresh ? '\n\n(Trust +3)' : ''}`, [...(L.length > 1 ? [{ label: 'Go on.', fn: () => chat(g, n, id, reply, backTo) }] : []), backTo]);
+}
+const sentLabel = (S, q) => `${MENTORS[q.mentor].name} sent me.`;
+export function sentReply(g, n, q, back) {
+  q.progress = 1; g.syncQuests?.();
+  const text = lines(M.replyOf(q) || 'So they did. Tell them I said they might have come themselves.');
+  moved(g, q);
+  return { who: n.name, sub: withTrust(g.S, n, n.title || ''), text, opts: [back] };
+}
+export const sentOpt = (g, n, back) => { const q = OVERHAUL && M.sentTo(g.S, n.id); return q ? { label: sentLabel(g.S, q), fn: () => sentReply(g, n, q, back) } : null; };
+
+// ---------------- Errands ----------------
+const count = (g, item) => CH.invCount(g.S.inv, item);
+const ready = (g, q) => (q.kind === 'bring' ? count(g, q.target.item) >= q.target.n : q.kind === 'kill' ? q.progress >= q.target.n : M.questDone(g.S, q));
+const progressWords = (g, q) => (q.kind === 'bring' ? `${Math.min(count(g, q.target.item), q.target.n)}/${q.target.n} ${ITEMS[q.target.item]?.name}` : q.kind === 'kill' ? `${Math.min(q.progress, q.target.n)}/${q.target.n} slain: ${[...new Set(q.target.monster.map((m) => MONSTERS[m]?.name))].join(', ')}` : M.questText(g.S, q));
+function specWords(S, spec) {
+  const [k, a, b, x] = spec.split(':');
+  if (k === 'bring') return `bring ${b || 1} ${ITEMS[a]?.name}`;
+  if (k === 'kill') return `kill ${b} of these: ${[...new Set(a.split('+').map((m) => MONSTERS[m]?.name))].join(', ')}`;
+  return M.questText(S, { mentor: Object.keys(MENTORS)[0], progress: 0, target: k === 'win' ? { do: k, n: +a, how: b } : k === 'deed' ? { do: k, key: a, n: +b, from: S.player.deeds?.[a] || 0 } : k === 'see' ? { do: k, npc: a, n: 1 } : k === 'pay' ? { do: k, n: +a } : { do: k, at: a, n: k === 'watch' ? +b : 1, night: x === 'night' } }).toLowerCase().replace(/^0\//, '');
+}
+export function errandDone(g, q, atSide = false) {
+  const S = g.S, c = pc(g), n = M.mentorNpc(S, q.mentor), tier = TREE_CLASSES[q.cls].tree.step === 'wake' ? 2 : TREE_CLASSES[q.cls].tree.step === 'base' ? 0 : 1;
+  if (q.kind === 'bring') CH.invRemove(S.inv, q.target.item, q.target.n);
+  if (q.target?.do === 'pay') S.coin -= q.target.n;
+  const xp = M.errandXP(CH.xpToNext(CH.totalLevel(c) + (c.pendingLevels || 0)), tier);
+  M.questOver(S, q);
+  CH.gainXP(c, xp); CH.addDeed(c, 'quests', 1); S.stats.quests = (S.stats.quests || 0) + 1;
+  if (n) trustUp(g, n, 6, `Did what I asked: ${q.title}`, 3);
+  g.sfx?.('quest');
+  g.journal(`Done for ${MENTORS[q.mentor].name}: ${q.title}. +${xp} XP.`, true);
+}
+// An errand moved on out in the world: told, and a long errand's next step begun at once.
+function moved(g, q) {
+  const S = g.S;
+  if (!M.questDone(S, q)) return;
+  if (M.flowsOn(S, pc(g), q)) {
+    const i = +q.id.split('_').pop(), done = M.questsOf(q.mentor, 2)[i][3];
+    errandDone(g, q);
+    const nq = M.makeQuest(S, pc(g), q.mentor);
+    if (nq) { S.quests.push(nq); g.journal(`${done ? done + ' ' : ''}${nq.title}: ${nq.desc}`, true); }
+  } else g.journal(`"${q.title}" is done: go back to ${MENTORS[q.mentor].name}.`, true);
+}
+const whereOf = (g) => { const p = g.player.body.pos, R = g.city?.region; return { map: R || 'land', x: p.x, z: p.z, marks: R ? g.world.plan.meta[R]?.landmarks : null }; };
+// Now and then (Game.update, about once a second): places reached, hours watched, deeds done.
+export function tick(g, dt) {
+  const S = g.S;
+  if (!OVERHAUL || !S.mentors || g.tomb) return;
+  for (const q of M.onWhere(S, whereOf(g), dt)) moved(g, q);
+  for (const q of S.quests || []) if (q.mentor && q.kind === 'mentor' && q.target.do === 'deed' && !q.said && M.questDone(S, q)) { q.said = 1; moved(g, q); }
+}
+// After a fight you won (Game.endBattle).
+export function won(g, battle) {
+  const S = g.S;
+  if (!OVERHAUL || !S.quests?.some((q) => q.mentor)) return;
+  const me = battle.units.find((u) => u.kind === 'char' && u.ref?.isPlayer), foes = battle.units.filter((u) => u.side === 'enemy'), ours = battle.units.filter((u) => u.side === 'ally' && !u.summoned);
+  if (!me) return;
+  const tag = (t) => foes.filter((u) => MONSTERS[u.mid]?.tags?.includes(t)).length;
+  const b = { allies: ours.length, fell: ours.filter((u) => !u.alive).length, foes: foes.length, top: Math.max(...foes.map((u) => u.lvl || 1)), lvl: CH.totalLevel(pc(g)), hp: Math.max(0, me.hp) / me.maxHp, rounds: battle.round || 1, hour: hourOf(S.t), spells: me.deeds?.spells || 0, arena: battle.meta?.arena, undead: tag('undead'), beasts: tag('beast') };
+  for (const q of M.onWin(S, b)) { if (M.questDone(S, q)) moved(g, q); else g.journal(`${q.title}: ${M.questText(S, q)}.`); }
+}
+
+// ---------------- The test ----------------
+export function beginTest(g, n, id, step) {
+  g.ui.close?.(true); g.endTalk(); if (g.mode === 'dialogue') g.mode = 'explore';
+  if (MENTORS[id].test === 'duel') return duel(g, n, id, step);
+  return g.ui.openMentorTest({ id, tier: step.tier, cls: step.cls, npc: n, words: M.words(id), done: (res) => tested(g, n, id, step, res) });
+}
+// How it went, said by them. res: { pass, how } (how: a few words on the score)
+export function tested(g, n, id, step, res) {
+  const S = g.S, c = pc(g), W = M.words(id), T = step.tier === 2 ? W.wake?.test : W.test, day = dayOf(S.t);
+  M.sat(S, id, res.pass, res.how);
+  const node = { who: n.name, sub: '', text: '', opts: [] };
+  if (res.pass) {
+    teach(c, step.cls);
+    const xp = M.errandXP(CH.xpToNext(CH.totalLevel(c) + (c.pendingLevels || 0)), step.tier);
+    CH.gainXP(c, xp);
+    trustUp(g, n, 10, step.tier === 2 ? 'Passed the last test' : 'Passed my test', 6);
+    const nm = M.nameOf(step.cls, c);
+    g.sfx?.('levelup');
+    g.journal(`${n.name} has taught you: ${nm}. You can put levels into it now. +${xp} XP.`, true);
+    node.text = `${lines(T?.[1], step.tier === 2 ? W.wake?.taught : W.taught)}\n\n(You can now take levels as ${A(nm)}.)`;
+    if (c.pendingLevels > 0) node.opts.push({ label: `Take a level now (${c.pendingLevels} to choose)`, fn: () => { g.ui.openMenu('char'); return null; } });
+    node.opts.push({ label: 'Thank you.', fn: () => null });
+    g.refreshPlayerModel?.();
+  } else {
+    trustUp(g, n, 1, 'Tried my test');
+    node.text = `${lines(T?.[2])}\n\n(${res.how ? res.how + ' ' : ''}You can try again tomorrow.)`;
+    node.opts.push({ label: 'I will be back.', fn: () => null });
+  }
+  node.sub = withTrust(S, n, n.title || '');
+  g.autosave?.('mentor', true);
+  setTimeout(() => { if (g.mode === 'explore' || g.mode === 'dialogue' || g.mode === 'menu') g.ui.openDialogue(node); }, 0);
+  return node;
+}
+// ---- the duel: the mentor at your level, with the class's own skills
+const MARKS = [{ hurt: 0.3, rounds: 5, lvl: -2 }, { hurt: 0.55, rounds: 8, lvl: 0 }, { hurt: 0.8, rounds: 12, lvl: 1 }];
+export function duelist(id, tier, lvl) {
+  const m = MENTORS[id], n0 = m.npc, T = TREE_CLASSES[id].tree, race = m.race || (n0 === 'zenberu' ? 'human' : T.side === 'race' ? TREE.race[T.root].race : 'human'), sex = m.sex || (n0 === 'gagaran' || n0 === 'remedios' ? 'f' : 'm');
+  const c = CH.newCharacter({ id: 'mentor_' + id, name: m.name, race, sex, look: { seed: 'm_' + id, ...(m.look || {}) }, attrs: { str: 13, dex: 13, con: 13, int: 13, wis: 13, cha: 13 }, rollSeed: CH.seedOf(id) });
+  const own = T.side === 'race' ? [T.root, id] : T.step === 'base' ? [id] : [T.root, id], rb = raceBase(race);
+  const order = [...own, ...(tier === 2 && M.WAKE_OF[id] ? [M.WAKE_OF[id]] : []), ...(T.side === 'race' ? ['jb_warrior'] : rb ? [rb] : []), 'jb_warrior', 'jb_knight', 'jb_swordsman', 'jb_lancer', 'jb_martial'];
+  const want = Math.max(tier === 0 ? 2 : tier === 1 ? 16 : 30, lvl + MARKS[tier].lvl);
+  let left = Math.min(CH.MAX_LEVEL, want), k = 0;
+  for (const cls of order) { if (!TREE_CLASSES[cls]) continue; teach(c, cls); for (let i = c.classes[cls] || 0; i < TREE_CLASSES[cls].max && left > 0; i++, left--) { c.pendingLevels++; if (!CH.addClassLevel(c, cls, false, (s, from) => from[(k++ + hashStr(id)) % from.length])) { c.pendingLevels--; break; } } }
+  const g = growthOf(TREE_CLASSES[id], c), top = Object.entries(g).sort((a, b) => b[1] - a[1]).map(([a]) => a);
+  for (let i = 0; i < 400 && (c.attrPoints || 0) > 0; i++) CH.spendAttr(c, top[i % 3 === 2 ? 1 : 0]);
+  dress(c, id, CH.totalLevel(c));
+  CH.restore(c);
+  c.tactic = 'balanced';
+  return c;
+}
+// Gear of their level: the best plain weapon of a kind the class fights with, and armour it is trained in.
+function dress(c, id, lvl) {
+  const T = TREE_CLASSES[id], kinds = (T.weapons?.length ? T.weapons : TREE_CLASSES[T.tree.root]?.weapons) || [];
+  const plain = (it) => !it.legendary && !it.world && !it.unique && !it.canon && !it.only && !it.guild && !it.id.includes('+') && !['legend', 'divine', 'world'].includes(it.rarity) && (it.lvl || 1) <= lvl;
+  const best = (f) => Object.values(ITEMS).filter((it) => plain(it) && f(it)).sort((a, b) => (b.lvl || 1) - (a.lvl || 1) || b.value - a.value)[0]?.id;
+  const kind = kinds.find((k) => k !== 'shield' && best((it) => it.type === 'weapon' && it.kind === k));
+  if (kind) c.equip.main = best((it) => it.type === 'weapon' && it.kind === kind);
+  const wc = { heavy: ['heavy', 'medium'], medium: ['medium', 'light'], light: ['light'], cloth: ['cloth', 'light'] }[treeArmor(c)] || ['light'];
+  for (const w of wc) { const b = best((it) => it.type === 'armor' && it.slot === 'body' && it.wc === w && !it.dress); if (b) { c.equip.body = b; break; } }
+  if (T.tree.root === 'jb_knight' && kind && !WEAPONS[c.equip.main]?.two) c.equip.off = lvl >= 6 ? 'kite_shield' : 'buckler';
+  if (c.equip.off && !ITEMS[c.equip.off]) c.equip.off = null;
+}
+function duel(g, n, id, step) {
+  const S = g.S, c = duelist(id, step.tier, CH.totalLevel(pc(g))), mark = MARKS[step.tier];
+  if (n.preset) c.preset = n.preset;
+  const foe = unitFromChar(c, 'enemy', { uid: 'mentor' });
+  foe.name = n.name;
+  g.startBattle({ enemies: [foe], title: `${n.name}'s test`, solo: true, canFlee: false,
+    meta: { duel: true, spar: true, solo: true, lethal: false, mentor: id, unhurt: true, yieldText: `${n.name} stops short of the blow that would have ended it, and steps back.` },
+    onEnd: (res, b) => {
+      const f = b?.units?.find((u) => u.uid === 'mentor') || foe, hurt = 1 - Math.max(0, f.hp) / f.maxHp, rounds = b?.round || res?.round || 0;
+      const pass = res?.state === 'victory' || hurt >= mark.hurt || rounds >= mark.rounds;
+      tested(g, n, id, step, { pass, how: res?.state === 'victory' ? 'You won the bout.' : `You held out ${rounds} round${rounds === 1 ? '' : 's'} and took ${Math.round(hurt * 100)}% of their health; the mark is ${mark.rounds} rounds, or ${Math.round(mark.hurt * 100)}%.` });
+    } });
+}
+
+// ---------------- The list of everyone you have heard of (the journal) ----------------
+export function roll(g) {
+  const S = g.S, c = pc(g);
+  return M.known(S).map((id) => {
+    const m = MENTORS[id], n = M.mentorNpc(S, id), r = M.peek(S, id), st = r.met != null ? M.standing(S, c, id) : null, p = MENTOR_SPOTS[id];
+    const next = M.gone(S, id) ? 'lost' : !st ? 'Not met yet' : {
+      refuse: 'Will not have you near them', barred: st.why, lack: `Needs ${st.why} (you have ${st.have})`, wait: `Teaches the awakening once you have ${st.why} (you have ${st.have})`, cold: `Wants to trust you first: ${Math.max(0, n?.trust || 0)} of ${M.TALK_AT}`,
+      quest: st.q ? `${st.q.title}: ${progressWords(g, st.q)}` : `Has something to ask of you (${st.i + 1} of ${st.of})`, test: 'Ready to test you', tomorrow: 'You may try the test again tomorrow', done: 'Has taught you everything',
+    }[st.at];
+    return { id, name: m.name, cls: M.nameOf(id, c), where: m.where, map: m.map, npc: n, hours: n?.sched === 'mentor' ? hoursHome(n) : null, trust: st ? n?.trust || 0 : null, next, taught: taught(c, id), wake: M.WAKE_OF[id] ? taught(c, M.WAKE_OF[id]) : null, at: st?.at || 'heard', x: p?.[0], z: p?.[1], lost: M.lostWhy(S, id) };
+  });
+}

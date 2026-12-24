@@ -47,6 +47,9 @@ import * as TU from '../sim/teamup.js';
 import * as CM from '../sim/commission.js';
 import * as CV from './convo.js';
 import * as LR from '../rpg/lair.js';
+import * as MT from './mentortalk.js';
+import { teaches } from '../sim/mentors.js';
+import { OVERHAUL } from '../data/overhaul.js';
 import * as MV from '../sim/monsterview.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25, holy_inn: 20, feo_inn: 15, cc_inn: 30, elm_inn: 22 };
@@ -158,6 +161,7 @@ function npcRoot(g, n, ent) {
   if (n?.roamer && n.traveler && n.alive) return roamerTalk(g, n, ent);
   const S = g.S;
   if (!n || !n.alive) return { who: 'Nobody', text: 'There is no one here.', opts: [bye('Leave')] };
+  if (n.mentor && OVERHAUL) return mentorRoot(g, n, ent); // someone who teaches a class (game/mentortalk.js)
   if (n.family) return childMenu(g, n, ent); // your own children know what you are
   // Seen for a monster (sim/monsterview.js): not everyone runs. The frightened panic, someone spoiling for a fight
   // squares up to you, and everyone else talks to you in their own way (npcMenu). A friend does neither.
@@ -542,7 +546,9 @@ function roamerTalk(g, n, ent) {
   return { who: n.name, sub: withTrust(S, n, `${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)} · on the road`), text: sore ? `${hello[1]}\n\n(${n.name} thinks too little of you to come back. A gift might help.)` : hello[0], opts };
 }
 
+function mentorRoot(g, n, ent) { return MT.mentorTalk(g, n, ent, { attack: attackOpt(g, n, ent) }); }
 function npcMenu(g, n, ent, calmed) {
+  if (n.mentor && OVERHAUL && n.alive) return mentorRoot(g, n, ent);
   if(n.id==='rudeus')return greyratTalk(g,n,ent);
   if(n.id==='rimuru') return tempestTalk(g,n,ent);
   if (n.id==='frieren') return scholarTalk(g,n,ent);
@@ -562,6 +568,13 @@ function npcMenu(g, n, ent, calmed) {
   opts.push({ label: 'Tell me about yourself.', fn: () => ({ who: n.name, sub: titleOf(n), text: about(g, n), opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }) });
   talkOpt(g, n, opts, { label: 'Back', fn: () => npcMenu(g, n, ent) });
   if (TALK.willChat(n)) opts.push({ label: 'How are things?', fn: () => smallTalk(g, n, ent) });
+  // someone of the story who teaches a class, and who else might (sim/mentors.js, game/mentortalk.js)
+  if (OVERHAUL) {
+    const back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, sent = MT.sentOpt(g, n, back);
+    if (sent) opts.push(sent);
+    for (const id of teaches(n) || []) opts.push({ label: 'About what you could teach me…', fn: () => MT.mentorTalk(g, n, ent, { id, back }) });
+    if (TALK.willChat(n) || n.role === 'receptionist' || n.id === 'ainzach') opts.push({ label: 'Who could teach me something?', fn: () => MT.askTeachers(g, n, back) });
+  }
   opts.push({ label: 'Heard any news?', fn: () => (n.city ? cityNews(g, n, ent) : news(g, n, ent)) });
   // a guard takes what you owe their town, without waiting to arrest you for it
   const finePlace = WATCH.has(n.role) && [n.place, g.placeAt?.()].find((p) => p && S.bounty?.[p] > 0);
@@ -584,7 +597,7 @@ function npcMenu(g, n, ent, calmed) {
     if (q.state !== 'active') continue;
     if (q.kind === 'deliver' && q.target.npc === n.id && CH.invCount(S.inv, q.target.item) >= (q.target.n || 1)) opts.push({ label: `Deliver: ${ITEMS[q.target.item].name} (${q.title})`, fn: () => { g.completeQuest(q); remember(n, dayOf(S.t), 'Delivered something to me', { aff: 6 }); return { who: n.name, text: '"Ah, thank you. I\'ve been waiting for this."', opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }; } });
     if (q.kind === 'collect' && q.target.npc === n.id && !q.progress) opts.push({ label: `"You owe ${S.npcs[q.giver]?.name || 'someone'} ${q.target.coin} copper."`, fn: () => collectDebt(g, n, ent, q) });
-    if (q.giver === n.id && Q.questReady(q, g.questCtx())) opts.push({ label: `Report: ${q.title}`, fn: () => {
+    if (q.giver === n.id && !q.mentor && Q.questReady(q, g.questCtx())) opts.push({ label: `Report: ${q.title}`, fn: () => {
       if (q.kind === 'collect') { if (S.coin < q.target.coin) return { who: n.name, text: `"Where's my ${q.target.coin} copper? You haven't spent it, have you?"`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }; S.coin -= q.target.coin; }
       g.completeQuest(q);
       return { who: n.name, text: '"Well done. Here, as promised."', opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
@@ -738,7 +751,7 @@ function cityNews(g, n, ent) {
   const t = said.length ? said[0] : 'Nothing worth repeating.';
   if (said.length) g.journal(`Heard in ${g.placeLabel(n.city)} from ${n.name}: ${t}`);
   const tail = n.city === 'capital' ? 'In the capital, news of the borderlands comes with the post coach from E-Rantel, a week late.' : 'News from the Kingdom comes late here, with the coaches.';
-  return { who: n.name, text: `"${t}"\n\n${tail}`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+  return { who: n.name, text: `"${t}"\n\n${tail}${MT.slip(g, n)}`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
 }
 // The way to the city's landmarks from where you stand (meta.<city>.landmarks in world/arwintar.js, world/reestize.js).
 function directions(g, n, ent) {
@@ -777,7 +790,7 @@ function news(g, n, ent) {
   }
   // Teams that took jobs from the board recently (only at E-Rantel)
   if (place === 'erantel' && S.takenLog.length && rng.chance(0.4)) { const tk = S.takenLog[S.takenLog.length - 1]; out.push(`"${tk.team} took the '${tk.title}' job off the board."`); }
-  return { who: n.name, text: out.join('\n\n'), opts: [{ label: 'Anything else?', fn: () => news(g, n, ent) }, { label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+  return { who: n.name, text: out.join('\n\n') + MT.slip(g, n), opts: [{ label: 'Anything else?', fn: () => news(g, n, ent) }, { label: 'Back', fn: () => npcMenu(g, n, ent) }] };
 }
 
 // ------------------------------------------------------------------ gossip, and asking after people (sim/gossip.js)

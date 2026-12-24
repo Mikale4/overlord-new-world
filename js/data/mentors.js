@@ -105,7 +105,7 @@ S('ra_dragon_fist', 'sebas', 'Sebas Tian', 'capital', 'a house in Re-Estize, whi
 S('ra_dragon_sage', 'platinum', 'Tsaindorcus Vaision', 'argland', 'the Platinum Dragon Lord\'s house, Council City', 'riddle', { g: 'study', near: [173, 82], mine: true });
 T('ra_predatory', 'Gulp', 'm', 'slime', 'land', 'spring', [238, 290], 'the marsh by the Great Lake', 'hold', 'odd', { title: 'Always hungry', lvl: 33, look: {} });
 T('ra_doppelganger', 'Everard Plain', 'm', 'slime', 'capital', 'cottage', [199, 91, 0, 24], 'an ordinary house in Re-Estize', 'read', 'shop', { title: 'An ordinary townsman', lvl: 34, look: { hair: 0x7a6a5a, armor: 'cloth', armorCol: 0x7a7a72 }, poses: 'human' });
-T('ra_acid', 'Drip', 'f', 'slime', 'land', 'crater', [566, 112], 'a pit beside the Old Iron Mine', 'marks', 'odd', { title: 'Do not touch', lvl: 33, look: {} });
+T('ra_acid_ooze', 'Drip', 'f', 'slime', 'land', 'crater', [566, 112], 'a pit beside the Old Iron Mine', 'marks', 'odd', { title: 'Do not touch', lvl: 33, look: {} });
 T('ra_blood_knight', 'Sir Corvane Valdis', 'm', 'vampire', 'land', 'chapel', [856, 958], 'a ruined chapel on the Katze Plains', 'duel', 'night', { title: 'Blood knight', lvl: 38, look: { hair: 0xe0e0e8, armor: 'darkplate', weapon: 'greatsword', metal: 'dark', cape: 0x6a0a1a } });
 S('ra_blood_mage', 'evileye', 'Evileye', 'capital', 'the inn where Blue Rose stays, Re-Estize', 'riddle');
 T('ra_night_stalker', 'Lenore Wick', 'f', 'vampire', 'land', 'watchtower', 'er_house_6', 'a walled-off tower in E-Rantel, and only at night', 'stealth', 'nightonly', { title: 'Night stalker', lvl: 36, look: { hair: 0x1a1a1a, hairStyle: 4, armor: 'leather', armorCol: 0x1a0a12, weapon: 'dagger', cape: 0x1a1a22 } });

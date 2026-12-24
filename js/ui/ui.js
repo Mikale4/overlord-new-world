@@ -56,7 +56,9 @@ import * as WAR from '../rpg/war.js';
 import { partyMarkers, MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR, spreadMarker } from './minimap.js';
 import * as H from '../sim/hunting.js';
 import { TT_ID, ttWhere, TT_SEEK } from '../sim/traptrick.js';
+import { OVERHAUL } from '../data/overhaul.js';
 import { installCoopUI } from './coopui.js';
+import { installMentorPage, mentorMarks, mentorLegend } from './mentorpage.js';
 import { installMenuHub } from './menuhub.js';
 import { installCharSheet } from './charsheet.js';
 import { rankedHTML, bindRanked } from './pgui.js';
@@ -2118,6 +2120,7 @@ export class UI {
       placed.push([x - 7 * u, y - 7 * u, x + 7 * u, y + 7 * u]); // the circle itself
       label(t.title.length > 26 ? t.title.slice(0, 25) + '…' : t.title, x, y, true, 8 * u);
     }
+    if (OVERHAUL) mentorMarks(g, ctx, sc, u, 'land', (nm, x, y) => { ctx.fillStyle = '#f6ecd0'; ctx.font = `600 ${Math.round(10.5 * u)}px sans-serif`; label(nm, x, y, true, 8 * u); });
     const home = S.house && g.world.plan.buildings[S.house]?.door;
     if (home) { // your property: a house mark at its door, named
       const x = home.x * sc, y = home.z * sc, b = 6 * u;
@@ -2138,6 +2141,7 @@ export class UI {
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
     this.mapParty(body, cv, 0, 0, 512/sc, 512/sc);
     body.appendChild(questLegend(qt));
+    if (OVERHAUL) { const ml = mentorLegend(g, 'land'); if (ml) body.appendChild(ml); }
     body.appendChild(el('p', 'muted', 'Numbered circles: your active quests, where to go next. A shaded area is all the ground where a hunting or gathering job\'s quarry is found; the circle is the nearest of it. Blue ⌂: your home. Brown diamond: your horse, where you left it. Unvisited places are not marked. In a town, the button above shows the town itself.'));
     if (home) body.appendChild(el('p', '', `<span style="color:${CAT_COLOR.home}">⌂</span> <b>Your home:</b> ${esc(PROPERTIES[S.house]?.name || 'your property')}, door ${home.x}, ${home.z}.`));
   }
@@ -2472,6 +2476,7 @@ export class UI {
       ctx.fillStyle = '#f0e6cc'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3 * u; ctx.lineJoin = 'round';
       ctx.strokeText(name, at[0], at[1]); ctx.fillText(name, at[0], at[1]);
     }
+    if (OVERHAUL) { mentorMarks(g, ctx, sc, u, region); const ml = mentorLegend(g, region); if (ml) body.appendChild(ml); }
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
@@ -4694,6 +4699,7 @@ export class UI {
   }
 }
 installCoopUI(UI); // the co-op screens (ui/coopui.js)
+if (OVERHAUL) installMentorPage(UI); // who teaches (ui/mentorpage.js)
 installMenuHub(UI); // the menu as pictures, and Back (ui/menuhub.js)
 installCharSheet(UI); // the Character page as bars and boxes (ui/charsheet.js)
 void MONSTERS; void fmtDuration; void isNight; void HOUR; void DAY;

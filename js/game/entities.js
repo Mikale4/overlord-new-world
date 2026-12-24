@@ -337,7 +337,8 @@ export class Entities {
       const n = this.g.S.npcs[e.npcId];
       const sl = n && tg.anchor === 'bed' && !n.bunk ? this.sleepOf(n) : null;
       const home = n?.bunk && n.home && this.g.world.plan.buildings[n.home];
-      const bed = sl ? sl.bed : home?.beds?.[Math.min(n.bed || 0, home.beds.length - 1)]?.bed;
+      const own = tg.anchor === 'g_bed' && this.g.world.getBlock(tg.x, tg.y, tg.z) === B.BED ? { x: tg.x, y: tg.y, z: tg.z } : null; // a mentor's, on their own ground
+      const bed = own || (sl ? sl.bed : home?.beds?.[Math.min(n.bed || 0, home.beds.length - 1)]?.bed);
       if (sl?.seat) {
         // no bed for them tonight: asleep sitting up, chin on chest, not stretched out on the floorboards
         const at = seatAt(sl);

@@ -4,6 +4,7 @@ import { RNG, hashStr, clamp } from '../core/math.js';
 import { PLACES } from '../world/geo.js';
 import { applyTailors } from '../rpg/tailor.js';
 import { applyBarbers } from '../rpg/barber.js';
+import { mentorFolk, mentorRoutine } from './mentorfolk.js';
 
 const FIRST_M = ['Hans', 'Otto', 'Jorg', 'Bruno', 'Konrad', 'Ernst', 'Gustav', 'Erich', 'Dietrich', 'Tomas', 'Lukas', 'Matthias', 'Rolf', 'Karl', 'Willem', 'Anton', 'Berthold', 'Falk', 'Gerd', 'Heinz', 'Ivo', 'Jost', 'Kaspar', 'Lorenz', 'Moritz', 'Nils', 'Oskar', 'Pieter', 'Ruprecht', 'Sepp', 'Ulf', 'Veit', 'Walther', 'Aldo', 'Brann', 'Cedric', 'Dorn', 'Egon'];
 const FIRST_F = ['Greta', 'Mila', 'Klara', 'Anna', 'Lena', 'Ilse', 'Marta', 'Hilde', 'Rosa', 'Sofie', 'Agnes', 'Berta', 'Frieda', 'Elsa', 'Ida', 'Johanna', 'Liesel', 'Margit', 'Nora', 'Odile', 'Paula', 'Resi', 'Selma', 'Thea', 'Ursel', 'Vera', 'Wilma', 'Adela', 'Britt', 'Cilla', 'Dora', 'Edda', 'Fenna'];
@@ -12,6 +13,7 @@ const FAMILY = ['Baum', 'Feld', 'Stein', 'Holz', 'Brunn', 'Weber', 'Kessler', 'M
 export const ROLE_INFO = {
   farmer: { title: 'Farmer', sched: 'farmer', lvl: [1, 2] },
   villager: { title: 'Villager', sched: 'villager', lvl: [1, 2] },
+  mentor: { title: 'Mentor', sched: 'mentor', lvl: [20, 40] }, // who teaches a class (sim/mentorfolk.js)
   child: { title: 'Child', sched: 'child', lvl: [1, 1] },
   chief: { title: 'Village Chief', sched: 'villager', lvl: [2, 3] },
   shopkeeper: { title: 'Shopkeeper', sched: 'shop', lvl: [1, 3] },
@@ -250,6 +252,7 @@ export function buildRoster(plan, seed = 4127) {
   // The barber at the east side of the market square (rpg/barber.js). Their own seed; late, so older saves get them.
   const bw = plan.meta.market?.barber;
   if (bw) { const br = new RNG(seed ^ 0xba4be4), sex = br.chance(0.5) ? 'm' : 'f'; add({ id: 'barber_er', name: nameFor(br, sex), sex, role: 'merchant', place: 'erantel', home: null, workAt: bw.work, late: true, look: { apron: true, shirt: 0xe8e0d0 } }); }
+  for (const n of mentorFolk('land')) add(n); // the mentors of the borderlands (sim/mentorfolk.js), once the class overhaul is on
   applyTailors(npcs); // the clothier in the market square tailors too (rpg/tailor.js)
   applyBarbers(npcs);
   return npcs;
@@ -379,6 +382,7 @@ function routine(n, hour, day, story) {
       if (h < 18) return n.work || n.workAt ? { act: 'work', anchor: 'work' } : Math.floor(h) % 3 ? { act: 'home', anchor: 'home' } : { act: 'wander', anchor: 'center' };
       if (h < 20.5) return { act: 'social', anchor: 'center' };
       return { act: 'home', anchor: 'home' };
+    case 'mentor': return mentorRoutine(n, h, day); // on their own ground, or about their business (sim/mentorfolk.js)
     case 'lair': // the members of your lair (rpg/lair.js): about the place, sleeping where they drop at night
       if (h < 5 || h >= 23) return { act: 'home', anchor: 'lair' };
       return { act: h % 4 < 2 ? 'wander' : 'home', anchor: 'lair' };
@@ -554,6 +558,7 @@ export function resolveAnchor(plan, n, anchor, day = 0, sleep = null) {
     const wb = anchor === 'work' && n.work ? B[n.work.split(':')[0]] : anchor === 'bed' || anchor === 'home' || anchor === 'work' ? home : null;
     return outdoorsBy(plan, n, wb || home, r) || jit(placeCenter(), 6);
   }
+  if (anchor.startsWith('g_')) { const at = plan.meta.grounds?.[n.mentor]?.[anchor.slice(2)]; return at ? { ...at } : jit(placeCenter()); } // a mentor's own ground (world/grounds.js)
   switch (anchor) {
     case 'bed': if (n.bunk && home?.[n.bunk]) return home[n.bunk]; if (sleep) return sleep.stand || seatAt(sleep); if (home) { const bd = home.beds[Math.min(n.bed || 0, home.beds.length - 1)] || home.beds[0]; return bd?.stand || home.inside; } return jit(placeCenter(), 6);
     case 'home': if (home) return home.spots.length ? home.spots[r.int(0, home.spots.length - 1)] : home.inside; return jit(placeCenter(), 6);

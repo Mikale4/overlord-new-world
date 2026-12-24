@@ -23,6 +23,8 @@ import { REGIONS } from '../data/regions.js';
 import { profileOf } from '../render/quality.js';
 import { fmtHour } from '../sim/time.js';
 import { cineTargets } from '../cine/world.js';
+import { placeAt as mentorPlaceAt } from '../sim/mentors.js';
+import { MENTOR_SPOTS } from '../data/mentorspots.js';
 
 const CS = 32;
 const rgb = (hex) => { const v = parseInt(String(hex || '#000').slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
@@ -138,7 +140,7 @@ export function spreadMarker(dots, x, y, u = 1) {
 }
 export function questTargets(g) {
   const S = g.S, out = [], ctx = g.questCtx(), P = g.player.body.pos;
-  const at = (npc) => { if (!npc) return null; const e = g.entities.npc.get(npc.id); return e ? { x: e.body.pos.x, z: e.body.pos.z } : PLACES[npc.place] || null; };
+  const at = (npc) => { if (!npc) return null; const e = g.entities.npc.get(npc.id), own = !e && npc.mentor && !npc.city && MENTOR_SPOTS[npc.mentor]; if (own) return { x: own[0], z: own[1] }; return e ? { x: e.body.pos.x, z: e.body.pos.z } : PLACES[npc.place] || null; };
   const nm = (id) => S.npcs[id]?.name || 'them';
   const who = (q) => (q.giver === 'guild' ? 'the Adventurers\' Guild' : nm(q.giver));
   let n = 0;
@@ -150,6 +152,11 @@ export function questTargets(g) {
     else if (q.kind === 'clear') { p = g.entities.packs?.find(a => a.loc === T.loc)?.home || PLACES[T.loc] || null; what = `Clear ${PLACES[T.loc]?.name || 'the place'}`; }
     else if (q.kind === 'deliver') { p = at(S.npcs[T.npc]); what = `Deliver to ${nm(T.npc)}`; }
     else if (q.kind === 'collect') { p = at(S.npcs[T.npc]); what = `Collect from ${nm(T.npc)}`; }
+    else if (q.kind === 'mentor') { // what a mentor asks (sim/mentors.js): the place, or the person
+      const M = T.at && mentorPlaceAt(S, T.at), n2 = T.npc && S.npcs[T.npc];
+      if (M && M.map === 'land' && M.x != null) p = { x: M.x, z: M.z }; else if (M && M.map !== 'land') { const e = REGIONS[M.map]?.edge || TR.edgeOf(M.map); if (e) p = PLACES[e]; } else if (n2 && !n2.city) p = at(n2);
+      what = Q.questProgressText(q, ctx);
+    }
     else if (q.kind === 'errand') what = `Take it to ${T.name}, on ${T.floorName} of the Great Tomb of Nazarick`;
     else if (q.kind === 'sound') { p = PLACES[T.place] || null; what = `Talk with ${T.n} people in ${PLACES[T.place]?.name || 'the place'}`; }
     else if (q.kind === 'scout') { p = PLACES.nazarick; what = 'Watch the tomb at night, from a distance'; }

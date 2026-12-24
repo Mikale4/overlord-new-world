@@ -5,6 +5,7 @@ import { ITEMS } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
 import { RELIC_LOCATIONS } from '../data/legends.js';
 import { KEEPER_LOCATIONS } from '../data/bosses.js';
+import { questText as mentorText, questDone as mentorDone } from './mentors.js';
 import { CONTRACT_TEMPLATES, SEALED, sealedOpen, tierIndex, finished, progressText as contractText } from './contracts.js';
 
 export const DAY = 86400;
@@ -206,6 +207,7 @@ export function questProgressText(q, ctx) {
   if (q.kind === 'errand') return `Take it to ${T.name}, on ${T.floorName} of the Tomb`; // game/floor.js: handed over in person
   if (q.kind === 'saga') return q.note || ''; // a story of its own (sim/savior.js): game.js keeps the line up to date
   if (q.kind === 'hunt') return contractText(q); // a guild contract (sim/contracts.js)
+  if (q.kind === 'mentor') return mentorText(ctx.S, q); // what a mentor asks (sim/mentors.js)
   return '';
 }
 export function questReady(q, ctx) {
@@ -215,6 +217,7 @@ export function questReady(q, ctx) {
   if (q.kind === 'clear') return q.progress > 0;
   if (q.kind === 'collect') return q.progress > 0;
   if (q.kind === 'sound' || q.kind === 'scout') return q.progress >= T.n;
+  if (q.kind === 'mentor') return mentorDone(ctx.S, q);
   if (q.kind === 'hunt') return finished(q); // a felon you never said what to do with is brought in alive (game.js completeQuest)
   return false;
 }

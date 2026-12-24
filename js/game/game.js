@@ -111,6 +111,7 @@ import * as OW from './owed.js';
 import * as PER from '../data/personality.js';
 import * as TRE from '../data/treasure.js';
 import { OVERHAUL } from '../data/overhaul.js';
+import * as MT from './mentortalk.js';
 import { setStock } from '../data/setplace.js';
 import * as H from '../sim/hunting.js';
 import { Coop } from './coop.js';
@@ -537,6 +538,7 @@ export class Game {
     if (visitor) this.journal(`You arrive in ${CP.world.name} near ${o.name} with your gear and belongings.`);
     else this.journal(`You wake in an unfamiliar place: ${o.name}. You remember who you are, but not how you came to be here.`);
     if (!visitor) this.journal(race.acceptance === 'hostile' ? 'You are a heteromorph. Humans will attack what you are on sight. Keep your face hidden in towns.' : race.acceptance === 'shunned' ? 'You are a demi-human. Humans will be wary of you.' : 'Nobody here knows you. You have a little coin and the clothes on your back.');
+    if (OVERHAUL) this.journal('You have no trade yet: nobody is born with one. Those who teach are to be found all over, and people know of them. Ask anyone you talk to who could teach you.');
     if (!CP?.share) Q.refreshBoard(S, S.t, 77);
     this.enterWorld({ x: o.x, z: o.z });
     this.ui.toast(`${fmtDay(S.t)}: ${fmtDate(S.t)}, ${fmtClock(S.t)}`);
@@ -1402,6 +1404,7 @@ export class Game {
   // the host's (game/coop.js): it runs only what is the guest's own.
   runsWorld() { return !this.coop?.guest; }
   simTick() {
+    MT.tick(this, 60); // places a mentor sent you to, hours watched for them (game/mentortalk.js)
     const S = this.S;
     // (a co-op world: the host's game runs the story but for the events other players have; a guest's runs just
     // those it has, game/coopstory.js)
@@ -3056,6 +3059,7 @@ export class Game {
       for (const [k, v] of Object.entries(u.deeds)) if (k !== 'murders') CH.addDeed(c, k, v);
       if (battle.state === 'victory') CH.addDeed(c, 'battles_won', 1);
     }
+    if (battle.state === 'victory' && !pvp && !away && !battle.meta?.mentor) MT.won(this, battle); // what a mentor asked of you (sim/mentors.js)
     let summary = [];
     const yields = [];
     if (battle.state === 'victory' && !pvp && !away) {
@@ -6676,7 +6680,7 @@ export class Game {
   // ------------------------------------------------------------------ quests
   questCtx() {
     const S = this.S;
-    return { count: (id) => CH.invCount(S.inv, id), npcName: (id) => S.npcs[id]?.name || id, groupsLeft: (lid) => Q.locGroupsLeft(S, lid) };
+    return { S, count: (id) => CH.invCount(S.inv, id), npcName: (id) => S.npcs[id]?.name || id, groupsLeft: (lid) => Q.locGroupsLeft(S, lid) };
   }
   // The party's level, for a contract that scales to it (sim/contracts.js): the average of everyone with you.
   partyLevel() { const cs = this.partyChars(); return cs.reduce((s, c) => s + CH.totalLevel(c), 0) / Math.max(1, cs.length); }

@@ -5,6 +5,7 @@
 // they are only ever embodied while you are in the city (game/entities.js).
 import { RNG, hashStr } from '../core/math.js';
 import { ROLE_INFO } from './npcs.js';
+import { mentorFolk } from './mentorfolk.js';
 import { buildElmRoster } from './elmfolk.js';
 import { applyTailors } from '../rpg/tailor.js';
 import { applyBarbers } from '../rpg/barber.js';
@@ -23,6 +24,11 @@ const GUARD_LOOK = { armor: 'chain', armorCol: 0x6a6f80, helm: 'helm', weapon: '
 
 // Build a city's people from its plan. Deterministic.
 export function buildCityRoster(plan, region = 'arwintar', seed = 7713) {
+  const out = cityRoster(plan, region, seed);
+  for (const n of mentorFolk(region)) out[n.id] = { alive: true, aff: 0, trust: 0, fear: 0, met: false, mem: [], gold: 400, karma: 50, traits: [], ...n, look: { seed: n.id, ...(n.look || {}) } }; // who teaches here (sim/mentorfolk.js)
+  return out;
+}
+function cityRoster(plan, region, seed) {
   if (region === 'capital') return buildCapitalRoster(plan, seed);
   if (region === 'theocracy') return buildHolyRoster(plan, seed);
   if (region === 'argland') return buildCouncilRoster(plan, seed);

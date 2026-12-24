@@ -1,0 +1,253 @@
+// The mentors (docs/CLASS_PLAN.md "Mentors"): how you hear of them, what they think of you, what they ask before they
+// teach, and what they remember. No game or screen in here: game/mentortalk.js has the conversation, ui/tests the tests.
+//   trust: the number under their name (n.trust), as everyone's. Below 0 they turn you away; from 0 they talk; at 30
+//   they set you what they ask of everyone, then their own test, and passing it is how you are taught; at 60 a friend.
+//   A base job: one or two short errands, then the test made easy. An advancement: about three, then the test in full.
+//   Its true awakening: back to the same mentor, one long errand of their own, then the hardest version of the test.
+import { MENTORS } from '../data/mentors.js';
+import { MENTOR_SPOTS } from '../data/mentorspots.js';
+import { WORDS } from '../data/mentorwords.js';
+import { TREE, TREE_CLASSES } from '../data/tree.js';
+import { ITEMS } from '../data/items.js';
+import { MONSTERS } from '../data/monsters.js';
+import { PLACES } from '../world/geo.js';
+import { REGIONS } from '../data/regions.js';
+import { treeStatus, taught, classNameFor } from '../rpg/tree.js';
+import { npcIdOf, teaches, TEACHES } from './mentorfolk.js';
+import { dayOf, hourOf } from './time.js';
+import { hashStr, clamp } from '../core/math.js';
+
+export { npcIdOf, teaches, TEACHES };
+export const TALK_AT = 30, FRIEND_AT = 60;
+export const words = (id) => WORDS[id] || {};
+export const rec = (S, id) => ((S.mentors ||= {})[id] ||= {});
+export const peek = (S, id) => S.mentors?.[id] || null;
+export const mentorNpc = (S, id) => S.npcs?.[npcIdOf(id)] || null;
+export const nameOf = (id, c = null) => (TREE_CLASSES[id] ? classNameFor(TREE_CLASSES[id], c || {}) : id);
+
+// ---------------- What each teaches ----------------
+export const WAKE_OF = {};
+for (const side of Object.values(TREE)) for (const L of Object.values(side)) for (const [a, w] of L.adv) WAKE_OF[a] = w;
+export const isBase = (id) => TREE_CLASSES[id]?.tree.step === 'base';
+// The step of their line you are at: the class itself, then its awakening once it is mastered. null: nothing left.
+export function stepOf(c, id, ctx = {}) {
+  if (!taught(c, id, ctx)) return { cls: id, tier: isBase(id) ? 0 : 1 };
+  const w = WAKE_OF[id];
+  return w && !taught(c, w, ctx) ? { cls: w, tier: 2 } : null;
+}
+
+// ---------------- Hearing of them ----------------
+export function hear(S, id, how = null) { const r = rec(S, id); if (r.heard != null || r.met != null) return false; r.heard = dayOf(S.t); if (how) r.from = how; return true; }
+export const known = (S) => Object.keys(S.mentors || {}).filter((id) => MENTORS[id] && (S.mentors[id].heard != null || S.mentors[id].met != null));
+export const gone = (S, id) => { const n = mentorNpc(S, id); return !!(S.mentors?.[id]?.gone || (n && n.alive === false)); };
+// Could this mentor's teaching ever be of use to c as they stand (another people's line never is).
+export function forYou(c, id) {
+  const T = TREE_CLASSES[id].tree;
+  if (T.side === 'race') return TREE.race[T.root].race === c.race && !raceTaken(c, id);
+  return true;
+}
+// Another mentor of your people has taught you already: a people's line is walked once.
+export function raceTaken(c, id) {
+  const T = TREE_CLASSES[id].tree;
+  if (T.side !== 'race') return null;
+  return TREE.race[T.root].adv.map(([a]) => a).find((a) => a !== id && (c.taught?.[a] || c.classes?.[a])) || null;
+}
+// Who a person could tell you of: those of their own map first and most, each person knowing their own few, the ones
+// that are of use to you now before the rest.
+export function hintFrom(S, c, n, map, salt = 0) {
+  const jobs = Object.keys(c.classes || {}).filter((k) => TREE_CLASSES[k]?.tree.side === 'job'), roots = new Set(jobs.map((k) => TREE_CLASSES[k].tree.root)), own = teaches(n) || [];
+  const list = [];
+  for (const [id, m] of Object.entries(MENTORS)) {
+    if (!WORDS[id]?.hint || own.includes(id) || S.mentors?.[id]?.heard != null || S.mentors?.[id]?.met != null || gone(S, id)) continue;
+    const T = TREE_CLASSES[id].tree, here = m.map === map;
+    let w = here ? 4 : 0.6;
+    if (T.side === 'race') w *= forYou(c, id) ? 2.5 : 0.08;
+    else if (T.step === 'base') w *= jobs.length ? 1 : 4;
+    else w *= roots.has(T.root) ? 3 : 0.35;
+    if ((hashStr(n.id + id) >>> 3) % 100 < 55) w *= 0.12; // not everyone knows everyone
+    list.push([id, w * (0.6 + 0.4 * ((hashStr(id + n.id + salt) >>> 4) % 100) / 100)]);
+  }
+  list.sort((a, b) => b[1] - a[1]);
+  return list.length ? list[0][0] : null;
+}
+// The other mentors one of them sends you to: the three advancements of the job they taught you.
+export function onwards(S, c, id) {
+  const T = TREE_CLASSES[id].tree;
+  if (T.step !== 'base') return [];
+  return TREE.job[id].adv.map(([a]) => a).filter((a) => !taught(c, a) && !gone(S, a));
+}
+
+// ---------------- What they think of you ----------------
+const KIN = { undead: ['vampire', 'skeleton', 'zombie', 'ghost'], monster: ['goblin', 'werewolf', 'slime', 'dragonoid', 'vampire', 'skeleton', 'zombie', 'ghost'], folk: ['human', 'elf', 'dark_elf', 'dwarf'], holy: ['angel'] };
+const isKind = (race, k) => k === race || !!KIN[k]?.includes(race);
+// The first meeting: what your race, your name and your deeds are worth to them before you have said a word.
+// seen: they can tell what you are (a monster in disguise is taken for what they look like).
+export function firstView(id, c, seen = true) {
+  const W = words(id), out = [];
+  let v = isBase(id) ? 10 : 0;
+  const own = TREE_CLASSES[id].tree.side === 'race' && TREE.race[TREE_CLASSES[id].tree.root].race === c.race;
+  if (own) v += 10;
+  if (seen && !own) for (const [k, d] of Object.entries(W.race || {})) if (isKind(c.race, k)) { v += d; out.push(k); break; }
+  if (W.karma) v += clamp(Math.round((c.karma || 0) * W.karma / 12), -15, 15);
+  return { trust: v, why: out };
+}
+// What you have done since they last saw you (c.deeds), told by what they care for and what they cannot stand:
+// W.values and W.hates, each [deed, how many to a point of trust, what they say of it].
+export function newsOfYou(S, c, id) {
+  const r = rec(S, id), W = words(id), seen = r.seen || {}, now = { ...(c.deeds || {}), murders: (S.crimes || []).filter((x) => x.kind === 'murder').length }, out = { trust: 0, lines: [] };
+  if (r.seen) {
+    for (const [key, sign, cap] of [['values', 1, 8], ['hates', -1, 12]]) {
+      const [k, per, line] = W[key] || [];
+      const n = k ? Math.floor(((now[k] || 0) - (seen[k] || 0)) / per) : 0;
+      if (n > 0) { out.trust += sign * Math.min(cap, n); out.lines.push(line); }
+    }
+  }
+  r.seen = {}; for (const k of [W.values?.[0], W.hates?.[0]]) if (k) r.seen[k] = now[k] || 0;
+  return out;
+}
+// How much a gift is worth to them: what they love most the first time, a little after; anything else a small thing.
+export function giftWorth(S, id, item) {
+  const W = words(id), r = rec(S, id), day = dayOf(S.t);
+  if (r.giftDay === day) return { trust: 0, line: null, again: true };
+  r.giftDay = day;
+  if (W.like?.[0].split('+').includes(item)) { r.liked = (r.liked || 0) + 1; return { trust: r.liked === 1 ? 12 : 5, line: W.like[2], liked: true }; }
+  return { trust: 2, line: null };
+}
+// One mentor's word about another: how you stand with one for having learned from the other (told once).
+export function ties(S, c, id) {
+  const W = words(id), r = rec(S, id), out = { trust: 0, lines: [] };
+  for (const [o, d, line] of W.ties || []) if (taught(c, o) && !r.tied?.includes(o)) { (r.tied ||= []).push(o); out.trust += d; out.lines.push(line); }
+  return out;
+}
+
+// ---------------- Where you stand with them ----------------
+// { at, step, ... }: refuse · barred (why) · lack (what must be mastered first) · cold · quest (i, of, spec, q) · test ·
+// tomorrow (tried today) · wait (taught; the advancement to be mastered before its awakening) · done
+export function standing(S, c, id, ctx = {}) {
+  const n = mentorNpc(S, id), r = rec(S, id), trust = n?.trust || 0, st = stepOf(c, id, ctx);
+  if (trust < 0) return { at: 'refuse', step: st };
+  if (!st) return { at: 'done' };
+  const other = raceTaken(c, id);
+  if (other) return { at: 'barred', step: st, why: `${nameOf(other, c)} is the line you were taught`, kin: true };
+  const T = TREE_CLASSES[id].tree;
+  if (T.side === 'race' && TREE.race[T.root].race !== c.race) return { at: 'barred', step: st, why: 'another people\'s teaching', kin: true };
+  const s = treeStatus(c, st.cls, { ...ctx, taught: { ...(ctx.taught || {}), [st.cls]: 1 } });
+  if (s.barred) return { at: 'barred', step: st, why: s.why };
+  const lack = s.reqs.find((q) => !q.ok);
+  if (lack) return { at: st.tier === 2 ? 'wait' : 'lack', step: st, why: lack.text, have: lack.have || 0 };
+  if (trust < TALK_AT) return { at: 'cold', step: st, trust };
+  const list = questsOf(id, st.tier), i = r.done?.[st.cls] || 0;
+  if (i < list.length) return { at: 'quest', step: st, i, of: list.length, quest: list[i], q: activeQuest(S, id) };
+  return { at: r.tried === dayOf(S.t) ? 'tomorrow' : 'test', step: st };
+}
+
+// ---------------- What they ask ----------------
+// Each: [spec, title, what they say, what they say when it is done]. A spec is words with colons (data/mentorwords.js):
+//   bring:item:n · kill:monster+monster:n · go:place · watch:place:hours[:night] · see:person · deed:key:n ·
+//   win:n[:how] · pay:coin · choose (its answers in the fifth place)
+export function questsOf(id, tier) {
+  const W = words(id);
+  if (tier < 2) return W.quests || [];
+  return (W.wake?.steps || []).map(([spec, ask, done, extra], i) => [spec, W.wake.title, ask, done || null, extra, i]);
+}
+export const activeQuest = (S, id) => (S.quests || []).find((q) => q.mentor === id && q.state === 'active') || null;
+const parse = (spec) => spec.split(':');
+const DEED_WORDS = { battles_won: 'fights won', healed: 'health healed', spells: 'spells cast', protected: 'people protected', crafted: 'things made', thefts: 'things stolen', ore: 'ore dug', herbs: 'herbs gathered', quests: 'jobs done' };
+export const HOW = {
+  alone: ['alone', (b) => b.allies === 1], strong: ['against someone your own level or higher', (b) => b.top >= b.lvl], crowd: ['against four or more at once', (b) => b.foes >= 4],
+  whole: ['with most of your health left', (b) => b.hp >= 0.75], quick: ['within four rounds', (b) => b.rounds <= 4], night: ['by night', (b) => b.hour >= 20 || b.hour < 5], safe: ['with nobody of yours falling', (b) => b.fell === 0 && b.allies > 1],
+  spell: ['casting three spells or more', (b) => b.spells >= 3], arena: ['in an arena', (b) => !!b.arena], undead: ['against the undead', (b) => b.undead > 0], beast: ['against beasts', (b) => b.beasts > 0],
+};
+const titled = (k) => 'the ' + k.split('_').map((w) => (['of', 'the', 'and'].includes(w) ? w : w[0].toUpperCase() + w.slice(1))).join(' ');
+export function placeAt(S, key) {
+  if (key[0] === '@') { const id = key.slice(1), m = MENTORS[id], p = MENTOR_SPOTS[id]; return p ? { map: m.map, x: p[0], z: p[1], r: 9, name: `${m.name.split(' ').slice(-1)[0]}'s ground` } : { map: m.map, r: 0, name: m.where }; }
+  const [region, mark] = key.split('/');
+  if (REGIONS[region] || region === 'holy') return { map: region, mark: mark || null, name: mark ? titled(mark) : REGIONS[region]?.full || REGIONS[region]?.name || region };
+  const P = PLACES[region];
+  return P ? { map: 'land', x: P.x, z: P.z, r: P.r || 34, name: P.name } : null;
+}
+// The quest itself, as the journal and the map know it (S.quests).
+export function makeQuest(S, c, id) {
+  const st = standing(S, c, id);
+  if (st.at !== 'quest' || st.q) return null;
+  const [spec, title, ask] = st.quest, [kind, a, b, x] = parse(spec), n = mentorNpc(S, id);
+  const q = { id: `mt_${id}_${st.step.tier}_${st.i}`, mentor: id, cls: st.step.cls, giver: npcIdOf(id), title: st.of > 1 && st.step.tier === 2 ? `${title} (${st.i + 1} of ${st.of})` : title, desc: ask, place: n?.place || 'erantel', state: 'active', progress: 0, accepted: S.t, posted: S.t, reward: {} };
+  if (kind === 'bring') return { ...q, kind: 'bring', target: { item: a, n: +b || 1 } };
+  if (kind === 'kill') return { ...q, kind: 'kill', target: { monster: a.split('+'), n: +b || 1 } };
+  const T = { do: kind };
+  if (kind === 'go') Object.assign(T, { at: a, n: 1 });
+  if (kind === 'watch') Object.assign(T, { at: a, n: +b || 2, night: x === 'night' });
+  if (kind === 'see') Object.assign(T, { npc: a, n: 1 });
+  if (kind === 'deed') Object.assign(T, { key: a, n: +b || 1, from: c.deeds?.[a] || 0 });
+  if (kind === 'win') Object.assign(T, { n: +a || 1, how: b || null });
+  if (kind === 'pay') Object.assign(T, { n: +a || 1 });
+  return { ...q, kind: 'mentor', target: T };
+}
+// How far along, in words for the journal, and whether it can be handed in.
+export function questText(S, q) {
+  const T = q.target, p = Math.min(T.n || 1, Math.floor(progressOf(S, q)));
+  if (T.do === 'go') { const P = placeAt(S, T.at); return p ? `Been there: go back to ${MENTORS[q.mentor].name}` : `Go to ${P?.name || T.at}${P && P.map !== 'land' ? ` (${REGIONS[P.map]?.name || 'Elmsport'})` : ''}`; }
+  if (T.do === 'watch') return `${p}/${T.n} hours at ${placeAt(S, T.at)?.name}${T.night ? ' by night' : ''}`;
+  if (T.do === 'see') return p ? `Spoken with: go back to ${MENTORS[q.mentor].name}` : `Speak with ${S.npcs[T.npc]?.name || personName(T.npc)}`;
+  if (T.do === 'deed') return `${p}/${T.n} ${DEED_WORDS[T.key] || T.key}`;
+  if (T.do === 'win') return `${p}/${T.n} fights won${T.how ? ` ${HOW[T.how][0]}` : ''}`;
+  if (T.do === 'pay') return `Pay ${T.n} copper`;
+  return '';
+}
+const personName = (npc) => { for (const [k, ids] of Object.entries(TEACHES)) if (k === npc) return MENTORS[ids[0]].name; return 'them'; };
+export function progressOf(S, q) { return q.target.do === 'deed' ? (S.player.deeds?.[q.target.key] || 0) - q.target.from : q.progress || 0; }
+export function questDone(S, q) { return q.target.do === 'pay' ? S.coin >= q.target.n : progressOf(S, q) >= (q.target.n || 1); }
+const mine = (S, kind) => (S.quests || []).filter((q) => q.mentor && q.state === 'active' && q.kind === 'mentor' && q.target.do === kind);
+// A fight won, told as HOW reads it. Returns the quests it moved on.
+export function onWin(S, b) {
+  const out = [];
+  for (const q of mine(S, 'win')) if (q.progress < q.target.n && (!q.target.how || HOW[q.target.how][1](b))) { q.progress++; out.push(q); }
+  return out;
+}
+// Where you are, now and then (game.js, once a second): places reached, and hours watched. dt: seconds of game time.
+export function onWhere(S, at, dt) {
+  const out = [], h = hourOf(S.t), night = h >= 20 || h < 5;
+  const here = (key) => { const P = placeAt(S, key); if (!P || P.map !== at.map) return false; if (P.mark) { const L = at.marks?.find((l) => l.name.toLowerCase().includes(P.mark.replace(/_/g, ' ').toLowerCase())); return !!L && Math.hypot(L.x - at.x, L.z - at.z) < 16; } return P.x == null || Math.hypot(P.x - at.x, P.z - at.z) <= P.r + 6; };
+  for (const q of mine(S, 'go')) if (!q.progress && here(q.target.at)) { q.progress = 1; out.push(q); }
+  for (const q of mine(S, 'watch')) if (q.progress < q.target.n && (!q.target.night || night) && here(q.target.at)) { const was = q.progress; q.progress = Math.min(q.target.n, was + dt / 3600); if (q.progress >= q.target.n) out.push(q); }
+  return out;
+}
+// Someone you were sent to: the quest, if they are the one.
+export const sentTo = (S, npcId) => mine(S, 'see').find((q) => !q.progress && (q.target.npc === npcId || (q.target.npc === 'tina' && npcId === 'tia'))) || null;
+export function replyOf(q) { const st = questsOf(q.mentor, TREE_CLASSES[q.cls].tree.step === 'wake' ? 2 : 1); const i = +q.id.split('_').pop(); return st[i]?.[4] || null; }
+// An errand handed in (its things already given up): counted, and the next one, if the long errand goes straight on.
+export function questOver(S, q) {
+  const r = rec(S, q.mentor);
+  (r.done ||= {})[q.cls] = (r.done[q.cls] || 0) + 1;
+  S.quests = S.quests.filter((x) => x !== q);
+}
+// A long errand's next step follows by itself, unless the last ended, or the next one starts, at the mentor's side.
+export function flowsOn(S, c, q) {
+  if (TREE_CLASSES[q.cls].tree.step !== 'wake') return false;
+  const L = questsOf(q.mentor, 2), i = +q.id.split('_').pop();
+  return i < L.length - 1 && q.kind === 'mentor' && !['pay', 'choose'].includes(q.target.do) && !['choose', 'pay'].includes(parse(L[i + 1][0])[0]);
+}
+
+// ---------------- The test ----------------
+export const testOf = (id) => MENTORS[id].test;
+export function sat(S, id, passed, how = '') {
+  const r = rec(S, id);
+  r.tried = dayOf(S.t); r.last = passed ? 'pass' : 'fail';
+  if (passed) { r.won = (r.won || 0) + 1; delete r.tried; } else r.lost = (r.lost || 0) + 1;
+  if (how) r.how = how;
+  return r;
+}
+// XP for an errand done and for a test passed: a share of the level you are on.
+export const errandXP = (need, tier) => Math.round(need * [0.35, 0.3, 0.4][tier]);
+
+// ---------------- The dead and the gone ----------------
+// A mentor lost for good: what they had not taught is lost to this world with them.
+export function lose(S, id, why) {
+  if (isBase(id)) return false;
+  const r = rec(S, id);
+  if (r.gone) return false;
+  r.gone = { day: dayOf(S.t), why };
+  S.quests = (S.quests || []).filter((q) => q.mentor !== id);
+  return true;
+}
+export const lostWhy = (S, id) => S.mentors?.[id]?.gone || null;

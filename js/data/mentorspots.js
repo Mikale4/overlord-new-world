@@ -78,7 +78,7 @@ export const MENTOR_SPOTS = {
   ra_dragon_sage: ["cc_house_41",3],
   ra_predatory: [238,291,2],
   ra_doppelganger: [199,91,0,24],
-  ra_acid: [552,124,2],
+  ra_acid_ooze: [552,124,2],
   ra_blood_knight: [856,941,0],
   ra_night_stalker: ["er_house_6",1],
   ra_skeleton_warrior: [923,937,0],

@@ -440,6 +440,252 @@ export const PROPS = {
     const S = off(g, -1, 0, 0); sigil(S, 5.6, 0, glow(0xffffff), glow(0x60e0ff), 5); for (let k = 0; k < 10; k++) { const a = k * 2.4, r = 6 + (k % 4); g.set(1, Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r), glow(k % 2 ? 0x60e0ff : 0xffffff)); }
     for (const q of [-1, 1]) { g.ell(4, q * 14, 15, 3, 3.6, 3, 0x2c7068); g.ell(6.6, q * 14, 15.4, 1, 2, 1.6, glow(0xffd040)); g.box(8, q * 14, 14, 8, q * 14, 17, 0x101010); }
   },
+  // ---- slimes, and what Rimuru has made of being one
+  slime(g, m) {
+    const C = { blue: [0x3a78d8, 0x6ab8f8, 0xc8f0ff], demon: [0x2a2c8a, 0x4a68d8, 0xb0b8ff], master: [0x3a90e0, 0x80d8ff, 0xf0ffff], eater: [0x1c6a5a, 0x34a888, 0xa8f8d8], acid: [0x4a8a10, 0x90d828, 0xf0ffa0] }[m] || [0x3a78d8, 0x6ab8f8, 0xc8f0ff];
+    const Z = m === 'master' ? -5 : -7, R = m === 'master' ? 18 : 16, H = R * 0.74, flat = Z - H * 0.62;
+    if (m === 'master') { // a halo of small lights behind, and a crown
+      for (let k = 0; k < 220; k++) { const a = (k / 220) * TAU; for (const r of [22, 23]) g.set(-6, Math.round(Math.cos(a) * r), Math.round(1 + Math.sin(a) * r), glow(k % 22 < 3 ? 0xffffff : 0xf8d050)); } for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU + 0.15; g.ell(-6, Math.cos(a) * 22.5, 1 + Math.sin(a) * 22.5, 1, 2, 2, glow(0xfff4c0)); }
+    }
+    if (m === 'demon') for (const q of [-1, 1]) { // bat wings
+      for (let k = 0; k <= 60; k++) { const t = k / 60, y = 11 + t * 17, top = 1 + Math.sin(t * 2.2) * 15, bot = -3 + t * 8 + Math.abs(Math.sin(t * Math.PI * 3)) * 5; for (let z = Math.min(bot, top); z <= top; z++) g.set(-7, Math.round(q * y), Math.round(z), Math.abs((t * 3) % 1) < 0.09 || z > top - 2 ? 0x1a1028 : 0x5a1c50); }
+    }
+    for (let x = -11; x <= 11; x++) for (let y = -R; y <= R; y++) for (let z = Math.ceil(-H); z <= H; z++) {
+      const low = z < 0 ? 1.18 : 1, d = (x / 11.5) ** 2 + (y / (R * low)) ** 2 + (z / H) ** 2; if (d > 1 || Z + z < flat || d < 0.62) continue;
+      const u = (z + H * 0.62) / (H * 1.62), spot = Math.hypot(y + R * 0.5, (z - H * 0.66) * 1.3) < 2.7 && x > 0, spark = Math.hypot(y + R * 0.24, z - H * 0.78) < 1.2 && x > 0, rim = d > 0.9 && u > 0.55 && Math.abs(y) > R * 0.5;
+      const mix = (p, q, t) => [16, 8, 0].reduce((v, h) => v | (Math.round(((p >> h) & 255) * (1 - t) + ((q >> h) & 255) * t) << h), 0), c = u < 0.5 ? mix(C[0], C[1], u * 2) : mix(C[1], C[2], (u - 0.5) * 1.3);
+      g.set(x, y, Z + z, spot || spark ? glow(0xffffff) : rim ? C[2] : (x * 5 + y * 3 + z * 7 + 400) % 41 === 0 ? glow(C[2]) : c);
+    }
+    const face = (y, z, c) => { for (let x = 12; x > -4; x--) if (g.has(x, y, z)) { g.set(x + 1, y, z, c); return; } };
+    if (m === 'blue' || m === 'demon' || m === 'master') {
+      for (const q of [-1, 1]) for (let k = 0; k < 7; k++) { const y = Math.round(q * (3 + k)), z = Math.round(Z + 1 + (m === 'demon' ? k * 0.75 : -k * 0.36 + 1)); for (const w of [0, 1]) face(y, z + w, m === 'demon' ? glow(0xffd040) : 0x14285a); }
+      if (m !== 'demon') for (const q of [-1, 1]) for (let k = 0; k < 3; k++) face(q * (10 + k * 0.6), Z - 2, 0xff9ac8);
+    }
+    if (m === 'demon') { for (let y = -4; y <= 4; y++) face(y, Math.round(Z - 4 + (y * y) * 0.12), 0x14103a); face(-3, Z - 4, 0xffffff); face(3, Z - 4, 0xffffff); for (const q of [-1, 1]) for (let i = 0; i <= 34; i++) { const t = i / 34; g.ell(1, q * (6 + Math.sin(t * 2.4) * 7), Z + H - 2 + t * 14, 2.6 * (1 - t) + 0.4, 2.6 * (1 - t) + 0.4, 2.6 * (1 - t) + 0.4, t > 0.75 ? 0xff5040 : i % 7 < 2 ? 0x1a1020 : 0x34203c); } g.ell(8, 0, Z + H - 3, 2, 1.8, 2.4, glow(0xff3060)); }
+    if (m === 'master') { const K = off(g, 1, 0, Z + H - 2); for (let a = 0; a < 110; a++) { const t = (a / 110) * TAU, x = Math.cos(t) * 5, y = Math.sin(t) * 9, p = Math.abs(((a / 110) * 7) % 1 - 0.5) * 2, h = 4 + p * 8; for (let z = 0; z <= h; z++) K.set(Math.round(x), Math.round(y), z, z < 2 || z > h - 1 ? GOLD[2] : z === 3 ? GOLD[0] : GOLD[1]); } for (const [y, c] of [[-6, 0x3080ff], [0, 0xff3060], [6, 0x40e080]]) K.ell(y ? 4 : 5.4, y, 3, 1, 1.4, 1.6, glow(c)); }
+    if (m === 'eater') { // a mouth all the way across, and a sword that somebody no longer needs
+      for (let y = -12; y <= 12; y++) { const h = 6.6 * Math.sqrt(1 - (y / 12.6) ** 2); for (let z = -h; z <= h; z++) for (let x = 13; x > 3; x--) g.del(x, y, Math.round(Z + z)); for (let z = -h; z <= h; z++) g.set(3, y, Math.round(Z + z), Math.abs(z) > h - 1.6 ? 0x8a1c48 : 0x2a0818); }
+      for (let k = -5; k <= 5; k++) for (const q of [-1, 1]) { const y = k * 2.2 + (q > 0 ? 0 : 1.1), h = 6.6 * Math.sqrt(Math.max(0, 1 - (y / 12.6) ** 2)); for (let t = 0; t < 3.4; t += 0.5) g.box(9, y - 0.9 * (1 - t / 3.6), Z + q * (h - t), 10, y + 0.9 * (1 - t / 3.6), Z + q * (h - t), 0xfffaf0); }
+      for (let k = 0; k <= 26; k++) g.box(5, -6 + k * 0.62, Z - 3 + k * 0.94, 6, -4.6 + k * 0.62, Z - 3 + k * 0.94, k > 19 ? 0x6a4424 : IRON[2]); for (let k = -4; k <= 4; k++) g.box(5, 5.6 + k * 0.8, Z + 14.6 - k * 0.5, 7, 6 + k * 0.8, Z + 15.4 - k * 0.5, GOLD[1]);
+      for (const q of [-1, 1]) { g.ell(6, q * 6, Z + 9, 3, 2.6, 2.4, 0xf4fff0); g.box(9, q * 6 - 1, Z + 8, 9, q * 6, Z + 10, 0x102018); }
+    }
+    if (m === 'acid') { // a helmet, or what is left of one, and it is smoking
+      for (let y = -8; y <= 8; y++) for (let z = 0; z <= 11; z++) for (let x = -8; x <= 8; x++) { const d = Math.hypot(x, y, (z - 2) * 0.95); if (d < 8.6 && d > 7 && !((x * 7 + y * 5 + z * 3 + 200) % 9 < 3 && y > -2)) g.set(x + 1, y, Z + H - 3 + z, z === 3 ? 0x14161c : y > 3 ? 0x8a7a40 : IRON[(x + y + z + 60) % 3]); }
+      for (let k = 0; k < 9; k++) { const y = -13 + k * 3.2, l = 3 + (k * 5) % 5; for (let z = 0; z < l; z++) g.box(7, y, flat + 3 - z, 8, y + 1, flat + 3 - z, glow(z > l - 2 ? 0xf0ff80 : 0xa8e830)); }
+      for (let k = 0; k < 13; k++) { const y = Math.sin(k * 2.7) * 15, z = Z + H + 4 + (k * 7) % 15; g.ell(3, y, z, 1, 1 + (k % 3) * 0.6, 1 + (k % 3) * 0.6, glow(k % 2 ? 0xd8ff60 : 0x90e030)); }
+      for (const q of [-1, 1]) for (const z of [0, 1, 2]) face(q * 6, Z + z, glow(0xfff080));
+    }
+  },
+  gel(g, m) {
+    // more of what one slime can be: plain, part wolf, a great many beasts at once, dividing, and a whole crowd of them
+    const mix = (p, q, t) => [16, 8, 0].reduce((v, h) => v | (Math.round(((p >> h) & 255) * (1 - t) + ((q >> h) & 255) * t) << h), 0);
+    const blob = (X, Y, Z, R, C, eyes = 1) => { const H = R * 0.78; for (let x = -Math.ceil(R * 0.8); x <= R * 0.8; x++) for (let y = -Math.ceil(R); y <= R; y++) for (let z = -Math.ceil(H * 0.5); z <= H; z++) { const d = (x / (R * 0.8)) ** 2 + (y / R) ** 2 + (z / H) ** 2; if (d > 1 || (d < 0.5 && R > 5)) continue; const u = (z + H * 0.5) / (H * 1.5), hi = Math.hypot(y + R * 0.45, z - H * 0.55) < R * 0.17 && x > 0; g.set(Math.round(X + x), Math.round(Y + y), Math.round(Z + z), hi ? glow(0xffffff) : u < 0.5 ? mix(C[0], C[1], u * 2) : mix(C[1], C[2], u * 1.3 - 0.65)); }
+      const face = (y, z, c) => { for (let x = Math.ceil(X + R); x > X - 4; x--) if (g.has(x, Math.round(Y + y), Math.round(Z + z))) { g.set(x + 1, Math.round(Y + y), Math.round(Z + z), c); return; } }; if (eyes) for (const q of [-1, 1]) for (let k = 0; k < Math.max(2, R * 0.36); k++) { face(q * (R * 0.2 + k), R * 0.12 - k * 0.35, 0x14285a); if (R > 7) face(q * (R * 0.2 + k), R * 0.12 - k * 0.35 + 1, 0x14285a); } return face; };
+    const B = [0x3a78d8, 0x6ab8f8, 0xc8f0ff];
+    if (m === 'plain') { const f = blob(0, 0, -5, 17, [0x2a8a88, 0x58c8b8, 0xd0fff0], 0); for (const q of [-1, 1]) for (let y = -1; y <= 1; y++) for (let z = -2; z <= 2; z++) f(q * 5 + y, 3 + z, z === 2 && y === -1 ? 0xffffff : 0x10302c); for (let y = -2; y <= 2; y++) f(y, -2 - (Math.abs(y) < 2 ? 1 : 0), 0x10302c); for (let k = 0; k < 5; k++) g.ell(2, -15 + k * 8, 14 + (k * 5) % 8, 1, 1.2, 1.2, 0x9af0dc); }
+    if (m === 'wolf') { // half of it has remembered a wolf
+      blob(0, -6, -8, 15, B, 0); const F = (x, y, z) => ((x * 3 + y * 5 + z * 7 + 90) % 9 < 3 ? 0x98a4bc : z > 9 ? 0x58647e : 0x74809a), W = (x, y, z) => ((x + y * 3 + z + 90) % 7 === 0 ? 0xc8d0dc : 0xf0f4fa);
+      g.ell(0, 4, 5, 8, 8.6, 8, F); for (const q of [-1, 1]) { g.ell(3, 4 + q * 8, 1, 4, 4, 5, W); for (let k = 0; k <= 7; k++) { const w = 2.9 * (1 - k / 8); g.box(-1, 4 + q * 5.4 - w, 11 + k, 2, 4 + q * 5.4 + w, 11 + k, F(0, k, 12)); if (w > 1.2) g.box(3, 4 + q * 5.4 - w + 1.1, 11 + k, 3, 4 + q * 5.4 + w - 1.1, 11 + k, 0x2c3040); } g.box(8, 4 + q * 3.6 - 1.6, 7, 8, 4 + q * 3.6 + 1.6, 8, glow(0xffd040)); g.box(8, 4 + q * 3.6 + q * 1.6, 9, 8, 4 + q * 3.6 + q * 1.6, 9, glow(0xffd040)); g.box(9, 4 + q * 3.2, 7, 9, 4 + q * 3.2, 8, 0x100810); }
+      tube(g, [6, 4, 3], [19, 4, 1], 4, 2.6, (x, y, z) => (z > 3 ? F(x, y, z) : W(x, y, z))); tube(g, [6, 4, -2.4], [16, 4, -3.4], 2.6, 1.8, W); g.ell(21, 4, 2.4, 1.4, 1.8, 1.4, 0x100c14); for (const y of [1.6, 6.4]) for (const x of [12, 15, 18]) g.box(x, y, -2, x, y, x === 18 ? -4 : -3, 0xfffaf0);
+      for (let i = 0; i <= 40; i++) { const t = i / 40; g.ell(-4, -19 - Math.sin(t * 2.2) * 5, -6 + t * 22, 4.2 * Math.sin(0.35 + t * 2.5), 4.2 * Math.sin(0.35 + t * 2.5), 2.6, t > 0.78 ? 0xf0f4fa : F(i, 0, i)); } for (let k = 0; k < 8; k++) { const y = -7 + k * 2.6, l = 2 + (k * 5) % 6; for (let z = 0; z < l; z++) g.box(8, y, -2 - z, 9, y + 1, -2 - z, z > l - 2 ? 0xc8f0ff : 0x6ab8f8); } }
+    if (m === 'beasts') { // wolf, serpent, bat and bull, and one slime under all of them
+      blob(0, 0, -13, 15, B, 1);
+      const neck = (P, r, c1, c2) => { for (let i = 0; i < P.length - 1; i++) tube(g, P[i], P[i + 1], r, r * 0.94, (x, y, z) => ((x + y * 2 + z * 3 + 300) % 7 < 2 ? c2 : c1)); };
+      neck([[0, -8, -6], [0, -15, 2], [2, -17, 9]], 3.6, 0x34384e, 0x565c78); g.ell(3, -18, 13, 5, 5, 4.6, 0x3c4058); tube(g, [6, -19, 11], [11, -20, 10], 2.4, 1.6, 0x565c78); for (const q of [-1, 1]) { for (let k = 0; k < 6; k++) g.box(1, -18 + q * 3.4 - (5 - k) * 0.3, 17 + k, 3, -18 + q * 3.4 + (5 - k) * 0.3, 17 + k, 0x34384e); g.ell(7.4, -18 + q * 2.4, 14, 0.8, 1, 1, glow(0xffd040)); }
+      neck([[0, 8, -6], [1, 17, -2], [2, 14, 6], [2, 18, 12]], 2.8, 0x2f8a3a, 0x70c850); g.ell(4, 18.4, 14.6, 4, 3.8, 3, 0x3fa04a); for (const q of [-1, 1]) g.ell(7, 18.4 + q * 2.2, 15.6, 0.8, 0.9, 1, glow(0xff5030)); tube(g, [8, 18.4, 13], [12, 18.8, 11.4], 0.5, 0.4, 0xe03050);
+      neck([[0, 0, -3], [0, 0, 8], [1, 0, 13]], 3.8, 0x7a4a2a, 0x9a6640); g.ell(3, 0, 18, 5, 6, 5, 0x8a5630); g.ell(7.4, 0, 15.4, 2.4, 3.6, 2.4, 0xd8b090); for (const q of [-1, 1]) { g.ell(7.4, q * 3, 19.4, 0.9, 1.2, 1.1, glow(0xffa030)); g.box(9, q * 1.4, 15, 10, q * 1.4, 15, 0x2a1810); for (let i = 0; i <= 20; i++) { const t = i / 20; g.ell(2, q * (5.4 + Math.sin(t * 2) * 5), 21 + t * 7, 1.7 * (1 - t) + 0.4, 1.7 * (1 - t) + 0.4, 1.7 * (1 - t) + 0.4, t > 0.7 ? 0xfff4d8 : 0xc8b890); } }
+      for (const q of [-1, 1]) for (let k = 0; k <= 40; k++) { const t = k / 40, y = 11 + t * 13, top = -8 + Math.sin(t * 2) * 9, bot = -12 + t * 7 + Math.abs(Math.sin(t * Math.PI * 3)) * 3; for (let z = Math.min(bot, top); z <= top; z++) g.set(-6, Math.round(q * y), Math.round(z), Math.abs((t * 3) % 1) < 0.1 || z > top - 1.6 ? 0x2a1838 : 0x74408a); } }
+    if (m === 'split') { blob(0, -11, -4, 13, B); blob(1, 10, -5, 11, [0x4a88e8, 0x8accff, 0xe0f8ff]); tube(g, [0, -3, -5], [0, 4, -5], 4.6, 4, (x, y, z) => (z > -3 ? 0x9adcff : 0x5aa8f0)); for (let k = -2; k <= 2; k++) g.ell(4.4, 0.6 + k * 0.4, -5 + k * 1.6, 0.8, 0.7, 0.8, glow(0xffffff)); blob(6, 2, -14, 4.6, [0x4a88e8, 0x9ad8ff, 0xf0fcff]); for (const [y, z] of [[-1, 9], [3, 13], [-4, 15]]) g.ell(1, y, z, 1.6, 1.8, 1.8, 0xa8e4ff); }
+    if (m === 'swarm') { const T = [B, [0x3a8ad0, 0x70c8f0, 0xd8f8ff], [0x4a68d8, 0x88a0ff, 0xdce4ff]]; let k = 0; for (const [n, Z, X] of [[5, -17, 6], [4, -9, 2], [3, -1, 0], [2, 7, -1]]) for (let i = 0; i < n; i++) blob(X, (i - (n - 1) / 2) * 11, Z, 5.8, T[k++ % 3]); blob(0, 0, 16, 7, B);
+      const K = off(g, 0, 0, 21); for (let a = 0; a < 60; a++) { const t = (a / 60) * TAU, h = 2 + Math.abs(((a / 60) * 5) % 1 - 0.5) * 8; for (let z = 0; z <= h; z++) K.set(Math.round(Math.cos(t) * 2.4), Math.round(Math.sin(t) * 3.8), z, z > h - 1 ? GOLD[2] : GOLD[1]); }
+      for (const [y, z, c] of [[-23, -8, 0xe04050], [23, -8, 0xe04050], [-17, 2, 0xf0b030], [17, 2, 0xf0b030]]) { g.box(4, y, z - 5, 4, y, z + 13, 0x7a5030); for (let u = 0; u < 6; u++) for (let v = 0; v < 5 - Math.abs(u - 3) * 0.4; v++) g.set(4, y + (y > 0 ? -1 : 1) * (u + 1), z + 12 - v, c); } }
+  },
+  merciless(g) {
+    // a cold black hand, and a small light that has stopped arguing
+    const K = (x, y, z) => ((x * 3 + y * 5 + z * 7 + 300) % 11 < 2 ? 0x4a3a78 : 0x1c1630);
+    tube(g, [0, 4, -24], [0, 2, -12], 6, 5.4, K); g.ell(0, 1, -7, 4, 9, 6, K); for (let k = 0; k < 24; k++) { const a = (k / 24) * TAU; g.ell(0 + Math.cos(a) * 5.6, 3 + Math.sin(a) * 6.4, -14, 1, 1, 1.2, glow(0x8a50ff)); }
+    for (const [y0, y1, y2, z2] of [[-8, -15, -9, 13], [-3, -6, -4, 18], [3, 5, 4, 19], [8, 14, 9, 14]]) { tube(g, [2, y0, -4], [4, y1, 6], 2.4, 2, K); tube(g, [4, y1, 6], [7, y2, z2], 1.9, 1, K); tube(g, [7, y2, z2], [9, y2 * 0.75, z2 - 3 + 4], 0.9, 0.4, glow(0xc8a0ff)); } tube(g, [3, -9, -9], [8, -15, -2], 2.4, 1.8, K); tube(g, [8, -15, -2], [10, -11, 4], 1.7, 0.6, K);
+    for (let z = -3; z <= 12; z++) { const t = (z + 3) / 15, w = Math.sin(Math.pow(1 - t, 0.75) * Math.PI) * 4.8 + (z < 0 ? 0.5 : 0); for (let y = -w; y <= w; y++) g.box(6, y + Math.sin(z * 0.7) * 0.9, z, 8, y + Math.sin(z * 0.7) * 0.9, z, glow(Math.abs(y) < w * 0.45 ? 0xffffff : 0x70e0ff)); } g.box(9, -2, 2, 9, -1, 3, 0x1a3a60); g.box(9, 1, 2, 9, 2, 3, 0x1a3a60);
+  },
+  harvest(g) {
+    // the scythe, and everybody it has called home
+    for (let i = 0; i <= 60; i++) { const t = i / 60; g.ell(0, 14 - t * 5, -26 + t * 48, 1.5, 1.6, 1.4, i % 10 < 2 ? GOLD[1] : 0x3a2c54); } g.ell(0, 9, 20, 2.6, 3, 3, GOLD[1]); g.ell(3, 9, 20, 1, 1.5, 1.5, glow(0xff3060)); tube(g, [0, 12, -6], [3, 18, -8], 1.2, 1, GOLD[0]);
+    for (let i = 0; i <= 220; i++) { const t = i / 220, a = t * 1.85, w = 8.4 * Math.pow(1 - t, 0.62) + 0.4, oy = 9 - Math.sin(a) * 31, oz = -1 + Math.cos(a) * 22, d = Math.hypot(oy - 9, oz + 3) || 1, ny = (9 - oy) / d, nz = (-3 - oz) / d; for (let v = 0; v <= w; v += 0.5) g.box(-1, oy + ny * v, oz + nz * v, 1, oy + ny * v, oz + nz * v, v > w - 1.7 ? glow(0xf0d8ff) : v < 1.2 ? 0x2c2044 : v < w * 0.45 ? 0x6a54a0 : 0x9a84d0); }
+    for (const [Y, Z, r] of [[-8, -4, 3.2], [-17, -12, 2.6], [-4, -16, 2.8], [3, 3, 2.2], [21, 8, 2.6], [22, -14, 2.2], [-22, -22, 2]]) { for (let z = -r; z <= r * 2.6; z++) { const t = (z + r) / (r * 3.6), w = Math.sin(Math.pow(1 - t, 0.75) * Math.PI) * r + 0.3; g.box(4, Y - w + Math.sin(z + Y) * 0.7, Z + z, 6, Y + w + Math.sin(z + Y) * 0.7, Z + z, glow(t < 0.45 ? 0xe8fcff : 0x60c8ff)); } if (r > 2.4) for (const q of [-1, 1]) g.box(7, Y + q * 1.2, Z, 7, Y + q * 1.2, Z + 1, 0x16305a); }
+  },
+  spider(g) {
+    // it has been waiting in the middle all along
+    const W = 0xe8f0ff; for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; for (let r = 3; r < 25; r += 0.5) g.set(-4, Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r), W); } for (const R of [8, 13, 18, 23]) for (let k = 0; k < 12; k++) { const p = (i) => (i / 12) * TAU; for (let t = 0; t <= 1; t += 0.04) { const q = R * (1 - Math.sin(t * Math.PI) * 0.1); const a = p(k + t); g.set(-4, Math.round(Math.cos(a) * q), Math.round(Math.sin(a) * q), (k + R) % 5 === 0 ? glow(0xb0e8ff) : 0xc0ccdc); } }
+    const K = (x, y, z) => ((x * 3 + y * 7 + z * 5 + 300) % 10 < 2 ? 0x54406a : 0x201a2c); g.ell(2, 0, 7, 6, 7, 7.6, K); g.ell(4, 0, -4, 4.6, 5, 4.4, K); for (const [y, z] of [[0, 10], [0, 6]]) for (let v = -3; v <= 3; v++) g.box(8, y + v, z + (3 - Math.abs(v)) * (z > 8 ? 0.8 : -0.8), 8, y + v, z, glow(0xff3050));
+    for (const [y, z, r] of [[-1.8, -5, 1.2], [1.8, -5, 1.2], [-3.8, -3.4, 0.9], [3.8, -3.4, 0.9]]) g.ell(8.4, y, z, 1, r, r, glow(0xff5060)); for (const q of [-1, 1]) { tube(g, [7, q * 1.6, -7], [8, q * 1.2, -11], 1, 0.4, 0xe8e0d0); for (const [a, b, c, d] of [[13, 6, 17, 17], [15, 0, 21, 6], [14, -7, 21, -9], [9, -11, 13, -21]]) { tube(g, [3, q * 4, -2], [6, q * a, b + 3], 1.3, 1.1, K); tube(g, [6, q * a, b + 3], [2, q * c, d], 1, 0.5, K); } }
+  },
+  weaver(g) {
+    // the whole world on a spool, and the needle still in it
+    g.ell(0, 0, 0, 15, 16, 16, (x, y, z) => { const n = Math.sin(y * 0.32 + 1) + Math.cos(z * 0.36 + x * 0.2) + Math.sin((y + z) * 0.2); return n > 0.5 ? (z > 11 || z < -12 ? 0xf0f8ff : (y + z + 90) % 5 === 0 ? 0x4aa04c : 0x3a8a44) : (y * 3 + z + 90) % 9 === 0 ? 0x4a9ae8 : 0x2c6cc0; });
+    for (const [tx, ty] of [[0.5, 0.2], [-0.45, 0.4], [0.05, -0.6], [0.9, -0.1], [-0.9, -0.2]]) for (let k = 0; k < 200; k++) { const a = (k / 200) * TAU, x = Math.cos(a), y = Math.sin(a), z = y * tx + x * ty, n = Math.hypot(x, y, z); const P = [x / n * 16.4, y / n * 17.4, z / n * 17.4]; g.set(Math.round(P[0]), Math.round(P[1]), Math.round(P[2]), glow(k % 7 < 2 ? 0xffffff : 0xb8d8ff)); }
+    for (let i = 0; i <= 80; i++) { const t = i / 80; g.ell(13 + t * 4, -21 + t * 40, 21 - t * 36, 1.5 - t, 1.5 - t, 1.5 - t, i < 6 ? 0xffffff : i % 13 < 2 ? 0xffffff : IRON[2]); } g.box(12, -21, 20, 16, -20, 21, 0x101018); for (let i = 0; i <= 60; i++) { const t = i / 60; g.set(14, Math.round(-21 - Math.sin(t * 4) * 4 + t * 3), Math.round(21 - t * 40), glow(0xb8d8ff)); }
+  },
+  fuse(g) {
+    // one skill and another skill, and what they are together
+    const orb = (Y, Z, r, a, b) => g.ell(0, Y, Z, r * 0.8, r, r, (x, y, z) => (Math.hypot(y - Y + r * 0.35, z - Z - r * 0.4) < r * 0.28 ? glow(0xffffff) : (x + y * 2 + z * 3 + 90) % 6 === 0 ? glow(b) : x > 0 && z > Z ? glow(a) : a));
+    for (const q of [-1, 1]) for (let i = 0; i <= 60; i++) { const t = i / 60, a = Math.PI * 0.75 - t * 2.1; g.ell(-1, q * (Math.cos(a) * -12 + 7), -6 + Math.sin(a) * 15 * (1 - t * 0.2), 0.8, 2.4 * (1 - t) + 0.7, 2.4 * (1 - t) + 0.7, glow(q < 0 ? (i % 6 < 3 ? 0xff7040 : 0xffb070) : i % 6 < 3 ? 0x4090ff : 0x90c8ff)); }
+    orb(-15, -11, 8, 0xe84828, 0xffc060); orb(15, -11, 8, 0x2868e0, 0x90e0ff); orb(0, 12, 9.6, 0xb060f0, 0xffffff); for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU, l = k % 2 ? 4 : 7; for (let i = 0; i < l; i++) g.set(-2, Math.round(Math.cos(a) * (12 + i)), Math.round(12 + Math.sin(a) * (12 + i)), glow(k % 2 ? 0xffe8a0 : 0xffffff)); }
+    g.box(7, -17, -12, 7, -13, -10, 0xffe0a0); g.box(7, -16, -14, 7, -14, -8, 0xffe0a0); g.box(7, 13, -11, 7, 17, -10, 0xd8f0ff); g.box(7, 14, -14, 7, 16, -7, 0xd8f0ff); for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; tube(g, [8, 0, 12], [8, Math.cos(a) * 5, 12 + Math.sin(a) * 5], 0.7, 0.5, glow(0xffffff)); }
+  },
+  covenant(g) {
+    // a promise with a lock on it: three walls of light, one behind another
+    const hex = (y, z) => Math.max(Math.abs(z), Math.abs(y) * 0.866 + Math.abs(z) * 0.5); for (const [R, X, c, d] of [[23, -6, 0x2c5aa0, 0x5090e0], [17.5, -1, 0x3a90d0, 0x80d0ff], [12, 4, 0x60c8f0, 0xd0f8ff]]) for (let y = -28; y <= 28; y++) for (let z = -24; z <= 24; z++) { const h = hex(y, z); if (h > R || h < R - 3.6) continue; g.set(X, y, z, h > R - 1.1 ? glow(0xffffff) : (y + z * 2 + 90) % 6 === 0 ? glow(d) : h < R - 2.6 ? glow(d) : c); }
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; g.ell(-4, Math.cos(a) * 24, Math.sin(a) * 22, 1.4, 2, 2, GOLD[2]); }
+    g.box(5, -6, -8, 9, 6, 2, (x, y, z) => (Math.abs(y) > 5 || z === -8 || z === 2 ? GOLD[0] : (y + z + 60) % 6 === 0 ? GOLD[2] : GOLD[1])); for (let i = 0; i <= 40; i++) { const a = (i / 40) * Math.PI; for (const x of [6, 7, 8]) g.ell(x, Math.cos(a) * 4.4, 3 + Math.sin(a) * 6, 0.6, 1, 1, IRON[2]); } g.ell(10, 0, -2, 0.8, 1.6, 1.6, 0x201408); g.box(10, 0, -6, 10, 0, -3, 0x201408);
+  },
+  bastion(g) {
+    // nothing goes in, nothing comes out, and it is quite calm inside
+    const G2 = (k) => glow(k ? 0xfff6c8 : 0xffd860); const N = 13, P = []; for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) P.push([x * N * 0.8, y * N, z * N]);
+    for (const [i, a] of P.entries()) for (const b of P.slice(i + 1)) if (a.filter((v, k) => v !== b[k]).length === 1) tube(g, a, b, 1.1, 1.1, (x, y, z) => ((x + y + z + 90) % 5 === 0 ? GOLD[2] : GOLD[1])); for (const a of P) g.ell(...a, 2, 2, 2, G2(1));
+    for (let y = -11; y <= 11; y++) for (let z = -11; z <= 11; z++) if ((y + z + 60) % 6 === 0 || (y - z + 60) % 6 === 0) g.set(-11, y, z, 0x4a6ab0); g.ell(0, 0, 0, 5, 5.4, 5.4, (x, y, z) => glow(Math.hypot(y + 1.6, z - 1.8) < 1.9 ? 0xffffff : 0x90d8ff));
+    for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + TAU / 8; for (let i = 0; i < 9; i++) { const r = 19.6 + i * 1.5, y = Math.cos(a) * r, z = Math.sin(a) * r; if (i % 2) g.ell(0, y, z, 0.6, 1.6, 1.6, 0x8a90a0); else { g.ell(0, y, z, 1.6, 0.9, 0.9, 0xc4c8d0); } } }
+    for (let i = 0; i < 160; i++) { const a = (i / 160) * TAU; g.set(6 + Math.round(Math.sin(a) * 5), Math.round(Math.cos(a) * 20), Math.round(Math.sin(a) * 6), glow(i % 10 < 2 ? 0xffffff : 0xffe48a)); }
+  },
+  lens(g) {
+    // one drop of water, held just so
+    for (let k = 0; k < 7; k++) for (let i = 0; i <= 24; i++) { const t = i / 24, y = -21 + k * 7; g.ell(-1, y * (1 - t * 0.62), 26 - t * 13, 0.6, 0.9, 0.9, glow(k % 2 ? 0xffe890 : 0xffc040)); }
+    for (let z = -11; z <= 17; z++) { const t = (z + 11) / 28, w = t < 0.42 ? Math.sqrt(1 - ((0.42 - t) / 0.42) ** 2) * 11.6 : 11.6 * Math.pow(1 - (t - 0.42) / 0.58, 0.8); for (let y = -w; y <= w; y++) for (let x = -Math.round(w * 0.6); x <= w * 0.6; x++) { const d = Math.hypot(x / 0.6, y) / (w || 1); if (d > 1 || (d < 0.55 && w > 3 && x < 0)) continue; g.set(x, Math.round(y), z, Math.hypot(y + 4.6, z + 1) < 2.8 && x > 2 ? glow(0xffffff) : d > 0.86 ? 0xc8f4ff : z < -5 ? 0x2c78d0 : (x * 3 + y + z * 2 + 90) % 13 < 1 ? glow(0xe8ffff) : t < 0.5 ? 0x4aa4f0 : 0x7accff); } }
+    for (let i = 0; i <= 30; i++) { const t = i / 30; g.ell(3, 0, -12 - t * 10, 1, 3.4 * (1 - t) + 0.7, 0.9, glow(t > 0.6 ? 0xffffff : 0xffe070)); } for (let k = 0; k < 14; k++) { const a = (k / 14) * TAU, l = k % 2 ? 5 : 9; for (let i = 0; i < l; i++) g.set(4, Math.round(Math.cos(a) * i), Math.round(-23 + Math.sin(a) * i * 0.45), glow(i < 3 ? 0xffffff : 0xff9a30)); }
+  },
+  judgment(g) {
+    // noon, with the whole sky pointed at one place
+    g.ell(0, 0, 19, 3, 8.4, 8.4, (x, y, z) => glow(Math.hypot(y, z - 19) < 5 ? 0xffffff : 0xffd040)); for (let k = 0; k < 20; k++) { const a = (k / 20) * TAU, l = k % 2 ? 3 : 6; for (let i = 0; i < l; i++) g.box(-1, Math.cos(a) * (10 + i), 19 + Math.sin(a) * (10 + i), 0, Math.cos(a) * (10 + i), 19 + Math.sin(a) * (10 + i), glow(0xffb020)); }
+    [[-22, 7], [-13, 3], [-5, 6], [4, 3], [13, 6], [21, 3]].forEach(([y, z], k) => { const Y = y * 0.86 + (k % 2 ? 2 : -2); for (let i = 0; i <= 40; i++) { const t = i / 40; g.ell(1, y + (Y - y) * t, z - 3 - t * (z + 15), 0.6, 1.1, 1, glow(i % 5 < 2 ? 0xffffff : 0xffe070)); } g.ell(3, y, z, 2.6, 3.2, 3.2, (x, yy, zz) => (zz > z + 1 && yy < y ? glow(0xffffff) : 0x5ab4f8)); for (let q = 0; q < 9; q++) { const a = (q / 9) * TAU; tube(g, [3, Y, -18], [4, Y + Math.cos(a) * 4, -18 + Math.abs(Math.sin(a)) * 6], 1, 0.4, glow(q % 2 ? 0xff7a20 : 0xffe080)); } });
+    for (let y = -26; y <= 26; y++) for (let x = -4; x <= 6; x++) for (let z = -22; z <= -19; z++) g.set(x, y, z, z === -19 ? ((x * 5 + y * 3 + 90) % 7 < 2 ? 0x3a2a20 : 0x5a4434) : 0x3a2c24);
+  },
+  blackstorm(g) {
+    // black flame below, black lightning through it, and an eye that is not looking at you yet
+    for (let k = 0; k < 3; k++) for (let i = 0; i <= 120; i++) { const t = i / 120, a = (k / 3) * TAU + t * 3.6, r = 8 + t * 16, w = Math.sin((1 - t) * 2.6) * 3 + 0.6; g.ell(-2, Math.cos(a) * r, Math.sin(a) * r, 1, w, w, (x, y, z) => (Math.hypot(y, z) % 5 < 1 ? glow(0x8a50ff) : (y + z + 90) % 5 === 0 ? 0x5a4a90 : 0x201830)); }
+    g.ell(0, 0, 0, 4, 8.6, 8.6, (x, y, z) => (Math.hypot(y, z) > 7 ? GOLD[1] : Math.hypot(y, z) > 5.8 ? GOLD[0] : Math.abs(y) < 1.4 - Math.abs(z) * 0.1 ? 0x100808 : glow(Math.hypot(y, z) > 4 ? 0xff9020 : 0xffd840)));
+    for (const [P, c] of [[[[-24, 20], [-15, 13], [-18, 9], [-9, 5]], 0xffe890], [[[24, -18], [16, -13], [19, -8], [9, -4]], 0xffe890], [[[8, 25], [9, 17], [4, 15], [6, 9]], 0xc0a0ff], [[[-8, -25], [-10, -17], [-4, -15], [-6, -9]], 0xc0a0ff]]) for (let i = 0; i < 3; i++) tube(g, [5, ...P[i]], [5, ...P[i + 1]], 1.1, 0.9, glow(c));
+  },
+  dragonclaw(g) {
+    // out of the black fire, and in no hurry
+    const S = (x, y, z) => ((x * 3 + y * 2 + z * 5 + 300) % 11 < 2 ? 0x5a68a0 : (x + z + 200) % 4 === 0 ? 0x1c2240 : 0x323a66);
+    for (let k = 0; k < 15; k++) { const y0 = (k - 7) * 2.9, h = 25 + ((k * 7) % 5) * 3.4 - Math.abs(k - 7) * 1.7; for (let i = 0; i <= h * 2; i++) { const t = i / (h * 2), w = 4 * Math.sin(Math.pow(1 - t, 0.75) * Math.PI) + 0.5, y = y0 * (1 + t * 0.16) + Math.sin(t * 6 + k * 1.7) * 2.2, z = -15 + t * h * 1.36; for (let v = -w; v <= w; v++) g.set(-6 + (k % 3), Math.round(y + v), Math.round(z), Math.abs(v) > w - 1.2 ? glow(t > 0.6 ? 0xffc0ff : 0xc050ff) : Math.abs(v) > w - 2.4 ? 0x6a24b0 : 0x140a20); } }
+    tube(g, [-6, 5, 9], [5, 1, 2], 7, 5.6, S); g.ell(8, 0, 0, 5.4, 7.4, 6, S); for (let k = 0; k < 4; k++) g.ell(3 + k * 2.4, 2 - k * 0.6, 8.4 - k * 1.3, 1.2, 2, 1.8, k % 2 ? GOLD[1] : GOLD[2]);
+    for (const [y0, y1, z1, y2, z2] of [[-5, -13, 2, -15, -9], [-1.6, -5, -4, -6, -16], [2.4, 4, -4, 4, -16], [6, 12, 2, 13, -9]]) { tube(g, [10, y0, 0], [14, y1, z1], 2.7, 2.4, S); tube(g, [14, y1, z1], [16, y2, z2 + 5], 2.3, 1.8, S); g.ell(16, y1, z1 + 1, 1.4, 1.8, 1.8, GOLD[1]); tube(g, [16, y2, z2 + 5], [18, y2 * 0.94, z2 - 3], 1.7, 0.4, 0xfff4d8); }
+  },
+  hellwyrm(g) {
+    // the same dragon, with the fire let all the way out
+    const S = (x, y, z) => { const n = Math.sin(y * 0.8 + z * 0.5) + Math.sin(z * 0.9 - x * 0.6); return n > 1.25 ? glow(0xe070ff) : (x * 3 + y * 2 + z * 5 + 300) % 7 < 2 ? 0x3a2450 : 0x1a1028; };
+    const lick = (x, y, z, dy, dz, l, w0) => { for (let i = 0; i <= l * 2; i++) { const t = i / (l * 2), w = w0 * Math.sin(Math.pow(1 - t, 0.8) * Math.PI) + 0.5, Y = y + dy * t * l + Math.sin(t * 5 + y) * 1.3, Z = z + dz * t * l + t * t * 4; for (let a = -w; a <= w; a++) g.set(Math.round(x), Math.round(Y - dz * a), Math.round(Z + dy * a), Math.abs(a) > w - 1.1 ? glow(t > 0.65 ? 0xffd0ff : 0xd060ff) : Math.abs(a) > w - 2.2 ? 0x7a2cc0 : 0x180c26); } };
+    for (const q of [-1, 1]) for (let k = 0; k < 7; k++) { const a = 1.25 - k * 0.3; lick(-6 + (k % 2), q * 5, 1 - k * 1.2, q * Math.cos(a), Math.sin(a), 24 - Math.abs(k - 2) * 1.8, 3.6); }
+    tube(g, [0, 0, -24], [2, 0, 4], 8, 6, S); for (let k = 0; k < 7; k++) g.box(8, -3 + (k < 1 ? 1 : 0), -23 + k * 4, 9, 3 - (k < 1 ? 1 : 0), -21 + k * 4, k % 2 ? 0x54307a : 0x6a3c98);
+    g.ell(4, 0, 9, 7, 7.6, 6.6, S); for (const q of [-1, 1]) { tube(g, [9, q * 3.4, 8], [16, q * 2.4, 6], 2.6, 2.2, S); for (let v = 0; v < 4; v++) g.box(11, q * (2.2 + v), 11 + v * 0.7, 12, q * (2.2 + v), 12 + v * 0.7, glow(0xff50c0)); for (let i = 0; i <= 40; i++) { const t = i / 40; g.ell(2 - t * 3, q * (5 + t * 9), 13 + t * 14 - Math.sin(t * 3) * 1, 2.4 * (1 - t) + 0.4, 2.4 * (1 - t) + 0.4, 2.4 * (1 - t) + 0.4, t > 0.6 ? glow(0xe070ff) : i % 8 < 2 ? 0x54307a : 0x2a1a3c); } }
+    tube(g, [8, 0, 8.6], [16, 0, 7.4], 3.4, 2.6, S); for (const q of [-1, 1]) for (const x of [12, 14, 16]) g.box(x, q * 3, 2, x, q * 3, 4, 0xfff4f8); tube(g, [6, 0, -1], [14, 0, -5], 3.4, 2.6, S); g.ell(12, 0, 0.6, 4, 3.8, 3.4, (x, y, z) => glow(Math.hypot(y, z - 0.6) < 2 ? 0xffffff : 0xe080ff)); for (let i = 0; i <= 26; i++) { const t = i / 26; g.ell(16 + t * 3, Math.sin(t * 7) * 1.4, -1 - t * 18, 1, 2.4 + t * 3.4, 1.4, (x, y, z) => (Math.abs(y) > 1.4 + t * 3 ? 0x3a1460 : (i + Math.round(y) + 60) % 4 === 0 ? glow(0xffe0ff) : glow(0xb050f0))); }
+  },
+  dragonmail(g) {
+    // two of them, one suit of armour
+    const S = (x, y, z) => ((y + (Math.floor(z / 3) % 2 ? 2 : 0) + 100) % 4 === 0 || (z + 90) % 3 === 0 ? 0x1c2240 : 0x3c4680);
+    for (const q of [-1, 1]) { for (let k = 0; k <= 100; k++) { const t = k / 100, y = 8 + t * 19, top = 6 + Math.sin(Math.min(1, t * 1.25) * 1.9) * 19 - Math.max(0, t - 0.7) * 24, bot = -14 + t * 17 + Math.abs(Math.sin(t * Math.PI * 4)) * 5; for (let z = Math.min(bot, top); z <= top; z++) g.set(-7, Math.round(q * y), Math.round(z), z > top - 2 ? GOLD[1] : Math.abs((t * 4) % 1) < 0.1 ? GOLD[0] : z - bot < 2 ? glow(0x9a70ff) : 0x44348a); }
+      g.ell(0, q * 10, 5, 6, 5, 5, S); for (let k = 0; k < 3; k++) tube(g, [0, q * (10 + k * 1.6), 9 - k * 2], [-1, q * (13 + k * 2.6), 15 - k * 3], 1.7, 0.4, GOLD[2]); }
+    for (let z = -17; z <= 7; z++) { const w = z > 2 ? 10 - (z - 2) * 0.5 : z > -8 ? 8 + (z + 8) * 0.2 : 8 + (-8 - z) * 0.35; for (let y = -w; y <= w; y++) { const x = Math.round(6.4 * Math.sqrt(Math.max(0, 1 - (y / (w + 1)) ** 2))); g.box(x - 2, y, z, x, y, z, Math.abs(Math.abs(y) - w * 0.62) < 0.8 ? GOLD[1] : z === -8 || z === -9 ? GOLD[0] : S(x, Math.round(y), z)); } }
+    g.ell(7, 0, -1, 2, 4.4, 4.4, GOLD[1]); g.ell(9, 0, -1, 1, 3, 3, glow(0xc8f4ff)); for (const P of [[[-2, 4], [1, 0], [-1, -1], [2, -6]]]) for (let i = 0; i < 3; i++) tube(g, [10, ...P[i]], [10, ...P[i + 1]], 0.7, 0.6, glow(0xffe060));
+    g.ell(1, 0, 14, 5.6, 5.8, 6, S); for (const q of [-1, 1]) { g.box(6, q * 2.6 - 1, 13, 7, q * 2.6 + 1, 14, glow(0xffd020)); for (let i = 0; i <= 30; i++) { const t = i / 30; g.ell(0 - t * 2, q * (4.6 + t * 7), 17 + t * 9 - Math.sin(t * 3) * 1.6, 1.8 * (1 - t) + 0.4, 1.8 * (1 - t) + 0.4, 1.8 * (1 - t) + 0.4, i % 7 < 2 ? GOLD[0] : GOLD[2]); } } tube(g, [6, 0, 16], [7, 0, 10], 1, 2, GOLD[1]); for (let k = -1; k <= 1; k++) g.box(7, k * 2, 9, 7, k * 2, 9, 0xfff4d8);
+  },
+  deathstorm(g) {
+    // the whole sky is him
+    for (let z = -23; z <= 21; z++) { const t = (z + 23) / 44, R = 2.6 + Math.pow(t, 1.3) * 20, cy = Math.sin(z * 0.22) * 3.4 * (1 - t); for (let k = 0; k < R * 8; k++) { const a = (k / (R * 8)) * TAU, s = (a / TAU * 3 + z * 0.09) % 1; if (s < 0.2) continue; g.set(Math.round(Math.cos(a) * R * 0.6), Math.round(cy + Math.sin(a) * R), z, s < 0.3 ? glow(0x9a70ff) : s < 0.5 ? 0x5a5a98 : s > 0.86 ? 0x7a80b8 : (k + z + 90) % 7 === 0 ? 0x34386a : 0x1c2040); } }
+    for (const q of [-1, 1]) { for (let v = -4; v <= 4; v++) for (let u = 0; u < 3.4 - Math.abs(v) * 0.6; u++) g.box(14, q * 7 + v * 1.0, 9 + u + v * q * 0.5, 15, q * 7 + v * 1.0, 9 + u + v * q * 0.5, glow(0xffd020)); g.box(16, q * 6.6, 8, 16, q * 6.6, 12, 0x100808); for (let i = 0; i <= 40; i++) { const t = i / 40; g.ell(9 - t * 6, q * (10 + t * 13), 17 + t * 9 - Math.sin(t * 3) * 3, 2.3 * (1 - t) + 0.5, 2.3 * (1 - t) + 0.5, 2.3 * (1 - t) + 0.5, i % 8 < 2 ? GOLD[0] : GOLD[2]); } }
+    for (let k = 0; k < 7; k++) { const y = -9 + k * 3; for (let i = 0; i < 5; i++) { const w = 1.5 * (1 - i / 5); g.box(13, y - w, 3 - i, 14, y + w, 3 - i, 0xfff4e0); } }
+    for (const P of [[[-21, 6], [-15, -2], [-19, -6], [-13, -16], [-16, -18], [-12, -26]], [[21, 6], [15, -4], [19, -8], [12, -17], [16, -19], [11, -26]]]) for (let i = 0; i < 5; i++) { tube(g, [8, ...P[i]], [8, ...P[i + 1]], 1.9, 1.6, glow(0xe0d0ff)); tube(g, [10, ...P[i]], [10, ...P[i + 1]], 1, 0.7, 0x0c0818); }
+  },
+  truedragon(g) {
+    // all of him this time, and the village he is minding
+    const S = (x, y, z) => ((x * 3 + y * 2 + z * 5 + 300) % 11 < 2 ? 0x4a5684 : (y + z + 200) % 5 === 0 ? 0x161a30 : 0x282e50);
+    for (const q of [-1, 1]) { for (let k = 0; k <= 90; k++) { const t = k / 90, y = 5 + t * 23, top = 4 + Math.sin(Math.min(1, t * 1.25) * 1.9) * 18 - Math.max(0, t - 0.7) * 20, bot = -9 + t * 15 + Math.abs(Math.sin(t * Math.PI * 4)) * 5; for (let z = Math.min(bot, top); z <= top; z++) g.set(-6, Math.round(q * y), Math.round(z), z > top - 2 ? GOLD[1] : Math.abs((t * 4) % 1) < 0.1 ? GOLD[0] : (z - bot) < 2 ? 0x7a5ad8 : 0x3a2c74); }
+      tube(g, [2, q * 6, -4], [5, q * 9, -13], 4, 3, S); tube(g, [5, q * 9, -13], [8, q * 8, -20], 2.8, 2.4, S); for (let k = -1; k <= 1; k++) tube(g, [9, q * 8 + k * 2, -21], [13, q * 8 + k * 2.6, -22], 1.2, 0.5, 0xfff0d0); tube(g, [3, q * 6, 3], [9, q * 9, -2], 2.6, 2, S); for (let k = -1; k <= 1; k++) tube(g, [9, q * 9 + k * 1.4, -2], [12, q * 8.4 + k * 1.8, -5], 0.8, 0.4, 0xfff0d0);
+      for (let i = 0; i <= 26; i++) { const t = i / 26; g.ell(1 - t * 4, q * (3.4 + t * 8), 21 + t * 6 - Math.sin(t * 3) * 2, 1.7 * (1 - t) + 0.4, 1.7 * (1 - t) + 0.4, 1.7 * (1 - t) + 0.4, i % 6 < 2 ? GOLD[0] : GOLD[2]); } g.ell(8, q * 2.8, 18, 1, 1.4, 1.2, glow(0xffd020)); }
+    g.ell(1, 0, -4, 7, 8.6, 10, (x, y, z) => (x > 5 && Math.abs(y) < 5 ? (z % 3 === 0 ? GOLD[0] : GOLD[1]) : S(x, y, z))); tube(g, [2, 0, 4], [4, 0, 15], 5.4, 4, (x, y, z) => (x > 6 && Math.abs(y) < 3 ? (z % 3 === 0 ? GOLD[0] : GOLD[1]) : S(x, y, z))); g.ell(5, 0, 17.6, 5, 5, 4.4, S); g.ell(10, 0, 15.4, 4.4, 3.6, 2.6, S); for (const y of [-2.4, 2.4]) g.box(13, y, 11, 14, y, 13, 0xfffaf0); g.box(14, -1.6, 17, 14, -1.6, 17, 0x08080c); g.box(14, 1.6, 17, 14, 1.6, 17, 0x08080c);
+    for (let i = 0; i <= 50; i++) { const t = i / 50; g.ell(-3 + t * 6, 6 + Math.sin(t * 2.6) * 15, -13 - Math.sin(t * 3) * 9, 3.2 * (1 - t) + 0.6, 3.2 * (1 - t) + 0.6, 3.2 * (1 - t) + 0.6, S); }
+    for (let y = -27; y <= 27; y++) for (let x = -8; x <= 21; x++) if ((x - 6) ** 2 / 230 + y * y / 740 <= 1) g.box(x, y, -26, x, y, -24, (x * 5 + y * 3 + 200) % 7 < 2 ? 0x3f7a3a : 0x55984a);
+    for (const [x, y, c] of [[17, -14, 0xc84838], [19, -5, 0xd89030], [18, 5, 0xc84838], [16, 15, 0x4878c8], [9, -21, 0xd89030], [9, 21, 0xc84838]]) { g.box(x - 1, y - 2, -23, x + 1, y + 2, -20, 0xf0e2c4); g.box(x + 2, y, -23, x + 2, y, -22, 0x5a3a20); for (let k = 0; k < 4; k++) g.box(x - 2, y - 3 + k, -19 + k, x + 2, y + 3 - k, -19 + k, c); } for (const y of [-10, 10]) { g.box(19, y, -23, 19, y, -22, 0x6a4a2a); g.ell(19, y, -20, 1.6, 1.8, 2.2, 0x2f7a38); }
+  },
+  devour(g) {
+    // it has got as far as the tower
+    const S = (x, y, z) => ((x * 3 + y * 5 + z * 7 + 300) % 13 < 3 ? 0x3a1450 : z > 2 ? 0x8a3cb0 : 0x5c2480);
+    for (let y = -22; y <= 22; y++) for (let z = -18; z <= 12; z++) for (let x = -8; x <= 9; x++) { const d = (y / 22.6) ** 2 + ((z + 6) / 17) ** 2 + (x / 10) ** 2; if (d > 1 || z < -17) continue; const open = (y / 16) ** 2 + ((z + 2) / 11.5) ** 2 < 1; if (open && x > -5) { if (x === -4) g.set(x, y, z, 0x1a0418); continue; } g.set(x, y, z, S(x, y, z)); }
+    for (let k = 0; k < 26; k++) { const a = (k / 26) * TAU, l = k % 2 ? 4 : 6.4; for (let t = 0; t <= 1; t += 0.08) g.ell(8, Math.cos(a) * (16 - t * l), -2 + Math.sin(a) * (11.6 - t * l * 0.9), 0.8, 1.5 * (1 - t), 1.5 * (1 - t), 0xfff8e8); }
+    for (let z = -8; z <= 22; z++) for (let y = -5; y <= 5; y++) for (let x = -3; x <= 5; x++) { if (Math.hypot(x - 1, y) > 5.4) continue; const w = z > 5 && z < 10 && Math.abs(y) < 2 && x > 4; g.set(x + 1, y + z * 0.18, z, w ? glow(0xffd060) : (z % 4 === 0 || (y + (z >> 2) * 3 + 40) % 5 === 0) ? 0x6a6470 : 0xa8a0a8); }
+    for (let k = 0; k <= 9; k++) g.ell(2, 4.2 + k * 0.15, 23 + k, 1.2 + (9 - k) * 0.55, (9 - k) * 0.82, 0.6, k % 2 ? 0xc03a34 : 0x9a2824);
+    for (const [y, z, r] of [[-17, 6, 3.6], [17, 6, 3.6], [-9, 11, 2.4], [-20, -4, 2], [20, -5, 2.2]]) { g.ell(8, y, z, 2.4, r, r, glow(0xffe060)); g.box(11, y, z - r * 0.6, 11, y, z + r * 0.6, 0x180818); }
+  },
+  double(g) {
+    // half of somebody, and the other half coming along nicely
+    const N = (y, z) => y > 0.6 + Math.sin(z * 0.6) * 1.4, SK = 0xf0c8a4, SD = 0xd8a888, G1 = 0x7a5ad0, G2 = 0xa890f0, G3 = 0xd8ccff;
+    for (let y = -11; y <= 11; y++) for (let z = -13; z <= 13; z++) for (let x = -9; x <= 9; x++) { const d = (y / 10.4) ** 2 + ((z - 1) / 12.4) ** 2 + (x / 9.4) ** 2; if (d > 1 || d < 0.6) continue; g.set(x, y, z, N(y, z) ? (z > 8 ? G3 : (x + y * 3 + z * 5 + 90) % 9 === 0 ? glow(G3) : z < -4 ? G1 : G2) : x < 2 || z > 7 || y < -8.4 ? ((y + z + 60) % 3 ? 0x5a3420 : 0x7a4a2c) : y < -7 ? SD : SK); }
+    g.box(8, -6, 0, 10, -2, 2, 0xffffff); g.box(10, -5, 0, 10, -3, 2, 0x2a6a4a); g.box(10, -4, 1, 10, -4, 1, 0x101010); g.box(9, -7, 4, 10, -2, 4, 0x4a2a18); g.box(9, -1, -4, 11, 0, 0, SD); g.box(9, -5, -7, 10, 0, -7, 0xa84a48);
+    g.ell(9, 5, 1, 1.4, 2.6, 2.6, glow(0xffffff)); g.ell(10.4, 5, 1, 1, 1, 1.4, 0x2a1060); for (let k = 0; k < 6; k++) { const y = 2 + k * 1.7, l = 5 + (k * 5) % 9; for (let z = 0; z < l; z++) g.ell(5 - k * 0.4, y, -10 - z, 1, 1 - z / l * 0.4, 1, z > l - 2 ? glow(G3) : G2); }
+    for (let y = -14; y <= 14; y++) for (let z = -21; z <= -13; z++) for (let x = -5; x <= 5; x++) if (Math.abs(y) < 8 + (-13 - z) * 1.2 && Math.hypot(x, y * 0.4) < 6) g.set(x, y, z, N(y, z) ? (z % 3 ? G1 : G2) : Math.abs(y + 1) < 2 ? 0xf0e8d8 : 0x8a2a3a);
+  },
+  faceless(g) {
+    // nobody in particular; the face it wore last is in its hand
+    for (let y = -15; y <= 15; y++) for (let z = -20; z <= 17; z++) for (let x = -9; x <= 8; x++) { const w = z > -6 ? 12 : 12 + (-6 - z) * 0.7, d = z > -4 ? (y / 12) ** 2 + ((z - 2) / 15) ** 2 + (x / 9.4) ** 2 : (y / w) ** 2 + (x / 9) ** 2; if (d > 1 || d < 0.56) continue; const hole = (y / 8) ** 2 + ((z - 1) / 10.6) ** 2 < 1 && x > -1 && z > -10; if (hole) continue; g.set(x, y, z, (y * 3 + z + 90) % 7 === 0 ? 0x1c1430 : d > 0.9 && z > 8 ? 0x4a3a78 : 0x2c2048); }
+    g.ell(-1, 0, 1, 5, 7, 9, (x, y, z) => (y > 3 ? 0xc8c0d8 : z > 6 ? 0xffffff : 0xece6f6)); for (let k = 0; k < 5; k++) g.box(4, -3 + k * 1.4, -3 - (k === 2 ? 1 : 0), 4, -3 + k * 1.4, -3, 0xd8d0e4);
+    const K = off(g, 9, 9, -11); for (let y = -5; y <= 5; y++) for (let z = -6; z <= 6; z++) { if ((y / 5.4) ** 2 + (z / 6.6) ** 2 > 1) continue; const eye = z > 0 && z < 3 && Math.abs(Math.abs(y) - 2.4) < 1.2; K.set(eye ? 0 : 1 - Math.round(y * y * 0.05), y, z, eye ? 0x100818 : z < -2 && z > -5 && Math.abs(y) < 3 - Math.abs(z + 3) ? 0xc03050 : z > 4 ? 0x8a5a30 : 0xf0c8a4); }
+    tube(g, [6, 16, -18], [9, 13, -15], 2, 1.8, 0xece6f6); for (let k = 0; k < 3; k++) tube(g, [9, 13, -15 + k * 1.6], [11, 9.5, -14 + k * 2.2], 0.9, 0.7, 0xffffff);
+  },
+  flood(g) {
+    // the whole of it, coming over the wall, with all its eyes open
+    for (let y = -24; y <= 24; y++) { const t = (y + 24) / 48, top = -4 + Math.sin(t * 2.5) * 20 + Math.sin(y * 0.5) * 1.6, curl = Math.max(0, t - 0.35) * 9; for (let z = -20; z <= top; z++) { const u = (z + 20) / (top + 20), X = Math.round(curl * u + Math.sin(y * 0.4 + z * 0.3) * 1.2); for (let x = X - 3; x <= X; x++) g.set(x, y, z, u > 0.93 ? glow(0xf0ffb0) : (Math.round(z + y * 0.5) + 80) % 7 < 2 ? 0xa8e030 : u > 0.6 ? 0x70b820 : u > 0.3 ? 0x4a8c1c : 0x30641a); } }
+    for (const [y, z, r] of [[-3, 6, 3.4], [6, 9, 2.6], [-11, 0, 2.6], [12, 2, 3], [2, -3, 2.2], [-17, -7, 2], [9, -8, 2.4], [-6, -10, 2.6], [18, 7, 2]]) { const X = 4 + Math.max(0, (y + 24) / 48 - 0.35) * 5; g.ell(X, y, z, 1.8, r, r * 0.8, glow(0xfff8d0)); g.box(X + 2, y, z - r * 0.5, X + 2, y, z + r * 0.5, 0x1a2008); }
+    for (let k = 0; k < 11; k++) { const y = -22 + k * 4.6; g.ell(6, y, -20, 1.6, 2.2, 1.6 + (k % 3) * 0.6, glow(k % 2 ? 0xe8ff90 : 0x98dc30)); } for (const [y, z, r] of [[-17, 6, 1.4], [-11, 13, 1], [-5, 21, 1.6], [16, 22, 1], [21, 17, 1.4]]) g.ell(5, y, z, 0.8, r, r, glow(0xc8f060));
+    for (let y = -24; y <= -8; y++) for (let z = -20; z <= -14; z++) if (!((z === -14) && (y & 3) < 2)) g.box(7, y, z, 9, y, z, (z % 3 === 0 || (y + (z > -17 ? 2 : 0)) % 4 === 0) ? 0x5a5460 : 0x9a94a0);
+  },
+  swallow(g) {
+    // something with horns, on its way to being a skill
+    for (let k = 0; k < 900; k++) { const a = (k / 900) * TAU; for (let r = 18; r <= 22; r++) { const w = r + Math.sin(a * 5) * 0.8, z = Math.sin(a) * w; g.set(r > 20 ? -2 : r > 19 ? 0 : -1, Math.round(Math.cos(a) * w), Math.round(z), r === 22 ? 0xa8e4ff : r > 19 ? (z > 4 ? 0x70c0fa : 0x4a94e8) : 0x2c5cb8); } }
+    for (let y = -19; y <= 19; y++) for (let z = -19; z <= 19; z++) { const d = Math.hypot(y, z); if (d < 19) g.set(-4, y, z, d > 15 ? 0x1c3a80 : d > 10 ? 0x142a60 : 0x0e1c44); }
+    const B = 0xf0e8d0, D = 0xb8a888; g.ell(1, 0, 3, 4, 8, 6.6, (x, y, z) => ((y * 3 + z * 5 + 90) % 11 === 0 ? D : B)); g.box(-1, -4, -8, 4, 4, -2, B); for (let k = -4; k <= 4; k += 2) g.box(5, k, -8, 5, k, -5, D); g.box(5, -1, -3, 5, 1, -1, 0x141830);
+    for (const q of [-1, 1]) { g.ell(4.4, q * 3.6, 2, 1.4, 2.2, 2.2, 0x101430); g.ell(5.6, q * 3.6, 2, 0.8, 0.9, 0.9, glow(0xff6050)); for (let i = 0; i <= 26; i++) { const t = i / 26; g.ell(0, q * (7 + Math.sin(t * 2.2) * 6), 5 + t * 9, 2 * (1 - t) + 0.5, 2 * (1 - t) + 0.5, 2 * (1 - t) + 0.5, i % 5 < 1 ? 0x5a4a3a : 0x8a7050); } }
+    for (const [y, z, r] of [[-12, -9, 1.8], [12, -10, 1.4], [-14, 5, 1.2], [6, -14, 1.7], [14, 3, 1], [-4, -15, 1.1], [2, 16, 1.2]]) g.ell(1, y, z, 1, r, r, glow(0xa0e8ff)); for (let i = 0; i < 26; i++) { const a = 2.1 + i * 0.03; g.ell(1, Math.cos(a) * 20, Math.sin(a) * 20, 1, 1, 1, glow(0xffffff)); }
+  },
+  glutton(g) {
+    // black, turning, and there is always room
+    for (let k = 0; k < 4; k++) for (let i = 0; i <= 150; i++) { const t = i / 150, a = (k / 4) * TAU + t * 4.4, r = 25 * (1 - t) + 6, w = t > 0.72 ? 0.7 : 0.8 + Math.sin(t * 2.9) * 2.1; g.ell(-1 - (1 - t) * 2, Math.cos(a) * r, Math.sin(a) * r * 0.9, 0.8, w, w, t > 0.7 ? glow(0xff70d0) : k % 2 ? (i % 9 < 3 ? glow(0xb050ff) : 0x4a1a78) : (i % 9 < 3 ? glow(0x7a3af0) : 0x2c1050)); }
+    g.ell(0, 0, 0, 3, 8, 7.4, 0x05020a); for (let k = 0; k < 90; k++) { const a = (k / 90) * TAU; g.ell(2, Math.cos(a) * 8.4, Math.sin(a) * 7.8, 0.8, 0.8, 0.8, glow(k % 9 < 5 ? 0xffd0ff : 0xff60c0)); }
+    g.box(5, -17, 13, 6, -9, 15, 0x9a6a3a); g.box(4, -15, 9, 6, -13, 19, 0x7a5028); g.box(4, 12, 9, 7, 17, 13, 0xa8a0a8); g.box(4, 13, 14, 6, 15, 15, 0x8a8490); for (let k = 0; k < 12; k++) g.box(5, 15 + k * 0.4, -18 + k * 0.9, 6, 16 + k * 0.4, -18 + k * 0.9, k > 8 ? GOLD[1] : IRON[2]); for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU; g.box(4, -17 + Math.cos(a) * 4, -12 + Math.sin(a) * 4, 6, -17 + Math.cos(a) * 4, -12 + Math.sin(a) * 4, GOLD[i % 3]); }
+  },
+  flylord(g) {
+    // the lord of flies, crowned
+    for (const q of [-1, 1]) for (const [ang, len, wid] of [[0.95, 24, 6.4], [0.2, 20, 5.2]]) for (let i = 0; i <= len * 2; i++) { const t = i / (len * 2), w = Math.sin(Math.pow(t, 0.7) * Math.PI) * wid, cy = Math.cos(ang), cz = Math.sin(ang); for (let v = -w; v <= w; v += 0.5) { const y = 4 + t * len * cy - v * cz, z = 1 + t * len * cz + v * cy; g.set(-3, Math.round(q * y), Math.round(z), Math.abs(v) > w - 1 || i % 11 === 0 || Math.abs(v) < 0.4 ? 0x6a4a9a : glow((i + Math.round(v)) % 5 === 0 ? 0xe0a0ff : 0x9a70d0)); } }
+    for (let z = -20; z <= 0; z++) { const w = 6.4 * Math.sin(((z + 21) / 24) * Math.PI) + 1; g.ell(0, 0, z, w * 0.8, w, 0.7, (z + 40) % 4 < 1 ? glow(0xc040e0) : (z + 40) % 4 < 2 ? 0x120a1e : 0x2c1a44); }
+    g.ell(0, 0, 2, 6, 7, 6, (x, y, z) => ((y * y + z * 3 + 60) % 7 < 2 ? 0x4a2c70 : 0x1e1230)); g.ell(2, 0, 11, 5, 6, 5, 0x1e1230);
+    for (const q of [-1, 1]) { g.ell(4, q * 5, 12, 4, 4.2, 5, (x, y, z) => ((y + z + x + 90) % 3 === 0 ? 0x8a0c28 : glow(z > 13 ? 0xff7060 : 0xe82040))); tube(g, [6, q * 1.6, 8], [8, q * 2.4, 3], 1, 0.6, 0x120a1e); for (const [z, l] of [[3, 9], [-1, 11], [-5, 12]]) { tube(g, [3, q * 6, z], [6, q * (6 + l * 0.7), z - 4], 1, 0.8, 0x120a1e); tube(g, [6, q * (6 + l * 0.7), z - 4], [6, q * (5 + l), z - 11], 0.8, 0.5, 0x2c1a44); } }
+    const K = off(g, 1, 0, 16); for (let a = 0; a < 90; a++) { const t = (a / 90) * TAU, p = Math.abs(((a / 90) * 6) % 1 - 0.5) * 2, h = 3 + p * 6; for (let z = 0; z <= h; z++) K.set(Math.round(Math.cos(t) * 3.4), Math.round(Math.sin(t) * 6), z, z < 1 || z > h - 1 ? GOLD[2] : GOLD[1]); } K.ell(4, 0, 2, 1, 1.2, 1.2, glow(0xc040ff));
+  },
+  mind(g) {
+    // a voice that has already worked it out: rings of reckoning about a clear stone
+    const ring = (r, X, c1, c2, gap, tick) => { for (let k = 0; k < r * 12; k++) { const a = (k / (r * 12)) * TAU; if (((a / TAU) * gap) % 1 < 0.14) continue; g.set(X, Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r), glow(c1)); if (((a / TAU) * tick) % 1 < 0.3) { g.set(X, Math.round(Math.cos(a) * (r - 1.4)), Math.round(Math.sin(a) * (r - 1.4)), glow(c2)); g.set(X, Math.round(Math.cos(a) * (r - 2.4)), Math.round(Math.sin(a) * (r - 2.4)), glow(c2)); } } };
+    ring(23, -3, 0x40a0ff, 0x2868c0, 3, 36); ring(17, -1, 0x80e0ff, 0x4090e0, 4, 20); ring(11.5, 1, 0xc8f8ff, 0x70c8ff, 2, 14);
+    for (let z = -8; z <= 8; z++) { const w = 6 * (1 - Math.abs(z) / 8.6); for (let y = -w; y <= w; y++) for (let x = 0; x <= Math.max(0, (w - Math.abs(y)) * 0.8); x++) g.set(x + 2, Math.round(y), z, glow(y < -w * 0.3 ? 0xffffff : z > 0 ? 0xa0ecff : y > w * 0.4 ? 0x3a80e0 : 0x68c0ff)); }
+    const pane = (Y, Z, w, h, seed) => { g.box(4, Y, Z, 4, Y + w, Z + h, 0x123060); for (let y = Y; y <= Y + w; y++) for (const z of [Z, Z + h]) g.set(5, y, z, glow(0x60c8ff)); for (let z = Z; z <= Z + h; z++) for (const y of [Y, Y + w]) g.set(5, y, z, glow(0x60c8ff)); for (let z = Z + 2; z < Z + h - 1; z += 2) for (let y = Y + 2; y < Y + 2 + (w - 3) * (0.45 + ((z * seed) % 5 + 5) % 5 * 0.13); y++) g.set(5, y, z, glow(0xe0fbff)); };
+    pane(-24, 6, 11, 11, 3); pane(13, 8, 11, 8, 7); pane(12, -18, 12, 10, 5); pane(-23, -16, 10, 7, 2);
+  },
+  seraph(g) {
+    // six wings, and an answer to everything between them
+    // an arm of light, and feathers hanging from it, longest at the tip
+    const wing = (q, ang, len, c, hang) => { const A = (t) => [6 + t * len * Math.cos(ang), 1 + t * len * Math.sin(ang) + Math.sin(t * Math.PI) * 4]; for (let k = 0; k <= 9; k++) { const [y, z] = A(k / 9), a = ang - hang + (k / 9) * hang * 0.72, l = 8 + k * 1.75; for (let i = 0; i <= l; i += 0.4) { const t = i / l; g.ell(-3 - (k % 2), q * (y + Math.cos(a) * i), z + Math.sin(a) * i, 0.4, t > 0.85 ? 0.5 : 1.2, t > 0.85 ? 0.5 : 1.2, t > 0.78 ? c[0] : k % 2 ? c[1] : glow(c[2])); } } for (let i = 0; i <= 40; i++) { const [y, z] = A(i / 40); g.ell(-1, q * y, z, 1, 1.5 - i * 0.015, 1.5 - i * 0.015, i % 8 === 0 ? c[1] : glow(0xffffff)); } };
+    for (const q of [-1, 1]) { wing(q, 1.0, 24, [0xc88a18, 0xf0c050, 0xffeaa0], 1.5); wing(q, 0.16, 21, [0xb84820, 0xf08850, 0xffc898], 1.2); wing(q, -0.62, 16, [0xa83068, 0xe870a0, 0xffb8d8], 0.95); }
+    g.ell(3, 0, 1, 6, 7.6, 7.6, (x, y, z) => glow(Math.hypot(y + 2, z - 3) < 2.4 ? 0xffffff : z < -1 ? 0x70c8ff : 0xc8f4ff)); for (let k = 0; k < 120; k++) { const a = (k / 120) * TAU; g.set(4 + Math.round(Math.sin(a) * 3), Math.round(Math.cos(a) * 9), Math.round(1 + Math.sin(a) * 3), glow(0xffd860)); g.box(3, Math.cos(a) * 7, 18 + Math.sin(a) * 2, 4, Math.cos(a) * 7, 19 + Math.sin(a) * 2, glow(0xffe070)); }
+  },
+  stormwyrm(g, m) {
+    // the storm dragon's head, sideways on, in a good mood
+    const S = (x, y, z) => ((x * 3 + y * 2 + z * 5 + 300) % 11 < 2 ? 0x4a5684 : (y + z + 200) % 5 === 0 ? 0x1a1e34 : 0x2a3050), GD = [0x9a7414, 0xe0b030, 0xffe890];
+    tube(g, [-2, 12, -22], [0, 8, -4], 9, 7.4, S); g.ell(0, 5, 4, 7, 9, 7.6, S); g.ell(0, -8, 3, 5.4, 11, 4.4, S); g.ell(0, -16, 3, 4.6, 5, 3.6, S); tube(g, [0, 2, -5], [0, -15, -7], 3.6, 2.2, S); g.box(-3, -16, -3, 3, 0, -2, 0x8a1c30);
+    for (let k = 0; k < 7; k++) for (const x of [-4, 4]) { for (let t = 0; t < 3.4; t += 0.5) g.box(x, -18 + k * 2.6 - (1 - t / 3.6), 0 - t, x, -18 + k * 2.6 + (1 - t / 3.6), 0 - t, 0xfff6e0); if (k > 0) for (let t = 0; t < 2.6; t += 0.5) g.box(x, -17 + k * 2.6 - (1 - t / 2.8), -5.4 + t, x, -17 + k * 2.6 + (1 - t / 2.8), -5.4 + t, 0xe8dcc0); }
+    g.ell(6.4, 0, 6.4, 1.2, 2.8, 1.8, glow(0xffd020)); g.box(8, 0, 5, 8, 0, 8, 0x100808); g.box(5, -4, 8, 7, 3, 9, GD[1]); g.box(4, -19, 4, 5, -18, 5, 0x0c0e18);
+    for (const [sx, b, up, l] of [[3, 7, 9, 24], [4, 9, 4, 17]]) for (let i = 0; i <= 50; i++) { const t = i / 50, r = 2.7 * (1 - t) + 0.4; g.ell(sx, b + t * l * 0.8, up + t * l * 0.5 + Math.sin(t * 3) * 3, r, r, r, i % 8 < 2 ? GD[0] : t > 0.8 ? GD[2] : GD[1]); }
+    for (let k = 0; k < 6; k++) tube(g, [2, 11 + k * 1.1, 2 - k * 4.4], [1, 20 + k * 0.8, 6 - k * 4.4], 1.9, 0.4, k % 2 ? GD[1] : 0x4a5684);
+    const bolt = (P, c, w) => { for (let i = 0; i < P.length - 1; i++) tube(g, [7, ...P[i]], [7, ...P[i + 1]], w, w * 0.8, glow(c)); };
+    bolt([[-20, 24], [-13, 17], [-17, 14], [-8, 9]], 0x90e8ff, 0.9); bolt([[-24, -8], [-17, -12], [-20, -16], [-10, -22]], 0xfff0a0, 0.9); bolt([[-3, 25], [-1, 19], [-6, 18], [-2, 13]], 0xfff0a0, 0.8); bolt([[20, -10], [15, -14], [19, -18], [13, -24]], 0x90e8ff, 0.8);
+  },
   moon(g, m) { const c = { gold: 0xffe080, silver: 0xd8e8ff, violet: 0xff80e0 }[m] || 0xffe080; for (let y = -10; y <= 10; y++) for (let z = -10; z <= 10; z++) if (Math.hypot(y, z) <= 10.2 && Math.hypot(y - 5, z - 2) > 8.6) for (const x of [0, 1]) g.set(x, y, z, x ? glow(c) : dark(c, 0.7)); },
   horns(g, m) {
     const [c, d, tip] = { demon: [0x3a1a20, 0x220e14, 0xe04030], dragon: [0xd8c8a0, 0xa08c60, 0xfff4d0], beast: [0x8a7050, 0x5e4a34, 0xe8dcc0] }[m] || [0x3a1a20, 0x220e14, 0xe04030];

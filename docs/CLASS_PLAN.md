@@ -18,7 +18,7 @@ filled. They are my picks unless the owner says otherwise.
 - **Bodies:** every racial advancement and awakening has its own model, for all 15 races. Jobs do not change the body.
 - **Names:** advancements and awakenings have a male and a female name where it makes sense (listed below). Names must be ones an average player understands at a glance, and an awakening should not repeat the
   advancement's word.
-- **Guests have only their own classes, but for Frieren, Trap Trick and Rudeus, who have generic ones and their race's as well** (Frieren, Trap Trick, Rudeus, Rimuru: see "Guests and story companions"). "Vampire Hunter" is kept free for a future
+- **Guests have their own classes and their race's; Frieren, Trap Trick and Rudeus have generic ones as well, Rimuru none** (Frieren, Trap Trick, Rudeus, Rimuru: see "Guests and story companions"). "Vampire Hunter" is kept free for a future
   guest of the owner's.
 - Existing saves must keep working; existing player characters start again at level 1 (see below).
 
@@ -380,10 +380,10 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
 - A world already far along may have lost some mentors for good before its players ever look for them.
 
 ## Guests and story companions (the owner's rules)
-- **Guests have only classes of their own, 100 levels of them** (Frieren, Trap Trick and Rudeus are the exceptions, see below). No generic class. At level 100 they have all of it, so there is nothing to mix (but for Trap Trick, who has 120 levels to choose 100 from).
+- **Guests have classes of their own, and their race's lines.** Frieren, Trap Trick and Rudeus have generic classes as well; Rimuru has none. Each has far more than 100 levels to choose from. **A guest's summon (Trap Trick's cat, Rimuru's Tempest Dragon) has a base class and a true awakening of its own (the owner's rule).**
   | Guest | Own levels today | To do |
   |---|---|---|
-  | Rimuru | 100, on one road | four lines side by side, see below |
+  | Rimuru | 100, on one road | three bases of three branches, the Tempest Dragon as a summon with a line of its own, and the slime race's lines; no generic class: see below |
   | Trap Trick | 120 | gains generic classes too (the owner's rule), and her own become three bases of three branches: see below |
   | Frieren | 80 (the rest is Arcane Magic Caster 15, Archmage 5, Warrior 1, Alchemist 1) | keeps all nine, and gains generic classes and the elf's: see below |
   | Rudeus | 85 (the rest is Arcane Magic Caster 15) | gains generic classes too (the owner's rule), and his own become three bases of three branches: see below |
@@ -429,7 +429,7 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   **Trap Trick (the owner's rule: she gets generic classes too). Everything below is approved, names and pictures too.** The same rules as Frieren's:
   - Generic: Thief, Seer and Bard, all their advancements and awakenings open, advancing from whichever the player likes. (Not Arcane Mage: its Illusionist is what her own
     Phantom Illusionist already is.) Bard's rule about Bard gear must not take her deck, umbrella and dress away.
-  - Her own: four bases of three branches. **The cat is a base class of its own, hers alone, and no branch of any other (the owner's rule).** The six classes of the owner's sheet that had been folded into others come back
+  - Her own: three bases of three branches, and the cat's. **The cat is a base class of its own, hers alone, and no branch of any other (the owner's rule).** The six classes of the owner's sheet that had been folded into others come back
     as classes of their own (Paradox Magician, Black Card Sorceress, Court of Fools, Carnival Arcanist, Mistress of Illusions, Wonderland Witch). She keeps every
     skill she has: each goes to the class it belongs with.
     | Base (15) | Advancement (10) → true awakening (5) | How it plays |
@@ -446,7 +446,9 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
     | Cat's Paw (all of it about the cat) | Alley Hunter → Shadow Panther (new) | her cat grows huge and does the hunting |
     | | Lucky Cat → Keeper of Nine Lives (new) | her cat brings luck, and brings the fallen back |
     | | Moonlight Stray (new) → Cheshire Trickster | she and her cat vanish, swap places and pounce |
-    All four bases may be maxed: 60, and one of them fully advanced makes 95, so 5 are left over.
+    **Her cat's line stands by itself (the owner's rule):** Cat's Paw is a summon's class, with a true awakening of its own that does not count against hers. So she may have
+    four kinds of true awakening: one generic, one human, one of her own, one of the cat's. (Each whole line is 30 levels, so 100 levels hold three of the four.)
+    The cat can advance as well as one of her own three bases. Among those three: all may be maxed, advancements from one, one true awakening.
     Class pictures, no two alike: Magician `cross|wand:iron,hat:black|ff90d0`; Fate Dealer `cross|dice:ivory,card:gold|ffe090`; Queen of Spades `cross|crown:gold,card:black|e04070`; Black Card Sorceress `trio|card:black,skull:dark,skull:dark|b060ff`; Paradox Magician `trio|hourglass:gold,card:violet,card:red|ffd0a0`; Arcane Harlequin `one|cap:blue|90b0ff`; Court of Fools `fan|cap:pink,cap:gold,cap:blue|ffd0f0`; Carnival Arcanist `up|tent:red|ffb060`; Phantom Illusionist `up|door:garden|ffb0e0`; Mistress of Illusions `up|mirror:eye|d0a0ff`; Masquerade Sorceress `pair|mask:gold,mask:white|ffc0e0`; Wonderland Witch `trio|mushroom:red,card:red,moon:gold|90ffb0`; Wicked Wonder `up|spiral:violet|ff70e0`; Trapeze Artist `up|trapeze:swing|80b0ff`; Star of the Big Top `up|bigtop:star|ffd070`; Alley Hunter `pair|slash:pink,paw:cat|ff80a0`; Shadow Panther `up|panther:night|b060ff`; Lucky Cat `up|bell:gold|ffd070`; Keeper of Nine Lives `up|lives:nine|ff90b8`; Moonlight Stray `cross|moon:silver,cat:sit|b0c0ff`. (Her other classes have theirs already.)
   - Race: a human like any other: Human 15, then one of Champion/Heroine, Gifted/Demigoddess, Survivor/Immortal. She keeps her own looks.
   **Rudeus (the owner's rule: he gets generic classes too, the ones of all sixteen that fit him most). Everything below is approved, names and pictures too.** The same rules as Frieren's:
@@ -469,10 +471,30 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
     All three bases and one of them fully advanced make 80, so 20 are left over.
     Class pictures for the new ones: Quagmire `up|mud:mire|c09060`; Storm Emperor `up|cloud:emperor|a090ff`; Lord of Winter `up|snow:flake|a0d0ff`; MK Zero Pilot `up|mech:zero|a0f0ff`; Stone Gunner `up|gatling:steel|ffb060`; One-Man Arsenal `trio|gatling:gold,cannon:iron,cannon:iron|ffd070`; Figurine Carver `up|figurine:stone|d8c8a0`; Stone Legion `trio|figurine:gold,figurine:dark,figurine:stone|e8d0a0`; Demon Eyes `up|eye:demon|e060ff`; Foresight Fighter `pair|eye:demon,fist:leather|ff90d0`; Untouchable `up|echo:three|80e0ff`; Farsight Marksman `up|scope:glass|90c8f0`; Horizon Breaker `up|slug:stone|ffc080`; Magic Disruptor `up|absorb:stone|b080ff`; Spell Eater `up|maw:hydra|60e0c0`.
   - Race: a human like any other: Human 15, then one of Champion/Hero, Gifted/Demigod, Survivor/Immortal. He keeps his own looks.
-  **Rimuru changes to four lines, side by side (approved), 100 in all;** the player chooses which one grows, from level 1:
-  Slime 15, Demon Slime 10, Master Slime 5 (body, healing, evolution); Predator 15, Gluttony 10, Beelzebuth 5 (devouring, absorbing skills);
-  Great Sage 15, Raphael 5 (magic, MP, fusing skills); Storm Dragon's Friend 20 (black lightning and black flame). It replaces the one road of
-  seven stages he has today. He keeps every skill he has and still absorbs skills from monsters. While he wanders alone he grows by himself.
+  **Rimuru (the owner's rules): only his own classes, his dragon's and the slime race's. No generic class.** It replaces the one road of seven stages he has today.
+  - His own: three bases of three branches, as the other guests have. All three bases may be maxed, advancements from one of them, one true awakening. (Names, pictures and how each plays: (review), shown to the owner.)
+    | Base (15) | Advancement (10) → true awakening (5) | How it plays |
+    |---|---|---|
+    | Tempest Slime | Demon Slime → Master Slime | his body evolves: tougher, and always healing |
+    | | Mimic Slime → Thousand Shapes | turns into the beasts he has eaten |
+    | | Split Slime → Slime Swarm | splits into copies that fight beside him |
+    | Predator | Gluttony → Beelzebuth | devours foes whole and keeps their skills |
+    | | Soul Taker → Harvest King | finishes weak foes, and each one makes him stronger |
+    | | Thread Weaver → World Weaver | steel thread that ties foes up and cuts them |
+    | Great Sage | Skill Fuser → Raphael | fuses two skills into one stronger skill |
+    | | Covenant Keeper → Uriel | barriers for his team, prisons for the enemy |
+    | | Lens Mage → Megiddo | sunlight bent through water into piercing beams |
+  - **The Tempest Dragon (the owner's rule): a base class of its own, treated as Trap Trick's cat is.** The base unlocks the Storm Dragon as a summon; the branches are the ways *the dragon* evolves,
+    and the dragon has a true awakening of its own, which does not count against Rimuru's. (It takes the place of Storm Dragon's Friend; the black lightning and black flame are the dragon's now.)
+    | Base (15) | Advancement (10) → true awakening (5) | How it plays |
+    |---|---|---|
+    | Tempest Dragon | Thunder Dragon → Storm Dragon | black lightning over the whole field |
+    | | Black Flame Dragon → Hellfire Dragon | black fire on one foe that never goes out |
+    | | Armored Dragon → Colossal Dragon | grows huge and takes the blows for the team |
+  - Race: the slime race's own lines (the owner's rule): Slime 15, then one of Predatory Slime/Devourer, Doppelganger/Faceless, Acid Ooze/Living Flood. Its Slime is a class apart from Tempest Slime.
+  - So he may have three true awakenings: his own, the dragon's and the slime's (30 + 30 + 30, and 10 left over). (review) Three branches of one base, his or the dragon's, are 50.
+    He keeps every skill he has and still absorbs skills from monsters. While he wanders alone he grows by himself.
+    Class pictures, no two alike: Tempest Slime `up|slime:blue|70b8ff`; Demon Slime `up|slime:demon|d060ff`; Master Slime `up|slime:master|ffe080`; Mimic Slime `up|gel:wolf|8098d0`; Thousand Shapes `up|gel:beasts|ffb060`; Split Slime `up|gel:split|80d0ff`; Slime Swarm `up|gel:swarm|ffe080`; Predator `up|swallow:horns|50a0ff`; Gluttony `up|glutton:black|a040ff`; Beelzebuth `up|flylord:crown|e04080`; Soul Taker `up|merciless:hand|60a0e0`; Harvest King `up|harvest:scythe|c080ff`; Thread Weaver `up|spider:web|a0b0d0`; World Weaver `up|weaver:world|90c0ff`; Great Sage `up|mind:sage|60d0ff`; Skill Fuser `up|fuse:two|d090ff`; Raphael `up|seraph:six|ffd890`; Covenant Keeper `up|covenant:lock|70c8ff`; Uriel `up|bastion:cube|ffd870`; Lens Mage `up|lens:drop|ffd070`; Megiddo `up|judgment:noon|ffb840`; Tempest Dragon `up|stormwyrm:head|80b0ff`; Thunder Dragon `up|blackstorm:eye|9060ff`; Storm Dragon `up|deathstorm:eyes|8080ff`; Black Flame Dragon `up|dragonclaw:flame|c060ff`; Hellfire Dragon `up|hellwyrm:fire|e060ff`; Armored Dragon `up|dragonmail:storm|ffd060`; Colossal Dragon `up|truedragon:storm|ffd060`; Slime (race) `up|gel:plain|50d0b8`.
   (review) His bodies follow his whole level, as today (human shape at 5, the last one at 75), whichever lines he grows: a slime cannot hold a sword.
   **Rimuru and swords (the owner's rule, in the game since #381).** Any sword in his hands uses Intelligence in place of whatever it used before.
   Whatever the old generic classes gave them (spells, and Frieren's +10% HP from Warrior) moves into the new ones, so nobody gets weaker.

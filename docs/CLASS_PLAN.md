@@ -83,6 +83,11 @@ Golemsmith borrows the piloted-suit idea; Rudeus's own suits stay exactly as the
 | Intelligence or Wisdom, whichever the wielder casts with | Wand |
 | Charisma | Instruments |
 
+**Every staff is a ranged weapon.** None is swung as a blunt weapon any more: a staff fires a bolt of magic. (draft) The bolt is
+arcane, or the staff's own element where it has one (Winter's Breath: cold); two hands, 6 cells, against a wand's one hand and 4.
+To follow from it when building: the Monk's Flurry of Blows and Rising Dragon take bare fists only, the Ash Quarterstaff stops
+being a melee staff, and Mare's Full Swing stays his own skill.
+
 (draft) Eight new kinds, each with the full range from common to three Legendaries and one World weapon: Scepter (Wisdom, holy;
 healers), Rapier (Dexterity, piercing; Duelist), Scythe (the better of Strength and Intelligence, slashing; Grim Reaper, Black
 Mage), Javelin (Dexterity, piercing; Javelineer), Warhammer (Strength, blunt; Engineer, Forge Warrior), Crystal Orb

@@ -102,7 +102,7 @@ let G = null;
 const geos = () => G || (G = {
   plane: new THREE.PlaneGeometry(1, 1), flat: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), box: new THREE.BoxGeometry(1, 1, 1), cone: new THREE.CylinderGeometry(0, 0.5, 1, 4, 1).translate(0, 0.5, 0),
   tube: new THREE.CylinderGeometry(1, 1, 1, 28, 1, true).translate(0, 0.5, 0), ball: new THREE.IcosahedronGeometry(1, 3), rock: new THREE.IcosahedronGeometry(1, 1), hemi: new THREE.SphereGeometry(1, 28, 12, 0, TAU, 0, Math.PI / 2), link: new THREE.TorusGeometry(0.5, 0.17, 5, 8),
-  dart: new THREE.CylinderGeometry(0, 0.5, 1, 4, 1).rotateX(Math.PI / 2), ring: new THREE.RingGeometry(0.86, 1, 48), thin: new THREE.RingGeometry(0.955, 1, 48), hoop: new THREE.TorusGeometry(1, 0.05, 4, 24), coil: new THREE.TorusGeometry(1, 0.13, 5, 18),
+  hex: new THREE.CircleGeometry(1, 6), hexrim: new THREE.RingGeometry(0.88, 1, 6, 1), hexlip: new THREE.RingGeometry(0.98, 1.2, 6, 1), dart: new THREE.CylinderGeometry(0, 0.5, 1, 4, 1).rotateX(Math.PI / 2), ring: new THREE.RingGeometry(0.86, 1, 48), thin: new THREE.RingGeometry(0.955, 1, 48), hoop: new THREE.TorusGeometry(1, 0.05, 4, 24), coil: new THREE.TorusGeometry(1, 0.13, 5, 18),
 });
 // a crescent: a cut's trail, thin at both ends and lit at its leading edge (vertex colours: additive black is nothing)
 const CRES = new Map();
@@ -343,6 +343,29 @@ export class Forms {
   ward(pos, r, E, life) { // a shell of plates closing round someone
     const t = wardTex(); this.mesh(geos().ball, lum(E.a, { map: t, a: 0.6 }), life, (m, k, tt) => { m.position.copy(pos); m.rotation.y = tt * 0.7; m.scale.setScalar(r * (k < 0.25 ? 1.7 - 0.7 * eo(k / 0.25) : 1)); m.material.opacity = 0.7 * inOut(k, 0.2, 0.55); });
     this.mesh(geos().ball, lum(E.b, { a: 0.16 }), life, (m, k) => { m.position.copy(pos); m.scale.setScalar(r * 0.97 * eo(Math.min(1, k * 4))); m.material.opacity = 0.2 * inOut(k, 0.2, 0.5); });
+  }
+  // Frieren's defensive magic: a wall of six-sided panels of light on a bow round `at`, facing yaw. It goes up panel by
+  // panel from the middle, each clicking into place, and goes the way it came. span: how far round it goes (TAU: all the
+  // way); open: panels left out (a set of indexes), for what is fired out through them. Returns where the panels stand.
+  hexwall(at, yaw, rad, E, life, o = {}) {
+    const clamp01 = (x) => Math.max(0, Math.min(1, x));
+    const g = geos(), s = o.size || 0.44, dx = s * 1.5, dy = s * Math.sqrt(3), span = o.span || 2, all = span > 6, rows = o.rows || 3, cols = all ? Math.max(8, Math.round(TAU * rad / dx / 2) * 2) : Math.max(3, Math.round(span * rad / dx) | 1), st = all ? TAU / cols : dx / rad, P = [];
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const odd = i & 1, a = yaw + (i - (all ? 0 : (cols - 1) / 2)) * st, y = s * 0.95 + (j + (odd ? 0.5 : 0)) * dy, edge = !all && (i === 0 || i === cols - 1);
+      if (edge && (j === 0) === !odd && rows > 2 && (i + j) % 2) continue; // a ragged edge: it is made of panels, not cut from a sheet
+      const lean = o.dome ? Math.max(0, (y - s * 2) / (rows * dy)) * 0.7 : 0, rr = rad * Math.cos(lean), k = all ? Math.abs(((i / cols + 0.5) % 1) - 0.5) * 2 : Math.abs(i - (cols - 1) / 2) / cols;
+      P.push({ x: at.x + Math.sin(a) * rr, y: at.y + y, z: at.z + Math.cos(a) * rr, a, lean, t: k * 0.55 + j * 0.09 + ((i * 7 + j * 3) % 5) * 0.02, i: P.length });
+    }
+    const on = o.open ? P.filter((p) => !o.open.has(p.i)) : P, n = on.length, inn = 0.3 / life, out = 1 - 0.28 / life;
+    const put = (z, grow) => (d, i, k, t) => {
+      const p = on[i], u = clamp01((k - p.t * inn) / (inn * 0.55)), w = clamp01((k - out - p.t * (1 - out) * 0.5) / ((1 - out) * 0.5)), q = (u < 1 ? eo(u) * (1 + Math.sin(u * Math.PI) * 0.22) : 1) * (1 - w) * (1 + Math.sin(t * 5 + p.x + p.y * 2) * 0.012);
+      d.rotation.order = 'YXZ'; d.rotation.set(-p.lean, p.a, 0); const push = z + (1 - u) * 0.5 + w * 0.35;
+      d.position.set(p.x + Math.sin(p.a) * push, p.y, p.z + Math.cos(p.a) * push); d.scale.setScalar(Math.max(1e-4, s * grow * q));
+    };
+    this.many(g.hex, lum(E.a, { a: 0.26 }), n, life, put(0, 0.93), (i) => [E.a, 0xffffff, E.b][(i * 5) % 3]);
+    this.many(g.hexrim, lum(E.b, { ink: true, a: 0.95 }), n, life, put(0.01, 0.96));
+    this.many(g.hexlip, lum(E.a, { a: 0.5 }), n, life, put(0.02, 0.96));
+    return P;
   }
   streaks(a, b, E, n, life) { this.many(geos().box, lum(0xffffff, { a: 0.8 }), n, life, (d, i, k) => { const s = ((i * 37) % n) / n, u = (i * 0.618) % 1; d.position.copy(a).lerp(b, 0.15 + u * 0.6 + k * 0.3); d.position.y += (s - 0.3) * 1.6; d.lookAt(b.x + (b.x - a.x) * 2, d.position.y, b.z + (b.z - a.z) * 2); d.position.x += Math.sin(i * 9) * 0.35; d.scale.set(0.02, 0.02, (0.5 + u) * (1 - k) + 1e-4); }, (i) => (i % 2 ? E.a : E.b)); }
   // a heart in the hand, that beats twice and is crushed at 0.6 of its life

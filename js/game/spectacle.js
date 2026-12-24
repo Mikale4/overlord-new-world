@@ -237,6 +237,38 @@ export class Spectacle {
   async f_darkheal(C) { const { v, F } = this, t = C.tm || C.m, p = t.position.clone(); F.circle(p, 1, C.E, 1.1, { kind: 'dark', seed: C.seed }); F.stream(0.6, 60, () => F.gather(v.chest(t), 1.5, 1, C.E, 0.4)); F.column(p, 0.5, 2.6, { a: C.E.a, b: C.E.c }, 0.8, { rise: true }); await v.wait(0.3); }
   async f_cleanse(C) { const { v, F } = this, t = C.tm || C.m, p = C.wide ? C.c : t.position.clone(), r = C.wide ? Math.min(5, C.r) : 0.8, h = t.userData.height || 1.8; for (let i = 0; i < 3; i++) F.mesh(F.g.ring, new THREE.MeshBasicMaterial({ color: i ? C.E.a : 0xffffff, transparent: true, side: 2, depthWrite: false, toneMapped: false }), 0.8, (m, k) => { const u = Math.max(0, k * 1.3 - i * 0.12); m.rotation.x = -Math.PI / 2; m.position.set(p.x, p.y + 0.1 + Math.min(1, u) * (h + 0.3), p.z); m.scale.setScalar(r * (1 - 0.2 * Math.sin(u * 3))); m.material.opacity = u <= 0 || u > 1 ? 0 : 0.9; }); F.rise(p, r, 24, C.E, { v: 1.6 }); await v.wait(0.35); }
   async f_revive(C) { const { v, F } = this, p = C.at; this.dusk(0.6, 1.6); F.circle(p, 1.5, C.E, 1.6, { kind: 'holy', seed: C.seed }); F.column(p, 0.7, 12, C.E, 1.4); F.shafts(p, 1.3, 9, C.E, 9, 1.5); F.wings(p, C.yaw + Math.PI, 2, C.E, 1.5, { s: 1.5 }); F.rise(p, 1, 40, C.E, { v: 1.8 }); await v.wait(0.6); }
+  // Frieren's walls: six-sided panels of light, never a shield (data/kits/guest_frieren.js). One in front of whoever it is
+  // for, bowed toward the enemy; round everyone, all the way when it covers the party
+  async f_hexwall(C) {
+    const { v, F } = this, T = 1.15 + C.rk * 0.1, hurt = !!C.ab.power;
+    if (C.wide) {
+      const p = C.self ? C.m.position : C.c, r = Math.min(4.6, Math.max(1.6, C.r)); F.hexwall(p, C.yaw, r, C.E, T, { span: Math.PI * 2, rows: 3 + (r > 2.6 ? 1 : 0), dome: true, size: r > 3 ? 0.6 : 0.46 });
+      F.circle(p, r * 0.96, C.E, T, { kind: 'arcane', seed: C.seed, glow: 0.3 }); if (hurt) F.shock(p, r + 0.8, C.E, 0.5);
+    } else {
+      const t = hurt ? C.m : C.tm || C.m, to = hurt || t !== C.m ? C.at : null, foe = this.v.b?.units.filter((u) => u.alive && u.side !== C.u?.side).map((u) => v.models.get(u.uid)).filter(Boolean).sort((a, b) => a.position.distanceToSquared(t.position) - b.position.distanceToSquared(t.position))[0], q = to && hurt ? to : foe?.position;
+      const yaw = q ? Math.atan2(q.x - t.position.x, q.z - t.position.z) : t === C.m ? C.yaw : t.rotation.y, h = t.userData.height || 1.8;
+      F.hexwall(t.position, yaw, 0.95 + (h > 2.4 ? h * 0.25 : 0), C.E, T, { span: 2.3, rows: Math.max(3, Math.round(h / 0.62)), size: 0.38 });
+      if (hurt) F.shock(C.at, 1.3, C.E, 0.45);
+    }
+    for (let i = 0; i < 3; i++) v.wait(0.05 + i * 0.09).then(() => v.sfx('block', {}, C.m));
+    await v.wait(hurt ? 0.22 : 0.36);
+  }
+  // the wall opens a panel, or every panel, and Zoltraak goes out through it
+  async f_hexbeam(C) {
+    const { v, F } = this, p = C.m.position, T = 0.5 + C.rk * 0.08, big = C.rk >= 3 || (C.ab.power || 0) > 3, yaw = C.wide ? C.yaw : Math.atan2(C.to.x - p.x, C.to.z - p.z), tall = C.hand.y - p.y;
+    const opts = { span: C.wide ? 2.9 : 2.5, rows: 4, size: 0.42 }, rad = 1.15, near = (P) => P.map((q) => [Math.hypot(q.x - p.x - Math.sin(yaw) * rad, q.y - p.y - tall, q.z - p.z - Math.cos(yaw) * rad), q.i]).sort((a, b) => a[0] - b[0]);
+    if (C.wide) {
+      const P = F.hexwall(p, yaw, rad, C.E, 1.5, opts); await v.wait(0.42);
+      const at = this.v.b?.units.filter((u) => u.alive && u.side !== C.u?.side).map((u) => v.models.get(u.uid)).filter(Boolean).map((m) => v.chest(m)); const to = at?.length ? at : this.spots(C.c, C.r, 6).map((q) => up(q, 0.8));
+      P.forEach((q, i) => v.wait((i % 7) * 0.05).then(() => { if (!v.b) return; const b = to[i % to.length].clone().add(V(rnd(-0.25, 0.25), rnd(-0.3, 0.3), rnd(-0.25, 0.25))); F.beam(V(q.x, q.y, q.z), b, 0.075, C.E, 0.4); if (i % 3 === 0) F.shell(b, 0.6, C.E, 0.3); }));
+      v.shake(0.3); this.light(C.hand, C.E.a, 1.1, 0.6); await v.wait(0.16); return;
+    }
+    const P = F.hexwall(p, yaw, rad, C.E, 0.01, opts), gap = new Set(near(P).slice(0, big ? 3 : 1).map((q) => q[1]));
+    F.hexwall(p, yaw, rad, C.E, 0.95 + T, { ...opts, open: gap }); await v.wait(0.3);
+    const b = C.len ? this.end3(C) : C.to; F.gather(C.hand, 0.8, 14, C.E, 0.15); await v.wait(0.12);
+    F.beam(C.hand, b, big ? 0.42 : 0.22, C.E, T); F.rings(C.hand, V(Math.sin(yaw), 0, Math.cos(yaw)), C.E, big ? 4 : 2, 0.4, { reach: 2.4, r: big ? 1 : 0.6 });
+    v.shake(big ? 0.4 : 0.18); this.light(C.to, C.E.a, big ? 1.4 : 0.8, 0.5); await v.wait(0.1); F.shell(b, big ? 1.7 : 0.9, C.E, 0.4); F.sparks(b, big ? 44 : 20, C.E); if (big) F.shock(C.at, 2, C.E, 0.5);
+  }
   async f_ward(C) { const { v, F } = this, W = C.wide ? [C.m] : [C.tm || C.m]; for (const t of W) { const h = t.userData.height || 1.8; F.ward(up(t.position, h * 0.5), Math.max(1, h * 0.68) * (C.wide ? 1.25 : 1), C.E, 1); if (/earth|bone|cold|nature/.test(C.L.el)) F.spikes(this.spots(t.position, 1.05, 11, true), C.E, 1.1, { h: 0.8, w: 0.3, lean: 0.3, seed: C.seed }); else F.shock(t.position, 1.3, C.E, 0.5, { dust: false }); } if (C.wide) F.circle(C.c, Math.min(5, C.r), C.E, 1.1, { kind: C.L.circle || 'arcane', seed: C.seed }); await v.wait(0.3); }
   async f_wings(C) { const { v, F } = this, t = C.tm || C.m, dark = /neg|shad/.test(C.L.el); F.wings(t.position, t.rotation.y, t.userData.height || 1.8, C.E, 1.2, dark ? { solid: true, cols: [0x14101c, 0x241a34, 0x0c0a12], s: 1.2 } : { s: 1.2 }); if (C.wide) F.circle(C.c, Math.min(5, C.r), C.E, 1.1, { kind: C.L.circle || 'holy', seed: C.seed }); if (C.ab.kind === 'heal') await this.f_heal(C); else await v.wait(0.4); }
   async f_rage(C) { const { v, F } = this, t = C.tm || C.m, p = t.position.clone(), E = /blood|hell|fire|neg|shad/.test(C.L.el) ? C.E : { ...EL.blood, a: 0xff3a20, b: 0xffa050 }; F.cracks(p, 1.2, E, 1.1, { seed: C.seed }); F.shock(p, 1.9, E, 0.5); F.column(p, 0.65, 3, E, 0.8, { rise: true }); F.stream(0.7, 50, () => F.sparks(up(p, rnd(0.1, 1.6)), 1, E, { g: -2.5, up: 2, speed: 0.9, size: 0.14 })); v.shake(0.16); if (/howl|roar|cry|shout/.test(C.L.id)) F.rings(up(p, 1.5), C.fwd, E, 4, 0.6, { reach: 3 }); await v.wait(0.3); }

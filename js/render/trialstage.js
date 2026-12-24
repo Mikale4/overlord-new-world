@@ -159,7 +159,7 @@ export class TrialStage {
     this.vfx = new VFX(this.world); this.vfx.budget = profileOf(settings).fx ? 1 : 0.45;
   }
   lamp(name) {
-    const L = LIGHT[name], film = this.settings.filmLook !== false, gain = (film ? 1.3 : 1) * (LOOK.vivid ? 1.5 : 1), c = (a) => new THREE.Color(a[0], a[1], a[2]);
+    const L = this.lit = LIGHT[name], film = this.settings.filmLook !== false, gain = (film ? 1.3 : 1) * (LOOK.vivid ? 1.5 : 1), c = (a) => new THREE.Color(a[0], a[1], a[2]);
     const sd = new THREE.Vector3(...L.sun).normalize(), sc = c(L.sc), amb = c(L.amb), hor = c(L.hor);
     this.U = {
       uSunDir: { value: sd }, uSunCol: { value: sc }, uAmb: { value: amb }, uTorch: { value: new THREE.Color(1, 0.68, 0.36).multiplyScalar(L.torch) }, uFogCol: { value: hor }, uFogNear: { value: L.near }, uFogFar: { value: L.far },
@@ -251,6 +251,8 @@ export class TrialStage {
     c.position.copy(a.eye); if (s) { c.position.x += (Math.random() - 0.5) * s; c.position.y += (Math.random() - 0.5) * s; }
     c.lookAt(a.look); // (its parent, the scene, is not turned or moved)
     c.position.x += 0.5; c.position.z += 0.5;
+    // (the mist begins beyond what is played with, however far back a tall page puts the eye)
+    const L = this.lit, more = Math.max(0, a.eye.distanceTo(a.look) - 16); if (L) { this.U.uFogNear.value = this.scene.fog.near = L.near + more; this.U.uFogFar.value = this.scene.fog.far = L.far + more; }
     c.setViewOffset(a.rc.w, a.rc.h, -a.rc.x, -a.rc.y, innerWidth, innerHeight);
     c.updateMatrixWorld();
     this.sky.position.copy(c.position);

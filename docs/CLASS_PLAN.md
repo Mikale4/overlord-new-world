@@ -1,7 +1,8 @@
 # Class and race overhaul: the plan (NOT BUILT YET)
 
 What the owner has settled in conversation. Nothing here is in the game until the owner says to start building.
-Rows marked (draft) were heard or suggested and are still to be read back to the owner in the final pass.
+Rows marked (draft) were heard or suggested. Rows marked (review) came out of the full review of the plan: gaps and clashes found, and how they are
+filled. They are my picks unless the owner says otherwise.
 
 ## Rules
 - **Character creation offers only 15 races:** Human, Elf, Dark Elf, Dwarf, Goblin, Werewolf, Dragonkin (the new name for
@@ -116,11 +117,15 @@ damage, and the other 7 are ranged).
 | Heavy | Knight, Lancer; also the Samurai and Warlord advancements | Piercing / blunt | More Defence |
 | Medium | Warrior, Swordsman, Ranger, Red Mage, Cleric, Engineer | Slashing / piercing | More HP |
 | Light | Thief, Bard, Druid, Alchemist | Blunt / slashing | More dodging and critical hits |
-| Cloth | Arcane Mage, Black Mage, Seer, Martial Artist | Magic / nothing, but low Defence | More MP and stronger spells |
+| Cloth | Arcane Mage, Black Mage, Seer, Martial Artist | Magic / nothing, but low Defence | More MP and stronger spells; for a Martial Artist, faster and harder bare-handed blows (they have no spells) |
 
 - **Main job:** the armour you are trained in comes from the base you took your advancement in (before that, from your highest base).
   Heavier than that still costs accuracy, evasion and spellcasting, as today. Weapons stay open: every base learned teaches its own.
 - **Sets:** each of the 16 jobs gets a matching set of its own look, with a bonus for two pieces and a bigger one for all of it.
+  (review) The Samurai and the Warlord wear heavy armour while their base wears medium, so they get a heavy set each: 18 sets.
+- (review) **Armour has to grow to level 100.** Today's best light body armour is level 23, cloth 40, medium 45, heavy 70, while weapons run to
+  85 and 90. So every set comes in five grades (levels 10, 30, 50, 70 and 90), one look growing richer.
+- (review) **Before any job** a character is trained in light armour and cloth.
 
 ## What each body wears
 - Everyone keeps the full bonus of everything worn; only what is seen changes. Most bodies show it all.
@@ -148,9 +153,43 @@ damage, and the other 7 are ranged).
 | Alchemist | Thrown brews, dagger, wand |
 | Engineer | Warhammer, pistol, musket |
 
+### Weapons each racial advancement teaches (review: this was missing)
+The race's base teaches only simple weapons: dagger, shortsword, club, staff. Without this table a Skeleton Archer had no bow.
+| Race | First | Second | Third |
+|---|---|---|---|
+| Human | Champion: longsword, greatsword, spear | Gifted: rapier, wand | Survivor: hand axe, club |
+| Elf | Wood Elf: longbow, short bow | High Elf: staff, grimoire | Grove Keeper: staff, scepter |
+| Dark Elf | Shadow Elf: dagger, short bow | Wildheart: whip, spear | Thorn Mage: staff, whip |
+| Dwarf | Stone Guard: mace, shields | Runesmith: battle axe, warhammer | Forge Warrior: warhammer |
+| Goblin | Hobgoblin: longsword, club, shields | Cutthroat: dagger, short bow | Hexer: staff, wand |
+| Werewolf | Alpha: knuckles | Moon Hunter: knuckles, hand axe | Wolf Priest: staff, mace |
+| Dragonkin | Wyrmling: spear, halberd | Dragon Fist: knuckles, hand wraps | Dragon Sage: staff, grimoire |
+| Slime | Predatory Slime: club, shields | Doppelganger: dagger, and whatever the one it copies holds | Acid Ooze: wand |
+| Vampire | Blood Knight: longsword, greatsword | Blood Mage: wand, grimoire | Night Stalker: dagger, rapier |
+| Skeleton | Skeleton Warrior: longsword, greatsword, shields | Skeleton Archer: longbow, short bow | Elder Lich: staff, grimoire |
+| Zombie | Ghoul: knuckles | Grave Brute: club, greataxe | Plague Priest: staff, scythe |
+| Ghost | Wraith: scythe | Poltergeist: kunai, shuriken | Phantom Mage: wand, grimoire |
+| Angel | Angel Knight: longsword, spear, shields | Archangel: scepter, longbow | Guardian Angel: scepter, staff |
+| Fallen Angel | Fallen Archangel: greatsword, scepter | Knight of Ruin: greatsword, scythe | Apostate: mace, scepter |
+| Automaton | War Automaton: greataxe, warhammer | Gunner Frame: pistol, musket | Mage Frame: staff, wand |
+
+### A weapon in the wrong hands (review: ASKED, not answered)
+Three jobs teach a weapon that uses a stat they do not grow. The fix is Rimuru's rule again, while that job is the main job:
+| Job | Weapon | Uses in their hands |
+|---|---|---|
+| Red Mage | Rapier, longsword, longbow | Intelligence |
+| Martial Artist | Staff | Dexterity, like their fists |
+| Thief | Shortsword | Dexterity |
+
+- (review) **A Bard's gear.** Today one Bard level strips off everything that is not a Bard's. With many base jobs open to all, that rule holds only
+  while Bard is the main job, and war fans count as a Bard's gear.
+
 ## Men and women
 **Fully different, like two different classes:** a man and a woman of the same class have their own skills, passives and growth.
 (draft) The base classes (16 jobs, 15 races) are shared and the split starts at the advancement: 186 classes, two kits each.
+(review) The Draught of the Other Self changes someone's sex: their advancement and awakening kits change over with it, at the same levels.
+(review) Counting about eight skills a base, four an advancement and two an awakening, the whole plan needs about 1,350 skills. The game has
+1,993 today, so a large part of the kits can be put together from skills that already exist and work.
 
 ### Names by sex
 Male / female where it sounds natural; every other name is shared.
@@ -166,6 +205,17 @@ One level of the race's own base class (with its first skill), a simple weapon a
 Every level after goes into the race or into a job a mentor has taught.
 - **Unspent levels stack, as today.** A level waits, and the screen says so, until the player puts it into a class. Nothing is chosen
   for them: whoever never finds a mentor stays with the base classes they have, and their levels wait for the mentor they find.
+
+- (review) **Any race can learn any job.** That is so today for all 15 but for the Spiritualist (humans and angels only), and the Spiritualist
+  is now one of the Cleric's three. No numbers to meet (karma, attributes) either: the mentor's opinion of you takes their place.
+- (review: ASKED, not answered) **Skills are fixed, not rolled.** Today a level-up offers three skills by dice. With a kit made by hand for each class and
+  sex, each level teaches what that class teaches. The Die of Renewal and the Seal of Choice then have no use and are bought back.
+- (review: ASKED, not answered) **People you create or hire** can learn every class you have been taught yourself. Story companions and guests know their
+  own classes from the start and need no mentor.
+- (review) **Codexes.** What a mentor taught you stays taught: the Codex of Unmaking gives the levels back to spend again on any class you have been
+  taught. The Codex of Rebirth offers the 15 races, and the new race's line needs its own mentor.
+- (review) **The Fall.** An angel who falls keeps its levels: Angel Knight to Knight of Ruin, Archangel to Fallen Archangel, Guardian Angel to Apostate,
+  and their awakenings the same way.
 
 ## Mentors
 **Each stands where such a person would naturally be** (the owner's rule), and is a model of the class. All are this game's own people.
@@ -183,11 +233,14 @@ Base jobs (draft, shown to the owner):
 | Seer | A travelling seer with a wagon | The Roadside Waystation |
 | Martial Artist | A mountain hermit | The Azerlisia Foothills |
 | Black Mage | An outcast | By the Sunken Crypt, on the Katze Plains |
-| Swordsman | A sword teacher | The Royal Lists, Re-Estize |
-| Alchemist | A master apothecary | The apothecary in Re-Estize |
+| Swordsman | A sword teacher | A training yard in E-Rantel (review: was Re-Estize, which is razed on day 252, and base mentors cannot be lost) |
+| Alchemist | **Lizzie Bareare** | Her shop in E-Rantel; Carne Village from day 9 |
 | Red Mage | An academy instructor | The Imperial Magic Academy, Arwintar |
 | Lancer | An imperial veteran | The Imperial Armoury, Arwintar |
 | Engineer | A dwarf inventor | The smiths' row, Feo Jera |
+
+(review) Only three base jobs need a long journey (Red Mage and Lancer 7 days, Engineer 9). Six can be reached without entering a town, by a race
+the guards would hunt: Warrior, Ranger, Druid, Seer, Martial Artist, Black Mage. The rest need a disguise or a good name.
 
 Races (draft, shown to the owner): the race's base needs no mentor (a character starts with it). Each advancement has one, 45 in all,
 living among or near their own kind; once one has taught you, the other two of your race will not. (new) = a small spot to build.
@@ -196,17 +249,17 @@ living among or near their own kind; once one has taught you, the other two of y
 | Human | Champion: Imperial Arena, Arwintar | Gifted: Holy City of the Slane Theocracy | Survivor: Hollin Hamlet |
 | Elf | Wood Elf: Great Forest of Tob | High Elf: the arcanists' house, Council City | Grove Keeper: an ancient tree by the Great Lake (new) |
 | Dark Elf | Shadow Elf: a dark ravine in the Great Forest (new) | Wildheart: near the Wise King's Hollow | Thorn Mage: a bramble hollow in the Great Forest (new) |
-| Dwarf | Stone Guard: the bridge garrison, Feo Jera | Runesmith: the smiths' row, Feo Jera | Forge Warrior: Feo Berkana, the old capital |
+| Dwarf | Stone Guard: the bridge garrison, Feo Jera | Runesmith: **Gondo Firebeard**, Feo Jera | Forge Warrior: a forge over the lava, Feo Jera (new); home in Feo Berkana after day 179 |
 | Goblin | Hobgoblin: Goblin Camp | Cutthroat: a hideout on the forest trail (new) | Hexer: Goblin Camp |
 | Werewolf | Alpha: a pack's den in the Great Forest (new) | Moon Hunter: edge of the Katze Plains | Wolf Priest: standing stones in the Great Forest (new) |
-| Dragonkin | Wyrmling: a peak in the Azerlisia Foothills (new) | Dragon Fist: Azerlisia Foothills | Dragon Sage: Council City |
+| Dragonkin | Wyrmling: a peak in the Azerlisia Foothills (new) | Dragon Fist: **Sebas Tian**, Re-Estize | Dragon Sage: **Tsaindorcus Vaision**, Council City |
 | Slime | Predatory Slime: the marsh by the Great Lake | Doppelganger: Re-Estize, posing as a townsperson | Acid Ooze: Old Iron Mine |
-| Vampire | Blood Knight: Katze Plains | Blood Mage: a mansion in Re-Estize | Night Stalker: E-Rantel, only at night |
+| Vampire | Blood Knight: Katze Plains | Blood Mage: **Evileye**, Re-Estize | Night Stalker: E-Rantel, only at night |
 | Skeleton | Skeleton Warrior: Katze Plains | Skeleton Archer: Katze Plains | Elder Lich: Sunken Crypt |
 | Zombie | Ghoul: E-Rantel's cemetery | Grave Brute: Katze Plains | Plague Priest: Sunken Crypt |
 | Ghost | Wraith: Katze Plains | Poltergeist: a haunted house in E-Rantel | Phantom Mage: the Magic Academy, Arwintar, at night |
 | Angel | Angel Knight: Elmsport, Roble Holy Kingdom | Archangel: a peak in the Azerlisia Foothills (new) | Guardian Angel: Carne Village |
-| Fallen Angel | Fallen Archangel: a ruined chapel (new) | Knight of Ruin: an old battlefield, Katze Plains | Apostate: hiding in the Holy City |
+| Fallen Angel | Fallen Archangel: a ruined chapel (new) | Knight of Ruin: an old battlefield, Katze Plains | Apostate: hiding among the pilgrims at E-Rantel's temple |
 | Automaton | War Automaton: Feo Jera | Gunner Frame: Old Iron Mine | Mage Frame: the Magic Academy, Arwintar |
 
 Job advancements (draft, shown to the owner; those in **bold** are story characters, see below; (new) = to build):
@@ -222,7 +275,7 @@ Job advancements (draft, shown to the owner; those in **bold** are story charact
 | Arcane Mage | **Elemental Mage**; Chronomancer: a tower where time runs wrong, western grassland (new); Illusionist: a house you cannot always find, off the E-Rantel road (new) |
 | Black Mage | **Necromancer**; Warlock/Witch: a hut deep in the Great Forest (new); Voidcaller: a black crater, Katze Plains (new) |
 | Red Mage | Magic Swordsman: the arcanists' yard, Council City; Sage: the library of the Magic Academy, Arwintar; Arcane Archer: an elf's lookout in the treetops, Great Forest (new) |
-| Cleric | Priest(ess): the Temple of the Four, Re-Estize; Spiritualist: a shrine to the dead of the raid, Hollin Hamlet (new); Exorcist: the Cathedral of the Six, Holy City |
+| Cleric | Priest(ess): the Temple of the Four, Re-Estize; Spiritualist: a shrine to the dead of the raid, Hollin Hamlet (new); Exorcist: the harbour chapel, Elmsport |
 | Druid | **Shaman**; Summoner: a hidden spring in the Great Forest (new); Shapeshifter: a den in the Great Forest, first met as an animal (new) |
 | Seer | Prophet(ess): a hermit's cave above Elmsport (new); Stargazer: an observatory on a peak, Azerlisia Foothills (new); Fortune Teller: a tent in the market, Arwintar |
 | Bard | Dancer: a small theatre, Arwintar (new); Minstrel: the Rock Dragon's Tail inn, Re-Estize; War Drummer: the lizardmen's war drums, Small Fang Village |
@@ -248,19 +301,20 @@ Job advancements (draft, shown to the owner; those in **bold** are story charact
 - **Not every mentor wants a duel (the owner's rule).** Some test another trait of yours, or set a mini game. The tests (approved; every one must play well on a phone):
   | Test | What you do | Mentors |
   |---|---|---|
-  | Duel | fight them, one against one | Swordsman, Samurai, Warrior, Monk, Brawler, Duelist, Blood Knight, Hobgoblin |
-  | Marksmanship | hit moving targets, far off, against the clock | Ranger, Gunner, Sharpshooter, Javelineer, Wood Elf, Skeleton Archer |
-  | Stealth | get past them unseen, or take something off them | Thief, Ninja, Assassin, Phantom Thief, Shadow Elf, Night Stalker |
-  | Rhythm | play, dance or drum in time | Bard, Minstrel, Dancer, War Drummer |
-  | Keep them alive | save the wounded while the danger goes on | Cleric, Priest, Apothecary, Guardian Angel |
-  | Hold the line | let nothing past you for a set time | Knight, Defender, Stone Guard, Grave Brute |
-  | Command | lead soldiers or a pack to a win without fighting yourself | Warlord, Alpha, Dragon Emperor's line |
-  | Making | brew, forge or build it right from clues | Alchemist, Transmuter, Artificer, Golemsmith, Runesmith |
-  | Riddles of magic | break a spell puzzle, or find the real one among copies | Arcane Mage, Sage, Illusionist, Chronomancer |
-  | Reading people | tell who is lying, or read a fortune rightly | Seer, Prophet, Fortune Teller, Doppelganger |
+  | Duel | fight them, one against one | Martial Artist, Red Mage, Swordsman, Samurai, Warrior, Monk, Brawler, Grappler, Berserker, Weapon Master, Duelist, Magic Swordsman, Champion, Wyrmling, Blood Knight, Hobgoblin, Skeleton Warrior, Knight of Ruin |
+  | Marksmanship | hit moving targets, far off, against the clock | Ranger, Gunner, Sharpshooter, Javelineer, Dragoon, Arcane Archer, Wood Elf, Acid Ooze, Skeleton Archer, Poltergeist, Archangel, Gunner Frame |
+  | Stealth | get past them unseen, or take something off them | Thief, Ninja, Assassin, Phantom Thief, Shapeshifter, Shadow Elf, Goblin Cutthroat, Moon Hunter, Night Stalker, Ghoul, Wraith |
+  | Rhythm | play, dance or drum in time | Bard, Minstrel, Dancer, War Drummer, Blade Dancer |
+  | Keep them alive | save the wounded while the danger goes on | Cleric, Priest, Apothecary, Grove Keeper, Wolf Priest, Guardian Angel |
+  | Hold the line | let nothing past you for a set time | Knight, Defender, Lancer, Halberdier, Survivor, Stone Guard, Thorn Mage, Predatory Slime, Grave Brute, Angel Knight, War Automaton |
+  | Command | lead soldiers or a pack to a win without fighting yourself | Warlord, Necromancer, Alpha, Fallen Archangel |
+  | Making | brew, forge or build it right from clues | Alchemist, Engineer, Machinist, Transmuter, Artificer, Golemsmith, Runesmith, Forge Warrior, Goblin Hexer, Plague Priest |
+  | Riddles of magic | break a spell puzzle, or find the real one among copies | Arcane Mage, Elemental Mage, Sage, Illusionist, Chronomancer, Stargazer, Gifted, High Elf, Dragon Sage, Blood Mage, Elder Lich, Phantom Mage, Mage Frame |
+  | Reading people | tell who is lying, or read a fortune rightly | Seer, Prophet, Fortune Teller, Exorcist, Doppelganger |
   | Trade | turn a small purse into a big one in a day | Philosopher |
-  | Calm the beast | win a wild creature over without hurting it | Druid, Beast Tamer, Summoner, Wildheart |
-  | Temptation | a hard choice, with no right answer told to you | Paladin, Dark Knight, Warlock, Apostate |
+  | Calm the beast | win a wild creature or a restless spirit over without hurting it | Druid, Beast Tamer, Summoner, Shaman, Spiritualist, Wildheart |
+  | Temptation | a hard choice, with no right answer told to you | Paladin, Dark Knight, Black Mage, Warlock, Voidcaller, Dragon Fist (Sebas), Apostate |
+  (review) More than 50 of the 109 mentors had no test; now each has exactly one.
 - **You can lose and still be accepted (the owner's rule).** Each test has a mark to reach, and it need not be a win. A duel: last long enough,
   or take enough of the mentor's health. Other tests: a score. Below the mark, try again the next day.
 - Duels are one against one, practice bouts (nobody dies or is injured), with the mentor at your level using the class's own skills.
@@ -275,11 +329,11 @@ Job advancements (draft, shown to the owner; those in **bold** are story charact
 | Gagaran | Berserker | Re-Estize | already has Berserker levels |
 | Tia and Tina | Ninja | Re-Estize | already have Ninja levels |
 | Evileye | Blood Mage (Vampire) | Re-Estize | already a vampire Blood Magus |
-| Remedios Custodio | Paladin | the Roble Holy Kingdom | Holy Knight Commander |
-| Neia Baraja | Sharpshooter | the Roble Holy Kingdom | an archer, squire of the Paladin Order |
+| Remedios Custodio | Paladin | the Paladin Order's house, Elmsport (new), but for the war | (review) in the game only during the war, days 195 to 226: needs a home before and after |
+| Neia Baraja | Sharpshooter | the same house, but for the war | (review) in the game only from day 219: the same |
 | Fluder Paradyne | Elemental Mage | Arwintar | at the Emperor's court |
-| Lizzie Bareare | Alchemist (base) | her shop, E-Rantel | lives there |
-| Nfirea Bareare | Apothecary | E-Rantel, later Carne | lives there |
+| Lizzie Bareare | Alchemist (base) | her shop, E-Rantel; Carne from day 9 | lives there |
+| Nfirea Bareare | Apothecary | E-Rantel; Carne from day 9 | lives there |
 | Zenberu Gugu | Monk | Dragon Tusk Village | already has Monk levels |
 | Crusch Lulu | Shaman | Red Eye Village | lives there |
 | Gondo Firebeard | Runesmith (Dwarf) | Feo Jera | lives there |
@@ -293,9 +347,11 @@ world. Some mentors are on a clock because the story will kill them or take them
 |---|---|---|
 | Gazef | dies on the Katze Plains, day 160 | not decided |
 | Gondo | goes with the Sorcerer King, days 176 to 179; found in E-Rantel after | in your guild, or talked out of going |
+| Sebas | (review) in Re-Estize days 12 to 58 only; the Tomb after, and E-Rantel now and then from day 171 | be welcome in the Tomb |
+| Fluder | (review) gone from the Emperor's court after day 140 | not decided |
 | Brain | killed by Cocytus when Re-Estize falls, day 252 | recruit him |
 | Gagaran, Tia, Tina, Evileye | leave before Re-Estize falls, day 252 | in your party or guild |
-| Everyone else in Re-Estize | the city is razed, day 252 | not decided |
+| Everyone else in Re-Estize (Duelist, Assassin, Priest, Minstrel, Doppelganger) | the city is razed, day 252 | (review) at trust 60, ask them to leave: they go to E-Rantel |
 
 ### Mentors are people (the owner: "more than one-dimensional", "more alive")
 Draft, shown to the owner:
@@ -323,7 +379,7 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
 - A world already far along may have lost some mentors for good before its players ever look for them.
 
 ## Guests and story companions (the owner's rules)
-- **Guests have only classes of their own, 100 levels of them.** No generic class. At level 100 they have all of it, so there is nothing to mix.
+- **Guests have only classes of their own, 100 levels of them.** No generic class. At level 100 they have all of it, so there is nothing to mix (but for Trap Trick, who has 120 levels to choose 100 from).
   | Guest | Own levels today | To do |
   |---|---|---|
   | Rimuru | 100, on one road | four lines side by side, see below |
@@ -334,6 +390,7 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   Slime 15, Demon Slime 10, Master Slime 5 (body, healing, evolution); Predator 15, Gluttony 10, Beelzebuth 5 (devouring, absorbing skills);
   Great Sage 15, Raphael 5 (magic, MP, fusing skills); Storm Dragon's Friend 20 (black lightning and black flame). It replaces the one road of
   seven stages he has today. He keeps every skill he has and still absorbs skills from monsters. While he wanders alone he grows by himself.
+  (review) His bodies follow his whole level, as today (human shape at 5, the last one at 75), whichever lines he grows: a slime cannot hold a sword.
   **Rimuru and swords (the owner's rule, in the game since #381).** Any sword in his hands uses Intelligence in place of whatever it used before.
   Whatever the generic classes gave them (spells, and Frieren's +10% HP from Warrior) moves into the new ones, so nobody gets weaker.
 - **Story companions follow the same rules as players and created characters** (the owner's rule): several maxed base classes, advancements
@@ -356,13 +413,46 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   | Lukrut | Human, Survivor, Immortal | Ranger; Sharpshooter + Beast Tamer; Skypiercer | Thief, Bard |
   | Dyne | Human, Survivor, Immortal | Druid; Shaman + Summoner; Spiritwalker | Cleric, Alchemist |
   | Gondo | Dwarf, Runesmith, Runelord | Engineer; Artificer + Machinist; Forgemaster | Warrior, Thief |
-- Those already with a player change over at the same level, keeping their gear and what they learned.
+- Those already with a player change over at the same level, keeping their gear and what they learned. (review) Gondo's mace becomes a warhammer: none of
+  his new classes teaches the mace. Everyone else's gear fits.
+
+## Where today's classes go (review)
+Nothing a class can do today is lost, and everyone in the world who holds an old class (soldiers, rival teams, hired fighters, the Tomb) changes over.
+| Today | In the plan |
+|---|---|
+| Fighter, Sword Master | Swordsman |
+| Warrior, Ranger, Thief, Cleric, Druid, Bard, Alchemist, Knight | the base of the same name (the Alchemist's brews also go on to the Apothecary) |
+| Arcane Magic Caster | Arcane Mage |
+| Monk | Martial Artist, and the Monk after it |
+| Samurai, Sword Saint | Swordsman's Samurai, Sword Saint |
+| Gunner, Beast Tamer | Ranger's |
+| Shaman, Summoner | Druid's |
+| Paladin, Dark Knight | Knight's |
+| Berserker | Warrior's |
+| Assassin, Ninja | Thief's |
+| Priest | Cleric's |
+| Spiritualist (60 levels, and nothing else beside it) | Cleric's Spiritualist and Spirit Sage; the "nothing else" rule goes |
+| Necromancer | Black Mage's |
+| Magic Swordsman | Red Mage's |
+| Archmage | the Elemental Mage's awakening |
+| Eclipse | Ainz only |
+| Elder Dragonoid / Moon Priest / Slime Assassin / Alchemic Ooze | Wyrmling / Wolf Priest / Doppelganger / Acid Ooze |
+| Dominion / Virtue, Principality / Spellforge Frame / Phantom Caster | Angel Knight / Guardian Angel / Mage Frame / Phantom Mage |
+| Skeleton Mage, Bone Priest / Bone Archer / Ghast / Blood Magus | Elder Lich / Skeleton Archer / Ghoul / Blood Mage |
+| The classes of races no longer in creation | stay as they are, for the world's people (Zenberu's and Hamsuke's grow, above) |
+
+Human, Elf, Dark Elf and Dwarf have no race classes today: their four bases and twelve lines are new from the ground up.
+Names to settle in the code: skills called Aegis, Sentinel, Runesmith and Predator exist already; the skills are renamed, not the classes.
 
 ## Eclipse (the owner's rule)
 Eclipse is Ainz's class alone. No player, created character or companion can take it (today a player with Overlord 5, Necromancer 15 and
 level 95 can: that is closed when the overhaul is built).
 
+## How it goes live (review)
+Because every player goes back to level 1 and needs mentors, a half-built version would leave people stuck. So it is built behind a switch, tested
+there, and goes live in one go, when all 31 bases, all the advancements and awakenings, and all 109 mentors are in. Order: the new rules, weapon stats and armour; the
+bases and their mentors; then the lines in batches, each with its mentor, quests and test.
+
 ## Still to do
-1. (equipment is settled)
-2. A full pass over classes, races and equipment together, with the owner.
-3. (mentors: placed; each one's quests are written when they are built) (Eclipse and existing characters: settled)
+1. The owner's word on the three points marked ASKED: skills fixed or rolled, who created people can learn from, and the weapon in the wrong hands.
+2. Items (the Philosopher's Stone and the rest), the last step before building.

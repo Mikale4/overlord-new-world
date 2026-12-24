@@ -1,0 +1,138 @@
+// Where the four of the story who teach, and whom the story moves about, are to be found as it goes on (docs/
+// CLASS_PLAN.md "Mentors": "the story changes them"): Brain Unglaus, Sebas Tian, Remedios Custodio and Neia Baraja.
+// Everyone else who teaches has one home (sim/mentorfolk.js). What they say in each of these states is in their words
+// (data/mentors/*.js, `states`). The days and houses that the books do not give are this game's own.
+//   Brain     on the hill above the Death Contract's cave, till the night Shalltear comes to it (day 11); gone for two
+//             days; then at Gazef Stronoff's house in Re-Estize, broken, until someone helps him find his nerve, or
+//             the raid of day 57 does. In your guild or your lair, he teaches there.
+//   Sebas     the merchant's butler in Re-Estize, days 12 to 57; after that, the Ninth Floor of the Tomb.
+//   Remedios  the Order's house in Elmsport; with the army in the north while its war lasts.
+//   Neia      the same house; gone with the war; in the north for good once the Sorcerer King has fallen there.
+import { MENTORS } from '../data/mentors.js';
+import { MENTOR_SPOTS } from '../data/mentorspots.js';
+import { OVERHAUL } from '../data/overhaul.js';
+import { dayOf, hourOf } from './time.js';
+import { mentorPlace, mentorRoutine } from './mentorfolk.js';
+
+export const MOVERS = ['ja_samurai', 'ra_dragon_fist', 'ja_paladin', 'ja_sharpshooter'];
+// Brain has two records: `brain` is the companion he becomes (S.npcs.brain means "he joined you" all over the game),
+// and this one is the man himself, before that or without it.
+export const BRAIN = 'm_brain';
+export const GAZEF_HOUSE = 'cap_house_12', LET_HOUSE = 'cap_manor_37'; // (LET_HOUSE: rented to the merchant's daughter)
+const RETURNS = 14, MENDS = 58; // Gazef brings Brain home · he is himself again without you
+const RAID = (day, h) => (day === 57 && h >= 19) || day === 58; // the raids and the night of the demons (sim/director.js)
+
+// Brain after the cave, until someone has helped him.
+export const broken = (S) => !!S.flags?.['brain.fled'] && !S.flags['brain.mended'] && dayOf(S.t) < MENDS;
+
+// { key, map, where, state, lost, early }: map null: nowhere you can go to · state: which of their words are theirs
+// now · lost: gone for good, and why · early: not there yet, and nobody knows of them.
+export function homeOf(S, id) {
+  const F = S.flags || {}, day = dayOf(S.t || 0), h = hourOf(S.t || 0), at = MENTORS[id]?.where;
+  switch (id) {
+    case 'ja_samurai': {
+      const n = S.npcs?.brain, state = broken(S) ? 'broken' : F['brain.fled'] ? (F['gazef.dead'] ? 'alone' : 'after') : null;
+      if (n) return { key: 'yours', map: n.city || 'land', state, joined: true, where: n.inParty ? 'travelling with you' : n.guildNPC ? `living at your ${n.lairNPC ? 'lair' : 'guild'}` : 'out on the road' };
+      if (F['brain.dead']) return { key: 'dead', map: null, state, lost: 'Killed at the gate of Re-Estize, the day the city fell', where: 'the gate of Re-Estize' };
+      if (F['katze.camp']) return { key: 'gone', map: null, state, where: 'at the Katze Plains, beside Gazef Stronoff' };
+      if (RAID(day, h)) return { key: 'gone', map: null, state, where: 'out in the streets of Re-Estize tonight, sword in hand' };
+      if (!F['hideout.massacre']) return { key: 'hill', map: 'land', state: null, where: at };
+      const s2 = state || 'after';
+      if (day < RETURNS) return { key: 'gone', map: null, state: s2, where: 'nobody knows: he ran from the eastern hills in the night, and did not look back' };
+      return { key: s2 === 'broken' ? 'guest' : 'lodger', map: 'capital', state: s2, where: F['gazef.dead'] ? 'the house in Re-Estize that was Gazef Stronoff\'s' : 'Gazef Stronoff\'s house, in Re-Estize' };
+    }
+    case 'ra_dragon_fist':
+      if (day < 12) return { key: 'early', map: null, early: true, where: 'not come to Re-Estize yet' };
+      if (RAID(day, h)) return { key: 'gone', map: null, where: 'out in the streets of Re-Estize tonight, looking for somebody' };
+      if (day < 57 || (day === 57 && h < 19)) return { key: 'let', map: 'capital', where: at };
+      return { key: 'tomb', map: 'nazarick', state: 'tomb', where: 'the Ninth Floor of the Great Tomb of Nazarick' };
+    case 'ja_paladin':
+      if (F['holy.war'] && !F['holy.freed']) return day >= 202 && day < 208 ? { key: 'gone', map: null, state: 'war', where: 'on the road, with the envoys who are looking for help abroad' } : { key: 'north', map: 'holy_north', state: 'war', where: 'the liberation army\'s camp, in the north of the Holy Kingdom' };
+      return { key: 'order', map: 'holy', state: F['holy.freed'] ? 'war' : null, where: at };
+    case 'ja_sharpshooter':
+      if (F['sorcerer.fallen'] || F['holy.freed']) return { key: 'north', map: 'holy_north', state: 'war', where: F['holy.rebuilt'] ? 'the village of Varrow, in the north of the Holy Kingdom' : 'the liberation army\'s camp, in the north of the Holy Kingdom' };
+      if (F['holy.war']) return { key: 'gone', map: null, where: 'away with the war, in the north of the Holy Kingdom' };
+      return { key: 'order', map: 'holy', where: at };
+  }
+  const m = MENTORS[id];
+  return m ? { key: 'home', map: m.map, where: m.where } : null;
+}
+// Which of their words are theirs now (sim/mentors.js wordsIn).
+export const stateOf = (S, id) => (MOVERS.includes(id) ? homeOf(S, id).state || null : null);
+
+// ---- their records
+const WHO = {
+  ja_samurai: { id: BRAIN, name: 'Brain Unglaus', sex: 'm', preset: 'brain', fights: 'brain', lvl: 30,
+    bio: 'The swordsman who came closest to beating Gazef Stronoff, in the final of a royal tournament years ago, and who has thought about little else since.' },
+  ra_dragon_fist: { id: 'sebas', name: 'Sebas Tian', sex: 'm', preset: 'sebas', fights: 'sebas', lvl: 100,
+    bio: 'A butler with a white beard and a very straight back, in the service of a rich merchant\'s daughter who is staying in the city. She shouts. He does not.' },
+  ja_paladin: { id: 'remedios', name: 'Remedios Custodio', sex: 'f', preset: 'remedios', fights: 'remedios', lvl: 31, title: 'Holy Knight Commander',
+    bio: 'Holy Knight Commander of the Roble Holy Kingdom\'s paladins, and the strongest of them: she carries the holy sword Safarlink. She believes in justice the way other people believe in the ground under their feet.' },
+  ja_sharpshooter: { id: 'neia', name: 'Neia Baraja', sex: 'f', preset: 'neia', fights: 'neia', lvl: 12, title: 'Squire of the Paladin Order',
+    bio: 'A squire of the paladins, with a glare she got from her father that makes strangers step back from her, and his eye for the bow as well.' },
+};
+export const recordId = (id) => WHO[id]?.id;
+const front = (x, z) => ({ x, y: null, z });
+// How each of these homes is lived in: mentor: their whole conversation is the mentor's (game/mentortalk.js); the others
+// have one of their own (data/convos.js) and teach as a part of it, on their `ground` · town: they go to the market and the inn · house: days kept in someone's house
+// (sim/mentorfolk.js) rather than on a ground of their own.
+const LIVES = {
+  hill: (id) => ({ place: mentorPlace(id), sched: 'mentor', mentor: id, mday: 'hill', town: false, title: 'Swordsman of the Death Contract' }),
+  guest: (id) => ({ place: 'capital', city: 'capital', sched: 'mentor', mentor: id, mday: 'broken', house: true, town: true, home: GAZEF_HOUSE, bed: 1, workAt: front(85, 139), title: 'Gazef Stronoff\'s guest' }),
+  lodger: (id) => ({ place: 'capital', city: 'capital', sched: 'mentor', mentor: id, mday: 'lodger', house: true, town: true, home: GAZEF_HOUSE, bed: 1, workAt: front(85, 139), title: 'Swordsman' }),
+  let: (id) => ({ place: 'capital', city: 'capital', sched: 'mentor', mentor: id, mday: 'butler', house: true, town: true, home: LET_HOUSE, workAt: front(178, 101), title: 'Butler' }),
+  tomb: () => ({ place: 'nazarick', sched: 'idle', away: true, title: 'Butler of Nazarick' }),
+  order: (id) => ({ place: 'holy', city: 'holy', sched: 'mentor', mday: id === 'ja_paladin' ? 'drill' : 'dock', ground: id, town: true }),
+  north: () => ({ place: 'holy_north', city: 'holy_north', sched: 'camp' }),
+};
+const OURS = ['city', 'mentor', 'sched', 'mday', 'ground', 'town', 'house', 'home', 'bed', 'workAt', 'campAt', 'north'];
+
+// Everyone where the story has them now. roster: the people of the map you are on, freshly drawn up (cityfolk.js), for
+// what only it knows (their places in the northern camp). Returns the ids of those who moved.
+export function settleMovers(S, roster = null) {
+  if (!OVERHAUL || !S?.npcs) return [];
+  const moved = [];
+  for (const id of MOVERS) {
+    const H = homeOf(S, id), W = WHO[id];
+    let n = S.npcs[W.id];
+    if (H.joined) { if (n) { delete S.npcs[W.id]; moved.push(W.id); } continue; }
+    if (H.lost) { if (n && n.alive !== false) { n.alive = false; moved.push(W.id); } continue; }
+    if (!n && (H.early || H.key === 'gone')) continue;
+    if (!n) n = S.npcs[W.id] = { id: W.id, race: 'human', role: 'hero', alive: true, aff: 0, trust: 0, fear: 0, met: false, mem: [], gold: 400, karma: 50, traits: [], home: null, canon: true, unique: true, late: true, look: { seed: W.id }, ...W };
+    if (n.alive === false || n.inParty || n.guildNPC) continue;
+    n.fights = W.fights;
+    const L = LIVES[H.key], key = H.key + (H.key === 'north' ? (roster?.[W.id]?.campAt ? '+' : n.at === 'north+' ? '+' : '') : '');
+    if (n.at === key) continue;
+    n.at = key; moved.push(W.id);
+    if (!L) { n.away = true; continue; }
+    n.away = false;
+    for (const k of OURS) delete n[k];
+    n.home = null; if (W.title) n.title = W.title;
+    Object.assign(n, L(id));
+    const R = H.key === 'north' && roster?.[W.id];
+    if (R) for (const k of ['campAt', 'workAt', 'north', 'sched', 'title']) if (R[k] !== undefined) n[k] = R[k];
+  }
+  return moved;
+}
+// Brain is up on his hill just now, and not down in the cave with the company that hires him.
+export function brainOnHill(S) {
+  if (!OVERHAUL) return false;
+  const n = S.npcs?.[BRAIN];
+  return !!n && n.alive !== false && n.at === 'hill' && mentorRoutine(n, hourOf(S.t), dayOf(S.t)).act !== 'away';
+}
+// Brain joining you: what he remembers of you comes with him.
+export function brainJoins(S, n) {
+  const was = S.npcs[BRAIN];
+  if (!was || !n) return;
+  n.aff = Math.max(n.aff || 0, was.aff || 0); n.trust = Math.max(n.trust || 0, was.trust || 0);
+  n.mem = [...(was.mem || []), ...(n.mem || [])].slice(-12);
+  for (const q of S.quests || []) if (q.giver === BRAIN) q.giver = 'brain';
+  delete S.npcs[BRAIN];
+}
+// Where to point your map for one of these: their own ground, or the door of the house they live in.
+export function spotOf(S, id) {
+  const H = homeOf(S, id);
+  if (H.key === 'hill' || H.key === 'order' || H.key === 'home') return MENTOR_SPOTS[id] || null;
+  const L = ['guest', 'lodger', 'let'].includes(H.key) ? LIVES[H.key](id) : null;
+  return L ? [L.workAt.x, L.workAt.z] : null;
+}

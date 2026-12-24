@@ -68,12 +68,12 @@ test('the people of the Holy City: all human, and everyone has a routine that le
   for (const role of ['guard', 'innkeeper', 'merchant', 'priest', 'traveler', 'clerk', 'child']) assert.ok(list.some((n) => n.role === role), role);
   for (const n of list) {
     assert.equal(n.race, 'human', `${n.id}: the Theocracy suffers only humans`);
-    assert.equal(n.place, 'theocracy'); assert.equal(n.city, 'theocracy'); assert.ok(n.id.startsWith('holy_'), n.id);
+    assert.equal(n.place, 'theocracy'); assert.equal(n.city, 'theocracy'); assert.ok(n.id.startsWith('holy_') || n.mentor, n.id);
     assert.ok(REGIONS[n.place]);
     assert.equal(n.name.split(' ').length, 3, `${n.name}: three names, the Theocracy's way`);
     for (const h of [3, 8, 12, 15, 19, 23]) {
       const sc = scheduleFor(n, h, 4);
-      if (!sc.anchor) continue;
+      if (!sc.anchor || sc.anchor === 'g_bed' || sc.anchor === 'g_sit') continue; // (a mentor's own bed and bench are blocks)
       const p = resolveAnchor(plan, n, sc.anchor, 4);
       assert.ok(p && p.x >= 0 && p.z >= 0 && p.x < HOLY.X && p.z < HOLY.Z, `${n.id} at ${h}h (${sc.anchor}) lies inside the map`);
       const y = p.y != null && !p.loose ? p.y : world.surfaceY(p.x, p.z, p.y ?? 27, 3, 6) ?? world.surfaceY(p.x, p.z);

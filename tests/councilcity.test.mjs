@@ -99,17 +99,18 @@ test('the people of the Council City: many peoples, humans fewer than one in ten
   assert.ok(list.length > 90, `a city full of people (${list.length})`);
   const races = new Set(list.map((n) => n.race));
   assert.ok(races.size >= 8, `many peoples (${[...races].join(', ')})`);
-  assert.ok(list.filter((n) => n.race === 'human').length / list.length < 0.1, 'humans are fewer than one in ten');
+  const born = list.filter((n) => !n.mentor); // (those who came here to teach are counted apart)
+  assert.ok(born.filter((n) => n.race === 'human').length / born.length < 0.1, 'humans are fewer than one in ten');
   for (const role of ['guard', 'innkeeper', 'merchant', 'clerk', 'child', 'laborer']) assert.ok(list.some((n) => n.role === role), role);
   for (const n of list) {
     assert.ok(RACES[n.race] && RACE_LOOK[n.race], `${n.id}: ${n.race} is a race the game knows and draws`);
     assert.ok(!RACES[n.race].undead, `${n.id} is alive`);
-    assert.equal(n.place, 'argland'); assert.equal(n.city, 'argland'); assert.ok(n.id.startsWith('cc_'), n.id);
+    assert.equal(n.place, 'argland'); assert.equal(n.city, 'argland'); assert.ok(n.id.startsWith('cc_') || n.mentor, n.id);
     assert.ok(REGIONS[n.place]);
     assert.ok(n.name && n.name.split(' ').length >= 2 && !n.name.includes('undefined'), `${n.id} has a name (${n.name})`);
     for (const h of [3, 8, 12, 15, 19, 23]) {
       const sc = scheduleFor(n, h, 4);
-      if (!sc.anchor) continue;
+      if (!sc.anchor || sc.anchor === 'g_bed' || sc.anchor === 'g_sit') continue; // (a mentor's own bed and bench are blocks)
       const p = resolveAnchor(plan, n, sc.anchor, 4);
       assert.ok(p && p.x >= 0 && p.z >= 0 && p.x < COUNCIL.X && p.z < COUNCIL.Z, `${n.id} at ${h}h (${sc.anchor}) lies inside the map`);
       const y = p.y != null && !p.loose ? p.y : world.surfaceY(p.x, p.z, p.y ?? BASE + 1, 3, 6) ?? world.surfaceY(p.x, p.z);

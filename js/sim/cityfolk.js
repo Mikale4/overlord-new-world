@@ -6,6 +6,8 @@
 import { RNG, hashStr } from '../core/math.js';
 import { ROLE_INFO } from './npcs.js';
 import { mentorFolk } from './mentorfolk.js';
+import { LET_HOUSE } from './mentorhomes.js';
+import { OVERHAUL } from '../data/overhaul.js';
 import { buildElmRoster } from './elmfolk.js';
 import { applyTailors } from '../rpg/tailor.js';
 import { applyBarbers } from '../rpg/barber.js';
@@ -233,6 +235,7 @@ function buildCapitalRoster(plan, seed) {
   // the houses: noble families with a servant in the mansions, households everywhere else
   for (const id of homes) {
     const b = B[id], fam = rng.pick(CAP_FAM), beds = Math.max(1, b.beds.filter((x) => x.bed).length), zone = b.zone;
+    if (OVERHAUL && id === LET_HOUSE) continue; // let to the merchant's daughter and her butler (sim/mentorhomes.js)
     if (id.startsWith('cap_manor')) {
       add({ id: `${id}_0`, name: name('m', fam), sex: 'm', role: 'villager', title: CAP_TITLES.noble, sched: 'official', home: id, bed: 0, look: { shirt: 0x2a3a6a, cape: 0x5a1a2a }, lvl: 3 });
       add({ id: `${id}_1`, name: name('f', fam), sex: 'f', role: 'villager', title: CAP_TITLES.lady, home: id, bed: 0, look: { shirt: 0x6a2a4a } });

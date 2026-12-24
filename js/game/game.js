@@ -113,6 +113,7 @@ import * as PER from '../data/personality.js';
 import * as TRE from '../data/treasure.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import * as MT from './mentortalk.js';
+import { brainJoins } from '../sim/mentorhomes.js';
 import { setStock } from '../data/setplace.js';
 import * as H from '../sim/hunting.js';
 import { Coop } from './coop.js';
@@ -958,6 +959,7 @@ export class Game {
     // characters added to the world after this save was made
     const fresh = buildRoster(this.city ? buildPlan() : this.world.plan);
     for (const [id, n] of Object.entries(fresh)) if ((n.canon || n.late) && !S.npcs[id]) S.npcs[id] = n;
+    MT.settle(this);
     // Zenberu's own body (his great right arm) and the story's level for him, in a save from before them
     const zb = S.npcs.zenberu;
     if (zb && !zb.guildNPC && !zb.preset) Object.assign(zb, { preset: 'zenberu', lvl: Math.max(zb.lvl || 0, 18), look: { ...(zb.look || {}), bigArm: 1.4 } });
@@ -3283,6 +3285,7 @@ export class Game {
       mem: [...(was?.mem || []), { day: dayOf(S.t), text: why }], gold: was?.gold || 0, karma: R.karma, lvl: CH.totalLevel(c), look: { sex: R.sex, seed: id, ...(was?.look || {}) },
       preset: R.preset || MONSTERS[R.monster]?.model, guildNPC: true, ...(lair ? { lairNPC: true } : {}), story: id, bio: R.bio, personality: R.personality, ...(was?.talk ? { talk: was.talk } : {}) };
     if(id==='rimuru' && S.coop) S.npcs[id].fellow=this.coop.meKey;
+    if (id === 'brain') { brainJoins(S, S.npcs.brain); this.entities.syncT = 0; } // (what he remembers of you from before: sim/mentorhomes.js)
     if (was) this.entities.respawnNPC?.(id); // gone from where they lived: drawn again at the guild's house
     if (lair) LR.addMember(S, id, { kind: 'story', story: id, rank: rank || 'member' });
     else S.guild.members.push(id);
@@ -5037,6 +5040,7 @@ export class Game {
     const roster = buildCityRoster(this.world.plan, region);
     const fresh = new Set(Object.keys(roster).filter((id) => !S.npcs[id]));
     for (const id of fresh) S.npcs[id] = roster[id];
+    MT.settle(this, roster); // those of the story who teach, and move about with it (sim/mentorhomes.js)
     this.settleCanon(roster); // Gazef at home in the capital, Blue Rose in from their jobs
     if (region === 'holy_north') northSettle(S); // who is in the north of the Holy Kingdom now (sim/cityfolk.js)
     // Foresight, met for the first time after the tomb job took them or they set out for it (sim/director.js)

@@ -40,8 +40,8 @@ function makeGame(race = 'human') {
   const c = g.S.player; c.classes = {}; c.classOrder = []; c.taught = {}; c.pendingLevels = 1;
   return g;
 }
-const ensure = (g, id) => { const m = MENTORS[id], S = g.S; if (m.map !== 'land' && !S.npcs[M.npcIdOf(id)]) Object.assign(S.npcs, buildCityRoster(planOf(m.map).plan, m.map, 1)); return S.npcs[M.npcIdOf(id)]; };
-const root = (g, id) => (MENTORS[id].npc && !MENTORS[id].mine ? MT.mentorTalk(g, ensure(g, id), null, { id, back: { label: 'Back', fn: () => null } }) : buildDialogue(g, 'npc', { npc: ensure(g, id), ent: null }));
+const ensure = (g, id) => { const m = MENTORS[id], S = g.S; MT.settle(g); if (m.map !== 'land' && !M.mentorNpc(S, id)) Object.assign(S.npcs, buildCityRoster(planOf(m.map).plan, m.map, 1)); return M.mentorNpc(S, id); };
+const root = (g, id) => { const n = ensure(g, id); return n.mentor ? buildDialogue(g, 'npc', { npc: n, ent: null }) : MT.mentorTalk(g, n, null, { id, back: { label: 'Back', fn: () => null } }); };
 const find = (node, re) => node.opts.find((o) => re.test(o.label));
 const pick = (node, re) => { const o = find(node, re); assert.ok(o && !o.off, `no option ${re} in: ${node.opts.map((x) => x.label + (x.off ? ' (off)' : '')).join(' | ')}`); return o.fn(); };
 const ids = Object.keys(WORDS);
@@ -55,8 +55,9 @@ test('what they say is whole: every part, of real things, places and people, and
     else if (k === 'see') { if (!M.TEACHES[a] && !['gazef', 'climb', 'enri', 'nemu', 'ainzach'].includes(a)) bad.push(`${id}: nobody called ${a}`); if (!extra) bad.push(`${id}: ${a} has nothing to say`); }
     else if (k === 'win') { if (b && !M.HOW[b]) bad.push(`${id}: win how? ${b}`); } else if (k === 'choose') { if (!(extra?.length >= 2)) bad.push(id + ': nothing to choose'); } else if (!['deed', 'pay'].includes(k)) bad.push(`${id}: ${s}`);
   };
-  for (const id of ids) {
-    const W = WORDS[id], base = M.isBase(id);
+  // (what someone of the story says later on, sim/mentorhomes.js, is held to the same)
+  for (const [id, st] of ids.flatMap((k) => [[k, null], ...Object.keys(WORDS[k].states || {}).map((x) => [k, x])])) {
+    const W = M.wordsIn(id, st), base = M.isBase(id);
     assert.ok(MENTORS[id], id);
     for (const k of ['hint', 'no', 'how', 'taught']) if (!W[k]) bad.push(`${id}: no ${k}`);
     if (W.hi?.length !== 3) bad.push(id + ': three greetings'); if (W.test?.length !== 3) bad.push(id + ': test needs ask, pass, fail'); if (!(W.talk?.length >= 4)) bad.push(id + ': talk');
@@ -69,7 +70,7 @@ test('what they say is whole: every part, of real things, places and people, and
     for (const [s, title, ask, done, extra] of W.quests || []) { spec(id, s, extra); if (!title || !ask || !done) bad.push(`${id}: ${title || s} is not finished`); }
     if (!base) { if (!(W.wake?.steps?.length >= 3) || W.wake.test?.length !== 3 || !W.wake.taught || !W.wake.title) bad.push(id + ': the awakening'); for (const [s, ask, , extra] of W.wake?.steps || []) { spec(id, s, extra); if (!ask) bad.push(id + ': a step with nothing said'); } }
     const walk = (v, p) => { if (typeof v === 'string') { if (v.length > 24) { const q = seen.get(v); if (q) bad.push(`${id} ${p} is ${q} again`); seen.set(v, `${id} ${p}`); } if (/—|\bundefined\b/.test(v)) bad.push(`${id} ${p}: ${v.slice(0, 40)}`); } else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, `${p}.${k}`); };
-    walk(W, '');
+    if (!st) { const { states, ...own } = W; walk(own, ''); } else { walk(WORDS[id].states[st], st); for (const [sp, title, ask, done, extra] of W.nerve || []) { spec(id, sp, extra); if (!title || !ask || !done) bad.push(`${id} ${st}: ${title || sp} is not finished`); } }
   }
   assert.deepEqual(bad, []);
 });
@@ -260,4 +261,92 @@ test('a guest who teaches is challenged too, and a thief caught by a mentor gets
   const was = f.trust; g.fight.onEnd({ state: 'defeat' }, { units: [] });
   assert.equal(g.S.npcs.frieren.trust, was + M.CHALLENGE);
   assert.ok(S);
+});
+
+// Brain, Sebas, Remedios and Neia (sim/mentorhomes.js): where the story has them, day by day, and what they say there.
+const H = await import('../js/sim/mentorhomes.js');
+const { resolveAnchor } = await import('../js/sim/npcs.js');
+const { mentorRoutine } = await import('../js/sim/mentorfolk.js');
+const at = (day, h = 10) => day * 86400 + h * 3600;
+// everywhere this one's day takes them on this map is somewhere a person can stand
+function walks(n, map, day = 20) {
+  const w = map === 'land' ? world : planOf(map), out = [];
+  for (let h = 0; h < 24; h += 0.5) {
+    const r = mentorRoutine(n, h, day);
+    if (r.act === 'away') continue;
+    const p = resolveAnchor(w.plan, n, r.anchor, day);
+    if (!p) { out.push(`${h}: ${r.anchor} is nowhere`); continue; }
+    if (p.loose || r.anchor === 'g_bed' || r.anchor === 'g_sit') continue; // (the nearest free ground: game/entities.js; the bench and the bed themselves)
+    const y = p.y ?? w.surfaceY(p.x, p.z);
+    if (!w.standable(p.x, y, p.z)) out.push(`${h}: ${r.anchor} ${p.x},${y},${p.z}`);
+  }
+  return out;
+}
+test('those the story moves about are where it has them: Sebas, Remedios and Neia', () => {
+  const g = makeGame(), S = g.S, F = S.flags;
+  S.t = at(3); MT.settle(g);
+  assert.ok(!S.npcs.sebas, 'not in the city yet'); assert.ok(M.homeOf(S, 'ra_dragon_fist').early);
+  for (const id of ['remedios', 'neia']) { const n = S.npcs[id]; assert.deepEqual([n.city, n.place, n.away, n.sched], ['holy', 'holy', false, 'mentor'], id); assert.deepEqual(walks(n, 'holy'), [], id); }
+  const said = (id) => root(g, id).text;
+  assert.ok(!/war|lost|sad/.test(said('ja_paladin')));
+  // the butler of a merchant's daughter, in Re-Estize
+  S.t = at(20); MT.settle(g); let n = S.npcs.sebas;
+  assert.deepEqual([n.city, n.home, n.away], ['capital', H.LET_HOUSE, false]); assert.deepEqual(walks(n, 'capital'), []);
+  const cap = buildCityRoster(planOf('capital').plan, 'capital', 1);
+  assert.ok(!Object.values(cap).some((x) => x.home === H.LET_HOUSE), 'nobody else lives in the house he keeps');
+  let node = buildDialogue(g, 'npc', { npc: n, ent: null });
+  assert.ok(node.text.includes(WORDS.ra_dragon_fist.hi[0].slice(0, 20)) && !/Nazarick/.test(node.text + node.sub), 'and says nothing of where he comes from: ' + node.sub);
+  n.trust = 40;
+  S.t = at(57, 22); MT.settle(g); assert.ok(S.npcs.sebas.away, 'the night of the raids');
+  S.t = at(60); MT.settle(g); n = S.npcs.sebas; assert.deepEqual([n.place, n.city, n.away, n.trust], ['nazarick', undefined, true, 40], 'home in the Tomb, and he has not forgotten you');
+  const o = MT.inTomb(g, () => {}); assert.ok(o); o.fn(); node = g.nodes.at(-1); assert.ok(node.text.includes(M.wordsIn('ra_dragon_fist', 'tomb').hi[1].slice(0, 20)), node.text);
+  // the war in the north
+  const camp = buildCityRoster(planOf('holy_north').plan, 'holy_north', 1);
+  S.t = at(196); F['holy.war'] = 1; MT.settle(g, camp);
+  assert.deepEqual([S.npcs.remedios.city, S.npcs.remedios.north, S.npcs.remedios.away, !!S.npcs.remedios.campAt], ['holy_north', 'command', false, true]);
+  assert.ok(S.npcs.neia.away); assert.notEqual(said('ja_paladin'), ''); assert.ok(said('ja_paladin').includes(M.wordsIn('ja_paladin', 'war').hi[1].slice(0, 16)));
+  S.t = at(204); MT.settle(g); assert.ok(S.npcs.remedios.away, 'gone for help');
+  S.t = at(219); F['sorcerer.fallen'] = 1; MT.settle(g, camp); assert.deepEqual([S.npcs.neia.city, S.npcs.neia.away, S.npcs.neia.north], ['holy_north', false, 'neia']);
+  F['holy.freed'] = 1; F['sorcerer.fallen'] = 0; S.t = at(230); MT.settle(g); assert.deepEqual([S.npcs.remedios.city, S.npcs.remedios.north, S.npcs.neia.city], ['holy', undefined, 'holy_north']);
+  assert.ok(said('ja_sharpshooter').includes(M.wordsIn('ja_sharpshooter', 'war').hi[1].slice(0, 16)));
+  // each of them is on the Mentors page where they are now
+  M.hear(S, 'ja_sharpshooter'); const row = MT.roll(g).find((r) => r.id === 'ja_sharpshooter'); assert.equal(row.map, 'holy_north'); assert.match(row.where, /north/);
+});
+
+test('Brain Unglaus: on his hill till the vampire comes, broken after, and himself again with your help or without it', () => {
+  const g = makeGame(), S = g.S, F = S.flags, id = 'ja_samurai';
+  Object.assign(S.player, { taught: { jb_swordsman: 1 }, classes: { jb_swordsman: 15 } });
+  S.t = at(2, 9); MT.settle(g);
+  let n = S.npcs.m_brain; assert.ok(n && !S.npcs.brain, 'he has not joined anyone'); assert.deepEqual([n.at, n.place != null, n.away], ['hill', true, false]);
+  assert.deepEqual(walks(n, 'land'), []); assert.ok(H.brainOnHill(S)); S.t = at(2, 13); assert.ok(!H.brainOnHill(S), 'down in the cave with the others');
+  S.t = at(2, 9); let node = root(g, id); assert.ok(node.text.includes('climbed up here')); assert.ok(find(node, /^Challenge$/), 'and he can be challenged');
+  n.trust = 40; assert.equal(M.standing(S, S.player, id).at, 'quest');
+  // the night of day 11
+  F['hideout.massacre'] = 1; F['brain.fled'] = 1; S.t = at(12); MT.settle(g); assert.ok(n.away); assert.equal(M.standing(S, S.player, id).at, 'broken');
+  assert.ok(!M.hintFrom(S, S.player, { id: 'x1' }, 'land') || M.hintFrom(S, S.player, { id: 'x1' }, 'land') !== id, 'nobody knows where he is');
+  S.t = at(15, 14); MT.settle(g); assert.deepEqual([n.city, n.home, n.away, n.at], ['capital', H.GAZEF_HOUSE, false, 'guest']); assert.deepEqual(walks(n, 'capital'), []);
+  node = root(g, id); assert.ok(pick(node, /^Teach me to be/).text.includes('until he can'), 'he teaches nobody');
+  const nerve = M.nerveOf(id); assert.equal(nerve.length, 3);
+  node = pick(root(g, id), /^What happened to you/); assert.equal(node.opts.length, 4); node = node.opts[1].fn(); assert.ok(node.text.includes(nerve[0][3].slice(0, 15))); assert.equal(S.mentors[id].nerve, 1);
+  pick(pick(root(g, id), /^Is there anything I can do/), /I will do it/); let q = M.activeQuest(S, id); assert.deepEqual([q.giver, q.nerve, q.target.npc], ['m_brain', true, 'gazef']);
+  const back = { label: 'Back', fn: () => null }, gz = S.npcs.gazef || { id: 'gazef', name: 'Gazef Stronoff', aff: 0, trust: 0, mem: [] }; node = MT.sentOpt(g, gz, back).fn(); assert.ok(node.text.includes(nerve[1][4].slice(0, 15)));
+  node = pick(root(g, id), /^It is done/); assert.ok(node.text.includes(nerve[1][3].slice(0, 15)));
+  pick(pick(root(g, id), /^Is there anything I can do/), /I will do it/); q = M.activeQuest(S, id); doErrand(g, q); node = pick(root(g, id), /^It is done/);
+  assert.equal(F['brain.mended'], 1); assert.deepEqual([n.at, n.away], ['lodger', false]); assert.ok(S.journal.some((j) => /picked up the sword again/.test(j.text)));
+  assert.deepEqual(walks(n, 'capital'), []); assert.equal(M.standing(S, S.player, id).at, 'quest', 'and now he teaches'); assert.ok(root(g, id).text.length > 5);
+  // the raid, the Plains, the empty chair, the gate
+  S.t = at(57, 21); MT.settle(g); assert.ok(n.away); S.t = at(59); MT.settle(g); assert.ok(!n.away);
+  F['katze.camp'] = 1; MT.settle(g); assert.ok(n.away); F['katze.camp'] = 0; F['gazef.dead'] = 1; S.t = at(170); MT.settle(g); assert.ok(!n.away); assert.ok(M.words(id, S).hint.includes('Katze'));
+  const trust = n.trust; assert.ok(trust > 30);
+  const g2 = structuredClone({ npcs: S.npcs, flags: F, t: S.t, quests: [], mentors: S.mentors, player: { classes: {} } });
+  F['brain.dead'] = 1; MT.settle(g); assert.equal(n.alive, false); assert.ok(M.gone(S, id)); assert.ok(MT.roll(g).find((r) => r.id === id).lost.why.includes('gate'));
+  // joining you instead: one man, and what he remembers
+  g2.npcs.brain = { id: 'brain', name: 'Brain Unglaus', guildNPC: true, alive: true, aff: 30, trust: 25, mem: [] }; g2.quests.push({ giver: 'm_brain', mentor: id });
+  H.brainJoins(g2, g2.npcs.brain); assert.ok(!g2.npcs.m_brain); assert.deepEqual([g2.npcs.brain.trust, g2.quests[0].giver], [trust, 'brain']); assert.equal(M.mentorNpc(g2, id).id, 'brain');
+  H.settleMovers(g2); assert.ok(!g2.npcs.m_brain);
+});
+test('nobody helps Brain: the story does, on the night of the demons', () => {
+  const g = makeGame(), S = g.S; Object.assign(S.flags, { 'hideout.massacre': 1, 'brain.fled': 1 });
+  S.t = at(20); MT.settle(g); S.npcs.m_brain.trust = 30; pick(root(g, 'ja_samurai'), /^What happened/).opts[0].fn(); pick(pick(root(g, 'ja_samurai'), /^Is there/), /I will do it/);
+  assert.ok(M.activeQuest(S, 'ja_samurai')); S.t = at(59); MT.tick(g, 60); assert.ok(!M.activeQuest(S, 'ja_samurai'), 'nothing left to help him with'); assert.notEqual(M.standing(S, S.player, 'ja_samurai').at, 'broken');
 });

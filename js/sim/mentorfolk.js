@@ -41,7 +41,7 @@ export function mentorFolk(map) {
   if (!OVERHAUL) return [];
   const out = [];
   for (const m of Object.values(MENTORS)) {
-    if (m.map !== map || (m.npc && !m.mine)) continue;
+    if (m.map !== map || (m.npc && !m.mine)) continue; // (Brain, Sebas, Remedios and Neia: sim/mentorhomes.js)
     const s = STORY[m.npc] || {}, place = mentorPlace(m.id);
     out.push({
       id: npcIdOf(m.id), name: m.name, sex: s.sex || m.sex, race: s.race || m.race, role: 'mentor', title: s.title || m.title, place, ...(map !== 'land' ? { city: map } : {}), home: null,
@@ -69,7 +69,16 @@ const DAYS = {
   smith: [[5, 'sleep', 'bed'], [6, 'home', 'sit'], [12, 'work', 'train'], [13, 'home', 'sit'], [18, 'work', 'stand'], [20.5, 'tavern', 'inn'], [21.5, 'home', 'sit'], [24, 'sleep', 'bed']],
   dock: [[4.5, 'sleep', 'bed'], [5.5, 'home', 'sit'], [12, 'work', 'stand'], [13, 'home', 'sit'], [16, 'work', 'stand'], [18.5, 'train', 'train'], [22, 'tavern', 'inn'], [24, 'sleep', 'bed']],
   shop: [[6.5, 'sleep', 'bed'], [8, 'home', 'sit'], [18, 'work', 'stand'], [20, 'home', 'sit'], [22, 'train', 'train'], [24, 'sleep', 'bed']],
+  // up on his hill, and down in the cave with the company that hires him (sim/mentorhomes.js: Brain Unglaus)
+  hill: [[5.5, 'away', 'out'], [7, 'home', 'sit'], [12, 'train', 'train'], [16, 'away', 'out'], [18, 'work', 'stand'], [21, 'train', 'train'], [22, 'home', 'sit'], [24, 'away', 'out']],
   odd: [[3, 'home', 'sit'], [7, 'work', 'stand'], [10, 'train', 'train'], [15, 'home', 'sit'], [19, 'work', 'stand'], [22, 'train', 'train'], [24, 'home', 'sit']],
+};
+// Days kept in somebody's house (n.house), by the places of the house itself: a guest who does not go out, the same man
+// once he does, and a butler who has never been seen to sleep.
+const HOUSE = {
+  broken: [[3, 'home', 'home'], [9, 'sleep', 'bed'], [17, 'home', 'home'], [18.5, 'work', 'work'], [24, 'home', 'home']],
+  lodger: [[4, 'sleep', 'bed'], [8, 'train', 'work'], [9, 'home', 'home'], [12, 'work', 'work'], [14, 'wander', 'market'], [18, 'train', 'work'], [20.5, 'home', 'home'], [22, 'tavern', 'tavern'], [24, 'sleep', 'bed']],
+  butler: [[6, 'home', 'home'], [9, 'work', 'work'], [11.5, 'wander', 'market'], [16, 'home', 'home'], [18, 'work', 'work'], [20, 'wander', 'market'], [24, 'home', 'home']],
 };
 export const DAY_NAMES = Object.keys(DAYS);
 // Once in a while the day goes otherwise: a market, a friend, a walk to clear the head. From mid morning to four.
@@ -77,6 +86,7 @@ const OFF = [9.5, 16];
 export const dayOff = (n, day) => (hashStr(n.id) + day) % 9 === 4 && !['nightonly', 'night', 'odd'].includes(n.mday);
 export function mentorRoutine(n, h, day) {
   if (n.lodging) return h < 7 || h >= 22.5 ? { act: 'sleep', anchor: 'bed' } : h < 12 ? { act: 'home', anchor: 'home' } : h < 18 ? { act: 'wander', anchor: 'market' } : { act: 'tavern', anchor: 'home' }; // driven out of their city, at an inn
+  if (n.house) { const [, act, anchor] = HOUSE[n.mday].find(([u]) => h < u); return { act: act === 'train' ? 'work' : act, anchor, train: act === 'train' }; }
   if (dayOff(n, day) && h >= OFF[0] && h < OFF[1]) return n.town ? { act: 'wander', anchor: 'market' } : { act: 'away', anchor: null };
   const [, act, where] = (DAYS[n.mday] || DAYS.early).find(([u]) => h < u) || DAYS.early[0];
   if (where === 'out') return { act: 'away', anchor: null };
@@ -87,7 +97,7 @@ export function mentorRoutine(n, h, day) {
 // When they are at home on their own ground and awake, in words: "from half past five until six in the evening".
 export function hoursHome(n) {
   const on = [];
-  for (let k = 0; k < 48; k++) { const r = mentorRoutine({ ...n, id: n.id }, k / 2, 4 - (hashStr(n.id) % 9) + 1); on.push(!!r.anchor?.startsWith('g_') && r.act !== 'sleep'); }
+  for (let k = 0; k < 48; k++) { const r = mentorRoutine({ ...n, id: n.id }, k / 2, 4 - (hashStr(n.id) % 9) + 1); on.push((n.house ? r.anchor === 'home' || r.anchor === 'work' : !!r.anchor?.startsWith('g_')) && r.act !== 'sleep'); }
   if (on.every(Boolean)) return 'at any hour';
   const spans = [];
   for (let k = 0; k < 48; k++) if (on[k] && !on[(k + 47) % 48]) { let e = k; while (on[e % 48]) e++; spans.push([k / 2, (e % 48) / 2, e - k]); }

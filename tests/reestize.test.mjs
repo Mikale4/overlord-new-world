@@ -60,11 +60,11 @@ test('the people of Re-Estize: everyone has a routine that leads somewhere they 
   for (const v of ['market', 'smith', 'books', 'apothecary', 'chapel', 'court', 'blackmarket', 'home']) assert.ok(list.some((n) => n.venue === v), `someone keeps the ${v}`);
   let stuck = [];
   for (const n of list) {
-    assert.equal(n.place, 'capital'); assert.equal(n.city, 'capital'); assert.ok(n.id.startsWith('cap_') || n.canon, n.id); // (or the story's own: Gazef, Climb, Blue Rose)
+    assert.equal(n.place, 'capital'); assert.equal(n.city, 'capital'); assert.ok(n.id.startsWith('cap_') || n.mentor || n.canon, n.id); // (or the story's own: Gazef, Climb, Blue Rose)
     assert.ok(REGIONS[n.place], 'their place is a foreign land, so the borderlands never show them');
     for (const h of [3, 8, 12, 15, 19, 23]) {
       const sc = scheduleFor(n, h, 4);
-      if (!sc.anchor) continue;
+      if (!sc.anchor || sc.anchor === 'g_bed' || sc.anchor === 'g_sit') continue; // (a mentor's own bed and bench are blocks)
       const p = resolveAnchor(plan, n, sc.anchor, 4);
       assert.ok(p && p.x >= 0 && p.z >= 0 && p.x < CAP.X && p.z < CAP.Z, `${n.id} at ${h}h (${sc.anchor}) lies inside the map`);
       const y = p.y != null && !p.loose ? p.y : world.surfaceY(p.x, p.z, p.y ?? 27, 3, 6) ?? world.surfaceY(p.x, p.z);

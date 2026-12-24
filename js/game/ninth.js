@@ -6,6 +6,7 @@
 // Levels of detail: within sight (NEAR) they walk every step and collide with the floor; further off they go
 // straight to where they are going; and while you are not on the floor nobody is simulated at all: where each of
 // them is comes from their day when something asks (data/ninth_folk.js whereNow).
+import * as MT from './mentortalk.js';
 import { THREE } from '../render/renderer.js';
 import { playAction, humanoid, randomLook } from '../render/models.js';
 import { penguinModel } from '../render/penguin.js';
@@ -119,6 +120,7 @@ export class NinthFloor extends Household {
     const S = this.S, p = NF[id], day = dayOf(S.t);
     if (id === 'sous_chef' && w?.place === 'bar') opts.push({ label: `Buy a drink (${fmtCoins(DRINK)})`, off: S.coin < DRINK, fn: () => this.menu(id, e, this.drink()) });
     if (id === 'sebas' && !this.toured && w?.place !== 'master' && !w?.meeting) opts.push({ label: 'Would you show me the floor?', fn: () => this.startTour(e) });
+    if (id === 'sebas' && !this.v.hostile && w?.place !== 'master' && !w?.meeting) { const o = MT.inTomb(this.g, () => this.menu(id, e, '"May I be of any further service?"')); if (o) opts.push(o); } // he teaches a class (sim/mentorhomes.js)
     if (id === 'tuare') opts.push({ label: 'How did you come to be here?', fn: back(TUARE) });
     if (['yuri', 'cz', 'solution', 'entoma'].includes(id) && w?.place === 'station') {
       opts.push({ label: 'Could I see the Sixth Floor?', fn: () => this.askSixth(id, e, back) });

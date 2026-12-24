@@ -25,6 +25,7 @@ export const MENTOR_SPOTS = {
   ja_dark_knight: [792,846,0],
   ja_defender: [880,712,3],
   ja_weapon_master: ["arw_house_27",2],
+  ja_samurai: [884,278,0],
   ja_duelist: [157,72,0,24],
   ja_blade_dancer: ["cc_house_15",1],
   ja_dragoon: [739,75,3],

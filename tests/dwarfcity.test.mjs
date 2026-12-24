@@ -122,12 +122,12 @@ test('the people of Feo Jera: dwarves all, the garrison on its posts, and everyo
   assert.ok(list.length >= 35, `a city of people (${list.length})`);
   for (const role of ['guard', 'innkeeper', 'merchant', 'clerk', 'child', 'laborer', 'smith']) assert.ok(list.some((n) => n.role === role), role);
   for (const n of list) {
-    assert.equal(n.race, 'dwarf', `${n.id} is a dwarf`);
-    assert.equal(n.place, 'dwarves'); assert.equal(n.city, 'dwarves'); assert.ok(n.id.startsWith('feo_') || n.canon, n.id); // (Gondo Firebeard keeps his name)
+    assert.equal(n.race, n.id === 'm_ra_war_automaton' ? 'automaton' : 'dwarf', `${n.id} is a dwarf`); // (Rampart Nine, who teaches at the proving yard, was made here)
+    assert.equal(n.place, 'dwarves'); assert.equal(n.city, 'dwarves'); assert.ok(n.id.startsWith('feo_') || n.mentor || n.canon, n.id); // (Gondo Firebeard keeps his name)
     assert.ok(n.name && n.name.split(' ').length >= 2 && !n.name.includes('undefined'), `${n.id} has a name (${n.name})`);
     for (const h of [3, 8, 12, 15, 19, 23]) {
       const sc = scheduleFor(n, h, 4);
-      if (!sc.anchor) continue;
+      if (!sc.anchor || sc.anchor === 'g_bed' || sc.anchor === 'g_sit') continue; // (a mentor's own bed and bench are blocks)
       const p = resolveAnchor(plan, n, sc.anchor, 4);
       assert.ok(p && p.x >= 0 && p.z >= 0 && p.x < FEO.X && p.z < FEO.Z, `${n.id} at ${h}h (${sc.anchor}) lies inside the map`);
       const y = p.y != null && !p.loose ? p.y : world.surfaceY(p.x, p.z, p.y ?? SY + 1, 3, 6) ?? world.surfaceY(p.x, p.z);

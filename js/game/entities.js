@@ -1,5 +1,6 @@
 import {greyratLook} from '../data/greyrat.js';
 // Things that move in the world: embodied NPCs following their routines, monster packs, companions.
+import { brainOnHill } from '../sim/mentorhomes.js';
 import { currentHunt } from '../sim/tempestHunt.js';
 import { TT_ID, ttHauntNow } from '../sim/traptrick.js';
 import { totalLevel } from '../rpg/character.js';
@@ -746,13 +747,14 @@ export class Entities {
       const d = Math.hypot(a.x - P.x, a.z - P.z);
       const have = this.packs.filter((p) => p.loc === lid);
       if (d > 110) { for (const p of have) this.removePack(p); continue; }
-      const killed = S.locKilled[lid] || [];
+      const killed = S.locKilled[lid] || [], above = lid === 'hideout' && brainOnHill(S) ? L.groups.findIndex((x) => x.some(([m]) => m === 'brain')) : -1; // Brain is up on his hill just now (sim/mentorhomes.js)
+      if (above >= 0) for (const p of have) if (p.gi === above && !p.inFight) this.removePack(p);
       // (a co-op world: a group another player beat here is gone from your game too)
       for (const p of have) if ((p.gis || [p.gi]).some((gi) => killed.includes(gi)) && !p.inFight) this.removePack(p);
       if (have.length) continue;
       const parts = [];
       L.groups.forEach((g, gi) => {
-        if (killed.includes(gi)) return;
+        if (killed.includes(gi) || gi === above) return;
         // someone of the story who died somewhere else, or joined your guild, is not at home any more
         if (groupGone(S, g)) return;
         let members = [];

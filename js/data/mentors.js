@@ -49,7 +49,7 @@ T('ja_defender', 'Gunda Steinhauer', 'f', 'human', 'land', 'yard', [880, 712], '
 S('ja_berserker', 'gagaran', 'Gagaran', 'capital', 'the inn where Blue Rose stays, Re-Estize', 'duel');
 S('ja_warlord', 'gazef', 'Gazef Stronoff', 'capital', 'the Royal Palace of Re-Estize', 'command');
 T('ja_weapon_master', 'Kassia Vell', 'f', 'human', 'arwintar', 'pit', 'arw_house_27', 'a gladiators\' ring by the Imperial Arena, Arwintar', 'duel', 'early', { title: 'Champion gladiator', lvl: 35, look: { hair: 0x1a1210, hairStyle: 2, armor: 'chain', weapon: 'axe', metal: 'steel', shield: true } });
-S('ja_samurai', 'brain', 'Brain Unglaus', 'land', 'the Hillside Cave, until the story takes him from it', 'duel');
+S('ja_samurai', 'brain', 'Brain Unglaus', 'land', 'the hill above the Hillside Cave, in the eastern hills', 'duel', { g: 'reach', near: [884, 280] });
 T('ja_duelist', 'Lucien Aumont', 'm', 'human', 'capital', 'yard', [157, 72, 0, 24], 'a fencing school among the manors of Re-Estize', 'duel', 'drill', { title: 'Fencing master', lvl: 34, look: { hair: 0x4a2a1a, hairStyle: 2, armor: 'cloth', armorCol: 0xe8e0d0, weapon: 'rapier', metal: 'steel' }, g2: { col: 'WOOL_WHITE' } });
 T('ja_blade_dancer', 'Ilyra Swift', 'f', 'elf', 'argland', 'stage', [82, 147], 'a dancers\' stage in Council City', 'rhythm', 'evening', { title: 'Travelling sword dancer', lvl: 33, look: { hair: 0xe0c070, hairStyle: 4, armor: 'cloth', armorCol: 0xb03a5a, weapon: 'sword', metal: 'silver' }, g2: { col: 'WOOL_BLUE' } });
 T('ja_dragoon', 'Isolde Kerr', 'f', 'human', 'land', 'ledge', [734, 66], 'a high ledge in the Azerlisia Foothills', 'marks', 'early', { title: 'Dragoon', lvl: 35, look: { hair: 0x3a5a7a, hairStyle: 3, armor: 'plate', weapon: 'spear', metal: 'mithril', cape: 0x2a4a8a } });
@@ -106,7 +106,7 @@ T('ra_alpha', 'Ulfhild Graymane', 'f', 'werewolf', 'land', 'den', [604, 252], 't
 T('ra_moon_hunter', 'Varg Palewatch', 'm', 'werewolf', 'land', 'oldfield', [842, 846], 'a hunter\'s stand at the edge of the Katze Plains', 'stealth', 'night', { title: 'Moon hunter', lvl: 34, look: { armor: 'leather', armorCol: 0x3a3a4a, weapon: 'none' } });
 T('ra_wolf_priest', 'Ranulf Softhowl', 'm', 'werewolf', 'land', 'stones', [444, 170], 'standing stones in the Great Forest', 'heal', 'night', { title: 'Wolf priest', lvl: 35, look: { armor: 'robe', armorCol: 0x6a6a8a, weapon: 'staff' } });
 T('ra_wyrmling', 'Kharazel', 'f', 'dragonoid', 'land', 'ledge', [776, 48], 'a peak in the Azerlisia Foothills', 'duel', 'early', { title: 'Daughter of dragons', lvl: 38, look: { armor: 'plate', weapon: 'halberd', metal: 'dark' }, g2: { col: 'WOOL_RED' } });
-S('ra_dragon_fist', 'sebas', 'Sebas Tian', 'capital', 'a house in Re-Estize, while he is posted there', 'tempt');
+S('ra_dragon_fist', 'sebas', 'Sebas Tian', 'capital', 'a rented house in the noble quarter of Re-Estize', 'tempt');
 S('ra_dragon_sage', 'platinum', 'Tsaindorcus Vaision', 'argland', 'the Platinum Dragon Lord\'s house, Council City', 'riddle', { g: 'study', near: [173, 82], mine: true });
 T('ra_predatory', 'Gulp', 'm', 'slime', 'land', 'spring', [238, 290], 'the marsh by the Great Lake', 'hold', 'odd', { title: 'Always hungry', lvl: 33, look: {} });
 T('ra_doppelganger', 'Everard Plain', 'm', 'slime', 'capital', 'cottage', [199, 91, 0, 24], 'an ordinary house in Re-Estize', 'read', 'shop', { title: 'An ordinary townsman', lvl: 34, look: { hair: 0x7a6a5a, armor: 'cloth', armorCol: 0x7a7a72 }, poses: 'human' });

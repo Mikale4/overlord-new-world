@@ -558,7 +558,7 @@ export function resolveAnchor(plan, n, anchor, day = 0, sleep = null) {
     const wb = anchor === 'work' && n.work ? B[n.work.split(':')[0]] : anchor === 'bed' || anchor === 'home' || anchor === 'work' ? home : null;
     return outdoorsBy(plan, n, wb || home, r) || jit(placeCenter(), 6);
   }
-  if (anchor.startsWith('g_')) { const at = plan.meta.grounds?.[n.mentor]?.[anchor.slice(2)]; return at ? { ...at } : jit(placeCenter()); } // a mentor's own ground (world/grounds.js)
+  if (anchor.startsWith('g_')) { const at = plan.meta.grounds?.[n.ground || n.mentor]?.[anchor.slice(2)]; return at ? { ...at } : jit(placeCenter()); } // a mentor's own ground (world/grounds.js)
   switch (anchor) {
     case 'bed': if (n.bunk && home?.[n.bunk]) return home[n.bunk]; if (sleep) return sleep.stand || seatAt(sleep); if (home) { const bd = home.beds[Math.min(n.bed || 0, home.beds.length - 1)] || home.beds[0]; return bd?.stand || home.inside; } return jit(placeCenter(), 6);
     case 'home': if (home) return home.spots.length ? home.spots[r.int(0, home.spots.length - 1)] : home.inside; return jit(placeCenter(), 6);

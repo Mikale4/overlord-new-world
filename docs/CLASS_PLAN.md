@@ -325,20 +325,20 @@ Job advancements (draft, shown to the owner; those in **bold** are story charact
 ### Story characters as mentors (draft)
 | Who | Teaches | Where | Today in the game |
 |---|---|---|---|
-| Brain Unglaus | Samurai | Hillside Cave, later Re-Estize | already has Samurai levels |
+| Brain Unglaus | Samurai | the hill above the Hillside Cave to day 11; Gazef's house in Re-Estize from day 14; your guild or lair once he has joined you | built (`sim/mentorhomes.js`): broken after the cave, until three errands or the night of the demons (day 58) mend him |
 | Gazef Stronoff | Warlord | Re-Estize | lives there |
 | Gagaran | Berserker | Re-Estize | already has Berserker levels |
 | Tia and Tina | Ninja | Re-Estize | already have Ninja levels |
 | Evileye | Blood Mage (Vampire) | Re-Estize | already a vampire Blood Magus |
-| Remedios Custodio | Paladin | the Paladin Order's house, Elmsport (new), but for the war | (review) in the game only during the war, days 195 to 226: needs a home before and after |
-| Neia Baraja | Sharpshooter | the same house, but for the war | (review) in the game only from day 219: the same |
+| Remedios Custodio | Paladin | the Paladin Order's house, Elmsport (new), but for the war | built: a yard of her own at the Order's house; with the army in the north while the war lasts, and changed by it after |
+| Neia Baraja | Sharpshooter | the same house, but for the war | built: the range at the Order's house; gone with the war, and in the north for good once the Sorcerer King has fallen there |
 | Fluder Paradyne | Elemental Mage | Arwintar | in his study by the Imperial Palace (new); at the Emperor's court when you have an audience |
 | Lizzie Bareare | Alchemist (base) | her shop, E-Rantel; Carne from day 9 | lives there |
 | Nfirea Bareare | Apothecary | E-Rantel; Carne from day 9 | lives there |
 | Zenberu Gugu | Monk | Dragon Tusk Village | already has Monk levels |
 | Crusch Lulu | Shaman | Red Eye Village | lives there |
 | Gondo Firebeard | Runesmith (Dwarf) | Feo Jera | lives there |
-| Sebas Tian | Dragon Fist (Dragonkin) | Re-Estize, while he is posted there | never in dragon form |
+| Sebas Tian | Dragon Fist (Dragonkin) | a rented house in the noble quarter of Re-Estize, days 12 to 57; the Ninth Floor of the Tomb after | built; in the city nothing he says gives the Tomb away; on the Ninth Floor he teaches only when he is not on duty at a door or a meeting; never in dragon form |
 | Rigrit Bers Caurau | Necromancer | edge of the Katze Plains | only fights in the arena today: needs a place |
 | Tsaindorcus Vaision | Dragon Sage (Dragonkin) | Council City | only a foe today: needs a place |
 
@@ -369,7 +369,7 @@ world. Some mentors are on a clock because the story will kill them or take them
 |---|---|---|
 | Gazef | dies on the Katze Plains, day 160 | not decided |
 | Gondo | goes with the Sorcerer King, days 176 to 179; found in E-Rantel after | in your guild, or talked out of going |
-| Sebas | (review) in Re-Estize days 12 to 58 only; the Tomb after, and E-Rantel now and then from day 171 | be welcome in the Tomb |
+| Sebas | in Re-Estize days 12 to 57 only; the Ninth Floor of the Tomb after | be welcome in the Tomb |
 | Fluder | (review) gone from the Emperor's court after day 140 | not decided |
 | Brain | killed by Cocytus when Re-Estize falls, day 252 | recruit him |
 | Gagaran, Tia, Tina, Evileye | leave before Re-Estize falls, day 252 | in your party or guild |
@@ -387,7 +387,8 @@ Draft, shown to the owner:
 - **Memory:** they talk about your fights, and come to you for help when they need it.
 - **Ties to each other:** training under one changes how another treats you (Brain and Gazef are old rivals).
 - **The story changes them:** Brain is proud before Shalltear reaches his cave (day 11) and broken after it; then he will not teach until
-  you help him find his nerve again.
+  you help him find his nerve again. Built: three short errands of his own (hear what came to the cave, ask Gazef about the morning after,
+  beat something stronger than you), or he mends by himself on the night of the demons. A mentor's `states` hold the words that change.
 - **An ending:** rumours and signs warn that one is in danger, never a timer. If they die, you hear of it, and the journal says what the
   world has lost.
 

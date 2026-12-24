@@ -40,7 +40,7 @@ test('everyone has a routine that leads somewhere they can stand', () => {
   for (const n of list) {
     assert.equal(n.place, 'holy'); assert.equal(n.city, 'holy');
     for (const h of [3, 8, 12, 15, 19, 23]) {
-      const sc = scheduleFor(n, h, 4); if (!sc.anchor) continue;
+      const sc = scheduleFor(n, h, 4); if (!sc.anchor || sc.anchor === 'g_bed' || sc.anchor === 'g_sit') continue; // (a mentor's own bed and bench are blocks: they lie down and sit on them)
       const p = resolveAnchor(plan, n, sc.anchor, 4);
       assert.ok(p && p.x >= 0 && p.z >= 0 && p.x < ELM.X && p.z < ELM.Z, `${n.id} at ${h}h (${sc.anchor})`);
       const y = p.y != null && !p.loose ? p.y : world.surfaceY(p.x, p.z, p.y ?? 27, 3, 6) ?? world.surfaceY(p.x, p.z);

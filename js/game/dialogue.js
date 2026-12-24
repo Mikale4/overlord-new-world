@@ -1579,6 +1579,7 @@ function templateFor(n) {
   if (n.id === 'nabe') return ['shalltear', 63];
   if (n.id === 'gazef') return ['gazef', 32];
   if (n.id === 'climb') return ['climb', n.lvl || 14];
+  if (n.fights && HUNT_FOES[n.fights]) return [n.fights, n.lvl || HUNT_FOES[n.fights].lvl]; // (sim/mentorhomes.js)
   if (n.role === 'undead_guard') return ['death_knight', 35];
   if (n.role === 'guard' || n.role === 'captain') return ['guard', n.lvl || 8];
   if (n.role === 'adventurer' || n.role === 'mercenary') return ['mercenary', n.lvl || 5];

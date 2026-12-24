@@ -50,6 +50,15 @@ export const KINDS = {
     for (const x of [-g.h, g.h]) for (const z of [-g.h, g.h]) g.post(x, z, 2, B.LOG, B.LANTERN);
     g.set(-3, 1, -3, B.DUMMY); g.set(-1, 1, -3, B.DUMMY); g.set(-3, 1, -1, B.DUMMY); g.set(-4, 1, 2, B.RACK); g.set(-4, 1, 3, B.ARMORSTAND);
     g.shelter(1, -4, 4, -1, 2, B.LOG, c || B.CLOTH_GREEN); g.bed(3, -3); g.set(2, 1, -3, B.CRATE); g.set(3, 1, 1, B.BENCH); } },
+  // a swordsman's reach: a ring of raked sand three paces across, straw men and cut posts round it, and a
+  // place out of the wind to sit and sharpen (Brain Unglaus's, on the hill above the cave)
+  reach: { h: 5, at: at([0, 1, 3], [3, 1, -3], [0, 1, 0], [3, 1, -4]), draw(g) {
+    g.floor([B.GRASS, B.GRASS, B.DIRT, B.MOSS]); g.disc(0, 4, [B.DIRT, B.GRAVEL]); g.disc(0, 3, B.SAND);
+    for (const [x, z] of [[-4, -2], [-3, 3], [4, 2]]) g.set(x, 1, z, B.DUMMY);
+    for (const [x, z, k] of [[-4, 1, 1], [-1, -4, 2], [1, 4, 1], [3, 4, 2]]) { g.set(x, 0, z, B.GRAVEL); g.post(x, z, k, B.FENCE); } // posts, cut shorter and shorter
+    for (const [x, z] of [[-5, -3], [5, 4]]) g.set(x, 1, z, B.STUMP);
+    g.set(-5, 1, -4, B.HAY); g.set(-4, 1, -5, B.HAY); g.set(-5, 1, -5, B.HAY); g.set(-5, 2, -5, B.HAY); g.set(-3, 1, -5, B.SACKS); // the straw for the next one
+    g.shelter(2, -5, 5, -3, 2, B.LOG, B.DARK_PLANKS); g.bed(4, -5); g.set(2, 1, -4, B.BARREL); g.set(1, 1, -4, B.RACK); g.set(5, 1, -2, B.CAMPFIRE); g.post(-5, 5, 2, B.LOG, B.LANTERN); g.post(5, 5, 2, B.LOG, B.LANTERN); g.set(-2, 1, 5, B.BENCH); } },
   // a ring of ropes and sand with benches round it, for fighting without weapons
   pit: { h: 4, at: at([0, 1, 1], [3, 1, 0], [0, 1, -1], [3, 1, -3]), draw(g) {
     g.floor(B.COBBLE); g.box(-2, 0, -2, 2, 0, 2, B.SAND); g.ring(1, 4, B.STONEBRICK, (x, z) => z === 4 && Math.abs(x) <= 1);

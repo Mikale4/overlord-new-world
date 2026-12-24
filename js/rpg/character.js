@@ -16,6 +16,7 @@ import * as PER from '../data/personality.js';
 import { poolFor, barredWhy, BARRED, kinOf, KINS, POOLS, KIN_OF } from '../data/rolls.js';
 import { worshipOf } from '../data/spiritualist.js';
 import { OVERHAUL } from '../data/overhaul.js';
+import { ELEMENTS, WYRM_FORMS, formOf } from '../data/wyrm.js';
 import { WAS } from '../data/tree.js';
 import { DARK, treeOptions } from '../data/treekit.js';
 import { suitMods, setLines } from './sets.js';
@@ -162,7 +163,8 @@ export function callingSwap(c, id, calling = callingOf(c)) { return (GUN_FORM_OF
 // Every undead race channels negative energy, listed in RACE_ENERGY or not: a Death Knight's or a ghost's Light Healing
 // would otherwise burn it.
 const energyKey = (race) => RACE_ENERGY[race] || (RACES[race]?.undead ? 'death' : null);
-export function raceSwap(c, id) { const e = energyKey(c.race); return e ? ENERGY[e]?.swap[id] || DARK[e]?.[id] || id : id; }
+// (and a Wyrmling's breath and scales are their own element's: data/wyrm.js)
+export function raceSwap(c, id) { const w = c.element && WYRM_FORMS[c.element]?.[id]; if (w) return w; const e = energyKey(c.race); return e ? ENERGY[e]?.swap[id] || DARK[e]?.[id] || id : id; }
 // Every skill a Bard level can hold, for any people and in any energy's form: Presence drives the odds of each (they
 // are marked bardic: rpg/combat.js landOdds). Only the songs: a slot shared with other classes (Evasion's) stays theirs.
 export const BARD_SKILLS = (() => {
@@ -253,6 +255,8 @@ export function knownAbilities(c) {
   }
   for (const id of c.learned || []) { const x = raceSwap(c, id); set.add(x); jobs.add(x); }
   for (const id of raceFeatures(c)) set.add(id);
+  const wf = formOf(c); // the Dragon Form of a Wyrmling or a True Dragon
+  if (wf) set.add(wf);
   const uq = !c.monster && uqId(c.race); // the race's Unique race passive (data/unique.js)
   if (uq) set.add(uq);
   if (!c.monster && c.race === 'fallen_angel' && bardLevels(c) > 0) set.add('fallen_muse'); // a Fallen Angel Bard's Song of the Fall
@@ -1010,6 +1014,10 @@ export function levelChoices(c, ctx = {}) {
   return out;
 }
 
+// The dragon a Wyrmling is to be: asked as the first level of it is taken (ui/ui.js), and kept as a True Dragon.
+export const needsElement = (c, cls) => cls === 'ra_wyrmling' && !(c.classes?.ra_wyrmling > 0);
+export function pickElement(c, el) { if (!ELEMENTS[el]) return false; c.element = el; c.elementPicked = 1; return true; }
+const elementByName = (c) => { const k = Object.keys(ELEMENTS), s = String(c.id || c.name || ''); return k[[...s].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % k.length]; };
 export function addClassLevel(c, id, initial = false, choose = null) {
   const cl = CLASSES[id];
   if(cl?.only==='rudeus' && (c.id!=='rudeus' || (id==='mk_pilot' && (totalLevel(c)<54 || !(c.classes.engineering>=9)))))return false;
@@ -1018,6 +1026,8 @@ export function addClassLevel(c, id, initial = false, choose = null) {
   upgradeGrowth(c); // levels from before a class's growth changed are made good first, so the new one counts once
   const before = derived(c), knew = new Set(knownAbilities(c)), was = callingOf(c);
   const prev = totalLevel(c), peak = Math.max(c.peak || 0, prev);
+  // which dragon a new Wyrmling is: as chosen (pickElement), or for people nobody chooses for, by who they are
+  if (id === 'ra_wyrmling' && !(c.classes[id] > 0) && (!ELEMENTS[c.element] || !c.elementPicked)) c.element = elementByName(c);
   c.classes[id] = (c.classes[id] || 0) + 1;
   if (id === 'bard' && c.bardOwed > 0) c.bardOwed--;
   // every skill and passive a class teaches at this level is a roll among three (data/rolls.js)
@@ -1496,7 +1506,7 @@ export function unequip(c, inv, slot) {
 // (two daggers can differ in critical chance; a greatsword trades accuracy for damage). derived() is the
 // reader: a field that is not listed here does nothing.
 const WC_TEXT = { cloth: 'Cloth', light: 'Light', medium: 'Medium', heavy: 'Heavy' };
-const STATUS_SHOWN = { poison: 'Poison', burn: 'Burning', bleed: 'Bleeding', fester: 'Festering (no regeneration, heals halved)', slow: 'Slow', stun: 'Stun', root: 'Rooted', fear: 'Fear', charm: 'Charm', sleep: 'Sleep', blind: 'Blind' };
+const STATUS_SHOWN = { poison: 'Poison', burn: 'Burning', bleed: 'Bleeding', fester: 'Festering (no regeneration, heals halved)', slow: 'Slow', stun: 'Stun', root: 'Rooted', fear: 'Fear', charm: 'Charm', sleep: 'Sleep', blind: 'Blind', wet: 'Soaked', acid: 'Corroded', def_down: 'Defence down', mdef_down: 'Magic defence down', atk_down: 'Attack down', acc_down: 'Accuracy down', silence: 'Silenced', frozen: 'Frozen' };
 const TRAINING = { simple: 'Simple', martial: 'Martial', monk: 'Monk', gun: 'Gun (Gunner)' };
 const signed = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '±0');
 export const resistText = (v) => (v < 0 ? 'absorbs' : v === 0 ? 'immune' : v === 1 ? 'normal' : v < 1 ? `−${Math.round((1 - v) * 100)}%` : `+${Math.round((v - 1) * 100)}% (weak)`);
@@ -1539,7 +1549,7 @@ export function itemStats(it, grow = 1, c = null) {
   if (it.tatk) row('Trick power', signed(it.tatk), it.tatk); // Trap Trick's card magic (data/trick.js)
   if (it.instrument) row('Instrument', 'needs both hands: a Bard\'s weapon, weak to strike with');
   if (it.bard) row('Bard\'s gear', 'a Bard wears only these', null, true);
-  else if (bardGear(it)) row('Bard\'s gear', 'a Bard can wear it: it raises Presence', null, true);
+  else if (bardGear(it)) row('Bard\'s gear', it.kind === 'fans' ? 'a Bard can fight with them' : 'a Bard can wear it: it raises Presence', null, true);
   if (it.mp) row('Max MP', signed(it.mp), it.mp);
   if (it.hpPct) row('Max HP', `+${Math.round(it.hpPct * 100)}%`, it.hpPct);
   for (const [a, v] of Object.entries(it.attr || {})) row(ATTR_NAMES[a], signed(v), v);

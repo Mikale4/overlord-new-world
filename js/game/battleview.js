@@ -3,6 +3,8 @@
 // lunge in and land with an impact freeze, sparks and camera shake, spells gather and fly, the camera
 // frames whoever is acting, and the controls answer immediately (hover previews, click-to-engage, hotkeys).
 import { THREE } from '../render/renderer.js';
+import { ELEMENTS } from '../data/wyrm.js';
+import { dragonOf } from '../rpg/wyrmform.js';
 import { humanoid, animate, playAction, attackAnim, flash, setGlow, setFaded, disposeModel, presetModel, BREW_COL } from '../render/models.js';
 import { VFX, ELEM } from '../render/vfx.js';
 import { warpShape, warpOutFx, warpInFx, warpStreakFx, WARP_OUT, WARP_GAP, WARP_IN } from '../render/warp.js';
@@ -35,9 +37,9 @@ const COL = {
   hot: C(1, 0.45, 0.2), area: C(1, 0.62, 0.15), heal: C(0.3, 0.9, 0.45), danger: C(0.85, 0.1, 0.45), cur: C(1, 0.82, 0.35),
   exit: C(0.95, 0.78, 0.2),
 };
-const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed', 'praying', 'chanting', 'grace', 'intercede', 'choir', 'mindward', 'eclipse', 'mist']);
+const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'dragon', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed', 'praying', 'chanting', 'grace', 'intercede', 'choir', 'mindward', 'eclipse', 'mist']);
 const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'venom', bleed: 'drop', fester: 'heartCrack', rot: 'heartX',
-  charm: 'heart', blind: 'eyeOff', silence: 'mute', taunt: 'chat', wslow: 'hourglass', sunweak: 'sun', atk_down: 'down', def_down: 'down', atk_up: 'up', def_up: 'up', mdef_up: 'up', eva_up: 'run', acc_up: 'target', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword', praying: 'sun', chanting: 'note', grace: 'heart', intercede: 'guard', choir: 'note', eclipse: 'skull', mist: 'drop', mdef_down: 'down', dimlock: 'hourglass' };
+  charm: 'heart', blind: 'eyeOff', silence: 'mute', taunt: 'chat', wslow: 'hourglass', sunweak: 'sun', atk_down: 'down', def_down: 'down', atk_up: 'up', def_up: 'up', mdef_up: 'up', eva_up: 'run', acc_up: 'target', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', dragon: 'wing', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword', praying: 'sun', chanting: 'note', grace: 'heart', intercede: 'guard', choir: 'note', eclipse: 'skull', mist: 'drop', mdef_down: 'down', dimlock: 'hourglass' };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const angLerp = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
@@ -191,15 +193,29 @@ export class BattleView {
   // the near side (blue) and the attacker's as the foe (red).
   ds(u) { const s = u?.side; return this.flip && (s === 'ally' || s === 'enemy') ? (s === 'ally' ? 'enemy' : 'ally') : s; }
   modelOf(u) {
+    if (this.asDragon(u)) return humanoid(dragonOf(u.ref || { classes: { ra_wyrmling: 1 }, element: u.element })); // Dragon Form (data/wyrm.js)
     if (u.kind === 'char') return u.npcRec ? modelForNPC(u.npcRec) : modelForChar(u.ref); // (a team out with you: as themselves, sim/teamup.js)
     if (u.kind === 'npc') return u.npcRec ? modelForNPC(u.npcRec) : presetModel(u.model || 'bandit', { seed: u.uid, look: u.look });
     return u.npcRec ? modelForNPC(u.npcRec) : u.model ? presetModel(u.model, { seed: u.lookSeed || u.uid, look: u.look }) : modelForMonster(u.mid); // (lookSeed: Snickerglass's copies look just like it)
+  }
+  asDragon(u) { return !!u.element && (this.sv?.(u) || u).statuses.some((s) => s.id === 'dragon'); }
+  // Into the dragon, or out of it: a burst in its colours, and the other body where this one stood.
+  swapForm(u, m) {
+    const on = this.asDragon(u), E = ELEMENTS[u.element] || ELEMENTS.fire, p = this.chest(m), pos = m.position.clone(), yaw = m.rotation.y, { yawT, home } = m.userData;
+    this.vfx.burst(p, on ? 40 : 18, { col: [E.eye, E.wing, E.base], speed: 2.4, up: 1.4, g: -0.3, drag: 1.2, life: 1, size: 0.14, size1: 0.36 });
+    this.vfx.glow(p, on ? 2.8 : 1.6, E.eye, 0.5);
+    if (on) { this.sfx('summon', {}, m); this.shake(0.3); }
+    this.removeModel(u.uid); disposeModel(m);
+    const n = this.addModel(u);
+    n.position.copy(pos); n.rotation.y = yaw; n.userData.yawT = yawT; if (home) n.userData.home = home;
+    return n;
   }
   addModel(u) {
     let model;
     const own = u.mirrorOf && this.b?.units.find((v) => v.uid === u.mirrorOf); // (a double: whoever called it, seen through a little)
     if (own && !own.mirrorOf) { const m = this.modelOf(own); for (const x of m.userData.mats || [m.userData.mat]) if (x) { x.userData.opacity = 0.62; x.transparent = true; x.opacity = 0.62; } model = m; }
     else model = this.modelOf(u);
+    model.userData.dragon = this.asDragon(u);
     if (u.frameId) model.userData.pilotParts = model.children.slice();
     model.position.copy(this.wpos(u.x, u.z));
     model.rotation.y = Math.atan2(u.fx, u.fz);
@@ -1573,6 +1589,8 @@ export class BattleView {
         }
         m.position.copy(this.wpos(u.x,u.z));
       }
+      // Dragon Form comes on or wears off: the body changes as soon as it is not in the middle of a move
+      if (u.element && !ud.dead && u.alive && !ud.anim && !ud.act && !ud.home && !!ud.dragon !== this.asDragon(u)) { this.swapForm(u, m); continue; }
       if (ud.pilotParts && !!u.insideFrame !== !!ud.boarded) {
         ud.boarded = !!u.insideFrame;
         if (!ud.suit) m.add(ud.suit = presetModel(this.unit(u.frameId).model));

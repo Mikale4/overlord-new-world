@@ -34,6 +34,9 @@ import { fmtCoins, clamp, RNG } from '../core/math.js';
 const SUN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg>';
 import { startingKit, RACE_KITS } from '../data/kits.js';
 import { bodyWith, lookForChar, modelForChar, modelForNPC } from '../game/entities.js';
+import { ELEMENTS } from '../data/wyrm.js';
+import { dragonLook } from '../data/bodies.js';
+import { humanoid } from '../render/models.js';
 import { classDescFor, classNameFor } from '../rpg/tree.js';
 import { raceLight } from '../data/classpics.js';
 import { addFace } from '../render/faces.js';
@@ -1193,7 +1196,7 @@ export class UI {
     const cost = [A.mp ? A.mp + ' MP' : '', A.sp ? A.sp + ' SP' : ''].filter(Boolean).join(' · ');
     const hands = c && CH.handsNeed(c, id); // a body with no hands (character.js handsNeed)
     const state = hands ? `<div class="poff">Cannot use — ${esc(hands)}</div>` : b ? (b.active ? `<div class="pnow">Now: ${esc(CH.passiveEffectText(b) || 'active')}</div>` : `<div class="poff">Off — ${esc(b.why)}</div>`) : '';
-    const cast = c && !hands && this.g.fieldCastable(c, id) ? `<button class="btn mini" data-cast="${id}">${icon('spark')} Cast${cost ? ` (${cost})` : ''}</button>` : '';
+    const cast = c && !hands && this.g.fieldCastable(c, id) ? `<button class="btn mini" data-cast="${id}">${icon('spark')} ${A.wyrmForm ? (c.dragonOut ? 'Fold it away' : 'Take the form') : 'Cast'}${cost ? ` (${cost})` : ''}</button>` : '';
     return `<div class="abcard ${hands || (b && !b.active) ? 'off' : ''}" data-skill="${id}"><b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(this.abilityKind(A))}</small><em>${esc(A.desc || '')}</em>
       <div class="facts">${abilityFacts(id).map((f) => `<span>${esc(f)}</span>`).join('')}</div>${state}${cast}</div>`;
   }
@@ -1334,6 +1337,26 @@ export class UI {
       } : null;
       this.rollPop(c,r.rolls,title,say,again,n);
     };
+    // which dragon a new Wyrmling is to be (data/wyrm.js): six of them, each drawn as the dragon you would become
+    const element=()=>{
+      const p=el('div','skillpop rollpop');
+      p.innerHTML=`<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Cancel">${icon('x')}</button>
+        <h3>${esc(c.name)} · ${esc(title)}</h3>
+        <p class="sp-kind">Which dragon ${c===g.S.player?'are you':`is ${esc(c.name)}`} to be? It decides the breath, the scales, the colours and what grows, and it is kept as a True Dragon.</p>
+        <div class="wyrm-cards">${Object.entries(ELEMENTS).map(([id,E])=>`<button type="button" class="wyrm-card" data-el="${id}" style="--el:${hex(E.eye)};--el2:${hex(E.base)}">
+          <canvas data-wyrm="${id}"></canvas><b>${esc(E.n)}</b><p>${esc(E.text)}</p><small>${esc(CH.ATTR_NAMES[E.g]||E.g)} grows more</small></button>`).join('')}</div>
+        <div class="row"><button class="btn" data-x>Cancel</button></div></div>`;
+      p.onclick=e=>{
+        e.stopPropagation();
+        const bt=e.target.closest('button');
+        if (!bt || this.popEl!==p) return;
+        p.remove(); this.popEl=null;
+        if (bt.dataset.el && CH.pickElement(c,bt.dataset.el)) choose();
+      };
+      this.popEl?.remove();
+      this.root.appendChild(p); this.popEl=p;
+      p.querySelectorAll('[data-wyrm]').forEach((cv)=>{ const id=cv.dataset.wyrm; if (!addFace(cv,()=>humanoid(dragonLook(id,false)),`wyrm:${id}`,{big:true,body:true})) cv.remove(); });
+    };
     const choose=(picks={})=>{
       const plan=CH.pickLevel(c,cls,inv,picks);
       if (!plan) return show(CH.addClassLevel(c,cls));
@@ -1365,7 +1388,7 @@ export class UI {
       this.popEl?.remove();
       this.root.appendChild(p); this.popEl=p;
     };
-    choose();
+    if (CH.needsElement(c,cls)) element(); else choose();
   }
   // The dice of a level (data/rolls.js): the three each skill might have been, a light running over them that slows and
   // stops on the one rolled. Tap to skip to the end. then() runs when it is closed.
@@ -1453,7 +1476,7 @@ export class UI {
     fillPictures(root);
     root.querySelectorAll('[data-cbody]').forEach((cv) => {
       const id = cv.dataset.cbody;
-      if (!addFace(cv, () => modelForChar(bodyWith(c, id)), `${c.id || 'pc'}:${id}`, { big: true, body: true })) cv.remove();
+      if (!addFace(cv, () => modelForChar(bodyWith(c, id)), `${c.id || 'pc'}:${id}:${c.element || ''}`, { big: true, body: true })) cv.remove();
     });
     const about = (id) => this.classLevelsPop(id, c, list?.find((s) => s.id === id));
     this.hold(root, '[data-hold]', (d) => about(d.hold));
@@ -1627,7 +1650,7 @@ export class UI {
       if (x.hands && A.kind !== 'passive') bits.push('no hands for it');
       const other = P.by === 'school' ? x.from : x.from.slice(1);
       if (other.length) bits.push((P.by === 'school' ? '' : 'also ') + other.join(', '));
-      const cast = !x.own && !x.hands && this.g.fieldCastable(c, x.id) ? `<button class="btn mini" data-cast="${x.id}">${icon('spark')} Cast</button>` : '';
+      const cast = !x.own && !x.hands && this.g.fieldCastable(c, x.id) ? `<button class="btn mini" data-cast="${x.id}">${icon('spark')} ${ABILITIES[x.id]?.wyrmForm ? (c.dragonOut ? 'Fold it away' : 'Take the form') : 'Cast'}</button>` : '';
       return `<div class="item abline ${x.hands || (x.b && !x.b.active) ? 'off' : ''}" data-skill="${x.id}" title="${esc(x.b && !x.b.active ? 'Off: ' + x.b.why : A.desc || '')}"><b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(bits.join(' · '))}</small>${cast}</div>`;
     };
     const grid = (xs) => (P.view === 'cards' ? `<div class="ablist">${xs.map((x) => this.abCard(x.id, x.own ? null : c, x.b)).join('')}</div>` : `<div class="packgrid">${xs.map(line).join('')}</div>`);

@@ -4,6 +4,7 @@ import { currentHunt } from '../sim/tempestHunt.js';
 import { TT_ID, ttHauntNow } from '../sim/traptrick.js';
 import { totalLevel } from '../rpg/character.js';
 import { evolvedBody } from '../rpg/bodies.js';
+import { outAsDragon, dragonOf } from '../rpg/wyrmform.js';
 import { visibleLevel } from '../rpg/presence.js';
 import { THREE } from '../render/renderer.js';
 import { humanoid, randomLook, presetModel, animate, playAction, disposeModel } from '../render/models.js';
@@ -69,7 +70,7 @@ export function lookForChar(c) {
   return {
     ...randomLook(c.id, c.race, {}), ...c.look, race: c.race, sex: c.sex,
     // the body a racial advancement or awakening gives (rpg/bodies.js; data/bodies.js)
-    ...(evo ? { evo } : {}),
+    ...(evo ? { evo, ...(c.element ? { element: c.element } : {}) } : {}),
     // an Alchemist's brew in the weapon hand (data/items.js BREWS) is drawn as a flask of its colour
     weapon: w?.brew && w.type !== 'weapon' ? 'flask' : w?.vis?.weapon || 'none', metal: w?.brew && w.type !== 'weapon' ? w.brew.col : w?.vis?.metal || 'iron',
     // a robe, gi or silk takes the wearer's dye (a tailor's fitting, rpg/tailor.js), or else the colour of their clothes
@@ -94,10 +95,13 @@ export function lookForChar(c) {
     ...(RACES[c.race]?.beast === 'magical_beast' ? { barding: body ? body.vis?.armor || 'leather' : null } : {}),
   };
 }
+// How c walks the world: as themselves, or a True Dragon with the dragon out (rpg/wyrmform.js).
+export const fieldLook = (c) => (outAsDragon(c) ? dragonOf(c) : lookForChar(c));
 // c as they would stand with a level in this class: the picture on its level-up tile (ui/ui.js classCard).
 export const bodyWith = (c, cls) => ({ ...c, bodyAs: cls, classes: { ...c.classes, [cls]: Math.max(1, c.classes?.[cls] || 0) } });
 // Party members you made can have their own bodies: golems, beasts, homunculi, imps, the dead.
-export function modelForChar(c) {
+export function modelForChar(c, field = false) {
+  if (field && outAsDragon(c)) return humanoid(dragonOf(c));
   if(c.id==='rudeus') return presetModel(greyratLook(totalLevel(c)));
   if (c.preset) return presetModel(c.preset, { seed: c.id, look: { sex: c.sex } }); // someone of the story, in their own likeness
   if (c.form || c.monster) return presetModel(c.form || MONSTERS[c.monster]?.model || 'bandit', { seed: c.id, look: c.form === 'golem' || c.form === 'homunculus' || c.form === 'imp' || c.form === 'wisp' ? {} : { sex: c.sex } });
@@ -110,7 +114,7 @@ export const worldLook = (n) => randomLook(n.id, n.race || 'human', { sex: n.sex
 export function modelForNPC(n, c = null) {
   if (n.preset) return presetModel(n.preset, { seed: n.id, look: n.look });
   const L = n.look || {}, evo = c ? evolvedBody(c) : null;
-  return humanoid({ ...randomLook(n.id, n.race || 'human', { sex: n.sex, ...L }), ...(evo ? { evo } : {}) });
+  return humanoid({ ...randomLook(n.id, n.race || 'human', { sex: n.sex, ...L }), ...(evo ? { evo, ...(c.element ? { element: c.element } : {}) } : {}) });
 }
 export function modelForMonster(mid) {
   const m = MONSTERS[mid];
@@ -494,14 +498,14 @@ export class Entities {
       let e = this.comp.get(id);
       if (c.caravan) { if (e) this.remove(e); return; } // away with one of your wagons
       if (c.waitAt && (c.waitAt.city || null) !== city) { if (e) this.remove(e); return; } // waiting on another map
-      const look = JSON.stringify(lookForChar(c)) + (c.preset || c.form || c.monster || "");
+      const look = JSON.stringify(fieldLook(c)) + (c.preset || c.form || c.monster || "");
       if (e && e.lookKey !== look) { this.remove(e); e = null; }
       if (!e) {
         const a = this.g.player.yaw + Math.PI + (i - 1) * 0.6;
         const W = c.waitAt;
         const x = W ? W.x : P.x + Math.sin(a) * 2, z = W ? W.z : P.z + Math.cos(a) * 2;
         const y = W ? W.y : this.groundY(Math.floor(x), Math.floor(z), P.y) ?? P.y;
-        e = this.makeEnt('comp', modelForChar(c), x, y, z, { compId: id, speed: 4.4, talkable: !c.beast && !c.form, name: c.name, slot: i });
+        e = this.makeEnt('comp', modelForChar(c, true), x, y, z, { compId: id, speed: 4.4, talkable: !c.beast && !c.form, name: c.name, slot: i });
         e.lookKey = look;
         this.comp.set(id, e);
       }

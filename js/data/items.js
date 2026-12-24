@@ -7,6 +7,7 @@ import { defineCanonGear } from './canon_gear.js';
 import { defineCanonItems } from './canon_items.js';
 import { defineLegends } from './legends.js';
 import { defineSets } from './sets.js';
+import { NEW_RECIPES, NEW_KIND_TEXT } from './newgear.js';
 import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
 import { AFFIXES, FORGE_SLOTS, FORGED_RE, ESSENCE_RE, groupOf, parseCode, forgeId, forgeParts, essenceId, forgedItem, essenceItem } from './affixes.js';
 
@@ -456,6 +457,7 @@ const KIND_TEXT = {
   kunai: 'A short leaf-bladed throwing knife with a ring at the pommel. Heavier than a shuriken and shorter in reach, it goes in deeper. Thrown at range, with Dexterity.',
   whip: 'A braided leather lash. It cracks two cells away, over an ally\'s shoulder, and a nimble hand uses it with finesse (Str or Dex, the better). The tool of a Beast Tamer.',
 };
+if (OVERHAUL) Object.assign(KIND_TEXT, NEW_KIND_TEXT); // (data/newgear.js)
 const MAT_TEXT = {
   crude: 'Crude work: soft, badly tempered iron from a goblin\'s forge or a village smith in a hurry.',
   iron: 'Plain iron, what most soldiers and copper-plate adventurers carry.',
@@ -571,8 +573,8 @@ export function isEquip(it) { return it && ['weapon', 'armor', 'shield', 'head',
 export const raisesPresence = (it) => !!it && ((it.pres || 0) > 0 || (it.attr?.cha || 0) > 0 || (it.mods?.presPct || 0) > 0);
 // A Bard's gear (rpg/character.js, the Bard's rule): the Bard line (data/gear.js, bard: true), and anything else worn
 // that raises Presence (Silk Finery, a Laurel Crown, a Royal Tabard...). What is held stays an instrument: a weapon or a
-// shield counts only if it is of the Bard line.
-export const bardGear = (it) => !!it && (!!it.bard || (raisesPresence(it) && it.type !== 'weapon' && it.type !== 'shield'));
+// shield counts only if it is of the Bard line. (A pair of war fans, data/newgear.js, is a dancer's, and so a Bard's.)
+export const bardGear = (it) => !!it && (!!it.bard || it.kind === 'fans' || (raisesPresence(it) && it.type !== 'weapon' && it.type !== 'shield'));
 
 // Crafting recipes. station: forge | anvil | alchemy | kitchen | campfire. skill: profession used.
 export const RECIPES = [
@@ -621,6 +623,7 @@ export const RECIPES = [
   { id: 'flamberge', out: 'flamberge', n: 1, in: { greatsword_mithril: 1, ember_core: 4 }, station: 'anvil', skill: 'smithing', lvl: 45, mins: 360 },
   { id: 'dragonscale_mail', out: 'dragonscale_mail', n: 1, in: { dragon_scale: 6, mithril_ingot: 2, leather: 4 }, station: 'anvil', skill: 'smithing', lvl: 55, mins: 600 },
   { id: 'dragontooth_halberd', out: 'dragontooth_halberd', n: 1, in: { halberd_orichalcum: 1, dragon_scale: 2, ember_core: 3 }, station: 'anvil', skill: 'smithing', lvl: 58, mins: 480 },
+  ...(OVERHAUL ? NEW_RECIPES : []), // (data/newgear.js)
 ];
 
 // Thrown flasks: some only harm certain kinds (holy water burns undead and demons, nothing else).

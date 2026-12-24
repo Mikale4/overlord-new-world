@@ -6,6 +6,7 @@ import { ABILITIES, STATUS_NAMES, isSpellAb, FESTER_HEAL } from '../data/abiliti
 import { ITEMS } from '../data/items.js';
 import { MONSTERS, monsterXP, rollLoot } from '../data/monsters.js';
 import { UNIQUE, practiceBonus, breathOf } from '../data/unique.js';
+import { ELEMENTS } from '../data/wyrm.js';
 import { clamp } from '../core/math.js';
 
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
@@ -523,7 +524,7 @@ export const Racial = {
         return;
       }
       case 'breath': {
-        const dtype = breathOf(u.look);
+        const dtype = ELEMENTS[u.element]?.d || breathOf(u.look);
         const base = 8 + u.lvl * 2.2;
         this.emit({ type: 'callout', uid: u.uid, label: 'Bloodline Breath', text: `${u.name} breathes ${dtype === 'cold' ? 'frost' : dtype}!` });
         for (const [x, z] of this.coneCells(u, tx, tz, ab.cone)) {
@@ -659,7 +660,7 @@ export const Racial = {
         return (s ? 4 + (ABILITIES[s].power || 0) * 4 : 0) + (this.uqRace(t) && this.uqRace(t) !== 'doppelganger' ? 3 : 0);
       }
       case 'breath': {
-        const base = 8 + u.lvl * 2.2, dtype = breathOf(u.look);
+        const base = 8 + u.lvl * 2.2, dtype = ELEMENTS[u.element]?.d || breathOf(u.look);
         const ox = u.x, oz = u.z; u.x = from.x; u.z = from.z;
         let v = 0;
         try {

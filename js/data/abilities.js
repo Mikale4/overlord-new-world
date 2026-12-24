@@ -19,6 +19,7 @@ import { LEGEND_ABILITIES } from './legends.js';
 import { NEW_GUARD_ABILITIES } from './newlegends.js';
 import { TOMB_ABILITIES, TOMB_STATUS_NAMES, TOMB_STATUS_HELP } from './tombkits.js';
 import { OVERHAUL } from './overhaul.js';
+import { FORM_ABILITIES } from './wyrm.js';
 import { KIT_ABILITIES, kitWords } from './treekit.js';
 import { TRICK_ABILITIES, TRICK_STATUS_NAMES, TRICK_STATUS_HELP, longThrows } from './trick.js';
 
@@ -452,6 +453,7 @@ Object.assign(ABILITIES, UNIQUE_ABILITIES);
 // the powers of this game's own World weapons, usable while one is held (data/legends.js)
 Object.assign(ABILITIES, LEGEND_ABILITIES);
 if (OVERHAUL) Object.assign(ABILITIES, NEW_GUARD_ABILITIES);
+if (OVERHAUL) Object.assign(ABILITIES, FORM_ABILITIES); // the Wyrmling's Dragon Form (data/wyrm.js)
 Object.assign(ABILITIES, KIT_ABILITIES); kitWords(TRAITS); // what the class tree teaches (data/treekit.js; none while the overhaul's switch is off)
 // the Martial Artist's bare guard grows with that job's own line under the tree (rpg/character.js unarmoredDef)
 if (OVERHAUL) for (const id of ['unarmored', 'stone_stance', 'wind_stance']) ABILITIES[id].desc = ABILITIES[id].desc.replace(/1 for every 3 character levels|a third of your level/, (t) => (t[0] === '1' ? '1 for every 2 levels in the Martial Artist\'s line' : 'half your levels in the Martial Artist\'s line'));
@@ -490,7 +492,7 @@ export const STATUS_NAMES = {
   stun: 'Stunned', sleep: 'Asleep', charm: 'Charmed', fear: 'Afraid', root: 'Rooted', slow: 'Slowed', haste: 'Hasted', poison: 'Poisoned', burn: 'Burning', fester: 'Festering',
   bleed: 'Bleeding', regen: 'Regenerating', blind: 'Blinded', atk_up: 'Attack up', atk_down: 'Attack down', def_up: 'Defence up', def_down: 'Defence down',
   mdef_up: 'Magic defence up', eva_up: 'Evasion up', acc_up: 'Accuracy up', shield: 'Shielded', hidden: 'Hidden', mark: 'Marked', taunt: 'Taunted',
-  guarded: 'Guarded', fortress: 'Fortress', rage: 'Rage', bless: 'Blessed', flameblade: 'Flame blade', defend: 'Defending', sunweak: 'Sunlight weakness', risen: 'Risen',
+  guarded: 'Guarded', fortress: 'Fortress', rage: 'Rage', dragon: 'Dragon Form', bless: 'Blessed', flameblade: 'Flame blade', defend: 'Defending', sunweak: 'Sunlight weakness', risen: 'Risen',
   wet: 'Soaked', frozen: 'Frozen', guard: 'On guard', overwatch: 'Overwatch', empower: 'Empowered', offguard: 'Off guard', rout: 'Routing', sheathed: 'Blade sheathed',
   silence: 'Silenced', mindward: 'Mind guarded', widen: 'Widen Magic', twin: 'Twin Magic', triplet: 'Triplet Magic', penetrate: 'Penetrate Magic', silentcast: 'Silent Magic',
   ward_fire: 'Warded: fire', ward_cold: 'Warded: cold', ward_lightning: 'Warded: lightning', ward_negative: 'Warded: negative energy', ward_holy: 'Warded: holy',
@@ -514,7 +516,7 @@ export const STATUS_HELP = {
   fester: 'wounds fester: regains no HP from regeneration (passive or the Regenerating status), and every heal restores half; cured by the cleansings that cure poison (Cure Toxin, Purge, Restoration and the like) and by an Antidote',
   bleed: 'takes damage each turn', regen: 'recovers HP each turn (not while festering)', blind: '−30 accuracy', mark: 'takes 20% more damage', taunt: 'must attack whoever taunted them',
   hidden: 'cannot be targeted from range; next attack is a sneak attack', guarded: 'attacks on them hit the guardian', fortress: 'takes half damage', bless: '+10 accuracy, +10% damage',
-  rage: '+50% damage, −25% defence, fearless', flameblade: 'weapon hits add fire damage', shield: 'a barrier absorbs damage', wet: 'lightning hurts more, frost freezes, fire is dulled',
+  rage: '+50% damage, −25% defence, fearless', dragon: '+25% damage and defences, one cell further, fearless, −5 evasion; blows carry their element', flameblade: 'weapon hits add fire damage', shield: 'a barrier absorbs damage', wet: 'lightning hurts more, frost freezes, fire is dulled',
   empower: 'Spell, Nature and Healing power raised',
   silence: 'cannot cast spells', mindward: 'cannot be charmed, frightened or put to sleep by an enemy',
   widen: 'their next spell covers 1 more cell all round', twin: 'their next attack spell is cast twice', triplet: 'their next attack spell is cast three times',

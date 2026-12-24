@@ -21,6 +21,8 @@ import { BREAKS } from '../data/spiritualist.js';
 import { SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
 import { onHitsOf } from '../data/affixes.js';
 import { OVERHAUL } from '../data/overhaul.js';
+import { ELEMENTS, FORM, formHit, elementOf } from '../data/wyrm.js';
+import { outAsDragon } from './wyrmform.js';
 import { setDrop } from './sets.js';
 
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -93,6 +95,8 @@ export function unitFromChar(c, side, o = {}) {
     controlled: d.thrall ? false : o.controlled ?? side === 'ally', ai: c.tactic || 'balanced', look: c.look, race: c.race, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: 1,
     traits: new Set([...charTraits(c.classes), ...d.traits]), traitN: d.traitN, style: d.traits.includes('coward') ? 'coward' : charAI(c.classes, d.ranged), fury: 0, combo: null, extraMove: 0,
   };
+  if (elementOf(c)) u.element = elementOf(c); // which dragon a Wyrmling is (data/wyrm.js); one already in the form goes in as it stands
+  if (outAsDragon(c)) u.statuses.push({ id: 'dragon', turns: 99 });
   if (noHands(c)) { u.noHands = true; u.claws = true; for (const t of HAND_TRAITS) u.traits.delete(t); } // (character.js handsNeed) no bow, gun, sword, staff or flask; claws serve for a blade
   if (u.traits.has('iaido')) u.statuses.push({ id: 'sheathed', turns: 99 }); // Drawn Blade: every battle starts with the blade in its sheath
   const R = RACES[c.race];
@@ -753,7 +757,7 @@ export class Battle {
   slowed(u) { return this.has(u, 'slow') || this.tkDomSlowed(u); }
   moveRange(u) {
     if (this.has(u, 'root')) return 0;
-    let m = u.s.move + (this.has(u, 'haste') ? 1 : 0) - (this.slowed(u) ? 1 : 0) + (u.worship?.kind === 'chant' ? u.wor?.danceMove || 0 : 0);
+    let m = u.s.move + (this.has(u, 'haste') ? 1 : 0) + (this.has(u, 'dragon') ? FORM.move : 0) - (this.slowed(u) ? 1 : 0) + (u.worship?.kind === 'chant' ? u.wor?.danceMove || 0 : 0);
     return Math.max(1, this.uqMove(u, m)); // wolf form, Blood Scent
   }
   // Every cell u can end its move on, each with the way there (prev), what it costs in move (cost) and what the ground
@@ -1211,6 +1215,7 @@ export class Battle {
       }
       if (!ab.power) { for (const [sid, ch, turns, val] of ab.selfStatus || []) this.applyStatus(u, u, sid, ch, turns, val); return true; } // (with a blow of its own, it goes on below)
     }
+    if (id === 'true_dragon_form' && this.has(u, 'dragon')) { this.unstat(u, 'dragon'); this.emit({ type: 'form', uid: u.uid, on: false, text: `${u.name} folds the dragon away.` }); return true; }
     if (ab.selfStatus) {
       const targets = ab.allies ? this.units.filter((v) => v.alive && !this.hostile(u, v) && v.side === u.side && this.within(u, v, ab)) : [u];
       for (const t of targets) for (const [sid, ch, turns, val] of ab.selfStatus) this.applyStatus(u, t, sid, ch, turns, val, ab);
@@ -1291,7 +1296,7 @@ export class Battle {
     // Offensive
     if (ab.dispel && this.hostile(u, t)) { // Control Amnesia, Ultimate Disturb: spells and blessings torn away
       const n = t.statuses.length;
-      t.statuses = t.statuses.filter((st) => BAD.has(st.id));
+      t.statuses = t.statuses.filter((st) => BAD.has(st.id) || (st.id === 'dragon' && st.turns > 20)); // (a True Dragon is no spell)
       if (t.statuses.length < n) this.emit({ type: 'text', text: `${t.name}'s spells and blessings are torn away.` });
     }
     const hits = MK.FIRE.has(id) ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (ab.hits || 1);
@@ -1340,6 +1345,7 @@ export class Battle {
   // and bleeding both). Plain attacks, weapon arts, the off-hand blow and counter-attacks all carry them.
   weaponRiders(u, t) {
     if (this.has(u, 'flameblade') && t.alive) this.damage(t, Math.round(4 + u.lvl * 0.6), 'fire', u, {});
+    if (this.has(u, 'dragon') && t.alive) this.damage(t, formHit(u.lvl), ELEMENTS[u.element]?.d || 'fire', u, {});
     if (u.s.extra && t.alive) this.damage(t, u.s.extra[1], u.s.extra[0], u, {});
     for (const [sid, ch, turns, val] of onHitsOf(u.s)) if (t.alive) this.applyStatus(u, t, sid, ch, turns, val, WEAPON_BLOW);
     if (u.s.brew) this.brewSplash(u);
@@ -1467,7 +1473,7 @@ export class Battle {
     let acc = u.s.acc + (steady ? 10 : 0) + (ab.acc || 0) + (this.stat(u, 'acc_up')?.value || 0) + (this.has(u, 'bless') ? 10 : 0) - (this.has(u, 'blind') ? 30 : 0) + this.worshipAcc(u);
     const offguard = this.has(t, 'offguard');
     // in her own Wonderland Trap Trick has no Evasion (her once-a-round dodge stands in for it); her friends have +20 (rpg/trickery.js)
-    const eva = this.tkDomOwn(t) ? 0 : t.s.eva + (this.stat(t, 'eva_up')?.value || 0) - (this.disabled(t) ? 100 : 0) + (this.has(t, 'defend') ? 10 : 0) - (offguard ? 20 : 0) + (t.worship?.kind === 'chant' ? t.wor?.danceEva || 0 : 0) + this.tkDomEva(t);
+    const eva = this.tkDomOwn(t) ? 0 : t.s.eva + (this.stat(t, 'eva_up')?.value || 0) + (this.has(t, 'dragon') ? FORM.eva : 0) - (this.disabled(t) ? 100 : 0) + (this.has(t, 'defend') ? 10 : 0) - (offguard ? 20 : 0) + (t.worship?.kind === 'chant' ? t.wor?.danceEva || 0 : 0) + this.tkDomEva(t);
     // flanking: from its side or its back, next to it or from afar (sideOf)
     let flank = physical ? sideOf(t, u.x, u.z) : 0;
     if (sneak || offguard) flank = 2;
@@ -1481,7 +1487,7 @@ export class Battle {
     const chance = mirrored || (physical && ab.sure) ? 100 : physical ? clamp(acc - eva, 5, 98) : ab.sure || this.tkSure(u, t, ab) ? 100 : clamp(92 - eva * 0.25 + (this.spellPower(u, ab) - t.s.mdef) * 0.3, 55, 99);
     let lo, hi, dtype;
     if (ab.stat === 'matk' || ab.stat === 'heal' || ab.stat === 'tatk') {
-      let arm = t.s.mdef * (1 - (ab.ignoreMdef || 0)) * (this.has(t, 'mdef_up') ? 1 + this.stat(t, 'mdef_up').value : 1) * (1 - (this.stat(t, 'mdef_down')?.value || 0));
+      let arm = t.s.mdef * (1 - (ab.ignoreMdef || 0)) * (this.has(t, 'mdef_up') ? 1 + this.stat(t, 'mdef_up').value : 1) * (1 - (this.stat(t, 'mdef_down')?.value || 0)) * (this.has(t, 'dragon') ? 1 + FORM.def : 1);
       // Trap Trick's cards (rpg/trickery.js) are half steel and half magic: the mean of Defence and Magic Defence turns them
       if (ab.stat === 'tatk') arm = (arm + t.s.def * (1 + (this.stat(t, 'def_up')?.value || 0) - (this.stat(t, 'def_down')?.value || 0))) / 2;
       // and her act grows with her (Magician's Deck): +0.8% to every card's harm for each level she has
@@ -1497,6 +1503,7 @@ export class Battle {
       if (du) def *= 1 + du.value; if (dd) def *= 1 - dd.value;
       if (this.has(t, 'defend')) def *= 1.5;
       if (this.has(t, 'rage')) def *= 0.75;
+      if (this.has(t, 'dragon')) def *= 1 + FORM.def;
       def *= this.uqDefMul(t); // Mountain's Root, Molt
       const f = 20 / (20 + Math.max(0, def));
       lo = ((a + u.s.atkFlat) * (ab.power ?? 1) + add) * f;
@@ -1507,6 +1514,7 @@ export class Battle {
     const au = this.stat(u, 'atk_up'), ad = this.stat(u, 'atk_down');
     if (au) mult += au.value || 0.2; if (ad) mult -= ad.value || 0.2;
     if (this.has(u, 'rage')) mult += 0.5;
+    if (this.has(u, 'dragon')) mult += FORM.atk; // Dragon Form (data/wyrm.js)
     if (this.has(u, 'bless')) mult += 0.1;
     if (this.has(u, 'fear')) mult -= 0.2;
     if (this.has(t, 'mark')) mult += 0.2;
@@ -1990,7 +1998,7 @@ export class Battle {
       this.checkEnd();
       return true;
     }
-    if (t.immune.includes(id) || (id === 'fear' && (this.has(t, 'rage') || t.traits.has('relentless')))) { if (BAD.has(id)) this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is immune to ${STATUS_NAMES[id]?.toLowerCase() || id}.` }); return false; }
+    if (t.immune.includes(id) || (id === 'fear' && (this.has(t, 'rage') || this.has(t, 'dragon') || t.traits.has('relentless')))) { if (BAD.has(id)) this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is immune to ${STATUS_NAMES[id]?.toLowerCase() || id}.` }); return false; }
     // an order only the weaker must obey (Command Mantra): nobody of level ab.below or more is held by it
     if (ab?.below && this.hostile(src, t) && t.lvl >= ab.below) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} is too strong to be ordered.` }); return false; }
     if (MIND.has(id) && this.has(t, 'mindward') && this.hostile(src, t)) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name}'s mind is guarded.` }); return false; }

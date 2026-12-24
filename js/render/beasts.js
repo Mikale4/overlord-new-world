@@ -912,7 +912,7 @@ export function buildBeast(type, o, mat) {
 // look.feature the underside, look.eyes, look.horns (null: swept back; 'crown': a second pair and a crest; 'straight').
 export function dragonPalette(look = {}) {
   const base = look.skin ?? DRAGON[1].base;
-  return { base, belly: look.feature ?? DRAGON[1].belly, ridge: mix(shade(base, 0.62), 0x3a4a6a, 0.25), horn: tint(mix(base, 0xd8d0c0, 0.6), 0.3), eye: look.eyes ?? DRAGON[1].eye, body: [10, 9.2, 21], crown: look.horns === 'crown', horns: look.horns, ...(look.grand ? { grand: true } : {}) };
+  return { base, belly: look.feature ?? DRAGON[1].belly, ridge: look.ridgeCol ?? mix(shade(base, 0.62), 0x3a4a6a, 0.25), horn: look.hornCol ?? tint(mix(base, 0xd8d0c0, 0.6), 0.3), eye: look.eyes ?? DRAGON[1].eye, body: [10, 9.2, 21], crown: look.horns === 'crown', horns: look.horns, ...(look.grand ? { grand: true } : {}) };
 }
 // look.grand: one who has become a Dragon Lord (game/entities.js lookForChar) is drawn as a greater dragon
 export const dragonData = (look) => { const P = dragonPalette(look); return measured('d:' + JSON.stringify(P), (M) => (P.grand ? grandDragon : frostDragon)(M, P)); };

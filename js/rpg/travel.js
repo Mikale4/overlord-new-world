@@ -5,6 +5,7 @@ import { ITEMS, rootOf } from '../data/items.js';
 import { categoryOf } from '../sim/society.js';
 import { regionClosed } from './careers.js';
 import { OVERHAUL } from '../data/overhaul.js';
+import { NEW_CITY_STOCK } from '../data/newgear.js';
 import { citySetStock } from '../data/setplace.js';
 import { MONSTERS } from '../data/monsters.js';
 import { packSize, ambushK } from './difficulty.js';
@@ -218,6 +219,7 @@ export const TEMPLE_HEAL = {
 CITY_SHOPS.holy = {
   quartermaster: { name: 'The quartermaster\'s stores', sells: ['potion_minor', 'potion_healing', 'antidote', 'rations', 'holy_water', 'spear_steel', 'longsword_steel', 'mace_steel', 'chainmail_steel', 'kite_shield', 'shortbow'], buys: ['weapon', 'armor'] },
 };
+if (OVERHAUL) for (const [c, S] of Object.entries(NEW_CITY_STOCK)) for (const [k, ids] of Object.entries(S)) CITY_SHOPS[c][k].sells.push(...ids); // the new weapon kinds (data/newgear.js)
 // Market abroad: the city's own goods are cheap; what it wants sells high.
 export function cityStock(dest, shop = null, day = null) {
   const R = REGIONS[dest], C = CITIES[dest], V = shop && CITY_SHOPS[dest]?.[shop];

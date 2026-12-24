@@ -4,7 +4,7 @@
 // closed helms, hoods and masks, capes, shields and weapons. The result is wired to the same rig contract as
 // the old blocky models, so models.js animates it unchanged (plus knees and elbows).
 import { NEW_ARMS, newArm } from './newarms.js';
-import { BODIES } from '../data/bodies.js';
+import { BODIES, bodyFor } from '../data/bodies.js';
 import { evolveFolk } from './evolve.js';
 import { wearSets } from './setgear.js';
 import * as THREE from '../../vendor/three/three.module.min.js';
@@ -1462,7 +1462,7 @@ function dressFolk(sp, R, D) {
   const off = collarW && headOff(sp) ? sp.head : null;
   if (off) detachHead(M, r, off, collarW);
   const lowY = handLow(M, r);
-  if (sp.evo && BODIES[sp.evo]) evolveFolk(M, r, sp, BODIES[sp.evo], extras);
+  if (sp.evo && BODIES[sp.evo]) evolveFolk(M, r, sp, bodyFor(sp.evo, sp.element), extras);
   return { M, r, lowY, extras, off };
 }
 

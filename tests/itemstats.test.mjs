@@ -12,8 +12,8 @@ test('every field on a piece of equipment is either shown or not a stat', () => 
   // what is not a stat: bookkeeping, looks, price (silk: what a tailor charges to dye it), and the weapon template's
   // own copies of the item's numbers
   const NOT_STATS = new Set(['id', 'stack', 'weight', 'value', 'name', 'type', 'slot', 'kind', 'weapon', 'mat', 'vis', 'rarity', 'desc', 'silk', 'canon', 'base', 'grade', 'holder', 'relic', 'legendTier']);
-  const SHOWN = new Set(['savior', 'dress', 'only', 'tatk', 'grow', 'dmg', 'lvl', 'matk', 'mp', 'heal', 'def', 'wc', 'eva', 'disguise', 'mdef', 'hpPct', 'attr', 'crit', 'resist', 'acc', 'pres', 'instrument', 'bard', 'extra', 'onHit', 'onHits', 'mods', 'tier', 'temper', 'grants', 'charges', 'worldItem', 'boneArmour', 'avarice', 'cursed', 'reflect', 'noFall']);
-  const W_NOT = new Set(['name', 'kind', 'vis', 'dmg', 'price', 'weight', 'noMetal', 'matk']);
+  const SHOWN = new Set(['set', 'savior', 'dress', 'only', 'tatk', 'grow', 'dmg', 'lvl', 'matk', 'mp', 'heal', 'def', 'wc', 'eva', 'disguise', 'mdef', 'hpPct', 'attr', 'crit', 'resist', 'acc', 'pres', 'instrument', 'bard', 'extra', 'onHit', 'onHits', 'mods', 'tier', 'temper', 'grants', 'charges', 'worldItem', 'boneArmour', 'avarice', 'cursed', 'reflect', 'noFall']);
+  const W_NOT = new Set(['name', 'kind', 'vis', 'dmg', 'price', 'weight', 'noMetal', 'matk', 'stat', 'both', 'heal', 'grades']);
   const W_SHOWN = new Set(['range', 'cls', 'dtype', 'crit', 'critMult', 'finesse', 'sword', 'two', 'acc', 'minRange', 'ranged', 'magic', 'unarmed', 'pierce', 'gun', 'thrown']);
   for (const it of equipment) {
     for (const k of Object.keys(it)) assert.ok(NOT_STATS.has(k) || SHOWN.has(k), `${it.id}.${k} is neither shown nor known to be cosmetic`);

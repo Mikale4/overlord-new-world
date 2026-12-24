@@ -344,7 +344,7 @@ function add(id, row, side, step, root, up, arm) {
   const c = {
     name: names[0], names, tier: { base: 'base', adv: 'advanced', wake: 'rare' }[step], max: MAX_AT[step], hp, mp, sp, bab,
     growth: row.g || row.gm, growths: { m: row.gm || row.g, f: row.gf || row.g }, weapons: row.w || null, grants: grants(step), desc: d[0], descs: d,
-    tree: { side, step, root, up }, choose: true,
+    tree: { id, side, step, root, up }, choose: true,
   };
   if (side === 'race') c.racial = true;
   if (row.arm || arm) c.armor = row.arm || arm;

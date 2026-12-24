@@ -5,11 +5,13 @@
 //   advancement's awakening. What each level teaches is always chosen, from three (data/treekit.js).
 import { TREE_CLASSES, TREE, SLOTS_AT, isTree, raceBase } from '../data/tree.js';
 import { treeOptions } from '../data/treekit.js';
+import { WYRM, elementGrowth } from '../data/wyrm.js';
 
 const sexOf = (c) => (c?.sex === 'f' ? 'f' : 'm');
 export const treeRace = (race) => !!raceBase(race);
 // A class's growth for him or for her (any class record: an old one has one growth for both).
-export const growthOf = (cl, c) => cl?.growths?.[sexOf(c)] || cl?.growth || {};
+// (a Wyrmling's and a True Dragon's lean toward their element: data/wyrm.js)
+export const growthOf = (cl, c) => { const g = cl?.growths?.[sexOf(c)] || cl?.growth || {}; return c?.element && cl?.tree && WYRM[cl.tree.id] ? elementGrowth(g, c.element) : g; };
 // Its name and its words, the same.
 export const classNameFor = (cl, c) => cl?.names?.[sexOf(c) === 'f' ? 1 : 0] || cl?.name || '?';
 export const classDescFor = (cl, c) => cl?.descs?.[sexOf(c) === 'f' ? 1 : 0] || cl?.desc || '';

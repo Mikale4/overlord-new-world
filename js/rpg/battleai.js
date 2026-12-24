@@ -16,6 +16,7 @@
 // fight is lost.
 import { ABILITIES, isSpellAb } from '../data/abilities.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
+import { ELEMENTS, FORM, formHit } from '../data/wyrm.js';
 import { saviorMul } from '../data/canon_items.js';
 import { traitN, stackChance, encoreCut } from './traits.js';
 import { BREAKS } from '../data/spiritualist.js';
@@ -348,7 +349,7 @@ export const BattleAI = {
   },
   // What putting status sid on t is worth, in HP.
   statusValue(src, t, sid, ch, turns, val, C, ab) {
-    if (t.immune?.includes(sid) || (sid === 'fear' && (t.traits.has('relentless') || this.has(t, 'rage')))) return 0;
+    if (t.immune?.includes(sid) || (sid === 'fear' && (t.traits.has('relentless') || this.has(t, 'rage') || this.has(t, 'dragon')))) return 0;
     // a status already on them: only the turns put on top of what is left count. One on yourself, not put on this turn,
     // loses a turn when this one ends.
     const had = this.stat(t, sid);
@@ -467,6 +468,7 @@ export const BattleAI = {
     // it out from further than the next cell until it strikes: the casters' and archers' share of what is coming at it
     if (sid === 'hidden') return d * 0.3 + harm.reduce((s, h) => s + h.e * h.far, 0) * 0.6 * keep(1);
     if (sid === 'rage') return dt * 0.5 * busy - inc * 0.25 * turns;
+    if (sid === 'dragon') return this.has(t, 'dragon') ? 0 : (dt * FORM.atk + (t.s.ranged ? 0 : formHit(t.lvl) * Math.min(turns, this.fightLeft(C)) * 0.8 * this.blowsAt(t, { s: { eva: 12 }, statuses: [] }))) * busy + inc * 0.2 * Math.min(turns, 6);
     // Flame Blade burns with every blow that lands, so a six-cut art carries six of them
     if (sid === 'flameblade') return t.s.ranged ? 0 : (4 + t.lvl * 0.6) * Math.min(turns, this.fightLeft(C)) * 0.8 * busy * this.blowsAt(t, { s: { eva: 12 }, statuses: [] });
     if (sid === 'empower') return t.abilities?.some((id) => ABILITIES[id]?.stat && ABILITIES[id].power) ? dt * (val || 0.2) * busy : 0;
@@ -796,6 +798,7 @@ export const BattleAI = {
     let rider = 0;
     if (physical && ab.power) {
       if (this.has(u, 'flameblade')) rider += (4 + u.lvl * 0.6) * Math.max(0, t.resist?.fire ?? 1) * (this.has(t, 'wet') ? 0.6 : 1);
+      if (this.has(u, 'dragon')) rider += formHit(u.lvl) * Math.max(0, t.resist?.[ELEMENTS[u.element]?.d || 'fire'] ?? 1);
       if (u.s.extra) rider += u.s.extra[1] * Math.max(0, t.resist?.[u.s.extra[0]] ?? 1);
     }
     e += rider * land * this.ramp;

@@ -12,6 +12,7 @@
 // story's equipment is in data/canon_gear.js.
 
 import { OVERHAUL } from './overhaul.js';
+import { defineNewGear } from './newgear.js';
 
 // Materials for enchanting at the anvil and the alchemy table (data/items.js RECIPES).
 export const GEAR_MATS = {
@@ -325,4 +326,5 @@ export function defineGear(add, W) {
     desc: 'A little silver tuning fork on a chain that rings on its own when you start to nod: you cannot be put to Sleep. Presence +6.' });
   bard('virtuoso_signet', { name: 'Signet of the Virtuoso', type: 'acc', slot: 'acc', pres: 9, attr: { cha: 2 }, mods: { presPct: 0.05 }, value: 105000, weight: 0, lvl: 33, rarity: 'legend',
     desc: 'A gold signet cut with a lyre, sealed on the letters of the greatest players of the age. Charisma +2, Presence +9 and 5% more.' });
+  if (OVERHAUL) defineNewGear(wpn); // the class overhaul's eight new kinds (data/newgear.js)
 }

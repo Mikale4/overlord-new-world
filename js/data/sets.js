@@ -64,7 +64,7 @@ export const SETS = {
   druid: { name: 'Green Year', job: 'jb_druid', wc: 'light', lean: { wis: [1, 3, 5, 7, 9], matk: [2, 4, 7, 10, 14], mp: [10, 22, 36, 52, 70] },
     two: 'natk%{4,5,7,9,11}', all: 'regen%{2,2,3,3,4} summon%{6,9,12,16,20}',
     grades: ['Seedling', 'Hedgerow', 'Old-growth', 'Antlered', 'Green Year'], nouns: ['Mantle', 'Circlet', 'Vine Wraps', 'Root Boots'],
-    says: ['Water it.', 'A wren lives in the left shoulder and will not be moved.', 'Moss on the north side, whichever way you are facing.', 'The stag was asked first. The stag thought about it.', 'It has buds and berries and one red leaf, all on the same day.'] },
+    says: ['Water it, and it does the rest.', 'A wren lives in the left shoulder and will not be moved.', 'Moss on the north side, whichever way you are facing.', 'The stag was asked first. The stag thought about it.', 'It has buds and berries and one red leaf, all on the same day.'] },
   seer: { name: 'Veiled Eye', job: 'jb_seer', wc: 'cloth', lean: { int: [0, 1, 2, 4, 6], wis: [1, 2, 3, 4, 5], matk: [3, 6, 10, 14, 19], mp: [14, 28, 46, 64, 88] },
     two: 'mdef+{3,4,6,8,10}', all: 'ail%{5,7,9,12,15} ailturns+{1,1,1,1,2}',
     grades: ['Fairground', 'Lantern', 'Moonlit', 'Thirteen-bell', 'Veiled Eye'], nouns: ['Star Robe', 'Veil', 'Bangles', 'Silk Slippers'],

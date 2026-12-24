@@ -30,6 +30,7 @@ import * as CS from './coopsync.js';
 const { SEP } = CS;
 import { THREE } from '../render/renderer.js';
 import { modelForChar, lookForChar } from './entities.js';
+import { outAsDragon } from '../rpg/wyrmform.js';
 import { animate, disposeModel, presetModel } from '../render/models.js';
 import { SEAT as HR_SEAT } from '../rpg/horses.js';
 import { keyFor } from './account.js';
@@ -80,7 +81,7 @@ export function charSig(c) {
   const equip = {};
   for (const s of ['main', 'off', 'body', 'head', 'cloak', 'acc1', 'acc2']) if (c.equip?.[s]) equip[s] = c.equip[s];
   const lvl = Object.values(c.classes || {}).reduce((a, b) => a + b, 0);
-  return { id: c.id, name: c.name, race: c.race, sex: c.sex, look: c.look || {}, equip, classes: c.classes || {}, preset: c.preset || null, form: c.form || null, monster: c.monster || null, beast: !!c.beast, lvl };
+  return { id: c.id, name: c.name, race: c.race, sex: c.sex, look: c.look || {}, equip, classes: c.classes || {}, preset: c.preset || null, form: c.form || null, monster: c.monster || null, beast: !!c.beast, lvl, ...(c.element ? { element: c.element } : {}), ...(outAsDragon(c) ? { dragonOut: 1 } : {}) };
 }
 
 export class Coop {
@@ -733,7 +734,7 @@ export class Coop {
       this.dropModel(R);
       try {
         const c = R.char.npc ? null : { ...R.char, equip: R.char.equip || {}, look: R.char.look || {} };
-        R.model = c ? modelForChar(c) : modelForChar({ id: R.char.npc.id, race: R.char.npc.race || 'human', sex: R.char.npc.sex, look: R.char.npc.look || {}, equip: {}, preset: R.char.npc.preset });
+        R.model = c ? modelForChar(c, true) : modelForChar({ id: R.char.npc.id, race: R.char.npc.race || 'human', sex: R.char.npc.sex, look: R.char.npc.look || {}, equip: {}, preset: R.char.npc.preset });
       } catch (e) { console.warn('coop model', e); return false; }
       R.modelKey = key;
       R.model.position.set(a.x, a.y, a.z);

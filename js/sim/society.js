@@ -1,6 +1,8 @@
 // Nations, factions, settlement economies, adventurer teams, rumours and the chronicle.
 import { clamp, RNG, hash2 } from '../core/math.js';
 import { ITEMS } from '../data/items.js';
+import { OVERHAUL } from '../data/overhaul.js';
+import { NEW_STOCK } from '../data/newgear.js';
 
 // ---------------------------------------------------------------------------------------------
 // Nations
@@ -181,6 +183,7 @@ export const SHOPS = {
   cloth: { name: 'Clothier', buys: ['hide'], items: ['clothes', 'robe', 'cloak', 'hood_mask', 'boots', 'leather_gloves', 'gi', 'wizard_hat', 'sundress', 'day_dress', 'pinafore', 'travelling_dress', 'riding_habit'] },
   fence: { name: 'The Den', buys: ['weapon', 'armor', 'magic', 'misc', 'potion', 'ore', 'hide'], fence: true, items: ['lockpick', 'smoke_pellet', 'dagger_steel', 'shuriken_steel', 'kunai_steel', 'pistol_iron', 'musket_iron', 'cloak_shadow', 'dark_salve', 'unholy_water', 'dark_symbol', 'hood_mask', 'tome_negative_energy'] },
 };
+if (OVERHAUL) for (const [id, ids] of Object.entries(NEW_STOCK)) SHOPS[id].items.push(...ids); // the new weapon kinds (data/newgear.js)
 for (const s of Object.values(SHOPS)) s.items = s.items.filter((i) => ITEMS[i]);
 
 export function noiseFor(day, k) { return hash2(day, k, 31); }

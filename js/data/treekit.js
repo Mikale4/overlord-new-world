@@ -1,6 +1,7 @@
 // What the class tree teaches: every kit (data/kit_*.js) read into skills, and which three each level of each class
 // offers him or her. A base class has one kit for both; from the advancement on there is his (m) and hers (f).
-import { readSkill, readKits, fullText } from './kitlang.js';
+import { readSkill, readKits, fullText, slug } from './kitlang.js';
+import { readForms } from './wyrm.js';
 import { TREE_CLASSES, SLOTS_AT } from './tree.js';
 import { OVERHAUL } from './overhaul.js';
 import { JOB_KITS } from './kit_jobs.js';
@@ -48,6 +49,8 @@ for (const [id, A] of Object.entries(KIT_ABILITIES)) {
   if (dead) { KIT_ABILITIES[`${id}__dead`] = Object.assign(dead, { darkOf: id }); DARK.death[id] = `${id}__dead`; }
   if (fallen) DARK.fallen[id] = DARK.infernal[id] = dead && JSON.stringify(fallen) === JSON.stringify({ ...dead, darkOf: undefined }) ? `${id}__dead` : (KIT_ABILITIES[`${id}__fell`] = Object.assign(fallen, { darkOf: id }), `${id}__fell`);
 }
+// The Wyrmling's line in the five elements that are not fire (data/wyrm.js): skills of their own, kept with the rest.
+if (OVERHAUL) readForms((id, A) => { if (KIT_ABILITIES[id]) KIT_ERRORS.push(`"${A.name}" twice (data/wyrm.js and ${KIT_ABILITIES[id].by})`); KIT_ABILITIES[id] = A; return id; }, slug, { school: 'racial', res: 'sp' });
 export const kitWords = (traits) => { for (const A of Object.values(KIT_ABILITIES)) A.desc = fullText(A, traits); };
 // the three a slot offers, for him or her
 export const treeOptions = (cls, slot, sex) => OPTIONS[cls]?.[sex === 'f' ? 'f' : 'm']?.[slot] || [];

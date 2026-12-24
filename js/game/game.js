@@ -12,7 +12,8 @@ import { VFX } from '../render/vfx.js';
 import { WARP, warpShape, warpOutFx, warpInFx, WARP_OUT, WARP_GAP, WARP_IN } from '../render/warp.js';
 import { Input } from './input.js';
 import { moveBody, bodyFits } from './physics.js';
-import { worldLook, Entities, lookForChar, GUARD_ROLES, GUARD_RANGE } from './entities.js';
+import { worldLook, Entities, fieldLook, lookForChar, GUARD_ROLES, GUARD_RANGE } from './entities.js';
+import { outAsDragon, canWearDragon, DRAGON_PACE } from '../rpg/wyrmform.js';
 import { BattleView } from './battleview.js';
 import { NoticeView } from './noticeview.js';
 import { BrawlView } from './brawlview.js';
@@ -1054,7 +1055,7 @@ export class Game {
   refreshPlayerModel() {
     const P = this.player;
     if (P.model) { this.r.scene.remove(P.model); disposeModel(P.model); }
-    P.model = humanoid(lookForChar(this.S.player));
+    P.model = humanoid(fieldLook(this.S.player));
     this.r.scene.add(P.model);
     this.entities.syncCompanions?.();
   }
@@ -1075,6 +1076,7 @@ export class Game {
     let wish = { x: 0, z: 0 };
     const aboard = this.aboard;
     this.updateRiding();
+    this.tuckDragons();
     const ax = free && !aboard ? inp.axis() : { x: 0, y: 0, mag: 0 };
     const running = !inp.keys.has('Shift') && !this.walkMode; // hold Shift, or toggle walking (Z, or the footprints button)
     if (ax.mag > 0.05) {
@@ -1231,6 +1233,7 @@ export class Game {
     const p = this.player?.body.pos;
     if (this.riding && p) m *= HR.rideSpeed(this.S.horse, !!this.placeAt(p.x, p.z), this.S.t); // your horse (rpg/horses.js)
     else if (CR.withYou(this.S, 'mount') && !this.interior() && p) { if (!this.placeAt(p.x, p.z)) m *= 1.4; }
+    if (outAsDragon(this.S.player)) m *= DRAGON_PACE;
     if (this.player?.body.inWater && RACES[this.S.player.race]?.swim) m *= 1.6; // lizardmen are built for the lake
     return m;
   }
@@ -1238,7 +1241,7 @@ export class Game {
   stealthMul() {
     const c = this.S.player, S = this.S;
     if ((S.unknowableUntil || 0) > S.t) return 0.05; // Perfect Unknowable: nothing perceives you
-    return (c.classes.thief || c.classes.assassin || c.classes.ninja ? 0.7 : 1) * (RACES[c.race]?.stealth || 1) * (this.riding ? HR.NOTICED : 1) * ((S.odorlessUntil || 0) > S.t ? 0.5 : 1);
+    return (c.classes.thief || c.classes.assassin || c.classes.ninja ? 0.7 : 1) * (RACES[c.race]?.stealth || 1) * (this.riding || outAsDragon(c) ? HR.NOTICED : 1) * ((S.odorlessUntil || 0) > S.t ? 0.5 : 1);
   }
   // How much you carry before it slows you: 60, and 40 more while a Floating Board follows you.
   // what you can carry: 60, more under Floating Board, and more with an Infinite Backpack (data/canon_items.js; one
@@ -2159,10 +2162,23 @@ export class Game {
     if (L && Math.hypot(pos.x - L.x, pos.z - L.z) > 6) { this.dismount(null); return; } // carried off without it
     const deep = this.world.getBlock(Math.floor(pos.x), Math.floor(pos.y + HR.DEEP), Math.floor(pos.z)) === B.WATER;
     if (this.walkMode) { this.walkMode = false; this.ui.walkBtn?.classList?.remove('on'); } // you can't creep along on a horse (mount() ends it too)
-    const why = RACES[S.player.race]?.beast ? 'beast' : this.aboard ? 'aboard' : deep ? 'water' : this.interior() ? 'indoors' : null;
+    const why = RACES[S.player.race]?.beast ? 'beast' : outAsDragon(S.player) ? 'dragon' : this.aboard ? 'aboard' : deep ? 'water' : this.interior() ? 'indoors' : null;
     if (why) { this.dismount(why); return; }
     this.riding = true;
     this.lastRide = { x: pos.x, y: pos.y, z: pos.z };
+  }
+  // A True Dragon with the dragon out (rpg/wyrmform.js): folded away under a roof, among houses, in a foreign city, in
+  // the Tomb and on a wagon, and out again on open ground.
+  tuckDragons() {
+    const p = this.player.body.pos;
+    let tight = null;
+    for (const c of this.partyChars()) {
+      if (!c.dragonOut || !canWearDragon(c)) continue;
+      tight ??= !!(this.city || this.tomb || this.aboard || this.placeAt(p.x, p.z) || this.interior());
+      if (!!c.dragonTuck === tight) continue;
+      c.dragonTuck = tight ? 1 : 0;
+      if (c === this.S.player) this.refreshPlayerModel();
+    }
   }
   dismount(why) {
     const h = this.S.horse, p = this.lastRide || this.player.body.pos;
@@ -2172,6 +2188,7 @@ export class Game {
     const msg = { indoors: `You get down and leave ${h.name} tied up outside.`, walk: `You get down and tie ${h.name} up here. (E beside it to ride again; Z again to walk quietly.)`,
       down: `You get down and tie ${h.name} up here. (E beside it to ride again.)`,
       water: `${h.name} won't go into deep water. It waits on the bank.`, aboard: `${h.name} waits where you climbed aboard.`,
+      dragon: `${h.name} is not going to carry a dragon. It waits here until you are yourself again.`,
       beast: `${h.name} will not carry a ${RACES[this.S.player.race].name.toLowerCase()}. It shies away and waits.` }[why];
     if (msg) this.ui.toast(msg, 2800);
   }
@@ -2218,6 +2235,7 @@ export class Game {
   mount() {
     const S = this.S, h = S.horse, e = this.entities.horse;
     if (!h || !e || !h.wait) return;
+    if (S.player.dragonOut) { S.player.dragonOut = 0; this.refreshPlayerModel(); } // nobody rides as a dragon
     if (this.walkMode) { this.walkMode = false; this.ui.walkBtn?.classList?.remove('on'); }
     const p = this.player.body.pos, at = this.clearSpot(e.body.pos.x, e.body.pos.y, e.body.pos.z); // never up into a post
     p.x = at.x; p.y = at.y; p.z = at.z;
@@ -7155,7 +7173,14 @@ export class Game {
     if ((A.sp || 0) > c.sp) return `${c.name} needs ${A.sp} SP for ${A.name}.`;
     const d = CH.derived(c);
     let msg = '';
-    if (A.veil) {
+    if (A.wyrmForm) { // the True Dragon's own shape, for as long as they like (rpg/wyrmform.js)
+      c.dragonOut = c.dragonOut ? 0 : 1; c.dragonTuck = 0;
+      this.tuckDragons();
+      if (c === S.player) this.refreshPlayerModel();
+      const you = c === S.player;
+      msg = !c.dragonOut ? `${you ? 'You fold' : `${c.name} folds`} the dragon away.`
+        : c.dragonTuck ? `There is no room for a dragon here. ${you ? 'You' : c.name} will take the shape on open ground.` : `${you ? 'You are' : `${c.name} is`} the dragon.`;
+    } else if (A.veil) {
       c.suppression = c.suppression === A.veil ? 0 : A.veil;
       msg = c.suppression ? `${c.name} conceals ${A.veil*100}% of their presence.` : 'Presence released.';
     } else if (A.sight) {

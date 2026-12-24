@@ -4,6 +4,8 @@
 //   [colour, how far]; eyes, build...; bare: the body itself in this colour instead of armour, for the huge and the odd)
 //   ops: what grows on it, by render/evolve.js (each line: the thing, its kind, its colour...)
 // All of it is this game's own design: none is a likeness of anyone in the books or the anime, and the Overlord's least of all.
+import { WYRM, ELEMENTS } from './wyrm.js';
+
 const GOLD = 0xe0b040, BONE = 0xe0d8c4, NIGHT = 0x1c1a30, LEAF = 0x4a8a3a, BLOOD = 0xb01828;
 
 export const BODIES = {
@@ -119,3 +121,23 @@ export const BODIES = {
   ra_mage_frame: { look: { eyes: 0x70a0ff }, ops: [['core', 0x70b0ff, 1.8, 0xc8a24a], ['light', 'circuit', 0x70b0ff, { on: ['uArmL', 'uArmR', 'fArmL', 'fArmR'] }], ['crown', 'circlet', 0xc8a24a, { gem: 0x70b0ff }]] },
   rw_arcane_core: { size: 1.14, look: { skin: [0xf0f0f8, 0.8], eyes: 0xb0e0ff }, ops: [['core', 0x90d8ff, 3.2, GOLD], ['halo', 'gear', 0x90d8ff, { r: 1.25 }], ['wings', 'light', 0x60b0ff, { span: 0.95 }], ['back', 'reactor', 0xc8a24a, { glow: 0x90d8ff }], ['light', 'circuit', 0x80d0ff], ['crown', 'crystal', 0x90d0ff, { h: 6, n: 7 }], ['orbit', 'shard', 0x90d8ff, 6]] },
 };
+
+// The body someone has, in their own colours: a Wyrmling's and a True Dragon's are those of their element (data/wyrm.js).
+const own = new Map();
+export function bodyFor(id, element) {
+  const E = WYRM[id] && ELEMENTS[element];
+  if (!E) return BODIES[id];
+  const k = `${id}:${element}`;
+  if (!own.has(k)) {
+    const was = BODIES[id], look = { ...was.look, eyes: E.eye };
+    own.set(k, id === 'ra_wyrmling'
+      ? { ...was, look, ops: [['horns', 'sweep', E.horn], ['wings', 'bat', E.wing, { span: 0.62, edge: E.ridge }], ['gaunt', 'scale', E.base, { size: 0.7 }], ['claws', 0xe0d8c0, 3], ['tail', 'dragon', E.base, { len: 0.9, ridge: E.ridge }]] }
+      : { ...was, look, ops: [['dragon', E.base, { eye: E.eye, belly: E.belly }], ['horns', 'quad', E.horn, { size: 1.2 }], ['hide', 'scale', E.base], ['wings', 'bat', E.wing, { edge: E.ridge, span: 1.12 }], ['spines', E.ridge, 7], ['gaunt', 'scale', E.base, { size: 1.4 }], ['claws', E.ridge, 6], ['feet', 'claw', E.ridge], ['tail', 'dragon', E.base, { len: 1.25, ridge: E.ridge }]] });
+  }
+  return own.get(k);
+}
+// The dragon itself (Dragon Form), as render/beasts.js draws it: a True Dragon's is the greater body, and grown.
+export function dragonLook(element, grand, lvl = 40) {
+  const E = ELEMENTS[element] || ELEMENTS.fire;
+  return { race: 'frost_dragon', skin: E.base, feature: E.belly, eyes: E.eye, ridgeCol: E.ridge, hornCol: E.horn, horns: grand ? 'crown' : null, ...(grand ? { grand: 1 } : {}), scale: (grand ? 1.75 : 1.3) + Math.min(0.4, lvl * 0.004) };
+}

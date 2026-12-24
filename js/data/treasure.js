@@ -14,6 +14,7 @@
 
 import { dayOf } from '../sim/time.js';
 import { OVERHAUL } from './overhaul.js';
+import { NEW_RANK_STOCK, NEW_FINDS } from './newgear.js';
 import { CHEST_SETS } from './setplace.js';
 import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
 import { RELIC_CHESTS, LEGEND_SHOPS, LEGEND_DROPS, LEGEND_DROP_B, LEGEND_DROP_C, legendOf } from './legends.js';
@@ -93,6 +94,7 @@ export const BOSS_GEAR = {
   vampire_bride: { loot: [['bloodthirst', 0.1, 1, 1], ['velvet_masque', 0.12, 1, 1]], steal: 'nightveil' },
   eight_edge: { loot: [['nightveil', 0.4, 1, 1], ['nightshade_stiletto', 0.2, 1, 1]], steal: 'quicksilver_ring' },
 };
+if (OVERHAUL) for (const [mid, [id, p]] of Object.entries(NEW_FINDS)) ((BOSS_GEAR[mid] ||= {}).loot ||= []).push([id, p, 1, 1]); // (data/newgear.js)
 // This game's own Legends (data/legends.js): the strongest monsters that come back now and then drop a tier-B Legend,
 // and rarely the same type's tier C (the guardian of that type's World weapon carries the C for certain).
 for (const [mid, kinds] of Object.entries(LEGEND_DROPS)) {
@@ -169,6 +171,7 @@ export const SHOP_RANKS = {
 };
 // and the tier-A Legends of this game's own, for the guild's best (data/legends.js LEGEND_SHOPS)
 for (const [shop, rank, ids] of LEGEND_SHOPS) (SHOP_RANKS[shop] ||= []).push([rank, ids]);
+if (OVERHAUL) for (const [shop, rank, ids] of NEW_RANK_STOCK) (SHOP_RANKS[shop] ||= []).push([rank, ids]); // named weapons of the new kinds (data/newgear.js)
 
 // The story's spellbooks, scrolls and martial-arts manuals (data/canon_magic.js, items.js). Too many to lay out at
 // once, so a shop shows a dozen of what your guild rank opens to you, a different dozen each week; everything comes

@@ -164,6 +164,8 @@ Male / female where it sounds natural; every other name is shared.
 ## How a new character starts
 One level of the race's own base class (with its first skill), a simple weapon and plain clothes, at a chosen start point as today.
 Every level after goes into the race or into a job a mentor has taught.
+- **Unspent levels stack, as today.** A level waits, and the screen says so, until the player puts it into a class. Nothing is chosen
+  for them: whoever never finds a mentor stays with the base classes they have, and their levels wait for the mentor they find.
 
 ## Mentors
 **Each stands where such a person would naturally be** (the owner's rule), and is a model of the class. All are this game's own people.

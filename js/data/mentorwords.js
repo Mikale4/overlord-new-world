@@ -9,5 +9,7 @@
 //   wake: { title, steps: [[spec, ask, done, extra]], test, taught }
 import base from './mentors/base.js';
 import fighters from './mentors/fighters.js';
+import schemers from './mentors/schemers.js';
+import listeners from './mentors/listeners.js';
 
-export const WORDS = { ...base, ...fighters };
+export const WORDS = { ...base, ...fighters, ...schemers, ...listeners };

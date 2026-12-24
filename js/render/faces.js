@@ -6,7 +6,7 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { animate, disposeModel } from './models.js';
 
-const PX = 128; // each bust is drawn this many pixels square
+const PX = 128, BIG = 256; // each bust is drawn this many pixels square; one asked for large (o.big), twice that
 const FPS = 24;
 let R = null;
 
@@ -24,13 +24,14 @@ export function addFace(canvas, make, seed = '', o = {}) {
     return true;
   }
   if (!R && !begin()) return false;
-  canvas.width = PX; canvas.height = PX;
+  const px = o.big ? BIG : PX;
+  canvas.width = px; canvas.height = px;
   const ctx = canvas.getContext('2d');
   if (!ctx) return false;
   let h = 2166136261;
   for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
-  R.list.push({ cv: canvas, ctx, make, rnd, model: null, failed: false, t: rnd() * 3, next: 0.6 + rnd() * 1.5, cur: { x: 0, y: 0, z: 0 }, tgt: { x: 0, y: 0, z: 0 }, nod: 0, side: rnd() < 0.5 ? -1 : 1, still: o.still || null });
+  R.list.push({ px, body: !!o.body, cv: canvas, ctx, make, rnd, model: null, failed: false, t: rnd() * 3, next: 0.6 + rnd() * 1.5, cur: { x: 0, y: 0, z: 0 }, tgt: { x: 0, y: 0, z: 0 }, nod: 0, side: rnd() < 0.5 ? -1 : 1, still: o.still || null });
   return true;
 }
 
@@ -39,7 +40,7 @@ function begin() {
     const canvas = document.createElement('canvas');
     const gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
     gl.outputColorSpace = THREE.SRGBColorSpace;
-    gl.setPixelRatio(1); gl.setSize(PX, PX, false); gl.setClearColor(0x000000, 0);
+    gl.setPixelRatio(1); gl.setSize(BIG, BIG, false); gl.setClearColor(0x000000, 0);
     const scene = new THREE.Scene();
     scene.add(new THREE.HemisphereLight(0xfff2dc, 0x4a3a2a, 1.6));
     const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(1.5, 3, 4); scene.add(key);
@@ -83,10 +84,11 @@ function frame(now) {
     if (!e.still) pose(e, dt);
     R.scene.add(e.model);
     R.cam.position.copy(e.eye); R.cam.lookAt(e.aim);
+    R.gl.setViewport(0, 0, e.px, e.px); // (the corner of the one canvas that this face needs: its foot is at the canvas's foot)
     R.gl.render(R.scene, R.cam);
     R.scene.remove(e.model);
-    e.ctx.clearRect(0, 0, PX, PX);
-    e.ctx.drawImage(R.gl.domElement, 0, 0, PX, PX);
+    e.ctx.clearRect(0, 0, e.px, e.px);
+    e.ctx.drawImage(R.gl.domElement, 0, BIG - e.px, e.px, e.px, 0, 0, e.px, e.px);
     if (e.still) {
       const c = document.createElement('canvas');
       c.width = PX; c.height = PX;
@@ -106,6 +108,13 @@ function frameBust(e) {
   m.rotation.y = 0.28 * e.side;
   animate(m, 0.01, 'idle');
   m.updateMatrixWorld(true);
+  if (e.body && rig?.head && rig.kind !== 'gel' && rig.kind !== 'static') {
+    // (o.body) the figure from the knee up, with room for its horns and wings
+    box.setFromObject(m); box.getSize(size);
+    const top = box.max.y + ht * 0.04, span = Math.min(top - box.min.y, Math.max((top - box.min.y) * 0.78, Math.min(size.x, ht * 1.3) * 0.86)), d = (span / 2) / Math.tan(THREE.MathUtils.degToRad(12));
+    e.aim = new THREE.Vector3(0, top - span / 2, 0); e.eye = new THREE.Vector3(0, top - span * 0.42, d + Math.max(0, box.max.z) * 0.6);
+    return;
+  }
   if (rig?.head && rig.kind !== 'gel' && rig.kind !== 'static') {
     box.setFromObject(rig.head);
     box.getCenter(v); box.getSize(size);

@@ -83,6 +83,8 @@ export function lookForChar(c) {
     ...(RACES[c.race]?.beast === 'magical_beast' ? { barding: body ? body.vis?.armor || 'leather' : null } : {}),
   };
 }
+// c as they would stand with a level in this class: the picture on its level-up tile (ui/ui.js classCard).
+export const bodyWith = (c, cls) => ({ ...c, classes: { ...c.classes, [cls]: Math.max(1, c.classes?.[cls] || 0) } });
 // Party members you made can have their own bodies: golems, beasts, homunculi, imps, the dead.
 export function modelForChar(c) {
   if(c.id==='rudeus') return presetModel(greyratLook(totalLevel(c)));

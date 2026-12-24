@@ -1,0 +1,72 @@
+// The picture of every job class (the owner's request): what it is known by, laid out as the game's own models. No two
+// are alike (tests/classpics.test.mjs). Drawn by render/thumbs.js ('class:<id>'); a racial class shows the character
+// themselves instead (ui/ui.js classCard).
+//   layout | what, what, what | light
+// layout: one (aslant), up (standing), cross (two crossed), pair (side by side), shield (a weapon behind a shield, the
+//   shield last), fan (spread like a hand of cards), row (side by side, small), trio (the first large, two before it)
+// what:  kind:metal (data/items.js WEAPONS vis), sig:<a named weapon's own model>, shield:<shape>:<colour>, or one of
+//   render/classprops.js's: fist arrow paw crown mask coin hourglass skull crystal moon horns leaf totem feather star
+//   dice gear cannon card anvil hat
+// light: the colour behind it.
+const J = {
+  // the class tree (data/tree.js)
+  jb_martial: 'pair|fist:cloth,fist:cloth|c8a870', ja_monk: 'cross|staff:iron,fist:monk|e0b060', jw_enlightened: 'trio|fist:gold,star:gold,star:gold|ffd860',
+  ja_brawler: 'pair|fist:iron,fist:iron|c86a40', jw_pit: 'trio|fist:flame,crown:gold,fist:iron|ff7030', ja_grappler: 'cross|fist:leather,fist:leather|a87048', jw_titan: 'one|fist:stone|b0a898',
+  jb_ranger: 'cross|bow:wood,arrow:iron|7ab060', ja_gunner: 'cross|gun:steel,pistol:steel|c0a070', jw_gunslinger: 'cross|sig:sixfold_verdict,sig:hellcat|ffb040', ja_beast_tamer: 'trio|whip:dark,paw:wolf,paw:wolf|a8804a',
+  jw_beast_king: 'trio|sig:dominion_leash,crown:gold,paw:lion|ffc050', ja_sharpshooter: 'fan|arrow:steel,sig:yewheart,arrow:steel|60b088', jw_skypiercer: 'cross|sig:farstar,arrow:star|80c8ff',
+  jb_knight: 'shield|sword:steel,shield:heater:2a4a8a|7090c8', ja_paladin: 'shield|sword:gold,shield:heater:e8e4d8|ffe8a0', jw_crusader: 'shield|sig:hyumilis,shield:heater:d4a82a|fff0c0', ja_dark_knight: 'one|flamberge:dark|8a3040',
+  jw_executioner: 'trio|sig:gravewarden,skull:bone,skull:bone|b03050', ja_defender: 'shield|mace:steel,shield:tower:5a5a62|90a0b0', jw_aegis: 'row|shield:tower:2a2630,shield:heater:3a7ab0|80d0ff',
+  jb_warrior: 'cross|axe:iron,axe:iron|c88050', ja_berserker: 'one|greataxe:steel|d04030', jw_wrathbringer: 'cross|sig:red_harvest,sig:ironwake|ff3020', ja_warlord: 'cross|banner:kingdom,hammer:steel|c06040', jw_conqueror: 'trio|sig:worldsunder,crown:gold,shield:round:8a1a1a|ffa040',
+  ja_weapon_master: 'fan|spear:steel,axe:steel,sword:steel,mace:steel,katana:steel|a0b0c8', jw_thousand_arms: 'fan|sig:herons_bill,sig:thornbark,sig:razor_edge,sig:falling_petal,sig:crescent_moon,sig:thundercall,sig:susanoo|ffe080',
+  jb_swordsman: 'one|sword:steel|a0b8d0', ja_samurai: 'one|katana:steel|d05050', jw_sword_saint: 'one|sig:unreturning_edge|f0f4ff', ja_duelist: 'one|rapier:steel|c0a0d0', jw_maestro: 'cross|rapier:gold,rapier:mithril|ffd0e0',
+  ja_blade_dancer: 'cross|sword:mithril,sword:mithril|80e0e8', jw_tempest: 'cross|sig:stormsplitter,sig:stormfall_katana|70c0ff',
+  jb_lancer: 'one|spear:steel|80a8a0', ja_dragoon: 'cross|spear:orichalcum,spear:orichalcum|e08040', jw_dragon_rider: 'trio|sig:dragonsbane_pike,horns:dragon,paw:dragon|ff6040', ja_halberdier: 'one|halberd:steel|90a0c0', jw_sentinel: 'shield|sig:watchmans_vigil,shield:tower:24304a|a0c0ff',
+  ja_javelineer: 'fan|javelin:steel,javelin:steel,javelin:steel|b0c080', jw_thunderspear: 'cross|sig:stormlance,javelin:cold|a0d8ff',
+  jb_thief: 'cross|dagger:iron,dagger:iron|909080', ja_assassin: 'trio|dagger:dark,flask:green,dagger:steel|70a060', jw_nightblade: 'cross|sig:last_breath,sig:widows_kiss|8050c0', ja_ninja: 'trio|kunai:steel,shuriken:steel,shuriken:steel|6080a0',
+  jw_shinobi: 'trio|sig:moonless_step,sig:myriad_star,sig:thunder_lotus|a070ff', ja_phantom_thief: 'trio|mask:white,card:red,coin:gold|e0d0ff', jw_king_thieves: 'trio|crown:gold,sig:mirrorfang,coin:gold|ffd040',
+  jb_arcane: 'cross|staff:iron,wand:iron|60a8e8', ja_elemental: 'row|crystal:flame,crystal:cold,crystal:storm|80d0ff', jw_archmage: 'up|sig:aeonwell|ffffff', ja_chronomancer: 'trio|hourglass:brass,gear:brass,gear:steel|e0c080', jw_time_lord: 'trio|sig:starwell_staff,hourglass:gold,hourglass:gold|fff0a0',
+  ja_illusionist: 'cross|wand:iron,mask:violet|c080ff', jw_dreamweaver: 'cross|sig:tidemoon_staff,moon:gold|a0a0ff',
+  jb_black: 'one|scythe:iron|7060a0', ja_necromancer: 'trio|grimoire:bone,skull:bone,skull:bone|90e080', jw_deathlord: 'cross|scythe:dark,scythe:dark|60ff90', ja_warlock: 'trio|grimoire:blood,horns:demon,wand:iron|d03050', jw_archfiend: 'trio|scythe:flame,horns:demon,crown:dark|ff5020',
+  ja_voidcaller: 'up|orb:void|7030ff', jw_oblivion: 'trio|sig:word_of_ending,orb:void,orb:dark|a040ff',
+  jb_red: 'cross|rapier:steel,wand:iron|e05060', ja_magic_sword: 'cross|sword:flame,sword:cold|ff9060', jw_runeblade: 'one|sig:billion_blades|80ffe0', ja_sage: 'trio|grimoire:mithril,crystal:heal,crystal:arcane|80e0c0', jw_archsage: 'cross|sig:ginnungagap,grimoire:gold|fff0b0',
+  ja_arcane_archer: 'cross|bow:wood,arrow:arcane|b080ff', jw_astral_shot: 'trio|sig:houyi_bow,star:silver,arrow:star|c0d8ff',
+  jb_cleric: 'one|scepter:gold|ffe8b0', ja_priest: 'cross|scepter:cold,grimoire:gold|fff8e0', jw_saint: 'trio|sig:pilgrims_mercy,star:gold,scepter:gold|fffbe8', ja_spiritualist: 'trio|scepter:mithril,orb:mithril,orb:cold|a0f0f0', jw_spirit_sage: 'cross|sig:staff_sage,orb:cold|c8ffff',
+  ja_exorcist: 'cross|holy:gold,dagger:gold|fff0a0', jw_inquisitor: 'cross|sig:reliquary_mace,grimoire:blood|ffb080',
+  jb_druid: 'trio|staff:iron,leaf:green,leaf:green|80c860', ja_shaman: 'trio|totem:wood,feather:red,feather:blue|c09060', jw_spiritwalker: 'trio|totem:spirit,moon:silver,feather:blue|90e8ff', ja_summoner: 'trio|grimoire:wood,crystal:wood,paw:wolf|90e080', jw_worldcaller: 'trio|orb:wood,grimoire:star,leaf:gold|a0ffb0',
+  ja_shapeshifter: 'cross|paw:wolf,paw:lion|b09060', jw_apex: 'trio|paw:dragon,horns:beast,feather:gold|ffb060',
+  jb_seer: 'up|orb:cold|a0d0ff', ja_prophet: 'trio|orb:gold,scepter:gold,grimoire:iron|ffe090', jw_oracle: 'trio|orb:rose,leaf:gold,leaf:gold|ffb0e0', ja_stargazer: 'trio|orb:star,star:silver,star:gold|9098ff', jw_star_magician: 'fan|star:gold,sig:quillwand,star:silver|c0c8ff',
+  ja_fortune: 'fan|card:blue,card:violet,card:red|ff90c0', jw_fateweaver: 'trio|orb:dark,dice:ivory,card:gold|ffc0ff',
+  jb_bard: 'one|lute:wood|e0b070', ja_dancer: 'cross|fans:rose,fans:rose|ff90b0', jw_prima: 'cross|fans:gold,fans:cold|ffe0f0', ja_minstrel: 'cross|fiddle:fine,flute:silver|e0a060', jw_virtuoso: 'one|sig:starstrung_harp|d0b0ff', ja_war_drummer: 'trio|wardrum:wood,club:iron,club:iron|d08040',
+  jw_battle_herald: 'cross|sig:earthsong_drum,banner:empire|ffc060',
+  jb_alchemist: 'row|flask:flame,flask:blue,flask:green|a0d080', ja_apothecary: 'cross|flask:green,leaf:green|80e090', jw_brewmaster: 'fan|flask:mana,flask:flame,flask:stamina,flask:blue,flask:dark|ffb0ff', ja_transmuter: 'trio|crystal:gold,coin:gold,coin:gold|ffd860', jw_worldshaper: 'fan|crystal:wood,crystal:cold,crystal:arcane,crystal:gold,crystal:flame|b0ffd0',
+  ja_philosopher: 'trio|crystal:blood,flask:smoke,grimoire:iron|ff7070', jw_grand_alchemist: 'trio|crystal:blood,star:gold,flask:stamina|ff5050',
+  jb_engineer: 'cross|hammer:iron,gear:steel|b0a080', ja_machinist: 'cross|gun:iron,gear:brass|c09050', jw_siege_master: 'one|cannon:iron|ff9050', ja_artificer: 'trio|gear:brass,crystal:arcane,wand:iron|90d0ff', jw_forgemaster: 'trio|anvil:steel,hammer:flame,sword:flame|ff8030',
+  ja_golemsmith: 'cross|hammer:steel,fist:stone|b0a890', jw_colossus: 'trio|fist:rune,crystal:cold,gear:steel|80f0ff',
+};
+// The classes of today (data/classes.js), until the tree takes their place: each its successor's picture, or its own.
+const NOW = {
+  monk: 'jb_martial', ranger: 'jb_ranger', gunner: 'ja_gunner', beast_tamer: 'ja_beast_tamer', knight: 'jb_knight', paladin: 'ja_paladin', dark_knight: 'ja_dark_knight', warrior: 'jb_warrior', berserker: 'ja_berserker',
+  fighter: 'jb_swordsman', samurai: 'ja_samurai', sword_saint: 'jw_sword_saint', thief: 'jb_thief', assassin: 'ja_assassin', ninja: 'ja_ninja', mage: 'jb_arcane', archmage: 'jw_archmage', necromancer: 'ja_necromancer',
+  spellblade: 'ja_magic_sword', priest: 'ja_priest', spiritualist: 'ja_spiritualist', druid: 'jb_druid', shaman: 'ja_shaman', summoner: 'ja_summoner', bard: 'jb_bard', alchemist: 'jb_alchemist',
+  swordmaster: 'cross|sword:steel,greatsword:steel|b0c0e0', cleric: 'one|mace:steel|ffe8b0', eclipse: 'trio|sig:staff_aog,skull:dark,skull:dark|ff4060',
+};
+// Classes made for one person (data/greyrat.js, data/trick.js, Frieren's own studies): theirs alone.
+const OWN = {
+  elementalist: 'fan|crystal:flame,staff:iron,crystal:cold|a0c8ff', magic_scholar: 'up|grimoire:steel|a0b8ff', mana_specialist: 'up|crystal:arcane|c0a0ff', ancient_magus: 'cross|staff:iron,moon:gold|ffe0a0', arcane_researcher: 'cross|grimoire:steel,wand:iron|90c0ff',
+  grand_magus: 'trio|staff:gold,star:gold,star:silver|fff0c0', magical_theorist: 'trio|grimoire:star,gear:brass,gear:brass|b0c0ff', spellbreaker: 'cross|staff:iron,crystal:storm|80e0ff', transcendent_mage: 'fan|star:silver,staff:gold,star:gold|ffffff',
+  flamme_apprentice: 'trio|staff:iron,leaf:green,star:gold|ffd0a0', demon_slayer: 'cross|staff:iron,horns:demon|ff9090',
+  grand_prestidigitator: 'trio|hat:black,card:red,star:gold|ff90d0', arcane_jester: 'trio|dice:ivory,mask:white,card:blue|ffa0ff', hex_dealer: 'fan|card:violet,card:blue,card:violet|a060ff', mad_hatter: 'one|hat:green|90ff90', phantom_puppeteer: 'cross|mask:violet,wand:iron|c0a0ff',
+  masquerade_sorceress: 'fan|mask:white,mask:violet,mask:gold|ffb0f0', cheshire_trickster: 'trio|moon:violet,paw:cat,paw:cat|ff80e0', queen_of_spades: 'cross|crown:gold,card:black|e04070', grand_trickster: 'trio|hat:black,dice:ivory,star:silver|ffd0ff', cats_paw: 'one|paw:cat|ffb0c0',
+  silent_magic: 'one|wand:iron|a0c0ff', earth_magic: 'row|crystal:stone,fist:stone|c0a070', storm_magic: 'cross|staff:iron,crystal:cold|80c8ff', water_magic: 'row|crystal:cold,orb:cold|70c0ff', engineering: 'row|gear:brass,gear:steel|c0a080', mk_pilot: 'cross|cannon:iron,shield:tower:3a4a6a|80ffe0',
+};
+export const CLASS_PICS = { ...J, ...OWN };
+for (const [k, v] of Object.entries(NOW)) CLASS_PICS[k] = J[v] || v;
+export const TREE_PICS = J;
+// 'cross|a:b,c|ffffff' → { layout, parts: [{ kind, metal, extra }], light }
+export function readPic(s) {
+  const [layout, what, light] = s.split('|');
+  return { layout, light: parseInt(light, 16), parts: what.split(',').map((x) => { const [kind, metal, extra] = x.split(':'); return { kind, metal, extra }; }) };
+}
+// The light behind a people's own picture (a racial class's tile), by race.
+const RACE_LIGHTS = { human: 0xd8b070, elf: 0x80d080, half_elf: 0x90c8a0, dark_elf: 0x9070d0, dwarf: 0xd08848, goblin: 0x90b848, hobgoblin: 0x90b848, orc: 0x80a058, ogre: 0xb08858, troll: 0x70a080, lizardman: 0x60b8a0, beastman: 0xd09050, werewolf: 0x90a0c0, vampire: 0xd03058, skeleton: 0xb8c8a8, zombie: 0x88a868, ghost: 0xa0d8e8, death_knight: 0x9858c0, dullahan: 0x7888a8, demon: 0xe04838, succubus: 0xe060a0, angel: 0xffe8a0, fallen_angel: 0x8068c0, dragonoid: 0xf08048, frost_dragon: 0x88d0f8, magical_beast: 0xb0a070, automaton: 0x80b0d0, slime: 0x68c8f0, doppelganger: 0xc0b8d0, naga: 0x58b898, birdman: 0xa8c8e0, insectoid: 0xb0c040, merfolk: 0x58b0e0 };
+export const raceLight = (race) => '#' + (RACE_LIGHTS[race] || 0xc8a868).toString(16).padStart(6, '0');

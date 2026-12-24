@@ -454,6 +454,11 @@ Because every player goes back to level 1 and needs mentors, a half-built versio
 there, and goes live in one go, when all 31 bases, all the advancements and awakenings, and all 109 mentors are in. Order: the new rules, weapon stats and armour; the
 bases and their mentors; then the lines in batches, each with its mentor, quests and test.
 
+## The level-up cards (the owner's own request)
+Every class a level can go into is a picture tile, not a yellow button, like the pictures of the land's buildings and the lair's rooms.
+- A job class shows the weapon it is known by, as the game's own model: the Ninja's kunai and throwing stars, the Samurai's katana, the Knight's longsword and shield. No two classes share a picture.
+- A racial class shows the character themselves in the body that class gives them.
+
 ## Still to do
 1. Build it, in the order above.
 2. Items (the Philosopher's Stone and the rest).

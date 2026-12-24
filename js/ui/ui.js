@@ -32,7 +32,9 @@ import { fmtCoins, clamp, RNG } from '../core/math.js';
 // the sun, for the HUD's sunlight chip (a disc and eight rays)
 const SUN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg>';
 import { startingKit, RACE_KITS } from '../data/kits.js';
-import { lookForChar, modelForChar, modelForNPC } from '../game/entities.js';
+import { bodyWith, lookForChar, modelForChar, modelForNPC } from '../game/entities.js';
+import { classDescFor, classNameFor } from '../rpg/tree.js';
+import { raceLight } from '../data/classpics.js';
 import { addFace } from '../render/faces.js';
 import { fillPictures } from '../render/thumbs.js';
 import { Portrait } from '../render/portrait.js';
@@ -1144,7 +1146,7 @@ export class UI {
   }
   // A class held down (rpg sheet, level-up, creation): what each of its levels teaches, marked where this character
   // stands, and what every level of it adds. c may be a character still being made ({ race, classes: {} }).
-  classLevelsPop(id, c) {
+  classLevelsPop(id, c, st = null) {
     const cl = CLASSES[id];
     if (!cl) return;
     this.popEl?.remove();
@@ -1154,7 +1156,7 @@ export class UI {
     const feat = CH.raceFeatureFor(real ? CH.featureRace(c) : c.race, id);
     const AB = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
     const per = [`+${cl.hp || 6} HP`, cl.mp ? `+${cl.mp} MP` : '', `+${cl.sp ?? 1} SP`, `combat +${cl.bab ?? 0.4}`,
-      ...Object.entries(cl.growth || {}).map(([a, v]) => `${AB[a]} +${v}`), cl.caster ? `${cl.caster} casting +${cl.casterMult || 1}` : ''].filter(Boolean);
+      ...Object.entries(CH.growthOf(cl, c)).map(([a, v]) => `${AB[a]} +${v}`), cl.caster ? `${cl.caster} casting +${cl.casterMult || 1}` : ''].filter(Boolean);
     const rows = [];
     for (let lv = 1; lv <= cl.max; lv++) {
       const got = (cl.grants?.[lv] || []).map((a) => this.slotHTML(c, id, a, real && lv <= have, known)).filter(Boolean);
@@ -1164,7 +1166,8 @@ export class UI {
     const cal = cl.racial && CH.callingOf(c), formed = cal && Object.values(cl.grants || {}).flat().some((a) => FORM_OF[a]);
     const p = el('div', 'skillpop');
     p.innerHTML = `<div class="sp-card"><button class="sp-x" data-x aria-label="Close">${icon('x')}</button>
-      <h3>${icon('star')} ${esc(cl.name)}: level by level</h3>
+      <div class="cl-head">${cl.racial ? '' : `<i class="ct-pic" data-pic="class:${id}"></i>`}<div><h3>${esc(classNameFor(cl, c))}</h3><p>${esc(classDescFor(cl, c))}</p></div></div>
+      ${st?.reqs?.length ? `<ul class="cl-req">${st.reqs.map((r) => `<li class="${r.ok ? 'ok' : 'no'}">${esc(r.text)}${r.need ? ` (${r.have}/${r.need})` : ''}</li>`).join('')}</ul>` : ''}
       <div class="sp-kind">${cl.racial ? 'racial' : cl.tier} class · ${cl.max} levels${real ? ` · ${esc(c.name)} has ${have}${have >= cl.max ? ' (maxed)' : ''}` : ''}</div>
       <ol class="cl-levels">${rows.join('')}</ol>
       <p class="muted">Every level: ${per.join(', ')}. <small>(Combat: accuracy and weapon damage. Attributes rise a whole point each time their share adds up to one.)</small></p>
@@ -1180,6 +1183,7 @@ export class UI {
     });
     this.root.appendChild(p);
     this.popEl = p;
+    fillPictures(p);
   }
   abCard(id, c, b) {
     const A = ABILITIES[id];
@@ -1417,16 +1421,47 @@ export class UI {
     if (taken) { const pick = CH.slotPick(c, k, a); return `${sk(pick)} <i class="muted">(rolled; the others were ${opts.map(form).filter((x) => x !== pick).map((x) => esc(ABILITIES[x]?.name || x)).join(' and ')})</i>`; }
     return opts.length > 1 ? `<span class="roll3">one of ${opts.map((x) => sk(form(x))).join(' · ')}</span>` : sk(form(opts[0]));
   }
+  // A class as a picture tile (the owner's request): a job shows the weapon it is known by (render/classpic.js), a people's
+  // own class shows the character in the body it gives them. The badge is the level a tap would take them to, the line at
+  // the foot how far along the class is. s: its standing (character.js classStatus). view: only to look at.
   classCard(c, s, view) {
-    const cl = CLASSES[s.id];
-    if (s.hidden) return `<div class="ccard locked"><b>??? <small>${cl.tier}</small></b><small>${/^[aeiou]/.test(cl.tier) ? 'An' : 'A'} ${cl.tier} class whose path you have not begun.</small></div>`;
-    const reqs = (s.reqs || []).map((r) => `<li class="${r.ok ? 'ok' : 'no'}">${esc(r.text)}${r.need ? ` (${r.have}/${r.need})` : ''}</li>`).join('');
-    const can = s.ok && !s.maxed && !view;
-    return `<div class="ccard ${s.ok ? '' : 'locked'} ${cl.racial ? 'racial' : ''}" data-hold="${s.id}"><b>${esc(cl.name)} <small>${cl.racial ? 'racial' : cl.tier} · ${s.cur}/${cl.max}</small></b>
-      <small>${esc(cl.desc || '')}</small>${reqs ? `<ul>${reqs}</ul>` : ''}
-      ${(cl.grants?.[s.cur + 1] || []).length ? `<small>Next: ${cl.grants[s.cur + 1].map((a) => this.slotHTML(c, s.id, a, false)).filter(Boolean).join(', ')}${cl.racial && cl.grants[s.cur + 1].some((a) => FORM_OF[a]) && CH.callingOf(c) ? ` <i>(${esc(CALLING_NAME[CH.callingOf(c)])} form)</i>` : ''}</small>` : ''}
-      ${(() => { const f = CH.raceFeatureFor(CH.featureRace(c), s.id); const as = CH.featureAs(c); const has = f && CH.knownAbilities(c).includes(f); return f && (!has || c.monster) ? `<small>As ${esc(as)}: <span class="pn" data-skill="${f}">${esc(ABILITIES[f].name)}</span>${has ? ' (has it)' : ''}</small>` : ''; })()}
-      ${can ? `<button class="btn primary" data-lvl="${s.id}">Take ${esc(cl.name)} ${s.cur + 1}</button>` : s.maxed ? '<small>Maxed</small>' : ''}</div>`;
+    const cl = CLASSES[s.id], T = cl.tree?.step, step = T || (cl.racial ? 'base' : cl.minTier || cl.tier !== 'base' ? 'adv' : 'base');
+    const can = s.ok && !s.maxed && !view, next = Math.min(cl.max, s.cur + 1), name = classNameFor(cl, c);
+    const learns = !s.maxed && (cl.grants?.[s.cur + 1] || []).length > 0;
+    const state = s.maxed ? 'max' : can || (view && s.ok) ? 'ok' : 'locked';
+    const label = s.maxed ? `${name}: mastered` : can ? `Take ${name} level ${next} of ${cl.max}` : `${name}: ${s.cur ? `level ${s.cur} of ${cl.max}` : 'not open yet'}`;
+    return `<div class="ctile ${state} st-${step} ${cl.racial ? 'racial' : ''}" role="button" tabindex="0" aria-label="${esc(label)}" title="${esc(label)}" data-hold="${s.id}" ${can ? `data-lvl="${s.id}"` : `data-cinfo="${s.id}"`} ${cl.racial ? `style="--ct:${raceLight(c.race)}"` : ''}>
+      ${cl.racial ? `<span class="ct-pic body"><canvas data-cbody="${s.id}"></canvas></span>` : `<i class="ct-pic" data-pic="class:${s.id}"></i>`}
+      <span class="ct-lv">${s.maxed ? icon('crown') : can ? `<small>Lv</small>${next}` : s.cur ? `<small>Lv</small>${s.cur}` : icon('lock')}</span>
+      <button class="ct-i" data-cinfo="${s.id}" aria-label="About ${esc(name)}">i</button>
+      <span class="ct-foot"><b>${esc(name)}</b>${learns && can ? `<small>${icon('spark')} new ${ABILITIES[cl.grants[s.cur + 1][0]]?.kind === 'passive' ? 'passive' : 'skill'}</small>` : s.maxed ? '<small>mastered</small>' : ''}<i class="ct-bar"><i style="width:${Math.round((s.cur / cl.max) * 100)}%"></i>${can ? `<u style="left:${(s.cur / cl.max) * 100}%;width:${100 / cl.max}%"></u>` : ''}</i></span></div>`;
+  }
+  // All of c's choices: its people's classes, then the jobs; what can be taken now before what cannot, and a word for
+  // the paths not begun.
+  classGroups(c, list, view) {
+    const rank = (s) => (s.maxed ? 3 : !s.ok ? 2 : s.cur ? 0 : 1), seen = list.filter((s) => !s.hidden).map((s, i) => [s, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([s]) => s);
+    const race = seen.filter((s) => CLASSES[s.id].racial), job = seen.filter((s) => !CLASSES[s.id].racial), n = list.length - seen.length;
+    const part = (h, l) => (l.length ? `${race.length && job.length ? `<h4 class="ct-h">${h}</h4>` : ''}<div class="ctiles">${l.map((s) => this.classCard(c, s, view)).join('')}</div>` : '');
+    return part(esc(RACES[CH.classRace(c)]?.name || 'Race'), race) + part('Jobs', job) + (n ? `<p class="muted ct-more">${n} more ${n > 1 ? 'classes lie' : 'class lies'} down paths ${esc(c.isPlayer || c === this.g.S?.player ? 'you have' : c.name + ' has')} not begun.</p>` : '');
+  }
+  // The tiles of root come alive: their pictures, the character's own body on the racial ones, a tap, a hold.
+  classTiles(root, c, list) {
+    list ||= [];
+    fillPictures(root);
+    root.querySelectorAll('[data-cbody]').forEach((cv) => {
+      const id = cv.dataset.cbody;
+      if (!addFace(cv, () => modelForChar(bodyWith(c, id)), `${c.id || 'pc'}:${id}`, { big: true, body: true })) cv.remove();
+    });
+    const about = (id) => this.classLevelsPop(id, c, list?.find((s) => s.id === id));
+    this.hold(root, '[data-hold]', (d) => about(d.hold));
+    const act = (e) => {
+      const n = e.target.closest('[data-cinfo], [data-lvl]');
+      if (!n || !root.contains(n)) return;
+      e.preventDefault(); e.stopPropagation();
+      if (n.dataset.lvl) this.takeLevel(c, n.dataset.lvl); else about(n.dataset.cinfo);
+    };
+    root.addEventListener('click', act);
+    root.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button')) act(e); });
   }
 
   tab_inv(body) {

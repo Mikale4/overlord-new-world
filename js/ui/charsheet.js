@@ -204,12 +204,10 @@ export function installCharSheet(UI) {
       const lv = el('div', 'levelup');
       const ch = CH.levelChoices(c, ctx);
       lv.innerHTML = `<h3>${icon('star')} ${(c.peak || 0) > L ? `Choose level ${L + 1} again <small>(${c.pendingLevels} to choose: the Codex of Unmaking unwrote them) — choose a class</small>` : `Advance to level ${L + 1} <small>(${c.pendingLevels} pending) — choose a class</small>`}</h3>
-        <p class="muted hold-hint">Hold a class to see what every level of it teaches.</p>
-        <div class="classlist">${ch.map((s) => this.classCard(c, s)).join('')}</div>`;
+        <p class="muted hold-hint">Tap a class to take the level on its badge. Hold it, or tap its i, to see what every level teaches.</p>
+        ${this.classGroups(c, ch)}`;
       body.appendChild(lv);
-      this.bind(lv, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
-      this.hold(lv, '[data-hold]', (dd) => this.classLevelsPop(dd.hold, c));
-      this.bind(lv, '[data-lvl]', (dd) => this.takeLevel(c, dd.lvl));
+      this.classTiles(lv, c, ch);
     }
     this.charDeeds(body, c, L);
 
@@ -256,10 +254,13 @@ export function installCharSheet(UI) {
         $('[data-pq]', panel).addEventListener('input', (e) => { this.pq = e.target.value; draw(); });
         draw();
       } else if (id === 'classes') {
-        panel.innerHTML = `${this.uniqueHTML(c)}${this.callingHTML(c)}<p class="muted hold-hint">Hold a class to see what every level of it teaches.</p><div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on" data-hold="${k}"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b><div class="ccbar"><i style="width:${Math.round((l / CLASSES[k].max) * 100)}%"></i></div><small>${esc(CLASSES[k].desc || '')}</small></div>`).join('')}</div>
-          <details><summary>All classes and requirements</summary><div class="classlist">${CH.levelChoices(c, ctx).filter((s) => !s.cur).map((s) => this.classCard(c, s, true)).join('')}</div></details>`;
+        const held = Object.keys(c.classes).map((k) => ({ ...CH.classStatus(c, k, ctx), hidden: false })), rest = CH.levelChoices(c, ctx).filter((s) => !s.cur);
+        panel.innerHTML = `${this.uniqueHTML(c)}${this.callingHTML(c)}<p class="muted hold-hint">Tap a class to see what every level of it teaches.</p><div data-held>${this.classGroups(c, held, true)}</div>
+          <details data-more><summary>All classes and requirements</summary></details>`;
         this.bind(panel, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
-        this.hold(panel, '[data-hold]', (dd) => this.classLevelsPop(dd.hold, c));
+        this.classTiles($('[data-held]', panel), c, held);
+        const more = $('[data-more]', panel); // (drawn when it is opened: a picture each)
+        more.addEventListener('toggle', () => { if (!more.open || $('.ctiles', more)) return; const w = el('div'); w.innerHTML = this.classGroups(c, rest, true); more.appendChild(w); this.classTiles(w, c, rest); });
       } else if (id === 'traits') {
         panel.innerHTML = `<div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}${gt}</div>`;
         this.bind(panel, '[data-skill]', (dd) => this.skillPop(dd.skill, c));

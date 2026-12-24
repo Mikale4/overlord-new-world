@@ -1,4 +1,5 @@
 // Voxel character and monster models built from small voxel grids, with simple procedural animation.
+import { newArmClassic } from './newarms.js';
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
 import { buildFolk, rigFolk, rigTrapTrick, FOLK_S, raceHair, BREW_COL, signatureMesh, clearFolkCache } from './folk.js';
@@ -336,7 +337,7 @@ function weaponGrid(type, metal) {
       for (let y = 2; y <= 5; y++) g.box(0, y, 1 + 2 * (y - 1), 0, y, 11, str);
       break;
     }
-    default: break;
+    default: newArmClassic(g, type, metal, m, shade(m, 0.7)); break;
   }
   return g;
 }
@@ -373,7 +374,7 @@ function folkHumanoid(sp) {
     shinL: J.shinL, shinR: J.shinR, foreL: J.fArmL, foreR: J.fArmR, lHand: F.handL, rHand: F.handR, rWeapon: F.weapon, frame: F.root, parasol: sp.metal === 'parasol',
     legLen: d.r.Hp * FOLK_S / S, scale: sc, kind: 'humanoid', mirror: true, lieY: (d.r.dC + 1.5) * FOLK_S * sc,
     skirt: J.skirt || null, skirtK: d.r.skirt || null,
-    rest: REST_TILT[sp.weapon] || 0, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger' || (!!sp.offWeapon && built.twin), cradle: !!d.cradle,
+    rest: REST_TILT[sp.weapon] || 0, twin: sp.weapon === 'twin' || sp.weapon === 'fans' || sp.weapon === 'twin_dagger' || (!!sp.offWeapon && built.twin), cradle: !!d.cradle,
   };
   root.userData.weapon = sp.weapon || 'none'; root.userData.metal = sp.metal;
   root.userData.shield = !!sp.shield;
@@ -543,8 +544,8 @@ export function classicHumanoid(sp) {
   const lHand = new THREE.Group(); lHand.position.set(0, -armLen * S + S, 0.5 * S); armL.add(lHand);
   // (each weapon is tagged for render/weaponfx.js; a Legend, Divine or World weapon has its own model: render/signature.js)
   const wmesh = (type, metal, sig, tag) => { const m = SIGNATURE[sig] ? signatureMesh(sig, mat) : new THREE.Mesh(cached('w:' + type + metal, () => weaponGrid(type, metal || 'iron').geometry()), mat); m.userData.wfx = tag; return m; };
-  if (sp.weapon === 'twin' || sp.weapon === 'twin_dagger') {
-    const one = sp.weapon === 'twin' ? 'greatsword' : 'dagger';
+  if (sp.weapon === 'twin' || sp.weapon === 'fans' || sp.weapon === 'twin_dagger') {
+    const one = sp.weapon === 'twin' ? 'greatsword' : sp.weapon === 'fans' ? 'fans' : 'dagger';
     rHand.add(wmesh(one, sp.metal, sp.sig, 'main'));
     lHand.add(wmesh(one, sp.metal, sp.sig, 'off'));
   } else if (sp.weapon === 'bow') {
@@ -789,6 +790,8 @@ export const SKIRT_STEP = {
   long: { amp: [0.25, 0.3], knee: 0.45, sx: [0.05, 0.12], sz: [0.2, 0.45] },
   dress: { amp: [0.35, 0.4], knee: 0.8, sx: [0.08, 0.1], sz: [0.35, 0.45] },
 };
+// what each of these is carried and swung like
+const HELD_AS = { banner: 'spear', twin_dagger: 'dagger', javelin: 'spear', scythe: 'halberd', orb: 'flask', grimoire: 'flask' };
 export function animate(model, dt, state, speed = 1) {
   const u = model.userData, R = u.rig;
   if (!R) return;
@@ -871,7 +874,7 @@ export function animate(model, dt, state, speed = 1) {
   R.legL.rotation.z = ride ? 0.36 * (R.mirror ? -1 : 1) : 0; R.legR.rotation.z = ride ? -0.36 * (R.mirror ? -1 : 1) : 0;
   R.hips.position.y = R.legLen * S * (seated || ride ? 0.55 : 1) + (moving ? Math.abs(Math.cos(t * f)) * 0.03 : Math.sin(t * 2) * 0.004);
   let al = -sw * 0.8, ar = sw * 0.8, alz = 0.06, arz = -0.06, tx = moving ? 0.06 : 0, ty = 0, dip = 0, lean = 0, headX = 0;
-  const wpn = u.weapon === 'banner' ? 'spear' : u.weapon === 'twin_dagger' ? 'dagger' : u.weapon || 'none'; // a standard is carried and swung like a spear; a pair of daggers is a dagger in each hand
+  const wpn = HELD_AS[u.weapon] || u.weapon || 'none'; // a standard is carried and swung like a spear; a pair of daggers is a dagger in each hand
   const fists = wpn === 'none' || wpn === 'fist';
   if (state === 'swim') { al = -2.6 + Math.sin(t * 4) * 0.5; ar = -2.6 - Math.sin(t * 4) * 0.5; }
   if (state === 'ready' && !moving) {
@@ -1178,9 +1181,10 @@ export function attackAnim(model) {
   const w = model.userData.weapon;
   if (model.userData.rig?.kind !== 'humanoid') return 'attack';
   if (!w || w === 'none' || w === 'fist') return 'punch';
-  if (w === 'spear' || w === 'banner' || w === 'dagger' || w === 'twin_dagger' || w === 'rapier') return 'thrust';
-  if (w === 'club' || w === 'mace' || w === 'holy' || w === 'hammer' || w === 'greataxe' || w === 'flamberge' || w === 'axe' || w === 'halberd') return 'smash';
+  if (w === 'spear' || w === 'banner' || w === 'dagger' || w === 'twin_dagger' || w === 'rapier' || w === 'javelin') return 'thrust';
+  if (w === 'club' || w === 'mace' || w === 'holy' || w === 'hammer' || w === 'greataxe' || w === 'flamberge' || w === 'axe' || w === 'halberd' || w === 'scepter') return 'smash';
   if (w === 'bow') return 'draw';
+  if (w === 'orb' || w === 'grimoire') return 'cast';
   if (w === 'gun' || w === 'pistol' || w === 'shuriken' || w === 'kunai' || w === 'flask') return 'shoot'; // a thrown blade leaves the hand
   return 'slash'; // a sword's cut, and a whip's lash
 }

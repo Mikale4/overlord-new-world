@@ -14,6 +14,7 @@ import { B } from '../data/blocks.js';
 import { hash2 } from '../core/math.js';
 import { lotPicture, lotRect, EST } from '../world/estate.js';
 import { TERRAIN_VS, TERRAIN_FS } from './renderer.js';
+import { drawClass, hasClassPic } from './classpic.js';
 
 const { CS, H } = WORLD;
 const PW = 288, PH = 192; // pixels (shown at about half that: sharp on a phone's dense screen)
@@ -278,6 +279,7 @@ const GUILD = {
 const SCENES = {
   land: landScene,
   lair: (k, test) => (LAIR[k] ? test || room('cave', LAIR[k], k === 'traps' ? { deep: true } : {}) : null),
+  class: (k, test) => (hasClassPic(k) ? test || (begin() ? drawClass(R, k) : null) : null), // a job class's weapons (render/classpic.js)
   guild: (k, test) => (GUILD[k] ? test || room(k === 'yard' ? 'yard' : 'cellar', GUILD[k]) : null),
 };
 function draw(key) {

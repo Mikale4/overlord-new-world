@@ -3,6 +3,7 @@
 // ears, tusks, snouts, horns, wings, halos, bones, chitin, metal), armour (mail, plate, leather, hide, robes),
 // closed helms, hoods and masks, capes, shields and weapons. The result is wired to the same rig contract as
 // the old blocky models, so models.js animates it unchanged (plus knees and elbows).
+import { NEW_ARMS, newArm } from './newarms.js';
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
 import { PEOPLE } from './people.js';
@@ -1281,7 +1282,7 @@ function weaponGrid(type, metal) {
       break;
     }
     case 'bow': for (let y = -22; y <= 22; y++) { const z = Math.round(Math.pow(Math.abs(y) / 22, 2) * -5) + 3; g.set(0, y, z, Math.abs(y) < 3 ? grip : WOOD); if (Math.abs(y) > 18) g.set(0, y, z - 1, WOOD_D); } g.box(0, -21, -2, 0, 21, -2, 0xe8e0c8); break;
-    default: break;
+    default: if (NEW_ARMS.has(type)) newArm(g, type, metal, [md, m, ml], [WOOD_D, WOOD], [grip, gripL]); break;
   }
   return g;
 }
@@ -1369,7 +1370,7 @@ export function heldGeos(sp) {
   // a second weapon of its own in the off hand (Two-Weapon Fighting); a pair (Momon's swords) is the same one twice
   const offGeo = sp.offWeapon ? (SIGNATURE[sp.offSig] ? sigGeo(sp.offSig) : cachedGeo('w:' + sp.offWeapon + ':' + (sp.offMetal || 'iron'), () => VX.meshGrid(weaponGrid(sp.offWeapon, sp.offMetal || 'iron'), S, {}))) : null;
   // a shield on each arm (Nazami Enec, render/models.js nazami): the right one the same as the left
-  return { weapon, offGeo, shield, shieldR: sp.shieldR && shield ? shield : null, knuckles, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger' || !!offGeo, bow: sp.weapon === 'bow' };
+  return { weapon, offGeo, shield, shieldR: sp.shieldR && shield ? shield : null, knuckles, twin: sp.weapon === 'twin' || sp.weapon === 'fans' || sp.weapon === 'twin_dagger' || !!offGeo, bow: sp.weapon === 'bow' };
 }
 
 // A ghost's own voxels, part by part (Sets of grid keys): built a second time with its skin and hair in other colours,

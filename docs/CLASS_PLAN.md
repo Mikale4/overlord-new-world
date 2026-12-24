@@ -74,8 +74,8 @@ Golemsmith borrows the piloted-suit idea; Rudeus's own suits stay exactly as the
 ## Weapons: what each one's damage uses
 | Stat | Weapons |
 |---|---|
-| Strength | Shortsword (Strength only), longsword, greatsword, halberd, axes, spear, club |
-| Half Strength, half Dexterity | Katana |
+| Strength | Shortsword (Strength only), longsword, greatsword, halberd, battle axe, greataxe, spear, club |
+| Half Strength, half Dexterity | Katana, hand axe |
 | Half Strength, half Wisdom | Mace |
 | Dexterity | Dagger, whip, knuckles, hand wraps (Dexterity only), bows, guns, kunai, shuriken |
 | Half Intelligence, half Wisdom | Staff, wand |
@@ -87,7 +87,8 @@ arcane, or the staff's own element where it has one (Winter's Breath: cold); two
 To follow from it when building: the Monk's Flurry of Blows and Rising Dragon take bare fists only, the Ash Quarterstaff stops
 being a melee staff, and Mare's Full Swing stays his own skill.
 
-**Hand axes are thrown:** ranged weapons, still slashing and still Strength; they also work on a foe next to you. (draft) Reach 3 cells.
+**Hand axes are thrown:** ranged weapons, still slashing, half Strength and half Dexterity. (draft) Reach 3 cells, and they still
+count as a melee weapon up close, so a Warrior's melee skills keep working with them.
 
 **Every instrument is ranged and does sound damage** (today 12 of the 19 are swung for blunt damage).
 

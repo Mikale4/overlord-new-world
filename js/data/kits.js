@@ -3,6 +3,8 @@
 // potions (positive energy burns them), goblins start poor with crude gear, and so on.
 import { ITEMS, bardGear } from './items.js';
 import { CLASSES } from './classes.js';
+import { TREE_CLASSES, WAS } from './tree.js';
+import { OVERHAUL } from './overhaul.js';
 
 export const CLASS_KITS = {
   fighter: { equip: { main: 'longsword_crude', off: 'wooden_shield', body: 'leather_armor', head: 'leather_cap' }, items: [['rations', 2]], note: 'Sword, shield and leather: ready to hold a line.' },
@@ -19,6 +21,34 @@ export const CLASS_KITS = {
   bard: { equip: { main: 'lute', body: 'minstrel_doublet', cloak: 'motley_cloak' }, items: [['rations', 2], ['potion_minor', 1], ['ale', 1]], note: 'A lute in both hands (Presence +3; a Bard holds only an instrument), a minstrel\'s doublet (Presence +2) and a motley cloak (Presence +1). A Bard wears only a Bard\'s gear.' },
   shaman: { equip: { main: 'staff', body: 'hide_armor', acc1: 'spirit_fetish' }, items: [['enfine_herb', 3], ['herb_stew', 1], ['mana_potion', 1]], note: 'A plain staff, hides, a spirit fetish (+2 power), herbs and a mana potion.' },
 };
+
+// The jobs of the class tree (data/tree.js): what someone of that job carries, in weapons and armour it teaches. as: the
+// class whose changes by race are theirs too (RACE_KITS). An advancement or an awakening dresses as its base does.
+const J = (as, equip, items, note) => ({ as, equip, items, note });
+export const JOB_KITS = {
+  jb_swordsman: J('fighter', { main: 'longsword_crude', body: 'leather_armor', head: 'leather_cap' }, [['rations', 2], ['stamina_draught', 1]], 'A sword, leather and a cap. The rest is footwork.'),
+  jb_knight: J('fighter', { main: 'longsword_crude', off: 'wooden_shield', body: 'chainmail_iron', head: 'leather_cap' }, [['rations', 2]], 'Sword, shield and mail: ready to hold a line.'),
+  jb_warrior: J('warrior', CLASS_KITS.warrior.equip, CLASS_KITS.warrior.items, CLASS_KITS.warrior.note),
+  jb_lancer: J('lancer', { main: 'spear_crude', body: 'chainmail_iron', head: 'leather_cap' }, [['rations', 2], ['stamina_draught', 1]], 'A spear and mail, and room to swing the one in the other.'),
+  jb_martial: J('monk', CLASS_KITS.monk.equip, CLASS_KITS.monk.items, CLASS_KITS.monk.note),
+  jb_ranger: J('ranger', CLASS_KITS.ranger.equip, CLASS_KITS.ranger.items, CLASS_KITS.ranger.note),
+  jb_thief: J('thief', CLASS_KITS.thief.equip, CLASS_KITS.thief.items, CLASS_KITS.thief.note),
+  jb_arcane: J('mage', CLASS_KITS.mage.equip, CLASS_KITS.mage.items, CLASS_KITS.mage.note),
+  jb_black: J('black', { main: 'scythe_iron', body: 'robe', head: 'wizard_hat' }, [['mana_potion', 1], ['bone_dust', 1]], 'A scythe, a robe and a hat, all three of them black by now.'),
+  jb_red: J('red', { main: 'rapier_iron', body: 'leather_armor', cloak: 'cloak' }, [['mana_potion', 1], ['rations', 1]], 'A rapier for one hand and a spell for the other, leather and a cloak.'),
+  jb_cleric: J('cleric', { main: 'mace_crude', body: 'vestments', acc1: 'holy_symbol' }, [['holy_water', 2]], 'Mace, holy symbol (+healing) and holy water against the undead.'),
+  jb_druid: J('druid', CLASS_KITS.druid.equip, CLASS_KITS.druid.items, CLASS_KITS.druid.note),
+  jb_seer: J('seer', { main: 'orb_iron', body: 'robe', cloak: 'cloak' }, [['mana_potion', 1], ['herb_stew', 1]], 'An orb to look into, a robe and a cloak.'),
+  jb_bard: J('bard', CLASS_KITS.bard.equip, CLASS_KITS.bard.items, CLASS_KITS.bard.note),
+  jb_alchemist: J('alchemist', CLASS_KITS.alchemist.equip, CLASS_KITS.alchemist.items, CLASS_KITS.alchemist.note),
+  jb_engineer: J('engineer', { main: 'warhammer_iron', body: 'leather_armor', hands: 'leather_gloves' }, [['iron_ingot', 2], ['alchemist_fire', 1]], 'A hammer that mends and does not only mend, leather and gloves.'),
+  // (three advancements whose weapon is not their base's)
+  ja_samurai: J('samurai', CLASS_KITS.samurai.equip, CLASS_KITS.samurai.items, CLASS_KITS.samurai.note),
+  ja_gunner: J('gunner', CLASS_KITS.gunner.equip, CLASS_KITS.gunner.items, CLASS_KITS.gunner.note),
+  ja_shaman: J('shaman', CLASS_KITS.shaman.equip, CLASS_KITS.shaman.items, CLASS_KITS.shaman.note),
+};
+const jobOf = (id) => { const T = TREE_CLASSES[OVERHAUL && WAS[id] ? WAS[id].at(-1) : id]?.tree; return T?.side === 'job' ? [T.id, T.up, T.root].find((x) => JOB_KITS[x]) : null; }; // (an old trade's: the job in its place)
+const PLAIN = ['dagger', 'shortsword', 'club', 'staff']; // (what every people teaches its own: rpg/tree.js PLAIN_ARMS)
 
 const MARTIAL = new Set(['fighter', 'warrior', 'ranger']);
 const swap = (k, from, to) => { for (const [s, id] of Object.entries(k.equip)) if (id === from) k.equip[s] = to; };
@@ -254,10 +284,14 @@ export const RACE_KITS = {
 
 // The full kit for a race and class: { equip: {slot: id}, items: [[id, n]], coin, notes }.
 export function startingKit(raceId, clsId) {
-  const base = CLASS_KITS[clsId] || CLASS_KITS.fighter;
+  const at = jobOf(clsId), job = JOB_KITS[at], base = job || CLASS_KITS[clsId] || CLASS_KITS.fighter;
+  const named = CLASSES[at || clsId]?.name;
+  if (job) clsId = job.as;
   const k = { equip: { ...base.equip }, items: base.items.map((x) => [...x]) };
   const R = RACE_KITS[raceId] || RACE_KITS.human;
   R.apply?.(k, clsId);
+  // (a people's own weapon only where the job is trained with it: a dwarf Knight keeps the longsword)
+  if (job && k.equip.main && k.equip.main !== base.equip.main) { const W = ITEMS[k.equip.main].weapon, w = W.kind || W.vis; if (!PLAIN.includes(w) && !TREE_CLASSES[at].weapons.includes(w)) k.equip.main = base.equip.main; }
   // the undead and demons pray to darker powers: a death's-head fetish instead of a holy symbol
   const dark = (R.undead || raceId === 'demon' || raceId === 'fallen_angel') && Object.values(k.equip).includes('holy_symbol');
   if (dark) { swap(k, 'holy_symbol', 'dark_symbol'); for (const it of k.items) if (it[0] === 'holy_water') it[0] = 'unholy_water'; }
@@ -282,6 +316,6 @@ export function startingKit(raceId, clsId) {
   k.items = k.items.filter(([id, n]) => ITEMS[id] && n > 0);
   k.coin = R.coin ?? 120;
   k.notes = [base.note, R.note, dark && 'A death\'s-head fetish in place of the holy symbol and unholy water in place of holy: your prayers go to darker powers.'].filter(Boolean);
-  k.cls = CLASSES[clsId]?.name;
+  k.cls = named;
   return k;
 }

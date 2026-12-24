@@ -37,6 +37,8 @@
 //     Smith 3, Rune Smith 1 (https://grand-library-of-nazarick.fandom.com/wiki/Gondo_Firebeard). This game has no
 //     smith classes, so he fights as the dwarf he is (Fighter and Warrior, 11 levels) and works as a smith: paid for,
 //     his research brings runes back (rpg/smithing.js runePlan).
+import { OVERHAUL } from './overhaul.js';
+
 export const STORY_RECRUITS = {
   brain: {
     name: 'Brain Unglaus', race: 'human', sex: 'm', preset: 'brain', karma: -20,
@@ -149,7 +151,7 @@ export const STORY_RECRUITS = {
   gondo: {
     name: 'Gondo Firebeard', race: 'dwarf', sex: 'm', preset: 'gondo', karma: 20, world: true,
     classes: [['fighter', 6], ['warrior', 5]],
-    equip: { main: 'mace_iron', body: 'leather_armor' },
+    equip: { main: OVERHAUL ? 'warhammer_iron' : 'mace_iron', body: 'leather_armor' }, // (an Engineer's hammer, once the class tree is on)
     skills: { smithing: 40 },
     traits: ['studious', 'diligent'],
     personality: 'Gruff, proud and a little drunk. Talks about runes the way other dwarves talk about gold. Knows exactly how bad he is at cutting them, and will not give up.',

@@ -12,6 +12,11 @@ import { ITEMS } from '../js/data/items.js';
 import { MONSTERS } from '../js/data/monsters.js';
 import { FAMILY } from '../js/data/raceclass.js';
 import * as CH from '../js/rpg/character.js';
+import { OVERHAUL } from '../js/data/overhaul.js';
+import { TREE_CLASSES } from '../js/data/tree.js';
+
+// levels of a trade, by its old name (the class tree's in its place too, with the overhaul on: OVERHAUL=1)
+const as = (c, k) => CH.levelsAs(c, k);
 
 test('the list the ladder keeps: every team once, the same every time, ids the save program takes', () => {
   const rows = houseRows(), again = houseRows();
@@ -47,19 +52,19 @@ test('a made-up team: four real fighters, built as a player\'s are, one to hold 
       for (const k of Object.keys(c.classes)) {
         assert.ok(CLASSES[k], k);
         assert.ok(!CLASSES[k].only && !CLASSES[k].tempest && CLASSES[k].tier !== 'world' && k !== 'spiritualist', `${c.name}: ${k}`);
-        if (!CLASSES[k].racial) assert.ok(CH.classAllowed(c.race, k), `${c.race} may not be a ${k}`);
+        if (!CLASSES[k].racial && !CLASSES[k].tree) assert.ok(CH.classAllowed(c.race, k), `${c.race} may not be a ${k}`);
       }
       for (const it of Object.values(c.equip)) if (it) assert.ok(ITEMS[it.split(/[~+]/)[0]] || ITEMS[it], `${c.name}: ${it}`);
       if (c.classes.bard) assert.ok(CH.isBard(c));
       assert.ok(c.hp > 0 && c.hp === CH.derived(c).maxHp, 'fresh');
     }
     const fam = (c, ids) => ids.some((k) => c.classes[k]);
-    assert.ok(fam(T.chars[0], ['fighter', 'warrior', 'samurai', 'monk']), 'the first holds the line');
-    assert.ok(fam(T.chars[1], ['cleric', 'druid', 'shaman']), 'the second heals');
+    assert.ok(fam(T.chars[0], OVERHAUL ? ['jb_swordsman', 'jb_warrior', 'jb_knight', 'jb_lancer', 'jb_martial'] : ['fighter', 'warrior', 'samurai', 'monk']), 'the first holds the line');
+    assert.ok(fam(T.chars[1], OVERHAUL ? ['jb_cleric', 'jb_druid'] : ['cleric', 'druid', 'shaman']), 'the second heals');
   }
   // the higher ones grow into the higher classes of their work, as a player does
   const T = genTeam(30);
-  assert.ok(T.chars.some((c) => Object.keys(c.classes).some((k) => !CLASSES[k].racial && CLASSES[k].tier && CLASSES[k].tier !== 'base')), 'some advanced class at lv 76');
+  assert.ok(T.chars.some((c) => Object.keys(c.classes).some((k) => !CLASSES[k].racial && (TREE_CLASSES[k] ? TREE_CLASSES[k].tree.step !== 'base' : CLASSES[k].tier && CLASSES[k].tier !== 'base'))), 'some advanced class at lv 76');
 });
 
 test('the story\'s teams: who is in them, and those in your service left out', () => {
@@ -69,13 +74,13 @@ test('the story\'s teams: who is in them, and those in your service left out', (
   assert.equal(D.chars[0].monster, 'hamsuke', 'Hamsuke in her own body');
   // (owner's choice) Nfirea Bareare, the apothecary they guarded: an alchemist at his level in the world
   const nf = D.chars.find((c) => c.name === 'Nfirea Bareare');
-  assert.ok(nf.classes.alchemist && CH.totalLevel(nf) === 6 && nf.sex === 'm', JSON.stringify(nf.classes));
+  assert.ok(as(nf, 'alchemist') && CH.totalLevel(nf) === 6 && nf.sex === 'm', JSON.stringify(nf.classes));
   // (owner's rule) dead in your world: Enri Emmot, the girl he loves, takes his place, always: she is under the Sorcerer
   // King's protection, and if a player kills her he raises her again, so her own death does not keep her out
   const noNf = houseTeam('darkness', { flags: {}, companions: {}, npcs: { nfirea: { alive: false } } });
   assert.deepEqual([noNf.mons.length + noNf.chars.length, noNf.fell, noNf.stood], [4, ['Nfirea Bareare'], ['Enri Emmot']]);
   const enri = noNf.chars.find((c) => c.name === 'Enri Emmot');
-  assert.ok(enri && enri.sex === 'f' && enri.classes.fighter > 0 && enri.equip.main === 'spear_iron', JSON.stringify(enri?.classes));
+  assert.ok(enri && enri.sex === 'f' && (OVERHAUL ? enri.classes.jb_lancer : enri.classes.fighter) > 0 && enri.equip.main === 'spear_iron', JSON.stringify(enri?.classes));
   assert.ok(!noNf.empty && withIds({ flags: {}, companions: {}, npcs: { nfirea: { alive: false } } }).includes('nfirea'));
   for (const S of [{ flags: { 'enri.dead': 1 }, companions: {}, npcs: { nfirea: { alive: false }, enri: { alive: false } } }, { flags: {}, companions: { nfirea: {} }, npcs: {} }]) {
     const D2 = houseTeam('darkness', S);
@@ -171,7 +176,7 @@ test('the story\'s teams: who is in them, and those in your service left out', (
   assert.deepEqual(kb.mons.map((m) => m.mid), ['gazef']);
   assert.equal(kb.chars.length, 3);
   for (const c of kb.chars) {
-    assert.ok(c.race === 'human' && c.sex === 'm' && c.classes.knight > 0, c.name);
+    assert.ok(c.race === 'human' && c.sex === 'm' && as(c, 'knight') > 0, c.name);
     assert.equal(ITEMS[c.equip.body].wc, 'heavy');
     assert.ok(Math.abs(CH.totalLevel(c) - 32) <= 2);
   }
@@ -187,7 +192,7 @@ test('the story\'s teams: who is in them, and those in your service left out', (
   assert.deepEqual(Fl.mons.map((m) => m.mid), ['fog_knight']);
   assert.ok(Fl.mons[0].lvl >= 74);
   const fl = Fl.chars.find((c) => c.name === 'Fluder Paradyne');
-  assert.ok(fl.classes.archmage === 5 && fl.classes.necromancer && fl.preset === 'fluder');
+  assert.ok(as(fl, 'archmage') === 5 && (OVERHAUL || fl.classes.necromancer) && fl.preset === 'fluder');
   assert.equal(Fl.chars.filter((c) => c !== fl && c.race === 'human' && ITEMS[c.equip.body].wc === 'heavy').length, 2);
   assert.ok(houseTeam('fluder', null, 40).mons[0].lvl > 74, 'the Fog Knight only gets higher');
   assert.ok(!Object.keys(houseTeam('fluder', null, 30).chars.find((c) => c.name === 'Fluder Paradyne').classes).some((k) => FAMILY[k] === 'martial'), 'Fluder grows as a caster (while a caster\'s class is left to him)');
@@ -197,7 +202,7 @@ test('the story\'s teams: who is in them, and those in your service left out', (
   // Nazami Enec, "the Unassailable": a great shield in each hand and no blade (he strikes with them: Shield Bash, a
   // Fighter's skill); killed by Mare at the Imperial Palace (sim/director.js palace_visit), and the Four are three
   const nz = houseTeam('four_knights').chars.find((c) => c.name === 'Nazami Enec');
-  assert.ok(!nz.equip.main && nz.equip.off.startsWith('tower_shield') && nz.preset === 'nazami' && nz.classes.fighter >= 4, JSON.stringify(nz.equip));
+  assert.ok(!nz.equip.main && nz.equip.off.startsWith('tower_shield') && nz.preset === 'nazami' && (OVERHAUL ? as(nz, 'knight') : nz.classes.fighter) >= 4, JSON.stringify(nz.equip));
   const FK = houseTeam('four_knights', { flags: { 'nazami.dead': 1 }, companions: {}, npcs: {} });
   assert.deepEqual([FK.chars.length, FK.fell, FK.stood, FK.empty], [3, ['Nazami Enec'], [], false]);
   // the Swords of Darkness, as they fight beside you; Foresight, as they join you
@@ -228,8 +233,8 @@ test('the teams added later: the lizardmen, the Pleiades, the guests\' parties, 
   const names = (T) => [...T.mons.map((m) => m.name), ...T.chars.map((c) => c.name)].sort();
   const Lz = houseTeam('lizardmen');
   assert.deepEqual(names(Lz), ['Crusch Lulu', 'Shasryu Shasha', 'Zaryusu Shasha', 'Zenberu Gugu']);
-  assert.ok(Lz.chars.find((c) => c.name === 'Crusch Lulu').classes.druid, 'Crusch fights as a druid');
-  assert.ok(Lz.chars.find((c) => c.name === 'Shasryu Shasha').classes.warrior);
+  assert.ok(Lz.chars.find((c) => c.name === 'Crusch Lulu') && as(Lz.chars.find((c) => c.name === 'Crusch Lulu'), 'druid'), 'Crusch fights as a druid');
+  assert.ok(as(Lz.chars.find((c) => c.name === 'Shasryu Shasha'), 'warrior'));
   const z = houseMonUnits(Lz, 'pgb', 'enemy').find((u) => u.mid === 'zaryusu');
   assert.deepEqual(z.s.extra, ['cold', 6], 'Zaryusu with Frost Pain');
   assert.deepEqual(names(houseTeam('lizardmen', { companions: { zenberu: {} } })), ['Crusch Lulu', 'Shasryu Shasha', 'Zaryusu Shasha']);
@@ -255,18 +260,18 @@ test('the teams added later: the lizardmen, the Pleiades, the guests\' parties, 
   assert.ok(!emptyFor({ flags: { 'carne.goblins': 1 }, companions: { brain: {}, arche: {} } }).length);
   assert.ok(!CURATED.some((T) => T.id === 'wanderers'), 'Frieren and Rimuru no longer a duo');
   const R = houseTeam('rimuru_party').chars.find((c) => c.name === 'Rimuru Tempest');
-  assert.ok(Object.keys(R.classes).every((k) => k.startsWith('tempest_')) && R.preset === 'rimuru_human');
+  assert.ok(Object.keys(R.classes).every((k) => (OVERHAUL ? CLASSES[k].only === 'rimuru' : k.startsWith('tempest_'))) && R.preset === 'rimuru_human');
   assert.ok(R.learned.length > 0, 'Great Sage has fused spells for him');
   // the guests grow along their own roads when beaten: Rudeus to his Magic Armor (it answers only to him), Trap Trick
   // along hers, with her deck, umbrella and dress; Frieren in her studies
   const Ru = houseTeam('rudeus_party', null, 30).chars.find((c) => c.name === 'Rudeus Greyrat');
   assert.equal(Ru.id, 'rudeus');
-  assert.ok(Ru.classes.engineering === 9 && Ru.classes.mk_pilot > 0);
+  assert.ok(OVERHAUL ? Ru.classes.ga_armor_pilot > 0 : Ru.classes.engineering === 9 && Ru.classes.mk_pilot > 0);
   const TT = houseTeam('trap_trick_party', null, 20).chars.find((c) => c.name === 'Trap Trick');
   assert.ok(CH.totalLevel(TT) > 20 && Object.keys(TT.classes).every((k) => CLASSES[k].only === 'trap_trick'));
   assert.ok(['tt_deck', 'tt_umbrella', 'tt_dress'].every((it) => Object.values(TT.equip).some((x) => String(x).startsWith(it))));
   const Fr = houseTeam('frieren_party', null, 30).chars.find((c) => c.name === 'Frieren');
-  assert.ok(Object.keys(Fr.classes).filter((k) => !Object.keys(houseTeam('frieren_party').chars.find((c) => c.name === 'Frieren').classes).includes(k)).every((k) => CLASSES[k].only === 'frieren'), 'her new classes are her studies');
+  assert.ok(Object.keys(Fr.classes).filter((k) => !Object.keys(houseTeam('frieren_party').chars.find((c) => c.name === 'Frieren').classes).includes(k)).every((k) => CLASSES[k].only === 'frieren' || (OVERHAUL && ['ra_high', 'rb_elf'].includes(k))), 'her new classes are her studies (and, under the class tree, her people\'s)');
   // Shalltear and three of her Vampire Brides: four fighters on the field, each one their own
   const Sh = houseTeam('shalltear');
   assert.deepEqual(Sh.mons.map((m) => m.mid), ['shalltear', 'vampire_bride', 'vampire_bride', 'vampire_bride']);
@@ -298,13 +303,13 @@ test('the teams added later: the lizardmen, the Pleiades, the guests\' parties, 
   // the Eight Fingers' leaders: Zero, and the two division heads the story names, built here (this game's own)
   const EF = houseTeam('eight_fingers');
   const hilma = EF.chars.find((c) => c.name === 'Hilma Cygnaeus'), cocco = EF.chars.find((c) => c.name === 'Cocco Doll');
-  assert.equal(hilma.classes.alchemist, 22);
-  assert.equal(cocco.classes.thief, 20);
+  assert.equal(as(hilma, 'alchemist'), 22);
+  assert.equal(as(cocco, 'thief'), 20);
   assert.equal(hilma.preset, 'hilma');
   // (owner's choice) and one of their underlings, made up here: a human thief about Cocco Doll's level
   const ul = EF.chars.filter((c) => c !== hilma && c !== cocco);
   assert.equal(ul.length, 1);
-  assert.ok(ul[0].id.startsWith('hg_') && ul[0].race === 'human' && ul[0].classes.thief > 0 && Math.abs(CH.totalLevel(ul[0]) - 20) <= 2, JSON.stringify(ul[0].classes));
+  assert.ok(ul[0].id.startsWith('hg_') && ul[0].race === 'human' && as(ul[0], 'thief') > 0 && Math.abs(CH.totalLevel(ul[0]) - 20) <= 2, JSON.stringify(ul[0].classes));
   assert.equal(EF.mons.length + EF.chars.length, 4);
   const efRow = houseRows().find((r) => r.id === 'eight_fingers');
   assert.equal(efRow.sum.length, 4);
@@ -349,7 +354,7 @@ test('Enri\'s goblin troop: only once the horn is blown, four goblins, and a gob
   const G = houseTeam('goblin_troop');
   assert.deepEqual(G.chars.map((c) => c.name), ['Jugem', 'Kaijali', 'Goblin Archer', 'Goblin Warrior']);
   for (const c of G.chars) { assert.equal(c.race, 'goblin', c.name); assert.ok(CH.totalLevel(c) >= 8 && c.equip.main && c.equip.body, c.name); }
-  assert.ok(G.chars[1].classes.cleric && G.chars[2].classes.ranger, 'Kaijali the cleric, an archer');
+  assert.ok(as(G.chars[1], 'cleric') && as(G.chars[2], 'ranger'), 'Kaijali the cleric, an archer');
   // before the horn (or in a world where it is never blown): no troop
   const before = { flags: {}, companions: {}, npcs: {}, arcsDone: {} };
   assert.ok(houseTeam('goblin_troop', before).empty);

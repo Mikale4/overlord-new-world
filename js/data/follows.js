@@ -47,12 +47,21 @@ export function guestStep(c, open) {
 // them (the same people wherever they fight): Blue Rose, the Four Imperial Knights, Rigrit and the rest of the houses'.
 export const ROADS = {
   lakyus: ['jb_cleric', 'jb_swordsman', 'jb_knight', 'ja_paladin', 'rb_human', 'jw_crusader', 'ra_champion', 'rw_hero'],
-  gagaran: ['jb_warrior', 'ja_berserker', 'rb_human', 'jw_wrathbringer', 'ra_champion', 'rw_hero', 'ja_weapon_master', 'jb_swordsman'],
+  gagaran: ['jb_warrior', 'ja_warlord', 'rb_human', 'jw_conqueror', 'ra_champion', 'rw_hero', 'ja_berserker', 'ja_weapon_master', 'jb_swordsman'], // (a Warlord's plate: her Gaze Bane is heavy)
   tia: ['jb_thief', 'ja_ninja', 'rb_human', 'jw_shinobi', 'ra_survivor', 'rw_immortal', 'ja_assassin', 'jb_swordsman'],
   tina: ['jb_thief', 'ja_ninja', 'rb_human', 'jw_shinobi', 'ra_survivor', 'rw_immortal', 'ja_assassin', 'jb_swordsman'],
   evileye: ['rb_vampire', 'jb_arcane', 'ja_elemental', 'jw_archmage', 'ra_blood_mage', 'rw_crimson', 'ja_chronomancer', 'jb_black'],
   rigrit: ['jb_black', 'ja_necromancer', 'jw_deathlord', 'rb_human', 'jb_arcane', 'ra_gifted', 'rw_demigod', 'jb_druid'],
   azuth: ['jb_ranger', 'ja_gunner', 'rb_human', 'jw_gunslinger', 'ra_survivor', 'rw_immortal', 'jb_engineer', 'jb_swordsman'],
+  // the Four Imperial Knights: plate on all four; what each has besides is this game's own
+  baziwood: ['jb_knight', 'jb_warrior', 'rb_human', 'ja_defender', 'jw_aegis', 'ra_champion', 'rw_hero', 'jb_swordsman'],
+  nimble: ['jb_knight', 'jb_swordsman', 'rb_human', 'ja_paladin', 'jw_crusader', 'ra_survivor', 'rw_immortal', 'jb_warrior'],
+  leinas: ['jb_lancer', 'ja_halberdier', 'rb_human', 'jw_sentinel', 'ra_survivor', 'rw_immortal', 'ja_javelineer', 'jb_warrior'],
+  nazami: ['jb_knight', 'ja_defender', 'rb_human', 'jw_aegis', 'ra_champion', 'rw_hero', 'jb_warrior', 'jb_swordsman'],
+  // people of the borderlands who carry something the trade they were recorded with does not teach any more
+  enri: ['jb_lancer', 'rb_human', 'ja_halberdier', 'ra_survivor', 'jw_sentinel', 'rw_immortal', 'ja_javelineer', 'jb_warrior'],
+  carne_goblin_0: ['jb_warrior', 'ja_warlord', 'rb_goblin', 'jw_conqueror', 'ra_hobgoblin', 'rw_goblin_king', 'ja_berserker', 'jb_swordsman'],
+  carne_goblin_3: ['jb_warrior', 'ja_berserker', 'rb_goblin', 'jw_wrathbringer', 'ra_hobgoblin', 'rw_goblin_king', 'ja_weapon_master', 'jb_swordsman'],
   luisenberg: ['jb_swordsman', 'rb_human', 'jb_knight', 'ja_defender', 'jw_aegis', 'ra_champion', 'rw_hero', 'jb_warrior'],
 };
 export const roadFor = (c) => ROADS[String(c?.id || '').replace(/^(hc|fs)_/, '')] || null;

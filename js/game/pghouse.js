@@ -33,7 +33,8 @@ import { spawnRimuru, synthesize } from '../sim/rimuru.js';
 import { buildGreyrat, studyNext } from '../sim/greyrat.js';
 import { buildTrapTrick, trickNext, spendTrick } from '../sim/traptrick.js';
 import { onRoad } from '../rpg/guests.js';
-import { guestNext } from '../rpg/tree.js';
+import { guestNext, classNameFor } from '../rpg/tree.js';
+import { OVERHAUL } from '../data/overhaul.js';
 
 export const HOUSE_VER = 12;
 export const GEN_COUNT = 40;
@@ -48,6 +49,13 @@ const ROLES = {
   arcane: { start: ['mage', 'alchemist', 'bard'], fams: ['arcane'], attrs: ['int', 'dex', 'wis'] },
   skirm: { start: ['ranger', 'gunner', 'thief'], fams: ['hunter', 'shadow'], attrs: ['dex', 'con', 'int'] },
 };
+// (the class tree, data/overhaul.js) the same work under the new jobs
+if (OVERHAUL) for (const [role, start] of Object.entries({ front: ['jb_swordsman', 'jb_warrior', 'jb_knight', 'jb_lancer', 'jb_martial'], heal: ['jb_cleric', 'jb_druid'],
+  arcane: ['jb_arcane', 'jb_black', 'jb_red', 'jb_seer', 'jb_alchemist', 'jb_bard'], skirm: ['jb_ranger', 'jb_thief', 'jb_engineer'] })) ROLES[role].start = start;
+// what a job of the tree trains, most first (its own growth), and what someone made for it begins with
+const jobAttrs = (cls) => { const g = CLASSES[cls].growth; return CH.ATTRS.filter((a) => g[a] > 0.1 || a === 'con').sort((a, b) => (g[b] || 0) - (g[a] || 0)); };
+const jobStart = (cls) => Object.fromEntries(jobAttrs(cls).slice(0, 3).map((a, i) => [a, 15 - i]));
+const startOf = (cls, role) => (CLASSES[cls]?.tree ? jobStart(cls) : BASE_ATTRS[role]);
 const BASE_ATTRS = {
   front: { str: 15, con: 14, dex: 12 }, heal: { wis: 15, con: 13, cha: 12 }, arcane: { int: 15, dex: 12, wis: 12 }, skirm: { dex: 15, con: 12, int: 12 },
 };
@@ -110,6 +118,8 @@ const KINDS = {
     firstF: ['Ada', 'Bryn', 'Cass', 'Dell', 'Etta', 'Gilly', 'Hesper', 'Ivy', 'Jessa', 'Kit', 'Lark', 'Mag', 'Nell', 'Ros', 'Tess', 'Wren'],
     last: ['Ashby', 'Blackwell', 'Crane', 'Dunmore', 'Fallow', 'Grimm', 'Hask', 'Kettle', 'Marr', 'Nettle', 'Quill', 'Rask', 'Sallow', 'Thorne', 'Vesk', 'Wexley'] },
 };
+// (the class tree) they begin in the job that is theirs, and go on in one of these
+if (OVERHAUL) for (const [k, cls, to] of [['kingdom_knight', 'jb_knight', ['ja_defender', 'ja_paladin']], ['empire_soldier', 'jb_lancer', ['ja_halberdier']], ['ef_underling', 'jb_thief', null]]) Object.assign(KINDS[k], { cls, to });
 // the best of a list of pieces (best first) a fighter of this level can wear, tempered as workUp would (rpg/arena.js)
 const bestOf = (ids, lvl) => {
   const id = ids.find((x) => (ITEMS[x]?.lvl || 1) <= lvl) || ids[ids.length - 1], n = lvl >= 26 ? 3 : lvl >= 15 ? 2 : lvl >= 7 ? 1 : 0;
@@ -124,7 +134,7 @@ const VET_CTX = { flags: { temple_ordained: true } };
 // One fighter of a made-up team, the same every time for the same seed.
 export function genFighter(seed, lvl, role, kind = null) {
   const P = genPlan(seed, role, kind), { r, R, K, race, cls, sex, id } = P;
-  const c = CH.newCharacter({ id, name: P.name, race, sex, cls, attrs: BASE_ATTRS[role], rollSeed: CH.seedOf(id), look: P.look });
+  const c = CH.newCharacter({ id, name: P.name, race, sex, cls, attrs: startOf(cls, role), rollSeed: CH.seedOf(id), look: P.look });
   // its kit first (a class can ask for the armour it wears), and the deeds of a veteran
   const kit = K?.kit ? Object.fromEntries(Object.entries(K.kit).map(([slot, it]) => [slot, Array.isArray(it) ? bestOf(it, lvl) : workUp(it, lvl)])) : gearFor(race, cls, lvl);
   for (const [slot, it] of Object.entries(kit)) if (ITEMS[it]) c.equip[slot] = it;
@@ -132,9 +142,17 @@ export function genFighter(seed, lvl, role, kind = null) {
   // the rest of its levels, one at a time, among what it could take at each (a player's own choices): mostly the work
   // it began in, and the higher classes of that work as soon as it can take them; its race's own line now and then;
   // once in a while something else altogether. Its attribute points as it earns them, where its work wants them.
-  const fams = new Set(R.fams), spend = () => { for (let k = 0; k < 20 && (c.attrPoints || 0) > 0; k++) CH.spendAttr(c, r.chance(0.6) ? R.attrs[0] : r.pick(R.attrs)); };
+  const wants = OVERHAUL ? jobAttrs(cls) : R.attrs;
+  const fams = new Set(R.fams), spend = () => { for (let k = 0; k < 20 && (c.attrPoints || 0) > 0; k++) CH.spendAttr(c, r.chance(0.6) ? wants[0] : r.pick(wants)); };
   spend();
-  for (let L = 1; L < lvl; L++) {
+  // (the class tree) the job they began in and one of its advancements, their people's line, then more jobs: a road of
+  // their own (rpg/character.js classPlan)
+  if (OVERHAUL) for (let L = 1, road = CH.classPlan(c, K?.to ? r.pick(K.to) : cls); L < lvl; L++) {
+    const id = road.find((k) => (c.classes[k] || 0) < CLASSES[k].max);
+    if (!id || !(c.pendingLevels++, CH.addClassLevel(c, id))) break;
+    spend();
+  }
+  else for (let L = 1; L < lvl; L++) {
     // (a Bard wears a Bard's gear and nothing else: only one who began as a Bard takes it up)
     const opts = CH.levelChoices(c, VET_CTX).filter((st) => st.ok && !st.hidden && !off(st.id) && (st.id !== 'bard' || c.classes.bard));
     if (!opts.length) break;
@@ -151,6 +169,7 @@ export function genFighter(seed, lvl, role, kind = null) {
     spend();
   }
   if (CH.isBard(c)) CH.bardStrip(c, null);
+  CH.suitSkills(c);
   c.tactic = 'balanced';
   CH.restore(c);
   return c;
@@ -180,7 +199,7 @@ export function genName(n) {
 }
 export function genTeam(n, planOnly = false) {
   const { id, lvl, roles, lv } = genHead(n), name = genName(n);
-  if (planOnly) return { id, name, lvl, sum: roles.map((role, i) => { const P = genPlan(`${id}:${i}`, role); return { n: P.name, c: `${RACES[P.race].name} ${CLASSES[P.cls].name}`, l: lv[i] }; }) };
+  if (planOnly) return { id, name, lvl, sum: roles.map((role, i) => { const P = genPlan(`${id}:${i}`, role); return { n: P.name, c: `${RACES[P.race].name} ${classNameFor(CLASSES[P.cls], P)}`, l: lv[i] }; }) };
   return { id, name, lvl, chars: roles.map((role, i) => genFighter(`${id}:${i}`, lv[i], role)), mons: [], made: true };
 }
 
@@ -193,7 +212,7 @@ export function genMembers(n) {
 }
 export function genShell(n, i) {
   const { id, roles, lv } = genHead(n), P = genPlan(`${id}:${i}`, roles[i]);
-  const c = CH.newCharacter({ id: P.id, name: P.name, race: P.race, sex: P.sex, cls: P.cls, attrs: BASE_ATTRS[roles[i]], rollSeed: CH.seedOf(P.id), look: P.look });
+  const c = CH.newCharacter({ id: P.id, name: P.name, race: P.race, sex: P.sex, cls: P.cls, attrs: startOf(P.cls, roles[i]), rollSeed: CH.seedOf(P.id), look: P.look });
   for (const [slot, it] of Object.entries(gearFor(P.race, P.cls, lv[i]))) if (ITEMS[it]) c.equip[slot] = it;
   return c;
 }
@@ -414,6 +433,7 @@ function levelUp(c) {
   else if (own === 'frieren' || c.preset === 'frieren') cls = FRIEREN_PATH.find((k) => CH.classStatus(c, k).ok);
   else if (own === 'rudeus') cls = studyNext(c);
   else if (own === 'trap_trick') cls = trickNext(c);
+  if (!cls && OVERHAUL) cls = CH.worldRoad(c, Object.entries(c.classes)).find((k) => (c.classes[k] || 0) < CLASSES[k].max); // (the class tree: on along their own road)
   if (!cls) {
     const opts = CH.levelChoices(c, VET_CTX).filter((st) => st.ok && !st.hidden && !off(st.id));
     const main = Object.keys(c.classes).filter((k) => !CLASSES[k]?.racial).sort((a, b) => c.classes[b] - c.classes[a])[0];

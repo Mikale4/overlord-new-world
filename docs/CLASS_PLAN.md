@@ -111,7 +111,19 @@ damage, and the other 7 are ranged).
 
 (draft) A Grappler's throws and slams use Strength; punches stay on Dexterity.
 
+## Armour
+| Kind | Jobs | Strong / weak against | Mastery (a full suit of your job's own kind) |
+|---|---|---|---|
+| Heavy | Knight, Lancer; also the Samurai and Warlord advancements | Piercing / blunt | More Defence |
+| Medium | Warrior, Swordsman, Ranger, Red Mage, Cleric, Engineer | Slashing / piercing | More HP |
+| Light | Thief, Bard, Druid, Alchemist | Blunt / slashing | More dodging and critical hits |
+| Cloth | Arcane Mage, Black Mage, Seer, Martial Artist | Magic / nothing, but low Defence | More MP and stronger spells |
+
+- **Main job:** the armour you are trained in comes from the base you took your advancement in (before that, from your highest base).
+  Heavier than that still costs accuracy, evasion and spellcasting, as today. Weapons stay open: every base learned teaches its own.
+- **Sets:** each of the 16 jobs gets a matching set of its own look, with a bonus for two pieces and a bigger one for all of it.
+
 ## Still to do
-1. Equipment: armour, then what each race's new bodies can wear (next with the owner).
+1. What each race's new bodies can wear (next with the owner).
 2. A full pass over classes, races and equipment together, with the owner.
 3. Which weapon kinds each of the 16 bases is trained in. Male and female names in one go. Mentors: who, where and what they ask. Eclipse's place. Existing characters.

@@ -175,7 +175,8 @@ test('Paradox: once a battle the blow that would fell her does not happen; 2 tur
   b.skipTurn = false;
   b.tkStartTurn(T);
   assert.ok(!T.garden && !T.stowed, 'out at the start of the second');
-  assert.ok(T.hp > 1, 'with 15% of her HP back');
+  assert.equal(T.hp, 1 + Math.round(T.maxHp * 0.5), 'with 50% of her HP back');
+  assert.match(TRICK_ABILITIES.paradox.desc, /with 50% of her HP back/);
   assert.ok(T.x >= 0 && T.z >= 0);
   // a friend summoned by her side does not count as one still alive
   const g = fight(80); g.T.passives.push('paradox');

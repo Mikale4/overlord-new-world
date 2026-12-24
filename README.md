@@ -6083,7 +6083,7 @@ fight begins.
 - **Into the Wonder Garden** (Phantom Illusionist 5). She steps into the garden and nothing on the field can touch
   her; poison, bleeding, burning, festering, blindness, slowness and fear stay behind on the field. At the start of
   her next turn she steps out at a cell she chose within 8, with 30% of her HP back and 3 cards drawn. (Paradox's
-  garden still gives 15% and 2.)
+  garden gives 50% and 2.)
 - **Wonderland** (Wicked Wonder 5) is her domain. The whole battlefield becomes the Wonder Garden for 5 rounds, and she
   can open it again 10 rounds after opening it: 5 rounds up and 5 away, as often as the fight lasts. Both go by the
   battle's round counter, however many turns she takes in a round. The fight is taken there and fought on a chessboard among her roses (see
@@ -6101,7 +6101,7 @@ fight begins.
 - **Paradox** (Grand Trickster 5) is a passive, once a battle: the blow that would fell her didn't happen (anything
   but an execution).
   - She is left at 1 HP, rid of poison, burning and bleeding, and in the Wonder Garden for 2 turns: she sits out her
-    next turn there and steps out at the start of the one after, with 15% of her HP back and 2 cards drawn.
+    next turn there and steps out at the start of the one after, with 50% of her HP back and 2 cards drawn.
   - It can't happen when she is the last of her side still alive. A summoned creature doesn't count.
 
 On Auto she plays all of this herself. In tests she beat ogre packs at levels 20 to 50 and vampire brides at 73. A

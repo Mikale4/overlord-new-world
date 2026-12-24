@@ -12,7 +12,7 @@ const SUIT_LIST = ['S', 'H', 'C', 'D'];
 const HEART_CLEANSE = ['poison', 'bleed', 'burn', 'fester', 'blind', 'slow', 'fear'];
 const TEA_CLEANSE = ['fear', 'charm', 'slow', 'blind'];
 // what she steps out of the Wonder Garden with
-const GARDEN_OUT = { step: { heal: 0.3, draw: 3 }, paradox: { heal: 0.15, draw: 2 } };
+const GARDEN_OUT = { step: { heal: 0.3, draw: 3 }, paradox: { heal: 0.5, draw: 2 } };
 // what leaves her incapacitated, ending Wonderland at once (combat.js DISABLING, less a charm: a charmed one still acts)
 const DISABLED_BY = new Set(['stun', 'sleep', 'frozen', 'shutdown']);
 // what the ills of her cards are rolled as: a trick (her Trick power against Magic Defence, combat.js statusOddsRaw)
@@ -233,7 +233,7 @@ export const Trickery = {
       u.garden = null;
       this.unstow(u, g);
       this.emit({ type: 'text', uid: u.uid, text: `${u.name} steps out of the Wonder Garden.` });
-      this.heal(u, Math.round(u.maxHp * (g.heal ?? 0.15)), u);
+      this.heal(u, Math.round(u.maxHp * (g.heal ?? GARDEN_OUT.paradox.heal)), u);
       if (u.tk) this.tkDraw(u, g.draw ?? 2);
       this.tkLand(u);
       if (!u.alive) return;
@@ -561,7 +561,7 @@ export const Trickery = {
   },
   // into the Wonder Garden: off the field (as one swallowed is, rpg/racial.js stow) until the start of her next turn,
   // when she steps out at (x, z) or the nearest free cell to it
-  // out: what she steps out with (Into the Wonder Garden: 30% of her HP and 3 cards; Paradox: 15% and 2)
+  // out: what she steps out with (Into the Wonder Garden: 30% of her HP and 3 cards; Paradox: 50% and 2)
   tkGarden(u, x, z, text, turns = 1, out = GARDEN_OUT.paradox) {
     u.garden = { x, z, turns, heal: out.heal, draw: out.draw };
     this.emit({ type: 'text', uid: u.uid, text });

@@ -1,14 +1,15 @@
-// Events you see as they happen. Before one of the story's events is due, you are asked (check), wherever you are:
-// near it, go there and see it, carry on with what you were doing, or let the hours pass until it is over; anywhere
-// else, the Chronicle opens on it (ui.js tab_chronicle, sim/chronicle.js): it takes you there at once, with no time
-// passing on the way (Game.chronicleGo), or it happens without you. Busy when it comes (a fight, the Tomb, the long
-// road), you are asked once you are free (sim/director.js HOLD). Go, and it is played out where it
-// happens, on the game clock: its people walk in, fight and talk, and its choices come at their moment (the event's
+// Events you see as they happen. When one of the story's events begins (never before), you are asked (check), wherever
+// you are: near it, go there and see it, carry on with what you were doing, or let the time pass until it is over;
+// anywhere else, the Chronicle opens on it (ui.js tab_chronicle, sim/chronicle.js): it takes you there at once, with no
+// time passing on the way (Game.chronicleGo), or it happens without you. Busy when it comes (a fight, the Tomb, the long
+// road), you are asked once you are free (sim/director.js HOLD). Go, and it is played out where it happens, from its
+// first moment as you get there (timeOf): its people walk in, fight and talk, and its choices come at their moment (the event's
 // scene, game/scenes.js). Walk away before its turning point and it goes on without you, to the end it would have
 // had. Carry on, or let the hours pass, and it resolves by itself (sim/director.js), as it always did.
 //
 // What an event shows is data (sim/live_events.js): ev.live(G, why) gives { at: {x,z}, r, focus, beats }. A beat is
-// due m game minutes after the event's time (negative: before it) and can
+// due m game minutes after the event's time (negative: before it: its opening, a minute or so of play, no more than
+// OPENING game minutes) and can
 //   put:  [[key, preset, place, o]]      someone appears (place: {x,z}, or [dx,dz] from at); o: { name, scale, face, state }
 //   go:   [[key, place, o]]              they walk there (o.run: they run)
 //   say:  [who, line] or a list of them  a line, as a subtitle
@@ -27,14 +28,14 @@ import { resolveEvent, outcome, dueSoon, cameTo, EVENT_BY_ID } from '../sim/dire
 import { MONSTERS } from '../data/monsters.js';
 import { modelForNPC } from './entities.js';
 
-const PACE = 700; // blocks an hour, on foot and in a hurry: how long it takes to get to an event you go to
+export const OPENING = 30; // the longest an event's opening may be (tests/events.test.mjs)
 const hm = fmtClock;
 
 export class Live {
   constructor(g) { this.g = g; this.run = null; this.here = null; this.again = new Set(); }
 
   // ------------------------------------------------------------------ the prompt
-  // Called every second or so: the next event worth seeing, an hour before it starts, is put to you once.
+  // Called every second or so: an event worth seeing is put to you once, as it begins.
   check() {
     const g = this.g, S = g.S;
     if (!S || this.run || g.mode !== 'explore' || g.ui.modalOpen?.() || g.scenes.active || g.chronicleBusy()) return;
@@ -58,18 +59,23 @@ export class Live {
     this.ask(c);
     return true;
   }
-  // A world event of the story (cine/world.js: Ainz and Shalltear in the northern clearing), about to begin: put to
+  // A world event of the story (cine/world.js: Ainz and Shalltear in the northern clearing), as it begins: put to
   // you through the Chronicle once, if you could see it at all and are not there already.
   askCine() {
-    const g = this.g, S = g.S, cw = g.cineWorld;
-    if (!cw) return;
-    for (const o of cw.status()) {
+    const g = this.g, S = g.S, d = this.cineDue();
+    if (!d) return;
+    (S.eventAsked ||= {})[d.ev.id] = S.t;
+    if (!g.cineWorld.near(d.o.ev)) g.ui.openChronicle(d.ev.id);
+  }
+  // the one playing now that you have not been asked about: { ev, o }, or null
+  cineDue() {
+    const S = this.g.S;
+    for (const o of this.g.cineWorld?.status?.() || []) {
+      if (o.phase !== 'playing' || o.verdict.v === 'denied') continue;
       const ev = Object.values(EVENT_BY_ID).find((e) => e.cine === o.ev.id);
-      if (!ev || (o.phase !== 'guarded' && o.phase !== 'playing') || o.verdict.v === 'denied' || S.eventAsked?.[ev.id] != null || outcome(S, ev.id) != null) continue;
-      (S.eventAsked ||= {})[ev.id] = S.t;
-      if (!cw.near(o.ev)) g.ui.openChronicle(ev.id);
-      return;
+      if (ev && S.eventAsked?.[ev.id] == null && outcome(S, ev.id) == null) return { ev, o };
     }
+    return null;
   }
   // Something you went to see, after a reload: if you are still there, it goes on.
   resume() {
@@ -82,39 +88,37 @@ export class Live {
       if (S.t >= ev.t + (def.beats[0]?.m || 0) * MIN && g.playerNear(def.at.x, def.at.z, def.r * 1.5, ev.abroad || null)) { this.start(ev, ev.needs?.(g) || null); return; }
     }
   }
-  ask({ ev, why, start, def, how }) {
+  ask({ ev, why, def, how }) {
     const g = this.g, S = g.S, p = g.player.body.pos;
     const d = Math.hypot(def.at.x - p.x, def.at.z - p.z), here = d < def.r * 0.9;
-    const mins = Math.max(0, Math.round((start - S.t) / MIN)), road = Math.max(1, Math.round(d / PACE * 60));
     const spoil = !!S.settings?.spoilers || !!g.settings?.spoilers;
-    const begun = S.t > start + 2 * MIN, head = ev.t - Math.max(S.t, start) > 30 * MIN ? ` It comes to a head at about ${hm(ev.t)}.` : '';
-    const text = `${ev.tease(g, why)}\n\n${begun ? `It has begun${def.where ? ` ${def.where}` : ''}` : `${here ? 'It is about to happen right here' : `It will happen ${def.where || 'nearby'}`}, ${mins ? `in about ${mins} minutes (at ${hm(start)})` : 'any moment now'}`}.${head}${how ? ` You hear of it because ${how}.` : ''}${spoil && ev.label ? `\n\n(The story: ${ev.label}.)` : ''}`;
+    const late = !!ev.late && S.t > ev.t + 10 * MIN; // (one that goes on for hours: what has been has been)
+    const text = `${ev.tease(g, why)}\n\n${late ? `It began at about ${hm(ev.t)}, and is going on still` : 'It is happening now'}${here ? ', right here' : ` ${def.where || 'nearby'}`}.${how ? ` You hear of it because ${how}.` : ''}${spoil && ev.label ? `\n\n(The story: ${ev.label}.)` : ''}`;
     // (a co-op world: the clock never jumps, so time cannot be let pass; and taking part makes it yours, played out
     // on your game, once the host's game says nobody else has it: game/coopstory.js)
     const co = S.coop && g.coop?.story;
     g.ui.choice(text, [
-      { label: here ? 'Stay and take part' : `Take part (${co ? 'go there at once' : `go there: about ${road} minutes on the way`})`, fn: () => (co ? co.takePart(ev, () => this.go(ev, why, def, start)) : this.go(ev, why, def, start)) },
+      { label: here ? 'Stay and take part' : 'Take part (go there at once)', fn: () => (co ? co.takePart(ev, () => this.go(ev, why, def)) : this.go(ev, why, def)) },
       { label: 'Carry on as usual (it happens without you)', fn: () => { (S.eventSkip ||= {})[ev.id] = S.t; } },
       ...(co ? [] : [{ label: 'Let the time pass until it is over', fn: () => this.pass(ev) }]),
     ]);
   }
-  // Go and see it: you hurry there (the time it takes passes), and it plays out around you.
-  go(ev, why, def, start) {
+  // Go and see it: you are there at once, and it plays out around you.
+  go(ev, why, def) {
     const g = this.g, S = g.S, p = g.player.body.pos;
     delete S.eventSkip?.[ev.id];
     (S.eventJoin ||= {})[ev.id] = S.t;
     const dx = p.x - def.at.x, dz = p.z - def.at.z, d = Math.hypot(dx, dz);
     if (d > def.r * 0.9) {
       const k = Math.min(def.view ?? def.r * 0.45, d) / (d || 1), at = def.stand || { x: Math.round(def.at.x + dx * k), z: Math.round(def.at.z + dz * k) };
-      const travel = Math.min(d / PACE * HOUR, Math.max(0, start - S.t - 2 * MIN));
-      if (travel > 0) g.advanceTime(travel);
       g.placePlayer(at, Math.atan2(def.at.x - at.x, def.at.z - at.z));
+      if (g.camera) g.camera.yaw = g.player.yaw - Math.PI; // (looking the way you face: at what is happening)
       g.entities.syncT = 0;
       g.journal(`You make your way ${def.where || 'there'}.`);
     }
     this.start(ev, why);
   }
-  // Let the hours pass: the clock runs on, ten minutes at a time, until the event is over (or something happens to you).
+  // Let the time pass: the clock runs on, ten minutes at a time, until the event is over (or something happens to you).
   pass(ev) {
     const g = this.g, S = g.S, t0 = S.t, seen = S.chronicle.length;
     (S.eventSkip ||= {})[ev.id] = S.t;
@@ -126,9 +130,9 @@ export class Live {
     g.entities.syncT = 0;
     const news = S.chronicle.slice(seen).filter((c) => !c.spoiler).map((c) => c.text);
     const how = S.outcomes?.[ev.id]?.note;
-    const hours = Math.max(1, Math.round((S.t - t0) / HOUR));
+    const mins = Math.max(1, Math.round((S.t - t0) / MIN)), took = mins < 90 ? `${mins} minutes` : `${Math.round(mins / 60)} hours`;
     if (g.mode !== 'explore') return;
-    g.ui.choice(`${hours} hour${hours > 1 ? 's' : ''} go by.${news.length ? `\n\nWhat happened while you waited:\n• ${news.slice(-4).join('\n• ')}` : '\n\nWhatever happened, it happened out of your sight. You will hear about it.'}${how ? `\n\n(${how})` : ''}`, [{ label: 'Continue', fn: () => {} }]);
+    g.ui.choice(`${took} go by.${news.length ? `\n\nWhat happened while you waited:\n• ${news.slice(-4).join('\n• ')}` : '\n\nWhatever happened, it happened out of your sight. You will hear about it.'}${how ? `\n\n(${how})` : ''}`, [{ label: 'Continue', fn: () => {} }]);
   }
 
   // ------------------------------------------------------------------ playing it out
@@ -138,17 +142,22 @@ export class Live {
     if (!(why ? ev.altScene?.[why] : ev.scene)) return false; // going a way there is nothing to see
     const def = ev.live?.(g, why);
     if (!def) return false;
-    this.run = { ev, why, def, t0: ev.t, i: 0, actors: {}, packs: [], watch: null, close: 0, warned: 0, allowed: false };
+    this.run = { ev, why, def, t0: this.timeOf(ev, def), i: 0, actors: {}, packs: [], watch: null, close: 0, warned: 0, allowed: false };
     this.catchUp();
-    // (there before its people are: when they come, so an empty place is not taken for a missed event)
-    const S = g.S, from = ev.t + Math.min(0, def.beats[0]?.m || 0) * MIN;
-    if (S.t < from - 2 * MIN) g.ui.toast?.(`You are early: they come at about ${hm(from)}.${ev.t - from > 30 * MIN ? ` It comes to a head at about ${hm(ev.t)}.` : ''} Stay near.`, 9000);
     return true;
   }
+  // The time it plays at for you: its own; or, if you came after it had begun, as much later as you came, so that you
+  // see it from its first moment whenever you get there. (One that goes on for hours, ev.late, does not wait for you
+  // once its time has come: come late to that, and what has been has been.)
+  timeOf(ev, def) {
+    const came = this.g.S.eventJoin?.[ev.id], opening = -Math.min(0, def.beats[0]?.m || 0) * MIN;
+    return came == null || (ev.late && came > ev.t) ? ev.t : Math.max(ev.t, came + opening);
+  }
   // Whatever happened before you got here is just where it is now: people stand where they walked to, lines unsaid.
+  // (What is due this very moment is not past: update() plays it.)
   catchUp() {
     const R = this.run, S = this.g.S, B = R.def.beats;
-    while (R.i < B.length && S.t >= R.t0 + B[R.i].m * MIN && !B[R.i].scene) this.beat(B[R.i++], true);
+    while (R.i < B.length && S.t > R.t0 + (B[R.i].m + 2) * MIN && !B[R.i].scene) this.beat(B[R.i++], true);
   }
   // The place it is centred on: the person it follows, if any (a party on the move), or where it happens.
   focus() {

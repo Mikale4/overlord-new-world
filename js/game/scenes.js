@@ -788,7 +788,7 @@ export class Scenes {
   // own opening (you tried, and they are going in all the same).
   s_workers_raid(ev, said = null) {
     const g = this.g, S = g.S, here = RAID.foresightGoing(S), servant = NZ.naz(S).stance === 'servant' || NZ.ringBearer(S), joined = !!g.flag('workers.joined') && here.length;
-    if (S.t > ev.t + 15 * 60) return this.workersLate(ev, here, servant);
+    if (S.t > (g.live?.run?.ev.id === ev.id ? g.live.run.t0 : ev.t) + 15 * 60) return this.workersLate(ev, here, servant);
     // stay up top: Dragon Hunt look for a second way in, and what comes out to them is played out on the grass
     // (sim/live_events.js workers_raid, game/dragonhunt.js)
     const stay = { label: joined ? 'Stay up top with Parpatra\'s team' : 'Keep back, and watch the doors', fn: () => this.say('The doors', 'The torches go down the stair one by one, and the black doors stand open behind them. Parpatra\'s Dragon Hunt spread out across the grass with lanterns, looking for a second way in.', [{ label: 'Continue', fn: () => this.finish(true) }]) };

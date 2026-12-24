@@ -1,7 +1,9 @@
 // What you see of the story's events when you are there (game/live.js plays these). Each is a function of the game
 // and of why the event is going the way it is (sim/director.js needs()): it gives where the event is centred (at), how
 // far from it you still count as there (r), what to call the place, the person it follows when it moves (focus), and
-// its beats, in game minutes from the event's time. '@id' as a model is that person of the world as they look
+// its beats, in game minutes from the event's time. The first of them (before its time: its opening) is when the event
+// begins, and when you are asked: so an opening is short, and leads straight up to the turning point (game/live.js
+// OPENING), with nothing to wait for. '@id' as a model is that person of the world as they look
 // (sim/npcs.js). The lines are this game's, written to the story's events; none is quoted from the novels.
 import { PLACES } from '../world/geo.js';
 import { rootOf } from '../data/items.js';
@@ -95,34 +97,35 @@ const lines = (...l) => l.filter(Boolean);
 // the Tomb's mausoleum (world/structures.js meta.nazarick): its doors face south, onto the grass
 const TOMB = () => ({ x: PLACES.nazarick.x, z: PLACES.nazarick.z });
 
+// What the prompt says of it as it begins
 export const TEASE = {
-  hollin_raid: () => 'Riders in Imperial armour were seen on the east road this morning, heading for the villages along the forest.',
-  carne_raid: () => 'A man with a cut across his face staggers out of the trees: knights, he says, are burning the villages. Carne is next on their road.',
+  hollin_raid: () => 'Riders in Imperial armour have been on the east road since morning, along the villages by the forest. Now they have turned for Hollin Hamlet.',
+  carne_raid: () => 'A man with a cut across his face staggers out of the trees: knights, he says, are burning the villages, and they have reached Carne.',
   sunlight: () => 'Warrior-Captain Gazef Stronoff is at Carne Village, and his scouts say strangers in white robes are closing in around it.',
-  momon_registers: () => 'The adventurers\' inn in E-Rantel is full this morning: a pair of newcomers have been seen at the guild, and they are taking a room.',
-  hamsuke: () => 'An escort from E-Rantel is taking a young apothecary into the Great Forest north of Carne for herbs: right into the territory of the Wise King of the Forest.',
-  clementine: (G, why) => why === 'khajit' || (why === 'no_nfirea' && clemOut(G)) ? 'Robed men have been seen around the Bareare apothecary in E-Rantel since dusk. They do not look like customers.'
-    : 'A cheerful blonde woman in a cloak has been asking all over E-Rantel where the Bareare boy lives. Tonight she found out.',
-  dance_of_death: () => 'The cemetery guards in E-Rantel have seen lights among the graves every night this week. Tonight there are a great many of them.',
+  momon_registers: () => 'The adventurers\' inn in E-Rantel is full this morning: a pair of newcomers were seen at the guild, and they have just come in to take a room.',
+  hamsuke: () => 'An escort from E-Rantel has taken a young apothecary into the Great Forest north of Carne for herbs. They are at the Wise King of the Forest\'s own hollow, and it is awake.',
+  clementine: (G, why) => why === 'khajit' || (why === 'no_nfirea' && clemOut(G)) ? 'Robed men have been seen around the Bareare apothecary in E-Rantel since dusk. Now they are at its door.'
+    : 'A cheerful blonde woman in a cloak has been asking all over E-Rantel where the Bareare boy lives. She has found out, and she is on her way there.',
+  dance_of_death: () => 'The cemetery guards in E-Rantel have seen lights among the graves every night this week. Tonight there are a great many of them, and they are coming nearer.',
   hideout_massacre: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus wants to go back to the Death Contract\'s cave in the eastern hills tonight, to settle things with his old company. He asks you to come.'
-    : 'A girl in a ball gown was seen walking the east road at dusk, alone, toward the hills where the mercenaries keep their cave.',
-  zaryusu_duel: () => 'Zaryusu Shasha of the Green Claw is on his way to the Dragon Tusk, to ask their chief Zenberu Gugu to stand with the other tribes against the dead. The Dragon Tusk are said to answer such asks with their fists.',
+    : 'A girl in a ball gown was seen walking the east road at dusk, alone. She is coming up through the hills now, to the mercenaries\' cave.',
+  zaryusu_duel: () => 'Zaryusu Shasha of the Green Claw is walking in among the Dragon Tusk, to ask their chief Zenberu Gugu to stand with the other tribes against the dead. The Dragon Tusk are said to answer such asks with their fists.',
   dwarf_visit: () => 'The garrison bell is ringing over the Great Rift: the quagoa have come over the bridge in the night, more of them than anyone has seen. And on the trail behind them, the gatewarden swears, a robed figure in a crown is walking up the mountain with two girls and no escort at all.',
-  feo_berkana: () => 'At the barricade in the outer tunnels, the Sorcerer King is gathering an expedition for Feo Berkana, the dwarves\' capital lost these two hundred years, beyond the quagoa\'s tunnels. It leaves at dusk.',
-  lizard_first: () => 'An army of the dead is marching through the marshes on the lizardmen\'s villages by the great lake.',
+  feo_berkana: () => 'At the barricade in the outer tunnels, the Sorcerer King has gathered an expedition for Feo Berkana, the dwarves\' capital lost these two hundred years, beyond the quagoa\'s tunnels. It is setting out.',
+  lizard_first: () => 'An army of the dead has come out of the marshes at the lizardmen\'s villages by the great lake.',
   lizard_second: () => 'A second army has come to the great lake, and a giant in ice-blue armour walks at the head of it.',
   six_arms: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus comes back from the old butler\'s house white in the face. "The Eight Fingers took the girl he saved. Tuare. They left a letter: he is to come to a warehouse in the south, alone, tonight." He checks his katana. "He is not going alone. Neither am I."'
     : 'Word in the street: the Eight Fingers took a girl from a house in the capital to get at the old man who keeps it, and told him to come to a warehouse in the south, alone, tonight. He is going. He is not going alone.',
-  carne_third: () => 'Soldiers under a prince\'s banner are marching up the road from E-Rantel to Carne Village. Thousands of them, and not toward the Katze Plains.',
-  refugee_road: () => 'A column of people from the fallen Kingdom is coming east down the West Road toward E-Rantel, with everything they own on their backs. There were armed men on the road behind them, a carter says, and not the Sorcerer King\'s.',
-  caravan_attacked: () => 'A merchant caravan flying the Sorcerer Kingdom\'s flag leaves E-Rantel by the West Road this afternoon. Riders in a Kingdom lord\'s colours were seen in the trees along the road this morning.',
-  border_crossing: (G) => (servant(G) ? 'The Sorcerer King\'s army crosses into the Kingdom tonight by the West Road, days before the day he named. Whoever serves the Tomb may walk with it.'
+  carne_third: () => 'Soldiers under a prince\'s banner have come up the road from E-Rantel to Carne Village. Thousands of them, and not going to the Katze Plains.',
+  refugee_road: () => 'A column of people from the fallen Kingdom is coming east down the West Road toward E-Rantel, with everything they own on their backs. There are armed men in the fields beside them, a carter says, and not the Sorcerer King\'s.',
+  caravan_attacked: () => 'A merchant caravan flying the Sorcerer Kingdom\'s flag has stopped to water its horses on the West Road out of E-Rantel. Riders in a Kingdom lord\'s colours were seen in the trees along the road this morning.',
+  border_crossing: (G) => (servant(G) ? 'The Sorcerer King\'s army is crossing into the Kingdom by the West Road, days before the day he named. Whoever serves the Tomb may walk with it.'
     : 'There is a fire on the West Road where it leaves the Sorcerer Kingdom tonight: the Kingdom\'s border watch. And something is coming down the road toward it from the east, very quietly.'),
   massacre: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus means to stand beside Gazef Stronoff on the Katze Plains. He asks you to come with him.'
-    : 'The Kingdom\'s army and the Empire\'s are drawn up on the Katze Plains. The battle is expected at noon.',
+    : 'The Kingdom\'s army and the Empire\'s are drawn up on the Katze Plains. The battle is beginning.',
   workers_leave: () => 'The worker teams the noble hired are gathering outside the Singing Apple Pavilion this morning with their packs and their horses, to ride for the tomb in the Kingdom. Foresight are among them.',
-  workers_raid: (G) => G.flag('workers.joined') ? 'The workers\' camp south of the white tomb is stirring: the teams mean to go in tonight, as soon as it is dark. Hekkeran says Foresight will wait for you.'
-    : G.S.naz?.stance === 'servant' ? 'Lupusregina\'s voice, in your ear and delighted: "Guests tonight! A whole crowd of workers is about to knock on the front door. The master is going to see some of them himself. Want to come and watch?"'
+  workers_raid: (G) => G.flag('workers.joined') ? 'The workers\' camp south of the white tomb is stirring: the teams are going in. Hekkeran says Foresight will wait for you.'
+    : G.S.naz?.stance === 'servant' ? 'Lupusregina\'s voice, in your ear and delighted: "Guests tonight! A whole crowd of workers is walking up to the front door. The master is going to see some of them himself. Want to come and watch?"'
       : 'Torches on the grassland west of Carne after dark: armed men camped south of the white tomb, packing up to go in.',
 };
 
@@ -142,11 +145,11 @@ export const LIVE = {
     { m: 0, scene: true },
   ] }),
   sunlight: (G) => ({ at: P('carne'), r: 90, where: 'at Carne Village', beats: [
-    { m: -40, put: [...(alive(G, 'gazef') ? [['gazef', 'gazef', [-6, 0]]] : []), ['s1', 'soldier', [-7, 2]], ['s2', 'soldier', [-7, -2]]], say: ['A soldier', 'Captain! There are robed men on every side of the village!'] },
-    { m: -30, put: [['w1', 'scripture', [-62, 12]], ['w2', 'scripture', [-64, -10]], ['w3', 'scripture', [-58, 24]], ['a1', 'angel', [-60, 4]], ['a2', 'angel', [-60, -4]]],
+    { m: -16, put: [...(alive(G, 'gazef') ? [['gazef', 'gazef', [-6, 0]]] : []), ['s1', 'soldier', [-7, 2]], ['s2', 'soldier', [-7, -2]]], say: ['A soldier', 'Captain! There are robed men on every side of the village!'] },
+    { m: -13, put: [['w1', 'scripture', [-62, 12]], ['w2', 'scripture', [-64, -10]], ['w3', 'scripture', [-58, 24]], ['a1', 'angel', [-60, 4]], ['a2', 'angel', [-60, -4]]],
       go: [['w1', [-46, 10]], ['w2', [-47, -8]], ['w3', [-44, 20]], ['a1', [-42, 3]], ['a2', [-42, -3]]] },
-    { m: -20, say: ['Gazef Stronoff', 'They are here for me, not for the village. We ride out and break their circle.'], go: [['gazef', [-30, 0], { run: true }], ['s1', [-29, 2], { run: true }], ['s2', [-29, -2], { run: true }]] },
-    { m: -10, act: [['gazef', 'slash'], ['a1', 'cast']], say: ['Gazef Stronoff', 'Is that all the Theocracy has?'] },
+    { m: -9, say: ['Gazef Stronoff', 'They are here for me, not for the village. We ride out and break their circle.'], go: [['gazef', [-30, 0], { run: true }], ['s1', [-29, 2], { run: true }], ['s2', [-29, -2], { run: true }]] },
+    { m: -4, act: [['gazef', 'slash'], ['a1', 'cast']], say: ['Gazef Stronoff', 'Is that all the Theocracy has?'] },
     { m: 0, scene: true },
     // over as soon as the fight is: the angels erased, the casters taken, Gazef carried off (sunlightEnd tells it)
     { m: 0, drop: ['w1', 'w2', 'w3', 'a1', 'a2', 's1', 's2', 'gazef'] },
@@ -164,23 +167,19 @@ export const LIVE = {
     const said = (k, who, line) => (keys.includes(k) ? [who, line] : null);
     const lines = (...l) => l.filter(Boolean);
     const den = P('wiseking');
-    return { at: den, r: 70, focus: 'momon', where: 'in the Great Forest north of Carne', stand: { x: 470, z: 418 }, beats: [
-      { m: -180, put: row(keys, 466, 428).map(([k, p]) => [k, party.find((q) => q[0] === k)[1], p, { face: { x: den.x, z: den.z } }]),
-        say: lines(said('nfirea', 'Nfirea Bareare', 'The herbs I need grow along the forest edge, inside the Wise King\'s territory. It hasn\'t come out in years. I hope.'), ['Momon', 'Then let us go. Stay close.']),
+    return { at: den, r: 70, focus: 'momon', where: 'in the Great Forest north of Carne', stand: { x: 453, z: 384 }, beats: [
+      { m: -20, put: row(keys, 449, 372).map(([k, p]) => [k, party.find((q) => q[0] === k)[1], p, { face: { x: den.x, z: den.z } }]), act: [['nfirea', 'work']],
+        say: lines(said('nfirea', 'Nfirea Bareare', 'Here! A whole stand of them. We are well inside the Wise King\'s territory, but it hasn\'t come out in years. I hope.'), ['Momon', 'Take what you need. Stay close.']),
         watch: { who: 'momon', near: 6, secs: 12, warn: (g, L) => g.scenes.momonWarn(L), fight: (g, L) => g.scenes.momonFight(L) } },
-      { m: -170, go: walk(460, 405), say: lines(said('peter', 'Peter Mork', 'Stay together. Lukrut, take the front.')) },
-      { m: -150, say: lines(said('lukrut', 'Lukrut Volve', 'Nabe-chan! When we\'re back in town, one drink. Just one!'), ['Nabe', 'Be quiet, insect.']) },
-      { m: -140, go: walk(452, 385) },
-      { m: -120, act: [['nfirea', 'work']], say: lines(said('nfirea', 'Nfirea Bareare', 'Here! A whole stand of them. Give me a little while.')) },
-      { m: -100, go: walk(446, 365), act: [['nfirea', 'work']] },
-      { m: -80, say: lines(said('dyne', 'Dyne Woodwonder', 'The birds have gone quiet. We are being watched, I think.')) },
-      { m: -60, put: [['aura', 'aura', { x: 452, z: 330 }, { face: { x: 440, z: 340 } }]] },
-      { m: -50, go: walk(442, 345), say: ['Momon', 'Everyone, behind me.'] },
-      { m: -15, say: lines(said('ninya', 'Ninya', 'Something big is coming through the trees!'), ['Momon', 'Nfirea. If it can be taken alive, I will try.']) },
+      { m: -17, act: [['nfirea', 'work']], say: lines(said('peter', 'Peter Mork', 'Stay together. Lukrut, eyes on the trees.')) },
+      { m: -14, act: [['nfirea', 'work']], say: lines(said('lukrut', 'Lukrut Volve', 'Nabe-chan! When we\'re back in town, one drink. Just one!'), ['Nabe', 'Be quiet, insect.']) },
+      { m: -11, put: [['aura', 'aura', { x: 452, z: 330 }, { face: { x: 440, z: 340 } }]], say: lines(said('dyne', 'Dyne Woodwonder', 'The birds have gone quiet. We are being watched, I think.')) },
+      { m: -9, go: walk(442, 345), say: ['Momon', 'Everyone, behind me.'] },
+      { m: -5, say: lines(said('ninya', 'Ninya', 'Something big is coming through the trees!'), ['Momon', 'Nfirea. If it can be taken alive, I will try.']) },
       ...(why ? [
-        { m: -5, say: ['Momon', '...Nothing. Its tracks are old, and there is blood on the ground. Someone has been here before us.'] },
+        { m: -2, say: ['Momon', '...Nothing. Its tracks are old, and there is blood on the ground. Someone has been here before us.'] },
       ] : [
-        { m: -5, do: (g, L) => { L.run.hideLoc = 'wiseking'; }, put: [['hamsuke', 'hamster', den, { scale: 1.3, face: { x: 440, z: 340 } }]], go: [['hamsuke', { x: 439, z: 334 }, { run: true }]],
+        { m: -3, do: (g, L) => { L.run.hideLoc = 'wiseking'; }, put: [['hamsuke', 'hamster', den, { scale: 1.3, face: { x: 440, z: 340 } }]], go: [['hamsuke', { x: 439, z: 334 }, { run: true }]],
           say: ['The Wise King of the Forest', 'Who walks into my territory, de gozaru? Turn back now, or be eaten!'] },
       ]),
       { m: 0, scene: true, watch: null },
@@ -206,22 +205,22 @@ export const LIVE = {
       else L.beat({ act: sw.map((id) => [id, 'dead']) }, quick);
     } };
     return { at, r: 30, view: 9, where: 'at the Bareare apothecary in E-Rantel', beats: !clem ? [
-      ...(sw.length ? [{ m: -27, put: came, go: into, say: [first, errand] }] : []),
-      { m: -25, put: [['c1', 'cultist', [-16, -3]], ['c2', 'cultist', [-17, -1]], ['c3', 'cultist', [-15, -5]]], go: [['c1', [-1, 0]], ['c2', [-2, 1]], ['c3', [-4, -3]]] },
-      ...(sw.length ? [{ m: -20, drop: sw }] : []),
-      { m: -18, drop: ['c1', 'c2'], put: [['khajit', 'khajit', [-18, -4]]], go: [['khajit', [-3, -2]]], say: ['A bald man in black robes', 'The boy. Only the boy. Quickly.'] },
-      { m: -9, say: ['(From inside the shop)', sw.length ? 'A crash, breaking glass, and someone bellowing: "Behind me! All of you, behind me!"' : 'Breaking glass, and an old woman shouting.'] },
+      ...(sw.length ? [{ m: -17, put: came, go: into, say: [first, errand] }] : []),
+      { m: -14, put: [['c1', 'cultist', [-16, -3]], ['c2', 'cultist', [-17, -1]], ['c3', 'cultist', [-15, -5]]], go: [['c1', [-1, 0]], ['c2', [-2, 1]], ['c3', [-4, -3]]] },
+      ...(sw.length ? [{ m: -11, drop: sw }] : []),
+      { m: -10, drop: ['c1', 'c2'], put: [['khajit', 'khajit', [-18, -4]]], go: [['khajit', [-3, -2]]], say: ['A bald man in black robes', 'The boy. Only the boy. Quickly.'] },
+      { m: -6, say: ['(From inside the shop)', sw.length ? 'A crash, breaking glass, and someone bellowing: "Behind me! All of you, behind me!"' : 'Breaking glass, and an old woman shouting.'] },
       { m: -2, put: [['c1', 'cultist', [-1, 0]], ['c2', 'cultist', [-2, 1]], ...out], act: sw.map((id) => [id, 'block']) },
       { m: 0, scene: true },
       after,
       { m: 4, go: [['khajit', { x: 660, z: 680 }], ['c1', { x: 661, z: 682 }], ['c2', { x: 659, z: 682 }], ['c3', { x: 662, z: 679 }]] },
       { m: 12, drop: ['khajit', 'c1', 'c2', 'c3', ...sw] },
     ] : [
-      ...(sw.length ? [{ m: -29, put: came, go: into, say: [first, errand] }] : []),
-      { m: -25, put: [['clem', 'clementine', [-18, -2]]], go: [['clem', [-1, 0]]], say: ['A cheerful voice', 'Bareare, Bareare... here we are!'] },
-      { m: -20, drop: ['clem', ...sw] },
-      ...(boy ? [{ m: -15, put: [['c1', 'cultist', [-8, 5]], ['c2', 'cultist', [-9, 6]]] }] : []),
-      { m: -9, say: ['(From inside the shop)', sw.length ? 'Steel, a crash, someone shouting a name. Then laughter: light and delighted. The steel does not stop.' : 'A crash. Then laughter: light and delighted.'] },
+      ...(sw.length ? [{ m: -17, put: came, go: into, say: [first, errand] }] : []),
+      { m: -14, put: [['clem', 'clementine', [-18, -2]]], go: [['clem', [-1, 0]]], say: ['A cheerful voice', 'Bareare, Bareare... here we are!'] },
+      { m: -11, drop: ['clem', ...sw] },
+      ...(boy ? [{ m: -9, put: [['c1', 'cultist', [-8, 5]], ['c2', 'cultist', [-9, 6]]] }] : []),
+      { m: -6, say: ['(From inside the shop)', sw.length ? 'Steel, a crash, someone shouting a name. Then laughter: light and delighted. The steel does not stop.' : 'A crash. Then laughter: light and delighted.'] },
       { m: -2, put: [['clem', 'clementine', [-1, 0]], ...out], act: sw.map((id) => [id, 'block']) },
       { m: 0, scene: true },
       after,
@@ -234,24 +233,26 @@ export const LIVE = {
   dance_of_death: (G, why) => {
     const at = { x: 660, z: 680 };
     const small = why === 'no_captive' || why === 'no_crown';
+    const before = (b) => ({ do: (g, L, quick) => { if (!g.S.outcomes?.momon_ends) L.beat(b, quick); } });
     return { at, r: 160, view: 40, where: 'in the west of E-Rantel, by the cemetery', beats: [
-      { m: -20, say: ['A guard on the cemetery wall', 'Lights down by the mausoleum! More of them than last night!'] },
+      { m: -5, say: ['A guard on the cemetery wall', 'Lights down by the mausoleum! More of them than last night!'] },
       { m: 0, scene: true },
       { m: 2, pack: [{ members: [['skeleton'], ['zombie'], ['skeleton']], place: [6, 18], aggro: 12 }, { members: [['zombie'], ['zombie'], ['ghoul']], place: [-14, 22], aggro: 12 },
         ...(small ? [] : [{ members: [['skeleton_warrior'], ['skeleton'], ['skeleton_archer']], place: [20, 30], aggro: 12 }, { members: [['ghoul'], ['ghoul'], ['zombie']], place: [-4, 36], aggro: 12 }])],
         say: ['A guard', 'They\'re over the wall! Into the streets! Bar the doors!'] },
-      { m: 40, put: [['momon', 'momon', { x: 704, z: 668 }], ['nabe', 'nabe', { x: 705, z: 670 }]], go: [['momon', [10, 6]], ['nabe', [11, 8]]], say: ['Momon', 'Nabe. We are going in.'] },
+      // (Momon ends the night at half past midnight, sim/director.js momon_ends: come late to it, and he may have already)
+      { m: 40, ...before({ put: [['momon', 'momon', { x: 704, z: 668 }], ['nabe', 'nabe', { x: 705, z: 670 }]], go: [['momon', [10, 6]], ['nabe', [11, 8]]], say: ['Momon', 'Nabe. We are going in.'] }) },
       { m: 70, go: [['momon', [0, -12]], ['nabe', [1, -11]]] },
       { m: 90, drop: ['momon', 'nabe'] },
-      { m: 200, say: ['(From the cemetery)', 'A flash of lightning, far in among the graves. Then silence.'] },
+      { m: 200, ...before({ say: ['(From the cemetery)', 'A flash of lightning, far in among the graves. Then silence.'] }) },
       { m: 215 },
     ] };
   },
   hideout_massacre: (G) => ({ at: P('hideout'), r: 60, where: 'at the cave in the eastern hills', beats: [
-    { m: -20, put: [['sentry', 'mercenary', [-4, 6]], ['shalltear', 'shalltear', [-48, 14]]], go: [['shalltear', [-3, 3]]] },
-    { m: -12, say: ['The sentry', 'Hey! Who goes there? Little girl, you\'re a long way from'], act: [['shalltear', 'attack']] },
-    { m: -11, act: [['sentry', 'dead']] },
-    { m: -10, drop: ['shalltear'], say: G.S.npcs.brain?.inParty ? ['Brain Unglaus', 'She walked straight past him and in. Into my company\'s cave.'] : ['(From the cave)', 'Shouting. Steel. Then screaming, a great deal of it.'] },
+    { m: -14, put: [['sentry', 'mercenary', [-4, 6]], ['shalltear', 'shalltear', [-48, 14]]], go: [['shalltear', [-3, 3]]] },
+    { m: -5, say: ['The sentry', 'Hey! Who goes there? Little girl, you\'re a long way from'], act: [['shalltear', 'attack']] },
+    { m: -4, act: [['sentry', 'dead']] },
+    { m: -3, drop: ['shalltear'], say: G.S.npcs.brain?.inParty ? ['Brain Unglaus', 'She walked straight past him and in. Into my company\'s cave.'] : ['(From the cave)', 'Shouting. Steel. Then screaming, a great deal of it.'] },
     { m: 0, scene: true },
     { m: 20, drop: ['sentry'] },
   ] }),
@@ -330,21 +331,21 @@ export const LIVE = {
     const n = G.S.npcs.gondo, gondo = !G.flag('gondo.stays') && (n ? !!(n.alive && !n.guildNPC && !n.inParty) : true); // as game/berkana.js gondoGuides
     const at = (dx, dz) => ({ x: 165 + dx, z: 22 + dz }), out = at(0, -16);
     return { at: at(0, 0), r: 40, view: 12, stand: at(3, 6), where: 'at the barricade in Feo Jera\'s outer tunnels', beats: [
-      { m: -40, put: [['ainz', 'ainz', at(0, 26), { name: 'Ainz Ooal Gown', face: out }], ['aura', 'aura', at(-2, 27), { name: 'Aura Bella Fiora', face: out }], ['shalltear', 'shalltear', at(2, 27), { name: 'Shalltear Bloodfallen', face: out }],
+      { m: -16, put: [['ainz', 'ainz', at(0, 26), { name: 'Ainz Ooal Gown', face: out }], ['aura', 'aura', at(-2, 27), { name: 'Aura Bella Fiora', face: out }], ['shalltear', 'shalltear', at(2, 27), { name: 'Shalltear Bloodfallen', face: out }],
         gondo ? ['guide', n ? '@gondo' : 'gondo', at(-1, 29), { name: 'Gondo Firebeard', face: out }] : ['guide', 'dwarf_soldier', at(-1, 29), { name: 'A dwarf of Feo Jera, the guide', face: out }]],
         go: [['ainz', at(0, 0)], ['aura', at(-2, 1)], ['shalltear', at(2, 1)], ['guide', at(-1, 3)]] },
-      { m: -25, say: gondo ? ['Gondo Firebeard', 'Feo Berkana. My grandfather\'s grandfather was born there. Nobody\'s walked that road in two hundred years and come back.'] : ['A dwarf of Feo Jera, the guide', 'Two hundred years nobody\'s walked that road. Two hundred years.'] },
-      { m: -15, say: [['Aura Bella Fiora', 'Is it far? Ainz-sama, is it far?'], ['Ainz Ooal Gown', 'Far enough. You will have the quagoa to amuse you when we get there.']] },
-      { m: -5, say: ['Shalltear Bloodfallen', 'And the dragons, Ainz-sama? Do say I may have a dragon.'] },
+      { m: -11, say: gondo ? ['Gondo Firebeard', 'Feo Berkana. My grandfather\'s grandfather was born there. Nobody\'s walked that road in two hundred years and come back.'] : ['A dwarf of Feo Jera, the guide', 'Two hundred years nobody\'s walked that road. Two hundred years.'] },
+      { m: -7, say: [['Aura Bella Fiora', 'Is it far? Ainz-sama, is it far?'], ['Ainz Ooal Gown', 'Far enough. You will have the quagoa to amuse you when we get there.']] },
+      { m: -3, say: ['Shalltear Bloodfallen', 'And the dragons, Ainz-sama? Do say I may have a dragon.'] },
       { m: 0, scene: true },
       { m: 2, go: [['ainz', out], ['aura', at(-1, -15)], ['shalltear', at(1, -15)], ['guide', at(0, -14)]] },
       { m: 9, drop: ['ainz', 'aura', 'shalltear', 'guide'] },
     ] };
   },
   lizard_first: (G) => ({ at: P('greenclaw'), r: 80, view: 22, where: 'at the great lake, by Green Claw Village', beats: [
-    { m: -30, put: [['l1', 'lizardman', [16, 2]], ['l2', 'lizardman', [17, -2]], ['l3', 'lizardman', [16, 6]], ...(free(G, 'zaryusu') ? [['zaryusu', '@zaryusu', [18, 0]]] : [])],
+    { m: -13, put: [['l1', 'lizardman', [16, 2]], ['l2', 'lizardman', [17, -2]], ['l3', 'lizardman', [16, 6]], ...(free(G, 'zaryusu') ? [['zaryusu', '@zaryusu', [18, 0]]] : [])],
       say: free(G, 'zaryusu') ? ['Zaryusu Shasha', 'They come from the east. Hold the shallows, and let them come to us.'] : ['A Green Claw warrior', 'The drums! The dead are coming!'] },
-    { m: -20, put: [['u1', 'skeleton', [60, 2]], ['u2', 'skeleton', [61, -3]], ['u3', 'zombie', [62, 6]], ['u4', 'skeleton_archer', [64, 0]], ['u5', 'zombie', [63, -6]]],
+    { m: -10, put: [['u1', 'skeleton', [60, 2]], ['u2', 'skeleton', [61, -3]], ['u3', 'zombie', [62, 6]], ['u4', 'skeleton_archer', [64, 0]], ['u5', 'zombie', [63, -6]]],
       go: [['u1', [28, 2]], ['u2', [29, -3]], ['u3', [30, 6]], ['u4', [34, 0]], ['u5', [31, -6]]] },
     { m: 0, scene: true },
     { m: 2, pack: [{ members: [['skeleton', 6], ['skeleton', 6], ['zombie', 6]], place: [30, 0], aggro: 14 }] },
@@ -352,9 +353,9 @@ export const LIVE = {
     { m: 70, drop: ['l1', 'l2', 'l3', 'zaryusu'] },
   ] }),
   lizard_second: (G) => ({ at: P('greenclaw'), r: 80, view: 22, where: 'at the great lake, by Green Claw Village', beats: [
-    { m: -20, put: [['cocytus', 'cocytus', [60, 0]], ['u1', 'skeleton', [64, 4]], ['u2', 'skeleton', [64, -4]], ['u3', 'skeleton', [66, 0]], ['l1', 'lizardman', [16, 2]], ['l2', 'lizardman', [16, -2]], ...(free(G, 'zaryusu') ? [['zaryusu', '@zaryusu', [17, 0]]] : [])],
+    { m: -12, put: [['cocytus', 'cocytus', [60, 0]], ['u1', 'skeleton', [64, 4]], ['u2', 'skeleton', [64, -4]], ['u3', 'skeleton', [66, 0]], ['l1', 'lizardman', [16, 2]], ['l2', 'lizardman', [16, -2]], ...(free(G, 'zaryusu') ? [['zaryusu', '@zaryusu', [17, 0]]] : [])],
       go: [['cocytus', [30, 0]]] },
-    { m: -8, say: ['Cocytus', 'I Am Cocytus. Come, Warriors Of The Lake. Show Me Your Strength.'] },
+    { m: -5, say: ['Cocytus', 'I Am Cocytus. Come, Warriors Of The Lake. Show Me Your Strength.'] },
     { m: 0, scene: true },
     { m: 30, drop: ['cocytus', 'u1', 'u2', 'u3', 'l1', 'l2', 'zaryusu'] },
   ] }),
@@ -368,7 +369,7 @@ export const LIVE = {
     const B = G.S.npcs.brain, brainHere = !G.flag('brain.dead') && (B ? B.alive && !B.inParty : true);
     const brain = brainHere || (!!B?.inParty && G.S.abroad?.region === 'capital');
     const unless = (flag, b) => ({ do: (g, L, quick) => { if (!g.flag(flag)) L.beat(b, quick); } });
-    return { at: { x: 122, z: 203 }, r: 40, view: 8, stand: { x: 122, z: 206 }, lead: 25, where: 'at a warehouse in the Warehouse District', beats: [
+    return { at: { x: 122, z: 203 }, r: 40, view: 8, stand: { x: 122, z: 206 }, where: 'at a warehouse in the Warehouse District', beats: [
       { m: -20, put: [
         ['peshurian', 'peshurian', { x: 128, z: 196 }, { name: 'Peshurian', face: { x: 130, z: 202 } }], ['malmvist', 'malmvist', { x: 132, z: 196 }, { name: 'Malmvist', face: { x: 130, z: 202 } }],
         ['edstrom', 'edstrom', { x: 129, z: 195 }, { name: 'Edström', face: { x: 130, z: 202 } }], ['davernoch', 'davernoch', { x: 131, z: 195 }, { name: 'Davernoch', face: { x: 130, z: 202 } }],
@@ -414,10 +415,10 @@ export const LIVE = {
     const at = { x: 152, z: 128 }, inn = { x: 152, z: 121 };
     const others = [...HM, ...TENMU, ...DH];
     return { at, r: 40, view: 9, where: 'outside the Singing Apple Pavilion in Arwintar', beats: [
-      { m: -30, put: crowd(G, at.x, at.z + 2, inn), say: ['Gringham', 'Is this everyone? His lordship paid for an early start, and I mean to give him one.'] },
-      { m: -20, say: lines(said(G, 'hekkeran', 'Last check. Imina, rope and spikes. Roberdyck, the potions.'), said(G, 'roberdyck', 'Counted twice. May the gods count them a third time.')) },
-      { m: -12, say: ['Parpatra Ogrion', 'A tomb nobody has heard of, in the Kingdom, and a noble paying in advance. I have done this fifty years, children. Keep your eyes open.'] },
-      { m: -6, say: lines(said(G, 'arche', '...This is the last one.'), said(G, 'imina', 'You keep saying that. Good. Mean it.')) },
+      { m: -16, put: crowd(G, at.x, at.z + 2, inn), say: ['Gringham', 'Is this everyone? His lordship paid for an early start, and I mean to give him one.'] },
+      { m: -12, say: lines(said(G, 'hekkeran', 'Last check. Imina, rope and spikes. Roberdyck, the potions.'), said(G, 'roberdyck', 'Counted twice. May the gods count them a third time.')) },
+      { m: -8, say: ['Parpatra Ogrion', 'A tomb nobody has heard of, in the Kingdom, and a noble paying in advance. I have done this fifty years, children. Keep your eyes open.'] },
+      { m: -3, say: lines(said(G, 'arche', '...This is the last one.'), said(G, 'imina', 'You keep saying that. Good. Mean it.')) },
       { m: 0, scene: true },
       // to the West Gate, without Foresight if they listened to you (and back inside, the four of them)
       { m: 2, do: (g, L, quick) => {
@@ -444,18 +445,18 @@ export const LIVE = {
     // four skeletons in front of the old men and four behind
     const guards = OG.map((k, i) => [k, 'old_guarder', { x: dhAt.x - 3 + (i % 4) * 2, z: dhAt.z + (i < 4 ? -4 : 4) }, { name: 'Nazarick Old Guarder', face: dhAt }]);
     return { at: { x: T.x, z: T.z + 40 }, r: 60, view: 24, stand: { x: camp.x + 6, z: camp.z + 4 }, door, where: 'at the white tomb on the grassland', beats: [
-      { m: -60, put: crowd(G, camp.x, camp.z, door, fs), say: ['Parpatra Ogrion', 'Dragon Hunt stays up here and looks for a second way in, as we agreed. A fair share of what you find, mind.'] },
-      { m: -48, say: lines(fsaid('hekkeran', 'Torches. Foresight goes in behind Heavy Masher.'), fsaid('imina', 'No birds. No insects. Nothing. I don\'t like it.'), fk.length ? null : ['Erya Uzruth', 'Elves! My cloak. And stop shivering; it is unbecoming.']) },
-      { m: -40, go: column(goers, door.x, door.z + 12, 0, -1), say: ['Gringham', 'Heavy Masher, with me!'] },
-      { m: -26, put: [['sk1', 'skeleton', { x: door.x - 1, z: door.z + 1 }, { name: 'Skeleton', face: camp }], ['sk2', 'skeleton', { x: door.x + 1, z: door.z + 1 }, { name: 'Skeleton', face: camp }], ['sk3', 'skeleton', { x: door.x, z: door.z + 2 }, { name: 'Skeleton', face: camp }]],
+      { m: -28, put: crowd(G, camp.x, camp.z, door, fs), say: ['Parpatra Ogrion', 'Dragon Hunt stays up here and looks for a second way in, as we agreed. A fair share of what you find, mind.'] },
+      { m: -25, say: lines(fsaid('hekkeran', 'Torches. Foresight goes in behind Heavy Masher.'), fsaid('imina', 'No birds. No insects. Nothing. I don\'t like it.'), fk.length ? null : ['Erya Uzruth', 'Elves! My cloak. And stop shivering; it is unbecoming.']) },
+      { m: -21, go: column(goers, door.x, door.z + 12, 0, -1), say: ['Gringham', 'Heavy Masher, with me!'] },
+      { m: -12, put: [['sk1', 'skeleton', { x: door.x - 1, z: door.z + 1 }, { name: 'Skeleton', face: camp }], ['sk2', 'skeleton', { x: door.x + 1, z: door.z + 1 }, { name: 'Skeleton', face: camp }], ['sk3', 'skeleton', { x: door.x, z: door.z + 2 }, { name: 'Skeleton', face: camp }]],
         // and the front of the column steps up to meet them: Gringham to the first, his men to the others
         go: [['sk1', { x: door.x - 1, z: door.z + 9 }], ['sk2', { x: door.x + 1, z: door.z + 9 }], ['sk3', { x: door.x, z: door.z + 8 }],
           ['gringham', { x: door.x - 1, z: door.z + 10 }], ['hm2', { x: door.x + 1, z: door.z + 10 }], ['hm3', { x: door.x, z: door.z + 9 }]], say: ['Erya Uzruth', 'Skeletons. The dead keep the door. How very traditional.'] },
-      { m: -22, near: ['gringham', 'sk1', 2.5], act: [['gringham', 'smash'], ['sk1', 'dead']], say: ['Gringham', 'Ha! One blow. Is this all the dead have for us?'] },
-      { m: -21, act: [['hm2', 'attack'], ['sk2', 'dead'], ['hm3', 'attack'], ['sk3', 'dead']] },
-      { m: -18, say: lines(fsaid('roberdyck', 'Low undead, and fresh. Something keeps them here.'), ['Gringham', 'Then it keeps gold here too. Doors!']) },
-      { m: -14, drop: ['sk1', 'sk2', 'sk3'], go: column(goers, door.x, door.z + 3, 0, -1) },
-      { m: -6, say: lines(fsaid('hekkeran', 'The doors are open. Nobody touches anything shiny until Imina has looked at it.'), fsaid('arche', '...There is a lot of magic down there. A lot.'), fk.length ? null : ['Gringham', 'Torches! Erya, try to keep up.']) },
+      { m: -10, near: ['gringham', 'sk1', 2.5], act: [['gringham', 'smash'], ['sk1', 'dead']], say: ['Gringham', 'Ha! One blow. Is this all the dead have for us?'] },
+      { m: -9.5, act: [['hm2', 'attack'], ['sk2', 'dead'], ['hm3', 'attack'], ['sk3', 'dead']] },
+      { m: -8, say: lines(fsaid('roberdyck', 'Low undead, and fresh. Something keeps them here.'), ['Gringham', 'Then it keeps gold here too. Doors!']) },
+      { m: -6, drop: ['sk1', 'sk2', 'sk3'], go: column(goers, door.x, door.z + 3, 0, -1) },
+      { m: -3, say: lines(fsaid('hekkeran', 'The doors are open. Nobody touches anything shiny until Imina has looked at it.'), fsaid('arche', '...There is a lot of magic down there. A lot.'), fk.length ? null : ['Gringham', 'Torches! Erya, try to keep up.']) },
       { m: 0, scene: true },
       { m: 4, drop: goers, go: ring(DH, dhAt.x, dhAt.z, 2), say: ['Parpatra Ogrion', 'And down they go. Spread out, Dragon Hunt. Look for a well, a crack, anything.'] },
       { m: 10, say: ['Parpatra Ogrion', 'Nothing. Not a crack, not a well. Whoever built this did not want a second door.'] },
@@ -494,16 +495,16 @@ export const LIVE = {
     const enri = free(G, 'enri'), jugem = free(G, 'carne_goblin_0') && !!G.flag('carne.goblins');
     const men = [[-8, 96], [-4, 98], [0, 97], [4, 98], [8, 96], [-6, 102], [2, 103], [6, 102]], keys = men.map((_, i) => 's' + i);
     return { at: P('carne'), r: 90, where: 'at Carne Village', beats: [
-      { m: -50, put: [...men.map(([dx, dz], i) => [keys[i], i < 5 ? 'soldier' : 'levy', [dx, dz]]), ['flag', 'kingdom_standard', [0, 106]]],
+      { m: -18, put: [...men.map(([dx, dz], i) => [keys[i], i < 5 ? 'soldier' : 'levy', [dx, dz]]), ['flag', 'kingdom_standard', [0, 106]]],
         go: men.map(([dx, dz], i) => [keys[i], [dx, dz - 30]]), say: ['A villager on the watchtower', 'Soldiers on the south road! Hundreds of them, under a royal banner!'] },
-      { m: -40, put: [...(enri ? [['enri', '@enri', [0, 32], { face: [0, 60] }]] : []), ...(jugem ? [['jugem', '@carne_goblin_0', [3, 33], { face: [0, 60] }]] : []), ['herald', 'knight_kingdom', [0, 78]]],
+      { m: -14, put: [...(enri ? [['enri', '@enri', [0, 32], { face: [0, 60] }]] : []), ...(jugem ? [['jugem', '@carne_goblin_0', [3, 33], { face: [0, 60] }]] : []), ['herald', 'knight_kingdom', [0, 78]]],
         go: [['herald', [0, 46]], ['flag', [0, 80]]],
         say: [['A herald', 'In the name of Prince Barbro of the Re-Estize Kingdom: open your gate! This village shelters servants of the Crown\'s enemy.'],
           ...(enri ? [['Enri Emmot', 'Carne is nobody\'s enemy. We won\'t open the gate to men who come with their swords out.']] : [['A villager', 'Don\'t open it! Whatever they say, don\'t open it!']])] },
-      { m: -25, put: [['f1', 'soldier', [-60, 40]], ['f2', 'soldier', [60, 40]], ['f3', 'levy', [-62, 10]], ['f4', 'levy', [62, 10]]],
+      { m: -8, put: [['f1', 'soldier', [-60, 40]], ['f2', 'soldier', [60, 40]], ['f3', 'levy', [-62, 10]], ['f4', 'levy', [62, 10]]],
         go: [['f1', [-44, 28], { run: true }], ['f2', [44, 28], { run: true }], ['f3', [-46, 4], { run: true }], ['f4', [46, 4], { run: true }], ['herald', [0, 70]]],
         say: jugem ? ['Jugem', 'General! They\'re coming round both sides of the wall. There are far too many of them for us.'] : ['A villager', 'They\'re all round us! There\'s no way out to the forest!'] },
-      { m: -10, act: keys.slice(0, 3).map((k) => [k, 'attack']),
+      { m: -3, act: keys.slice(0, 3).map((k) => [k, 'attack']),
         ...(enri ? { say: ['Enri Emmot', why ? 'Then I\'ll blow the horn. It\'s all we have.' : 'Then I\'ll blow the other horn.'] } : {}) },
       { m: 0, scene: true },
       { m: 0, drop: [...keys, 'flag', 'herald', 'f1', 'f2', 'f3', 'f4', 'enri', 'jugem'] },
@@ -514,9 +515,9 @@ export const LIVE = {
   caravan_attacked: () => {
     const riders = [[-10, -40], [-4, -42], [4, -42], [10, -40]], rk = riders.map((_, i) => 'r' + i);
     return { at: { x: 462, z: 698 }, r: 90, where: 'on the West Road out of E-Rantel', beats: [
-      { m: -40, put: [['w1', 'wagon', [-7, 0], { yaw: -Math.PI / 2 }], ['w2', 'wagon', [6, 0], { yaw: -Math.PI / 2 }], ['master', 'guard', [-1, 3], { name: 'The caravan master' }], ['g1', 'guard', [-8, -3]], ['g2', 'guard', [7, -3]]],
+      { m: -12, put: [['w1', 'wagon', [-7, 0], { yaw: -Math.PI / 2 }], ['w2', 'wagon', [6, 0], { yaw: -Math.PI / 2 }], ['master', 'guard', [-1, 3], { name: 'The caravan master' }], ['g1', 'guard', [-8, -3]], ['g2', 'guard', [7, -3]]],
         say: ['The caravan master', 'Water the horses and be quick about it. I want us well down the road before dark.'] },
-      { m: -12, put: [...riders.map(([dx, dz], i) => [rk[i], 'soldier', [dx, dz]]), ['knight', 'knight_kingdom', [0, -45]]],
+      { m: -8, put: [...riders.map(([dx, dz], i) => [rk[i], 'soldier', [dx, dz]]), ['knight', 'knight_kingdom', [0, -45]]],
         go: [...riders.map(([dx], i) => [rk[i], [dx, -14], { run: true }]), ['knight', [0, -17], { run: true }]], say: ['A caravan guard', 'Riders! Out of the trees, north side!'] },
       { m: -4, go: [...riders.map(([dx], i) => [rk[i], [dx, -6], { run: true }]), ['knight', [0, -8]]], act: [['r1', 'attack'], ['r2', 'attack']],
         say: [['A knight in a noble house\'s colours', 'That flag is an insult to the Kingdom. Take the wagons. Leave nobody to tell of it.'], ['The caravan master', 'Close up! Close up round the wagons!']] },
@@ -531,9 +532,9 @@ export const LIVE = {
     const folk = [[-16, 0, 'refugee'], [-13, 1, 'refugee_f'], [-11, -1, 'refugee'], [-8, 1, 'refugee_f'], [-6, 0, 'refugee'], [-3, -1, 'refugee_f']], fk = folk.map((_, i) => 'f' + i);
     const men = [[-8, 40], [-2, 42], [4, 40], [9, 42]], mk = men.map((_, i) => 'm' + i);
     return { at: { x: 300, z: 703 }, r: 90, where: 'on the West Road out of the Kingdom that was', beats: [
-      { m: -30, put: [['cart', 'wagon', [-24, 0], { yaw: Math.PI / 2, name: 'A refugee cart' }], ...folk.map(([dx, dz, p], i) => [fk[i], p, [dx - 20, dz]])],
+      { m: -14, put: [['cart', 'wagon', [-24, 0], { yaw: Math.PI / 2, name: 'A refugee cart' }], ...folk.map(([dx, dz, p], i) => [fk[i], p, [dx - 20, dz]])],
         go: folk.map(([dx, dz], i) => [fk[i], [dx, dz]]), say: ['A woman in the column', 'Two more days to E-Rantel. They say nobody starves there. They say the dead dig the fields.'] },
-      { m: -12, put: [...men.map(([dx, dz], i) => [mk[i], 'mercenary', [dx, dz]]), ['sgt', 'merc_captain', [0, 46]]],
+      { m: -9, put: [...men.map(([dx, dz], i) => [mk[i], 'mercenary', [dx, dz]]), ['sgt', 'merc_captain', [0, 46]]],
         go: [...men.map(([dx], i) => [mk[i], [dx, 12], { run: true }]), ['sgt', [0, 15]]], say: ['An old man in the column', 'Men in the field. Armed. Those are Lord... those were his men.'] },
       { m: -4, go: [...men.map(([dx], i) => [mk[i], [dx, 5], { run: true }]), ['sgt', [0, 7]]],
         say: [['A sergeant in a dead lord\'s colours', 'Everything on the cart, and anything else you\'ve got. There\'s no King to hang us now.'], ['An old soldier in the column', 'Get behind me. All of you, behind me.']] },
@@ -548,9 +549,9 @@ export const LIVE = {
     const dead = [[40, -2], [40, 2], [43, -2], [43, 2], [46, -2], [46, 2]], dk = dead.map((_, i) => 'd' + i);
     const watch = [['sgt', [-5, 1]], ['w1', [-8, 3]], ['w2', [-7, -2]], ['w3', [-10, 0]]];
     return { at: { x: 40, z: 712 }, r: 80, where: 'where the West Road leaves the Sorcerer Kingdom', beats: [
-      { m: -30, put: [['fire', 'prop_beacon', [-6, 4]], ...watch.map(([k, p]) => [k, 'soldier', p, { face: [-6, 4] }])],
+      { m: -15, put: [['fire', 'prop_beacon', [-6, 4]], ...watch.map(([k, p]) => [k, 'soldier', p, { face: [-6, 4] }])],
         say: ['A watchman of the Kingdom', 'Quiet night. They say the war won\'t start for days yet.'] },
-      { m: -14, put: [...dead.map(([dx, dz], i) => [dk[i], 'skeleton', [dx, dz]]), ['dknight', 'death_knight', [36, 0]], ['lich', 'elder_lich', [50, 0]]],
+      { m: -11, put: [...dead.map(([dx, dz], i) => [dk[i], 'skeleton', [dx, dz]]), ['dknight', 'death_knight', [36, 0]], ['lich', 'elder_lich', [50, 0]]],
         go: [...dead.map(([dx, dz], i) => [dk[i], [dx - 28, dz]]), ['dknight', [7, 0]], ['lich', [20, 0]]], say: ['A watchman of the Kingdom', 'Sergeant... there\'s something on the road.'] },
       { m: -4, act: [['w1', 'idle']], say: ['The sergeant of the watch', 'Who goes there? In the King\'s name, who goes there?'] },
       { m: 0, scene: true },
@@ -558,11 +559,11 @@ export const LIVE = {
     ] };
   },
   massacre: (G) => ({ at: { x: 790, z: 878 }, r: 200, view: 60, where: 'on the Katze Plains', beats: [
-    { m: -40, put: [['k1', 'levy', [-40, 6]], ['k2', 'levy', [-41, 2]], ['k3', 'levy', [-40, -2]], ['k4', 'kingdom_standard', [-44, 0]], ...(alive(G, 'gazef') ? [['gazef', 'gazef', [-36, 0]]] : []),
+    { m: -14, put: [['k1', 'levy', [-40, 6]], ['k2', 'levy', [-41, 2]], ['k3', 'levy', [-40, -2]], ['k4', 'kingdom_standard', [-44, 0]], ...(alive(G, 'gazef') ? [['gazef', 'gazef', [-36, 0]]] : []),
       ...(G.S.npcs.brain?.inParty ? [] : [['brain', 'brain', [-37, 3]]])],
       say: ['A sergeant', 'Hold the line! The Empire will not cross this field today!'] },
-    { m: -25, put: [['ainz', 'ainz', [40, 0]], ['dk1', 'death_knight', [42, 4]], ['dk2', 'death_knight', [42, -4]]], say: ['A soldier', 'What... what is that, out in front of the Imperial lines?'] },
-    { m: -10, act: [['ainz', 'cast']], say: ['Ainz Ooal Gown', '[Iä Shub-Niggurath].'] },
+    { m: -9, put: [['ainz', 'ainz', [40, 0]], ['dk1', 'death_knight', [42, 4]], ['dk2', 'death_knight', [42, -4]]], say: ['A soldier', 'What... what is that, out in front of the Imperial lines?'] },
+    { m: -4, act: [['ainz', 'cast']], say: ['Ainz Ooal Gown', '[Iä Shub-Niggurath].'] },
     { m: 0, scene: true },
     { m: 20, drop: ['k1', 'k2', 'k3', 'k4', 'gazef', 'brain', 'ainz', 'dk1', 'dk2'] },
   ] }),

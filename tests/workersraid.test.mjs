@@ -112,7 +112,10 @@ test('left alone: Foresight ride out of Arwintar, go into the Tomb, and do not c
 
 test('put to you wherever you are; asked there outside the Pavilion in Arwintar, and at the Tomb\'s doors; and told whom it concerns', () => {
   const g = makeGame(), S = g.S;
-  until(g, EVENT_BY_ID.workers_leave.t - 50 * 60);
+  until(g, EVENT_BY_ID.workers_leave.t - 30 * 60);
+  g.mode = 'explore';
+  assert.notEqual(dueSoon(g, S.t)?.ev.id, 'workers_leave', 'not before it begins');
+  until(g, EVENT_BY_ID.workers_leave.t - 16 * 60);
   g.mode = 'explore';
   const far = dueSoon(g, S.t);
   assert.equal(far?.ev.id, 'workers_leave', 'in the borderlands: put to you all the same (the Chronicle opens on it)');
@@ -134,7 +137,7 @@ test('put to you wherever you are; asked there outside the Pavilion in Arwintar,
   // the raid: at the Tomb, or because you rode with them, or because you serve it
   const h = makeGame();
   toRaid(h);
-  assert.equal(dueSoon(h, h.S.t + 20 * 60)?.ev.id, 'workers_raid', 'by the Tomb');
+  assert.equal(dueSoon(h, EVENT_BY_ID.workers_raid.t - 28 * 60)?.ev.id, 'workers_raid', 'by the Tomb');
   assert.equal(INVOLVES.workers_raid(h), 'you know Foresight, who took the job');
   for (const id of F) h.S.npcs[id].met = false;
   assert.equal(INVOLVES.workers_raid(h), null);

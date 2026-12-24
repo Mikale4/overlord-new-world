@@ -1368,7 +1368,8 @@ export class Game {
       if (this.simAcc >= 60) {
         this.simAcc = 0;
         this.simTick();
-        if (o.sharedSleep && !this.coop.guest && (this.mode !== 'explore' || (!this.chronicleBusy() && dueSoon(this, S.t)))) return false;
+        if (o.sharedSleep && !this.coop.guest && (this.mode !== 'explore' || this.storyDue())) return false;
+        if (o.storyWakes && this.storyDue()) return false;
         if (o.interruptible && this.interrupt) { this.interrupt = false; return false; }
       }
     }
@@ -1924,6 +1925,8 @@ export class Game {
   // ------------------------------------------------------------------ the Chronicle (sim/chronicle.js, ui.js tab_chronicle)
   // A game that puts the story's events to you (sim/director.js holds one for you, for a while, until it can).
   asks() { return !!this.ui && !!this.live && !!this.S?.player && this.mode !== 'title'; }
+  // Something of the story's has just begun, and you are to be asked about it (game/live.js check)
+  storyDue() { return !this.chronicleBusy() && !!(dueSoon(this, this.S.t) || this.live?.cineDue?.()); }
   // Why the Chronicle cannot move you now, or null. (While it cannot, the story's events wait to be put to you.)
   chronicleBusy() {
     const S = this.S;
@@ -1937,8 +1940,8 @@ export class Game {
     if (S.coopDown) return 'Not while you are down.';
     return null;
   }
-  // Go to one of the story's events (it is due, or going on): the Chronicle takes you there at once, and no time
-  // passes on the way. Returns why not, or null.
+  // Go to one of the story's events (it has begun, or is going on): the Chronicle takes you there at once, no time
+  // passes on the way, and it plays from its first moment as you get there (game/live.js timeOf). Returns why not, or null.
   chronicleGo(id) {
     const S = this.S, ev = EVENT_BY_ID[id], busy = this.chronicleBusy();
     if (busy) return busy;
@@ -1973,6 +1976,7 @@ export class Game {
     const err = this.chronicleMove(null, E.where, { stand, r: 10 });
     if (err) return err;
     (S.eventAsked ||= {})[ev.id] ??= S.t;
+    this.cineWorld.brought = o.key; // it plays from its first moment for you (cine/world.js prompt)
     this.journal(`The Chronicle takes you to ${E.where.label || 'where it happens'}.`);
     return null;
   }
@@ -2005,13 +2009,13 @@ export class Game {
     let at = def?.stand || { x: Math.round(focus.x + dx * k), z: Math.round(focus.z + dz * k) };
     if (!region) at = TR.landingSpot(this.world, at.x, at.z, heightAt, null) || at;
     this.placePlayer(at, Math.atan2(focus.x - at.x, focus.z - at.z), swapped ? { leaveHorse: true } : {});
+    if (this.camera) this.camera.yaw = this.player.yaw - Math.PI; // (looking the way you face: at what is happening)
     this.intKey = null; this.lastRegion = null; this.flyTime = 0;
     this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 400);
     this.entities.syncT = 0;
     return null;
   }
-  // In a world by yourself: let the time pass until the next of the story's events, and be there a little before it
-  // begins. (In a shared world the clock is everyone's: it comes at its time.) Returns why not, or null.
+  // In a world by yourself: let the time pass until the next of the story's events, and be there as it begins. (In a shared world the clock is everyone's: it comes at its time.) Returns why not, or null.
   chronicleNext() {
     const S = this.S, busy = this.chronicleBusy();
     if (busy) return busy;
@@ -2020,9 +2024,8 @@ export class Game {
     if (!n) return 'There is nothing more of the story to come.';
     if (n.state === 'now') return n.open ? this.chronicleGo(n.id) : 'You cannot go to it.';
     if (n.barred) return n.barred;
-    const target = n.ev.cine ? (n.cine ? n.cine.start - 20 * MIN : n.t - 75 * MIN) : n.start - 15 * MIN;
     if (this.ui.modal) this.ui.close();
-    this.waitUntil(target, `Waiting for ${n.abroad ? REGIONS[n.abroad]?.name || 'it' : 'it'}`, (ok) => {
+    this.waitUntil(n.start, `Waiting for ${n.abroad ? REGIONS[n.abroad]?.name || 'it' : 'it'}`, (ok) => {
       if (!ok) { this.ui.toast('Something stops you before it comes.', 5000); return; }
       const err = this.chronicleGo(n.id);
       if (err) this.ui.toast(err, 5000);
@@ -4345,11 +4348,12 @@ export class Game {
     this.resting = true;
     const steps = Math.ceil(hours * 6);
     for (let i = 0; i < steps; i++) {
-      if (!this.advanceTime(600, { sleeping, interruptible: true })) { interrupted = true; break; }
+      const slept = this.advanceTime(600, { sleeping, interruptible: true, storyWakes: !S.coop });
       if (this.mode === 'scene') { interrupted = true; break; }
-      // something of the story's is about to happen: you are woken, and asked (game/live.js) (a co-op world's clock
+      // something of the story's has begun: you are woken as it does, and asked (game/live.js) (a co-op world's clock
       // does not move while you sleep: nothing comes nearer)
-      if (!S.coop && !this.chronicleBusy() && dueSoon(this, S.t)) { interrupted = true; this.ui.toast('You are woken: something of the story is about to happen.'); break; }
+      if (!S.coop && this.storyDue()) { interrupted = true; this.ui.toast('You are woken: something of the story is happening.'); break; }
+      if (!slept) { interrupted = true; break; }
       if (outdoors && !this.placeAt() && Math.random() < 0.012) { interrupted = true; this.ui.toast('You are woken by something approaching!'); this.entities.spawnT = 0; break; }
     }
     this.resting = false;

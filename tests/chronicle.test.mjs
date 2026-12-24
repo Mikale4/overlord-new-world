@@ -52,8 +52,10 @@ test('the story as nodes on the map: in order of time, where each happens, done,
   const abroad = nodes.find((n) => n.abroad === 'dwarves');
   assert.deepEqual(abroad.at, CHR.landAt('dwarves'), 'one abroad is drawn at its land\'s mark');
   assert.equal(CHR.nodeName(EVENT_BY_ID.momon_registers), 'Momon at the Adventurers\' Guild');
-  // the Carne raid: due, then done
+  // the Carne raid: next until it begins, then now, then done
   until(g, at(1, 9.5));
+  assert.equal(CHR.storyNodes(g).find((n) => n.id === 'carne_raid').state, 'next', 'half an hour before: still to come');
+  until(g, EVENT_BY_ID.carne_raid.t - 12 * MIN);
   const c = CHR.storyNodes(g).find((n) => n.id === 'carne_raid');
   assert.equal(c.state, 'now');
   assert.ok(c.open, 'you can go');
@@ -111,6 +113,9 @@ test('put to you far away: the Chronicle opens on it; go, and you are there at o
   const { Live } = await import('../js/game/live.js');
   g.live = new Live(g);
   until(g, at(1, 9.5));
+  g.live.check();
+  assert.deepEqual(g.opened, [], 'nothing before it begins');
+  until(g, EVENT_BY_ID.carne_raid.t - 12 * MIN);
   const t0 = g.S.t;
   g.live.check();
   assert.deepEqual(g.opened.map((o) => o[0]), ['carne_raid'], 'the Chronicle opens on it');
@@ -121,6 +126,7 @@ test('put to you far away: the Chronicle opens on it; go, and you are there at o
   assert.equal(g.S.t, t0, 'no time passes on the way');
   assert.ok(g.S.eventJoin.carne_raid != null);
   assert.equal(g.live.run?.ev.id, 'carne_raid', 'and it plays out around you');
+  assert.equal(g.live.run.i, 0, 'from its first moment');
 });
 
 test('travel anywhere else: no walking, but the time the walk would take passes', async () => {
@@ -141,4 +147,58 @@ test('travel anywhere else: no walking, but the time the walk would take passes'
   // and in a shared world the clock is everyone's
   g.S.coop = { id: 'x' };
   assert.match(g.chronicleNext(), /everyone's/);
+});
+
+test('put off, it waits an hour for you to decide; come late, and it plays from its first moment as you get there', async () => {
+  const { Live } = await import('../js/game/live.js');
+  const { DECIDE } = await import('../js/sim/director.js');
+  const ev = EVENT_BY_ID.carne_raid, begins = ev.t - 12 * MIN;
+  const g = makeGame();
+  g.live = new Live(g);
+  until(g, begins); g.live.check(); // asked: "Decide later"
+  until(g, ev.t + 20 * MIN);
+  assert.equal(outcome(g.S, 'carne_raid'), null, 'it waits while you decide');
+  assert.equal(CHR.storyNodes(g).find((n) => n.id === 'carne_raid').open, true, 'and you can still go');
+  assert.equal(g.chronicleGo('carne_raid'), null);
+  assert.equal(g.live.run.i, 0, 'its opening is still to come');
+  assert.equal(g.live.run.t0, g.S.t + 12 * MIN, 'and leads up to its turning point as it would have');
+  // left undecided too long
+  const h = makeGame();
+  h.live = new Live(h);
+  until(h, begins); h.live.check();
+  until(h, begins + (DECIDE + 2) * MIN);
+  assert.equal(outcome(h.S, 'carne_raid'), 'story', 'it went on without you');
+});
+
+test('go to the next one ahead of its time: you are there as it begins, not before; and a rest is broken off the minute it does', async () => {
+  const { Live } = await import('../js/game/live.js');
+  const ev = EVENT_BY_ID.carne_raid, begins = ev.t - 12 * MIN;
+  const g = makeGame();
+  g.live = new Live(g);
+  g.S.eventSkip = { hollin_raid: 1 };
+  until(g, at(0, 20));
+  assert.equal(CHR.nextNode(g).id, 'carne_raid');
+  assert.equal(g.chronicleNext(), null);
+  await settle(g);
+  assert.ok(g.S.t >= begins && g.S.t < begins + 2 * MIN, `there at ${(g.S.t - begins) / MIN} minutes from its beginning`);
+  assert.equal(g.live.run?.ev.id, 'carne_raid');
+  assert.equal(g.live.run.i, 0);
+  const h = makeGame();
+  h.live = new Live(h);
+  h.sfx = () => {};
+  h.S.eventSkip = { hollin_raid: 1 };
+  until(h, at(1, 4));
+  assert.equal(h.rest(8, true, 'bed'), false, 'woken');
+  assert.ok(h.S.t >= begins && h.S.t < begins + 2 * MIN, `woken ${(h.S.t - begins) / MIN} minutes from its beginning`);
+  assert.ok(h.toasts.some((t) => /something of the story is happening/.test(t)));
+});
+
+test('a world event of the story (Ainz against Shalltear) is put to you as it begins, and its place in the story is that hour', () => {
+  const g = makeGame();
+  const n = CHR.storyNodes(g).find((x) => x.id === 'god_battle');
+  g.cineWorld = { whenOf: () => ({ day: 15, hour: 21 }), whereOf: () => 'the northern forest clearing', status: () => [] };
+  const m = CHR.storyNodes(g).find((x) => x.id === 'god_battle');
+  assert.ok(n && m);
+  assert.equal(m.start, at(14, 21), 'nine in the evening of the fifteenth day');
+  assert.equal(m.where, 'at the northern forest clearing', 'by its own name, not the nearest place\'s');
 });

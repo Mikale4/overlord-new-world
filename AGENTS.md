@@ -126,6 +126,26 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **A staff strikes with Intelligence (#380).** Owner: "staff weapon damage should be based on int". `derived`
+  (js/rpg/character.js): `w.kind === 'staff'` makes `statMod` the Intelligence modifier (so `atkFlat` and `patk`; accuracy
+  stays Dexterity), whoever holds it, a cleric or a monk too. `itemStats` says "Damage uses Intelligence". Wands are as they
+  were (Int or Wis, your casting). tests/itemstats.test.mjs.
+- **Asked as it happens, never before (#379).** Owner: "from now on, when an event is scheduled to happen and the player gets
+  a pop up about it and teleported to it, it should be when the event happens, not an hour beforehand or anything." A rule for
+  every event, now and to come:
+  - `dueSoon` (js/sim/director.js) gives an event only from its opening (the first beat of its `LIVE` entry in
+    js/sim/live_events.js, `m` minutes before the turning point `ev.t`). There is no lead any more (no `lead:` in a def).
+  - An opening is at most `OPENING` = 30 game minutes (js/game/live.js), and somebody is on stage in its first beat, at the
+    place the player is set down (`stand`). tests/events.test.mjs checks every event for it.
+  - `Live.go` is instant and turns the camera to the event. `Live.timeOf`: come late, and the turning point moves with you, so
+    it plays from its first moment (one with `ev.late` that is past its turning point is found as it stands).
+  - Decide later: it waits `DECIDE` = 60 minutes from when it was asked (`undecided`, `heldFor`). In a shared world the host
+    holds it as long for the others (`heldForOthers`, js/game/coopstory.js `others`).
+  - A rest (`rest`, sharedSleep) is broken off the minute something begins (`storyDue`, advanceTime's `storyWakes`).
+    `chronicleNext` waits until the opening itself.
+  - God battle and other cine events: asked only while playing; brought by the Chronicle, the scene plays from its start
+    (`cineWorld.brought`).
+  - hamsuke was rewritten for it: the party is at the herbs by the hollow when you come, not walking in for three hours.
 - **The Tomb at full strength (#378).** Owner: "Include all of their kit from the anime, manga, light novel, and video
   games that they've been in... All of the Tomb of Nazarick needs to be at its strongest. Period." `js/data/tombkits.js`
   (data only): `TOMB_ABILITIES` (each marked `tomb: 'story' | 'mftd' | 'own'`; mftd = *Mass for the Dead*),
@@ -203,8 +223,7 @@ Done, and deployed:
   used on the sand are still used. Tests: `tests/arenaapart.test.mjs`.
 - **Momon's trip, seen from the hollow (#370).** The owner took "Go there now", rode on to the hollow and found nobody at 11:10:
   "Where's the Momon event?" The Chronicle had put them down at Carne an hour early without a word, and the party was 90
-  blocks behind them in the trees. Now (`js/game/live.js`): `start` says when an event's people come and when it comes to a
-  head; `pointOut` says where the one it follows is, with a gold arrow and dots on the mini-map (`js/ui/minimap.js`); an event
+  blocks behind them in the trees. Now (`js/game/live.js`): (nobody is put anywhere early any more, #379) `pointOut` says where the one it follows is, with a gold arrow and dots on the mini-map (`js/ui/minimap.js`); an event
   put off, turned down or left is put to you again when you come to its place while it lasts (`came`, director.js `cameTo`).
   A rewind (`coopvote.js`) also forgets what you turned down after that dawn, and keeps `hamsuke.player` while Hamsuke serves
   a player (Momon still comes, and finds an empty hollow: he does not know).
@@ -1597,7 +1616,7 @@ Done, and deployed:
   - director.js:
     - askable(G, ev) is the old dueSoon filter, minus nearness.
     - dueSoon now returns due events wherever you are: { ev, why, start, def, how, near }. `how` is the INVOLVES
-      reason when you are not near.
+      reason when you are not near. (From the opening on, never before it: #379.)
     - HOLD = 12: runDirector holds an untouched, askable event for up to 12 h past its time while G.asks() (a game
       with a ui and live), so a player who is busy (fight, Tomb, road) is still asked once free.
     - Headless tests have no `live`, so nothing is held there. The feojera test now runs to day 181 for that reason.
@@ -1609,7 +1628,7 @@ Done, and deployed:
     - travelSecs: 700 blocks/h on foot, 1400 riding, minimum 5 min. aboutTime, landAt.
   - game.js:
     - chronicleBusy, chronicleGo (instant, into a foreign city via chronicleMove), chronicleCine.
-    - chronicleNext (solo: waitUntil start − 15 min, then go).
+    - chronicleNext (solo: waitUntil its opening, then go).
     - chronicleTravel (waitUntil the walk's time; co-op instant), chronicleAbroad (edge walk, then journey),
       chronicleHome.
     - waitUntil(t, label, done) advances the clock in 2-hour steps.

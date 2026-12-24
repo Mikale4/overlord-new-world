@@ -3,11 +3,11 @@
 // times (sim/director.js); the Chronicle takes you to them:
 //   - Each of the story's events you can be at (one with a live version, sim/live_events.js, or a world event of the
 //     story, cine/world.js) is a node on the map, at its place. When one is due, it is put to you wherever you are
-//     (game/live.js): near it, as it always was; anywhere else, the Chronicle opens on it. Go, and the Chronicle takes
-//     you there at once, with no time passing on the way (Game.chronicleGo); or let it happen without you. Busy when
+//     as it begins, never before (game/live.js): near it, there; anywhere else, the Chronicle opens on it. Go, and it
+//     takes you there at once, with no time passing on the way (Game.chronicleGo); or let it happen without you. Busy when
 //     it comes (a fight, the Tomb, the long road), you are asked once you are free, up to HOLD hours after its time.
 //   - In a world by yourself you can also go to the next one ahead of its time: the hours or days until it pass, and
-//     you are there a little before it begins (Game.chronicleNext). In a shared world the clock is everyone's, so it
+//     you are there as it begins (Game.chronicleNext). In a shared world the clock is everyone's, so it
 //     comes at its time; you can travel to its place now.
 //   - The other marks on it (people whose door is still open, your quests, places you have been, the lands beyond the
 //     map) are places to travel to: no walking, but the time the walk would take passes (Game.chronicleTravel). In a
@@ -17,8 +17,9 @@ import { MIN, HOUR, DAY, fmtClock, fmtDay } from './time.js';
 import { TIMELINE, outcome, askable, hamsukeBeaten, HOLD } from './director.js';
 import { PLACES } from '../world/geo.js';
 import { REGIONS } from '../data/regions.js';
+import { occurrences } from '../cine/format.js';
 
-export const PACE = 700; // blocks an hour, on foot and in a hurry (game/live.js goes to an event you are near at the same pace)
+export const PACE = 700; // blocks an hour, on foot and in a hurry
 export const RIDE = 1400; // on horseback
 
 // Where a land beyond the map is drawn: at the end of its road, just inside the map's edge
@@ -33,7 +34,8 @@ export const nodeName = (ev) => ev.label || NAMES[ev.id] || ev.id;
 function placeOf(G, ev, def) {
   if (ev.abroad) return { at: landAt(ev.abroad), where: def?.where || REGIONS[ev.abroad]?.full || ev.abroad };
   const at = def?.at || ev.where;
-  return { at: at ? { x: at.x, z: at.z } : null, where: def?.where || nearestPlace(at) };
+  const cine = ev.cine && G.cineWorld?.whereOf?.(ev.cine);
+  return { at: at ? { x: at.x, z: at.z } : null, where: def?.where || (cine ? `at ${cine}` : nearestPlace(at)) };
 }
 function nearestPlace(at) {
   if (!at) return 'somewhere in the borderlands';
@@ -56,8 +58,7 @@ export function storyNodes(G) {
     let why = null, def = null;
     try { why = ev.needs?.(G) || null; def = ev.live?.(G, why) || null; } catch { def = null; }
     const a = ev.live ? (() => { try { return askable(G, ev); } catch { return null; } })() : null;
-    const start = a?.start ?? (def ? ev.t + Math.min(0, def.beats[0]?.m || 0) * MIN : ev.t);
-    const lead = (def?.lead ?? 60) * MIN;
+    const start = ev.cine ? cineStart(G, ev) : a?.start ?? (def ? ev.t + Math.min(0, def.beats[0]?.m || 0) * MIN : ev.t);
     const o = outcome(S, ev.id), rec = S.outcomes?.[ev.id];
     const cine = ev.cine ? cineState(G, ev) : null;
     // a world event you would not be let near (cine/world.js access: too low a level, say)
@@ -65,8 +66,8 @@ export function storyNodes(G) {
     if (ev.cine) { try { const v = cine ? { v: cine.verdict, why: null } : G.cineWorld?.verdictOf?.(ev.cine); if (v?.v === 'denied') barred = v.why || 'You would not be let near it.'; } catch { barred = null; } }
     let state = o != null ? 'done' : 'later';
     if (state !== 'done') {
-      if (cine) state = cine.phase === 'over' ? 'done' : cine.phase === 'guarded' || cine.phase === 'playing' ? 'now' : 'later';
-      else if (t >= start - lead && t <= ev.t + ((ev.late || 0) + HOLD) * HOUR && S.arcsDone?.[ev.id] == null) state = 'now';
+      if (cine) state = cine.phase === 'over' ? 'done' : cine.phase === 'playing' ? 'now' : 'later';
+      else if (t >= start && t <= ev.t + ((ev.late || 0) + HOLD) * HOUR && S.arcsDone?.[ev.id] == null) state = 'now';
       else if (S.arcsDone?.[ev.id] != null) state = 'now'; // going on: its scene is playing
     }
     const P = placeOf(G, ev, def);
@@ -82,6 +83,11 @@ export function storyNodes(G) {
   const nx = out.find((n) => n.state === 'later' && n.t > t && !n.barred);
   if (nx) nx.state = 'next';
   return out;
+}
+// When a world event of the story begins: the scene, not the hour its outcome is settled at (ev.t)
+function cineStart(G, ev) {
+  const w = G.cineWorld?.whenOf?.(ev.cine);
+  return w ? occurrences(w, 0, ev.t + DAY).filter((t) => t <= ev.t).at(-1) ?? ev.t : ev.t;
 }
 // A world event of the story (cine/world.js) as it stands: { phase, verdict, start, spot } or null
 function cineState(G, ev) {

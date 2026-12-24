@@ -101,7 +101,9 @@ test('put to you wherever you are: near it in Feo Jera, and told why if you know
   gondo(g);
   assert.match(INVOLVES.dwarf_visit(g), /Gondo/);
   assert.match(ev.tease(g, null), /quagoa/);
-  until(g, ev.t - 50 * 60);
+  until(g, ev.t - 30 * 60);
+  assert.notEqual(dueSoon(g, S.t)?.ev.id, 'dwarf_visit', 'not before it begins');
+  until(g, ev.t - 20 * 60);
   const far = dueSoon(g, S.t);
   assert.equal(far?.ev.id, 'dwarf_visit', 'in the borderlands: put to you all the same (the Chronicle opens on it)');
   assert.equal(far.near, false);

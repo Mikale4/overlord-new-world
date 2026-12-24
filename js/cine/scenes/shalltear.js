@@ -123,6 +123,7 @@ export const SHALLTEAR_EVENT = registerEvent({
     { not: { path: 'arcsDone.god_battle' } },
   ] },
   once: true,
+  nowText: 'Aura and Mare have closed off the northern forest clearing (585, 128). What Ainz has been preparing for is beginning.',
   announceText: 'Aura and Mare are securing the northern forest clearing (585, 128). Be there on Day 15 before 9 PM to see what Ainz is preparing for.',
   radius: 12,
   observe: [{ at: [-4, 18], label: 'the south side of the clearing', r: 7 }],

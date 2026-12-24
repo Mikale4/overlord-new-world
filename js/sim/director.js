@@ -1047,7 +1047,7 @@ function sixArmsFall(G, present, brain) {
 
 // ------------------------------------------------------------------ running them
 // the events you can see happen (sim/live_events.js), and what the prompt before each says
-for (const e of TIMELINE) if (LIVE[e.id]) { e.live = LIVE[e.id]; e.tease = TEASE[e.id] || (() => 'Something is about to happen nearby.'); e.involves = INVOLVES[e.id] || (() => null); }
+for (const e of TIMELINE) if (LIVE[e.id]) { e.live = LIVE[e.id]; e.tease = TEASE[e.id] || (() => 'Something is happening nearby.'); e.involves = INVOLVES[e.id] || (() => null); }
 const ORDER = [...TIMELINE].sort((a, b) => a.t - b.t);
 const BY_ID = Object.fromEntries(TIMELINE.map((e) => [e.id, e]));
 export const EVENT_BY_ID = BY_ID;
@@ -1095,7 +1095,8 @@ function presentAt(G, ev) {
   return !!ev.where && G.playerNear(ev.where.x, ev.where.z, ev.where.r, ev.abroad || null);
 }
 // o (a co-op world, game/coopstory.js): only (a Set of ids: a guest's game runs just the events it has), skip (the
-// host's leaves those other players have), handOff(ev) (the host's, not there: true if a guest who is there has it).
+// host's leaves those other players have), handOff(ev) (the host's, not there: true if a guest who is there has it),
+// others(ev) (the host's: true if another player could still choose to go to it).
 export function runDirector(G, t, o = {}) {
   const S = G.S, done = S.arcsDone;
   for (const id of Object.keys(S.eventPending || {})) {
@@ -1112,9 +1113,10 @@ export function runDirector(G, t, o = {}) {
     // one that goes on a while (ev.late, hours): it waits for you to come, until then, unless you turned it down
     if (!present && ev.late && t < ev.t + ev.late * HOUR && S.eventSkip?.[ev.id] == null) continue;
     // one you have not been asked about yet (you were busy: in a fight, in the Tomb, on the long road): it waits for
-    // you to be free to be asked, up to HOLD hours (game/live.js check, sim/chronicle.js)
+    // you to be free to be asked, up to HOLD hours; one you put off waits DECIDE minutes (game/live.js check, sim/chronicle.js)
     if (!present && heldFor(G, ev, t)) continue;
     if (!present && o.handOff?.(ev)) continue;
+    if (!present && heldForOthers(G, ev, t, o)) continue;
     done[ev.id] = t;
     const why = ev.needs?.(G) || null, scene = why ? ev.altScene?.[why] : ev.scene;
     if (present && scene) {
@@ -1126,15 +1128,18 @@ export function runDirector(G, t, o = {}) {
   }
   runSpans(G, t); // the events that last: opened, run and closed as the events above now stand (sim/spans.js)
 }
-// The next event worth going to see, an hour (or the event's own lead) before it starts, wherever you are (the
-// Chronicle takes you there: sim/chronicle.js): one you can see (it has a live version for the way it is going), not
-// yet asked about, gone to, turned down or started, and not waiting for someone travelling with you. Busy when it
-// comes, you are asked once you are free, up to HOLD hours after its time (runDirector waits for you that long).
+// The event worth going to see that is happening now (from its first moment, the opening of its live version: never
+// before it), wherever you are (the Chronicle takes you there: sim/chronicle.js): one you can see (it has a live
+// version for the way it is going), not yet asked about, gone to, turned down or started, and not waiting for someone
+// travelling with you. Busy when it comes, you are asked once you are free, up to HOLD hours after its time (runDirector
+// waits for you that long). Put off, it waits DECIDE minutes from when you were asked; go, and it plays from its opening
+// for you (game/live.js timeOf).
 // { ev, why, start, def, how, near } or null. (game/live.js asks you.)
 // How near you must be to an event to count as near it (asked there: stay and take part, or not): its own vicinity,
 // or two and a half times the distance you count as there, and never less than 150.
 export const vicinity = (def) => def.near ?? Math.max(def.r * 2.5, 150);
 export const HOLD = 12;
+export const DECIDE = 60;
 // Whether an event can be put to you at all, as things stand: { why, def, start } or null.
 export function askable(G, ev) {
   const S = G.S;
@@ -1149,9 +1154,21 @@ export function askable(G, ev) {
   return { why, def, start: ev.t + Math.min(0, def.beats[0]?.m || 0) * MIN };
 }
 const untouched = (S, id) => S.arcsDone[id] == null && S.eventAsked?.[id] == null && S.eventSkip?.[id] == null && S.eventJoin?.[id] == null;
-// (runDirector) a game that puts events to you (Game.asks), and this one not yet put to you
+// asked about, and put off: neither gone to nor turned down
+const undecided = (S, id) => S.eventAsked?.[id] != null && S.eventSkip?.[id] == null && S.eventJoin?.[id] == null;
+// (runDirector) a game that puts events to you (Game.asks), and this one not yet put to you, or you are still deciding
 function heldFor(G, ev, t) {
-  return !!G.asks?.() && t < dueAt(G, ev) + HOLD * HOUR && untouched(G.S, ev.id) && !!askable(G, ev);
+  const S = G.S;
+  if (!G.asks?.()) return false;
+  if (untouched(S, ev.id) ? t >= dueAt(G, ev) + HOLD * HOUR : !(undecided(S, ev.id) && t < S.eventAsked[ev.id] + DECIDE * MIN)) return false;
+  return !!askable(G, ev);
+}
+// (runDirector, a co-op world's host) the other players were asked when it opened, as you were, and nobody has it yet:
+// they have as long to decide
+function heldForOthers(G, ev, t, o) {
+  if (!o.others?.(ev)) return false;
+  const a = askable(G, ev);
+  return !!a && t < a.start + DECIDE * MIN;
 }
 export function dueSoon(G, t) {
   const S = G.S;
@@ -1161,7 +1178,7 @@ export function dueSoon(G, t) {
     const a = askable(G, ev);
     if (!a) continue;
     const { why, def, start } = a;
-    if (t < start - (def.lead ?? 60) * MIN || t > dueAt(G, ev) + ((ev.late || 0) + HOLD) * HOUR) continue;
+    if (t < start || t > dueAt(G, ev) + ((ev.late || 0) + HOLD) * HOUR) continue;
     const near = G.playerNear(def.at.x, def.at.z, vicinity(def), ev.abroad || null);
     return { ev, why, start, def, how: near ? null : ev.involves(G, why), near };
   }
@@ -1175,7 +1192,7 @@ export function cameTo(G, t) {
   for (const ev of ORDER) {
     if (ev.t - 6 * HOUR > t) break;
     if (!ev.live || ev.secret || S.arcsDone[ev.id] != null || S.eventJoin?.[ev.id] != null || (S.eventAsked?.[ev.id] ?? S.eventSkip?.[ev.id]) == null) continue;
-    if (t > ev.t + (ev.late || 0) * HOUR) continue;
+    if (t > Math.max(ev.t + (ev.late || 0) * HOUR, undecided(S, ev.id) ? S.eventAsked[ev.id] + DECIDE * MIN : 0)) continue;
     const a = askable(G, ev);
     if (!a || !G.playerNear(a.def.at.x, a.def.at.z, a.def.r, ev.abroad || null)) continue;
     if (t >= a.start) return { ev, ...a, how: null, near: true };

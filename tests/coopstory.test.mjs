@@ -154,3 +154,25 @@ test('an event the host is not there for goes to a guest who is', () => {
   CB.handlers['e.yours']('H', { k: 'e.yours', id: 'x' });
   assert.equal(gB.S.coopEvents.x, 'C');
 });
+
+test('the host turns an event down, or is not asked in time: it waits for the others to choose, as long as they were given', () => {
+  const g = makeGame(), S = g.S; S.coop = 1; S.coopEvents = {}; S.eventSkip = { carne_raid: 1, hollin_raid: 1 };
+  const C = link({ others: [{ key: 'G1' }] });
+  g.coop = { story: null };
+  const st = g.coop.story = new CoopStory(g, C);
+  const ev = DIR.EVENT_BY_ID.carne_raid;
+  const run = (t) => { S.t = t; DIR.runDirector(g, t, st.directorOpts() || {}); };
+  run(ev.t - 60);
+  run(ev.t + 10 * 60);
+  assert.equal(DIR.outcome(S, 'carne_raid'), null, 'the other player may still choose it');
+  C.players.clear();
+  run(ev.t + 11 * 60);
+  assert.equal(DIR.outcome(S, 'carne_raid'), 'story', 'nobody left to choose it');
+  // and with them there, no longer than they have to decide
+  const h = makeGame(); h.S.coop = 1; h.S.coopEvents = {}; h.S.eventSkip = { carne_raid: 1, hollin_raid: 1 };
+  h.coop = { story: null };
+  const sh = h.coop.story = new CoopStory(h, link({ others: [{ key: 'G1' }] }));
+  h.S.t = ev.t + DIR.DECIDE * 60;
+  DIR.runDirector(h, h.S.t, sh.directorOpts());
+  assert.equal(DIR.outcome(h.S, 'carne_raid'), 'story');
+});

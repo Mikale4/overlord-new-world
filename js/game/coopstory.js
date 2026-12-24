@@ -1,7 +1,8 @@
 // The story's events in a co-op world (docs/ONLINE.md, Inside the world). The host's game runs the story (the
 // director, sim/director.js): an event comes at its time and plays out for whoever is there. Now that can be any
 // player, not only the host:
-//   - Each player is asked before an event that concerns them (game/live.js), as in solo. The first to choose to take
+//   - Each player is asked when an event opens (game/live.js), as in solo, and the host's game holds it for them for
+//     as long as anyone may take to decide (sim/director.js DECIDE). The first to choose to take
 //     part has it: the host's game writes down whose it is (S.coopEvents, shared), and from then on it plays out on
 //     that player's game, which runs the director for that event alone; the host's director leaves it be. Anyone
 //     else is no longer asked about it, and hears what came of it, as the world goes on from there.
@@ -65,7 +66,9 @@ export class CoopStory {
         if (!this.online(k)) { delete own[id]; if (S.arcsDone) delete S.arcsDone[id]; continue; }
         skip.add(id);
       }
-      return { skip, handOff: (ev) => this.handOff(ev) };
+      // (each player is asked when an event opens: the host's turning it down does not close it to the others)
+      const others = (ev) => !this.owner(ev.id) && [...this.C.players.values()].some((R) => R.key && R.key !== this.C.meKey);
+      return { skip, handOff: (ev) => this.handOff(ev), others };
     }
     const only = new Set(Object.entries(own).filter(([, k]) => k === this.C.meKey).map(([id]) => id));
     return { only };

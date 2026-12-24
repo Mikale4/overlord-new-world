@@ -365,13 +365,18 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     happens to prices, and the guild without Ainzach.
   - **An older save** loaded after a span has come and gone closes it quietly and changes nobody.
 - **Seeing the story's events as they happen.** The clock runs as it always does, and the story's events come at
-  their times. About an hour before one you could see (some have a longer lead), you are asked, wherever you are:
+  their times. The moment one you could see begins, and not before, you are asked, wherever you are. It opens with its
+  people coming on and talking, and comes to a head within half an hour of game time (a minute or so of play):
   - **Near it** (within two and a half times the distance that counts as being there, and never less than 150
     paces), the game stops and asks there, as below.
   - **Anywhere else**, the **Chronicle** opens on it (below): go, and it takes you there at once, with no time
-    passing on the way; or let it happen without you; or decide later (it goes on without you if you are not there).
+    passing on the way; or let it happen without you; or decide later (it waits for you for an hour, then goes on
+    without you).
   - **Busy when it comes** (in a fight, a scene, the Tomb, on the long road, riding with a wagon), you are asked
-    once you are free, for up to 12 hours after its time; after that it has gone on without you.
+    once you are free, for up to 12 hours after its time; after that it has gone on without you. Whenever you say yes,
+    it plays from its first moment as you get there. (One that goes on for hours, as the workers' raid does, is found
+    as it stands.)
+  - **Asleep**, you are woken the minute it begins (Sleep together in a shared world ends then too).
   - When it also concerns you, you are told why (sim/live_events.js INVOLVES):
     - you are part of it by the story (you started out at Carne's forest edge, or by the great lake; you serve in the
       army at Katze; Clementine knows your face), or
@@ -386,14 +391,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       or rode out of Arwintar with the workers, or serve the Tomb, for the workers' raid).
 
   Which reason counts for which event is this game's own. Asked near it, the choices are:
-  - **Take part** (or **Stay and take part** if you are already there): you hurry there, the time passing on the
-    way, and it plays out around you on the game clock. Its people walk in and talk (their lines show as subtitles
+  - **Take part** (or **Stay and take part** if you are already there): you are there at once, looking at it, and it
+    plays out around you on the game clock. Its people walk in and talk (their lines show as subtitles
     at the bottom of the screen), the fighting is real fighting you can join, and its choices come at its turning
     point. Walk away before that and it goes on without you, to the end it would have had. Once it is over, its
     people leave as the story has them: after the Sunlight Scripture, the angels, the casters, Gazef and his men are
     gone from the field the moment the scene closes, not left standing about.
-  - **There early** (an event may put you there an hour before its people come): you are told when they come, and when it
-    comes to a head. If whoever it follows is a way off, you are told how far and which way, a gold arrow on the
+  - **Finding them:** if whoever it follows is a way off, you are told how far and which way, a gold arrow on the
     mini-map points to them, and gold dots are its people.
   - **Put it off, said no, or walked away?** Come to where it happens while it is going on, and it is put to you again
     there.
@@ -414,8 +418,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     off (System), what is to come after the next one is not named. Under the map, the whole story in order.
   - **Go there now:** to an event that is due or going on, at once, with no time passing on the way (into a foreign
     city if it happens there).
-  - **Go to the next one now** (by yourself only): the time until it passes, and you are there a little before it
-    begins. In a shared world the clock is everyone's, so it comes at its time; you can travel to where it happens.
+  - **Go to the next one now** (by yourself only): the time until it passes, and you are there as it begins. In a shared world the clock is everyone's, so it comes at its time; you can travel to where it happens.
   - **Travel** to anything else on it: people whose door is still open (green diamonds: Brain at the Hillside Cave
     until Shalltear comes there, the Wise King of the Forest until Momon comes for it, Zenberu at Dragon Tusk until
     the lizardmen are subjugated), your quests (numbered circles), places you have been (squares), and the lands
@@ -787,7 +790,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Attributes** (each 8–16 at creation, 6 points to spend, more for lowering others; every 2 points is a modifier):
   Strength gives melee damage, forcing locks and facing people down. Dexterity gives bow and gun damage, accuracy,
   evasion, critical chance and turn speed. Constitution gives HP, stamina, a little defence and fortitude (stun,
-  poison, bleeding, rooting, blinding and slowing land less often). Intelligence gives arcane magic and its MP.
+  poison, bleeding, rooting, blinding and slowing land less often). Intelligence gives arcane magic and its MP,
+  and the damage of a staff (and how well weapon techniques take hold with one in hand), whoever holds it: a staff no
+  longer uses Strength, and Dexterity still aims it.
   Wisdom gives divine and nature magic and their MP, magic defence (spells hit for less, as damage × 22 ÷ (22 + magic
   defence), and fear, charm and sleep land less often), trap spotting and insight. Charisma gives prices, persuasion,
   and in battle the force of the fear, charm and taunts you put on foes, a bard's songs and the damage of a bard's

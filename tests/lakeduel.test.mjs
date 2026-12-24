@@ -94,8 +94,10 @@ test('put to whoever it concerns, and to whoever stands at the Dragon Tusk', () 
   assert.match(ev.tease(g, null), /Dragon Tusk/);
   S.npcs.zaryusu.met = false;
   delete S.eventSkip.zaryusu_duel;
-  until(g, ev.t - 50 * 60);
   g.placePlayer({ x: C.x + 4, z: C.z - 20 }, 0);
+  until(g, ev.t - 30 * 60);
+  assert.notEqual(dueSoon(g, S.t)?.ev.id, 'zaryusu_duel', 'not before it begins');
+  until(g, ev.t - 16 * 60);
   assert.equal(dueSoon(g, S.t)?.ev.id, 'zaryusu_duel');
   // one turning point, and the people the story has there
   const def = LIVE.zaryusu_duel(g, null);

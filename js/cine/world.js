@@ -99,7 +99,7 @@ export class CineWorld {
     const P = this.cur?.P || this.g.cinema;
     if (P && !P.done) { P.done = true; P.dispose(true); }
     if (P && this.g.cinema === P) this.g.cinema = null;
-    this.cur = null;
+    this.cur = null; this.brought = null;
   }
   ts() { return this.g.settings?.timeScale || 20; }
   // the scene of an occurrence, compiled once (the same seed every time: the same outcome)
@@ -162,6 +162,10 @@ export class CineWorld {
   }
   // (sim/chronicle.js) your verdict on a world event, by its id, as you stand now: { v, why }, or null
   verdictOf(id) { const ev = EVENTS.get(id); return ev ? verdict(ev, condCtx(this.S)) : null; }
+  // (sim/chronicle.js) when a world event comes, by its id (format.js occurrences)
+  whenOf(id) { return EVENTS.get(id)?.when || null; }
+  // ... and what the place of it is called
+  whereOf(id) { return EVENTS.get(id)?.where?.label || null; }
   near(ev, r = DEFAULTS.near) { const p = this.g.player?.body.pos; return !!p && Math.hypot(p.x - ev.where.x, p.z - ev.where.z) < (ev.near || r); }
   // ---------------------------------------------------------------------------------------- the frame (exploring)
   frame(dt, previous) {
@@ -293,7 +297,7 @@ export class CineWorld {
   prompt(o, spot) {
     const { ev, key, start } = o, g = this.g, S = this.S;
     const c = this.compiled(ev, start); if (!c) return;
-    const late = Math.max(0, (S.t - start) / this.ts());
+    const late = this.brought === key ? 0 : Math.max(0, (S.t - start) / this.ts()); // (brought there by the Chronicle, or come on your own)
     const left = Math.max(0, c.length - late);
     const what = `${ev.title || c.title || ev.id}${spot ? `\n\nYou are at ${spot.label}.` : ''}${late > 4 ? `\n\nIt began a while ago: about ${Math.round(left)} seconds of it are left to see.` : ''}`;
     g.ui.choice(what, [

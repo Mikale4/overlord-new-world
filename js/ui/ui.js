@@ -21,7 +21,7 @@ import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import * as KT from '../sim/contracts.js';
 import { ROLE_INFO, attitude, trustOf } from '../sim/npcs.js';
-import { upcoming, divergences } from '../sim/director.js';
+import { upcoming, divergences, DECIDE } from '../sim/director.js';
 import * as CHR from '../sim/chronicle.js';
 import { goingOn } from '../sim/spans.js';
 import { PLACES, ROADS, heightAt, biomeAt, BIOME, WORLD } from '../world/geo.js';
@@ -579,7 +579,7 @@ export class UI {
       <p class="muted">Each level you choose a class. Advanced classes (Knight, Paladin, Assassin, Necromancer, Sword Master and others) open when you meet their requirements. You can mix classes freely.</p></div>`;
     if (st.step === 3) body = `<p>Points left: <b>${left}</b> (each attribute 8–${CH.ATTR_MAX_CREATION} before racial modifiers)</p>
       <table class="attrs">${CH.ATTRS.map((a) => { const m = race.attr[a] || 0; const v = st.attrs[a] + m; return `<tr><td>${CH.ATTR_NAMES[a]}</td><td><button class="sbtn" data-dec="${a}">−</button></td><td class="num">${st.attrs[a]}${m ? `<small>${m > 0 ? '+' : ''}${m}</small>` : ''} = <b>${v}</b></td><td><button class="sbtn" data-inc="${a}">+</button></td><td class="muted">mod ${CH.mod(v) >= 0 ? '+' : ''}${CH.mod(v)}</td></tr>`; }).join('')}</table>
-      <p class="muted"><b>Strength:</b> melee damage; forcing locks, facing people down. <b>Dexterity:</b> bow and gun damage, accuracy, evasion, critical chance, turn speed (and a monk's Unarmoured Discipline). <b>Constitution:</b> HP, stamina, a little defence, and fortitude (stun, poison, bleeding, rooting, blinding and slowing land on you less often). <b>Intelligence:</b> arcane magic and its MP. <b>Wisdom:</b> divine and nature magic and their MP; magic defence (less damage from spells, and fear, charm and sleep land on you less often); spotting traps; insight. <b>Charisma:</b> prices, persuasion; in battle, the force of the fear, charm and taunts you put on foes, a bard's songs, and the damage of a bard's instrument. Defence, fortitude and magic defence count only a positive modifier: 8 gives the same as 10.</p>`;
+      <p class="muted"><b>Strength:</b> melee damage; forcing locks, facing people down. <b>Dexterity:</b> bow and gun damage, accuracy, evasion, critical chance, turn speed (and a monk's Unarmoured Discipline). <b>Constitution:</b> HP, stamina, a little defence, and fortitude (stun, poison, bleeding, rooting, blinding and slowing land on you less often). <b>Intelligence:</b> arcane magic and its MP; the damage of a staff. <b>Wisdom:</b> divine and nature magic and their MP; magic defence (less damage from spells, and fear, charm and sleep land on you less often); spotting traps; insight. <b>Charisma:</b> prices, persuasion; in battle, the force of the fear, charm and taunts you put on foes, a bard's songs, and the damage of a bard's instrument. Defence, fortitude and magic defence count only a positive modifier: 8 gives the same as 10.</p>`;
     if (st.step === 4) body = `
       ${this.lookRows(st.race, st.sex, st.look)}
       <div class="row"><button class="btn" data-rand>Randomise</button></div><p class="muted">Drag on the preview to turn it.</p>`;
@@ -1211,7 +1211,7 @@ export class UI {
           <div><b>Dexterity</b> accuracy, evasion, critical chance, speed and SP</div>
           <div><b>Wisdom</b> magic defence</div>
           <div><b>Charisma</b> presence: the hold of its fear (and damage and technique, in place of Strength, with an instrument in hand)</div>
-          <div><b>Intelligence</b> nothing it uses</div></div>`;
+          <div><b>Intelligence</b> nothing it uses (but damage and technique, in place of Strength, with a staff in hand)</div></div>`;
   }
   // What the pieces c wears add beyond plain numbers (battle traits, immunities, powers, bonuses), each with the piece
   // it comes from, for the sheet's Battle traits (data/items.js mods).
@@ -2100,9 +2100,10 @@ export class UI {
     const ask = this.chronAsk ? nodes.find((n) => n.id === this.chronAsk && n.state === 'now' && n.open) : null;
     if (!ask) this.chronAsk = this.chronHow = null;
     if (ask) {
-      const tease = ask.ev.cine ? (ask.cine?.ev?.announceText || `${ask.cine?.ev?.title || ask.name} is about to begin.`) : ask.ev.tease?.(g, ask.why) || 'Something is about to happen.';
-      const c = el('div', 'qcard ready', `<b>The Chronicle: ${esc(ask.name)}</b><p class="pre">${esc(tease)}</p><p class="muted">${esc(ask.where)}, ${ask.start > t ? `${esc(CHR.untilWords(t, ask.start))} (${esc(when(ask))})` : 'now'}.${ask.t - Math.max(t, ask.start) > 1800 ? ` It comes to a head at about ${esc(fmtClock(ask.t))}.` : ''}${this.chronHow ? ` You hear of it because ${esc(this.chronHow)}.` : ''} Go, and the Chronicle takes you there at once: no time passes on the way.${co ? ' (In a shared world, the first player to go has it, played out on their game.)' : ''}</p>
-        <div class="row"><button class="btn" data-cgo="${esc(ask.id)}">Go there now</button><button class="btn" data-cskip="${esc(ask.id)}">Let it happen without me</button><button class="btn" data-close>Decide later</button></div>`);
+      const tease = ask.ev.cine ? (ask.cine?.ev?.nowText || `${ask.cine?.ev?.title || ask.name} is beginning.`) : ask.ev.tease?.(g, ask.why) || 'Something is happening.';
+      const c = el('div', 'qcard ready', `<b>The Chronicle: ${esc(ask.name)}</b><p class="pre">${esc(tease)}</p><p class="muted">Happening now, ${esc(ask.where)}.${this.chronHow ? ` You hear of it because ${esc(this.chronHow)}.` : ''} Go, and the Chronicle takes you there at once: no time passes on the way.${co ? ' (In a shared world, the first player to go has it, played out on their game.)' : ''}</p>
+        <div class="row"><button class="btn" data-cgo="${esc(ask.id)}">Go there now</button><button class="btn" data-cskip="${esc(ask.id)}">Let it happen without me</button><button class="btn" data-close>Decide later</button></div>
+        <p class="muted">${ask.ev.cine ? 'It will not wait for you.' : `Decide later, and it waits for you until about ${esc(fmtClock(t + DECIDE * 60))}.`}</p>`);
       body.appendChild(c);
       c.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => this.close()));
     }
@@ -2236,7 +2237,7 @@ export class UI {
         if (n.state === 'done') {
           html += `<p>${n.seen ? 'You were there.' : 'It happened without you.'} ${esc(n.how === 'story' ? 'It went as the story has it.' : n.note || 'It went its own way.')}</p>`;
         } else if (n.state === 'now') {
-          html += n.open ? `<p>It is ${n.start > t ? `about to begin (${esc(CHR.untilWords(t, n.start))})` : 'going on now'}. The Chronicle takes you there at once.</p>` + can(() => `<div class="row"><button class="btn" data-cgo="${esc(n.id)}">Go there now</button>${S.eventSkip?.[n.id] == null && !n.ev.cine ? `<button class="btn" data-cskip="${esc(n.id)}">Let it happen without me</button>` : ''}</div>`)
+          html += n.open ? `<p>It is happening now. The Chronicle takes you there at once.</p>` + can(() => `<div class="row"><button class="btn" data-cgo="${esc(n.id)}">Go there now</button>${S.eventSkip?.[n.id] == null && !n.ev.cine ? `<button class="btn" data-cskip="${esc(n.id)}">Let it happen without me</button>` : ''}</div>`)
             : `<p class="muted">${esc(n.barred || 'It is going on, but there is nothing of it you can be at.')}</p>`;
         } else if (n.state === 'next') {
           html += `<p>The next of the story's events: it comes ${esc(CHR.untilWords(t, n.start))}.${n.ev.hinge && spoil ? ` <small>Turns on: ${esc(n.ev.hinge)}.</small>` : ''}</p>`;

@@ -364,7 +364,7 @@ test('a lead and a place to act before the Dance of Death: lights in the cemeter
   assert.ok(!h.S.rumors.some((r) => r.id === 'cemetery_lights'), 'no lights once he is dead');
 });
 
-test('an event is put to you before it happens: carry on and it goes by without you; let the time pass and you are told how it went', async () => {
+test('an event is put to you as it happens, not before: carry on and it goes by without you; let the time pass and you are told how it went', async () => {
   const { Live } = await import('../js/game/live.js');
   const { dueSoon } = await_resolve;
   const { PLACES } = await import('../js/world/geo.js');
@@ -376,12 +376,13 @@ test('an event is put to you before it happens: carry on and it goes by without 
     g.live = new Live(g);
     g.mode = 'explore';
     g.player.body.pos.x = PLACES.hollin.x + 20; g.player.body.pos.z = PLACES.hollin.z;
-    until(g, at(0, 13.5));
+    until(g, at(0, 14.7));
     assert.equal(dueSoon(g, g.S.t), null, 'not yet');
-    until(g, at(0, 14));
+    until(g, at(0, 14.75));
     assert.equal(dueSoon(g, g.S.t)?.ev.id, 'hollin_raid');
     g.live.check();
     assert.match(asked.text, /Riders in Imperial armour/);
+    assert.match(asked.text, /It is happening now, right here/);
     assert.deepEqual(asked.opts.map((o) => o.label.split(' (')[0].split(':')[0]), ['Stay and take part', 'Carry on as usual', 'Let the time pass until it is over']);
     assert.equal(dueSoon(g, g.S.t), null, 'asked once');
     asked.opts[pick].fn();
@@ -406,7 +407,7 @@ test('Momon and the Wise King: put it off, say no or wander away, and come to th
     Object.assign(g.entities, { groundY: () => 30, pathBudget: 0, packs: [], makeEnt: (kind, model, x, y, z, o) => ({ kind, model, body: { pos: { x, y, z }, vel: { x: 0, y: 0, z: 0 } }, ...o }), remove() {} });
     g.live = new Live(g); g.mode = 'explore';
     g.player.body.pos.x = 700; g.player.body.pos.z = 690;
-    until(g, at(5, 10.1));
+    until(g, at(5, 13.1));
     for (const id of ['hollin_raid', 'carne_raid', 'sunlight', 'momon_registers']) (g.S.eventAsked ||= {})[id] ??= 1;
     (g.S[mark] ||= {}).hamsuke = g.S.t;
     return g;
@@ -416,16 +417,16 @@ test('Momon and the Wise King: put it off, say no or wander away, and come to th
     const g = fresh(mark);
     go(g, W.x, W.z + 15);
     g.live.check();
-    assert.equal(g.asked.length, 0, 'nobody is there yet at ten');
-    until(g, at(5, 11.2));
+    assert.equal(g.asked.length, 0, 'nobody is there yet at one');
+    until(g, at(5, 13.7));
     g.live.check(); g.live.check();
     assert.equal(g.asked.length, 1, 'put to you once, now that it is going on');
-    assert.match(g.asked[0].text, /It has begun in the Great Forest.*comes to a head at about/s);
+    assert.match(g.asked[0].text, /It is happening now/);
     g.asked[0].opts[0].fn();
     assert.equal(g.live.run?.ev.id, 'hamsuke');
     assert.equal(g.live.run.why, 'joined');
-    assert.ok(g.live.run.actors.momon, 'and Momon is there');
     g.live.update(0.1);
+    assert.ok(g.live.run.actors.momon, 'and Momon is there');
     assert.ok(g.told.some((t) => /Momon is about \d+ blocks to the south/.test(t)), g.told.join(' | '));
     // you wander off, and come back
     go(g, 700, 690); g.live.update(0.1);
@@ -448,15 +449,28 @@ test('Hamsuke of your guild is not in the hollow for Momon to tame, whatever bec
   assert.equal(hamsukeBeaten(g), 'joined');
 });
 
-test('there before an event begins, you are told when its people come', async () => {
-  const { Live } = await import('../js/game/live.js');
+test('every event opens on its turning point: a short opening, that you see from its first moment', async () => {
+  const { LIVE } = await import('../js/sim/live_events.js');
+  const { Live, OPENING } = await import('../js/game/live.js');
   const { EVENT_BY_ID } = await import('../js/sim/director.js');
-  const g = makeGame(), told = [];
-  g.ui.toast = (t) => told.push(t);
+  const g = makeGame();
+  for (const id of Object.keys(LIVE)) {
+    for (const why of [null, ...Object.keys(EVENT_BY_ID[id].altScene || {})]) {
+      const def = LIVE[id](g, why), m = def.beats.map((b) => b.m), turn = def.beats.findIndex((b) => b.scene);
+      assert.ok(m[0] < 0 && -m[0] <= OPENING, `${id}: opens ${-m[0]} minutes before its turning point`);
+      for (let i = 1; i < m.length; i++) assert.ok(m[i] >= m[i - 1], `${id}: beats in order`);
+      for (let i = 1; i <= turn; i++) assert.ok(m[i] - m[i - 1] <= 10, `${id}: nothing for ${m[i] - m[i - 1]} minutes before ${m[i]}`);
+      assert.equal(m[turn], 0);
+    }
+  }
+  // there as it begins: its people come in, their first words said, and it goes at the time the story has it
   g.live = new Live(g); g.mode = 'explore';
-  until(g, at(5, 10.1));
-  assert.ok(g.live.start(EVENT_BY_ID.hamsuke, null));
-  assert.match(told.at(-1) || '', /You are early: they come at about 11:00.*head at about 2:00/);
+  const ev = EVENT_BY_ID.hamsuke, opening = -LIVE.hamsuke(g, null).beats[0].m * 60;
+  until(g, ev.t - opening);
+  g.S.eventJoin = { hamsuke: g.S.t };
+  assert.ok(g.live.start(ev, null));
+  assert.equal(g.live.run.t0, ev.t);
+  assert.equal(g.live.run.i, 0);
 });
 
 test('Six Arms in the royal capital: put to you once the brothel raid is over, near it or not; you see it only near the warehouse', async () => {
@@ -474,6 +488,8 @@ test('Six Arms in the royal capital: put to you once the brothel raid is over, n
   assert.notEqual(dueSoon(g, at(57, 20.9))?.ev.id, 'six_arms', 'not before the brothel raid is over');
   g.player.body.pos.x = 30; g.player.body.pos.z = 40; // across the city from the warehouse
   until(g, at(57, 21.05));
+  assert.notEqual(dueSoon(g, g.S.t)?.ev.id, 'six_arms', 'not before it begins');
+  until(g, ev.t - 20 * 60);
   assert.equal(how(g, 'brain_raid'), 'story');
   assert.deepEqual(started, ['brain_raid'], 'the brothel raid is seen anywhere in the city');
   const far = dueSoon(g, g.S.t);
@@ -539,7 +555,7 @@ test('an event is put to you wherever you are; far off, you are told if it conce
   // every event you can see has its reasons
   for (const id of Object.keys(LIVE)) assert.equal(typeof INVOLVES[id], 'function', id);
   const g = makeGame();
-  until(g, at(1, 9.5));
+  until(g, at(1, 9.82));
   g.mode = 'explore';
   // the raid on Carne at 10:00: far off on the road, nothing; near Carne, asked
   const f = dueSoon(g, g.S.t);
@@ -569,7 +585,7 @@ test('an event is put to you wherever you are; far off, you are told if it conce
   assert.equal(dueSoon(g, g.S.t)?.how, null);
   // what you carry: the Crown of Wisdom puts the Dance of Death to you from anywhere
   const h = makeGame();
-  until(h, at(6, 20.2));
+  until(h, at(6, 20.92));
   h.mode = 'explore';
   assert.equal(dueSoon(h, h.S.t)?.how ?? null, null);
   h.S.inv.push({ id: 'crown_wisdom', n: 1 });

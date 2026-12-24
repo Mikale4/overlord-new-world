@@ -218,12 +218,15 @@ living among or near their own kind; once one has taught you, the other two of y
 - **No separate awakening mentors.** One mentor teaches the whole line, but the awakening does not open by itself: once the advancement is
   maxed, you go back to the mentor who taught it and talk about the true awakening (the owner's rule). So a mentor who dies before then takes
   the awakening too.
-- **Quests, as in DFO (the owner's rule).** Base job mentors and advancement mentors (race ones too) teach through quests. Draft:
-  | Step | When | Quest |
-  |---|---|---|
-  | Base job | when you meet the mentor and they trust you | one short quest that shows what the job is |
-  | Advancement | base maxed (15) | a chain of three: earn their respect, train with them, pass their trial |
-  | True awakening | advancement maxed (10), back to the same mentor | one long quest about the mentor's own story, ending in a hard boss fight and a scene |
+- **Quests, as in DFO, and then you fight the mentor (the owner's rule).** Every mentor, base job and advancement, race ones too, has a quest
+  line; when all of it is done, the last step is a fight with the mentor. Win it and they teach you.
+  | Step | When | Quest line (lengths are a draft) | Ends with |
+  |---|---|---|---|
+  | Base job | the mentor trusts you | one or two short quests that show what the job is | a fight with the mentor, who holds back |
+  | Advancement | base maxed (15) | about three quests: earn their respect, train with them, prove it | a fight with the mentor at full strength |
+  | True awakening | advancement maxed (10), back to the same mentor | one long quest about the mentor's own story | (suggested) a fight with the mentor in the awakened form |
+  Suggested: one against one; a practice bout, so nobody dies or is injured; the mentor fights at your level with the class's own skills, so
+  you see the class before you have it; lose, and you may try again the next day.
 - So 109 mentors in all: 16 for base jobs, 48 for job advancements, 45 for racial advancements.
 - Default until the owner says otherwise: the 16 base job mentors cannot be lost; only advancement mentors can.
 

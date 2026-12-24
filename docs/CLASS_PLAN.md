@@ -18,7 +18,7 @@ filled. They are my picks unless the owner says otherwise.
 - **Bodies:** every racial advancement and awakening has its own model, for all 15 races. Jobs do not change the body.
 - **Names:** advancements and awakenings have a male and a female name where it makes sense (listed below). Names must be ones an average player understands at a glance, and an awakening should not repeat the
   advancement's word.
-- **Guests have only their own classes** (Frieren, Trap Trick, Rudeus, Rimuru: see "Guests and story companions"). "Vampire Hunter" is kept free for a future
+- **Guests have only their own classes, but for Frieren, who has generic ones and the elf's as well** (Frieren, Trap Trick, Rudeus, Rimuru: see "Guests and story companions"). "Vampire Hunter" is kept free for a future
   guest of the owner's.
 - Existing saves must keep working; existing player characters start again at level 1 (see below).
 
@@ -380,20 +380,30 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
 - A world already far along may have lost some mentors for good before its players ever look for them.
 
 ## Guests and story companions (the owner's rules)
-- **Guests have only classes of their own, 100 levels of them.** No generic class. At level 100 they have all of it, so there is nothing to mix (but for Trap Trick, who has 120 levels to choose 100 from).
+- **Guests have only classes of their own, 100 levels of them** (Frieren is the exception, see below). No generic class. At level 100 they have all of it, so there is nothing to mix (but for Trap Trick, who has 120 levels to choose 100 from).
   | Guest | Own levels today | To do |
   |---|---|---|
   | Rimuru | 100, on one road | four lines side by side, see below |
   | Trap Trick | 120 | nothing |
-  | Frieren | 80 (the rest is Arcane Magic Caster 15, Archmage 5, Warrior 1, Alchemist 1) | (suggested) Flamme's Apprentice 15 as her first class, Demon Slayer 5 as her last: 100 |
+  | Frieren | 80 (the rest is Arcane Magic Caster 15, Archmage 5, Warrior 1, Alchemist 1) | keeps all nine, and gains generic classes and the elf's: see below |
   | Rudeus | 85 (the rest is Arcane Magic Caster 15) | (suggested) Water Mage 15 as his first class: 100 |
+  **Frieren (the owner changed this; approved): her own classes, generic ones and the elf's, each all the way to the true awakening.** 170 levels
+  to choose from, and the cap is still 100, so the player chooses her build, as with Trap Trick:
+  - Generic: Arcane Mage 15, Elemental Mage 10, Archmage 5; Alchemist 15 and Seer 15 as bases only. No other generic class (no Chronomancer,
+    Illusionist, Cleric, Black Mage or weapon class).
+  - Her own: all nine, 80 levels, up to the last (Grand Magus, Transcendent Mage). They do not count against her one generic true awakening. Where one
+    asks for Arcane Magic Caster 15 today it asks for Arcane Mage 15; Archmage 5 stays Archmage 5.
+  - Race: she is an elf like any other, with no race of her own: Elf 15, then any one of the elf's three lines (Wood Elf, High Elf, Grove Keeper) and its
+    awakening. (review) High Elf and Ancient Elf is what she takes unless the player chooses otherwise.
+  - She keeps her own looks whatever elf line she takes (the evolved elf bodies are not used on her). The 10% HP her one Warrior level gave moves into her own classes.
+  - Flamme's Apprentice and Demon Slayer are dropped: they were only there to bring her to 100.
   **Rimuru changes to four lines, side by side (approved), 100 in all;** the player chooses which one grows, from level 1:
   Slime 15, Demon Slime 10, Master Slime 5 (body, healing, evolution); Predator 15, Gluttony 10, Beelzebuth 5 (devouring, absorbing skills);
   Great Sage 15, Raphael 5 (magic, MP, fusing skills); Storm Dragon's Friend 20 (black lightning and black flame). It replaces the one road of
   seven stages he has today. He keeps every skill he has and still absorbs skills from monsters. While he wanders alone he grows by himself.
   (review) His bodies follow his whole level, as today (human shape at 5, the last one at 75), whichever lines he grows: a slime cannot hold a sword.
   **Rimuru and swords (the owner's rule, in the game since #381).** Any sword in his hands uses Intelligence in place of whatever it used before.
-  Whatever the generic classes gave them (spells, and Frieren's +10% HP from Warrior) moves into the new ones, so nobody gets weaker.
+  Whatever the old generic classes gave them (spells, and Frieren's +10% HP from Warrior) moves into the new ones, so nobody gets weaker.
 - **Story companions follow the same rules as players and created characters** (the owner's rule): several maxed base classes, advancements
   from one base only (all three may be mastered), one true awakening, one race line. They get only classes that make sense for them, in a
   fixed set that comes to exactly 100. **The player still chooses which of those classes each level goes into** (the owner's rule).

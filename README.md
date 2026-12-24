@@ -3621,7 +3621,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Ainz:** The Goal of All Life Is Death (free, once a battle: his next instant death also takes the undead,
     constructs and bosses, and is twice as likely; a boss at its plain odds; never a World Item's bearer). **Whoever
     that death touches and does not kill at once has a clock over them, and dies when it runs out,** whatever their level
-    and whatever would hold off a blow: 5 rounds after True Death, 6 after Grasp Heart, 7 after Death, 8 after Cry
+    and whatever would hold off a blow: 2 rounds after True Death, 3 after Grasp Heart, 4 after Death, 8 after Cry
     of the Banshee, 10 after Despair Aura V, 15 after Iä Shub-Niggurath. Cry of the Banshee and Despair Aura V reach
     several at once, so each has half the chance to kill at once that it used to. Win before then, or raise them after. The cash-shop
     hourglass (free, once: his super-tier spells are ready again), True Dark, Cry of the Banshee, Pantheon, Creation,

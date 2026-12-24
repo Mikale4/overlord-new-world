@@ -25,7 +25,7 @@ export const TOMB_ABILITIES = {
     'Ainz Ooal Gown\'s. A wail that carries death in it goes out from the caster in a ring. A living enemy that hears it may simply die.'),
   goal_of_all_life: story('The Goal of All Life Is Death', 'buff', { school: 'racial', quick: true, uses: 1, target: 'self', selfStatus: [['eclipse', 1, 3]],
     facts: ['The next instant death works on anything: undead, constructs, bosses', 'Twice as likely (a boss: at its plain odds)', 'Whoever it touches and does not kill at once dies when their clock runs out, whatever their level',
-      'Rounds on the clock: True Death 5, Grasp Heart 6, Death 7, Cry of the Banshee 8, Despair Aura V 10, Iä Shub-Niggurath 15', 'Nothing takes the clock away; one who dies of it can still be brought back'] },
+      'Rounds on the clock: True Death 2, Grasp Heart 3, Death 4, Cry of the Banshee 8, Despair Aura V 10, Iä Shub-Niggurath 15', 'Nothing takes the clock away; one who dies of it can still be brought back'] },
     'Ainz Ooal Gown\'s, the hidden strength of an Eclipse. A clock opens behind him. The next instant death he calls takes even what has no life to end: the undead, constructs, and those too great to be killed at a word. Whoever lives through it has a clock of their own from then on, and dies when it runs out. Only a World Item\'s bearer is safe from it.'),
   cash_hourglass: story('Cash-Shop Hourglass', 'buff', { school: 'racial', quick: true, uses: 1, target: 'self', tombAct: 'hourglass',
     facts: ['Every super-tier spell already cast is ready again', 'Four super-tier spells a battle at most'] },
@@ -299,7 +299,7 @@ export const TOMB_ABILITIES = {
 // The Goal of All Life Is Death (the owner's rule): whoever the instant death it is spent on does not kill at once dies
 // this many of their own turns later (rpg/tombarts.js). One alone is taken sooner, a whole field later. (In the story
 // it is twelve seconds, whatever the spell.)
-export const CLOCK = { true_death: 5, grasp_heart: 6, death: 7, cry_of_the_banshee: 8, despair_aura_v: 10, ia_shub_niggurath: 15 };
+export const CLOCK = { true_death: 2, grasp_heart: 3, death: 4, cry_of_the_banshee: 8, despair_aura_v: 10, ia_shub_niggurath: 15 };
 
 // what the statuses above are called, and what they do (data/abilities.js STATUS_NAMES, STATUS_HELP)
 export const TOMB_STATUS_NAMES = { eclipse: 'The Goal of All Life', deathclock: 'Death\'s Clock', mist: 'Mist Form', mdef_down: 'Magic defence down', dimlock: 'Space locked' };

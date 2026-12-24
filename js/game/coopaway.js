@@ -509,7 +509,7 @@ export class CoopAway {
   takenToday(key) { return this.entry(key)?.taken?.[this.C.meKey] === dayOf(this.S.t); }
   pickChance() {
     const c = this.S.player, A = CH.effAttrs(c);
-    const p = 0.25 + (A.dex - 10) * 0.04 + (c.skills?.stealth || 0) / 200 + ((c.classes.thief || 0) + (c.classes.assassin || 0) + (c.classes.ninja || 0)) * 0.04 - 0.15; // (as an adventurer's: game/dialogue.js pickChance)
+    const p = 0.25 + (A.dex - 10) * 0.04 + (c.skills?.stealth || 0) / 200 + CH.thiefLevels(c) * 0.04 - 0.15; // (as an adventurer's: game/dialogue.js pickChance)
     return clamp(p, 0.05, 0.95);
   }
   // Why you cannot attack it now, or null.

@@ -539,7 +539,7 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   | Who | Race line | Job line | Other bases |
   |---|---|---|---|
   | Brain | Human, Survivor, Immortal | Swordsman; Samurai + Duelist; Sword Saint | Warrior, Thief |
-  | Clementine | Human, Champion, Heroine | Thief; Assassin + Phantom Thief (she stole the Crown of Wisdom); Nightblade | Swordsman, Warrior |
+  | Clementine | Human, Champion, Heroine | Thief; Assassin + Phantom Thief (she stole the Crown of Wisdom); Nightblade | Swordsman, Warrior, **Cleric** (the owner's choice: in *Mass for the Dead* another timeline's Clementine is a saint; 115 levels to choose from, so the player leaves 15 out) |
   | Hamsuke | Magical Beast, Warbeast, Elder Beast | Warrior; Warlord + Berserker; Conqueror (she ruled the south of the forest) | Knight, Druid |
   | Zenberu | Lizardman Warrior, Lizardman Champion, Lizardman Elder | Martial Artist; Monk + Brawler; Enlightened One | Warrior, Ranger |
   | Hekkeran | Human, Survivor, Immortal | Warrior; Weapon Master + Warlord; Thousand Arms | Swordsman, Thief |

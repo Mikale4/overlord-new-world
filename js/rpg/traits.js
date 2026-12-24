@@ -2,6 +2,9 @@
 // The combat engine reads these; the UI shows the same text in character creation, on the
 // character sheet and in battle.
 
+import { OVERHAUL } from '../data/overhaul.js';
+import { TREE_CLASSES } from '../data/tree.js';
+
 export const TRAITS = {
   zoc: { name: 'Zone of Control', desc: 'Enemies that walk away from you get a free strike in the back (one per round). Each extra copy of this trait (from a racial passive or a personality) gives one more free strike a round.' },
   guardstance: { name: 'Guard Stance', desc: 'Ending your turn without acting raises your guard: +50% counter-attack chance and full-strength strikes against anyone slipping past. Each extra copy adds another +50% counter chance.' },
@@ -65,6 +68,28 @@ export const CLASS_TRAITS = {
   eclipse: ['focus'],
 };
 
+// The jobs of the class tree (data/tree.js): a base has what its old class had, and most advancements add the one trait
+// that is most their own (a trait a class gives twice still counts once, so none repeats its base's).
+const TREE_TRAITS = {
+  jb_martial: ['combo', 'flow', 'deflect', 'slippery'], ja_monk: ['guardstance'], ja_brawler: ['fury'], ja_grappler: ['zoc'],
+  jb_ranger: ['overwatch', 'highground'], ja_gunner: ['steadyaim'], ja_beast_tamer: ['wild'], ja_sharpshooter: ['steadyaim'],
+  jb_knight: ['zoc', 'guardstance', 'block'], ja_paladin: ['overheal'], ja_dark_knight: ['fury'], ja_defender: ['deflect'],
+  jb_warrior: ['zoc', 'fury'], ja_berserker: ['opportunist'], ja_warlord: ['guardstance'], ja_weapon_master: ['flow'],
+  jb_swordsman: ['zoc', 'guardstance'], ja_samurai: ['iaido'], ja_duelist: ['slippery'], ja_blade_dancer: ['flow'],
+  jb_lancer: ['zoc', 'flow'], ja_dragoon: ['slippery'], ja_halberdier: ['guardstance'], ja_javelineer: ['highground'],
+  jb_thief: ['ambush', 'slippery', 'opportunist'], ja_assassin: ['combo'], ja_ninja: ['flow'], ja_phantom_thief: ['deflect'],
+  jb_arcane: ['focus'], ja_chronomancer: ['flow'], ja_illusionist: ['slippery'],
+  jb_black: ['focus'], ja_necromancer: ['wild'], ja_warlock: ['spiritbound'], ja_voidcaller: ['deflect'],
+  jb_red: ['zoc', 'focus'], ja_magic_sword: ['guardstance'], ja_sage: ['overheal'], ja_arcane_archer: ['highground', 'steadyaim'],
+  jb_cleric: ['overheal'], ja_spiritualist: ['virtuoso'], ja_exorcist: ['zoc'],
+  jb_druid: ['wild'], ja_shaman: ['spiritbound'], ja_summoner: ['focus'], ja_shapeshifter: ['fury'],
+  jb_seer: ['focus'], ja_stargazer: ['highground'], ja_fortune: ['slippery'],
+  jb_bard: ['virtuoso', 'slippery'], ja_dancer: ['flow'], ja_war_drummer: ['guardstance'],
+  jb_alchemist: ['brew'], ja_transmuter: ['focus'],
+  jb_engineer: ['overwatch', 'steadyaim'], ja_artificer: ['focus'], ja_golemsmith: ['wild'],
+};
+if (OVERHAUL) for (const [id, l] of Object.entries(TREE_TRAITS)) if (TREE_CLASSES[id]) CLASS_TRAITS[id] = l;
+
 // How each base class plays, shown in character creation.
 export const CLASS_STYLE = {
   fighter: { role: 'Front line · defender', style: 'Holds the line. Enemies who try to walk past you get struck; guard instead of attacking to counter everything that comes at you. Shove foes into walls and each other.' },
@@ -81,6 +106,26 @@ export const CLASS_STYLE = {
   bard: { role: 'Support · controller', style: 'Sings from the second rank: songs that make your friends hit harder, heal over time and move faster, and lullabies, mockery and charm that take foes out of the fight. Slips away from melee without provoking free strikes.' },
   shaman: { role: 'Support · hexer', style: 'Curses the strongest foe, calls an ancestor spirit and draws circles that cleanse your friends and give back their MP. Spirit healing works on the living and the undead, so a shaman can mend any party. Its curses cling a turn longer.' },
 };
+
+// ... and each base job of the class tree, shown by a mentor and in battle.
+if (OVERHAUL) Object.assign(CLASS_STYLE, {
+  jb_martial: { role: 'Skirmisher · duelist', style: CLASS_STYLE.monk.style },
+  jb_ranger: { role: 'Ranged · marksman', style: CLASS_STYLE.ranger.style },
+  jb_knight: { role: 'Front line · defender', style: 'Holds the line behind a shield. Enemies who try to walk past you get struck, and guarding instead of attacking turns their blows back on them.' },
+  jb_warrior: { role: 'Front line · aggressor', style: CLASS_STYLE.warrior.style },
+  jb_swordsman: { role: 'Front line · duelist', style: 'Fights blade to blade. Nobody walks away from you for free, and a turn spent on guard makes every counter-attack likelier and full-strength.' },
+  jb_lancer: { role: 'Front line · reach', style: 'Strikes from a step further out than anyone with a sword, then takes two steps away again before the answer comes.' },
+  jb_thief: { role: 'Skirmisher · striker', style: CLASS_STYLE.thief.style },
+  jb_arcane: { role: 'Ranged · spellcaster', style: CLASS_STYLE.mage.style },
+  jb_black: { role: 'Ranged · curses and the dead', style: 'Weakens, frightens and drains, and grows stronger as the other side falls apart. Stand still to focus your spells for extra power.' },
+  jb_red: { role: 'Front line · blade and spell', style: 'Cuts and casts in the same fight, with Intelligence behind both. Close enough to hold a foe, clever enough not to need to.' },
+  jb_cleric: { role: 'Support · healer', style: CLASS_STYLE.cleric.style },
+  jb_druid: { role: 'Control · summoner', style: CLASS_STYLE.druid.style },
+  jb_seer: { role: 'Support · foresight', style: 'Reads what is about to happen and tells your side first: foes easier to hit, friends harder to, and stars where they are needed.' },
+  jb_bard: { role: 'Support · controller', style: CLASS_STYLE.bard.style },
+  jb_alchemist: { role: 'Support · bomber', style: CLASS_STYLE.alchemist.style },
+  jb_engineer: { role: 'Ranged · builder', style: 'Puts machines on the field and lets the enemy walk into them. Shoot before you move: steady hands aim best.' },
+});
 
 const ZOC_MONSTERS = new Set(['soldier', 'guard', 'imperial', 'mercenary', 'merc_captain', 'knight_disguised', 'hobgoblin', 'ogre', 'troll', 'skeleton_warrior', 'death_knight', 'lizardman', 'gazef', 'brain', 'cocytus', 'shalltear']);
 export function monsterTraits(id, m) {
@@ -125,9 +170,24 @@ export function charTraits(classes) {
   return t;
 }
 
+// How each job of the class tree plays on its own: by its base, but for the advancements that change it.
+const TREE_AI = { jb_martial: 'flanker', jb_ranger: 'brute', jb_knight: 'defender', jb_warrior: 'brute', jb_swordsman: 'defender', jb_lancer: 'brute', jb_thief: 'flanker', jb_arcane: 'caster', jb_black: 'caster', jb_red: 'brute',
+  jb_cleric: 'support', jb_druid: 'caster', jb_seer: 'support', jb_bard: 'support', jb_alchemist: 'caster', jb_engineer: 'caster', ja_sage: 'caster', ja_shaman: 'support', ja_shapeshifter: 'brute', ja_exorcist: 'brute', ja_samurai: 'brute', ja_grappler: 'defender', ja_warlord: 'defender' };
+// The job of the tree someone is (the line with the most levels), or null.
+export function treeTop(classes) {
+  const n = {};
+  for (const [k, l] of Object.entries(classes || {})) { const T = TREE_CLASSES[k]?.tree; if (T?.side === 'job') n[T.root] = (n[T.root] || 0) + l; }
+  return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+}
 // Default battle behaviour for a character driven by the AI (companions on 'acts alone').
 export function charAI(classes, ranged) {
   const lv = (k) => classes?.[k] || 0;
+  const root = OVERHAUL && treeTop(classes);
+  if (root) {
+    if (ranged && !['support', 'caster'].includes(TREE_AI[root])) return 'skirmish';
+    const adv = Object.keys(classes).filter((k) => TREE_CLASSES[k]?.tree.step === 'adv' && TREE_CLASSES[k].tree.root === root && TREE_AI[k]).sort((a, b) => lv(b) - lv(a))[0];
+    return TREE_AI[adv] || (root === 'jb_engineer' && ranged ? 'skirmish' : TREE_AI[root]);
+  }
   const best = Object.entries(classes || {}).filter(([k]) => CLASS_TRAITS[k]).sort((a, b) => b[1] - a[1])[0]?.[0] || 'fighter';
   if (ranged) return 'skirmish';
   if (['cleric', 'priest'].includes(best) || lv('cleric') + lv('priest') > 3) return 'support';

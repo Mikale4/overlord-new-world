@@ -1118,7 +1118,7 @@ function weaponGrid(type, metal) {
       }
       break;
     }
-    case 'axe': g.box(0, 0, -8, 0, 0, 26, (x, y, z) => ((z & 7) === 0 ? WOOD_D : WOOD_L)); for (let z = 20; z <= 27; z++) for (let y = 1; y <= 7 - Math.abs(z - 23.5) * 0.5; y++) g.set(0, y, z, y > 5 ? ml : m); g.box(-1, -1, 22, 1, 1, 25, md); break;
+    case 'axe': g.box(0, 0, -8, 0, 0, 26, (x, y, z) => ((z & 7) === 0 ? WOOD_D : WOOD_L)); for (let z = 20; z <= 27; z++) for (let y = 1; y <= 7 - Math.abs(z - 23.5) * 0.5; y++) g.set(0, -y, z, y > 5 ? ml : m); g.box(-1, -1, 22, 1, 1, 25, md); break; // (the edge down, -y: toward the foe, as a katana's)
     case 'greataxe': g.box(0, 0, -16, 0, 0, 34, (x, y, z) => ((z & 7) === 0 ? WOOD_D : WOOD)); for (const s of [1, -1]) for (let z = 24; z <= 35; z++) for (let y = 1; y <= 10 - Math.abs(z - 29.5) * 0.6; y++) g.set(0, s * y, z, y > 8 ? ml : m); g.box(-1, -1, 26, 1, 1, 33, md); g.set(0, 0, 36, ml); break;
     case 'mace': case 'holy': {
       const head = type === 'holy' ? 0xf0e8d0 : m;
@@ -1182,7 +1182,7 @@ function weaponGrid(type, metal) {
       }
       break;
     }
-    case 'wand': g.box(0, 0, -2, 0, 0, 12, 0x2a2420); g.set(0, 0, 13, BRASS); g.set(0, 0, 14, glow(0xf0d060)); break;
+    case 'wand': g.box(0, 0, -5, 0, 0, 12, 0x2a2420); g.set(0, 0, -6, BRASS); wrap(-4, -1); g.set(0, 0, 13, BRASS); g.set(0, 0, 14, glow(0xf0d060)); break;
     case 'katana': {
       // the tsuka: a long hilt bound in black silk over white rayskin, a diamond of white showing between the turns,
       // capped by an iron kashira; a round iron tsuba; a brass habaki; then the curved single-edged blade, its edge
@@ -1345,7 +1345,7 @@ export function clearFolkCache() { CACHE.clear(); }
 function handLow(M, r) { let lowY = 99; M.parts.fArmL.grid.each((x, y) => { if (y < lowY && Math.abs(x - r.armX) <= 1) lowY = y; }); return lowY; }
 function finish(M, r, lowY, extras, own) {
   let topY = 0; for (const n of ['head', 'hat']) if (M.parts[n]) M.parts[n].grid.each((x, y) => { if (y > topY) topY = y; });
-  return { ...meshModel(M, own), r: { Hp: r.Hp, E: r.E, Wr: r.Wr, B: r.B, HR: r.HR, armX: r.armX, dC: r.b.dC, big: r.kind === 'big' || r.kind === 'bigwoman', skirt: r.skirtK || null, top: (topY + 1) * S }, hand: lowY + 2.2, extras };
+  return { ...meshModel(M, own), r: { Hp: r.Hp, E: r.E, Wr: r.Wr, B: r.B, HR: r.HR, W: r.W, armX: r.armX, dC: r.b.dC, big: r.kind === 'big' || r.kind === 'bigwoman', skirt: r.skirtK || null, top: (topY + 1) * S }, hand: lowY + 2.2, extras };
 }
 
 const sigGeo = (id) => cachedGeo('w:sig:' + id, () => VX.meshGrid(signatureGrid(id), S, {}));

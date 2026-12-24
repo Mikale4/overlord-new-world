@@ -1249,7 +1249,7 @@ export class Game {
   stealthMul() {
     const c = this.S.player, S = this.S;
     if ((S.unknowableUntil || 0) > S.t) return 0.05; // Perfect Unknowable: nothing perceives you
-    return (c.classes.thief || c.classes.assassin || c.classes.ninja ? 0.7 : 1) * (RACES[c.race]?.stealth || 1) * (this.riding || outAsDragon(c) ? HR.NOTICED : 1) * ((S.odorlessUntil || 0) > S.t ? 0.5 : 1);
+    return (CH.thiefLevels(c) ? 0.7 : 1) * (RACES[c.race]?.stealth || 1) * (this.riding || outAsDragon(c) ? HR.NOTICED : 1) * ((S.odorlessUntil || 0) > S.t ? 0.5 : 1);
   }
   // How much you carry before it slows you: 60, and 40 more while a Floating Board follows you.
   // what you can carry: 60, more under Floating Board, and more with an Infinite Backpack (data/canon_items.js; one
@@ -3260,12 +3260,9 @@ export class Game {
     if (!R || (!S.guild && !lair) || was?.guildNPC || S.companions[id]) return null;
     if (was && (!R.world || !was.alive)) return null;
     const c = was?.traveler || CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { ...(!R.preset && !R.monster && was ? worldLook(was) : {}), sex: R.sex }, karma: R.karma, bio: R.bio, personality: R.personality, fixedKit: true });
-    for (const [cls, n] of R.classes) for (let i = 0; i < n; i++) {
-      if (!Object.keys(c.classes).length) CH.addClassLevel(c, cls, true);
-      else { c.pendingLevels++; CH.addClassLevel(c, cls); }
-    }
-    CH.creditClassDeeds(c); // what their classes asked of them, done before they met you
     for (const [slot, it] of Object.entries(R.equip || {})) if (ITEMS[it]) { c.equip[slot] = it; this.gotCanon(it); }
+    CH.takeClasses(c, R.classes);
+    CH.creditClassDeeds(c); // what their classes asked of them, done before they met you
     for (const a of R.learned || []) if (ABILITIES[a] && !c.learned.includes(a)) c.learned.push(a);
     for (const [k, v] of Object.entries(R.skills || {})) c.skills[k] = Math.max(c.skills[k] || 0, v);
     c.traits = PER.cleanTraits(R.traits);
@@ -4032,7 +4029,7 @@ export class Game {
     const race = RACES[S.player.race];
     const lvl = (S.player.skills[skill] || 0) * (race.craft?.[skill] || 1);
     if (Math.random() < lvl / 120) n++;
-    if (b === B.HERB && (S.player.classes.ranger || S.player.classes.druid)) n++;
+    if (b === B.HERB && (CH.levelsAs(S.player, 'ranger') || CH.levelsAs(S.player, 'druid'))) n++;
     CH.invAdd(S.inv, drop, n);
     CH.raiseSkill(S.player, skill, isOre ? 2 : 1);
     if (!isRock) CH.addDeed(S.player, isOre ? 'ore' : 'herbs', n);
@@ -4185,7 +4182,7 @@ export class Game {
       S.chests[o.key] === chest && o.key === wildChestKey(o.cache) && guestCacheAvailable(S, o.cache));
   }
   // Your hands at a lock: the Lockpicking skill, Dexterity, and the thieving classes.
-  thiefish(c = this.S.player) { return ['thief', 'assassin', 'ninja'].some((k) => (c.classes?.[k] || 0) > 0); }
+  thiefish(c = this.S.player) { return CH.thiefLevels(c) > 0; }
   lockChance(grade, c = this.S.player) { return lockChance(grade, c.skills?.lockpicking || 0, CH.effAttrs(c).dex, this.thiefish(c)); }
   forceChance(grade, c = this.S.player) { return forceChance(grade, CH.effAttrs(c).str); }
   // Who in the party is at the lock (c): you, or a teammate. A teammate gets CHEST_TRIES tries at a chest, picking and
@@ -4502,6 +4499,7 @@ export class Game {
       c = CH.newCharacter({ id: n.id, name: n.name, race: n.race || 'human', sex: n.sex, look: { ...(n.look || {}) }, cls: R.cls, karma: n.karma || 0 });
       for (let i = 1; i < (R.lvl || 1); i++) { CH.gainXP(c, CH.xpToNext(CH.totalLevel(c))); CH.addClassLevel(c, R.cls); }
       for (const [slot, id] of Object.entries(R.equip || {})) if (ITEMS[id]) c.equip[slot] = id;
+      CH.suitSkills(c);
       c.tactic = 'manual';
       CH.restore(c);
       S.companions[n.id] = c;
@@ -7967,7 +7965,7 @@ export class Game {
         for (let k = 1; k < m.lvl; k++) { CH.gainXP(c, CH.xpToNext(CH.totalLevel(c))); CH.addClassLevel(c, m.cls); }
         const [w, b, off] = GEAR[m.cls][tier];
         if (ITEMS[w]) c.equip.main = w; if (ITEMS[b]) c.equip.body = b; if (off && ITEMS[off]) c.equip.off = off;
-        c.tactic = 'balanced'; CH.restore(c);
+        CH.suitSkills(c); c.tactic = 'balanced'; CH.restore(c);
         return c;
       });
       return { name: `${P.team.replace(/^the /, 'The ')}, a ${P.rank} team`, chars, units: chars.map((c) => unitFromChar(c, 'enemy', { uid: c.id })) };
@@ -8043,7 +8041,7 @@ export class Game {
   // You beat a challenger. They train between tries: a few real levels each time.
   lairChallengeWon(id, choice) {
     const S = this.S, c = S.companions[id], r = LR.challengeBeaten(S, id, S.t, choice);
-    if (r.grow && c) { const cls = Object.keys(c.classes)[0] || 'warrior'; for (let i = 0; i < r.grow; i++) { c.pendingLevels++; CH.addClassLevel(c, cls); } if (S.npcs[id]) S.npcs[id].lvl = CH.totalLevel(c); }
+    if (r.grow && c) { const cls = Object.keys(c.classes)[0] || 'warrior'; if (OVERHAUL) c.pendingLevels += CH.spreadLevels(c, r.grow, CH.classPlan(c, cls)); else for (let i = 0; i < r.grow; i++) { c.pendingLevels++; CH.addClassLevel(c, cls); } if (S.npcs[id]) S.npcs[id].lvl = CH.totalLevel(c); }
     if (choice === 'kill') this.lairGone(id, 'Challenged you for your lair, and you killed them for it', true);
     else if (choice === 'exile') this.lairGone(id, 'Challenged you for your lair, lost, and was driven out');
     if (c) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.3)); c.injured = Math.max(c.injured || 0, 2); }

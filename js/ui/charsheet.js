@@ -52,7 +52,7 @@ export const STATS = [
   { k: 'heal', n: 'Healing power', ic: 'heart', fam: 'holy', cap: 230, pw: 0.7, show: (d) => d.maxMp > 0, d: 'The strength of healing and of divine spells: Wisdom and divine caster levels.' },
   { k: 'natk', n: 'Nature power', ic: 'leaf', fam: 'holy', cap: 170, pw: 0.7, show: (d) => d.cast.nature > 0, d: 'The strength of nature spells: Wisdom and nature caster levels.' },
   { k: 'worship', n: 'Worship power', ic: 'sun', fam: 'holy', cap: 170, pw: 0.7, show: (d) => d.worship > 0, d: 'What a Spiritualist\'s prayers and chants work with: 60% of Healing power and 60% of Presence.' },
-  { k: 'pres', n: 'Presence', ic: 'note', fam: 'fate', cap: 170, pw: 0.7, show: (d, c) => d.worship > 0 || c.classes?.bard > 0, d: 'What a Bard\'s songs and a Spiritualist\'s worship work with: Charisma, level and Bard levels.' },
+  { k: 'pres', n: 'Presence', ic: 'note', fam: 'fate', cap: 170, pw: 0.7, show: (d, c) => d.worship > 0 || CH.bardLevels(c) > 0, d: 'What a Bard\'s songs and a Spiritualist\'s worship work with: Charisma, level and Bard levels.' },
   { k: 'patk', n: 'Technique', ic: 'gear', fam: 'might', cap: 120, pw: 0.7, d: 'How well your weapon techniques stun, bleed, knock down and the like: your weapon\'s attribute and your battle training.' },
   { k: 'fort', n: 'Fortitude', ic: 'guard', fam: 'guard', cap: 85, pw: 0.7, d: 'Resistance to being stunned, poisoned, knocked down or bled: Constitution and level.' },
   { k: 'regen', n: 'Regeneration', ic: 'drop', fam: 'life', cap: 0.1, pw: 0.7, show: (d) => d.regen > 0, txt: (d) => `${Math.round(d.regen * 1000) / 10}%`, sub: () => 'of HP back every turn', d: 'HP that comes back by itself, every turn of a battle.' },

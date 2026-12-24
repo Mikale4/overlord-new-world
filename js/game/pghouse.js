@@ -14,7 +14,7 @@
 //
 // Every game builds a house team the same way from its id, so the save program keeps only its name, level and
 // rating. HOUSE_VER goes up whenever the list changes; a game that knows a newer list than the ladder has sends it.
-import { raising, loyal } from '../rpg/wards.js';
+import { raising } from '../rpg/wards.js';
 import { RACES, RACE_ORDER } from '../data/races.js';
 import { CLASSES, BASE_CLASSES, TEMPEST } from '../data/classes.js';
 import { FAMILY } from '../data/raceclass.js';
@@ -346,10 +346,11 @@ const OWN = {
 function ownChar(m) {
   const B = OWN[m.own], c = CH.newCharacter({ id: 'hc_' + m.own, name: B.name, race: B.race, sex: B.sex, look: { seed: 'hc_' + m.own, sex: B.sex }, karma: B.karma, attrs: B.attrs, fixedKit: true, rollSeed: CH.seedOf(m.own) });
   c.paid = 0; // (a point to spend every fourth level, as anyone's: rpg/character.js payAttrPoints)
-  for (const [cls, n] of B.classes) for (let i = 0; i < n; i++) CH.addClassLevel(c, cls, true);
+  CH.takeClasses(c, B.classes, { first: true });
   CH.payAttrPoints(c);
   for (let k = 0; k < 40 && (c.attrPoints || 0) > 0; k++) CH.spendAttr(c, B.spend[k % B.spend.length]);
   for (const [slot, it] of Object.entries(B.equip)) { const id = Array.isArray(it) ? bestOf(it, m.lvl) : workUp(it, m.lvl); if (ITEMS[id]) c.equip[slot] = id; }
+  CH.suitSkills(c);
   c.preset = B.preset; c.tactic = 'balanced';
   if (B.suit) c.suit = B.suit; // (a suit of their own, parked beside them in a fight: rpg/frames.js)
   CH.restore(c);
@@ -362,11 +363,8 @@ const npcRec = (m) => NAMED_NPCS.find((x) => x.id === m.npc) || (m.rec && { id: 
 function recruitChar(id) {
   const R = STORY_RECRUITS[id];
   const c = CH.newCharacter({ id: 'hc_' + id, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex }, karma: R.karma, fixedKit: true, rollSeed: CH.seedOf(id) });
-  for (const [cls, n] of R.classes) for (let i = 0; i < n; i++) {
-    if (!Object.keys(c.classes).length) CH.addClassLevel(c, cls, true);
-    else { c.pendingLevels++; CH.addClassLevel(c, cls); }
-  }
   for (const [slot, it] of Object.entries(R.equip || {})) if (ITEMS[it]) c.equip[slot] = it;
+  CH.takeClasses(c, R.classes);
   for (const a of R.learned || []) if (ABILITIES[a] && !c.learned.includes(a)) c.learned.push(a);
   if (R.preset) c.preset = R.preset;
   if (R.monster) c.monster = R.monster;
@@ -462,7 +460,9 @@ const FATES = {
 const WARDS = {
   enri: () => true,
   tomb: () => true,
-  nfirea: (S) => !!S && loyal(S, 'nfirea'), // (owner's rule: all of Darkness are the Sorcerer King's)
+  // (owner's rule: all of Darkness are the Sorcerer King's) from the morning Momon takes his job; lost to the story
+  // before that, he is gone, and Enri stands in. (Killed by a player he is raised whenever it was: raising, below.)
+  nfirea: (S) => S?.arcsDone?.herb_trip != null && S.eventPending?.herb_trip == null,
   hamsuke: (S) => !!S?.flags?.['hamsuke.gone'] && !S.flags['hamsuke.player'], // Momon tamed her (sim/director.js hamsuke)
 };
 // first: you got to them before the story did, so they were never the team's (alive and not with you: elsewhere)

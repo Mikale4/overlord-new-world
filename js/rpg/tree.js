@@ -3,9 +3,10 @@
 //   awakening 10 levels of the advancement and the same mentor's word. Any number of bases; advancements from one base
 //   only; one job awakening. A race's line is its own people's: the base they are born with, one advancement, and that
 //   advancement's awakening. What each level teaches is always chosen, from three (data/treekit.js).
-import { TREE_CLASSES, TREE, SLOTS_AT, isTree, raceBase } from '../data/tree.js';
+import { TREE_CLASSES, TREE, SLOTS_AT, WAS, isTree, raceBase, raceTree } from '../data/tree.js';
 import { treeOptions } from '../data/treekit.js';
 import { WYRM, elementGrowth } from '../data/wyrm.js';
+import { followsOf, roadFor } from '../data/follows.js';
 
 const sexOf = (c) => (c?.sex === 'f' ? 'f' : 'm');
 export const treeRace = (race) => !!raceBase(race);
@@ -34,8 +35,8 @@ export function treeStatus(c, id, ctx = {}, race = c.race) {
   const bar = (why) => ({ id, ok: false, barred: true, why, reqs: [{ ok: false, text: why }], cur });
   if (c.follows && !c.follows.includes(id) && !cur) return bar(`${c.name} does not follow this path`);
   if (T.side === 'race') {
-    const R = TREE.race[T.root];
-    if (R.race !== race) return bar('Another people\'s');
+    const R = raceTree(T.root);
+    if (R.race !== race && !c.follows?.includes(id)) return bar('Another people\'s');
     if (T.step === 'base') return { id, ok: true, reqs: [], cur }; // born with it
     const taken = held(c, 'race', 'adv').find((k) => k !== (T.step === 'adv' ? id : T.up));
     if (taken) return bar(`${nm(c, taken)} is the line taken: a people's line is walked once`);
@@ -48,7 +49,7 @@ export function treeStatus(c, id, ctx = {}, race = c.race) {
   if (cur) return { id, ok: true, reqs: [], cur };
   const reqs = [];
   if (T.up) reqs.push({ ok: lv(c, T.up) >= TREE_CLASSES[T.up].max, text: `${nm(c, T.up)} level ${TREE_CLASSES[T.up].max}`, have: lv(c, T.up) });
-  reqs.push({ ok: taught(c, id, ctx), text: T.step === 'wake' ? 'Your mentor\'s word that you are ready' : 'A mentor who teaches it', mentor: true });
+  if (!T.free) reqs.push({ ok: taught(c, id, ctx), text: T.step === 'wake' ? 'Your mentor\'s word that you are ready' : 'A mentor who teaches it', mentor: true });
   return { id, ok: reqs.every((r) => r.ok), reqs, cur };
 }
 // Is there anything of the tree c could put a level in now, or soon: for the level-up screen, a class is worth showing
@@ -115,19 +116,56 @@ for (const [i, name] of [['angel_knight', 'knight_ruin'], ['archangel', 'fallen_
   if (a && b) { TREE_FALL[a[0]] = b[0]; TREE_FALL[a[1]] = b[1]; }
 }
 // Every class of the tree a character is on the way through, for someone made at a level (an adventurer, a guard, a
-// lair's follower): the race's base, the job's base, one advancement and its awakening, then the race's, then more
+// lair's follower): the job's base and one advancement, the race's base, the awakening, then the race's line, then more
 // jobs. want: a job's base (or a class further on, which its line then leads to). rnd: 0..1, for the choices left open.
+// What they have already begun is what they go on with.
 export function treePlan(c, want, rnd = Math.random) {
   const T = TREE_CLASSES[want]?.tree, jobs = Object.keys(TREE.job), pick = (l) => l[Math.floor(rnd() * l.length) % l.length];
-  const root = T?.side === 'job' ? T.root : pick(jobs), J = TREE.job[root], out = [root];
-  const ja = (T?.side === 'job' && T.step !== 'base' && J.adv.find((x) => x.includes(want))) || pick(J.adv);
+  const has = (side) => held(c, side, 'wake')[0] || held(c, side, 'adv')[0];
+  const root = T?.side === 'job' ? T.root : mainJob(c) || pick(jobs), J = TREE.job[root], out = [root];
+  const ja = (T?.side === 'job' && T.step !== 'base' && J.adv.find((x) => x.includes(want))) || J.adv.find((x) => x.includes(has('job'))) || pick(J.adv);
   const rb = raceBase(c.race);
-  if (rb) out.push(rb);
-  out.push(...ja);
-  if (rb) { const R = TREE.race[rb], ra = (T?.side === 'race' && R.adv.find((x) => x.includes(want))) || pick(R.adv); out.push(...ra); }
+  out.push(ja[0], ...(rb ? [rb] : []), ja[1]);
+  if (rb) { const R = raceTree(rb), ra = R.adv.find((x) => x.includes(has('race'))) || (T?.side === 'race' && R.adv.find((x) => x.includes(want))) || pick(R.adv); out.push(...ra); }
   out.push(...J.adv.filter((x) => x !== ja).map((x) => x[0])); // the other two advancements of the same job
   let rest = jobs.filter((x) => x !== root);
   while (rest.length) { const x = pick(rest); out.push(x); rest = rest.filter((y) => y !== x); }
   return out;
+}
+
+// ---------------- The world's people ----------------
+// Their records still name the trade they always had (a gladiator is a 'fighter', a lair's shaman a 'shaman'), and the
+// tree has a place for every one of those (data/tree.js WAS). A road is the order they take the tree's classes in: the
+// line of the trade that says most about them, their people's, and the bases of their other trades. The same person
+// always walks the same road (their own dice), so a gladiator built again for every bout is the same gladiator.
+function diceOf(c) { let h = 2166136261; for (const ch of `${c.rollSeed ?? c.id ?? c.name}|road`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return () => { h = (h + 0x6d2b79f5) >>> 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// olds: [[an old class's id (or a tree one's), its levels], ...]
+export function roadOf(c, olds) {
+  const own = c.follows || followsOf(c) || roadFor(c);
+  if (own) return own;
+  const to = olds.map(([k, n]) => [isTree(k) ? k : WAS[k]?.at(-1), n || 1]).filter(([k]) => k), jobs = to.filter(([k]) => TREE_CLASSES[k].tree.side === 'job');
+  const deep = { base: 0, adv: 1, wake: 2 }, by = (l) => [...l].sort((a, b) => deep[TREE_CLASSES[b[0]].tree.step] - deep[TREE_CLASSES[a[0]].tree.step] || b[1] - a[1])[0]?.[0];
+  const race = by(to.filter(([k]) => TREE_CLASSES[k].tree.side === 'race')), plan = treePlan(c, by(jobs) || race, diceOf(c));
+  // (a branch of their people's that their record names, over the one the dice would take)
+  if (race && raceBase(c.race) === TREE_CLASSES[race].tree.root && !held(c, 'race', 'adv').length) {
+    const line = raceTree(raceBase(c.race)).adv, mine = line.find((x) => x.includes(race));
+    if (mine) { const at = plan.findIndex((k) => line.some((x) => x[0] === k)); plan.splice(at, 2, ...mine); }
+  }
+  const more = jobs.map(([k]) => TREE_CLASSES[k].tree.root).filter((k) => k !== plan[0]);
+  const lead = plan.filter((k) => !more.includes(k)), cut = lead.findIndex((k, i) => i && TREE_CLASSES[k].tree.side === 'job' && TREE_CLASSES[k].tree.step === 'base');
+  return [...new Set([...lead.slice(0, cut), ...more, ...lead.slice(cut)])];
+}
+// The class the next level goes into, of someone whose record says "one more level of <old>".
+export const roadStep = (c, old) => roadOf(c, [[old, 1]]).find((k) => lv(c, k) < TREE_CLASSES[k].max) || null;
+// The levels c has in what an old class id stood for: the old class's own, and those of the tree's in its place (a base's
+// whole line; an advancement and its awakening). For the rules that ask how much of a thief or a necromancer someone is.
+export function levelsAs(c, old) {
+  let n = lv(c, old);
+  const to = WAS[old];
+  if (!to) return n;
+  const T = TREE_CLASSES[to[0]].tree;
+  if (T.step === 'base') return n + lineLevels(c, T.root);
+  for (const k of Object.keys(c?.classes || {})) { const t = TREE_CLASSES[k]?.tree; if (t && (to.includes(k) || to.includes(t.up))) n += c.classes[k]; }
+  return n;
 }
 export { SLOTS_AT };

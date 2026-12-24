@@ -202,6 +202,9 @@ function worldsunder() {
 // ----------------------------------------------------------------------------------------- axes
 // a hand axe's or a battleaxe's haft (z0..z1), its grip wrapped near the bottom
 const haft = (g, z0, z1, col, gripCol) => { poleZ(g, z0, z1, col); if (gripCol) for (let z = z0; z <= z0 + 5; z++) { g.set(1, 0, z, gripCol); g.set(-1, 0, z, gripCol); g.set(0, 1, z, gripCol); g.set(0, -1, z, gripCol); } };
+// They are drawn with the head on +y; in the hand the edge faces down, -y, toward the foe, as a katana's does
+// (render/folk.js 'axe'), so a one-sided axe is turned over once drawn.
+const edgeDown = (build) => () => { const g = build(), up = []; g.each((x, y, z, v) => up.push([x, y, z, v])); g.m.clear(); for (const [x, y, z, v] of up) g.set(x, -y, z, v); return g; };
 // an axe head on side s (+1: +y): for each z from zc-h to zc+h, voxels from y = 1 to ext(dz); col(y, z, ext)
 function axeHead(g, zc, h, ext, col, s = 1) {
   for (let z = zc - h; z <= zc + h; z++) { const e = ext(z - zc); for (let y = 1; y <= e; y++) { const c = col(y, z, e); if (c != null) g.set(0, s * y, z, c); } }
@@ -974,18 +977,18 @@ export const LEGEND_MODELS = {
   titanbone: { build: titanbone, fx: ['glint'], col: 0xf4ecd8 },
   cindercrown: { build: cindercrown, fx: ['fire'], col: 0xff8a30 },
   worldsunder: { build: worldsunder, fx: ['fire', 'glint'], col: 0xff9a40, world: true },
-  hearthguard: { build: hearthguard, fx: ['fire'], col: 0xff8a30 },
-  rimefang_hatchet: { build: rimefangHatchet, fx: ['cold'], col: 0xb8f0ff },
-  bloodroot: { build: bloodroot, fx: ['blood', 'nature'], col: 0xc01020 },
-  homeward_moon: { build: homewardMoon, fx: ['cold', 'star'], col: 0xc0e0ff, world: true },
-  thornbark: { build: thornbark, fx: ['nature', 'blood'], col: 0x8ac060 },
-  warlords_due: { build: warlordsDue, fx: ['glint'], col: 0xf8e070 },
-  skullfire: { build: skullfire, fx: ['fire', 'fear'], col: 0xffa030 },
-  kingsfall: { build: kingsfall, fx: ['dark'], col: 0xb070ff, world: true },
+  hearthguard: { build: edgeDown(hearthguard), fx: ['fire'], col: 0xff8a30 },
+  rimefang_hatchet: { build: edgeDown(rimefangHatchet), fx: ['cold'], col: 0xb8f0ff },
+  bloodroot: { build: edgeDown(bloodroot), fx: ['blood', 'nature'], col: 0xc01020 },
+  homeward_moon: { build: edgeDown(homewardMoon), fx: ['cold', 'star'], col: 0xc0e0ff, world: true },
+  thornbark: { build: edgeDown(thornbark), fx: ['nature', 'blood'], col: 0x8ac060 },
+  warlords_due: { build: edgeDown(warlordsDue), fx: ['glint'], col: 0xf8e070 },
+  skullfire: { build: edgeDown(skullfire), fx: ['fire', 'fear'], col: 0xffa030 },
+  kingsfall: { build: edgeDown(kingsfall), fx: ['dark'], col: 0xb070ff, world: true },
   ironwake: { build: ironwake, fx: ['glint'], col: 0x8a9ab8 },
   avalanche: { build: avalanche, fx: ['cold'], col: 0xbff4ff },
-  red_harvest: { build: redHarvest, fx: ['blood'], col: 0xd02030 },
-  red_tithe: { build: redTithe, fx: ['blood', 'dark'], col: 0xff3040, world: true },
+  red_harvest: { build: edgeDown(redHarvest), fx: ['blood'], col: 0xd02030 },
+  red_tithe: { build: edgeDown(redTithe), fx: ['blood', 'dark'], col: 0xff3040, world: true },
   pilgrims_mercy: { build: pilgrimsMercy, fx: ['holy'], col: 0xfff0a0 },
   thundercall: { build: thundercall, fx: ['lightning'], col: 0x80d0ff },
   reliquary_mace: { build: reliquaryMace, fx: ['holy'], col: 0xc8e8ff },

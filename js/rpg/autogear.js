@@ -17,7 +17,7 @@
 import * as CH from './character.js';
 import { ITEMS, RECIPES, isEquip } from '../data/items.js';
 import { groupOf, onHitsOf } from '../data/affixes.js';
-import { charAI, TRAITS } from './traits.js';
+import { charAI, treeTop, TRAITS } from './traits.js';
 import { foldPlan, forgeable } from './forge.js';
 import { SETS, SET_SLOTS } from '../data/sets.js';
 import { OVERHAUL } from '../data/overhaul.js';
@@ -49,7 +49,8 @@ export const PROFILES = {
 // The profile a character's classes call for.
 export function autoProfile(c, d = CH.derived(c)) {
   if (CH.swordMind(c)) return 'spellsword'; // Rimuru (his evolutions are no class the lists below know)
-  const top = Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1])[0]?.[0];
+  // (under the class tree, by the job they are: rpg/traits.js treeTop)
+  const top = { jb_ranger: 'ranger', jb_bard: 'bard', jb_druid: 'shaman' }[treeTop(c.classes)] || Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1])[0]?.[0];
   // a ranger or gunner fights at range whatever is in hand now; anyone else holding a bow fights as an archer too
   const st = charAI(c.classes, d.ranged || top === 'ranger' || top === 'gunner');
   if (st === 'skirmish') return 'archer';
@@ -160,7 +161,7 @@ export function explainGain(c, A, id) {
     if (!slot || !fitsSlot(it, slot, c) || CH.equipProblem(c, id, slot)) continue;
     const [e, freed] = put(c, c.equip, slot, id), sim = { ...c, equip: e }, db = CH.derived(sim), vb = statVector(sim, db);
     const parts = [], per = (x) => (x / Math.max(1, Math.abs(base))) * 100;
-    const bard = !!c.classes?.bard, song = (d) => (bard ? songGear(d.traits) : 0);
+    const bard = CH.bardLevels(c) > 0, song = (d) => (bard ? songGear(d.traits) : 0);
     for (const k of Object.keys(w)) {
       if (!w[k]) continue;
       let dv = (vb[k] || 0) - (va[k] || 0);

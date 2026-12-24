@@ -330,13 +330,31 @@ const R = {
     } },
 };
 
+// Two peoples nobody is born into at creation, whose lines grow all the same: the lizardmen (Zenberu Gugu's) and the
+// magical beasts (Hamsuke's), under the names they always had (the owner's rule). One road each, and no mentor: it is
+// in the blood. They are kept apart from the fifteen (TREE.kin, not TREE.race).
+const CLOSED = {
+  lizardman: { n: 'Lizardman Warrior', s: [9, 1, 3, 0.55], g: { con: 0.45, str: 0.4, wis: 0.1 }, was: ['lizard_warrior'],
+    d: 'The strength of the tribes.',
+    adv: {
+      lizard_champion: { n: 'Lizardman Champion', s: [12, 0, 4, 0.6], gm: { str: 0.5, con: 0.4 }, was: ['lizard_champion', 'marsh_stalker'], d: 'A tribe\'s chosen warrior, the one who answers challenges for everyone else.',
+        wake: { lizard_elder: { n: 'Lizardman Elder', s: [15, 2, 4, 0.75], gm: { str: 0.65, con: 0.5, wis: 0.2 }, was: ['lizard_elder'] , d: 'Old, scarred and still standing. The marsh listens.' } } },
+    } },
+  magical_beast: { n: 'Magical Beast', s: [11, 2, 3, 0.55], g: { con: 0.45, str: 0.35, wis: 0.15 }, was: ['magical_beast'],
+    d: 'More of the mana that made it: a bigger body, a harder hide, and a tail to sweep the ground with.',
+    adv: {
+      warbeast: { n: 'Warbeast', s: [13, 0, 4, 0.65], gm: { str: 0.55, con: 0.4 }, was: ['warbeast'], d: 'A magical beast trained to war: claws, fangs and tail turned on whatever stands in front of it.',
+        wake: { elder_beast: { n: 'Elder Beast', s: [17, 4, 4, 0.75], gm: { str: 0.6, con: 0.5, wis: 0.35 }, was: ['elder_beast'], d: 'A beast of centuries: the lesser creatures of its wood give way when it roars.' } } },
+    } },
+};
+
 const grants = (step) => Object.fromEntries(SLOTS_AT[step].map((l, i) => [l, [`s${i + 1}`]]));
 const both = (n) => (Array.isArray(n) ? n : [n, n]);
 
 // The class records, as data/classes.js keeps them, with what the tree needs besides:
 //   tree: { side: 'job' | 'race', step: 'base' | 'adv' | 'wake', root, up }   names: [his, hers]   growths: { m, f }
 export const TREE_CLASSES = {};
-export const TREE = { job: {}, race: {} }; // root id -> { id, adv: [[advancement, awakening], ...] }
+export const TREE = { job: {}, race: {}, kin: {} }; // root id -> { id, adv: [[advancement, awakening], ...] } (kin: CLOSED's)
 export const WAS = {}; // an old class id -> the new ones that took it over, the first as its own place in the tree
 
 function add(id, row, side, step, root, up, arm) {
@@ -354,15 +372,17 @@ function add(id, row, side, step, root, up, arm) {
   TREE_CLASSES[id] = c;
   for (const w of row.was || []) (WAS[w] ||= []).push(id);
 }
-for (const [side, rows, p] of [['job', J, 'j'], ['race', R, 'r']]) for (const [k, b] of Object.entries(rows)) {
+for (const [side, rows, p, at = side] of [['job', J, 'j'], ['race', R, 'r'], ['race', CLOSED, 'r', 'kin']]) for (const [k, b] of Object.entries(rows)) {
   const root = `${p}b_${k}`;
   add(root, b, side, 'base', root, null);
-  TREE[side][root] = { id: root, race: side === 'race' ? k : null, adv: [] };
+  TREE[at][root] = { id: root, race: side === 'race' ? k : null, adv: [] };
+  if (at === 'kin') TREE_CLASSES[root].tree.free = true;
   for (const [ak, a] of Object.entries(b.adv)) {
     const aid = `${p}a_${ak}`, [wk, w] = Object.entries(a.wake)[0], wid = `${p}w_${wk}`;
     add(aid, { ...a, s: a.s }, side, 'adv', root, root, side === 'job' ? b.arm : null);
     add(wid, { d: a.d, ...w }, side, 'wake', root, aid, side === 'job' ? a.arm || b.arm : null);
-    TREE[side][root].adv.push([aid, wid]);
+    TREE[at][root].adv.push([aid, wid]);
+    if (at === 'kin') TREE_CLASSES[aid].tree.free = TREE_CLASSES[wid].tree.free = true;
   }
 }
 // The base an old class was goes first in WAS: a Fighter is a Swordsman, a Monk a Martial Artist before a Monk.
@@ -370,6 +390,8 @@ for (const l of Object.values(WAS)) l.sort((a, b) => 'bawj'.indexOf(a[1]) - 'baw
 
 export const isTree = (id) => !!TREE_CLASSES[id];
 export const baseOf = (id) => TREE_CLASSES[id]?.tree.root || null;
+// One people's line, of the fifteen's or not.
+export const raceTree = (root) => TREE.race[root] || TREE.kin[root] || null;
 export const raceBase = (race) => (TREE_CLASSES[`rb_${race}`] ? `rb_${race}` : null);
 // A class's name for him or for her.
 export const treeName = (id, sex) => TREE_CLASSES[id]?.names[sex === 'f' ? 1 : 0] || null;

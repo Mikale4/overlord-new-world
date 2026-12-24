@@ -134,11 +134,8 @@ export const ainzHimself = () => unitFromMonster('ainz', 'enemy', { model: 'ainz
 export function foresightUnit(g, id, side) {
   const R = STORY_RECRUITS[id];
   const c = CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { ...(!R.preset && g.S.npcs[id] ? worldLook(g.S.npcs[id]) : {}), sex: R.sex }, karma: R.karma, fixedKit: true });
-  for (const [cls, n] of R.classes) for (let i = 0; i < n; i++) {
-    if (!Object.keys(c.classes).length) CH.addClassLevel(c, cls, true);
-    else { c.pendingLevels++; CH.addClassLevel(c, cls); }
-  }
   for (const [slot, it] of Object.entries(R.equip || {})) if (ITEMS[it]) c.equip[slot] = it;
+  CH.takeClasses(c, R.classes);
   for (const a of R.learned || []) if (ABILITIES[a] && !c.learned.includes(a)) c.learned.push(a);
   c.preset = R.preset; c.tactic = 'balanced';
   CH.restore(c);

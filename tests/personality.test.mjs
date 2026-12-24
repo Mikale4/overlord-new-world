@@ -150,7 +150,7 @@ test('twenty traits, every one described, and the new battle ones are real passi
 test('the new traits change the sheet and the battle unit', () => {
   const base = CH.derived(fighter());
   const hot = unitFromChar(fighter(['hotheaded']), 'ally');
-  assert.ok(hot.traits.has('fury')); assert.equal(CH.derived(fighter(['hotheaded'])).def, base.def - 2);
+  assert.ok(hot.traits.has('fury')); assert.equal(CH.derived(fighter(['hotheaded'])).def, Math.max(0, base.def - 2));
   const pro = unitFromChar(fighter(['protective']), 'ally');
   assert.ok(pro.traits.has('zoc')); assert.equal(CH.derived(fighter(['protective'])).def, base.def + 1);
   const stoic = CH.derived(fighter(['stoic']));

@@ -1,4 +1,4 @@
-// Everyone holds what they carry the right way round: staffs and bows stay upright, spears are levelled
+// Everyone holds what they carry the right way round: staffs stand on the floor and bows upright, spears are levelled
 // at the foe, long two-handers ride on the shoulder at rest and take both hands in a fight.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,11 +17,83 @@ function pose(weapon, state, act, p = 0.5, extra = {}) {
 const axis = (obj, x, y, z) => new THREE.Vector3(x, y, z).transformDirection(obj.matrixWorld);
 const at = (obj, x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z).applyMatrix4(obj.matrixWorld);
 
-test('a staff stays upright in the fist while walking, at the ready and while casting', () => {
-  for (const [state, act] of [['walk'], ['ready'], ['ready', 'cast'], ['ready', 'raise']]) {
-    const R = pose('staff', state, act).userData.rig;
-    assert.ok(axis(R.rHand, 0, 1, 0).y > 0.9, `${state} ${act || ''}: staff upright (${axis(R.rHand, 0, 1, 0).y.toFixed(2)})`);
+// a staff is built standing (along its own y) and mounted lying through the fist: which way its head points
+const staffUp = (R) => axis(R.rWeapon, 0, 1, 0);
+// the ends of its shaft in the world, and where the fist closes on it
+function shaft(R) {
+  const box = new THREE.Box3();
+  R.rWeapon.traverse((o) => { if (o.geometry) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox); } });
+  return new THREE.Line3(at(R.rWeapon, 0, box.min.y, 0), at(R.rWeapon, 0, box.max.y, 0));
+}
+const STAFFS = [['a plain staff', () => pose0({ weapon: 'staff', metal: 'wood' })], ['a robe and a gold staff', () => pose0({ weapon: 'staff', metal: 'gold', armor: 'robe', sex: 'f' })],
+  ['a goblin', () => pose0({ race: 'goblin', weapon: 'staff', metal: 'wood', armor: 'robe' })], ['frieren', 'frieren'], ['rudeus', 'rudeus'], ['ainz', 'ainz'], ['mare', 'mare'], ['fluder', 'fluder'], ['crusch', 'crusch']];
+const pose0 = (o) => humanoid({ race: 'human', armor: 'leather', helm: 'none', ...o });
+
+test('a staff at rest stands on its butt by the foot, in a closed fist, clear of the arm', async () => {
+  const { presetModel } = await import('../js/render/models.js');
+  for (const [name, make] of STAFFS) for (const state of ['idle', 'walk']) {
+    const m = typeof make === 'string' ? presetModel(make, {}) : make(), R = m.userData.rig;
+    let low = Infinity, high = -Infinity;
+    for (let k = 0; k < 60; k++) {
+      animate(m, 0.05, state);
+      if (k < 30) continue;
+      m.updateMatrixWorld(true);
+      const vox = FOLK_S * R.scale, L = shaft(R), cp = new THREE.Vector3(), butt = L.start.y / vox;
+      low = Math.min(low, butt); high = Math.max(high, butt);
+      assert.ok(staffUp(R).y > (state === 'idle' ? 0.95 : 0.9), `${name} ${state}: upright (${staffUp(R).y.toFixed(2)})`);
+      L.closestPointToPoint(at(R.rHand), true, cp);
+      assert.ok(cp.distanceTo(at(R.rHand)) < 1.2 * vox, `${name} ${state}: the shaft goes through the fist (${(cp.distanceTo(at(R.rHand)) / vox).toFixed(1)} voxels off)`);
+      // the fingers close round it: the shaft runs across the forearm, never up inside it
+      assert.ok(Math.abs(staffUp(R).dot(axis(R.foreR, 0, 1, 0))) < 0.7, `${name} ${state}: across the forearm (${staffUp(R).dot(axis(R.foreR, 0, 1, 0)).toFixed(2)})`);
+      const sh = at(R.armR); L.closestPointToPoint(sh, true, cp);
+      assert.ok(cp.sub(sh).dot(axis(R.body, 0, 0, 1)) / vox > 3, `${name} ${state}: passes in front of the shoulder`);
+    }
+    assert.ok(low > -2.5 && high < (state === 'idle' ? 2.5 : 9), `${name} ${state}: the butt on the floor, lifted a little on a stride (${low.toFixed(1)} to ${high.toFixed(1)})`);
   }
+});
+
+test('a staff in a fight: both hands on it, its head toward the foe, and brought down in front for a blow', async () => {
+  const { presetModel, attackAnim } = await import('../js/render/models.js');
+  for (const [name, make] of STAFFS) for (const [act, p] of [[null, 0], ['cast', 0.5], ['raise', 0.5], ['smash', 0.6], ['smash', 0.45], ['attack', 0.55]]) {
+    const m = typeof make === 'string' ? presetModel(make, {}) : make(), R = m.userData.rig;
+    for (let k = 0; k < 20; k++) animate(m, 0.05, 'ready');
+    if (act) { playAction(m, act, 1); for (let k = 0; k < 20; k++) animate(m, p / 20, 'ready'); }
+    m.updateMatrixWorld(true);
+    const d = staffUp(R), fwd = d.dot(axis(R.body, 0, 0, 1)), vox = FOLK_S * R.scale, L = shaft(R), cp = new THREE.Vector3(), what = `${name} ${act || 'ready'} ${p}`;
+    if (!act || act === 'cast') assert.ok(d.y > 0.6 && fwd > 0.2, `${what}: up, leaning at the foe (${d.y.toFixed(2)}, ${fwd.toFixed(2)})`);
+    else if (act === 'raise') assert.ok(d.y > 0.95, `${what}: held high and straight (${d.y.toFixed(2)})`);
+    else if (p > 0.5) assert.ok(fwd > 0.7, `${what}: the head out in front (${fwd.toFixed(2)})`);
+    if (act !== 'cast' && act !== 'raise') { L.closestPointToPoint(at(R.lHand), true, cp); const gap = cp.distanceTo(at(R.lHand)) / vox; assert.ok(gap < 3, `${what}: the left fist on it too (${gap.toFixed(1)} voxels off)`); }
+    if (act === 'smash' && p < 0.5) { // raised: past the head, not through it
+      const hd = new THREE.Box3().setFromObject(R.head).getCenter(new THREE.Vector3()); L.closestPointToPoint(hd, true, cp);
+      assert.ok(cp.distanceTo(hd) / vox > 4.4, `${what}: clear of the head (${(cp.distanceTo(hd) / vox).toFixed(1)} voxels from its middle)`);
+    }
+    assert.equal(attackAnim(m), 'smash');
+  }
+});
+
+test('a wand points at the foe in a fight, and levels as it casts', () => {
+  for (const [act, lo, hi] of [[null, 0.1, 0.6], ['cast', -0.1, 0.35]]) {
+    const R = pose('wand', 'ready', act).userData.rig, d = axis(R.rHand, 0, 0, 1);
+    assert.ok(d.z > 0.75 && d.y > lo && d.y < hi, `${act || 'ready'}: ${d.y.toFixed(2)} up, ${d.z.toFixed(2)} forward`);
+  }
+});
+
+// An axe is held with its edge toward what it falls on: below the haft (-y in the hand), as a katana's is. Drawn on
+// top of the haft, as they once were, the back of the head came down first.
+test('every axe is held edge down, the legends too', async () => {
+  const { ITEMS } = await import('../js/data/items.js'), { SIGNATURE } = await import('../js/render/signature.js');
+  const seen = new Set();
+  for (const [id, it] of Object.entries(ITEMS)) {
+    const v = it.vis; if (!['axe', 'greataxe', 'halberd'].includes(v?.weapon)) continue;
+    const key = SIGNATURE[id] ? id : v.weapon + (v.metal === 'bardiche' ? v.metal : ''); if (seen.has(key)) continue; seen.add(key);
+    const w = pose0({ weapon: v.weapon, metal: v.metal, ...(SIGNATURE[id] ? { sig: id } : {}) }).userData.rig.rWeapon;
+    let lo = 0, hi = 0, top = -Infinity;
+    w.traverse((o) => { const P = o.geometry?.attributes.position; if (!P) return; for (let i = 0; i < P.count; i++) top = Math.max(top, P.getZ(i)); });
+    w.traverse((o) => { const P = o.geometry?.attributes.position; if (!P) return; for (let i = 0; i < P.count; i++) if (P.getZ(i) > top * 0.35) { lo = Math.min(lo, P.getY(i)); hi = Math.max(hi, P.getY(i)); } });
+    assert.ok(-lo >= hi * 0.95, `${key}: the edge below (${(-lo / FOLK_S).toFixed(0)} down, ${(hi / FOLK_S).toFixed(0)} up)`);
+  }
+  assert.ok(seen.size > 14, `${seen.size} looked at`);
 });
 
 test('a bow stays upright in the left fist, drawn or not', () => {

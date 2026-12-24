@@ -1012,7 +1012,7 @@ function careerOptions(g, n, ent, opts) {
     else opts.push({ label: 'Where in the city could I open a shop?', fn: () => premisesMenu(g, n, ent, ['er_stall', 'er_shop']) });
   }
   // ordination (rpg/careers.js): what the Priest class asks for. Father Anselm in E-Rantel, the chapel priest in the capital.
-  if ((n.id === 'priest_er' || n.id === 'cap_priest') && ((pc(g).classes.cleric || 0) > 0 || S.flags.temple_ordained)) opts.push({ label: S.flags.temple_ordained ? 'About my vows...' : 'I want to be ordained a priest of the Four.', fn: () => ordainMenu(g, n, ent) });
+  if ((n.id === 'priest_er' || n.id === 'cap_priest') && (CH.levelsAs(pc(g), 'cleric') > 0 || S.flags.temple_ordained)) opts.push({ label: S.flags.temple_ordained ? 'About my vows...' : 'I want to be ordained a priest of the Four.', fn: () => ordainMenu(g, n, ent) });
   if (n.id === 'carne_chief' && B.licence) opts.push({ label: 'Could I sell goods from a corner of your store?', fn: () => premisesMenu(g, n, ent, ['carne_corner']) });
   if (n.id === 'way_keeper') {
     if (B.licence) opts.push({ label: 'Could I keep a stall in your yard?', fn: () => premisesMenu(g, n, ent, ['way_stall']) });
@@ -1496,7 +1496,7 @@ function collectDebt(g, n, ent, q) {
 // unseen: you came up behind them and they don't know you are there (entities.unseenBy)
 function pickChance(g, n, asleep, unseen = false) {
   const c = pc(g), A = CH.effAttrs(c);
-  let p = 0.25 + (A.dex - 10) * 0.04 + (c.skills.stealth || 0) / 200 + ((c.classes.thief || 0) + (c.classes.assassin || 0) + (c.classes.ninja || 0)) * 0.04;
+  let p = 0.25 + (A.dex - 10) * 0.04 + (c.skills.stealth || 0) / 200 + CH.thiefLevels(c) * 0.04;
   if (asleep) p += 0.3;
   else if (unseen) p += 0.25;
   if (['guard', 'captain', 'adventurer'].includes(n.role)) p -= 0.15;

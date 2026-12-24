@@ -82,7 +82,8 @@ export function setLines(it) {
 export const DROP_LEVELS = [8, 25, 45, 68, 87]; // from this level it is grade I, II, III, IV, V
 export const DROP_CHANCE = { boss: 0.3, other: 0.03 };
 // The sets a person's own main job wears (samurai and warlord beside their base's, once they are one)
-export const setsFor = (c) => { const j = mainJob(c); return Object.keys(SETS).filter((k) => SETS[k].job === j && (!SETS[k].adv || c.classes?.[SETS[k].adv] > 0)); };
+export const setsFor = (c) => { const j = c && mainJob(c); // (nobody: a world with no player in it yet)
+  return Object.keys(SETS).filter((k) => SETS[k].job === j && (!SETS[k].adv || c.classes?.[SETS[k].adv] > 0)); };
 export function setDrop(rng, m, lvl, party = []) {
   const grade = DROP_LEVELS.findLastIndex((l) => lvl >= l);
   if (grade < 0 || !m || m.unique || !rng.chance(m.tags?.includes('boss') ? DROP_CHANCE.boss : DROP_CHANCE.other)) return null;

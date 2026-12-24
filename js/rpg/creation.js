@@ -45,7 +45,7 @@ export const NPC_TYPES = {
 };
 
 // ------------------------------------------------------------------ helpers on state
-const cls = (S, k) => S.player.classes?.[k] || 0;
+const cls = (S, k) => CH.levelsAs(S.player, k); // (the class tree's in its place too: rpg/tree.js levelsAs)
 const L = (S) => CH.totalLevel(S.player);
 const has = (S, id, n = 1) => (S.inv.find((x) => x.id === id)?.n || 0) >= n;
 const race = (S) => S.player.race;

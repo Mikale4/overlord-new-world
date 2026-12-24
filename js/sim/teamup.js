@@ -173,11 +173,8 @@ export function fighterFor(n) {
   const c = CH.newCharacter({ id: n.id, name: n.name, race: B.race || n.race || 'human', sex: n.sex, look: { ...(n.look || {}) }, karma: n.karma || 0, fixedKit: !!BUILDS[n.id], rollSeed: CH.seedOf(n.id) });
   // as many of those levels as they have now (raised from the dead, they lost some: the last classes go first)
   let left = Math.max(1, n.lvl || B.classes.reduce((s, [, k]) => s + k, 0));
-  for (const [cls, k] of B.classes) for (let i = 0; i < k && left > 0; i++, left--) {
-    if (!Object.keys(c.classes).length) CH.addClassLevel(c, cls, true);
-    else { c.pendingLevels++; CH.addClassLevel(c, cls); }
-  }
   for (const [slot, id] of Object.entries(B.equip || {})) if (ITEMS[id]) c.equip[slot] = id;
+  CH.takeClasses(c, B.classes.map(([cls, k]) => { const x = Math.min(k, left); left -= x; return [cls, x]; }).filter(([, k]) => k > 0));
   c.tactic = 'balanced';
   CH.restore(c);
   return c;

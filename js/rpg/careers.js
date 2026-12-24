@@ -187,7 +187,7 @@ export function buyLicence(S, q, now) { if (q.problems.length) return false; S.c
 // (karma 150). A monster seen for one needs that standing too.
 export const ORDAIN_FEE = 1000, ORDAIN_CLERIC = 5, ORDAIN_KARMA = 50, ORDAIN_TEMPLE = 10, ORDAIN_UNDEAD_KARMA = 150;
 export function ordinationCheck(S, ctx = {}) {
-  const c = S.player, problems = [], karma = c.karma || 0, temple = S.factions?.temple || 0, cleric = c.classes?.cleric || 0;
+  const c = S.player, problems = [], karma = c.karma || 0, temple = S.factions?.temple || 0, cleric = CH.levelsAs(c, 'cleric');
   if (S.flags.temple_ordained) problems.push('You are already a priest of the Four.');
   if (cleric < ORDAIN_CLERIC) problems.push(`The temple ordains clerics who have served, not beginners (Cleric level ${ORDAIN_CLERIC}; yours: ${cleric}).`);
   if (temple < ORDAIN_TEMPLE) problems.push(`The temple hardly knows you (standing with the temple ${ORDAIN_TEMPLE}; yours: ${Math.round(temple)}). Gifts at the altar and work for the temple earn it.`);

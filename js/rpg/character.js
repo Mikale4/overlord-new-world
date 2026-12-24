@@ -20,9 +20,9 @@ import { ELEMENTS, WYRM_FORMS, formOf } from '../data/wyrm.js';
 import { WAS } from '../data/tree.js';
 import { DARK, treeOptions } from '../data/treekit.js';
 import { suitMods, setLines } from './sets.js';
-import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor } from './tree.js';
+import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor, roadOf, roadStep, levelsAs, taught } from './tree.js';
 import { artsOf } from './arts.js';
-export { growthOf, swapKits, treePlan };
+export { growthOf, swapKits, treePlan, levelsAs };
 import { uqId, uniqueMods, uniqueState, talentOf, TALENTS, furState, ORE_FUR, oreTierOf } from '../data/unique.js';
 export { uqId, uniqueState, talentOf, TALENTS, furState, ORE_FUR, oreTierOf };
 // The party's purse (copper), for a frost dragon's hoard (data/unique.js hoardPct): game.js sets it to read S.coin.
@@ -150,6 +150,8 @@ export function callingLevels(c) {
 // One who hunts with a gun: more Gunner levels than Ranger levels (a tie goes to the one taken first). The bow skills
 // a racial hunter line gives (Gunner Frame, Sky Archer, Skeleton Archer) take their gun form for them (data/callings.js).
 export function huntsWithGun(c) {
+  // (under the class tree a gunner is a ranger first: whoever took that advancement hunts with a gun)
+  if (OVERHAUL && (c.classes?.ja_gunner || 0) > 0) return true;
   const g = c.classes?.gunner || 0, r = c.classes?.ranger || 0;
   if (!g) return false;
   if (g !== r) return g > r;
@@ -175,6 +177,7 @@ export const BARD_SKILLS = (() => {
     }
   return out;
 })();
+if (OVERHAUL) for (const [k, cl] of Object.entries(CLASSES)) if (cl.tree?.root === 'jb_bard') for (const id of Object.values(cl.grants).flat()) for (const sex of ['m', 'f']) for (const x of treeOptions(k, id, sex)) if (ABILITIES[x]?.school === 'song') BARD_SKILLS.add(x);
 for (const id of BARD_SKILLS) ABILITIES[id].bardic = true;
 // Whose class features a character gets: its race's, or, for a monster in your service (kept as a person of no race
 // in particular), its own kind's: Hamsuke's, or a beast's (data/raceclass.js KINDS).
@@ -356,6 +359,9 @@ export function fistDamage(c) {
   return [1 + Math.floor(lv * 0.5), 3 + lv];
 }
 // An Alchemist holds one of their brews in the weapon hand (data/items.js BREWS) and throws flasks of it
+// a thief's kind of training: the locks, pockets and quiet feet of thieves, assassins and ninja (under the class tree, the
+// whole of a Thief's line)
+export const thiefLevels = (c) => (c?.classes?.thief || 0) + (c?.classes?.assassin || 0) + (c?.classes?.ninja || 0) + (OVERHAUL && c?.classes ? lineLevels(c, 'jb_thief') : 0);
 export const alchemistLevels = (c) => (c?.classes?.alchemist || 0) + (OVERHAUL && c?.classes ? lineLevels(c, 'jb_alchemist') : 0);
 export const isBrewer = (c) => alchemistLevels(c) > 0;
 // A held brew as a weapon: its splash grows with the thrower's Alchemist levels (the flask is the same; the hand
@@ -531,7 +537,7 @@ export function derived(c, ctx = {}) {
   // a bard's levels train the voice: Presence is also what their songs work with
   const pres = (2 + mod(A.cha) * 1.5 + L * 0.4 + bardLevels(c) * 0.8 + sum('pres')) * (1 + P('presPct'));
   // a Spiritualist's prayers and chants (data/spiritualist.js): part of Healing power and part of Presence
-  const worship = c.classes?.spiritualist ? worshipOf(heal, pres) : 0;
+  const worship = c.classes?.spiritualist || c.classes?.ja_spiritualist ? worshipOf(heal, pres) : 0;
   // the passives that work only while a prayer or chant gathers: summed for battle (rpg/worship.js)
   const wor = {};
   for (const p of pstate) if (p.mods.when === 'worship') for (const [k, v] of Object.entries(p.mods.wor || {})) wor[k] = (wor[k] || 0) + v;
@@ -799,7 +805,7 @@ function dice(s, n) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h
 export const seedOf = (s) => dice(String(s), 2 ** 31);
 export function rollSlot(c, cls, id, known = new Set(knownAbilities(c)), choose = null) {
   const key = rollKey(cls, id);
-  if (!rollsOn(c) || c.rolls?.[key]) return null;
+  if ((!rollsOn(c) && !CLASSES[cls]?.tree) || c.rolls?.[key]) return null; // (the class tree gives nobody a skill unchosen, the story's people too)
   const options = slotOptions(c, cls, id), fresh = options.filter((x) => !known.has(slotForm(c, cls, x)));
   // a choose that gives back nothing leaves it to the dice (a new character's picks: only the slots it was shown)
   const from = fresh.length ? fresh : options, picked = choose ? choose(id, from, fresh.length) : undefined;
@@ -901,9 +907,12 @@ export const levelCap = (c) => { const k = kindClasses(c); return k ? Math.min(M
 // list if it has one; else their own class, their people's racial classes, the base classes of the same family, the
 // racial classes those open, the advanced classes of the family, and at the last any base class open to them (not the
 // Bard, whose rule would strip their gear).
-export function classPlan(c, first) {
+// known: what the player has been taught (c is theirs: someone they made or hired), or null for the world's own people,
+// who learned what they know long before.
+export function classPlan(c, first, known = null) {
   const kind = kindClasses(c);
   if (kind) return [...new Set([first, ...kind])].filter((id) => kind.includes(id));
+  if (OVERHAUL) return worldRoad(c, [[first, 1]], known);
   const fam = FAMILY[first], race = classRace(c), racial = RACES[race]?.racial || [];
   const open = (id) => { const cl = CLASSES[id]; return !!cl && !cl.tempest && !cl.only && cl.tier !== 'world' && cl.tier !== 'archetype' && id !== 'spiritualist' && !classBar(c, id); };
   const ids = Object.keys(CLASSES).filter(open), job = (id) => !CLASSES[id].racial;
@@ -914,6 +923,61 @@ export function classPlan(c, first) {
     ...ids.filter((id) => !job(id) && !racial.includes(id) && (CLASSES[id].req || []).some((r) => r.cls && racial.includes(r.cls)) && (CLASSES[id].req || []).every(fits)),
     ...ids.filter((id) => job(id) && CLASSES[id].tier !== 'base' && FAMILY[id] === fam),
     ...ids.filter((id) => job(id) && CLASSES[id].tier === 'base' && id !== 'bard')])].filter((id) => CLASSES[id] && open(id));
+}
+// The same under the class tree (rpg/tree.js roadOf); one of a people with no line of its own there (an orc, a
+// bogloid) keeps the racial classes it always had, after the job's base.
+export function worldRoad(c, olds, known = null) {
+  let road = roadOf(c, olds);
+  if (known) road = road.filter((k) => { const T = CLASSES[k].tree; return (T.side === 'race' && T.step === 'base') || T.free || taught(c, k, { taught: known }) || c.classes?.[k] > 0; });
+  const race = classRace(c), R = RACES[race];
+  if (road.some((k) => CLASSES[k].tree.side === 'race') || !R?.racial) return road;
+  const fams = new Set(road.slice(0, 1).map((k) => FAMILY[k])), mine = R.racial.filter((k) => CLASSES[k] && !classBar(c, k));
+  const more = Object.keys(CLASSES).filter((k) => CLASSES[k].racial && !CLASSES[k].tree && !mine.includes(k) && !classBar(c, k) && (CLASSES[k].req || []).some((r) => mine.includes(r.cls))
+    && (CLASSES[k].req || []).every((r) => (r.cls ? mine.includes(r.cls) : r.family ? r.family.some((f) => fams.has(f)) : !r.race || r.race.includes(race))));
+  return [...road.slice(0, 1), ...mine, ...more, ...road.slice(1)];
+}
+// Levels for someone of the world, from a record's own list ([[class, levels], ...]): as it says; under the class tree,
+// as many levels along their road, but for the classes the tree left as they were. first: every one of them is what they
+// come with (nothing is paid for or left to choose).
+export function takeClasses(c, list, { first = false } = {}) {
+  const put = (id) => { if (first || !Object.keys(c.classes).length) return addClassLevel(c, id, true); c.pendingLevels++; const r = addClassLevel(c, id); if (!r) c.pendingLevels--; return r; };
+  const moved = OVERHAUL ? list.filter(([k]) => WAS[k] || CLASSES[k]?.tree) : [];
+  let n = moved.reduce((s, [, k]) => s + k, 0);
+  if (n) for (const id of worldRoad(c, moved)) while (n > 0 && (c.classes[id] || 0) < CLASSES[id].max && put(id)) n--;
+  for (const x of list) if (!moved.includes(x)) for (let i = 0; i < x[1]; i++) put(x[0]);
+  suitSkills(c);
+  return c;
+}
+// Whether what c holds is what the skill asks for (as rpg/combat.js gearNeeds asks it in a battle).
+export function fitsHand(c, id) {
+  const R = ABILITIES[id]?.requires, when = ABILITIES[id]?.mods?.when;
+  if (!R && !when) return true;
+  const it = weaponOf(c), W = it.weapon || {}, off = ITEMS[c.equip?.off];
+  if (when === 'shield') return off?.type === 'shield';
+  if (when === 'ranged' || when === 'gun' || when === 'sword') return !!W[when];
+  if (when === 'melee') return !W.ranged || !!W.both;
+  if (!R) return true;
+  if (R.shield) return off?.type === 'shield';
+  if (R.unarmed && W.unarmed) return true;
+  if (R.weapon) return R.weapon.includes(W.vis);
+  if (R.unarmed) return false;
+  return !(R.melee && W.ranged && !W.both);
+}
+// Someone nobody chooses for, dressed at last: each skill the dice gave them that what they carry cannot do is changed
+// for one of the same three that it can. What anyone picked is left alone. Returns how many were changed.
+export function suitSkills(c) {
+  if (!OVERHAUL) return 0;
+  let n = 0;
+  for (const [k, l] of Object.entries(c.classes || {})) {
+    if (!CLASSES[k]?.tree) continue;
+    for (const [at, slots] of Object.entries(CLASSES[k].grants)) if (l >= +at) for (const s of slots) {
+      const key = rollKey(k, s), now = c.rolls?.[key];
+      if (!now || c.picked?.[key] || fitsHand(c, now)) continue;
+      const to = slotChoices(c, k, s).find((x) => x !== now && fitsHand(c, x));
+      if (to) { c.rolls[key] = to; n++; }
+    }
+  }
+  return n;
 }
 // n levels spread over plan, each class only up to its cap, in that order. Deeds are not asked: whoever is made at level
 // 74 has fought its battles already. Returns the levels no class had room for.
@@ -1019,6 +1083,7 @@ export const needsElement = (c, cls) => cls === 'ra_wyrmling' && !(c.classes?.ra
 export function pickElement(c, el) { if (!ELEMENTS[el]) return false; c.element = el; c.elementPicked = 1; return true; }
 const elementByName = (c) => { const k = Object.keys(ELEMENTS), s = String(c.id || c.name || ''); return k[[...s].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % k.length]; };
 export function addClassLevel(c, id, initial = false, choose = null) {
+  if (OVERHAUL && WAS[id]) id = roadStep(c, id); // (a record of the world's that names an old trade: the next step of its road)
   const cl = CLASSES[id];
   if(cl?.only==='rudeus' && (c.id!=='rudeus' || (id==='mk_pilot' && (totalLevel(c)<54 || !(c.classes.engineering>=9)))))return false;
   if (!cl || (cl.tempest && c.id!=='rimuru')) return false;

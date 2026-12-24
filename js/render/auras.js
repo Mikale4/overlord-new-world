@@ -2,7 +2,8 @@ import * as T from '../../vendor/three/three.module.min.js';
 import { MONSTERS } from '../data/monsters.js';
 import { CLASSES } from '../data/classes.js';
 import { ITEMS } from '../data/items.js';
-import { totalLevel, casterLevels } from '../rpg/character.js';
+import { totalLevel, casterLevels, levelsAs } from '../rpg/character.js';
+import { TREE_CLASSES } from '../data/tree.js';
 import { levelOf } from '../rpg/threat.js';
 import { visibleLevel } from '../rpg/presence.js';
 
@@ -24,11 +25,12 @@ function color(c, m) {
   const cast = c?.classes && casterLevels(c);
   if (cast?.divine) return 0xffda68;
   if (cast?.nature) return 0x70ffac;
-  if (c?.classes?.necromancer || m?.tags?.includes('undead')) return 0xc597ff;
+  const as = (k) => (c?.classes ? levelsAs(c, k) : 0);
+  if (as('necromancer') || m?.tags?.includes('undead')) return 0xc597ff;
   if (m?.tags?.includes('demon')) return 0xff5940;
   if (cast?.arcane || c?.role==='mage' || m?.mp > 0) return 0x79ceff;
-  if (c?.classes?.monk) return 0xffffff;
-  if (c?.classes?.assassin) return 0xa6b4c4;
+  if (as('monk') || c?.classes?.jb_martial) return 0xffffff;
+  if (as('assassin')) return 0xa6b4c4;
   return 0xffaa54;
 }
 
@@ -64,7 +66,15 @@ const KIND_BY_NAME = [
   [/stalker|assassin|cutthroat|doppel|face_thief|dusk|torturer/, 'shadow'],
   [/were|moon_hunter|beast|fang|bafolk|warbeast|swarm|hive|insect|mantis|vermin/, 'wild'],
 ];
+// the class tree (data/tree.js): each line in its base's kind, but for the advancements that change it
+const TREE_KIND = {
+  jb_martial: 'ki', jb_ranger: 'wild', ja_gunner: 'spark', jb_knight: 'flame', ja_paladin: 'divine', ja_dark_knight: 'shadow', jb_warrior: 'flame', jb_swordsman: 'flame', ja_blade_dancer: 'storm', jb_lancer: 'storm', ja_dragoon: 'dragon',
+  jb_thief: 'shadow', jb_arcane: 'arcane', jb_black: 'death', ja_warlock: 'infernal', jb_red: 'arcane', ja_magic_sword: 'flame', jb_cleric: 'divine', ja_spiritualist: 'spirit', jb_druid: 'wild', ja_shaman: 'spirit', jb_seer: 'arcane', ja_prophet: 'divine',
+  jb_bard: 'song', jb_alchemist: 'spark', jb_engineer: 'spark', rb_angel: 'divine', rb_elf: 'wild', rb_dark_elf: 'shadow', rb_automaton: 'spark', ra_dominion: 'divine', rb_fallen_angel: 'infernal',
+};
 export function kindOfClass(id) {
+  const T = TREE_CLASSES[id]?.tree;
+  if (T) { const k = TREE_KIND[id] || TREE_KIND[T.step === 'wake' ? T.up : ''] || TREE_KIND[T.root]; if (k) return k; }
   if (CLASS_KIND[id]) return CLASS_KIND[id];
   for (const [re, k] of KIND_BY_NAME) if (re.test(id)) return k;
   const cast = CLASSES[id]?.caster;

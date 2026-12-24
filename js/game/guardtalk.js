@@ -321,7 +321,7 @@ const GAMES = {
   sing: {
     label: 'Sing for it',
     play({ done, name, D, lead }) {
-      const c = lead(), bard = (c.classes?.bard || 0) > 0;
+      const c = lead(), bard = CH.bardLevels(c) > 0;
       const p = clamp(0.2 + (attr(c, 'cha') - 10) * 0.03 + (bard ? 0.3 : 0), 0.05, 0.92);
       return { who: name, sub: D.title, text: '"One line. From the chest."', opts: [
         { label: `Sing (Cha${bard ? ', a Bard' : ''}: ${pct(p)})`, fn: () => Math.random() < p

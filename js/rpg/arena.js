@@ -184,6 +184,7 @@ export function fighterChar(f) {
   const c = CH.newCharacter({ id: f.id, name: f.name, race: f.race, sex: f.sex, look: { seed: f.id, ...f.look }, cls: f.cls, attrs: ATTRS[f.cls], rollSeed: CH.seedOf(f.id) }); // rebuilt for every bout: the same dice each time
   for (let i = 1; i < f.lvl; i++) { CH.gainXP(c, CH.xpToNext(CH.totalLevel(c))); CH.addClassLevel(c, f.cls); }
   for (const [slot, id] of Object.entries(f.equip || {})) if (ITEMS[id]) c.equip[slot] = id;
+  CH.suitSkills(c);
   // a champion who has come back stronger (champKit): the martial arts taken up, the attributes drilled
   if (f.learned?.length) c.learned = [...new Set([...(c.learned || []), ...f.learned])];
   for (const [a, v] of Object.entries(f.train || {})) c.attrs[a] = (c.attrs[a] || 0) + v;

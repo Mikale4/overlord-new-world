@@ -91,6 +91,7 @@ export function fighterOf(n, t = 0) {
   const c = CH.newCharacter({ id: n.id, name: n.name, race: n.race || 'human', sex: n.sex, look: { ...n.look }, cls: b.cls, attrs: ATTRS[b.cls], karma: n.karma, rollSeed: CH.seedOf(n.id) }); // rebuilt for every fight: the same dice each time
   for (let i = 1; i < n.lvl; i++) { CH.gainXP(c, CH.xpToNext(CH.totalLevel(c))); CH.addClassLevel(c, b.cls); }
   for (const [slot, id] of Object.entries(b.equip || {})) if (ITEMS[id]) c.equip[slot] = id;
+  CH.suitSkills(c);
   c.tactic = 'balanced';
   CH.restore(c);
   if ((n.hurtUntil || 0) > t) c.hp = Math.max(1, Math.round(c.hp * 0.5));

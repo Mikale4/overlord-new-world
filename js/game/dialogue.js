@@ -331,6 +331,7 @@ function scholarTalk(g,n,ent,back) {
       return {who:n.name,text:n.until?'Three days, then. Let’s see what we find.':'All right. We can take the longer road this time.',opts:[bye('Set out')]};
     }});
   }
+  guestTeach(g,n,ent,opts,()=>scholarTalk(g,n,ent,back));
   if(back) opts.push(back);
   else {
     opts.push({label:'Any news?',fn:()=>news(g,n,ent)});
@@ -546,6 +547,12 @@ function roamerTalk(g, n, ent) {
   return { who: n.name, sub: withTrust(S, n, `${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)} · on the road`), text: sore ? `${hello[1]}\n\n(${n.name} thinks too little of you to come back. A gift might help.)` : hello[0], opts };
 }
 
+// What a guest who teaches adds to a conversation of their own: their class, and someone's message for them.
+function guestTeach(g, n, ent, opts, again) {
+  if (!OVERHAUL) return;
+  const back = { label: 'Back', fn: again }, sent = MT.sentOpt(g, n, back);
+  opts.unshift(...(sent ? [sent] : []), ...(teaches(n) || []).map((id) => ({ label: 'About what you could teach me…', fn: () => MT.mentorTalk(g, n, ent, { id, back }) })));
+}
 function mentorRoot(g, n, ent) { return MT.mentorTalk(g, n, ent, { attack: attackOpt(g, n, ent) }); }
 function npcMenu(g, n, ent, calmed) {
   if (n.mentor && OVERHAUL && n.alive) return mentorRoot(g, n, ent);
@@ -2398,6 +2405,7 @@ function greyratTalk(g,n,ent){
     CH.invRemove(S.inv,'iron_ingot',2);p.forgeDay=day;p.greyratTrust=(p.greyratTrust||0)+20;
     research(n);return reply('That saves me a trip to the forge. Come see how it fits tomorrow.');
   }});
+  guestTeach(g,n,ent,opts,()=>greyratTalk(g,n,ent));
   for(const k of suits(c))opts.push({label:'Deploy '+frames[k][0]+' · '+Math.round(frames[k][2]*100)+'% MP per turn',fn:()=>{
     c.frame=k;return reply('I’ll bring the '+frames[k][0]+' to our next fight. I need at least 100 MP to board it.');
   }});

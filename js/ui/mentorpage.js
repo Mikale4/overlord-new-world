@@ -6,12 +6,12 @@ import { icon } from './icons.js';
 import { addFace } from '../render/faces.js';
 import { modelForNPC } from '../game/entities.js';
 import { roll } from '../game/mentortalk.js';
-import { MENTORS } from '../data/mentors.js';
+import { MENTORS, classOf } from '../data/mentors.js';
 import { TREE_CLASSES } from '../data/tree.js';
 import { TALK_AT, FRIEND_AT } from '../sim/mentors.js';
 import { REGIONS } from '../data/regions.js';
 
-const KIND = (id) => { const T = TREE_CLASSES[id]?.tree; return T?.side === 'race' ? 'race' : T?.step === 'base' ? 'base' : 'adv'; };
+const KIND = (id) => { const T = TREE_CLASSES[classOf(id)]?.tree; return T?.side === 'race' ? 'race' : T?.step === 'base' ? 'base' : 'adv'; };
 const KIND_NAME = { base: 'Base job', adv: 'Advancement', race: 'Racial line' };
 export const MENTOR_COL = { base: '#8fd0ff', adv: '#ffc86a', race: '#d0a0ff' };
 const FILTERS = [['all', 'All'], ['now', 'Something to do'], ['new', 'Not met yet'], ['done', 'Taught you']];

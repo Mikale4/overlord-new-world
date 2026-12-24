@@ -3303,11 +3303,13 @@ export class UI {
       ${wanted.length ? `<h3>Wanted</h3>${sections(wanted, 'w')}` : ''}
       ${this.wantedBoardHTML?.() || ''}
       ${this.hireBoardHTML?.() || ''}
+      ${this.lessonBoardHTML?.() || ''}
       ${S.takenLog.length ? `<p class="muted">Recently taken by other teams: ${S.takenLog.slice(-4).map((t) => `${esc(t.team)} — ${esc(t.title)}`).join('; ')}</p>` : ''}
       <div class="row"><button class="btn" data-close>Close</button></div>`);
     m.querySelectorAll('details[data-bkey]').forEach((d) => d.addEventListener('toggle', () => { shut[d.dataset.bkey] = d.open; }));
     this.bind(m, '[data-take]', (d) => { const q = S.board[+d.take]; if (q) { g.acceptQuest(q); this.toast('Accepted: ' + q.title); this.openBoard(); } });
     this.bind(m, '[data-hire]', (d) => { this.close(true); this.syncMode?.(); this.hireAsk(d.hire); }); // (co-op: game/coophire.js)
+    this.bind(m, '[data-lesson]', (d) => { this.close(true); this.syncMode?.(); this.lessonAsk(d.lesson); }); // (co-op: game/mentortalk.js quickLearn)
     this.bind(m, '[data-hunt]', (d) => { const why = g.coop.wanted.take(d.hunt); this.toast(why || 'Poster taken: the trail is on your map.', 4000); this.openBoard(); }); // (co-op: game/coopwanted.js)
   }
   openShop(npc, shopId) {

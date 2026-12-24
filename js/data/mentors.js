@@ -1,6 +1,6 @@
 // The mentors (docs/CLASS_PLAN.md "Mentors"): who teaches each class of the tree, where they live and what they look
 // like. 109 of them: 16 for the base jobs, 48 for the job advancements, 45 for the racial ones. Each teaches its whole
-// line: the advancement, and the awakening beyond it. The words they say are in data/mentors/*.js; the rules are in
+// line: the advancement, and the awakening beyond it. Two guests (Frieren, Rudeus) teach a line besides. The words they say are in data/mentors/*.js; the rules are in
 // sim/mentors.js; their ground is built by world/grounds.js where data/mentorspots.js sets it.
 // A row: name, sex, race · map (the walkable map they live on; 'land' is the borderlands) · g the kind of their ground
 // (world/grounds.js KINDS) · near where it should be (tools/mentorspots.mjs finds the free spot) · where, in words, for
@@ -12,6 +12,11 @@ import { MENTOR_SPOTS } from './mentorspots.js';
 export const MENTORS = {};
 const T = (id, name, sex, race, map, g, near, where, test, day, o = {}) => { MENTORS[id] = { id, name, sex, race, map, g, near, where, test, day, ...o }; };
 const S = (id, npc, name, map, where, test, o = {}) => { MENTORS[id] = { id, npc, name, map, where, test, story: true, ...o }; };
+// A guest of this world who teaches a class somebody else teaches too (cls): either of the two will do, and what one of
+// them has taught, the other goes on from. They walk the roads, so their "where" is a stretch of road, not a place.
+const G = (id, cls, npc, name, where, test, o = {}) => { MENTORS[id] = { id, cls, npc, name, map: 'land', where, test, story: true, guest: true, ...o }; };
+export const classOf = (id) => MENTORS[id]?.cls || id;
+export const mentorsOf = (cls) => Object.keys(MENTORS).filter((id) => classOf(id) === cls);
 
 // ---------------- The base jobs ----------------
 T('jb_warrior', 'Hedda Kroll', 'f', 'human', 'land', 'yard', [642, 748], 'a yard beside the Proving Ground, outside E-Rantel', 'duel', 'early', { title: 'Retired sellsword', lvl: 24, look: { hair: 0x8a8078, hairStyle: 1, armor: 'leather', armorCol: 0x6a3a2a, weapon: 'greatsword', metal: 'steel', bulky: true, scar: true } });
@@ -53,7 +58,7 @@ T('ja_javelineer', 'Shassa Reedthrower', 'f', 'lizardman', 'land', 'range', [60,
 S('ja_ninja', 'tina', 'Tia and Tina', 'capital', 'the inn where Blue Rose stays, Re-Estize', 'stealth', { pair: 'tia' });
 T('ja_assassin', 'Emmeline Grau', 'f', 'human', 'capital', 'cottage', [195, 78, 0, 24], 'a button shop in the quiet north-east of Re-Estize', 'stealth', 'shop', { title: 'Seller of buttons', lvl: 36, look: { hair: 0x9a9aa0, hairStyle: 2, armor: 'cloth', armorCol: 0x3a3a42, weapon: 'none' } });
 T('ja_phantom_thief', 'Baron Florian von Estel', 'm', 'human', 'arwintar', 'cottage', 'arw_house_20', 'a fine town house near the palace, Arwintar', 'stealth', 'late', { title: 'A nobleman, he says', lvl: 34, look: { hair: 0xd8c890, hairStyle: 2, armor: 'fine', weapon: 'none', cape: 0x1a1a2a }, g2: { wall: 'MARBLE', roof: 'ROOF_COPPER' } });
-S('ja_elemental', 'fluder', 'Fluder Paradyne', 'arwintar', 'his study by the Imperial Palace, Arwintar', 'riddle', { g: 'study', near: 'arw_house_16' });
+S('ja_elemental', 'fluder', 'Fluder Paradyne', 'arwintar', 'his study by the Imperial Palace, Arwintar', 'riddle', { g: 'study', near: 'arw_house_16', mine: true });
 T('ja_chronomancer', 'Ignace Tolliver', 'm', 'human', 'land', 'clocktower', [120, 620], 'a tower where time runs wrong, on the western grassland', 'riddle', 'odd', { title: 'Keeper of the crooked tower', lvl: 36, look: { hair: 0xc8c8d8, armor: 'robe', armorCol: 0x8a7a3a, weapon: 'staff', glasses: true } });
 T('ja_illusionist', 'Mirelle Haze', 'f', 'human', 'land', 'cottage', [660, 543], 'a house you cannot always find, off the E-Rantel road', 'riddle', 'odd', { title: 'The lady of the house', lvl: 34, look: { hair: 0xb090d0, hairStyle: 4, armor: 'robe', armorCol: 0x9a7ac0, weapon: 'none' }, g2: { wall: 'PLASTER', roof: 'ROOF_SLATE' } });
 S('ja_necromancer', 'rigrit', 'Rigrit Bers Caurau', 'land', 'a camp among old graves, at the edge of the Katze Plains', 'command', { g: 'graves', near: [760, 884], mine: true });
@@ -139,3 +144,9 @@ export function groundsOn(map, B) {
     return { id: m.id, kind: m.g, ...o, ...(m.spot[3] ? { y: m.spot[3], town: 1 } : {}), ...Object.fromEntries(Object.entries(m.g2 || {}).map(([k, v]) => [k, B[v]])) };
   });
 }
+
+// ---------------- The guests who teach ----------------
+// Frieren took this road herself (docs/CLASS_PLAN.md "Guests"): she is an Archmage when you meet her. Rudeus fights and
+// heals with the same two hands, and has taught children, nobles and a sister or two.
+G('gu_elemental', 'ja_elemental', 'frieren', 'Frieren', 'on the roads between Hollin, Carne and E-Rantel; she is never anywhere for long', 'marks');
+G('gu_sage', 'ja_sage', 'rudeus', 'Rudeus Greyrat', 'on the road, from town to town, wherever there is a smith', 'heal');

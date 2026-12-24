@@ -224,6 +224,10 @@ was dropped for this.)
     - Also: a lair another player holds cannot be taken by anyone else, even standing empty.
     - Not built: guild members sharing the guild's treasury, rooms or NPCs (those stay the leader's), or members
       raising NPCs for it.
+- **Quick lessons** (part of the class overhaul, so not live yet: `sim/mentors.js` quickOffers, `game/mentortalk.js`
+  quickLearn): Frieren and Rudeus each teach a class, and each travels with one player at a time. While one of them is in
+  another player's party, guild or lair, your own request board sells their lesson: the class at once for 5 platinum, its
+  true awakening for 20, once you have what it stands on. Whoever has them learns by talking to them, as from any mentor.
 - **Hiring a player** is a commission, never a recruit (players are not NPCs). It is posted on the Adventurers' Guild
   request board or asked of the player directly. **The player being hired sets the price, and it is paid up front.**
   - The Guild holds the payment and pays the hired player as the job is done. The hired player sets the length (a

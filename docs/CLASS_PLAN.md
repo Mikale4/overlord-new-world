@@ -332,7 +332,7 @@ Job advancements (draft, shown to the owner; those in **bold** are story charact
 | Evileye | Blood Mage (Vampire) | Re-Estize | already a vampire Blood Magus |
 | Remedios Custodio | Paladin | the Paladin Order's house, Elmsport (new), but for the war | (review) in the game only during the war, days 195 to 226: needs a home before and after |
 | Neia Baraja | Sharpshooter | the same house, but for the war | (review) in the game only from day 219: the same |
-| Fluder Paradyne | Elemental Mage | Arwintar | at the Emperor's court |
+| Fluder Paradyne | Elemental Mage | Arwintar | in his study by the Imperial Palace (new); at the Emperor's court when you have an audience |
 | Lizzie Bareare | Alchemist (base) | her shop, E-Rantel; Carne from day 9 | lives there |
 | Nfirea Bareare | Apothecary | E-Rantel; Carne from day 9 | lives there |
 | Zenberu Gugu | Monk | Dragon Tusk Village | already has Monk levels |
@@ -341,6 +341,20 @@ Job advancements (draft, shown to the owner; those in **bold** are story charact
 | Sebas Tian | Dragon Fist (Dragonkin) | Re-Estize, while he is posted there | never in dragon form |
 | Rigrit Bers Caurau | Necromancer | edge of the Katze Plains | only fights in the arena today: needs a place |
 | Tsaindorcus Vaision | Dragon Sage (Dragonkin) | Council City | only a foe today: needs a place |
+
+**Two guests teach as well (the owner: "freiren should be a mentor for an appropriate class. so should rudeus.").** Each teaches one class, and its
+true awakening, as every mentor does. They are a second teacher of a class that has one already: either will do, and what one has taught, the other
+goes on from. A line is lost only when all of its teachers are.
+| Who | Teaches | Beside | Why | Test |
+|---|---|---|---|---|
+| Frieren | Elemental Mage (Archmage) | Fluder Paradyne | the very road she took herself; and the line is not lost when Fluder goes | marks: she blows bubbles, you hit them |
+| Rudeus Greyrat | Sage (Archsage) | Osric Blum | he heals with one hand and throws stones with the other; he has taught before | heal: keep them alive |
+
+- **Where:** wherever they are. On the road (your map follows them once you have heard of them), in your party, at your guild or your lair: "About what
+  you could teach me…" is the first thing in their conversation. Trust, errands and test are those of every mentor.
+- **Quick lessons (the owner's rule), in an online world only:** a guest goes with one player at a time. While they are with another player (party, guild
+  or lair), the request board in E-Rantel sells you their lesson: the class at once, with no trust, no errands and no test, for **5 platinum**; its
+  awakening for **20 platinum**. What the class stands on must still be there (the base job mastered, no other road taken).
 
 **Death is final (the owner's rule).** Nobody takes a dead mentor's place. When a mentor dies, what they teach is lost forever from that
 world. Some mentors are on a clock because the story will kill them or take them away. What they already taught you stays with you.

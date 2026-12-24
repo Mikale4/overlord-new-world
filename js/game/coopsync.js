@@ -37,7 +37,7 @@ export const SHARED = {
   coopCaught: 1,
 };
 // How one person of the world regards one player: kept by each player for themself.
-export const NPC_OWN = new Set(['aff', 'trust', 'fear', 'met', 'mem', 'haggled', 'discount', 'argued', 'toldRumors', 'sparred', 'chatDay', 'chat', 'gossip', 'views', 'plateShown', 'talk', 'robbed']);
+export const NPC_OWN = new Set(['aff', 'trust', 'fear', 'met', 'mem', 'haggled', 'discount', 'argued', 'toldRumors', 'sparred', 'chatDay', 'chat', 'gossip', 'views', 'plateShown', 'talk', 'robbed', 'toldMentor']);
 export const NPC_FRESH = () => ({ aff: 0, trust: 0, fear: 0, met: false, mem: [] });
 // Flags that are a player's own: what they own and have built (the world is built from everyone's: coop.js
 // worldFlags), what they have seen and been told, their standing with someone.

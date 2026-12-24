@@ -28,8 +28,10 @@ export function mentorPlace(id) {
   return at ? placeOfSpot(at[0], at[1]) : 'erantel';
 }
 // Their records, for the map they live on (sim/npcs.js buildRoster, sim/cityfolk.js buildCityRoster). Someone of the
-// story is there already and only teaches; two of them have a record of their own from here (mine).
+// story is there already and only teaches; three of them have a record of their own from here (mine).
 const STORY = {
+  fluder: { sex: 'm', race: 'human', preset: 'fluder', title: 'Court Wizard of the Empire', lvl: 45, canon: true, unique: true, day: 'scholar',
+    bio: 'The Empire\'s greatest mage, more than two hundred years old, with a beard to match and a study full of books he has read. (At court he stands beside the Emperor\'s throne.)' },
   rigrit: { sex: 'f', race: 'human', preset: 'rigrit', title: 'Necromancer', lvl: 68, canon: true, unique: true, day: 'odd',
     bio: 'An old woman with a staff and a bad knee, camped among graves nobody else visits. She was one of the Thirteen Heroes, two hundred years ago, and does not see why that should stop her having breakfast.' },
   platinum: { sex: 'm', race: 'automaton', preset: 'riku_aganeia', title: 'Platinum Dragon Lord', lvl: 88, canon: true, unique: true, day: 'odd',

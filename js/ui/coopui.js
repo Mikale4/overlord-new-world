@@ -20,6 +20,9 @@ import { markWords, WANTED_KARMA } from '../game/coopwanted.js';
 import { fmtCoins } from '../core/math.js';
 import { fmtDay, fmtClock, START_TIME } from '../sim/time.js';
 import * as DF from '../rpg/difficulty.js';
+import { quickOffers, quickLearn } from '../game/mentortalk.js';
+import { nameOf as lessonName } from '../sim/mentors.js';
+import { MENTORS } from '../data/mentors.js';
 
 export function installCoopUI(UI) {
   const P = UI.prototype;
@@ -654,6 +657,25 @@ export function installCoopUI(UI) {
     if (!this.g.S?.coop || !C?.online) return '';
     const list = C.hire.forHireList();
     return `<h3>Players for hire</h3>${list.length ? `<div class="board">${list.map((x) => `<div class="qcard"><b>${esc(x.name)}</b><small>${x.lvl ? `Level ${x.lvl} · ` : ''}${x.here ? 'here now' : 'away: their character, on Auto'}</small><p>${esc(termsText(x.terms))}, paid up front.</p><button class="btn" data-hire="${esc(x.key)}" ${x.busy ? 'disabled' : ''}>${x.busy ? 'Working for someone' : 'Hire'}</button></div>`).join('')}</div>` : '<p class="muted">Nobody in this world is for hire now. Members set their terms in the co-op panel.</p>'}`;
+  };
+  // the Guild's board: a lesson from a guest who travels with another player (sim/mentors.js quickOffers)
+  P.lessonBoardHTML = function lessonBoardHTML() {
+    const g = this.g, list = quickOffers(g);
+    if (!list.length) return '';
+    const card = (x) => {
+      const m = MENTORS[x.id], nm = x.cls && lessonName(x.cls, g.S.player);
+      return `<div class="qcard lesson"><b>${esc(x.cls ? `${m.name} teaches: ${nm}` : m.name)}</b><small>${x.cls ? `${x.tier === 2 ? 'True awakening' : 'Advancement'} · ${fmtCoins(x.price)} · ` : ''}with ${esc(g.coop.nameOf(x.by))}</small>
+        <p>${x.cls ? 'Learned at once: no trust, no errands and no test.' : ''}</p>${x.why ? `<p class="${x.cls ? 'warn' : 'muted'}"><small>${esc(x.why)}</small></p>` : ''}${x.cls ? `<button class="btn" data-lesson="${esc(x.id)}" ${x.ok ? '' : 'disabled'}>Quick lesson</button>` : ''}</div>`;
+    };
+    return `<h3>Quick lessons</h3><p class="muted"><small>From teachers who travel with another player. The Guild carries the money and the lesson.</small></p><div class="board">${list.map(card).join('')}</div>`;
+  };
+  P.lessonAsk = function lessonAsk(id) {
+    const g = this.g, x = quickOffers(g).find((o) => o.id === id);
+    if (!x?.ok) { this.toast(x?.why || 'That lesson is not on offer any more.', 4000); return; }
+    g.ui.choice?.(`Pay ${fmtCoins(x.price)} for ${MENTORS[id].name}'s quick lesson? You learn ${lessonName(x.cls, g.S.player)} at once. You have ${fmtCoins(g.S.coin)}.`, [
+      { label: `Pay ${fmtCoins(x.price)}`, fn: () => { const r = quickLearn(g, id); if (r.err) this.toast(r.err, 4000); else setTimeout(() => g.ui.openDialogue(r.node), 0); } },
+      { label: 'Not now', fn: () => {} },
+    ]);
   };
   // What your character does while you are offline (game/coopaway.js): your choice, kept in the world for the host.
   P.awayHTML = function awayHTML() {

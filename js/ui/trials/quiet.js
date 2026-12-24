@@ -14,7 +14,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // ------------------------------------------------------------------------------------------ Keep them alive
 const TOOL_ICON = { bandage: 'cross', antidote: 'flask', water: 'drop', light: 'sun' }, AIL_ICON = { bleed: 'drop', poison: 'venom', burn: 'flame' }, AIL_COL = { bleed: 0xd8281c, poison: 0x7ad04a, burn: 0xff8a30 };
 const TOOL_COL = { bandage: 0xf6f0e2, antidote: 0x6ae070, water: 0x6ac8ff, light: 0xffe890 };
-const SICK = { ra_grove: ['elf', 'dark_elf', 'elf'], ra_wolf_priest: ['werewolf', 'werewolf', 'human'], ra_guardian_angel: ['human', 'dwarf', 'elf'], ja_apothecary: ['human', 'goblin', 'dwarf'] };
+const SICK = { ra_grove: ['elf', 'dark_elf', 'elf'], ra_wolf_priest: ['werewolf', 'werewolf', 'human'], ra_guardian_angel: ['human', 'dwarf', 'elf'], ja_apothecary: ['human', 'goblin', 'dwarf'], gu_sage: ['human', 'werewolf', 'dwarf'] };
 const KEYS_BED = ['q', 'w', 'e', 'a', 's', 'd'];
 class HealScreen extends Screen {
   // how the beds stand: [columns, rows]

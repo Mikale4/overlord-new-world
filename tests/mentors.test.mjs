@@ -152,3 +152,67 @@ test('the duel: a mentor of your own size, armed and dressed, at every size', ()
     assert.ok(L >= 2 && L <= 100 && L <= Math.max(30, lvl + 1), `${id} ${tier}/${lvl}: level ${L}`); assert.ok(d.equip.main || TREE_CLASSES[id].weapons?.includes('knuckles') || true); assert.ok(CH.derived(d).maxHp > 0);
   }
 });
+
+// ---- The guests who teach (Frieren: Elemental Mage; Rudeus: Sage): a second teacher of a class, on the road, in your
+// party or in your guild, by the same rules as every mentor; and their quick lessons in an online world.
+const { spawnFrieren } = await import('../js/sim/frieren.js');
+const { spawnGreyrat } = await import('../js/sim/greyrat.js');
+const { teach } = await import('../js/rpg/tree.js');
+const GUESTS = [['gu_elemental', 'frieren', 'jb_arcane', 'ja_elemental', 'jw_archmage'], ['gu_sage', 'rudeus', 'jb_red', 'ja_sage', 'jw_archsage']];
+function withGuests(base) {
+  const g = makeGame(), S = g.S, c = S.player; spawnFrieren(S); spawnGreyrat(S);
+  if (base) { teach(c, base); c.classes[base] = 15; c.classOrder.push(base); }
+  return g;
+}
+const teachIn = (node) => { const o = find(node, /what you could teach me/); assert.ok(o, 'no teaching among: ' + node.opts.map((x) => x.label).join(' | ')); return o.fn(); };
+for (const [id, npc, base, cls, wake] of GUESTS) test(`${MENTORS[id].name} teaches ${TREE_CLASSES[cls].name} wherever they are, with the trust, errands and test of any mentor`, () => {
+  const g = withGuests(base), S = g.S, c = S.player, n = S.npcs[npc], W = WORDS[id], trust = (v) => (npc === 'rudeus' ? (c.greyratTrust = v) : (n.trust = v));
+  const onRoad = () => teachIn(buildDialogue(g, 'npc', { npc: n, ent: null }));
+  assert.match(pick(onRoad(), /^Teach me to be/).text, /30, and you have/, 'a stranger is not taught');
+  trust(M.TALK_AT);
+  assert.ok(find(onRoad(), /^What do you ask of me/), 'on the road');
+  assert.ok(MT.roll(g).find((r) => r.id === id).x != null, 'marked where they are');
+  // in your party: the same option, from the companion's own menu
+  assert.equal(g.recruit(n), null); assert.ok(n.inParty && !n.traveler);
+  const inParty = () => { const m = buildDialogue(g, 'companion', { id: npc }); return teachIn(pick(m, npc === 'frieren' ? /About your travels/ : /Talk to Rudeus/)); };
+  assert.ok(find(inParty(), /^What do you ask of me/), 'in your party'); assert.equal(MT.roll(g).find((r) => r.id === id).where, 'travelling with you');
+  for (const tier of [1, 2]) {
+    if (tier === 2) { assert.ok(find(inParty(), /What comes after this/), 'not before the class is mastered'); c.classes[cls] = 10; c.classOrder.push(cls); }
+    const L = M.questsOf(id, tier), step = { cls: tier === 2 ? wake : cls, tier };
+    for (let i = 0; i < L.length; i++) {
+      trust(60); let node = M.activeQuest(S, id) ? inParty() : pick(inParty(), tier === 2 ? /^I am ready for what comes after/ : /^What do you ask of me/);
+      if (L[i][0] === 'choose') { node.opts[0].fn(); continue; }
+      if (!M.activeQuest(S, id)) pick(node, /I will do it/);
+      const q = M.activeQuest(S, id); assert.ok(q, `${id} ${tier}/${i} taken on`); assert.equal(q.cls, step.cls); doErrand(g, q);
+      if (M.flowsOn(S, c, q)) { MT.errandDone(g, q); const nq = M.makeQuest(S, c, id); assert.ok(nq); S.quests.push(nq); } else pick(inParty(), /^It is done/);
+    }
+    pick(inParty(), tier === 2 ? /ready for the last test/ : /ready to be tested/);
+    const node = MT.tested(g, n, id, step, { pass: true }); assert.ok(taught(c, step.cls)); assert.ok(node.text.includes((tier === 2 ? W.wake.taught : W.taught).slice(0, 15)));
+  }
+  assert.equal(M.standing(S, c, id).at, 'done');
+  // and living at your guild
+  n.guildNPC = true; n.inParty = false; assert.ok(teachIn(buildDialogue(g, 'npc', { npc: n, ent: null })));
+});
+test('two teachers of one class: either will do, one goes on where the other stopped, and the line is not lost with one of them', () => {
+  const g = withGuests('jb_arcane'), S = g.S, c = S.player, n = S.npcs.frieren; ensure(g, 'ja_elemental').trust = 60; n.trust = 60;
+  const q = M.makeQuest(S, c, 'ja_elemental'); S.quests.push(q);
+  MT.tested(g, n, 'gu_elemental', { cls: 'ja_elemental', tier: 1 }, { pass: true });
+  assert.equal(M.activeQuest(S, 'ja_elemental'), null, 'the other teacher\'s errand for it is over'); assert.equal(M.standing(S, c, 'ja_elemental').at, 'wait', 'and he would go on to the awakening');
+  assert.ok(M.learnedFrom(S, c, 'gu_elemental')); assert.ok(!M.learnedFrom(S, c, 'ja_elemental'));
+  M.lose(S, 'ja_elemental', 'gone'); assert.ok(M.gone(S, 'ja_elemental') && !M.gone(S, 'gu_elemental')); assert.equal(M.standing(S, c, 'gu_elemental').at, 'wait');
+});
+test('an online world: a guest who goes with another player sells a quick lesson on the request board', () => {
+  const g = withGuests('jb_arcane'), S = g.S, c = S.player, n = S.npcs.frieren;
+  assert.deepEqual(MT.quickOffers(g), [], 'not in a world of your own');
+  S.coop = { id: 'w', members: {} }; g.coop = { online: true, meKey: 'me', nameOf: (k) => (k === 'pal' ? 'Pal' : k) };
+  assert.deepEqual(MT.quickOffers(g), [], 'not while they walk alone');
+  Object.assign(n, { inParty: true, fellow: 'me' }); assert.deepEqual(MT.quickOffers(g), [], 'nor when they are with you');
+  n.fellow = 'pal'; S.coin = 49999;
+  let [o] = MT.quickOffers(g); assert.equal(o.cls, 'ja_elemental'); assert.equal(o.price, 50000); assert.ok(!o.ok); assert.match(MT.quickLearn(g, o.id).err, /money/); assert.equal(S.coin, 49999); assert.ok(!taught(c, o.cls));
+  S.coin = 60000; const r = MT.quickLearn(g, 'gu_elemental'); assert.ok(!r.err, r.err); assert.equal(S.coin, 10000); assert.ok(taught(c, 'ja_elemental')); assert.ok(r.node.text.includes(WORDS.gu_elemental.quick[0].slice(0, 20))); assert.ok(treeStatus(c, 'ja_elemental').ok);
+  S.coin = 1e6; [o] = MT.quickOffers(g); assert.equal(o.cls, 'jw_archmage'); assert.equal(o.price, 200000); assert.ok(!o.ok, 'the class first'); assert.match(o.why, /Needs/); assert.ok(MT.quickLearn(g, o.id).err); assert.equal(S.coin, 1e6);
+  c.classes.ja_elemental = 10; c.classOrder.push('ja_elemental'); assert.ok(!MT.quickLearn(g, o.id).err); assert.equal(S.coin, 800000); assert.ok(taught(c, 'jw_archmage'));
+  [o] = MT.quickOffers(g); assert.equal(o.cls, null); assert.ok(MT.quickLearn(g, 'gu_elemental').err); assert.equal(S.coin, 800000);
+  const w = S.npcs.rudeus; Object.assign(w, { inParty: false, guildNPC: true, fellow: 'pal' }); o = MT.quickOffers(g).find((x) => x.id === 'gu_sage'); assert.ok(o && !o.ok, 'in another\'s guild too; closed to someone with no Red Mage behind them'); assert.ok(o.why);
+  w.alive = false; assert.ok(!MT.quickOffers(g).some((x) => x.id === 'gu_sage'), 'the dead teach nobody');
+});

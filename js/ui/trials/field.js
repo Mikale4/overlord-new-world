@@ -117,6 +117,7 @@ const SHOOT = {
   ja_gunner: ['clay', 0x4a8a5a, 'ball', null, { weapon: 'gun' }], ja_javelineer: ['gourd', 0xd8a03a, 'javelin', null, { weapon: 'spear' }], ja_sharpshooter: ['plate', 0x3a6ab0, 'arrow', 0xe8e0d0, { weapon: 'bow' }],
   ra_acid_ooze: ['bubble', 0xa8e83a, 'glob', 0x8ae04a, null], ra_archangel: ['halo', 0xffe070, 'feather', null, null], ra_gunner_frame: ['gear', 0xc89a3a, 'rivet', null, { weapon: 'gun' }],
   ra_poltergeist: ['plate', 0x8a4a9a, 'turnip', null, null], ra_skeleton_archer: ['skull', null, 'shin', null, { weapon: 'bow' }], ra_wood: ['leaf', 0xd87a2a, 'arrow', 0x6a8a3a, { weapon: 'bow' }],
+  gu_elemental: ['bubble', 0x9ad0ff, 'lance', 0xf4f0ff, { weapon: 'staff' }],
 };
 const MZ = -13, MK = 6.2, MY = 1.1; // the plane the marks fly in, metres to the rules' unit, its foot
 class MarksScreen extends Screen {

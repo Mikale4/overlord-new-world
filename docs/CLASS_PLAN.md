@@ -82,10 +82,10 @@ Golemsmith borrows the piloted-suit idea; Rudeus's own suits stay exactly as the
 | Intelligence | The Alchemist's thrown brews |
 | Charisma | Instruments |
 
-**Every staff is a ranged weapon.** None is swung as a blunt weapon any more: a staff fires a bolt of magic. (draft) The bolt is
-arcane, or the staff's own element where it has one (Winter's Breath: cold); two hands, 6 cells, against a wand's one hand and 4.
-To follow from it when building: the Monk's Flurry of Blows and Rising Dragon take bare fists only, the Ash Quarterstaff stops
-being a melee staff, and Mare's Full Swing stays his own skill.
+**Staves, wands and scepters work up close or at range.** They count as both, and the damage is magic either way, never blunt:
+holy for a scepter; arcane, or the weapon's own element (Winter's Breath: cold), for a staff or wand. (draft) A staff takes two
+hands and reaches 6 cells; a wand or scepter takes one hand and reaches 4. The Monk's Flurry of Blows and Rising Dragon keep
+working with a staff.
 
 **Hand axes are thrown:** ranged weapons, still slashing, half Strength and half Dexterity. They reach 3 cells, and they still
 count as a melee weapon up close, so a Warrior's melee skills keep working with them.
@@ -97,7 +97,7 @@ count as a melee weapon up close, so a Warrior's melee skills keep working with 
 **Eight new kinds**, each with the full range from common to three Legendaries and one World weapon:
 | Weapon | Damage uses | Kind | For |
 |---|---|---|---|
-| Scepter (ranged; (draft) one hand, 4 cells) | Wisdom | Holy | Cleric and Druid lines |
+| Scepter (up close or ranged) | Wisdom | Holy | Cleric and Druid lines |
 | Rapier | Dexterity | Piercing | Duelist |
 | Scythe (melee, reach 2 like a halberd) | Half Strength, half Intelligence | Slashing | Grim Reaper, Black Mage |
 | Javelin (thrown, and melee up close, like a hand axe) | Half Strength, half Dexterity | Piercing | Javelineer |

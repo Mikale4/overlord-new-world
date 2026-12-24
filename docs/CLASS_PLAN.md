@@ -34,7 +34,7 @@ Rows marked (draft) were heard or suggested and are still to be read back to the
 | Arcane Mage | Elemental Mage > Archmage; Chronomancer > Lord/Lady of Time; Illusionist > Dreamweaver |
 | Black Mage | Necromancer > Deathlord; Warlock > Archfiend; Voidcaller > Oblivion |
 | Red Mage | Magic Swordsman > Runeblade; Sage > Archsage; Arcane Archer > Astral Shot |
-| Cleric | Priest > Saint; Spiritualist > Soul Shepherd; Exorcist > Inquisitor |
+| Cleric | Priest > Saint; Spiritualist > Spirit Sage; Exorcist > Inquisitor |
 | Druid (Wisdom) | Shaman > Spiritwalker; Summoner (now Wisdom) > Worldcaller; Shapeshifter > Apex |
 | Seer | Prophet > Oracle; Stargazer > Star Magician; Fortune Teller > Fateweaver |
 | Bard (songs let an ally act again) | Dancer > Prima Ballerina/Principal Dancer; Minstrel > Virtuoso; War Drummer > Battle Herald |

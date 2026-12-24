@@ -1,3 +1,4 @@
+import {king} from './kingForms.js';
 import {entoma} from './entoma.js';
 // Voxel character and monster models built from small voxel grids, with simple procedural animation.
 import { newArmClassic } from './newarms.js';
@@ -40,7 +41,7 @@ class Grid {
     for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) for (let z = Math.min(z0, z1); z <= Math.max(z0, z1); z++) if (this.m.has(this.k(x, y, z))) this.set(x, y, z, c);
     return this;
   }
-  geometry(ox = 0, oy = 0, oz = 0, s = S) {
+  geometry(ox = 0, oy = 0, oz = 0, s = S, relief = false) {
     const pos = [], nrm = [], col = [], idx = [];
     const F = [[1, 0, 0, [0, 1, 0], [0, 0, 1]], [-1, 0, 0, [0, 0, 1], [0, 1, 0]], [0, 1, 0, [0, 0, 1], [1, 0, 0]], [0, -1, 0, [1, 0, 0], [0, 0, 1]], [0, 0, 1, [1, 0, 0], [0, 1, 0]], [0, 0, -1, [0, 1, 0], [1, 0, 0]]];
     for (const [key, c] of this.m) {
@@ -48,12 +49,22 @@ class Grid {
       const rgb = LOOK.vivid ? [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255] : lin(c);   // (vox.js LOOK)
       for (const [nx, ny, nz, u, v] of F) {
         if (this.m.has(this.k(x + nx, y + ny, z + nz))) continue;
+        // Sample the four neighbours just above this face for corner shadows.
+        let left, right, bottom, top, tone;
+        if (relief) {
+          const k = this.k(x + nx, y + ny, z + nz);
+          const du = u[0]*65536 + u[1]*256 + u[2], dv = v[0]*65536 + v[1]*256 + v[2];
+          left = this.m.has(k-du); right = this.m.has(k+du);
+          bottom = this.m.has(k-dv); top = this.m.has(k+dv);
+          tone = 0.92 + ((Math.imul(key ^ (key >>> 7), 0x45d9f3b) >>> 24) / 1100);
+        }
         const bx = x + (nx > 0 ? 1 : 0), by = y + (ny > 0 ? 1 : 0), bz = z + (nz > 0 ? 1 : 0);
         const n0 = pos.length / 3;
         for (const [cu, cv] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
           pos.push((bx + u[0] * cu + v[0] * cv + ox) * s, (by + u[1] * cu + v[1] * cv + oy) * s, (bz + u[2] * cu + v[2] * cv + oz) * s);
           nrm.push(nx, ny, nz);
-          const sh = ny > 0 ? 1.0 : ny < 0 ? 0.7 : 0.9;
+          let sh = ny > 0 ? 1.0 : ny < 0 ? 0.7 : 0.9;
+          if (relief) sh *= tone * (1 - .19 * (Number(cu ? right : left) + Number(cv ? top : bottom)));
           if (LOOK.vivid) col.push(toLin(rgb[0] * sh), toLin(rgb[1] * sh), toLin(rgb[2] * sh));
           else col.push(rgb[0] * sh, rgb[1] * sh, rgb[2] * sh);
         }
@@ -1597,6 +1608,10 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
+  if (['ainz','ainz_unmasked','ainz_warrior','momon'].includes(name)) {
+    const spec = {...PRESETS[name], ...o.look};
+    return king(classicHumanoid({race:'human',armor:'cloth',weapon:'none',scale:spec.scale}),name,spec,Grid,cached,S/4);
+  }
   if(name==='entoma'||name==='entoma_true')return entoma(classicHumanoid({race:'human',sex:'f',scale:.79,armor:'cloth',weapon:'none'}),Grid,cached,S/3,name==='entoma_true');
   if (GREY_LOOKS.includes(name)) return greyPreset(name);
   if(['magic_frame','magic_frame_one','magic_frame_two','magic_frame_three','magic_frame_zero','magic_frame_azuth'].includes(name))return greyPreset(name,name.slice(12)||'one');

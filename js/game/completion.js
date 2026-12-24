@@ -107,7 +107,7 @@ const chestItem = (S, c) => ({ id: c.key, name: c.name, done: !!S.chests?.[c.key
 // ------------------------------------------------------------------ places
 export const MAP_PLACES = Object.keys(PLACES).filter((k) => PLACES[k].kind !== 'edge');
 export const LANDS = Object.keys(CITY_MAPS);
-const LAND_NAMES = { arwintar: 'Arwintar, the Empire', capital: 'Re-Estize, the royal capital', theocracy: 'The Holy City of the Theocracy', argland: 'The Argland Council State', dwarves: 'Feo Jera, the dwarves\' city' };
+const LAND_NAMES = { arwintar: 'Arwintar, the Empire', capital: 'Re-Estize, the royal capital', theocracy: 'The Holy City of the Theocracy', argland: 'The Argland Council State', dwarves: 'Feo Jera, the dwarves\' city', holy: 'Elmsport, the Holy Kingdom' };
 
 // ------------------------------------------------------------------ your own house
 export const EXPANDED = 3;

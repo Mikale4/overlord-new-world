@@ -18,6 +18,7 @@ export const TAILORS = {
   cap_stall_2: { title: 'Clothier', bio: 'Sells cloth and silk from a stall on the Central Plaza, and sews to measure from what you bring.' },
   feo_stall_2: { title: 'Tailor', bio: 'Sells cloth and furs from a stall in the market of Feo Jera, and cuts clothes to measure for a dwarf or anyone else.' },
   cc_stall_2: { title: 'Tailor', bio: 'Sells cloth from a stall on the market square of the Council City, and cuts clothes to measure for every shape of body, wings and tails allowed for.' },
+  elm_stall_1: { title: 'Sailmaker and Tailor', bio: 'Sells cloth and rope from a stall on the market square of Elmsport, and sews clothes to measure with the same needle that mends the sails.' },
   holy_stall_2: { title: 'Vestment-maker', bio: 'Sells cloth from a stall on the market square of the Holy City, and sews vestments and plain clothes to measure from what you bring.' },
 };
 export const isTailor = (id) => !!TAILORS[id];

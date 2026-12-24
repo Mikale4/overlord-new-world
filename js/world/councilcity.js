@@ -6,6 +6,7 @@
 // bank with its rings of benches and the five great seats of the Dragon Councillors, the Councillors' Court and its
 // two obelisks, the market square, the Council Inn, the arcanists' house, the guard house, the houses and the coach
 // yard.
+import { mentorGrounds } from './grounds.js';
 import { B } from '../data/blocks.js';
 import { WORLD } from './geo.js';
 import { building, newPlan } from './structures.js';
@@ -340,7 +341,7 @@ export function councilPlan() {
     { x: DOOR_X - 2, y: BASE + 1, z: AVE_Z - 4 }, { x: DOOR_X - 2, y: BASE + 1, z: AVE_Z + 4 },
   ];
   out.meta.coach = { work: { x: 16, y: BASE + 1, z: CZ + 12 } };
-  return out;
+  return mentorGrounds(out, 'argland');
 }
 
 // ------------------------------------------------------------------------------------------ the map screen

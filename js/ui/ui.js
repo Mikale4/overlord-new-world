@@ -3466,7 +3466,8 @@ export class UI {
     } else if (tab === 'front') {
       const t = TR.frontFight(S, CH.totalLevel(S.player)), F = TR.FRONT_TEXT[t.phase], done = A.frontDay === dayOf(S.t), H = S.holyFront || {};
       const rec = H.won || H.lost ? `<p class="muted">Your record at the front: ${H.won || 0} won${H.lost ? `, ${H.lost} lost or fled` : ''}${H.warWon ? `; ${H.warWon} with the liberation army` : ''}.</p>` : '';
-      const north = walk ? '' : `<p class="muted">Or go up yourself: the north of the Holy Kingdom is two days up the coast road${t.phase === 'watch' ? ', under the Great Wall' : t.phase === 'war' ? ', where the liberation army is camped in the hills' : ''}. You can walk it, talk to the people there and fight where the fighting is.</p><div class="row"><button class="btn" data-north>Ride north (two days)</button></div>`;
+      const elm = walk && g.city.region === 'holy'; // Elmsport itself (world/elmsport.js), not the camp up north
+      const north = walk && !elm ? '' : `<p class="muted">Or go up yourself: the north of the Holy Kingdom is two days up the coast road${t.phase === 'watch' ? ', under the Great Wall' : t.phase === 'war' ? ', where the liberation army is camped in the hills' : ''}. You can walk it, talk to the people there and fight where the fighting is.</p><div class="row"><button class="btn" data-north>Ride north (two days)</button></div>`;
       body = `<p>${esc(F.about)} The bounty is ${fmtCoins(t.bounty)} a band${S.flags['holy.asked'] ? ', more for you: the envoys asked for you by name' : ''}.</p>${rec}<p class="warn">This is no arena: they kill.</p><div class="row"><button class="btn primary" data-front ${done ? 'disabled' : ''}>${done ? 'You fought today' : esc(F.go)}${done ? '' : this.threatChip(g.threat(t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l }))))}</button></div>${north}`;
     } else if (tab === 'council') {
       const knows = S.flags['nazarick.seen'] || S.flags['ainz.met'];
@@ -3533,7 +3534,7 @@ export class UI {
     this.bind(m, '[data-front]', () => {
       const t = TR.frontFight(S, CH.totalLevel(S.player)), F = TR.FRONT_TEXT[t.phase]; A.frontDay = dayOf(S.t);
       // up north, the fight is where the war bands are (world/roble.js FIELDS.front): over the Wall, by the prison camp, or in the hills past the breach
-      const at = g.city?.region === 'holy_north' ? NORTH_FRONT[t.phase] : null;
+      const at = g.city?.region === 'holy_north' ? NORTH_FRONT[t.phase] : g.city?.region === 'holy' ? g.world.plan.meta.holy.field : null; // (Elmsport: out on the coast road)
       g.abroadBattle({ enemies: t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l })), title: F.title, canFlee: true, meta: { lethal: true }, ...(at ? { at, atYaw: Math.PI / 2 } : {}) }, (res) => {
         const H = (S.holyFront ||= { won: 0, lost: 0, warWon: 0 });
         if (res.state !== 'victory') { H.lost++; return; }

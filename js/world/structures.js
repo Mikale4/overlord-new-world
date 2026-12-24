@@ -1,6 +1,7 @@
 // Hand-designed and procedural structures. Each structure has a bounding box and a paint(p, flags) function
 // that writes blocks into one chunk through a clipping Painter, so chunks can be generated lazily and
 // regenerated when a world flag changes (a village burns, a wall is raised, banners change).
+import { mentorGrounds } from './grounds.js';
 import { B } from '../data/blocks.js';
 import { WORLD, PLACES, heightAt, roadInfo, restY } from './geo.js';
 import { hash2, hash3 } from '../core/math.js';
@@ -1607,6 +1608,7 @@ export function buildPlan() {
   treasurePlan(out);
   katzeCampPlan(out);
   tobScarPlan(out);
+  mentorGrounds(out, 'land'); // the mentors' own ground (world/grounds.js)
   ownedPlan(out); // last, so it paints over what stands there
   return out;
 }

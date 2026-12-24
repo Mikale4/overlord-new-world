@@ -7,6 +7,7 @@
 // with its pillars and the crystals in its roof, the market and its statue, the Hammer and Keg, the smiths' row
 // and its furnace, the mushroom farm, the Council Chamber with its eight chairs and the empty throne, the houses,
 // and the outer tunnels with their barricade.
+import { mentorGrounds } from './grounds.js';
 import { B } from '../data/blocks.js';
 import { WORLD } from './geo.js';
 import { building, newPlan } from './structures.js';
@@ -385,7 +386,7 @@ export function feoPlan() {
   out.meta.coach = { work: { x: 88, y: SY + 1, z: TRAIL_Z + 6 } }; // the gatewarden: no coach comes up the mountain
   out.meta.chamber = { clerk: { x: CHAMBER.x0 + 2, y: SY + 1, z: TRAIL_Z - 3 }, door: out.buildings.feo_chamber.door };
   out.meta.tunnels = { warden: { x: CAVE.cx - 2, y: SY + 1, z: BARRICADE_Z + 5 }, fight: { x: CAVE.cx, y: SY + 1, z: BARRICADE_Z + 3 }, from: { x: CAVE.cx, z: BARRICADE_Z - 6 }, yaw: Math.PI };
-  return out;
+  return mentorGrounds(out, 'dwarves');
 }
 
 // ------------------------------------------------------------------------------------------ the map screen

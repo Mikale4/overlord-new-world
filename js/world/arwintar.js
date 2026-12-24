@@ -4,6 +4,7 @@
 // garden wall, the Imperial Arena, the Imperial Magic Academy and its tower, the Singing Apple Pavilion, the
 // armoury, the knights' barracks and the houses of the people who live here (sim/cityfolk.js), with the anchors
 // they use (sim/npcs.js resolveAnchor) in its plan.
+import { mentorGrounds } from './grounds.js';
 import { B } from '../data/blocks.js';
 import { WORLD, BIOME } from './geo.js';
 import { building, newPlan, Painter } from './structures.js';
@@ -618,7 +619,7 @@ export function arwintarPlan() {
   out.meta.coach = { work: { x: 18, y: BASE + 1, z: 131 } };
   out.meta.court = courtMeta();
   out.meta.palaceGate = { x: CX - 3, y: BASE + 1, z: PALACE.z1 + 3 }; // the Palace Secretary, who keeps the Emperor's list
-  return out;
+  return mentorGrounds(out, 'arwintar');
 }
 
 // Where an audience happens (game/court.js): the garden gate and the pavilion doors that open for it, the throne,

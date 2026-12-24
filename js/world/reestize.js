@@ -9,6 +9,7 @@
 // then the portcullis goes up and the palace doors open on the throne room, which runs the length of the palace's
 // ground floor to the King's throne under the keep. After the night Jaldabaoth came (sim/director.js
 // capital_riot) a part of the merchant district stands burned until it is rebuilt.
+import { mentorGrounds } from './grounds.js';
 import { B } from '../data/blocks.js';
 import { WORLD, BIOME } from './geo.js';
 import { building, newPlan, Painter, frame } from './structures.js';
@@ -715,7 +716,7 @@ export function capitalPlan() {
   M.fire = FIRE;
   M.riot = riotMeta();
   PLAN = out;
-  return out;
+  return mentorGrounds(out, 'capital');
 }
 
 // The night Jaldabaoth came (rpg/riot.js, game/riot.js): the wall of flame round the burning block, the adventurers'

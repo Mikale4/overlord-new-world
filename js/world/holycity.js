@@ -3,6 +3,7 @@
 // Wind, Earth, Light and Darkness), where humans alone are suffered. Everything you see is this game's: the round
 // white walls and the North Gate, the Plaza of the Six with a statue of each god, the Cathedral of the Six with its
 // two spires, the market square, the Pilgrim's Rest, the Temple Guard's barracks, the houses and the coach yard.
+import { mentorGrounds } from './grounds.js';
 import { B } from '../data/blocks.js';
 import { WORLD } from './geo.js';
 import { building, newPlan } from './structures.js';
@@ -272,7 +273,7 @@ export function holyPlan() {
   out.meta.coach = { work: { x: CX + 6, y: BASE + 1, z: 20 } };
   const cath = out.buildings.holy_cathedral;
   out.meta.cathedral = { door: cath.door, priest: cath.work, sacristan: { x: CATH.x + 12, y: BASE + 1, z: CATH.z + 1 }, pews: cath.spots };
-  return out;
+  return mentorGrounds(out, 'theocracy');
 }
 
 // ------------------------------------------------------------------------------------------ the map screen

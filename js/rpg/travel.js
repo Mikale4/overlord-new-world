@@ -179,7 +179,8 @@ export function rumoursAt(dest, now, rng) {
 }
 
 // Foreign cities you can walk round (world/cities.js). The others are still a city screen.
-export const CITY_MAPS = { arwintar: true, capital: true, theocracy: true, argland: true, dwarves: true };
+// Elmsport's map (world/elmsport.js) opens with the class overhaul, whose mentors live there; until then it is a menu.
+export const CITY_MAPS = { arwintar: true, capital: true, theocracy: true, argland: true, dwarves: true, ...(OVERHAUL ? { holy: true } : {}) };
 // In a city you walk, the market is split between the people who keep it: each venue sells its own goods and
 // buys only what it deals in (buys: null takes anything, at the city's prices).
 export const CITY_SHOPS = {
@@ -202,6 +203,10 @@ CITY_SHOPS.dwarves = {
 CITY_SHOPS.argland = {
   market: { name: 'The market square', sells: ['fine_silk', 'spices', 'gemstone', 'cloth', 'wine', 'rations'], buys: null },
   arcana: { name: 'The arcanists\' house', sells: ['potion_healing', 'potion_greater', 'mana_potion', 'ring_mana', 'amulet_health', 'tome_fear', 'tome_invisibility'], buys: ['magic', 'potion'] },
+};
+CITY_SHOPS.holy = {
+  market: { name: 'The market square', sells: ['salt', 'cloth', 'rations', 'potion_healing', 'mana_potion', 'antidote', 'longbow_steel'], buys: null },
+  order: { name: 'The Paladin Order\'s stores', sells: ['holy_water', 'holy_symbol', 'holy_mace', 'kite_shield', 'longbow_mithril', 'fullplate_steel', 'scroll_holy_light_spell'], buys: ['weapon', 'armor'] },
 };
 CITY_SHOPS.theocracy = {
   market: { name: 'The market square', sells: ['spices', 'wine', 'cloth', 'potion_healing', 'antidote', 'rations'], buys: null },

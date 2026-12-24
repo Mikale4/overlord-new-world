@@ -49,7 +49,7 @@ import * as CV from './convo.js';
 import * as LR from '../rpg/lair.js';
 import * as MV from '../sim/monsterview.js';
 
-const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
+const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25, holy_inn: 20, feo_inn: 15, cc_inn: 30, elm_inn: 22 };
 export const PROPERTIES = {
   er_forsale_a: { name: 'Two-storey townhouse, west E-Rantel', price: 6000, place: 'erantel' },
   er_forsale_b: { name: 'Small house, outer ward of E-Rantel', price: 3200, place: 'erantel' },
@@ -730,7 +730,7 @@ const VENUE_LABEL = {
   court: 'I would like a hearing at court.', blackmarket: 'I hear you sell what the law forbids.',
   relics: 'Browse the sacristy (holy water, scrolls and books)', temple: 'Ask the priests for healing and a blessing',
   arcana: 'Trade (potions, rings and books of magic)', tunnels: 'I hear the Council pays for every quagoa band driven back.', council: 'The Council wants news from the Kingdom? I may have some.',
-  front: 'I want to fight. Where are the war bands?', quartermaster: 'Trade (the stores)',
+  front: 'I want to fight. Where are the war bands?', quartermaster: 'Trade (the stores)', order: 'Trade (the Order\'s stores)',
 };
 function cityNews(g, n, ent) {
   const S = g.S, rng = new RNG(hashStr(n.id) + dayOf(S.t) * 7);

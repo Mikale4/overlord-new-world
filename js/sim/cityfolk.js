@@ -5,6 +5,7 @@
 // they are only ever embodied while you are in the city (game/entities.js).
 import { RNG, hashStr } from '../core/math.js';
 import { ROLE_INFO } from './npcs.js';
+import { buildElmRoster } from './elmfolk.js';
 import { applyTailors } from '../rpg/tailor.js';
 import { applyBarbers } from '../rpg/barber.js';
 
@@ -27,6 +28,7 @@ export function buildCityRoster(plan, region = 'arwintar', seed = 7713) {
   if (region === 'argland') return buildCouncilRoster(plan, seed);
   if (region === 'dwarves') return buildFeoRoster(plan, seed);
   if (region === 'holy_north') return buildNorthRoster(plan, seed);
+  if (region === 'holy') { const E = buildElmRoster(plan, seed); applyTailors(E); applyBarbers(E); return E; }
   const rng = new RNG(seed ^ hashStr(region));
   const B = plan.buildings, M = plan.meta;
   const npcs = {};

@@ -5171,7 +5171,8 @@ export class Game {
     if (A?.region !== 'holy' || A.north) return 'Only from Elmsport, in the Holy Kingdom.';
     if (this.convoy?.spawned() || this.aboard) return 'Not while you are on the road with a wagon.';
     if (!this.city) { const p = this.player.body.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw }; S.edits = this.world.serializeEdits(); }
-    this.ui.close?.(true);
+    else (S.cityEdits ||= {})[this.city.region] = this.world.serializeEdits(); // (Elmsport, walked: world/elmsport.js)
+    this.ui.close?.(true); this.endTalk?.();
     this.advanceTime(NORTH_RIDE); // (what happens up north while you are on the road goes on without you: sim/director.js presentAt)
     if (S.abroad !== A) return null; // (something on the way changed where you are)
     A.north = true;
@@ -5188,9 +5189,10 @@ export class Game {
     this.endCourt();
     (S.cityEdits ||= {}).holy_north = this.world.serializeEdits();
     delete S.abroad.north; delete S.abroad.pos;
-    this.enterWorld(null); // (the borderlands under you while you are in Elmsport, as when you load a game there)
+    if (!TR.CITY_MAPS.holy) this.enterWorld(null); // (the borderlands under you while you are in Elmsport, as when you load a game there)
     this.advanceTime(NORTH_RIDE);
     this.journal('Two days down the coast road, and you are back in Elmsport.', true);
+    if (S.abroad && TR.CITY_MAPS.holy) return this.enterCity('holy', null); // Elmsport walked: at its gate
     if (S.abroad) { this.mode = 'abroad'; this.ui.openAbroad(); }
     this.autosave('left the north', true);
   }

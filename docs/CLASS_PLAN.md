@@ -209,6 +209,26 @@ living among or near their own kind; once one has taught you, the other two of y
 | Fallen Angel | Fallen Archangel: a ruined chapel (new) | Knight of Ruin: an old battlefield, Katze Plains | Apostate: hiding in the Holy City |
 | Automaton | War Automaton: Feo Jera | Gunner Frame: Old Iron Mine | Mage Frame: the Magic Academy, Arwintar |
 
+Job advancements (draft, shown to the owner; those in **bold** are story characters, see below; (new) = to build):
+| Base | Mentors |
+|---|---|
+| Martial Artist | **Monk**; Brawler: a fist fighter's back-alley pit, E-Rantel's poor quarter (new); Grappler: a dock worker who wrestles, Elmsport |
+| Ranger | Gunner: a dwarf gunsmith's firing range, Feo Jera; Beast Tamer: a camp full of beasts at the edge of the Great Forest (new); Sharpshooter: **Neia Baraja**, Holy Kingdom |
+| Knight | **Paladin**; Dark Knight: a disgraced knight's ruined watchtower by the Katze Plains (new); Defender: the veteran who holds E-Rantel's gate |
+| Warrior | **Berserker**; **Warlord**; Weapon Master: a champion gladiator, the Imperial Arena, Arwintar |
+| Swordsman | **Samurai**; Duelist: a fencing teacher to nobles, Re-Estize; Blade Dancer: a travelling sword dancer, Council City |
+| Lancer | Dragoon: a high ledge, Azerlisia Foothills (new); Halberdier: a palace guard, Arwintar; Javelineer: a lizardman spear-fisher, Razor Tail Village |
+| Thief | **Ninja**; Assassin: a retired killer who keeps a quiet shop, Re-Estize; Phantom Thief: living as a noble, Arwintar |
+| Arcane Mage | **Elemental Mage**; Chronomancer: a tower where time runs wrong, western grassland (new); Illusionist: a house you cannot always find, off the E-Rantel road (new) |
+| Black Mage | **Necromancer**; Warlock/Witch: a hut deep in the Great Forest (new); Voidcaller: a black crater, Katze Plains (new) |
+| Red Mage | Magic Swordsman: the arcanists' yard, Council City; Sage: the library of the Magic Academy, Arwintar; Arcane Archer: an elf's lookout in the treetops, Great Forest (new) |
+| Cleric | Priest(ess): the Temple of the Four, Re-Estize; Spiritualist: a shrine to the dead of the raid, Hollin Hamlet (new); Exorcist: the Cathedral of the Six, Holy City |
+| Druid | **Shaman**; Summoner: a hidden spring in the Great Forest (new); Shapeshifter: a den in the Great Forest, first met as an animal (new) |
+| Seer | Prophet(ess): a hermit's cave above Elmsport (new); Stargazer: an observatory on a peak, Azerlisia Foothills (new); Fortune Teller: a tent in the market, Arwintar |
+| Bard | Dancer: a small theatre, Arwintar (new); Minstrel: the Rock Dragon's Tail inn, Re-Estize; War Drummer: the lizardmen's war drums, Small Fang Village |
+| Alchemist | **Apothecary**; Transmuter: a workshop in Council City; Philosopher: a rich scholar's house, inner E-Rantel |
+| Engineer | Machinist: the siege yard, Arwintar (new); Artificer: a workshop in Council City; Golemsmith: a hall of half-built golems, Feo Jera (new) |
+
 ### Rules for every mentor (the owner's)
 - **Hints.** People in the world drop hints about mentors. Once you have heard of one or met them, they are marked on your map.
 - **Their own ground.** Each mentor gets a small area of their own to live and train in, built for them, so nothing is set down on top
@@ -224,11 +244,11 @@ living among or near their own kind; once one has taught you, the other two of y
   |---|---|---|---|
   | Base job | the mentor trusts you | one or two short quests that show what the job is | a fight with the mentor, who holds back |
   | Advancement | base maxed (15) | about three quests: earn their respect, train with them, prove it | a fight with the mentor at full strength |
-  | True awakening | advancement maxed (10), back to the same mentor | one long quest about the mentor's own story | (suggested) a fight with the mentor in the awakened form |
-  Suggested: one against one; a practice bout, so nobody dies or is injured; the mentor fights at your level with the class's own skills, so
+  | True awakening | advancement maxed (10), back to the same mentor | one long quest about the mentor's own story | a fight with the mentor in the awakened form |
+  Approved: one against one; a practice bout, so nobody dies or is injured; the mentor fights at your level with the class's own skills, so
   you see the class before you have it; lose, and you may try again the next day.
 - So 109 mentors in all: 16 for base jobs, 48 for job advancements, 45 for racial advancements.
-- Default until the owner says otherwise: the 16 base job mentors cannot be lost; only advancement mentors can.
+- The 16 base job mentors cannot be lost; only advancement mentors can.
 
 ### Story characters as mentors (draft)
 | Who | Teaches | Where | Today in the game |
@@ -239,6 +259,7 @@ living among or near their own kind; once one has taught you, the other two of y
 | Tia and Tina | Ninja | Re-Estize | already have Ninja levels |
 | Evileye | Blood Mage (Vampire) | Re-Estize | already a vampire Blood Magus |
 | Remedios Custodio | Paladin | the Roble Holy Kingdom | Holy Knight Commander |
+| Neia Baraja | Sharpshooter | the Roble Holy Kingdom | an archer, squire of the Paladin Order |
 | Fluder Paradyne | Elemental Mage | Arwintar | at the Emperor's court |
 | Lizzie Bareare | Alchemist (base) | her shop, E-Rantel | lives there |
 | Nfirea Bareare | Apothecary | E-Rantel, later Carne | lives there |
@@ -265,7 +286,7 @@ Draft, shown to the owner:
 - **An opinion of you:** your race, your karma and your deeds matter. They can refuse you, and be won over.
 - **Their own way of teaching:** no two ask for the same thing.
 - **Trust, the same as every other NPC's (the owner's rule):** the number under their name, raised by talking, gifts and helping them, and
-  lowered by what they hate. Draft of what it does: below 0 they turn you away; from 0 they talk and let slip what they care about; at 30
+  lowered by what they hate. Approved: below 0 they turn you away; from 0 they talk and let slip what they care about; at 30
   they set you their test, and passing it is how you are taught; at 60 they are a friend, with their own story to tell and help to ask.
   What raises it differs by person (beating Brain in a fair fight; medicine for the sick for a temple elder).
 - **Memory:** they talk about your fights, and come to you for help when they need it.
@@ -280,4 +301,4 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
 ## Still to do
 1. (equipment is settled)
 2. A full pass over classes, races and equipment together, with the owner.
-3. Mentors for the 48 job advancements, and what every mentor asks. Eclipse's place. Existing characters.
+3. (mentors: placed; each one's quests are written when they are built) Eclipse's place. Existing characters.

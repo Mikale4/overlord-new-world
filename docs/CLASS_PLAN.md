@@ -18,7 +18,7 @@ filled. They are my picks unless the owner says otherwise.
 - **Bodies:** every racial advancement and awakening has its own model, for all 15 races. Jobs do not change the body.
 - **Names:** advancements and awakenings have a male and a female name where it makes sense (listed below). Names must be ones an average player understands at a glance, and an awakening should not repeat the
   advancement's word.
-- **Guests have only their own classes, but for Frieren, who has generic ones and the elf's as well** (Frieren, Trap Trick, Rudeus, Rimuru: see "Guests and story companions"). "Vampire Hunter" is kept free for a future
+- **Guests have only their own classes, but for Frieren and Trap Trick, who have generic ones and their race's as well** (Frieren, Trap Trick, Rudeus, Rimuru: see "Guests and story companions"). "Vampire Hunter" is kept free for a future
   guest of the owner's.
 - Existing saves must keep working; existing player characters start again at level 1 (see below).
 
@@ -380,11 +380,11 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
 - A world already far along may have lost some mentors for good before its players ever look for them.
 
 ## Guests and story companions (the owner's rules)
-- **Guests have only classes of their own, 100 levels of them** (Frieren is the exception, see below). No generic class. At level 100 they have all of it, so there is nothing to mix (but for Trap Trick, who has 120 levels to choose 100 from).
+- **Guests have only classes of their own, 100 levels of them** (Frieren and Trap Trick are the exceptions, see below). No generic class. At level 100 they have all of it, so there is nothing to mix (but for Trap Trick, who has 120 levels to choose 100 from).
   | Guest | Own levels today | To do |
   |---|---|---|
   | Rimuru | 100, on one road | four lines side by side, see below |
-  | Trap Trick | 120 | nothing |
+  | Trap Trick | 120 | gains generic classes too (the owner's rule), and her own become three bases of three branches: see below |
   | Frieren | 80 (the rest is Arcane Magic Caster 15, Archmage 5, Warrior 1, Alchemist 1) | keeps all nine, and gains generic classes and the elf's: see below |
   | Rudeus | 85 (the rest is Arcane Magic Caster 15) | (suggested) Water Mage 15 as his first class: 100 |
   **Frieren (the owner changed this; approved): her own classes, generic ones and the elf's, each all the way to the true awakening.** Far more
@@ -425,6 +425,24 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
     awakening. (review) High Elf and Ancient Elf is what she takes unless the player chooses otherwise.
   - She keeps her own looks whatever elf line she takes (the evolved elf bodies are not used on her). The 10% HP her one Warrior level gave moves into her own classes.
   - Flamme's Apprentice and Demon Slayer are dropped: they were only there to bring her to 100.
+  **Trap Trick (the owner's rule: she gets generic classes too). Everything below is suggested, not answered.** The same rules as Frieren's:
+  - Generic: Thief, Seer and Bard, all their advancements and awakenings open, advancing from whichever the player likes. (Not Arcane Mage: its Illusionist is what her own
+    Phantom Illusionist already is.) Bard's rule about Bard gear must not take her deck, umbrella and dress away.
+  - Her own: the twenty classes of the owner's sheet and Cat's Paw make exactly three bases of three branches, so the six that had been folded into others come back
+    as classes of their own (Paradox Magician, Black Card Sorceress, Court of Fools, Carnival Arcanist, Mistress of Illusions, Wonderland Witch). She keeps every
+    skill she has: each goes to the class it belongs with.
+    | Base (15) | Advancement (10) → true awakening (5) | How it plays |
+    |---|---|---|
+    | Magician | Fate Dealer → Queen of Spades | stacks her luck, then one huge card |
+    | | Hex Dealer → Black Card Sorceress | curses that wear every foe down |
+    | | Grand Prestidigitator → Paradox Magician | card traps, and undoing what went wrong (Paradox) |
+    | Arcane Harlequin | Arcane Jester → Court of Fools | draws every blow and dodges it |
+    | | Cat's Paw → Cheshire Trickster | fights beside her cat, vanishing and pouncing |
+    | | Carnival Arcanist → Grand Trickster | the big show: cards over the whole field |
+    | Phantom Illusionist | Masquerade Sorceress → Mistress of Illusions | masks that take blows meant for the team |
+    | | Mad Hatter → Wonderland Witch | tea for friends, hats for foes, and Wonderland |
+    | | Phantom Puppeteer → Wicked Wonder | strings: foes made to fight for her |
+  - Race: a human like any other: Human 15, then one of Champion/Heroine, Gifted/Demigoddess, Survivor/Immortal. She keeps her own looks.
   **Rimuru changes to four lines, side by side (approved), 100 in all;** the player chooses which one grows, from level 1:
   Slime 15, Demon Slime 10, Master Slime 5 (body, healing, evolution); Predator 15, Gluttony 10, Beelzebuth 5 (devouring, absorbing skills);
   Great Sage 15, Raphael 5 (magic, MP, fusing skills); Storm Dragon's Friend 20 (black lightning and black flame). It replaces the one road of

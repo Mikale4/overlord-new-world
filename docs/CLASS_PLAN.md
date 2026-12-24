@@ -234,8 +234,28 @@ living among or near their own kind; once one has taught you, the other two of y
 | Rigrit Bers Caurau | Necromancer | edge of the Katze Plains | only fights in the arena today: needs a place |
 | Tsaindorcus Vaision | Dragon Sage (Dragonkin) | Council City | only a foe today: needs a place |
 
-Story characters move, join you or die. Suggested (not answered): one teaches wherever they are, your party and guild included; if they
-die, a student of theirs takes over their training ground, so no class is ever lost.
+**Death is final (the owner's rule).** Nobody takes a dead mentor's place. When a mentor dies, what they teach is lost forever from that
+world. Some mentors are on a clock because the story will kill them or take them away. What they already taught you stays with you.
+| Clock | When, as the game has it today | How to keep them |
+|---|---|---|
+| Gazef | dies on the Katze Plains, day 160 | not decided |
+| Gondo | goes with the Sorcerer King, days 176 to 179; found in E-Rantel after | in your guild, or talked out of going |
+| Brain | killed by Cocytus when Re-Estize falls, day 252 | recruit him |
+| Gagaran, Tia, Tina, Evileye | leave before Re-Estize falls, day 252 | in your party or guild |
+| Everyone else in Re-Estize | the city is razed, day 252 | not decided |
+
+### Mentors are people (the owner: "more than one-dimensional", "more alive")
+Draft, shown to the owner:
+- **A life of their own:** they sleep, eat, train, drink and travel. You have to catch them at the right time.
+- **An opinion of you:** your race, your karma and your deeds matter. They can refuse you, and be won over.
+- **Their own way of teaching:** no two ask for the same thing.
+- **Memory:** they talk about your fights, and come to you for help when they need it.
+- **Ties to each other:** training under one changes how another treats you (Brain and Gazef are old rivals).
+- **The story changes them:** Brain is proud before Shalltear reaches his cave (day 11) and broken after it; then he will not teach until
+  you help him find his nerve again.
+- **An ending:** rumours and signs warn that one is in danger, never a timer. If they die, you hear of it, and the journal says what the
+  world has lost.
+
 Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own in the Great Forest instead.
 
 ## Still to do

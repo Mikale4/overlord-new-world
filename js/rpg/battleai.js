@@ -16,6 +16,7 @@
 // fight is lost.
 import { ABILITIES, isSpellAb } from '../data/abilities.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
+import { CLOCK } from '../data/tombkits.js';
 import { ELEMENTS, FORM, formHit } from '../data/wyrm.js';
 import { saviorMul } from '../data/canon_items.js';
 import { traitN, stackChance, encoreCut } from './traits.js';
@@ -734,7 +735,11 @@ export const BattleAI = {
         if (fed > 0) { s -= Math.min(fed, t.maxHp - t.hp) * 1.5 + 6; continue; }
         let v = Math.min(exp, t.hp);
         if (ab.execute && !t.boss && t.hp - exp < t.maxHp * ab.execute) v = t.hp;
-        if (ab.slay && exp < t.hp) v += (t.hp - exp) * this.slayOdds(u, t, ab); // instant death, by levels (combat.js slayOdds)
+        if (ab.slay && exp < t.hp) { // instant death, by levels (combat.js slayOdds); with the Goal of All Life behind it, death all the same some rounds later (rpg/tombarts.js)
+          const c = this.slayOdds(u, t, ab), late = this.has(u, 'eclipse') && !this.bearsWorldItem(t) && !this.has(t, 'deathclock') ? (1 - c) * Math.max(0.2, 1 - 0.12 * (CLOCK[id] || 3)) : 0;
+          v += (t.hp - exp) * (c + late);
+        }
+        if (v < t.hp && t.statuses.some((x) => x.id === 'deathclock' && x.turns < 3)) v *= 0.6; // dying already: better spent on the others
         if (exp >= t.hp * 0.95 || v >= t.hp) v += 12 + this.dps(t) * 2 + (t.boss ? 30 : 0) + (u.traits.has('opportunist') ? 6 : 0);
         for (const [sid, ch, turns, val] of ab.status || []) s += this.statusValue(u, t, sid, ch, turns, val, C, ab) * (exp >= t.hp ? 0 : 1);
         // life drunk back with every blow: the art's own lifesteal, and a draining weapon's (Bloodthirst) on weapon blows,

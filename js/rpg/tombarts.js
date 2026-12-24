@@ -6,10 +6,13 @@
 //   Counter Arrow, Parry Missile (Albedo) shots struck out of the air, some of them back at whoever sent them
 //   Parry (Albedo)                       a melee blow turned on the haft
 //   the Spuit Lance (Shalltear)          drinks with every blow, while she still has it in her hand
-//   The Goal of All Life Is Death (Ainz) the next instant death takes anything (combat.js slayOdds)
+//   The Goal of All Life Is Death (Ainz) the next instant death takes anything (combat.js slayOdds), and whoever it
+//                                        does not kill dies when their clock runs out (CLOCK rounds)
 //   the cash-shop hourglass (Ainz)       the super-tier magic already cast is ready again
 import { ABILITIES } from '../data/abilities.js';
+import { CLOCK } from '../data/tombkits.js';
 import { isWeaponShot } from './battleai.js';
+import * as MK from './frames.js';
 
 // what counts as a heavy blow: this share of the HP of whoever it falls on, or one that would kill
 export const HEAVY = 0.1, SAVES = 3;
@@ -98,11 +101,40 @@ export const TombArts = {
     if (can('cash_hourglass') && u.uses.fallen_down && this.taSuperLeft(u) && this.foesOf(u).length) { this.act(u, 'cash_hourglass', u.x, u.z); done = true; }
     if (can('goal_of_all_life') && !this.has(u, 'eclipse')) {
       const mv = this.moveRange(u), foes = this.foesOf(u);
+      // it kills whoever it touches, now or later, and comes once a battle: worth calling when it would take half of
+      // those worth taking (not what somebody summoned, and nobody with a World Item), or when he is hurt or the fight is long
+      const marks = foes.filter((f) => !f.summoner && !f.prop && !this.has(f, 'deathclock') && !this.bearsWorldItem(f));
       const ready = u.abilities.filter((id) => ABILITIES[id]?.slay && !this.canUse(u, id));
-      const worth = ready.some((id) => { const ab = ABILITIES[id], r = (ab.target === 'self' ? ab.aoe : ab.range) || 1; return foes.some((f) => cheb(u.x, u.z, f.x, f.z) <= r + mv && this.slayOdds(u, f, ab, true) >= 0.12); });
-      if (worth) { this.act(u, 'goal_of_all_life', u.x, u.z); done = true; }
+      const most = Math.max(0, ...ready.map((id) => { const ab = ABILITIES[id], near = marks.filter((f) => cheb(u.x, u.z, f.x, f.z) <= (ab.aoe || ab.range || 1) + mv);
+        return ab.aoe ? Math.max(0, ...near.map((f) => near.filter((v) => cheb(f.x, f.z, v.x, v.z) <= ab.aoe).length)) : Math.min(1, near.length); }));
+      if (most && (most * 2 >= marks.length || u.hp < u.maxHp * 0.6 || this.round > 4)) { this.act(u, 'goal_of_all_life', u.x, u.z); done = true; }
     }
     return done;
+  },
+  // The Goal of All Life Is Death (the owner's rule): t lived through the instant death it was spent on, and from now on
+  // has a clock. It dies at the end of its CLOCK'th turn from here, whatever its level, its wards or what would hold a
+  // blow off it (Undying, Intercession, Paradox); True Immortality and the raising of the dead still bring it back.
+  taClockOn(u, t, id) {
+    if (!t.alive || t.prop) return;
+    if (this.bearsWorldItem(t)) { this.emit({ type: 'immune', uid: t.uid, text: `The World Item ${t.name} bears turns the clock aside.` }); return; }
+    if (this.has(t, 'deathclock')) return;
+    const n = CLOCK[id] || 3;
+    t.statuses.push({ id: 'deathclock', turns: n, value: n, src: u.uid });
+    this.emit({ type: 'toll', uid: t.uid, left: n, of: n, text: `A clock opens over ${t.name}. In ${n} round${n > 1 ? 's' : ''} ${t.name} dies. (The Goal of All Life Is Death)` });
+  },
+  taClockTick(u) {
+    const s = u.statuses.find((x) => x.id === 'deathclock');
+    if (s && !u.stowed) this.emit({ type: 'toll', uid: u.uid, left: s.turns, of: s.value, tick: true, text: s.turns > 1 ? `The clock over ${u.name}: ${s.turns} rounds left.` : `The clock over ${u.name}: this is their last turn.` });
+  },
+  taClockDue(u, s) {
+    if (!u.alive || this.state !== 'active') return;
+    if (u.stowed) { u.statuses.push({ ...s, turns: 1 }); return; } // (out of the world for now: it is waiting when they come back)
+    this.emit({ type: 'toll', uid: u.uid, left: 0, of: s.value, text: `The clock over ${u.name} runs out.` });
+    if (u.insideFrame) { const out = `The clock does not care what ${u.name} is wearing.`; MK.exit(this, u, false, out) || MK.exit(this, u, true, out); }
+    const had = Math.max(1, Math.round(u.hp));
+    u.hp = 0;
+    this.emit({ type: 'damage', uid: u.uid, amount: had, dtype: 'negative', src: s.src, flank: 0, kill: true, text: `${u.name}'s life simply ends.` });
+    this.kill(u, this.units.find((v) => v.uid === s.src));
   },
   // what the forecast says of a foe's reactions before you commit (combat.js forecast)
   taNotes(u, t, ab, id) {

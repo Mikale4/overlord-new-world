@@ -60,7 +60,8 @@ export function board(b,u,f){
   if(f.fly){u.wasFlying=!!u.flying;u.flying=true;}
   b.emit({type:'callout',uid:u.uid,label:f.name,text:u.name+' boards '+f.name+'.'});
 }
-export function exit(b,u,forced=false){
+// (say: what is told of it, if not the usual)
+export function exit(b,u,forced=false,say=null){
   if(!u.insideFrame)return false;
   const f=hull(b,u);
   let pos=space(b,u);
@@ -83,7 +84,7 @@ export function exit(b,u,forced=false){
     Object.assign(f,{alive:true,x:u.x,z:u.z,side:u.side});
     Object.assign(u,pos);
   }
-  b.emit({type:'text',text:forced && f.hp>0 ? f.name+' powers down at 0 MP and ejects '+u.name+'.' : forced ? f.name+' breaks apart and '+u.name+' is thrown clear.' : u.name+' leaves '+f.name+'.'});
+  b.emit({type:'text',text:say ? say : forced && f.hp>0 ? f.name+' powers down at 0 MP and ejects '+u.name+'.' : forced ? f.name+' breaks apart and '+u.name+' is thrown clear.' : u.name+' leaves '+f.name+'.'});
   return true;
 }
 export function intercept(b,u,n){

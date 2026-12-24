@@ -667,6 +667,7 @@ export class Battle {
     const gr = this.groundAt(u.x, u.z);
     if (gr) this.hazard(u, gr, false);
     if (!u.alive) return;
+    this.taClockTick(u); // Ainz's clock over them (rpg/tombarts.js)
     // damage over time, regeneration. Festering (the owner's anti-heal ailment: a Festering weapon's blow, and the
     // like) stops regeneration of every kind while it lasts: the passive kind (a troll's, Nature's Bond, Troll Hide,
     // gear) and the Regenerating status of a heal over time (Regrowth, Blessed Rest, Mending Prayer, Bolster...). A
@@ -731,11 +732,13 @@ export class Battle {
     }
     // a status put on a unit during its own turn starts counting from its next turn, so "3 turns" means three turns of benefit
     for (const s of u.statuses) if (!STANCES.has(s.id)) { if (s.fresh) s.fresh = false; else s.turns--; }
+    const due = u.statuses.find((s) => s.id === 'deathclock' && s.turns <= 0); // their time is up (below)
     u.statuses = u.statuses.filter((s) => s.turns > 0 || STANCES.has(s.id));
     u.ct += (u.moved ? 0 : 20) + (acted ? 0 : 20); // waiting brings your next turn sooner
     this.uqEndTurn(u, forced); // Mountain's Root, Overclocked Core, a possession's end (rpg/racial.js)
     if (this.open?.length) this.open = this.open.filter((id) => id !== u.uid); // (turns taken together: the rest go on)
     this.cur = null;
+    if (due) this.taClockDue(u, due);
     if (this.war?.escape && u.alive && u.side === 'ally' && !this.edgeDist('ally', u.x, u.z)) this.leave(u); // off the field
     this.checkEnd();
   }
@@ -1299,7 +1302,7 @@ export class Battle {
     // Offensive
     if (ab.dispel && this.hostile(u, t)) { // Control Amnesia, Ultimate Disturb: spells and blessings torn away
       const n = t.statuses.length;
-      t.statuses = t.statuses.filter((st) => BAD.has(st.id) || (st.id === 'dragon' && st.turns > 20)); // (a True Dragon is no spell)
+      t.statuses = t.statuses.filter((st) => BAD.has(st.id) || st.id === 'deathclock' || (st.id === 'dragon' && st.turns > 20)); // (a True Dragon is no spell)
       if (t.statuses.length < n) this.emit({ type: 'text', text: `${t.name}'s spells and blessings are torn away.` });
     }
     const hits = MK.FIRE.has(id) ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (ab.hits || 1);
@@ -1324,7 +1327,7 @@ export class Battle {
     if (anyHit && t !== u) this.uqOnHit(u, t, ab, id, physical, gored); // Hive Mark, Rotting Bite, Gore Charge's knockback
     if (gored) u.run = null; // the run is spent on one blow
     // Death, True Death, Grasp Heart: a living foe that lives through the blow may die all the same
-    if (ab.slay && t.alive && (anyHit || !ab.power) && this.hostile(u, t)) this.trySlay(u, t, ab);
+    if (ab.slay && t.alive && (anyHit || !ab.power) && this.hostile(u, t)) this.trySlay(u, t, ab, id);
     if ((anyHit || ab.power == null || ab.power === 0) && t.alive) for (const [sid, ch, turns, val] of ab.status || []) this.applyStatus(u, t, sid, ch, turns, val, ab);
     // knockback: abilities that shove, and brutes' plain blows
     const push = ab.push || (id === 'attack' && u.kind === 'monster' && u.traits.has('brute') && !u.s.ranged ? 1 : 0);
@@ -2047,7 +2050,7 @@ export class Battle {
   // a little off (to 70%), a weak one adds a little (to 110%).
   // With the Goal of All Life Is Death behind the caster (the eclipse status; Ainz's, data/tombkits.js) it takes the
   // undead, constructs and the immune too, and twice as likely: only a boss at the plain odds, and still nobody who
-  // bears a World Item. (eclipse: ask as if it were on.)
+  // bears a World Item. Whoever it does not kill then dies a few rounds later (taClockOn). (eclipse: ask as if it were on.)
   slayOdds(u, t, ab, eclipse = this.has(u, 'eclipse')) {
     if (!ab?.slay || this.bearsWorldItem(t)) return 0;
     if (!eclipse && (t.boss || t.tags.includes('undead') || t.tags.includes('construct') || t.immune.includes('death'))) return 0;
@@ -2055,10 +2058,10 @@ export class Battle {
     const lv = clamp(SLAY.even + SLAY.per * ((u.castL ?? u.lvl) - t.lvl), 0, SLAY.top);
     return clamp(ab.slay[0] * lv * clamp(1 - (rs - pw * 0.5) / 60, 0.7, 1.1) * (eclipse && !t.boss ? 2 : 1), 0, SLAY.max);
   }
-  trySlay(u, t, ab) {
-    const c = this.slayOdds(u, t, ab);
-    if (c <= 0) return false;
-    if (!this.rng.chance(c)) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} clings to life.` }); return false; }
+  trySlay(u, t, ab, id) {
+    const c = this.slayOdds(u, t, ab), clock = this.has(u, 'eclipse'); // (it leaves a clock on whoever it does not kill: rpg/tombarts.js)
+    if (c <= 0) { if (clock) this.taClockOn(u, t, id); return false; }
+    if (!this.rng.chance(c)) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} clings to life.` }); if (clock) this.taClockOn(u, t, id); return false; }
     this.emit({ type: 'text', text: `${t.name}'s life is simply ended.` });
     this.damage(t, t.hp + 999, 'true', u, { execute: true });
     return true;

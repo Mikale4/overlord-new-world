@@ -24,8 +24,9 @@ export const TOMB_ABILITIES = {
   cry_of_the_banshee: story('Cry of the Banshee', 'debuff', { school: 'necro', mp: 70, cd: 4, target: 'self', aoe: 4, slay: [0.5] },
     'Ainz Ooal Gown\'s. A wail that carries death in it goes out from the caster in a ring. A living enemy that hears it may simply die.'),
   goal_of_all_life: story('The Goal of All Life Is Death', 'buff', { school: 'racial', quick: true, uses: 1, target: 'self', selfStatus: [['eclipse', 1, 3]],
-    facts: ['The next instant death works on anything: undead, constructs, bosses', 'Twice as likely (a boss: at its plain odds)'] },
-    'Ainz Ooal Gown\'s, the hidden strength of an Eclipse. A clock opens behind him. The next instant death he calls takes even what has no life to end: the undead, constructs, and those too great to be killed at a word. Only a World Item\'s bearer is safe from it.'),
+    facts: ['The next instant death works on anything: undead, constructs, bosses', 'Twice as likely (a boss: at its plain odds)', 'Whoever it touches and does not kill at once dies when their clock runs out, whatever their level',
+      'Rounds on the clock: True Death 1, Grasp Heart 2, Death 3, Cry of the Banshee 3, Despair Aura V 4, Iä Shub-Niggurath 5', 'Nothing takes the clock away; one who dies of it can still be brought back'] },
+    'Ainz Ooal Gown\'s, the hidden strength of an Eclipse. A clock opens behind him. The next instant death he calls takes even what has no life to end: the undead, constructs, and those too great to be killed at a word. Whoever lives through it has a clock of their own from then on, and dies when it runs out. Only a World Item\'s bearer is safe from it.'),
   cash_hourglass: story('Cash-Shop Hourglass', 'buff', { school: 'racial', quick: true, uses: 1, target: 'self', tombAct: 'hourglass',
     facts: ['Every super-tier spell already cast is ready again', 'Four super-tier spells a battle at most'] },
     'Ainz Ooal Gown\'s, an item bought with real money in YGGDRASIL. He breaks an hourglass in his hand, and the super-tier magic he has already used is ready again.'),
@@ -295,10 +296,16 @@ export const TOMB_ABILITIES = {
     'A Pale Rider\'s. It goes through whatever is between, as if it were not there, and does not go through you.'),
 };
 
+// The Goal of All Life Is Death (the owner's rule): whoever the instant death it is spent on does not kill at once dies
+// this many of their own turns later (rpg/tombarts.js). One alone is taken sooner, a whole field later. (In the story
+// it is twelve seconds, whatever the spell.)
+export const CLOCK = { true_death: 1, grasp_heart: 2, death: 3, cry_of_the_banshee: 3, despair_aura_v: 4, ia_shub_niggurath: 5 };
+
 // what the statuses above are called, and what they do (data/abilities.js STATUS_NAMES, STATUS_HELP)
-export const TOMB_STATUS_NAMES = { eclipse: 'The Goal of All Life', mist: 'Mist Form', mdef_down: 'Magic defence down', dimlock: 'Space locked' };
+export const TOMB_STATUS_NAMES = { eclipse: 'The Goal of All Life', deathclock: 'Death\'s Clock', mist: 'Mist Form', mdef_down: 'Magic defence down', dimlock: 'Space locked' };
 export const TOMB_STATUS_HELP = {
-  eclipse: 'their next instant death works on the undead, constructs and bosses too, and is twice as likely (a boss: at its plain odds)',
+  eclipse: 'their next instant death works on the undead, constructs and bosses too, is twice as likely (a boss: at its plain odds), and leaves a clock on whoever it does not kill',
+  deathclock: 'dies when the clock runs out; nothing takes it away, and only being brought back from death helps',
   mist: 'takes a quarter of the damage of weapons and three fifths of the damage of spells',
   mdef_down: 'their magic defence is lowered', dimlock: 'cannot use Dimensional Move, or any art that steps through space to come up behind someone',
 };

@@ -608,6 +608,7 @@ body.bt-cine #labels > .ulabel, body.bt-cine #battle-ui > .bt-main, body.bt-cine
 .ust span.g { background: rgba(50,110,200,0.6); }
 /* the harms that tick or spoil healing, each its own colour so they can be told apart at a glance */
 .ust span.s-poison { background: rgba(40,140,50,0.75); } .ust span.s-bleed { background: rgba(170,20,30,0.8); } .ust span.s-burn { background: rgba(210,90,20,0.8); }
+.ust span.s-deathclock { width: auto; padding: 0 3px; gap: 1px; background: rgba(20,10,20,0.92); box-shadow: 0 0 0 1px #ffd060; } .ust span.s-deathclock small { font: 700 11px/1 sans-serif; color: #ffd060; }
 .ust span.s-fester { background: rgba(120,130,20,0.8); } .ust span.s-rot { background: rgba(90,60,30,0.85); }
 .ust .ic { width: 11px; height: 11px; color: #fff; }
 .floater { position: absolute; left: 0; top: 0; font-weight: 800; font-size: 18px; text-shadow: 0 2px 3px #000, 0 0 6px rgba(0,0,0,0.8); pointer-events: none; font-family: var(--ui); letter-spacing: .02em; }

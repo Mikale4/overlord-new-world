@@ -10,6 +10,7 @@ import { humanoid, animate, playAction, attackAnim, flash, setGlow, setFaded, di
 import { VFX, ELEM } from '../render/vfx.js';
 import { warpShape, warpOutFx, warpInFx, warpStreakFx, WARP_OUT, WARP_GAP, WARP_IN } from '../render/warp.js';
 import { ABILITIES, abilityFacts } from '../data/abilities.js';
+import { EL } from '../data/spellooks.js';
 import { CHARGE } from '../data/spiritualist.js';
 import { cardName } from '../data/trick.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
@@ -40,7 +41,7 @@ const COL = {
 };
 const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'dragon', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed', 'praying', 'chanting', 'grace', 'intercede', 'choir', 'mindward', 'eclipse', 'mist']);
 const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'venom', bleed: 'drop', fester: 'heartCrack', rot: 'heartX',
-  charm: 'heart', blind: 'eyeOff', silence: 'mute', taunt: 'chat', wslow: 'hourglass', sunweak: 'sun', atk_down: 'down', def_down: 'down', atk_up: 'up', def_up: 'up', mdef_up: 'up', eva_up: 'run', acc_up: 'target', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', dragon: 'wing', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword', praying: 'sun', chanting: 'note', grace: 'heart', intercede: 'guard', choir: 'note', eclipse: 'skull', mist: 'drop', mdef_down: 'down', dimlock: 'hourglass' };
+  charm: 'heart', blind: 'eyeOff', silence: 'mute', taunt: 'chat', wslow: 'hourglass', sunweak: 'sun', atk_down: 'down', def_down: 'down', atk_up: 'up', def_up: 'up', mdef_up: 'up', eva_up: 'run', acc_up: 'target', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', dragon: 'wing', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword', praying: 'sun', chanting: 'note', grace: 'heart', intercede: 'guard', choir: 'note', eclipse: 'skull', deathclock: 'hourglass', mist: 'drop', mdef_down: 'down', dimlock: 'hourglass' };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const angLerp = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
@@ -1013,6 +1014,16 @@ export class BattleView {
       case 'arrive': await this.settle(); await this.onArrive(e); break;
       case 'skip': if (m) this.float(m, (STATUS_NAMES[u?.statuses.find((s) => ['stun', 'sleep', 'charm', 'frozen', 'shutdown', 'engulfed', 'possessed'].includes(s.id))?.id] || 'Skips') + '', 'status'); await this.wait(0.35); break;
       case 'callout': if (m) this.callout(m, e.label, 'gold'); await this.wait(0.1); break;
+      // Ainz's clock over someone (rpg/tombarts.js): it opens, goes round a step each of their turns, and strikes
+      case 'toll': if (m) {
+        const p = m.position.clone(), d = this.r.camera.position.clone().sub(p).setY(0).normalize(), at = (n) => 1 - n / e.of, end = !e.left;
+        p.y += (m.userData.height || 1.8) + (end ? 2.3 : 1.75); // (over their name, not on it)
+        if (end) { await this.settle(); this.spec.dusk(0.7, 1.5); }
+        this.spec.F.clock(p, d, end ? 1.25 : 0.7, EL.gold, end ? 1.5 : 1.15, { from: at(end ? 1 : e.tick ? Math.min(e.of, e.left + 1) : e.left), to: at(e.left) });
+        this.sfx('bell', {}, m);
+        this.callout(m, end ? 'Time is up' : e.left === 1 ? 'Last round' : `${e.left} rounds left`, end ? 'crit' : 'gold');
+        await this.wait(end ? 0.95 : e.tick ? 0.4 : 0.22);
+      } break;
       // a fight that drags on: everyone hits harder from here (rpg/combat.js RAMP)
       case 'ramp': this.sfx('alert'); this.banner(`All damage +${e.pct}%`, 'The fight drags on', 'ramp'); this.renderUI(); await this.wait(0.5); break;
       // a guardian's own words, and the turns of its fight (rpg/bossrules.js)
@@ -1663,10 +1674,10 @@ export class BattleView {
       const health = u.insideFrame ? this.unit(u.frameId) : u.pilot ? u : sv;
       const hpw = `${Math.max(0, (health.hp / health.maxHp) * 100)}%`;
       if (lab._hp !== hpw) { lab._hp = hpw; lab.querySelector('i').style.width = hpw; lab.querySelector('b').style.width = hpw; }
-      const sig = sv.statuses.map((s) => s.id).join(',') + '|' + (sv.fury | 0) + '|' + (sv.combo?.n || 0);
+      const sig = sv.statuses.map((s) => (s.id === 'deathclock' ? s.id + s.turns : s.id)).join(',') + '|' + (sv.fury | 0) + '|' + (sv.combo?.n || 0);
       if (lab._sig !== sig) {
         lab._sig = sig;
-        lab.querySelector('.ust').innerHTML = sv.statuses.filter((s) => STATUS_ICON[s.id]).sort((a, b) => GOOD.has(a.id) - GOOD.has(b.id)).slice(0, 6).map((s) => `<span class="${GOOD.has(s.id) ? 'g' : 'b'} s-${s.id}" title="${esc(STATUS_NAMES[s.id] || s.id)}">${icon(STATUS_ICON[s.id])}</span>`).join('');
+        lab.querySelector('.ust').innerHTML = sv.statuses.filter((s) => STATUS_ICON[s.id]).sort((a, b) => GOOD.has(a.id) - GOOD.has(b.id)).slice(0, 6).map((s) => `<span class="${GOOD.has(s.id) ? 'g' : 'b'} s-${s.id}" title="${esc(STATUS_NAMES[s.id] || s.id)}">${icon(STATUS_ICON[s.id])}${s.id === 'deathclock' ? `<small>${s.turns}</small>` : ''}</span>`).join('');
       }
       lab.classList.toggle('cur', this.cur === u || !!this.b.open?.includes(u.uid));
     }

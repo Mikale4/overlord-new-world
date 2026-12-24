@@ -7,7 +7,7 @@ import { Battle, unitFromMonster } from '../js/rpg/combat.js';
 import { SUPER_CAP, TURN } from '../js/rpg/tombarts.js';
 import { ABILITIES, STATUS_NAMES, STATUS_HELP, abilityFacts } from '../js/data/abilities.js';
 import { MONSTERS, TOMB_OWN } from '../js/data/monsters.js';
-import { TOMB_ABILITIES, TOMB_KITS, TOMB_SUMMONS, TOMB_STATUS_NAMES } from '../js/data/tombkits.js';
+import { TOMB_ABILITIES, TOMB_KITS, TOMB_SUMMONS, TOMB_STATUS_NAMES, CLOCK } from '../js/data/tombkits.js';
 
 const flatGrid = (w = 15, h = 13) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 // one of the Tomb's against n of something big and slow, dist cells off
@@ -110,6 +110,57 @@ test('the Goal of All Life Is Death: the next instant death takes what has no li
   assert.ok(b.slayOdds(T, f, g) > 0.5);
   b.act(T, 'grasp_heart', f.x, f.z);
   assert.ok(!b.has(T, 'eclipse'), 'spent'); assert.ok(b.canUse(T, 'goal_of_all_life'), 'once a battle');
+});
+
+// (the owner's rule) whoever the instant death it is spent on does not kill has a clock, and dies when it runs out
+const lives = (b) => { b.rng.chance = (p) => p >= 1; }; // nothing by chance: every instant death is lived through
+const turn = (b, u) => { b.cur = u; b.startTurn(u); if (b.cur === u) b.endTurn(u, true); };
+test('the clock: who lives through that death dies its rounds later, on time, whatever their level', () => {
+  for (const [id, n] of Object.entries(CLOCK)) {
+    const { b, T, f, said } = fight('ainz', 'troll', 1, { dist: 2, lvl: 100 });
+    f.maxHp = f.hp = 1e7; f.undying = 3; f.lvl = 100; lives(b); b.cur = T; T.mp = T.maxMp;
+    b.act(T, 'goal_of_all_life', T.x, T.z); T.acted = false;
+    b.taClockOn(T, f, id);
+    assert.equal(b.stat(f, 'deathclock').turns, n, id);
+    f.statuses.push({ id: 'shield', turns: 9, value: 9e9 }, { id: 'intercede', turns: 9 });
+    for (let i = 1; i < n; i++) { turn(b, f); assert.ok(f.alive, `${id}: alive after ${i}`); }
+    turn(b, f); assert.ok(!f.alive, `${id}: dead after ${n}`);
+    assert.deepEqual(said.filter((e) => e.type === 'toll').map((e) => e.left), [n, ...Array.from({ length: n }, (_, i) => n - i), 0], id);
+  }
+  // the numbers a player reads are the ones it goes by
+  const facts = abilityFacts('goal_of_all_life').join(' ');
+  for (const [id, n] of Object.entries(CLOCK)) { assert.ok(ABILITIES[id].slay, id); assert.ok(facts.includes(`${ABILITIES[id].name} ${n}`), id); }
+  assert.deepEqual(MONSTERS.ainz.abilities.filter((id) => ABILITIES[id].slay).sort(), Object.keys(CLOCK).sort(), 'every instant death he has');
+});
+
+test('the clock with the Cry of the Banshee: everyone it reaches, once a battle; without the Goal, nobody', () => {
+  const { b, T, F } = fight('ainz', 'troll', 3, { dist: 2, lvl: 100 });
+  lives(b); b.cur = T; T.mp = T.maxMp;
+  b.act(T, 'cry_of_the_banshee', T.x, T.z);
+  assert.ok(F.every((f) => f.alive && !b.has(f, 'deathclock')), 'only a cry');
+  T.acted = false; T.cds = {}; T.mp = T.maxMp;
+  F[2].worldItem = true;
+  b.act(T, 'goal_of_all_life', T.x, T.z); b.act(T, 'cry_of_the_banshee', T.x, T.z);
+  assert.deepEqual(F.map((f) => b.has(f, 'deathclock')), [true, true, false], 'not a World Item\'s bearer');
+  assert.ok(!b.has(T, 'eclipse')); assert.ok(b.canUse(T, 'goal_of_all_life'), 'once a battle');
+  for (let i = 0; i < CLOCK.cry_of_the_banshee; i++) turn(b, F[0]);
+  assert.ok(!F[0].alive && F[1].alive, 'each by their own turns');
+  // nothing takes it off them but dying: a friend can raise them, and it is gone
+  b.wish(F[1]); assert.ok(b.has(F[1], 'deathclock'));
+  b.revive(F[1], { revive: 0.5 }, F[0].x, F[0].z);
+  assert.ok(F[0].alive && !b.has(F[0], 'deathclock'), 'raised, and free of it');
+});
+
+test('Ainz pairs them himself: a party at his feet hears the clock, and does not outlive it', () => {
+  let toll = 0, gone = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const { b, T, F, said } = fight('ainz', 'troll', 4, { dist: 3, lvl: 95, seed });
+    for (const f of F) f.maxHp = f.hp = 60000;
+    for (let g = 0; g < 80 && b.state === 'active' && T.turnsTaken !== 7; g++) { const u = b.next(); if (!u) break; b.events.length = 0; if (u === T) b.runAI(u); else b.endTurn(u, true); }
+    if (said.some((e) => e.type === 'toll' && !e.tick && e.left)) toll++;
+    if (F.filter((f) => !f.alive).length >= 2) gone++;
+  }
+  assert.ok(toll >= 5, `the clock in ${toll} of 6`); assert.ok(gone >= 5, `half of them dead in ${gone} of 6`);
 });
 
 test('the hourglass gives super-tier magic back; four of those a battle, and no more', () => {

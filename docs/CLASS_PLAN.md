@@ -599,3 +599,9 @@ Every class a level can go into is a picture tile, not a yellow button, like the
 ## Still to do
 1. Build it, in the order above.
 2. Items (the Philosopher's Stone and the rest).
+
+## Rare classes nobody teaches (asked about by the owner; nothing decided)
+What the story has, checked on the story's wiki: **World Champion** (a warrior's class held only by whoever won the official tournament of one of
+the nine worlds; Touch Me's) and **Eclipse** (Overlord 5, necromancer's classes, level 95; The Goal of All Life Is Death, with a wait of 100 hours).
+Eclipse stays Ainz's alone (the owner's rule). "Great Old One", "Apostle of Chaos" and "Anthropologist" are from fan fiction, not the story: do not
+put them in as if they were canon. Suggested to the owner: World Champion as a rare class won in a great tournament, not taught by a mentor.

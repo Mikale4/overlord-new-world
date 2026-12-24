@@ -359,7 +359,7 @@ export class Forms {
     const d = new THREE.Mesh(g.plane, D), a = new THREE.Mesh(g.plane, A), b = new THREE.Mesh(g.plane, B); d.scale.setScalar(1.25); d.position.z = -0.03; b.scale.setScalar(1.03); b.position.z = 0.02; grp.add(d, a, b);
     const hand = (len, w) => { const h = new THREE.Group(), m = new THREE.Mesh(g.box, W); m.scale.set(w, len, 0.01); m.position.set(0, len / 2 - 0.04, 0.04); h.add(m); grp.add(h); return h; }, h1 = hand(0.4, 0.016), h2 = hand(0.26, 0.026);
     grp.position.copy(pos); grp.lookAt(pos.clone().add(dir)); grp.children.forEach((m) => { m.renderOrder = 7; });
-    this.x.add(grp, life, (k) => { const q = inOut(k, 0.15, 0.85); A.opacity = q; B.opacity = q * 0.7; D.opacity = q * 0.55; W.opacity = q; grp.scale.setScalar(r * 2 * eb(Math.min(1, k * 4))); const t = o.stop ? Math.min(1, k / 0.6) : k, tick = Math.floor(t * 12) / 12 + (o.stop ? 0 : 0); h1.rotation.z = -tick * TAU; h2.rotation.z = -t * 0.9; }, [A, B, D, W]);
+    this.x.add(grp, life, (k) => { const q = inOut(k, 0.15, 0.85); A.opacity = q; B.opacity = q * 0.7; D.opacity = q * 0.55; W.opacity = q; grp.scale.setScalar(r * 2 * eb(Math.min(1, k * 4))); const t = o.to != null ? o.from + (o.to - o.from) * inOut(Math.min(1, k / 0.55), 1, 1) : o.stop ? Math.min(1, k / 0.6) : k, tick = Math.floor(t * 12) / 12 + (o.stop ? 0 : 0); h1.rotation.z = -tick * TAU; h2.rotation.z = -t * 0.9; }, [A, B, D, W]);
   }
   // a great blade (axe: a headsman's; hammer) point down over a place, that falls at 0.55 of its life
   great(pos, s, E, life, kind = 'sword', yaw = 0) {

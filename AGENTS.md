@@ -126,11 +126,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
-- **A staff strikes with Intelligence, a mace with Wisdom (#380).** Owner: "staff weapon damage should be based on int",
-  "mace weapon damage should be based on wis". `derived` (js/rpg/character.js): `w.kind === 'staff'` makes `statMod` the
-  Intelligence modifier and `'mace'` the Wisdom modifier (so `atkFlat` and `patk`; accuracy stays Dexterity), whoever holds
-  it. A mace in the off hand too (`oStat`). `itemStats` says "Damage uses" which. A club is its own kind, still Strength. Wands are as they
-  were (Int or Wis, your casting). tests/itemstats.test.mjs.
+- **A staff strikes with Intelligence (#380).** Owner: "staff weapon damage should be based on int". `derived`
+  (js/rpg/character.js): `w.kind === 'staff'` makes `statMod` the Intelligence modifier (so `atkFlat` and `patk`; accuracy
+  stays Dexterity), whoever holds it, a cleric or a monk too. `itemStats` says "Damage uses Intelligence". Wands are as they
+  were (Int or Wis, your casting). Maces use Strength: Wisdom was tried for an hour and taken back at the
+  owner's word ("if maces arent only for healing then revert that change"). No weapon type is a healer's own. tests/itemstats.test.mjs.
 - **Asked as it happens, never before (#379).** Owner: "from now on, when an event is scheduled to happen and the player gets
   a pop up about it and teleported to it, it should be when the event happens, not an hour beforehand or anything." A rule for
   every event, now and to come:

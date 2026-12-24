@@ -445,8 +445,8 @@ export function derived(c, ctx = {}) {
   // a wand's bolt is magic: it aims and wounds with the caster's attribute, not a steady hand
   // an Alchemist's thrown brew is chemistry: Intelligence aims it and decides how hard it bites
   // an instrument, a Bard's weapon (data/gear.js), strikes with Charisma (owner's rule); Dexterity still aims it
-  // a staff strikes with Intelligence and a mace with Wisdom, whoever holds it (owner's rules); Dexterity still aims both
-  const statMod = w.instrument ? mod(A.cha) : W.brew || w.kind === 'staff' ? mod(A.int) : w.kind === 'mace' ? mod(A.wis) : W.magic ? castMod : W.ranged ? mod(A.dex) : finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
+  // a staff strikes with Intelligence, whoever holds it (owner's rule); Dexterity still aims it
+  const statMod = w.instrument ? mod(A.cha) : W.brew || w.kind === 'staff' ? mod(A.int) : W.magic ? castMod : W.ranged ? mod(A.dex) : finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
 
   // Armour proficiency
   const allowed = allowedArmor(c);
@@ -537,7 +537,7 @@ export function derived(c, ctx = {}) {
   const offW = offWeaponOf(c);
   if (offW) {
     const OW = offW.weapon, master = P('twoWeapon') >= 2, oProf = allowedWeapons(c).has(OW.cls);
-    const oStat = offW.kind === 'mace' ? mod(A.wis) : OW.ranged ? mod(A.dex) : OW.finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
+    const oStat = OW.ranged ? mod(A.dex) : OW.finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
     offhand = {
       id: offW.id, name: offW.name, dmg: offW.dmg, dtype: OW.dtype || 'blunt', vis: OW.vis,
       acc: acc - (W.acc || 0) + (OW.acc || 0) + (prof ? 0 : 15) - (oProf ? 0 : 15) - (master ? 0 : 10),
@@ -1484,7 +1484,7 @@ export function itemStats(it, grow = 1) {
     if (W.pierce) row('Goes through armour', `${Math.round(W.pierce * 100)}% of defence ignored; cannot be deflected`, W.pierce);
     row('Training', TRAINING[W.cls] || W.cls);
     if (it.kind && WEAPONS[it.kind]) row('Type', WEAPONS[it.kind].name); // techniques that need a dagger, a sword, a bow...
-    row('Damage uses', it.instrument ? 'Charisma' : it.kind === 'staff' ? 'Intelligence' : it.kind === 'mace' ? 'Wisdom' : W.magic ? 'Int or Wis (your casting)' : W.ranged ? 'Dexterity' : W.finesse || W.unarmed ? 'Str or Dex, the better' : 'Strength', undefined, true);
+    row('Damage uses', it.instrument ? 'Charisma' : it.kind === 'staff' ? 'Intelligence' : W.magic ? 'Int or Wis (your casting)' : W.ranged ? 'Dexterity' : W.finesse || W.unarmed ? 'Str or Dex, the better' : 'Strength', undefined, true);
   }
   if (it.def) row('Defence', signed(it.def), it.def);
   if (it.mdef) row('Magic defence', signed(it.mdef), it.mdef);

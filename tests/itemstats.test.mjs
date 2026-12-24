@@ -156,32 +156,20 @@ test('Raincheck shows what it does: turns shots and spells back, and no harm fro
   assert.match(r.Falls || '', /no harm from a fall/);
 });
 
-for (const [kind, attr, label, some] of [['staff', 'int', 'Intelligence', ['staff', 'aeonwell', 'ash_quarterstaff', 'staff_oak+3']], ['mace', 'wis', 'Wisdom', ['mace_crude', 'holy_mace', 'last_toll', 'mace_iron+3']]]) test(`a ${kind} strikes with ${label}, whoever holds it, plain or tempered; Dexterity still aims it`, () => {
-  const all = new Set([...equipment.filter((i) => i.kind === kind && !i.instrument).map((i) => i.id), ...some]);
-  assert.ok(all.size >= 13);
+test('a staff strikes with Intelligence, whoever holds it, plain or tempered; Dexterity still aims it', () => {
+  const staves = equipment.filter((i) => i.kind === 'staff' && !i.instrument).map((i) => i.id);
+  assert.ok(staves.includes('staff') && staves.includes('aeonwell') && staves.includes('ash_quarterstaff'));
   for (const cls of ['wizard', 'cleric', 'fighter', 'monk']) {
     const c = CH.newCharacter({ name: 'S', race: 'human', cls, isPlayer: true, rollSeed: 5, attrs: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } });
-    for (const id of all) {
+    for (const id of [...staves, 'staff_oak+3']) {
       assert.ok(ITEMS[id], id);
-      const at = (a, n) => CH.derived({ ...c, equip: { main: id }, attrs: { ...c.attrs, [a]: c.attrs[a] + n } });
-      const base = at(attr, 0), up = at(attr, 10);
-      assert.equal(up.atkFlat - base.atkFlat, 5, `${cls} ${id}: +10 ${label}, +5 damage`);
-      assert.ok(CH.hitDamage(up)[1] > CH.hitDamage(base)[1] && up.patk > base.patk, id);
-      for (const a of ['str', 'dex', 'int', 'wis'].filter((x) => x !== attr)) assert.equal(at(a, 10).atkFlat, base.atkFlat, `${cls} ${id}: ${a} adds nothing`);
-      assert.ok(at('dex', 10).acc > base.acc && up.acc === base.acc, id);
-      assert.equal(CH.itemStats(ITEMS[id]).find((r) => r.label === 'Damage uses').value, label, id);
+      const at = (attr, n) => CH.derived({ ...c, equip: { ...c.equip, main: id }, attrs: { ...c.attrs, [attr]: c.attrs[attr] + n } });
+      const base = at('int', 0), int = at('int', 10);
+      assert.equal(int.atkFlat - base.atkFlat, 5, `${cls} ${id}: +10 Intelligence, +5 damage`);
+      assert.ok(CH.hitDamage(int)[1] > CH.hitDamage(base)[1] && int.patk > base.patk, id);
+      for (const a of ['str', 'dex', 'wis']) assert.equal(at(a, 10).atkFlat, base.atkFlat, `${cls} ${id}: ${a} adds nothing`);
+      assert.ok(at('dex', 10).acc > base.acc && int.acc === base.acc, id);
+      assert.equal(CH.itemStats(ITEMS[id]).find((r) => r.label === 'Damage uses').value, 'Intelligence', id);
     }
   }
-});
-
-test('a mace in the off hand strikes with Wisdom too; a club is still Strength', () => {
-  const c = CH.newCharacter({ name: 'S', race: 'human', cls: 'fighter', isPlayer: true, rollSeed: 5, attrs: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } });
-  c.classes = { fighter: 20 }; c.level = 20;
-  for (const k of ['passives', 'learned']) c[k] = [...(c[k] || []), 'two_weapon', 'two_weapon_mastery'];
-  const off = (id, a, n) => CH.derived({ ...c, equip: { main: 'longsword_iron', off: id }, attrs: { ...c.attrs, [a]: c.attrs[a] + n } }).offhand;
-  assert.ok(CH.canDualWield(c) && off('mace_iron', 'wis', 0), 'held in the off hand');
-  assert.ok(off('mace_iron', 'wis', 10).atkFlat > off('mace_iron', 'wis', 0).atkFlat);
-  assert.equal(off('mace_iron', 'str', 10).atkFlat, off('mace_iron', 'str', 0).atkFlat);
-  const club = (a) => CH.derived({ ...c, equip: { main: 'club' }, attrs: { ...c.attrs, [a]: 20 } }).atkFlat;
-  assert.equal(club('str') - club('wis'), 5);
 });

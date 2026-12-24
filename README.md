@@ -793,8 +793,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   poison, bleeding, rooting, blinding and slowing land less often). Intelligence gives arcane magic and its MP,
   and the damage of a staff (and how well weapon techniques take hold with one in hand), whoever holds it: a staff no
   longer uses Strength, and Dexterity still aims it.
-  Wisdom gives divine and nature magic and their MP, the damage of a mace in the same way (clubs stay with Strength),
-  magic defence (spells hit for less, as damage × 22 ÷ (22 + magic
+  Wisdom gives divine and nature magic and their MP, magic defence (spells hit for less, as damage × 22 ÷ (22 + magic
   defence), and fear, charm and sleep land less often), trap spotting and insight. Charisma gives prices, persuasion,
   and in battle the force of the fear, charm and taunts you put on foes, a bard's songs and the damage of a bard's
   instrument. Defence, fortitude and magic defence count only a positive modifier, so 8 gives the same as 10 there.

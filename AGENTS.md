@@ -30,8 +30,8 @@ Nazarick, lairs, a guild, accounts and online co-op.
   writes accounts and saves there. Leave that branch alone.
 - No pull requests unless asked. Commit straight to `main` and push.
 - The question about gold in the Tomb events is settled. Don't raise it again.
-- The Roblox port (`docs/ROBLOX.md`) is **dropped**: the game stays on the web. The owner has said it will not be done, so don't
-  work on it or suggest it.
+- There is no Roblox version: the game stays on the web. The owner dropped it and had every file of it deleted, so don't
+  work on it, suggest it or bring it back.
 
 ### Story and canon rules (strict; full text in EXPANSION.md)
 
@@ -126,6 +126,9 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Everything of the Roblox port deleted** (owner: "Yes, delete all the Roblox stuff"): tools/roblox, docs/ROBLOX.md, its
+  tests, js/render/boxes.js, and its hooks in the game (render/vox.js kept every figure's voxel grid in memory for it;
+  world/props.js propVoxels). It is in the git history if ever wanted.
 - **Auto comes back into the fight, and thinks faster; the older failing tests (#374).** Owner: "what was with that other
   bug … the classes were just using basic attacks and heals and spamming, supporting, buffing themselves over and over? Did
   you resolve that?" Measured again with all sixteen jobs at 15, 40 and 70: plain attacks and buff-spam were gone, two
@@ -137,7 +140,7 @@ Done, and deployed:
   thinking for the same moves, checked on 46 fights.
   The tests: `worldsession` (its stand-in database now hands back bytes as Cloudflare's does), `pgworker` 14 (fixed dice),
   `berkana` (the 178 days before the expedition are lived once, not once a scene), `combat` (only slow). The game was
-  right in all four. The two failing `roblox_web_*` suites belong to the dropped port and were left alone.
+  right in all four.
 - **"Debuffs", never "ills" (owner: "When you say things like the ills you land happen 20% more often … do you mean
   debuffs?").** On screen the word is debuff/debuffs everywhere (skills, passives, item powers, the damage breakdown). A passive that
   makes them likelier to land multiplies what is left after resistance (`arts.js arOdds`), and its text says so with an
@@ -1643,7 +1646,7 @@ Done, and deployed:
   - ui.js openBoard keeps the rank sections (`details.bsec`, css/game.css; open/shut kept in `ui.boardOpen`).
   - tests/coop_board.test.mjs (8).
 - **Roblox port dropped** (owner: "we are not doing them at all"): the four paused tasks are gone, and AGENTS.md,
-  README, docs/ONLINE.md and docs/ROBLOX.md say dropped. tools/roblox is left as it was.
+  README and docs/ONLINE.md said dropped. Later deleted altogether (see above).
 - **Battle ground: walking round fire** (owner: "make the AI smarter by avoiding walking into fire or other field
   effects"). combat.js:
   - `groundHarm(u, g, entering)`: what the ground does to u in HP, as hazard() does it (fire and thorns on stepping

@@ -1,7 +1,6 @@
 # OVERLORD — THE NEW WORLD online
 
-The plan for playing the web game online with other people, and every design decision made so far. It was first
-written for the Roblox version (dropped; see ROBLOX.md) and now belongs to the web version. Decisions marked
+The plan for playing the web game online with other people, and every design decision made so far. Decisions marked
 **(suggested)** were proposed and stand unless changed; **(open)** ones still need an answer.
 
 ## How it is built

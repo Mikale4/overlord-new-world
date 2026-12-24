@@ -97,7 +97,7 @@ count as a melee weapon up close, so a Warrior's melee skills keep working with 
 **Eight new kinds**, each with the full range from common to three Legendaries and one World weapon:
 | Weapon | Damage uses | Kind | For |
 |---|---|---|---|
-| Scepter | Wisdom | Holy | Cleric and Druid lines |
+| Scepter (ranged; (draft) one hand, 4 cells) | Wisdom | Holy | Cleric and Druid lines |
 | Rapier | Dexterity | Piercing | Duelist |
 | Scythe (melee, reach 2 like a halberd) | Half Strength, half Intelligence | Slashing | Grim Reaper, Black Mage |
 | Javelin (thrown, and melee up close, like a hand axe) | Half Strength, half Dexterity | Piercing | Javelineer |
@@ -106,7 +106,7 @@ count as a melee weapon up close, so a Warrior's melee skills keep working with 
 | Grimoire | Intelligence | Arcane | All the mages |
 | War Fans | Half Dexterity, half Charisma | Slashing | Dancer |
 
-(draft) Rapier, warhammer, scepter and war fans strike up close; the crystal orb and grimoire are ranged.
+(draft) Rapier, warhammer and war fans strike up close; the crystal orb and grimoire are ranged.
 
 (draft) A Grappler's throws and slams use Strength; punches stay on Dexterity.
 

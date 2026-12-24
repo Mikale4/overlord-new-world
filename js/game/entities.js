@@ -292,7 +292,7 @@ export class Entities {
       if (this.npc.has(n.id) || !n.alive || n.away || n.inParty || n.hiddenFromWorld) continue;
       const y = tg.y != null && !tg.loose ? tg.y : this.groundY(tg.x, tg.z, tg.y ?? this.g.groundHeight(tg.x, tg.z) + 1);
       if (y == null) continue;
-      const model = modelForNPC(n);
+      const model = modelForNPC(n, this.g.S.companions?.[n.id]);
       const ent = this.makeEnt('npc', model, tg.x + 0.5, y, tg.z + 0.5, { npcId: n.id, speed: n.role === 'child' ? 2.6 : 1.9 + (hashStr(n.id) % 5) * 0.1, talkable: !n.silent, name: n.name });
       ent.form=n.preset; ent.tgt = tg; ent.arrived = true;
       this.npc.set(n.id, ent);

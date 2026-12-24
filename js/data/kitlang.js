@@ -24,7 +24,7 @@ import { modsText } from './raceclass.js';
 
 const DT = ['fire', 'cold', 'lightning', 'acid', 'holy', 'negative', 'arcane', 'poison', 'pierce', 'blunt', 'slash', 'sonic', 'weapon'];
 const KIND = { m: 'melee', r: 'ranged', s: 'spell', h: 'heal', b: 'buff', p: 'buff', a: 'buff', d: 'debuff', u: 'summon', g: 'buff', P: 'passive' };
-const NEED = { sword: { weapon: ['sword', 'katana', 'greatsword', 'rapier'] }, katana: { weapon: ['katana', 'sword'] }, bow: { weapon: ['bow'] }, gun: { weapon: ['gun', 'pistol'] }, dagger: { weapon: ['dagger', 'kunai'] }, whip: { weapon: ['whip'] }, melee: { melee: true }, edged: { melee: true, edged: true }, shield: { shield: true }, unarmed: { unarmed: true }, staff: { unarmed: true, weapon: ['staff'] }, axe: { weapon: ['axe', 'greataxe'] }, pole: { weapon: ['spear', 'halberd'] }, none: null };
+const NEED = { sword: { weapon: ['sword', 'katana', 'greatsword', 'rapier'] }, katana: { weapon: ['katana', 'sword'] }, bow: { weapon: ['bow'] }, gun: { weapon: ['gun', 'pistol'] }, dagger: { weapon: ['dagger', 'kunai'] }, whip: { weapon: ['whip'] }, melee: { melee: true }, edged: { melee: true, edged: true }, shield: { shield: true }, unarmed: { unarmed: true }, staff: { unarmed: true, weapon: ['staff'] }, axe: { weapon: ['axe', 'greataxe'] }, pole: { weapon: ['spear', 'halberd', 'javelin'] }, rapier: { weapon: ['rapier'] }, scythe: { weapon: ['scythe'] }, hammer: { weapon: ['hammer', 'mace', 'club', 'holy'] }, javelin: { weapon: ['javelin', 'spear'] }, fans: { weapon: ['fans'] }, thrown: { weapon: ['shuriken', 'kunai'] }, greatblade: { weapon: ['greatsword', 'greataxe', 'hammer', 'halberd'] }, none: null };
 // a status's usual strength
 const VAL = { atk_up: 0.2, atk_down: 0.2, def_up: 0.25, def_down: 0.25, mdef_up: 0.25, mdef_down: 0.25, eva_up: 15, acc_up: 10, regen: 0.05, bleed: 5, burn: 5, poison: 5, empower: 0.2, shield: 'best1' };
 // what a turn of it is worth, for costOf
@@ -62,7 +62,7 @@ export const ART_TEXT = {
 export const ART_KEYS = Object.keys(ART_TEXT);
 const MORE_TEXT = { mpRegen: (v) => `you regain ${pc(v)} of your MP each turn`, killHeal: (v) => `a kill heals you ${pc(v)} of your health`, critDmg: (v) => `critical hits deal ×${v} more`, twoWeapon: (v) => (v > 1 ? 'your off-hand blow lands as surely as the first' : 'you can hold a second weapon in your off hand'), presPct: (v) => `Presence +${pc(v)}`, ignoreDef: (v) => `your weapon goes through ${pc(v)} of a foe's defence`, avenge: (v) => `when a friend falls, +${pc(v)} damage for 3 turns`, undying: () => 'once a battle, a blow that would kill you leaves you at 1 health', immortal: () => 'once a battle you rise again at full health',
   str: (v) => `Strength +${v}`, dex: (v) => `Dexterity +${v}`, con: (v) => `Constitution +${v}`, int: (v) => `Intelligence +${v}`, wis: (v) => `Wisdom +${v}`, cha: (v) => `Charisma +${v}`, sunproof: () => 'the sun no longer weakens you', armorPenalty: () => 'heavy armour slows you half as much' };
-const WHEN = { light: 'In light armour or none', melee: 'With a melee weapon or bare hands', ranged: 'With a ranged weapon', armoured: 'In medium or heavy armour', unarmoured: 'In cloth or nothing', sword: 'With a sword in hand', gun: 'With a gun in hand', shield: 'With a shield', unarmed: 'With bare fists, wraps or knuckles', thrown: 'With a throwing weapon', knife: 'With a dagger or kunai', whip: 'With a whip', axe: 'With an axe', pole: 'With a spear or halberd', bow: 'With a bow', two: 'With a two-handed weapon', dual: 'With a weapon in each hand' };
+const WHEN = { light: 'In light armour or none', melee: 'With a melee weapon or bare hands', ranged: 'With a ranged weapon', armoured: 'In medium or heavy armour', unarmoured: 'In cloth or nothing', sword: 'With a sword in hand', gun: 'With a gun in hand', shield: 'With a shield', unarmed: 'With bare fists, wraps or knuckles', thrown: 'With a throwing weapon', knife: 'With a dagger or kunai', whip: 'With a whip', axe: 'With an axe', pole: 'With a spear, halberd or javelin', rapier: 'With a rapier', scythe: 'With a scythe', hammer: 'With a warhammer, mace or club', fans: 'With war fans', staff: 'With a staff, wand, scepter, orb or grimoire', katana: 'With a katana', bow: 'With a bow', two: 'With a two-handed weapon', dual: 'With a weapon in each hand' };
 
 export function passiveText(m, traits = {}) {
   const base = { ...m }; delete base.when;
@@ -132,7 +132,7 @@ export function skillText(A) {
   const out = [], P = A.best ? 'your best power' : A.school === 'song' ? 'Presence' : A.stat === 'heal' || A.school === 'divine' ? 'Healing power' : A.school === 'nature' || A.school === 'spirit' ? 'Nature power' : 'Spell power';
   const R = A.requires;
   if (R?.shield) out.push('Needs a shield.');
-  else if (R?.weapon) out.push(`Needs ${R.unarmed ? 'bare fists, wraps, knuckles or a staff' : ({ sword: 'a sword', katana: 'a katana or sword', bow: 'a bow', gun: 'a gun', dagger: 'a dagger or kunai', whip: 'a whip', axe: 'an axe', spear: 'a spear or halberd' })[R.weapon[0]] || `a ${R.weapon[0]}`}.`);
+  else if (R?.weapon) out.push(`Needs ${R.unarmed ? 'bare fists, wraps, knuckles or a staff' : ({ sword: 'a sword', katana: 'a katana or sword', bow: 'a bow', gun: 'a gun', dagger: 'a dagger or kunai', whip: 'a whip', axe: 'an axe', spear: 'a spear, halberd or javelin', rapier: 'a rapier', scythe: 'a scythe', hammer: 'a warhammer, mace or club', javelin: 'a javelin or spear', fans: 'war fans', shuriken: 'shuriken or kunai', greatsword: 'a greatsword, greataxe, warhammer or halberd' })[R.weapon[0]] || `a ${R.weapon[0]}`}.`);
   else if (R?.unarmed) out.push('Needs bare fists, wraps or knuckles.');
   if (A.hpCost) out.push(`Costs you ${pc(A.hpCost)} of your health.`);
   const n = A.range ?? 1, who = A.target === 'self' && A.aoe ? `every foe within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of you` : A.everyone ? 'every foe on the field' : A.line ? `everything in a line of ${A.line}` : A.cone ? `everything in a cone of ${A.cone}` : `${A.aoe ? 'a foe and everything' : 'one foe'}${A.aoe ? ` within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of it` : ''}${n === 'weapon' ? '' : n <= 1 ? ' beside you' : `, up to ${n} cells away`}`;
@@ -256,5 +256,24 @@ export function readSkill(line, o = {}) {
   A.look = look;
   for (const x of Object.keys(A)) if (A[x] === undefined) delete A[x];
   return [id, A];
+}
+// A file of kits (data/kits/*.js): '# class need:x school:y', then 'm' and his lines, 'f' and hers, three to a slot;
+// a class whose kit is one for both has its lines straight after its name.
+export function readKits(text) {
+  const out = {};
+  let K = null, to = null;
+  for (const raw of text.split('\n')) {
+    const l = raw.trim();
+    if (!l || l.startsWith('//')) continue;
+    if (l.startsWith('# ')) {
+      const [cls, ...o] = l.slice(2).split(/\s+/);
+      if (out[cls]) throw new Error(`kit: ${cls} written twice`);
+      K = out[cls] = { o: Object.fromEntries(o.map((x) => x.split(':'))) }; to = K.s = [];
+    } else if (l === 'm' || l === 'f') { delete K.s; to = K[l] = []; } else {
+      if (!to.length || to.at(-1).length === 3) to.push([]);
+      to.at(-1).push(l);
+    }
+  }
+  return out;
 }
 export const fullText = (A, traits) => `${A.look ? `${A.look.replace(/\.?$/, '.')} ` : ''}${A.kind === 'passive' ? passiveText(A.mods, traits) : skillText(A)}`.trim();

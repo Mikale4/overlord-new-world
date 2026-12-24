@@ -10,6 +10,7 @@ import { LOOK, toLin } from './vox.js';
 import { CAST } from '../tt/cast.js';
 export { BREW_COL };
 import { buildBeast, buildBeastRace } from './beasts.js';
+import { CALLED, buildCalled, animateCalled } from './called_models.js';
 import { umbrella as ttUmbrellaMesh } from './ttprops.js';
 import { ttUpdate } from './ttacts.js';
 import { buildHorror } from './horror.js';
@@ -614,6 +615,9 @@ export function quadruped(type, o = {}) {
     boar: { c: 0x5a3a28, c2: 0x7a5a40, bw: 9, bh: 9, bl: 15, leg: 5, head: [7, 7, 7], scale: 1, tusk: true },
     hamster: { c: 0xd8c8b0, c2: 0x9a7a58, bw: 22, bh: 18, bl: 26, leg: 4, head: [16, 13, 12], scale: 1.4, hamster: true },
     soul_eater: { c: 0x2a2a30, c2: 0xddd6c3, bw: 8, bh: 9, bl: 20, leg: 14, head: [5, 7, 9], scale: 1.3, bony: true },
+    forest_bear: { c: 0x5a3c26, c2: 0x6e4e34, bw: 13, bh: 13, bl: 20, leg: 6, head: [9, 8, 9], scale: 1.2, tail: 0x38241a },
+    star_beast: { c: 0x26305e, c2: 0x5a70b0, bw: 13, bh: 13, bl: 20, leg: 6, head: [9, 8, 9], scale: 1.15, tail: 0x181e44 },
+    spirit_stag: { c: 0x9ac4c8, c2: 0xd4ecec, bw: 7, bh: 8, bl: 18, leg: 13, head: [5, 6, 8], scale: 1.25, tail: 0xd4ecec },
     horse: { c: 0x6a4a30, c2: 0x3a2a1a, bw: 8, bh: 9, bl: 20, leg: 13, head: [5, 7, 9], scale: 1.25, tail: 0x2a1a10 },
     roach: { c: 0x5a3218, c2: 0x8a5a34, bw: 7, bh: 3, bl: 14, leg: 2, head: [4, 3, 3], scale: 0.75 },
     roach_king: { c: 0x2a1a12, c2: 0x4a2a18, bw: 7, bh: 3, bl: 14, leg: 2, head: [4, 3, 3], scale: 1.5 },
@@ -778,6 +782,17 @@ function fieldProp(name) {
   return root;
 }
 
+// What a class skill calls up (render/called_models.js): the same with Detailed models off, for they have no plainer body.
+function called(name, o) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const B = buildCalled(name, { scale: o.scale || o.look?.scale }, mat), root = new THREE.Group();
+  root.add(B.body);
+  if (B.opacity) mat.userData.opacity = B.opacity;
+  root.userData.rig = B.rig; root.userData.mat = mat; root.userData.height = B.height;
+  addShadow(root, B.shadow);
+  return root;
+}
+
 let shadowGeo = null, shadowMat = null;
 function addShadow(root, r) {
   if (!shadowGeo) { shadowGeo = new THREE.CircleGeometry(1, 16); shadowGeo.rotateX(-Math.PI / 2); shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }); }
@@ -814,6 +829,7 @@ export function animate(model, dt, state, speed = 1) {
     R.eyes.scale.y=1+.55*Math.sin(t*2);
     return;
   }
+  if (R.kind === 'called') { animateCalled(R, t, dt, state, act); return; }
   if (R.kind === 'static') { R.body.rotation.y = Math.sin(t * 0.3) * 0.2; return; }
   if (R.kind === 'prop') { if (R.spin && state !== 'dead') { R.body.rotation.y = t * 0.8; R.body.position.y = R.hover + Math.sin(t * 2) * 0.08; } else if (state === 'dead') R.body.position.y = Math.max(0, R.body.position.y - dt * 2); return; } // a guardian's bell, keg, beacon, scarecrow or crown
   if (R.kind === 'horror') { animateHorror(R, t, dt, state, act); return; }
@@ -1531,8 +1547,9 @@ export function presetModel(name, o = {}) {
     if (DETAILED) { try { return trapTrickOwn(sp); } catch (e) { console.warn('Trap Trick\'s own model failed; she is drawn as a dressed townswoman.', e); } }
     return humanoid(sp);
   }
-  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon' || name === 'platinum_dragon' || name === 'sebas_dragon') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
+  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon' || name === 'platinum_dragon' || name === 'sebas_dragon' || name === 'forest_bear' || name === 'star_beast' || name === 'spirit_stag') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
   if (name === 'tt_cat') { try { return ttCat(o); } catch (e) { console.warn('Trap Trick\'s cat failed; drawn as a small dark beast.', e); return quadruped('wolf', { color: 0x25222c, scale: 0.5 }); } }
+  if (CALLED.includes(name)) return called(name, o);
   if (name === 'horror') return horror(o.scale || 6);
   if (FIELD_PROPS[name]) return fieldProp(name);
   const p = PRESETS[name] || PRESETS.bandit;

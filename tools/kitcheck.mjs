@@ -1,12 +1,12 @@
 // Checks the class tree's kits: every id exists, no name is used twice, three options a slot, sane numbers.
 //   node tools/kitcheck.mjs [class prefix to print]
 import { ABILITIES } from '../js/data/abilities.js';
-import { KIT_ABILITIES, OPTIONS, unwritten, kitWords } from '../js/data/treekit.js';
+import { KIT_ABILITIES, OPTIONS, KIT_ERRORS, unwritten, kitWords } from '../js/data/treekit.js';
 import { TREE_CLASSES, SLOTS_AT } from '../js/data/tree.js';
 import { TRAITS } from '../js/rpg/traits.js';
 import { MONSTERS } from '../js/data/monsters.js';
 kitWords(TRAITS);
-const bad = [], names = {};
+const bad = [...KIT_ERRORS], names = {};
 for (const [id, a] of Object.entries(ABILITIES)) if (!a.kit) names[a.name.toLowerCase()] = id;
 for (const [id, a] of Object.entries(KIT_ABILITIES)) {
   const n = a.name.toLowerCase();

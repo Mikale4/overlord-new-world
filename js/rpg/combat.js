@@ -82,7 +82,7 @@ export function unitFromChar(c, side, o = {}) {
   const u = {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, tatk: d.tatk || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, onHits: d.onHits, offhand: d.offhand, brew: d.brew || null, art: d.art || null },
+    s: { both: d.both, atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, tatk: d.tatk || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, onHits: d.onHits, offhand: d.offhand, brew: d.brew || null, art: d.art || null },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying || 0, immortal: d.immortal || 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
@@ -142,7 +142,7 @@ function monsterStyle(tr) {
   return tr.has('focus') ? 'caster' : 'balanced';
 }
 // Trap Trick's arts Long Throw does not carry farther: where she flips, grins or steps to, a trap laid, strings, the Prestige
-const isWeaponShot = (u, ab, id) => ab.kind === 'ranged' || (ab.range === 'weapon' && u.s.ranged) || (id === 'attack' && u.s.ranged);
+const isWeaponShot = (u, ab, id, t) => ab.kind === 'ranged' || (((ab.range === 'weapon' && u.s.ranged) || (id === 'attack' && u.s.ranged)) && !(u.s.both && t && cheb(u.x, u.z, t.x, t.z) <= 1)); // (a hand axe or a staff up close is no shot)
 
 // ---------------------------------------------------------------------------------------------
 export class Battle {
@@ -820,7 +820,7 @@ export class Battle {
       const [px, pz] = path[i - 1], [x, z] = path[i];
       u.fx = Math.sign(x - px); u.fz = Math.sign(z - pz);
       if (!u.traits.has('slippery') && !this.has(u, 'hidden')) {
-        const strikers = this.units.filter((h) => h.alive && h !== u && this.hostile(h, u) && this.hostile(u, h) && (h.reacted || 0) < traitN(h, 'zoc') && !h.s.ranged && !this.disabled(h)
+        const strikers = this.units.filter((h) => h.alive && h !== u && this.hostile(h, u) && this.hostile(u, h) && (h.reacted || 0) < traitN(h, 'zoc') && (!h.s.ranged || h.s.both) && !this.disabled(h)
           && cheb(h.x, h.z, px, pz) <= 1 && cheb(h.x, h.z, x, z) > 1 && Math.abs(this.h(h.x, h.z) - this.h(px, pz)) <= 2 && !this.feeds(h, u));
         if (strikers.length) {
           flush();
@@ -991,7 +991,7 @@ export class Battle {
     if (R.unarmed && u.unarmed) return null; // bare fists, wraps or knuckles
     if (R.weapon && R.weapon.includes(u.weaponKind)) return null;
     if (R.unarmed || R.weapon) return u.noHands && R.weapon ? `No hands to hold ${heldText(R.weapon)}` : `Needs: ${[R.unarmed && 'bare fists', ...(R.weapon || [])].filter(Boolean).join('/')}`;
-    if (R.melee && u.s.ranged) return 'Needs a melee weapon';
+    if (R.melee && u.s.ranged && !u.s.both) return 'Needs a melee weapon';
     if (R.edged && !u.claws && !(u.s.dtype === 'slash' || u.s.dtype === 'pierce')) return 'Needs a blade or point'; // claws and fangs serve
     return null;
   }
@@ -1152,7 +1152,7 @@ export class Battle {
     if (silent) this.unstat(u, 'silentcast');
     else if (ab.kind !== 'buff' || ab.target !== 'self') u.statuses = u.statuses.filter((s) => s.id !== 'hidden');
     if (ab.xpCost && u.kind === 'char') { const cost = xpCostOf(u.ref, ab); u.ref.xp = Math.max(0, (u.ref.xp || 0) - cost); this.emit({ type: 'text', text: `${u.name} pays ${cost} experience for the spell.` }); }
-    this.emit({ type: 'act', uid: u.uid, ability: id, tx, tz, tuid: this.unitAt(tx, tz)?.uid, charge: !!ab.charge, anim: ab.kind === 'melee' ? 'attack' : ab.kind === 'ranged' || (id === 'attack' && u.s.ranged) ? 'shoot' : 'cast', text: id === 'attack' ? null : `${u.name} uses ${ab.name}.` });
+    this.emit({ type: 'act', uid: u.uid, ability: id, tx, tz, tuid: this.unitAt(tx, tz)?.uid, charge: !!ab.charge, anim: ab.kind === 'melee' ? 'attack' : ab.kind === 'ranged' || (id === 'attack' && u.s.ranged) ? (id === 'attack' && u.s.both && cheb(u.x, u.z, tx, tz) <= 1 ? 'attack' : 'shoot') : 'cast', text: id === 'attack' ? null : `${u.name} uses ${ab.name}.` });
     if (ab.uqAct) { this.uqAct(u, id, ab, tx, tz); this.checkEnd(); return true; } // a race power (rpg/racial.js)
     if (ab.tk) { this.tkAct(u, id, ab, tx, tz, wasHidden); this.checkEnd(); return true; } // a card play (rpg/trickery.js)
     if (ab.tombAct) { this.taAct(u, id, ab); return true; } // the cash-shop hourglass (rpg/tombarts.js)
@@ -1319,7 +1319,7 @@ export class Battle {
   // u's stats with the off-hand weapon in place of the main hand's
   offStats(u) {
     const s = u.s, o = s.offhand;
-    return { ...s, dmg: o.dmg, dtype: o.dtype, acc: o.acc, atkFlat: o.atkFlat, crit: o.crit, critMult: o.critMult, range: o.range, ranged: o.ranged, gun: o.gun, pierce: o.pierce, extra: o.extra, onHit: o.onHit, onHits: o.onHits, offhand: null, brew: null };
+    return { ...s, dmg: o.dmg, dtype: o.dtype, acc: o.acc, atkFlat: o.atkFlat, crit: o.crit, critMult: o.critMult, range: o.range, ranged: o.ranged, both: o.both, gun: o.gun, pierce: o.pierce, extra: o.extra, onHit: o.onHit, onHits: o.onHits, offhand: null, brew: null };
   }
   // What a weapon blow that landed carries besides its damage (u's sheet as it stands: the main hand's, or the off
   // hand's in offhandBlow): Flame Blade's fire, an enchanted weapon's added damage of its kind (data/gear.js extra),
@@ -1370,7 +1370,7 @@ export class Battle {
     if (u.spare === t.side) return; // one your side would have alive (game/treasury.js: Pandora's Actor): not answered by reflex
     const cc = (t.s.counter || 0) + (this.has(t, 'guard') ? this.stat(t, 'guard').value || 0.5 : 0);
     if (!cc || this.disabled(t) || this.feeds(t, u) || this.noCounter(u, t, ab) || !this.answers(t, u) || !this.rng.chance(cc)) return;
-    const shot = t.s.ranged;
+    const shot = t.s.ranged && !(t.s.both && cheb(t.x, t.z, u.x, u.z) <= 1);
     this.emit({ type: 'act', uid: t.uid, ability: 'attack', tx: u.x, tz: u.z, tuid: u.uid, anim: shot ? 'shoot' : 'attack', react: 'counter',
       text: shot ? (dodged ? `${t.name} slips it and fires back!` : `${t.name} fires back!`) : dodged ? `${t.name} slips the blow and counters!` : `${t.name} counters!` });
     // a shot answered at Trap Trick may come back off her umbrella (rpg/trickery.js tkReflect)
@@ -1404,12 +1404,12 @@ export class Battle {
     if (r.hit && this.lucky(u, t)) return null; // Lucky Star (Born Talent)
     if (r.hit && this.tkDecoy(u, t, ab)) return null; // a double or a mask takes it (rpg/trickery.js)
     if (r.hit && this.tkDomDodge(u, t)) return null; // once a round in her Wonderland, the first blow that would land on her misses
-    if (physical && !isWeaponShot(u, ab, id) && this.has(u, 'sheathed')) { this.unstat(u, 'sheathed'); u.drew = true; } // drawn, hit or miss
+    if (physical && !isWeaponShot(u, ab, id, t) && this.has(u, 'sheathed')) { this.unstat(u, 'sheathed'); u.drew = true; } // drawn, hit or miss
     if (!r.hit) {
       this.emit({ type: 'miss', uid: t.uid, src: u.uid, text: `${u.name} misses ${t.name}.` });
       return null;
     }
-    if (physical && isWeaponShot(u, ab, id) && !u.s.gun && t.traits.has('deflect') && !this.disabled(t) && this.rng.chance(stackChance(0.3, traitN(t, 'deflect')))) {
+    if (physical && isWeaponShot(u, ab, id, t) && !u.s.gun && t.traits.has('deflect') && !this.disabled(t) && this.rng.chance(stackChance(0.3, traitN(t, 'deflect')))) {
       this.emit({ type: 'deflect', uid: t.uid, src: u.uid, text: `${t.name} knocks the missile aside! (Deflect)` });
       return null;
     }
@@ -1446,7 +1446,7 @@ export class Battle {
   // Everything about an attack except the dice: hit chance, damage range, multipliers, crit chance, flank.
   attackCalc(u, t, ab, sneak) {
     const physical = ab.kind === 'melee' || ab.kind === 'ranged';
-    const shot = physical && isWeaponShot(u, ab);
+    const shot = physical && isWeaponShot(u, ab, undefined, t);
     // Steady Aim (gunners): a weapon shot before moving this turn is steadier and finds the weak spot more often
     const steady = shot && u.traits.has('steadyaim') && !u.moved;
     // Drawn Blade (samurai): the first melee blow from the sheath
@@ -1614,7 +1614,7 @@ export class Battle {
       if (t.shield && t.traits.has('block') && c.physical) { const fx2 = Math.sign(u.x - t.x), fz2 = Math.sign(u.z - t.z); if (fx2 * t.fx + fz2 * t.fz > 0) notes.push(`Shield may block (${Math.round(100 * stackChance(this.has(t, 'guard') || this.has(t, 'defend') ? 0.4 : 0.25, traitN(t, 'block')))}%)`); }
       { const rf = this.tkReflectOdds(u, t, ab, id); if (rf) notes.push(`Raincheck: ${Math.round(rf * 100)}% it comes back at you`); }
       if (this.hostile(u, t)) notes.push(...this.taNotes(u, t, ab, id));
-      if (t.traits.has('deflect') && isWeaponShot(u, ab, id) && !u.s.gun) notes.push(`May deflect (${Math.round(100 * stackChance(0.3, traitN(t, 'deflect')))}%)`);
+      if (t.traits.has('deflect') && isWeaponShot(u, ab, id, t) && !u.s.gun) notes.push(`May deflect (${Math.round(100 * stackChance(0.3, traitN(t, 'deflect')))}%)`);
       if (this.has(t, 'guard') && c.physical && cheb(u.x, u.z, t.x, t.z) <= 1) notes.push('On guard: likely counter');
       if (t.s.nullify && u.lvl < t.s.nullify && c.physical) { k = 0; notes.push('Too weak to pierce its defences'); }
       if (ab.tier && t.s.spellImmune >= ab.tier) { k = 0; notes.push('Immune to this tier'); }
@@ -1633,7 +1633,7 @@ export class Battle {
       const [px, pz] = path[i - 1], [x, z] = path[i];
       for (const h of this.units) {
         if (!h.alive || h === u || !this.hostile(h, u) || !this.hostile(u, h) || this.disabled(h)) continue;
-        if ((h.reacted || 0) < traitN(h, 'zoc') && !h.s.ranged && cheb(h.x, h.z, px, pz) <= 1 && cheb(h.x, h.z, x, z) > 1 && !out.some((o) => o.uid === h.uid)) out.push({ uid: h.uid, kind: 'zoc', at: i });
+        if ((h.reacted || 0) < traitN(h, 'zoc') && (!h.s.ranged || h.s.both) && cheb(h.x, h.z, px, pz) <= 1 && cheb(h.x, h.z, x, z) > 1 && !out.some((o) => o.uid === h.uid)) out.push({ uid: h.uid, kind: 'zoc', at: i });
         if (this.has(h, 'overwatch') && cheb(h.x, h.z, x, z) <= this.shotRange(h, h.x, h.z, x, z) && this.los(h.x, h.z, x, z) && !out.some((o) => o.uid === h.uid)) out.push({ uid: h.uid, kind: 'overwatch', at: i });
       }
     }
@@ -2057,6 +2057,7 @@ export class Battle {
       const z = unitFromMonster(sm.id, u.side, { lvl, summoner: u.uid, summonTurns: sm.turns + 2 * traitN(u, 'wild'), controlled: u.controlled, ...(sm.name ? { name: sm.name } : {}) });
       if (u.kind === 'char' && u.ref?.race === 'dark_elf' && MONSTERS[sm.id].tags.includes('beast')) { z.maxHp = Math.round(z.maxHp * 1.2); z.hp = z.maxHp; z.s.dmg = z.s.dmg.map((v) => v * 1.2); }
       if (z.mid === 'einherjar' && u.passives?.includes('spuit_drain') && !u.spuit) z.s.drain = 0; // (she has lost the lance, so her double has none)
+      if (MONSTERS[sm.id].mirror) this.asDouble(u, z);
       if (sm.bound) z.bound = true; // there for the whole battle, but not a moment past its summoner (Shalltear's double)
       this.fallSummon(u, z);
       this.arSummoned(u, z);
@@ -2065,6 +2066,12 @@ export class Battle {
       this.add(z);
       this.emit({ type: 'summon', uid: z.uid, unit: z, text: `${u.name} summons ${z.name}!` });
     }
+  }
+  // A double (data/called.js mirror_self): called after whoever called it, drawn as they are (game/battleview.js addModel),
+  // and it fights at their reach and with the kind of harm they do.
+  asDouble(u, z) {
+    z.name = `${u.name}'s double`; z.mirrorOf = u.uid; z.s.dtype = u.s.dtype;
+    if (u.s.ranged) { z.s.ranged = true; z.s.range = u.s.range; z.s.minRange = u.s.minRange; z.s.both = u.s.both; }
   }
   // A summoned creature's level: its own, raised by a quarter of a character summoner's level.
   // (sm.of: a share of the summoner's own level instead, the Platinum Dragon Lord's armour, so it grows as he does)

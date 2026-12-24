@@ -190,11 +190,16 @@ export class BattleView {
   // The side a unit is drawn as: its own, except to the one attacked in a fight between players, who sees theirs as
   // the near side (blue) and the attacker's as the foe (red).
   ds(u) { const s = u?.side; return this.flip && (s === 'ally' || s === 'enemy') ? (s === 'ally' ? 'enemy' : 'ally') : s; }
+  modelOf(u) {
+    if (u.kind === 'char') return u.npcRec ? modelForNPC(u.npcRec) : modelForChar(u.ref); // (a team out with you: as themselves, sim/teamup.js)
+    if (u.kind === 'npc') return u.npcRec ? modelForNPC(u.npcRec) : presetModel(u.model || 'bandit', { seed: u.uid, look: u.look });
+    return u.npcRec ? modelForNPC(u.npcRec) : u.model ? presetModel(u.model, { seed: u.lookSeed || u.uid, look: u.look }) : modelForMonster(u.mid); // (lookSeed: Snickerglass's copies look just like it)
+  }
   addModel(u) {
     let model;
-    if (u.kind === 'char') model = u.npcRec ? modelForNPC(u.npcRec) : modelForChar(u.ref); // (a team out with you: as themselves, sim/teamup.js)
-    else if (u.kind === 'npc') model = u.npcRec ? modelForNPC(u.npcRec) : presetModel(u.model || 'bandit', { seed: u.uid, look: u.look });
-    else model = u.npcRec ? modelForNPC(u.npcRec) : u.model ? presetModel(u.model, { seed: u.lookSeed || u.uid, look: u.look }) : modelForMonster(u.mid); // (lookSeed: Snickerglass's copies look just like it)
+    const own = u.mirrorOf && this.b?.units.find((v) => v.uid === u.mirrorOf); // (a double: whoever called it, seen through a little)
+    if (own && !own.mirrorOf) { const m = this.modelOf(own); for (const x of m.userData.mats || [m.userData.mat]) if (x) { x.userData.opacity = 0.62; x.transparent = true; x.opacity = 0.62; } model = m; }
+    else model = this.modelOf(u);
     if (u.frameId) model.userData.pilotParts = model.children.slice();
     model.position.copy(this.wpos(u.x, u.z));
     model.rotation.y = Math.atan2(u.fx, u.fz);

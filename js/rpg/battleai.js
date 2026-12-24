@@ -26,7 +26,7 @@ const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen']);
 // damage buffs a unit puts on itself: weighed by its look at its next turns (lookahead), not by statusValue
 const LOOK = new Set(['atk_up', 'rage', 'bless', 'acc_up', 'flameblade']);
 const LOOK_TURNS = 3, LOOK_KEEP = 0.88; // how many of its next turns, and how much each turn further off counts
-export const isWeaponShot = (u, ab, id) => ab.kind === 'ranged' || (ab.range === 'weapon' && u.s.ranged) || (id === 'attack' && u.s.ranged);
+export const isWeaponShot = (u, ab, id, t) => ab.kind === 'ranged' || (((ab.range === 'weapon' && u.s.ranged) || (id === 'attack' && u.s.ranged)) && !(u.s.both && t && cheb(u.x, u.z, t.x, t.z) <= 1)); // (a hand axe or a staff up close is no shot)
 
 // keep: how far from the nearest foe it likes to end a turn; fear: how much it weighs danger; after:
 // whether it moves after acting (shoot, then back off).
@@ -576,7 +576,7 @@ export const BattleAI = {
     if (g?.type === 'smoke' && R.ranged) p += 3;
     if (R.ranged && C.foes.length) p += clamp(this.h(n.x, n.z) - Math.max(...C.foes.map((f) => this.h(f.x, f.z))), 0, 4) * (u.traits.has('highground') ? 1.6 : 0.6);
     // walking out of a foe's zone of control costs a free strike
-    if (!u.traits.has('slippery') && !this.has(u, 'hidden') && (n.x !== u.x || n.z !== u.z)) for (const f of C.foes) if ((f.reacted || 0) < traitN(f, 'zoc') && !f.s.ranged && cheb(f.x, f.z, u.x, u.z) <= 1 && cheb(f.x, f.z, n.x, n.z) > 1) p -= this.expectedHit(f, u) * 0.75 + 2;
+    if (!u.traits.has('slippery') && !this.has(u, 'hidden') && (n.x !== u.x || n.z !== u.z)) for (const f of C.foes) if ((f.reacted || 0) < traitN(f, 'zoc') && (!f.s.ranged || f.s.both) && cheb(f.x, f.z, u.x, u.z) <= 1 && cheb(f.x, f.z, n.x, n.z) > 1) p -= this.expectedHit(f, u) * 0.75 + 2;
     // defenders stand between the foe and the soft back line
     if (u.style === 'defender') {
       const soft = C.friends.filter((f) => f !== u && (f.s.ranged || f.s.heal > 6 || f.style === 'caster' || f.style === 'support' || f.hp / f.maxHp < 0.5));
@@ -798,7 +798,7 @@ export const BattleAI = {
     if (this.has(t, 'mist')) e *= physical ? 0.25 : 0.6; // Shalltear's Mist Form
     const sh = this.stat(t, 'shield'); if (sh) e = Math.max(0, e - (sh.value || 0) * 0.7);
     if (c.physical && t.shield && t.traits.has('block')) { const fx = Math.sign(u.x - t.x), fz = Math.sign(u.z - t.z); if (fx * t.fx + fz * t.fz > 0) e *= 1 - stackChance(this.has(t, 'guard') || this.has(t, 'defend') ? 0.4 : 0.25, traitN(t, 'block')) * 0.67; }
-    if (isWeaponShot(u, ab, id) && !u.s.gun && t.traits.has('deflect')) e *= 1 - stackChance(0.3, traitN(t, 'deflect')); // bullets are too fast to knock aside
+    if (isWeaponShot(u, ab, id, t) && !u.s.gun && t.traits.has('deflect')) e *= 1 - stackChance(0.3, traitN(t, 'deflect')); // bullets are too fast to knock aside
     if (t.s.nullify && u.lvl < t.s.nullify && c.physical) e = 0;
     if (ab.tier && t.s.spellImmune >= ab.tier) e = 0;
     // Raincheck (rpg/trickery.js tkReflectOdds): one shot, throw or spell in five at Trap Trick comes back on its sender,

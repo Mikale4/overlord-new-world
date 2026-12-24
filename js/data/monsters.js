@@ -1,6 +1,7 @@
 import { BOSS_GEAR, CANON_HOLDERS } from './treasure.js';
 import { RELIC_MONSTERS } from './legends.js';
 import { BOSS_MONSTERS } from './bosses.js';
+import { CALLED_MONSTERS } from './called.js';
 import { CANON_SUMMONS } from './canon_magic.js';
 import { TOMB_KITS, TOMB_SUMMONS } from './tombkits.js';
 // Creatures and enemy archetypes. Stats derive from level; mult scales them for elites and bosses.
@@ -336,7 +337,7 @@ MONSTERS.hamsuke_tomb = { ...MONSTERS.hamsuke, name: 'Hamsuke', unique: false, d
 // The creatures the story's summoning spells call that the bestiary above does not have (data/canon_magic.js).
 for (const [id, m] of Object.entries(CANON_SUMMONS)) if (!MONSTERS[id]) MONSTERS[id] = m;
 // The guardians of this game's own World weapons and their reliquaries' escorts (data/legends.js).
-Object.assign(MONSTERS, RELIC_MONSTERS, BOSS_MONSTERS); // the World weapons' guardians (data/legends.js); the World Items' four keepers, their mannequins, thornlings and field props (data/bosses.js)
+Object.assign(MONSTERS, RELIC_MONSTERS, BOSS_MONSTERS, CALLED_MONSTERS); // the World weapons' guardians (data/legends.js); the World Items' four keepers, their mannequins, thornlings and field props (data/bosses.js)
 // (owner's rule) The Tomb's own fight all out from the first turn: no super-tier spell or once-a-battle art kept back
 // (rpg/battleai.js bestPlan), wherever they are met: in the Tomb, out in the world, in the arena's draws.
 export const TOMB_OWN = ['ainz', 'albedo', 'shalltear', 'cocytus', 'aura', 'mare', 'demiurge', 'jaldabaoth', 'pandora', 'sebas', 'sebas_dragon',

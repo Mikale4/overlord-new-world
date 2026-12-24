@@ -17,7 +17,7 @@ import { poolFor, barredWhy, BARRED, kinOf, KINS, POOLS, KIN_OF } from '../data/
 import { worshipOf } from '../data/spiritualist.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { WAS } from '../data/tree.js';
-import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan } from './tree.js';
+import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor } from './tree.js';
 import { artsOf } from './arts.js';
 export { growthOf, swapKits, treePlan };
 import { uqId, uniqueMods, uniqueState, talentOf, TALENTS, furState, ORE_FUR, oreTierOf } from '../data/unique.js';
@@ -381,7 +381,7 @@ export function weaponOf(c) {
 // Two weapons at once (Two-Weapon Fighting, data/abilities.js): what a weapon is to the hands. A one-handed melee
 // weapon pairs with another; a pistol pairs with a pistol. Two-handed weapons, bows, wands and hand wraps never go in
 // the off hand.
-const handKind = (W) => (!W || W.two || W.unarmed || W.magic ? null : W.ranged ? (W.gun ? 'pistol' : W.thrown ? 'thrown' : null) : 'melee');
+const handKind = (W) => (!W || W.two || W.unarmed || W.magic ? null : W.both && W.thrown && W.vis !== 'kunai' ? 'melee' : W.ranged ? (W.gun ? 'pistol' : W.thrown ? 'thrown' : null) : 'melee');
 export const canDualWield = (c) => passives(c).some((id) => ABILITIES[id]?.mods?.twoWeapon);
 // Why the weapon id cannot go in c's off hand beside the main-hand weapon (or null if it can)
 export function offHandProblem(c, id, mainId = c.equip.main) {
@@ -402,7 +402,7 @@ export const offWeaponOf = (c) => { const it = ITEMS[c.equip.off]; return it?.ty
 export const PASSIVE_WHEN = {
   unarmoured: { text: 'nothing heavier than cloth in the body slot', test: (k) => (k.unarmored ? null : `you are wearing ${k.body?.name || 'body armour'} (${k.body?.wc || 'armour'})`) },
   light: { text: 'light armour or none', test: (k) => (k.worn <= ARMOR_RANK.light ? null : `${k.heaviest?.name || 'your armour'} is heavier than light armour`) },
-  melee: { text: 'a melee weapon or bare hands', test: (k) => (k.ranged ? 'you are holding a ranged weapon' : null) },
+  melee: { text: 'a melee weapon or bare hands', test: (k) => (k.ranged && !k.both ? 'you are holding a ranged weapon' : null) },
   ranged: { text: 'a ranged weapon in hand', test: (k) => (k.ranged ? null : 'you are not holding a bow or other ranged weapon') },
   armoured: { text: 'medium or heavy armour', test: (k) => (k.worn >= ARMOR_RANK.medium ? null : `${k.heaviest?.name || 'what you wear'} is lighter than medium armour`) },
   sword: { text: 'a sword in hand', test: (k) => (k.sword ? null : 'you are not holding a sword') },
@@ -412,6 +412,18 @@ export const PASSIVE_WHEN = {
   thrown: { text: 'a shuriken or kunai in hand', test: (k) => (k.thrown ? null : 'you are not holding a shuriken or kunai') },
   knife: { text: 'a dagger or kunai in hand', test: (k) => (k.knife ? null : 'you are not holding a dagger or kunai') },
   whip: { text: 'a whip in hand', test: (k) => (k.whip ? null : 'you are not holding a whip') },
+  // the class tree's
+  axe: { text: 'an axe in hand', test: (k) => (/axe$/.test(k.kind || '') ? null : 'you are not holding an axe') },
+  pole: { text: 'a spear, halberd or javelin in hand', test: (k) => (['spear', 'halberd', 'javelin'].includes(k.kind) ? null : 'you are not holding a spear, halberd or javelin') },
+  bow: { text: 'a bow in hand', test: (k) => (/bow$/.test(k.kind || '') ? null : 'you are not holding a bow') },
+  two: { text: 'a two-handed weapon', test: (k) => (k.two ? null : 'you are not holding a two-handed weapon') },
+  dual: { text: 'a weapon in each hand', test: (k) => (k.dual ? null : 'you have no weapon in your off hand') },
+  rapier: { text: 'a rapier in hand', test: (k) => (k.kind === 'rapier' ? null : 'you are not holding a rapier') },
+  scythe: { text: 'a scythe in hand', test: (k) => (k.kind === 'scythe' ? null : 'you are not holding a scythe') },
+  hammer: { text: 'a warhammer, mace or club in hand', test: (k) => (['warhammer', 'mace', 'club'].includes(k.kind) ? null : 'you are not holding a warhammer, mace or club') },
+  fans: { text: 'war fans in hand', test: (k) => (k.kind === 'fans' ? null : 'you are not holding war fans') },
+  staff: { text: 'a staff, wand, scepter, orb or grimoire in hand', test: (k) => (['staff', 'wand', 'scepter', 'orb', 'grimoire'].includes(k.kind) ? null : 'you are not holding a staff, wand, scepter, orb or grimoire') },
+  katana: { text: 'a katana in hand', test: (k) => (k.kind === 'katana' ? null : 'you are not holding a katana') },
   // a Spiritualist's: they work in battle while a prayer or chant is gathering (rpg/worship.js reads derived().wor)
   worship: { text: 'while you pray or chant', test: () => 'only while a prayer or chant of yours is gathering, in battle' },
 };
@@ -460,7 +472,11 @@ export function derived(c, ctx = {}) {
   // an instrument, a Bard's weapon (data/gear.js), strikes with Charisma (owner's rule); Dexterity still aims it
   // a staff strikes with Intelligence, whoever holds it (owner's rule); Dexterity still aims it
   const mindBlade = !!W.sword && swordMind(c); // a sword in Rimuru's hands: Intelligence aims it and decides how hard it bites
-  const statMod = mindBlade ? mod(A.int) : w.instrument ? mod(A.cha) : W.brew || w.kind === 'staff' ? mod(A.int) : W.magic ? castMod : W.ranged ? mod(A.dex) : finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
+  // under the class tree every kind says what its damage uses (data/items.js WEAPON_STATS), and a job may swing a kind
+  // with its own attribute instead (rpg/tree.js handStat)
+  const hands = OVERHAUL ? handStat(c, W.kind) : null;
+  const kindMod = (X, k) => (hands && X === W ? mod(A[hands]) : k ? mod(A[k]) : X.stat ? X.stat.reduce((n, a) => n + mod(A[a]), 0) / X.stat.length : null);
+  const statMod = mindBlade ? mod(A.int) : w.instrument ? mod(A.cha) : W.stat ? kindMod(W) : w.instrument ? mod(A.cha) : W.brew || w.kind === 'staff' ? mod(A.int) : W.magic ? castMod : W.ranged ? mod(A.dex) : finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
 
   // Armour proficiency
   const allowed = allowedArmor(c);
@@ -473,7 +489,7 @@ export function derived(c, ctx = {}) {
 
   // Passives (some only work under a condition: see PASSIVE_WHEN)
   const offIt = ITEMS[c.equip.off];
-  const pstate = passiveStates(c, { A, L, unarmored, body: bodyItem, worn, heaviest, ranged: !!W.ranged, sword: !!W.sword, gun: !!W.gun, shield: offIt?.type === 'shield', unarmed: !!W.unarmed, thrown: !!W.thrown, knife: w.kind === 'dagger' || w.kind === 'kunai', whip: w.kind === 'whip', weaponName: w.name }, ctx.without);
+  const pstate = passiveStates(c, { A, L, unarmored, body: bodyItem, worn, heaviest, ranged: !!W.ranged, both: !!W.both, kind: W.unarmed ? 'fist' : w.kind || W.kind, two: !!W.two, dual: !!offWeaponOf(c), sword: !!W.sword, gun: !!W.gun, shield: offIt?.type === 'shield', unarmed: !!W.unarmed, thrown: !!W.thrown, knife: w.kind === 'dagger' || w.kind === 'kunai', whip: w.kind === 'whip', weaponName: w.name }, ctx.without);
   // the passives that are switched on, and the enchantments of what is worn (an item's mods work like a passive's)
   const on = [...pstate.filter((p) => p.active).map((p) => p.mods), ...items.filter((it) => it.mods).map((it) => it.mods), ...uniqueMods(c, purse())]; // a race passive's: Born Talent, Ore-Fed Fur, Dragon's Hoard
   const P = (k) => on.reduce((s, m) => s + (typeof m[k] === 'number' ? m[k] : 0), 0);
@@ -486,7 +502,7 @@ export function derived(c, ctx = {}) {
   let def = sum('def') + (race.def || 0) + P('def') + Math.max(0, mod(A.con)) * 0.5 + L * 0.25;
   if (bodyItem?.boneArmour) def += boneHardness(c); // White Dragon Bone: as hard as the mind it has eaten
   const mdef = 1 + Math.max(0, mod(A.wis)) + L * 0.5 + sum('mdef') + P('mdef');
-  let acc = 75 + (mindBlade || W.brew ? mod(A.int) : W.magic ? castMod : mod(A.dex)) * 2 + bab * 0.8 + (race.acc || 0) + sum('acc') + P('acc') - (prof ? 0 : 15) - over * 6 + (W.acc || 0);
+  let acc = 75 + (mindBlade || W.brew ? mod(A.int) : hands ? mod(A[hands]) : W.magic ? (W.stat ? statMod : castMod) : mod(A.dex)) * 2 + bab * 0.8 + (race.acc || 0) + sum('acc') + P('acc') - (prof ? 0 : 15) - over * 6 + (W.acc || 0);
   let eva = 5 + mod(A.dex) * 2 + (race.eva || 0) + (ctx.forest ? race.forestEva || 0 : 0) + sum('eva') + P('eva') - over * 8 - heavyPen;
   // a night owl (personality) is sharp after dark and dull by day; ctx.night is only known in battle
   if (P('nightOwl') && ctx.night != null) { if (ctx.night) { acc += 10; eva += 10; } else acc -= 5; }
@@ -551,20 +567,21 @@ export function derived(c, ctx = {}) {
   const offW = offWeaponOf(c);
   if (offW) {
     const OW = offW.weapon, master = P('twoWeapon') >= 2, oProf = trainedWith(c, OW);
-    const oStat = OW.sword && swordMind(c) ? mod(A.int) : OW.ranged ? mod(A.dex) : OW.finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
+    const oHands = OVERHAUL ? handStat(c, OW.kind) : null;
+    const oStat = OW.sword && swordMind(c) ? mod(A.int) : OW.stat ? kindMod(OW, oHands) : OW.ranged ? mod(A.dex) : OW.finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
     offhand = {
       id: offW.id, name: offW.name, dmg: offW.dmg, dtype: OW.dtype || 'blunt', vis: OW.vis,
       acc: acc - (W.acc || 0) + (OW.acc || 0) + (prof ? 0 : 15) - (oProf ? 0 : 15) - (master ? 0 : 10),
       atkFlat: (oStat + bab * 0.5 + P('atkFlat')) * (master ? 1 : 0.5),
       crit: crit - (W.crit || 0) + (OW.crit || 0), critMult: (OW.critMult || 1.5) + (race.critDmg || 0),
-      range: (OW.range || 1) + (OW.ranged ? P('range') : 0), ranged: !!OW.ranged, gun: !!OW.gun, pierce: OW.pierce || 0,
+      range: (OW.range || 1) + (OW.ranged ? P('range') : 0), ranged: !!OW.ranged, both: !!OW.both, gun: !!OW.gun, pierce: OW.pierce || 0,
       extra: offW.extra || null, onHit: offW.onHit || null, onHits: AF.onHitsOf(offW), prof: oProf, master,
       saviorK: offW.savior ? saviorMul(c) : 1, // World Savior in the off hand: what it has grown to (hitDamage)
     };
   }
   return {
     L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8) + slipMove, slipMove, speed,
-    weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, gun: !!W.gun, pierce: W.pierce || 0,
+    weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, both: !!W.both, gun: !!W.gun, pierce: W.pierce || 0,
     atkFlat, atkPct, matk, natk, heal, patk, pres, worship, tatk, wor, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
     dmgTypePct, bane, traits, traitN, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), immortal: P('immortal') > 0 ? 1 : 0, avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null, onHits: AF.onHitsOf(w), brew: w.brewFx || null,
     ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
@@ -1288,7 +1305,7 @@ export function gearGain(c) {
   for (const k of GEAR_NUM) { const v = r((d[k] || 0) - (d0[k] || 0)); if (v) g.num[k] = v; }
   for (const [k, b] of Object.entries(d.resist || {})) { const a = d0.resist?.[k] ?? 1; if (b !== a) g.resist[k] = a > 0 && b > 0 ? { mul: b / a } : { set: b }; }
   g.immune = (d.immune || []).filter((x) => !(d0.immune || []).includes(x));
-  if (c.equip.main && !d.weapon?.weapon?.unarmed) g.weapon = { dtype: d.dtype, range: d.range, minRange: d.minRange, ranged: d.ranged, gun: d.gun, extra: d.extra, onHit: d.onHit, onHits: d.onHits };
+  if (c.equip.main && !d.weapon?.weapon?.unarmed) g.weapon = { dtype: d.dtype, range: d.range, minRange: d.minRange, ranged: d.ranged, both: d.both, gun: d.gun, extra: d.extra, onHit: d.onHit, onHits: d.onHits };
   g.shield = d.shield; g.worldItem = d.worldItem; g.offhand = d.offhand || null;
   return g;
 }
@@ -1497,13 +1514,13 @@ export function itemStats(it, grow = 1, c = null) {
     row('Critical chance', `+${W.crit || 0}%`, W.crit || 0);
     row('Critical damage', `×${W.critMult || 1.5}`, W.critMult || 1.5);
     row('Accuracy', signed(W.acc || 0), W.acc || 0);
-    row('Range', W.minRange ? `${W.minRange}–${W.range}` : W.ranged ? `1–${W.range}` : W.range > 1 ? `${W.range} (reach)` : '1');
+    row('Range', W.minRange ? `${W.minRange}–${W.range}` : W.both ? `up close, or up to ${W.range} away` : W.ranged ? `1–${W.range}` : W.range > 1 ? `${W.range} (reach)` : '1');
     row('Hands', W.two ? 'Two' : 'One');
     if (W.thrown) row('Thrown', 'from the hand: no point-blank penalty; a pair can be thrown, one from each hand (Two-Weapon Fighting)');
     if (W.pierce) row('Goes through armour', `${Math.round(W.pierce * 100)}% of defence ignored; cannot be deflected`, W.pierce);
     row('Training', TRAINING[W.cls] || W.cls);
     if (it.kind && WEAPONS[it.kind]) row('Type', WEAPONS[it.kind].name); // techniques that need a dagger, a sword, a bow...
-    row('Damage uses', W.sword && swordMind(c) ? 'Intelligence (Rimuru)' : it.instrument ? 'Charisma' : it.kind === 'staff' ? 'Intelligence' : W.magic ? 'Int or Wis (your casting)' : W.ranged ? 'Dexterity' : W.finesse || W.unarmed ? 'Str or Dex, the better' : 'Strength', undefined, true);
+    row('Damage uses', W.sword && swordMind(c) ? 'Intelligence (Rimuru)' : W.stat && !it.instrument ? (() => { const h = OVERHAUL ? handStat(c, W.kind) : null; return h ? `${ATTR_NAMES[h]} (yours to use so: ${classNameFor(CLASSES[mainJob(c)], c)})` : W.stat.length > 1 ? `half ${ATTR_NAMES[W.stat[0]]}, half ${ATTR_NAMES[W.stat[1]]}` : ATTR_NAMES[W.stat[0]]; })() : it.instrument ? 'Charisma' : it.kind === 'staff' ? 'Intelligence' : W.magic ? 'Int or Wis (your casting)' : W.ranged ? 'Dexterity' : W.finesse || W.unarmed ? 'Str or Dex, the better' : 'Strength', undefined, true);
   }
   if (it.def) row('Defence', signed(it.def), it.def);
   if (it.mdef) row('Magic defence', signed(it.mdef), it.mdef);

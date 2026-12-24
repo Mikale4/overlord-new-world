@@ -236,6 +236,68 @@ function boar(M, P) {
   Tl.ell(0, L + 6, -18.5, 0.8, 1.5, 0.8, 0x1a1410);
 }
 
+// a brown bear of the deep woods, called up by a Summoner, a Tamer or a Berserker (this game's own); `stars`: the same
+// beast made of night sky, for a Star Magician
+const BEAR = [{ coat: 0x5a3c26, dark: 0x38241a, belly: 0x6e4e34, snout: 0xa88660, eye: 0x1a1210 }, { coat: 0x46342a, dark: 0x2a1e18, belly: 0x5c463a, snout: 0x967a60, eye: 0x1a1210 }];
+const STAR_BEAR = { coat: 0x26305e, dark: 0x181e44, belly: 0x3a4a86, snout: 0x5a70b0, eye: glow(0xfff4c0), stars: true };
+function bear(M, P) {
+  const L = 14;
+  const coat = (x, y, z) => { if (P.stars && H(x * 3, y, z) > 0.955) return glow(H(z, x, y) > 0.5 ? 0xfff2c0 : 0xc8dcff); return grain(y > L + 21 ? P.dark : y < L + 5 ? P.belly : P.coat, x, y, z, 0.2); };
+  const T = M.part('torso', null, [0, L, 0]);
+  T.ell(0, L + 11, 0, 10.5, 11, 15, coat).ell(0, L + 14, 9, 10, 11, 9, coat).ell(0, L + 12, -11, 10, 10.5, 9, coat);
+  T.ell(0, L + 23, 9, 5, 3.5, 6, coat); // the hump over the shoulders
+  path(T, [[0, L + 16, 14, 8], [0, L + 17, 20, 6.5]], coat);
+  const Hd = M.part('head', 'torso', [0, L + 17, 19]);
+  Hd.ell(0, L + 18, 23, 7, 6.5, 6, coat);
+  path(Hd, [[0, L + 16, 27, 3.8], [0, L + 15, 33, 2.8]], (x, y, z) => grain(P.snout, x, y, z, 0.1));
+  Hd.ell(0, L + 16.8, 35, 1.8, 1.2, 1, 0x141012);
+  eye(Hd, -1, L + 20, 26, P.eye, P.stars ? P.eye : 0x0a0808, P.dark); eye(Hd, 1, L + 20, 26, P.eye, P.stars ? P.eye : 0x0a0808, P.dark);
+  for (const s of [-1, 1]) { Hd.ell(s * 5.6, L + 24.5, 21, 2.3, 2.4, 1.3, coat); Hd.ell(s * 5.6, L + 24.5, 22.2, 1.1, 1.2, 0.4, P.snout); }
+  const J = M.part('jaw', 'head', [0, L + 13.5, 26]);
+  path(J, [[0, L + 12.6, 26, 2.4], [0, L + 12.2, 32, 1.8]], (x, y, z) => grain(P.snout, x, y, z, 0.1));
+  J.box(0, L + 14, 27, 0, L + 14, 31, 0x9a4450);
+  for (const s of [-1, 1]) J.set(s * 2, L + 14, 32, 0xf4f0e4).set(s * 2, L + 15, 32, 0xf4f0e4);
+  for (const id of LEGS) {
+    const s = SIDE[id], x = s * 6.5, f = id[0] === 'F';
+    const [U, D] = f ? leg(M, id, [[x, L + 7, 10, 4.4], [x, 7, 11, 3.6]], [[x, 7, 11, 3.6], [x, 2.5, 11.5, 3]], coat, coat)
+      : leg(M, id, [[x, L + 7, -11, 5], [x, 7, -11, 3.7]], [[x, 7, -11, 3.7], [x, 2.5, -10, 3]], coat, coat);
+    if (!f) U.ell(x, L + 3, -11, 4.6, 6.5, 6, coat);
+    const z = f ? 13.4 : -8.2;
+    D.ell(x, 1.2, z, 3.4, 1.4, 3.6, coat);
+    for (const dx of [-2, 0, 2]) { const xx = Math.round(x + dx), zf = frontZ(D, xx, 0); if (zf != null) D.set(xx, 0, zf + 1, 0xd8ccb0).set(xx, 0, zf + 2, 0xc8bca0); }
+  }
+  M.part('tail', 'torso', [0, L + 15, -20]).ell(0, L + 14.5, -20.5, 2.2, 2.4, 2, coat);
+}
+// a great stag out of the old hunts, half mist (a Spirit Walker's; this game's own)
+function spiritStag(M) {
+  const L = 28, P = { a: 0x9ac4c8, b: 0x6a98a4, c: 0xd4ecec };
+  const coat = (x, y, z) => grain(y > L + 14 ? P.b : y < L + 3 ? P.c : P.a, x, y, z, 0.16);
+  const T = M.part('torso', null, [0, L, 0]);
+  T.ell(0, L + 8, 11, 6.5, 8.5, 8, coat).ell(0, L + 8, 0, 6.5, 7.5, 11, coat).ell(0, L + 9, -11, 6.5, 8, 7, coat);
+  path(T, [[0, L + 12, 14, 5], [0, L + 25, 21, 3.2]], coat);
+  T.ell(0, L + 11, 18, 3.8, 6.5, 3.4, (x, y, z) => grain(P.c, x, y, z, 0.25)); // the ruff at the throat
+  const Hd = M.part('head', 'torso', [0, L + 25, 21]);
+  Hd.ell(0, L + 28, 23, 3.4, 3.6, 3.8, coat);
+  path(Hd, [[0, L + 27, 26, 2.6], [0, L + 24.5, 32, 1.8]], coat);
+  Hd.ell(0, L + 24.6, 33.6, 1.4, 1.1, 0.8, 0x2a4048);
+  const e = glow(0xb8fff0); eye(Hd, -1, L + 29, 25, e, e, P.b); eye(Hd, 1, L + 29, 25, e, e, P.b);
+  const horn = (x, y, z) => (y > L + 44 ? glow(0xc8fff4) : grain(0xe4f4ee, x, y, z, 0.1));
+  for (const s of [-1, 1]) {
+    path(Hd, [[s * 3, L + 29, 21.5, 1.2], [s * 7, L + 29.5, 20.5, 0.6]], coat);
+    path(Hd, [[s * 1.6, L + 31, 22, 1], [s * 5, L + 37, 19, 0.9], [s * 9, L + 43, 18, 0.8], [s * 8, L + 50, 20, 0.5]], horn);
+    for (const [ax, ay, az, bx, by, bz] of [[4, 36, 19.5, 5, 40, 25], [7.5, 41, 18.4, 13, 44, 20], [9, 44, 18, 13, 50, 16], [8.6, 47, 19, 5, 52, 18]]) Hd.line(s * ax, L + ay, az, s * bx, L + by, bz, horn, 0.5);
+  }
+  for (const id of LEGS) {
+    const s = SIDE[id], x = s * 4;
+    const [U, D] = id[0] === 'F' ? leg(M, id, [[x, L + 4, 11, 2.8], [x, 13, 12, 1.6]], [[x, 13, 12, 1.6], [x, 3, 12.6, 1.2]], coat, coat)
+      : leg(M, id, [[x, L + 8, -11, 3.4], [x, L - 3, -8, 2.2], [x, 14, -14, 1.6]], [[x, 14, -14, 1.6], [x, 3, -12.6, 1.2]], coat, coat);
+    if (id[0] === 'B') U.ell(x, L + 3, -10, 3, 6.5, 4.6, coat);
+    hoof(D, x, id[0] === 'F' ? 13 : -12.2, 1.7, 1, 0x3a5a64, true);
+  }
+  const Tl = M.part('tail', 'torso', [0, L + 13, -17]);
+  path(Tl, [[0, L + 13, -17, 1.6], [0, L + 9, -20, 1.8], [0, L + 5, -20.5, 0.8]], (x, y, z) => grain(P.c, x, y, z, 0.2));
+}
+
 // the Wise King of the Forest: a hamster the size of a horse, silver-white, with a scaled serpent's tail
 function hamster(M) {
   const L = 8, back = 0x9c968c, fur = 0xdcd8d0, cream = 0xf0ece2;
@@ -811,6 +873,9 @@ const SPECIES = {
   dire_wolf: { k: 1.4, variants: DIRE.length, build: (M, v) => canine(M, DIRE[v], true) },
   hell_hound: { k: 1.3, variants: HELL.length, build: (M, v) => canine(M, HELL[v], true) },
   boar: { k: 1.05, variants: BOAR.length, build: (M, v) => boar(M, BOAR[v]) },
+  forest_bear: { k: 1.5, variants: BEAR.length, build: (M, v) => bear(M, BEAR[v]) },
+  star_beast: { k: 1.45, variants: 1, build: (M) => bear(M, STAR_BEAR) },
+  spirit_stag: { k: 1.35, variants: 1, build: (M) => spiritStag(M) },
   horse: { k: 1.25, variants: HORSE.length, build: (M, v) => horse(M, HORSE[v], [0x8a2a24, 0x2a4a8a, 0x2a5a3a, 0x6a2a6a][v]) },
   hamster: { k: 2, variants: 1, build: (M) => hamster(M) },
   soul_eater: { k: 1.4, variants: 1, build: (M) => soulEater(M) },

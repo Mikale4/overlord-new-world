@@ -11,6 +11,8 @@
 // and Crocdabal (one of the Black Knight's four Swords of Darkness; where it lies is invented). The rest of the
 // story's equipment is in data/canon_gear.js.
 
+import { OVERHAUL } from './overhaul.js';
+
 // Materials for enchanting at the anvil and the alchemy table (data/items.js RECIPES).
 export const GEAR_MATS = {
   ember_core: ['Ember Core', 180, 'A coal that never goes out, made at an alchemy table from alchemist\'s fire and a gemstone. Smiths quench a blade in it to make it burn.'],
@@ -238,6 +240,7 @@ export function defineGear(add, W) {
   // Those too unwieldy to swing, the lyre, the harps and the great war drum, are played where you stand, and their
   // note strikes from a few cells away (SONG: ranged, sonic). Just as weak either way.
   const SONG = { ranged: true, range: 3, dtype: 'sonic' };
+  if (OVERHAUL) Object.assign(INSTRUMENT, SONG, { both: true }); // every one of them up close or at range, and sound either way
   const instr = (id, look, tone, dmg, { w, ...o }) => bard(id, { type: 'weapon', slot: 'main', kind: 'instrument', instrument: true, weapon: { ...INSTRUMENT, vis: look, ...(w || {}) }, dmg, weight: 2, vis: { weapon: look, metal: tone }, ...o });
 
   // strings: Encore (the fiddle is a plain one)

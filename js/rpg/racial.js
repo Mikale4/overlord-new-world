@@ -278,7 +278,7 @@ export const Racial = {
   uqMult(u, t, ab, physical, dh) {
     let m = 0;
     const notes = [];
-    const melee = physical && cheb(u.x, u.z, t.x, t.z) <= 1 && !(ab.kind === 'ranged') && !u.s.ranged;
+    const melee = physical && cheb(u.x, u.z, t.x, t.z) <= 1 && !(ab.kind === 'ranged') && (!u.s.ranged || u.s.both);
     if (this.uqHas(u, 'goblin')) {
       const n = this.units.filter((v) => v.alive && v !== u && !v.stowed && v.side === u.side && !this.hostile(u, v) && cheb(v.x, v.z, t.x, t.z) <= 1).length;
       if (n) { m += 0.1 * n; notes.push(`Gang Up +${n * 10}%`); }
@@ -297,14 +297,14 @@ export const Racial = {
   },
   // Gore Charge: a melee blow at the end of a straight run toward the foe; the cells run (up to 5), or 0
   goring(u, t, ab, physical) {
-    if (!physical || !u.run || !this.uqHas(u, 'minotaur') || u.s.ranged || ab.kind === 'ranged' || cheb(u.x, u.z, t.x, t.z) > 1) return 0;
+    if (!physical || !u.run || !this.uqHas(u, 'minotaur') || (u.s.ranged && !u.s.both) || ab.kind === 'ranged' || cheb(u.x, u.z, t.x, t.z) > 1) return 0;
     return Math.sign(t.x - u.x) === u.run.dx && Math.sign(t.z - u.z) === u.run.dz ? Math.min(5, u.run.n) : 0;
   },
   // no counter answers a dive (a melee blow, as uqMult counts it: a shot or a spell from the sky can be answered)
   noCounter(u, t, ab) {
     if (!this.uqHas(u, 'birdman') || !(u.flew || this.h(u.x, u.z) - this.h(t.x, t.z) >= 2)) return false;
     const physical = ab.kind === 'melee' || ab.kind === 'ranged' || !!(ab.power && !ab.stat);
-    return physical && cheb(u.x, u.z, t.x, t.z) <= 1 && ab.kind !== 'ranged' && !u.s.ranged;
+    return physical && cheb(u.x, u.z, t.x, t.z) <= 1 && ab.kind !== 'ranged' && (!u.s.ranged || u.s.both);
   },
 
   // ---------------------------------------------------------------- blows landing

@@ -1,0 +1,31 @@
+// What the class skills call up (data/kits/: Summoner, Beast Tamer, Shaman, Warlock, Void Caller, Machinist, Golemsmith,
+// Philosopher, Ninja, Illusionist and others). All this game's own. They leave nothing behind and are worth no XP; their
+// level comes from whoever calls them (kitlang.js: a share of the caller's own). Bodies: render/called_models.js and
+// render/beasts.js. `mirror`: a double of the one who calls it, drawn as they are (rpg/combat.js doSummon).
+const C = (name, lvl, model, tags, o) => ({ name, lvl, model, tags: [...tags, 'summon'], def: 0.8, move: 5, loot: [], coin: [0, 0], ...o });
+const LIFELESS = ['poison', 'bleed', 'sleep', 'fear', 'charm'], MIST = { slash: 0.6, pierce: 0.6, blunt: 0.6, poison: 0 };
+
+export const CALLED_MONSTERS = {
+  // beasts
+  forest_bear: C('Forest Bear', 14, 'forest_bear', ['beast'], { hp: 1.6, atk: 1.15, def: 1.0, eva: -2, abilities: ['bite', 'brutal_swing'], dtype: 'slash', desc: 'It smelled honey, and it was told that there would be a fight as well.' }),
+  hunting_hawk: C('Hunting Hawk', 12, 'hunting_hawk', ['beast'], { hp: 0.6, atk: 1.0, def: 0.5, eva: 26, move: 8, flying: true, abilities: ['attack', 'raptor_talons'], dtype: 'slash', desc: 'It comes back to one arm, and to nobody else\'s.' }),
+  star_beast: C('Star Bear', 40, 'star_beast', ['beast', 'spirit'], { hp: 1.7, atk: 1.25, def: 1.1, mag: 1.0, abilities: ['bite', 'brutal_swing', 'howl'], dtype: 'arcane', resist: { cold: 0.5, holy: 0.5 }, immune: ['fear', 'sleep', 'blind'], desc: 'You can see right through it, to a good deal further away than the other side.' }),
+  spirit_stag: C('Spirit Stag', 40, 'spirit_stag', ['beast', 'spirit'], { hp: 1.1, atk: 1.2, def: 0.8, eva: 18, mag: 1.0, move: 8, abilities: ['attack', 'charge', 'spirit_bolt'], dtype: 'pierce', resist: { negative: 0.5, ...MIST }, immune: ['fear', 'sleep', 'charm', 'poison', 'bleed'], desc: 'They hunted it for three hundred years, and now it hunts with them.' }),
+  // slimes and small folk
+  slime: C('Slime', 6, 'slime', ['slime'], { hp: 1.2, atk: 0.75, def: 0.9, eva: -4, move: 4, abilities: ['attack', 'acid_spit'], dtype: 'acid', resist: { blunt: 0.5, pierce: 0.6, acid: 0, poison: 0, fire: 1.4, lightning: 1.3 }, immune: ['poison', 'bleed', 'blind'], desc: 'It does as it is asked, once it has worked out which end of you is talking.' }),
+  grove_sprite: C('Grove Sprite', 12, 'grove_sprite', ['fey'], { hp: 0.5, atk: 0.65, def: 0.5, eva: 24, mag: 1.0, move: 6, flying: true, ranged: 5, abilities: ['attack', 'thorn_lash'], dtype: 'nature', immune: ['charm'], desc: 'It is not stealing. It is looking after it for you.' }),
+  // walking earth, weather and water
+  treant: C('Old Oak', 18, 'treant', ['plant'], { hp: 2.2, atk: 1.05, def: 1.3, eva: -12, move: 3, abilities: ['attack', 'brutal_swing', 'thorn_lash'], dtype: 'blunt', resist: { pierce: 0.6, blunt: 0.8, fire: 1.6, nature: 0.5 }, immune: ['fear', 'sleep', 'charm', 'bleed', 'blind'], desc: 'It has been thinking about moving for some time.' }),
+  stone_spirit: C('Stone Spirit', 18, 'stone_spirit', ['elemental'], { hp: 2.0, atk: 1.1, def: 1.6, eva: -10, move: 3, abilities: ['attack', 'brutal_swing', 'taunt'], dtype: 'blunt', resist: { slash: 0.6, pierce: 0.6, poison: 0, lightning: 0.5 }, immune: LIFELESS, desc: 'Every so often a bit of it falls off, and is waited for.' }),
+  storm_spirit: C('Storm Spirit', 18, 'storm_spirit', ['elemental'], { hp: 0.9, atk: 0.9, def: 0.6, eva: 16, mag: 1.2, move: 6, flying: true, ranged: 6, abilities: ['attack', 'lightning', 'call_lightning'], dtype: 'lightning', resist: { lightning: 0, ...MIST, cold: 0.8 }, immune: LIFELESS, desc: 'It has eleven names, and it will answer to none of the short ones.' }),
+  tide_spirit: C('Tide Spirit', 18, 'tide_spirit', ['elemental'], { hp: 1.3, atk: 0.95, def: 0.9, eva: 6, mag: 1.1, move: 4, abilities: ['attack', 'frost_ray', 'spirit_mend'], dtype: 'cold', resist: { fire: 0.4, cold: 0.5, lightning: 1.5, ...MIST }, immune: LIFELESS, desc: 'Twice a day it wants to go home.' }),
+  // made things
+  clay_golem: C('Clay Golem', 16, 'clay_golem', ['construct'], { hp: 1.9, atk: 1.05, def: 1.3, eva: -8, move: 4, abilities: ['attack', 'brutal_swing', 'taunt'], dtype: 'blunt', resist: { poison: 0, pierce: 0.6, negative: 0.5 }, immune: LIFELESS, desc: 'There is a word under its tongue, and it takes it very seriously.' }),
+  brass_golem: C('Brass Golem', 26, 'brass_golem', ['construct'], { hp: 2.2, atk: 1.2, def: 1.7, eva: -8, move: 4, abilities: ['attack', 'brutal_swing', 'hellflame'], dtype: 'blunt', resist: { poison: 0, slash: 0.6, fire: 0.3, negative: 0.5, lightning: 1.3 }, immune: LIFELESS, desc: 'The door in its chest is not for bread.' }),
+  colossus: C('Colossus', 70, 'colossus', ['construct'], { hp: 3.6, atk: 1.6, def: 2.2, eva: -20, move: 3, abilities: ['attack', 'brutal_swing', 'cleave', 'taunt'], dtype: 'blunt', resist: { poison: 0, slash: 0.5, pierce: 0.5, negative: 0.5 }, immune: [...LIFELESS, 'slow'], desc: 'The clock is four minutes fast. Nobody has cared to go up and tell it.' }),
+  gun_turret: C('Gun Turret', 14, 'gun_turret', ['construct'], { hp: 0.8, atk: 1.05, def: 1.2, eva: -10, move: 0, ranged: 7, abilities: ['attack'], dtype: 'pierce', resist: { poison: 0, negative: 0.5, lightning: 1.4 }, immune: [...LIFELESS, 'root'], desc: 'It was told to watch the road. It is watching the road.' }),
+  mirror_self: C('Mirror Self', 14, 'mirror_self', ['illusion'], { hp: 0.35, atk: 0.8, def: 0.4, eva: 22, mag: 0.8, move: 6, mirror: true, abilities: ['attack'], dtype: 'slash', resist: { poison: 0 }, immune: LIFELESS, desc: 'It does everything a moment before you do.' }),
+  // what comes when the wrong door is open
+  pact_fiend: C('Pact Fiend', 22, 'pact_fiend', ['demon'], { hp: 1.2, atk: 1.1, def: 0.9, eva: 10, mag: 1.15, move: 6, flying: true, abilities: ['attack', 'hellflame', 'fear'], dtype: 'fire', resist: { fire: 0, holy: 1.5, poison: 0.5 }, immune: ['fear', 'charm'], desc: 'It has read the contract. It is the only one in the room who has.' }),
+  void_spawn: C('Void Spawn', 22, 'void_spawn', ['aberration'], { hp: 0.9, atk: 1.0, def: 0.7, eva: 14, mag: 1.1, move: 5, flying: true, abilities: ['attack', 'drain_strike', 'fear'], dtype: 'negative', resist: { negative: 0, holy: 1.5, ...MIST }, immune: LIFELESS, desc: 'One of the eyes likes you.' }),
+};

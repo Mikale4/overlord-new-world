@@ -1,6 +1,7 @@
 // Item templates. Prices are in copper (1 platinum = 100 gold; 1 gold = 10 silver = 100 copper).
 // Weapons and armour are generated per material: iron, steel, mithril, orichalcum, adamantite (the New World's metals).
 
+import { OVERHAUL } from './overhaul.js';
 import { defineGear, GEAR_MATS } from './gear.js';
 import { defineCanonGear } from './canon_gear.js';
 import { defineCanonItems } from './canon_items.js';
@@ -110,8 +111,39 @@ export const WEAPONS = {
   // a braided lash: one hand, reaches two cells like a spear, and a nimble hand wields it with finesse (a Beast Tamer's)
   whip: { name: 'Whip', vis: 'whip', dmg: [2, 5], range: 2, cls: 'simple', dtype: 'slash', crit: 6, finesse: true, price: 30, weight: 1, noMetal: true },
 };
+// The class overhaul (data/overhaul.js): eight new kinds, what each kind's damage uses (stat: one attribute, or half
+// and half of two), and the kinds that are melee weapons up close and ranged ones from further off (both).
+export const NEW_WEAPONS = {
+  // a holy bolt from the hand, or a blow with the gold head of it: Wisdom, and holy either way
+  scepter: { name: 'Scepter', vis: 'scepter', dmg: [3, 6], range: 4, cls: 'simple', dtype: 'holy', ranged: true, both: true, magic: true, heal: 1, matk: 1, price: 110, weight: 2 },
+  // a long needle of a sword: quicker to the crit than anything else with an edge
+  rapier: { name: 'Rapier', vis: 'rapier', dmg: [3, 8], range: 1, cls: 'martial', dtype: 'pierce', crit: 12, critMult: 1.75, price: 160, weight: 2, sword: true },
+  // reaches over a shield, next to you or two cells away
+  scythe: { name: 'Scythe', vis: 'scythe', dmg: [6, 13], range: 2, cls: 'martial', dtype: 'slash', two: true, acc: -4, crit: 6, critMult: 1.75, matk: 1, price: 210, weight: 5 },
+  // thrown like a hand axe, further, and a short spear up close
+  javelin: { name: 'Javelin', vis: 'javelin', dmg: [4, 9], range: 5, cls: 'simple', dtype: 'pierce', ranged: true, both: true, thrown: true, price: 55, weight: 2 },
+  warhammer: { name: 'Warhammer', vis: 'hammer', dmg: [7, 14], range: 1, cls: 'martial', dtype: 'blunt', two: true, acc: -5, price: 230, weight: 7 },
+  orb: { name: 'Crystal Orb', grades: { iron: 'Clouded Orb', steel: 'Crystal Orb', mithril: 'Moonlit Orb', orichalcum: 'Sunfire Orb', adamantite: 'Midnight Orb' }, vis: 'orb', dmg: [2, 5], range: 5, cls: 'simple', dtype: 'arcane', ranged: true, magic: true, matk: 2, price: 120, weight: 1 },
+  grimoire: { name: 'Grimoire', grades: { iron: 'Apprentice\'s Grimoire', steel: 'Clasped Grimoire', mithril: 'Silver-leaf Grimoire', orichalcum: 'Gilded Grimoire', adamantite: 'Black Grimoire' }, vis: 'grimoire', dmg: [2, 5], range: 5, cls: 'simple', dtype: 'arcane', ranged: true, magic: true, matk: 2, price: 130, weight: 2 },
+  fans: { name: 'War Fans', vis: 'fans', dmg: [4, 8], range: 1, cls: 'martial', dtype: 'slash', crit: 9, critMult: 1.75, two: true, price: 150, weight: 1 },
+};
+export const WEAPON_STATS = {
+  shortsword: ['str'], longsword: ['str'], greatsword: ['str'], halberd: ['str'], battleaxe: ['str'], greataxe: ['str'], spear: ['str'], club: ['str'], warhammer: ['str'],
+  katana: ['str', 'dex'], handaxe: ['str', 'dex'], javelin: ['str', 'dex'], mace: ['str', 'wis'], scythe: ['str', 'int'],
+  dagger: ['dex'], whip: ['dex'], knuckles: ['dex'], wraps: ['dex'], shortbow: ['dex'], longbow: ['dex'], pistol: ['dex'], musket: ['dex'], kunai: ['dex'], shuriken: ['dex'], rapier: ['dex'],
+  staff: ['int', 'wis'], wand: ['int', 'wis'], orb: ['int', 'wis'], scepter: ['wis'], grimoire: ['int'], fans: ['dex', 'cha'],
+};
+if (OVERHAUL) {
+  Object.assign(WEAPONS, NEW_WEAPONS);
+  Object.assign(WEAPONS.handaxe, { range: 3, ranged: true, both: true, thrown: true });
+  Object.assign(WEAPONS.kunai, { both: true });
+  Object.assign(WEAPONS.staff, { range: 6, ranged: true, both: true, magic: true, dtype: 'arcane' });
+  Object.assign(WEAPONS.wand, { both: true });
+  for (const [k, st] of Object.entries(WEAPON_STATS)) WEAPONS[k].stat = st;
+}
 // the metals each weapon is made in (crude to adamantite unless listed): no smith makes a katana or a gun of crude iron
-const WEAPON_MATS = { knuckles: ['iron', 'steel', 'mithril'], katana: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], musket: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], pistol: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], shuriken: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], kunai: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'] };
+const FROM_IRON = ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'];
+const WEAPON_MATS = { scepter: FROM_IRON, rapier: FROM_IRON, scythe: FROM_IRON, warhammer: FROM_IRON, fans: FROM_IRON, orb: FROM_IRON, grimoire: FROM_IRON, knuckles: ['iron', 'steel', 'mithril'], katana: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], musket: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], pistol: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], shuriken: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], kunai: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'] };
 for (const [k, w] of Object.entries(WEAPONS)) {
   w.kind = k;
   const mats = w.noMetal ? ['iron'] : WEAPON_MATS[k] || ['crude', 'iron', 'steel', 'mithril', 'orichalcum', 'adamantite'];
@@ -119,10 +151,10 @@ for (const [k, w] of Object.entries(WEAPONS)) {
     const M = MATERIALS[m];
     const id = w.noMetal ? k : `${k}_${m}`;
     add(id, {
-      name: w.noMetal ? w.name : `${M.name} ${w.name}`, type: 'weapon', slot: 'main', kind: k, weapon: w, mat: m,
+      name: w.noMetal ? w.name : w.grades?.[m] || `${M.name} ${w.name}`, type: 'weapon', slot: 'main', kind: k, weapon: w, mat: m,
       dmg: [Math.max(1, Math.round(w.dmg[0] * M.mult)), Math.max(2, Math.round(w.dmg[1] * M.mult))],
       value: Math.round(w.price * M.price), weight: Math.max(0, Math.round(w.weight * (M.lighter ? 0.6 : 1))), lvl: M.lvl,
-      vis: { weapon: w.vis, metal: M.metal }, matk: w.matk ? Math.round(w.matk * M.mult) : 0,
+      vis: { weapon: w.vis, metal: M.metal }, matk: w.matk ? Math.round(w.matk * M.mult) : 0, ...(w.heal ? { heal: Math.round(w.heal * M.mult) } : {}),
       rarity: m === 'adamantite' || m === 'orichalcum' ? 'rare' : m === 'mithril' ? 'fine' : 'common',
     });
   }

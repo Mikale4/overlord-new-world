@@ -3,23 +3,9 @@ import * as T from '../../vendor/three/three.module.min.js';
 const ink=0x21131f, hair=0x57203f, wine=0x853960, shine=0xc2789d, white=0xfff3fb,
  lace=0xceb1d1, silk=0x59342a, fold=0x341e20, gold=0xe8ae54, red=0xb61f23,
  skin=0xffdfc7, shell=0x443263, iris=0xdb2435;
-const {round,abs,sqrt,cos,sin,ceil}=Math;
+const {round,abs,sqrt,cos,sin}=Math;
 const sides=[-1,1];
-function oval(g,c,x,y,z,a,b=a,d=a){
-  for(let i=-Math.floor(a);i<=a;i++)for(let j=-Math.floor(b);j<=b;j++){
-    const h=1-(i/a)**2-(j/b)**2;
-    if(h>=0){const r=Math.floor(d*sqrt(h));g.box(round(x)+i,round(y)+j,round(z)-r,round(x)+i,round(y)+j,round(z)+r,c);}
-  }
-}
-function strand(g,c,...points){
-  for(let i=1;i<points.length;i++){
-    const [x,y,z,r=0]=points[i-1],[X,Y,Z,R=r]=points[i],n=ceil(Math.hypot(X-x,Y-y,Z-z)*1.6);
-    for(let k=0;k<=n;k++){
-      const f=k/n,a=round(x+f*(X-x)),b=round(y+f*(Y-y)),d=round(z+f*(Z-z)),w=r+(R-r)*f;
-      if(w<1)g.set(a,b,d,c);else oval(g,c,a,b,d,w);
-    }
-  }
-}
+import {oval,strand} from './voxelShapes.js';
 function coiffure(g){
   oval(g,hair,0,12,-2,12,12,10);
   for(let i=-10;i<=10;i+=3){
@@ -30,6 +16,11 @@ function coiffure(g){
     oval(g,hair,s*10,17,-5,6,7,6);
     for(let j=-4;j<=4;j+=3){
       strand(g,wine,[s*9,22,j-5,2],[s*14,19,j-5,2],[s*15,15,j-5,1],[s*12,12,j-5,1]);
+    }
+    // Raised ridges follow the curve of each chitin bun.
+    for(const z of [-8,-4]){
+      strand(g,shine,[s*9,23,z],[s*14,21,z],[s*16,17,z],[s*15,14,z]);
+      strand(g,ink,[s*12,22,z-1],[s*16,18,z-1],[s*16,15,z-1]);
     }
     strand(g,hair,[s*12,15,-6,2],[s*17,7,-5,1.5],[s*16,2,-3,1],[s*14,0,-1,0]);
     strand(g,0xe4922e,[s*3,21,3,1],[s*5,30,4,1],[s*9,37,5,0],[s*13,34,6,0],[s*14,30,6,0]);
@@ -51,6 +42,7 @@ function mask(g){
       .box(s*5,9,14,s*5,12,14,ink).box(s*3,13,13,s*7,13,13,ink)
       .set(s*8,14,13,ink).set(s*4,12,14,white).set(s*6,8,14,0xff7a6a)
       .box(s*6,6,12,s*6,7,12,ink).box(s*7,6,12,s*8,6,12,0xf5ae9e);
+    g.set(s*4,12,15,white).set(s*6,9,15,0xff6750).set(s*7,13,14,ink);
     strand(g,hair,[s*3,16,12],[s*6,17,12]);
     strand(g,hair,[s*6,19,7,3],[s*11,13,7,2.6],[s*10,6,8,2],[s*8,3,10,0]);
     strand(g,shine,[s*9,17,10],[s*11,12,10],[s*10,7,10]);
@@ -71,6 +63,10 @@ function predator(g){
   for(const s of sides)for(const [x,y,z,r] of [[7,11,13,3.4],[3,18,12,2.4],[2,12,15,1.4],[9,16,10,1.6]]){
     oval(g,ink,s*x,y,z,r+1);oval(g,0x921433,s*x,y,z+1,r);
     oval(g,iris,s*x,y+1,z+2,r*.72);g.set(s*x-1,y+1,round(z+r+1),white);
+  }
+  for(const s of sides){
+    g.set(s*7-1,12,18,white).set(s*7,13,17,0xff6473);
+    strand(g,0x696080,[s*4,7,15],[s*8,6,14],[s*11,10,11]);
   }
   oval(g,0x120b1a,0,4,14,5,6,2);
   for(const s of sides){
@@ -109,6 +105,14 @@ function dress(g){
     strand(g,red,[0,11,12,1.6],[s*7,15,12,1.4],[s*11,13,12,1.7],[s*10,8,12,1.4],[s*6,8,12,1.3],[0,11,12,1]);
     strand(g,red,[s*2,10,12,1],[s*7,4,15,1.3],[s*9,-5,17,1.3],[s*8,-10,18,2],[s*6,-13,18,0]);
   }
+  for(const s of sides){
+    strand(g,0xff5341,[s*2,12,14],[s*7,15,14],[s*10,14,14]);
+    strand(g,0x7d0a1d,[s*2,10,14],[s*7,7,13],[s*10,8,14]);
+    strand(g,0xf34835,[s*3,9,14],[s*7,4,16],[s*9,-5,18],[s*8,-9,20]);
+    strand(g,lace,[s*10,30,-6],[s*8,22,-7],[s*6,14,-7]);
+    oval(g,0x99214a,s*3,30,-6,3,2,2);
+    g.set(s*3,31,-8,shine);
+  }
   oval(g,0xe33c32,0,11,13,2);
 }
 function sleeve(g,s){
@@ -120,6 +124,13 @@ function sleeve(g,s){
       const z=round(depth*sqrt(1-(j/width)**2));
       const col=t<10?silk:t===11||t===14||t===15?gold:j<-width*.6?fold:j>width*.77?red:silk;
       g.box(s*(x+j),y,-z,s*(x+j),y,z,col);
+      if(t>=17&&t<55){
+        const crease=round(width*.37*sin(t*.09));
+        if(j===crease||j===crease-1)
+          g.box(s*(x+j),y,-z-1,s*(x+j),y,z+1,j===crease?0x794839:fold);
+        if(j===round(width*.72))g.set(s*(x+j),y,z+1,red);
+      }
+      if(t===11||t===14)g.set(s*(x+j),y,z+1,0xffdb80);
       if(j>width*.77&&t>17&&t<46){
         g.box(s*(x+j+1),y,-z,s*(x+j+2+t%4),y,z,t%4===0?white:lace);
       }
@@ -132,7 +143,10 @@ function claw(g,s,outer){
   for(let i=1;i<pts.length;i++){
     const a=pts[i-1],b=pts[i];
     strand(g,i%2?shell:0x675681,a,b);
-    oval(g,0x302044,...a);
+    const [x,y,z,w]=a;
+    oval(g,0x302044,x,y,z,w+.65);
+    oval(g,0x756094,x,y,z+w*.55,w*.72);
+    g.set(x-1,y+1,z+w+1,0xdec9ee);
     strand(g,0xa28ec2,...[a,b].map(([x,y,z,r])=>[x,y,z+r,r*.32]));
   }
 }
@@ -140,7 +154,7 @@ export function entoma(root,Grid,cached,cell,reveal){
   const ud=root.userData,R=ud.rig;
   R.body.scale.x *= .88;
   function part(j,key,draw){
-    const geo=cached('entoma:'+key,()=>{const g=new Grid();draw(g);return g.geometry(-.5,0,-.5,cell);});
+    const geo=cached('entoma:'+key,()=>{const g=new Grid();draw(g);return g.geometry(-.5,0,-.5,cell,true);});
     const mesh=new T.Mesh(geo,ud.mat);j.add(mesh);return mesh;
   }
   for(const joint of [R.head,R.torso,R.armL,R.armR,R.legL,R.legR])
@@ -152,7 +166,12 @@ export function entoma(root,Grid,cached,cell,reveal){
     const side=s<0?'L':'R';
     part(R['leg'+side],'stocking',g=>{
       for(let y=-1;y>=-34;y--){const w=y<-23?2:3;g.box(-w,y,-w,w,y,w,0xa45458);}
-      for(let j=0;j<5;j++)g.box(-2,-19+j,-3,0,-17+j,-3,0xd29a76);
+      for(let j=-3;j<=3;j++){
+        const y=-17+s*j;
+        g.box(j,y,-3,j,y+2,3,0xd29a76);
+        g.set(j,y+2,3,0xf1c79a);
+      }
+      g.box(-2,-27,-2,2,-25,2,0xd29a76);
       g.box(-3,-36,-3,3,-34,7,ink).box(-3,-34,3,3,-32,6,fold).box(-2,-31,2,2,-30,3,ink);
     });
     part(R['arm'+side],'sleeve'+side,g=>sleeve(g,s));

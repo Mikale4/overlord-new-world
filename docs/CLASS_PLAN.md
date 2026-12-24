@@ -26,15 +26,15 @@ Rows marked (draft) were heard or suggested and are still to be read back to the
 |---|---|
 | Martial Artist | Monk > Enlightened One; Brawler > Pit King/Queen; Grappler > Titan |
 | Ranger | Gunner > Gunslinger; Beast Tamer (whip) > Beast King/Queen; Sharpshooter > Skypiercer |
-| Knight | Paladin > Holy Champion; Dark Knight > Abyss Knight; Defender > Aegis |
+| Knight | Paladin > Crusader; Dark Knight > Executioner; Defender > Aegis |
 | Warrior | Berserker > Wrathbringer; Warlord > Conqueror; Weapon Master > Thousand Arms |
 | Swordsman | Samurai > Sword Saint; Duelist > Maestro; Blade Dancer > Tempest |
 | Lancer | Dragoon > Dragon Rider; Halberdier > Sentinel; Javelineer > Thunderspear |
 | Thief | Assassin > Nightblade; Ninja > Shinobi Lord/Lady; Phantom Thief > King/Queen of Thieves |
 | Arcane Mage | Elemental Mage > Archmage; Chronomancer > Lord/Lady of Time; Illusionist > Dreamweaver |
 | Black Mage | Necromancer > Deathlord; Warlock > Archfiend; Voidcaller > Oblivion |
-| Red Mage | Magic Swordsman > Runeblade; Sage > Archsage; Arcane Archer > Astral Archer |
-| Cleric | Priest > Saint; Spiritualist > Spirit Sage; Exorcist > Inquisitor |
+| Red Mage | Magic Swordsman > Runeblade; Sage > Miracle Worker; Arcane Archer > Starshot |
+| Cleric | Priest > Saint; Spiritualist > Soul Shepherd; Exorcist > Inquisitor |
 | Druid (Wisdom) | Shaman > Spiritwalker; Summoner (now Wisdom) > Worldcaller; Shapeshifter > Apex |
 | Seer | Prophet > Oracle; Stargazer > Star Magician; Fortune Teller > Fateweaver |
 | Bard (songs let an ally act again) | Dancer > Prima Ballerina/Principal Dancer; Minstrel > Virtuoso; War Drummer > Battle Herald |
@@ -148,6 +148,15 @@ damage, and the other 7 are ranged).
 | Bard | Instruments, war fans |
 | Alchemist | Thrown brews, dagger, wand |
 | Engineer | Warhammer, pistol, musket |
+
+## Names by sex (draft, shown to the owner)
+Male / female where it sounds natural; every other name is shared.
+- **Jobs:** Swordsman / Swordswoman, Magic Swordsman / Magic Swordswoman, Priest / Priestess, Prophet / Prophetess, Warlock /
+  Witch, Titan / Titaness, Pit King / Queen, Beast King / Queen, King / Queen of Thieves, Shinobi Lord / Lady, Lord / Lady of
+  Time, Principal Dancer / Prima Ballerina.
+- **Races:** Hero / Heroine, Demigod / Demigoddess, Forest King / Queen, Night Lord / Lady, Primal Lord / Lady, Mountain King /
+  Queen, Runelord / Runelady, Goblin King / Queen, Wolf King / Queen, Wolf Priest / Priestess, Dragon Emperor / Empress, Crimson
+  Lord / Lady, Plague Priest / Priestess, Angel Knight / Valkyrie, Lord / Lady of the Fall.
 
 ## Still to do
 1. (equipment is settled)

@@ -16,6 +16,7 @@
 // the rest of the list, and every form below, is this game's own.
 import { ABILITIES } from './abilities.js';
 import { TOMB_LOOKS } from './tombkits.js';
+import { OVERHAUL } from './overhaul.js';
 
 // main, light, deep (what is dark in it), and the colours of its solid bits
 export const EL = {
@@ -81,6 +82,12 @@ export const SIGN = {
   dead_mans_hand: S('cards', 'negative'), fifty_two_pickup: S('cardrain', 'trick'), bad_beat: S('cardrain', 'trick'), pratfall: S('cardrain', 'trick'), off_with_their_heads: S('greatsword', 'trick'), grand_finale: S('fireworks', 'trick'),
   marionette_strings: S('strings', 'trick'), dance_puppet: S('strings', 'trick'), puppet_strings: S('strings', 'shadow'), ring_the_bell: S('bell', 'gold'),
   all_mad_here: S('dream', 'trick'), mistress_of_illusions: S('dream', 'trick'), heart_mend: S('heal', 'trick'), raise_dead: S('revive', 'holy'), summon_riku: S('ghosts', 'holy'), summon_dragon: S('gate', 'fire'), tea_party: S('healrain', 'trick'), royal_decree: S('halo', 'trick'),
+  // the eight new weapon kinds (data/newlegends.js)
+  ...(OVERHAUL ? {
+    first_morning_rise: S('sun', 'holy'), no_return_thrust: S('thrust', 'star'), worlds_autumn_fall: S('reaper', 'nature'), sunchaser_cast: S('sun', 'fire'),
+    worldforge_strike: S('slam', 'fire'), held_moment_stop: S('clock', 'star'), elsewhere_fold: S('cut', 'star'), curtainfall_bow: S('spin', 'gold'),
+    long_lunge: S('thrust', 'cold'), thrown_rubbish: S('blade', 'steel'),
+  } : {}),
   // the Great Tomb's own, at full strength (data/tombkits.js)
   ...Object.fromEntries(Object.entries(TOMB_LOOKS).map(([id, [form, el, rank]]) => [id, S(form, el, rank)])),
 };

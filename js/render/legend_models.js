@@ -4,6 +4,7 @@
 // and wraps round the fist, whose striking end is -y). render/signature.js takes them into SIGNATURE, with the
 // affinities each shows as particles (render/weaponfx.js) and its own glow colour. All the looks are this game's own.
 import { VX } from './vox.js';
+import { NEW_LEGEND_MODELS } from './legend_new.js';
 
 const glow = VX.glow, TAU = Math.PI * 2, H = VX.hash3;
 const ch = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -1053,4 +1054,5 @@ export const LEGEND_MODELS = {
   earthsong_drum: { build: earthsongDrum, fx: ['sonic', 'nature'], col: 0xffb050 },
   dawnsong_lyre: { build: dawnsongLyre, fx: ['sonic', 'holy'], col: 0xffe0b0 },
   choir_of_world: { build: choirOfWorld, fx: ['sonic', 'star'], col: 0xe8f0ff, world: true },
+  ...NEW_LEGEND_MODELS, // the class overhaul's eight new kinds
 };

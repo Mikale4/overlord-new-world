@@ -84,6 +84,14 @@ const MODS = {
   endless_coil: [{ answered: true }],
   seed_sowing: [{ planted: true }],
   mirror_world: [{ truth: true }, { lied: true }],
+  regents_decree: [{ obeyed: true }, { crossed: true }],
+  fencing_measure: [{ read: true }, { leaderHp: 0.9 }],
+  falling_leaves: [{ palm: true }, { snatched: true }],
+  long_run: [{ winded: true }, { outrun: true }],
+  white_heat: [{ respect: true }, { scorned: true }],
+  stopped_moment: [{ bossStatus: [['stun', 1]] }, { partyHp: 0.92 }],
+  folded_map: [{ oriented: true }, { disputed: true }],
+  full_house: [{ hit: true }, { bossStatus: [['atk_up', 3, 0.15]] }],
 };
 
 test('every guardian has its own rule and its own game, and no two share either', () => {

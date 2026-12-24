@@ -24,6 +24,31 @@ const front = (g, x, y) => { for (let z = 60; z > -60; z--) if (g.has(x, y, z)) 
 // two eyes set into the front of a part: `w` voxels wide, `h` tall
 function eyes(g, dx, y, col, w = 2, h = 2) { for (const s of [-1, 1]) for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) { const x = s * (dx + i), z = front(g, x, y + j); if (z != null) g.set(x, y + j, z + 1, col); } }
 
+// an old oak that has got up: bark, a face of knots, a crown of leaves in these three colours
+function oak(M, [dark, mid, light]) {
+  const bark = (x, y, z) => { const h = H(x, Math.floor(y / 5), z); return h < 0.24 ? 0x3a2a1c : h > 0.86 ? 0x7a6248 : 0x584230; };
+  const leaf = (x, y, z) => { const h = H(x, y, z); return h < 0.12 ? null : h < 0.4 ? dark : h > 0.86 ? light : mid; };
+  const T = M.part('torso', null, [0, 18, 0]);
+  tube(T, [[0, 17, 0, 7], [0, 30, 0, 8], [0, 44, 0, 7.4], [0, 50, 0, 6]], bark);
+  for (const [x, y, z] of [[-6, 24, 4], [5, 40, 5], [7, 22, -3]]) T.ell(x, y, z, 2, 3, 1.4, 0x6a8a3a); // moss
+  const Hd = M.part('head', 'torso', [0, 44, 0]);
+  tube(Hd, [[0, 44, 0, 7.2], [0, 53, 0, 6.6]], bark);
+  for (const s of [-1, 1]) { Hd.ell(s * 3, 49, 7, 1.8, 1.6, 1.4, 0x1e140c); Hd.set(s * 3, 49, 9, glow(0xd8ff70)).set(s * 3, 50, 9, glow(0xd8ff70)); Hd.line(s * 1, 52, 8, s * 6, 53, 6, 0x3a2a1c, 0.6); }
+  tube(Hd, [[0, 47, 7, 1.4], [0, 45, 9.6, 1]], bark); Hd.box(-3, 42, 6, 3, 43, 8, 0x1e140c);
+  for (const [x, y, z, r] of [[0, 63, 0, 11], [-9, 59, 2, 7.5], [9, 60, -1, 8], [0, 59, -9, 7.5], [1, 60, 8, 6], [-4, 70, 1, 6.5], [6, 69, -3, 6]]) Hd.ell(x, y, z, r, r * 0.78, r, leaf);
+  for (const [id, s] of [['armL', -1], ['armR', 1]]) {
+    const A = M.part(id, 'torso', [s * 8, 41, 0]);
+    tube(A, [[s * 8, 41, 0, 3], [s * 14, 33, 1, 2.6], [s * 15, 20, 4, 2.8]], bark);
+    for (const dx of [-2.4, 0, 2.4]) tube(A, [[s * 15 + dx, 19, 4.5, 1.1], [s * 15 + dx * 1.7, 12, 6, 0.5]], bark);
+    A.ell(s * 13, 37, 0, 3.4, 2.6, 3.2, leaf);
+  }
+  for (const [id, s] of [['legL', -1], ['legR', 1]]) {
+    const G = M.part(id, 'torso', [s * 4, 19, 0]);
+    tube(G, [[s * 4, 19, 0, 4.2], [s * 5, 8, 0.6, 3.4], [s * 5.4, 2, 1, 3.8]], bark);
+    for (const [dx, dz] of [[-4, 4], [0, 6], [4, 4], [3, -4], [-3, -4]]) tube(G, [[s * 5.4, 1.4, 1, 1.8], [s * 5.4 + dx, 0.6, 1 + dz, 0.7]], bark);
+  }
+}
+
 const KINDS = {
   // a common slime: a heavy green drop with a darker heart and two round black eyes
   slime: { k: 1.3, move: 'gel', opacity: 0.86, build(M) {
@@ -49,29 +74,19 @@ const KINDS = {
       for (let i = 0; i <= 26; i++) { const c = 9 - Math.abs(i - 7) * 0.28 + (i > 18 ? (i % 3) * 1.4 - 1 : 0); for (let j = 0; j <= c; j++) { const z = 5 - j - i * 0.18; W.set(s * (4 + i), 12, z, j < 2 ? shade(back, 0.8) : j > c - 2 ? 0x3e2a1c : (i + j) % 4 ? grain(back, i, 0, j) : 0x8a6a48); if (j < 4 && i < 20) W.set(s * (4 + i), 13, z, grain(back, i, 1, j)); } }
     }
   } },
-  // an old oak that has got up: bark, a face of knots, a crown of leaves
-  treant: { k: 1.75, move: 'heavy', build(M) {
-    const bark = (x, y, z) => { const h = H(x, Math.floor(y / 5), z); return h < 0.24 ? 0x3a2a1c : h > 0.86 ? 0x7a6248 : 0x584230; };
-    const leaf = (x, y, z) => { const h = H(x, y, z); return h < 0.12 ? null : h < 0.4 ? 0x3a6a26 : h > 0.86 ? 0x8abc48 : 0x528a34; };
-    const T = M.part('torso', null, [0, 18, 0]);
-    tube(T, [[0, 17, 0, 7], [0, 30, 0, 8], [0, 44, 0, 7.4], [0, 50, 0, 6]], bark);
-    for (const [x, y, z] of [[-6, 24, 4], [5, 40, 5], [7, 22, -3]]) T.ell(x, y, z, 2, 3, 1.4, 0x6a8a3a); // moss
-    const Hd = M.part('head', 'torso', [0, 44, 0]);
-    tube(Hd, [[0, 44, 0, 7.2], [0, 53, 0, 6.6]], bark);
-    for (const s of [-1, 1]) { Hd.ell(s * 3, 49, 7, 1.8, 1.6, 1.4, 0x1e140c); Hd.set(s * 3, 49, 9, glow(0xd8ff70)).set(s * 3, 50, 9, glow(0xd8ff70)); Hd.line(s * 1, 52, 8, s * 6, 53, 6, 0x3a2a1c, 0.6); }
-    tube(Hd, [[0, 47, 7, 1.4], [0, 45, 9.6, 1]], bark); Hd.box(-3, 42, 6, 3, 43, 8, 0x1e140c);
-    for (const [x, y, z, r] of [[0, 63, 0, 11], [-9, 59, 2, 7.5], [9, 60, -1, 8], [0, 59, -9, 7.5], [1, 60, 8, 6], [-4, 70, 1, 6.5], [6, 69, -3, 6]]) Hd.ell(x, y, z, r, r * 0.78, r, leaf);
-    for (const [id, s] of [['armL', -1], ['armR', 1]]) {
-      const A = M.part(id, 'torso', [s * 8, 41, 0]);
-      tube(A, [[s * 8, 41, 0, 3], [s * 14, 33, 1, 2.6], [s * 15, 20, 4, 2.8]], bark);
-      for (const dx of [-2.4, 0, 2.4]) tube(A, [[s * 15 + dx, 19, 4.5, 1.1], [s * 15 + dx * 1.7, 12, 6, 0.5]], bark);
-      A.ell(s * 13, 37, 0, 3.4, 2.6, 3.2, leaf);
-    }
-    for (const [id, s] of [['legL', -1], ['legR', 1]]) {
-      const G = M.part(id, 'torso', [s * 4, 19, 0]);
-      tube(G, [[s * 4, 19, 0, 4.2], [s * 5, 8, 0.6, 3.4], [s * 5.4, 2, 1, 3.8]], bark);
-      for (const [dx, dz] of [[-4, 4], [0, 6], [4, 4], [3, -4], [-3, -4]]) tube(G, [[s * 5.4, 1.4, 1, 1.8], [s * 5.4 + dx, 0.6, 1 + dz, 0.7]], bark);
-    }
+  // an old oak that has got up
+  treant: { k: 1.75, move: 'heavy', build(M) { oak(M, [0x3a6a26, 0x528a34, 0x8abc48]); } },
+  // the Leaf-Gatherer (data/newlegends.js): the same in autumn, half bare, with its scythe in one hand and a heap of leaves
+  // at its feet
+  autumn_oak: { k: 1.75, move: 'heavy', build(M) {
+    const L = [0x8a2a12, 0xc8581c, 0xe8a030];
+    oak(M, L);
+    const A = M.part('armR', 'torso', [8, 41, 0]);
+    for (let y = 2; y <= 66; y++) { const x = 17 + Math.round(Math.sin(y * 0.12) * 0.7); A.box(x - 1, y, 8, x, y, 9, y % 9 === 0 ? 0xd8d4cc : 0xb0aca4); }
+    tube(A, [[14, 17, 6, 2], [17, 17, 9, 2.6]], (x, y, z) => grain(0x584230, x, y, z));
+    for (let i = 0; i <= 90; i++) { const t = i / 90, x = 17 + t * 32, y = 67 + Math.sin(t * Math.PI * 0.72) * 5 - t * t * 17, w = (1 - t) * 6 + 0.8; for (let k = 0; k <= w; k++) for (const z of [8, 9]) A.set(Math.round(x), Math.round(y - k), z, k >= w - 1 ? 0xffffff : k < 1 ? 0xe8ecf0 : (Math.round(t * 87) + Math.round(k)) % 6 === 0 ? 0x98a0ac : 0xb8c0ca); }
+    const T = M.grid('torso');
+    for (let i = 0; i < 46; i++) { const a = H(i, 1, 2) * 6.28, r = 9 + H(i, 3, 4) * 17, y = i < 30 ? 0 : 6 + H(i, 5, 6) * 46; T.box(Math.round(Math.cos(a) * r), Math.round(y), Math.round(Math.sin(a) * r), Math.round(Math.cos(a) * r) + 1, Math.round(y), Math.round(Math.sin(a) * r) + 1, L[i % 3]); }
   } },
   // boulders that have taken a liking to each other, with moss on top and light in the cracks
   stone_spirit: { k: 1.8, move: 'heavy', build(M) {
@@ -98,6 +113,20 @@ const KINDS = {
     const bolt = glow(0xffe860);
     for (const [pts] of [[[[-7, 15, 3], [-10, 10, 4], [-7, 9, 4], [-11, 2, 5]]], [[[8, 16, 2], [11, 11, 3], [8, 10, 3], [12, 3, 3]]]]) for (let i = 0; i + 1 < pts.length; i++) T.line(...pts[i], ...pts[i + 1], bolt, 0.5);
     for (const [id, s] of [['armL', -1], ['armR', 1]]) { const A = M.part(id, 'torso', [s * 13, 23, 1]); tube(A, [[s * 13, 23, 1, 4], [s * 19, 18, 4, 3.4], [s * 21, 13, 7, 3.8]], cloud); A.line(s * 21, 12, 8, s * 24, 6, 9, bolt, 0.5); }
+  } },
+  // a fire that burns with nothing under it: white at the heart, red at the edges, a cinder crust for a face (the fire
+  // spirits of data/monsters.js)
+  flame_spirit: { k: 1.4, move: 'float', hover: 0.3, build(M) {
+    const W = glow(0xfff0a8), Y = glow(0xffc040), O = glow(0xff7c1c), R = glow(0xd83a10);
+    const fire = (cx, cz, r) => (x, y, z) => { const d = Math.hypot(x - cx, z - cz) / r + (H(x, Math.floor(y / 3), z) - 0.5) * 0.5; return d < 0.45 ? W : d < 0.72 ? Y : d < 0.98 ? O : H(x, y, z) < 0.3 ? null : R; };
+    const T = M.part('torso', null, [0, 18, 0]);
+    for (let y = 2; y <= 38; y++) { const t = y / 38, r = 1.2 + Math.sin(Math.pow(t, 0.8) * Math.PI * 0.86) * 8, cx = Math.sin(y * 0.3) * (1 - t) * 2.4; T.ell(cx, y, 0, r, 1, r, fire(cx, 0, r)); }
+    for (const [x, z, h] of [[-7, 2, 8], [6, -3, 10], [-4, -6, 7], [5, 5, 6]]) tube(T, [[x, 24, z, 2.2], [x * 1.4, 24 + h * 0.6, z * 1.4, 1.4], [x * 1.3, 24 + h, z * 1.3, 0.5]], (x2, y, z2) => (H(x2, y, z2) < 0.5 ? O : R)); // licks of it
+    const Hd = M.part('head', 'torso', [0, 38, 0]);
+    Hd.ell(0, 43, 0, 5.4, 6, 5.4, fire(0, 0, 5.4));
+    for (const [x, z, h] of [[0, 0, 16], [-3, 1, 11], [3, -1, 12], [-1, -3, 9], [2, 2, 8]]) tube(Hd, [[x, 46, z, 2.4], [x * 1.5 + 1, 46 + h * 0.6, z * 1.4, 1.5], [x * 1.2 - 1, 46 + h, z, 0.5]], (x2, y, z2) => (y > 44 + h * 0.75 ? R : H(x2, y, z2) < 0.35 ? Y : O));
+    for (let x = -3; x <= 3; x++) for (let y = 40; y <= 46; y++) { const z = front(Hd, x, y); if (z != null && Math.abs(x) + Math.abs(y - 43) < 6) Hd.set(x, y, z, Math.abs(x) >= 1 && Math.abs(x) <= 2 && y >= 43 && y <= 44 ? W : y === 41 && Math.abs(x) <= 1 ? Y : 0x2a1410); }
+    for (const [id, s] of [['armL', -1], ['armR', 1]]) { const A = M.part(id, 'torso', [s * 8, 32, 0]); tube(A, [[s * 8, 32, 0, 3], [s * 14, 26, 3, 2.4], [s * 15, 18, 7, 2.8]], (x, y, z) => (H(x, Math.floor(y / 2), z) < 0.4 ? Y : H(x, y, z) > 0.86 ? 0x3a1a10 : O)); A.ell(s * 15, 16, 8, 2.4, 2.4, 2.4, W); }
   } },
   // a wave that stood up and stayed up
   tide_spirit: { k: 1.55, move: 'float', opacity: 0.88, build(M) {

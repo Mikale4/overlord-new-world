@@ -6,12 +6,14 @@
 //   dmg(B, t, n, dtype, src, o) -> n    any blow about to land on anyone (n: after resistances, before shields)
 //   save(B, t, src) -> true  t would die: the rule keeps it standing
 //   kill(B, t, src)          anyone has died
+//   use(B, u, id, ab)       anyone has used a skill (not a quick one)
 //   push(B, src, t) -> true  something tried to shove t (bosses never move for a shove otherwise)
 //   marks(B) -> cells        cells to draw on the ground ({x, z, type}: bmark = danger, wmarks = safe, seed, peak)
 // The game before the fight (game/guardtalk.js) leaves its outcome in battle.bq.mods. All of it is this game's own.
 import { BOSSES } from '../data/bosses.js';
 import { ITEMS } from '../data/items.js';
 import { STATUS_NAMES } from '../data/abilities.js';
+import { NEW_RULES } from './newrules.js';
 
 // (the unit factories come in as this.mkMonster / this.mkChar: rpg/combat.js mixes them in, so there is no import loop)
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
@@ -81,6 +83,9 @@ export const BossRules = {
       if (n <= 0) return 0;
     }
     return Math.round(n);
+  },
+  bqUse(u, id, ab) {
+    for (const B of this.bqBosses()) if (B.alive && R[B.rule].use) R[B.rule].use.call(this, B, u, id, ab);
   },
   bqHurt(t) {
     if (!this.bq || !t.rule || !t.alive) return;
@@ -176,7 +181,7 @@ export const BossRules = {
   // the bell it chimed), below nothing where it does harm (a bell struck out of turn, a duel broken).
   bqAiBlow(u, t, ab, id, e) {
     if (!this.bq) return e;
-    for (const B of this.bqBosses()) { const r = R[B.rule]; if (B.alive && r.aiBlow && this.hostile(u, B)) e = r.aiBlow.call(this, B, u, t, ab, e); }
+    for (const B of this.bqBosses()) { const r = R[B.rule]; if (B.alive && r.aiBlow && this.hostile(u, B)) e = r.aiBlow.call(this, B, u, t, ab, e, id); }
     return e;
   },
   // What ending a move on (x, z) costs u (HP) before the guardian's next turn: where a star will fall, outside the eye
@@ -1148,4 +1153,5 @@ R.mirror_world = {
   aiBlow(B, u, t, ab, e) { return t.reflects && t.reflects === u.uid ? e * 1.3 : e; },
 };
 
+Object.assign(R, NEW_RULES); // the keepers of the overhaul's eight new World weapons (data/newlegends.js: not in the world while it is off)
 export const BOSS_RULES = R;

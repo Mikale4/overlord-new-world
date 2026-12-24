@@ -1131,7 +1131,7 @@ export class Battle {
   actNow(u, id, tx, tz, opts = {}) {
     if(id==='frame_exit')return MK.exit(this,u);
     const ab = ABILITIES[id];
-    if (ab?.worship) return this.beginWorship(u, id, tx, tz, opts); // a Spiritualist's prayer or chant (rpg/worship.js)
+    if (ab?.worship) { const r = this.beginWorship(u, id, tx, tz, opts); if (r && this.bq) this.bqUse(u, id, ab); return r; } // a Spiritualist's prayer or chant (rpg/worship.js)
     const why = opts.free ? null : this.canUse(u, id);
     if (why) return false;
     if (!opts.free) {
@@ -1164,6 +1164,7 @@ export class Battle {
     else if (ab.kind !== 'buff' || ab.target !== 'self') u.statuses = u.statuses.filter((s) => s.id !== 'hidden');
     if (ab.xpCost && u.kind === 'char') { const cost = xpCostOf(u.ref, ab); u.ref.xp = Math.max(0, (u.ref.xp || 0) - cost); this.emit({ type: 'text', text: `${u.name} pays ${cost} experience for the spell.` }); }
     this.emit({ type: 'act', uid: u.uid, ability: id, tx, tz, tuid: this.unitAt(tx, tz)?.uid, charge: !!ab.charge, anim: ab.kind === 'melee' ? 'attack' : ab.kind === 'ranged' || (id === 'attack' && u.s.ranged) ? (id === 'attack' && u.s.both && cheb(u.x, u.z, tx, tz) <= 1 ? 'attack' : 'shoot') : 'cast', text: id === 'attack' ? null : `${u.name} uses ${ab.name}.` });
+    if (this.bq && !ab.quick) this.bqUse(u, id, ab); // a guardian that watches what is done (rpg/bossrules.js)
     if (ab.uqAct) { this.uqAct(u, id, ab, tx, tz); this.checkEnd(); return true; } // a race power (rpg/racial.js)
     if (ab.tk) { this.tkAct(u, id, ab, tx, tz, wasHidden); this.checkEnd(); return true; } // a card play (rpg/trickery.js)
     if (ab.tombAct) { this.taAct(u, id, ab); return true; } // the cash-shop hourglass (rpg/tombarts.js)

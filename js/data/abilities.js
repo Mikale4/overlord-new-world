@@ -16,6 +16,7 @@ import { RACIAL_SKILLS } from './roll_racial.js';
 import { SPIRIT_SKILLS, FALLEN_PRAYERS, CHARGE, chargeCost } from './spiritualist.js';
 import { UNIQUE_ABILITIES, UQ_STATUS_NAMES, UQ_STATUS_HELP } from './unique.js';
 import { LEGEND_ABILITIES } from './legends.js';
+import { NEW_GUARD_ABILITIES } from './newlegends.js';
 import { TOMB_ABILITIES, TOMB_STATUS_NAMES, TOMB_STATUS_HELP } from './tombkits.js';
 import { OVERHAUL } from './overhaul.js';
 import { KIT_ABILITIES, kitWords } from './treekit.js';
@@ -450,6 +451,7 @@ for (const [id, a] of Object.entries({ ...ROLL_SKILLS, ...KIN_SKILLS, ...RACIAL_
 Object.assign(ABILITIES, UNIQUE_ABILITIES);
 // the powers of this game's own World weapons, usable while one is held (data/legends.js)
 Object.assign(ABILITIES, LEGEND_ABILITIES);
+if (OVERHAUL) Object.assign(ABILITIES, NEW_GUARD_ABILITIES);
 Object.assign(ABILITIES, KIT_ABILITIES); kitWords(TRAITS); // what the class tree teaches (data/treekit.js; none while the overhaul's switch is off)
 // the Martial Artist's bare guard grows with that job's own line under the tree (rpg/character.js unarmoredDef)
 if (OVERHAUL) for (const id of ['unarmored', 'stone_stance', 'wind_stance']) ABILITIES[id].desc = ABILITIES[id].desc.replace(/1 for every 3 character levels|a third of your level/, (t) => (t[0] === '1' ? '1 for every 2 levels in the Martial Artist\'s line' : 'half your levels in the Martial Artist\'s line'));
@@ -497,6 +499,7 @@ export const STATUS_NAMES = {
   // a level-90 guardian's own rules (rpg/bossrules.js)
   thread: 'Threaded', dozing: 'Dozing', high_guard: 'High Guard', sky_guard: 'Sky Guard', prey: 'Hunted', kneeling: 'Kneeling', aloft: 'Aloft',
   grounded: 'Grounded', named: 'Being written', summit: 'On the peak', session: 'Court in session', adore: 'Kissed', chiming: 'Chiming', playdead: 'Playing dead',
+  decree: 'Decree in force', leaves: 'Leaves', running: 'At full run', tripped: 'Flat on the ground', heated: 'Hammer heating', quenched: 'Quenching', house: 'The house',
   ...UQ_STATUS_NAMES,
   ...TRICK_STATUS_NAMES,
   ...TOMB_STATUS_NAMES,

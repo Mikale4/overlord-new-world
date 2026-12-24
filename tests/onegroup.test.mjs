@@ -12,7 +12,7 @@ test('every level-90 site is held as one, and no other place is', () => {
   const want = [...RELIC_SITES.map((s) => 'relic_' + s.kind), ...KEEPER_SITES.map((s) => 'keeper_' + s.key), 'savior_west', 'savior_south', 'savior_east'];
   for (const id of want) assert.ok(LOCATIONS[id]?.together, id);
   for (const [id, L] of Object.entries(LOCATIONS)) if (!want.includes(id)) assert.ok(!L.together, id);
-  assert.equal(want.length, 31);
+  assert.equal(want.length, RELIC_SITES.length + 7); // (24 reliquaries, 32 with the class overhaul on)
 });
 
 test('the one group has every escort and guard the two had', () => {

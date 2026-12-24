@@ -188,8 +188,8 @@ export const MONSTERS = {
   // called up by the story's equipment (data/canon_gear.js): the Magic Sealing Crystal and the Staff of Ainz Ooal Gown
   dominion_authority: { name: 'Dominion Authority', lvl: 40, model: 'angel', look: { scale: 1.7 }, tags: ['angel', 'summon'], hp: 1.4, atk: 1.15, def: 1.2, mag: 1.3, move: 5, abilities: ['attack', 'holy_light', 'holy_smite'], loot: [], coin: [0, 0], dtype: 'holy', resist: { holy: 0.25, fire: 0.5, negative: 1.5 }, immune: ['fear', 'sleep', 'charm'], flying: true,
     desc: 'A 7th-tier angel: a towering knight of light with a sceptre, the strongest summon the Sunlight Scripture had ever seen.' },
-  primal_fire: { name: 'Primal Fire Elemental', lvl: 80, model: 'angel', look: { race: 'demon', armor: 'cloth', shirt: 0xff5a10, pants: 0xb02000, weapon: 'none', helm: 'none', scale: 2.2 }, tags: ['summon'], hp: 1.6, atk: 1.3, def: 1.0, mag: 1.2, move: 5, abilities: ['attack', 'hellflame'], loot: [], coin: [0, 0], dtype: 'fire', resist: { fire: 0, cold: 1.5 }, immune: ['poison', 'bleed', 'fear', 'charm'] },
-  fire_spirit: { name: 'Fire Spirit', lvl: 8, model: 'angel', look: { race: 'demon', armor: 'cloth', shirt: 0xff7a2a, pants: 0xc04010, weapon: 'none', helm: 'none' }, tags: ['summon'], hp: 0.7, atk: 0.9, def: 0.6, move: 5, abilities: ['attack', 'hellflame'], loot: [], coin: [0, 0], dtype: 'fire', resist: { fire: 0, cold: 1.5 }, immune: ['poison', 'bleed'] },
+  primal_fire: { name: 'Primal Fire Elemental', lvl: 80, model: 'flame_spirit', look: { scale: 1.9 }, tags: ['summon'], hp: 1.6, atk: 1.3, def: 1.0, mag: 1.2, move: 5, abilities: ['attack', 'hellflame'], loot: [], coin: [0, 0], dtype: 'fire', resist: { fire: 0, cold: 1.5 }, immune: ['poison', 'bleed', 'fear', 'charm'] },
+  fire_spirit: { name: 'Fire Spirit', lvl: 8, model: 'flame_spirit', tags: ['summon'], hp: 0.7, atk: 0.9, def: 0.6, move: 5, abilities: ['attack', 'hellflame'], loot: [], coin: [0, 0], dtype: 'fire', resist: { fire: 0, cold: 1.5 }, immune: ['poison', 'bleed'] },
 
   // --- Lizardmen and beyond ---
   // Zenberu Gugu, chief of the Dragon Tusk (sim/npcs.js), in single combat (game/game.js zenberuDuel). Level 18, a

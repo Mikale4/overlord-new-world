@@ -4,6 +4,8 @@
 // be learned in the fight and not only by dying to it. lines: what it says as the fight turns (start, half, low,
 // death). The four keepers at the end stand over World Items of the story; who they are is invented.
 import { relicSpots } from './legends.js';
+import { OVERHAUL } from './overhaul.js';
+import { NEW_BOSSES } from './newlegends.js';
 
 export const BOSSES = {
   thread_cutter: {
@@ -232,6 +234,7 @@ export const BOSSES = {
     lines: { start: 'Meet yourself.', half: 'And again. Meet yourself again.', low: 'Which of us is the reflection?', death: 'Only... one... world... now.' },
   },
 };
+if (OVERHAUL) Object.assign(BOSSES, NEW_BOSSES); // the keepers of the overhaul's eight new World weapons
 export const BOSS_IDS = Object.keys(BOSSES);
 
 // ------------------------------------------------------------------ the keepers and the rules' own creatures

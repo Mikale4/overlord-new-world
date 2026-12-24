@@ -3,7 +3,7 @@ import { newArmClassic } from './newarms.js';
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
 import { buildFolk, rigFolk, rigTrapTrick, FOLK_S, raceHair, BREW_COL, signatureMesh, clearFolkCache } from './folk.js';
-import { SIGNATURE } from './signature.js';
+import { SIGNATURE, SIG_OPTS } from './signature.js';
 import { BODIES } from '../data/bodies.js';
 import { BODY_OPTS, evolvedLook } from './evolve.js';
 import { setLook } from './setgear.js';
@@ -161,6 +161,9 @@ export function randomLook(seed, race = 'human', o = {}) {
     ...(o.regalia ? { regalia: o.regalia } : {}), ...(o.trim != null ? { trim: o.trim } : {}), ...(o.gloves != null ? { gloves: o.gloves } : {}),
     // and a few details of their own: a demon with no horns, spectacles, a plated tail, a heavy frame
     ...(o.noHorns ? { noHorns: true } : {}), ...(o.eyes != null ? { eyes: o.eyes } : {}), ...(o.glasses ? { glasses: o.glasses } : {}), ...(o.tailCol != null ? { tailCol: o.tailCol } : {}), ...(o.bulky ? { bulky: true } : {}), ...(o.bigArm ? { bigArm: o.bigArm } : {}),
+    // the Legend a level-90 guardian carries (data/legends.js), its own model in its hand with its glow; and pieces of an
+    // armour set (data/sets.js)
+    ...(SIG_OPTS.own && SIGNATURE[o.sig] ? { sig: o.sig, fx: SIGNATURE[o.sig].fx, fxTier: 'legend' } : {}), ...(o.sets ? { sets: o.sets } : {}),
     // the Floor Guardians are built from their own designs (guardians.js)
     ...(o.canon ? { canon: o.canon } : {}),
     // what a look was given at creation (ui.lookRows): eyes, face, height and build, and a race's own features
@@ -1555,7 +1558,7 @@ export function presetModel(name, o = {}) {
   if (name === 'horror') return horror(o.scale || 6);
   if (FIELD_PROPS[name]) return fieldProp(name);
   const p = PRESETS[name] || PRESETS.bandit;
-  return humanoid(randomLook(o.seed || name, p.race, { ...p, ...o.look }));
+  return humanoid(randomLook(o.seed || name, o.look?.race || p.race, { ...p, ...o.look }));
 }
 
 // Rudeus and his Magic Armor (MK I, II, III, Zero): with Detailed models on, built over the detailed body like everyone

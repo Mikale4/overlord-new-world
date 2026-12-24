@@ -7,6 +7,8 @@ import { ITEMS } from '../data/items.js';
 import * as CH from '../rpg/character.js';
 import { RNG, hashStr, clamp } from '../core/math.js';
 import { dayOf, hourOf } from '../sim/time.js';
+import { RELIC_SITES } from '../data/legends.js';
+import { PLACES } from '../world/geo.js';
 
 const attr = (c, k) => { try { return CH.effAttrs(c)[k] ?? 10; } catch { return 10; } };
 const pct = (p) => `${Math.round(p * 100)}%`;
@@ -389,4 +391,108 @@ const SHOWS = [
   ['A puppet girl is made to dance at a ball, night after night, for a prince with no face.', ['She cuts her strings and dances on her own', 'She marries the prince', 'The ball burns down']],
   ['A puppet abbess is left to guard a box, and nobody ever comes back for her.', ['She cuts her strings and opens the box herself', 'She waits forever', 'The box was empty all along']],
 ];
+// ---------------------------------------------------------------- the keepers of the overhaul's eight new World weapons
+// (data/newlegends.js: not in the world while it is off)
+Object.assign(GAMES, {
+  // the Dawn Regent: do as he says, but only when he says that it is he who says it
+  regent_says: {
+    label: 'Ask leave to stand',
+    play({ rng, done, name, D }) {
+      const ORDERS = ['Bow', 'Hold your breath', 'Stand on one foot', 'Look at the floor', 'Put your hands behind your back', 'Turn round'];
+      const list = rng.shuffle([...ORDERS]).slice(0, 4), says = list.map(() => rng.chance(0.55));
+      if (says.every((x) => x)) says[rng.int(1, 3)] = false;
+      const base = { who: name, sub: D.title };
+      return steps(base, list.map((o, i) => ({ text: `${i === 0 ? '"A test of obedience," he says, and uncaps his pen. "You will do what the Regent says. You will do NOTHING else."\n\n' : ''}${says[i] ? `"The Regent says: ${o.toLowerCase()}!"` : `"${o}!"`}`, opts: [['Do it', 1], ['Stand still', 0]] })),
+        (got) => got.every((v, i) => !!v === says[i])
+          ? done({ obeyed: true }, 'He looks at his sheet of ticks for a long time. "Exemplary," he says, and sniffs, and has to put the pen down. (His first two turns pass without a decree.)')
+          : done({ crossed: true }, `"The Regent did not say so!" or "The Regent DID say so!" It is hard to tell which, he is shouting so loudly. (Breaking a decree costs you more in this fight.)`));
+    },
+  },
+  // the Courteous Blade: where is it going? The eyes tell you (his own hint: "watch the eyes, never the shoulder")
+  feint: {
+    label: 'Take a lesson',
+    play({ rng, done, name, D }) {
+      const L = ['high', 'at the middle', 'low'], eyes = rng.int(0, 2), other = rng.shuffle([0, 1, 2].filter((i) => i !== eyes));
+      return { who: name, sub: D.title, text: `"One pass, buttoned point. Tell me where it is going." His shoulder comes round ${L[other[0]]}. His wrist turns ${L[other[1]]}. His eyes flick, for an instant, ${eyes === 1 ? 'to your middle' : eyes === 0 ? 'to your collar' : 'to your knee'}.`, opts: ['High', 'The middle', 'Low'].map((l, i) => ({ label: l, fn: () => i === eyes
+        ? done({ read: true }, 'You have moved before he has. The point goes past you, and he looks along it at nothing with real delight. "Somebody TAUGHT you." (You have read him: he does not step back to his measure on his first three turns.)')
+        : done({ leaderHp: 0.9 }, '"Ah," he says, with the button resting on you, "you watched the arm. Everyone does." He taps it, once, to help you remember. (You start the fight at 90% of your health.)') })) };
+    },
+  },
+  // the Leaf-Gatherer: catch a leaf as it falls
+  catch_leaf: {
+    label: 'Catch a leaf',
+    play({ done, name, D, lead }) {
+      const p = clamp(0.25 + (attr(lead(), 'dex') - 10) * 0.012, 0.1, 0.85);
+      return { who: name, sub: D.title, text: 'It shakes one branch, very gently, and a single red leaf comes loose and starts to come down, this way and that. "Catch it," it says, "and it is not on the ground, and I do not have to sweep it."', opts: [
+        { label: 'Hold out your hand and wait', fn: () => done({ palm: true }, 'It takes a very long time, and nobody says anything. Then it is in your palm. "Thank you," the tree says. "Nobody waits." (Its first gathering comes much later in the fight.)') },
+        { label: `Snatch it out of the air (Dex: ${pct(p)})`, fn: () => Math.random() < p
+          ? done({ partyStatus: [['eva_up', 3, 15]] }, 'You have it before it has made up its mind. "Quick," says the tree, and sounds a little hurt. (Your side starts the fight 15 harder to hit for 3 turns.)')
+          : done({ snatched: true }, 'It goes to pieces in your fist, and the wind brings down a great many more. "Oh dear," says the tree. (You each start the fight with two leaves on you.)') },
+        { label: 'Let it fall', fn: () => done({}, 'It lands. The tree looks at it, and at you, and reaches for the rake.') },
+      ] };
+    },
+  },
+  // the Long Runner: race her to the next stone, with whoever you send
+  footrace: {
+    label: 'Race her',
+    play({ done, name, D, party }) {
+      return { who: name, sub: D.title, text: '"Race? Race! Yes! To that stone and back! Who? Quick! I\'ve started!"', opts: party().map((c) => {
+        const p = clamp(0.1 + (attr(c, 'dex') - 15) * 0.014, 0.04, 0.85);
+        return { label: `${c.name} (Dex ${attr(c, 'dex')}: ${pct(p)})`, fn: () => Math.random() < p
+          ? done({ winded: true }, `${c.name} is there first, by a hand. She goes round the two of you in circles, holding her side and laughing. "Nobody! Nobody ever! Ow!" (Still winded, she falls over on her first turn.)`)
+          : done({ outrun: true }, `${c.name} is halfway there when she comes past the other way. "Good try! Good try!" (She starts the fight already at a run.)`) };
+      }) };
+    },
+  },
+  // the White-Heat Smith: show him your weapon
+  appraise: {
+    label: 'Show him your weapon',
+    play({ done, name, D, lead }) {
+      const it = ITEMS[lead()?.equip?.main], say = (text, mods) => done(mods, text);
+      const base = { who: name, sub: D.title, text: `He holds out a hand as big as a shovel, without looking. "Well? Give."` };
+      const look = () => !it ? say('"Nothing? Came to a forge with nothing?" He looks at your hands instead, front and back. "Hm. Used, though. They\'ve been used." (Nothing comes of it.)', {})
+        : it.rarity === 'world' || it.rarity === 'legend' ? say(`He stops. He takes the ${it.name} in both hands, and turns it to the fire, and does not say anything for some time. "Whoever did this," he says, "finished." He gives it back carefully. (His mind is not on his work: his hammer takes a turn longer to heat.)`, { respect: true })
+        : (it.lvl || 1) >= 30 || /\+/.test(lead().equip.main) ? say(`He runs a thumb along the ${it.name}. "Decent. Bit proud here. Somebody was in a hurry." It is the kindest thing he has said in a century. (Your side starts the fight with +10 accuracy for 3 turns.)`, { partyStatus: [['acc_up', 3, 10]] })
+        : say(`He looks at the ${it.name}. He looks at you. He puts it down on the anvil, at arm's length, and goes to wash his hands. "I'll show you what a hammer's for," he says. (His hammer starts the fight half hot.)`, { scorned: true });
+      return { ...base, opts: [{ label: it ? `Hand over the ${it.name}` : 'Show him your empty hands', fn: look }, { label: 'Keep it to yourself', fn: () => say('"Ashamed of it," he says to the anvil. (Nothing comes of it.)', {}) }] };
+    },
+  },
+  // the Clockless One: say it back the way it hears things, last word first
+  backwards: {
+    label: 'Try to talk its way round',
+    play({ rng, done, name, D }) {
+      const W = ['rain', 'bread', 'lantern', 'river', 'goat', 'ladder'], seq = rng.shuffle([...W]).slice(0, 4);
+      const base = { who: name, sub: D.title };
+      return { ...base, text: `"You said four words to me just now," it tells you, "and they were very kind. Say them again as I heard them. I had the last one first." It counts them off on its fingers, in the order that you will have said them:\n\n${seq.join('  ·  ')}`, opts: [{ label: 'Start with the last', fn: () => steps(base, seq.map((_, i) => ({ text: `"${['The first that I heard', 'And before that', 'And before that', 'And to begin with'][i]}?"`, opts: seq.slice().sort().map((w) => [w[0].toUpperCase() + w.slice(1), w]) })),
+        (got) => got.every((w, i) => w === seq[3 - i])
+          ? done({ bossStatus: [['stun', 1]] }, '"Thank you," it says, and then, "Oh, is that where that was," and stands looking at nothing. (It loses its first turn.)')
+          : done({ partyHp: 0.92 }, '"No," it says sadly, "that is what somebody else said." You find that you are all a little more tired than you were. (Your side starts the fight at 92% of its health.)')) }] };
+    },
+  },
+  // the Lost Cartographer: which way is E-Rantel? The true answer, from where he is standing
+  bearings: {
+    label: 'Tell him where he is',
+    play({ done, name, D }) {
+      const s = RELIC_SITES.find((q) => q.kind === 'grimoire') || { x: 0, z: 0 }, R = PLACES.erantel;
+      const right = (R.z < s.z ? 'North' : 'South') + '-' + (R.x > s.x ? 'east' : 'west');
+      return { who: name, sub: D.title, text: '"All right. ALL right. If you\'re so clever. Which way\'s E-Rantel?" He licks his pencil and holds it over the map. "Careful, now. I\'m writing this down in ink."', opts: ['North-east', 'North-west', 'South-east', 'South-west'].map((d) => ({ label: `"${d}."`, fn: () => d === right
+        ? done({ oriented: true }, `"${d}," he repeats. He turns the map a quarter round. He turns it again. His whole face changes. "OH," he says. "Then that's the... and I'm..." (He spends his first two turns finding the right page.)`)
+        : done({ disputed: true }, `He looks where you are pointing. He looks at you. "That," he says, with dignity, "is a hedge." (The fight starts with a crease already drawn.)`) })) };
+    },
+  },
+  // the Player of Every Part: read for a part
+  audition: {
+    label: 'Read for a part',
+    play({ done, name, D, party }) {
+      const PARTS = [['the Hero', 'str', 'Feet planted, a hand on the heart, a great shout at the horizon.'], ['the Fool', 'dex', 'A fall off something, on purpose, and then the same fall again.'], ['the Lover', 'cha', 'A stranger\'s hand taken, and looked at, and let go.'], ['the Ghost', 'wis', 'Very still, at the edge of the light, waiting to be noticed.']];
+      const who = party();
+      return { who: name, sub: D.title, text: '"The company is short tonight," he confides. "It has been short for sixty years. Who will read? Nothing difficult! Merely everything you have ever felt."', opts: PARTS.map(([part, k, does]) => {
+        const c = who.slice().sort((a, b) => attr(b, k) - attr(a, k))[0], p = clamp(0.15 + (attr(c, k) - 12) * 0.018, 0.08, 0.92);
+        return { label: `${c.name} reads ${part} (${k[0].toUpperCase() + k.slice(1)} ${attr(c, k)}: ${pct(p)})`, fn: () => Math.random() < p
+          ? done({ hit: true }, `${does} There is a silence, and then the whole empty field is on its feet. "Hm," says the Player. "Yes. Well. Beginners\' luck." (You start the fight with three cheers.)`)
+          : done({ bossStatus: [['atk_up', 3, 0.15]] }, `${does} Somebody in the empty field coughs. "Never mind," says the Player, beaming. "They will remember ME." (He hits 15% harder for 3 turns.)`) };
+      }) };
+    },
+  },
+});
 export { GAMES };

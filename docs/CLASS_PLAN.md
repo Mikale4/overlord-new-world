@@ -18,7 +18,7 @@ filled. They are my picks unless the owner says otherwise.
 - **Bodies:** every racial advancement and awakening has its own model, for all 15 races. Jobs do not change the body.
 - **Names:** advancements and awakenings have a male and a female name where it makes sense (listed below). Names must be ones an average player understands at a glance, and an awakening should not repeat the
   advancement's word.
-- **Guests have only their own classes, but for Frieren and Trap Trick, who have generic ones and their race's as well** (Frieren, Trap Trick, Rudeus, Rimuru: see "Guests and story companions"). "Vampire Hunter" is kept free for a future
+- **Guests have only their own classes, but for Frieren, Trap Trick and Rudeus, who have generic ones and their race's as well** (Frieren, Trap Trick, Rudeus, Rimuru: see "Guests and story companions"). "Vampire Hunter" is kept free for a future
   guest of the owner's.
 - Existing saves must keep working; existing player characters start again at level 1 (see below).
 
@@ -380,13 +380,13 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
 - A world already far along may have lost some mentors for good before its players ever look for them.
 
 ## Guests and story companions (the owner's rules)
-- **Guests have only classes of their own, 100 levels of them** (Frieren and Trap Trick are the exceptions, see below). No generic class. At level 100 they have all of it, so there is nothing to mix (but for Trap Trick, who has 120 levels to choose 100 from).
+- **Guests have only classes of their own, 100 levels of them** (Frieren, Trap Trick and Rudeus are the exceptions, see below). No generic class. At level 100 they have all of it, so there is nothing to mix (but for Trap Trick, who has 120 levels to choose 100 from).
   | Guest | Own levels today | To do |
   |---|---|---|
   | Rimuru | 100, on one road | four lines side by side, see below |
   | Trap Trick | 120 | gains generic classes too (the owner's rule), and her own become three bases of three branches: see below |
   | Frieren | 80 (the rest is Arcane Magic Caster 15, Archmage 5, Warrior 1, Alchemist 1) | keeps all nine, and gains generic classes and the elf's: see below |
-  | Rudeus | 85 (the rest is Arcane Magic Caster 15) | (suggested) Water Mage 15 as his first class: 100 |
+  | Rudeus | 85 (the rest is Arcane Magic Caster 15) | gains generic classes too (the owner's rule), and his own become three bases of three branches: see below |
   **Frieren (the owner changed this; approved): her own classes, generic ones and the elf's, each all the way to the true awakening.** Far more
   than 100 levels to choose from, and the cap is still 100, so the player chooses her build, as with Trap Trick:
   - Generic: three bases, Arcane Mage, Alchemist and Seer, and **she may advance from whichever of them the player likes** (the owner's rule): she does not have to
@@ -449,6 +449,26 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
     All four bases may be maxed: 60, and one of them fully advanced makes 95, so 5 are left over.
     Class pictures, no two alike: Magician `cross|wand:iron,hat:black|ff90d0`; Fate Dealer `cross|dice:ivory,card:gold|ffe090`; Queen of Spades `cross|crown:gold,card:black|e04070`; Black Card Sorceress `trio|card:black,skull:dark,skull:dark|b060ff`; Paradox Magician `trio|hourglass:gold,card:violet,card:red|ffd0a0`; Arcane Harlequin `one|cap:blue|90b0ff`; Court of Fools `fan|cap:pink,cap:gold,cap:blue|ffd0f0`; Carnival Arcanist `up|tent:red|ffb060`; Phantom Illusionist `up|door:garden|ffb0e0`; Mistress of Illusions `up|mirror:eye|d0a0ff`; Masquerade Sorceress `pair|mask:gold,mask:white|ffc0e0`; Wonderland Witch `trio|mushroom:red,card:red,moon:gold|90ffb0`; Wicked Wonder `up|spiral:violet|ff70e0`; Trapeze Artist `up|trapeze:swing|80b0ff`; Star of the Big Top `up|bigtop:star|ffd070`; Alley Hunter `pair|slash:pink,paw:cat|ff80a0`; Shadow Panther `up|panther:night|b060ff`; Lucky Cat `up|bell:gold|ffd070`; Keeper of Nine Lives `up|lives:nine|ff90b8`; Moonlight Stray `cross|moon:silver,cat:sit|b0c0ff`. (Her other classes have theirs already.)
   - Race: a human like any other: Human 15, then one of Champion/Heroine, Gifted/Demigoddess, Survivor/Immortal. She keeps her own looks.
+  **Rudeus (the owner's rule: he gets generic classes too, the ones of all sixteen that fit him most). Suggested, waiting for the owner's word.** The same rules as Frieren's:
+  - Generic: Arcane Mage (a prodigy of magic), Red Mage (raised on the sword as well, and its blades use Intelligence) and Cleric (he studied healing magic, and nothing of
+    his own heals). Left out for good reasons: Engineer (its Golemsmith climbs into a machine and its Machinist cranks a gatling: his own Magical Engineer again), Seer (his Demon
+    Eyes again), Alchemist (its Transmuter's mud and stone are his Earth Mage again), Swordsman (Strength; Red Mage has the sword).
+  - His own: three bases of three branches. As with the others, no two pictures look alike and each line plays differently.
+    | Base (15) | Advancement (10) → true awakening (5) | How it plays |
+    |---|---|---|
+    | Silent Caster | Earth Mage → Quagmire | mud holds them still while the stone hits |
+    | | Storm Mage → Storm Emperor | thunderstorms that stun the whole field |
+    | | Water Mage → Lord of Winter | soaks them first, then freezes them solid |
+    | Magical Engineer | Magic Armor Pilot → MK Zero Pilot | climbs into his armor and fights from inside it |
+    | | Stone Gunner → One-Man Arsenal | sets up stone guns that keep on firing |
+    | | Figurine Carver → Stone Legion | carves figures that guard him and fight for him |
+    | Demon Eyes | Foresight Fighter → Untouchable | sees the blow coming, dodges it and hits back |
+    | | Farsight Marksman → Horizon Breaker | one huge Stone Cannon shot from very far away |
+    | | Magic Disruptor → Spell Eater | breaks enemy spells, then feeds on them for MP |
+    He keeps every skill he has and all four suits: MK I, II and III come within Magic Armor Pilot's 10 levels, MK Zero with the awakening, and the hull ends no weaker than at rank 31 today.
+    All three bases and one of them fully advanced make 80, so 20 are left over.
+    Class pictures for the new ones: Quagmire `up|mud:mire|c09060`; Storm Emperor `up|cloud:emperor|a090ff`; Lord of Winter `up|snow:flake|a0d0ff`; MK Zero Pilot `up|mech:zero|a0f0ff`; Stone Gunner `up|gatling:steel|ffb060`; One-Man Arsenal `trio|gatling:gold,cannon:iron,cannon:iron|ffd070`; Figurine Carver `up|figurine:stone|d8c8a0`; Stone Legion `trio|figurine:gold,figurine:dark,figurine:stone|e8d0a0`; Demon Eyes `up|eye:demon|e060ff`; Foresight Fighter `pair|eye:demon,fist:leather|ff90d0`; Untouchable `up|echo:three|80e0ff`; Farsight Marksman `up|scope:glass|90c8f0`; Horizon Breaker `up|slug:stone|ffc080`; Magic Disruptor `up|absorb:stone|b080ff`; Spell Eater `up|maw:hydra|60e0c0`.
+  - Race: a human like any other: Human 15, then one of Champion/Hero, Gifted/Demigod, Survivor/Immortal. He keeps his own looks.
   **Rimuru changes to four lines, side by side (approved), 100 in all;** the player chooses which one grows, from level 1:
   Slime 15, Demon Slime 10, Master Slime 5 (body, healing, evolution); Predator 15, Gluttony 10, Beelzebuth 5 (devouring, absorbing skills);
   Great Sage 15, Raphael 5 (magic, MP, fusing skills); Storm Dragon's Friend 20 (black lightning and black flame). It replaces the one road of

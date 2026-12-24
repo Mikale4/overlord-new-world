@@ -7,7 +7,7 @@
 // what:  kind:metal (data/items.js WEAPONS vis), sig:<a named weapon's own model>, shield:<shape>:<colour>, or one of
 //   render/classprops.js's: fist arrow paw crown mask coin hourglass skull crystal moon horns leaf totem feather star
 //   dice gear cannon card anvil hat hexwall zoltraak circle
-//   nova rift books flowers cap mirror door marionette spiral tent mushroom cat slash panther bell lives grin trapeze bigtop
+//   nova rift books flowers cap mirror door marionette spiral tent mushroom cat slash panther bell lives grin trapeze bigtop elements mud cloud wave snow mech gatling figurine eye echo scope slug absorb maw
 // light: the colour behind it.
 const J = {
   // the class tree (data/tree.js)
@@ -58,7 +58,7 @@ const OWN = {
   flamme_apprentice: 'trio|staff:iron,leaf:green,star:gold|ffd0a0', demon_slayer: 'cross|staff:iron,horns:demon|ff9090',
   grand_prestidigitator: 'pair|fist:cloth,card:red|ffb0c0', arcane_jester: 'pair|cap:pink,dice:ivory|ff90e0', hex_dealer: 'fan|card:violet,card:blue,card:violet|a060ff', mad_hatter: 'one|hat:green|90ff90', phantom_puppeteer: 'up|marionette:doll|d0a0ff',
   masquerade_sorceress: 'fan|mask:white,mask:violet,mask:gold|ffb0f0', cheshire_trickster: 'up|grin:cheshire|ff70e0', queen_of_spades: 'cross|crown:gold,card:black|e04070', grand_trickster: 'fan|card:red,card:blue,card:violet,card:gold,card:violet,card:blue,card:red|ffe0a0', cats_paw: 'up|cat:sit|ffb0c0',
-  silent_magic: 'one|wand:iron|a0c0ff', earth_magic: 'row|crystal:stone,fist:stone|c0a070', storm_magic: 'cross|staff:iron,crystal:cold|80c8ff', water_magic: 'row|crystal:cold,orb:cold|70c0ff', engineering: 'row|gear:brass,gear:steel|c0a080', mk_pilot: 'cross|cannon:iron,shield:tower:3a4a6a|80ffe0',
+  silent_magic: 'up|elements:four|a0b0ff', earth_magic: 'row|crystal:stone,fist:stone|c0a070', storm_magic: 'up|cloud:storm|80b0ff', water_magic: 'up|wave:water|60b0ff', engineering: 'trio|anvil:iron,gear:brass,gear:steel|e0a060', mk_pilot: 'up|mech:one|90a8d0',
 };
 export const CLASS_PICS = { ...J, ...OWN };
 for (const [k, v] of Object.entries(NOW)) CLASS_PICS[k] = J[v] || v;

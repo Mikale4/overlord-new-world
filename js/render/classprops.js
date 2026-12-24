@@ -22,6 +22,10 @@ const beam = (g, x0, x1, y, z, a, len, w0, w1) => {
   for (let i = 0; i <= len; i += 0.6) { const t = i / len, w = w0 + (w1 - w0) * t, W = Math.ceil(w); for (let v = -W; v <= W; v++) for (let u = -W; u <= W; u++) { if (Math.hypot(v, u) > w) continue; const e = Math.abs(v * cz - u * cy) / w; g.set(Math.round(x0 + (x1 - x0) * t), Math.round(y + i * cy + v), Math.round(z + i * cz + u), glow(e < 0.4 ? 0xffffff : e < 0.7 ? 0xd4c0ff : 0x9468ff)); } }
 };
 
+// the same grid, drawn on from somewhere else
+const off = (g, X, Y, Z) => ({ set: (x, y, z, c) => g.set(x + X, y + Y, z + Z, c), box: (a, b, c, d, e, f, k) => g.box(a + X, b + Y, c + Z, d + X, e + Y, f + Z, k), ell: (x, y, z, a, b, c, k) => g.ell(x + X, y + Y, z + Z, a, b, c, k) });
+const tube = (g, a, b, r0, r1, c) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * 1.4) || 1; for (let i = 0; i <= n; i++) { const t = i / n, r = r0 + (r1 - r0) * t; g.ell(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, r, r, r, c); } };
+
 export const PROPS = {
   fist(g, m) {
     // a clenched fist, knuckles up, and the wrist below it wound in cloth, plated or carved
@@ -322,6 +326,119 @@ export const PROPS = {
     g.ell(0, 0, -9, 8.6, 11.6, 0.4, 0xf8dc80);
     for (let y = -15; y <= 15; y++) for (let z = -15; z <= 15; z++) { const d = Math.hypot(y, z), a = Math.atan2(y, z), k = Math.abs((((a / TAU) * 5 + 10.5) % 1) - 0.5) * 2, R = 14.5 * (1 - 0.56 * k), e = d / R; if (e > 1) continue; const side = ((a / TAU) * 10 + 20) % 2 < 1; g.box(0, y, z + 9, Math.round((1 - e) * 5), y, z + 9, e > 0.9 ? GOLD[0] : side ? 0xffe880 : 0xe0a828); }
     for (const [y, z] of [[-19, 18], [18, 20], [-16, 2], [19, 3], [0, 27]]) { g.box(0, y - 1, z, 0, y + 1, z, glow(0xffffff)); g.box(0, y, z - 1, 0, y, z + 1, glow(0xffffff)); }
+  },
+  elements(g) {
+    // fire, water, earth and wind, called with not a word said: the ring that joins them, and nothing at the middle but the thought
+    for (let k = 0; k < 120; k++) { const t = (k / 120) * TAU; if (k % 6 < 4) g.set(-3, Math.round(Math.cos(t) * 14), Math.round(Math.sin(t) * 14), glow(0x7a8cf0)); }
+    for (let i = 0; i <= 26; i++) { const t = i / 26, r = 6.2 * Math.sin(Math.min(1, t * 1.6) * Math.PI * 0.5) * (1 - t) ** 0.7 * 1.25; g.ell(0, Math.sin(t * 5) * t * 2, 8 + t * 17, r, r, 0.6, (x, y) => glow(Math.hypot(x, y) < r * 0.45 ? 0xfff0a0 : t < 0.45 ? 0xff9a28 : 0xf04a18)); } // fire, above
+    for (let i = 0; i <= 22; i++) { const t = i / 22, r = t < 0.45 ? 6 * Math.sqrt(1 - ((0.45 - t) / 0.45) ** 2) : 6 * (1 - (t - 0.45) / 0.55) ** 0.9; g.ell(0, 14, -8 + t * 17, r, r, 0.6, (x, y) => (y < 12 && x > 1 && t < 0.6 && t > 0.3 ? 0xffffff : t < 0.3 ? 0x2468d8 : 0x4aa8ff)); } // water, to one side
+    g.ell(0, 0, -15, 6, 7, 5.4, (x, y, z) => ((x * 7 + y * 3 + z * 5 + 300) % 9 < 2 ? 0x5e5244 : z > -13 ? 0xb8a488 : 0x8c7a62)); g.ell(2, 4, -11, 3, 3.4, 3, 0xa8947a); g.ell(1, -5, -18, 4, 3, 2.6, 0x6e604e); // earth, below
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 60; i++) { const t = i / 60, b = t * 4.4 + k * 2.1, r = 2 + t * 6; g.ell(Math.sin(b) * 2, -14 + Math.cos(b) * r, Math.sin(b) * r, 0.6, 0.9, 0.9, glow(t > 0.6 ? 0xd8ffe8 : 0x70e8b0)); } // wind, the other
+    g.ell(1, 0, 0, 1.6, 1.8, 1.8, glow(0xffffff)); for (const [y, z] of [[4, 0], [-4, 0], [0, 4], [0, -4]]) g.set(1, y, z, glow(0xc0d0ff));
+  },
+  mud(g) {
+    // the ground gone to soup under somebody: a sinking helm, the hilt of a sword, a hand
+    const at = (u, v) => [-v * 0.9, u, -8 + v * 0.5];
+    for (let u = -24; u <= 24; u += 0.8) for (let v = -14; v <= 14; v += 0.6) { const d = Math.hypot(u / 23, v / 13); if (d > 1) continue; const [x, y, z] = at(u, v), a = Math.atan2(v / 13, u / 23), w = Math.sin(d * 15 - a * 2); g.box(x, y, z - (d > 0.88 ? 3 : 1), x, y, z, d > 0.9 ? 0x5a4026 : w > 0.55 ? 0xa87a48 : w > -0.2 ? 0x7e5830 : 0x5e3e20); }
+    for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU, [x, y, z] = at(Math.cos(a) * 24, Math.sin(a) * 13.6); g.ell(x, y, z, 2.4, 2.6 + (k % 3), 2 + (k % 2), k % 2 ? 0x8c7a62 : 0x6e604e); }
+    const h = off(g, 5, -8, -7); h.ell(0, 0, 0, 5, 5.4, 6.4, (x, y, z) => (z < -7 ? -1 : 0x9aa2b0)); h.box(4, -4, 0, 5, 4, 1, 0x14141a); h.box(4, 0, -3, 5, 0, 3, 0x14141a); for (let k = 0; k < 7; k++) h.ell(-k * 0.8, 0, 7 + Math.sin(k * 0.5) * 2, 1, 1.2, 1.6, 0xc02838);
+    tube(g, [2, 9, -8], [2, 13, 9], 0.9, 0.9, 0xc8ccd8); tube(g, [2, 8.6, 7], [2, 17, 5], 1, 1, GOLD[1]); tube(g, [2, 13, 9], [2, 14, 13], 1, 1, 0x5a3218); g.ell(2, 14.4, 14.6, 1.5, 1.5, 1.5, GOLD[2]);
+    tube(g, [-7, 2, -5], [-6, 0, 5], 1.7, 1.5, 0x7a8292); g.ell(-6, 0, 7, 1.6, 2.2, 2, 0xe0b890); for (let k = -1; k <= 2; k++) tube(g, [-6, k * 1.4 - 0.6, 8], [-5.4, k * 2.1 - 0.8, 12 - Math.abs(k - 0.5)], 0.6, 0.5, 0xe0b890);
+    for (const [u, v, r] of [[0, -7, 1.8], [16, -4, 1.4], [-17, 1, 1.6], [6, -10, 1.2]]) { const [x, y, z] = at(u, v); g.ell(x, y, z + 1, r, r, r, 0xc09058); }
+  },
+  cloud(g, m) {
+    // a thunderhead with the rain under it; 'emperor': the whole sky's worth, three bolts at once, and it wears a crown
+    const big = m === 'emperor', puffs = big ? [[0, 0, 4, 9, 14, 7], [-1, -13, 2, 7, 9, 6], [-1, 13, 2, 7, 9, 6], [0, -6, 10, 7, 9, 6], [0, 7, 10, 7, 9, 6], [2, 0, 13, 6, 8, 5]] : [[0, 0, 6, 8, 12, 6], [-1, -11, 4, 6, 7, 5], [-1, 11, 4, 6, 8, 5], [0, -4, 11, 6, 8, 5], [0, 6, 10, 5, 6, 4]];
+    for (const [x, y, z, a, b, c] of puffs) g.ell(x, y, z, a, b, c, (X, Y, Z) => { const t = (Z - z) / c + ((X * 3 + Y * 5 + Z * 7 + 300) % 7) * 0.04; return t > 0.45 ? (big ? 0x8a86b8 : 0xb8c4d8) : t > -0.1 ? (big ? 0x5a5690 : 0x7a88a4) : big ? 0x34305e : 0x4a566e; });
+    const bolt = (y, z, k, s) => { let p = [y, z]; for (const [dy, dz] of [[-4, -8], [5, -2], [-5, -9], [3.4, -1.4], [-3, -7]]) { const q = [p[0] + dy * s, p[1] + dz * s]; for (let t = 0; t <= 1; t += 0.03) for (let u = -1.4 * s; u <= 1.4 * s; u += 0.6) g.box(6 + k, p[0] + (q[0] - p[0]) * t + u, p[1] + (q[1] - p[1]) * t, 7 + k, p[0] + (q[0] - p[0]) * t + u, p[1] + (q[1] - p[1]) * t, glow(Math.abs(u) < 0.6 ? 0xffffff : 0xffe040)); p = q; } };
+    if (big) { bolt(1, 0, 3, 1.05); bolt(-12, -1, 0, 0.8); bolt(14, -1, 0, 0.8); PROPS.crown(off(g, 2, 0, 18), 'gold'); } else { bolt(1, 1, 2, 1); for (let k = 0; k < 15; k++) { const y = -16 + k * 2.4, z = -6 - (k * 7) % 11; if (Math.abs(y) < 4) continue; g.box((k % 3) * 3 - 4, y, z - 4, (k % 3) * 3 - 4, y, z, 0x70b0f0); } }
+  },
+  wave(g, m) {
+    // a great wave with its lip curling over; 'frozen': the same one, stopped, and the spikes it stopped into
+    const ice = m === 'frozen', C = ice ? [0x5aa8e0, 0x90d0f8, 0xc8ecff, 0xffffff] : [0x1448a8, 0x2478e0, 0x50b0ff, 0xf4fcff];
+    for (let x = -7; x <= 7; x++) {
+      const s = Math.sin(x * 0.5) * 0.9, put = (y, z, c) => g.set(x, Math.round(y), Math.round(z + s), c);
+      for (let i = 0; i <= 150; i++) { const t = i / 150, a = 3.6 - t * 5.4, r = 17 - t * 8.5, w = 7.5 * (1 - t) ** 0.7 + 1.2, cy = 3, cz = 1; for (let u = 0; u <= w; u += 0.6) { const R = r + u - 2; put(cy + Math.cos(a) * R, cz + Math.sin(a) * R, t > 0.8 || u > w - 1.2 && t > 0.3 ? C[3] : (Math.floor(u * 0.6 + t * 9) % 3 === 0) ? C[2] : u < w * 0.4 ? C[0] : C[1]); } }
+      for (let y = -20; y <= 21; y++) { const h = -13 + Math.sin(y * 0.4 + x * 0.3) * 1.4; for (let z = -18; z <= h; z++) put(y, z, z > h - 1.4 ? (ice || (y + x) % 4 ? C[2] : C[3]) : z > -16 ? C[1] : C[0]); }
+    }
+    if (ice) for (const [y, z, h, l, x] of [[-17, -14, 26, -0.25, 7], [-9, -15, 18, 0.1, 9], [14, -14, 24, 0.3, 7], [7, -15, 13, -0.15, 10], [20, -15, 14, 0.4, 4]]) for (let k = 0; k <= h; k++) { const w = 3.2 * (1 - k / h) + 0.3; for (let u = -w; u <= w; u += 0.7) g.box(x - w * 0.6, y + k * l + u, z + k, x + w * 0.6 - Math.abs(u) * 0.5, y + k * l + u, z + k, u < 0 ? 0xf0fbff : 0x9ad8f8); }
+    else for (const [y, z] of [[-6, 21], [2, 23], [11, 20], [16, 13], [18, 6], [-12, 17]]) g.ell(4, y, z, 1, 1.3, 1.3, 0xf4fcff);
+  },
+  snow(g) {
+    // winter come to stay: one flake as big as a gate, over the spikes it grew
+    for (let k = 0; k < 6; k++) { const a = Math.PI / 2 + k * TAU / 6, P = (r, b = 0) => [4, Math.cos(a) * r - Math.sin(a) * b, 4 + Math.sin(a) * r + Math.cos(a) * b], c = (x) => (x > 5 ? 0xffffff : x > 3 ? 0xc8ecff : 0x78bcec);
+      tube(g, P(2), P(19), 1.7, 1.1, c); for (const [r, l] of [[8, 5], [13, 6.4]]) for (const q of [-1, 1]) tube(g, P(r), P(r + l * 0.75, q * l), 1.2, 0.7, c); g.ell(...P(20), 1.6, 1.8, 1.8, glow(0xe8faff)); }
+    for (let y = -5; y <= 5; y++) for (let z = -5; z <= 5; z++) if (Math.abs(z) <= 4.4 && Math.abs(y) + Math.abs(z) * 0.55 <= 5) g.box(3, y, 4 + z, 7, y, 4 + z, Math.abs(y) + Math.abs(z) < 2.6 ? glow(0xffffff) : z > 0 ? 0xa8dcff : 0x5aa4e0);
+    for (const [y, h, l, x] of [[-17, 15, -0.3, 0], [-11, 10, -0.1, 6], [17, 17, 0.3, 0], [11, 9, 0.15, 6], [0, 7, 0, 8], [-22, 8, -0.5, 4], [22, 8, 0.5, 4]]) for (let k = 0; k <= h; k += 0.6) { const w = 3 * (1 - k / h) + 0.3; for (let u = -w; u <= w; u += 0.7) g.box(x - w * 0.7, y + k * l + u, -21 + k, x + w * 0.7 - Math.abs(u) * 0.5, y + k * l + u, -21 + k, u < -w * 0.2 ? 0xf0fbff : u < w * 0.4 ? 0x9ad8f8 : 0x5a9cd8); }
+    g.ell(0, 0, -21, 10, 24, 1.8, 0xe8f6ff);
+  },
+  mech(g, m) {
+    // the Magic Armor, standing: plates over a stone frame, the pilot's light in the chest; 'zero': the last of them, white and gold and winged
+    const z0 = m === 'zero', P = z0 ? 0xe8e8f0 : 0x6a7890, D = z0 ? 0x9a9cb0 : 0x46526a, T = z0 ? GOLD[2] : 0xb8862a, L = glow(z0 ? 0x70f0ff : 0xffc050);
+    if (z0) for (const q of [-1, 1]) for (let k = 0; k < 4; k++) tube(g, [-6, q * 5, 10 - k * 2], [-8, q * (17 + k * 2.5 - (k > 2 ? 3 : 0)), 24 - k * 8.5], 1.6, 0.5, k % 2 ? GOLD[1] : glow(0x60d8ff));
+    for (const q of [-1, 1]) {
+      g.box(-3, q * 5 - 2, -19, 3, q * 5 + 2, -8, D); g.box(-4, q * 5.4 - 3, -20, 6, q * 5.4 + 3, -17, P); g.box(1, q * 5 - 3, -16, 4, q * 5 + 3, -9, P); g.box(4, q * 5 - 1, -13, 5, q * 5 + 1, -10, T);
+      g.ell(0, q * 12, 7, 5.4, 5.4, 5, P); g.box(4, q * 12 - 3, 6, 5, q * 12 + 3, 7, T); g.box(-2, q * 13.4 - 2, -3, 2, q * 13.4 + 2, 4, D); g.box(-3, q * 13.6 - 3, -10, 5, q * 13.6 + 3, -3, P); g.ell(3, q * 13.6, -12, 3.4, 3, 2.6, D);
+    }
+    g.box(-4, -5, -9, 4, 5, -4, D); g.box(-5, -8, -4, 5, 8, 10, P); g.box(5, -7, -2, 6, 7, 8, (x, y, z) => (Math.abs(y) + Math.abs(z - 3) < 9 ? P : D)); g.box(6, -6, 7, 7, 6, 8, T); g.ell(6, 0, 2.5, 1.6, 2.8, 2.8, L); g.ell(7, 0, 2.5, 1.2, 1.3, 1.3, glow(0xffffff));
+    g.box(-3, -4, 11, 4, 4, 18, P); g.box(5, -3, 14, 5, 3, 15, L); g.box(4, -4, 11, 5, 4, 12, D); g.box(-2, -1, 18, 5, 1, z0 ? 23 : 20, T); if (z0) for (const q of [-1, 1]) tube(g, [2, q * 3, 17], [0, q * 8, 24], 1, 0.4, GOLD[2]);
+  },
+  gatling(g, m) {
+    // six barrels and the stone rounds that go through them
+    const k = 0.42, M = m === 'gold' ? [0x9a7414, 0xe0b840, 0xfff0a0] : [0x3a4250, 0x6a7688, 0xb0bccc], at = (y, z) => z + y * k;
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU, X = Math.cos(a) * 4, Z = Math.sin(a) * 4; for (let y = -2; y <= 21; y += 0.6) g.ell(X, y, at(y, Z), 1.4, 0.6, 1.4, i % 2 ? M[1] : M[2]); g.ell(X, 21.6, at(21.6, Z), 0.8, 0.6, 0.8, 0x0c0c12); }
+    for (const y of [2, 11, 19]) for (let i = 0; i < 60; i++) { const a = (i / 60) * TAU; g.box(Math.cos(a) * 6, y, at(y, Math.sin(a) * 6), Math.cos(a) * 6, y + 1, at(y, Math.sin(a) * 6), M[0]); }
+    for (let y = -15; y <= -2; y += 0.6) g.ell(0, y, at(y, 0), 6.6, 0.8, 6.6, y > -4 || y < -13 ? M[2] : M[1]); tube(g, [2, -10, at(-10, 7)], [2, -14, at(-14, 14)], 1.2, 1.2, 0x5a3218); tube(g, [2, -14, at(-14, 14)], [2, -8, at(-8, 14)], 1.2, 1.2, 0x5a3218);
+    for (let i = 0; i < 9; i++) { const t = i / 8, y = -8 + t * 13, z = at(-8, -6) - Math.sin(t * 2.4) * 11 - t * 2; g.box(4, y - 1, z - 2, 7, y, z + 2, i % 2 ? 0x9a8a72 : 0xb8a68a); g.box(4, y - 1, z + 2, 7, y, z + 3, GOLD[1]); }
+    for (let i = 0; i < 9; i++) { const a = i * 0.7, r = 3 + (i % 3) * 2.4; g.ell(Math.cos(a) * r, 25 + (i % 4), at(25, Math.sin(a) * r), 0.6, 1.6, 1, glow(i % 2 ? 0xffe070 : 0xff9a28)); }
+  },
+  figurine(g, m) {
+    // carved as small as a hand and fussed over for a month: a girl in a wide hat with a staff
+    const s = m === 'gold' ? [0x9a7414, 0xd4a82a, 0xf8e070] : m === 'dark' ? [0x3e3a48, 0x5e5a6c, 0x8a869a] : [0x7c7060, 0xa89a84, 0xd4c8b0], F = (x, y, z) => s[(x * 3 + y * 5 + z * 7 + 300) % 11 < 2 ? 0 : z > 6 || x > 3 ? 2 : 1];
+    g.box(-8, -9, -19, 8, 9, -16, 0x5a3218); g.box(-7, -8, -15, 7, 8, -15, GOLD[1]);
+    for (let z = -14; z <= 2; z++) { const r = 6.6 - (z + 14) * 0.24; g.ell(0, 0, z, r, r, 0.4, F); } for (const q of [-1, 1]) { tube(g, [0, q * 3, 1], [3, q * 6, -5], 1.6, 1.4, F); tube(g, [-2, q * 3.4, 5], [-1, q * 5.4, -8], 1.5, 0.9, s[0]); }
+    g.ell(0, 0, 6, 4, 4.4, 4.2, F); for (const q of [-1, 1]) g.box(4, q * 1.8, 6, 4, q * 1.8, 7, s[0]); g.ell(0, 0, 9.4, 8.6, 9.6, 0.8, s[2]); for (let z = 10; z <= 20; z++) { const r = 5 * (1 - (z - 10) / 11); g.ell(-(z - 10) * 0.2, (z - 10) ** 2 * 0.03, z, r, r, 0.4, z < 12 ? s[0] : F); }
+    tube(g, [4, 7.4, -14], [4, 7.4, 13], 0.7, 0.7, s[0]); g.ell(4, 7.4, 15, 1.8, 1.8, 2, m === 'gold' ? glow(0xfff0a0) : s[2]);
+  },
+  eye(g) {
+    // the demon's eye: it saw that a moment ago
+    for (let y = -20; y <= 20; y++) { const h = 10.5 * (1 - (y / 20.5) ** 2) ** 0.8; for (let z = -h; z <= h; z++) { const r = Math.hypot(y, z), x = Math.round(Math.sqrt(Math.max(0, 1 - (y / 21) ** 2)) * 6), a = Math.atan2(z, y); let c = glow((y * 3 + z * 7 + 200) % 31 === 0 ? 0xff9090 : 0xf4e8f0); if (r < 9) c = glow(r > 8 ? 0x3a0a5a : Math.abs(y) < 1.3 && Math.abs(z) < 7.4 ? 0x0a0410 : Math.sin(a * 14) > 0.3 ? 0xff50a0 : r < 4.6 ? 0xffc060 : 0xb030e0); if (r < 9 && Math.hypot(y + 3, z - 4) < 1.6) c = glow(0xffffff); g.box(x - 2, y, z, x, y, z, c); } for (const q of [-1, 1]) { const z = q * (h + 1); g.box(3, y, z - 1, 7, y, z + 1, 0x1c1026); } }
+    for (let k = 0; k < 9; k++) { const y = -16 + k * 4, h = 10.5 * (1 - (y / 20.5) ** 2) ** 0.8 + 1; tube(g, [4, y, h], [2, y * 1.25, h + 7 - Math.abs(k - 4) * 0.6], 1.2, 0.4, 0x2a1838); }
+    for (const [y, z, l] of [[-22, -9, 7], [15, -12, 8], [-6, -16, 9]]) for (let t = 0; t < l; t++) g.box(0, y + t, z - Math.sin(t / l * 3) * 1.4, 0, y + t, z, glow(0x8a30c0));
+  },
+  echo(g) {
+    // where they were, where they were after that, and where they are; the arrow has gone through the first two
+    const man = (Y, l, C, X) => { const c = (x, y, z) => glow(C[(z + 60) % 6 < 1 ? 0 : 1]); tube(g, [X, Y, 12], [X, Y, 12], 3.4, 3.4, c); tube(g, [X, Y + l, 7], [X, Y + l * 2, -3], 3.4, 2.8, c); tube(g, [X, Y + l * 2, -4], [X, Y + 5 + l, -11], 1.9, 1.5, c); tube(g, [X, Y + 5 + l, -11], [X, Y + 3 + l, -18], 1.5, 1.4, c); tube(g, [X, Y + l * 2, -4], [X, Y - 5 + l, -10], 1.9, 1.5, c); tube(g, [X, Y - 5 + l, -10], [X, Y - 9 + l, -17], 1.5, 1.4, c); tube(g, [X, Y + l, 6], [X, Y + 7, 1], 1.5, 1.2, c); tube(g, [X, Y + l, 6], [X, Y - 6, 2], 1.5, 1.2, c); };
+    man(-16, -0.6, [0x24386a, 0x2c4888], -7); man(-3, -1, [0x3464c0, 0x4080e0], -1); man(13, -1.6, [0xffffff, 0xb0f0ff], 6);
+    tube(g, [2, -26, 5], [2, 4, 5], 0.7, 0.7, 0x9a7048); for (let k = 0; k < 6; k++) g.box(2, 4 + k, 5 - (5 - k) * 0.5, 2, 4 + k, 5 + (5 - k) * 0.5, IRON[2]); for (let k = 0; k < 6; k++) g.box(2, -26 + k, 5 - 2.4 + k * 0.2, 2, -26 + k, 5 + 2.4 - k * 0.2, 0xd03040);
+  },
+  scope(g) {
+    // a very long way off, and in the middle of the glass
+    for (let y = -20; y <= 20; y++) for (let z = -20; z <= 20; z++) { const d = Math.hypot(y, z); if (d > 20) continue; if (d > 16.6) { g.box(-1, y, z, d > 18.6 ? 2 : 4, y, z, d > 18.6 ? 0x2a2e38 : d > 17.6 ? 0x7a8292 : 0x14161c); continue; }
+      const hill = -3 + Math.sin(y * 0.24 + 1) * 3, near = -9 + Math.sin(y * 0.17 + 3) * 3; g.set(0, y, z, glow(z < near ? 0x2c5a34 : z < hill ? 0x4a7aa0 : z > 9 ? 0x6ab0f0 : z > 3 ? 0x94ccf8 : 0xc8e8ff)); }
+    g.box(1, -2, -2, 1, 2, 5, 0x5a4a58); for (const y of [-2, 0, 2]) g.box(1, y, 6, 1, y, 6, 0x5a4a58); g.box(1, 0, 6, 1, 0, 9, 0x3a2a30); g.box(1, 1, 8, 1, 3, 9, 0xe03040);
+    for (let k = 4; k <= 16; k++) for (const [y, z] of [[k, 0], [-k, 0], [0, k], [0, -k]]) g.box(2, y, z + 1, 2, y, z + 1, glow(0xff3050)); for (let i = 0; i < 60; i++) { const a = (i / 60) * TAU; g.set(2, Math.round(Math.cos(a) * 9), Math.round(1 + Math.sin(a) * 9), glow(0xff3050)); }
+  },
+  slug(g) {
+    // one stone, pressed as hard as stone will go, and the air it has already broken
+    const A = 0.5, c = Math.cos(A), s = Math.sin(A), U = (i, v) => [i * c - v * s, i * s + v * c];
+    for (const [i, r, col] of [[-6, 11, 0xffffff], [-15, 14, 0xa0d8ff], [-24, 16, 0x5a90d0]]) for (let k = 0; k < 130; k++) { const a = (k / 130) * TAU, [y, z] = U(i + Math.cos(a) * r * 0.28, Math.sin(a) * r); g.ell(Math.cos(a) * r * 0.8, y, z, 0.6, 0.7, 0.7, glow(col)); }
+    for (let i = -10; i <= 19; i += 0.5) { const t = (i + 10) / 29, r = t < 0.5 ? 6.4 : 6.4 * Math.sqrt(Math.max(0, 1 - ((t - 0.5) / 0.5) ** 2)), [y, z] = U(i, 0); g.ell(4, y, z, r, r, r * 0.9, (X, Y, Z) => (t > 0.86 ? glow(0xfff0b0) : t > 0.74 ? glow(0xff9a28) : (Math.floor(i * 0.5) + Math.floor((Z - Y) * 0.22) + 90) % 5 === 0 ? 0x4a4c58 : (X + Y * 3 + Z + 300) % 7 < 2 ? 0x8a8c98 : (Z > z ? 0xb8bac6 : 0x9a9ca8))); }
+    for (let k = 0; k < 14; k++) { const [y, z] = U(-12 - (k * 7) % 20, ((k * 5) % 19) - 9); g.ell(3, y, z, 1, 1 + (k % 2), 1, k % 3 ? 0x8a7a64 : glow(0xffc060)); }
+  },
+  absorb(g) {
+    // a black stone in a gold setting, and somebody's spell going into it
+    for (let k = 0; k < 5; k++) for (let i = 0; i <= 70; i++) { const t = i / 70, a = (k / 5) * TAU + t * 2.3, r = 25 * (1 - t) + 7, w = 0.5 + Math.sin(t * Math.PI * 0.8) * 1.6; g.ell(2 + (1 - t) * 3, Math.cos(a) * r, Math.sin(a) * r, 0.7, w, w, glow([0x60e0ff, 0xff70c0, 0xffd060, 0x80ff90, 0xb080ff][k])); }
+    for (let y = -10; y <= 10; y++) for (let z = -10; z <= 10; z++) { const d = Math.max(Math.abs(y), Math.abs(z), (Math.abs(y) + Math.abs(z)) * 0.72); if (d > 10) continue; const x = Math.round(5 + (d > 7 ? 0 : (7 - d) * 0.5)); if (d > 8) g.box(2, y, z, 6, y, z, d > 9 ? GOLD[0] : GOLD[2]); else g.box(2, y, z, x, y, z, Math.hypot(y + 3, z - 3) < 1.6 ? glow(0xffffff) : y + z * 1.6 > 6 ? 0x4a3a78 : (y - z + 40) % 9 < 1 ? glow(0x7a40d0) : 0x140e24); }
+    for (const [y, z] of [[10, 10], [-10, 10], [10, -10], [-10, -10]]) g.ell(4, y * 0.8, z * 0.8, 2, 1.8, 1.8, GOLD[1]);
+  },
+  maw(g) {
+    // it has swallowed the spell whole and is looking for another
+    for (let k = 0; k < 220; k++) { const a = (k / 220) * TAU; for (let r = 13; r <= 20; r++) { const y = Math.cos(a) * r * 1.08, z = Math.sin(a) * r; g.ell((20 - Math.abs(r - 16) * 1.6) * 0.4 - 3, y, z, 1.4, 0.7, 0.7, (Math.floor(k / 8) + r) % 3 === 0 ? 0x1c4a46 : (Math.floor(k / 8) + r) % 3 === 1 ? 0x2c7068 : 0x3e9484); } }
+    for (let y = -14; y <= 14; y++) for (let z = -13; z <= 13; z++) { const d = Math.hypot(y / 1.08, z); if (d < 13.4) g.set(-4, y, z, d > 10 ? 0x7a1838 : d > 7 ? 0x4a0c28 : 0x180410); }
+    for (let k = 0; k < 14; k++) { const a = (k / 14) * TAU + 0.2, l = k % 2 ? 5 : 7.5; for (let t = 0; t <= 1; t += 0.06) { const r = 14 - t * l; g.ell(4 + t * 2, Math.cos(a) * r * 1.08, Math.sin(a) * r, 0.7, 1.9 * (1 - t), 1.9 * (1 - t), 0xfff8ea); } }
+    const S = off(g, -1, 0, 0); sigil(S, 5.6, 0, glow(0xffffff), glow(0x60e0ff), 5); for (let k = 0; k < 10; k++) { const a = k * 2.4, r = 6 + (k % 4); g.set(1, Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r), glow(k % 2 ? 0x60e0ff : 0xffffff)); }
+    for (const q of [-1, 1]) { g.ell(4, q * 14, 15, 3, 3.6, 3, 0x2c7068); g.ell(6.6, q * 14, 15.4, 1, 2, 1.6, glow(0xffd040)); g.box(8, q * 14, 14, 8, q * 14, 17, 0x101010); }
   },
   moon(g, m) { const c = { gold: 0xffe080, silver: 0xd8e8ff, violet: 0xff80e0 }[m] || 0xffe080; for (let y = -10; y <= 10; y++) for (let z = -10; z <= 10; z++) if (Math.hypot(y, z) <= 10.2 && Math.hypot(y - 5, z - 2) > 8.6) for (const x of [0, 1]) g.set(x, y, z, x ? glow(c) : dark(c, 0.7)); },
   horns(g, m) {

@@ -1,3 +1,4 @@
+import { setRevealed } from "../render/entoma.js";
 // Presents a Battle in the voxel world. The rules are turn-based; the presentation never stands still:
 // units hold a breathing combat stance and keep their eyes on the enemy, moves are one smooth run, blows
 // lunge in and land with an impact freeze, sparks and camera shake, spells gather and fly, the camera
@@ -1609,6 +1610,7 @@ export class BattleView {
         else { m.position.copy(bm.position); m.position.y += (bm.userData.height || 1.6) * 0.55; ud.yawT = bm.userData.yawT ?? bm.rotation.y; }
       }
       const sv = this.sv(u), has = (id) => sv.statuses.some((x) => x.id === id); // what has been shown so far
+      if (ud.entoma) setRevealed(m, sv.hp * 2 <= u.maxHp);
       const disabled = sv.statuses.some((s) => s.id === 'sleep' || s.id === 'stun' || s.id === 'frozen');
       if (!ud.anim && !ud.dead && u.alive && !ud.act) ud.yawT = Math.atan2(u.fx || 0, u.fz || 1);
       // (less the turn a teleport gives it, which is added back after: render/warp.js warpShape)

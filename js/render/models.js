@@ -1,3 +1,4 @@
+import {entoma} from './entoma.js';
 // Voxel character and monster models built from small voxel grids, with simple procedural animation.
 import { newArmClassic } from './newarms.js';
 import * as THREE from '../../vendor/three/three.module.min.js';
@@ -823,6 +824,7 @@ export function animate(model, dt, state, speed = 1) {
   const t = u.t;
   if (u.act) { u.act.t += dt; if (u.act.t > u.act.dur) u.act = null; }
   const act = u.act;
+  if(u.entoma?.maw.visible)u.entoma.legs.forEach((leg,i)=>{leg.rotation.x=.055*Math.sin(3*t+i)+(act?.dur ? .38*Math.sin(Math.PI*act.t/act.dur):0);});
   if (u.flash > 0) { u.flash -= dt; for (const m of matsOf(model)) { m.emissive.setRGB(Math.max(0, u.flash) * 3, Math.max(0, u.flash) * 0.6, Math.max(0, u.flash) * 0.6); if (u.flash <= 0) m.emissive.setRGB(u.glow?.[0] || 0, u.glow?.[1] || 0, u.glow?.[2] || 0); } }
   if(R.kind==='gel'){
     const moving=state==='walk'||state==='run',jump=moving?Math.abs(Math.sin(t*7)):0;
@@ -1537,6 +1539,7 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
+  if(name==='entoma'||name==='entoma_true')return entoma(classicHumanoid({race:'human',sex:'f',scale:.79,armor:'cloth',weapon:'none'}),Grid,cached,S/3,name==='entoma_true');
   if (GREY_LOOKS.includes(name)) return greyPreset(name);
   if(['magic_frame','magic_frame_one','magic_frame_two','magic_frame_three','magic_frame_zero','magic_frame_azuth'].includes(name))return greyPreset(name,name.slice(12)||'one');
   if(name==='rimuru') return tempestGel();

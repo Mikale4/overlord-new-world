@@ -3679,6 +3679,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **the Floor Guardians and the Overseer:** Albedo, Shalltear, Gargantua, Cocytus, Aura, Mare, Demiurge, Victim,
     Sebas and Pandora's Actor;
   - **all seven Pleiades:** Yuri, Lupusregina, Narberal, CZ, Solution, Entoma and Aureole Omega;
+  - Entoma wears a red-eyed mask and a pleated kimono. At half health or below in battle, her eight eyes and four jointed limbs show. This is a visual change only.
   - **the Ninth Floor:** Pestonya the head maid, the Head Chef, the Sous Chef at the bar, the Forty-One General
     Maids and Tuare;
   - **the General Maids by name:** Cixous, Foire, Increment, Lumière, Decrement, Fith, Foth and Etoile, each with a

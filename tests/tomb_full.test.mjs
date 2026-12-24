@@ -156,7 +156,7 @@ test('Ainz pairs them himself: a party at his feet hears the clock, and does not
   for (let seed = 1; seed <= 6; seed++) {
     const { b, T, F, said } = fight('ainz', 'troll', 4, { dist: 3, lvl: 95, seed });
     for (const f of F) f.maxHp = f.hp = 60000;
-    for (let g = 0; g < 80 && b.state === 'active' && T.turnsTaken !== 7; g++) { const u = b.next(); if (!u) break; b.events.length = 0; if (u === T) b.runAI(u); else b.endTurn(u, true); }
+    for (let g = 0; g < 140 && b.state === 'active' && T.turnsTaken !== 12; g++) { const u = b.next(); if (!u) break; b.events.length = 0; if (u === T) b.runAI(u); else b.endTurn(u, true); }
     if (said.some((e) => e.type === 'toll' && !e.tick && e.left)) toll++;
     if (F.filter((f) => !f.alive).length >= 2) gone++;
   }

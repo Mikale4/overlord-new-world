@@ -736,7 +736,7 @@ export const BattleAI = {
         let v = Math.min(exp, t.hp);
         if (ab.execute && !t.boss && t.hp - exp < t.maxHp * ab.execute) v = t.hp;
         if (ab.slay && exp < t.hp) { // instant death, by levels (combat.js slayOdds); with the Goal of All Life behind it, death all the same some rounds later (rpg/tombarts.js)
-          const c = this.slayOdds(u, t, ab), late = this.has(u, 'eclipse') && !this.bearsWorldItem(t) && !this.has(t, 'deathclock') ? (1 - c) * Math.max(0.2, 1 - 0.12 * (CLOCK[id] || 3)) : 0;
+          const c = this.slayOdds(u, t, ab), late = this.has(u, 'eclipse') && !this.bearsWorldItem(t) && !this.has(t, 'deathclock') ? (1 - c) * Math.max(0.2, 1 - 0.05 * (CLOCK[id] || 6)) : 0;
           v += (t.hp - exp) * (c + late);
         }
         if (v < t.hp && t.statuses.some((x) => x.id === 'deathclock' && x.turns < 3)) v *= 0.6; // dying already: better spent on the others

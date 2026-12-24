@@ -118,7 +118,7 @@ export const TombArts = {
     if (!t.alive || t.prop) return;
     if (this.bearsWorldItem(t)) { this.emit({ type: 'immune', uid: t.uid, text: `The World Item ${t.name} bears turns the clock aside.` }); return; }
     if (this.has(t, 'deathclock')) return;
-    const n = CLOCK[id] || 3;
+    const n = CLOCK[id] || 6;
     t.statuses.push({ id: 'deathclock', turns: n, value: n, src: u.uid });
     this.emit({ type: 'toll', uid: t.uid, left: n, of: n, text: `A clock opens over ${t.name}. In ${n} round${n > 1 ? 's' : ''} ${t.name} dies. (The Goal of All Life Is Death)` });
   },

@@ -87,7 +87,7 @@ arcane, or the staff's own element where it has one (Winter's Breath: cold); two
 To follow from it when building: the Monk's Flurry of Blows and Rising Dragon take bare fists only, the Ash Quarterstaff stops
 being a melee staff, and Mare's Full Swing stays his own skill.
 
-**Hand axes are thrown:** ranged weapons, still slashing, half Strength and half Dexterity. (draft) Reach 3 cells, and they still
+**Hand axes are thrown:** ranged weapons, still slashing, half Strength and half Dexterity. They reach 3 cells, and they still
 count as a melee weapon up close, so a Warrior's melee skills keep working with them.
 
 **Every instrument is ranged and does sound damage** (today 12 of the 19 are swung for blunt damage).
@@ -98,7 +98,7 @@ count as a melee weapon up close, so a Warrior's melee skills keep working with 
 | Scepter | Wisdom | Holy | Cleric and Druid lines |
 | Rapier | Dexterity | Piercing | Duelist |
 | Scythe | Half Strength, half Intelligence | Slashing | Grim Reaper, Black Mage |
-| Javelin (thrown; (draft) also melee up close, like a hand axe) | Half Strength, half Dexterity | Piercing | Javelineer |
+| Javelin (thrown, and melee up close, like a hand axe) | Half Strength, half Dexterity | Piercing | Javelineer |
 | Warhammer | Strength | Blunt | Engineer, Forge Warrior |
 | Crystal Orb | Half Intelligence, half Wisdom | Arcane | Seer |
 | Grimoire | Intelligence | Arcane | All the mages |

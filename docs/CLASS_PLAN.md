@@ -394,9 +394,16 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
     **She is already an Archmage when the player meets her** (the owner's rule: it is the road she took herself): Arcane Mage 15, Elemental Mage 10,
     Archmage 5, and the rest of her starting levels (73 today) in her own classes. After she is recruited, the player may rebuild her.
     (review) Every advancement of the three is open to her, Chronomancer and Illusionist too. No other generic base (no Cleric, Black Mage or weapon class).
-  - Her own: all nine, 80 levels. They do not count against her one generic true awakening, and must not ask for Arcane Mage or Archmage, or she would be
-    bound to that road. (suggested, not answered) Three lines: Elementalist 15, Mana Specialist 10, Ancient Magus 5; Scholar of Magic 15, Arcane Researcher 10,
-    Grand Magus 5; and, once either is finished, Magical Theorist 10, Master of Dispelling 5, Transcendent Mage 5.
+  - Her own: three bases, each with three advancements and their awakenings, as every job has (the owner's rule). They must not ask for Arcane Mage or
+    Archmage, or she would be bound to that road. "Elementalist" is called **Battle Mage** (approved; the id stays `elementalist`).
+    | Base (15) | Advancement (10) → true awakening (5) |
+    |---|---|
+    | Battle Mage | Mana Specialist → Ancient Magus; Demonbane → The Slayer (new); Stormfire Mage → Cataclysm Mage (new) |
+    | Scholar of Magic | Arcane Researcher → Grand Magus; Grimoire Collector → Living Library (new); Folk Mage → Flamme's Heir (new) |
+    | Magical Theorist | Master of Dispelling → Transcendent Mage; Barrier Mage → Warden of Ages (new); Spell Architect → Origin Mage (new) |
+    (suggested, not answered) The twelve new names. (review) Magical Theorist goes from 10 levels to 15, and Master of Dispelling from 5 to 10. The usual rules
+    hold among her own classes as they do among the generic ones: all three bases may be maxed, advancements from one of them, one true awakening. So she can
+    have three true awakenings: one generic, one of her own, one of the elf's (30 + 30 + 30 levels, and 10 left over).
   - Race: she is an elf like any other, with no race of her own: Elf 15, then any one of the elf's three lines (Wood Elf, High Elf, Grove Keeper) and its
     awakening. (review) High Elf and Ancient Elf is what she takes unless the player chooses otherwise.
   - She keeps her own looks whatever elf line she takes (the evolved elf bodies are not used on her). The 10% HP her one Warrior level gave moves into her own classes.

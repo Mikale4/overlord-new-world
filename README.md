@@ -5946,7 +5946,7 @@ In solo worlds the flowers remain on open grass. In co-op the display is local.
 
 **Her build** (the owner's choice; the levels and classes are this game's own): she starts at **level 73**, and
 joins you as she is: Warrior 1 (Brawn: +10% HP), Alchemist 1, Arcane Magic Caster 15, Scholar of Magic 15,
-Elementalist 15, Mana Specialist 10, Archmage 5, Ancient Magus 5 and Arcane Researcher 6, with the attribute points of
+Battle Mage 15, Mana Specialist 10, Archmage 5, Ancient Magus 5 and Arcane Researcher 6, with the attribute points of
 levels 68 and 72 in Constitution. Her own kit is unchanged (her staff, her coat, boots and her drops). That is
 **689 HP and 1,443 MP** at full health (she had 488 HP at level 65). Her levels after that go on along her studies.
 A Frieren still on her road in a save from before is rebuilt this way once when the save loads: her total level is
@@ -5963,7 +5963,7 @@ Turning it off selects her original model.
 
 Her level 65 elf build, 42 starting abilities, equipment, dialogue, routes and
 balance are this game's interpretation. Her path of study is hers alone: Scholar of
-Magic, Mana Specialist, Elementalist, Arcane Researcher, Ancient Magus, Grand
+Magic, Mana Specialist, Battle Mage, Arcane Researcher, Ancient Magus, Grand
 Magus, Magical Theorist, Spellbreaker and Transcendent Mage are not offered to
 anyone else (the Archmage stays open to any mage who earns it). A character who
 took one of them on an older save has those levels handed back to choose again

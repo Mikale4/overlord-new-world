@@ -108,7 +108,7 @@ export const CLASSES = {
   // ---------------- Rare jobs ----------------
   sword_saint: { name: 'Sword Saint', tier: 'rare', max: 5, hp: 12, sp: 5, bab: 0.8, growth: { dex: 0.5, str: 0.5 }, armor: 'medium', weapons: 'martial',
     req: [{ cls: 'swordmaster', lvl: 8 }, { level: 35 }, { deed: 'boss_kills', n: 5, text: 'Defeat 5 powerful foes (bosses)' }], grants: { 1: ['sixfold_slash'], 3: ['flow_accel'] }, desc: 'A sword beyond human limits.' },
-  elementalist: { only: 'frieren', name: 'Elementalist', tier: 'advanced', max: 15, hp: 4, mp: 6, bab: 0.25, growth: { int: 0.45, wis: 0.35 }, armor: 'cloth', weapons: 'simple', caster: 'arcane',
+  elementalist: { only: 'frieren', name: 'Battle Mage', tier: 'advanced', max: 15, hp: 4, mp: 6, bab: 0.25, growth: { int: 0.45, wis: 0.35 }, armor: 'cloth', weapons: 'simple', caster: 'arcane',
     req: [{ cls: 'magic_scholar', lvl: 13 }], grants: {1: ['iceball'], 4: ['thunderball'], 8: ['electrosphere'], 11: ['flamewing'], 15: ['napalm']}, desc: 'Turn frost, lightning and flame against groups.' },
   magic_scholar: { only: 'frieren', name: 'Scholar of Magic', tier: 'advanced', max: 15, hp: 4, mp: 6, bab: 0.25, growth: { int: 0.45, wis: 0.35 }, armor: 'cloth', weapons: 'simple', caster: 'arcane',
     req: [{ cls: 'mage', lvl: 15 }], grants: {1: ['flower_field'], 4: ['mana_sight'], 8: ['fly'], 11: ['clairvoyance'], 15: ['locate_object']}, desc: 'Study practical magic, from tending flowers to finding lost things.' },

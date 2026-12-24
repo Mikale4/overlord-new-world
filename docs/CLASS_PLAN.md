@@ -16,7 +16,7 @@ Rows marked (draft) were heard or suggested and are still to be read back to the
 - **Bodies:** every racial advancement and awakening has its own model, for all 15 races. Jobs do not change the body.
 - **Names:** advancements and awakenings have a male and a female name where it makes sense (listed below). Names must be ones an average player understands at a glance, and an awakening should not repeat the
   advancement's word.
-- **Guests keep everything they have** (Frieren, Trap Trick, Rudeus and the rest). "Vampire Hunter" is kept free for a future
+- **Guests have only their own classes** (Frieren, Trap Trick, Rudeus, Rimuru: see "Guests and story companions"). "Vampire Hunter" is kept free for a future
   guest of the owner's.
 - Existing characters and saves must keep working (how: still to settle).
 
@@ -320,7 +320,32 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
 - Once, and only if they want it, they may change over: every level comes back, and they pick a new line of the same level without needing
   mentors for it. After that they play by the new rules. Those who never change over keep the old classes and skills for good.
 - A level 100 build in the new system: the race line (30) + one full job line (50) + 20 more in other base jobs.
-- Guests and people who joined you (Frieren, Trap Trick, Rudeus, Hamsuke, Clementine and the rest) keep what they have.
+
+## Guests and story companions (the owner's rules)
+- **Guests have only classes of their own, 100 levels of them.** No generic class. At level 100 they have all of it, so there is nothing to mix.
+  | Guest | Own levels today | To do |
+  |---|---|---|
+  | Rimuru | 100 | nothing |
+  | Trap Trick | 120 | nothing |
+  | Frieren | 80 (the rest is Arcane Magic Caster 15, Archmage 5, Warrior 1, Alchemist 1) | (suggested) Flamme's Apprentice 15 as her first class, Demon Slayer 5 as her last: 100 |
+  | Rudeus | 85 (the rest is Arcane Magic Caster 15) | (suggested) Water Mage 15 as his first class: 100 |
+  Whatever the generic classes gave them (spells, and Frieren's +10% HP from Warrior) moves into the new ones, so nobody gets weaker.
+- **Story companions get only classes that make sense for them,** in a fixed build to level 100: their levels go in by themselves, with no
+  mixing. (suggested) What each is built around:
+  | Who | Line |
+  |---|---|
+  | Brain | Swordsman, Samurai, Sword Saint |
+  | Clementine | Thief, Assassin, Nightblade |
+  | Hamsuke | her own beast line, and Warrior |
+  | Zenberu | Martial Artist, Monk, Enlightened One, and his lizardman line |
+  | Hekkeran | Warrior, Weapon Master, Thousand Arms |
+  | Imina, Lukrut | Ranger, Sharpshooter, Skypiercer |
+  | Roberdyck | Cleric, Priest, Saint |
+  | Arche, Ninya | Arcane Mage, Elemental Mage, Archmage |
+  | Peter | Knight, Defender, Aegis |
+  | Dyne | Druid, Shaman, Spiritwalker |
+  | Gondo | Dwarf, Runesmith, Runelord, and Engineer, Artificer, Forgemaster |
+- Those already with a player change over at the same level, keeping their gear and what they learned.
 
 ## Still to do
 1. (equipment is settled)

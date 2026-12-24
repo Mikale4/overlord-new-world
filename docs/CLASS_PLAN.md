@@ -97,12 +97,14 @@ count as a melee weapon up close, so a Warrior's melee skills keep working with 
 |---|---|---|---|
 | Scepter | Wisdom | Holy | Cleric and Druid lines |
 | Rapier | Dexterity | Piercing | Duelist |
-| Scythe | Half Strength, half Intelligence | Slashing | Grim Reaper, Black Mage |
+| Scythe (melee, reach 2 like a halberd) | Half Strength, half Intelligence | Slashing | Grim Reaper, Black Mage |
 | Javelin (thrown, and melee up close, like a hand axe) | Half Strength, half Dexterity | Piercing | Javelineer |
 | Warhammer | Strength | Blunt | Engineer, Forge Warrior |
 | Crystal Orb | Half Intelligence, half Wisdom | Arcane | Seer |
 | Grimoire | Intelligence | Arcane | All the mages |
 | War Fans | Half Dexterity, half Charisma | Slashing | Dancer |
+
+(draft) Rapier, warhammer, scepter and war fans strike up close; the crystal orb and grimoire are ranged.
 
 (draft) A Grappler's throws and slams use Strength; punches stay on Dexterity.
 

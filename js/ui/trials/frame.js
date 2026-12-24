@@ -14,6 +14,7 @@ import { TREE_CLASSES } from '../../data/tree.js';
 import { nameOf } from '../../sim/mentors.js';
 import { TRIALS } from '../../sim/trials.js';
 import { PUZZLES } from '../../sim/puzzles.js';
+import { MAKE_OF } from '../../data/trialwords.js';
 import { RNG, hash2 } from '../../core/math.js';
 import { B } from '../../data/blocks.js';
 import { FIELD } from './field.js';
@@ -30,7 +31,7 @@ const loadCSS = () => (css ||= new Promise((res) => { const l = document.createE
 
 export class TrialFrame {
   constructor(ui, o) {
-    this.ui = ui; this.g = ui.g; this.o = o; this.id = o.id; this.m = MENTORS[o.id]; this.tier = o.tier; this.npc = o.npc; this.test = o.test || this.m.test;
+    this.ui = ui; this.g = ui.g; this.o = o; this.id = o.id; this.m = MENTORS[o.id]; this.tier = o.tier; this.npc = o.npc; this.test = o.test || this.m.test; this.timed = !!TRIALS[this.test]; this.theme = o.theme || MAKE_OF[o.id] || 'potion';
     this.phase = 'curtain'; this.t = 0; this.speed = 1; this.stats = new Map(); this.pops = []; this.held = new Set();
     const g = this.g;
     ui.close?.(true); g.mode = 'trial'; ui.hideHUD(); g.input.clearMove?.(); document.body.classList.add('trialon');
@@ -48,7 +49,7 @@ export class TrialFrame {
   // the place, the figures, the rules
   build() {
     const seed = this.o.seed ?? (Math.random() * 1e9) | 0, rng = new RNG(seed), Rules = TRIALS[this.test] || PUZZLES[this.test], rec = this.o.rec || {};
-    const args = { rhythm: [undefined], stealth: [null], riddle: [{ asked: rec.asked }], read: [{ asked: rec.asked }], make: [{ theme: this.o.theme }] }[this.test] || [];
+    const args = { rhythm: [undefined], stealth: [null], riddle: [{ asked: rec.asked }], read: [{ asked: rec.asked }], make: [{ theme: this.theme }] }[this.test] || [];
     try {
       this.rules = new Rules(this.tier, rng, ...args);
       this.scr = new SCREENS[this.test](this, this.rules);
@@ -84,7 +85,7 @@ export class TrialFrame {
   }
   go() {
     if (this.phase !== 'card') return;
-    this.hide(); this.phase = 'count'; this.count = this.rules.step ? 1.9 : 0.01; this.g.sfx?.('confirm');
+    this.hide(); this.phase = 'count'; this.count = this.timed ? 1.9 : 0.01; this.g.sfx?.('confirm');
     this.fit(); this.scr.begin?.();
   }
   askQuit() {
@@ -99,11 +100,11 @@ export class TrialFrame {
   resume() { this.phase = this.was || 'play'; this.hide(); }
   finish() {
     if (this.phase === 'over') return;
-    this.phase = 'over'; const o = this.rules.over; this.overT = 0; this.wait = this.rules.step ? 1.5 : 0.5; this.scr.ended(o.pass);
+    this.phase = 'over'; const o = this.rules.over; this.overT = 0; this.wait = this.timed ? 1.5 : 0.9; this.scr.ended(o.pass);
     this.g.sfx?.(o.pass ? 'quest' : 'error');
   }
   result() {
-    const o = this.rules.over; this.shown = true;
+    const o = this.rules.over; this.shown = true; this.root.classList.add('done');
     this.show(`<div class="tr-seal ${o.pass ? 'yes' : 'no'}">${icon(o.pass ? 'check' : 'hourglass')}</div><div class="tr-in"><h2>${o.pass ? 'You passed' : 'Not this time'}</h2><p>${esc(o.how)}</p><div class="row"><button class="btn primary big" data-end>Go to ${esc(this.m.name.split(' ').length > 2 ? this.m.name.split(' ').slice(-2).join(' ') : this.m.name)}</button></div></div>`, 'end');
     $('[data-end]', this.card).addEventListener('click', () => this.close(o));
   }
@@ -114,7 +115,7 @@ export class TrialFrame {
     try { this.scr?.gone?.(); this.stage?.dispose(); } catch (e) { console.error(e); }
     this.root.remove(); document.body.classList.remove('trialon');
     this.ui.trial = null; this.g.mode = 'explore'; this.ui.showHUD?.();
-    if (res) this.o.done?.({ pass: !!res.pass, how: res.how }); else this.o.left?.();
+    if (res) this.o.done?.({ pass: !!res.pass, how: res.how, asked: this.rules?.asked }); else this.o.left?.();
   }
 
   // ---------------------------------------------------------------- the bar, the numbers, words that float
@@ -138,7 +139,7 @@ export class TrialFrame {
     const up = (e) => { if (!this.held.delete(e.pointerId)) return; if (this.phase === 'play') this.scr.lift(...at(e), e); };
     L.addEventListener('pointerup', up); L.addEventListener('pointercancel', up);
     this.root.addEventListener('contextmenu', (e) => e.preventDefault());
-    this.root.addEventListener('touchmove', (e) => { if (!e.target.closest('.tr-scroll')) e.preventDefault(); }, { passive: false });
+    this.root.addEventListener('touchmove', (e) => { if (!e.target.closest('.tr-panel, .tr-card')) e.preventDefault(); }, { passive: false });
   }
   // a button that acts the moment it is touched, not when it is let go
   press(node, fn, up = null) { node.addEventListener('pointerdown', (e) => { e.preventDefault(); this.g.sound?.unlock?.(); if (this.phase === 'play' && !node.disabled) { node.classList.add('down'); fn(e); } }); const off = () => { if (node.classList.contains('down')) { node.classList.remove('down'); up?.(); } }; for (const k of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(k, off); }
@@ -153,8 +154,8 @@ export class TrialFrame {
     if (this.phase === 'paused') return;
     if (this.phase === 'count') {
       const a = Math.ceil(this.count / 0.6); this.count -= dt; const b = Math.ceil(this.count / 0.6);
-      if (this.rules.step && a !== b && b > 0) { this.popAt(innerWidth / 2, innerHeight * 0.4, String(b), 'big'); this.scr.tone({ f: 520, type: 'triangle', d: 0.12, g: 0.07 }); }
-      if (this.count <= 0) { this.phase = 'play'; if (this.rules.step) { this.popAt(innerWidth / 2, innerHeight * 0.4, 'Go!', 'big go'); this.scr.tone({ f: 784, type: 'triangle', d: 0.25, g: 0.08 }); } }
+      if (this.timed && a !== b && b > 0) { this.popAt(innerWidth / 2, innerHeight * 0.4, String(b), 'big'); this.scr.tone({ f: 520, type: 'triangle', d: 0.12, g: 0.07 }); }
+      if (this.count <= 0) { this.phase = 'play'; if (this.timed) { this.popAt(innerWidth / 2, innerHeight * 0.4, 'Go!', 'big go'); this.scr.tone({ f: 784, type: 'triangle', d: 0.25, g: 0.08 }); } }
     }
     if (this.phase === 'play') {
       for (const k of inp.pressed) this.scr.key(k);

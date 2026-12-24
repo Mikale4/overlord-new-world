@@ -237,12 +237,12 @@ export function won(g, battle) {
 export function beginTest(g, n, id, step) {
   g.ui.close?.(true); g.endTalk(); if (g.mode === 'dialogue') g.mode = 'explore';
   if (MENTORS[id].test === 'duel') return duel(g, n, id, step);
-  return g.ui.openMentorTest({ id, tier: step.tier, cls: step.cls, npc: n, words: M.words(id), done: (res) => tested(g, n, id, step, res) });
+  return g.ui.openMentorTest({ id, tier: step.tier, cls: step.cls, npc: n, words: M.words(id), rec: M.rec(g.S, id), done: (res) => tested(g, n, id, step, res) });
 }
 // How it went, said by them. res: { pass, how } (how: a few words on the score)
 export function tested(g, n, id, step, res) {
   const S = g.S, c = pc(g), W = M.words(id), T = step.tier === 2 ? W.wake?.test : W.test, day = dayOf(S.t);
-  M.sat(S, id, res.pass, res.how);
+  const R = M.sat(S, id, res.pass, res.how); if (res.asked?.length) R.asked = [...new Set([...(R.asked || []), ...res.asked])].slice(-24); // (not the same riddles twice running)
   const node = { who: n.name, sub: '', text: '', opts: [] };
   if (res.pass) {
     teach(c, step.cls);

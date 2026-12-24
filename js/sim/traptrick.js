@@ -10,6 +10,8 @@ import { TRICK_ID, TRICK_BUILD, TRICK_PATH, TRICK_CLASSES } from '../data/trick.
 import { CLASSES } from '../data/classes.js';
 import { RNG, hashStr } from '../core/math.js';
 import { dayOf, hourOf } from './time.js';
+import { onRoad, keepSkills, oldKnown } from '../rpg/guests.js';
+import { guestNext } from '../rpg/tree.js';
 
 export const TT_ID = TRICK_ID;
 // She is a different level in every world: 18 to 23 on the first day (from the world's own seed, so a co-op world's
@@ -49,6 +51,7 @@ export function ttHauntNow(S, n = S?.npcs?.[TT_ID]) {
 // Her next level while she travels alone: the first step of her road not yet reached whose gate is open (data/trick.js
 // TRICK_BUILD), or past it, her first open class.
 export function trickNext(c) {
+  if (onRoad(c)) return guestNext(c); // (under the class tree: her road through it, data/guests.js)
   for (const [id, to] of TRICK_BUILD) if ((c.classes[id] || 0) < to && CH.classStatus(c, id).ok) return id;
   return TRICK_PATH.find((k) => CH.classStatus(c, k).ok) || null;
 }
@@ -72,6 +75,13 @@ function grow(n, xp) {
   spendTrick(c);
   n.lvl = CH.totalLevel(c);
 }
+// her classes at level L as they were before the class tree (data/trick.js TRICK_BUILD, gates and all)
+function trickClasses(L) {
+  const k = {}, sum = () => Object.values(k).reduce((a, b) => a + b, 0);
+  const open = (id) => (TRICK_CLASSES[id].req || []).every((r) => (r.level ? sum() >= r.level : r.cls ? (k[r.cls] || 0) >= r.lvl : true));
+  while (sum() < L) { const id = TRICK_BUILD.find(([x, to]) => (k[x] || 0) < to && open(x))?.[0]; if (!id) break; k[id] = (k[id] || 0) + 1; }
+  return k;
+}
 // Trap Trick at level L, as the game makes her (also for a house team or a test: game/pghouse.js)
 export function buildTrapTrick(L) {
   const c = CH.newCharacter({ id: TT_ID, name: 'Trap Trick', race: 'human', sex: 'f', fixedKit: true, karma: 40, rollSeed: 52276,
@@ -83,6 +93,7 @@ export function buildTrapTrick(L) {
     CH.addClassLevel(c, id, true);
   }
   spendTrick(c);
+  if (onRoad(c)) keepSkills(c, oldKnown(c, trickClasses(L))); // all she would have known without the tree
   c.preset = TT_ID;
   Object.assign(c.equip, { main: 'tt_deck', off: 'tt_umbrella', body: 'tt_dress' });
   CH.restore(c);
@@ -94,7 +105,7 @@ export function buildTrapTrick(L) {
 // levels she has (the cat is there for the levels to come).
 export function catTrapTrick(n) {
   const c = n?.traveler;
-  if (!c?.classes || c.preset !== TT_ID || c.classes.cats_paw || n.inParty || n.fellowBuild || n.guildNPC) return false;
+  if (!c?.classes || onRoad(c) || c.preset !== TT_ID || c.classes.cats_paw || n.inParty || n.fellowBuild || n.guildNPC) return false;
   const L = CH.totalLevel(c);
   if (L < 2) return false;
   const back = CH.unmakeLevels(c);
@@ -115,7 +126,7 @@ export function catTrapTrick(n) {
 // along her road at once; with you, or in your guild, you choose them, from her tree alone. Returns the names of the
 // classes she gave up, or null.
 export function ownTrapTrick(c, alone = false) {
-  if (!c?.classes || c.id !== TT_ID) return null;
+  if (!c?.classes || onRoad(c) || c.id !== TT_ID) return null;
   const stray = Object.keys(c.classes).filter((k) => c.classes[k] > 0 && !TRICK_CLASSES[k]);
   if (!stray.length) return null;
   CH.payAttrPoints(c); // what her levels earned is paid before they move

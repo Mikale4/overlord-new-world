@@ -4,6 +4,7 @@ import { ABILITIES } from '../data/abilities.js';
 import { RNG, hashStr } from '../core/math.js';
 import { hunt } from './tempestHunt.js';
 import { dayOf } from './time.js';
+import { onRoad, guestTo, guestLevels } from '../rpg/guests.js';
 
 const stops=[[490,424],[456,380],[537,357],[484,433],[346,429]];
 const stopPlace=i=>i===4?'hollin':'carne';
@@ -28,7 +29,7 @@ export function spawnRimuru(S) {
   const c=CH.newCharacter({id:'rimuru',name:'Rimuru Tempest',race:'slime',sex:'m',fixedKit:true,karma:120,rollSeed:171});
   c.predation={samples:0,wins:0,seen:{}};
   c.preset='rimuru';
-  CH.addClassLevel(c,'tempest_1',true);
+  if(onRoad(c)) guestTo(c,1); else CH.addClassLevel(c,'tempest_1',true);
   CH.restore(c);
   const i=firstStop(S),[x,z]=stops[i];
   return S.npcs.rimuru={id:c.id,name:c.name,race:c.race,sex:c.sex,role:'adventurer',title:'Wandering Slime',
@@ -112,6 +113,7 @@ export function rimuruHour(g,hour) {
       absorb(c,mid,()=>rng.next());
       const rate=l<15 ? .42 : l<45 ? .29 : l<75 ? .16 : .075;
       if(l<100) CH.gainXP(c,Math.ceil(CH.xpToNext(l)*rate*.75*rng.float(.8,1.2)));
+      if(onRoad(c)) guestLevels(c); // (under the class tree: along his own road)
       synthesize(c);
     }
   }

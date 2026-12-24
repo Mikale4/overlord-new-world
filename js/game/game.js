@@ -83,6 +83,7 @@ import { meetGuest } from '../cine/scenes/flowers.js';
 import { spawnFrieren, travelHour, upgradeFrieren, rebuildFrieren, available as guestCacheAvailable } from '../sim/frieren.js';
 import { takeToRoad, backOnRoad, roamHour, roams } from '../sim/roamers.js';
 import { spawnTrapTrick, trickHour, catTrapTrick, ownTrapTrick } from '../sim/traptrick.js';
+import { guestMove } from '../rpg/guests.js';
 import { TTLand, loadTT } from './ttland.js';
 import { TTGenerator, TT_TRAIL, TT_PLACES } from '../world/thistlewick.js';
 import { Auras, auraOptions } from '../render/auras.js';
@@ -905,6 +906,9 @@ export class Game {
     for (const c of [...Object.values(S.companions || {}), S.npcs?.frieren?.traveler, S.npcs?.frieren?.fellowBuild]) upgradeFrieren(c);
     // her build at the start is level 73 now (sim/frieren.js FRIEREN_BUILD): one still on her road gets it, once
     rebuildFrieren(S.npcs?.frieren);
+    // (the class tree, data/overhaul.js) the four guests' levels from before it are taken again in their own classes: the
+    // same level, everything they knew kept (rpg/guests.js). Once; nothing while the tree is off.
+    for (const c of [...Object.values(S.companions || {}), ...Object.values(S.npcs || {}).flatMap((n) => [n?.traveler, n?.fellowBuild])]) guestMove(c);
     // Trap Trick's black cat came with Cat's Paw (data/trick.js): one still out on her own nights has her levels taken again
     // along her road as it is now, once (sim/traptrick.js catTrapTrick); one with you keeps hers, and is told of it
     if (!S.coop || this.coop?.host) catTrapTrick(S.npcs?.trap_trick);

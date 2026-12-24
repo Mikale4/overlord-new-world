@@ -7,6 +7,7 @@ import { SHOPS, rankIndex } from './society.js';
 import { RNG, hashStr } from '../core/math.js';
 import { restY } from '../world/geo.js';
 import { dayOf } from './time.js';
+import { onRoad, guestTo, guestLevels, keepSkills, oldKnown } from '../rpg/guests.js';
 
 const path = ['arcane_researcher','grand_magus','magical_theorist','spellbreaker','transcendent_mage'];
 export { path as FRIEREN_PATH }; // the studies she grows into (game/pghouse.js builds her at other levels)
@@ -50,7 +51,8 @@ export const FRIEREN_BUILD = [['warrior',1],['alchemist',1],['mage',15],['magic_
 export const FRIEREN_LVL = FRIEREN_BUILD.reduce((s,[,n])=>s+n,0);
 const FRIEREN_GOAL = {str:8,dex:18,con:FRIEREN_CON,int:52,wis:40,cha:14};
 function buildFrieren(c) {
-  for (const [id,n] of FRIEREN_BUILD) for(let i=0;i<n;i++) CH.addClassLevel(c,id,true);
+  if (onRoad(c)) guestTo(c,FRIEREN_LVL); // (under the class tree: the same level, along her own road, data/guests.js)
+  else for (const [id,n] of FRIEREN_BUILD) for(let i=0;i<n;i++) CH.addClassLevel(c,id,true);
   const stats=CH.effAttrs(c);
   for(const a of CH.ATTRS) c.attrs[a]+=FRIEREN_GOAL[a]-stats[a];
   c.born={...c.attrs};
@@ -60,6 +62,13 @@ function buildFrieren(c) {
   while (c.attrPoints>0 && CH.spendAttr(c,'con'));
   c.fbuild=1;
 }
+// the levels she has earned, along her studies (or her road through the class tree)
+function herStudies(c) {
+  if (onRoad(c)) return void guestLevels(c);
+  while (c.pendingLevels) { const cls=path.find(k=>CH.classStatus(c,k).ok); if (!cls) break; CH.addClassLevel(c,cls); }
+}
+// under the class tree she still knows everything her build knew before it
+const herSkills = (c) => onRoad(c) && keepSkills(c, oldKnown(c, Object.fromEntries(FRIEREN_BUILD)));
 // A Frieren still on her road in a save from before (built at 65, and what chests have taught her since): rebuilt as
 // above, her levels past 73 kept along her studies, and what she learned kept. Once she has walked with you, her build is
 // yours to choose, so a build of hers that has been in a party is left alone.
@@ -71,8 +80,9 @@ export function rebuildFrieren(n) {
   c.classes={}; c.grow=Object.fromEntries(CH.ATTRS.map((a)=>[a,0])); c.attrs={...c.born}; c.attrPoints=0; c.pendingLevels=0;
   buildFrieren(c);
   c.pendingLevels=Math.max(0,was-FRIEREN_LVL);
-  while (c.pendingLevels) { const cls=path.find(k=>CH.classStatus(c,k).ok); if (!cls) break; CH.addClassLevel(c,cls); }
+  herStudies(c);
   c.learned=[]; const own=CH.knownAbilities(c); c.learned=learned.filter((id)=>!own.includes(id)); // what her classes give is not learned twice
+  herSkills(c);
   CH.restore(c);
   n.lvl=CH.totalLevel(c);
   return true;
@@ -84,6 +94,7 @@ export function spawnFrieren(S) {
   c.preset='frieren';
   c.suppression=.9;
   c.learned='zoltraak fly clean locate_object focus_magic chain_dragon_lightning frost_dart blur shocking_grasp greater_teleportation magic_shield mana_sight flower_field deep_veil arcane_bulwark vermilion_nova greater_hardening flame_resistance stoneskin silence light'.split(' ').filter(id=>!CH.knownAbilities(c).includes(id));
+  herSkills(c);
   Object.assign(c.equip,{main:'frieren_staff',body:'frieren_coat',feet:'boots',acc1:'frieren_drops'});
   CH.restore(c);
   const i=firstStop(S);
@@ -100,11 +111,7 @@ export function study(c,id) {
 function reward(n,xp) {
   const c=n.traveler;
   CH.gainXP(c,xp);
-  while (c.pendingLevels) {
-    const cls=path.find(k=>CH.classStatus(c,k).ok);
-    if (!cls) break;
-    CH.addClassLevel(c,cls);
-  }
+  herStudies(c);
   n.lvl=CH.totalLevel(c);
 }
 export function collect(S,n,c) {

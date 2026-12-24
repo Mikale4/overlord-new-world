@@ -32,6 +32,8 @@ import { spawnFrieren, FRIEREN_PATH } from '../sim/frieren.js';
 import { spawnRimuru, synthesize } from '../sim/rimuru.js';
 import { buildGreyrat, studyNext } from '../sim/greyrat.js';
 import { buildTrapTrick, trickNext, spendTrick } from '../sim/traptrick.js';
+import { onRoad } from '../rpg/guests.js';
+import { guestNext } from '../rpg/tree.js';
 
 export const HOUSE_VER = 12;
 export const GEN_COUNT = 40;
@@ -406,9 +408,10 @@ function levelUp(c) {
   const id0 = c.id, own = c.guestOf || (c.predation ? 'rimuru' : null);
   if (own) c.id = own;
   if (c.predation) {
-    cls = 'tempest_' + TEMPEST.findLast(([l]) => next >= l)[0];
+    cls = onRoad(c) ? guestNext(c) : 'tempest_' + TEMPEST.findLast(([l]) => next >= l)[0]; // (under the class tree: rpg/guests.js)
     c.predation.samples = Math.max(c.predation.samples, next >= 100 ? 60 : next >= 75 ? 30 : next >= 50 ? 12 : 0);
-  } else if (own === 'frieren' || c.preset === 'frieren') cls = FRIEREN_PATH.find((k) => CH.classStatus(c, k).ok);
+  } else if (onRoad(c)) cls = guestNext(c);
+  else if (own === 'frieren' || c.preset === 'frieren') cls = FRIEREN_PATH.find((k) => CH.classStatus(c, k).ok);
   else if (own === 'rudeus') cls = studyNext(c);
   else if (own === 'trap_trick') cls = trickNext(c);
   if (!cls) {

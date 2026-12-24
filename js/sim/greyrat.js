@@ -3,19 +3,24 @@ export const firstStop=S=>new RNG(hashStr('greyrat:start:'+(S.created??S.seed??0
 import * as CH from '../rpg/character.js';
 import {stopsOf} from './roamers.js';
 import {dayOf} from './time.js';
+import {onRoad,guestTo,keepSkills,oldKnown} from '../rpg/guests.js';
+import {guestNext} from '../rpg/tree.js';
 
 // Rudeus as he starts (level 48), for the world and for the Ranked Ladder's house team (game/pghouse.js)
 export function buildGreyrat(){
   const c=CH.newCharacter({id:'rudeus',name:'Rudeus Greyrat',race:'human',sex:'m',fixedKit:true,karma:180,rollSeed:329});
   c.preset='rudeus';
-  for(const [k,v] of Object.entries({mage:15,silent_magic:15,earth_magic:10,storm_magic:5,engineering:3}))
+  const old={mage:15,silent_magic:15,earth_magic:10,storm_magic:5,engineering:3};
+  if(onRoad(c))keepSkills(guestTo(c,48),oldKnown(c,old)); // (under the class tree: his own road, data/guests.js, and all he knew)
+  else for(const [k,v] of Object.entries(old))
     for(let i=0;i<v;i++)CH.addClassLevel(c,k,true);
   c.equip.main='aqua_heartia';
   CH.restore(c);
   return c;
 }
 // what his studies take up next: engineering to 9, then the Magic Armor, then earth and storm magic
-export const studyNext=c=>(c.classes.engineering||0)<9?'engineering':(c.classes.mk_pilot||0)<31?'mk_pilot':(c.classes.earth_magic||0)<15?'earth_magic':'storm_magic';
+// (under the class tree, his road through it)
+export const studyNext=c=>onRoad(c)?guestNext(c):(c.classes.engineering||0)<9?'engineering':(c.classes.mk_pilot||0)<31?'mk_pilot':(c.classes.earth_magic||0)<15?'earth_magic':'storm_magic';
 export function spawnGreyrat(S){
   if(S.npcs.rudeus)return S.npcs.rudeus;
   const c=buildGreyrat();

@@ -52,7 +52,10 @@ export function askTeachers(g, n, back) {
 export function slip(g, n) {
   if (!OVERHAUL) return '';
   const day = dayOf(g.S.t);
-  if (n.toldMentor === day || (hashStr(n.id + 'slip') + day) % 3) return '';
+  if (n.toldMentor === day) return '';
+  const sign = M.signFrom(g.S, mapOf(g));
+  if (sign) { n.toldMentor = day; return '\n\n' + say(sign); }
+  if ((hashStr(n.id + 'slip') + day) % 3) return '';
   const id = M.hintFrom(g.S, pc(g), n, mapOf(g), day);
   if (!id) return '';
   n.toldMentor = day;
@@ -103,6 +106,12 @@ export function mentorTalk(g, n, ent, o = {}) {
     r.chore = day; trustUp(g, n, 5, 'Gave me a hand', 2);
     g.advanceTime(W.chore[1] * HOUR, { sleeping: false });
     return reply(`${W.chore[2].includes('"') ? W.chore[2] : W.chore[2]}`);
+  } });
+  if (M.canAskToLeave(S, id) && st.at !== 'refuse') opts.push({ label: 'If there is a war, would you leave Re-Estize?', fn: () => {
+    if (tr(g, n) < M.FRIEND_AT) return reply(`${lines(W.leave[0])}\n\n(They would do it for a friend: trust ${M.FRIEND_AT}, and you have ${Math.max(0, tr(g, n))}.)`);
+    n.leaves = day; trustUp(g, n, 3, 'Asked me to get out while I could', 5);
+    g.journal(`${who} will come to E-Rantel if it comes to war.`, true);
+    return reply(lines(W.leave[1]));
   } });
   const on = M.onwards(S, c, id).filter((a) => M.peek(S, a)?.heard == null);
   if (on.length && taught(c, M.classOf(id)) && tr(g, n) >= M.TALK_AT) opts.push({ label: 'Where do I go from here?', fn: () => {
@@ -238,10 +247,27 @@ export function tick(g, dt) {
   const S = g.S;
   if (!OVERHAUL) return;
   settle(g);
+  if (S.mentorDay !== dayOf(S.t)) { S.mentorDay = dayOf(S.t); newDay(g); }
   if (!S.mentors || g.tomb) return;
   if (!broken(S) && S.quests?.some((q) => q.nerve)) S.quests = S.quests.filter((q) => !q.nerve); // (he is over it, with you or without)
   for (const q of M.onWhere(S, whereOf(g), dt)) moved(g, q);
   for (const q of S.quests || []) if (q.mentor && q.kind === 'mentor' && q.target.do === 'deed' && !q.said && M.questDone(S, q)) { q.said = 1; moved(g, q); }
+}
+// What a new day brings of those who teach: who is lost, and what the world has lost with them; who got out in time; and
+// what cannot be done for them any more.
+export function newDay(g) {
+  const S = g.S, c = pc(g), N = M.newDay(S), ways = (id) => `${A(M.nameOf(id, c))}'s ways`;
+  for (const id of N.came) { const m = MENTORS[id]; g.journal(`${m.name} has got out of Re-Estize before the roads closed, and is in E-Rantel: ${M.whereNow(S, id)}.`, true); }
+  const heard = (x) => x.known || !!MENTORS[x.id].npc; // (everyone has heard of the ones the story is about)
+  for (const { id, why, only } of N.lost.filter(heard)) {
+    const had = taught(c, M.classOf(id));
+    g.journal(`${why}. ${!only ? `There is still somebody else who teaches ${ways(id)}.` : had ? `What they taught you of ${ways(id)} is yours to keep, and nobody else in this world can learn it now.` : `Nobody is left who can teach ${ways(id)}: they are lost to this world.`}`, true);
+  }
+  // those you never heard of: what went with them, all in one breath
+  const rest = N.lost.filter((x) => !heard(x) && x.only && !taught(c, M.classOf(x.id))).map((x) => M.nameOf(x.id, c));
+  if (rest.length) g.journal(`With Re-Estize went people whose names you never heard, and what they could have taught you: the ways of the ${rest.join(', the ')}.`, true);
+  for (const q of N.cut) g.journal(`"${q.title}" cannot be done any more. Go back to ${MENTORS[q.mentor].name}.`, true);
+  if (N.lost.length || N.cut.length || N.came.length) g.syncQuests?.();
 }
 // Brain, Sebas, Remedios and Neia, where the story has them today (sim/mentorhomes.js). roster: as a city was entered.
 export function settle(g, roster = null) {

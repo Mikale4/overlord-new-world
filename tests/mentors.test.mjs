@@ -16,7 +16,7 @@ const { MENTORS } = await import('../js/data/mentors.js');
 const { WORDS } = await import('../js/data/mentorwords.js');
 const { ITEMS } = await import('../js/data/items.js');
 const { MONSTERS } = await import('../js/data/monsters.js');
-const { TREE_CLASSES } = await import('../js/data/tree.js');
+const { TREE, TREE_CLASSES } = await import('../js/data/tree.js');
 const { taught, treeStatus } = await import('../js/rpg/tree.js');
 const CH = await import('../js/rpg/character.js');
 const M = await import('../js/sim/mentors.js');
@@ -200,7 +200,7 @@ test('two teachers of one class: either will do, one goes on where the other sto
   MT.tested(g, n, 'gu_elemental', { cls: 'ja_elemental', tier: 1 }, { pass: true });
   assert.equal(M.activeQuest(S, 'ja_elemental'), null, 'the other teacher\'s errand for it is over'); assert.equal(M.standing(S, c, 'ja_elemental').at, 'wait', 'and he would go on to the awakening');
   assert.ok(M.learnedFrom(S, c, 'gu_elemental')); assert.ok(!M.learnedFrom(S, c, 'ja_elemental'));
-  M.lose(S, 'ja_elemental', 'gone'); assert.ok(M.gone(S, 'ja_elemental') && !M.gone(S, 'gu_elemental')); assert.equal(M.standing(S, c, 'gu_elemental').at, 'wait');
+  M.mentorNpc(S, 'ja_elemental').alive = false; M.lose(S, 'ja_elemental', 'gone'); assert.ok(M.gone(S, 'ja_elemental') && !M.gone(S, 'gu_elemental')); assert.equal(M.standing(S, c, 'gu_elemental').at, 'wait');
 });
 test('an online world: a guest who goes with another player sells a quick lesson on the request board', () => {
   const g = withGuests('jb_arcane'), S = g.S, c = S.player, n = S.npcs.frieren;
@@ -349,4 +349,72 @@ test('nobody helps Brain: the story does, on the night of the demons', () => {
   const g = makeGame(), S = g.S; Object.assign(S.flags, { 'hideout.massacre': 1, 'brain.fled': 1 });
   S.t = at(20); MT.settle(g); S.npcs.m_brain.trust = 30; pick(root(g, 'ja_samurai'), /^What happened/).opts[0].fn(); pick(pick(root(g, 'ja_samurai'), /^Is there/), /I will do it/);
   assert.ok(M.activeQuest(S, 'ja_samurai')); S.t = at(59); MT.tick(g, 60); assert.ok(!M.activeQuest(S, 'ja_samurai'), 'nothing left to help him with'); assert.notEqual(M.standing(S, S.player, 'ja_samurai').at, 'broken');
+});
+
+// What the war does to those who teach (the clocks: sim/mentorhomes.js, sim/mentors.js newDay, data/mentors/signs.js).
+const { SIGNS } = await import('../js/data/mentors/signs.js');
+const wrote = (g, re) => g.S.journal.filter((j) => re.test(j.text)).length;
+test('the five of Re-Estize: they worry, they can be asked to leave by a friend, and those who are not die with the city', () => {
+  const g = makeGame(), S = g.S, F = S.flags, five = H.LEAVERS; assert.equal(five.length, 5);
+  for (const id of five) { ensure(g, id); assert.ok(WORDS[id].leave?.length === 2, id); for (const st of ['worry', 'exile', 'road']) assert.ok(WORDS[id].states[st], id + st); }
+  S.t = at(100); for (const id of five) { befriend(g, id, 40); root(g, id); assert.ok(!find(root(g, id), /would you leave/), 'nobody speaks of war yet'); assert.equal(M.words(id, S), WORDS[id]); }
+  S.t = at(171); F['erantel.sorcerer'] = 1;
+  for (const id of five) { const node = root(g, id); assert.ok(node.text.includes(M.wordsIn(id, 'worry').hi[1].slice(0, 20)), id); assert.notEqual(M.wordsIn(id, 'worry').hi[1], WORDS[id].hi[1]); }
+  let node = pick(root(g, 'ja_priest'), /would you leave/); assert.match(node.text, /trust 60, and you have 40/); assert.equal(S.npcs.m_ja_priest.leaves, undefined);
+  const out = ['ja_duelist', 'ja_priest', 'ra_doppelganger', 'ja_minstrel'], stay = 'ja_assassin';
+  for (const id of out) { S.npcs['m_' + id].trust = 62; node = pick(root(g, id), /would you leave/); assert.ok(node.text.includes(WORDS[id].leave[1].slice(0, 15))); assert.ok(!find(root(g, id), /would you leave/), 'asked once'); assert.equal(S.npcs['m_' + id].city, 'capital', 'and not gone yet'); }
+  M.hear(S, stay);
+  // the war: those who said yes are in E-Rantel, each in a bed, and their days can be walked
+  S.t = at(238, 10); F['kingdom.war'] = 1; MT.tick(g, 60);
+  for (const id of out) {
+    const n = S.npcs['m_' + id]; assert.deepEqual([n.city, n.place, n.at, n.away, n.lodging], [undefined, 'erantel', 'exile', false, true], id); assert.deepEqual(walks(n, 'land', 240), [], id);
+    assert.ok(MENTORS[id].name && wrote(g, new RegExp(`^${MENTORS[id].name} has got out`)) === 1, id); assert.ok(M.whereNow(S, id).includes('E-Rantel')); const b = world.plan.buildings[n.home] || world.plan.buildings.get(n.home), [mx, mz] = M.spotOf(S, id); assert.ok(Math.hypot(b.door.x - mx, b.door.z - mz) < 3, `${id}: marked at their door`);
+    assert.ok(n.trust >= 62); assert.equal(H.stateOf(S, id), 'road'); assert.ok(root(g, id).text.includes(M.wordsIn(id, 'road').hi[2].slice(0, 20)));
+  }
+  assert.equal(S.npcs['m_' + stay].city, 'capital'); assert.ok(M.homeOf(S, stay).shut); assert.match(MT.roll(g).find((r) => r.id === stay).where, /no coach/);
+  // the fall
+  S.t = at(252, 16); F['kingdom.fallen'] = 1; F['kingdom.war'] = 0; MT.tick(g, 60); assert.equal(S.npcs['m_' + stay].alive, false);
+  S.t = at(254); MT.tick(g, 60);
+  assert.equal(wrote(g, /Emmeline Grau was in her shop.*lost to this world/), 1); for (const id of out) { assert.ok(!M.gone(S, id), id); assert.equal(H.stateOf(S, id), 'exile'); }
+  assert.ok(MT.roll(g).find((r) => r.id === stay).lost.why.includes('Emmeline')); S.t = at(255); MT.tick(g, 60); assert.equal(wrote(g, /Emmeline Grau was in her shop/), 1, 'told once');
+  // and they still teach there, by errands that can be done there
+  const c = S.player; for (const id of out) for (const tier of [1, 2]) for (const q of M.questsOf(id, tier, S)) assert.ok(!M.cutOff(S, q[0]), `${id} asks for ${q[0]}`);
+  Object.assign(c, { taught: { jb_bard: 1 }, classes: { jb_bard: 15 } }); node = pick(root(g, 'ja_minstrel'), /^What do you ask of me/); node = pick(node, /I will do it/);
+  const q = M.activeQuest(S, 'ja_minstrel'); assert.equal(q.target.at, 'erantel'); doErrand(g, q); assert.ok(pick(root(g, 'ja_minstrel'), /^It is done/).text.includes("They're from home"));
+});
+test('those of the story go as the story has it: Blue Rose, Gazef, Gondo, Fluder, and the Bareares', () => {
+  const g = makeGame(), S = g.S, F = S.flags; S.t = at(1); MT.settle(g);
+  assert.match(M.whereNow(S, 'jb_alchemist'), /E-Rantel/); S.npcs.lizzie.place = S.npcs.nfirea.place = 'carne'; assert.match(M.whereNow(S, 'ja_apothecary'), /Carne/);
+  for (const id of ['ja_warlord', 'ja_elemental', 'ra_runesmith', 'ja_berserker', 'ja_ninja', 'ra_blood_mage']) M.hear(S, id);
+  assert.equal(H.stateOf(S, 'ja_elemental'), null); S.t = at(141); assert.equal(H.stateOf(S, 'ja_elemental'), 'shut'); assert.ok(!M.gone(S, 'ja_elemental'));
+  S.t = at(160, 13); F['gazef.dead'] = 1; if (S.npcs.gazef) S.npcs.gazef.alive = false; MT.tick(g, 60); assert.ok(M.gone(S, 'ja_warlord')); assert.equal(wrote(g, /Gazef Stronoff was killed/), 0, 'word of it takes a day');
+  S.t = at(161, 13); MT.tick(g, 60); assert.equal(wrote(g, /Gazef Stronoff was killed.*lost to this world/), 1);
+  F['gondo.sorcerer'] = 1; S.t = at(180); assert.deepEqual([M.homeOf(S, 'ra_runesmith').map, H.stateOf(S, 'ra_runesmith')], ['land', 'runes']); assert.match(M.whereNow(S, 'ra_runesmith'), /smithy/); { const b = world.plan.buildings.er_smithy || world.plan.buildings.get('er_smithy'), [mx, mz] = M.spotOf(S, 'ra_runesmith'); assert.ok(Math.hypot(b.door.x - mx, b.door.z - mz) < 3); }
+  // both of them still teach, wherever the story has put them, and say so
+  for (const [id, who, st] of [['ra_runesmith', 'gondo', 'runes'], ['ja_elemental', 'fluder', 'shut']]) {
+    const n = ensure(g, id); assert.equal(n.id, who); n.met = true; n.trust = 40; MT.settle(g); const top = n.mentor ? root(g, id) : pick(buildDialogue(g, 'npc', { npc: n, ent: null }), /what you could teach me/);
+    assert.ok(find(top, /^Teach me to be|^What do you ask/), id); assert.equal(H.stateOf(S, id), st); assert.ok(top.text.length > 20);
+  }
+  const hired = { ...(S.npcs.tina || { id: 'tina', name: 'Tina', aff: 0, trust: 50, mem: [] }), alive: true, guildNPC: true }; S.npcs.tina = hired;
+  F['kingdom.fallen'] = 1; S.t = at(253); MT.tick(g, 60); S.t = at(255); MT.tick(g, 60);
+  assert.ok(M.gone(S, 'ja_berserker') && M.gone(S, 'ra_blood_mage')); assert.equal(wrote(g, /got out of Re-Estize with Blue Rose/), 2);
+  assert.equal(wrote(g, /With Re-Estize went people whose names you never heard/), 1, 'and the five, in one breath');
+  if (M.npcIdOf('ja_ninja') === 'tina') assert.ok(!M.gone(S, 'ja_ninja'), 'one who went with you is not lost');
+});
+test('an errand that the war has made impossible is let go, and another is asked for or none', () => {
+  const g = makeGame(), S = g.S, F = S.flags, c = S.player; S.t = at(200); F['erantel.sorcerer'] = 1;
+  let n = ensure(g, 'ra_mage_frame'); n.trust = 70; const steps = M.questsOf('ra_mage_frame', 2, S); assert.equal(steps[1][0], 'see:m_ja_minstrel');
+  F['kingdom.war'] = 1; assert.equal(M.questsOf('ra_mage_frame', 2, S)[1][0], 'see:m_jb_bard', 'not while the roads are closed');
+  F['kingdom.war'] = 0; ensure(g, 'ja_minstrel'); c.race = 'automaton'; const [root_] = Object.values(TREE.race).filter((L) => L.adv.some(([a]) => a === 'ra_mage_frame')), base = 'rb_automaton', wake = M.wakeOf('ra_mage_frame');
+  assert.ok(root_); Object.assign(c, { taught: { [base]: 1, ra_mage_frame: 1 }, classes: { [base]: 15, ra_mage_frame: 10 }, classOrder: [base, 'ra_mage_frame'], level: 60 });
+  M.rec(S, 'ra_mage_frame').done = { [wake]: 1 }; const at_ = M.standing(S, c, 'ra_mage_frame'); assert.equal(at_.at, 'quest', JSON.stringify(at_)); const q = M.makeQuest(S, c, 'ra_mage_frame'); if (q) S.quests.push(q);
+  assert.ok(q, 'the step as it was'); F['kingdom.war'] = 1; S.t = at(239); MT.tick(g, 60); assert.ok(!S.quests.includes(q)); assert.equal(wrote(g, /cannot be done any more/), 1);
+  assert.ok(M.cutOff(S, 'go:capital/lists') && !M.cutOff(S, 'go:proving') && M.cutOff(S, 'see:evileye')); assert.ok(c);
+});
+test('signs: people let slip that somebody you know of is in danger, once, and never of someone you do not', () => {
+  const g = makeGame(), S = g.S; MT.settle(g); S.t = at(150);
+  assert.equal(M.signFrom(S, 'land'), null, 'nobody you know'); M.hear(S, 'ja_warlord');
+  const line = M.signFrom(S, 'land'); assert.match(line, /Katze/); assert.equal(M.signFrom(S, 'land'), null, 'once');
+  M.hear(S, 'ja_priest'); S.t = at(210); S.flags['erantel.sorcerer'] = 1; assert.match(M.signFrom(S, 'land'), /My sister/); S.t = at(235); assert.match(MT.slip(g, { id: 'x9', name: 'Someone' }), /caravan/);
+  for (const s of SIGNS) { assert.ok(s.from <= s.to && s.line && !/—/.test(s.line), s.k); for (const id of s.who) assert.ok(MENTORS[id], id); }
 });

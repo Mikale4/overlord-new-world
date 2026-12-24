@@ -8,17 +8,33 @@
 //   Sebas     the merchant's butler in Re-Estize, days 12 to 57; after that, the Ninth Floor of the Tomb.
 //   Remedios  the Order's house in Elmsport; with the army in the north while its war lasts.
 //   Neia      the same house; gone with the war; in the north for good once the Sorcerer King has fallen there.
+// And the clocks on the others: Gazef Stronoff dies at Katze; Gondo Firebeard goes to E-Rantel with the Sorcerer King;
+// Fluder Paradyne falls out of favour, and keeps to his study; Blue Rose get out of Re-Estize before it falls, and are not
+// heard of again; and the five who teach there and are nobody's story but this game's die with it, unless someone they
+// trust (60) has asked them to leave: those come to E-Rantel the day that war is declared (`exile` in their words).
 import { MENTORS } from '../data/mentors.js';
 import { MENTOR_SPOTS } from '../data/mentorspots.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { dayOf, hourOf } from './time.js';
-import { mentorPlace, mentorRoutine } from './mentorfolk.js';
+import { mentorPlace, mentorRoutine, npcIdOf } from './mentorfolk.js';
 
 export const MOVERS = ['ja_samurai', 'ra_dragon_fist', 'ja_paladin', 'ja_sharpshooter'];
 // Brain has two records: `brain` is the companion he becomes (S.npcs.brain means "he joined you" all over the game),
 // and this one is the man himself, before that or without it.
 export const BRAIN = 'm_brain';
 export const GAZEF_HOUSE = 'cap_house_12', LET_HOUSE = 'cap_manor_37'; // (LET_HOUSE: rented to the merchant's daughter)
+// The five of Re-Estize: where each would stay in E-Rantel (house, a point for the map), and what becomes of them if nobody asks.
+const EXILES = {
+  ja_duelist: { home: 'er_inn_silver', spot: [783, 731], where: 'two rooms at the Shining Golden Pavilion, the good inn in E-Rantel', lost: 'Lucien Aumont stayed in Re-Estize with his housekeeper, and died at his own front door the day the city was razed' },
+  ja_assassin: { home: 'er_inn_silver', spot: [783, 731], where: 'a room at the Shining Golden Pavilion in E-Rantel, and the market square of an afternoon', lost: 'Emmeline Grau was in her shop in Re-Estize the day the city was razed. None of those who went in at that door came out, and nor did she' },
+  ja_priest: { home: 'er_temple', spot: [706, 731], where: 'the Temple of the Four in E-Rantel, with all the beds that her carts would hold', lost: 'High Priestess Walburga Senn would not leave her two hundred beds, and died among them the day Re-Estize was razed' },
+  ja_minstrel: { home: 'er_inn_copper', spot: [706, 668], where: 'the copper inn in E-Rantel, in the corner by the fire', lost: 'Silvan Reed died in Re-Estize the day the city was razed. People who got away say that they could hear him playing until they were over the hill' },
+  ra_doppelganger: { home: 'er_inn_copper', spot: [706, 668], where: 'the copper inn in E-Rantel, if you can pick him out', lost: 'Everard Plain was at home in Re-Estize the day the city was razed. The house is gone, and the cabbages, and nobody remembers seeing him leave it' },
+};
+export const LEAVERS = Object.keys(EXILES);
+const ROSE = { ja_berserker: ['gagaran'], ja_ninja: ['tina', 'tia'], ra_blood_mage: ['evileye'] };
+// No coach goes to Re-Estize, and then there is no Re-Estize.
+export const capitalShut = (S) => !!(S.flags?.['kingdom.war'] || S.flags?.['kingdom.fallen']);
 const RETURNS = 14, MENDS = 58; // Gazef brings Brain home · he is himself again without you
 const RAID = (day, h) => (day === 57 && h >= 19) || day === 58; // the raids and the night of the demons (sim/director.js)
 
@@ -55,10 +71,32 @@ export function homeOf(S, id) {
       return { key: 'order', map: 'holy', where: at };
   }
   const m = MENTORS[id];
-  return m ? { key: 'home', map: m.map, where: m.where } : null;
+  if (!m) return null;
+  const home = { key: 'home', map: m.map, where: m.where }, with_ = (n) => n && n.alive !== false && (n.inParty || n.guildNPC || n.lairNPC);
+  const n = (ROSE[id] || []).map((k) => S.npcs?.[k]).find(with_) || S.npcs?.[npcIdOf(id)], ours = with_(n);
+  const yours = () => ({ ...home, key: 'yours', map: n.city || 'land', joined: true, where: n.inParty ? 'travelling with you' : `living at your ${n.lairNPC ? 'lair' : 'guild'}` });
+  if (EXILES[id]) {
+    const X = EXILES[id];
+    if (capitalShut(S) && n?.leaves != null) return { key: 'exile', map: 'land', state: F['kingdom.fallen'] ? 'exile' : 'road', where: X.where };
+    if (F['kingdom.fallen']) return { key: 'lost', map: null, lost: X.lost, where: 'the ruins of Re-Estize' };
+    return { ...home, state: F['erantel.sorcerer'] ? 'worry' : null, shut: capitalShut(S), ...(capitalShut(S) ? { where: `${m.where} (no coach goes there now)` } : {}) };
+  }
+  if (ROSE[id]) {
+    if (ours) return yours();
+    if (F['kingdom.fallen']) return { key: 'lost', map: null, lost: `${m.name} got out of Re-Estize with Blue Rose before it fell, and nobody in the borderlands knows where they went`, where: 'nobody knows' };
+    return { ...home, shut: capitalShut(S), ...(capitalShut(S) ? { where: `${m.where} (no coach goes there now)` } : {}) };
+  }
+  switch (id) {
+    case 'ja_warlord': return ours ? yours() : F['gazef.dead'] || n?.alive === false ? { key: 'lost', map: null, lost: 'Gazef Stronoff was killed in a duel with the Sorcerer King, at the Katze Plains', where: 'the Katze Plains' } : home;
+    case 'ra_runesmith': return ours ? yours() : F['gondo.sorcerer'] ? { key: 'runes', map: 'land', state: 'runes', where: 'E-Rantel: the smithy by day, and the Shining Golden Pavilion by night' } : home;
+    case 'ja_elemental': return dayOf(S.t || 0) >= 140 ? { ...home, state: 'shut' } : home; // (rpg/court.js fluderAtCourt: the ultimatum)
+    case 'jb_alchemist': case 'ja_apothecary': return ours ? yours() : n?.place === 'carne' ? { ...home, where: 'the store in Carne Village' } : { ...home, where: 'the Bareares\' shop in E-Rantel' };
+    case 'ja_monk': return ours ? yours() : home;
+  }
+  return home;
 }
 // Which of their words are theirs now (sim/mentors.js wordsIn).
-export const stateOf = (S, id) => (MOVERS.includes(id) ? homeOf(S, id).state || null : null);
+export const stateOf = (S, id) => homeOf(S, id)?.state || null;
 
 // ---- their records
 const WHO = {
@@ -112,6 +150,17 @@ export function settleMovers(S, roster = null) {
     const R = H.key === 'north' && roster?.[W.id];
     if (R) for (const k of ['campAt', 'workAt', 'north', 'sched', 'title']) if (R[k] !== undefined) n[k] = R[k];
   }
+  for (const id of LEAVERS) {
+    const n = S.npcs[npcIdOf(id)], H = homeOf(S, id), X = EXILES[id];
+    if (!n) continue;
+    if (H.lost) { if (n.alive !== false) { n.alive = false; moved.push(n.id); } continue; }
+    if (H.key !== 'exile' || n.at === 'exile') continue;
+    n.at = 'exile'; moved.push(n.id);
+    delete n.city; delete n.ground;
+    Object.assign(n, { place: 'erantel', home: X.home, bed: undefined, lodging: true, sched: 'mentor', town: true, away: false });
+  }
+  const f = S.npcs.fluder;
+  if (f?.mentor && homeOf(S, 'ja_elemental').state === 'shut' && f.at !== 'shut') { f.at = 'shut'; f.title = 'Once Court Wizard of the Empire'; f.bio = 'The Empire\'s greatest mage, more than two hundred years old, with a beard to match and a study full of books he has read. He is not sent for any more. He has not looked up to see why.'; }
   return moved;
 }
 // Brain is up on his hill just now, and not down in the cave with the company that hires him.
@@ -133,6 +182,8 @@ export function brainJoins(S, n) {
 export function spotOf(S, id) {
   const H = homeOf(S, id);
   if (H.key === 'hill' || H.key === 'order' || H.key === 'home') return MENTOR_SPOTS[id] || null;
+  if (H.key === 'exile') return EXILES[id].spot;
+  if (H.key === 'runes') return [797, 704]; // the smithy
   const L = ['guest', 'lodger', 'let'].includes(H.key) ? LIVES[H.key](id) : null;
   return L ? [L.workAt.x, L.workAt.z] : null;
 }

@@ -352,6 +352,33 @@ export default {
       test: ['Well, love. That is how I talk. It has been twenty-six years. I am going to fight you now without any of it, no hair, no grand manners. I do not actually know who is going to turn up. Shall we find out?', 'Bloody hell! ...Did you hear that? I SWORE. You had me beaten, and I swore like a fishwife, and it was the best bout of my life! MAM! Did you SEE that?', 'You were being me, there. The other me. It is a good coat, but it is my coat. Come back tomorrow, and bring whoever is underneath.'],
       taught: 'A Maestro. Now you may play it however you like, plain or fancy, it is all yours. Mam says that you are to come on Sundays. It will be fish.',
     },
+    leave: [`Leave? Leave RE-ESTIZE? My dear, I AM Re-Estize. Ask me again when we are better friends, and I shall be better at refusing.`,
+      `You are serious. You have come all this way to be serious at me. ...I have a housekeeper, you know. She has very bad knees. She would not go without me, and I should have to be carried. If the drums start, then, and not one day before! I shall bring one trunk. Two. Three, and her chair.`],
+    states: {
+      worry: {
+        hi: { 1: `You return! Do forgive the trunks. One packs, one unpacks. It is very good for the arms.`, 2: `My dear! Nobody has come for a lesson all week. They are all learning to march instead. There is no way to do that beautifully.` },
+        talk: { 4: `Three of my pupils have been sent to their uncles in the country. One of them does not have an uncle. I did not correct him.` },
+      },
+      exile: {
+        hint: `There's a gentleman at the good inn, up the nobles' end of town, who bows to the stairs. He came out of Re-Estize with four trunks, and a little old woman in the good chair. He'll teach you to fence. Don't ask him about the house.`,
+        hi: [`You find me between houses. I had one on Tuesday. Lucien Aumont. I taught fencing in Re-Estize, when there was one.`, `Come in, mind the trunk. And that one. The small one is only hats.`,
+          `My dear. You said "leave", and I laughed at you, and here I am, laughing. Sit. Mother, it is our friend. Yes, I say it out loud here. Nobody in this town knows what it costs me.`],
+        about: `I had a house in Re-Estize, with a door that was taller than it needed to be. I was the best fencing master in the city. I am told that I still am, as there is no longer a city. I should have preferred to win it.`,
+        talk: { 1: `The young lords all went out with the army. I had told every one of them that it was impossible, and that he was doing it beautifully.`, 2: `They have a dead man on the gate here, eight feet tall, in armour. I bowed to it. It did not bow back. But it moved its sword out of the way of my hem, and I have known dukes who would not.` },
+        chore: [`Be his practice partner, in the inn yard`, 1, `You stand with a foil, and four apprentices and a boy from the stables watch, and Monsieur Aumont removes the buttons from your coat, one at a time. A small old woman in a chair holds out her hand for each one as it falls. She has the needle threaded already.`],
+        story: `You have noticed the sewing. My mother gutted fish until her hands stopped closing, and then she took in mending, and I learned it so that she could sleep. In Re-Estize I told everybody that she was the housekeeper. It was her idea! She thought that it was the funniest thing in the world. Then there was the road, and a soldier at a bridge, and he asked me who she was, and I opened my mouth, and the accent had gone. It had simply gone. I said, "She's me mum." She has not stopped laughing since the bridge.`,
+        wake: { steps: {
+          0: [`go:proving`, `You are very nearly as good as I pretend to be. For the rest of it, one must be seen. There was a ring of sand in Re-Estize where I was once invited to fight, before the King, and I had a cold. I did not have a cold. Well, the sand has gone, and so has he. There is another one, outside the west gate here. Go and stand on it, and tell me how far away the seats are.`, `Closer than that? One could see their faces? ...How perfectly dreadful. Good.`],
+          2: [`bring:wine:2`, `And two bottles of wine. Not a good one. The kind that they sell off a cart. There is something that I have to drink to, and I should like to do it in company.`, `To a very tall door, in the noble quarter, and to whoever is holding it shut. No, Mother, don't get up. Yes. This is my pupil. MY pupil. Do sit down, before she starts to cry, she is laughing. I am told that I do it as well.`],
+        } },
+      },
+      // (in E-Rantel, while Re-Estize still stands)
+      road: { on: 'exile',
+        hi: { 0: `You find me between houses. I had one on Tuesday. Lucien Aumont. I teach fencing in Re-Estize, and I am told that Re-Estize is closed.` },
+        about: `I have a house in Re-Estize, with a door that is taller than it needs to be. I am the best fencing master in the city. I have locked the door, and I have the key here, and I look at it rather more than one should look at a key.`,
+        wake: { steps: { 0: { 1: `You are very nearly as good as I pretend to be. For the rest of it, one must be seen. There is a ring of sand in Re-Estize where I was once invited to fight, before the King, and I had a cold. I did not have a cold. Well, one cannot get there for the soldiers. There is another one, outside the west gate here. Go and stand on it, and tell me how far away the seats are.` } } },
+      },
+    },
   },
   ja_blade_dancer: {
     hint: 'If you are ever in Council City of an evening, go to the stage by the square. There is an elf, Ilyra Swift, and she dances with two swords. You will not see the moment when it stops being a dance. Neither did a certain rich gentleman from the south.',

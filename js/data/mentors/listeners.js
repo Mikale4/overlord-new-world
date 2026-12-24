@@ -21,6 +21,23 @@ export default {
       test: ['The whole of the hospital. Both floors. There is something going round, and there is nobody but you, I have sent them all to bed. I will be in the next room. If you want me, I shall be humming.', 'Every bed. You did every bed, and I was humming, and I did not even know what tune it was. You were humming too. It was the same one. You HEARD me. ...So that is what it is. It is just whoever is in the next room.', 'It is too many for one night. It has always been too many for one night. That is not a judgement, it is arithmetic. Bed. Tomorrow I will hum louder.'],
       taught: 'They are going to call you a saint. You must be polite about it. And if you ever stop hearing it, listen to me now: carry on. Somebody else will be hearing you.',
     },
+    leave: [`Leave? There are two hundred people here who cannot sit up. When you can tell me which of them I should start without, come back, and we will talk.`,
+      `I have lain awake on this, so you need not look so noble about it. I cannot save a city. I can save two hundred beds, if I have carts, and if I start before anybody is clever enough to forbid it. The day that war is cried, then. I shall tell them it is an outing.`],
+    states: {
+      worry: {
+        hi: { 1: `You. Still alive? Good. Take the other end of this. We are moving the beds away from the west wall. No, nobody has said anything. That is why.`, 2: `Thank the Four, it is you. I asked the palace for linen for a war, and they sent back to ask me which war. WHICH!` },
+        talk: { 4: `I told the junior ones that they might go home, if they had a home outside the walls. Eleven of them did. All eleven are downstairs now, boiling things.` },
+      },
+      exile: {
+        hint: `There's a second priestess at the temple now. She came in from Re-Estize with nineteen carts of sick people, and walked straight up to one of those Death Knights at the gate, and told it to lift the other end. And it DID.`,
+        hi: [`Sit. Tongue out. You are from here? You have a good colour, somebody must be feeding you. Walburga Senn. A month ago I was High Priestess of a temple. Now I am in the way in somebody else's.`, `You. Good. Hold this. Father Anselm has a system for his cupboards, and I am going to kill him.`,
+          `There you are. I counted them again last night. One hundred and eighty-three. I keep on getting one hundred and eighty-three, and then I think of you, and I manage to go to sleep.`],
+        about: `I brought out a hundred and eighty-three. There were two hundred beds. I can tell you the names of the other seventeen, if you have the time, and what they had, and which of them told me to go on ahead. They made me High Priestess because I knew where the keys were. I have still got the keys.`,
+        talk: { 1: `The dead carry the water here. They never spill, and they never sit down, and not one of them has asked me if I am all right. I have begun to find it quite restful.` },
+        wake: { test: { 0: `The whole of this temple. My beds, and Father Anselm's. There is something going round, and there is nobody but you, I have sent them all to bed. I will be in the next room. If you want me, I shall be humming.` } },
+      },
+      road: { on: 'exile', about: `I brought out a hundred and eighty-three. There were two hundred beds. Seventeen of them would not get into a cart, and they are lying there now with the junior ones, telling each other that it will all come to nothing. They made me High Priestess because I knew where the keys were. I have still got the keys.` },
+    },
   },
   ja_spiritualist: {
     hint: 'There\'s a shrine at Hollin, with candles, and old Gerda Lohr minds it. She talks to them. You\'ll hear her at night, going on. The worrying thing is when she stops and laughs, as if one of them had said something.',

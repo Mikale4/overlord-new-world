@@ -42,6 +42,30 @@ export default {
       test: ['She\'s here. She came up on the coach. She\'s going to sit there with her hands flat on the boards, and we\'re going to play it to her. I\'ve got the tune, and you\'ve got everything under it. If I stop, it\'s because I can\'t see. Keep going.', 'She\'s singing. Listen, she\'s singing it, she can\'t hear a note, and she\'s dead on it! She\'s got the words different! There was a third verse! I never KNEW that there was a third verse! Oh, listen. Listen to how it ends.', 'I stopped. It wasn\'t you. I looked at her hands. She says that it\'s all right. She says I always did rush the middle, she could hear me through the ceiling. Tomorrow. She\'s staying the week.'],
       taught: 'Virtuoso. It\'s only an old word for "honest". I looked it up, and it isn\'t, but it ought to be. She\'s going to teach me one about a kettle. Play something that\'s your own, now. If there\'s a wrong note in it, bow to that.',
     },
+    leave: [`Go? But I've got a garden here, and it's got an echo. You can't pack an echo. It's sweet of you. Have a pear.`,
+      `You mean it. You've gone up at the end. ...All right. I can't tell a war from a wedding till somebody stops singing, so I'll go by you. When they cry it in the square I'll take the lute, and I'll walk. I'll leave the pears for whoever's next.`],
+    states: {
+      worry: {
+        hi: { 1: `It's the sad shoe! Sit down. Listen. No, out there. There's nobody practising. There's always somebody practising.`, 2: `My friend! They want nothing but marches off me. I've written four, and they've all come out as lullabies. I'm not even trying.` },
+        talk: { 4: `The bells are flat. I don't say that it means anything. But I've lived next to them for twenty years, and they've gone down by nearly a quarter, all of them together, since they started calling men up.` },
+      },
+      exile: {
+        hint: `The cheap inn's got a real one in the corner of an evening. He's from Re-Estize, and he plays as though he's asking you to forgive him. He walked the whole way here, with the lute inside his shirt. Buy him a pear, if you can find one.`,
+        hi: [`Don't get up. That's a nice chair, it's in F. I'm Silvan Reed. I used to have a garden that sang back at you.`, `The sad shoe! I heard you on the step, and I thought, that's one sound that I've still got.`,
+          `You got me out. I keep on trying to put it in a song, and there's no word that's the right length. Have half of this. It's an apple. I know. I'm pretending.`],
+        about: `I'd a stage in a garden, and I played for the King there, and I played for a pig fair. I can still hear the pig. I don't quite know what I am, without somewhere to go home to afterwards. I play in the corner. Nobody's asked me to stop.`,
+        talk: { 3: `I went out by the wall at night, and I sang at one of those great dead ones, just to see. It never turned its head. But I'd come in off the beat, and it was tapping. One finger. ON the beat.` },
+        quests: {
+          0: { 0: `watch:erantel:3:night`, 2: `Three hours, in the streets here, after dark. They've people in from everywhere now, all under each other's feet, and the shutters are thin. It isn't the words that you're after! It's the tune underneath. Nobody ever remembers the words.`, 3: `And there was somebody singing, down by the west gate? With all of the wrong words, and nobody put them right? They're from home. That's how I'd know them.` },
+          2: { 2: `The army wanted a song from me, back in Re-Estize. Something with drums. "Make them want to go," the man said, and he put down a very great deal of money. I could have done it before lunch. I'd have had boys running down that road, and singing. What would you have done?` },
+        },
+        wake: { steps: {
+          0: [`go:waystation`, `I've got to put it right, or I'm no use to you. I can teach you to play, but I can't teach you to be true, not with that in my throat. Would you ask along the road, at the Waystation? They've half the Warehouse District sleeping in the yard there. There was a laundry. It had a green door. Her name was Bette.`, `A cooper had the place after her? And he got out, and he said that she'd a sister in Elmsport? ...He got out. Oh, good. I'd have liked to thank him.`],
+          2: { 1: `Fifty silver. It's not to buy it. It's to print it. There's a press here that's never done anything but notices about cabbages. I want her name across the top of every one, and mine at the bottom, very small. "Overheard by S. Reed." I've sold the good strings, and that's what I'm short.` },
+        } },
+      },
+      road: { on: 'exile', about: `I've a stage in a garden, and I played for the King there, and I played for a pig fair. I can still hear the pig. I left the gate open. I thought that somebody might like to go in and sit down. I play in the corner here. Nobody's asked me to stop.` },
+    },
   },
   ja_war_drummer: {
     hint: 'You will hear it before you see it, on the shore by the Small Fang. DOOM, doom, doom. That is Gruhl Deepdrum. The fish have learned to swim in time. If you go there in the morning, eat first, or it will come back up.',

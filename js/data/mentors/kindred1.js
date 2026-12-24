@@ -289,6 +289,11 @@ export default {
       test: [`Everything that I know is on this bench, and it's not enough. The rest'll have to be you. I'll breathe through my nose. Go on, lass, lad, whatever you are. Go on, my lord.`, `Six. That's six. I can count. They're all of them lit, and they're, oh, they're TALKING to each other. Get the Council. Get EVERYBODY. Somebody go and take that bloody card down!`, `Five and a half. Five and a HALF! D'you know how long it's been since anyone was wrong at that height? Put it on the shelf! Better! Again!`],
       taught: `I haven't got a robe for you, or a chain, or anything. There used to be a chain. I sold it. Here, though. It's his copybook. There's a page left.`,
     },
+    states: { runes: {
+      hint: `Gondo Firebeard? He's the dwarf at the smithy, the one who argues with Gerd. The Sorcerer King brought him out from under the mountains, him and his runes. He'd teach you for a drink. He'd teach the anvil, if it'd sit still.`,
+      hi: { 1: `You've come back! On purpose! They've given me a whole wall here. And paper. And somebody to sweep up. I don't trust it.`, 2: `There's my prentice! I told Gerd that you were. He said, "Not another one." Another one! There's never BEEN another one!` },
+      talk: { 2: `He asked me what I wanted for it. The King. The dead one. I said, I want somebody to need them. And he sat there, and that red light in his eyes sort of leaned in, and he said that he did. I've not had a drink since. Well. I've not had many.` },
+    } },
   },
   ra_forge: {
     hint: `Follow the heat, down under Feo Jera, till your eyebrows go. That's Hargrim Cinderfist's. He's got his forge right over the lava. SHOUT. He's been deaf in the left ear since the big one went, and he's never liked the right.`,

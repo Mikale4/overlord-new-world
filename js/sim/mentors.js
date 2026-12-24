@@ -16,7 +16,8 @@ import { PLACES } from '../world/geo.js';
 import { REGIONS } from '../data/regions.js';
 import { treeStatus, taught, classNameFor } from '../rpg/tree.js';
 import { npcIdOf, teaches, TEACHES } from './mentorfolk.js';
-import { MOVERS, BRAIN, homeOf, stateOf, spotOf } from './mentorhomes.js';
+import { BRAIN, LEAVERS, capitalShut, homeOf, stateOf, spotOf } from './mentorhomes.js';
+import { SIGNS } from '../data/mentors/signs.js';
 import { trustOf } from './npcs.js';
 import { dayOf, hourOf } from './time.js';
 import { hashStr, clamp } from '../core/math.js';
@@ -40,9 +41,10 @@ export function wordsIn(id, state) {
   return (laid[id + state] ||= over(on ? wordsIn(id, on) : W, own));
 }
 export const words = (id, S = null) => (S ? wordsIn(id, stateOf(S, id)) : WORDS[id] || {});
+const yours = (n) => n && n.alive !== false && (n.inParty || n.guildNPC || n.lairNPC);
 export const rec = (S, id) => ((S.mentors ||= {})[id] ||= {});
 export const peek = (S, id) => S.mentors?.[id] || null;
-export const mentorNpc = (S, id) => S.npcs?.[npcIdOf(id)] || (id === 'ja_samurai' && S.npcs?.[BRAIN]) || null; // (Brain before he joins anyone: sim/mentorhomes.js)
+export const mentorNpc = (S, id) => (id === 'ja_ninja' && S.npcs?.tia && homeOf(S, id).joined && !yours(S.npcs.tina) ? S.npcs.tia : S.npcs?.[npcIdOf(id)]) || (id === 'ja_samurai' && S.npcs?.[BRAIN]) || null; // (Brain before he joins anyone: sim/mentorhomes.js)
 export const whereNow = (S, id) => homeOf(S, id)?.where || MENTORS[id].where;
 // How far they trust you, wherever that is kept (sim/npcs.js trustOf: Rudeus's is on you).
 export const trustIn = (S, n) => trustOf(S, n) || 0;
@@ -65,9 +67,9 @@ export function stepOf(c, id, ctx = {}) {
 // ---------------- Hearing of them ----------------
 export function hear(S, id, how = null) { const r = rec(S, id); if (r.heard != null || r.met != null) return false; r.heard = dayOf(S.t); if (how) r.from = how; return true; }
 export const known = (S) => Object.keys(S.mentors || {}).filter((id) => MENTORS[id] && (S.mentors[id].heard != null || S.mentors[id].met != null));
-export const gone = (S, id) => { const n = mentorNpc(S, id); return !!(S.mentors?.[id]?.gone || (n && n.alive === false) || (MOVERS.includes(id) && homeOf(S, id).lost)); };
+export const gone = (S, id) => { const n = mentorNpc(S, id); return !!((n && n.alive === false) || homeOf(S, id)?.lost); };
 // Nobody could tell you where to look for them: not come yet, gone from where they were, or down in the Tomb.
-const unheard = (S, id) => MOVERS.includes(id) && (!homeOf(S, id).map || homeOf(S, id).map === 'nazarick' || homeOf(S, id).joined);
+const unheard = (S, id) => { const H = homeOf(S, id); return !H.map || H.map === 'nazarick' || !!H.joined || !!H.shut; };
 // Could this mentor's teaching ever be of use to c as they stand (another people's line never is).
 export function forYou(c, id) {
   const T = treeOf(id);
@@ -168,7 +170,9 @@ export function standing(S, c, id, ctx = {}) {
   const lack = s.reqs.find((q) => !q.ok);
   if (lack) return { at: st.tier === 2 ? 'wait' : 'lack', step: st, why: lack.text, have: lack.have || 0 };
   if (trust < TALK_AT) return { at: 'cold', step: st, trust };
-  const list = questsOf(id, st.tier, S), i = r.done?.[st.cls] || 0;
+  const list = questsOf(id, st.tier, S);
+  let i = r.done?.[st.cls] || 0;
+  while (i < list.length && cutOff(S, list[i][0])) i++; // (nobody is left who could do it, and they do not ask it)
   if (i < list.length) return { at: 'quest', step: st, i, of: list.length, quest: list[i], q: activeQuest(S, id) };
   return { at: r.tried === dayOf(S.t) ? 'tomorrow' : 'test', step: st };
 }
@@ -180,8 +184,17 @@ export function standing(S, c, id, ctx = {}) {
 export function questsOf(id, tier, S = null) {
   const W = words(id, S);
   if (tier < 2) return W.quests || [];
-  return (W.wake?.steps || []).map(([spec, ask, done, extra], i) => [spec, W.wake.title, ask, done || null, extra, i]);
+  return (W.wake?.steps || []).map((st, i) => (S && W.wake.instead?.[i] && cutOff(S, st[0]) ? W.wake.instead[i] : st)).map(([spec, ask, done, extra], i) => [spec, W.wake.title, ask, done || null, extra, i]);
 }
+// Something the story has put out of reach: a city nobody can go to any more, or somebody who is not to be found.
+export function cutOff(S, spec) {
+  const [k, a] = parse(spec);
+  if (k === 'go' || k === 'watch') return a.split('/')[0] === 'capital' && capitalShut(S);
+  if (k !== 'see') return false;
+  const id = TEACHES[a]?.[0], H = id && homeOf(S, id);
+  return !!(H && (H.lost || H.shut)) || S.npcs?.[a]?.alive === false;
+}
+export const questCut = (S, q) => q.kind === 'mentor' && !questDone(S, q) && ((q.target.at && cutOff(S, `go:${q.target.at}`)) || (q.target.npc && cutOff(S, `see:${q.target.npc}`)));
 // What it takes to help someone the story has broken find their nerve again (Brain, after the cave).
 export const nerveOf = (id) => WORDS[id]?.states?.broken?.nerve || [];
 export const activeQuest = (S, id) => (S.quests || []).find((q) => q.mentor === id && q.state === 'active') || null;
@@ -255,7 +268,7 @@ export function replyOf(q, S = null) { const st = q.nerve ? nerveOf(q.mentor) : 
 export function questOver(S, q) {
   const r = rec(S, q.mentor);
   if (q.nerve) { r.nerve = (r.nerve || 0) + 1; S.quests = S.quests.filter((x) => x !== q); return r.nerve >= nerveOf(q.mentor).length; } // true: themselves again
-  (r.done ||= {})[q.cls] = (r.done[q.cls] || 0) + 1;
+  (r.done ||= {})[q.cls] = Math.max(r.done[q.cls] || 0, +q.id.split('_').pop()) + 1; // (past any that were let go)
   S.quests = S.quests.filter((x) => x !== q);
 }
 // A long errand's next step follows by itself, unless the last ended, or the next one starts, at the mentor's side.
@@ -322,7 +335,6 @@ export const challengedToday = (S, n) => (teaches(n) || []).some((id) => S.mento
 // ---------------- The dead and the gone ----------------
 // A mentor lost for good: what they had not taught is lost to this world with them.
 export function lose(S, id, why) {
-  if (isBase(id)) return false;
   const r = rec(S, id);
   if (r.gone) return false;
   r.gone = { day: dayOf(S.t), why };
@@ -330,3 +342,35 @@ export function lose(S, id, why) {
   return true;
 }
 export const lostWhy = (S, id) => S.mentors?.[id]?.gone || null;
+// What people say when somebody you know of is about to be taken away by the story: told once.
+export function signFrom(S, map) {
+  const day = dayOf(S.t), F = S.flags || {}, said = S.mentorSigns || {};
+  const s = SIGNS.find((x) => !said[x.k] && day >= x.from && day <= x.to && (!x.map || x.map === map) && (!x.if || F[x.if]) && (!x.not || !F[x.not]) && x.who.some((id) => { const r = S.mentors?.[id]; return (r?.met != null || r?.heard != null) && !gone(S, id) && !homeOf(S, id).joined; }));
+  if (!s) return null;
+  (S.mentorSigns ||= {})[s.k] = day;
+  return s.line;
+}
+// Whether they can be asked to get out of Re-Estize: while there is a Sorcerer King next door, and no war yet.
+export const canAskToLeave = (S, id) => LEAVERS.includes(id) && !!S.flags?.['erantel.sorcerer'] && !capitalShut(S) && mentorNpc(S, id)?.leaves == null;
+// A new day, for those who teach: who has been lost since the last one (word of it takes a day or so to reach you; three,
+// for somebody who may yet be raised), and what they had asked of you that cannot be done any more. Returns
+// { lost: [{ id, why, known, only }], cut: [quest], came: [id] }.
+export function newDay(S) {
+  const day = dayOf(S.t), out = { lost: [], cut: [], came: [] };
+  for (const id of Object.keys(MENTORS)) {
+    const r = S.mentors?.[id], known = r?.met != null || r?.heard != null;
+    if (!gone(S, id)) {
+      if (r) { delete r.gone; delete r.missed; }
+      if (known && !r.came && homeOf(S, id).key === 'exile') { r.came = day; out.came.push(id); }
+      continue;
+    }
+    if (r?.gone) continue;
+    const why = homeOf(S, id)?.lost, w = rec(S, id);
+    w.missed ??= day;
+    if (day - w.missed < (why ? 1 : 3)) continue;
+    lose(S, id, why || `${MENTORS[id].name} is dead`);
+    out.lost.push({ id, why: w.gone.why, known, only: !mentorsOf(classOf(id)).some((m) => m !== id && !gone(S, m) && (!MENTORS[m].guest || mentorNpc(S, m))) });
+  }
+  for (const q of [...(S.quests || [])]) if (q.mentor && q.state === 'active' && questCut(S, q)) { S.quests = S.quests.filter((x) => x !== q); out.cut.push(q); }
+  return out;
+}

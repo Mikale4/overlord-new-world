@@ -367,13 +367,19 @@ goes on from. A line is lost only when all of its teachers are.
 world. Some mentors are on a clock because the story will kill them or take them away. What they already taught you stays with you.
 | Clock | When, as the game has it today | How to keep them |
 |---|---|---|
-| Gazef | dies on the Katze Plains, day 160 | not decided |
-| Gondo | goes with the Sorcerer King, days 176 to 179; found in E-Rantel after | in your guild, or talked out of going |
+| Gazef | dies on the Katze Plains, day 160 | nothing keeps him: learn from him before then |
+| Gondo | goes with the Sorcerer King, days 176 to 179; still teaches, at the smithy in E-Rantel, after | nothing is lost |
 | Sebas | in Re-Estize days 12 to 57 only; the Ninth Floor of the Tomb after | be welcome in the Tomb |
-| Fluder | (review) gone from the Emperor's court after day 140 | not decided |
+| Fluder | out of favour after day 140; still teaches, in his study in Arwintar | nothing is lost |
 | Brain | killed by Cocytus when Re-Estize falls, day 252 | recruit him |
 | Gagaran, Tia, Tina, Evileye | leave before Re-Estize falls, day 252 | in your party or guild |
-| Everyone else in Re-Estize (Duelist, Assassin, Priest, Minstrel, Doppelganger) | the city is razed, day 252 | (review) at trust 60, ask them to leave: they go to E-Rantel |
+| Everyone else in Re-Estize (Duelist, Assassin, Priest, Minstrel, Doppelganger) | the city is razed, day 252 | (review) at trust 60, ask them to leave: they go to E-Rantel the day war is declared (238). They can be asked from day 170, when the Sorcerer King takes E-Rantel |
+
+How it is told (built, #372):
+- **Signs, never a timer.** People you gossip with let slip that something is wrong (`js/data/mentors/signs.js`), each once, and only about someone you know of.
+- **They change as it comes.** The five of Re-Estize worry from day 170, and talk differently in E-Rantel, before the city falls and after.
+- **What the world lost is written in the Journal:** who, how, and whether anyone is left who teaches it. What they taught you stays yours. For somebody who may yet be raised from the dead, the Journal waits three days.
+- **What can no longer be done is let go.** An errand in Re-Estize, or to somebody who is gone, is dropped once the roads close, and the mentor asks for something else, or for one thing less.
 
 ### Mentors are people (the owner: "more than one-dimensional", "more alive")
 Draft, shown to the owner:

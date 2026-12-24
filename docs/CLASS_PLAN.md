@@ -360,7 +360,11 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   | Gondo | Dwarf, Runesmith, Runelord | Engineer; Artificer + Machinist; Forgemaster | Warrior, Thief |
 - Those already with a player change over at the same level, keeping their gear and what they learned.
 
+## Eclipse (the owner's rule)
+Eclipse is Ainz's class alone. No player, created character or companion can take it (today a player with Overlord 5, Necromancer 15 and
+level 95 can: that is closed when the overhaul is built).
+
 ## Still to do
 1. (equipment is settled)
 2. A full pass over classes, races and equipment together, with the owner.
-3. (mentors: placed; each one's quests are written when they are built) Eclipse's place. Existing characters.
+3. (mentors: placed; each one's quests are written when they are built) (Eclipse and existing characters: settled)

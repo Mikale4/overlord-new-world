@@ -814,7 +814,7 @@ export class UI {
   frame(dt) {
     const g = this.g, inp = g.input;
     if (g.mode === 'create') this.previewDrag(inp);
-    if (!g.S || g.mode === 'title' || g.mode === 'create') return;
+    if (!g.S || g.mode === 'title' || g.mode === 'create' || g.mode === 'trial') return; // (a mentor's test has its own page and its own keys)
     this.syncMode();
     // Outside a battle or the death screen the HUD is always up: on a phone its buttons are the only way to the
     // menu, so a path that forgets to show it again must not strand the player (it once stayed hidden after battles).
@@ -4701,5 +4701,9 @@ export class UI {
 installCoopUI(UI); // the co-op screens (ui/coopui.js)
 if (OVERHAUL) installMentorPage(UI); // who teaches (ui/mentorpage.js)
 installMenuHub(UI); // the menu as pictures, and Back (ui/menuhub.js)
+// A mentor's test (ui/trials/), fetched when the first one begins. o: { id, tier, cls, npc, done(res), left() }
+UI.prototype.openMentorTest = async function (o) {
+  try { const { TrialFrame } = await import('./trials/frame.js'); this.trial = new TrialFrame(this, o); return this.trial; } catch (e) { console.error(e); if (this.g.mode === 'trial') this.g.mode = 'explore'; this.toast('The test could not be loaded. Check your connection and speak to them again.'); }
+};
 installCharSheet(UI); // the Character page as bars and boxes (ui/charsheet.js)
 void MONSTERS; void fmtDuration; void isNight; void HOUR; void DAY;

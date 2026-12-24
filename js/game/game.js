@@ -347,11 +347,12 @@ export class Game {
   }
   update(dt) {
     if (this.S) GOODWILL.mul = PER.warmth(this.partyChars()); // a charming companion warms people to you (sim/npcs.remember)
-    this.input.moveEnabled = this.mode !== 'battle' && this.mode !== 'create'; // in battle every tap picks a tile, and in creation every drag turns the figure, so no walking joystick
+    this.input.moveEnabled = this.mode !== 'battle' && this.mode !== 'create' && this.mode !== 'trial'; // in battle every tap picks a tile, and in creation every drag turns the figure, so no walking joystick
     if (this.mode === 'title' || this.mode === 'create') this.updateTitle(dt);
     else if (this.mode === 'cutscene') this.updateCutscene(dt);
     else if (this.mode === 'cinema') this.updateCinema(dt);
     else if (this.mode === 'stage') this.stage?.update(dt);
+    else if (this.mode === 'trial') this.ui.trial?.update(dt); // a mentor's test (ui/trials/frame.js)
     else if (this.mode === 'battle') {
       this.keepWorldHidden(); this.battleView.update(dt); this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 4); this.envUpdate(dt);
       // in a co-op world the clock goes on through your battles (what the hours bring waits until it is over)
@@ -364,13 +365,14 @@ export class Game {
     if (this.S && this.mode !== 'title' && this.mode !== 'create') this.riot?.update(dt);
     if (this.coop?.online) this.coop.update(dt);
     // (nor for a scene played around you)
-    if (this.S?.coop && (this.mode === 'rally' || this.mode === 'cutscene' || this.mode === 'cinema')) this.advanceTime(dt * this.coopScale(), { realtime: true, noTick: true });
+    if (this.S?.coop && (this.mode === 'rally' || this.mode === 'cutscene' || this.mode === 'cinema' || this.mode === 'trial')) this.advanceTime(dt * this.coopScale(), { realtime: true, noTick: true });
     this.auras.update(this, dt);
     this.weaponFx.update(this, dt);
     ttFx.step(dt); // Trap Trick's cards in the air (render/ttprops.js)
     if (this.warping && !['explore', 'menu', 'dialogue', 'scene'].includes(this.mode)) this.warpEnd(); // (a fight or a scene took over)
     if (this.wvfx) { this.wvfxT = (this.wvfxT || 0) + dt; this.wvfx.update(dt, this.wvfxT); }
-    this.r.update(dt, performance.now() / 1000, this.r.camera.position); this.r.render();
+    if (this.mode === 'trial' && this.ui.trial) this.ui.trial.draw(); // (a place of its own)
+    else { this.r.update(dt, performance.now() / 1000, this.r.camera.position); this.r.render(); }
     this.noticeView.update();
     this.brawlView.update(dt);
     this.ui?.frame?.(dt);
@@ -815,7 +817,7 @@ export class Game {
   // hole you can't climb out of) never costs you the only way back. Called every few real minutes of play, before
   // and after every battle, on arriving somewhere, after sleeping, and when the tab is hidden or closed.
   autosave(why = 'timer', force = false) {
-    if (!this.S || this.S.dead || this.loading || ['battle', 'rally', 'dead', 'scene', 'title', 'cinema', 'stage'].includes(this.mode) || this.scenes?.active) return false;
+    if (!this.S || this.S.dead || this.loading || ['battle', 'rally', 'dead', 'scene', 'title', 'cinema', 'stage', 'trial'].includes(this.mode) || this.scenes?.active) return false;
     const now = Date.now();
     if (!force && now - (this.lastAutosave || 0) < 45000) return false;
     const meta = this.slotMeta('auto'), P = this.savePrefix();

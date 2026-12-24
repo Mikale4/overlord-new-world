@@ -337,8 +337,8 @@ export class CoopVote {
   // Turning the world back. Not while anyone is in a fight, a scene or down: it waits until nobody is.
   busy() {
     const g = this.g;
-    if (['battle', 'scene', 'cutscene', 'cinema', 'dead'].includes(g.mode) || g.S.coopDown) return g.S.player.name;
-    for (const R of this.C.players.values()) if (['battle', 'scene', 'cutscene', 'cinema', 'dead'].includes(R.av?.mode) || R.av?.dn) return R.name;
+    if (['battle', 'scene', 'cutscene', 'cinema', 'trial', 'dead'].includes(g.mode) || g.S.coopDown) return g.S.player.name;
+    for (const R of this.C.players.values()) if (['battle', 'scene', 'cutscene', 'cinema', 'trial', 'dead'].includes(R.av?.mode) || R.av?.dn) return R.name;
     return null;
   }
   tryRewind() {

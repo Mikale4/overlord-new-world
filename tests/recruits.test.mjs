@@ -3,6 +3,7 @@
 // Jera, whose rune research you pay for (data/story_recruits.js; game/game.js zenberuDuel, hireForesight, runeState).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OVERHAUL } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -86,7 +87,7 @@ test('Zenberu joins your guild from the lake, keeps what he remembers of you, an
   guild(g);
   const c = g.joinStory('zenberu', false);
   assert.ok(c, 'he joins');
-  assert.equal(c.classes.monk, 10);
+  if (OVERHAUL) assert.equal(c.classes.jb_martial, 15, JSON.stringify(c.classes)); else assert.equal(c.classes.monk, 10);
   assert.equal(CH.totalLevel(c), 18);
   assert.equal(c.preset, 'zenberu');
   const n = g.S.npcs.zenberu;

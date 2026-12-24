@@ -7,6 +7,7 @@ const { TREE, TREE_CLASSES, SLOTS_AT, WAS } = await import('../js/data/tree.js')
 const { KIT_ABILITIES, OPTIONS, KIT_ERRORS, DARK, unwritten, treeOptions } = await import('../js/data/treekit.js');
 const { ABILITIES } = await import('../js/data/abilities.js');
 const { MONSTERS } = await import('../js/data/monsters.js');
+const { CLASSES } = await import('../js/data/classes.js');
 const CH = await import('../js/rpg/character.js');
 const T = await import('../js/rpg/tree.js');
 const { Battle, unitFromChar, unitFromMonster } = await import('../js/rpg/combat.js');
@@ -28,6 +29,21 @@ test('every class of the tree is written: three different options at every slot,
     assert.equal(new Set(all.flat()).size, all.length * 3, `${cls}: nothing offered twice`);
   }
   for (const a of Object.values(KIT_ABILITIES)) if (a.summon) assert.ok(MONSTERS[a.summon.id], a.name);
+});
+
+test('every skill a class offers can be used at the level it is taught, whatever its tier; the same spell from a tome waits', () => {
+  for (const [cls, by] of Object.entries(OPTIONS)) for (const sex of ['m', 'f']) for (const [slot, ids] of Object.entries(by[sex])) {
+    const lv = Object.entries(CLASSES[cls].grants).find(([, g]) => g.includes(slot))?.[0];
+    if (!lv) continue;
+    for (const id of ids) {
+      if (ABILITIES[id].superTier) continue;
+      const c = { race: 'human', sex, classes: { [cls]: +lv }, rolls: { [`${cls}:${slot}`]: id }, learned: [], equip: {}, attrs: {} };
+      assert.ok(CH.knownAbilities(c).includes(id), `${cls} ${lv}: ${id}`);
+      assert.deepEqual(CH.pendingSpells(c), [], `${cls} ${lv}: nothing waits`);
+    }
+  }
+  const c = person({ cls: 'rb_human' }); learn(c, 'jb_cleric', 5); c.learned.push('raise_dead');
+  assert.ok(!CH.knownAbilities(c).includes('raise_dead'), 'a tome does not lift its reader above their tier');
 });
 
 test('a job needs its mentor, an advancement fifteen levels and one job only, an awakening ten more', () => {

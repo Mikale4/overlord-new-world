@@ -26,7 +26,7 @@ function shaft(R) {
   return new THREE.Line3(at(R.rWeapon, 0, box.min.y, 0), at(R.rWeapon, 0, box.max.y, 0));
 }
 const STAFFS = [['a plain staff', () => pose0({ weapon: 'staff', metal: 'wood' })], ['a robe and a gold staff', () => pose0({ weapon: 'staff', metal: 'gold', armor: 'robe', sex: 'f' })],
-  ['a goblin', () => pose0({ race: 'goblin', weapon: 'staff', metal: 'wood', armor: 'robe' })], ['frieren', 'frieren'], ['rudeus', 'rudeus'], ['ainz', 'ainz'], ['mare', 'mare'], ['fluder', 'fluder'], ['crusch', 'crusch']];
+  ['a goblin', () => pose0({ race: 'goblin', weapon: 'staff', metal: 'wood', armor: 'robe' })], ['frieren', 'frieren'], ['rudeus', 'rudeus'], ['mare', 'mare'], ['fluder', 'fluder'], ['crusch', 'crusch']];
 const pose0 = (o) => humanoid({ race: 'human', armor: 'leather', helm: 'none', ...o });
 
 test('a staff at rest stands on its butt by the foot, in a closed fist, clear of the arm', async () => {

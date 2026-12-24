@@ -3,6 +3,7 @@
 // (data/regions.js holy, rpg/travel.js) and its front, whose fights follow the war.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OVERHAUL } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -113,7 +114,7 @@ test('the land: down the West Road through the Kingdom, a city screen with its m
   const R = REGIONS.holy, C = TR.CITIES.holy;
   assert.equal(R.edge, 'edge_w');
   assert.ok(TR.EDGES.edge_w.dests.includes('holy') && TR.edgeOf('holy') === 'edge_w');
-  assert.ok(!TR.CITY_MAPS.holy, 'not a city you walk: the city screen');
+  assert.equal(!!TR.CITY_MAPS.holy, OVERHAUL, 'the city screen; walked since the class tree, whose teachers live in it');
   assert.ok(C.special.includes('front'));
   for (const id of C.shop) assert.ok(ITEMS[id], id);
   assert.ok(TR.cityStock('holy').length === C.shop.length);

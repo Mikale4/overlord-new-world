@@ -65,8 +65,10 @@ test('one of yours falls, survives on a sliver, slips a blow on their last legs,
 test('great skills get a shot as they gather; the moment they make, after', () => {
   assert.ok(bigSkill(ABILITIES.reality_slash), 'tier 10');
   assert.ok(!bigSkill(ABILITIES.fireball), 'tier 3');
-  const art = Object.values(ABILITIES).find((A) => A.uqAct);
+  const art = Object.values(ABILITIES).find((A) => A.uqAct && A.uq);
   assert.ok(art && bigSkill(art), "a race's own once-a-fight art");
+  const once = Object.values(ABILITIES).filter((A) => A.kit && A.uses === 1 && A.kind !== 'passive');
+  assert.ok(once.length && once.every(bigSkill), 'every skill of a class that can be used once a battle');
   assert.ok(!bigSkill(ABILITIES.uq_human), 'a race passive is not used');
   assert.ok(Object.values(ABILITIES).filter((A) => A.superTier).every(bigSkill), 'every super-tier spell');
   assert.ok(bigSkill(ABILITIES.wonderland), 'Wonderland');

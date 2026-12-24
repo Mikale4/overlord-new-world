@@ -257,7 +257,7 @@ test('resting restores, and time advances honestly; something of the story about
     h.rest(12, true, 'bed');
     if (near) {
       assert.ok(h.S.t < 33 * DAY + 7 * HOUR, 'woken before it');
-      assert.ok(toasts.some((m) => /You are woken: something is about to happen/.test(m)));
+      assert.ok(toasts.some((m) => /You are woken: something of the story is happening/.test(m)));
     } else assert.ok(!toasts.some((m) => /You are woken/.test(m)), 'far away, it does not wake you');
   }
 });

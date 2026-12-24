@@ -14,6 +14,7 @@ import { SHOPS } from '../js/sim/society.js';
 import * as TRE from '../js/data/treasure.js';
 import { startingKit } from '../js/data/kits.js';
 import { TRAITS, encoreCut, HARMONY } from '../js/rpg/traits.js';
+import { legendOf } from '../js/data/legends.js';
 import * as AG from '../js/rpg/autogear.js';
 
 const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
@@ -67,15 +68,17 @@ test('an instrument strikes with Charisma, swung or played, plain or tempered; D
 });
 
 test('instruments are two-handed weapons, weak to strike with; the unwieldy ones strike from range with sound', () => {
-  const club = ITEMS.club, avg = (d) => (d[0] + d[1]) / 2;
+  const avg = (d) => (d[0] + d[1]) / 2;
+  // a Legendary or World instrument (data/legends.js) is measured against the club of its own tier
+  const clubFor = (id) => { const t = ['A', 'B', 'C', 'W'].find((k) => legendOf('instrument', k) === id); return t ? ITEMS[legendOf('club', t)] : ITEMS.club; };
   for (const id of INSTRUMENTS) {
-    const it = ITEMS[id];
+    const it = ITEMS[id], club = clubFor(id);
     assert.equal(it.type, 'weapon', id);
     assert.ok(it.weapon.two, `${id} takes both hands`);
-    assert.ok(avg(it.dmg) < avg(club.dmg), `${id} (${it.dmg}) does less than a plain club (${club.dmg})`);
-    assert.ok(!it.def && !it.eva && !it.acc && !it.crit && !it.hpPct, `${id}: no protection or fighting bonus`);
+    assert.ok(avg(it.dmg) < avg(club.dmg), `${id} (${it.dmg}) does less than a club of its tier (${club.dmg})`);
+    if (club === ITEMS.club) assert.ok(!it.def && !it.eva && !it.acc && !it.crit && !it.hpPct, `${id}: no protection or fighting bonus`);
   }
-  const ranged = INSTRUMENTS.filter((id) => ITEMS[id].weapon.ranged).sort();
+  const ranged = INSTRUMENTS.filter((id) => ITEMS[id].weapon.ranged && clubFor(id) === ITEMS.club).sort();
   assert.deepEqual(ranged, ['lyre', 'starstrung_harp', 'thunderskin_drum', 'travelling_harp']);
   for (const id of ranged) assert.equal(ITEMS[id].weapon.dtype, 'sonic', `${id} strikes with sound`);
   for (const id of ['lute', 'tavern_fiddle', 'silver_flute', 'shepherd_pipes', 'tambourine', 'tabor', 'swansong_lute']) assert.ok(!ITEMS[id].weapon.ranged && ITEMS[id].weapon.range === 1, `${id} is swung or beaten`);

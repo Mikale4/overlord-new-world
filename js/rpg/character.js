@@ -253,6 +253,20 @@ export function handsNeed(c, id) {
 export function raceFeatureFor(race, clsId) { const f = FAMILY[clsId]; return f && RACE_CLASS[race]?.[f] ? rcId(race, f) : null; }
 export function energyOf(race) { return ENERGY[energyKey(race)] || null; }
 // Every ability the character can use (active and passive).
+// What a class of the tree teaches can be used from the level it is taught at, whatever its tier (super-tier magic still
+// waits for total level 70): the tiers hold back what comes from tomes and scrolls, not a mentor's own line.
+function treeTaught(c) {
+  const out = new Set();
+  for (const [k, l] of Object.entries(c.classes)) {
+    const C = CLASSES[k];
+    if (!C?.tree) continue;
+    for (const [lv, ids] of Object.entries(C.grants || {})) if (l >= +lv) for (const i of ids) {
+      const p = c.rolls?.[rollKey(k, i)] || i;
+      for (const x of [p, raceSwap(c, p)]) if (!ABILITIES[x]?.superTier) out.add(x);
+    }
+  }
+  return out;
+}
 export function knownAbilities(c) {
   const set = new Set(['attack']), formed = new Set(), jobs = new Set();
   for (const [k, l] of Object.entries(c.classes)) {
@@ -273,7 +287,8 @@ export function knownAbilities(c) {
   // a racial ability in your calling's form replaces the plain one, but not the same skill a job class gives (a
   // Ranger's own Volley stays when a Sky Archer's Volley takes its gun form)
   for (const id of formed) if (!jobs.has(id)) set.delete(id);
-  const known = [...set].filter((id) => ABILITIES[id] && tierOk(c, id));
+  const own = treeTaught(c);
+  const known = [...set].filter((id) => ABILITIES[id] && (own.has(id) || tierOk(c, id)));
   // what worn equipment lets you do (data/canon_gear.js grants): the item holds the power, so any tier works,
   // unless its charges are spent
   for (const id of itemGrants(c)) if (!known.includes(id)) known.push(id);
@@ -315,12 +330,12 @@ export function feedBone(c) {
 }
 // Spells your classes have taught that are beyond the tier your caster level reaches: what each waits for.
 export function pendingSpells(c) {
-  const out = [];
+  const out = [], own = treeTaught(c);
   for (const [k, l] of Object.entries(c.classes)) for (const [lv, ids] of Object.entries(CLASSES[k]?.grants || {})) {
     if (l < +lv) continue;
     for (const id0 of ids) {
       const id = slotPick(c, k, id0), a = ABILITIES[id];
-      if (!a || tierOk(c, id) || out.some((p) => p.id === id)) continue;
+      if (!a || own.has(id) || tierOk(c, id) || out.some((p) => p.id === id)) continue;
       const type = SCHOOL_CASTER[a.school] || a.school;
       out.push({ id, cls: k, tier: a.tier, type, need: SPELL_TIER_CASTER_LEVEL[a.tier], have: casterLevels(c)[type] || 0 });
     }
@@ -1123,7 +1138,7 @@ export function addClassLevel(c, id, initial = false, choose = null) {
   // everything this level made usable: the class's own grants, and spells from any class whose tier the new
   // caster level has just reached; plus what the class taught that is still beyond your tier
   const newAbilities = knownAbilities(c).filter((x) => !knew.has(x));
-  const waiting = (cl.grants?.[c.classes[id]] || []).map((x) => slotPick(c, id, x)).filter((x) => !tierOk(c, x));
+  const waiting = (cl.grants?.[c.classes[id]] || []).map((x) => slotPick(c, id, x)).filter((x) => !tierOk(c, x) && (!cl.tree || ABILITIES[x]?.superTier));
   const now = callingOf(c);
   return { newAbilities, waiting, rolls, level: c.classes[id], calling: now !== was && was ? { from: was, to: now } : null };
 }

@@ -31,7 +31,8 @@ function minimal(k, out = {}) {
 
 test('a class teaches each spell at a level where its own prerequisites let you cast it', () => {
   const beyond = [];
-  for (const [k, C] of Object.entries(CLASSES)) for (const [lv, ids] of Object.entries(C.grants || {})) for (const id of ids) {
+  // (Rudeus is a mage before he takes any of his own, so their spells are never beyond him)
+  for (const [k, C] of Object.entries(CLASSES).filter(([, C]) => C.only !== 'rudeus')) for (const [lv, ids] of Object.entries(C.grants || {})) for (const id of ids) {
     const c = { classes: { ...minimal(k), [k]: +lv }, learned: [] };
     const want = C.racial ? CH.callingSwap(c, id) : id; // a racial class's ability comes in the form of your calling
     if (!CH.knownAbilities(c).includes(want)) beyond.push(`${k} ${lv}: ${id}`);

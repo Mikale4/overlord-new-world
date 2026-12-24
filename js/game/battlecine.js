@@ -32,7 +32,7 @@ export const battleFxOptions = [
 ];
 
 // A great skill: worth a shot of its own as it is used.
-export const bigSkill = (A) => !!A && A.kind !== 'passive' && !!(A.superTier || (A.tier ?? 0) >= 8 || A.worldPower || A.uq || A.wish || A.tk === 'wonder' || (A.cd ?? 0) >= 6);
+export const bigSkill = (A) => !!A && A.kind !== 'passive' && !!(A.superTier || (A.tier ?? 0) >= 8 || A.worldPower || A.uq || A.wish || A.tk === 'wonder' || (A.cd ?? 0) >= 6 || (A.kit && A.uses === 1));
 
 // Someone whose fall matters: a boss, someone of the story, or one of the people (not a summoned thing or a prop).
 export function notable(u) {

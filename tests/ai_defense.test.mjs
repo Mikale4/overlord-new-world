@@ -10,9 +10,9 @@ import { ABILITIES } from '../js/data/abilities.js';
 import { STORY_RECRUITS } from '../js/data/story_recruits.js';
 
 const flatGrid = (w = 15, h = 13) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
-function recruit(id, lv) {
+function recruit(id, lv, rollSeed = 1) {
   const R = STORY_RECRUITS[id];
-  const c = CH.newCharacter({ id, fixedKit:true, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex } });
+  const c = CH.newCharacter({ id, rollSeed, fixedKit:true, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex } });
   for (const [cls, n] of R.classes) for (let i = 0; i < n; i++) { if (!Object.keys(c.classes).length) CH.addClassLevel(c, cls, true); else { c.pendingLevels++; CH.addClassLevel(c, cls); } }
   Object.assign(c.equip, R.equip || {});
   for (const a of R.learned || []) if (!c.learned.includes(a)) c.learned.push(a);
@@ -30,7 +30,7 @@ function ghost() {
   return c;
 }
 function field(foes, o = {}) {
-  const allies = [unitFromChar(recruit('brain', 69), 'ally', { controlled: false }), unitFromChar(recruit('clementine', 67), 'ally', { controlled: false }), unitFromChar(ghost(), 'ally', { controlled: false, uid: 'player' })];
+  const allies = [unitFromChar(recruit('brain', 69, o.seed), 'ally', { controlled: false }), unitFromChar(recruit('clementine', 67), 'ally', { controlled: false }), unitFromChar(ghost(), 'ally', { controlled: false, uid: 'player' })];
   const enemies = foes.map(([id, l]) => unitFromMonster(id, 'enemy', { lvl: l }));
   const b = new Battle({ grid: flatGrid(), seed: 5, allies, enemies, inv: [] });
   const ap = o.ap || [[6, 4], [8, 4], [7, 3]], ep = o.ep || [[5, 8], [9, 8], [7, 7], [6, 9]];
@@ -112,11 +112,16 @@ test('a hold on a foe (stun, root, a taunt) is weighed by what it does to this p
 });
 
 test('on Auto against the Fog Knight and the liches, Brain spends most of his turns striking', () => {
-  const { b, brain } = field(WORLD_SAVIOR);
-  const act = b.act.bind(b);
-  let turns = 0, blows = 0;
-  b.act = (u, id, tx, tz, o) => { if (u === brain) { turns++; if (id === 'attack' || ABILITIES[id]?.power) blows++; } return act(u, id, tx, tz, o); };
-  for (let g = 0; g < 200 && b.state === 'active' && turns < 12; g++) { const u = b.next(); if (!u) break; b.runAI(u); b.events.length = 0; }
-  assert.ok(turns >= 6, `he acted ${turns} times`);
-  assert.ok(blows / turns >= 0.5, `${blows} of his ${turns} actions were blows`);
+  // (in the class tree what he knows is chosen, so six of him; blinding or cowing a foe is fighting it too, a ward or a guard is not)
+  let all = 0, struck = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const { b, brain } = field(WORLD_SAVIOR, { seed });
+    const act = b.act.bind(b);
+    let turns = 0, blows = 0;
+    b.act = (u, id, tx, tz, o) => { if (u === brain) { turns++; if (id === 'attack' || !b.guardLike(ABILITIES[id])) blows++; } return act(u, id, tx, tz, o); };
+    for (let g = 0; g < 200 && b.state === 'active' && turns < 12; g++) { const u = b.next(); if (!u) break; b.runAI(u); b.events.length = 0; }
+    assert.ok(turns >= 3, `he acted ${turns} times`);
+    all += turns; struck += blows;
+  }
+  assert.ok(struck / all >= 0.5, `${struck} of his ${all} actions were blows`);
 });

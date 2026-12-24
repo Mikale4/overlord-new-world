@@ -2,6 +2,7 @@
 // unit's own turns in a row spent on them makes the next count for less. Against a foe that hits hard and can hardly
 // be hurt (a level 86 Rimuru at an Elder Soul Eater, whose magic defence left Black Hole at 56), Auto renewed Magic
 // Shield, Haste and Stoneskin turn after turn, over 900 times in five fights, and never struck it.
+import './old_classes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';

@@ -17,6 +17,7 @@ const DIR = await import('../js/sim/director.js');
 const { HORSES } = await import('../js/rpg/horses.js');
 const CO = await import('../js/rpg/coach.js');
 const { PLACES } = await import('../js/world/geo.js');
+const { WORLD_CHESTS } = await import('../js/data/treasure.js');
 const { DAY } = await import('../js/sim/time.js');
 
 let world;
@@ -64,9 +65,9 @@ test('100%: what it is made of, and a new game at 0%', () => {
   // nor the guild's own in the rooms dug under a house for sale: they are not there until a guild builds them
   assert.ok([...g.world.plan.interact.values()].some((v) => v.undercroft && v.type === 'chest'));
   assert.ok(!chests.some((c) => g.world.plan.interact.get(c.key).undercroft), 'no undercroft chests');
-  assert.equal(chests.filter((c) => c.kind === 'wild').length, 23);
+  assert.equal(chests.filter((c) => c.kind === 'wild').length, WORLD_CHESTS.length, 'every chest left out in the world (data/treasure.js)');
   // places: every place on the map but the map's edges, and the foreign lands with a city
-  assert.equal(part(C, 'places').need, Object.values(PLACES).filter((p) => p.kind !== 'edge').length + 5);
+  assert.equal(part(C, 'places').need, Object.values(PLACES).filter((p) => p.kind !== 'edge').length + CMP.LANDS.length);
   assert.equal(CMP.missing(C).length, C.parts.reduce((a, p) => a + p.need, 0));
 });
 

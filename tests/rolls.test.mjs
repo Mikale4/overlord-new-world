@@ -19,7 +19,8 @@ const CH = await import('../js/rpg/character.js');
 const { TRICK_CLASSES } = await import('../js/data/trick.js');
 // Trap Trick's own tree (data/trick.js) is hers alone and teaches exactly what it names: nothing in it is rolled
 // (data/rolls.js slotOptions falls back to the class's own skill), so it is left out of the pool checks here.
-const JOBS = Object.keys(CLASSES).filter((k) => !CLASSES[k].racial && !TRICK_CLASSES[k]);
+// (Rudeus's own five gave fixed skills, never a roll: data/greyrat.js)
+const JOBS = Object.keys(CLASSES).filter((k) => !CLASSES[k].racial && !TRICK_CLASSES[k] && CLASSES[k].only !== 'rudeus');
 const slots = (cls) => Object.entries(CLASSES[cls].grants || {}).flatMap(([lv, ids]) => ids.map((id) => [+lv, id]));
 const NEW = { ...ROLL_SKILLS, ...KIN_SKILLS, ...RACIAL_SKILLS };
 const RACIALS = Object.keys(CLASSES).filter((k) => CLASSES[k].racial && !TRICK_CLASSES[k]);

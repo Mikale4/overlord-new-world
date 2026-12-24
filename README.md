@@ -273,12 +273,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     beast"), never "As a Human", and the Magical Beast feature for each class family it has levels in counts in
     battle, as a race's does for a person (tests/magical_beast.test.mjs).
     **It learns its classes as anyone does** (game.js monsterAlly; tests/beast_classes.test.mjs). Every skill its
-    classes teach is its to use in battle beside its own attacks: Ki Strike and Martial Art: Evasion (from Monk, at
-    level 8), Cleave and War Cry (from Warrior), Backstab (from Thief), Light Healing (from Cleric), Shield Bash (from
-    Fighter), and so on. Their passives count (Brawn, from Warrior: +2 attack and +10% HP), and so do their battle
+    classes teach is its to use in battle beside its own attacks: Cleave (from Warrior), Shield Bash (from Knight),
+    Light Healing (from Cleric) and so on. Their passives count, and so do their battle
     traits. Its class cards show what is **Next** at the coming level, as anyone's do, with "(no hands for it)" by
     anything it could not do. Only what needs something held is beyond it: Aimed Shot (from Ranger) needs a bow,
-    Iaijutsu (from Samurai) a sheathed blade, Acid Flask (from Alchemist) a flask, and Snipe (from Gunner) a gun; in
+    Iaijutsu (from Swordsman) a blade, Acid Flask (from Alchemist) a flask, and Snipe (from Gunner) a gun; in
     battle these are greyed out with the reason. Its claws serve for a blade or a fist. **It can take the Magical
     Beast racial line:** Magical Beast (Tail Swipe), then Elder Beast at level 25 (Sovereign Roar), with the branches
     Warbeast (Savage Maul) and Sage Beast (Mana Flare), the same line a Magical Beast player has (character.classRace).
@@ -927,15 +926,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     cold 75% weaker, fire +50%, flies, darkvision, but −4 evasion. It is drawn as the dragon it is, on four legs
     (scales, underside, eyes and horns are yours to choose), and grows as it gains levels, to half again its starting
     size by level 25. A dragon wears nothing but two rings or amulets and holds nothing: it fights with its own claws
-    and teeth (slashing, growing with its level, and monk training adds to them as to a fist). The callings done with hands
-    are closed to it: Thief, Ranger, Samurai, Gunner, Alchemist and Bard, and so the advanced classes that grow from them
-    (Assassin, Ninja and Beast Tamer), and the advanced ones done with a sword (Sword Master, Sword Saint, Magic
-    Swordsman). The class list says why ("No hands to hold a katana"). A dragon that took one of them before this rule
-    keeps it, and its claws serve there where a blade is wanted (Backstab, from Thief; Kesa Giri, from Samurai). In the callings open to it, its rolls offer
-    nothing it cannot use (see Rolled skills), and of what it learned before, everything works except what needs something held (character.handsNeed):
-    a bow (Aimed Shot, from Ranger), a gun (Snipe, from Gunner), a sheathed blade (Iaijutsu, from Samurai), a flask
-    (Acid Flask and the other flasks, from Alchemist), two weapons, or a lockpick. Those show "(no hands for it)" on
-    the class cards and are greyed out in battle with the reason. A Fighter's Shield Bash is a blow of the wing. Horses will not carry it, no disguise hides it, and townsfolk are terrified of it. Its line: Young
+    and teeth (slashing, growing with its level, and monk training adds to them as to a fist). No job is closed to a body without hands, but
+    in every one of them the skills done with something held are beyond it (character.handsNeed): a bow (Aimed Shot,
+    from Ranger), a gun (from Gunner), a katana or sword (Iaijutsu, from Swordsman), a flask (Acid Flask, from
+    Alchemist), two weapons, or a lockpick. Its claws serve where a blade or point is wanted (Backstab, from Thief).
+    Those show "(no hands for it)" on
+    the class cards and are greyed out in battle with the reason. A Knight's Shield Bash is a blow of the wing. Horses will not carry it, no disguise hides it, and townsfolk are terrified of it. Its line: Young
     Dragon (Rime Breath, a line of frost; Wing Buffet), then Dragon Lord at level 40 (Dragon Fear; Fortress), with
     branches Wyrm Ravager (Wyrm Rake) and Frostwyrm Sorcerer (Glacial Storm). Once it has a level of Dragon Lord it is
     drawn in the greater dragons' body (see The greater dragons, under Sound and look), in the colours you chose: about 2.1 m
@@ -981,11 +977,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   grown big, long-lived and able to speak; Hamsuke is the only one of her shape, so you are not drawn as her):
   +2 Strength and Constitution, +1 Wisdom, −2 Intelligence, −1 Charisma; shunned in towns; +10% max HP, +1 defence,
   +1 move, +5 accuracy, −3 evasion; mind effects 25% weaker; darkvision. It always fights with claws and fangs,
-  which hit harder as it grows. No hands: it wears armour made into barding, rings and an amulet. The callings done
-  with hands are closed to it, as to a frost dragon (Thief, Ranger, Samurai, Gunner, Alchemist, Bard); in the rest,
-  only the skills done with something held (a bow, a gun, a sheathed blade, a flask, two weapons, a lockpick) are
-  beyond it. One that was a Bard before the rule can still sing, because it can speak. It cannot ride a horse
-  or wear a disguise. A Fighter's Shield
+  which hit harder as it grows. No hands: it wears armour made into barding, rings and an amulet. As for a
+  frost dragon, no job is closed to it, and only the skills done with something held (a bow, a gun, a blade, a flask,
+  two weapons, a lockpick) are beyond it. It cannot ride a horse
+  or wear a disguise. A Knight's Shield
   Bash it makes with its armoured brow, as a frost dragon makes it with a wing. It lives some 300
   years. Its line: Magical Beast (Tail Swipe; Guard at 3), then Elder Beast at level 25 (Sovereign Roar; Fortress),
   with branches Warbeast (Savage Maul; Whirlwind) and Sage Beast (Mana Flare; Magic Shield). Like the races above it
@@ -1038,6 +1033,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     (+5% at 50 gold up to +25% at 1,550).
   - Some of these share an idea with a racial class skill of the same race; the race passive has its own name so the
     two are never confused.
+
+**Classes**
 - **You begin with a race and no class.** Fifteen races: Human, Elf, Dark Elf, Dwarf, Goblin, Werewolf, Dragonkin, Slime, Vampire, Skeleton, Zombie,
   Ghost, Angel, Fallen Angel and Automaton. The other races are still in the world. You choose a first skill of your race's, and a dagger, shortsword,
   club or staff to begin with. Every race can learn every job.
@@ -1139,10 +1136,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   another +40%, Zone of Control strikes once more a round, Guard Stance adds another +50% counter chance, and Wild Bond
   keeps summons 2 more turns. Each copy of Ambush past the first adds +25% to your sneak attacks, and with two you start
   hidden even beside an enemy (a Troll thief). Each copy of Slippery past the first is +1 movement, and with two you
-  walk through enemies' squares, never stopping on one (a Werewolf thief). Opportunist (Thief, Assassin, Ninja) restores movement
+  walk through enemies' squares, never stopping on one (a Werewolf thief). Opportunist (Thief, Berserker) restores movement
   on every kill during your turn. It restores one spent action per turn. When it does, two copies recover 2% of maximum SP and three recover 4%.
   You can attack, use a skill or use an item again. Normal costs and cooldowns apply. The battle AI takes the action back too. The same skill from two classes (Two-Weapon Fighting from Thief
-  and Gunner) is one skill.
+  and Swordsman) is one skill.
 - **The Fallen Angel** is a playable race, and it is **this game's own**. The story has angels (summoned by the
   Theocracy; Victim is one) but never establishes a race of fallen angels; what it has here is invented, written to
   sit beside the story's angels without changing them. Sources for the angels it falls from:
@@ -1201,11 +1198,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   for your own character (or an heir), first the points above what character creation allows (16 before race), then
   from the highest attributes; for a follower, guild or lair member, everything above 10 plus their race's own (what
   every follower begins with), highest first. Anyone already partway through choosing levels again after a Codex (you
-  or a follower) gets their points back once, when the save is loaded, with a line in the journal. No class has to be earned twice: the
-  deeds an old class asked for (Sword Master's forty critical hits with a sword, Assassin's eight sneak kills) stay
-  counted, and a story recruit such as Brain or Clementine joins with the deeds of the classes they came with, so
-  either can take those classes back. The rest is asked again when a class is chosen again: character level,
-  attributes (Brain's Dexterity grows back to 14 as he takes Fighter and Samurai again), karma, the armour worn. The
+  or a follower) gets their points back once, when the save is loaded, with a line in the journal. No class has to be taught twice: what your mentors
+  have taught you stays taught, so you can take the same jobs again or others you were taught. The
   book crumbles once read, and it asks first.
 - **The Codex of Rebirth** (this game's own; 300 gold at the Magicians' Guild, beside the Codex of Unmaking; sometimes
   in a crypt hoard) does what the Codex of Unmaking does and unwrites the race with it. On the Character sheet ("Read
@@ -1268,7 +1262,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Any weapon, by its reach.** A sword or fists answer a foe beside you; a bow or a gun shoots back at a foe in
     its range with a clear line (a bow not at a foe beside you: it cannot shoot that close). A sword cannot answer an
     archer or a mage across the field; a musket can.
-  - **Any attack that harms**: a blow, a shot, a skill or a spell (a Spiritualist's prayer when it lands, too). One that
+  - **Any attack that harms**: a blow, a shot, a skill or a spell (a prayer when it lands, too). One that
     only hinders (a mark, a charm, sleep) is not answered, nor burning or poison ticking, nor a free strike or an
     Overwatch shot, nor a counter.
   - **Once per attack.** Sixfold Slash's six cuts, Magic Arrow's five bolts or a twinned spell draw one chance, not
@@ -1285,11 +1279,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Slime with a warrior's job, 10%.
     - Skeleton on the Steel calling (Bone Spurs), 10%.
     - A character with levels in both a warrior's job and Monk gets both of their race's features.
-  - **Sword Master**'s Martial Art: Field (Sword Master level 4, with a sword or katana in hand): 35%.
+  - **Jobs**, by the passives chosen in them: Swordsman (Blade and Breath, with a sword: 15%), Lancer (Reach, 20%, or
+    Pike Wall, 15%, with a spear, halberd or javelin), Martial Artist (Soft Hands, bare-handed: 20%), Monk (Unmoved, in
+    cloth or nothing: 20%), Halberdier (Length of the Pole 15%, Nothing Passes 12%), Shapeshifter (Smells You Coming,
+    14%), Blade Dancer (Every Turn a Guard, 12%), Defender (Every Blow Costs, 12%), Duelist (Perfect Distance, with a
+    sword: 10%) and Dancer (Slow on Purpose, 10%). Several true awakenings and racial classes have one too.
   - **Shields**: a Spiked Shield, 10%; a Tourney Shield, 8%.
   - **On Guard**, +50% until your next turn:
-    - Guard Stance: a Fighter, Knight, Sword Master or Sword Saint who ends a turn without acting.
-    - Mind's Eye: Samurai level 5.
+    - Guard Stance: a Knight, Swordsman, Monk, Warlord, Halberdier, Magic Swordsman or War Drummer who ends a turn
+      without acting.
+    - Mind's Eye: a Samurai's skill (level 4, one of the three offered to women).
     - Martial Art: Instant Counter, 2 turns. Its manual is sold at the Armoury from Silver rank, and anyone whose
       job teaches martial arts can learn it.
   - A Samurai's counter is drawn from the sheath when the blade is sheathed, with the Drawn Blade bonus.
@@ -1319,8 +1318,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     (dagger, level 16, 30%; the fence at Gold rank, and dens), the **Carrion Hook** (hand axe, level 26, 25%, and 20%
     to bleed; the smith at Platinum) and the **Blightbarb Spear** (level 40, 35%, +4 accuracy; the smith at Mithril).
   - **What cures it:** the cleansings that cure poison: Cure Toxin and Purge (2nd tier), Restoration and Grave
-    Restoration (3rd), Mass Cleansing, Herbal Poultice, Cure Disease, a Spiritualist's worship cleansing, a Spirit
-    Circle, and the **Antidote**. Rotting Bite's rot is still the harder one: it stops heals entirely.
+    Restoration (3rd), Mass Cleansing, Herbal Poultice, Cure Disease, a Spirit Circle, the skills that say they
+    cure festering, and the **Antidote**. Rotting Bite's rot is still the harder one: it stops heals entirely.
   Test: `tests/fester.test.mjs`.
 - **How the auto battle plays these combinations** (your companions on Auto, and every enemy):
   - **Counters, on both sides.** On Guard and Mind's Eye are weighed by the counters they will draw: the foes in
@@ -1351,11 +1350,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Cleave, Charge and the other strikes need a melee weapon.
   - Backstab and Poison Blade need a blade or point.
   - Shield Bash needs a shield, and bow skills need a bow.
-  - Iaijutsu, Swallow Cut and Issen need a katana or another sword, and a Gunner's shots need a musket or a pistol.
-- A class teaches each spell at the level where a character who has just met that class's prerequisites can cast
-  it. The one exception is the Priest's Raise Dead (5th tier, divine caster level 20). The sheet lists such spells
-  as waiting, with the caster level they need, and a level-up names every spell it makes castable.
-- **Raise Dead** (Priest level 10) and **Resurrection** (7th tier, from its tome) work in and out of battle:
+  - Iaijutsu (from Swordsman) needs a katana or another sword, and a Gunner's shots need a musket or a pistol.
+- **What your classes teach you, you can use at once**, whatever the spell's tier: a Cleric who chooses Raise Dead at
+  level 15 can raise the dead at level 15, and a Red Mage who chooses Haste at 13 can cast it. (Super-tier magic still
+  waits for total level 70.) The tiers hold back what comes from tomes and scrolls: a spell learned from a book waits
+  until your caster level reaches its tier. The sheet lists such spells as waiting, with the caster level they need, and
+  a level-up names every spell it makes castable (character.knownAbilities, tests/tree.test.mjs).
+- **Raise Dead** (Cleric level 15) and **Resurrection** (7th tier, from its tome) work in and out of battle:
   - **In battle:** an ally who has fallen in this fight and lies next to the caster gets back up, with 30% of their
     HP (Resurrection: all of it). Their ailments and spells are gone and they go to the back of the turn order. They
     rise where they fell, or beside it if someone is standing there. Summoned creatures leave no body, and a body
@@ -1405,7 +1406,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     drawn as a stoppered flask of its colour in the hand, and in battle it arcs over and bursts in that colour.
   - Every other passive that needs "a ranged weapon in hand" works with it. Tests: `tests/alchemist_brews.test.mjs`.
 - **Shuriken, kunai, more daggers and whips** (the owner's; every item and number here is this game's own). The
-  Ninja, the Assassin and the Beast Tamer now each have weapons of their own, and a weapon art that goes with them:
+  Thief's and the Ranger's lines teach them:
   - **Shuriken and kunai** are throwing weapons, held in one hand. They are thrown at range (shuriken 5 cells, kunai
     4) with no point-blank penalty, and they hit with Dexterity like any ranged weapon. The item window says
     "Thrown". Each comes in iron, steel, mithril, orichalcum and adamantite (the Smithy sells iron, the Den steel;
@@ -1423,26 +1424,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     the knives and throwing steel by guild rank (copper to adamantite), the Smithy the whips and the Parrying Dagger,
     the Armoury the Thornvine Whip, the General Goods the Cutpurse's Knife. Some also turn up in thieves' dens,
     pockets and bandits' loot, and an Eight Edge Assassin can drop the Nightshade Stiletto.
-  - **Weapon arts** (passives; the level-2 slot of each class, one of the three to choose from, and every
-    one of the three works only with that weapon in hand):
-    - Ninja 2: **Shuriken Arts** (+1 range, +8 Accuracy, +8% critical chance), **Rain of Steel** (+3 damage per hit,
-      +6 Accuracy) or **Hidden Blades** (+12% critical chance, +4 Evasion), with a shuriken or kunai.
-    - Assassin 2: **Knife Work** (+10% critical chance, +5 Accuracy), **Between the Ribs** (+5% critical chance,
-      critical hits ×0.25 more) or **Quick Knife** (+2 damage per hit, +5 Accuracy, +5 Evasion), with a dagger or
-      kunai.
-    - Beast Tamer 2: **Whip Crack** (+8 Accuracy, +6% critical chance, +3 Evasion), **Lash Mastery** (+3 damage per
-      hit, +6 Accuracy) or **Cracking Guard** (+6 Evasion, +2 Defence), with a whip.
+  - **Weapon arts** (passives that work only with that weapon in hand): **Shuriken Arts** (from Ninja: +1 range, +8
+    Accuracy, +8% critical chance) with a shuriken or kunai, and **Knife Work** (from Thief: +10% critical chance, +5
+    Accuracy) with a dagger or kunai.
   - Tests: `tests/thrown_whip.test.mjs`.
 - **A weapon in each hand** (Two-Weapon Fighting; the rules are this game's own). The off-hand slot takes a shield,
   or for some classes a second weapon:
-  - **Who can:** a Thief from level 2, a Gunner from 6 (a pistol in each hand) and a Samurai from 5. Not a Ranger at
-    level 1: a bow takes both hands, so the Ranger's first-level slot is **Steady Draw** instead, one of Steady Draw
-    (+10% weapon damage and +4 Accuracy), Stave Guard (+2 Defence, +3 Evasion) or Weapon Finesse (+4 Accuracy, +4%
-    critical chance). Steady Draw and Stave Guard work only with a bow or other ranged weapon in hand, and both are
-    this game's own. Ranger 9 is **Bow Mastery** in the same way (+1 range, +10% weapon damage and +5% critical chance
-    with a ranged weapon in hand; this game's own), one of Bow Mastery, Deadly Precision or Swift Hunter. A ranger who
-    rolled Two-Weapon Fighting, Off-Hand Parry or Two-Weapon Mastery in those slots before keeps it.
-    Among the advanced classes: an Assassin, a Ninja or a Berserker from level 1, and a Sword Master from 4.
+  - **Who can:** a Thief who chooses **Two-Weapon Fighting** at level 9, a Swordsman who chooses it at 13, and a Blade
+    Dancer (Both Hands Full, or Twin Blades, One Breath). Three true awakenings, the Tempest, Thousand Arms and
+    Gunslinger, go further: their off-hand blow lands as surely as the first.
   - **What pairs:** one-handed melee weapons go together (a sword and a dagger, two hand axes, two stilettos), a
     pistol goes with a pistol, and a throwing weapon (shuriken or kunai) goes with a throwing weapon. Two-handed weapons, bows, wands and hand wraps never go in the off hand. If the main
     hand changes to something the off-hand weapon cannot go with, or is emptied, the off-hand weapon goes back to the
@@ -2057,16 +2047,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       cruel, greedy or jealous.
   - **Their classes** (rpg/character.js classPlan, spreadLevels; tests/class_caps.test.mjs): a member who joins at a
     high level, or someone you make at one, has those levels spread over the classes they can follow, each only up to
-    its cap (15 for a base class, 10 for an advanced one, 5 for a racial one): their own class first, then their
-    people's racial classes, then the same family's. No class ever holds more than its cap. Deeds are not asked
+    its cap (15 for a base class, 10 for an advancement, 5 for a true awakening): their own class first, then their
+    race's line, then the same family's. No class ever holds more than its cap. Deeds are not asked
     at the making: a level-74 knight has fought its battles already.
     - **Fog Knights and the Hollow Marshal** follow only warrior and knight classes and the Death Knight's own line
-      (owner's rule: a dead knight with no will but the fight): Warrior, Fighter, Samurai, Knight, Dark Knight,
-      Berserker, Sword Master, Sword Saint, Death Knight, Dread Knight and Flamberge Knight: 105 levels of classes,
-      so they reach level 100 like anyone. Every other class is greyed out for them. Paladin is not among them (it
-      asks for Cleric 3 and good karma). Their karma is -200, so the Dark Knight's "-150 or lower" is open to them
-      once they have Knight 3 and 15 kills of humans or demi-humans; the other advanced classes ask their usual deeds,
-      which they earn in your battles. A Death Knight you play yourself is not bound by this.
+      (owner's rule: a dead knight with no will but the fight). The first hundred levels, in the order they take them:
+      Warrior, Death Knight, Knight, Dark Knight, Flamberge Knight, Dread Knight, Executioner, Swordsman, Defender and
+      Lancer, so they reach level 100 like anyone. You may choose instead from the other advancements of a Warrior, a
+      Swordsman or a Lancer that fit them (Berserker, Weapon Master, Warlord, Samurai, Halberdier) and their true
+      awakenings. Every other class is greyed out for them, Paladin among them. Their karma is -200. A Death Knight you play yourself is not bound by this.
     - A save from before this, with a member over a cap (a Fog Knight with Warrior 74 of 15), is mended when it
       loads: the levels past the cap, and any in a class their kind cannot follow, come off and are spread again.
       Their level, and the levels still waiting to be chosen, stay the same.
@@ -2483,7 +2472,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Fluder Paradyne** (45), with a Fog Knight and two soldiers of the Baharuth Empire (43 to 47, in heavy plate).
       In the story Fluder studied a Death Knight the Empire had captured; here a Fog Knight (drawn on the Death
       Knight's body) stands for it, this game's own choice. The Fog Knight starts at 74 and only rises, as the team is
-      beaten. Fluder's build (Mage, Necromancer, Summoner and Archmage) and his level are this game's own; he grows
+      beaten. Fluder's build (Arcane Mage, Elemental Mage and Archmage first) and his level are this game's own; he grows
       as a caster.
     - **The Four Imperial Knights**: Baziwood Peshmel (28), Nimble Arc Dale Anoch, Leinas Rockbruise and Nazami Enec
       (27 each), the Emperor's four great knights. Nazami, "the Unassailable", fights with a great shield in each hand
@@ -3098,11 +3087,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Savior's level-78 Grave Liches and Fog Knights cut down at a blow, turn after turn, instead of casting: each was
     weighed against a practice dummy and as if it lived four turns.) Against goblins the same skeleton is still worth
     raising.
-  - **Raising the fallen on Auto** (Raise Dead and Resurrection, from Priest): a fallen friend is worth what they
+  - **Raising the fallen on Auto** (Raise Dead, from Cleric, and Resurrection, from its tome): a fallen friend is worth what they
     will do to these foes for the rest of the fight, and the blows their body draws off the others. It is worth much
     less if one foe's blow would fell them again at once (Raise Dead brings them back with 30% of their health), and a
     little less if only all the foes round them together could. Auto never makes a zombie of a fallen friend with
-    Animate Dead (from Necromancer); that would take the body nobody could then raise. (A caster with both used to
+    Animate Dead (from the Orb of Death); that would take the body nobody could then raise. (A caster with both used to
     animate a fallen teammate's body rather than raise them.)
   - **Charmed foes turn on their own side** (rpg/combat.js hostile and startTurn; rpg/battleai.js; tests/battleai.test.mjs).
     A charmed fighter takes its turns as usual, but the battle AI runs it whoever it belongs to, and it attacks its
@@ -3586,7 +3575,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
         with him, an empty suit of armour. Once a battle. His level, numbers and the armour's kit
         are this game's own. He is drawn as the greatest of the greater dragons (see Sound and look), about 6.4 m tall.
       - **Rigrit Bers Caurau**, of the Thirteen Heroes, once of Blue Rose, fights as a necromancer and summoner
-        (Mage 15, Necromancer 15, Summoner 10, Archmage 5, this game's own build and level).
+        (Black Mage, Necromancer and Deathlord, then her race's line; this game's own build and level).
     - **Up to two of yours can enter** (this game's own). Choose who goes in on the Tournament tab: you, the
       companions in your party, the people you made at the guild and your lair's members, at a fee each. Every one of
       them is a fighter of their own in the draw, still one against one, so your own people can be drawn against each
@@ -5811,11 +5800,10 @@ no time limit. At **45**, with a guild or lair, she joins it. These follow the s
 −100 or better, her affection not below zero, and room in the party. She is one more name for **Join your guild /
 lair** in the Party tab once she travels with you for good.
 
-**Her classes** are hers alone, and her tree is apart from everyone else's.
-- **She takes nothing else (#362).** Her level-up list shows only her own tree: no Shaman, no Spiritualist, none of
-  the classes everyone else has. A save from before this, where she had levels in one of those, gives back just
-  those levels when it loads. You choose them again from her tree, and the Journal says which classes they came
-  from; the rest of her build stays as it was. Out on her own nights she retakes them along her road by herself.
+**Her classes** are set apart from everyone else's.
+- **She takes nothing else (#362).** Her level-up list shows only what is hers: her own bases and
+  her cat's line, the three jobs she shares with everyone (Thief, Seer and Bard) and her race's line. Out on
+  her own nights she grows along her road by herself.
 - **Her skill tags say what battle does (#363).** Every number and target on her skills' tags is read from the battle
   code: a heal or a card names Trick power (Heart Mend and Tea Party said Healing power, her spades and clubs Spell
   power); plays that hit several targets say how (Fifty-Two Pickup's 8 cards at random foes within 3, Juggler's Volley,

@@ -241,6 +241,8 @@ const L = {
     feet(M, r, g, C, T) { boot(M, r, C, { h: round(r.K - 3), plate: true, cuff: T, knee: T, toe: g > 1 ? T : null }); } },
 };
 export const SET_LOOKS = L;
+// the same pieces, for clothes that belong to no set (render/worn.js)
+export const KIT = { tabard, skirts, belt, sash, collar, strap, sign: (M, r, kind, col, light, second) => sign(M, r, kind, col, lit(light ?? tint(col, 0.5)), second), sode, sparkle, banner, glove, boot, helm: (M, r, col, o) => { bowl(M, r, col, o); }, bowl, crest, plume, wings: helmWings, hat, headband, clearHair, shoulder };
 
 // What is worn (sp.sets: { body: [set, grade], head, hands, feet }) as the plain armour and helm underneath.
 export function setLook(sp) {

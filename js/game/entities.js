@@ -94,7 +94,17 @@ export function lookForChar(c) {
     // (render/beasts.js grandDragon, with Detailed models on)
     ...(RACES[c.race]?.beast === 'frost_dragon' && (c.classes?.dragon_lord | 0) > 0 ? { grand: 1 } : {}),
     ...(RACES[c.race]?.beast === 'magical_beast' ? { barding: body ? body.vis?.armor || 'leather' : null } : {}),
+    ...(c.look.own ? inTheirOwn(c.look, w, off) : {}),
   };
+}
+// Somebody who comes to a fight in their own clothes, whatever they have on beneath them (look.own: a mentor who tests
+// you, game/mentortalk.js): their own dress, hat and cloak; the weapon of their class in the hand, in their own make of
+// it if it is the kind they carry; and nothing else in a hand that needs to be free.
+function inTheirOwn(L, w, off) {
+  const kind = w?.vis?.weapon || 'none', armed = kind !== 'none' && kind !== 'fist', both = off || w?.weapon?.two;
+  return { armor: L.armor || 'cloth', armorCol: L.armorCol, gown: L.gown, helm: L.helm || 'none', cape: L.cape ?? null, sets: null,
+    ...(armed && kind === L.weapon && L.metal ? { metal: L.metal } : {}),
+    ...(L.worn ? { worn: L.worn.filter((p) => p[0] !== 'hold' || (p[2] > 0 ? !both : !armed)) } : {}) };
 }
 // How c walks the world: as themselves, or a True Dragon with the dragon out (rpg/wyrmform.js).
 export const fieldLook = (c) => (outAsDragon(c) ? dragonOf(c) : lookForChar(c));

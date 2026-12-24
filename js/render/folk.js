@@ -7,6 +7,8 @@ import { NEW_ARMS, newArm } from './newarms.js';
 import { BODIES, bodyFor } from '../data/bodies.js';
 import { evolveFolk } from './evolve.js';
 import { wearSets } from './setgear.js';
+import { wearOwn } from './worn.js';
+import { staffTop } from './stavetops.js';
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
 import { PEOPLE } from './people.js';
@@ -120,6 +122,8 @@ export const womansHair = (sp, R) => sp.sex === 'f' && FEM_HAIR.has(sp.race) && 
 export const raceHair = (race, sex) => { const list = HAIR_STYLES[sex === 'f' ? 'f' : 'm']; return (RACE_HAIR[race] || RACE_HAIR.human).map((n) => list.indexOf(n)).filter((i) => i >= 0); };
 
 // ------------------------------------------------------------------------------------------ the description
+// hats of cloth and straw (render/people.js draws them), as a look's helm
+export const SOFT_HATS = ['cap', 'feather', 'witch', 'straw', 'kerchief'];
 // Overlord's look (sp) and race look (R) become a people.js description (L), and notes for the extras.
 function describe(sp, R) {
   // the Floor Guardians are built from their own designs (guardians.js)
@@ -215,6 +219,7 @@ function describe(sp, R) {
   // the maid's uniform: a black dress, a white apron and a headdress
   if (sp.helm === 'maid') { L.dress = sp.armorCol ?? 0x1a1a22; L.shirt = 0xf4f2ee; L.apron = 0xf4f2ee; L.fem = true; L.long = false; L.sleeve = undefined; L.band = undefined; L.trim = 0xf4f2ee; }
   if (sp.helm === 'helm') L.hat = 'helmet';
+  if (SOFT_HATS.includes(sp.helm)) { L.hat = sp.helm; L.hatColor = sp.helmCol ?? 0x6a4a2a; if (sp.plume != null) L.feather = sp.plume; }
   if (R.zombie) L.eye = sp.eyes ?? R.eyes;
   if (sp.scaleUp) scale *= sp.scaleUp; // (an advancement's or awakening's body: data/bodies.js)
   return { L, armor, col, trim: armor === 'darkplate' ? (sp.armorCol != null && sp.armorCol !== 0x24222a ? 0x8a1a1a : ar.trim) : ar.trim, scale };
@@ -444,6 +449,7 @@ function faceMask(M, r, kind) {
 function reptileHead(M, r, skin, eye = 0xe8c020, crest) {
   const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, sk2 = shade(skin, 0.78), belly = tint(skin, 0.35);
   clearHead(M, r);
+  for (let y = r.topRow; y <= B + 3; y++) hd.disc(0, -0.5, 2.8, y, y, (x, Y, z) => (z > 1 ? belly : (x + Y + z) % 3 === 0 ? sk2 : skin)); // the neck, up from the shoulders
   hd.ell(0, B + 6, -0.5, W - 1, 4.8, (FZ - Z0) / 2, (x, y, z) => ((x + y + z) % 3 === 0 ? sk2 : skin));
   for (let z = 2; z <= FZ + 7; z++) { const t = (z - 2) / (FZ + 5), w = Math.max(1.5, 4.2 - t * 2.4), y0 = B + 2, y1 = B + 7 - t * 2.4; for (let x = -Math.ceil(w); x <= Math.ceil(w); x++) for (let y = y0; y <= y1; y++) if (Math.abs(x) <= w) hd.set(x, y, z, y <= y0 + 1 ? belly : ((x + z) % 3 === 0 ? sk2 : skin)); }
   for (let z = 4; z <= FZ + 6; z++) hd.set(0, B + 3, z, 0x3a1a1a), hd.set(Math.round(Math.max(1.5, 4.2 - (z - 2) / (FZ + 5) * 2.4)), B + 3, z, 0x3a1a1a), hd.set(-Math.round(Math.max(1.5, 4.2 - (z - 2) / (FZ + 5) * 2.4)), B + 3, z, 0x3a1a1a); // the mouth line
@@ -1152,7 +1158,8 @@ function weaponGrid(type, metal) {
       break;
     }
     case 'staff': {
-      // upright in the fist: the shaft along y, a head at the top
+      // upright in the fist: the shaft along y, a head at the top (or somebody's own: render/stavetops.js)
+      if (String(metal).startsWith('top:')) { staffTop(g, metal); break; }
       const gold = metal === 'gold';
       g.box(0, -30, 0, 0, 42, 0, (x, y) => (gold ? (y % 9 === 0 ? 0xf8e070 : 0xd4a82a) : y % 13 === 0 ? WOOD_D : WOOD));
       if (gold) {
@@ -1459,6 +1466,7 @@ function dressFolk(sp, R, D) {
   if (sp.regalia) { ainzRegalia(M, r, D.col, sp.helm === 'mask'); extras.push('cape'); }
   else if (sp.cape && !D.L.tabard) { longCape(M, r, sp.cape, D.armor === 'robe' || D.armor === 'priest'); extras.push('cape'); }
   if (sp.sets) wearSets(M, r, sp, extras); // the armour sets (data/sets.js)
+  if (sp.worn) wearOwn(M, r, sp, extras); // what is theirs alone: a hat, a shawl, a lantern (render/worn.js)
   const off = collarW && headOff(sp) ? sp.head : null;
   if (off) detachHead(M, r, off, collarW);
   const lowY = handLow(M, r);

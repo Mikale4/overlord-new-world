@@ -10,7 +10,7 @@ import { TREE, TREE_CLASSES, raceBase } from '../data/tree.js';
 import { teach, taught, growthOf, treeArmor } from '../rpg/tree.js';
 import * as CH from '../rpg/character.js';
 import { unitFromChar } from '../rpg/combat.js';
-import { ITEMS, WEAPONS } from '../data/items.js';
+import { ITEMS } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
 import { remember, withTrust } from '../sim/npcs.js';
 import { dayOf, hourOf, HOUR } from '../sim/time.js';
@@ -332,7 +332,7 @@ export function tested(g, n, id, step, res) {
 const MARKS = [{ hurt: 0.3, rounds: 5, lvl: -2 }, { hurt: 0.55, rounds: 8, lvl: 0 }, { hurt: 0.8, rounds: 12, lvl: 1 }];
 export function duelist(id, tier, lvl) {
   const m = MENTORS[id], n0 = m.npc, T = TREE_CLASSES[M.classOf(id)].tree, race = m.race || (n0 === 'zenberu' ? 'human' : T.side === 'race' ? TREE.race[T.root].race : 'human'), sex = m.sex || (n0 === 'gagaran' || n0 === 'remedios' ? 'f' : 'm');
-  const c = CH.newCharacter({ id: 'mentor_' + id, name: m.name, race, sex, look: { seed: 'm_' + id, ...(m.look || {}) }, attrs: { str: 13, dex: 13, con: 13, int: 13, wis: 13, cha: 13 }, rollSeed: CH.seedOf(id) });
+  const c = CH.newCharacter({ id: 'mentor_' + id, name: m.name, race, sex, look: { seed: 'm_' + id, ...(m.look || {}), ...(m.look ? { own: true } : {}) }, attrs: { str: 13, dex: 13, con: 13, int: 13, wis: 13, cha: 13 }, rollSeed: CH.seedOf(id) });
   const own = T.side === 'race' ? [T.root, M.classOf(id)] : T.step === 'base' ? [id] : [T.root, M.classOf(id)], rb = raceBase(race);
   const order = [...own, ...(tier === 2 && M.wakeOf(id) ? [M.wakeOf(id)] : []), ...(T.side === 'race' ? ['jb_warrior'] : rb ? [rb] : []), 'jb_warrior', 'jb_knight', 'jb_swordsman', 'jb_lancer', 'jb_martial'];
   const want = Math.max(tier === 0 ? 2 : tier === 1 ? 16 : 30, lvl + MARKS[tier].lvl);
@@ -350,11 +350,15 @@ function dress(c, id, lvl) {
   const T = TREE_CLASSES[M.classOf(id)], kinds = (T.weapons?.length ? T.weapons : TREE_CLASSES[T.tree.root]?.weapons) || [];
   const plain = (it) => !it.legendary && !it.world && !it.unique && !it.canon && !it.only && !it.guild && !it.id.includes('+') && !['legend', 'divine', 'world'].includes(it.rarity) && (it.lvl || 1) <= lvl;
   const best = (f) => Object.values(ITEMS).filter((it) => plain(it) && f(it)).sort((a, b) => (b.lvl || 1) - (a.lvl || 1) || b.value - a.value)[0]?.id;
-  const kind = kinds.find((k) => k !== 'shield' && best((it) => it.type === 'weapon' && it.kind === k));
-  if (kind) c.equip.main = best((it) => it.type === 'weapon' && it.kind === kind);
+  // (the kind they are always seen with, if the class fights with it; a second one, if they carry two and know how)
+  const L = MENTORS[id].look || {}, arm = (k, vis) => (k === 'shield' ? null : best((it) => it.type === 'weapon' && it.kind === k && (!vis || it.vis?.weapon === vis)));
+  const kind = kinds.find((k) => L.weapon && arm(k, L.weapon)) || kinds.find((k) => arm(k));
+  if (kind) c.equip.main = (L.weapon && arm(kind, L.weapon)) || arm(kind);
+  const second = L.offWeapon && kinds.map((k) => arm(k, L.offWeapon)).find((w) => w && !CH.offHandProblem(c, w));
+  if (second) c.equip.off = second;
   const wc = { heavy: ['heavy', 'medium'], medium: ['medium', 'light'], light: ['light'], cloth: ['cloth', 'light'] }[treeArmor(c)] || ['light'];
   for (const w of wc) { const b = best((it) => it.type === 'armor' && it.slot === 'body' && it.wc === w && !it.dress); if (b) { c.equip.body = b; break; } }
-  if (T.tree.root === 'jb_knight' && kind && !WEAPONS[c.equip.main]?.two) c.equip.off = lvl >= 6 ? 'kite_shield' : 'buckler';
+  if (T.tree.root === 'jb_knight' && kind && !ITEMS[c.equip.main].weapon?.two) c.equip.off = lvl >= 6 ? 'kite_shield' : 'buckler';
   if (c.equip.off && !ITEMS[c.equip.off]) c.equip.off = null;
 }
 function duel(g, n, id, step) {

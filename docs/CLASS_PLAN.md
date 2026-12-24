@@ -381,6 +381,11 @@ How it is told (built, #372):
 - **What the world lost is written in the Journal:** who, how, and whether anyone is left who teaches it. What they taught you stays yours. For somebody who may yet be raised from the dead, the Journal waits three days.
 - **What can no longer be done is let go.** An errand in Re-Estize, or to somebody who is gone, is dropped once the roads close, and the mentor asks for something else, or for one thing less.
 
+What they look like (built, #372): no two are dressed alike, and each is dressed for who they are: Emmeline Grau has a shawl and
+a tray of coloured buttons, Vesna Crane a crow-feather collar and a skull on her staff, Rampart Nine the hat a child put on it.
+`data/mentorlooks.js` says what each wears; `render/worn.js` and `render/stavetops.js` draw it. In a test they keep their own clothes, and
+those who teach a race's line show the body that line gives.
+
 ### Mentors are people (the owner: "more than one-dimensional", "more alive")
 Draft, shown to the owner:
 - **A life of their own:** they sleep, eat, train, drink and travel. You have to catch them at the right time.

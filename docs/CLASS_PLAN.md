@@ -98,7 +98,7 @@ count as a melee weapon up close, so a Warrior's melee skills keep working with 
 | Scepter | Wisdom | Holy | Cleric and Druid lines |
 | Rapier | Dexterity | Piercing | Duelist |
 | Scythe | Half Strength, half Intelligence | Slashing | Grim Reaper, Black Mage |
-| Javelin | Dexterity | Piercing | Javelineer |
+| Javelin (thrown; (draft) also melee up close, like a hand axe) | Half Strength, half Dexterity | Piercing | Javelineer |
 | Warhammer | Strength | Blunt | Engineer, Forge Warrior |
 | Crystal Orb | Half Intelligence, half Wisdom | Arcane | Seer |
 | Grimoire | Intelligence | Arcane | All the mages |

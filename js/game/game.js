@@ -7352,7 +7352,9 @@ export class Game {
       const sex = who.sex === 'f' ? 'm' : 'f';
       CH.invRemove(S.inv, id, 1);
       who.look = BB.tidyLook(who.look, who.race, who.sex, who.race, sex);
+      const was = who.sex === 'f' ? 'f' : 'm';
       who.sex = sex;
+      CH.swapKits(who, was); // his skills become hers in the same places, or hers his (the class tree's: rpg/tree.js)
       CH.settleGear(who, S.inv); // (a dress comes off: rpg/character.js ownerProblem)
       this.redressed(who);
       this.lastUseMsg = `${who === S.player ? 'You drink' : `${who.name} drinks`} the Draught of the Other Self. A shiver, a giddy moment, and ${who === S.player ? 'you are' : `${who.name} is`} a ${sex === 'f' ? 'woman' : 'man'}, and still ${who === S.player ? 'yourself' : 'the same person'} in every other way.`;

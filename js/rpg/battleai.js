@@ -684,12 +684,13 @@ export const BattleAI = {
       }
       if (ab.kind === 'buff' || (ab.kind === 'debuff' && ab.target !== 'enemy' && !ab.aoe && !ab.selfStatus)) {
         const sts = ab.selfStatus || ab.status || [];
-        if (!sts.length) return 0;
-        const tgts = ab.selfStatus ? (ab.allies ? C.friends.filter((f) => cheb(f.x, f.z, u.x, u.z) <= (ab.aoe || 0)) : [u]) : [this.unitAt(tx, tz)].filter(Boolean);
+        if (!sts.length && !(ab.kit && (ab.again || ab.cleanse))) return 0;
+        const tgts = ab.selfStatus ? (ab.allies ? C.friends.filter((f) => this.within(u, f, ab)) : [u]) : [this.unitAt(tx, tz)].filter(Boolean);
         let s = 0;
         for (const t of tgts) {
           if (this.hostile(u, t) || (ab.onlyTag && !t.tags.includes(ab.onlyTag))) continue;
           for (const [sid, ch, turns, val] of sts) s += this.statusValue(u, t, sid, ch, turns, val, C, ab);
+          if (ab.kit) s += this.arBuffWorth(u, t, ab); // ills lifted, another turn given (rpg/arts.js)
         }
         if (ab.status && ab.selfStatus) { const t = this.unitAt(tx, tz); if (t && !this.hostile(u, t)) for (const [sid, ch, turns, val] of ab.status) s += this.statusValue(u, t, sid, ch, turns, val, C, ab); }
         // smoke: for its turns nobody in it can be singled out from further than the next cell, so the casters' and
@@ -697,10 +698,11 @@ export const BattleAI = {
         // a foe can still walk up, or strike someone else
         if (ab.ground?.[0] === 'smoke') for (const f of C.friends) if (cheb(f.x, f.z, u.x, u.z) <= (ab.aoe || 1)) s += this.harmOn(f, C).reduce((a, h) => a + h.e * h.far, 0) * (f === u ? 0.4 : 0.75);
         if (ab.teleportBehind) s += 2;
+        if (ab.hpCost) s -= this.arPrice(u, ab);
         return s - this.resourceCost(u, ab);
       }
       // offensive
-      const area = ab.aoe || ab.line ? this.area(u, id, tx, tz) : [[tx, tz]];
+      const area = ab.aoe || ab.line || ab.cone ? this.area(u, id, tx, tz) : [[tx, tz]];
       const sneak = this.has(u, 'hidden');
       let s = 0;
       for (const [x, z] of area) {
@@ -732,6 +734,7 @@ export const BattleAI = {
         if (ls && exp > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) v += Math.min(u.maxHp - u.hp, (out.strike ?? exp) * ls) * 0.8;
         if (ab.push) v += 3 * ab.push * (u.style === 'brute' || u.style === 'defender' ? 1.5 : 1) + (t.worship?.kind === 'prayer' && !t.boss ? this.worshipStake(t) * (t.wor?.unbroken && !t.unbrokenUsed ? 0.3 : 0.8) : 0);
         if (ab.steal) v += t.kind === 'monster' ? 5 : 0;
+        if (ab.kit) v += this.arWorth(u, t, ab, exp, C); // the class tree's own kinds of blow (rpg/arts.js)
         if (ab.ground && ab.ground[0] !== 'smoke') v += 3;
         if (ab.dtype === 'fire' && this.groundAt(x, z)?.type === 'brambles') v += 8;
         if (C.taunter && t !== C.taunter) v *= 0.3;
@@ -744,7 +747,8 @@ export const BattleAI = {
         s += v;
       }
       // what an attack also does for you or your friends (an offered-up bite, a sermon that rallies)
-      if (s > 0 && ab.selfStatus) for (const t of ab.allies ? C.friends.filter((f) => cheb(f.x, f.z, u.x, u.z) <= (ab.aoe || 0)) : [u]) for (const [sid, ch, turns, val] of ab.selfStatus) s += this.statusValue(u, t, sid, ch, turns, val, C, ab);
+      if (s > 0 && ab.selfStatus) for (const t of ab.allies ? C.friends.filter((f) => this.within(u, f, ab)) : [u]) for (const [sid, ch, turns, val] of ab.selfStatus) s += this.statusValue(u, t, sid, ch, turns, val, C, ab);
+      if (ab.hpCost && s > 0) s -= this.arPrice(u, ab);
       return s - this.resourceCost(u, ab);
     } finally { u.x = ox; u.z = oz; u.moved = om; }
   },
@@ -785,6 +789,8 @@ export const BattleAI = {
     // World Savior: what its blows have made it, in the hand that swings it (combat.js strikeRoll). Its Last Blow is
     // never weighed: Auto does not spend it (bestPlan).
     if (physical && !ab.saviorLast && this.saviorIn(u, ab, id === 'attack_off' ? 'off' : 'main')) e *= saviorMul(u.ref);
+    if (u.s.art?.echo && id !== 'attack' && id !== 'attack_off') e *= 1 + 0.5 * u.s.art.echo; // (rpg/arts.js arEcho)
+    if (t.s.art || this.anyCover) e *= this.arTaken(t, u, {}); // what it shrugs off, and what its friends take for it
     const strike = e;
     // what burns or bites with every blow that lands (combat.js resolveOn): Flame Blade, an enchanted weapon's added harm
     let rider = 0;
@@ -816,6 +822,7 @@ export const BattleAI = {
       // however many cuts it strikes (combat.js counterBlow).
       const cc = ab.power && this.hostile(t, u) && !this.feeds(t, u) && !this.noCounter(u, t, ab) && this.reachesCell(t, u.x, u.z) ? this.counterChance(t) : 0;
       out.risk = (cc ? cc * this.plainHit(t, u) : 0) + back;
+      if (t.s.art?.thorns && physical && cheb(u.x, u.z, t.x, t.z) <= 1) out.risk += Math.max(0, e) * t.s.art.thorns; // its thorns
     }
     // a plain Attack with a weapon in each hand: the off-hand blow follows (combat.js offhandBlow; no counter answers it)
     if (id === 'attack' && u.s.offhand && cheb(u.x, u.z, t.x, t.z) <= u.s.offhand.range) {

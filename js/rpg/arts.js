@@ -109,6 +109,36 @@ export const Arts = {
       } finally { this.bouncing = false; }
     }
   },
+  // ---- what Auto makes of them (rpg/battleai.js actionValue), in points of health as everything there is ----
+  // on a foe: exp, what the blow itself is expected to do
+  arWorth(u, t, ab, exp, C) {
+    let v = 0;
+    const alive = exp < t.hp;
+    if (ab.mpSteal && exp > 0 && t.maxMp > 0) v += Math.min(t.mp || 0, exp * ab.mpSteal, u.maxMp - u.mp + 10) * 0.6;
+    if (ab.burst && alive) v += Math.min(t.hp - exp, t.statuses.filter((s) => DOTS.includes(s.id)).reduce((k, s) => k + (s.value || 3) * Math.max(1, s.turns), 0)) * 0.6; // (some of it would have come anyway)
+    if (ab.delay && alive) v += this.dps(t) * ab.delay * (t.boss ? 0.5 : 1);
+    if (ab.pull && alive && !t.boss && near(u, t) > 1) v += u.style === 'archer' || u.style === 'caster' ? 1 : 2 + ab.pull * 1.5;
+    if (ab.bounce && exp > 0) { // the nearest others it can leap to
+      const next = C.foes.filter((f) => f !== t && f.alive && near(f, t) <= 3).slice(0, ab.bounce);
+      for (const f of next) v += Math.min(exp, f.hp) * 0.85;
+    }
+    return v;
+  },
+  // on a friend (or u): ills lifted, a turn given at once
+  arBuffWorth(u, t, ab) {
+    let v = 0;
+    if (ab.cleanse) for (const st of t.statuses) if (ab.cleanse.includes(st.id)) v += HOLD.has(st.id) ? this.dps(t) * Math.max(1, st.turns) : (st.value || 4) * Math.max(1, st.turns) * 0.8 + 2;
+    if (ab.again && t !== u && !this.disabled(t)) v += this.dps(t) * 0.95;
+    return v;
+  },
+  // what paying in blood costs u: more the more it is hurt already
+  arPrice(u, ab) { const n = u.maxHp * ab.hpCost, f = u.hp / u.maxHp; return n * (f > 0.7 ? 0.35 : f > 0.4 ? 0.8 : 1.6); },
+  // The skill or spell strikes a second time by itself, at half strength (its ills and its price come once)
+  arEcho(u, t, ab, id, physical) {
+    if (!t.alive || !u.alive || !this.hostile(u, t) || !this.rng.chance(this.art(u, 'echo'))) return;
+    this.emit({ type: 'callout', uid: u.uid, label: 'Echo', text: `${ab.name} echoes!` });
+    this.strike(u, t, ab, id, { physical, scale: 0.5 * (typeof ab.hits === 'number' ? ab.hits : 1) });
+  },
   // Dragged toward u, cell by cell, as far as the ground allows (a boss stays where it is)
   arPull(u, t, n) {
     if (t.boss || t.prop || this.uqHas(t, 'dwarf')) { this.emit({ type: 'text', text: `${t.name} does not move.` }); return; }
@@ -147,6 +177,6 @@ export const Arts = {
   arTurns(src, id) { return HOLD.has(id) || id === 'root' ? 0 : this.art(src, 'ailTurns'); },
   arDot(src, id) { return DOTS.includes(id) ? 1 + this.art(src, 'dotPct') : 1; },
   // A battle begins (or someone joins it): who is quick off the mark; what a summoner's creatures are
-  arJoin(u) { if (this.art(u, 'first') && !u.arFirst) { u.arFirst = true; u.ct = Math.max(u.ct, 95); } },
+  arJoin(u) { if (u.s?.art?.cover) this.anyCover = true; if (this.art(u, 'first') && !u.arFirst) { u.arFirst = true; u.ct = Math.max(u.ct, 95); } },
   arSummoned(u, z) { const k = this.art(u, 'summonPct'); if (k) { z.maxHp = Math.round(z.maxHp * (1 + k)); z.hp = z.maxHp; z.s.dmg = z.s.dmg.map((v) => v * (1 + k)); z.s.matk = Math.round(z.s.matk * (1 + k)); } },
 };

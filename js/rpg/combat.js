@@ -964,7 +964,7 @@ export class Battle {
   // Who an area heal around the caster touches: allies it can heal (a life-energy wave skips nobody friendly;
   // a negative wave mends the undead among them) and, for negative energy, the living enemies it withers.
   healArea(u, ab) {
-    const near = this.units.filter((v) => v.alive && cheb(v.x, v.z, u.x, u.z) <= (ab.aoe || 0));
+    const near = this.units.filter((v) => v.alive && this.within(u, v, ab));
     if (ab.energy !== 'negative') return near.filter((v) => !this.hostile(u, v));
     return near.filter((v) => (this.hostile(u, v) ? this.healEffect(ab, v) === 'harm' : this.healEffect(ab, v) === 'heal'));
   }
@@ -1075,9 +1075,12 @@ export class Battle {
     return true;
   }
   // Cells affected when the ability is aimed at (tx,tz).
+  // Whether v is in the reach of what u does around itself with ab (everyone: the whole field)
+  within(u, v, ab) { return !!ab.everyone || cheb(v.x, v.z, u.x, u.z) <= (ab.aoe || 0); }
   area(u, id, tx, tz) {
     const ab = ABILITIES[id];
     const cells = [];
+    if (ab.everyone) return this.units.filter((v) => v.alive && this.hostile(u, v) !== !!ab.allies).map((v) => [v.x, v.z]); // every foe on the field, or every friend
     if (ab.cone) return this.coneCells(u, tx, tz, ab.cone); // Bloodline Breath
     if (ab.line) {
       const dx = Math.sign(tx - u.x), dz = Math.sign(tz - u.z);
@@ -1174,7 +1177,7 @@ export class Battle {
       for (const [sid, ch, turns, val] of ab.selfStatus || []) this.applyStatus(u, u, sid, ch, turns, val, ab);
       return true;
     }
-    if (ab.reveal) for (const v of this.units) if (v.alive && this.hostile(u, v) && this.has(v, 'hidden') && cheb(v.x, v.z, u.x, u.z) <= (ab.aoe || 0)) {
+    if (ab.reveal) for (const v of this.units) if (v.alive && this.hostile(u, v) && this.has(v, 'hidden') && this.within(u, v, ab)) {
       this.unstat(v, 'hidden'); this.emit({ type: 'text', text: `${u.name} hears ${v.name}: no longer hidden.` });
     }
     if (ab.wish) { this.wish(u); return true; }
@@ -1200,10 +1203,10 @@ export class Battle {
       if (!ab.power) { for (const [sid, ch, turns, val] of ab.selfStatus || []) this.applyStatus(u, u, sid, ch, turns, val); return true; } // (with a blow of its own, it goes on below)
     }
     if (ab.selfStatus) {
-      const targets = ab.allies ? this.units.filter((v) => v.alive && !this.hostile(u, v) && v.side === u.side && cheb(v.x, v.z, u.x, u.z) <= (ab.aoe || 0)) : [u];
+      const targets = ab.allies ? this.units.filter((v) => v.alive && !this.hostile(u, v) && v.side === u.side && this.within(u, v, ab)) : [u];
       for (const t of targets) for (const [sid, ch, turns, val] of ab.selfStatus) this.applyStatus(u, t, sid, ch, turns, val, ab);
     }
-    if (ab.kit && ab.kind === 'buff' && (ab.cleanse || ab.again)) this.arBlessed(u, ab, ab.allies ? this.units.filter((v) => v.alive && v.side === u.side && cheb(v.x, v.z, u.x, u.z) <= (ab.aoe || 0)) : [this.unitAt(tx, tz) || u]);
+    if (ab.kit && ab.kind === 'buff' && (ab.cleanse || ab.again)) this.arBlessed(u, ab, ab.allies ? this.units.filter((v) => v.alive && v.side === u.side && this.within(u, v, ab)) : [this.unitAt(tx, tz) || u]);
     const wide = this.widened(u, ab);
     const cells = ab.target === 'self' && !ab.aoe ? (ab.kit && ab.kind === 'heal' ? [[u.x, u.z]] : []) : (ab.aoe || ab.line || ab.cone || wide ? this.area(u, id, tx, tz) : [[tx, tz]]);
     if (wide) this.unstat(u, 'widen');
@@ -1310,6 +1313,7 @@ export class Battle {
     const push = ab.push || (id === 'attack' && u.kind === 'monster' && u.traits.has('brute') && !u.s.ranged ? 1 : 0);
     if (anyHit && push && t.alive && t !== u && (ab.kit || cheb(u.x, u.z, t.x, t.z) <= 1)) this.push(u, t, push);
     if (ab.kit && t !== u && u.alive && (anyHit || !ab.power)) this.arAfterHit(u, t, ab, id, dealtAll); // (rpg/arts.js)
+    if (anyHit && id !== 'attack' && u.s.art?.echo && t !== u) this.arEcho(u, t, ab, id, physical);
     // a monk flows away after landing a blow
     if (anyHit && u === this.cur && u.traits.has('flow') && ab.kind === 'melee') u.extraMove = Math.max(u.extraMove, 2);
   }

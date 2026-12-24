@@ -25,6 +25,29 @@ if (OVERHAUL) for (const [cls, K] of Object.entries(KITS)) { // (nothing is read
   const read = (rows) => Object.fromEntries((rows || []).map((r, i) => [`s${i + 1}`, r.map((l) => line(l, K.o || {}, cls))]));
   if (K.s) { const r = read(K.s); OPTIONS[cls] = { m: r, f: r }; } else OPTIONS[cls] = { m: read(K.m), f: read(K.f) };
 }
+// Heaven's light in other hands: any people may learn any job, so a skill of holy light has a dark form for the undead
+// and the fallen (negative energy, worst for angels instead of the undead and demons), and an undead healer's art mends
+// the living and the dead alike, a little less (life itself would burn them). DARK[energy][skill] = its dark form's id
+// (data/raceclass.js ENERGY; rpg/character.js raceSwap). The dark forms are skills of their own, kept with the rest.
+export const DARK = { death: {}, fallen: {}, infernal: {} };
+const DARK_HEAL = 0.85;
+function darken(A, dead) {
+  const holy = A.dtype === 'holy' || A.ground?.[0] === 'holy' || A.mods?.dmgType?.holy, heals = dead && A.kind === 'heal' && !A.energy;
+  if (!holy && !heals) return null;
+  const D = structuredClone(A);
+  D.name = `${A.name} (dark)`;
+  if (D.dtype === 'holy') D.dtype = 'negative';
+  if (D.ground?.[0] === 'holy') D.ground[0] = 'unholy';
+  if (D.mods?.dmgType?.holy) { const { holy: h, ...rest } = D.mods.dmgType; D.mods.dmgType = { ...rest, negative: (rest.negative || 0) + h }; }
+  if (holy && D.vs) { const { undead, demon, ...rest } = D.vs; if (undead || demon) D.vs = { ...rest, angel: Math.max(undead || 1, demon || 1) }; }
+  if (heals) { D.energy = 'none'; if (D.power) D.power = Math.round(D.power * DARK_HEAL * 100) / 100; if (D.base) D.base = Math.round(D.base * DARK_HEAL); }
+  return D;
+}
+for (const [id, A] of Object.entries(KIT_ABILITIES)) {
+  const dead = darken(A, true), fallen = darken(A, false);
+  if (dead) { KIT_ABILITIES[`${id}__dead`] = Object.assign(dead, { darkOf: id }); DARK.death[id] = `${id}__dead`; }
+  if (fallen) DARK.fallen[id] = DARK.infernal[id] = dead && JSON.stringify(fallen) === JSON.stringify({ ...dead, darkOf: undefined }) ? `${id}__dead` : (KIT_ABILITIES[`${id}__fell`] = Object.assign(fallen, { darkOf: id }), `${id}__fell`);
+}
 export const kitWords = (traits) => { for (const A of Object.values(KIT_ABILITIES)) A.desc = fullText(A, traits); };
 // the three a slot offers, for him or her
 export const treeOptions = (cls, slot, sex) => OPTIONS[cls]?.[sex === 'f' ? 'f' : 'm']?.[slot] || [];

@@ -17,6 +17,7 @@ import { poolFor, barredWhy, BARRED, kinOf, KINS, POOLS, KIN_OF } from '../data/
 import { worshipOf } from '../data/spiritualist.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { WAS } from '../data/tree.js';
+import { DARK, treeOptions } from '../data/treekit.js';
 import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor } from './tree.js';
 import { artsOf } from './arts.js';
 export { growthOf, swapKits, treePlan };
@@ -160,7 +161,7 @@ export function callingSwap(c, id, calling = callingOf(c)) { return (GUN_FORM_OF
 // Every undead race channels negative energy, listed in RACE_ENERGY or not: a Death Knight's or a ghost's Light Healing
 // would otherwise burn it.
 const energyKey = (race) => RACE_ENERGY[race] || (RACES[race]?.undead ? 'death' : null);
-export function raceSwap(c, id) { return ENERGY[energyKey(c.race)]?.swap[id] || id; }
+export function raceSwap(c, id) { const e = energyKey(c.race); return e ? ENERGY[e]?.swap[id] || DARK[e]?.[id] || id : id; }
 // Every skill a Bard level can hold, for any people and in any energy's form: Presence drives the odds of each (they
 // are marked bardic: rpg/combat.js landOdds). Only the songs: a slot shared with other classes (Evasion's) stays theirs.
 export const BARD_SKILLS = (() => {
@@ -1217,15 +1218,17 @@ export const canFall = (c) => c?.race === 'angel' && !c.monster && (c.karma || 0
 export function fall(c) {
   if (!canFall(c)) return 'Only an angel whose karma has sunk to −150 or lower can fall.';
   c.grow ||= {};
-  for (const [from, to] of Object.entries(FALL_OF)) {
+  for (const [from, to] of Object.entries(OVERHAUL ? { ...FALL_OF, ...TREE_FALL } : FALL_OF)) {
     const lv = c.classes[from] || 0;
     if (!lv) continue;
     for (const [a, g] of Object.entries(growthOf(CLASSES[from], c))) c.grow[a] = (c.grow[a] || 0) - g * lv;
     for (const [a, g] of Object.entries(growthOf(CLASSES[to], c))) c.grow[a] = (c.grow[a] || 0) + g * lv;
     delete c.classes[from];
     c.classes[to] = lv;
-    for (const k of Object.keys(c.rolls || {})) if (k.startsWith(`${from}:`)) delete c.rolls[k];
+    // (the tree's skills are chosen: each becomes the one in the same place of the fallen line)
+    for (const k of Object.keys(c.rolls || {})) if (k.startsWith(`${from}:`)) { const s = k.slice(from.length + 1), i = treeOptions(from, s, c.sex).indexOf(c.rolls[k]), x = treeOptions(to, s, c.sex)[i]; delete c.rolls[k]; if (x) c.rolls[`${to}:${s}`] = x; }
     for (const k of Object.keys(c.picked || {})) if (k.startsWith(`${from}:`)) delete c.picked[k];
+    if (c.taught?.[from]) { delete c.taught[from]; c.taught[to] = 1; }
   }
   changeRace(c, 'fallen_angel');
   // a rolled skill of heaven's light (a celestial's, from a job class) is rolled again among what a fallen one can use

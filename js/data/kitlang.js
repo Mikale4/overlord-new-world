@@ -51,7 +51,7 @@ export const ART_TEXT = {
   opener: (v) => `+${pc(v)} damage to a foe at full health`, finisher: (v) => `+${pc(v)} damage to a foe under 30% health`, exploit: (v) => `+${pc(v)} damage to a foe suffering any ill`,
   momentum: (v) => `+${pc(v)} damage for each turn you have taken this battle (up to 5)`, packDmg: (v) => `+${pc(v)} damage for each friend next to your target (up to 3)`, lone: (v) => `+${pc(v)} damage while no friend is within 3 cells of you`,
   thorns: (v) => `whoever hits you up close takes ${pc(v)} of it back`, thrift: (v) => `${pc(v)} chance that a skill costs nothing`, fresh: (v) => `${pc(v)} chance that a skill is ready again at once`,
-  echo: (v) => `${pc(v)} chance that an attack spell strikes a second time at half strength`, dmgRed: (v) => `you take ${pc(v)} less damage`, cover: (v) => `friends within 2 cells take ${pc(v)} less damage`,
+  echo: (v) => `${pc(v)} chance that an attack skill or spell strikes a second time at half strength (the plain Attack aside)`, dmgRed: (v) => `you take ${pc(v)} less damage`, cover: (v) => `friends within 2 cells take ${pc(v)} less damage`,
   inspire: (v) => `friends within 3 cells deal ${pc(v)} more damage`, ailPct: (v) => `the ills you lay land ${pc(v)} more often`, ailTurns: (v) => `the ills you lay last ${v} turn${v > 1 ? 's' : ''} longer (not stuns, sleep, charm or fear)`,
   dotPct: (v) => `your poison, burns and bleeding hurt ${pc(v)} more`, healUp: (v) => `healing does ${pc(v)} more for you`, summonPct: (v) => `what you summon has ${pc(v)} more health and damage`,
   farDmg: (v) => `+${pc(v)} damage for each cell past 3 between you and the foe (up to 5)`, runDmg: (v) => `+${pc(v)} damage for each cell you moved this turn (up to 5)`, killSp: (v) => `a kill gives back ${pc(v)} of your SP and MP`,
@@ -135,7 +135,7 @@ export function skillText(A) {
   else if (R?.weapon) out.push(`Needs ${R.unarmed ? 'bare fists, wraps, knuckles or a staff' : ({ sword: 'a sword', katana: 'a katana or sword', bow: 'a bow', gun: 'a gun', dagger: 'a dagger or kunai', whip: 'a whip', axe: 'an axe', spear: 'a spear, halberd or javelin', rapier: 'a rapier', scythe: 'a scythe', hammer: 'a warhammer, mace or club', javelin: 'a javelin or spear', fans: 'war fans', shuriken: 'shuriken or kunai', greatsword: 'a greatsword, greataxe, warhammer or halberd' })[R.weapon[0]] || `a ${R.weapon[0]}`}.`);
   else if (R?.unarmed) out.push('Needs bare fists, wraps or knuckles.');
   if (A.hpCost) out.push(`Costs you ${pc(A.hpCost)} of your health.`);
-  const n = A.range ?? 1, who = A.target === 'self' && A.aoe ? `every foe within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of you` : A.everyone ? 'every foe on the field' : A.line ? `everything in a line of ${A.line}` : A.cone ? `everything in a cone of ${A.cone}` : `${A.aoe ? 'a foe and everything' : 'one foe'}${A.aoe ? ` within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of it` : ''}${n === 'weapon' ? '' : n <= 1 ? ' beside you' : `, up to ${n} cells away`}`;
+  const n = A.range ?? 1, who = A.everyone ? 'every foe on the field' : A.target === 'self' && A.aoe ? `every foe within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of you` : A.line ? `everything in a line of ${A.line}` : A.cone ? `everything in a cone of ${A.cone}` : `${A.aoe ? 'a foe and everything' : 'one foe'}${A.aoe ? ` within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of it` : ''}${n === 'weapon' ? '' : n <= 1 ? ' beside you' : `, up to ${n} cells away`}`;
   if (A.teleportBehind) out.push(`Appear behind a foe up to ${n} cells away.`);
   if (A.charge) out.push(`Run up to ${A.range} cells straight at a foe.`);
   if (A.power && A.kind !== 'heal') {
@@ -245,6 +245,7 @@ export function readSkill(line, o = {}) {
   if (k === 'm' && A.requires?.melee && o.need && !words.some((w) => w.startsWith('need:'))) A.requires = NEED[o.need];
   if (k === 'r' && o.need && !words.some((w) => w.startsWith('need:'))) A.requires = NEED[o.need];
   if ((k === 'm' || k === 's' || k === 'd') && A.aoe && words.includes('self')) A.target = 'self';
+  if (A.everyone) { A.target = 'self'; A.aoe = 9; delete A.range; } // (combat.js within: the whole field; 9 is how big it looks)
   if (A.teleportBehind && !A.power) A.kind = 'utility';
   if (k === 'h' && A.revive) A.power = undefined;
   if (A.stat && !['arcane', 'necro', 'nature', 'divine', 'song', 'spirit'].includes(school)) A.best = true; // worked with whatever they are best at (rpg/arts.js arBest)

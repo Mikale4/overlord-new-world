@@ -869,7 +869,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Werewolf** (like Lupusregina Beta): +1 move in battle, +5 accuracy, regenerates 2% of max HP each turn, and
     its weapon hits heal it for 5% of the damage they deal (gun shots and arrows too; nothing from the undead or
     constructs). Regeneration always gives back at least 1 HP while you are hurt, so it works from level 1.
-    **Festering** (an ailment, below) stops regeneration of every kind while it lasts: the passive kind (a race's, a
+    **Festering** (a debuff, below) stops regeneration of every kind while it lasts: the passive kind (a race's, a
     class passive's, gear's) and the Regenerating status a heal over turns puts on (Regrowth, Blessed Rest, Mending
     Prayer, Bolster, Song of Rest...). The battle log says so each turn, and every such skill says it in its text. A
     burn doesn't: it only burns.
@@ -1014,7 +1014,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     restores HP and MP. *Angel*, **Sheltering Wings**: takes a single-target blow for a more hurt ally beside it.
     *Fallen Angel*, **Wings of Ruin**: the Fallen Host at its side in every battle, and its wings lash back at a foe
     that hits an ally beside it (see *The Fallen Angel* below).
-    *Insectoid*, **Molt**: once, at low HP, sheds every ailment and heals. *Doppelganger*, **Copycat** *(use)*: borrows
+    *Insectoid*, **Molt**: once, at low HP, sheds every debuff and heals. *Doppelganger*, **Copycat** *(use)*: borrows
     a touched unit's race passive and best skill. *Automaton*, **Overclocked Core**: each turn it ends, a 30%
     chance of another straight away (up to 3 a round), each costing 10% of max HP and leaving it Slowed to the
     end of its next turn. One that cannot pay the 10% burns out and dies. *Dragonoid*, **Bloodline Breath** *(use)*: a cone of its scales' element. *Slime*, **Swallow Whole**
@@ -1309,7 +1309,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   before the target's resistances. At the anvil, pouring a second kind of on-hit essence into a weapon keeps the
   first, and welding two weapons keeps the on-hit affixes of both while there is room. Only the elements (Flaming,
   Frost, Shocking, Hallowed, Accursed) are one at a time. Tests: `tests/onhit.test.mjs`.
-- **Festering, the anti-heal ailment.** A festering wound regains no HP from regeneration (a race's, a passive's,
+- **Festering, the anti-heal debuff.** A festering wound regains no HP from regeneration (a race's, a passive's,
   gear's, or the Regenerating status), and every heal on it restores half (potions, spells, a vampire's drain, all of
   them). It lasts 3 turns, is a harmful status (resisted like the others, and shown on the unit), and Auto weighs it:
   what it stops a foe regenerating, and more when the foe's side has healers.
@@ -1334,7 +1334,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **A three-turn look ahead.** It compares a plain attack now with what each choice leaves for its next turns,
     counting cooldowns, SP and MP. A fighter whose Sixfold Slash is back next turn boosts himself first, then cuts.
     Against a foe one blow from death, it just strikes.
-  - Tests: `tests/ai_combos.test.mjs`.
+  - **Back into the fight.** One who is badly hurt gets clear and mends, then comes back: each turn spent out of it
+    (nothing done to a foe, nobody mended who needed it) halves what the danger weighs, and they walk toward the foe
+    after a buff instead of standing off. A buff, or a mend for a scratch, counts for half as much each turn in a row.
+  - Tests: `tests/ai_combos.test.mjs`, `tests/ai_tree.test.mjs`.
 - Every effect leans on the stat it should:
   - **Spells.** Arcane and necromantic spells (Spell power), plus an arcane caster's MP, come from Intelligence.
     Nature spells (Nature power), divine magic (Healing power), and a druid's or cleric's MP come from Wisdom.
@@ -1358,7 +1361,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   a level-up names every spell it makes castable (character.knownAbilities, tests/tree.test.mjs).
 - **Raise Dead** (Cleric level 15) and **Resurrection** (7th tier, from its tome) work in and out of battle:
   - **In battle:** an ally who has fallen in this fight and lies next to the caster gets back up, with 30% of their
-    HP (Resurrection: all of it). Their ailments and spells are gone and they go to the back of the turn order. They
+    HP (Resurrection: all of it). Their debuffs and spells are gone and they go to the back of the turn order. They
     rise where they fell, or beside it if someone is standing there. Summoned creatures leave no body, and a body
     Animate Dead has taken can't be raised. One raised and alive when the fight ends is not injured.
   - A foe raised by its own priest and cut down again gives no experience or loot the second time.
@@ -5826,7 +5829,7 @@ lair** in the Party tab once she travels with you for good.
   power); plays that hit several targets say how (Fifty-Two Pickup's 8 cards at random foes within 3, Juggler's Volley,
   the Grand Finale, Wonderland's whole field, the cat's skills measured from the cat); ranges Long Throw lengthens say so
   ("Range 5 (7 with Long Throw)"); barriers, curses, hats and court-card effects have tags with their numbers; and her
-  ills say their odds go by her Trick power against the target's Magic Defence. Her descriptions were put right where
+  debuffs say their odds go by her Trick power against the target's Magic Defence. Her descriptions were put right where
   they said more than battle does: only her spades and clubs can strike critically, a heart in Deal Fate *may* charm,
   Hex Card and Hat Trick take 90% of the time, The Prestige moves no boss, Marionette Strings cannot pull a dwarf or a
   foe under an open umbrella, and a Joker juggled or thrown in the Grand Finale plays as a heart or a spade.

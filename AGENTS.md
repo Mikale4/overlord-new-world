@@ -126,6 +126,18 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Auto comes back into the fight, and thinks faster; the older failing tests (#374).** Owner: "what was with that other
+  bug … the classes were just using basic attacks and heals and spamming, supporting, buffing themselves over and over? Did
+  you resolve that?" Measured again with all sixteen jobs at 15, 40 and 70: plain attacks and buff-spam were gone, two
+  faults were left. A fighter who had fled badly hurt stood ten cells off buffing itself back to full health while its
+  friend died; and a low-level Cleric with nothing to throw topped up scratches. `rpg/battleai.js`: `u.aiHold` counts the
+  turns spent out of the fight (`idlePlan`), `posValue` lets the danger weigh half as much for each (`keptOut`), and
+  `aiReposition` steps toward the foe (`aiCloseIn`). Party wins were the same before and after. tests/ai_tree.test.mjs.
+  Auto also looks only at cells that can matter (`targetCells` in combat.js, its `want`): a quarter to a third less
+  thinking for the same moves, checked on 46 fights.
+  The tests: `worldsession` (its stand-in database now hands back bytes as Cloudflare's does), `pgworker` 14 (fixed dice),
+  `berkana` (the 178 days before the expedition are lived once, not once a scene), `combat` (only slow). The game was
+  right in all four. The two failing `roblox_web_*` suites belong to the dropped port and were left alone.
 - **"Debuffs", never "ills" (owner: "When you say things like the ills you land happen 20% more often … do you mean
   debuffs?").** On screen the word is debuff/debuffs everywhere (skills, passives, item powers, the damage breakdown). A passive that
   makes them likelier to land multiplies what is left after resistance (`arts.js arOdds`), and its text says so with an

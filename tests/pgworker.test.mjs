@@ -357,13 +357,19 @@ test('a batch of challenges: fought by the game that asked, reported together, e
 
 test('a player\'s defence is challenged by the house at most so many times an hour, and never by an owed challenge', () => {
   const now = 1800000000000, H = pgHour(now);
+  // who a house team challenges is partly luck (pgPick): the same dice every time, for every start of them
+  let met = 0;
+  for (let start = 1; start <= 40; start++) {
+  let x = start * 7919; const rnd = () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646;
   const L = { hour: H - 1, chores: {}, rows: { alda: { r: 1000, lvl: 50, w: 0, l: 0 } } };
   for (let i = 0; i < 30; i++) L.rows['h~t' + i] = { house: 1, r: 1000 + (i % 2 ? 1 : -1) * (i + 3), lvl: 50, w: 0, l: 0 };
-  const got = pgHand(L, 'ren', 30, now);
+  const got = pgHand(L, 'ren', 30, now, rnd);
   const on = got.filter((c) => c.b === 'alda').length;
-  assert.ok(on > 0 && on <= PG_DEF_H, `${on} of them against her`);
-  for (let k = 0; k < 20; k++) { L.chores = {}; pgHand(L, 'ren', 30, now); }
+  assert.ok(on <= PG_DEF_H, `${on} of them against her`); met += on > 0 ? 1 : 0;
+  for (let k = 0; k < 20; k++) { L.chores = {}; pgHand(L, 'ren', 30, now, rnd); }
   assert.equal(L.rows.alda.dc, PG_DEF_H, 'the hour\'s most, and no more');
+  }
+  assert.ok(met > 20, `met in the first round ${met} times of 40`);
   const M = { hour: H - 1, chores: {}, rows: { alda: { r: 1000, lvl: 50, w: 0, l: 0 }, 'h~a': { house: 1, r: 1000, lvl: 50, w: 0, l: 0, owe: 2 } } };
   assert.equal(pgHand(M, 'ren', 5, now).length, 0, 'owed, with no one but a player to fight: it waits');
   M.rows['h~a'].owe = 0;

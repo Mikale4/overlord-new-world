@@ -1027,7 +1027,8 @@ export class Battle {
     if (this.bag(u)?.some((s) => rootOf(s.id) === id && s.n > 0) && (u.side === 'ally' || u.owner)) return true; // (tempered or worked, still the piece)
     return this.units.some((v) => v.alive && v.side === u.side && ((v.ref?.equip && Object.values(v.ref.equip).some((e) => rootOf(e) === id)) || v.carries?.includes(id)));
   }
-  targetCells(u, id, fx = u.x, fz = u.z) {
+  // want(x, z), if given, leaves out cells the asker has no use for before the dear checks (battleai.js bestPlan).
+  targetCells(u, id, fx = u.x, fz = u.z, want = null) {
     const ab = ABILITIES[id];
     const [mn, mx] = this.abilityRange(u, ab);
     const out = [];
@@ -1038,7 +1039,14 @@ export class Battle {
     if (ab.tk) { const c = this.tkTargets(u, id, ab, fx, fz); if (c) return c; } // a card play's own reach (rpg/trickery.js)
     const hg = u.traits.has('highground') && isWeaponShot(u, ab, id);
     const ext = hg ? 4 : 0;
-    for (let z = fz - mx - ext; z <= fz + mx + ext; z++) for (let x = fx - mx - ext; x <= fx + mx + ext; x++) {
+    // what is aimed at somebody is only looked for where somebody stands, in the order the cells are walked
+    const R = mx + ext, near = (x, z) => cheb(fx, fz, x, z) <= R;
+    const cells = [];
+    if (ab.target === 'enemy' || ab.target === 'ally' || ab.target === 'any') {
+      for (const v of this.units) if (v.alive && near(v.x, v.z) && !cells.some((c) => c[0] === v.x && c[1] === v.z)) cells.push([v.x, v.z]);
+      cells.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    } else for (let z = fz - R; z <= fz + R; z++) for (let x = fx - R; x <= fx + R; x++) if (!want || want(x, z)) cells.push([x, z]);
+    for (const [x, z] of cells) {
       if (!this.inside(x, z)) continue;
       const d = cheb(fx, fz, x, z);
       const lim = hg ? this.shotRange(u, fx, fz, x, z) - u.s.range + mx : mx;

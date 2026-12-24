@@ -610,7 +610,8 @@ Every class a level can go into is a picture tile, not a yellow button, like the
 2. Items. **The Philosopher's Stone is built** (`data/newgear.js` `STONES`, `STONE_RECIPES`; numbers are (review)): a black stone
    (Philosopher, alchemy 45, 20 gold), a white one (alchemy 65, 1 platinum) and the red one (Grand Alchemist, 78, 5 platinum), each
    made from the last at an alchemy table. In a Grand Alchemist's hands it raises a friend once a battle at 60% of their HP; once
-   a day it turns ten bars of iron into 20 gold. "The rest" was never listed: ask the owner before making more.
+   a day it turns ten bars of iron into 20 gold. More items are on the back burner (owner: "Put that on
+   the back burner for now"): don't build or bring them up unasked.
 
 ## Rare classes nobody teaches (put away by the owner: "ideas that we want to investigate further in the future, but for now, let's not add them")
 What the story has, checked on the story's wiki: **World Champion** (a warrior's class held only by whoever won the official tournament of one of

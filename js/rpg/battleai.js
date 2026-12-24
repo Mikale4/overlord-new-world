@@ -550,11 +550,17 @@ export const BattleAI = {
     const dz = C.danger[i];
     const fear = R.fear * (this.smart(u) ? 1 : 0.5);
     const hpK = C.hpF > 0.7 ? 0.3 : C.hpF > 0.45 ? 0.6 : 1.2;
-    p -= dz * fear * hpK * 0.8;
+    // One who has kept out of the fight for a while (u.aiHold, runAI) comes back into it: each more turn of it halves
+    // what the danger weighs. Without this an assassin who had been cut down to a sliver stood ten cells away for
+    // twenty turns, hiding and steeling themselves, mended to three quarters, while their friend died; and a cleric
+    // with nothing to throw topped up scratches all fight sooner than step up with the mace. The badly hurt wait
+    // longer first, and never quite forget it.
+    const kept = this.keptOut(u, C), ease = kept > 0 ? Math.max(C.hpF < 0.3 ? 0.35 : 0.05, 0.5 ** kept) : 1;
+    p -= dz * fear * hpK * 0.8 * ease;
     if (dz >= u.hp) p -= 25 * fear + (R.fear ? 6 : 0);
-    else if (dz >= u.hp * 0.6) p -= 8 * fear;
+    else if (dz >= u.hp * 0.6) p -= 8 * fear * ease;
     if (R.keep) {
-      p -= Math.max(0, R.keep - near) * 3 * (this.smart(u) ? 1 : 0.6);
+      p -= Math.max(0, R.keep - near) * 3 * (this.smart(u) ? 1 : 0.6) * ease;
       p += Math.min(near, R.keep + 3) * 0.3; // a little more room is a little better
     }
     if (u.s.ranged && near < (u.s.minRange || 0)) p -= 5; // too close to shoot next turn without stepping away
@@ -770,10 +776,11 @@ export const BattleAI = {
   // actionValue, cached when the result cannot depend on the cell it is used from (area spells and
   // shots aimed at a cell: only height, for physical shots, and whether the unit moved matter), and
   // skipping cells with nobody in the blast.
+  // Aimed at a cell, and worth something only by who stands in what it covers there.
+  freeCell(ab) { return ab.target === 'cell' && !ab.line && !ab.allies && !ab.charge && !ab.teleportBehind && ab.kind !== 'melee' && ab.kind !== 'summon' && !(ab.tk && !ab.aoe); }, // (a flip, a trap card: valued by where it lands)
   planValue(u, id, ab, n, tx, tz, C, start, tag = '') {
     // (a summon goes on an empty cell, so it is valued where it lands, not by who stands there)
-    const free = ab.target === 'cell' && !ab.line && !ab.allies && !ab.charge && !ab.teleportBehind && ab.kind !== 'melee' && ab.kind !== 'summon' && !(ab.tk && !ab.aoe); // (a flip, a trap card: valued by where it lands)
-    if (!free) return this.actionValue(u, id, ab, n, tx, tz, C);
+    if (!this.freeCell(ab)) return this.actionValue(u, id, ab, n, tx, tz, C);
     const r = ab.aoe || 0;
     if (!C.units.some((v) => cheb(v.x, v.z, tx, tz) <= r)) return 0;
     const phys = ab.kind === 'ranged';
@@ -1201,6 +1208,8 @@ export const BattleAI = {
     const plan = this.bestPlan(u, C);
     // turns in a row spent only on buffs and guards (bestPlan, momentum); a blow, a heal, a summon or an item ends the run
     u.aiGuardRun = plan && !plan.item && this.guardLike(ABILITIES[plan.id]) ? (u.aiGuardRun || 0) + 1 : plan ? 0 : u.aiGuardRun || 0;
+    // turns in a row out of the fight (posValue): nothing done to a foe, no body called, nobody mended who needed it
+    u.aiHold = this.idlePlan(u, plan) ? (u.aiHold || 0) + 1 : 0;
     if (plan) {
       if (plan.x !== u.x || plan.z !== u.z) this.move(u, plan.x, plan.z);
       if (this.state === 'active' && u.alive && this.cur === u) {
@@ -1265,9 +1274,11 @@ export const BattleAI = {
       // start and not kept back (but not Perfect Warrior, which would silence a caster for the rest of the fight). An
       // art that would do nothing here (an order the foe is too strong to obey) is worth nothing all the same.
       const opening = u.allOut && (u.aiTurns | 0) <= 3 && (ab.superTier || ab.uses || (ab.tier ?? 0) >= 7 || (ab.cd ?? 0) >= 3) && !ab.selfStatus?.some(([sid]) => sid === 'silence') ? (ab.uses === 1 ? 1.65 : 1.35) : 1; // what there is one of, first (Shalltear's Einherjar)
+      // (a cell with nobody within its area is worth nothing, planValue: not even looked at)
+      const r = ab.aoe || 0, want = this.freeCell(ab) && later * opening <= 0.5 ? (x, z) => C.units.some((v) => cheb(v.x, v.z, x, z) <= r) : null;
       for (const n of selfOnly ? [start] : reach) {
         if ((ab.charge || ab.still) && n !== start) continue; // a charge is the move; an aimed shot needs you not to have moved
-        for (const [tx, tz] of this.targetCells(u, id, n.x, n.z)) {
+        for (const [tx, tz] of this.targetCells(u, id, n.x, n.z, want)) {
           const v = (this.planValue(u, id, ab, n, tx, tz, C, start) + later) * opening;
           if (v <= 0.5) continue;
           // a charge ends next to its target: value that cell, not the start
@@ -1278,7 +1289,9 @@ export const BattleAI = {
           // turns in a row spent on them (u.aiGuardRun, runAI) makes the next count for less, so against a foe that
           // hits hard and can hardly be hurt Auto still strikes between its wards instead of renewing them for ever
           // (a level 86 Rimuru cast Magic Shield, Haste and Stoneskin 900 times at an Elder Soul Eater and never hit it).
-          let total = (u.aiGuardRun && this.guardLike(ab) ? v * 0.5 ** u.aiGuardRun : v) + p;
+          // A mend for a scratch counts for less in the same way, the longer u has kept out of the fight (u.aiHold).
+          const scratch = u.aiHold && ab.kind === 'heal' && this.idlePlan(u, { id, tx, tz });
+          let total = (u.aiGuardRun && this.guardLike(ab) ? v * 0.5 ** u.aiGuardRun : scratch ? v * 0.5 ** u.aiHold : v) + p;
           // Rimuru still respects legal actions, collateral damage and the player's tactic.
           // Prefer healing through contact when hurt and exploiting a known weakness.
           if(u.ref?.predation){
@@ -1316,6 +1329,16 @@ export const BattleAI = {
   // Buys time rather than spending it: a buff, a ward or a guard on yourself or a friend that harms nobody (not a heal,
   // a summon, or an attack that also steels you).
   guardLike(ab) { return !!ab && !ab.power && (ab.kind === 'buff' || (ab.kind !== 'heal' && ab.kind !== 'summon' && (ab.target === 'self' || ab.target === 'ally') && !ab.aoe)); },
+  // A turn spent out of the fight: nothing at all, a buff or a guard, or a mend for someone hardly hurt.
+  idlePlan(u, plan) {
+    if (!plan) return true;
+    if (plan.item || !plan.id) return false;
+    const ab = ABILITIES[plan.id];
+    if (this.guardLike(ab)) return true;
+    if (ab?.kind !== 'heal' || ab.revive) return false;
+    const to = ab.allies ? this.healArea(u, ab) : [this.unitAt(plan.tx, plan.tz)].filter(Boolean);
+    return !to.some((f) => this.hostile(u, f) ? this.healEffect(ab, f, u) === 'harm' : f.hp < f.maxHp * 0.65);
+  },
   aiMoveTo(u, n) { if (n && (n.x !== u.x || n.z !== u.z)) this.move(u, n.x, n.z); },
   // The HP the ground costs u to reach cell n of reachable() and stand on it into its next turn (fire, thorns, holy or
   // defiled ground that harms it): for the moves made without posValue (fear, a rout, a civilian running).
@@ -1333,24 +1356,31 @@ export const BattleAI = {
     if (!this.canMove(u)) return;
     const C = this.aiContext(u, taunter);
     if (!C.foes.length) return;
+    // out of the fight too long (posValue): the turn went on a buff or a scratch, so the step goes toward the foe
+    if (this.keptOut(u, C) > 0) return this.aiMoveTo(u, this.aiCloseIn(u, C));
     if (!(C.role.after || C.hpF < 0.5 || u.extraMove > 0)) return;
     const here = this.posValue(u, { x: u.x, z: u.z, cost: 0 }, C);
     const best = this.aiBestCell(u, C);
     if (best && this.posValue(u, best, C) - best.cost * 0.1 > here + 1.5) this.move(u, best.x, best.z);
   },
-  // Nothing worth doing from anywhere it can reach this turn: get into position for the next one.
-  aiIdle(u, C) {
+  // How many turns too long u has kept out of the fight (u.aiHold, runAI): the badly hurt may take longer over it.
+  keptOut(u, C) { return (u.aiHold || 0) - (C.hpF > 0.45 ? 1 : 3); },
+  // The best cell to be in for acting next turn: toward the foe it would go for.
+  aiCloseIn(u, C) {
     const R = C.role;
     const target = C.taunter || C.foes.reduce((a, b) => (this.threat(u, a) > this.threat(u, b) ? a : b));
     const reachNext = R.ranged ? Math.max(u.s.range, 4) : 1;
-    const cell = this.aiBestCell(u, C, (n) => {
+    return this.aiBestCell(u, C, (n) => {
       const d = cheb(n.x, n.z, target.x, target.z);
       // close in to where it can act next turn (melee: next to the target; ranged: inside its range)
       let s = -Math.max(0, d - reachNext) * (R.ranged ? 1.2 : 2.2);
       if (C.hpF < 0.3 && !R.contact) s *= 0.3;
       return s;
     });
-    this.aiMoveTo(u, cell);
+  },
+  // Nothing worth doing from anywhere it can reach this turn: get into position for the next one.
+  aiIdle(u, C) {
+    this.aiMoveTo(u, this.aiCloseIn(u, C));
     // nothing to hit: rangers watch the approaches; guards simply hold (ending the turn raises their guard)
     if (this.state === 'active' && u.alive && this.canOverwatch(u)) this.setOverwatch(u);
   },

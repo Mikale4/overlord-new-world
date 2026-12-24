@@ -57,6 +57,16 @@ function makeGame() {
   return g;
 }
 const until = (g, t) => g.advanceTime(Math.max(0, t - g.S.t));
+// A game on the eve of the expedition. The 178 days before it are lived once, hour by hour, and each test gets a copy
+// of the world they left (they take most of a minute, and this file used to live them again for every scene).
+let eve = null;
+function eveGame() {
+  if (!eve) { const g = makeGame(); until(g, EV.t - 30); eve = structuredClone(g.S); }
+  const g = makeGame();
+  for (const k of Object.keys(g.S)) delete g.S[k];
+  Object.assign(g.S, structuredClone(eve));
+  return g;
+}
 const pick = (g, re) => {
   const o = g.shown?.opts.find((x) => re.test(x.label));
   assert.ok(o, `an option ${re} in "${g.shown?.title}": ${g.shown?.opts.map((x) => x.label).join(' / ')}`);
@@ -167,7 +177,7 @@ test('the event: put to you at the barricade in Feo Jera, after the Sorcerer Kin
 });
 
 test('who may go: the Tomb\'s servants, those at the garrison, Gondo\'s friends, the strong; not the Tomb\'s enemies', () => {
-  const asks = (setup) => { const g = makeGame(); setup(g); barricade(g); pick(g, /Ask to go/); return g; };
+  const asks = (setup) => { const g = eveGame(); setup(g); barricade(g); pick(g, /Ask to go/); return g; };
   let g = asks(() => {});
   assert.match(g.shown.text, /not an outing/);
   pick(g, /Continue/);
@@ -192,7 +202,7 @@ test('who may go: the Tomb\'s servants, those at the garrison, Gondo\'s friends,
 });
 
 test('in Feo Berkana: its own map, nothing saved, companions left behind, the story waiting', () => {
-  const g = makeGame(); gondo(g, 12);
+  const g = eveGame(); gondo(g, 12);
   const v = inside(g);
   assert.equal(g.city.region, 'berkana');
   assert.ok(g.city.visit);
@@ -207,7 +217,7 @@ test('in Feo Berkana: its own map, nothing saved, companions left behind, the st
 });
 
 test('with the Sorcerer King: Hejinmal comes down the avenue, carries him to the palace; you fight the dragon lord and win', () => {
-  const g = makeGame(), S = g.S; gondo(g, 12);
+  const g = eveGame(), S = g.S; gondo(g, 12);
   const v = inside(g);
   pick(g, /Sorcerer King and Gondo/);
   assert.equal(v.stage, 'north');
@@ -260,7 +270,7 @@ test('with the Sorcerer King: Hejinmal comes down the avenue, carries him to the
 
 test('talk the dragon lord onto his knees, or fail and watch him die; going in early is turned back', () => {
   const run = (won) => {
-    const g = makeGame(), S = g.S;
+    const g = eveGame(), S = g.S;
     g.setFlag('gondo.stays', 1); // talked out of going: another dwarf guides them
     const v = inside(g);
     assert.equal(v.find('guide').name, 'A dwarf of Feo Jera, the guide');
@@ -302,7 +312,7 @@ test('talk the dragon lord onto his knees, or fail and watch him die; going in e
 });
 
 test('with Aura and Shalltear: the band that comes at you, a fight where they stand, and Pe Riyuro yields', () => {
-  const g = makeGame(), S = g.S;
+  const g = eveGame(), S = g.S;
   const v = inside(g);
   pick(g, /Go with Aura and Shalltear/);
   assert.equal(S.flags['berkana.went'], 'quagoa');
@@ -334,7 +344,7 @@ test('with Aura and Shalltear: the band that comes at you, a fight where they st
 });
 
 test('or watch: Shalltear and two of Aura\'s beasts against the clans, seen where they stand', () => {
-  const g = makeGame(), S = g.S;
+  const g = eveGame(), S = g.S;
   const v = inside(g);
   pick(g, /Go with Aura and Shalltear/);
   v.campScene();
@@ -355,7 +365,7 @@ test('or watch: Shalltear and two of Aura\'s beasts against the clans, seen wher
 });
 
 test('beaten in Feo Berkana: knocked down where you stand, not robbed or carried off', () => {
-  const g = makeGame(), S = g.S;
+  const g = eveGame(), S = g.S;
   const v = inside(g);
   pick(g, /Go with Aura and Shalltear/);
   S.coin = 500;
@@ -376,7 +386,7 @@ test('the band grows with you', () => {
 });
 
 test('left alone, the story as it is: the expedition goes without you', () => {
-  const g = makeGame(), S = g.S;
+  const g = eveGame(), S = g.S;
   until(g, at(181));
   assert.equal(outcome(S, 'feo_berkana'), 'story');
   assert.ok(S.chronicle.some((c) => /takes back Feo Berkana/.test(c.text) && !/you go with him/.test(c.text) && /single spell/.test(c.text)));

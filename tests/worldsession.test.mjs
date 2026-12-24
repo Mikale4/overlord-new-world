@@ -32,8 +32,10 @@ test('one active writer, no empty-world time, membership checks, recovery after 
   const sqlite=await import('node:sqlite').catch(()=>null);
   if(!sqlite) return t.skip('SQLite requires Node 22+');
   const db=new sqlite.DatabaseSync(':memory:');
+  // Cloudflare's SQL storage takes and gives a blob as an ArrayBuffer; Node's takes and gives a Uint8Array
   const w=new SharedWorld({storage:{transactionSync:f=>f(),sql:{exec(q,...args){
-    const rows=db.prepare(q).all(...args);
+    const rows=db.prepare(q).all(...args.map(a=>a instanceof ArrayBuffer?new Uint8Array(a):a))
+      .map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v instanceof Uint8Array?v.slice().buffer:v])));
     return {toArray:()=>rows};
   }}}});
   const S=world();

@@ -74,8 +74,9 @@ Golemsmith borrows the piloted-suit idea; Rudeus's own suits stay exactly as the
 ## Weapons: what each one's damage uses
 | Stat | Weapons |
 |---|---|
-| Strength | Shortsword (Strength only), longsword, greatsword, halberd, axes, spear, mace, club |
+| Strength | Shortsword (Strength only), longsword, greatsword, halberd, axes, spear, club |
 | Half Strength, half Dexterity | Katana |
+| Half Strength, half Wisdom | Mace |
 | Dexterity | Dagger, whip, knuckles, hand wraps (Dexterity only), bows, guns, kunai, shuriken |
 | Intelligence | Staff, the Alchemist's thrown brews |
 | Intelligence or Wisdom, whichever the wielder casts with | Wand |

@@ -1,6 +1,6 @@
 // Nations, factions, settlement economies, adventurer teams, rumours and the chronicle.
 import { clamp, RNG, hash2 } from '../core/math.js';
-import { ITEMS } from '../data/items.js';
+import { ITEMS, GONE } from '../data/items.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { NEW_STOCK } from '../data/newgear.js';
 
@@ -61,6 +61,7 @@ export function initFactions() { const f = {}; for (const k in FACTIONS) f[k] = 
 export const CATEGORIES = { food: 'Food', herb: 'Herbs', potion: 'Potions', weapon: 'Weapons', armor: 'Armour', ore: 'Ore & metal', hide: 'Hides & bone', magic: 'Magic goods', misc: 'Goods' };
 export function categoryOf(it) {
   if (!it) return 'misc';
+  if (it.gone) return 'magic'; // (the Magicians' Guild takes back what it no longer sells: data/items.js GONE)
   if (it.use?.food) return 'food';
   if (['enfine_herb', 'mushroom', 'wheat'].includes(it.id)) return 'herb';
   if (it.type === 'consumable') return 'potion';
@@ -183,6 +184,7 @@ export const SHOPS = {
   cloth: { name: 'Clothier', buys: ['hide'], items: ['clothes', 'robe', 'cloak', 'hood_mask', 'boots', 'leather_gloves', 'gi', 'wizard_hat', 'sundress', 'day_dress', 'pinafore', 'travelling_dress', 'riding_habit'] },
   fence: { name: 'The Den', buys: ['weapon', 'armor', 'magic', 'misc', 'potion', 'ore', 'hide'], fence: true, items: ['lockpick', 'smoke_pellet', 'dagger_steel', 'shuriken_steel', 'kunai_steel', 'pistol_iron', 'musket_iron', 'cloak_shadow', 'dark_salve', 'unholy_water', 'dark_symbol', 'hood_mask', 'tome_negative_energy'] },
 };
+SHOPS.magic.items = SHOPS.magic.items.filter((id) => !GONE.includes(id)); // (data/items.js GONE: none while the tree is off)
 if (OVERHAUL) for (const [id, ids] of Object.entries(NEW_STOCK)) SHOPS[id].items.push(...ids); // the new weapon kinds (data/newgear.js)
 for (const s of Object.values(SHOPS)) s.items = s.items.filter((i) => ITEMS[i]);
 

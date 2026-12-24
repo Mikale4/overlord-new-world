@@ -2,6 +2,8 @@
 // acceptance: how human settlements treat an undisguised member: accepted | shunned | hostile | awe
 // resist: damage-type multipliers (0.5 = takes half, 0 = immune, 1.5 = weak, -1 = healed by it)
 
+import { OVERHAUL } from './overhaul.js';
+
 export const RACES = {
   human: {
     name: 'Human', cat: 'Humanoid', acceptance: 'accepted',
@@ -269,6 +271,12 @@ export const RACES = {
   },
 };
 
+// (the class tree: every people has a line of classes of its own, and a vampire's way out of the sun lies in it)
+if (OVERHAUL) {
+  RACES.human.desc = 'Short-lived, numerous and quick to learn. No claws, no hide, no long years: a human gets up again, and that has been enough so far.';
+  RACES.skeleton.desc = 'Animated bones. Arrows pass between your ribs; maces and holy power shatter you. A few of the dead go on from here to Elder Lich, and to Overlord.';
+  RACES.vampire.traits = RACES.vampire.traits.map((t) => (/^Sunlight weakness/.test(t) ? 'Sunlight weakness: -15% damage and defence outdoors by day unless hooded (a True Vampire can learn to walk in it)' : t));
+}
 export const RACE_ORDER = ['human', 'half_elf', 'elf', 'dark_elf', 'dwarf', 'goblin', 'orc', 'ogre', 'minotaur', 'troll', 'beastman', 'bafolk', 'quagoa', 'frost_giant', 'naga', 'zern', 'lizardman', 'birdman', 'werewolf', 'dragonoid', 'frost_dragon', 'magical_beast', 'vampire', 'skeleton', 'zombie', 'dullahan', 'death_knight', 'ghost', 'demon', 'succubus', 'angel', 'fallen_angel', 'insectoid', 'slime', 'brain_eater', 'doppelganger', 'automaton'];
 
 // Where a new character can wake up.

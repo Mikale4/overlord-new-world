@@ -112,7 +112,9 @@ import { Cloud, SLOTS, newVer } from './account.js';
 import * as OW from './owed.js';
 import * as PER from '../data/personality.js';
 import * as TRE from '../data/treasure.js';
-import { OVERHAUL } from '../data/overhaul.js';
+import { OVERHAUL, PREVIEW } from '../data/overhaul.js';
+import * as MOV from '../rpg/moveover.js';
+import { WAS, raceBase } from '../data/tree.js';
 import * as MT from './mentortalk.js';
 import { brainJoins } from '../sim/mentorhomes.js';
 import { setStock } from '../data/setplace.js';
@@ -145,7 +147,7 @@ import { guardianTalk } from './guardtalk.js';
 import { KEEPER_SITES } from '../data/bosses.js';
 import { whoOf as keptWho, othersKept as keptOthers, openKept } from './coopkeep.js';
 
-const SAVE_PREFIX = 'overlord_nw_save_';
+const SAVE_PREFIX = PREVIEW ? 'overlord_nw_preview_' : 'overlord_nw_save_'; // (data/overhaul.js: the preview never touches a real save)
 // what Nfirea Bareare pays the Swords of Darkness for his herb trip (this game's figure; the story gives none here)
 const SWORDS_FEE = 1500;
 // A co-op player back in the world: at most this many of the day turns they missed are run for what they own (ownCatchUp)
@@ -169,6 +171,7 @@ const CHEST_LOOT = {
 // The named gear in the dungeon hoards, the chests left in the wild (tc_<id>), and what burglars find in each kind
 // of building (data/treasure.js).
 for (const [k, g] of Object.entries(TRE.CACHE_GEAR)) { const L = CHEST_LOOT[k]; L.always = [...(L.always || []), ...g.always]; L.pool = [...L.pool, ...g.pool]; }
+for (const L of Object.values(CHEST_LOOT)) L.pool = L.pool.filter((id) => !ITEMS[id]?.gone); // (data/items.js GONE)
 for (const c of TRE.WORLD_CHESTS) CHEST_LOOT['tc_' + c.id] = { always: c.always, pool: [], n: [0, 0], coin: c.coin };
 const WORLD_CHEST = Object.fromEntries(TRE.WORLD_CHESTS.map((c) => ['tc_' + c.id, c]));
 // where a chest left in the wild stands (world/geo.js restY), the key its state is kept under (S.chests)
@@ -495,7 +498,7 @@ export class Game {
     const race = RACES[visitor ? visitor.player.race : cfg.race];
     const player = visitor?.player || CH.newCharacter({ id: 'player', name: cfg.name, race: cfg.race, sex: cfg.sex, look: cfg.look, attrs: cfg.attrs, cls: cfg.cls, isPlayer: true, karma: 0, bio: cfg.bio || '', rollSeed: cfg.rollSeed, picks: cfg.picks });
     const inv = visitor?.inv || [];
-    const kit = visitor ? {coin: visitor.coin || 0} : startingKit(cfg.race, cfg.cls);
+    const kit = visitor ? {coin: visitor.coin || 0} : startingKit(cfg.race, cfg.cls, cfg.arm);
     if (!visitor) {
       for (const [slot, id] of Object.entries(kit.equip)) { CH.invAdd(inv, id, 1); CH.equipItem(player, inv, id, slot); }
       for (const [id, n] of kit.items) CH.invAdd(inv, id, n);
@@ -534,6 +537,7 @@ export class Game {
       delete S.player.metTempest; delete S.player.rimuruBond;
       CH.payAttrPoints(S.player);
     }
+    const moved = visitor ? MOV.moveSave(S) : null; // (someone from before the class tree, brought into a world of today)
     if (!CP?.share && cfg.rimuru!==false) spawnRimuru(S);
     // Rudeus, the fourth guest: in unless his box was cleared at creation (noGreyrat keeps him out when the save loads)
     if (!CP?.share && cfg.rudeus !== false) spawnGreyrat(S); else if (!CP?.share) S.noGreyrat = true;
@@ -547,6 +551,7 @@ export class Game {
     if (!CP?.share) Q.refreshBoard(S, S.t, 77);
     this.enterWorld({ x: o.x, z: o.z });
     this.ui.toast(`${fmtDay(S.t)}: ${fmtDate(S.t)}, ${fmtClock(S.t)}`);
+    this.tellMoved(moved);
     this.autosave('start', true);
   }
   enterWorld(at) {
@@ -803,7 +808,7 @@ export class Game {
       }
     }
     const here = this.S?.coop?.id;
-    for (const k of LS.keys()) if (k.startsWith(LS.OWN) && /_coopsnap_/.test(k) && !(here && k.endsWith('_coopsnap_' + here))) drop(k);
+    if (!PREVIEW) for (const k of LS.keys()) if (k.startsWith(LS.OWN) && /_coopsnap_/.test(k) && !(here && k.endsWith('_coopsnap_' + here))) drop(k);
     if (here) {
       const k = this.savePrefix() + 'coopsnap_' + here, st = store.json(k);
       if (st?.back?.length > 2) {
@@ -909,6 +914,8 @@ export class Game {
     // (the class tree, data/overhaul.js) the four guests' levels from before it are taken again in their own classes: the
     // same level, everything they knew kept (rpg/guests.js). Once; nothing while the tree is off.
     for (const c of [...Object.values(S.companions || {}), ...Object.values(S.npcs || {}).flatMap((n) => [n?.traveler, n?.fellowBuild])]) guestMove(c);
+    // everyone else with them: the player begins again at level 1, whoever serves them keeps their level (rpg/moveover.js)
+    const moved = MOV.moveSave(S);
     // Trap Trick's black cat came with Cat's Paw (data/trick.js): one still out on her own nights has her levels taken again
     // along her road as it is now, once (sim/traptrick.js catTrapTrick); one with you keeps hers, and is told of it
     if (!S.coop || this.coop?.host) catTrapTrick(S.npcs?.trap_trick);
@@ -1022,6 +1029,27 @@ export class Game {
     if (refund) this.journal(`The Codex of Unmaking you read gives back the ${refund} attribute point${refund > 1 ? 's' : ''} you had spent: spend them again on your character sheet.`, true);
     for (const [name, n] of refunds) this.journal(`The Codex of Unmaking ${name} read gives back the ${n} attribute point${n > 1 ? 's' : ''} spent on them: spend them again on their character sheet.`, true);
     if (S.abroad && !this.city) this.ui.openAbroad();
+    this.tellMoved(moved);
+    return true;
+  }
+  // A save from before the class tree has just been changed over (rpg/moveover.js moveSave), or one that was still waits
+  // for its player to choose a people: said once, in the journal and on the screen (ui/newcreate.js).
+  tellMoved(moved) {
+    const S = this.S;
+    if (!OVERHAUL || !S || (!moved && !S.raceAsk)) return;
+    if (moved) {
+      this.refreshPlayerModel();
+      S.journal.push({ t: S.t, important: true, text: `Classes are learned from mentors now, and everyone begins without one. You begin again at level 1 (you were level ${moved.player}); your gear, money, guild, land and companions are all still yours.${moved.people.length ? ` ${moved.people.map(([n, l]) => `${n} (level ${l})`).join(', ')} ${moved.people.length > 1 ? 'keep their levels' : 'keeps their level'}, in the new classes, and can have them chosen again once from the character sheet.` : ''}` }); // (the window says it too: no toast over it)
+    }
+    this.ui.openMoved?.(moved);
+  }
+  chooseNewRace(race) {
+    const S = this.S, from = S.raceAsk, c = from && MOV.chooseRace(S, race);
+    if (!c) return false;
+    c.look = BB.tidyLook(c.look, from, c.sex, race, c.sex);
+    this.redressed(c);
+    this.journal(`You are ${/^[aeiou]/i.test(RACES[race].name) ? 'an' : 'a'} ${RACES[race].name.toLowerCase()} now, and always were.`, true);
+    this.autosave('race', true);
     return true;
   }
   deleteSave(slot) { const P = this.savePrefix(); store.del(P + slot); store.del(P + slot + '_meta'); this.cloudSync?.deleted(slot); }
@@ -3267,6 +3295,7 @@ export class Game {
     for (const [slot, it] of Object.entries(R.equip || {})) if (ITEMS[it]) { c.equip[slot] = it; this.gotCanon(it); }
     CH.takeClasses(c, R.classes);
     CH.creditClassDeeds(c); // what their classes asked of them, done before they met you
+    CH.lateChoice(c);
     for (const a of R.learned || []) if (ABILITIES[a] && !c.learned.includes(a)) c.learned.push(a);
     for (const [k, v] of Object.entries(R.skills || {})) c.skills[k] = Math.max(c.skills[k] || 0, v);
     c.traits = PER.cleanTraits(R.traits);
@@ -3752,7 +3781,7 @@ export class Game {
   endLife(by) {
     const S = this.S, P = S.player;
     S.ended = { day: dayOf(S.t) + 1, how: `Killed by ${String(by).slice(0, 60)}`, date: fmtDate(S.t), name: P.name, lvl: CH.totalLevel(P), race: RACES[P.race]?.name || P.race,
-      cls: Object.entries(P.classes || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => `${CLASSES[id]?.name || id} ${n}`).join(', '), real: Date.now() };
+      cls: Object.entries(P.classes || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => `${CH.className(id, P)} ${n}`).join(', '), real: Date.now() };
     try { this.save('auto', true, true); } catch (e) { console.error(e); }
     this.noteLife(true);
   }
@@ -4351,6 +4380,7 @@ export class Game {
   }
   sellPrice(id, npc, place, shop) {
     const it = ITEMS[id];
+    if (it.gone && shop === SOC.SHOPS.magic) return it.value; // (their whole price back: data/items.js GONE)
     const f = SOC.priceFactor(this.S, place || npc?.place || 'erantel', SOC.categoryOf(it));
     const fence = shop?.fence ? 0.5 : 1;
     return Math.max(0, Math.floor(it.value * 0.4 * f * fence * DF.sellK(this.S) / this.priceMods(npc)));
@@ -4508,6 +4538,7 @@ export class Game {
       CH.restore(c);
       S.companions[n.id] = c;
     }
+    CH.lateChoice(c);
     S.party.push(n.id);
     n.inParty = true;
     if (wage) S.hires[n.id] = { wage, since: S.t };
@@ -6307,7 +6338,7 @@ export class Game {
       if (st !== k.stage) {
         const was = k.stage;
         k.stage = st;
-        if ((st === 'youth' || st === 'adult') && !k.trade) k.trade = k.grand ? (S.npcs[k.parents?.[0]]?.trade || 'fighter') : Object.keys(S.player.classes).find((c) => CLASSES[c]?.tier === 'base') || 'fighter';
+        if ((st === 'youth' || st === 'adult') && !k.trade) k.trade = k.grand ? (S.npcs[k.parents?.[0]]?.trade || 'fighter') : (OVERHAUL ? CH.mainJob(S.player) : Object.keys(S.player.classes).find((c) => CLASSES[c]?.tier === 'base')) || 'fighter';
         if (st === 'adult') { k.role = 'villager'; k.grown = day; }
         Object.assign(k, FAM.stageFields(k, st, S.player.name));
         this.entities.respawnNPC(k.id);
@@ -6495,10 +6526,14 @@ export class Game {
     // what the dead carried and wore goes into the pack
     for (const it of Object.values(P.equip || {})) if (it && ITEMS[it]) CH.invAdd(S.inv, it, 1);
     let cls = k.trade && CLASSES[k.trade]?.tier === 'base' ? k.trade : 'fighter';
+    // (under the class tree: what they learned growing up is theirs already; they begin as their people do, and every other level is yours to choose)
+    const job = OVERHAUL ? (CLASSES[k.trade]?.tree ? k.trade : WAS[cls].at(-1)) : null;
+    if (OVERHAUL) cls = raceBase(k.race) || job;
     const heir = CH.newCharacter({ id: 'player', name: k.name, race: k.race, sex: k.sex, look: Object.fromEntries(Object.entries(k.look || {}).filter(([x]) => !['baby', 'teen', 'scale'].includes(x))),
       attrs: FAM.heirAttrs(P.attrs, RACES[k.race]?.attr), cls, isPlayer: true, karma: k.karma || 0, bio: `${k.adopted ? 'Taken home from the temple by' : 'The child of'} ${P.name}, who died on ${fmtDate(S.t)}.` });
-    for (let i = 1; i < (k.lvl || 1); i++) { heir.pendingLevels++; CH.addClassLevel(heir, cls); }
-    const kit = startingKit(k.race, cls);
+    if (OVERHAUL) { CH.teach(heir, job); heir.pendingLevels += Math.max(0, (k.lvl || 1) - 1); }
+    else for (let i = 1; i < (k.lvl || 1); i++) { heir.pendingLevels++; CH.addClassLevel(heir, cls); }
+    const kit = startingKit(k.race, job || cls);
     for (const [slot, it] of Object.entries(kit.equip)) { CH.invAdd(S.inv, it, 1); CH.equipItem(heir, S.inv, it, slot); }
     CH.restore(heir);
     S.player = heir;
@@ -7392,7 +7427,7 @@ export class Game {
       if (pick === who.race) return `${who.name} is already ${RACES[pick].name.toLowerCase()}.`;
       if (!this.canReachFollower(who)) return `${who.name} is not with you.`;
       if (who.preset || who.canon) return `${who.name} stays as the story made them.`;
-      if (who.form || who.monster || who.beast) return `${who.name} is not one of the peoples.`;
+      if (who.form || who.monster || who.beast) return `${who.name} is not of a playable race.`;
       const was = RACES[who.race].name, fromRace = who.race;
       CH.invRemove(S.inv, id, 1);
       const n = CH.changeRace(who, pick);
@@ -7476,7 +7511,7 @@ export class Game {
   // The Codex of Unmaking read to someone: every class level they have goes back to be chosen again (CH.unmakeLevels).
   // Your party anywhere; your other followers and guild members only where they are (at your home or guild base).
   unmake(who, id = 'codex_unmaking') {
-    if(who.predation) return 'Rimuru’s racial evolution cannot be reset.';
+    if (who.predation && !OVERHAUL) return 'Rimuru’s racial evolution cannot be reset.';
     const S = this.S;
     if (!CH.invCount(S.inv, id)) return 'You have no Codex of Unmaking.';
     const L = CH.totalLevel(who);
@@ -7493,6 +7528,16 @@ export class Game {
     if (who === S.player) this.refreshPlayerModel();
     return null;
   }
+  // Once for anyone who came to you with levels of their own (CH.lateChoice): all of them given back to be chosen, free.
+  chooseAnew(who) {
+    if (!CH.canChooseAnew(who)) return 'Nothing to choose again.';
+    if (!this.canReachFollower(who)) return `${who.name} is not with you. Take them into your party, or go to where they are.`;
+    const L = CH.totalLevel(who);
+    CH.unmakeLevels(who, { guess: true });
+    who.anew = 0;
+    this.journal(`${who.name}'s ${L} level${L > 1 ? 's are' : ' is'} yours to choose again, class by class.`);
+    return null;
+  }
   // The Codex of Rebirth read to someone (this game's own): born again as another race, and every class level they
   // have goes back to be chosen again (CH.changeRace, then CH.unmakeLevels). The same reach as the Codex of Unmaking.
   // Why it cannot be read to them as that race now, or null (race null: to them at all).
@@ -7500,7 +7545,7 @@ export class Game {
     if (!who) return 'Nobody to read it to.';
     if (who.predation) return 'Rimuru’s racial evolution cannot be reset.';
     if (who.preset || who.canon) return `${who.name} stays as the story made them.`;
-    if (who.form || who.monster || who.beast) return `${who.name} is not one of the peoples.`;
+    if (who.form || who.monster || who.beast) return `${who.name} is not of a playable race.`;
     if (!this.canReachFollower(who)) return `${who.name} is not with you. Take them into your party, or go to where they are.`;
     if (race == null) return null;
     if (!RACES[race]) return 'Choose a race.';
@@ -7539,7 +7584,7 @@ export class Game {
   offerFall(fromSheet = false) {
     const P = this.S.player, back = () => { if (fromSheet) { this.ui.menuTab = 'char'; this.ui.backToMenu(); } };
     if (!CH.canFall(P)) return back();
-    const line = Object.entries(CH.FALL_OF).filter(([k]) => P.classes[k]).map(([k, v]) => `${CLASSES[k].name} ${P.classes[k]} → ${CLASSES[v].name} ${P.classes[k]}`);
+    const line = Object.entries(CH.fallOf()).filter(([k]) => P.classes[k]).map(([k, v]) => `${CLASSES[k].name} ${P.classes[k]} → ${CLASSES[v].name} ${P.classes[k]}`);
     this.ui.choice(`Your karma has sunk to ${P.karma}, and heaven's light has gone thin in you. You can let go of it and fall.\n\nYou would become a Fallen Angel: black wings, a cracked halo, Holy Water burning you and holy power answering you no more, but the Fallen Host at your side in every battle.${line.length ? ` Your angel classes become the fallen ones at the same levels: ${line.join(', ')}. Their skills are rolled again.` : ''} Your job levels stay as they are.\n\nThere is no rising again but by a Codex of Rebirth.`, [
       { label: 'Fall', fn: () => { this.doFall(P); back(); } },
       { label: 'Hold on to heaven', fn: () => { if (!fromSheet) this.journal('Heaven\'s light is thin in you, but you held on. (You can still fall from your character sheet while your karma stays at −150 or lower.)'); back(); } },
@@ -7819,6 +7864,7 @@ export class Game {
     if (cf.beast && !o.person) c.beast = true;
     // its levels spread over the classes it can follow, each only to its cap (character.js classPlan)
     c.pendingLevels += CH.spreadLevels(c, Math.min(lvl, CH.levelCap(c)) - 1, CH.classPlan(c, o.cls || cf.cls));
+    CH.lateChoice(c);
     CH.restore(c);
     c.tactic = 'manual';
     S.companions[id] = c;

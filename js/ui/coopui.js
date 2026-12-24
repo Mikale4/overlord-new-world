@@ -10,6 +10,7 @@ import { icon } from './icons.js';
 import { Dir, isLocal, validCode } from '../net/link.js';
 import { MAX_MEMBERS } from '../game/coop.js';
 import { CLASSES } from '../data/classes.js';
+import * as CH from '../rpg/character.js';
 import { RACES } from '../data/races.js';
 import { ITEMS } from '../data/items.js';
 import { stock, tradable } from '../game/cooptrade.js';
@@ -23,6 +24,7 @@ import * as DF from '../rpg/difficulty.js';
 import { quickOffers, quickLearn } from '../game/mentortalk.js';
 import { nameOf as lessonName } from '../sim/mentors.js';
 import { MENTORS } from '../data/mentors.js';
+import { PREVIEW } from '../data/overhaul.js';
 
 export function installCoopUI(UI) {
   const P = UI.prototype;
@@ -60,6 +62,7 @@ export function installCoopUI(UI) {
   // world keeps: game/coopkeep.js, and the shared worlds of your account this device has never had:
   // game/worldindex.js), each with its own Play. opt.manage: the Manage toggle is on, and each row's Play is a Delete.
   P.openCoop = function openCoop(note = '', opt = {}) {
+    if (PREVIEW) { this.toast('This is a preview: it plays alone. Online worlds open from the game itself.', 6000); return; }
     const g = this.g, C = g.coop, me = C.me(), signed = !!g.cloud?.account, manage = !!opt.manage;
     const key = me?.key;
     const here = C.worlds(), onDevice = new Set(here.map(w => w.id));
@@ -832,7 +835,7 @@ export function installCoopUI(UI) {
   P.coopInspect = function coopInspect(key) {
     const g = this.g, C = g.coop, R = C.person(key);
     if (!R) return;
-    const c = R.char || {}, cls = Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${CLASSES[id]?.name || id} ${n}`).join(', ');
+    const c = R.char || {}, cls = Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${CH.className(id, c)} ${n}`).join(', ');
     const slots = { main: 'Main hand', off: 'Off hand', body: 'Body', head: 'Head', cloak: 'Cloak', acc1: 'Accessory', acc2: 'Accessory' };
     const worn = Object.entries(c.equip || {}).map(([s, id]) => `<div><small class="muted">${slots[s] || s}</small> ${esc(ITEMS[id]?.name || id)}</div>`).join('') || '<p class="muted">Nothing worn.</p>';
     const fol = [...R.fol.values()].map((F) => F.char?.name || F.char?.npc?.name).filter(Boolean);
@@ -905,7 +908,7 @@ export function installCoopUI(UI) {
   P.awayInspect = function awayInspect(key) {
     const g = this.g, A = g.coop.away, R = A.shown.get(key), e = A.entry(key);
     if (!R || !e) return;
-    const c = R.char || {}, cls = Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${CLASSES[id]?.name || id} ${n}`).join(', ');
+    const c = R.char || {}, cls = Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${CH.className(id, c)} ${n}`).join(', ');
     const slots = { main: 'Main hand', off: 'Off hand', body: 'Body', head: 'Head', cloak: 'Cloak', acc1: 'Accessory', acc2: 'Accessory' };
     const worn = Object.entries(c.equip || {}).map(([s, id]) => `<div><small class="muted">${slots[s] || s}</small> ${esc(ITEMS[id]?.name || id)}</div>`).join('') || '<p class="muted">Nothing worn.</p>';
     const fol = (e.kit?.chars || []).filter((x) => !x.isPlayer).map((x) => x.name);

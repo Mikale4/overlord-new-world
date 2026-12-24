@@ -64,4 +64,11 @@ export const ROADS = {
   carne_goblin_3: ['jb_warrior', 'ja_berserker', 'rb_goblin', 'jw_wrathbringer', 'ra_hobgoblin', 'rw_goblin_king', 'ja_weapon_master', 'jb_swordsman'],
   luisenberg: ['jb_swordsman', 'rb_human', 'jb_knight', 'ja_defender', 'jw_aegis', 'ra_champion', 'rw_hero', 'jb_warrior'],
 };
+// The dead knights with no will but the fight (rpg/character.js KIND_CLASSES, the owner's rule: warrior and knight classes,
+// the Samurai among them, and the Death Knight's own line, nothing more). The first hundred levels in the order they take
+// them; the rest are what their commander may choose in place of some. No Paladin: that is no path for the dead.
+const DEAD_KNIGHT = ['jb_warrior', 'death_knight', 'jb_knight', 'ja_dark_knight', 'flamberge_knight', 'dread_knight', 'jw_executioner', 'jb_swordsman', 'ja_defender', 'jb_lancer',
+  'jw_aegis', 'ja_berserker', 'jw_wrathbringer', 'ja_weapon_master', 'jw_thousand_arms', 'ja_warlord', 'jw_conqueror', 'ja_samurai', 'jw_sword_saint', 'ja_halberdier', 'jw_sentinel'];
+export const KIND_SETS = { fog_knight: DEAD_KNIGHT, hollow_marshal: DEAD_KNIGHT };
+export const kindSet = (c) => (c?.monster && KIND_SETS[c.monster]) || null;
 export const roadFor = (c) => ROADS[String(c?.id || '').replace(/^(hc|fs)_/, '')] || null;

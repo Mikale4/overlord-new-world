@@ -4,6 +4,8 @@
 // (character.js knownAbilities), and the sheet and the creation screen show it as the Unique race passive.
 // Pure data: imported by data/abilities.js (merged into ABILITIES) and rpg/character.js.
 
+import { OVERHAUL } from './overhaul.js';
+
 const P = (name, desc, more = {}) => ({ name, kind: 'passive', school: 'racial', uq: true, desc, ...more });
 const A = (name, desc, more) => ({ name, school: 'racial', uq: true, desc, ...more });
 
@@ -56,12 +58,16 @@ export const UNIQUE = {
 // is half of c's, and 5% more of it for each, and every one of their HP, damage, magic and defences is 10% higher for each.
 // Each class taken to the full teaches them more: Wings of Night from two, Grasp of Ruin from four.
 export const FALLEN_LINE = ['fallen_angel', 'fallen_archangel', 'lord_of_the_fall', 'knight_of_ruin', 'apostate'];
+// (the class tree: the line is a base of 15, an advancement of 10 and an awakening of 5, so it is counted by its levels,
+// one for every six of them: five at the end of the line, as before)
+const FALLEN_TREE = ['rb_fallen_angel', 'ra_fallen_archangel', 'ra_knight_ruin', 'ra_apostate', 'rw_lord_fall', 'rw_harbinger', 'rw_morningstar'];
 export function fallenHost(c) {
-  const full = FALLEN_LINE.filter((k) => (c?.classes?.[k] || 0) >= 5).length;
+  const full = OVERHAUL ? Math.min(5, Math.floor(FALLEN_TREE.reduce((n, k) => n + (c?.classes?.[k] || 0), 0) / 6)) : FALLEN_LINE.filter((k) => (c?.classes?.[k] || 0) >= 5).length;
   const L = Object.values(c?.classes || {}).reduce((s, v) => s + (v || 0), 0) || 1;
   return { full, n: 1 + full, lvl: Math.max(1, Math.round(L * (0.5 + 0.05 * full))), mul: 1 + 0.1 * full,
     abilities: ['attack', 'ruin_bolt', ...(full >= 2 ? ['black_wings'] : []), ...(full >= 4 ? ['grasp_of_ruin'] : [])] };
 }
+if (OVERHAUL) UNIQUE.fallen_angel.desc = UNIQUE.fallen_angel.desc.replace(/one, and one more for each of your five[^)]*\)[^,]*, up to six; and every class taken to the full makes/, 'one, and one more for every six levels in your Fallen Angel classes, up to six; and each of those steps makes');
 export const uqId = (race) => (UNIQUE[race] ? 'uq_' + race : null);
 export const UNIQUE_ABILITIES = Object.fromEntries(Object.entries(UNIQUE).map(([r, a]) => ['uq_' + r, { ...a, race: r }]));
 

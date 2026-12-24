@@ -140,7 +140,7 @@ function teachOpts(g, n, ent, id, st, reply, backTo, again) {
     case 'refuse': return [{ label: ask, off: true, fn: again }];
     case 'never': return [{ label: ask, fn: () => reply(`${lines(W.no)}\n\n(You pushed ${first(n.name)} too far. They will never teach you.)`) }];
     case 'barred': return [{ label: ask, fn: () => reply(st.kin
-      ? (T.side === 'race' && TREE.race[T.root].race !== c.race ? `"No. This is my people's, and you are not my people. It would not take in you if I tried."` : `"You already walk another way of ours. A people's line is walked once. I would not turn you off it if I could."`)
+      ? (T.side === 'race' && TREE.race[T.root].race !== c.race ? `"No. This is for my own race, and you are not of it. It would not take in you if I tried."` : `"You already walk another way of ours. A race's line is walked once. I would not turn you off it if I could."`)
       : `"No. ${st.why}. Nobody can walk two roads to the end."`) }];
     case 'lack': return [{ label: ask, fn: () => reply(`"Not yet. You have to know the trade under it first, all the way down."\n\n(Needs ${st.why}: you have ${st.have || 0}.)`) }];
     case 'wait': return [{ label: 'What comes after this?', fn: () => reply(`"More than you think. But not until what I gave you is part of you. Come back to me then, and we will talk about it."\n\n(Needs ${st.why}: you have ${st.have || 0}.)`) }];

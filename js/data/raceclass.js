@@ -42,8 +42,12 @@ export const FAMILY = {
 // The jobs of the class tree (data/tree.js), each whole line in its base's kind of work, but for the few advancements that
 // lead somewhere else.
 const TREE_FAMILY = { jb_martial: 'monk', jb_ranger: 'hunter', jb_knight: 'martial', jb_warrior: 'martial', jb_swordsman: 'martial', jb_lancer: 'martial', jb_thief: 'shadow', jb_arcane: 'arcane', jb_black: 'arcane', jb_red: 'arcane',
-  jb_cleric: 'divine', jb_druid: 'nature', jb_seer: 'arcane', jb_bard: 'shadow', jb_alchemist: 'arcane', jb_engineer: 'arcane', ja_paladin: 'divine', ja_beast_tamer: 'nature' };
-if (OVERHAUL) for (const L of Object.values(TREE.job)) { FAMILY[L.id] = TREE_FAMILY[L.id]; for (const [a, w] of L.adv) FAMILY[a] = FAMILY[w] = TREE_FAMILY[a] || TREE_FAMILY[L.id]; }
+  jb_cleric: 'divine', jb_druid: 'nature', jb_seer: 'arcane', jb_bard: 'shadow', jb_alchemist: 'arcane', jb_engineer: 'arcane', ja_paladin: 'divine', ja_beast_tamer: 'nature',
+  // the guests' own (data/guests.js): Frieren's, Rudeus's and Trap Trick's count with the arcane casters, her cat with the
+  // beasts' keepers; what Rimuru grows into is no trade, and never was one
+  gb_battle_mage: 'arcane', gb_scholar: 'arcane', gb_theorist: 'arcane', gb_silent_caster: 'arcane', gb_magical_engineer: 'arcane', gb_demon_eyes: 'arcane',
+  gb_magician: 'arcane', gb_arcane_harlequin: 'arcane', gb_phantom_illusionist: 'arcane', cb_cats_paw: 'nature' };
+if (OVERHAUL) for (const L of [TREE.job, TREE.own, TREE.pet].flatMap((s) => Object.values(s)).filter((l) => TREE_FAMILY[l.id])) { FAMILY[L.id] = TREE_FAMILY[L.id]; for (const [a, w] of L.adv) FAMILY[a] = FAMILY[w] = TREE_FAMILY[a] || TREE_FAMILY[L.id]; }
 export const FAMILY_NAME = { martial: 'Warriors', hunter: 'Rangers', shadow: 'Rogues', divine: 'Priests', arcane: 'Arcane casters', nature: 'Druids', monk: 'Monks' };
 
 // Which spells change for each kind of energy.

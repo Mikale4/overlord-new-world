@@ -6,7 +6,7 @@
 import { TREE_CLASSES, TREE, SLOTS_AT, WAS, isTree, raceBase, raceTree } from '../data/tree.js';
 import { treeOptions } from '../data/treekit.js';
 import { WYRM, elementGrowth } from '../data/wyrm.js';
-import { followsOf, roadFor, guestOf, guestStep } from '../data/follows.js';
+import { followsOf, roadFor, guestOf, guestStep, kindSet } from '../data/follows.js';
 
 const sexOf = (c) => (c?.sex === 'f' ? 'f' : 'm');
 export const treeRace = (race) => !!raceBase(race);
@@ -20,9 +20,12 @@ export const classDescFor = (cl, c) => cl?.descs?.[sexOf(c) === 'f' ? 1 : 0] || 
 // ---------------- What a mentor has taught ----------------
 // c.taught: { class id: 1 }. Someone the player made or hired may take whatever the player has been taught
 // (ctx.taught: the player's own), a story companion or a guest only their own classes (c.follows), which nobody needs
-// to teach them.
-export const ownSet = (c) => c?.follows || followsOf(c);
-export const taught = (c, id, ctx = {}) => !!(c.taught?.[id] || ctx.taught?.[id] || ownSet(c)?.includes(id));
+// to teach them. (review) The line of their own people they need no mentor of yours for: they are born to it, and no mentor
+// would ever teach you another people's (ctx.hired).
+export const ownSet = (c) => c?.follows || followsOf(c) || kindSet(c);
+export const taught = (c, id, ctx = {}) => !!(c.taught?.[id] || ctx.taught?.[id] || (ctx.hired && TREE_CLASSES[id]?.tree.side === 'race') || ownSet(c)?.includes(id));
+// What the player's mentors have taught someone of theirs (S: the save): for treeStatus and the level-up screen.
+export const mentorsOf = (S, c) => (!c || c === S.player || c.isPlayer || ownSet(c) ? {} : { taught: S.player?.taught || {}, hired: true });
 export function teach(c, id) { if (!isTree(id) || c.taught?.[id]) return false; (c.taught ||= {})[id] = 1; return true; }
 
 const lv = (c, id) => c.classes?.[id] || 0;
@@ -39,10 +42,10 @@ export function treeStatus(c, id, ctx = {}, race = c.race) {
   if (set && !set.includes(id) && !cur) return bar(`${c.name} does not follow this path`);
   if (T.side === 'race') {
     const R = raceTree(T.root);
-    if (R.race !== race && !set?.includes(id)) return bar('Another people\'s');
+    if (R.race !== race && !set?.includes(id)) return bar('Another race\'s');
     if (T.step === 'base') return { id, ok: true, reqs: [], cur }; // born with it
     const taken = held(c, 'race', 'adv').find((k) => k !== (T.step === 'adv' ? id : T.up));
-    if (taken) return bar(`${nm(c, taken)} is the line taken: a people's line is walked once`);
+    if (taken) return bar(`${nm(c, taken)} is the line taken: only one line of a race can be learned`);
   } else if (T.step !== 'base') {
     // (a guest's own classes, and their partner's, are each counted by themselves: data/guests.js)
     const other = held(c, T.side, 'adv').find((k) => TREE_CLASSES[k].tree.root !== T.root);
@@ -164,7 +167,7 @@ export function roadOf(c, olds) {
 // The class the next level goes into, of someone whose record says "one more level of <old>".
 // (a guest's own road says how far to go in each before the next: data/guests.js)
 export const guestNext = (c) => guestStep(c, (k) => treeStatus(c, k).ok);
-export const roadStep = (c, old) => (guestOf(c) ? guestNext(c) : null) || roadOf(c, [[old, 1]]).find((k) => lv(c, k) < TREE_CLASSES[k].max) || null;
+export const roadStep = (c, old) => (guestOf(c) ? guestNext(c) : null) || roadOf(c, [[old, 1]]).find((k) => TREE_CLASSES[k] && lv(c, k) < TREE_CLASSES[k].max) || null;
 // The levels c has in what an old class id stood for: the old class's own, and those of the tree's in its place (a base's
 // whole line; an advancement and its awakening). For the rules that ask how much of a thief or a necromancer someone is.
 export function levelsAs(c, old) {

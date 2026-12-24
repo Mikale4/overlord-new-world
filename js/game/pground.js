@@ -75,7 +75,7 @@ export function partyKit(chars) {
   return { chars: chars.map((c) => CH.freshen(JSON.parse(JSON.stringify(c)))) };
 }
 export function partySum(chars) {
-  return chars.map((c) => ({ n: c.name, c: c.monster ? 'Monster' : Object.keys(c.classes || {}).filter((k) => !CLASSES[k]?.racial).map((k) => CLASSES[k]?.name || k).slice(0, 2).join('/') || 'Adventurer', l: CH.totalLevel(c) }));
+  return chars.map((c) => ({ n: c.name, c: c.monster ? 'Monster' : Object.keys(c.classes || {}).filter((k) => !CLASSES[k]?.racial).map((k) => CH.className(k, c)).slice(0, 2).join('/') || 'Adventurer', l: CH.totalLevel(c) }));
 }
 // The Ranked Ladder's teams are four: a defence of four, and four to fight with.
 export const PG_TEAM = 4;

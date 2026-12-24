@@ -2169,7 +2169,7 @@ export class Battle {
       if (u.owner) z.owner = u.owner;
       this.add(z);
     }
-    if (spots.length) this.emit({ type: 'text', text: `${spots.length === 1 ? 'A Lesser Fallen Angel descends' : `${spots.length} Lesser Fallen Angels descend`} at ${u.name}'s side. (Wings of Ruin${H.full ? `: ${H.full} racial class${H.full > 1 ? 'es' : ''} taken to the full` : ''})` });
+    if (spots.length) this.emit({ type: 'text', text: `${spots.length === 1 ? 'A Lesser Fallen Angel descends' : `${spots.length} Lesser Fallen Angels descend`} at ${u.name}'s side. (Wings of Ruin${H.full && !OVERHAUL ? `: ${H.full} racial class${H.full > 1 ? 'es' : ''} taken to the full` : ''})` });
   }
 
   // ---------------------------------------------------------------- the story's equipment (data/canon_gear.js)

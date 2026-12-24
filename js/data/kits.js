@@ -47,6 +47,14 @@ export const JOB_KITS = {
   ja_gunner: J('gunner', CLASS_KITS.gunner.equip, CLASS_KITS.gunner.items, CLASS_KITS.gunner.note),
   ja_shaman: J('shaman', CLASS_KITS.shaman.equip, CLASS_KITS.shaman.items, CLASS_KITS.shaman.note),
 };
+// Someone with no trade yet (the class tree's creation screen, ui/newcreate.js): one of the four plain weapons every
+// people teaches its own, chosen there, and a padded coat or a plain robe.
+export const PLAIN_KITS = {
+  dagger: J('plain', { main: 'dagger_iron', body: 'gambeson' }, [['rations', 2], ['lockpick', 1]], 'A good knife, a padded coat, and a lockpick nobody has missed yet.'),
+  shortsword: J('plain', { main: 'shortsword_crude', body: 'gambeson' }, [['rations', 2], ['stamina_draught', 1]], 'A short sword, a padded coat, and a draught for when your arm gives out.'),
+  club: J('plain', { main: 'club', body: 'gambeson' }, [['rations', 2], ['herb_stew', 1]], 'A club you cut yourself, a padded coat, and something hot in a pot.'),
+  staff: J('plain', { main: 'staff', body: 'robe' }, [['rations', 2], ['mana_potion', 1]], 'A plain staff, a plain robe, and one mana potion, for whoever teaches you what it is for.'),
+};
 const jobOf = (id) => { const T = TREE_CLASSES[OVERHAUL && WAS[id] ? WAS[id].at(-1) : id]?.tree; return T?.side === 'job' ? [T.id, T.up, T.root].find((x) => JOB_KITS[x]) : null; }; // (an old trade's: the job in its place)
 const PLAIN = ['dagger', 'shortsword', 'club', 'staff']; // (what every people teaches its own: rpg/tree.js PLAIN_ARMS)
 
@@ -59,7 +67,7 @@ const drop = (k, id) => { k.items = k.items.filter((x) => x[0] !== id); };
 export const RACE_KITS = {
   human: { coin: 150, note: 'Village-raised: a little more coin and an extra day of rations.', apply(k) { add(k, 'rations', 1); } },
   elf: {
-    coin: 120, note: 'Elven make: a longbow for rangers, a finer blade for fighters, and enfine herbs.',
+    coin: 120, plain: 'Elven stores: two sprigs of enfine herb, picked on the way.', note: 'Elven make: a longbow for rangers, a finer blade for fighters, and enfine herbs.',
     apply(k, cls) {
       swap(k, 'shortbow', 'longbow_crude');
       swap(k, 'longsword_crude', 'shortsword_iron');
@@ -72,7 +80,7 @@ export const RACE_KITS = {
     apply(k) { k.equip.cloak ||= 'cloak'; add(k, 'raw_meat', 3); add(k, 'antidote', 1); },
   },
   dwarf: {
-    coin: 140, note: 'Dwarven steel: an axe and iron shield or a greataxe, an iron helm for fighters, a pick, ale and ingots.',
+    coin: 140, plain: 'Dwarven stores: a pick, three ales and two ingots of iron.', note: 'Dwarven steel: an axe and iron shield or a greataxe, an iron helm for fighters, a pick, ale and ingots.',
     apply(k, cls) {
       swap(k, 'longsword_crude', 'handaxe_iron'); swap(k, 'wooden_shield', 'iron_shield');
       swap(k, 'battleaxe_crude', 'greataxe_crude'); swap(k, 'mace_crude', 'mace_iron');
@@ -161,15 +169,15 @@ export const RACE_KITS = {
     apply(k) { k.equip.cloak ||= 'cloak'; add(k, 'raw_meat', 4); },
   },
   dragonoid: {
-    coin: 220, note: 'A little of a dragon\'s hoard: plenty of coin and iron where others carry crude steel. Dragons have no use for caps.',
+    coin: 220, plain: 'A little of a dragon\'s hoard: more coin than anyone else starts with.', note: 'A little of a dragon\'s hoard: plenty of coin and iron where others carry crude steel. Dragons have no use for caps.',
     apply(k) {
       swap(k, 'longsword_crude', 'longsword_iron'); swap(k, 'battleaxe_crude', 'battleaxe_iron'); swap(k, 'mace_crude', 'mace_iron');
       if (k.equip.head === 'leather_cap') delete k.equip.head;
     },
   },
   slime: {
-    coin: 50, note: 'Slime: leather and hide only trap a body like yours, so you go in plain clothes and bare hands, with a flask of alchemist\'s fire brewed inside you.',
-    apply(k) { if (['leather_armor', 'hide_armor'].includes(k.equip.body)) k.equip.body = 'clothes'; delete k.equip.hands; add(k, 'alchemist_fire', 1); },
+    coin: 50, plain: 'Slime: padding and leather only trap a body like yours, so you go in plain clothes, with a flask of alchemist\'s fire brewed inside you.', note: 'Slime: leather and hide only trap a body like yours, so you go in plain clothes and bare hands, with a flask of alchemist\'s fire brewed inside you.',
+    apply(k) { if (['leather_armor', 'hide_armor', 'gambeson'].includes(k.equip.body)) k.equip.body = 'clothes'; delete k.equip.hands; add(k, 'alchemist_fire', 1); },
   },
   dullahan: {
     coin: 90, undead: true, note: 'Undead: grave salve instead of potions, no food. An iron helm for fighters, warriors and rangers to keep your head on, and iron knuckles for monks.',
@@ -265,7 +273,7 @@ export const RACE_KITS = {
   },
   ghost: {
     coin: 30, undead: true, note: 'Undead: grave salve instead of potions, no food. A ghost wears what it was buried in: plain clothes instead of leather or hides, and no boots for feet you do not have.',
-    apply(k) { delete k.equip.feet; if (['leather_armor', 'hide_armor'].includes(k.equip.body)) k.equip.body = 'clothes'; },
+    apply(k) { delete k.equip.feet; if (['leather_armor', 'hide_armor', 'gambeson'].includes(k.equip.body)) k.equip.body = 'clothes'; },
   },
   succubus: {
     coin: 200, note: 'Succubus: fine silk instead of leather, and more coin than most start with, because people give you things.',
@@ -283,9 +291,12 @@ export const RACE_KITS = {
 };
 
 // The full kit for a race and class: { equip: {slot: id}, items: [[id, n]], coin, notes }.
-export function startingKit(raceId, clsId) {
-  const at = jobOf(clsId), job = JOB_KITS[at], base = job || CLASS_KITS[clsId] || CLASS_KITS.fighter;
-  const named = CLASSES[at || clsId]?.name;
+// arm: the plain weapon of somebody with no trade (clsId: their people's own class).
+export function startingKit(raceId, clsId, arm = 'dagger') {
+  const plain = TREE_CLASSES[clsId]?.tree.side === 'race';
+  const at = plain ? null : jobOf(clsId), job = JOB_KITS[at], base = plain ? PLAIN_KITS[arm] || PLAIN_KITS.dagger : job || CLASS_KITS[clsId] || CLASS_KITS.fighter;
+  const named = plain ? null : CLASSES[at || clsId]?.name;
+  if (plain) clsId = 'plain';
   if (job) clsId = job.as;
   const k = { equip: { ...base.equip }, items: base.items.map((x) => [...x]) };
   const R = RACE_KITS[raceId] || RACE_KITS.human;
@@ -315,7 +326,7 @@ export function startingKit(raceId, clsId) {
   for (const s of Object.keys(k.equip)) if (!k.equip[s] || !ITEMS[k.equip[s]]) delete k.equip[s];
   k.items = k.items.filter(([id, n]) => ITEMS[id] && n > 0);
   k.coin = R.coin ?? 120;
-  k.notes = [base.note, R.note, dark && 'A death\'s-head fetish in place of the holy symbol and unholy water in place of holy: your prayers go to darker powers.'].filter(Boolean);
+  k.notes = [base.note, (plain && R.plain) || R.note, dark && 'A death\'s-head fetish in place of the holy symbol and unholy water in place of holy: your prayers go to darker powers.'].filter(Boolean);
   k.cls = named;
   return k;
 }

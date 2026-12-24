@@ -8,6 +8,8 @@
 import { ITEMS } from '../data/items.js';
 import { RACES } from '../data/races.js';
 import { CLASSES, BASE_CLASSES } from '../data/classes.js';
+import { OVERHAUL } from '../data/overhaul.js';
+import { TREE, raceBase } from '../data/tree.js';
 import * as CH from './character.js';
 import { PLACES } from '../world/geo.js';
 import * as PER from '../data/personality.js';
@@ -55,6 +57,14 @@ const attr = (S, a) => CH.effAttrs(S.player)[a];
 const near = (pos, ids, r) => pos && ids.some((id) => PLACES[id] && Math.hypot(pos.x - PLACES[id].x, pos.z - PLACES[id].z) < r);
 const scale = (n, f) => Math.max(1, Math.round(n * f));
 
+// ------------------------------------------------------------------ trades, under the class tree (data/overhaul.js)
+// Whoever you commission or raise may be begun in any job a mentor has taught you, or in none: they are then only what
+// their people make them, and their other levels wait for you. NO_JOB stands for that in the forms.
+export const NO_JOB = 'none';
+const jobsTaught = (S) => Object.keys(TREE.job).filter((k) => S.player.taught?.[k] || S.player.classes?.[k] > 0);
+export const jobChoices = (S) => (OVERHAUL ? [...jobsTaught(S), NO_JOB] : BASE_CLASSES);
+export const jobName = (id) => (id === NO_JOB ? 'No job yet' : CLASSES[id]?.name || id);
+
 // ------------------------------------------------------------------ the ways to create
 // Each method: who(S) → list of unmet requirements; options(S) → types/races/bodies/max level;
 // quote(S, o, where) → the full price; make(S, o) → the character's race, class, look and body.
@@ -66,7 +76,7 @@ export const METHODS = {
     options(S) {
       const k = bestBase(S, 5) || 'fighter';
       const own = RACES[race(S)].acceptance === 'accepted' ? [] : [race(S)];
-      return { types: APPRENTICE_TYPES[k] || ['fighter'], races: [...new Set(['human', 'half_elf', 'elf', 'dark_elf', 'dwarf', ...own])], cls: k, maxLevel: Math.max(1, Math.floor(cls(S, k) / 2)) };
+      return { types: APPRENTICE_TYPES[k] || ['fighter'], races: [...new Set(['human', 'half_elf', 'elf', 'dark_elf', 'dwarf', ...own])], cls: k, maxLevel: Math.max(1, Math.floor((CLASSES[k].tree ? CH.lineLevels(S.player, k) : cls(S, k)) / 2)) };
     },
     quote(S, o) {
       const lv = o.lvl, q = { coin: 500 + 150 * lv * lv, days: 8 + lv * 2, upkeep: 4 + lv * 2, notes: [] };
@@ -175,12 +185,12 @@ export const METHODS = {
     make(S, o) { const k = pactKind(S) || 'infernal'; return { race: k === 'divine' ? 'angel' : 'demon', cls: o.type === 'healer' ? 'cleric' : o.type === 'fighter' || o.type === 'guard' ? 'warrior' : 'thief', form: o.type === 'familiar' ? (k === 'divine' ? 'wisp' : 'imp') : k === 'divine' ? 'angel' : null, monster: k === 'divine' && o.type === 'fighter' ? 'archangel_flame' : null }; },
   },
   kin: {
-    name: 'Call your kin', icon: 'people', by: 'A people with a homeland on the map (goblin, orc, ogre, lizardman, troll, naga, frost giant, quagoa) at level 3+, near it',
+    name: 'Call your kin', icon: 'people', by: 'A race with a homeland on the map (goblin, orc, ogre, lizardman, troll, naga, frost giant, quagoa) at level 3+, near it',
     desc: 'Go to your people and prove yourself. Those who follow you want food, a share of the spoils and respect.',
     who(S, w) {
       const out = [];
       const r = race(S), home = KIN_HOME[r];
-      if (!home || L(S) < 3) out.push('A goblin, orc, ogre, lizardman, troll, naga, frost giant or quagoa at level 3+ (the other peoples\' homelands are off the map)');
+      if (!home || L(S) < 3) out.push('A goblin, orc, ogre, lizardman, troll, naga, frost giant or quagoa at level 3+ (the other races\' homelands are off the map)');
       else if (!near(w?.pos, home, 70)) out.push(`At your people's home: ${home.map((h) => PLACES[h].name).join(' or ')}`);
       if ((S.player.deeds?.battles_won || 0) < 5) out.push('5 battles won, to prove your strength');
       return out;
@@ -209,19 +219,19 @@ export const METHODS = {
     name: 'Commission a guild member', icon: 'castle', by: 'Leader of a guild',
     desc: 'Your guild finds, equips and swears in a new member of any race and class. Limited by your guild\'s level budget.',
     who(S) { return S.guild ? [] : ['Found a guild first (level 10, a property, and renown)']; },
-    options(S) { return { types: Object.keys(NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), races: Object.keys(RACES), classes: BASE_CLASSES, maxLevel: Math.max(1, L(S)) }; },
+    options(S) { return { types: Object.keys(NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), races: Object.keys(RACES), classes: jobChoices(S), maxLevel: Math.max(1, L(S)) }; },
     quote(S, o) {
       const left = L(S) * 2 - (S.guild?.npcBudgetUsed || 0);
       return { coin: 100 * o.lvl * o.lvl, budget: o.lvl, upkeep: 0, notes: [`Guild level budget left: ${left}`], problems: o.lvl > left ? ['Not enough guild level budget'] : [] };
     },
-    make(S, o) { return { race: o.race, cls: o.cls || 'fighter', form: null }; },
+    make(S, o) { return { race: o.race, cls: o.cls || (OVERHAUL ? NO_JOB : 'fighter'), form: null }; },
   },
   // A lair's own (rpg/lair.js): narrower than a guild's. Only your own people, or a people already in the lair (the
   // beasts in it stand for the beastmen), and only its jobs; a rank in it and a bed; paid in food (bone for the dead)
   // and your own hours breaking them in, never coin.
   lair: {
     name: 'Raise a member of your lair', icon: 'paw', by: 'Lord of a lair',
-    desc: 'Take in one of your own people, or of a people already in your lair, and break them in yourself. They hold a rank in it and obey whoever ranks above them. Limited by the lair\'s level budget and its beds.',
+    desc: 'Take in one of your own race, or of a race already in your lair, and break them in yourself. They hold a rank in it and obey whoever ranks above them. Limited by the lair\'s level budget and its beds.',
     who(S, w) {
       const out = [];
       if (!holdsLair(S)) return ['Hold a lair (beat its master in it, and take it)'];
@@ -229,14 +239,14 @@ export const METHODS = {
       if (lairBedsUsed(S) >= lairBeds(S)) out.push('A free bed in the lair (dig out sleeping dens)');
       return out;
     },
-    options(S) { return { types: Object.keys(LAIR_JOBS), races: holdsLair(S) ? lairRaces(S) : [race(S)], classes: BASE_CLASSES, maxLevel: Math.max(1, L(S)) }; },
+    options(S) { return { types: Object.keys(LAIR_JOBS), races: holdsLair(S) ? lairRaces(S) : [race(S)], classes: jobChoices(S), maxLevel: Math.max(1, L(S)) }; },
     quote(S, o) {
       const B = lairBudget(S), left = B.total - B.used, dead = RACES[o.race]?.undead;
       return { items: [[dead ? 'bone' : 'raw_meat', 2 + o.lvl * 2]], hours: Math.min(24, 2 + o.lvl), lairBudget: o.lvl, upkeep: 0,
         notes: [`Lair level budget left: ${left}`, dead ? 'Bone to raise them; the dead eat nothing after' : 'Food to win them over; after that they eat from the hoard like everyone else in the lair'],
         problems: o.lvl > left ? ['Not enough lair level budget'] : [] };
     },
-    make(S, o) { return { race: o.race, cls: o.cls || 'fighter', form: null }; },
+    make(S, o) { return { race: o.race, cls: o.cls || (OVERHAUL ? NO_JOB : 'fighter'), form: null }; },
   },
 };
 
@@ -259,8 +269,13 @@ const APPRENTICE_TYPES = {
   bard: ['spy', 'merchant', 'cook', 'courier', 'scout'],
   shaman: ['healer', 'hunter', 'researcher', 'fighter', 'farmer'],
 };
+// (the class tree's sixteen jobs: those of the old class nearest to each)
+for (const [k, as, more = []] of [['jb_swordsman', 'fighter'], ['jb_warrior', 'warrior'], ['jb_knight', 'fighter'], ['jb_lancer', 'warrior'], ['jb_martial', 'monk'], ['jb_ranger', 'ranger'], ['jb_thief', 'thief'],
+  ['jb_arcane', 'mage'], ['jb_black', 'mage'], ['jb_red', 'mage', ['guard']], ['jb_cleric', 'cleric'], ['jb_druid', 'druid'], ['jb_seer', 'mage', ['spy', 'scout']], ['jb_bard', 'bard', ['fighter']], ['jb_alchemist', 'alchemist'],
+  ['jb_engineer', 'fighter', ['researcher']]]) APPRENTICE_TYPES[k] = [...new Set([...APPRENTICE_TYPES[as], ...more])];
 function bestBase(S, min) {
   let best = null, bl = min - 1;
+  if (OVERHAUL) { for (const k of Object.keys(TREE.job)) if (CH.lineLevels(S.player, k) > bl) { bl = CH.lineLevels(S.player, k); best = k; } return best; }
   for (const k of BASE_CLASSES) if (cls(S, k) > bl) { bl = cls(S, k); best = k; }
   return best;
 }
@@ -297,6 +312,7 @@ export function quote(S, id, o, w) {
   if (!o.lvl || o.lvl < 1 || o.lvl > opts.maxLevel) q.problems.push(`Level must be 1–${opts.maxLevel}`);
   if (!opts.types.includes(o.type)) q.problems.push(`This method cannot make a ${NPC_TYPES[o.type]?.name || o.type}`);
   if (opts.races && !opts.races.includes(o.race)) q.problems.push('Choose a race this method allows');
+  if (OVERHAUL && opts.classes && !opts.classes.includes(o.cls || NO_JOB)) q.problems.push('Choose a job a mentor has taught you');
   if (opts.bodies && !opts.bodies.includes(o.body)) q.problems.push('Choose a body');
   if (o.body === 'horse' && o.type !== 'mount') q.problems.push('Horses only serve as mounts');
   if (id === 'tame' && o.type === 'mount' && o.body !== 'horse' && o.body !== 'dire_wolf') q.problems.push('Only horses and dire wolves can carry you');
@@ -331,11 +347,16 @@ export function pay(S, q, roll = Math.random()) {
 export function makeChar(S, id, o, q, uid) {
   const M = METHODS[id];
   const m = M.make(S, o);
+  // (under the class tree: the trade its maker gave it is its own, taught or not; one without a trade begins as its people's)
+  const known = OVERHAUL ? S.player.taught || {} : null, none = OVERHAUL && (m.cls === NO_JOB || !m.cls);
+  if (none) m.cls = raceBase(m.race) || RACES[m.race]?.racial?.[0] || 'jb_warrior';
   const c = CH.newCharacter({ id: uid, name: o.name.trim().slice(0, 30), race: m.race, sex: o.sex || 'f', look: { ...(o.look || {}), ...(m.look || {}) }, cls: m.cls, karma: m.race === 'angel' ? 100 : RACES[m.race]?.undead || m.race === 'demon' || m.race === 'fallen_angel' ? -100 : 0 });
   if (m.monster) { c.monster = m.monster; CH.kindKarma(c); }
   if (m.beast) c.beast = true;
   // levels past the first spread over the classes they can follow, each only to its cap (character.js classPlan)
-  c.pendingLevels += CH.spreadLevels(c, Math.min(o.lvl, CH.levelCap(c)) - 1, CH.classPlan(c, m.cls));
+  const plan = CH.classPlan(c, m.cls, known);
+  c.pendingLevels += CH.spreadLevels(c, Math.min(o.lvl, CH.levelCap(c)) - 1, none ? plan.filter((k) => CLASSES[k].racial) : plan);
+  if (OVERHAUL) CH.lateChoice(c);
   CH.restore(c);
   c.tactic = 'manual';
   if (m.form) c.form = m.form;

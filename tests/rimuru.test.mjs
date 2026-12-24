@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { OVERHAUL } from '../js/data/overhaul.js';
+import { guestLevels } from '../js/rpg/guests.js';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';
 import {spawnRimuru,rimuruHour,bond,requiredTrust,absorb,appearance,synthesize} from '../js/sim/rimuru.js';
@@ -15,7 +17,7 @@ test('level one, private classes and permanent personal early friendship',()=>{
   assert.equal(c.preset,'rimuru');
   assert.ok(CH.knownAbilities(c).includes('tempest_predator'));
   const player=CH.newCharacter({id:'player',name:'Player',race:'slime',sex:'m'});
-  assert.equal(CH.addClassLevel(player,'tempest_1',true),false);
+  assert.equal(CH.addClassLevel(player,OVERHAUL?'gb_tempest_slime':'tempest_1',true),false);
   bond(player,5).trust+=8;
   assert.equal(bond(player,5).bonus,30);
   assert.equal(bond(player,80).bonus,30);
@@ -118,7 +120,7 @@ test('Predator is a passive: melee hits feed him, a ranged weapon does not',()=>
 test('synthesis: each stage brings its band (Black Hole at 75), analyses fuse the rest, an old save catches up once',()=>{
   const c=spawnRimuru(world()).traveler;
   assert.deepEqual(synthesize(c),[],'a level 1 slime synthesizes nothing');
-  const levelTo=(L)=>{ while(CH.totalLevel(c)<L) CH.gainXP(c,CH.xpToNext(CH.totalLevel(c))); };
+  const levelTo=(L)=>{ while(CH.totalLevel(c)<L){ CH.gainXP(c,CH.xpToNext(CH.totalLevel(c))); if(OVERHAUL) guestLevels(c); } };
   levelTo(30);
   assert.equal(CH.totalLevel(c),30);
   assert.deepEqual(synthesize(c),['dragon_lightning','caustic_spray'],'with no analyses yet, only the first of each band reached');

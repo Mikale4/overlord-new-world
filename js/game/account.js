@@ -22,6 +22,7 @@
 // anywhere else.
 import { encodeCode, decodeCode, CODE_PREFIX } from './saveio.js';
 import { unpack } from './localsave.js';
+import { PREVIEW } from '../data/overhaul.js';
 
 // Where the save program answers (server/worker.js); empty: not set up.
 export const RELAY_URL = 'https://overlord-saves.onw-saves-b5a1ca.workers.dev';
@@ -273,6 +274,7 @@ export class Cloud {
 
   // Find where accounts are kept, and sign back in to the account this device remembers.
   async init(claude = typeof window !== 'undefined' ? window.claude : undefined, { relay = RELAY_URL, fetch: f = typeof fetch === 'function' ? fetch.bind(globalThis) : null } = {}) {
+    if (PREVIEW) { this.setStatus('off'); return; } // (the class tree's preview: this device only)
     this.setStatus('checking');
     let backend = null, reachable = true;
     const rb = relay && f ? new RelayBackend(relay, f) : null;

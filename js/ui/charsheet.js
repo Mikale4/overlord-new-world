@@ -19,6 +19,7 @@ import { CLASSES, DEED_NAMES } from '../data/classes.js';
 import { ABILITIES } from '../data/abilities.js';
 import { MONSTERS, monsterKind } from '../data/monsters.js';
 import * as PER from '../data/personality.js';
+import { OVERHAUL } from '../data/overhaul.js';
 import { CLASS_TRAITS, TRAITS, HAND_TRAITS } from '../rpg/traits.js';
 import { clamp } from '../core/math.js';
 
@@ -125,7 +126,7 @@ export function installCharSheet(UI) {
     // a monster in your service (Hamsuke, a beast you made) fights in its own body (game.js monsterAlly): its sheet
     // shows what it is, the stats it fights with and its kind's own attacks
     const M = c.monster && MONSTERS[c.monster], mu = M ? g.monsterAlly(c) : null;
-    const ctx = { flags: g.S.flags, hasItem: (id) => CH.invCount(g.S.inv, id) > 0 };
+    const ctx = { flags: g.S.flags, hasItem: (id) => CH.invCount(g.S.inv, id) > 0, ...CH.mentorsOf(g.S, c) };
     const nextXP = CH.xpToNext(L + c.pendingLevels);
     const pb = CH.passiveBreakdown(c), hit = CH.hitDamage(d, true); // as a blow lands: World Savior's growth counted
     const bon = {};
@@ -282,6 +283,16 @@ export function installCharSheet(UI) {
   // The things to do with the sheet's owner: the Codexes, the Fall, the dice
   P.charDeeds = function (body, c, L) {
     const g = this.g;
+    // Someone who came with levels of their own (the class tree): the classes chosen again, once, free
+    if (CH.canChooseAnew(c)) {
+      const cx = el('div', 'row'), near = g.canReachFollower(c);
+      cx.innerHTML = `<button class="btn" data-anew ${near ? '' : 'disabled'}>Choose ${esc(c.name)}'s classes yourself</button><small class="muted">${near ? 'Free, once: all of their levels are given back to choose again.' : `${esc(c.name)} is not with you.`}</small>`;
+      body.appendChild(cx);
+      this.bind(cx, '[data-anew]', () => this.choice(`Take back all ${L} of ${c.name}'s levels (${CH.buildLabel(c)}) and choose each one yourself? They keep their level, their gear and what they have learned. This can be done once.`, [
+        { label: 'Choose them all', fn: () => { const err = g.chooseAnew(c); if (err) this.toast(err, 4000); else this.sel = Object.keys(g.S.companions).find((id) => g.S.companions[id] === c) || 'player'; this.menuTab = 'char'; this.backToMenu(); } },
+        { label: 'Leave them as they are', fn: () => { this.menuTab = 'char'; this.backToMenu(); } },
+      ]));
+    }
     // The Codex of Unmaking, read to whoever this is
     if (L && CH.invCount(g.S.inv, 'codex_unmaking')) {
       const cx = el('div', 'row');
@@ -309,7 +320,7 @@ export function installCharSheet(UI) {
     const unch = CH.unrolledSlots(c).length ? [] : CH.unchosenSlots(c);
     if (unch.length) {
       const ro = el('div', 'row');
-      ro.innerHTML = `<button class="btn" data-choosedice>Choose the ${unch.length} ${esc(CLASSES[unch[0][0]].name)} skill${unch.length > 1 ? 's' : ''} the dice picked</button><small class="muted">A Bard chooses what each level teaches. These were rolled: choose each once.</small>`;
+      ro.innerHTML = `<button class="btn" data-choosedice>Choose the ${unch.length} ${OVERHAUL ? '' : esc(CLASSES[unch[0][0]].name) + ' '}skill${unch.length > 1 ? 's' : ''} ${OVERHAUL ? 'nobody has chosen yet' : 'the dice picked'}</button><small class="muted">${OVERHAUL ? 'What a level teaches is chosen from three. These were filled in: choose each once.' : 'A Bard chooses what each level teaches. These were rolled: choose each once.'}</small>`;
       body.appendChild(ro);
       this.bind(ro, '[data-choosedice]', () => this.chooseDiceSlots(c));
     }

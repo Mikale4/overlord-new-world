@@ -164,7 +164,7 @@ export function standing(S, c, id, ctx = {}) {
   const other = raceTaken(c, id);
   if (other) return { at: 'barred', step: st, why: `${nameOf(other, c)} is the line you were taught`, kin: true };
   const T = treeOf(id);
-  if (T.side === 'race' && TREE.race[T.root].race !== c.race) return { at: 'barred', step: st, why: 'another people\'s teaching', kin: true };
+  if (T.side === 'race' && TREE.race[T.root].race !== c.race) return { at: 'barred', step: st, why: 'another race\'s teaching', kin: true };
   const s = treeStatus(c, st.cls, { ...ctx, taught: { ...(ctx.taught || {}), [st.cls]: 1 } });
   if (s.barred) return { at: 'barred', step: st, why: s.why };
   const lack = s.reqs.find((q) => !q.ok);

@@ -87,6 +87,10 @@ const TREE_TRAITS = {
   jb_bard: ['virtuoso', 'slippery'], ja_dancer: ['flow'], ja_war_drummer: ['guardstance'],
   jb_alchemist: ['brew'], ja_transmuter: ['focus'],
   jb_engineer: ['overwatch', 'steadyaim'], ja_artificer: ['focus'], ja_golemsmith: ['wild'],
+  // the guests' own bases (data/guests.js)
+  gb_battle_mage: ['focus'], gb_scholar: ['focus'], gb_theorist: ['focus'], gb_silent_caster: ['focus'], gb_magical_engineer: ['steadyaim'], gb_demon_eyes: ['deflect'],
+  gb_tempest_slime: ['flow'], gb_predator: ['opportunist'], gb_great_sage: ['focus'], cb_tempest_dragon: ['wild'],
+  gb_magician: ['focus'], gb_arcane_harlequin: ['slippery'], gb_phantom_illusionist: ['deflect'], cb_cats_paw: ['wild'],
 };
 if (OVERHAUL) for (const [id, l] of Object.entries(TREE_TRAITS)) if (TREE_CLASSES[id]) CLASS_TRAITS[id] = l;
 
@@ -173,10 +177,14 @@ export function charTraits(classes) {
 // How each job of the class tree plays on its own: by its base, but for the advancements that change it.
 const TREE_AI = { jb_martial: 'flanker', jb_ranger: 'brute', jb_knight: 'defender', jb_warrior: 'brute', jb_swordsman: 'defender', jb_lancer: 'brute', jb_thief: 'flanker', jb_arcane: 'caster', jb_black: 'caster', jb_red: 'brute',
   jb_cleric: 'support', jb_druid: 'caster', jb_seer: 'support', jb_bard: 'support', jb_alchemist: 'caster', jb_engineer: 'caster', ja_sage: 'caster', ja_shaman: 'support', ja_shapeshifter: 'brute', ja_exorcist: 'brute', ja_samurai: 'brute', ja_grappler: 'defender', ja_warlord: 'defender' };
-// The job of the tree someone is (the line with the most levels), or null.
+// (the guests' own, as they fought before: the casters stand and cast, Rimuru holds the line with his sword, Trap Trick
+// keeps her distance)
+Object.assign(TREE_AI, { gb_battle_mage: 'caster', gb_scholar: 'caster', gb_theorist: 'caster', gb_silent_caster: 'caster', gb_magical_engineer: 'caster', gb_demon_eyes: 'caster',
+  gb_tempest_slime: 'defender', gb_predator: 'defender', gb_great_sage: 'defender', gb_magician: 'skirmish', gb_arcane_harlequin: 'skirmish', gb_phantom_illusionist: 'skirmish' });
+// The job of the tree someone is (the line with the most levels, a guest's own among them), or null.
 export function treeTop(classes) {
   const n = {};
-  for (const [k, l] of Object.entries(classes || {})) { const T = TREE_CLASSES[k]?.tree; if (T?.side === 'job') n[T.root] = (n[T.root] || 0) + l; }
+  for (const [k, l] of Object.entries(classes || {})) { const T = TREE_CLASSES[k]?.tree; if (T?.side === 'job' || T?.side === 'own') n[T.root] = (n[T.root] || 0) + l; }
   return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
 }
 // Default battle behaviour for a character driven by the AI (companions on 'acts alone').

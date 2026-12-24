@@ -14,6 +14,8 @@
 // Fights for sport are never touched (friendly): the arena, the Ranked Ladder, tournaments, spars and practice bouts,
 // Zenberu's challenge, fights between players, and what your character does while you are away online.
 
+import { PREVIEW } from '../data/overhaul.js';
+
 export const LEVELS = ['easy', 'normal', 'hard', 'insane'];
 
 export const DIFFICULTY = {
@@ -145,7 +147,7 @@ export function healText(S) {
 // it has been saved (S.saveN). Only the latest save of a life can be loaded, and none once it has ended (S.ended). The
 // saves' summaries say it (they go to an account with the saves), and this device keeps its own list as well, so a
 // slot deleted or an old save brought back from a file is still known for what it is.
-export const LIVES_KEY = 'overlord_nw_lives';
+export const LIVES_KEY = PREVIEW ? 'overlord_nw_preview_lives' : 'overlord_nw_lives';
 export function newLife() { return 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 export function lifeMeta(S) {
   if (!S?.life) return {};

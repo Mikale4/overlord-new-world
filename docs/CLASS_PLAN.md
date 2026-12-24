@@ -213,6 +213,12 @@ Every level after goes into the race or into a job a mentor has taught.
   sees three and takes one. The Die of Renewal and the Seal of Choice have no use any more: they leave the Magicians' Guild and are bought back.
 - **People you create or hire** can learn every class you have been taught yourself (the owner agreed). Story companions and guests know their own
   classes from the start and need no mentor.
+  - (review) Their own race's line needs no mentor of yours: no mentor would ever teach you another race's.
+  - (review) A member you make can begin in any job you have been taught, or with "No job yet".
+  - (review) Anyone who joins with levels already taken can have every class of theirs chosen again, once, free, from the character sheet.
+- **What the creation screen asks (built):** name and sex, the race (the fifteen as pictures, with what each can become in its evolved bodies),
+  the first racial skill (one of three) and a weapon, attributes, looks, origin. (review) The weapon is a dagger, a shortsword, a club or a
+  staff, with a padded coat (a plain robe with the staff). The word on every screen is **race**, never "people" (the owner).
 - (review) **Codexes.** What a mentor taught you stays taught: the Codex of Unmaking gives the levels back to spend again on any class you have been
   taught. The Codex of Rebirth offers the 15 races, and the new race's line needs its own mentor.
 - (review) **The Fall.** An angel who falls keeps its levels: Angel Knight to Knight of Ruin, Archangel to Fallen Archangel, Guardian Angel to Apostate,
@@ -411,6 +417,9 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   and everything the story has already done in their world.
 - (suggested, not answered) A character of one of the 22 races no longer offered picks one of the 15 when it is reset.
 - A world already far along may have lost some mentors for good before its players ever look for them.
+- **Built** (`js/rpg/moveover.js`): once, when a save is loaded. A window says what has happened; whoever was of a race no longer offered
+  chooses one of the fifteen before playing on; then the first racial skill. Everyone else in the save keeps their level in the new classes
+  (their choices filled in, each to be chosen once from the sheet). Dice of Renewal and Seals of Choice are bought back at their whole price.
 
 ## Guests and story companions (the owner's rules)
 - **Guests have classes of their own, and their race's lines.** Frieren, Trap Trick and Rudeus have generic classes as well; Rimuru has none. Each has far more than 100 levels to choose from. **A guest's summon (Trap Trick's cat, Rimuru's Tempest Dragon) has a base class and a true awakening of its own (the owner's rule).**

@@ -771,6 +771,8 @@ export const Trickery = {
     if (P === PARTNERS.cat) c.s.onHits = [['bleed', 0.25, 2, 3], ...(this.tkHas(u, 'black_cat_crossing') ? [['mark', 0.5, 2]] : [])];
     else c.s.matk *= m;
     if (OVERHAUL) this.petTaught(u, c);
+    // (Rimuru's hunts nobody watches, sim/tempestHunt.js: a small kit, so an hour of the world costs next to nothing)
+    if (u.smallKit) c.abilities = ['attack', ...c.abilities.filter((x) => x !== 'attack' && ABILITIES[x]?.power && !ABILITIES[x].aoe).sort((x, y) => ABILITIES[y].power - ABILITIES[x].power).slice(0, 2)];
     c.catOf = u.uid; c.x = at[0]; c.z = at[1]; c.fx = u.fx; c.fz = u.fz;
     if (u.owner) c.owner = u.owner;
     this.add(c);

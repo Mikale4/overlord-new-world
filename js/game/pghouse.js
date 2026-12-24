@@ -641,10 +641,10 @@ export function houseRows() {
 // a { gen } member as the ladder's list names their work: a Kingdom knight, or their race and the class they began in
 function genWork(T, m) {
   const P = genRole(T, m);
-  return m.kind === 'kingdom_knight' ? 'Knight of the Kingdom' : m.kind === 'empire_soldier' ? 'Soldier of the Empire' : m.kind === 'ef_underling' ? 'Of the Eight Fingers' : `${RACES[P.race].name} ${CLASSES[P.cls].name}`;
+  return m.kind === 'kingdom_knight' ? 'Knight of the Kingdom' : m.kind === 'empire_soldier' ? 'Soldier of the Empire' : m.kind === 'ef_underling' ? 'Of the Eight Fingers' : `${RACES[P.race].name} ${CH.className(P.cls, P)}`;
 }
 export function sumOf(T) {
-  return [...T.chars.map((c) => ({ n: c.name, c: c.monster ? 'Monster' : Object.keys(c.classes || {}).filter((k) => !CLASSES[k]?.racial).sort((a, b) => c.classes[b] - c.classes[a]).map((k) => CLASSES[k]?.name || k).slice(0, 2).join('/') || RACES[c.race]?.name || '?', l: CH.totalLevel(c) })),
+  return [...T.chars.map((c) => ({ n: c.name, c: c.monster ? 'Monster' : Object.keys(c.classes || {}).filter((k) => !CLASSES[k]?.racial).sort((a, b) => c.classes[b] - c.classes[a]).map((k) => CH.className(k, c)).slice(0, 2).join('/') || RACES[c.race]?.name || '?', l: CH.totalLevel(c) })),
     ...T.mons.map((x) => ({ n: x.name, c: 'From the story', l: x.lvl }))];
 }
 // A house team by its id, as you face it in your world (S), after g defeats on the ladder (growth); null for an id
@@ -766,9 +766,9 @@ export function cupPool(S) {
 // what the draw says of them: their people and their work, or "from the story", and their team
 function cupWhat(d) {
   const { m, T } = d, team = T?.name ? `, of ${T.name}` : '';
-  if (d.gt != null) return `${RACES[d.race]?.name || ''} ${CLASSES[d.cls]?.name || ''}${team}`.trim();
+  if (d.gt != null) return `${RACES[d.race]?.name || ''} ${CH.className(d.cls, d) || ''}${team}`.trim();
   if (m.gen) return `${genWork(T, m)}${team}`;
-  if (m.own) { const B = OWN[m.own], top = [...B.classes].sort((a, b) => b[1] - a[1])[0][0]; return `${RACES[B.race]?.name || ''} ${CLASSES[top]?.name || ''}${team}`.trim(); }
+  if (m.own) { const B = OWN[m.own], top = [...B.classes].sort((a, b) => b[1] - a[1])[0][0]; return `${RACES[B.race]?.name || ''} ${CH.className(top, B)}${team}`.trim(); }
   return `${m.guest ? 'Guest' : 'From the story'}${team}`;
 }
 // One of them as a slot of a tournament's draw (rpg/arena.js cupField keeps it in the save as it is).

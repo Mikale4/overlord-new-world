@@ -269,7 +269,7 @@ test('the Codex of Rebirth: born again as another race, every level to choose ag
   CH.invAdd(S.inv, 'codex_rebirth', 1);
   assert.match(g.rebirth(k, 'elf'), /as the story made them/);
   k.canon = false; k.monster = 'wolf';
-  assert.match(g.rebirth(k, 'elf'), /not one of the peoples/);
+  assert.match(g.rebirth(k, 'elf'), /not of a playable race/);
   // a follower in the party: born again, and the person in the world with them
   k.monster = undefined;
   S.npcs[k.id] = { id: k.id, name: k.name, race: 'human', alive: true, inParty: true };

@@ -521,7 +521,7 @@ export class WorldTeams {
     const rows = met.map((id) => {
       const Pe = W.persona(id), st = S.wt[id], w = W.where(Pe, S.t, st), hold = W.holdingDetail(Pe, d), b = W.isEvil(Pe) ? W.bounty(Pe, st, d) : 0;
       return `<div class="pcard"><b>${esc(Pe.name)}</b> <small>level ${this.lvl(id)} · ${esc(W.TEMPERS[Pe.temper].name)} · ${esc(W.trustTier(st.trust || 0))} (${st.trust || 0})${h?.id === id ? ' · <b>hired</b>' : ''}</small>
-        <p>${Pe.members.map((m) => `${esc(m.name)} <small>(${esc(RACES[m.race]?.name || m.race)} ${esc(CLASSES[m.cls]?.name || m.cls)})</small>`).join(', ')}</p>
+        <p>${Pe.members.map((m) => `${esc(m.name)} <small>(${esc(RACES[m.race]?.name || m.race)} ${esc(CH.className(m.cls, m))})</small>`).join(', ')}</p>
         <p class="muted">${h?.id === id ? 'With you' : cap(esc(W.doingText(Pe, w)))}. After ${esc(W.AMBITIONS[Pe.ambition].name)}${hold ? `: they have ${esc(hold.what)} (${esc(hold.built.join(', '))})` : ''}.${st.beaten || st.lost ? ` You have beaten them ${st.beaten || 0}, they you ${st.lost || 0}.` : ''}${b ? ` <span class="warn">Wanted: ${esc(fmtCoins(b))}, paid to whoever beats them.</span>` : ''}</p></div>`;
     }).join('');
     return `<h3>Teams of the road (${met.length} of ${W.WT_IDS.length} met)</h3>${rows || '<p class="muted">You have not met any of the teams on the roads yet. They are about in the borderlands\' towns and wilds, at the Proving Ground, and in the cities.</p>'}`;

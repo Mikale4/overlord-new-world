@@ -55,6 +55,9 @@ const TRADE_BY_CLASS = {
   thief: ['merchant', 'shopkeeper', 'clerk'], bard: ['innkeeper', 'barmaid', 'merchant'], monk: ['laborer', 'priest'],
   cleric: ['priest', 'apothecary'], mage: ['mage', 'clerk'], alchemist: ['apothecary', 'mage'],
 };
+// (the class tree's sixteen jobs, data/overhaul.js: the work of the class nearest to each)
+for (const [k, as] of Object.entries({ jb_swordsman: 'fighter', jb_warrior: 'warrior', jb_knight: 'fighter', jb_lancer: 'fighter', jb_martial: 'monk', jb_ranger: 'ranger', jb_thief: 'thief', jb_arcane: 'mage', jb_black: 'mage',
+  jb_red: 'mage', jb_cleric: 'cleric', jb_druid: 'druid', jb_seer: 'mage', jb_bard: 'bard', jb_alchemist: 'alchemist', jb_engineer: 'fighter' })) TRADE_BY_CLASS[k] = TRADE_BY_CLASS[as];
 export const TRADE_ROLES = new Set(Object.values(TRADE_BY_CLASS).flat());
 // Who might take them on: someone ordinary of a trade that suits them, working in the place where they live, with a
 // place of work to show them. The same choice on a given day however often it is asked. Null if nobody fits.

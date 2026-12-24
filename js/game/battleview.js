@@ -15,6 +15,7 @@ import { CHARGE } from '../data/spiritualist.js';
 import { cardName } from '../data/trick.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
+import { className } from '../rpg/character.js';
 import { STATUS_NAMES, cheb, sideOf, RAMP } from '../rpg/combat.js';
 import { TRAITS, CLASS_STYLE } from '../rpg/traits.js';
 import { lookForChar, modelForNPC, modelForMonster, modelForChar } from './entities.js';
@@ -2048,7 +2049,7 @@ function bar(cls, v, max, label) {
 function classLine(u) {
   const cl = Object.entries(u.ref?.classes || {}).filter(([k]) => CLASSES[k]).sort((a, b) => b[1] - a[1]);
   const top = cl[0]?.[0];
-  return [cl.slice(0, 3).map(([k, n]) => `${CLASSES[k].name} ${n}`).join(' · '), CLASS_STYLE[top]?.role].filter(Boolean).join(' — ');
+  return [cl.slice(0, 3).map(([k, n]) => `${className(k, u.ref)} ${n}`).join(' · '), CLASS_STYLE[top]?.role].filter(Boolean).join(' — ');
 }
 export function unitIcon(u) {
   if (u.boss) return 'crown';

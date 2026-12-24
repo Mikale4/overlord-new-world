@@ -50,6 +50,7 @@ import { CoopTrade } from './cooptrade.js';
 import { CoopWanted } from './coopwanted.js';
 import { CoopKeep, openKept, whoOf, chooseKept, pickKept, keptAll, seenKept, putKept, goneOf, mergeGone, record } from './coopkeep.js';
 import { noteWorld } from './worldindex.js';
+import { PREVIEW } from '../data/overhaul.js';
 
 export const MAX_MEMBERS = 10;
 const AV_EVERY = 0.1, SYNC_EVERY = 1, CHAT_MAX = 60;
@@ -58,6 +59,7 @@ const AV_EVERY = 0.1, SYNC_EVERY = 1, CHAT_MAX = 60;
 // itself can take minutes to notice).
 const BEAT_EVERY = 2000, SILENT = 30000;
 const ME_KEY = 'overlord_nw_coop_me';
+const ALONE = 'This is a preview: it plays alone. Online worlds open from the game itself.';
 
 // (saves are kept packed: game/localsave.js)
 const store = {
@@ -181,6 +183,7 @@ export class Coop {
     return true;
   }
   async openHost(session = null) {
+    if (PREVIEW) throw new Error(ALONE);
     const g = this.g, W = this.world, me = this.me();
     if (!W || !me) throw new Error('Not a co-op world.');
     if (!member(W, me.key)) throw new Error('Join this world by invitation first.');
@@ -355,6 +358,7 @@ export class Coop {
   // Come into a world by its code. ask(kind, data) is the interface's: 'wait' (the host is asked to let you in),
   // 'create' (no character of yours in this world yet: make one, then call back with the new game's settings).
   async join(code, ui) {
+    if (PREVIEW) throw new Error(ALONE);
     const g = this.g, me = this.me();
     if (!me) throw new Error('Choose a name first.');
     this.reset();

@@ -6,6 +6,7 @@ import { Game } from '../game/game.js';
 import * as CH from '../rpg/character.js';
 import * as DF from '../rpg/difficulty.js';
 import { RACES, RACE_ORDER, ORIGINS } from '../data/races.js';
+import { NEW_RACES } from '../rpg/moveover.js';
 import { CLASSES, BASE_CLASSES, DEED_NAMES } from '../data/classes.js';
 import { ABILITIES, abilityFacts, STATUS_NAMES } from '../data/abilities.js';
 import { FAMILY_NAME, rcId } from '../data/raceclass.js';
@@ -59,6 +60,8 @@ import { TT_ID, ttWhere, TT_SEEK } from '../sim/traptrick.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { installCoopUI } from './coopui.js';
 import { installMentorPage, mentorMarks, mentorLegend } from './mentorpage.js';
+import * as NC from './newcreate.js';
+import { raceBase } from '../data/tree.js';
 import { installMenuHub } from './menuhub.js';
 import { installCharSheet } from './charsheet.js';
 import { rankedHTML, bindRanked } from './pgui.js';
@@ -483,7 +486,7 @@ export class UI {
   // character in a world someone else hosts (ui/coopui.js)
   showCreate(o = {}) {
     this.g.mode = 'create';
-    const st = this.cs = { name: '', sex: 'm', race: 'human', cls: 'fighter', origin: 'carne', attrs: Object.fromEntries(CH.ATTRS.map((a) => [a, CH.ATTR_BASE])), look: {}, step: 0, coop: o };
+    const st = this.cs = { name: '', sex: 'm', race: 'human', cls: OVERHAUL ? raceBase('human') : 'fighter', arm: 'shortsword', first: null, origin: 'carne', attrs: Object.fromEntries(CH.ATTRS.map((a) => [a, CH.ATTR_BASE])), look: {}, step: 0, coop: o };
     this.randomLook();
     const sc = el('div', 'screen create');
     this.setScreen(sc);
@@ -528,10 +531,10 @@ export class UI {
     const t = $('#pset', root); if (t) t.addEventListener('input', () => { st.personality = t.value; });
   }
   // The equipment a race + class combination starts with, for the creation screens.
-  kitHTML(race, cls) {
-    const k = startingKit(race, cls);
+  kitHTML(race, cls, arm) {
+    const k = startingKit(race, cls, arm);
     const SL = { main: 'Weapon', off: 'Off-hand', body: 'Body', head: 'Head', hands: 'Hands', feet: 'Feet', cloak: 'Cloak', acc1: 'Trinket', acc2: 'Trinket' };
-    return `<div class="kit"><b>Starting kit</b> <span class="muted">(${esc(RACES[race].name)} ${esc(CLASSES[cls].name)})</span>
+    return `<div class="kit"><b>Starting kit</b> <span class="muted">(${esc(RACES[race].name)}${OVERHAUL ? '' : ' ' + esc(CLASSES[cls].name)})</span>
       <div class="kitgrid">${Object.entries(k.equip).map(([s, id]) => `<span class="chip eq"><small>${SL[s] || s}</small> ${esc(ITEMS[id].name)}</span>`).join('')}
       ${k.items.map(([id, n]) => `<span class="chip">${esc(ITEMS[id].name)}${n > 1 ? ' ×' + n : ''}</span>`).join('')}<span class="chip coin">${fmtCoins(k.coin)}</span></div>
       <p class="muted">${k.notes.map(esc).join(' ')}</p></div>`;
@@ -557,14 +560,14 @@ export class UI {
     const st = this.cs, sc = this.screen, race = RACES[st.race], cls = CLASSES[st.cls];
     const left = this.attrPool() - this.attrSpent();
     const acc = { accepted: 'Accepted in human lands', shunned: 'Distrusted in human lands: higher prices, wary guards', hostile: 'Attacked on sight in human lands unless disguised', awe: 'Stared at with awe and fear' }[race.acceptance];
-    const steps = ['Identity', 'Race', 'Class', 'Attributes', 'Appearance', 'Origin'];
+    const steps = OVERHAUL ? NC.STEPS : ['Identity', 'Race', 'Class', 'Attributes', 'Appearance', 'Origin'];
     let body = '';
     if (st.step === 0) body = `<label>Name<input id="cname" maxlength="24" value="${esc(st.name)}" placeholder="Your name"></label>
       <div class="row">${['m', 'f'].map((s) => `<button class="btn ${st.sex === s ? 'on' : ''}" data-sex="${s}">${s === 'm' ? 'Male' : 'Female'}</button>`).join('')}</div>
       <p class="muted">You arrive in the New World at about the same time as the Great Tomb of Nazarick. You start at level 1, with almost nothing, and nobody knows who you are.</p>`;
-    if (st.step === 1) body = `<div class="grid3">${RACE_ORDER.map((id) => `<button class="pick ${st.race === id ? 'on' : ''}" data-race="${id}"><b>${esc(RACES[id].name)}</b><small>${esc(RACES[id].cat)}</small></button>`).join('')}</div>
+    if (st.step === 1) body = `${OVERHAUL ? NC.raceTiles(st.race, st.sex) : `<div class="grid3">${RACE_ORDER.map((id) => `<button class="pick ${st.race === id ? 'on' : ''}" data-race="${id}"><b>${esc(RACES[id].name)}</b><small>${esc(RACES[id].cat)}</small></button>`).join('')}</div>`}
       <div class="info"><h3>${esc(race.name)} <small>${esc(race.cat)}</small></h3><p>${esc(race.desc)}</p>
-      <ul>${(race.traits || []).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+      <ul>${(race.traits || []).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${OVERHAUL ? NC.pathsHTML(st) : ''}
       ${CH.uqId(st.race) ? `<p><b>Unique race passive:</b> <button class="chip skillchip pas" data-skill="${CH.uqId(st.race)}">${esc(ABILITIES[CH.uqId(st.race)].name)}</button> ${esc(ABILITIES[CH.uqId(st.race)].desc)}</p>` : ''}
       <p><b>Attributes:</b> ${Object.entries(race.attr).map(([a, v]) => `${CH.ATTR_NAMES[a]} ${v > 0 ? '+' : ''}${v}`).join(', ') || 'none'}</p>
       ${Object.keys(race.resist || {}).length ? `<p><b>Resistances:</b> ${Object.entries(race.resist).map(([k, v]) => `${k} ${v < 0 ? 'heals' : v === 0 ? 'immune' : v < 1 ? 'resist' : 'weak'}`).join(', ')}</p>` : ''}
@@ -572,8 +575,9 @@ export class UI {
       <p class="warn">${esc(acc)}</p>
       ${CH.energyOf(st.race) ? `<p><b>${esc(CH.energyOf(st.race).name)}:</b> ${esc(CH.energyOf(st.race).text)}</p>` : ''}
       <p><b>Your race in each class</b> <small>(tap one)</small><br>${Object.keys(FAMILY_NAME).map((f) => { const id = rcId(st.race, f); return ABILITIES[id] ? `<button class="chip skillchip pas" data-skill="${id}">${esc(FAMILY_NAME[f])}: ${esc(ABILITIES[id].name)}</button>` : ''; }).join(' ')}</p>
-      <p><b>Racial gear:</b> ${esc(RACE_KITS[st.race]?.note || '')} <span class="muted">Starting purse: ${fmtCoins(startingKit(st.race, st.cls).coin)}.</span></p></div>`;
-    if (st.step === 2) body = `<div class="grid4">${BASE_CLASSES.filter((id) => CH.classAllowed(st.race, id)).map((id) => `<button class="pick ${st.cls === id ? 'on' : ''}" data-cls="${id}"><b>${esc(CLASSES[id].name)}</b></button>`).join('')}</div>
+      <p><b>Racial gear:</b> ${esc((OVERHAUL && RACE_KITS[st.race]?.plain) || RACE_KITS[st.race]?.note || '')} <span class="muted">Starting purse: ${fmtCoins(startingKit(st.race, st.cls).coin)}.</span></p></div>`;
+    if (st.step === 2 && OVERHAUL) body = NC.firstHTML(st) + this.kitHTML(st.race, st.cls, st.arm);
+    else if (st.step === 2) body = `<div class="grid4">${BASE_CLASSES.filter((id) => CH.classAllowed(st.race, id)).map((id) => `<button class="pick ${st.cls === id ? 'on' : ''}" data-cls="${id}"><b>${esc(CLASSES[id].name)}</b></button>`).join('')}</div>
       ${(() => { const shut = Object.keys(CLASSES).filter((id) => !CLASSES[id].racial && !CH.classAllowed(st.race, id)); return shut.length ? `<p class="muted"><b>Closed to ${esc(CH.featureAs({ race: st.race }))}:</b> ${shut.map((id) => `${esc(CLASSES[id].name)} (${esc(CH.classBarText(st.race, id))})`).join(' · ')}</p>` : ''; })()}
       <div class="info"><h3>${esc(cls.name)}</h3><p>${esc(cls.desc || '')}</p>
       <p><b>Armour:</b> ${cls.armor} · <b>Weapons:</b> ${cls.weapons}${cls.caster ? ` · <b>Magic:</b> ${cls.caster}` : ''} · <b>HP/level:</b> ${cls.hp}</p>
@@ -607,7 +611,7 @@ export class UI {
       <div class="steps">${steps.map((s, i) => `<button class="step ${i === st.step ? 'on' : ''}" data-step="${i}">${i + 1}. ${s}</button>`).join('')}</div>
       <div class="create-body">${body}</div>
       <div class="row nav"><button class="btn" data-back>${st.step ? 'Back' : 'Title'}</button>
-      <span class="summary">${esc(st.name || 'Unnamed')} · ${esc(race.name)} ${esc(cls.name)}</span>
+      <span class="summary">${esc(st.name || 'Unnamed')} · ${esc(race.name)}${OVERHAUL ? '' : ' ' + esc(cls.name)}</span>
       ${st.step < 5 ? '<button class="btn primary" data-next>Next</button>' : '<button class="btn primary" data-start>Begin</button>'}</div></div>`;
     this.csNow = st.step;
     this.putScroll($('.create-body', sc), this.scrollMem.get(`create|${st.step}`));
@@ -615,7 +619,9 @@ export class UI {
     const re = () => { this.renderCreate(); };
     this.bind(sc, '[data-step]', (d) => { st.step = +d.step; re(); });
     this.bind(sc, '[data-sex]', (d) => { st.sex = d.sex; if (d.sex === 'f') st.look.beard = undefined; re(); });
-    this.bind(sc, '[data-race]', (d) => { st.race = d.race; if (!CH.classAllowed(st.race, st.cls)) st.cls = 'fighter'; for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
+    if (!OVERHAUL) this.bind(sc, '[data-race]', (d) => { st.race = d.race; if (!CH.classAllowed(st.race, st.cls)) st.cls = 'fighter'; for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
+    if (OVERHAUL && st.step === 1) NC.raceFaces(this, sc, st)('[data-race]', (d) => { if (d.race === st.race) return; st.race = d.race; st.cls = raceBase(st.race); st.first = null; for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
+    if (OVERHAUL && st.step === 2) NC.bindFirst(this, sc, st, re);
     this.bind(sc, '[data-cls]', (d) => { st.cls = d.cls; re(); });
     this.hold(sc, '[data-cls]', (d) => this.classLevelsPop(d.cls, { race: this.cs.race, classes: {}, learned: [], traits: [] }));
     this.bind(sc, '[data-skill]', (d) => this.skillPop(d.skill));
@@ -640,12 +646,14 @@ export class UI {
     this.bind(sc, '[data-next]', () => { st.step++; re(); });
     this.bind(sc, '[data-start]', () => {
       if (!st.name.trim()) { st.step = 0; re(); this.toast('Choose a name first.'); return; }
+      if (OVERHAUL && !NC.ready(st)) { st.step = 2; re(); this.toast('Choose your first racial skill.'); return; }
       this.rollStartingSkills(st);
     });
-    this.g.setPreview(lookForChar({ id: 'preview', race: st.race, sex: st.sex, look: { ...st.look }, equip: startingKit(st.race, st.cls).equip })); // shows the starting kit
+    this.g.setPreview(lookForChar({ id: 'preview', race: st.race, sex: st.sex, look: { ...st.look }, equip: startingKit(st.race, st.cls, st.arm).equip })); // shows the starting kit
   }
   rollStartingSkills(st) {
     const cfg = { difficulty: st.coop?.coopJoin ? 'normal' : st.difficulty || 'normal', rimuru:st.rimuru!==false, frieren: st.frieren!==false, traptrick: st.traptrick!==false, rudeus: st.rudeus!==false, name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
+    if (OVERHAUL) return this.beginGame(st, { ...cfg, arm: st.arm, picks: NC.picksOf(st) }); // (chosen already: ui/newcreate.js)
     // Only the accepted preview's seed goes into the game.
     const first = CH.newCharacter({ name: cfg.name, race: cfg.race, cls: cfg.cls, rollSeed: cfg.rollSeed }), rs = CH.rollsTaken(first);
     const keep = () => this.beginGame(st, cfg);
@@ -660,8 +668,8 @@ export class UI {
     if (!next) return this.beginGame(st, { ...cfg, picks });
     const done = rs.filter((r) => picks[r.id]);
     this.choicePop({
-      title: `${cfg.name} · ${CLASSES[next.cls].name} 1`,
-      note: `${CLASSES[next.cls].name} · You choose what your first level teaches: no dice.`,
+      title: `${cfg.name} · ${CH.className(next.cls, cfg)} 1`,
+      note: `${CH.className(next.cls, cfg)} · You choose what your first level teaches: no dice.`,
       chosen: done.map((r) => ABILITIES[CH.slotForm(first, r.cls, picks[r.id])].name),
       head: `Choose ${done.length + 1} of ${rs.length}`, c: first, cls: next.cls, options: next.options,
       pick: (x) => this.chooseStartingSkills(st, cfg, first, rs, { ...picks, [next.id]: x }),
@@ -669,15 +677,15 @@ export class UI {
     });
   }
   // Skills a choosing class's dice picked before (character.js unchosenSlots): choose each, once. Cancel leaves the rest.
-  chooseDiceSlots(c) {
+  chooseDiceSlots(c, end = () => this.renderTab()) {
     const [slot] = CH.unchosenSlots(c);
-    if (!slot) { this.renderTab(); return; }
+    if (!slot) { end(); return; }
     const [cls, id] = slot, now = CH.slotPick(c, cls, id);
     this.choicePop({
-      title: `${c.name} · ${CLASSES[cls].name}`, note: `${CLASSES[cls].name} · A Bard chooses what each level teaches. The dice chose this one (now: ${ABILITIES[now]?.name || now}): choose it once.`,
+      title: `${c.name} · ${CLASSES[cls].name}`, note: OVERHAUL ? `${classNameFor(CLASSES[cls], c)} · What a level teaches is chosen from three. Nobody chose this one yet (now: ${ABILITIES[now]?.name || now}): choose it once.` : `${CLASSES[cls].name} · A Bard chooses what each level teaches. The dice chose this one (now: ${ABILITIES[now]?.name || now}): choose it once.`,
       chosen: [], head: `${CH.unchosenSlots(c).length} left to choose`, c, cls, options: CH.slotChoices(c, cls, id), now,
-      pick: (x) => { CH.chooseSlot(c, cls, id, x); this.g.refreshPlayerModel?.(); this.chooseDiceSlots(c); },
-      done: () => this.renderTab(),
+      pick: (x) => { CH.chooseSlot(c, cls, id, x); this.g.refreshPlayerModel?.(); this.chooseDiceSlots(c, end); },
+      done: end,
     });
   }
   // One row of choices as cards: o.pick(x) on a card, o.back() on Back, o.done() on Cancel.
@@ -755,7 +763,7 @@ export class UI {
     const sun = this.sunState(c), sunOf = (p) => this.sunState(p) === 'weak';
     this.hud.innerHTML = `
       <div class="hud-l">
-        <div class="pname">${esc(CAR.styledName(S))}<small>Level ${CH.totalLevel(c)}${(c.peak || 0) > CH.totalLevel(c) ? ` of ${CH.totalLevel(c) + c.pendingLevels} (choose again)` : ''} ${esc(RACES[c.race].name)} ${esc(CLASSES[topClass]?.name || '')}</small></div>
+        <div class="pname">${esc(CAR.styledName(S))}<small>Level ${CH.totalLevel(c)}${(c.peak || 0) > CH.totalLevel(c) ? ` of ${CH.totalLevel(c) + c.pendingLevels} (choose again)` : ''} ${esc(RACES[c.race].name)} ${esc(topClass ? CH.className(topClass, c) : '')}</small></div>
         <div class="bar hp"><i style="width:${pct(c.hp, d.maxHp)}"></i><span>${Math.round(c.hp)}/${d.maxHp}</span></div>
         ${d.maxMp ? `<div class="bar mp"><i style="width:${pct(c.mp, d.maxMp)}"></i><span>${Math.round(c.mp)}/${d.maxMp}</span></div>` : ''}
         <div class="bar sp"><i style="width:${pct(c.sp, d.maxSp)}"></i><span>${Math.round(c.sp)}/${d.maxSp}</span></div>
@@ -885,7 +893,7 @@ export class UI {
     const sc = el('div', 'screen death'), E = this.g.S.ended;
     sc.innerHTML = `<div class="title-box"><h1>${E ? 'Your life is over' : 'You died'}</h1><p>Killed by ${esc(by)} on ${fmtDate(this.g.S.t)} (${fmtDay(this.g.S.t).toLowerCase()} in the New World).</p>${E ? `<p class="muted">Insane has one life. ${esc(E.name)}'s save cannot be loaded again: it stays in Load game as the record of who ${esc(E.name)} was (Lv ${E.lvl} ${esc(E.race)}${E.cls ? `, ${esc(E.cls)}` : ''}).</p>` : '<p class="muted">The New World does not care that you were special somewhere else.</p>'}
       ${heirs.length ? `<p>${heirs.length > 1 ? 'Your grown children are' : 'Your grown child is'} still living. Go on as ${heirs.length > 1 ? 'one of them' : heirs[0].sex === 'f' ? 'her' : 'him'}, with everything you leave behind:</p>` : ''}
-      <div class="col tmenu">${heirs.map((k) => `<button class="btn big" data-a="heir" data-id="${esc(k.id)}">Go on as ${esc(k.name)} <small>your ${k.sibling ? (k.sex === 'f' ? 'sister' : 'brother') : k.sex === 'f' ? 'daughter' : 'son'} · Lv ${k.lvl || 1} ${esc(CLASSES[k.trade]?.name || 'Fighter')}</small></button>`).join('')}${autos.map((a, i) => `<button class="btn ${i || heirs.length ? '' : 'big'}" data-a="load" data-slot="${a.slot}">${i ? 'An earlier autosave' : 'Load the latest autosave'} <small>${esc(this.saveWhen(a.meta))}</small></button>`).join('')}<button class="btn" data-a="saves">Load another save</button><button class="btn" data-a="title">Title screen</button></div></div>`;
+      <div class="col tmenu">${heirs.map((k) => `<button class="btn big" data-a="heir" data-id="${esc(k.id)}">Go on as ${esc(k.name)} <small>your ${k.sibling ? (k.sex === 'f' ? 'sister' : 'brother') : k.sex === 'f' ? 'daughter' : 'son'} · Lv ${k.lvl || 1} ${esc(CH.className(k.trade || 'fighter', k))}</small></button>`).join('')}${autos.map((a, i) => `<button class="btn ${i || heirs.length ? '' : 'big'}" data-a="load" data-slot="${a.slot}">${i ? 'An earlier autosave' : 'Load the latest autosave'} <small>${esc(this.saveWhen(a.meta))}</small></button>`).join('')}<button class="btn" data-a="saves">Load another save</button><button class="btn" data-a="title">Title screen</button></div></div>`;
     this.setScreen(sc);
     this.bind(sc, '[data-a]', (d) => {
       if (d.a === 'load') { this.setScreen(null); this.g.load(d.slot); }
@@ -1085,7 +1093,7 @@ export class UI {
     const back = () => { this.menuTab = 'char'; this.backToMenu(); };
     const no = g.rebirthErr(c);
     if (no) { this.toast(no, 4000); return back(); }
-    const races = RACE_ORDER.filter((r) => RACES[r] && r !== c.race);
+    const races = (OVERHAUL ? NEW_RACES : RACE_ORDER).filter((r) => RACES[r] && r !== c.race);
     const read = (r) => this.choice(`Read the Codex of Rebirth to ${you ? 'yourself' : c.name}? Once ${RACES[c.race].name.toLowerCase()}, ${you ? 'you are' : `${c.name} is`} born again ${/^[aeiou]/i.test(RACES[r].name) ? 'an' : 'a'} ${RACES[r].name.toLowerCase()}, body and all${L ? `, and all ${L} class levels (${CH.buildLabel(c)}) are unwritten to be chosen again, racial and job alike, as ${RACES[r].name.toLowerCase()} can take them` : ''}. ${you ? 'You keep' : 'They keep'} the character level; every attribute point spent comes back; crafts and spells studied from tomes stay. The Codex crumbles.`, [
       { label: `Become ${RACES[r].name}`, fn: () => { const err = g.rebirth(c, r); if (err) this.toast(err, 4000); else this.sel = you ? 'player' : Object.keys(g.S.companions).find((id) => g.S.companions[id] === c) || 'player'; back(); } },
       { label: 'Another race', fn: pick },
@@ -1102,7 +1110,7 @@ export class UI {
     const lv = CH.callingLevels(c);
     // the racial skills c holds that take a calling's form (a roll that landed on another holds that one, in one form)
     const mine = Object.keys(c.classes).filter((k) => CLASSES[k].racial).flatMap((k) => Object.entries(CLASSES[k].grants || {}).filter(([l]) => c.classes[k] >= +l).flatMap(([, ids]) => ids.map((i) => c.rolls?.[`${k}:${i}`] || i))).filter((id) => FORM_OF[id]);
-    return `<p class="calling"><b>Calling: ${esc(CALLING_NAME[cal])}</b> <small>(${esc(CALLING_WHO[cal])}: ${lv[cal].map(([k, l]) => `${esc(CLASSES[k].name)} ${l}`).join(', ')})</small><br>
+    return `<p class="calling"><b>Calling: ${esc(CALLING_NAME[cal])}</b> <small>(${esc(CALLING_WHO[cal])}: ${lv[cal].map(([k, l]) => `${esc(CH.className(k, c))} ${l}`).join(', ')})</small><br>
       <small>The kind of job you have the most levels in. Your racial classes' abilities take its form${mine.length ? `: ${[...new Set(mine)].map((id) => `<span class="pn" data-skill="${CH.callingSwap(c, id)}">${esc(ABILITIES[CH.callingSwap(c, id)].name)}</span>`).join(', ')}` : ''}. Put more levels into another kind of job and they change shape.</small></p>`;
   }
   // The forms a racial ability takes, one per calling, for the skill window.
@@ -1180,7 +1188,7 @@ export class UI {
       <ol class="cl-levels">${rows.join('')}</ol>
       <p class="muted">Every level: ${per.join(', ')}. <small>(Combat: accuracy and weapon damage. Attributes rise a whole point each time their share adds up to one.)</small></p>
       ${formed ? `<p class="muted">Racial skills shown in their ${esc(CALLING_NAME[cal])} form.</p>` : ''}
-      ${rolled ? `<p class="muted">Every skill and passive here is a roll: when you take the level, one of the three is yours, a third each, and kept.${CH.kinNote(c) ? ` ${esc(CH.kinNote(c))}` : ''}</p>` : ''}
+      ${cl.tree ? '<p class="muted">Wherever three are named, you choose one of them when you take the level.</p>' : rolled ? `<p class="muted">Every skill and passive here is a roll: when you take the level, one of the three is yours, a third each, and kept.${CH.kinNote(c) ? ` ${esc(CH.kinNote(c))}` : ''}</p>` : ''}
       ${real && known.size ? '<p class="muted"><span class="pn known">Ticked</span>: already known.</p>' : ''}
       <p class="muted">Tap a skill to see what it does.</p></div>`;
     p.addEventListener('click', (e) => {
@@ -1249,7 +1257,7 @@ export class UI {
     return `<h3>How it fights <small class="muted">(tap one for all of it)</small></h3>${M.desc ? `<p class="muted">${esc(M.desc)}</p>` : ''}<div data-abshelf></div>
       ${tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''}
       <h3>Classes <small class="muted">(hold one to see every level)</small></h3><p class="muted">Every level makes its own attacks stronger, and each class teaches it what it teaches anyone${CH.noHands(c) ? ': what is done with something held (a bow, a gun, a sword, a staff, a flask) its body cannot use, and is marked so' : ''}. What its kind makes of each kind of training counts too: ${CH.raceFeatures(c).map((f) => esc(ABILITIES[f].name)).join(', ') || 'nothing yet'}.</p>
-      <div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on" data-hold="${k}"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b></div>`).join('')}</div>`;
+      <div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on" data-hold="${k}"><b>${esc(CH.className(k, c))} ${l}/${CLASSES[k].max}</b></div>`).join('')}</div>`;
   }
   // Out-of-battle casting: pick who receives it when it targets one ally.
   castFromSheet(c, id) {
@@ -1320,7 +1328,7 @@ export class UI {
       this.root.appendChild(p); this.popEl=p;
       return;
     }
-    const title=CLASSES[cls].name+' '+((c.classes[cls]||0)+1);
+    const title=CH.className(cls, c)+' '+((c.classes[cls]||0)+1);
     const before=CH.invCount(inv,'die_renewal') ? structuredClone(c) : null;
     const show=(r,picked=false)=>{
       if (!r) return;
@@ -1328,7 +1336,7 @@ export class UI {
       g.sfx('levelup');
       const wait = r.waiting.map((a) => `${ABILITIES[a].name} waits for tier ${ABILITIES[a].tier}`);
       const cal = r.calling ? ` Your calling is now ${CALLING_NAME[r.calling.to]} (was ${CALLING_NAME[r.calling.from]}): your racial abilities change form.` : '';
-      const say = () => this.toast(`${c.name}: ${CLASSES[cls].name} ${r.level}${r.newAbilities.length ? ' — learned ' + r.newAbilities.map((a) => ABILITIES[a].name).join(', ') : ''}${wait.length ? ` (${wait.join(', ')})` : ''}${cal}`, cal ? 7000 : 5000);
+      const say = () => this.toast(`${c.name}: ${CH.className(cls, c)} ${r.level}${r.newAbilities.length ? ' — learned ' + r.newAbilities.map((a) => ABILITIES[a].name).join(', ') : ''}${wait.length ? ` (${wait.join(', ')})` : ''}${cal}`, cal ? 7000 : 5000);
       g.refreshPlayerModel();
       this.renderTab();
       if (picked || !r.rolls.length) return say();
@@ -1372,7 +1380,7 @@ export class UI {
       const selected=rows.filter(x=>picks[x.id]).map(x=>esc(ABILITIES[CH.slotForm(draft,cls,picks[x.id])].name));
       p.innerHTML=`<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Cancel">${icon('x')}</button>
         <h3>${esc(c.name)} · ${esc(title)}</h3>
-        <p class="sp-kind">${free ? `${esc(CLASSES[cls].name)} · You choose what this level teaches: no dice, no seal. Cancel to choose later.` : 'Seal of Choice · One seal covers this level. Cancel to keep it.'}</p>
+        <p class="sp-kind">${free ? `${esc(CH.className(cls, c))} · You choose what this level teaches: no dice, no seal. Cancel to choose later.` : 'Seal of Choice · One seal covers this level. Cancel to keep it.'}</p>
         ${selected.length?'<p>Chosen · '+selected.join(', ')+'</p>':''}
         ${next?`<div class="roll-head">Choose ${selected.length+1} of ${rows.length}</div>
           <div class="roll-cards">${next.options.map(card).join('')}</div>`:`<button class="btn primary" data-confirm>${free ? 'Keep' : 'Keep · Spend 1 seal'}</button>`}
@@ -1397,7 +1405,7 @@ export class UI {
   rollPop(c, rolls, title, then, reroll = null, dice = 0) {
     this.popEl?.remove();
     const p = el('div', 'skillpop rollpop');
-    const row = (r, i) => `<div class="roll-row"><div class="roll-head">${esc(CLASSES[r.cls]?.name || r.cls)}: ${esc(ABILITIES[CH.raceSwap(c, r.id)]?.kind === 'passive' ? 'a passive' : 'a skill')}</div><div class="roll-cards" data-row="${i}">${r.options.map((x) => {
+    const row = (r, i) => `<div class="roll-row"><div class="roll-head">${esc(CH.className(r.cls, c))}: ${esc(ABILITIES[CH.raceSwap(c, r.id)]?.kind === 'passive' ? 'a passive' : 'a skill')}</div><div class="roll-cards" data-row="${i}">${r.options.map((x) => {
       const f = CH.slotForm(c, r.cls, x), A = ABILITIES[f], gone = r.known.includes(x);
       return `<div class="roll-card${gone ? ' gone' : ''}" data-opt="${x}" data-skill="${f}"><b>${esc(A.name)}</b><small>${esc(A.kind === 'passive' ? 'passive' : A.kind)}${A.tier ? ` · tier ${A.tier}` : ''}</small><p>${esc(A.desc)}</p>${gone ? '<i>already known</i>' : ''}</div>`;
     }).join('')}</div></div>`;
@@ -1446,7 +1454,7 @@ export class UI {
     const form = (x) => CH.slotForm(c, k, x);
     if (!CH.rollsOn(c) || (taken && !CH.slotRolled(c, k, a))) return sk(form(a));
     const opts = CH.slotOptions(c, k, a);
-    if (taken) { const pick = CH.slotPick(c, k, a); return `${sk(pick)} <i class="muted">(rolled; the others were ${opts.map(form).filter((x) => x !== pick).map((x) => esc(ABILITIES[x]?.name || x)).join(' and ')})</i>`; }
+    if (taken) { const pick = CH.slotPick(c, k, a); return `${sk(pick)} <i class="muted">(${CH.choosesFree(k) ? 'chosen' : 'rolled'}; the others were ${opts.map(form).filter((x) => x !== pick).map((x) => esc(ABILITIES[x]?.name || x)).join(' and ')})</i>`; }
     return opts.length > 1 ? `<span class="roll3">one of ${opts.map((x) => sk(form(x))).join(' · ')}</span>` : sk(form(opts[0]));
   }
   // A class as a picture tile (the owner's request): a job shows the weapon it is known by (render/classpic.js), a people's
@@ -1611,7 +1619,7 @@ export class UI {
     const m = new Map(), add = (id, k) => { const L = m.get(id) || []; if (!L.includes(k)) L.push(k); m.set(id, L); };
     for (const [k, l] of Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1])) {
       const cl = CLASSES[k];
-      for (const [lv, ids] of Object.entries(cl?.grants || {})) if (l >= +lv) for (const i of ids) add(CH.slotPick(c, k, i), cl.name);
+      for (const [lv, ids] of Object.entries(cl?.grants || {})) if (l >= +lv) for (const i of ids) add(CH.slotPick(c, k, i), CH.className(k, c));
     }
     for (const id of c.learned || []) add(CH.raceSwap(c, id), 'Tomes and manuals');
     for (const id of CH.raceFeatures(c)) add(id, `As ${CH.featureAs(c)}`);
@@ -1627,7 +1635,7 @@ export class UI {
   abShelf(host, c, entries, o = {}) {
     const P = this.shelf ||= { cat: 'all', q: '', by: 'class', sort: 'tier', view: 'list', open: {} };
     const src = this.abSources(c), ownName = o.ownName || 'Its own';
-    const order = new Map([...Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1]).map(([k], i) => [CLASSES[k]?.name, i])]);
+    const order = new Map([...Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1]).map(([k], i) => [CH.className(k, c), i])]);
     const E = entries.filter((x) => ABILITIES[x.id]).map((x) => {
       const A = ABILITIES[x.id], from = x.own ? [ownName] : src.get(x.id) || ['Other'];
       return { ...x, A, role: abRole(A), school: abSchool(A), from, hands: !x.own && CH.handsNeed(c, x.id) };
@@ -1795,7 +1803,7 @@ export class UI {
     };
     const notNow = { label: 'Not now', fn: () => this.itemDetail(id, c) };
     if (kind === 'seeds' || kind === 'rebirth') {
-      const races = RACE_ORDER.filter((r) => RACES[r] && r !== c.race);
+      const races = (OVERHAUL ? NEW_RACES : RACE_ORDER).filter((r) => RACES[r] && r !== c.race);
       return this.choice(`${kind === 'seeds' ? `Plant the Seeds of the World Tree in ${c.name}?` : `Burn the Incense of Rebirth for ${c.name}?`} Choose the race ${c.name} will become. Job levels stay; racial levels the new race cannot hold are unmade, to be chosen again. ${kind === 'seeds' ? 'The seeds are used up.' : 'It burns once.'}`,
         [...races.map((r) => ({ label: RACES[r].name, fn: () => done(g.specialUse(id, c, r)) })), notNow]);
     }
@@ -2790,6 +2798,7 @@ export class UI {
     const opts = CR.status(S, id, w).opts;
     const st = this.mkst ||= { name: '', sex: 'f', lvl: 1, type: opts.types[0], race: opts.races?.includes(S.player.race) ? S.player.race : opts.races?.[0], body: opts.bodies?.[0], cls: 'fighter', personality: '', bio: '', traits: [] };
     if (!opts.types.includes(st.type)) st.type = opts.types[0];
+    if (OVERHAUL && opts.classes && !opts.classes.includes(st.cls)) st.cls = opts.classes[0];
     st.lvl = Math.max(1, Math.min(st.lvl, opts.maxLevel));
     // what it will be (race, body), and its looks: chosen as you chose your own, on a figure you can turn
     const made = (() => { try { return M.make(S, st) || {}; } catch { return {}; } })();
@@ -2812,14 +2821,15 @@ export class UI {
       q.upkeep ? `<li>Upkeep ${q.upkeep} copper a day</li>` : '<li>No upkeep</li>',
       q.chance != null ? `<li>Chance of success ${Math.round(q.chance * 100)}% (the price is paid either way)</li>` : '',
     ].filter(Boolean).join('');
-    const chips = (name, list, label, cur) => `<div class="lookrow"><span>${label}</span>${list.map((v) => `<button class="sbtn ${cur === v ? 'on' : ''}" data-${name}="${v}">${esc(label === 'Race' ? RACES[v].name : label === 'Class' ? CLASSES[v].name : label === 'Body' ? v.replace('_', ' ') : CR.NPC_TYPES[v].name)}</button>`).join('')}</div>`;
+    const chips = (name, list, label, cur) => `<div class="lookrow"><span>${label}</span>${list.map((v) => `<button class="sbtn ${cur === v ? 'on' : ''}" data-${name}="${v}">${esc(label === 'Race' ? RACES[v].name : label === 'Class' ? CR.jobName(v) : label === 'Body' ? v.replace('_', ' ') : CR.NPC_TYPES[v].name)}</button>`).join('')}</div>`;
+    const taughtNote = OVERHAUL ? '<p class="muted">Any job a mentor has taught you. Levels past what you have been taught wait until you choose them.</p>' : '';
     body.innerHTML = `<div class="row"><button class="btn" data-backmk>${icon('back')} Back</button><h3 style="margin:0">${icon(M.icon)} ${esc(M.name)}</h3></div>
       <p class="muted">${esc(M.desc)}</p>
       ${chips('type', opts.types, 'Kind', st.type)}
       <p class="muted">${esc(CR.NPC_TYPES[st.type].desc)}</p>
       ${opts.bodies ? chips('body', opts.bodies, 'Body', st.body) : ''}
       ${opts.races ? chips('race', opts.races, 'Race', st.race) : ''}
-      ${opts.classes ? chips('cls', opts.classes, 'Class', st.cls) : ''}
+      ${opts.classes ? chips('cls', opts.classes, 'Class', st.cls) + taughtNote : ''}
       <div class="formgrid">
         <label>Name <input id="mkn" maxlength="30" value="${esc(st.name)}" placeholder="Name them"></label>
         <label>Sex <select id="mks"><option value="f" ${st.sex === 'f' ? 'selected' : ''}>Female</option><option value="m" ${st.sex === 'm' ? 'selected' : ''}>Male</option></select></label>
@@ -2884,6 +2894,7 @@ export class UI {
     const landWhy = land ? g.landTripProblem() : 'no land', landGo = land && !landWhy;
     const st = this.gn ||= { name: '', race: 'human', sex: 'f', cls: 'fighter', lvl: 1, karma: 0, personality: '', bio: '', traits: [] };
     st.lvl = Math.min(st.lvl, Math.max(1, Math.min(B.maxLevel, B.total - B.used)));
+    if (OVERHAUL && !CR.jobChoices(S).includes(st.cls)) st.cls = CR.jobChoices(S)[0];
     const baseName = land ? 'the manor house on your land' : `${esc(PROPERTIES[S.guild.base]?.name || S.guild.base || '?')}${S.house !== S.guild.base ? ' <span class="warn">(you no longer own it)</span>' : ''}`;
     const baseNote = land ? 'On your land each room is a building of its own, put up on a lot from the Land tab. Your people live in the barracks there (else the manor) and work in the rooms for their jobs.' : S.house === S.guild.base ? `The rooms are dug out under the house: a stair goes down from its floor. Your people work in the rooms for their jobs.${EST.manor(S) ? ' With a manor on your land, you can move the guild\'s seat there from the Land tab, and put the rooms up as buildings of their own.' : ''}` : '';
     const idleHome = GB.idleAtBase(S).map((c) => esc(c.name)).join(', ') || 'none';
@@ -2929,7 +2940,7 @@ export class UI {
         <label>Name <input id="gnn" maxlength="30" value="${esc(st.name)}"></label>
         <label>Race <select id="gnr">${RACE_ORDER.map((r) => `<option value="${r}" ${st.race === r ? 'selected' : ''}>${RACES[r].name}</option>`).join('')}</select></label>
         <label>Sex <select id="gns"><option value="f" ${st.sex === 'f' ? 'selected' : ''}>Female</option><option value="m" ${st.sex === 'm' ? 'selected' : ''}>Male</option></select></label>
-        <label>Class <select id="gnc">${BASE_CLASSES.filter((c) => CH.classAllowed(st.race, c)).map((c) => `<option value="${c}" ${st.cls === c ? 'selected' : ''}>${CLASSES[c].name}</option>`).join('')}</select></label>
+        <label>Class <select id="gnc">${CR.jobChoices(S).filter((c) => OVERHAUL || CH.classAllowed(st.race, c)).map((c) => `<option value="${c}" ${st.cls === c ? 'selected' : ''}>${esc(CR.jobName(c))}</option>`).join('')}</select></label>
         <label>Level <input id="gnl" type="number" min="1" max="${B.maxLevel}" value="${st.lvl}"></label>
         <label>Karma <select id="gnk">${[[-500, 'Extremely evil'], [-200, 'Evil'], [0, 'Neutral'], [200, 'Good'], [500, 'Extremely good']].map(([v, n]) => `<option value="${v}" ${st.karma === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="full">Backstory <textarea id="gnb" maxlength="300">${esc(st.bio)}</textarea></label>
@@ -2993,7 +3004,7 @@ export class UI {
       <div class="ltiles">${tile('party', 'users', 'Party', g.maxParty() + 1, null, 'swift')}${tile('beds', 'home', 'Beds', `${LR.bedsUsed(S)}/${LR.beds(S)}`, LR.beds(S) ? LR.bedsUsed(S) / LR.beds(S) : 0, 'life')}${tile('food', 'leaf', 'Food', food, fed ? food / (fed * 7) : 1, 'stam', L.hungry ? '<span class="warn">going hungry</span>' : `${fed} a day`)}${tile('order', 'crown', 'Kept in line', `${kept}/${cmd.n}`, cmd.n ? kept / cmd.n : 1, 'might', cmd.unruly ? `<span class="warn">${cmd.unruly} unruly</span>` : '')}${tile('talk', 'eye', 'Talked about', wide ? 'widely' : L.notoriety > 5 ? 'a little' : 'hardly', L.notoriety / LR.RAID.notoriety, wide ? 'might' : 'arcane')}${tile('budget', 'star', 'Level budget', `${LB.used}/${LB.total}`, LB.total ? LB.used / LB.total : 0, 'xp')}</div>
       ${raid}${ch}${this.coopBandLine?.() || ''}
       <h4>${icon('people')} The ranks <small>${ids.length}</small></h4>
-      <p class="muted">Raise new members yourself at the lair: your own people, or a people already in it (${LR.lairRaces(S).map((r) => esc(RACES[r].name)).join(', ')}). Level budget ${LB.used}/${LB.total}.</p>
+      <p class="muted">Raise new members yourself at the lair: your own race, or a race already in it (${LR.lairRaces(S).map((r) => esc(RACES[r].name)).join(', ')}). Level budget ${LB.used}/${LB.total}.</p>
       <div class="row"><button class="btn" data-lraise>${icon('people')} Raise a member…</button></div>
       ${g.autoGroup('lair').length ? this.autoBtns('lair', 'the lair') : ''}
       ${ids.length ? `<div class="row"><button class="btn" data-stripall="lair" ${g.gearWorn(ids.map((id) => S.companions[id])) ? '' : 'disabled'} title="Take off everything the lair's members wear and put it in your pack">Remove all</button></div>` : ''}
@@ -3593,7 +3604,7 @@ export class UI {
     const watch = this.arWatch !== false;
     const watchRow = () => `<div class="row wrap stakes"><span class="muted">Bouts you bet on:</span><button class="btn mini ${watch ? 'on' : ''}" data-awatch="1">${icon('eye')} Watch from the stands</button><button class="btn mini ${watch ? '' : 'on'}" data-awatch="0">Just the result</button></div>`;
     const betBtn = (attr, name, pay) => `<button class="btn" ${attr} ${stake && S.coin >= stake ? '' : 'disabled'}>Back ${esc(name)} <small>${pay}×</small></button>`;
-    const who = (f) => (f.kind === 'beast' ? `${esc(f.name)} <span class="muted">lv ${f.lvl}</span>` : f.kind === 'house' ? `${esc(f.name)} <span class="muted">${esc(f.what || '')}, lv ${f.lvl}${f.g ? ` · beaten ${f.g}× in tournaments, stronger for it` : ''}</span>` : `${esc(f.name)} <span class="muted">${esc(RACES[f.race]?.name || f.race)} ${esc(CLASSES[f.cls]?.name || f.cls)}, lv ${f.lvl}</span>`);
+    const who = (f) => (f.kind === 'beast' ? `${esc(f.name)} <span class="muted">lv ${f.lvl}</span>` : f.kind === 'house' ? `${esc(f.name)} <span class="muted">${esc(f.what || '')}, lv ${f.lvl}${f.g ? ` · beaten ${f.g}× in tournaments, stronger for it` : ''}</span>` : `${esc(f.name)} <span class="muted">${esc(RACES[f.race]?.name || f.race)} ${esc(CH.className(f.cls, f))}, lv ${f.lvl}</span>`);
     const foeList = (foes) => `<ul class="reqs">${foes.map((f) => `<li>${who(f)}</li>`).join('')}</ul>`;
     const pays = (o) => [o.prize ? fmtCoins(o.prize) : null, o.marks ? `${o.marks} marks` : null, o.fame ? `+${o.fame} fame` : null, ...(o.items || []).map((it) => ITEMS[it]?.name)].filter(Boolean).join(' · ');
     const vitals = () => `<div class="row wrap">${g.partyChars().map((c) => { const dv = CH.derived(c); return `<span class="pill">${esc(c.name)} ${c.hp}/${dv.maxHp} HP · ${c.mp}/${dv.maxMp} MP</span>`; }).join(' ')}</div>`;
@@ -3649,7 +3660,7 @@ export class UI {
         body += `${w ? `<p class="${ARN.cupOwn(w) ? 'good' : ''}">${w.you ? '<b>You won it.</b>' : w.ours ? `<b>${esc(w.name)} won it for you.</b>` : `${esc(w.name)} won it.`}</p>` : pairs.length ? `<h3>${esc((rdn[c.round] || '').replace(/^the (.*)$/, (_, x) => `The ${x}${/final$/.test(x) && x !== 'final' ? 's' : ''}`))}</h3>${mine.length ? stakeRow('Back the one you play:', true) : ''}${ms.length ? stakeRow('Stake on the other matches:') + watchRow() : ''}<ul class="reqs">${pairs.join('')}</ul>` : ''}
           ${mine.map((m) => {
             const yours = [m.a, m.b].filter(ARN.cupOwn), opp = m.mine === 'both' ? null : m.opp;
-            const what = opp ? `${opp.kind === 'beast' ? '' : opp.kind === 'house' ? `${esc(opp.what || '')}, ` : `${esc(RACES[opp.race]?.name || '')} ${esc(CLASSES[opp.cls]?.name || '')}, `}lv ${opp.lvl}` : 'Two of yours, drawn against each other: play one of them, and the other fights you as they would anyone.';
+            const what = opp ? `${opp.kind === 'beast' ? '' : opp.kind === 'house' ? `${esc(opp.what || '')}, ` : `${esc(RACES[opp.race]?.name || '')} ${esc(CH.className(opp.cls, opp) || '')}, `}lv ${opp.lvl}` : 'Two of yours, drawn against each other: play one of them, and the other fights you as they would anyone.';
             return `<div class="qcard"><b>${esc(m.name.charAt(0).toUpperCase() + m.name.slice(1))}: ${m.a.you ? 'you' : esc(m.a.name)} against ${m.b.you ? 'you' : esc(m.b.name)}</b><small>${what}. Both go out fresh. The other matches of the round are fought once all of yours in it are${watch ? ', except those you have bet on: they go first, and you watch them from the stands' : ''}.</small>
               <div class="row wrap">${yours.filter((me) => g.cupWithYou(me)).map((me) => `<button class="btn primary" data-cupas="${m.key}|${me.char || 'player'}">${me.you ? 'Fight' : `Fight as ${esc(me.name)}`}${cupChip(m, me)}</button>`).join('')}
               <button class="btn" data-cuphow="${m.key}|watch">${icon('eye')} Watch ${yours.length > 1 ? 'them' : yours[0].you ? 'yourself' : esc(yours[0].name)} fight it</button><button class="btn" data-cuphow="${m.key}|result">Just the result</button></div></div>`;
@@ -3680,7 +3691,7 @@ export class UI {
     } else if (tab === 'champion') {
       const o = ARN.champion(S, id), C = A.champion, f = o.foes[0];
       const about = C.kind === 'beast' ? MONSTERS[C.mid]?.desc : C.about;
-      body = `${o.locked || o.done ? '' : stakeRow('Back yourself:', true)}<div class="qcard"><b>${esc(f.name)}</b><small>${C.kind === 'beast' ? `${esc(MONSTERS[C.mid]?.name || '')}, lv ${f.lvl}` : `${esc(RACES[C.race].name)} ${esc(CLASSES[C.cls].name)}, lv ${f.lvl}`}${f.lvl > C.lvl ? ` <span class="muted">(lv ${C.lvl} when you first came)</span>` : ''}${C.solo ? ' · single combat' : ' · your whole party may face it'}</small><p>${esc(about || '')}</p>
+      body = `${o.locked || o.done ? '' : stakeRow('Back yourself:', true)}<div class="qcard"><b>${esc(f.name)}</b><small>${C.kind === 'beast' ? `${esc(MONSTERS[C.mid]?.name || '')}, lv ${f.lvl}` : `${esc(RACES[C.race].name)} ${esc(CH.className(C.cls, C))}, lv ${f.lvl}`}${f.lvl > C.lvl ? ` <span class="muted">(lv ${C.lvl} when you first came)</span>` : ''}${C.solo ? ' · single combat' : ' · your whole party may face it'}</small><p>${esc(about || '')}</p>
         <p>${r.champ ? `You have beaten the champion ${r.champ === 1 ? 'once' : r.champ + ' times'}. A rematch pays ${pays(o)}.` : `The first to beat the champion wins ${pays(o)}.`}</p>
         <button class="btn primary" data-champ ${o.locked || o.done ? 'disabled' : ''}>${o.locked ? esc(o.locked) : o.done ? (o.again - d <= 1 ? 'The champion fights again tomorrow' : `The champion fights again in ${o.again - d} days`) : 'Challenge the champion'}${o.locked || o.done ? '' : chip('champ', o.foes, o.solo)}</button></div>
         ${(() => {
@@ -4701,6 +4712,7 @@ export class UI {
   }
 }
 installCoopUI(UI); // the co-op screens (ui/coopui.js)
+if (OVERHAUL) NC.installMoved(UI); // a save changed over to the class tree (ui/newcreate.js)
 if (OVERHAUL) installMentorPage(UI); // who teaches (ui/mentorpage.js)
 installMenuHub(UI); // the menu as pictures, and Back (ui/menuhub.js)
 // A mentor's test (ui/trials/), fetched when the first one begins. o: { id, tier, cls, npc, done(res), left() }

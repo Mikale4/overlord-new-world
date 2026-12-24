@@ -14,7 +14,7 @@
 // This file is the rules (tested in tests/wteams.test.mjs); game/wteams.js puts the teams in the world and talks for
 // them.
 import { RACES } from '../data/races.js';
-import { CLASSES } from '../data/classes.js';
+import * as CH from '../rpg/character.js';
 import { ITEMS } from '../data/items.js';
 import { RNG, hashStr } from '../core/math.js';
 import { GEN_COUNT, genLevel, genName, genMembers } from '../game/pghouse.js';
@@ -323,7 +323,7 @@ export function greeting(P, st, t, you) {
 }
 // Who they are, told by one of them.
 export function aboutText(P) {
-  const L = leader(P), ms = P.members.map((m) => `${m.name}, a ${RACES[m.race]?.name || m.race} ${CLASSES[m.cls]?.name || m.cls} (level ${m.lvl}), who ${m.quirk}`);
+  const L = leader(P), ms = P.members.map((m) => `${m.name}, a ${RACES[m.race]?.name || m.race} ${CH.className(m.cls, m)} (level ${m.lvl}), who ${m.quirk}`);
   return `"We're ${P.name}. ${first(L.name)} leads us, for all the good it does." ${ms.join('; ')}. They are a ${TEMPERS[P.temper].name.toLowerCase()} lot: a team that ${TEMPERS[P.temper].words}.`;
 }
 // What they are after, and how far they have got with it.

@@ -20,11 +20,11 @@ import { ELEMENTS, WYRM_FORMS, formOf } from '../data/wyrm.js';
 import { WAS } from '../data/tree.js';
 import { DARK, treeOptions } from '../data/treekit.js';
 import { suitMods, setLines } from './sets.js';
-import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor, roadOf, roadStep, levelsAs, taught, ownSet } from './tree.js';
+import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor, roadOf, roadStep, levelsAs, taught, ownSet, mentorsOf, teach } from './tree.js';
 import { EVOLVES } from '../data/guests.js';
-import { guestOf } from '../data/follows.js';
+import { guestOf, KIND_SETS } from '../data/follows.js';
 import { artsOf } from './arts.js';
-export { growthOf, swapKits, treePlan, levelsAs };
+export { growthOf, swapKits, treePlan, levelsAs, lineLevels, mentorsOf, mainJob, teach };
 import { uqId, uniqueMods, uniqueState, talentOf, TALENTS, furState, ORE_FUR, oreTierOf } from '../data/unique.js';
 export { uqId, uniqueState, talentOf, TALENTS, furState, ORE_FUR, oreTierOf };
 // The party's purse (copper), for a frost dragon's hoard (data/unique.js hoardPct): game.js sets it to read S.coin.
@@ -83,6 +83,7 @@ export function newCharacter(o) {
     bio: o.bio || '', personality: o.personality || '', tactic: o.tactic || 'balanced', injured: 0,
     rolls: {}, rollSeed: o.rollSeed ?? Math.floor(Math.random() * 2 ** 31),
   };
+  if (OVERHAUL && c.isPlayer) c.tv = 1; // (made in the class tree: rpg/moveover.js has nothing to change over)
   if (o.fixedKit) c.fixedKit = true; // a story character: its classes teach what the story gives it, not a roll
   if (c.race === 'human') { const t = o.talent && TALENTS[o.talent] ? o.talent : talentOf(c); if (t) c.talent = t; } // Born Talent (data/unique.js), settled at birth
   c.born = { ...attrs }; // the attributes it began with: what is above them was spent from attribute points (refundAttrs)
@@ -904,6 +905,7 @@ export const classAllowed = (race, id) => !(RACES[race]?.noClass || []).includes
 export const KIND_CLASSES = {
   fog_knight: ['warrior', 'fighter', 'samurai', 'death_knight', 'knight', 'dark_knight', 'berserker', 'dread_knight', 'flamberge_knight', 'swordmaster', 'sword_saint'],
 };
+if (OVERHAUL) KIND_CLASSES.fog_knight = KIND_SETS.fog_knight; // (the same rule in the class tree: data/follows.js)
 KIND_CLASSES.hollow_marshal = KIND_CLASSES.fog_knight;
 // The karma such a kind has (and never more): a Fog Knight is dark enough for the Dark Knight's karma (-150 or lower)
 export const KIND_KARMA = { fog_knight: -200, hollow_marshal: -200 };
@@ -935,7 +937,7 @@ export function classPlan(c, first, known = null) {
 // bogloid) keeps the racial classes it always had, after the job's base.
 export function worldRoad(c, olds, known = null) {
   let road = roadOf(c, olds);
-  if (known) road = road.filter((k) => { const T = CLASSES[k].tree; return (T.side === 'race' && T.step === 'base') || T.free || taught(c, k, { taught: known }) || c.classes?.[k] > 0; });
+  if (known) road = road.filter((k) => { const T = CLASSES[k].tree; return (T.side === 'race' && T.step === 'base') || T.free || taught(c, k, { taught: known, hired: true }) || c.classes?.[k] > 0; });
   const race = classRace(c), R = RACES[race];
   if (road.some((k) => CLASSES[k].tree.side === 'race') || !R?.racial) return road;
   const fams = new Set(road.slice(0, 1).map((k) => FAMILY[k])), mine = R.racial.filter((k) => CLASSES[k] && !classBar(c, k));
@@ -1126,7 +1128,8 @@ export function addClassLevel(c, id, initial = false, choose = null) {
 // Use the normal grant order on a draft. Each selection can change which
 // options are fresh in later slots. No random draw or level payment on cancel.
 // A class that chooses (data/classes.js choose: the Bard) needs no Seal of Choice and spends none.
-export const choosesFree = (cls) => !!CLASSES[cls]?.choose;
+// (the class tree, the owner's rule: every skill and passive any class teaches is chosen, never rolled)
+export const choosesFree = (cls) => !!CLASSES[cls] && (OVERHAUL || !!CLASSES[cls].choose);
 export function pickLevel(c, cls, inv, picks = {}, confirm = false) {
   const free = choosesFree(cls);
   if ((!free && !invCount(inv,'seal_choice')) || !(rollsOn(c) || CLASSES[cls]?.tree) || !(c.pendingLevels>0)) return null; // (the class tree's are chosen for everyone, the story's people too)
@@ -1222,9 +1225,11 @@ export function unmakeLevels(c, o = {}) {
   refundAttrs(c, o.guess);
   const part = (v, m) => (m > 0 ? clamp(v / m, 0, 1) : 1);
   const fr = { hp: part(c.hp, b.maxHp), mp: part(c.mp, b.maxMp), sp: part(c.sp, b.maxSp) };
+  if (OVERHAUL) for (const k of Object.keys(c.classes)) teach(c, k); // (what they held they have learned, whoever taught it)
   c.classes = {};
   c.grow = Object.fromEntries(ATTRS.map((a) => [a, 0]));
   // the dice are cast again: every level chosen anew rolls anew
+  if (OVERHAUL) { c.rolls = {}; c.picked = {}; } // (everyone's are chosen there, the story's people's too)
   if (rollsOn(c)) { const t = talentOf(c); if (t) c.talent = t; c.rolls = {}; c.rollSeed = Math.floor(Math.random() * 2 ** 31); c.rolledOld = 2; } // a Born Talent is kept
   c.pendingLevels += n;
   const a = derived(c);
@@ -1232,6 +1237,13 @@ export function unmakeLevels(c, o = {}) {
   clampVitals(c);
   return n;
 }
+
+// Someone who comes to you with their levels already taken (made, hired, won over, or changed over from the old classes)
+// has the classes their life gave them; which of the classes open to them each level goes into is yours to choose (the
+// owner's rule), so once, at no cost, every level can be given back to be chosen again. (Their skills the dice filled are
+// chosen one by one from the sheet: unchosenSlots.)
+export function lateChoice(c) { if (OVERHAUL && !c.isPlayer && c.anew == null && totalLevel(c) > 1) c.anew = 1; return c; } // (0: done)
+export const canChooseAnew = (c) => OVERHAUL && !!c?.anew && totalLevel(c) > 0;
 
 // The race a racial class belongs to: its own race requirement, or that of the class it grows from.
 // A race's whole racial line: its own racial classes and every branch that grows from them (the vampire's: Vampire,
@@ -1300,11 +1312,12 @@ export function changeRace(c, race) {
 // rolled again. Job levels stay as they are.
 export const FALL_KARMA = -150;
 export const FALL_OF = { angel: 'fallen_angel', archangel: 'fallen_archangel', principality: 'lord_of_the_fall', dominion: 'knight_of_ruin', virtue: 'apostate' };
+export const fallOf = () => (OVERHAUL ? { ...FALL_OF, ...TREE_FALL } : FALL_OF); // what each of an angel's classes becomes
 export const canFall = (c) => c?.race === 'angel' && !c.monster && (c.karma || 0) <= FALL_KARMA;
 export function fall(c) {
   if (!canFall(c)) return 'Only an angel whose karma has sunk to −150 or lower can fall.';
   c.grow ||= {};
-  for (const [from, to] of Object.entries(OVERHAUL ? { ...FALL_OF, ...TREE_FALL } : FALL_OF)) {
+  for (const [from, to] of Object.entries(fallOf())) {
     const lv = c.classes[from] || 0;
     if (!lv) continue;
     for (const [a, g] of Object.entries(growthOf(CLASSES[from], c))) c.grow[a] = (c.grow[a] || 0) - g * lv;
@@ -1698,8 +1711,8 @@ export function itemStats(it, grow = 1, c = null) {
     // the story's items with a choice in them (game.js specialUse): what each one does, on its card
     const SPECIAL = {
       othersex: ['the drinker becomes the other sex: body, face and voice. Race, levels, name, skills and memories stay', 'Who can drink it', 'you, or anyone with you, but not the story\'s own people or monsters; another draught turns it back'],
-      rebirth: ['the one it is burned for becomes a race of your choosing. Job levels stay; racial levels the new race cannot hold are unmade, to be chosen again', 'Who', 'you, or anyone with you of the peoples (not the story\'s own); it burns once'],
-      seeds: ['the one who takes them becomes a race of your choosing. Job levels stay; racial levels the new race cannot hold are unmade, to be chosen again', 'Who', 'you, or anyone with you of the peoples (not the story\'s own); used up'],
+      rebirth: ['the one it is burned for becomes a race of your choosing. Job levels stay; racial levels the new race cannot hold are unmade, to be chosen again', 'Who', 'you, or anyone with you of a playable race (not the story\'s own); it burns once'],
+      seeds: ['the one who takes them becomes a race of your choosing. Job levels stay; racial levels the new race cannot hold are unmade, to be chosen again', 'Who', 'you, or anyone with you of a playable race (not the story\'s own); used up'],
       caloric: [`ask it for one of: ${CALORIC_ASKS.map((a) => a.label.toLowerCase()).join('; ')}`, 'Used up', 'either way'],
       exchange: [`turns one thing you carry that was never alive (metal, stone, gems, glass, potions) into ${Math.round(EXCHANGE_RATE * 100)}% of its value in coin, anywhere`],
       mirror: ['out in the wild, shows every monster band within 300 paces'],
@@ -1817,9 +1830,11 @@ export function disguiseLevel(c) {
   return Math.round(d * 100) / 100;
 }
 
+// A class's name as c bears it (the tree has his and hers: Swordsman, Swordswoman).
+export const className = (id, c) => (CLASSES[id] ? classNameFor(CLASSES[id], c) : id);
 // Short build summary like "Fighter 3 / Mage 2".
 export function buildLabel(c) {
-  return Object.entries(c.classes).sort((a, b) => b[1] - a[1]).map(([k, l]) => `${CLASSES[k]?.name || k} ${l}`).join(' / ') || 'No class';
+  return Object.entries(c.classes).sort((a, b) => b[1] - a[1]).map(([k, l]) => `${className(k, c)} ${l}`).join(' / ') || 'No class';
 }
 
 // Ore-Fed Fur (a quagoa's Unique race passive, data/unique.js): eat one piece of ore or metal from the pack. Only the

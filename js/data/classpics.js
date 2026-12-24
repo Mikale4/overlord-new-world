@@ -81,7 +81,9 @@ const G = {
   gw_wonderland_witch: 'trio|mushroom:red,card:red,moon:gold|90ffb0', ga_phantom_puppeteer: OWN.phantom_puppeteer, gw_wicked_wonder: 'up|spiral:violet|ff70e0', cb_cats_paw: OWN.cats_paw, ca_alley_hunter: 'pair|slash:pink,paw:cat|ff80a0',
   cw_shadow_panther: 'up|panther:night|b060ff', ca_lucky_cat: 'up|bell:gold|ffd070', cw_nine_lives: 'up|lives:nine|ff90b8', ca_moonlight_stray: 'cross|moon:silver,cat:sit|b0c0ff', cw_cheshire: OWN.cheshire_trickster,
 };
-export const CLASS_PICS = { ...J, ...OWN, ...G };
+// The four plain weapons somebody with no trade begins with (data/kits.js PLAIN_KITS; ui/newcreate.js).
+const ARMS = { arm_dagger: 'one|dagger:steel|90a0b8', arm_shortsword: 'one|sword:iron|b0a070', arm_club: 'one|club:wood|a87850', arm_staff: 'one|staff:wood|80a0d0' };
+export const CLASS_PICS = { ...J, ...OWN, ...G, ...ARMS };
 for (const [k, v] of Object.entries(NOW)) CLASS_PICS[k] = J[v] || v;
 export const TREE_PICS = J;
 // 'cross|a:b,c|ffffff' → { layout, parts: [{ kind, metal, extra }], light }

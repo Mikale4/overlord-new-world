@@ -318,6 +318,11 @@ function allowedArmor(c) {
   for (const k of Object.keys(c.classes)) { const cl = CLASSES[k]; if (cl?.armor) r = Math.max(r, ARMOR_RANK[cl.armor]); }
   return r;
 }
+// Rimuru's rule (the owner: "Sword weapons, when equipped with Rimuru, use the intelligence stat instead of any other
+// stat"): in his hands any sword (shortsword, longsword, greatsword, katana) aims and strikes with Intelligence, and he
+// is trained with every one of them.
+export const swordMind = (c) => Object.keys(c?.classes || {}).some((k) => CLASSES[k]?.tempest);
+const trainedWith = (c, W) => allowedWeapons(c).has(W.cls) || (!!W.sword && swordMind(c));
 function allowedWeapons(c) {
   const s = new Set(['simple']);
   for (const k of Object.keys(c.classes)) {
@@ -446,14 +451,15 @@ export function derived(c, ctx = {}) {
   // an Alchemist's thrown brew is chemistry: Intelligence aims it and decides how hard it bites
   // an instrument, a Bard's weapon (data/gear.js), strikes with Charisma (owner's rule); Dexterity still aims it
   // a staff strikes with Intelligence, whoever holds it (owner's rule); Dexterity still aims it
-  const statMod = w.instrument ? mod(A.cha) : W.brew || w.kind === 'staff' ? mod(A.int) : W.magic ? castMod : W.ranged ? mod(A.dex) : finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
+  const mindBlade = !!W.sword && swordMind(c); // a sword in Rimuru's hands: Intelligence aims it and decides how hard it bites
+  const statMod = mindBlade ? mod(A.int) : w.instrument ? mod(A.cha) : W.brew || w.kind === 'staff' ? mod(A.int) : W.magic ? castMod : W.ranged ? mod(A.dex) : finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
 
   // Armour proficiency
   const allowed = allowedArmor(c);
   let worn = ARMOR_RANK.cloth, heaviest = null;
   for (const it of items) if (it.wc && ARMOR_RANK[it.wc] >= worn) { worn = ARMOR_RANK[it.wc]; heaviest = it; }
   const over = Math.max(0, worn - allowed);
-  const prof = allowedWeapons(c).has(W.cls) || W.unarmed || talentOf(c) === 'affinity'; // Item Affinity (Born Talent): any weapon
+  const prof = trainedWith(c, W) || W.unarmed || talentOf(c) === 'affinity'; // Item Affinity (Born Talent): any weapon
   const bodyItem = ITEMS[c.equip.body];
   const unarmored = !bodyItem || bodyItem.wc === 'cloth';
 
@@ -472,7 +478,7 @@ export function derived(c, ctx = {}) {
   let def = sum('def') + (race.def || 0) + P('def') + Math.max(0, mod(A.con)) * 0.5 + L * 0.25;
   if (bodyItem?.boneArmour) def += boneHardness(c); // White Dragon Bone: as hard as the mind it has eaten
   const mdef = 1 + Math.max(0, mod(A.wis)) + L * 0.5 + sum('mdef') + P('mdef');
-  let acc = 75 + (W.brew ? mod(A.int) : W.magic ? castMod : mod(A.dex)) * 2 + bab * 0.8 + (race.acc || 0) + sum('acc') + P('acc') - (prof ? 0 : 15) - over * 6 + (W.acc || 0);
+  let acc = 75 + (mindBlade || W.brew ? mod(A.int) : W.magic ? castMod : mod(A.dex)) * 2 + bab * 0.8 + (race.acc || 0) + sum('acc') + P('acc') - (prof ? 0 : 15) - over * 6 + (W.acc || 0);
   let eva = 5 + mod(A.dex) * 2 + (race.eva || 0) + (ctx.forest ? race.forestEva || 0 : 0) + sum('eva') + P('eva') - over * 8 - heavyPen;
   // a night owl (personality) is sharp after dark and dull by day; ctx.night is only known in battle
   if (P('nightOwl') && ctx.night != null) { if (ctx.night) { acc += 10; eva += 10; } else acc -= 5; }
@@ -536,8 +542,8 @@ export function derived(c, ctx = {}) {
   let offhand = null;
   const offW = offWeaponOf(c);
   if (offW) {
-    const OW = offW.weapon, master = P('twoWeapon') >= 2, oProf = allowedWeapons(c).has(OW.cls);
-    const oStat = OW.ranged ? mod(A.dex) : OW.finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
+    const OW = offW.weapon, master = P('twoWeapon') >= 2, oProf = trainedWith(c, OW);
+    const oStat = OW.sword && swordMind(c) ? mod(A.int) : OW.ranged ? mod(A.dex) : OW.finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
     offhand = {
       id: offW.id, name: offW.name, dmg: offW.dmg, dtype: OW.dtype || 'blunt', vis: OW.vis,
       acc: acc - (W.acc || 0) + (OW.acc || 0) + (prof ? 0 : 15) - (oProf ? 0 : 15) - (master ? 0 : 10),
@@ -1421,7 +1427,7 @@ export function settleGear(c, inv) {
 export function equipWarnings(c, id) {
   const it = ITEMS[id];
   const out = [];
-  if (it?.type === 'weapon' && !allowedWeapons(c).has(it.weapon.cls)) out.push('Not proficient: -15 accuracy');
+  if (it?.type === 'weapon' && !trainedWith(c, it.weapon)) out.push('Not proficient: -15 accuracy');
   if (it?.wc && ARMOR_RANK[it.wc] > allowedArmor(c)) out.push(`Untrained in ${it.wc} armour: accuracy, evasion and spellcasting suffer`);
   return out;
 }
@@ -1466,7 +1472,8 @@ export const resistText = (v) => (v < 0 ? 'absorbs' : v === 0 ? 'immune' : v ===
 // the enchantment keys itemStats has a row of its own for; the rest are shown by a plain row (MOD_NAMES)
 const SHOWN_MODS = new Set(['regen', 'mpRegen', 'drain', 'counter', 'atkPct', 'atkFlat', 'presPct', 'move', 'range', 'mpPct', 'immune', 'bane', 'dmgType', 'undying', 'endless', 'traits', 'ignoreDef', 'natkPct', 'thrall', 'when', 'wor']);
 const MOD_NAMES = { tatkPct: 'Trick power bonus', def: 'Defence', mdef: 'Magic defence', acc: 'Accuracy', eva: 'Evasion', crit: 'Critical chance', fort: 'Fortitude', hpPct: 'Max HP bonus', matkPct: 'Spell power bonus', healPct: 'Healing power bonus', critDmg: 'Critical damage', armorPenalty: 'Armour penalty', killHeal: 'Heal on kill', speed: 'Speed' };
-export function itemStats(it, grow = 1) {
+// (c: whose hands it would be in, when the card is for someone: a sword uses Intelligence in Rimuru's)
+export function itemStats(it, grow = 1, c = null) {
   const out = [], row = (label, value, n, wide) => out.push({ label, value: String(value), n, wide: !!wide });
   if (!it) return out;
   const W = it.weapon;
@@ -1484,7 +1491,7 @@ export function itemStats(it, grow = 1) {
     if (W.pierce) row('Goes through armour', `${Math.round(W.pierce * 100)}% of defence ignored; cannot be deflected`, W.pierce);
     row('Training', TRAINING[W.cls] || W.cls);
     if (it.kind && WEAPONS[it.kind]) row('Type', WEAPONS[it.kind].name); // techniques that need a dagger, a sword, a bow...
-    row('Damage uses', it.instrument ? 'Charisma' : it.kind === 'staff' ? 'Intelligence' : W.magic ? 'Int or Wis (your casting)' : W.ranged ? 'Dexterity' : W.finesse || W.unarmed ? 'Str or Dex, the better' : 'Strength', undefined, true);
+    row('Damage uses', W.sword && swordMind(c) ? 'Intelligence (Rimuru)' : it.instrument ? 'Charisma' : it.kind === 'staff' ? 'Intelligence' : W.magic ? 'Int or Wis (your casting)' : W.ranged ? 'Dexterity' : W.finesse || W.unarmed ? 'Str or Dex, the better' : 'Strength', undefined, true);
   }
   if (it.def) row('Defence', signed(it.def), it.def);
   if (it.mdef) row('Magic defence', signed(it.mdef), it.mdef);
@@ -1609,8 +1616,8 @@ export function itemStats(it, grow = 1) {
 // An item's stats against the one worn in the slot it would go to, row by row: cmp 1 if this item is better
 // in that stat, -1 if worse, 0 if the same, null if it is a trade-off. Stats only the worn item has come last
 // (losing a bonus is worse; losing a penalty, like a tower shield's evasion, is better).
-export function compareItems(it, worn, grow = 1) {
-  const a = itemStats(it, grow), b = itemStats(worn, grow), bm = new Map(b.map((r) => [r.label, r]));
+export function compareItems(it, worn, grow = 1, c = null) {
+  const a = itemStats(it, grow, c), b = itemStats(worn, grow, c), bm = new Map(b.map((r) => [r.label, r]));
   const cmp = (x, y) => (x === undefined || y === undefined ? null : Math.sign(Math.round((x - y) * 1000)));
   const out = a.map((r) => {
     const o = bm.get(r.label);

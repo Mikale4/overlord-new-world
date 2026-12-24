@@ -126,10 +126,18 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Rimuru's swords use Intelligence (#381).** Owner: "Sword weapons, when equipped with Rimuru, use the intelligence stat
+  instead of any other stat that they were using before", after auto-equip kept giving him Strength weapons. `swordMind(c)`
+  (js/rpg/character.js; anyone with `tempest` levels) makes a weapon with `sword: true` (shortsword, longsword, greatsword,
+  katana, main or off hand) take both its accuracy and its damage from Intelligence, and counts him as trained with it.
+  Auto-equip read his classes as a Fighter's and rated him a Defender; he now gets the `spellsword` profile (js/rpg/autogear.js:
+  spell power, then the blow), whose `sword: true` never takes up another kind of weapon and draws a sword if he holds
+  something else. Another profile picked by hand lifts that. The item card says "Damage uses Intelligence (Rimuru)" for him.
+  Test: rimuru.test.mjs.
 - **A staff strikes with Intelligence (#380).** Owner: "staff weapon damage should be based on int". `derived`
   (js/rpg/character.js): `w.kind === 'staff'` makes `statMod` the Intelligence modifier (so `atkFlat` and `patk`; accuracy
   stays Dexterity), whoever holds it, a cleric or a monk too. `itemStats` says "Damage uses Intelligence". Wands are as they
-  were (Int or Wis, your casting). Maces use Strength: Wisdom was tried for an hour and taken back at the
+  were (Int or Wis, your casting). Maces use Strength: Wisdom was tried for a few minutes and taken back at the
   owner's word ("if maces arent only for healing then revert that change"). No weapon type is a healer's own. tests/itemstats.test.mjs.
 - **Asked as it happens, never before (#379).** Owner: "from now on, when an event is scheduled to happen and the player gets
   a pop up about it and teleported to it, it should be when the event happens, not an hour beforehand or anything." A rule for

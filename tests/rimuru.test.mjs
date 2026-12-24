@@ -133,3 +133,36 @@ test('synthesis: each stage brings its band (Black Hole at 75), analyses fuse th
   assert.ok(c.learned.every(k=>ABILITIES[k]&&!ABILITIES[k].superTier));
   assert.equal(c.learned.length,new Set(c.learned).size);
 });
+// The owner's rule: "Sword weapons, when equipped with Rimuru, use the intelligence stat instead of any other stat".
+test('swords in his hands use Intelligence, and auto-equip keeps a sword there',async()=>{
+  const {ITEMS}=await import('../js/data/items.js');
+  const AG=await import('../js/rpg/autogear.js');
+  const grown=(lvl)=>{const c=spawnRimuru(world()).traveler;const at=[1,5,15,30,50,75,100];while(CH.totalLevel(c)<lvl){const n=CH.totalLevel(c)+1;assert.ok(CH.addClassLevel(c,'tempest_'+at.findLast(l=>n>=l),true));}return c;};
+  const c=grown(40),other=CH.newCharacter({id:'player',name:'P',race:'human',sex:'m',cls:'fighter'});
+  const swing=(who,id,attr,n)=>CH.derived({...who,equip:{...who.equip,main:id,off:null},attrs:{...who.attrs,[attr]:who.attrs[attr]+n}});
+  for(const id of Object.keys(ITEMS).filter(i=>ITEMS[i].weapon?.sword)){
+    const base=swing(c,id,'str',0),int=swing(c,id,'int',10);
+    assert.equal(int.atkFlat-base.atkFlat,5,id);assert.ok(Math.abs(int.acc-base.acc-10)<1e-9,id);
+    for(const a of ['str','dex','wis']){assert.equal(swing(c,id,a,10).atkFlat,base.atkFlat,id+a);assert.equal(swing(c,id,a,10).acc,base.acc,id+a);}
+    assert.ok(base.prof,id+' trained');
+    const use=(who)=>CH.itemStats(ITEMS[id],1,who).find(r=>r.label==='Damage uses').value;
+    assert.equal(use(c),'Intelligence (Rimuru)');assert.ok(!/Int/.test(use(other)));
+  }
+  // nobody else's swords change, nor his other weapons
+  assert.equal(swing(other,'katana_steel','int',10).atkFlat,swing(other,'katana_steel','int',0).atkFlat);
+  assert.equal(swing(c,'mace_crude','int',10).atkFlat,swing(c,'mace_crude','int',0).atkFlat);
+  assert.equal(AG.autoProfile(c),'spellsword');
+  // from a pack with stronger staves, daggers and maces in it he takes the sword; without one he keeps what he has
+  const A=AG.autoCfg({}),pack=['staff_magus','staff_winter','viper_fang','mace_crude','katana_steel','shortsword_crude'].map(id=>({id,n:1}));
+  c.equip.main='staff_magus';
+  const to=(who,inv)=>AG.planEquip([who],inv,A).rows[0].to.main;
+  assert.equal(to(c,pack),'katana_steel');
+  c.equip.main='katana_steel';
+  assert.equal(to(c,pack.filter(x=>!ITEMS[x.id].weapon.sword)),'katana_steel');
+  assert.equal(AG.gearFor(c,pack,A).get('staff_magus').gain,0);
+  assert.equal(AG.explainGain(c,A,'staff_magus'),null);
+  assert.ok(!AG.upgradesIn([c],pack,A).has('staff_magus'));
+  // the player can still choose another profile for him
+  A.chars.rimuru.profile='arcanist';
+  assert.match(ITEMS[to(c,pack)].kind,/staff/);
+});

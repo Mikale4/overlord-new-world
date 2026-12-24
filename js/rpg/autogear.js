@@ -40,10 +40,13 @@ export const PROFILES = {
   healer: { name: 'Healer', desc: 'Healing power and MP, and lasting the fight.', w: W({ heal: 3, mp: 1.5, mdef: 0.8, hp: 0.9, def: 0.6, eva: 0.4, sustain: 1, pres: 0.3, fail: 2, resist: 0.4 }) },
   druid: { name: 'Nature caster', desc: 'Nature power and healing, MP to cast them.', w: W({ natk: 2.5, heal: 1, mp: 1.5, mdef: 0.8, hp: 0.9, def: 0.5, eva: 0.4, sustain: 1, fail: 2, resist: 0.4 }) },
   bard: { name: 'Bard', desc: 'Presence for songs and words, then staying alive.', w: W({ pres: 3, mp: 0.3, hp: 0.8, def: 0.5, eva: 0.7, atk: 0.6, mdef: 0.5, sustain: 0.6, fail: 1 }) },
+  // spell and blade both, and only ever a sword in hand (bladeOnly): Rimuru, whose swords strike with Intelligence
+  spellsword: { name: 'Magic swordsman', desc: 'Spell power first, then the blow of the blade. Only ever takes up a sword.', sword: true, w: W({ matk: 3, atk: 2, mp: 1, mdef: 0.8, hp: 1, def: 0.6, eva: 0.6, move: 0.8, sustain: 1, fail: 2, resist: 0.4 }) },
   balanced: { name: 'Balanced', desc: 'A little of everything.', w: W({ atk: 1.5, def: 1, mdef: 0.7, eva: 0.7, hp: 1, mp: 0.5, matk: 0.7, natk: 0.4, heal: 0.4, pres: 0.3, move: 0.8, sustain: 0.8, resist: 0.5, fort: 0.4, fail: 0.5 }) },
 };
 // The profile a character's classes call for.
 export function autoProfile(c, d = CH.derived(c)) {
+  if (CH.swordMind(c)) return 'spellsword'; // Rimuru (his evolutions are no class the lists below know)
   const top = Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1])[0]?.[0];
   // a ranger or gunner fights at range whatever is in hand now; anyone else holding a bow fights as an archer too
   const st = charAI(c.classes, d.ranged || top === 'ranger' || top === 'gunner');
@@ -112,6 +115,9 @@ export function weightsFor(A, c) {
   const id = cc.profile === 'auto' || !PROFILES[cc.profile] ? autoProfile(c) : cc.profile;
   return { id, w: PROFILES[id].w };
 }
+// Is this weapon one a sword-only profile (PROFILES.sword) leaves alone?
+const isSword = (id) => !!ITEMS[id]?.weapon?.sword;
+const notHisBlade = (A, c, id) => ITEMS[id]?.type === 'weapon' && !isSword(id) && !!PROFILES[weightsFor(A, c).id]?.sword;
 export function score(c, w, equip = c.equip) {
   const sim = equip === c.equip ? c : { ...c, equip };
   const v = statVector(sim, CH.derived(sim));
@@ -140,7 +146,7 @@ export function shelfGear(chars, A, id) {
 // counted as Presence: SONG_GEAR). null if it cannot be worn.
 export function explainGain(c, A, id) {
   const it = ITEMS[id];
-  if (!c || c.form || !CH.wearsGear(c) || !isEquip(it)) return null;
+  if (!c || c.form || !CH.wearsGear(c) || !isEquip(it) || notHisBlade(A, c, id)) return null;
   const { id: prof, w } = weightsFor(A, c);
   const da = CH.derived(c), va = statVector(c, da), base = Object.keys(w).reduce((s, k) => s + (w[k] || 0) * (va[k] || 0), 0);
   const slots = it.type === 'acc' ? ['acc1', 'acc2'] : it.type === 'weapon' ? ['main', 'off'] : [CH.slotFor(it, c)];
@@ -212,18 +218,21 @@ function bestFor(c, pool, A) {
   let equip = { ...c.equip };
   const memo = new Map(), sc = (e) => { const k = ORDER.map((s) => e[s] || '').join('|'); if (!memo.has(k)) memo.set(k, score(c, w, e)); return memo.get(k); };
   const before = sc(equip);
+  const blades = !!PROFILES[weightsFor(A, c).id]?.sword;
   const lockedSlot = (s) => cc.locked[s] || ITEMS[equip[s]]?.cursed;
   for (let pass = 0; pass < 4; pass++) {
     let changed = false;
     for (const slot of ORDER) {
       if (lockedSlot(slot)) continue;
       const sim = { ...c, equip };
+      // a sword-only profile with something else in hand (or nothing) takes up a sword, whatever the numbers say
+      const draw = slot === 'main' && blades && !isSword(equip.main);
       const cur = sc(equip);
       let best = null;
       for (const [id, n] of pool) {
         if (n <= 0 || id === equip[slot]) continue;
         const it = ITEMS[id];
-        if (!it || !fitsSlot(it, slot, sim) || !allowed(sim, id, slot, cfg, equip[slot])) continue;
+        if (!it || (blades && it.type === 'weapon' && !isSword(id)) || !fitsSlot(it, slot, sim) || !allowed(sim, id, slot, cfg, equip[slot])) continue;
         if (slot === 'main' && it.weapon?.two && lockedSlot('off') && equip.off) continue;
         let [e, freed] = put(sim, equip, slot, id), s = sc(e), extra = null;
         // a one-handed weapon with the off hand empty: try it with the best shield or off-hand weapon there is
@@ -232,7 +241,7 @@ function bestFor(c, pool, A) {
             const avail = on - (oid === id ? 1 : 0) + (freed.includes(oid) ? 1 : 0);
             if (avail <= 0) continue;
             const sim2 = { ...c, equip: e };
-            if (!fitsSlot(ITEMS[oid], 'off', sim2) || !allowed(sim2, oid, 'off', cfg, null)) continue;
+            if ((blades && ITEMS[oid]?.type === 'weapon' && !isSword(oid)) || !fitsSlot(ITEMS[oid], 'off', sim2) || !allowed(sim2, oid, 'off', cfg, null)) continue;
             const e2 = { ...e, off: oid }, s2 = sc(e2);
             if (s2 > s) { s = s2; extra = oid; }
           }
@@ -240,7 +249,7 @@ function bestFor(c, pool, A) {
         }
         if (!best || s > best.s) best = { id, s, e, freed, extra };
       }
-      if (best && best.s > cur && gainPct(cur, best.s) >= cfg.minGain) {
+      if (best && (draw || (best.s > cur && gainPct(cur, best.s) >= cfg.minGain))) {
         take(pool, best.id);
         if (best.extra) take(pool, best.extra);
         for (const f of best.freed) give(pool, f);
@@ -309,7 +318,7 @@ export function upgradesIn(chars, inv, A, minGain = 1) {
     const { w } = weightsFor(A, c), base = score(c, w);
     for (const id of new Set(inv.map((s) => s.id))) {
       const it = ITEMS[id];
-      if (!isEquip(it) || out.has(id)) continue;
+      if (!isEquip(it) || out.has(id) || notHisBlade(A, c, id)) continue;
       for (const slot of it.type === 'acc' ? ['acc1', 'acc2'] : [CH.slotFor(it, c)]) {
         if (!slot || charCfg(A, c).locked[slot] || !fitsSlot(it, slot, c) || !allowed(c, id, slot, A.equip, c.equip[slot])) continue;
         const [e] = put(c, c.equip, slot, id);
@@ -328,6 +337,7 @@ export function gearFor(c, inv, A) {
   for (const id of new Set(inv.map((s) => s.id))) {
     const it = ITEMS[id];
     if (!isEquip(it)) continue;
+    if (notHisBlade(A, c, id)) { out.set(id, { ok: !CH.equipProblem(c, id), gain: 0 }); continue; }
     let ok = false, gain = -Infinity;
     const slots = it.type === 'acc' ? ['acc1', 'acc2'] : it.type === 'weapon' ? ['main', 'off'] : [CH.slotFor(it, c)];
     for (const slot of slots) {
@@ -405,6 +415,7 @@ export function planBuy(chars, inv, A, market, coin) {
     const best = (c, x) => {
       const sim = sims.get(c), { w } = weightsFor(A, c), cc = charCfg(A, c), it = ITEMS[x.id];
       const cfgE = { ...A.equip, untrainedWeapons: !cfg.trainedOnly && A.equip.untrainedWeapons, untrainedArmour: !cfg.trainedOnly && A.equip.untrainedArmour };
+      if (notHisBlade(A, c, x.id)) return null;
       const cur = score(sim, w);
       let b = null;
       for (const slot of it.type === 'acc' ? ['acc1', 'acc2'] : it.type === 'weapon' ? ['main', ...(CH.canDualWield(sim) ? ['off'] : [])] : [CH.slotFor(it, sim)]) {

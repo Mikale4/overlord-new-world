@@ -2005,7 +2005,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Auto-equip** (in the pack: you, the selected companion, or the whole party; also at shops; and on the Party,
     Followers and Lair tabs, for each one or the whole group). Each character is
     rated on their own character sheet by a **profile**: Striker, Defender, Archer, Skirmisher, Arcane caster,
-    Healer, Nature caster, Bard or Balanced, chosen from their classes, picked by you, or your own weights on 17
+    Healer, Nature caster, Bard, Magic swordsman (Rimuru's: spell power, then the blade, and only swords, which in his
+    hands aim and strike with Intelligence) or Balanced, chosen from their classes, picked by you, or your own weights on 17
     measures (weapon damage with accuracy and criticals, defence, magic defence, evasion, HP, MP, spell, nature and
     healing power, presence, fortitude, move, range, regeneration and drain, resistances, disguise, spell failure in
     armour). It tries every piece in the pack in every slot, pairs a one-handed weapon with the best shield or

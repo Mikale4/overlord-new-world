@@ -32,7 +32,7 @@ export const ATTR_INFO = {
   str: { ic: 'axe', fam: 'might', d: 'Weapon damage with most melee weapons (a finesse weapon uses the better of Strength and Dexterity).' },
   dex: { ic: 'bow', fam: 'swift', d: 'Accuracy, Evasion, Speed and critical chance; damage with ranged weapons; a little SP.' },
   con: { ic: 'heart', fam: 'life', d: 'HP, more of it with every level; SP, Defence and Fortitude.' },
-  int: { ic: 'book', fam: 'arcane', d: 'Arcane spell power, and the aim of arcane magic. Weapon damage with a staff.' },
+  int: { ic: 'book', fam: 'arcane', d: 'Arcane spell power, and the aim of arcane magic. Weapon damage with a staff, and with a sword in Rimuru\'s hands.' },
   wis: { ic: 'eye', fam: 'holy', d: 'Magic defence, Healing power and Nature power; the aim of divine and nature magic.' },
   cha: { ic: 'crown', fam: 'fate', d: 'Presence: what a Bard\'s songs and a Spiritualist\'s worship work with. Weapon damage with a Bard\'s instrument.' },
 };

@@ -1668,15 +1668,15 @@ export class UI {
   // The item's full stats as a grid.
   // World Savior's numbers as it has grown (data/canon_items.js saviorMul; the club's count, game.js saviorSync)
   saviorGrow() { return saviorMul({ saviorBlows: this.g.S.saviorBlows || 0 }); }
-  itemStatsHTML(it) {
-    const rows = CH.itemStats(it, this.saviorGrow());
+  itemStatsHTML(it, c = null) {
+    const rows = CH.itemStats(it, this.saviorGrow(), c);
     return rows.length ? `<div class="istats">${rows.map((r) => `<div class="${r.wide ? 'wide' : ''}"><span>${esc(r.label)}</span><b>${esc(r.value)}</b></div>`).join('')}</div>` : '';
   }
   // The item beside the one worn in the slot it would go to: each stat with ▲ (this one is better) or ▼ (worse).
   itemCompareHTML(c, it) {
     const slot = CH.slotFor(it, c), worn = ITEMS[c.equip[slot]];
-    if (!worn) return `${this.itemStatsHTML(it)}<p class="muted">${esc(c.name)} has nothing in the ${esc((CH.SLOT_NAMES[slot] || slot).toLowerCase())} slot now.</p>`;
-    const rows = CH.compareItems(it, worn, this.saviorGrow());
+    if (!worn) return `${this.itemStatsHTML(it, c)}<p class="muted">${esc(c.name)} has nothing in the ${esc((CH.SLOT_NAMES[slot] || slot).toLowerCase())} slot now.</p>`;
+    const rows = CH.compareItems(it, worn, this.saviorGrow(), c);
     const mark = (x) => (x === 1 ? ' ▲' : x === -1 ? ' ▼' : '');
     const cls = (x) => (x === 1 ? 'up' : x === -1 ? 'down' : '');
     return `<p class="cmp-cap">Compared with <b style="color:${RARITY_COLOR[worn.rarity || 'common']}">${esc(worn.name)}</b>, which ${esc(c.name)} has on now. <span class="up">▲ better</span> · <span class="down">▼ worse</span></p>
@@ -1789,7 +1789,7 @@ export class UI {
       ${it.grade ? `<p class="canon-tag">${it.canon ? 'From the story' : 'Invented'} · ${esc(it.grade)}${it.holder ? ` · held by ${esc(it.holder)}` : ''}${it.charges ? ` · ${CH.chargesLeft(c, id)} of ${it.charges} charges left` : ''}</p>` : ''}
       ${it.desc ? `<p class="idesc">${esc(it.desc)}</p>` : ''}
       ${it.savior ? this.saviorHTML(c) : ''}
-      ${eq && !slot ? this.itemCompareHTML(c, it) : this.itemStatsHTML(it)}
+      ${eq && !slot ? this.itemCompareHTML(c, it) : this.itemStatsHTML(it, c)}
       ${eq && !slot ? this.autoWhyHTML(c, id) : ''}
       ${src.length ? `<div class="isrc">${src.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
       ${it.wc === 'cloth' ? '<p class="muted">Cloth does not count as armour for Unarmoured Discipline.</p>' : ''}
@@ -3298,7 +3298,7 @@ export class UI {
       ${this.shelfHTML(id, sg)}
       ${it.desc ? `<p class="idesc">${esc(it.desc)}</p>` : ''}
       ${tabs ? `<p class="muted">Compare it with what each of you wears:</p>${tabs}` : ''}
-      ${prob ? `<p class="warn">${esc(c === S.player ? 'You' : c.name)}: ${esc(prob)}.</p>${this.itemStatsHTML(it)}` : `${this.itemCompareHTML(c, it)}${this.equipPreviewHTML(c, id)}`}
+      ${prob ? `<p class="warn">${esc(c === S.player ? 'You' : c.name)}: ${esc(prob)}.</p>${this.itemStatsHTML(it, c)}` : `${this.itemCompareHTML(c, it)}${this.equipPreviewHTML(c, id)}`}
       ${warn.map((x) => `<p class="warn">${esc(x)}</p>`).join('')}
       ${o.later ? `<p class="muted">${esc(o.later)}</p>` : ''}
       <p>Buy it${prob ? '' : `, to put on ${esc(who)} or keep`}?</p>

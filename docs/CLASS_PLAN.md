@@ -331,21 +331,26 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   | Frieren | 80 (the rest is Arcane Magic Caster 15, Archmage 5, Warrior 1, Alchemist 1) | (suggested) Flamme's Apprentice 15 as her first class, Demon Slayer 5 as her last: 100 |
   | Rudeus | 85 (the rest is Arcane Magic Caster 15) | (suggested) Water Mage 15 as his first class: 100 |
   Whatever the generic classes gave them (spells, and Frieren's +10% HP from Warrior) moves into the new ones, so nobody gets weaker.
-- **Story companions get only classes that make sense for them,** in a fixed build to level 100: their levels go in by themselves, with no
-  mixing. (suggested) What each is built around:
-  | Who | Line |
-  |---|---|
-  | Brain | **100:** Swordsman 15, Samurai 10, Duelist 10, Sword Saint 5; Warrior 15; Thief 15 (his years with a band that robbed the roads); Human 15, Survivor 10, Immortal 5 |
-  | Clementine | Thief, Assassin, Nightblade |
-  | Hamsuke | her own beast line, and Warrior |
-  | Zenberu | Martial Artist, Monk, Enlightened One, and his lizardman line |
-  | Hekkeran | Warrior, Weapon Master, Thousand Arms |
-  | Imina, Lukrut | Ranger, Sharpshooter, Skypiercer |
-  | Roberdyck | Cleric, Priest, Saint |
-  | Arche, Ninya | Arcane Mage, Elemental Mage, Archmage |
-  | Peter | Knight, Defender, Aegis |
-  | Dyne | Druid, Shaman, Spiritwalker |
-  | Gondo | Dwarf, Runesmith, Runelord, and Engineer, Artificer, Forgemaster |
+- **Story companions follow the same rules as players and created characters** (the owner's rule): several maxed base classes, advancements
+  from one base only (all three may be mastered), one true awakening, one race line. They get only classes that make sense for them, in a
+  fixed build to level 100, and their levels go in by themselves.
+- Every build below is 100: the race line 15 + 10 + 5, the job line 15 + 10 + 10 + 5, and two more bases of 15. (Draft but for Brain's.)
+  Hamsuke's and Zenberu's race lines use the names their races' classes have today, at the new sizes; Imina, half elf, takes the Elf line.
+  | Who | Race line | Job line | Other bases |
+  |---|---|---|---|
+  | Brain (approved) | Human, Survivor, Immortal | Swordsman; Samurai + Duelist; Sword Saint | Warrior, Thief |
+  | Clementine | Human, Champion, Heroine | Thief; Assassin + Phantom Thief (she stole the Crown of Wisdom); Nightblade | Swordsman, Warrior |
+  | Hamsuke | Magical Beast, Warbeast, Elder Beast | Warrior; Warlord + Berserker; Conqueror (she ruled the south of the forest) | Knight, Druid |
+  | Zenberu | Lizardman Warrior, Lizardman Champion, Lizardman Elder | Martial Artist; Monk + Brawler; Enlightened One | Warrior, Ranger |
+  | Hekkeran | Human, Survivor, Immortal | Warrior; Weapon Master + Warlord; Thousand Arms | Swordsman, Thief |
+  | Imina | Elf, Wood Elf, Forest Queen | Ranger; Sharpshooter + Beast Tamer; Skypiercer | Thief, Druid |
+  | Roberdyck | Human, Champion, Hero | Cleric; Priest + Exorcist; Saint | Knight, Alchemist |
+  | Arche | Human, Gifted, Demigoddess | Arcane Mage; Elemental Mage + Illusionist; Archmage | Seer (her eyes see magic), Alchemist |
+  | Ninya | Human, Gifted, Demigod | Arcane Mage; Elemental Mage + Chronomancer; Archmage | Red Mage, Alchemist |
+  | Peter | Human, Champion, Hero | Knight; Defender + Paladin; Aegis | Swordsman, Warrior |
+  | Lukrut | Human, Survivor, Immortal | Ranger; Sharpshooter + Beast Tamer; Skypiercer | Thief, Bard |
+  | Dyne | Human, Survivor, Immortal | Druid; Shaman + Summoner; Spiritwalker | Cleric, Alchemist |
+  | Gondo | Dwarf, Runesmith, Runelord | Engineer; Artificer + Machinist; Forgemaster | Warrior, Thief |
 - Those already with a player change over at the same level, keeping their gear and what they learned.
 
 ## Still to do

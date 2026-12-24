@@ -8,5 +8,6 @@
 //   quests: [[spec, title, ask, done, extra]] (specs: sim/mentors.js "What they ask") · test: [ask, passed, failed] · taught
 //   wake: { title, steps: [[spec, ask, done, extra]], test, taught }
 import base from './mentors/base.js';
+import fighters from './mentors/fighters.js';
 
-export const WORDS = { ...base };
+export const WORDS = { ...base, ...fighters };

@@ -71,7 +71,22 @@ Golemsmith borrows the piloted-suit idea; Rudeus's own suits stay exactly as the
 - **Wings of Ruin** (Fallen Angel) is recounted so that a full three-class line still opens a battle with six angels.
 - Races taken out of creation can come back as a stage of another race (Doppelganger, Death Knight, Brain Eater).
 
+## Weapons: what each one's damage uses
+| Stat | Weapons |
+|---|---|
+| Strength | Shortsword (Strength only), longsword, greatsword, halberd, axes, spear, mace, club |
+| Half Strength, half Dexterity | Katana |
+| Dexterity | Dagger, whip, knuckles, hand wraps (Dexterity only), bows, guns, kunai, shuriken |
+| Intelligence | Staff, the Alchemist's thrown brews |
+| Intelligence or Wisdom, whichever the wielder casts with | Wand |
+| Charisma | Instruments |
+
+(draft) Eight new kinds, each with the full range from common to three Legendaries and one World weapon: Scepter (Wisdom, holy;
+healers), Rapier (Dexterity, piercing; Duelist), Scythe (the better of Strength and Intelligence, slashing; Grim Reaper, Black
+Mage), Javelin (Dexterity, piercing; Javelineer), Warhammer (Strength, blunt; Engineer, Forge Warrior), Crystal Orb
+(Intelligence, arcane; Seer), Grimoire (Intelligence, arcane; mages), War Fans (Charisma, slashing; Dancer).
+
 ## Still to do
-1. Equipment, class by class and race by race (next with the owner).
+1. Equipment: the eight new weapons, then armour, then what each race's new bodies can wear (next with the owner).
 2. A full pass over classes, races and equipment together, with the owner.
 3. Male and female names in one go. Mentors: who, where and what they ask. Eclipse's place. Existing characters.

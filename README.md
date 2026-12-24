@@ -5699,6 +5699,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   proportions are this game's). They trot with knees and hocks that fold, open
   their jaws to bite, and fall onto their side when they die. "Detailed models" in Settings switches people and
   animals back to the old blocky models.
+- **Bodies that change** (owner's request: racial classes should show the race's evolved model): a human, elf, dark elf,
+  dwarf, goblin, werewolf, dragonoid, slime, vampire, skeleton, zombie, ghost, angel, fallen angel or automaton who takes
+  a racial class above the race's first takes on its body: a Blood Knight's spiked, glowing arms and blood-red mantle, a
+  True Vampire's wings and crown, a Wyrmling's horns, wings and tail. Your own colours, clothes and weapons stay on it. The
+  tile of a racial class on the level-up screen shows you in that body before you choose. With several such classes you
+  stand in the one furthest along. "Evolved bodies" in Settings keeps the body you made instead. (The shapes are this
+  game's own.)
 - **The greater dragons** (owner's request: the dragons who have risen above the rest get a grander, bigger body):
   Olasird'arc Haylilyal, lord of Feo Berkana's frost dragons, Tsaindorcus Vaision, the Platinum Dragon Lord, and a
   dragon you play once it is a Dragon Lord. A third bigger and heavier everywhere than a frost dragon, with its

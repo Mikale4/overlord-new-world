@@ -3,6 +3,7 @@ import {greyratLook} from '../data/greyrat.js';
 import { currentHunt } from '../sim/tempestHunt.js';
 import { TT_ID, ttHauntNow } from '../sim/traptrick.js';
 import { totalLevel } from '../rpg/character.js';
+import { evolvedBody } from '../rpg/bodies.js';
 import { visibleLevel } from '../rpg/presence.js';
 import { THREE } from '../render/renderer.js';
 import { humanoid, randomLook, presetModel, animate, playAction, disposeModel } from '../render/models.js';
@@ -57,9 +58,11 @@ export const kin = (a, b) => { const fa = new Set(a.map(([m]) => familyOf(m))); 
 
 export function lookForChar(c) {
   const it = (s) => ITEMS[c.equip[s]];
-  const w = it('main'), body = it('body'), head = it('head'), off = it('off');
+  const w = it('main'), body = it('body'), head = it('head'), off = it('off'), evo = evolvedBody(c);
   return {
     ...randomLook(c.id, c.race, {}), ...c.look, race: c.race, sex: c.sex,
+    // the body a racial advancement or awakening gives (rpg/bodies.js; data/bodies.js)
+    ...(evo ? { evo } : {}),
     // an Alchemist's brew in the weapon hand (data/items.js BREWS) is drawn as a flask of its colour
     weapon: w?.brew && w.type !== 'weapon' ? 'flask' : w?.vis?.weapon || 'none', metal: w?.brew && w.type !== 'weapon' ? w.brew.col : w?.vis?.metal || 'iron',
     // a robe, gi or silk takes the wearer's dye (a tailor's fitting, rpg/tailor.js), or else the colour of their clothes
@@ -84,7 +87,7 @@ export function lookForChar(c) {
   };
 }
 // c as they would stand with a level in this class: the picture on its level-up tile (ui/ui.js classCard).
-export const bodyWith = (c, cls) => ({ ...c, classes: { ...c.classes, [cls]: Math.max(1, c.classes?.[cls] || 0) } });
+export const bodyWith = (c, cls) => ({ ...c, bodyAs: cls, classes: { ...c.classes, [cls]: Math.max(1, c.classes?.[cls] || 0) } });
 // Party members you made can have their own bodies: golems, beasts, homunculi, imps, the dead.
 export function modelForChar(c) {
   if(c.id==='rudeus') return presetModel(greyratLook(totalLevel(c)));
@@ -95,10 +98,11 @@ export function modelForChar(c) {
 // How someone of the world looks, in full (hair, build and all), for the character they become when they join you with
 // no likeness of their own on record (game.js joinStory; game/raid.js foresightUnit).
 export const worldLook = (n) => randomLook(n.id, n.race || 'human', { sex: n.sex, ...(n.look || {}) });
-export function modelForNPC(n) {
+// c: their record as one of yours, if they are (their body follows their racial classes).
+export function modelForNPC(n, c = null) {
   if (n.preset) return presetModel(n.preset, { seed: n.id, look: n.look });
-  const L = n.look || {};
-  return humanoid(randomLook(n.id, n.race || 'human', { sex: n.sex, ...L }));
+  const L = n.look || {}, evo = c ? evolvedBody(c) : null;
+  return humanoid({ ...randomLook(n.id, n.race || 'human', { sex: n.sex, ...L }), ...(evo ? { evo } : {}) });
 }
 export function modelForMonster(mid) {
   const m = MONSTERS[mid];
@@ -303,7 +307,7 @@ export class Entities {
     const S = this.g.S;
     for (const e of this.list) {
       let m = null;
-      if (e.kind === 'npc' && S?.npcs[e.npcId]) m = modelForNPC(S.npcs[e.npcId]);
+      if (e.kind === 'npc' && S?.npcs[e.npcId]) m = modelForNPC(S.npcs[e.npcId], S.companions?.[e.npcId]);
       else if (e.kind === 'comp' && e.teamUp && S?.npcs[e.compId]) m = modelForNPC(S.npcs[e.compId]);
       else if (e.kind === 'comp' && S?.companions[e.compId]) m = modelForChar(S.companions[e.compId]);
       else if (e.kind === 'clerk') m = this.clerkModel(e.who);

@@ -4,6 +4,8 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
 import { buildFolk, rigFolk, rigTrapTrick, FOLK_S, raceHair, BREW_COL, signatureMesh, clearFolkCache } from './folk.js';
 import { SIGNATURE } from './signature.js';
+import { BODIES } from '../data/bodies.js';
+import { BODY_OPTS, evolvedLook } from './evolve.js';
 import { LOOK, toLin } from './vox.js';
 import { CAST } from '../tt/cast.js';
 export { BREW_COL };
@@ -387,7 +389,7 @@ function folkHumanoid(sp) {
   if (J.tail && L.serpent) root.userData.tailSway = 0.08; // a naga's body below the waist barely sways as it stands
   if (J.wingL) root.userData.wings = [J.wingL, J.wingR];
   if (J.arm2L) root.userData.arms2 = [J.arm2L, J.arm2R];
-  if (J.flames) root.userData.flames = J.flames;
+  if (J.flames || J.orbit) root.userData.flames = J.flames || J.orbit; // (what floats round an awakened body turns about it: render/evolve.js)
   if (sp.bigArm) J.uArmR.scale.setScalar(sp.bigArm); // Zenberu's right arm, far bigger than his left
   addShadow(root, 0.4 * sc * (d.r.big ? 1.15 : 1));
   return root;
@@ -476,6 +478,8 @@ function ttMotion(R, t, dt, state, act) {
 // Build a humanoid. Returns a Group with userData.rig for animation.
 export function humanoid(sp) {
   if (RACE_LOOK[sp.race]?.beast) return dragonModel(sp, { scale: 0.42 * (sp.scale || 1) }); // a dragon or a magical beast you play is drawn as what it is
+  // a racial advancement's or awakening's body (data/bodies.js): their own colours pulled toward it, their size, and what grows on them
+  if (sp.evo) { const { evo, ...born } = sp; sp = BODY_OPTS.on && BODIES[evo] && !sp.canon ? evolvedLook(sp, BODIES[evo]) : born; }
   if (DETAILED) {
     try { const m = folkHumanoid(sp); m.userData.spec = sp; return m; } catch (e) { if (!folkFailed) console.warn('A detailed model failed; that one is drawn the classic way.', sp, e); folkFailed = true; }
   }
@@ -484,7 +488,7 @@ export function humanoid(sp) {
 // The classic blocky body (also the far stand-in for a detailed one on the Fast setting: render/lod.js).
 export function classicHumanoid(sp) {
   const L = RACE_LOOK[sp.race] || RACE_LOOK.human;
-  const scale = (sp.scale || L.scale || 1) * (L.short ? 0.78 : 1);
+  const scale = (sp.scale || L.scale || 1) * (L.short && !sp.grown ? 0.78 : 1) * (sp.scaleUp || 1);
   const legLen = L.short ? 9 : 12, torsoH = 11, torsoW = L.bulky || L.short ? 10 : L.slim ? 7 : 8;
   const armLen = L.short ? 10 : 11, armW = L.bulky ? 4 : 3;
   const key = JSON.stringify(sp);

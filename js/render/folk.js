@@ -4,6 +4,8 @@
 // closed helms, hoods and masks, capes, shields and weapons. The result is wired to the same rig contract as
 // the old blocky models, so models.js animates it unchanged (plus knees and elbows).
 import { NEW_ARMS, newArm } from './newarms.js';
+import { BODIES } from '../data/bodies.js';
+import { evolveFolk } from './evolve.js';
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
 import { PEOPLE } from './people.js';
@@ -127,7 +129,8 @@ function describe(sp, R) {
   const small = (sp.scale || 1) <= 0.72;
   // build: children and small folk use the child's frame; big folk the big one
   let scale = (sp.scale || R.scale || 1);
-  if (race === 'goblin') { L.kid = true; scale = (sp.scale || 1) * 0.95; }
+  if (race === 'goblin' && !sp.grown) { L.kid = true; scale = (sp.scale || 1) * 0.95; }
+  else if (race === 'goblin') scale = 0.94; // a hobgoblin or greater: a man's frame, near a man's height
   else if (race === 'dwarf') { L.big = true; scale *= 0.8; }
   else if (R.stout) { L.big = true; scale *= 0.86; } // a quagoa: broad and low
   else if (race === 'orc' || sp.bulky || R.bulky) { L.big = true; if (race === 'orc') scale = (sp.scale || 1) * 1.04; }
@@ -212,6 +215,7 @@ function describe(sp, R) {
   if (sp.helm === 'maid') { L.dress = sp.armorCol ?? 0x1a1a22; L.shirt = 0xf4f2ee; L.apron = 0xf4f2ee; L.fem = true; L.long = false; L.sleeve = undefined; L.band = undefined; L.trim = 0xf4f2ee; }
   if (sp.helm === 'helm') L.hat = 'helmet';
   if (R.zombie) L.eye = sp.eyes ?? R.eyes;
+  if (sp.scaleUp) scale *= sp.scaleUp; // (an advancement's or awakening's body: data/bodies.js)
   return { L, armor, col, trim: armor === 'darkplate' ? (sp.armorCol != null && sp.armorCol !== 0x24222a ? 0x8a1a1a : ar.trim) : ar.trim, scale };
 }
 
@@ -1455,7 +1459,9 @@ function dressFolk(sp, R, D) {
   else if (sp.cape && !D.L.tabard) { longCape(M, r, sp.cape, D.armor === 'robe' || D.armor === 'priest'); extras.push('cape'); }
   const off = collarW && headOff(sp) ? sp.head : null;
   if (off) detachHead(M, r, off, collarW);
-  return { M, r, lowY: handLow(M, r), extras, off };
+  const lowY = handLow(M, r);
+  if (sp.evo && BODIES[sp.evo]) evolveFolk(M, r, sp, BODIES[sp.evo], extras);
+  return { M, r, lowY, extras, off };
 }
 
 // Groups nested like a model's parts, each joint at its pivot, from meshed parts (data: { parts, order, pivots }).

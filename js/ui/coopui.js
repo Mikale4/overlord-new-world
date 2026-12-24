@@ -159,7 +159,7 @@ export function installCoopUI(UI) {
     const bust = (c) => {
       const f = c.faceOf ? c.faceOf() : c.face || keptFace(c);
       if (!f) throw new Error('No face kept for ' + c.name);
-      return modelForChar({ id: f.id || 'pv_' + c.who, race: f.race, sex: f.sex, look: f.look || {}, equip: f.eq || {}, classes: {}, form: f.form || null, monster: f.monster || null, preset: f.preset || null });
+      return modelForChar({ id: f.id || 'pv_' + c.who, race: f.race, sex: f.sex, look: f.look || {}, equip: f.eq || {}, classes: {}, bodyAs: f.bodyAs, form: f.form || null, monster: f.monster || null, preset: f.preset || null });
     };
     const charRow = (w, c, first) => {
       const sub = [`Lv ${c.lvl}`, c.day ? `Day ${c.day}` : '', c.real > 1 ? this.ago(c.real) : ''].filter(Boolean).join(' · ');

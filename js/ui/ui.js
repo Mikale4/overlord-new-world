@@ -989,6 +989,7 @@ export class UI {
       <label>Colours <select id="cols">${[['vivid', 'Vivid: shaded like Trap Trick, deep creases, brighter light'], ['legacy', 'Legacy colours: the earlier, flatter Overlord look']].map(([v, n]) => `<option ${(s.colours === 'legacy' ? 'legacy' : 'vivid') === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
       <label>Interface <select id="uiskin">${[['nazarick', 'Nazarick: obsidian and gold, rune buttons, a turning magic circle'], ['classic', 'Classic: the earlier plain panels']].map(([v, n]) => `<option ${(s.uiSkin === 'classic' ? 'classic' : 'nazarick') === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
       <label class="chk"><input id="detp" type="checkbox" ${s.detailed !== false ? 'checked' : ''}> Detailed models (people and animals in fine 2.4 cm voxels; off is faster on slow phones)</label>
+      <label class="chk"><input id="evob" type="checkbox" ${s.evolved !== false ? 'checked' : ''}> Evolved bodies (a racial class above the first changes the body: horns, wings, crowns, scales; off keeps the body you made)</label>
       <label class="chk"><input id="fps" type="checkbox" ${s.showFps ? 'checked' : ''}> Show frame rate (at the top: frames a second, the game's own work a frame, the slowest frame, and the graphics setting)</label>
       ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.rimuru ? `<label class="chk"><input type="checkbox" data-add-tempest> Add Rimuru permanently to this save at level 1.</label>` : ''}
       ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.frieren ? `<label class="chk"><input type="checkbox" data-add-guest> Add Frieren permanently to this save. She can claim wilderness chests.</label>` : ''}
@@ -1030,7 +1031,7 @@ export class UI {
         s[key] = typeof def === 'number' ? Number(value) : value;
       }
       s.graphics = $('#gfx', m).value; s.viewDistance = +$('#vd', m).value; s.pixelRatio = +$('#pr', m).value; s.timeScale = +$('#ts', m).value; s.sens = +$('#sens', m).value;
-      s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.colours = $('#cols', m).value; s.uiSkin = $('#uiskin', m).value; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked; s.threatInfo = $('#thr', m).value; s.minimap = $('#mm', m).value; s.showFps = $('#fps', m).checked; s.musicStyle = $('#mstyle', m).value;
+      s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.evolved = $('#evob', m).checked; s.colours = $('#cols', m).value; s.uiSkin = $('#uiskin', m).value; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked; s.threatInfo = $('#thr', m).value; s.minimap = $('#mm', m).value; s.showFps = $('#fps', m).checked; s.musicStyle = $('#mstyle', m).value;
       m.querySelectorAll('[data-vol]').forEach((r) => { s[r.dataset.vol] = +r.value; });
       this.g.saveSettings(); this.g.applySettings();
       this.toast('Settings applied.');

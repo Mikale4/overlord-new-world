@@ -1,6 +1,7 @@
 import { deflateSync, inflateSync, strToU8, strFromU8 } from '../../vendor/fflate/fflate.js';
 import { SHARED, NPC_OWN, ownFlag } from './coopsync.js';
 import { member } from './worldresume.js';
+import { evolvedBody } from '../rpg/bodies.js';
 // The world keeps each member's character (docs/ONLINE.md "Your character on another device").
 //
 // Every player's game saves its own copy of a co-op world (coop.js, Game.save: slot coop_<world id>), on that device
@@ -69,7 +70,7 @@ export function faceOf(P) {
   if (!P || typeof P !== 'object' || typeof P.race !== 'string') return null;
   const eq = {};
   for (const s of FACE_GEAR) if (typeof P.equip?.[s] === 'string') eq[s] = P.equip[s];
-  return cleanFace({ id: P.id, race: P.race, sex: P.sex, look: P.look, eq, form: P.form, monster: P.monster, preset: P.preset });
+  return cleanFace({ id: P.id, race: P.race, sex: P.sex, look: P.look, eq, form: P.form, monster: P.monster, preset: P.preset, bodyAs: evolvedBody(P) || undefined });
 }
 // (a face as it came from a record or the list: only what draws a figure, small) or null
 export function cleanFace(f) {
@@ -83,7 +84,7 @@ export function cleanFace(f) {
   const eq = {};
   for (const s of FACE_GEAR) if (str(f.eq?.[s])) eq[s] = f.eq[s];
   if (Object.keys(eq).length) out.eq = eq;
-  for (const k of ['form', 'monster', 'preset']) if (str(f[k])) out[k] = f[k];
+  for (const k of ['form', 'monster', 'preset', 'bodyAs']) if (str(f[k])) out[k] = f[k];
   return out;
 }
 // A kept character's face: its own, or for a record from before faces were kept, read out of its save (once).

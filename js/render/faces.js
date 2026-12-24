@@ -111,7 +111,7 @@ function frameBust(e) {
   if (e.body && rig?.head && rig.kind !== 'gel' && rig.kind !== 'static') {
     // (o.body) the figure from the knee up, with room for its horns and wings
     box.setFromObject(m); box.getSize(size);
-    const top = box.max.y + ht * 0.04, span = Math.min(top - box.min.y, Math.max((top - box.min.y) * 0.78, Math.min(size.x, ht * 1.3) * 0.86)), d = (span / 2) / Math.tan(THREE.MathUtils.degToRad(12));
+    const top = box.max.y + ht * 0.04, span = Math.min(top - box.min.y, Math.max((top - box.min.y) * 0.66, Math.min(size.x, ht * 1.2) * 0.84)), d = (span / 2) / Math.tan(THREE.MathUtils.degToRad(12));
     e.aim = new THREE.Vector3(0, top - span / 2, 0); e.eye = new THREE.Vector3(0, top - span * 0.42, d + Math.max(0, box.max.z) * 0.6);
     return;
   }

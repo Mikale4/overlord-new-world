@@ -334,6 +334,9 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   Slime 15, Demon Slime 10, Master Slime 5 (body, healing, evolution); Predator 15, Gluttony 10, Beelzebuth 5 (devouring, absorbing skills);
   Great Sage 15, Raphael 5 (magic, MP, fusing skills); Storm Dragon's Friend 20 (black lightning and black flame). It replaces the one road of
   seven stages he has today. He keeps every skill he has and still absorbs skills from monsters. While he wanders alone he grows by himself.
+  **Rimuru and swords (suggested, not answered).** He carries a sword but grows in Intelligence (at level 90: Intelligence 57, Strength 9).
+  Auto-equip does not know his classes, falls back to "fighter" and dresses him as a Defender. The fix: his swords strike with Intelligence,
+  and auto-equip judges him as a magic swordsman (spell power first, swords only). The Magic Swordsman line needs the same rule.
   Whatever the generic classes gave them (spells, and Frieren's +10% HP from Warrior) moves into the new ones, so nobody gets weaker.
 - **Story companions follow the same rules as players and created characters** (the owner's rule): several maxed base classes, advancements
   from one base only (all three may be mastered), one true awakening, one race line. They get only classes that make sense for them, in a

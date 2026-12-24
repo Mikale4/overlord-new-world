@@ -245,7 +245,7 @@ Job advancements (draft, shown to the owner; those in **bold** are story charact
   | Base job | trust 30 | one or two short quests that show what the job is | the mentor's test, made easy: you are new |
   | Advancement | base maxed (15) and trust 30 | about three quests | the mentor's test in full |
   | True awakening | advancement maxed (10), back to the same mentor | one long quest about the mentor's own story | the mentor in the awakened form, or the hardest version of their test |
-- **Not every mentor wants a duel (the owner's rule).** Some test another trait of yours, or set a mini game. Draft of the tests:
+- **Not every mentor wants a duel (the owner's rule).** Some test another trait of yours, or set a mini game. The tests (approved; every one must play well on a phone):
   | Test | What you do | Mentors |
   |---|---|---|
   | Duel | fight them, one against one | Swordsman, Samurai, Warrior, Monk, Brawler, Duelist, Blood Knight, Hobgoblin |
@@ -314,6 +314,13 @@ Draft, shown to the owner:
   world has lost.
 
 Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own in the Great Forest instead.
+
+## Characters that already exist (suggested, not answered)
+- Nobody loses anything. An old character opens the save and finds it as it was, whatever its race or classes.
+- Once, and only if they want it, they may change over: every level comes back, and they pick a new line of the same level without needing
+  mentors for it. After that they play by the new rules. Those who never change over keep the old classes and skills for good.
+- A level 100 build in the new system: the race line (30) + one full job line (50) + 20 more in other base jobs.
+- Guests and people who joined you (Frieren, Trap Trick, Rudeus, Hamsuke, Clementine and the rest) keep what they have.
 
 ## Still to do
 1. (equipment is settled)

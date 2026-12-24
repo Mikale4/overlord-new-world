@@ -18,6 +18,7 @@ import { worshipOf } from '../data/spiritualist.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { WAS } from '../data/tree.js';
 import { DARK, treeOptions } from '../data/treekit.js';
+import { suitMods, setLines } from './sets.js';
 import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor } from './tree.js';
 import { artsOf } from './arts.js';
 export { growthOf, swapKits, treePlan };
@@ -435,7 +436,8 @@ export function passiveStates(c, k, without) {
     const ab = ABILITIES[id], m = ab.mods || {};
     const why = m.when && PASSIVE_WHEN[m.when] ? PASSIVE_WHEN[m.when].test(k) : null;
     const mods = { ...m };
-    if (m.unarmoredDef) mods.def = (mods.def || 0) + Math.max(0, mod(A.dex)) + Math.floor(L / 3); // trained footwork and timing, not magic
+    if (m.unarmoredDef) mods.def = (mods.def || 0) + Math.max(0, mod(A.dex)) + (OVERHAUL && hasTree(c) ? Math.floor(lineLevels(c, 'jb_martial') / 2) : Math.floor(L / 3)); // (under the class tree, by the levels in that job's own line)
+    // trained footwork and timing, not magic
     return { id, name: ab.name, active: !why, why, when: m.when ? PASSIVE_WHEN[m.when]?.text : null, mods };
   });
 }
@@ -492,7 +494,7 @@ export function derived(c, ctx = {}) {
   const offIt = ITEMS[c.equip.off];
   const pstate = passiveStates(c, { A, L, unarmored, body: bodyItem, worn, heaviest, ranged: !!W.ranged, both: !!W.both, kind: W.unarmed ? 'fist' : w.kind || W.kind, two: !!W.two, dual: !!offWeaponOf(c), sword: !!W.sword, gun: !!W.gun, shield: offIt?.type === 'shield', unarmed: !!W.unarmed, thrown: !!W.thrown, knife: w.kind === 'dagger' || w.kind === 'kunai', whip: w.kind === 'whip', weaponName: w.name }, ctx.without);
   // the passives that are switched on, and the enchantments of what is worn (an item's mods work like a passive's)
-  const on = [...pstate.filter((p) => p.active).map((p) => p.mods), ...items.filter((it) => it.mods).map((it) => it.mods), ...uniqueMods(c, purse())]; // a race passive's: Born Talent, Ore-Fed Fur, Dragon's Hoard
+  const on = [...pstate.filter((p) => p.active).map((p) => p.mods), ...items.filter((it) => it.mods).map((it) => it.mods), ...uniqueMods(c, purse()), ...(OVERHAUL ? suitMods(c, !!W.unarmed, L) : [])]; // a race passive's: Born Talent, Ore-Fed Fur, Dragon's Hoard
   const P = (k) => on.reduce((s, m) => s + (typeof m[k] === 'number' ? m[k] : 0), 0);
   const trained = P('armorPenalty') < 0 ? 0.5 : 1;
   const heavyPen = (worn >= ARMOR_RANK.heavy ? 6 : worn >= ARMOR_RANK.medium ? 3 : 0) * trained;
@@ -533,7 +535,7 @@ export function derived(c, ctx = {}) {
   const crit = 5 + (W.crit || 0) + Math.max(0, mod(A.dex)) * 0.5 + sum('crit') + P('crit');
   const critMult = (W.critMult || 1.5) + (race.critDmg || 0) + P('critDmg');
   const move = 4 + (race.move || 0) + P('move') - (over >= 2 ? 1 : 0);
-  const speed = 10 + mod(A.dex) * 1.5 + L * 0.3;
+  const speed = 10 + mod(A.dex) * 1.5 + L * 0.3 + P('speed');
   const range = (W.range || 1) + (W.ranged ? P('range') : 0);
   const resist = { ...(race.resist || {}) };
   // A ward softens what hurts you; it never turns what heals you into harm (negative energy mends the undead, and a
@@ -1523,8 +1525,10 @@ export function itemStats(it, grow = 1, c = null) {
     if (W.pierce) row('Goes through armour', `${Math.round(W.pierce * 100)}% of defence ignored; cannot be deflected`, W.pierce);
     row('Training', TRAINING[W.cls] || W.cls);
     if (it.kind && WEAPONS[it.kind]) row('Type', WEAPONS[it.kind].name); // techniques that need a dagger, a sword, a bow...
-    row('Damage uses', W.sword && swordMind(c) ? 'Intelligence (Rimuru)' : W.stat && !it.instrument ? (() => { const h = OVERHAUL ? handStat(c, W.kind) : null; return h ? `${ATTR_NAMES[h]} (yours to use so: ${classNameFor(CLASSES[mainJob(c)], c)})` : W.stat.length > 1 ? `half ${ATTR_NAMES[W.stat[0]]}, half ${ATTR_NAMES[W.stat[1]]}` : ATTR_NAMES[W.stat[0]]; })() : it.instrument ? 'Charisma' : it.kind === 'staff' ? 'Intelligence' : W.magic ? 'Int or Wis (your casting)' : W.ranged ? 'Dexterity' : W.finesse || W.unarmed ? 'Str or Dex, the better' : 'Strength', undefined, true);
+    row('Damage uses', W.sword && swordMind(c) ? 'Intelligence (Rimuru)' : W.stat && !it.instrument ? (() => { const h = OVERHAUL && c ? handStat(c, W.kind) : null; return h ? `${ATTR_NAMES[h]} (yours to use so: ${classNameFor(CLASSES[mainJob(c)], c)})` : W.stat.length > 1 ? `half ${ATTR_NAMES[W.stat[0]]}, half ${ATTR_NAMES[W.stat[1]]}` : ATTR_NAMES[W.stat[0]]; })() : it.instrument ? 'Charisma' : it.kind === 'staff' ? 'Intelligence' : W.magic ? 'Int or Wis (your casting)' : W.ranged ? 'Dexterity' : W.finesse || W.unarmed ? 'Str or Dex, the better' : 'Strength', undefined, true);
   }
+  const set = OVERHAUL && setLines(it); // (data/sets.js)
+  if (set) { row(`Set: ${set.name}, grade ${['I', 'II', 'III', 'IV', 'V'][it.grade]}`, `2 pieces: ${set.two}`, undefined, true); row('The whole suit', set.all, undefined, true); }
   if (it.def) row('Defence', signed(it.def), it.def);
   if (it.mdef) row('Magic defence', signed(it.mdef), it.mdef);
   if (it.eva) row('Evasion', signed(it.eva), it.eva);

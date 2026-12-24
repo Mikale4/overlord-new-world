@@ -74,7 +74,8 @@ export function passiveText(m, traits = {}) {
   const s = parts.join('; ');
   return m.when ? `${WHEN[m.when] || m.when}: ${s}.` : `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
 }
-function passive(words) {
+const passive = readPassive;
+export function readPassive(words) {
   const mods = {};
   for (const w of words) {
     const t = w.match(/^([a-z]+)([%+-])(-?[\d.]+)$/);

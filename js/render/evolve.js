@@ -45,7 +45,7 @@ const BIT = {
   pan: (g, x, y, z, c, i) => { if (i % 3 === 0) BIT.book(g, x, y, z, 0x6a2a3a); else if (i % 3 === 1) { g.box(x - 2, y, z - 2, x + 2, y, z + 2, 0x7a5032); g.box(x - 2, y, z - 2, x + 2, y + 4, z - 2, 0x8a5e3a); for (const a of [-2, 2]) for (const b of [-2, 2]) g.box(x + a, y - 3, z + b, x + a, y, z + b, 0x5a3a22); } else { g.box(x, y - 1, z, x, y + 4, z, 0xc0c6cc); g.box(x, y - 4, z, x, y - 2, z, 0x4a2e1c); } },
 };
 
-const OPS = {
+export const OPS = {
   // ---- on the head
   horns(M, r, [kind, col, o = {}]) {
     const hd = M.parts.head.grid, { B, HR } = r, k0 = o.size || 1, tip = o.tip ?? tint(col, 0.5), c = (t, C = col) => (t > 0.76 ? tip : t > 0.4 ? C : shade(C, 0.8));

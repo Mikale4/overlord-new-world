@@ -1104,3 +1104,11 @@ table.pgtop tr.ok td { color: var(--good, #9fd89f); }
 .bt-parley-in h3 { margin: 0 0 8px; font-size: 18px; color: #f0d78a; letter-spacing: .03em; }
 .bt-parley-in p { margin: 0 0 14px; line-height: 1.45; font-size: 14px; }
 .bt-parley-b { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+/* what armour gives as a whole: its kind, the mastery, and each set (ui/suit.js) */
+.suit { display: grid; gap: 4px; margin: 8px 0; }
+.suit-row { display: grid; grid-template-columns: minmax(110px, 30%) 1fr; gap: 10px; align-items: start; padding: 5px 9px; border-left: 2px solid rgba(255,255,255,0.12); background: rgba(0,0,0,0.2); font-size: 13px; }
+.suit-row b { color: #8d8577; font-weight: 600; } .suit-row span { color: #8d8577; }
+.suit-row.on { border-left-color: var(--gold, #d8a83a); } .suit-row.on b { color: var(--gold, #d8a83a); } .suit-row.on span { color: inherit; }
+.suit-row em { display: block; font-style: normal; color: #8d8577; } .suit-row em.on { color: var(--text); }
+.pips { display: inline-flex; gap: 3px; margin-left: 5px; vertical-align: middle; } .pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid #8d8577; } .pips i.on { background: var(--gold, #d8a83a); border-color: var(--gold, #d8a83a); }

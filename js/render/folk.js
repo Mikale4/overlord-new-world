@@ -6,6 +6,7 @@
 import { NEW_ARMS, newArm } from './newarms.js';
 import { BODIES } from '../data/bodies.js';
 import { evolveFolk } from './evolve.js';
+import { wearSets } from './setgear.js';
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
 import { PEOPLE } from './people.js';
@@ -1448,8 +1449,8 @@ function dressFolk(sp, R, D) {
   if (wisp) extras.push('tail');
   if (R.serpent) extras.push('tail');
   // headgear
-  if (sp.helm === 'greathelm' || sp.helm === 'horned' || sp.helm === 'momon') closedHelm(M, r, sp.helm, sp.helm === 'greathelm' ? (plate ? tint(D.col, 0.05) : 0xa8aeb6) : sp.helm === 'horned' ? 0x1e1c24 : 0x1a1820, sp.helm === 'greathelm' && sp.cape ? sp.cape : null, race === 'skeleton' || R.zombie ? (R.eyes || 0xff4030) : null);
-  if (sp.helm === 'hood' || sp.helm === 'cowl') hood(M, r, sp.armorCol ?? 0x3a3428, sp.helm === 'cowl', R.eyes, !sp.shadowFace);
+  if (sp.helm === 'greathelm' || sp.helm === 'horned' || sp.helm === 'momon') closedHelm(M, r, sp.helm, sp.helmCol != null ? sp.helmCol : sp.helm === 'greathelm' ? (plate ? tint(D.col, 0.05) : 0xa8aeb6) : sp.helm === 'horned' ? 0x1e1c24 : 0x1a1820, sp.helm === 'greathelm' && sp.cape && !sp.sets?.head ? sp.cape : null, race === 'skeleton' || R.zombie ? (R.eyes || 0xff4030) : null);
+  if (sp.helm === 'hood' || sp.helm === 'cowl') hood(M, r, sp.helmCol ?? sp.armorCol ?? 0x3a3428, sp.helm === 'cowl', R.eyes, !sp.shadowFace);
   if (sp.helm === 'crown') crown(M, r);
   if (sp.helm === 'maid') maidCap(M, r);
   if (sp.helm === 'mask') mask(M, r);
@@ -1457,6 +1458,7 @@ function dressFolk(sp, R, D) {
   if (R.halo && !sp.noHalo) halo(M, r, R.halo === 'cracked');
   if (sp.regalia) { ainzRegalia(M, r, D.col, sp.helm === 'mask'); extras.push('cape'); }
   else if (sp.cape && !D.L.tabard) { longCape(M, r, sp.cape, D.armor === 'robe' || D.armor === 'priest'); extras.push('cape'); }
+  if (sp.sets) wearSets(M, r, sp, extras); // the armour sets (data/sets.js)
   const off = collarW && headOff(sp) ? sp.head : null;
   if (off) detachHead(M, r, off, collarW);
   const lowY = handLow(M, r);

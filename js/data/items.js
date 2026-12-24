@@ -6,6 +6,7 @@ import { defineGear, GEAR_MATS } from './gear.js';
 import { defineCanonGear } from './canon_gear.js';
 import { defineCanonItems } from './canon_items.js';
 import { defineLegends } from './legends.js';
+import { defineSets } from './sets.js';
 import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
 import { AFFIXES, FORGE_SLOTS, FORGED_RE, ESSENCE_RE, groupOf, parseCode, forgeId, forgeParts, essenceId, forgedItem, essenceItem } from './affixes.js';
 
@@ -301,6 +302,7 @@ add('ring_mental', { name: 'Ring of Clear Mind', type: 'acc', slot: 'acc', resis
 defineGear(add, WEAPONS);
 defineCanonGear(add, WEAPONS); // the story's own equipment
 defineCanonItems(add, WEAPONS); // and its other items: World Items, YGGDRASIL tools, the New World's potions
+if (OVERHAUL) defineSets(add); // the class tree's armour sets (data/sets.js)
 defineLegends(add, WEAPONS); // this game's own Legends and World weapons, three and one for every weapon type (data/legends.js)
 
 // Consumables. use: {heal, healPct, mp, sp, cure:[], dmg, dtype, aoe, flee, buff, field, battle}

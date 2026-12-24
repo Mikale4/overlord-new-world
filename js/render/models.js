@@ -6,6 +6,7 @@ import { buildFolk, rigFolk, rigTrapTrick, FOLK_S, raceHair, BREW_COL, signature
 import { SIGNATURE } from './signature.js';
 import { BODIES } from '../data/bodies.js';
 import { BODY_OPTS, evolvedLook } from './evolve.js';
+import { setLook } from './setgear.js';
 import { LOOK, toLin } from './vox.js';
 import { CAST } from '../tt/cast.js';
 export { BREW_COL };
@@ -480,6 +481,7 @@ function ttMotion(R, t, dt, state, act) {
 export function humanoid(sp) {
   if (RACE_LOOK[sp.race]?.beast) return dragonModel(sp, { scale: 0.42 * (sp.scale || 1) }); // a dragon or a magical beast you play is drawn as what it is
   // a racial advancement's or awakening's body (data/bodies.js): their own colours pulled toward it, their size, and what grows on them
+  if (sp.sets) sp = setLook(sp); // the armour sets (render/setgear.js)
   if (sp.evo) { const { evo, ...born } = sp; sp = BODY_OPTS.on && BODIES[evo] && !sp.canon ? evolvedLook(sp, BODIES[evo]) : born; }
   if (DETAILED) {
     try { const m = folkHumanoid(sp); m.userData.spec = sp; return m; } catch (e) { if (!folkFailed) console.warn('A detailed model failed; that one is drawn the classic way.', sp, e); folkFailed = true; }

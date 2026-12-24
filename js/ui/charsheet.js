@@ -8,6 +8,7 @@
 //   - the long lists (spells and skills, passives at work, classes, traits, personality, deeds and crafts) as boxes
 //     that open one at a time below, each with a search or a fold where it is long
 // The level-up choice, the Codexes, the Fall and the dice rows stay in the open: they are things to do.
+import { suitHTML } from './suit.js';
 import { el, esc, $ } from './dom.js';
 import { icon, abilityIcon } from './icons.js';
 import { addFace } from '../render/faces.js';
@@ -165,6 +166,7 @@ export function installCharSheet(UI) {
           ${d.offhand ? `<button class="gcard" data-gear="off">${icon('dagger')}<span><b>${esc(CH.offHit(d, true).name)}</b><small>off hand</small></span></button>` : ''}
           ${d.cast.arcane + d.cast.divine + d.cast.nature ? `<button class="gcard" data-gear="cast">${icon('spark')}<span><b>Casting</b><small>${['arcane', 'divine', 'nature'].filter((k) => d.cast[k]).map((k) => `${k} tier ${CH.maxTier(c, k)}`).join(', ')}</small></span></button>` : ''}
         </div>
+        ${suitHTML(c)}
         ${resist.length || (d.immune || []).length || d.sunWeak || d.armorOver ? `<div class="cs-res">${resist.map((r) => `<span class="rchip ${r.v > 1 ? 'weak' : r.v <= 0 ? 'strong' : ''}">${esc(r.k)} <b>${esc(r.t)}</b></span>`).join('')}${(d.immune || []).map((x) => `<span class="rchip strong">${icon('guard')} immune to ${esc(x)}</span>`).join('')}${d.sunWeak ? '<span class="rchip weak" title="A vampire out in daylight: 15% less damage and defence, shown in the numbers above. A hood that hides your face, shade, a roof or nightfall ends it; in battle it is the Sunlight weakness status.">weakened in sunlight: −15% damage and defence</span>' : ''}${d.armorOver ? '<span class="rchip weak">armour beyond your training</span>' : ''}</div>` : ''}
       </div>`}`;
     body.appendChild(box);

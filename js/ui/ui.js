@@ -1,4 +1,5 @@
 // All screens: title, character creation, HUD, menus, dialogue, shops, crafting, chests, rest, death.
+import { suitHTML } from './suit.js';
 import { el, esc, $ } from './dom.js';
 import { openSoundtrack } from './soundtrack.js';
 import { Game } from '../game/game.js';
@@ -1469,7 +1470,7 @@ export class UI {
     this.selector(body);
     const g = this.g, S = g.S, c = this.charSel();
     const eq = el('div', 'equip');
-    eq.innerHTML = `<h3>${esc(c.name)}'s equipment</h3><div class="slots">${CH.SLOTS.map((s) => { const it = ITEMS[c.equip[s]]; return `<button class="slot ${it ? '' : 'empty'}" data-slot="${s}"><small>${CH.SLOT_NAMES[s]}</small><b style="color:${it ? RARITY_COLOR[it.rarity || 'common'] : ''}">${it ? esc(it.name) : '—'}</b></button>`; }).join('')}</div>
+    eq.innerHTML = `<h3>${esc(c.name)}'s equipment</h3><div class="slots">${CH.SLOTS.map((s) => { const it = ITEMS[c.equip[s]]; return `<button class="slot ${it ? '' : 'empty'}" data-slot="${s}"><small>${CH.SLOT_NAMES[s]}</small><b style="color:${it ? RARITY_COLOR[it.rarity || 'common'] : ''}">${it ? esc(it.name) : '—'}</b></button>`; }).join('')}</div>${suitHTML(c)}
       <p class="muted">Carrying ${CH.invWeight(S.inv).toFixed(1)} / ${g.weightLimit()} (heavier slows you) · ${fmtCoins(S.coin)} · Disguise ${Math.round(CH.disguiseLevel(c) * 100)}%</p>
       <div class="row"><button class="btn" data-autoeq="one" ${g.dressable(c) ? '' : 'disabled'}>Auto-equip ${esc(c.isPlayer ? 'yourself' : c.name)}</button><button class="btn" data-autoeq="all">Auto-equip the party</button><button class="btn" data-autoset>Auto settings…</button></div>
       <div class="row"><button class="btn" data-strip="one" ${g.gearWorn([c]) ? '' : 'disabled'} title="Take off everything ${esc(c.isPlayer ? 'you wear' : c.name + ' wears')} and put it in your pack">Remove</button><button class="btn" data-strip="all" ${g.gearWorn(g.autoMembers('party')) ? '' : 'disabled'} title="Take off everything the whole party wears and put it in your pack">Remove all</button></div>`;

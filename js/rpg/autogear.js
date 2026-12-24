@@ -19,6 +19,8 @@ import { ITEMS, RECIPES, isEquip } from '../data/items.js';
 import { groupOf, onHitsOf } from '../data/affixes.js';
 import { charAI, TRAITS } from './traits.js';
 import { foldPlan, forgeable } from './forge.js';
+import { SETS, SET_SLOTS } from '../data/sets.js';
+import { OVERHAUL } from '../data/overhaul.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const RARITY = ['common', 'fine', 'rare', 'legend', 'divine', 'world'];
@@ -66,13 +68,16 @@ export function statVector(c, d) {
   const hitP = clamp((d.acc - 20) / 100, 0.25, 0.97), critF = 1 + clamp(d.crit, 0, 100) / 100 * Math.max(0, d.critMult - 1);
   let atk = avg * hitP * critF * (1 + 0.5 * ((d.pierce || 0) + (d.ignoreDef || 0)));
   for (const h of onHitsOf(d)) atk += h[1] * 10;
+  // the class tree's battle passives, from an armour set (rpg/sets.js) or a class: roughly what each comes to in a fight
+  const X = d.art || {}, x = (k) => X[k] || 0;
+  const hitK = 1 + x('skillPct') * 0.7 + x('momentum') * 2 + x('opener') * 0.3 + x('finisher') * 0.25 + x('exploit') * 0.5 + x('packDmg') + x('lone') * 0.3 + x('farDmg') * 2 + x('runDmg') * 2 + x('echo') * 0.4 + x('areaPct') * 0.3 + x('bigDmg') * 0.4 + x('lastStand') * 0.35 + x('dotPct') * 0.25 + x('ailPct') * 0.2 + x('fresh') * 0.4 + x('thrift') * 0.2;
   const o = CH.offHit(d, true);
   if (o) atk += ((o.dmg[0] + o.dmg[1]) / 2) * clamp((o.acc - 20) / 100, 0.25, 0.97);
   // each kind of damage taken: 1 is normal, 0.5 half, 0 none, below 0 healed by it
   const resist = Object.values(d.resist || {}).reduce((s, v) => s + clamp(1 - v, -1, 1.5), 0) * 4 + (d.immune?.length || 0) * 1.5;
   return {
     // an instrument's trait (rpg/traits.js) is worth Presence to someone with songs to sing
-    atk, def: d.def, mdef: d.mdef, eva: d.eva, hp: d.maxHp / 8, mp: d.maxMp / 8, matk: d.matk, natk: d.natk, heal: d.heal, pres: d.pres + (c.classes?.bard ? songGear(d.traits) : 0), fort: d.fort,
+    atk: atk * hitK, def: d.def + x('dmgRed') * 60 + x('cover') * 25 + x('thorns') * 15 + x('hardy') * 12, mdef: d.mdef, eva: d.eva, hp: d.maxHp / 8, mp: (d.maxMp / 8) * (1 + x('thrift')), matk: d.matk * hitK, natk: d.natk * hitK, heal: d.heal * (1 + x('fresh') * 0.4 + x('thrift') * 0.2), pres: d.pres + x('inspire') * 60 + x('summonPct') * 20 + x('tenacity') * 8 + x('first') * 2 + (c.classes?.bard ? songGear(d.traits) : 0), fort: d.fort,
     move: d.move * 2, range: d.ranged ? 4 + d.range : 0, sustain: ((d.regen || 0) + (d.mpRegen || 0) + (d.drain || 0) * 0.5 + (d.counter || 0) * 0.5) * 100,
     resist, disguise: CH.disguiseLevel(c) * 10, fail: -(d.castFail || 0) * 100,
   };
@@ -257,7 +262,30 @@ function bestFor(c, pool, A) {
         changed = true;
       }
     }
+    if (OVERHAUL && wearSet()) changed = true;
     if (!changed) break;
+  }
+  // The class tree's armour sets (data/sets.js): one piece alone may not be worth it when two or all of them are, so each
+  // set in reach is tried together: every piece there is, or the best two.
+  function wearSet() {
+    const free = SET_SLOTS.filter((s) => !lockedSlot(s)), cur = sc(equip), sim = { ...c, equip };
+    let best = null;
+    for (const key of Object.keys(SETS)) {
+      const pick = {};
+      for (const [id, n] of [...pool, ...free.map((s) => [equip[s], 1])]) {
+        const it = ITEMS[id];
+        if (n <= 0 || it?.set !== key || !free.includes(it.slot) || (pick[it.slot] && ITEMS[pick[it.slot]].grade >= it.grade)) continue;
+        if (id === equip[it.slot] || allowed(sim, id, it.slot, cfg, equip[it.slot])) pick[it.slot] = id;
+      }
+      const have = Object.keys(pick);
+      if (have.length < 2) continue;
+      const tries = [have, ...have.flatMap((a, i) => have.slice(i + 1).map((b) => [a, b]))];
+      for (const l of tries) { const e = { ...equip }; for (const s of l) e[s] = pick[s]; const v = sc(e); if (v > (best?.v ?? cur)) best = { v, e }; }
+    }
+    if (!best || gainPct(cur, best.v) < cfg.minGain) return false;
+    for (const s of SET_SLOTS) if (best.e[s] !== equip[s]) { give(pool, equip[s]); take(pool, best.e[s]); }
+    equip = best.e;
+    return true;
   }
   return { equip, before, after: sc(equip) };
 }

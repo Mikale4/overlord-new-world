@@ -12,6 +12,7 @@ import { moveBody, findPath } from './physics.js';
 import { scheduleFor, resolveAnchor, sleepPlaces, seatAt, clerkName, spreadOut, tooBig, NO_DOOR } from '../sim/npcs.js';
 import { biz, clerkOnDuty } from '../rpg/careers.js';
 import { ITEMS } from '../data/items.js';
+import { SET_SLOTS } from '../data/sets.js';
 import { RACES } from '../data/races.js';
 import { MONSTERS, ENCOUNTERS } from '../data/monsters.js';
 import { questGround, questQuarry, regionKeyAt, SPAWN_CLEAR } from '../sim/hunting.js';
@@ -56,6 +57,12 @@ const FAMILY = {
 export const familyOf = (mid) => (MONSTERS[mid]?.tags.includes('undead') ? 'undead' : FAMILY[mid] || mid);
 export const kin = (a, b) => { const fa = new Set(a.map(([m]) => familyOf(m))); return b.some(([m]) => fa.has(familyOf(m))); };
 
+// the pieces of armour sets c has on (data/sets.js), for render/setgear.js: { sets: { body: [set, grade], ... } }
+function setsOn(c) {
+  let out = null;
+  for (const s of SET_SLOTS) { const it = ITEMS[c.equip[s]]; if (it?.set) (out ||= {})[s] = [it.set, it.grade]; }
+  return out && { sets: out };
+}
 export function lookForChar(c) {
   const it = (s) => ITEMS[c.equip[s]];
   const w = it('main'), body = it('body'), head = it('head'), off = it('off'), evo = evolvedBody(c);
@@ -70,6 +77,7 @@ export function lookForChar(c) {
     // (a cloth dress takes a dye over its own colour; data/items.js DRESSES)
     armor: body?.vis?.armor || (c.look.armor || 'cloth'), armorCol: body?.vis?.armor === 'dress' && body.wc === 'cloth' && c.look.dye != null ? c.look.dye : body?.vis?.armorCol ?? (body?.wc === 'cloth' ? c.look.dye ?? c.look.shirt ?? c.look.armorCol : c.look.armorCol),
     ...(body?.vis?.gown ? { gown: body.vis.gown } : {}),
+    ...(setsOn(c) || {}),
     helm: head?.vis?.helm || 'none', shield: off && off.type !== 'weapon' ? (off.vis?.shield || true) : false,
     // a second weapon in the off hand (Two-Weapon Fighting)
     offWeapon: off?.type === 'weapon' ? off.vis?.weapon || 'dagger' : null, offMetal: off?.type === 'weapon' ? off.vis?.metal || 'iron' : null,

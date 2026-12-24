@@ -1,0 +1,77 @@
+# Class and race overhaul: the plan (NOT BUILT YET)
+
+What the owner has settled in conversation. Nothing here is in the game until the owner says to start building.
+Rows marked (draft) were heard or suggested and are still to be read back to the owner in the final pass.
+
+## Rules
+- **Character creation offers only 15 races:** Human, Elf, Dark Elf, Dwarf, Goblin, Werewolf, Dragonkin (the new name for
+  Dragonoid), Slime, Vampire, Skeleton, Zombie, Ghost, Angel, Fallen Angel, Automaton. The other 22 stay in the code and the
+  world (the lizardman tribes and everyone else); only creation loses them.
+- **A new character picks no class** at creation. Mentors around the world teach every base class and advancement, and each
+  mentor *is* the class they teach (a Goblin Hexer teaches Hexer).
+- **Three tiers:** base class (15 levels), advancement (10), true awakening (5). The level cap stays 100.
+- **Jobs:** learn and max as many base classes as you like. Advancements come from ONE base only; all three of that base's can
+  be maxed. ONE true awakening. A full line is 50 levels.
+- **Race classes:** one line only. The race's base (maxed), then ONE advancement, then its own awakening: 30 levels.
+- **Bodies:** every racial advancement and awakening has its own model, for all 15 races. Jobs do not change the body.
+- **Names:** advancements and awakenings have a male and a female name where it makes sense; skills, passives and growth may
+  differ by sex. Names must be ones an average player understands at a glance, and an awakening should not repeat the
+  advancement's word.
+- **Guests keep everything they have** (Frieren, Trap Trick, Rudeus and the rest). "Vampire Hunter" is kept free for a future
+  guest of the owner's.
+- Existing characters and saves must keep working (how: still to settle).
+
+## Jobs (16 bases)
+| Base | Advancements > true awakenings |
+|---|---|
+| Martial Artist | Monk > Enlightened One; Brawler > Pit King/Queen; Grappler > Titan |
+| Ranger | Gunner > Gunslinger; Beast Tamer (whip) > Beast King/Queen; Sharpshooter > Skypiercer |
+| Knight | Paladin > Holy Champion; Dark Knight > Abyss Knight; Defender > Aegis |
+| Warrior | Berserker > Wrathbringer; Warlord > Conqueror; Weapon Master > Thousand Arms |
+| Swordsman | Samurai > Sword Saint; Duelist > Maestro; Blade Dancer > Tempest |
+| Lancer | Dragoon > Dragon Rider; Halberdier > Sentinel; Javelineer > Thunderspear |
+| Thief | Assassin > Nightblade; Ninja > Shinobi Lord/Lady; Phantom Thief > King/Queen of Thieves |
+| Arcane Mage | Elemental Mage > Archmage; Chronomancer > Lord/Lady of Time; Illusionist > Dreamweaver |
+| Black Mage | Necromancer > Deathlord; Warlock > Archfiend; Voidcaller > Oblivion |
+| Red Mage | Magic Swordsman > Runeblade; Sage > Archsage; Arcane Archer > Astral Archer |
+| Cleric | Priest > Saint; Spiritualist > Spirit Sage; Exorcist > Inquisitor |
+| Druid (Wisdom) | Shaman > Spiritwalker; Summoner (now Wisdom) > Worldcaller; Shapeshifter > Apex |
+| Seer | Prophet > Oracle; Stargazer > Star Magician; Fortune Teller > Fateweaver |
+| Bard (songs let an ally act again) | Dancer > Prima Ballerina/Principal Dancer; Minstrel > Virtuoso; War Drummer > Battle Herald |
+| Alchemist | Apothecary > Brewmaster; Transmuter > Worldshaper; Philosopher > Grand Alchemist |
+| Engineer | Machinist > Siege Master; Artificer > Forgemaster; Golemsmith > Colossus |
+
+Fighter and Sword Master have no place of their own; their sword skills go to Swordsman. Philosopher works toward the
+Philosopher's Stone (gold, money-scaling skills); the Grand Alchemist makes it and can raise a friend once a battle.
+Golemsmith borrows the piloted-suit idea; Rudeus's own suits stay exactly as they are.
+
+## Races
+| Race | Advancements > true awakenings |
+|---|---|
+| Human | Champion (stronger as the fight worsens) > Hero; Gifted (stronger Born Talent) > Demigod (a second one); Survivor (adapts to what hits it) > Immortal |
+| Elf | Wood Elf (archer) > Forest King/Queen; High Elf (mage) > Ancient Elf; Grove Keeper (healer) > World Tree Guardian |
+| Dark Elf | Shadow Elf (assassin) > Night Lord/Lady; Wildheart (beasts) > Primal Lord/Lady; Thorn Mage (roots) > Wrath of the Forest |
+| Dwarf | Stone Guard (wall) > Mountain King/Queen; Runesmith (runes on the party's gear) > Runelord/Runelady; Forge Warrior (burning hammers) > Living Volcano |
+| Goblin | Hobgoblin (tough front) > Goblin King/Queen; Goblin Cutthroat (knife and bow) > Redcap; Goblin Hexer (curses) > Witch Doctor |
+| Werewolf | Alpha (fury) > Wolf King/Queen; Moon Hunter (hunts one target; the vampires' rival) > Nightfang; Wolf Priest (healer) > Lunar Avatar |
+| Dragonkin | Wyrmling (a dragon for a few turns) > True Dragon (at will, no limit, outside battle too); Dragon Fist (bare hands) > Dragon Emperor/Empress; Dragon Sage (magic) > Elder Wyrm |
+| Slime | Predatory Slime (tank) > Devourer; Doppelganger (copies someone) > Faceless (a perfect copy; of a boss only looks and one skill); Acid Ooze (ranged acid) > Living Flood |
+| Vampire | Blood Knight > True Vampire; Blood Mage > Crimson Lord/Lady; Night Stalker (the werewolves' rival) > Nosferatu. All three awakenings walk in the sun |
+| Skeleton | Skeleton Warrior > Death Knight; Skeleton Archer > Soul Hunter; Elder Lich > Overlord |
+| Zombie | Ghoul (fast; paralysing stench) > Brain Eater; Grave Brute > Abomination; Plague Priest > Pestilence |
+| Ghost | Wraith > Grim Reaper; Poltergeist > Nightmare; Phantom Mage > Specter |
+| Angel | Angel Knight > Heaven's Blade; Archangel (ranged holy light) > Seraph; Guardian Angel (healer) > Heaven's Grace. No summoning |
+| Fallen Angel | Fallen Archangel (commands the fallen host) > Lord/Lady of the Fall; Knight of Ruin (spends HP) > Harbinger; Apostate (heals by draining) > Morningstar |
+| Automaton | War Automaton > Juggernaut; Gunner Frame > Walking Arsenal; Mage Frame > Arcane Core (extra turns cost MP, not HP) |
+
+- **Wyrmling elements:** picked on becoming one, kept as a True Dragon: Fire, Frost, Lightning, Venom, Holy or Shadow. Skills,
+  passives, growth and looks differ by element. No earth dragon (the game has no earth damage).
+- **Moon Hunter and Night Stalker** mirror each other: far more damage to the other's kind, and wounds that stop a vampire
+  feeding or a werewolf's flesh closing. Only those two classes carry the feud.
+- **Wings of Ruin** (Fallen Angel) is recounted so that a full three-class line still opens a battle with six angels.
+- Races taken out of creation can come back as a stage of another race (Doppelganger, Death Knight, Brain Eater).
+
+## Still to do
+1. Equipment, class by class and race by race (next with the owner).
+2. A full pass over classes, races and equipment together, with the owner.
+3. Male and female names in one go. Mentors: who, where and what they ask. Eclipse's place. Existing characters.

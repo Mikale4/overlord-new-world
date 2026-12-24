@@ -161,7 +161,33 @@ Male / female where it sounds natural; every other name is shared.
   Queen, Runelord / Runelady, Goblin King / Queen, Wolf King / Queen, Wolf Priest / Priestess, Dragon Emperor / Empress, Crimson
   Lord / Lady, Plague Priest / Priestess, Angel Knight / Valkyrie, Lord / Lady of the Fall.
 
+## How a new character starts
+One level of the race's own base class (with its first skill), a simple weapon and plain clothes, at a chosen start point as today.
+Every level after goes into the race or into a job a mentor has taught.
+
+## Mentors
+**Each stands where such a person would naturally be** (the owner's rule), and is a model of the class. All are this game's own people.
+Base jobs (draft, shown to the owner):
+| Job | Who | Where |
+|---|---|---|
+| Warrior | A retired sellsword | The Proving Ground, outside E-Rantel |
+| Knight | A garrison captain | E-Rantel's barracks |
+| Thief | A quiet regular | The den in E-Rantel's poor quarter |
+| Cleric | A temple elder | E-Rantel's temple |
+| Arcane Mage | A guild tutor | E-Rantel's Magic Guild |
+| Bard | A resident player | E-Rantel's better inn |
+| Ranger | An old hunter | The forest's edge by Carne Village |
+| Druid | A hermit | Deep in the Great Forest of Tob |
+| Seer | A travelling seer with a wagon | The Roadside Waystation |
+| Martial Artist | A mountain hermit | The Azerlisia Foothills |
+| Black Mage | An outcast | By the Sunken Crypt, on the Katze Plains |
+| Swordsman | A sword teacher | The Royal Lists, Re-Estize |
+| Alchemist | A master apothecary | The apothecary in Re-Estize |
+| Red Mage | An academy instructor | The Imperial Magic Academy, Arwintar |
+| Lancer | An imperial veteran | The Imperial Armoury, Arwintar |
+| Engineer | A dwarf inventor | The smiths' row, Feo Jera |
+
 ## Still to do
 1. (equipment is settled)
 2. A full pass over classes, races and equipment together, with the owner.
-3. How a new character starts. Mentors: who, where and what they ask. Eclipse's place. Existing characters.
+3. Mentors for races and advancements, and what they ask. Eclipse's place. Existing characters.

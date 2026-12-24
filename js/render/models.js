@@ -1,3 +1,4 @@
+import {nabe} from './nabe.js';
 import {king} from './kingForms.js';
 import {entoma} from './entoma.js';
 // Voxel character and monster models built from small voxel grids, with simple procedural animation.
@@ -908,6 +909,7 @@ export function animate(model, dt, state, speed = 1) {
     return;
   }
   const moving = state === 'walk' || state === 'run';
+  if (u.nabe) u.nabe.pony.rotation.x = .05 + (moving ? .18 + .09*Math.sin(8*t) : .035*Math.sin(2*t));
   const f = state === 'run' ? 12 : 7.5;
   // in a skirt to the floor or to mid-calf, shorter steps and a softer knee, and the skirt swells out front and back with
   // each stride, so the legs move inside it and never poke through it (measured: tests/skirt_walk.test.mjs)
@@ -1608,6 +1610,7 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
+  if (name === 'nabe' || name === 'narberal') return nabe(classicHumanoid({race:'human',sex:'f',armor:'cloth',weapon:'none',scale:.9}), name === 'narberal', !!o.battle, Grid, cached, S/4);
   if (['ainz','ainz_unmasked','ainz_warrior','momon'].includes(name)) {
     const spec = {...PRESETS[name], ...o.look};
     return king(classicHumanoid({race:'human',armor:'cloth',weapon:'none',scale:spec.scale}),name,spec,Grid,cached,S/4);

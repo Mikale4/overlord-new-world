@@ -2111,13 +2111,21 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Crime with consequences: theft, pickpocketing, trespass, assault, murder. Witnesses remember you, bounties are set
   per region, guards confront you; pay, talk, go to jail (time passes) or resist. A pickpocketing victim who
   catches you (awake, or woken by a fumble) is a witness, even when nobody else is around.
+- **Wanted only where there is a watch** (the owner's rule; rpg/law.js, tests/law.test.mjs). A price goes on your head
+  only in E-Rantel and the six foreign cities, where guards walk the streets to come for you and take the fine.
+  Everywhere else a crime costs karma, and whoever saw it remembers, but there is no bounty, no cell and no loss of
+  standing with the kingdom:
+  - Hollin Hamlet, the Roadside Waystation and the lizardmen's villages: nothing more than that.
+  - Carne Village is the Tomb's. Each of its people you kill costs you 40 favour with Nazarick (never below nothing),
+    and Enri, Nemu, Nfirea, Lizzie or Lupusregina makes the Tomb your enemy (see The Sorcerer King's protection).
+  - An older save that still has a price on your head in such a place has it struck off when it is loaded.
 - **Caught with your hand in their purse** (sim/monsterview.js catchFightChance; tests/monsters.test.mjs), they may
   go for you there and then instead of only shouting: a farmer or a shopkeeper seldom (10-15%), a guard or a thug
   often (65-75%), more often if they are five levels above you and half as often if five below; a child never.
   The story's strongest nearly always do: the Sorcerer King every time, Narberal 90%, Lupusregina 85%, Momon 60%.
   Fight them, or try to twist free and run (your Dexterity and Stealth against how far above you they are: next to
   no chance against Narberal at a low level). Losing that fight doesn't kill you; they beat you, take back more than
-  you tried to lift (60% of your coin), and the guards drag you to the cells. Fighting back is no assault on your
+  you tried to lift (60% of your coin), and where there are guards they drag you to the cells. Fighting back is no assault on your
   record, but killing them is still murder.
 - **Witnesses have to see it.** Bystanders use the same senses as monsters and guards (below): out to 11 paces for
   quiet crimes (theft, pickpocketing, trespass), each one rolls whether they saw it, from where they face, the
@@ -2999,7 +3007,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       15 seconds, and the battle log says who pressed it. Pressing it yourself while it pulses for the other player's
       press is your yes, and both games skip. Anyone watching the fight races on with them. An opponent who has left
       the world is not waited on.
-    - The law: attacking a player in a town is assault (karma falls; a bounty if anyone sees). Beating a player outside
+    - The law: attacking a player in a town is assault (karma falls; a bounty if anyone sees and the place has guards). Beating a player outside
       a town who did not attack you first in the last half hour is murder (karma falls further; a bounty if seen).
       Fighting back costs nothing.
     - **Players on the wanted posters** (`js/game/coopwanted.js`). A murder people saw (of anyone, a player too),
@@ -4796,8 +4804,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   you: its stance turns to enemy, its heat to the full, the shadow demons are sent at once, and your standing with it
   drops to -60 or lower. If you were serving the Tomb, that is over. A bout on the Ranked Ladder or in an arena
   never counts. Who is protected, and from when:
-  - Enri Emmot, Nemu Emmot and Lizzie Bareare, from the first day.
-  - Nfirea Bareare, from the day Momon takes the job of guarding him (day 4).
+  - Enri Emmot, Nemu Emmot, and Lizzie and Nfirea Bareare, from the first day.
   - Hamsuke, once Momon has tamed her. If you got to her first, she was never his.
   - Enri's goblins, once she has blown the horn.
   - Princess Renner, from the Night of the Demons (her deal with Demiurge). Nothing in the game lets you fight her yet,

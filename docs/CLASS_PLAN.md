@@ -356,6 +356,13 @@ goes on from. A line is lost only when all of its teachers are.
   or lair), the request board in E-Rantel sells you their lesson: the class at once, with no trust, no errands and no test, for **5 platinum**; its
   awakening for **20 platinum**. What the class stands on must still be there (the base job mastered, no other road taken).
 
+**Challenged, never killed (the owner's rule).** "mentors cant be attacked and killed, but they can be challenged (this is like attacked except no kill rules. if player loses they end up injured)."
+- Every mentor, of this game or of the story, base mentors, Frieren and Rudeus too, has **Challenge** where others have Attack. Nobody strikes one from behind or asleep. Your party may fight beside you; no guard joins in.
+- Nobody dies of it. Lose and you are left injured. There is no loot, no kill counted, and only a bout's XP. Once a day each.
+- In a place with guards it is a crime like any other: 6 silver on your head if someone sees it.
+- "challenging mentors in that way lose trust with them. and if you lose enough trust with them, they may never want to mentor you at all": each challenge costs **20 trust**, won or lost. Below 0 they refuse until you win it back. At **−50** (from challenges, theft or crimes they see) they will **never** teach you, and what they had asked of you is dropped. Another teacher of the same class still can.
+- What the story does to them (Gazef's duel, the fall of Re-Estize) stands.
+
 **Death is final (the owner's rule).** Nobody takes a dead mentor's place. When a mentor dies, what they teach is lost forever from that
 world. Some mentors are on a clock because the story will kill them or take them away. What they already taught you stays with you.
 | Clock | When, as the game has it today | How to keep them |

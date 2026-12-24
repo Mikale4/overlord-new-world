@@ -2,7 +2,8 @@
 // set, and their test: a practice duel here, one against one, or one of the others (ui/mentortests.js).
 // A node is { who, sub, text, opts } as in game/dialogue.js.
 import * as M from '../sim/mentors.js';
-import { hoursHome } from '../sim/mentorfolk.js';
+import { hoursHome, teaches } from '../sim/mentorfolk.js';
+import { lawful } from '../rpg/law.js';
 import { MENTORS } from '../data/mentors.js';
 import { MENTOR_SPOTS } from '../data/mentorspots.js';
 import { TREE, TREE_CLASSES, raceBase } from '../data/tree.js';
@@ -112,7 +113,7 @@ export function mentorTalk(g, n, ent, o = {}) {
     if (S.inv.some((s) => ITEMS[s.id] && ITEMS[s.id].type !== 'quest' && ITEMS[s.id].value > 0)) opts.push({ label: 'I brought you something.', fn: () => gift(g, n, id, reply, backTo) });
   }
   if (!o.back) {
-    if (o.attack && !M.isBase(id)) opts.push(o.attack);
+    if (o.attack) opts.push(o.attack); // (a challenge: nobody can attack a mentor)
     opts.push({ label: 'Goodbye', fn: () => null });
   } else opts.push(o.back);
   if (firstToday && out.length === 0) out.push(W.hi?.[1]);
@@ -128,6 +129,7 @@ function teachOpts(g, n, ent, id, st, reply, backTo, again) {
   switch (st.at) {
     case 'done': return [];
     case 'refuse': return [{ label: ask, off: true, fn: again }];
+    case 'never': return [{ label: ask, fn: () => reply(`${lines(W.no)}\n\n(You pushed ${first(n.name)} too far. They will never teach you.)`) }];
     case 'barred': return [{ label: ask, fn: () => reply(st.kin
       ? (T.side === 'race' && TREE.race[T.root].race !== c.race ? `"No. This is my people's, and you are not my people. It would not take in you if I tried."` : `"You already walk another way of ours. A people's line is walked once. I would not turn you off it if I could."`)
       : `"No. ${st.why}. Nobody can walk two roads to the end."`) }];
@@ -316,6 +318,58 @@ function duel(g, n, id, step) {
     } });
 }
 
+// ---------------- A challenge (the owner: "mentors cant be attacked and killed, but they can be challenged") ----------------
+// Like attacking anyone, but nobody dies of it: a fight in earnest, your companions with you, at their own level. Lose,
+// and you are carried off hurt; win or lose, it costs their trust, and enough of it lost costs you their teaching for
+// good (sim/mentors.js sour). In a place with a watch it is a crime like any other (rpg/law.js).
+// A mentor of this game's own fights with the class they teach; someone of the story, as they always do (npcEnemy).
+export function standIn(n) {
+  const u = unitFromChar(duelist(n.mentor, 1, n.lvl || 30), 'enemy', { uid: 'mentor' });
+  u.name = n.name; u.npcRec = n; u.npcId = n.id;
+  return u;
+}
+export const challengeWords = (g, n) => {
+  const S = g.S, left = (teaches(n) || []).filter((id) => M.stepOf(pc(g), id) && M.peek(S, id)?.never == null);
+  return `Challenge ${n.name} to a fight? Nobody will die of it, but if you lose you will be badly hurt.${left.length ? ` They did not ask for this: it will cost you their trust (${M.CHALLENGE}, and you have ${tr(g, n)}). At ${M.NEVER_AT} they will never teach you.` : ''}`;
+};
+// o.theirs: they came at you (a thief caught, a monster stood up to): no crime of yours, and no trust lost by it.
+export function challenge(g, n, foe, o = {}) {
+  const S = g.S, at = g.city ? g.city.region : g.placeAt?.();
+  g.endTalk();
+  for (const id of teaches(n) || []) M.rec(S, id).fought = dayOf(S.t);
+  if (!o.theirs && lawful(at)) g.crime('brawl', at, null, `started a fight with ${n.name}`, 60, { loud: true, except: n.id });
+  foe.noLoot = true;
+  g.startBattle({ enemies: [foe], title: `${n.name}, challenged`, canFlee: true,
+    meta: { duel: true, lethal: false, challenge: n.id, yieldText: `You go down, and stay down. ${n.name} lowers ${{ f: 'her', m: 'his' }[n.sex] || 'their'} hands and leaves you there to be found. You are badly hurt.` },
+    onEnd: (res) => (o.theirs ? null : challenged(g, n, res)) });
+}
+const AFTER = {
+  victory: ['gets up slowly, and does not take the hand you hold out.', '"You are strong. I knew that before you started. What was it for?"'],
+  defeat: ['looks down at you for a while.', '"I hope that was what you came for. Do not do it again."'],
+  fled: ['watches you go.', '"And do not come back until you know what you want!"'],
+};
+export function challenged(g, n, res) {
+  const S = g.S, how = res?.state === 'victory' ? 'victory' : res?.state === 'fled' ? 'fled' : 'defeat', [does, says] = AFTER[how];
+  trustUp(g, n, M.CHALLENGE, 'Picked a fight with me', -10);
+  for (const id of teaches(n) || []) { const o = M.mentorNpc(S, id); if (o && o !== n) trustUp(g, o, M.CHALLENGE, `Picked a fight with ${n.name}`, -10); }
+  const never = soured(g, [n]);
+  const node = { who: n.name, sub: withTrust(S, n, n.title || ''), text: `${n.name} ${does}\n\n${never ? lines(M.words(never).no) + `\n\n(${first(n.name)} will never teach you now.)` : says + `\n\n(Trust ${M.CHALLENGE})`}`, opts: [{ label: 'Go', fn: () => null }] };
+  g.autosave?.('mentor', true);
+  setTimeout(() => { if (g.mode === 'explore') g.ui.openDialogue(node); }, 0);
+  return node;
+}
+// Those you have wronged (Game.crime, a challenge): any who teach, and have had enough of you, say so for good.
+export function soured(g, folk) {
+  if (!OVERHAUL) return null;
+  let first1 = null;
+  for (const n of new Set(folk.filter(Boolean))) for (const id of M.sour(g.S, n)) {
+    first1 ||= id;
+    g.journal(`${n.name} has had enough of you, and will never teach you ${A(M.nameOf(id, pc(g)))}'s ways.`, true);
+    g.syncQuests?.();
+  }
+  return first1;
+}
+
 // ---------------- Quick lessons, off the request board (an online world: sim/mentors.js quickOffers) ----------------
 const meIn = (g) => (g.S.coop && g.coop?.online ? g.coop.meKey : null);
 export const quickOffers = (g) => (OVERHAUL && meIn(g) ? M.quickOffers(g.S, pc(g), meIn(g)) : []);
@@ -347,7 +401,7 @@ export function roll(g) {
     const p = m.guest ? (n?.route && !n.inParty && !n.guildNPC ? [n.route.x, n.route.z] : null) : MENTOR_SPOTS[id];
     const where = !m.guest ? m.where : by ? `with ${g.coop.nameOf(by)}` : n?.inParty ? 'travelling with you' : n?.guildNPC ? `living at your ${n.lairNPC ? 'lair' : 'guild'}` : m.where;
     const next = M.gone(S, id) ? 'lost' : by && st?.at !== 'done' ? 'Sells a quick lesson on the Adventurers\' Guild\'s request board in E-Rantel' : !st ? 'Not met yet' : {
-      refuse: 'Will not have you near them', barred: st.why, lack: `Needs ${st.why} (you have ${st.have})`, wait: `Teaches the awakening once you have ${st.why} (you have ${st.have})`, cold: `Wants to trust you first: ${Math.max(0, tr(g, n))} of ${M.TALK_AT}`,
+      never: 'Will never teach you: you pushed them too far', refuse: 'Will not have you near them', barred: st.why, lack: `Needs ${st.why} (you have ${st.have})`, wait: `Teaches the awakening once you have ${st.why} (you have ${st.have})`, cold: `Wants to trust you first: ${Math.max(0, tr(g, n))} of ${M.TALK_AT}`,
       quest: st.q ? `${st.q.title}: ${progressWords(g, st.q)}` : `Has something to ask of you (${st.i + 1} of ${st.of})`, test: 'Ready to test you', tomorrow: 'You may try the test again tomorrow', done: 'Has taught you everything',
     }[st.at];
     return { id, name: m.name, cls: M.nameOf(id, c), where, map: m.map, npc: n, hours: n?.sched === 'mentor' ? hoursHome(n) : null, trust: st ? tr(g, n) : null, next, taught: taught(c, M.classOf(id)), wake: M.wakeOf(id) ? taught(c, M.wakeOf(id)) : null, at: st?.at || 'heard', x: p?.[0], z: p?.[1], lost: M.lostWhy(S, id) };

@@ -216,3 +216,48 @@ test('an online world: a guest who goes with another player sells a quick lesson
   const w = S.npcs.rudeus; Object.assign(w, { inParty: false, guildNPC: true, fellow: 'pal' }); o = MT.quickOffers(g).find((x) => x.id === 'gu_sage'); assert.ok(o && !o.ok, 'in another\'s guild too; closed to someone with no Red Mage behind them'); assert.ok(o.why);
   w.alive = false; assert.ok(!MT.quickOffers(g).some((x) => x.id === 'gu_sage'), 'the dead teach nobody');
 });
+
+test('a mentor is never attacked or killed, only challenged: no one dies, it costs their trust, and too much of it costs you their teaching for good', () => {
+  const g = makeGame(), S = g.S; let at = 'hollin';
+  g.placeAt = () => at; g.entities.witnesses = () => [{ npcId: 'gerta' }]; g.entities.seesCrime = () => true; g.entities.raiseCry = () => {}; g.autosave = () => {};
+  g.startBattle = (o) => { g.fight = o; };
+  const n = ensure(g, 'ja_halberdier'), T = 'ja_halberdier';
+  const node = root(g, T);
+  assert.ok(!find(node, /^Attack/) && find(node, /^Challenge$/), 'challenged, not attacked');
+  // so with those of the story who teach, asleep or with their back turned; and base mentors too
+  const L = ensure(g, 'jb_alchemist'), un = buildDialogue(g, 'unseen', { npc: L, ent: null }), sl = buildDialogue(g, 'sleeping', { npc: L, ent: {} });
+  assert.ok(!find(un, /Attack/) && !find(sl, /Attack/));
+  assert.ok(find(root(g, 'jb_warrior'), /^Challenge$/));
+  n.trust = 25; S.player.coin = 0;
+  const go = (state) => { const a = pick(root(g, T), /^Challenge$/); assert.match(a.text, /Nobody will die of it/); a.opts[0].fn(); const f = g.fight; assert.deepEqual([f.meta.duel, f.meta.lethal, f.meta.spar || f.meta.unhurt || null, f.enemies.length, f.enemies[0].noLoot], [true, false, null, 1, true]); f.onEnd({ state }, { units: f.enemies.map((u) => ({ ...u, alive: state !== 'victory' })) }); };
+  go('victory');
+  assert.deepEqual([n.alive, n.trust, S.bounty], [true, 5, {}], 'where there is no watch, no price on your head');
+  assert.ok(find(root(g, T), /^Challenge \(not again today\)$/).off, 'once a day');
+  at = 'erantel'; S.t += 86400; go('defeat');
+  assert.ok(S.bounty.erantel >= 60, 'where there is one, it is a crime like any other');
+  assert.equal(n.trust, -15); assert.ok(M.standing(S, S.player, T).at === 'refuse');
+  // an errand of theirs is over with it, and so is their teaching, for good
+  S.quests.push({ id: 'mt_x', mentor: T, cls: T, kind: 'mentor', state: 'active', target: { do: 'go', at: 'carne' } });
+  S.t += 86400; go('fled'); assert.equal(S.mentors[T].never, undefined);
+  S.t += 86400; go('defeat');
+  assert.ok(n.trust <= M.NEVER_AT && S.mentors[T].never != null && !S.quests.some((q) => q.mentor === T));
+  assert.ok(S.journal.some((j) => /will never teach you/.test(j.text)));
+  n.trust = 80;
+  const st = M.standing(S, { ...S.player, classes: { jb_lancer: 15 }, taught: { jb_lancer: 1 } }, T);
+  assert.equal(st.at, 'never', 'whatever you do about it after');
+  assert.equal(MT.roll(g).find((m) => m.id === T).at, 'never');
+  assert.ok(n.alive);
+});
+
+test('a guest who teaches is challenged too, and a thief caught by a mentor gets a beating, not a grave', () => {
+  const g = makeGame(), S = g.S;
+  g.placeAt = () => 'erantel'; g.startBattle = (o) => { g.fight = o; }; g.autosave = () => {};
+  g.newGame({ name: 'Test', sex: 'f', race: 'human', cls: 'fighter', attrs: { str: 14, dex: 12, con: 14, int: 10, wis: 10, cha: 12 }, look: {}, origin: 'road', frieren: true });
+  g.mode = 'explore';
+  const f = g.S.npcs.frieren, a = pick(buildDialogue(g, 'npc', { npc: f, ent: { state: 'idle' } }), /^Challenge$/);
+  a.opts[0].fn();
+  assert.ok(g.fight.meta.challenge === 'frieren' && g.fight.meta.duel);
+  const was = f.trust; g.fight.onEnd({ state: 'defeat' }, { units: [] });
+  assert.equal(g.S.npcs.frieren.trust, was + M.CHALLENGE);
+  assert.ok(S);
+});

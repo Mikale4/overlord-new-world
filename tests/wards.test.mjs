@@ -35,7 +35,7 @@ const raiseAll = (g) => { g.S.t += 50 * HOUR; g.nazarickPeriodic(); };
 
 test('Enri Emmot: under his protection from the first day; the Tomb comes, and she is raised', () => {
   const g = makeGame(), S = g.S;
-  assert.ok(loyal(S, 'nemu') && loyal(S, 'lizzie'), 'Nemu and Lizzie Bareare too, from the first day');
+  assert.ok(loyal(S, 'nemu') && loyal(S, 'lizzie') && loyal(S, 'nfirea'), 'Nemu, Lizzie and Nfirea Bareare too, from the first day');
   assert.equal(kill(g, 'enri'), true);
   const N = NZ.naz(S);
   assert.deepEqual([N.stance, N.heat, N.huntDue], ['enemy', 100, true], 'its shadows come for you at once');
@@ -79,8 +79,4 @@ test('the Tomb\'s own out in the world, the lake under Cocytus, and the rest of 
   // an ordinary villager is nobody's but their own
   const someone = Object.values(S.npcs).find((n) => n.place === 'erantel' && n.role === 'villager');
   assert.ok(someone && !loyal(S, someone.id));
-  // Nfirea from the morning Momon takes his job
-  assert.equal(loyal(S, 'nfirea'), false);
-  S.arcsDone.herb_trip = 1;
-  assert.ok(loyal(S, 'nfirea'));
 });

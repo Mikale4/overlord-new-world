@@ -12,6 +12,7 @@ import fighters from './mentors/fighters.js';
 import schemers from './mentors/schemers.js';
 import listeners from './mentors/listeners.js';
 import makers from './mentors/makers.js';
+import kindred1 from './mentors/kindred1.js';
 import guests from './mentors/guests.js';
 
-export const WORDS = { ...base, ...fighters, ...schemers, ...listeners, ...makers, ...guests };
+export const WORDS = { ...base, ...fighters, ...schemers, ...listeners, ...makers, ...kindred1, ...guests };

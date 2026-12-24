@@ -64,6 +64,7 @@ import { SPOTS as TOMB_SPOTS } from '../world/tomb.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as TRY from '../rpg/treasury.js';
 import * as WARD from '../rpg/wards.js';
+import * as LAW from '../rpg/law.js';
 import * as INV from '../rpg/invasion.js';
 import * as TR from '../rpg/travel.js';
 import * as GB from '../rpg/guildbase.js';
@@ -886,6 +887,7 @@ export class Game {
       return false;
     }
     if (S.quests) S.quests = KT.reconcileHunts(S.quests);
+    LAW.tidy(S); // (no price on your head where nobody would collect it: rpg/law.js)
     NZ.soundOrders(S); // (Lupusregina's old orders to watch a place, now to sound it out: rpg/nazarick.js)
     INV.leftTomb(S); // a game is never saved inside the Tomb: whoever forced their way in is out of it again
     if (this.coop?.online && S.coop?.id !== this.coop.worldId) this.coop.leave(true); // another game: out of the co-op world
@@ -1803,7 +1805,7 @@ export class Game {
   wantedHere() {
     const S = this.S;
     const place = this.placeAt();
-    if (!place) return null;
+    if (!place || !LAW.lawful(place)) return null; // (no guards, no law: rpg/law.js)
     const monster = !!(this.alarm && this.alarm.place === place && S.t - this.alarm.t < 6 * HOUR && this.exposed() > 0.3);
     return S.bounty[place] > 0 || monster ? { place, monster } : null;
   }
@@ -3085,7 +3087,7 @@ export class Game {
         const mine = !battle.war || u.ours, k = { base: MONSTERS[u.mid] ? this.monsterXP(u) * (mine ? 1 : 0.35) : 0, lvl: u.lvl, first: false };
         kills.push(k);
         if (u.lairMate) continue; // one of your own lair, beaten for their place in it (rpg/lair.js): not a kill of its kind
-        if (!mine || sport || battle.meta?.spar) continue; // beasts beaten in the arena are carried off alive (and a sparring partner gets up again); they count for nothing outside it
+        if (!mine || sport || battle.meta?.spar || battle.meta?.challenge) continue; // beasts beaten in the arena are carried off alive (and a sparring partner gets up again); they count for nothing outside it
         if(slime) {
           const skill=absorb(slime,u.mid);
           if(skill) this.journal('Rimuru absorbed '+ABILITIES[skill].name+'.');
@@ -3107,7 +3109,7 @@ export class Game {
       // party's (a level 65 friend beside you does not make a troll worth less to you), ×0.1 to ×2.5 (battleXP)
       // and more of it on a harder world (rpg/difficulty.js), from a fight that was not for sport
       const xk = sport || DF.friendly(battle.meta) ? 1 : DF.xpK(S);
-      const paid = chars.map((c) => { const r = battleXP(kills, CH.totalLevel(c) + (c.pendingLevels || 0), { spar: !!battle.meta?.spar, helpers, n: chars.length }); return { c, ...r, xp: Math.round(r.xp * xk), first: Math.round(r.first * xk) }; });
+      const paid = chars.map((c) => { const r = battleXP(kills, CH.totalLevel(c) + (c.pendingLevels || 0), { spar: !!(battle.meta?.spar || battle.meta?.challenge), helpers, n: chars.length }); return { c, ...r, xp: Math.round(r.xp * xk), first: Math.round(r.first * xk) }; });
       for (const { c, xp: share, first } of paid) {
         // Avarice and Generosity (data/canon_gear.js): the black gauntlet takes what its wearer earns, to give later
         if (CH.wears(c, 'avarice')) { c.avarice = (c.avarice || 0) + share + first; summary.push(`Avarice stores ${share + first} XP`); continue; }
@@ -3229,7 +3231,7 @@ export class Game {
   storyYields(mid) {
     const S = this.S;
     if (mid === 'hamsuke') return !S.flags['hamsuke.gone'];
-    if (mid === 'brain') return outcome(S, 'massacre') == null;
+    if (mid === 'brain') return OVERHAUL || outcome(S, 'massacre') == null; // (with the class overhaul he teaches, and a mentor is never killed)
     if (mid === 'zenberu') return true; // single combat, to the first to yield (zenberuDuel)
     return mid === 'clementine';
   }
@@ -3627,7 +3629,7 @@ export class Game {
     // (owner's rule) one of the Tomb's own, out in the world (Lupusregina at Carne): raised again, and the Tomb's
     // revenge comes after you, as for any of its people you kill (nazarickFallen)
     if (NZ_FOLK_IDS.has(id) && n?.alive === false) { this.nazarickFallen(id); return true; }
-    if (!WARD.loyal(S, id) || (n ? n.alive !== false : !S.flags[id + '.dead'])) return false;
+    if (!WARD.loyal(S, id) || (n ? n.alive !== false : !S.flags[id + '.dead'])) { if (n?.alive === false && WARD.carneFolk(n)) this.carneKilled(n); return false; }
     const N = NZ.naz(S), r = new RNG(((S.t | 0) ^ 0xe471) >>> 0);
     if (N.stance === 'servant') this.journal('You served the Tomb. That is over now.', true);
     N.stance = 'enemy'; N.heat = 100; N.huntDue = true; S.factions.nazarick = Math.min(S.factions.nazarick ?? 0, -60);
@@ -3635,6 +3637,14 @@ export class Game {
     this.setFlag(id + '.killed', 1);
     this.journal(`${id === 'hamsuke' ? 'Hamsuke' : n.name} was under the Sorcerer King's protection. Nazarick will know who did it, and its master can raise the dead.`, true);
     return true;
+  }
+  // (owner's rule) One of the people of Carne Village, killed by a player: no watch comes for you there, but the Tomb
+  // keeps the village, and thinks less of you for it (rpg/wards.js).
+  carneKilled(n) {
+    const S = this.S, N = NZ.naz(S), had = Math.round(N.favor || 0);
+    N.favor = Math.max(0, (N.favor || 0) - WARD.CARNE_FAVOR);
+    S.factions.nazarick = clamp((S.factions.nazarick || 0) - 8, -100, 100);
+    this.journal(NZ.friendly(S) ? `Carne Village is under the Tomb's protection. ${n.name}'s death costs you favour with Nazarick (${had} to ${Math.round(N.favor)}).` : `Carne Village has a protector. ${n.name}'s death will not have gone unnoticed.`, true);
   }
   defeat(battle) {
     const S = this.S;
@@ -4288,28 +4298,31 @@ export class Game {
   // them happen (entities.seesCrime: who faces you, how near, the dark, your stealth); violence by anyone in sight.
   crime(kind, place, victim, desc, bountyAmt, o = {}) {
     const S = this.S;
-    const pos = this.player.body.pos;
+    const pos = this.player.body.pos, at = place || this.placeAt() || 'erantel';
     const loud = o.loud || ((kind === 'murder' || kind === 'assault') && !o.quiet), r = loud ? 20 : 11;
-    const w = this.entities.witnesses(pos.x, pos.y, pos.z, r, victim?.id).filter((e) => !S.npcs[e.npcId]?.inParty && this.entities.seesCrime(e, pos, r, loud));
+    const w = this.entities.witnesses(pos.x, pos.y, pos.z, r, victim?.id || o.except).filter((e) => !S.npcs[e.npcId]?.inParty && this.entities.seesCrime(e, pos, r, loud));
     CH.addKarma(S.player, kind === 'murder' ? -60 : kind === 'assault' ? -15 : -5);
     S.stats.crimes++;
     const caught = !!(o.victimSaw && victim?.alive);
     if (!w.length && !victim) return false;
-    if (!w.length && !caught && victim && victim.alive) { remember(victim, dayOf(S.t), `You ${desc}`, { aff: -40, trust: -40, fear: 20 }); }
+    if (!w.length && !caught && victim && victim.alive) { remember(victim, dayOf(S.t), `You ${desc}`, { aff: -40, trust: -40, fear: 20 }); MT.soured(this, [victim]); }
     if (!w.length && !caught) return false;
-    CH.addDeed(S.player, 'crimes', 1);
     for (const e of w) { const n = S.npcs[e.npcId]; if (n) remember(n, dayOf(S.t), `Saw you: ${desc}`, { aff: -20, trust: -25 }); }
     if (victim && victim.alive) remember(victim, dayOf(S.t), `You ${desc}`, { aff: -40, trust: -50, fear: 15 });
-    this.addBounty(place || this.placeAt() || 'erantel', bountyAmt, desc);
+    MT.soured(this, [victim, ...w.map((e) => S.npcs[e.npcId])]);
+    // no watch, no law (rpg/law.js): it is on your conscience, and in the memory of whoever saw it; nothing more
+    if (!LAW.lawful(at)) { this.ui.toast('You were seen. There are no guards here to answer to, but people will remember.', 4000); return true; }
+    CH.addDeed(S.player, 'crimes', 1);
+    this.addBounty(at, bountyAmt, desc);
     const saw = new Set(w);
     if (caught) { const ve = this.entities.npc.get(victim.id); if (ve) saw.add(ve); }
     this.entities.raiseCry?.(pos, saw);
-    S.crimes.push({ t: S.t, kind, place, desc, witnesses: w.length + (caught ? 1 : 0) });
-    this.ui.toast(`Witnessed! Bounty in ${this.placeLabel(place)}: ${fmtCoins(S.bounty[place])}`, 4000);
-    this.factionRep(this.factionOf(place), -Math.ceil(bountyAmt / 20));
+    S.crimes.push({ t: S.t, kind, place: at, desc, witnesses: w.length + (caught ? 1 : 0) });
+    this.ui.toast(`Witnessed! Bounty in ${this.placeLabel(at)}: ${fmtCoins(S.bounty[at])}`, 4000);
+    this.factionRep(this.factionOf(at), -Math.ceil(bountyAmt / 20));
     return true;
   }
-  addBounty(place, amt, why) { const S = this.S; S.bounty[place] = (S.bounty[place] || 0) + amt; if (why) this.journal(`Crime: ${why} (${this.placeLabel(place)}).`); }
+  addBounty(place, amt, why) { const S = this.S; if (!LAW.lawful(place)) return; S.bounty[place] = (S.bounty[place] || 0) + amt; if (why) this.journal(`Crime: ${why} (${this.placeLabel(place)}).`); }
 
   // ------------------------------------------------------------------ economy
   priceMods(npc) {

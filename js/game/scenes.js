@@ -27,6 +27,7 @@ import * as BK from './berkana.js';
 import * as TU from '../sim/teamup.js';
 import { fmtCoins } from '../core/math.js';
 import * as LR from '../rpg/lair.js';
+import { OVERHAUL } from '../data/overhaul.js';
 
 const BLOOD_FRENZY = {
   at: 0.6, model: 'shalltear_true', label: 'Blood Frenzy', col: 0xd01828, boost: { dmg: 1.35, move: 1, acc: -8, drain: 0.25, cleanse: true },
@@ -1447,7 +1448,7 @@ export class Scenes {
       if (k && !S.cleared?.hideout) S.locKilled.hideout = k.filter((x) => x !== gi);
     });
     const intro = 'Brain Unglaus is on one knee, his katana point-down in the dirt, breathing hard. He looks up at you, and there is no anger in his face, only a kind of wonder. "So there is someone. Out here. I thought only Stronoff..." He laughs, short and bitter.';
-    const note = '\n\n(You cannot kill Brain Unglaus before the battle on the Katze Plains: before it, he can only be beaten.)';
+    const note = OVERHAUL ? '' : '\n\n(You cannot kill Brain Unglaus before the battle on the Katze Plains: before it, he can only be beaten.)';
     // beaten in the Death Contract's own cave: the cave is yours to take for a lair, with him as your second
     const C = g.lairSpot('hideout'), cave = !!C && Math.hypot(C.x - g.player.body.pos.x, C.z - g.player.body.pos.z) < 40;
     const take = cave ? this.takeLairWith('brain', 'hideout', next, T) : [];

@@ -48,7 +48,8 @@ import * as CM from '../sim/commission.js';
 import * as CV from './convo.js';
 import * as LR from '../rpg/lair.js';
 import * as MT from './mentortalk.js';
-import { teaches } from '../sim/mentors.js';
+import { teaches, challengedToday } from '../sim/mentors.js';
+import { lawful, warning } from '../rpg/law.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import * as MV from '../sim/monsterview.js';
 
@@ -1565,7 +1566,7 @@ function caught(g, n, ent) {
       { label: 'Fight', threat: th, fn: fight },
       { label: `Twist free and run (${Math.round(pf * 100)}%)`, fn: () => {
         CH.raiseSkill(c, 'stealth', 1);
-        if (roll(pf)) { g.endTalk(); return { who: n.name, text: 'You wrench your arm free and are gone before they can grab you again. They are shouting for the guards behind you.', opts: [bye('Run')] }; }
+        if (roll(pf)) { g.endTalk(); return { who: n.name, text: 'You wrench your arm free and are gone before they can grab you again. They are shouting ' + (lawful(n.place) ? 'for the guards behind you.' : 'after you as you go.'), opts: [bye('Run')] }; }
         return { who: n.name, sub: titleOf(n), text: 'Their grip only tightens. There is no getting away now.', opts: [{ label: 'Fight', threat: th, fn: fight }] };
       } },
     ],
@@ -1607,13 +1608,16 @@ export function npcEnemy(n, t = 0, S = null) {
 // Coming up behind someone who hasn't seen you: lift their purse with a better chance, or strike first while they
 // are off guard (an ambush: combat.js), or speak and let them turn round.
 function unseen(g, n, ent) {
+  if (OVERHAUL && teaches(n)) return { who: n.name, sub: 'Has not seen you', text: `${n.name} has their back to you and hasn't noticed you.`, opts: [ // (a mentor is challenged to their face, or not at all)
+    { label: `Pick their pocket (${Math.round(pickChance(g, n, false, true) * 100)}%)`, fn: () => pickpocket(g, n, ent, false, true) },
+    { label: 'Speak to them', fn: () => { g.talkTo(n, ent); return null; } }, bye('Leave them be')] };
   const foes = npcFightEnemies(g, [n]), th = g.threat(foes, [], { surprise: true });
   return {
     who: n.name, sub: 'Has not seen you', text: `${n.name} has their back to you and hasn't noticed you.`,
     opts: [
       { label: `Pick their pocket (${Math.round(pickChance(g, n, false, true) * 100)}%)`, fn: () => pickpocket(g, n, ent, false, true) },
       { label: 'Attack from behind', threat: th, fn: () => ({
-        who: n.name, text: `Strike ${n.name} before they know you are there? This is a crime, and people will remember it.\n\n${sizeUp(g, foes, th)}`,
+        who: n.name, text: `Strike ${n.name} before they know you are there? ${warning(n.place)}\n\n${sizeUp(g, foes, th)}`,
         opts: [{ label: 'Yes, strike', threat: th, fn: () => { startNPCFight(g, [n], n.place, 'attacked', { surprise: true }); return null; } }, { label: 'No', fn: () => unseen(g, n, ent) }],
       }) },
       { label: 'Speak to them', fn: () => { g.talkTo(n, ent); return null; } },
@@ -1622,10 +1626,20 @@ function unseen(g, n, ent) {
   };
 }
 function attackOpt(g, n, ent) {
+  if (OVERHAUL && teaches(n)) return challengeOpt(g, n, ent);
   const foes = npcFightEnemies(g, [n]), th = g.threat(foes);
   return { label: 'Attack', threat: th, fn: () => ({
-    who: n.name, text: `${n.role === 'hero' ? `You are about to attack ${n.name}. This is almost certainly suicide.` : `Attack ${n.name}? This is a crime, and people will remember it.`}\n\n${sizeUp(g, foes, th)}`,
+    who: n.name, text: `${n.role === 'hero' ? `You are about to attack ${n.name}. This is almost certainly suicide.` : `Attack ${n.name}? ${warning(n.place)}`}\n\n${sizeUp(g, foes, th)}`,
     opts: [{ label: 'Yes, attack', threat: th, fn: () => { startNPCFight(g, [n], n.place, 'attacked'); return null; } }, { label: 'No', fn: () => npcMenu(g, n, ent) }],
+  }) };
+}
+// (the owner's rule) A mentor cannot be attacked or killed: they can be challenged (game/mentortalk.js challenge).
+function challengeOpt(g, n, ent) {
+  if (challengedToday(g.S, n)) return { label: 'Challenge (not again today)', off: true, fn: () => npcMenu(g, n, ent) };
+  const foe = n.mentor && !n.canon ? MT.standIn(n) : npcEnemy(n, g.S.t, g.S), th = g.threat([foe]), at = g.city ? g.city.region : g.placeAt?.();
+  return { label: 'Challenge', threat: th, fn: () => ({
+    who: n.name, text: `${MT.challengeWords(g, n)}${lawful(at) ? ' If anyone sees you start it, the guards will want a word.' : ''}\n\n${sizeUp(g, [foe], th)}`,
+    opts: [{ label: 'Yes, challenge them', threat: th, fn: () => { MT.challenge(g, n, foe); return null; } }, { label: 'No', fn: () => npcMenu(g, n, ent) }],
   }) };
 }
 // Who would fight you if you started on these people: them, and up to three guards awake within 22 paces. A guard
@@ -1653,6 +1667,10 @@ function sizeUp(g, foes, th, lead = 1) {
 // off guard until their first turn)
 export function startNPCFight(g, targets, place, verb, o = {}) {
   const S = g.S;
+  if (OVERHAUL && targets.some((n) => teaches(n))) { // whatever started it, nobody dies who teaches
+    const n = targets.find((x) => teaches(x));
+    return MT.challenge(g, n, n.mentor && !n.canon ? MT.standIn(n) : npcEnemy(n, S.t, S), { theirs: !verb });
+  }
   g.endTalk();
   const enemies = npcFightEnemies(g, targets);
   const victims = targets.filter((t) => !['guard', 'captain', 'undead_guard', 'hero'].includes(t.role));
@@ -1683,7 +1701,7 @@ export function startNPCFight(g, targets, place, verb, o = {}) {
           if (n.rival && S.teams[n.rival]) { S.teams[n.rival].truce = false; RV.note(S, n.rival, `You attacked ${n.name} in the street`, [40, 0, 10]); }
         }
       }
-      if (res.state === 'defeat' && (!heroes || o.caught)) {
+      if (res.state === 'defeat' && (!heroes || o.caught) && (lawful(place) || enemies.some((u) => ['guard', 'captain', 'undead_guard'].includes(u.npcRec?.role)))) {
         // the guards drag you to the cells
         g.jail(Math.max(1, Math.ceil((S.bounty[place] || 100) / 150)), place);
       }
@@ -1699,7 +1717,7 @@ function sleepAttack(g, n, ent) {
   const foes = npcFightEnemies(g, [n]), th = g.threat(foes, [], { surprise: true });
   return {
     who: n.name,
-    text: `Attack ${n.name} while they sleep? You get the first blows, and they wake off guard, but after that it is a fight like any other: if they are stronger than you, being asleep will not save them. This is a crime, and people will remember it.\n\n${sizeUp(g, foes, th)}`,
+    text: `Attack ${n.name} while they sleep? You get the first blows, and they wake off guard, but after that it is a fight like any other: if they are stronger than you, being asleep will not save them. ${warning(n.place)}\n\n${sizeUp(g, foes, th)}`,
     opts: [
       { label: 'Yes, attack', threat: th, fn: () => { ent.state = 'idle'; ent.lying = false; ent.doze = false; startNPCFight(g, [n], n.place, 'attacked', { surprise: true, asleep: true }); return null; } },
       { label: 'No', fn: () => sleeping(g, n, ent) },
@@ -1712,7 +1730,7 @@ function sleeping(g, n, ent) {
     opts: [
       { label: 'Wake them', fn: () => { remember(n, dayOf(g.S.t), 'Woke me up in the night', { aff: -6 }); ent.state = 'idle'; ent.lying = false; ent.woke = 30; return npcMenu(g, n, ent); } },
       { label: `Search their pockets (${Math.round(pickChance(g, n, true) * 100)}%)`, fn: () => pickpocket(g, n, ent, true) },
-      { label: 'Attack them in their sleep', threat: g.threat(npcFightEnemies(g, [n]), [], { surprise: true }), fn: () => sleepAttack(g, n, ent) },
+      ...(OVERHAUL && teaches(n) ? [] : [{ label: 'Attack them in their sleep', threat: g.threat(npcFightEnemies(g, [n]), [], { surprise: true }), fn: () => sleepAttack(g, n, ent) }]),
       bye('Leave them'),
     ],
   };

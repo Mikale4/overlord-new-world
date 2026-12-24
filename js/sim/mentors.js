@@ -3,6 +3,8 @@
 //   trust: the number under their name (n.trust), as everyone's. Below 0 they turn you away; from 0 they talk; at 30
 //   they set you what they ask of everyone, then their own test, and passing it is how you are taught; at 60 a friend.
 //   A base job: one or two short errands, then the test made easy. An advancement: about three, then the test in full.
+//   A mentor is never attacked or killed by a player, only challenged (the owner's rule), and each challenge costs their
+//   trust: at -50 they are done with you for good, and will never teach you.
 //   Its true awakening: back to the same mentor, one long errand of their own, then the hardest version of the test.
 import { MENTORS, classOf, mentorsOf } from '../data/mentors.js';
 import { MENTOR_SPOTS } from '../data/mentorspots.js';
@@ -19,7 +21,7 @@ import { dayOf, hourOf } from './time.js';
 import { hashStr, clamp } from '../core/math.js';
 
 export { npcIdOf, teaches, TEACHES, classOf, mentorsOf };
-export const TALK_AT = 30, FRIEND_AT = 60;
+export const TALK_AT = 30, FRIEND_AT = 60, NEVER_AT = -50, CHALLENGE = -20;
 export const words = (id) => WORDS[id] || {};
 export const rec = (S, id) => ((S.mentors ||= {})[id] ||= {});
 export const peek = (S, id) => S.mentors?.[id] || null;
@@ -64,7 +66,7 @@ export function hintFrom(S, c, n, map, salt = 0) {
   const jobs = Object.keys(c.classes || {}).filter((k) => TREE_CLASSES[k]?.tree.side === 'job'), roots = new Set(jobs.map((k) => TREE_CLASSES[k].tree.root)), own = teaches(n) || [];
   const list = [];
   for (const [id, m] of Object.entries(MENTORS)) {
-    if (!WORDS[id]?.hint || !stepOf(c, id) || own.includes(id) || S.mentors?.[id]?.heard != null || S.mentors?.[id]?.met != null || gone(S, id) || (m.guest && !mentorNpc(S, id))) continue;
+    if (!WORDS[id]?.hint || !stepOf(c, id) || own.includes(id) || S.mentors?.[id]?.never != null || S.mentors?.[id]?.heard != null || S.mentors?.[id]?.met != null || gone(S, id) || (m.guest && !mentorNpc(S, id))) continue;
     const T = treeOf(id), here = m.map === map;
     let w = here ? 4 : 0.6;
     if (T.side === 'race') w *= forYou(c, id) ? 2.5 : 0.08;
@@ -80,7 +82,7 @@ export function hintFrom(S, c, n, map, salt = 0) {
 export function onwards(S, c, id) {
   const T = treeOf(id);
   if (T.step !== 'base') return [];
-  return TREE.job[id].adv.map(([a]) => a).filter((a) => !taught(c, a)).map((a) => mentorsOf(a).find((m) => !gone(S, m) && (!MENTORS[m].guest || mentorNpc(S, m)))).filter(Boolean);
+  return TREE.job[id].adv.map(([a]) => a).filter((a) => !taught(c, a)).map((a) => mentorsOf(a).find((m) => !gone(S, m) && S.mentors?.[m]?.never == null && (!MENTORS[m].guest || mentorNpc(S, m)))).filter(Boolean);
 }
 
 // ---------------- What they think of you ----------------
@@ -129,10 +131,11 @@ export function ties(S, c, id) {
 }
 
 // ---------------- Where you stand with them ----------------
-// { at, step, ... }: refuse · barred (why) · lack (what must be mastered first) · cold · quest (i, of, spec, q) · test ·
+// { at, step, ... }: never · refuse · barred (why) · lack (what must be mastered first) · cold · quest (i, of, spec, q) · test ·
 // tomorrow (tried today) · wait (taught; the advancement to be mastered before its awakening) · done
 export function standing(S, c, id, ctx = {}) {
   const n = mentorNpc(S, id), r = rec(S, id), trust = trustIn(S, n), st = stepOf(c, id, ctx);
+  if (r.never != null && st) return { at: 'never', step: st };
   if (trust < 0) return { at: 'refuse', step: st };
   if (!st) return { at: 'done' };
   const other = raceTaken(c, id);
@@ -267,11 +270,28 @@ export function quickOffers(S, c, me) {
     if (!by) continue;
     const st = stepOf(c, id);
     if (!st) { out.push({ id, by, cls: null, ok: false, why: 'You have learned all that they teach.' }); continue; }
-    const s = treeStatus(c, st.cls, { taught: { [st.cls]: 1 } }), lack = s.reqs?.find((q) => !q.ok), price = QUICK[st.tier];
-    out.push({ id, by, ...st, price, ok: !s.barred && !lack && S.coin >= price, why: s.barred ? s.why : lack ? `Needs ${lack.text}: you have ${lack.have || 0}.` : S.coin < price ? 'You do not have the money.' : null });
+    const s = treeStatus(c, st.cls, { taught: { [st.cls]: 1 } }), lack = s.reqs?.find((q) => !q.ok), price = QUICK[st.tier], never = S.mentors?.[id]?.never != null;
+    out.push({ id, by, ...st, price, ok: !never && !s.barred && !lack && S.coin >= price, why: never ? 'They will never teach you, for any money.' : s.barred ? s.why : lack ? `Needs ${lack.text}: you have ${lack.have || 0}.` : S.coin < price ? 'You do not have the money.' : null });
   }
   return out;
 }
+
+// ---------------- Pushed too far ----------------
+// Whether a mentor has had enough of you: once their trust is down to NEVER_AT they never teach you, whatever you do
+// about it after. Asked when you have challenged, robbed or wronged them. Returns the ids of those lost this time.
+export function sour(S, n) {
+  const out = [];
+  for (const id of teaches(n) || []) {
+    const r = rec(S, id);
+    if (r.never != null || Math.min(trustIn(S, n), trustIn(S, mentorNpc(S, id) || n)) > NEVER_AT) continue;
+    r.never = dayOf(S.t);
+    S.quests = (S.quests || []).filter((q) => q.mentor !== id);
+    out.push(id);
+  }
+  return out;
+}
+// One challenge a day from you is all that any of them will take.
+export const challengedToday = (S, n) => (teaches(n) || []).some((id) => S.mentors?.[id]?.fought === dayOf(S.t));
 
 // ---------------- The dead and the gone ----------------
 // A mentor lost for good: what they had not taught is lost to this world with them.

@@ -454,7 +454,8 @@ Solo worlds keep their clock exactly as now. In co-op:
   - Anywhere else the loser falls (see Death), and only the player who beat them gets the try at their gear.
   - Running from it (either side) ends it for both, with nobody beaten.
   - A fight between players gives no experience, coin or loot to anyone.
-  - The law: an attack on a player in a town is assault (karma −15; a bounty in that town if anyone sees it), unless
+  - The law: an attack on a player in a town is assault (karma −15; a bounty in that town if anyone sees it, in E-Rantel and the foreign cities, where
+    there are guards: `js/rpg/law.js`), unless
     they attacked you in the last half hour of real time. Beating a player outside a town who did not attack you
     first is murder (karma −60; a bounty if seen). The one attacked never commits a crime by fighting back.
   - Attacking a player's character while they are offline: see Offline activities.

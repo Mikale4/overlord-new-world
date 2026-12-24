@@ -72,6 +72,36 @@ export const PROPS = {
     shard(0, -9, 22, 3, 0); shard(-5, -9, 12, 2, -0.25); shard(5, -9, 14, 2, 0.22);
     for (let y = -8; y <= 8; y++) for (let x = -4; x <= 4; x++) if (x * x / 18 + y * y / 70 < 1) g.box(x, y, -11, x, y, -9, (x * 5 + y * 3) % 4 ? 0x5a5650 : 0x44403c);
   },
+  hexwall(g, m) {
+    // defensive magic: a wall of light in six-sided panels, bright at the seams, bowed toward whoever is outside it and
+    // coming apart into loose panels at its edge. 'zoltraak': the same, with a beam of pure magic fired out through it
+    const R = 6.6, W = R * Math.sqrt(3), z1 = m === 'zoltraak', seam = glow(z1 ? 0xf0ecff : 0xe4f4ff), rim = glow(z1 ? 0xb49cff : 0x86ccff), pane = [glow(z1 ? 0x5c48a8 : 0x3874b8), glow(z1 ? 0x6c58bc : 0x4486ca), glow(z1 ? 0x4c3c92 : 0x2f64a4)];
+    for (let q = -3; q <= 3; q++) for (let r = -3; r <= 3; r++) {
+      const ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+      if (ring > 3 || ring === 3 && (q * 5 + r * 11 + 60) % 3) continue;
+      const k = ring === 3 ? 1.1 : 1, cy = (q + r / 2) * W * k, cz = r * R * 1.5 * k, size = ring === 3 ? 0.74 : 1;
+      if (z1 && ring === 0) continue; // the panel the beam goes through
+      for (let y = -7; y <= 7; y++) for (let z = -7; z <= 7; z++) {
+        const d = Math.max(Math.abs(y), Math.abs(y) / 2 + Math.abs(z) * Math.sqrt(3) / 2) / (W / 2 * size); // 1 at the panel's edge
+        if (d > 0.98) continue;
+        const Y = Math.round(cy + y), Z = Math.round(cz + z), x = Math.round(7 - (Y * Y + Z * Z) / 90);
+        g.set(x, Y, Z, d > 0.8 ? (ring === 3 ? rim : seam) : d > 0.62 ? rim : pane[(q * 7 + r * 3 + 30) % 3]);
+      }
+    }
+    if (!z1) return;
+    const A = 0.5, cy = Math.cos(A), cz = Math.sin(A); // the beam: out of the gap and toward us, wider as it comes, white at the heart
+    for (let i = 0; i <= 46; i += 0.7) {
+      const t = i / 46, w = 2.6 + t * 4.4;
+      for (let y = -9; y <= 9; y++) for (let z = -9; z <= 9; z++) {
+        const d = Math.hypot(y, z); if (d > w) continue;
+        const e = Math.abs(y * cz - z * cy) / w; // how far off its middle line, as we see it
+        g.set(Math.round(5 + t * 20), Math.round(i * cy + y), Math.round(i * cz + z), glow(e < 0.34 ? 0xffffff : e < 0.64 ? 0xd4c0ff : 0x9468ff));
+      }
+    }
+    // one bright ring about the gap, and light spilling off the beam's edge
+    for (let k = 0; k < 160; k++) { const t = (k / 160) * TAU; for (const [r, c] of [[9, 0xffffff], [10, 0xffffff], [11, 0xa888ff]]) g.set(8, Math.round(Math.cos(t) * r), Math.round(Math.sin(t) * r), glow(c)); }
+    for (let k = 0; k < 8; k++) { const i = 12 + k * 5, o = (k % 2 ? -1 : 1) * (9 + (k * 5) % 6), n = 2 + k % 3; for (let q = 0; q < n; q++) g.box(20, Math.round((i + q * 2) * cy - o * cz), Math.round((i + q * 2) * cz + o * cy), 20, Math.round((i + q * 2) * cy - o * cz) + 1, Math.round((i + q * 2) * cz + o * cy), glow(q ? 0xc8b0ff : 0xffffff)); }
+  },
   moon(g, m) { const c = { gold: 0xffe080, silver: 0xd8e8ff, violet: 0xff80e0 }[m] || 0xffe080; for (let y = -10; y <= 10; y++) for (let z = -10; z <= 10; z++) if (Math.hypot(y, z) <= 10.2 && Math.hypot(y - 5, z - 2) > 8.6) for (const x of [0, 1]) g.set(x, y, z, x ? glow(c) : dark(c, 0.7)); },
   horns(g, m) {
     const [c, d, tip] = { demon: [0x3a1a20, 0x220e14, 0xe04030], dragon: [0xd8c8a0, 0xa08c60, 0xfff4d0], beast: [0x8a7050, 0x5e4a34, 0xe8dcc0] }[m] || [0x3a1a20, 0x220e14, 0xe04030];

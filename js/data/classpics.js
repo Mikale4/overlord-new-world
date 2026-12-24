@@ -6,7 +6,7 @@
 //   shield last), fan (spread like a hand of cards), row (side by side, small), trio (the first large, two before it)
 // what:  kind:metal (data/items.js WEAPONS vis), sig:<a named weapon's own model>, shield:<shape>:<colour>, or one of
 //   render/classprops.js's: fist arrow paw crown mask coin hourglass skull crystal moon horns leaf totem feather star
-//   dice gear cannon card anvil hat
+//   dice gear cannon card anvil hat hexwall
 // light: the colour behind it.
 const J = {
   // the class tree (data/tree.js)

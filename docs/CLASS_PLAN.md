@@ -412,8 +412,11 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
     | Grimoire Collector | adaptable: the right spell for whatever she faces |
     | Folk Mage | support: many small, cheap spells that help the team and hinder the enemy |
     | Master of Dispelling | against casters: breaks spells, then tenth-tier magic |
-    | Barrier Mage | protector: shields the whole team |
+    | Barrier Mage → Warden of Ages | protector: walls the whole team in with barriers she worked out by studying Zoltraak, and answers with heavy Zoltraak through the wall |
     | Spell Architect | planner: sets magic circles that go off on later turns |
+    **Barrier Mage and Warden of Ages must look like the barriers of her story, never a shield (the owner):** a wall of light in six-sided panels, and on the
+    Warden Zoltraak fired out through it. The picture is `hexwall:blue` and `hexwall:zoltraak` (js/render/classprops.js); their spells in battle must show
+    the same wall and beam when they are built.
     (Stormfire Mage and Cataclysm Mage were dropped: Battle Mage, Elemental Mage and Archmage already do elemental storms.)
     (review) Magical Theorist goes from 10 levels to 15, and Master of Dispelling from 5 to 10. The usual rules
     hold among her own classes as they do among the generic ones: all three bases may be maxed, advancements from one of them, one true awakening. So she can

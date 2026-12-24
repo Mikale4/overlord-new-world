@@ -417,6 +417,7 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
     **Barrier Mage and Warden of Ages must look like the barriers of her story, never a shield (the owner):** a wall of light in six-sided panels, and on the
     Warden Zoltraak fired out through it. The picture is `hexwall:blue` and `hexwall:zoltraak` (js/render/classprops.js); their spells in battle must show
     the same wall and beam when they are built.
+    **No two of her classes may look alike (the owner).** Class pictures for data/classpics.js when these are built: Demonbane `up|horns:demon|ff7070`; The Slayer `trio|staff:gold,skull:dark,skull:dark|ff6a6a`; Barrage Mage `up|zoltraak:barrage|b0a0ff`; Zoltraak Master `up|zoltraak:master|b090ff`; Grimoire Collector `up|books:heap|d0a870`; Living Library `up|books:shelf|ffe0a0`; Folk Mage `cross|wand:iron,leaf:green|b0e090`; Flamme's Heir `up|flowers:blue|b0c8ff`; Barrier Mage `up|hexwall:blue|90c8ff`; Warden of Ages `up|hexwall:zoltraak|c0a8ff`; Spell Architect `up|circle:draft|70b0ff`; Origin Mage `up|circle:origin|ffe0a0`.
     (Stormfire Mage and Cataclysm Mage were dropped: Battle Mage, Elemental Mage and Archmage already do elemental storms.)
     (review) Magical Theorist goes from 10 levels to 15, and Master of Dispelling from 5 to 10. The usual rules
     hold among her own classes as they do among the generic ones: all three bases may be maxed, advancements from one of them, one true awakening. So she can
@@ -442,6 +443,7 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
     | Phantom Illusionist | Masquerade Sorceress → Mistress of Illusions | masks that take blows meant for the team |
     | | Mad Hatter → Wonderland Witch | tea for friends, hats for foes, and Wonderland |
     | | Phantom Puppeteer → Wicked Wonder | strings: foes made to fight for her |
+    Class pictures, no two alike: Magician `cross|wand:iron,hat:black|ff90d0`; Fate Dealer `cross|dice:ivory,card:gold|ffe090`; Queen of Spades `cross|crown:gold,card:black|e04070`; Black Card Sorceress `trio|card:black,skull:dark,skull:dark|b060ff`; Paradox Magician `trio|hourglass:gold,card:violet,card:red|ffd0a0`; Arcane Harlequin `one|cap:blue|90b0ff`; Court of Fools `fan|cap:pink,cap:gold,cap:blue|ffd0f0`; Carnival Arcanist `up|tent:red|ffb060`; Phantom Illusionist `up|door:garden|ffb0e0`; Mistress of Illusions `up|mirror:eye|d0a0ff`; Masquerade Sorceress `pair|mask:gold,mask:white|ffc0e0`; Wonderland Witch `trio|mushroom:red,card:red,moon:gold|90ffb0`; Wicked Wonder `up|spiral:violet|ff70e0`. (Her other classes have theirs already.)
   - Race: a human like any other: Human 15, then one of Champion/Heroine, Gifted/Demigoddess, Survivor/Immortal. She keeps her own looks.
   **Rimuru changes to four lines, side by side (approved), 100 in all;** the player chooses which one grows, from level 1:
   Slime 15, Demon Slime 10, Master Slime 5 (body, healing, evolution); Predator 15, Gluttony 10, Beelzebuth 5 (devouring, absorbing skills);

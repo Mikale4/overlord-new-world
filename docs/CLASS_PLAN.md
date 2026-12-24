@@ -92,7 +92,8 @@ count as a melee weapon up close, so a Warrior's melee skills keep working with 
 
 **Kunai count as both too:** a melee weapon up close, thrown up to 4 cells, still Dexterity. Shuriken are only thrown.
 
-**Every instrument is ranged and does sound damage** (today 12 of the 19 are swung for blunt damage).
+**Every instrument works up close or at range, and does sound damage either way** (today 12 of the 19 are swung for blunt
+damage, and the other 7 are ranged).
 
 **Eight new kinds**, each with the full range from common to three Legendaries and one World weapon:
 | Weapon | Damage uses | Kind | For |

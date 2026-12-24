@@ -78,9 +78,8 @@ Golemsmith borrows the piloted-suit idea; Rudeus's own suits stay exactly as the
 | Half Strength, half Dexterity | Katana |
 | Half Strength, half Wisdom | Mace |
 | Dexterity | Dagger, whip, knuckles, hand wraps (Dexterity only), bows, guns, kunai, shuriken |
-| Half Intelligence, half Wisdom | Staff |
+| Half Intelligence, half Wisdom | Staff, wand |
 | Intelligence | The Alchemist's thrown brews |
-| Intelligence or Wisdom, whichever the wielder casts with | Wand |
 | Charisma | Instruments |
 
 **Every staff is a ranged weapon.** None is swung as a blunt weapon any more: a staff fires a bolt of magic. (draft) The bolt is

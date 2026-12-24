@@ -387,12 +387,14 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   | Trap Trick | 120 | nothing |
   | Frieren | 80 (the rest is Arcane Magic Caster 15, Archmage 5, Warrior 1, Alchemist 1) | keeps all nine, and gains generic classes and the elf's: see below |
   | Rudeus | 85 (the rest is Arcane Magic Caster 15) | (suggested) Water Mage 15 as his first class: 100 |
-  **Frieren (the owner changed this; approved): her own classes, generic ones and the elf's, each all the way to the true awakening.** 170 levels
-  to choose from, and the cap is still 100, so the player chooses her build, as with Trap Trick:
-  - Generic: Arcane Mage 15, Elemental Mage 10, Archmage 5; Alchemist 15 and Seer 15 as bases only. No other generic class (no Chronomancer,
-    Illusionist, Cleric, Black Mage or weapon class).
-  - Her own: all nine, 80 levels, up to the last (Grand Magus, Transcendent Mage). They do not count against her one generic true awakening. Where one
-    asks for Arcane Magic Caster 15 today it asks for Arcane Mage 15; Archmage 5 stays Archmage 5.
+  **Frieren (the owner changed this; approved): her own classes, generic ones and the elf's, each all the way to the true awakening.** Far more
+  than 100 levels to choose from, and the cap is still 100, so the player chooses her build, as with Trap Trick:
+  - Generic: three bases, Arcane Mage, Alchemist and Seer, and **she may advance from whichever of them the player likes** (the owner's rule): she does not have to
+    go into Arcane Mage, and a Codex of Unmaking lets the player choose again. The rules are everyone's: advancements from one base only, one true awakening.
+    (review) Every advancement of the three is open to her, Chronomancer and Illusionist too. No other generic base (no Cleric, Black Mage or weapon class).
+  - Her own: all nine, 80 levels. They do not count against her one generic true awakening, and must not ask for Arcane Mage or Archmage, or she would be
+    bound to that road. (suggested, not answered) Three lines: Elementalist 15, Mana Specialist 10, Ancient Magus 5; Scholar of Magic 15, Arcane Researcher 10,
+    Grand Magus 5; and, once either is finished, Magical Theorist 10, Master of Dispelling 5, Transcendent Mage 5.
   - Race: she is an elf like any other, with no race of her own: Elf 15, then any one of the elf's three lines (Wood Elf, High Elf, Grove Keeper) and its
     awakening. (review) High Elf and Ancient Elf is what she takes unless the player chooses otherwise.
   - She keeps her own looks whatever elf line she takes (the evolved elf bodies are not used on her). The 10% HP her one Warrior level gave moves into her own classes.

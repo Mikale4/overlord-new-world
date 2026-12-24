@@ -10,6 +10,7 @@
 // you need every ingot and the skill to work the metal.
 import { ITEMS, MATERIALS, MAX_TEMPER, RUNE_TEMPER, HIGH_RARITY, temperOf, baseOf, canTemper, canRune } from '../data/items.js';
 import { forgeParts, forgeId } from '../data/affixes.js';
+import { setItemId } from '../data/sets.js';
 
 export const METALS = ['crude', 'iron', 'steel', 'mithril', 'orichalcum', 'adamantite'];
 export const INGOT = { crude: 'iron_ingot', iron: 'iron_ingot', steel: 'steel_ingot', mithril: 'mithril_ingot', orichalcum: 'orichalcum_ingot', adamantite: 'adamantite_ingot' };
@@ -158,3 +159,21 @@ export function runePlan(id) {
   const base = baseOf(id), it = ITEMS[base], metal = TEMPER_METAL[it.tier || 'beginner'];
   return { from: id, to: `${base}+${RUNE_TEMPER}`, metal, ingot: INGOT[metal], need: 2, cost: Math.max(100, Math.round(it.value * 0.4)) };
 }
+
+// Raising: a piece of an armour set (data/sets.js) worked up into the same piece of the next grade, its affixes and
+// temper kept. Each grade takes the metal it is made with, a kind's own stuff beside it (cloth its silk, medium and light
+// their leather), and for the last one storm glass. Only the metal can come from the smith's stock.
+const RAISE_METAL = [null, 'mithril', 'orichalcum', 'adamantite', 'adamantite'];
+const RAISE_INGOTS = { heavy: { body: 4, head: 2, hands: 2, feet: 2 }, medium: { body: 3, head: 2, hands: 1, feet: 1 }, light: { body: 2, head: 1, hands: 1, feet: 1 }, cloth: { body: 1, head: 1, hands: 1, feet: 1 } };
+const RAISE_STUFF = { medium: 'leather', light: 'leather', cloth: 'fine_silk' };
+export function raisePlan(id) {
+  const P = forgeParts(id), it = ITEMS[P.plain];
+  if (!it?.set || it.grade >= 4) return null;
+  const g = it.grade + 1, to = forgeId(setItemId(it.set, g, it.slot), P.aff, P.temper), metal = RAISE_METAL[g];
+  if (!ITEMS[to]) return null;
+  const also = [];
+  if (RAISE_STUFF[it.wc]) also.push([RAISE_STUFF[it.wc], (it.slot === 'body' ? 2 : 1) * (it.wc === 'cloth' ? 1 : 2)]);
+  if (g === 4) also.push(['storm_glass', it.slot === 'body' ? 2 : 1]);
+  return { from: id, to, metal, ingot: INGOT[metal], need: RAISE_INGOTS[it.wc][it.slot] + (g === 4 ? 1 : 0), labour: Math.max(20, Math.round((ITEMS[setItemId(it.set, g, it.slot)].value - it.value) * LABOUR)), also };
+}
+export const PLANS = { rework: reworkPlan, temper: temperPlan, raise: raisePlan };

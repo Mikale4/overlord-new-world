@@ -1527,8 +1527,6 @@ export function itemStats(it, grow = 1, c = null) {
     if (it.kind && WEAPONS[it.kind]) row('Type', WEAPONS[it.kind].name); // techniques that need a dagger, a sword, a bow...
     row('Damage uses', W.sword && swordMind(c) ? 'Intelligence (Rimuru)' : W.stat && !it.instrument ? (() => { const h = OVERHAUL && c ? handStat(c, W.kind) : null; return h ? `${ATTR_NAMES[h]} (yours to use so: ${classNameFor(CLASSES[mainJob(c)], c)})` : W.stat.length > 1 ? `half ${ATTR_NAMES[W.stat[0]]}, half ${ATTR_NAMES[W.stat[1]]}` : ATTR_NAMES[W.stat[0]]; })() : it.instrument ? 'Charisma' : it.kind === 'staff' ? 'Intelligence' : W.magic ? 'Int or Wis (your casting)' : W.ranged ? 'Dexterity' : W.finesse || W.unarmed ? 'Str or Dex, the better' : 'Strength', undefined, true);
   }
-  const set = OVERHAUL && setLines(it); // (data/sets.js)
-  if (set) { row(`Set: ${set.name}, grade ${['I', 'II', 'III', 'IV', 'V'][it.grade]}`, `2 pieces: ${set.two}`, undefined, true); row('The whole suit', set.all, undefined, true); }
   if (it.def) row('Defence', signed(it.def), it.def);
   if (it.mdef) row('Magic defence', signed(it.mdef), it.mdef);
   if (it.eva) row('Evasion', signed(it.eva), it.eva);
@@ -1566,6 +1564,8 @@ export function itemStats(it, grow = 1, c = null) {
   for (const [k, v] of Object.entries(M.dmgType || {})) row(`${k[0].toUpperCase() + k.slice(1)} damage dealt`, `+${Math.round(v * 100)}%`, v);
   if (M.undying) row('Deathward', 'once a battle, a killing blow leaves you at 1 HP', 1, true);
   if (M.endless) row('Endless stamina', 'SP refills at the start of every turn', 1, true);
+  const set = OVERHAUL && setLines(it); // (data/sets.js)
+  if (set) { row(`${set.name} set, grade ${['I', 'II', 'III', 'IV', 'V'][it.grade]}`, `two pieces: ${set.two}`, undefined, true); row('Its whole suit', set.all, undefined, true); }
   // a battle trait (rpg/traits.js): named in the label, and what it does in the value, so a comparison shows it gained or lost
   for (const t of M.traits || []) row(`Battle trait: ${TRAITS[t]?.name || t}`, TRAITS[t]?.desc || 'yes', 1, true);
   if (M.ignoreDef) row('Ignores armour', `${Math.round(M.ignoreDef * 100)}% of the target's Defence, every weapon blow`, M.ignoreDef, true);

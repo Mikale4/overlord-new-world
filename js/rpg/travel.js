@@ -4,6 +4,8 @@ import { REGIONS } from '../data/regions.js';
 import { ITEMS, rootOf } from '../data/items.js';
 import { categoryOf } from '../sim/society.js';
 import { regionClosed } from './careers.js';
+import { OVERHAUL } from '../data/overhaul.js';
+import { citySetStock } from '../data/setplace.js';
 import { MONSTERS } from '../data/monsters.js';
 import { packSize, ambushK } from './difficulty.js';
 
@@ -217,9 +219,9 @@ CITY_SHOPS.holy = {
   quartermaster: { name: 'The quartermaster\'s stores', sells: ['potion_minor', 'potion_healing', 'antidote', 'rations', 'holy_water', 'spear_steel', 'longsword_steel', 'mace_steel', 'chainmail_steel', 'kite_shield', 'shortbow'], buys: ['weapon', 'armor'] },
 };
 // Market abroad: the city's own goods are cheap; what it wants sells high.
-export function cityStock(dest, shop = null) {
+export function cityStock(dest, shop = null, day = null) {
   const R = REGIONS[dest], C = CITIES[dest], V = shop && CITY_SHOPS[dest]?.[shop];
-  return ((V ? V.sells : C?.shop) || []).filter((id) => ITEMS[id]).map((id) => ({ id, price: Math.max(1, Math.round(ITEMS[id].value * (R.sells[id] || 1.05))) }));
+  return [...((V ? V.sells : C?.shop) || []), ...(OVERHAUL && day != null ? citySetStock(dest, shop, day) : [])].filter((id) => ITEMS[id]).map((id) => ({ id, price: Math.max(1, Math.round(ITEMS[id].value * (R.sells[id] || 1.05))) }));
 }
 export function citySellPrice(dest, id, shop = null) {
   const R = REGIONS[dest], it = ITEMS[id], V = shop && CITY_SHOPS[dest]?.[shop];

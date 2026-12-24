@@ -22,6 +22,9 @@ import { AFFIXES, MAX_POINTS, FORGE_SLOTS, groupOf, affixFits, forgeParts, forge
 import { MONSTERS } from '../data/monsters.js';
 import { startingKit } from '../data/kits.js';
 import { reworkPlan } from './smithing.js';
+import { OVERHAUL } from '../data/overhaul.js';
+import { markSetStock } from '../data/setplace.js';
+import { setsFor } from './sets.js';
 import { Battle, unitFromChar, unitFromMonster, plural, connectGrid } from './combat.js';
 import { cupPool, cupSlot, cupUnit } from '../game/pghouse.js'; // (the ladder's people in the tournaments: only ever called, never at load)
 
@@ -851,8 +854,10 @@ function cupRound(S, id, c, decided = {}) {
 }
 
 // ------------------------------------------------------------------------------------------ the quartermaster
+// (with the class tree on, a set of armour or two as well, different ones each week: data/setplace.js)
+export const shopOf = (S, id) => [...ARENAS[id].shop, ...(OVERHAUL ? markSetStock(id, dayOf(S.t), setsFor(S.player)) : [])];
 export function buy(S, id, itemId) {
-  const r = rec(S, id), e = ARENAS[id].shop.find(([i]) => i === itemId);
+  const r = rec(S, id), e = shopOf(S, id).find(([i]) => i === itemId);
   if (!e) return 'Not sold here.';
   if (r.marks < e[1]) return `That takes ${e[1]} marks; you have ${r.marks}.`;
   r.marks -= e[1];

@@ -1,5 +1,5 @@
 // All screens: title, character creation, HUD, menus, dialogue, shops, crafting, chests, rest, death.
-import { suitHTML } from './suit.js';
+import { suitHTML, setSources } from './suit.js';
 import { el, esc, $ } from './dom.js';
 import { openSoundtrack } from './soundtrack.js';
 import { Game } from '../game/game.js';
@@ -61,6 +61,7 @@ import { PG_ARENA, rosterOf } from '../game/pground.js';
 import { ROMANCE_STAGE, PROPERTIES } from '../game/dialogue.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
+import { GRADE } from '../data/setplace.js';
 import * as TR from '../rpg/travel.js';
 import * as CT from '../rpg/court.js';
 import * as ARN from '../rpg/arena.js';
@@ -101,8 +102,8 @@ function questRewards() {
   questGear = list.filter((q) => q.reward?.items).map((q) => [q.title, q.reward.items.map(([i]) => i)]);
   return questGear;
 }
-export function gearSources(id) {
-  const out = [], base = baseOf(id), n = temperOf(id);
+export function gearSources(id, day = 0) {
+  const out = setSources(id, day), base = baseOf(id), n = temperOf(id);
   if (n) { out.push(['Made', `by tempering a ${ITEMS[base]?.name} ${n} time${n > 1 ? 's' : ''} at a smith or your own anvil`]); return out; }
   const shops = Object.entries(SOC.SHOPS).filter(([, sh]) => sh.items.includes(id)).map(([, sh]) => sh.name);
   for (const [k, tiers] of Object.entries(TRE.SHOP_RANKS)) for (const [rk, ids] of tiers) if (ids.includes(id)) shops.push(`${SOC.SHOPS[k]?.name || k} (from ${Q.rankName(rk)} rank)`);
@@ -1693,7 +1694,7 @@ export class UI {
     if (into.length) out.push(['Used to make', into.join(', ')]);
     const by = [...new Set(Object.values(MONSTERS).filter((m) => m.loot?.some((l) => l[0] === id)).map((m) => m.name))];
     if (by.length) out.push(['Dropped by', by.slice(0, 6).join(', ') + (by.length > 6 ? ` and ${by.length - 6} more` : '')]);
-    out.push(...gearSources(id));
+    out.push(...gearSources(id, this.g.S ? dayOf(this.g.S.t) : 0));
     return out;
   }
   teachesText(it) { return it.teaches ? `Teaches ${ABILITIES[it.teaches]?.name} (tier ${ABILITIES[it.teaches]?.tier || '?'})` : ''; }
@@ -3409,7 +3410,7 @@ export class UI {
     const shop = walk && TR.CITY_SHOPS[A.region]?.[tab] ? tab : null, V = shop && TR.CITY_SHOPS[A.region][shop];
     let body = '';
     if (tab === 'market' || shop) {
-      const stock = TR.cityStock(A.region, shop), sell = S.inv.filter((x) => TR.citySellPrice(A.region, x.id, shop) > 0);
+      const stock = TR.cityStock(A.region, shop, dayOf(S.t)), sell = S.inv.filter((x) => TR.citySellPrice(A.region, x.id, shop) > 0);
       const note = V?.buys ? `They buy only ${V.buys.map((c) => esc(SOC.CATEGORIES[c])).join(' and ').toLowerCase()}, at the city's prices.` : `Cheap here: ${Object.keys(R.sells).filter((id) => ITEMS[id]).map((id) => esc(ITEMS[id].name)).join(', ')}. Sells high here: ${Object.entries(R.wants).map(([c, v]) => `${esc(SOC.CATEGORIES[c])} (×${v})`).join(', ')}.`;
       body = `<p class="muted">${note}</p>
         <div class="cols2"><div><h3>Buy</h3>${stock.map((x) => `<button class="item" data-buy="${x.id}" ${S.coin < x.price ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[x.id].rarity || 'common']}">${esc(ITEMS[x.id].name)}</b><small>${fmtCoins(x.price)}</small><em>${esc(this.itemDesc(ITEMS[x.id]))}</em>${this.shelfHTML(x.id)}</button>`).join('')}</div>
@@ -3474,7 +3475,7 @@ export class UI {
     this.bind(m, '[data-abt]', (d) => { this.abTab = d.abt; re(); });
     this.bind(m, '[data-save]', () => { this.toast(g.autosave('abroad', true) ? 'Saved (autosave slot).' : 'Could not save.'); });
     this.bind(m, '[data-buy]', (d) => {
-      const x = TR.cityStock(A.region, shop).find((y) => y.id === d.buy);
+      const x = TR.cityStock(A.region, shop, dayOf(S.t)).find((y) => y.id === d.buy);
       if (x) this.shopBuy(x.id, x.price, () => { if (S.coin < x.price) return 'You can\'t pay for that.'; S.coin -= x.price; CH.invAdd(S.inv, x.id, 1); g.sfx('coin'); return null; }, re);
     });
     this.bind(m, '[data-sell]', (d) => { const p = TR.citySellPrice(A.region, d.sell, shop); if (p && CH.invRemove(S.inv, d.sell, 1)) { S.coin += p; g.sfx('coin'); } re(); });
@@ -3663,7 +3664,7 @@ export class UI {
         })()}`;
     } else if (tab === 'prizes') {
       body = `<p>Every win earns arena marks as well as the purse. The quartermaster gives these for them. You have <b>${r.marks} mark${r.marks === 1 ? '' : 's'}</b> here.</p>
-        <div class="col">${A.shop.map(([it, cost]) => `<button class="item" data-mbuy="${it}" ${r.marks < cost ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[it].rarity || 'common']}">${esc(ITEMS[it].name)}</b><small>${cost} marks</small><em>${esc(this.itemDesc(ITEMS[it]))}</em>${this.shelfHTML(it)}</button>`).join('')}</div>
+        <div class="col">${ARN.shopOf(S, id).map(([it, cost]) => `<button class="item" data-mbuy="${it}" ${r.marks < cost ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[it].rarity || 'common']}">${esc(ITEMS[it].name)}</b><small>${cost} marks</small><em>${esc(this.itemDesc(ITEMS[it]))}</em>${this.shelfHTML(it)}</button>`).join('')}</div>
         <h3>Won, never sold</h3><ul class="reqs">${[...A.cup.items.map((it) => [it, `the prize of ${A.cup.name}`]), ...A.championPrize.items.map((it) => [it, 'for the first to beat the champion'])].map(([it, how]) => `<li><b style="color:${RARITY_COLOR[ITEMS[it].rarity || 'common']}">${esc(ITEMS[it].name)}</b> <small>${esc(how)}: ${esc(this.itemDesc(ITEMS[it]))}</small></li>`).join('')}</ul>`;
     } else if (tab === 'record') {
       body = `<p>${esc(A.about)}</p>${A.canon === true ? '' : `<p class="muted">${A.canon ? 'Partly from the story: the King\'s Tournament is canon, this tilt-yard and its champion are invented for this game.' : 'Invented for this game: there is no arena at E-Rantel in the story.'}</p>`}
@@ -3707,7 +3708,7 @@ export class UI {
     this.bind(m, '[data-cbet]', (x) => { const [rd, k, sd] = x.cbet.split(':'), err = ARN.cupBet(S, id, `${rd}:${k}`, sd, stake); if (err) this.toast(err); else g.sfx('coin'); re(); });
     this.bind(m, '[data-champ]', () => fought(g.arenaChampion(id, selfStake)));
     this.bind(m, '[data-mbuy]', (x) => {
-      const cost = A.shop.find(([i]) => i === x.mbuy)?.[1] || 0;
+      const cost = ARN.shopOf(S, id).find(([i]) => i === x.mbuy)?.[1] || 0;
       this.shopBuy(x.mbuy, 0, () => { const err = ARN.buy(S, id, x.mbuy); if (!err) { g.sfx('coin'); this.toast(`The quartermaster hands you ${ITEMS[x.mbuy].name}.`); } return err; }, re, { price: `${cost} marks` });
     });
     this.bind(m, '[data-bet]', (x) => {
@@ -3899,7 +3900,7 @@ export class UI {
     // tempering: the same piece, a level harder (+1 to +3)
     let tp = [];
     if (showRework) {
-      tp = g.reworkables(true);
+      tp = g.reworkables('temper');
       const hrs = (smith ? SM.TEMPER_MINS.smith : SM.TEMPER_MINS.self) / 60;
       html += `<h3>Temper (+1 to +3)</h3><p class="muted">Any weapon, shield or piece of armour can be hardened up to three times: a weapon gains damage (+1 at the bottom of its range, about 10% at the top, a level), armour +1 Defence a level. Each level takes ingots of the metal its tier is worked in (beginner and early gear iron or steel, mid-game mithril, late orichalcum, end-game adamantite), one more each level. A tempered piece can't be reworked or melted. About ${hrs} hours.</p>`;
       html += `<div class="board">${tp.map((r, i) => {
@@ -3913,8 +3914,28 @@ export class UI {
           ${why ? `<p class="warn">${why}</p>` : ''}<button class="btn primary" data-tp="${i}" ${why ? 'disabled' : ''}>Temper${smith ? ` (${fmtCoins(q.total)})` : ''}</button></div>`;
       }).join('') || '<p class="muted">Nothing you carry or wear can be tempered further.</p>'}</div>`;
     }
+    // raising: a piece of an armour set worked up a grade (rpg/smithing.js raisePlan); nothing is said of it until you have one
+    const rs = showRework ? g.reworkables('raise') : [];
+    if (rs.length) {
+      html += `<h3>Raise a set piece</h3><p class="muted">A piece of an armour set is worked up to the next of its five grades. ${smith ? `${esc(smith.name)} can supply the metal; the rest you bring.` : 'You bring everything it takes.'} It keeps its affixes and its temper.</p><div class="board">${rs.map((r, i) => {
+        const from = ITEMS[r.id], to = ITEMS[r.plan.to], q = g.reworkQuote(r.plan, smith);
+        const owner = r.who ? g.partyChars().find((c) => (c.isPlayer ? 'player' : c.id) === r.who) : null;
+        const lack = r.plan.also.filter(([id, n]) => CH.invCount(S.inv, id) < n);
+        const why = !can(r.plan.metal) ? (smith ? `${esc(smith.name)} can't work ${r.plan.metal}${elsewhere(r.plan.metal)}` : `working ${r.plan.metal} takes smithing ${SM.WORK_SKILL[r.plan.metal]}`)
+          : q.short ? `you need ${ingotName(r.plan.ingot, r.plan.need)}, you have ${q.useOwn}` : lack.length ? `you still need ${lack.map(([id, n]) => `${n - CH.invCount(S.inv, id)} ${esc(ITEMS[id].name)}`).join(' and ')}` : S.coin < q.total ? 'not enough money' : '';
+        const takes = [`${ingotName(r.plan.ingot, r.plan.need)} (you have ${CH.invCount(S.inv, r.plan.ingot)})`, ...r.plan.also.map(([id, n]) => `${n} ${esc(ITEMS[id].name)} (you have ${CH.invCount(S.inv, id)})`)].join(', ');
+        const high = (to.lvl || 1) > CH.totalLevel(owner || S.player) ? `<p class="warn">Needs level ${to.lvl} to wear${owner ? ` (${esc(owner.isPlayer ? 'you are' : owner.name + ' is')} level ${CH.totalLevel(owner)}): it would go into your pack` : ''}.</p>` : '';
+        return `<div class="qcard"><b>${esc(from.name)} → ${esc(to.name)}</b><small>${owner ? `worn by ${owner.isPlayer ? 'you' : esc(owner.name)} · ` : ''}grade ${GRADE[ITEMS[r.id].grade]} → ${GRADE[to.grade]} · defence ${from.def || 0} → ${to.def || 0}</small><p>Takes ${takes}.${smith ? `${q.buy ? ` ${esc(smith.name)} supplies ${q.buy} for ${fmtCoins(q.ingotCost)}.` : ''} Labour ${fmtCoins(q.labour)}.` : ''}</p>${high}
+          ${why ? `<p class="warn">${why}</p>` : ''}<button class="btn primary" data-rs="${i}" ${why ? 'disabled' : ''}>Raise${smith ? ` (${fmtCoins(q.total)})` : ''}</button></div>`;
+      }).join('')}</div>`;
+    }
     html += `<div class="row">${smith ? '<button class="btn" data-back>Back</button>' : ''}<button class="btn" data-close>Done</button></div>`;
     const m = this.open('wide', html, { onClose: () => { if (g.mode === 'dialogue' || g.mode === 'menu') g.mode = 'explore'; if (smith) g.endTalk(); } });
+    this.bind(m, '[data-rs]', (d) => {
+      const res = g.rework(rs[+d.rs], smith);
+      if (typeof res === 'string') this.toast(res); else this.toast(`Raised: ${ITEMS[res.to].name}.${res.note}`);
+      again();
+    });
     this.bind(m, '[data-tp]', (d) => {
       const res = g.rework(tp[+d.tp], smith);
       if (typeof res === 'string') this.toast(res); else this.toast(`Tempered: ${ITEMS[res.to].name}.${res.note}`);

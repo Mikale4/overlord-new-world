@@ -13,6 +13,8 @@
 // All of it, and where it lies, is this game's own invention.
 
 import { dayOf } from '../sim/time.js';
+import { OVERHAUL } from './overhaul.js';
+import { CHEST_SETS } from './setplace.js';
 import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
 import { RELIC_CHESTS, LEGEND_SHOPS, LEGEND_DROPS, LEGEND_DROP_B, LEGEND_DROP_C, legendOf } from './legends.js';
 
@@ -57,6 +59,7 @@ export const WORLD_CHESTS = [
   // this game's own World weapons, one to a weapon type, each in a sealed reliquary behind a level-90 guardian (data/legends.js)
   ...RELIC_CHESTS,
 ];
+if (OVERHAUL) for (const c of WORLD_CHESTS) if (CHEST_SETS[c.id]) c.always.push(CHEST_SETS[c.id]); // a piece of an armour set (data/setplace.js)
 
 // Extra things in the dungeon and camp hoards (game.js CHEST_LOOT): always, and added to the random pool.
 export const CACHE_GEAR = {

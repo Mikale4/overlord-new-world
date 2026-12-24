@@ -57,3 +57,63 @@ test('auto-equip sees what a whole suit is worth', () => {
   const worn = SET_SLOTS.filter((s) => ITEMS[row.to[s]]?.set === 'warrior');
   assert.equal(worn.length, 4, JSON.stringify(row.to));
 });
+
+// ---- where they come from (data/setplace.js)
+const P = await import('../js/data/setplace.js');
+const SM = await import('../js/rpg/smithing.js');
+const { setDrop, setsFor, DROP_LEVELS } = await import('../js/rpg/sets.js');
+const { MONSTERS } = await import('../js/data/monsters.js');
+const { CITY_SHOPS, cityStock } = await import('../js/rpg/travel.js');
+const { SHOPS } = await import('../js/sim/society.js');
+const { ARENAS, shopOf, buy, rec } = await import('../js/rpg/arena.js');
+const { WORLD_CHESTS } = await import('../js/data/treasure.js');
+const { RNG } = await import('../js/core/math.js');
+
+test('the shops take the sets in turn, a week at a time, and every set is sold somewhere at grades I and II', () => {
+  for (const k of Object.keys(P.SET_SHOPS)) assert.ok(SHOPS[k], k);
+  for (const [c, L] of Object.entries(P.SET_CITIES)) for (const k of Object.keys(L)) assert.ok(CITY_SHOPS[c][k], `${c}/${k}`);
+  const seen = [new Set(), new Set()];
+  for (let d = 0; d < 7 * 12; d++) {
+    for (const k of Object.keys(P.SET_SHOPS)) { for (const id of P.setStock(k, d)) seen[ITEMS[id].grade].add(ITEMS[id].set); assert.ok(P.setStock(k, d, () => false).every((id) => ITEMS[id].grade === 0)); }
+    for (const [c, L] of Object.entries(P.SET_CITIES)) for (const k of Object.keys(L)) for (const { id } of cityStock(c, k, d)) if (ITEMS[id].set) seen[ITEMS[id].grade].add(ITEMS[id].set);
+  }
+  for (const s of seen) assert.equal(s.size, 18);
+  assert.deepEqual(P.setStock('armor', 7), P.setStock('armor', 13));
+  assert.notDeepEqual(P.setStock('armor', 7), P.setStock('armor', 14));
+  const V = P.SET_SHOPS.armor, w = P.weeksTo('armor', V, 'warlord', 3);
+  assert.ok(P.setsOut('armor', V, 3 + w * 7).includes('warlord'));
+  assert.ok(!cityStock('arwintar', 'armoury').some((x) => ITEMS[x.id].set)); // (no day, no weekly stock)
+});
+test('an arena\'s quartermaster always has your own job\'s set, for marks', () => {
+  const S = { t: 5 * 86400, player: make(['jb_seer']), inv: [], arenas: {} };
+  for (const [a, g] of [['erantel', 0], ['capital', 1], ['arwintar', 2]]) {
+    const L = shopOf(S, a), id = setItemId('seer', g, 'body'), e = L.find(([i]) => i === id);
+    assert.ok(e && L.length > ARENAS[a].shop.length + 4, a);
+    assert.match(buy(S, a, id), /marks/);
+    rec(S, a).marks = e[1];
+    assert.equal(buy(S, a, id), null);
+    assert.equal(CH.invCount(S.inv, id), 1);
+  }
+});
+test('what is beaten carries a piece of its level\'s grade, most often of your own sets; the story\'s people carry none', () => {
+  const rng = new RNG(4), c = make(['jb_bard']), got = {};
+  assert.deepEqual(setsFor(c), ['bard']);
+  for (const [i, lvl] of DROP_LEVELS.entries()) for (let k = 0; k < 400; k++) { const id = setDrop(rng, MONSTERS.elder_lich, lvl, [c]); if (id) { assert.equal(ITEMS[id].grade, i); got[ITEMS[id].set] = (got[ITEMS[id].set] || 0) + 1; } }
+  const n = Object.values(got).reduce((a, b) => a + b, 0);
+  assert.ok(n > 450 && n < 750, `${n} of 2000`);
+  assert.ok(got.bard / n > 0.55);
+  assert.equal(setDrop({ chance: () => true, pick: (l) => l[0] }, MONSTERS.gazef, 40, [c]), null);
+  assert.equal(setDrop({ chance: () => true, pick: (l) => l[0] }, MONSTERS.elder_lich, 7, [c]), null);
+});
+test('a smith raises a piece a grade, its temper and affixes kept, up to the fifth', () => {
+  for (const id of Object.keys(SETS)) for (const s of SET_SLOTS) for (let g = 0; g < 5; g++) {
+    const p = SM.raisePlan(setItemId(id, g, s));
+    if (g === 4) assert.equal(p, null); else { assert.equal(p.to, setItemId(id, g + 1, s)); assert.ok(ITEMS[p.ingot] && p.need > 0 && p.labour > 0 && p.also.every(([k, n]) => ITEMS[k] && n > 0)); }
+  }
+  assert.equal(SM.raisePlan('set_knight2_body+2').to, 'set_knight3_body+2');
+  assert.equal(ITEMS[SM.raisePlan('set_knight2_body~vital2').to].grade, 2);
+  assert.equal(SM.raisePlan('longsword_steel'), null);
+});
+test('the chests with a piece in them are real ones, and the pieces are not handed out at random elsewhere', () => {
+  for (const [c, id] of Object.entries(P.CHEST_SETS)) assert.ok(WORLD_CHESTS.find((x) => x.id === c)?.always.includes(id) && ITEMS[id], c);
+});

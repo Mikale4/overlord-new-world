@@ -5,7 +5,7 @@
 // All of it comes to mods like a passive's, which character.js derived adds to the rest.
 import { ITEMS } from '../data/items.js';
 import { RACES } from '../data/races.js';
-import { SETS, SET_SLOTS } from '../data/sets.js';
+import { SETS, SET_SLOTS, setItemId } from '../data/sets.js';
 import { readPassive, passiveText } from '../data/kitlang.js';
 import { mainJob, treeArmor } from './tree.js';
 
@@ -73,4 +73,19 @@ export function suitMods(c, unarmed, L) {
 export function setLines(it) {
   const S = SETS[it?.set];
   return S ? { name: S.name, two: setBonus(it.set, 'two', it.grade).text, all: setBonus(it.set, 'all', it.grade).text } : null;
+}
+
+// ---------------- What the strong carry ----------------
+// A piece of a set on what you have beaten: its grade by the level it fought at, seldom on the rank and file, often on a
+// leader of its kind (a boss). Two times in three it is of a set one of your own party's jobs wears. Nothing the story's
+// own people have on them. At most one a battle (combat.js).
+export const DROP_LEVELS = [8, 25, 45, 68, 87]; // from this level it is grade I, II, III, IV, V
+export const DROP_CHANCE = { boss: 0.3, other: 0.03 };
+// The sets a person's own main job wears (samurai and warlord beside their base's, once they are one)
+export const setsFor = (c) => { const j = mainJob(c); return Object.keys(SETS).filter((k) => SETS[k].job === j && (!SETS[k].adv || c.classes?.[SETS[k].adv] > 0)); };
+export function setDrop(rng, m, lvl, party = []) {
+  const grade = DROP_LEVELS.findLastIndex((l) => lvl >= l);
+  if (grade < 0 || !m || m.unique || !rng.chance(m.tags?.includes('boss') ? DROP_CHANCE.boss : DROP_CHANCE.other)) return null;
+  const own = party.flatMap(setsFor), all = Object.keys(SETS);
+  return setItemId(own.length && rng.chance(2 / 3) ? rng.pick(own) : rng.pick(all), grade, rng.pick(SET_SLOTS));
 }

@@ -125,7 +125,7 @@ test('tempering: +1 to +3 at a smith, better each time, paid in the tier\'s ingo
   // at Gerd's forge in E-Rantel
   const g = makeGame(), S = g.S, gerd = S.npcs.smith_er;
   S.coin = 99999; S.player.equip.main = 'longsword_iron';
-  const ref = g.reworkables(true).find((r) => r.who === 'player' && r.slot === 'main');
+  const ref = g.reworkables('temper').find((r) => r.who === 'player' && r.slot === 'main');
   assert.ok(ref && ref.plan.to === 'longsword_iron+1');
   const res = g.rework(ref, gerd);
   assert.equal(typeof res, 'object', String(res));
@@ -134,12 +134,12 @@ test('tempering: +1 to +3 at a smith, better each time, paid in the tier\'s ingo
   assert.match(S.journal.at(-1).text, /tempered your Iron Longsword/);
   // a piece you are too green for goes back in your pack
   S.player.equip.main = 'longsword_steel';
-  g.rework(g.reworkables(true).find((r) => r.who === 'player' && r.slot === 'main'), gerd);
+  g.rework(g.reworkables('temper').find((r) => r.who === 'player' && r.slot === 'main'), gerd);
   assert.equal(S.player.equip.main, null);
   assert.equal(CH.invCount(S.inv, 'longsword_steel+1'), 1);
   // Gerd can't work mithril, so mid-game gear goes to the capital
   CH.invAdd(S.inv, 'flamberge', 1);
-  const fl = g.reworkables(true).find((r) => r.id === 'flamberge');
+  const fl = g.reworkables('temper').find((r) => r.id === 'flamberge');
   assert.match(g.rework(fl, gerd), /can't work mithril/);
 });
 

@@ -109,6 +109,8 @@ import { Cloud, SLOTS, newVer } from './account.js';
 import * as OW from './owed.js';
 import * as PER from '../data/personality.js';
 import * as TRE from '../data/treasure.js';
+import { OVERHAUL } from '../data/overhaul.js';
+import { setStock } from '../data/setplace.js';
 import * as H from '../sim/hunting.js';
 import { Coop } from './coop.js';
 import { ProvingWorlds, rosterOf, pickChars } from './pground.js';
@@ -4317,7 +4319,8 @@ export class Game {
     const base = SOC.SHOPS[shopId]?.items || [], r = SOC.rankIndex(this.S.rank);
     const more = (TRE.SHOP_RANKS[shopId] || []).filter(([rk]) => r >= SOC.rankIndex(rk)).flatMap(([, ids]) => ids);
     const books = TRE.spellStock(shopId, r, SOC.rankIndex, dayOf(this.S.t)); // this week's spellbooks, scrolls, manuals
-    return [...new Set([...base, ...more, ...books])].filter((id) => ITEMS[id]);
+    const sets = OVERHAUL ? setStock(shopId, dayOf(this.S.t), (rk) => r >= SOC.rankIndex(rk)) : []; // and this week's armour sets (data/setplace.js)
+    return [...new Set([...base, ...more, ...books, ...sets])].filter((id) => ITEMS[id]);
   }
   buy(id, n, npc, shopId) {
     const S = this.S;
@@ -6795,17 +6798,18 @@ export class Game {
     return { ingot: y.ingot, n: y.n * count, fee };
   }
   // The gear you could rework: what is in your pack and what your party has on. [{ id, who, slot, plan }]
-  // temper: the gear you could temper a level harder instead (rpg/smithing.js temperPlan).
-  reworkables(temper = false) {
-    const S = this.S, out = [], seen = new Set(), planOf = (id) => (temper ? SM.temperPlan(id) : SM.reworkPlan(id));
+  // how: 'temper' for the gear you could temper a level harder instead (rpg/smithing.js temperPlan), 'raise' for the
+  // pieces of a set you could raise a grade (raisePlan).
+  reworkables(how = null) {
+    const S = this.S, out = [], seen = new Set(), planOf = SM.PLANS[how || 'rework'];
     for (const s of S.inv) {
       if (seen.has(s.id)) continue;
       const plan = planOf(s.id);
-      if (plan) { seen.add(s.id); out.push({ id: s.id, who: null, slot: null, plan, temper }); }
+      if (plan) { seen.add(s.id); out.push({ id: s.id, who: null, slot: null, plan, how }); }
     }
     for (const c of this.partyChars()) for (const [slot, id] of Object.entries(c.equip || {})) {
       const plan = id && planOf(id);
-      if (plan) out.push({ id, who: c.isPlayer ? 'player' : c.id, slot, plan, temper });
+      if (plan) out.push({ id, who: c.isPlayer ? 'player' : c.id, slot, plan, how });
     }
     return out;
   }
@@ -6819,8 +6823,8 @@ export class Game {
   // Rework one item a metal up. ref = { id, who, slot } from reworkables(). Returns an error string, or { to, note }.
   rework(ref, smith) {
     const S = this.S;
-    const plan = ref.temper ? SM.temperPlan(ref.id) : SM.reworkPlan(ref.id);
-    if (!plan) return ref.temper ? 'That can\'t be tempered any further.' : 'That can\'t be reworked.';
+    const plan = SM.PLANS[ref.how || 'rework'](ref.id);
+    if (!plan) return ref.how === 'temper' ? 'That can\'t be tempered any further.' : ref.how === 'raise' ? 'That can\'t be raised any further.' : 'That can\'t be reworked.';
     const c = ref.who ? this.partyChars().find((x) => (x.isPlayer ? 'player' : x.id) === ref.who) : null;
     if (ref.who && (!c || c.equip[ref.slot] !== ref.id)) return 'That is no longer equipped.';
     if (!ref.who && CH.invCount(S.inv, ref.id) < 1) return 'Not in your pack.';
@@ -6829,9 +6833,11 @@ export class Game {
     if (!smith && !SM.selfCanWork(skill, plan.metal)) return `Working ${plan.metal} takes smithing ${SM.WORK_SKILL[plan.metal]}.`;
     const q = this.reworkQuote(plan, smith);
     if (q.short) return `You need ${plan.need} ${ITEMS[plan.ingot].name}s (you have ${q.useOwn}).`;
+    for (const [id, n] of plan.also || []) if (CH.invCount(S.inv, id) < n) return `You need ${n} ${ITEMS[id].name} (you have ${CH.invCount(S.inv, id)}).`;
     if (S.coin < q.total) return 'Not enough money.';
     S.coin -= q.total;
     if (q.useOwn) CH.invRemove(S.inv, plan.ingot, q.useOwn);
+    for (const [id, n] of plan.also || []) CH.invRemove(S.inv, id, n);
     let note = '';
     const toIt = ITEMS[plan.to];
     if (c) {
@@ -6839,10 +6845,11 @@ export class Game {
       else c.equip[ref.slot] = plan.to;
       CH.clampVitals(c);
     } else { CH.invRemove(S.inv, ref.id, 1); CH.invAdd(S.inv, plan.to, 1); }
-    this.advanceTime(((ref.temper ? SM.TEMPER_MINS : SM.REWORK_MINS)[smith ? 'smith' : 'self']) * 60);
+    this.advanceTime(((ref.how === 'temper' ? SM.TEMPER_MINS : SM.REWORK_MINS)[smith ? 'smith' : 'self']) * 60);
     if (!smith) { CH.raiseSkill(S.player, 'smithing', 3 * (RACES[S.player.race].craft?.smithing || 1)); CH.addDeed(S.player, 'crafted', 1); }
     const paid = smith ? ` (${q.useOwn ? `${q.useOwn} of your own ingots, ` : ''}${fmtCoins(q.total)})` : '';
-    if (ref.temper) { this.journal(`${smith ? `${smith.name} tempered` : 'Tempered'} ${c && c !== S.player ? c.name + '\'s ' : 'your '}${ITEMS[ref.id].name}: it is now ${toIt.name}${paid}.${note}`); return { to: plan.to, note }; }
+    if (ref.how === 'raise') { this.journal(`${smith ? `${smith.name} raised` : 'Raised'} ${c && c !== S.player ? c.name + '\'s ' : 'your '}${ITEMS[ref.id].name} a grade: it is now the ${toIt.name}${paid}.${note}`); return { to: plan.to, note }; }
+    if (ref.how === 'temper') { this.journal(`${smith ? `${smith.name} tempered` : 'Tempered'} ${c && c !== S.player ? c.name + '\'s ' : 'your '}${ITEMS[ref.id].name}: it is now ${toIt.name}${paid}.${note}`); return { to: plan.to, note }; }
     this.journal(`${smith ? `${smith.name} reworked` : 'Reworked'} ${c && c !== S.player ? c.name + '\'s ' : 'your '}${ITEMS[ref.id].name} into ${/^[AEIOU]/.test(toIt.name) ? 'an' : 'a'} ${toIt.name}${paid}.${note}`);
     return { to: plan.to, note };
   }
@@ -7039,9 +7046,9 @@ export class Game {
     const S = this.S, R = S.abroad?.region;
     return {
       name: shop ? TR.CITY_SHOPS[R]?.[shop]?.name || 'the market' : 'the market',
-      stock: TR.cityStock(R, shop),
+      stock: TR.cityStock(R, shop, dayOf(S.t)),
       sellPrice: (id) => TR.citySellPrice(R, id, shop),
-      buy: (id, n) => { const x = TR.cityStock(R, shop).find((y) => y.id === id); if (!x) return 'Not for sale here.'; if (S.coin < x.price * n) return 'Not enough money.'; S.coin -= x.price * n; CH.invAdd(S.inv, id, n); this.sfx('coin'); return null; },
+      buy: (id, n) => { const x = TR.cityStock(R, shop, dayOf(S.t)).find((y) => y.id === id); if (!x) return 'Not for sale here.'; if (S.coin < x.price * n) return 'Not enough money.'; S.coin -= x.price * n; CH.invAdd(S.inv, id, n); this.sfx('coin'); return null; },
       sell: (id, n) => { const p = TR.citySellPrice(R, id, shop); if (!p) return 'They don\'t buy that.'; if (!CH.invRemove(S.inv, id, n)) return 'You don\'t have that.'; S.coin += p * n; this.sfx('coin'); return null; },
     };
   }

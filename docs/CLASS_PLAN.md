@@ -391,6 +391,8 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   than 100 levels to choose from, and the cap is still 100, so the player chooses her build, as with Trap Trick:
   - Generic: three bases, Arcane Mage, Alchemist and Seer, and **she may advance from whichever of them the player likes** (the owner's rule): she does not have to
     go into Arcane Mage, and a Codex of Unmaking lets the player choose again. The rules are everyone's: advancements from one base only, one true awakening.
+    **She is already an Archmage when the player meets her** (the owner's rule: it is the road she took herself): Arcane Mage 15, Elemental Mage 10,
+    Archmage 5, and the rest of her starting levels (73 today) in her own classes. After she is recruited, the player may rebuild her.
     (review) Every advancement of the three is open to her, Chronomancer and Illusionist too. No other generic base (no Cleric, Black Mage or weapon class).
   - Her own: all nine, 80 levels. They do not count against her one generic true awakening, and must not ask for Arcane Mage or Archmage, or she would be
     bound to that road. (suggested, not answered) Three lines: Elementalist 15, Mana Specialist 10, Ancient Magus 5; Scholar of Magic 15, Arcane Researcher 10,

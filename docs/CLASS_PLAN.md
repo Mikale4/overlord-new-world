@@ -149,7 +149,7 @@ damage, and the other 7 are ranged).
 | Alchemist | Thrown brews, dagger, wand |
 | Engineer | Warhammer, pistol, musket |
 
-## Names by sex (draft, shown to the owner)
+## Names by sex
 Male / female where it sounds natural; every other name is shared.
 - **Jobs:** Swordsman / Swordswoman, Magic Swordsman / Magic Swordswoman, Priest / Priestess, Prophet / Prophetess, Warlock /
   Witch, Titan / Titaness, Pit King / Queen, Beast King / Queen, King / Queen of Thieves, Shinobi Lord / Lady, Lord / Lady of

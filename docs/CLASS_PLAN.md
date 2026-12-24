@@ -218,6 +218,7 @@ living among or near their own kind; once one has taught you, the other two of y
 - **No awakening mentors.** The advancement covers its true awakening: one mentor teaches the whole line (Brain teaches Samurai, and with it
   Sword Saint). Working rule: once taught, the awakening opens when the advancement is maxed, even if the mentor has died since.
 - So 109 mentors in all: 16 for base jobs, 48 for job advancements, 45 for racial advancements.
+- Default until the owner says otherwise: the 16 base job mentors cannot be lost; only advancement mentors can.
 
 ### Story characters as mentors (draft)
 | Who | Teaches | Where | Today in the game |
@@ -253,6 +254,10 @@ Draft, shown to the owner:
 - **A life of their own:** they sleep, eat, train, drink and travel. You have to catch them at the right time.
 - **An opinion of you:** your race, your karma and your deeds matter. They can refuse you, and be won over.
 - **Their own way of teaching:** no two ask for the same thing.
+- **Trust, the same as every other NPC's (the owner's rule):** the number under their name, raised by talking, gifts and helping them, and
+  lowered by what they hate. Draft of what it does: below 0 they turn you away; from 0 they talk and let slip what they care about; at 30
+  they set you their test, and passing it is how you are taught; at 60 they are a friend, with their own story to tell and help to ask.
+  What raises it differs by person (beating Brain in a fair fight; medicine for the sick for a temple elder).
 - **Memory:** they talk about your fights, and come to you for help when they need it.
 - **Ties to each other:** training under one changes how another treats you (Brain and Gazef are old rivals).
 - **The story changes them:** Brain is proud before Shalltear reaches his cave (day 11) and broken after it; then he will not teach until

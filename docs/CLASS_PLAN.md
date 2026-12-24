@@ -330,15 +330,19 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   | Trap Trick | 120 | nothing |
   | Frieren | 80 (the rest is Arcane Magic Caster 15, Archmage 5, Warrior 1, Alchemist 1) | (suggested) Flamme's Apprentice 15 as her first class, Demon Slayer 5 as her last: 100 |
   | Rudeus | 85 (the rest is Arcane Magic Caster 15) | (suggested) Water Mage 15 as his first class: 100 |
+  Rimuru today has one road of seven stages (Slime 4, Unique Slime 10, Advanced Slime 15, Superior Slime 20, Demon Lord Seed 25, Demon Slime
+  25, Master Slime 1), one open at a time, so his levels are placed for him and there is nothing to choose. (suggested, not answered) Four
+  lines open side by side instead, 100 in all, keeping every skill he has: Slime 15, Demon Slime 10, Master Slime 5; Predator 15, Gluttony
+  10, Beelzebuth 5; Great Sage 15, Raphael 5; Storm Dragon's Friend 20. He would still absorb skills from monsters.
   Whatever the generic classes gave them (spells, and Frieren's +10% HP from Warrior) moves into the new ones, so nobody gets weaker.
 - **Story companions follow the same rules as players and created characters** (the owner's rule): several maxed base classes, advancements
   from one base only (all three may be mastered), one true awakening, one race line. They get only classes that make sense for them, in a
-  fixed build to level 100, and their levels go in by themselves.
-- Every build below is 100: the race line 15 + 10 + 5, the job line 15 + 10 + 10 + 5, and two more bases of 15. (Draft but for Brain's.)
+  fixed set that comes to exactly 100. **The player still chooses which of those classes each level goes into** (the owner's rule).
+- Every build below is 100: the race line 15 + 10 + 5, the job line 15 + 10 + 10 + 5, and two more bases of 15. (All approved.)
   Hamsuke's and Zenberu's race lines use the names their races' classes have today, at the new sizes; Imina, half elf, takes the Elf line.
   | Who | Race line | Job line | Other bases |
   |---|---|---|---|
-  | Brain (approved) | Human, Survivor, Immortal | Swordsman; Samurai + Duelist; Sword Saint | Warrior, Thief |
+  | Brain | Human, Survivor, Immortal | Swordsman; Samurai + Duelist; Sword Saint | Warrior, Thief |
   | Clementine | Human, Champion, Heroine | Thief; Assassin + Phantom Thief (she stole the Crown of Wisdom); Nightblade | Swordsman, Warrior |
   | Hamsuke | Magical Beast, Warbeast, Elder Beast | Warrior; Warlord + Berserker; Conqueror (she ruled the south of the forest) | Knight, Druid |
   | Zenberu | Lizardman Warrior, Lizardman Champion, Lizardman Elder | Martial Artist; Monk + Brawler; Enlightened One | Warrior, Ranger |

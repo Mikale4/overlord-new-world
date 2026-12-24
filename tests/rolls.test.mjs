@@ -2,6 +2,7 @@
 // roll among three, which three depending on the race (its kind's options and its own before the class's; a racial
 // class's from data/roll_racial.js), and a body can bar a class outright (a frost dragon has no hands for a katana). These check that every race has three good options in
 // every slot of every class it can take, that the new skills are sound and say what they do, and that rolls are kept.
+import './old_classes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

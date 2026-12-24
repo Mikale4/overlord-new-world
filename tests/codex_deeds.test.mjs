@@ -1,6 +1,7 @@
 // No class is earned twice (rpg/character.js creditClassDeeds, unmakeLevels; game/game.js joinStory): a story recruit
 // joins with the deeds the classes they came with asked for, and the Codex of Unmaking keeps the deeds of the classes
 // it unwrites, so they can be chosen again. Level, attributes and the rest are asked again.
+import './old_classes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

@@ -1,6 +1,7 @@
 // Headless tests of the game layer: a real Game object with the renderer, entities and UI stubbed out.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { teachJobs, job } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -145,7 +146,8 @@ test('property, guild founding and a custom guild NPC', () => {
   g.S.rank = 'iron';
   assert.equal(g.foundGuild('Lanterns of Tob'), null);
   assert.equal(g.S.guild.name, 'Lanterns of Tob');
-  assert.equal(g.createNPC('guild', { name: 'Sable', race: 'dark_elf', sex: 'f', cls: 'ranger', lvl: 5, type: 'guard', personality: 'quiet', bio: 'Made by you.' }).err, null);
+  teachJobs(g.S.player);
+  assert.equal(g.createNPC('guild', { name: 'Sable', race: 'dark_elf', sex: 'f', cls: job('ranger'), lvl: 5, type: 'guard', personality: 'quiet', bio: 'Made by you.' }).err, null);
   const id = g.S.guild.members[0];
   assert.equal(CH.totalLevel(g.S.companions[id]), 5);
   assert.equal(g.S.npcs[id].home, 'er_forsale_b');

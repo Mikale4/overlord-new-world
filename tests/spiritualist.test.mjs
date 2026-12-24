@@ -1,5 +1,6 @@
 // The Spiritualist (data/spiritualist.js, rpg/worship.js; this game's own): a human-only archetype class for a pure
 // Cleric, Bard and Priest, whose prayers and chants gather for 1-3 turns before they land.
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';

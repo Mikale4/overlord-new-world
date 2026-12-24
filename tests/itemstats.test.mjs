@@ -1,5 +1,6 @@
 // Item windows show every stat an item has, and what equipping it would change on the character sheet.
 // (Two daggers can differ in critical chance; a window that only showed damage hid that.)
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS, isEquip } from '../js/data/items.js';

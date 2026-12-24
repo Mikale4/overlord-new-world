@@ -1,6 +1,7 @@
 // The Fallen Angel (this game's own race, data/races.js fallen_angel; README "Fallen Angel"): its racial classes, the
 // Fallen Host and Wings of Ruin (data/unique.js), fallen summons, Spiritualists of the angels and the fallen, a
 // Fallen Angel Bard's Song of the Fall and freedom from the Bard's gear rule, Holy Water, the Fall, and its looks.
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';

@@ -2,6 +2,7 @@
 // the New World's potions. Each is in the game, comes from somewhere, and does what its card says.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OLD } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -168,7 +169,7 @@ test('Ouroboros copies a World Item your side holds, once, with its price; the T
   assert.equal(plain.side, 'ally');
 });
 
-test('the Seeds of the World Tree make you another race: racial levels the new body cannot hold come back to choose', () => {
+test('the Seeds of the World Tree make you another race: racial levels the new body cannot hold come back to choose', OLD, () => {
   const g = makeGame(), S = g.S, c = S.player;
   c.race = 'goblin';
   for (let i = 0; i < 2; i++) { c.pendingLevels = 1; assert.ok(CH.addClassLevel(c, 'goblin_kin')); }

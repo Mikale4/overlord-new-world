@@ -1,5 +1,6 @@
 // Every class plays differently depending on race: each race has its own feature for every class family,
 // and divine and nature magic follows the caster's nature (a Zombie Cleric's healing is negative energy).
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES, BASE_CLASSES } from '../js/data/classes.js';

@@ -12,7 +12,7 @@ import { heldGeos } from '../js/render/folk.js';
 
 const jobs = (all) => Object.keys(all).filter((k) => !all[k].racial);
 test('every job class of today and of the tree has a picture of its own', () => {
-  for (const all of [CLASSES, TREE_CLASSES]) {
+  for (const all of [Object.fromEntries(Object.entries(CLASSES).filter(([k]) => !TREE_CLASSES[k])), TREE_CLASSES]) {
     const seen = new Map();
     for (const id of jobs(all)) {
       assert.ok(CLASS_PICS[id], `${id} has no picture`);

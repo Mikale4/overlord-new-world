@@ -3,6 +3,7 @@
 // and when you die a grown child can go on in your place (game.js inherit).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OVERHAUL } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -169,7 +170,8 @@ test('dying with a grown child, you go on as them: what you left is theirs, what
   assert.equal(g.inherit(eldest.id), null);
   const P = S.player;
   assert.equal(P.name, 'Dara Vell'); assert.equal(P.race, 'human'); assert.equal(P.sex, 'f');
-  assert.equal(CH.totalLevel(P), 3); assert.ok(P.classes.fighter);
+  assert.equal(CH.totalLevel(P) + P.pendingLevels, 3);
+  if (OVERHAUL) assert.ok(P.classes.rb_human === 1 && P.taught?.jb_swordsman, 'begun as their people do, the trade they grew up in learned, the rest yours to choose'); else assert.ok(P.classes.fighter);
   assert.ok(P.isPlayer);
   for (const a of ['str', 'dex', 'con', 'int', 'wis', 'cha']) assert.ok(P.attrs[a] >= 8 && P.attrs[a] <= 18, a);
   if (CH.invCount) for (const it of worn) assert.ok(CH.invCount(S.inv, it) > had[it], `the parent's ${it} is in the pack`);

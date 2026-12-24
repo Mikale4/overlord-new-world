@@ -10,6 +10,7 @@ import { ABILITIES } from '../js/data/abilities.js';
 import * as CH from '../js/rpg/character.js';
 import * as PG from '../js/game/pghouse.js';
 import * as ARN from '../js/rpg/arena.js';
+import { OVERHAUL } from './when.mjs';
 
 const flatGrid = (w = 13, h = 11) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 const world = (o = {}) => ({ t: 0, flags: {}, npcs: {}, companions: {}, arenas: {}, ...o });
@@ -27,7 +28,8 @@ test('Red Drop is no team (the story shows only two of it): Azuth and Luisenberg
   const a = azuth();
   assert.equal(a.name, 'Azuth Aindra');
   assert.equal(a.suit, 'powered_suit');
-  assert.equal(a.classes.fighter, 15); assert.equal(a.classes.ranger, 15); // (the books: Fighter, Sniper)
+  // (the books: Fighter, Sniper)
+  if (OVERHAUL) assert.ok(a.classes.jb_ranger && a.classes.ja_gunner, JSON.stringify(a.classes)); else { assert.equal(a.classes.fighter, 15); assert.equal(a.classes.ranger, 15); }
   assert.equal(PG.cupFighter({ key: 'own:luisenberg', g: 0 }).char.name, 'Luisenberg Alberion');
 });
 
@@ -76,7 +78,7 @@ test('Rigrit and Evileye fight alone in the tournaments; Tsaindorcus too', () =>
   const pool = PG.cupPool(world()), keys = new Set(pool.map((p) => p.key));
   for (const k of ['npc:evileye', 'own:rigrit', 'mon:tsaindorcus']) assert.ok(keys.has(k), k);
   const r = PG.cupFighter({ key: 'own:rigrit', g: 0 }).char;
-  assert.ok(r.classes.necromancer === 15 && r.classes.archmage === 5, 'the Dead Spirit Sorcerer');
+  assert.ok(OVERHAUL ? r.classes.ja_necromancer : r.classes.necromancer === 15 && r.classes.archmage === 5, 'the Dead Spirit Sorcerer');
   assert.ok(!PG.CURATED.some((T) => T.members.some((m) => m.npc === 'evileye' || m.own === 'rigrit' || m.mon === 'tsaindorcus')), 'on no team');
 });
 

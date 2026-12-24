@@ -1,5 +1,6 @@
 // Class caps for lair members and made NPCs (owner's report: a Fog Knight with Warrior 74 of 15), and the classes a
 // Fog Knight may follow.
+import './old_classes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';

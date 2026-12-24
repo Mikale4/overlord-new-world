@@ -3,6 +3,7 @@
 // to anyone else of its level (rpg/character.js attrGain). Its sheet names what it is (data/monsters.js monsterKind).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OVERHAUL } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -44,7 +45,7 @@ test('Hamsuke is a magical beast: it fights as the Wise King of the Forest, with
   assert.equal(u.kind, 'monster');
   assert.deepEqual(u.abilities.filter((a) => ['bite', 'tail_lash', 'fear_aura'].includes(a)).sort(), ['bite', 'fear_aura', 'tail_lash']);
   // and what her classes teach, as anyone's do (tests/beast_classes.test.mjs): Cleave from Warrior, Power Strike from Fighter
-  assert.ok(u.abilities.includes('cleave') && u.abilities.includes('power_strike'), 'her classes\' skills too: ' + u.abilities.join(' '));
+  assert.ok(OVERHAUL ? CH.knownAbilities(c).filter((a) => u.abilities.includes(a)).length >= 8 : u.abilities.includes('cleave') && u.abilities.includes('power_strike'), 'her classes\' skills too: ' + u.abilities.join(' '));
   // no points spent: its kind's stats at its level, and what its temper adds (Loyal to a fault, Glutton)
   assert.deepEqual(c.traits.sort(), ['glutton', 'loyal']);
   const G = CH.attrGain(c);

@@ -7,6 +7,7 @@
 // What each level teaches is a choice of three (data/treekit.js): a class only names its slots here.
 // Men and women share a base class; from the advancement on each has a kit and a growth of their own (gm, gf).
 import { GUEST_ROWS } from './guests.js';
+import { LINE_GIFTS } from './linegifts.js';
 
 // The levels that teach something, by step of the line.
 export const SLOTS_AT = { base: [1, 3, 5, 7, 9, 11, 13, 15], adv: [1, 4, 7, 10], wake: [1, 5] };
@@ -370,7 +371,7 @@ function add(id, row, side, step, root, up, arm) {
   if (row.shield) c.shield = true;
   if (row.cast) { c.caster = row.cast[0]; if (row.cast[1]) c.casterMult = row.cast[1]; }
   if (row.minTier) c.minTier = row.minTier;
-  for (const [l, ids] of Object.entries(row.gives || {})) (c.grants[l] ||= []).push(...ids); // taught outright, beside the three to choose from
+  for (const [l, ids] of [...Object.entries(row.gives || {}), ...Object.entries(LINE_GIFTS[id] || {})]) (c.grants[l] ||= []).push(...ids); // taught outright, beside the three to choose from
   TREE_CLASSES[id] = c;
   for (const w of row.was || []) (WAS[w] ||= []).push(id);
 }

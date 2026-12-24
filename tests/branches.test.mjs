@@ -1,5 +1,6 @@
 // Racial branches: racial classes gated by job levels (like Skeleton Warrior and Skeleton Mage), so what your
 // body becomes depends on what you trained it for.
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES } from '../js/data/classes.js';

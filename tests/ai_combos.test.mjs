@@ -2,6 +2,7 @@
 // swinging a many-cut art into a guarding sword master; Taunt is worth more to a fighter who can raise his guard next
 // turn; a damage buff is weighed by the big art it will make bigger (Ability Boost now, a boosted Sixfold Slash next
 // turn), unless the foe is nearly dead; Flame Blade and a draining weapon count with every blow that lands.
+import './old_classes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';

@@ -2,6 +2,7 @@
 // later, each with real effects; their looks designed like your own (Game.createNPC / rewriteMade).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { teachJobs, job } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -79,9 +80,9 @@ test('who walks out over your karma', () => {
 
 test('a commissioned guild member keeps the looks, traits and setting you gave them; the righteous leave at day\'s end', () => {
   const g = makeGame(); withGuild(g);
-  const S = g.S;
+  const S = g.S; teachJobs(S.player);
   const look = { skin: 0xf2d6ba, hair: 0x6a4a2a, hairStyle: 3, shirt: 0x5a6a7a, sex: 'f' };
-  const r = g.createNPC('guild', { name: 'Albeda', sex: 'f', lvl: 1, type: 'fighter', race: 'elf', cls: 'fighter', look, traits: ['righteous', 'studious', 'cruel'], personality: 'Overseer of the guild.' });
+  const r = g.createNPC('guild', { name: 'Albeda', sex: 'f', lvl: 1, type: 'fighter', race: 'elf', cls: job('fighter'), look, traits: ['righteous', 'studious', 'cruel'], personality: 'Overseer of the guild.' });
   assert.equal(r.err, null);
   const c = S.companions[r.id];
   assert.deepEqual(c.traits, ['righteous', 'studious']);
@@ -95,8 +96,8 @@ test('a commissioned guild member keeps the looks, traits and setting you gave t
 
 test('rewriting someone: only where they are; looks, traits and setting change, and a guild member written to love you can be courted', () => {
   const g = makeGame(); withGuild(g);
-  const S = g.S;
-  const r = g.createNPC('guild', { name: 'Albeda', sex: 'f', lvl: 1, type: 'guard', race: 'human', cls: 'fighter', look: { skin: 0xe8b894 }, traits: [], personality: '' });
+  const S = g.S; teachJobs(S.player);
+  const r = g.createNPC('guild', { name: 'Albeda', sex: 'f', lvl: 1, type: 'guard', race: 'human', cls: job('fighter'), look: { skin: 0xe8b894 }, traits: [], personality: '' });
   const c = S.companions[r.id], n = S.npcs[r.id];
   assert.ok(!S.party.includes(r.id), 'a guard stays at home');
   assert.equal(canRomance(g, n), false, 'guild members are not courted');
@@ -117,8 +118,8 @@ test('rewriting someone: only where they are; looks, traits and setting change, 
 
 test('a diligent member trains harder in the yard', () => {
   const g = makeGame(); withGuild(g);
-  const S = g.S;
-  const mk = (traits) => { const r = g.createNPC('guild', { name: 'T' + traits.length, sex: 'm', lvl: 1, type: 'guard', race: 'human', cls: 'fighter', look: {}, traits }); S.made[r.id].job = null; S.companions[r.id].talent = 'iron_will'; return S.companions[r.id]; }; // idle at the base; the same Born Talent, so only the trait differs
+  const S = g.S; teachJobs(S.player);
+  const mk = (traits) => { const r = g.createNPC('guild', { name: 'T' + traits.length, sex: 'm', lvl: 1, type: 'guard', race: 'human', cls: job('fighter'), look: {}, traits }); S.made[r.id].job = null; S.companions[r.id].talent = 'iron_will'; return S.companions[r.id]; }; // idle at the base; the same Born Talent, so only the trait differs
   const lazy = mk([]), keen = mk(['diligent']);
   S.guild.rooms = { yard: true };
   const x0 = [lazy.xp, keen.xp];

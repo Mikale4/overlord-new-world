@@ -2,6 +2,7 @@
 // weapons and weak to strike with; clothes and trinkets for every slot, worn for Presence, not protection; every piece
 // really found somewhere. And the Bard's rule (character.js): a Bard wears only a Bard's gear, and the levels the rule
 // came in on are handed back once (upgradeBard). Frieren's studies are hers alone.
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';

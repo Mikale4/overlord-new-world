@@ -16,7 +16,7 @@ import { BossRules } from './bossrules.js';
 import { Trickery } from './trickery.js';
 import { TombArts, refitCarried } from './tombarts.js';
 import { Arts } from './arts.js';
-import { talentOf, practiceBonus, fallenHost } from '../data/unique.js';
+import { talentOf, talentsOf, practiceBonus, fallenHost } from '../data/unique.js';
 import { BREAKS } from '../data/spiritualist.js';
 import { SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
 import { onHitsOf } from '../data/affixes.js';
@@ -38,7 +38,7 @@ export const RAMP = { after: 20, every: 5, step: 0.15 };
 export const rampAt = (round) => 1 + RAMP.step * Math.max(0, Math.floor(((round || 0) - RAMP.after) / RAMP.every));
 // Festering: what a heal restores on a festering body (the rest is lost)
 export { FESTER_HEAL };
-const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'wslow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mdef_down', 'mark', 'taunt', 'silence', 'rot', 'coiled', 'engulfed', 'hatted', 'dimlock']);
+const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'wslow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mdef_down', 'mark', 'taunt', 'silence', 'rot', 'feudwound', 'coiled', 'engulfed', 'hatted', 'dimlock']);
 // What it costs in experience to cast a spell paid for in experience (Wish Upon a Star): a share of the next level.
 export const xpCostOf = (c, ab) => (ab?.xpCost && c ? Math.round(xpToNext(totalLevel(c) + (c.pendingLevels || 0)) * ab.xpCost) : 0);
 const MIND = new Set(['charm', 'fear', 'sleep']);
@@ -103,6 +103,7 @@ export function unitFromChar(c, side, o = {}) {
   if (R?.squires) u.squires = true; // a Death Knight's kills rise as its squires
   if (R?.beguile) u.beguile = R.beguile;
   u.talent = talentOf(c); // Born Talent (a human's Unique race passive, data/unique.js)
+  if (c.classes?.ra_gifted > 0) u.talents = Object.fromEntries(talentsOf(c)); // (the Gifted's, stronger; a Demigod's second)
   if (R?.noGear || R?.beast) u.wingShield = true; // no shield to hold: a dragon's wing, or a magical beast's brow, serves for a Shield Bash
   return u;
 }
@@ -953,7 +954,7 @@ export class Battle {
     if (u.risen && id !== 'attack') return 'Risen: no spells or skills'; // True Immortality's price
     if (ab.superTier && u.kind === 'char' && totalLevel(u.ref) < 70) return 'Needs level 70';
     if (ab.xpCost && u.kind === 'char' && (u.ref.xp || 0) < xpCostOf(u.ref, ab)) return 'Not enough experience';
-    if (ab.requires?.shield && !u.shield && !u.wingShield) return 'Needs a shield';
+    if (ab.requires?.shield && !u.shield && !u.wingShield && !u.mimic?.any?.includes(id)) return 'Needs a shield';
     if ((ab.charge || ab.still) && u.moved) return 'Already moved';
     if (ab.charge && this.has(u, 'root')) return 'Rooted';
     if (u.noHands && ab.school === 'alchemy') return 'No hands to throw or pour a flask';
@@ -961,7 +962,7 @@ export class Battle {
     if (u.stowed) return 'Swallowed';
     if (this.has(u, 'wolfform') && isSpellAb(ab) && !ab.uq) return 'In wolf form: no spells'; // Moon-Change
     // what is in hand: a person's, or a monster in your service's (game.js monsterAlly), not a wild monster's
-    const need = (u.kind === 'char' || u.handsCheck) && this.gearNeeds(u, ab.requires);
+    const need = (u.kind === 'char' || u.handsCheck) && !u.mimic?.any?.includes(id) && this.gearNeeds(u, ab.requires); // (a borrowed shape's hands hold what it holds)
     if (need) return need;
     if (ab.tk) { const w = this.tkWhy(u, ab); if (w) return w; } // her cards: the right one in hand (rpg/trickery.js)
     if (ab.target === 'corpse' && !this.corpses.length) return 'No corpses';
@@ -971,8 +972,10 @@ export class Battle {
   }
   // What a healing spell does to a creature. Life energy (the usual kind) heals the living and burns the undead;
   // negative energy (an undead caster's) mends the undead and withers the living, or leaves them be.
-  healEffect(ab, t) {
+  // (tends: an undead healer's under the class tree, for friends living or dead: data/abilities.js. u: whose it is)
+  healEffect(ab, t, u = null) {
     const undead = t.tags.includes('undead');
+    if (ab.tends && !undead && !(u && this.hostile(u, t))) return t.tags.includes('construct') ? 'none' : 'heal';
     if (ab.energy === 'spirit') return t.tags.includes('construct') ? 'none' : 'heal'; // spirits mend the living and the dead
     if (ab.energy === 'none') return 'heal'; // no energy at all (Clean): it does the same for anyone
     if (ab.energy === 'negative') return undead ? 'heal' : ab.harmLiving && !t.tags.includes('construct') ? 'harm' : 'none';
@@ -983,7 +986,7 @@ export class Battle {
   healArea(u, ab) {
     const near = this.units.filter((v) => v.alive && this.within(u, v, ab));
     if (ab.energy !== 'negative') return near.filter((v) => !this.hostile(u, v));
-    return near.filter((v) => (this.hostile(u, v) ? this.healEffect(ab, v) === 'harm' : this.healEffect(ab, v) === 'heal'));
+    return near.filter((v) => (this.hostile(u, v) ? this.healEffect(ab, v, u) === 'harm' : this.healEffect(ab, v, u) === 'heal'));
   }
   // A status strength given as 'matk1' / 'heal1' / 'tatk1' scales with the caster's Spell, Healing or Trick power.
   statusAmount(src, value) {
@@ -997,10 +1000,10 @@ export class Battle {
   outOfReach(u, id) {
     const ab = ABILITIES[id];
     if (!ab) return null;
-    if (ab.requires?.shield && !u.shield && !u.wingShield) return 'Needs a shield';
+    if (ab.requires?.shield && !u.shield && !u.wingShield && !u.mimic?.any?.includes(id)) return 'Needs a shield';
     if (u.noHands && ab.school === 'alchemy') return 'No hands to throw or pour a flask';
     if (u.noVoice && ab.school === 'song') return 'No voice to sing with';
-    return ((u.kind === 'char' || u.handsCheck) && this.gearNeeds(u, ab.requires)) || null;
+    return ((u.kind === 'char' || u.handsCheck) && !u.mimic?.any?.includes(id) && this.gearNeeds(u, ab.requires)) || null;
   }
   // What a technique needs in hand (people only: a monster's claws and jaws are always to hand).
   gearNeeds(u, R) {
@@ -1283,7 +1286,7 @@ export class Battle {
       if (ab.revive) return;
       const prac = u.ref && this.uqHas(u, 'elf') ? practiceBonus(u.ref, id) : 0; // Centuries of Practice
       const amt = Math.round(((ab.base || 0) + (ab.power || 0) * (this.spellPower(u, ab) || 0)) * (1 + prac) * (u.mimicSkill === id ? 0.8 : 1) * this.rng.range(0.9, 1.1));
-      const fx = this.healEffect(ab, t);
+      const fx = this.healEffect(ab, t, u);
       if (fx === 'harm') {
         this.damage(t, amt, ab.energy === 'negative' ? 'negative' : 'holy', u, { spell: true });
         if (t.alive) for (const [sid, ch, turns, val] of ab.harmStatus || []) this.applyStatus(u, t, sid, ch, turns, val, ab);
@@ -1597,7 +1600,7 @@ export class Battle {
       }
       if (ab.kind === 'heal') {
         const amt = Math.round((ab.base || 0) + (ab.power || 0) * (this.spellPower(u, ab) || 0));
-        const fx = this.healEffect(ab, t);
+        const fx = this.healEffect(ab, t, u);
         if (fx === 'none') return { heal: 0, notes: ['Negative energy cannot mend the living'] };
         if (fx === 'harm' && ab.energy === 'negative') return { heal: 0, harm: Math.round(amt * this.ramp * Math.max(0, t.resist?.negative ?? 1)), notes: ['Negative energy withers the living'] };
         return fx === 'harm' ? { heal: 0, harm: Math.round(amt * this.ramp), notes: ['Positive energy burns the undead'] } : { heal: Math.min(amt, t.maxHp - t.hp), over: Math.max(0, amt - (t.maxHp - t.hp)), notes: [...(ab.tkCard ? [`Plays ${ab.tkCard}`] : []), ...(u.traits.has('overheal') && amt > t.maxHp - t.hp ? ['Excess becomes a ward'] : [])] };
@@ -1638,7 +1641,7 @@ export class Battle {
       notes.push(...(c.uqNotes || []));
       if (this.has(t, 'stood') && this.uqHas(t, 'dwarf') && c.physical) notes.push('Rooted dwarf: Defence +30%');
       if (t.luck > 0 && this.hostile(u, t)) notes.push('Lucky Star: the first blow that lands misses');
-      if (t.talent === 'mana_sight' && !c.physical) notes.push('Mana Sight: −15%');
+      { const ms = !c.physical && this.talent(t, 'mana_sight'); if (ms) notes.push(`Mana Sight: −${ms > 1 ? 25 : 15}%`); }
       if (t.shield && t.traits.has('block') && c.physical) { const fx2 = Math.sign(u.x - t.x), fz2 = Math.sign(u.z - t.z); if (fx2 * t.fx + fz2 * t.fz > 0) notes.push(`Shield may block (${Math.round(100 * stackChance(this.has(t, 'guard') || this.has(t, 'defend') ? 0.4 : 0.25, traitN(t, 'block')))}%)`); }
       { const rf = this.tkReflectOdds(u, t, ab, id); if (rf) notes.push(`Raincheck: ${Math.round(rf * 100)}% it comes back at you`); }
       if (this.hostile(u, t)) notes.push(...this.taNotes(u, t, ab, id));
@@ -1704,9 +1707,9 @@ export class Battle {
       amount *= r;
     }
     if (this.has(t, 'fortress')) amount *= 0.5;
-    if (dtype !== 'true') amount *= this.arTaken(t, src, o); // hardened, or covered by a friend (rpg/arts.js)
+    if (dtype !== 'true') amount *= this.arTaken(t, src, o, dtype); // hardened, or covered by a friend (rpg/arts.js)
     if (this.has(t, 'mist') && dtype !== 'true' && !o.dot && !o.env) amount *= o.spell ? 0.6 : 0.25; // Shalltear's Mist Form
-    if (o.spell && t.talent === 'mana_sight') amount *= 0.85; // Mana Sight (Born Talent): seen coming
+    if (o.spell && this.talent(t, 'mana_sight')) amount *= this.talent(t, 'mana_sight') > 1 ? 0.75 : 0.85; // Mana Sight (Born Talent): seen coming
     if (this.wingCut === t) amount *= 0.75; // Sheltering Wings: the wings take a quarter
     if (this.has(t, 'ward_' + dtype)) amount *= 0.5; // a ward against this kind of harm (Flame Resistance, Anti-Evil Protection...)
     if (dtype !== 'true') amount *= this.worshipGuard(t); // kneeling in prayer, beside one who kneels, on sanctuary (rpg/worship.js)
@@ -1745,6 +1748,7 @@ export class Battle {
     if (t.morph && t.alive && !t.morphed && t.hp <= t.maxHp * t.morph.at) this.morph(t);
     this.addFury(t, 6);
     if (t.s.art?.thorns) this.arThorns(t, src, amount, o);
+    this.arHurt(t, src, dtype, o); // Never the Same Way Twice; an old feud's wound (rpg/arts.js)
     if (dtype === 'fire' && !o.dot && !o.env && this.groundAt(t.x, t.z)?.type === 'brambles') this.ignite(t.x, t.z, src);
     if (shock && t.alive) {
       if (this.rng.chance(0.4)) this.applyStatus(src || t, t, 'stun', 1, 1);
@@ -1778,6 +1782,7 @@ export class Battle {
   }
   heal(t, amount, src, quiet = false) {
     if (!t.alive || amount <= 0) return 0;
+    if (this.has(t, 'feudwound')) { if (!quiet) this.emit({ type: 'text', text: `The wound in ${t.name} will not close: it was dealt by an old enemy.` }); return 0; }
     if (this.has(t, 'rot')) { if (!quiet) this.emit({ type: 'text', text: `The rot in ${t.name}'s wounds will not let them close. (Rotting Bite)` }); return 0; }
     // Festering (the anti-heal ailment): every heal restores half
     if (this.has(t, 'fester')) amount = Math.max(1, Math.round(amount * FESTER_HEAL));
@@ -2234,7 +2239,7 @@ export class Battle {
   useItem(u, itemId, tx, tz) {
     const it = ITEMS[itemId];
     if (!it?.use?.battle || u.acted || u.stowed || this.has(u, 'wolfform')) return false; // a wolf has no hands for a flask
-    const aff = u.talent === 'affinity' ? 1.5 : 1; // Item Affinity (Born Talent)
+    const aff = [1, 1.5, 2][this.talent(u, 'affinity')]; // Item Affinity (Born Talent)
     const inv = this.bag(u), stack = inv.find((s) => s.id === itemId);
     if (!stack) return false;
     const U = it.use;

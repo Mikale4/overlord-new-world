@@ -6,6 +6,7 @@ import { ART_KEYS } from '../data/kitlang.js';
 import { ABILITIES } from '../data/abilities.js';
 import { clamp } from '../core/math.js';
 import { purse } from './character.js';
+import { ADAPT_MOST } from '../data/linegifts.js';
 
 const near = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
 const HOLD = new Set(['stun', 'sleep', 'charm', 'fear', 'frozen']); // never made to last longer
@@ -13,6 +14,10 @@ const DOTS = ['poison', 'burn', 'bleed'];
 const ILLS = ['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mdef_down', 'mark', 'silence', 'wet'];
 // The most one of these can come to, however many passives and copies add up
 const CAP = { dmgRed: 0.35, cover: 0.3, hardy: 0.5, thrift: 0.5, fresh: 0.5, echo: 0.6, tenacity: 0.75, thorns: 0.6, inspire: 0.3, ailTurns: 2, first: 1, study: 0.3, swing: 0.3, reap: 0.3 };
+const HARM = { slash: 'blades', pierce: 'points', blunt: 'blunt blows', cold: 'the cold', negative: 'negative energy', arcane: 'bare magic', sonic: 'loud noises', holy: 'holy light' };
+// a vampire, or a werewolf: a person of that race, or one of the story's (data/monsters.js)
+const KINDRED = { vampire: ['vampire_bride', 'shalltear'], werewolf: ['lupusregina'] };
+const kindred = (t, k) => t.race === k || KINDRED[k]?.includes(t.mid);
 export const PURSE = { from: 100, most: 10 }; // a philosopher's gild: from this much copper, a step each doubling, at most this many
 
 // {passive: strength} of the battle passives switched on (character.js derived: the mods in force)
@@ -21,6 +26,7 @@ export function artsOf(on) {
   for (const m of on) for (const k of ART_KEYS) if (m[k]) { out ||= {}; out[k] = (out[k] || 0) + m[k]; }
   for (const m of on) {
     if (m.ignoreMdef) { out ||= {}; out.ignoreMdef = Math.min(0.6, (out.ignoreMdef || 0) + m.ignoreMdef); }
+    if (m.feud) { out ||= {}; out.feud ||= {}; for (const [k, v] of Object.entries(m.feud)) out.feud[k] = Math.max(out.feud[k] || 0, v); }
     if (m.spellBane) { out ||= {}; out.spellBane ||= {}; for (const [k, v] of Object.entries(m.spellBane)) out.spellBane[k] = (out.spellBane[k] || 0) + v; }
   }
   if (out) for (const k of Object.keys(out)) if (CAP[k]) out[k] = Math.min(out[k], CAP[k]);
@@ -61,6 +67,7 @@ export const Arts = {
       if (A.study && u.arFoe === t.uid) add(A.study * Math.min(5, u.arSame || 0), 'Studied foe');
       if (A.swing && u.arFoe && u.arFoe !== t.uid) add(A.swing * Math.min(5, (u.arSwing || 0) + 1), 'Another foe');
       if (A.spellBane && ab.stat) for (const [k, v] of Object.entries(A.spellBane)) if (t.tags?.includes(k)) add(v, `Bane of the ${k}`);
+      if (A.feud) for (const [k, v] of Object.entries(A.feud)) if (kindred(t, k)) add(v, `Feud: ${k}s`);
       if (A.reap) add(A.reap * Math.min(5, u.arFelled || 0), 'Harvest');
     }
     add(this.arFriends(u, 'inspire', 3), 'Inspired');
@@ -68,13 +75,26 @@ export const Arts = {
     return { m, notes };
   },
   // The share of a blow that is felt (damage)
-  arTaken(t, src, o) {
+  arTaken(t, src, o, dtype = null) {
     let k = 1;
     const A = t.s?.art;
     if (A?.dmgRed) k *= 1 - A.dmgRed;
+    if (A?.adapt && dtype && t.learnt?.[dtype]) k *= 1 - A.adapt * Math.min(ADAPT_MOST, t.learnt[dtype]);
     if (A?.hardy) k *= 1 - A.hardy * (1 - t.hp / t.maxHp);
     if (!o.dot && !o.env) k *= 1 - this.arFriends(t, 'cover', 2);
     return k;
+  },
+  // Hurt (damage): a Survivor learns the kind of harm it was; an old enemy's wound will not close (data/linegifts.js)
+  arHurt(t, src, dtype, o) {
+    if (t.s?.art?.adapt && t.alive && dtype !== 'true') {
+      const L = (t.learnt ||= {}), n = L[dtype] || 0;
+      if (n < ADAPT_MOST) { L[dtype] = n + 1; if (!n || n + 1 === ADAPT_MOST) this.emit({ type: 'text', uid: t.uid, text: `${t.name} is getting used to ${HARM[dtype] || dtype}: ${Math.round(t.s.art.adapt * (n + 1) * 100)}% less of it from now on.` }); }
+    }
+    const F = src?.s?.art?.feud;
+    if (F && t.alive && !o.dot && !o.env && Object.keys(F).some((k) => kindred(t, k))) {
+      const s = this.stat(t, 'feudwound');
+      if (s) s.turns = Math.max(s.turns, 2); else { t.statuses.push({ id: 'feudwound', turns: 2, src: src.uid, fresh: this.isOpen(t) }); this.emit({ type: 'status', uid: t.uid, status: 'feudwound', text: `${t.name}'s wound will not close.` }); }
+    }
   },
   // What a skill costs beyond MP and SP (canUse): null, or why it cannot be paid
   arWhy(u, ab) {

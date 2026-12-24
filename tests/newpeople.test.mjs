@@ -1,0 +1,81 @@
+// Who anyone is under the class tree (data/overhaul.js): a new character of each race with each plain weapon, the sets
+// of the story's companions, and the healers whose own dead flesh holy light would burn.
+process.env.OVERHAUL = '1';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const CH = await import('../js/rpg/character.js');
+const { startingKit, PLAIN_KITS } = await import('../js/data/kits.js');
+const { NEW_RACES } = await import('../js/rpg/moveover.js');
+const { TREE, TREE_CLASSES } = await import('../js/data/tree.js');
+const { FOLLOWS, ROADS, KIND_SETS } = await import('../js/data/follows.js');
+const { CLASSES } = await import('../js/data/classes.js');
+const { ITEMS } = await import('../js/data/items.js');
+const { ABILITIES } = await import('../js/data/abilities.js');
+const { Battle, unitFromChar, unitFromMonster } = await import('../js/rpg/combat.js');
+
+test('all fifteen races begin with any of the four weapons, trained in it, wearing it, and with the skill they chose', () => {
+  assert.equal(NEW_RACES.length, 15);
+  for (const race of NEW_RACES) for (const arm of Object.keys(PLAIN_KITS)) for (const sex of ['m', 'f']) {
+    const who = `${race} ${arm} ${sex}`, cls = 'rb_' + race, slot = CLASSES[cls].grants[1][0], opts = CH.slotOptions({ race, sex, classes: {} }, cls, slot);
+    assert.equal(opts.length, 3, who);
+    const c = CH.newCharacter({ id: 'player', isPlayer: true, name: 'Test', race, sex, cls, picks: { [slot]: opts[1] } }), inv = [];
+    assert.deepEqual(c.classes, { [cls]: 1 }, who); assert.ok(CH.knownAbilities(c).includes(opts[1]), `${who}: ${opts[1]}`);
+    const kit = startingKit(race, cls, arm);
+    for (const [s, id] of Object.entries(kit.equip)) { assert.ok(ITEMS[id], id); CH.invAdd(inv, id, 1); CH.equipItem(c, inv, id, s); assert.equal(c.equip[s], id, `${who} wears ${id}`); }
+    for (const [id] of kit.items) assert.ok(ITEMS[id], id);
+    assert.ok(CH.derived(c).prof, `${who}: trained with ${c.equip.main}`);
+    assert.ok(kit.coin > 0, who);
+  }
+});
+
+const cost = (l) => l.reduce((n, k) => n + { base: 15, adv: 10, wake: 5 }[TREE_CLASSES[k].tree.step], 0);
+test('the story\'s companions: the first nine come to a hundred, every step after what it needs, one awakening of each kind', () => {
+  for (const [who, l] of Object.entries(FOLLOWS)) {
+    for (const k of l) assert.ok(TREE_CLASSES[k], `${who}: ${k}`);
+    assert.equal(cost(l.slice(0, 9)), 100, who);
+    assert.equal(cost(l), who === 'clementine' ? 115 : 100, who);
+    l.forEach((k, i) => { const T = TREE_CLASSES[k].tree; if (T.up) assert.ok(l.slice(0, i).includes(T.up), `${who}: ${k} before ${T.up}`); });
+    for (const side of ['job', 'race']) {
+      const mine = l.map((k) => TREE_CLASSES[k].tree).filter((T) => (T.side === 'kin' ? 'race' : T.side) === side);
+      assert.equal(mine.filter((T) => T.step === 'wake').length, 1, `${who}: ${side}`);
+      assert.equal(new Set(mine.filter((T) => T.step !== 'base').map((T) => T.root)).size, 1, `${who}: advancements of one base (${side})`);
+    }
+  }
+  for (const [who, l] of [...Object.entries(ROADS), ...Object.entries(KIND_SETS)]) for (const k of l) assert.ok(CLASSES[k], `${who}: ${k}`);
+});
+
+const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
+const grown = (race, job, lvl = 15) => { const c = CH.newCharacter({ name: `${race} ${job}`, race, sex: 'm', cls: 'rb_' + race }); for (let i = 0; i < lvl; i++) CH.addClassLevel(c, job, true); CH.restore(c); return c; };
+test('an undead Cleric mends the living and the dead with the dark form of the same skills, and does it alone', () => {
+  let tried = 0;
+  for (const race of ['skeleton', 'zombie', 'vampire', 'ghost']) {
+    const healer = unitFromChar(grown(race, 'jb_cleric'), 'ally', { controlled: false }), dead = unitFromChar(grown('skeleton', 'jb_warrior'), 'ally', { controlled: false }), alive = unitFromChar(grown('human', 'jb_warrior'), 'ally', { controlled: false });
+    const heals = healer.abilities.filter((a) => ABILITIES[a]?.kind === 'heal' && ABILITIES[a].power);
+    assert.ok(heals.length, `${race} has a heal`);
+    for (const who of [dead, alive]) {
+      const b = new Battle({ grid: grid(), seed: 3, allies: [healer, who], enemies: [unitFromMonster('ogre', 'enemy', { lvl: 24 })], inv: [] });
+      const foe = b.units.find((u) => u.side === 'enemy');
+      Object.assign(healer, { x: 1, z: 4 }); Object.assign(who, { x: 2, z: 4 }); Object.assign(foe, { x: 10, z: 8 });
+      for (const id of heals) assert.ok(b.healEffect(ABILITIES[id], who) === 'heal', `${race} ${ABILITIES[id].name} on ${who.name}`);
+      healer.hp = healer.maxHp; who.hp = Math.round(who.maxHp * 0.2); healer.mp = healer.maxMp; healer.cds = {}; healer.moved = healer.acted = false; b.cur = healer;
+      const was = who.hp; b.runAI(healer); tried++;
+      assert.ok(who.hp > was, `${race} mends ${who.name}: ${was} to ${who.hp}`);
+    }
+  }
+  assert.equal(tried, 8);
+});
+
+test('another race by the Seeds of the World Tree: the old race\'s own levels come back to choose, the job stays', () => {
+  const c = CH.newCharacter({ name: 'Snik', race: 'goblin', sex: 'm', cls: 'rb_goblin' });
+  for (let i = 0; i < 6; i++) { c.pendingLevels++; assert.ok(CH.addClassLevel(c, 'rb_goblin')); }
+  for (let i = 0; i < 4; i++) CH.addClassLevel(c, 'jb_warrior', true);
+  const L = CH.totalLevel(c), was = c.classes.rb_goblin;
+  CH.changeRace(c, 'human');
+  assert.equal(c.race, 'human');
+  assert.deepEqual(c.classes, { jb_warrior: 4 }, 'no goblin levels in a human');
+  assert.equal(c.pendingLevels, was, 'to choose again');
+  assert.equal(CH.totalLevel(c) + c.pendingLevels, L);
+  const open = CH.levelChoices(c).filter((x) => x.ok).map((x) => x.id);
+  assert.ok(open.includes('rb_human') && open.includes('jb_warrior') && !open.includes('rb_goblin'), open.join(' '));
+  assert.ok(!Object.keys(c.rolls || {}).some((k) => k.startsWith('rb_goblin')), 'and none of its skills');
+});

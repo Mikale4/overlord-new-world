@@ -3,6 +3,7 @@
 // to need it, a summon is weighed by what it can do against the foes in front of it, and a healer on Auto waits
 // for need instead of topping itself up at 75%. Every cleric learns a little of the other energy, poorly: a living one
 // can mend an undead friend, an undead one a living friend.
+import './old_classes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Battle, unitFromChar, unitFromMonster, cheb } from '../js/rpg/combat.js';

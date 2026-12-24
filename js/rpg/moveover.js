@@ -57,7 +57,7 @@ export function movePlayer(S, race = null) {
   c.attrs = Object.fromEntries(CH.ATTRS.map((a) => [a, Math.max(1, (born[a] ?? 10) - (RACES[from]?.attr?.[a] || 0) + (RACES[to].attr?.[a] || 0))]));
   Object.assign(c, { race: to, tv: TREE_V, born: { ...c.attrs }, classes: {}, grow: Object.fromEntries(CH.ATTRS.map((a) => [a, 0])), rolls: {}, picked: {}, rolledOld: 2, xp: 0, pendingLevels: 0, attrPoints: 0, rollSeed: Math.floor(Math.random() * 2 ** 31) });
   const gift = to === 'human' ? CH.talentOf(P.race === 'human' ? P : c) : null;
-  for (const k of ['peak', 'paid', 'element', 'elementPicked', 'bardOwed', 'dragonOut', 'taught', 'talent']) delete c[k];
+  for (const k of ['peak', 'paid', 'element', 'elementPicked', 'bardOwed', 'dragonOut', 'taught', 'talent', 'talent2']) delete c[k];
   if (gift) c.talent = gift;
   if (race) c.equip = S.player.equip; // (chosen after the change: what they wear now, not what they wore then)
   CH.addClassLevel(c, raceBase(to), true);

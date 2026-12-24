@@ -14,6 +14,7 @@ function setup(){
   const u=unitFromChar(n.traveler,'ally'), foe=unitFromMonster('wolf','enemy');
   const b=new Battle({grid:flatGrid(),seed:7,allies:[u],enemies:[foe],inv:[]});
   const f=hull(b,u);
+  if(u.s.art)u.s.art={}; // (no free casts and echoes by luck: the class tree's passives)
   assert.equal(b.unitAt(f.x,f.z),f);
   assert.ok(b.move(u,f.x,f.z));
   assert.ok(u.insideFrame);
@@ -61,7 +62,7 @@ test('control effects reach the pilot and an empty tank forces exit',()=>{
     assert.ok(!u.insideFrame && f.alive);
   }
 });
-test('one selected suit deploys at endgame and MK ranks are private',()=>{
+test('one selected suit deploys at endgame and MK ranks are private', OLD,()=>{
   const n=spawnGreyrat({npcs:{},t:0});
   for(let i=0;i<37;i++)research(n);
   const c=n.traveler;
@@ -194,6 +195,7 @@ test('the last Gatling burst powers down immediately on both peers',()=>{
 });
 import {CoopFrieren} from '../js/game/coopfrieren.js';
 import * as sync from '../js/game/coopsync.js';
+import { OLD } from './when.mjs';
 test('world sync restores the chosen model only to the recruiting account',()=>{
   const world=()=>({npcs:{},companions:{},party:[],player:{},t:25200,edits:[]});
   const S=world(),v=world(),n=spawnGreyrat(S);

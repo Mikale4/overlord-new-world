@@ -4,6 +4,7 @@
 // cannot take up a calling done with hands (data/rolls.js BARRED: thief, ranger, samurai, gunner, alchemist, bard); in
 // the rest only the skills done with a bow, a gun, a sword, a staff, a flask or a lockpick are
 // beyond it.
+import './old_classes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

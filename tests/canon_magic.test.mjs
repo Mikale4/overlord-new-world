@@ -23,7 +23,7 @@ const { PLACES } = await import('../js/world/geo.js');
 
 const grid = (w = 13, h = 11) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 const mage = (lvl = 90, learn = []) => {
-  const c = CH.newCharacter({ name: 'M', race: 'human', cls: 'mage', isPlayer: true, attrs: { str: 8, dex: 12, con: 12, int: 18, wis: 12, cha: 10 } });
+  const c = CH.newCharacter({ name: 'M', rollSeed: 11, race: 'human', cls: 'mage', isPlayer: true, attrs: { str: 8, dex: 12, con: 12, int: 18, wis: 12, cha: 10 } });
   for (let i = 1; i < lvl; i++) { c.pendingLevels = 1; CH.addClassLevel(c, 'mage'); }
   c.learned = [...learn];
   return c;
@@ -35,7 +35,7 @@ const battle = (us, foes, seed = 3) => {
   b.cur = us[0]; b.events.length = 0;
   return b;
 };
-const caster = (lvl, learn) => { const c = mage(lvl, learn); const u = unitFromChar(c, 'ally'); u.abilities = [...new Set([...u.abilities, ...learn])]; return u; };
+const caster = (lvl, learn) => { const c = mage(lvl, learn); const u = unitFromChar(c, 'ally'); u.abilities = [...new Set([...u.abilities, ...learn])]; if (u.s.art) u.s.art = {}; return u; };
 const foe = (id = 'bandit', lvl = 10) => unitFromMonster(id, 'enemy', { lvl });
 
 test('every tier is filled with the story\'s spells, and each has a card that matches it', () => {
@@ -270,7 +270,7 @@ test('outside battle: the everyday magic and the great magic both do what they s
   // Compass and Locate Object point somewhere real
   g.player.body.pos.x = 600; g.player.body.pos.z = 500;
   assert.match(g.castField(c, 'compass'), /paces|right here/);
-  assert.match(g.castField(c, 'locate_object'), /chest|opened/);
+  assert.match(g.castField(c, 'locate_object'), /chest|reliquary|opened/);
   assert.match(g.castField(c, 'message'), /mind to mind|nobody/);
   // Resurrection: a fallen companion stands whole
   c.injured = 2; c.hp = 5;

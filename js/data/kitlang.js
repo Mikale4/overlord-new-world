@@ -64,6 +64,8 @@ export const ART_TEXT = {
   swing: (v) => `+${pc(v)} damage for each different foe in a row you have struck (up to 5)`,
   reap: (v) => `+${pc(v)} damage for each foe you have felled this battle (up to 5)`,
 };
+ART_TEXT.adapt = (v) => `each kind of harm that has hurt you hurts you ${pc(v)} less each time after (up to 5 times)`;
+ART_TEXT.coreMp = () => 'your core\'s extra turns are paid in MP, not HP';
 export const ART_KEYS = Object.keys(ART_TEXT);
 const MORE_TEXT = { mpRegen: (v) => `you regain ${pc(v)} of your MP each turn`, killHeal: (v) => `a kill heals you ${pc(v)} of your health`, critDmg: (v) => `critical hits deal ×${v} more`, twoWeapon: (v) => (v > 1 ? 'your off-hand blow lands as surely as the first' : 'you can hold a second weapon in your off hand'), presPct: (v) => `Presence +${pc(v)}`, tatkPct: (v) => `Trick power +${pc(v)}`, ignoreDef: (v) => `what you do goes through ${pc(v)} of a foe's defence (of their magic defence, if it is a spell)`, avenge: (v) => `when a friend falls, +${pc(v)} damage for 3 turns`, undying: () => 'once a battle, a blow that would kill you leaves you at 1 health', immortal: () => 'once a battle you rise again at full health',
   str: (v) => `Strength +${v}`, dex: (v) => `Dexterity +${v}`, con: (v) => `Constitution +${v}`, int: (v) => `Intelligence +${v}`, wis: (v) => `Wisdom +${v}`, cha: (v) => `Charisma +${v}`, sunproof: () => 'the sun no longer weakens you', armorPenalty: () => 'heavy armour slows you half as much' };

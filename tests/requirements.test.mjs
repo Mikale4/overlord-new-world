@@ -1,6 +1,7 @@
 // Every class, race, skill and passive asks for the thing its effect actually depends on: spells scale with
 // the stat of their own tradition, weapon techniques need the right weapon in hand, gear passives need the
 // gear, and a class never teaches a spell its own prerequisites leave you unable to cast.
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES } from '../js/data/classes.js';

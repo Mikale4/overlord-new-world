@@ -71,6 +71,12 @@ const TREE_KIND = {
   jb_martial: 'ki', jb_ranger: 'wild', ja_gunner: 'spark', jb_knight: 'flame', ja_paladin: 'divine', ja_dark_knight: 'shadow', jb_warrior: 'flame', jb_swordsman: 'flame', ja_blade_dancer: 'storm', jb_lancer: 'storm', ja_dragoon: 'dragon',
   jb_thief: 'shadow', jb_arcane: 'arcane', jb_black: 'death', ja_warlock: 'infernal', jb_red: 'arcane', ja_magic_sword: 'flame', jb_cleric: 'divine', ja_spiritualist: 'spirit', jb_druid: 'wild', ja_shaman: 'spirit', jb_seer: 'arcane', ja_prophet: 'divine',
   jb_bard: 'song', jb_alchemist: 'spark', jb_engineer: 'spark', rb_angel: 'divine', rb_elf: 'wild', rb_dark_elf: 'shadow', rb_automaton: 'spark', ra_dominion: 'divine', rb_fallen_angel: 'infernal',
+  // the guests' own (data/guests.js)
+  gb_battle_mage: 'arcane', gb_scholar: 'arcane', gb_theorist: 'arcane', ga_folk_mage: 'wild',
+  gb_silent_caster: 'arcane', ga_storm_mage: 'storm', ga_water_mage: 'frost', gb_magical_engineer: 'spark', gb_demon_eyes: 'spirit',
+  gb_tempest_slime: 'arcane', ga_demon_slime: 'infernal', gb_predator: 'shadow', gb_great_sage: 'arcane', ga_covenant_keeper: 'divine', ga_lens_mage: 'divine',
+  cb_tempest_dragon: 'dragon', ca_thunder_dragon: 'storm', ca_black_flame: 'infernal',
+  gb_magician: 'arcane', gb_arcane_harlequin: 'song', gb_phantom_illusionist: 'spirit', cb_cats_paw: 'shadow', ca_lucky_cat: 'wild',
 };
 export function kindOfClass(id) {
   const T = TREE_CLASSES[id]?.tree;

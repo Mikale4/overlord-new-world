@@ -2,6 +2,7 @@
 // (rpg/character.unmakeLevels, Game.unmake).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OLD, OVERHAUL } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -66,7 +67,7 @@ test('unmaking: every class level goes, the character level waits to be chosen a
   assert.equal(CH.totalLevel(c), L);
   assert.equal(c.pendingLevels, 0);
   assert.equal(c.attrPoints, pts, 'levels chosen again do not pay attribute points twice');
-  assert.ok(c.classes.cleric > 0 && !c.classes.thief);
+  assert.ok(OVERHAUL ? c.classes.jb_cleric > 0 && !c.classes.jb_thief : c.classes.cleric > 0 && !c.classes.thief);
   // a new level past the old peak pays as usual
   while (CH.totalLevel(c) % 4 !== 3) { CH.gainXP(c, CH.xpToNext(CH.totalLevel(c))); CH.addClassLevel(c, 'fighter'); }
   const before = c.attrPoints;
@@ -237,7 +238,7 @@ test('a follower away from you cannot be read to; one in your party or at your h
 
 // The Codex of Rebirth (this game's own; Game.rebirth): the race unwritten with every level, born again as the race
 // the reader chooses, everything chosen again.
-test('the Codex of Rebirth: born again as another race, every level to choose again', async () => {
+test('the Codex of Rebirth: born again as another race, every level to choose again', OLD, async () => {
   const { RACES } = await import('../js/data/races.js');
   const g = makeGame(), S = g.S, c = S.player; // a goblin thief
   levelTo(c, 6, ['thief', 'goblin_kin', 'fighter']);

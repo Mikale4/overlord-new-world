@@ -1,6 +1,7 @@
 // World Savior (data/canon_items.js) in either hand, on Auto, and in anyone's hands: an off-hand club grows and hits
 // with what it has grown into; its Last Blow from the off hand is the club's blow; Auto never spends the Last Blow and
 // weighs the club by what it has become; the numbers you aim by show it; and its growth is the club's, not its holder's.
+import './old_classes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

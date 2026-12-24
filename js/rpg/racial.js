@@ -43,6 +43,8 @@ export const Racial = {
   uqRace(u) { return u?.kind === 'char' && !u.ref?.monster && UNIQUE[u.race] ? u.race : null; },
   // u has this race's passive: its own, or one a Copycat lent it
   uqHas(u, race) { return !!u && (this.uqRace(u) === race || u.mimic?.race === race); },
+  // how much of a Born Talent u has: 0 none, 1, or 2 for the Gifted's (data/unique.js)
+  talent(u, id) { return u?.talents ? u.talents[id] || 0 : u?.talent === id ? 1 : 0; },
   riderOf(b) { return b?.rider ? this.units.find((v) => v.uid === b.rider && v.alive && v.mount === b.uid) || null : null; },
   mountOf(r) { return r?.mount ? this.units.find((v) => v.uid === r.mount && v.alive) || null : null; },
 
@@ -53,7 +55,7 @@ export const Racial = {
       if (this.uqHas(u, 'dwarf') && !this.has(u, 'stood')) u.statuses.push({ id: 'stood', turns: 99 });
       // the Fallen Host (Wings of Ruin): a fallen angel's Lesser Fallen Angels descend beside it
       if (this.uqRace(u) === 'fallen_angel' && u.ref) this.fallenHostArrives(u);
-      if (u.talent === 'lucky') u.luck = 1;
+      if (this.talent(u, 'lucky')) u.luck = this.talent(u, 'lucky');
       // a werewolf caught by the night changes before anything else happens
       if (this.uqHas(u, 'werewolf') && this.ctx.night) {
         u.statuses.push({ id: 'wolfform', turns: 3 });
@@ -118,7 +120,16 @@ export const Racial = {
       const R = this.round || 0;
       if (u.ocRound !== R || u.ocN == null) { u.ocRound = R; u.ocN = 0; }
       if (u.ocN < OC_MAX && this.rng.chance(OC_ODDS)) {
+        const mana = u.s.art?.coreMp ? Math.max(1, Math.round(u.maxMp * OC_COST)) : 0; // an Arcane Core pays in MP (data/linegifts.js)
+        if (mana && u.mp < mana) return this.uqEndLast(u);
         u.ocN++;
+        if (mana) {
+          u.mp -= mana; u.ct += 100; u.ocNow = true;
+          const sl = this.stat(u, 'slow');
+          if (sl) sl.turns = Math.max(sl.turns, 2); else u.statuses.push({ id: 'slow', turns: 2 });
+          this.emit({ type: 'callout', uid: u.uid, label: 'Overclocked Core', text: `${u.name}'s core runs past its limit: another turn! (${u.ocN} of ${OC_MAX} this round, ${mana} MP, Slowed)` });
+          return this.uqEndLast(u);
+        }
         const cost = Math.max(1, Math.round(u.maxHp * OC_COST));
         u.hp -= cost;
         const burnt = u.hp <= 0 && !(u.undying > 0);
@@ -135,10 +146,10 @@ export const Racial = {
         }
       }
     }
-    // a possession lasts the one turn
-    const p = this.stat(u, 'possessed');
-    if (p) this.endPossession(u, p);
+    this.uqEndLast(u);
   },
+  // a possession lasts the one turn
+  uqEndLast(u) { const p = this.stat(u, 'possessed'); if (p) this.endPossession(u, p); },
   // how far u moves, with its race's help
   uqMove(u, m) {
     if (this.has(u, 'wolfform')) m += 2;
@@ -239,7 +250,7 @@ export const Racial = {
       case 'coil': return near(1, (t) => this.hostile(u, t) && !this.has(t, 'coiled') && !this.uqBarred(u, t) && !t.flying);
       case 'engulf': return near(1, (t) => this.hostile(u, t) && smaller(u, t) && !this.uqBarred(u, t));
       case 'possess': return near(1, (t) => this.hostile(u, t) && !t.boss && !t.tags?.includes('construct') && !this.uqBarred(u, t));
-      case 'copy': return near(1, (t) => !t.summoner || t.kind === 'char');
+      case 'copy': return near(ab.range || 1, (t) => (!t.summoner || t.kind === 'char') && !(ab.copy && u.mimic?.of === t.uid));
       case 'mount': return near(1, (t) => !this.hostile(u, t) && t.side === u.side && !t.mount && !t.rider && !this.uqHas(t, 'magical_beast') && !t.tags?.includes('giant') && t.kind === 'char');
       case 'head': {
         const out = [];
@@ -267,13 +278,13 @@ export const Racial = {
     let a = 0;
     const hm = this.stat(t, 'hivemark');
     if (hm && hm.src !== u.uid) { const z = this.units.find((v) => v.uid === hm.src); if (z && z.side === u.side) a += 15; }
-    if (this.leads(u)) a += 5;
+    a += [0, 5, 8][this.leads(u)];
     if (u.mount) a += 10;
     if (dh >= 2 && this.uqHas(u, 'bafolk')) a += 5;
     return a;
   },
   // a Born Leader within 3 cells of u, on its side (u itself counts)
-  leads(u) { return this.units.some((v) => v.alive && v.talent === 'leader' && v.side === u.side && !v.stowed && cheb(v.x, v.z, u.x, u.z) <= 3); },
+  leads(u) { let n = 0; for (const v of this.units) { const k = v.alive && v.side === u.side && !v.stowed ? this.talent(v, 'leader') : 0; if (k > n && cheb(v.x, v.z, u.x, u.z) <= 3) n = k; } return n; },
   uqDefMul(t) { return (this.has(t, 'stood') && this.uqHas(t, 'dwarf') ? 1.3 : 1) * (this.has(t, 'molted') ? 0.6 : 1); },
   // what a race passive adds to a blow's damage multiplier, and why (for the forecast)
   uqMult(u, t, ab, physical, dh) {
@@ -291,7 +302,7 @@ export const Racial = {
     const g = this.goring(u, t, ab, physical);
     if (g) { m += 0.1 * g; notes.push(`Gore Charge +${g * 10}%, knockback`); }
     if (physical && this.has(u, 'wolfform')) { m += 0.35; notes.push('Wolf form +35%'); }
-    if (this.leads(u)) { m += 0.05; notes.push('Born Leader +5%'); }
+    { const n = [0, 5, 8][this.leads(u)]; if (n) { m += n / 100; notes.push(`Born Leader +${n}%`); } }
     if (u.mount) { m += 0.1; notes.push('From the beast\'s back +10%'); }
     if (u.ref && this.uqHas(u, 'elf')) { const p = practiceBonus(u.ref, abId(ab)); if (p) { m += p; notes.push(`Practised +${Math.round(p * 1000) / 10}%`); } }
     return { m, notes };
@@ -370,7 +381,7 @@ export const Racial = {
   // Lucky Star (Born Talent): the one blow a battle that would have hit, misses
   lucky(u, t) {
     if (!(t.luck > 0) || !this.hostile(u, t)) return false;
-    t.luck = 0;
+    t.luck--;
     this.emit({ type: 'miss', uid: t.uid, src: u.uid, text: `${u.name}'s blow should have landed, and somehow misses ${t.name}. (Lucky Star)` });
     return true;
   },
@@ -469,6 +480,7 @@ export const Racial = {
     if (!m) return;
     for (const id of m.added || []) u.abilities = u.abilities.filter((x) => x !== id);
     u.mimic = null; u.mimicSkill = null;
+    u.statuses = u.statuses.filter((s) => s.id !== 'wears');
     this.emit({ type: 'text', text: `${u.name}'s borrowed shape slips away.` });
   },
 
@@ -513,6 +525,7 @@ export const Racial = {
       case 'copy': {
         if (!t) return;
         if (u.mimic) this.endMimic(u);
+        if (ab.copy) return this.wearShape(u, t, ab);
         const race = this.uqRace(t), skill = this.bestSkillOf(t, u);
         const added = [];
         const own = race && ABILITIES['uq_' + race];
@@ -564,17 +577,31 @@ export const Racial = {
       default: return;
     }
   },
+  // A slime's own copying (data/linegifts.js): the looks as well (the battle view draws u as t), the race's power, and
+  // one skill, or for the Faceless every skill of anyone but a boss, whatever they need in hand.
+  wearShape(u, t, ab) {
+    const race = this.uqRace(t), best = this.bestSkillOf(t, u), own = race && ABILITIES['uq_' + race];
+    const skills = ab.copy.skills > 1 && !t.boss ? this.skillsOf(t) : best ? [best] : [];
+    const added = [...(own?.uqAct ? ['uq_' + race] : []), ...skills].filter((id) => !u.abilities.includes(id));
+    u.abilities.push(...added);
+    u.mimic = { race: race && race !== 'doppelganger' ? race : null, turns: ab.copy.turns, added, any: skills, from: t.name, of: t.uid };
+    u.mimicSkill = ab.copy.k < 1 && skills[0] && added.includes(skills[0]) ? skills[0] : null; // (one it knows itself stays as strong as it is)
+    u.statuses.push({ id: 'wears', turns: 99 }); u.wore = t.uid; // (whom it is drawn as while that lasts: game/battleview.js)
+    const what = [race ? UNIQUE[race].name : '', skills.length > 1 ? `all ${skills.length} of their skills` : skills.length ? `${ABILITIES[skills[0]].name}${ab.copy.k < 1 ? ` at ${Math.round(ab.copy.k * 100)}%` : ''}` : ''].filter(Boolean).join(' and ');
+    this.emit({ type: 'status', uid: u.uid, status: 'wears', text: `${u.name} becomes ${t.name}, for ${ab.copy.turns} turns${what ? `: ${what}` : ''}. (${ab.name})` });
+  },
   // the skill Copycat takes from t: its strongest that u can use (not its plain attack, not a race power of its own)
   bestSkillOf(t, u) {
     let best = null, bv = 0;
-    for (const id of t.abilities || []) {
+    for (const id of this.skillsOf(t)) {
       const ab = ABILITIES[id];
-      if (!ab || ab.uq || ab.kind === 'passive' || ab.kind === 'utility' || ab.worship || ab.superTier || ab.saviorLast || ab.fieldOnly || ab.itemCharges || ab.copies) continue;
       const v = (ab.power || 0) * (ab.hits || 1) * (ab.aoe ? 1.5 : 1) + (ab.status ? 0.4 : 0) + (ab.kind === 'heal' ? 1 : 0);
       if (v > bv) { bv = v; best = id; }
     }
     return best;
   },
+  // (what of t's can be borrowed at all: never the plain Attack, which everyone has)
+  skillsOf(t) { return (t.abilities || []).filter((id) => { const ab = ABILITIES[id]; return ab && id !== 'attack' && !(ab.uq || ab.gift || ab.kind === 'passive' || ab.kind === 'utility' || ab.worship || ab.superTier || ab.saviorLast || ab.fieldOnly || ab.itemCharges || ab.copies || ab.tk); }); },
   // a foe talked into yielding: off the field, and its experience and spoils are the party's as if it fell
   surrender(t, u) {
     t.alive = false; t.left = true; t.yielded = true;
@@ -657,6 +684,8 @@ export const Racial = {
       case 'copy': {
         if (!t) return 0;
         const s = this.bestSkillOf(t, u);
+        if (ab.copy && u.mimic) return 0; // (one shape at a time is enough for the AI)
+        if (ab.copy?.skills > 1 && !t.boss) return this.skillsOf(t).map((id) => (ABILITIES[id].power || 0) * (ABILITIES[id].hits || 1) + 0.5).sort((a, b) => b - a).slice(0, 4).reduce((n, v) => n + v * 3, 4);
         return (s ? 4 + (ABILITIES[s].power || 0) * 4 : 0) + (this.uqRace(t) && this.uqRace(t) !== 'doppelganger' ? 3 : 0);
       }
       case 'breath': {
@@ -706,7 +735,7 @@ export const Racial = {
     } catch (e) { return null; }
   },
   // Mana Sight (Born Talent): a side with one who has it sees each caster's tier (the highest tier of magic it knows)
-  manaSight(side) { return this.units.some((v) => v.alive && v.side === side && v.talent === 'mana_sight'); },
+  manaSight(side) { return this.units.some((v) => v.alive && v.side === side && this.talent(v, 'mana_sight')); },
   casterTier(f) {
     let top = 0;
     for (const id of f?.abilities || []) { const ab = ABILITIES[id]; if (ab && ab.school !== 'song' && isSpellAb(ab)) top = Math.max(top, ab.superTier ? 11 : ab.tier || 1); }

@@ -1,4 +1,5 @@
 // The Samurai, Gunner and Alchemist base classes: each one's battle trait and techniques do what their text says.
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';

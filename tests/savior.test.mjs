@@ -2,6 +2,7 @@
 // then the level-90 Chain-Warden (the owner's rule: everyone there is 90), before the coffer that holds the club will open.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OLD } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -171,7 +172,7 @@ test('a save that opened the coffer under the old rules, with the club still in 
   assert.equal(g.choices.length, 1);
 });
 
-test('a level-60 party of five cannot take the first site; a level-90 one can', () => {
+test('a level-60 party of five cannot take the first site; a level-90 one can', OLD, () => {
   const flat = () => ({ w: 13, h: 11, ox: 0, oz: 0, height: new Int16Array(143).fill(20), blocked: new Uint8Array(143), water: new Uint8Array(143), blockH: new Float32Array(143) });
   const tier = (l) => (l < 50 ? 'orichalcum' : 'adamantite');
   const ORDER = {

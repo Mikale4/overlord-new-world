@@ -1,3 +1,4 @@
+import './old_classes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { UI } from '../js/ui/ui.js';

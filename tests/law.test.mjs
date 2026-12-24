@@ -3,6 +3,7 @@
 // your enemy; Hollin Hamlet's are on your conscience and nothing else.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OVERHAUL } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -72,6 +73,7 @@ test('Carne Village: no wanted level; each of its dead costs you favour with the
     assert.ok(n, id); Object.assign(NZ.naz(h.S), { stance: 'servant', favor: 100 });
     n.place = 'carne'; n.away = false;
     kill(h, id);
+    if (OVERHAUL && ['nfirea', 'lizzie'].includes(id)) { assert.ok(n.alive !== false && NZ.naz(h.S).stance === 'servant', `${id} teaches a class: beaten, never killed`); continue; }
     assert.deepEqual([NZ.naz(h.S).stance, h.S.bounty], ['enemy', {}], id);
   }
 });

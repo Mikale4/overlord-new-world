@@ -93,6 +93,12 @@ export function treeWeapons(c) {
   for (const k of Object.keys(c.classes || {})) if (lv(c, k) > 0) for (const w of TREE_CLASSES[k]?.weapons || []) s.add(w);
   return s;
 }
+// Who learns to use a weapon kind, for its card: everyone, or the jobs that teach it (c: who is reading, for his or hers).
+export function armsTaughtBy(kind, c = null) {
+  if (PLAIN_ARMS.includes(kind)) return 'Everyone';
+  const of = (step) => Object.keys(TREE_CLASSES).filter((k) => { const T = TREE_CLASSES[k]; return T.tree.side === 'job' && T.tree.step === step && T.weapons?.includes(kind); });
+  return [...of('base'), ...of('adv')].map((k) => classNameFor(TREE_CLASSES[k], c)).join(', ') || null;
+}
 // The attribute a weapon kind is swung with in the wrong hands (the owner's rule), while that job is the main one: a Red
 // Mage's rapier, longsword and longbow by Intelligence, a Martial Artist's staff and a Thief's shortsword by Dexterity.
 const HANDS = { jb_red: { rapier: 'int', longsword: 'int', longbow: 'int' }, jb_martial: { staff: 'dex' }, jb_thief: { shortsword: 'dex' } };

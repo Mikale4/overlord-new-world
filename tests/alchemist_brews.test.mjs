@@ -71,7 +71,7 @@ test('a held brew is a thrown weapon: range 4, its own damage type, Intelligence
 test('a brew left in the hand of someone no longer an Alchemist goes back to the pack', () => {
   const a = char('alchemist'), inv = [];
   a.equip.main = 'antidote';
-  delete a.classes.alchemist; a.classes.fighter = 1;
+  a.classes = { fighter: 1 };
   assert.deepEqual(CH.settleGear(a, inv), ['antidote']);
   assert.equal(a.equip.main, null);
   assert.equal(inv[0].id, 'antidote');

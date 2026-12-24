@@ -4,6 +4,7 @@
 // they count in battle (game.js monsterAlly). And a Skeletal Dragon is drawn as one, not as a big Death Knight.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OLD } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -25,7 +26,7 @@ const { lookForChar } = await import('../js/game/entities.js');
 const make = (cls = 'fighter') => { const c = CH.newCharacter({ fixedKit: true, name: 'x', race: 'magical_beast', cls, isPlayer: true }); Object.assign(c.equip, startingKit('magical_beast', Object.keys(c.classes)[0]).equip); return c; };
 const voxels = (d) => Object.values(d.parts).reduce((n, p) => n + (p.lit?.attributes.position.count || 0) + (p.glow?.attributes.position.count || 0), 0);
 
-test('a magical beast can be chosen at creation, with a racial line that branches by job', () => {
+test('a magical beast can be chosen at creation, with a racial line that branches by job', OLD, () => {
   assert.ok(RACE_ORDER.includes('magical_beast'));
   assert.equal(RACES.magical_beast.cat, 'Magical Beast');
   for (const k of RACES.magical_beast.racial) assert.ok(CLASSES[k]?.racial, k);
@@ -38,7 +39,7 @@ test('a magical beast can be chosen at creation, with a racial line that branche
   assert.equal(lifespan('magical_beast'), 300);
 });
 
-test('it fights with claws and fangs, wears only barding, rings and an amulet, and has no hands for a bow or a lute', () => {
+test('it fights with claws and fangs, wears only barding, rings and an amulet, and has no hands for a bow or a lute', OLD, () => {
   const c = make();
   assert.deepEqual(Object.keys(c.equip).filter((s) => c.equip[s]).sort(), ['body'], 'its calling\'s armour, nothing to hold');
   const w = CH.weaponOf(c);

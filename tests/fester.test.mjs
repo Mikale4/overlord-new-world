@@ -2,6 +2,7 @@
 // and the Regenerating status), and every heal restores half. A burn no longer stops regeneration: it only burns.
 // It comes from the Festering affix (data/affixes.js), a few weapons (data/gear.js), and is cured by the cleansings that
 // cure poison, the Antidote and a Spirit Circle.
+import './old_classes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

@@ -126,6 +126,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The race table's gifts, and every test in the class tree, behind the switch (#374).** Still nothing of it live.
+  - `data/linegifts.js` `LINE_GIFTS`: what CLASS_PLAN.md's race table promises, taught outright beside the three to choose from. The Gifted's stronger talent and the Demigod's second (`data/unique.js` `talentsOf`, `CH.needsTalent`/`pickTalent`, the picker in `ui.js takeLevel`), the Survivor learning from each hit, the werewolves' and vampires' feud, slimes wearing another's shape (`rpg/racial.js wearShape`, drawn by `battleview.js wearing`). True Immortality stays with the True Vampire. `tests/line_gifts.test.mjs`.
+  - Undead healers: each living heal has a `<id>__tend` twin for the living (`data/abilities.js`, `combat.js healEffect`), 85% strength either way.
+  - `CH.changeRace` gives back the old race's own levels to choose again; jobs stay. `tests/newpeople.test.mjs`.
+  - `data/spellooks.js` `BY_CLASS`: spells of the tree that would all be the same blue orb take a look of their class.
+  - `rpg/tree.js armsTaughtBy` (the sheet's "Taught by"), guests' auras (`render/auras.js`), a new home for the family whose house Sebas's household rents (`sim/mentorhomes.js NEXT_DOOR`), `game.js keepOld` (one copy of the save from before the change-over, in the browser).
+  - **Running the tests with the tree on:** `OVERHAUL=1 node --test tests/x.test.mjs` (`OVERHAUL=0` forces it off). A file made only of old classes starts with `import './old_classes.mjs'` (always the old rules); in a mixed one `tests/when.mjs` gives `OLD` (skip this test with the tree on), `job('fighter')` (the tree's id for an old one) and `teachJobs(c)`. Skills are chosen, so a character built without a `rollSeed` differs from run to run.
 - **New characters, old saves, everyone's levels, behind the switch (#374).** Still nothing of it live (`data/overhaul.js` LIVE). `?overhaul=1` is a preview with **saves of its own** (`PREVIEW`: another key prefix, no account, no online worlds), so trying it cannot touch a real save.
   - `ui/newcreate.js`: the creation screen's steps while the tree is on (Race, First steps) and the two windows of a changed save. The word on screen is **race**: the owner, "why did you change the term races to people?". Class, not trade.
   - `rpg/moveover.js` `moveSave`: a save from before, changed over once (`tv`): the player to level 1, everyone else the same level along a road of the tree. `tests/moveover.test.mjs`.

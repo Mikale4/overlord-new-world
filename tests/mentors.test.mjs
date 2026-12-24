@@ -294,6 +294,11 @@ test('those the story moves about are where it has them: Sebas, Remedios and Nei
   assert.deepEqual([n.city, n.home, n.away], ['capital', H.LET_HOUSE, false]); assert.deepEqual(walks(n, 'capital'), []);
   const cap = buildCityRoster(planOf('capital').plan, 'capital', 1);
   assert.ok(!Object.values(cap).some((x) => x.home === H.LET_HOUSE), 'nobody else lives in the house he keeps');
+  // a save from before the house was let: the family goes to the country, and whoever you know stays next door
+  const fam = (i, met) => ({ id: `${H.LET_HOUSE}_${i}`, home: H.LET_HOUSE, city: 'capital', alive: true, met }), O = { t: S.t, flags: {}, quests: [], npcs: {} };
+  for (const f of [fam(0, false), fam(1, true), { ...fam(2, false), guildNPC: {} }]) O.npcs[f.id] = f;
+  H.settleMovers(O);
+  assert.deepEqual([0, 1, 2].map((i) => [O.npcs[`${H.LET_HOUSE}_${i}`].home, !!O.npcs[`${H.LET_HOUSE}_${i}`].away]), [[H.NEXT_DOOR, true], [H.NEXT_DOOR, false], [H.LET_HOUSE, false]]);
   let node = buildDialogue(g, 'npc', { npc: n, ent: null });
   assert.ok(node.text.includes(WORDS.ra_dragon_fist.hi[0].slice(0, 20)) && !/Nazarick/.test(node.text + node.sub), 'and says nothing of where he comes from: ' + node.sub);
   n.trust = 40;

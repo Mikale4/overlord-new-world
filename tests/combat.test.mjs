@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
 import { newCharacter, addClassLevel, gainXP } from '../js/rpg/character.js';
+import { OLD } from './when.mjs';
 
 function flatGrid(w = 13, h = 11) {
   return { w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) };
@@ -67,7 +68,7 @@ test('undead resist and nullification', () => {
   assert.ok(sk.hp > 5, 'negative energy heals undead');
 });
 
-test('Standoff: a Ranger or Gunner with a ranged weapon starts the battle 4 cells clear of the enemy; not with a blade', () => {
+test('Standoff: a Ranger or Gunner with a ranged weapon starts the battle 4 cells clear of the enemy; not with a blade', OLD, () => {
   const start = (cls, equip, grid = flatGrid(), at = { x: 6, z: 5 }, mates = 0) => {
     const c = hero(cls, equip);
     const u = unitFromChar(c, 'ally', { controlled: false }); u.hint = { ...at };

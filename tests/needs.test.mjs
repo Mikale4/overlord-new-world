@@ -4,6 +4,7 @@
 // your people or the lair, and they pass gear between themselves.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OVERHAUL } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -208,11 +209,12 @@ test('goblins and their like in the lair wear gear, and it counts in battle; a b
   hc.equip.main = 'longbow_iron'; hc.equip.body = null;
   const bow = g.monsterAlly(hc);
   assert.ok(bow.s.ranged && bow.s.range > 1);
-  // auto-equip puts the pack's gear on it
+  // auto-equip puts the pack's gear on it (a warrior's, which in the class tree is an axe)
+  const arm = OVERHAUL ? 'battleaxe_steel' : 'longsword_steel';
   hc.equip.main = null;
-  CH.invAdd(S.inv, 'longsword_steel', 1);
+  CH.invAdd(S.inv, arm, 1);
   const all = g.autoEquipPlan(g.autoGroup('lair'), 'lair');
-  assert.ok(all.rows.some((r) => r.changes.some((x) => x.to === 'longsword_steel')), 'the sword goes to one of the goblins');
+  assert.ok(all.rows.some((r) => r.changes.some((x) => x.to === arm)), 'the weapon goes to one of the goblins');
   const p = g.autoEquipPlan([hc], 'lair');
   assert.ok(p.rows[0].changes.some((x) => x.slot === 'main' && x.to), 'something for its hand');
   // loading keeps a goblin's gear, and still takes a beast's back into the pack

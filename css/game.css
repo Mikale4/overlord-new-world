@@ -288,6 +288,8 @@ button.skillchip:hover { border-color: var(--gold); }
 .roll-card small { color: var(--muted); font-size: 11px; }
 .roll-card p { font-size: 11px; line-height: 1.35; margin: 4px 0 0; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
 .roll-card i { font-size: 11px; color: var(--muted); }
+.talent-cards .roll-card { font: inherit; color: inherit; text-align: left; display: flex; flex-direction: column; justify-content: flex-start; }
+.talent-cards .roll-card p { display: block; overflow: visible; } /* a gift kept for good is read whole */
 .roll-card.lit { background: rgba(212,170,90,0.22); border-color: var(--gold); }
 .roll-card.hit { background: rgba(212,170,90,0.18); border-color: var(--gold); box-shadow: 0 0 0 2px rgba(212,170,90,0.5) inset; }
 .roll-card.lost, .roll-card.gone { opacity: 0.4; }

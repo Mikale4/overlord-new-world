@@ -1131,9 +1131,9 @@ export class UI {
   // A skill's full explanation in a small window over whatever is open (creation, the sheet, battle).
   // Born Talent (a human's unique race passive, data/unique.js TALENTS): all eight, and which one this person has.
   talentsHTML(c) {
-    const mine = c ? CH.talentOf(c) : null;
-    return `<div class="sp-talents"><p><b>The eight talents</b>${mine ? ` <small class="muted">(${esc(c.name)}'s is marked: it was settled at birth and does not change)</small>` : ''}</p>
-      ${Object.entries(CH.TALENTS).map(([k, t]) => `<p class="${k === mine ? 'pnow' : 'muted'}">${k === mine ? '★ ' : ''}<b>${esc(t.name)}</b>: ${esc(t.text)}</p>`).join('')}</div>`;
+    const mine = new Map(c ? CH.talentsOf(c) : []), first = [...mine.keys()][0];
+    return `<div class="sp-talents"><p><b>The eight talents</b>${mine.size ? ` <small class="muted">(${esc(c.name)}'s ${mine.size > 1 ? 'two are marked' : 'is marked: it was settled at birth and does not change'})</small>` : ''}</p>
+      ${Object.entries(CH.TALENTS).map(([k, t]) => { const n = mine.get(k); return `<p class="${n ? 'pnow' : 'muted'}">${n ? '★ ' : ''}<b>${esc(t.name)}</b>${n > 1 ? ' <small>(grown)</small>' : n && k !== first ? ' <small>(your second)</small>' : ''}: ${esc(n ? CH.talentText([k, n]) : t.text)}</p>`; }).join('')}</div>`;
   }
   skillPop(id, c) {
     const A = ABILITIES[id];
@@ -1367,6 +1367,24 @@ export class UI {
       this.root.appendChild(p); this.popEl=p;
       p.querySelectorAll('[data-wyrm]').forEach((cv)=>{ const id=cv.dataset.wyrm; if (!addFace(cv,()=>humanoid(dragonLook(id,false)),`wyrm:${id}`,{big:true,body:true})) cv.remove(); });
     };
+    // a Demigod's second Born Talent (data/unique.js): the other seven
+    const talent=()=>{
+      const p=el('div','skillpop rollpop'), have=CH.talentOf(c);
+      p.innerHTML=`<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Cancel">${icon('x')}</button>
+        <h3>${esc(c.name)} · ${esc(title)}</h3>
+        <p class="sp-kind">A second gift. The first is ${esc(CH.TALENTS[have].name)}. Which is the other to be? It is kept for good.</p>
+        <div class="roll-cards talent-cards">${Object.entries(CH.TALENTS).filter(([k])=>k!==have).map(([k,t])=>`<button type="button" class="roll-card" data-talent="${k}"><b>${esc(t.name)}</b><small>Born Talent</small><p>${esc(t.text)}</p></button>`).join('')}</div>
+        <div class="row"><button class="btn" data-x>Cancel</button></div></div>`;
+      p.onclick=e=>{
+        e.stopPropagation();
+        const bt=e.target.closest('button');
+        if (!bt || this.popEl!==p) return;
+        p.remove(); this.popEl=null;
+        if (bt.dataset.talent && CH.pickTalent(c,bt.dataset.talent)) choose();
+      };
+      this.popEl?.remove();
+      this.root.appendChild(p); this.popEl=p;
+    };
     const choose=(picks={})=>{
       const plan=CH.pickLevel(c,cls,inv,picks);
       if (!plan) return show(CH.addClassLevel(c,cls));
@@ -1398,7 +1416,7 @@ export class UI {
       this.popEl?.remove();
       this.root.appendChild(p); this.popEl=p;
     };
-    if (CH.needsElement(c,cls)) element(); else choose();
+    if (CH.needsElement(c,cls)) element(); else if (CH.needsTalent(c,cls)) talent(); else choose();
   }
   // The dice of a level (data/rolls.js): the three each skill might have been, a light running over them that slows and
   // stops on the one rolled. Tap to skip to the end. then() runs when it is closed.
@@ -3353,7 +3371,7 @@ export class UI {
       const v = k === 'up' ? ` ▲ +${pct(w.gain)}%` : k === 'down' ? ` ▼ −${pct(-w.gain)}%` : w.gain == null ? '' : ' = same';
       return `<i class="sg-who ${k}" title="${esc(k === 'up' ? 'Stronger than what they wear now' : k === 'down' ? 'Weaker than what they wear now' : 'About the same as what they wear now')}">${esc(w.c === S.player ? 'You' : w.c.name)}${v}</i>`;
     };
-    const lvOk = CH.totalLevel(S.player) >= sg.lv, aff = !lvOk && CH.talentOf(S.player) === 'affinity'; // Item Affinity (a human's Born Talent): no level limit
+    const lvOk = CH.totalLevel(S.player) >= sg.lv, aff = !lvOk && CH.hasTalent(S.player, 'affinity'); // Item Affinity (a human's Born Talent): no level limit
     return `<span class="sgear"><i class="sg-lv ${lvOk || aff ? 'ok' : 'no'}">Level ${sg.lv} required${aff ? ' (Item Affinity: not for you)' : ''}</i>${can.length ? can.map(chip).join('') : '<i class="sg-none">Nobody in your party can use it</i>'}</span>`;
   }
   // Buy one thing from a shelf: anything but equipment at once, as ever; equipment by way of shopCompare. buy() pays

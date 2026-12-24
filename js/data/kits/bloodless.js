@@ -156,14 +156,14 @@ Danse|m x.55 *6 bleed.4:3 @eva_up:2:25 need:none|She led
 # rw_true_vampire school:racial res:sp
 m
 First of the Line|P drain%8 atk%13 hp%10|There is a portrait. It has faded a good deal faster than he has
-Sun Is Only a Rumour|P sunproof undying|He took breakfast on the terrace. Everyone stood a long way back
+Sun Is Only a Rumour|P undying hp%12|He took breakfast on the terrace. Everyone stood a long way back
 Blood Is the Life|P killheal%25 healed%18 regen%2|He had it from a man who had it from a man who fell off a wall
 Drink the Battlefield|m x2.2 a3 self steal.5 bleed.7:3 need:none|All of it ran uphill
 King's Vintage|m x3.7 steal.6 atk_down.6:3 need:none|He has written the year on you
 Nine Lances, One Heart|m x.5 *9 pierce bleed.6:3 need:none|He was very thorough, in those days. It was a border matter
 f
 Older Than the Castle|P crit+9 eva+7 drain%6|She remembers when it was a hill, and there was a goat on it
-Noon Walk|P sunproof regen%2 mdef+6|She has got a parasol. It is only that it goes with the gloves
+Noon Walk|P regen%3 mdef+9 eva+4|She has got a parasol. It is only that it goes with the gloves
 Every Heart in the House|P exploit%20 acc+10 ign%10|There are forty-one. There is one under the stairs. It is going ever so fast
 White Dress, White Room|m x2 a2 self crit25 steal.4 need:none|And at the end of it: white dress, white room
 Only a Kiss|m x3.6 steal.7 charm.5:1 need:none|You had shut your eyes

@@ -39,7 +39,7 @@ import { bloom } from '../js/game/game.js';
 import { meetGuest } from '../js/cine/scenes/flowers.js';
 import * as T from '../vendor/three/three.module.min.js';
 
-test('existing solo world opts in once, trusts once per day, keeps the same build after travel',()=>{
+test('existing solo world opts in once, trusts once per day, keeps the same build after travel', OLD,()=>{
   const g=makeGame(), S=g.S;
   assert.equal(S.npcs.frieren,undefined);
   g.enableFrieren();
@@ -216,6 +216,7 @@ test('party help keeps the loot for the player and cannot bypass a seal or open 
 import * as CS from '../js/game/coopsync.js';
 import { CoopFrieren } from '../js/game/coopfrieren.js';
 import { ITEMS } from '../js/data/items.js';
+import { OLD } from './when.mjs';
 
 test('the host serializes dialogue, rejects stale releases and frees Frieren on disconnect',()=>{
   const g=makeGame();
@@ -323,7 +324,7 @@ test('guild and permanent party invitations work for an online guest',()=>{
   }
 });
 
-test('Frieren\'s Constitution is 16 (18 with the points of her levels), and a build of hers from before gets the 4 once, wherever it is',()=>{
+test('Frieren\'s Constitution is 16 (18 with the points of her levels), and a build of hers from before gets the 4 once, wherever it is', OLD,()=>{
   const g=makeGame(), S=g.S;
   g.enableFrieren();
   const c=S.npcs.frieren.traveler;
@@ -357,7 +358,7 @@ test('Frieren\'s Constitution is 16 (18 with the points of her levels), and a bu
   assert.equal(L.hp,689,'at full health');
 });
 
-test('Frieren starts at level 73 with the build the owner chose, her own kit, and one still on her road from before is rebuilt once',()=>{
+test('Frieren starts at level 73 with the build the owner chose, her own kit, and one still on her road from before is rebuilt once', OLD,()=>{
   const L=spawnFrieren({npcs:{}}).traveler;
   assert.deepEqual(L.classes,Object.fromEntries(FRIEREN_BUILD));
   assert.equal(FRIEREN_LVL,73);

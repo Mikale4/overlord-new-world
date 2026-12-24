@@ -153,6 +153,25 @@ const MEND = [
 const SUMMON = [
   ['descend', /angel|dominion|good/], ['pit', /hell|imp$|evil|hound|fire/], ['graves', /undead|skelet|bone|ghoul|dead|death_knight|wraith|archer|shield_bearer/], ['wild', /wolf|boar|pack|elf/], ['ghosts', /spirit|ancestor|einherjar|riku/],
 ];
+// A spell of the class tree whose name says nothing of what it looks like ("Overdue", "As Foretold"): what its class
+// works with. [form, colours]; which of them, by the spell's own number.
+const BY_CLASS = {
+  jb_red: [['darts'], ['lance', 'star'], ['beam', 'blood']], ja_magic_sword: [['lance'], ['blade', 'arcane']], ja_sage: [['sigil'], ['beam', 'gold'], ['pillar', 'arcane']], jw_archsage: [['beam', 'gold'], ['pillar', 'arcane']],
+  jb_seer: [['gaze', 'star'], ['orb', 'star'], ['mind']], ja_prophet: [['pillar', 'gold'], ['voice', 'gold'], ['gaze', 'holy']], jw_oracle: [['pillar', 'gold'], ['reaper', 'gold']],
+  ja_stargazer: [['meteor', 'star'], ['darts', 'star'], ['pillar', 'star']], jw_star_magician: [['meteor', 'star'], ['pillar', 'star']], ja_fortune: [['burst', 'gold'], ['darts', 'gold'], ['orb', 'gold']], jw_fateweaver: [['strings', 'gold'], ['darts', 'gold'], ['orb', 'gold']],
+  ja_chronomancer: [['clock'], ['clock', 'star'], ['implode', 'gold']], jw_time_lord: [['clock', 'star'], ['implode', 'star']], ja_illusionist: [['mind'], ['dream', 'spirit'], ['mind', 'trick']], jw_dreamweaver: [['dream', 'star'], ['dream', 'spirit']],
+  ja_warlock: [['darts', 'negative'], ['sigil', 'hellfire'], ['hand', 'hellfire']], ja_apothecary: [['ball', 'poison'], ['ball', 'nature']], jw_brewmaster: [['ball', 'blood'], ['ball', 'gold']],
+  ja_transmuter: [['spikes', 'steel'], ['implode', 'gold']], jw_worldshaper: [['implode', 'star'], ['spikes', 'gold']], ja_philosopher: [['burst', 'gold'], ['orb', 'gold']], ja_artificer: [['burst', 'star'], ['darts', 'star']], jw_forgemaster: [['darts', 'star'], ['burst', 'gold']],
+  ra_gifted: [['orb', 'gold'], ['burst', 'star'], ['voice', 'star']], ra_high: [['orb', 'star'], ['lance', 'star'], ['beam', 'nature']], ra_runesmith: [['sigil', 'gold'], ['burst', 'gold']], ra_dragon_sage: [['breath', 'arcane']], ra_elder_lich: [['skull', 'arcane']],
+  ra_phantom_mage: [['skull', 'spirit'], ['orb', 'spirit'], ['hand', 'spirit']], rw_specter: [['hand', 'spirit'], ['skull', 'spirit']], ra_mage_frame: [['beam', 'gold'], ['darts', 'gold'], ['burst', 'arcane']], rw_arcane_core: [['beam', 'star'], ['burst', 'star']],
+  ga_mana_specialist: [['lance', 'star'], ['orb', 'star']], gw_ancient_magus: [['beam', 'star']], ga_demonbane: [['lance', 'holy'], ['darts', 'steel']], gb_scholar: [['sigil'], ['orb', 'gold']], ga_researcher: [['burst', 'star']], gw_grand_magus: [['pillar', 'star']],
+  ga_grimoire_collector: [['sigil', 'gold'], ['darts', 'gold']], gw_living_library: [['pillar', 'gold']], gb_theorist: [['implode'], ['lance'], ['sigil', 'star']], ga_dispelling: [['strings', 'arcane'], ['implode', 'star']], gw_transcendent: [['pillar', 'star']], ga_spell_architect: [['spikes', 'arcane']],
+  ga_magic_disruptor: [['implode', 'negative'], ['strings', 'negative']], gw_spell_eater: [['blackhole', 'negative']],
+  gb_magician: [['cards', 'trick']], ga_fate_dealer: [['cards', 'trick']], gw_paradox_magician: [['clock', 'trick']], gb_arcane_harlequin: [['burst', 'trick']], gb_phantom_illusionist: [['mind', 'trick'], ['dream', 'trick'], ['orb', 'trick']], ga_masquerade: [['mind', 'trick'], ['gaze', 'trick']], gw_mistress_illusions: [['dream', 'trick']], ga_phantom_puppeteer: [['strings', 'trick']],
+  ca_alley_hunter: [['darts', 'shadow']], ca_lucky_cat: [['burst', 'gold']], cw_nine_lives: [['gaze', 'spirit']],
+  ga_split_slime: [['ball', 'cold']], gb_predator: [['drain', 'shadow'], ['blackhole', 'shadow'], ['hand', 'shadow']], ga_gluttony: [['blackhole', 'shadow'], ['drain', 'shadow'], ['swarm', 'shadow']], gw_beelzebuth: [['blackhole', 'negative']], ga_soul_taker: [['skull', 'spirit'], ['drain', 'spirit']], gw_harvest_king: [['reaper', 'spirit']],
+  gb_great_sage: [['beam', 'gold'], ['sigil', 'star'], ['orb', 'gold']], ga_skill_fuser: [['burst', 'star'], ['implode', 'star']], gw_raphael: [['beam', 'gold']], ga_covenant_keeper: [['implode', 'holy']], gw_uriel: [['implode', 'holy']],
+};
 const first = (T, s) => T.find(([, re]) => re.test(s))?.[0] || null;
 
 export function seedOf(id) { let h = 2166136261; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); return h >>> 0; }
@@ -178,7 +197,9 @@ function make(id, A) {
   const magic = !!A.tier || ['spell', 'debuff', 'heal', 'summon', 'buff', 'utility'].includes(A.kind);
   let el = by?.el || elementOf(s, A);
   const circle = magic && CIRCLE[A.school] ? (el === 'blood' ? 'blood' : A.worship === 'chant' ? 'song' : CIRCLE[A.school]) : null;
-  const form = by?.form || formOf(s, A, el, hits);
+  let form = by?.form || formOf(s, A, el, hits);
+  const own = !by && form === 'orb' && el === 'arcane' && BY_CLASS[A.by];
+  if (own) { const [f, e] = own[seedOf(s) % own.length]; form = f; el = e || el; }
   if (form === 'swarm' && el === 'steel') el = 'shadow'; // (a cloud of living things is dark, whatever it bites with)
   return { id, form, el, circle, rank: id === 'attack' ? 0 : Math.max(rankOf(A), by?.rank || 0), seed: seedOf(id), hits };
 }

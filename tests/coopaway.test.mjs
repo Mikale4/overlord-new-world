@@ -15,7 +15,7 @@ import { DAY, HOUR, dayOf } from '../js/sim/time.js';
 const A = await import('../js/game/coopaway.js');
 
 const hero = (cls, lvl, id) => {
-  const c = newCharacter({ fixedKit: true, name: id || cls, race: 'human', cls, equip: startingKit('human', cls).equip, attrs: { str: 15, dex: 13, con: 14, int: 12, wis: 12, cha: 10 } });
+  const c = newCharacter({ fixedKit: true, rollSeed: 77, name: id || cls, race: 'human', cls, equip: startingKit('human', cls).equip, attrs: { str: 15, dex: 13, con: 14, int: 12, wis: 12, cha: 10 } });
   for (let i = 1; i < lvl; i++) { gainXP(c, 1e6); addClassLevel(c, cls); }
   c.pendingLevels = 0; c.xp = 0;
   if (id) c.id = id;

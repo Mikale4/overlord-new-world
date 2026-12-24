@@ -5,6 +5,7 @@ import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
 import { newCharacter, addClassLevel, gainXP } from '../js/rpg/character.js';
 import { CLASS_STYLE, CLASS_TRAITS, TRAITS } from '../js/rpg/traits.js';
 import { CLASSES } from '../js/data/classes.js';
+import { OVERHAUL } from './when.mjs';
 
 function flatGrid(w = 13, h = 11, hgt = 20) {
   return { w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(hgt), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) };
@@ -59,6 +60,7 @@ test('shove pushes into walls and bodies for extra damage', () => {
   g.hp = g.maxHp = 500;
   const b = setup([f], [g], { grid, seed: 11, at: [[f, 5, 6, 1, 0], [g, 6, 6, -1, 0]] });
   turnOf(b, f);
+  if (OVERHAUL) f.abilities.push('shove'); // (one of three to choose from, in the class tree)
   assert.ok(f.abilities.includes('shove'), 'fighters learn Shove at level 1');
   let ok = false;
   for (let i = 0; i < 6 && !ok; i++) { // a miss is possible; try a few turns

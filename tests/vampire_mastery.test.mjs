@@ -1,6 +1,7 @@
 // True Vampire: one level, opened only with Vampire, Blood Knight, Blood Magus and Night Stalker at max. It brings
 // Daywalker (no sunlight weakness) and True Immortality (once a battle it rises from death with full HP, but no
 // spells, scrolls or active skills after that).
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';

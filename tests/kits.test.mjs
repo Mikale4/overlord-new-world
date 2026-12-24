@@ -1,4 +1,5 @@
 // Starting kits: every race and class combination is valid and they really differ.
+import './old_classes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startingKit } from '../js/data/kits.js';

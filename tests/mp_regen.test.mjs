@@ -1,6 +1,7 @@
 // Getting MP back: the casters' first passives and two accessories give a share of maximum MP at the start of each
 // of your turns in battle (character.derived mpRegen, combat.startTurn), and everyone gets 15% of their maximum MP
 // back when a battle ends (game.endBattle, MP_AFTER_BATTLE). Out of battle MP still comes back by the hour.
+import './old_classes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

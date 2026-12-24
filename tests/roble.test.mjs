@@ -3,6 +3,7 @@
 // a save in between, and its two battles (rpg/war.js STORY holy_wall, holy_camp; sim/director.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OVERHAUL } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -149,8 +150,9 @@ test('ride north from Elmsport, save and load there, and ride back: the borderla
   const exit = g.city.gen.exitAt(64, 220);
   assert.ok(exit);
   g.leaveNorth();
-  assert.equal(g.city, null);
   assert.ok(!g.S.abroad.north && g.S.abroad.region === 'holy');
+  if (OVERHAUL) return assert.equal(g.city?.region, 'holy', 'Elmsport is walked now: at its gate');
+  assert.equal(g.city, null);
   assert.equal(g.mode, 'abroad');
   assert.equal(g.player.body.pos.x, 1000);
 });

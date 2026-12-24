@@ -22,7 +22,7 @@ export const MOVERS = ['ja_samurai', 'ra_dragon_fist', 'ja_paladin', 'ja_sharpsh
 // Brain has two records: `brain` is the companion he becomes (S.npcs.brain means "he joined you" all over the game),
 // and this one is the man himself, before that or without it.
 export const BRAIN = 'm_brain';
-export const GAZEF_HOUSE = 'cap_house_12', LET_HOUSE = 'cap_manor_37'; // (LET_HOUSE: rented to the merchant's daughter)
+export const GAZEF_HOUSE = 'cap_house_12', LET_HOUSE = 'cap_manor_37', NEXT_DOOR = 'cap_manor_38'; // (LET_HOUSE: rented to the merchant's daughter)
 // The five of Re-Estize: where each would stay in E-Rantel (house, a point for the map), and what becomes of them if nobody asks.
 const EXILES = {
   ja_duelist: { home: 'er_inn_silver', spot: [783, 731], where: 'two rooms at the Shining Golden Pavilion, the good inn in E-Rantel', lost: 'Lucien Aumont stayed in Re-Estize with his housekeeper, and died at his own front door the day the city was razed' },
@@ -130,6 +130,14 @@ const OURS = ['city', 'mentor', 'sched', 'mday', 'ground', 'town', 'house', 'hom
 export function settleMovers(S, roster = null) {
   if (!OVERHAUL || !S?.npcs) return [];
   const moved = [];
+  // The family whose house is let now, in a save from before it was: gone to their land in the country, but for anyone
+  // you know, who has a room next door.
+  for (let i = 0; i < 3; i++) {
+    const n = S.npcs[`${LET_HOUSE}_${i}`];
+    if (!n || n.home !== LET_HOUSE || n.inParty || n.guildNPC) continue;
+    n.home = NEXT_DOOR; moved.push(n.id);
+    if (!n.met && !(S.quests || []).some((q) => q.giver === n.id)) n.away = true;
+  }
   for (const id of MOVERS) {
     const H = homeOf(S, id), W = WHO[id];
     let n = S.npcs[W.id];

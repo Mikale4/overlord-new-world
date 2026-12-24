@@ -893,6 +893,7 @@ export class Game {
       this.ui?.toast('Join the active session by invitation.');
       return false;
     }
+    this.keepOld(S);
     if (S.quests) S.quests = KT.reconcileHunts(S.quests);
     LAW.tidy(S); // (no price on your head where nobody would collect it: rpg/law.js)
     NZ.soundOrders(S); // (Lupusregina's old orders to watch a place, now to sound it out: rpg/nazarick.js)
@@ -1051,6 +1052,13 @@ export class Game {
     this.journal(`You are ${/^[aeiou]/i.test(RACES[race].name) ? 'an' : 'a'} ${RACES[race].name.toLowerCase()} now, and always were.`, true);
     this.autosave('race', true);
     return true;
+  }
+  // The whole save as it was before the class tree, kept once in this browser beside the changed one (a world's, or a
+  // game's by when it was begun; the latest of them), in case anything about the change should have to be undone.
+  keepOld(S) {
+    if (!OVERHAUL || PREVIEW || !S?.player || S.player.tv) return;
+    const k = `overlord_nw_before_${S.coop?.id || S.created || 0}`;
+    try { if (!((store.json(k)?.t ?? -1) >= S.t)) store.set(k, JSON.stringify(S)); } catch { /* no room for it */ }
   }
   deleteSave(slot) { const P = this.savePrefix(); store.del(P + slot); store.del(P + slot + '_meta'); this.cloudSync?.deleted(slot); }
   // A save as a file (game/saveio.js): a slot's save, or (slot null) the game you are playing right now.
@@ -7301,7 +7309,7 @@ export class Game {
       for (const x of who) {
         const undead = !!RACES[x.race]?.undead;
         // spirits mend the living and the dead alike, as in battle (rpg/combat.js healEffect)
-        if (A.energy !== 'spirit' && A.energy !== 'none' && (A.energy === 'negative' ? !undead : undead)) { parts.push(A.energy === 'negative' ? `${x.name} is alive and ${A.harmLiving ? 'would be withered' : 'cannot be mended by it'}` : `${x.name} is undead and would be burned`); continue; }
+        if (A.energy !== 'spirit' && A.energy !== 'none' && !A.tends && (A.energy === 'negative' ? !undead : undead)) { parts.push(A.energy === 'negative' ? `${x.name} is alive and ${A.harmLiving ? 'would be withered' : 'cannot be mended by it'}` : `${x.name} is undead and would be burned`); continue; }
         const max = CH.derived(x).maxHp, before = x.hp;
         x.hp = Math.min(max, x.hp + amt);
         const got = Math.round(x.hp - before);

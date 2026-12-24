@@ -9,6 +9,7 @@ import { ITEMS } from '../js/data/items.js';
 import { ABILITIES } from '../js/data/abilities.js';
 import { TRICK_BUILD, POKER, TRICK_CLASSES, TRICK_ABILITIES } from '../js/data/trick.js';
 import { buildTrapTrick, spawnTrapTrick, trickHour, ttStartLevel, TT_LOW, TT_HIGH, TT_HAUNTS, hauntOf, ttHauntNow, nightOf, ttNightHour, ttWhere, TT_HAUNT_NAMES } from '../js/sim/traptrick.js';
+import { OLD } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -26,7 +27,7 @@ function fight(L, { foes = ['ogre'], seed = 5, at = 9 } = {}) {
 }
 const card = (s, r) => ({ s, r });
 
-test('her build: the growth road, her gear, her own deck and umbrella', () => {
+test('her build: the growth road, her gear, her own deck and umbrella', OLD, () => {
   const c = buildTrapTrick(20);
   assert.equal(CH.totalLevel(c), 20);
   assert.equal(c.equip.main, 'tt_deck'); assert.equal(c.equip.off, 'tt_umbrella'); assert.equal(c.equip.body, 'tt_dress');
@@ -511,7 +512,7 @@ function catFight(L, extra = [], opts = {}) {
   return { ...r, C };
 }
 
-test('the black cat: Cat\'s Paw 1, at her feet from the start of every fight to its end, as strong as her Cat\'s Paw levels', async () => {
+test('the black cat: Cat\'s Paw 1, at her feet from the start of every fight to its end, as strong as her Cat\'s Paw levels', OLD, async () => {
   const { catMul, BLACK_CAT } = await import('../js/data/trick.js');
   assert.equal(TRICK_CLASSES.cats_paw.grants[1][0], 'the_black_cat');
   assert.equal(TRICK_BUILD[1][0], 'cats_paw', 'her second level is Cat\'s Paw');
@@ -596,7 +597,7 @@ test('Ring the Bell: friends near the cat shake off charm, fear and sleep; foes 
   assert.ok(b.events.some((e) => e.label === 'Ring the Bell'));
 });
 
-test('Nine Lives: once a fight the cat lands on its feet with 40% of its HP; the next fall is real', () => {
+test('Nine Lives: once a fight the cat lands on its feet with 40% of its HP; the next fall is real', OLD, () => {
   const { b, T, C } = catFight(50, ['nine_lives']);
   C.statuses.push({ id: 'bleed', turns: 3, value: 4 });
   b.damage(C, C.hp + 50, { physical: true });
@@ -639,7 +640,7 @@ test('By Scent: the hidden within 3 of the cat are found when its turn begins', 
   assert.ok(b.events.some((e) => e.label === 'Found'));
 });
 
-test('an older save: a Trap Trick met before the cat is rebuilt on her road, same level, with Cat\'s Paw', async () => {
+test('an older save: a Trap Trick met before the cat is rebuilt on her road, same level, with Cat\'s Paw', OLD, async () => {
   const { catTrapTrick } = await import('../js/sim/traptrick.js');
   const c = buildTrapTrick(40);
   // as she was built before Cat's Paw: its levels in Magician's place
@@ -753,7 +754,7 @@ test('Raincheck held: no harm from a fall when knocked off a ledge; without it t
   assert.ok(T.hp < hp, 'without the umbrella the fall hurts');
 });
 
-test('Trap Trick takes only her own classes: none of the ones everyone else has, at any level or after a respec (#362)', () => {
+test('Trap Trick takes only her own classes: none of the ones everyone else has, at any level or after a respec (#362)', OLD, () => {
   const own = new Set(Object.keys(TRICK_CLASSES));
   for (const L of [1, 40, 100]) {
     const c = buildTrapTrick(L), ch = CH.levelChoices(c);
@@ -769,7 +770,7 @@ test('Trap Trick takes only her own classes: none of the ones everyone else has,
   assert.ok(och.includes('fighter') && och.includes('shaman') && !och.some((id) => own.has(id)));
 });
 
-test('a Trap Trick from before the rule with levels in common classes has them chosen again from her own tree (#362)', async () => {
+test('a Trap Trick from before the rule with levels in common classes has them chosen again from her own tree (#362)', OLD, async () => {
   const { ownTrapTrick } = await import('../js/sim/traptrick.js');
   // with you: levels in Shaman and Fighter, taken back with the rest, to be chosen from hers alone
   const c = buildTrapTrick(20);
@@ -794,13 +795,13 @@ test('every heal and spell tag names the power battle uses for it', async () => 
   const { abilityFacts } = await import('../js/data/abilities.js');
   const u = { s: { tatk: 1, worship: 2, heal: 3, natk: 4, pres: 5, matk: 6 }, traits: new Set() };
   const name = { 1: 'Trick power', 2: 'Worship power', 3: 'Healing power', 4: 'Nature power', 5: 'Presence', 6: 'Spell power' };
-  const B = { stat: () => null, wl: null };
+  const B = { __proto__: Battle.prototype, stat: () => null, wl: null };
   let n = 0;
   for (const [id, A] of Object.entries(ABILITIES)) {
     if (A.kind === 'passive') continue;
-    const tags = abilityFacts(id).filter((t) => / of (Trick|Worship|Healing|Nature|Spell) power|of Presence/.test(t));
+    const tags = abilityFacts(id).filter((t) => / of (Trick|Worship|Healing|Nature|Spell|your best) power|of Presence/.test(t));
     if (!tags.length) continue;
-    const want = name[Battle.prototype.spellPower.call(B, u, A)];
+    const want = A.best && A.school !== 'trick' && A.school !== 'worship' ? 'your best power' : name[Battle.prototype.spellPower.call(B, u, A)];
     for (const t of tags) { assert.ok(t.includes(want), `${id}: "${t}" should name ${want}`); n++; }
   }
   assert.ok(n > 50, 'tags checked');

@@ -1,4 +1,5 @@
 // Every starting class has a passive, passives show exactly what they change, and skill text is complete.
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES, BASE_CLASSES } from '../js/data/classes.js';

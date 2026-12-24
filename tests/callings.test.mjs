@@ -1,6 +1,7 @@
 // Racial classes by job: a racial class's abilities take the form of your calling, the kind of job you have the
 // most levels in. A Vampire Fighter, a Vampire Mage and a Vampire Cleric get different things from the same
 // Vampire levels, and the form follows the build as it changes.
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES } from '../js/data/classes.js';

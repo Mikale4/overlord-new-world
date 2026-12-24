@@ -19,6 +19,7 @@ import { LEGEND_ABILITIES } from './legends.js';
 import { NEW_GUARD_ABILITIES } from './newlegends.js';
 import { TOMB_ABILITIES, TOMB_STATUS_NAMES, TOMB_STATUS_HELP } from './tombkits.js';
 import { OVERHAUL } from './overhaul.js';
+import { GIFT_ABILITIES, GIFT_STATUS_NAMES, GIFT_STATUS_HELP } from './linegifts.js';
 import { FORM_ABILITIES } from './wyrm.js';
 import { KIT_ABILITIES, kitWords } from './treekit.js';
 import { GUEST_SKILLS } from './guests.js';
@@ -451,6 +452,11 @@ for (const [id, a] of Object.entries({ ...CANON_SPELLS, ...CANON_MARTIAL })) if 
 for (const [id, a] of Object.entries({ ...ROLL_SKILLS, ...KIN_SKILLS, ...RACIAL_SKILLS })) if (!ABILITIES[id]) ABILITIES[id] = a;
 // every race's Unique race passive (data/unique.js)
 Object.assign(ABILITIES, UNIQUE_ABILITIES);
+if (OVERHAUL) {
+  Object.assign(ABILITIES, GIFT_ABILITIES); // what some racial advancements and awakenings are by nature (data/linegifts.js)
+  ABILITIES.daywalker.desc = ABILITIES.daywalker.desc.replace(/^.*?\)\. /, 'All three of a vampire\'s true awakenings. ');
+  ABILITIES.true_immortality.desc = ABILITIES.true_immortality.desc.replace(/^.*?\)\. /, 'A True Vampire at the last level. ');
+}
 // the powers of this game's own World weapons, usable while one is held (data/legends.js)
 Object.assign(ABILITIES, LEGEND_ABILITIES);
 if (OVERHAUL) Object.assign(ABILITIES, NEW_GUARD_ABILITIES);
@@ -466,6 +472,22 @@ for (const [id, x] of Object.entries(TOMB_ABILITIES)) if (!ABILITIES[id]) ABILIT
 for (const [id, a] of Object.entries(SPIRIT_SKILLS)) ABILITIES[id] = a;
 for (const [id, a] of Object.entries(FALLEN_PRAYERS)) ABILITIES[id] = a; // a Fallen Angel's forms of them
 for (const [k, swaps] of Object.entries(ROLL_SWAPS)) Object.assign(ENERGY[k].swap, swaps);
+// Under the class tree an undead healer's art mends the living and the dead alike, a little less (data/treekit.js): the
+// older healing spells its slots offer too, whose dark twins mended only the dead. A living foe still withers.
+if (OVERHAUL) {
+  const S = ENERGY.death.swap, LESS = 0.85, WHO = { any: 'one creature', ally: 'an ally' };
+  for (const [id, dark] of Object.entries(S)) {
+    const A = ABILITIES[dark];
+    if (A?.kind !== 'heal' || A.energy !== 'negative' || !ABILITIES[id]) continue;
+    const T = structuredClone(A);
+    T.tends = true; T.darkOf = id; T.power = Math.round(A.power * LESS * 100) / 100; T.base = Math.round(A.base * LESS);
+    const amt = `${T.base} + ${Math.round(T.power * 100)}% of your ${T.stat === 'heal' ? 'Healing' : 'Spell'} power`, rg = (T.status || []).find(([s]) => s === 'regen');
+    T.desc = `${T.tier ? `${['', '1st', '2nd', '3rd'][T.tier] || `${T.tier}th`} tier. ` : ''}${T.aoe ? `You and every ally within ${T.aoe} cell${T.aoe > 1 ? 's' : ''}` : `${WHO[T.target] || 'An ally'} within ${T.range || 1} cell${T.range > 1 ? 's' : ''}`.replace(/^./, (c) => c.toUpperCase())}, living or dead, ${T.aoe ? 'are' : 'is'} mended for ${amt}`
+      + `${rg ? `, and regain${T.aoe ? '' : 's'} ${Math.round(rg[3] * 100)}% of maximum HP at the start of each of the next ${rg[2]} turns` : ''}${T.cleanse ? `, and rid of ${T.cleanse.map((s) => ({ poison: 'poison', fester: 'festering', bleed: 'bleeding', burn: 'burning', blind: 'blindness', fear: 'fear' })[s] || s).join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ''}.`
+      + `${T.harmLiving ? ` A living foe withers by as much${T.harmStatus ? ', and may be Poisoned' : ''}.` : ''}${rg ? ' Regeneration stops while festering.' : ''}${T.field ? ' Works outside battle too.' : ''}`;
+    ABILITIES[`${dark}__tend`] = T; S[id] = `${dark}__tend`;
+  }
+}
 
 // A spell (anything Silence stops and metamagic shapes): a tiered spell, a 'spell' kind, or magic paid for in MP alone.
 // (a song is one too, though a Bard's cost no MP: Silence stops it, and Widen or Silent Magic work on it). Trap Trick's
@@ -504,7 +526,7 @@ export const STATUS_NAMES = {
   thread: 'Threaded', dozing: 'Dozing', high_guard: 'High Guard', sky_guard: 'Sky Guard', prey: 'Hunted', kneeling: 'Kneeling', aloft: 'Aloft',
   grounded: 'Grounded', named: 'Being written', summit: 'On the peak', session: 'Court in session', adore: 'Kissed', chiming: 'Chiming', playdead: 'Playing dead',
   decree: 'Decree in force', leaves: 'Leaves', running: 'At full run', tripped: 'Flat on the ground', heated: 'Hammer heating', quenched: 'Quenching', house: 'The house',
-  ...UQ_STATUS_NAMES,
+  ...UQ_STATUS_NAMES, ...GIFT_STATUS_NAMES,
   ...TRICK_STATUS_NAMES,
   ...TOMB_STATUS_NAMES,
 };
@@ -529,7 +551,7 @@ export const STATUS_HELP = {
   praying: 'kneeling in prayer: cannot move or act until it lands; stuns, sleep, frost, charm, fear, silence or a knockback break it',
   chanting: 'chanting and dancing: can move but not act until it lands; stuns, sleep, frost, charm, fear or silence break it',
   grace: 'heals at the start of each of their turns', intercede: 'cannot drop below 1 HP', choir: 'the choir sings on: holy light on foes nearby each turn',
-  ...UQ_STATUS_HELP,
+  ...UQ_STATUS_HELP, ...GIFT_STATUS_HELP,
   ...TRICK_STATUS_HELP,
   ...TOMB_STATUS_HELP,
 };
@@ -541,7 +563,7 @@ const GROUND_NAME = { fire: 'Burning ground', brambles: 'Brambles', smoke: 'Smok
 // Which power a spell works with, as the skill window names it.
 // the power an ability works with, as combat.js spellPower picks it (so a tag never names another)
 const powerName = (A) => (A.school === 'trick' ? 'Trick' : A.school === 'worship' ? 'Worship' : A.stat === 'heal' || A.school === 'divine' ? 'Healing' : A.school === 'nature' || A.school === 'spirit' ? 'Nature' : A.school === 'song' ? 'Presence' : 'Spell');
-const powerLabel = (A) => (powerName(A) === 'Presence' ? 'Presence' : powerName(A) + ' power');
+const powerLabel = (A) => (A.best && A.school !== 'trick' && A.school !== 'worship' ? 'your best power' : powerName(A) === 'Presence' ? 'Presence' : powerName(A) + ' power');
 const pct = (v) => Math.round(v * 1000) / 10 + '%';
 const turnsTxt = (n) => `${n} turn${n === 1 ? '' : 's'}`;
 function statusTxt(sid, val) {

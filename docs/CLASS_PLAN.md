@@ -57,7 +57,7 @@ Golemsmith borrows the piloted-suit idea; Rudeus's own suits stay exactly as the
 | Werewolf | Alpha (fury) > Wolf King/Queen; Moon Hunter (hunts one target; the vampires' rival) > Nightfang; Wolf Priest (healer) > Lunar Avatar |
 | Dragonkin | Wyrmling (a dragon for a few turns) > True Dragon (at will, no limit, outside battle too); Dragon Fist (bare hands) > Dragon Emperor/Empress; Dragon Sage (magic) > Elder Wyrm |
 | Slime | Predatory Slime (tank) > Devourer; Doppelganger (copies someone) > Faceless (a perfect copy; of a boss only looks and one skill); Acid Ooze (ranged acid) > Living Flood |
-| Vampire | Blood Knight > True Vampire; Blood Mage > Crimson Lord/Lady; Night Stalker (the werewolves' rival) > Nosferatu. All three awakenings walk in the sun |
+| Vampire | Blood Knight > True Vampire; Blood Mage > Crimson Lord/Lady; Night Stalker (the werewolves' rival) > Nosferatu. All three awakenings walk in the sun. True Immortality is the True Vampire's last level (review) |
 | Skeleton | Skeleton Warrior > Death Knight; Skeleton Archer > Soul Hunter; Elder Lich > Overlord |
 | Zombie | Ghoul (fast; paralysing stench) > Brain Eater; Grave Brute > Abomination; Plague Priest > Pestilence |
 | Ghost | Wraith > Grim Reaper; Poltergeist > Nightmare; Phantom Mage > Specter |

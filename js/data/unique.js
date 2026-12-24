@@ -73,14 +73,14 @@ export const UNIQUE_ABILITIES = Object.fromEntries(Object.entries(UNIQUE).map(([
 
 // ---- Born Talent (human): settled at creation (c.talent); an older save's human is given one from its own roll seed
 export const TALENTS = {
-  leader: { name: 'Born Leader', text: 'You and allies within 3 cells of you fight better: +5 accuracy and +5% damage.' },
-  iron_will: { name: 'Iron Will', text: 'Charm, fear and sleep land half as often on you.', mods: { resist: { mental: 0.5 } } },
-  quick_study: { name: 'Quick Study', text: '+10% experience from everything.' },
-  prodigy: { name: 'Prodigy of Arms', text: '+5% critical-hit chance, and your critical hits deal +0.25× more.', mods: { crit: 5, critDmg: 0.25 } },
-  wellspring: { name: 'Deep Wellspring', text: '+15% maximum MP, and +10% Spell, Nature and Healing power.', mods: { mpPct: 0.15, matkPct: 0.1, natkPct: 0.1, healPct: 0.1 } },
-  lucky: { name: 'Lucky Star', text: 'Once a battle, a blow that would have hit you misses.' },
-  affinity: { name: 'Item Affinity', text: 'Nfirea\'s gift: no item is beyond you. You wear and wield anything without its level requirement, use any weapon without the untrained penalty, and potions, flasks and scrolls work 50% better in your hands.' },
-  mana_sight: { name: 'Mana Sight', text: 'Fluder\'s gift: you see the strength of a caster\'s magic, and spells aimed at you deal 15% less damage (you see them coming). Tap or click a foe in battle to see the highest tier of magic it casts.' },
+  leader: { name: 'Born Leader', text: 'You and allies within 3 cells of you fight better: +5 accuracy and +5% damage.', grown: { text: 'You and allies within 3 cells of you fight better: +8 accuracy and +8% damage.' } },
+  iron_will: { name: 'Iron Will', text: 'Charm, fear and sleep land half as often on you.', mods: { resist: { mental: 0.5 } }, grown: { text: 'Charm, fear and sleep land a quarter as often on you.', mods: { resist: { mental: 0.25 } } } },
+  quick_study: { name: 'Quick Study', text: '+10% experience from everything.', grown: { text: '+20% experience from everything.' } },
+  prodigy: { name: 'Prodigy of Arms', text: '+5% critical-hit chance, and your critical hits deal +0.25× more.', mods: { crit: 5, critDmg: 0.25 }, grown: { text: '+9% critical-hit chance, and your critical hits deal +0.4× more.', mods: { crit: 9, critDmg: 0.4 } } },
+  wellspring: { name: 'Deep Wellspring', text: '+15% maximum MP, and +10% Spell, Nature and Healing power.', mods: { mpPct: 0.15, matkPct: 0.1, natkPct: 0.1, healPct: 0.1 }, grown: { text: '+25% maximum MP, and +16% Spell, Nature and Healing power.', mods: { mpPct: 0.25, matkPct: 0.16, natkPct: 0.16, healPct: 0.16 } } },
+  lucky: { name: 'Lucky Star', text: 'Once a battle, a blow that would have hit you misses.', grown: { text: 'Twice a battle, a blow that would have hit you misses.' } },
+  affinity: { name: 'Item Affinity', text: 'Nfirea\'s gift: no item is beyond you. You wear and wield anything without its level requirement, use any weapon without the untrained penalty, and potions, flasks and scrolls work 50% better in your hands.', grown: { text: 'No item is beyond you: no level requirement, no untrained penalty, and potions, flasks and scrolls work twice as well in your hands.' } },
+  mana_sight: { name: 'Mana Sight', text: 'Fluder\'s gift: you see the strength of a caster\'s magic, and spells aimed at you deal 15% less damage (you see them coming). Tap or click a foe in battle to see the highest tier of magic it casts.', grown: { text: 'You see the strength of a caster\'s magic (tap or click a foe in battle), and spells aimed at you deal 25% less damage.' } },
 };
 const TALENT_IDS = Object.keys(TALENTS);
 export const rollTalent = (seed) => TALENT_IDS[(Math.abs(Math.imul((seed | 0) ^ 0x5bd1e995, 0x27d4eb2d)) >>> 3) % TALENT_IDS.length];
@@ -90,12 +90,23 @@ export const CANON_TALENT = { nfirea: 'affinity', arche: 'mana_sight', fluder: '
 // human made there has no talent unless given one, and their numbers stay the same from run to run.
 let ROLL_TALENTS = false;
 export const rollTalents = (on = true) => { ROLL_TALENTS = !!on; };
+const seedOf = (c) => c.rollSeed ?? [...String(c.id || c.name || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7);
 export function talentOf(c) {
   if (!c || c.race !== 'human' || c.monster) return null;
   if (TALENTS[c.talent]) return c.talent;
-  if (c.fixedKit || c.story || c.canon) return CANON_TALENT[c.id] || null;
-  return !ROLL_TALENTS ? null : rollTalent(c.rollSeed ?? [...String(c.id || c.name || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7));
+  const late = c.classes?.ra_gifted > 0 ? rollTalent(seedOf(c)) : null; // (the Gifted, data/linegifts.js: one born without finds it here)
+  if (c.fixedKit || c.story || c.canon) return CANON_TALENT[c.id] || late;
+  return !ROLL_TALENTS ? late : rollTalent(seedOf(c));
 }
+// The Gifted's talent is stronger, and a Demigod has a second (chosen: c.talent2; for people nobody chooses for, by
+// who they are). [[id, 1 or 2 (grown)], ...]
+export function talentsOf(c) {
+  const a = talentOf(c), out = a ? [[a, c.classes?.ra_gifted > 0 ? 2 : 1]] : [];
+  if (a && c.classes?.rw_demigod > 0) out.push([TALENTS[c.talent2] && c.talent2 !== a ? c.talent2 : TALENT_IDS[(TALENT_IDS.indexOf(a) + 1 + Math.abs(seedOf(c)) % (TALENT_IDS.length - 1)) % TALENT_IDS.length], 1]);
+  return out;
+}
+export const hasTalent = (c, id) => talentsOf(c).find(([k]) => k === id)?.[1] || 0;
+export const talentText = ([id, n]) => (n > 1 && TALENTS[id].grown ? TALENTS[id].grown.text : TALENTS[id].text);
 
 // ---- Centuries of Practice (elf): +0.5% per use of a skill, up to +15%
 export const PRACTICE = { per: 0.005, cap: 0.15 };
@@ -129,7 +140,7 @@ export function furState(c) {
 export function uniqueMods(c, purse = 0) {
   if (!c || c.monster) return [];
   const out = [];
-  if (c.race === 'human') { const t = TALENTS[talentOf(c)]; if (t?.mods) out.push(t.mods); }
+  if (c.race === 'human') for (const [id, n] of talentsOf(c)) { const t = TALENTS[id], m = n > 1 ? t.grown?.mods : t.mods; if (m) out.push(m); }
   if (c.race === 'quagoa') { const f = furState(c); if (f.def) out.push({ def: f.def }); }
   if (c.race === 'frost_dragon') {
     const p = hoardPct(purse);
@@ -140,7 +151,7 @@ export function uniqueMods(c, purse = 0) {
 // A line for the sheet: what the race passive is doing for this character now.
 export function uniqueState(c, purse = 0, nameOf = (id) => id) {
   if (!c || c.monster || !UNIQUE[c.race]) return '';
-  if (c.race === 'human') { const t = TALENTS[talentOf(c)]; return t ? `${t.name}: ${t.text}` : 'No born talent: the gifts this one has are the ones their own story gave them.'; }
+  if (c.race === 'human') { const T = talentsOf(c); return T.length ? T.map((x) => `${TALENTS[x[0]].name}${x[1] > 1 ? ' (grown)' : ''}: ${talentText(x)}`).join(' ') : 'No born talent: the gifts this one has are the ones their own story gave them.'; }
   if (c.race === 'elf') {
     const top = Object.entries(c.practice || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
     return top.length ? `Most practised: ${top.map(([id, n]) => `${nameOf(id)} +${Math.round(Math.min(PRACTICE.cap, n * PRACTICE.per) * 1000) / 10}%`).join(', ')}` : 'Nothing practised yet.';

@@ -1,5 +1,6 @@
 // Two-Weapon Fighting: who may hold a weapon in the off hand, which weapons pair up, what the off hand adds to the
 // sheet, and the follow-up blow in battle.
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';

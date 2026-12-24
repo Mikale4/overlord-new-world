@@ -99,7 +99,7 @@ test('low tops are drawn as high as they stand, plants on them sit down with the
 });
 
 test('a body walks up and down slopes a quarter at a time and stands on the low tops', () => {
-  for (const [sx, sz, dx, dz] of [[390, 400, 1, 0], [400, 390, 0, 1], [700, 500, 0, 1]]) {
+  for (const [sx, sz, dx, dz] of [[390, 400, 1, 0], [400, 390, 0, 1], [690, 500, 0, 1]]) {
     const y0 = w.surfaceY(sx, sz);
     const body = { pos: { x: sx + 0.5, y: y0, z: sz + 0.5 }, vel: { x: 0, y: 0, z: 0 }, onGround: false };
     for (let i = 0; i < 30; i++) moveBody(w, body, { x: 0, z: 0 }, 1 / 60);

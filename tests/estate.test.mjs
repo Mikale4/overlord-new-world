@@ -2,6 +2,7 @@
 // store, the market, raids, the guild's seat moving there, and travelling to and from it as a map of its own.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { teachJobs, job } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -214,10 +215,11 @@ test('travel: your land is a map of its own; time passes on the road; saves keep
 test('the guild\'s seat moves to your land: its rooms are buildings there, its people live and work there', () => {
   const g = makeGame(), S = g.S;
   for (let i = 0; i < 16; i++) { CH.gainXP(S.player, CH.xpToNext(CH.totalLevel(S.player) + S.player.pendingLevels)); CH.addClassLevel(S.player, 'fighter'); }
+  teachJobs(S.player);
   S.coin = 1e7;
   S.house = Object.keys(g.world.plan.buildings).find((id) => g.world.plan.buildings[id].kind === 'home');
   S.guild = { name: 'Sky Sleeper', base: S.house, founded: S.t, members: [], npcBudgetUsed: 0, rooms: { infirmary: 1 } };
-  const r = g.createNPC('guild', { name: 'Ana', sex: 'f', lvl: 1, type: 'guard', race: 'human', cls: 'fighter', look: {}, traits: [] });
+  const r = g.createNPC('guild', { name: 'Ana', sex: 'f', lvl: 1, type: 'guard', race: 'human', cls: job('fighter'), look: {}, traits: [] });
   const n = S.npcs[r.id];
   assert.equal(n.home, S.house);
   g.buyLand('meadow');
@@ -254,6 +256,7 @@ test('the guild\'s seat moves to your land: its rooms are buildings there, its p
 test('with no house in town, the manor on your land is your home: workers live there and keep their goods in the land\'s store', () => {
   const g = makeGame(), S = g.S;
   for (let i = 0; i < 12; i++) { CH.gainXP(S.player, CH.xpToNext(CH.totalLevel(S.player) + S.player.pendingLevels)); CH.addClassLevel(S.player, 'fighter'); }
+  teachJobs(S.player);
   S.coin = 1e7; S.rank = 'iron';
   assert.equal(CR.hasHome(S), false);
   assert.ok(CR.METHODS.apprentice.who(S).some((x) => /home/.test(x)));
@@ -262,7 +265,7 @@ test('with no house in town, the manor on your land is your home: workers live t
   assert.equal(CR.METHODS.apprentice.who(S).some((x) => /home/.test(x)), false);
   assert.equal(g.foundGuild('Sky Sleeper'), null);
   assert.equal(S.guild.base, 'estate');
-  const r = g.createNPC('guild', { name: 'Bram', sex: 'm', lvl: 3, type: 'laborer', race: 'dwarf', cls: 'fighter', look: {}, traits: [] });
+  const r = g.createNPC('guild', { name: 'Bram', sex: 'm', lvl: 3, type: 'laborer', race: 'dwarf', cls: job('fighter'), look: {}, traits: [] });
   assert.equal(r.err, null, 'a worker can be commissioned with only the manor for a home');
   assert.equal(S.npcs[r.id].place, 'estate');
   S.made[r.id].job = 'laborer';

@@ -2,6 +2,7 @@
 // by rank, dug out with materials and labour, raided, and challenged from within.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { teachJobs, job } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -417,6 +418,7 @@ test('your lair is a home for what you make: their goods go into the hoard', () 
 test('raising your own in a lair: only your own people and the peoples already in it', async () => {
   const g = makeGame({ race: 'ghost' }), S = g.S;
   for (let i = 0; i < 4; i++) { S.player.pendingLevels++; CH.addClassLevel(S.player, 'fighter'); }
+  teachJobs(S.player);
   const gi = Q.LOCATIONS.crypt.groups.findIndex((x) => x.some(([m]) => m === 'elder_lich'));
   S.locKilled.crypt = [gi];
   g.claimLair('crypt');
@@ -432,7 +434,7 @@ test('raising your own in a lair: only your own people and the peoples already i
   assert.ok(CR.status(S, 'lair', w).why.some((x) => /bed/.test(x)), 'the crypt is full');
   while (LR.bedsUsed(S) >= LR.beds(S)) g.lairGone(LR.ofRank(S, 'member').find((id) => id !== 'clementine'), 'test');
   assert.ok(CR.status(S, 'lair', w).ok);
-  const o = { name: 'Vex', sex: 'f', lvl: 3, type: 'hunter', race: 'elf', cls: 'ranger', traits: ['loyal'] };
+  const o = { name: 'Vex', sex: 'f', lvl: 3, type: 'hunter', race: 'elf', cls: job('ranger'), traits: ['loyal'] };
   assert.ok(CR.quote(S, 'lair', o, w).problems.some((p) => /race/.test(p)), 'no elves in this lair');
   o.race = 'skeleton';
   assert.ok(CR.quote(S, 'lair', o, w).problems.some((p) => /Bone/.test(p)), 'the dead are raised with bone');

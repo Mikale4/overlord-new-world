@@ -40,8 +40,8 @@ const COL = {
   hot: C(1, 0.45, 0.2), area: C(1, 0.62, 0.15), heal: C(0.3, 0.9, 0.45), danger: C(0.85, 0.1, 0.45), cur: C(1, 0.82, 0.35),
   exit: C(0.95, 0.78, 0.2),
 };
-const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'dragon', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed', 'praying', 'chanting', 'grace', 'intercede', 'choir', 'mindward', 'eclipse', 'mist']);
-const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'venom', bleed: 'drop', fester: 'heartCrack', rot: 'heartX',
+const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'dragon', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed', 'praying', 'chanting', 'grace', 'intercede', 'choir', 'mindward', 'eclipse', 'mist', 'wears']);
+const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'venom', bleed: 'drop', fester: 'heartCrack', rot: 'heartX', feudwound: 'heartX', wears: 'eye',
   charm: 'heart', blind: 'eyeOff', silence: 'mute', taunt: 'chat', wslow: 'hourglass', sunweak: 'sun', atk_down: 'down', def_down: 'down', atk_up: 'up', def_up: 'up', mdef_up: 'up', eva_up: 'run', acc_up: 'target', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', dragon: 'wing', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword', praying: 'sun', chanting: 'note', grace: 'heart', intercede: 'guard', choir: 'note', eclipse: 'skull', deathclock: 'hourglass', mist: 'drop', mdef_down: 'down', dimlock: 'hourglass' };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -195,19 +195,24 @@ export class BattleView {
   // The side a unit is drawn as: its own, except to the one attacked in a fight between players, who sees theirs as
   // the near side (blue) and the attacker's as the foe (red).
   ds(u) { const s = u?.side; return this.flip && (s === 'ally' || s === 'enemy') ? (s === 'ally' ? 'enemy' : 'ally') : s; }
-  modelOf(u) {
+  modelOf(u, plain = false) {
+    const other = !plain && this.wearing(u);
+    if (other) return this.modelOf(other, true); // a slime in someone else's shape (data/linegifts.js)
     if (this.asDragon(u)) return humanoid(dragonOf(u.ref || { classes: { ra_wyrmling: 1 }, element: u.element })); // Dragon Form (data/wyrm.js)
     if (u.kind === 'char') return u.npcRec ? modelForNPC(u.npcRec) : modelForChar(u.ref); // (a team out with you: as themselves, sim/teamup.js)
     if (u.kind === 'npc') return u.npcRec ? modelForNPC(u.npcRec) : presetModel(u.model || 'bandit', { seed: u.uid, look: u.look });
     return u.npcRec ? modelForNPC(u.npcRec) : u.model ? presetModel(u.model, { seed: u.lookSeed || u.uid, look: u.look }) : modelForMonster(u.mid); // (lookSeed: Snickerglass's copies look just like it)
   }
+  // whose shape u wears now, as far as has been shown (a unit), or null
+  wearing(u) { return (u.wore && (this.sv?.(u) || u).statuses.some((x) => x.id === 'wears') && this.b?.units.find((v) => v.uid === u.wore && v !== u)) || null; }
   asDragon(u) { return !!u.element && (this.sv?.(u) || u).statuses.some((s) => s.id === 'dragon'); }
   // Into the dragon, or out of it: a burst in its colours, and the other body where this one stood.
   swapForm(u, m) {
-    const on = this.asDragon(u), E = ELEMENTS[u.element] || ELEMENTS.fire, p = this.chest(m), pos = m.position.clone(), yaw = m.rotation.y, { yawT, home } = m.userData;
+    const worn = this.wearing(u), wore = worn || m.userData.worn; // (a slime changes in a pale swirl, not in fire)
+    const on = this.asDragon(u), E = wore ? { eye: 0xf2f0ff, wing: 0xb8c8e8, base: 0x8a98c0 } : ELEMENTS[u.element] || ELEMENTS.fire, p = this.chest(m), pos = m.position.clone(), yaw = m.rotation.y, { yawT, home } = m.userData;
     this.vfx.burst(p, on ? 40 : 18, { col: [E.eye, E.wing, E.base], speed: 2.4, up: 1.4, g: -0.3, drag: 1.2, life: 1, size: 0.14, size1: 0.36 });
     this.vfx.glow(p, on ? 2.8 : 1.6, E.eye, 0.5);
-    if (on) { this.sfx('summon', {}, m); this.shake(0.3); }
+    if (on) { this.sfx('summon', {}, m); this.shake(0.3); } else if (wore) this.sfx('vanish', {}, m);
     this.removeModel(u.uid); disposeModel(m);
     const n = this.addModel(u);
     n.position.copy(pos); n.rotation.y = yaw; n.userData.yawT = yawT; if (home) n.userData.home = home;
@@ -218,7 +223,7 @@ export class BattleView {
     const own = u.mirrorOf && this.b?.units.find((v) => v.uid === u.mirrorOf); // (a double: whoever called it, seen through a little)
     if (own && !own.mirrorOf) { const m = this.modelOf(own); for (const x of m.userData.mats || [m.userData.mat]) if (x) { x.userData.opacity = 0.62; x.transparent = true; x.opacity = 0.62; } model = m; }
     else model = this.modelOf(u);
-    model.userData.dragon = this.asDragon(u);
+    model.userData.dragon = this.asDragon(u); model.userData.worn = this.wearing(u)?.uid || null;
     if (u.frameId) model.userData.pilotParts = model.children.slice();
     model.position.copy(this.wpos(u.x, u.z));
     model.rotation.y = Math.atan2(u.fx, u.fz);
@@ -1604,7 +1609,7 @@ export class BattleView {
         m.position.copy(this.wpos(u.x,u.z));
       }
       // Dragon Form comes on or wears off: the body changes as soon as it is not in the middle of a move
-      if (u.element && !ud.dead && u.alive && !ud.anim && !ud.act && !ud.home && !!ud.dragon !== this.asDragon(u)) { this.swapForm(u, m); continue; }
+      if ((u.element ? !!ud.dragon !== this.asDragon(u) : u.wore && (ud.worn || null) !== (this.wearing(u)?.uid || null)) && !ud.dead && u.alive && !ud.anim && !ud.act && !ud.home) { this.swapForm(u, m); continue; }
       if (ud.pilotParts && !!u.insideFrame !== !!ud.boarded) {
         ud.boarded = !!u.insideFrame;
         if (!ud.suit) m.add(ud.suit = presetModel(this.unit(u.frameId).model));

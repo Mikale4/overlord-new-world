@@ -20,13 +20,13 @@ import { ELEMENTS, WYRM_FORMS, formOf } from '../data/wyrm.js';
 import { WAS } from '../data/tree.js';
 import { DARK, treeOptions } from '../data/treekit.js';
 import { suitMods, setLines } from './sets.js';
-import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor, roadOf, roadStep, levelsAs, taught, ownSet, mentorsOf, teach } from './tree.js';
+import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor, roadOf, roadStep, levelsAs, taught, ownSet, mentorsOf, teach, armsTaughtBy } from './tree.js';
 import { EVOLVES } from '../data/guests.js';
 import { guestOf, KIND_SETS } from '../data/follows.js';
 import { artsOf } from './arts.js';
 export { growthOf, swapKits, treePlan, levelsAs, lineLevels, mentorsOf, mainJob, teach };
-import { uqId, uniqueMods, uniqueState, talentOf, TALENTS, furState, ORE_FUR, oreTierOf } from '../data/unique.js';
-export { uqId, uniqueState, talentOf, TALENTS, furState, ORE_FUR, oreTierOf };
+import { uqId, uniqueMods, uniqueState, talentOf, talentsOf, hasTalent, talentText, TALENTS, furState, ORE_FUR, oreTierOf } from '../data/unique.js';
+export { uqId, uniqueState, talentOf, talentsOf, hasTalent, talentText, TALENTS, furState, ORE_FUR, oreTierOf };
 // The party's purse (copper), for a frost dragon's hoard (data/unique.js hoardPct): game.js sets it to read S.coin.
 let PURSE = () => 0;
 export const setPurse = (fn) => { PURSE = typeof fn === 'function' ? fn : () => 0; };
@@ -502,7 +502,7 @@ export function derived(c, ctx = {}) {
   let worn = ARMOR_RANK.cloth, heaviest = null;
   for (const it of items) if (it.wc && ARMOR_RANK[it.wc] >= worn) { worn = ARMOR_RANK[it.wc]; heaviest = it; }
   const over = Math.max(0, worn - allowed);
-  const prof = trainedWith(c, W) || W.unarmed || talentOf(c) === 'affinity'; // Item Affinity (Born Talent): any weapon
+  const prof = trainedWith(c, W) || W.unarmed || hasTalent(c, 'affinity'); // Item Affinity (Born Talent): any weapon
   const bodyItem = ITEMS[c.equip.body];
   const unarmored = !bodyItem || bodyItem.wc === 'cloth';
 
@@ -729,7 +729,7 @@ export function clampVitals(c) { const d = derived(c); c.hp = Math.min(c.hp, d.m
 // Experience and levels
 export function gainXP(c, n) {
   const race = RACES[c.race];
-  n = Math.round(n * (race?.xpMult || 1) * PER.xpMul(c) * (talentOf(c) === 'quick_study' ? 1.1 : 1)); // Quick Study (Born Talent)
+  n = Math.round(n * (race?.xpMult || 1) * PER.xpMul(c) * [1, 1.1, 1.2][hasTalent(c, 'quick_study')]); // Quick Study (Born Talent)
   c.xp += n;
   let gained = 0;
   const cap = levelCap(c); // a Fog Knight stops where its classes do
@@ -1091,6 +1091,9 @@ export function levelChoices(c, ctx = {}) {
 // The dragon a Wyrmling is to be: asked as the first level of it is taken (ui/ui.js), and kept as a True Dragon.
 export const needsElement = (c, cls) => cls === 'ra_wyrmling' && !(c.classes?.ra_wyrmling > 0);
 export function pickElement(c, el) { if (!ELEMENTS[el]) return false; c.element = el; c.elementPicked = 1; return true; }
+// A Demigod's second Born Talent: asked the same way, and kept (data/unique.js talentsOf)
+export const needsTalent = (c, cls) => cls === 'rw_demigod' && !(c.classes?.rw_demigod > 0) && !!talentOf(c);
+export function pickTalent(c, id) { if (!TALENTS[id] || id === talentOf(c)) return false; c.talent2 = id; return true; }
 const elementByName = (c) => { const k = Object.keys(ELEMENTS), s = String(c.id || c.name || ''); return k[[...s].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % k.length]; };
 export function addClassLevel(c, id, initial = false, choose = null) {
   if (OVERHAUL && WAS[id]) id = roadStep(c, id); // (a record of the world's that names an old trade: the next step of its road)
@@ -1292,10 +1295,11 @@ export function changeRace(c, race) {
   for (const [id, lv] of Object.entries(c.classes)) {
     const cl = CLASSES[id];
     if (!cl?.racial) continue;
-    const root = racialRoot(id);
+    const root = cl.tree ? (['race', 'kin'].includes(cl.tree.side) ? [CLASSES[cl.tree.root].race || cl.tree.root.slice(3)] : null) : racialRoot(id);
     if (!root || root.includes(race)) continue;
     for (const [a, g] of Object.entries(growthOf(cl, c))) c.grow[a] = (c.grow[a] || 0) - g * lv;
     delete c.classes[id];
+    if (cl.tree) for (const k of Object.keys(c.rolls || {})) if (k.startsWith(id + ':')) delete c.rolls[k];
     n += lv;
   }
   c.peak = Math.max(c.peak || 0, totalLevel(c) + n);
@@ -1514,7 +1518,7 @@ export function equipProblem(c, id, slot) {
   // a beast in your service (Hamsuke, a wolf you raised, a horse) fights in its own body (game.js monsterAlly), not
   // with a person's weapons, armour or rings
   if (!wearsGear(c)) return `${c.name || 'A beast'} fights in its own body, with tooth and claw: it has no use for a person's gear`;
-  if ((it.lvl || 1) > totalLevel(c) && talentOf(c) !== 'affinity') return `Requires level ${it.lvl}`; // Item Affinity (Born Talent): no item beyond you
+  if ((it.lvl || 1) > totalLevel(c) && !hasTalent(c, 'affinity')) return `Requires level ${it.lvl}`; // Item Affinity (Born Talent): no item beyond you
   // a body with no hands (a dragon, a magical beast) wears only what its race allows
   if (RACES[c.race]?.gearSlots && !RACES[c.race].gearSlots.includes(slotFor(it, c))) return RACES[c.race].gearWhy;
   if (slotFor(it, c) === 'feet' && RACES[c.race]?.noLegs) return RACES[c.race].ghost ? 'A ghost has no feet to wear them on' : 'A serpent\'s body has no feet to wear them on';
@@ -1620,7 +1624,8 @@ export function itemStats(it, grow = 1, c = null) {
     row('Hands', W.two ? 'Two' : 'One');
     if (W.thrown) row('Thrown', 'from the hand: no point-blank penalty; a pair can be thrown, one from each hand (Two-Weapon Fighting)');
     if (W.pierce) row('Goes through armour', `${Math.round(W.pierce * 100)}% of defence ignored; cannot be deflected`, W.pierce);
-    row('Training', TRAINING[W.cls] || W.cls);
+    if (!OVERHAUL) row('Training', TRAINING[W.cls] || W.cls);
+    else { const by = armsTaughtBy(it.instrument ? 'instrument' : W.kind, c); if (by) row('Taught by', by, undefined, true); }
     if (it.kind && WEAPONS[it.kind]) row('Type', WEAPONS[it.kind].name); // techniques that need a dagger, a sword, a bow...
     row('Damage uses', W.sword && swordMind(c) ? 'Intelligence (Rimuru)' : W.stat && !it.instrument ? (() => { const h = OVERHAUL && c ? handStat(c, W.kind) : null; return h ? `${ATTR_NAMES[h]} (yours to use so: ${classNameFor(CLASSES[mainJob(c)], c)})` : W.stat.length > 1 ? `half ${ATTR_NAMES[W.stat[0]]}, half ${ATTR_NAMES[W.stat[1]]}` : ATTR_NAMES[W.stat[0]]; })() : it.instrument ? 'Charisma' : it.kind === 'staff' ? 'Intelligence' : W.magic ? 'Int or Wis (your casting)' : W.ranged ? 'Dexterity' : W.finesse || W.unarmed ? 'Str or Dex, the better' : 'Strength', undefined, true);
   }

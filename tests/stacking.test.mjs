@@ -1,5 +1,6 @@
 // Passives stack: two last stands save you twice, and a battle trait you get from both your class and your race's
 // feature counts twice where it has a number (Block, Deflect, Fury, Zone of Control, Guard Stance, Wild Bond).
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';

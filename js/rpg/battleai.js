@@ -658,7 +658,7 @@ export const BattleAI = {
         const area = ab.allies ? this.healArea(u, ab) : [this.unitAt(tx, tz)].filter(Boolean);
         let s = 0;
         for (const f of area) {
-          const fx = this.healEffect(ab, f), foe = this.hostile(u, f);
+          const fx = this.healEffect(ab, f, u), foe = this.hostile(u, f);
           if (fx === 'harm') { // positive energy on the undead, or negative energy on the living
             if (!foe) { s -= 12 + amt; continue; }
             const dmg = amt * Math.max(0, f.resist?.[ab.energy === 'negative' ? 'negative' : 'holy'] ?? 1);

@@ -1,6 +1,7 @@
 // On-hit effects: a weapon carries several (Venomous and Serrated on one pistol), the anvil keeps them all, and every
 // blow of the weapon rolls each of them: a plain Attack, each hit of a weapon technique, a counter-attack, a free
 // strike and an Overwatch shot. The off-hand follow-up rolls the off-hand weapon's own.
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';

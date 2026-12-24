@@ -1,5 +1,6 @@
 // The Bard chooses what its levels teach (no dice, no seal); Presence drives the odds of every Bard skill; a
 // succubus's charms and sleeps hold through blows for every turn they were given.
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';

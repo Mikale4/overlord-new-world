@@ -1,4 +1,5 @@
 // The Bard and Shaman base classes: songs from Presence, spirit magic from Wisdom, and their battle traits.
+import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';

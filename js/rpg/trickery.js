@@ -691,7 +691,7 @@ export const Trickery = {
     // not when she is the last of her side still alive (a summoned creature or a prop does not count)
     if (!this.units.some((v) => v !== t && v.alive && v.side === t.side && !v.summoner && !v.prop)) return false;
     t.paradoxUsed = true; t.hp = 1;
-    t.statuses = t.statuses.filter((s) => !['poison', 'burn', 'bleed', 'rot', 'fester'].includes(s.id));
+    t.statuses = t.statuses.filter((s) => !['poison', 'burn', 'bleed', 'rot', 'fester', 'feudwound'].includes(s.id));
     this.emit({ type: 'callout', uid: t.uid, label: 'Paradox', text: `The blow that would have felled ${t.name} did not happen. (Paradox)` });
     this.tkGarden(t, t.x, t.z, `${t.name} is in the Wonder Garden, for 2 turns.`, 2);
     return true;
@@ -797,7 +797,7 @@ export const Trickery = {
     if (!o || !this.tkHas(o, 'nine_lives')) return false;
     t.livesUsed = true;
     t.hp = Math.max(1, Math.round(t.maxHp * (this.tkHas(o, 'whats_your_name') ? BC.livesNamed : BC.lives)));
-    t.statuses = t.statuses.filter((s) => !['poison', 'burn', 'bleed', 'rot'].includes(s.id));
+    t.statuses = t.statuses.filter((s) => !['poison', 'burn', 'bleed', 'rot', 'feudwound'].includes(s.id));
     this.emit({ type: 'callout', uid: t.uid, label: 'Nine Lives', text: `That should have been the end of the black cat. It lands on its feet. (Nine Lives)` });
     return true;
   },

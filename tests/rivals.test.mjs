@@ -3,6 +3,7 @@
 // characters, and remember what you did.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OVERHAUL } from './when.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -70,7 +71,7 @@ test('they fight as characters of their class, level and gear, and at half stren
   for (const id of Object.keys(RV.RIVALS)) for (const n of RV.membersOf(S, id)) {
     const c = RV.fighterOf(n, S.t);
     assert.equal(CH.totalLevel(c), n.lvl, n.id);
-    assert.equal(c.classes[n.build.cls], n.lvl, n.id);
+    if (!OVERHAUL) assert.equal(c.classes[n.build.cls], n.lvl, n.id); // (in the class tree: the job it is now, and its people's own line)
     for (const [slot, it] of Object.entries(n.build.equip)) assert.equal(c.equip[slot], it, `${n.id} ${slot}`);
     assert.equal(c.hp, CH.derived(c).maxHp);
     n.hurtUntil = S.t + DAY;

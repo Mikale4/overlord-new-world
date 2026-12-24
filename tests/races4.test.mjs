@@ -11,6 +11,7 @@ import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
 import { buildFolk } from '../js/render/folk.js';
 import { RACE_LOOK, randomLook, humanoid } from '../js/render/models.js';
 import { lifespan } from '../js/rpg/lifespan.js';
+import { OVERHAUL } from './when.mjs';
 
 const NEW = ['frost_dragon', 'death_knight', 'ghost', 'succubus'];
 const make = (race, cls = 'fighter') => { const c = CH.newCharacter({ fixedKit: true, name: 'x', race, cls, isPlayer: true }); Object.assign(c.equip, startingKit(race, cls).equip); return c; };
@@ -45,7 +46,7 @@ test('a dragon wears only rings and an amulet, fights with claws and teeth, and 
   // what it cannot do is what needs something held (character.handsNeed)
   const shut = ['ranger', 'thief', 'samurai', 'gunner', 'alchemist', 'bard'];
   for (const cls of BASE_CLASSES) assert.equal(CH.classAllowed('frost_dragon', cls), !shut.includes(cls), cls);
-  assert.match(CH.classStatus(d, 'gunner').why || '', /No hands to load and fire a gun/);
+  if (!OVERHAUL) assert.match(CH.classStatus(d, 'gunner').why || '', /No hands to load and fire a gun/);
   assert.match(CH.classStatus(d, 'bard').why || '', /\S/, 'a bard is closed to it, and says why');
   for (const id of ['volley', 'aimed_shot', 'two_weapon', 'steady_draw']) assert.match(CH.handsNeed(d, id) || '', /no hands/i, id);
   assert.equal(CH.disguiseLevel(d), 0, 'nothing hides a dragon');

@@ -3597,7 +3597,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Ainz:** Death and True Death, Despair Aura V and Time Stop (the fight with Shalltear), and Triplet Maximize
     Magic.
     - Despair Aura V is new. It strikes every enemy within 3 cells: each may be Afraid for 2 turns (60%), and a
-      living one may die outright (instant death by levels, strength 30%).
+      living one may die outright (instant death by levels, strength 15%).
   - **Shalltear:** Blood Frenzy.
   - **Cocytus:** his Frost Aura. It deals 80% weapon damage as cold to every enemy within 2 cells, and may Slow
     them (60%) or Freeze them (25%).
@@ -3621,8 +3621,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Ainz:** The Goal of All Life Is Death (free, once a battle: his next instant death also takes the undead,
     constructs and bosses, and is twice as likely; a boss at its plain odds; never a World Item's bearer). **Whoever
     that death touches and does not kill at once has a clock over them, and dies when it runs out,** whatever their level
-    and whatever would hold off a blow: 4 rounds after True Death, 5 after Grasp Heart, 6 after Death or Cry of the
-    Banshee, 8 after Despair Aura V, 10 after Iä Shub-Niggurath. Win before then, or raise them after. The cash-shop
+    and whatever would hold off a blow: 5 rounds after True Death, 6 after Grasp Heart, 7 after Death, 8 after Cry
+    of the Banshee, 10 after Despair Aura V, 15 after Iä Shub-Niggurath. Cry of the Banshee and Despair Aura V reach
+    several at once, so each has half the chance to kill at once that it used to. Win before then, or raise them after. The cash-shop
     hourglass (free, once: his super-tier spells are ready again), True Dark, Cry of the Banshee, Pantheon, Creation,
     Pale Riders and an Eternal Death that stay all battle, Dimensional Lock, and two arts of the mobile game. One
     creature casts at most four super-tier spells a battle.

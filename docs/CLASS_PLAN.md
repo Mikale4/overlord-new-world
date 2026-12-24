@@ -90,6 +90,8 @@ being a melee staff, and Mare's Full Swing stays his own skill.
 **Hand axes are thrown:** ranged weapons, still slashing, half Strength and half Dexterity. They reach 3 cells, and they still
 count as a melee weapon up close, so a Warrior's melee skills keep working with them.
 
+**Kunai count as both too:** a melee weapon up close, thrown up to 4 cells, still Dexterity. Shuriken are only thrown.
+
 **Every instrument is ranged and does sound damage** (today 12 of the 19 are swung for blunt damage).
 
 **Eight new kinds**, each with the full range from common to three Legendaries and one World weapon:

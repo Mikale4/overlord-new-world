@@ -33,7 +33,7 @@ Rows marked (draft) were heard or suggested and are still to be read back to the
 | Thief | Assassin > Nightblade; Ninja > Shinobi Lord/Lady; Phantom Thief > King/Queen of Thieves |
 | Arcane Mage | Elemental Mage > Archmage; Chronomancer > Lord/Lady of Time; Illusionist > Dreamweaver |
 | Black Mage | Necromancer > Deathlord; Warlock > Archfiend; Voidcaller > Oblivion |
-| Red Mage | Magic Swordsman > Runeblade; Sage > Grand Magus; Arcane Archer > Starshot |
+| Red Mage | Magic Swordsman > Runeblade; Sage > Grand Magus; Arcane Archer > Astral Shot |
 | Cleric | Priest > Saint; Spiritualist > Soul Shepherd; Exorcist > Inquisitor |
 | Druid (Wisdom) | Shaman > Spiritwalker; Summoner (now Wisdom) > Worldcaller; Shapeshifter > Apex |
 | Seer | Prophet > Oracle; Stargazer > Star Magician; Fortune Teller > Fateweaver |

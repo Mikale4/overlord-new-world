@@ -33,7 +33,7 @@ Rows marked (draft) were heard or suggested and are still to be read back to the
 | Thief | Assassin > Nightblade; Ninja > Shinobi Lord/Lady; Phantom Thief > King/Queen of Thieves |
 | Arcane Mage | Elemental Mage > Archmage; Chronomancer > Lord/Lady of Time; Illusionist > Dreamweaver |
 | Black Mage | Necromancer > Deathlord; Warlock > Archfiend; Voidcaller > Oblivion |
-| Red Mage | Magic Swordsman > Runeblade; Sage > Miracle Worker; Arcane Archer > Starshot |
+| Red Mage | Magic Swordsman > Runeblade; Sage > Grand Magus; Arcane Archer > Starshot |
 | Cleric | Priest > Saint; Spiritualist > Soul Shepherd; Exorcist > Inquisitor |
 | Druid (Wisdom) | Shaman > Spiritwalker; Summoner (now Wisdom) > Worldcaller; Shapeshifter > Apex |
 | Seer | Prophet > Oracle; Stargazer > Star Magician; Fortune Teller > Fateweaver |
@@ -43,6 +43,7 @@ Rows marked (draft) were heard or suggested and are still to be read back to the
 
 Fighter and Sword Master have no place of their own; their sword skills go to Swordsman. Philosopher works toward the
 Philosopher's Stone (gold, money-scaling skills); the Grand Alchemist makes it and can raise a friend once a battle.
+(draft) Frieren's own class called Grand Magus becomes High Magus, in name only, so the Sage's awakening can have the name.
 Golemsmith borrows the piloted-suit idea; Rudeus's own suits stay exactly as they are.
 
 ## Races

@@ -123,7 +123,33 @@ damage, and the other 7 are ranged).
   Heavier than that still costs accuracy, evasion and spellcasting, as today. Weapons stay open: every base learned teaches its own.
 - **Sets:** each of the 16 jobs gets a matching set of its own look, with a bonus for two pieces and a bigger one for all of it.
 
+## What each body wears
+- Everyone keeps the full bonus of everything worn; only what is seen changes. Most bodies show it all.
+- Huge or odd bodies (Devourer, Abomination, Living Volcano, Juggernaut and the like) show weapon, helmet and cloak.
+- Ghosts wear no boots (no feet), as today; the rest is drawn solid on the see-through body.
+- In dragon form the gear is put away but lends its strength: the weapon to the claws and breath, the armour to the scales.
+
+## Weapons each job teaches (draft, shown to the owner)
+| Job | Weapons |
+|---|---|
+| Martial Artist | Knuckles, hand wraps, staff |
+| Swordsman | Shortsword, longsword, greatsword, katana, rapier |
+| Warrior | Hand axe, battle axe, greataxe, greatsword, club, warhammer |
+| Knight | Longsword, greatsword, mace, spear; shields |
+| Lancer | Spear, halberd, javelin |
+| Ranger | Short bow, longbow, pistol, musket, whip |
+| Thief | Dagger, shortsword, kunai, shuriken |
+| Red Mage | Rapier, longsword, longbow, wand |
+| Arcane Mage | Staff, wand, grimoire |
+| Black Mage | Scythe, staff, grimoire |
+| Seer | Crystal orb, wand, grimoire |
+| Cleric | Scepter, mace, staff |
+| Druid | Staff, scepter, club |
+| Bard | Instruments, war fans |
+| Alchemist | Thrown brews, dagger, wand |
+| Engineer | Warhammer, pistol, musket |
+
 ## Still to do
-1. What each race's new bodies can wear (next with the owner).
+1. (equipment is settled)
 2. A full pass over classes, races and equipment together, with the owner.
 3. Which weapon kinds each of the 16 bases is trained in. Male and female names in one go. Mentors: who, where and what they ask. Eclipse's place. Existing characters.

@@ -126,6 +126,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **A guest's party stays home while the guest is with you, in live matches too (#393).** Owner: "how does rudeus have his own party when i have him on my
+  team right now?" The live matches asked the ladder for challenges without `storyNow()` (game/pglive.js tick), so disbanded teams were sent out. Now they ask
+  with it; a match whose team is disbanded while it is on leaves the list and is called off (void: nobody's rating moves; `notHere`). A guest travelling with
+  another player of an online world counts too (`taken`, game/pghouse.js: npc `fellow`), in ranked bouts and the tournament as well. The leaderboard greys such
+  a team and says why (`whyEmpty`). tests/pglive.
 - **The other twenty-one races have their own choices too (#392).** Owner, to the offer of writing them: "ok continue your wor". 1,336 new skills and
   passives in `js/data/kits/race/` (brutes, wild, cold, shells, infernal), added at the END of `KIT_RACES` (js/data/racekits.js: the order decides which of the
   three gives way, so never insert in the middle). `NO_KIT`: Frost Dragon and Magical Beast cannot be Alchemists. Both are always read in the no-hands

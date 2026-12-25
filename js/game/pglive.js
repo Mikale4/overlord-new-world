@@ -13,6 +13,7 @@
 // whoever's game is fighting it, and a match goes on where its clock stands when its game is loaded again. Matches owed
 // from hours when nobody was playing are not put on here: they are fought out at once (pground.js work).
 import * as ARN from '../rpg/arena.js';
+import { emptyFor } from './pghouse.js';
 import { boutSeat, ladderWorld, partySum, PG_GAME, PG_ARENA } from './pground.js';
 
 export const LIVE_LEAD = 15000;           // the teams walk out: nothing is fought yet
@@ -44,6 +45,8 @@ export class LiveLadder {
     return now - m.at > LIVE_LONGEST;
   }
   roundOf(m, now = this.now()) { return ARN.boutRounds(this.turnOf(m, now), m.n || 8); }
+  // Is one of a match's teams not there in your world (pghouse.js emptyFor: disbanded, or not formed yet)?
+  notHere() { const no = new Set(emptyFor(this.P.g.S).map((id) => 'h~' + id)); return (m) => no.has(m.A.key) || no.has(m.B.key); }
   // Everything on now, for the ladder's page: this game's matches and the others' of this world. Your own defence first,
   // then the highest rated.
   list() {
@@ -51,8 +54,8 @@ export class LiveLadder {
     if (!S || this.w !== ladderWorld(S)) return [];
     const now = this.now(), rows = [...this.on.values()].filter((m) => !m.sent && !m.void);
     for (const x of this.P.st?.live || []) if (!x.mine && !this.on.has(x.id)) rows.push({ id: x.id, at: x.at, A: x.a, B: x.b, w: x.w || [], n: (x.a.sum?.length || 4) + (x.b.sum?.length || 4), theirs: true, t0: Infinity });
-    const me = this.P.st?.me?.key, mine = (m) => (me && m.B.key === me ? 1 : 0);
-    return rows.filter((m) => !this.over(m, now)).sort((x, y) => mine(y) - mine(x) || Math.max(y.A.r || 0, y.B.r || 0) - Math.max(x.A.r || 0, x.B.r || 0));
+    const me = this.P.st?.me?.key, mine = (m) => (me && m.B.key === me ? 1 : 0), none = this.notHere();
+    return rows.filter((m) => !this.over(m, now) && !none(m)).sort((x, y) => mine(y) - mine(x) || Math.max(y.A.r || 0, y.B.r || 0) - Math.max(x.A.r || 0, x.B.r || 0));
   }
   // Is this team (its key on the ladder) fighting now? The match, or null.
   of(key) { return this.list().find((m) => m.A.key === key || m.B.key === key) || null; }
@@ -72,11 +75,13 @@ export class LiveLadder {
       await P.house();
       // matches this account's game was fighting when it was last closed: they go on where their clocks stand
       for (const x of st.live) if (x.mine && !this.on.has(x.id) && !this.gone?.has(x.id)) { const m = await this.fetch(x.id); if (!here()) return; if (m && m !== 'new') this.put(m); }
+      const none = this.notHere(); // (its leader joined you, or died, while it was on: called off, and nobody's rating moves)
+      for (const m of this.on.values()) if (!m.watched && !m.sent && none(m)) m.void = true;
       await this.send();
       if (!here() || Date.now() < (this.askAt || 0)) return;
       const free = this.want - this.list().length;
       if (free < Math.min(3, this.want) || !(st.round?.due > (st.round.owed || 0) || this.list().length < 3)) return;
-      const r = await P.req('POST', '/pg/chores', { n: Math.min(8, free) });
+      const r = await P.req('POST', '/pg/chores', { n: Math.min(8, free), ...P.storyNow() }); // (never a team that is not there in your world: a guest's party while the guest is with you)
       if (!here()) return;
       if (r?.now) this.saw(r);
       const got = r?.chores || [];

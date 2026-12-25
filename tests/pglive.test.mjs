@@ -8,6 +8,7 @@ import { RelayBackend } from '../js/game/account.js';
 import { ProvingWorlds, houseOf, sideUnits, PG_MID } from '../js/game/pground.js';
 import { LIVE_LEAD, LIVE_TURN } from '../js/game/pglive.js';
 import * as ARN from '../js/rpg/arena.js';
+import { whyEmpty } from '../js/game/pghouse.js';
 import { battleHash } from '../js/game/coopbattle.js';
 import { newCharacter } from '../js/rpg/character.js';
 import { startingKit } from '../js/data/kits.js';
@@ -135,6 +136,33 @@ test('a team the story has not made yet sits out, and someone not in their team 
   assert.deepEqual(c.w, now.with); assert.deepEqual(pgLive(L0, 'you', c.at)[0].w, now.with);
   const names = (w) => { const T = houseOf(B, { house: 'darkness', with: w }); return [...T.chars, ...T.mons].map((x) => x.name); };
   assert.ok(names([]).includes('Hamsuke') && !names(c.w).includes('Hamsuke'));
+});
+
+test('a guest\'s party is not sent out while the guest is with you, or with another player of your world', async () => {
+  const D = await player('Dora'), P = D.pg, asked = [], req = P.req.bind(P);
+  P.req = (m, p, b) => { if (p === '/pg/chores') asked.push(b); return req(m, p, b); };
+  await P.look();
+  D.S.companions.rudeus = { name: 'Rudeus' };
+  D.S.npcs.rimuru = { alive: true, inParty: true, fellow: 'someone' };
+  D.S.npcs.frieren = { alive: true, inParty: false, fellow: undefined };
+  const L = lad(); L.chores = {}; for (const r of Object.values(L.rows)) if (r.house) { delete r.hh; r.hc = 0; } files.set(LAD, { text: JSON.stringify(L), sha: 'x' + (++nSha) });
+  P.live.want = 8; P.live.askAt = 0; await P.live.tick();
+  assert.ok(asked.length, 'it asked for matches');
+  for (const id of ['rudeus', 'rimuru']) assert.ok(asked.every((b) => b.skip.includes(id + '_party')), `${id}'s party left out of what is asked for`);
+  assert.ok(asked.every((b) => !b.skip.includes('frieren_party')), 'one who travels alone still leads a party');
+  await settle(D);
+  assert.ok(P.live.list().every((m) => ![m.A.key, m.B.key].some((k) => k === 'h~rudeus_party' || k === 'h~rimuru_party')));
+  assert.match(whyEmpty(D.S, 'rudeus_party'), /Rudeus.* is with you/); assert.match(whyEmpty(D.S, 'rimuru_party'), /Rimuru.* is with another player/); assert.equal(whyEmpty(D.S, 'frieren_party'), '');
+  // someone who joins you while their team is fighting: the match is off your list at once, called off, and rates nobody
+  const m = P.live.list()[0], real = m.A.key, r0 = lad().rows[real].r;
+  P.live.want = 0;
+  m.A.key = 'h~rudeus_party';
+  assert.ok(!P.live.list().includes(m));
+  P.live.sentAt = 0; await P.live.tick(); await settle(D);
+  assert.ok(!P.live.on.has(m.id) && !lad().chores[m.id], 'called off');
+  assert.equal(lad().rows[real].r, r0, 'and rates nobody');
+  for (const x of P.live.on.values()) x.void = true;
+  P.live.sentAt = 0; await P.live.tick();
 });
 
 test('a challenge to a player\'s defence is live as well, first on that player\'s list, against the four put up', async () => {

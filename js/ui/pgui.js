@@ -5,7 +5,7 @@ import { esc } from './dom.js';
 import { CLASSES } from '../data/classes.js';
 import { RACES } from '../data/races.js';
 import { PG_TEAM, RANKED_WIN, RANKED_FAME_BOUTS, RANKED_LOSS_FAME, fameLeft, rosterOf, keyOf, pickChars, fourOf, houseOf } from '../game/pground.js';
-import { houseTeam, houseFaces, growText } from '../game/pghouse.js';
+import { houseTeam, houseFaces, growText, whyEmpty, withIds } from '../game/pghouse.js';
 import { totalLevel, buildLabel } from '../rpg/character.js';
 import { LIVE_LEAD } from '../game/pglive.js';
 import { addFace } from '../render/faces.js';
@@ -43,6 +43,7 @@ function awayText(H) {
   const who = (xs, what) => `without ${xs.join(' and ')}, who ${xs.length > 1 ? 'are' : 'is'} ${what} in your world`;
   const bits = [];
   if (H?.left?.length) bits.push(who(H.left, 'with you'));
+  if (H?.taken?.length) bits.push(who(H.taken, 'with another player'));
   if (H?.fell?.length) bits.push(who(H.fell, 'dead'));
   if (H?.never?.length) bits.push(who(H.never, 'not theirs'));
   if (H?.lent?.length) bits.push(who(H.lent, 'on another team'));
@@ -52,7 +53,7 @@ function awayText(H) {
 // The tab. id: the arena whose screen it is on (a win there earns that arena's fame and marks).
 export function rankedHTML(ui, id) {
   const g = ui.g, S = g.S, P = g.pg, why = P.why();
-  faces = [];
+  faces = []; housesNow(ui.g.S);
   const intro = `<p class="muted">The Ranked Ladder${S.coop ? ' of this world: its players' : ' of this world: you'} and the house's own teams${S.coop ? '' : ' of this world'} fight here four against four (every world has a ladder of its own, from its first day). Put up a defence of four for ${S.coop ? 'the others' : 'the house teams'} to challenge while you are away. Then find an opponent: see who they are, pick the four you fight them with, and fight: by hand or on Auto, as in any fight of yours (your defence always fights on Auto), or take just the result, both sides on Auto. A win moves your rating up and earns ${RANKED_WIN.marks} marks here; a loss costs a little rating. Your first ${RANKED_FAME_BOUTS} ranked fights of each day pay fame here too: +${RANKED_WIN.fame} for a win, +${RANKED_LOSS_FAME} for a loss. Nothing can be stolen, and whatever a bout does to anyone's gear is undone after it; what your people learn in it, they keep. No potions, and no running.</p>`;
   if (why) return `${intro}<p class="warn">${esc(why)}</p>`;
   P.live.open = Date.now();
@@ -151,15 +152,16 @@ const FACES = new Map(); // a player's key → { at, f: [their four] } as they p
 let asking = false;
 const want = new Set();
 const HOUSE_FACES = new Map();
+// (drawn anew when another world is loaded, and when someone of the story joins you or leaves you)
+function housesNow(S) { const w = S ? withIds(S).join() : ''; if (HOUSE_FACES.S !== S || HOUSE_FACES.w !== w) { HOUSE_FACES.clear(); HOUSE_FACES.S = S; HOUSE_FACES.w = w; } }
 // (your own four as they look now: a new look or new gear is a new picture)
 const mark = (list) => { let h = 0; for (const ch of JSON.stringify(list.map((c) => [c.look, c.equip?.main, c.equip?.off, c.equip?.body, c.equip?.head, c.equip?.cloak]))) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
 function teamFaces(ui, r, me) {
   const g = ui.g, S = g.S;
   if (me && r.key === me.key) { const mine = pickChars(g, S.pgDef); if (mine.length) return { list: mine, tag: `me:${me.at}:${mark(mine)}` }; }
-  if (HOUSE_FACES.S !== S) { HOUSE_FACES.clear(); HOUSE_FACES.S = S; }
   if (r.house) {
     const id = r.key.slice(2), k = `${id}:${r.g || 0}`;
-    if (!HOUSE_FACES.has(k)) { let H = null; try { H = houseTeam(id, S, r.g || 0); } catch (e) { console.warn('house team', id, e); } HOUSE_FACES.set(k, H ? houseFaces(H).slice(0, PG_TEAM) : null); }
+    if (!HOUSE_FACES.has(k)) { let H = null; try { H = houseTeam(id, whyEmpty(S, id) ? null : S, r.g || 0); } catch (e) { console.warn('house team', id, e); } HOUSE_FACES.set(k, H ? houseFaces(H).slice(0, PG_TEAM) : null); }
     const list = HOUSE_FACES.get(k);
     return list ? { list, tag: `h:${k}` } : null;
   }
@@ -181,16 +183,17 @@ function askFaces(ui) {
   });
 }
 function card(ui, r, rank, me) {
-  const T = teamFaces(ui, r, me), mine = me && r.key === me.key, open = ui.pgOpen === r.key, live = ui.g.pg.live.of(r.key);
+  const T = teamFaces(ui, r, me), mine = me && r.key === me.key, open = ui.pgOpen === r.key, live = ui.g.pg.live.of(r.key), off = r.house ? whyEmpty(ui.g.S, r.key.slice(2)) : '';
   const names = (r.sum || []).map((x) => x.n);
   const avs = T ? T.list.map((c, i) => face(c, false, `lb:${T.tag}:${i}:${c.id || c.name}`)).join('') : names.map((n) => `<span class="pg-av">${initial(n)}</span>`).join('');
-  const about = r.house ? `one of the house's teams${r.ph ? `, plays ${r.ph}× an hour` : ''}${r.g ? `, beaten ${r.g}× and grown for it` : ''}` : mine ? 'your defence' : 'a player of this world';
+  const about = off ? off[0].toUpperCase() + off.slice(1) : r.house ? `one of the house's teams${r.ph ? `, plays ${r.ph}× an hour` : ''}${r.g ? `, beaten ${r.g}× and grown for it` : ''}` : mine ? 'your defence' : 'a player of this world';
   // opened: the four bigger, each with their name, what they are and their level (the row's list, as put up)
   const who = (r.sum || []).map((x, i) => `<span class="pg-card">${T?.list[i] ? face(T.list[i], false, `lb:${T.tag}:${i}:${T.list[i].id || T.list[i].name}`) : `<span class="pg-av">${initial(x.n)}</span>`}<b>${esc(x.n)}</b><small>${esc(x.c)} · lv ${x.l}</small></span>`).join('');
-  return `<button class="pglb-card${mine ? ' me' : ''}${open ? ' open' : ''}${rank <= 3 ? ' top' : ''}" data-pglb="${esc(r.key)}" title="${esc(`${r.name}: ${names.join(', ')}`)}">
+  return `<button class="pglb-card${mine ? ' me' : ''}${open ? ' open' : ''}${rank <= 3 ? ' top' : ''}${off ? ' off' : ''}" data-pglb="${esc(r.key)}" title="${esc(`${r.name}: ${names.join(', ')}`)}">
     <span class="pglb-top"><span class="pglb-n">${rank}</span><b>${esc(r.name)}</b>${r.house ? '<i class="pglb-h" title="a house team">H</i>' : ''}</span>
     <span class="pglb-four">${avs}</span>
-    <small class="pglb-rec"><b>${r.r.toLocaleString()}</b> · ${r.w}–${r.l} · lv ${r.lvl}${live ? '<i class="pglb-live" title="in a match now">live</i>' : ''}</small>
+    <small class="pglb-rec"><b>${r.r.toLocaleString()}</b> · ${r.w}–${r.l} · lv ${r.lvl}${live ? '<i class="pglb-live" title="in a match now">live</i>' : ''}</small>${off && !open ? `
+    <small class="pglb-off">${esc(off)}</small>` : ''}
     ${open ? `<span class="pglb-more"><small class="muted">${esc(about)}</small><span class="pg-four">${who}</span>${live ? '<span class="pgl-go" data-pgsub="live">In a match now: see the live matches</span>' : ''}</span>` : ''}</button>`;
 }
 function topHTML(ui, st, me) {

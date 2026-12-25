@@ -466,6 +466,8 @@ const genRole = (T, m) => genPlan(genSeed(T, m), m.gen, m.kind);
 const memberName = (m, T = null) => m.name || (m.own ? OWN[m.own].name : m.gen ? genRole(T, m).name : m.mon ? MONSTERS[m.mon].name : m.guest ? GUEST_NAME[m.guest] : m.recruit ? STORY_RECRUITS[m.recruit].name : npcRec(m)?.name || '?');
 // Is this member with you in your own world (recruited: one of the story's people, or one of the guests), and so not in
 // the house's team? (the house's own fighters never are)
+// (an online world) a guest travelling with another of its players, or at that player's guild or lair: as busy as one with you
+const taken = (S, m) => { const n = m.guest && S?.npcs?.[m.guest]; return !!(n && n.fellow && (n.inParty || n.guildNPC) && !withYou(S, m)); };
 export const withYou = (S, m) => !!((m.recruit || m.guest || m.npc) && S?.companions?.[m.recruit || m.guest || m.npc]);
 // (owner's rule) A member who is dead in your world is not in the team either, and a stand-in takes the place if the
 // member has one. Dead: their record in your world (S.npcs) is dead, or the flag the game sets when one of the story's
@@ -503,7 +505,7 @@ const lent = (S, m, T) => m.mon === 'lupusregina' && !!T && T.id !== 'darkness' 
 const gone = (S, m) => !!(memberKey(m) && S?.houseGone?.[memberKey(m)]);
 // Not in the team in your world: with you, dead, never the team's, lent to another, or (a team built for a defence
 // from another world's game, game/pground.js houseOf) named in that defence's list of those gone from its world.
-const away = (S, m, T = null) => withYou(S, m) || fallen(S, m) || never(S, m) || lent(S, m, T) || gone(S, m);
+const away = (S, m, T = null) => withYou(S, m) || taken(S, m) || fallen(S, m) || never(S, m) || lent(S, m, T) || gone(S, m);
 let DARK = null;
 function lupusOnDarkness(S) {
   if (!S) return false;
@@ -553,14 +555,23 @@ export function curatedTeam(T, S = null, g = 0) {
   const stood = use.filter((m) => !T.members.includes(m)).map((m) => memberName(m));
   // left: with you; fell: dead in your world; never: never the team's in your world (Hamsuke, if you got to her
   // first); lent: on another team in your world (Lupusregina, standing in on Darkness). The card says which.
-  const why = (m) => (fallen(S, m) ? 'fell' : never(S, m) ? 'never' : lent(S, m, T) ? 'lent' : 'left');
+  const why = (m) => (fallen(S, m) ? 'fell' : never(S, m) ? 'never' : lent(S, m, T) ? 'lent' : taken(S, m) ? 'taken' : 'left');
   const of = (k) => out.filter((m) => why(m) === k).map((m) => memberName(m, T));
-  return { id: T.id, name: T.name, about: T.about, lvl: teamLevel(T.members), chars, mons, left: of('left'), fell: of('fell'), never: of('never'), lent: of('lent'), stood, empty: !use.length };
+  return { id: T.id, name: T.name, about: T.about, lvl: teamLevel(T.members), chars, mons, left: of('left'), fell: of('fell'), never: of('never'), lent: of('lent'), taken: of('taken'), stood, empty: !use.length };
 }
 const teamLevel = (members) => Math.round(members.reduce((s, m) => s + memberLevel(m), 0) / members.length);
 // The house teams that are empty in your world (everyone in them is with you, or their leader is): the ladder leaves
 // them out of your matches.
 export const emptyFor = (S) => CURATED.filter((T) => disbanded(S, T)).map((T) => T.id);
+// Why a house team (by id) sends nobody out in your world, in a few words, or '' if it does.
+export function whyEmpty(S, id) {
+  const T = CURATED.find((x) => x.id === id);
+  if (!T || !S || !disbanded(S, T)) return '';
+  if (notYet(S, T)) return 'not formed yet in your world';
+  const m = T.members.find((x) => x.lead && away(S, x, T));
+  if (!m) return 'nobody is left in it in your world';
+  return `not fighting: ${memberName(m, T)} is ${withYou(S, m) ? 'with you' : taken(S, m) ? 'with another player' : fallen(S, m) ? 'dead in your world' : 'not with them in your world'}`;
+}
 // The ids of the story's people in a house team who are not in it in your world (in your service, or dead): your
 // defence carries them up to the ladder (game/pground.js enter), so a house team that challenges it comes as your world
 // has it.
@@ -751,7 +762,7 @@ function cupOut(S, d) {
   const { m, T } = d;
   if (T && notYet(S, T)) return true;
   if (m.gen) return !!T && disbanded(S, T);
-  return withYou(S, m) || fallen(S, m) || never(S, m) || gone(S, m) || !!m.out?.(S);
+  return withYou(S, m) || taken(S, m) || fallen(S, m) || never(S, m) || gone(S, m) || !!m.out?.(S);
 }
 export const cupBeatenOf = (S, key) => Math.max(0, S?.cupBeaten?.[key] | 0);
 // Who can be drawn in your world: [{ key, name, lvl, g, what }] (lvl: with the levels their defeats have brought).

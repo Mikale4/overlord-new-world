@@ -2499,7 +2499,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     the last ten matches to end while you play are listed under Just finished. A match runs on a real clock (its teams walk out for
     15 seconds, then a turn every 1.1 seconds: a few minutes for most, twelve for the longest), about ten at once,
     and its result reaches the ladder only when it is over. A story team that is not there in your world (not made
-    yet, disbanded, or all of them with you) sits out.
+    yet, disbanded, or all of them with you) sits out. A guest's party (Frieren's, Rimuru's, Rudeus's, Trap Trick's) sits out while
+    the guest is with you, or with another player of an online world; if they join you while it is in a match, the match is called off and rates
+    nobody. The board greys such a team and says why.
   - **The board.** Each tier's top thirty are cards, twelve to a page (a button for each twelve; it opens on the
     page you are on): the team's place, name, rating, wins and losses and level, and the faces of its four, drawn
     from their own models. A house team's faces are drawn by the game; a player's come from the four they put up

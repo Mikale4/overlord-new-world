@@ -1348,8 +1348,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   from the Flamberge, from Alchemist's Fire (1 point a flask), or from a piece already worked with it. The blows that
   carry these effects: a plain Attack, each hit of a weapon technique (Snipe, Quick Draw's two shots, Piercing Round
   on everyone in its line), a counter-attack, a Zone of Control free strike and an Overwatch shot (these three also
-  carry the weapon's added damage and Flame Blade). Spells don't. In the off hand, the follow-up blow rolls the
-  off-hand weapon's own effects, not the main hand's. Poison, bleeding and burning tick for the weapon's number plus
+  carry the weapon's added damage and Flame Blade). Spells don't. With a weapon in each hand, the follow-up blow of a
+  plain Attack rolls the off-hand weapon's own effects, not the main hand's, and each hit of a weapon technique rolls
+  both weapons'. A roll that comes to nothing is not shown as "Resisted", and a foe's immunity is said once. Poison, bleeding and burning tick for the weapon's number plus
   0.4 for each of the wielder's levels (Venomous V's or Searing V's "6 a turn" is about 36 a turn at level 75),
   before the target's resistances. At the anvil, pouring a second kind of on-hit essence into a weapon keeps the
   first, and welding two weapons keeps the on-hit affixes of both while there is room. Only the elements (Flaming,
@@ -1513,7 +1514,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     the button is greyed out and the window says why. It also shows the off-hand blow before and after.
   - **In battle:** every plain Attack you choose strikes the same foe again with the off-hand weapon. That blow uses
     the off-hand weapon's own damage, damage type, critical chance and enchantment, half your damage bonus, and −10
-    Accuracy. Counter-attacks and free strikes are single blows, and so are techniques and spells. The off hand
+    Accuracy. Techniques get no second blow, but each hit of one carries the off-hand weapon's added damage and on-hit
+    effects beside the main hand's. Counter-attacks and free strikes are single blows of the main hand. The off hand
     swings from the left in the battle view. The auto-battle AI counts the second blow when it weighs a plain Attack.
   - **Two-Weapon Mastery** removes the Accuracy penalty and gives the full damage bonus. A Thief gets it at 12, an
     Assassin at 6 and a Ninja at 7.

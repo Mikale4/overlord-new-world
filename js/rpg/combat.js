@@ -82,7 +82,7 @@ export function countNames(list) {
 // Player races that count as monster kinds for holy ground, smites and negative energy.
 const RACE_TAG = { demon: 'demon', angel: 'angel', fallen_angel: 'fallen', automaton: 'construct' };
 // What a weapon's own on-hit status is rolled as: a blow (the wielder's technique against the foe's Fortitude).
-const WEAPON_BLOW = { kind: 'melee', school: 'martial' };
+const WEAPON_BLOW = { kind: 'melee', school: 'martial', quiet: true }; // (quiet: applyStatus does not say each roll that came to nothing)
 export function unitFromChar(c, side, o = {}) {
   const d = derived(c, o.ctx || {});
   const u = {
@@ -1341,6 +1341,7 @@ export class Battle {
       if (ls && dealt > 0 && t !== u && !t.tags.includes('undead') && !t.tags.includes('construct')) this.drink(u, Math.round(dealt * ls)); // a vampire keeps what overflows (Blood Pool)
       // Flame Blade, and the weapon's own added damage and on-hit statuses, with every blow of a weapon art too
       if (physical) this.weaponRiders(u, t);
+      if (physical && id !== 'attack') this.offhandRiders(u, t);
       // execute
       if (ab.execute && t.alive && t !== u && !t.boss && t.hp / t.maxHp < ab.execute) { this.emit({ type: 'text', text: `${u.name} finishes ${t.name}!` }); this.damage(t, t.hp + 999, 'true', u, { execute: true }); }
     }
@@ -1381,6 +1382,15 @@ export class Battle {
     for (const [sid, ch, turns, val] of onHitsOf(u.s)) if (t.alive) this.applyStatus(u, t, sid, ch, turns, val, WEAPON_BLOW);
     if (u.s.brew) this.brewSplash(u);
     if (u.catOf) this.catFed(u); // a fed cat's herring spent (rpg/trickery.js)
+  }
+  // A weapon skill is made with both hands: each hit of it carries the off-hand weapon's added damage and on-hit statuses too,
+  // besides the main hand's (#401). A plain Attack has the off hand's own blow instead (offhandBlow). Counter-attacks, free
+  // strikes and Overwatch shots stay single blows of the main hand.
+  offhandRiders(u, t) {
+    const o = u.s.offhand;
+    if (!o || !u.alive || t === u || !this.hostile(u, t)) return;
+    if (o.extra && t.alive) this.damage(t, o.extra[1], o.extra[0], u, {});
+    for (const [sid, ch, turns, val] of onHitsOf(o)) if (t.alive) this.applyStatus(u, t, sid, ch, turns, val, WEAPON_BLOW);
   }
   // An Alchemist's held brew (character.js brewWeapon, data/items.js BREWS): what the flask does for the thrower's
   // side when it lands. A healing brew's spray reaches the most hurt living ally within 3 cells of the thrower (never
@@ -2058,17 +2068,21 @@ export class Battle {
       this.checkEnd();
       return true;
     }
-    if (t.immune.includes(id) || (id === 'fear' && (this.has(t, 'rage') || this.has(t, 'dragon') || t.traits.has('relentless')))) { if (BAD.has(id)) this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is immune to ${STATUS_NAMES[id]?.toLowerCase() || id}.` }); return false; }
+    if (t.immune.includes(id) || (id === 'fear' && (this.has(t, 'rage') || this.has(t, 'dragon') || t.traits.has('relentless')))) {
+      const told = `${t.uid}:${id}`; // (what a weapon carries rolls with every hit: that a foe is immune to it is said once a battle)
+      if (BAD.has(id) && !(ab?.quiet && (this.toldImmune ||= new Set()).has(told))) { this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is immune to ${STATUS_NAMES[id]?.toLowerCase() || id}.` }); if (ab?.quiet) this.toldImmune.add(told); }
+      return false;
+    }
     // an order only the weaker must obey (Command Mantra): nobody of level ab.below or more is held by it
     if (ab?.below && this.hostile(src, t) && t.lvl >= ab.below) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} is too strong to be ordered.` }); return false; }
-    if (MIND.has(id) && this.has(t, 'mindward') && this.hostile(src, t)) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name}'s mind is guarded.` }); return false; }
+    if (MIND.has(id) && this.has(t, 'mindward') && this.hostile(src, t)) { if (!ab?.quiet) this.emit({ type: 'resist', uid: t.uid, text: `${t.name}'s mind is guarded.` }); return false; }
     if (BAD.has(id) && this.hostile(src, t) && (ab?.superTier || ab?.irresistible)) { // the world itself bends: only the mightiest stand
       if (!this.rng.chance(chance * (t.boss ? 0.5 : 1))) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} resists.` }); return false; }
     } else if (BAD.has(id) && this.hostile(src, t)) {
       let c = this.landOdds(src, t, chance, id, ab);
       if (src.traits?.has('focus') && src === this.cur && !src.moved) c *= 1.25;
       if (ab?.bardic) c = Math.min(c, BARD_ODDS.cap);
-      if (!this.rng.chance(c)) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} resists.` }); return false; }
+      if (!this.rng.chance(c)) { if (!ab?.quiet) this.emit({ type: 'resist', uid: t.uid, text: `${t.name} resists.` }); return false; }
     }
     value = this.statusAmount(src, value);
     // a virtuoso's songs ring on a turn longer; a spirit-bound shaman's curses cling a turn longer

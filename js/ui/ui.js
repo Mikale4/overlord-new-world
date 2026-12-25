@@ -1889,7 +1889,7 @@ export class UI {
     const pv = CH.equipPreview(c, id, 'off'), rep = pv.replaced.map((x) => ITEMS[x]?.name).filter(Boolean);
     const rows = pv.diffs.map((x) => `<div><span>${esc(x.label)}</span><b>${esc(x.from)} → <i class="${x.better > 0 ? 'up' : x.better < 0 ? 'down' : ''}">${esc(x.to)}</i></b></div>`).join('');
     return `<h4 class="ipv-h">If held in the off hand${rep.length ? ` <small>(in place of ${esc(rep.join(' and '))})</small>` : ''}</h4>${rows ? `<div class="idiff">${rows}</div>` : '<p class="muted">No change to the character sheet.</p>'}
-      <p class="muted">Every plain Attack then strikes again with it.</p>`;
+      <p class="muted">Every plain Attack then strikes again with it, and every hit of a weapon skill carries its added damage and on-hit effects.</p>`;
   }
   // The story's items with a choice in them (data/canon_items.js, game.js specialUse).
   specialItem(id, c) {

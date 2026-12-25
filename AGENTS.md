@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **A weapon skill carries the off-hand weapon's effects too (#401).** Owner: "do off-hand weapons not trigger their on-hit affixes effects? ive been playing with
+  aisha for a while and it feels like none of her off hand weapon affixes trigger at all". They rolled only on the second blow of a plain Attack, and Auto (and any
+  level-100 player) hardly ever makes one: 8 of about 1,000 landed shots. combat.js `offhandRiders`: each hit of a weapon skill also carries the off hand's added damage and
+  on-hit statuses, beside the main hand's. Counters, free strikes and Overwatch shots stay the main hand's; no second blow for skills. The AI and auto-equip
+  count it. A weapon's roll that comes to nothing no longer says "Resisted", and immunity to one is said once a battle (`WEAPON_BLOW.quiet`). The odds themselves
+  (`landOdds`: Technique against Fortitude, bosses x0.4, foes more than 10 levels above x0.5) are as they were. Tests: onhit.test.mjs.
 - **Auto-equip no longer makes anyone weaker (#400).** Owner, with a picture of it swapping Rimuru's Aeonwell for The Unreturning Edge (rating 3102 → 2939):
   "why does the auto equip suggest this". The sword-only rule of #381 drew a sword "whatever the numbers say", from before he had a class that uses staves;
   the Aeonwell then went to Rudeus and Rudeus's Atlas to Frieren. js/rpg/autogear.js `keepsSword`: swords only while a sword is in hand, else the best by

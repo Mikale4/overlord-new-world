@@ -821,6 +821,8 @@ export const BattleAI = {
       if (this.has(u, 'flameblade')) rider += (4 + u.lvl * 0.6) * Math.max(0, t.resist?.fire ?? 1) * (this.has(t, 'wet') ? 0.6 : 1);
       if (this.has(u, 'dragon')) rider += formHit(u.lvl) * Math.max(0, t.resist?.[ELEMENTS[u.element]?.d || 'fire'] ?? 1);
       if (u.s.extra) rider += u.s.extra[1] * Math.max(0, t.resist?.[u.s.extra[0]] ?? 1);
+      const oe = !/^attack/.test(id) && u.s.offhand?.extra; // a skill carries the off hand's too (combat.js offhandRiders)
+      if (oe) rider += oe[1] * Math.max(0, t.resist?.[oe[0]] ?? 1);
     }
     e += rider * land * this.ramp;
     const keep = e > 0 ? strike / e : 1; // the blows' own share of what follows
@@ -962,7 +964,7 @@ export const BattleAI = {
       const hits = (ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : ab.hits || 1) + (id === 'attack' && u.s.offhand ? 0.8 : 0);
       const per = this.ramp * (c.lo + c.hi) / 2 * (1 + c.critChance / 100 * (c.critMult - 1)) * Math.max(0, T.resist?.[c.dtype] ?? 1);
       const phys = c.physical || !ab.stat; // a weapon blow, as combat.js resolveOn counts one
-      const extra = phys && u.s.extra ? this.ramp * u.s.extra[1] * Math.max(0, T.resist?.[u.s.extra[0]] ?? 1) : 0;
+      const extra = phys ? this.ramp * [u.s.extra, id !== 'attack' && u.s.offhand?.extra].reduce((n, x) => n + (x ? x[1] * Math.max(0, T.resist?.[x[0]] ?? 1) : 0), 0) : 0;
       opts.push({ id, c, hits, per, phys, extra, sp: ab.sp || 0, mp: ab.mp || 0, cd: ab.cd || 0 });
     }
     if (!opts.length) return null;

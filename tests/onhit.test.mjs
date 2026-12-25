@@ -1,6 +1,6 @@
 // On-hit effects: a weapon carries several (Venomous and Serrated on one pistol), the anvil keeps them all, and every
 // blow of the weapon rolls each of them: a plain Attack, each hit of a weapon technique, a counter-attack, a free
-// strike and an Overwatch shot. The off-hand follow-up rolls the off-hand weapon's own.
+// strike and an Overwatch shot. The off-hand follow-up rolls the off-hand weapon's own, and a weapon technique both hands'.
 import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -142,8 +142,30 @@ test('the off-hand follow-up rolls the off-hand pistol\'s own', () => {
   go(b, u, 'attack', g);
   assert.ok(b.events.some((e) => e.offhand), 'the off hand fired');
   assert.ok(has(g, 'poison') && has(g, 'bleed'), `from the off-hand pistol (${g.statuses.map((s) => s.id)})`);
-  // and a skill fires the main pistol only, which carries none
-  const f = fight('pistol_steel', BOTH);
-  go(f.b, f.u, 'snipe', f.g);
-  assert.ok(!has(f.g, 'poison') && !has(f.g, 'bleed'), 'Snipe is the main pistol\'s');
+});
+test('a weapon skill carries the off hand\'s effects too, each hit; a spell and a counter-attack do not', () => {
+  // (the owner: "do off-hand weapons not trigger their on-hit affixes effects?": they did only after a plain Attack)
+  const HOLY = AF.forgeId('pistol_steel', { venomous: 8, serrated: 8, hallowed: 2 });
+  for (const id of ['snipe', 'crippling_shot', 'quick_draw']) {
+    const { b, u, g } = fight('pistol_steel', HOLY);
+    assert.equal(u.s.offhand.extra?.[0], 'holy');
+    go(b, u, id, g);
+    assert.ok(has(g, 'poison') && has(g, 'bleed'), `${id}: ${g.statuses.map((s) => s.id)}`);
+    const hits = b.events.filter((e) => e.type === 'damage' && e.uid === g.uid && e.dtype === 'pierce').length, holy = b.events.filter((e) => e.type === 'damage' && e.uid === g.uid && e.dtype === 'holy').length;
+    assert.ok(hits && holy === hits, `${id}: ${holy} holy of ${hits} hits`);
+    assert.ok(!b.events.some((e) => e.offhand), 'and no second blow');
+  }
+  let f = fight('pistol_steel', BOTH);
+  go(f.b, f.u, 'magic_arrow', f.g);
+  assert.ok(!has(f.g, 'poison') && !has(f.g, 'bleed'), 'a spell');
+  f = fight('pistol_steel', BOTH); f.u.s.counter = 1; f.b.cur = f.g; f.b.counterBlow(f.g, f.u, { kind: 'ranged', power: 1 });
+  assert.ok(!has(f.g, 'poison'), 'a counter-attack');
+});
+test('a roll that comes to nothing is not shown as resisted, and immunity is said once', () => {
+  const { b, u, g } = fight('pistol_steel', BOTH);
+  b.landOdds = () => 0; go(b, u, 'quick_draw', g);
+  assert.ok(!b.events.some((e) => e.type === 'resist'));
+  g.immune.push('poison'); let n = 0;
+  for (let i = 0; i < 4; i++) { go(b, u, 'quick_draw', g); n += b.events.filter((e) => e.type === 'immune').length; }
+  assert.equal(n, 1);
 });

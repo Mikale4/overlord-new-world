@@ -75,6 +75,7 @@ export function statVector(c, d) {
   const hitK = 1 + x('skillPct') * 0.7 + x('momentum') * 2 + x('opener') * 0.3 + x('finisher') * 0.25 + x('exploit') * 0.5 + x('packDmg') + x('lone') * 0.3 + x('farDmg') * 2 + x('runDmg') * 2 + x('echo') * 0.4 + x('areaPct') * 0.3 + x('bigDmg') * 0.4 + x('lastStand') * 0.35 + x('dotPct') * 0.25 + x('ailPct') * 0.2 + x('fresh') * 0.4 + x('thrift') * 0.2;
   const o = CH.offHit(d, true);
   if (o) atk += ((o.dmg[0] + o.dmg[1]) / 2) * clamp((o.acc - 20) / 100, 0.25, 0.97);
+  if (d.offhand) atk += (d.offhand.extra?.[1] || 0) * hitP + onHitsOf(d.offhand).reduce((n, h) => n + h[1] * 10, 0); // (its skills carry them)
   // each kind of damage taken: 1 is normal, 0.5 half, 0 none, below 0 healed by it
   const resist = Object.values(d.resist || {}).reduce((s, v) => s + clamp(1 - v, -1, 1.5), 0) * 4 + (d.immune?.length || 0) * 1.5;
   return {

@@ -61,7 +61,7 @@ import * as H from '../sim/hunting.js';
 import { TT_ID, ttWhere, TT_SEEK } from '../sim/traptrick.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { installCoopUI } from './coopui.js';
-import { installMentorPage, mentorMarks, mentorLegend } from './mentorpage.js';
+import { installMentorPage, mentorMarks, mentorLegend, mentorsToFind, mentorStar, mentorAbout } from './mentorpage.js';
 import * as NC from './newcreate.js';
 import { installMenuHub } from './menuhub.js';
 import { installCharSheet } from './charsheet.js';
@@ -2262,7 +2262,7 @@ export class UI {
     if (this.g.mode === 'explore') this.openMenu('chronicle');
   }
   // The story's events on the borderlands map, where and when, done and to come, with the people whose door is still
-  // open, your quests and the places you have been; pick one to see it, go to it, or travel there.
+  // open, the mentors you know of, your quests and the places you have been; pick one to see it, go to it, or travel there.
   tab_chronicle(body) {
     const g = this.g, S = g.S, spoil = !!g.settings?.spoilers, t = S.t;
     const nodes = CHR.storyNodes(g), home = !g.city && !S.abroad;
@@ -2324,11 +2324,18 @@ export class UI {
     // the lands beyond the map you have been to, or where the story goes
     const lands = new Set(Object.keys(REGIONS).filter((r) => S.discovered?.['abroad_' + r]));
     for (const n of nodes) if (n.abroad && known(n)) lands.add(n.abroad);
+    const mt = OVERHAUL ? mentorsToFind(g) : { here: [], far: [] }, farIn = (r) => mt.far.filter((m) => m.land === r); // who teaches (ui/mentorpage.js)
+    for (const m of mt.far) lands.add(m.land);
     for (const r of lands) {
       const a = CHR.landAt(r), x = a.x * sc, y = a.z * sc;
       ctx.fillStyle = '#9fb7d8'; ctx.strokeStyle = '#000'; ctx.lineWidth = u;
       ctx.beginPath(); ctx.moveTo(x, y - 6 * u); ctx.lineTo(x + 6 * u, y + 5 * u); ctx.lineTo(x - 6 * u, y + 5 * u); ctx.closePath(); ctx.fill(); ctx.stroke();
       hits.push([x, y, 9 * u, 'l:' + r]);
+      if (farIn(r).length) { // someone who teaches is there: a star beside it, and who they are on the land's card
+        const mx = x + (x > 256 ? -13 : 13) * u;
+        mentorStar(ctx, farIn(r)[0], mx, y, u, 0.9);
+        placed.push([mx - 6 * u, y - 6 * u, mx + 6 * u, y + 6 * u]); hits.push([mx, y, 8 * u, 'l:' + r]);
+      }
     }
     // the story's path: what has happened, what is now, what is next (and, with spoilers, what is to come)
     const shown = nodes.filter((n) => n.at && known(n));
@@ -2376,6 +2383,17 @@ export class UI {
       placed.push([x - 6 * u, y - 6 * u, x + 6 * u, y + 6 * u]);
       hits.push([x, y, 9 * u, 'q:' + q.n]);
     }
+    // the mentors you know of: a star each, moved aside with a line to the spot where there is a crowd
+    const stars = {};
+    for (const m of mt.here) {
+      const mx = m.x * sc, my = m.z * sc, [x, y] = spreadMarker(dots, mx, my, u * 0.9);
+      dots.push([x, y]); stars[m.id] = [x, y];
+      if (Math.hypot(x - mx, y - my) > 6 * u) { ctx.strokeStyle = 'rgba(246,236,208,0.7)'; ctx.lineWidth = u; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(mx, my); ctx.stroke(); }
+      mentorStar(ctx, m, x, y, u);
+      if (sel === 'm:' + m.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.arc(x, y, 11 * u, 0, 7); ctx.stroke(); }
+      placed.push([x - 6 * u, y - 6 * u, x + 6 * u, y + 6 * u]);
+      hits.push([x, y, 9 * u, 'm:' + m.id]);
+    }
     // you
     const pp = g.player.body.pos, me = home ? { x: pp.x, z: pp.z } : S.abroad ? CHR.landAt(S.abroad.region) : null;
     if (me) {
@@ -2383,11 +2401,14 @@ export class UI {
       ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
       placed.push([me.x * sc - 7 * u, me.z * sc - 8 * u, me.x * sc + 7 * u, me.z * sc + 7 * u]);
     }
-    // names, most important first, where there is room
+    // names, most important first, where there is room (the mentor you picked always has theirs)
+    const starName = (m, always) => label(m.name, ...stars[m.id], '#f6ecd0', (always ? 13 : 8) * u, !always);
+    for (const m of mt.here) if (sel === 'm:' + m.id) starName(m, true);
     for (const n of nodes) if (n.at && (n.state === 'now' || n.state === 'next')) label(n.name.length > 28 ? n.name.slice(0, 27) + '…' : n.name, n.at.x * sc, n.at.z * sc, n.state === 'now' ? '#ffb39e' : '#f3d98c', 10 * u, false);
     for (const p of side) label(p.name, p.at.x * sc, p.at.z * sc, '#9fe8b4', 8 * u);
     for (const r of lands) { const a = CHR.landAt(r); label(REGIONS[r].name.replace(/^the /, ''), a.x * sc, a.z * sc, '#c4d6ee', 7 * u); }
     for (const d of dests) label(d.name, d.x * sc, d.z * sc, '#e6dcc4', 5 * u);
+    for (const m of mt.here) if (sel !== 'm:' + m.id) starName(m, false);
     // a tap picks what is under it
     cv.onclick = (e) => {
       const b = cv.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 512, y = (e.clientY - b.top) / b.height * 512;
@@ -2400,6 +2421,10 @@ export class UI {
     top.appendChild(card);
     const can = (fn) => (busy ? `<p class="warn">${esc(busy)}</p>` : fn());
     const travelBtn = (key, dest) => `<button class="btn" data-ctravel="${esc(key)}">Travel there (${esc(co ? 'at once' : CHR.aboutTime(CHR.travelSecs(g, pp, dest)))})</button>`;
+    // (a land beyond the map: the way there, or that you are there)
+    const landBtn = (r) => (S.abroad?.region === r ? '<p>You are here.</p>'
+      : home ? `<button class="btn" data-cland="${esc(r)}">Travel there (${co ? 'at once' : `about ${Math.round(REGIONS[r].days)} days on foot, and the walk to the road`}: your rations, and there may be trouble on the road)</button>`
+      : '<p class="muted">You are abroad: go home first.</p>');
     const [kind, id] = sel ? [sel.slice(0, 1), sel.slice(2)] : [null, null];
     const dest = {}; // key -> where a Travel button goes
     if (kind === 's') {
@@ -2432,11 +2457,13 @@ export class UI {
       if (q) { card.innerHTML = `<b>${esc(q.title)}</b><p>${esc(q.what || '')}</p>` + can(() => travelBtn(sel, q)); dest[sel] = { x: q.x, z: q.z, name: q.what || q.title }; }
     } else if (kind === 'l') {
       const R = REGIONS[id];
-      if (R) card.innerHTML = `<b>${esc(R.full)}</b><p class="muted">${esc(R.desc)}</p>` + can(() => S.abroad?.region === id ? '<p>You are here.</p>'
-        : home ? `<button class="btn" data-cland="${esc(id)}">Travel there (${co ? 'at once' : `about ${Math.round(R.days)} days on foot, and the walk to the road`}: your rations, and there may be trouble on the road)</button>`
-        : '<p class="muted">You are abroad: go home first.</p>');
+      if (R) card.innerHTML = `<b>${esc(R.full)}</b><p class="muted">${esc(R.desc)}</p>${farIn(id).length ? `<p>Mentors you know of there:</p><div class="row" style="margin-bottom:10px">${farIn(id).map((m) => `<button class="btn mini" data-csel="m:${esc(m.id)}">${esc(m.name)} <small>${esc(m.cls)}</small></button>`).join('')}</div>` : ''}` + can(() => landBtn(id));
+    } else if (kind === 'm') {
+      const m = mt.here.find((x) => x.id === id), f = !m && mt.far.find((x) => x.id === id);
+      if (m) { card.innerHTML = mentorAbout(m) + can(() => (home ? travelBtn(sel, m) : '<p class="muted">You are abroad: go home first.</p>')); dest[sel] = { x: m.x, z: m.z, name: m.name }; }
+      else if (f) card.innerHTML = mentorAbout(f) + can(() => landBtn(f.land));
     }
-    if (!card.innerHTML) card.innerHTML = '<p class="muted">Tap a mark on the map: one of the story\'s events, someone whose door is still open, one of your quests, or a place you have been.</p>';
+    if (!card.innerHTML) card.innerHTML = `<p class="muted">Tap a mark on the map: one of the story\'s events, someone whose door is still open, ${OVERHAUL ? 'a mentor you know of, ' : ''}one of your quests, or a place you have been.</p>`;
     if (S.abroad && !busy) card.insertAdjacentHTML('beforeend', `<div class="row"><button class="btn" data-chome>Go home to the borderlands (${co ? 'at once' : `about ${REGIONS[S.abroad.region]?.days || '?'} days on foot`})</button></div>`);
     // the story, in order: a strip along its days, the one now (or next) in view
     const stateWord = (n) => ({ done: n.seen ? 'you were there' : 'happened', now: 'now', next: 'next', later: 'to come' }[n.state]);
@@ -2445,9 +2472,9 @@ export class UI {
     body.appendChild(strip);
     requestAnimationFrame(() => { const f = strip.querySelector('.ctn.on') || strip.querySelector('.st-now, .st-next'); if (f) strip.scrollLeft = f.offsetLeft - strip.clientWidth / 2 + f.offsetWidth / 2; });
     // what the marks mean, as marks (the whole of it on a tap)
-    const leg = el('div', 'clegend', `<span><i class="lg-now"></i>Now</span><span><i class="lg-next"></i>Next</span><span><i class="lg-done"></i>Done</span><span><i class="lg-door"></i>Door still open</span><span><i class="lg-q">1</i>Your quests</span><span><i class="lg-been"></i>Been there</span><span><i class="lg-land"></i>Lands beyond</span><button class="ibtn" data-chelp aria-label="How the Chronicle works">${icon('eye')}</button>`);
+    const leg = el('div', 'clegend', `<span><i class="lg-now"></i>Now</span><span><i class="lg-next"></i>Next</span><span><i class="lg-done"></i>Done</span><span><i class="lg-door"></i>Door still open</span>${mt.here.length + mt.far.length ? '<span><i class="lg-star"></i>Mentors</span>' : ''}<span><i class="lg-q">1</i>Your quests</span><span><i class="lg-been"></i>Been there</span><span><i class="lg-land"></i>Lands beyond</span><button class="ibtn" data-chelp aria-label="How the Chronicle works">${icon('eye')}</button>`);
     body.appendChild(leg);
-    this.bind(leg, '[data-chelp]', (d, n) => this.statPop(n, `<div class="stp-h">${icon('hourglass')} The Chronicle</div><p class="stp-d">The story's events come at their times. When one is due you are asked, wherever you are: go, and the Chronicle takes you there at once, or let it happen without you. Red: now. Gold: next. Brown: done (brighter where you were there). Green diamonds: people whose door is still open. Numbered circles: your quests. Squares: places you have been. Blue triangles: lands beyond the map. Travelling anywhere but to the story takes the time the walk would take.${spoil ? '' : ' (Turn on spoilers in System to see what is to come.)'}</p>`, 'fate'));
+    this.bind(leg, '[data-chelp]', (d, n) => this.statPop(n, `<div class="stp-h">${icon('hourglass')} The Chronicle</div><p class="stp-d">The story's events come at their times. When one is due you are asked, wherever you are: go, and the Chronicle takes you there at once, or let it happen without you. Red: now. Gold: next. Brown: done (brighter where you were there). Green diamonds: people whose door is still open. ${OVERHAUL ? 'Stars: mentors you have heard of or met (blue: base jobs, gold: advancements, violet: racial lines; the larger ones have something for you now), until they have no more to teach you. ' : ''}Numbered circles: your quests. Squares: places you have been. Blue triangles: lands beyond the map. Travelling anywhere but to the story takes the time the walk would take.${spoil ? '' : ' (Turn on spoilers in System to see what is to come.)'}</p>`, 'fate'));
     // what the buttons do
     const done = (err) => { if (err) this.toast(err, 5000); };
     this.bind(body, '[data-csel]', (d) => { this.chronSel = d.csel; this.renderTab(); });

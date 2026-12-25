@@ -438,3 +438,28 @@ test('Gondo Firebeard is at the smithy in E-Rantel by day, as everyone says, in 
   for (const h of [9, 12.5, 16]) assert.deepEqual(scheduleFor(g, h, 200), { act: 'work', anchor: 'work' }, h + 'h');
   const M = await import('../js/sim/mentors.js'); assert.ok(M.spotOf(S, 'ra_runesmith').every(Number.isFinite));
 });
+
+test('the Chronicle\'s map has the mentors you know of: on the borderlands by their spot, elsewhere by the land whose road leads there (#397)', async () => {
+  const { mentorsToFind, mentorAbout } = await import('../js/ui/mentorpage.js');
+  const g = makeGame('ghost'), S = g.S;
+  const all = (r = mentorsToFind(g)) => [...r.here, ...r.far].map((m) => m.id);
+  assert.deepEqual(all(), [], 'nobody before you have heard of them');
+  assert.ok(M.hear(S, 'ra_poltergeist') && M.hear(S, 'ja_gunner'));
+  const r = mentorsToFind(g), knock = r.here.find((m) => m.id === 'ra_poltergeist');
+  assert.deepEqual(r.here.map((m) => m.id), ['ra_poltergeist']);
+  assert.deepEqual(r.far.map((m) => [m.id, m.land]), [['ja_gunner', 'dwarves']]);
+  assert.ok(Number.isFinite(knock.x) && Number.isFinite(knock.z), 'a spot to travel to');
+  assert.match(mentorAbout(knock), /Crispin Knock.*Poltergeist.*haunted house.*Not met yet/s);
+  // everyone at once: each on the map or in a land that has a road, unless they are away or gone, and never twice
+  for (const id of ids) M.hear(S, id);
+  const every = mentorsToFind(g), seen = all(every);
+  assert.equal(new Set(seen).size, seen.length);
+  for (const m of every.far) assert.ok(['capital', 'holy', 'arwintar', 'argland', 'theocracy', 'dwarves'].includes(m.land), `${m.id}: no road to ${m.land}`);
+  const left = MT.roll(g).filter((m) => !m.lost && !['done', 'never'].includes(m.at) && !seen.includes(m.id) && !MENTORS[m.id].guest).map((m) => `${m.id} (${m.where})`);
+  assert.deepEqual(left, [], 'nobody left out');
+  // Frieren and Rudeus have no home: a star where they walk alone, none while they travel with you
+  const f = (S.npcs.frieren ||= { id: 'frieren', name: 'Frieren', alive: true }); f.route = { x: 500, z: 600 }; f.inParty = false; M.hear(S, 'gu_elemental');
+  assert.deepEqual(mentorsToFind(g).here.filter((m) => m.id === 'gu_elemental').map((m) => [m.x, m.z]), [[500, 600]]);
+  f.inParty = true;
+  assert.ok(!all().includes('gu_elemental'));
+});

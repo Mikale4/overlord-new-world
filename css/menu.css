@@ -334,6 +334,7 @@ button.ncard:hover { border-color: rgba(226,191,110,0.6); transform: translateY(
 .clegend .lg-next { background: #e8c25a; }
 .clegend .lg-done { background: #a8925a; }
 .clegend .lg-door { background: #6fd38a; border-radius: 1px; transform: rotate(45deg) scale(.85); }
+.clegend .lg-star { width: 14px; height: 14px; border: none; border-radius: 0; background: #ffc86a; clip-path: polygon(50% 0, 62% 35%, 98% 35%, 69% 57%, 79% 92%, 50% 71%, 21% 92%, 31% 57%, 2% 35%, 38% 35%); }
 .clegend .lg-q { width: 14px; height: 14px; background: #e8c25a; color: #000; font: 700 9px sans-serif; }
 .clegend .lg-been { background: #d8ccb0; border-radius: 1px; width: 9px; height: 9px; }
 .clegend .lg-land { width: 12px; height: 11px; border: none; border-radius: 0; background: #9fb7d8; clip-path: polygon(50% 0, 100% 100%, 0 100%); }

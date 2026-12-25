@@ -126,6 +126,9 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Mentors on the Chronicle's map (#397).** Owner: "mentors should appear on the chronicle map too once discovered". ui/mentorpage.js `mentorsToFind` (here:
+  with a spot on the borderlands; far: by the land whose road leads there), `mentorStar`, `mentorAbout`; drawn and picked in ui.js `tab_chronicle` (keys
+  `m:<id>`). The same people as the Map marks (heard of or met, until they have no more to teach). A land somebody told you of a mentor in is on it too.
 - **"Play offline" for online worlds you made (#396).** Owner: "if im offline (no internet), am i still able to play my online world while offline?", then
   "yes" to a button that opens the device's copy and uploads it later, with only one version kept if a friend played meanwhile. Design and rules:
   docs/ONLINE.md "Play offline". New: js/game/coopoff.js (`takeWorld`, `keepPeople`), `standing`/`claimWorld` answers in worldsession.js, `playOffline`,

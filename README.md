@@ -429,6 +429,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     an hour on foot, twice that riding your horse; a land beyond the map takes its days on the road, your rations,
     and maybe trouble on the way, as a journey always has). In a shared world travel happens at once, as all travel
     there does.
+  - **Mentors** you have heard of or met are stars on it (blue: base jobs, gold: advancements, violet: racial lines; the
+    larger ones have something for you now). Pick one for what they teach, where and when they are to be found, what
+    comes next with them, and Travel. One in another land is a star beside that land's triangle, and named on its card.
+    Nobody who is gone, or has nothing more to teach you, is marked.
   - Not from inside the Tomb, on the long road, in a fight or a scene, while riding with a wagon, or from your land.
   - The staging and every line spoken in them are this game's, written to the story's events; none is quoted.
 - **Ainz versus Shalltear** starts at 9 PM on Day 15 in the northern Great Forest of Tob (585, 128).
@@ -1069,7 +1073,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   three there and then; your companions' are chosen on their own sheets.
 - **Mentors teach.** 109 people around the world each teach one class; Frieren and Rudeus teach one of theirs as well. Many carry on lives of their own, and
   the story can take them away.
-  - People drop hints about who teaches what and where. A mentor you have heard of or met is marked on the map.
+  - People drop hints about who teaches what and where. A mentor you have heard of or met is marked on the map, and on the Chronicle's map, which can
+    take you to them.
   - They want your trust first: at 0 they talk, at 10 they set you quests, and then a test. The teachers of the base classes begin at 10 with most strangers. A base asks one or two quests and an easy test, an advancement about
     three and a full one, a true awakening one long quest and the hardest. A fight is one of thirteen kinds of test; every one can be done on a phone.
   - **No quest of theirs has you wait.** They send you to look round a place for a few things that shine until you have seen them (a print, a

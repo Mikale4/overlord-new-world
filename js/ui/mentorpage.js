@@ -20,6 +20,9 @@ const pass = { all: () => true, now: (m) => NOW.has(m.at), new: (m) => m.at === 
 const ORDER = { test: 0, broken: 0.5, quest: 1, cold: 2, tomorrow: 3, heard: 4, wait: 5, lack: 6, barred: 7, refuse: 8, never: 8.5, done: 9 };
 const chip = (m) => (m.lost ? 'Lost' : { test: 'Ready to test you', quest: 'Has an errand', broken: 'Needs your help', cold: 'Wants to know you better', tomorrow: 'Test again tomorrow', heard: 'Not met yet', wait: 'More to teach later', lack: 'Not yet', barred: 'Closed to you', never: 'Will never teach you', refuse: 'Turned you away', done: 'Taught you all' }[m.at]);
 
+// Where to find them and when, in words.
+const whereText = (m) => `${esc(m.where)}${m.map !== 'land' ? (REGIONS[m.map] ? ` (${esc(REGIONS[m.map].name)})` : '') : m.x != null ? `, at ${Math.round(m.x)}, ${Math.round(m.z)}` : ''}.${m.hours ? ` Usually to be found there ${esc(m.hours)}.` : ''}`;
+
 export function installMentorPage(UI) {
   UI.prototype.tab_mentors = function (body) {
     const g = this.g, all = roll(g).sort((a, b) => (a.lost ? 1 : 0) - (b.lost ? 1 : 0) || (ORDER[a.at] ?? 5) - (ORDER[b.at] ?? 5) || a.name.localeCompare(b.name));
@@ -38,7 +41,7 @@ export function installMentorPage(UI) {
     this.bind(body, '[data-mt]', (d, node) => {
       const m = all.find((x) => x.id === d.mt), here = m.map === (g.city?.region || 'land');
       this.statPop(node, `<div class="stp-h">${icon('user')} ${esc(m.name)}</div><div class="stp-v">${esc(m.cls)}</div>
-        <p class="stp-d">${esc(m.where)}${m.map !== 'land' ? (REGIONS[m.map] ? ` (${esc(REGIONS[m.map].name)})` : '') : m.x != null ? `, at ${Math.round(m.x)}, ${Math.round(m.z)}` : ''}.${m.hours ? ` Usually to be found there ${esc(m.hours)}.` : ''}</p>
+        <p class="stp-d">${whereText(m)}</p>
         ${m.lost ? `<p class="warn">${esc(m.lost.why || 'Gone.')}</p>` : `<p>${esc(m.next)}.</p>`}
         <div class="stp-from"><span>${KIND_NAME[KIND(m.id)]}</span>${m.trust != null ? `<span>Trust <b>${m.trust}</b></span>` : ''}${m.wake != null ? `<span>Awakening <b>${m.wake ? 'taught' : 'not yet'}</b></span>` : ''}</div>
         ${here && m.x != null ? '<p class="muted">Marked on your map.</p>' : ''}`, 'fate');
@@ -47,19 +50,33 @@ export function installMentorPage(UI) {
 }
 
 // Their marks on a map: a small star in the colour of what they teach; those with something for you to do are larger.
+const sought = (m) => !m.lost && m.at !== 'done' && m.at !== 'never'; // (nobody who is gone, or has no more to teach you)
+export function mentorStar(ctx, m, x, y, u, k = 1) {
+  const r = (NOW.has(m.at) ? 7 : 5.5) * u * k;
+  ctx.fillStyle = MENTOR_COL[KIND(m.id)]; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.4 * u; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.46 : r; ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); }
+  ctx.closePath(); ctx.stroke(); ctx.fill();
+}
 // at(x, z): where that is on the canvas; u: one CSS pixel in its units; label(name, x, y): optional.
 export function mentorMarks(g, ctx, sc, u, region, label = null) {
   for (const m of roll(g)) {
-    if (m.map !== region || m.x == null || m.lost || m.at === 'done' || m.at === 'never') continue;
-    const x = m.x * sc, y = m.z * sc, r = (NOW.has(m.at) ? 7 : 5.5) * u;
-    ctx.fillStyle = MENTOR_COL[KIND(m.id)]; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.4 * u; ctx.lineJoin = 'round';
-    ctx.beginPath();
-    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.46 : r; ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); }
-    ctx.closePath(); ctx.stroke(); ctx.fill();
+    if (m.map !== region || m.x == null || !sought(m)) continue;
+    const x = m.x * sc, y = m.z * sc;
+    mentorStar(ctx, m, x, y, u);
     if (label) { ctx.strokeStyle = '#000'; ctx.lineWidth = 3 * u; label(m.name, x, y); }
   }
 }
+// For the Chronicle's map (ui.js tab_chronicle): those on the borderlands with a spot of their own ({ here }), and those in
+// the lands beyond it ({ far }: each with `land`, the land whose road leads there). The ones with something for you first.
+export function mentorsToFind(g) {
+  const all = roll(g).filter(sought).sort((a, b) => (ORDER[a.at] ?? 5) - (ORDER[b.at] ?? 5) || a.name.localeCompare(b.name));
+  return { here: all.filter((m) => m.map === 'land' && m.x != null),
+    far: all.map((m) => ({ ...m, land: m.map === 'holy_north' ? 'holy' : REGIONS[m.map] ? m.map : null })).filter((m) => m.land) };
+}
+// What the Chronicle says of the one you picked.
+export const mentorAbout = (m) => `<b>${esc(m.name)}</b><small>${esc(m.cls)} · ${KIND_NAME[KIND(m.id)]}</small><p>${whereText(m)[0].toUpperCase() + whereText(m).slice(1)}</p><p>${esc(m.next)}.${m.trust != null ? ` Trust ${m.trust}.` : ''}</p>`;
 export const mentorLegend = (g, region) => {
-  const n = roll(g).filter((m) => m.map === region && m.x != null && !m.lost && m.at !== 'done' && m.at !== 'never').length;
+  const n = roll(g).filter((m) => m.map === region && m.x != null && sought(m)).length;
   return n ? el('p', 'muted', `Stars: ${n === 1 ? 'the mentor' : `${n} mentors`} you know of here (<span style="color:${MENTOR_COL.base}">base jobs</span>, <span style="color:${MENTOR_COL.adv}">advancements</span>, <span style="color:${MENTOR_COL.race}">racial lines</span>). More under Adventure, Mentors.`) : null;
 };

@@ -236,6 +236,12 @@ test('unanswered invitations expire and late acceptance cannot start another fig
   assert.deepEqual(results,[[]]);
 });
 
+test('a mentor\'s duel test is taken alone: nobody in the party is asked into it', () => {
+  const { g, b, sent } = invitationFixture();
+  assert.equal(b.rally({ solo: true, meta: { duel: true, spar: true, solo: true, mentor: 'jb_warrior' } }, () => {}), false);
+  assert.deepEqual([sent.length, g.mode === 'rally'], [0, false]);
+});
+
 test('both sides of live PvP can invite spectators without interrupting the duel',()=>{
   const {b,sent,prompts,handlers}=invitationFixture();
   assert.equal(b.rally({meta:{coopPvp:true}},()=>{}),false);

@@ -1556,7 +1556,8 @@ export class BattleView {
     const cam = this.r.camera;
     const inp = this.g.input;
     // battle clock
-    let bdt = Math.min(dt, 0.05) * this.speed;
+    // (a phone that draws fewer than 20 frames a second still sees a fight at its proper speed: longer steps, not slower blows)
+    let bdt = Math.min(Math.min(Math.max(dt, this.g.frameDt || 0), 0.12) * this.speed, Math.max(0.2, 0.05 * this.speed));
     if (this.freezeT > 0) { this.freezeT -= dt; bdt = 0; } else if (this.slowT > 0) { this.slowT -= dt; bdt *= this.slowK; }
     this.clock += bdt;
     for (let i = this.tweens.length - 1; i >= 0; i--) {

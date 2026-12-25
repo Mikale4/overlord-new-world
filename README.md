@@ -2750,7 +2750,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     whenever they like; the leader can let a member go. If the leader leaves or drops out of the world, the next member
     leads. The co-op panel shows your party.
   - **Fighting together** (`js/game/coopbattle.js`). When any party member starts a fight, every teammate receives an automatic invitation.
-    Available players have 20 seconds to join or decline, including in the Proving Ground and NPC duels.
+    Available players have 20 seconds to join or decline, including in the Proving Ground and NPC duels, but not in a mentor's one-on-one test.
     The fight starts after all replies or 22 seconds. Only players who accept travel to the fight.
     On roads, in estates or in the Tomb, they participate remotely. Live PvP invites teammates to watch.
     Busy or downed players stay out of combat.

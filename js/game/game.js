@@ -343,6 +343,7 @@ export class Game {
       // (never below 0: a frame's time stamp can come before the moment the game was made, and a step back in time
       // runs the physics backwards, through the floor)
       const dt = Math.max(0, Math.min(0.05, (ts - this.last) / 1000));
+      this.frameDt = Math.max(0, (ts - this.last) / 1000); // (as long as it really was: a fight's clock keeps up with it, game/battleview.js)
       this.last = ts;
       const t0 = performance.now();
       try { this.update(dt); } catch (e) { console.error(e); this.ui?.error?.(e); }

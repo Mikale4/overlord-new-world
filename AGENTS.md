@@ -126,6 +126,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Checked with two players, and on a slow phone (#391).** Owner: "do these too". The Page of Unmaking on a companion and in an online world, a mentor's
+  quests and tests taken by two players at once (each has their own quests, trust, finds and result), live ladder matches on a phone slowed to a quarter.
+  Fixed: a mentor's one-on-one test asked the whole party in (`rally`, game/coopbattle.js; every other duel still asks them, as documented). A fight ran
+  slower than it should whenever the screen drew under 20 frames a second: its clock now takes the frame's true length (`frameDt`, game/battleview.js).
 - **All races back in character creation (#390).** Owner: "bring all of the races back to charactrer creation. ive changed my mind on ridding them from it".
   `NEW_RACES` (rpg/moveover.js) is every race, `TREE_RACES` the fifteen with a line of three ways; `raceClass(race)` is the class of their own a race
   begins with (null for a Half-Elf). The rest use the short lines of data/classes.js and data/oldraces.js, which need no mentor. A save that was still asking for

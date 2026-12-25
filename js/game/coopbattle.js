@@ -215,7 +215,8 @@ export class CoopBattle {
     const g = this.g, C = this.C;
     // Public drop-in restrictions don't apply to invited party members.
     // Live PvP has its own two-sided handshake and spectator invitations.
-    if (!C.online || o.meta?.spectate || o.meta?.coopPvp) return false;
+    // A mentor's duel test is taken alone: nobody is asked into it.
+    if (!C.online || o.meta?.spectate || o.meta?.coopPvp || (o.solo && o.meta?.mentor)) return false;
     const keys = C.party.others().map(m => m.key);
     if (!keys.length) return false;
     this.sequence = (this.sequence || 0) + 1;

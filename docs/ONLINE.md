@@ -302,7 +302,7 @@ Solo worlds keep their clock exactly as now. In co-op:
 
 **As built** (`js/game/coopbattle.js`, `tests/coopbattle.test.mjs`):
 - When any party member starts a fight, every teammate receives an automatic invitation.
-  Available players have 20 seconds to join or decline, including in the Proving Ground and NPC duels.
+  Available players have 20 seconds to join or decline, including in the Proving Ground and NPC duels, but not in a mentor's one-on-one test.
   The fight starts after all replies or 22 seconds. Only players who accept travel to the fight.
   On roads, in estates or in the Tomb, they participate remotely. Live PvP invites teammates to watch.
   Busy or downed players stay out of combat. Each one who joins brings the companions with them, the team out on a

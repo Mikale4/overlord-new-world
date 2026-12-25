@@ -9,7 +9,7 @@ import { RACES, RACE_ORDER, ORIGINS } from '../data/races.js';
 import { NEW_RACES } from '../rpg/moveover.js';
 import { CLASSES, BASE_CLASSES, DEED_NAMES } from '../data/classes.js';
 import { ABILITIES, abilityFacts, STATUS_NAMES } from '../data/abilities.js';
-import { abBody, abMeta, kindOf, numbersOf } from './abtext.js';
+import { abBody, abMeta, kindOf, numbersOf, traitText } from './abtext.js';
 import { FAMILY_NAME, rcId } from '../data/raceclass.js';
 import { FORM_OF, CALLING_NAME, CALLING_WHO, CALLING_ORDER } from '../data/callings.js';
 import { ITEMS, RECIPES, RARITY_COLOR, WEAPONS, isEquip, canTemper } from '../data/items.js';
@@ -1264,8 +1264,8 @@ export class UI {
     const tr = [...new Set([...monsterTraits(c.monster, M), ...Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || [])])].filter((t) => TRAITS[t] && !(CH.noHands(c) && HAND_TRAITS.has(t)));
     // its kind's own attacks, what its classes taught it and its passives: in compartments (abShelf, drawn by the sheet)
     return `<h3>How it fights <small class="muted">(tap one for all of it)</small></h3>${M.desc ? `<p class="muted">${esc(M.desc)}</p>` : ''}<div data-abshelf></div>
-      ${tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''}
-      <h3>Classes <small class="muted">(hold one to see every level)</small></h3><p class="muted">Every level makes its own attacks stronger, and each class teaches it what it teaches anyone${CH.noHands(c) ? ': what is done with something held (a bow, a gun, a sword, a staff, a flask) its body cannot use, and is marked so' : ''}. What its kind makes of each kind of training counts too: ${CH.raceFeatures(c).map((f) => esc(ABILITIES[f].name)).join(', ') || 'nothing yet'}.</p>
+      ${tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(traitText(t, c))}</div>`).join('')}</div>` : ''}
+      <h3>Classes <small class="muted">(hold one to see every level)</small></h3><p class="muted">Every level makes its own attacks stronger, and each class teaches it what it teaches anyone${CH.noHands(c) ? ' in a form of its own, for claws, teeth and hide (what needs a bow, a gun or a flask it cannot use, and that is marked)' : ''}. What its kind makes of each kind of training counts too: ${CH.raceFeatures(c).map((f) => esc(ABILITIES[f].name)).join(', ') || 'nothing yet'}.</p>
       <div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on" data-hold="${k}"><b>${esc(CH.className(k, c))} ${l}/${CLASSES[k].max}</b></div>`).join('')}</div>`;
   }
   // Out-of-battle casting: pick who receives it when it targets one ally.

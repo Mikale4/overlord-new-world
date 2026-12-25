@@ -3,6 +3,8 @@
 import { ABILITIES, abilityLines } from '../data/abilities.js';
 import * as CH from '../rpg/character.js';
 import { MONSTERS } from '../data/monsters.js';
+import { pawText } from '../data/paws.js';
+import { TRAITS } from '../rpg/traits.js';
 import { monsterAllyUnit } from '../rpg/monsterally.js';
 import { esc } from './dom.js';
 
@@ -27,3 +29,5 @@ export function abBody(id, c = null, s = null, bare = CH.noHands(c)) {
   const A = ABILITIES[id], num = A.kind !== 'passive' && (s || numbersOf(c)), { lines, look } = abilityLines(id, num || null, !c?.equip || bare || CH.fitsHand(c, id), bare);
   return `<div class="ab-tell">${lines.map(([t, how]) => (/:$/.test(t.trim()) ? `<p class="ab-if">${esc(t)}</p>` : `<p class="ab-line">${esc(t)}${how ? `<small>${esc(how)}</small>` : ''}</p>`)).join('')}${look ? `<p class="ab-look">${esc(look.replace(/[.?!…]?$/, (x) => x || '.'))}</p>` : ''}</div>`;
 }
+// a battle trait, as it is told to whoever has it
+export const traitText = (t, c) => (CH.noHands(c) ? pawText(TRAITS[t].desc) : TRAITS[t].desc);

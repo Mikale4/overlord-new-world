@@ -17,6 +17,7 @@ import * as CH from '../rpg/character.js';
 import { RACES } from '../data/races.js';
 import { CLASSES, DEED_NAMES } from '../data/classes.js';
 import { ABILITIES } from '../data/abilities.js';
+import { traitText } from './abtext.js';
 import { MONSTERS, monsterKind } from '../data/monsters.js';
 import * as PER from '../data/personality.js';
 import { OVERHAUL } from '../data/overhaul.js';
@@ -265,7 +266,7 @@ export function installCharSheet(UI) {
         const more = $('[data-more]', panel); // (drawn when it is opened: a picture each)
         more.addEventListener('toggle', () => { if (!more.open || $('.ctiles', more)) return; const w = el('div'); w.innerHTML = this.classGroups(c, rest, true); more.appendChild(w); this.classTiles(w, c, rest); });
       } else if (id === 'traits') {
-        panel.innerHTML = `<div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}${gt}</div>`;
+        panel.innerHTML = `<div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(traitText(t, c))}</div>`).join('')}${gt}</div>`;
         this.bind(panel, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
       } else if (id === 'persona') {
         panel.innerHTML = `${(c.traits || []).map((t) => `<p><b>${esc(PER.PERSONA[t]?.name || t)}.</b> ${esc(PER.PERSONA[t]?.desc || '')}</p>`).join('')}${c.personality ? `<p class="muted">${esc(c.personality)}</p>` : ''}${c.bio ? `<p class="muted">${esc(c.bio)}</p>` : ''}`;

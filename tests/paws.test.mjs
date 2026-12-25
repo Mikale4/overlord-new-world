@@ -14,7 +14,7 @@ const { FOLLOWS } = await import('../js/data/follows.js');
 const { lookOf, SIGN } = await import('../js/data/spellooks.js');
 const { monsterAllyUnit } = await import('../js/rpg/monsterally.js');
 const { Battle } = await import('../js/rpg/combat.js');
-const { abBody, numbersOf } = await import('../js/ui/abtext.js');
+const { abBody, numbersOf, traitText } = await import('../js/ui/abtext.js');
 
 const skip = !OVERHAUL;
 function hamsuke(classes = {}) {
@@ -77,4 +77,6 @@ test('a card counts with the body she fights in, not with a person\'s', { skip }
   assert.match(h, new RegExp(`About ${lo} to `, 'i'));
   assert.match(h, /a normal hit of your claws/);
   assert.match(abBody(CH.raceSwap(c, 'k_woke_up_hungry'), c), /Claw and bite damage \+5%/);
+  assert.match(traitText('block', c), /^25% chance/);
+  assert.match(traitText('block', null), /^With a shield/);
 });

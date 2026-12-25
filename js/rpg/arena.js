@@ -895,14 +895,37 @@ export function flatFloor(cx, cz, y, w = 13, h = 11) {
 export const boutCentre = (grid, mid) => ({ x: Math.floor(mid.x) - grid.ox, z: Math.floor(mid.z) - grid.oz });
 // A bout fought to its end unseen, turn for turn as the battle view plays one that is watched (game/battleview.js
 // advance and watchEnd): the same units, the same order, the bell at BELL rounds unless o.bell is false.
-// { winner: 'a' | 'b', rounds, decision }.
+// { winner: 'a' | 'b', rounds, decision, turns, n (how many walked out) }. o.every, o.mark(bt): the battle as it stands,
+// shown every so many turns (the Ranked Ladder's live matches, game/pglive.js, are taken up from these).
 export function fightOut(bt, o = {}) {
   const n = bout2(bt);
+  let next = o.every || Infinity;
   for (let guard = 0; guard < 6000 && bt.state === 'active'; guard++) {
     if (o.bell !== false && bt.turn >= BELL * n) break;
     boutTurn(bt);
+    if (bt.turn >= next && bt.state === 'active') { next = bt.turn + o.every; o.mark(bt); }
   }
   return boutEnd(bt, n);
+}
+// A bout fought on from where it stands to turn `to` (or its end, if that comes first), unseen. False: it is over.
+export function fightOn(bt, to, n = bout2(bt)) {
+  for (let guard = 0; guard < 6000 && bt.state === 'active' && bt.turn < Math.min(to, BELL * n); guard++) boutTurn(bt);
+  return bt.state === 'active' && bt.turn < BELL * n;
+}
+export async function fightOnSliced(bt, to, n = bout2(bt), slice = 12) {
+  let t = Date.now();
+  for (let guard = 0; guard < 6000 && bt.state === 'active' && bt.turn < Math.min(to, BELL * n); guard++) {
+    if (Date.now() - t > slice) { await new Promise((r) => setTimeout(r, 0)); t = Date.now(); }
+    boutTurn(bt);
+  }
+  return bt.state === 'active' && bt.turn < BELL * n;
+}
+// A bout on a level floor taken to another level floor, round mid: it goes on just as it would have where it was.
+export function moveFloor(bt, mid) {
+  const G = bt.grid, to = flatFloor(Math.floor(mid.x), Math.floor(mid.z), Math.floor(mid.y), G.w, G.h), up = to.floor[0] - (G.floor ? Math.min(...G.floor) : Math.min(...G.height));
+  G.ox = to.ox; G.oz = to.oz;
+  for (let i = 0; i < G.height.length; i++) { G.height[i] += up; if (G.floor) G.floor[i] += up; }
+  return bt;
 }
 // fightOut a few turns at a time, the page handed back between them (o.slice: milliseconds of turns at a time): the same
 // fight, for one that may be long (high levels can fight to the bell) where nothing may stall the page.
@@ -916,7 +939,7 @@ export async function fightOutSliced(bt, o = {}) {
   }
   return boutEnd(bt, n);
 }
-const bout2 = (bt) => bt.units.filter((u) => /_[ab]$/.test(u.uid)).length;
+export const bout2 = (bt) => bt.units.filter((u) => /_[ab]$/.test(u.uid)).length;
 export function boutTurn(bt) {
   const u = bt.next(); bt.events.length = 0;
   if (!u || !u.alive || bt.cur !== u) return;
@@ -926,7 +949,7 @@ function boutEnd(bt, n) {
   const mine = (k) => bt.units.filter((u) => u.uid.endsWith('_' + k));
   const hp = (us) => us.reduce((t, u) => t + (u.alive ? u.hp / u.maxHp : 0), 0);
   const st = bt.state, winner = st === 'victory' ? 'a' : st === 'defeat' ? 'b' : hp(mine('a')) >= hp(mine('b')) ? 'a' : 'b';
-  return { winner, rounds: boutRounds(bt.turn, n), decision: st === 'active', tally: boutTally(bt) };
+  return { winner, rounds: boutRounds(bt.turn, n), decision: st === 'active', turns: bt.turn, n, tally: boutTally(bt) };
 }
 // What a bout teaches those of side a who fought it, for them to keep (game/pground.js learned: a bout of the Ranked
 // Ladder is fought by copies of your people): fell, the kinds of monster of side b that went down in it (not anything

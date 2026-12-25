@@ -519,7 +519,8 @@ function lupusOnDarkness(S) {
 // (the Eight Fingers' underling).
 // since: a team the story has not made yet in your world is not there either (Enri's goblins before the horn)
 const SINCE = { goblins: (S) => !!S.flags?.['carne.goblins'] };
-const notYet = (S, T) => !!(S && T.since && !SINCE[T.since](S));
+// (a team built from a match's own list of who is gone, S.sent, game/pground.js houseOf: it is out there, so it is made)
+const notYet = (S, T) => !!(S && !S.sent && T.since && !SINCE[T.since](S));
 const disbanded = (S, T) => notYet(S, T) || T.members.some((m) => m.lead && away(S, m, T)) || T.members.every((m) => m.gen || away(S, m, T));
 const genCache = new Map();
 function genChar(T, m) {

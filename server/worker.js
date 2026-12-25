@@ -315,7 +315,8 @@ export function pgFace(c) {
 // A row as others see it.
 const pgPublic = (k, r) => ({ key: k, name: r.name, lvl: r.lvl, r: r.r, w: r.w, l: r.l, at: r.at, sum: (r.house ? r.sum : pgFour(r.sum, (s) => s.l)) || [], ...(r.house ? { house: 1, g: r.g || 0, ph: pgAppetite(k) } : {}) });
 // A side of a bout as the game gets it: an account's party as entered, or a house team (built by the game from its id).
-const houseSide = (k, r) => ({ house: k.slice(2), name: r.name, lvl: r.lvl, sum: r.sum || [], g: r.g || 0 });
+// g: how often it had been beaten when the bout was made, where that is not what it is now.
+const houseSide = (k, r, g = r.g) => ({ house: k.slice(2), name: r.name, lvl: r.lvl, sum: r.sum || [], g: g || 0 });
 // Chores (house teams' challenges) given out and never reported are dropped, with no change to anyone.
 function choresClean(L, now) { for (const [id, c] of Object.entries(L.chores || {})) if (now - c.at >= PG_TTL) delete L.chores[id]; }
 // A house team's challenge settled (a is the house team that challenged, b who it challenged): ratings, records and
@@ -348,33 +349,60 @@ export function pgRounds(L, now = Date.now()) {
   L.hour = Math.max(L.hour, H - 1);
   return n;
 }
-// How many challenges are waiting to be fought on a ladder, without changing it.
+// How many challenges are waiting to be fought on a ladder, without changing it; and how many of them are owed, from
+// hours nobody was playing to fight them in.
+const pgAhead = (L, now) => { const M = { hour: L.hour, rows: Object.fromEntries(Object.entries(L.rows || {}).filter(([, r]) => r.house).map(([k, r]) => [k, { ...r }])) }; return [pgRounds(M, now), M]; };
+export const pgOwed = (L, now = Date.now()) => pgAhead(L, now)[0];
 export function pgDue(L, now = Date.now()) {
-  const M = { hour: L.hour, rows: Object.fromEntries(Object.entries(L.rows || {}).filter(([, r]) => r.house).map(([k, r]) => [k, { ...r }])) }, H = pgHour(now);
-  return pgRounds(M, now) + Object.entries(M.rows).reduce((n, [k, r]) => n + (r.out || !r.lvl ? 0 : Math.max(0, pgAppetite(k) - madeIn(r, H))), 0);
+  const [owed, M] = pgAhead(L, now), H = pgHour(now);
+  return owed + Object.entries(M.rows).reduce((n, [k, r]) => n + (r.out || !r.lvl ? 0 : Math.max(0, pgAppetite(k) - madeIn(r, H))), 0);
 }
 // Up to n challenges for the asking game (by) to fight, one house team each: of those with challenges owed or left this
 // hour and none being fought, the ones with the most waiting first (a tie at random), each against whoever the ladder
-// matches it with in its tier.
-export function pgHand(L, by, n, now = Date.now(), rnd = Math.random) {
-  const H = pgHour(now), out = [];
+// matches it with in its tier. owed: only teams with challenges owed (the game fights these out at once; the others run
+// on a clock, to be watched: pgLive. So no team is in two of those at once, and the matches handed out together walk out
+// one after another, PG_STEP apart).
+// world: how the story stands in the asking game: skip, the house teams that are not there (disbanded, all of them in a
+// player's service, or not made yet), left out; w, those of the story's people who are not in their teams, kept with a
+// match of two house teams so that every game that shows it sends out the same people.
+export const PG_STEP = 7000;
+export function pgHand(L, by, n, now = Date.now(), rnd = Math.random, owed = false, world = {}) {
+  const H = pgHour(now), out = [], no = new Set((world.skip || []).map((id) => 'h~' + id));
   L.chores ||= {};
-  const busy = new Set(Object.values(L.chores).map((c) => c.a));
-  const due = Object.entries(L.rows).filter(([k, r]) => r.house && !r.out && r.lvl && !busy.has(k))
+  const busy = new Set(Object.values(L.chores).map((c) => c.a)), on = new Set(owed ? [] : Object.values(L.chores).filter((c) => !c.quick).flatMap((c) => [c.a, c.b]));
+  const due = Object.entries(L.rows).filter(([k, r]) => r.house && !r.out && r.lvl && !busy.has(k) && !no.has(k) && (!owed || r.owe > 0))
     .map(([k, r]) => [k, (r.owe || 0) + Math.max(0, pgAppetite(k) - madeIn(r, H)), rnd()]).filter(([, w]) => w > 0).sort((x, y) => y[1] - x[1] || x[2] - y[2]);
   for (const [a] of due) {
     if (out.length >= n) break;
+    if (on.has(a)) continue;
     // a player's defence: not by an owed challenge, nor more than PG_DEF_H times in an hour
     const full = (r) => !r.house && (L.rows[a].owe > 0 || (r.dh === H && r.dc >= PG_DEF_H));
-    const b = pgPick(Object.fromEntries(Object.entries(L.rows).filter(([k, r]) => k === a || !full(r))), a, rnd);
+    const b = pgPick(Object.fromEntries(Object.entries(L.rows).filter(([k, r]) => k === a || !(on.has(k) || no.has(k) || full(r)))), a, rnd);
     if (!b) continue;
     const B = L.rows[b];
     if (!B.house) { if (B.dh !== H) { B.dh = H; B.dc = 0; } B.dc++; }
-    const c = { id: now.toString(36) + rand(4), a, b, seed: (crypto.getRandomValues(new Uint32Array(1))[0] >>> 1) || 1, at: now, by };
+    const c = { id: now.toString(36) + rand(4), a, b, seed: (crypto.getRandomValues(new Uint32Array(1))[0] >>> 1) || 1, at: now + (owed ? 0 : out.length * PG_STEP), by };
+    // both as they stand now, so that every game that looks at this match later sees the same two teams (pgLive)
+    c.ag = L.rows[a].g || 0; if (B.house) c.bg = B.g || 0; else c.bt = B.at || 0;
+    if (owed) c.quick = 1;
+    if (B.house && world.w?.length) c.w = world.w;
     L.chores[c.id] = c;
+    if (!owed) on.add(a).add(b);
     out.push(c);
   }
   return out;
+}
+// (owner's request) The matches being fought on a ladder now, for anyone of its world to watch (js/game/pglive.js): both
+// teams as the board shows them, and when it started (at). mine: the asking player's game is the one that fights it and
+// will report it. Not the owed ones fought out at once, nor one whose game went away (PG_TTL).
+export function pgLive(L, key, now = Date.now()) {
+  const out = [];
+  for (const c of Object.values(L.chores || {})) {
+    const A = L.rows[c.a], B = L.rows[c.b];
+    if (c.quick || c.ag === undefined || !A || !B || now - c.at >= PG_TTL) continue;
+    out.push({ id: c.id, at: c.at, ...(c.by === key ? { mine: 1 } : {}), ...(c.w ? { w: c.w } : {}), a: { ...pgPublic(c.a, A), g: c.ag }, b: { ...pgPublic(c.b, B), ...(B.house ? { g: c.bg || 0 } : {}) } });
+  }
+  return out.sort((x, y) => y.at - x.at);
 }
 // A challenge as the game that fought it reports it: x = { id, won (whether the house team won), rounds, decision }, or
 // { id, void: true } (no one was left in the house team: everyone in it is in the defender's service).
@@ -447,10 +475,19 @@ export async function provingGround(gh, key, path, M, req, url) {
     // every tier's top thirty; top, rank and count are your own tier's
     const tiers = PG_TIERS.map((T, i) => { const list = all.filter(([, r]) => pgTier(r.r) === i); return { id: T.id, name: T.name, lo: T.lo, hi: PG_TIERS[i + 1] ? PG_TIERS[i + 1].lo - 1 : null, count: list.length, top: list.slice(0, 30).map(([k, r]) => pgPublic(k, r)) }; });
     // the house teams' challenges: how many are waiting to be fought, now (pgRounds counts the hours gone by)
-    const round = { every: PG_HOUR, due: f ? pgDue(f.json, now) : 0 };
+    const round = { every: PG_HOUR, due: f ? pgDue(f.json, now) : 0, owed: f ? pgOwed(f.json, now) : 0 };
     // every house team's standing, for the teams met in the world (game/wteams.js): rating, record, growth and tier
     const houses = Object.fromEntries(all.filter(([k, r]) => r.house).map(([k, r]) => [k.slice(2), { r: r.r, w: r.w, l: r.l, g: r.g || 0, lvl: r.lvl, tier: pgTier(r.r) }]));
-    return { ver: 1, bouts: PG_BOUTS, ttl: PG_TTL, season: { n: f?.json.season || PG_SEASON, at: f?.json.seasonAt || null, houseAt: f?.json.houseAt || null }, house: f?.json.house?.ver || 0, houses, me: R ? { ...pgPublic(key, R), out: !!R.out, n: R.n || 0, hist: R.hist || [], open: R.open ? { id: R.open.id, opp: R.open.opp, oppName: R.open.oppName, at: R.open.at } : null } : null, rank, count: mine.length, top: mine.slice(0, 30).map(([k, r]) => pgPublic(k, r)), tier: t, tiers, round };
+    return { ver: 1, now, live: f ? pgLive(f.json, key, now) : [], bouts: PG_BOUTS, ttl: PG_TTL, season: { n: f?.json.season || PG_SEASON, at: f?.json.seasonAt || null, houseAt: f?.json.houseAt || null }, house: f?.json.house?.ver || 0, houses, me: R ? { ...pgPublic(key, R), out: !!R.out, n: R.n || 0, hist: R.hist || [], open: R.open ? { id: R.open.id, opp: R.open.opp, oppName: R.open.oppName, at: R.open.at } : null } : null, rank, count: mine.length, top: mine.slice(0, 30).map(([k, r]) => pgPublic(k, r)), tier: t, tiers, round };
+  }
+  // one of the matches being fought now (pgLive), with all a game needs to see the very same fight: both sides as they
+  // were when it was made, and its seed
+  if (path === '/pg/live' && M === 'GET') {
+    const L = (await gh.readJSON(LADDER))?.json, c = L?.chores?.[String(url.searchParams.get('id') || '')];
+    if (!c || c.quick || c.ag === undefined || now - c.at >= PG_TTL || !L.rows[c.a] || !L.rows[c.b]) throw new Fail(410, 'That match is over.');
+    const b = isHouse(c.b) ? houseSide(c.b, L.rows[c.b], c.bg) : await gh.readText(partyPath(c.b)).then((t) => (t ? pgFourParty(JSON.parse(t)) : null));
+    if (!b || (!isHouse(c.b) && c.bt && b.at !== c.bt)) throw new Fail(409, 'The defence in that match has been changed since it began, so it can\'t be shown.');
+    return { now, match: { id: c.id, seed: c.seed, at: c.at, ...(c.by === key ? { mine: 1 } : {}), ...(c.w ? { w: c.w } : {}), a: houseSide(c.a, L.rows[c.a], c.ag), b, bKey: c.b, bName: L.rows[c.b].name } };
   }
   // (owner's ask) the faces of players' fours on the ladder's board (js/ui/pgui.js): for each player asked about (up
   // to 12 at a time; a house team the game draws itself), enough of each of the four they put up to draw them
@@ -577,23 +614,26 @@ export async function provingGround(gh, key, path, M, req, url) {
     }, `Proving Ground: the house's teams (list ${ver})`);
   }
   // the house teams' challenges, for the asking game to fight unseen and report: up to { n } of them (PG_CHORES at most),
-  // each by another house team (pgHand). /pg/chore is the same for one, as older games ask it. None when none is due.
+  // each by another house team (pgHand), or with { owed: true } only of those owed, which are fought out at once.
+  // With { skip, with } the asking game says how the story stands in its world (pgHand). /pg/chore is the same for one, as
+  // older games ask it. None when none is due.
   if ((path === '/pg/chore' || path === '/pg/chores') && M === 'POST') {
-    const one = path === '/pg/chore', b = one ? {} : await body(req, 2048), n = one ? 1 : Math.max(1, Math.min(PG_CHORES, Math.floor(+b.n) || 1));
+    const one = path === '/pg/chore', b = one ? {} : await body(req, 8192), n = one ? 1 : Math.max(1, Math.min(PG_CHORES, Math.floor(+b.n) || 1));
+    const ids = (x) => (Array.isArray(x) ? x.filter((k) => typeof k === 'string' && HOUSE_ID.test(k)).slice(0, 60) : []);
     const got = await pgChange(gh, LADDER, ladderInit, (L) => {
       L.chores ||= {};
       choresClean(L, now);
       const was = L.hour;
       pgRounds(L, now);
-      const list = pgHand(L, key, n, now).map((c) => ({ ...c, A: houseSide(c.a, L.rows[c.a]), B: L.rows[c.b] }));
+      const list = pgHand(L, key, n, now, Math.random, b.owed === true, { skip: ids(b.skip), w: ids(b.with) }).map((c) => ({ ...c, A: houseSide(c.a, L.rows[c.a]), B: L.rows[c.b] }));
       return list.length || L.hour !== was ? list : new Keep([]);
     }, 'Proving Ground: challenges from the house');
     const out = [];
     for (const c of got) {
       const theirs = isHouse(c.b) ? houseSide(c.b, c.B) : await gh.readText(partyPath(c.b)).then((t) => (t ? pgFourParty(JSON.parse(t)) : null));
-      if (theirs) out.push({ id: c.id, seed: c.seed, a: c.A, b: theirs, bKey: c.b, bName: c.B.name });
+      if (theirs) out.push({ id: c.id, seed: c.seed, at: c.at, ...(c.w ? { w: c.w } : {}), a: c.A, b: theirs, bKey: c.b, bName: c.B.name });
     }
-    return one ? { chore: out[0] || null } : { chores: out };
+    return one ? { chore: out[0] || null } : { now, chores: out };
   }
   // a house team beaten in the world, outside the arenas (game/wteams.js): it comes back stronger, as from a defeat on
   // the ladder (houseBeaten), with no change to anyone's rating. Only the made-up teams are met in the world. Each

@@ -3037,6 +3037,21 @@ export class Game {
     this.ui.showHUD();
   }
   // (co-op) into another player's fight: their battle as it stands, played here as on their game (game/coopbattle.js)
+  // Another player's bout on the Ranked Ladder, seen from your side: its floor is laid where you are, on the sand of the
+  // arena whose screen you had open (id) if you are at one, and you take a seat in its stands. (A bout on a level floor
+  // is the same bout on any other.)
+  seatAtBout(b, id = null) {
+    const M = this.world.plan.meta.arena, here = M && id && (M.id || 'arwintar') === id, p = this.player.body.pos;
+    const mid = here ? M.fight : { x: p.x, y: p.y, z: p.z };
+    ARN.moveFloor(b, mid);
+    if (here && M.seats?.length) {
+      const side = M.from || { x: mid.x + 6, z: mid.z }, far = { x: mid.x + (side.x - mid.x) * 4, z: mid.z + (side.z - mid.z) * 4 };
+      const seat = M.seats.reduce((best, s) => (Math.hypot(s.x - far.x, s.z - far.z) < Math.hypot(best.x - far.x, best.z - far.z) ? s : best), M.seats[0]);
+      this.placePlayer(seat, Math.atan2(mid.x - seat.x, mid.z - seat.z));
+      b.meta.arena = id;
+    } else delete b.meta.arena;
+    b.onEnd = () => { if (id && !this.ui.modal) this.ui.openArena(id, null, 'ranked'); };
+  }
   coopEnterBattle(b) {
     if (this.ui.modal) this.ui.close(true);
     if (this.mode === 'dialogue') this.endTalk?.();
@@ -3053,7 +3068,7 @@ export class Game {
       if (e.scenery) continue;
       if (Math.abs(dx) < G.w / 2 + 3 && Math.abs(dz) < G.h / 2 + 3) { e.model.visible = false; e.battleHidden = true; this.hidden.push(e); }
     }
-    this.player.model.visible = false;
+    this.player.model.visible = !!b.meta?.spectate; // (in your seat at a Ranked bout of theirs)
     this.ui.hideHUD();
     if (!b.coop?.watch) this.S.stats.battles++;
     this.battleView.start(b, { resume: true });
@@ -5964,7 +5979,8 @@ export class Game {
   // decision }) settles whatever rides on it. o: { title, nameA, nameB, note, seed, onDone }.
   // Not only the arenas': o.units { a, b } are the two sides as battle units already (the Tomb's Amphitheatre, the
   // workers' night: game/tomb.js), fought on the floor round o.mid, watched from o.seat, and with o.bell false to
-  // the end, with no bell and no judges.
+  // the end, with no bell and no judges. o.battle: a bout already on, taken up where it stands (a live match of the
+  // Ranked Ladder, game/pglive.js; o.live { over(), n }: you may leave it, and it is not skipped before it is over).
   spectateBout(id, A, B, o = {}) {
     const S = this.S, M = this.world.plan.meta.arena;
     this.ui.close?.(true);
@@ -5987,11 +6003,13 @@ export class Game {
     const c = ARN.boutCentre(grid, mid);
     connectGrid(grid, c.x, c.z);
     // the two sides come out at either end of the floor, as in rpg/arena.js simulate
-    const a = o.units ? o.units.a : ARN.foeUnits(A, 'ally', { controlled: false }), b = o.units ? o.units.b : ARN.foeUnits(B, 'enemy');
+    const a = o.battle ? o.battle.units : o.units ? o.units.a : ARN.foeUnits(A, 'ally', { controlled: false }), b = o.battle ? [] : o.units ? o.units.b : ARN.foeUnits(B, 'enemy');
     // (those who are standing in the world already, u.ent, start where they stand, as in a fight of yours)
     const hintAt = (u) => (u.ent ? { x: Math.floor(u.ent.body.pos.x) - grid.ox, z: Math.floor(u.ent.body.pos.z) - grid.oz } : null);
-    const battle = ARN.boutBattle(grid, c, a, b, { hintAt, seed: o.seed ?? ((S.t | 0) ^ 0x5b), title: o.title, sun: o.sun ?? this.battleCtx().sun, noSteal: !!o.noSteal });
-    battle.meta = { ...(id ? { arena: id } : {}), spectate: { nameA: o.nameA || ARN.foeNames(A), nameB: o.nameB || ARN.foeNames(B), note: o.note || '', bell: o.bell !== false, from: o.from || null, play: !!o.play } };
+    const battle = o.battle ? ARN.moveFloor(o.battle, mid) : ARN.boutBattle(grid, c, a, b, { hintAt, seed: o.seed ?? ((S.t | 0) ^ 0x5b), title: o.title, sun: o.sun ?? this.battleCtx().sun, noSteal: !!o.noSteal });
+    battle.meta = { ...(id ? { arena: id } : {}), spectate: { nameA: o.nameA || ARN.foeNames(A), nameB: o.nameB || ARN.foeNames(B), note: o.note || '', bell: o.bell !== false, from: o.from || null, play: !!o.play, live: o.live || null } };
+    if (o.flat) battle.meta.flat = 1; // (it can be drawn on any level floor: game/coopbattle.js, a player watching)
+    if (o.title) battle.title = o.title;
     // (o.play: a bout of yours, not one you watch: side a is yours to move, by hand or on Auto, as in any fight of
     // yours; the Ranked Ladder, game/pground.js fight)
     if (o.play) for (const u of a) u.controlled = true;
@@ -6010,7 +6028,7 @@ export class Game {
       if (Math.abs(dx) < grid.w / 2 + 3 && Math.abs(dz) < grid.h / 2 + 3) { e.model.visible = false; e.battleHidden = true; this.hidden.push(e); }
     }
     this.ui.hideHUD();
-    this.battleView.start(battle);
+    this.battleView.start(battle, o.battle ? { resume: true } : {});
     // the camera starts from your side of the floor
     if (seat) this.battleView.camYaw = this.battleView.camYawT = Math.atan2(seat.x - mid.x, seat.z - mid.z);
   }
@@ -6020,9 +6038,11 @@ export class Game {
     for (const e of this.hidden || []) { e.battleHidden = false; e.model.visible = true; }
     this.hidden = [];
     this.player.model.visible = true;
-    if (this.battle === battle) this.battle = null;
+    if (this.battle === battle || this.battle === battle.coopOf) this.battle = null;
     const sp = battle.meta.spectate;
-    battle.onEnd?.({ winner: sp.winner, rounds: sp.rounds, decision: !!sp.decision, watched: true, tally: ARN.boutTally(battle) });
+    // (another player was watching your bout, and it ended at the bell: that is the judges' to call, not the battle's)
+    if (battle.coop && battle.coop.owner === this.coop?.meKey && battle.state === 'active') this.coop.battle.bye(battle);
+    battle.onEnd?.({ left: !!sp.left, turn: battle.turn, winner: sp.winner, rounds: sp.rounds, decision: !!sp.decision, watched: true, tally: ARN.boutTally(battle) });
     if (this.mode !== 'dead' && this.mode !== 'battle') this.ui.showHUD();
   }
   // What a win paid: coin, marks, fame and any prize, into your purse and the journal.

@@ -807,7 +807,28 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
   Challenges nobody was playing to fight are **owed** (`owe` on the row, `pgRounds`), up to 3 hours' worth a team
   (`PG_OWE_H`), and fought when somebody plays again; until then nothing on the ladder moves. A player's defence is
   challenged at most 3 times an hour (`PG_DEF_H`) and never by an owed challenge. `GET /pg` gives `round: {every, due}`
-  (`due`: how many are waiting). The hourly trigger in `wrangler.jsonc` does nothing any more.
+  (`due`: how many are waiting; `owed`: how many of them are owed). The hourly trigger in `wrangler.jsonc` does nothing any more.
+- **Live matches** (`js/game/pglive.js`, tests/pglive.test.mjs; owner's ask: watch what is being fought now, as on
+  Pokemon Showdown). This hour's challenges run on a clock, so they can be watched; owed ones are still fought at once.
+  - *The save program:* `POST /pg/chores {n}` hands out matches that start one after another (`at`, `PG_STEP` 7 s
+    apart) and in which no team is twice; `{owed: true}` hands out owed challenges only (`quick` on the chore, never
+    listed). `{skip, with}` is how the story stands in the asking game's world: teams that are not there, and those of the story's people
+    who are not in theirs (kept as `w`). The chore keeps both sides' growth (`ag`, `bg`) or the defence's date (`bt`),
+    so every game builds the same two teams. `GET /pg` gives `now` and `live` (`pgLive`); `GET /pg/live?id=` gives
+    a match's sides and seed to any game of the world (410 when it is over, 409 when the defence was changed since).
+  - *The game that asked* keeps about ten going (`LIVE_ON`): it fights each one unseen at once, on the thread, keeping
+    it packed every 48 turns (`rpg/battlepack.js`). The turn a match stands at is its clock's (`LIVE_LEAD` 15 s, then
+    `LIVE_TURN` 1.1 s a turn), the result is reported when that runs out (or, while someone here is watching,
+    when they have seen the end; 13.5 minutes at the latest), at most one write each 30 s. Loaded again, it takes its matches up where
+    their clocks stand.
+  - *Watching* (`LiveLadder.watch`): `boutSeat` takes the match from the last packed turn (another player's game:
+    from the first) to the turn it stands at, on a thread of its own, `ARN.moveFloor` lays its floor on the arena's,
+    and `spectateBout({battle, live})` shows it from there. Same sides, same seed: the end is the one fought unseen.
+  - *Players:* presence carries `bn` (what they are fighting) and `br` (a Ranked bout of theirs). `b.join {watch}` is
+    allowed for a Ranked bout; the watcher's game lays its floor where the watcher is (`seatAtBout`), with the bout's bell
+    and judges.
+  - A save program or a game from before this still works with the other: no `live` in `GET /pg`, no live page, and the
+    house's challenges are fought as they were.
 - **Growth stops:** level 100, the best gear round, and 12 weeks of drills (`DRILL_MAX` in `pghouse.js`) for
   characters; monsters stop at 24 gear steps and 12 of toughness. A team grows, but its tier comes from its rating
   alone.

@@ -304,12 +304,12 @@ test('house teams challenge 1 to 3 times an hour, and no bout of theirs has a re
   assert.equal(pgRounds(L, t0 + 1000), want, 'the same hour again: no more');
   assert.equal(pgRounds(L, t0 + 40 * PG_HOUR), PG_OWE_H * want, 'nearly two days away: three hours\' worth, no more');
   assert.ok(still());
-  // handed out in batches, one bout a team at a time, against anyone in the tier; never an owed one against a player
-  const got = pgHand(L, 'ren', 8, t0 + 40 * PG_HOUR);
+  // handed out in batches to be fought at once (owed; the live matches: tests/pglive), one bout a team at a time, against anyone in the tier; never an owed one against a player
+  const got = pgHand(L, 'ren', 8, t0 + 40 * PG_HOUR, Math.random, true);
   assert.equal(got.length, 8);
   assert.equal(new Set(got.map((c) => c.a)).size, 8, 'eight teams');
   assert.ok(got.every((c) => c.b.startsWith('h~') && c.b !== c.a && c.seed > 0 && c.by === 'ren'));
-  assert.equal(pgHand(L, 'ren', 8, t0 + 40 * PG_HOUR).length, keys.length - 8, 'the rest; those being fought wait');
+  assert.equal(pgHand(L, 'ren', 8, t0 + 40 * PG_HOUR, Math.random, true).length, keys.length - 8, 'the rest; those being fought wait');
   // nothing in the save program can settle a bout by itself
   assert.equal(SRV.pgOdds, undefined);
 });
@@ -327,7 +327,7 @@ test('a batch of challenges: fought by the game that asked, reported together, e
   st = (await call('GET', '/pg', null, T.Alda)).j;
   assert.equal(st.round.due, 3 * want);
   assert.equal(st.top.reduce((n, r) => n + r.w + r.l, 0), 0, 'hours went by and no one won or lost');
-  const { chores } = (await call('POST', '/pg/chores', { n: 99 }, T.Ren)).j;
+  const { chores } = (await call('POST', '/pg/chores', { n: 99, owed: true }, T.Ren)).j;
   assert.equal(chores.length, PG_CHORES, 'so many at a time');
   assert.ok(chores.every((c) => c.a.house && c.b.house && c.seed));
   // only by who fought them; a list with nothing of theirs in it is refused
@@ -348,10 +348,10 @@ test('a batch of challenges: fought by the game that asked, reported together, e
   assert.equal(st.round.due, 3 * want - PG_CHORES);
   assert.equal((await call('POST', '/pg/chores/result', { list }, T.Ren)).status, 409, 'once');
   // taken and never reported: given out again later, and no one the worse
-  const c2 = (await call('POST', '/pg/chores', { n: 2 }, T.Ren)).j.chores;
+  const c2 = (await call('POST', '/pg/chores', { n: 2, owed: true }, T.Ren)).j.chores;
   assert.equal(c2.length, 2);
   Date.now = () => t0 + PG_TTL + 1000;
-  assert.ok((await call('POST', '/pg/chores', { n: 8 }, T.Alda)).j.chores.length === 8);
+  assert.ok((await call('POST', '/pg/chores', { n: 8, owed: true }, T.Alda)).j.chores.length === 8);
   assert.ok(!JSON.parse(GH.files.get(LAD).text).chores[c2[0].id]);
 });
 

@@ -2440,7 +2440,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - The protection is basic, as asked: the repository is public, so anyone could read the saves and the hashes.
     Don't use a password you use anywhere else.
 - **The Ranked Ladder, one for each world, and the Proving Ground** (`js/game/pground.js`, `js/game/pghouse.js`,
-  `js/game/pgwork.js`, `js/ui/pgui.js`, the save program; the full rules in `docs/ONLINE.md`, The Ranked Ladder, as
+  `js/game/pglive.js`, `js/game/pgwork.js`, `js/ui/pgui.js`, the save program; the full rules in `docs/ONLINE.md`, The Ranked Ladder, as
   built). For anyone signed in to an account, in any world (a co-op world or not):
   - **Every world has a Ranked Ladder of its own** (owner's rule), from the world's first day: no one from any other
     world is on it. A co-op world's ladder is shared by everyone who plays that world. A single-player world's ladder
@@ -2471,6 +2471,18 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     account on each world's ladder, days in UTC), so in practice every ranked fight you can take in a day pays; a bout found and not fought
     within 15 minutes counts as a loss. The tab shows your rating, your place, how many of today's fights still pay
     fame, your last bouts (and those others fought against your defence) and the top thirty.
+  - **Live matches** (`js/game/pglive.js`; owner's ask, after Pokemon Showdown: "I can just click on who's fighting
+    right now"). The tab has two pages: The ladder, and **Live matches**: what is being fought on this world's ladder
+    at this moment, the house's teams against each other and against players' defences (yours first), each with both
+    fours' faces, tiers, levels and the round it is in. **Watch** puts you in the stands at the turn the match has
+    reached, and you see the rest of that very fight; **Stop watching** leaves it, and it goes on without you (it can
+    be skipped to its end only once its own time has run out). In an online world everyone sees the same matches, and
+    **Players fighting now** lists the players in a fight: a player's own Ranked bout can be watched from any arena,
+    any other fight of theirs when you are near it. The board marks a team that is in a match **live**, and
+    the last ten matches to end while you play are listed under Just finished. A match runs on a real clock (its teams walk out for
+    15 seconds, then a turn every 1.1 seconds: a few minutes for most, twelve for the longest), about ten at once,
+    and its result reaches the ladder only when it is over. A story team that is not there in your world (not made
+    yet, disbanded, or all of them with you) sits out.
   - **The board.** Each tier's top thirty are cards, twelve to a page (a button for each twelve; it opens on the
     page you are on): the team's place, name, rating, wins and losses and level, and the faces of its four, drawn
     from their own models. A house team's faces are drawn by the game; a player's come from the four they put up
@@ -6487,7 +6499,8 @@ js/ui/                   all menus and screens, the mini-map and town maps (mini
                          (coopui.js: the co-op panel, the player menu, prompts between players; menuhub.js: the menu's hub of pictures, its
                          groups of pages and Back; charsheet.js: the Character page as bars and boxes), the arenas'
                          Ranked Ladder tab (pgui.js; its game side is
-                         js/game/pground.js, the house's teams js/game/pghouse.js, unseen bouts js/game/pgwork.js)
+                         js/game/pground.js, the house's teams js/game/pghouse.js, live matches js/game/pglive.js, unseen bouts
+                         js/game/pgwork.js)
 js/net/link.js           online co-op's connections (PeerJS) and the list of open worlds (MQTT)
 js/cine/                 the cinematic and world-event engine: scene format and validator (format.js), compiler
                          (compile.js), player (player.js), ground changes (terrain.js), registry (registry.js), world

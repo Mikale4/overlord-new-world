@@ -126,6 +126,15 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Ranked Ladder: live matches, to watch (#387).** Owner: "You know in Pokemon Showdown where you can watch live
+  matches ... I can just click on who's fighting right now. ... I can look at NPC teams fighting other NPC teams. ... Or
+  it can be that a player is also fighting another team. ... I want battles that are happening." A second page in the
+  Ranked Ladder tab (`js/ui/pgui.js` liveHTML; `js/game/pglive.js` LiveLadder): the house's challenges run on a real
+  clock now, each fought unseen once by the engine (packed every 48 turns) and shown from the turn it stands at; the result is
+  reported when its time is up. Same fight on every game of the world (sides, growth and seed kept on the chore).
+  Players' own Ranked bouts can be watched too (`br` in presence, `seatAtBout`). Rules and calls: docs/ONLINE.md "Live
+  matches". Found on the way: a house team sent out with a `with` list counted Enri's goblin troop as not made yet, so it
+  went out with nobody in it and lost every match (`S.sent` in pghouse.js notYet). Tests: pglive.
 - **Online: shared fights lost what sets off the new class passives.** Found while building the Ranked Ladder's live
   matches: a battle packed for another player's game (`js/game/coopbattle.js` pack) turned `b.kn`, a Set, into an empty
   object, and the first passive that asked for it threw. Packing is its own module now, `js/rpg/battlepack.js`: sets,

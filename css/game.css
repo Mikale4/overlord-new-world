@@ -1034,6 +1034,31 @@ table.pgtop tr.ok td { color: var(--good, #9fd89f); }
 .pg-who.on { border-color: var(--gold); background: rgba(216,180,106,0.12); }
 .pg-who:disabled { opacity: 0.45; cursor: default; }
 @media (max-width: 520px) { .pg-av.big { width: 64px; height: 64px; font-size: 22px; } .pg-four { gap: 4px; } .pg-pick { grid-template-columns: 1fr 1fr; } }
+/* the Ranked Ladder's live matches (ui/pgui.js, game/pglive.js) */
+.pgsub { gap: 6px; margin: 0 0 8px; }
+.pgl-n { margin-left: 5px; font-family: var(--ui); }
+.pgtiers .btn.primary small { color: inherit; opacity: 0.75; }
+.pgl-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #ff4a3d; box-shadow: 0 0 0 0 rgba(255,74,61,0.6); animation: pgl-beat 1.6s infinite; vertical-align: 1px; }
+@keyframes pgl-beat { 70% { box-shadow: 0 0 0 7px rgba(255,74,61,0); } 100% { box-shadow: 0 0 0 0 rgba(255,74,61,0); } }
+@media (prefers-reduced-motion: reduce) { .pgl-dot { animation: none; } }
+.pgl { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 8px; margin: 6px 0 12px; }
+.pgl-card { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px 8px; align-items: center; padding: 9px 11px; border-radius: 12px; border: 1px solid #4a3a55; background: linear-gradient(180deg, rgba(60,42,84,0.42), rgba(16,12,24,0.6)); }
+.pgl-card.me { border-color: var(--gold); }
+.pgl-card.one { grid-template-columns: minmax(0, 1fr) auto; }
+.pgl-side { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pgl-vs ~ .pgl-side { align-items: flex-end; text-align: right; }
+.pgl-side b { max-width: 100%; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pgl-side small { font-size: 11px; color: var(--muted); }
+.pgl-side .pg-av { width: 32px; height: 32px; font-size: 12px; }
+.pgl-vs { font-family: var(--display); font-size: 17px; color: var(--gold2, #ffe39a); text-shadow: 0 0 10px rgba(255,180,80,0.45); }
+.pgl-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+.pgl-card.one .pgl-foot { grid-column: auto; }
+.pgl-foot .btn { margin-left: auto; }
+.pgl-live { font-size: 12px; white-space: nowrap; }
+.pgl-mine { color: var(--gold2, #ffe39a); }
+.pglb-live { display: inline-block; margin-left: 6px; vertical-align: 1px; font-style: normal; font-size: 9px; font-weight: 700; padding: 0 5px; border-radius: 4px; color: #fff; background: #b3261e; }
+.pgl-go { display: block; margin-top: 6px; font-size: 12px; color: var(--gold2, #ffe39a); text-decoration: underline; cursor: pointer; }
+@media (max-width: 420px) { .pgl { grid-template-columns: minmax(0, 1fr); } .pgl-card { padding: 8px; } .pgl-side .pg-av { width: 28px; height: 28px; } }
 /* the Ranked Ladder's board: teams as cards with their four's faces, twelve to a page */
 .pglb { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 6px 0; }
 .pglb-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 6px 7px; border-radius: 10px; border: 1px solid #3d3226; background: rgba(0,0,0,0.22); color: var(--text); text-align: left; cursor: pointer; font: inherit; }

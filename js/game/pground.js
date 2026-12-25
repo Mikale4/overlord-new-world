@@ -32,6 +32,7 @@ import { ITEMS } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import * as CH from '../rpg/character.js';
 import * as ARN from '../rpg/arena.js';
+import { unpackBattle } from '../rpg/battlepack.js';
 import { kitUnits } from './coopaway.js';
 import { fmtCoins } from '../core/math.js';
 import * as LR from '../rpg/lair.js';
@@ -39,6 +40,7 @@ import { MONSTERS } from '../data/monsters.js';
 import { ABILITIES } from '../data/abilities.js';
 import { absorb } from '../sim/rimuru.js';
 import { dayOf } from '../sim/time.js';
+import { LiveLadder } from './pglive.js';
 import { houseKnown, houseStory, HOUSE_VER, houseRows, houseTeam, houseMonUnits, emptyFor, withIds } from './pghouse.js';
 
 export const PG_ARENA = 'erantel';
@@ -113,7 +115,7 @@ export const attackKeys = (g) => pickChars(g, g.S.pgAtk).map((c) => keyOf(g, c))
 // side.g defeats (pghouse.js growth).
 export function houseOf(g, side) {
   const ids = Array.isArray(side.with) ? Object.fromEntries(side.with.map((k) => [k, true])) : null;
-  const you = ids ? { companions: ids, houseGone: ids } : g.S;
+  const you = ids ? { companions: ids, houseGone: ids, sent: true } : g.S;
   return houseTeam(side.house, you, side.g || 0);
 }
 export function sideUnits(g, side, key, as) {
@@ -142,6 +144,7 @@ function pgThread() {
   try { W = new Worker(new URL('./pgwork.js', import.meta.url), { type: 'module' }); } catch { W = false; return null; }
   W.onmessage = (e) => {
     const p = wWait.get(e.data?.id);
+    if (p && e.data.mark) { p.mark?.(e.data.mark); return; }
     if (p) { wWait.delete(e.data.id); if (e.data.err) p.no(new Error(e.data.err)); else p.ok(e.data.r); }
     if (!wWait.size) { clearTimeout(wTimer); wTimer = setTimeout(() => { if (!wWait.size && W) { W.terminate(); W = null; } }, 90000); }
   };
@@ -149,16 +152,36 @@ function pgThread() {
   W.onerror = (e) => { e?.preventDefault?.(); const ps = [...wWait.values()]; wWait.clear(); W?.terminate?.(); W = false; for (const p of ps) p.no(Object.assign(new Error('no thread'), { code: 'thread' })); };
   return W;
 }
-export async function boutAway(g, a, b, seed) {
+// o.every, o.mark({ turn, P }): the battle packed every so many turns, as it goes (game/pglive.js).
+export async function boutAway(g, a, b, seed, o = {}) {
   const w = pgThread();
   if (w) {
     clearTimeout(wTimer);
     const you = Object.keys(g.S?.companions || {});
-    try { return await new Promise((ok, no) => { const id = ++wSeq; wWait.set(id, { ok, no }); w.postMessage({ id, a, b, seed, you }); }); } catch (e) { if (e.code !== 'thread') throw e; }
+    try { return await new Promise((ok, no) => { const id = ++wSeq; wWait.set(id, { ok, no, mark: o.mark }); w.postMessage({ id, a, b, seed, you, every: o.mark ? o.every : 0 }); }); } catch (e) { if (e.code !== 'thread') throw e; }
   }
   const A = sideUnits(g, a, 'pga', 'ally'), B = sideUnits(g, b, 'pgb', 'enemy');
   await new Promise((r) => setTimeout(r, 0));
   return ARN.fightOutSliced(ARN.boutStart(PG_MID, A, B, { seed, noSteal: true }));
+}
+// A match taken to the turn it stands at (to), from the last time it was packed before that (from) or from its start: as
+// a battle ready to be watched, or null if it is over by then. n: how many walked out, where it is known. On a thread of its own (the ladder's own may be busy with
+// a long bout), or here, a few turns at a time.
+export async function boutSeat(g, a, b, seed, to, from = null, n = undefined) {
+  if (typeof Worker !== 'undefined' && typeof window !== 'undefined' && W !== false) {
+    let w = null;
+    try {
+      w = new Worker(new URL('./pgwork.js', import.meta.url), { type: 'module' });
+      const r = await new Promise((ok, no) => {
+        w.onmessage = (e) => (e.data.err ? no(new Error(e.data.err)) : ok(e.data.r));
+        w.onerror = (e) => { e?.preventDefault?.(); no(Object.assign(new Error('no thread'), { code: 'thread' })); };
+        w.postMessage({ id: 1, a, b, seed, you: Object.keys(g.S?.companions || {}), seat: to, from, n });
+      });
+      return r.on ? unpackBattle(JSON.parse(r.P), g) : null;
+    } catch (e) { if (e.code !== 'thread') throw e; } finally { w?.terminate(); }
+  }
+  const bt = from ? unpackBattle(JSON.parse(from), g) : ARN.boutStart(PG_MID, sideUnits(g, a, 'pga', 'ally'), sideUnits(g, b, 'pgb', 'enemy'), { seed, noSteal: true });
+  return (await ARN.fightOnSliced(bt, to, n)) ? bt : null;
 }
 // What a party holds that this game doesn't know (a newer version entered it), or null.
 export function unknownIn(kit) {
@@ -182,7 +205,7 @@ export function ladderWorld(S) {
 export class ProvingWorlds {
   constructor(g) {
     this.g = g;
-    this.st = null;      // the ladder and your place on it (GET /pg)
+    this.st = null;      // the ladder and your place on it (GET /pg), with the matches being fought now (st.live)
     this.trade = null;   // the trading post (GET /pg/trade)
     this.bout = null;    // a bout found: { bout, mine, theirs }
     this.err = '';
@@ -191,8 +214,9 @@ export class ProvingWorlds {
     this.asked = 0;     // when the ladder was last asked
     this.at = PG_ARENA; // the arena a bout is fought from
     this.auto = typeof window !== 'undefined'; // the house teams' bouts fought on their own as you play (not in the tests)
-    if (this.auto) setInterval(() => this.work(), WORK_TICK);
     this.listeners = new Set();
+    this.live = new LiveLadder(this); // the matches being fought now, to watch (game/pglive.js)
+    if (this.auto) setInterval(() => this.tick(), WORK_TICK);
   }
   emit() { for (const f of this.listeners) { try { f(); } catch (e) { console.error(e); } } }
   relay() { const c = this.g.cloud; return c?.account && c.backend?.kind === 'relay' ? c.backend : null; }
@@ -277,7 +301,10 @@ export class ProvingWorlds {
   // of its own (boutAway), resting after each bout as long as it took, so it never has more than half of one core; a
   // browser without threads does one a minute instead. Only in a world whose ladder has been opened. n: how many at a
   // time. Returns how many were fought.
-  async work(n = WORK_BATCH) {
+  // o.owed: only the challenges owed from hours nobody was playing in, fought out at once so the ladder catches up; the
+  // hour's own run on a clock, to be watched (game/pglive.js). A save program that knows nothing of live matches: all of
+  // them, as before.
+  async work(n = WORK_BATCH, o = {}) {
     const g = this.g;
     if (this.working || Date.now() < (this.workAt || 0) || this.busy || !g.S || this.why()) return 0;
     const w = ladderWorld(g.S), here = () => g.S && ladderWorld(g.S) === w;
@@ -293,28 +320,59 @@ export class ProvingWorlds {
       if (!this.st.house || this.st.round?.due === undefined) return 0; // never opened here; or a save program from before this
       await this.house();
       const alone = this.auto && !pgThread();
-      const got = (await this.req('POST', '/pg/chores', { n: alone ? 1 : n }))?.chores || [], list = [];
+      const got = (await this.req('POST', '/pg/chores', { n: alone ? 1 : n, ...(o.owed ? { owed: true } : {}), ...this.storyNow() }))?.chores || [], list = [];
       if (got.length) wait = alone ? 60000 : 0;
       const t0 = Date.now();
       for (const C of got) {
         if (!here()) return done; // another world loaded: these are given out again later
         if (Date.now() - t0 > 10 * 60000) break; // (a slow device: the rest are given out again, PG_TTL)
-        if (C.b?.kit && unknownIn(C.b.kit)) continue; // a party this version can't build: left for a newer game to fight
-        if ([C.a, C.b].some((x) => x?.house && !houseKnown(x.house))) continue; // nor a house team it doesn't know
-        // the house team as the defender's world has it (without the story's people in their service); two house teams
-        // whole
-        const a = { ...C.a, with: C.b?.house ? [] : C.b?.with || [] }, b = C.b?.house ? { ...C.b, with: [] } : C.b;
-        // (only a story team can be all in someone's service; the sides are built on the thread, never here)
-        if (C.b?.kit && houseStory(C.a.house) && houseOf(g, a).empty) { list.push({ id: C.id, void: true }); continue; } // all of them are theirs
-        const t = Date.now(), res = await boutAway(g, a, b, C.seed);
+        const Z = this.sidesOf(C);
+        if (!Z) continue;
+        if (Z.empty) { list.push({ id: C.id, void: true }); continue; }
+        const res = await this.unseen(Z.a, Z.b, C.seed);
         list.push({ id: C.id, won: res.winner === 'a', rounds: res.rounds, decision: !!res.decision });
         done++;
-        if (this.auto) await new Promise((r) => setTimeout(r, Math.max(1500, Date.now() - t)));
       }
       if (list.length && here()) await this.req('POST', '/pg/chores/result', { list, game: PG_GAME });
     } catch (e) { console.warn('house bouts', e); wait = WORK_IDLE; } finally { this.working = false; this.workAt = Date.now() + (this.auto ? wait : 0); }
     return done;
   }
+  // The house's bouts are fought one at a time, each followed by a rest as long as it took: never more than half of one
+  // core, whichever of the two (work, or a live match) asks.
+  async unseen(a, b, seed, o = {}) {
+    const before = this.gate;
+    let open;
+    this.gate = new Promise((r) => { open = r; });
+    await before;
+    const t = Date.now();
+    try { return await boutAway(this.g, a, b, seed, o); } finally { if (this.auto) setTimeout(open, Math.max(1500, Date.now() - t)); else open(); }
+  }
+  // Every few seconds while you play: the live matches kept going, and what is owed fought off behind them.
+  tick() {
+    this.live.tick(); // (which asks the ladder first, if it has not been asked yet)
+    if (!this.st) return;
+    if (!this.st.live) this.work(); else if (this.st.round?.owed > 0) this.work(WORK_BATCH, { owed: true });
+  }
+  // The ladder as it stands, asked quietly (nothing on the tab goes grey while it is).
+  async look() {
+    if (this.busy || this.why()) return;
+    const w = ladderWorld(this.g.S), st = await this.req('GET', '/pg');
+    if (this.busy || !this.g.S || ladderWorld(this.g.S) !== w) return;
+    this.st = st; this.asked = this.looked = Date.now(); this.live.saw(st);
+    this.emit();
+  }
+  // A challenge as the save program hands it over (pgHand), as the two sides are sent out: the house's teams without those
+  // of the story's people who are not in them where it is fought. Against a player's defence that is the defender's word
+  // (with, sent up with it); between two of the house's it is the word of the game that asked for the match (w).
+  // Null: this version can't build it (left for a newer game). empty: nobody is left in one of them.
+  sidesOf(C) {
+    if ((C.b?.kit && unknownIn(C.b.kit)) || [C.a, C.b].some((x) => x?.house && !houseKnown(x.house))) return null;
+    const a = { ...C.a, with: C.b?.house ? C.w || [] : C.b?.with || [] }, b = C.b?.house ? { ...C.b, with: C.w || [] } : C.b;
+    // (only a story team can be all gone; the sides themselves are built on the thread, never here)
+    return { a, b, empty: [a, b].some((x) => x?.house && x.with.length && houseStory(x.house) && houseOf(this.g, x).empty) };
+  }
+  // What the save program is told when challenges are asked for: how the story stands in your world.
+  storyNow() { const S = this.g.S, skip = emptyFor(S), w = withIds(S); return { ...(skip.length ? { skip } : {}), ...(w.length ? { with: w } : {}) }; }
   leave() {
     return this.run('Taking your defence down…', async () => {
       await this.req('POST', '/pg/leave', {});

@@ -786,7 +786,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 **Character**
 - Creation in six steps: identity, race, first steps (a first skill of your race's and a weapon), point-buy attributes, appearance, origin.
-  Nobody begins with a job class (see *Classes* below).
+  You can begin as any of the sixteen base classes, or with none yet (see *Classes* below).
 - **Attributes** (each 8–16 at creation, 6 points to spend, more for lowering others; every 2 points is a modifier):
   Strength gives melee damage, forcing locks and facing people down. Dexterity gives bow and gun damage, accuracy,
   evasion, critical chance and turn speed. Constitution gives HP, stamina, a little defence and fortitude (stun,
@@ -1035,9 +1035,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     two are never confused.
 
 **Classes**
-- **You begin with a race and no class.** Fifteen races: Human, Elf, Dark Elf, Dwarf, Goblin, Werewolf, Dragonkin, Slime, Vampire, Skeleton, Zombie,
-  Ghost, Angel, Fallen Angel and Automaton. The other races are still in the world. You choose a first skill of your race's, and a dagger, shortsword,
-  club or staff to begin with. Every race can learn every job.
+- **You begin with a race and a class.** Fifteen races: Human, Elf, Dark Elf, Dwarf, Goblin, Werewolf, Dragonkin, Slime, Vampire, Skeleton, Zombie,
+  Ghost, Angel, Fallen Angel and Automaton. The other races are still in the world. Any race can begin as any of the sixteen base
+  classes below, at level 1, with no mentor needed for that one; or with "No class yet", in the race's own class. You choose the class's first skill from three,
+  and your first weapon: any kind the class can use, 30 kinds in all, near and far (with no class yet: a dagger, shortsword, club, staff, shortbow or javelins; every class but the Bard can begin with these too, and you
+  stay trained in the one you began with). Your race's own class stays open.
 - **Three steps: base (15 levels), advancement (10), true awakening (5).** Level 100 is still the most anyone reaches.
   - **Jobs.** Sixteen bases: Martial Artist, Ranger, Knight, Warrior, Swordsman, Lancer, Thief, Arcane Mage, Black Mage, Red Mage, Cleric, Druid, Seer,
     Bard, Alchemist and Engineer. Learn as many as you like. Each has three advancements, and each advancement its own true awakening: 48 of each. Your
@@ -1048,7 +1050,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Mentors teach.** 109 people around the world each teach one class; Frieren and Rudeus teach one of theirs as well. Many carry on lives of their own, and
   the story can take them away.
   - People drop hints about who teaches what and where. A mentor you have heard of or met is marked on the map.
-  - They want your trust first: at 0 they talk, at 30 they set you quests, and then a test. A base asks one or two quests and an easy test, an advancement about
+  - They want your trust first: at 0 they talk, at 10 they set you quests, and then a test. The teachers of the base classes begin at 10 with most strangers. A base asks one or two quests and an easy test, an advancement about
     three and a full one, a true awakening one long quest and the hardest. A fight is one of thirteen kinds of test; every one can be done on a phone.
   - One mentor teaches a class's whole line. If they die before your awakening, you can no longer learn it from them. The teachers of the bases are never lost.
   - Below 0 trust they refuse you, and at −50 they never teach you again. You can challenge a mentor, once a day; it costs trust, nobody dies of it, and losing

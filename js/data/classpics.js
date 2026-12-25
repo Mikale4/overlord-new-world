@@ -81,8 +81,11 @@ const G = {
   gw_wonderland_witch: 'trio|mushroom:red,card:red,moon:gold|90ffb0', ga_phantom_puppeteer: OWN.phantom_puppeteer, gw_wicked_wonder: 'up|spiral:violet|ff70e0', cb_cats_paw: OWN.cats_paw, ca_alley_hunter: 'pair|slash:pink,paw:cat|ff80a0',
   cw_shadow_panther: 'up|panther:night|b060ff', ca_lucky_cat: 'up|bell:gold|ffd070', cw_nine_lives: 'up|lives:nine|ff90b8', ca_moonlight_stray: 'cross|moon:silver,cat:sit|b0c0ff', cw_cheshire: OWN.cheshire_trickster,
 };
-// The four plain weapons somebody with no trade begins with (data/kits.js PLAIN_KITS; ui/newcreate.js).
-const ARMS = { arm_dagger: 'one|dagger:steel|90a0b8', arm_shortsword: 'one|sword:iron|b0a070', arm_club: 'one|club:wood|a87850', arm_staff: 'one|staff:wood|80a0d0' };
+// The four plain weapons everyone can use (data/kits.js PLAIN_KITS; ui/newcreate.js).
+const ARMS = { arm_dagger: 'one|dagger:steel|90a0b8', arm_shortsword: 'one|sword:iron|b0a070', arm_club: 'one|club:wood|a87850', arm_staff: 'one|staff:wood|80a0d0',
+  // ... and every kind somebody who begins with a job may choose (startingArms)
+  arm_longsword: 'one|sword:iron|9ab0c8', arm_greatsword: 'one|greatsword:iron|8898b0', arm_katana: 'one|katana:iron|c86060', arm_rapier: 'one|rapier:iron|b898c8', arm_handaxe: 'one|axe:iron|b88858', arm_battleaxe: 'one|axe:steel|c06a40', arm_greataxe: 'one|greataxe:iron|b85038', arm_mace: 'one|mace:iron|a8a088', arm_warhammer: 'one|hammer:iron|a07850', arm_spear: 'one|spear:iron|78a898', arm_halberd: 'one|halberd:iron|7890b8', arm_javelin: 'one|javelin:iron|a0b070', arm_scythe: 'one|scythe:iron|7a68b0', arm_shortbow: 'one|bow:wood|80b068', arm_longbow: 'cross|bow:iron,arrow:steel|58a080', arm_pistol: 'one|pistol:iron|c09a60', arm_musket: 'one|gun:iron|a88a58', arm_whip: 'one|whip:dark|a87848', arm_kunai: 'one|kunai:iron|6888a8', arm_shuriken: 'one|shuriken:iron|7078b8', arm_knuckles: 'one|fist:iron|c87850', arm_wraps: 'one|fist:cloth|c8b080', arm_wand: 'one|wand:iron|a078e0', arm_grimoire: 'one|grimoire:iron|9068c0', arm_orb: 'one|orb:iron|60b0d8', arm_scepter: 'one|scepter:iron|e0c070', arm_instrument: 'one|lute:wood|e09868', arm_fans: 'one|fans:iron|e08aa0', arm_brew: 'one|flask:flame|f08040',
+};
 export const CLASS_PICS = { ...J, ...OWN, ...G, ...ARMS };
 for (const [k, v] of Object.entries(NOW)) CLASS_PICS[k] = J[v] || v;
 export const TREE_PICS = J;

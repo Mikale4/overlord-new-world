@@ -90,6 +90,7 @@ export function treeArmor(c) {
 export const PLAIN_ARMS = ['dagger', 'shortsword', 'club', 'staff'];
 export function treeWeapons(c) {
   const s = new Set(PLAIN_ARMS);
+  if (c.firstArm) s.add(c.firstArm); // (what a player chose to begin with: data/kits.js startingArms)
   for (const k of Object.keys(c.classes || {})) if (lv(c, k) > 0) for (const w of TREE_CLASSES[k]?.weapons || []) s.add(w);
   return s;
 }

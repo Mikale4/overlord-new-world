@@ -48,13 +48,37 @@ export const JOB_KITS = {
   ja_shaman: J('shaman', CLASS_KITS.shaman.equip, CLASS_KITS.shaman.items, CLASS_KITS.shaman.note),
 };
 // Someone with no trade yet (the class tree's creation screen, ui/newcreate.js): one of the four plain weapons every
-// people teaches its own, chosen there, and a padded coat or a plain robe.
+// people teaches its own, or a hunter's bow or javelins (the owner: "there should be ranged starter weapons as well"),
+// chosen there, and a padded coat or a plain robe.
 export const PLAIN_KITS = {
   dagger: J('plain', { main: 'dagger_iron', body: 'gambeson' }, [['rations', 2], ['lockpick', 1]], 'A good knife, a padded coat, and a lockpick nobody has missed yet.'),
   shortsword: J('plain', { main: 'shortsword_crude', body: 'gambeson' }, [['rations', 2], ['stamina_draught', 1]], 'A short sword, a padded coat, and a draught for when your arm gives out.'),
   club: J('plain', { main: 'club', body: 'gambeson' }, [['rations', 2], ['herb_stew', 1]], 'A club you cut yourself, a padded coat, and something hot in a pot.'),
   staff: J('plain', { main: 'staff', body: 'robe' }, [['rations', 2], ['mana_potion', 1]], 'A plain staff, a plain robe, and one mana potion, for whoever teaches you what it is for.'),
+  shortbow: J('plain', { main: 'shortbow', body: 'gambeson' }, [['rations', 3]], 'A hunter\'s bow, a padded coat, and what the last hunt left over.'),
+  javelin: J('plain', { main: 'javelin_crude', body: 'gambeson' }, [['rations', 2], ['stamina_draught', 1]], 'Javelins to throw or to hold them off with, a padded coat, and a draught for your arm.'),
 };
+// The first weapon of every kind, for someone who begins with a job (ui/newcreate.js): the plainest there is of it.
+const FIRST_ARMS = {
+  dagger: 'dagger_iron', shortsword: 'shortsword_crude', longsword: 'longsword_crude', greatsword: 'greatsword_crude', katana: 'katana_iron', rapier: 'rapier_iron', handaxe: 'handaxe_crude', battleaxe: 'battleaxe_crude',
+  greataxe: 'greataxe_crude', club: 'club', mace: 'mace_crude', warhammer: 'warhammer_iron', spear: 'spear_crude', halberd: 'halberd_crude', javelin: 'javelin_crude', scythe: 'scythe_iron', shortbow: 'shortbow',
+  longbow: 'longbow_crude', pistol: 'pistol_iron', musket: 'musket_iron', whip: 'whip', kunai: 'kunai_iron', shuriken: 'shuriken_iron', knuckles: 'knuckles_iron', wraps: 'wraps', staff: 'staff', wand: 'wand',
+  grimoire: 'grimoire_iron', orb: 'orb_iron', scepter: 'scepter_iron', instrument: 'lute', fans: 'fans_iron', brew: 'alchemist_fire',
+};
+export const armKind = (id) => { const I = ITEMS[id]; return !I ? null : I.brew ? 'brew' : I.kind || I.weapon?.kind || null; };
+// The kinds of weapon somebody can begin with: what their job teaches, then the six anyone can begin with (not a Bard, who
+// holds only a Bard's things; a fallen angel is free of that rule). With no job yet: those six.
+// (Whoever begins with a bow or javelins knows how to use them, whatever else they learn: c.firstArm, rpg/tree.js treeWeapons.)
+export function startingArms(raceId, clsId) {
+  const T = TREE_CLASSES[clsId];
+  if (T?.tree.side !== 'job') return Object.keys(PLAIN_KITS);
+  return [...new Set([...T.weapons, ...(clsId === 'jb_bard' && raceId !== 'fallen_angel' ? [] : Object.keys(PLAIN_KITS))])].filter((k) => FIRST_ARMS[k]);
+}
+// ... in the make their people carry: crude and rusted for a skeleton or a goblin, iron for a dwarf or a dragonoid.
+function firstArm(raceId, kind) {
+  const id = FIRST_ARMS[kind], m = /^(\w+)_(crude|iron)$/.exec(id), as = m && { skeleton: 'crude', goblin: 'crude', dwarf: 'iron', dragonoid: 'iron' }[raceId];
+  return as && ITEMS[`${m[1]}_${as}`] ? `${m[1]}_${as}` : id;
+}
 const jobOf = (id) => { const T = TREE_CLASSES[OVERHAUL && WAS[id] ? WAS[id].at(-1) : id]?.tree; return T?.side === 'job' ? [T.id, T.up, T.root].find((x) => JOB_KITS[x]) : null; }; // (an old trade's: the job in its place)
 const PLAIN = ['dagger', 'shortsword', 'club', 'staff']; // (what every people teaches its own: rpg/tree.js PLAIN_ARMS)
 
@@ -291,18 +315,25 @@ export const RACE_KITS = {
 };
 
 // The full kit for a race and class: { equip: {slot: id}, items: [[id, n]], coin, notes }.
-// arm: the plain weapon of somebody with no trade (clsId: their people's own class).
-export function startingKit(raceId, clsId, arm = 'dagger') {
+// arm: the kind of weapon they chose (startingArms): of somebody with no job (clsId: their race's own class) one of the
+// six plain ones, of somebody with one any their job teaches; none: the one the kit comes with.
+export function startingKit(raceId, clsId, arm = null) {
   const plain = TREE_CLASSES[clsId]?.tree.side === 'race';
   const at = plain ? null : jobOf(clsId), job = JOB_KITS[at], base = plain ? PLAIN_KITS[arm] || PLAIN_KITS.dagger : job || CLASS_KITS[clsId] || CLASS_KITS.fighter;
   const named = plain ? null : CLASSES[at || clsId]?.name;
   if (plain) clsId = 'plain';
   if (job) clsId = job.as;
   const k = { equip: { ...base.equip }, items: base.items.map((x) => [...x]) };
+  let own = false; // (a weapon of their own choosing: the kit's words tell of the one it comes with)
   const R = RACE_KITS[raceId] || RACE_KITS.human;
   R.apply?.(k, clsId);
   // (a people's own weapon only where the job is trained with it: a dwarf Knight keeps the longsword)
   if (job && k.equip.main && k.equip.main !== base.equip.main) { const W = ITEMS[k.equip.main].weapon, w = W.kind || W.vis; if (!PLAIN.includes(w) && !TREE_CLASSES[at].weapons.includes(w)) k.equip.main = base.equip.main; }
+  // the weapon they chose instead of the one it comes with; a shield goes with a one-handed one only
+  if (job && arm && k.equip.main && armKind(k.equip.main) !== arm && startingArms(raceId, at).includes(arm)) {
+    k.equip.main = firstArm(raceId, arm); own = true;
+    if (ITEMS[k.equip.main].weapon?.two) delete k.equip.off;
+  }
   // the undead and demons pray to darker powers: a death's-head fetish instead of a holy symbol
   const dark = (R.undead || raceId === 'demon' || raceId === 'fallen_angel') && Object.values(k.equip).includes('holy_symbol');
   if (dark) { swap(k, 'holy_symbol', 'dark_symbol'); for (const it of k.items) if (it[0] === 'holy_water') it[0] = 'unholy_water'; }
@@ -326,7 +357,7 @@ export function startingKit(raceId, clsId, arm = 'dagger') {
   for (const s of Object.keys(k.equip)) if (!k.equip[s] || !ITEMS[k.equip[s]]) delete k.equip[s];
   k.items = k.items.filter(([id, n]) => ITEMS[id] && n > 0);
   k.coin = R.coin ?? 120;
-  k.notes = [base.note, (plain && R.plain) || R.note, dark && 'A death\'s-head fetish in place of the holy symbol and unholy water in place of holy: your prayers go to darker powers.'].filter(Boolean);
+  k.notes = [own ? `${ITEMS[k.equip.main].name}, your own choice, and what else your class carries.` : base.note, (plain && R.plain) || R.note, dark && 'A death\'s-head fetish in place of the holy symbol and unholy water in place of holy: your prayers go to darker powers.'].filter(Boolean);
   k.cls = named;
   return k;
 }

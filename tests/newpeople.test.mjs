@@ -4,28 +4,55 @@ process.env.OVERHAUL = '1';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const CH = await import('../js/rpg/character.js');
-const { startingKit, PLAIN_KITS } = await import('../js/data/kits.js');
+const { startingKit, startingArms, armKind, PLAIN_KITS } = await import('../js/data/kits.js');
 const { NEW_RACES } = await import('../js/rpg/moveover.js');
 const { TREE, TREE_CLASSES } = await import('../js/data/tree.js');
 const { FOLLOWS, ROADS, KIND_SETS } = await import('../js/data/follows.js');
 const { CLASSES } = await import('../js/data/classes.js');
+const { CLASS_PICS } = await import('../js/data/classpics.js');
 const { ITEMS } = await import('../js/data/items.js');
 const { ABILITIES } = await import('../js/data/abilities.js');
 const { Battle, unitFromChar, unitFromMonster } = await import('../js/rpg/combat.js');
 
-test('all fifteen races begin with any of the four weapons, trained in it, wearing it, and with the skill they chose', () => {
+test('all fifteen races begin with any of the six weapons, trained in it, wearing it, and with the skill they chose', () => {
   assert.equal(NEW_RACES.length, 15);
   for (const race of NEW_RACES) for (const arm of Object.keys(PLAIN_KITS)) for (const sex of ['m', 'f']) {
     const who = `${race} ${arm} ${sex}`, cls = 'rb_' + race, slot = CLASSES[cls].grants[1][0], opts = CH.slotOptions({ race, sex, classes: {} }, cls, slot);
     assert.equal(opts.length, 3, who);
     const c = CH.newCharacter({ id: 'player', isPlayer: true, name: 'Test', race, sex, cls, picks: { [slot]: opts[1] } }), inv = [];
     assert.deepEqual(c.classes, { [cls]: 1 }, who); assert.ok(CH.knownAbilities(c).includes(opts[1]), `${who}: ${opts[1]}`);
-    const kit = startingKit(race, cls, arm);
+    const kit = startingKit(race, cls, arm); c.firstArm = armKind(kit.equip.main);
     for (const [s, id] of Object.entries(kit.equip)) { assert.ok(ITEMS[id], id); CH.invAdd(inv, id, 1); CH.equipItem(c, inv, id, s); assert.equal(c.equip[s], id, `${who} wears ${id}`); }
     for (const [id] of kit.items) assert.ok(ITEMS[id], id);
     assert.ok(CH.derived(c).prof, `${who}: trained with ${c.equip.main}`);
     assert.ok(kit.coin > 0, who);
   }
+});
+
+// (owner: "players should be able to pick a base class from the start and add more starting weapon types")
+test('all fifteen races can begin as any of the sixteen base classes, with any weapon it teaches', () => {
+  const kinds = new Set();
+  for (const race of NEW_RACES) for (const cls of Object.keys(TREE.job)) {
+    const arms = startingArms(race, cls), own = armKind(startingKit(race, cls).equip.main), opts = CH.slotOptions({ race, sex: 'm', classes: {} }, cls, 's1');
+    assert.ok(arms.includes(own), `${race} ${cls}: ${own}`); assert.ok(arms.length >= 2, `${race} ${cls}`);
+    for (const w of TREE_CLASSES[cls].weapons) assert.ok(arms.includes(w), `${cls}: ${w}`);
+    for (const arm of arms) {
+      kinds.add(arm);
+      const who = `${race} ${cls} ${arm}`, c = CH.newCharacter({ id: 'player', isPlayer: true, name: 'Test', race, sex: 'm', cls, picks: { s1: opts[2] } }), inv = [], kit = startingKit(race, cls, arm); c.firstArm = arm;
+      assert.deepEqual(c.classes, { [cls]: 1 }, who); assert.ok(CH.knownAbilities(c).includes(CH.slotForm(c, cls, opts[2])), `${who}: ${opts[2]}`);
+      assert.equal(armKind(kit.equip.main), arm, who);
+      for (const [s, id] of Object.entries(kit.equip)) { assert.ok(ITEMS[id], id); CH.invAdd(inv, id, 1); CH.equipItem(c, inv, id, s); }
+      for (const [s, id] of Object.entries(kit.equip)) assert.equal(c.equip[s], id, `${who} wears ${id}`);
+      assert.ok(CH.derived(c).prof, `${who}: trained with ${kit.equip.main}`);
+      assert.ok(CLASS_PICS[`arm_${arm}`], `a picture of a ${arm}`);
+    }
+    if (cls !== 'jb_bard') assert.ok(arms.some((a) => ITEMS[startingKit(race, cls, a).equip.main].weapon?.ranged && a !== 'staff'), `${race} ${cls}: something that reaches`);
+    // the race's own class stays open, and no mentor is needed for either
+    const c = CH.newCharacter({ id: 'player', isPlayer: true, name: 'Test', race, sex: 'f', cls }); CH.teach(c, cls); c.pendingLevels = 2;
+    const open = CH.levelChoices(c).filter((x) => x.ok).map((x) => x.id).sort();
+    assert.deepEqual(open, [cls, 'rb_' + race].sort(), `${race} ${cls}`);
+  }
+  assert.ok(kinds.size >= 30, 'kinds to begin with: ' + kinds.size);
 });
 
 const cost = (l) => l.reduce((n, k) => n + { base: 15, adv: 10, wake: 5 }[TREE_CLASSES[k].tree.step], 0);

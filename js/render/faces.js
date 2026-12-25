@@ -18,7 +18,7 @@ const STILLS = new Map(), STILLS_MAX = 400;
 export function addFace(canvas, make, seed = '', o = {}) {
   const kept = o.still && STILLS.get(o.still);
   if (kept) {
-    canvas.width = PX; canvas.height = PX;
+    canvas.width = kept.width; canvas.height = kept.height;
     canvas.getContext('2d')?.drawImage(kept, 0, 0);
     canvas.parentElement?.classList.add('has-face');
     return true;
@@ -91,7 +91,7 @@ function frame(now) {
     e.ctx.drawImage(R.gl.domElement, 0, BIG - e.px, e.px, e.px, 0, 0, e.px, e.px);
     if (e.still) {
       const c = document.createElement('canvas');
-      c.width = PX; c.height = PX;
+      c.width = e.px; c.height = e.px;
       c.getContext('2d')?.drawImage(e.cv, 0, 0);
       STILLS.set(e.still, c);
       if (STILLS.size > STILLS_MAX) STILLS.delete(STILLS.keys().next().value);

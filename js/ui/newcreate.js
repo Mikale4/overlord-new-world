@@ -1,17 +1,17 @@
 // Making a character under the class tree (docs/CLASS_PLAN.md "How a new character starts", data/overhaul.js): one of
-// fifteen peoples, shown as they are and as they may become; no trade (those are taught: sim/mentors.js); the first
-// thing the people's own class teaches, chosen from three; and one of the four plain weapons every people teaches its
-// own. ui.js renderCreate asks here for these steps while the tree is on. And the two windows of a save changed over to
+// fifteen races, shown as they are and as they may become; one of the sixteen base jobs to begin with, or none yet (the
+// rest are taught: sim/mentors.js); the first thing the class teaches, chosen from three; and a weapon of any kind it
+// can use (data/kits.js startingArms). ui.js renderCreate asks here for these steps while the tree is on. And the two windows of a save changed over to
 // the tree (rpg/moveover.js): what has happened, and a new people for someone whose own is no longer offered.
 import * as CH from '../rpg/character.js';
-import { classNameFor } from '../rpg/tree.js';
+import { classNameFor, classDescFor } from '../rpg/tree.js';
 import { NEW_RACES } from '../rpg/moveover.js';
 import { RACES } from '../data/races.js';
 import { TREE, raceBase } from '../data/tree.js';
 import { CLASSES } from '../data/classes.js';
 import { ABILITIES } from '../data/abilities.js';
-import { ITEMS } from '../data/items.js';
-import { startingKit, PLAIN_KITS } from '../data/kits.js';
+import { ITEMS, WEAPONS } from '../data/items.js';
+import { startingKit, startingArms, armKind } from '../data/kits.js';
 import { raceLight } from '../data/classpics.js';
 import { randomLook } from '../data/looks.js';
 import { bodyWith, modelForChar } from '../game/entities.js';
@@ -21,8 +21,9 @@ import { icon, abilityIcon } from './icons.js';
 import { fmtCoins } from '../core/math.js';
 import { $, esc } from './dom.js';
 
-export const STEPS = ['Identity', 'Race', 'First steps', 'Attributes', 'Appearance', 'Origin'];
+export const STEPS = ['Identity', 'Race', 'Class', 'Attributes', 'Appearance', 'Origin'];
 const nm = (id, st) => classNameFor(CLASSES[id], { race: st.race, sex: st.sex });
+const kindName = (k) => (k === 'brew' ? 'Brews' : k === 'instrument' ? 'Instruments' : k === 'fans' ? 'War Fans' : WEAPONS[k]?.name || k);
 const LOOK = Object.fromEntries(NEW_RACES.map((r, i) => [r, 11 + i * 7])); // (each race's face on its tile: always the same one)
 
 // Someone of this race as they start, for the pictures (dressed in what they start in)
@@ -48,30 +49,53 @@ export function raceFaces(ui, root, st) {
   return on;
 }
 
-// ------------------------------------------------------------------------------- the first skill, the first weapon
-const firstSlot = (race) => { const id = raceBase(race); return { cls: id, slot: CLASSES[id].grants[1][0] }; };
-const optionsOf = (st) => { const { cls, slot } = firstSlot(st.race); return CH.slotOptions({ race: st.race, sex: st.sex, isPlayer: true, classes: {} }, cls, slot); };
-export const picksOf = (st) => ({ [firstSlot(st.race).slot]: st.first });
+// ------------------------------------------------------------------- the class, its first skill, the first weapon
+// st.cls: the job they begin with (level 1 is in it, and it needs no mentor), or their race's own class: no job yet.
+const me = (st) => ({ race: st.race, sex: st.sex, isPlayer: true, classes: {} });
+const slotAt = (st) => CLASSES[st.cls].grants[1][0];
+const optionsOf = (st) => CH.slotOptions(me(st), st.cls, slotAt(st));
+const formOf = (st, x) => CH.slotForm(me(st), st.cls, x); // (an undead Cleric's Holy Smite is dark, and is shown so)
+export const picksOf = (st) => ({ [slotAt(st)]: st.first });
 export const ready = (st) => optionsOf(st).includes(st.first);
+export const hasJob = (st) => CLASSES[st.cls].tree?.side === 'job';
+export const className = (st) => (hasJob(st) ? nm(st.cls, st) : 'no class yet');
+// Another class: its own first skills to choose from, and the weapon it comes with
+export function setClass(st, cls) { st.cls = cls; st.first = null; st.arm = hasJob(st) ? armKind(startingKit(st.race, cls).equip.main) : 'shortsword'; }
+const armIcon = (st) => startingArms(st.race, st.cls).map((a) => { const id = startingKit(st.race, st.cls, a).equip.main, I = ITEMS[id], w = I.brew ? I.brew.dmg : I.dmg, two = I.weapon?.two, k = armKind(id); return `<div class="ctile ok ${st.arm === a ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${st.arm === a}" data-arm="${a}"><i class="ct-pic" data-pic="class:arm_${k}"></i><span class="ct-foot"><b>${esc(I.brew || a === 'instrument' ? I.name : kindName(k))}</b><small>${w[0]}–${w[1]}${two ? ' · two hands' : ''}</small></span></div>`; }).join('');
+// What they hold cannot do the skill they chose: said here, not found out in the first fight
+function cannot(st) {
+  if (!ready(st)) return '';
+  const c = { ...me(st), classes: { [st.cls]: 1 }, equip: startingKit(st.race, st.cls, st.arm).equip }, R = ABILITIES[formOf(st, st.first)].requires, W = CH.weaponOf(c).weapon || {};
+  return CH.fitsHand(c, formOf(st, st.first)) && !(R?.edged && !W.brew && !['slash', 'pierce'].includes(W.dtype)) ? '' : `<p class="warn">${esc(ABILITIES[formOf(st, st.first)].name)} cannot be used with ${esc(ITEMS[c.equip.main].name)}.</p>`;
+}
+const ARMOUR = { cloth: 'cloth', light: 'light armour', medium: 'medium armour', heavy: 'heavy armour' };
 export function firstHTML(st) {
-  const base = raceBase(st.race), jobs = Object.keys(TREE.job);
-  return `<p class="muted">Nobody begins with a job class. Mentors teach them, all over the world: ask around for who could teach you. What you do have is your race's own class (<b>${esc(nm(base, st))}</b>): you begin with it and need no mentor for it.</p>
-    <h4 class="ct-h">Your first racial skill <small>choose one of three</small></h4>
-    <div class="roll-cards first3">${optionsOf(st).map((x) => { const A = ABILITIES[x]; return `<button type="button" class="roll-card ${st.first === x ? 'hit' : ''}" data-first="${x}" aria-pressed="${st.first === x}"><b>${icon(abilityIcon(A))}${esc(A.name)}</b><small>${esc(A.kind === 'passive' ? 'passive' : 'skill')}${A.mp ? ` · ${A.mp} MP` : ''}${A.sp ? ` · ${A.sp} SP` : ''}</small><p>${esc(A.desc)}</p></button>`; }).join('')}</div>
+  const base = raceBase(st.race), jobs = Object.keys(TREE.job), job = hasJob(st), C = CLASSES[st.cls];
+  const tile = (id, pic, b, small) => `<div class="ctile ok ${st.cls === id ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${st.cls === id}" data-job="${id}"${id === base ? ` style="--ct:${raceLight(st.race)}"` : ''}>${pic}<span class="ct-foot"><b>${esc(b)}</b>${small ? `<small>${esc(small)}</small>` : ''}</span></div>`;
+  return `<h4 class="ct-h">Your class <small>any race can be any of them</small></h4>
+    <div class="ctiles rtiles jobs16">${jobs.map((id) => tile(id, `<i class="ct-pic" data-pic="class:${id}"></i>`, nm(id, st))).join('')}${tile(base, '<span class="ct-pic body"><canvas data-self></canvas></span>', 'No class yet', nm(base, st))}</div>
+    <div class="info jobinfo"><h3>${esc(job ? nm(st.cls, st) : 'No class yet')}</h3>
+      <p>${esc(job ? classDescFor(C, me(st)) : `You begin with your race's own class (${nm(base, st)}) and find a mentor for a job class in play.`)}</p>
+      ${job ? `<p><b>Weapons:</b> ${esc(C.weapons.map(kindName).join(', '))} · <b>Armour:</b> ${esc(ARMOUR[C.armor] || C.armor)}</p>` : ''}
+      <p class="muted">${job ? `You begin at level 1 as ${/^[AEIOU]/.test(nm(st.cls, st)) ? 'an' : 'a'} ${esc(nm(st.cls, st))}, with no mentor needed for it. ` : ''}Mentors all over the world teach ${job ? 'the other fifteen classes and everything beyond this one' : 'the sixteen classes'}; your race's own class is always open to you.</p>
+      <button type="button" class="btn small" data-levels>See every level</button></div>
+    <h4 class="ct-h">Your first skill <small>choose one of three</small></h4>
+    <div class="roll-cards first3">${optionsOf(st).map((x) => { const A = ABILITIES[formOf(st, x)]; return `<button type="button" class="roll-card ${st.first === x ? 'hit' : ''}" data-first="${x}" aria-pressed="${st.first === x}"><b>${icon(abilityIcon(A))}${esc(A.name)}</b><small>${esc(A.kind === 'passive' ? 'passive' : 'skill')}${A.mp ? ` · ${A.mp} MP` : ''}${A.sp ? ` · ${A.sp} SP` : ''}</small><p>${esc(A.desc)}</p></button>`; }).join('')}</div>
     <p class="muted">Every second level of a class teaches something, and every time you choose it from three.</p>
-    <h4 class="ct-h">What you carry <small>every race can use these four</small></h4>
-    <div class="ctiles arms">${Object.keys(PLAIN_KITS).map((a) => { const w = ITEMS[startingKit(st.race, base, a).equip.main]; return `<div class="ctile ok ${st.arm === a ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${st.arm === a}" data-arm="${a}"><i class="ct-pic" data-pic="class:arm_${a}"></i><span class="ct-foot"><b>${esc(w.name)}</b><small>${w.dmg[0]}–${w.dmg[1]}${w.matk ? ` · Spell power +${w.matk}` : ''}</small></span></div>`; }).join('')}</div>
-    <details class="jobs16"><summary>The ${jobs.length} job classes there are mentors for</summary><p class="muted">Tap one to see what it teaches. Each has three advancements and three true awakenings beyond it, and any race can learn any of them.</p>
-      <div class="ctiles">${jobs.map((id) => `<div class="ctile ok" role="button" tabindex="0" data-job="${id}"><i class="ct-pic" data-pic="class:${id}"></i><span class="ct-foot"><b>${esc(nm(id, st))}</b></span></div>`).join('')}</div></details>`;
+    <h4 class="ct-h">Your first weapon <small>${job ? 'all that your class can use' : 'near or far: any race can use these'}</small></h4>
+    <div class="ctiles arms">${armIcon(st)}</div>${cannot(st)}`;
 }
 export function bindFirst(ui, root, st, re) {
   const on = (sel, f) => root.querySelectorAll(sel).forEach((n) => { n.onclick = () => f(n.dataset); n.onkeydown = (e) => { if (!n.matches('button') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); f(n.dataset); } }; });
+  const levels = (id) => ui.classLevelsPop(id, { ...me(st), learned: [], traits: [] });
   on('[data-first]', (d) => { st.first = d.first; re(); });
   on('[data-arm]', (d) => { st.arm = d.arm; re(); });
-  on('[data-job]', (d) => ui.classLevelsPop(d.job, { race: st.race, sex: st.sex, classes: {}, learned: [], traits: [], isPlayer: true }));
-  const t = $('.jobs16', root);
-  if (t) { t.open = !!st.jobsOpen; if (t.open) fillPictures(t); t.addEventListener('toggle', () => { st.jobsOpen = t.open; if (t.open) fillPictures(t); }); }
-  fillPictures($('.arms', root));
+  on('[data-job]', (d) => { if (d.job !== st.cls) { setClass(st, d.job); re(); } });
+  on('[data-levels]', () => levels(st.cls));
+  ui.hold(root, '[data-job]', (d) => levels(d.job));
+  const cv = $('[data-self]', root);
+  if (cv && !addFace(cv, () => modelForChar(someone(st.race, st.sex)), st.race, { big: true, body: true, still: `self:${st.race}:${st.sex}` })) cv.remove();
+  fillPictures(root);
 }
 
 // ----------------------------------------------------------------------------- a save changed over (rpg/moveover.js)

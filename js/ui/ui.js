@@ -537,7 +537,7 @@ export class UI {
   kitHTML(race, cls, arm) {
     const k = startingKit(race, cls, arm);
     const SL = { main: 'Weapon', off: 'Off-hand', body: 'Body', head: 'Head', hands: 'Hands', feet: 'Feet', cloak: 'Cloak', acc1: 'Trinket', acc2: 'Trinket' };
-    return `<div class="kit"><b>Starting kit</b> <span class="muted">(${esc(RACES[race].name)}${OVERHAUL ? '' : ' ' + esc(CLASSES[cls].name)})</span>
+    return `<div class="kit"><b>Starting kit</b> <span class="muted">(${esc(RACES[race].name)}${OVERHAUL && CLASSES[cls].racial ? '' : ' ' + esc(k.cls || CLASSES[cls].name)})</span>
       <div class="kitgrid">${Object.entries(k.equip).map(([s, id]) => `<span class="chip eq"><small>${SL[s] || s}</small> ${esc(ITEMS[id].name)}</span>`).join('')}
       ${k.items.map(([id, n]) => `<span class="chip">${esc(ITEMS[id].name)}${n > 1 ? ' ×' + n : ''}</span>`).join('')}<span class="chip coin">${fmtCoins(k.coin)}</span></div>
       <p class="muted">${k.notes.map(esc).join(' ')}</p></div>`;
@@ -599,7 +599,7 @@ export class UI {
     if (st.step === 4) body = `
       ${this.lookRows(st.race, st.sex, st.look)}
       <div class="row"><button class="btn" data-rand>Randomise</button></div><p class="muted">Drag on the preview to turn it.</p>`;
-    if (st.step === 5) body = `<div class="col">${Object.entries(ORIGINS).map(([id, o]) => `<button class="pick wide ${st.origin === id ? 'on' : ''}" data-origin="${id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small></button>`).join('')}</div>${this.kitHTML(st.race, st.cls)}`;
+    if (st.step === 5) body = `<div class="col">${Object.entries(ORIGINS).map(([id, o]) => `<button class="pick wide ${st.origin === id ? 'on' : ''}" data-origin="${id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small></button>`).join('')}</div>${this.kitHTML(st.race, st.cls, st.arm)}`;
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-tempest ${st.rimuru!==false?'checked':''}> Guest · Rimuru Tempest (wandering slime)</label>`;
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-guest ${st.frieren!==false?'checked':''}> Guest · Frieren (travels alone and can claim wilderness treasure)</label>`;
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-trick ${st.traptrick!==false?'checked':''}> Guest · Trap Trick (a stage magician found only at night, somewhere high; card magic of her own)</label>`;
@@ -614,7 +614,7 @@ export class UI {
       <div class="steps">${steps.map((s, i) => `<button class="step ${i === st.step ? 'on' : ''}" data-step="${i}">${i + 1}. ${s}</button>`).join('')}</div>
       <div class="create-body">${body}</div>
       <div class="row nav"><button class="btn" data-back>${st.step ? 'Back' : 'Title'}</button>
-      <span class="summary">${esc(st.name || 'Unnamed')} · ${esc(race.name)}${OVERHAUL ? '' : ' ' + esc(cls.name)}</span>
+      <span class="summary">${esc(st.name || 'Unnamed')} · ${esc(race.name)}${OVERHAUL ? ' · ' + esc(NC.className(st)) : ' ' + esc(cls.name)}</span>
       ${st.step < 5 ? '<button class="btn primary" data-next>Next</button>' : '<button class="btn primary" data-start>Begin</button>'}</div></div>`;
     this.csNow = st.step;
     this.putScroll($('.create-body', sc), this.scrollMem.get(`create|${st.step}`));
@@ -623,7 +623,7 @@ export class UI {
     this.bind(sc, '[data-step]', (d) => { st.step = +d.step; re(); });
     this.bind(sc, '[data-sex]', (d) => { st.sex = d.sex; if (d.sex === 'f') st.look.beard = undefined; re(); });
     if (!OVERHAUL) this.bind(sc, '[data-race]', (d) => { st.race = d.race; if (!CH.classAllowed(st.race, st.cls)) st.cls = 'fighter'; for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
-    if (OVERHAUL && st.step === 1) NC.raceFaces(this, sc, st)('[data-race]', (d) => { if (d.race === st.race) return; st.race = d.race; st.cls = raceBase(st.race); st.first = null; for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
+    if (OVERHAUL && st.step === 1) NC.raceFaces(this, sc, st)('[data-race]', (d) => { if (d.race === st.race) return; const job = NC.hasJob(st); st.race = d.race; NC.setClass(st, job ? st.cls : raceBase(st.race)); for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
     if (OVERHAUL && st.step === 2) NC.bindFirst(this, sc, st, re);
     this.bind(sc, '[data-cls]', (d) => { st.cls = d.cls; re(); });
     this.hold(sc, '[data-cls]', (d) => this.classLevelsPop(d.cls, { race: this.cs.race, classes: {}, learned: [], traits: [] }));
@@ -649,7 +649,7 @@ export class UI {
     this.bind(sc, '[data-next]', () => { st.step++; re(); });
     this.bind(sc, '[data-start]', () => {
       if (!st.name.trim()) { st.step = 0; re(); this.toast('Choose a name first.'); return; }
-      if (OVERHAUL && !NC.ready(st)) { st.step = 2; re(); this.toast('Choose your first racial skill.'); return; }
+      if (OVERHAUL && !NC.ready(st)) { st.step = 2; re(); this.toast('Choose your first skill.'); return; }
       this.rollStartingSkills(st);
     });
     this.g.setPreview(lookForChar({ id: 'preview', race: st.race, sex: st.sex, look: { ...st.look }, equip: startingKit(st.race, st.cls, st.arm).equip })); // shows the starting kit

@@ -1,6 +1,6 @@
 // The mentors (docs/CLASS_PLAN.md "Mentors"): how you hear of them, what they think of you, what they ask before they
 // teach, and what they remember. No game or screen in here: game/mentortalk.js has the conversation, ui/tests the tests.
-//   trust: the number under their name (n.trust), as everyone's. Below 0 they turn you away; from 0 they talk; at 30
+//   trust: the number under their name (n.trust), as everyone's. Below 0 they turn you away; from 0 they talk; at 10
 //   they set you what they ask of everyone, then their own test, and passing it is how you are taught; at 60 a friend.
 //   A base job: one or two short errands, then the test made easy. An advancement: about three, then the test in full.
 //   A mentor is never attacked or killed by a player, only challenged (the owner's rule), and each challenge costs their
@@ -23,7 +23,7 @@ import { dayOf, hourOf } from './time.js';
 import { hashStr, clamp } from '../core/math.js';
 
 export { npcIdOf, teaches, TEACHES, classOf, mentorsOf, homeOf, spotOf };
-export const TALK_AT = 30, FRIEND_AT = 60, NEVER_AT = -50, CHALLENGE = -20;
+export const TALK_AT = 10, FRIEND_AT = 60, NEVER_AT = -50, CHALLENGE = -20;
 // What they say. S: as the story has them now (sim/mentorhomes.js stateOf): `states` in data/mentors/*.js holds only what
 // they say otherwise then, laid over the rest: { hi: { 1: '...' } } changes one greeting, a whole list replaces a list.
 // `on`: a state that goes on from another.
@@ -144,7 +144,8 @@ export function giftWorth(S, id, item) {
   return { trust: 2, line: null };
 }
 // Did this very mentor teach you? Where two teach one class, only the one who did.
-export const learnedFrom = (S, c, id) => taught(c, classOf(id)) && (mentorsOf(classOf(id)).length < 2 || S.mentors?.[id]?.gave != null || (!MENTORS[id].guest && !mentorsOf(classOf(id)).some((m) => S.mentors?.[m]?.gave != null)));
+// (nobody did, of the job a character was made with: c.begun, game.js newGame.)
+export const learnedFrom = (S, c, id) => (c.begun !== classOf(id) || S.mentors?.[id]?.gave != null) && taught(c, classOf(id)) && (mentorsOf(classOf(id)).length < 2 || S.mentors?.[id]?.gave != null || (!MENTORS[id].guest && !mentorsOf(classOf(id)).some((m) => S.mentors?.[m]?.gave != null)));
 // One mentor's word about another: how you stand with one for having learned from the other (told once).
 export function ties(S, c, id) {
   const W = words(id, S), r = rec(S, id), out = { trust: 0, lines: [] };

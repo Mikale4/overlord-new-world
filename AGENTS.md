@@ -126,6 +126,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **A base class from the start, more first weapons, mentors at trust 10** (owner: "On character creation, players should be
+  able to pick a base class from the start and add more starting weapon types. Also, players should only need 10 trust in order
+  for a mentor to teach them a class."). The creation step "Class" (ui/newcreate.js): one of the sixteen base classes or "No
+  class yet" (the race's own class, as before), its first skill of three, and any kind of weapon the class can use (data/kits.js
+  `startingArms`, `startingKit(race, cls, arm)`), or one of six anyone can begin with, a shortbow and javelins among them ("there should be ranged
+  starter weapons as well"; `c.firstArm`: trained in it from then on); level 1 is in the class chosen, it counts as taught, and `c.begun` says nobody
+  taught it (sim/mentors.js `learnedFrom`). `TALK_AT` is 10 for every class a mentor teaches; base mentors begin at 10 with most
+  strangers (`firstView`), so they set their errands at once. Characters changed over from before the tree still begin with no
+  class. Found and fixed on the way: a Bard's instrument, an Alchemist's brew and Trap Trick's cards counted as weapons they were
+  not trained in (-15 accuracy; character.js `armKindOf`), and a kept still of a big face was drawn cropped the second time
+  (render/faces.js). Test: tests/newpeople.test.mjs.
 - **An online world through the change to the class tree, tested with two players** (owner: "go ahead with the two-player
   test and story tests"): two browsers on the version before, then the host moved on, then the guest, on a new device and
   on the old one. Found and fixed: a lizardman's or a magical beast's player was not asked for one of the fifteen races

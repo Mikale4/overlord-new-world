@@ -99,8 +99,8 @@ for (const id of ids.filter((k) => M.isBase(k))) test(`${MENTORS[id].name}: from
   assert.ok(M.known(S).includes(id)); assert.ok(MT.roll(g).find((r) => r.id === id).next === 'Not met yet');
   let node = root(g, id);
   if (!MENTORS[id].npc) assert.ok(node.text.includes(W.hi[0].slice(0, 20)), 'greets you as a stranger: ' + node.text.slice(0, 80));
-  assert.ok(n.trust >= 0 && n.trust < M.TALK_AT, 'a human newcomer is neither turned away nor trusted: ' + n.trust);
-  let cold = pick(node, /^Teach me to be/); assert.match(cold.text, /30, and you have/);
+  assert.ok(n.trust >= 0 && n.trust <= M.TALK_AT, 'a human newcomer is not turned away: ' + n.trust);
+  n.trust = 2; let cold = pick(root(g, id), /^Teach me to be/); assert.match(cold.text, /those they trust: 10, and you have 2/);
   // a day's friendliness: a talk, a hand with the work, a gift
   const was = n.trust;
   pick(root(g, id), /Stay and talk/); assert.equal(n.trust, was + 3); pick(root(g, id), /Stay and talk/); assert.equal(n.trust, was + 3, 'once a day');
@@ -169,7 +169,7 @@ const teachIn = (node) => { const o = find(node, /what you could teach me/); ass
 for (const [id, npc, base, cls, wake] of GUESTS) test(`${MENTORS[id].name} teaches ${TREE_CLASSES[cls].name} wherever they are, with the trust, errands and test of any mentor`, () => {
   const g = withGuests(base), S = g.S, c = S.player, n = S.npcs[npc], W = WORDS[id], trust = (v) => (npc === 'rudeus' ? (c.greyratTrust = v) : (n.trust = v));
   const onRoad = () => teachIn(buildDialogue(g, 'npc', { npc: n, ent: null }));
-  assert.match(pick(onRoad(), /^Teach me to be/).text, /30, and you have/, 'a stranger is not taught');
+  assert.match(pick(onRoad(), /^Teach me to be/).text, /those they trust: 10, and you have/, 'a stranger is not taught');
   trust(M.TALK_AT);
   assert.ok(find(onRoad(), /^What do you ask of me/), 'on the road');
   assert.ok(MT.roll(g).find((r) => r.id === id).x != null, 'marked where they are');

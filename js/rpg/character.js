@@ -358,7 +358,9 @@ function allowedArmor(c) {
 // stat"): in his hands any sword (shortsword, longsword, greatsword, katana) aims and strikes with Intelligence, and he
 // is trained with every one of them.
 export const swordMind = (c) => Object.keys(c?.classes || {}).some((k) => CLASSES[k]?.tempest);
-const trainedWith = (c, W) => (OVERHAUL ? W.unarmed || treeWeapons(c).has(W.kind) || (!hasTree(c) && allowedWeapons(c).has(W.cls)) : allowedWeapons(c).has(W.cls)) || (!!W.sword && swordMind(c));
+// (an instrument, a brew and a deck of cards are kinds of their own, by what they are)
+const armKindOf = (W) => W.kind || (W.brew ? 'brew' : { Instrument: 'instrument', 'Deck of Cards': 'cards' }[W.name]);
+const trainedWith = (c, W) => (OVERHAUL ? W.unarmed || treeWeapons(c).has(armKindOf(W)) || (!hasTree(c) && allowedWeapons(c).has(W.cls)) : allowedWeapons(c).has(W.cls)) || (!!W.sword && swordMind(c));
 function allowedWeapons(c) {
   const s = new Set(['simple']);
   for (const k of Object.keys(c.classes)) {

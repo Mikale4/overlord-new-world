@@ -202,8 +202,11 @@ Male / female where it sounds natural; every other name is shared.
   Lord / Lady, Plague Priest / Priestess, Angel Knight / Valkyrie, Lord / Lady of the Fall.
 
 ## How a new character starts
-One level of the race's own base class (with its first skill), a simple weapon and plain clothes, at a chosen start point as today.
-Every level after goes into the race or into a job a mentor has taught.
+**(The owner, later: "On character creation, players should be able to pick a base class from the start and add more starting weapon types. Also, players
+should only need 10 trust in order for a mentor to teach them a class.")** Level 1 is in one of the sixteen base classes, chosen on the creation screen with its
+first skill and any kind of weapon it can use, or, with "No class yet", in the race's own base class with one of six plain weapons. The class begun with
+needs no mentor (and counts as learned from nobody: `c.begun`); the race's own class stays open from the next level on.
+Every level after goes into the race, into that class or into a job a mentor has taught.
 - **Unspent levels stack, as today.** A level waits, and the screen says so, until the player puts it into a class. Nothing is chosen
   for them: whoever never finds a mentor stays with the base classes they have, and their levels wait for the mentor they find.
 
@@ -217,8 +220,10 @@ Every level after goes into the race or into a job a mentor has taught.
   - (review) A member you make can begin in any job you have been taught, or with "No job yet".
   - (review) Anyone who joins with levels already taken can have every class of theirs chosen again, once, free, from the character sheet.
 - **What the creation screen asks (built):** name and sex, the race (the fifteen as pictures, with what each can become in its evolved bodies),
-  the first racial skill (one of three) and a weapon, attributes, looks, origin. (review) The weapon is a dagger, a shortsword, a club or a
-  staff, with a padded coat (a plain robe with the staff). The word on every screen is **race**, never "people" (the owner).
+  the class, its first skill (one of three) and a weapon, attributes, looks, origin. (review) With a class: what it wears, and any kind of weapon it
+  teaches or everyone can use, the plainest of its kind (a Bard only a Bard's; data/kits.js `startingArms`). With none yet: a dagger, a shortsword,
+  a club, a staff, a shortbow or javelins (the owner: "there should be ranged starter weapons as well"; a class may begin with these too, and whoever does is
+  trained in it for good), with a padded coat (a plain robe with the staff). The word on every screen is **race**, never "people" (the owner).
 - (review) **Codexes.** What a mentor taught you stays taught: the Codex of Unmaking gives the levels back to spend again on any class you have been
   taught. The Codex of Rebirth offers the 15 races, and the new race's line needs its own mentor.
 - (review) **The Fall.** An angel who falls keeps its levels: Angel Knight to Knight of Ruin, Archangel to Fallen Archangel, Guardian Angel to Apostate,
@@ -302,8 +307,8 @@ Job advancements (draft, shown to the owner; those in **bold** are story charact
   quest line; when all of it is done, the last step is the mentor's test. Pass it and they teach you.
   | Step | When | Quest line (lengths are a draft) | Ends with |
   |---|---|---|---|
-  | Base job | trust 30 | one or two short quests that show what the job is | the mentor's test, made easy: you are new |
-  | Advancement | base maxed (15) and trust 30 | about three quests | the mentor's test in full |
+  | Base job | trust 10 | one or two short quests that show what the job is | the mentor's test, made easy: you are new |
+  | Advancement | base maxed (15) and trust 10 | about three quests | the mentor's test in full |
   | True awakening | advancement maxed (10), back to the same mentor | one long quest about the mentor's own story | the mentor in the awakened form, or the hardest version of their test |
 - **Not every mentor wants a duel (the owner's rule).** Some test another trait of yours, or set a mini game. The tests (approved; every one must play well on a phone):
   | Test | What you do | Mentors |
@@ -398,7 +403,7 @@ Draft, shown to the owner:
 - **An opinion of you:** your race, your karma and your deeds matter. They can refuse you, and be won over.
 - **Their own way of teaching:** no two ask for the same thing.
 - **Trust, the same as every other NPC's (the owner's rule):** the number under their name, raised by talking, gifts and helping them, and
-  lowered by what they hate. Approved: below 0 they turn you away; from 0 they talk and let slip what they care about; at 30
+  lowered by what they hate. Approved: below 0 they turn you away; from 0 they talk and let slip what they care about; at 10 (the owner, later: it was 30)
   they set you their test, and passing it is how you are taught; at 60 they are a friend, with their own story to tell and help to ask.
   What raises it differs by person (beating Brain in a fair fight; medicine for the sick for a temple elder).
 - **Memory:** they talk about your fights, and come to you for help when they need it.

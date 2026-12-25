@@ -4,7 +4,7 @@ import { member as worldMember } from './worldresume.js';
 import { canPursue } from './pursuit.js';
 // The game: owns the state, the world, the clock and the simulation, and connects them to the
 // renderer, entities, battles and UI.
-import { startingKit } from '../data/kits.js';
+import { startingKit, startingArms, armKind } from '../data/kits.js';
 import { World } from '../world/world.js';
 import { Renderer, THREE } from '../render/renderer.js';
 import { humanoid, animate, playAction, disposeModel, setDetailedPeople, detailedPeople, setVividColours } from '../render/models.js';
@@ -497,9 +497,11 @@ export class Game {
     const visitor = CP?.visitor || null; // (joining someone's world, or founding a new one: coopNewWorld)
     const race = RACES[visitor ? visitor.player.race : cfg.race];
     const player = visitor?.player || CH.newCharacter({ id: 'player', name: cfg.name, race: cfg.race, sex: cfg.sex, look: cfg.look, attrs: cfg.attrs, cls: cfg.cls, isPlayer: true, karma: 0, bio: cfg.bio || '', rollSeed: cfg.rollSeed, picks: cfg.picks });
+    if (OVERHAUL && !visitor && CLASSES[cfg.cls]?.tree?.side === 'job') { CH.teach(player, cfg.cls); player.begun = cfg.cls; } // (the class they begin with is theirs: no mentor needed, and none taught it)
     const inv = visitor?.inv || [];
     const kit = visitor ? {coin: visitor.coin || 0} : startingKit(cfg.race, cfg.cls, cfg.arm);
     if (!visitor) {
+      if (OVERHAUL && startingArms(cfg.race, cfg.cls).includes(cfg.arm)) player.firstArm = armKind(kit.equip.main); // (an elf's bow is a longbow)
       for (const [slot, id] of Object.entries(kit.equip)) { CH.invAdd(inv, id, 1); CH.equipItem(player, inv, id, slot); }
       for (const [id, n] of kit.items) CH.invAdd(inv, id, n);
       if (race.acceptance === 'hostile' || race.acceptance === 'shunned') CH.invAdd(inv, 'hood_mask', 1);
@@ -547,7 +549,7 @@ export class Game {
     if (visitor) this.journal(`You arrive in ${CP.world.name} near ${o.name} with your gear and belongings.`);
     else this.journal(`You wake in an unfamiliar place: ${o.name}. You remember who you are, but not how you came to be here.`);
     if (!visitor) this.journal(race.acceptance === 'hostile' ? 'You are a heteromorph. Humans will attack what you are on sight. Keep your face hidden in towns.' : race.acceptance === 'shunned' ? 'You are a demi-human. Humans will be wary of you.' : 'Nobody here knows you. You have a little coin and the clothes on your back.');
-    if (OVERHAUL) this.journal('You have no job class yet: nobody is born with one. Those who teach them are to be found all over, and people know of them. Ask anyone you talk to who could teach you.');
+    if (OVERHAUL && !visitor) this.journal(player.begun ? `You are ${/^[AEIOU]/.test(CLASSES[player.begun].name) ? 'an' : 'a'} ${CH.className(player.begun, player)}, at the very beginning of it. Those who teach what lies beyond it, and every other class, are to be found all over, and people know of them. Ask anyone you talk to who could teach you.` : 'You have no job class yet. Those who teach them are to be found all over, and people know of them. Ask anyone you talk to who could teach you.');
     if (!CP?.share) Q.refreshBoard(S, S.t, 77);
     this.enterWorld({ x: o.x, z: o.z });
     this.ui.toast(`${fmtDay(S.t)}: ${fmtDate(S.t)}, ${fmtClock(S.t)}`);

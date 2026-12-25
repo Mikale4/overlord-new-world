@@ -174,7 +174,7 @@ export function standing(S, c, id, ctx = {}) {
   let i = r.done?.[st.cls] || 0;
   while (i < list.length && cutOff(S, list[i][0])) i++; // (nobody is left who could do it, and they do not ask it)
   if (i < list.length) return { at: 'quest', step: st, i, of: list.length, quest: list[i], q: activeQuest(S, id) };
-  return { at: r.tried === dayOf(S.t) ? 'tomorrow' : 'test', step: st };
+  return { at: r.tried === dayOf(S.t) && !againAtOnce(id, st.tier) ? 'tomorrow' : 'test', step: st };
 }
 
 // ---------------- What they ask ----------------
@@ -330,7 +330,11 @@ export function flowsOn(S, c, q) {
 }
 
 // ---------------- The test ----------------
-export const testOf = (id) => MENTORS[id].test;
+// (tier 2, an awakening's: the hardest of the same, or one of its own)
+export const testOf = (id, tier = 0) => (tier === 2 && MENTORS[id].last) || MENTORS[id].test;
+// Tests you may sit again the same day, as often as you like (#398).
+const AT_ONCE = new Set(['stairs']);
+export const againAtOnce = (id, tier) => AT_ONCE.has(testOf(id, tier));
 export function sat(S, id, passed, how = '') {
   const r = rec(S, id);
   r.tried = dayOf(S.t); r.last = passed ? 'pass' : 'fail';

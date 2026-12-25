@@ -5,7 +5,7 @@
 // built by world/grounds.js where data/mentorspots.js sets it.
 // A row: name, sex, race · map (the walkable map they live on; 'land' is the borderlands) · g the kind of their ground
 // (world/grounds.js KINDS) · near where it should be (tools/mentorspots.mjs finds the free spot) · where, in words, for
-// your map and your journal · test (data/mentortests.js) · day their day (sim/mentors.js DAYS) · lvl.
+// your map and your journal · test (sim/trials.js, sim/puzzles.js; last: the awakening's, if it is another) · day their day (sim/mentors.js DAYS) · lvl.
 // npc: someone of the story, who lives where the story has them; a ground only if they need one. Everyone else here is
 // this game's own.
 import { MENTOR_SPOTS, MENTOR_LOTS } from './mentorspots.js';
@@ -123,7 +123,7 @@ T('ra_ghoul', 'Marrow Jack', 'm', 'zombie', 'land', 'graves', [616, 680], 'old g
 T('ra_grave_brute', 'Lump', 'm', 'zombie', 'land', 'graves', [838, 918], 'a row of open graves on the Katze Plains', 'hold', 'odd', { title: 'Grave brute', lvl: 34 });
 T('ra_plague_priest', 'Sister Blight', 'f', 'zombie', 'land', 'chapel', [884, 926], 'a fallen chapel near the Sunken Crypt', 'make', 'odd', { title: 'Plague priestess', lvl: 35 });
 T('ra_wraith', 'Gray Annika', 'f', 'ghost', 'land', 'graves', [806, 942], 'a lonely grave on the Katze Plains', 'stealth', 'night', { title: 'Wraith', lvl: 35 });
-T('ra_poltergeist', 'Crispin Knock', 'm', 'ghost', 'land', 'cottage', 'er_house_1', 'a haunted house in E-Rantel', 'marks', 'night', { title: 'Late butler of this house', lvl: 32, g2: { wall: 'DARK_PLANKS', roof: 'ROOF_SLATE' } });
+T('ra_poltergeist', 'Crispin Knock', 'm', 'ghost', 'land', 'cottage', 'er_house_1', 'a haunted house in E-Rantel', 'marks', 'night', { last: 'stairs', title: 'Late butler of this house', lvl: 32, g2: { wall: 'DARK_PLANKS', roof: 'ROOF_SLATE' } });
 T('ra_phantom_mage', 'Magister Wilhelmine Aster', 'f', 'ghost', 'arwintar', 'study', 'arw_house_25', 'a closed-off study of the Magic Academy, Arwintar, at night', 'riddle', 'nightonly', { title: 'Late professor of the Academy', lvl: 35 });
 T('ra_angel_knight', 'Auriane', 'f', 'angel', 'holy', 'shrine', [80, 26], 'a shrine on the cliff above Elmsport', 'hold', 'drill', { title: 'Angel knight', lvl: 37 });
 T('ra_archangel', 'Cassiath', 'm', 'angel', 'land', 'ledge', [622, 56], 'a peak in the Azerlisia Foothills', 'marks', 'early', { title: 'Archangel', lvl: 38, g2: { col: 'WOOL_WHITE' } });

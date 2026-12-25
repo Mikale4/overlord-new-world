@@ -91,8 +91,8 @@ export class Marks extends Trial {
     }
     for (const s of this.shots) if (!s.done && this.t - s.t0 >= this.fly) {
       s.done = true;
-      let best = null, bd = this.r + 0.02;
-      for (const m of this.list) if (!m.dead) { const p = this.posAt(m, this.t), d = Math.hypot(p.x - s.x, p.y - s.y); if (d < bd) { bd = d; best = m; } }
+      let best = null, bd = 9; // (a mark, if one is there; a bird only if there is none)
+      for (const m of this.list) if (!m.dead) { const p = this.posAt(m, this.t), d = Math.hypot(p.x - s.x, p.y - s.y), k = d + (m.kind === 'bird' ? 1 : 0); if (d < this.r + 0.02 && k < bd) { bd = k; best = m; } }
       if (best) { best.dead = this.t; if (best.kind === 'bird') { this.hits = Math.max(0, this.hits - 1); this.ev.push({ k: 'bird', x: s.x, y: s.y, id: best.id }); } else { this.hits += best.kind === 'gold' ? 2 : 1; this.ev.push({ k: 'hit', x: s.x, y: s.y, id: best.id, gold: best.kind === 'gold' }); } } else this.ev.push({ k: 'miss', x: s.x, y: s.y });
     }
     this.shots = this.shots.filter((s) => this.t - s.t0 < this.fly + 0.3);

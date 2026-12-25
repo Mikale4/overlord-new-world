@@ -1,4 +1,4 @@
-// The mentors' tests that are thought out and not raced (docs/CLASS_PLAN.md; #372): the rules of the six. No screen in
+// The mentors' tests that are thought out and not raced (docs/CLASS_PLAN.md; #372): the rules of the seven. No screen in
 // here (ui/mentortests.js). Each: new X(tier, rng, opts); over: null, or { pass, how } once it has ended. tier 0 is a
 // base job's (made easy), 1 an advancement's, 2 an awakening's. step(dt) only where something moves.
 import { clamp } from '../core/math.js';
@@ -228,4 +228,52 @@ export class Trade extends Puzzle {
     this.hear();
   }
 }
-export const PUZZLES = { riddle: Riddle, read: Read, tempt: Tempt, make: Make, command: Command, trade: Trade };
+
+// ---------------- The back stairs ----------------
+// A tray of glasses, carried down a staircase in a dream (Crispin Knock's; #398). Three steps to a row, and only one of
+// them is there. A lamp shows the way down a flight, one step after another, and goes out; then you walk it from memory.
+// The way never moves more than one step to the side. A step that is not there costs a glass, and so does asking for
+// the lamp again. No clock, and nothing to aim at.
+export class Stairs extends Puzzle {
+  constructor(tier, rng) {
+    super(tier, rng);
+    this.flights = [[3, 4], [4, 5, 5], [4, 5, 6, 7]][tier].map((n) => this.way(n));
+    this.full = this.glasses = 11; this.need = [4, 5, 5][tier]; this.each = [0.5, 0.42, 0.36][tier]; this.hold = [2, 1.7, 1.5][tier];
+    this.f = 0; this.begin(0.9);
+  }
+  way(n) {
+    for (;;) { const w = [this.rng.int(0, 2)]; while (w.length < n) { const c = w[w.length - 1] + this.rng.int(-1, 1); if (c >= 0 && c <= 2) w.push(c); } if (new Set(w).size > 1) return w; }
+  }
+  get path() { return this.flights[this.f]; }
+  // a flight, from its top: i steps down it, in column col
+  begin(wait) { this.i = 0; this.col = 1; this.gone = new Set(); this.show(wait); }
+  show(wait) { this.phase = 'show'; this.st = -wait; this.lit = 0; this.ev.push({ k: 'show', f: this.f }); }
+  step(dt) {
+    if (this.over) return;
+    this.t += dt;
+    if (this.phase === 'show') {
+      this.st += dt; const n = this.path.length;
+      while (this.lit < n && this.st >= this.lit * this.each) { this.ev.push({ k: 'lit', row: this.lit, col: this.path[this.lit] }); this.lit++; }
+      if (this.st >= n * this.each + this.hold) { this.phase = 'walk'; this.ev.push({ k: 'dark' }); }
+    } else if (this.phase === 'land' && (this.wait -= dt) <= 0) { this.f++; this.begin(0.9); }
+  }
+  lose() {
+    this.glasses--; this.ev.push({ k: 'glass' });
+    if (this.glasses < this.need) this.end(false, `The tray went over on flight ${this.f + 1} of ${this.flights.length}. You had to get down with ${this.need} glasses or more.`);
+  }
+  lamp() { if (this.over || this.phase !== 'walk') return false; this.lose(); if (!this.over) this.show(0.35); return true; }
+  // onto the next row, in column c: 'ok', 'bad' (it was not there), 'gone' (you know that already), 'far', or null: not now
+  tread(c) {
+    if (this.over || this.phase !== 'walk') return null;
+    if (this.i && Math.abs(c - this.col) > 1) return 'far';
+    const key = this.i + ':' + c; if (this.gone.has(key)) return 'gone';
+    if (this.path[this.i] !== c) { this.gone.add(key); this.ev.push({ k: 'creak', row: this.i, col: c }); this.lose(); return 'bad'; }
+    this.col = c; this.i++; this.ev.push({ k: 'step', row: this.i - 1, col: c });
+    if (this.i === this.path.length) {
+      if (this.f === this.flights.length - 1) this.end(true, `You put the tray down with ${this.glasses} of the ${this.full} glasses still on it.`);
+      else { this.phase = 'land'; this.wait = 1.5; this.ev.push({ k: 'landing', f: this.f }); }
+    }
+    return 'ok';
+  }
+}
+export const PUZZLES = { riddle: Riddle, read: Read, tempt: Tempt, make: Make, command: Command, trade: Trade, stairs: Stairs };

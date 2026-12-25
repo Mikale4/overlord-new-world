@@ -183,7 +183,8 @@ const testWords = (id, tier) => ({
   riddle: 'A riddle of magic. Take your time, or not: some of them move.', rhythm: 'Keep time with them.', marks: 'Hit what they send up, before the time runs out.',
   calm: 'Win a wild thing over without hurting it.', read: 'Find out who is lying.', tempt: 'Hard choices. There is no right answer, and they will not tell you what they think of yours until the end.',
   make: 'Make it right, from what you are told and what you see.', command: 'Win a battle without fighting in it.', trade: 'One day, one small purse. Make it a big one.',
-}[MENTORS[id].test] + (tier === 0 ? ' They go easy on beginners.' : tier === 2 ? ' This is the hardest they have.' : '') + ' If you fall short you may try again the next day.');
+  stairs: 'Carry a tray down a staircase that is not all there. A lamp shows you the way, and goes out, and you walk it from memory. There is no clock.',
+}[M.testOf(id, tier)] + (tier === 0 ? ' They go easy on beginners.' : tier === 2 ? ' This is the hardest they have.' : '') + (M.againAtOnce(id, tier) ? ' If you fall short you may try again as often as you like.' : ' If you fall short you may try again the next day.'));
 
 // ---- a gift, a while's talk, someone you were sent to
 function gift(g, n, id, reply, backTo) {
@@ -320,12 +321,14 @@ export function won(g, battle) {
 // ---------------- The test ----------------
 export function beginTest(g, n, id, step) {
   g.ui.close?.(true); g.endTalk(); if (g.mode === 'dialogue') g.mode = 'explore';
-  if (MENTORS[id].test === 'duel') return duel(g, n, id, step);
-  return g.ui.openMentorTest({ id, tier: step.tier, cls: step.cls, npc: n, words: M.words(id, g.S), rec: M.rec(g.S, id), done: (res) => tested(g, n, id, step, res) });
+  const test = M.testOf(id, step.tier);
+  if (test === 'duel') return duel(g, n, id, step);
+  return g.ui.openMentorTest({ id, test, tier: step.tier, cls: step.cls, npc: n, words: M.words(id, g.S), rec: M.rec(g.S, id), done: (res) => tested(g, n, id, step, res) });
 }
 // How it went, said by them. res: { pass, how } (how: a few words on the score)
 export function tested(g, n, id, step, res) {
   const S = g.S, c = pc(g), W = M.words(id, S), T = step.tier === 2 ? W.wake?.test : W.test, day = dayOf(S.t);
+  const first = M.rec(S, id).tried !== day, again = M.againAtOnce(id, step.tier); // (trying pays trust once a day)
   const R = M.sat(S, id, res.pass, res.how); if (res.asked?.length) R.asked = [...new Set([...(R.asked || []), ...res.asked])].slice(-24); // (not the same riddles twice running)
   const node = { who: n.name, sub: '', text: '', opts: [] };
   if (res.pass) {
@@ -341,8 +344,9 @@ export function tested(g, n, id, step, res) {
     node.opts.push({ label: 'Thank you.', fn: () => null });
     g.refreshPlayerModel?.();
   } else {
-    trustUp(g, n, 1, 'Tried my test');
-    node.text = `${lines(T?.[2])}\n\n(${res.how ? res.how + ' ' : ''}You can try again tomorrow.)`;
+    if (first) trustUp(g, n, 1, 'Tried my test');
+    node.text = `${lines(T?.[2])}\n\n(${res.how ? res.how + ' ' : ''}You can try again ${again ? 'now, or whenever you like' : 'tomorrow'}.)`;
+    if (again) node.opts.push({ label: 'Again, please.', fn: () => { beginTest(g, n, id, step); return null; } });
     node.opts.push({ label: 'I will be back.', fn: () => null });
   }
   node.sub = withTrust(S, n, n.title || '');

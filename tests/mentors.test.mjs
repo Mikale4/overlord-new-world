@@ -136,6 +136,20 @@ for (const id of ids.filter((k) => M.isBase(k))) test(`${MENTORS[id].name}: from
   node = root(g, id); assert.ok(!find(node, /Teach me/)); assert.ok(find(node, /Where do I go from here/) || !M.onwards(S, c, id).length);
 });
 
+test('Crispin Knock: his last test is the back stairs, and you may sit it again the same day', () => {
+  const g = makeGame('ghost'), S = g.S, c = S.player, id = 'ra_poltergeist', n = ensure(g, id), W = WORDS[id];
+  assert.equal(M.testOf(id, 1), 'marks'); assert.equal(M.testOf(id, 2), 'stairs'); assert.equal(M.testOf('ja_gunner', 2), 'marks'); assert.ok(!M.againAtOnce(id, 1) && M.againAtOnce(id, 2));
+  c.taught = { rb_ghost: 1, [id]: 1 }; c.classes.rb_ghost = 15; c.classes[id] = 10; befriend(g, id); n.trust = 20; M.rec(S, id).done = { rw_nightmare: W.wake.steps.length };
+  let opened = null; g.ui = { ...g.ui, openMentorTest: (o) => { opened = o; } };
+  let node = pick(root(g, id), /ready for the last test/); assert.ok(node.text.includes(W.wake.test[0].slice(0, 20))); assert.match(node.text + node.sub, /tray/); assert.doesNotMatch(node.text + node.sub, /next day/);
+  pick(node, /^Begin/); assert.equal(opened.test, 'stairs'); assert.equal(opened.tier, 2);
+  const was = n.trust, step = { cls: 'rw_nightmare', tier: 2 };
+  node = MT.tested(g, n, id, step, { pass: false, how: 'The tray went over.' }); assert.doesNotMatch(node.text, /tomorrow/); opened = null; pick(node, /^Again/); assert.equal(opened.test, 'stairs');
+  MT.tested(g, n, id, step, { pass: false, how: 'The tray went over.' }); assert.equal(n.trust, was + 1, 'trying earns their trust once a day, not each time');
+  assert.ok(!find(root(g, id), /tomorrow/)); pick(root(g, id), /try again/);
+  node = MT.tested(g, n, id, step, { pass: true }); assert.ok(taught(c, 'rw_nightmare')); assert.ok(node.text.includes(W.wake.taught.slice(0, 15)));
+});
+
 test('what you are and what you do: undead at the temple, a murder heard of, a gift, a tie, a story kept for friends', () => {
   const g = makeGame('skeleton'), S = g.S, c = S.player, n = ensure(g, 'jb_cleric');
   let node = root(g, 'jb_cleric'); assert.ok(n.trust < 0, 'the temple elder feels what came in: ' + n.trust);

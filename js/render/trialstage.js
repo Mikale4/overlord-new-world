@@ -28,6 +28,7 @@ const LIGHT = {
   night: { sun: [0.4, 0.75, 0.42], sc: [0.34, 0.42, 0.66], amb: [0.25, 0.28, 0.42], torch: 1.3, top: [0.02, 0.03, 0.085], hor: [0.07, 0.09, 0.18], near: 16, far: 56, stars: 1 },
   mist: { sun: [0.3, 0.8, 0.4], sc: [0.42, 0.46, 0.52], amb: [0.33, 0.35, 0.38], torch: 1.2, top: [0.16, 0.18, 0.2], hor: [0.3, 0.32, 0.34], near: 10, far: 42 },
   holy: { sun: [0.4, 0.8, 0.52], sc: [1.12, 1.02, 0.84], amb: [0.64, 0.64, 0.66], torch: 0.6, top: [0.36, 0.56, 0.88], hor: [0.92, 0.86, 0.72], near: 26, far: 62 },
+  dream: { sun: [0.2, 0.8, 0.6], sc: [0.62, 0.56, 0.86], amb: [0.46, 0.4, 0.62], torch: 1.2, top: [0.13, 0.05, 0.26], hor: [0.035, 0.016, 0.085], near: 20, far: 52, stars: 2 },
   hall: { sun: [0.3, 0.85, 0.6], sc: [0.78, 0.62, 0.44], amb: [0.46, 0.4, 0.4], torch: 1.25, top: [0.035, 0.025, 0.03], hor: [0.07, 0.05, 0.05], near: 24, far: 70 },
   cave: { sun: [0.3, 0.85, 0.55], sc: [0.46, 0.4, 0.38], amb: [0.42, 0.38, 0.38], torch: 1.4, top: [0.02, 0.018, 0.025], hor: [0.05, 0.04, 0.05], near: 18, far: 56 },
 };
@@ -120,6 +121,7 @@ const SETS = {
     for (let z = F.z0 - 2; z <= F.z1; z += 6) for (const x of [F.x0 - 3, F.x1 + 3]) { p.box(x, 0, z, x, 3, z, B.STONEBRICK); p.set(x, 4, z, B.LANTERN); }
   },
 };
+SETS.void = () => {}; // nothing at all: a dream, and whatever hangs in it (ui/trials/stairs.js)
 SETS.graves = (p, S) => {
   SETS.wild(p, { ...S, biome: BIOME.KATZE });
   const F = S.field;
@@ -176,8 +178,8 @@ export class TrialStage {
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     this.sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); this.sky.renderOrder = -10; this.scene.add(this.sky);
     if (L.stars) {
-      const s = [], n = 260;
-      for (let i = 0; i < n; i++) { const a = hash2(i, 1, 3) * Math.PI * 2, e = 0.06 + hash2(i, 2, 3) * 1.4; s.push(Math.cos(a) * Math.cos(e) * 280, Math.sin(e) * 280, Math.sin(a) * Math.cos(e) * 280); }
+      const s = [], round = L.stars === 2, n = round ? 700 : 260; // (2: under your feet too)
+      for (let i = 0; i < n; i++) { const a = hash2(i, 1, 3) * Math.PI * 2, e = round ? Math.asin(hash2(i, 2, 3) * 2 - 1) : 0.06 + hash2(i, 2, 3) * 1.4; s.push(Math.cos(a) * Math.cos(e) * 280, Math.sin(e) * 280, Math.sin(a) * Math.cos(e) * 280); }
       const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(s, 3));
       const st = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xcfd8ff, size: 1.6, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.8, depthWrite: false })); st.renderOrder = -9; this.scene.add(st);
     }

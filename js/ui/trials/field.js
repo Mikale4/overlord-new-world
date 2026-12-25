@@ -116,15 +116,17 @@ const SHOOT = {
   jb_ranger: ['clay', 0xe07a34, 'arrow', 0x8a6a42, { weapon: 'bow' }], ja_arcane_archer: ['leaf', 0x4a9ad8, 'lance', 0x6ac0ff, { weapon: 'bow', metal: 'elven' }], ja_dragoon: ['kite', 0xc8344a, 'javelin', null, { weapon: 'spear' }],
   ja_gunner: ['clay', 0x4a8a5a, 'ball', null, { weapon: 'gun' }], ja_javelineer: ['gourd', 0xd8a03a, 'javelin', null, { weapon: 'spear' }], ja_sharpshooter: ['plate', 0x3a6ab0, 'arrow', 0xe8e0d0, { weapon: 'bow' }],
   ra_acid_ooze: ['bubble', 0xa8e83a, 'glob', 0x8ae04a, null], ra_archangel: ['halo', 0xffe070, 'feather', null, null], ra_gunner_frame: ['gear', 0xc89a3a, 'rivet', null, { weapon: 'gun' }],
-  ra_poltergeist: ['plate', 0x8a4a9a, 'turnip', null, null], ra_skeleton_archer: ['skull', null, 'shin', null, { weapon: 'bow' }], ra_wood: ['leaf', 0xd87a2a, 'arrow', 0x6a8a3a, { weapon: 'bow' }],
+  ra_poltergeist: ['plate', 0xc8382c, 'turnip', null, null], ra_skeleton_archer: ['skull', null, 'shin', null, { weapon: 'bow' }], ra_wood: ['leaf', 0xd87a2a, 'arrow', 0x6a8a3a, { weapon: 'bow' }],
   gu_elemental: ['bubble', 0x9ad0ff, 'lance', 0xf4f0ff, { weapon: 'staff' }],
 };
+// what is not to be hit, where it is no white dove: [thing, its colour, what to call them]
+const SPARE = { ra_poltergeist: ['plate', 0x2f6ae0, 'Plates with a blue rim'] };
 const MZ = -13, MK = 6.2, MY = 1.1; // the plane the marks fly in, metres to the rules' unit, its foot
 class MarksScreen extends Screen {
   set(S) { this.z = this.f.wide ? -4.5 : 1.6; const q = this.f.wide ? -6 : 0; return { field: { x0: -8, x1: 8, z0: -15, z1: 5 }, home: this.m.g ? undefined : null, paint: (p) => { const P = PAVE(S); for (let z = 1; z <= 5; z++) for (let x = -3; x <= 3; x++) p.set(x, 0, z + q, P[0]); for (let x = -3; x <= 3; x++) p.set(x, 1, q - 1, Math.abs(x) === 3 ? B.STONEBRICK : B.FENCE); for (const x of [-3, 3]) p.set(x, 2, q - 1, B.LANTERN); } }; }
   how() {
     const [mk] = this.kit(); const NAME = { clay: 'clay discs', plate: 'plates', leaf: 'great leaves', kite: 'kites', gourd: 'gourds', bubble: 'bubbles', halo: 'rings of light', gear: 'gears', skull: 'skulls' };
-    return [['target', `Tap where you want to hit. They send up ${NAME[mk]}: aim a little ahead of where they are.`, '<kbd>Arrows</kbd> move the aim, <kbd>Space</kbd> shoots'], ...(this.tier ? [['star', 'Gold ones count twice.'], ['wing', 'White doves are not marks. Hitting one costs you.']] : []), ['drop', `${this.R.ammo} shots for ${this.R.total} marks. Hit ${this.R.need}.`]];
+    return [['target', `Tap where you want to hit. They send up ${NAME[mk]}: aim a little ahead of where they are.`, '<kbd>Arrows</kbd> move the aim, <kbd>Space</kbd> shoots'], ...(this.tier ? [['star', 'Gold ones count twice.'], ['wing', `${SPARE[this.id]?.[2] || 'White doves'} are not marks. Hitting one costs you.`]] : []), ['drop', `${this.R.ammo} shots for ${this.R.total} marks. Hit ${this.R.need}.`]];
   }
   kit() { return SHOOT[this.id] || SHOOT.jb_ranger; }
   dress() {
@@ -158,7 +160,7 @@ class MarksScreen extends Screen {
       seen.add(m.id); let q = this.items.get(m.id);
       if (!q) { q = this.send(m, K); this.items.set(m.id, q); }
       const p = R.posAt(m, R.t), w = this.at(p.x, p.y); q.age = R.t - m.t0;
-      if (!m.dead) { q.o.position.copy(w); if (q.wings) { const a = Math.sin(R.t * 16 + m.id) * 0.8; q.wings[0].rotation.z = a; q.wings[1].rotation.z = -a; } else if (K[0] === 'leaf' && m.kind !== 'gold') { q.o.rotation.z = Math.sin(q.age * 3 + m.id) * 0.9; q.o.rotation.y = q.age * 1.6; } else if (K[0] === 'kite' && m.kind !== 'gold') q.o.rotation.z = Math.sin(q.age * 4) * 0.3; else { q.o.rotation.z = q.age * 1.6; q.o.rotation.y = Math.sin(q.age * 2.4) * 0.5; } } else q.o.visible = false;
+      if (!m.dead) { q.o.position.copy(w); if (q.calm) q.o.rotation.z = Math.sin(q.age * 2.6) * 0.25; else if (q.wings) { const a = Math.sin(R.t * 16 + m.id) * 0.8; q.wings[0].rotation.z = a; q.wings[1].rotation.z = -a; } else if (K[0] === 'leaf' && m.kind !== 'gold') { q.o.rotation.z = Math.sin(q.age * 3 + m.id) * 0.9; q.o.rotation.y = q.age * 1.6; } else if (K[0] === 'kite' && m.kind !== 'gold') q.o.rotation.z = Math.sin(q.age * 4) * 0.3; else { q.o.rotation.z = q.age * 1.6; q.o.rotation.y = Math.sin(q.age * 2.4) * 0.5; } } else q.o.visible = false;
       if (m.kind === 'gold' && !m.dead) this.fx.p({ x: w.x + (Math.random() - 0.5) * 0.6, y: w.y + (Math.random() - 0.5) * 0.6, z: w.z, vy: -0.6, life: 0.5, size: 0.12, col: 0xffe080 });
     }
     for (const [id, q] of this.items) if (!seen.has(id)) { this.stage.world.remove(q.o); this.items.delete(id); }
@@ -169,13 +171,15 @@ class MarksScreen extends Screen {
   }
   send(m, K) {
     this.noise({ filter: 'bandpass', f: 500, f2: 1600, a: 0.03, d: 0.2, g: 0.05 });
+    const no = m.kind === 'bird' && SPARE[this.id];
+    if (no) { const g = new THREE.Group(); g.add(prop(no[0], no[1])); g.scale.setScalar(this.R.r * MK * 1.9); this.stage.add(g); return { o: g, calm: 1 }; }
     if (m.kind === 'bird') { const g = new THREE.Group(), L = new THREE.Group(), R = new THREE.Group(), a = prop('dovewing'), b = prop('dovewing'); a.position.set(0.12, 0.05, 0); L.add(a); b.scale.x = -1; b.position.set(-0.12, 0.05, 0); b.traverse((c) => { if (c.material) { c.material = c.material.clone(); c.material.side = THREE.DoubleSide; } }); R.add(b); g.add(prop('dove'), L, R); g.scale.setScalar(1.25); g.rotation.y = m.vx > 0 ? Math.PI / 2 : -Math.PI / 2; this.stage.add(g); return { o: g, wings: [L, R] }; }
     const o = m.kind === 'gold' ? prop('goldmark') : prop(K[0], K[1] ?? undefined); const g = new THREE.Group(); g.add(o); g.scale.setScalar(this.R.r * MK * 1.72); this.stage.add(g);
     playAction(this.them.m, 'raise', 0.5); return { o: g };
   }
   on = {
     hit: (e) => { const K = this.kit(), p = this.at(e.x, e.y); this.fx.burst(p, e.gold ? 40 : 26, { col: e.gold ? [0xffe080, 0xffffff, 0xffc040] : [K[1] || 0xe6dcc4, 0xf6efe0, K[1] || 0xb8ae98], glow: !!e.gold, speed: 5, g: 8, life: 0.8, size: 0.17, size1: 0.04 }); this.fx.glow(p, 2, e.gold ? 0xffe080 : 0xfff0d0, 0.25); this.sfx(K[0] === 'clay' || K[0] === 'plate' || K[0] === 'skull' ? 'shatter' : 'hit', { dtype: K[0] === 'bubble' ? 'poison' : 'pierce' }); this.f.pop(p.x, p.y + 0.6, p.z, e.gold ? '+2' : '+1', e.gold ? 'gold' : 'good'); },
-    bird: (e) => { const p = this.at(e.x, e.y); this.fx.burst(p, 30, { col: [0xffffff, 0xdfe5f0], glow: false, speed: 2.6, g: 1, drag: 2, life: 1.4, size: 0.14 }); this.f.pop(p.x, p.y + 0.6, p.z, 'Not that one! -1', 'bad'); this.f.hurt(); this.sfx('error'); },
+    bird: (e) => { const p = this.at(e.x, e.y); this.fx.burst(p, 30, { col: SPARE[this.id] ? [0xffffff, SPARE[this.id][1]] : [0xffffff, 0xdfe5f0], glow: false, speed: 2.6, g: 1, drag: 2, life: 1.4, size: 0.14 }); this.f.pop(p.x, p.y + 0.6, p.z, 'Not that one! -1', 'bad'); this.f.hurt(); this.sfx('error'); },
     miss: () => {},
   };
   ended(ok) { this.ret.style.display = 'none'; playAction(this.me.m, ok ? 'cheer' : 'stagger', 1.4); if (ok) playAction(this.them.m, 'cheer', 1.4); }

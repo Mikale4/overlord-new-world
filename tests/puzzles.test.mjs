@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RNG } from '../js/core/math.js';
-import { Riddle, Read, Tempt, Make, Command, Trade, clash } from '../js/sim/puzzles.js';
+import { Riddle, Read, Tempt, Make, Command, Trade, Stairs, clash } from '../js/sim/puzzles.js';
 import { RIDDLES, CASES, OFFERS, MAKES, MAKE_OF, GOODS } from '../js/data/trialwords.js';
 import { MENTORS } from '../js/data/mentors.js';
 import { ITEMS } from '../js/data/items.js';
@@ -64,4 +64,18 @@ test('command: the right arm in the right road; it can be done, and not by throw
 test('the market: listening doubles the purse, buying anything does not', (t) => {
   const play = (rng, r, good) => { const T = new Trade(1, rng); while (!T.over) { if (good) { T.stock.forEach((n, i) => { if (n) T.sell(i, n); }); const u = T.talk.find((h) => h.dir > 0 && !h.seller), d = r.chance(0.15) ? r.pick(T.talk) : u; T.buy(d.good, 999); } else { T.stock.forEach((n, i) => { if (n && r.chance(0.5)) T.sell(i, n); }); T.buy(r.int(0, 3), 999); } T.wait(); } return over(T); };
   const g = rate(300, (a, b) => play(a, b, true)), b = rate(300, (a, c) => play(a, c, false)); t.diagnostic(`listening ${Math.round(g * 100)}%, anything ${Math.round(b * 100)}%`); assert.ok(g > 0.85); assert.ok(b < 0.12);
+});
+test('the back stairs: who remembers gets down, who guesses does not; the lamp and a step that is not there cost a glass', (t) => {
+  // miss: how often they put a foot wrong where they might
+  const walk = (tier, rng, r, miss) => { const T = new Stairs(tier, rng); for (let k = 0; !T.over && k < 5000; k++) { T.step(0.05); if (T.phase !== 'walk') continue; const want = T.path[T.i], may = [0, 1, 2].filter((c) => (!T.i || Math.abs(c - T.col) <= 1) && !T.gone.has(T.i + ':' + c)); assert.ok(may.includes(want)); const other = may.filter((c) => c !== want); T.tread(miss == null ? r.pick(may) : other.length && r.chance(miss) ? r.pick(other) : want); } return over(T); };
+  for (const tier of [0, 1, 2]) {
+    assert.equal(rate(60, (a, b) => walk(tier, a, b, 0)), 1); const ok = rate(300, (a, b) => walk(tier, a, b, 0.12)), g = rate(300, (a, b) => walk(tier, a, b)); t.diagnostic(`tier ${tier}: one step in eight forgotten ${Math.round(ok * 100)}%, guessing ${Math.round(g * 100)}%`);
+    assert.ok(ok > 0.9, 'kind to a slip here and there'); if (tier) assert.ok(g < 0.08);
+  }
+  const T = new Stairs(2, new RNG(3)); assert.equal(T.tread(1), null, 'not while the lamp is up'); assert.equal(T.lamp(), false);
+  for (const p of T.flights) for (let i = 1; i < p.length; i++) assert.ok(Math.abs(p[i] - p[i - 1]) <= 1);
+  const go = () => { while (T.phase !== 'walk') T.step(0.1); }; go(); const wrong = [0, 1, 2].find((c) => c !== T.path[0]);
+  assert.equal(T.tread(wrong), 'bad'); assert.equal(T.glasses, 10); assert.equal(T.tread(wrong), 'gone'); assert.equal(T.glasses, 10, 'not twice for the same step');
+  assert.equal(T.lamp(), true); assert.equal(T.glasses, 9); assert.equal(T.phase, 'show'); go(); assert.equal(T.tread(T.path[0]), 'ok');
+  for (let k = 0; k < 600; k++) T.step(0.5); assert.equal(T.over, null, 'no clock');
 });

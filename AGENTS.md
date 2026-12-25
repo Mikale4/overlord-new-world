@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The Poltergeist's last test is a different game (#398).** Owner: "the final test for the poltergeist true awakening is very annoying...", then "maybe
+  the minigame should be different". It was the shooting test at its last level (a careful player passed 48%, one who tapped right on the plates 0%). Now
+  `stairs` (sim/puzzles.js `Stairs`, ui/trials/stairs.js): his tray of eleven glasses down the back stairs of his dream, by memory, no clock. A row of
+  data/mentors.js may name another test for the awakening (`last`); `testOf(id, tier)` is the one place that answers. `againAtOnce` (sim/mentors.js): tests
+  that need no waiting for the next day, this one only so far. His first test is still the shooting: its marks are red-rimmed plates and what must be
+  spared blue-rimmed ones, as he says (`SPARE` in ui/trials/field.js); and a shot that covers a mark and a bird takes the mark, for every mentor.
 - **Mentors on the Chronicle's map (#397).** Owner: "mentors should appear on the chronicle map too once discovered". ui/mentorpage.js `mentorsToFind` (here:
   with a spot on the borderlands; far: by the land whose road leads there), `mentorStar`, `mentorAbout`; drawn and picked in ui.js `tab_chronicle` (keys
   `m:<id>`). The same people as the Map marks (heard of or met, until they have no more to teach). A land somebody told you of a mentor in is on it too.

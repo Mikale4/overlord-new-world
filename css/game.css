@@ -288,7 +288,14 @@ button.skillchip:hover { border-color: var(--gold); }
 .roll-card small { color: var(--muted); font-size: 11px; }
 .roll-card p { font-size: 11px; line-height: 1.35; margin: 4px 0 0; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
 .roll-card i { font-size: 11px; color: var(--muted); }
-.roll-card .rc-now { display: block; margin-top: 4px; color: var(--gold2); }
+.ab-tell { margin-top: 5px; }
+.ab-tell p { display: block; margin: 0 0 5px; padding: 0 0 0 13px; position: relative; overflow: visible; -webkit-line-clamp: none; font-size: 13.5px; line-height: 1.4; color: #f2ead8; }
+.ab-tell .ab-line::before { content: ''; position: absolute; left: 1px; top: 0.5em; width: 5px; height: 5px; transform: rotate(45deg); background: var(--gold); }
+.ab-tell .ab-if { padding-left: 0; color: #f0dca8; }
+.ab-tell .ab-line small { display: block; color: #b9ae98; font-size: 12px; line-height: 1.35; margin-top: 1px; }
+.ab-tell .ab-look { padding-left: 0; margin: 6px 0 0; font-style: italic; font-size: 12px; color: #a99d86; }
+.first3 .roll-card .ab-tell p { -webkit-line-clamp: none; }
+.bt-skillinfo .ab-tell p { font-size: 12.5px; margin-bottom: 3px; } .bt-skillinfo .ab-tell .ab-look { display: none; }
 .talent-cards .roll-card { font: inherit; color: inherit; text-align: left; display: flex; flex-direction: column; justify-content: flex-start; }
 .talent-cards .roll-card p { display: block; overflow: visible; } /* a gift kept for good is read whole */
 .roll-card.lit { background: rgba(212,170,90,0.22); border-color: var(--gold); }

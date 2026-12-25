@@ -8,7 +8,8 @@ import * as DF from '../rpg/difficulty.js';
 import { RACES, RACE_ORDER, ORIGINS } from '../data/races.js';
 import { NEW_RACES } from '../rpg/moveover.js';
 import { CLASSES, BASE_CLASSES, DEED_NAMES } from '../data/classes.js';
-import { ABILITIES, abilityFacts, highestPower, STATUS_NAMES } from '../data/abilities.js';
+import { ABILITIES, abilityFacts, STATUS_NAMES } from '../data/abilities.js';
+import { abBody, abMeta, kindOf } from './abtext.js';
 import { FAMILY_NAME, rcId } from '../data/raceclass.js';
 import { FORM_OF, CALLING_NAME, CALLING_WHO, CALLING_ORDER } from '../data/callings.js';
 import { ITEMS, RECIPES, RARITY_COLOR, WEAPONS, isEquip, canTemper } from '../data/items.js';
@@ -190,15 +191,15 @@ function abSchool(A) {
   if (/^Martial Art:/.test(A.name)) return 'Martial arts';
   return A.kind === 'passive' ? 'Training' : 'Weapon and body skills';
 }
-const AB_SHORT = { melee: 'Melee', ranged: 'Ranged', spell: 'Spell', heal: 'Heal', buff: 'Support', debuff: 'Hex', summon: 'Summon', utility: 'Utility' };
+const AB_SHORT = { melee: 'Melee', ranged: 'Ranged', spell: 'Spell', heal: 'Heal', buff: 'Buff', debuff: 'Debuff', summon: 'Summon', utility: 'Utility' };
 
 import { auraOptions } from '../render/auras.js';
 import { AB_ROLES, abRole } from './abroles.js';
 import { weaponFxOptions } from '../render/weaponfx.js';
 import { battleFxOptions } from '../game/battlecine.js';
-// The numbers a skill that works with "your highest power" is measured by, when it is somebody's (abilities.js highestPower)
-const numbersOf = (id, c) => (ABILITIES[id]?.best && c?.attrs ? CH.derived(c) : null);
-const powerNow = (id, c) => { const t = highestPower(ABILITIES[id], numbersOf(id, c)); return t ? `<small class="rc-now">${esc(t)}</small>` : ''; };
+// What is left to say of a skill once its lines are told (abtext.js): its cost, its reach. A skill of the older books, told in
+// one sentence, has all its numbers here.
+const factsOf = (id, c) => { const A = ABILITIES[id], f = abilityFacts(id, A?.best && c?.attrs ? CH.derived(c) : null); return (A?.kit ? f.filter((x) => /( [MS]P\b|^No cost|^Cooldown|^Free|^Range|^Adjacent|^Weapon range|^Area|^Yourself|^Everyone|^Charge|battle)/.test(x)) : f).map((x) => `<span>${esc(x)}</span>`).join(''); };
 export class UI {
   constructor(game) {
     this.g = game;
@@ -700,7 +701,7 @@ export class UI {
     const p = el('div', 'skillpop rollpop');
     const card = (x) => {
       const f = CH.slotForm(o.c, o.cls, x), A = ABILITIES[f];
-      return `<button type="button" class="roll-card" data-pick="${x}"><b>${esc(A.name)}</b><small>${esc(A.kind === 'passive' ? 'passive' : A.kind)}${A.tier ? ' · tier ' + A.tier : ''}${o.now === f ? ' · yours now' : ''}</small><p>${esc(A.desc)}</p>${powerNow(f, o.c)}</button>`;
+      return `<button type="button" class="roll-card" data-pick="${x}"><b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(abMeta(f, o.now === f ? 'yours now' : ''))}</small>${abBody(f, o.c)}</button>`;
     };
     p.innerHTML = `<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Cancel">${icon('x')}</button>
       <h3>${esc(o.title)}</h3><p class="sp-kind">${esc(o.note)}</p>
@@ -1132,7 +1133,7 @@ export class UI {
   abilityKind(A) {
     if (A.kind === 'passive') return A.mods?.when ? 'Passive — works by itself while its condition holds' : 'Passive — always working, nothing to press';
     const t = A.tier ? `Tier ${A.tier} ${A.school === 'necro' ? 'necromancy' : A.school} spell` : '';
-    const k = { melee: 'Melee skill', ranged: 'Ranged skill', spell: 'Attack spell', heal: 'Healing', buff: 'Support', debuff: 'Hex', summon: 'Summoning', utility: 'Utility' }[A.kind] || 'Skill';
+    const k = kindOf(A);
     return [t, t && A.kind === 'spell' ? '' : k].filter(Boolean).join(' · ');
   }
   // A skill's full explanation in a small window over whatever is open (creation, the sheet, battle).
@@ -1151,9 +1152,9 @@ export class UI {
     const p = el('div', 'skillpop');
     p.innerHTML = `<div class="sp-card"><button class="sp-x" data-x aria-label="Close">${icon('x')}</button>
       <h3>${icon(abilityIcon(A))} ${esc(A.name)}</h3><div class="sp-kind">${esc(this.abilityKind(A))}</div>
-      <p>${esc(A.desc || '')}</p>
+      ${abBody(id, c)}
       ${when ? `<p class="sp-when">Works only with ${esc(when)}.</p>` : ''}
-      <div class="facts">${abilityFacts(id, numbersOf(id, c)).map((f) => `<span>${esc(f)}</span>`).join('')}</div>
+      <div class="facts">${factsOf(id, c)}</div>
       ${c && CH.handsNeed(c, id) ? `<p class="poff">${esc(c.name)} cannot use it: ${esc(CH.handsNeed(c, id).replace(/^N/, 'n'))}.</p>` : b ? (b.active ? `<p class="pnow">For ${esc(c.name)} right now: ${esc(CH.passiveEffectText(b) || 'active')}</p>` : `<p class="poff">Off for ${esc(c.name)} right now: ${esc(b.why)}.</p>`) : ''}
       ${id === 'uq_human' ? this.talentsHTML(c) : ''}
       ${this.formsHTML(id, c)}
@@ -1214,8 +1215,8 @@ export class UI {
     const hands = c && CH.handsNeed(c, id); // a body with no hands (character.js handsNeed)
     const state = hands ? `<div class="poff">Cannot use — ${esc(hands)}</div>` : b ? (b.active ? `<div class="pnow">Now: ${esc(CH.passiveEffectText(b) || 'active')}</div>` : `<div class="poff">Off — ${esc(b.why)}</div>`) : '';
     const cast = c && !hands && this.g.fieldCastable(c, id) ? `<button class="btn mini" data-cast="${id}">${icon('spark')} ${A.wyrmForm ? (c.dragonOut ? 'Fold it away' : 'Take the form') : 'Cast'}${cost ? ` (${cost})` : ''}</button>` : '';
-    return `<div class="abcard ${hands || (b && !b.active) ? 'off' : ''}" data-skill="${id}"><b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(this.abilityKind(A))}</small><em>${esc(A.desc || '')}</em>
-      <div class="facts">${abilityFacts(id, numbersOf(id, c)).map((f) => `<span>${esc(f)}</span>`).join('')}</div>${state}${cast}</div>`;
+    return `<div class="abcard ${hands || (b && !b.active) ? 'off' : ''}" data-skill="${id}"><b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(this.abilityKind(A))}</small>${abBody(id, c)}
+      <div class="facts">${factsOf(id, c)}</div>${state}${cast}</div>`;
   }
   // The stats a monster in your service fights with (game.js monsterAlly), and what the points spent on it added.
   monsterStats(c, M, mu) {
@@ -1398,14 +1399,13 @@ export class UI {
       const {draft,rows,next}=plan, free=CH.choosesFree(cls);
       const p=el('div','skillpop rollpop');
       const card=id=>{
-        const a=ABILITIES[CH.slotForm(draft,cls,id)];
-        return `<button type="button" class="roll-card" data-pick="${id}"><b>${esc(a.name)}</b>
-          <small>${esc(a.kind)}${a.tier?' · tier '+a.tier:''}</small><p>${esc(a.desc)}</p></button>`;
+        const f=CH.slotForm(draft,cls,id), a=ABILITIES[f];
+        return `<button type="button" class="roll-card" data-pick="${id}"><b>${icon(abilityIcon(a))} ${esc(a.name)}</b><small>${esc(abMeta(f))}</small>${abBody(f,draft)}</button>`;
       };
       const selected=rows.filter(x=>picks[x.id]).map(x=>esc(ABILITIES[CH.slotForm(draft,cls,picks[x.id])].name));
       p.innerHTML=`<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Cancel">${icon('x')}</button>
         <h3>${esc(c.name)} · ${esc(title)}</h3>
-        <p class="sp-kind">${free ? `${esc(CH.className(cls, c))} · You choose what this level teaches: no dice, no seal. Cancel to choose later.` : 'Seal of Choice · One seal covers this level. Cancel to keep it.'}</p>
+        <p class="sp-kind">${free ? `${esc(CH.className(cls, c))} · Choose what this level teaches. Cancel to choose later.` : 'Seal of Choice · One seal covers this level. Cancel to keep it.'}</p>
         ${selected.length?'<p>Chosen · '+selected.join(', ')+'</p>':''}
         ${next?`<div class="roll-head">Choose ${selected.length+1} of ${rows.length}</div>
           <div class="roll-cards">${next.options.map(card).join('')}</div>`:`<button class="btn primary" data-confirm>${free ? 'Keep' : 'Keep · Spend 1 seal'}</button>`}
@@ -1432,7 +1432,7 @@ export class UI {
     const p = el('div', 'skillpop rollpop');
     const row = (r, i) => `<div class="roll-row"><div class="roll-head">${esc(CH.className(r.cls, c))}: ${esc(ABILITIES[CH.raceSwap(c, r.id)]?.kind === 'passive' ? 'a passive' : 'a skill')}</div><div class="roll-cards" data-row="${i}">${r.options.map((x) => {
       const f = CH.slotForm(c, r.cls, x), A = ABILITIES[f], gone = r.known.includes(x);
-      return `<div class="roll-card${gone ? ' gone' : ''}" data-opt="${x}" data-skill="${f}"><b>${esc(A.name)}</b><small>${esc(A.kind === 'passive' ? 'passive' : A.kind)}${A.tier ? ` · tier ${A.tier}` : ''}</small><p>${esc(A.desc)}</p>${powerNow(f, c)}${gone ? '<i>already known</i>' : ''}</div>`;
+      return `<div class="roll-card${gone ? ' gone' : ''}" data-opt="${x}" data-skill="${f}"><b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(abMeta(f))}</small>${abBody(f, c)}${gone ? '<i>already known</i>' : ''}</div>`;
     }).join('')}</div></div>`;
     p.innerHTML = `<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Close">${icon('x')}</button>
       <h3>${icon('star')} ${esc(c.name)}: ${esc(title)}</h3>

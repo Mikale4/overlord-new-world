@@ -9,7 +9,8 @@ import { dragonOf } from '../rpg/wyrmform.js';
 import { humanoid, animate, playAction, attackAnim, flash, setGlow, setFaded, disposeModel, presetModel, BREW_COL } from '../render/models.js';
 import { VFX, ELEM } from '../render/vfx.js';
 import { warpShape, warpOutFx, warpInFx, warpStreakFx, WARP_OUT, WARP_GAP, WARP_IN } from '../render/warp.js';
-import { ABILITIES, abilityFacts } from '../data/abilities.js';
+import { ABILITIES, abilityFacts, abilityLines } from '../data/abilities.js';
+import { abBody } from '../ui/abtext.js';
 import { EL } from '../data/spellooks.js';
 import { CHARGE } from '../data/spiritualist.js';
 import { cardName } from '../data/trick.js';
@@ -1846,7 +1847,7 @@ export class BattleView {
       const name = this.sel.item ? ITEMS[this.sel.item].name : A.name;
       const gather = A?.worship && this.sel.charge ? ` <small>gathered ${this.sel.charge} turn${this.sel.charge > 1 ? 's' : ''}${A.target === 'cell' ? ': a mark foes can see and step out of' : A.target === 'enemy' || A.target === 'ally' ? ': it follows them' : ''}</small>` : '';
       return `<div class="bt-aim"><span class="sk-ic ${A?.dtype && A.dtype !== 'weapon' ? 'el-' + A.dtype : ''}">${icon(this.sel.item ? 'flask' : abilityIcon(A))}</span><div class="bt-aim-tx"><div class="bt-hint"><b>${esc(name)}</b>${gather} — ${this.touch ? 'tap a lit tile, then tap again to confirm' : 'hover to preview, click to use'}.</div>
-        ${A ? `<div class="bt-skillinfo"><p>${esc(A.desc || '')}</p><div class="facts">${abilityFacts(this.sel.ab, u?.s).map((f) => `<span>${esc(f)}</span>`).join('')}</div></div>` : `<div class="bt-skillinfo"><p>${esc(ITEMS[this.sel.item].desc || '')}</p></div>`}</div>
+        ${A ? `<div class="bt-skillinfo">${abBody(this.sel.ab, null, u?.s)}<div class="facts">${abilityFacts(this.sel.ab, u?.s).filter((f) => !A.kit || !/power|damage|chance|Heals|: /.test(f)).map((f) => `<span>${esc(f)}</span>`).join('')}</div></div>` : `<div class="bt-skillinfo"><p>${esc(ITEMS[this.sel.item].desc || '')}</p></div>`}</div>
         <div class="bt-cmds">${cmd('back', 'x', 'Cancel', 'Esc', 'class="cmd main"')}</div></div>`;
     }
     const V = this.skillView(u);
@@ -1905,7 +1906,7 @@ export class BattleView {
       bt.onpointerdown = (e) => { if (e.pointerType !== 'mouse') t = setTimeout(() => { bt.dataset.held = '1'; this.g.ui.skillPop(id, u.ref); }, 480); };
       bt.onpointerup = bt.onpointerleave = bt.onpointercancel = () => clearTimeout(t);
       if (peek && !this.touch) {
-        bt.onmouseenter = () => { const A = ABILITIES[id], why = this.b.canUse(u, id); peek.innerHTML = `<b>${esc(A.name)}</b>${why ? ` <i class="why">${esc(why)}</i>` : ''} — ${esc(A.desc || '')}`; peek.classList.add('on'); };
+        bt.onmouseenter = () => { const A = ABILITIES[id], why = this.b.canUse(u, id); peek.innerHTML = `<b>${esc(A.name)}</b>${why ? ` <i class="why">${esc(why)}</i>` : ''} — ${esc(abilityLines(id, u?.s).lines.map(([t]) => t).join(' '))}`; peek.classList.add('on'); };
         bt.onmouseleave = () => peek.classList.remove('on');
       }
     });

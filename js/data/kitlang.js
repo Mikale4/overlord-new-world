@@ -67,7 +67,7 @@ export const ART_TEXT = {
 ART_TEXT.adapt = (v) => `each kind of harm that has hurt you hurts you ${pc(v)} less each time after (up to 5 times)`;
 ART_TEXT.coreMp = () => 'your core\'s extra turns are paid in MP, not HP';
 export const ART_KEYS = Object.keys(ART_TEXT);
-const MORE_TEXT = { mpRegen: (v) => `you regain ${pc(v)} of your MP each turn`, killHeal: (v) => `a kill heals you ${pc(v)} of your health`, critDmg: (v) => `critical hits deal ×${v} more`, twoWeapon: (v) => (v > 1 ? 'your off-hand blow lands as surely as the first' : 'you can hold a second weapon in your off hand'), presPct: (v) => `Presence +${pc(v)}`, tatkPct: (v) => `Trick power +${pc(v)}`, ignoreDef: (v) => `what you do goes through ${pc(v)} of a foe's defence (of their magic defence, if it is a spell)`, avenge: (v) => `when a friend falls, +${pc(v)} damage for 3 turns`, undying: () => 'once a battle, a blow that would kill you leaves you at 1 health', immortal: () => 'once a battle you rise again at full health',
+const MORE_TEXT = { mpRegen: (v) => `you regain ${pc(v)} of your MP each turn`, killHeal: (v) => `a kill heals you ${pc(v)} of your health`, critDmg: (v) => `critical hits deal an extra ${pc(v)} of the blow`, twoWeapon: (v) => (v > 1 ? 'your off-hand blow lands as surely as the first' : 'you can hold a second weapon in your off hand'), presPct: (v) => `Presence +${pc(v)}`, tatkPct: (v) => `Trick power +${pc(v)}`, ignoreDef: (v) => `what you do goes through ${pc(v)} of a foe's defence (of their magic defence, if it is a spell)`, avenge: (v) => `when a friend falls, +${pc(v)} damage for 3 turns`, undying: () => 'once a battle, a blow that would kill you leaves you at 1 health', immortal: () => 'once a battle you rise again at full health',
   str: (v) => `Strength +${v}`, dex: (v) => `Dexterity +${v}`, con: (v) => `Constitution +${v}`, int: (v) => `Intelligence +${v}`, wis: (v) => `Wisdom +${v}`, cha: (v) => `Charisma +${v}`, sunproof: () => 'the sun no longer weakens you', armorPenalty: () => 'heavy armour slows you half as much' };
 const WHEN = { light: 'In light armour or none', melee: 'With a melee weapon or bare hands', ranged: 'With a ranged weapon', armoured: 'In medium or heavy armour', unarmoured: 'In cloth or nothing', sword: 'With a sword in hand', gun: 'With a gun in hand', shield: 'With a shield', unarmed: 'With bare fists, wraps or knuckles', thrown: 'With a throwing weapon', knife: 'With a dagger or kunai', whip: 'With a whip', axe: 'With an axe', pole: 'With a spear, halberd or javelin', rapier: 'With a rapier', scythe: 'With a scythe', hammer: 'With a warhammer, mace or club', fans: 'With war fans', staff: 'With a staff, wand, scepter, orb or grimoire', katana: 'With a katana', bow: 'With a bow', two: 'With a two-handed weapon', dual: 'With a weapon in each hand' };
 
@@ -126,35 +126,56 @@ const cdOf = (v, A) => (A.uses ? 0 : v < 4.5 ? 1 : v < 9 ? 2 : v < 15 ? 3 : v < 
 
 // ---------------- The words ----------------
 const TURNS = (n) => (n >= 90 ? 'for the rest of the battle' : `for ${n} turn${n === 1 ? '' : 's'}`);
-const ILL = { stun: 'Stun #', sleep: 'put # to Sleep', charm: 'Charm #', fear: 'Frighten #', root: 'Root #', slow: 'Slow #', poison: 'Poison #', burn: 'set # alight', bleed: 'make # Bleed', blind: 'Blind #', silence: 'Silence #', mark: 'Mark # (20% more damage taken)', taunt: 'Taunt #', fester: 'make # Fester (healing halved)', frozen: 'Freeze #', wet: 'soak #', hatted: 'put a hat on # (your cards never miss them and strike 25% harder, and they may fumble with it and lose a turn)' };
-const say = (id, v, foe) => {
+// what a debuff is called, and what it does to them: [the doing of it (#: to whom), what it means]
+const ILL = { stun: ['Stun #', 'they lose their turn'], sleep: ['put # to Sleep', 'they miss their turns until something hurts them'], charm: ['Charm #', 'they attack their own side until something hurts them'], fear: ['Frighten #', 'they run away, and deal 20% less damage'], root: ['Root #', 'they cannot move'], slow: ['Slow #', 'their turns come 40% later, and they move 1 cell less'], poison: ['Poison #', 'it hurts them every turn'], burn: ['set # alight', 'fire damage every turn'], bleed: ['make # Bleed', 'it hurts them every turn'], blind: ['Blind #', '−30 accuracy'], silence: ['Silence #', 'they cannot cast spells'], mark: ['Mark #', 'they take 20% more damage'], taunt: ['Taunt #', 'they must attack you'], fester: ['make # Fester', 'healing does half as much for them'], frozen: ['Freeze #', 'they lose a turn'], wet: ['soak #', 'lightning hurts them more, and frost freezes them'], hatted: ['put a hat on #', 'your cards never miss them and strike 25% harder, and they may fumble with it and lose a turn'] };
+// ... and the ones that are a number taken off them
+const CUT = { atk_down: (it, n) => `make ${it} deal ${pc(n)} less damage`, def_down: (it, n) => `cut ${it === 'them' ? 'their defence' : `the defence of ${it}`} by ${pc(n)}`, mdef_down: (it, n) => `cut ${it === 'them' ? 'their magic defence' : `the magic defence of ${it}`} by ${pc(n)}` };
+const say = (id, v, n0) => {
   const n = typeof v === 'number' ? v : VAL[id];
   if (id === 'atk_up') return `+${pc(n)} damage`; if (id === 'atk_down') return `−${pc(n)} damage`; if (id === 'def_up') return `+${pc(n)} defence`; if (id === 'def_down') return `−${pc(n)} defence`;
   if (id === 'mdef_up') return `+${pc(n)} magic defence`; if (id === 'mdef_down') return `−${pc(n)} magic defence`; if (id === 'eva_up') return `+${n} evasion`; if (id === 'acc_up') return `+${n} accuracy`; if (id === 'regen') return `${pc(n)} of health back each turn`;
-  if (id === 'empower') return `+${pc(n)} Spell, Nature and Healing power`; if (id === 'shield') return 'a barrier that soaks up damage (10 + 150% of the best of their powers)'; if (id === 'haste') return 'Haste'; if (id === 'hidden') return 'Hidden'; if (id === 'fortress') return 'half damage taken'; if (id === 'guarded') return 'you take the blows meant for them';
+  if (id === 'empower') return `+${pc(n)} Spell, Nature and Healing power`; if (id === 'shield') return n0?.best ? `a barrier that soaks up about ${Math.round(10 + n0.best[1] * 1.5)} damage` : `a barrier that soaks up damage (10 + 150% of ${HIGHEST})`; if (id === 'haste') return 'Haste'; if (id === 'hidden') return 'Hidden'; if (id === 'fortress') return 'half damage taken'; if (id === 'guarded') return 'you take the blows meant for them';
   if (id === 'masked') return `${n > 1 ? `${n} masks` : 'a mask'} (the ${n > 1 ? `first ${n} blows` : 'first blow'} aimed at them alone strike${n > 1 ? '' : 's'} only the mask)`; if (id === 'decoy') return `${n} double${n > 1 ? 's' : ''} about you (a blow aimed at you alone strikes a double instead)`;
   if (id === 'guard') return 'On Guard (far more likely to strike back)'; if (id === 'bless') return 'a Blessing (+10 accuracy, +10% damage)'; if (id === 'rage') return 'Rage (+50% damage, −25% defence, no fear)'; if (id === 'mindward') return 'a guarded mind (no charm, fear or sleep)'; if (id === 'flameblade') return 'weapon hits that burn';
   if (id.startsWith('ward_')) return `half ${id.slice(5)} damage taken`;
   return id;
 };
 const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
-export function skillText(A) {
-  const out = [], P = A.school === 'trick' ? 'Trick power' : A.best ? 'your highest power' : A.school === 'song' ? 'Presence' : A.stat === 'heal' || A.school === 'divine' ? 'Healing power' : A.school === 'nature' || A.school === 'spirit' ? 'Nature power' : 'Spell power';
+const SPOIL = { fire: 'it burns whoever stands in it', brambles: 'they are slow to cross, and hurt whoever stands in them', smoke: 'whoever stands in it can only be aimed at from the next cell', holy: 'it mends your side, and hurts the undead and demons', unholy: 'it hurts living foes and mends the undead on your side', spirit: 'it cleanses your side and gives them back MP', bones: 'nobody can pass' };
+export const HIGHEST = 'your highest power (whichever is highest of Spell, Nature and Healing power, Presence and Technique)';
+export const skillText = (A) => skillLines(A).map(([t]) => t).join(' ');
+const HARM = { negative: 'negative-energy', slash: 'slashing', pierce: 'piercing', sonic: 'sound' };
+const about = (lo, hi = lo) => (Math.round(lo) === Math.round(hi) ? `about ${Math.round(lo)}` : `about ${Math.round(lo)} to ${Math.round(hi)}`);
+// What a skill does, a line at a time: [what happens, how that number is come by]. N: the numbers of whoever uses it
+// (data/abilities.js numbersFor), so that it can say how much it is for them: { power: ['Technique', 12, 'it grows with
+// Dexterity'], best: the highest of the five, hit: [low, high] of a plain blow }; without them, only the rule.
+export function skillLines(A, N = null) {
+  const lines = [], out = { push: (t, how) => lines.push([t, how || null]) }, P0 = A.school === 'trick' ? 'Trick power' : A.best ? HIGHEST : A.school === 'song' ? 'Presence' : A.stat === 'heal' || A.school === 'divine' ? 'Healing power' : A.school === 'nature' || A.school === 'spirit' ? 'Nature power' : 'Spell power';
+  const pw = N?.power, P = A.best || pw ? P0 : `your ${P0}`, sum = (k) => `${A.base ? `${A.base} + ` : ''}${pc(A.power)} of `;
+  const from = () => (A.best ? `your ${pw[0]} (${Math.round(pw[1])}), the highest of your powers: ${pw[2]}` : `your ${pw[0]} (${Math.round(pw[1])})`);
   const R = A.requires;
   if (R?.shield) out.push('Needs a shield.');
   else if (R?.weapon) out.push(`Needs ${R.unarmed ? 'bare fists, wraps, knuckles or a staff' : ({ sword: 'a sword', katana: 'a katana or sword', bow: 'a bow', gun: 'a gun', dagger: 'a dagger or kunai', whip: 'a whip', axe: 'an axe', spear: 'a spear, halberd or javelin', rapier: 'a rapier', scythe: 'a scythe', hammer: 'a warhammer, mace or club', javelin: 'a javelin or spear', fans: 'war fans', shuriken: 'shuriken or kunai', greatsword: 'a greatsword, greataxe, warhammer or halberd' })[R.weapon[0]] || `a ${R.weapon[0]}`}.`);
   else if (R?.unarmed) out.push('Needs bare fists, wraps or knuckles.');
   if (A.hpCost) out.push(`Costs you ${pc(A.hpCost)} of your health.`);
   if (A.later) out.push(`A circle, drawn now. It goes off at the start of your ${['', 'next turn', 'second turn from now', 'third turn from now'][A.later]}.`);
-  const n = A.range ?? 1, who = A.later && A.target === 'cell' ? `every foe within ${A.aoe || 0} cell${A.aoe > 1 ? 's' : ''} of where you drew it (up to ${n} cells away)` : A.everyone ? 'every foe on the field' : A.target === 'self' && A.aoe ? `every foe within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of you` : A.line ? `everything in a line of ${A.line}` : A.cone ? `everything in a cone of ${A.cone}` : `${A.aoe ? 'a foe and everything' : 'one foe'}${A.aoe ? ` within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of it` : ''}${n === 'weapon' ? '' : n <= 1 ? ' beside you' : `, up to ${n} cells away`}`;
+  const n = A.range ?? 1, who = A.later && A.target === 'cell' ? `every foe within ${A.aoe || 0} cell${A.aoe > 1 ? 's' : ''} of where you drew it (up to ${n} cells away)` : A.everyone ? 'every foe on the field' : A.target === 'self' && A.aoe ? `every foe within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of you` : A.line ? `everything in a line of ${A.line}` : A.cone ? `everything in a cone of ${A.cone}` : `${A.aoe ? 'a foe and everything' : 'one foe'}${A.aoe ? ` within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of it` : ''}${n === 'weapon' ? '' : n <= 1 ? ' beside you' : ` up to ${n} cells away`}`;
   if (A.teleportBehind) out.push(`Appear behind a foe up to ${n} cells away.`);
   if (A.charge) out.push(`Run up to ${A.range} cells straight at a foe.`);
   if (A.power && A.kind !== 'heal') {
-    const amt = A.stat ? `${A.base ? `${A.base} + ` : ''}${pc(A.power)} of ${P}` : `${pc(A.power)} weapon damage`;
-    const DN = { negative: 'negative energy', slash: 'slashing damage', pierce: 'piercing damage', blunt: 'blunt damage', sonic: 'sound', arcane: 'arcane force' };
-    out.push(`${A.hits > 1 ? `${A.hits} hits of ` : ''}${amt}${A.dtype && A.dtype !== 'weapon' ? ` as ${DN[A.dtype] || A.dtype}` : ''} to ${A.charge || A.teleportBehind ? 'it' : who}.`);
+    const kind = A.dtype && A.dtype !== 'weapon' ? `${HARM[A.dtype] || A.dtype} damage` : 'damage', to = A.charge || A.teleportBehind ? 'it' : who, hits = A.hits === 'missiles' ? '' : A.hits > 1 ? `${A.hits} hits of ` : '';
+    const cap = (t) => t[0].toUpperCase() + t.slice(1);
+    if (A.stat) {
+      if (pw) out.push(cap(`${hits}${about((A.base || 0) + A.power * pw[1])} ${kind} to ${to}.`), `${sum()}${from()}. Their magic defence takes some off.`);
+      else out.push(cap(`${hits}${kind} to ${to}: ${sum()}${P}.`));
+    } else if (N?.hit) out.push(cap(`${hits}${about(N.hit[0] * A.power, N.hit[1] * A.power)} ${kind} to ${to}.`), `${pc(A.power)} of a normal hit with what you are holding. Their armour takes some off.`);
+    else out.push(cap(`${hits}${kind} to ${to}: ${pc(A.power)} of a normal hit${hits ? ' each' : ''}.`));
   }
-  if (A.kind === 'heal' && !A.revive) out.push(`${A.target === 'self' ? (A.aoe ? `You and every friend within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} recover` : 'You recover') : `A friend up to ${n} cells away recovers`} ${A.base ? `${A.base} + ` : ''}${pc(A.power)} of ${P} in health.`);
+  if (A.kind === 'heal' && !A.revive) {
+    const w = A.target === 'self' ? (A.aoe ? `You and every friend within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} recover` : 'You recover') : `A friend up to ${n} cells away recovers`;
+    if (pw) out.push(`${w} ${about((A.base || 0) + A.power * pw[1])} health.`, `${sum()}${from()}.`);
+    else out.push(`${w} health: ${sum()}${P}.`);
+  }
   if (A.revive) out.push(`Bring back a fallen friend with ${pc(A.revive)} of their health.`);
   if (A.kind === 'summon') out.push(`Calls ${A.summon.n > 1 ? `${A.summon.n} ` : ''}${A.summon.name || (A.summon.id.replace(/_/g, ' ').replace(/f$/, A.summon.n > 1 ? 've' : 'f') + (A.summon.n > 1 ? 's' : ''))} to fight for you ${TURNS(A.summon.turns)}.`);
   if (A.luck) out.push(`Luck decides its strength: from ×${A.luck[0]} to ×${A.luck[1]}.`);
@@ -171,19 +192,22 @@ export function skillText(A) {
   const bare = !A.power || A.kind === 'heal';
   let told = false;
   for (const [id, ch, t, v] of A.status || []) {
-    if (A.target === 'ally') { out.push(`${A.kind === 'buff' && !told ? `A friend up to ${n} cells away has` : 'They have'} ${say(id, v)} ${TURNS(t)}.`); told = true; continue; }
-    const odds = ch >= 1 ? '' : `${pc(ch)} chance to `, w = ILL[id];
-    if (w) { const it = bare && !told ? who : 'them'; told = true; out.push(`${odds}${w.replace('#', it)} ${TURNS(t)}.`.replace(/^./, (c) => c.toUpperCase())); }
-    else { const it = bare && !told ? who : 'them'; told = true; out.push(`${odds ? `${odds}leave` : 'Leave'} ${it} at ${say(id, v, true)} ${TURNS(t)}.`); }
+    if (A.target === 'ally') { out.push(`${A.kind === 'buff' && !told ? `A friend up to ${n} cells away gets` : 'They get'} ${say(id, v, N)} ${TURNS(t)}.`); told = true; continue; }
+    const odds = ch >= 1 ? '' : `${pc(ch)} chance to `, w = ILL[id], it = bare && !told ? who : 'them', up = (t) => t[0].toUpperCase() + t.slice(1);
+    told = true;
+    if (w) out.push(up(`${odds}${w[0].replace('#', it)} ${TURNS(t)} (${w[1]}).`));
+    else if (CUT[id]) out.push(up(`${odds}${CUT[id](it, typeof v === 'number' ? v : VAL[id])} ${TURNS(t)}.`));
+    else out.push(up(`${odds}leave ${it} with ${say(id, v, N)} ${TURNS(t)}.`));
   }
   // what it does for the user, or the side
   const byT = {};
-  for (const [id, , t, v] of A.selfStatus || []) (byT[t] ||= []).push(say(id, v));
-  for (const [t, l] of Object.entries(byT)) out.push(`${A.allies ? (A.everyone ? 'Your whole side has' : `You and every friend within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} have`) : 'You have'} ${list(l)} ${TURNS(+t)}.`);
+  for (const [id, , t, v] of A.selfStatus || []) (byT[t] ||= []).push(say(id, v, N));
+  const gets = Object.entries(byT).map(([t, l]) => `${list(l)} ${TURNS(+t)}`);
+  if (gets.length) out.push(`${A.allies ? (A.everyone ? 'Your whole side gets' : `You and every friend within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} get`) : 'You get'} ${gets.join('; ')}.`);
   if (A.cleanse) out.push(A.cleanse === 'all' || A.cleanse.length > 6 ? 'Every debuff is lifted.' : 'Poison, burns, bleeding, blindness and festering are cured.');
-  if (A.again) out.push(`${A.kind === 'buff' && !told ? `A friend up to ${n} cells away takes` : 'They take'} another turn at once.`); if (A.ground) out.push(`Leaves ${({ fire: 'fire', brambles: 'brambles', smoke: 'smoke', holy: 'holy ground', unholy: 'defiled ground', spirit: 'a spirit circle', bones: 'a wall of bones' })[A.ground[0]]} there ${TURNS(A.ground[1])}.`);
+  if (A.again) out.push(`${A.kind === 'buff' && !told ? `A friend up to ${n} cells away takes` : 'They take'} another turn at once.`); if (A.ground) out.push(`Leaves ${({ fire: 'fire', brambles: 'brambles', smoke: 'smoke', holy: 'holy ground', unholy: 'defiled ground', spirit: 'a spirit circle', bones: 'a wall of bones' })[A.ground[0]]} ${A.power || A.target !== 'cell' ? 'there' : `on a spot up to ${n} cells away`} ${TURNS(A.ground[1])} (${SPOIL[A.ground[0]]}).`);
   if (A.blink) out.push(`Move at once to a free cell up to ${A.blink} away.`); if (A.reveal) out.push('Nothing near can stay hidden.'); if (A.draw) out.push(`You draw ${A.draw > 1 ? `${A.draw} cards` : 'a card'}.`); if (A.quick) out.push('It does not use up your action.'); if (A.still) out.push('Only before you move.'); if (A.uses) out.push(A.uses > 1 ? `${A.uses} times a battle.` : 'Once a battle.');
-  return out.join(' ');
+  return lines;
 }
 
 const ALL_ILLS = ['poison', 'fester', 'burn', 'bleed', 'blind', 'slow', 'root', 'silence', 'fear', 'atk_down', 'def_down', 'mdef_down', 'mark', 'stun', 'sleep', 'charm'];
@@ -311,4 +335,13 @@ export function readKits(text) {
   return out;
 }
 const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
-export const fullText = (A, traits) => A.pet ? `${A.look ? `${A.look.replace(/\.?$/, '.')} ` : ''}${A.pet.skill ? `${A.who} learns this: ${lower(skillText(A.made))}` : `${A.who}'s own: ${lower(passiveText(A.pet.mods, traits))}`}`.trim() : `${A.look ? `${A.look.replace(/\.?$/, '.')} ` : ''}${A.kind === 'passive' ? passiveText(A.mods, traits) : skillText(A)}`.trim();
+const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1), petWho = (A) => (A.pet.skill ? `${A.who} learns this: ` : `${A.who}'s own: `);
+// What it does first; then the sentence that says how it looks.
+export const fullText = (A, traits) => [A.pet ? petWho(A) + lower(A.pet.skill ? skillText(A.made) : passiveText(A.pet.mods, traits)) : A.kind === 'passive' ? passiveText(A.mods, traits) : skillText(A), A.look ? A.look.replace(/[.?!…]?$/, (c) => c || '.') : ''].filter(Boolean).join(' ').trim();
+// The same, for a card (ui/abtext.js): lines, as skillLines gives them
+export function fullLines(A, traits, N = null) {
+  if (A.pet?.skill) return [[petWho(A)], ...skillLines(A.made)];
+  if (A.kind !== 'passive' && !A.pet) return skillLines(A, N);
+  const t = passiveText(A.pet ? A.pet.mods : A.mods, traits).replace(/\.$/, ''), when = !A.pet && A.mods.when ? t.slice(0, t.indexOf(': ') + 1) : '';
+  return [...(A.pet ? [[petWho(A)]] : when ? [[when]] : []), ...t.slice(when ? when.length + 1 : 0).split('; ').map((x) => [`${upper(x)}.`])];
+}

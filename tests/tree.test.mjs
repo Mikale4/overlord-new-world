@@ -96,7 +96,7 @@ test('an angel that falls keeps its levels, and each skill becomes the one in it
 
 test('holy skills turn dark in the hands of the undead, whose healing mends the living and the dead', () => {
   const id = Object.keys(DARK.death).find((k) => ABILITIES[k].by === 'jb_cleric' && ABILITIES[k].dtype === 'holy'), D = ABILITIES[DARK.death[id]];
-  assert.equal(D.dtype, 'negative'); assert.match(D.desc, /negative energy/);
+  assert.equal(D.dtype, 'negative'); assert.match(D.desc, /negative.energy/i);
   const c = person({ race: 'skeleton' }), h = person();
   assert.equal(CH.raceSwap(c, id), DARK.death[id]); assert.equal(CH.raceSwap(h, id), id);
   const mend = Object.keys(DARK.death).find((k) => ABILITIES[k].kind === 'heal'); assert.equal(ABILITIES[DARK.death[mend]].energy, 'none');

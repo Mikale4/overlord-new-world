@@ -21,7 +21,7 @@ import { TOMB_ABILITIES, TOMB_STATUS_NAMES, TOMB_STATUS_HELP } from './tombkits.
 import { OVERHAUL } from './overhaul.js';
 import { GIFT_ABILITIES, GIFT_STATUS_NAMES, GIFT_STATUS_HELP } from './linegifts.js';
 import { FORM_ABILITIES } from './wyrm.js';
-import { KIT_ABILITIES, kitWords } from './treekit.js';
+import { KIT_ABILITIES, kitWords, kitLines } from './treekit.js';
 import { GUEST_SKILLS } from './guests.js';
 import { TRICK_ABILITIES, TRICK_STATUS_NAMES, TRICK_STATUS_HELP, longThrows } from './trick.js';
 
@@ -509,7 +509,7 @@ for (const [base, id, a] of GUN_FORMS) ABILITIES[id] = { ...a, gunOf: base };
 // skill that regenerates, or heals over turns (the Regenerating status), says so. A burn does not stop it.
 for (const a of Object.values(ABILITIES)) {
   const st = [...(a.status || []), ...(a.selfStatus || [])].some((x) => Array.isArray(x) && x[0] === 'regen');
-  if ((st || (a.mods?.regen || 0) > 0) && typeof a.desc === 'string' && !/fester/i.test(a.desc)) a.desc = `${a.desc.trimEnd()} Regeneration stops while festering.`;
+  if ((st || (a.mods?.regen || 0) > 0) && typeof a.desc === 'string' && !/fester/i.test(a.desc)) { const L = a.look && a.desc.lastIndexOf(a.look), at = L > 0 ? L : a.desc.length; a.desc = `${a.desc.slice(0, at).trimEnd()} Regeneration stops while festering. ${a.desc.slice(at)}`.trimEnd(); }
 }
 
 // Battle statuses (combat.js applies them; the names and help text live here so the UI and skill text agree).
@@ -574,6 +574,30 @@ export function highestPower(A, s) {
   if (!s) return 'Highest power: the best of Spell power, Nature power, Healing power, Presence and Technique';
   const [k, name] = POWERS.reduce((a, b) => ((s[b[0]] || 0) > (s[a[0]] || 0) ? b : a));
   return `Highest power now: ${name}, ${Math.round(s[k] || 0)}`;
+}
+// The numbers a skill comes to for somebody (s: a character's, character.js derived, or a unit's in battle): the power it
+// works with [name, how much, what makes that power grow], the highest of their five, and a plain blow of what they hold.
+const ATTR_WORD = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+const GROWS = { matk: 'it grows with Intelligence', natk: 'it grows with Wisdom', heal: 'it grows with Wisdom', pres: 'it grows with Charisma' };
+export function numbersFor(A, s) {
+  if (!s) return null;
+  const top = POWERS.reduce((a, b) => ((s[b[0]] || 0) > (s[a[0]] || 0) ? b : a)), at = s.weapon?.weapon?.stat;
+  const grows = GROWS[top[0]] || (at?.length ? `it grows with ${at.map((k) => ATTR_WORD[k]).join(' or ')}, for the weapon you hold` : 'it grows with what your weapon asks for');
+  const N = { best: [top[1], s[top[0]] || 0, grows] }, name = powerName(A), key = { Trick: 'tatk', Healing: 'heal', Nature: 'natk', Presence: 'pres', Spell: 'matk' }[name];
+  if (worksWithBest(A)) N.power = N.best;
+  else if (key && A.power && (A.stat || A.kind === 'heal')) N.power = [name === 'Presence' ? name : `${name} power`, Math.max(0, s[key] ?? s.matk ?? 0)];
+  if (s.dmg) { const k = 1 + (s.atkPct || 0), f = s.atkFlat || 0; N.hit = [(s.dmg[0] + f) * k, (s.dmg[1] + f) * k]; }
+  return N;
+}
+// A skill as a card tells it: lines of [what it does, how that number is come by], and how it looks. fits: whether they
+// hold what it needs (a sword's cut says nothing of the bow in their hands).
+export function abilityLines(id, s = null, fits = true) {
+  const A = ABILITIES[id], N = numbersFor(A, s);
+  if (N && !fits) delete N.hit;
+  if (A.kit) return { lines: kitLines(A, N), look: A.look || '' };
+  const amt = !N || A.kind === 'passive' || !A.power ? '' : A.stat || A.kind === 'heal' ? (N.power ? `For you now: about ${Math.round((A.base || 0) + A.power * N.power[1])} (your ${N.power[0]} is ${Math.round(N.power[1])}).` : '')
+    : N.hit ? `For you now: about ${Math.round(N.hit[0] * A.power)} to ${Math.round(N.hit[1] * A.power)}${A.hits > 1 ? ' a hit' : ''}.` : '';
+  return { lines: [[A.desc || '', amt || null]], look: '' };
 }
 const pct = (v) => Math.round(v * 1000) / 10 + '%';
 const turnsTxt = (n) => `${n} turn${n === 1 ? '' : 's'}`;

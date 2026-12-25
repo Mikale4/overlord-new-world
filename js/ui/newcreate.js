@@ -18,6 +18,7 @@ import { bodyWith, modelForChar } from '../game/entities.js';
 import { addFace } from '../render/faces.js';
 import { fillPictures } from '../render/thumbs.js';
 import { icon, abilityIcon } from './icons.js';
+import { abBody, abMeta } from './abtext.js';
 import { fmtCoins } from '../core/math.js';
 import { $, esc } from './dom.js';
 
@@ -80,7 +81,7 @@ export function firstHTML(st) {
       <p class="muted">${job ? `You begin at level 1 as ${/^[AEIOU]/.test(nm(st.cls, st)) ? 'an' : 'a'} ${esc(nm(st.cls, st))}, with no mentor needed for it. ` : ''}Mentors all over the world teach ${job ? 'the other fifteen classes and everything beyond this one' : 'the sixteen classes'}; your race's own class is always open to you.</p>
       <button type="button" class="btn small" data-levels>See every level</button></div>
     <h4 class="ct-h">Your first skill <small>choose one of three</small></h4>
-    <div class="roll-cards first3">${optionsOf(st).map((x) => { const A = ABILITIES[formOf(st, x)]; return `<button type="button" class="roll-card ${st.first === x ? 'hit' : ''}" data-first="${x}" aria-pressed="${st.first === x}"><b>${icon(abilityIcon(A))}${esc(A.name)}</b><small>${esc(A.kind === 'passive' ? 'passive' : 'skill')}${A.mp ? ` · ${A.mp} MP` : ''}${A.sp ? ` · ${A.sp} SP` : ''}</small><p>${esc(A.desc)}</p></button>`; }).join('')}</div>
+    <div class="roll-cards first3">${optionsOf(st).map((x) => { const A = ABILITIES[formOf(st, x)]; return `<button type="button" class="roll-card ${st.first === x ? 'hit' : ''}" data-first="${x}" aria-pressed="${st.first === x}"><b>${icon(abilityIcon(A))}${esc(A.name)}</b><small>${esc(abMeta(formOf(st, x)))}</small>${abBody(formOf(st, x))}</button>`; }).join('')}</div>
     <p class="muted">Every second level of a class teaches something, and every time you choose it from three.</p>
     <h4 class="ct-h">Your first weapon <small>${job ? 'all that your class can use' : 'near or far: any race can use these'}</small></h4>
     <div class="ctiles arms">${armIcon(st)}</div>${cannot(st)}`;

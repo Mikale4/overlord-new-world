@@ -185,6 +185,9 @@ Done, and deployed:
   craftsman's skills work with the highest of five numbers on the sheet: Spell power, Nature power, Healing power,
   Presence, Technique (`combat.js arBest`). Their text now says "your highest power", and the skill's window, the cards you
   choose from and the battle's aim bar name which one that is and its number (`abilities.js highestPower`).
+  The level-up cards did not, till the owner asked again ("what does highest power mean? these descriptions should be
+  better"): every card is now told by `ui/abtext.js abBody` from `abilities.js abilityLines` (`kitlang.js skillLines`): a line for
+  each effect with your own number worked out, how it is made under it, what each debuff does, the look last and apart.
 - **The temple no longer sells the Priest class (#374).** Under the class tree a mentor teaches it, but Father Anselm still
   took 1,000 copper to "open" it. Asked now, he names the mentor and marks her on the map (`mentortalk.js askFor`,
   tests/vows.test.mjs). The Tome of Negative Energy opened the old Necromancer; it is now a gift Vesna Crane likes, and

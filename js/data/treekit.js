@@ -1,6 +1,6 @@
 // What the class tree teaches: every kit (data/kit_*.js) read into skills, and which three each level of each class
 // offers him or her. A base class has one kit for both; from the advancement on there is his (m) and hers (f).
-import { readSkill, readKits, fullText, slug } from './kitlang.js';
+import { readSkill, readKits, fullText, fullLines, slug } from './kitlang.js';
 import { readForms } from './wyrm.js';
 import { TREE_CLASSES, SLOTS_AT } from './tree.js';
 import { OVERHAUL } from './overhaul.js';
@@ -52,7 +52,9 @@ for (const [id, A] of Object.entries(KIT_ABILITIES)) {
 }
 // The Wyrmling's line in the five elements that are not fire (data/wyrm.js): skills of their own, kept with the rest.
 if (OVERHAUL) readForms((id, A) => { if (KIT_ABILITIES[id]) KIT_ERRORS.push(`"${A.name}" twice (data/wyrm.js and ${KIT_ABILITIES[id].by})`); KIT_ABILITIES[id] = A; return id; }, slug, { school: 'racial', res: 'sp' });
-export const kitWords = (traits) => { for (const A of Object.values(KIT_ABILITIES)) A.desc = fullText(A, traits); };
+let WORDS = {};
+export const kitWords = (traits) => { WORDS = traits; for (const A of Object.values(KIT_ABILITIES)) A.desc = fullText(A, traits); };
+export const kitLines = (A, N) => fullLines(A, WORDS, N);
 // the three a slot offers, for him or her
 export const treeOptions = (cls, slot, sex) => OPTIONS[cls]?.[sex === 'f' ? 'f' : 'm']?.[slot] || [];
 // classes whose kit is not written yet (the overhaul cannot go live while there is one)

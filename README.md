@@ -1400,6 +1400,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   each grows mostly from one: Intelligence, Wisdom (Nature and Healing), Charisma, and for Technique the attribute of the
   weapon in your hand. The skill's window, the cards you choose from when you level and the bar where you aim it in
   battle all say which one it is for that character right now, and how much.
+- **How a skill is told** (`js/ui/abtext.js`). A card gives the kind, the cost and the cooldown; then a line for each thing the
+  skill does, with the number it comes to for you ("About 15 lightning damage to one foe up to 4 cells away") and, small,
+  how that number is made; what each debuff does to them; and last, in italics, the sentence that says how it looks.
 - **The Philosopher's Stone** (the Alchemist's third road; every number here is this game's own). With an Alchemist of any
   kind along, the alchemy table shows **The Great Work**: three stones, each made from the last, by you or by whoever
   is with you and has the class.

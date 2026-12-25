@@ -8,8 +8,8 @@
 //   attack with (the last four are remembered). You fight it as any fight of yours: your four by hand, or on Auto
 //   (Game.spectateBout with o.play), the defence on Auto; or take just the result, both sides on Auto, fought in a
 //   background thread (pgwork.js) so the game never stalls. Ratings move as in chess (the Elo reckoning). A win pays the marks of an even bout at the arena you
-//   fought from (RANKED_WIN), and the first ten ranked fights of a day pay fame there, win or lose (rankedFame). Ten
-//   bouts a day; a bout found and never fought counts as a loss. Nothing is stolen in a bout, nothing it does to
+//   fought from (RANKED_WIN), and the first ten ranked fights of a day pay fame there, win or lose (rankedFame).
+//   Fifteen bouts a day of the game (server PG_BOUTS); a bout found and never fought counts as a loss. Nothing is stolen in a bout, nothing it does to
 //   anyone's gear is kept (the bout fights copies), and what was learned in it is (learned).
 // - House teams (pghouse.js) climb the same ladder: forty generated teams and the curated ones (Darkness, Sebas and
 //   Solution, the King's blades, the Swords of Darkness, Foresight, the lizardmen, the Pleiades, Frieren and Rimuru,
@@ -237,13 +237,18 @@ export class ProvingWorlds {
     if (!w) throw fail('off', 'Load a world first.');
     if (this.w && this.w !== w) { this.st = null; this.bout = null; this.houseSent = false; this.asked = 0; }
     this.w = w;
-    return `${path}${path.includes('?') ? '&' : '?'}w=${encodeURIComponent(w)}`;
+    return `${path}${path.includes('?') ? '&' : '?'}w=${encodeURIComponent(w)}&d=${dayOf(this.g.S.t || 0)}`; // (d: the day it is here, for the day's bouts)
   }
   async req(method, path, body) {
     const b = this.relay();
     if (!b) throw fail('off', this.why() || 'Not signed in.');
     const at = this.inWorld(path);
-    try { return await b.req(method, at, body); } catch (e) {
+    const day = dayOf(this.g.S?.t || 0);
+    try {
+      const r = await b.req(method, at, body);
+      if (path === '/pg' && r) r.day = day; // (the day its count of your bouts is for: stale)
+      return r;
+    } catch (e) {
       if (e.status === 404 && path.startsWith('/pg')) { this.old = true; this.emit(); throw fail('old', OLD); }
       throw e;
     }
@@ -270,7 +275,8 @@ export class ProvingWorlds {
       await this.house();
     });
   }
-  stale() { return !this.busy && !this.why() && Date.now() - (this.asked || 0) > 60000; }
+  // (a new day here since it was asked: at once, for the new day's bouts)
+  stale() { const S = this.g.S, day = !!(S && this.st?.day !== undefined && this.st.day !== dayOf(S.t || 0)); return !this.busy && !this.why() && Date.now() - (this.asked || 0) > (day ? 3000 : 60000); }
   oops(msg) { this.err = msg; this.emit(); return Promise.resolve(null); }
 
   // ---------------------------------------------------------------------------------------------------- the ladder

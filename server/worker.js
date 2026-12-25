@@ -188,7 +188,7 @@ const PROOF = /^[0-9a-f]{64}$/;
 // challenger's game reports; and a party, or a thing put up for sale, comes from a save kept in the player's own
 // browser. Someone who changes the game's code or their save can lie about both. Every result says which game
 // reported it.
-export const PG_BOUTS = 10;              // bouts a day for each account on each world's ladder (days in UTC)
+export const PG_BOUTS = 15;              // bouts a day for each account on each world's ladder (the game's day: pgRowDay)
 export const PG_TTL = 15 * 60 * 1000;    // a bout not reported in this long was walked away from: a loss
 export const PG_START = 1000, PG_K = 32;  // a new entry's rating; how far one bout moves it
 const PG_MAX_ROWS = 2000, PG_MAX_KIT = 300000, PG_HIST = 12;
@@ -447,7 +447,15 @@ function pgStale(rows, key, now) {
   R.hist = [{ t: now, vs: o.opp, vsName: o.oppName, won: false, d, att: true, walked: true }, ...(R.hist || [])].slice(0, PG_HIST);
   return d;
 }
-function pgRowDay(R, now) { const d = pgDay(now); if (R.day !== d) { R.day = d; R.n = 0; } }
+// The day's count starts again with a new day of the game (gd: the day in the world the asking game is playing, ?d=). A world
+// gone back to an earlier day (an older save, a world begun again) has its count back with the next real day, and is
+// counted by its own days from there. A game that doesn't say its day (an older version): by real days, in UTC.
+export function pgRowDay(R, now, gd = null) {
+  const d = pgDay(now);
+  if (gd == null ? R.day === d : R.gd !== undefined && gd <= R.gd && (gd === R.gd || R.day === d)) return;
+  R.day = d; R.n = 0;
+  if (gd != null) R.gd = gd;
+}
 function str(v, max, what) { if (typeof v !== 'string' || !v.trim() || v.length > max) throw new Fail(400, `${what} is missing or too long.`); return v.trim(); }
 function owe(T, key, entry) {
   const list = (T.owed[key] ||= []);
@@ -461,6 +469,7 @@ export async function provingGround(gh, key, path, M, req, url) {
   const trade = path === '/pg/trade' || path.startsWith('/pg/trade/');
   const dir = trade ? null : pgWorldDir(key, url.searchParams.get('w'));
   const LADDER = dir && ladderPath(dir), partyPath = dir && partyIn(dir);
+  const gday = /^\d{1,6}$/.test(url.searchParams.get('d') || '') ? +url.searchParams.get('d') : null; // the day it is in that world
   // the ladder, your place on it, your bout, your record
   if (path === '/pg' && M === 'GET') {
     let f = await gh.readJSON(LADDER);
@@ -471,7 +480,7 @@ export async function provingGround(gh, key, path, M, req, url) {
     const all = Object.entries(rows).filter(([, r]) => !r.out).sort((a, b) => b[1].r - a[1].r);
     const R = rows[key] || null, t = R ? pgTier(R.r) : 0, mine = all.filter(([, r]) => pgTier(r.r) === t);
     const rank = R && !R.out ? mine.findIndex(([k]) => k === key) + 1 : 0;
-    if (R) pgRowDay(R, now);
+    if (R) pgRowDay(R, now, gday);
     // every tier's top thirty; top, rank and count are your own tier's
     const tiers = PG_TIERS.map((T, i) => { const list = all.filter(([, r]) => pgTier(r.r) === i); return { id: T.id, name: T.name, lo: T.lo, hi: PG_TIERS[i + 1] ? PG_TIERS[i + 1].lo - 1 : null, count: list.length, top: list.slice(0, 30).map(([k, r]) => pgPublic(k, r)) }; });
     // the house teams' challenges: how many are waiting to be fought, now (pgRounds counts the hours gone by)
@@ -550,10 +559,10 @@ export async function provingGround(gh, key, path, M, req, url) {
       const R = L.rows[key];
       if (!R || R.out) throw new Fail(409, 'Enter your party first.');
       pgFourRows(L);
-      pgRowDay(R, now);
+      pgRowDay(R, now, gday);
       const walked = pgStale(L.rows, key, now);
       if (R.open) return new Keep({ ...R.open, oppLvl: L.rows[R.open.opp]?.lvl, oppSum: L.rows[R.open.opp]?.sum || [], oppG: L.rows[R.open.opp]?.g || 0 });
-      if ((R.n || 0) >= PG_BOUTS) throw new Fail(429, `You have fought your ${PG_BOUTS} bouts today. The ladder opens again at midnight (UTC).`);
+      if ((R.n || 0) >= PG_BOUTS) throw new Fail(429, `You have fought your ${PG_BOUTS} bouts today. ${gday == null ? 'The ladder opens again at midnight (UTC).' : `You have ${PG_BOUTS} more from midnight.`}`);
       const opp = pgPick(L.rows, key, Math.random, ask?.skip);
       if (!opp) throw new Fail(409, 'There is no one else on the ladder yet.');
       const O = L.rows[opp];

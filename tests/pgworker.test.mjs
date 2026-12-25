@@ -141,6 +141,28 @@ test('a bout walked away from counts as a loss, and there are only so many a day
   assert.equal((await call('POST', '/pg/bout', {}, T.Alda)).status, 200, 'a new day');
 });
 
+test('the day\'s bouts are counted by the day in the game', async () => {
+  const T = await setup(), at = (p, d) => `${p}?w=${WORLD}&d=${d}`, t0 = realNow();
+  await enter(T, 'Alda'); await enter(T, 'Ren'); await enter(T, 'Mira');
+  Date.now = () => t0;
+  const fight = async (d) => { const b = await call('POST', at('/pg/bout', d), {}, T.Alda); if (b.status === 200) await call('POST', at('/pg/result', d), { id: b.j.bout.id, won: true }, T.Alda); return b; };
+  const left = async (d) => PG_BOUTS - (await call('GET', at('/pg', d), null, T.Alda)).j.me.n;
+  assert.equal(PG_BOUTS, 15);
+  for (let i = 0; i < PG_BOUTS; i++) assert.equal((await fight(4)).status, 200);
+  const no = await fight(4);
+  assert.equal(no.status, 429); assert.match(no.j.error, /15 bouts today.*15 more from midnight/);
+  Date.now = () => t0 + 3 * 86400000;
+  assert.equal(await left(4), 0, 'days going by outside the game change nothing');
+  Date.now = () => t0;
+  assert.equal(await left(5), PG_BOUTS, 'the next day in the game does');
+  assert.equal((await fight(5)).status, 200); assert.equal(await left(5), PG_BOUTS - 1);
+  // an older save of the same world: not a fresh fifteen each time it is loaded, but it is not shut out either
+  assert.equal(await left(1), PG_BOUTS - 1);
+  Date.now = () => t0 + 2 * 86400000;
+  assert.equal((await fight(1)).status, 200); assert.equal(await left(1), PG_BOUTS - 1);
+  assert.equal(await left(2), PG_BOUTS, 'and goes on by its own days');
+});
+
 test('withdrawing keeps the rating, and no one is matched with a party that is out', async () => {
   const T = await setup();
   await enter(T, 'Alda'); await enter(T, 'Ren');

@@ -2484,8 +2484,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     it, and a button for each tier with its own table. A win pays 4 marks at the arena you
     fought from. **Fame from your first 10 ranked fights of each game day** (the ladder took the place of the Today
     tab, where a new player earned fame): each of them pays fame at that arena, +6 for a win and +2 for a loss; after
-    the tenth a win pays its marks only and a loss costs nothing. 10 bouts a day (the save program's count, per
-    account on each world's ladder, days in UTC), so in practice every ranked fight you can take in a day pays; a bout found and not fought
+    the tenth a win pays its marks only and a loss costs nothing. **15 bouts a day**, by the day in the game
+    (owner: "its been two days passed and i still cant fight"; "it should be 15 fights per day actually"): the save program keeps the count, per account on
+    each world's ladder, and the game tells it what day it is there; a world gone back to an earlier day has its count back with the next real day. A bout found and not fought
     within 15 minutes counts as a loss. The tab shows your rating, your place, how many of today's fights still pay
     fame, your last bouts (and those others fought against your defence) and the top thirty.
   - **Live matches** (`js/game/pglive.js`; owner's ask, after Pokemon Showdown: "I can just click on who's fighting

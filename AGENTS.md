@@ -126,6 +126,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Fifteen ranked bouts a day, by the day in the game (#394).** Owner: "its been two days passed and i still cant fight"; "it should be 15 fights per day
+  actually". `PG_BOUTS` 15 (server/worker.js); every ladder request says the world's day (`d=`, game/pground.js inWorld) and `pgRowDay(R, now, gd)` starts a
+  new count on a later game day (it went by UTC days; a game that sends no `d` still does). A world gone back to an earlier day has its count back with the
+  next real day. The tab asks afresh when the day turns (`stale`). Fame still comes from the first ten ranked fights of a day.
 - **A guest's party stays home while the guest is with you, in live matches too (#393).** Owner: "how does rudeus have his own party when i have him on my
   team right now?" The live matches asked the ladder for challenges without `storyNow()` (game/pglive.js tick), so disbanded teams were sent out. Now they ask
   with it; a match whose team is disbanded while it is on leaves the list and is called off (void: nobody's rating moves; `notHere`). A guest travelling with

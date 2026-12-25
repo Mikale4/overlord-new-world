@@ -281,3 +281,73 @@ test('the Codex of Rebirth: born again as another race, every level to choose ag
   assert.ok(SOC.SHOPS.magic.items.includes('codex_rebirth'));
   assert.ok(ITEMS.codex_rebirth.rebirth && ITEMS.codex_rebirth.type === 'book');
 });
+
+// ---------------- The Page of Unmaking (the owner's request): the latest level of one class ----------------
+const choose = (id, options) => options[0];
+function treeTo(c, plan) { for (const [k, n] of plan) { CH.teach?.(c, k); (c.taught ||= {})[k] = 1; for (let i = 0; i < n; i++) { c.pendingLevels = (c.pendingLevels || 0) + 1; assert.ok(CH.addClassLevel(c, k, false, choose), k); } } }
+
+test('the Page of Unmaking: the latest level of one class goes back, with what it taught, and nothing else changes', { skip: !OVERHAUL }, () => {
+  const c = makeGame({ cls: 'jb_ranger' }).S.player;
+  treeTo(c, [['jb_ranger', 9 - (c.classes.jb_ranger || 0)], ['jb_thief', 4]]);
+  const L = CH.totalLevel(c), seven = structuredClone(c), xp = c.xp, pts = c.attrPoints, attrs = { ...c.attrs };
+  const r = CH.unmakeOne(c, 'jb_ranger');
+  assert.equal(r.level, 9);
+  assert.equal(c.classes.jb_ranger, 8);
+  assert.equal(c.classes.jb_thief, 4, 'the other class is as it was');
+  assert.equal(c.pendingLevels, 1);
+  assert.equal(CH.totalLevel(c) + c.pendingLevels, L, 'the character level is the same');
+  assert.ok(r.lost.length, 'level 9 taught something, and it is gone');
+  for (const x of r.lost) assert.ok(!CH.knownAbilities(c).includes(x));
+  assert.deepEqual([c.xp, c.attrPoints, c.attrs], [xp, pts, attrs]);
+  // the same level taken again, chosen the same way, is the same character
+  assert.ok(CH.addClassLevel(c, 'jb_ranger', false, choose));
+  assert.deepEqual(CH.knownAbilities(c).sort(), CH.knownAbilities(seven).sort());
+  for (const [a, g] of Object.entries(seven.grow)) assert.ok(Math.abs(g - c.grow[a]) < 1e-6, a);
+  assert.equal(c.attrPoints, pts, 'no attribute point is paid twice');
+  // or it goes into another class
+  CH.unmakeOne(c, 'jb_ranger');
+  assert.ok(CH.addClassLevel(c, 'jb_thief', false, choose));
+  assert.equal(c.classes.jb_thief, 5);
+});
+
+test('the Page of Unmaking: every class level can be taken back one by one, whoever it is, until none is left', { skip: !OVERHAUL }, () => {
+  const c = makeGame({ race: 'dragonoid', cls: 'jb_ranger' }).S.player;
+  const adv = Object.keys(CLASSES).find((k) => CLASSES[k].tree?.up === 'jb_ranger'), wake = Object.keys(CLASSES).find((k) => CLASSES[k].tree?.up === adv);
+  const rb = 'rb_dragonoid', ra = 'ra_wyrmling', rw = Object.keys(CLASSES).find((k) => CLASSES[k].tree?.up === ra);
+  for (const k of [rb, ra, rw]) assert.ok(CLASSES[k], k);
+  treeTo(c, [['jb_ranger', 15 - (c.classes.jb_ranger || 0)], [rb, 15 - (c.classes[rb] || 0)], [adv, 10], [wake, 5], [ra, 10], [rw, 5]]);
+  const L = CH.totalLevel(c);
+  // what another class is built on stays while that class is held
+  for (const [low, high] of [['jb_ranger', adv], [adv, wake], [rb, ra], [ra, rw]]) {
+    assert.match(CH.unmakeBar(c, low), new RegExp(CH.className(high, c)), `${low} holds up ${high}`);
+    assert.equal(CH.unmakeOne(c, low), null);
+  }
+  assert.equal(CH.totalLevel(c), L, 'nothing taken');
+  for (let i = 0; i < L; i++) {
+    const k = Object.keys(c.classes).reverse().find((x) => !CH.unmakeBar(c, x));
+    assert.ok(k, 'there is always one that can go');
+    assert.ok(CH.unmakeOne(c, k));
+  }
+  assert.equal(CH.totalLevel(c), 0);
+  assert.equal(c.pendingLevels, L);
+  assert.deepEqual([c.classes, c.rolls, c.picked], [{}, {}, {}]);
+  for (const a of CH.ATTRS) assert.ok(Math.abs(c.grow[a]) < 1e-4, `${a} ${c.grow[a]}`);
+  assert.ok(CH.classStatus(c, adv).reqs.every((r) => !r.mentor || r.ok), 'no mentor is asked for a class twice');
+});
+
+test('the Page of Unmaking: sold by the Magicians\' Guild, one page a level, kept when it cannot be done', { skip: !OVERHAUL }, () => {
+  assert.ok(ITEMS.page_unmaking?.unlevel && ITEMS.page_unmaking.type === 'book');
+  assert.ok(SOC.SHOPS.magic.items.includes('page_unmaking'));
+  assert.ok(ITEMS.page_unmaking.value < ITEMS.codex_unmaking.value);
+  const g = makeGame({ cls: 'jb_ranger' }), S = g.S, c = S.player;
+  treeTo(c, [['jb_ranger', 5]]);
+  const n = c.classes.jb_ranger;
+  assert.equal(g.readBook('page_unmaking', c, 'jb_ranger'), 'You have no Page of Unmaking.');
+  CH.invAdd(S.inv, 'page_unmaking', 2);
+  assert.ok(g.readBook('page_unmaking', c, 'jb_thief'), 'no level in it');
+  assert.equal(CH.invCount(S.inv, 'page_unmaking'), 2, 'nothing used');
+  assert.equal(g.readBook('page_unmaking', c, 'jb_ranger'), null);
+  assert.equal(CH.invCount(S.inv, 'page_unmaking'), 1);
+  assert.deepEqual([c.classes.jb_ranger, c.pendingLevels], [n - 1, 1]);
+  assert.match(S.journal.at(-1).text, /Page of Unmaking/);
+});

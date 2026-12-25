@@ -1220,6 +1220,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   or a follower) gets their points back once, when the save is loaded, with a line in the journal. No class has to be taught twice: what your mentors
   have taught you stays taught, so you can take the same jobs again or others you were taught. The
   book crumbles once read, and it asks first.
+- **The Page of Unmaking** (this game's own; 10 gold at the Magicians' Guild) takes back **one level**: choose one class of
+  whoever it is read to, and its latest level goes back to be chosen again, in any class open to them. What that level
+  taught goes with it, and so does its growth; the character level, attribute points, experience, crafts and spells from
+  tomes stay as they are, and a mentor who taught the class need not teach it again. Read it from the Character sheet
+  ("Take back one class level") or from the pack: every class they have is a picture, and the one you tap shows what
+  would be lost before you agree. With more pages in the pack you can go on taking levels back. A class that another is
+  built on is locked until that one's levels are taken back (Gunner before Ranger, a true awakening before its
+  advancement). The same reach as the Codex of Unmaking.
 - **The Codex of Rebirth** (this game's own; 300 gold at the Magicians' Guild, beside the Codex of Unmaking; sometimes
   in a crypt hoard) does what the Codex of Unmaking does and unwrites the race with it. On the Character sheet ("Read
   the Codex of Rebirth"), or from the pack, choose the race they will be born again as (any playable race but their

@@ -136,6 +136,19 @@ export const GOODS = {
   },
   letter(g, o) { const f = face(g), P = o.paper ?? 0xf0e6cc; f.box(-14, -9, -1, 14, 9, 1, (u, v, d) => (d < 1 ? shade(P, 0.75) : abs(abs(u) * 0.66 - (v + 1)) < 0.7 && v > -2 ? shade(P, 0.68) : abs(u) === 14 || abs(v) === 9 ? shade(P, 0.84) : H(u, v, 2) < 0.06 ? shade(P, 0.92) : P)); f.ell(0, -1, 2, 5, 5, 1.6, (u, v) => (hypot(u, v + 1) > 3.8 ? shade(o.wax, 0.75) : v - u > 2 ? tint(o.wax, 0.25) : o.wax)); const R = SIGNS[o.sign].split('|'); for (let r = 0; r < 11; r += 2) for (let q = 0; q < 11; q += 2) if (R[r][q] === '#') f.set(q / 2 - 2.5, 2 - r / 2, 4, tint(o.wax, 0.55)); if (o.ribbon) for (const v of [-6, 5]) f.box(-14, v, 2, 14, v + 1, 2, o.ribbon); },
   parcel(g) { const f = face(g); f.box(-12, -9, -8, 12, 8, 8, (u, v, d) => (abs(u) < 2 || abs(d) < 2 && v === 8 || abs(v) < 2 && abs(u) === 12 ? ((u + v + d) & 1 ? ROPE : shade(ROPE, 0.78)) : H(u >> 1, v >> 1, d >> 1) < 0.18 ? 0x8a6a44 : abs(v + u * 0.4 + 3) < 0.7 ? 0x7a5c3a : 0xa5825a)); for (const s of [-1, 1]) for (let i = 0; i <= 18; i++) { const a = i / 18 * TAU; f.ell(s * (3 + sin(a / 2) * 4), 10 + sin(a) * 2.4, 0, 1, 1, 1, ROPE); } },
+  // one page cut from a book: written lines, a sign burning in the middle of them, a cut edge on the left and a corner that has caught
+  page(g, o) {
+    const f = face(g), P = o.col;
+    for (let v = -15; v <= 15; v++) for (let u = -11; u <= 11; u++) {
+      const cut = u < -11 + 1.6 + H(0, v >> 1, 3) * 1.8, q = (11 - u) + (v + 15), burn = q - 7 - H(u, v, 6) * 2.5;
+      if (cut || burn < 0) continue;
+      const d = round(1.6 * cos((v + 4) * 0.17) + (u > 6 ? (u - 6) * 0.35 : 0)), row = (v + 30) % 3 === 0 && abs(v) < 13 && u > -8 && u < 9 && H(u >> 1, v, 5) < 0.82 && (abs(v) > 7 || abs(u) > 8);
+      f.set(u, v, d - 1, shade(P, 0.6));
+      f.set(u, v, d, burn < 1.3 ? lit(o.edge) : burn < 3 ? shade(o.edge, 0.45) : row ? shade(o.ink, 0.62) : v === 15 || u === 11 ? tint(P, 0.22) : H(u, v, 2) < 0.1 ? tint(P, 0.1) : P);
+    }
+    sign(f, o.sign, 0, 0, 4, lit(o.ink));
+    for (const [u, v, r] of [[8, -15, 1.1], [12, -10, 0.9], [13, -14, 0.7]]) f.ell(u, v, 2, r, r, r, lit(tint(o.edge, 0.3)));
+  },
   // ---- books. col: the cover; sign and ink; trim: its metal (none: plain); gem; strap; thin: a manual
   book(g, o) {
     const f = face(g), c = o.col, W = 10, h = o.thin ? 12 : 13, D = o.thin ? 2 : 4;

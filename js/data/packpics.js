@@ -45,7 +45,7 @@ export const PACK_PICS = {
   letter_carne: ['letter', { wax: 0xb02a2a, sign: 'leaf' }, 0.25], sealed_order: ['letter', { wax: 0x1a161e, sign: 'crown', paper: 0xd8d0c4, ribbon: 0x4a1a5a }, 0.25], sealed_report: ['letter', { wax: 0xe0a830, sign: 'sun', ribbon: 0xf4f0e4 }, 0.25], package: ['parcel', {}, 0.4],
   // books that teach no spell
   tome_negative_energy: ['book', { col: 0x1e1626, sign: 'skull', ink: 0xb060ff, shine: true, trim: 0x5a5466, strap: 0x3a2a3a }], codex_unmaking: ['book', { col: 0x14121c, sign: 'chain', ink: 0xff5a4a, shine: true, trim: 0x8a2a2a, gem: 0xff3a2a }],
-  codex_rebirth: ['book', { col: 0xe8dccc, sign: 'circle', ink: 0xd89a30, shine: true, trim: GOLD, gem: 0x7affc0 }], book_history: ['book', { col: 0x6a3a28, sign: 'crown', ink: 0xe0b858, mark: 0xb02a2a }], book_gods: ['book', { col: 0xf0ece0, sign: 'sun', ink: 0xc89030, trim: GOLD, mark: 0x3a6ab0 }],
+  page_unmaking: ['page', { col: 0x1c1826, ink: 0xff5a4a, sign: 'chain', edge: 0xff7a30 }], codex_rebirth: ['book', { col: 0xe8dccc, sign: 'circle', ink: 0xd89a30, shine: true, trim: GOLD, gem: 0x7affc0 }], book_history: ['book', { col: 0x6a3a28, sign: 'crown', ink: 0xe0b858, mark: 0xb02a2a }], book_gods: ['book', { col: 0xf0ece0, sign: 'sun', ink: 0xc89030, trim: GOLD, mark: 0x3a6ab0 }],
 };
 
 // the sign of a spell: its own where it has one, else by what it does

@@ -126,6 +126,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Page of Unmaking: take back one class level (#388).** Owner: "add a level decreaser item in the magician's guild that
+  refunds the latest level of a selected class." `page_unmaking` (10 gold, `unlevel`), `CH.unmakeBar` / `CH.unmakeOne`
+  (rpg/character.js), `Game.unmakeOne`, the picker `UI.openUnmakeOne`. A class another held one is built on is refused
+  until that one's levels are gone. Tests: respec.
 - **Ranked Ladder: live matches, to watch (#387).** Owner: "You know in Pokemon Showdown where you can watch live
   matches ... I can just click on who's fighting right now. ... I can look at NPC teams fighting other NPC teams. ... Or
   it can be that a player is also fighting another team. ... I want battles that are happening." A second page in the

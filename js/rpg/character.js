@@ -1294,6 +1294,39 @@ export function unmakeLevels(c, o = {}) {
   return n;
 }
 
+// Take back the latest level of one class (the Page of Unmaking): it waits to be chosen again, in any class open to them;
+// the character level, the attribute points and everything else stay. What that level taught goes with it, and so does
+// its growth; the class stays taught (no mentor is asked for it again).
+// Why it cannot be done to that class now, or null: a class that another one held is built on keeps the levels it asks.
+export function unmakeBar(c, id) {
+  const cur = c.classes?.[id] || 0;
+  if (!cur || !CLASSES[id]) return 'No level in it.';
+  const less = { ...c, classes: { ...c.classes, [id]: cur - 1 } };
+  for (const k of Object.keys(c.classes)) {
+    if (k === id || !(c.classes[k] > 0) || !CLASSES[k]) continue;
+    const up = CLASSES[k].tree?.up === id, on = (x) => (x.cls || x.family || x.anyOf) && checkReq(c, x).ok && !checkReq(less, x).ok;
+    if (up || (CLASSES[k].req || []).some(on)) return `${className(k, c)} is built on it. Take back ${className(k, c)}'s levels first.`;
+  }
+  return null;
+}
+// Returns { id, level: the one taken back, lost: the skills and passives gone with it }, or null.
+export function unmakeOne(c, id) {
+  if (unmakeBar(c, id)) return null;
+  payAttrPoints(c); upgradeGrowth(c); creditClassDeeds(c);
+  if (OVERHAUL) teach(c, id); // (what they held they have learned, whoever taught it)
+  const cl = CLASSES[id], level = c.classes[id], knew = knownAbilities(c), b = derived(c);
+  c.peak = Math.max(c.peak || 0, totalLevel(c));
+  for (const [a, g] of Object.entries(growthOf(cl, c))) c.grow[a] = Math.round(((c.grow[a] || 0) - g) * 1e6) / 1e6;
+  for (const x of cl.grants?.[level] || []) { delete c.rolls?.[rollKey(id, x)]; delete c.picked?.[rollKey(id, x)]; }
+  if (level > 1) c.classes[id] = level - 1; else delete c.classes[id];
+  c.pendingLevels = (c.pendingLevels || 0) + 1;
+  const a = derived(c), part = (v, was, now) => (was > 0 ? Math.round(now * clamp(v / was, 0, 1)) : now);
+  c.hp = c.hp > 0 ? Math.max(1, part(c.hp, b.maxHp, a.maxHp)) : c.hp; c.mp = part(c.mp, b.maxMp, a.maxMp); c.sp = part(c.sp, b.maxSp, a.maxSp);
+  clampVitals(c);
+  const now = new Set(knownAbilities(c));
+  return { id, level, lost: knew.filter((x) => !now.has(x)) };
+}
+
 // Someone who comes to you with their levels already taken (made, hired, won over, or changed over from the old classes)
 // has the classes their life gave them; which of the classes open to them each level goes into is yours to choose (the
 // owner's rule), so once, at no cost, every level can be given back to be chosen again. (Their skills the dice filled are

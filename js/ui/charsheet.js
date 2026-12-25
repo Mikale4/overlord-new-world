@@ -207,7 +207,7 @@ export function installCharSheet(UI) {
     if (c.pendingLevels > 0) {
       const lv = el('div', 'levelup'); lv.dataset.focus = 'levelup';
       const ch = CH.levelChoices(c, ctx);
-      lv.innerHTML = `<h3>${icon('star')} ${(c.peak || 0) > L ? `Choose level ${L + 1} again <small>(${c.pendingLevels} to choose${c.regain > 0 ? `, ${c.regain >= c.pendingLevels ? 'none needs a mentor' : `the next ${c.regain} without a mentor`}` : c.back ? '' : ': the Codex of Unmaking unwrote them'}) — choose a class</small>` : `Advance to level ${L + 1} <small>(${c.pendingLevels} pending) — choose a class</small>`}</h3>
+      lv.innerHTML = `<h3>${icon('star')} ${(c.peak || 0) > L ? `Choose level ${L + 1} again <small>(${c.pendingLevels} to choose${c.regain > 0 ? `, ${c.regain >= c.pendingLevels ? 'none needs a mentor' : `the next ${c.regain} without a mentor`}` : ''}) — choose a class</small>` : `Advance to level ${L + 1} <small>(${c.pendingLevels} pending) — choose a class</small>`}</h3>
         <p class="muted hold-hint">Tap a class to take the level on its badge. Hold it, or tap its i, to see what every level teaches.</p>
         ${this.classGroups(c, ch)}`;
       body.appendChild(lv);
@@ -301,6 +301,13 @@ export function installCharSheet(UI) {
       cx.innerHTML = `<button class="btn" data-unmake ${near ? '' : 'disabled'}>Read the Codex of Unmaking ${c === g.S.player ? 'yourself' : 'to ' + esc(c.name)}</button>${near ? '' : `<small class="muted">${esc(c.name)} is not with you.</small>`}`;
       body.appendChild(cx);
       this.bind(cx, '[data-unmake]', () => this.confirmUnmake(c));
+    }
+    // The Page of Unmaking: the latest level of one class
+    if (L && CH.invCount(g.S.inv, 'page_unmaking')) {
+      const cx = el('div', 'row'), near = g.canReachFollower(c), n = CH.invCount(g.S.inv, 'page_unmaking');
+      cx.innerHTML = `<button class="btn" data-unone ${near ? '' : 'disabled'}>Take back one class level</button><small class="muted">${near ? `Page of Unmaking: ${n} left.` : `${esc(c.name)} is not with you.`}</small>`;
+      body.appendChild(cx);
+      this.bind(cx, '[data-unone]', () => this.openUnmakeOne(c));
     }
     // The Codex of Rebirth: another race, and every level chosen again
     if (CH.invCount(g.S.inv, 'codex_rebirth') && !c.monster && !c.form && !c.beast && !c.preset && !c.canon && !c.predation) {

@@ -1096,6 +1096,51 @@ export class UI {
       { label: 'Not now', fn: back },
     ]);
   }
+  // The Page of Unmaking (game/game.js unmakeOne): every class they have a level in, as a picture; choose one, see what its
+  // latest level taught, and read the page. on: the class chosen.
+  openUnmakeOne(c, on = null) {
+    const g = this.g, S = g.S, you = c === S.player, whose = you ? 'your' : `${c.name}'s`, n = CH.invCount(S.inv, 'page_unmaking');
+    const back = () => { this.menuTab = 'char'; this.backToMenu(); };
+    const ids = Object.keys(c.classes).filter((k) => c.classes[k] > 0 && CLASSES[k]);
+    if (!ids.length) { this.toast(`${c.name} has no levels to take back.`); return back(); }
+    const bar = Object.fromEntries(ids.map((k) => [k, CH.unmakeBar(c, k)])), cur = (k) => c.classes[k], nm = (k) => CH.className(k, c);
+    ids.sort((a, b) => !!bar[a] - !!bar[b]);
+    if (!ids.includes(on)) on = null;
+    const tile = (k) => {
+      const cl = CLASSES[k], T = cl.tree?.step || (cl.racial || cl.tier === 'base' ? 'base' : 'adv'), l = cur(k), label = bar[k] ? `${nm(k)} ${l}: ${bar[k]}` : `Take back ${nm(k)} level ${l}`;
+      return `<div class="ctile ${bar[k] ? 'locked' : 'ok'} st-${T} ${cl.racial ? 'racial' : ''} ${on === k ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${on === k}" aria-label="${esc(label)}" title="${esc(label)}" data-un="${k}" data-hold="${k}" ${cl.racial ? `style="--ct:${raceLight(c.race)}"` : ''}>
+        ${cl.racial ? `<span class="ct-pic body"><canvas data-cbody="${k}"></canvas></span>` : `<i class="ct-pic" data-pic="class:${k}"></i>`}
+        <span class="ct-lv">${bar[k] ? icon('lock') : ''}<small>Lv</small>${l}</span>
+        <span class="ct-foot"><b>${esc(nm(k))}</b><small>${bar[k] ? 'another class needs it' : `${l} → ${l - 1}`}</small><i class="ct-bar"><i style="width:${((l - (bar[k] ? 0 : 1)) / cl.max) * 100}%"></i>${bar[k] ? '' : `<u style="left:${((l - 1) / cl.max) * 100}%;width:${100 / cl.max}%"></u>`}</i></span></div>`;
+    };
+    let info = `<p class="muted">Tap the class to take a level back from. Hold it to see what every level teaches.</p>`;
+    if (on && bar[on]) info = `<h3>${esc(nm(on))} ${cur(on)}</h3><p class="warn">${esc(bar[on])}</p>`;
+    else if (on) {
+      const r = CH.unmakeOne(structuredClone(c), on), P = (x) => ABILITIES[x].kind === 'passive';
+      info = `<h3>${esc(nm(on))} ${r.level} → ${r.level - 1}</h3>
+        <p>${r.lost.length ? `${you ? 'You lose' : `${esc(c.name)} loses`} ${r.lost.map((x) => `the ${P(x) ? 'passive' : 'skill'} <span class="pn" data-skill="${x}">${esc(ABILITIES[x].name)}</span>`).join(' and ')}.` : 'This level taught no skill or passive, so none is lost.'} The level is given back, to put into any class open to ${you ? 'you' : 'them'}. ${r.level > 1 ? '' : `It is the only level in ${esc(nm(on))}, so the class goes; ${you ? 'you' : 'they'} can take it again whenever you like.`}</p>
+        <div class="row"><button class="btn primary" data-read>Take back ${esc(nm(on))} ${r.level}</button><small class="muted">This uses up one page.</small></div>`;
+    }
+    const m = this.open('wide unmk', `<h2>Page of Unmaking</h2>
+      <p>Choose one of ${esc(whose)} classes. Its latest level is unwritten and given back, to be chosen again. <b>${n} page${n > 1 ? 's' : ''}</b> left.</p>
+      <div class="ctiles">${ids.map(tile).join('')}</div><div class="unmk-info">${info}</div>
+      <div class="row"><button class="btn" data-back>${this._unmade ? 'Done' : 'Not now'}</button></div>`, { onClose: () => { this._unmade = 0; back(); }, scrollKey: 'unmk' });
+    const done = () => { this._unmade = 0; this.close(true); back(); };
+    this.classTiles(m, c, []);
+    this.bind(m, '[data-back]', done);
+    const pick = (k) => { this.quiet = true; this.openUnmakeOne(c, k); this.quiet = false; };
+    this.bind(m, '[data-un]', (d) => pick(d.un));
+    m.querySelectorAll('[data-un]').forEach((x) => x.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); pick(x.dataset.un); } }));
+    this.bind(m, '[data-skill]', (d) => this.skillPop(d.skill, c));
+    this.bind(m, '[data-read]', () => {
+      const err = g.unmakeOne(c, on);
+      if (err) { this.toast(err, 4000); return; }
+      this._unmade = 1;
+      this.toast(`${nm(on)} level ${g.lastUnmade.level} taken back: ${c.pendingLevels} level${c.pendingLevels > 1 ? 's' : ''} to choose.`, 4000);
+      this.sel = you ? 'player' : Object.keys(S.companions).find((id) => S.companions[id] === c) || 'player';
+      if (CH.invCount(S.inv, 'page_unmaking') && CH.totalLevel(c)) this.openUnmakeOne(c, on); else done();
+    });
+  }
   // The Codex of Rebirth (game/game.js rebirth): choose the race, then read it.
   confirmRebirth(c) {
     const g = this.g, you = c === g.S.player, L = CH.totalLevel(c);
@@ -1904,7 +1949,7 @@ export class UI {
       if (c.race === 'quagoa' && !c.monster && CH.oreTierOf(id) >= 0) acts.push(`<button class="btn" data-act="eat" title="${esc(CH.uniqueState(c))}">Eat (${c === S.player ? 'you' : esc(c.name)})</button>`);
       if (it.use?.field) acts.push(`<button class="btn" data-act="use">${it.use.special && it.use.special !== 'seeds' ? 'Use' : `Use on ${esc(c.name)}`}</button>`);
       if (it.remake) acts.push(`<button class="btn" data-act="remake">Look into it (${c === S.player ? 'you' : esc(c.name)})</button>`);
-      if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : it.respec || it.rebirth ? `Read to ${c === S.player ? 'yourself' : esc(c.name)}` : 'Read'}</button>`);
+      if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : it.respec || it.unlevel || it.rebirth ? `Read to ${c === S.player ? 'yourself' : esc(c.name)}` : 'Read'}</button>`);
       if (it.type !== 'quest') acts.push(`<button class="btn" data-act="lock">${g.isLocked(id) ? 'Unlock' : 'Lock'}</button>`);
       if (it.type !== 'quest') acts.push('<button class="btn danger" data-act="drop">Drop one</button>');
     }
@@ -1930,6 +1975,7 @@ export class UI {
     this.bind(m, '[data-act]', (d) => {
       let err = null;
       if (d.act === 'read' && it.respec) { this.close(true); this.confirmUnmake(c); return; }
+      if (d.act === 'read' && it.unlevel) { this.close(true); this.openUnmakeOne(c); return; }
       if (d.act === 'read' && it.rebirth) { this.close(true); this.confirmRebirth(c); return; }
       if (d.act === 'remake') { this.close(true); this.openMirror(c); return; }
       if (d.act === 'unequip' && it.cursed && !d.sure) { this.choice(`Take off the ${it.name}? It will break, and it is gone for good.`, [{ label: 'Break it off', fn: () => { CH.unequip(c, S.inv, slot); g.refreshPlayerModel(); g.journal(`The ${it.name} cracks apart as it comes off ${c === S.player ? 'your' : c.name + '\'s'} head.`); back(); } }, { label: 'Leave it on', fn: () => this.itemDetail(id, c, slot) }]); return; }

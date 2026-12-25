@@ -7556,6 +7556,7 @@ export class Game {
     const it = ITEMS[id];
     if (it.lore) { this.ui.message(it.name, it.lore); return null; }
     if (it.respec) return this.unmake(who, id);
+    if (it.unlevel) return this.unmakeOne(who, pick, id);
     if (it.rebirth) return this.rebirth(who, pick, id);
     if (!it.teaches) return 'Nothing to learn.';
     const ab = ABILITIES[it.teaches];
@@ -7595,6 +7596,23 @@ export class Game {
     const back = (who.attrPoints || 0) - pts;
     this.journal(`${who === S.player ? 'You' : who.name} read the Codex of Unmaking: ${was} unwritten, ${L} level${L > 1 ? 's' : ''} to choose again${back > 0 ? `, and ${back} attribute point${back > 1 ? 's' : ''} to spend again` : ''}.`, true);
     if (who === S.player) this.refreshPlayerModel();
+    return null;
+  }
+  // The Page of Unmaking read to someone: the latest level of one class of theirs goes back to be chosen again
+  // (CH.unmakeOne). The same reach as the Codex. Sets lastUnmade: what went.
+  unmakeOne(who, cls, id = 'page_unmaking') {
+    const S = this.S;
+    if (!CH.invCount(S.inv, id)) return 'You have no Page of Unmaking.';
+    if (!this.canReachFollower(who)) return `${who.name} is not with you. Take them into your party, or go to where they are.`;
+    if (!CLASSES[cls]) return 'Choose a class.';
+    const no = CH.unmakeBar(who, cls);
+    if (no) return no;
+    const r = this.lastUnmade = CH.unmakeOne(who, cls);
+    CH.invRemove(S.inv, id, 1);
+    this.advanceTime(HOUR / 6);
+    this.sfx('cast');
+    this.journal(`${who === S.player ? 'You' : who.name} read a Page of Unmaking: ${CH.className(cls, who)} level ${r.level} is unwritten, and that level is yours to choose again${r.lost.length ? `. Gone with it: ${r.lost.map((a) => ABILITIES[a].name).join(', ')}` : ''}.`, true);
+    if (who === S.player) this.refreshPlayerModel(); else this.redressed(who);
     return null;
   }
   // Once for anyone who came to you with levels of their own (CH.lateChoice): all of them given back to be chosen, free.

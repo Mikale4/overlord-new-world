@@ -1367,6 +1367,10 @@ export function buildFolk(sp, R) {
   return { data, ...heldGeos(sp), scale: D.scale };
 }
 
+// A plain figure dressed as sp, for a picture of one thing it wears (render/gearpic.js): the parts still in voxels, so
+// the picture can keep only what it wants, and then their meshes (M: the model, r: its measures).
+export function dressedFigure(sp, R) { const A = dressFolk(sp, R, describe(sp, R)); return { M: A.M, r: A.r }; }
+
 // What a person carries, meshed (cached): the weapon, a second one in the off hand, a shield (or Trap Trick's umbrella),
 // knuckles. Shared by the townsfolk builder and Trap Trick's own model (rigTrapTrick).
 export function heldGeos(sp) {

@@ -1675,6 +1675,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   tools, other goods. Each stack takes or stores one at a time or the whole stack. One **Take all** at the top of the
   chest takes everything in it, coin included, in one go (one theft, if the chest is someone else's); a chest that
   isn't yours then shuts, and a toast says what you took. Your pack's side stores a whole section at once.
+- **Pictures of what you wear** (Inventory tab). Each equipment slot shows a drawn picture of the piece in it, its name
+  under it and its border in the colour of its rarity; an empty slot shows faintly what goes there. Weapons, shields and
+  armour are the ones seen on people; every ring, amulet and other trinket has a picture of its own. Tap a slot for the
+  piece's details, as before.
 - **Your pack in compartments** (Inventory tab). A row of kinds, each with how many pieces: weapons, armour, shields,
   headgear, gloves, boots, cloaks, trinkets, potions and food, scrolls, books, tools, materials, quest items. All
   shows every kind folded shut with its count and the first few names; a kind opens split into groups that each fold

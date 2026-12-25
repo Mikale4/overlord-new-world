@@ -42,6 +42,7 @@ import { classDescFor, classNameFor } from '../rpg/tree.js';
 import { raceLight } from '../data/classpics.js';
 import { addFace } from '../render/faces.js';
 import { fillPictures } from '../render/thumbs.js';
+import { gearKey } from '../render/gearpic.js';
 import { Portrait } from '../render/portrait.js';
 import * as PER from '../data/personality.js';
 import { CLASS_STYLE, CLASS_TRAITS, TRAITS, monsterTraits, HAND_TRAITS } from '../rpg/traits.js';
@@ -161,6 +162,8 @@ export function gearSources(id, day = 0) {
 const LAND_MOOD = { terrified: 'Afraid of you.', hateful: 'Hates you.', hostile: 'Resents you.', neutral: 'Keeps their own counsel.', friendly: 'Glad of you.', warm: 'Fond of you.', devoted: 'Would follow you anywhere.' };
 
 // The pack's kinds (UI.packList), and the groups each splits into.
+// what an empty equipment slot shows, faintly: the plainest thing that goes there
+const EMPTY_SLOT = { main: 'shortsword_iron', off: 'wooden_shield', body: 'clothes', head: 'leather_cap', hands: 'leather_gloves', feet: 'boots', cloak: 'cloak', acc1: 'ring_protection', acc2: 'amulet_health' };
 const PACK_CATS = [['weapon', 'Weapons'], ['armor', 'Armour'], ['shield', 'Shields'], ['head', 'Headgear'], ['hands', 'Gloves'], ['feet', 'Boots'], ['cloak', 'Cloaks'],
   ['acc', 'Trinkets'], ['consumable', 'Potions and food'], ['scroll', 'Scrolls'], ['book', 'Books'], ['tool', 'Tools'], ['material', 'Materials'], ['quest', 'Quest']];
 const WEAPON_GROUP = { dagger: 'Daggers', shortsword: 'Swords', longsword: 'Swords', greatsword: 'Greatswords', katana: 'Katanas', handaxe: 'Axes', battleaxe: 'Axes', greataxe: 'Greataxes',
@@ -1525,7 +1528,11 @@ export class UI {
     this.selector(body);
     const g = this.g, S = g.S, c = this.charSel();
     const eq = el('div', 'equip');
-    eq.innerHTML = `<h3>${esc(c.name)}'s equipment</h3><div class="slots">${CH.SLOTS.map((s) => { const it = ITEMS[c.equip[s]]; return `<button class="slot ${it ? '' : 'empty'}" data-slot="${s}"><small>${CH.SLOT_NAMES[s]}</small><b style="color:${it ? RARITY_COLOR[it.rarity || 'common'] : ''}">${it ? esc(it.name) : '—'}</b></button>`; }).join('')}</div>${suitHTML(c)}
+    eq.innerHTML = `<h3>${esc(c.name)}'s equipment</h3><div class="worn">${CH.SLOTS.map((s) => {
+      // a picture of what is in each slot (render/gearpic.js), its name under it; an empty one shows faintly what goes there
+      const it = ITEMS[c.equip[s]], both = s === 'off' && !it && ITEMS[c.equip.main]?.weapon?.two;
+      return `<button class="wslot ${it ? '' : 'empty'}" data-slot="${s}" style="--rc:${it ? RARITY_COLOR[it.rarity || 'common'] : '#6a6280'}"><i class="ws-pic" data-pic="${it ? gearKey(it.id, c.look) : 'item:' + EMPTY_SLOT[s]}"></i><small>${CH.SLOT_NAMES[s]}</small><b>${it ? esc(it.name) : both ? 'Both hands full' : 'Empty'}</b></button>`;
+    }).join('')}</div>${suitHTML(c)}
       <p class="muted">Carrying ${CH.invWeight(S.inv).toFixed(1)} / ${g.weightLimit()} (heavier slows you) · ${fmtCoins(S.coin)} · Disguise ${Math.round(CH.disguiseLevel(c) * 100)}%</p>
       <div class="row"><button class="btn" data-autoeq="one" ${g.dressable(c) ? '' : 'disabled'}>Auto-equip ${esc(c.isPlayer ? 'yourself' : c.name)}</button><button class="btn" data-autoeq="all">Auto-equip the party</button><button class="btn" data-autoset>Auto settings…</button></div>
       <div class="row"><button class="btn" data-strip="one" ${g.gearWorn([c]) ? '' : 'disabled'} title="Take off everything ${esc(c.isPlayer ? 'you wear' : c.name + ' wears')} and put it in your pack">Remove</button><button class="btn" data-strip="all" ${g.gearWorn(g.autoMembers('party')) ? '' : 'disabled'} title="Take off everything the whole party wears and put it in your pack">Remove all</button></div>`;

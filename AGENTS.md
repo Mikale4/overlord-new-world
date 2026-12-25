@@ -126,6 +126,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The equipment slots show pictures** (owner: "my inventory is messed up. it should be showing pictures of the weapons and
+  their names... im talking about the equipment slots there"). Two things. (1) The fault: a mentor's test loads css/trials.css
+  into the running game and it stays, and its bare `.slot` rule restyled the inventory from then on; every rule there now
+  begins with `.trial`, `.trialon` or `.tr-` (tests/trialcss.test.mjs guards it). (2) Each slot (`.wslot`, ui.js `tab_inv`)
+  has a picture, `data-pic="item:<id>"`, drawn by render/thumbs.js like the others: render/gearpic.js lays out a weapon,
+  shield or trinket (`gearParts`) or puts a worn piece on a dark stand with the game's own dressing code; data/gearpics.js
+  has the look of the pieces people are not drawn with (`WORN_PICS`, `TRINKET_PICS`, `SHIELD_PICS`; shapes in
+  render/trinkets.js). **A new accessory, hat, pair of gloves or boots, or cloak needs a line there**
+  (tests/gearpics.test.mjs says which). Raise `PIC_V` in thumbs.js if a published picture changes. The pack's list still
+  shows words only.
 - **A base class from the start, more first weapons, mentors at trust 10** (owner: "On character creation, players should be
   able to pick a base class from the start and add more starting weapon types. Also, players should only need 10 trust in order
   for a mentor to teach them a class."). The creation step "Class" (ui/newcreate.js): one of the sixteen base classes or "No

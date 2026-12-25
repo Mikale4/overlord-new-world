@@ -15,6 +15,8 @@ const STAFFS = new Set(['staff_sage', 'shadow_yggdrasil', 'staff_aog', 'ashen_cr
 const POLES = new Set(['spear', 'halberd', 'scythe', 'staff', 'javelin', 'banner', 'arrow']); // long and thin: the picture closes in on the head of it
 
 function geos(p) {
+  if (p.pair) return { pair: p.pair() };
+  if (p.draw) { const g = new VX.Grid(); g.jit = 0.03; p.draw(g); return { pair: VX.meshGrid(g, 1, {}), own: true }; } // (a trinket: render/gearpic.js)
   if (PROPS[p.kind]) { const g = new VX.Grid(); g.jit = 0.03; PROPS[p.kind](g, p.metal); return { pair: VX.meshGrid(g, 1, {}), own: true }; }
   if (p.kind === 'shield') return { pair: heldGeos({ shield: p.metal === 'tower' ? 'tower' : true, armor: p.metal === 'heater' ? 'plate' : 'leather', cape: parseInt(p.extra, 16) }).shield };
   if (p.kind === 'sig') return { pair: heldGeos({ weapon: 'sword', sig: p.metal }).weapon };
@@ -26,7 +28,7 @@ function piece(p, mats, turn) {
   if (pair.lit) inner.add(new THREE.Mesh(pair.lit, mats[0]));
   if (pair.glow) inner.add(new THREE.Mesh(pair.glow, mats[1]));
   const m = new THREE.Matrix4(), X = new THREE.Vector3(0, 0, 1);
-  if (UPRIGHT.has(p.kind) || STAFFS.has(p.metal)) m.makeBasis(X, new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0));
+  if (UPRIGHT.has(p.kind) || p.pair || STAFFS.has(p.metal)) m.makeBasis(X, new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0));
   else if (p.kind === 'grimoire') m.makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0));
   else m.makeBasis(X, new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0));
   inner.quaternion.setFromRotationMatrix(m);
@@ -41,10 +43,10 @@ function piece(p, mats, turn) {
   return flat;
 }
 const FAN = { 3: 0.62, 5: 0.42, 7: 0.33 };
-function lay(pic, mats) {
+export function lay(pic, mats) {
   const root = new THREE.Group(), n = pic.parts.length;
   const put = (i, x, y, z, rot, size, turn = 0.42) => { const o = piece(pic.parts[i], mats, turn); o.position.set(x, y, z); o.rotation.z = rot; o.scale.setScalar(size); root.add(o); };
-  const long = (p) => (p.kind === 'cannon' || p.kind === 'arrow' || !PROPS[p.kind]) && !['orb', 'grimoire', 'flask', 'shield', 'shuriken', 'wardrum', 'fans'].includes(p.kind) && !['myriad_star', 'thunder_lotus', 'earthsong_drum'].includes(p.metal);
+  const long = (p) => !p.draw && (p.kind === 'cannon' || p.kind === 'arrow' || !PROPS[p.kind]) && !['orb', 'grimoire', 'flask', 'shield', 'shuriken', 'wardrum', 'fans'].includes(p.kind) && !['myriad_star', 'thunder_lotus', 'earthsong_drum'].includes(p.metal);
   switch (pic.layout) {
     case 'one': long(pic.parts[0]) ? put(0, 0, 0, 0, -0.72, 1.36) : put(0, 0, 0, 0, 0, 1); break;
     case 'up': put(0, 0, 0, 0, long(pic.parts[0]) ? -0.2 : 0, long(pic.parts[0]) ? 1.3 : 1); break;
@@ -83,12 +85,16 @@ export const hasClassPic = (id) => !!CLASS_PICS[id];
 const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 40);
 // R: render/thumbs.js's { gl, canvas }. Returns the picture's URL.
 export function drawClass(R, id) {
-  const pic = readPic(CLASS_PICS[id]), step = TREE_CLASSES[id]?.tree.step || 'base', { gl } = R;
-  const mats = [new THREE.MeshLambertMaterial({ vertexColors: true }), new THREE.MeshBasicMaterial({ vertexColors: true })];
-  const scene = new THREE.Scene(), root = lay(pic, mats);
+  const pic = readPic(CLASS_PICS[id]);
+  return shoot(R, (mats) => lay(pic, mats), pic.light, TREE_CLASSES[id]?.tree.step || 'base');
+}
+// Whatever build(mats) stands up, framed and lit on a ground of that light (step: 'adv' puts a ring in it, 'wake' rays).
+export function shoot(R, build, light, step = 'base') {
+  const { gl } = R, mats = [new THREE.MeshLambertMaterial({ vertexColors: true }), new THREE.MeshBasicMaterial({ vertexColors: true })];
+  const scene = new THREE.Scene(), root = build(mats);
   scene.add(root, new THREE.HemisphereLight(0xfff4e4, 0x544860, 2.1));
   const key = new THREE.DirectionalLight(0xfff2dc, 2.3); key.position.set(-1.5, 2.6, 3.4); scene.add(key);
-  const rim = new THREE.DirectionalLight(pic.light, 2.2); rim.position.set(2.5, 1.2, -2.5); scene.add(rim);
+  const rim = new THREE.DirectionalLight(light, 2.2); rim.position.set(2.5, 1.2, -2.5); scene.add(rim);
   root.updateMatrixWorld(true);
   // every corner of every mesh inside the frame, about the middle of them all
   const pts = [], v = new THREE.Vector3();
@@ -104,7 +110,7 @@ export function drawClass(R, id) {
   gl.setSize(CP, CP, false); gl.render(scene, cam);
   out.width = out.height = CP;
   const x = out.getContext('2d');
-  ground(x, pic.light, step);
+  ground(x, light, step);
   x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = 12; x.shadowOffsetY = 6; x.drawImage(R.canvas, 0, 0, CP, CP);
   gl.setSize(was.x, was.y, false);
   root.traverse((o) => { if (o.userData.own) for (const g of [o.userData.own.lit, o.userData.own.glow]) g?.dispose(); });

@@ -18,26 +18,20 @@
   },
   "auto": {
    "meta": {
-    "life": "Lmy2fakzous3ww",
-    "lifeN": 14,
-    "ended": {
-     "day": 1,
-     "how": "Killed by Greymuzzle"
-    },
-    "diff": "insane",
-    "name": "Mihe",
-    "lvl": 2,
-    "race": "Ghost",
+    "diff": "normal",
+    "name": "Maya",
+    "lvl": 1,
+    "race": "Fallen Angel",
     "date": "1st of the Lower Fire Month",
-    "time": "11:26 am",
+    "time": "1:32 pm",
     "day": 1,
-    "real": 1798169148752,
-    "place": "Re-Estize Borderlands",
-    "ver": "my2fhf0we05c41"
+    "real": 1798169327874,
+    "place": "Great Forest of Tob",
+    "ver": "my2fl98i4f70f0"
    },
-   "ver": "my2fhf0we05c41",
-   "real": 1798169148752,
-   "dsha": "750b15b52b7a20544ef663ef4a9a7100f120fbe4"
+   "ver": "my2fl98i4f70f0",
+   "real": 1798169327874,
+   "dsha": "028f289641662fa16e77c47e232fbb3cda376559"
   },
   "auto2": {
    "meta": {

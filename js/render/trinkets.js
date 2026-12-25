@@ -5,10 +5,10 @@ import { VX } from './vox.js';
 const { sin, cos, PI, hypot, abs, round, min, max, floor } = Math, TAU = PI * 2, H = VX.hash3, lit = VX.glow;
 const ch = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255], cl = (v) => max(0, min(255, round(v)));
 const rgb = (r, g, b) => (cl(r) << 16) | (cl(g) << 8) | cl(b);
-const shade = (c, k) => { const [r, g, b] = ch(c); return rgb(r * k, g * k, b * k); };
-const tint = (c, k) => { const [r, g, b] = ch(c); return rgb(r + (255 - r) * k, g + (255 - g) * k, b + (255 - b) * k); };
+export const shade = (c, k) => { const [r, g, b] = ch(c); return rgb(r * k, g * k, b * k); };
+export const tint = (c, k) => { const [r, g, b] = ch(c); return rgb(r + (255 - r) * k, g + (255 - g) * k, b + (255 - b) * k); };
 // Drawn facing us: u to the right, v up, d towards us.
-function face(g) {
+export function face(g) {
   const set = (u, v, d, c) => g.set(round(d), round(u), round(v), c);
   const ell = (u, v, d, a, b, e, c) => { for (let U = Math.ceil(u - a); U <= u + a; U++) for (let V = Math.ceil(v - b); V <= v + b; V++) for (let D = Math.ceil(d - e); D <= d + e; D++) { if (((U - u) / a) ** 2 + ((V - v) / b) ** 2 + ((D - d) / e) ** 2 > 1) continue; const k = typeof c === 'function' ? c(U, V, D) : c; if (k !== -1) set(U, V, D, k); } };
   const box = (u0, v0, d0, u1, v1, d1, c) => { for (let u = u0; u <= u1; u++) for (let v = v0; v <= v1; v++) for (let d = d0; d <= d1; d++) { const k = typeof c === 'function' ? c(u, v, d) : c; if (k !== -1) set(u, v, d, k); } };
@@ -18,7 +18,7 @@ function face(g) {
   return { set, ell, box, line, hoop };
 }
 // a cut stone's colours: bright where it faces the light, deep below
-const stone = (c, u0, v0, r) => (u, v, d) => { const t = (v - v0 - (u - u0) * 0.7) / r; return t > 0.75 ? tint(c, 0.65) : t > 0.2 ? tint(c, 0.28) : t < -0.7 ? shade(c, 0.55) : ((u + v + d) & 3) === 0 ? tint(c, 0.12) : c; };
+export const stone = (c, u0, v0, r) => (u, v, d) => { const t = (v - v0 - (u - u0) * 0.7) / r; return t > 0.75 ? tint(c, 0.65) : t > 0.2 ? tint(c, 0.28) : t < -0.7 ? shade(c, 0.55) : ((u + v + d) & 3) === 0 ? tint(c, 0.12) : c; };
 const metal = (c) => (u, v, d, a, q = 0) => (q < -0.7 ? shade(c, 0.62) : v - u > 9 ? tint(c, 0.4) : v - u < -11 ? shade(c, 0.76) : c);
 
 const HANG = {

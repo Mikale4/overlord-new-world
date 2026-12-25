@@ -42,7 +42,7 @@ import { humanoid } from '../render/models.js';
 import { classDescFor, classNameFor } from '../rpg/tree.js';
 import { raceLight } from '../data/classpics.js';
 import { addFace } from '../render/faces.js';
-import { fillPictures } from '../render/thumbs.js';
+import { fillPictures, watchPictures } from '../render/thumbs.js';
 import { gearKey } from '../render/gearpic.js';
 import { Portrait } from '../render/portrait.js';
 import * as PER from '../data/personality.js';
@@ -180,6 +180,7 @@ function packSub(it) {
   return '';
 }
 const SUB_ORDER = [...new Set(Object.values(WEAPON_GROUP)), 'Other weapons', ...Object.values(ARMOUR_GROUP), 'Manuals', 'Tomes, cantrips', ...Array.from({ length: 10 }, (_, i) => `Tomes, tier ${i + 1}`), 'Other books', 'Potions', 'Food', 'Remedies and others', 'Essence shards', 'Materials', 'Trade goods'];
+const dyed = (col) => (col ? { dye: col.dye ?? col.shirt } : {}); // (the colour a garment's picture is drawn in)
 const packSubOrder = (t, k) => { const i = SUB_ORDER.indexOf(k); return i < 0 ? 999 : i; };
 
 // The spells and skills on a character sheet in compartments, as the pack is (UI.abShelf): a tab for what each does,
@@ -1589,8 +1590,9 @@ export class UI {
     };
     const line = (L) => {
       const gf = gear.get(L.id), up = gf?.ok && gf.gain >= upAt;
-      return `<button class="item" data-item="${esc(L.id)}" data-ix="${L.ix}"><b style="color:${RARITY_COLOR[L.it.rarity || 'common']}">${esc(L.name)}${L.n > 1 ? ` ×${L.n}` : ''}</b><small>${up ? `<span class="up" title="Better for ${esc(who)}, by their profile">▲ +${gf.gain.toFixed(1)}%</span> · ` : gf && !gf.ok ? '<span title="Cannot be put on now">✕</span> · ' : ''}${g.isLocked(L.id) ? 'locked · ' : ''}${L.it.lvl > 1 ? `lv ${L.it.lvl} · ` : ''}${fmtCoins(L.it.value)}</small></button>`;
+      return `<button class="item" data-item="${esc(L.id)}" data-ix="${L.ix}" style="--rc:${RARITY_COLOR[L.it.rarity] || RARITY_COLOR.common}"><i class="pk-pic" data-pic="${esc(gearKey(L.id, dyed(L.col)))}">${L.n > 1 ? `<em>×${L.n}</em>` : ''}</i><b>${esc(L.name)}</b><small>${up ? `<span class="up" title="Better for ${esc(who)}, by their profile">▲ +${gf.gain.toFixed(1)}%</span> · ` : gf && !gf.ok ? '<span title="Cannot be put on now">✕</span> · ' : ''}${g.isLocked(L.id) ? 'locked · ' : ''}${L.it.lvl > 1 ? `lv ${L.it.lvl} · ` : ''}${fmtCoins(L.it.value)}</small></button>`;
     };
+    let eye = null; // (the pictures not yet drawn, waiting for their lines to come on the screen)
     const draw = () => {
       const all = [...lines.values()].filter(keep).sort(sorter[P.sort] || sorter.rarity);
       const by = {};
@@ -1619,12 +1621,12 @@ export class UI {
         // everything: each kind folds shut (shut unless you opened it, or you are searching or filtering)
         html = cats.map(([t, n]) => {
           const key = t, open = P.q || P.only || P.open[key] === true;
-          const peek = by[t].slice(0, 4).map((L) => L.name).join('; ') + (by[t].length > 4 ? '…' : '');
-          return `<details class="packsec" data-pkey="${t}" ${open ? 'open' : ''}><summary><b>${esc(n)}</b> <small>${pieces(by[t])} · ${esc(peek)}</small></summary>${groups(t, by[t])}</details>`;
+          const peek = by[t].slice(0, 6).map((L) => `<i class="pk-peek" data-pic="${esc(gearKey(L.id, dyed(L.col)))}" title="${esc(L.name)}"></i>`).join('') + (by[t].length > 6 ? '…' : '');
+          return `<details class="packsec" data-pkey="${t}" ${open ? 'open' : ''}><summary><b>${esc(n)}</b> <small>${pieces(by[t])}</small><span class="pk-peeks">${peek}</span></summary>${groups(t, by[t])}</details>`;
         }).join('');
       }
       const pb = $('[data-pbody]', wrap);
-      pb.innerHTML = html;
+      eye?.disconnect(); pb.innerHTML = html; eye = watchPictures(pb);
       pb.querySelectorAll('details[data-pkey]').forEach((d) => d.addEventListener('toggle', () => { P.open[d.dataset.pkey] = d.open; }));
       this.bind(pb, '[data-item]', (d) => this.itemDetail(d.item, c, undefined, S.inv[+d.ix]?.id === d.item ? S.inv[+d.ix] : null));
       this.bind($('[data-pcats]', wrap), '[data-pcat]', (d) => { P.cat = d.pcat; draw(); });
@@ -1885,7 +1887,7 @@ export class UI {
       if (it.type !== 'quest') acts.push('<button class="btn danger" data-act="drop">Drop one</button>');
     }
     const src = this.itemSources(it);
-    const m = this.open('small', `<h2 style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(gname)}${slot ? ` <small>worn by ${esc(c.name)}</small>` : ''}</h2>
+    const m = this.open('small', `<i class="id-pic" style="--rc:${RARITY_COLOR[it.rarity] || RARITY_COLOR.common}" data-pic="${esc(gearKey(id, slot ? c.look : dyed(entry?.col)))}"></i><h2 style="color:${RARITY_COLOR[it.rarity] || RARITY_COLOR.common}">${esc(gname)}${slot ? ` <small>worn by ${esc(c.name)}</small>` : ''}</h2>
       ${it.grade ? `<p class="canon-tag">${it.canon ? 'From the story' : 'Invented'} · ${esc(it.grade)}${it.holder ? ` · held by ${esc(it.holder)}` : ''}${it.charges ? ` · ${CH.chargesLeft(c, id)} of ${it.charges} charges left` : ''}</p>` : ''}
       ${it.desc ? `<p class="idesc">${esc(it.desc)}</p>` : ''}
       ${it.savior ? this.saviorHTML(c) : ''}
@@ -1900,6 +1902,7 @@ export class UI {
       ${brewWhy === null ? this.equipPreviewHTML(c, id) : brewWhy ? `<p class="warn">${esc(brewWhy)}</p>` : ''}
       <p class="muted">Value ${fmtCoins(it.value)} · Weight ${it.weight || 0}</p>
       <div class="row">${acts.join('')}<button class="btn" data-back>Back</button></div>`, { onClose: () => this.backToMenu() });
+    fillPictures(m);
     const back = () => { this.close(true); this.menuTab = 'inv'; this.backToMenu(); };
     this.bind(m, '[data-back]', back);
     this.bind(m, '[data-act]', (d) => {

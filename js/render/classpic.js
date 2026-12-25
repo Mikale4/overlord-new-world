@@ -37,7 +37,7 @@ function piece(p, mats, turn) {
   const k = (p.kind === 'wand' ? 0.55 : 1) / Math.max(s.x, s.y, s.z * 0.8); // (a wand stays a slip of a thing beside a sword)
   inner.position.sub(c);
   const flat = new THREE.Group(); flat.add(g); g.scale.setScalar(k);
-  g.rotation.set(0.12, turn, 0);
+  g.rotation.set(p.tilt ?? 0.12, turn, 0);
   if (own) flat.userData.own = pair;
   flat.userData.pole = POLES.has(p.kind) || STAFFS.has(p.metal) && !/bow|yew|fletch|farstar|hawk|jar|harp|wind/.test(p.metal) || /pike|lance|bill|piercer|bardiche|vigil|moon$|reaper|crook/.test(p.kind === 'sig' ? p.metal : '');
   return flat;

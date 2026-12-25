@@ -34,7 +34,7 @@ export function picture(key) {
 }
 // Kept on the device too (the browser's cache storage, apart from the game's own files), so each is drawn once.
 // Raise PIC_V when a building or a room changes, and they are all drawn again.
-const PIC_V = 1, STORE = 'pics-' + PIC_V, at = (key) => new URL('__pic/' + encodeURIComponent(key) + '.webp', document.baseURI).href;
+const PIC_V = 2, STORE = 'pics-' + PIC_V, at = (key) => new URL('__pic/' + encodeURIComponent(key) + '.webp', document.baseURI).href;
 let tidied = false;
 async function stored(key) {
   try {
@@ -52,13 +52,21 @@ export const hasPicture = (key) => !!SCENES[key.split(':')[0]]?.(key.split(':')[
 
 // Fill every [data-pic] in root with its picture as it comes (the element gets the image as its background and
 // the class 'lit').
+const fill = (el) => {
+  if (el.dataset.picDone) return;
+  el.dataset.picDone = '1';
+  picture(el.dataset.pic).then((url) => { if (url && el.isConnected) { el.style.backgroundImage = `url(${url})`; el.classList.add('lit'); } });
+};
 export function fillPictures(root) {
-  if (!root) return;
-  for (const el of root.querySelectorAll('[data-pic]')) {
-    if (el.dataset.picDone) continue;
-    el.dataset.picDone = '1';
-    picture(el.dataset.pic).then((url) => { if (url && el.isConnected) { el.style.backgroundImage = `url(${url})`; el.classList.add('lit'); } });
-  }
+  if (root) for (const el of root.querySelectorAll('[data-pic]')) fill(el);
+}
+// The same for a long list (the pack): a picture is drawn only once its line is on the screen, or nearly.
+export function watchPictures(root) {
+  if (!root) return null;
+  if (typeof IntersectionObserver === 'undefined') { fillPictures(root); return null; }
+  const eye = new IntersectionObserver((seen) => { for (const s of seen) if (s.isIntersecting) { eye.unobserve(s.target); fill(s.target); } }, { rootMargin: '160px' });
+  for (const el of root.querySelectorAll('[data-pic]')) eye.observe(el);
+  return eye;
 }
 
 function pump() {

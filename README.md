@@ -1682,9 +1682,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   under it and its border in the colour of its rarity; an empty slot shows faintly what goes there. Weapons, shields and
   armour are the ones seen on people; every ring, amulet and other trinket has a picture of its own. Tap a slot for the
   piece's details, as before.
+- **Pictures in the pack** (`js/render/goods.js`, `js/data/packpics.js`). Every line of the pack's list has its picture too,
+  and so has the piece's own window: equipment as in the slots, and a painted model for each potion, meal, tool, material and
+  letter. A tome or a scroll shows the sign of its spell in the spell's colour, its metal finer with the tier; an essence
+  shard holds the sign of its affix. A picture is drawn once, when its line first comes on the screen, and kept.
 - **Your pack in compartments** (Inventory tab). A row of kinds, each with how many pieces: weapons, armour, shields,
   headgear, gloves, boots, cloaks, trinkets, potions and food, scrolls, books, tools, materials, quest items. All
-  shows every kind folded shut with its count and the first few names; a kind opens split into groups that each fold
+  shows every kind folded shut with its count and pictures of the first few; a kind opens split into groups that each fold
   away and stay as you left them: weapons by sort (daggers, swords, greatswords, katanas, axes, greataxes, maces and
   clubs, spears and halberds, bows, staves, wands, fist weapons, firearms), armour by weight (clothing and robes,
   light, medium, heavy), books into manuals and tomes by tier, potions and food apart, essence shards, materials and

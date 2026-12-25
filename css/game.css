@@ -954,8 +954,16 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 .packcats { flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; }
 .packcats .chip { cursor: pointer; font: inherit; font-size: 12px; color: var(--text); padding: 4px 10px; }
 .packcats .chip.on { background: rgba(216,180,106,0.22); border-color: rgba(216,180,106,0.55); color: var(--gold2, #e8c98a); }
-.packgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 6px; }
-.packgrid .item { margin: 3px 0; padding: 6px 9px; }
+.packgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; margin: 4px 0 6px; }
+.packgrid .item { --rc: #d8d0c0; margin: 0; padding: 0 9px 0 0; min-height: 62px; display: grid; grid-template-columns: 62px 1fr; grid-template-rows: 1fr auto auto 1fr; column-gap: 10px; border-radius: 11px; overflow: hidden; border-color: color-mix(in srgb, var(--rc) 26%, #2c2438); }
+.packgrid .item b { grid-area: 2 / 2; color: color-mix(in srgb, var(--rc) 78%, #fff); font-size: 13.5px; line-height: 1.25; overflow-wrap: anywhere; } .packgrid .item > small { grid-area: 3 / 2; }
+.pk-pic { grid-area: 1 / 1 / 5 / 2; position: relative; align-self: stretch; min-height: 62px; background: #15111c center / cover no-repeat; border-right: 1px solid color-mix(in srgb, var(--rc) 30%, transparent); }
+.pk-pic em { position: absolute; right: 3px; bottom: 3px; padding: 0 5px; border-radius: 8px; font: 700 11px/16px inherit; font-style: normal; color: #fff; background: rgba(10,7,18,0.82); }
+.pk-peeks { display: inline-flex; gap: 5px; margin-left: 12px; vertical-align: middle; color: var(--muted); } details[open] > summary .pk-peeks { display: none; }
+.pk-peek { width: 38px; height: 38px; border-radius: 9px; border: 1px solid rgba(150,136,186,0.3); background: #15111c center / cover no-repeat; } @media (max-width: 520px) { .pk-peeks { margin-left: 8px; } .pk-peek { width: 32px; height: 32px; } .pk-peek:nth-child(n+5) { display: none; } }
+.pk-pic.lit { animation: pkpic .3s; } @keyframes pkpic { from { opacity: 0.2; } }
+.id-pic ~ div, .id-pic ~ table { clear: both; }
+.id-pic { float: left; width: 96px; height: 96px; margin: 2px 14px 10px 0; border-radius: 14px; background: #15111c center / cover no-repeat; border: 1px solid color-mix(in srgb, var(--rc) 45%, transparent); }
 .packgrid .item small .up { color: var(--green); }
 .invlist details.packsec { border: 1px solid #332a22; border-radius: 6px; margin: 5px 0; padding: 0 8px; background: rgba(0,0,0,0.18); }
 .invlist details.packsec > summary { cursor: pointer; padding: 8px 2px; list-style-position: inside; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

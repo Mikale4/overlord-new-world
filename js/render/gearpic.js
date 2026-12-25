@@ -11,6 +11,8 @@ import { WORN } from './worn.js';
 import { shoot, lay } from './classpic.js';
 import { sigOf } from './signature.js';
 import { TRINKETS } from './trinkets.js';
+import { GOODS } from './goods.js';
+import { packPic, PACK_PICS } from '../data/packpics.js';
 import { WORN_PICS, TRINKET_PICS, SHIELD_PICS } from '../data/gearpics.js';
 import { ITEMS, RARITY_COLOR, isEquip } from '../data/items.js';
 
@@ -115,7 +117,7 @@ function build(I, col, mats) {
 // the id its picture is found by: the plain piece it was made from (tempered, combined and rune-carved ones look the same)
 const plain = (I) => { let k = I; for (let i = 0; i < 4 && k; i++) { const b = ITEMS[k.plain] || ITEMS[k.base]; if (!b || b === k) break; k = b; } return (k || I).id; };
 const parse = (key) => { const [id, col] = key.split('~'); return [ITEMS[id], col ? parseInt(col, 16) : null]; };
-export const hasGearPic = (key) => { const I = parse(key)[0]; return !!I && (isEquip(I) || !!I.brew); };
+export const hasGearPic = (key) => { const I = parse(key)[0]; return !!I; };
 // What to ask render/thumbs.js for: a plain cloth garment is shown in the wearer's own colour, as on them.
 export const gearKey = (id, look) => { const I = ITEMS[id]; if (!I) return null; const c = I.slot === 'body' && I.wc === 'cloth' && !I.set ? (I.vis?.armor === 'dress' ? look?.dye : I.vis?.armorCol == null ? look?.dye ?? look?.shirt : null) : null; return `item:${plain(I)}${c != null ? '~' + c.toString(16) : ''}`; };
 
@@ -134,7 +136,8 @@ function setGloves(I) {
 // a weapon, shield or trinket as parts laid out by render/classpic.js; null for what is worn
 export function gearParts(I) {
   const id = plain(I), v = I.vis || {}, one = (p, layout = 'one') => ({ layout, parts: Array.isArray(p) ? p : [p] });
-  if (I.brew && I.type !== 'weapon') return one({ kind: 'trinket', draw: (g) => TRINKETS.flask(g, { col: BREW_COL[I.brew.col] ?? 0x3a7ae0 }) });
+  if (I.brew && I.type !== 'weapon' && !PACK_PICS[id]) return one({ kind: 'trinket', draw: (g) => TRINKETS.flask(g, { col: BREW_COL[I.brew.col] ?? 0x3a7ae0 }) });
+  if (!isEquip(I)) { const [k, o, tilt] = packPic(I); return one({ kind: 'trinket', tilt, draw: (g) => (GOODS[k] || TRINKETS[k])(g, o) }); }
   if (TRINKET_PICS[id]) { const [k, o] = TRINKET_PICS[id]; return one({ kind: 'trinket', draw: (g) => TRINKETS[k](g, o) }); }
   if (I.type === 'acc') return one({ kind: 'trinket', draw: (g) => TRINKETS.ring(g, { band: 0xc8ccd8, gem: 0x8ab8e0, cut: 'round' }) });
   if (I.type === 'shield') {
@@ -153,7 +156,7 @@ export function gearParts(I) {
   return one({ kind: v.weapon, metal: v.metal || 'iron' });
 }
 export function drawGear(R, key) {
-  const [I, col] = parse(key), light = parseInt(RARITY_COLOR[I.rarity || 'common'].slice(1), 16), pic = gearParts(I);
+  const [I, col] = parse(key), light = parseInt((RARITY_COLOR[I.rarity] || RARITY_COLOR.common).slice(1), 16), pic = gearParts(I);
   const step = I.rarity === 'world' || I.worldItem ? 'wake' : I.rarity === 'legend' || I.rarity === 'divine' ? 'adv' : 'base';
   return shoot(R, (mats) => (pic ? lay(pic, mats) : build(I, col, mats)), light, step);
 }

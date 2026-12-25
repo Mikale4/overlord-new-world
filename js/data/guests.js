@@ -65,7 +65,7 @@ export const GUEST_ROWS = {
         d: 'Stone, mana, a great deal of tea, and a sheet of paper that says DO NOT PRESS.',
         adv: {
           armor_pilot: { n: 'Magic Armor Pilot', s: [7, 7, 2, 0.4], g: { int: 0.95, wis: 0.2, con: 0.35 }, cast: ['arcane'], was: ['mk_pilot'], d: 'He is not a strong man. So he built one, and he sits in the chest.',
-            gives: { 1: ['mk_rank_1'], 4: ['mk_rank_6'], 5: ['mk_rank_11'], 7: ['mk_rank_16'], 10: ['mk_rank_21'] },
+            gives: { 1: ['mk_rank_1'], 3: ['mk_rank_6'], 5: ['mk_rank_11'], 7: ['mk_rank_16'], 9: ['mk_rank_21'] },
             wake: { zero_pilot: { n: 'MK Zero Pilot', s: [10, 9, 3, 0.5], g: { int: 1, con: 0.55 }, cast: ['arcane'], minTier: 5, gives: { 1: ['mk_rank_31'], 3: ['mk_rank_26'] }, d: 'The first one he drew, and the last one he dared to build. It eats mana like a furnace, and it does not lose.' } } },
           stone_gunner: { n: 'Stone Gunner', s: [5, 6, 1, 0.35], g: { int: 0.55, dex: 0.3 }, cast: ['arcane'], d: 'He sets it down, winds it up, and goes and stands behind something.',
             wake: { arsenal: { n: 'One-Man Arsenal', s: [6, 9, 2, 0.4], g: { int: 0.8, dex: 0.4 }, cast: ['arcane'], minTier: 5, d: 'There is only one of him. That has not been the difficulty for some time.' } } },
@@ -134,7 +134,7 @@ export const GUEST_ROWS = {
   trap_trick: {
     trick: true,
     own: {
-      magician: { n: 'Magician', arm: 'light', w: ['cards', 'umbrella'], s: [5, 4, 2, 0.35], g: { int: 0.4, dex: 0.35 }, cast: ['arcane', 0.5], was: ['magician'], gives: { 1: ['magicians_deck', 'spade_edge', 'heart_mend'], 2: ['club_knock'], 3: ['diamond_guard'] },
+      magician: { n: 'Magician', arm: 'light', w: ['cards', 'umbrella'], s: [5, 4, 2, 0.35], g: { int: 0.4, dex: 0.35 }, cast: ['arcane', 0.5], was: ['magician'], gives: { 1: ['magicians_deck', 'spade_edge', 'heart_mend'], 3: ['club_knock', 'diamond_guard'] },
         d: 'A stage magician\'s hands and a deck that does what she tells it: spades cut, hearts mend, clubs knock, diamonds guard, and the higher the card the stronger the play.',
         adv: {
           fate_dealer: { n: 'Fate Dealer', s: [5, 4, 2, 0.35], g: { int: 0.4, dex: 0.3, cha: 0.15 }, cast: ['arcane', 0.5], was: ['fate_dealer'], d: 'She does not cheat. She just knows which card it is going to be, because she put it there.',
@@ -166,7 +166,7 @@ export const GUEST_ROWS = {
         } },
     },
     pet: {
-      cats_paw: { n: 'Cat\'s Paw', arm: 'light', s: [5, 4, 3, 0.35], g: { dex: 0.4, wis: 0.2, cha: 0.15 }, was: ['cats_paw'], gives: { 1: ['the_black_cat'], 2: ['two_herrings'] },
+      cats_paw: { n: 'Cat\'s Paw', arm: 'light', s: [5, 4, 3, 0.35], g: { dex: 0.4, wis: 0.2, cha: 0.15 }, was: ['cats_paw'], gives: { 1: ['the_black_cat'], 3: ['two_herrings'] },
         d: 'Her black cat: a wine collar, a bell, four white feet and a white tip to its tail. It is at her feet when every fight begins, and it stays to the end. It works for herrings.',
         adv: {
           alley_hunter: { n: 'Alley Hunter', s: [6, 2, 4, 0.45], g: { dex: 0.5, wis: 0.25 }, d: 'It was a small cat this morning. It has been eating well. It would like to go out now.',

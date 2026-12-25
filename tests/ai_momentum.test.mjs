@@ -11,7 +11,7 @@ import { ABILITIES } from '../js/data/abilities.js';
 
 const flatGrid = (w = 15, h = 13) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 function caster() {
-  const c = CH.newCharacter({ id: 'warded', name: 'Warded', race: 'human', cls: 'mage', attrs: { str: 8, dex: 12, con: 14, int: 18, wis: 12, cha: 10 } });
+  const c = CH.newCharacter({ id: 'warded', name: 'Warded', rollSeed: 11, race: 'human', cls: 'mage', attrs: { str: 8, dex: 12, con: 14, int: 18, wis: 12, cha: 10 } });
   while (CH.totalLevel(c) < 60) { CH.gainXP(c, 1e7); CH.addClassLevel(c, CH.totalLevel(c) < 15 ? 'mage' : 'fighter'); }
   c.pendingLevels = 0;
   c.learned.push('magic_shield', 'haste', 'stoneskin', 'greater_hardening', 'invisibility', 'napalm', 'black_hole');

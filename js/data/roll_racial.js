@@ -4,6 +4,7 @@
 // The class's own skill keeps its form for your calling (Blood Drain is Blood Bolt for a vampire mage: data/callings.js);
 // these have one form. The numbers in each text are the numbers in its data (tests/rolls.test.mjs checks them).
 
+import { OLD_LINES, oldIds } from './oldraces.js';
 const R = 'racial', M = 'martial';
 export const RACIAL_SKILLS = {
   // ---------------- Goblin ----------------
@@ -460,3 +461,5 @@ export const RACIAL_POOLS = {
   'warbeast:savage_maul': ['savage_maul', 'bone_breaking_bite', 'beast_rampage'],
   'sage_beast:mana_flare': ['mana_flare', 'mana_lance', 'mana_veil'],
 };
+// what the short lines teach since every class teaches at every other level (data/oldraces.js)
+for (const [cls, rows] of Object.entries(OLD_LINES)) for (const r of rows) { const ids = oldIds(r); RACIAL_POOLS[`${cls}:${ids[0]}`] = ids; }

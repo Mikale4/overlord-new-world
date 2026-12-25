@@ -117,6 +117,17 @@ export function installMoved(UI) {
     if (this.g.mode === 'explore') this.g.mode = 'menu';
     return m;
   };
+  // More to learn in the classes they have (rpg/moveover.js fillSave): who has how many, and the player's own to choose
+  UI.prototype.openFilled = function openFilled(rows) {
+    const S = this.g.S, own = rows.find((r) => r.c === S.player), ps = rows.filter((r) => r !== own);
+    const m = this.open('wide moved', `<h2>Your classes teach more now</h2>
+      <p>Every class teaches something at <b>every other level</b> now, all the way up, and what a class teaches is its own. You have taken levels that taught nothing when you took them, so there is something waiting for them.</p>
+      <ul>${own ? `<li><b>${esc(S.player.name)}</b>: ${own.n} to choose, from three each.</li>` : ''}
+      ${ps.length ? `<li>${ps.slice(0, 20).map(({ c, n }) => `${esc(c.name)} <small>${n}</small>`).join(', ')}${ps.length > 20 ? ` and ${ps.length - 20} more` : ''}. Each already has one of the three. Choose it yourself, once, on their sheet (Character, Classes).</li>` : ''}</ul>
+      <div class="row"><button class="btn primary" data-close>${own ? 'Choose mine' : 'Good'}</button></div>`, { onClose: () => { if (this.g.S === S && own) this.askFirst(); } });
+    if (this.g.mode === 'explore') this.g.mode = 'menu';
+    return m;
+  };
   // The first thing their race's class teaches is theirs to choose, as for anyone who begins today
   UI.prototype.askFirst = function askFirst() { const c = this.g.S?.player; if (c && CH.unchosenSlots(c).length) this.chooseDiceSlots(c, () => {}); };
   // The old race is gone from the choices: one of the fifteen instead. It cannot be left without choosing.

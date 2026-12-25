@@ -1046,7 +1046,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     advancements all come from one base (you may take all three), and you have one true awakening.
   - **Race.** One line: your race's base, one of its advancements (three; a Goblin's are Hobgoblin, Cutthroat and Hexer), and that one's true
     awakening. Your body changes with it. The race's base needs no teacher.
+- **Every class teaches something at every other level:** a base class at 1, 3, 5 and so on to 15, an advancement at 1, 3, 5, 7 and 9, a true
+  awakening at 1, 3 and 5. So do the classes of the races nobody is born as (orcs, ogres, nagas and the rest).
 - **You choose every skill and passive** from three. Nothing is rolled. From the advancement on, men and women learn different skills.
+- **No two class skills do the same thing with other numbers.** A stronger version of a skill always does something more as well (evasion, then evasion
+  and a step further, then evasion and Haste for a friend), and at least six in ten of what a class teaches is taught by no other class. Some act only
+  in a certain case: on a wet foe, at night, when you stand alone, when the last blow missed.
+  - Where a skill speaks of a foe and was not aimed at one (a buff, a heal, a kill), it means the **nearest** foe. An area skill does it to every foe it hit.
+- **A character from before this** is given what those levels now teach when the game loads. A window says who has something new, and you choose yours from
+  three there and then; your companions' are chosen on their own sheets.
 - **Mentors teach.** 109 people around the world each teach one class; Frieren and Rudeus teach one of theirs as well. Many carry on lives of their own, and
   the story can take them away.
   - People drop hints about who teaches what and where. A mentor you have heard of or met is marked on the map.

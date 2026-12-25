@@ -148,3 +148,24 @@ test('Auto sees them: a kill-switch is used on the one it would kill', () => {
   const C = F.b.aiCtx ? F.b.aiCtx(F.me) : null;
   if (C) assert.ok(F.b.knValue(F.me, F.foe0, ABILITIES[id], 50, C) > F.b.knValue(F.me, F.foe1, ABILITIES[id], 50, C));
 });
+
+test('whom "the foe" is: the nearest when nobody was struck, and each one an area struck', () => {
+  let F = field({ foes: 3 });
+  use(F.b, F.me, 'b def_up:2 then>!mark:2', F.me);
+  assert.ok(has(F.foe0, 'mark') && !has(F.foe2, 'mark'), 'a skill on yourself: the nearest');
+  F = field({ foes: 3 });
+  use(F.b, F.me, 's x1 a1 r5 hit>!slow:2 then>!wither10:atk', F.foe0);
+  assert.ok(has(F.foe0, 'slow') && has(F.foe1, 'slow') && !has(F.foe2, 'slow'), 'an area: each it struck');
+  F = field({ foes: 3 }); F.b.applyStatus(F.me, F.foe1, 'poison', 1, 3, 5);
+  use(F.b, F.me, 's x1 a1 r5 poison>!late30 poison>!root:1', F.foe0);
+  assert.ok(has(F.foe1, 'root') && !has(F.foe0, 'root'), 'the case is asked of each of them');
+  F = field({ me: 'kill>!fear:1', foes: 3 }); F.foe0.hp = 1;
+  use(F.b, F.me, 'm x1', F.foe0);
+  assert.ok(has(F.foe1, 'fear') && !has(F.foe2, 'fear'), 'one falls: the nearest left');
+  const text = (l) => skillText(readSkill(`T|${l}|x`)[1]);
+  assert.match(text('b def_up:2 then>!mark:2 then>!late20'), /You Mark the nearest foe for 2 turns\. The nearest foe's next turn comes 20% later/);
+  assert.match(text('s x1 a1 hit>!slow:2 many>rob'), /If it lands, you Slow every foe hit for 2 turns\. If it catches two foes or more, you take one buff off one of them/);
+  assert.match(text('m x1 hit>!slow:2'), /If it lands, you Slow the foe for 2 turns/);
+  assert.match(passiveText(readPassive(['every3>!slow:1,!mark:1'])), /you Slow the nearest foe for 1 turn and you Mark that foe for 1 turn/);
+  assert.match(passiveText(readPassive(['near>!slow:1'])), /you Slow the foe for 1 turn/);
+});

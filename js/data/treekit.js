@@ -7,6 +7,7 @@ import { OVERHAUL } from './overhaul.js';
 import { JOB_KITS } from './kit_jobs.js';
 import { RACE_KITS } from './kit_races.js';
 import { KIT_TEXTS } from './kits/index.js';
+import { OLD_LINES } from './oldraces.js';
 
 export const KITS = { ...JOB_KITS, ...RACE_KITS, ...(OVERHAUL ? Object.assign({}, ...KIT_TEXTS.map(readKits)) : {}) };
 // The new skills by id, for data/abilities.js to take in; and the three options: OPTIONS[class][sex][slot] = [id, id, id]
@@ -27,6 +28,8 @@ if (OVERHAUL) for (const [cls, K] of Object.entries(KITS)) { // (nothing is read
   const read = (rows) => Object.fromEntries((rows || []).map((r, i) => [`s${i + 1}`, r.map((l) => line(l, K.o || {}, cls))]));
   if (K.s) { const r = read(K.s); OPTIONS[cls] = { m: r, f: r }; } else OPTIONS[cls] = { m: read(K.m), f: read(K.f) };
 }
+// (the short lines of the races nobody is born into, data/oldraces.js: skills like the rest, offered by data/rolls.js)
+for (const [cls, rows] of Object.entries(OLD_LINES)) for (const l of rows.flat()) line(l, { school: 'racial', res: 'sp' }, cls);
 // Heaven's light in other hands: any people may learn any job, so a skill of holy light has a dark form for the undead
 // and the fallen (negative energy, worst for angels instead of the undead and demons), and an undead healer's art mends
 // the living and the dead alike, a little less (life itself would burn them). DARK[energy][skill] = its dark form's id

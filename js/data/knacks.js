@@ -57,8 +57,8 @@ export const EFFECTS = {
   spread: [() => 'the debuffs on them spread to the nearest other foe', 0.45], stretch: [(w, n) => `the debuffs on them last ${n} turn${n > 1 ? 's' : ''} longer (not stuns, sleep, charm or fear)`, 0.25], keep: [(w, n) => `${w === '&' ? 'the buffs on friends within 3 cells' : 'your buffs'} last ${n} turn${n > 1 ? 's' : ''} longer`, 0.25],
   rise: [(w, n, a, b) => `the fallen rises as a ${name(a)} and fights for you for ${b || 3} turns`, 0.8], sum: [(w, n, a, b) => `a ${name(a)} comes to fight for you for ${b || 3} turns`, 0.8],
   push: [(w, n) => `the foe is thrown back ${n} cell${n > 1 ? 's' : ''}`, 0.15], pull: [(w, n) => `the foe is dragged ${n} cell${n > 1 ? 's' : ''} toward you`, 0.12], slip: [(w, n) => `you slip away up to ${n} cells`, 0.15], close: [() => 'you are beside the foe at once', 0.15], swap: [(w) => (w === '!' ? 'you and the foe trade places' : 'you and that friend trade places'), 0.15], stride: [(w, n) => `you may move ${n} more cell${n > 1 ? 's' : ''} this turn`, 0.12],
-  grow: [(w, n, a, b) => `${w === '&' ? 'friends within 3 cells get' : 'you get'} ${n}${['crit', 'acc', 'eva', 'move'].includes(a) ? '' : '%'} more ${GROW[a]} for the rest of the battle (up to ${b || 5} times)`, 0.05], wither: [(w, n, a, b) => `the foe has ${n}% less ${GROW[a]} for the rest of the battle (up to ${b || 3} times)`, 0.05],
-  ground: [(w, n, a, b) => `${GROUND[a]} is left ${w === '!' ? 'under the foe' : 'round you'} for ${b || 2} turns`, 0.3], sip: [(w, n) => `you drink ${n}% of the foe's MP`, 0.03], leech: [(w, n) => `you take ${n}% of your own health out of theirs`, 0.06], coin: [(w, n) => `${n} copper for each of your levels is yours when the battle is won`, 0.02],
+  grow: [(w, n, a, b) => `${w === '&' ? 'friends within 3 cells' : 'you'} ${a === 'atk' ? 'deal' : 'get'} ${n}${['crit', 'acc', 'eva', 'move'].includes(a) ? '' : '%'} more ${GROW[a]} for the rest of the battle (up to ${b || 5} times)`, 0.05], wither: [(w, n, a, b) => `the foe ${a === 'atk' ? 'deals' : 'has'} ${n}% less ${GROW[a]} for the rest of the battle (up to ${b || 3} times)`, 0.05],
+  ground: [(w, n, a, b) => `${GROUND[a]} ${a === 'brambles' ? 'are' : 'is'} left ${w === '!' ? 'under the foe' : 'round you'} for ${b || 2} turns`, 0.3], sip: [(w, n) => `you drink ${n}% of the foe's MP`, 0.03], leech: [(w, n) => `you take ${n}% of your own health out of theirs`, 0.06], coin: [(w, n) => `${n} copper for each of your levels is yours when the battle is won`, 0.02],
   steady: [() => 'you are not thrown back, and shake off one stun, fear or root', 0.3], x: [(w, n) => `it hits ${Math.round((n - 1) * 100)}% harder`, 0.5],
 };
 // said of a status: made by data/kitlang.js (it owns those words)
@@ -96,10 +96,19 @@ export const whatText = (D) => {
   if (D.st) return STATUS_SAY.get(D);
   return EFFECTS[D.e][0](D.w, D.n, D.a, D.b);
 };
+// Who 'the foe' is, when the sentence has not said: a passive's time that no foe brings about (every third turn), what
+// follows a foe's fall, and a skill used on your own side all mean the nearest one ('near'); a skill that strikes many
+// means each it hit ('area'). 'on them' is the foe too, unless it is the one just felled.
+const nearest = (t, fell) => { let n = 0; if (!fell) t = t.replace(/(within 1 cell of|the debuffs on) them/g, (_, a) => `${a} the foe`); return t.replace(/the foe\b/g, () => (n++ ? 'that foe' : 'the nearest foe')); };
+const ONEOF = new Set(['rob', 'copy', 'sip', 'leech', 'pass', 'close', 'swap', 'spread', 'blast', 'leap']); // these take one of them; the rest are done to each
+const each = (D) => { const t = whatText(D), one = !D.st && ONEOF.has(D.e); return t.replace("the foe's next turn", 'the next turn of every foe hit').replace("one of the foe's buffs", 'a buff one of them has').replace("the foe's MP", 'the MP of one of them').replace(/(within 1 cell of|the debuffs on) them/, one ? '$1 one of them' : '$1 them').replace(/the foe\b/g, one ? 'one of them' : 'every foe hit'); };
+export const nearFoe = (K, passive) => (passive ? !WHEN[K.on][2] || WHEN[K.on][2] === 'one' : K.on === 'kill');
 // one sentence for a passive ("when you fell a foe, Haste for 2 turns"), or a skill's ("If it fells a foe: ...")
-export function knackText(K, passive) {
+export function knackText(K, passive, who = '') {
   const T = (passive ? WHEN : IF)[K.on], w = typeof T[0] === 'function' ? T[0](K.n) : T[0], odds = K.ch ? ` (${pc(K.ch)} chance)` : '';
-  const s = `${w ? `${w}${odds}, ` : ''}${list(K.do.map(whatText))}${K.most ? ` (${TIMES[K.most] || `${K.most} times a battle`})` : ''}`;
+  const near = who === 'near' || nearFoe(K, passive), fell = ['kill', 'foefall'].includes(K.on);
+  const what = near ? nearest(list(K.do.map(whatText)), fell) : list(K.do.map(who === 'area' ? each : whatText));
+  const s = `${w ? `${w}${odds}, ` : ''}${what}${K.most ? ` (${TIMES[K.most] || `${K.most} times a battle`})` : ''}`;
   return passive ? s : `${s[0].toUpperCase()}${s.slice(1)}.`;
 }
 // about what one is worth, in turns of fighting: the AI's guess, and what a skill costs for it

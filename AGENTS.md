@@ -126,6 +126,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Every class teaches at every other level, and skills stop repeating** (owner: "Every single class in the game should have something to learn at every
+  other level", "I don't want to see the same thing over and over like in every freaking class", "it's okay to have some redundant skills and passives,
+  but they can't be completely redundant. There has to be something alongside with them. Something extra every time"). `SLOTS_AT` (data/tree.js) is
+  1 to 15 odd for a base, 1/3/5/7/9 for an advancement, 1/3/5 for an awakening. The position in that list is the slot's number, and new slots were added
+  at its END so that saved choices (`rolls['cls:s4']`) keep their meaning: do the same if another is ever added. The race lines nobody is born into
+  have theirs in the new data/oldraces.js. About 1,700 new skills; nearly every line that repeated another got something of its own, with knacks (data/knacks.js).
+  Knacks that say "the foe" with no foe aimed at (a buff, a heal, after a kill) mean the nearest one, and an area skill's do it to every foe hit:
+  `knAfter` in rpg/knacks.js, `skillLines` in data/kitlang.js; the words and the behaviour must stay the same. `fillSlots` (rpg/character.js) and
+  `fillSave` (rpg/moveover.js) give characters from before what their levels teach now, and `openFilled` (ui/newcreate.js) lets the player choose. Never take
+  an ability's id away: characters may have it. Tests: every_level (levels, no two the same, each class's own share, filling), knacks. Co-op version 14.
 - **A pistol is fired, not swung; Clementine every day; pack cards say what gear does** (owner: "It looks like she's swinging the pistol", "she should
   come back and attack them. Um, every day, not every other day", "There should be details for the equipment here and whether it improves the user's
   current equipment or is like lower"). The `act` event's `anim` now follows `isWeaponShot` (combat.js), so a plain Attack with a gun, a bow, a wand

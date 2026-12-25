@@ -889,6 +889,27 @@ export function rollOld(c) {
   return out;
 }
 
+// Levels a class did not teach anything at when c took them, and does now (every class teaches at every other level):
+// each is filled by c's own dice, and waits to be chosen, once, like any slot nobody chose (unchosenSlots). Every load
+// asks; it does nothing twice. Returns the slots filled, [class, slot] each.
+export function fillSlots(c) {
+  const out = [];
+  if (!OVERHAUL || !c?.classes) return out;
+  let known = null;
+  for (const [k, l] of Object.entries(c.classes)) {
+    const cl = CLASSES[k];
+    if (!cl || !(cl.tree || rollsOn(c))) continue;
+    for (const [lv, ids] of Object.entries(cl.grants || {})) if (l >= +lv) for (const id of ids) {
+      if (slotRolled(c, k, id)) continue;
+      // (a line from before the tree taught its own skill there all along: it is kept, and may be chosen again)
+      if (!cl.tree && slotOptions(c, k, id).includes(id)) { (c.rolls ||= {})[rollKey(k, id)] = id; known?.add(slotPick(c, k, id)); if (slotOptions(c, k, id).length > 1) out.push([k, id]); continue; }
+      known ||= new Set(knownAbilities(c));
+      if (rollSlot(c, k, id, known)) { known.add(slotPick(c, k, id)); if (slotOptions(c, k, id).length > 1) out.push([k, id]); }
+    }
+  }
+  return out;
+}
+
 const FAMILY_JOB = { martial: 'warrior', hunter: 'ranger', shadow: 'rogue', divine: 'priest', arcane: 'arcane', nature: 'druid', monk: 'monk' };
 // Requirement checks. ctx: {flags: {}, hasItem(id)}
 export function checkReq(c, r, ctx = {}) {

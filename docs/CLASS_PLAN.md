@@ -12,6 +12,12 @@ filled. They are my picks unless the owner says otherwise.
 - **A new character picks no class** at creation. Mentors around the world teach every base class and advancement, and each
   mentor *is* the class they teach (a Goblin Hexer teaches Hexer).
 - **Three tiers:** base class (15 levels), advancement (10), true awakening (5). The level cap stays 100.
+- **Every class teaches at every other level** (owner: "Every single class in the game should have something to learn at every other level"): a base
+  at 1 to 15, an advancement at 1, 3, 5, 7 and 9, an awakening at 1, 3 and 5 (`SLOTS_AT` in js/data/tree.js); the old race classes too
+  (js/data/oldraces.js).
+- **No skill repeats another** (owner: "There has to be something alongside with them. Something extra every time"): two skills never have the same
+  effects with other numbers, evasion and critical-hit passives stay in the few classes they suit, and six in ten of a class's skills are its own at
+  least (tests/every_level.test.mjs).
 - **Jobs:** learn and max as many base classes as you like. Advancements come from ONE base only; all three of that base's can
   be maxed. ONE true awakening. A full line is 50 levels.
 - **Race classes:** one line only. The race's base (maxed), then ONE advancement, then its own awakening: 30 levels.

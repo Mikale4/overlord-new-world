@@ -541,6 +541,7 @@ export class Game {
       CH.payAttrPoints(S.player);
     }
     const moved = visitor ? MOV.moveSave(S) : null; // (someone from before the class tree, brought into a world of today)
+    const filled = visitor ? MOV.fillSave(S) : []; // (and what their classes teach now that they did not then)
     if (!CP?.share && cfg.rimuru!==false) spawnRimuru(S);
     // Rudeus, the fourth guest: in unless his box was cleared at creation (noGreyrat keeps him out when the save loads)
     if (!CP?.share && cfg.rudeus !== false) spawnGreyrat(S); else if (!CP?.share) S.noGreyrat = true;
@@ -554,7 +555,7 @@ export class Game {
     if (!CP?.share) Q.refreshBoard(S, S.t, 77);
     this.enterWorld({ x: o.x, z: o.z });
     this.ui.toast(`${fmtDay(S.t)}: ${fmtDate(S.t)}, ${fmtClock(S.t)}`);
-    this.tellMoved(moved);
+    this.tellMoved(moved); this.tellFilled(filled);
     this.autosave('start', true);
   }
   enterWorld(at) {
@@ -920,6 +921,8 @@ export class Game {
     for (const c of [...Object.values(S.companions || {}), ...Object.values(S.npcs || {}).flatMap((n) => [n?.traveler, n?.fellowBuild])]) guestMove(c);
     // everyone else with them: the player begins again at level 1, whoever serves them keeps their level (rpg/moveover.js)
     const moved = MOV.moveSave(S);
+    // and what their classes teach now that they did not when the levels were taken (the same place)
+    const filled = MOV.fillSave(S);
     // Trap Trick's black cat came with Cat's Paw (data/trick.js): one still out on her own nights has her levels taken again
     // along her road as it is now, once (sim/traptrick.js catTrapTrick); one with you keeps hers, and is told of it
     if (!S.coop || this.coop?.host) catTrapTrick(S.npcs?.trap_trick);
@@ -1025,7 +1028,7 @@ export class Game {
     } finally { this.loading = false; }
     this.lastAutosave = Date.now();
     this.loadedAt = performance.now(); // enemies right beside you stand off for a moment (game/entities.js updatePack)
-    this.ui.toast('Loaded.');
+    if (!moved && !filled?.length) this.ui.toast('Loaded.'); // (else a window opens, and it would lie over it)
     for (const [c, r] of bardBack) {
       const who = c === S.player ? 'Your' : `${c.name}'s`, n = r.bard + r.other;
       this.journal(`${who} ${r.bard ? `${r.bard} Bard level${r.bard > 1 ? 's' : ''}` : ''}${r.bard && r.other ? ' and ' : ''}${r.other ? `${r.other} level${r.other > 1 ? 's' : ''} of Frieren's studies` : ''} ${n > 1 ? 'were' : 'was'} handed back, to choose again: the Bard's rules changed (a Bard holds only an instrument and wears only a Bard's gear).${r.codex ? ' A Codex of Unmaking is in your pack, free, should you want to start over.' : ''}`, true);
@@ -1033,7 +1036,7 @@ export class Game {
     if (refund) this.journal(`The Codex of Unmaking you read gives back the ${refund} attribute point${refund > 1 ? 's' : ''} you had spent: spend them again on your character sheet.`, true);
     for (const [name, n] of refunds) this.journal(`The Codex of Unmaking ${name} read gives back the ${n} attribute point${n > 1 ? 's' : ''} spent on them: spend them again on their character sheet.`, true);
     if (S.abroad && !this.city) this.ui.openAbroad();
-    this.tellMoved(moved);
+    this.tellMoved(moved); this.tellFilled(filled);
     return true;
   }
   // A save from before the class tree has just been changed over (rpg/moveover.js moveSave), or one that was still waits
@@ -1046,6 +1049,13 @@ export class Game {
       S.journal.push({ t: S.t, important: true, text: `Classes are learned from mentors now, and everyone begins without one. You begin again at level 1 (you were level ${moved.player}); your gear, money, guild, land and companions are all still yours.${moved.people.length ? ` ${moved.people.map(([n, l]) => `${n} (level ${l})`).join(', ')} ${moved.people.length > 1 ? 'keep their levels' : 'keeps their level'}, in the new classes, and can have them chosen again once from the character sheet.` : ''}` }); // (the window says it too: no toast over it)
     }
     this.ui.openMoved?.(moved);
+  }
+  // Every class teaches something at every other level, and some of yours did not when those levels were taken: said once,
+  // and the player's own can be chosen there and then (ui/newcreate.js openFilled).
+  tellFilled(filled) {
+    if (!filled?.length) return;
+    this.S.journal.push({ t: this.S.t, important: true, text: `Every class teaches something at every other level now, and there is more to learn in the ones you have: ${filled.map(({ c, n }) => `${c === this.S.player ? 'you' : c.name} ${n}`).join(', ')}. Choose each on that character's sheet (Character, Classes).` });
+    if (!this.battle && !this.ui.modal) this.ui.openFilled?.(filled);
   }
   chooseNewRace(race) {
     const S = this.S, from = S.raceAsk, c = from && MOV.chooseRace(S, race);

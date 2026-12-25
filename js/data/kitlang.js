@@ -25,6 +25,7 @@
 // A passive's words are its numbers: def+2 hp%10 when:shield regen3 trait:zoc resist:fire:25 (see MODS below).
 
 import { modsText } from './raceclass.js';
+import { slug } from './slug.js';
 import { isKnack, readKnack, knackText, knackWorth, STATUS_SAY } from './knacks.js';
 
 const DT = ['fire', 'cold', 'lightning', 'acid', 'holy', 'negative', 'arcane', 'poison', 'pierce', 'blunt', 'slash', 'sonic', 'weapon'];
@@ -38,7 +39,7 @@ export const WORTH = { stun: 8, sleep: 5, charm: 7, frozen: 7, fear: 4, root: 3,
 const STATUS_IDS = { ...WORTH, ...Object.fromEntries(['fire', 'cold', 'lightning', 'negative', 'holy', 'acid', 'slash', 'pierce', 'blunt', 'arcane'].map((d) => [`ward_${d}`, 2])) };
 const pc = (v) => `${Math.round(v * 1000) / 10}%`;
 
-export const slug = (name) => 'k_' + name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+export { slug };
 
 // ---------------- Passives ----------------
 // word -> [mod, scale]: 'hp%10' is hpPct 0.10, 'def+2' is def 2
@@ -90,7 +91,7 @@ export function passiveText(m, traits = {}) {
   for (const [k, f] of [...Object.entries(MORE_TEXT), ...Object.entries(ART_TEXT)]) if (m[k]) parts.push(f(m[k]));
   if (m.immune?.length) parts.push(`you cannot be ${m.immune.map((x) => ({ fear: 'frightened', charm: 'charmed', sleep: 'put to sleep', stun: 'stunned', poison: 'poisoned', bleed: 'made to bleed', burn: 'set alight', slow: 'slowed', root: 'rooted', blind: 'blinded', silence: 'silenced' })[x] || x).join(', ')}`);
   for (const K of m.knacks || []) parts.push(knackText(K, true));
-  const s = parts.join('; ').replace('your highest power', HIGHEST); // (said in full once)
+  const s = named(parts.join('; '));
   return m.when ? `${WHEN[m.when] || m.when}: ${s}.` : `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
 }
 const passive = readPassive;
@@ -157,6 +158,7 @@ const say = (id, v, n0) => {
 const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 const SPOIL = { fire: 'it burns whoever stands in it', brambles: 'they are slow to cross, and hurt whoever stands in them', smoke: 'whoever stands in it can only be aimed at from the next cell', holy: 'it mends your side, and hurts the undead and demons', unholy: 'it hurts living foes and mends the undead on your side', spirit: 'it cleanses your side and gives them back MP', bones: 'nobody can pass' };
 export const HIGHEST = 'your highest power (whichever is highest of Spell, Nature and Healing power, Presence and Technique)';
+const named = (t) => { let n = 0; return t.replace(/your highest power(?! \(whichever)/g, () => (n++ ? 'that power' : HIGHEST)); }; // (said in full once)
 export const skillText = (A) => skillLines(A).map(([t]) => t).join(' ');
 const HARM = { negative: 'negative-energy', slash: 'slashing', pierce: 'piercing', sonic: 'sound' };
 const about = (lo, hi = lo) => (Math.round(lo) === Math.round(hi) ? `about ${Math.round(lo)}` : `about ${Math.round(lo)} to ${Math.round(hi)}`);
@@ -219,7 +221,8 @@ export function skillLines(A, N = null) {
   const gets = Object.entries(byT).map(([t, l]) => `${list(l)} ${TURNS(+t)}`);
   if (gets.length) out.push(`${A.allies ? (A.everyone ? 'Your whole side gets' : `You and every friend within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} get`) : 'You get'} ${gets.join('; ')}.`);
   let said = lines.some(([t]) => t.includes(HIGHEST));
-  for (const K of A.kn || []) { const t = knackText(K, false); out.push(said ? t : t.replace('your highest power', HIGHEST)); said ||= t.includes('your highest power'); }
+  const foes = ['buff', 'heal', 'summon'].includes(A.kind) ? 'near' : A.aoe || A.cone || A.line || A.everyone || A.bounce ? 'area' : ''; // (whom 'the foe' means: data/knacks.js)
+  for (const K of A.kn || []) { const t = knackText(K, false, foes); out.push(t.includes(HIGHEST) ? t : said ? t.replace(/your highest power/g, 'that power') : named(t)); said ||= t.includes('your highest power'); }
   if (A.cleanse) out.push(A.cleanse === 'all' || A.cleanse.length > 6 ? 'Every debuff is lifted.' : 'Poison, burns, bleeding, blindness and festering are cured.');
   if (A.again) out.push(`${A.kind === 'buff' && !told ? `A friend up to ${n} cells away takes` : 'They take'} another turn at once.`); if (A.ground) out.push(`Leaves ${({ fire: 'fire', brambles: 'brambles', smoke: 'smoke', holy: 'holy ground', unholy: 'defiled ground', spirit: 'a spirit circle', bones: 'a wall of bones' })[A.ground[0]]} ${A.power || A.target !== 'cell' ? 'there' : `on a spot up to ${n} cells away`} ${TURNS(A.ground[1])} (${SPOIL[A.ground[0]]}).`);
   if (A.blink) out.push(`Move at once to a free cell up to ${A.blink} away.`); if (A.reveal) out.push('Nothing near can stay hidden.'); if (A.draw) out.push(`You draw ${A.draw > 1 ? `${A.draw} cards` : 'a card'}.`); if (A.quick) out.push('It does not use up your action.'); if (A.still) out.push('Only before you move.'); if (A.uses) out.push(A.uses > 1 ? `${A.uses} times a battle.` : 'Once a battle.');

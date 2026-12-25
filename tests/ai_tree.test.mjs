@@ -49,7 +49,7 @@ test('each of the sixteen jobs fights on Auto: wards and guards are the smaller 
 // while their friend dies (an assassin stood ten cells away for a dozen turns more, back at full health).
 test('Auto: one who fled badly hurt comes back into the fight once mended', { skip: !OVERHAUL }, () => {
   let fled = 0;
-  for (const seed of [1, 2, 3, 6]) {
+  for (const seed of [1, 5, 31, 37]) { // (in the last three he gets away and mends; in most fights he falls or never has to)
     const U = unitFromChar(built('jb_thief', 70, seed), 'ally', { controlled: false }), M = unitFromChar(built('jb_warrior', 70, seed + 9), 'ally', { controlled: false });
     const b = new Battle({ grid: grid(), seed, allies: [U, M], enemies: [0, 1, 2].map(() => unitFromMonster('troll', 'enemy', { lvl: 70 })), inv: [] });
     let low = false, out = 0, worst = 0;

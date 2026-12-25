@@ -14,6 +14,10 @@ const REACH = 3; // '&': friends within this many cells
 const TURNSWORTH = { stun: 8, sleep: 5, charm: 7, frozen: 7, fear: 4, root: 3, slow: 2, silence: 4 };
 // what still works in someone stunned, asleep, charmed or frozen
 const HELPLESS = new Set(['hurt', 'near', 'far', 'spelled', 'critted', 'low', 'cursed', 'fall', 'turn', 'every', 'at', 'start']);
+const SELF = new Set(['me', 'hale', 'alone', 'crowd', 'open', 'late', 'run', 'still', 'hid', 'night', 'grave', 'dry', 'bare', 'gilt']); // a skill's cases that are about its user; the rest are asked of each foe
+const MANY = new Set(['dmg', 'late', 'strip', 'stretch', 'push', 'pull', 'wither', 'ground']); // done to every foe a skill struck (and statuses); the rest to one of them
+const FOES = new Set(['dmg', 'blast', 'leap', 'strip', 'rob', 'copy', 'spread', 'stretch', 'sip', 'leech', 'wither', 'pass', 'close', 'late', 'push', 'pull']);
+const wantsFoe = (K) => K.do.some((D) => D.w === '!' || FOES.has(D.e));
 const EACH = new Set(['kill', 'foefall', 'matefall', 'fall', 'callfall', 'start', 'low', 'dry', 'matelow']); // as often as it happens; the rest once a turn of yours
 
 export const Knacks = {
@@ -33,14 +37,14 @@ export const Knacks = {
       if (K.most && S.n >= K.most) continue;
       if (!EACH.has(on) && S.t === (u.turnsTaken || 0)) continue; // once a turn of theirs
       if (K.ch && !this.rng.chance(K.ch)) continue;
-      const foe = ctx.foe && ctx.foe !== u && this.hostile(u, ctx.foe) ? ctx.foe : K.do.some((D) => D.w === '!' || ['dmg', 'blast', 'leap', 'strip', 'rob', 'copy', 'spread', 'stretch', 'sip', 'leech', 'wither', 'pass', 'close'].includes(D.e)) ? this.knNearest(u) : null;
+      const foe = ctx.foe && ctx.foe !== u && this.hostile(u, ctx.foe) ? ctx.foe : wantsFoe(K) ? this.knNearest(u) : null;
       const did = this.knDo(u, K, { ...ctx, foe });
       if (!did) continue;
       S.t = u.turnsTaken || 0; S.n++;
       this.emit({ type: 'callout', uid: u.uid, label: K.by || 'Knack', text: `${u.name}: ${K.by || 'a knack'}${did === true ? '' : ` (${did})`}.` });
     }
   },
-  knNearest(u) { let best = null, d = 7; for (const v of this.units) if (v.alive && !v.stowed && !v.prop && this.hostile(u, v) && near(u, v) < d) { best = v; d = near(u, v); } return best; },
+  knNearest(u) { let best = null, d = Infinity; for (const v of this.units) if (v.alive && !v.stowed && !v.prop && this.hostile(u, v) && near(u, v) < d) { best = v; d = near(u, v); } return best; },
   knMates(u, r = REACH) { return this.units.filter((v) => v !== u && v.alive && !v.stowed && v.side === u.side && near(u, v) <= r); },
   knPower(u, n) { return Math.max(1, Math.round((this.arBest(u) * 0.85 + (u.lvl || 1) * 0.25) * n / 100)); },
   // Does what K says; false if nothing came of it. ctx: { foe, mate, corpse, ab }
@@ -52,7 +56,8 @@ export const Knacks = {
   },
   knOne(u, D, ctx) {
     const { foe, mate } = ctx, w = D.w, n = D.n ?? 1;
-    const who = w === '!' ? (foe?.alive ? [foe] : []) : w === '&' ? this.knMates(u) : w === '~' ? (mate?.alive ? [mate] : []) : u.alive ? [u] : [];
+    if (!D.st && ctx.foes?.length > 1 && MANY.has(D.e) && (w === '!' || FOES.has(D.e))) { let any = false; for (const v of ctx.foes) if (this.knOne(u, D, { ...ctx, foe: v, foes: null })) any = true; return any; }
+    const who = w === '!' ? (ctx.foes || [foe]).filter((v) => v?.alive) : w === '&' ? this.knMates(u) : w === '~' ? (mate?.alive ? [mate] : []) : u.alive ? [u] : [];
     if (D.st) {
       let ok = false;
       for (const t of who) if (this.applyStatus(u, t, D.e, D.ch ?? 1, D.t, D.v ?? VALUE[D.e])) ok = true;
@@ -63,9 +68,9 @@ export const Knacks = {
       case 'hp': { let ok = false; for (const t of who) if (t.hp < t.maxHp && this.heal(t, Math.max(1, Math.round(t.maxHp * n / 100)), null, true)) { ok = true; } return ok; }
       case 'mp': case 'sp': { const k = D.e, m = k === 'mp' ? 'maxMp' : 'maxSp'; let ok = false; for (const t of who) if (t[m] > 0 && t[k] < t[m]) { t[k] = Math.min(t[m], t[k] + Math.max(1, Math.round(t[m] * n / 100))); ok = true; } return ok; }
       case 'dmg': return foe?.alive ? hurt(foe, D.a) : false;
-      case 'blast': { const at = foe || ctx.corpse; if (!at) return false; const L = this.units.filter((v) => v.alive && !v.stowed && this.hostile(u, v) && near(v, at) <= 1); for (const v of L) if (v.alive) hurt(v, D.a); return L.length > 0; }
+      case 'blast': { const at = ctx.corpse || foe; if (!at) return false; const L = this.units.filter((v) => v.alive && !v.stowed && this.hostile(u, v) && near(v, at) <= 1); for (const v of L) if (v.alive) hurt(v, D.a); return L.length > 0; }
       case 'nova': { const L = this.units.filter((v) => v.alive && !v.stowed && this.hostile(u, v) && near(v, u) <= 2); for (const v of L) if (v.alive) hurt(v, D.a); return L.length > 0; }
-      case 'leap': { const at = foe || ctx.corpse; if (!at) return false; const v = this.units.filter((x) => x.alive && !x.stowed && x !== foe && this.hostile(u, x) && near(x, at) <= 5).sort((a, b) => near(a, at) - near(b, at))[0]; if (!v) return false; this.emit({ type: 'arc', uid: v.uid, from: at.uid || u.uid }); return hurt(v, D.a); }
+      case 'leap': { const at = ctx.corpse || foe; if (!at) return false; const v = this.units.filter((x) => x.alive && !x.stowed && x !== at && this.hostile(u, x) && near(x, at) <= 5).sort((a, b) => near(a, at) - near(b, at))[0]; if (!v) return false; this.emit({ type: 'arc', uid: v.uid, from: at.uid || u.uid }); return hurt(v, D.a); }
       case 'again': if (!u.alive || this.disabled(u)) return false; u.ct = Math.max(0, u.ct) + 100; u.ocNow = true; return true;
       case 'soon': for (const t of who) t.ct += n; return who.length > 0;
       case 'late': if (!foe?.alive) return false; foe.ct = Math.max(0, foe.ct - n * (foe.boss ? 0.5 : 1)); return true;
@@ -81,7 +86,7 @@ export const Knacks = {
       case 'rob': { const s = this.knBuff(foe); if (!s) return false; foe.statuses = foe.statuses.filter((x) => x !== s); this.applyStatus(u, u, s.id, 1, Math.max(1, s.turns), s.value); return `${STATUS_NAMES[s.id] || s.id} taken`; }
       case 'copy': { const s = this.knBuff(foe, u); if (!s) return false; this.applyStatus(u, u, s.id, 1, Math.max(1, s.turns), s.value); return STATUS_NAMES[s.id] || true; }
       case 'lend': { const s = this.knBuff(u); if (!s) return false; let ok = false; for (const t of this.knMates(u)) if (this.applyStatus(u, t, s.id, 1, Math.max(1, s.turns), s.value)) ok = true; return ok; }
-      case 'spread': { const at = foe || ctx.corpse, L = at?.statuses?.filter((s) => this.isBad(s.id)) || []; if (!L.length) return false; const v = this.units.filter((x) => x.alive && !x.stowed && x !== foe && this.hostile(u, x) && near(x, at) <= 4).sort((a, b) => near(a, at) - near(b, at))[0]; if (!v) return false; for (const s of L) if (!HOLD.has(s.id)) this.applyStatus(u, v, s.id, 0.9, Math.max(1, s.turns), s.value); return true; }
+      case 'spread': { const at = ctx.corpse || foe, L = at?.statuses?.filter((s) => this.isBad(s.id)) || []; if (!L.length) return false; const v = this.units.filter((x) => x.alive && !x.stowed && x !== at && this.hostile(u, x) && near(x, at) <= 4).sort((a, b) => near(a, at) - near(b, at))[0]; if (!v) return false; for (const s of L) if (!HOLD.has(s.id)) this.applyStatus(u, v, s.id, 0.9, Math.max(1, s.turns), s.value); return true; }
       case 'stretch': { const L = foe?.alive ? foe.statuses.filter((s) => this.isBad(s.id) && !HOLD.has(s.id) && s.turns < 20) : []; for (const s of L) s.turns += n; return L.length > 0; }
       case 'keep': { let ok = false; for (const t of who) for (const s of t.statuses) if (!this.isBad(s.id) && s.turns > 0 && s.turns < 20 && KEEPS.has(s.id)) { s.turns += n; ok = true; } return ok; }
       case 'rise': case 'sum': { if (!u.alive && D.e === 'sum') return false; if (!MONSTERS[D.a]) return false; const at = D.e === 'rise' ? ctx.corpse || u : u, cell = this.knCell(at.x, at.z, 2); if (!cell) return false;
@@ -145,7 +150,7 @@ export const Knacks = {
     const ab = ABILITIES[id], L = ab?.kn;
     if (!L && !this.kn) return go();
     const outer = this.knNow, t0 = this.unitAt(tx, tz), hid = this.has(u, 'hidden');
-    const now = this.knNow = { u, ab, hits: [], crit: false, hid, pre: L ? L.map((K) => (IF[K.on][1] ? null : this.knIf(u, t0, K.on, hid))) : null };
+    const now = this.knNow = { u, ab, hits: [], crit: false, hid, pre: L ? L.map((K) => (IF[K.on][1] ? null : SELF.has(K.on) ? this.knIf(u, t0, K.on, hid) : new Set(this.units.filter((v) => v.alive && this.hostile(u, v) && this.knIf(u, v, K.on, hid))))) : null };
     let r;
     try { r = go(); } finally { this.knNow = outer; }
     if (!r || this.state !== 'active') return r;
@@ -162,19 +167,26 @@ export const Knacks = {
     }
     return r;
   },
+  // (whom a '!' is about: each foe it struck that the case is true of; if it was not aimed at a foe at all, or the one it
+  // was about is dead, the nearest)
   knAfter(u, ab, now, t0) {
-    const hits = now.hits, landed = hits.filter((h) => h.any), felled = hits.filter((h) => h.any && !h.t.alive), foe = landed.find((h) => h.t.alive)?.t || null;
+    const hits = now.hits, landed = hits.filter((h) => h.any), felled = landed.filter((h) => !h.t.alive), stand = [...new Set(landed.filter((h) => h.t.alive).map((h) => h.t))];
+    const aim = t0 && this.hostile(u, t0) ? t0 : null, mate = t0 && t0 !== u && !aim ? t0 : null, corpse = felled[0]?.t;
     ab.kn.forEach((K, i) => {
       if (!u.alive || this.state !== 'active' || K.do.every((D) => D.e === 'x')) return;
-      const t = foe || (t0 && this.hostile(u, t0) ? t0 : null), mate = t0 && t0 !== u && !this.hostile(u, t0) ? t0 : null;
-      let ok, corpse = felled[0]?.t;
-      if (!IF[K.on][1]) ok = now.pre[i] && (!hits.length || landed.length > 0);
-      else ok = K.on === 'then' ? !hits.length || landed.length > 0 : K.on === 'hit' ? landed.length > 0 : K.on === 'kill' ? felled.length > 0 : K.on === 'crit' ? now.crit : K.on === 'miss' ? hits.length > 0 && !landed.length : K.on === 'live' ? landed.some((h) => h.t.alive) : K.on === 'many' ? landed.length >= 2 : false;
+      const P = now.pre[i], so = P instanceof Set ? P : null;
+      let ok;
+      if (so) ok = hits.length ? landed.some((h) => so.has(h.t)) : so.has(aim);
+      else if (!IF[K.on][1]) ok = P && (!hits.length || landed.length > 0);
+      else ok = K.on === 'then' ? !hits.length || landed.length > 0 : K.on === 'hit' ? landed.length > 0 : K.on === 'kill' ? felled.length > 0 : K.on === 'crit' ? now.crit : K.on === 'miss' ? hits.length > 0 && !landed.length : K.on === 'live' ? stand.length > 0 : K.on === 'many' ? landed.length >= 2 : false;
       if (!ok || (K.ch && !this.rng.chance(K.ch))) return;
       const key = `${ab.name}${i}`, S = ((u.knS ||= {})[key] ||= 0);
       if (K.most && S >= K.most) return;
       const rest = { ...K, do: K.do.filter((D) => D.e !== 'x') };
-      if (this.knDo(u, rest, { foe: t, mate, corpse, ab })) u.knS[key] = S + 1;
+      let foes = so ? stand.filter((t) => so.has(t)) : stand;
+      if (!foes.length && aim?.alive) foes = [aim];
+      if (!foes.length && (K.on === 'kill' || !hits.length) && wantsFoe(rest)) foes = [this.knNearest(u)].filter(Boolean);
+      if (this.knDo(u, rest, { foe: foes[0] || null, foes, mate, corpse, ab })) u.knS[key] = S + 1;
     });
   },
   // ---------------- blows ----------------
@@ -240,17 +252,18 @@ export const Knacks = {
   knStep(u, from) { if (!this.kn?.has('step') || !u.alive) return; for (const v of [...this.units]) if (v.alive && v !== u && this.hostile(v, u) && near(v, u) <= 1 && Math.max(Math.abs(v.x - from[0]), Math.abs(v.z - from[1])) > 1) this.knack(v, 'step', { foe: u }); },
   // ---------------- what Auto makes of a skill's knacks (battleai.js, through arts.js arWorth and arBuffWorth) ----------------
   knValue(u, t, ab, exp, C) {
-    const d = this.dps(u);
+    const d = this.dpsVs(u, C?.foes); // (what a blow of theirs does to the foes here, not to a practice dummy: rpg/battleai.js)
     let s = 0;
     for (const K of ab.kn) {
-      const I = IF[K.on], foe = t && this.hostile(u, t);
+      const I = IF[K.on], foe = t && this.hostile(u, t), at = foe ? t : wantsFoe(K) ? this.knNearest(u) : null;
       let p = I[1] ? (K.on === 'kill' ? (foe && exp >= t.hp ? 0.9 : 0) : K.on === 'live' ? (foe && exp < t.hp ? 0.9 : 0) : I[2]) : this.knIf(u, t, K.on) ? 1 : 0;
       if (!p) continue;
       if (K.most && (u.knS?.[`${ab.name}${ab.kn.indexOf(K)}`] || 0) >= K.most) continue;
       p *= K.ch || 1;
       for (const D of K.do) {
         if (D.e === 'x') continue; // (in the blow already: arMult)
-        const w = D.w === '!' ? [t] : D.w === '&' ? this.knMates(u) : D.w === '~' ? [t] : [u];
+        if (((D.e === 'surecrit' && u.knCrit) || (D.e === 'next' && (u.knNext || 0) * 100 >= D.n)) && D.w !== '&' && D.w !== '~' && !ab.power) continue; // (ready already)
+        const w = D.w === '!' ? [at] : D.w === '&' ? this.knMates(u) : D.w === '~' ? [t] : [u];
         if (D.st) { for (const v of w) if (v?.alive) s += p * this.statusValue(u, v, D.e, D.ch ?? 1, D.t, D.v ?? VALUE[D.e], C, ab) * 0.8; } else if (D.e === 'hp') { for (const v of w) if (v?.alive) s += p * Math.min(v.maxHp - v.hp, v.maxHp * D.n / 100) * 0.8; } else if (D.e === 'dmg' || D.e === 'leap') s += p * this.knPower(u, D.n) * 0.7; else if (D.e === 'blast' || D.e === 'nova') s += p * this.knPower(u, D.n) * 0.7 * Math.max(1, C.foes.filter((f) => near(f, D.e === 'nova' ? u : t || u) <= 2).length); else s += p * d * Math.min(1, knackWorth({ on: 'then', do: [D] }, false, TURNSWORTH));
       }
     }

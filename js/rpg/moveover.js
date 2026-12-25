@@ -102,6 +102,15 @@ function buyBack(S) {
   return coin;
 }
 
+// What the classes of everyone in the save teach now and did not when they took them (character.js fillSlots): filled,
+// and told of. [{ c, n }, ...], the player first; [] when there is nothing new.
+export function fillSave(S) {
+  if (!OVERHAUL || !S?.player || S.raceAsk) return [];
+  const all = [S.player, ...Object.values(S.companions || {}), ...Object.values(S.npcs || {}).flatMap((n) => [n?.traveler, n?.fellowBuild])].filter((c) => c?.classes);
+  const mine = new Set([S.player, ...Object.values(S.companions || {})]);
+  return all.map((c) => ({ c, n: CH.fillSlots(c).length })).filter((r) => r.n && mine.has(r.c));
+}
+
 // The whole save, once: { player: the level they were, people: [[name, level], ...], coin: paid for what is of no use
 // now }, or null if it was done already.
 export function moveSave(S) {

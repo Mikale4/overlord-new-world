@@ -9,8 +9,11 @@
 import { GUEST_ROWS } from './guests.js';
 import { LINE_GIFTS } from './linegifts.js';
 
-// The levels that teach something, by step of the line.
-export const SLOTS_AT = { base: [1, 3, 5, 7, 9, 11, 13, 15], adv: [1, 4, 7, 10], wake: [1, 5] };
+// The levels that teach something, by step of the line: every other one (the owner's rule: "Every single class in the game
+// should have something to learn at every other level ... At level two, it's just level up"). The first is slot s1, the
+// second s2 and so on: the slots that came last (an advancement's fifth level, an awakening's third) are named last, so
+// that whoever chose the others before keeps what they chose.
+export const SLOTS_AT = { base: [1, 3, 5, 7, 9, 11, 13, 15], adv: [1, 3, 7, 9, 5], wake: [1, 5, 3] };
 export const MAX_AT = { base: 15, adv: 10, wake: 5 };
 
 // n: name, or [his, hers]. s: [HP, MP, SP, base attack] a level. g: growth a level (gm/gf: his and hers).

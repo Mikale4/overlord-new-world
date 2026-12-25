@@ -10,12 +10,12 @@ export const FIRE=new Set(['frame_fire','frame_gun']);
 // whether being in this unit's suit costs MP (Rudeus's), so that running dry throws them out
 export const drains=(b,u)=>{const f=hull(b,u);return !!f&&!f.noMp;};
 const boardMp=(u,f)=>(f?.noMp?0:100);
-// Under the class tree (data/guests.js) his suits are Magic Armor Pilot's: MK I at its first level, II at 4, III at 7, and
+// Under the class tree (data/guests.js) his suits are Magic Armor Pilot's: MK I at its first level, II at 3, III at 7, and
 // MK Zero with the awakening. As ranks of the class of before (31 of them), so that what each rank gave is still given:
-// the plating at 5 and 10, the gatling's faster barrels with Zero's third level.
+// the plating at 5 and 9, the gatling's faster barrels with Zero's third level.
 export function rankOf(c){
   const p=c?.classes||{},a=p.ga_armor_pilot||0,z=p.gw_zero_pilot||0;
-  const n=OVERHAUL&&a?z?(z>=3?31:25):[0,1,1,1,6,11,11,16,16,16,21][Math.min(10,a)]:p.mk_pilot||0;
+  const n=OVERHAUL&&a?z?(z>=3?31:25):[0,1,1,6,6,11,11,16,16,21,21][Math.min(10,a)]:p.mk_pilot||0;
   return {rank:n,zero:OVERHAUL&&a?z>0:n>=31,hull:OVERHAUL&&a?.08*a+.1*z:.04*n};
 }
 export function available(c){

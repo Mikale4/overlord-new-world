@@ -828,6 +828,7 @@ export class UI {
   frame(dt) {
     const g = this.g, inp = g.input;
     if (g.mode === 'create') this.previewDrag(inp);
+    if (g.mode === 'trial') this.mini.el.classList.add('hidden'); // (left up when the test began, it stayed over it)
     if (!g.S || g.mode === 'title' || g.mode === 'create' || g.mode === 'trial') return; // (a mentor's test has its own page and its own keys)
     this.syncMode();
     // Outside a battle or the death screen the HUD is always up: on a phone its buttons are the only way to the

@@ -35,6 +35,23 @@
   },
   "auto2": {
    "meta": {
+    "diff": "normal",
+    "name": "Maya",
+    "lvl": 2,
+    "race": "Fallen Angel",
+    "date": "2nd of the Lower Fire Month",
+    "time": "9:02 am",
+    "day": 2,
+    "real": 1798171727883,
+    "place": "Great Forest of Tob",
+    "ver": "my2h0p3fc65626"
+   },
+   "ver": "my2h0p3fc65626",
+   "real": 1798171727883,
+   "dsha": "eea623acb8531e17f3a101dfd2d01c18ea2f5d81"
+  },
+  "auto3": {
+   "meta": {
     "name": "Maya",
     "lvl": 3,
     "race": "Fallen Angel",
@@ -47,22 +64,6 @@
    },
    "ver": "mxyoi3txa65a75",
    "real": 1797942432741,
-   "dsha": "a9442ba8f71399001a4dd323760e1ab22e25a217"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Maya",
-    "lvl": 3,
-    "race": "Fallen Angel",
-    "date": "1st of the Lower Fire Month",
-    "time": "12:42 pm",
-    "day": 1,
-    "real": 1797938705681,
-    "place": "Great Forest of Tob",
-    "ver": "mxyma80h1bb9ac"
-   },
-   "ver": "mxyma80h1bb9ac",
-   "real": 1797938705681,
    "dsha": "a9442ba8f71399001a4dd323760e1ab22e25a217"
   }
  }

@@ -917,7 +917,7 @@ export async function fightOutSliced(bt, o = {}) {
   return boutEnd(bt, n);
 }
 const bout2 = (bt) => bt.units.filter((u) => /_[ab]$/.test(u.uid)).length;
-function boutTurn(bt) {
+export function boutTurn(bt) {
   const u = bt.next(); bt.events.length = 0;
   if (!u || !u.alive || bt.cur !== u) return;
   bt.runAI(u); bt.events.length = 0;

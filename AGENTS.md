@@ -126,6 +126,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Online: shared fights lost what sets off the new class passives.** Found while building the Ranked Ladder's live
+  matches: a battle packed for another player's game (`js/game/coopbattle.js` pack) turned `b.kn`, a Set, into an empty
+  object, and the first passive that asked for it threw. Packing is its own module now, `js/rpg/battlepack.js`: sets,
+  maps and Infinity survive at any depth. `battleHash` no longer minds the order a status's fields were written in
+  (false drifts, needless resyncs). `VERSION` is `onw-coop-16`: both players need the new version. Tests: battlepack.
 - **Characters from before the class tree keep their levels** (owner: "Characters that were reset to level 1 should still have their levels. They just
   have to pick them all over again."). rpg/moveover.js: `movePlayer` leaves no class and every level pending; `giveBack` (from `moveSave`) does the same, once,
   for a save the change had already put back to level 1, out of `S.before` (its level, plus the experience earned since; classes taken since stay; `c.back` marks

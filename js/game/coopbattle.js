@@ -24,8 +24,9 @@ import { invRemove, freshen } from '../rpg/character.js';
 import { deploy } from '../rpg/frames.js';
 import { Battle, unitFromChar, makeNeutral } from '../rpg/combat.js';
 import { esc } from '../ui/dom.js';
-import { RNG } from '../core/math.js';
 import { ITEMS } from '../data/items.js';
+import { packBattle, unpackBattle, packUnit, unpackUnit } from '../rpg/battlepack.js';
+export { packUnit, unpackUnit };
 import * as TU from '../sim/teamup.js';
 import * as CM from '../sim/commission.js';
 
@@ -774,32 +775,9 @@ export class CoopBattle {
   }
 
   // ------------------------------------------------------------------ the battle, packed for another game
-  pack(b) {
-    const SKIP = new Set(['grid', 'rng', 'units', 'coming', 'fled', 'cur', 'ground', 'events', 'log', 'onEnd', 'meta', 'inv', 'invs', '_sw', '_swTurn', 'coop', 'blow', 'startBag', 'shared']);
-    const f = {};
-    for (const [k, v] of Object.entries(b)) if (!SKIP.has(k) && typeof v !== 'function') f[k] = v;
-    const chars = {};
-    for (const u of [...b.units, ...b.coming]) if (u.ref && typeof u.ref === 'object') chars[u.uid] = JSON.parse(JSON.stringify(u.ref));
-    const meta = {};
-    for (const [k, v] of Object.entries(b.meta || {})) if (v == null || typeof v !== 'object' && typeof v !== 'function') meta[k] = v;
-    return {
-      grid: packGrid(b.grid), rng: b.rng.s, units: b.units.map(packUnit), coming: b.coming.map(packUnit), cur: b.cur?.uid || null,
-      fled: b.fled.map((u) => u.uid), ground: [...b.ground.entries()], invs: JSON.parse(JSON.stringify(b.invs || {})), f: JSON.parse(JSON.stringify(f)), chars, meta,
-    };
-  }
+  pack(b) { return packBattle(b); }
   unpack(P) {
-    const g = this.g, b = Object.create(Battle.prototype);
-    Object.assign(b, P.f);
-    b.grid = unpackGrid(P.grid);
-    b.rng = new RNG(1); b.rng.s = P.rng >>> 0;
-    b.units = P.units.map((p) => unpackUnit(p, P.chars, g));
-    b.coming = P.coming.map((p) => unpackUnit(p, P.chars, g));
-    b.fled = P.fled.map((uid) => b.units.find((u) => u.uid === uid)).filter(Boolean);
-    b.cur = P.cur ? b.units.find((u) => u.uid === P.cur) || null : null;
-    b.ground = new Map(P.ground);
-    b.invs = P.invs || {};
-    b.inv = [];
-    b.events = []; b.log = [];
+    const b = unpackBattle(P, this.g);
     b.shared = true; b.unpacked = true;
     b.startBag = (b.invs[this.me] || []).map((s) => ({ ...s }));
     for (const u of b.units) if (u.ref) u.startRef = JSON.parse(JSON.stringify(u.ref));
@@ -807,42 +785,16 @@ export class CoopBattle {
   }
 }
 
-// A unit as plain data: its sets as lists; what points into this game's world (its character, its NPC's record, its
-// body in the world) left out, to be put back by the game that takes it (unpackUnit).
-export function packUnit(u) {
-  const out = {};
-  for (const [k, v] of Object.entries(u)) {
-    if (k === 'ref' || k === 'ent' || k === 'startRef' || typeof v === 'function') continue;
-    if (k === 'npcRec') { if (v?.id) out.$npc = v.id; continue; }
-    out[k] = v instanceof Set ? { $set: [...v] } : v;
-  }
-  return JSON.parse(JSON.stringify(out));
-}
-export function unpackUnit(p, chars, g) {
-  const u = {};
-  for (const [k, v] of Object.entries(p)) u[k] = v && typeof v === 'object' && Array.isArray(v.$set) ? new Set(v.$set) : v;
-  if (u.$npc) { u.npcRec = g?.S?.npcs?.[u.$npc] || { id: u.$npc, name: u.name, race: u.race || 'human', look: u.look || {} }; delete u.$npc; }
-  if (chars?.[u.uid]) u.ref = JSON.parse(JSON.stringify(chars[u.uid]));
-  return u;
-}
-function packGrid(G) {
-  const out = {};
-  for (const [k, v] of Object.entries(G)) out[k] = ArrayBuffer.isView(v) ? { $ta: v.constructor.name, a: Array.from(v) } : v;
-  return out;
-}
-const TYPED = { Int16Array, Uint8Array, Float32Array, Int32Array, Uint16Array, Float64Array, Int8Array, Uint32Array };
-function unpackGrid(P) {
-  const out = {};
-  for (const [k, v] of Object.entries(P)) out[k] = v && v.$ta ? new (TYPED[v.$ta] || Float32Array)(v.a) : v;
-  return out;
-}
 // A short fingerprint of where a battle stands: everyone's health, place, charge and state, the dice, the turn.
 export function battleHash(b) {
   let h = 2166136261 >>> 0;
   const mix = (n) => { h ^= (n | 0) & 0xffff; h = Math.imul(h, 16777619) >>> 0; h ^= ((n | 0) >>> 16) & 0xffff; h = Math.imul(h, 16777619) >>> 0; };
   mix(b.rng.s); mix(b.turn); mix(b.clock || 0); mix(b.units.length);
+  // (what a status or a cooldown holds counts, not the order it was put there in: a battle that has been packed and
+  // unpacked keeps the same things, sometimes in another order)
+  const sorted = (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v);
   const fields = values => {
-    const str = JSON.stringify(values);
+    const str = JSON.stringify(values, sorted);
     for (let i=0;i<str.length;i++) mix(str.charCodeAt(i));
   };
   fields(b.open?.length ? [b.state,b.cur?.uid,b.open] : [b.state,b.cur?.uid]); // (turns taken together: which are open)

@@ -18,10 +18,10 @@ import { worshipOf } from '../data/spiritualist.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { ELEMENTS, WYRM_FORMS, formOf } from '../data/wyrm.js';
 import { WAS } from '../data/tree.js';
-import { DARK, treeOptions, RACE_OWN } from '../data/treekit.js';
+import { DARK, treeOptions, RACE_OWN, SPARE, OPTIONS } from '../data/treekit.js';
 import { suitMods, setLines } from './sets.js';
 import { PAWS } from '../data/paws.js';
-import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, swapRaceKits, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor, roadOf, roadStep, levelsAs, taught, ownSet, mentorsOf, teach, takeBack, armsTaughtBy } from './tree.js';
+import { growthOf, bodyBar, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, swapRaceKits, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor, roadOf, roadStep, levelsAs, taught, ownSet, mentorsOf, teach, takeBack, armsTaughtBy } from './tree.js';
 import { EVOLVES } from '../data/guests.js';
 import { guestOf, KIND_SETS } from '../data/follows.js';
 import { artsOf } from './arts.js';
@@ -243,6 +243,7 @@ export function noHands(c) {
 }
 const HELD = { bow: 'a bow', gun: 'a gun', pistol: 'a pistol', katana: 'a katana', sword: 'a sword', greatsword: 'a greatsword', dagger: 'a dagger', staff: 'a staff', shuriken: 'shuriken', kunai: 'a kunai', whip: 'a whip' };
 export const heldText = (ws) => ws.map((w) => HELD[w] || `a ${w}`).join(' or ');
+const HELD_WHEN = { ranged: 'a bow or other ranged weapon', sword: heldText(['sword']), gun: heldText(['gun']), ...(OVERHAUL ? { bow: 'a bow', whip: 'a whip', thrown: 'a shuriken or kunai', fans: 'war fans' } : {}) };
 // Why this body cannot use the ability, or null.
 export function handsNeed(c, id) {
   const A = ABILITIES[id];
@@ -251,10 +252,25 @@ export function handsNeed(c, id) {
   if (R?.weapon && !R.unarmed) return `No hands to hold ${heldText(R.weapon)}`;
   if (A.school === 'alchemy') return 'No hands to throw or pour a flask';
   if (m.twoWeapon) return 'No hands to hold two weapons';
-  if (m.when === 'ranged' || m.when === 'sword' || m.when === 'gun') return `Works only with ${m.when === 'ranged' ? 'a bow or other ranged weapon' : heldText([m.when])} in hand: no hands to hold one`;
+  if (HELD_WHEN[m.when]) return `Works only with ${HELD_WHEN[m.when]} in hand: no hands to hold one`;
   if (A.school === 'song' && c.beast) return 'No voice to sing with';
   return null;
 }
+// Why a body with no hands cannot take up a job at all, or null: half or more of its levels would teach only what is
+// thrown, poured or shot (an Alchemist; a Gunner). c: a character, or { race }.
+const HANDS_FOR = new Map();
+export function handsBar(c, cls) {
+  if (!CLASSES[cls]?.tree || !noHands(c)) return null;
+  const up = CLASSES[cls].tree.up && handsBar(c, CLASSES[cls].tree.up); // (what it leads on to, no more than itself)
+  if (up) return up;
+  const sex = c.sex === 'f' ? 'f' : 'm', key = `${cls}:${sex}`, slots = Object.keys(OPTIONS[cls]?.[sex] || {});
+  if (!HANDS_FOR.has(key)) {
+    const me = { race: c.race, monster: c.monster, sex, classes: {} }, why = slots.map((s) => slotOptions(me, cls, s).map((x) => handsNeed(me, slotForm(me, cls, x)))).filter((l) => l.every(Boolean)).flat();
+    HANDS_FOR.set(key, why.length && why.length * 2 >= 3 * slots.length ? why[0] : null);
+  }
+  return HANDS_FOR.get(key);
+}
+bodyBar.of = handsBar;
 // The feature a race gets from a class (its family's), and the race's kind of divine energy.
 export function raceFeatureFor(race, clsId) { const f = FAMILY[clsId]; return f && RACE_CLASS[race]?.[f] ? rcId(race, f) : null; }
 export function energyOf(race) { return ENERGY[energyKey(race)] || null; }
@@ -827,7 +843,12 @@ export function unfitFor(c, id, swapped = false) {
 }
 // The three a slot offers c (as rolled: before the energy swap), most particular first: its race's, its kind's, anyone's.
 export function slotOptions(c, cls, id) {
-  if (CLASSES[cls]?.tree) return treeSlotOptions(c, cls, id, classRace(c)); // the tree's three (data/treekit.js), his or hers, one of them the race's own
+  if (CLASSES[cls]?.tree) { // the tree's three (data/treekit.js), his or hers, one of them the race's own
+    const three = treeSlotOptions(c, cls, id, classRace(c));
+    if (!noHands(c) || !SPARE[cls]?.[id] || !three.some((x) => handsNeed(c, slotForm(c, cls, x)))) return three;
+    const spare = SPARE[cls][id].filter((x) => !handsNeed(c, slotForm(c, cls, x))); // (what a body with no hands cannot do gives way to what it can)
+    return three.map((x) => (handsNeed(c, slotForm(c, cls, x)) && spare.shift()) || x);
+  }
   const out = [], seen = new Set();
   for (const x of poolFor(classRace(c), cls, id, ABILITIES)) {
     const f = raceSwap(c, x);
@@ -836,6 +857,14 @@ export function slotOptions(c, cls, id) {
     if (out.length === 3) break;
   }
   return out.length ? out : [id];
+}
+// The three as they are to be chosen from now: one that c knows already from somewhere else (known) gives way to what the
+// class teaches instead (data/kits/spare.js), so there are still three. All of them, if every one is known.
+const spares = (cls, id, options) => (OVERHAUL ? [...(SPARE[cls]?.[id] || SPARE.any[id] || []), ...SPARE.all[ABILITIES[options[0]]?.kind === 'passive' ? 'passive' : 'skill']] : []); // (its own, then what does for anybody)
+export function slotThree(c, cls, id, known) {
+  const options = slotOptions(c, cls, id), fresh = options.filter((x) => !known.has(slotForm(c, cls, x)));
+  if (fresh.length < options.length) for (const x of spares(cls, id, options)) if (fresh.length < options.length && !fresh.includes(x) && !known.has(slotForm(c, cls, x)) && !handsNeed(c, slotForm(c, cls, x))) fresh.push(x);
+  return fresh.length ? fresh : options;
 }
 // A third each, by c's own dice: the same character rolling the same slot always gets the same answer, so a reload
 // cannot reroll it. What c already knows from another slot is not rolled again.
@@ -846,16 +875,18 @@ export function rollSlot(c, cls, id, known = new Set(knownAbilities(c)), choose 
   const key = rollKey(cls, id);
   if (CLASSES[cls]?.tree && !slotOptions(c, cls, id).length) return null; // taught outright (data/guests.js gives)
   if ((!rollsOn(c) && !CLASSES[cls]?.tree) || c.rolls?.[key]) return null; // (the class tree gives nobody a skill unchosen, the story's people too)
-  const options = slotOptions(c, cls, id), fresh = options.filter((x) => !known.has(slotForm(c, cls, x)));
+  const options = slotOptions(c, cls, id), from = slotThree(c, cls, id, known), fresh = from.some((x) => !known.has(slotForm(c, cls, x)));
   // a choose that gives back nothing leaves it to the dice (a new character's picks: only the slots it was shown)
-  const from = fresh.length ? fresh : options, picked = choose ? choose(id, from, fresh.length) : undefined;
+  const picked = choose ? choose(id, from, fresh ? from.length : 0) : undefined;
   // (a guest nobody chooses for keeps to what was always theirs: the first of the three)
   const choice = picked ?? from[CLASSES[cls]?.only ? 0 : dice(`${c.rollSeed ?? c.id ?? c.name}|${key}`, from.length)];
   if (!from.includes(choice)) throw new Error('Invalid skill choice');
   c.rolls ||= {};
   c.rolls[key] = choice;
   if (picked != null && choosesFree(cls)) (c.picked ||= {})[key] = 1; // a Bard's own choice, not the dice's
-  return { cls, id, options, choice, known: options.filter((x) => !fresh.includes(x)) };
+  // (known: which of the three were no choice at all; one another skill stood in for is not shown)
+  const shown = fresh && from.length >= options.length ? from : options;
+  return { cls, id, options: shown, choice, known: fresh ? shown.filter((x) => !from.includes(x)) : shown };
 }
 // A line on what c's kind of people learns differently (data/rolls.js KINS), or '' for humans and their near kin.
 export function kinNote(c) { const k = kinOf(classRace(c)); return k === 'folk' ? '' : `${KINS[k].name}: ${KINS[k].text}`; }
@@ -1223,8 +1254,8 @@ export function unchosenSlots(c) {
 export function slotChoices(c, cls, id) {
   const known = new Set(knownAbilities(c));
   known.delete(slotPick(c, cls, id));
-  const options = slotOptions(c, cls, id), fresh = options.filter((x) => !known.has(slotForm(c, cls, x)));
-  return fresh.length ? fresh : options;
+  const three = slotThree(c, cls, id, known), now = c.rolls?.[rollKey(cls, id)];
+  return now && !three.includes(now) && !slotOptions(c, cls, id).includes(now) ? [now, ...three].slice(0, Math.max(3, three.length)) : three; // (what stood in when it was chosen is still one of them)
 }
 // Choose one (unchosenSlots): what it teaches changes to the choice, once. false if it cannot be.
 export function chooseSlot(c, cls, id, choice) {

@@ -21,8 +21,8 @@ import { TOMB_ABILITIES, TOMB_STATUS_NAMES, TOMB_STATUS_HELP } from './tombkits.
 import { OVERHAUL } from './overhaul.js';
 import { GIFT_ABILITIES, GIFT_STATUS_NAMES, GIFT_STATUS_HELP } from './linegifts.js';
 import { FORM_ABILITIES } from './wyrm.js';
-import { KIT_ABILITIES, kitWords, kitLines, OPTIONS } from './treekit.js';
-import { readPaws, pawText } from './paws.js';
+import { KIT_ABILITIES, kitWords, kitLines, OPTIONS, SPARE } from './treekit.js';
+import { readPaws, pawText, PAW_LINES, PAW_OWN } from './paws.js';
 import { GUEST_SKILLS } from './guests.js';
 import { TRICK_ABILITIES, TRICK_STATUS_NAMES, TRICK_STATUS_HELP, longThrows } from './trick.js';
 
@@ -493,9 +493,11 @@ if (OVERHAUL) {
 
 // What the classes teach somebody with no hands (data/paws.js): the same skills, struck with claws, teeth and tail.
 if (OVERHAUL) {
-  const own = Object.entries(OPTIONS).filter(([k]) => !/^g/.test(k)).flatMap(([, o]) => [o.m, o.f]).flatMap((x) => Object.values(x).flat()), all = new Set(own);
+  const own = Object.entries(OPTIONS).filter(([k]) => !/^g/.test(k)).flatMap(([, o]) => [o.m, o.f]).flatMap((x) => Object.values(x).flat()), all = new Set([...own, ...Object.values(SPARE).flatMap((x) => Object.values(x).flat())]);
   for (const [id, A] of Object.entries(ABILITIES)) if (A.darkOf && all.has(A.darkOf)) all.add(id);
-  readPaws(ABILITIES, all, kitLines);
+  for (const [id, A] of Object.entries(KIT_ABILITIES)) if (PAW_LINES.includes(A.by)) all.add(id);
+  readPaws(ABILITIES, all.add('instant_counter'), kitLines);
+  for (const id of PAW_OWN) if (ABILITIES[id]) ABILITIES[id].desc = pawText(ABILITIES[id].desc);
 }
 
 // A spell (anything Silence stops and metamagic shapes): a tiered spell, a 'spell' kind, or magic paid for in MP alone.

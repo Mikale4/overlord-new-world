@@ -111,7 +111,7 @@ export const RACES = {
   },
   half_elf: {
     name: 'Half-Elf', cat: 'Humanoid', acceptance: 'accepted',
-    desc: 'Born between two peoples, at home in neither. Half-elves have no racial levels to spend, like humans, and something of an elf\'s eye and an elf\'s calm.',
+    desc: 'Born between two peoples, at home in neither. A half-elf has no racial class, so every level goes to a job class; and something of an elf\'s eye and an elf\'s calm comes with the blood.',
     attr: { dex: 1, int: 1 }, freePoints: 1, xpMult: 1.05, traits: ['Two worlds: +5% experience and +1 attribute point at creation', 'Elven eye: +4 accuracy', 'Even temper: mind-affecting effects 10% weaker'],
     resist: { mental: 0.9 }, immune: [], acc: 4,
   },

@@ -3,7 +3,8 @@ import {greyratLook} from '../data/greyrat.js';
 import { brainOnHill } from '../sim/mentorhomes.js';
 import { currentHunt } from '../sim/tempestHunt.js';
 import { TT_ID, ttHauntNow } from '../sim/traptrick.js';
-import { totalLevel } from '../rpg/character.js';
+import { totalLevel, noHands } from '../rpg/character.js';
+import { CLASSES } from '../data/classes.js';
 import { evolvedBody } from '../rpg/bodies.js';
 import { outAsDragon, dragonOf } from '../rpg/wyrmform.js';
 import { visibleLevel } from '../rpg/presence.js';
@@ -109,7 +110,17 @@ function inTheirOwn(L, w, off) {
 // How c walks the world: as themselves, or a True Dragon with the dragon out (rpg/wyrmform.js).
 export const fieldLook = (c) => (outAsDragon(c) ? dragonOf(c) : lookForChar(c));
 // c as they would stand with a level in this class: the picture on its level-up tile (ui/ui.js classCard).
-export const bodyWith = (c, cls) => ({ ...c, bodyAs: cls, classes: { ...c.classes, [cls]: Math.max(1, c.classes?.[cls] || 0) } });
+// A race with only a short line (an orc's, a demon's) keeps one body all the way: its steps are told apart by what they
+// wear, and what a job class opens beside them (an Orc Raider) by the arms of that job.
+const FINERY = [null, { body: 'fullplate_steel', cloak: 'wolfskin_cloak' }, { body: 'fullplate_adamantite', cloak: 'royal_tabard' }];
+const ARMS = { martial: { main: 'greataxe_steel', off: null, body: 'brigandine', head: 'steel_sallet' }, monk: { main: null, off: null, body: 'gi' }, hunter: { main: 'longbow_steel', off: null, body: 'scout_leathers', cloak: 'ranger_cloak' }, shadow: { main: 'dagger_steel', off: null, body: 'scout_leathers', cloak: 'cloak_shadow' },
+  nature: { main: 'staff_oak', off: null, body: 'robe', cloak: 'ghillie_cloak' }, divine: { main: 'mace_steel', off: null, body: 'vestments' }, arcane: { main: 'staff_magus', off: null, body: 'magerobe' } };
+function dressFor(c, cls) {
+  const C = CLASSES[cls]; if (!C?.racial || C.tree || c.classes?.[cls] || noHands(c)) return null;
+  const at = (RACES[c.race]?.racial || []).indexOf(cls);
+  return at >= 0 ? FINERY[at] : ARMS[(C.req || []).find((r) => r.family)?.family[0]] || null;
+}
+export const bodyWith = (c, cls) => ({ ...c, equip: { ...c.equip, ...dressFor(c, cls) }, bodyAs: cls, classes: { ...c.classes, [cls]: Math.max(1, c.classes?.[cls] || 0) } });
 // Party members you made can have their own bodies: golems, beasts, homunculi, imps, the dead.
 export function modelForChar(c, field = false) {
   if (field && outAsDragon(c)) return humanoid(dragonOf(c));

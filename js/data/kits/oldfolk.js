@@ -1,4 +1,4 @@
-// The lines of two peoples nobody is born into at creation: the lizardmen of the lake (Zenberu Gugu's) and the magical
+// The lines of two races with one road each: the lizardmen of the lake (Zenberu Gugu's) and the magical
 // beasts (Hamsuke's). One kit for him and her, and no mentor: their own blood teaches it (data/tree.js CLOSED).
 export default `
 # rb_lizardman school:racial res:sp

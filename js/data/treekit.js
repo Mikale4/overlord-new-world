@@ -9,6 +9,7 @@ import { RACE_KITS } from './kit_races.js';
 import { KIT_TEXTS } from './kits/index.js';
 import { OLD_LINES } from './oldraces.js';
 import { RACE_LINES, raceSlots, givesWay, kitRace } from './racekits.js';
+import spare from './kits/spare.js';
 
 export const KITS = { ...JOB_KITS, ...RACE_KITS, ...(OVERHAUL ? Object.assign({}, ...KIT_TEXTS.map(readKits)) : {}) };
 // The new skills by id, for data/abilities.js to take in; and the three options: OPTIONS[class][sex][slot] = [id, id, id]
@@ -38,7 +39,16 @@ if (OVERHAUL) for (const [race, of] of Object.entries(RACE_LINES)) Object.entrie
   A.raceOf = race;
   ((RACE_OWN[race] ||= {})[cls] ||= {})[slot] = { id, at: givesWay(race, cls, slot, A.kind === 'heal', n) };
 }));
-// (the short lines of the races nobody is born into, data/oldraces.js: skills like the rest, offered by data/rolls.js)
+// What stands in for one of a slot's three that is no use to whoever is choosing (data/kits/spare.js): SPARE[class][slot] = [ids]
+// (any: a slot of the short lines of a race, which several of them share; all: a skill or a passive that does for anybody)
+export const SPARE = {};
+if (OVERHAUL) {
+  let at = null;
+  for (const l of spare.split('\n').map((x) => x.trim())) {
+    if (l.startsWith('# ')) { const [cls, slot] = l.slice(2).split(' '); at = [cls, (SPARE[cls] ||= {})[slot] = []]; } else if (l) at[1].push(line(l, KITS[at[0]]?.o || {}, at[0]));
+  }
+}
+// (the short lines of the races with no long one, data/oldraces.js: skills like the rest, offered by data/rolls.js)
 for (const [cls, rows] of Object.entries(OLD_LINES)) for (const l of rows.flat()) line(l, { school: 'racial', res: 'sp' }, cls);
 // Heaven's light in other hands: any people may learn any job, so a skill of holy light has a dark form for the undead
 // and the fallen (negative energy, worst for angels instead of the undead and demons), and an undead healer's art mends

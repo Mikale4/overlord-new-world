@@ -1,22 +1,26 @@
 // A save from before the class tree (docs/CLASS_PLAN.md, data/overhaul.js), changed over once, as the owner decided:
 //   the player keeps every level they had, all of them to be chosen again (c.regain: no mentor is asked for these), and
-//   gear, money, guild, land, companions, crafts, karma, deeds and what they have read; one of a people no longer offered
-//   at creation chooses one of the fifteen that are;
+//   gear, money, guild, land, companions, crafts, karma, deeds, their race and what they have read;
 //   everyone in their service keeps their level, their gear and what they have learned: the levels are taken again in the
 //   classes that stand in the old ones' place, and may once be chosen anew (character.js lateChoice).
 // The character as they were is kept in the save (S.before). Nothing here does anything while the tree is off.
 import * as CH from './character.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { CLASSES } from '../data/classes.js';
-import { RACES } from '../data/races.js';
+import { RACES, RACE_ORDER } from '../data/races.js';
 import { WAS, TREE, raceBase } from '../data/tree.js';
 import { ITEMS, GONE } from '../data/items.js';
 import { guestMove, oldClasses, onRoad } from './guests.js';
 
 export const TREE_V = 1; // (c.tv on a player character: which tree they were made in or moved to)
-export const NEW_RACES = Object.values(TREE.race).map((R) => R.race);
-// (the lizardmen and the magical beasts have lines too, for those of the world: no player is one of them now)
+// Who a player can be: every race there is. (For a while only the fifteen with a line of three ways in the tree were offered;
+// the owner: "bring all of the races back to charactrer creation. ive changed my mind on ridding them from it".)
+export const TREE_RACES = Object.values(TREE.race).map((R) => R.race);
+export const NEW_RACES = RACE_ORDER.filter((r) => RACES[r]);
 const offered = (race) => NEW_RACES.includes(race);
+// The class of their own a race begins with: the tree's base, or for the others the first of the short line they always
+// had (data/classes.js, data/oldraces.js), which nobody needs to teach them. A Half-Elf has none: a job from the start.
+export const raceClass = (race) => raceBase(race) || RACES[race]?.racial?.[0] || null;
 const share = (v, m) => (m > 0 ? Math.min(1, Math.max(0, (v ?? m) / m)) : 1);
 
 // Somebody of the player's: the same level, along the road of what they were. Classes the tree left as they were (a
@@ -92,7 +96,7 @@ export function movePlayer(S, race = null) {
 // What they cannot wear any more goes to the pack, whole: a cursed piece that breaks when it is taken off too (it is
 // the change that takes it off, not they).
 // (their level is what they will be once every level is chosen: nothing goes to the pack for want of levels they have)
-const grown = (c) => ({ ...c, classes: { ...c.classes, [raceBase(c.race)]: (c.classes[raceBase(c.race)] || 0) + (c.pendingLevels || 0) } });
+const grown = (c) => ({ ...c, classes: { ...c.classes, [raceClass(c.race) || 'jb_warrior']: (c.classes[raceClass(c.race) || 'jb_warrior'] || 0) + (c.pendingLevels || 0) } });
 function packGear(S, c) {
   for (const [slot, id] of Object.entries(c.equip || {})) {
     if (!id || !CH.equipProblem(grown(c), id, slot)) continue;
@@ -108,14 +112,19 @@ export function chooseRace(S, race) {
   // the levels of their old race are taken again in the new one's
   const c = S.player;
   const n = CH.changeRace(c, race);
-  if (n) { if (c.regain) c.regain = Math.min(c.pendingLevels, c.regain + n); else CH.addClassLevel(c, raceBase(race)); }
+  if (n) { if (c.regain) c.regain = Math.min(c.pendingLevels, c.regain + n); else CH.addClassLevel(c, raceClass(race) || 'jb_warrior'); }
   delete S.raceAsk;
   packGear(S, c);
   CH.clampVitals(c);
   return c;
 }
-// For some hours a lizardman or a magical beast was changed over without being asked: they are asked now.
-function askLeft(S) { const P = S.player; if (P.tv && !S.raceAsk && !offered(P.race) && raceBase(P.race) && S.before?.player?.race === P.race) S.raceAsk = P.race; }
+// A save that was still asking its player for another race, from when theirs was not offered: it is again, and they are
+// what they were.
+function askNoMore(S) {
+  if (!S.raceAsk || !offered(S.raceAsk)) return;
+  if (S.player.race !== S.raceAsk && S.before?.player) movePlayer(S, S.raceAsk);
+  delete S.raceAsk;
+}
 
 // For a day the change took the levels as well (the owner: "Characters that were reset to level 1 should still have their
 // levels. They just have to pick them all over again."): whoever it was done to gets them back, once. What they have
@@ -137,7 +146,7 @@ function giveBack(S) {
   CH.payAttrPoints(c);
   // one who has not taken a level since: the first one, in their race's class, was not their choice either
   const only = Object.keys(c.classes);
-  if (now === 1 && only.length === 1 && only[0] === raceBase(c.race)) { CH.unmakeLevels(c); c.regain = 1; }
+  if (now === 1 && only.length === 1 && only[0] === raceClass(c.race)) { CH.unmakeLevels(c); c.regain = 1; }
   giveLevels(c, had.lvl - now, had.xp);
   // what went to the pack for want of the levels is put on again, where nothing else is worn
   for (const [slot, id] of Object.entries(B.player.equip || {})) {
@@ -170,7 +179,7 @@ export function fillSave(S) {
 // is of no use now }, or null if it was done already. again: done before, and only the levels given back now (giveBack).
 export function moveSave(S) {
   if (!OVERHAUL || !S?.player) return null;
-  if (S.player.tv) { askLeft(S); return giveBack(S); }
+  if (S.player.tv) { askNoMore(S); return giveBack(S); }
   const people = [];
   for (const c of [...Object.values(S.companions || {}), ...Object.values(S.npcs || {}).flatMap((n) => [n?.traveler, n?.fellowBuild])]) if (moveChar(c)) people.push([c.name, CH.totalLevel(c)]);
   movePlayer(S);

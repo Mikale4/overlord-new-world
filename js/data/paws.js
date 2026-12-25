@@ -54,6 +54,8 @@ const T = {
   // Red Mage and the healers
   k_spell_and_steel: 'Spell and Claw|', k_firebolt: '|From between the ears', k_battle_casting: '|In the thick of it, and while running', k_haste_of_hands: 'Haste of Paws|', k_lunge_and_flare: '|The teeth, and behind them the fire', k_spellblade_drill: 'Spellclaw Drill|Neither paw waits for the other',
   enchant_weapon: 'Flame Claws', k_riposte_of_light: '|Parry with a paw. Answer with the other thing', k_double_cast: '|Both paws at once', k_steady_hands_of_mercy: 'Steady Paws of Mercy|',
+  // Ranger: what needs no bow
+  k_quick_draw_shot: 'Quick Stone|Kicked up before you saw the paw move', k_rain_on_the_plain: '|Every stone on the hillside, in one minute',
   // of the other advancements: a name that would come out wrong
   k_hammer_it_flat: 'Pound It Flat|', k_hammer_the_drum: '|', k_rain_on_steel: '|', k_chain_of_steel: 'Chain of Claws|', k_sword_that_cut_the_sky: 'Claw That Cut the Sky|',
 };
@@ -95,7 +97,7 @@ export function pawForm(id, A, lines) {
   if (look) F.look = look; else if (held && A.look && HELD.test(A.look)) F.look = '';
   if (name && F.mods?.knacks) F.mods.knacks = F.mods.knacks.map((K) => (K.by ? { ...K, by: F.name } : K)); // (a passive says its name when it does something)
   F.paw = true; F.pawOf = id;
-  F.desc = desc || pawText(A.kit ? lines(F).map(([t]) => t).join(' ') + (F.look ? ` ${F.look}.` : '') : A.desc || '');
+  F.desc = desc || pawText(A.kit ? lines(F).map(([t]) => t).join(' ') + (F.look ? ` ${F.look}.` : '') : (drop ? (A.desc || '').replace(/^While you hold [^:]*: (.)/, (m, c) => c.toUpperCase()) : A.desc || ''));
   const same = F.name === A.name && !needs && !drop && (F.look || '') === (A.look || '') && (A.kit ? lines(A).every(([t, h]) => pawText(t) === t && (!h || pawText(h) === h)) && !BARDING.has(when) : F.desc === A.desc);
   return same ? null : F;
 }
@@ -103,4 +105,7 @@ export function pawForm(id, A, lines) {
 export function readPaws(ABILITIES, ids, lines) {
   for (const id of ids) { const F = !PAWS[id] && pawForm(id, ABILITIES[id], lines); if (F) { ABILITIES[`${id}__paw`] = F; PAWS[id] = `${id}__paw`; } }
 }
+// The short lines only a body with no hands is born to (data/oldraces.js, data/roll_racial.js): their words are theirs already
+export const PAW_LINES = ['young_dragon', 'dragon_lord', 'wyrm_ravager', 'frostwyrm_sorcerer', 'magical_beast', 'elder_beast'];
+export const PAW_OWN = ['rime_breath', 'freezing_fang', 'rime_cloud', 'wing_buffet', 'dragons_tail', 'wyrm_rake', 'rending_bite', 'wyrm_thrash', 'pounce_and_pin', 'heavy_paw'];
 export const PAW_TEXTS = T; // (tests/paws.test.mjs)

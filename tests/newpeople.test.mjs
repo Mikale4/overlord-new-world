@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const CH = await import('../js/rpg/character.js');
 const { startingKit, startingArms, armKind, PLAIN_KITS } = await import('../js/data/kits.js');
-const { NEW_RACES } = await import('../js/rpg/moveover.js');
+const { NEW_RACES, TREE_RACES, raceClass } = await import('../js/rpg/moveover.js');
 const { TREE, TREE_CLASSES } = await import('../js/data/tree.js');
 const { FOLLOWS, ROADS, KIND_SETS } = await import('../js/data/follows.js');
 const { CLASSES } = await import('../js/data/classes.js');
@@ -14,13 +14,15 @@ const { ITEMS } = await import('../js/data/items.js');
 const { ABILITIES } = await import('../js/data/abilities.js');
 const { Battle, unitFromChar, unitFromMonster } = await import('../js/rpg/combat.js');
 
-test('all fifteen races begin with any of the six weapons, trained in it, wearing it, and with the skill they chose', () => {
-  assert.equal(NEW_RACES.length, 15);
-  for (const race of NEW_RACES) for (const arm of Object.keys(PLAIN_KITS)) for (const sex of ['m', 'f']) {
-    const who = `${race} ${arm} ${sex}`, cls = 'rb_' + race, slot = CLASSES[cls].grants[1][0], opts = CH.slotOptions({ race, sex, classes: {} }, cls, slot);
+const HANDY = NEW_RACES.filter((race) => !CH.noHands({ race })), first = (race) => raceClass(race) || 'jb_warrior'; // (a Half-Elf has no class of their race's own)
+// (owner: "bring all of the races back to charactrer creation. ive changed my mind on ridding them from it")
+test('all thirty-seven races begin with any of the six weapons, trained in it, wearing it, and with the skill they chose', () => {
+  assert.equal(NEW_RACES.length, 37); assert.equal(TREE_RACES.length, 15); assert.equal(HANDY.length, 35);
+  for (const race of HANDY) for (const arm of Object.keys(PLAIN_KITS)) for (const sex of ['m', 'f']) {
+    const who = `${race} ${arm} ${sex}`, cls = first(race), slot = CLASSES[cls].grants[1][0], opts = CH.slotOptions({ race, sex, classes: {} }, cls, slot);
     assert.equal(opts.length, 3, who);
     const c = CH.newCharacter({ id: 'player', isPlayer: true, name: 'Test', race, sex, cls, picks: { [slot]: opts[1] } }), inv = [];
-    assert.deepEqual(c.classes, { [cls]: 1 }, who); assert.ok(CH.knownAbilities(c).includes(opts[1]), `${who}: ${opts[1]}`);
+    assert.deepEqual(c.classes, { [cls]: 1 }, who); assert.ok(CH.knownAbilities(c).includes(CH.slotForm(c, cls, opts[1])), `${who}: ${opts[1]}`);
     const kit = startingKit(race, cls, arm); c.firstArm = armKind(kit.equip.main);
     for (const [s, id] of Object.entries(kit.equip)) { assert.ok(ITEMS[id], id); CH.invAdd(inv, id, 1); CH.equipItem(c, inv, id, s); assert.equal(c.equip[s], id, `${who} wears ${id}`); }
     for (const [id] of kit.items) assert.ok(ITEMS[id], id);
@@ -30,9 +32,9 @@ test('all fifteen races begin with any of the six weapons, trained in it, wearin
 });
 
 // (owner: "players should be able to pick a base class from the start and add more starting weapon types")
-test('all fifteen races can begin as any of the sixteen base classes, with any weapon it teaches', () => {
+test('every race with hands can begin as any of the sixteen base classes, with any weapon it teaches', () => {
   const kinds = new Set();
-  for (const race of NEW_RACES) for (const cls of Object.keys(TREE.job)) {
+  for (const race of HANDY) for (const cls of Object.keys(TREE.job)) {
     const arms = startingArms(race, cls), own = armKind(startingKit(race, cls).equip.main), opts = CH.slotOptions({ race, sex: 'm', classes: {} }, cls, 's1');
     assert.ok(arms.includes(own), `${race} ${cls}: ${own}`); assert.ok(arms.length >= 2, `${race} ${cls}`);
     for (const w of TREE_CLASSES[cls].weapons) assert.ok(arms.includes(w), `${cls}: ${w}`);
@@ -50,9 +52,45 @@ test('all fifteen races can begin as any of the sixteen base classes, with any w
     // the race's own class stays open, and no mentor is needed for either
     const c = CH.newCharacter({ id: 'player', isPlayer: true, name: 'Test', race, sex: 'f', cls }); CH.teach(c, cls); c.pendingLevels = 2;
     const open = CH.levelChoices(c).filter((x) => x.ok).map((x) => x.id).sort();
-    assert.deepEqual(open, [cls, 'rb_' + race].sort(), `${race} ${cls}`);
+    assert.deepEqual(open, [cls, raceClass(race)].filter(Boolean).sort(), `${race} ${cls}`);
   }
   assert.ok(kinds.size >= 30, 'kinds to begin with: ' + kinds.size);
+});
+
+test('a frost dragon and a magical beast begin with what they were born with, in every class that can be done with no hands', () => {
+  for (const race of ['frost_dragon', 'magical_beast']) {
+    const jobs = Object.keys(TREE.job).filter((k) => !CH.handsBar({ race }, k));
+    assert.equal(jobs.length, 15); assert.ok(!jobs.includes('jb_alchemist'));
+    for (const cls of [raceClass(race), ...jobs]) {
+      const slot = CLASSES[cls].grants[1][0], opts = CH.slotOptions({ race, sex: 'f', classes: {} }, cls, slot);
+      assert.equal(new Set(opts).size, 3, cls);
+      const c = CH.newCharacter({ id: 'player', isPlayer: true, name: 'Test', race, sex: 'f', cls, picks: { [slot]: opts[2] } }), inv = [];
+      assert.ok(CH.knownAbilities(c).includes(CH.slotForm(c, cls, opts[2])), `${race} ${cls}`);
+      const kit = startingKit(race, cls); assert.ok(!kit.equip.main, 'nothing to hold');
+      for (const [s, id] of Object.entries(kit.equip)) { CH.invAdd(inv, id, 1); CH.equipItem(c, inv, id, s); assert.equal(c.equip[s], id, `${race} ${cls} wears ${id}`); }
+      if (cls !== raceClass(race)) { CH.teach(c, 'jb_alchemist'); c.pendingLevels = 1; const alch = CH.levelChoices(c).find((x) => x.id === 'jb_alchemist'); assert.ok(!alch?.ok); }
+    }
+  }
+  const d = CH.newCharacter({ name: 'T', race: 'frost_dragon', sex: 'm', cls: 'young_dragon' }); CH.teach(d, 'jb_alchemist');
+  assert.match(CH.classStatus(d, 'jb_alchemist').reqs?.[0]?.text || CH.classStatus(d, 'jb_alchemist').why || JSON.stringify(CH.classStatus(d, 'jb_alchemist')), /No hands/);
+});
+
+// (owner: "skills/passives should still have 3 options")
+test('three to choose from at every level, whatever a race is born knowing or has no hands for', () => {
+  for (const race of NEW_RACES.filter((r) => !TREE_RACES.includes(r))) for (const job of Object.keys(TREE.job)) {
+    if (CH.handsBar({ race }, job)) continue;
+    const c = CH.newCharacter({ id: 'player', isPlayer: true, name: 'Test', race, sex: 'm', cls: job }); c.taught = Object.fromEntries(Object.keys(TREE.job).map((k) => [k, 1]));
+    for (let i = 0; i < 55; i++) {
+      c.pendingLevels++;
+      const open = CH.levelChoices(c).filter((x) => x.ok).map((x) => x.id), k = open.find((x) => CLASSES[x].racial) || open.find((x) => x === job) || open[0], known = CH.knownAbilities(c);
+      CH.addClassLevel(c, k, false, (slot, from) => {
+        const who = `${race} ${job}: ${k} ${slot} ${from}`;
+        assert.equal(new Set(from).size, 3, who);
+        for (const x of from) { const f = CH.slotForm(c, k, x); assert.ok(ABILITIES[f], who); assert.ok(!known.includes(f), `${who}: knows ${f}`); assert.equal(CH.handsNeed(c, f), null, `${who}: ${f}`); }
+        return from[i % 3];
+      });
+    }
+  }
 });
 
 const cost = (l) => l.reduce((n, k) => n + { base: 15, adv: 10, wake: 5 }[TREE_CLASSES[k].tree.step], 0);

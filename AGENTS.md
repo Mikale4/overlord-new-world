@@ -126,6 +126,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **All races back in character creation (#390).** Owner: "bring all of the races back to charactrer creation. ive changed my mind on ridding them from it".
+  `NEW_RACES` (rpg/moveover.js) is every race, `TREE_RACES` the fifteen with a line of three ways; `raceClass(race)` is the class of their own a race
+  begins with (null for a Half-Elf). The rest use the short lines of data/classes.js and data/oldraces.js, which need no mentor. A save that was still asking for
+  another race gives the old one back. Always three to choose from: `slotThree` (rpg/character.js) puts a spare from `data/kits/spare.js` in the place of one known
+  already or that a body with no hands cannot do; `any` and `all` there do for the short lines and for whoever runs out. `handsBar` keeps a Frost Dragon or a
+  Magical Beast out of the jobs that are mostly flask, gun, bow or fan. The steps of a short line are told apart in pictures by what they wear
+  (`dressFor`, game/entities.js). tests/newpeople, tests/moveover. The 21 have no choices of their own in the base classes (64 lines each if the owner wants them).
 - **Each race has its own choices in the sixteen base classes (#389).** Owner: "different races have different skills and passives on classes, on generic
   classes"; "yes, start on the race choices". 15 races × 16 classes × 4 lines (s1, s2, a later passive, s8) in `js/data/kits/race/*.js`, read by
   `js/data/racekits.js` (which slots, which of the three gives way) and `treekit.js` (`RACE_OWN`, `treeOptions(cls, slot, sex, race)`, `ownInstead`);
@@ -168,7 +175,7 @@ Done, and deployed:
   other level", "I don't want to see the same thing over and over like in every freaking class", "it's okay to have some redundant skills and passives,
   but they can't be completely redundant. There has to be something alongside with them. Something extra every time"). `SLOTS_AT` (data/tree.js) is
   1 to 15 odd for a base, 1/3/5/7/9 for an advancement, 1/3/5 for an awakening. The position in that list is the slot's number, and new slots were added
-  at its END so that saved choices (`rolls['cls:s4']`) keep their meaning: do the same if another is ever added. The race lines nobody is born into
+  at its END so that saved choices (`rolls['cls:s4']`) keep their meaning: do the same if another is ever added. The short race lines
   have theirs in the new data/oldraces.js. About 1,700 new skills; nearly every line that repeated another got something of its own, with knacks (data/knacks.js).
   Knacks that say "the foe" with no foe aimed at (a buff, a heal, after a kill) mean the nearest one, and an area skill's do it to every foe hit:
   `knAfter` in rpg/knacks.js, `skillLines` in data/kitlang.js; the words and the behaviour must stay the same. `fillSlots` (rpg/character.js) and

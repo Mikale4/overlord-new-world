@@ -1,5 +1,5 @@
-// The racial classes of the races nobody is born into at creation (an orc, an ogre, a demon, a minotaur... made for a
-// guild, a land or a lair). Their lines are the short ones of data/classes.js; the owner's rule is every class's all the
+// The racial classes of the races with no line of their own in the class tree (an orc, an ogre, a demon, a minotaur...:
+// a player's, or one made for a guild, a land or a lair). Their lines are the short ones of data/classes.js; the owner's rule is every class's all the
 // same: "Every single class in the game should have something to learn at every other level". So each of them teaches at
 // 1, 3 and 5: what it taught at 4 comes at 3, and what was missing is here, in the kit language (data/kitlang.js), three
 // to choose from, in the order of the levels it had nothing at. Read by data/treekit.js (the skills), data/classes.js

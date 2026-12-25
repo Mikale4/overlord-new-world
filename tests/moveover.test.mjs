@@ -7,6 +7,7 @@ const CH = await import('../js/rpg/character.js');
 const MOV = await import('../js/rpg/moveover.js');
 const { CLASSES } = await import('../js/data/classes.js');
 const { TREE_CLASSES, WAS, raceBase } = await import('../js/data/tree.js');
+const { RACES } = await import('../js/data/races.js');
 const { ITEMS } = await import('../js/data/items.js');
 
 // someone as an old save holds them: the old classes put on by hand (the old rules are not here to take them by)
@@ -62,56 +63,40 @@ test('gear of their level stays on them while the levels wait', () => {
   assert.equal(CH.invCount(S.inv, high.id), 0);
 });
 
-test('one of a people no longer offered chooses one of the fifteen', () => {
-  const P = old({ id: 'player', race: 'orc', isPlayer: true }, { warrior: 15, berserker: 10 });
-  const S = save(P);
-  MOV.moveSave(S);
-  assert.equal(S.raceAsk, 'orc');
-  assert.equal(MOV.chooseRace(S, 'orc'), null, 'not a people there is a line for');
-  S.player.equip.cloak = 'cloak';
-  const c = MOV.chooseRace(S, 'dwarf');
-  assert.equal(c, S.player);
-  assert.equal(c.race, 'dwarf'); assert.deepEqual([c.classes, c.pendingLevels, c.regain], [{}, 25, 25]);
-  assert.equal(c.equip.cloak, 'cloak', 'what they wear now');
-  assert.equal(S.raceAsk, undefined); assert.equal(S.before.lvl, 25);
-  assert.equal(MOV.chooseRace(S, 'elf'), null, 'once');
-  assert.equal(MOV.NEW_RACES.length, 15);
-});
-
-test('a lizardman and a magical beast are asked too: their lines are for those of the world', () => {
-  for (const [race, cls] of [['lizardman', { ranger: 15, thief: 12 }], ['magical_beast', { warrior: 15 }]]) {
-    const S = save(old({ id: 'player', race, isPlayer: true }, cls));
+// (owner: "bring all of the races back to charactrer creation. ive changed my mind on ridding them from it")
+test('every race stays what it was: an orc, a lizardman, a magical beast and a Half-Elf choose their levels again', () => {
+  assert.equal(MOV.NEW_RACES.length, 37); assert.equal(MOV.TREE_RACES.length, 15);
+  for (const [race, own] of [['orc', 'orc_blood'], ['lizardman', 'rb_lizardman'], ['magical_beast', 'rb_magical_beast'], ['half_elf', null], ['demon', RACES.demon.racial[0]]]) {
+    const S = save(old({ id: 'player', race, isPlayer: true }, { warrior: 15, berserker: 10 }));
     MOV.moveSave(S);
-    assert.equal(S.raceAsk, race);
-    assert.equal(MOV.chooseRace(S, race), null, 'not what they were');
-    const L = S.before.lvl, c = MOV.chooseRace(S, 'elf');
-    assert.deepEqual([c.race, c.classes, c.pendingLevels, c.regain], ['elf', {}, L, L]);
-    assert.equal(S.raceAsk, undefined);
+    const c = S.player;
+    assert.equal(S.raceAsk, undefined, race);
+    assert.deepEqual([c.race, c.classes, c.pendingLevels, c.regain], [race, {}, 25, 25]);
+    assert.equal(MOV.raceClass(race), own);
+    const open = CH.levelChoices(c).filter((x) => x.ok).map((x) => x.id);
+    if (own) assert.ok(open.includes(own), `${race}: ${open}`); else assert.ok(!open.some((k) => CLASSES[k].racial), `${race}: ${open}`);
+    assert.ok(open.includes('jb_warrior'));
+    assert.equal(MOV.chooseRace(S, 'elf'), null, 'nobody is asked');
   }
 });
 
-test('one who was changed over without being asked is asked now, and keeps what they have done since', () => {
-  // (as such a save was left: level 1 of the old race, the level before it kept)
-  const left = () => {
-    const S = save(old({ id: 'player', race: 'lizardman', isPlayer: true }, { fighter: 15 }));
-    S.before = { player: structuredClone(S.player), t: S.t, lvl: 15 };
-    S.player = CH.newCharacter({ id: 'player', name: 'Old', race: 'lizardman', sex: 'f', cls: raceBase('lizardman'), isPlayer: true, rollSeed: 5 });
-    assert.ok(S.player.tv);
-    return S;
-  };
-  const S = left();
-  assert.equal(MOV.moveSave(S).again, true, 'not changed over twice: the levels alone'); assert.equal(S.raceAsk, 'lizardman');
-  const d = MOV.chooseRace(S, 'dwarf');
-  assert.deepEqual([d.race, d.classes, d.pendingLevels, d.regain], ['dwarf', {}, 15, 15]);
-  assert.equal(MOV.moveSave(S), null); assert.equal(S.raceAsk, undefined, 'once');
-  // grown since: the job class stays, the race's levels are taken again
-  const T = left(), P = T.player;
-  CH.teach(P, 'jb_cleric'); for (let i = 0; i < 6; i++) CH.addClassLevel(P, 'jb_cleric', true); CH.addClassLevel(P, raceBase('lizardman'), true); CH.addClassLevel(P, raceBase('lizardman'), true);
-  P.karma = 12;
-  MOV.moveSave(T);
-  const c = MOV.chooseRace(T, 'elf');
-  assert.deepEqual(c.classes, { jb_cleric: 6 }); assert.ok(c.pendingLevels >= 9 && c.regain === c.pendingLevels); assert.equal(c.karma, 12);
-  assert.ok(c.hp <= CH.derived(c).maxHp);
+test('a save that was still asking for another race gives the old one back', () => {
+  // (as it was left, the question open: human for now, and what they were kept)
+  const S = save(old({ id: 'player', race: 'orc', isPlayer: true }, { warrior: 15, berserker: 10 }));
+  S.before = { player: structuredClone(S.player), t: S.t, lvl: 25 };
+  Object.assign(S.player, { race: 'human', classes: {}, pendingLevels: 25, regain: 25, tv: 1, back: 1 }); S.raceAsk = 'orc';
+  MOV.moveSave(S);
+  assert.equal(S.raceAsk, undefined);
+  assert.deepEqual([S.player.race, S.player.classes, S.player.pendingLevels, S.player.regain], ['orc', {}, 25, 25]);
+  // one changed over at level 1 without being asked: the levels alone, and what they have learned since stays
+  const T = save(old({ id: 'player', race: 'lizardman', isPlayer: true }, { fighter: 15 }));
+  T.before = { player: structuredClone(T.player), t: T.t, lvl: 15 }; T.raceAsk = 'lizardman';
+  T.player = CH.newCharacter({ id: 'player', name: 'Old', race: 'lizardman', sex: 'f', cls: raceBase('lizardman'), isPlayer: true, rollSeed: 5 });
+  CH.teach(T.player, 'jb_cleric'); for (let i = 0; i < 6; i++) CH.addClassLevel(T.player, 'jb_cleric', true);
+  const r = MOV.moveSave(T), c = T.player;
+  assert.equal(r.again, true); assert.equal(T.raceAsk, undefined);
+  assert.equal(c.race, 'lizardman'); assert.equal(c.classes.jb_cleric, 6); assert.ok(CH.totalLevel(c) + c.pendingLevels >= 15);
+  assert.equal(MOV.moveSave(T), null, 'once');
 });
 
 // (as the change left a save for its first day: level 1 of their race, their gear in the pack, the character before it kept)

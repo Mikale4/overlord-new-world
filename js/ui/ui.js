@@ -63,7 +63,6 @@ import { OVERHAUL } from '../data/overhaul.js';
 import { installCoopUI } from './coopui.js';
 import { installMentorPage, mentorMarks, mentorLegend } from './mentorpage.js';
 import * as NC from './newcreate.js';
-import { raceBase } from '../data/tree.js';
 import { installMenuHub } from './menuhub.js';
 import { installCharSheet } from './charsheet.js';
 import { rankedHTML, bindRanked } from './pgui.js';
@@ -494,7 +493,7 @@ export class UI {
   // character in a world someone else hosts (ui/coopui.js)
   showCreate(o = {}) {
     this.g.mode = 'create';
-    const st = this.cs = { name: '', sex: 'm', race: 'human', cls: OVERHAUL ? raceBase('human') : 'fighter', arm: 'shortsword', first: null, origin: 'carne', attrs: Object.fromEntries(CH.ATTRS.map((a) => [a, CH.ATTR_BASE])), look: {}, step: 0, coop: o };
+    const st = this.cs = { name: '', sex: 'm', race: 'human', cls: OVERHAUL ? NC.firstClass('human') : 'fighter', arm: 'shortsword', first: null, origin: 'carne', attrs: Object.fromEntries(CH.ATTRS.map((a) => [a, CH.ATTR_BASE])), look: {}, step: 0, coop: o };
     this.randomLook();
     const sc = el('div', 'screen create');
     this.setScreen(sc);
@@ -628,7 +627,7 @@ export class UI {
     this.bind(sc, '[data-step]', (d) => { st.step = +d.step; re(); });
     this.bind(sc, '[data-sex]', (d) => { st.sex = d.sex; if (d.sex === 'f') st.look.beard = undefined; re(); });
     if (!OVERHAUL) this.bind(sc, '[data-race]', (d) => { st.race = d.race; if (!CH.classAllowed(st.race, st.cls)) st.cls = 'fighter'; for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
-    if (OVERHAUL && st.step === 1) NC.raceFaces(this, sc, st)('[data-race]', (d) => { if (d.race === st.race) return; const job = NC.hasJob(st); st.race = d.race; NC.setClass(st, job ? st.cls : raceBase(st.race)); for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
+    if (OVERHAUL && st.step === 1) NC.raceFaces(this, sc, st)('[data-race]', (d) => { if (d.race === st.race) return; const job = NC.hasJob(st); st.race = d.race; NC.setClass(st, job ? st.cls : NC.firstClass(st.race)); for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
     if (OVERHAUL && st.step === 2) NC.bindFirst(this, sc, st, re);
     this.bind(sc, '[data-cls]', (d) => { st.cls = d.cls; re(); });
     this.hold(sc, '[data-cls]', (d) => this.classLevelsPop(d.cls, { race: this.cs.race, classes: {}, learned: [], traits: [] }));
@@ -1527,7 +1526,7 @@ export class UI {
     // three are, so it is never shown by its own name. What a class of the tree teaches outright is.)
     if (cl.tree ? !!ABILITIES[a] : !CH.rollsOn(c) || (taken && !CH.slotRolled(c, k, a))) return sk(form(a));
     const opts = CH.slotOptions(c, k, a); taken &&= CH.slotRolled(c, k, a);
-    if (taken) { const pick = CH.slotPick(c, k, a); return `${sk(pick)} <i class="muted">(${!CH.choosesFree(k) ? 'rolled' : cl.tree && !c.picked?.[`${k}:${a}`] ? 'filled in' : 'chosen'}; the others were ${opts.map(form).filter((x) => x !== pick).map((x) => esc(ABILITIES[x]?.name || x)).join(' and ')})</i>`; }
+    if (taken) { const pick = CH.slotPick(c, k, a); return `${sk(pick)} <i class="muted">(${!CH.choosesFree(k) ? 'rolled' : cl.tree && !c.picked?.[`${k}:${a}`] ? 'filled in' : 'chosen'}; the others were ${opts.map(form).filter((x) => x !== pick).slice(0, 2).map((x) => esc(ABILITIES[x]?.name || x)).join(' and ')})</i>`; }
     return opts.length > 1 ? `<span class="roll3">one of ${opts.map((x) => sk(form(x))).join(' · ')}</span>` : sk(form(opts[0]));
   }
   // A class as a picture tile (the owner's request): a job shows the weapon it is known by (render/classpic.js), a people's

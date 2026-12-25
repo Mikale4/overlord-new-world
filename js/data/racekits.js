@@ -10,7 +10,7 @@ import dead from './kits/race/dead.js';
 import unearthly from './kits/race/unearthly.js';
 
 export const KIT_RACES = ['human', 'elf', 'dark_elf', 'dwarf', 'goblin', 'werewolf', 'dragonoid', 'slime', 'vampire', 'skeleton', 'zombie', 'ghost', 'angel', 'fallen_angel', 'automaton'];
-// The races nobody is born into that are near enough to one of these to have been taught the same things. The rest (an
+// The other races that are near enough to one of these to have been taught the same things. The rest (an
 // orc, a lizardman, a naga) and beasts learn what the class teaches everybody.
 const KIN = { half_elf: 'elf', hobgoblin: 'goblin' };
 export const kitRace = (race) => (KIT_RACES.includes(race) ? race : KIN[race] || null);

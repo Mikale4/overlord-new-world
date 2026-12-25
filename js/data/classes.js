@@ -299,7 +299,7 @@ export const CLASSES = {
 Object.assign(CLASSES, TRICK_CLASSES); // Trap Trick's own tree (data/trick.js): hers alone
 Object.assign(CLASSES, studies);
 if (OVERHAUL) Object.assign(CLASSES, TREE_CLASSES); // the class tree (data/tree.js)
-for (const id of Object.keys(OLD_LINES)) oddLevels(id, CLASSES[id]); // (the races nobody is born into: every other level, as every class)
+for (const id of Object.keys(OLD_LINES)) oddLevels(id, CLASSES[id]); // (the races with only a short line: every other level, as every class)
 // (an old class still named somewhere, in a record of the world's people or an old save's list, is shown by the name of
 // the class that has its place now)
 if (OVERHAUL) for (const [old, to] of Object.entries(WAS)) if (CLASSES[old]) Object.assign(CLASSES[old], { name: TREE_CLASSES[to.at(-1)].name, names: TREE_CLASSES[to.at(-1)].names });

@@ -114,7 +114,7 @@ import * as PER from '../data/personality.js';
 import * as TRE from '../data/treasure.js';
 import { OVERHAUL, PREVIEW } from '../data/overhaul.js';
 import * as MOV from '../rpg/moveover.js';
-import { WAS, raceBase } from '../data/tree.js';
+import { WAS } from '../data/tree.js';
 import * as MT from './mentortalk.js';
 import { Signs } from './signs.js';
 import { brainJoins } from '../sim/mentorhomes.js';
@@ -6576,7 +6576,7 @@ export class Game {
     let cls = k.trade && CLASSES[k.trade]?.tier === 'base' ? k.trade : 'fighter';
     // (under the class tree: what they learned growing up is theirs already; they begin as their people do, and every other level is yours to choose)
     const job = OVERHAUL ? (CLASSES[k.trade]?.tree ? k.trade : WAS[cls].at(-1)) : null;
-    if (OVERHAUL) cls = raceBase(k.race) || job;
+    if (OVERHAUL) cls = MOV.raceClass(k.race) || job;
     const heir = CH.newCharacter({ id: 'player', name: k.name, race: k.race, sex: k.sex, look: Object.fromEntries(Object.entries(k.look || {}).filter(([x]) => !['baby', 'teen', 'scale'].includes(x))),
       attrs: FAM.heirAttrs(P.attrs, RACES[k.race]?.attr), cls, isPlayer: true, karma: k.karma || 0, bio: `${k.adopted ? 'Taken home from the temple by' : 'The child of'} ${P.name}, who died on ${fmtDate(S.t)}.` });
     if (OVERHAUL) { CH.teach(heir, job); heir.pendingLevels += Math.max(0, (k.lvl || 1) - 1); }

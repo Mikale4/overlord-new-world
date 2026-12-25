@@ -848,9 +848,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   dullahan battle maid, wears her head on her neck, held on by her choker, and can take it off. So a Dullahan's head
   sits on its collar by default, as hers does. The Race row also lets you carry it in your arm or have it float
   above the collar; those two are this game's own.
-- 36 races in the world, fifteen of them open at creation (see *Classes* below) (Human, Half-Elf, Elf, Dark Elf, Dwarf, Goblin, Orc, Ogre, Minotaur, Troll, Beastman, Bafolk, Quagoa,
+- 37 races, every one of them open at creation (see *Classes* below) (Human, Half-Elf, Elf, Dark Elf, Dwarf, Goblin, Orc, Ogre, Minotaur, Troll, Beastman, Bafolk, Quagoa,
   Frost Giant, Naga, Zern, Lizardman, Birdman, Werewolf, Dragonoid, Frost Dragon, Magical Beast, Vampire, Skeleton, Zombie,
-  Dullahan, Death Knight, Ghost, Demon, Succubus, Angel, Insectoid, Slime, Brain Eater, Doppelganger, Automaton). Each
+  Dullahan, Death Knight, Ghost, Demon, Succubus, Angel, Fallen Angel, Insectoid, Slime, Brain Eater, Doppelganger, Automaton). Each
   has its own stats, resistances, immunities, weaknesses (e.g. undead and sunlight, holy damage, poison immunity)
   and how society treats it. Race traits are all real rules: elves get +10 evasion in battles fought in the forest,
   goblins are harder to notice and hit 15% harder from behind or from hiding, lizardmen swim 60% faster, and
@@ -1037,9 +1037,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     two are never confused.
 
 **Classes**
-- **You begin with a race and a class.** Fifteen races: Human, Elf, Dark Elf, Dwarf, Goblin, Werewolf, Dragonkin, Slime, Vampire, Skeleton, Zombie,
-  Ghost, Angel, Fallen Angel and Automaton. The other races are still in the world. Any race can begin as any of the sixteen base
-  classes below, at level 1, with no mentor needed for that one; or with "No class yet", in the race's own class. You choose the class's first skill from three,
+- **You begin with a race and a class.** Every race there is, 37 of them (owner: "bring all of the races back to charactrer creation. ive changed my mind on
+  ridding them from it"). Fifteen have a racial line of three ways, taught by mentors: Human, Elf, Dark Elf, Dwarf, Goblin, Werewolf, Dragonkin, Slime,
+  Vampire, Skeleton, Zombie, Ghost, Angel, Fallen Angel and Automaton. Twenty-one have a shorter line that is in the blood and needs no mentor: an Orc is Orc Blood, then
+  Orc Warlord, and with the right job class an Orc Raider or an Orc Blood Shaman too. A Half-Elf has no racial class and begins with a job. Any race can begin as any of the sixteen base
+  classes below (a body with no hands, a Frost Dragon's or a Magical Beast's, cannot be an Alchemist, or take the advancements that are all bow, gun or war fan), at level 1, with no mentor needed for that one; or with "No class yet", in the race's own class. You choose the class's first skill from three,
   and your first weapon: any kind the class can use, 30 kinds in all, near and far (with no class yet: a dagger, shortsword, club, staff, shortbow or javelins; every class but the Bard can begin with these too, and you
   stay trained in the one you began with). Your race's own class stays open.
 - **Three steps: base (15 levels), advancement (10), true awakening (5).** Level 100 is still the most anyone reaches.
@@ -1049,13 +1051,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Race.** One line: your race's base, one of its advancements (three; a Goblin's are Hobgoblin, Cutthroat and Hexer), and that one's true
     awakening. Your body changes with it. The race's base needs no teacher.
 - **Every class teaches something at every other level:** a base class at 1, 3, 5 and so on to 15, an advancement at 1, 3, 5, 7 and 9, a true
-  awakening at 1, 3 and 5. So do the classes of the races nobody is born as (orcs, ogres, nagas and the rest).
-- **You choose every skill and passive** from three. Nothing is rolled. From the advancement on, men and women learn different skills.
+  awakening at 1, 3 and 5. So do the short lines of the orcs, ogres, nagas and the rest.
+- **You choose every skill and passive** from three. Nothing is rolled. If you know one of the three already, or have no hands for it, the class offers something
+  else in its place (js/data/kits/spare.js), so there are always three. From the advancement on, men and women learn different skills.
 - **Each race has its own choices in every base class.** Owner: "different races have different skills and passives on classes, on generic classes". In each of
   the sixteen, a race's first skill, first passive, a later passive (level 9; 7 for a Knight, 11 for an Arcane Mage) and the great skill at 15 have one choice of
   the three that no other race is offered: 960 in all, marked "Elf only" and the like on the card. A Goblin Knight, a Vampire Knight and an Angel Knight do not
   choose from the same three. A change of race changes what was the old race's own to the new race's in its place; anything else you chose stays. A Half-Elf
-  learns what an Elf does; the other races nobody begins as learn what the class teaches everybody (js/data/racekits.js, js/data/kits/race/).
+  learns what an Elf does; the other twenty-one learn what the class teaches everybody (js/data/racekits.js, js/data/kits/race/).
 - **No two class skills do the same thing with other numbers.** A stronger version of a skill always does something more as well (evasion, then evasion
   and a step further, then evasion and Haste for a friend), and at least six in ten of what a class teaches is taught by no other class. Some act only
   in a certain case: on a wet foe, at night, when you stand alone, when the last blow missed.
@@ -1083,11 +1086,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Guests** (Frieren, Trap Trick, Rudeus, Rimuru) have classes only they can take, and now grow to level 100. Trap Trick's cat and Rimuru's Tempest Dragon
   have lines of their own.
 - **Changing your mind.** The Codex of Unmaking gives back your levels and keeps what mentors taught you. The Codex of Rebirth and the Seeds of the World Tree
-  change your race to one of the fifteen.
+  change your race to any other.
 - **A character from before the class tree** keeps every level and chooses them all again: any class, with no mentor for those levels (an advancement still
   needs its base mastered). What they take stays theirs to learn; levels gained afterwards need a mentor for a new class. Gear, money, guild, land and companions
-  stay, and the companions keep their levels. A character the change had put back to level 1 gets the levels back when the save loads. One whose race
-  is no longer offered chooses one of the fifteen. The Guild's Dice of Renewal and Seals of Choice are bought back at full price.
+  stay, and the companions keep their levels. A character the change had put back to level 1 gets the levels back when the save loads. Their race
+  stays what it was. The Guild's Dice of Renewal and Seals of Choice are bought back at full price.
 - **The Bard, its songs and its gear** (the Bard being your main job):
   - **The Bard's rule** (this game's own; rpg/character.js isBard, bardRefuses, upgradeBard). A character whose
     main job is Bard holds **only an instrument** as a weapon and wears **only a Bard's gear** in every

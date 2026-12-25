@@ -6,9 +6,15 @@ Rows marked (draft) were heard or suggested. Rows marked (review) came out of th
 filled. They are my picks unless the owner says otherwise.
 
 ## Rules
-- **Character creation offers only 15 races:** Human, Elf, Dark Elf, Dwarf, Goblin, Werewolf, Dragonkin (the new name for
-  Dragonoid), Slime, Vampire, Skeleton, Zombie, Ghost, Angel, Fallen Angel, Automaton. The other 22 stay in the code and the
-  world (the lizardman tribes and everyone else); only creation loses them.
+- **Character creation offers every race, 37 of them** (owner: "bring all of the races back to charactrer creation. ive changed my mind on ridding them from
+  it"; before that, only the first fifteen below). Fifteen have a line of three ways in the tree: Human, Elf, Dark Elf, Dwarf, Goblin, Werewolf, Dragonkin (the
+  new name for Dragonoid), Slime, Vampire, Skeleton, Zombie, Ghost, Angel, Fallen Angel, Automaton. (review) The other 22 keep the lines they always had:
+  a short one that is in the blood and needs no mentor, with two more classes beside it for the right job (an Orc Raider), each of 5 levels; the lizardman and
+  the magical beast their one longer road; the Half-Elf none, so a job from the start. In the 16 base classes they choose from the class's own three (a
+  Half-Elf from an Elf's). (review) A body with no hands (Frost Dragon, Magical Beast) cannot take the Alchemist, the Gunner, the Sharpshooter, the Arcane
+  Archer or the Dancer, nor what they lead to: half or more of what those teach needs hands (`handsBar` in js/rpg/character.js).
+- **Always three to choose from** (owner: "skills/passives should still have 3 options"): when one of the three is known already from another class, or
+  cannot be done with no hands, a spare stands in (js/data/kits/spare.js, `slotThree`).
 - **A new character picks no class** at creation. Mentors around the world teach every base class and advancement, and each
   mentor *is* the class they teach (a Goblin Hexer teaches Hexer).
 - **Three tiers:** base class (15 levels), advancement (10), true awakening (5). The level cap stays 100.
@@ -234,13 +240,13 @@ Every level after goes into the race, into that class or into a job a mentor has
   - (review) Their own race's line needs no mentor of yours: no mentor would ever teach you another race's.
   - (review) A member you make can begin in any job you have been taught, or with "No job yet".
   - (review) Anyone who joins with levels already taken can have every class of theirs chosen again, once, free, from the character sheet.
-- **What the creation screen asks (built):** name and sex, the race (the fifteen as pictures, with what each can become in its evolved bodies),
+- **What the creation screen asks (built):** name and sex, the race (all of them as pictures, with what each can become),
   the class, its first skill (one of three) and a weapon, attributes, looks, origin. (review) With a class: what it wears, and any kind of weapon it
   teaches or everyone can use, the plainest of its kind (a Bard only a Bard's; data/kits.js `startingArms`). With none yet: a dagger, a shortsword,
   a club, a staff, a shortbow or javelins (the owner: "there should be ranged starter weapons as well"; a class may begin with these too, and whoever does is
   trained in it for good), with a padded coat (a plain robe with the staff). The word on every screen is **race**, never "people" (the owner).
 - (review) **Codexes.** What a mentor taught you stays taught: the Codex of Unmaking gives the levels back to spend again on any class you have been
-  taught. The Codex of Rebirth offers the 15 races, and the new race's line needs its own mentor.
+  taught. The Codex of Rebirth offers every race; one of the fifteen's lines needs its own mentor.
 - (review) **The Fall.** An angel who falls keeps its levels: Angel Knight to Knight of Ruin, Archangel to Fallen Archangel, Guardian Angel to Apostate,
   and their awakenings the same way.
 
@@ -439,10 +445,10 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   afterwards do, for a new class.
 - (suggested, not answered) Only classes and skills are reset. They keep their gear, money, guild, lair, land, companions, friends
   and everything the story has already done in their world.
-- (suggested, not answered) A character of one of the 22 races no longer offered picks one of the 15 when it is reset.
+- A character keeps the race it had, whichever it is.
 - A world already far along may have lost some mentors for good before its players ever look for them.
-- **Built** (`js/rpg/moveover.js`): once, when a save is loaded. A window says what has happened; whoever was of a race no longer offered
-  chooses one of the fifteen before playing on; then the character sheet opens on the levels to choose. Whoever had already been put back to level 1 gets
+- **Built** (`js/rpg/moveover.js`): once, when a save is loaded. A window says what has happened (a save that was still asking for
+  another race gives the old one back); then the character sheet opens on the levels to choose. Whoever had already been put back to level 1 gets
   the levels back the next time their save loads. Everyone else in the save keeps their level in the new classes
   (their choices filled in, each to be chosen once from the sheet). Dice of Renewal and Seals of Choice are bought back at their whole price.
 

@@ -39,6 +39,8 @@ const lv = (c, id) => c.classes?.[id] || 0;
 const held = (c, side, step) => Object.keys(c.classes || {}).filter((k) => lv(c, k) > 0 && TREE_CLASSES[k]?.tree.side === side && TREE_CLASSES[k].tree.step === step);
 const nm = (c, id) => classNameFor(TREE_CLASSES[id], c);
 
+// Why a body cannot take up a job at all, or null: filled in by rpg/character.js, which knows about hands.
+export const bodyBar = { of: null };
 // What a tree class asks of c, in the shape classStatus gives: { id, ok, maxed?, barred?, why?, reqs, cur }
 export function treeStatus(c, id, ctx = {}, race = c.race) {
   const C = TREE_CLASSES[id], T = C.tree, cur = lv(c, id);
@@ -46,6 +48,7 @@ export function treeStatus(c, id, ctx = {}, race = c.race) {
   const bar = (why) => ({ id, ok: false, barred: true, why, reqs: [{ ok: false, text: why }], cur });
   const set = ownSet(c);
   if (C.only && !set?.includes(id)) return bar('One person\'s own: nobody else can take it'); // (a guest's: data/guests.js)
+  const body = !cur && T.side === 'job' && bodyBar.of?.(c, id); if (body) return bar(body);
   if (set && !set.includes(id) && !cur) return bar(`${c.name} does not follow this path`);
   if (T.side === 'race') {
     const R = raceTree(T.root);

@@ -520,7 +520,9 @@ body.lowfx .ct-bar > u { animation: none; opacity: .8; }
 .ct-h small { text-transform: none; letter-spacing: 0; color: var(--muted); font-weight: 400; margin-left: 4px; }
 .paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 8px 14px; margin: 8px 0 10px; }
 .path { display: grid; grid-template-columns: 1fr 26px 1fr; align-items: center; }
+.path.three { grid-template-columns: 1fr 20px 1fr 20px 1fr; }
 .path .ctile { aspect-ratio: 1.45 / 1; --ct: inherit; }
+.path.three .ctile { aspect-ratio: .95 / 1; }
 .path .ct-pic.body canvas { width: auto; height: 118%; left: 50%; right: auto; top: -4%; transform: translateX(-50%); }
 .path-to { justify-self: center; width: 14px; height: 14px; border-top: 3px solid var(--ct); border-right: 3px solid var(--ct); transform: rotate(45deg) translate(-2px, 2px); opacity: .85; }
 .arms { grid-template-columns: repeat(4, minmax(0, 1fr)); }

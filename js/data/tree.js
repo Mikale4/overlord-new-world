@@ -335,7 +335,7 @@ const R = {
     } },
 };
 
-// Two peoples nobody is born into at creation, whose lines grow all the same: the lizardmen (Zenberu Gugu's) and the
+// Two races with one road each instead of three, which grows all the same: the lizardmen (Zenberu Gugu's) and the
 // magical beasts (Hamsuke's), under the names they always had (the owner's rule). One road each, and no mentor: it is
 // in the blood. They are kept apart from the fifteen (TREE.kin, not TREE.race).
 const CLOSED = {

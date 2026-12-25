@@ -3036,6 +3036,7 @@ export class Game {
     this.player.model.visible = true;
     if (this.battle === battle || (battle.coopOf && this.battle === battle.coopOf)) this.battle = null;
     this.ui.showHUD();
+    battle.onEnd?.(null, battle); // (back to the page you watched it from: game/coopbattle.js)
   }
   // (co-op) into another player's fight: their battle as it stands, played here as on their game (game/coopbattle.js)
   // Another player's bout on the Ranked Ladder, seen from your side: its floor is laid where you are, on the sand of the

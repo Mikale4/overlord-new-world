@@ -8,7 +8,7 @@
 // your map and your journal · test (data/mentortests.js) · day their day (sim/mentors.js DAYS) · lvl.
 // npc: someone of the story, who lives where the story has them; a ground only if they need one. Everyone else here is
 // this game's own.
-import { MENTOR_SPOTS } from './mentorspots.js';
+import { MENTOR_SPOTS, MENTOR_LOTS } from './mentorspots.js';
 import { LOOKS } from './mentorlooks.js';
 
 export const MENTORS = {};
@@ -137,6 +137,8 @@ T('ra_mage_frame', 'Trill', 'f', 'automaton', 'arwintar', 'study', 'arw_house_24
 
 for (const m of Object.values(MENTORS)) { m.kind = m.id.startsWith('jb_') ? 'base' : m.id.startsWith('ja_') ? 'job' : 'race'; m.who = m.npc || 'm_' + m.id; const s = MENTOR_SPOTS[m.id]; if (s) m.spot = s; }
 export const MENTOR_IDS = Object.keys(MENTORS);
+// where someone's own ground is on their map, [x, z]: some are set down on the lot of a house, and named for it
+export const groundAt = (id) => { const s = MENTOR_SPOTS[id]; return !s ? null : typeof s[0] === 'string' ? MENTOR_LOTS[id] || null : [s[0], s[1]]; };
 // who teaches: the mentor's record for the npc id, or null
 export const MENTOR_OF = Object.fromEntries(MENTOR_IDS.flatMap((k) => [[MENTORS[k].who, k], ...(MENTORS[k].pair ? [[MENTORS[k].pair, k]] : [])]));
 // the grounds on one map, ready for world/grounds.js addGrounds: { id, kind, x, z, rot, town, house, ... }

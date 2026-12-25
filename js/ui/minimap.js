@@ -24,7 +24,7 @@ import { profileOf } from '../render/quality.js';
 import { fmtHour } from '../sim/time.js';
 import { cineTargets } from '../cine/world.js';
 import { placeAt as mentorPlaceAt, markOf } from '../sim/mentors.js';
-import { MENTOR_SPOTS } from '../data/mentorspots.js';
+import { groundAt } from '../data/mentors.js';
 
 const CS = 32;
 const rgb = (hex) => { const v = parseInt(String(hex || '#000').slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
@@ -140,7 +140,7 @@ export function spreadMarker(dots, x, y, u = 1) {
 }
 export function questTargets(g) {
   const S = g.S, out = [], ctx = g.questCtx(), P = g.player.body.pos;
-  const at = (npc) => { if (!npc) return null; const e = g.entities.npc.get(npc.id), own = !e && npc.mentor && !npc.city && MENTOR_SPOTS[npc.mentor]; if (own) return { x: own[0], z: own[1] }; return e ? { x: e.body.pos.x, z: e.body.pos.z } : PLACES[npc.place] || null; };
+  const at = (npc) => { if (!npc) return null; const e = g.entities.npc.get(npc.id), own = !e && npc.mentor && !npc.city && groundAt(npc.mentor); if (own) return { x: own[0], z: own[1] }; return e ? { x: e.body.pos.x, z: e.body.pos.z } : PLACES[npc.place] || null; };
   const nm = (id) => S.npcs[id]?.name || 'them';
   const who = (q) => (q.giver === 'guild' ? 'the Adventurers\' Guild' : nm(q.giver));
   let n = 0;

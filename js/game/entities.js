@@ -105,7 +105,7 @@ function inTheirOwn(L, w, off) {
   const kind = w?.vis?.weapon || 'none', armed = kind !== 'none' && kind !== 'fist', both = off || w?.weapon?.two;
   return { armor: L.armor || 'cloth', armorCol: L.armorCol, gown: L.gown, helm: L.helm || 'none', cape: L.cape ?? null, sets: null,
     ...(armed && kind === L.weapon && L.metal ? { metal: L.metal } : {}),
-    ...(L.worn ? { worn: L.worn.filter((p) => p[0] !== 'hold' || (p[2] > 0 ? !both : !armed)) } : {}) };
+    ...(L.worn ? { worn: L.worn.filter((p) => (p[0] === 'tray' ? !armed : p[0] !== 'hold' || (p[2] > 0 ? !both : !armed))) } : {}) };
 }
 // How c walks the world: as themselves, or a True Dragon with the dragon out (rpg/wyrmform.js).
 export const fieldLook = (c) => (outAsDragon(c) ? dragonOf(c) : lookForChar(c));

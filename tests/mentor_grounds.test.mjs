@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { World } = await import('../js/world/world.js');
 const { cityGenerator } = await import('../js/world/cities.js');
-const { MENTORS } = await import('../js/data/mentors.js');
+const { MENTORS, groundAt } = await import('../js/data/mentors.js');
 const { KINDS } = await import('../js/world/grounds.js');
 const { findPath } = await import('../js/game/physics.js');
 const { PLACES } = await import('../js/world/geo.js');
@@ -21,6 +21,8 @@ for (const map of only) test(`${map}: each mentor's ground can be stood on and w
   const stand = (p, up = 1) => { for (const d of [0, 1, -1, 2, -2].filter((q) => Math.abs(q) <= up)) if (world.standable(p.x, p.y + d, p.z)) return { ...p, y: p.y + d }; return null; };
   for (const m of Object.values(MENTORS).filter((x) => x.g && x.map === map)) {
     const g = G[m.id]; if (!g) { bad.push(m.id + ' not built'); continue; }
+    // the star on the map, and "at x, z" in the list of mentors, are where the ground really is (those on a house's lot said "at NaN")
+    const at = groundAt(m.id); if (at?.[0] !== g.x || at?.[1] !== g.z) bad.push(`${m.id}: marked at ${at}, built at ${g.x},${g.z}`);
     for (const k of ['stand', 'train']) if (!stand(g[k])) bad.push(`${m.id}: nobody can stand at ${k}`);
     // from the way in: the arrival in a city, open ground 14 paces off in the borderlands
     const t = stand(g.stand); if (!t) continue;

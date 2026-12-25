@@ -831,6 +831,8 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 /* autosave mark: a quiet word in the corner that fades */
 .autosave-mark { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 4px 12px; border-radius: 12px; font-size: 12px; letter-spacing: 0.04em; color: var(--muted); background: rgba(20, 16, 14, 0.55); pointer-events: none; opacity: 0; z-index: 40; }
 .autosave-mark.on { animation: autosave-fade 2.2s ease forwards; }
+/* in a fight the bottom of the screen is the orders: the mark goes beside the buttons at the top right */
+body:has(.bt-order) .autosave-mark { left: auto; right: 52px; bottom: auto; top: calc(88px + env(safe-area-inset-top)); transform: none; }
 @keyframes autosave-fade { 0% { opacity: 0; } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
 /* save export / import */
 .savecode { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; word-break: break-all; margin: 6px 0; }

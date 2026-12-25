@@ -430,3 +430,11 @@ test('signs: people let slip that somebody you know of is in danger, once, and n
   M.hear(S, 'ja_priest'); S.t = at(210); S.flags['erantel.sorcerer'] = 1; assert.match(M.signFrom(S, 'land'), /My sister/); S.t = at(235); assert.match(MT.slip(g, { id: 'x9', name: 'Someone' }), /caravan/);
   for (const s of SIGNS) { assert.ok(s.from <= s.to && s.line && !/—/.test(s.line), s.k); for (const id of s.who) assert.ok(MENTORS[id], id); }
 });
+test('Gondo Firebeard is at the smithy in E-Rantel by day, as everyone says, in older saves too', async () => {
+  const H = await import('../js/sim/mentorhomes.js'), { scheduleFor } = await import('../js/sim/npcs.js');
+  const g = { id: 'gondo', name: 'Gondo Firebeard', place: 'erantel', home: 'er_inn_silver', work: 'er_smithy:spot', sched: 'villager', alive: true };
+  const S = { t: 200 * 86400, flags: { 'gondo.sorcerer': 1, 'erantel.sorcerer': 1 }, npcs: { gondo: g }, quests: [] };
+  H.settleMovers(S);
+  for (const h of [9, 12.5, 16]) assert.deepEqual(scheduleFor(g, h, 200), { act: 'work', anchor: 'work' }, h + 'h');
+  const M = await import('../js/sim/mentors.js'); assert.ok(M.spotOf(S, 'ra_runesmith').every(Number.isFinite));
+});

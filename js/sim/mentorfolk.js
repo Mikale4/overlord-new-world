@@ -1,8 +1,7 @@
 // The mentors as people of the world (docs/CLASS_PLAN.md "Mentors"; who they are: data/mentors.js; what they teach and
 // what they ask: sim/mentors.js). Here: their records among the NPCs, and how they spend their days. Nothing at all
 // while the class overhaul is off.
-import { MENTORS } from '../data/mentors.js';
-import { MENTOR_SPOTS } from '../data/mentorspots.js';
+import { MENTORS, groundAt } from '../data/mentors.js';
 import { PLACES } from '../world/geo.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { hashStr } from '../core/math.js';
@@ -23,7 +22,7 @@ function placeOfSpot(x, z) {
   return best;
 }
 export function mentorPlace(id) {
-  const m = MENTORS[id], at = MENTOR_SPOTS[id];
+  const m = MENTORS[id], at = groundAt(id);
   if (m.map !== 'land') return m.map;
   return at ? placeOfSpot(at[0], at[1]) : 'erantel';
 }

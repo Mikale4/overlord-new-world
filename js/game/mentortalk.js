@@ -16,6 +16,7 @@ import { remember, withTrust } from '../sim/npcs.js';
 import { dayOf, hourOf, HOUR } from '../sim/time.js';
 import { fmtCoins, hashStr } from '../core/math.js';
 import { OVERHAUL } from '../data/overhaul.js';
+import { PLACES } from '../world/geo.js';
 
 // What they say: a line of theirs is speech unless it has its own quotes in it.
 const say = (t) => (!t ? '' : t.includes('"') ? t : `"${t}"`);
@@ -35,7 +36,7 @@ const tr = (g, n) => M.trustIn(g.S, n);
 export function hintLine(g, n, id) {
   const S = g.S, m = MENTORS[id];
   M.hear(S, id, n?.name);
-  g.journal(`Heard of ${m.name}, who teaches ${A(M.nameOf(id, pc(g)))}'s ways: ${M.whereNow(S, id)}.${M.spotOf(S, id) ? ' Marked on your map.' : ''}`, true);
+  g.journal(`Heard of ${m.name}, who teaches ${A(M.nameOf(id, pc(g)))}'s ways: ${M.whereNow(S, id)}.${M.spotOf(S, id) || livesAt(g, id) ? ' Marked on your map.' : ''}`, true);
   return say(M.words(id, S).hint);
 }
 // Asked for one mentor by name of what they teach: the hint, or where they are now when you have heard of them already.
@@ -470,13 +471,22 @@ export function quickLearn(g, id) {
 }
 
 // ---------------- The list of everyone you have heard of (the journal) ----------------
+// Someone of the story who teaches where they live and work, with no ground of their own: the door to look behind, or
+// the village, on the map you are on.
+function livesAt(g, id) {
+  const S = g.S, m = MENTORS[id], n = m.guest ? null : M.mentorNpc(S, id), here = g.city?.region || 'land';
+  if (!n || n.away || n.inParty || n.guildNPC || (n.city || 'land') !== here || (M.homeOf(S, id).map || m.map) !== here) return null;
+  if (n.workAt) return [n.workAt.x, n.workAt.z];
+  const B = g.world?.plan?.buildings || {}, b = B[(n.work || '').split(':')[0]] || B[n.home], P = here === 'land' && PLACES[n.place];
+  return b?.center ? [b.center.x, b.center.z] : P ? [P.x, P.z] : null;
+}
 export function roll(g) {
   const S = g.S, c = pc(g);
   return M.known(S).map((id) => {
     const by = M.heldBy(S, id, meIn(g));
     const m = MENTORS[id], n = M.mentorNpc(S, id), r = M.peek(S, id), st = r.met != null ? M.standing(S, c, id) : null;
     // (a guest: where they are now, while they walk the roads alone)
-    const p = m.guest ? (n?.route && !n.inParty && !n.guildNPC ? [n.route.x, n.route.z] : null) : M.spotOf(S, id);
+    const p = m.guest ? (n?.route && !n.inParty && !n.guildNPC ? [n.route.x, n.route.z] : null) : M.spotOf(S, id) || livesAt(g, id);
     const H = M.homeOf(S, id), where = !m.guest ? H.where : by ? `with ${g.coop.nameOf(by)}` : n?.inParty ? 'travelling with you' : n?.guildNPC ? `living at your ${n.lairNPC ? 'lair' : 'guild'}` : m.where;
     const next = M.gone(S, id) ? 'lost' : by && st?.at !== 'done' ? 'Sells a quick lesson on the Adventurers\' Guild\'s request board in E-Rantel' : !st ? 'Not met yet' : {
       never: 'Will never teach you: you pushed them too far', refuse: 'Will not have you near them', barred: st.why, lack: `Needs ${st.why} (you have ${st.have})`, wait: `Teaches the awakening once you have ${st.why} (you have ${st.have})`, cold: `Wants to trust you first: ${Math.max(0, tr(g, n))} of ${M.TALK_AT}`,

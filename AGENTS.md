@@ -126,6 +126,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **What a round of checks in the running game found (#395).** Owner: "continue your work". 29 mentors whose ground is a house's lot in a town (Old Pim,
+  Fluder, Tsaindorcus...) had no star on the map and "at NaN, 2" in the list: `MENTOR_LOTS` (data/mentorspots.js, written by tools/mentorspots.mjs) and
+  `groundAt(id)` (data/mentors.js; use it, never `MENTOR_SPOTS[id]`, for a place). Those of the story with no ground (Zenberu, Nfirea, Blue Rose...) are
+  marked where they live (game/mentortalk.js `livesAt`). Gondo works at the smithy in E-Rantel by day (he kept a villager's hours at the market; settled in
+  older saves by `settleMovers`). A challenged mentor fights in their own look with their weapon in hand (battleview.js `modelOf`; a pedlar's tray stays
+  behind). A player's ordinary fight watched from the Live page goes back to that page (`coopWatchEnd` calls `onEnd`). "Autosaved" is clear of a battle's
+  buttons.
 - **Fifteen ranked bouts a day, by the day in the game (#394).** Owner: "its been two days passed and i still cant fight"; "it should be 15 fights per day
   actually". `PG_BOUTS` 15 (server/worker.js); every ladder request says the world's day (`d=`, game/pground.js inWorld) and `pgRowDay(R, now, gd)` starts a
   new count on a later game day (it went by UTC days; a game that sends no `d` still does). A world gone back to an earlier day has its count back with the

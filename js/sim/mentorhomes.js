@@ -12,8 +12,7 @@
 // Fluder Paradyne falls out of favour, and keeps to his study; Blue Rose get out of Re-Estize before it falls, and are not
 // heard of again; and the five who teach there and are nobody's story but this game's die with it, unless someone they
 // trust (60) has asked them to leave: those come to E-Rantel the day that war is declared (`exile` in their words).
-import { MENTORS } from '../data/mentors.js';
-import { MENTOR_SPOTS } from '../data/mentorspots.js';
+import { MENTORS, groundAt } from '../data/mentors.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { dayOf, hourOf } from './time.js';
 import { mentorPlace, mentorRoutine, npcIdOf } from './mentorfolk.js';
@@ -167,6 +166,10 @@ export function settleMovers(S, roster = null) {
     delete n.city; delete n.ground;
     Object.assign(n, { place: 'erantel', home: X.home, bed: undefined, lodging: true, sched: 'mentor', town: true, away: false });
   }
+  // Gondo Firebeard at the smithy in E-Rantel by day, as everyone says he is (sim/director.js gondoToErantel; he kept a
+  // villager's hours there in older saves, and was never at it)
+  const go = S.npcs.gondo;
+  if (go?.work === 'er_smithy:spot' && go.sched === 'villager' && !go.inParty && !go.guildNPC) { go.sched = 'shop'; moved.push('gondo'); }
   const f = S.npcs.fluder;
   if (f?.mentor && homeOf(S, 'ja_elemental').state === 'shut' && f.at !== 'shut') { f.at = 'shut'; f.title = 'Once Court Wizard of the Empire'; f.bio = 'The Empire\'s greatest mage, more than two hundred years old, with a beard to match and a study full of books he has read. He is not sent for any more. He has not looked up to see why.'; }
   return moved;
@@ -189,7 +192,7 @@ export function brainJoins(S, n) {
 // Where to point your map for one of these: their own ground, or the door of the house they live in.
 export function spotOf(S, id) {
   const H = homeOf(S, id);
-  if (H.key === 'hill' || H.key === 'order' || H.key === 'home') return MENTOR_SPOTS[id] || null;
+  if (H.key === 'hill' || H.key === 'order' || H.key === 'home') return groundAt(id);
   if (H.key === 'exile') return EXILES[id].spot;
   if (H.key === 'runes') return [797, 704]; // the smithy
   const L = ['guest', 'lodger', 'let'].includes(H.key) ? LIVES[H.key](id) : null;

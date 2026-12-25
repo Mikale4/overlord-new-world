@@ -378,6 +378,8 @@ export class CoopBattle {
     b.meta = { ...(m.snap.meta || {}), coop: true };
     // a player's Ranked bout, watched: the same bell and the same judges, from a seat where you are
     if (m.watch && m.bout) { b.meta.spectate = { ...m.bout, note: 'a bout on the Ranked Ladder', bell: true, from: null, play: false }; g.seatAtBout(b, this.watchFrom); }
+    // (any other fight, watched from the Ranked Ladder's page: back to the page when it ends or you leave)
+    else if (m.watch && this.watchFrom) { const id = this.watchFrom; b.onEnd = () => { if (g.mode === 'explore' && !g.ui.modal) g.ui.openArena(id, null, 'ranked'); }; }
     this.watchFrom = null;
     this.reset(b);
     this.applied = m.n || 0;
@@ -562,6 +564,7 @@ export class CoopBattle {
     if (!R || R.av?.mode !== 'battle' || !owner) return 'They are not in a fight.';
     if (this.g.mode !== 'explore') return 'Not now.';
     const p = this.g.player.body.pos;
+    this.watchFrom = null; // (set again by the page you watch from: ui/pgui.js)
     this.C.send(owner, { k: 'b.join', watch, kit: watch ? null : this.kit(), at: { x: p.x, z: p.z } });
     return null;
   }

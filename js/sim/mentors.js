@@ -6,8 +6,7 @@
 //   A mentor is never attacked or killed by a player, only challenged (the owner's rule), and each challenge costs their
 //   trust: at -50 they are done with you for good, and will never teach you.
 //   Its true awakening: back to the same mentor, one long errand of their own, then the hardest version of the test.
-import { MENTORS, classOf, mentorsOf } from '../data/mentors.js';
-import { MENTOR_SPOTS } from '../data/mentorspots.js';
+import { MENTORS, classOf, mentorsOf, groundAt } from '../data/mentors.js';
 import { WORDS } from '../data/mentorwords.js';
 import { TREE, TREE_CLASSES } from '../data/tree.js';
 import { ITEMS } from '../data/items.js';
@@ -215,7 +214,7 @@ export const HOW = {
 const titled = (k) => 'the ' + k.split('_').map((w) => (['of', 'the', 'and'].includes(w) ? w : w[0].toUpperCase() + w.slice(1))).join(' ');
 const NORTH = 'the north of the Holy Kingdom'; // (a map of its own, up the coast from Elmsport)
 export function placeAt(S, key) {
-  if (key[0] === '@') { const id = key.slice(1), m = MENTORS[id], p = MENTOR_SPOTS[id]; return p ? { map: m.map, x: p[0], z: p[1], r: 9, name: `${m.name.split(' ').slice(-1)[0]}'s ground` } : { map: m.map, r: 0, name: m.where }; }
+  if (key[0] === '@') { const id = key.slice(1), m = MENTORS[id], p = groundAt(id); return p ? { map: m.map, x: p[0], z: p[1], r: 9, name: `${m.name.split(' ').slice(-1)[0]}'s ground` } : { map: m.map, r: 0, name: m.where }; }
   const [region, mark] = key.split('/');
   if (REGIONS[region] || region === 'holy_north') return { map: region, mark: mark || null, name: mark ? titled(mark) : region === 'holy_north' ? NORTH : REGIONS[region]?.full || REGIONS[region]?.name || region };
   const P = PLACES[region];

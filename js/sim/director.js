@@ -998,7 +998,7 @@ function berkana(G, gondo) {
 function gondoToErantel(G) {
   const S = G.S;
   const n = S.npcs.gondo || (S.npcs.gondo = { id: 'gondo', name: 'Gondo Firebeard', sex: 'm', race: 'dwarf', role: 'villager', preset: 'gondo', lvl: 11, canon: true, alive: true, aff: 0, trust: 0, fear: 0, met: false, mem: [], gold: 400, karma: 20, traits: [], look: { seed: 'gondo' } });
-  Object.assign(n, { place: 'erantel', home: 'er_inn_silver', bed: undefined, work: 'er_smithy:spot', workAt: null, sched: 'villager', away: false, title: 'Runesmith of the Sorcerer Kingdom',
+  Object.assign(n, { place: 'erantel', home: 'er_inn_silver', bed: undefined, work: 'er_smithy:spot', workAt: null, sched: 'shop', away: false, title: 'Runesmith of the Sorcerer Kingdom',
     bio: 'A dwarf of Feo Jera, son of a master runesmith, who called himself a "rune developer" when nobody under the mountain believed in runes. The Sorcerer King did, and paid for it. He works at the smithy in E-Rantel now.' });
   delete n.city;
   G.setFlag('gondo.sorcerer', 1);

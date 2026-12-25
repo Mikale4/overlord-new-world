@@ -202,7 +202,7 @@ export class BattleView {
     if (this.asDragon(u)) return humanoid(dragonOf(u.ref || { classes: { ra_wyrmling: 1 }, element: u.element })); // Dragon Form (data/wyrm.js)
     const identity = u.npcRec?.preset || u.model || u.ref?.preset || u.mid;
     if (identity === "nabe" || identity === "narberal") return presetModel(identity, {battle:true});
-    if (u.kind === 'char') return u.npcRec ? modelForNPC(u.npcRec) : modelForChar(u.ref); // (a team out with you: as themselves, sim/teamup.js)
+    if (u.kind === 'char') return u.npcRec && !u.ref?.look?.own ? modelForNPC(u.npcRec) : modelForChar(u.ref); // (a team out with you: as themselves, sim/teamup.js; a mentor you challenged: as they come to a fight, their weapon in hand)
     if (u.kind === 'npc') return u.npcRec ? modelForNPC(u.npcRec) : presetModel(u.model || 'bandit', { seed: u.uid, look: u.look });
     return u.npcRec ? modelForNPC(u.npcRec) : u.model ? presetModel(u.model, { seed: u.lookSeed || u.uid, look: u.look }) : modelForMonster(u.mid); // (lookSeed: Snickerglass's copies look just like it)
   }

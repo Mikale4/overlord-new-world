@@ -12,9 +12,9 @@ import { ER, erZone, ellSD } from '../js/world/structures.js';
 import { edgeAt } from '../js/rpg/travel.js';
 import { KINDS, lotOf } from '../js/world/grounds.js';
 import { MENTORS } from '../js/data/mentors.js';
-import { MENTOR_SPOTS } from '../js/data/mentorspots.js';
+import { MENTOR_SPOTS, MENTOR_LOTS } from '../js/data/mentorspots.js';
 process.env.OVERHAUL = '';
-const only = process.argv.slice(2), out = { ...MENTOR_SPOTS };
+const only = process.argv.slice(2), out = { ...MENTOR_SPOTS }, lots = { ...MENTOR_LOTS };
 const NAT = new Set([B.GRASS, B.DIRT, B.SAND, B.STONE, B.ASH, B.GRAVEL, B.SNOW, B.MOSS, B.MUD]);
 const SKIP = new Set([...BLOCKS.filter((b) => b && !b.solid && !b.liquid).map((b) => b.id), B.LOG, B.LEAVES, B.PINE_LEAVES, B.BIRCH_LOG, B.BIRCH_LEAVES, B.DEAD_WOOD]);
 for (const map of [...new Set(Object.values(MENTORS).filter((m) => m.g).map((m) => m.map))]) {
@@ -74,8 +74,9 @@ for (const map of [...new Set(Object.values(MENTORS).filter((m) => m.g).map((m) 
     const goal = best.door || (land ? (() => { let g = null, gd = 40; for (const r of ROADS) for (const [x, z] of r.pts) { const d = Math.hypot(x - best.x, z - best.z); if (d < gd) { gd = d; g = { x, z }; } } return g || { x: nx, z: nz }; })() : { x: w.X / 2, z: w.Z / 2 });
     const open = ([dx, dz]) => { let n = 0; for (let k = h + 1; k <= h + 4; k++) for (const s of [-1, 0, 1]) { const x = best.x + dx * k + dz * s, z = best.z + dz * k + dx * s; for (let y = 78; y > 0; y--) { const b = w.getBlock(x, y, z); if (!b || SKIP.has(b)) continue; if (BLOCKS[b].solid && Math.abs(y - (best.y ?? (best.door.y - 1))) <= 1 + (land ? k - h : 0)) n++; break; } } return n; };
     const rot = dirs.map((d, i) => ({ i, v: open(d) * 3 + (d[0] * (goal.x - best.x) + d[1] * (goal.z - best.z)) / (Math.hypot(goal.x - best.x, goal.z - best.z) || 1) * 4 })).sort((a, c) => c.v - a.v)[0].i;
+    if (best.house) lots[m.id] = [best.x, best.z]; else delete lots[m.id];
     out[m.id] = best.house ? [best.house, rot] : land ? [best.x, best.z, rot] : [best.x, best.z, rot, best.y];
     console.log(m.id.padEnd(20), m.g.padEnd(11), JSON.stringify(out[m.id]).padEnd(26), 'off by', best.d.toFixed(0), 'bump', best.bump);
   }
 }
-writeFileSync(new URL('../js/data/mentorspots.js', import.meta.url), `// Where each mentor's ground is (written by tools/mentorspots.mjs from data/mentors.js; do not edit by hand):\n// [x, z, quarter turns, and in a city the height of the ground], or [the house whose lot it takes, quarter turns].\nexport const MENTOR_SPOTS = {\n${Object.keys(MENTORS).filter((k) => out[k]).map((k) => `  ${k}: ${JSON.stringify(out[k])},`).join('\n')}\n};\n`);
+writeFileSync(new URL('../js/data/mentorspots.js', import.meta.url), `// Where each mentor's ground is (written by tools/mentorspots.mjs from data/mentors.js; do not edit by hand):\n// [x, z, quarter turns, and in a city the height of the ground], or [the house whose lot it takes, quarter turns].\nexport const MENTOR_SPOTS = {\n${Object.keys(MENTORS).filter((k) => out[k]).map((k) => `  ${k}: ${JSON.stringify(out[k])},`).join('\n')}\n};\n// Where on the map the lots taken from a house are: [x, z] of the middle.\nexport const MENTOR_LOTS = {\n${Object.keys(MENTORS).filter((k) => lots[k] && typeof out[k]?.[0] === 'string').map((k) => `  ${k}: ${JSON.stringify(lots[k])},`).join('\n')}\n};\n`);

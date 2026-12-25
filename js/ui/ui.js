@@ -1478,9 +1478,11 @@ export class UI {
   slotHTML(c, k, a, taken, known = null) {
     const cl = CLASSES[k], sk = (f) => (ABILITIES[f] ? `<span class="pn${known?.has(f) ? ' known' : ''}" data-skill="${f}">${esc(ABILITIES[f].name)}</span>` : '');
     const form = (x) => CH.slotForm(c, k, x);
-    if (!CH.rollsOn(c) || (taken && !CH.slotRolled(c, k, a))) return sk(form(a));
-    const opts = CH.slotOptions(c, k, a);
-    if (taken) { const pick = CH.slotPick(c, k, a); return `${sk(pick)} <i class="muted">(${CH.choosesFree(k) ? 'chosen' : 'rolled'}; the others were ${opts.map(form).filter((x) => x !== pick).map((x) => esc(ABILITIES[x]?.name || x)).join(' and ')})</i>`; }
+    // (the class tree's slots are chosen for everyone, the story's people too: a slot there is no skill by itself, only its
+    // three are, so it is never shown by its own name. What a class of the tree teaches outright is.)
+    if (cl.tree ? !!ABILITIES[a] : !CH.rollsOn(c) || (taken && !CH.slotRolled(c, k, a))) return sk(form(a));
+    const opts = CH.slotOptions(c, k, a); taken &&= CH.slotRolled(c, k, a);
+    if (taken) { const pick = CH.slotPick(c, k, a); return `${sk(pick)} <i class="muted">(${!CH.choosesFree(k) ? 'rolled' : cl.tree && !c.picked?.[`${k}:${a}`] ? 'filled in' : 'chosen'}; the others were ${opts.map(form).filter((x) => x !== pick).map((x) => esc(ABILITIES[x]?.name || x)).join(' and ')})</i>`; }
     return opts.length > 1 ? `<span class="roll3">one of ${opts.map((x) => sk(form(x))).join(' · ')}</span>` : sk(form(opts[0]));
   }
   // A class as a picture tile (the owner's request): a job shows the weapon it is known by (render/classpic.js), a people's
@@ -1496,7 +1498,12 @@ export class UI {
       ${cl.racial ? `<span class="ct-pic body"><canvas data-cbody="${s.id}"></canvas></span>` : `<i class="ct-pic" data-pic="class:${s.id}"></i>`}
       <span class="ct-lv">${s.maxed ? icon('crown') : can ? `<small>Lv</small>${next}` : s.cur ? `<small>Lv</small>${s.cur}` : icon('lock')}</span>
       <button class="ct-i" data-cinfo="${s.id}" aria-label="About ${esc(name)}">i</button>
-      <span class="ct-foot"><b>${esc(name)}</b>${learns && can ? `<small>${icon('spark')} new ${ABILITIES[cl.grants[s.cur + 1][0]]?.kind === 'passive' ? 'passive' : 'skill'}</small>` : s.maxed ? '<small>mastered</small>' : ''}<i class="ct-bar"><i style="width:${Math.round((s.cur / cl.max) * 100)}%"></i>${can ? `<u style="left:${(s.cur / cl.max) * 100}%;width:${100 / cl.max}%"></u>` : ''}</i></span></div>`;
+      <span class="ct-foot"><b>${esc(name)}</b>${learns && can ? `<small>${icon('spark')} new ${this.newWhat(c, s.id, s.cur + 1)}</small>` : s.maxed ? '<small>mastered</small>' : ''}<i class="ct-bar"><i style="width:${Math.round((s.cur / cl.max) * 100)}%"></i>${can ? `<u style="left:${(s.cur / cl.max) * 100}%;width:${100 / cl.max}%"></u>` : ''}</i></span></div>`;
+  }
+  // What kind of thing a level teaches: a skill, a passive, or a choice between them.
+  newWhat(c, k, lv) {
+    const kinds = new Set(CLASSES[k].grants[lv].flatMap((a) => (ABILITIES[a] ? [a] : CH.slotOptions(c, k, a))).map((x) => (ABILITIES[x]?.kind === 'passive' ? 'passive' : 'skill')));
+    return kinds.size > 1 ? 'skill or passive' : [...kinds][0] || 'skill';
   }
   // All of c's choices: its people's classes, then the jobs; what can be taken now before what cannot, and a word for
   // the paths not begun.

@@ -126,6 +126,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **What every level of a class teaches is shown for everyone** (owner, of Frieren's classes: "all blank. All blank except for level 1").
+  The skills were there and worked; the list showed the class tree's empty slot names (`s1`…) for anyone with `fixedKit` (guests and story
+  recruits), since `slotHTML` in `ui.js` took them for people whose classes teach only their own skills. The tree gives everyone a choice.
+  Skills nobody chose for them say "filled in", and the tile says whether the next level brings a skill, a passive or either. `tests/classlist.test.mjs`.
 - **No mentor's quest has you wait for hours** (owner: "remove the mentor quests that deal with waiting hours. i hate that. replace them
   with something else"). All 73 `watch:place:hours[:night]` quests were rewritten, each for its mentor. Three kinds in their place
   (specs at the top of `js/sim/mentors.js`): `find:place:n` (n glints in a place, each something to look at; told in the order you come to

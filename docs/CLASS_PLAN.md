@@ -21,11 +21,13 @@ filled. They are my picks unless the owner says otherwise.
 - **Every class teaches at every other level** (owner: "Every single class in the game should have something to learn at every other level"): a base
   at 1 to 15, an advancement at 1, 3, 5, 7 and 9, an awakening at 1, 3 and 5 (`SLOTS_AT` in js/data/tree.js); the old race classes too
   (js/data/oldraces.js).
-- **Each of the 15 races has its own choices in all 16 base classes** (owner: "different races have different skills and passives on classes, on generic
+- **Every race has its own choices in all 16 base classes** (owner: "different races have different skills and passives on classes, on generic
   classes"; "skills/passives should still have 3 options"): at levels 1, 3, one later passive (9; Knight 7, Arcane Mage 11) and 15, one of the three is the
   race's own. Still three to choose from. (review) Which of the three gives way changes with the race and class; the Thief's and Swordsman's second blade and
   the Cleric's Raise Dead never do, and a Cleric always has a healing art and a blow at level 1. A skill already chosen is kept; a change of race turns the
   old race's own into the new one's. Advancements and awakenings are the same for every race (js/data/racekits.js).
+  36 races have lines written for them (js/data/kits/race/); a Half-Elf learns the Elf's, a Hobgoblin the Goblin's, Hamsuke the Magical Beast's. A Frost
+  Dragon and a Magical Beast have none as an Alchemist, which a body with no hands cannot be (`NO_KIT`).
 - **Races with no hands have their own form of every class skill** (owner: "different races have different skills and passives on classes, on generic
   classes"; "Your wording is just very strange for races who can't equip weapons"): Hamsuke, magical beasts, dragons and beasts in your service. Claws, teeth and
   tail for the weapon, hide for the armour, bulk for the shield; no card of theirs speaks of a weapon (js/data/paws.js). Knight stays among Hamsuke's

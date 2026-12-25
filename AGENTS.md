@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The other twenty-one races have their own choices too (#392).** Owner, to the offer of writing them: "ok continue your wor". 1,336 new skills and
+  passives in `js/data/kits/race/` (brutes, wild, cold, shells, infernal), added at the END of `KIT_RACES` (js/data/racekits.js: the order decides which of the
+  three gives way, so never insert in the middle). `NO_KIT`: Frost Dragon and Magical Beast cannot be Alchemists. Both are always read in the no-hands
+  form (data/paws.js). Every active one was used in a battle and each race and class fought three on Auto. Text and rules put right on the way, for older skills
+  too: "+10% fire damage taken" was printed "−-10%"; an area charge now says it has an area; "the next blow" of friends says whose; `steady` ("cannot be
+  thrown back until your next turn") really stops a throw now and works on friends (`knSteady`, rpg/combat.js push); a Poison Ward counts as a buff.
 - **Checked with two players, and on a slow phone (#391).** Owner: "do these too". The Page of Unmaking on a companion and in an online world, a mentor's
   quests and tests taken by two players at once (each has their own quests, trust, finds and result), live ladder matches on a phone slowed to a quarter.
   Fixed: a mentor's one-on-one test asked the whole party in (`rally`, game/coopbattle.js; every other duel still asks them, as documented). A fight ran
@@ -138,7 +144,7 @@ Done, and deployed:
   Magical Beast out of the jobs that are mostly flask, gun, bow or fan. The steps of a short line are told apart in pictures by what they wear
   (`dressFor`, game/entities.js). tests/newpeople, tests/moveover. The 21 have no choices of their own in the base classes (64 lines each if the owner wants them).
 - **Each race has its own choices in the sixteen base classes (#389).** Owner: "different races have different skills and passives on classes, on generic
-  classes"; "yes, start on the race choices". 15 races × 16 classes × 4 lines (s1, s2, a later passive, s8) in `js/data/kits/race/*.js`, read by
+  classes"; "yes, start on the race choices". 36 races (15 in #389, 21 in #392) × 16 classes × 4 lines (s1, s2, a later passive, s8) in `js/data/kits/race/*.js`, read by
   `js/data/racekits.js` (which slots, which of the three gives way) and `treekit.js` (`RACE_OWN`, `treeOptions(cls, slot, sex, race)`, `ownInstead`);
   `swapRaceKits` in rpg/tree.js when a race changes. A race's own skill has `raceOf`, and its card a gold tag (`raceTag`, ui/abtext.js). Write new lines for
   him and her alike, and keep them apart from every other skill (tests/race_choices, tools/kitcheck). Also: Rimuru's Tempest Dragon was only waist-high in

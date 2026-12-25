@@ -662,7 +662,7 @@ export class Battle {
   startTurn(u) {
     if(u.frameId) MK.upkeep(this,u);
     u.turnsTaken = (u.turnsTaken || 0) + 1; u.ran = 0; // (rpg/arts.js: momentum, a run-up)
-    u.reacted = 0; u.extraMove = 0; u.drew = false; u.oppActs = 0;
+    u.reacted = 0; u.extraMove = 0; u.drew = false; u.oppActs = 0; u.knSteady = false;
     u.statuses = u.statuses.filter((s) => s.id !== 'offguard'); // they have their wits about them now
     if (u.fury) u.fury = Math.max(0, u.fury - 12);
     this.tickGround();
@@ -898,6 +898,7 @@ export class Battle {
     if (t.boss) { this.emit({ type: 'text', text: `${t.name} does not budge.` }); return; }
     if (src.s?.art && this.hostile(src, t)) this.knack(src, 'shove', { foe: t });
     if (this.uqHas(t, 'dwarf')) { this.emit({ type: 'text', text: `${t.name} does not move an inch. (Mountain's Root)` }); return; }
+    if (t.knSteady) { this.emit({ type: 'text', text: `${t.name} stands firm.` }); return; } // (made steady: rpg/knacks.js)
     if (this.has(t, 'brolly')) { this.emit({ type: 'text', text: `${t.name} holds her ground under the umbrella.` }); return; } // Raincheck (data/items.js)
     if (t.mount) this.dismount(t); // knocked off the beast's back
     if (t.traits.has('brute')) n -= 1;

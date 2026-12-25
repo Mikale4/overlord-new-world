@@ -2,7 +2,7 @@
 //   node tools/kitcheck.mjs [class prefix to print]
 import { ABILITIES } from '../js/data/abilities.js';
 import { KIT_ABILITIES, OPTIONS, RACE_OWN, KIT_ERRORS, unwritten, kitWords, treeOptions } from '../js/data/treekit.js';
-import { KIT_RACES, raceSlots } from '../js/data/racekits.js';
+import { KIT_RACES, NO_KIT, raceSlots } from '../js/data/racekits.js';
 import { TREE_CLASSES, SLOTS_AT } from '../js/data/tree.js';
 import { TRAITS } from '../js/rpg/traits.js';
 import { MONSTERS } from '../js/data/monsters.js';
@@ -31,6 +31,7 @@ for (const [cls, by] of Object.entries(OPTIONS)) {
   }
 }
 for (const race of KIT_RACES) for (const cls of Object.keys(TREE_CLASSES).filter((k) => k.startsWith('jb_'))) for (const s of raceSlots(cls)) {
+  if (NO_KIT[cls]?.includes(race)) continue; // (no hands for it)
   const own = RACE_OWN[race]?.[cls]?.[s]?.id, o = treeOptions(cls, s, 'm', race);
   if (!own || o.length !== 3 || new Set(o).size !== 3 || !o.includes(own)) bad.push(`${race} ${cls} ${s}: nothing of its own`);
   if (own && (KIT_ABILITIES[own].kind === 'passive') !== (KIT_ABILITIES[o.find((x) => x !== own && KIT_ABILITIES[x])]?.kind === 'passive') && o.some((x) => x !== own && KIT_ABILITIES[x])) bad.push(`${race} ${cls} ${s}: a passive among skills`);

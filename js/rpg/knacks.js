@@ -104,7 +104,7 @@ export const Knacks = {
       case 'sip': { if (!foe || !(foe.maxMp > 0) || !(foe.mp > 0)) return false; const m = Math.min(foe.mp, Math.round(foe.maxMp * n / 100)); foe.mp -= m; u.mp = Math.min(u.maxMp, u.mp + m); return m > 0; }
       case 'leech': { if (!foe?.alive || foe.tags?.includes('undead') || foe.tags?.includes('construct')) return false; const m = Math.max(1, Math.round(u.maxHp * n / 100)); this.damage(foe, m, 'negative', u, { spell: true, env: true }); this.heal(u, m, null, true); return true; }
       case 'coin': if (u.side !== 'ally') return false; this.coinLoot += Math.round((u.lvl || 1) * n); return true;
-      case 'steady': { const s = u.statuses.find((x) => HOLD.has(x.id)); if (!s) return false; u.statuses = u.statuses.filter((x) => x !== s); return true; }
+      case 'steady': { let ok = false; for (const t of who) { const s = t.statuses.find((x) => HOLD.has(x.id)); if (s) t.statuses = t.statuses.filter((x) => x !== s); if (s || !t.knSteady) ok = true; t.knSteady = true; } return ok; } // (until its next turn: combat.js push)
       default: return false;
     }
   },
@@ -271,5 +271,5 @@ export const Knacks = {
   },
 };
 // buffs that can be taken, copied, lent or made to last (never a stance, a form, or what is part of someone)
-const KEEPS = new Set(['atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'haste', 'regen', 'empower', 'shield', 'hidden', 'bless', 'mindward', 'flameblade', 'rage', 'masked', ...['fire', 'cold', 'lightning', 'negative', 'holy', 'acid', 'slash', 'pierce', 'blunt', 'arcane'].map((d) => `ward_${d}`)]);
+const KEEPS = new Set(['atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'haste', 'regen', 'empower', 'shield', 'hidden', 'bless', 'mindward', 'flameblade', 'rage', 'masked', ...['fire', 'cold', 'lightning', 'negative', 'holy', 'acid', 'slash', 'pierce', 'blunt', 'arcane', 'poison'].map((d) => `ward_${d}`)]);
 const SHORT = { full: 'Unhurt foe', half: 'Hurt foe', ill: 'Debuffed foe', clean: 'Nothing on it yet', big: 'Bigger foe', lone: 'On its own', pack: 'Friend beside it', mage: 'A caster', steel: 'Through its guard', rear: 'From behind', me: 'Hurt', hale: 'Unhurt', alone: 'Alone', crowd: 'Surrounded', open: 'First turn', late: 'Late in the fight', run: 'Run-up', still: 'Standing still', hid: 'From hiding', night: 'After dark', grave: 'The fallen', dry: 'Nearly spent', bare: 'Nothing on you', gilt: 'Well buffed', burn: 'Burning', bleed: 'Bleeding', poison: 'Poisoned', slow: 'Slowed', root: 'Rooted', wet: 'Soaked', mark: 'Marked', blind: 'Blinded', fear: 'Frightened', silence: 'Silenced', fester: 'Festering' };

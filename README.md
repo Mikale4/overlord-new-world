@@ -1056,9 +1056,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   else in its place (js/data/kits/spare.js), so there are always three. From the advancement on, men and women learn different skills.
 - **Each race has its own choices in every base class.** Owner: "different races have different skills and passives on classes, on generic classes". In each of
   the sixteen, a race's first skill, first passive, a later passive (level 9; 7 for a Knight, 11 for an Arcane Mage) and the great skill at 15 have one choice of
-  the three that no other race is offered: 960 in all, marked "Elf only" and the like on the card. A Goblin Knight, a Vampire Knight and an Angel Knight do not
-  choose from the same three. A change of race changes what was the old race's own to the new race's in its place; anything else you chose stays. A Half-Elf
-  learns what an Elf does; the other twenty-one learn what the class teaches everybody (js/data/racekits.js, js/data/kits/race/).
+  the three that no other race is offered: 2,296 in all, marked "Elf only" and the like on the card. A Goblin Knight, a Vampire Knight and an Angel Knight do not
+  choose from the same three. A change of race changes what was the old race's own to the new race's in its place; anything else you chose stays. All
+  thirty-seven races have them: a Half-Elf learns what an Elf does and a Hobgoblin what a Goblin does, and Hamsuke is offered the Magical Beast's (js/data/racekits.js,
+  js/data/kits/race/).
 - **No two class skills do the same thing with other numbers.** A stronger version of a skill always does something more as well (evasion, then evasion
   and a step further, then evasion and Haste for a friend), and at least six in ten of what a class teaches is taught by no other class. Some act only
   in a certain case: on a wet foe, at night, when you stand alone, when the last blow missed.

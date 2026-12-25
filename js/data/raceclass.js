@@ -466,7 +466,7 @@ export function modsText(m, TRAITS = {}) {
   for (const [k, v] of Object.entries(m.dmgType || {})) out.push(`${DTYPE[k] || k} damage you deal ${sgn(pct(v))}%`);
   const bane = Object.entries(m.bane || {});
   if (bane.length) out.push(`${m.spellBane ? 'damage' : 'weapon hits'} ${sgn(pct(bane[0][1]))}% against ${bane.map(([k]) => (k === 'undead' ? 'the undead' : k + 's')).join(' and ')}`);
-  for (const [k, v] of Object.entries(m.resist || {})) out.push(`${k} damage taken −${pct(1 - v)}%`);
+  for (const [k, v] of Object.entries(m.resist || {})) out.push(`${k} damage taken ${v > 1 ? '+' : '−'}${pct(Math.abs(1 - v))}%`);
   for (const t of m.traits || []) out.push(`battle trait ${TRAITS[t]?.name || t}${TRAITS[t] ? ` (${TRAITS[t].desc.replace(/\.$/, '')})` : ''}`);
   const s = out.join(', ');
   const body = s.charAt(0).toUpperCase() + s.slice(1);

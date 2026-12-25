@@ -36,7 +36,7 @@ export const VAL = { atk_up: 0.2, atk_down: 0.2, def_up: 0.25, def_down: 0.25, m
 // what a turn of it is worth, for costOf
 export const WORTH = { stun: 8, sleep: 5, charm: 7, frozen: 7, fear: 4, root: 3, slow: 2, silence: 4, blind: 2.5, atk_down: 2, def_down: 2, mdef_down: 2, mark: 2.5, taunt: 1.2, poison: 1.4, burn: 1.4, bleed: 1.4, fester: 1.2, wet: 1,
   atk_up: 1.6, def_up: 1.2, mdef_up: 1, eva_up: 1.2, acc_up: 0.7, haste: 3, regen: 1.6, empower: 1.8, shield: 3, hidden: 4, fortress: 5, guarded: 2, guard: 2, bless: 1.6, rage: 2.4, mindward: 0.8, flameblade: 1.2, masked: 3.5, decoy: 5, hatted: 4 };
-const STATUS_IDS = { ...WORTH, ...Object.fromEntries(['fire', 'cold', 'lightning', 'negative', 'holy', 'acid', 'slash', 'pierce', 'blunt', 'arcane'].map((d) => [`ward_${d}`, 2])) };
+const STATUS_IDS = { ...WORTH, ...Object.fromEntries(['fire', 'cold', 'lightning', 'negative', 'holy', 'acid', 'slash', 'pierce', 'blunt', 'arcane', 'poison'].map((d) => [`ward_${d}`, 2])) };
 const pc = (v) => `${Math.round(v * 1000) / 10}%`;
 
 export { slug };
@@ -179,7 +179,7 @@ export function skillLines(A, N = null) {
   if (A.teleportBehind) out.push(`Appear behind a foe up to ${n} cells away.`);
   if (A.charge) out.push(`Run up to ${A.range} cells straight at a foe.`);
   if (A.power && A.kind !== 'heal') {
-    const kind = A.dtype && A.dtype !== 'weapon' ? `${HARM[A.dtype] || A.dtype} damage` : 'damage', to = A.charge || A.teleportBehind ? 'it' : who, hits = A.hits === 'missiles' ? '' : A.hits > 1 ? `${A.hits} hits of ` : '';
+    const kind = A.dtype && A.dtype !== 'weapon' ? `${HARM[A.dtype] || A.dtype} damage` : 'damage', to = A.charge || A.teleportBehind ? (A.aoe ? `it and everything within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of it` : 'it') : who, hits = A.hits === 'missiles' ? '' : A.hits > 1 ? `${A.hits} hits of ` : '';
     const cap = (t) => t[0].toUpperCase() + t.slice(1);
     if (A.stat) {
       if (pw) out.push(cap(`${hits}${about((A.base || 0) + A.power * pw[1])} ${kind} to ${to}.`), `${sum()}${from()}. Their magic defence takes some off.`);

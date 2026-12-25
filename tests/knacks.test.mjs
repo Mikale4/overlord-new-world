@@ -169,3 +169,18 @@ test('whom "the foe" is: the nearest when nobody was struck, and each one an are
   assert.match(passiveText(readPassive(['every3>!slow:1,!mark:1'])), /you Slow the nearest foe for 1 turn and you Mark that foe for 1 turn/);
   assert.match(passiveText(readPassive(['near>!slow:1'])), /you Slow the foe for 1 turn/);
 });
+
+test('someone made steady is not thrown back until their next turn, a friend as well as you', () => {
+  const F = field({ me: '', foes: 1 });
+  F.pal.statuses.push({ id: 'fear', turns: 3 });
+  F.b.knDo(F.me, readKnack('kill>&steady', true, WORTH), {});
+  assert.ok(!has(F.pal, 'fear'));
+  const at = [F.pal.x, F.pal.z];
+  F.b.push(F.foe0, F.pal, 2);
+  assert.deepEqual([F.pal.x, F.pal.z], at);
+  F.b.startTurn(F.pal);
+  F.pal.traits.delete('brute');
+  F.b.push(F.foe0, F.pal, 2);
+  assert.notDeepEqual([F.pal.x, F.pal.z], at);
+  assert.match(knackText(readKnack('cast4>&next12', true, WORTH), true), /the next blow or attack skill of each friend within 3 cells deals 12% more damage/);
+});

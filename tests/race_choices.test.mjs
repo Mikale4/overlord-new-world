@@ -1,21 +1,27 @@
-// What each race learns in the sixteen base classes that no other race does (data/racekits.js; #389).
+// What each race learns in the sixteen base classes that no other race does (data/racekits.js; #389, #392).
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const { ABILITIES } = await import('../js/data/abilities.js');
 const { OPTIONS, RACE_OWN, KIT_ERRORS, treeOptions, KIT_ABILITIES } = await import('../js/data/treekit.js');
-const { KIT_RACES, RACE_LINES, raceSlots, kitRace } = await import('../js/data/racekits.js');
+const { KIT_RACES, RACE_LINES, NO_KIT, raceSlots, kitRace } = await import('../js/data/racekits.js');
 const { TREE_CLASSES } = await import('../js/data/tree.js');
+const { RACE_ORDER } = await import('../js/data/races.js');
 const CH = await import('../js/rpg/character.js');
+// a body with no hands cannot take up the Alchemist's work, so it has none of its own there
+const cannot = (race, cls) => !!CH.handsBar({ race, sex: 'm', classes: {} }, cls);
 const JOBS = Object.keys(TREE_CLASSES).filter((k) => k.startsWith('jb_'));
 const mk = (race, cls, sex = 'm') => CH.newCharacter({ fixedKit: true, name: 'T', sex, race, cls, isPlayer: true, attrs: { str: 14, dex: 14, con: 12, int: 14, wis: 12, cha: 10 } });
 
-test('fifteen races, sixteen classes, four choices each that no other race is offered', () => {
+test('every race, sixteen classes, four choices each that no other race is offered', () => {
   assert.deepEqual(KIT_ERRORS, []);
-  assert.equal(KIT_RACES.length, 15); assert.equal(JOBS.length, 16);
+  assert.equal(KIT_RACES.length, 36); assert.equal(JOBS.length, 16);
   assert.deepEqual(Object.keys(RACE_LINES).sort(), [...KIT_RACES].sort());
   const seen = new Set();
+  for (const race of RACE_ORDER) assert.ok(kitRace(race), `${race} has nothing of its own`);
   for (const race of KIT_RACES) for (const cls of JOBS) {
+    assert.equal(cannot(race, cls), !!NO_KIT[cls]?.includes(race), `${race} ${cls}`);
+    if (cannot(race, cls)) { assert.equal(RACE_LINES[race][cls], undefined, `${race} ${cls}`); continue; }
     assert.equal(RACE_LINES[race][cls]?.length, 4, `${race} ${cls}`);
     for (const slot of raceSlots(cls)) {
       const { id } = RACE_OWN[race][cls][slot], three = treeOptions(cls, slot, 'f', race), all = OPTIONS[cls].f[slot];
@@ -29,7 +35,7 @@ test('fifteen races, sixteen classes, four choices each that no other race is of
     }
     for (const slot of Object.keys(OPTIONS[cls].m)) if (!raceSlots(cls).includes(slot)) assert.deepEqual(treeOptions(cls, slot, 'm', race), OPTIONS[cls].m[slot]);
   }
-  assert.equal(seen.size, 960);
+  assert.equal(seen.size, (36 * 16 - 2) * 4);
 });
 test('no race loses the second blade, Raise Dead, or a healing art at level 1', () => {
   for (const race of KIT_RACES) {
@@ -40,15 +46,25 @@ test('no race loses the second blade, Raise Dead, or a healing art at level 1', 
     assert.ok(first.some((x) => ABILITIES[x].kind === 'heal') && first.some((x) => ABILITIES[x].kind !== 'heal'), race);
   }
 });
-test('none of a race’s own is another’s with a new name, and no two of the 960 do the same', () => {
+test('none of a race’s own is another’s with a new name, and no two of the 2,296 do the same', () => {
   const strip = (A) => JSON.stringify(A, (k, v) => (['name', 'look', 'desc', 'by', 'petOf', 'mp', 'sp', 'cd', 'fx', 'made', 'school', 'who', 'kit', 'res', 'raceOf'].includes(k) ? undefined : typeof v === 'number' ? 1 : v));
   const sig = {};
   for (const [id, A] of Object.entries(KIT_ABILITIES)) { if (A.darkOf || A.element || A.petOf) continue; const s = strip(A); if (sig[s] && (A.raceOf || KIT_ABILITIES[sig[s]].raceOf)) assert.fail(`${id} does what ${sig[s]} does`); sig[s] = id; }
 });
-test('the races nobody is born into: a half-elf learns an elf’s, an orc and Hamsuke what everybody does', () => {
-  assert.equal(kitRace('half_elf'), 'elf'); assert.equal(kitRace('orc'), null); assert.equal(kitRace('magical_beast'), null);
-  assert.deepEqual(treeOptions('jb_knight', 's1', 'm', 'orc'), OPTIONS.jb_knight.m.s1);
+test('a half-elf learns an elf\u2019s, a hobgoblin a goblin\u2019s, and Hamsuke the magical beast\u2019s', () => {
+  assert.equal(kitRace('half_elf'), 'elf'); assert.equal(kitRace('hobgoblin'), 'goblin'); assert.equal(kitRace('magical_beast'), 'magical_beast');
   assert.deepEqual(treeOptions('jb_knight', 's1', 'm', 'half_elf'), treeOptions('jb_knight', 's1', 'm', 'elf'));
+});
+test('a race can use what is its own: no holy light for the dead and the damned, no weapon for a paw', () => {
+  for (const race of KIT_RACES) {
+    const c = mk(race, null);
+    for (const [cls, of] of Object.entries(RACE_OWN[race])) for (const [slot, { id }] of Object.entries(of)) {
+      const f = CH.slotForm(c, cls, id);
+      assert.ok(!CH.unfitFor(c, f), `${race} ${cls} ${slot}: ${ABILITIES[f].name} is no use to it`);
+      assert.ok(!CH.handsNeed(c, f), `${race} ${cls} ${slot}: ${ABILITIES[f].name} needs hands`);
+      assert.ok(CH.slotOptions(c, cls, slot).some((x) => x === id || x === f), `${race} ${cls} ${slot}: ${ABILITIES[f].name} is not offered`);
+    }
+  }
 });
 test('a level offers it, taking it teaches it, and another race’s cannot be taken', () => {
   for (const race of KIT_RACES) {
@@ -74,8 +90,8 @@ test('a change of race changes what was the old race’s own, and nothing else',
   CH.changeRace(c, 'dwarf');
   for (const s of own) assert.equal(c.rolls[`jb_warrior:${s}`], RACE_OWN.dwarf.jb_warrior[s].id, s);
   for (const [k, id] of Object.entries(was)) if (!own.includes(k.split(':')[1])) assert.equal(c.rolls[k], id);
-  CH.changeRace(c, 'orc'); // (nothing of its own: what the class teaches everybody there)
-  for (const s of own) assert.ok(OPTIONS.jb_warrior.m[s].includes(c.rolls[`jb_warrior:${s}`]), s);
+  CH.changeRace(c, 'orc');
+  for (const s of own) assert.equal(c.rolls[`jb_warrior:${s}`], RACE_OWN.orc.jb_warrior[s].id, s);
 });
 test('a skill chosen before races had their own is kept', () => {
   const c = mk('elf', 'jb_knight'), gone = OPTIONS.jb_knight.m.s1.find((x) => !treeOptions('jb_knight', 's1', 'm', 'elf').includes(x));

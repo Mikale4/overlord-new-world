@@ -495,7 +495,7 @@ if (OVERHAUL) {
 if (OVERHAUL) {
   const own = Object.entries(OPTIONS).filter(([k]) => !/^g/.test(k)).flatMap(([, o]) => [o.m, o.f]).flatMap((x) => Object.values(x).flat()), all = new Set([...own, ...Object.values(SPARE).flatMap((x) => Object.values(x).flat())]);
   for (const [id, A] of Object.entries(ABILITIES)) if (A.darkOf && all.has(A.darkOf)) all.add(id);
-  for (const [id, A] of Object.entries(KIT_ABILITIES)) if (PAW_LINES.includes(A.by)) all.add(id);
+  for (const [id, A] of Object.entries(KIT_ABILITIES)) if (PAW_LINES.includes(A.by) || A.raceOf === 'frost_dragon' || A.raceOf === 'magical_beast') all.add(id);
   readPaws(ABILITIES, all.add('instant_counter'), kitLines);
   for (const id of PAW_OWN) if (ABILITIES[id]) ABILITIES[id].desc = pawText(ABILITIES[id].desc);
 }
@@ -531,7 +531,7 @@ export const STATUS_NAMES = {
   wet: 'Soaked', frozen: 'Frozen', guard: 'On guard', overwatch: 'Overwatch', empower: 'Empowered', offguard: 'Off guard', rout: 'Routing', sheathed: 'Blade sheathed',
   silence: 'Silenced', mindward: 'Mind guarded', widen: 'Widen Magic', twin: 'Twin Magic', triplet: 'Triplet Magic', penetrate: 'Penetrate Magic', silentcast: 'Silent Magic',
   ward_fire: 'Warded: fire', ward_cold: 'Warded: cold', ward_lightning: 'Warded: lightning', ward_negative: 'Warded: negative energy', ward_holy: 'Warded: holy',
-  ward_acid: 'Warded: acid', ward_slash: 'Warded: slashing', ward_pierce: 'Warded: piercing', ward_blunt: 'Warded: blunt',
+  ward_acid: 'Warded: acid', ward_poison: 'Warded: poison', ward_arcane: 'Warded: arcane', ward_slash: 'Warded: slashing', ward_pierce: 'Warded: piercing', ward_blunt: 'Warded: blunt',
   praying: 'Praying', chanting: 'Chanting', grace: 'Grace', intercede: 'Interceded for', choir: 'Choir of Heaven',
   // a level-90 guardian's own rules (rpg/bossrules.js)
   thread: 'Threaded', dozing: 'Dozing', high_guard: 'High Guard', sky_guard: 'Sky Guard', prey: 'Hunted', kneeling: 'Kneeling', aloft: 'Aloft',
@@ -556,7 +556,7 @@ export const STATUS_HELP = {
   silence: 'cannot cast spells', mindward: 'cannot be charmed, frightened or put to sleep by an enemy',
   widen: 'their next spell covers 1 more cell all round', twin: 'their next attack spell is cast twice', triplet: 'their next attack spell is cast three times',
   penetrate: 'their next spell goes through magic immunity and is harder to resist', silentcast: 'their next spell does not give them away',
-  ...Object.fromEntries(['fire', 'cold', 'lightning', 'negative', 'holy', 'acid', 'slash', 'pierce', 'blunt'].map((d) => ['ward_' + d, `takes half ${d === 'negative' ? 'negative-energy' : d === 'slash' ? 'slashing' : d === 'pierce' ? 'piercing' : d} damage`])),
+  ...Object.fromEntries(['fire', 'cold', 'lightning', 'negative', 'holy', 'acid', 'poison', 'arcane', 'slash', 'pierce', 'blunt'].map((d) => ['ward_' + d, `takes half ${d === 'negative' ? 'negative-energy' : d === 'slash' ? 'slashing' : d === 'pierce' ? 'piercing' : d} damage`])),
   rout: 'their line has broken: they run for the edge of the field and leave it, and fight no more',
   offguard: 'caught unaware until their first turn: hits on them count as sneak attacks (+15 accuracy, +25% damage, +20% critical chance), and they dodge less',
   praying: 'kneeling in prayer: cannot move or act until it lands; stuns, sleep, frost, charm, fear, silence or a knockback break it',

@@ -9,7 +9,7 @@ import { RACES, RACE_ORDER, ORIGINS } from '../data/races.js';
 import { NEW_RACES } from '../rpg/moveover.js';
 import { CLASSES, BASE_CLASSES, DEED_NAMES } from '../data/classes.js';
 import { ABILITIES, abilityFacts, STATUS_NAMES } from '../data/abilities.js';
-import { abBody, abMeta, kindOf } from './abtext.js';
+import { abBody, abMeta, kindOf, numbersOf } from './abtext.js';
 import { FAMILY_NAME, rcId } from '../data/raceclass.js';
 import { FORM_OF, CALLING_NAME, CALLING_WHO, CALLING_ORDER } from '../data/callings.js';
 import { ITEMS, RECIPES, RARITY_COLOR, WEAPONS, isEquip, canTemper } from '../data/items.js';
@@ -200,7 +200,7 @@ import { weaponFxOptions } from '../render/weaponfx.js';
 import { battleFxOptions } from '../game/battlecine.js';
 // What is left to say of a skill once its lines are told (abtext.js): its cost, its reach. A skill of the older books, told in
 // one sentence, has all its numbers here.
-const factsOf = (id, c) => { const A = ABILITIES[id], f = abilityFacts(id, A?.best && c?.attrs ? CH.derived(c) : null); return (A?.kit ? f.filter((x) => /( [MS]P\b|^No cost|^Cooldown|^Free|^Range|^Adjacent|^Weapon range|^Area|^Yourself|^Everyone|^Charge|battle)/.test(x)) : f).map((x) => `<span>${esc(x)}</span>`).join(''); };
+const factsOf = (id, c) => { const A = ABILITIES[id], f = abilityFacts(id, A?.best ? numbersOf(c) : null); return (A?.kit ? f.filter((x) => /( [MS]P\b|^No cost|^Cooldown|^Free|^Range|^Adjacent|^Weapon range|^Area|^Yourself|^Everyone|^Charge|battle)/.test(x)) : f).map((x) => `<span>${esc(x)}</span>`).join(''); };
 export class UI {
   constructor(game) {
     this.g = game;
@@ -1195,7 +1195,7 @@ export class UI {
       ${st?.reqs?.length ? `<ul class="cl-req">${st.reqs.map((r) => `<li class="${r.ok ? 'ok' : 'no'}">${esc(r.text)}${r.need ? ` (${r.have}/${r.need})` : ''}</li>`).join('')}</ul>` : ''}
       <div class="sp-kind">${cl.racial ? 'racial' : cl.tier} class · ${cl.max} levels${real ? ` · ${esc(c.name)} has ${have}${have >= cl.max ? ' (maxed)' : ''}` : ''}</div>
       <ol class="cl-levels">${rows.join('')}</ol>
-      <p class="muted">Every level: ${per.join(', ')}. <small>(Combat: accuracy and weapon damage. Attributes rise a whole point each time their share adds up to one.)</small></p>
+      <p class="muted">Every level: ${per.join(', ')}. <small>(Combat: accuracy and ${CH.noHands(c) ? 'claw and bite damage' : 'weapon damage'}. Attributes rise a whole point each time their share adds up to one.)</small></p>
       ${formed ? `<p class="muted">Racial skills shown in their ${esc(CALLING_NAME[cal])} form.</p>` : ''}
       ${cl.tree ? '<p class="muted">Wherever three are named, you choose one of them when you take the level.</p>' : rolled ? `<p class="muted">Every skill and passive here is a roll: when you take the level, one of the three is yours, a third each, and kept.${CH.kinNote(c) ? ` ${esc(CH.kinNote(c))}` : ''}</p>` : ''}
       ${real && known.size ? '<p class="muted"><span class="pn known">Ticked</span>: already known.</p>' : ''}
@@ -1239,8 +1239,8 @@ export class UI {
           <div><b>Constitution</b> HP (one a point, and ${CH.totalLevel(c)} more each step: one per level), SP, defence, fortitude</div>
           <div><b>Dexterity</b> accuracy, evasion, critical chance, speed and SP</div>
           <div><b>Wisdom</b> magic defence</div>
-          <div><b>Charisma</b> presence: the hold of its fear (and damage and technique, in place of Strength, with an instrument in hand)</div>
-          <div><b>Intelligence</b> nothing it uses (but damage and technique, in place of Strength, with a staff in hand)</div></div>`;
+          <div><b>Charisma</b> presence: the hold of its fear${CH.noHands(c) ? '' : ' (and damage and technique, in place of Strength, with an instrument in hand)'}</div>
+          <div><b>Intelligence</b> nothing it uses${CH.noHands(c) ? '' : ' (but damage and technique, in place of Strength, with a staff in hand)'}</div></div>`;
   }
   // What the pieces c wears add beyond plain numbers (battle traits, immunities, powers, bonuses), each with the piece
   // it comes from, for the sheet's Battle traits (data/items.js mods).

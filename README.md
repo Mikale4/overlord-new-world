@@ -276,9 +276,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     classes teach is its to use in battle beside its own attacks: Cleave (from Warrior), Shield Bash (from Knight),
     Light Healing (from Cleric) and so on. Their passives count, and so do their battle
     traits. Its class cards show what is **Next** at the coming level, as anyone's do, with "(no hands for it)" by
-    anything it could not do. Only what needs something held is beyond it: Aimed Shot (from Ranger) needs a bow,
-    Iaijutsu (from Swordsman) a blade, Acid Flask (from Alchemist) a flask, and Snipe (from Gunner) a gun; in
-    battle these are greyed out with the reason. Its claws serve for a blade or a fist. **It can take the Magical
+    anything it could not do. **Whoever has no hands learns a form of their own of each skill** (js/data/paws.js;
+    tests/paws.test.mjs): claws, teeth and tail strike the blows, the hide counts as the armour and the bulk as the shield. A
+    Knight's Shield Bash is a Brow Bash, Heavy Armour Training a Hardened Hide, and "weapon damage" reads "claw and
+    bite damage". The numbers are the same as anybody's. Only what is done with a bow, a gun, a whip, throwing blades, war fans, a
+    flask, an instrument or two weapons at once is beyond them; in battle these are greyed out with the reason. The damage on its cards is
+    counted with the body it fights in. **It can take the Magical
     Beast racial line:** Magical Beast (Tail Swipe), then Elder Beast at level 25 (Sovereign Roar), with the branches
     Warbeast (Savage Maul) and Sage Beast (Mana Flare), the same line a Magical Beast player has (character.classRace).
     Its sheet lists what it fights with: its own attacks, what its classes taught it, its passives and its traits.
@@ -927,11 +930,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     (scales, underside, eyes and horns are yours to choose), and grows as it gains levels, to half again its starting
     size by level 25. A dragon wears nothing but two rings or amulets and holds nothing: it fights with its own claws
     and teeth (slashing, growing with its level, and monk training adds to them as to a fist). No job is closed to a body without hands, but
-    in every one of them the skills done with something held are beyond it (character.handsNeed): a bow (Aimed Shot,
-    from Ranger), a gun (from Gunner), a katana or sword (Iaijutsu, from Swordsman), a flask (Acid Flask, from
-    Alchemist), two weapons, or a lockpick. Its claws serve where a blade or point is wanted (Backstab, from Thief).
+    it learns the claws-and-teeth form of each skill (js/data/paws.js), and a few are beyond it (character.handsNeed): what needs a
+    bow (Aimed Shot, from Ranger), a gun (from Gunner), a flask (Acid Flask, from Alchemist), two weapons, or a lockpick.
     Those show "(no hands for it)" on
-    the class cards and are greyed out in battle with the reason. A Knight's Shield Bash is a blow of the wing. Horses will not carry it, no disguise hides it, and townsfolk are terrified of it. Its line: Young
+    the class cards and are greyed out in battle with the reason. Horses will not carry it, no disguise hides it, and townsfolk are terrified of it. Its line: Young
     Dragon (Rime Breath, a line of frost; Wing Buffet), then Dragon Lord at level 40 (Dragon Fear; Fortress), with
     branches Wyrm Ravager (Wyrm Rake) and Frostwyrm Sorcerer (Glacial Storm). Once it has a level of Dragon Lord it is
     drawn in the greater dragons' body (see The greater dragons, under Sound and look), in the colours you chose: about 2.1 m

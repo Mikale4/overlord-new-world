@@ -99,7 +99,7 @@ export function unitFromChar(c, side, o = {}) {
   };
   if (elementOf(c)) u.element = elementOf(c); // which dragon a Wyrmling is (data/wyrm.js); one already in the form goes in as it stands
   if (outAsDragon(c)) u.statuses.push({ id: 'dragon', turns: 99 });
-  if (noHands(c)) { u.noHands = true; u.claws = true; for (const t of HAND_TRAITS) u.traits.delete(t); } // (character.js handsNeed) no bow, gun, sword, staff or flask; claws serve for a blade
+  if (noHands(c)) { u.noHands = true; u.claws = true; for (const t of HAND_TRAITS) u.traits.delete(t); if (u.traits.has('block')) u.shield = true; } // (character.js handsNeed) no bow, gun, sword, staff or flask; claws serve for a blade
   if (u.traits.has('iaido')) u.statuses.push({ id: 'sheathed', turns: 99 }); // Drawn Blade: every battle starts with the blade in its sheath
   const R = RACES[c.race];
   if (R?.squires) u.squires = true; // a Death Knight's kills rise as its squires

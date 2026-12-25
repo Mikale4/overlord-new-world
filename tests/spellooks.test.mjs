@@ -37,7 +37,7 @@ test('the famous ones are real skills, each with colours of its own list', () =>
 
 test('skills do not share one look', () => {
   const count = {};
-  for (const [id, a] of active) { const L = lookOf(id, a), k = L.form + '/' + L.el; count[k] = (count[k] || 0) + 1; }
+  for (const [id, a] of active) { if (a.pawOf) continue; /* (the form of it for somebody with no hands is the same skill: tests/paws.test.mjs) */ const L = lookOf(id, a), k = L.form + '/' + L.el; count[k] = (count[k] || 0) + 1; }
   assert.ok(Object.keys(count).length > 300, `${Object.keys(count).length} looks`);
   assert.ok(Math.max(...Object.values(count)) < Math.max(40, active.length * 0.03)); // (the class overhaul has some 4000 skills)
   assert.ok(new Set(active.map(([id, a]) => lookOf(id, a).form)).size > 60);

@@ -140,7 +140,7 @@ Choke Out|m x1.1 silence1:2 sleep.35:2|Shh. Shh
 Borrowed Weight|m x2.3 ign.4 push2 big>x1.4|All of it was yours
 Every Joint in Order|m x.6 *4 slow.5:2 def_down.4:2|Finger, wrist, elbow, shoulder
 Pinned|m x1.7 root1:2 mark1:2|She looks up and waves the others over
-Small Hands, Long Reach|P range+1 far.4>pull2|You were quite sure you were out of it
+Small Hands, Long Reach|P thorns%12 far.4>pull2|You were quite sure you were out of it
 Lets You Tire|P every3>!atk_down:2:.2|She has all afternoon
 Knee, Elbow, Floor|P blow3>dmg50,!stun.3:1|Usually in that order
 # jw_titan need:none

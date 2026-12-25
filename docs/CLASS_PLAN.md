@@ -15,6 +15,10 @@ filled. They are my picks unless the owner says otherwise.
 - **Every class teaches at every other level** (owner: "Every single class in the game should have something to learn at every other level"): a base
   at 1 to 15, an advancement at 1, 3, 5, 7 and 9, an awakening at 1, 3 and 5 (`SLOTS_AT` in js/data/tree.js); the old race classes too
   (js/data/oldraces.js).
+- **Races with no hands have their own form of every class skill** (owner: "different races have different skills and passives on classes, on generic
+  classes"; "Your wording is just very strange for races who can't equip weapons"): Hamsuke, magical beasts, dragons and beasts in your service. Claws, teeth and
+  tail for the weapon, hide for the armour, bulk for the shield; no card of theirs speaks of a weapon (js/data/paws.js). Knight stays among Hamsuke's
+  classes (owner: "That's fine").
 - **No skill repeats another** (owner: "There has to be something alongside with them. Something extra every time"): two skills never have the same
   effects with other numbers, evasion and critical-hit passives stay in the few classes they suit, and six in ten of a class's skills are its own at
   least (tests/every_level.test.mjs).

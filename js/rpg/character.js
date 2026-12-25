@@ -20,6 +20,7 @@ import { ELEMENTS, WYRM_FORMS, formOf } from '../data/wyrm.js';
 import { WAS } from '../data/tree.js';
 import { DARK, treeOptions } from '../data/treekit.js';
 import { suitMods, setLines } from './sets.js';
+import { PAWS } from '../data/paws.js';
 import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor, roadOf, roadStep, levelsAs, taught, ownSet, mentorsOf, teach, armsTaughtBy } from './tree.js';
 import { EVOLVES } from '../data/guests.js';
 import { guestOf, KIND_SETS } from '../data/follows.js';
@@ -169,7 +170,9 @@ export function callingSwap(c, id, calling = callingOf(c)) { return (GUN_FORM_OF
 // would otherwise burn it.
 const energyKey = (race) => RACE_ENERGY[race] || (RACES[race]?.undead ? 'death' : null);
 // (and a Wyrmling's breath and scales are their own element's: data/wyrm.js)
-export function raceSwap(c, id) { const w = c.element && WYRM_FORMS[c.element]?.[id]; if (w) return w; const e = energyKey(c.race); return e ? ENERGY[e]?.swap[id] || DARK[e]?.[id] || id : id; }
+function energySwap(c, id) { const w = c.element && WYRM_FORMS[c.element]?.[id]; if (w) return w; const e = energyKey(c.race); return e ? ENERGY[e]?.swap[id] || DARK[e]?.[id] || id : id; }
+// (and whoever has no hands learns the claws-and-teeth form of it, data/paws.js)
+export function raceSwap(c, id) { const x = energySwap(c, id); return PAWS[x] && noHands(c) ? PAWS[x] : x; }
 // Every skill a Bard level can hold, for any people and in any energy's form: Presence drives the odds of each (they
 // are marked bardic: rpg/combat.js landOdds). Only the songs: a slot shared with other classes (Evasion's) stays theirs.
 export const BARD_SKILLS = (() => {

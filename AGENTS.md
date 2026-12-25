@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Whoever has no hands learns their own form of each class skill** (owner: "Why does Magical Beast have weapon damage even though Hamsky can't equip
+  weapons?", "different races have different skills and passives on classes", "Your wording is just very strange for races who can't equip weapons").
+  js/data/paws.js makes `<id>__paw` (pawOf: the skill it comes from) for every skill of the tree that asks for a melee weapon, a shield or armour, or
+  speaks of one; `raceSwap` (rpg/character.js) gives it to anyone with `noHands`. Same numbers; names and looks for the classes Hamsuke can take and the
+  base classes are written by hand (`T`), the rest are turned by `NAMES`. Effect lines go through `pawText`. The skill cards of a monster in your
+  service now count with the body it fights in (`numbersOf`, ui/abtext.js), not a person's: they showed far less than she really does. A new skill with
+  "need:" or "when:" gets its form by itself; give it a name in `T` if the one it gets reads badly. Grappler's Small Hands, Long Reach had +1 range, which
+  bare fists never used: it now turns 12% of close damage back. Co-op VERSION 15.
 - **Every class teaches at every other level, and skills stop repeating** (owner: "Every single class in the game should have something to learn at every
   other level", "I don't want to see the same thing over and over like in every freaking class", "it's okay to have some redundant skills and passives,
   but they can't be completely redundant. There has to be something alongside with them. Something extra every time"). `SLOTS_AT` (data/tree.js) is

@@ -1173,7 +1173,7 @@ export class BattleView {
   async meleeAct(e, u, m, tp, ab) {
     // a blow struck close with a gun or a bow in the hand is struck with the free one: nobody swings a pistol
     const free = /^(gun|pistol|bow|shuriken|kunai|flask)$/.test(m.userData.weapon || '') && m.userData.rig?.kind === 'humanoid';
-    const anim = free ? 'punch' : e.ability === 'shove' || e.ability === 'shield_bash' ? 'thrust' : attackAnim(m);
+    const anim = free ? 'punch' : e.ability === 'shove' || /^shield_bash/.test(e.ability) ? 'thrust' : attackAnim(m);
     const dur = anim === 'smash' ? 0.52 : anim === 'punch' ? 0.5 : 0.42;
     const windup = anim === 'smash' ? 0.42 : anim === 'punch' ? 0.2 : 0.36;
     const home = m.position.clone();
@@ -1182,14 +1182,14 @@ export class BattleView {
     const reach = Math.max(0, Math.min(e.charge ? 0.75 : 0.5, dist - 0.62));
     playAction(m, free ? 'jab' : anim, dur, e.offhand && !free ? { left: true } : {}); // the off-hand weapon swings from the left
     await this.tween(dur * windup, (k) => m.position.copy(home).addScaledVector(dir, -0.09 * Math.sin(k * Math.PI / 2)));
-    this.sfx('swing', { heavy: anim === 'smash' || e.ability === 'whirlwind' }, m);
+    this.sfx('swing', { heavy: anim === 'smash' || /^whirlwind/.test(e.ability) }, m);
     await this.tween(0.07, (k) => m.position.copy(home).addScaledVector(dir, -0.09 + (reach + 0.09) * k));
     m.userData.home = home; this.lunged.push(m);
     const tm = e.tuid ? this.models.get(e.tuid) : null;
     // (the battle can be over and the view cleared while a blow was still being drawn)
     if (this.actCtx) Object.assign(this.actCtx, { kind: 'melee', anim, pose: free ? 'jab' : anim, dur, dir, col: this.trailCol(u, ab), reach, ab, id: e.ability, tm, tp, u });
     if (this.spec.on()) await this.spec.melee(m, dir, ab, e.ability, anim, tm, tp, reach, 0, u);
-    else this.strikeFx(m, dir, anim, this.trailCol(u, ab), reach, e.ability === 'whirlwind' || ab.aoe);
+    else this.strikeFx(m, dir, anim, this.trailCol(u, ab), reach, /^whirlwind/.test(e.ability) || ab.aoe);
   }
   strikeFx(m, dir, anim, col, reach, spin) {
     const yaw = Math.atan2(dir.x, dir.z);
@@ -1849,7 +1849,7 @@ export class BattleView {
       const name = this.sel.item ? ITEMS[this.sel.item].name : A.name;
       const gather = A?.worship && this.sel.charge ? ` <small>gathered ${this.sel.charge} turn${this.sel.charge > 1 ? 's' : ''}${A.target === 'cell' ? ': a mark foes can see and step out of' : A.target === 'enemy' || A.target === 'ally' ? ': it follows them' : ''}</small>` : '';
       return `<div class="bt-aim"><span class="sk-ic ${A?.dtype && A.dtype !== 'weapon' ? 'el-' + A.dtype : ''}">${icon(this.sel.item ? 'flask' : abilityIcon(A))}</span><div class="bt-aim-tx"><div class="bt-hint"><b>${esc(name)}</b>${gather} — ${this.touch ? 'tap a lit tile, then tap again to confirm' : 'hover to preview, click to use'}.</div>
-        ${A ? `<div class="bt-skillinfo">${abBody(this.sel.ab, null, u?.s)}<div class="facts">${abilityFacts(this.sel.ab, u?.s).filter((f) => !A.kit || !/power|damage|chance|Heals|: /.test(f)).map((f) => `<span>${esc(f)}</span>`).join('')}</div></div>` : `<div class="bt-skillinfo"><p>${esc(ITEMS[this.sel.item].desc || '')}</p></div>`}</div>
+        ${A ? `<div class="bt-skillinfo">${abBody(this.sel.ab, null, u?.s, !!u?.noHands)}<div class="facts">${abilityFacts(this.sel.ab, u?.s).filter((f) => !A.kit || !/power|damage|normal hit|chance|Heals|: /.test(f)).map((f) => `<span>${esc(f)}</span>`).join('')}</div></div>` : `<div class="bt-skillinfo"><p>${esc(ITEMS[this.sel.item].desc || '')}</p></div>`}</div>
         <div class="bt-cmds">${cmd('back', 'x', 'Cancel', 'Esc', 'class="cmd main"')}</div></div>`;
     }
     const V = this.skillView(u);

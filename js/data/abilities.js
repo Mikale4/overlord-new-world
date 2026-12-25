@@ -21,7 +21,8 @@ import { TOMB_ABILITIES, TOMB_STATUS_NAMES, TOMB_STATUS_HELP } from './tombkits.
 import { OVERHAUL } from './overhaul.js';
 import { GIFT_ABILITIES, GIFT_STATUS_NAMES, GIFT_STATUS_HELP } from './linegifts.js';
 import { FORM_ABILITIES } from './wyrm.js';
-import { KIT_ABILITIES, kitWords, kitLines } from './treekit.js';
+import { KIT_ABILITIES, kitWords, kitLines, OPTIONS } from './treekit.js';
+import { readPaws, pawText } from './paws.js';
 import { GUEST_SKILLS } from './guests.js';
 import { TRICK_ABILITIES, TRICK_STATUS_NAMES, TRICK_STATUS_HELP, longThrows } from './trick.js';
 
@@ -490,6 +491,13 @@ if (OVERHAUL) {
   }
 }
 
+// What the classes teach somebody with no hands (data/paws.js): the same skills, struck with claws, teeth and tail.
+if (OVERHAUL) {
+  const own = Object.entries(OPTIONS).filter(([k]) => !/^g/.test(k)).flatMap(([, o]) => [o.m, o.f]).flatMap((x) => Object.values(x).flat()), all = new Set(own);
+  for (const [id, A] of Object.entries(ABILITIES)) if (A.darkOf && all.has(A.darkOf)) all.add(id);
+  readPaws(ABILITIES, all, kitLines);
+}
+
 // A spell (anything Silence stops and metamagic shapes): a tiered spell, a 'spell' kind, or magic paid for in MP alone.
 // (a song is one too, though a Bard's cost no MP: Silence stops it, and Widen or Silent Magic work on it). Trap Trick's
 // card tricks (school 'trick', data/trick.js) are sleight of hand: none of that touches them.
@@ -582,7 +590,7 @@ const GROWS = { matk: 'it grows with Intelligence', natk: 'it grows with Wisdom'
 export function numbersFor(A, s) {
   if (!s) return null;
   const top = POWERS.reduce((a, b) => ((s[b[0]] || 0) > (s[a[0]] || 0) ? b : a)), at = s.weapon?.weapon?.stat;
-  const grows = GROWS[top[0]] || (at?.length ? `it grows with ${at.map((k) => ATTR_WORD[k]).join(' or ')}, for the weapon you hold` : 'it grows with what your weapon asks for');
+  const grows = GROWS[top[0]] || (at?.length ? `it grows with ${at.map((k) => ATTR_WORD[k]).join(' or ')}, for the weapon you hold` : s.weapon ? 'it grows with what your weapon asks for' : 'it grows as you level up');
   const N = { best: [top[1], s[top[0]] || 0, grows] }, name = powerName(A), key = { Trick: 'tatk', Healing: 'heal', Nature: 'natk', Presence: 'pres', Spell: 'matk' }[name];
   if (worksWithBest(A)) N.power = N.best;
   else if (key && A.power && (A.stat || A.kind === 'heal')) N.power = [name === 'Presence' ? name : `${name} power`, Math.max(0, s[key] ?? s.matk ?? 0)];
@@ -591,13 +599,15 @@ export function numbersFor(A, s) {
 }
 // A skill as a card tells it: lines of [what it does, how that number is come by], and how it looks. fits: whether they
 // hold what it needs (a sword's cut says nothing of the bow in their hands).
-export function abilityLines(id, s = null, fits = true) {
+// bare: they have no hands (data/paws.js).
+export function abilityLines(id, s = null, fits = true, bare = false) {
   const A = ABILITIES[id], N = numbersFor(A, s);
   if (N && !fits) delete N.hit;
-  if (A.kit) return { lines: kitLines(A, N), look: A.look || '' };
+  const own = A.paw || bare ? (L) => L.map(([t, how]) => [pawText(t), how && pawText(how)]) : (L) => L;
+  if (A.kit) return { lines: own(kitLines(A, N)), look: A.look || '' };
   const amt = !N || A.kind === 'passive' || !A.power ? '' : A.stat || A.kind === 'heal' ? (N.power ? `For you now: about ${Math.round((A.base || 0) + A.power * N.power[1])} (your ${N.power[0]} is ${Math.round(N.power[1])}).` : '')
     : N.hit ? `For you now: about ${Math.round(N.hit[0] * A.power)} to ${Math.round(N.hit[1] * A.power)}${A.hits > 1 ? ' a hit' : ''}.` : '';
-  return { lines: [[A.desc || '', amt || null]], look: '' };
+  return { lines: own([[A.desc || '', amt || null]]), look: '' };
 }
 const pct = (v) => Math.round(v * 1000) / 10 + '%';
 const turnsTxt = (n) => `${n} turn${n === 1 ? '' : 's'}`;
@@ -634,7 +644,7 @@ export function abilityFacts(id, s = null) {
   else if (A.aim) f.push(A.aim); // Trap Trick's (data/trick.js): where the usual words would be wrong
   else if (A.charge) f.push(`Charge 2–${A.range} cells`);
   else if (A.target === 'self') f.push(A.aoe ? `Everyone within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of you` : 'Yourself');
-  else if (A.range === 'weapon') f.push('Weapon range');
+  else if (A.range === 'weapon') f.push(A.paw ? 'As far as you can reach' : 'Weapon range');
   else f.push((A.range ?? 1) <= 1 ? 'Adjacent' : `Range ${A.range}${longThrows(A) ? ` (${A.range + 2} with Long Throw)` : ''}`);
   if (A.aoe && A.target !== 'self' && !A.aim) f.push(`Area ${2 * A.aoe + 1}×${2 * A.aoe + 1}`);
   if (A.line) f.push(`Line of ${A.line}`);
@@ -642,7 +652,7 @@ export function abilityFacts(id, s = null) {
   if (A.kind === 'heal' && A.power != null && !A.revive) f.push(`Heals ${A.base ? A.base + ' + ' : ''}${pct(A.power)} of ${powerLabel(A)}${A.energy === 'spirit' ? ' (living and undead)' : ''}`);
   else if (A.power && A.stat) f.push(`${A.base ? A.base + ' + ' : ''}${pct(A.power)} of ${powerLabel(A)}${A.hits === 'missiles' ? ' per bolt' : ''}`);
   if (worksWithBest(A)) f.push(highestPower(A, s));
-  if (A.power && !A.stat && A.kind !== 'heal') f.push(`${pct(A.power)} weapon damage${A.hits > 1 ? ` × ${A.hits} hits` : ''}`);
+  if (A.power && !A.stat && A.kind !== 'heal') f.push(`${pct(A.power)} of a normal hit${A.hits > 1 ? ` × ${A.hits} hits` : ''}`);
   if (A.addMatk) f.push(`+ ${pct(A.addMatk)} of Spell power`);
   if (A.power && A.dtype && A.dtype !== 'weapon' && DTYPE_NAME[A.dtype]) f.push(`${DTYPE_NAME[A.dtype]} damage`);
   for (const x of A.facts || []) f.push(x);

@@ -5,20 +5,8 @@
  "created": 1796647896934,
  "slots": {
   "1": {
-   "meta": {
-    "name": "Mihe",
-    "lvl": 97,
-    "race": "Ghost",
-    "date": "17th of the Lower Fire Month",
-    "time": "8:48 pm",
-    "day": 17,
-    "real": 1797363031756,
-    "place": "Eastern Hills",
-    "ver": "mxp3jj644ba27b"
-   },
-   "ver": "mxp3jj644ba27b",
-   "real": 1797363031756,
-   "dsha": "f18c89be349f7d0c6aeb384548b012edab87cecf"
+   "deleted": true,
+   "real": 1798164769885
   },
   "2": {
    "deleted": true,

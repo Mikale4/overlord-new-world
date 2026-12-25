@@ -125,10 +125,10 @@ for (const id of ids.filter((k) => M.isBase(k))) test(`${MENTORS[id].name}: from
     assert.equal(M.rec(S, id).done[id], k + 1); assert.equal(M.activeQuest(S, id), null);
     if (n.trust < M.TALK_AT) n.trust = M.TALK_AT;
   }
-  // the test: failed once, tried again the next day, passed
+  // the test: failed once, tried again at once (the owner: "let every mentor let you try again right away"), passed
   node = pick(root(g, id), /ready to be tested/); assert.ok(node.text.includes(W.test[0].slice(0, 15)));
   MT.tested(g, n, id, { cls: id, tier: 0 }, { pass: false, how: 'Too slow.' }); assert.ok(!taught(c, id));
-  assert.ok(find(root(g, id), /tomorrow/).off); S.t += 86400;
+  assert.ok(!find(root(g, id), /tomorrow/)); assert.equal(MT.roll(g).find((r) => r.id === id).next, 'Ready to test you');
   pick(root(g, id), /try again/);
   node = MT.tested(g, n, id, { cls: id, tier: 0 }, { pass: true });
   assert.ok(taught(c, id)); assert.ok(node.text.includes(W.taught.slice(0, 15)));
@@ -136,9 +136,18 @@ for (const id of ids.filter((k) => M.isBase(k))) test(`${MENTORS[id].name}: from
   node = root(g, id); assert.ok(!find(node, /Teach me/)); assert.ok(find(node, /Where do I go from here/) || !M.onwards(S, c, id).length);
 });
 
+test('no mentor has you wait after a test: none of them says so, and a bout leaves you as you were', () => {
+  const bad = [];
+  for (const id of Object.keys(MENTORS)) for (const [k, T] of [['test', WORDS[id].test], ['wake', WORDS[id].wake?.test]]) if (T && /tomorrow|next day|(again|over|on) in the morning|by morning|overnight|when the sun/i.test([].concat(T[2]).join(' '))) bad.push(id + ' ' + k);
+  assert.deepEqual(bad, []);
+  const id = Object.keys(MENTORS).find((k) => MENTORS[k].test === 'duel' && M.isBase(k)), g = makeGame(), c = g.S.player, n = ensure(g, id); let fight = null;
+  g.endTalk = () => {}; g.startBattle = (o) => { fight = o; }; CH.restore(c); const full = [c.hp, c.mp, c.sp];
+  MT.beginTest(g, n, id, { cls: id, tier: 0 }); assert.ok(fight.meta.mentor === id); c.hp = 1; c.mp = 0; c.sp = 0; fight.onEnd({ state: 'defeat', round: 1 }, null);
+  assert.deepEqual([c.hp, c.mp, c.sp], full); assert.ok(!taught(c, id)); assert.equal(M.rec(g.S, id).last, 'fail');
+});
 test('Crispin Knock: his last test is the back stairs, and you may sit it again the same day', () => {
   const g = makeGame('ghost'), S = g.S, c = S.player, id = 'ra_poltergeist', n = ensure(g, id), W = WORDS[id];
-  assert.equal(M.testOf(id, 1), 'marks'); assert.equal(M.testOf(id, 2), 'stairs'); assert.equal(M.testOf('ja_gunner', 2), 'marks'); assert.ok(!M.againAtOnce(id, 1) && M.againAtOnce(id, 2));
+  assert.equal(M.testOf(id, 1), 'marks'); assert.equal(M.testOf(id, 2), 'stairs'); assert.equal(M.testOf('ja_gunner', 2), 'marks');
   c.taught = { rb_ghost: 1, [id]: 1 }; c.classes.rb_ghost = 15; c.classes[id] = 10; befriend(g, id); n.trust = 20; M.rec(S, id).done = { rw_nightmare: W.wake.steps.length };
   let opened = null; g.ui = { ...g.ui, openMentorTest: (o) => { opened = o; } };
   let node = pick(root(g, id), /ready for the last test/); assert.ok(node.text.includes(W.wake.test[0].slice(0, 20))); assert.match(node.text + node.sub, /tray/); assert.doesNotMatch(node.text + node.sub, /next day/);

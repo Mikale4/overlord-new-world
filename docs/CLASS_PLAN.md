@@ -354,7 +354,7 @@ Job advancements (draft, shown to the owner; those in **bold** are story charact
   | The back stairs | carry a tray down a staircase in a dream, from memory: a lamp shows the way and goes out | Poltergeist, for the true awakening only |
   (review) More than 50 of the 109 mentors had no test; now each has exactly one. The Poltergeist's has a second for the true awakening (#398, the owner: "the final test for the poltergeist true awakening is very annoying... maybe the minigame should be different").
 - **You can lose and still be accepted (the owner's rule).** Each test has a mark to reach, and it need not be a win. A duel: last long enough,
-  or take enough of the mentor's health. Other tests: a score. Below the mark, try again the next day (the back stairs: again at once, as often as you like).
+  or take enough of the mentor's health. Other tests: a score. Below the mark, try again at once, as often as you like (the owner: "yes, let every mentor let you try again right away", #399; it was the next day).
 - Duels are one against one, practice bouts (nobody dies or is injured), with the mentor at your level using the class's own skills.
 - So 109 mentors in all: 16 for base jobs, 48 for job advancements, 45 for racial advancements.
 - The 16 base job mentors cannot be lost; only advancement mentors can.

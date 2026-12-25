@@ -3733,9 +3733,9 @@ export class Game {
       this.cineWorld.thrownOut(battle.meta.cine);
       return;
     }
-    if (battle.meta.duel) { // a duel between adventurers ends when one side yields (a practice bout or a challenge leaves no wound)
+    if (battle.meta.duel) { // a duel between adventurers ends when one side yields (a practice bout or a challenge leaves no wound, a mentor's test nothing at all: game/mentortalk.js duel)
       const unhurt = battle.meta.spar || battle.meta.unhurt;
-      for (const c of battle.meta.solo ? [S.player] : this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); if (!unhurt) c.injured = Math.max(c.injured || 0, 2); }
+      if (!battle.meta.mentor) for (const c of battle.meta.solo ? [S.player] : this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); if (!unhurt) c.injured = Math.max(c.injured || 0, 2); }
       this.journal(battle.meta.yieldText || 'You yield. They let you up and walk off laughing.', true);
       return;
     }

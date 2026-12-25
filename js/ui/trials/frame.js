@@ -11,7 +11,7 @@ import { TrialStage, countryOf } from '../../render/trialstage.js';
 import { modelForNPC } from '../../game/entities.js';
 import { MENTORS } from '../../data/mentors.js';
 import { TREE_CLASSES } from '../../data/tree.js';
-import { nameOf, againAtOnce } from '../../sim/mentors.js';
+import { nameOf } from '../../sim/mentors.js';
 import { TRIALS } from '../../sim/trials.js';
 import { PUZZLES } from '../../sim/puzzles.js';
 import { MAKE_OF } from '../../data/trialwords.js';
@@ -94,7 +94,7 @@ export class TrialFrame {
     if (this.phase === 'card' && !this.wasPlaying) return this.close(null);
     if (this.phase === 'paused') return this.resume();
     this.was = this.phase; this.phase = 'paused';
-    this.show(`<div class="tr-in"><h2>Stop here?</h2><p>Leaving now counts as falling short. You can try again ${againAtOnce(this.id, this.tier) ? 'whenever you like' : 'tomorrow'}.</p><div class="row"><button class="btn primary" data-on>Keep going</button><button class="btn danger" data-stop>Leave</button></div></div>`, 'ask');
+    this.show(`<div class="tr-in"><h2>Stop here?</h2><p>Leaving now counts as falling short. You can try again whenever you like.</p><div class="row"><button class="btn primary" data-on>Keep going</button><button class="btn danger" data-stop>Leave</button></div></div>`, 'ask');
     $('[data-on]', this.card).addEventListener('click', () => this.resume());
     $('[data-stop]', this.card).addEventListener('click', () => this.close({ pass: false, how: 'You walked away from it.' }));
   }

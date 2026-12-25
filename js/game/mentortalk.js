@@ -171,7 +171,6 @@ function teachOpts(g, n, ent, id, st, reply, backTo, again) {
       if (ready(g, q)) return [...cannot, { label: `It is done: ${q.title}`, fn: () => { errandDone(g, q, true); return reply(lines(done || 'Good.'), [{ label: 'Go on', fn: again }]); } }];
       return [...cannot, { label: `About "${q.title}"…`, fn: () => reply(`${lines(text)}\n\n(${progressWords(g, q)})`, [backTo, { label: 'I cannot do this now. (Give the errand up)', fn: () => { S.quests = S.quests.filter((x) => x !== q); g.journal(`Gave up "${q.title}" for now. ${n.name} will ask again.`); return again(); } }]) }];
     }
-    case 'tomorrow': return [{ label: `The test${wake ? ' of ' + name : ''} (tomorrow)`, off: true, fn: again }];
     case 'test': return [{ label: S.mentors[id].last === 'fail' ? 'I want to try again.' : wake ? 'I am ready for the last test.' : 'I am ready to be tested.', fn: () => reply(lines(test?.[0]) + `\n\n(${testWords(id, st.step.tier)})`, [
       { label: 'Begin.', fn: () => { beginTest(g, n, id, st.step); return null; } }, { label: 'Not yet.', fn: again }]) }];
   }
@@ -184,7 +183,7 @@ const testWords = (id, tier) => ({
   calm: 'Win a wild thing over without hurting it.', read: 'Find out who is lying.', tempt: 'Hard choices. There is no right answer, and they will not tell you what they think of yours until the end.',
   make: 'Make it right, from what you are told and what you see.', command: 'Win a battle without fighting in it.', trade: 'One day, one small purse. Make it a big one.',
   stairs: 'Carry a tray down a staircase that is not all there. A lamp shows you the way, and goes out, and you walk it from memory. There is no clock.',
-}[M.testOf(id, tier)] + (tier === 0 ? ' They go easy on beginners.' : tier === 2 ? ' This is the hardest they have.' : '') + (M.againAtOnce(id, tier) ? ' If you fall short you may try again as often as you like.' : ' If you fall short you may try again the next day.'));
+}[M.testOf(id, tier)] + (tier === 0 ? ' They go easy on beginners.' : tier === 2 ? ' This is the hardest they have.' : '') + ' If you fall short you may try again as often as you like.');
 
 // ---- a gift, a while's talk, someone you were sent to
 function gift(g, n, id, reply, backTo) {
@@ -328,7 +327,7 @@ export function beginTest(g, n, id, step) {
 // How it went, said by them. res: { pass, how } (how: a few words on the score)
 export function tested(g, n, id, step, res) {
   const S = g.S, c = pc(g), W = M.words(id, S), T = step.tier === 2 ? W.wake?.test : W.test, day = dayOf(S.t);
-  const first = M.rec(S, id).tried !== day, again = M.againAtOnce(id, step.tier); // (trying pays trust once a day)
+  const first = M.rec(S, id).tried !== day; // (trying pays trust once a day)
   const R = M.sat(S, id, res.pass, res.how); if (res.asked?.length) R.asked = [...new Set([...(R.asked || []), ...res.asked])].slice(-24); // (not the same riddles twice running)
   const node = { who: n.name, sub: '', text: '', opts: [] };
   if (res.pass) {
@@ -345,8 +344,8 @@ export function tested(g, n, id, step, res) {
     g.refreshPlayerModel?.();
   } else {
     if (first) trustUp(g, n, 1, 'Tried my test');
-    node.text = `${lines(T?.[2])}\n\n(${res.how ? res.how + ' ' : ''}You can try again ${again ? 'now, or whenever you like' : 'tomorrow'}.)`;
-    if (again) node.opts.push({ label: 'Again, please.', fn: () => { beginTest(g, n, id, step); return null; } });
+    node.text = `${lines(T?.[2])}\n\n(${res.how ? res.how + ' ' : ''}You can try again now, or whenever you like.)`;
+    node.opts.push({ label: 'Again, please.', fn: () => { beginTest(g, n, id, step); return null; } });
     node.opts.push({ label: 'I will be back.', fn: () => null });
   }
   node.sub = withTrust(S, n, n.title || '');
@@ -388,13 +387,14 @@ function dress(c, id, lvl) {
   if (c.equip.off && !ITEMS[c.equip.off]) c.equip.off = null;
 }
 function duel(g, n, id, step) {
-  const S = g.S, c = duelist(id, step.tier, CH.totalLevel(pc(g))), mark = MARKS[step.tier];
+  const S = g.S, me = pc(g), c = duelist(id, step.tier, CH.totalLevel(me)), mark = MARKS[step.tier], was = { hp: me.hp, mp: me.mp, sp: me.sp };
   if (n.preset) c.preset = n.preset;
   const foe = unitFromChar(c, 'enemy', { uid: 'mentor' });
   foe.name = n.name;
   g.startBattle({ enemies: [foe], title: `${n.name}'s test`, solo: true, canFlee: false,
     meta: { duel: true, spar: true, solo: true, lethal: false, mentor: id, unhurt: true, yieldText: `${n.name} stops short of the blow that would have ended it, and steps back.` },
     onEnd: (res, b) => {
+      for (const k of ['hp', 'mp', 'sp']) me[k] = Math.max(me[k], was[k]); // (they see to you: you are as you were before it, and can go again)
       const f = b?.units?.find((u) => u.uid === 'mentor') || foe, hurt = 1 - Math.max(0, f.hp) / f.maxHp, rounds = b?.round || res?.round || 0;
       const pass = res?.state === 'victory' || hurt >= mark.hurt || rounds >= mark.rounds;
       tested(g, n, id, step, { pass, how: res?.state === 'victory' ? 'You won the bout.' : `You held out ${rounds} round${rounds === 1 ? '' : 's'} and took ${Math.round(hurt * 100)}% of their health; the mark is ${mark.rounds} rounds, or ${Math.round(mark.hurt * 100)}%.` });
@@ -494,7 +494,7 @@ export function roll(g) {
     const H = M.homeOf(S, id), where = !m.guest ? H.where : by ? `with ${g.coop.nameOf(by)}` : n?.inParty ? 'travelling with you' : n?.guildNPC ? `living at your ${n.lairNPC ? 'lair' : 'guild'}` : m.where;
     const next = M.gone(S, id) ? 'lost' : by && st?.at !== 'done' ? 'Sells a quick lesson on the Adventurers\' Guild\'s request board in E-Rantel' : !st ? 'Not met yet' : {
       never: 'Will never teach you: you pushed them too far', refuse: 'Will not have you near them', barred: st.why, lack: `Needs ${st.why} (you have ${st.have})`, wait: `Teaches the awakening once you have ${st.why} (you have ${st.have})`, cold: `Wants to trust you first: ${Math.max(0, tr(g, n))} of ${M.TALK_AT}`,
-      quest: st.q ? `${st.q.title}: ${progressWords(g, st.q)}` : `Has something to ask of you (${st.i + 1} of ${st.of})`, broken: st.q ? `${st.q.title}: ${progressWords(g, st.q)}` : 'Is in no state to teach anyone', test: 'Ready to test you', tomorrow: 'You may try the test again tomorrow', done: M.learnedFrom(S, c, id) ? 'Has taught you everything' : 'You know what they teach',
+      quest: st.q ? `${st.q.title}: ${progressWords(g, st.q)}` : `Has something to ask of you (${st.i + 1} of ${st.of})`, broken: st.q ? `${st.q.title}: ${progressWords(g, st.q)}` : 'Is in no state to teach anyone', test: 'Ready to test you', done: M.learnedFrom(S, c, id) ? 'Has taught you everything' : 'You know what they teach',
     }[st.at];
     return { id, name: m.name, cls: M.nameOf(id, c), where, map: H.map || m.map, npc: n, hours: n?.sched === 'mentor' && !n.away ? hoursHome(n) : null, trust: st ? tr(g, n) : null, next, taught: taught(c, M.classOf(id)), wake: M.wakeOf(id) ? taught(c, M.wakeOf(id)) : null, at: st?.at || 'heard', x: p?.[0], z: p?.[1], lost: M.lostWhy(S, id) || (M.gone(S, id) && H.lost ? { why: H.lost } : null) };
   });

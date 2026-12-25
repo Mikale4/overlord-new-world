@@ -17,8 +17,8 @@ export const MENTOR_COL = { base: '#8fd0ff', adv: '#ffc86a', race: '#d0a0ff' };
 const FILTERS = [['all', 'All'], ['now', 'Something to do'], ['new', 'Not met yet'], ['done', 'Taught you']];
 const NOW = new Set(['broken', 'quest', 'test', 'cold']);
 const pass = { all: () => true, now: (m) => NOW.has(m.at), new: (m) => m.at === 'heard', done: (m) => m.taught };
-const ORDER = { test: 0, broken: 0.5, quest: 1, cold: 2, tomorrow: 3, heard: 4, wait: 5, lack: 6, barred: 7, refuse: 8, never: 8.5, done: 9 };
-const chip = (m) => (m.lost ? 'Lost' : { test: 'Ready to test you', quest: 'Has an errand', broken: 'Needs your help', cold: 'Wants to know you better', tomorrow: 'Test again tomorrow', heard: 'Not met yet', wait: 'More to teach later', lack: 'Not yet', barred: 'Closed to you', never: 'Will never teach you', refuse: 'Turned you away', done: 'Taught you all' }[m.at]);
+const ORDER = { test: 0, broken: 0.5, quest: 1, cold: 2, heard: 4, wait: 5, lack: 6, barred: 7, refuse: 8, never: 8.5, done: 9 };
+const chip = (m) => (m.lost ? 'Lost' : { test: 'Ready to test you', quest: 'Has an errand', broken: 'Needs your help', cold: 'Wants to know you better', heard: 'Not met yet', wait: 'More to teach later', lack: 'Not yet', barred: 'Closed to you', never: 'Will never teach you', refuse: 'Turned you away', done: 'Taught you all' }[m.at]);
 
 // Where to find them and when, in words.
 const whereText = (m) => `${esc(m.where)}${m.map !== 'land' ? (REGIONS[m.map] ? ` (${esc(REGIONS[m.map].name)})` : '') : m.x != null ? `, at ${Math.round(m.x)}, ${Math.round(m.z)}` : ''}.${m.hours ? ` Usually to be found there ${esc(m.hours)}.` : ''}`;

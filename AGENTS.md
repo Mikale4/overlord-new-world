@@ -126,11 +126,15 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Every mentor's test can be tried again at once (#399).** Asked whether all should be as Crispin's; owner: "yes, let every mentor let you try again right
+  away". The state 'tomorrow' is gone from sim/mentors.js `standing`; 191 of their lines on failing said to wait and were rewritten (a test in
+  tests/mentors.test.mjs keeps it so). A duel test puts HP, MP and SP back as they were before it (mentortalk.js `duel`), or a second try would begin at 1 HP.
+  Trying still pays its 1 trust once a day. Challenges (attacking a mentor) are another thing and stay once a day.
 - **The Poltergeist's last test is a different game (#398).** Owner: "the final test for the poltergeist true awakening is very annoying...", then "maybe
   the minigame should be different". It was the shooting test at its last level (a careful player passed 48%, one who tapped right on the plates 0%). Now
   `stairs` (sim/puzzles.js `Stairs`, ui/trials/stairs.js): his tray of eleven glasses down the back stairs of his dream, by memory, no clock. A row of
-  data/mentors.js may name another test for the awakening (`last`); `testOf(id, tier)` is the one place that answers. `againAtOnce` (sim/mentors.js): tests
-  that need no waiting for the next day, this one only so far. His first test is still the shooting: its marks are red-rimmed plates and what must be
+  data/mentors.js may name another test for the awakening (`last`); `testOf(id, tier)` is the one place that answers. (Since #399 no test
+  makes you wait.) His first test is still the shooting: its marks are red-rimmed plates and what must be
   spared blue-rimmed ones, as he says (`SPARE` in ui/trials/field.js); and a shot that covers a mark and a bird takes the mark, for every mentor.
 - **Mentors on the Chronicle's map (#397).** Owner: "mentors should appear on the chronicle map too once discovered". ui/mentorpage.js `mentorsToFind` (here:
   with a spot on the borderlands; far: by the land whose road leads there), `mentorStar`, `mentorAbout`; drawn and picked in ui.js `tab_chronicle` (keys

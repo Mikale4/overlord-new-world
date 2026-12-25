@@ -19,21 +19,25 @@
   "auto": {
    "meta": {
     "life": "Lmy2fakzous3ww",
-    "lifeN": 5,
+    "lifeN": 14,
+    "ended": {
+     "day": 1,
+     "how": "Killed by Greymuzzle"
+    },
     "diff": "insane",
     "name": "Mihe",
-    "lvl": 1,
+    "lvl": 2,
     "race": "Ghost",
     "date": "1st of the Lower Fire Month",
-    "time": "10:00 am",
+    "time": "11:26 am",
     "day": 1,
-    "real": 1798169001740,
+    "real": 1798169148752,
     "place": "Re-Estize Borderlands",
-    "ver": "my2fe9l89de162"
+    "ver": "my2fhf0we05c41"
    },
-   "ver": "my2fe9l89de162",
-   "real": 1798169001740,
-   "dsha": "8c762479cc450adc5006a6271868a6785b916b48"
+   "ver": "my2fhf0we05c41",
+   "real": 1798169148752,
+   "dsha": "750b15b52b7a20544ef663ef4a9a7100f120fbe4"
   },
   "auto2": {
    "meta": {

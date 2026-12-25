@@ -60,15 +60,24 @@ test('the story\'s companions: the first nine come to a hundred, every step afte
   for (const [who, l] of Object.entries(FOLLOWS)) {
     for (const k of l) assert.ok(TREE_CLASSES[k], `${who}: ${k}`);
     assert.equal(cost(l.slice(0, 9)), 100, who);
-    assert.equal(cost(l), { clementine: 115, hamsuke: 130 }[who] || 100, who);
+    assert.equal(cost(l), { clementine: 115, hamsuke: 145 }[who] || 100, who);
     l.forEach((k, i) => { const T = TREE_CLASSES[k].tree; if (T.up) assert.ok(l.slice(0, i).includes(T.up), `${who}: ${k} before ${T.up}`); });
     for (const side of ['job', 'race']) {
       const mine = l.map((k) => TREE_CLASSES[k].tree).filter((T) => (T.side === 'kin' ? 'race' : T.side) === side);
-      const two = who === 'hamsuke' && side === 'job' ? 2 : 1; // (Hamsuke may go the Warrior's road or the Martial Artist's: one of them, as anyone)
-      assert.equal(mine.filter((T) => T.step === 'wake').length, two, `${who}: ${side}`);
+      const two = who === 'hamsuke' && side === 'job' ? 2 : 1; // (Hamsuke may go the Warrior's road or the whole of the Martial Artist's: one of them, as anyone)
+      assert.equal(mine.filter((T) => T.step === 'wake').length, two === 2 ? 4 : 1, `${who}: ${side}`);
       assert.equal(new Set(mine.filter((T) => T.step !== 'base').map((T) => T.root)).size, two, `${who}: advancements of one base (${side})`);
     }
   }
+  // Martial Artist is hers as it is anyone's: the base opens all three of its advancements, and each its own awakening
+  const T = TREE.job.jb_martial, h = CH.newCharacter({ id: 'hamsuke', name: 'Hamsuke', race: 'human', sex: 'f' });
+  Object.assign(h, { monster: 'hamsuke', story: 'hamsuke', fixedKit: true });
+  const up = (k, n) => { for (let i = 0; i < n; i++) { h.pendingLevels = 1; assert.ok(CH.addClassLevel(h, k), `${k} ${i + 1}`); } }, open = () => { h.pendingLevels = 1; return CH.levelChoices(h).filter((x) => x.ok).map((x) => x.id); };
+  up('jb_martial', 15);
+  for (const [a] of T.adv) assert.ok(open().includes(a), a);
+  for (const [a, w] of T.adv) { up(a, 10); assert.ok(open().includes(w), w); }
+  up('jw_titan', 5);
+  assert.ok(!open().some((k) => /^j[aw]_/.test(k)), 'one awakening, and no other base\'s advancements');
   for (const [who, l] of [...Object.entries(ROADS), ...Object.entries(KIND_SETS)]) for (const k of l) assert.ok(CLASSES[k], `${who}: ${k}`);
 });
 

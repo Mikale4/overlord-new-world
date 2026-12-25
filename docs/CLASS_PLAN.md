@@ -556,13 +556,13 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
 - **Story companions follow the same rules as players and created characters** (the owner's rule): several maxed base classes, advancements
   from one base only (all three may be mastered), one true awakening, one race line. They get only classes that make sense for them, in a
   fixed set that comes to exactly 100. **The player still chooses which of those classes each level goes into** (the owner's rule).
-- Every build below is 100 (Hamsuke, with two roads to choose from, can take any 100 of 130): the race line 15 + 10 + 5, the job line 15 + 10 + 10 + 5, and two more bases of 15. (All approved.)
+- Every build below is 100 (Hamsuke, with two roads to choose from, can take any 100 of 145): the race line 15 + 10 + 5, the job line 15 + 10 + 10 + 5, and two more bases of 15. (All approved.)
   Hamsuke's and Zenberu's race lines use the names their races' classes have today, at the new sizes; Imina, half elf, takes the Elf line.
   | Who | Race line | Job line | Other bases |
   |---|---|---|---|
   | Brain | Human, Survivor, Immortal | Swordsman; Samurai + Duelist; Sword Saint | Warrior, Thief |
   | Clementine | Human, Champion, Heroine | Thief; Assassin + Phantom Thief (she stole the Crown of Wisdom); Nightblade | Swordsman, Warrior, **Cleric** (the owner's choice: in *Mass for the Dead* another timeline's Clementine is a saint; 115 levels to choose from, so the player leaves 15 out) |
-  | Hamsuke | Magical Beast, Warbeast, Elder Beast | Warrior; Warlord + Berserker; Conqueror (she ruled the south of the forest) | Knight, Druid, or (the owner's word) Martial Artist, Monk, Enlightened One in the Warrior's place: she fights bare-pawed |
+  | Hamsuke | Magical Beast, Warbeast, Elder Beast | Warrior; Warlord + Berserker; Conqueror (she ruled the south of the forest) | Knight, Martial Artist; or (the owner's word) Martial Artist in the Warrior's place, the whole of it: Monk, Brawler and Grappler, and one of their awakenings. She fights bare-pawed |
   | Zenberu | Lizardman Warrior, Lizardman Champion, Lizardman Elder | Martial Artist; Monk + Brawler; Enlightened One | Warrior, Ranger |
   | Hekkeran | Human, Survivor, Immortal | Warrior; Weapon Master + Warlord; Thousand Arms | Swordsman, Thief |
   | Imina | Elf, Wood Elf, Forest Queen | Ranger; Sharpshooter + Beast Tamer; Skypiercer | Thief, Druid |

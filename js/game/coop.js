@@ -1,6 +1,7 @@
 import * as LS from './localsave.js';
 import { claimWorld, checkpoint } from './worldsession.js';
 import { member, resumeWorld } from './worldresume.js';
+import { servants, takeWorld } from './coopoff.js';
 // Co-op worlds: up to ten players in one world, each with their own character (docs/ONLINE.md).
 //
 // How it runs: the player who opens the world is its host. Their game runs the world as in solo (the clock, the
@@ -117,6 +118,7 @@ export class Coop {
     this.trade = new CoopTrade(g, this);
     this.wanted = new CoopWanted(g, this); // players on the wanted posters, and the hunts for them (game/coopwanted.js)
     this.keep = new CoopKeep(g, this); // each member's character, kept by the world for their other devices (game/coopkeep.js)
+    globalThis.window?.addEventListener?.('online', () => { this.offNext = performance.now() + 3000; setTimeout(() => this.sendOffline(), 3000); });
     this.on('say', (from, m) => { const text = clean(m.text, 200); if (text) this.chatLine({ from: `${this.nameOf(from)} (to you)`, text }); });
   }
   get online() { return !!this.role; }
@@ -167,6 +169,107 @@ export class Coop {
     const S = store.json(P + 'coop_' + id);
     return S && resumeWorld(S, this.me()?.key, localStorage, store.json);
   }
+  // ------------------------------------------------------------------ one of your own worlds, with no connection
+  // (docs/ONLINE.md "Play offline") A world you made can be played from this device's copy while nothing can be reached.
+  // The copy is marked, in its own save (S.coop.off = { at, t, solo, mine }: since when, and at what time of the world, it
+  // holds progress the server has not, and who served you then: coopoff.js); the mark goes once that progress is up there. A session that loses the server
+  // while hosting is marked the same way (saveFailed), without `solo`.
+  mine(S) { const k = this.me()?.key; return !!k && S?.coop?.founder === k && member(S.coop, k); }
+  // The world you are playing offline now, or null.
+  get offline() { return !this.role && this.world?.off ? this.world : null; }
+  markOff(S = this.g.S, solo = false) {
+    const W = S?.coop;
+    if (!W) return;
+    W.off ||= { at: Date.now(), t: S.t, mine: servants(S) };
+    if (solo) W.off.solo = 1;
+  }
+  // (a copy on this device that is not being played: its mark set or taken off)
+  markSaved(id, on) {
+    const P = this.g.savePrefix() + 'coop_' + id, S = store.json(P), meta = store.json(P + '_meta');
+    if (!S?.coop) return;
+    if (on) this.markOff(S); else delete S.coop.off;
+    if (!store.set(P, JSON.stringify(S))) return;
+    if (meta?.coop) { if (on) meta.coop.off = 1; else delete meta.coop.off; store.set(P + '_meta', JSON.stringify(meta)); }
+  }
+  // Open the copy: as it was saved, hosted by nobody. False if it can't be.
+  playOffline(id) {
+    const g = this.g, S = this.savedWorld(id);
+    if (PREVIEW || !this.mine(S)) return false;
+    this.markOff(S, true);
+    if (g.loadState(S) === false) return false;
+    g.save(g.coopSlot(), true);
+    this.offNext = performance.now() + 20000; this.offTold = this.offHeld = null;
+    return true;
+  }
+  // From playing offline to hosting, where you stand: the server's hold on the world taken, and your copy sent up in
+  // place of what it kept, unless someone else has saved the world since (worldsession.js standing). Resolves with
+  // null once it is open; { active } when someone is playing it; { ask, … } when you must choose which to keep
+  // (choice: your answer). Throws when nothing can be reached, and you play on as you were.
+  async goOnline(choice = null) {
+    const g = this.g, S = g.S;
+    if (!this.offline || this.going) return null;
+    this.going = true;
+    let session = null;
+    try {
+      await this.finishing;
+      session = await claimWorld(g, S, this.edits(), { live: true, choice });
+      if (session?.active || session?.ask) return session;
+      if (g.S !== S || this.role) { await session?.release(); return null; }
+      await this.openHost(session);
+      return null;
+    } catch (e) {
+      session?.release?.().catch(() => {});
+      throw e;
+    } finally { this.going = false; }
+  }
+  // While you play offline: every so often, and as soon as the browser says the connection is back, whether the world
+  // can go online again (only while you are walking about, with nothing open). Someone else's version, or someone
+  // playing it now, is said once: what to do about it is yours to choose (the bar at the top: ui/coopui.js).
+  tickOffline() {
+    const g = this.g, now = performance.now();
+    if (!(now > (this.offNext ??= now + 20000)) || this.going) return;
+    this.offNext = now + 5000;
+    if (globalThis.navigator?.onLine === false || !g.cloud?.account || !this.world.founder.startsWith('a:')) return;
+    if (g.mode !== 'explore' || g.tomb || g.court || g.stage || g.scenes?.active || g.ui?.modal) return;
+    if (this.offTold === 'ask') return;
+    this.offNext = now + (this.offTold ? 120000 : 45000);
+    this.goOnline().then((r) => {
+      // (the server may still hold the world for this device's own last session, for up to 45 seconds: not said yet)
+      const held = r?.active && !(now - (this.offHeld ??= now) > 50000);
+      if (!r?.active) this.offHeld = null;
+      const say = r?.ask ? 'ask' : r?.active && !held ? 'active' : null;
+      if (!say || this.offTold === say || !this.offline) return;
+      this.offTold = say;
+      g.ui.toast?.(say === 'ask' ? `You are back online, but someone else played ${this.world.name} while you were offline. Press "Playing offline" to choose which version to keep.`
+        : `You are back online, and someone else is playing ${this.world.name} right now. Press "Playing offline" to join them.`, 12000);
+    }).catch((e) => console.info('Still offline:', e?.message || e));
+  }
+  // At the title screen, back online: the progress of worlds you played offline goes up without your opening them.
+  // One that someone is playing, or has saved since, is left for you (Play asks).
+  sendOffline() {
+    const g = this.g, key = this.me()?.key;
+    if (PREVIEW || this.sending || this.role || g.S || !g.cloud?.account || !key || globalThis.navigator?.onLine === false) return null;
+    const todo = this.worlds().filter((w) => w.meta.coop.off && w.meta.coop.founder === key);
+    if (!todo.length) return null;
+    this.sending = true;
+    const was = this.finishing;
+    return (this.finishing = (async () => {
+      await was;
+      for (const w of todo) {
+        if (g.S || this.role) break;
+        const S = this.savedWorld(w.id);
+        if (!S?.coop.off || !S.coop.persistent) continue;
+        const s = await claimWorld(g, S, undefined, { real: this.savedReal(w.id) });
+        if (!s || s.active || s.ask) continue;
+        if (!s.ours) { await s.release(); continue; }
+        await s.finish(checkpoint(S));
+        if (g.S?.coop?.id === w.id) continue; // (opened meanwhile: that game sends its own)
+        this.markSaved(w.id, false);
+        g.ui?.toast?.(`Back online: what you did offline in ${w.name} is saved online now.`, 7000);
+      }
+    })().catch((e) => console.info('Offline progress waits:', e?.message || e)).finally(() => { this.sending = false; }));
+  }
+
   // A new co-op world: made as a new game is (Game.newGame), then opened for others.
   newWorld(name) {
     const me = this.me();
@@ -209,7 +312,7 @@ export class Coop {
       h.close(); this.reset(); throw e;
     }
     this.session = session;
-    if (!session) g.ui.toast?.("Local world. Progress only syncs while connected.", 6000);
+    if (!session) { delete W.off; g.ui.toast?.("Local world. Progress only syncs while connected.", 6000); }
     else this.noteWorld(); // (on your account's list of shared worlds, for your other devices: game/worldindex.js)
     this.ready = true;
     if (session) {
@@ -226,6 +329,7 @@ export class Coop {
     this.guild.tick();
     this.base = CS.index(g.S, this.edits());
     g.save?.(g.coopSlot(), true);
+    if (W.off) this.publishWorld(); // (played offline: what you did goes up at once)
     this.sys(`Your world is open. Its code is ${h.code}: give it to the friends you want in.`);
     g.ui.coopChanged?.();
     return h.code;
@@ -288,13 +392,17 @@ export class Coop {
       if (session !== this.session) return;
       const was = this.saveTrouble;
       this.saveTrouble = null; this.landed = null; this.savedAt = Date.now();
-      if (was?.warned) this.g.ui.toast?.('The world is saving to the server again.', 5000);
+      const W = this.world, off = W?.off;
+      if (off) { delete W.off; this.g.save?.(this.g.coopSlot(), true); }
+      if (off?.solo) this.g.ui.toast?.(`You are online again: what you did offline in ${W.name} is saved online, and friends can join.`, 8000);
+      else if (was?.warned) this.g.ui.toast?.('The world is saving to the server again.', 5000);
     } catch (e) { console.error(e); } finally { this.publishing = false; }
   }
   saveFailed(session, cp, e) {
     if (session !== this.session) return;
     const st = e?.status;
     if (st === 401 || st === 403) { this.dropWorld(session, e.message); return; }
+    this.markOff(); // (until one goes through, this device's copy is ahead of the server's)
     if (st === 409) this.lapsed = true; // (turned down: the hold ran out, or a save before this one landed unanswered)
     else if (!st || st >= 500 || st === 429) (this.landed ||= new Set()).add(cp.time); // (no answer: it may have landed)
     const bad = st === 400 ? badCheckpoint(cp, this.meKey) : '';
@@ -310,7 +418,7 @@ export class Coop {
     }
     if (session !== this.session) return false;
     if (r === 'ok') { this.lapsed = false; this.landed = null; return true; }
-    if (r === 'taken') { this.dropWorld(session, 'Someone else saved this world while this one could not reach the server. Rejoin to play on from the newest save.'); return false; }
+    if (r === 'taken') { this.dropWorld(session, 'Someone else saved this world while this one could not reach the server. ' + (this.mine(this.g.S) ? 'Press Play to choose which version to keep.' : 'Rejoin to play on from the newest save.')); return false; }
     if (r === 'busy') {
       this.troubled('the server still holds the world for this session from before; it lets go within a minute.');
       if (Date.now() - this.saveTrouble.since > 180000) this.dropWorld(session, 'The server has held this world for someone else for minutes now. Rejoin to play with them.');
@@ -441,6 +549,14 @@ export class Coop {
         mine = null;
       }
     }
+    // (you played this world of yours offline, and someone else has it open: theirs is the one that goes on)
+    if (local?.coop.off && W.founder === this.meKey && W.persistent) {
+      const day = (t) => Math.floor(t / 86400) + 1;
+      if (!window.confirm(`You played ${W.name} offline on this device, up to Day ${day(local.t)}. The session you are joining is on Day ${day(m.time)}.\n\nOK: join it. The world is as they have it, and what you changed in the world offline is dropped. ${local.player?.name || 'Your character'} keeps the levels, gear and money earned offline.\nCancel: keep your offline version. Press Play once they have closed the world, and choose which version to keep.`)) {
+        this.lost('Your offline version is kept on this device. Press Play once the other player has closed the world to choose which version to keep.');
+        return;
+      }
+    }
     if (mine?.coop.persistent && !W.persistent) return this.lost("This session lacks the shared save. Reload the game.");
     if (!W.persistent && mine && mine.t > m.time + 600) {
       const day = t => Math.floor(t / 86400) + 1;
@@ -480,7 +596,8 @@ export class Coop {
   enter(S, m) {
     const g = this.g, W = m.world;
     S.coop = { ...(S.coop || {}), id: W.id, name: W.name, founder: W.founder, persistent: !!W.persistent, members: W.members, code: W.code };
-    CS.applyWhole(S, m.share);
+    const lost = takeWorld(S, () => { CS.applyWhole(S, m.share); S.t = m.time; });
+    delete S.coop.off; // (the world is this session's from here on)
     this.frieren.reconcile(S); this.rimuru?.reconcile(S); this.trap_trick?.reconcile(S); this.rudeus?.reconcile(S);
     S.t = m.time; this.clock(m.time, true);
     S.lastHour = Math.floor((S.t % 86400) / 3600); // (the hours you were away are not each made up)
@@ -490,6 +607,13 @@ export class Coop {
     g.ui.setScreen?.(null); g.ui.close?.(true);
     g.loadState(S);
     this.started(m);
+    this.tellLost(lost);
+  }
+  // (after offline play: people of yours another player took on meanwhile, coopoff.js takeWorld)
+  tellLost(names) {
+    if (!names?.length) return;
+    const s = names.length > 1, t = `While you were offline, ${names.join(', ')} joined another player, and ${s ? 'are' : 'is'} with them now.`;
+    this.g.journal?.(t, true); this.g.ui.toast?.(t, 9000);
   }
   // In the world, your character made or loaded: from now on what you do to it goes to the host.
   started(m) {
@@ -537,11 +661,14 @@ export class Coop {
       const stale = this.lapsed || Date.now() - (this.savedAt || 0) > 40000;
       this.session = null;
       this.stopPublishing();
-      const cp = checkpoint(g.S, this.edits());
+      const cp = checkpoint(g.S, this.edits()), id = this.worldId, mine = this.mine(g.S);
       this.finishing = (async () => {
         if (stale && await session.renew(landed) === 'taken') throw new Error('Someone else saved the world since.');
         await session.finish(cp);
-      })().catch(e => g.ui.toast('Final world save failed. The last checkpoint is kept. ' + e.message, 9000));
+      })().catch(e => {
+        this.markSaved(id, true);
+        g.ui.toast(`The world's last save did not reach the server (${e.message}) It is kept on this device, and goes up when you next play it here${mine ? '. If someone else has played it by then, you choose which version to keep.' : ', unless someone else has played it by then.'}`, 10000);
+      });
     }
     // (what is let go of is taken first, and told not to call back: closing a link fires its own "lost")
     const conns = [...(this.conns?.values() || [])], conn = this.conn, link = this.link, why = `${this.meName} closed the world.`;

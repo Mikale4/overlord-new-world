@@ -372,6 +372,7 @@ export class Game {
     }
     if (this.S && this.mode !== 'title' && this.mode !== 'create') this.riot?.update(dt);
     if (this.coop?.online) this.coop.update(dt);
+    else if (this.S?.coop?.off && this.mode !== 'title') this.coop?.tickOffline(); // (a world of yours played offline: online again when it can be)
     // (nor for a scene played around you)
     if (this.S?.coop && (this.mode === 'rally' || this.mode === 'cutscene' || this.mode === 'cinema' || this.mode === 'trial')) this.advanceTime(dt * this.coopScale(), { realtime: true, noTick: true });
     this.auras.update(this, dt);
@@ -490,6 +491,7 @@ export class Game {
     this.city = null; this.tomb = null;
     this.world = new World({});
     this.r.clearChunks();
+    this.ui.coopChanged?.(); // (the bar that said you were playing offline)
     this.ui.showTitle();
   }
 
@@ -767,7 +769,7 @@ export class Game {
     if (this.S.life) this.S.saveN = (this.S.saveN || 0) + 1; // a life's saves, counted (Insane: only the latest loads)
     try {
       const data = this.serialize(), P = this.savePrefix();
-      const meta = { ...DF.lifeMeta(this.S), diff: DF.diffId(this.S), name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName(), ver: newVer(), ...(coop ? { coop: { shared: true, id: coop.id, name: coop.name, founder: coop.founder, code: coop.code }, t: this.S.t } : {}) };
+      const meta = { ...DF.lifeMeta(this.S), diff: DF.diffId(this.S), name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName(), ver: newVer(), ...(coop ? { coop: { shared: true, id: coop.id, name: coop.name, founder: coop.founder, code: coop.code, ...(coop.off ? { off: 1 } : {}) }, t: this.S.t } : {}) };
       // (a co-op world: your character goes to the world to keep for your other devices, game/coopkeep.js; this
       // device's storage full or not)
       if (coop) try { this.coop?.keep?.mine(data, !quiet || urgent); } catch (e) { console.error(e); }
@@ -1030,6 +1032,7 @@ export class Game {
     } finally { this.loading = false; }
     this.lastAutosave = Date.now();
     this.loadedAt = performance.now(); // enemies right beside you stand off for a moment (game/entities.js updatePack)
+    this.ui.coopChanged?.(); // (a world played offline says so at the top: ui/coopui.js)
     if (!moved && !filled?.length) this.ui.toast('Loaded.'); // (else a window opens, and it would lie over it)
     for (const [c, r] of bardBack) {
       const who = c === S.player ? 'Your' : `${c.name}'s`, n = r.bard + r.other;

@@ -17,8 +17,9 @@ drawn by `tools/make-icons.cjs`).
   home-screen icons get a small Firefox badge (Android adds it to any shortcut Firefox makes); installed from
   Chrome, the icon has none.
 - Installed, it opens full screen on a phone and in its own window on a computer. The button is not shown there.
-- It keeps every file the game has loaded, so once it has loaded you can play with no connection. Accounts, co-op
-  and saving to your account still need one. While online it always loads the newest version.
+- It keeps every file the game has loaded, so once it has loaded you can play with no connection. Other players, the
+  Ranked Ladder and saving to your account still need one; online worlds you made open with **Play offline** (see
+  The Online screen). While online it always loads the newest version.
 - Saves: on Android and computers the app and the browser share them. On iPhone and iPad the home-screen app keeps
   its own, so sign in or export and import a save to bring a game over.
 - The icon is this game's own: a voxel skull in a gold ring.
@@ -2972,6 +2973,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     way: join it by code while someone hosts it.
     **Local Day** means this browser holds a local copy. Other devices only sync while connected.
     Older campaigns need the creator to publish the intended local copy once. Separate histories cannot merge.
+  - **Play offline.** With no connection, each online world you made has a **Play offline** button in Online. It opens
+    the copy saved on that device, on your own: nobody can join, and the Ranked Ladder is closed until you are back.
+    A bar says "Playing offline"; what you do is saved on the device. Once the connection is back the world goes
+    online again by itself, with everything you did (or press the bar, then **Go online**; or, if you had stopped
+    playing, it goes up from the title screen). If someone else played the world meanwhile, only one version can be
+    kept and you are asked which: yours, theirs, or decide later. Nothing is replaced until you choose. Either way
+    your character keeps the levels, gear and money on that device and the people who serve you, and other players'
+    characters are kept too. Someone you recruited offline whom another player had taken on by then is theirs if you
+    use their version. The device must have opened the game and that world online before. Worlds someone else made
+    can't be played offline.
   - **Clementine** pursues the player who spared her. Older unassigned hunts follow the creator. In an old
     co-op save where she left after three rematches, a creator leading a guild or holding a lair can choose
     **System → Co-op → Restore final rematch**. Older saves did not distinguish a deliberate dismissal from
@@ -6333,7 +6344,7 @@ after gear changes, and no separate aura for remote co-op player avatars. Use th
 
 - Shared co-op storage requires a separate Worker deployment with the WORLDS binding. GitHub Pages alone
   cannot activate it. Device-only hosts use local saves. Abrupt closure can lose changes since the last
-  successful checkpoint. Reconnection reloads the world and cannot resume an in-flight battle turn.
+  successful checkpoint on other devices (the founder's own device puts its newer copy up when it next opens the world). Reconnection reloads the world and cannot resume an in-flight battle turn.
 
 - Rimuru’s overworld hunt animations indicate the matchup. Select Watch for the
   turn-by-turn fight. His Fast graphics fallback simplifies clothing and hair.

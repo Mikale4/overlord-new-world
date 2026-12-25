@@ -126,6 +126,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **"Play offline" for online worlds you made (#396).** Owner: "if im offline (no internet), am i still able to play my online world while offline?", then
+  "yes" to a button that opens the device's copy and uploads it later, with only one version kept if a friend played meanwhile. Design and rules:
+  docs/ONLINE.md "Play offline". New: js/game/coopoff.js (`takeWorld`, `keepPeople`), `standing`/`claimWorld` answers in worldsession.js, `playOffline`,
+  `goOnline`, `tickOffline`, `sendOffline` in coop.js, the button, bar and "Two versions" window in coopui.js. Never replace someone else's checkpoint
+  without the player's choice for that very revision. No change to server/worker.js. Checked in the browser with the connection really cut.
 - **What a round of checks in the running game found (#395).** Owner: "continue your work". 29 mentors whose ground is a house's lot in a town (Old Pim,
   Fluder, Tsaindorcus...) had no star on the map and "at NaN, 2" in the list: `MENTOR_LOTS` (data/mentorspots.js, written by tools/mentorspots.mjs) and
   `groundAt(id)` (data/mentors.js; use it, never `MENTOR_SPOTS[id]`, for a place). Those of the story with no ground (Zenberu, Nfirea, Blue Rose...) are

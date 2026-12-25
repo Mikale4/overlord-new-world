@@ -1001,6 +1001,7 @@ body:has(.bt-order) .autosave-mark { left: auto; right: 52px; bottom: auto; top:
 /* ------------------------------------------------------------------ co-op (game/coop.js, ui/coopui.js) */
 .coopname { position: absolute; left: 0; top: 0; padding: 2px 8px; border-radius: 9px; background: rgba(12, 10, 16, 0.72); border: 1px solid rgba(90, 160, 224, 0.55); color: #cfe6ff; font-size: 12px; white-space: nowrap; pointer-events: none; }
 .coopbar { position: fixed; left: 50%; top: 6px; transform: translateX(-50%); z-index: 31; padding: 3px 12px; border-radius: 12px; font-size: 12px; color: #cfe6ff; background: rgba(12, 18, 30, 0.82); border: 1px solid rgba(90, 160, 224, 0.6); cursor: pointer; white-space: nowrap; }
+.coopbar.off { color: #ffe2a8; border-color: rgba(216, 180, 106, 0.75); background: rgba(34, 26, 12, 0.86); }
 body.inbattle .coopbar { top: auto; bottom: 8px; left: 8px; transform: none; opacity: 0.8; } /* (in a fight the turn order has the top) */
 .coopask { position: fixed; left: 50%; top: 34px; transform: translateX(-50%); z-index: 45; display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 8px; background: linear-gradient(180deg, rgba(24, 30, 44, 0.97), rgba(12, 14, 22, 0.97)); border: 1px solid rgba(90, 160, 224, 0.7); box-shadow: 0 6px 18px rgba(0,0,0,0.5); max-width: 94vw; }
 .coopask { width: max-content; } /* (placed from the middle of the screen, it was never wider than half of it) */
@@ -1114,6 +1115,12 @@ table.pgtop tr.ok td { color: var(--good, #9fd89f); }
 .coop-manage { min-height: 30px; padding: 4px 11px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
 .coop-manage .ic { width: 14px; height: 14px; }
 .coop-hint { margin: 8px 0 0; font-size: 12.5px; padding: 7px 10px; border-radius: 7px; background: rgba(208,80,58,0.08); border: 1px solid rgba(208,80,58,0.3); }
+.coop-nonet { background: rgba(216,180,106,0.1); border-color: rgba(216,180,106,0.45); }
+.coop-nonet[hidden] { display: none; }
+.coop-off { color: var(--gold2); font-weight: normal; }
+.coop-acts { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; }
+.coop-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.coop-two .btn { margin: auto 0 0; }
 .coop-worlds { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .coop-none { margin: 4px 2px; }
 .coop-world { border: 1px solid #3d3226; border-left-width: 3px; border-radius: 10px; overflow: hidden; background: linear-gradient(180deg, rgba(255,240,210,0.05), rgba(0,0,0,0.32)); box-shadow: 0 2px 10px rgba(0,0,0,0.25); }

@@ -897,4 +897,28 @@ the active room. After a crash the last confirmed checkpoint becomes available o
 lease expires. A revision and a per-session secret reject late writes. Live battle turns are not server
 checkpoints. Each member's latest character rides in the checkpoint as `chars` (packed, the newest first while
 they fit in 2.5 MB; `js/game/coopkeep.js`), so it comes back on another device whoever hosts. Device-only worlds and installations without the binding
-keep local co-op. A migrated world refuses to start offline if the server cannot be reached.
+keep local co-op. A shared world opens with no connection only for its founder, with Play offline (below).
+
+### Play offline (#396; `js/game/coopoff.js`, `js/game/worldsession.js`, `js/game/coop.js`, `tests/play_offline.test.mjs`)
+
+Only for the founder, and only on a device that has a copy. No server change: the store keeps the checkpoint as sent.
+
+- **What a checkpoint says.** `real` (when it was made) and `by: { key, name, dev }` (whose hand; `dev` is a random
+  mark of this browser, local storage). Editing one without playing (deleting a character) keeps its old `by`.
+- **What a copy says.** `S.coop.off = { at, t, solo, mine }`: this copy holds progress the server has not. `solo` =
+  played with Play offline (without it: the connection was lost while hosting); `mine` = who served you when it
+  began. Set by `markOff`; gone when a checkpoint goes up or the server's world is laid over it.
+- **Which is newest** (`standing`): `ours` (this browser made the checkpoint and has played on since: the copy goes
+  up), `ask` (someone else saved since, the copy has `off`, and you are the founder), else `theirs`. A checkpoint
+  from before `by` counts as ours if its time is no later than `off.t` (a minute's grace).
+- **`ask`**: `claimWorld` lets the lease go, changes nothing, and returns `{ ask, rev, time, real, by }`. The answer
+  goes back as `choice: { rev, keep }` and counts only for that revision: saved again since, it is asked again.
+- **The people** (`coopoff.js`). `takeWorld` lays the other version over the copy and brings your people along as they
+  are with you (those recruited offline; one you let go stays gone), except someone another player took on
+  meanwhile (`lost`, told to you). `keepPeople` puts those the others took on into your version, unless you took the
+  same one. So nobody is in a party and out in the world at once.
+- **Going online.** `tickOffline` tries every 45 s and about 3 s after the browser's `online` event, only while
+  exploring with nothing open. `sendOffline` does the same from the title screen for worlds not being played, and
+  leaves a world someone has played since alone until you press Play. The server may hold this device's own last
+  lease for up to 45 s, so "someone is playing it" is said only after 50 s.
+- **Joining a session with offline progress** asks first (`welcomed`): the session's world wins, the character stays.

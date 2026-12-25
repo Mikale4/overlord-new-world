@@ -429,6 +429,7 @@ export class UI {
   }
   // The account changed (signed in or out, a save arrived from another device, sync finished): show it on the title.
   accountChanged() {
+    if (['syncing', 'synced'].includes(this.g.cloud?.status)) this.g.coop?.sendOffline?.(); // (worlds played offline go up)
     if (this.g.mode !== 'title' || !this.screen?.dataset.title || this.modal) return;
     this.showTitle();
   }
@@ -3286,7 +3287,7 @@ export class UI {
   }
   tab_system(body) {
     const g = this.g, S = g.S;
-    body.innerHTML = `${S.coop ? `<h3>Co-op world: ${esc(S.coop.name)}</h3><div class="col narrow"><button class="btn primary" data-a="coop">${g.coop.online ? esc(g.coop.statusText()) : 'Co-op and single-player settings'}</button></div>` : ''}<h3>Game</h3><div class="col narrow">
+    body.innerHTML = `${S.coop ? `<h3>Co-op world: ${esc(S.coop.name)}</h3><div class="col narrow"><button class="btn primary" data-a="coop">${g.coop.online ? esc(g.coop.statusText()) : g.coop.offline ? 'Playing offline · go online' : 'Co-op and single-player settings'}</button></div>` : ''}<h3>Game</h3><div class="col narrow">
       <button class="btn" data-a="save">Save game</button><button class="btn" data-a="load" ${S.coop && g.coop.online ? 'disabled' : ''}>Load game</button>
       <button class="btn" data-a="export">Export this game to a file</button>
       <button class="btn" data-a="settings">Settings</button><button class="btn" data-a="help">How to play</button>

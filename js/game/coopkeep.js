@@ -52,6 +52,7 @@ export function ownPart(text) {
   }
   delete S.edits;
   delete S.coopKept;
+  delete S.coop?.off; // (the mark of a copy played offline is that copy's own: game/coop.js markOff)
   return S;
 }
 

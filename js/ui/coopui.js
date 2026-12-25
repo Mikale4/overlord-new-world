@@ -1,4 +1,4 @@
-import { claimWorld, restoreCheckpoint } from '../game/worldsession.js';
+import { claimWorld, restoreCheckpoint, checkpoint } from '../game/worldsession.js';
 import { syncIndex, cached, entry, entryOf, forgetWorld, resumeElsewhere, mergeChars, deleteChars } from '../game/worldindex.js';
 import { putKept, othersKept, whoOf, seenKept, faceOf, keptFace } from '../game/coopkeep.js';
 import { modelForChar } from '../game/entities.js';
@@ -79,6 +79,7 @@ export function installCoopUI(UI) {
       ${signed ? '' : `<div class="row"><label>Your name <input id="coopname" maxlength="20" value="${esc(me?.name || '')}" placeholder="what others see"></label>${me ? '' : '<small class="muted">Sign in on the title screen to use your account\'s name and to play shared worlds.</small>'}</div>`}
       <div class="coop-sec"><h3>Your worlds</h3><button class="btn coop-manage${manage ? ' on' : ''}" data-manage>${manage ? icon('check') + 'Done' : icon('gear') + 'Manage'}</button></div>
       ${manage ? '<p class="muted coop-hint">Delete a character to remove it from that world for good, on all your devices. The world, and other players\' characters in it, stay. A world with none of your characters left comes off your list.</p>' : ''}
+      <p class="coop-hint coop-nonet" data-nonet hidden></p>
       <div class="coop-worlds" data-worlds></div>
       <div class="coop-sec"><h3>Start or join</h3></div>
       <div class="coop-start">
@@ -94,7 +95,7 @@ export function installCoopUI(UI) {
       </div>
       <div class="coop-sec"><h3>Open worlds</h3></div>
       <div data-list class="coop-worlds"></div>
-      <p class="fine">Shared worlds are saved online for every member (signed in); local worlds live on the devices that play them and only sync while connected. Play joins whoever is hosting a world, or opens it from its last save. Your browsers connect to each other directly (WebRTC); the free PeerJS service only introduces you, and open worlds are listed on free public MQTT services (a world's name, its host's name and how many are in it, nothing else). Like any game played this way, the players in your world can see your IP address. Some school, work or mobile networks block these connections.${isLocal() ? ' (Test mode: this browser only.)' : ''}</p>
+      <p class="fine">Shared worlds are saved online for every member (signed in); local worlds live on the devices that play them and only sync while connected. Play joins whoever is hosting a world, or opens it from its last save. With no internet, worlds you made have Play offline. Your browsers connect to each other directly (WebRTC); the free PeerJS service only introduces you, and open worlds are listed on free public MQTT services (a world's name, its host's name and how many are in it, nothing else). Like any game played this way, the players in your world can see your IP address. Some school, work or mobile networks block these connections.${isLocal() ? ' (Test mode: this browser only.)' : ''}</p>
       <div class="row"><button class="btn" data-close>Back</button></div>`, { onClose: () => { Dir.stopBrowse(); Dir.onChange = null; } });
     const name = () => {
       if (signed) return C.me();
@@ -167,6 +168,12 @@ export function installCoopUI(UI) {
       if (!f) throw new Error('No face kept for ' + c.name);
       return modelForChar({ id: f.id || 'pv_' + c.who, race: f.race, sex: f.sex, look: f.look || {}, equip: f.eq || {}, classes: {}, bodyAs: f.bodyAs, form: f.form || null, monster: f.monster || null, preset: f.preset || null });
     };
+    // (your own row's buttons: with no connection, a world you made is played from this device's copy: game/coop.js playOffline)
+    const playBtns = (w) => {
+      const play = (cls) => `<button class="btn${cls}" data-play="${esc(w.id)}">Play</button>`;
+      if (!noNet() || !C.mine(w.S)) return play(' primary');
+      return `<div class="coop-acts"><button class="btn primary" data-offl="${esc(w.id)}">Play offline</button>${navigator.onLine === false ? '' : play('')}</div>`;
+    };
     const charRow = (w, c, first) => {
       const sub = [`Lv ${c.lvl}`, c.day ? `Day ${c.day}` : '', c.real > 1 ? this.ago(c.real) : ''].filter(Boolean).join(' · ');
       const lvl = `data-name="${esc(c.name)}" data-lvl="${c.lvl}"`;
@@ -174,7 +181,7 @@ export function installCoopUI(UI) {
         ? (c.own ? `<button class="btn danger" data-delown="${esc(w.id)}" ${lvl}>${icon('trash')}Delete</button>`
           : w.kind === 'far' ? `<button class="btn danger" data-delfar="${esc(w.id)}" data-who="${esc(c.who)}" ${lvl}>${icon('trash')}Delete</button>`
           : `<button class="btn danger" data-delc="${esc(w.id)}" data-who="${esc(c.who)}" ${lvl}>${icon('trash')}Delete</button>`)
-        : c.own ? `<button class="btn primary" data-play="${esc(w.id)}">Play</button>`
+        : c.own ? playBtns(w)
         : w.kind === 'far' ? `<button class="btn${first ? ' primary' : ''}" data-far="${esc(w.id)}" data-who="${esc(c.who)}">Play</button>`
         : `<button class="btn" data-as="${esc(w.id)}" data-who="${esc(c.who)}">Play</button>`;
       return `<div class="coop-char${c.own ? ' own' : ''}"><span class="coop-av" data-face="${faced.push(c) - 1}" style="--h:${hue(c.who)}">${esc((String(c.name || '?').trim()[0] || '?').toUpperCase())}</span>
@@ -184,7 +191,7 @@ export function installCoopUI(UI) {
       const [tag, cls] = tags[w.kind];
       // (the world's difficulty, from this device's save of it; Normal goes unsaid)
       const df = w.S && DF.diffId(w.S) !== 'normal' ? DF.diffName(w.S) : '';
-      const meta = [`<span class="coop-tag ${cls}">${tag}</span>`, df ? `<b>${esc(df)}</b>` : '', w.founder ? `by ${esc(w.founder)}` : '', w.code ? `code <b class="coop-cd">${esc(w.code)}</b>` : ''].filter(Boolean).join(' · ');
+      const meta = [`<span class="coop-tag ${cls}">${tag}</span>`, df ? `<b>${esc(df)}</b>` : '', w.founder ? `by ${esc(w.founder)}` : '', w.code ? `code <b class="coop-cd">${esc(w.code)}</b>` : '', w.S?.coop.off ? '<b class="coop-off">offline progress, goes up when you are back online</b>' : ''].filter(Boolean).join(' · ');
       const rows = w.chars.length ? w.chars.map((c, i) => charRow(w, c, i === 0)).join('')
         : w.kind === 'far' ? `<div class="coop-char empty"><div class="coop-who"><small>No character of yours is kept here yet.</small></div>${manage
           ? `<button class="btn danger" data-delfar="${esc(w.id)}">${icon('trash')}Remove</button>` : `<button class="btn primary" data-far="${esc(w.id)}">Play</button>`}</div>`
@@ -193,10 +200,15 @@ export function installCoopUI(UI) {
       return `<div class="coop-world kind-${w.kind}"><div class="coop-wh">${icon(w.kind === 'local' ? 'home' : 'castle')}<div class="coop-wt"><b>${esc(w.name)}</b><small>${meta}</small></div></div><div class="coop-chars">${rows}</div></div>`;
     };
     const box = m.querySelector('[data-worlds]');
+    // (can anything be reached? not when the browser says so, the save service does not answer, or Play just failed for it)
+    const noNet = () => navigator.onLine === false || (signed && g.cloud.status === 'offline') || Date.now() - (this.coopNoNet || 0) < 120000;
     const paint = () => {
       if (!box?.isConnected) return;
-      const all = worldsOf();
+      const all = worldsOf(), gone = noNet(), own = all.some((w) => w.S && C.mine(w.S));
       faced = [];
+      const say = m.querySelector('[data-nonet]');
+      say.hidden = !gone;
+      say.innerHTML = gone ? `<b>No connection.</b> ${own ? 'Worlds you made can be played offline from the copy on this device. What you do goes online when you are back. ' : ''}Worlds other players made need a connection.` : '';
       box.innerHTML = all.length ? all.map(card).join('') : '<p class="muted coop-none">No worlds yet. Make one below, or join a friend\'s with their code.</p>';
       for (const av of box.querySelectorAll('.coop-av[data-face]')) {
         const c = faced[+av.dataset.face];
@@ -207,6 +219,7 @@ export function installCoopUI(UI) {
         if (!addFace(cv, () => bust(c), c.who)) { cv.remove(); break; }
       }
       this.bind(box, '[data-play]', playOwn);
+      this.bind(box, '[data-offl]', (d) => { if (name()) this.coopPlayOffline(d.offl); });
       this.bind(box, '[data-as]', playAs);
       this.bind(box, '[data-far]', playFar);
       this.bind(box, '[data-delown]', delOwn);
@@ -305,6 +318,8 @@ export function installCoopUI(UI) {
       });
     };
     paint();
+    const net = () => { if (navigator.onLine) this.coopNoNet = 0; if (this.modal === m) paint(); else for (const e of ['online', 'offline']) window.removeEventListener(e, net); };
+    for (const e of ['online', 'offline']) window.addEventListener(e, net);
 
     this.bind(m, '[data-new]', () => {
       if (!name()) return;
@@ -323,7 +338,7 @@ export function installCoopUI(UI) {
 
   // Open one of your co-op worlds and host it.
   // want: the mark of one of your characters the world keeps, to play it (Online, Play as).
-  P.resumeSharedWorld = async function resumeSharedWorld(id, retry = false, deadline = Date.now() + 65000, want = null) {
+  P.resumeSharedWorld = async function resumeSharedWorld(id, retry = false, deadline = Date.now() + 65000, want = null, choice = null) {
     const g = this.g, C = g.coop, S = C.savedWorld(id);
     if (!S) {
       // (never had here: from your account's list of shared worlds)
@@ -337,8 +352,11 @@ export function installCoopUI(UI) {
       if (retry) await new Promise(resolve => setTimeout(resolve, 1600));
       if (this.modal !== m) return;
       const seen = seenKept(S, C.me()?.key); // (before the checkpoint is laid over this device's save)
-      const session = await claimWorld(g, S);
+      const session = await claimWorld(g, S, undefined, { real: C.savedReal(id), choice });
       if (this.modal !== m) { await session?.release?.(); return; }
+      this.coopNoNet = 0;
+      // (you played it offline, and someone else has saved it since: which of the two?)
+      if (session?.ask) return this.coopTwoVersions(S, session, (keep) => this.resumeSharedWorld(id, false, Date.now() + 65000, want, { rev: session.rev, keep }), () => this.openCoop());
       if (session?.active) return this.coopJoin(session.code, null, id, false, deadline, want);
       // The character the world kept for you, from the device you last played it on (game/coopkeep.js chooseKept),
       // as joining a host offers it: a newer save of this one, or another character of yours (you choose); or the
@@ -350,7 +368,9 @@ export function installCoopUI(UI) {
         if (pick) {
           const K = pick.S;
           K.coop = { ...(K.coop || {}), ...S.coop };
-          restoreCheckpoint(K, session.snapshot);
+          // (the world under the character: the server's, or this device's own when that is the newer: worldsession.js)
+          restoreCheckpoint(K, session.ours ? checkpoint(S) : session.snapshot);
+          if (session.ours && S.coop.off) K.coop.off = S.coop.off;
           for (const [k, r] of Object.entries(S.coopKept || {})) putKept(K, k, r);
           if (pick.left) putKept(K, key, pick.left);
           play = K;
@@ -360,11 +380,59 @@ export function installCoopUI(UI) {
       if (want && whoOf(play) !== want) this.toast('That character is no longer kept in this world.', 6000);
       this.close(true); Dir.stopBrowse(); this.setScreen(null);
       if (g.loadState(play) === false) { await session?.release(); return; }
+      C.tellLost(session?.lost);
       if (play !== S) this.toast(`${play.player.name} is back: the world kept your character from your last time here.`, 8000);
       this.coopHost(true, session);
     } catch (e) {
+      if (e?.code === 'unavailable') this.coopNoNet = Date.now();
       if (this.modal === m) this.openCoop(e.message);
     }
+  };
+  // ---- one of your own worlds with no connection (game/coop.js playOffline, goOnline)
+  P.coopPlayOffline = function coopPlayOffline(id) {
+    const g = this.g, C = g.coop;
+    if (!C.mine(C.savedWorld(id))) { this.toast('That world\'s save could not be read on this device.'); return; }
+    this.close(true); Dir.stopBrowse(); this.setScreen(null);
+    if (!C.playOffline(id)) { if (!g.S) g.toTitle(); return; }
+    this.toast(`Playing ${g.S.coop.name} offline, on your own. What you do is saved on this device and goes online when you are back.`, 8000);
+  };
+  // Two versions of a world you made: this device's, played offline, and the one someone else has saved online since.
+  // V: claimWorld's `ask`; done(keep): keep yours (true) or take theirs; later(): neither, for now.
+  P.coopTwoVersions = function coopTwoVersions(S, V, done, later) {
+    const by = V.by, me = this.g.coop.me()?.key, who = !by?.name ? 'Another player' : by.key === me ? 'You, on another device' : by.name;
+    const at = (t) => `Day ${Math.floor(t / 86400) + 1}, ${fmtClock(t)}`;
+    const m = this.open('small', `<h2>Two versions of ${esc(S.coop.name)}</h2>
+      <p>${esc(who)} played this world while you were offline. Only one version can be kept.</p>
+      <div class="coop-two">
+        <div class="coop-panel"><b>${icon('home')}Yours, played offline</b><small>${esc(at(S.t))}<br>on this device</small><button class="btn" data-keep>Keep mine</button></div>
+        <div class="coop-panel"><b>${icon('castle')}${by?.key === me ? 'From your other device' : 'Theirs'}</b><small>${esc(at(V.time))}<br>${V.real ? `saved online ${esc(this.ago(V.real))}` : 'saved online'}</small><button class="btn" data-take>Use this one</button></div>
+      </div>
+      <p class="muted">The version you don't keep is gone for good: its people, places and story as they stood. Either way, ${esc(S.player?.name || 'your character')} keeps the levels, gear and money on this device, and the people who serve you stay with you. Other players' characters are kept too.</p>
+      <div class="row"><button class="btn" data-later>Decide later</button></div>`);
+    this.bind(m, '[data-keep]', () => { if (window.confirm(`Keep your offline version (${at(S.t)})? The online version (${at(V.time)}) is replaced for everyone in this world.`)) done(true); });
+    this.bind(m, '[data-take]', () => { if (window.confirm(`Use the online version (${at(V.time)})? What you changed in the world offline (up to ${at(S.t)}) is dropped.`)) done(false); });
+    this.bind(m, '[data-later]', later);
+  };
+  // From the co-op panel, or by itself (Coop.tickOffline): host the world you are playing offline.
+  P.coopGoOnline = function coopGoOnline(choice = null) {
+    const g = this.g, C = g.coop, S = g.S, id = S?.coop?.id;
+    if (!C.offline) return;
+    if (['battle', 'rally'].includes(g.mode)) { this.toast('Finish this fight first.'); return; }
+    this.toast('Going online…');
+    C.goOnline(choice).then((r) => {
+      if (g.S !== S || C.online) return;
+      const reopen = () => { this.close(true); g.save(g.coopSlot(), true); g.toTitle(); };
+      if (r?.ask) return this.coopTwoVersions(S, r, (keep) => {
+        if (keep) { this.close(); return this.coopGoOnline({ rev: r.rev, keep }); }
+        reopen(); this.resumeSharedWorld(id, false, Date.now() + 65000, null, { rev: r.rev, keep });
+      }, () => this.close());
+      if (!r?.active) return;
+      const m = this.open('small', `<h2>${esc(S.coop.name)} is open</h2>
+        <p>Someone is playing this world online right now. (If it was you a moment ago, wait a minute: the server lets go of a session that lost its connection.)</p>
+        <div class="row"><button class="btn primary" data-join>Join them</button><button class="btn" data-stay>Keep playing offline</button></div>`);
+      this.bind(m, '[data-join]', () => { reopen(); this.resumeSharedWorld(id); });
+      this.bind(m, '[data-stay]', () => this.close());
+    }).catch((e) => this.toast(`Still offline: ${e?.message || e} Your progress is safe on this device.`, 7000));
   };
   // A shared world this device has never had (game/worldindex.js): its last checkpoint with the character the world
   // kept for you (game/coopkeep.js), hosted from here; or the session someone has open, joined; or, with no
@@ -504,6 +572,7 @@ export function installCoopUI(UI) {
         return;
       }
       this.close(true);
+      if (/reach the service/.test(e.message || '')) this.coopNoNet = Date.now();
       this.openCoop(e.message || String(e));
     }).finally(() => clearTimeout(timer));
   };
@@ -524,23 +593,27 @@ export function installCoopUI(UI) {
   P.coopChanged = function coopChanged() {
     const g = this.g, C = g.coop;
     let bar = this.coopBar;
-    document.body.classList.toggle('coop', C.online);
-    if (!C.online) { bar?.remove(); this.coopBar = null; this.chatBox?.remove(); this.chatBox = null; return; }
+    const off = !!C.offline;
+    document.body.classList.toggle('coop', C.online || off);
+    if (!C.online) { this.chatBox?.remove(); this.chatBox = null; }
+    if (!C.online && !off) { bar?.remove(); this.coopBar = null; return; }
     if (!bar) {
       bar = this.coopBar = el('div', 'coopbar');
       bar.onclick = () => this.openCoopPanel();
       this.root.appendChild(bar);
     }
-    bar.textContent = C.statusText();
+    bar.classList.toggle('off', off);
+    bar.textContent = off ? 'Playing offline' : C.statusText();
   };
   P.openCoopPanel = function openCoopPanel() {
     const g = this.g, C = g.coop, W = g.S?.coop;
     if (!g.S) return;
     if (g.mode === 'explore') g.mode = 'menu';
     const people = C.online ? C.roster() : [];
-    const m = this.open('coop', `<h2>${esc(W?.name || 'Co-op')} <small>${C.online ? esc(C.statusText()) : 'not online'}</small></h2>
+    const m = this.open('coop', `<h2>${esc(W?.name || 'Co-op')} <small>${C.online ? esc(C.statusText()) : C.offline ? 'playing offline' : 'not online'}</small></h2>
       ${C.online ? `<p>${C.host ? `Your world is open. Its code is <b class="code">${esc(C.code)}</b>: give it to the friends you want in.` : `In ${esc(C.hostName || 'the host')}'s world.`}</p>
-      <h3>Here now</h3><div class="col">${people.map((p) => `<div class="pcard"><b>${esc(p.name)}</b>${p.you ? ' <small>(you)</small>' : ''}${p.host ? ' <small>host</small>' : ''}</div>`).join('')}</div>` : '<p class="muted">You are playing this co-op world alone. Open it to let its other members in.</p>'}
+      <h3>Here now</h3><div class="col">${people.map((p) => `<div class="pcard"><b>${esc(p.name)}</b>${p.you ? ' <small>(you)</small>' : ''}${p.host ? ' <small>host</small>' : ''}</div>`).join('')}</div>` : C.offline ? `<p>You are playing this world from the copy on this device. ${W.founder.startsWith('a:') ? 'It goes online by itself, with what you did, once your connection is back; or press Go online.' : 'Press Go online once your connection is back.'} The Ranked Ladder and other players need a connection.</p><button class="btn primary" data-goon>Go online</button>`
+        : '<p class="muted">You are playing this co-op world alone. Open it to let its other members in.</p>'}
       ${W && (!C.online || C.host) && W.founder === C.me()?.key ? `<h3>Switch to single player</h3>
         <p>Close the session and continue with your current progress in a solo slot. Other members keep their co-op saves.</p>
         <select data-private>${g.listSaves().filter(s => !s.slot.startsWith('auto')).map(s => `<option value="${s.slot}">Slot ${s.slot} · ${s.meta ? esc(s.meta.name) : 'Empty'}</option>`).join('')}</select>
@@ -555,7 +628,7 @@ export function installCoopUI(UI) {
       <h3>Members (${(W?.members || []).length}/${MAX_MEMBERS})</h3><p class="muted">${(W?.members || []).map((x) => esc(x.name)).join(', ')}</p>
       ${C.online ? `<h3>Chat</h3><div class="coopchat-log">${C.chat.slice(-30).map((l) => this.chatHTML(l)).join('')}</div>
       <form class="row" data-say><input maxlength="200" placeholder="Say something" style="flex:1"><button class="btn">Send</button></form>` : ''}
-      <div class="row">${C.online ? '<button class="btn danger" data-leave>Leave online play</button>' : '<button class="btn primary" data-open>Open this world to others</button>'}<button class="btn" data-close>Close</button></div>`);
+      <div class="row">${C.online ? '<button class="btn danger" data-leave>Leave online play</button>' : C.offline ? '' : '<button class="btn primary" data-open>Open this world to others</button>'}<button class="btn" data-close>Close</button></div>`);
     const log = m.querySelector('.coopchat-log'); if (log) log.scrollTop = 1e6;
     const f = m.querySelector('[data-say]');
     if (f) f.addEventListener('submit', (e) => { e.preventDefault(); const i = f.querySelector('input'); C.sendChat(i.value); i.value = ''; });
@@ -578,6 +651,7 @@ export function installCoopUI(UI) {
       if (C.recallClem()) { this.close(); this.toast('Clementine will seek you outside town in one game hour.'); }
     });
     this.bind(m, '[data-open]', () => { this.close(); this.coopHost(); });
+    this.bind(m, '[data-goon]', () => { this.close(); this.coopGoOnline(); });
     this.bind(m, '[data-pleave]', () => { C.party.leave(); this.openCoopPanel(); });
     this.bind(m, '[data-pgo]', (d) => { C.party.letGo(d.pgo); this.openCoopPanel(); });
     this.bind(m, '[data-vote]', (d) => { C.vote.vote(d.vote === 'y'); this.openCoopPanel(); });

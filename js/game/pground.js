@@ -8,7 +8,7 @@
 //   attack with (the last four are remembered). You fight it as any fight of yours: your four by hand, or on Auto
 //   (Game.spectateBout with o.play), the defence on Auto; or take just the result, both sides on Auto, fought in a
 //   background thread (pgwork.js) so the game never stalls. Ratings move as in chess (the Elo reckoning). A win pays the marks of an even bout at the arena you
-//   fought from (RANKED_WIN), and the first ten ranked fights of a day pay fame there, win or lose (rankedFame).
+//   fought from (RANKED_WIN), and every one of a day's ranked fights pays fame there, win or lose (rankedFame).
 //   Fifteen bouts a day of the game (server PG_BOUTS); a bout found and never fought counts as a loss. Nothing is stolen in a bout, nothing it does to
 //   anyone's gear is kept (the bout fights copies), and what was learned in it is (learned).
 // - House teams (pghouse.js) climb the same ladder: forty generated teams and the curated ones (Darkness, Sebas and
@@ -48,9 +48,10 @@ export const PG_ARENA = 'erantel';
 // (rpg/arena.js DIFF.even), whose day's card the ladder took the place of.
 export const RANKED_WIN = { fame: 6, marks: 4 };
 // Fame from the ladder (it took the place of the day's card, where a beginner earned fame): each of your first
-// RANKED_FAME_BOUTS ranked fights of the day pays fame, a win RANKED_WIN.fame and a loss RANKED_LOSS_FAME; after them a
+// RANKED_FAME_BOUTS ranked fights of the day pays fame (as many as there are bouts in a day, server PG_BOUTS: owner,
+// "make all 15 fights pay fame"), a win RANKED_WIN.fame and a loss RANKED_LOSS_FAME; after them a
 // win pays its marks and no fame, and a loss costs nothing. Counted in the save (S.pgFame), by the game's day.
-export const RANKED_FAME_BOUTS = 10, RANKED_LOSS_FAME = 2;
+export const RANKED_FAME_BOUTS = 15, RANKED_LOSS_FAME = 2;
 export function rankedFame(S, won) {
   const d = dayOf(S.t), F = (S.pgFame && S.pgFame.d === d) ? S.pgFame : (S.pgFame = { d, n: 0 });
   const paid = F.n < RANKED_FAME_BOUTS;
@@ -447,7 +448,7 @@ export class ProvingWorlds {
       const F = rankedFame(g.S, won), more = F.left ? `${F.left} more of today's ranked fights pay fame` : 'the last of today\'s ranked fights to pay fame';
       if (won) {
         const got = ARN.won(g.S, at, { fame: F.fame, marks: RANKED_WIN.marks, mode: 'ranked' });
-        g.journal(`Your four (${(this.atkNames || []).join(', ')}) beat ${opp} on the Ranked Ladder${how}, ${rd}: +${r.d} rating (now ${r.me.r}), and at ${A.short} ${got.marks} marks${got.fame ? ` and +${got.fame} fame (${more})` : ' (today\'s first ten ranked fights have paid their fame)'}.${B.theirs.house ? ` ${B.theirs.name} will come back stronger.` : ''}`, true);
+        g.journal(`Your four (${(this.atkNames || []).join(', ')}) beat ${opp} on the Ranked Ladder${how}, ${rd}: +${r.d} rating (now ${r.me.r}), and at ${A.short} ${got.marks} marks${got.fame ? ` and +${got.fame} fame (${more})` : ' (today\'s ranked fights have paid all their fame)'}.${B.theirs.house ? ` ${B.theirs.name} will come back stronger.` : ''}`, true);
       } else {
         ARN.lost(g.S, at, { mode: 'ranked', lostFame: F.fame });
         g.journal(`${opp} beat your four on the Ranked Ladder${how}, ${rd}: ${r.d} rating (now ${r.me.r})${F.fame ? `, and +${F.fame} fame at ${A.short} for a fight well fought (${more})` : ''}.`, true);

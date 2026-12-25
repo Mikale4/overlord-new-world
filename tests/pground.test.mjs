@@ -4,7 +4,7 @@
 // paid, things handed over once), and what happens when the connection drops or the save program is out of date.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { pgHour } from '../server/worker.js';
+import worker, { pgHour, PG_BOUTS } from '../server/worker.js';
 import { RelayBackend } from '../js/game/account.js';
 import { ProvingWorlds, ladderWorld, partyKit, unknownIn, tradeable, OLD, rosterOf, pickChars, PG_TEAM, RANKED_WIN, rankedFame, RANKED_FAME_BOUTS, RANKED_LOSS_FAME } from '../js/game/pground.js';
 import { HOUSE_VER } from '../js/game/pghouse.js';
@@ -171,20 +171,21 @@ test('the house\'s teams: put on the ladder once, fought like anyone, and challe
   }
 });
 
-test('fame from the ranked ladder: the first ten fights of the game\'s day pay it, a win more than a loss', () => {
+test('fame from the ranked ladder: all fifteen fights of the game\'s day pay it, a win more than a loss', () => {
   const S = { t: 5 * DAY + 100, arenas: {} };
   const got = [];
   for (let i = 0; i < RANKED_FAME_BOUTS; i++) got.push(rankedFame(S, i % 2 === 0));
   assert.deepEqual(got.slice(0, 2).map((F) => F.fame), [RANKED_WIN.fame, RANKED_LOSS_FAME]);
-  assert.ok(got.every((F) => F.fame > 0), 'all ten pay');
-  assert.deepEqual(got.map((F) => F.left), [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]);
-  assert.equal(rankedFame(S, true).fame, 0, 'the eleventh pays none');
+  assert.ok(got.every((F) => F.fame > 0), 'all fifteen pay');
+  assert.deepEqual(got.map((F) => F.left), [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]);
+  assert.equal(RANKED_FAME_BOUTS, PG_BOUTS, 'as many as the save program allows in a day');
+  assert.equal(rankedFame(S, true).fame, 0, 'one more than the day has pays none');
   assert.equal(rankedFame(S, false).fame, 0);
   S.t += DAY;
   const F = rankedFame(S, true);
   assert.equal(F.fame, RANKED_WIN.fame, 'a new day pays again');
   assert.equal(F.left, RANKED_FAME_BOUTS - 1);
-  // a ranked loss adds its fame at the arena; one past the ten neither adds nor costs; any other loss costs a point
+  // a ranked loss adds its fame at the arena; one past the fifteen neither adds nor costs; any other loss costs a point
   ARN.lost(S, 'capital', { mode: 'ranked', lostFame: RANKED_LOSS_FAME });
   assert.equal(S.arenas.capital.fame, RANKED_LOSS_FAME);
   ARN.lost(S, 'capital', { mode: 'ranked', lostFame: 0 });

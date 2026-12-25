@@ -2482,9 +2482,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     and Adamantite 1,700 and up. Everyone starts in Copper, a tier is earned only by winning, and the ladder finds you
     opponents in your own tier first (anyone, if your tier has no one else). The tab shows your tier, your place in
     it, and a button for each tier with its own table. A win pays 4 marks at the arena you
-    fought from. **Fame from your first 10 ranked fights of each game day** (the ladder took the place of the Today
-    tab, where a new player earned fame): each of them pays fame at that arena, +6 for a win and +2 for a loss; after
-    the tenth a win pays its marks only and a loss costs nothing. **15 bouts a day**, by the day in the game
+    fought from. **Fame from all 15 of a game day's ranked fights** (owner: "make all 15 fights pay fame"; the ladder took the place of the Today
+    tab, where a new player earned fame): each of them pays fame at that arena, +6 for a win and +2 for a loss.
+    **15 bouts a day**, by the day in the game
     (owner: "its been two days passed and i still cant fight"; "it should be 15 fights per day actually"): the save program keeps the count, per account on
     each world's ladder, and the game tells it what day it is there; a world gone back to an earlier day has its count back with the next real day. A bout found and not fought
     within 15 minutes counts as a loss. The tab shows your rating, your place, how many of today's fights still pay

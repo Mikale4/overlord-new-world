@@ -129,7 +129,7 @@ Done, and deployed:
 - **Fifteen ranked bouts a day, by the day in the game (#394).** Owner: "its been two days passed and i still cant fight"; "it should be 15 fights per day
   actually". `PG_BOUTS` 15 (server/worker.js); every ladder request says the world's day (`d=`, game/pground.js inWorld) and `pgRowDay(R, now, gd)` starts a
   new count on a later game day (it went by UTC days; a game that sends no `d` still does). A world gone back to an earlier day has its count back with the
-  next real day. The tab asks afresh when the day turns (`stale`). Fame still comes from the first ten ranked fights of a day.
+  next real day. The tab asks afresh when the day turns (`stale`). All fifteen pay fame (`RANKED_FAME_BOUTS` 15; owner: "make all 15 fights pay fame").
 - **A guest's party stays home while the guest is with you, in live matches too (#393).** Owner: "how does rudeus have his own party when i have him on my
   team right now?" The live matches asked the ladder for challenges without `storyNow()` (game/pglive.js tick), so disbanded teams were sent out. Now they ask
   with it; a match whose team is disbanded while it is on leaves the list and is called off (void: nobody's rating moves; `notHere`). A guest travelling with
@@ -1557,7 +1557,7 @@ Done, and deployed:
   through landOdds: bosses and far-higher foes resist) before its 50% slow. Tests: pghouse, frost_pain.
 - **Ranked round 2: house teams grow, fame from the first 10, cup of 2, nothing lost, learning kept, new teams**
   (owner's rules). Fame: `rankedFame(S, won)` (pground.js; S.pgFame {d, n} by game day): the first RANKED_FAME_BOUTS
-  (10) ranked fights of a day pay +6 (win) / +2 (loss, `lostFame` in arena.js `lost`), then 0. House growth: the
+  (10 then; 15 since #394, every one of a day's) ranked fights of a day pay +6 (win) / +2 (loss, `lostFame` in arena.js `lost`), then 0. House growth: the
   server counts defeats on the row (`g`; `houseBeaten` in /pg/result and /pg/chore/result; `houseLvl` raises the shown
   level), every game builds `houseTeam(id, S, g)` stronger (pghouse.js GROW_STEPS level/gear/level/train; `growChar`,
   `growMon` -> x.boost hp/dmg/def). `with` on /pg/enter (story people in your service, `withIds`) builds house

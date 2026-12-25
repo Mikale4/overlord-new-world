@@ -42,8 +42,9 @@ export const PROFILES = {
   healer: { name: 'Healer', desc: 'Healing power and MP, and lasting the fight.', w: W({ heal: 3, mp: 1.5, mdef: 0.8, hp: 0.9, def: 0.6, eva: 0.4, sustain: 1, pres: 0.3, fail: 2, resist: 0.4 }) },
   druid: { name: 'Nature caster', desc: 'Nature power and healing, MP to cast them.', w: W({ natk: 2.5, heal: 1, mp: 1.5, mdef: 0.8, hp: 0.9, def: 0.5, eva: 0.4, sustain: 1, fail: 2, resist: 0.4 }) },
   bard: { name: 'Bard', desc: 'Presence for songs and words, then staying alive.', w: W({ pres: 3, mp: 0.3, hp: 0.8, def: 0.5, eva: 0.7, atk: 0.6, mdef: 0.5, sustain: 0.6, fail: 1 }) },
-  // spell and blade both, and only ever a sword in hand (bladeOnly): Rimuru, whose swords strike with Intelligence
-  spellsword: { name: 'Magic swordsman', desc: 'Spell power first, then the blow of the blade. Only ever takes up a sword.', sword: true, w: W({ matk: 3, atk: 2, mp: 1, mdef: 0.8, hp: 1, def: 0.6, eva: 0.6, move: 0.8, sustain: 1, fail: 2, resist: 0.4 }) },
+  // spell and blade both: Rimuru, whose swords strike with Intelligence. With a sword in hand he is only ever given another
+  // sword (keepsSword); with a staff, or nothing, whatever is best for him
+  spellsword: { name: 'Magic swordsman', desc: 'Spell power first, then the blow of the blade. A sword in hand is only changed for a better sword.', sword: true, w: W({ matk: 3, atk: 2, mp: 1, mdef: 0.8, hp: 1, def: 0.6, eva: 0.6, move: 0.8, sustain: 1, fail: 2, resist: 0.4 }) },
   balanced: { name: 'Balanced', desc: 'A little of everything.', w: W({ atk: 1.5, def: 1, mdef: 0.7, eva: 0.7, hp: 1, mp: 0.5, matk: 0.7, natk: 0.4, heal: 0.4, pres: 0.3, move: 0.8, sustain: 0.8, resist: 0.5, fort: 0.4, fail: 0.5 }) },
 };
 // The profile a character's classes call for.
@@ -121,9 +122,11 @@ export function weightsFor(A, c) {
   const id = cc.profile === 'auto' || !PROFILES[cc.profile] ? autoProfile(c) : cc.profile;
   return { id, w: PROFILES[id].w };
 }
-// Is this weapon one a sword-only profile (PROFILES.sword) leaves alone?
+// Is this weapon one a sword profile (PROFILES.sword) leaves alone? Only while a sword is in hand: he used to be given a sword
+// whatever he held, and the Aeonwell was put away for one that made him weaker (#400).
 const isSword = (id) => !!ITEMS[id]?.weapon?.sword;
-const notHisBlade = (A, c, id) => ITEMS[id]?.type === 'weapon' && !isSword(id) && !!PROFILES[weightsFor(A, c).id]?.sword;
+const keepsSword = (A, c) => isSword(c.equip.main) && !!PROFILES[weightsFor(A, c).id]?.sword;
+const notHisBlade = (A, c, id) => ITEMS[id]?.type === 'weapon' && !isSword(id) && keepsSword(A, c);
 export function score(c, w, equip = c.equip) {
   const sim = equip === c.equip ? c : { ...c, equip };
   const v = statVector(sim, CH.derived(sim));
@@ -218,21 +221,18 @@ function put(c, equip, slot, id) {
 const take = (pool, id) => { pool.set(id, (pool.get(id) || 0) - 1); };
 const give = (pool, id) => { if (id) pool.set(id, (pool.get(id) || 0) + 1); };
 // Improve one character's gear from the pool (a Map id -> count, shared and changed as they take and give back).
-// Returns { equip, before, after }.
-function bestFor(c, pool, A) {
+// blades: only swords for them (keepsSword). Never ends below what they started with. Returns { equip, before, after }.
+function bestFor(c, pool, A, blades = keepsSword(A, c)) {
   const cfg = A.equip, cc = charCfg(A, c), { w } = weightsFor(A, c);
   let equip = { ...c.equip };
   const memo = new Map(), sc = (e) => { const k = ORDER.map((s) => e[s] || '').join('|'); if (!memo.has(k)) memo.set(k, score(c, w, e)); return memo.get(k); };
   const before = sc(equip);
-  const blades = !!PROFILES[weightsFor(A, c).id]?.sword;
   const lockedSlot = (s) => cc.locked[s] || ITEMS[equip[s]]?.cursed;
   for (let pass = 0; pass < 4; pass++) {
     let changed = false;
     for (const slot of ORDER) {
       if (lockedSlot(slot)) continue;
       const sim = { ...c, equip };
-      // a sword-only profile with something else in hand (or nothing) takes up a sword, whatever the numbers say
-      const draw = slot === 'main' && blades && !isSword(equip.main);
       const cur = sc(equip);
       let best = null;
       for (const [id, n] of pool) {
@@ -255,7 +255,7 @@ function bestFor(c, pool, A) {
         }
         if (!best || s > best.s) best = { id, s, e, freed, extra };
       }
-      if (best && (draw || (best.s > cur && gainPct(cur, best.s) >= cfg.minGain))) {
+      if (best && best.s > cur && gainPct(cur, best.s) >= cfg.minGain) {
         take(pool, best.id);
         if (best.extra) take(pool, best.extra);
         for (const f of best.freed) give(pool, f);
@@ -298,14 +298,16 @@ export function planEquip(chars, inv, A, share = A.equip.share) {
   for (const s of inv) if (isEquip(ITEMS[s.id])) pool.set(s.id, (pool.get(s.id) || 0) + s.n);
   const who = chars.filter((c) => !c.form && CH.wearsGear(c) && !charCfg(A, c).skip);
   // Share: everything the party wears (but locked slots and cursed pieces) goes in the pool first, and the first in line
-  // takes the best of it. Otherwise each keeps what they have on unless the pack holds better.
+  // takes the best of it, starting from their own pieces that nobody before them took (from nothing, a piece worth less than
+  // the least gain was taken off them and not put back: #400). Otherwise each keeps what they have on unless the pack holds better.
   const fixed = (c, s) => charCfg(A, c).locked[s] || ITEMS[c.equip[s]]?.cursed;
   if (share) for (const c of who) for (const s of ORDER) if (!fixed(c, s)) give(pool, c.equip[s]);
   const rows = [];
   for (const c of who) {
     // (bestFor takes what it puts on from the pool and gives back what it takes off, for those after)
-    const start = share ? { ...c, equip: Object.fromEntries(ORDER.map((s) => [s, fixed(c, s) ? c.equip[s] : null])) } : c;
-    const r = bestFor(start, pool, A);
+    const own = (s) => { const id = c.equip[s]; if (!id || fixed(c, s)) return id || null; if (!(pool.get(id) > 0)) return null; take(pool, id); return id; };
+    const start = share ? { ...c, equip: Object.fromEntries(ORDER.map((s) => [s, own(s)])) } : c;
+    const r = bestFor(start, pool, A, keepsSword(A, c));
     const { w } = weightsFor(A, c), before = score(c, w), after = score(c, w, r.equip);
     const changes = ORDER.filter((s) => (r.equip[s] || null) !== (c.equip[s] || null)).map((s) => ({ slot: s, from: c.equip[s] || null, to: r.equip[s] || null }));
     rows.push({ c, from: { ...c.equip }, to: { ...c.equip, ...r.equip }, before, after, gain: gainPct(before, after), changes });

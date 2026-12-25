@@ -115,6 +115,13 @@ test('auto-equip: locked slots, skipped characters, untrained gear, and sharing 
   assert.equal(countAll(g, 'longsword_steel'), 1);
 });
 
+test('sharing never takes a piece off the first in line and leaves the slot bare', () => {
+  const g = makeGame(), S = g.S, A = g.autoCfg(), a = addMate(g, 'first', 'fighter', { str: 16 }, { main: 'longsword_steel', body: 'banded_iron', cloak: 'feather_cloak', acc1: 'ring_protection' });
+  const b = addMate(g, 'second', 'mage', { int: 17 }, { cloak: 'feather_cloak' });
+  A.equip.minGain = 50; // (nothing is worth so much: all stay as they are)
+  for (const r of AG.planEquip([a, b], S.inv, A, true).rows) { assert.deepEqual(r.changes, [], r.c.id); assert.equal(r.after, r.before); }
+});
+
 test('auto-sell: the rules decide, a locked piece is never sold, and the coin is right', () => {
   const g = makeGame(), S = g.S, A = g.autoCfg();
   const market = { name: 'Test', stock: [], sellPrice: (id) => (ITEMS[id].type === 'quest' ? 0 : Math.floor(ITEMS[id].value * 0.4)), sell: (id, n) => { if (!CH.invRemove(S.inv, id, n)) return 'no'; S.coin += Math.floor(ITEMS[id].value * 0.4) * n; return null; } };

@@ -136,7 +136,7 @@ test('synthesis: each stage brings its band (Black Hole at 75), analyses fuse th
   assert.equal(c.learned.length,new Set(c.learned).size);
 });
 // The owner's rule: "Sword weapons, when equipped with Rimuru, use the intelligence stat instead of any other stat".
-test('swords in his hands use Intelligence, and auto-equip keeps a sword there',async()=>{
+test('swords in his hands use Intelligence, and auto-equip keeps a sword there, but never makes him weaker for one',async()=>{
   const {ITEMS}=await import('../js/data/items.js');
   const AG=await import('../js/rpg/autogear.js');
   const grown=(lvl)=>{const c=spawnRimuru(world()).traveler;const at=[1,5,15,30,50,75,100];while(CH.totalLevel(c)<lvl){const n=CH.totalLevel(c)+1;assert.ok(CH.addClassLevel(c,'tempest_'+at.findLast(l=>n>=l),true));}return c;};
@@ -154,16 +154,22 @@ test('swords in his hands use Intelligence, and auto-equip keeps a sword there',
   assert.equal(swing(other,'katana_steel','int',10).atkFlat,swing(other,'katana_steel','int',0).atkFlat);
   assert.equal(swing(c,'mace_crude','int',10).atkFlat,swing(c,'mace_crude','int',0).atkFlat);
   assert.equal(AG.autoProfile(c),'spellsword');
-  // from a pack with stronger staves, daggers and maces in it he takes the sword; without one he keeps what he has
+  // with a sword in hand only a better sword will do, whatever staves, daggers and maces the pack has
   const A=AG.autoCfg({}),pack=['staff_magus','staff_winter','viper_fang','mace_crude','katana_steel','shortsword_crude'].map(id=>({id,n:1}));
-  c.equip.main='staff_magus';
   const to=(who,inv)=>AG.planEquip([who],inv,A).rows[0].to.main;
+  c.equip.main='shortsword_crude';
   assert.equal(to(c,pack),'katana_steel');
   c.equip.main='katana_steel';
   assert.equal(to(c,pack.filter(x=>!ITEMS[x.id].weapon.sword)),'katana_steel');
   assert.equal(AG.gearFor(c,pack,A).get('staff_magus').gain,0);
   assert.equal(AG.explainGain(c,A,'staff_magus'),null);
   assert.ok(!AG.upgradesIn([c],pack,A).has('staff_magus'));
+  // a staff he was given is not put away for a sword that makes him weaker (the owner, of the Aeonwell: "why does the auto equip suggest this")
+  for(const hand of ['staff_magus',null]) for(const share of [false,true]){
+    c.equip.main=hand;const r=AG.planEquip([c],pack,A,share).rows[0];
+    assert.ok(r.after>=r.before,`${hand} ${share}`);if(hand)assert.match(ITEMS[r.to.main].kind,/staff/);
+  }
+  c.equip.main='katana_steel';
   // the player can still choose another profile for him
   A.chars.rimuru.profile='arcanist';
   assert.match(ITEMS[to(c,pack)].kind,/staff/);

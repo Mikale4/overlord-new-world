@@ -126,6 +126,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Auto-equip no longer makes anyone weaker (#400).** Owner, with a picture of it swapping Rimuru's Aeonwell for The Unreturning Edge (rating 3102 → 2939):
+  "why does the auto equip suggest this". The sword-only rule of #381 drew a sword "whatever the numbers say", from before he had a class that uses staves;
+  the Aeonwell then went to Rudeus and Rudeus's Atlas to Frieren. js/rpg/autogear.js `keepsSword`: swords only while a sword is in hand, else the best by
+  rating. Sharing (the Followers and Lair tabs) began each from bare, so a piece worth less than the least gain was taken off and not put back: each now
+  starts from their own pieces nobody took. Tests: rimuru.test.mjs, autogear.test.mjs.
 - **Every mentor's test can be tried again at once (#399).** Asked whether all should be as Crispin's; owner: "yes, let every mentor let you try again right
   away". The state 'tomorrow' is gone from sim/mentors.js `standing`; 191 of their lines on failing said to wait and were rewritten (a test in
   tests/mentors.test.mjs keeps it so). A duel test puts HP, MP and SP back as they were before it (mentortalk.js `duel`), or a second try would begin at 1 HP.
@@ -364,8 +369,7 @@ Done, and deployed:
   (js/rpg/character.js; anyone with `tempest` levels) makes a weapon with `sword: true` (shortsword, longsword, greatsword,
   katana, main or off hand) take both its accuracy and its damage from Intelligence, and counts him as trained with it.
   Auto-equip read his classes as a Fighter's and rated him a Defender; he now gets the `spellsword` profile (js/rpg/autogear.js:
-  spell power, then the blow), whose `sword: true` never takes up another kind of weapon and draws a sword if he holds
-  something else. Another profile picked by hand lifts that. The item card says "Damage uses Intelligence (Rimuru)" for him.
+  spell power, then the blow), whose `sword: true` keeps to swords while one is in hand (since #400; it used to draw one whatever he held). Another profile picked by hand lifts that. The item card says "Damage uses Intelligence (Rimuru)" for him.
   Test: rimuru.test.mjs.
 - **A staff strikes with Intelligence (#380).** Owner: "staff weapon damage should be based on int". `derived`
   (js/rpg/character.js): `w.kind === 'staff'` makes `statMod` the Intelligence modifier (so `atkFlat` and `patk`; accuracy

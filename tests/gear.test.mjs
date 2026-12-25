@@ -43,7 +43,7 @@ function makeGame() {
 const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 const hero = (equip = {}, lvl = 40) => {
   const c = CH.newCharacter({ name: 'H', race: 'human', cls: 'fighter', attrs: { str: 14, dex: 12, con: 12, int: 10, wis: 10, cha: 10 } });
-  for (let i = 1; i < lvl; i++) { c.pendingLevels = 1; CH.addClassLevel(c, 'fighter'); }
+  for (let i = 1; i < lvl; i++) { c.pendingLevels = 1; CH.addClassLevel(c, 'fighter', false, (i, o) => o[0]); }
   Object.assign(c.equip, equip);
   return c;
 };

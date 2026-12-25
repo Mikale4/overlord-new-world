@@ -578,8 +578,9 @@ function npcMenu(g, n, ent, calmed) {
   if (TALK.willChat(n)) opts.push({ label: 'How are things?', fn: () => smallTalk(g, n, ent) });
   // someone of the story who teaches a class, and who else might (sim/mentors.js, game/mentortalk.js)
   if (OVERHAUL) {
-    const back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, sent = MT.sentOpt(g, n, back);
+    const back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, sent = MT.sentOpt(g, n, back), ask = MT.askOpt(g, n, back);
     if (sent) opts.push(sent);
+    if (ask) opts.push(ask);
     for (const id of teaches(n) || []) opts.push({ label: 'About what you could teach me…', fn: () => MT.mentorTalk(g, n, ent, { id, back }) });
     if (TALK.willChat(n) || n.role === 'receptionist' || n.id === 'ainzach') opts.push({ label: 'Who could teach me something?', fn: () => MT.askTeachers(g, n, back) });
   }

@@ -1052,6 +1052,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - People drop hints about who teaches what and where. A mentor you have heard of or met is marked on the map.
   - They want your trust first: at 0 they talk, at 10 they set you quests, and then a test. The teachers of the base classes begin at 10 with most strangers. A base asks one or two quests and an easy test, an advancement about
     three and a full one, a true awakening one long quest and the hardest. A fight is one of thirteen kinds of test; every one can be done on a phone.
+  - **No quest of theirs has you wait.** They send you to look round a place for a few things that shine until you have seen them (a print, a
+    dropped glove, a name cut in a stone), to go after something that runs on ahead of you (a hare, a fox, a cat, a crow, a bear, a grey horse
+    that is not all there, a star that came down, a patch of loose dark), to ask people a question and hear what each of them says, or to
+    fetch, fight, visit or choose. The map by the compass points at the next thing. A quest from before that had you stand somewhere for
+    hours has become one of these.
   - One mentor teaches a class's whole line. If they die before your awakening, you can no longer learn it from them. The teachers of the bases are never lost.
   - Below 0 trust they refuse you, and at −50 they never teach you again. You can challenge a mentor, once a day; it costs trust, nobody dies of it, and losing
     leaves you injured.

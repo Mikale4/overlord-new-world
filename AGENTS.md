@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **No mentor's quest has you wait for hours** (owner: "remove the mentor quests that deal with waiting hours. i hate that. replace them
+  with something else"). All 73 `watch:place:hours[:night]` quests were rewritten, each for its mentor. Three kinds in their place
+  (specs at the top of `js/sim/mentors.js`): `find:place:n` (n glints in a place, each something to look at; told in the order you come to
+  them), `follow:place:n:what` (an animal, a light, a shade or prints that go on ahead, spot by spot) and `ask:place:n` (a question
+  for people there; `askScared` lets those answer who run from a feared player). `js/game/signs.js` lays the spots by a flood from where you
+  stand, so all can be walked to, and draws them; `js/render/leads.js` has the models (no lamps: a new lamp has every material
+  made again); the minimap points at the next one. `renew(S)` turns a waiting quest in a save into the new one, or a done one if its hours
+  were done. Never add a kind that waits: `tests/signs.test.mjs` checks the words of every mentor in every state of the story, and walks to every place.
 - **The equipment slots show pictures** (owner: "my inventory is messed up. it should be showing pictures of the weapons and
   their names... im talking about the equipment slots there"). Two things. (1) The fault: a mentor's test loads css/trials.css
   into the running game and it stays, and its bare `.slot` rule restyled the inventory from then on; every rule there now

@@ -874,7 +874,7 @@ export class UI {
     if (this.g.mode === 'explore') this.g.mode = 'dialogue';
     const m = this.open('dlg', `<div class="who">${esc(node.who)}${node.sub ? `<small>${esc(node.sub)}</small>` : ''}</div>
       <div class="say pre">${esc(node.text)}</div>
-      <div class="opts">${node.opts.map((o, i) => `<button class="opt ${o.off ? 'off' : ''}" data-o="${i}" ${o.off ? 'disabled' : ''}><span>${i + 1}</span>${esc(o.label)}${this.threatChip(o.threat)}</button>`).join('')}</div>`, {
+      <div class="opts">${node.opts.map((o, i) => `<button class="opt ${o.off ? 'off' : ''}" data-o="${i}" ${o.off ? 'disabled' : ''}><span>${i + 1}</span>${esc(o.label)}${o.quest ? '<em class="qchip">Quest</em>' : ''}${this.threatChip(o.threat)}</button>`).join('')}</div>`, {
       onClose: () => { this.g.endTalk(); if (this.g.mode === 'dialogue') this.g.mode = 'explore'; },
     });
     this.bind(m, '[data-o]', (d) => {

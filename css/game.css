@@ -758,6 +758,7 @@ body.lowfx .modal, body.lowfx .title-box { backdrop-filter: none; -webkit-backdr
 .prompt .why { display: block; white-space: normal; max-width: 340px; margin: 4px auto 0; font-family: var(--ui); font-size: 11.5px; line-height: 1.35; color: var(--muted); text-align: center; }
 @media (max-width: 600px) { .prompt .why { max-width: 74vw; font-size: 11px; } }
 .opt .threat { margin-left: auto; padding-left: 6px; }
+.opt .qchip { margin-left: auto; flex: none; font: 700 11px/1 var(--ui); letter-spacing: 0.02em; padding: 3px 6px; border-radius: 4px; color: #1c1406; background: #e8bf5a; border: 1px solid rgba(0,0,0,0.3); }
 .threat span, .opt .threat span { font-family: var(--ui); font-size: 11px; line-height: 1; padding: 3px 6px; border-radius: 4px; min-width: 0; letter-spacing: 0.02em; white-space: nowrap; }
 .tlv, .opt .threat .tlv { background: rgba(255,255,255,0.08); color: #ddd5c4; border: 1px solid rgba(255,255,255,0.16); }
 .tdg, .opt .threat .tdg { color: #15110c; font-weight: 700; border: 1px solid rgba(0,0,0,0.3); }

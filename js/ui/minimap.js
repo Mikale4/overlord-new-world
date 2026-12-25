@@ -23,7 +23,7 @@ import { REGIONS } from '../data/regions.js';
 import { profileOf } from '../render/quality.js';
 import { fmtHour } from '../sim/time.js';
 import { cineTargets } from '../cine/world.js';
-import { placeAt as mentorPlaceAt } from '../sim/mentors.js';
+import { placeAt as mentorPlaceAt, markOf } from '../sim/mentors.js';
 import { MENTOR_SPOTS } from '../data/mentorspots.js';
 
 const CS = 32;
@@ -147,14 +147,15 @@ export function questTargets(g) {
   for (const q of S.quests) {
     if (q.state !== 'active') continue;
     const T = q.target || {}, ready = Q.questReady(q, ctx);
-    let p = null, what = '', quarry = null, night = false;
+    let p = null, what = '', quarry = null, night = false, inTown = false;
     if (ready) { p = q.giver === 'guild' ? g.world.plan.buildings.er_guild?.door : at(S.npcs[q.giver]); what = `Report to ${who(q)}`; }
     else if (q.kind === 'clear') { p = g.entities.packs?.find(a => a.loc === T.loc)?.home || PLACES[T.loc] || null; what = `Clear ${PLACES[T.loc]?.name || 'the place'}`; }
     else if (q.kind === 'deliver') { p = at(S.npcs[T.npc]); what = `Deliver to ${nm(T.npc)}`; }
     else if (q.kind === 'collect') { p = at(S.npcs[T.npc]); what = `Collect from ${nm(T.npc)}`; }
     else if (q.kind === 'mentor') { // what a mentor asks (sim/mentors.js): the place, or the person
       const M = T.at && mentorPlaceAt(S, T.at), n2 = T.npc && S.npcs[T.npc];
-      if (M && M.map === 'land' && M.x != null) p = { x: M.x, z: M.z }; else if (M && M.map !== 'land') { const e = REGIONS[M.map]?.edge || TR.edgeOf(M.map); if (e) p = PLACES[e]; } else if (n2 && !n2.city) p = at(n2);
+      if (M && M.map === (g.city?.region || 'land')) { p = g.signs?.target(q) || (g.city && M.mark ? markOf(M, g.world.plan.meta[M.map]?.landmarks) : null); if (p) { p = { x: p.x, z: p.z }; inTown = !!g.city; } }
+      if (p) { /* (where it lies, or goes) */ } else if (M && M.map === 'land' && M.x != null) p = { x: M.x, z: M.z }; else if (M && M.map !== 'land') { const e = REGIONS[M.map]?.edge || TR.edgeOf(M.map); if (e) p = PLACES[e]; } else if (n2 && !n2.city) p = at(n2);
       what = Q.questProgressText(q, ctx);
     }
     else if (q.kind === 'errand') what = `Take it to ${T.name}, on ${T.floorName} of the Great Tomb of Nazarick`;
@@ -180,7 +181,7 @@ export function questTargets(g) {
         if (ng.mid) what += !pack && g.entities.quarrySeen?.has(key) ? ' · step 18 paces clear for another group' : ' · at the marker';
       }
     }
-    if (p && g.city) p = null;
+    if (p && g.city && !inTown) p = null;
     const col = QUEST_COLS[n % QUEST_COLS.length];
     const d = p ? Math.hypot(p.x - P.x, p.z - P.z) : null;
     out.push({ q, n: ++n, col, x: p ? p.x : null, z: p ? p.z : null, title: q.title, what, quarry, night, d, dir: p ? H.bearing(P.x, P.z, p.x, p.z) : null });

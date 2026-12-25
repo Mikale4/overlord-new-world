@@ -22,6 +22,8 @@ const CH = await import('../js/rpg/character.js');
 const M = await import('../js/sim/mentors.js');
 const MT = await import('../js/game/mentortalk.js');
 const Q = await import('../js/sim/quests.js');
+const { LEADS } = await import('../js/render/leads.js');
+const { PROP_IDS } = await import('../js/render/trialprops.js');
 
 const world = new World({}), plans = {};
 const planOf = (map) => (plans[map] ||= new World({}, cityGenerator(map)));
@@ -51,7 +53,10 @@ test('what they say is whole: every part, of real things, places and people, and
   const spec = (id, s, extra) => {
     const [k, a, b, x] = s.split(':');
     if (k === 'bring') { if (!ITEMS[a]) bad.push(`${id}: no item ${a}`); } else if (k === 'kill') { for (const m of a.split('+')) if (!MONSTERS[m]) bad.push(`${id}: no monster ${m}`); if (!(+b > 0)) bad.push(id + ': kill how many'); }
-    else if (k === 'go' || k === 'watch') { const P = M.placeAt({}, a); if (!P) bad.push(`${id}: no place ${a}`); else if (P.mark && !planOf(P.map).plan.meta[P.map].landmarks.some((l) => l.name.toLowerCase().includes(P.mark.replace(/_/g, ' ')))) bad.push(`${id}: no landmark ${a}`); }
+    else if (['go', 'find', 'follow', 'ask'].includes(k)) { const P = M.placeAt({}, a); if (!P) bad.push(`${id}: no place ${a}`); else if (P.mark && !planOf(P.map).plan.meta[P.map].landmarks.some((l) => l.name.toLowerCase().includes(P.mark.replace(/_/g, ' ')))) bad.push(`${id}: no landmark ${a}`);
+      if (k === 'find' && !(extra?.length === +b && extra.every((l) => typeof l === 'string' || (l.length === 2 && (l[1] === 'prints' || PROP_IDS.includes(l[1])))))) bad.push(`${id}: ${s}: something to say of each, and things there are`);
+      if (k === 'follow' && !(+b >= 3 && LEADS.includes(x) && typeof extra === 'string')) bad.push(`${id}: ${s}: what goes ahead, and where it ends`);
+      if (k === 'ask' && !(extra?.length === +b + 1)) bad.push(`${id}: ${s}: a question, and what each of them says`); }
     else if (k === 'see') { if (!M.TEACHES[a] && !['gazef', 'climb', 'enri', 'nemu', 'ainzach'].includes(a)) bad.push(`${id}: nobody called ${a}`); if (!extra) bad.push(`${id}: ${a} has nothing to say`); }
     else if (k === 'win') { if (b && !M.HOW[b]) bad.push(`${id}: win how? ${b}`); } else if (k === 'choose') { if (!(extra?.length >= 2)) bad.push(id + ': nothing to choose'); } else if (!['deed', 'pay'].includes(k)) bad.push(`${id}: ${s}`);
   };
@@ -82,11 +87,13 @@ function doErrand(g, q) {
   if (q.kind === 'bring') { CH.invAdd(S.inv, T.item, T.n); return; }
   if (q.kind === 'kill') { for (let i = 0; i < T.n; i++) Q.onKillForQuests(S, T.monster[i % T.monster.length]); return; }
   if (T.do === 'pay') S.coin = Math.max(S.coin, T.n);
-  if (T.do === 'go' || T.do === 'watch') {
-    const P = M.placeAt(S, T.at), L = P.mark ? planOf(P.map).plan.meta[P.map].landmarks : null, at = L ? L.find((l) => l.name.toLowerCase().includes(P.mark.replace(/_/g, ' '))) : P;
-    if (T.night) { const t = S.t; S.t = Math.floor(t / 86400) * 86400 + 22 * 3600; }
-    for (let i = 0; i < 6 && !M.questDone(S, q); i++) M.onWhere(S, { map: P.map, x: at.x ?? 0, z: at.z ?? 0, marks: L }, 3600);
+  if (T.do === 'go') {
+    const P = M.placeAt(S, T.at), L = P.mark ? planOf(P.map).plan.meta[P.map].landmarks : null, at = L ? M.markOf(P, L) : P;
+    M.onWhere(S, { map: P.map, x: at.x ?? 0, z: at.z ?? 0, marks: L });
   }
+  if (T.do === 'find') while (!M.questDone(S, q)) { assert.ok(M.sightOf(q, S, T.seen.length)[0].length > 20); T.seen.push(T.seen.length); q.progress = T.seen.length; } // (walked to, in tests/signs.test.mjs)
+  if (T.do === 'follow') q.progress = T.n;
+  if (T.do === 'ask') while (!M.questDone(S, q)) assert.ok(M.asked(S, q, { id: 'p' + T.asked.length }).length > 5);
   if (T.do === 'see') { const other = Object.keys(MENTORS).find((k) => M.npcIdOf(k) === T.npc), n = root(g, other); pick(n, /sent me/); }
   if (T.do === 'deed') CH.addDeed(S.player, T.key, T.n);
   if (T.do === 'win') { const how = { allies: 1, fell: 0, foes: 4, top: 99, lvl: 1, hp: 1, rounds: 2, hour: 22, spells: 3, arena: true, undead: 1, beasts: 1 }; if (T.how === 'safe') how.allies = 2; for (let i = 0; i < T.n; i++) M.onWin(S, how); }

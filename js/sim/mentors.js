@@ -12,14 +12,14 @@ import { WORDS } from '../data/mentorwords.js';
 import { TREE, TREE_CLASSES } from '../data/tree.js';
 import { ITEMS } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
-import { PLACES } from '../world/geo.js';
+import { PLACES, lakeDist } from '../world/geo.js';
 import { REGIONS } from '../data/regions.js';
 import { treeStatus, taught, classNameFor } from '../rpg/tree.js';
 import { npcIdOf, teaches, TEACHES } from './mentorfolk.js';
 import { BRAIN, LEAVERS, capitalShut, homeOf, stateOf, spotOf } from './mentorhomes.js';
 import { SIGNS } from '../data/mentors/signs.js';
 import { trustOf } from './npcs.js';
-import { dayOf, hourOf } from './time.js';
+import { dayOf } from './time.js';
 import { hashStr, clamp } from '../core/math.js';
 
 export { npcIdOf, teaches, TEACHES, classOf, mentorsOf, homeOf, spotOf };
@@ -180,8 +180,13 @@ export function standing(S, c, id, ctx = {}) {
 
 // ---------------- What they ask ----------------
 // Each: [spec, title, what they say, what they say when it is done]. A spec is words with colons (data/mentorwords.js):
-//   bring:item:n · kill:monster+monster:n · go:place · watch:place:hours[:night] · see:person · deed:key:n ·
-//   win:n[:how] · pay:coin · choose (its answers in the fifth place)
+//   bring:item:n · kill:monster+monster:n · go:place · see:person · deed:key:n · win:n[:how] · pay:coin ·
+//   choose (its answers in the fifth place) ·
+//   find:place:n (n things to look at there; fifth place: what you saw at each, in the order you come to them, a line or
+//   [line, the thing itself: render/trialprops.js or 'prints']) ·
+//   follow:place:n:what (something that goes on ahead, n spots: render/leads.js; fifth: where it ends) ·
+//   ask:place:n (n people there; fifth: what you say to them, then what each says)
+// Never one that has you wait about for hours (the owner's rule): there was such a kind, `watch`; see renew below.
 export function questsOf(id, tier, S = null) {
   const W = words(id, S);
   if (tier < 2) return W.quests || [];
@@ -190,7 +195,7 @@ export function questsOf(id, tier, S = null) {
 // Something the story has put out of reach: a city nobody can go to any more, or somebody who is not to be found.
 export function cutOff(S, spec) {
   const [k, a] = parse(spec);
-  if (k === 'go' || k === 'watch') return a.split('/')[0] === 'capital' && capitalShut(S);
+  if (THERE.has(k)) return a.split('/')[0] === 'capital' && capitalShut(S);
   if (k !== 'see') return false;
   const id = TEACHES[a]?.[0], H = id && homeOf(S, id);
   return !!(H && (H.lost || H.shut)) || S.npcs?.[a]?.alive === false;
@@ -198,6 +203,7 @@ export function cutOff(S, spec) {
 export const questCut = (S, q) => q.kind === 'mentor' && !questDone(S, q) && ((q.target.at && cutOff(S, `go:${q.target.at}`)) || (q.target.npc && cutOff(S, `see:${q.target.npc}`)));
 // What it takes to help someone the story has broken find their nerve again (Brain, after the cave).
 export const nerveOf = (id) => WORDS[id]?.states?.broken?.nerve || [];
+const THERE = new Set(['go', 'find', 'follow', 'ask']); // (what is done at a place)
 export const activeQuest = (S, id) => (S.quests || []).find((q) => q.mentor === id && q.state === 'active') || null;
 const parse = (spec) => spec.split(':');
 const DEED_WORDS = { battles_won: 'fights won', healed: 'health healed', spells: 'spells cast', protected: 'people protected', crafted: 'things made', thefts: 'things stolen', ore: 'ore dug', herbs: 'herbs gathered', quests: 'jobs done' };
@@ -215,6 +221,19 @@ export function placeAt(S, key) {
   const P = PLACES[region];
   return P ? { map: 'land', x: P.x, z: P.z, r: P.r || 34, name: P.name } : null;
 }
+function specTarget(spec, c = null) {
+  const [kind, a, b, x] = parse(spec);
+  const T = { do: kind };
+  if (kind === 'go') Object.assign(T, { at: a, n: 1 });
+  if (kind === 'find') Object.assign(T, { at: a, n: +b || 3, seen: [] });
+  if (kind === 'follow') Object.assign(T, { at: a, n: +b || 5, what: x || 'ghost' });
+  if (kind === 'ask') Object.assign(T, { at: a, n: +b || 3, asked: [] });
+  if (kind === 'see') Object.assign(T, { npc: a, n: 1 });
+  if (kind === 'deed') Object.assign(T, { key: a, n: +b || 1, from: c?.deeds?.[a] || 0 });
+  if (kind === 'win') Object.assign(T, { n: +a || 1, how: b || null });
+  if (kind === 'pay') Object.assign(T, { n: +a || 1 });
+  return T;
+}
 // The quest itself, as the journal and the map know it (S.quests).
 export function makeQuest(S, c, id) {
   const st = standing(S, c, id);
@@ -224,20 +243,16 @@ export function makeQuest(S, c, id) {
   const q = { id: `mt_${id}_${nerve ? 'n' : st.step.tier}_${st.i}`, mentor: id, cls: nerve ? classOf(id) : st.step.cls, ...(nerve ? { nerve: true } : {}), giver: n?.id || npcIdOf(id), title: st.of > 1 && !nerve && st.step.tier === 2 ? `${title} (${st.i + 1} of ${st.of})` : title, desc: ask, place: n?.place || 'erantel', state: 'active', progress: 0, accepted: S.t, posted: S.t, reward: {} };
   if (kind === 'bring') return { ...q, kind: 'bring', target: { item: a, n: +b || 1 } };
   if (kind === 'kill') return { ...q, kind: 'kill', target: { monster: a.split('+'), n: +b || 1 } };
-  const T = { do: kind };
-  if (kind === 'go') Object.assign(T, { at: a, n: 1 });
-  if (kind === 'watch') Object.assign(T, { at: a, n: +b || 2, night: x === 'night' });
-  if (kind === 'see') Object.assign(T, { npc: a, n: 1 });
-  if (kind === 'deed') Object.assign(T, { key: a, n: +b || 1, from: c.deeds?.[a] || 0 });
-  if (kind === 'win') Object.assign(T, { n: +a || 1, how: b || null });
-  if (kind === 'pay') Object.assign(T, { n: +a || 1 });
-  return { ...q, kind: 'mentor', target: T };
+  return { ...q, kind: 'mentor', target: specTarget(st.quest[0], c) };
 }
 // How far along, in words for the journal, and whether it can be handed in.
 export function questText(S, q) {
   const T = q.target, p = Math.min(T.n || 1, Math.floor(progressOf(S, q)));
   if (T.do === 'go') { const P = placeAt(S, T.at); return p ? `Been there: go back to ${MENTORS[q.mentor].name}` : `Go to ${P?.name || T.at}${P && P.map !== 'land' ? ` (${REGIONS[P.map]?.name || NORTH})` : ''}`; }
-  if (T.do === 'watch') return `${p}/${T.n} hours at ${placeAt(S, T.at)?.name}${T.night ? ' by night' : ''}`;
+  const where = () => { const P = placeAt(S, T.at); return P ? `${P.name}${P.map !== 'land' && P.mark ? ` (${REGIONS[P.map]?.name || NORTH})` : ''}` : T.at; };
+  if (T.do === 'find') return `${p}/${T.n} things found and looked at: ${where()}`;
+  if (T.do === 'follow') return p ? `${p}/${T.n} of the way behind it: ${where()}` : `Go after what you find at this place: ${where()}`;
+  if (T.do === 'ask') return `${p}/${T.n} people asked: ${where()}`;
   if (T.do === 'see') return p ? `Spoken with: go back to ${MENTORS[q.mentor].name}` : `Speak with ${S.npcs[T.npc]?.name || personName(T.npc)}`;
   if (T.do === 'deed') return `${p}/${T.n} ${DEED_WORDS[T.key] || T.key}`;
   if (T.do === 'win') return `${p}/${T.n} fights won${T.how ? ` ${HOW[T.how][0]}` : ''}`;
@@ -254,12 +269,48 @@ export function onWin(S, b) {
   for (const q of mine(S, 'win')) if (q.progress < q.target.n && (!q.target.how || HOW[q.target.how][1](b))) { q.progress++; out.push(q); }
   return out;
 }
-// Where you are, now and then (game.js, once a second): places reached, and hours watched. dt: seconds of game time.
-export function onWhere(S, at, dt) {
-  const out = [], h = hourOf(S.t), night = h >= 20 || h < 5;
-  const here = (key) => { const P = placeAt(S, key); if (!P || P.map !== at.map) return false; if (P.mark) { const L = at.marks?.find((l) => l.name.toLowerCase().includes(P.mark.replace(/_/g, ' ').toLowerCase())); return !!L && Math.hypot(L.x - at.x, L.z - at.z) < 16; } return P.x == null || Math.hypot(P.x - at.x, P.z - at.z) <= P.r + 6; };
-  for (const q of mine(S, 'go')) if (!q.progress && here(q.target.at)) { q.progress = 1; out.push(q); }
-  for (const q of mine(S, 'watch')) if (q.progress < q.target.n && (!q.target.night || night) && here(q.target.at)) { const was = q.progress; q.progress = Math.min(q.target.n, was + dt / 3600); if (q.progress >= q.target.n) out.push(q); }
+// Whether you are at a place (at: { map, x, z, marks }: game/mentortalk.js whereOf).
+export function isHere(S, key, at) {
+  const P = placeAt(S, key);
+  if (!P || P.map !== at.map) return false;
+  if (P.mark) { const L = markOf(P, at.marks); return !!L && Math.hypot(L.x - at.x, L.z - at.z) < 16; }
+  if (key === 'lake') return lakeDist(at.x, at.z) <= 92; // (its shore, some eighty paces from the middle: nobody has to swim out)
+  return P.x == null || Math.hypot(P.x - at.x, P.z - at.z) <= P.r + 6;
+}
+export const markOf = (P, marks) => marks?.find((l) => l.name.toLowerCase().includes(P.mark.replace(/_/g, ' ').toLowerCase())) || null;
+// Where you are, now and then (game.js, once a second): places reached.
+export function onWhere(S, at) {
+  const out = [];
+  for (const q of mine(S, 'go')) if (!q.progress && isHere(S, q.target.at, at)) { q.progress = 1; out.push(q); }
+  return out;
+}
+// What you are out looking for, or going after (game/signs.js), and what you saw: [the words, the thing or nothing].
+export const sentOut = (S, kind) => mine(S, kind).filter((q) => (q.progress || 0) < q.target.n);
+export const sightOf = (q, S, nth) => { const L = replyOf(q, S)?.[nth]; return Array.isArray(L) ? L : L ? [L, null] : null; };
+// Somebody at a place you were to ask people at: the quest, if they are there and have not been asked. at: where you are.
+export function toAsk(S, n, at) {
+  return sentOut(S, 'ask').find((q) => { const P = placeAt(S, q.target.at); return P && !n.mentor && !q.target.asked.includes(n.id) && P.map === at.map && (P.map !== 'land' || n.place === q.target.at || Math.hypot(P.x - at.x, P.z - at.z) <= P.r + 12); }) || null;
+}
+export function asked(S, q, n) { const L = replyOf(q, S) || [], T = q.target; T.asked.push(n.id); q.progress = T.asked.length; return L[1 + (q.progress - 1) % Math.max(1, L.length - 1)] || ''; }
+// A small place may not have so many left to ask.
+function fewer(S, q) {
+  const T = q.target; if (!PLACES[T.at] || !Object.keys(S.npcs || {}).length) return;
+  const left = Object.values(S.npcs || {}).filter((n) => n.alive !== false && n.place === T.at && !n.mentor && !n.monster && !T.asked.includes(n.id)).length;
+  T.n = Math.max(1, Math.min(T.n, T.asked.length + left)); if (!left && !T.asked.length) q.progress = T.n;
+}
+// Quests given before now: one that had you wait about for hours is the new one in its place (or done, if it was); and a
+// place with fewer people left than you were to ask. Returns the ones that are new.
+export function renew(S) {
+  const out = [];
+  for (const q of mine(S, 'watch')) {
+    const T = q.target;
+    if ((q.progress || 0) >= T.n) { q.target = { do: 'go', at: T.at, n: 1 }; q.progress = 1; continue; }
+    const st = (q.nerve ? nerveOf(q.mentor) : questsOf(q.mentor, TREE_CLASSES[q.cls]?.tree.step === 'wake' ? 2 : 1, S))[+q.id.split('_').pop()];
+    q.target = (st && specTarget(st[0])) || { do: 'go', at: T.at, n: 1 }; q.progress = 0;
+    if (st) { const tail = / \(\d+ of \d+\)$/.exec(q.title)?.[0] || ''; q.title = st[1] + tail; q.desc = st[2]; }
+    out.push(q);
+  }
+  for (const q of mine(S, 'ask')) if (q.progress < q.target.n) fewer(S, q);
   return out;
 }
 // Someone you were sent to: the quest, if they are the one.

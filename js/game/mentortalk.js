@@ -208,17 +208,17 @@ export function sentReply(g, n, q, back) {
   moved(g, q);
   return { who: n.name, sub: withTrust(g.S, n, n.title || ''), text, opts: [back] };
 }
-export const sentOpt = (g, n, back) => { const q = OVERHAUL && M.sentTo(g.S, n.id); return q ? { label: sentLabel(g.S, q), fn: () => sentReply(g, n, q, back) } : null; };
+export const sentOpt = (g, n, back) => { const q = OVERHAUL && M.sentTo(g.S, n.id); return q ? { label: sentLabel(g.S, q), quest: true, fn: () => sentReply(g, n, q, back) } : null; };
 
 // ---------------- Errands ----------------
 const count = (g, item) => CH.invCount(g.S.inv, item);
 const ready = (g, q) => (q.kind === 'bring' ? count(g, q.target.item) >= q.target.n : q.kind === 'kill' ? q.progress >= q.target.n : M.questDone(g.S, q));
 const progressWords = (g, q) => (q.kind === 'bring' ? `${Math.min(count(g, q.target.item), q.target.n)}/${q.target.n} ${ITEMS[q.target.item]?.name}` : q.kind === 'kill' ? `${Math.min(q.progress, q.target.n)}/${q.target.n} slain: ${[...new Set(q.target.monster.map((m) => MONSTERS[m]?.name))].join(', ')}` : M.questText(g.S, q));
 function specWords(S, spec) {
-  const [k, a, b, x] = spec.split(':');
+  const [k, a, b] = spec.split(':');
   if (k === 'bring') return `bring ${b || 1} ${ITEMS[a]?.name}`;
   if (k === 'kill') return `kill ${b} of these: ${[...new Set(a.split('+').map((m) => MONSTERS[m]?.name))].join(', ')}`;
-  return M.questText(S, { mentor: Object.keys(MENTORS)[0], progress: 0, target: k === 'win' ? { do: k, n: +a, how: b } : k === 'deed' ? { do: k, key: a, n: +b, from: S.player.deeds?.[a] || 0 } : k === 'see' ? { do: k, npc: a, n: 1 } : k === 'pay' ? { do: k, n: +a } : { do: k, at: a, n: k === 'watch' ? +b : 1, night: x === 'night' } }).toLowerCase().replace(/^0\//, '');
+  return M.questText(S, { mentor: Object.keys(MENTORS)[0], progress: 0, target: ['find', 'follow', 'ask'].includes(k) ? { do: k, at: a, n: +b } : k === 'win' ? { do: k, n: +a, how: b } : k === 'deed' ? { do: k, key: a, n: +b, from: S.player.deeds?.[a] || 0 } : k === 'see' ? { do: k, npc: a, n: 1 } : k === 'pay' ? { do: k, n: +a } : { do: k, at: a, n: 1 } }).toLowerCase().replace(/^0\//, '');
 }
 export function errandDone(g, q, atSide = false) {
   const S = g.S, c = pc(g), n = M.mentorNpc(S, q.mentor), tier = TREE_CLASSES[q.cls].tree.step === 'wake' ? 2 : TREE_CLASSES[q.cls].tree.step === 'base' ? 0 : 1;
@@ -238,7 +238,7 @@ export function errandDone(g, q, atSide = false) {
   }
 }
 // An errand moved on out in the world: told, and a long errand's next step begun at once.
-function moved(g, q) {
+export function moved(g, q) {
   const S = g.S;
   if (!M.questDone(S, q)) return;
   if (M.flowsOn(S, pc(g), q)) {
@@ -248,8 +248,21 @@ function moved(g, q) {
     if (nq) { S.quests.push(nq); g.journal(`${done ? done + ' ' : ''}${nq.title}: ${nq.desc}`, true); }
   } else g.journal(`"${q.title}" is done: go back to ${MENTORS[q.mentor].name}.`, true);
 }
-const whereOf = (g) => { const p = g.player.body.pos, R = g.city?.region; return { map: R || 'land', x: p.x, z: p.z, marks: R ? g.world.plan.meta[R]?.landmarks : null }; };
-// Now and then (Game.update, about once a second): places reached, hours watched, deeds done.
+export const whereOf = (g) => { const p = g.player.body.pos, R = g.city?.region; return { map: R || 'land', x: p.x, z: p.z, marks: R ? g.world.plan.meta[R]?.landmarks : null }; };
+// Now and then (Game.update, about once a second): places reached, deeds done.
+// Somebody at a place where a mentor wants people asked something: the question, and what this one says to it.
+export function askReply(g, n, q, back, before = '') {
+  const p = q.progress + 1, text = M.asked(g.S, q, n);
+  g.sfx?.('pickup'); moved(g, q);
+  return { who: n.name, sub: `${q.title} · ${Math.min(p, q.target.n)} of ${q.target.n}`, text: before + text, opts: [back] };
+}
+export function askOpt(g, n, back) { const q = OVERHAUL && M.toAsk(g.S, n, whereOf(g)); return q ? { label: M.replyOf(q, g.S)[0], quest: true, fn: () => askReply(g, n, q, back) } : null; }
+// Someone who runs from the sight of you (sim/monsterview.js) can be asked all the same.
+export function askScared(g, n) {
+  const q = OVERHAUL && n && M.toAsk(g.S, n, whereOf(g)); if (!q) return false;
+  g.ui.openDialogue(askReply(g, n, q, { label: 'Let them go', fn: () => null }, `${n.name} has nowhere to run to. You only ask, and stand a long way off.\n\n`));
+  return true;
+}
 export function tick(g, dt) {
   const S = g.S;
   if (!OVERHAUL) return;
@@ -257,7 +270,8 @@ export function tick(g, dt) {
   if (S.mentorDay !== dayOf(S.t)) { S.mentorDay = dayOf(S.t); newDay(g); }
   if (!S.mentors || g.tomb) return;
   if (!broken(S) && S.quests?.some((q) => q.nerve)) S.quests = S.quests.filter((q) => !q.nerve); // (he is over it, with you or without)
-  for (const q of M.onWhere(S, whereOf(g), dt)) moved(g, q);
+  for (const q of M.renew(S)) g.journal(`${MENTORS[q.mentor].name} asks something else of you now. ${q.title}: ${q.desc}`, true);
+  for (const q of M.onWhere(S, whereOf(g))) moved(g, q);
   for (const q of S.quests || []) if (q.mentor && q.kind === 'mentor' && q.target.do === 'deed' && !q.said && M.questDone(S, q)) { q.said = 1; moved(g, q); }
 }
 // What a new day brings of those who teach: who is lost, and what the world has lost with them; who got out in time; and

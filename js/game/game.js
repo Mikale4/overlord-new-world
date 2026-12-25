@@ -116,6 +116,7 @@ import { OVERHAUL, PREVIEW } from '../data/overhaul.js';
 import * as MOV from '../rpg/moveover.js';
 import { WAS, raceBase } from '../data/tree.js';
 import * as MT from './mentortalk.js';
+import { Signs } from './signs.js';
 import { brainJoins } from '../sim/mentorhomes.js';
 import { setStock } from '../data/setplace.js';
 import * as H from '../sim/hunting.js';
@@ -1171,6 +1172,7 @@ export class Game {
     if (this.mode === 'battle') return;
     this.entities.update(dt);
     if (this.mode === 'battle') return;
+    (this.signs ||= new Signs(this)).update(dt); // what a mentor sent you to find, or to go after
     this.warpFrame(dt); // a teleport in the middle of happening (render/warp.js)
     this.ttNight?.frame(dt, free); // Trap Trick on her perch: are you looking at her? (game/ttnight.js)
     this.wteams?.update(dt); // the teams of the road near you (game/wteams.js)
@@ -1452,7 +1454,7 @@ export class Game {
   // the host's (game/coop.js): it runs only what is the guest's own.
   runsWorld() { return !this.coop?.guest; }
   simTick() {
-    MT.tick(this, 60); // places a mentor sent you to, hours watched for them (game/mentortalk.js)
+    MT.tick(this, 60); // places a mentor sent you to (game/mentortalk.js)
     const S = this.S;
     // (a co-op world: the host's game runs the story but for the events other players have; a guest's runs just
     // those it has, game/coopstory.js)
@@ -2182,6 +2184,7 @@ export class Game {
   // nothing that rebuilds or re-shows a world model (a setting, a model swap, a battle started mid-frame) can
   // put a second copy of anyone on the field.
   keepWorldHidden() {
+    if (this.signs) this.signs.root.visible = false; // what a mentor has you looking for (game/signs.js)
     // watching a bout from the stands, you are in the crowd, not on the field (a bout of yours, the Ranked Ladder's:
     // your four are on the field, and you are not seen apart from them, as in any fight)
     const sp = this.battle?.meta?.spectate;
@@ -3881,7 +3884,7 @@ export class Game {
   lookTarget() {
     const t = this.lookAhead(), h = this.S?.horse;
     if (!this.riding || !h || h.wait) return t;
-    if (t && (t.pack || t.wagon || t.coach || t.travel || t.roadEnd || t.travelHome)) return t;
+    if (t && (t.pack || t.sign || t.wagon || t.coach || t.travel || t.roadEnd || t.travelHome)) return t;
     return { label: `Get down from ${h.name}`, dismount: true };
   }
   lookAhead() {
@@ -3901,7 +3904,9 @@ export class Game {
     // a member's character while they are offline (game/coopaway.js)
     const aw = this.coop?.online && this.coop.away.ahead(pos, P.yaw);
     if (aw) return { label: `${aw.name}${aw.at?.fight ? ' (fighting)' : ''}`, coopAway: aw.key };
-    const e = this.entities.nearestTalkable(pos, P.yaw);
+    // something a mentor sent you to look at (game/signs.js), if nobody stands nearer
+    const e = this.entities.nearestTalkable(pos, P.yaw), sg = this.signs?.ahead(pos);
+    if (sg && (!e || e.kind === 'comp' || (e.kind !== 'monster' && Math.hypot(sg.sign.m.obj.position.x - pos.x, sg.sign.m.obj.position.z - pos.z) < Math.hypot(e.body.pos.x - pos.x, e.body.pos.z - pos.z)))) return sg;
     // one of your party, turned to: after a door, a chest or the way out in front of you (entities.js nearestTalkable)
     const compT = e?.kind === 'comp' ? { label: `Talk to ${e.name}`, ent: e } : null;
     if ((!e || compT) && wagonT) return wagonT;
@@ -3994,6 +3999,7 @@ export class Game {
       this.engagePack(t.pack, { surprise: unaware });
       return;
     }
+    if (t.sign) { this.signs.use(t.sign); return; }
     if (t.coach) { this.ui.openCoach({ stop: t.coach }); return; }
     if (t.tt) { this.tt?.use(t); return; }
     if (t.ttTrail) { this.ttTrailMenu(); return; }
@@ -4008,6 +4014,7 @@ export class Game {
       if (t.ent.kind === 'horse') { if (t.ent.own) this.mount(); else this.ui.message(HR.HORSES[t.ent.sale].name, `${HR.HORSES[t.ent.sale].desc}\n\n${fmtCoins(HR.HORSES[t.ent.sale].price)} from the stablemaster, ${this.S.npcs.stable_er?.name || 'at the stable'}.`); return; }
       const n = this.S.npcs[t.ent.npcId];
       if (t.ent.state === 'sleep') { this.ui.openDialogue(this.dialogueFor('sleeping', { npc: n, ent: t.ent })); return; }
+      if (t.ent.flee && MT.askScared(this, n)) return;
       if (t.ent.flee) { this.ui.toast(`${n.name} backs away from you in terror.`); return; }
       if (t.unseen) { this.talkingEnt = null; this.ui.openDialogue(this.dialogueFor('unseen', { npc: n, ent: t.ent })); return; }
       this.talkTo(n, t.ent);

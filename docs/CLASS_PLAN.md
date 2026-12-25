@@ -305,6 +305,8 @@ Job advancements (draft, shown to the owner; those in **bold** are story charact
   the awakening too.
 - **Quests, as in DFO, and then the mentor's own test (the owner's rule).** Every mentor, base job and advancement, race ones too, has a
   quest line; when all of it is done, the last step is the mentor's test. Pass it and they teach you.
+  **No quest may have you wait about for hours** (the owner: "i hate that. replace them with something else"). Built in their place: `find` (things to
+  look at in a place), `follow` (something that goes on ahead) and `ask` (a question for people there); `js/game/signs.js`, `js/render/leads.js`.
   | Step | When | Quest line (lengths are a draft) | Ends with |
   |---|---|---|---|
   | Base job | trust 10 | one or two short quests that show what the job is | the mentor's test, made easy: you are new |

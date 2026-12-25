@@ -218,7 +218,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       edge of the Katze Plains, and E-Rantel's cemetery). She minds her own business and fights only if you start it.
     - **Beat her** (there, or at the Bareare shop on day 6 at about 7:30 pm) and you choose: **kill her** (what she
       carried is yours) or **let her live**. Spared, she gives up her part in the story to hunt you. She comes for you
-      three times over the next few days, never in a town, three levels stronger each time. Drive her off every time
+      every day from the next one on, three times in all, never in a town, three levels stronger each time. Drive her off every time
       and she gives up: if you lead a guild she asks to join it, and comes with her own two stilettos (one in
       each hand, as in the anime, each striking on its own: see A weapon in each hand), armour, a morning star for the undead and her
       martial arts; if you do not, she leaves the borderlands. You can kill her at any of those times.
@@ -1700,8 +1700,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   trade goods apart.
   - Pieces alike are one line (Iron Dagger ×6), set out in a grid that becomes one column on a phone.
   - Search by name; sort by rarity, value, level, name or newest; show only what the character on show can wear,
-    only what is better for them (▲ and by how much, by their profile), only locked or only unlocked pieces. ✕
-    marks what they cannot put on now. Fold all and Open all.
+    only what is better for them, only locked or only unlocked pieces. Fold all and Open all.
+  - Each piece of equipment says on its card what it gives (damage, defence, critical chance…), every figure marked ▲ or ▼
+    against what is worn in that slot now, and what it would lose; then in one line whether it is better or worse for the
+    character on show and by how much (by their profile, the same measure as Auto-equip), what it would cost them that the
+    piece does not say (armour they are not trained in), and the piece it is compared with. ✕ says why they cannot put it
+    on now; for one they only lack the levels for, what it will be worth then.
 - Other people's chests are usually locked: shops, inns, halls, temples, smithies and the Den nearly always (a simple,
   fair or good lock), homes more often than not (simple or fair); bandit caches (fair) and crypt hoards (good) too.
   Your own never are. A locked chest asks before it opens. Pick the lock with a lockpick: a minute a try, a chance on

@@ -60,12 +60,13 @@ test('the story\'s companions: the first nine come to a hundred, every step afte
   for (const [who, l] of Object.entries(FOLLOWS)) {
     for (const k of l) assert.ok(TREE_CLASSES[k], `${who}: ${k}`);
     assert.equal(cost(l.slice(0, 9)), 100, who);
-    assert.equal(cost(l), who === 'clementine' ? 115 : 100, who);
+    assert.equal(cost(l), { clementine: 115, hamsuke: 130 }[who] || 100, who);
     l.forEach((k, i) => { const T = TREE_CLASSES[k].tree; if (T.up) assert.ok(l.slice(0, i).includes(T.up), `${who}: ${k} before ${T.up}`); });
     for (const side of ['job', 'race']) {
       const mine = l.map((k) => TREE_CLASSES[k].tree).filter((T) => (T.side === 'kin' ? 'race' : T.side) === side);
-      assert.equal(mine.filter((T) => T.step === 'wake').length, 1, `${who}: ${side}`);
-      assert.equal(new Set(mine.filter((T) => T.step !== 'base').map((T) => T.root)).size, 1, `${who}: advancements of one base (${side})`);
+      const two = who === 'hamsuke' && side === 'job' ? 2 : 1; // (Hamsuke may go the Warrior's road or the Martial Artist's: one of them, as anyone)
+      assert.equal(mine.filter((T) => T.step === 'wake').length, two, `${who}: ${side}`);
+      assert.equal(new Set(mine.filter((T) => T.step !== 'base').map((T) => T.root)).size, two, `${who}: advancements of one base (${side})`);
     }
   }
   for (const [who, l] of [...Object.entries(ROADS), ...Object.entries(KIND_SETS)]) for (const k of l) assert.ok(CLASSES[k], `${who}: ${k}`);

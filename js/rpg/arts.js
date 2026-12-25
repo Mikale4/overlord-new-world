@@ -10,6 +10,7 @@ import { ADAPT_MOST } from '../data/linegifts.js';
 
 const near = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
 const HOLD = new Set(['stun', 'sleep', 'charm', 'fear', 'frozen']); // never made to last longer
+const BUFFS = new Set(['atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'haste', 'regen', 'empower', 'shield', 'bless', 'mindward', 'flameblade', 'rage', 'fortress', 'guard', 'hidden', 'masked']);
 const DOTS = ['poison', 'burn', 'bleed'];
 const ILLS = ['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mdef_down', 'mark', 'silence', 'wet'];
 // The most one of these can come to, however many passives and copies add up
@@ -29,6 +30,7 @@ export function artsOf(on) {
     if (m.feud) { out ||= {}; out.feud ||= {}; for (const [k, v] of Object.entries(m.feud)) out.feud[k] = Math.max(out.feud[k] || 0, v); }
     if (m.spellBane) { out ||= {}; out.spellBane ||= {}; for (const [k, v] of Object.entries(m.spellBane)) out.spellBane[k] = (out.spellBane[k] || 0) + v; }
   }
+  for (const m of on) if (m.knacks) { out ||= {}; out.knacks = [...(out.knacks || []), ...m.knacks]; } // (rpg/knacks.js)
   if (out) for (const k of Object.keys(out)) if (CAP[k]) out[k] = Math.min(out[k], CAP[k]);
   return out;
 }
@@ -68,10 +70,25 @@ export const Arts = {
       if (A.swing && u.arFoe && u.arFoe !== t.uid) add(A.swing * Math.min(5, (u.arSwing || 0) + 1), 'Another foe');
       if (A.spellBane && ab.stat) for (const [k, v] of Object.entries(A.spellBane)) if (t.tags?.includes(k)) add(v, `Bane of the ${k}`);
       if (A.feud) for (const [k, v] of Object.entries(A.feud)) if (kindred(t, k)) add(v, `Feud: ${k}s`);
+      if (A.night && this.ctx.night) add(A.night, 'After dark');
+      if (A.crowd) add(A.crowd * Math.min(4, this.units.filter((v) => v.alive && this.hostile(u, v) && near(v, u) <= 1).length), 'Surrounded');
+      if (A.mana && u.maxMp > 0) add(A.mana * (u.mp / u.maxMp), 'Full of mana');
+      if (A.spent && u.maxMp > 0) add(A.spent * (1 - u.mp / u.maxMp), 'Mana spent');
+      if (A.dressed) add(A.dressed * Math.min(5, u.statuses.filter((s) => BUFFS.has(s.id)).length), 'Well buffed');
+      if (A.proud && hp >= 0.9) add(A.proud, 'Unhurt');
+      if (A.duel && !this.units.some((v) => v !== t && v.alive && v.side === t.side && near(v, t) <= 1)) add(A.duel, 'On its own');
+      if (A.rooted && !u.moved && !(u.ran > 0)) add(A.rooted, 'Standing still');
+      if (A.few) add(A.few * clamp(this.foesOf(u).length - this.units.filter((v) => v.alive && v.side === u.side).length, 0, 5), 'Outnumbered');
+      if (A.small && t.hp < u.hp) add(A.small, 'Smaller foe');
+      if (A.wade && (this.has(t, 'wet') || this.grid.water[this.idx(u.x, u.z)])) add(A.wade, 'In the wet');
+      if (A.grave) add(A.grave * Math.min(5, this.corpses.length), 'The fallen');
+      if (A.company) add(A.company * Math.min(4, this.units.filter((v) => v.alive && v.summoner === u.uid).length), 'Your summons');
+      if (A.wall) add(Math.min(A.wall, A.wall * (u.s.def || 0) / (60 + (u.lvl || 1))), 'Weight of armour');
       if (A.reap) add(A.reap * Math.min(5, u.arFelled || 0), 'Harvest');
     }
     add(this.arFriends(u, 'inspire', 3), 'Inspired');
     if (ab.perIll) add(ab.perIll * this.arIlls(t), 'Debuffs');
+    if (u.knNext || ab.kn) this.knMult(u, t, ab, add); // (rpg/knacks.js)
     return { m, notes };
   },
   // The share of a blow that is felt (damage)
@@ -153,6 +170,7 @@ export const Arts = {
     if (ab.burst && alive) v += Math.min(t.hp - exp, t.statuses.filter((s) => DOTS.includes(s.id)).reduce((k, s) => k + (s.value || 3) * Math.max(1, s.turns), 0)) * 0.6; // (some of it would have come anyway)
     if (ab.delay && alive) v += this.dps(t) * ab.delay * (t.boss ? 0.5 : 1);
     if (ab.pull && alive && !t.boss && near(u, t) > 1) v += u.style === 'archer' || u.style === 'caster' ? 1 : 2 + ab.pull * 1.5;
+    if (ab.kn) v += this.knValue(u, t, ab, exp, C); // (rpg/knacks.js)
     if (ab.bounce && exp > 0) { // the nearest others it can leap to
       const next = C.foes.filter((f) => f !== t && f.alive && near(f, t) <= 3).slice(0, ab.bounce);
       for (const f of next) v += Math.min(exp, f.hp) * 0.85;
@@ -238,6 +256,6 @@ export const Arts = {
   arTurns(src, id) { return HOLD.has(id) || id === 'root' ? 0 : this.art(src, 'ailTurns'); },
   arDot(src, id) { return DOTS.includes(id) ? 1 + this.art(src, 'dotPct') : 1; },
   // A battle begins (or someone joins it): who is quick off the mark; what a summoner's creatures are
-  arJoin(u) { if (u.s?.art?.cover) this.anyCover = true; if (this.art(u, 'first') && !u.arFirst) { u.arFirst = true; u.ct = Math.max(u.ct, 95); } },
+  arJoin(u) { this.knJoin(u); if (u.s?.art?.cover) this.anyCover = true; if (this.art(u, 'first') && !u.arFirst) { u.arFirst = true; u.ct = Math.max(u.ct, 95); } },
   arSummoned(u, z) { const k = this.art(u, 'summonPct'); if (k) { z.maxHp = Math.round(z.maxHp * (1 + k)); z.hp = z.maxHp; z.s.dmg = z.s.dmg.map((v) => v * (1 + k)); z.s.matk = Math.round(z.s.matk * (1 + k)); } },
 };

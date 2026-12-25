@@ -960,6 +960,18 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 .packgrid .item b { grid-area: 2 / 2; color: color-mix(in srgb, var(--rc) 78%, #fff); font-size: 13.5px; line-height: 1.25; overflow-wrap: anywhere; } .packgrid .item > small { grid-area: 3 / 2; }
 .pk-pic { grid-area: 1 / 1 / 5 / 2; position: relative; align-self: stretch; min-height: 62px; background: #15111c center / cover no-repeat; border-right: 1px solid color-mix(in srgb, var(--rc) 30%, transparent); }
 .pk-pic em { position: absolute; right: 3px; bottom: 3px; padding: 0 5px; border-radius: 8px; font: 700 11px/16px inherit; font-style: normal; color: #fff; background: rgba(10,7,18,0.82); }
+.packgrid:has(.gearcard) { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+.packgrid .item.gearcard { grid-template-rows: auto auto auto 1fr auto auto; align-content: start; padding: 8px 10px 8px 0; row-gap: 3px; min-height: 104px; }
+.gearcard > .pk-pic { grid-area: 1 / 1 / 7 / 2; margin: -8px 0; } .packgrid .gearcard > b { grid-area: 1 / 2; } .packgrid .gearcard > small { grid-area: 2 / 2; }
+.pk-verdict { grid-area: 3 / 2; justify-self: start; font-size: 12px; font-weight: 700; line-height: 1.35; padding: 2px 8px; border-radius: 8px; border: 1px solid; }
+.pk-verdict.up { color: #a4ec97; border-color: rgba(122,192,112,0.75); background: rgba(122,192,112,0.18); }
+.pk-verdict.down { color: #ffa288; border-color: rgba(255,120,90,0.7); background: rgba(208,80,58,0.18); }
+.pk-verdict.even { color: #9dcbf2; border-color: rgba(90,160,224,0.6); background: rgba(90,160,224,0.13); }
+.pk-verdict.no { color: #c9bfd8; border-color: rgba(150,136,186,0.5); background: rgba(150,136,186,0.12); font-weight: 600; }
+.pk-stats { grid-area: 4 / 2; display: flex; flex-wrap: wrap; gap: 1px 10px; align-content: start; font-size: 12px; line-height: 1.45; color: var(--muted); } .pk-stats i { font-style: normal; } .packgrid .pk-stats i b { grid-area: auto; font-size: 12px; color: var(--text); }
+.pk-stats i.up, .packgrid .pk-stats i.up b { color: #a4ec97; } .pk-stats i.down, .packgrid .pk-stats i.down b { color: #ffa288; }
+.pk-cost { grid-area: 5 / 2; font-size: 11.5px; line-height: 1.4; color: var(--muted); } .pk-cost i { font-style: normal; color: #ffa288; }
+.pk-worn { grid-area: 6 / 2; font-size: 11px; color: var(--muted); } .packgrid .pk-worn b { font-size: 11px; font-weight: 600; grid-area: auto; }
 .pk-peeks { display: inline-flex; gap: 5px; margin-left: 12px; vertical-align: middle; color: var(--muted); } details[open] > summary .pk-peeks { display: none; }
 .pk-peek { width: 38px; height: 38px; border-radius: 9px; border: 1px solid rgba(150,136,186,0.3); background: #15111c center / cover no-repeat; } @media (max-width: 520px) { .pk-peeks { margin-left: 8px; } .pk-peek { width: 32px; height: 32px; } .pk-peek:nth-child(n+5) { display: none; } }
 .pk-pic.lit { animation: pkpic .3s; } @keyframes pkpic { from { opacity: 0.2; } }

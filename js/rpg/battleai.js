@@ -699,7 +699,7 @@ export const BattleAI = {
       }
       if (ab.kind === 'buff' || (ab.kind === 'debuff' && ab.target !== 'enemy' && !ab.aoe && !ab.selfStatus)) {
         const sts = ab.selfStatus || ab.status || [];
-        if (!sts.length && !(ab.kit && (ab.again || ab.cleanse))) return 0;
+        if (!sts.length && !(ab.kit && (ab.again || ab.cleanse || ab.kn))) return 0;
         const tgts = ab.selfStatus ? (ab.allies ? C.friends.filter((f) => this.within(u, f, ab)) : [u]) : [this.unitAt(tx, tz)].filter(Boolean);
         let s = 0;
         for (const t of tgts) {
@@ -712,6 +712,7 @@ export const BattleAI = {
         // archers' share of what is coming at the friends in it (yours counted already, for the first turn, as Hidden);
         // a foe can still walk up, or strike someone else
         if (ab.ground?.[0] === 'smoke') for (const f of C.friends) if (cheb(f.x, f.z, u.x, u.z) <= (ab.aoe || 1)) s += this.harmOn(f, C).reduce((a, h) => a + h.e * h.far, 0) * (f === u ? 0.4 : 0.75);
+        if (ab.kn) s += this.knValue(u, tgts[0] || u, ab, 0, C); // (rpg/knacks.js)
         if (ab.teleportBehind) s += 2;
         if (ab.hpCost) s -= this.arPrice(u, ab);
         return s - this.resourceCost(u, ab);

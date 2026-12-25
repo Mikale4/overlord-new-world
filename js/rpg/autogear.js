@@ -367,15 +367,19 @@ export function gearFor(c, inv, A) {
     const it = ITEMS[id];
     if (!isEquip(it)) continue;
     if (notHisBlade(A, c, id)) { out.set(id, { ok: !CH.equipProblem(c, id), gain: 0 }); continue; }
-    let ok = false, gain = -Infinity;
+    let ok = false, gain = -Infinity, at = null;
     const slots = it.type === 'acc' ? ['acc1', 'acc2'] : it.type === 'weapon' ? ['main', 'off'] : [CH.slotFor(it, c)];
     for (const slot of slots) {
       if (!slot || !fitsSlot(it, slot, c) || CH.equipProblem(c, id, slot)) continue;
       ok = true;
       const [e] = put(c, c.equip, slot, id);
-      gain = Math.max(gain, gainPct(base, score(c, w, e)));
+      const x = gainPct(base, score(c, w, e));
+      if (x > gain) { gain = x; at = slot; }
     }
-    out.set(id, { ok, gain: ok ? gain : 0 });
+    // one they only lack the levels for: what it will be worth to them once they have them
+    const why = ok ? null : CH.equipProblem(c, id), would = /^Requires level/.test(why || '') ? gainPct(base, score(c, w, put(c, c.equip, CH.slotFor(it, c), id)[0])) : null;
+    // (why: what keeps it off them; the slot it is measured in, and so what it is measured against)
+    out.set(id, { ok, gain: ok ? gain : 0, slot: at || CH.slotFor(it, c), why, would });
   }
   return out;
 }

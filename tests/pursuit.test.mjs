@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {canPursue, canRecall, recall} from '../js/game/pursuit.js';
+import {canPursue, canRecall, recall, nextHunt, huntDue} from '../js/game/pursuit.js';
 
 const old = () => ({
   t: 9000, coop: {founder:'Wawa'}, lair:{id:'tiz'}, clem:{n:3},
@@ -42,4 +42,17 @@ test('no reset of deaths, recruitment, active hunts or lost lairs', () => {
   S.guild={};
   delete S.flags['clementine.gone'];
   assert.ok(!canRecall(S,'Wawa'));
+});
+
+test('she comes back every day', () => {
+  const D = 86400, H = 3600;
+  for (const t of [2 * D + 8.5 * H, 2 * D + 60, 2 * D + 23.9 * H]) for (const r of [0, 0.4, 0.999]) {
+    const n = nextHunt(t, r);
+    assert.equal(Math.floor(n / D), 3, 'the very next day');
+    assert.ok(n % D >= 6 * H && n % D < 18 * H, 'by daylight');
+  }
+  // a hunt the older rule had put further off comes forward; one that is due is due
+  const S = { t: 2 * D + 20 * H, clem: { n: 1, next: 4 * D + 2 * H } };
+  assert.ok(!huntDue(S)); assert.equal(Math.floor(S.clem.next / D), 3);
+  S.t = 3 * D + 18 * H; assert.ok(huntDue(S));
 });

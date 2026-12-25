@@ -34,12 +34,14 @@ if (OVERHAUL) for (const [cls, K] of Object.entries(KITS)) { // (nothing is read
 export const DARK = { death: {}, fallen: {}, infernal: {} };
 const DARK_HEAL = 0.85;
 function darken(A, dead) {
-  const holy = A.dtype === 'holy' || A.ground?.[0] === 'holy' || A.mods?.dmgType?.holy, heals = dead && A.kind === 'heal' && !A.energy;
+  const kn = [...(A.kn || []), ...(A.mods?.knacks || [])], lit = kn.some((K) => K.do.some((D) => D.a === 'holy' || D.e === 'ward_negative' && !D.w));
+  const holy = lit || A.dtype === 'holy' || A.ground?.[0] === 'holy' || A.mods?.dmgType?.holy, heals = dead && A.kind === 'heal' && !A.energy;
   if (!holy && !heals) return null;
   const D = structuredClone(A);
   D.name = `${A.name} (dark)`;
   if (D.dtype === 'holy') D.dtype = 'negative';
   if (D.ground?.[0] === 'holy') D.ground[0] = 'unholy';
+  for (const K of [...(D.kn || []), ...(D.mods?.knacks || [])]) for (const X of K.do) if (X.a === 'holy') X.a = X.e === 'ground' ? 'unholy' : 'negative'; else if (X.e === 'ward_negative' && !X.w) X.e = 'ward_holy';
   if (D.mods?.dmgType?.holy) { const { holy: h, ...rest } = D.mods.dmgType; D.mods.dmgType = { ...rest, negative: (rest.negative || 0) + h }; }
   if (holy && D.vs) { const { undead, demon, ...rest } = D.vs; if (undead || demon) D.vs = { ...rest, angel: Math.max(undead || 1, demon || 1) }; }
   if (heals) { D.energy = 'none'; if (D.power) D.power = Math.round(D.power * DARK_HEAL * 100) / 100; if (D.base) D.base = Math.round(D.base * DARK_HEAL); }

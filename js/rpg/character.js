@@ -210,6 +210,8 @@ function passiveMods(c, ids) {
     if (k === 'traits') out.traits.push(...v);
     else if (k === 'resist') for (const [t, r] of Object.entries(v)) out.resist[t] = (out.resist[t] ?? 1) * r;
     else if (k === 'immune') out.immune = [...(out.immune || []), ...v];
+    else if (k === 'knacks') out.knacks = [...(out.knacks || []), ...v]; // (rpg/knacks.js)
+    else if (k === 'dmgType' || k === 'bane' || k === 'spellBane') { out[k] ||= {}; for (const [t, x] of Object.entries(v)) out[k][t] = (out[k][t] || 0) + x; }
     else if (typeof v === 'number') out[k] = (out[k] || 0) + v;
   }
   return out;
@@ -1791,6 +1793,26 @@ export function compareItems(it, worn, grow = 1, c = null) {
   });
   for (const o of b) if (!a.some((r) => r.label === o.label)) out.push({ label: o.label, value: '—', n: undefined, was: o.value, wide: o.wide, cmp: o.n === undefined ? null : cmp(0, o.n) });
   return out;
+}
+
+// The same, in a few short figures for a card in the pack: what this piece gives, each with how far it is above (up) or
+// below (down) what is worn there now (nothing worn: all of it is gained), then what the worn one gives that this one
+// does not. note: the powers it has that are not a figure (a trait, a grant, an effect on a hit).
+const SHORT_STAT = { 'Goes through armour': 'Armour piercing', 'Magic defence': 'Magic def', 'Critical chance': 'Crit', 'Critical damage': 'Crit damage', 'Damage bonus': 'All damage', 'Strength': 'STR', 'Dexterity': 'DEX', 'Constitution': 'CON', 'Intelligence': 'INT', 'Wisdom': 'WIS', 'Charisma': 'CHA' };
+const CARD_SKIP = /^(Hands|Type|Training|Taught by|Damage uses|Armour|Bard's gear|Instrument|Thrown|Weight|Value|Level|Tier|Requires|Worth|Worn by|Signature|Falls|Grows|Its whole suit|World Item|Charges|Cursed|Cures|Effect|Restores|Harms|Area|Throw range|Thrown damage|Inflicts|Casts)/;
+export function cardStats(it, worn = null, grow = 1, c = null) {
+  const stats = [], note = [], bare = it.type === 'weapon' && !worn;
+  for (const r of compareItems(it, worn || {}, grow, c)) {
+    if (CARD_SKIP.test(r.label) || / set, grade /.test(r.label)) continue;
+    const lost = r.value === '—', name = SHORT_STAT[r.label] || r.label.replace(/^Battle trait: |^Grants: /, '');
+    if (r.wide && !/^Damage$/.test(r.label)) { if (r.cmp !== 0) note.push({ name, cmp: lost ? -1 : 1, lost }); continue; }
+    if (!lost && !worn && !bare && r.n === 0) continue;
+    if ((r.label === 'Critical chance' || r.label === 'Accuracy') && r.n === 0 && !(r.cmp < 0)) continue;
+    if (r.label === 'Critical damage' && !r.cmp) continue;
+    const v = r.label === 'Damage' && !lost ? r.value.replace(/^(\S+) (\w+)( \(.*)?$/, '$1 $2') : r.label === 'Goes through armour' && !lost ? `${Math.round(r.n * 100)}%` : lost ? String(r.was).replace(/^\+/, '−') : r.label === 'Range' ? String(r.value).replace('up close, or up to ', '1–').replace(' away', '') : r.value;
+    stats.push({ name, value: lost ? '' : v, was: lost ? v : r.was, cmp: r.cmp, lost });
+  }
+  return { stats, note };
 }
 
 // The difference between two derived() results, in the sheet's own rounding: what changes, from what to what,

@@ -1171,21 +1171,23 @@ export class BattleView {
     return u.kind === 'monster' && u.tags.includes('undead') ? 0xb0a0ff : 0xf4f4ff;
   }
   async meleeAct(e, u, m, tp, ab) {
-    const anim = e.ability === 'shove' || e.ability === 'shield_bash' ? 'thrust' : attackAnim(m);
+    // a blow struck close with a gun or a bow in the hand is struck with the free one: nobody swings a pistol
+    const free = /^(gun|pistol|bow|shuriken|kunai|flask)$/.test(m.userData.weapon || '') && m.userData.rig?.kind === 'humanoid';
+    const anim = free ? 'punch' : e.ability === 'shove' || e.ability === 'shield_bash' ? 'thrust' : attackAnim(m);
     const dur = anim === 'smash' ? 0.52 : anim === 'punch' ? 0.5 : 0.42;
     const windup = anim === 'smash' ? 0.42 : anim === 'punch' ? 0.2 : 0.36;
     const home = m.position.clone();
     const dir = tp.clone().sub(home).setY(0);
     const dist = dir.length() || 1; dir.divideScalar(dist);
     const reach = Math.max(0, Math.min(e.charge ? 0.75 : 0.5, dist - 0.62));
-    playAction(m, anim, dur, e.offhand ? { left: true } : {}); // the off-hand weapon swings from the left
+    playAction(m, free ? 'jab' : anim, dur, e.offhand && !free ? { left: true } : {}); // the off-hand weapon swings from the left
     await this.tween(dur * windup, (k) => m.position.copy(home).addScaledVector(dir, -0.09 * Math.sin(k * Math.PI / 2)));
     this.sfx('swing', { heavy: anim === 'smash' || e.ability === 'whirlwind' }, m);
     await this.tween(0.07, (k) => m.position.copy(home).addScaledVector(dir, -0.09 + (reach + 0.09) * k));
     m.userData.home = home; this.lunged.push(m);
     const tm = e.tuid ? this.models.get(e.tuid) : null;
     // (the battle can be over and the view cleared while a blow was still being drawn)
-    if (this.actCtx) Object.assign(this.actCtx, { kind: 'melee', anim, dur, dir, col: this.trailCol(u, ab), reach, ab, id: e.ability, tm, tp, u });
+    if (this.actCtx) Object.assign(this.actCtx, { kind: 'melee', anim, pose: free ? 'jab' : anim, dur, dir, col: this.trailCol(u, ab), reach, ab, id: e.ability, tm, tp, u });
     if (this.spec.on()) await this.spec.melee(m, dir, ab, e.ability, anim, tm, tp, reach, 0, u);
     else this.strikeFx(m, dir, anim, this.trailCol(u, ab), reach, e.ability === 'whirlwind' || ab.aoe);
   }
@@ -1321,7 +1323,7 @@ export class BattleView {
     c.blow = e.blow;
     if (++c.n < 2 || c.area) return;
     if (c.kind === 'melee') {
-      playAction(c.m, c.anim, 0.3); this.sfx('swing', {}, c.m);
+      playAction(c.m, c.pose || c.anim, 0.3); this.sfx('swing', {}, c.m);
       if (!this.lunged.includes(c.m)) { const home = c.m.position.clone(); c.m.userData.home = home; this.lunged.push(c.m); this.tween(0.07, (k) => c.m.position.copy(home).addScaledVector(c.dir, c.reach * k)); }
       await this.wait(0.3 * (SWING_HIT[c.anim] ?? 0.5));
       if (this.spec.on()) this.spec.melee(c.m, c.dir, c.ab, c.id, c.anim, c.tm, c.tp, c.reach, c.n - 1, c.u); else this.strikeFx(c.m, c.dir, c.anim, c.col, c.reach);

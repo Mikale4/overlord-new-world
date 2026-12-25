@@ -6,6 +6,7 @@ import { unitFromMonster } from './combat.js';
 import * as CH from './character.js';
 import { ITEMS } from '../data/items.js';
 import { charTraits, HAND_TRAITS } from './traits.js';
+import { artsOf } from './arts.js';
 
 export function monsterAllyUnit(c) {
   const u = unitFromMonster(c.monster, 'ally', { lvl: CH.totalLevel(c), name: c.name, uid: c.id, controlled: c.tactic !== 'auto' });
@@ -19,14 +20,19 @@ export function monsterAllyUnit(c) {
   // what its kind makes of each kind of training it has levels in (character.js kindMods, data/raceclass.js): Hamsuke's
   // own, a beast's, a goblin's or a skeleton's, in its own body; and the passives its classes taught it, switched on as
   // they would be for anyone (character.js classMods)
-  for (const K of [CH.kindMods(c), CH.classMods(c)]) {
-    if (!K) continue;
+  const learnt = [CH.kindMods(c), CH.classMods(c)].filter(Boolean), art = artsOf(learnt); // (art: the passives that work while the battle goes on, rpg/arts.js and rpg/knacks.js)
+  if (art) u.s.art = art;
+  for (const K of learnt) {
     u.maxHp = Math.max(1, Math.round(u.maxHp * (1 + (K.hpPct || 0))));
     if (K.mpPct) u.maxMp = u.mp = Math.round(u.maxMp * (1 + K.mpPct));
     u.s.atkPct = (u.s.atkPct || 0) + (K.atkPct || 0);
     u.s.atkFlat = (u.s.atkFlat || 0) + (K.atkFlat || 0);
     for (const [k, p] of [['matk', 'matkPct'], ['natk', 'natkPct'], ['heal', 'healPct'], ['pres', 'presPct']]) if (K[p]) u.s[k] *= 1 + K[p];
     for (const k of ['acc', 'eva', 'def', 'mdef', 'crit', 'fort', 'regen', 'mpRegen', 'counter', 'drain', 'killHeal', 'speed', 'pres', 'patk']) if (K[k]) u.s[k] = Math.max(0, (u.s[k] || 0) + K[k]);
+    if (K.critDmg) u.s.critMult = (u.s.critMult || 1.5) + K.critDmg;
+    if (K.ignoreDef) u.s.ignoreDef = Math.min(0.6, (u.s.ignoreDef || 0) + K.ignoreDef);
+    if (K.avenge) u.s.avenge = (u.s.avenge || 0) + K.avenge;
+    for (const [k, to] of [['dmgType', 'dtypePct'], ['bane', 'bane']]) if (K[k]) { u.s[to] = { ...u.s[to] }; for (const [t, v] of Object.entries(K[k])) u.s[to][t] = (u.s[to][t] || 0) + v; }
     if (K.move) u.s.move = Math.max(2, Math.min(8, u.s.move + K.move));
     if (K.range && u.s.ranged) u.s.range += K.range;
     if (K.undying) u.undying = (u.undying || 0) + K.undying;

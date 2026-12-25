@@ -68,8 +68,8 @@ test('the attribute points spent on it count in battle, each where it would coun
   let u = g.monsterAlly(c), L = CH.totalLevel(c);
   const step = (a) => Math.floor((a - 10) / 2);
   const hp = 2 + (step(A0.con + 2) - step(A0.con)) * L;
-  // (and whatever its passives multiply HP by)
-  assert.ok(u.maxHp - before.maxHp >= hp && u.maxHp - before.maxHp <= hp * 1.5, `Constitution: +${u.maxHp - before.maxHp} HP (at least ${hp})`);
+  // (and whatever its passives multiply HP by: which of them she has, the dice choose)
+  assert.ok(u.maxHp - before.maxHp >= hp && u.maxHp - before.maxHp <= hp * 2.2, `Constitution: +${u.maxHp - before.maxHp} HP (at least ${hp})`);
   assert.ok(u.s.def >= before.def, 'and a little defence');
   // Strength (the higher of it and Dexterity, bare of a weapon): its damage
   CH.spendAttr(c, 'str'); CH.spendAttr(c, 'str');

@@ -20,18 +20,22 @@
 //   mp12 sp8 cd3 to say a cost outright
 //   later2 (a circle: it goes off two of your turns from now) · fx:beam:arcane (how it is drawn: data/spellooks.js)
 // 'pet' before the kind: a guest's partner's (Trap Trick's cat, Rimuru's dragon): a passive it has, a skill it learns.
+//   kill>haste:1 (a word with > in it: what it also does if something is so, and what a passive does when something
+//   happens: data/knacks.js)
 // A passive's words are its numbers: def+2 hp%10 when:shield regen3 trait:zoc resist:fire:25 (see MODS below).
 
 import { modsText } from './raceclass.js';
+import { isKnack, readKnack, knackText, knackWorth, STATUS_SAY } from './knacks.js';
 
 const DT = ['fire', 'cold', 'lightning', 'acid', 'holy', 'negative', 'arcane', 'poison', 'pierce', 'blunt', 'slash', 'sonic', 'weapon'];
 const KIND = { m: 'melee', r: 'ranged', s: 'spell', h: 'heal', b: 'buff', p: 'buff', a: 'buff', d: 'debuff', u: 'summon', g: 'buff', P: 'passive' };
 const NEED = { sword: { weapon: ['sword', 'katana', 'greatsword', 'rapier'] }, katana: { weapon: ['katana', 'sword'] }, bow: { weapon: ['bow'] }, gun: { weapon: ['gun', 'pistol'] }, dagger: { weapon: ['dagger', 'kunai'] }, whip: { weapon: ['whip'] }, melee: { melee: true }, edged: { melee: true, edged: true }, shield: { shield: true }, unarmed: { unarmed: true }, staff: { unarmed: true, weapon: ['staff'] }, axe: { weapon: ['axe', 'greataxe'] }, pole: { weapon: ['spear', 'halberd', 'javelin'] }, rapier: { weapon: ['rapier'] }, scythe: { weapon: ['scythe'] }, hammer: { weapon: ['hammer', 'mace', 'club', 'holy'] }, javelin: { weapon: ['javelin', 'spear'] }, fans: { weapon: ['fans'] }, thrown: { weapon: ['shuriken', 'kunai'] }, greatblade: { weapon: ['greatsword', 'greataxe', 'hammer', 'halberd'] }, none: null };
 // a status's usual strength
-const VAL = { atk_up: 0.2, atk_down: 0.2, def_up: 0.25, def_down: 0.25, mdef_up: 0.25, mdef_down: 0.25, eva_up: 15, acc_up: 10, regen: 0.05, bleed: 5, burn: 5, poison: 5, empower: 0.2, shield: 'best1', masked: 1, decoy: 2, hatted: 0 };
+export const VAL = { atk_up: 0.2, atk_down: 0.2, def_up: 0.25, def_down: 0.25, mdef_up: 0.25, mdef_down: 0.25, eva_up: 15, acc_up: 10, regen: 0.05, bleed: 5, burn: 5, poison: 5, empower: 0.2, shield: 'best1', masked: 1, decoy: 2, hatted: 0 };
 // what a turn of it is worth, for costOf
-const WORTH = { stun: 8, sleep: 5, charm: 7, frozen: 7, fear: 4, root: 3, slow: 2, silence: 4, blind: 2.5, atk_down: 2, def_down: 2, mdef_down: 2, mark: 2.5, taunt: 1.2, poison: 1.4, burn: 1.4, bleed: 1.4, fester: 1.2, wet: 1,
+export const WORTH = { stun: 8, sleep: 5, charm: 7, frozen: 7, fear: 4, root: 3, slow: 2, silence: 4, blind: 2.5, atk_down: 2, def_down: 2, mdef_down: 2, mark: 2.5, taunt: 1.2, poison: 1.4, burn: 1.4, bleed: 1.4, fester: 1.2, wet: 1,
   atk_up: 1.6, def_up: 1.2, mdef_up: 1, eva_up: 1.2, acc_up: 0.7, haste: 3, regen: 1.6, empower: 1.8, shield: 3, hidden: 4, fortress: 5, guarded: 2, guard: 2, bless: 1.6, rage: 2.4, mindward: 0.8, flameblade: 1.2, masked: 3.5, decoy: 5, hatted: 4 };
+const STATUS_IDS = { ...WORTH, ...Object.fromEntries(['fire', 'cold', 'lightning', 'negative', 'holy', 'acid', 'slash', 'pierce', 'blunt', 'arcane'].map((d) => [`ward_${d}`, 2])) };
 const pc = (v) => `${Math.round(v * 1000) / 10}%`;
 
 export const slug = (name) => 'k_' + name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -46,6 +50,7 @@ const PM = {
   'laststand%': ['lastStand', 0.01], 'hardy%': ['hardy', 0.01], 'opener%': ['opener', 0.01], 'finisher%': ['finisher', 0.01], 'exploit%': ['exploit', 0.01], 'momentum%': ['momentum', 0.01], 'pack%': ['packDmg', 0.01], 'lone%': ['lone', 0.01], 'thorns%': ['thorns', 0.01],
   'thrift%': ['thrift', 0.01], 'fresh%': ['fresh', 0.01], 'echo%': ['echo', 0.01], 'taken%': ['dmgRed', 0.01], 'cover%': ['cover', 0.01], 'inspire%': ['inspire', 0.01], 'ail%': ['ailPct', 0.01], 'ailturns+': ['ailTurns', 1], 'dot%': ['dotPct', 0.01], 'healed%': ['healUp', 0.01],
   'study%': ['study', 0.01], 'swing%': ['swing', 0.01], 'reap%': ['reap', 0.01], 'summon%': ['summonPct', 0.01], 'far%': ['farDmg', 0.01], 'run%': ['runDmg', 0.01], 'killsp%': ['killSp', 0.01], 'critsp+': ['critSp', 1], 'first+': ['first', 1], 'gild%': ['gild', 0.01], 'tenacity%': ['tenacity', 0.01], 'skill%': ['skillPct', 0.01], 'area%': ['areaPct', 0.01], 'big%': ['bigDmg', 0.01],
+  'night%': ['night', 0.01], 'crowd%': ['crowd', 0.01], 'mana%': ['mana', 0.01], 'spent%': ['spent', 0.01], 'dressed%': ['dressed', 0.01], 'proud%': ['proud', 0.01], 'duel%': ['duel', 0.01], 'rooted%': ['rooted', 0.01], 'few%': ['few', 0.01], 'small%': ['small', 0.01], 'wade%': ['wade', 0.01], 'grave%': ['grave', 0.01], 'company%': ['company', 0.01], 'wall%': ['wall', 0.01],
 };
 // how each of those battle passives reads
 export const ART_TEXT = {
@@ -65,6 +70,12 @@ export const ART_TEXT = {
   reap: (v) => `+${pc(v)} damage for each foe you have felled this battle (up to 5)`,
 };
 ART_TEXT.adapt = (v) => `each kind of harm that has hurt you hurts you ${pc(v)} less each time after (up to 5 times)`;
+Object.assign(ART_TEXT, {
+  night: (v) => `+${pc(v)} damage after dark`, crowd: (v) => `+${pc(v)} damage for each foe beside you (up to 4)`, mana: (v) => `the fuller your MP, the harder you hit (up to +${pc(v)} damage)`, spent: (v) => `the more MP you have spent, the harder you hit (up to +${pc(v)} damage)`,
+  dressed: (v) => `+${pc(v)} damage for each buff on you (up to 5)`, proud: (v) => `+${pc(v)} damage while you have 90% of your health or more`, duel: (v) => `+${pc(v)} damage to a foe with none of its own beside it`, rooted: (v) => `+${pc(v)} damage on a turn you have not moved`,
+  few: (v) => `+${pc(v)} damage for each foe more than there are of you (up to 5)`, small: (v) => `+${pc(v)} damage to a foe with less health left than you`, wade: (v) => `+${pc(v)} damage to a soaked foe, or while you stand in water`, grave: (v) => `+${pc(v)} damage for each body on the field (up to 5)`,
+  company: (v) => `+${pc(v)} damage for each of your summons on the field (up to 4)`, wall: (v) => `the more defence you have, the harder you hit (up to +${pc(v)} damage)`,
+});
 ART_TEXT.coreMp = () => 'your core\'s extra turns are paid in MP, not HP';
 export const ART_KEYS = Object.keys(ART_TEXT);
 const MORE_TEXT = { mpRegen: (v) => `you regain ${pc(v)} of your MP each turn`, killHeal: (v) => `a kill heals you ${pc(v)} of your health`, critDmg: (v) => `critical hits deal an extra ${pc(v)} of the blow`, twoWeapon: (v) => (v > 1 ? 'your off-hand blow lands as surely as the first' : 'you can hold a second weapon in your off hand'), presPct: (v) => `Presence +${pc(v)}`, tatkPct: (v) => `Trick power +${pc(v)}`, ignoreDef: (v) => `what you do goes through ${pc(v)} of a foe's defence (of their magic defence, if it is a spell)`, avenge: (v) => `when a friend falls, +${pc(v)} damage for 3 turns`, undying: () => 'once a battle, a blow that would kill you leaves you at 1 health', immortal: () => 'once a battle you rise again at full health',
@@ -78,13 +89,15 @@ export function passiveText(m, traits = {}) {
   if (first) parts.push(first.charAt(0).toLowerCase() + first.slice(1));
   for (const [k, f] of [...Object.entries(MORE_TEXT), ...Object.entries(ART_TEXT)]) if (m[k]) parts.push(f(m[k]));
   if (m.immune?.length) parts.push(`you cannot be ${m.immune.map((x) => ({ fear: 'frightened', charm: 'charmed', sleep: 'put to sleep', stun: 'stunned', poison: 'poisoned', bleed: 'made to bleed', burn: 'set alight', slow: 'slowed', root: 'rooted', blind: 'blinded', silence: 'silenced' })[x] || x).join(', ')}`);
-  const s = parts.join('; ');
+  for (const K of m.knacks || []) parts.push(knackText(K, true));
+  const s = parts.join('; ').replace('your highest power', HIGHEST); // (said in full once)
   return m.when ? `${WHEN[m.when] || m.when}: ${s}.` : `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
 }
 const passive = readPassive;
-export function readPassive(words) {
+export function readPassive(words, name = '') {
   const mods = {};
   for (const w of words) {
+    if (isKnack(w)) { (mods.knacks ||= []).push({ ...readKnack(w, true, STATUS_IDS), by: name }); continue; }
     const t = w.match(/^([a-z]+)([%+-])(-?[\d.]+)$/);
     if (t) {
       const [, k, op, n] = t, e = PM[k + (op === '-' ? '+' : op)] || PM[k + '%'];
@@ -119,6 +132,7 @@ export function costOf(A) {
   v += (A.critBonus || 0) * 0.05 + (A.acc || 0) * 0.03 + (A.ignoreDef || 0) * 3 + (A.lifesteal || 0) * 6 + (A.push || 0) * 0.5 + (A.pull || 0) * 0.7 + (A.execute || 0) * 14 + (A.mpSteal || 0) * 6 + (A.perIll || 0) * 6 + (A.delay || 0) * 7;
   if (A.lowHp) v += 2; if (A.burst) v += 2; if (A.teleportBehind) v += 3; if (A.blink) v += 4; if (A.cleanse) v += A.cleanse === 'all' ? 4 : 2; if (A.dispel) v += 4; if (A.reveal) v += 1; if (A.charge) v += 1;
   if (A.again) v += 12; if (A.revive) v += 24 + 20 * A.revive; if (A.ground) v += 2.5 * (A.ground[1] || 2) ** 0.7; if (A.summon) v += 5 + 3 * (A.summon.n || 1) + Math.min(8, A.summon.turns) * 0.6; if (A.sure) v += 0.6; if (A.steal) v += 1; if (A.draw) v += 1.2 * A.draw;
+  for (const K of A.kn || []) v += knackWorth(K, false, WORTH) * 12;
   if (A.hpCost) v -= A.hpCost * 40; if (A.uses) v *= 0.8; if (A.selfIll) v -= 3;
   return Math.max(2, v);
 }
@@ -204,6 +218,8 @@ export function skillLines(A, N = null) {
   for (const [id, , t, v] of A.selfStatus || []) (byT[t] ||= []).push(say(id, v, N));
   const gets = Object.entries(byT).map(([t, l]) => `${list(l)} ${TURNS(+t)}`);
   if (gets.length) out.push(`${A.allies ? (A.everyone ? 'Your whole side gets' : `You and every friend within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} get`) : 'You get'} ${gets.join('; ')}.`);
+  let said = lines.some(([t]) => t.includes(HIGHEST));
+  for (const K of A.kn || []) { const t = knackText(K, false); out.push(said ? t : t.replace('your highest power', HIGHEST)); said ||= t.includes('your highest power'); }
   if (A.cleanse) out.push(A.cleanse === 'all' || A.cleanse.length > 6 ? 'Every debuff is lifted.' : 'Poison, burns, bleeding, blindness and festering are cured.');
   if (A.again) out.push(`${A.kind === 'buff' && !told ? `A friend up to ${n} cells away takes` : 'They take'} another turn at once.`); if (A.ground) out.push(`Leaves ${({ fire: 'fire', brambles: 'brambles', smoke: 'smoke', holy: 'holy ground', unholy: 'defiled ground', spirit: 'a spirit circle', bones: 'a wall of bones' })[A.ground[0]]} ${A.power || A.target !== 'cell' ? 'there' : `on a spot up to ${n} cells away`} ${TURNS(A.ground[1])} (${SPOIL[A.ground[0]]}).`);
   if (A.blink) out.push(`Move at once to a free cell up to ${A.blink} away.`); if (A.reveal) out.push('Nothing near can stay hidden.'); if (A.draw) out.push(`You draw ${A.draw > 1 ? `${A.draw} cards` : 'a card'}.`); if (A.quick) out.push('It does not use up your action.'); if (A.still) out.push('Only before you move.'); if (A.uses) out.push(A.uses > 1 ? `${A.uses} times a battle.` : 'Once a battle.');
@@ -219,7 +235,7 @@ export function readSkill(line, o = {}) {
   const k = words.shift(), kind = KIND[k];
   if (!kind) throw new Error(`kit: ${name}: no such kind "${k}"`);
   const id = slug(name), school = o.school || 'martial';
-  if (k === 'P') { const mods = passive(words); return [id, { name, kind, school, kit: true, mods, look, desc: '' }]; }
+  if (k === 'P') { const mods = passive(words, name); return [id, { name, kind, school, kit: true, mods, look, desc: '' }]; }
   const A = { name, kind, school, kit: true };
   A.target = { m: 'enemy', r: 'enemy', s: 'enemy', h: 'ally', b: 'self', p: 'self', a: 'ally', d: 'enemy', u: 'cell', g: 'cell' }[k];
   if (k === 'm') { A.range = 1; A.dtype = 'weapon'; A.requires = { melee: true }; }
@@ -231,7 +247,8 @@ export function readSkill(line, o = {}) {
   let force = null, cost = null, cd = null;
   for (const w of words) {
     let t;
-    if (DT.includes(w)) A.dtype = w;
+    if (isKnack(w)) (A.kn ||= []).push(readKnack(w, false, STATUS_IDS));
+    else if (DT.includes(w)) A.dtype = w;
     else if ((t = w.match(/^x([\d.]+)$/))) A.power = +t[1];
     else if ((t = w.match(/^\+(\d+)$/))) A.base = +t[1];
     else if ((t = w.match(/^\*(\d+)$/))) A.hits = +t[1];
@@ -345,3 +362,14 @@ export function fullLines(A, traits, N = null) {
   const t = passiveText(A.pet ? A.pet.mods : A.mods, traits).replace(/\.$/, ''), when = !A.pet && A.mods.when ? t.slice(0, t.indexOf(': ') + 1) : '';
   return [...(A.pet ? [[petWho(A)]] : when ? [[when]] : []), ...t.slice(when ? when.length + 1 : 0).split('; ').map((x) => [`${upper(x)}.`])];
 }
+// what a knack says of a status (data/knacks.js asks; the words are these)
+STATUS_SAY.get = ({ w, e, ch, t, v }) => {
+  const odds = ch && ch < 1;
+  if (w === '!') {
+    const it = 'the foe', I = ILL[e], does = I ? `${I[0].replace('#', it)} ${TURNS(t)}` : CUT[e] ? `${CUT[e](it, v ?? VAL[e])} ${TURNS(t)}` : `leave ${it} with ${say(e, v)} ${TURNS(t)}`;
+    return odds ? `you have a ${pc(ch)} chance to ${does}` : `you ${does}`;
+  }
+  const bad = ILL[e] ? { slow: 'Slowed', root: 'Rooted', stun: 'Stunned', taunt: 'Taunted', mark: 'Marked', blind: 'Blinded', silence: 'Silenced' }[e] || e : null;
+  const what = `${bad ? `be ${bad}` : say(e, v)} ${TURNS(t)}`, who = w === '&' ? 'friends within 3 cells' : w === '~' ? 'that friend' : 'you';
+  return bad ? `${who} will ${what}` : `${who} ${w === '~' ? 'gets' : 'get'} ${odds ? `(${pc(ch)} chance) ` : ''}${what}`;
+};

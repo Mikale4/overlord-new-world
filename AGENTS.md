@@ -126,6 +126,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **A pistol is fired, not swung; Clementine every day; pack cards say what gear does** (owner: "It looks like she's swinging the pistol", "she should
+  come back and attack them. Um, every day, not every other day", "There should be details for the equipment here and whether it improves the user's
+  current equipment or is like lower"). The `act` event's `anim` now follows `isWeaponShot` (combat.js), so a plain Attack with a gun, a bow, a wand
+  or anything thrown is a shot (it was always sent as a blow, since `attack` is of kind melee); a pistol is held out steady and its muzzle jumps
+  (`kick` in models.js); a skill struck up close with a gun or bow in hand uses the free hand (`jab`). `nextHunt`/`huntDue` in `game/pursuit.js`.
+  `CH.cardStats` and `gearFor`'s `slot`, `why` and `would` feed the cards (`packList` in ui.js). Tests: shots, pursuit, pack_cards.
+- **Knacks** (`js/data/knacks.js`, `js/rpg/knacks.js`): small "when this happens, that happens" words for the class tree's skills and passives
+  (`kill>haste:2`, `burn>x1.4`), the ground for giving each class abilities of its own; the kit texts do not use them yet. Monster companions
+  (Hamsuke, beasts, lair members) now get the battle passives their classes teach (`monsterally.js`). Hamsuke may also take Martial Artist, Monk and
+  Enlightened One (owner: "Yeah, add the martial artist class").
 - **What every level of a class teaches is shown for everyone** (owner, of Frieren's classes: "all blank. All blank except for level 1").
   The skills were there and worked; the list showed the class tree's empty slot names (`s1`…) for anyone with `fixedKit` (guests and story
   recruits), since `slotHTML` in `ui.js` took them for people whose classes teach only their own skills. The tree gives everyone a choice.

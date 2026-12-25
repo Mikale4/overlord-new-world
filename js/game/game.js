@@ -1,7 +1,7 @@
 import {spawnGreyrat,research} from '../sim/greyrat.js';
 import * as LS from './localsave.js';
 import { member as worldMember } from './worldresume.js';
-import { canPursue } from './pursuit.js';
+import { canPursue, huntDue } from './pursuit.js';
 // The game: owns the state, the world, the clock and the simulation, and connects them to the
 // renderer, entities, battles and UI.
 import { startingKit, startingArms, armKind } from '../data/kits.js';
@@ -3644,14 +3644,14 @@ export class Game {
     give();
     return `The chief brings out a small wrapped bundle and puts it in your hands as if it might break. "Lord Ainz Ooal Gown left these for you. He said you ${why}, and that it should not go unrewarded." Inside are two small bottles of something as red as blood.\n\n"I don't know what they are," he says. "He said they heal."`;
   }
-  // Clementine, beaten and let go, comes back for you (game/scenes.js clementineRevenge): three times over a few days,
+  // Clementine, beaten and let go, comes back for you (game/scenes.js clementineRevenge): once every day, three times in all,
   // a little stronger each time, never in a town. Fend her off every time, and she gives up: she asks to follow you
   // if you lead a guild, and goes away for good if you do not. (All of this is this game's own.)
   clementineCheck() {
     const S = this.S, C = S.clem;
     if (!C || !S.flags['clementine.spared'] || S.flags['clementine.dead'] || S.flags['clementine.joined'] || S.flags['clementine.gone']) return;
     if (!canPursue(S, this.coop?.meKey || this.coop?.me()?.key)) return;
-    if (S.t < C.next || this.mode !== 'explore' || this.scenes.active || this.ui.modalOpen?.() || this.city || S.abroad || this.tomb || this.convoy || this.aboard || this.live?.run) return;
+    if (!huntDue(S) || this.mode !== 'explore' || this.scenes.active || this.ui.modalOpen?.() || this.city || S.abroad || this.tomb || this.convoy || this.aboard || this.live?.run) return;
     if (this.placeAt()) return; // she waits for you outside the walls
     this.scenes.clementineRevenge();
   }

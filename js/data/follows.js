@@ -8,11 +8,13 @@ import { TREE } from './tree.js';
 // (Hamsuke is a great beast before she is a warlord).
 // Clementine alone has more than fits (the owner's choice): in Overlord: Mass for the Dead, the mobile game, another
 // timeline's Clementine is met at E-Rantel's gates as a saint, so Cleric is open to her too, and whoever plays her
-// decides which 15 levels to leave out. By herself she leaves out that one.
+// decides which 15 levels to leave out. By herself she leaves out that one. Hamsuke has more than fits too (the owner's:
+// she holds no weapon, so Martial Artist suits her, "especially Monk"): her player may take her down that road instead of
+// the warlord's, or beside it as far as the base; by herself she goes the warlord's.
 export const FOLLOWS = {
   brain: ['jb_swordsman', 'ja_samurai', 'rb_human', 'jw_sword_saint', 'ra_survivor', 'rw_immortal', 'ja_duelist', 'jb_warrior', 'jb_thief'],
   clementine: ['jb_thief', 'ja_assassin', 'rb_human', 'jw_nightblade', 'ra_champion', 'rw_hero', 'ja_phantom_thief', 'jb_swordsman', 'jb_warrior', 'jb_cleric'],
-  hamsuke: ['jb_warrior', 'rb_magical_beast', 'ra_warbeast', 'rw_elder_beast', 'ja_warlord', 'jw_conqueror', 'ja_berserker', 'jb_knight', 'jb_druid'],
+  hamsuke: ['jb_warrior', 'rb_magical_beast', 'ra_warbeast', 'rw_elder_beast', 'ja_warlord', 'jw_conqueror', 'ja_berserker', 'jb_knight', 'jb_druid', 'jb_martial', 'ja_monk', 'jw_enlightened'],
   zenberu: ['jb_martial', 'ja_monk', 'rb_lizardman', 'jw_enlightened', 'ra_lizard_champion', 'rw_lizard_elder', 'ja_brawler', 'jb_warrior', 'jb_ranger'],
   hekkeran: ['jb_warrior', 'ja_weapon_master', 'rb_human', 'jw_thousand_arms', 'ra_survivor', 'rw_immortal', 'ja_warlord', 'jb_swordsman', 'jb_thief'],
   imina: ['jb_ranger', 'ja_sharpshooter', 'rb_elf', 'jw_skypiercer', 'ra_wood', 'rw_forest_king', 'ja_beast_tamer', 'jb_thief', 'jb_druid'],

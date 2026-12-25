@@ -972,6 +972,11 @@ export function animate(model, dt, state, speed = 1) {
         ar = kf([[0, -1.35], [0.12, -1.0], [0.25, -1.7], [0.4, -1.35], [1, -1.35]]); al = kf([[0, -1.2], [0.45, -1.2], [0.55, -0.9], [0.68, -1.7], [0.82, -1.2], [1, -1.2]]);
         alz = -0.3; arz = 0.3; ty = kf([[0, 0], [0.25, -0.5], [0.45, 0], [0.68, 0.5], [1, 0]]); tx = kf([[0, 0.1], [0.25, 0.28], [0.68, 0.28], [1, 0.1]]); dip = 0.06;
         break;
+      case 'jab': { // the free hand strikes; the gun (or bow) in the other stays where it is, up and out of the way
+        ar = wpn === 'pistol' ? -1.0 : -0.75; arz = -0.2; al = kf([[0, -1.1], [0.14, -0.8], [0.27, -1.68], [0.45, -1.5], [1, -1.1]]); alz = kf([[0, 0.1], [0.27, -0.22], [1, 0.1]]);
+        ty = kf([[0, 0], [0.14, -0.3], [0.27, 0.6], [0.5, 0.4], [1, 0]]); tx = kf([[0, 0.1], [0.27, 0.3], [1, 0.1]]); dip = 0.05;
+        break;
+      }
       case 'draw':
         al = kf([[0, -0.35], [0.2, -1.55], [0.85, -1.55], [1, -0.35]]); alz = kf([[0, 0.06], [0.2, -0.1], [1, 0.06]]);
         ar = kf([[0, -0.25], [0.2, -1.55], [0.7, -1.45], [0.76, -1.2], [1, -0.25]]); arz = kf([[0, -0.06], [0.2, 0.3], [0.7, -0.3], [0.76, -0.7], [1, -0.06]]);
@@ -979,7 +984,7 @@ export function animate(model, dt, state, speed = 1) {
         break;
       case 'shoot':
         if (wpn === 'gun') { ar = kf([[0, -1.0], [0.3, -1.12], [0.38, -0.85], [1, -1.0]]); al = -1.15; tx = kf([[0, 0.1], [0.34, 0.12], [0.42, -0.14], [1, 0.1]]); }
-        else if (wpn === 'pistol') { ar = kf([[0, -1.3], [0.32, -1.42], [0.4, -1.95], [1, -1.3]]); al = -0.3; tx = kf([[0, 0.1], [0.4, -0.05], [1, 0.1]]); }
+        else if (wpn === 'pistol') { ar = kf([[0, -1.3], [0.22, -1.52], [0.38, -1.52], [0.46, -1.72], [0.8, -1.5], [1, -1.3]]); arz = 0.04; al = R.twin ? -1.3 : -0.3; ty = kf([[0, 0], [0.22, 0.22], [0.8, 0.22], [1, 0]]); tx = kf([[0, 0.1], [0.38, 0.06], [0.46, -0.06], [1, 0.1]]); } // straight out at the foe, held steady, and the kick
         else { al = -1.55; ar = -1.4 + Math.sin(p * Math.PI) * 0.3; }
         break;
       case 'cast': case 'channel':
@@ -1073,6 +1078,7 @@ export function animate(model, dt, state, speed = 1) {
         case 'thrust': er = bend([[0, -0.5], [0.35, -1.4], [0.5, -0.05], [0.7, -0.1], [1, -0.5]]); kl = bend([[0, 0.3], [0.5, 0.65], [1, 0.3]]); break;
         case 'smash': el = er = bend([[0, -0.5], [0.42, twoGrip ? -0.7 : -1.3], [0.58, -0.1], [1, -0.5]]); kl = kr = bend([[0, 0.3], [0.58, 0.8], [1, 0.3]]); break;
         case 'punch': er = bend([[0, -1.3], [0.12, -1.6], [0.25, -0.05], [0.4, -1.3], [1, -1.3]]); el = bend([[0, -1.2], [0.55, -1.5], [0.68, -0.05], [0.82, -1.2], [1, -1.2]]); break;
+        case 'jab': el = bend([[0, -1.2], [0.14, -1.7], [0.27, -0.05], [0.45, -0.3], [1, -1.2]]); er = wpn === 'pistol' ? -0.5 : -0.9; break;
         case 'draw': el = -0.05; er = bend([[0, -0.4], [0.2, -0.8], [0.7, -2.0], [0.76, -0.8], [1, -0.4]]); break;
         case 'shoot': el = -0.05; er = wpn === 'gun' ? -0.9 : wpn === 'pistol' ? -0.1 : -0.5; break;
         case 'cast': case 'channel': el = er = bend([[0, -0.4], [0.3, -0.15], [1, -0.4]]); break;
@@ -1173,7 +1179,7 @@ function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest) {
   else if (wpn === 'bow') { wr = 0; wl = -totL; }
   else if (wpn === 'spear' || wpn === 'halberd') wr = calm ? -totR - Math.PI / 2 + (poleRest ? 0.03 : 0.12) : swing ? 0 : -totR + 0.1;
   else if (wpn === 'gun') wr = calm ? -totR - Math.PI / 2 + 0.2 : -totR; // carried muzzle-up; levelled at the foe in a fight
-  else if (wpn === 'pistol' && !calm) wr = -totR; // aimed straight ahead
+  else if (wpn === 'pistol' && !calm) wr = -totR - (type === 'shoot' ? kick(act.t / act.dur) : type === 'jab' ? 0.9 : 0); // aimed straight ahead; the muzzle jumps as it fires
   else if (wpn === 'gatling') wr = -totR; // the Magic Armor's gatling (Rudeus's suits): always levelled straight ahead
   else if (wpn === 'wand' && !calm && !swing) wr = -totR - (type === 'raise' ? 0.9 : type ? 0.12 : 0.4); // its tip at the foe, a little up
   else if (wpn === 'dagger' && type === 'thrust') wr = -totR;
@@ -1222,7 +1228,9 @@ function restPole(R, floor, dt, lift = 0, slide = 0) {
 }
 // where the left fist closes on a two-handed weapon, in the weapon's voxels along it from the right fist
 const GRIP2 = { staff: -13, greatsword: -7, flamberge: -7, greataxe: -11, spear: 14, halberd: 12, katana: -6, gun: 16 };
-const ONE_HAND_ACTS = new Set(['cast', 'channel', 'raise', 'block', 'dodge', 'stagger', 'cheer', 'wave', 'draw', 'shoot', 'bow', 'work', 'punch', 'sweep']);
+// how far a fired pistol's muzzle has jumped (0..1 of the shot; the ball leaves at 0.4)
+const kick = (p) => (p < 0.38 ? 0 : p < 0.46 ? 0.55 * (p - 0.38) / 0.08 : Math.max(0, 0.55 * (1 - (p - 0.46) / 0.4)));
+const ONE_HAND_ACTS = new Set(['jab', 'cast', 'channel', 'raise', 'block', 'dodge', 'stagger', 'cheer', 'wave', 'draw', 'shoot', 'bow', 'work', 'punch', 'sweep']);
 const _gt = new THREE.Vector3(), _gv = new THREE.Vector3();
 // Two-bone reach for the left arm: bend the elbow until the fist is as far from the shoulder as the grip
 // point is, then turn the upper arm (about z, then x, as its rotation is applied) to point the fist at it.

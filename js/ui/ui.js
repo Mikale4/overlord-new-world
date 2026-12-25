@@ -1595,9 +1595,24 @@ export class UI {
       value: (a, b) => b.it.value - a.it.value, level: (a, b) => (b.it.lvl || 0) - (a.it.lvl || 0) || b.it.value - a.it.value,
       name: (a, b) => a.name.localeCompare(b.name), newest: (a, b) => b.last - a.last,
     };
+    // a piece of equipment says on its card what it gives, how that compares with what is worn there now, and so whether
+    // it is better or worse for whoever's gear is shown (the same measure as Auto-equip: rpg/autogear.js gearFor)
+    const card = (L, gf) => {
+      const worn = ITEMS[c.equip[gf.slot]] || null, { stats, note } = CH.cardStats(L.it, worn, this.saviorGrow(), c), same = worn?.id === L.id;
+      const pct = (x) => (x < 9.95 ? x.toFixed(1) : String(Math.round(x))), whom = c.isPlayer ? 'you' : c.name;
+      const k = !gf.ok ? 'no' : same || Math.abs(gf.gain) < 0.05 ? 'even' : gf.gain > 0 ? 'up' : 'down';
+      const say = { no: `✕ ${gf.why || 'Cannot be put on now'}${gf.would > 0.05 ? `, then ▲ +${pct(gf.would)}%` : gf.would < -0.05 ? `, then ▼ −${pct(-gf.would)}%` : ''}`, even: same ? `= The same as ${c.isPlayer ? 'you wear' : c.name + ' wears'}` : `= About the same for ${whom}`, up: `▲ Better for ${whom} +${pct(gf.gain)}%`, down: `▼ Worse for ${whom} −${pct(-gf.gain)}%` }[k];
+      const cl = (x) => (same || !x ? '' : x > 0 ? 'up' : 'down'), ar = (x) => (same || !x ? '' : x > 0 ? '▲' : '▼');
+      const bits = stats.slice(0, 7).map((s) => `<i class="${s.lost ? 'down' : cl(s.cmp)}">${s.lost ? `▼ loses ${esc(s.name)}` : `${esc(s.name)} <b>${esc(s.value)}</b>${s.cmp && !same ? ` ${ar(s.cmp)}` : ''}`}</i>`);
+      for (const n of same ? note.map((x) => ({ ...x, cmp: 0 })) : note) if (bits.length < 9) bits.push(`<i class="${cl(n.cmp)}">${n.lost ? '▼ loses ' : n.cmp ? '✦ ' : ''}${esc(n.name)}</i>`);
+      // what it would cost them that the piece itself does not say (armour they are not trained in, a shield put down)
+      const told = new Set(stats.filter((s) => s.cmp < 0).map((s) => s.name)), cost = gf.ok && !same ? CH.equipPreview(c, L.id, gf.slot === 'main' || gf.slot === 'off' && L.it.type === 'weapon' ? gf.slot : undefined).diffs.filter((x) => x.better < 0 && !told.has(x.label)).slice(0, 3) : [];
+      const costs = cost.length ? `<span class="pk-cost">On ${esc(whom)}: ${cost.map((x) => `<i>▼ ${esc(x.label)} ${esc(x.from)} → ${esc(x.to)}</i>`).join(', ')}</span>` : '';
+      return `<span class="pk-verdict ${k}">${esc(say)}</span><span class="pk-stats">${bits.join('')}</span>${costs}<span class="pk-worn">${worn ? (same ? '' : `Against <b style="color:${RARITY_COLOR[worn.rarity || 'common']}">${esc(worn.name)}</b>`) : `Nothing in that slot now`}</span>`;
+    };
     const line = (L) => {
-      const gf = gear.get(L.id), up = gf?.ok && gf.gain >= upAt;
-      return `<button class="item" data-item="${esc(L.id)}" data-ix="${L.ix}" style="--rc:${RARITY_COLOR[L.it.rarity] || RARITY_COLOR.common}"><i class="pk-pic" data-pic="${esc(gearKey(L.id, dyed(L.col)))}">${L.n > 1 ? `<em>×${L.n}</em>` : ''}</i><b>${esc(L.name)}</b><small>${up ? `<span class="up" title="Better for ${esc(who)}, by their profile">▲ +${gf.gain.toFixed(1)}%</span> · ` : gf && !gf.ok ? '<span title="Cannot be put on now">✕</span> · ' : ''}${g.isLocked(L.id) ? 'locked · ' : ''}${L.it.lvl > 1 ? `lv ${L.it.lvl} · ` : ''}${fmtCoins(L.it.value)}</small></button>`;
+      const gf = gear.get(L.id);
+      return `<button class="item ${gf ? 'gearcard' : ''}" data-item="${esc(L.id)}" data-ix="${L.ix}" style="--rc:${RARITY_COLOR[L.it.rarity] || RARITY_COLOR.common}"><i class="pk-pic" data-pic="${esc(gearKey(L.id, dyed(L.col)))}">${L.n > 1 ? `<em>×${L.n}</em>` : ''}</i><b>${esc(L.name)}</b><small>${g.isLocked(L.id) ? 'locked · ' : ''}${L.it.lvl > 1 ? `lv ${L.it.lvl} · ` : ''}${fmtCoins(L.it.value)}</small>${gf ? card(L, gf) : ''}</button>`;
     };
     let eye = null; // (the pictures not yet drawn, waiting for their lines to come on the screen)
     const draw = () => {

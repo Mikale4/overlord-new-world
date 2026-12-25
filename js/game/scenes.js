@@ -1,4 +1,4 @@
-import { canPursue } from './pursuit.js';
+import { canPursue, nextHunt } from './pursuit.js';
 // Physical story scenes: when the player is close to a canon event as it happens, the event plays out
 // around them with actors and choices instead of resolving off-screen. Choices can change the outcome.
 import { presetModel } from '../render/models.js';
@@ -1500,7 +1500,7 @@ export class Scenes {
         kill,
         { label: 'Let her live', fn: () => {
           g.setFlag('clementine.spared', 1);
-          S.clem = { ...(S.coop ? { owner: g.coop.meKey || S.coop.founder } : {}), n: 0, next: S.t + (18 + Math.floor(Math.random() * 10)) * HOUR };
+          S.clem = { ...(S.coop ? { owner: g.coop.meKey || S.coop.founder } : {}), n: 0, next: nextHunt(S.t) };
           if (g.coop?.online) g.coop.syncNow();
           g.chronicle(`${S.player.name} beats Clementine and lets her live. She gives up whatever she was doing in E-Rantel to hunt them.`, 'erantel', { seen: true });
           this.say(T, 'You step back. Clementine gets up slowly, picks a plate out of the dirt and hangs it back on her cloak, and looks at you with her head on one side.\n\n"You\'re going to regret that, you know." Her smile goes very wide. "I\'m going to come back, and back, and back, until it\'s me standing over you. Count on it."\n\nShe is gone into the dark.\n\n(She has dropped whatever she came to E-Rantel for, to hunt you. What she was here to do will go on without her.)', [{ label: 'Continue', fn: next }]);
@@ -1510,7 +1510,7 @@ export class Scenes {
     if (!canPursue(S, g.coop?.meKey || S.coop?.founder)) return next();
     const C = (S.clem ||= { n: 0, next: 0 }), n = C.n + 1;
     const off = { label: 'Drive her off again', fn: () => {
-      C.n = n; C.next = S.t + (16 + Math.floor(Math.random() * 14)) * HOUR;
+      C.n = n; C.next = nextHunt(S.t);
       if (S.coop) {
         C.owner ||= S.coop.founder;
         if (n >= 3 && !S.guild && !LR.holds(S) && S.coopBands?.[C.owner]?.kind !== 'lair') {
@@ -1555,7 +1555,7 @@ export class Scenes {
     this.say('Clementine', `${text}\n\n(She is a little stronger each time she comes. This is her ${['first', 'second', 'third'][Math.min(n, 2)]} try.)`, [
       { label: 'Fight', fight: true, fn: () => this.fight({ enemies: [unitFromMonster('clementine', 'enemy', { lvl })], title: 'Clementine', canFlee: true, meta: { lethal: true } }, (res) => {
         if (res.state === 'victory') return end(); // yield_clementine settled it
-        C.next = S.t + 8 * HOUR;
+        C.next = nextHunt(S.t);
         this.say('Clementine', 'You get away, somehow. Behind you she is laughing. She will find you again.', [{ label: 'Continue', fn: end }]);
       }) },
     ]);

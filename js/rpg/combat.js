@@ -16,6 +16,8 @@ import { BossRules } from './bossrules.js';
 import { Trickery } from './trickery.js';
 import { TombArts, refitCarried } from './tombarts.js';
 import { Arts } from './arts.js';
+import { Knacks } from './knacks.js';
+import { setMaker } from './latemon.js';
 import { talentOf, talentsOf, practiceBonus, fallenHost } from '../data/unique.js';
 import { BREAKS } from '../data/spiritualist.js';
 import { SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
@@ -702,6 +704,7 @@ export class Battle {
     if (u.worship) this.worshipTick(u);
     if (!u.alive || this.state !== 'active') return;
     if (this.bq) { this.bqStartTurn(u); if (!u.alive || this.state !== 'active') return; } // a guardian's rules (rpg/bossrules.js)
+    if (this.kn) { this.knTurn(u); if (!u.alive || this.state !== 'active') return; } // what a turn brings some (rpg/knacks.js)
     // cooldowns
     for (const k in u.cds) if (u.cds[k] > 0) u.cds[k] = ABILITIES[k]?.cdRounds ? Math.max(0, ABILITIES[k].cd - (this.round - (u.cdFrom?.[k] ?? this.round))) : u.cds[k] - 1;
     // summoned creatures expire
@@ -721,6 +724,7 @@ export class Battle {
     if (this.bq) this.bqEndTurn(u, forced);
     // an action Opportunist gave back and left unused is still a turn in which you acted: no guard, no early turn
     const acted = u.acted || u.oppActs > 0;
+    if (!forced) this.knEnd(u);
     if (!forced && !acted && !u.moved) u.statuses.push({ id: 'defend', turns: 1 });
     // Drawn Blade: a samurai who made no melee blow this turn puts the blade back in its sheath
     if (u.traits.has('iaido') && u.alive && !u.drew && !this.has(u, 'sheathed')) {
@@ -829,6 +833,10 @@ export class Battle {
   // Walk a path cell by cell. Enemies with Zone of Control strike at a unit that walks out of their reach,
   // units on Overwatch shoot at the first enemy that moves into range, and the ground can burn, cut or soak.
   walk(u, path) {
+    this.walkOn(u, path);
+    this.knStep(u, path[0]); // walked up beside someone (rpg/knacks.js)
+  }
+  walkOn(u, path) {
     this.tkStop = false;
     if (u === this.cur) u.ran = (u.ran || 0) + path.length - 1; // cells crossed this turn (a run-up, rpg/arts.js)
     this.uqWalkStart(u, path); // a run, a dwarf off its root, coils let go, a rider getting down (rpg/racial.js)
@@ -875,7 +883,7 @@ export class Battle {
   freeStrike(h, u, kind) {
     if (kind === 'zoc') h.reacted = (h.reacted || 0) + 1;
     h.fx = Math.sign(u.x - h.x); h.fz = Math.sign(u.z - h.z);
-    this.emit({ type: 'act', uid: h.uid, ability: 'attack', tx: u.x, tz: u.z, tuid: u.uid, anim: kind === 'overwatch' ? 'shoot' : 'attack', react: kind,
+    this.emit({ type: 'act', uid: h.uid, ability: 'attack', tx: u.x, tz: u.z, tuid: u.uid, anim: kind === 'overwatch' || isWeaponShot(h, ABILITIES.attack, 'attack', u) ? 'shoot' : 'attack', react: kind,
       text: kind === 'overwatch' ? `${h.name} fires at the movement! (Overwatch)` : `${h.name} strikes as ${u.name} breaks away! (Free strike)` });
     // an Overwatch shot at Trap Trick may come back off her umbrella (rpg/trickery.js tkReflect)
     if (this.tkReflects(h, u, ABILITIES.attack, 'attack')) { this.tkReflect(h, u, () => { if (this.strike(h, h, ABILITIES.attack, 'attack', {}) != null && h.alive) this.weaponRiders(h, h); }); return; }
@@ -888,6 +896,7 @@ export class Battle {
     if (this.bq && this.bqPush(src, t)) return; // the Heaven-Shaker's peak (rpg/bossrules.js)
     if (t.prop) { this.emit({ type: 'text', text: `${t.name} does not move.` }); return; }
     if (t.boss) { this.emit({ type: 'text', text: `${t.name} does not budge.` }); return; }
+    if (src.s?.art && this.hostile(src, t)) this.knack(src, 'shove', { foe: t });
     if (this.uqHas(t, 'dwarf')) { this.emit({ type: 'text', text: `${t.name} does not move an inch. (Mountain's Root)` }); return; }
     if (this.has(t, 'brolly')) { this.emit({ type: 'text', text: `${t.name} holds her ground under the umbrella.` }); return; } // Raincheck (data/items.js)
     if (t.mount) this.dismount(t); // knocked off the beast's back
@@ -1130,7 +1139,7 @@ export class Battle {
   // An action, and then the counter-attacks it draws (counterBlow): once it is over, each one it struck at, landed or
   // dodged, has one chance to answer, however many blows or casts it took (Sixfold Slash, Twin Magic) and however many
   // it caught (an area spell answers from everyone in it who can reach the caster).
-  act(u, id, tx, tz, opts = {}) { return this.withCounters(u, ABILITIES[id], () => this.actNow(u, id, tx, tz, opts)); }
+  act(u, id, tx, tz, opts = {}) { return this.withCounters(u, ABILITIES[id], () => this.knAct(u, id, tx, tz, opts, () => this.actNow(u, id, tx, tz, opts))); } // (knAct: what the skill does if something is so, rpg/knacks.js)
   withCounters(u, ab, fn) {
     const outer = this.ctrQ, q = this.ctrQ = { by: u, list: [] };
     let r;
@@ -1162,6 +1171,7 @@ export class Battle {
       else if (ab.cd) u.cds[id] = ab.cd + 1 - encoreCut(u, ab);
       if (ab.uses) u.uses[id] = (u.uses[id] || 0) + 1;
       if (ab.superTier && u.kind === 'monster') u.superCast = (u.superCast || 0) + 1;
+      if (u.knFree && id !== 'attack' && ((ab.mp || 0) || (ab.sp || 0))) { u.knFree = false; u.mp = Math.min(u.maxMp, u.mp + (ab.mp || 0)); u.sp = Math.min(u.maxSp, u.sp + (ab.sp || 0)); } // (rpg/knacks.js: the next one is free)
       if (ab.hpCost || u.s.art) this.arPay(u, id, ab); // a price in blood; a skill that comes free, or ready again (rpg/arts.js)
     }
     if (!ab.quick) u.acted = true; // metamagic is part of the casting: it leaves you your action for the spell
@@ -1183,7 +1193,7 @@ export class Battle {
     if (silent) this.unstat(u, 'silentcast');
     else if (ab.kind !== 'buff' || ab.target !== 'self') u.statuses = u.statuses.filter((s) => s.id !== 'hidden');
     if (ab.xpCost && u.kind === 'char') { const cost = xpCostOf(u.ref, ab); u.ref.xp = Math.max(0, (u.ref.xp || 0) - cost); this.emit({ type: 'text', text: `${u.name} pays ${cost} experience for the spell.` }); }
-    this.emit({ type: 'act', uid: u.uid, ability: id, tx, tz, tuid: this.unitAt(tx, tz)?.uid, charge: !!ab.charge, anim: ab.kind === 'melee' ? 'attack' : ab.kind === 'ranged' || (id === 'attack' && u.s.ranged) ? (id === 'attack' && u.s.both && cheb(u.x, u.z, tx, tz) <= 1 ? 'attack' : 'shoot') : 'cast', text: id === 'attack' ? null : `${u.name} uses ${ab.name}.` });
+    this.emit({ type: 'act', uid: u.uid, ability: id, tx, tz, tuid: this.unitAt(tx, tz)?.uid, charge: !!ab.charge, anim: isWeaponShot(u, ab, id, { x: tx, z: tz }) ? 'shoot' : ab.kind === 'melee' ? 'attack' : 'cast', text: id === 'attack' ? null : `${u.name} uses ${ab.name}.` });
     if (this.bq && !ab.quick) this.bqUse(u, id, ab); // a guardian that watches what is done (rpg/bossrules.js)
     if (ab.uqAct) { this.uqAct(u, id, ab, tx, tz); this.checkEnd(); return true; } // a race power (rpg/racial.js)
     if (ab.tk) { this.tkAct(u, id, ab, tx, tz, wasHidden); this.checkEnd(); return true; } // a card play (rpg/trickery.js)
@@ -1319,6 +1329,7 @@ export class Battle {
     const hits = MK.FIRE.has(id) ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (ab.hits || 1);
     const physical = ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat);
     let anyHit = false, dealtAll = 0;
+    this.knWasCrit = false;
     const gored = this.goring(u, t, ab, physical); // Gore Charge: worked out before the blow can move anyone
     for (let i = 0; i < hits && t.alive && u.alive; i++) {
       if (ab.power == null || ab.power === 0) break;
@@ -1332,6 +1343,7 @@ export class Battle {
       // execute
       if (ab.execute && t.alive && t !== u && !t.boss && t.hp / t.maxHp < ab.execute) { this.emit({ type: 'text', text: `${u.name} finishes ${t.name}!` }); this.damage(t, t.hp + 999, 'true', u, { execute: true }); }
     }
+    this.knBlow(u, t, ab, id, anyHit || ab.power == null || ab.power === 0); // (rpg/knacks.js)
     // Two-Weapon Fighting: a plain Attack follows up with the weapon in the off hand, at the same foe if it is in reach
     if (id === 'attack' && u.s.offhand && t.alive && u.alive && t !== u && this.hostile(u, t) && cheb(u.x, u.z, t.x, t.z) <= u.s.offhand.range) this.offhandBlow(u, t);
     if (!u.alive) return;
@@ -1413,6 +1425,7 @@ export class Battle {
     // a shot answered at Trap Trick may come back off her umbrella (rpg/trickery.js tkReflect)
     if (this.tkReflects(t, u, ABILITIES.attack, 'attack')) { this.tkReflect(t, u, () => { if (this.strike(t, t, ABILITIES.attack, 'attack', { physical: true }) != null && t.alive) this.weaponRiders(t, t); }); return; }
     const back = this.strike(t, u, ABILITIES.attack, 'attack', { physical: true });
+    if (back != null) this.knack(t, 'counter', { foe: u });
     if (back > 0 && t.s.drain && t.alive && !u.tags.includes('undead') && !u.tags.includes('construct')) this.drink(t, Math.round(back * t.s.drain));
     // a counter is a blow of the weapon like any other: its added damage and on-hit statuses go with it
     if (back != null && t.alive && u.alive) this.weaponRiders(t, u);
@@ -1444,6 +1457,7 @@ export class Battle {
     if (physical && !isWeaponShot(u, ab, id, t) && this.has(u, 'sheathed')) { this.unstat(u, 'sheathed'); u.drew = true; } // drawn, hit or miss
     if (!r.hit) {
       this.emit({ type: 'miss', uid: t.uid, src: u.uid, text: `${u.name} misses ${t.name}.` });
+      if (this.kn && this.hostile(u, t)) { this.knack(t, 'dodge', { foe: u }); this.knack(u, 'miss', { foe: t }); }
       return null;
     }
     if (physical && isWeaponShot(u, ab, id, t) && !u.s.gun && t.traits.has('deflect') && !this.disabled(t) && this.rng.chance(stackChance(0.3, traitN(t, 'deflect')))) {
@@ -1463,6 +1477,8 @@ export class Battle {
     }
     const dealt = this.damage(t, Math.max(1, Math.round(dmg)), r.dtype, u, { crit: r.crit, spell: !physical, tier: ab.tier, ab: id, flank: r.flank, sneak: o.sneak });
     if (this.undone) { this.undone = false; return null; } // Shalltear's Time Reverse: it never landed
+    if (r.crit) { this.knWasCrit = true; if (this.knNow?.u === u) this.knNow.crit = true; }
+    if (u.knNext || u.knCrit) { u.knNext = 0; u.knCrit = false; } // (a blow made ready is spent)
     if (r.crit && u.kind === 'char') { u.deeds.crits = (u.deeds.crits || 0) + 1; if (u.sword) u.deeds.crits_sword = (u.deeds.crits_sword || 0) + 1; }
     if (dealt > 0) this.addFury(u, 8);
     if (savior && !ab.saviorLast && dealt > 0) u.ref.saviorBlows = Math.min(SAVIOR.cap, (u.ref.saviorBlows || 0) + 1);
@@ -1568,7 +1584,7 @@ export class Battle {
     if (ab.school === 'worship' && this.wl?.u === u) mult *= this.wl.k;
     if (ab.lowHp && t.hp < t.maxHp * ab.lowHp.under) mult *= ab.lowHp.mul;
     const hallowed = t.worship && t.wor?.hallowed; // no blow against one at prayer is a critical one
-    const critChance = (physical || ab.critBonus) && !hallowed ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) + (offguard ? 10 : 0) + (steady ? 10 : 0) + (drawn ? 20 : 0) : 0;
+    const critChance = (physical || ab.critBonus) && !hallowed ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) + (offguard ? 10 : 0) + (steady ? 10 : 0) + (drawn ? 20 : 0) + (u.knCrit ? 100 : 0) : u.knCrit && !hallowed ? 100 : 0; // (knCrit: made sure of, rpg/knacks.js)
     return { physical, chance, lo, hi, mult: Math.max(0.1, mult), critChance, critMult: u.s.critMult, flank, dtype, dh, highground, combo, focus, steady, drawn, ambushPct, pierce: shot && u.s.pierce ? u.s.pierce : 0, uqNotes: TK.notes.length || AR.notes.length ? [...(UQ.notes || []), ...TK.notes, ...AR.notes] : UQ.notes };
   }
   attackRoll(u, t, ab, sneak) {
@@ -1756,6 +1772,7 @@ export class Battle {
     if (t.morph && t.alive && !t.morphed && t.hp <= t.maxHp * t.morph.at) this.morph(t);
     this.addFury(t, 6);
     if (t.s.art?.thorns) this.arThorns(t, src, amount, o);
+    this.knHurt(t, src, o, amount); // (rpg/knacks.js)
     this.arHurt(t, src, dtype, o); // Never the Same Way Twice; an old feud's wound (rpg/arts.js)
     if (dtype === 'fire' && !o.dot && !o.env && this.groundAt(t.x, t.z)?.type === 'brambles') this.ignite(t.x, t.z, src);
     if (shock && t.alive) {
@@ -1799,6 +1816,7 @@ export class Battle {
     t.hp = Math.min(t.maxHp, t.hp + amount);
     const got = t.hp - before;
     if (got > 0) this.emit({ type: 'heal', uid: t.uid, amount: got, text: quiet ? null : `${t.name} recovers ${got} HP.` });
+    if (!quiet) this.knHeal(t, src, got);
     if (src?.traits?.has('overheal') && !quiet && amount > got) {
       const cap = Math.round(t.maxHp * 0.3), sh = this.stat(t, 'shield');
       const ward = Math.min(Math.round((amount - got) * 0.5), cap - (sh?.value || 0));
@@ -1938,6 +1956,7 @@ export class Battle {
       this.emit({ type: 'callout', uid: src.uid, label: 'Opportunist', text: again ? `${src.name} can move and act again. (Opportunist ×${copies})${bonus}` : `${src.name} can move again. (Opportunist)` });
     }
     if (src?.s.art) this.arKill(src);
+    this.knKill(t, src); // (rpg/knacks.js)
     if (src && src.s.killHeal) this.heal(src, Math.round(src.maxHp * src.s.killHeal), src);
     // Vengeful (personality): the fall of anyone on their side drives them on
     if (!t.summoner && t.side !== 'neutral') for (const a of this.units) if (a.alive && a !== t && a.side === t.side && a.s.avenge) {
@@ -2072,6 +2091,7 @@ export class Battle {
     else t.statuses.push({ id, turns, value, src: src.uid, fresh, ...(held ? { held: true } : {}) });
     this.emit({ type: 'status', uid: t.uid, status: id, text: `${t.name}: ${STATUS_NAMES[id] || id}.` });
     if (t.worship && BREAKS.has(id)) this.worshipShaken(t, id); // a prayer or chant broken (rpg/worship.js)
+    this.knStatus(src, t, id);
     return true;
   }
 
@@ -2393,7 +2413,7 @@ export class Battle {
   }
 }
 
-Object.assign(Battle.prototype, BattleAI, Worship, Racial, BossRules, Trickery, TombArts, Arts, { mkMonster: unitFromMonster, mkChar: unitFromChar });
+Object.assign(Battle.prototype, BattleAI, Worship, Racial, BossRules, Trickery, TombArts, Arts, Knacks, { mkMonster: unitFromMonster, mkChar: unitFromChar });
 
 // Build a battle grid from the voxel world around (cx, cz) at height near ny.
 export function gridFromWorld(world, cx, cz, ny, w = 13, h = 11, isBlockSolid) {
@@ -2466,3 +2486,4 @@ export function fightUnseen(allies, enemies, seed = 1, o = {}) {
   const won = bt.state === 'victory' || (bt.state === 'active' && hp(side('ally')) >= hp(side('enemy')));
   return { won, turns: bt.turn, allies: side('ally'), enemies: side('enemy') };
 }
+setMaker(unitFromMonster); // (rpg/latemon.js)

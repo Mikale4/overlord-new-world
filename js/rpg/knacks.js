@@ -1,0 +1,262 @@
+// Knacks at work (data/knacks.js says what they are): passives that answer what happens in the battle, and what a skill
+// does if something is so. Mixed into Battle (rpg/combat.js) like the rest. One at a time: what a knack does never sets
+// off another (except what someone leaves behind them when they fall), so nothing can go round for ever.
+import { ABILITIES, STATUS_NAMES, isSpellAb } from '../data/abilities.js';
+import { unitFromMonsterLate } from './latemon.js';
+import { clamp } from '../core/math.js';
+import { MONSTERS } from '../data/monsters.js';
+import { IF, knackWorth } from '../data/knacks.js';
+import { VAL as VALUE } from '../data/kitlang.js';
+
+const near = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
+const HOLD = new Set(['stun', 'sleep', 'charm', 'fear', 'frozen', 'root']);
+const REACH = 3; // '&': friends within this many cells
+const TURNSWORTH = { stun: 8, sleep: 5, charm: 7, frozen: 7, fear: 4, root: 3, slow: 2, silence: 4 };
+// what still works in someone stunned, asleep, charmed or frozen
+const HELPLESS = new Set(['hurt', 'near', 'far', 'spelled', 'critted', 'low', 'cursed', 'fall', 'turn', 'every', 'at', 'start']);
+const EACH = new Set(['kill', 'foefall', 'matefall', 'fall', 'callfall', 'start', 'low', 'dry', 'matelow']); // as often as it happens; the rest once a turn of yours
+
+export const Knacks = {
+  // who has any at all (asked before every hook, so a battle without them costs nothing): set as each joins
+  knJoin(u) { const L = u.s?.art?.knacks; if (!L) return; this.kn ||= new Set(); for (const K of L) this.kn.add(K.on); this.knack(u, 'start', {}); },
+  // Something has happened to u, or by u. ctx: { foe, mate, n (which one it was: the third turn), corpse }
+  knack(u, on, ctx = {}) {
+    if (!this.kn?.has(on) || !u) return;
+    const L = u.s?.art?.knacks;
+    if (!L || (this.knBusy && !(on === 'fall' && this.knBusy < 2)) || this.state !== 'active' || (!u.alive && on !== 'fall')) return;
+    if (!HELPLESS.has(on) && this.disabled(u)) return;
+    for (let i = 0; i < L.length; i++) {
+      const K = L[i];
+      if (K.on !== on) continue;
+      if (K.n && ctx.n != null && (on === 'at' ? ctx.n !== K.n : on === 'moved' ? ctx.n < K.n : ctx.n % K.n !== 0)) continue;
+      const S = ((u.kn ||= {})[i] ||= { t: -1, n: 0 });
+      if (K.most && S.n >= K.most) continue;
+      if (!EACH.has(on) && S.t === (u.turnsTaken || 0)) continue; // once a turn of theirs
+      if (K.ch && !this.rng.chance(K.ch)) continue;
+      const foe = ctx.foe && ctx.foe !== u && this.hostile(u, ctx.foe) ? ctx.foe : K.do.some((D) => D.w === '!' || ['dmg', 'blast', 'leap', 'strip', 'rob', 'copy', 'spread', 'stretch', 'sip', 'leech', 'wither', 'pass', 'close'].includes(D.e)) ? this.knNearest(u) : null;
+      const did = this.knDo(u, K, { ...ctx, foe });
+      if (!did) continue;
+      S.t = u.turnsTaken || 0; S.n++;
+      this.emit({ type: 'callout', uid: u.uid, label: K.by || 'Knack', text: `${u.name}: ${K.by || 'a knack'}${did === true ? '' : ` (${did})`}.` });
+    }
+  },
+  knNearest(u) { let best = null, d = 7; for (const v of this.units) if (v.alive && !v.stowed && !v.prop && this.hostile(u, v) && near(u, v) < d) { best = v; d = near(u, v); } return best; },
+  knMates(u, r = REACH) { return this.units.filter((v) => v !== u && v.alive && !v.stowed && v.side === u.side && near(u, v) <= r); },
+  knPower(u, n) { return Math.max(1, Math.round((this.arBest(u) * 0.85 + (u.lvl || 1) * 0.25) * n / 100)); },
+  // Does what K says; false if nothing came of it. ctx: { foe, mate, corpse, ab }
+  knDo(u, K, ctx) {
+    this.knBusy = (this.knBusy || 0) + 1;
+    let any = false;
+    try { for (const D of K.do) if (this.state === 'active' && this.knOne(u, D, ctx)) any = true; } finally { this.knBusy--; }
+    return any;
+  },
+  knOne(u, D, ctx) {
+    const { foe, mate } = ctx, w = D.w, n = D.n ?? 1;
+    const who = w === '!' ? (foe?.alive ? [foe] : []) : w === '&' ? this.knMates(u) : w === '~' ? (mate?.alive ? [mate] : []) : u.alive ? [u] : [];
+    if (D.st) {
+      let ok = false;
+      for (const t of who) if (this.applyStatus(u, t, D.e, D.ch ?? 1, D.t, D.v ?? VALUE[D.e])) ok = true;
+      return ok;
+    }
+    const hurt = (t, a) => { this.damage(t, this.knPower(u, n), a && a !== 'weapon' ? a : u.s.dtype || 'blunt', u, { spell: true, env: true }); return true; };
+    switch (D.e) {
+      case 'hp': { let ok = false; for (const t of who) if (t.hp < t.maxHp && this.heal(t, Math.max(1, Math.round(t.maxHp * n / 100)), null, true)) { ok = true; } return ok; }
+      case 'mp': case 'sp': { const k = D.e, m = k === 'mp' ? 'maxMp' : 'maxSp'; let ok = false; for (const t of who) if (t[m] > 0 && t[k] < t[m]) { t[k] = Math.min(t[m], t[k] + Math.max(1, Math.round(t[m] * n / 100))); ok = true; } return ok; }
+      case 'dmg': return foe?.alive ? hurt(foe, D.a) : false;
+      case 'blast': { const at = foe || ctx.corpse; if (!at) return false; const L = this.units.filter((v) => v.alive && !v.stowed && this.hostile(u, v) && near(v, at) <= 1); for (const v of L) if (v.alive) hurt(v, D.a); return L.length > 0; }
+      case 'nova': { const L = this.units.filter((v) => v.alive && !v.stowed && this.hostile(u, v) && near(v, u) <= 2); for (const v of L) if (v.alive) hurt(v, D.a); return L.length > 0; }
+      case 'leap': { const at = foe || ctx.corpse; if (!at) return false; const v = this.units.filter((x) => x.alive && !x.stowed && x !== foe && this.hostile(u, x) && near(x, at) <= 5).sort((a, b) => near(a, at) - near(b, at))[0]; if (!v) return false; this.emit({ type: 'arc', uid: v.uid, from: at.uid || u.uid }); return hurt(v, D.a); }
+      case 'again': if (!u.alive || this.disabled(u)) return false; u.ct = Math.max(0, u.ct) + 100; u.ocNow = true; return true;
+      case 'soon': for (const t of who) t.ct += n; return who.length > 0;
+      case 'late': if (!foe?.alive) return false; foe.ct = Math.max(0, foe.ct - n * (foe.boss ? 0.5 : 1)); return true;
+      case 'cool': { let ok = false; for (const t of who) for (const k in t.cds) if (t.cds[k] > 0 && !ABILITIES[k]?.cdRounds && !ABILITIES[k]?.superTier) { t.cds[k] = Math.max(0, t.cds[k] - n); ok = true; } return ok; }
+      case 'ready': { const k = Object.keys(u.cds).filter((x) => u.cds[x] > 0 && !ABILITIES[x]?.cdRounds && !ABILITIES[x]?.superTier).sort((a, b) => u.cds[b] - u.cds[a])[0]; if (!k) return false; u.cds[k] = 0; return ABILITIES[k]?.name || true; }
+      case 'free': u.knFree = true; return true;
+      case 'next': for (const t of who) t.knNext = Math.max(t.knNext || 0, n / 100); return who.length > 0;
+      case 'surecrit': u.knCrit = true; return true;
+      case 'cleanse': { let ok = false; for (const t of who) { const s = t.statuses.find((x) => this.isBad(x.id) && HOLD.has(x.id)) || t.statuses.find((x) => this.isBad(x.id)); if (s) { t.statuses = t.statuses.filter((x) => x !== s); ok = true; } } return ok; }
+      case 'purge': { let ok = false; for (const t of who) { const k = t.statuses.length; t.statuses = t.statuses.filter((x) => !this.isBad(x.id)); if (t.statuses.length < k) ok = true; } return ok; }
+      case 'pass': { const s = u.statuses.find((x) => this.isBad(x.id)); if (!s || !foe?.alive) return false; u.statuses = u.statuses.filter((x) => x !== s); this.applyStatus(u, foe, s.id, 1, Math.max(1, s.turns), s.value); return STATUS_NAMES[s.id] || true; }
+      case 'strip': { const s = this.knBuff(foe); if (!s) return false; foe.statuses = foe.statuses.filter((x) => x !== s); return `${STATUS_NAMES[s.id] || s.id} torn off`; }
+      case 'rob': { const s = this.knBuff(foe); if (!s) return false; foe.statuses = foe.statuses.filter((x) => x !== s); this.applyStatus(u, u, s.id, 1, Math.max(1, s.turns), s.value); return `${STATUS_NAMES[s.id] || s.id} taken`; }
+      case 'copy': { const s = this.knBuff(foe, u); if (!s) return false; this.applyStatus(u, u, s.id, 1, Math.max(1, s.turns), s.value); return STATUS_NAMES[s.id] || true; }
+      case 'lend': { const s = this.knBuff(u); if (!s) return false; let ok = false; for (const t of this.knMates(u)) if (this.applyStatus(u, t, s.id, 1, Math.max(1, s.turns), s.value)) ok = true; return ok; }
+      case 'spread': { const at = foe || ctx.corpse, L = at?.statuses?.filter((s) => this.isBad(s.id)) || []; if (!L.length) return false; const v = this.units.filter((x) => x.alive && !x.stowed && x !== foe && this.hostile(u, x) && near(x, at) <= 4).sort((a, b) => near(a, at) - near(b, at))[0]; if (!v) return false; for (const s of L) if (!HOLD.has(s.id)) this.applyStatus(u, v, s.id, 0.9, Math.max(1, s.turns), s.value); return true; }
+      case 'stretch': { const L = foe?.alive ? foe.statuses.filter((s) => this.isBad(s.id) && !HOLD.has(s.id) && s.turns < 20) : []; for (const s of L) s.turns += n; return L.length > 0; }
+      case 'keep': { let ok = false; for (const t of who) for (const s of t.statuses) if (!this.isBad(s.id) && s.turns > 0 && s.turns < 20 && KEEPS.has(s.id)) { s.turns += n; ok = true; } return ok; }
+      case 'rise': case 'sum': { if (!u.alive && D.e === 'sum') return false; if (!MONSTERS[D.a]) return false; const at = D.e === 'rise' ? ctx.corpse || u : u, cell = this.knCell(at.x, at.z, 2); if (!cell) return false;
+        const z = unitFromMonsterLate(D.a, u.side, { lvl: Math.max(1, Math.round((u.lvl || 1) * 0.7)), summoner: u.uid, summonTurns: D.b || 3, controlled: u.controlled });
+        z.x = cell[0]; z.z = cell[1]; z.ct = 30; z.fx = u.fx; z.fz = u.fz; this.add(z); this.emit({ type: 'summon', uid: z.uid, unit: z, text: D.e === 'rise' ? `What is left of ${ctx.corpse?.name || 'the fallen'} gets up again.` : `${z.name} comes to ${u.name}.` }); return true; }
+      case 'push': if (!foe?.alive) return false; this.push(u, foe, n); return true;
+      case 'pull': if (!foe?.alive) return false; this.arPull(u, foe, n); return true;
+      case 'slip': { const from = foe || this.knNearest(u); if (!from || this.has(u, 'root')) return false; let best = null, bd = near(u, from); for (let x = u.x - n; x <= u.x + n; x++) for (let z = u.z - n; z <= u.z + n; z++) if (this.inside(x, z) && this.free(x, z)) { const d = Math.max(Math.abs(x - from.x), Math.abs(z - from.z)); if (d > bd) { bd = d; best = [x, z]; } } if (!best) return false; this.knMove(u, best); return true; }
+      case 'close': { if (!foe?.alive || near(u, foe) <= 1) return false; const c = this.knCell(foe.x, foe.z, 1); if (!c) return false; this.knMove(u, c); u.fx = Math.sign(foe.x - u.x); u.fz = Math.sign(foe.z - u.z); return true; }
+      case 'swap': { const t = w === '!' ? foe : mate; if (!t?.alive || t.boss || t.prop || t === u || t.mount || u.mount) return false; const a = [u.x, u.z]; u.x = t.x; u.z = t.z; t.x = a[0]; t.z = a[1]; this.emit({ type: 'teleport', uid: u.uid, x: u.x, z: u.z }); this.emit({ type: 'teleport', uid: t.uid, x: t.x, z: t.z, text: `${u.name} and ${t.name} are in each other's places.` }); return true; }
+      case 'stride': if (u !== this.cur) return false; u.extraMove = Math.max(u.extraMove || 0, n); return true;
+      case 'grow': { let ok = false; for (const t of who) if (this.knGrow(t, D.a, n, D.b || 5)) ok = true; return ok; }
+      case 'wither': return foe?.alive ? this.knGrow(foe, D.a, -n, D.b || 3) : false;
+      case 'ground': { const at = w === '!' ? foe || ctx.corpse : u; if (!at) return false; const r = w === '!' ? 0 : 1, cells = []; for (let x = at.x - r; x <= at.x + r; x++) for (let z = at.z - r; z <= at.z + r; z++) if (this.inside(x, z)) cells.push([x, z]); this.addGround(cells, D.a, D.b || 2, u); return true; }
+      case 'sip': { if (!foe || !(foe.maxMp > 0) || !(foe.mp > 0)) return false; const m = Math.min(foe.mp, Math.round(foe.maxMp * n / 100)); foe.mp -= m; u.mp = Math.min(u.maxMp, u.mp + m); return m > 0; }
+      case 'leech': { if (!foe?.alive || foe.tags?.includes('undead') || foe.tags?.includes('construct')) return false; const m = Math.max(1, Math.round(u.maxHp * n / 100)); this.damage(foe, m, 'negative', u, { spell: true, env: true }); this.heal(u, m, null, true); return true; }
+      case 'coin': if (u.side !== 'ally') return false; this.coinLoot += Math.round((u.lvl || 1) * n); return true;
+      case 'steady': { const s = u.statuses.find((x) => HOLD.has(x.id)); if (!s) return false; u.statuses = u.statuses.filter((x) => x !== s); return true; }
+      default: return false;
+    }
+  },
+  knBuff(t, not = null) { return t?.alive ? t.statuses.find((s) => !this.isBad(s.id) && KEEPS.has(s.id) && s.turns < 20 && !(not && this.has(not, s.id))) : null; },
+  knCell(x, z, r) { for (let d = 1; d <= r; d++) for (let i = -d; i <= d; i++) for (let j = -d; j <= d; j++) if (Math.max(Math.abs(i), Math.abs(j)) === d && this.inside(x + i, z + j) && this.free(x + i, z + j)) return [x + i, z + j]; return null; },
+  knMove(u, [x, z]) { u.x = x; u.z = z; this.emit({ type: 'teleport', uid: u.uid, x, z }); },
+  knGrow(t, k, n, most) {
+    const G = ((t.kng ||= {})[k + (n < 0 ? '-' : '')] ||= { n: 0 });
+    if (G.n >= most || !t.s) return false;
+    G.n++;
+    const s = t.s, p = n / 100;
+    if (k === 'atk') { s.dmg = s.dmg.map((v) => v * (1 + p)); s.atkPct = (s.atkPct || 0) + p * 0.5; }
+    if (k === 'atk' && !t.s.patk && s.matk) s.matk = Math.round(s.matk * (1 + p));
+    if (k === 'def' || k === 'mdef') s[k] = Math.round((s[k] || 0) + Math.sign(p) * Math.max(1, Math.abs((s[k] || 0) * p)));
+    if (k === 'pow') for (const x of ['matk', 'natk', 'heal', 'pres', 'tatk']) if (s[x]) s[x] = Math.round(s[x] * (1 + p));
+    if (k === 'crit' || k === 'acc' || k === 'eva') s[k] = (s[k] || 0) + n;
+    if (k === 'move') s.move = clamp((s.move || 4) + n, 1, 9);
+    return true;
+  },
+  // ---------------- a skill's own ----------------
+  // whether a case asked before the blow is so (t: whom it is against, or null)
+  knIf(u, t, on, wasHidden = false) {
+    switch (on) {
+      case 'me': return u.hp < u.maxHp * 0.5; case 'hale': return u.hp >= u.maxHp; case 'alone': return !this.knMates(u).length;
+      case 'crowd': return this.units.filter((v) => v.alive && this.hostile(u, v) && near(u, v) <= 1).length >= 2;
+      case 'open': return (u.turnsTaken || 1) <= 1; case 'late': return (u.turnsTaken || 1) >= 5; case 'run': return (u.ran || 0) >= 3; case 'still': return !u.moved && !(u.ran > 0);
+      case 'hid': return wasHidden || this.has(u, 'hidden'); case 'night': return !!this.ctx.night; case 'grave': return this.corpses.length > 0;
+      case 'dry': return (u.maxMp > 0 && u.mp < u.maxMp * 0.25) || (u.maxSp > 0 && u.sp < u.maxSp * 0.25);
+      case 'bare': return !this.knBuff(u); case 'gilt': return u.statuses.filter((s) => KEEPS.has(s.id)).length >= 2;
+    }
+    if (!t) return false;
+    switch (on) {
+      case 'full': return t.hp >= t.maxHp; case 'half': return t.hp < t.maxHp * 0.5; case 'ill': return this.arIlls(t) > 0; case 'clean': return !this.arIlls(t); case 'big': return t.hp > u.hp;
+      case 'lone': return !this.units.some((v) => v !== t && v.alive && v.side === t.side && near(v, t) <= 1); case 'pack': return this.units.some((v) => v !== u && v.alive && v.side === u.side && near(v, t) <= 1);
+      case 'mage': return t.maxMp > 0 && (t.mp || 0) > 0 && (t.abilities || []).some((id) => isSpellAb(ABILITIES[id] || {}));
+      case 'steel': return ['shield', 'guard', 'fortress', 'def_up', 'defend'].some((s) => this.has(t, s)); case 'rear': return this.knRear(u, t);
+      default: return IF[on] ? this.has(t, on) : false;
+    }
+  },
+  knRear(u, t) { const dx = Math.sign(u.x - t.x), dz = Math.sign(u.z - t.z); return (dx || dz) ? dx * (t.fx || 0) + dz * (t.fz || 0) < 0 : false; },
+  // the whole of an action, watched: what was so before it, and what it came to (combat.js act)
+  knAct(u, id, tx, tz, opts, go) {
+    const ab = ABILITIES[id], L = ab?.kn;
+    if (!L && !this.kn) return go();
+    const outer = this.knNow, t0 = this.unitAt(tx, tz), hid = this.has(u, 'hidden');
+    const now = this.knNow = { u, ab, hits: [], crit: false, hid, pre: L ? L.map((K) => (IF[K.on][1] ? null : this.knIf(u, t0, K.on, hid))) : null };
+    let r;
+    try { r = go(); } finally { this.knNow = outer; }
+    if (!r || this.state !== 'active') return r;
+    if (L && u.alive) this.knAfter(u, ab, now, t0);
+    if (this.kn && !this.knBusy && id !== 'frame_exit') {
+      if (id !== 'attack' && !opts.free) {
+        u.knCast = (u.knCast || 0) + 1;
+        this.knack(u, 'cast', { n: u.knCast });
+        if (ab?.kind === 'buff') this.knack(u, 'bless', { mate: t0 && !this.hostile(u, t0) ? t0 : null });
+        if (ab?.kind === 'summon') this.knack(u, 'call', {});
+        if (ab && isSpellAb(ab)) for (const v of this.units) if (v.alive && this.hostile(v, u) && near(u, v) <= 7) this.knack(v, 'foecast', { foe: u });
+      }
+      if ((u.maxMp > 0 && (ab?.mp || 0) > 0 && u.mp < u.maxMp * 0.25) || (u.maxSp > 0 && (ab?.sp || 0) > 0 && u.sp < u.maxSp * 0.25)) if (!u.knDry) { u.knDry = true; this.knack(u, 'dry', {}); }
+    }
+    return r;
+  },
+  knAfter(u, ab, now, t0) {
+    const hits = now.hits, landed = hits.filter((h) => h.any), felled = hits.filter((h) => h.any && !h.t.alive), foe = landed.find((h) => h.t.alive)?.t || null;
+    ab.kn.forEach((K, i) => {
+      if (!u.alive || this.state !== 'active' || K.do.every((D) => D.e === 'x')) return;
+      const t = foe || (t0 && this.hostile(u, t0) ? t0 : null), mate = t0 && t0 !== u && !this.hostile(u, t0) ? t0 : null;
+      let ok, corpse = felled[0]?.t;
+      if (!IF[K.on][1]) ok = now.pre[i] && (!hits.length || landed.length > 0);
+      else ok = K.on === 'then' ? !hits.length || landed.length > 0 : K.on === 'hit' ? landed.length > 0 : K.on === 'kill' ? felled.length > 0 : K.on === 'crit' ? now.crit : K.on === 'miss' ? hits.length > 0 && !landed.length : K.on === 'live' ? landed.some((h) => h.t.alive) : K.on === 'many' ? landed.length >= 2 : false;
+      if (!ok || (K.ch && !this.rng.chance(K.ch))) return;
+      const key = `${ab.name}${i}`, S = ((u.knS ||= {})[key] ||= 0);
+      if (K.most && S >= K.most) return;
+      const rest = { ...K, do: K.do.filter((D) => D.e !== 'x') };
+      if (this.knDo(u, rest, { foe: t, mate, corpse, ab })) u.knS[key] = S + 1;
+    });
+  },
+  // ---------------- blows ----------------
+  // combat.js resolveOn, once for all the hits of one skill on one target
+  knBlow(u, t, ab, id, any) {
+    this.knNow?.hits.push({ t, any });
+    if (!any || !this.kn || this.knBusy || t === u || !this.hostile(u, t)) return;
+    u.knBlows = (u.knBlows || 0) + 1;
+    this.knack(u, 'hit', { foe: t }); this.knack(u, 'blow', { foe: t, n: u.knBlows });
+    if (this.knWasCrit) this.knack(u, 'crit', { foe: t });
+  },
+  // what is added to a blow by the attacker's knacks: a next blow made ready, and its own 'x' cases ({m, notes}: arts.js arMult)
+  knMult(u, t, ab, add) {
+    if (u.knNext) add(u.knNext, 'Made ready');
+    for (const K of ab.kn || []) for (const D of K.do) if (D.e === 'x' && this.knIf(u, t, K.on, this.knNow?.u === u && this.knNow.hid)) add(D.n - 1, SHORT[K.on] || 'The right moment');
+  },
+  // combat.js damage: t has been hurt by src
+  knHurt(t, src, o, amount) {
+    if (!this.kn || o.dot || amount <= 0) return;
+    const foe = src && src !== t && this.hostile(t, src) ? src : null;
+    if (foe && !o.env && t.alive) {
+      const d = near(src, t);
+      this.knack(t, 'hurt', { foe }); this.knack(t, d <= 1 ? 'near' : 'far', { foe });
+      if (o.spell) this.knack(t, 'spelled', { foe });
+      if (o.crit) this.knack(t, 'critted', { foe });
+    }
+    if (t.alive && t.hp < t.maxHp * 0.4 && !t.knLow) { t.knLow = true; this.knack(t, 'low', { foe }); }
+    if (foe && t.alive && (this.kn.has('mate') || this.kn.has('matelow'))) {
+      const first = t.hp < t.maxHp * 0.3 && !t.knLow30;
+      if (first) t.knLow30 = true;
+      for (const v of this.units) if (v !== t && v.alive && v.side === t.side) { if (near(v, t) <= REACH) this.knack(v, 'mate', { foe, mate: t }); if (first) this.knack(v, 'matelow', { foe, mate: t }); }
+    }
+  },
+  knKill(t, src) {
+    if (!this.kn) return;
+    const foe = src && src !== t && this.hostile(t, src) ? src : null;
+    if (src && src !== t && this.hostile(src, t)) this.knack(src, 'kill', { corpse: t });
+    this.knack(t, 'fall', { foe });
+    if (t.summoner) { const m = this.units.find((v) => v.uid === t.summoner); if (m?.alive) this.knack(m, 'callfall', { foe }); }
+    for (const v of [...this.units]) if (v !== t && v.alive) { if (v.side === t.side) { if (!t.summoner) this.knack(v, 'matefall', { foe }); } else if (this.hostile(v, t)) this.knack(v, 'foefall', { corpse: t }); }
+  },
+  knHeal(t, src, got) {
+    if (!this.kn || this.knBusy || !(got > 0) || !src) return;
+    if (src !== t && src.side === t.side) { this.knack(src, 'mend', { mate: t }); this.knack(t, 'mended', { mate: src }); }
+    if (this.kn.has('foemend')) for (const v of this.units) if (v.alive && this.hostile(v, t)) this.knack(v, 'foemend', { foe: t });
+  },
+  knStatus(src, t, id) {
+    if (!this.kn || this.knBusy) return;
+    if (this.isBad(id)) { if (src !== t && this.hostile(src, t)) { this.knack(src, 'curse', { foe: t }); this.knack(t, 'cursed', { foe: src }); } } else if (this.kn.has('foebuff')) for (const v of this.units) if (v.alive && this.hostile(v, t) && near(v, t) <= 8) this.knack(v, 'foebuff', { foe: t });
+  },
+  // combat.js startTurn (when what else happens then has), endTurn, walk
+  knTurn(u) {
+    u.knNextOld = u.knNext;
+    if (!this.kn || !u.s?.art?.knacks) return;
+    const n = u.turnsTaken || 1;
+    this.knack(u, 'turn', { n }); this.knack(u, 'every', { n }); this.knack(u, 'at', { n });
+    if (u.hp >= u.maxHp) this.knack(u, 'full', {}); else if (u.hp < u.maxHp * 0.5) this.knack(u, 'half', {});
+    if (this.kn.has('crowd') && this.units.filter((v) => v.alive && this.hostile(u, v) && near(u, v) <= 1).length >= 2) this.knack(u, 'crowd', {});
+    if (this.kn.has('alone') && !this.knMates(u).length) this.knack(u, 'alone', {});
+    if (this.kn.has('outnum') && this.foesOf(u).length > this.units.filter((v) => v.alive && v.side === u.side).length) this.knack(u, 'outnum', {});
+  },
+  knEnd(u) { if (!this.kn || !u.alive || !u.s?.art?.knacks) return; if (!u.moved && !(u.ran > 0)) this.knack(u, 'still', {}); else this.knack(u, 'moved', { n: u.ran || 0 }); },
+  knStep(u, from) { if (!this.kn?.has('step') || !u.alive) return; for (const v of [...this.units]) if (v.alive && v !== u && this.hostile(v, u) && near(v, u) <= 1 && Math.max(Math.abs(v.x - from[0]), Math.abs(v.z - from[1])) > 1) this.knack(v, 'step', { foe: u }); },
+  // ---------------- what Auto makes of a skill's knacks (battleai.js, through arts.js arWorth and arBuffWorth) ----------------
+  knValue(u, t, ab, exp, C) {
+    const d = this.dps(u);
+    let s = 0;
+    for (const K of ab.kn) {
+      const I = IF[K.on], foe = t && this.hostile(u, t);
+      let p = I[1] ? (K.on === 'kill' ? (foe && exp >= t.hp ? 0.9 : 0) : K.on === 'live' ? (foe && exp < t.hp ? 0.9 : 0) : I[2]) : this.knIf(u, t, K.on) ? 1 : 0;
+      if (!p) continue;
+      if (K.most && (u.knS?.[`${ab.name}${ab.kn.indexOf(K)}`] || 0) >= K.most) continue;
+      p *= K.ch || 1;
+      for (const D of K.do) {
+        if (D.e === 'x') continue; // (in the blow already: arMult)
+        const w = D.w === '!' ? [t] : D.w === '&' ? this.knMates(u) : D.w === '~' ? [t] : [u];
+        if (D.st) { for (const v of w) if (v?.alive) s += p * this.statusValue(u, v, D.e, D.ch ?? 1, D.t, D.v ?? VALUE[D.e], C, ab) * 0.8; } else if (D.e === 'hp') { for (const v of w) if (v?.alive) s += p * Math.min(v.maxHp - v.hp, v.maxHp * D.n / 100) * 0.8; } else if (D.e === 'dmg' || D.e === 'leap') s += p * this.knPower(u, D.n) * 0.7; else if (D.e === 'blast' || D.e === 'nova') s += p * this.knPower(u, D.n) * 0.7 * Math.max(1, C.foes.filter((f) => near(f, D.e === 'nova' ? u : t || u) <= 2).length); else s += p * d * Math.min(1, knackWorth({ on: 'then', do: [D] }, false, TURNSWORTH));
+      }
+    }
+    return s;
+  },
+};
+// buffs that can be taken, copied, lent or made to last (never a stance, a form, or what is part of someone)
+const KEEPS = new Set(['atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'haste', 'regen', 'empower', 'shield', 'hidden', 'bless', 'mindward', 'flameblade', 'rage', 'masked', ...['fire', 'cold', 'lightning', 'negative', 'holy', 'acid', 'slash', 'pierce', 'blunt', 'arcane'].map((d) => `ward_${d}`)]);
+const SHORT = { full: 'Unhurt foe', half: 'Hurt foe', ill: 'Debuffed foe', clean: 'Nothing on it yet', big: 'Bigger foe', lone: 'On its own', pack: 'Friend beside it', mage: 'A caster', steel: 'Through its guard', rear: 'From behind', me: 'Hurt', hale: 'Unhurt', alone: 'Alone', crowd: 'Surrounded', open: 'First turn', late: 'Late in the fight', run: 'Run-up', still: 'Standing still', hid: 'From hiding', night: 'After dark', grave: 'The fallen', dry: 'Nearly spent', bare: 'Nothing on you', gilt: 'Well buffed', burn: 'Burning', bleed: 'Bleeding', poison: 'Poisoned', slow: 'Slowed', root: 'Rooted', wet: 'Soaked', mark: 'Marked', blind: 'Blinded', fear: 'Frightened', silence: 'Silenced', fester: 'Festering' };

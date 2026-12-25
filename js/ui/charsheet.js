@@ -205,9 +205,9 @@ export function installCharSheet(UI) {
 
     // Level up
     if (c.pendingLevels > 0) {
-      const lv = el('div', 'levelup');
+      const lv = el('div', 'levelup'); lv.dataset.focus = 'levelup';
       const ch = CH.levelChoices(c, ctx);
-      lv.innerHTML = `<h3>${icon('star')} ${(c.peak || 0) > L ? `Choose level ${L + 1} again <small>(${c.pendingLevels} to choose: the Codex of Unmaking unwrote them) — choose a class</small>` : `Advance to level ${L + 1} <small>(${c.pendingLevels} pending) — choose a class</small>`}</h3>
+      lv.innerHTML = `<h3>${icon('star')} ${(c.peak || 0) > L ? `Choose level ${L + 1} again <small>(${c.pendingLevels} to choose${c.regain > 0 ? `, ${c.regain >= c.pendingLevels ? 'none needs a mentor' : `the next ${c.regain} without a mentor`}` : c.back ? '' : ': the Codex of Unmaking unwrote them'}) — choose a class</small>` : `Advance to level ${L + 1} <small>(${c.pendingLevels} pending) — choose a class</small>`}</h3>
         <p class="muted hold-hint">Tap a class to take the level on its badge. Hold it, or tap its i, to see what every level teaches.</p>
         ${this.classGroups(c, ch)}`;
       body.appendChild(lv);

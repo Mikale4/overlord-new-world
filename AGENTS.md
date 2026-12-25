@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Characters from before the class tree keep their levels** (owner: "Characters that were reset to level 1 should still have their levels. They just
+  have to pick them all over again."). rpg/moveover.js: `movePlayer` leaves no class and every level pending; `giveBack` (from `moveSave`) does the same, once,
+  for a save the change had already put back to level 1, out of `S.before` (its level, plus the experience earned since; classes taken since stay; `c.back` marks
+  it done; an heir is owed nothing). `c.regain` counts the levels that need no mentor: treeStatus lets them into any class, `takeBack` (rpg/tree.js) spends one
+  a level and teaches that class for good (`c.kept`: no mentor taught it, sim/mentors.js learnedFrom). Attribute points come with the levels, gear stays on.
+  A character brought to another online world takes what it is owed along (`onlineSnapshot`, `before`). tests/moveover.test.mjs.
 - **Whoever has no hands learns their own form of each class skill** (owner: "Why does Magical Beast have weapon damage even though Hamsky can't equip
   weapons?", "different races have different skills and passives on classes", "Your wording is just very strange for races who can't equip weapons").
   js/data/paws.js makes `<id>__paw` (pawOf: the skill it comes from) for every skill of the tree that asks for a melee weapon, a shield or armour, or

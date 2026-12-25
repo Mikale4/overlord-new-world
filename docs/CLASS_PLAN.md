@@ -30,7 +30,7 @@ filled. They are my picks unless the owner says otherwise.
   advancement's word.
 - **Guests have their own classes and their race's; Frieren, Trap Trick and Rudeus have generic ones as well, Rimuru none** (Frieren, Trap Trick, Rudeus, Rimuru: see "Guests and story companions"). "Vampire Hunter" is kept free for a future
   guest of the owner's.
-- Existing saves must keep working; existing player characters start again at level 1 (see below).
+- Existing saves must keep working; existing player characters keep their levels and choose them all again (see below).
 
 ## Jobs (16 bases)
 | Base | Advancements > true awakenings |
@@ -429,13 +429,16 @@ Draft, shown to the owner:
 Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own in the Great Forest instead.
 
 ## Player characters that already exist (the owner's rule)
-- **Every existing player character goes back to level 1,** and has to go out and find mentors like anyone new.
-- (suggested, not answered) Only levels, classes and skills are reset. They keep their gear, money, guild, lair, land, companions, friends
+- **Every existing player character keeps their levels and picks them all over again** (owner: "Characters that were reset to level 1 should still have their
+  levels. They just have to pick them all over again." This took the place of going back to level 1). (review) Those levels need no mentor; levels gained
+  afterwards do, for a new class.
+- (suggested, not answered) Only classes and skills are reset. They keep their gear, money, guild, lair, land, companions, friends
   and everything the story has already done in their world.
 - (suggested, not answered) A character of one of the 22 races no longer offered picks one of the 15 when it is reset.
 - A world already far along may have lost some mentors for good before its players ever look for them.
 - **Built** (`js/rpg/moveover.js`): once, when a save is loaded. A window says what has happened; whoever was of a race no longer offered
-  chooses one of the fifteen before playing on; then the first racial skill. Everyone else in the save keeps their level in the new classes
+  chooses one of the fifteen before playing on; then the character sheet opens on the levels to choose. Whoever had already been put back to level 1 gets
+  the levels back the next time their save loads. Everyone else in the save keeps their level in the new classes
   (their choices filled in, each to be chosen once from the sheet). Dice of Renewal and Seals of Choice are bought back at their whole price.
 
 ## Guests and story companions (the owner's rules)

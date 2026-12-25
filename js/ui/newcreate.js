@@ -105,15 +105,17 @@ export function installMoved(UI) {
   UI.prototype.openMoved = function openMoved(moved) {
     const S = this.g.S, P = S.player, lvl = moved?.player || S.before?.lvl || 1;
     if (!moved) return this.openRaceAsk();
-    const ps = moved.people;
-    const m = this.open('wide moved', `<h2>Classes are learned from mentors now</h2>
-      <p>Mentors teach the job classes now, all over the world, and everybody begins with none. So <b>${esc(P.name)}</b>, who was level ${lvl}, begins again at <b>level 1</b>.</p>
-      <ul><li>Your gear, money, guild, land, crafts and good or bad name are all still yours. What you are not yet strong enough to wear is in your pack.</li>
-      <li>Your levels come back the way they always did. Nothing you own goes away while you wait for them.</li>
+    const ps = moved.people, n = P.pendingLevels || 0, free = P.regain || 0;
+    const m = this.open('wide moved', `<h2>${moved.again ? 'Your levels are back' : 'Choose your classes again'}</h2>
+      <p>${moved.again ? `<b>${esc(P.name)}</b> is <b>level ${lvl}</b> again.${moved.was > 1 ? ' What you have taken since stays, and its experience counts too.' : ''}` : `The classes are new, and <b>${esc(P.name)}</b> is still <b>level ${lvl}</b>.`} You have <b>${n} level${n > 1 ? 's' : ''} to choose</b>, one at a time, and a skill from three at every other one.</p>
+      <ul>${free ? `<li>${free < n ? `The first ${free} need` : 'They need'} <b>no mentor</b>: put them in any class. Its advancements open when it is mastered, as always. Whatever you take now stays yours to learn.</li>` : ''}
+      <li>Levels you gain from now on go into the classes you have, or any a mentor teaches you.</li>
+      ${P.attrPoints ? `<li>You also have ${P.attrPoints} attribute point${P.attrPoints > 1 ? 's' : ''} to spend.</li>` : ''}
+      ${moved.again ? '' : '<li>Your gear, money, guild, land, crafts and good or bad name are all still yours.</li>'}
       ${ps.length ? `<li>${ps.length > 1 ? 'Those with you keep their levels' : 'Who is with you keeps their level'}, in the new classes: ${ps.slice(0, 14).map(([n, l]) => `${esc(n)} <small>${l}</small>`).join(', ')}${ps.length > 14 ? ` and ${ps.length - 14} more` : ''}. You can choose any of their classes again, once, from their character sheet.</li>` : ''}
       ${moved.coin ? `<li>Skills are always chosen now, never rolled, so the Magicians' Guild has bought back your Dice of Renewal and Seals of Choice for ${fmtCoins(moved.coin)}.</li>` : ''}
       <li>To find a teacher, ask people. Whoever you hear of is marked on your map, and listed under Mentors in the menu.</li></ul>
-      <div class="row"><button class="btn primary" data-close>${S.raceAsk ? 'Choose who you are now' : 'Begin again'}</button></div>`, { onClose: () => { if (this.g.S !== S) return; if (S.raceAsk) this.openRaceAsk(); else this.askFirst(); } });
+      <div class="row"><button class="btn primary" data-close>${S.raceAsk ? 'Choose who you are now' : 'Choose my levels'}</button></div>`, { onClose: () => { if (this.g.S !== S) return; if (S.raceAsk) this.openRaceAsk(); else this.askLevels(); } });
     if (this.g.mode === 'explore') this.g.mode = 'menu';
     return m;
   };
@@ -128,6 +130,8 @@ export function installMoved(UI) {
     if (this.g.mode === 'explore') this.g.mode = 'menu';
     return m;
   };
+  // The levels given back to them: straight to the sheet they are chosen on
+  UI.prototype.askLevels = function askLevels() { const c = this.g.S?.player; if (c?.regain > 0) { if (this.g.mode === 'menu') this.g.mode = 'explore'; this.sel = 'player'; this.openMenu('char', 'levelup'); } else this.askFirst(); };
   // The first thing their race's class teaches is theirs to choose, as for anyone who begins today
   UI.prototype.askFirst = function askFirst() { const c = this.g.S?.player; if (c && CH.unchosenSlots(c).length) this.chooseDiceSlots(c, () => {}); };
   // The old race is gone from the choices: one of the fifteen instead. It cannot be left without choosing.
@@ -144,7 +148,7 @@ export function installMoved(UI) {
     { onClose: () => { if (g.S === S && S.raceAsk) queueMicrotask(() => { if (g.S === S && !this.modal) this.openRaceAsk(); }); } });
     const on = raceFaces(this, m, st);
     on('[data-race]', (d) => { st.race = d.race; this.openRaceAsk(); });
-    $('[data-be]', m).onclick = () => { if (!g.chooseNewRace(st.race)) return; this.askRace = null; this.close(); this.askFirst(); };
+    $('[data-be]', m).onclick = () => { if (!g.chooseNewRace(st.race)) return; this.askRace = null; this.close(); this.askLevels(); };
     if (g.mode === 'explore') g.mode = 'menu';
     return m;
   };

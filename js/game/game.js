@@ -539,6 +539,7 @@ export class Game {
       delete S.player.metFlowers; delete S.player.metGreyrat;
       delete S.player.metTempest; delete S.player.rimuruBond;
       CH.payAttrPoints(S.player);
+      if (visitor.before) S.before = visitor.before;
     }
     const moved = visitor ? MOV.moveSave(S) : null; // (someone from before the class tree, brought into a world of today)
     const filled = visitor ? MOV.fillSave(S) : []; // (and what their classes teach now that they did not then)
@@ -657,7 +658,7 @@ export class Game {
       if (!src?.player) throw new Error('That character is no longer kept in its world.');
     } else if (S.dead) throw new Error('Choose a living character.');
     if (src.dead) throw new Error('Choose a living character.');
-    return JSON.parse(JSON.stringify({ player: src.player, inv: src.inv || [], coin: src.coin || 0, learnedRecipes: src.learnedRecipes || [], t: src.t || 0 }));
+    return JSON.parse(JSON.stringify({ player: src.player, inv: src.inv || [], coin: src.coin || 0, learnedRecipes: src.learnedRecipes || [], t: src.t || 0, before: MOV.owed(src) })); // (before: levels it is still owed, rpg/moveover.js)
   }
   hostSnapshot(S, name) {
     const resume = S.privateWorld;
@@ -919,7 +920,7 @@ export class Game {
     // (the class tree, data/overhaul.js) the four guests' levels from before it are taken again in their own classes: the
     // same level, everything they knew kept (rpg/guests.js). Once; nothing while the tree is off.
     for (const c of [...Object.values(S.companions || {}), ...Object.values(S.npcs || {}).flatMap((n) => [n?.traveler, n?.fellowBuild])]) guestMove(c);
-    // everyone else with them: the player begins again at level 1, whoever serves them keeps their level (rpg/moveover.js)
+    // everyone else with them: the player has every level back to choose again, whoever serves them keeps theirs (rpg/moveover.js)
     const moved = MOV.moveSave(S);
     // and what their classes teach now that they did not when the levels were taken (the same place)
     const filled = MOV.fillSave(S);
@@ -1046,7 +1047,7 @@ export class Game {
     if (!OVERHAUL || !S || (!moved && !S.raceAsk)) return;
     if (moved) {
       this.refreshPlayerModel();
-      S.journal.push({ t: S.t, important: true, text: `Classes are learned from mentors now, and everyone begins without one. You begin again at level 1 (you were level ${moved.player}); your gear, money, guild, land and companions are all still yours.${moved.people.length ? ` ${moved.people.map(([n, l]) => `${n} (level ${l})`).join(', ')} ${moved.people.length > 1 ? 'keep their levels' : 'keeps their level'}, in the new classes, and can have them chosen again once from the character sheet.` : ''}` }); // (the window says it too: no toast over it)
+      S.journal.push({ t: S.t, important: true, text: moved.again ? `You have the levels you had before the class tree back: level ${moved.player}. Choose a class for each of the ${S.player.pendingLevels} still open on your character sheet. ${S.player.regain} of them need no mentor.` : `The classes have changed, and you are still level ${moved.player}: choose a class for every one of your levels again, on your character sheet. No mentor is needed for them. Your gear, money, guild, land and companions are all still yours.${moved.people.length ? ` ${moved.people.map(([n, l]) => `${n} (level ${l})`).join(', ')} ${moved.people.length > 1 ? 'keep their levels' : 'keeps their level'}, in the new classes, and can have them chosen again once from the character sheet.` : ''}` }); // (the window says it too: no toast over it)
     }
     this.ui.openMoved?.(moved);
   }

@@ -144,8 +144,8 @@ export function giftWorth(S, id, item) {
   return { trust: 2, line: null };
 }
 // Did this very mentor teach you? Where two teach one class, only the one who did.
-// (nobody did, of the job a character was made with: c.begun, game.js newGame.)
-export const learnedFrom = (S, c, id) => (c.begun !== classOf(id) || S.mentors?.[id]?.gave != null) && taught(c, classOf(id)) && (mentorsOf(classOf(id)).length < 2 || S.mentors?.[id]?.gave != null || (!MENTORS[id].guest && !mentorsOf(classOf(id)).some((m) => S.mentors?.[m]?.gave != null)));
+// (nobody did, of the job a character was made with, c.begun, game.js newGame, or had from before the tree, c.kept.)
+export const learnedFrom = (S, c, id) => ((c.begun !== classOf(id) && !c.kept?.[classOf(id)]) || S.mentors?.[id]?.gave != null) && taught(c, classOf(id)) && (mentorsOf(classOf(id)).length < 2 || S.mentors?.[id]?.gave != null || (!MENTORS[id].guest && !mentorsOf(classOf(id)).some((m) => S.mentors?.[m]?.gave != null)));
 // One mentor's word about another: how you stand with one for having learned from the other (told once).
 export function ties(S, c, id) {
   const W = words(id, S), r = rec(S, id), out = { trust: 0, lines: [] };

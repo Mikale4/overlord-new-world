@@ -1079,7 +1079,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   have lines of their own.
 - **Changing your mind.** The Codex of Unmaking gives back your levels and keeps what mentors taught you. The Codex of Rebirth and the Seeds of the World Tree
   change your race to one of the fifteen.
-- **A character from before the class tree** begins again at level 1, and keeps gear, money, guild, land and companions, who keep their levels. One whose race
+- **A character from before the class tree** keeps every level and chooses them all again: any class, with no mentor for those levels (an advancement still
+  needs its base mastered). What they take stays theirs to learn; levels gained afterwards need a mentor for a new class. Gear, money, guild, land and companions
+  stay, and the companions keep their levels. A character the change had put back to level 1 gets the levels back when the save loads. One whose race
   is no longer offered chooses one of the fifteen. The Guild's Dice of Renewal and Seals of Choice are bought back at full price.
 - **The Bard, its songs and its gear** (the Bard being your main job):
   - **The Bard's rule** (this game's own; rpg/character.js isBard, bardRefuses, upgradeBard). A character whose

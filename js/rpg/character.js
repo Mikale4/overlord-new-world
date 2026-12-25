@@ -21,7 +21,7 @@ import { WAS } from '../data/tree.js';
 import { DARK, treeOptions } from '../data/treekit.js';
 import { suitMods, setLines } from './sets.js';
 import { PAWS } from '../data/paws.js';
-import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor, roadOf, roadStep, levelsAs, taught, ownSet, mentorsOf, teach, armsTaughtBy } from './tree.js';
+import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor, roadOf, roadStep, levelsAs, taught, ownSet, mentorsOf, teach, takeBack, armsTaughtBy } from './tree.js';
 import { EVOLVES } from '../data/guests.js';
 import { guestOf, KIND_SETS } from '../data/follows.js';
 import { artsOf } from './arts.js';
@@ -1154,7 +1154,7 @@ export function addClassLevel(c, id, initial = false, choose = null) {
   if (cl?.tree && cl.only && !ownSet(c)?.includes(id)) return false;
   if(!cl?.tree && cl?.only==='rudeus' && (c.id!=='rudeus' || (id==='mk_pilot' && (totalLevel(c)<54 || !(c.classes.engineering>=9)))))return false;
   if (!cl || (cl.tempest && !cl.tree && c.id!=='rimuru')) return false;
-  if (!initial) { if (c.pendingLevels <= 0) return false; payAttrPoints(c); c.pendingLevels--; } // the level's point, if not paid when it was earned
+  if (!initial) { if (c.pendingLevels <= 0) return false; payAttrPoints(c); c.pendingLevels--; takeBack(c, id); } // the level's point, if not paid when it was earned
   upgradeGrowth(c); // levels from before a class's growth changed are made good first, so the new one counts once
   const before = derived(c), knew = new Set(knownAbilities(c)), was = callingOf(c);
   const prev = totalLevel(c), peak = Math.max(c.peak || 0, prev);

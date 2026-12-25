@@ -26,6 +26,13 @@ export const ownSet = (c) => c?.follows || followsOf(c) || kindSet(c);
 export const taught = (c, id, ctx = {}) => !!(c.taught?.[id] || ctx.taught?.[id] || (ctx.hired && TREE_CLASSES[id]?.tree.side === 'race') || ownSet(c)?.includes(id));
 // What the player's mentors have taught someone of theirs (S: the save): for treeStatus and the level-up screen.
 export const mentorsOf = (S, c) => (!c || c === S.player || c.isPlayer || ownSet(c) ? {} : { taught: S.player?.taught || {}, hired: true });
+// c.regain: how many of the levels waiting were theirs before the class tree (rpg/moveover.js): those go into any class,
+// taught or not, and what they take with them is theirs from then on (c.kept: no mentor taught it).
+export function takeBack(c, id) {
+  if (!(c.regain > 0)) return;
+  if (teach(c, id)) (c.kept ||= {})[id] = 1;
+  if (!--c.regain) delete c.regain;
+}
 export function teach(c, id) { if (!isTree(id) || c.taught?.[id]) return false; (c.taught ||= {})[id] = 1; return true; }
 
 const lv = (c, id) => c.classes?.[id] || 0;
@@ -56,7 +63,7 @@ export function treeStatus(c, id, ctx = {}, race = c.race) {
   if (cur) return { id, ok: true, reqs: [], cur };
   const reqs = [];
   if (T.up) reqs.push({ ok: lv(c, T.up) >= TREE_CLASSES[T.up].max, text: `${nm(c, T.up)} level ${TREE_CLASSES[T.up].max}`, have: lv(c, T.up) });
-  if (!T.free) reqs.push({ ok: taught(c, id, ctx), text: T.step === 'wake' ? 'Your mentor\'s word that you are ready' : 'A mentor who teaches it', mentor: true });
+  if (!T.free) reqs.push({ ok: c.regain > 0 || taught(c, id, ctx), text: T.step === 'wake' ? 'Your mentor\'s word that you are ready' : 'A mentor who teaches it', mentor: true });
   return { id, ok: reqs.every((r) => r.ok), reqs, cur };
 }
 // Is there anything of the tree c could put a level in now, or soon: for the level-up screen, a class is worth showing

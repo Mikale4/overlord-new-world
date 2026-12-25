@@ -288,6 +288,8 @@ button.skillchip:hover { border-color: var(--gold); }
 .roll-card small { color: var(--muted); font-size: 11px; }
 .roll-card p { font-size: 11px; line-height: 1.35; margin: 4px 0 0; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
 .roll-card i { font-size: 11px; color: var(--muted); }
+.race-only { display: inline-block; align-self: flex-start; font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #141019; background: linear-gradient(180deg, var(--gold2), var(--gold)); border-radius: 3px; padding: 1px 6px; margin-bottom: 4px; }
+.pn.own-race { color: var(--gold2); }
 .ab-tell { margin-top: 5px; }
 .ab-tell p { display: block; margin: 0 0 5px; padding: 0 0 0 13px; position: relative; overflow: visible; -webkit-line-clamp: none; font-size: 13.5px; line-height: 1.4; color: #f2ead8; }
 .ab-tell .ab-line::before { content: ''; position: absolute; left: 1px; top: 0.5em; width: 5px; height: 5px; transform: rotate(45deg); background: var(--gold); }

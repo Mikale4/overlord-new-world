@@ -4,7 +4,7 @@
 //   only; one job awakening. A race's line is its own people's: the base they are born with, one advancement, and that
 //   advancement's awakening. What each level teaches is always chosen, from three (data/treekit.js).
 import { TREE_CLASSES, TREE, SLOTS_AT, WAS, isTree, raceBase, raceTree } from '../data/tree.js';
-import { treeOptions } from '../data/treekit.js';
+import { treeOptions, ownInstead } from '../data/treekit.js';
 import { WYRM, elementGrowth } from '../data/wyrm.js';
 import { followsOf, roadFor, guestOf, guestStep, kindSet } from '../data/follows.js';
 
@@ -113,7 +113,14 @@ const HANDS = { jb_red: { rapier: 'int', longsword: 'int', longbow: 'int' }, jb_
 export const handStat = (c, kind) => HANDS[mainJob(c)]?.[kind] || null;
 
 // ---------------- Choosing ----------------
-export const treeSlotOptions = (c, cls, slot) => treeOptions(cls, slot, sexOf(c));
+// the three, one of them c's own race's in a base class. race: what c counts as (rpg/character.js classRace)
+export const treeSlotOptions = (c, cls, slot, race = c.race) => treeOptions(cls, slot, sexOf(c), race);
+// c has another race now: what was the old race's own in a base class becomes the new race's in the same place.
+export function swapRaceKits(c, race = c.race) {
+  let n = 0;
+  for (const [key, id] of Object.entries(c.rolls || {})) { const [cls, slot] = key.split(':'), to = ownInstead(id, cls, slot, race); if (to) { c.rolls[key] = to; n++; } }
+  return n;
+}
 // Him to her, or her to him (the Draught of the Other Self): every skill chosen changes to the one in the same place of
 // the other's kit, and the growth of every level to the other's. Call it after c.sex has changed; was: what it was.
 export function swapKits(c, was) {

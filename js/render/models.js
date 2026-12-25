@@ -1642,7 +1642,7 @@ export function presetModel(name, o = {}) {
   if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon' || name === 'platinum_dragon' || name === 'sebas_dragon' || name === 'forest_bear' || name === 'star_beast' || name === 'spirit_stag') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
   if (name === 'tt_cat') { try { return ttCat(o); } catch (e) { console.warn('Trap Trick\'s cat failed; drawn as a small dark beast.', e); return quadruped('wolf', { color: 0x25222c, scale: 0.5 }); } }
   // Rimuru's friend (data/guests.js): a dragon's body in storm black, gold down its throat and lightning in its eyes; this game's own
-  if (name === 'tempest_dragon') return dragonModel({ race: 'frost_dragon', skin: 0x23243a, feature: 0x4a5fc0, ridgeCol: 0x7ea2ff, hornCol: 0xd8c070, eyes: 0xffd24a, horns: 'crown', ...(o.look || {}) }, { scale: 0.42 * (o.scale || o.look?.scale || 1) });
+  if (name === 'tempest_dragon') return dragonModel({ race: 'frost_dragon', skin: 0x23243a, feature: 0x4a5fc0, ridgeCol: 0x7ea2ff, hornCol: 0xd8c070, eyes: 0xffd24a, horns: 'crown', ...(o.look || {}) }, { scale: 0.85 * (o.scale || o.look?.scale || 1) });
   if (CALLED.includes(name)) return called(name, o);
   if (name === 'horror') return horror(o.scale || 6);
   if (FIELD_PROPS[name]) return fieldProp(name);

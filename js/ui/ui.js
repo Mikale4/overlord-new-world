@@ -9,7 +9,7 @@ import { RACES, RACE_ORDER, ORIGINS } from '../data/races.js';
 import { NEW_RACES } from '../rpg/moveover.js';
 import { CLASSES, BASE_CLASSES, DEED_NAMES } from '../data/classes.js';
 import { ABILITIES, abilityFacts, STATUS_NAMES } from '../data/abilities.js';
-import { abBody, abMeta, kindOf, numbersOf, traitText } from './abtext.js';
+import { abBody, abMeta, raceTag, kindOf, numbersOf, traitText } from './abtext.js';
 import { FAMILY_NAME, rcId } from '../data/raceclass.js';
 import { FORM_OF, CALLING_NAME, CALLING_WHO, CALLING_ORDER } from '../data/callings.js';
 import { ITEMS, RECIPES, RARITY_COLOR, WEAPONS, isEquip, canTemper } from '../data/items.js';
@@ -702,7 +702,7 @@ export class UI {
     const p = el('div', 'skillpop rollpop');
     const card = (x) => {
       const f = CH.slotForm(o.c, o.cls, x), A = ABILITIES[f];
-      return `<button type="button" class="roll-card" data-pick="${x}"><b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(abMeta(f, o.now === f ? 'yours now' : ''))}</small>${abBody(f, o.c)}</button>`;
+      return `<button type="button" class="roll-card" data-pick="${x}">${raceTag(f)}<b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(abMeta(f, o.now === f ? 'yours now' : ''))}</small>${abBody(f, o.c)}</button>`;
     };
     p.innerHTML = `<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Cancel">${icon('x')}</button>
       <h3>${esc(o.title)}</h3><p class="sp-kind">${esc(o.note)}</p>
@@ -1446,7 +1446,7 @@ export class UI {
       const p=el('div','skillpop rollpop');
       const card=id=>{
         const f=CH.slotForm(draft,cls,id), a=ABILITIES[f];
-        return `<button type="button" class="roll-card" data-pick="${id}"><b>${icon(abilityIcon(a))} ${esc(a.name)}</b><small>${esc(abMeta(f))}</small>${abBody(f,draft)}</button>`;
+        return `<button type="button" class="roll-card" data-pick="${id}">${raceTag(f)}<b>${icon(abilityIcon(a))} ${esc(a.name)}</b><small>${esc(abMeta(f))}</small>${abBody(f,draft)}</button>`;
       };
       const selected=rows.filter(x=>picks[x.id]).map(x=>esc(ABILITIES[CH.slotForm(draft,cls,picks[x.id])].name));
       p.innerHTML=`<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Cancel">${icon('x')}</button>
@@ -1478,7 +1478,7 @@ export class UI {
     const p = el('div', 'skillpop rollpop');
     const row = (r, i) => `<div class="roll-row"><div class="roll-head">${esc(CH.className(r.cls, c))}: ${esc(ABILITIES[CH.raceSwap(c, r.id)]?.kind === 'passive' ? 'a passive' : 'a skill')}</div><div class="roll-cards" data-row="${i}">${r.options.map((x) => {
       const f = CH.slotForm(c, r.cls, x), A = ABILITIES[f], gone = r.known.includes(x);
-      return `<div class="roll-card${gone ? ' gone' : ''}" data-opt="${x}" data-skill="${f}"><b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(abMeta(f))}</small>${abBody(f, c)}${gone ? '<i>already known</i>' : ''}</div>`;
+      return `<div class="roll-card${gone ? ' gone' : ''}" data-opt="${x}" data-skill="${f}">${raceTag(f)}<b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(abMeta(f))}</small>${abBody(f, c)}${gone ? '<i>already known</i>' : ''}</div>`;
     }).join('')}</div></div>`;
     p.innerHTML = `<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Close">${icon('x')}</button>
       <h3>${icon('star')} ${esc(c.name)}: ${esc(title)}</h3>
@@ -1521,7 +1521,7 @@ export class UI {
   // that level. A level taken before rolls existed teaches the class's own skill; a story character learns that always.
   // A racial class's own skill shows in the form of c's calling (character.js slotForm).
   slotHTML(c, k, a, taken, known = null) {
-    const cl = CLASSES[k], sk = (f) => (ABILITIES[f] ? `<span class="pn${known?.has(f) ? ' known' : ''}" data-skill="${f}">${esc(ABILITIES[f].name)}</span>` : '');
+    const cl = CLASSES[k], sk = (f) => (ABILITIES[f] ? `<span class="pn${known?.has(f) ? ' known' : ''}${ABILITIES[f].raceOf ? ' own-race' : ''}" data-skill="${f}">${esc(ABILITIES[f].name)}</span>` : '');
     const form = (x) => CH.slotForm(c, k, x);
     // (the class tree's slots are chosen for everyone, the story's people too: a slot there is no skill by itself, only its
     // three are, so it is never shown by its own name. What a class of the tree teaches outright is.)

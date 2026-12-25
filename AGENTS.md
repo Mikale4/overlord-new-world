@@ -126,6 +126,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Each race has its own choices in the sixteen base classes (#389).** Owner: "different races have different skills and passives on classes, on generic
+  classes"; "yes, start on the race choices". 15 races × 16 classes × 4 lines (s1, s2, a later passive, s8) in `js/data/kits/race/*.js`, read by
+  `js/data/racekits.js` (which slots, which of the three gives way) and `treekit.js` (`RACE_OWN`, `treeOptions(cls, slot, sex, race)`, `ownInstead`);
+  `swapRaceKits` in rpg/tree.js when a race changes. A race's own skill has `raceOf`, and its card a gold tag (`raceTag`, ui/abtext.js). Write new lines for
+  him and her alike, and keep them apart from every other skill (tests/race_choices, tools/kitcheck). Also: Rimuru's Tempest Dragon was only waist-high in
+  battle; it is as big as its text says now (render/models.js), and its name matches its class.
 - **Page of Unmaking: take back one class level (#388).** Owner: "add a level decreaser item in the magician's guild that
   refunds the latest level of a selected class." `page_unmaking` (10 gold, `unlevel`), `CH.unmakeBar` / `CH.unmakeOne`
   (rpg/character.js), `Game.unmakeOne`, the picker `UI.openUnmakeOne`. A class another held one is built on is refused

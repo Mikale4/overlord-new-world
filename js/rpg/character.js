@@ -18,10 +18,10 @@ import { worshipOf } from '../data/spiritualist.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { ELEMENTS, WYRM_FORMS, formOf } from '../data/wyrm.js';
 import { WAS } from '../data/tree.js';
-import { DARK, treeOptions } from '../data/treekit.js';
+import { DARK, treeOptions, RACE_OWN } from '../data/treekit.js';
 import { suitMods, setLines } from './sets.js';
 import { PAWS } from '../data/paws.js';
-import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor, roadOf, roadStep, levelsAs, taught, ownSet, mentorsOf, teach, takeBack, armsTaughtBy } from './tree.js';
+import { growthOf, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, swapRaceKits, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor, roadOf, roadStep, levelsAs, taught, ownSet, mentorsOf, teach, takeBack, armsTaughtBy } from './tree.js';
 import { EVOLVES } from '../data/guests.js';
 import { guestOf, KIND_SETS } from '../data/follows.js';
 import { artsOf } from './arts.js';
@@ -184,6 +184,7 @@ export const BARD_SKILLS = (() => {
   return out;
 })();
 if (OVERHAUL) for (const [k, cl] of Object.entries(CLASSES)) if (cl.tree?.root === 'jb_bard') for (const id of Object.values(cl.grants).flat()) for (const sex of ['m', 'f']) for (const x of treeOptions(k, id, sex)) if (ABILITIES[x]?.school === 'song') BARD_SKILLS.add(x);
+for (const R of Object.values(RACE_OWN)) for (const { id } of Object.values(R.jb_bard || {})) if (ABILITIES[id]?.school === 'song') BARD_SKILLS.add(id);
 for (const id of BARD_SKILLS) ABILITIES[id].bardic = true;
 // Whose class features a character gets: its race's, or, for a monster in your service (kept as a person of no race
 // in particular), its own kind's: Hamsuke's, or a beast's (data/raceclass.js KINDS).
@@ -826,7 +827,7 @@ export function unfitFor(c, id, swapped = false) {
 }
 // The three a slot offers c (as rolled: before the energy swap), most particular first: its race's, its kind's, anyone's.
 export function slotOptions(c, cls, id) {
-  if (CLASSES[cls]?.tree) return treeSlotOptions(c, cls, id); // the tree's three (data/treekit.js), his or hers
+  if (CLASSES[cls]?.tree) return treeSlotOptions(c, cls, id, classRace(c)); // the tree's three (data/treekit.js), his or hers, one of them the race's own
   const out = [], seen = new Set();
   for (const x of poolFor(classRace(c), cls, id, ABILITIES)) {
     const f = raceSwap(c, x);
@@ -1391,6 +1392,7 @@ export function changeRace(c, race) {
   c.peak = Math.max(c.peak || 0, totalLevel(c) + n);
   c.pendingLevels += n;
   c.race = race;
+  if (OVERHAUL) swapRaceKits(c); // (what only the old race learns in a base class becomes what only the new one does: data/racekits.js)
   const a = derived(c);
   c.hp = Math.max(1, Math.round(a.maxHp * fr.hp)); c.mp = Math.round(a.maxMp * fr.mp); c.sp = Math.round(a.maxSp * fr.sp);
   clampVitals(c);

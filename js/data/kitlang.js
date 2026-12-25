@@ -152,7 +152,7 @@ const say = (id, v, n0) => {
   if (id === 'empower') return `+${pc(n)} Spell, Nature and Healing power`; if (id === 'shield') return n0?.best ? `a barrier that soaks up about ${Math.round(10 + n0.best[1] * 1.5)} damage` : `a barrier that soaks up damage (10 + 150% of ${HIGHEST})`; if (id === 'haste') return 'Haste'; if (id === 'hidden') return 'Hidden'; if (id === 'fortress') return 'half damage taken'; if (id === 'guarded') return 'you take the blows meant for them';
   if (id === 'masked') return `${n > 1 ? `${n} masks` : 'a mask'} (the ${n > 1 ? `first ${n} blows` : 'first blow'} aimed at them alone strike${n > 1 ? '' : 's'} only the mask)`; if (id === 'decoy') return `${n} double${n > 1 ? 's' : ''} about you (a blow aimed at you alone strikes a double instead)`;
   if (id === 'guard') return 'On Guard (far more likely to strike back)'; if (id === 'bless') return 'a Blessing (+10 accuracy, +10% damage)'; if (id === 'rage') return 'Rage (+50% damage, −25% defence, no fear)'; if (id === 'mindward') return 'a guarded mind (no charm, fear or sleep)'; if (id === 'flameblade') return 'weapon hits that burn';
-  if (id.startsWith('ward_')) return `half ${id.slice(5)} damage taken`;
+  if (id.startsWith('ward_')) return `a ward against ${id.slice(5)} (half damage from it)`;
   return id;
 };
 const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);

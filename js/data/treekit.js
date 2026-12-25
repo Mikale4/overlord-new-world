@@ -8,6 +8,7 @@ import { JOB_KITS } from './kit_jobs.js';
 import { RACE_KITS } from './kit_races.js';
 import { KIT_TEXTS } from './kits/index.js';
 import { OLD_LINES } from './oldraces.js';
+import { RACE_LINES, raceSlots, givesWay, kitRace } from './racekits.js';
 
 export const KITS = { ...JOB_KITS, ...RACE_KITS, ...(OVERHAUL ? Object.assign({}, ...KIT_TEXTS.map(readKits)) : {}) };
 // The new skills by id, for data/abilities.js to take in; and the three options: OPTIONS[class][sex][slot] = [id, id, id]
@@ -28,6 +29,15 @@ if (OVERHAUL) for (const [cls, K] of Object.entries(KITS)) { // (nothing is read
   const read = (rows) => Object.fromEntries((rows || []).map((r, i) => [`s${i + 1}`, r.map((l) => line(l, K.o || {}, cls))]));
   if (K.s) { const r = read(K.s); OPTIONS[cls] = { m: r, f: r }; } else OPTIONS[cls] = { m: read(K.m), f: read(K.f) };
 }
+// What a race learns in a base class that no other does (data/racekits.js): RACE_OWN[race][class][slot] = { id, at }, at:
+// which of the class's three it takes the place of.
+export const RACE_OWN = {};
+if (OVERHAUL) for (const [race, of] of Object.entries(RACE_LINES)) Object.entries(of).forEach(([cls, lines], n) => raceSlots(cls).forEach((slot, i) => {
+  const id = line(lines[i], KITS[cls].o || {}, cls), A = KIT_ABILITIES[id];
+  if (!A) return;
+  A.raceOf = race;
+  ((RACE_OWN[race] ||= {})[cls] ||= {})[slot] = { id, at: givesWay(race, cls, slot, A.kind === 'heal', n) };
+}));
 // (the short lines of the races nobody is born into, data/oldraces.js: skills like the rest, offered by data/rolls.js)
 for (const [cls, rows] of Object.entries(OLD_LINES)) for (const l of rows.flat()) line(l, { school: 'racial', res: 'sp' }, cls);
 // Heaven's light in other hands: any people may learn any job, so a skill of holy light has a dark form for the undead
@@ -60,7 +70,21 @@ if (OVERHAUL) readForms((id, A) => { if (KIT_ABILITIES[id]) KIT_ERRORS.push(`"${
 let WORDS = {};
 export const kitWords = (traits) => { WORDS = traits; for (const A of Object.values(KIT_ABILITIES)) A.desc = fullText(A, traits); };
 export const kitLines = (A, N) => fullLines(A, WORDS, N);
-// the three a slot offers, for him or her
-export const treeOptions = (cls, slot, sex) => OPTIONS[cls]?.[sex === 'f' ? 'f' : 'm']?.[slot] || [];
+// the three a slot offers, for him or her, and for the race (one of the three is its own where it has one)
+const THREE = new Map();
+export function treeOptions(cls, slot, sex, race = null) {
+  const three = OPTIONS[cls]?.[sex === 'f' ? 'f' : 'm']?.[slot] || [], own = race && RACE_OWN[kitRace(race)]?.[cls]?.[slot];
+  if (!own) return three;
+  if (!THREE.has(own)) THREE.set(own, three.map((x, i) => (i === own.at ? own.id : x)));
+  return THREE.get(own);
+}
+// Someone's race has changed: a skill that was the old race's own becomes the new one's in the same place, or what the
+// class teaches everybody there. null if the skill is not a race's own.
+export function ownInstead(id, cls, slot, race) {
+  const A = KIT_ABILITIES[id];
+  if (!A?.raceOf || A.raceOf === kitRace(race)) return null;
+  const own = RACE_OWN[kitRace(race)]?.[cls]?.[slot], was = RACE_OWN[A.raceOf]?.[cls]?.[slot];
+  return own?.id || (was && OPTIONS[cls].m[slot][was.at]) || null;
+}
 // classes whose kit is not written yet (the overhaul cannot go live while there is one)
 export const unwritten = () => Object.entries(TREE_CLASSES).filter(([id, c]) => ['m', 'f'].some((x) => Object.keys(OPTIONS[id]?.[x] || {}).length !== SLOTS_AT[c.tree.step].length)).map(([id]) => id);

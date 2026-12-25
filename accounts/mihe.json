@@ -37,20 +37,8 @@
    "dsha": "081b94de39a969546b13e3edf186dd077f1995b3"
   },
   "3": {
-   "meta": {
-    "name": "Aisha",
-    "lvl": 41,
-    "race": "Ghost",
-    "date": "27th of the Lower Fire Month",
-    "time": "6:16 pm",
-    "day": 27,
-    "real": 1797242311936,
-    "place": "E-Rantel",
-    "ver": "mxn3o35s0c97db"
-   },
-   "ver": "mxn3o35s0c97db",
-   "real": 1797242311936,
-   "dsha": "aff415360f24d7ff92bb331c0000755d35a46fe3"
+   "deleted": true,
+   "real": 1798164753796
   },
   "auto": {
    "meta": {

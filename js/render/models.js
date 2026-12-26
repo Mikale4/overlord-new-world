@@ -1,3 +1,4 @@
+import {household} from './pleiades.js';
 import {brain} from './brain.js';
 import {nabe} from './nabe.js';
 import {king} from './kingForms.js';
@@ -848,6 +849,12 @@ export function animate(model, dt, state, speed = 1) {
   const t = u.t;
   if (u.act) { u.act.t += dt; if (u.act.t > u.act.dur) u.act = null; }
   const act = u.act;
+  if (u.solution) {
+    const {gel,hands,reveal}=u.solution;
+    gel.visible=reveal || !!act && ['cast','attack','punch','slash','channel'].includes(act.type);
+    for (const hand of hands) hand.visible=gel.visible;
+    gel.rotation.x=.06*Math.sin(t*4);
+  }
   if(u.entoma?.maw.visible)u.entoma.legs.forEach((leg,i)=>{leg.rotation.x=.055*Math.sin(3*t+i)+(act?.dur ? .38*Math.sin(Math.PI*act.t/act.dur):0);});
   if (u.flash > 0) { u.flash -= dt; for (const m of matsOf(model)) { m.emissive.setRGB(Math.max(0, u.flash) * 3, Math.max(0, u.flash) * 0.6, Math.max(0, u.flash) * 0.6); if (u.flash <= 0) m.emissive.setRGB(u.glow?.[0] || 0, u.glow?.[1] || 0, u.glow?.[2] || 0); } }
   if(R.kind==='gel'){
@@ -1106,6 +1113,7 @@ export function animate(model, dt, state, speed = 1) {
     R.shinL.rotation.x = kl; R.shinR.rotation.x = kr; R.foreL.rotation.x = el; R.foreR.rotation.x = er;
   }
   holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest);
+  if (R.sling && calm) R.rHand.rotation.y = .55;
   if (pole && R.rWeapon) {
     const swing = act && (act.type === 'attack' || act.type === 'slash' || act.type === 'smash'), k = act ? 1 : Math.min(1, dt * 10);
     // on a walk it is set down ahead, passed, and lifted to be set down again, a stride with each step of the far foot
@@ -1624,6 +1632,12 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
+  if(name==='cz')name='shizu';
+  if(name==='solution_dress')return presetModel('solution',{...o,disguise:true});
+  if (['yuri','lupusregina','shizu','solution','sebas'].includes(name)) {
+    const spec=PRESETS[name];
+    return household(classicHumanoid({race:'human',sex:spec.sex,armor:'cloth',weapon:'none',scale:spec.scale || (name==='sebas'?1.06:.95)}),name,spec,o,Grid,cached,S/4);
+  }
   if (name === 'brain') return brain(classicHumanoid({...PRESETS.brain, weapon:'none'}), !!o.battle, Grid, cached, S/4);
   if (name === 'nabe' || name === 'narberal') return nabe(classicHumanoid({race:'human',sex:'f',armor:'cloth',weapon:'none',scale:.9}), name === 'narberal', !!o.battle, Grid, cached, S/4);
   if (['ainz','ainz_unmasked','ainz_warrior','momon'].includes(name)) {

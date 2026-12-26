@@ -1,3 +1,4 @@
+import {blueRose} from './blueRose.js';
 import {cityModel} from './erantel.js';
 import {isSwordMember,swords} from './swords.js';
 import {household} from './pleiades.js';
@@ -1535,7 +1536,7 @@ export const PRESETS = {
   riku_aganeia: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0xdfe2e4, trim: 0xd8c27a, helm: 'greathelm', weapon: 'sword', metal: 'mithril', scale: 1.12 },
   // Tina, one of the twin ninjas: slim, blonde (the books, for her sister); the dark garb is this game's
   tina: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x1c1c26, weapon: 'dagger', metal: 'steel', hair: 0xe8d070, hairStyle: 5, build: 'slim', cape: 0x2a3a6a },
-  // Tia, her twin: the same, told apart here by a red scarf for Tina's blue (this game's)
+  // Legacy scarf colors below. The detailed models use blue for Tia and red for Tina.
   tia: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x1c1c26, weapon: 'dagger', metal: 'steel', hair: 0xe8d070, hairStyle: 5, build: 'slim', cape: 0x7a1e22 },
   // Gagaran, Blue Rose's warrior: a big, heavily muscled woman with a war pick, Fel Iron, in the armour Gaze Bane (the
   // books, data/canon_gear.js); a two-handed axe stands in for the pick, and the colours are this game's
@@ -1640,6 +1641,8 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
+  if (['lakyus','evileye','gagaran','tia','tina'].includes(name))
+    return blueRose(classicHumanoid({race:'human',sex:'f',armor:'cloth',weapon:'none'}),name,PRESETS[name],o,Grid,cached,S/4);
   if (['gazef','climb','nfirea','clementine','khajit'].includes(name)) {
     const spec=PRESETS[name] || {sex:'m',weapon:'none'};
     return cityModel(classicHumanoid({race:'human',sex:spec.sex,armor:'cloth',weapon:'none'}),name,spec,Grid,cached,S/4);

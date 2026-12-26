@@ -1,6 +1,6 @@
 // World Savior (data/canon_items.js) in either hand, on Auto, and in anyone's hands: an off-hand club grows and hits
-// with what it has grown into; its Last Blow from the off hand is the club's blow; Auto never spends the Last Blow and
-// weighs the club by what it has become; the numbers you aim by show it; and its growth is the club's, not its holder's.
+// with what it has grown into; its Last Blow from the off hand is the club's blow, once a battle, and the club stays;
+// Auto uses the Last Blow and weighs the club by what it has become; the numbers you aim by show it; and its growth is the club's, not its holder's.
 import './old_classes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,7 +55,7 @@ test('World Savior in the off hand grows with every off-hand blow it lands, and 
   assert.ok(r > 4.3 && r < 5.7, `100 blows make the off-hand club about five times as strong (${r.toFixed(2)})`);
 });
 
-test('the Last Blow from the off hand is the club\'s own blow, with all it has grown into, and then the club is gone', () => {
+test('the Last Blow from the off hand is the club\'s own blow, with all it has grown into: once a battle, and the club stays', () => {
   const c = rogue(50), { b, u, t } = fight(c);
   assert.ok(u.abilities.includes('savior_last_blow'), 'the club in the off hand still offers its Last Blow');
   t.statuses.push({ id: 'stun', turns: 3 });
@@ -64,23 +64,32 @@ test('the Last Blow from the off hand is the club\'s own blow, with all it has g
   b.act(u, 'savior_last_blow', t.x, t.z);
   const dealt = before - t.hp;
   assert.ok(dealt > 0 && b.events.some((e) => /World Savior has become/.test(e.text || '')), 'it lands');
-  assert.equal(c.equip.off, null, 'World Savior is gone from the off hand');
+  assert.equal(c.equip.off, 'world_savior', 'World Savior never breaks');
+  assert.equal(c.saviorBlows, 51, 'it keeps what it has grown into, and the Last Blow is one more blow landed');
+  // once a battle: not again in this one, and again in the next
+  u.acted = false;
+  const after = t.hp;
+  assert.ok(b.canUse(u, 'savior_last_blow'), 'not twice in one battle');
+  b.act(u, 'savior_last_blow', t.x, t.z);
+  assert.equal(t.hp, after);
+  const next = fight(c, 4);
+  assert.ok(!next.b.canUse(next.u, 'savior_last_blow'), 'ready again in the next battle');
   assert.equal(c.equip.main, 'dagger_iron', 'the dagger stays');
   assert.equal(u.saviorHand, 'off', 'struck from the off hand (combat.js strike rolls it with the off hand\'s dice)');
   assert.equal(saviorLastMul({ saviorBlows: 50 }), 11);
 });
 
-test('Auto never spends the Last Blow, however much the club has grown, and swings the club more the more it has grown', () => {
-  for (const blows of [0, 120, 250]) {
+test('Auto strikes the Last Blow once a battle, keeps the club, and swings it more the more it has grown', () => {
+  for (const blows of [120, 250]) {
     const c = rogue(blows), { b, u } = fight(c, 7);
-    const used = new Set();
+    const used = [];
     for (let turn = 0; turn < 12 && b.state === 'active'; turn++) {
       const n = b.events.length;
       u.acted = u.moved = false; b.cur = u;
       b.runAI(u);
-      for (const e of b.events.slice(n)) if (e.type === 'act' && e.uid === u.uid) used.add(e.ability);
+      for (const e of b.events.slice(n)) if (e.type === 'act' && e.uid === u.uid) used.push(e.ability);
     }
-    assert.ok(!used.has('savior_last_blow'), `at ${blows} blows Auto kept the Last Blow (used: ${[...used].join(', ')})`);
+    assert.equal(used.filter((x) => x === 'savior_last_blow').length, 1, `at ${blows} blows Auto struck the Last Blow once (used: ${used.join(', ')})`);
     assert.ok(c.equip.off === 'world_savior', 'the club is still in hand');
   }
   // what the AI expects of a plain Attack grows with the club in the off hand
@@ -122,14 +131,15 @@ test('World Savior\'s growth is the club\'s: it goes with the club to whoever ho
   assert.deepEqual(held, [z]);
   assert.equal(z.saviorBlows, 42);
   assert.equal(saviorMul(z), saviorMul({ saviorBlows: 42 }));
-  // its Last Blow struck: the club is gone, and so is what it had become
-  z.equip.off = null; z.spent = { ...(z.spent || {}), world_savior: 1 };
+  // its Last Blow struck: one more blow landed, and nothing it had become is lost
+  z.saviorBlows += 1;
   g.saviorReturn(held);
-  assert.equal(g.S.saviorBlows, 0);
+  assert.equal(g.S.saviorBlows, 43);
 });
 
 test('the club and its Last Blow say so', () => {
   assert.match(ITEMS.world_savior.desc, /from either hand/);
-  assert.match(ITEMS.world_savior.desc, /Auto never spends the Last Blow/);
-  assert.match(ABILITIES.savior_last_blow.desc, /Auto never uses it/);
+  assert.match(ITEMS.world_savior.desc, /Once a battle, Last Blow/);
+  assert.match(ITEMS.world_savior.desc, /never breaks/);
+  assert.match(ABILITIES.savior_last_blow.desc, /once a battle/);
 });

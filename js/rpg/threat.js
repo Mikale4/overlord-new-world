@@ -73,7 +73,6 @@ function sustained(b, u, t, nFoes, L) {
     if (id === 'attack') continue;
     const ab = ABILITIES[id];
     if (!ab || ab.kind === 'passive' || ab.kind === 'summon') continue;
-    if (ab.saviorLast) continue; // World Savior's Last Blow: never Auto's to spend (battleai.js bestPlan), so not counted on
     const gain = evOf(b, u, t, id) * area(ab, nFoes) - basic;
     if (gain > 0) opts.push({ ab, gain });
   }

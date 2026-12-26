@@ -18,7 +18,7 @@ import { ABILITIES, isSpellAb } from '../data/abilities.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { CLOCK } from '../data/tombkits.js';
 import { ELEMENTS, FORM, formHit } from '../data/wyrm.js';
-import { saviorMul } from '../data/canon_items.js';
+import { saviorMul, saviorLastMul } from '../data/canon_items.js';
 import { traitN, stackChance, encoreCut } from './traits.js';
 import { BREAKS } from '../data/spiritualist.js';
 
@@ -801,7 +801,11 @@ export const BattleAI = {
   // blows themselves deal (out.strike: what drains life back) and what t's counter-attacks are expected to cost u
   // (out.risk; actionValue weighs it).
   expectedDamage(u, t, ab, id, sneak, out) {
-    const c = this.attackCalc(u, t, ab, sneak);
+    // (World Savior's Last Blow from the off hand is struck with the club's own dice: combat.js strike)
+    const s0 = u.s;
+    if (ab.saviorLast && this.lastFromOff(u)) u.s = this.offStats(u);
+    let c;
+    try { c = this.attackCalc(u, t, ab, sneak); } finally { u.s = s0; }
     const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : ab.hits || 1;
     const physical = ab.kind === 'melee' || ab.kind === 'ranged' || !!(ab.power && !ab.stat); // as combat.js resolveOn counts a weapon blow
     const land = hits * c.chance / 100; // blows expected to land
@@ -809,9 +813,9 @@ export const BattleAI = {
     const r = t.resist?.[c.dtype];
     if (r != null) e *= Math.max(0, r);
     if (this.has(t, 'wet')) { if (c.dtype === 'lightning') e *= 1.5; else if (c.dtype === 'fire') e *= 0.6; else if (c.dtype === 'cold') e += 12; }
-    // World Savior: what its blows have made it, in the hand that swings it (combat.js strikeRoll). Its Last Blow is
-    // never weighed: Auto does not spend it (bestPlan).
-    if (physical && !ab.saviorLast && this.saviorIn(u, ab, id === 'attack_off' ? 'off' : 'main')) e *= saviorMul(u.ref);
+    // World Savior: what its blows have made it, in the hand that swings it (combat.js strikeRoll), and its Last
+    // Blow, once a battle, all of that in one.
+    if (physical && this.saviorIn(u, ab, id === 'attack_off' ? 'off' : 'main')) e *= ab.saviorLast ? saviorLastMul(u.ref) : saviorMul(u.ref);
     if (u.s.art?.echo && id !== 'attack' && id !== 'attack_off') e *= 1 + 0.5 * u.s.art.echo; // (rpg/arts.js arEcho)
     if (t.s.art || this.anyCover) e *= this.arTaken(t, u, {}); // what it shrugs off, and what its friends take for it
     const strike = e;
@@ -1259,12 +1263,10 @@ export const BattleAI = {
     // strikes many at once, nothing past the third tier, until the turns run out or he is hurt
     const toy = u.toyTurn && u.hp > u.maxHp * 0.75;
     const toyed = (ab) => toy && ab && (ab.aoe || ab.line || ab.superTier || (ab.kind === 'spell' ? (ab.tier ?? 99) > 3 : (ab.power || 0) > 1.5)); // a spell of no stated tier counts as past it
-    // World Savior's Last Blow is never Auto's to spend: the club is worth more for what every blow adds to it than
-    // for one blow that ends it. Only the player spends it, on a fighter they control.
     // a charmed one only strikes its own side: it does not mend, bless or summon for anyone, or use the party's things
     const charmed = this.charmed(u);
     const harmful = (ab) => ab && !['heal', 'buff', 'summon', 'utility'].includes(ab.kind) && ab.target !== 'ally' && ab.target !== 'corpse' && (ab.target !== 'self' || (ab.power && ab.aoe));
-    const ids = [...new Set(['attack', ...u.abilities])].filter((id) => id!=='frame_exit' && !this.canUse(u, id) && !(holdBack && ABILITIES[id]?.superTier) && !toyed(ABILITIES[id]) && !ABILITIES[id]?.saviorLast && (!charmed || harmful(ABILITIES[id])));
+    const ids = [...new Set(['attack', ...u.abilities])].filter((id) => id!=='frame_exit' && !this.canUse(u, id) && !(holdBack && ABILITIES[id]?.superTier) && !toyed(ABILITIES[id]) && (!charmed || harmful(ABILITIES[id])));
     // what each choice leaves for its next turns: a buff before the big art, a big art not wasted (lookahead)
     const look = this.lookahead(u, C);
     for (const id of ids) {

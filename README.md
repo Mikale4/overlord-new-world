@@ -3332,11 +3332,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - the numbers show the growth too. Its own Damage reads as grown (for example 8–16 blunt, grown ×2.64 from
       3–6). The character sheet's Damage and Off hand rows, and the "stats if equipped / taken off" previews, show
       the whole blow as it lands, since the growth multiplies all of it, attributes included;
-    - once ever, its Last Blow hits for 20% more per blow it has landed, and then the club is gone. From the off
-      hand it is struck with the club itself;
-    - Auto never spends the Last Blow, for anyone, and the danger rating does not count on it. Only you spend it,
-      on a fighter you control. Auto weighs the club by what it has become: early on, a sword master keeps to his
-      arts, and as the club grows he swings it more.
+    - once a battle, its Last Blow hits for 20% more per blow it has landed, and counts as one more. The club never
+      breaks and loses nothing by it (#403). From the off hand it is struck with the club itself;
+    - Auto uses the Last Blow too, and the danger rating counts on it. Auto weighs the club by what it has become:
+      early on, a sword master keeps to his arts, and as the club grows he swings it more.
   - **Ouroboros** (one of the Twenty), a ring. In the story its user could ask for changes to the game itself, and
     it can copy another World Item's power. Here it does the copying:
     - once ever, it copies Downfall, Ginnungagap's rift or Longinus;
@@ -6012,7 +6011,8 @@ cat's. She takes its first level at her second level, so every Trap Trick you me
   feet with 40% of its HP, rid of poison, burning and bleeding. Instant death too.
 - **I Sit by That Door** (Cat's Paw 7) is a passive. While the cat is beside her, a foe that strikes at her from
   beside her is struck back by the cat, once between the cat's turns.
-- **...Three Herrings** (Cat's Paw 8) is a passive: Two Herrings heals 40% and feeds the cat's next two blows.
+- **...Three Herrings** (Cat's Paw 8) is a passive that makes Two Herrings better: it heals 40% (not 25%), and the
+  cat's next two blows that land (not only the next one) strike 50% harder.
 - **Black Cat Crossing** (Cat's Paw 9) is a passive: every blow the cat lands may leave the foe Marked for 2 turns
   (50%), and a Marked foe takes 20% more damage from everyone.
 - **What's Your Name?** (Cat's Paw 10) is a passive. The cat is a quarter stronger in everything, has +10 Evasion and

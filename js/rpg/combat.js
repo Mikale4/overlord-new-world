@@ -1453,6 +1453,8 @@ export class Battle {
     if (club) u.s = this.offStats(u); // a Last Blow from the off hand is the club's blow, with its own dice
     try { return this.strikeRoll(u, t, ab, id, o); } finally { this.blow = outer; u.s = s0; }
   }
+  // Whether u's World Savior is in the off hand, and its Last Blow struck from there.
+  lastFromOff(u) { return u.kind === 'char' && !!u.s.offhand && !ITEMS[u.ref?.equip?.main]?.savior && !!ITEMS[u.ref?.equip?.off]?.savior; }
   // Whether a blow by u with ab is World Savior's (data/canon_items.js): a person's, struck with the club in that hand,
   // or its Last Blow (not an off-hand follow-up).
   saviorIn(u, ab, hand = 'main') {
@@ -1478,8 +1480,8 @@ export class Battle {
     if (physical && this.taParries(u, t, ab, id)) return null; // Albedo's Parry and Parry Missile (rpg/tombarts.js)
     let dmg = r.dmg * (o.scale || 1);
     // World Savior (data/canon_items.js): stronger for every blow it has ever landed, in either hand (an off-hand blow
-    // is the off hand's weapon); its Last Blow spends all of it (by then the charge is spent and the club gone from
-    // the hand, so the Last Blow is known by the ability)
+    // is the off hand's weapon); its Last Blow, once a battle, puts all of it into one (the owner's
+    // rule, #403: the club stays, with all it has grown into)
     const savior = physical && this.saviorIn(u, ab, o.offhand ? 'off' : 'main');
     if (savior) dmg *= ab.saviorLast ? saviorLastMul(u.ref) : saviorMul(u.ref);
     if (physical && this.blocks(u, t)) {
@@ -1492,8 +1494,8 @@ export class Battle {
     if (u.knNext || u.knCrit) { u.knNext = 0; u.knCrit = false; } // (a blow made ready is spent)
     if (r.crit && u.kind === 'char') { u.deeds.crits = (u.deeds.crits || 0) + 1; if (u.sword) u.deeds.crits_sword = (u.deeds.crits_sword || 0) + 1; }
     if (dealt > 0) this.addFury(u, 8);
-    if (savior && !ab.saviorLast && dealt > 0) u.ref.saviorBlows = Math.min(SAVIOR.cap, (u.ref.saviorBlows || 0) + 1);
-    if (savior && ab.saviorLast) this.emit({ type: 'text', text: `Everything World Savior has become goes into one blow, and the club is gone.` });
+    if (savior && dealt > 0) u.ref.saviorBlows = Math.min(SAVIOR.cap, (u.ref.saviorBlows || 0) + 1);
+    if (savior && ab.saviorLast) this.emit({ type: 'text', text: `Everything World Savior has become goes into one blow.` });
     if (physical && u.traits.has('combo') && cheb(u.x, u.z, t.x, t.z) <= 1) {
       if (u.combo?.uid === t.uid) u.combo.n = Math.min(4, u.combo.n + 1); else u.combo = { uid: t.uid, n: 1 };
       if (u.combo.n >= 2) this.emit({ type: 'callout', uid: u.uid, label: `Combo ×${u.combo.n}` });
@@ -1644,7 +1646,7 @@ export class Battle {
       if (!ab.power) { const rf = this.tkReflectOdds(u, t, ab, id); return { status: (ab.status || []).map(([sid, ch]) => `${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`), notes: [...(ab.tkCard ? [`Plays ${ab.tkCard}`] : []), ...(rf ? [`Raincheck: ${Math.round(rf * 100)}% it comes back at you`] : [])] }; }
       const sneak = this.has(u, 'hidden');
       // World Savior's Last Blow from the off hand is struck with the club's own dice (strike)
-      const offClub = ab.saviorLast && u.kind === 'char' && u.s.offhand && !ITEMS[u.ref?.equip?.main]?.savior && ITEMS[u.ref?.equip?.off]?.savior, s0 = u.s;
+      const offClub = ab.saviorLast && this.lastFromOff(u), s0 = u.s;
       if (offClub) u.s = this.offStats(u);
       let c;
       try { c = this.attackCalc(u, t, ab, sneak); } finally { u.s = s0; }

@@ -126,6 +126,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **World Savior's Last Blow is once a battle, and it never breaks (#403).** Owner: "Instead of it breaking when you use its special ability, you can use its
+  special ability once per battle, and then that's it." `savior_last_blow` has `uses: 1` (no `itemCharges`), `world_savior` no `charges`; the club keeps its blows
+  and Last Blow counts as one of them; Auto may use it, and the danger rating counts on it. Also Trap Trick's passives that change another skill (...Three
+  Herrings, Hat Stand, Mad as a Hatter, Masked Ball, Encore, Black Card) say in their own text which skill, what it does and what changes (owner: "what does this
+  passive mean? its not described well enough"): write any new passive of that kind the same way.
 - **Points spent on the main stat add damage (#402).** Owner: "it feels like con points is better for everyone, no?" and, asked, "yes, make main stats give more
   damage". On Auto at level 88-100, all points in Constitution beat all points in the main stat in most fights. character.js `TRAIN` (3% a point, Dexterity 2%),
   `pointsIn(c)` (attrs less `born`/`baseAttrs`/`guessBorn`), `derived().train` by power (`hit`, `matk`, `natk`, `heal`, `pres`, `worship`, `tatk`; the off hand has its

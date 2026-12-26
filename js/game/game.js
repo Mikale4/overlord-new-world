@@ -2513,7 +2513,6 @@ export class Game {
     const S = this.S;
     for (const c of held || []) {
       if (ITEMS[c.equip?.main]?.savior || ITEMS[c.equip?.off]?.savior) S.saviorBlows = Math.max(S.saviorBlows || 0, c.saviorBlows || 0);
-      else if (CH.chargesLeft(c, 'world_savior') <= 0) S.saviorBlows = 0; // its Last Blow is struck: the club is gone
     }
   }
   battleAllies(ctx = this.battleCtx(), enemies = null) {

@@ -75,7 +75,7 @@ test('the story\'s items are here, marked canon, with their class and holder, an
   assert.notEqual(ITEMS.horn_goblin.type, 'quest', 'the horn is something you can use now');
 });
 
-test('World Savior grows with every blow it lands, for good, and its Last Blow spends it all', () => {
+test('World Savior grows with every blow it lands, for good, and its Last Blow, once a battle, spends nothing', () => {
   const c = hero({ main: 'world_savior' });
   const run = (blows) => {
     const u = unitFromChar(c, 'ally'), t = unitFromMonster('ogre', 'enemy', { lvl: 20 });
@@ -96,7 +96,7 @@ test('World Savior grows with every blow it lands, for good, and its Last Blow s
   let landed = 0;
   for (let i = 0; i < 10; i++) if (b.strike(u, t, ABILITIES.attack, 'attack')) landed++;
   assert.equal(c.saviorBlows, landed);
-  // the Last Blow: many times a normal blow, and the club is gone
+  // the Last Blow: many times a normal blow, once a battle, and the club stays
   c.saviorBlows = 50;
   assert.equal(saviorLastMul(c), 11);
   assert.ok(u.abilities.includes('savior_last_blow'));
@@ -105,8 +105,9 @@ test('World Savior grows with every blow it lands, for good, and its Last Blow s
   u.acted = false;
   b.act(u, 'savior_last_blow', t.x, t.z);
   assert.ok(before - t.hp > 0 && said(b, /World Savior has become/), 'the last blow lands');
-  assert.equal(c.equip.main, null, 'World Savior is gone');
-  assert.ok(!CH.knownAbilities(c).includes('savior_last_blow'));
+  assert.equal(c.equip.main, 'world_savior', 'World Savior never breaks');
+  assert.ok(CH.knownAbilities(c).includes('savior_last_blow'));
+  assert.ok(b.canUse(u, 'savior_last_blow'), 'once a battle');
 });
 
 test('World Savior\'s own stats, the sheet and the stats-if-taken-off show what it has grown to', () => {

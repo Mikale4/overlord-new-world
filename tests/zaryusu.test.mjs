@@ -1,5 +1,5 @@
-// Zaryusu Shasha: he comes with whoever leads a guild or a lair and stands as an Agent of the Tomb or better
-// (game/dialogue.js zaryusuOptions, data/story_recruits.js), and the story of the lake goes on without him.
+// Zaryusu Shasha: he comes with whoever leads a guild or a lair and has won his trust, before the tribes submit to the
+// Tomb and never after (game/dialogue.js zaryusuOptions, data/story_recruits.js); the story of the lake goes on without him.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './when.mjs';
@@ -15,7 +15,8 @@ const CHR = await import('../js/sim/chronicle.js');
 const CH = await import('../js/rpg/character.js');
 const C = await import('../js/rpg/combat.js');
 const NZ = await import('../js/rpg/nazarick.js');
-const { buildDialogue } = await import('../js/game/dialogue.js');
+const { buildDialogue, ZARYUSU_TRUST } = await import('../js/game/dialogue.js');
+const { CONVOS } = await import('../js/data/convos.js');
 
 function makeGame({ guild = true } = {}) {
   const g = Object.create(Game.prototype);
@@ -32,19 +33,26 @@ function makeGame({ guild = true } = {}) {
   return g;
 }
 const ask = (g) => buildDialogue(g, 'npc', { npc: g.S.npcs.zaryusu, ent: null }).opts.find((o) => o.label === '"You were a traveller. Travel with me."');
-const trust = (g, n = 100) => { NZ.naz(g.S).stance = 'servant'; NZ.addFavor(g.S, n); return g; };
+const trust = (g, n = ZARYUSU_TRUST) => { g.S.npcs.zaryusu.trust = n; return g; };
 
-test('not without the Tomb\'s favour, nor without a house of your own to come back to', () => {
+test('not a stranger, nor without a house of your own to come back to; the Tomb has no say in it', () => {
   const g = makeGame();
+  NZ.naz(g.S).stance = 'servant'; NZ.addFavor(g.S, 500);
   let d = ask(g).fn();
-  assert.match(d.text, /90 favour/); assert.equal(d.opts.length, 1);
-  trust(g, 89); d = ask(g).fn();
-  assert.match(d.text, /You have 89/); assert.equal(d.opts.length, 1);
+  assert.match(d.text, /0 of 30 trust/); assert.equal(d.opts.length, 1);
+  trust(g, 29); d = ask(g).fn();
+  assert.match(d.text, /29 of 30/); assert.equal(d.opts.length, 1);
   const h = trust(makeGame({ guild: false })); d = ask(h).fn();
   assert.match(d.text, /guild or a lair/); assert.equal(d.opts.length, 1);
 });
 
-test('an Agent of the Tomb with a guild takes him along, Frost Pain in his hand', () => {
+test('talking with him is the way to his trust', () => {
+  let sum = 0;
+  for (const N of Object.values(CONVOS.zaryusu.nodes)) for (const o of N.opts) sum += o.trust || 0;
+  assert.equal(sum, 22); // the rest: gifts, 2 each
+});
+
+test('trusted, and with a guild of your own, you take him along, Frost Pain in his hand', () => {
   const g = trust(makeGame()), S = g.S;
   const d = ask(g).fn();
   assert.deepEqual(d.opts.map((o) => o.label), ['Then come with me now', 'Go to the guild\'s house', 'Not yet']);
@@ -68,9 +76,17 @@ test('Frost Pain already yours: he comes with a plain sword', () => {
   assert.equal(g.S.companions.zaryusu.equip.main, 'longsword_steel');
 });
 
-test('after the tribes submit he can still be asked, and Cocytus lets him go', () => {
-  const g = trust(makeGame()); g.S.flags['lizardmen.subjugated'] = 1;
-  assert.match(ask(g).fn().text, /Cocytus-sama told me/);
+test('once the tribes have submitted he cannot be asked, nor Zenberu, however well you stand', () => {
+  const g = trust(makeGame(), 100), S = g.S;
+  S.flags['zenberu.beaten'] = 1;
+  const zen = () => buildDialogue(g, 'npc', { npc: S.npcs.zenberu, ent: null }).opts.find((o) => /Come with my guild/.test(o.label));
+  assert.ok(zen() && ask(g).fn().opts.length === 3);
+  NZ.naz(S).stance = 'servant'; NZ.addFavor(S, 500);
+  S.flags['lizardmen.subjugated'] = 1;
+  assert.ok(!zen());
+  const d = ask(g).fn();
+  assert.match(d.text, /serve the Great Tomb of Nazarick now/); assert.equal(d.opts.length, 1);
+  assert.ok(!CHR.sideNodes(g).some((p) => p.id === 'p:zaryusu' || p.id === 'p:zenberu'));
 });
 
 test('the story of the lake with him gone to your guild: nobody waits for him', () => {
@@ -83,9 +99,7 @@ test('the story of the lake with him gone to your guild: nobody waits for him', 
   assert.ok(g.S.flags['lizardmen.subjugated'] && g.S.npcs.zaryusu.alive);
 });
 
-test('the Chronicle marks him once the Tomb counts you as its own', () => {
-  const g = makeGame();
-  assert.ok(!CHR.sideNodes(g).some((p) => p.id === 'p:zaryusu'));
-  trust(g, 5);
-  assert.ok(CHR.sideNodes(g).some((p) => p.id === 'p:zaryusu'));
+test('the Chronicle marks him, and says how long there is', () => {
+  const p = CHR.sideNodes(makeGame()).find((x) => x.id === 'p:zaryusu');
+  assert.match(p.what, /trust \(30\).*until the undead take the lake \(Day 37 at/i);
 });

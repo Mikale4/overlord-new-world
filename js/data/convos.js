@@ -761,22 +761,22 @@ export const CONVOS = {
     ],
     nodes: {
       f1: { text: `"Frost Pain. One of the four treasures of the tribes." The blade breathes cold into the warm air. "I took the right to carry it from the Sharp Edge's chief, in the old war."`, opts: [
-        { label: '"The old war?"', to: 'f2' },
-        { label: '"You left your tribe to travel, I heard."', to: 'f3' },
+        { label: '"The old war?"', trust: 3, to: 'f2' },
+        { label: '"You left your tribe to travel, I heard."', trust: 3, to: 'f3' },
       ] },
       f2: { text: `"Too many tribes and too few fish. We killed each other over a lake." He looks at the water. "Five tribes are what's left. The losers, the ones too stubborn to die, became the Dragon Tusk."`, opts: [] },
       f3: { text: `"A traveller loses his place in the tribe. I didn't care. I wanted to know whether the world held a way to feed us without war." A flash of teeth. "I found fish. Fish in pens, fed and kept. I brought it home. The tribe eats in winter now."`, opts: [
-        { label: '"That\'s worth more than a sword."', aff: 3, to: 'f4' },
+        { label: '"That\'s worth more than a sword."', aff: 3, trust: 5, to: 'f4' },
       ] },
       f4: { text: `"My brother says so too." He touches Frost Pain's hilt anyway, a little fondly. "Shasryu. He's chief of the Green Claw. He never forgave me for leaving, and never stopped sending for me when he needed advice."`, opts: [
-        { label: '"Sounds like he missed you."', reply: `"He'd bite your tail off for saying it." Zaryusu's eyes crinkle. "He did."` },
+        { label: '"Sounds like he missed you."', trust: 3, reply: `"He'd bite your tail off for saying it." Zaryusu's eyes crinkle. "He did."` },
       ] },
       c1: { text: `"I asked her to marry me the day I met her." Zaryusu looks at the water. "It was the wrong moment. There was a war coming. I would do it again."`, opts: [
-        { label: '"What did she say?"', to: 'c2' },
+        { label: '"What did she say?"', trust: 3, to: 'c2' },
       ] },
       c2: { text: (c) => c.f('lizardmen.subjugated') ? `"That I should ask again after the war, if we lived." His tail moves slowly through the mud. "We lived. Not the way either of us thought."` : `"That I should ask again after the war, if we live." He bares his teeth, not quite a smile. "So I intend to live."`, opts: [
         { label: '"Did you ask again?"', when: (c) => c.f('lizardmen.subjugated'), reply: `"The very next morning." His tail thumps the mud. "She said I was impossible, and yes."` },
-        { label: '"Then live."', when: (c) => !c.f('lizardmen.subjugated'), aff: 2, reply: `"That is the plan," says Zaryusu.` },
+        { label: '"Then live."', when: (c) => !c.f('lizardmen.subjugated'), aff: 2, trust: 5, reply: `"That is the plan," says Zaryusu.` },
       ] },
       y1: { text: `"He fought us with honour, and he killed me." The scales along his neck lift. "And then I was alive again. Their king wanted Crusch's word, and paid for it with me."`, opts: [
         { label: '"Do you resent it?"', to: 'y2' },

@@ -499,9 +499,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     is the one fight in the lane.
 - **Work with the Tomb's own people** (data/tomb_missions.js, game/tombmission.js; tests/tombmission.test.mjs). Nobody of
   the Tomb is ever recruited for good. Thirteen of them take you along on a piece of work once they trust you and the
-  Tomb thinks well enough of you: Yuri, CZ, Solution, Entoma, Lupusregina and Sebas (an Agent, 90 favour, and 15 of
-  their own trust), Cocytus, Aura, Mare, Shalltear, Demiurge and Pandora's Actor (a Trusted Agent, 200, and 25), and
-  Albedo (an Honoured Servant, 400, and 40). All of it is from their own menu: inside the Tomb, and for Lupusregina in Carne.
+  Tomb thinks well enough of you: Yuri, CZ, Solution, Entoma, Lupusregina and Sebas (200 favour with the Tomb, and
+  40 of their own trust), Cocytus, Aura, Mare, Shalltear, Demiurge and Pandora's Actor (400, and 60), and Albedo (600,
+  and 80). All of it is from their own menu: inside the Tomb, and for Lupusregina in Carne.
   - **An hour with them**, once a day each: an hour goes by, and they trust you 4 more. Each order of the Tomb's you
     carry out also wins 4 of Lupusregina's trust.
   - **"Is there any work we could do together?"** Two pieces of work each, by turns. They join your party (it needs a
@@ -558,10 +558,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       has no Single Blow or Ki Master: Monk 10, Fighter 3, Lizardman Warrior 5). His great right arm is drawn 1.4
       times the size of his left; how big it really is, the sources found do not say.
   - **Zaryusu Shasha** (Green Claw, on the Great Lake; tests/zaryusu.test.mjs). A traveller before he was anything else.
-    Ask him to travel with you: he comes once you stand as an Agent of the Tomb (90 favour) and lead a guild or a lair,
-    before or after the tribes submit. He brings Frost Pain (or a steel longsword, if Frost Pain is yours already). Gone
+    Ask him to travel with you: he comes once he trusts you (30 trust: talk with him, bring him gifts) and you lead a
+    guild or a lair, but only while the tribes are still their own. Once the Tomb has taken the lake (day 37, or when
+    you see it happen) no lizardman of it can be recruited: not him, and not Zenberu. Whoever joined you before stays. He brings Frost Pain (or a steel longsword, if Frost Pain is yours already). Gone
     with you, nobody waits for him at the lake: the Dragon Tusk keep to themselves, the tribes meet the first army
-    divided, and he is not among the champions who face Cocytus. The Chronicle marks him once the Tomb counts you as its own.
+    divided, and he is not among the champions who face Cocytus. The Chronicle marks him, and the day it will be too late.
     - **This game's:** that he leaves the lake at all, what he asks for it, and his 14 levels (Fighter 9, Lizardman
       Warrior 5).
   - **Foresight** (the Singing Apple Pavilion, Arwintar): Hekkeran Termite, Imina, Roberdyck Goltron and Arche Eeb

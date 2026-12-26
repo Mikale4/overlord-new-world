@@ -1407,22 +1407,19 @@ function zenberuOptions(g, n, ent, opts) {
     opts.push({ label: `"You said you wanted to see the world. Come with my ${S.guild ? 'guild' : 'lair'}."`, fn: () => ({ who: n.name, text: '"Ha! I did say that." He looks around at the huts, the crowd, the lake. "The Dragon Tusk will choose a new chief by fighting for it. They will enjoy that." He cracks his knuckles. "Yes. Let\'s go."', opts: [...joinNow(g, n, '"Lead on, chief of mine!"'), { label: 'Not yet', fn: () => npcMenu(g, n, ent) }] }) });
   }
 }
-// Zaryusu Shasha: a traveller before he was anything else. He comes with whoever leads a guild or a lair and stands well
-// enough with the Sorcerer King (the owner's rule: an Agent of the Tomb or better). Before the tribes submit, your word
-// with the Tomb is worth more to the lake than his sword is; after, it is the Tomb that has to let him go.
+// Zaryusu Shasha: a traveller before he was anything else. He comes with whoever leads a guild or a lair and has won his
+// trust, as long as the tribes are still their own (the owner's rule for every lizardman of the lake, as for Zenberu
+// above): once Cocytus has made the lake the Tomb's, none of them can be asked away.
+export const ZARYUSU_TRUST = 30;
 function zaryusuOptions(g, n, ent, opts) {
-  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, N = NZ.naz(S), need = NZ.RANKS[2], after = !!S.flags['lizardmen.subjugated'];
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
   if (n.guildNPC || n.inParty || !n.alive) return;
-  const home = S.guild ? 'guild' : LR.holds(S) || S.coopMember?.kind === 'lair' ? 'lair' : null, trusted = NZ.friendly(S) && N.favor >= need.favor;
+  const home = S.guild ? 'guild' : LR.holds(S) || S.coopMember?.kind === 'lair' ? 'lair' : null;
   opts.push({ label: '"You were a traveller. Travel with me."', fn: () => {
-    if (!trusted) return { who: n.name, text: `${after
-      ? 'He looks past you, to where the reeds open on the rest of the world, and for a moment he is not here at all. "I would. I never could stay in one village." Then his tail settles in the mud. "But the lake belongs to the Great One, and Cocytus-sama answers for every one of us by name. It would take somebody the Tomb trusts to ask for me."'
-      : 'He looks past you, to where the reeds open on the rest of the world. "I would. I never could stay in one village." His tail settles in the mud. "But something is moving in the forest, and nobody can tell me what. I won\'t leave my brother to meet it alone. If I knew somebody who could speak for this lake to whatever it is, that would be different."'
-    }\n\n(He will come once you stand as ${need.name} with the Great Tomb of Nazarick: ${need.favor} favour. ${NZ.friendly(S) ? `You have ${Math.floor(N.favor)}.` : 'The Tomb does not count you as one of its own yet.'})`, opts: [back] };
+    if (S.flags['lizardmen.subjugated']) return { who: n.name, text: 'He looks past you, to where the reeds open on the rest of the world, and for a moment he is not here at all. "Before the war I would have said yes." Then his tail settles in the mud. "We belong to the Great One now, all of us, and Cocytus-sama answers for every one of us by name. I gave my word with the rest. I do not take it back."\n\n(The lizardmen of the lake serve the Great Tomb of Nazarick now. They could only be asked before it came for them.)', opts: [back] };
+    if ((n.trust || 0) < ZARYUSU_TRUST) return { who: n.name, text: `He looks past you, to where the reeds open on the rest of the world. "I would. I never could stay in one village." His tail settles in the mud. "But something is moving in the forest, and nobody can tell me what. I won't leave my brother to meet it on the word of somebody I hardly know."\n\n(He has to trust you first: ${Math.floor(n.trust || 0)} of ${ZARYUSU_TRUST} trust. Talk with him, and bring him gifts. Do not wait too long: once something out of the forest rules this lake, he will not be free to go.)`, opts: [back] };
     if (!home) return { who: n.name, text: '"Gladly. And come home to what?" He says it kindly. "I have slept under enough trees. A traveller needs one door in the world that is his. When you have a house and people of your own, ask me again."\n\n(He joins a guild or a lair: found one, or take one, first.)', opts: [back] };
-    return { who: n.name, text: after
-      ? `"Cocytus-sama told me you might ask." He seems to be trying not to look pleased. "He said the Great One speaks well of you, and that I may go where you go, and that I am to train every morning. Crusch says the same, except for the training. She says I have been looking at the road for a month."\n\nHe settles Frost Pain on his hip. "Your ${home}, then."`
-      : `You tell him what is in the forest: what the Tomb is, what it can do, and that its master listens when you speak. Zaryusu says nothing for a long time.\n\n"Then a sword in front of this lake is worth nothing," he says at last. "And a friend beside the one he listens to is worth a great deal." He looks at the huts, and the pens, and the fish. "My brother can lead them. He always could. Your ${home}, then. And when that day comes, you will speak for us."`,
+    return { who: n.name, text: `Zaryusu says nothing for a long time. He looks at the huts, and the pens, and the fish.\n\n"When I came home I said I was finished with roads," he says at last. "My brother laughed at me for a week." His tail moves slowly through the mud. "He can lead them. He always could. And whatever is moving in that forest, I would sooner go and learn what it is than sit here and wait for it."\n\nHe settles ${S.canonGot?.frost_pain ? 'his sword' : 'Frost Pain'} on his hip. "Your ${home}, then."`,
       opts: [...joinNow(g, n, '"Lead on. I will tell you what I know of the road, and you can tell me the rest."'), { label: 'Not yet', fn: () => npcMenu(g, n, ent) }] };
   } });
 }

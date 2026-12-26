@@ -5,7 +5,7 @@
 // All of it is this game's own: the story does not show any of these errands. Who these people are, and how they talk
 // about their master and each other, keeps to the story.
 //
-// For each: p (he/she), rank (the standing with the Tomb it takes: rpg/nazarick.js RANKS), trust (theirs in you), hour
+// For each: p (he/she), favor (yours with the Tomb, that it takes), trust (theirs in you, that it takes), hour
 // (an hour in their company, which is how that trust is won), and their work. A piece of work: title, ask (how they put
 // it to you), log (your quest log), at (where, from SPOTS: one of them each time), foes (of POOLS), n (how many), go
 // (as you set out), done (when it is over), hurt (over, but they went down in it).
@@ -40,7 +40,7 @@ export const POOLS = {
 
 export const MISSIONS = {
   yuri: {
-    name: 'Yuri Alpha', p: 'she', rank: 2, trust: 15,
+    name: 'Yuri Alpha', p: 'she', favor: 200, trust: 40,
     hour: 'She lets you help with the linen, which turns out to be an exact science. She corrects you four times and thanks you once, and means the once.',
     jobs: [
       { title: 'Cultists on the road', ask: '"There are cultists raising the dead within a day of the Tomb. It is careless, and it is unkind, and I dislike both." She straightens her glasses. "I have leave to deal with it. I would not mind a second pair of hands."',
@@ -56,7 +56,7 @@ export const MISSIONS = {
     ],
   },
   cz: {
-    name: 'CZ2128 Delta', p: 'she', rank: 2, trust: 15,
+    name: 'CZ2128 Delta', p: 'she', favor: 200, trust: 40,
     hour: 'You sit side by side and say nothing for an hour. At the end of it she puts a small sticker on your sleeve, smooths it flat, and nods.',
     jobs: [
       { title: 'Not cute', ask: '"...wolves. Big ones." She thinks. "Not cute." She holds up her gun, and then one finger, and then two. "...two is better than one."',
@@ -72,7 +72,7 @@ export const MISSIONS = {
     ],
   },
   solution: {
-    name: 'Solution Epsilon', p: 'she', rank: 2, trust: 15,
+    name: 'Solution Epsilon', p: 'she', favor: 200, trust: 40,
     hour: 'She asks you about yourself for an hour, charmingly, and it is only afterwards that you notice how much you said and how little she did.',
     jobs: [
       { title: 'Uninvited guests', ask: '"Somebody has sent casters to look at our grassland." Solution smiles as if you had brought her cake. "I offered to see them off. Do say you will come: it is so dull, being the only one enjoying it."',
@@ -88,7 +88,7 @@ export const MISSIONS = {
     ],
   },
   entoma: {
-    name: 'Entoma Vasilissa Zeta', p: 'she', rank: 2, trust: 15,
+    name: 'Entoma Vasilissa Zeta', p: 'she', favor: 200, trust: 40,
     hour: 'She shows you her insects, one after another, and tells you each one\'s name. You are allowed to hold the small ones.',
     jobs: [
       { title: 'A picnic', ask: '"I\'m hungryyy," says Entoma, from behind the face that never moves. "There are trolls in the woods. Lots of them. They grow back!" She sways with pleasure at the thought. "Come toooo."',
@@ -104,7 +104,7 @@ export const MISSIONS = {
     ],
   },
   lupusregina: {
-    name: 'Lupusregina Beta', p: 'she', rank: 2, trust: 15,
+    name: 'Lupusregina Beta', p: 'she', favor: 200, trust: 40,
     hour: 'She walks you round the village the long way, telling you which roof creaks and who talks in their sleep. You laugh more than you meant to.',
     jobs: [
       { title: 'Wolf games', ask: '"There\'s a pack out there that thinks it owns the woods." Lupusregina\'s grin gets wider. "I do love it when they think that. Want to come and watch their faces?"',
@@ -120,7 +120,7 @@ export const MISSIONS = {
     ],
   },
   sebas: {
-    name: 'Sebas Tian', p: 'he', rank: 2, trust: 15,
+    name: 'Sebas Tian', p: 'he', favor: 200, trust: 40,
     hour: 'He pours the tea himself and asks after everyone you have ever mentioned to him, by name. The hour is gone before the pot is.',
     jobs: [
       { title: 'Someone in trouble', ask: '"Forgive me. This is not a matter of the Tomb\'s." Sebas folds his hands behind his back. "Travellers are being taken on the road by trolls. To save someone who is in trouble is only right. That was my maker\'s belief, and I find it is also mine."',
@@ -136,7 +136,7 @@ export const MISSIONS = {
     ],
   },
   cocytus: {
-    name: 'Cocytus', p: 'he', rank: 3, trust: 25,
+    name: 'Cocytus', p: 'he', favor: 400, trust: 60,
     hour: 'He sets you to stand guard beside him, facing the snow. After most of an hour he clicks his mandibles once. "GOOD. YOU. DID. NOT. FIDGET."',
     jobs: [
       { title: 'Worthy enemies', ask: '"DRAGONS. OF. FROST. IN. THE. MOUNTAINS." Cocytus breathes out a long plume of white. "THEY. SAY. THE. COLD. IS. THEIRS. I. WOULD. HEAR. THEM. SAY. IT. TO. ME. YOU. WILL. WITNESS."',
@@ -152,7 +152,7 @@ export const MISSIONS = {
     ],
   },
   aura: {
-    name: 'Aura Bella Fiora', p: 'she', rank: 3, trust: 25,
+    name: 'Aura Bella Fiora', p: 'she', favor: 400, trust: 60,
     hour: 'She puts you on the back of something enormous and laughs until she has to sit down. By the end of the hour you are staying on.',
     jobs: [
       { title: 'Bad manners', ask: '"There\'s a big one out in the forest that won\'t come when it\'s called." Aura spins her whip handle on one finger. "And it\'s been eating the small ones, which is just bad manners. Come on, I need somebody to stand where it can see them!"',
@@ -168,7 +168,7 @@ export const MISSIONS = {
     ],
   },
   mare: {
-    name: 'Mare Bello Fiore', p: 'he', rank: 3, trust: 25,
+    name: 'Mare Bello Fiore', p: 'he', favor: 400, trust: 60,
     hour: 'He reads, and after a while he reads a little of it out loud, very quietly, and looks up to see whether you minded.',
     jobs: [
       { title: 'Poor soil', ask: '"U-um. The ground is sick, out there. Where the dead have been walking on it." Mare holds his staff with both hands. "I could mend it. B-but they would have to stop walking on it first. Would you... would you help me ask them to stop?"',
@@ -184,7 +184,7 @@ export const MISSIONS = {
     ],
   },
   shalltear: {
-    name: 'Shalltear Bloodfallen', p: 'she', rank: 3, trust: 25,
+    name: 'Shalltear Bloodfallen', p: 'she', favor: 400, trust: 60,
     hour: 'You are given a chair, a cup of something you do not drink, and an hour of what is wrong with Albedo. You agree in the right places.',
     jobs: [
       { title: 'A stroll by night', ask: '"I am bored," Shalltear announces, "and there are casters in the grass who think that we cannot see them." The parasol goes round once on her shoulder. "You may escort me. It is an honour, de arinsu. You should look more honoured."',
@@ -200,7 +200,7 @@ export const MISSIONS = {
     ],
   },
   demiurge: {
-    name: 'Demiurge', p: 'he', rank: 3, trust: 25,
+    name: 'Demiurge', p: 'he', favor: 400, trust: 60,
     hour: 'He explains a problem to you as if you might solve it. You do not, but one of your questions makes him stop, and take the pen up again, and thank you.',
     jobs: [
       { title: 'An untidy summoning', ask: '"Someone has called up demons in the south-west, and lost hold of them." Demiurge takes his spectacles off and polishes them. "They are nothing of mine. That is rather the point: I do not care to have my name on another person\'s bad work. Would you accompany me?"',
@@ -216,7 +216,7 @@ export const MISSIONS = {
     ],
   },
   pandora: {
-    name: 'Pandora\'s Actor', p: 'he', rank: 3, trust: 25,
+    name: 'Pandora\'s Actor', p: 'he', favor: 400, trust: 60,
     hour: 'He performs. There is a hat involved, and later a second hat. You applaud, and he keeps the Treasury\'s ledger open on that page for the rest of the day.',
     jobs: [
       { title: 'A hero\'s entrance', ask: '"At last! An adventure! Out of doors!" Pandora\'s Actor flings out an arm and holds it there. "Stone sentinels, older than memory! What do they guard? Nothing! They have FORGOTTEN! Is that not magnificent? Is that not SAD? We must go at once!"',
@@ -232,7 +232,7 @@ export const MISSIONS = {
     ],
   },
   albedo: {
-    name: 'Albedo', p: 'she', rank: 4, trust: 40,
+    name: 'Albedo', p: 'she', favor: 600, trust: 80,
     hour: 'She lets you carry the reports. For an hour you walk one pace behind her while she sets the Tomb to rights, and at the end she tells you that you kept step.',
     jobs: [
       { title: 'With her own hands', ask: '"There is a filth of dead things at the edge of my master\'s lands, and I find that I do not wish to send somebody." Albedo\'s smile is perfect. Her knuckles are white. "I wish to go myself. You may carry my helmet."',

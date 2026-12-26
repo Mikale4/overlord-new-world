@@ -158,7 +158,7 @@ test('100%: a recruit the story has gone past is missed, not left to do', () => 
   // the workers went into the Tomb, and you did not save Foresight from its master; the tribes submitted; Gondo went with the Sorcerer King's people
   S.arcsDone.workers_raid = S.t;
   S.flags['lizardmen.subjugated'] = 1; S.flags['gondo.sorcerer'] = 1;
-  for (const id of ['hekkeran', 'imina', 'roberdyck', 'arche', 'zenberu', 'gondo']) assert.ok(rec(id).missed, id);
+  for (const id of ['hekkeran', 'imina', 'roberdyck', 'arche', 'zenberu', 'zaryusu', 'gondo']) assert.ok(rec(id).missed, id);
   // Foresight saved: open again; one who joined is done, whatever came after
   S.flags['foresight.owe'] = 1; S.flags['zenberu.joined'] = 1;
   assert.ok(!rec('arche').missed && rec('zenberu').done && !rec('zenberu').missed);

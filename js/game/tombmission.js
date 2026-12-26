@@ -82,9 +82,9 @@ const back = (o, label = 'Back') => ({ label, fn: () => o.back?.() ?? null });
 // Why not now: null, or words for it.
 export function whyNot(g, W) {
   const S = g.S, M = MISSIONS[W.id], N = NZ.naz(S), id = W.id, t = trustIn(S, id, W), L = log(S)[id] || {}, day = dayOf(S.t), other = out(S);
-  if (N.rank < M.rank || t < M.trust) {
-    const R = NZ.RANKS[M.rank], needs = [];
-    if (N.rank < M.rank) needs.push(`you to be ${/^[AEIOU]/.test(R.name) ? 'an' : 'a'} ${R.name} of the Tomb (${R.favor} favour; you have ${Math.round(N.favor)})`);
+  if (N.favor < M.favor || t < M.trust) {
+    const needs = [];
+    if (N.favor < M.favor) needs.push(`${M.favor} favour with the Tomb (you have ${Math.floor(N.favor)})`);
     if (t < M.trust) needs.push(`${his(M)} trust at ${M.trust} (it is ${t}: an hour in ${his(M)} company each day adds ${HOUR_TRUST}, and talking helps${id === 'lupusregina' ? ', and so does every order of the Tomb\'s you carry out' : ''})`);
     return `${first(M)} looks at you, and thinks about it, and does not say yes.\n\n(For ${him(M)} to take you along on a piece of work takes ${needs.join(', and ')}.)`;
   }
@@ -100,7 +100,7 @@ export function next(g, W) {
   const S = g.S, id = W.id, M = MISSIONS[id], L = log(S)[id] || {}, day = dayOf(S.t), k = (L.n || 0) % M.jobs.length, J = M.jobs[k];
   const at = J.at[(day + (L.n || 0)) % J.at.length], P = SPOTS[at], lvl = MONSTERS[id].lvl;
   const mine = Math.round(g.partyLevel()), f = foeLevel(mine, lvl), members = foesOf(J.foes, f, J.n);
-  return { id, k, J, at, P, f, members, coin: 100 + 15 * mine, favor: M.rank >= 3 ? 20 : 15 };
+  return { id, k, J, at, P, f, members, coin: 100 + 15 * mine, favor: M.favor >= 400 ? 20 : 15 };
 }
 function work(g, W, o) {
   const S = g.S, M = MISSIONS[W.id], why = whyNot(g, W);

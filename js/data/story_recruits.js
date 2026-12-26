@@ -23,8 +23,9 @@
 //     (https://anibase.net/en/character/ly08b/Zenberu-Gugu). This game has no Single Blow or Ki Master: his 13 class
 //     levels here are Monk 10 and Fighter 3, with the lizardman's own 5 as Lizardman Warrior.
 //   Zaryusu Shasha of the Green Claw, who carries Frost Pain and once left his tribe to travel. In the story he stays,
-//     and lives under Cocytus; here he goes with anyone who leads a guild or a lair and stands well enough with the
-//     Sorcerer King (the owner's rule: an Agent of the Tomb or better; game/dialogue.js zaryusuOptions). His 14 levels
+//     and lives under Cocytus; here he goes with anyone who leads a guild or a lair and has won his trust, before the
+//     tribes submit to the Tomb and never after (the owner's rule for the lake's lizardmen; game/dialogue.js
+//     zaryusuOptions). His 14 levels
 //     are this game's own (sim/npcs.js has him at 14): Fighter 9, and the lizardman's own 5 as Lizardman Warrior.
 //   Foresight, the worker team of Arwintar (Hekkeran Termite, its leader, who fights with two blades; Imina; the cleric
 //     Roberdyck Goltron; the magic caster Arche Eeb Rile Furt, whose family owes three hundred gold coins and who meant
@@ -85,7 +86,7 @@ export const STORY_RECRUITS = {
     learned: ['ability_boost'],
     traits: ['cautious', 'protective'],
     personality: 'Quiet, level and curious. Listens longer than he talks, and thinks about what people will eat next winter. Once he has given his word he does not take it back.',
-    bio: 'The traveller of the Green Claw, who went out into the world alone and came home with fish farming. He won Frost Pain, one of the four treasures of the lake, in the old war. He never could stay in one village, and the Tomb let him go because you asked.',
+    bio: 'The traveller of the Green Claw, who went out into the world alone and came home with fish farming. He won Frost Pain, one of the four treasures of the lake, in the old war. He never could stay in one village, and when somebody he trusted asked him, he went.',
   },
   hekkeran: {
     name: 'Hekkeran Termite', race: 'human', sex: 'm', preset: 'hekkeran', karma: 0, world: true,

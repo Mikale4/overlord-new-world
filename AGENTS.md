@@ -126,6 +126,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Working with the Tomb's people takes more (#408).** Owner, of the table of favour and trust: "Increase all of these numbers." Now `favor`/`trust` on each entry of
+  data/tomb_missions.js: 200/40 (the maids, Sebas), 400/60 (Guardians, Pandora's Actor), 600/80 (Albedo); before 90/15, 200/25, 400/40. The favour you have now counts,
+  not the rank once reached.
+- **The lake's lizardmen join only before the Tomb has them (#408).** Owner: "with the lizard men, um, you cannot recruit them after Ainz takes them in. You'd have to
+  be able to recruit them before Ainz gets to them. So yeah, that's [Zaryusu] and the other lizard men." The line is the flag `lizardmen.subjugated`, as it was for
+  Zenberu. Zaryusu's 90 favour is gone (it made no sense before the Tomb comes): `ZARYUSU_TRUST` 30 with him instead (my number), and his talks give trust
+  (data/convos.js). Also in completion.js LATE, coopguild.js `recruitRequest`, chronicle.js `sideNodes`. No other lizardman of the lake can be recruited at all.
 - **Mind Control never reaches a World Item's bearer (#407).** Owner: "It also cant touch anyone with a world item equipped to them." `bodyOf` (game/mindcontrol.js)
   now also gives `gear()`, what they have on; `bearsWorldItem(g, W)`; `barred(..., { shielded })`. In battle the Downfall already kept to this (combat.js `bearsWorldItem`).
 - **Mind Control on any of the Tomb's people makes you its enemy at once (#407).** Owner: "If you mind control any tomb NPC, you immediately become an enemy of the tomb."
@@ -138,7 +145,7 @@ Done, and deployed:
   `failQuest` hands to `failed`. `c.mission` is kept out of arenas, `rosterOf` and the karma leavers. Narberal is out (Nabe). In the Tomb `g.city` is set too:
   test `g.tomb` first. Tests: tests/tombmission.test.mjs.
 - **Zaryusu can be recruited (#405).** Owner: "the lizard man with the frost pain weapon ... I think we should let him become recruitable. He's a traveler anyway ... If
-  you have enough favor with [Ainz]". `zaryusuOptions` (game/dialogue.js): favour 90 (Agent) and a guild or lair, before or after the tribes submit; record in
+  you have enough favor with [Ainz]". `zaryusuOptions` (game/dialogue.js): a guild or lair, and (since #408) his trust, before the tribes submit; record in
   data/story_recruits.js (`spare`: what they carry instead when their treasure is already yours); the lake's events use `joined()` so nobody waits for him.
 - **Mind Control: the Downfall dress out of battle (#404).** Owner: "a new interaction option pops up when interacting with any npc that doesnt belong to another player:
   Mind Control. This has a roll ... You just need enough room in your party ... if the NPC dies, then the mind control wears off ... You can't gain any trust ...

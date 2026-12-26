@@ -64,6 +64,7 @@ const LATE = {
   brain: (S) => S.arcsDone?.massacre != null && 'The Katze Plains have come and gone',
   clementine: (S) => !!S.flags?.['clementine.gone'] && 'Gone',
   zenberu: (S) => !!S.flags?.['lizardmen.subjugated'] && 'The tribes have submitted to the Tomb',
+  zaryusu: (S) => !!S.flags?.['lizardmen.subjugated'] && 'The tribes have submitted to the Tomb',
   gondo: (S) => !!S.flags?.['gondo.sorcerer'] && 'Gone with the Sorcerer King\'s people',
   ...Object.fromEntries(SWORDS_IDS.map((id) => [id, (S) => swordsLost(S) && 'You were not beside them at the Bareare shop'])),
   ...Object.fromEntries(FORESIGHT_IDS.map((id) => [id, (S) => foresightLost(S) && (S.flags['foresight.hired'] || S.flags['foresight.stopped'] ? 'You kept them off the tomb job, and never had to save them' : 'You did not save them from the master of the Tomb')])),

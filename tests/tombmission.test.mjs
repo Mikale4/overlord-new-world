@@ -44,9 +44,9 @@ function makeGame(o = {}) {
   g.S.t = 5 * DAY + 10 * HOUR; // (a day the story wants none of them on)
   return g;
 }
-const stand = (g, favor = 400) => { const N = NZ.naz(g.S); N.stance = 'servant'; N.favor = 0; NZ.addFavor(g.S, favor); return g; };
+const stand = (g, favor = 600) => { const N = NZ.naz(g.S); N.stance = 'servant'; N.favor = 0; NZ.addFavor(g.S, favor); return g; };
 const W = (g, id) => { const n = id === 'lupusregina' ? g.S.npcs.lupusregina : null; return { id, name: MISSIONS[id].name, n }; };
-const trust = (g, id, v = 60) => { CV.talkRec(g.S, id, MISSIONS[id].name).trust = v; return g; };
+const trust = (g, id, v = 80) => { CV.talkRec(g.S, id, MISSIONS[id].name).trust = v; return g; };
 const work = (g, id) => MIS.options(g, W(g, id)).find((o) => /work we could do/.test(o.label));
 const go = (g, id) => { const node = work(g, id).fn(), o = node.opts[0]; assert.match(o.label, /^Yes\. Let's go/, node.text); return o.fn(); };
 // The fight at the marked place, as the world runs it: the pack is there, and is fought.
@@ -83,7 +83,7 @@ test('the data: everyone has two pieces of work, with places to land, foes who e
   for (const [id, M] of Object.entries(MISSIONS)) {
     assert.equal(M.jobs.length, 2, id);
     assert.ok(MONSTERS[id]?.unique, `${id} fights as themselves`);
-    assert.ok(NZ.RANKS[M.rank] && M.trust >= 15);
+    assert.deepEqual([M.favor, M.trust], id === 'albedo' ? [600, 80] : ['yuri', 'cz', 'solution', 'entoma', 'lupusregina', 'sebas'].includes(id) ? [200, 40] : [400, 60], id);
     for (const J of M.jobs) { for (const k of ['title', 'ask', 'log', 'go', 'done', 'hurt']) assert.ok(J[k]?.length > 5, `${id} ${k}`); for (const a of J.at) assert.ok(SPOTS[a], a); assert.ok(POOLS[J.foes]); assert.ok(J.n >= 4 && J.n <= 6); }
   }
   for (const id of ['ainz', 'momon', 'victim', 'rubedo', 'gargantua']) assert.equal(MISSIONS[id], undefined);
@@ -94,31 +94,31 @@ test('it takes the Tomb\'s favour and their own trust, and says how much of each
   assert.deepEqual(MIS.options(g, W(g, 'yuri')), [], 'a stranger to the Tomb is offered nothing');
   stand(g, 40);
   let t = work(g, 'yuri').fn().text;
-  assert.match(t, /Agent of the Tomb \(90 favour; you have 40\)/);
-  assert.match(t, /her trust at 15 \(it is 0/);
-  stand(g, 90); trust(g, 'yuri', 14);
+  assert.match(t, /200 favour with the Tomb \(you have 40\)/);
+  assert.match(t, /her trust at 40 \(it is 0/);
+  stand(g, 200); trust(g, 'yuri', 39);
   t = work(g, 'yuri').fn().text;
-  assert.doesNotMatch(t, /Agent/); assert.match(t, /trust at 15 \(it is 14/);
-  trust(g, 'yuri', 15);
+  assert.doesNotMatch(t, /favour/); assert.match(t, /trust at 40 \(it is 39/);
+  trust(g, 'yuri', 40);
   assert.match(work(g, 'yuri').fn().text, /joins your party until it is done/);
   trust(g, 'shalltear', 60);
-  assert.match(work(g, 'shalltear').fn().text, /Trusted Agent of the Tomb \(200 favour/);
-  stand(g, 200); trust(g, 'albedo', 60);
-  assert.match(work(g, 'albedo').fn().text, /Honoured Servant of the Tomb \(400 favour/);
+  assert.match(work(g, 'shalltear').fn().text, /400 favour with the Tomb \(you have 200/);
+  stand(g, 599); trust(g, 'albedo', 80);
+  assert.match(work(g, 'albedo').fn().text, /600 favour with the Tomb \(you have 599/);
   NZ.naz(g.S).stance = 'enemy';
   assert.deepEqual(MIS.options(g, W(g, 'yuri')), []);
 });
 
 test('an hour in their company, once a day, wins trust; so does carrying out an order for Lupusregina', () => {
   const g = stand(makeGame()), hour = () => MIS.options(g, W(g, 'cocytus'))[0], t0 = g.S.t;
-  for (let d = 1; d <= 7; d++) {
+  for (let d = 1; d <= 15; d++) {
     assert.ok(!hour().off); const node = hour().fn();
     assert.match(node.text, /\+4 trust/); assert.equal(MIS.trustIn(g.S, 'cocytus'), 4 * d);
     assert.ok(hour().off, 'not twice in a day');
     g.S.t += DAY;
   }
-  assert.ok(g.S.t >= t0 + 7 * DAY + HOUR * 6, 'the hours go by');
-  assert.ok(MIS.trustIn(g.S, 'cocytus') >= MISSIONS.cocytus.trust, 'a week is enough');
+  assert.ok(g.S.t >= t0 + 15 * DAY + HOUR * 14, 'the hours go by');
+  assert.ok(MIS.trustIn(g.S, 'cocytus') >= MISSIONS.cocytus.trust, 'fifteen days are enough');
   const n = g.S.npcs.lupusregina, was = n.trust || 0, q = NZ.orderFor(g.S, g.S.t, 10);
   g.S.quests.push(q); g.completeQuest(q);
   assert.equal(n.trust, was + MIS.ORDER_TRUST);
@@ -127,7 +127,7 @@ test('an hour in their company, once a day, wins trust; so does carrying out an 
 test('everyone: they join as themselves, the foes are at the marked place, and they go home when it is done', () => {
   for (const id of Object.keys(MISSIONS)) {
     const g = trust(stand(makeGame()), id), S = g.S, N = NZ.naz(S);
-    if (id === 'lupusregina') S.npcs.lupusregina.trust = 60;
+    if (id === 'lupusregina') S.npcs.lupusregina.trust = 80;
     for (let k = 0; k < 2; k++) {
       while (MIS.busyUntil(S, id)) S.t += DAY;
       const f0 = N.favor, c0 = S.coin, t0 = MIS.trustIn(S, id), node = go(g, id), q = S.quests.find((x) => x.kind === 'mission'), c = S.companions[id];
@@ -248,7 +248,7 @@ test('inside the Tomb, each of them offers it from their own menu, and a Gate ta
     remove(e) { this.list = this.list.filter((x) => x !== e); } });
   Object.assign(g.ui, { openScene: (s) => { g.shown = s; }, closeScene: () => { g.shown = null; } });
   g.scenes = new Scenes(g);
-  stand(g, 420);
+  stand(g, 620);
   for (const id of Object.keys(MISSIONS)) trust(g, id);
   g.mode = 'explore'; g.enterTomb('guest');
   const left = new Set(Object.keys(MISSIONS).filter((id) => id !== 'lupusregina')), pick = (re) => { const o = g.shown?.opts.find((x) => re.test(x.label)); if (o) o.fn(); return !!o; };

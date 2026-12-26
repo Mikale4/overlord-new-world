@@ -126,6 +126,8 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Shalltear's World Item has a name.** The owner: "Give it a real name." `eighth_floor_item` is Harpocrates' Bell (this game's name;
+  the story gives none). The four `silk_` World Items in the Treasury are still unnamed.
 - **Real stairs (#413).** The owner: "Why do all house stairs look so blocky like this? ... You need to make real stairs
   with the railings." world/stairs.js: a stair is one solid block (data/blocks.js STAIR0..3 wood, STONE_STAIR0..3
   stone, the number = the way up, DIRS) that everything counting whole cells treats as any other, but props.js draws it as

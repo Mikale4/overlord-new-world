@@ -3420,9 +3420,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     chance to stun each for a turn. Nobody resists it and it never misses; a World Item's bearer is not in it at all.
     In the story it is one of a hundred worlds that its user picks, sparing whom they please, with a way out to find;
     the numbers, the three worlds and the 5 rounds are this game's.
-  - **Shalltear's**, an unnamed World Item from the Eighth Floor that was Aureole Omega's. The story keeps its name, look
-    and power to itself, so here it is a silver bell that makes no sound, with Magic Defence +6, Evasion +4 and 5% more
-    health, and what it is for is that no World Item can touch her again.
+  - **Harpocrates' Bell** (Shalltear's), a World Item from the Eighth Floor that was Aureole Omega's. The story keeps its
+    name, look and power to itself, so here (this game's own) it is a silver bell that makes no sound, named after a god
+    of silence, with Magic Defence +6, Evasion +4 and 5% more health. What it is for is that no World Item can touch her
+    again.
   - **Two-Worlds Mandala:** the story only says it protects against other World Items, so that is all it does.
   - **Caloric Stone:** used up to call rare materials. You choose:
     - adamantite, orichalcum and mithril ingots;

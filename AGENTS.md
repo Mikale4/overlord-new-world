@@ -36,6 +36,7 @@ Nazarick, lairs, a guild, accounts and online co-op.
 ### Story and canon rules (strict; full text in EXPANSION.md)
 
 - No official character designs. Don't push any figure closer to the official artwork.
+- For character redesigns, follow the approved articulated models in js/render/tailor.js. Match the folk rig’s slender proportions, elbow and knee pivots, hand grips and voxel detail. Preserve distinctive faces, clothing and equipment from supplied references. Check movement and compare original and revised models at the same scale from front, three-quarter, side and back.
 - New figures are this game's own. A look the story doesn't establish is not guessed.
 - Facts come only from the story, and only where it establishes them. Anything else is marked unknown or invented.
 - Everything is written in this game's own words. Nothing is quoted from the novels or the anime.

@@ -25,6 +25,7 @@ export const GAZEF_HOME = at(4, 8); // home in the capital from Carne (gazef_hom
 const P = (id, r) => ({ x: PLACES[id].x, z: PLACES[id].z, r });
 const alive = (G, id) => !!G.S.npcs[id]?.alive;
 const withYou = (G, id) => !!G.S.npcs[id]?.inParty;
+const joined = (G, id) => withYou(G, id) || !!G.S.npcs[id]?.guildNPC; // with you, or gone to live at your guild's house or lair
 // Foresight, the worker team of Arwintar (sim/cityfolk.js; data/story_recruits.js)
 export const FORESIGHT = ['hekkeran', 'imina', 'roberdyck', 'arche'];
 const names = (G, ids) => { const n = ids.map((id) => G.S.npcs[id]?.name || id); return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0] || ''; };
@@ -301,8 +302,13 @@ export const TIMELINE = [
   { id: 'palisade4', t: at(30, 8), run(G) { G.setFlag('carne.palisade', 1); G.chronicle('Carne Village finishes a wooden palisade around its homes.', 'carne'); } },
   { id: 'hideout_massacre', label: 'Shalltear at the Death Contract\'s cave', t: at(11, 23), where: P('hideout', 60), scene: 'shalltear_hideout', altScene: { with_you: 'shalltear_hideout' },
     hinge: 'the Death Contract still in its cave, and Brain Unglaus there with them (he goes back to them even from your guild, unless he is travelling with you)',
-    needs: (G) => (G.S.lair?.id === 'hideout' ? 'lair' : G.flag('brain.dead') ? 'no_brain' : withYou(G, 'brain') ? 'with_you' : G.flag('hideout.cleared') ? 'empty' : null),
+    needs: (G) => (G.flag('mind.shalltear') ? 'controlled' : G.S.lair?.id === 'hideout' ? 'lair' : G.flag('brain.dead') ? 'no_brain' : withYou(G, 'brain') ? 'with_you' : G.flag('hideout.cleared') ? 'empty' : null),
     alt(G, present, why) {
+      // she is under your control (rpg/mind.js), and nobody comes to the cave
+      if (why === 'controlled') {
+        G.chronicle('Nobody comes to the Death Contract\'s cave tonight. The vampire who would have is not where the Tomb left her.', 'hideout', { spoiler: true });
+        return 'Shalltear Bloodfallen was under your control: she never went to the Death Contract\'s cave.';
+      }
       // the cave is a lair now (rpg/lair.js; you took it from Brain): she comes for the men of the company all the same
       if (why === 'lair') return G.lairMassacre(present);
       if (why === 'empty') {
@@ -335,8 +341,12 @@ export const TIMELINE = [
       : 'Brain Unglaus comes back to the guild after two days gone. He went back to the Death Contract\'s cave, and something there killed all of them. He does not say what. He trains twice as hard now, and sleeps with his katana.', true);
   } },
   { id: 'world_item', label: 'The World Item', secret: true, t: at(12, 3), after: ['hideout_massacre'], hinge: 'Shalltear out hunting after the cave, alive',
-    needs: (G) => (G.flag('shalltear.killed') || G.flag('shalltear.repelled') ? 'killed' : null),
-    alt(G) {
+    needs: (G) => (G.flag('mind.shalltear') ? 'controlled' : G.flag('shalltear.killed') || G.flag('shalltear.repelled') ? 'killed' : null),
+    alt(G, present, why) {
+      if (why === 'controlled') {
+        G.chronicle('The Black Scripture goes through the hills and finds no vampire. Another hand has the Downfall of Castle and Country, and Shalltear Bloodfallen is already under it.', 'tob', { spoiler: true });
+        return 'Shalltear Bloodfallen was already under your control: the Black Scripture never found her, and there was no vampire to hunt.';
+      }
       G.chronicle('Shalltear Bloodfallen does not come back from the hills: she was killed at the hillside cave. The Black Scripture finds nothing to find, and the Tomb is very quiet.', 'tob', { spoiler: true });
       return 'You killed Shalltear at the hillside cave: the Black Scripture never found her, there was no vampire to hunt, and Nazarick knows who did it.';
     },
@@ -370,7 +380,7 @@ export const TIMELINE = [
   // either can win; lost, the Dragon Tusk keep to their own marsh (this game's). The day and hour are this game's.
   { id: 'zaryusu_duel', label: 'Zaryusu and Zenberu at the Dragon Tusk', t: at(31, 15), where: P('dragontusk', 60), scene: 'zaryusu_duel',
     who: ['zaryusu'], wait: 36, hinge: 'Zaryusu Shasha alive and free to go to the Dragon Tusk, Zenberu Gugu their chief, and Zaryusu winning',
-    needs: (G) => (lakeEmpty(G) ? 'lake_empty' : !alive(G, 'zaryusu') ? 'no_zaryusu' : withYou(G, 'zaryusu') ? 'with_you' : !alive(G, 'zenberu') || withYou(G, 'zenberu') || G.S.npcs.zenberu?.guildNPC ? 'no_zenberu'
+    needs: (G) => (lakeEmpty(G) ? 'lake_empty' : !alive(G, 'zaryusu') ? 'no_zaryusu' : joined(G, 'zaryusu') ? 'with_you' : !alive(G, 'zenberu') || withYou(G, 'zenberu') || G.S.npcs.zenberu?.guildNPC ? 'no_zenberu'
       : G.flag('zaryusu.duel_lost') ? 'lost' : null),
     alt(G, present, why) {
       if (why === 'lake_empty') {
@@ -400,7 +410,7 @@ export const TIMELINE = [
     } },
   { id: 'lizard_first', label: 'The first army at the lake', t: at(33, 7), where: P('greenclaw', 80), scene: 'lizard_defense', altScene: { no_zaryusu: 'lizard_defense', with_you: 'lizard_defense', no_dragontusk: 'lizard_defense' },
     who: ['zaryusu'], wait: 72, hinge: 'Zaryusu Shasha alive, and at the lake to unite the five tribes',
-    needs: (G) => (lakeEmpty(G) ? 'lake_empty' : !alive(G, 'zaryusu') ? 'no_zaryusu' : withYou(G, 'zaryusu') ? 'with_you' : G.flag('dragontusk.apart') ? 'no_dragontusk' : null),
+    needs: (G) => (lakeEmpty(G) ? 'lake_empty' : !alive(G, 'zaryusu') ? 'no_zaryusu' : joined(G, 'zaryusu') ? 'with_you' : G.flag('dragontusk.apart') ? 'no_dragontusk' : null),
     alt(G, present, why) {
       if (why === 'lake_empty') {
         emptyLake(G, present, 'An undead army led by an elder lich marches on the lizardmen of the Great Lake, and finds their villages empty: the tribes are dead, or gone. Its commander waits among the huts for orders, and the army turns back west.');
@@ -425,8 +435,16 @@ export const TIMELINE = [
   } },
   { id: 'lizard_second', label: 'Cocytus at the lake', t: at(36, 10), where: P('greenclaw', 80), scene: 'cocytus', altScene: { no_zaryusu: 'cocytus', with_you: 'cocytus' }, after: ['lizard_first'],
     who: ['zaryusu'], wait: 72, hinge: 'Zaryusu Shasha among the champions (the tribes submit either way)',
-    needs: (G) => (lakeEmpty(G) ? 'lake_empty' : !alive(G, 'zaryusu') ? 'no_zaryusu' : withYou(G, 'zaryusu') ? 'with_you' : null),
+    needs: (G) => (lakeEmpty(G) ? 'lake_empty' : G.flag('mind.cocytus') ? 'controlled' : !alive(G, 'zaryusu') ? 'no_zaryusu' : joined(G, 'zaryusu') ? 'with_you' : null),
     alt(G, present, why) {
+      // Cocytus is under your control (rpg/mind.js): the Tomb sends no champion, only its terms, and enough dead to make them plain
+      if (why === 'controlled') {
+        G.setFlag('lizardmen.subjugated', 1);
+        G.chronicle('No Floor Guardian comes to the Great Lake. An army of the dead stands round it at dawn, in rows, and a skeleton in a good robe reads out terms. The tribes have buried enough of their own: they submit to Ainz Ooal Gown without another blow.', 'greenclaw', { seen: present });
+        G.rumor('lizard_war2', 'the lizardmen of the great lake now serve some undead king.', 'greenclaw', { slow: 2 });
+        G.factionRep('lizardmen', 0);
+        return 'Cocytus was under your control: the lake\'s champions never fought him, and the tribes submitted to the Tomb\'s army without a battle.';
+      }
       if (why === 'lake_empty') {
         emptyLake(G, present, 'The Floor Guardian Cocytus comes to the Great Lake to take its tribes, and finds an empty marsh. There is nobody to fight and nobody to submit. In the Great Tomb of Nazarick, they want to know who got there first.');
         G.setFlag('nazarick.lake_asked', 1);
@@ -1067,7 +1085,7 @@ function waits(G, ev, t) {
   return true;
 }
 // One of its people travels with you, and it is still waiting for them to come home.
-const whoWithYou = (G, ev, t) => !!ev.who?.some((id) => alive(G, id) && withYou(G, id)) && t < ev.t + (ev.wait ?? 24) * HOUR;
+const whoWithYou = (G, ev, t) => !!ev.who?.some((id) => alive(G, id) && withYou(G, id) && !G.S.npcs[id].guildNPC) && t < ev.t + (ev.wait ?? 24) * HOUR; // (yours for good: nobody waits)
 // When an event comes, as things stand: at its time, or when it stopped waiting for one of its people.
 const dueAt = (G, ev) => { const h = G.S.eventHeld?.[ev.id] || 0; return h > ev.t && h <= G.S.t ? h : ev.t; };
 // The story's version, or what happens instead; what happened is kept.

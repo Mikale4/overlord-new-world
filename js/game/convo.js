@@ -93,7 +93,7 @@ export function talkRec(S, id, name, title) {
 // the dialogue screen: each option's answer is shown next, and an option that answers nothing has shown its own.
 export function sayConvo(say, node) {
   if (!node) return;
-  say(node.who, node.text, node.opts.map((o) => ({ label: o.label, off: o.off, fn: () => sayConvo(say, o.fn()) })));
+  say(node.who, node.text, (node.opts || []).map((o) => ({ label: o.label, off: o.off, fn: () => sayConvo(say, o.fn()) })));
 }
 // "Let's talk." for such a window, or null while they have nothing to talk about. back: how to leave the topics.
 export function talkOption(g, n, say, back) {

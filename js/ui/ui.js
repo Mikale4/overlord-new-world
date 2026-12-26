@@ -1280,13 +1280,13 @@ export class UI {
           <tr><td title="How well its attacks stun, bleed and knock down">Technique</td><td>${Math.round(mu.s.patk)}${gv('patk')}</td><td title="Resistance to being stunned, poisoned, knocked down or bled">Fortitude</td><td>${Math.round(mu.s.fort)}${gv('fort')}</td></tr>
           <tr><td title="Terror and taunts: how hard its fear takes hold">Presence</td><td>${Math.round(mu.s.pres)}${gv('pres')}</td><td>Move / Speed</td><td>${mu.s.move} / ${Math.round(mu.s.speed)}${gv('speed')}</td></tr>
         </table>
-        <div class="pbox"><b>What an attribute point adds</b> <small>(each attribute counts in steps of two: its modifier, beside it on the left)</small>
+        ${c.asIs ? `<div class="pbox"><b>${esc(c.name)} fights exactly as they are</b><div>They gain no experience, have no points to spend and wear none of your gear.</div></div>` : `<div class="pbox"><b>What an attribute point adds</b> <small>(each attribute counts in steps of two: its modifier, beside it on the left)</small>
           <div><b>Strength</b> damage and technique (or Dexterity, if that is the higher), and every point you spend makes its attacks deal ${pc(CH.TRAIN.str)} more damage (Dexterity ${pc(CH.TRAIN.dex)})</div>
           <div><b>Constitution</b> HP (one a point, and ${CH.totalLevel(c)} more each step: one per level), SP, defence, fortitude</div>
           <div><b>Dexterity</b> accuracy, evasion, critical chance, speed and SP</div>
           <div><b>Wisdom</b> magic defence</div>
           <div><b>Charisma</b> presence: the hold of its fear${CH.noHands(c) ? '' : ' (and damage and technique, in place of Strength, with an instrument in hand)'}</div>
-          <div><b>Intelligence</b> nothing it uses${CH.noHands(c) ? '' : ' (but damage and technique, in place of Strength, with a staff in hand)'}</div></div>`;
+          <div><b>Intelligence</b> nothing it uses${CH.noHands(c) ? '' : ' (but damage and technique, in place of Strength, with a staff in hand)'}</div></div>`}`;
   }
   // What the pieces c wears add beyond plain numbers (battle traits, immunities, powers, bonuses), each with the piece
   // it comes from, for the sheet's Battle traits (data/items.js mods).
@@ -2017,6 +2017,7 @@ export class UI {
     const guestJoin = (id) => {
       const n = S.npcs[id];
       if (!(['rimuru', 'frieren', 'trap_trick'].includes(id) || n?.roamer) || !n || n.guildNPC || !homes.length) return '';
+      if (S.companions[id]?.thrall) return ''; // (under your control: they join nothing)
       return homes.map((w) => { const err = g.guestJoinErr(id, w); return `<button class="btn" data-gjoin="${id}|${w}" ${err ? `disabled title="${esc(err)}"` : ''}>Join your ${w}</button>`; }).join('')
         + (n.until ? `<small class="muted">Only with you for three days: she can join your ${homes.join(' or ')} once she joins your party for good.</small>` : '');
     };
@@ -2025,7 +2026,7 @@ export class UI {
       const c = S.companions[id];
       return `<div class="stp-h">${icon('user')} ${esc(c.name)}</div>${c.waitAt ? `<p class="muted">Waiting at ${esc(c.waitAt.place)}${this.nearComp(id) ? '' : ' — go to them to bring them along'}</p>` : ''}
         <div class="pm-more">${c.waitAt ? (this.nearComp(id) ? `<button class="btn" data-follow="${id}">Follow me</button>` : '') : `<button class="btn" data-wait="${id}">Wait here</button>${S.house || (g.city?.estate && g.landManor()) ? `<button class="btn" data-home="${id}">Go home</button>` : ''}`}
-        ${guestJoin(id)}<button class="btn danger" data-dis="${id}">${S.npcs[id]?.guildNPC ? (S.npcs[id].lairNPC ? 'Send to the lair' : 'Send to the guild') : 'Dismiss'}</button></div>`;
+        ${guestJoin(id)}<button class="btn danger" data-dis="${id}">${S.companions[id]?.thrall ? 'Let go (their mind is their own again)' : S.npcs[id]?.guildNPC ? (S.npcs[id].lairNPC ? 'Send to the lair' : 'Send to the guild') : 'Dismiss'}</button></div>`;
     };
     list.innerHTML = ids.map((id) => {
       const c = id === 'player' ? S.player : S.companions[id];

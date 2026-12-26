@@ -18,6 +18,7 @@ export const FOLLOWS = {
   clementine: ['jb_thief', 'ja_assassin', 'rb_human', 'jw_nightblade', 'ra_champion', 'rw_hero', 'ja_phantom_thief', 'jb_swordsman', 'jb_warrior', 'jb_cleric'],
   hamsuke: ['jb_warrior', 'rb_magical_beast', 'ra_warbeast', 'rw_elder_beast', 'ja_warlord', 'jw_conqueror', 'ja_berserker', 'jb_knight', 'jb_martial', 'ja_monk', 'jw_enlightened', 'ja_brawler', 'jw_pit', 'ja_grappler', 'jw_titan'],
   zenberu: ['jb_martial', 'ja_monk', 'rb_lizardman', 'jw_enlightened', 'ra_lizard_champion', 'rw_lizard_elder', 'ja_brawler', 'jb_warrior', 'jb_ranger'],
+  zaryusu: ['jb_swordsman', 'ja_duelist', 'rb_lizardman', 'jw_maestro', 'ra_lizard_champion', 'rw_lizard_elder', 'ja_samurai', 'jb_warrior', 'jb_ranger'],
   hekkeran: ['jb_warrior', 'ja_weapon_master', 'rb_human', 'jw_thousand_arms', 'ra_survivor', 'rw_immortal', 'ja_warlord', 'jb_swordsman', 'jb_thief'],
   imina: ['jb_ranger', 'ja_sharpshooter', 'rb_elf', 'jw_skypiercer', 'ra_wood', 'rw_forest_king', 'ja_beast_tamer', 'jb_thief', 'jb_druid'],
   roberdyck: ['jb_cleric', 'ja_priest', 'rb_human', 'jw_saint', 'ra_champion', 'rw_hero', 'ja_exorcist', 'jb_knight', 'jb_alchemist'],

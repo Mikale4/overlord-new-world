@@ -598,6 +598,8 @@ export function resolveAnchor(plan, n, anchor, day = 0, sleep = null) {
 // quarter larger (game.update sets it from the party; data/personality.warmth). Fractions carry over (n.warm).
 export const GOODWILL = { mul: 1 };
 export function remember(n, day, text, delta = {}) {
+  // under the dress's control (rpg/mind.js) nothing you do warms them to you: what they feel is not theirs
+  if (n.thrall) delta = { aff: Math.min(0, delta.aff || 0), trust: Math.min(0, delta.trust || 0), fear: delta.fear };
   n.mem.push({ day, text });
   if (n.mem.length > 12) n.mem.shift();
   if (delta.aff > 0 && GOODWILL.mul !== 1) {
@@ -619,7 +621,7 @@ export function trustOf(S, n) {
   return typeof n.trust === 'number' ? n.trust : null;
 }
 // The line under a name when you talk to them, with " · Trust 30" on the end (as Rudeus's has always shown it)
-export function withTrust(S, n, line = '') { const v = trustOf(S, n); return v == null ? line : line ? `${line} · Trust ${v}` : `Trust ${v}`; }
+export function withTrust(S, n, line = '') { if (n?.thrall) return line ? `${line} · Under your control` : 'Under your control'; const v = trustOf(S, n); return v == null ? line : line ? `${line} · Trust ${v}` : `Trust ${v}`; }
 export function attitude(n) {
   if (n.fear > 60) return 'terrified';
   if (n.aff <= -60) return 'hateful';

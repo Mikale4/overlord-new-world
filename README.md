@@ -497,8 +497,32 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     (Succulent in a maid's dress, as the story has him that night, Zero bare-armed with inked beasts, Davernoch as a
     robed lich); and Tuare remembering you. In the books Climb fights Succulent more than once in this arc; here it
     is the one fight in the lane.
+- **Mind Control: the Downfall of Castle and Country out of battle** (rpg/mind.js, game/mindcontrol.js;
+  tests/mind.test.mjs). While you, or anyone in your party, wear the dress and its one use is unspent, everyone you
+  talk to has one more option: **Mind Control**. Out in the world, in the cities and inside the Tomb.
+  - **The roll** is shown before you try: 60%, plus 1% for each level the wearer is above them (minus 1% for each level
+    below), plus 1% for each point of the wearer's Charisma over 10 (minus 1% under it), never under 10% or over 95%.
+  - **It works once, ever,** and the try is spent whether it takes or not. In battle the dress keeps its own power.
+  - **Taken, they join your party**: no trust, no guild and no lair, only room in the party. People with classes come
+    as themselves, with their gear; those who fight with powers of their own (Gazef, Climb, the Tomb's people) keep
+    exactly those: no experience, no points to spend, none of your gear.
+  - **They never trust you while it lasts.** You can talk to them, but nothing you say moves them, and they cannot
+    join your guild or lair, or be courted.
+  - **It ends** when they go down in a real fight, when your side is beaten in one, or when you let them go. Practice
+    bouts, arenas, tournaments, the Ranked Ladder and duels to the first to yield do not break it. They live, they
+    remember all of it (trust −40), their gear goes with them and yours comes back.
+  - **Never on** Ainz, Momon or Albedo, on children, on your own people, or on people of or travelling with another player.
+  - **On the Tomb's people:** they are missing from their floor while you hold them, and nobody there knows who has
+    them. A failed try, or their going free, costs 50 favour with the Tomb and adds 30 to its anger. With Shalltear
+    under control nobody goes to the Death Contract's cave and there is no World Item for her to meet; with Cocytus,
+    the Tomb sends only its army and its terms to the lake.
+  - **Canon:** the dress takes one mind, whatever their strength or wards, and it took Shalltear's. **This game's:**
+    the roll, the single use, and that a fall in battle ends it.
+  - To make this possible, **Shalltear** can now be met in the Great Hall of the Second Floor and **Demiurge** in his
+    study on the Seventh when their day has them there, and the Tomb's people you attack inside it fight with their own full
+    kits (several used stand-in bodies before).
 - **More of the story's people who can join your guild** (data/story_recruits.js; tests/recruits.test.mjs). These
-  four already live somewhere in the world; joining moves them to your guild's house, and they keep what they
+  already live somewhere in the world; joining moves them to your guild's house, and they keep what they
   remember of you.
   - **Zenberu Gugu** (the Dragon Tusk, on the Great Lake). Talk to him and challenge him: single combat, you alone
     against him, to the first to yield. Nobody dies of it, and nobody is wounded by it (Injured, below): lose and he
@@ -515,6 +539,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **This game's:** that anyone can challenge him, one challenge a day, his joining you, and his classes here (this game
       has no Single Blow or Ki Master: Monk 10, Fighter 3, Lizardman Warrior 5). His great right arm is drawn 1.4
       times the size of his left; how big it really is, the sources found do not say.
+  - **Zaryusu Shasha** (Green Claw, on the Great Lake; tests/zaryusu.test.mjs). A traveller before he was anything else.
+    Ask him to travel with you: he comes once you stand as an Agent of the Tomb (90 favour) and lead a guild or a lair,
+    before or after the tribes submit. He brings Frost Pain (or a steel longsword, if Frost Pain is yours already). Gone
+    with you, nobody waits for him at the lake: the Dragon Tusk keep to themselves, the tribes meet the first army
+    divided, and he is not among the champions who face Cocytus. The Chronicle marks him once the Tomb counts you as its own.
+    - **This game's:** that he leaves the lake at all, what he asks for it, and his 14 levels (Fighter 9, Lizardman
+      Warrior 5).
   - **Foresight** (the Singing Apple Pavilion, Arwintar): Hekkeran Termite, Imina, Roberdyck Goltron and Arche Eeb
     Rile Furt. On day 88 a noble of the Empire hires several worker teams for a tomb nobody has explored in the
     Kingdom, and Foresight take the job; on day 95 the teams set out; on the night of day 99 they go into the Great

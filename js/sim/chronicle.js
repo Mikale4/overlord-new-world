@@ -16,6 +16,7 @@
 import { MIN, HOUR, DAY, fmtClock, fmtDay } from './time.js';
 import { TIMELINE, outcome, askable, hamsukeBeaten, HOLD } from './director.js';
 import { PLACES } from '../world/geo.js';
+import { friendly, RANKS } from '../rpg/nazarick.js';
 import { REGIONS } from '../data/regions.js';
 import { occurrences } from '../cine/format.js';
 
@@ -112,6 +113,8 @@ export function sideNodes(G) {
     out.push({ id: 'p:brain', name: 'Brain Unglaus', at: PLACES.hideout, what: `With the Death Contract mercenaries in the Hillside Cave, until Shalltear comes there (${by('hideout_massacre')}). Beat him and he may join your guild.` });
   if (free('zenberu') && !S.flags?.['lizardmen.subjugated'])
     out.push({ id: 'p:zenberu', name: 'Zenberu Gugu', at: PLACES.dragontusk, what: 'Chief of the Dragon Tusk. He takes on anyone in single combat (talk to him: attacking him is not a duel). Beaten, he may come with you if you lead a guild or a lair.' });
+  if (free('zaryusu') && friendly(S))
+    out.push({ id: 'p:zaryusu', name: 'Zaryusu Shasha', at: PLACES.greenclaw, what: `The traveller of the Green Claw, who carries Frost Pain. He never could stay in one village: stand as high as ${RANKS[2].name} with the Tomb (${RANKS[2].favor} favour) and lead a guild or a lair, and he will come with you if you ask.` });
   // the Swords of Darkness and the night at the Bareare shop (game/owed.js: beside them there, and they will join you)
   if (['peter', 'lukrut', 'ninya', 'dyne'].every(free) && outcome(S, 'clementine') == null && !S.flags?.['swords.hired'] && !S.flags?.['swords.saved'])
     out.push({ id: 'p:swords', name: 'The Swords of Darkness', at: { x: 692, z: 705 }, what: `Four silver-plate adventurers of E-Rantel. They will be at the Bareare shop (${by('clementine')}) when somebody comes there for Nfirea. Fight beside them and win, and with a guild and land of your own they will ask to join you.` });

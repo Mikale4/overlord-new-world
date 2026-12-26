@@ -48,6 +48,7 @@ import { unitFromMonster } from '../rpg/combat.js';
 import * as CV from './convo.js';
 import { EVENT_BY_ID } from '../sim/director.js';
 import * as INV from '../rpg/invasion.js';
+import * as MIND from './mindcontrol.js';
 import { lookOf } from './household.js';
 
 const C = (v) => (Number.isInteger(v) ? v + 0.5 : v); // a spot on a block stands in its middle
@@ -607,7 +608,8 @@ export class TombVisit {
     }
     if (e.wing9) return { id: 'wing9_' + e.wing9, foe: 'wingmaid', name: 'the maid of the household', p: { rank: 1, figure: 'human', sex: 'f' }, e, look: this.ninth.wingLook(e.wing9) };
     const k = e.floorThing?.kind;
-    if (k === 'cocytus' || k === 'albedo' || k === 'pandora') return { id: k, name: { cocytus: 'Cocytus', albedo: 'Albedo', pandora: 'Pandora\'s Actor' }[k], p: { rank: 5 }, e, model: k === 'albedo' ? 'albedo' : k };
+    const own = { cocytus: 'Cocytus', albedo: 'Albedo', pandora: 'Pandora\'s Actor', shalltear: 'Shalltear Bloodfallen', demiurge: 'Demiurge', victim: 'Victim' }[k];
+    if (own) return { id: k, name: own, p: { rank: 5 }, e, model: k };
     return null;
   }
   // The Tomb's enemy speaks to one of its people: talk them round, cow them, or fight them. then(): their own menu,
@@ -619,6 +621,7 @@ export class TombVisit {
     this.say(who.name, `${who.doing ? `${who.name} is ${who.doing}. ` : ''}${who.name} knows you for the Tomb's enemy, and is hostile to you.\n\n(To have them deal with you today, talk them round or cow them. ${fails})`, [
       { label: `Talk them round (Charisma, ${pct(pc)})`, fn: () => this.forceRoll(who, 'cha', pc, f, then) },
       { label: `Cow them into it (Strength, ${pct(ps)})`, fn: () => this.forceRoll(who, 'str', ps, f, then) },
+      ...this.mindOpts(who, () => this.confront(who, then)),
       this.attackOpt(who),
       { label: 'Leave them be', fn: () => null },
     ]);
@@ -634,6 +637,11 @@ export class TombVisit {
     }
     if (how === 'cha' || f.civ) return this.alarm(`It does not work. (${who.name} has called the Tomb's defenders${how === 'str' ? ', and run' : ''}.)`, true);
     return this.fightResidents(who, `It does not work. (${who.name} will not be cowed, and comes at you.)`);
+  }
+  // Mind Control (game/mindcontrol.js), from their menu: a list of one option, or none. back: their menu again.
+  mindOpts(who, back = () => null) {
+    const o = MIND.mindOption(this.g, MIND.tombWho(this.g, who), { back: () => { back(); return null; } });
+    return o ? [{ label: o.label, off: o.off, fn: () => CV.sayConvo((a, b, c) => this.say(a, b, c), o.fn()) }] : [];
   }
   // Attacking one of them, from their menu (anyone in the Tomb: a guest too, who is its enemy from then on).
   attackOpt(who) {

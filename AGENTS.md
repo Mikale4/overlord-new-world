@@ -126,6 +126,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Zaryusu can be recruited (#405).** Owner: "the lizard man with the frost pain weapon ... I think we should let him become recruitable. He's a traveler anyway ... If
+  you have enough favor with [Ainz]". `zaryusuOptions` (game/dialogue.js): favour 90 (Agent) and a guild or lair, before or after the tribes submit; record in
+  data/story_recruits.js (`spare`: what they carry instead when their treasure is already yours); the lake's events use `joined()` so nobody waits for him.
+- **Mind Control: the Downfall dress out of battle (#404).** Owner: "a new interaction option pops up when interacting with any npc that doesnt belong to another player:
+  Mind Control. This has a roll ... You just need enough room in your party ... if the NPC dies, then the mind control wears off ... You can't gain any trust ...
+  Does this work on Tomb of Nazar[ick] NPCs? Yes. This cannot work on [Ainz, Momon, Albedo] ... Once after that, it becomes permanently disabled." Rules in
+  rpg/mind.js, the world side in game/mindcontrol.js. `c.thrall` = held by the dress (`own`: what they wore, by slot); `c.asIs = { lvl }` + `c.monster` = someone who
+  fights exactly as their data/monsters.js entry (no classes, XP, points or gear): reuse `MC.asIs` for anyone else who walks with you as themselves. `n.thrall`
+  stops `remember` from raising trust. Flags: `downfall.mind` (spent), `mind.<tombId>` (missing from the Tomb; `NZ.isFallen` honours it). The Tomb's people attacked
+  inside it now fight as their own entries (rpg/invasion.js FOES). Tomb people are never recruited for good (the owner agrees).
 - **World Savior's Last Blow is once a battle, and it never breaks (#403).** Owner: "Instead of it breaking when you use its special ability, you can use its
   special ability once per battle, and then that's it." `savior_last_blow` has `uses: 1` (no `itemCharges`), `world_savior` no `charges`; the club keeps its blows
   and Last Blow counts as one of them; Auto may use it, and the danger rating counts on it. Also Trap Trick's passives that change another skill (...Three

@@ -399,7 +399,9 @@ export function fallen(S, id, now, rng = Math.random) {
   N.revenge = { n: R?.n || 0, at: Math.max(R?.at || 0, back + PLAN_HOURS * HOUR), first: R?.first || id };
   return back;
 }
-export const isFallen = (S, id, now) => { const f = naz(S).fallen?.[id]; return !!f && now < f.back; };
+// (or under someone's control, rpg/mind.js: as gone from their floor as if they were)
+export const isMinded = (S, id) => !!S.flags?.['mind.' + id];
+export const isFallen = (S, id, now) => { if (isMinded(S, id)) return true; const f = naz(S).fallen?.[id]; return !!f && now < f.back; };
 // those raised since last asked (each told once)
 export function raised(S, now) {
   const out = [];
@@ -410,7 +412,8 @@ export const revengeDue = (S, now) => { const R = naz(S).revenge; return !!R && 
 // who comes this time: the one you killed first, then worse
 export function revengeParty(S) {
   const R = naz(S).revenge, first = REVENGE.findIndex((x) => x.who === R.first);
-  return REVENGE[Math.min(REVENGE.length - 1, Math.max(0, first) + R.n)];
+  const at = Math.min(REVENGE.length - 1, Math.max(0, first) + R.n);
+  return REVENGE.slice(at).find((x) => !isMinded(S, x.who)) || REVENGE.find((x) => !isMinded(S, x.who)) || REVENGE[at]; // (nobody under your control comes for you)
 }
 // you lived through it: the next comes in a few days
 export function revengeSurvived(S, now) { const R = naz(S).revenge; R.n++; R.at = now + 3 * DAY; }

@@ -48,6 +48,7 @@ import * as CM from '../sim/commission.js';
 import * as CV from './convo.js';
 import * as LR from '../rpg/lair.js';
 import * as MT from './mentortalk.js';
+import * as MIND from './mindcontrol.js';
 import { teaches, challengedToday } from '../sim/mentors.js';
 import { lawful, warning } from '../rpg/law.js';
 import { OVERHAUL } from '../data/overhaul.js';
@@ -61,9 +62,9 @@ export const PROPERTIES = {
 };
 
 export function buildDialogue(g, kind, ctx) {
-  if (kind === 'npc') return npcRoot(g, ctx.npc, ctx.ent);
-  if (kind === 'sleeping') return sleeping(g, ctx.npc, ctx.ent);
-  if (kind === 'unseen') return unseen(g, ctx.npc, ctx.ent);
+  if (kind === 'npc') return mindful(g, ctx.npc, ctx.ent, npcRoot(g, ctx.npc, ctx.ent));
+  if (kind === 'sleeping') return mindful(g, ctx.npc, ctx.ent, sleeping(g, ctx.npc, ctx.ent));
+  if (kind === 'unseen') return mindful(g, ctx.npc, ctx.ent, unseen(g, ctx.npc, ctx.ent));
   if (kind === 'companion') return companion(g, ctx.id);
   if (kind === 'altar') return altar(g, ctx.at);
   if (kind === 'guard_confront') return guardConfront(g, ctx);
@@ -71,6 +72,15 @@ export function buildDialogue(g, kind, ctx) {
   if (kind === 'rival_confront') return rivalConfront(g, ctx);
   if (kind === 'rival_ambush') return rivalAmbush(g, ctx);
   return { who: '...', text: '...', opts: [{ label: 'Leave', fn: () => null }] };
+}
+
+// Mind Control (game/mindcontrol.js), in anyone's talk while someone in your party wears the Downfall of Castle and Country
+// and its one use is not spent: put above the last option, the way out.
+function mindful(g, n, ent, node) {
+  if (!n?.alive || !node?.opts || node.opts.some((o) => o?.mind)) return node;
+  const o = MIND.mindOption(g, MIND.whoOf(n), { ent, back: () => mindful(g, n, ent, npcRoot(g, n, ent)) });
+  if (o) node.opts.splice(Math.max(0, node.opts.length - 1), 0, o);
+  return node;
 }
 
 // ------------------------------------------------------------------ helpers
@@ -555,7 +565,8 @@ function guestTeach(g, n, ent, opts, again) {
   opts.unshift(...(sent ? [sent] : []), ...(teaches(n) || []).map((id) => ({ label: 'About what you could teach me…', fn: () => MT.mentorTalk(g, n, ent, { id, back }) })));
 }
 function mentorRoot(g, n, ent) { return MT.mentorTalk(g, n, ent, { attack: attackOpt(g, n, ent) }); }
-function npcMenu(g, n, ent, calmed) {
+function npcMenu(g, n, ent, text) { return mindful(g, n, ent, npcMenu0(g, n, ent, text)); }
+function npcMenu0(g, n, ent, calmed) {
   if (n.mentor && OVERHAUL && n.alive) return mentorRoot(g, n, ent);
   if(n.id==='rudeus')return greyratTalk(g,n,ent);
   if(n.id==='rimuru') return tempestTalk(g,n,ent);
@@ -1078,6 +1089,7 @@ function supremeTalk(g, n, ent, page = 0) {
 // The Floor Guardians' orders for the day (data/named_days.js), as Lupusregina hears them at the morning report.
 function guardiansToday(g, n, ent) {
   const t = g.S.t, A = g.S.arcsDone, line = (id) => {
+    if (NZ.isMinded(g.S, id)) return `${GUARDIAN_DAYS[id].name}: missing. Nobody has seen them since they were last on their floor, and nobody is saying so out loud.`;
     if (NZ.isFallen(g.S, id, t)) return `${GUARDIAN_DAYS[id].name}: dead, until Lord Ainz raises them again.`;
     const w = namedAt(id, t, A), here = ninthNow(id, t, A); return `${GUARDIAN_DAYS[id].name}: ${orderWords(id, t, A)}\n   ${here || `Now: ${w[0]}, ${w[1]}.`}`;
   };
@@ -1239,6 +1251,7 @@ function storyOptions(g, n, ent, opts) {
   }
   if (n.id === 'carne_chief' && S.flags['carne.reward'] === 1) opts.push({ label: '"I was told you have something for me?"', fn: () => { const t = g.ainzReward(false); return { who: n.name, text: t, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }; } });
   if (n.id === 'zenberu') zenberuOptions(g, n, ent, opts);
+  if (n.id === 'zaryusu') zaryusuOptions(g, n, ent, opts);
   if (['hekkeran', 'imina', 'roberdyck', 'arche'].includes(n.id)) foresightOptions(g, n, ent, opts);
   owedOptions(g, n, ent, opts);
   if (n.id === 'gondo') gondoOptions(g, n, ent, opts);
@@ -1390,6 +1403,25 @@ function zenberuOptions(g, n, ent, opts) {
   if (S.flags['zenberu.beaten'] && (S.guild || LR.holds(S) || S.coopMember?.kind === 'lair') && !S.flags['lizardmen.subjugated'] && !n.guildNPC && !n.inParty && n.alive) {
     opts.push({ label: `"You said you wanted to see the world. Come with my ${S.guild ? 'guild' : 'lair'}."`, fn: () => ({ who: n.name, text: '"Ha! I did say that." He looks around at the huts, the crowd, the lake. "The Dragon Tusk will choose a new chief by fighting for it. They will enjoy that." He cracks his knuckles. "Yes. Let\'s go."', opts: [...joinNow(g, n, '"Lead on, chief of mine!"'), { label: 'Not yet', fn: () => npcMenu(g, n, ent) }] }) });
   }
+}
+// Zaryusu Shasha: a traveller before he was anything else. He comes with whoever leads a guild or a lair and stands well
+// enough with the Sorcerer King (the owner's rule: an Agent of the Tomb or better). Before the tribes submit, your word
+// with the Tomb is worth more to the lake than his sword is; after, it is the Tomb that has to let him go.
+function zaryusuOptions(g, n, ent, opts) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, N = NZ.naz(S), need = NZ.RANKS[2], after = !!S.flags['lizardmen.subjugated'];
+  if (n.guildNPC || n.inParty || !n.alive) return;
+  const home = S.guild ? 'guild' : LR.holds(S) || S.coopMember?.kind === 'lair' ? 'lair' : null, trusted = NZ.friendly(S) && N.favor >= need.favor;
+  opts.push({ label: '"You were a traveller. Travel with me."', fn: () => {
+    if (!trusted) return { who: n.name, text: `${after
+      ? 'He looks past you, to where the reeds open on the rest of the world, and for a moment he is not here at all. "I would. I never could stay in one village." Then his tail settles in the mud. "But the lake belongs to the Great One, and Cocytus-sama answers for every one of us by name. It would take somebody the Tomb trusts to ask for me."'
+      : 'He looks past you, to where the reeds open on the rest of the world. "I would. I never could stay in one village." His tail settles in the mud. "But something is moving in the forest, and nobody can tell me what. I won\'t leave my brother to meet it alone. If I knew somebody who could speak for this lake to whatever it is, that would be different."'
+    }\n\n(He will come once you stand as ${need.name} with the Great Tomb of Nazarick: ${need.favor} favour. ${NZ.friendly(S) ? `You have ${Math.floor(N.favor)}.` : 'The Tomb does not count you as one of its own yet.'})`, opts: [back] };
+    if (!home) return { who: n.name, text: '"Gladly. And come home to what?" He says it kindly. "I have slept under enough trees. A traveller needs one door in the world that is his. When you have a house and people of your own, ask me again."\n\n(He joins a guild or a lair: found one, or take one, first.)', opts: [back] };
+    return { who: n.name, text: after
+      ? `"Cocytus-sama told me you might ask." He seems to be trying not to look pleased. "He said the Great One speaks well of you, and that I may go where you go, and that I am to train every morning. Crusch says the same, except for the training. She says I have been looking at the road for a month."\n\nHe settles Frost Pain on his hip. "Your ${home}, then."`
+      : `You tell him what is in the forest: what the Tomb is, what it can do, and that its master listens when you speak. Zaryusu says nothing for a long time.\n\n"Then a sword in front of this lake is worth nothing," he says at last. "And a friend beside the one he listens to is worth a great deal." He looks at the huts, and the pens, and the fish. "My brother can lead them. He always could. Your ${home}, then. And when that day comes, you will speak for us."`,
+      opts: [...joinNow(g, n, '"Lead on. I will tell you what I know of the road, and you can tell me the rest."'), { label: 'Not yet', fn: () => npcMenu(g, n, ent) }] };
+  } });
 }
 // Foresight: hired away from the noble's tomb job (game.js hireForesight) while they are in Arwintar with the job taken;
 // back from your job they are safe, and no more than friends (game/owed.js says how they come to join you).
@@ -1744,9 +1776,34 @@ function sleeping(g, n, ent) {
   };
 }
 
+// Someone of your party whose mind the Downfall of Castle and Country has (game/mindcontrol.js): they can be talked to
+// and given orders like anyone; there is no trust to win, and nothing to ask them to join.
+const HOLLOW = [
+  '"Yes."', '"Whatever you say." It is their voice. There is no weight behind it.', '"I am listening." They are. They would listen to you all day, standing exactly like that.',
+  '"Where do you want me?"', 'They look at you when you speak, and stop looking when you stop.', '"I had something to do today," they say, and frown, and then the frown goes. "It does not matter."',
+];
+function controlled(g, id, text = null) {
+  const S = g.S, c = S.companions[id], d = CH.derived(c), n = S.npcs[id], rec = n?.alive ? n : S.talkRecs?.[c.thrall.tomb || id], back = () => controlled(g, id), opts = [];
+  opts.push({ label: 'Speak to them', fn: () => controlled(g, id, HOLLOW[Math.floor(Math.random() * HOLLOW.length)]) });
+  if (rec && CV.hasTalk(g, rec)) talkOpt(g, rec, opts, { label: 'Back', fn: back });
+  if (c.waitAt) opts.push({ label: 'Follow me again.', fn: () => { g.companionFollow(id); return controlled(g, id); } });
+  else opts.push({ label: 'Wait here for me.', fn: () => { g.companionWait(id, 'here'); return { who: c.name, text: `${c.name} stops where they stand, and will not travel or fight with you until you come back for them.`, opts: [bye('Go')] }; } });
+  opts.push({ label: `In battle: ${c.tactic === 'manual' ? 'I give the orders' : 'act on your own'} (switch)`, fn: () => { c.tactic = c.tactic === 'manual' ? 'auto' : 'manual'; return controlled(g, id, text); } });
+  opts.push({ label: 'Let them go', fn: () => ({
+    who: c.name, sub: 'Under your control', text: `Let ${c.name} go? The control ends here, and the Downfall of Castle and Country will never do this again. They will remember all of it${c.thrall.tomb ? ', and so will the Tomb' : ''}.`,
+    opts: [{ label: 'Yes, let them go', fn: () => { g.dismiss(id); return null; } }, { label: 'No', fn: back }],
+  }) });
+  opts.push(bye('Let\'s keep moving'));
+  return {
+    who: c.name, sub: `${RACES[c.race].name} · ${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)} · Under your control`,
+    text: text || `${c.waitAt ? `Waiting for you at ${c.waitAt.place}. ` : ''}HP ${Math.round(c.hp)}/${d.maxHp} · MP ${Math.round(c.mp)}/${d.maxMp}.${c.pendingLevels ? ` ${c.name} can advance ${c.pendingLevels} level(s) — open the Party menu.` : ''}\n\n(The dress holds ${c.name}'s mind. They cannot come to trust you while it does, nor join you for good. It ends if they fall in a real fight, or your side is beaten in one.)`,
+    opts,
+  };
+}
 function companion(g, id) {
   const S = g.S, c = S.companions[id];
   if (!c) return { who: '?', text: '', opts: [bye()] };
+  if (c.thrall) return controlled(g, id);
   const d = CH.derived(c);
   const n = S.npcs[id];
   return {

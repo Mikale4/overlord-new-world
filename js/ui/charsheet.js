@@ -150,14 +150,14 @@ export function installCharSheet(UI) {
             <div class="cs-chips">${M ? '' : `<span class="cchip" data-info="build">${icon('scroll')} ${esc(CH.buildLabel(c))}</span>`}
               <span class="cchip karma ${c.karma > 50 ? 'good' : c.karma < -50 ? 'evil' : ''}" data-info="karma">${icon(c.karma < -50 ? 'moon' : 'sun')} ${esc(CH.karmaLabel(c.karma))}</span>
               ${M ? '' : `<span class="cchip" data-info="levels">${icon('star')} Racial ${CH.racialLevel(c)} · Job ${CH.jobLevel(c)}</span>`}</div>
-            ${barHTML('xp', 'XP', 'star', 'xp', xpF, c.pendingLevels ? 3 : 0)}
+            ${c.asIs ? '' : barHTML('xp', 'XP', 'star', 'xp', xpF, c.pendingLevels ? 3 : 0)}
           </div>
           <div class="cs-vitals">${VITALS.filter((v) => v.k !== 'maxMp' || d.maxMp > 0).map((v) => barHTML(v.k, v.n, v.ic, v.fam, clamp(d[v.k] ? c[v.cur] / d[v.k] : 0, 0, 1), tierOf(fillOf(d[v.k], v.cap, v.pw)), plus(v.k))).join('')}</div>
         </div>
-        <div class="cs-attrs">
+        ${c.asIs ? '' : `<div class="cs-attrs">
           <h3>${icon('user')} Attributes${c.attrPoints ? ` <span class="cs-pts">${c.attrPoints} to spend</span>` : ''}</h3>
           ${CH.ATTRS.map((a) => { const f = fillOf(A[a], ATTR_CAP); return barHTML('a_' + a, CH.ATTR_NAMES[a], ATTR_INFO[a].ic, ATTR_INFO[a].fam, f, tierOf(f), c.attrPoints ? `<span class="sb-add" data-attr="${a}" role="button" title="Spend a point on ${esc(CH.ATTR_NAMES[a])}">+</span>` : ''); }).join('')}
-        </div>
+        </div>`}
       </div>
       ${M ? `<div class="cs-panel">${this.monsterStats(c, M, mu)}</div>` : `
       <div class="cs-panel">

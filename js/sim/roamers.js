@@ -19,6 +19,7 @@ export const HAUNTS = {
   brain: ['hideout', 'waystation', 'erantel', 'proving'],
   clementine: ['erantel', 'proving', 'waystation', 'crypt'],
   zenberu: ['lake', 'hollin', 'carne'],
+  zaryusu: ['lake', 'carne', 'waystation', 'foothills', 'hollin'],
   gondo: ['foothills', 'mine', 'waystation'],
 };
 const TOWNS = ['erantel', 'waystation', 'carne', 'hollin', 'proving'];

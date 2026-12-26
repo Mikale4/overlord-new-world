@@ -27,6 +27,7 @@ import { MIN, HOUR, hourOf, dayOf, fmtClock } from '../sim/time.js';
 import { resolveEvent, outcome, dueSoon, cameTo, EVENT_BY_ID } from '../sim/director.js';
 import { MONSTERS } from '../data/monsters.js';
 import { modelForNPC } from './entities.js';
+import { minded } from '../rpg/mind.js';
 
 export const OPENING = 30; // the longest an event's opening may be (tests/events.test.mjs)
 const hm = fmtClock;
@@ -260,6 +261,7 @@ export class Live {
   put(key, preset, p, o = {}) {
     const g = this.g, R = this.run;
     if (R.actors[key]) { this.stand(R.actors[key], p); return R.actors[key]; }
+    if (minded(g.S, preset === 'nabe' ? 'narberal' : preset)) return null; // (one of the Tomb's, under someone's control: rpg/mind.js)
     // a wagon standing on the road (a caravan's): the coach's wagon and team, cover in a fight like the coach's
     if (preset === 'wagon') return (R.actors[key] = g.coachOnRoad(p.x + 0.5, p.z + 0.5, o.yaw ?? 0, null, o.name || 'A caravan wagon'));
     const P = g.player.body.pos, y = g.entities.groundY(Math.floor(p.x), Math.floor(p.z), o.y ?? P.y) ?? P.y;

@@ -262,7 +262,7 @@ export class Household {
     }
     // anyone here can be fought, as anyone in the world can (game/tomb.js attackOpt)
     const who = this.v.personOf(e);
-    if (who) opts.push(this.v.attackOpt(who));
+    if (who) opts.push(...this.v.mindOpts(who, () => this.menu(id, e, text)), this.v.attackOpt(who));
     opts.push({ label: dumb ? 'Leave it be' : 'Leave them be', fn: () => null });
     this.chat(e, p.name, text, opts);
   }

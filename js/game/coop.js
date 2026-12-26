@@ -84,7 +84,7 @@ export function charSig(c) {
   const equip = {};
   for (const s of ['main', 'off', 'body', 'head', 'cloak', 'acc1', 'acc2']) if (c.equip?.[s]) equip[s] = c.equip[s];
   const lvl = Object.values(c.classes || {}).reduce((a, b) => a + b, 0);
-  return { id: c.id, name: c.name, race: c.race, sex: c.sex, look: c.look || {}, equip, classes: c.classes || {}, preset: c.preset || null, form: c.form || null, monster: c.monster || null, beast: !!c.beast, lvl, ...(c.element ? { element: c.element } : {}), ...(outAsDragon(c) ? { dragonOut: 1 } : {}) };
+  return { id: c.id, name: c.name, race: c.race, sex: c.sex, look: c.look || {}, equip, classes: c.classes || {}, preset: c.preset || null, form: c.form || null, monster: c.monster || null, beast: !!c.beast, lvl: c.asIs?.lvl || lvl, ...(c.drawn ? { drawn: c.drawn } : {}), ...(c.element ? { element: c.element } : {}), ...(outAsDragon(c) ? { dragonOut: 1 } : {}) };
 }
 
 export class Coop {

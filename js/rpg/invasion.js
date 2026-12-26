@@ -75,17 +75,17 @@ export const FOES = {
   northgolem: F('avatara', 45), southgolem: F('avatara', 45), mehren: F('elder_lich', 48),
   tallyman: F('avatara', 50),
   // the Ninth Floor (levels from the story: Sebas 100, Yuri 51, CZ 46, Solution 57, Entoma 51, the General Maids 1)
-  sebas: F('zero', 100), yuri: F('zero', 51), cz: F('imperial_archer', 46), solution: F('bandit', 57), entoma: F('entoma', 51),
+  sebas: F('sebas', 100), yuri: F('yuri', 51), cz: F('cz', 46), solution: F('solution', 57), entoma: F('entoma', 51),
   pestonya: F('cultist', 45), head_chef: F('mercenary', 20, { civ: true }), sous_chef: F('mercenary', 15, { civ: true }),
   cixous: F('bandit', 1, { civ: true }), foire: F('bandit', 1, { civ: true }), increa: F('bandit', 1, { civ: true }), lumiere: F('bandit', 1, { civ: true }),
   tuare: F('bandit', 1, { civ: true }), eclair: F('bandit', 1, { civ: true }),
   wingmaid: F('bandit', 1, { civ: true }), // the maids who keep the east wing's rooms (game/ninth.js)
   // the Sixth Floor (the Guardians at the level the story gives them)
-  aura: F('imperial_archer', 100), mare: F('imperial_mage', 100), fenrir: F('aura_beast', 60, { beast: true }),
+  aura: F('aura', 100), mare: F('mare', 100), fenrir: F('fenrir', 90, { beast: true }),
   b6_horned: F('aura_beast', 30, { beast: true }), b6_boar: F('aura_beast', 30, { beast: true }), b6_wolf: F('aura_beast', 30, { beast: true }),
   pinison: F('imperial_mage', 30),
   // the story's people put on a floor by their day (game/floor.js things), who fight as themselves
-  cocytus: F('cocytus', 100), albedo: F('albedo', 100), pandora: F('pandora', 100),
+  cocytus: F('cocytus', 100), albedo: F('albedo', 100), pandora: F('pandora', 100), shalltear: F('shalltear', 100), demiurge: F('demiurge', 100), victim: F('victim', 35),
 };
 // Whoever is not in the table fights by what they are (record race / figure), at a level by their standing.
 export function foeOf(id, p = {}) {

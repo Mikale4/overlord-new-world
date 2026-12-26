@@ -22,6 +22,10 @@
 //     Single Blow 1, Ki Master 1), bare-handed, his body hardened with ki, epithet "Rampaging Giant Arm"
 //     (https://anibase.net/en/character/ly08b/Zenberu-Gugu). This game has no Single Blow or Ki Master: his 13 class
 //     levels here are Monk 10 and Fighter 3, with the lizardman's own 5 as Lizardman Warrior.
+//   Zaryusu Shasha of the Green Claw, who carries Frost Pain and once left his tribe to travel. In the story he stays,
+//     and lives under Cocytus; here he goes with anyone who leads a guild or a lair and stands well enough with the
+//     Sorcerer King (the owner's rule: an Agent of the Tomb or better; game/dialogue.js zaryusuOptions). His 14 levels
+//     are this game's own (sim/npcs.js has him at 14): Fighter 9, and the lizardman's own 5 as Lizardman Warrior.
 //   Foresight, the worker team of Arwintar (Hekkeran Termite, its leader, who fights with two blades; Imina; the cleric
 //     Roberdyck Goltron; the magic caster Arche Eeb Rile Furt, whose family owes three hundred gold coins and who meant
 //     this to be her last job: https://anibase.net/en/character/mOp5R/Hekkeran-Termite,
@@ -73,6 +77,15 @@ export const STORY_RECRUITS = {
     traits: ['fearless', 'hotheaded'],
     personality: 'Loud, cheerful and blunt. Respects strength and nothing else, and says so. Loves a fight, a feast and a good opponent, in that order.',
     bio: 'Chief of the Dragon Tusk, who rules a tribe made of the losers of the old war by being the strongest of them. You beat him in single combat, fist to fist, and he wanted to see the world that made you.',
+  },
+  zaryusu: {
+    name: 'Zaryusu Shasha', race: 'lizardman', sex: 'm', karma: 60, world: true,
+    classes: [['fighter', 9], ['lizard_warrior', 5]],
+    equip: { main: 'frost_pain', body: 'hide_armor' }, spare: { main: 'longsword_steel' }, // (spare: if Frost Pain is yours already)
+    learned: ['ability_boost'],
+    traits: ['cautious', 'protective'],
+    personality: 'Quiet, level and curious. Listens longer than he talks, and thinks about what people will eat next winter. Once he has given his word he does not take it back.',
+    bio: 'The traveller of the Green Claw, who went out into the world alone and came home with fish farming. He won Frost Pain, one of the four treasures of the lake, in the old war. He never could stay in one village, and the Tomb let him go because you asked.',
   },
   hekkeran: {
     name: 'Hekkeran Termite', race: 'human', sex: 'm', preset: 'hekkeran', karma: 0, world: true,

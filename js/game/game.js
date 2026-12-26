@@ -116,6 +116,7 @@ import { OVERHAUL, PREVIEW } from '../data/overhaul.js';
 import * as MOV from '../rpg/moveover.js';
 import { WAS } from '../data/tree.js';
 import * as MT from './mentortalk.js';
+import * as MIND from './mindcontrol.js';
 import { Signs } from './signs.js';
 import { brainJoins } from '../sim/mentorhomes.js';
 import { setStock } from '../data/setplace.js';
@@ -1595,7 +1596,7 @@ export class Game {
     for (const k of this.children()) if (S.lastHomeDay != null && S.lastHomeDay < day - 5) k.aff = Math.max(0, k.aff - 1);
     // companions react to your karma, each by their own lights (data/personality.js)
     for (const id of [...S.party]) {
-      const c = S.companions[id], why = c && PER.leavesOver(c, S.player.karma);
+      const c = S.companions[id], why = c && !c.thrall && PER.leavesOver(c, S.player.karma);
       if (why) { this.journal(why); this.dismiss(id, true); if (S.made?.[id]?.job === 'fighter') S.made[id].job = null; }
     }
     // a guild member in love with you stays that way
@@ -3243,6 +3244,8 @@ export class Game {
       }
       if (took.some((x) => !CM.isHired(S, x.id))) { this.entities.syncCompanions?.(); this.entities.syncT = 0; }
     }
+    // someone under your control who went down in a fight that counts is free of it (game/mindcontrol.js)
+    if (!sport && !unhurt && !pvp && !away && !DF.friendly(battle.meta)) MIND.afterBattle(this, battle, (u) => !theirs(u) && (u.side === 'ally'));
     if (!S.teamUp) this.entities.syncCompanions?.();
     this.wteams?.afterBattle(battle); // a team of the road you hired: one fight fewer on its contract (game/wteams.js)
     // someone of the story beaten (game/scenes.js yielded: spare them, or not) before whatever comes after the fight
@@ -3320,6 +3323,23 @@ export class Game {
     for (const [id, n] of items) { CH.invAdd(S.inv, id, n); this.gotCanon(id); }
     return [l.coin ? fmtCoins(l.coin) : '', ...items.map(([id, n]) => `${ITEMS[id]?.name || id}${n > 1 ? ' ×' + n : ''}`)].filter(Boolean).join(', ');
   }
+  // One of the story's people as a character of their own (data/story_recruits.js): joining you, or under your control
+  // (game/mindcontrol.js). was: their record in the world, if they have one.
+  storyChar(id, was, R = STORY_RECRUITS[id]) {
+    const c = was?.traveler || CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { ...(!R.preset && !R.monster && was ? worldLook(was) : {}), sex: R.sex }, karma: R.karma, bio: R.bio, personality: R.personality, fixedKit: true });
+    for (const [slot, x] of Object.entries(R.equip || {})) { const it = R.spare?.[slot] && this.S.canonGot?.[x] ? R.spare[slot] : x; if (ITEMS[it]) { c.equip[slot] = it; this.gotCanon(it); } }
+    CH.takeClasses(c, R.classes);
+    CH.creditClassDeeds(c); // what their classes asked of them, done before they met you
+    CH.lateChoice(c);
+    for (const a of R.learned || []) if (ABILITIES[a] && !c.learned.includes(a)) c.learned.push(a);
+    for (const [k, v] of Object.entries(R.skills || {})) c.skills[k] = Math.max(c.skills[k] || 0, v);
+    c.traits = PER.cleanTraits(R.traits);
+    if (R.preset) c.preset = R.preset;
+    if (R.monster) c.monster = R.monster;
+    c.story = id; c.tactic = 'manual';
+    CH.restore(c);
+    return c;
+  }
   // Someone of the story joins your guild, as themselves: their classes, their gear, their martial arts and their
   // temper (data/story_recruits.js). They live at the guild's house like anyone you made for it, and come with you
   // when asked ("Come with me."). withYou: they fall in beside you now, if the party has room.
@@ -3334,18 +3354,7 @@ export class Game {
     // Feo Jera) leave where they lived and keep what they remember of you; the rest come into being as they join
     if (!R || (!S.guild && !lair) || was?.guildNPC || S.companions[id]) return null;
     if (was && (!R.world || !was.alive)) return null;
-    const c = was?.traveler || CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { ...(!R.preset && !R.monster && was ? worldLook(was) : {}), sex: R.sex }, karma: R.karma, bio: R.bio, personality: R.personality, fixedKit: true });
-    for (const [slot, it] of Object.entries(R.equip || {})) if (ITEMS[it]) { c.equip[slot] = it; this.gotCanon(it); }
-    CH.takeClasses(c, R.classes);
-    CH.creditClassDeeds(c); // what their classes asked of them, done before they met you
-    CH.lateChoice(c);
-    for (const a of R.learned || []) if (ABILITIES[a] && !c.learned.includes(a)) c.learned.push(a);
-    for (const [k, v] of Object.entries(R.skills || {})) c.skills[k] = Math.max(c.skills[k] || 0, v);
-    c.traits = PER.cleanTraits(R.traits);
-    if (R.preset) c.preset = R.preset;
-    if (R.monster) c.monster = R.monster;
-    c.story = id; c.tactic = 'manual';
-    CH.restore(c);
+    const c = this.storyChar(id, was, R);
     S.companions[id] = c;
     // what they carry besides (Clementine's morning star): into the guild's shared pack, as everyone's is
     const kit = (R.items || []).filter(([it]) => ITEMS[it] && !(ITEMS[it].canon && S.canonGot?.[it]));
@@ -3380,6 +3389,7 @@ export class Game {
     if (!(['rimuru', 'frieren', 'trap_trick'].includes(id) || n?.roamer) || !n?.alive || n.away || n.guildNPC) return 'They can\'t join now.';
     if (where === 'guild' ? !S.guild : !LR.holds(S)) return where === 'guild' ? 'You have no guild.' : 'You hold no lair.';
     if (where === 'lair' && LR.bedsUsed(S) >= LR.beds(S)) return 'Your lair needs another bed first (dig a den).';
+    if (S.companions[id]?.thrall) return `${n.name} is under your control, and joins nothing for good.`;
     if (n.inParty ? !S.companions[id] || !S.party.includes(id) : !n.traveler) return `${n.name} is travelling with someone else.`;
     if (n.inParty && n.until) return `${n.name} is only travelling with you for three days. Once she joins your party for good, she can join your ${where}.`;
     return null;
@@ -4595,6 +4605,7 @@ export class Game {
   }
   dismiss(id, quiet) {
     const S = this.S;
+    if (S.companions[id]?.thrall) { MIND.free(this, id, 'let'); return; } // (let go of, the dress's hold is over: it comes back through here)
     S.party = S.party.filter((x) => x !== id);
     delete S.hires[id];
     const n = S.npcs[id];
@@ -7589,7 +7600,7 @@ export class Game {
     const S = this.S;
     if (!CH.invCount(S.inv, id)) return 'You have no Codex of Unmaking.';
     const L = CH.totalLevel(who);
-    if (!L) return `${who.name} has no levels to unmake.`;
+    if (!L || who.asIs) return `${who.name} has no levels to unmake.`;
     if (!this.canReachFollower(who)) return `${who.name} is not with you. Take them into your party, or go to where they are.`;
     CH.invRemove(S.inv, id, 1);
     const was = CH.buildLabel(who);

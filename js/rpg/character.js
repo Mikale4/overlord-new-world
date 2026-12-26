@@ -9,7 +9,7 @@ import { TRAITS, charTraits, traitCounts } from './traits.js';
 import { CALLING_OF_FAMILY, FORM_OF, GUN_FORM_OF } from '../data/callings.js';
 import { ITEMS, WEAPONS, TIER_NAMES, bardGear, raisesPresence, BREW_W } from '../data/items.js';
 import { CALORIC_ASKS, EXCHANGE_RATE, saviorMul } from '../data/canon_items.js';
-import { MONSTERS } from '../data/monsters.js';
+import { MONSTERS, monsterStats } from '../data/monsters.js';
 import * as AF from '../data/affixes.js';
 import { clamp, uid } from '../core/math.js';
 import * as PER from '../data/personality.js';
@@ -97,7 +97,8 @@ export function newCharacter(o) {
   return c;
 }
 
-export function totalLevel(c) { let n = 0; for (const k in c.classes) n += c.classes[k]; return n; }
+// (asIs: someone with you who fights with their own powers and nothing else: rpg/mind.js)
+export function totalLevel(c) { if (c.asIs) return c.asIs.lvl; let n = 0; for (const k in c.classes) n += c.classes[k]; return n; }
 export function jobLevel(c) { let n = 0; for (const k in c.classes) if (!CLASSES[k]?.racial) n += c.classes[k]; return n; }
 export function racialLevel(c) { return totalLevel(c) - jobLevel(c); }
 
@@ -236,7 +237,7 @@ export function classRace(c) { const k = c?.monster && MONSTER_KIND[c.monster]; 
 // once, a flask thrown or poured, or a lockpick. Its claws and teeth serve for bare fists and for a blade or point,
 // and its bulk for a shield. A beast that cannot speak has no voice for a song.
 export function noHands(c) {
-  if (!c) return false;
+  if (!c || c.asIs) return false;
   if (c.monster) return !wearsGear(c);
   const R = RACES[c.race];
   return !!R?.gearSlots && !R.gearSlots.includes('main');
@@ -582,8 +583,8 @@ export function derived(c, ctx = {}) {
   const heavyPen = (worn >= ARMOR_RANK.heavy ? 6 : worn >= ARMOR_RANK.medium ? 3 : 0) * trained;
 
   let maxHp = Math.round(((12 + A.con) + hpCls + mod(A.con) * L) * (1 + (race.hpPct || 0) + sum('hpPct') + P('hpPct')));
-  const maxMp = Math.max(0, Math.round((mpCls + (anyCaster ? 6 + Math.max(0, castMod) * (2 + L * 0.4) : 0) + sum('mp')) * (1 + P('mpPct'))) - (c.mpReserve || 0)); // mana bound into lasting summons
-  const maxSp = Math.round(10 + spCls + Math.max(0, mod(A.con)) * 2 + Math.max(0, mod(A.dex)) + L * 0.5);
+  let maxMp = Math.max(0, Math.round((mpCls + (anyCaster ? 6 + Math.max(0, castMod) * (2 + L * 0.4) : 0) + sum('mp')) * (1 + P('mpPct'))) - (c.mpReserve || 0)); // mana bound into lasting summons
+  let maxSp = Math.round(10 + spCls + Math.max(0, mod(A.con)) * 2 + Math.max(0, mod(A.dex)) + L * 0.5);
   let def = sum('def') + (race.def || 0) + P('def') + Math.max(0, mod(A.con)) * 0.5 + L * 0.25;
   if (bodyItem?.boneArmour) def += boneHardness(c); // White Dragon Bone: as hard as the mind it has eaten
   const mdef = 1 + Math.max(0, mod(A.wis)) + L * 0.5 + sum('mdef') + P('mdef');
@@ -665,6 +666,7 @@ export function derived(c, ctx = {}) {
       saviorK: offW.savior ? saviorMul(c) : 1, // World Savior in the off hand: what it has grown to (hitDamage)
     };
   }
+  if (c.asIs && MONSTERS[c.monster]) { const st = monsterStats(c.monster, c.asIs.lvl); maxHp = st.hp; maxMp = st.mp; maxSp = st.sp; }
   const train = { hit: trainFor(hitAttrs), matk: trainFor(['int']), natk: trainFor(['wis']), heal: trainFor(['wis']), pres: trainFor(['cha']), worship: trainFor(['wis', 'cha']), tatk: trainFor(['int', 'dex']) };
   return {
     train, pts, hitAttrs, L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8) + slipMove, slipMove, speed,
@@ -796,6 +798,7 @@ export function clampVitals(c) { const d = derived(c); c.hp = Math.min(c.hp, d.m
 // ---------------------------------------------------------------------------------------------
 // Experience and levels
 export function gainXP(c, n) {
+  if (c.asIs) return { xp: 0, levels: 0 };
   const race = RACES[c.race];
   n = Math.round(n * (race?.xpMult || 1) * PER.xpMul(c) * [1, 1.1, 1.2][hasTalent(c, 'quick_study')]); // Quick Study (Born Talent)
   c.xp += n;
@@ -827,6 +830,7 @@ export function gainXP(c, n) {
 // spent while levels still wait to be chosen. Once only: levels chosen again after unmakeLevels or changeRace do not
 // pay twice. c.paid: the highest level paid for (an older save paid as classes were chosen, up to its highest level).
 export function payAttrPoints(c) {
+  if (c.asIs) return;
   const top = totalLevel(c) + (c.pendingLevels || 0);
   c.paid ??= Math.max(c.peak || 0, totalLevel(c));
   for (let L = c.paid + 1; L <= top; L++) if (L % 4 === 0) c.attrPoints = (c.attrPoints || 0) + 1;
@@ -1382,8 +1386,8 @@ export function unmakeOne(c, id) {
 // has the classes their life gave them; which of the classes open to them each level goes into is yours to choose (the
 // owner's rule), so once, at no cost, every level can be given back to be chosen again. (Their skills the dice filled are
 // chosen one by one from the sheet: unchosenSlots.)
-export function lateChoice(c) { if (OVERHAUL && !c.isPlayer && c.anew == null && totalLevel(c) > 1) c.anew = 1; return c; } // (0: done)
-export const canChooseAnew = (c) => OVERHAUL && !!c?.anew && totalLevel(c) > 0;
+export function lateChoice(c) { if (OVERHAUL && !c.isPlayer && !c.asIs && c.anew == null && totalLevel(c) > 1) c.anew = 1; return c; } // (0: done)
+export const canChooseAnew = (c) => OVERHAUL && !c?.asIs && !!c?.anew && totalLevel(c) > 0;
 
 // The race a racial class belongs to: its own race requirement, or that of the class it grows from.
 // A race's whole racial line: its own racial classes and every branch that grows from them (the vampire's: Vampire,
@@ -1641,7 +1645,7 @@ export function slotFor(it, c) {
 // monster in your service can if it has a person's shape: goblins, hobgoblins, ogres, trolls, lizardmen, the walking
 // dead. Beasts (Hamsuke, wolves, horses) cannot.
 export function wearsGear(c) {
-  if (!c || c.beast) return false;
+  if (!c || c.beast || c.asIs) return false;
   if (!c.monster) return true;
   const t = MONSTERS[c.monster]?.tags || [];
   return !t.includes('beast') && (t.includes('humanoid') || t.includes('undead'));
@@ -1656,6 +1660,7 @@ export function equipProblem(c, id, slot) {
   if (!slotFor(it, c)) return 'Not equipment';
   // a beast in your service (Hamsuke, a wolf you raised, a horse) fights in its own body (game.js monsterAlly), not
   // with a person's weapons, armour or rings
+  if (c.asIs) return `${c.name} fights with their own powers and their own things, and takes none of yours`;
   if (!wearsGear(c)) return `${c.name || 'A beast'} fights in its own body, with tooth and claw: it has no use for a person's gear`;
   if ((it.lvl || 1) > totalLevel(c) && !hasTalent(c, 'affinity')) return `Requires level ${it.lvl}`; // Item Affinity (Born Talent): no item beyond you
   // a body with no hands (a dragon, a magical beast) wears only what its race allows
@@ -1999,6 +2004,7 @@ export function disguiseLevel(c) {
 export const className = (id, c) => (CLASSES[id] ? classNameFor(CLASSES[id], c) : id);
 // Short build summary like "Fighter 3 / Mage 2".
 export function buildLabel(c) {
+  if (c.asIs) return 'Their own powers';
   return Object.entries(c.classes).sort((a, b) => b[1] - a[1]).map(([k, l]) => `${className(k, c)} ${l}`).join(' / ') || 'No class';
 }
 

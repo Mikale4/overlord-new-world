@@ -194,7 +194,7 @@ export class NinthFloor extends Household {
     if (id === 'studio') opts.push({ label: `Have your picture taken (${fmtCoins(PHOTO_FEE)})`, fn: () => g.ui.openStudio(PHOTO_FEE) });
     if (id === 'guest') opts.push({ label: 'Could I stay the night?', fn: () => this.bed() });
     const who = e && this.v.personOf(e);
-    if (who) opts.push(this.v.attackOpt(who));
+    if (who) opts.push(...this.v.mindOpts(who, () => this.keeper(id, e)), this.v.attackOpt(who));
     opts.push({ label: 'Goodbye', fn: () => null });
     this.v.say(R.name, `${K.hello}${discount && K.shop ? '\n\n(As one the Tomb trusts, you pay a tenth less here.)' : ''}`, opts);
   }

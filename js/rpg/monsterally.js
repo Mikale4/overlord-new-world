@@ -9,6 +9,15 @@ import { charTraits, HAND_TRAITS } from './traits.js';
 import { artsOf } from './arts.js';
 
 export function monsterAllyUnit(c) {
+  // someone with you who fights with their own powers and nothing else (rpg/mind.js asIs): as their kind, at their level
+  if (c.asIs) {
+    const u = unitFromMonster(c.monster, 'ally', { lvl: c.asIs.lvl, name: c.name, uid: c.id, controlled: c.tactic !== 'auto' });
+    u.hp = Math.max(1, Math.round(u.maxHp * Math.min(1, c.hp / CH.derived(c).maxHp)));
+    if (c.drawn) u.npcRec = c.drawn; else if (c.preset) u.npcRec = { id: c.id, name: c.name, preset: c.preset };
+    u.carries = []; // (nothing of theirs is anyone's to take while they are yours)
+    u.ref = c; u.madeRef = true;
+    return u;
+  }
   const u = unitFromMonster(c.monster, 'ally', { lvl: CH.totalLevel(c), name: c.name, uid: c.id, controlled: c.tactic !== 'auto' });
   // the attribute points spent on it (character.js attrGain): on top of what its kind has at its level
   const G = CH.attrGain(c);

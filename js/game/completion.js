@@ -49,7 +49,7 @@ function eventItem(S, e) {
 }
 
 // ------------------------------------------------------------------ recruits
-export const RECRUITS = ['brain', 'clementine', 'hamsuke', 'zenberu', 'peter', 'lukrut', 'ninya', 'dyne', 'hekkeran', 'imina', 'roberdyck', 'arche', 'gondo'];
+export const RECRUITS = ['brain', 'clementine', 'hamsuke', 'zenberu', 'zaryusu', 'peter', 'lukrut', 'ninya', 'dyne', 'hekkeran', 'imina', 'roberdyck', 'arche', 'gondo'];
 const NAMES = { hekkeran: 'Hekkeran Termite', imina: 'Imina', roberdyck: 'Roberdyck Goltron', arche: 'Arche Eeb Rile Furt' };
 const recruitName = (id) => STORY_RECRUITS[id]?.name || NAMES[id] || id;
 // Too late: the story has gone past the chance to win them over (each one's own rule, data/story_recruits.js).

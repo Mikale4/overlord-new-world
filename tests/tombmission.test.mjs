@@ -187,6 +187,16 @@ test('they go down in it: done, for less trust. Beaten, out of time or sent home
   assert.match(work(g, 'cz').fn().text, /in 2 days/);
 });
 
+test('the dress turned on one of the Tomb ends the work of another', async () => {
+  const MIND = await import('../js/game/mindcontrol.js');
+  const g = trust(stand(makeGame()), 'yuri'), S = g.S; go(g, 'yuri');
+  S.player.equip.body = 'downfall_castle';
+  const r = Math.random; Math.random = () => 0;
+  try { MIND.mindOption(g, MIND.whoOf(S.npcs.lupusregina)).fn().opts[0].fn(); } finally { Math.random = r; }
+  gone(g, 'yuri'); assert.ok(S.party.includes('lupusregina')); assert.ok(NZ.intruder(S));
+  assert.deepEqual(MIS.options(g, W(g, 'yuri')), []);
+});
+
 test('one at a time, only with room in the party, and never on a day the story needs them', () => {
   const g = trust(trust(stand(makeGame()), 'yuri'), 'cz');
   go(g, 'yuri');

@@ -126,6 +126,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Mind Control never reaches a World Item's bearer (#407).** Owner: "It also cant touch anyone with a world item equipped to them." `bodyOf` (game/mindcontrol.js)
+  now also gives `gear()`, what they have on; `bearsWorldItem(g, W)`; `barred(..., { shielded })`. In battle the Downfall already kept to this (combat.js `bearsWorldItem`).
+- **Mind Control on any of the Tomb's people makes you its enemy at once (#407).** Owner: "If you mind control any tomb NPC, you immediately become an enemy of the tomb."
+  `defy(g)` (game/mindcontrol.js): stance 'enemy', heat 100, a hunt due, missions failed; on a failed try too (my reading of it). Inside the Tomb, `alarm` follows. The 50 favour is gone.
 - **Missions with the Tomb's people (#406).** Owner: "if you have enough trust with them individually, and if you have enough favor with [Ainz], with the tomb, perhaps
   you can do missions with them ... I don't think they should be a permanent recruit option for them." data/tomb_missions.js (13 people, two jobs each, `SPOTS`, `POOLS`),
   game/tombmission.js: `options(g, W, o)` gives the two menu lines (an hour in their company; the work), called by `TombVisit.workOpts` (floors, household) and by

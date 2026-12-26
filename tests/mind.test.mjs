@@ -128,25 +128,38 @@ test('everyone else in the world can be taken: they join, fight, and are let go 
   assert.ok(kinds.has('gazef') && kinds.has('lupusregina'));
 });
 
-test('the Tomb\'s own: with everything they have, missing from their floor while you hold them, and it costs you', () => {
+test('the Tomb\'s own: with everything they have, missing from their floor while you hold them, and it makes you the Tomb\'s enemy at once', () => {
   const g = wear(makeGame()), S = g.S;
-  NZ.naz(S).stance = 'servant'; NZ.addFavor(S, 300);
   for (const id of ['shalltear', 'cocytus', 'aura', 'mare', 'demiurge', 'sebas', 'pandora', 'yuri', 'cz', 'solution', 'entoma', 'narberal', 'victim', 'pestonya']) {
     clean(g); S.player.equip.body = 'downfall_castle';
-    const had = NZ.naz(S).favor, W = MIND.tombWho(g, { id, name: FOLK[id]?.name || id, p: { rank: 4 } });
+    Object.assign(NZ.naz(S), { stance: 'servant', heat: 0, huntDue: false }); NZ.addFavor(S, 300); S.factions.nazarick = 80;
+    const W = MIND.tombWho(g, { id, name: FOLK[id]?.name || id, p: { rank: 4 } });
+    assert.match(MIND.mindOption(g, W).fn().text, /enemy from that moment, whether it takes or not/);
+    assert.ok(NZ.friendly(S), 'asking is nothing yet');
     takeN(g, W);
     const c = S.companions[W.id];
     assert.ok(S.party.includes(W.id), id);
     if (MONSTERS[id]) { assert.equal(CH.totalLevel(c), MONSTERS[id].lvl, id); assert.equal(c.monster, id); const u = g.monsterAlly(c); assert.equal(u.side, 'ally'); assert.deepEqual([...u.abilities].sort(), [...C.unitFromMonster(id, 'enemy', {}).abilities].sort(), `${id} fights with their whole kit`); }
     assert.ok(NZ.isFallen(S, id, S.t), `${id} is gone from their floor`);
-    assert.equal(NZ.naz(S).favor, had, 'nobody knows who has them');
+    const foe = () => { assert.equal(NZ.naz(S).stance, 'enemy', id); assert.ok(NZ.intruder(S) && !NZ.friendly(S) && NZ.naz(S).heat >= 60 && S.factions.nazarick <= -60); };
+    foe(); assert.ok(NZ.naz(S).huntDue);
     assert.ok(!CH.wearsGear(c) && !CH.canChooseAnew(c));
     assert.deepEqual(CH.gainXP(c, 5000), { xp: 0, levels: 0 });
     if (id === 'demiurge') { fight(g, { down: [W.id] }); } else g.dismiss(W.id);
     assert.ok(!S.party.includes(W.id) && !S.companions[W.id], `${id} is gone`);
     assert.ok(!NZ.isFallen(S, id, S.t));
-    assert.equal(NZ.naz(S).favor, Math.max(0, had - MC.FAVOR_LOST));
+    foe();
   }
+  // a try that does not take, out in the world: the same
+  clean(g); Object.assign(NZ.naz(S), { stance: 'servant', heat: 0, huntDue: false });
+  takeN(g, MIND.whoOf(S.npcs.lupusregina), 0.99);
+  assert.ok(!S.party.includes('lupusregina') && NZ.naz(S).stance === 'enemy');
+  // someone who is not the Tomb's: nothing to do with it
+  clean(g); NZ.naz(S).stance = 'servant'; takeN(g, MIND.whoOf(S.npcs.brita)); assert.equal(NZ.naz(S).stance, 'servant');
+  // inside the Tomb its defenders come at once
+  g.dismiss('brita'); clean(g); let bell = 0; g.tomb = { hostile: false, ents: [], alarm: () => { bell++; } };
+  const end = takeN(g, MIND.tombWho(g, { id: 'aura', name: 'Aura Bella Fiora', p: { rank: 5 } }), 0.99);
+  assert.ok(g.tomb.hostile); assert.equal(bell, 0); end.opts[0].fn(); assert.equal(bell, 1); g.tomb = null;
 });
 
 test('no trust while it lasts: nothing said or done moves them, and they join nothing for good', () => {
@@ -220,4 +233,35 @@ test('it is all in the save', () => {
   assert.equal(CH.totalLevel(h.S.companions.cocytus), 100);
   assert.equal(CH.derived(h.S.companions.cocytus).maxHp, h.monsterAlly(h.S.companions.cocytus).maxHp);
   assert.ok(NZ.isFallen(h.S, 'cocytus', h.S.t));
+});
+
+test('nobody with a World Item equipped can be taken, until it is off them', () => {
+  const g = wear(makeGame()), S = g.S, no = /World Item .* turns it aside/;
+  // someone on their own road, with a World weapon you once gave them; it does not matter which slot
+  const rim = S.npcs.rimuru, W = () => MIND.whoOf(rim);
+  assert.equal(MIND.mindOption(g, W()).label, 'Mind Control');
+  const was = rim.traveler.equip.weapon;
+  rim.traveler.equip.weapon = 'aeonwell';
+  const o = MIND.mindOption(g, W()); assert.ok(o.off && no.test(o.label), o.label);
+  rim.traveler.equip.weapon = was; rim.traveler.equip.acc1 = 'ouroboros';
+  assert.ok(MIND.mindOption(g, W()).off);
+  // put on after you had begun to ask: the try is not spent, and nothing happens
+  delete rim.traveler.equip.acc1;
+  const ask = MIND.mindOption(g, W()).fn(); rim.traveler.equip.weapon = 'aeonwell';
+  assert.equal(luck(0, () => ask.opts[0].fn()), null);
+  assert.ok(!S.party.includes('rimuru') && !MC.spent(S));
+  rim.traveler.equip.weapon = was;
+  assert.equal(MIND.mindOption(g, W()).label, 'Mind Control');
+  // one of the Tomb's, by what they carry into a fight; and no more once it was taken from them
+  const T = MIND.tombWho(g, { id: 'cocytus', name: 'Cocytus', p: { rank: 5 } }), had = MONSTERS.cocytus.carries;
+  assert.equal(MIND.mindOption(g, T).label, 'Mind Control');
+  try {
+    MONSTERS.cocytus.carries = ['billion_blades'];
+    assert.ok(no.test(MIND.mindOption(g, T).label));
+    (S.canonGot ||= {}).billion_blades = true;
+    assert.equal(MIND.mindOption(g, T).label, 'Mind Control');
+  } finally { MONSTERS.cocytus.carries = had; }
+  // looking at who can be taken takes nothing from the world
+  const got = JSON.stringify(S.canonGot); for (const n of Object.values(S.npcs)) if (n.alive) MIND.mindOption(g, MIND.whoOf(n));
+  assert.equal(JSON.stringify(S.canonGot), got);
 });

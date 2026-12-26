@@ -526,9 +526,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **It ends** when they go down in a real fight, when your side is beaten in one, or when you let them go. Practice
     bouts, arenas, tournaments, the Ranked Ladder and duels to the first to yield do not break it. They live, they
     remember all of it (trust −40), their gear goes with them and yours comes back.
-  - **Never on** Ainz, Momon or Albedo, on children, on your own people, or on people of or travelling with another player.
-  - **On the Tomb's people:** they are missing from their floor while you hold them, and nobody there knows who has
-    them. A failed try, or their going free, costs 50 favour with the Tomb and adds 30 to its anger. With Shalltear
+  - **Never on** Ainz, Momon or Albedo, on anyone with a World Item equipped (the option says so; the World weapons count
+    as World Items, and one that was taken off them no longer shields them), on children, on your own people, or on people of or travelling with another player.
+  - **On the Tomb's people:** trying it on one of them makes you the Tomb's enemy there and then, whether it takes
+    or not and however well you stood with it (the option warns you first). Its shadows come for you at once and keep
+    coming; inside the Tomb, its defenders come on the spot. Whoever of them was out on work with you goes home. The one
+    you hold is missing from their floor, and still goes free when they fall. With Shalltear
     under control nobody goes to the Death Contract's cave and there is no World Item for her to meet; with Cocytus,
     the Tomb sends only its army and its terms to the lake.
   - **Canon:** the dress takes one mind, whatever their strength or wards, and it took Shalltear's. **This game's:**

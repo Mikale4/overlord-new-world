@@ -290,7 +290,7 @@ export class TombFloor extends Household {
   // Pandora's Actor in the Treasury, each where and when their day has them there (things, below).
   whereIs(id, who) {
     const w = namedAt(who, this.S.t, this.S.arcsDone), name = FOLK[who]?.name || who, p = this.H.F[id];
-    if (NZ.isMinded(this.S, who)) return `${p.name.split(',')[0]} does not answer at once. "${name} is missing," they say at last, very quietly. "Gone from the Tomb, and no word. The master has people looking."`;
+    if (NZ.isMinded(this.S, who)) return `${p.name.split(',')[0]} does not answer at once. "You know where ${name} is," they say at last, very quietly. "You have them. So does the master know it."`;
     if (NZ.onMission(this.S, who, this.S.t)) return `"${name} is out," says ${p.name.split(',')[0]}, "on a piece of work, and expected back when it is done."`;
     if (NZ.isFallen(this.S, who, this.S.t)) return `${p.name.split(',')[0]} does not answer at once. "${name} is dead," they say at last, very quietly. "Killed, out in the world. The master will raise ${name} again; he has said so. Until then the floor waits."`;
     if (who === 'gargantua') return '"The Guardian of this floor?" Wick looks out at the dark water a long time. "It stands where it stands. Its business is breaking walls, and there are no walls to break. Not mine to talk about to guests. I keep the lamps."';

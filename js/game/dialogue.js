@@ -1091,7 +1091,7 @@ function supremeTalk(g, n, ent, page = 0) {
 // The Floor Guardians' orders for the day (data/named_days.js), as Lupusregina hears them at the morning report.
 function guardiansToday(g, n, ent) {
   const t = g.S.t, A = g.S.arcsDone, line = (id) => {
-    if (NZ.isMinded(g.S, id)) return `${GUARDIAN_DAYS[id].name}: missing. Nobody has seen them since they were last on their floor, and nobody is saying so out loud.`;
+    if (NZ.isMinded(g.S, id)) return `${GUARDIAN_DAYS[id].name}: taken, by the dress. The whole Tomb knows it, and who did it.`;
     if (NZ.onMission(g.S, id, t)) return `${GUARDIAN_DAYS[id].name}: out on a piece of work, and expected back when it is done.`;
     if (NZ.isFallen(g.S, id, t)) return `${GUARDIAN_DAYS[id].name}: dead, until Lord Ainz raises them again.`;
     const w = namedAt(id, t, A), here = ninthNow(id, t, A); return `${GUARDIAN_DAYS[id].name}: ${orderWords(id, t, A)}\n   ${here || `Now: ${w[0]}, ${w[1]}.`}`;

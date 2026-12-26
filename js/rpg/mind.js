@@ -2,8 +2,9 @@
 // took Shalltear Bloodfallen's mind; here, whoever of your party wears it can take the mind of someone you are speaking
 // to, once ever, and they join your party. Pure rules; game/mindcontrol.js runs them.
 //
-//  - Whom: anyone who is not another player's, nor already yours. Never Ainz, Momon or Albedo. It works on the
-//    rest of the Great Tomb of Nazarick.
+//  - Whom: anyone who is not another player's, nor already yours. Never Ainz, Momon or Albedo, nor anyone with a
+//    World Item equipped. It works on the rest of the Great Tomb of Nazarick, and
+//    trying it on one of them makes you the Tomb's enemy there and then (the owner's rule).
 //  - The roll (this game's own numbers): 60%, one more for every level the wearer has over them (or one less for every
 //    level under), one more for every point of the wearer's Charisma over 10; never under 10% nor over 95%.
 //  - Once: the power is spent by trying, whether it takes or not, and the dress never does this again (its Downfall in
@@ -20,7 +21,6 @@ export const DRESS = 'downfall_castle';
 export const SPENT = 'downfall.mind'; // S.flags: shared by everyone in an online world, as the dress itself is
 export const NEVER = new Set(['ainz', 'momon', 'albedo']);
 export const BASE = 0.6, LEAST = 0.1, MOST = 0.95;
-export const FAVOR_LOST = 50; // what the Tomb holds against you for one of its own (when it fails, or when it ends)
 
 export const wearerOf = (chars) => (chars || []).find((c) => c && rootOf(c.equip?.body) === DRESS) || null;
 export const spent = (S) => !!S.flags?.[SPENT] || !!S.player?.mindSpent;
@@ -59,7 +59,7 @@ export function asIs(o) {
 
 // Why the party's wearer can't try it on this one now, if anything: null (they can), true (never offered), or words.
 // W: { id, name, n (their record in the world, if they have one), tomb (their id in the Tomb, if they are its) }
-export function barred(S, W, { room = true, me = null, hired = false } = {}) {
+export function barred(S, W, { room = true, me = null, hired = false, shielded = () => false } = {}) {
   const n = W.n, id = W.tomb || W.id;
   if (NEVER.has(id) || NEVER.has(W.id)) return `it has no hold on ${W.name}`;
   if (minded(S, id) || S.companions?.[W.id] && (S.party || []).includes(W.id)) return true;
@@ -68,5 +68,6 @@ export function barred(S, W, { room = true, me = null, hired = false } = {}) {
     if (n.guildNPC || n.lairNPC || n.lairAt || (n.romance || 0) >= 3 || n.role === 'tenant') return true; // yours already, or another player's
     if (n.inParty || hired || S.teamUp?.ids?.includes(n.id) || (n.fellow && n.fellow !== me)) return true; // travelling with someone
   }
+  if (shielded()) return `the World Item ${W.name} has on turns it aside`;
   return room ? null : 'your party has no room';
 }

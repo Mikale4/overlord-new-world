@@ -368,7 +368,8 @@ export class Game {
     else if (this.mode === 'stage') this.stage?.update(dt);
     else if (this.mode === 'trial') this.ui.trial?.update(dt); // a mentor's test (ui/trials/frame.js)
     else if (this.mode === 'battle') {
-      this.keepWorldHidden(); this.battleView.update(dt); this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 4); this.envUpdate(dt);
+      this.keepWorldHidden(); if (this.battle?.meta?.spectate?.you === 'sit') animate(this.player.model, dt, 'sit');
+      this.battleView.update(dt); this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 4); this.envUpdate(dt);
       // in a co-op world the clock goes on through your battles (what the hours bring waits until it is over)
       if (this.S?.coop) this.advanceTime(dt * this.coopScale(), { realtime: true, noTick: true });
     }
@@ -2207,14 +2208,30 @@ export class Game {
   // put a second copy of anyone on the field.
   keepWorldHidden() {
     if (this.signs) this.signs.root.visible = false; // what a mentor has you looking for (game/signs.js)
-    // watching a bout from the stands, you are in the crowd, not on the field (a bout of yours, the Ranked Ladder's:
-    // your four are on the field, and you are not seen apart from them, as in any fight)
-    const sp = this.battle?.meta?.spectate;
-    if (this.player.model && (!sp || sp.play)) this.player.model.visible = false;
+    // watching a bout from the stands, you are in the crowd, not on the field (spectate.you, clearFloor: a bout of
+    // yours, the Ranked Ladder's, has your four on the field, and you are not seen apart from them, as in any fight)
+    if (this.player.model && !this.battle?.meta?.spectate?.you) this.player.model.visible = false;
     for (const e of this.hidden || []) if (e.model) {
       e.model.visible = false;
       if(e.quarryModel) this.entities.clearHunt(e);
     }
+  }
+  // The floor is cleared for a bout you watch: nobody of the world stands on it or beside it but the two sides, and the
+  // crowd in the stands stays to watch it with you. inBout: the people of the world who are the fighters. team: your own
+  // companions and your horse are out of the picture for the length of it, wherever they were put (#417: they stood on
+  // the sand among other people's fights). They stay in a scene of the story that has you all look on from a place of
+  // your own (o.mid). You are seen only when you are not on the floor yourself: 'sit' in a seat of an arena.
+  clearFloor(battle, y, inBout, team, seated) {
+    const G = battle.grid, on = (p) => p.y <= y + 1.5 && Math.abs(p.x - (G.ox + G.w / 2)) < G.w / 2 + 3 && Math.abs(p.z - (G.oz + G.h / 2)) < G.h / 2 + 3;
+    const sp = battle.meta?.spectate;
+    this.hidden = [];
+    for (const e of this.entities.list) {
+      if (!inBout.has(e) && !(team && (e.kind === 'comp' || (sp && e.kind === 'horse'))) && (e.scenery || !on(e.body.pos))) continue;
+      e.model.visible = false; e.battleHidden = true; this.hidden.push(e);
+    }
+    const you = sp && !sp.play ? (seated ? 'sit' : !on(this.player.body.pos)) : false;
+    if (sp) sp.you = you;
+    this.player.model.visible = !!you;
   }
   // Walking is slower and quieter than running: monster groups take longer to notice you (game/entities.js).
   toggleWalk() {
@@ -3073,14 +3090,9 @@ export class Game {
     this.battleCut = null;
     if (!b.coop?.watch) this.saviorLent = this.saviorLend(); // (game/coopbattle.js settle brings back what it grew)
     this.input.clearMove();
-    const G = b.grid;
-    this.hidden = [];
-    for (const e of this.entities.list) {
-      const dx = e.body.pos.x - (G.ox + G.w / 2), dz = e.body.pos.z - (G.oz + G.h / 2);
-      if (e.scenery) continue;
-      if (Math.abs(dx) < G.w / 2 + 3 && Math.abs(dz) < G.h / 2 + 3) { e.model.visible = false; e.battleHidden = true; this.hidden.push(e); }
-    }
-    this.player.model.visible = !!b.meta?.spectate; // (in your seat at a Ranked bout of theirs)
+    // (your own are in the fight already, or, when you only watch, not in it at all; you are in your seat at a Ranked
+    // bout of theirs)
+    this.clearFloor(b, Infinity, new Set(), true, !!b.meta?.arena);
     this.ui.hideHUD();
     if (!b.coop?.watch) this.S.stats.battles++;
     this.battleView.start(b, { resume: true });
@@ -5870,10 +5882,16 @@ export class Game {
     p.y = this.world.surfaceY(Math.floor(p.x), Math.floor(p.z), at.y ?? p.y, 4, 8) ?? this.world.surfaceY(Math.floor(p.x), Math.floor(p.z));
     if (yaw != null) this.player.yaw = yaw;
     this.player.body.vel = { x: 0, y: 0, z: 0 };
+    // (the figures are moved with the bodies: a fight that starts at once stops the world being drawn afresh, and
+    // would leave them where they stood before: #417)
+    const moved = (m, a, b) => { if (m?.position) { m.position.x += b.x - a.x; m.position.y += b.y - a.y; m.position.z += b.z - a.z; } };
+    moved(this.player.model, from, p);
+    if (yaw != null && this.player.model?.rotation) this.player.model.rotation.y = yaw;
     for (const [i, e] of [...this.entities.comp.values()].entries()) {
       if (this.S.companions[e.compId]?.waitAt) continue;
-      const a = i * 1.3 + 2, x = p.x + Math.sin(a) * 1.6, z = p.z + Math.cos(a) * 1.6;
+      const a = i * 1.3 + 2, x = p.x + Math.sin(a) * 1.6, z = p.z + Math.cos(a) * 1.6, was = { x: e.body.pos.x, y: e.body.pos.y, z: e.body.pos.z };
       e.body.pos.x = x; e.body.pos.z = z; e.body.pos.y = this.world.surfaceY(Math.floor(x), Math.floor(z), p.y, 3, 6) ?? p.y; e.body.vel = { x: 0, y: 0, z: 0 };
+      moved(e.model, was, e.body.pos);
     }
     this.horseAlong(from, o);
   }
@@ -6069,15 +6087,7 @@ export class Game {
     this.battle = battle;
     this.mode = 'battle';
     this.input.clearMove();
-    // the floor is cleared for the bout; the crowd in the stands stays to watch it with you
-    this.hidden = [];
-    const inBout = new Set([...a, ...b].map((u) => u.ent).filter(Boolean));
-    for (const e of this.entities.list) {
-      if (inBout.has(e)) { e.model.visible = false; e.battleHidden = true; this.hidden.push(e); continue; }
-      if (e.scenery || e.body.pos.y > mid.y + 1.5) continue;
-      const dx = e.body.pos.x - (grid.ox + grid.w / 2), dz = e.body.pos.z - (grid.oz + grid.h / 2);
-      if (Math.abs(dx) < grid.w / 2 + 3 && Math.abs(dz) < grid.h / 2 + 3) { e.model.visible = false; e.battleHidden = true; this.hidden.push(e); }
-    }
+    this.clearFloor(battle, mid.y, new Set([...a, ...b].map((u) => u.ent).filter(Boolean)), !o.mid, here && !!seat);
     this.ui.hideHUD();
     this.battleView.start(battle, o.battle ? { resume: true } : {});
     // the camera starts from your side of the floor

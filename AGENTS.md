@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Your team is out of the picture while you watch a bout (#417).** The owner, with a picture of a live Ranked Ladder
+  match: "There's a visual bug that shows my team while I'm spectating two teams fight in arena." placePlayer moved the
+  bodies of you and your companions to the seats, but the world is not drawn afresh in a battle, so their figures stayed
+  on the sand where you had stood, and the clearing of the floor (by where the bodies are) passed them over. Now
+  placePlayer moves the figures with the bodies, and Game.clearFloor (spectateBout and coopEnterBattle both) hides your
+  companions and your horse for the length of any bout you watch or play from the ladder, wherever they are. Story scenes
+  with a place of their own (o.mid) keep them beside you. You are drawn sitting in your seat (spectate.you 'sit'), and
+  not at all when the bout is fought where you stand. Test: tests/arena.test.mjs, the last one.
 - **End goals for who you make (#414).** The owner, of the commission form: "it kind of like puts him at 100, and then
   like auto clicks all the classes. Listen, it doesn't need to be doing that ... It should show all of the base classes
   that me and any other NPC in my guild or party has unlocked ... well, what's your end goal ... you got to pick each true

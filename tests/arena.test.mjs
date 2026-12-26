@@ -802,3 +802,42 @@ test('the champion fights every day and comes back stronger from every bout: lev
   }
 });
 const A_isBeast = (id) => ARN.ARENAS[id].champion.kind === 'beast';
+
+// #417 "There's a visual bug that shows my team while I'm spectating two teams fight in arena."
+test('your team is out of the picture while you watch a bout, and back when it ends', () => {
+  const at = (x, y, z) => ({ x, y, z, set(a, b, c) { Object.assign(this, { x: a, y: b, z: c }); } });
+  const A = world.plan.meta.arena, F = A.fight, run = (id, o = {}) => {
+    const g = makeGame(), stood = { x: F.x + 0.5, y: F.y, z: F.z + 8.5 };
+    Object.assign(g.player.body.pos, stood);
+    g.player.model = { visible: true, position: at(stood.x, stood.y, stood.z), rotation: { y: 0 } };
+    const put = (kind, x, z, more = {}, y = F.y) => { const e = { kind, model: { visible: true, position: at(x, y, z), rotation: { y: 0 } }, body: { pos: { x, y, z } }, ...more }; g.entities.list.push(e); return e; };
+    const team = ['frieren', 'rudeus', 'traptrick'].map((id, i) => { const e = put('comp', F.x + i, F.z + 9.5, { compId: id }); g.entities.comp.set(id, e); return e; });
+    // (the regulars in the stands, who watch it with you)
+    const fan = put('npc', F.x, F.z + 15.5, { npcId: 'fan' }, F.y + 6);
+    let done = 0;
+    g.spectateBout(id, [{ kind: 'beast', mid: 'ogre', name: 'A', lvl: 5 }], [{ kind: 'beast', mid: 'goblin', name: 'B', lvl: 5 }], { title: 'T', onDone: () => done++, ...o });
+    assert.equal(g.mode, 'battle');
+    g.keepWorldHidden();
+    return { g, team, fan, stood, end: () => { g.endSpectate(g.battle); return done; } };
+  };
+  // from a seat of the arena you are in: your team is not drawn; you are, sitting in the stands
+  const a = run('erantel');
+  assert.deepEqual(a.team.map((e) => [e.model.visible, e.battleHidden]), [[false, true], [false, true], [false, true]]);
+  assert.equal(a.fan.model.visible, true, 'the crowd stays');
+  const me = a.g.player, sat = a.g.battle.meta.spectate.you;
+  assert.equal(sat, 'sit');
+  assert.equal(me.model.visible, true);
+  assert.ok(me.body.pos.y > F.y + 1.5, 'up in the stands');
+  for (const k of ['x', 'y', 'z']) assert.ok(Math.abs(me.model.position[k] - me.body.pos[k]) < 1e-6, `your figure is in the seat, not where you stood (${k})`);
+  assert.equal(a.end(), 1);
+  assert.ok(a.team.every((e) => e.model.visible && !e.battleHidden) && me.model.visible, 'everyone is back');
+  for (const e of a.team) for (const k of ['x', 'y', 'z']) assert.ok(Math.abs(e.model.position[k] - e.body.pos[k]) < 1e-6, 'and drawn where they are');
+  // a match of another arena, fought where you stand: neither you nor your team in the middle of it
+  const b = run(null);
+  assert.ok(b.team.every((e) => !e.model.visible));
+  assert.equal(b.g.player.model.visible, false);
+  b.end(); assert.ok(b.g.player.model.visible && b.team.every((e) => e.model.visible));
+  // your own Ranked bout: your four are on the sand already, so no second copy of any of them
+  const c = run('erantel', { play: true });
+  assert.ok(c.team.every((e) => !e.model.visible) && !c.g.player.model.visible);
+});

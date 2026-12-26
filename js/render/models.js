@@ -1,3 +1,7 @@
+import {cityModel} from './erantel.js';
+import {isSwordMember,swords} from './swords.js';
+import {household} from './pleiades.js';
+import {brain} from './brain.js';
 import {nabe} from './nabe.js';
 import {king} from './kingForms.js';
 import {entoma} from './entoma.js';
@@ -5,7 +9,7 @@ import {entoma} from './entoma.js';
 import { newArmClassic } from './newarms.js';
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
-import { buildFolk, rigFolk, rigTrapTrick, FOLK_S, raceHair, BREW_COL, signatureMesh, clearFolkCache, scabbardMesh } from './folk.js';
+import { buildFolk, rigFolk, rigTrapTrick, FOLK_S, raceHair, BREW_COL, signatureMesh, clearFolkCache } from './folk.js';
 import { SIGNATURE, SIG_OPTS } from './signature.js';
 import { BODIES, bodyFor } from '../data/bodies.js';
 import { BODY_OPTS, evolvedLook } from './evolve.js';
@@ -847,6 +851,12 @@ export function animate(model, dt, state, speed = 1) {
   const t = u.t;
   if (u.act) { u.act.t += dt; if (u.act.t > u.act.dur) u.act = null; }
   const act = u.act;
+  if (u.solution) {
+    const {gel,hands,reveal}=u.solution;
+    gel.visible=reveal || !!act && ['cast','attack','punch','slash','channel'].includes(act.type);
+    for (const hand of hands) hand.visible=gel.visible;
+    gel.rotation.x=.06*Math.sin(t*4);
+  }
   if(u.entoma?.maw.visible)u.entoma.legs.forEach((leg,i)=>{leg.rotation.x=.055*Math.sin(3*t+i)+(act?.dur ? .38*Math.sin(Math.PI*act.t/act.dur):0);});
   if (u.flash > 0) { u.flash -= dt; for (const m of matsOf(model)) { m.emissive.setRGB(Math.max(0, u.flash) * 3, Math.max(0, u.flash) * 0.6, Math.max(0, u.flash) * 0.6); if (u.flash <= 0) m.emissive.setRGB(u.glow?.[0] || 0, u.glow?.[1] || 0, u.glow?.[2] || 0); } }
   if(R.kind==='gel'){
@@ -909,6 +919,17 @@ export function animate(model, dt, state, speed = 1) {
     return;
   }
   const moving = state === 'walk' || state === 'run';
+  if (u.swords) {
+    const armed=state==='ready'||state==='hit'||!!act||(moving&&!!u.swords.armed);
+    u.swords.armed=armed;
+    for(const m of u.swords.travel)m.visible=!armed;
+    for(const m of u.swords.combat)m.visible=armed;
+  }
+  if (u.brain) {
+    const drawn = !!act || state === 'ready' || state === 'hit' || (u.brain.battle && moving);
+    u.brain.sword.visible = drawn;
+    u.brain.grip.visible = !drawn;
+  }
   if (u.nabe) u.nabe.pony.rotation.x = .05 + (moving ? .18 + .09*Math.sin(8*t) : .035*Math.sin(2*t));
   const f = state === 'run' ? 12 : 7.5;
   // in a skirt to the floor or to mid-calf, shorter steps and a softer knee, and the skirt swells out front and back with
@@ -925,7 +946,7 @@ export function animate(model, dt, state, speed = 1) {
   R.legL.rotation.z = ride ? 0.36 * (R.mirror ? -1 : 1) : 0; R.legR.rotation.z = ride ? -0.36 * (R.mirror ? -1 : 1) : 0;
   R.hips.position.y = R.legLen * S * (seated || ride ? 0.55 : 1) + (moving ? Math.abs(Math.cos(t * f)) * 0.03 : Math.sin(t * 2) * 0.004);
   let al = -sw * 0.8, ar = sw * 0.8, alz = 0.06, arz = -0.06, tx = moving ? 0.06 : 0, ty = 0, dip = 0, lean = 0, headX = 0;
-  const wpn = HELD_AS[u.weapon] || u.weapon || 'none'; // a standard is carried and swung like a spear; a pair of daggers is a dagger in each hand
+  const wpn = (u.brain && !u.brain.sword.visible) || (u.swords?.combat.length && !u.swords.armed) ? 'none' : u.holdAs || HELD_AS[u.weapon] || u.weapon || 'none'; // a standard is carried and swung like a spear; a pair of daggers is a dagger in each hand
   const fists = wpn === 'none' || wpn === 'fist';
   if (state === 'swim') { al = -2.6 + Math.sin(t * 4) * 0.5; ar = -2.6 - Math.sin(t * 4) * 0.5; }
   if (state === 'ready' && !moving) {
@@ -1026,7 +1047,7 @@ export function animate(model, dt, state, speed = 1) {
   // would drag along the ground)
   const TWO = wpn === 'greatsword' || wpn === 'flamberge' || wpn === 'greataxe' || wpn === 'twin';
   const calm = !act && state !== 'ready' && state !== 'hit' && state !== 'swim' && !lying;
-  const carry = calm && TWO && !!R.shinL && !u.sheath;
+  const carry = calm && TWO && !!R.shinL;
   if (carry) { ar = -0.32; arz = -0.24; if (wpn === 'twin') { al = ar; alz = -arz; } }
   // A spear, halberd or standard at rest stands on its butt by the foot, the fist out in front of the shoulder,
   // so the shaft clears the arm. (Hanging straight down from a dropped hand it ran up inside the arm, and up
@@ -1060,6 +1081,7 @@ export function animate(model, dt, state, speed = 1) {
   const mx = R.mirror ? -1 : 1;
   if (act?.left) { [al, ar] = [ar, al]; [alz, arz] = [-arz, -alz]; } // a blow with the off hand: the arms trade places
   R.armL.rotation.x = al; R.armR.rotation.x = ar; R.armL.rotation.z = alz * mx; R.armR.rotation.z = arz * mx;
+  if (R.poleOut) R.armR.rotation.y = poleRest ? -R.poleOut * -mx : 0; // (a pole at rest is held out to the side, clear of the face)
   if (R.splay) { R.armL.rotation.z += R.splay; R.armR.rotation.z -= R.splay; } // (Trap Trick's arms clear her skirt)
   R.torso.rotation.x = state === 'hit' && !act ? -0.25 : tx;
   R.torso.rotation.y = ty * mx;
@@ -1110,9 +1132,8 @@ export function animate(model, dt, state, speed = 1) {
     if (act?.left) [el, er] = [er, el];
     R.shinL.rotation.x = kl; R.shinR.rotation.x = kr; R.foreL.rotation.x = el; R.foreR.rotation.x = er;
   }
-  // (Momon's great blades on his back, Brain's katana at his hip: put away when there is no fight, out when there is)
-  if (u.sheath) { const away = (calm && !lying) || state === 'sleep'; u.sheath.on.visible = away; for (const h of u.sheath.off) h.visible = !away; }
-  holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest);
+  holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest, lying);
+  if (R.sling && calm) R.rHand.rotation.y = .55 * mx;
   if (pole && R.rWeapon) {
     const swing = act && (act.type === 'attack' || act.type === 'slash' || act.type === 'smash'), k = act ? 1 : Math.min(1, dt * 10);
     // on a walk it is set down ahead, passed, and lifted to be set down again, a stride with each step of the far foot
@@ -1139,7 +1160,8 @@ export function animate(model, dt, state, speed = 1) {
   // both hands on a two-handed weapon in a fight: the left fist closes on the grip below the right
   // (a spear or halberd held at the ready keeps its butt at the right hip; everything else is swung from the middle)
   // (raised overhead it goes up over the right shoulder, not through the head)
-  if (twoGrip) { const pole = wpn === 'spear' || wpn === 'halberd'; gripWithBoth(model, R, GRIP2[wpn], !(pole && !act), wpn === 'gun' || (pole && (!act || act.type === 'thrust')), over, aim, aimW); }
+  if (twoGrip) { const pole = wpn === 'spear' || wpn === 'halberd'; gripWithBoth(model, R, GRIP2[wpn], !(pole && !act), (wpn === 'gun' && !guard) || (pole && (!act || act.type === 'thrust')), over, aim, aimW); }
+  if (dip && !lying && !moving && !seated && !ride && state !== 'swim' && state !== 'kneel' && R.shinL && R.mirror) dip = plantFeet(R, dip);
   R.hips.position.y -= dip;
   R.body.rotation.z = lean;
   R.head.rotation.x = headX;
@@ -1189,13 +1211,53 @@ function animateHorror(R, t, dt, state, act) {
   R.body.position.y = (R.lieY || 0) * f + (moving && !lying ? Math.abs(Math.sin(ph)) * 0.05 : 0);
 }
 
+// In a stance or a blow the weight goes down by `dip`: the knees take it, and both feet stay on the floor. The leg in
+// front bends with its foot flat, the one behind goes up on its toes. In a long skirt or robe the stance is a small one,
+// so nothing comes out through the cloth. Returns how far the hips really go down.
+const STANCE = { long: [0.17, 0.1], dress: [0.26, 0.16] };
+function plantFeet(R, dip) {
+  if (!R.sole) {
+    // the thigh, the shin to the sole, and how far the toes reach, from the figure as it is built
+    let thigh = 0, sole = 0, toe = 0;
+    for (let o = R.shinL; o && o !== R.legL; o = o.parent) thigh -= o.position.y;
+    sole = R.legLen * S + R.legL.position.y - thigh;
+    R.shinL.traverse((o) => { // (the foot's own reach: a knee plate stands further out than the toes)
+      if (!o.isMesh) return;
+      const P = o.geometry.attributes.position;
+      for (let i = 0; i < P.count; i++) if (o.position.y + P.getY(i) * o.scale.y < -sole + 0.04) toe = Math.max(toe, o.position.z + P.getZ(i) * o.scale.z);
+    });
+    R.sole = { thigh, sole, toe };
+  }
+  const { thigh, sole, toe } = R.sole;
+  if (!(thigh > 0.02 && sole > 0.02)) return dip;
+  const skirt = R.skirt && STANCE[R.skirtK], front = skirt ? skirt[0] : 0.8;
+  if (skirt) R.skirt.scale.set(1.04, 1, 1.12);
+  const low = Math.min(R.legL.rotation.x, R.legR.rotation.x, 0), a = Math.min(front, Math.max(-low, Math.acos(Math.max(-1, 1 - dip / thigh))));
+  const down = thigh * (1 - Math.cos(a)), hip = thigh + sole - down;
+  for (const [leg, shin] of [[R.legL, R.shinL], [R.legR, R.shinR]]) {
+    if (leg.rotation.x <= 0) { leg.rotation.x = -a; shin.rotation.x = a; continue; }
+    const b = leg.rotation.x = Math.min(leg.rotation.x, skirt ? skirt[1] : 1), want = hip - thigh * Math.cos(b), reach = (k) => sole * Math.cos(b + k) + toe * Math.sin(b + k);
+    const peak = Math.max(0, Math.atan2(toe, sole) - b); // (the knee at which this leg is longest, up on its toes)
+    let lo = 0, hi = peak; const up = reach(0) <= want;
+    if (reach(peak) <= want) lo = peak; else { if (!up) { lo = peak; hi = 1.7; } for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if ((reach(m) < want) === up) lo = m; else hi = m; } }
+    shin.rotation.x = hi;
+  }
+  return down;
+}
+
 // How the fist turns what it holds, given how the arm is posed (tot*: the arm's whole pitch, shoulder, elbow
 // and torso, so a turn of -tot undoes it). A staff stands on its butt at rest, leans its head at the foe in a fight
 // and is brought down with both hands (poleHand); bows stay upright; a spear stands upright at rest and
 // is levelled at the foe in a fight; a wand points at the foe, and levels as it casts;
 // shouldered two-handers lie back over the shoulder; other weapons hang point down at rest.
-function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest) {
+function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest, lying) {
   if (!R.rHand) return;
+  if (lying && R.mirror) { // asleep or dead: what they hold lies along the ground beside them, not standing up out of the hand
+    const turn = Math.PI / 2;
+    R.rHand.rotation.set(turn - R.torso.rotation.x - ar - er, 0, 0);
+    if (R.twin) R.lHand.rotation.set(turn - R.torso.rotation.x - al - el, 0, 0);
+    return;
+  }
   const tor = R.torso.rotation.x, totR = ar + er + tor, totL = al + el + tor;
   const type = act?.type, swing = type === 'attack' || type === 'slash' || type === 'smash';
   let wr = calm ? REST_TILT[wpn] || 0 : 0, wl = null;
@@ -1225,7 +1287,7 @@ function poleHand(R, tilt, k) {
 }
 // What can be stabbed with, and what can be parried with.
 const STABS = new Set(['sword', 'katana', 'greatsword', 'flamberge', 'rapier', 'dagger', 'twin', 'fans']);
-const PARRY = new Set([...STABS, 'axe', 'mace', 'club', 'holy', 'hammer', 'scepter', 'greataxe', 'staff', 'spear', 'halberd', 'wand']);
+const PARRY = new Set([...STABS, 'axe', 'mace', 'club', 'holy', 'hammer', 'scepter', 'greataxe', 'staff', 'spear', 'halberd', 'wand', 'gun']);
 const _qg = new THREE.Quaternion(), _ma = new THREE.Matrix4(), _vx = new THREE.Vector3(), _vy = new THREE.Vector3(), _vz = new THREE.Vector3();
 // How a parrying weapon sits against the body: up and across the front toward the side `sx`, its edge at the foe.
 function parryTurn(q, sx) {
@@ -1340,6 +1402,7 @@ export function playAction(model, type, dur = 0.5, o = {}) { model.userData.act 
 export function attackAnim(model) {
   const w = model.userData.weapon;
   if (model.userData.rig?.kind !== 'humanoid') return 'attack';
+  if (model.userData.strike) return model.userData.strike;
   if (!w || w === 'none' || w === 'fist') return 'punch';
   if (w === 'spear' || w === 'banner' || w === 'dagger' || w === 'twin_dagger' || w === 'rapier' || w === 'javelin') return 'thrust';
   if (w === 'club' || w === 'mace' || w === 'holy' || w === 'hammer' || w === 'greataxe' || w === 'flamberge' || w === 'axe' || w === 'halberd' || w === 'scepter') return 'smash';
@@ -1673,6 +1736,18 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
+  if (['gazef','climb','nfirea','clementine','khajit'].includes(name)) {
+    const spec=PRESETS[name] || {sex:'m',weapon:'none'};
+    return cityModel(classicHumanoid({race:'human',sex:spec.sex,armor:'cloth',weapon:'none'}),name,spec,Grid,cached,S/4);
+  }
+  if (isSwordMember(name)) return swords(classicHumanoid({race:'human',armor:'cloth',weapon:'none'}),name,Grid,cached,S/4);
+  if(name==='cz')name='shizu';
+  if(name==='solution_dress')return presetModel('solution',{...o,disguise:true});
+  if (['yuri','lupusregina','shizu','solution','sebas'].includes(name)) {
+    const spec=PRESETS[name];
+    return household(classicHumanoid({race:'human',sex:spec.sex,armor:'cloth',weapon:'none',scale:spec.scale || (name==='sebas'?1.06:.95)}),name,spec,o,Grid,cached,S/4);
+  }
+  if (name === 'brain') return brain(classicHumanoid({...PRESETS.brain, weapon:'none'}), !!o.battle, Grid, cached, S/4);
   if (name === 'nabe' || name === 'narberal') return nabe(classicHumanoid({race:'human',sex:'f',armor:'cloth',weapon:'none',scale:.9}), name === 'narberal', !!o.battle, Grid, cached, S/4);
   if (['ainz','ainz_unmasked','ainz_warrior','momon'].includes(name)) {
     const spec = {...PRESETS[name], ...o.look};
@@ -1703,21 +1778,8 @@ export function presetModel(name, o = {}) {
   if (FIELD_PROPS[name]) return fieldProp(name);
   const p = PRESETS[name] || PRESETS.bandit;
   const m = humanoid(randomLook(o.seed || name, o.look?.race || p.race, { ...p, ...o.look }));
-  return name === 'brain' ? wearKatana(m) : m;
-}
-// Brain's katana rides in its scabbard at his left hip, edge up, and is only in his hands when there is a fight (animate).
-function wearKatana(m) {
-  const u = m.userData, R = u.rig, w = R?.rWeapon;
-  if (u.weapon !== 'katana' || !w || u.spec?.sig) return m; // (the classic blocky body, or a blade with a look of its own: in the hand)
-  const side = new THREE.Group(), in_ = w.clone(); delete in_.userData.wfx;
-  let mat = u.mat; w.traverse((o) => { if (o.isMesh) mat = o.material; });
-  side.add(scabbardMesh(mat), in_);
-  side.position.set(5.2 * FOLK_S, 3 * FOLK_S, 3 * FOLK_S); side.rotation.set(Math.PI - 0.42, 0, 0);
-  R.hips.add(side);
-  u.sheath = { on: in_, off: [w] };
   return m;
 }
-
 // Rudeus and his Magic Armor (MK I, II, III, Zero): with Detailed models on, built over the detailed body like everyone
 // else (render/greyvox.js); with them off, or if that build fails, the classic models below (greyModel).
 function greyPreset(name, suit) {

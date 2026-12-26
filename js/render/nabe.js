@@ -1,3 +1,4 @@
+import {tailor,rightHanded,inSkirt} from './tailor.js';
 // Narberal's two identities share a face and ponytail. Coordinates in quarter blocks.
 import { Mesh } from '../../vendor/three/three.module.min.js';
 import { oval, strand } from './voxelShapes.js';
@@ -154,7 +155,8 @@ function leg(g,maid){
 }
 export function nabe(root,maid,battle,Grid,cached,cell){
   const u=root.userData,R=u.rig,armor=maid&&battle;
-  function part(j,key,draw){
+  const part=tailor(R,meshPart,'nabe',cell);
+  function meshPart(j,key,draw){
     const geo=cached('nabe:'+key,()=>{
       const g=new Grid();draw(g);return g.geometry(-.5,0,-.5,cell,true);
     });
@@ -164,24 +166,25 @@ export function nabe(root,maid,battle,Grid,cached,cell){
     for(const m of [...j.children])if(m.isMesh)j.remove(m);
   part(R.head,'head'+maid,g=>head(g,maid));
   const pony=part(R.head,'tail',tail);
-  pony.position.set(0,28*cell,-12*cell);
+  pony.position.set(0,27*cell,-11*cell);
   u.nabe={pony,maid,battle};
   part(R.torso,'bodice'+maid+armor,g=>bodice(g,maid,armor));
-  if(maid)part(R.hips,'skirt'+armor,g=>skirt(g,armor));
-  else part(R.torso,'cloak'+battle,g=>cloak(g,battle));
+  inSkirt(R,maid?part(R.hips,'skirt'+armor,g=>skirt(g,armor)):part(R.torso,'cloak'+battle,g=>cloak(g,battle)),'long');
   for(const s of sides){
     const limb=s<0?R.armL:R.armR;
-    limb.position.x=s*18*cell;
     part(limb,'arm'+s+maid+armor,g=>arm(g,s,maid,armor));
     part(s<0?R.legL:R.legR,'leg'+maid,g=>leg(g,maid));
   }
   if(maid){
     u.weapon='wand';u.metal='mithril';
-    part(R.rHand,'wand',g=>{
-      g.box(-1,-5,4,1,16,6,shade);
-      oval(g,0x868bd9,0,17,5,2);
-    }).userData.wfx='main';
+    const rod=part(R.rHand,'wand',g=>{
+      g.box(-1,-7,-1,1,16,1,shade);
+      oval(g,0x868bd9,0,17,0,2);
+    });
+    rod.userData.wfx='main';rod.rotation.x=Math.PI/2;
   }
+  else{u.holdAs='wand';u.strike='cast';} // as Nabe the blade stays at the belt: spells from the open hand (models.js animate, attackAnim)
+  rightHanded(R);
   u.height=126*cell*R.scale;
   return root;
 }

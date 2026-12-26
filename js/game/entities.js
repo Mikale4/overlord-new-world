@@ -1,3 +1,4 @@
+import {isSwordMember} from '../render/swords.js';
 import {greyratLook} from '../data/greyrat.js';
 // Things that move in the world: embodied NPCs following their routines, monster packs, companions.
 import { brainOnHill } from '../sim/mentorhomes.js';
@@ -25,6 +26,7 @@ import { LOCATIONS, groupGone, questReady, soughtMonsters } from '../sim/quests.
 import * as CT from '../sim/contracts.js';
 import * as DF from '../rpg/difficulty.js';
 import { RNG, hashStr, clamp } from '../core/math.js';
+import { orderFor } from '../data/named_days.js';
 import { hourOf, dayOf, isNight } from '../sim/time.js';
 import { REGIONS } from '../data/regions.js';
 import { isOpaque, B, BLOCKS } from '../data/blocks.js';
@@ -126,6 +128,7 @@ export const bodyWith = (c, cls) => ({ ...c, equip: { ...c.equip, ...dressFor(c,
 export function modelForChar(c, field = false) {
   if (field && outAsDragon(c)) return humanoid(dragonOf(c));
   if(c.id==='rudeus') return presetModel(greyratLook(totalLevel(c)));
+  if (!c.preset && !c.form && (isSwordMember(c.id)||c.id==='nfirea')) return presetModel(c.id);
   if (c.preset) return presetModel(c.preset, { seed: c.id, look: { sex: c.sex } }); // someone of the story, in their own likeness
   if (c.drawn) return modelForNPC(c.drawn); // (one of the Tomb's residents, under your control: rpg/mind.js)
   if (c.form || c.monster) return presetModel(c.form || MONSTERS[c.monster]?.model || 'bandit', { seed: c.id, look: c.form === 'golem' || c.form === 'homunculus' || c.form === 'imp' || c.form === 'wisp' ? {} : { sex: c.sex } });
@@ -136,6 +139,7 @@ export function modelForChar(c, field = false) {
 export const worldLook = (n) => randomLook(n.id, n.race || 'human', { sex: n.sex, ...(n.look || {}) });
 // c: their record as one of yours, if they are (their body follows their racial classes).
 export function modelForNPC(n, c = null) {
+  if (!n.preset && (isSwordMember(n.id)||n.id==='nfirea')) return presetModel(n.id);
   if (n.preset) return presetModel(n.preset, { seed: n.id, look: n.look });
   const L = n.look || {}, evo = c ? evolvedBody(c) : null;
   return humanoid({ ...randomLook(n.id, n.race || 'human', { sex: n.sex, ...L }), ...(evo ? { evo, ...(c.element ? { element: c.element } : {}) } : {}) });
@@ -175,6 +179,26 @@ export class Entities {
     this.scene.add(model);
     this.list.push(e);
     return e;
+  }
+  // World appearances follow the same orders as the Ninth Floor rota.
+  // BattleView builds its own combat model, even during an undercover trip.
+  syncSolution(e) {
+    const S = this.g.S, day = dayOf(S.t), old = e.model;
+    if (old.userData.orderDay === day) return;
+    const task = orderFor('solution', day, S.arcsDone)?.task.id;
+    const dress = task === 'road' || task === 'capital';
+    if (old.userData.solutionDress !== dress) {
+      const next = presetModel('solution', { disguise: dress });
+      next.position.copy(old.position);
+      next.quaternion.copy(old.quaternion);
+      next.scale.copy(old.scale);
+      next.visible = old.visible;
+      this.scene.remove(old);
+      disposeModel(old);
+      this.scene.add(next);
+      e.model = next;
+    }
+    e.model.userData.orderDay = day;
   }
   clearHunt(e) {
     if(!e?.quarryModel) return;
@@ -1228,6 +1252,7 @@ export class Entities {
     lodBudget(2);
     const V = this.g.cine?.eye || P; // in a cutscene, near and far are from where the camera is
     for (const e of this.list) {
+      if (e.model.userData.solutionDress !== undefined) this.syncSolution(e);
       const dist = Math.hypot(e.body.pos.x - V.x, e.body.pos.z - V.z), m = e.model;
       const show = dist < Q.drawPeople && !e.battleHidden && !e.sceneHidden;
       m.visible = show; m.matrixWorldAutoUpdate = show;

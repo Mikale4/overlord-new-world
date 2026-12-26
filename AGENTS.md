@@ -36,6 +36,7 @@ Nazarick, lairs, a guild, accounts and online co-op.
 ### Story and canon rules (strict; full text in EXPANSION.md)
 
 - No official character designs. Don't push any figure closer to the official artwork.
+- For character redesigns, follow the approved articulated models in js/render/tailor.js. Match the folk rig’s slender proportions, elbow and knee pivots, hand grips and voxel detail. Preserve distinctive faces, clothing and equipment from supplied references. Check movement and compare original and revised models at the same scale from front, three-quarter, side and back.
 - New figures are this game's own. A look the story doesn't establish is not guessed.
 - Facts come only from the story, and only where it establishes them. Anything else is marked unknown or invented.
 - Everything is written in this game's own words. Nothing is quoted from the novels or the anime.
@@ -126,15 +127,26 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The redrawn story figures, checked and mended (#419).** The owner: "Check models for all battle maids, momon, ainz,
+  sebas, brain, climb, gazef, clementine, khajiit, swords of darkness group. make sure they visually look correct and
+  function correctly (visually) in battle and so on." The designs stay as they are; what was wrong was how they are worn
+  and moved. `render/tailor.js` now has the shared parts, and every figure drawn with `tailor` must use them:
+  `rightHanded(R)` LAST (they are drawn with the weapon at +x; this makes them right-handed like the folk rig and stands
+  them on their own soles), `holdPole` for a staff, `inSkirt(R, mesh, 'long'|'dress')` for a skirt or robe (short steps,
+  the cloth swells, no legs through it), `brow` for the front of the skull and `combed` for hair. Hair is a full head of it,
+  standing proud of the brow, with a fringe: the owner on a version combed back from the face: "Now you can see their
+  scalps ... That looks horrible." In `models.js`: `plantFeet` bends the knees in every stance and blow so the feet stay on
+  the floor (for the detailed people too), and the weapon of someone fallen or asleep lies along the ground. A model's
+  `userData.holdAs` names the stance it fights in and `userData.strike` its plain attack (Nabe casts; her sword stays at
+  the belt); `userData.swords { travel, combat }` and `userData.brain` say what is worn and what is drawn.
+  Tests: the last ones of `tests/grips.test.mjs`.
 - **Swords and shields held right (#418).** The owner: "Take a look at Ainz' sword in his bare bones model ... Doesnt it
-  look very clonky and meaty? And held wrongly? Check Brain as well, as how he holds his sword." `render/kingForms.js`:
-  `ainz_warrior` and `momon` now have elbows and knees (`limbs` cuts one drawing in two at the joint and sets `R.foreL/R`,
-  `R.shinL/R`), are right-handed (`R.mirror`), and their blades lie along the fist's +z like every other weapon (`lay`).
-  Ainz's sword is `longsword`: slim, dark, bright-edged, this game's own look (no source describes one). For everyone, in
-  `models.js`: a thrust goes in point first (`STABS`), a parry lays the weapon across the front with both hands on a
-  two-hander (`PARRY`, `parryTurn`, `armTurn`; `gripWithBoth(..., aim, aimW)`), a shield hangs at the side and is turned to
-  the foe in a fight (`faceShield`), and a shield bash is struck with the shield arm. `u.sheath { on, off }` puts a weapon
-  away when nobody is fighting: Momon's blades crossed on his back, Brain's katana in its scabbard at the hip (`wearKatana`).
+  look very clonky and meaty? And held wrongly? Check Brain as well, as how he holds his sword." Ainz's sword
+  (`render/kingForms.js`) is slim, dark and bright-edged, this game's own look (no source describes one). Weapons lie along
+  the fist's +z on every figure. For everyone, in `models.js`: a thrust goes in point first (`STABS`), a parry lays the
+  weapon across the front with both hands on a two-hander (`PARRY`, `parryTurn`, `armTurn`; `gripWithBoth(..., aim, aimW)`),
+  a shield hangs at the side and is turned to the foe in a fight (`faceShield`), and a shield bash is struck with the shield
+  arm. Momon's blades are crossed on his back and Brain's katana is in its scabbard at the hip until there is a fight.
   A katana's blade is curved as a mesh (`folk.js curveKatana`), no longer in steps. `shield: 'tower'` in a preset was lost
   on the way (`randomLook` made it `true`), so Death Knights carried round shields; they have their tower shields now.
 - **Your team is out of the picture while you watch a bout (#417).** The owner, with a picture of a live Ranked Ladder

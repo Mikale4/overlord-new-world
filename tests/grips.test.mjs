@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three/three.module.min.js';
-import { humanoid, animate, playAction, presetModel } from '../js/render/models.js';
+import { humanoid, animate, playAction, presetModel, attackAnim } from '../js/render/models.js';
 import { FOLK_S } from '../js/render/folk.js';
 
 // Pose a model: state, optionally mid-way through an action, then read the world matrices.
@@ -240,9 +240,60 @@ test('Momon wears his two blades on his back and Brain his katana at the hip unt
     for (const [state, away] of [['idle', true], ['walk', true], ['ready', false], ['idle', true]]) {
       const m = presetModel(id, {});
       for (let k = 0; k < 3; k++) animate(m, 0.05, state);
-      const S = m.userData.sheath;
-      assert.equal(S.on.visible, away, `${id} ${state}`);
-      for (const h of S.off) assert.equal(h.visible, !away, `${id} ${state}: in the hand`);
+      const { swords, brain } = m.userData;
+      const on = swords ? swords.travel : [brain.grip], off = swords ? swords.combat : [brain.sword];
+      assert.ok(on.length && off.length, `${id}: something to wear and something to draw`);
+      for (const w of on) assert.equal(w.visible, away, `${id} ${state}: worn`);
+      for (const h of off) assert.equal(h.visible, !away, `${id} ${state}: in the hand`);
     }
   }
+});
+
+// #419: the redrawn story figures (tailor.js) hold, strike and stand like everyone else
+const CAST = ['yuri', 'lupusregina', 'shizu', 'solution', 'narberal', 'entoma', 'nabe', 'sebas', 'momon', 'ainz_warrior', 'brain', 'climb', 'gazef', 'nfirea', 'clementine', 'khajit', 'peter', 'lukrut', 'dyne', 'ninya'];
+test('every redrawn figure is right-handed, with elbows and knees that bend', () => {
+  for (const id of CAST) {
+    const m = presetModel(id, { battle: true }), R = m.userData.rig;
+    m.updateMatrixWorld(true);
+    assert.ok(R.mirror && R.foreL && R.foreR && R.shinL && R.shinR, id);
+    assert.ok(m.worldToLocal(at(R.rHand)).x < 0 && m.worldToLocal(at(R.lHand)).x > 0, `${id}: the weapon hand is the right one`);
+  }
+});
+
+const lowest = (o) => {
+  const b = new THREE.Box3(); o.updateWorldMatrix(true, true);
+  o.traverse((c) => { if (c.isMesh && c.visible) b.expandByObject(c, true); });
+  return b.min.y;
+};
+test('nobody stands with a foot in the floor or in the air, at rest or in a fight', () => {
+  for (const id of CAST) for (const act of [null, 'slash', 'block', 'thrust', 'hit']) {
+    const m = act === 'hit' ? mid(id, null, 0, 'hit') : mid(id, act, 0.45), R = m.userData.rig;
+    const L = lowest(R.shinL), Q = lowest(R.shinR);
+    assert.ok(Math.min(L, Q) > -0.025 && Math.min(L, Q) < 0.03, `${id} ${act}: on the floor (${(L * 100).toFixed(1)}, ${(Q * 100).toFixed(1)} cm)`);
+    assert.ok(Math.max(L, Q) < 0.06, `${id} ${act}: both of them (${(L * 100).toFixed(1)}, ${(Q * 100).toFixed(1)} cm)`);
+  }
+});
+
+test('a staff at rest stands out at the side, clear of the face', () => {
+  for (const id of ['khajit', 'lupusregina', 'ninya', 'dyne']) {
+    const m = mid(id, null, 0, 'idle'), R = m.userData.rig;
+    const hand = m.worldToLocal(at(R.rHand)), pole = axis(R.rHand, 0, 0, 1);
+    assert.ok(pole.y > 0.95, `${id}: upright (${pole.y.toFixed(2)})`);
+    assert.ok(hand.x < -0.24, `${id}: out at the side (${hand.x.toFixed(2)})`);
+  }
+});
+
+test('the weapon of someone who has fallen lies along the ground', () => {
+  for (const id of ['climb', 'gazef', 'clementine', 'khajit', 'momon', 'peter']) {
+    const m = presetModel(id, { battle: true });
+    for (let k = 0; k < 60; k++) animate(m, 0.05, 'dead');
+    m.updateMatrixWorld(true);
+    assert.ok(Math.abs(axis(m.userData.rig.rHand, 0, 0, 1).y) < 0.45, `${id}: flat (${axis(m.userData.rig.rHand, 0, 0, 1).y.toFixed(2)})`);
+  }
+});
+
+test('Clementine fights with both daggers, and Nabe casts instead of punching', () => {
+  const C = mid('clementine').userData.rig;
+  assert.ok(C.twin && C.rHand.children.length && C.lHand.children.length);
+  assert.equal(attackAnim(presetModel('nabe', { battle: true })), 'cast');
 });

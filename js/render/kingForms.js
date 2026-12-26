@@ -1,3 +1,4 @@
+import {tailor,rightHanded,holdPole} from './tailor.js';
 // Four costumes on the same joints. Units are quarter blocks, +Z faces forward.
 import {Group,Mesh} from '../../vendor/three/three.module.min.js';
 import {oval, strand} from './voxelShapes.js';
@@ -308,24 +309,25 @@ function sleeve(g,s,mask){
   }
 }
 function roundShield(g){
-  oval(g,ash,0,4,5,17,20,2);oval(g,bone,0,4,7,15,18,2);oval(g,ash,0,4,9,4);
+  oval(g,ash,0,4,3,17,20,2);oval(g,bone,0,4,5,15,18,2);oval(g,ash,0,4,7,4);
   for(let i=0;i<120;i++){
     const a=2*PI*i/120;
-    g.set(r(14*sin(a)),4+r(17*cos(a)),10,steel);
-    if(i%10===0)oval(g,ice,r(13*sin(a)),4+r(16*cos(a)),11,1);
+    g.set(r(14*sin(a)),4+r(17*cos(a)),8,steel);
+    if(i%10===0)oval(g,ice,r(13*sin(a)),4+r(16*cos(a)),9,1);
   }
-  oval(g,steel,0,4,12,3,3,1);oval(g,ice,0,5,13,2);
+  oval(g,steel,0,4,10,3,3,1);oval(g,ice,0,5,11,2);
   for(let i=0;i<8;i++){
     const a=i*PI/4;
-    strand(g,ash,[6*sin(a),4+7*cos(a),10],[15*sin(a),4+18*cos(a),9,1]);
+    strand(g,ash,[6*sin(a),4+7*cos(a),8],[15*sin(a),4+18*cos(a),7,1]);
   }
-  g.box(-1,-3,1,1,3,4,black);
+  g.box(-1,-3,0,1,3,2,black);
 }
 export function king(root,name,spec,Grid,cached,cell){
   const u=root.userData,R=u.rig,momon=name==='momon',mask=name==='ainz',warrior=name==='ainz_warrior',robed=!warrior&&!momon;
   u.spec=spec;u.weapon=spec.weapon;u.shield=!!spec.shield;u.metal=spec.metal;
   u.height=(momon?125:120)*cell*R.scale;
-  function add(joint,key,draw){
+  const add=tailor(R,meshPart,robed?'robe':momon?'momon':'warrior',cell);
+  function meshPart(joint,key,draw){
     const geo=cached('king:'+name+key,()=>{
       const g=new Grid();draw(g);return g.geometry(-.5,0,-.5,cell,true);
     });
@@ -337,53 +339,37 @@ export function king(root,name,spec,Grid,cached,cell){
   add(R.torso,'chest',g=>momon?plate(g):warrior?chest(g,true):mantle(g,mask));
   if(!warrior)add(R.hips,'cloth',g=>drape(g,momon));
   else add(R.hips,'sash',g=>oval(g,black,0,0,0,18,6,11));
-  // Without the robe his elbows and knees show, so those two bodies bend at them as the detailed people do, and hold what
-  // they carry in the same poses: the right hand (at -x, as he faces +z) has the sword.
-  if(!robed)R.mirror=true;
-  function limbs(joint,key,at,draw){
-    // one drawing cut in two at the joint, a little of each side left in the other so no gap opens as it bends
-    const part=low=>g=>{
-      const a=new Grid();draw(a);
-      for(const [k,c] of a.m){const y=(k>>8&255)-128;if(low?y<=-at+2:y>=-at-2)g.set((k>>16&255)-128,low?y+at:y,(k&255)-128,c);}
-    };
-    add(joint,key,part(false));
-    const lower=new Group();lower.position.y=-at*cell;joint.add(lower);add(lower,key+'low',part(true));
-    return lower;
-  }
+  // (s > 0 is drawn as the arm that holds the weapon; rightHanded, at the end, makes it his right)
   for(const s of sides){
-    const left=(s<0)!==!!R.mirror;
-    const arm=left?R.armL:R.armR,leg=left?R.legL:R.legR,hand=left?R.lHand:R.rHand;
-    arm.position.x=s*(robed?31:23)*cell;
-    leg.position.x=s*9*cell;
+    const arm=s<0?R.armL:R.armR,leg=s<0?R.legL:R.legR,hand=s<0?R.lHand:R.rHand;
+    if(!robed)add(leg,'leg'+s,g=>limb(g,s,momon,true));
+    add(arm,'arm'+s,g=>momon?limb(g,s,true,false):robed?sleeve(g,s,mask):boneArm(g));
     if(robed){
-      add(arm,'arm'+s,g=>sleeve(g,s,mask));
-      hand.position.set(s*5*cell,-36*cell,21*cell);
-      if(left)continue;
-      const weapon=add(hand,'item'+s,g=>staff(g));
-      weapon.userData.wfx='main';weapon.rotation.z=-.14;
+      hand.position.set(s*3*cell,-.2,14*cell);
+      if(s<0)continue;
+      const held=add(hand,'item'+s,staff);
+      held.userData.wfx='main';holdPole(R,held);
       continue;
     }
-    const shin=limbs(leg,'leg'+s,23,g=>limb(g,s,momon,true));
-    const fore=limbs(arm,'arm'+s,19,g=>momon?limb(g,s,true,false):boneArm(g));
-    if(left){R.shinL=shin;R.foreL=fore;}else{R.shinR=shin;R.foreR=fore;}
-    fore.add(hand);hand.position.set(0,(momon?-16:-17)*cell,momon?cell:0);
-    const shield=warrior&&left;
+    hand.position.set(0,-.2,momon?3*cell:0);
+    const shield=warrior&&s<0;
     const weapon=add(hand,'item'+(shield?'shield':''),g=>{
       if(shield)return roundShield(g);
       for(const [k,c] of lay(Grid,momon?greatBlade:longsword).m)g.m.set(k,c);
     });
-    weapon.userData.wfx=left?'off':'main';
-    if(shield)weapon.rotation.y=PI/2; // strapped to the outside of the forearm (models.js faceShield turns it to the foe)
+    weapon.userData.wfx=s<0?'off':'main';
+    if(shield)weapon.rotation.y=-PI/2; // strapped to the outside of the forearm (models.js faceShield turns it to the foe)
   }
   if(momon){
     // out of a fight both great blades are crossed on his back, over the cape, and his hands are empty
     R.twin=true;
-    const back=new Group();back.position.set(0,24*cell,-25*cell);back.visible=false;R.torso.add(back);
+    const back=new Group();back.position.set(0,.26,-.36);back.visible=false;R.torso.add(back);
     for(const s of sides){
       const m=add(back,'back',g=>greatBlade(g));
       m.rotation.z=PI+s*.62;m.position.set(-s*17*cell,24*cell,s*2*cell);
     }
-    u.sheath={on:back,off:[R.rHand,R.lHand]};
+    u.swords={travel:[back],combat:[...R.rHand.children,...R.lHand.children]};
   }
+  rightHanded(R);
   return root;
 }

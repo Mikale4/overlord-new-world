@@ -8,7 +8,7 @@
 // them is comes from their day when something asks (data/ninth_folk.js whereNow).
 import * as MT from './mentortalk.js';
 import { THREE } from '../render/renderer.js';
-import { playAction, humanoid, randomLook } from '../render/models.js';
+import { playAction, humanoid, randomLook, presetModel } from '../render/models.js';
 import { penguinModel } from '../render/penguin.js';
 import { NINTH_DOORS, NINTH_BENCH, TOMB, WING9 } from '../world/tomb.js';
 import { NF, NINTH, maidOfDay, LIVERY } from '../data/ninth_folk.js';
@@ -85,6 +85,7 @@ export class NinthFloor extends Household {
   // how a maid of the east wing is drawn (and fights, game/tomb.js residentUnit)
   wingLook(id) { return randomLook('wing9_' + id, 'human', { ...WING_MAID, sex: 'f', hair: WING_KEEP[id].hair }); }
   model(p) {
+    if (['yuri','cz','sebas','solution'].includes(p.id)) return presetModel(p.id);
     const model = super.model(p);
     if (p.carried) { const pg = penguinModel(); pg.position.set(0, 0.86, 0.34); model.add(pg); }
     return model;

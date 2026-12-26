@@ -1315,18 +1315,6 @@ function curveKatana(G) {
   return G;
 }
 const plainWeapon = (kind, metal) => cachedGeo('w:' + kind + ':' + metal, () => { const G = VX.meshGrid(weaponGrid(kind, metal || 'iron'), S, {}); return kind === 'katana' ? curveKatana(G) : G; });
-// The katana's scabbard, black lacquer with a brass mouth and tip and a cord tied round it, curved as the blade is.
-export function scabbardMesh(mat) {
-  return meshOf(cachedGeo('w:scabbard', () => {
-    const g = new VX.Grid(), lac = 0x1a1418, lit = 0x352a34, cord = 0x6a2430;
-    for (let z = 2; z <= KATANA_END + 2; z++) for (let x = -1; x <= 1; x++) for (let y = -2; y <= 2; y++) {
-      if (Math.abs(x) === 1 && Math.abs(y) === 2) continue;
-      const cap = z === 2 || z > KATANA_END;
-      g.set(x, y, z, cap ? BRASS : z >= 8 && z <= 12 && (z & 1) === 0 ? cord : y === 2 ? lit : lac);
-    }
-    return curveKatana(VX.meshGrid(g, S, {}));
-  }), mat);
-}
 function shieldGrid(kind, col) {
   const g = new VX.Grid(); g.jit = 0.04;
   if (kind === 'tower') {

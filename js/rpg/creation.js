@@ -11,6 +11,7 @@ import { CLASSES, BASE_CLASSES } from '../data/classes.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { TREE, raceBase } from '../data/tree.js';
 import * as CH from './character.js';
+import * as GO from './goals.js';
 import { PLACES } from '../world/geo.js';
 import * as PER from '../data/personality.js';
 import { manor as landManor, storeCap, storeUsed } from './estate.js';
@@ -58,11 +59,11 @@ const near = (pos, ids, r) => pos && ids.some((id) => PLACES[id] && Math.hypot(p
 const scale = (n, f) => Math.max(1, Math.round(n * f));
 
 // ------------------------------------------------------------------ trades, under the class tree (data/overhaul.js)
-// Whoever you commission or raise may be begun in any job a mentor has taught you, or in none: they are then only what
-// their people make them, and their other levels wait for you. NO_JOB stands for that in the forms.
+// Whoever you commission or raise may be begun in any job that you, or anyone in your party, guild or lair, has learned
+// (rpg/goals.js knownJobs), or in none: they are then only what their people make them, and their other levels wait for
+// you. NO_JOB stands for that in the forms.
 export const NO_JOB = 'none';
-const jobsTaught = (S) => Object.keys(TREE.job).filter((k) => S.player.taught?.[k] || S.player.classes?.[k] > 0);
-export const jobChoices = (S) => (OVERHAUL ? [...jobsTaught(S), NO_JOB] : BASE_CLASSES);
+export const jobChoices = (S) => (OVERHAUL ? [...GO.knownJobs(S), NO_JOB] : BASE_CLASSES);
 export const jobName = (id) => (id === NO_JOB ? 'No job yet' : CLASSES[id]?.name || id);
 
 // ------------------------------------------------------------------ the ways to create
@@ -216,7 +217,7 @@ export const METHODS = {
     make(S, o) { return { race: 'doppelganger', cls: o.type === 'fighter' ? 'fighter' : 'thief', form: null }; },
   },
   guild: {
-    name: 'Commission a guild member', icon: 'castle', by: 'Leader of a guild',
+    name: 'Commission a guild member', icon: 'castle', by: 'Leader of a guild', goals: true, // (an end goal is chosen for them: rpg/goals.js)
     desc: 'Your guild finds, equips and swears in a new member of any race and class. Limited by your guild\'s level budget.',
     who(S) { return S.guild ? [] : ['Found a guild first (level 10, a property, and renown)']; },
     options(S) { return { types: Object.keys(NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), races: Object.keys(RACES), classes: jobChoices(S), maxLevel: Math.max(1, L(S)) }; },
@@ -230,7 +231,7 @@ export const METHODS = {
   // beasts in it stand for the beastmen), and only its jobs; a rank in it and a bed; paid in food (bone for the dead)
   // and your own hours breaking them in, never coin.
   lair: {
-    name: 'Raise a member of your lair', icon: 'paw', by: 'Lord of a lair',
+    name: 'Raise a member of your lair', icon: 'paw', by: 'Lord of a lair', goals: true,
     desc: 'Take in one of your own race, or of a race already in your lair, and break them in yourself. They hold a rank in it and obey whoever ranks above them. Limited by the lair\'s level budget and its beds.',
     who(S, w) {
       const out = [];
@@ -312,7 +313,7 @@ export function quote(S, id, o, w) {
   if (!o.lvl || o.lvl < 1 || o.lvl > opts.maxLevel) q.problems.push(`Level must be 1–${opts.maxLevel}`);
   if (!opts.types.includes(o.type)) q.problems.push(`This method cannot make a ${NPC_TYPES[o.type]?.name || o.type}`);
   if (opts.races && !opts.races.includes(o.race)) q.problems.push('Choose a race this method allows');
-  if (OVERHAUL && opts.classes && !opts.classes.includes(o.cls || NO_JOB)) q.problems.push('Choose a job a mentor has taught you');
+  if (OVERHAUL && opts.classes && !opts.classes.includes(o.cls || NO_JOB)) q.problems.push('Choose a class that you or someone of yours has learned');
   if (opts.bodies && !opts.bodies.includes(o.body)) q.problems.push('Choose a body');
   if (o.body === 'horse' && o.type !== 'mount') q.problems.push('Horses only serve as mounts');
   if (id === 'tame' && o.type === 'mount' && o.body !== 'horse' && o.body !== 'dire_wolf') q.problems.push('Only horses and dire wolves can carry you');
@@ -348,14 +349,25 @@ export function makeChar(S, id, o, q, uid) {
   const M = METHODS[id];
   const m = M.make(S, o);
   // (under the class tree: the trade its maker gave it is its own, taught or not; one without a trade begins as its people's)
+  if (OVERHAUL && M.goals) return finish(towardGoal(S, o, m, uid), S, id, o, q, m);
   const known = OVERHAUL ? S.player.taught || {} : null, none = OVERHAUL && (m.cls === NO_JOB || !m.cls);
   if (none) m.cls = raceBase(m.race) || RACES[m.race]?.racial?.[0] || 'jb_warrior';
-  const c = CH.newCharacter({ id: uid, name: o.name.trim().slice(0, 30), race: m.race, sex: o.sex || 'f', look: { ...(o.look || {}), ...(m.look || {}) }, cls: m.cls, karma: m.race === 'angel' ? 100 : RACES[m.race]?.undead || m.race === 'demon' || m.race === 'fallen_angel' ? -100 : 0 });
+  const c = CH.newCharacter({ id: uid, name: o.name.trim().slice(0, 30), race: m.race, sex: o.sex || 'f', look: { ...(o.look || {}), ...(m.look || {}) }, cls: m.cls, karma: karmaOf(m.race) });
   if (m.monster) { c.monster = m.monster; CH.kindKarma(c); }
   if (m.beast) c.beast = true;
   // levels past the first spread over the classes they can follow, each only to its cap (character.js classPlan)
   const plan = CH.classPlan(c, m.cls, known);
   c.pendingLevels += CH.spreadLevels(c, Math.min(o.lvl, CH.levelCap(c)) - 1, none ? plan.filter((k) => CLASSES[k].racial) : plan);
+  return finish(c, S, id, o, q, m);
+}
+const karmaOf = (race) => (race === 'angel' ? 100 : RACES[race]?.undead || race === 'demon' || race === 'fallen_angel' ? -100 : 0);
+// Someone made toward an end goal (o.goal: { job, race } true awakenings, or { own: true } for every level left to you;
+// none chosen: the first of each): every level goes where the goal wants it, and none of it is dice (rpg/goals.js).
+function towardGoal(S, o, m, uid) {
+  const who = { id: uid, name: o.name.trim().slice(0, 30), race: m.race, sex: o.sex || 'f', look: { ...(o.look || {}), ...(m.look || {}) }, karma: karmaOf(m.race) };
+  return GO.raise(who, GO.settle(GO.bodyOf(who), o.goal, m.cls === NO_JOB ? null : m.cls || null), o.lvl, GO.knownJobs(S));
+}
+function finish(c, S, id, o, q, m) {
   if (OVERHAUL) CH.lateChoice(c);
   CH.restore(c);
   c.tactic = 'manual';

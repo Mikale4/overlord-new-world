@@ -47,6 +47,7 @@ import { RNG, clamp, fmtCoins, uid, hashStr } from '../core/math.js';
 import { Scenes } from './scenes.js';
 import { buildDialogue } from './dialogue.js';
 import * as CR from '../rpg/creation.js';
+import * as GO from '../rpg/goals.js';
 import { upcoming } from '../sim/director.js';
 import { Sound } from '../audio/sound.js';
 import { areaCue, UNDEAD } from '../audio/score.js';
@@ -7673,6 +7674,27 @@ export class Game {
     CH.unmakeLevels(who, { guess: true });
     who.anew = 0;
     this.journal(`${who.name}'s ${L} level${L > 1 ? 's are' : ' is'} yours to choose again, class by class.`);
+    return null;
+  }
+  // Someone you commissioned or raised (rpg/creation.js METHODS.goals), set on the way to an end goal (rpg/goals.js): while
+  // their classes can still be chosen again (lateChoice: once, free), all of their levels; after that, those that wait.
+  canHaveGoal(who) { return OVERHAUL && !!CR.METHODS[who?.made?.method]?.goals && !who.monster && !who.form; }
+  goalErr(who) {
+    if (!this.canHaveGoal(who)) return 'Only someone you commissioned or raised yourself.';
+    if (!CH.canChooseAnew(who) && !(who.pendingLevels > 0)) return `${who.name} has no level left to choose.`;
+    if (!this.canReachFollower(who)) return `${who.name} is not with you. Take them into your party, or go to where they are.`;
+    return null;
+  }
+  setGoal(who, goal) {
+    const err = this.goalErr(who);
+    if (err) return err;
+    const L = CH.totalLevel(who) + (who.pendingLevels || 0);
+    if (CH.canChooseAnew(who)) { CH.unmakeLevels(who, { guess: true }); who.anew = 0; }
+    const root = goal.cls || null, to = GO.settle(who, goal, root), n = GO.follow(who, to, GO.knownJobs(this.S));
+    const names = [to.job, to.race].filter(Boolean).map((k) => CH.className(k, who)).join(' and ');
+    this.sfx('levelup');
+    this.journal(`${who.name}${names ? ` is on the way to ${names}` : '\'s road is set'}: ${n} level${n === 1 ? '' : 's'} chosen, ${CH.buildLabel(who)} (level ${L}).`);
+    this.redressed?.(who);
     return null;
   }
   // The Codex of Rebirth read to someone (this game's own): born again as another race, and every class level they

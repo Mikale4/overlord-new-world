@@ -246,8 +246,8 @@ test('resting restores, and time advances honestly; something of the story about
   g.rest(8, true, 'bed');
   assert.equal(Math.round((g.S.t - t) / HOUR), 8);
   assert.equal(g.S.player.hp, CH.derived(g.S.player).maxHp);
-  // the first army at the lake (day 33, 07:00): asleep by the lake, you are woken an hour or so before it to be
-  // asked; asleep far from it, and none of it yours, you sleep through
+  // the first army at the lake (day 33, 07:00): you are woken as it begins to be asked, asleep by the lake or far from
+  // it (the Chronicle opens on it, and would take you there)
   const { PLACES } = await import('../js/world/geo.js');
   for (const near of [true, false]) {
     const h = makeGame(), toasts = [];
@@ -255,10 +255,8 @@ test('resting restores, and time advances honestly; something of the story about
     if (near) { h.player.body.pos.x = PLACES.greenclaw.x + 40; h.player.body.pos.z = PLACES.greenclaw.z; }
     h.S.t = 32 * DAY + 20 * HOUR;
     h.rest(12, true, 'bed');
-    if (near) {
-      assert.ok(h.S.t < 33 * DAY + 7 * HOUR, 'woken before it');
-      assert.ok(toasts.some((m) => /You are woken: something of the story is happening/.test(m)));
-    } else assert.ok(!toasts.some((m) => /You are woken/.test(m)), 'far away, it does not wake you');
+    assert.ok(h.S.t < 33 * DAY + 7 * HOUR, 'woken before it');
+    assert.ok(toasts.some((m) => /You are woken: something of the story is happening/.test(m)), near ? 'beside it' : 'far from it');
   }
 });
 

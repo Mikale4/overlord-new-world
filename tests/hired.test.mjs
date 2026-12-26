@@ -1,5 +1,6 @@
-// The people you make, hire and raise under the class tree (data/overhaul.js): they learn what your mentors have taught
-// you, and their own people's line; who comes with levels can have them chosen again, once.
+// The people you make, hire and raise under the class tree (data/overhaul.js): a guild or lair member begins in any class
+// that you or someone of yours has learned and is trained toward an end goal (rpg/goals.js, tests/goals.test.mjs); others
+// learn what your mentors have taught you, and their own people's line; who comes with levels can have them chosen again, once.
 process.env.OVERHAUL = '1';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,21 +21,22 @@ function world(jobs, lvl = 60) {
 }
 const order = (S, id, o) => { const q = CR.quote(S, id, { type: 'fighter', name: 'Test', sex: 'f', ...o }, {}); return { q, c: CR.makeChar(S, id, { type: 'fighter', name: 'Test', sex: 'f', ...o }, q, 'made_t') }; };
 
-test('a guild member may be begun in the jobs you have been taught, or in none, and in nothing else', () => {
+test('a guild member may be begun in the jobs you have learned, or in none, and in nothing else', () => {
   const S = world(['jb_knight', 'ja_paladin', 'jb_seer']);
   assert.deepEqual(CR.status(S, 'guild', {}).opts.classes.slice().sort(), ['jb_knight', 'jb_seer', CR.NO_JOB].sort());
-  assert.ok(order(S, 'guild', { race: 'elf', cls: 'jb_thief', lvl: 5 }).q.problems.some((p) => /taught/.test(p)));
-  assert.ok(!order(S, 'guild', { race: 'elf', cls: 'jb_seer', lvl: 5 }).q.problems.some((p) => /taught/.test(p)));
+  assert.ok(order(S, 'guild', { race: 'elf', cls: 'jb_thief', lvl: 5 }).q.problems.some((p) => /has learned/.test(p)));
+  assert.ok(!order(S, 'guild', { race: 'elf', cls: 'jb_seer', lvl: 5 }).q.problems.some((p) => /has learned/.test(p)));
 });
 
-test('they take what your mentors taught you and their own people\'s line; the rest of their levels wait', () => {
+test('they take the road to their end goal and their own people\'s line; the rest of their levels wait', () => {
   const S = world(['jb_knight', 'ja_paladin', 'jb_seer']);
-  const { c } = order(S, 'guild', { race: 'elf', cls: 'jb_knight', lvl: 60 });
+  const { c } = order(S, 'guild', { race: 'elf', cls: 'jb_knight', goal: { job: 'jw_crusader' }, lvl: 60 });
   assert.equal(CH.totalLevel(c) + c.pendingLevels, 60);
-  const may = new Set(['jb_knight', 'ja_paladin', 'jb_seer', ...line('rb_elf')]);
+  const may = new Set(['jb_knight', 'ja_paladin', 'jw_crusader', ...line('rb_elf')]);
   for (const k of Object.keys(c.classes)) assert.ok(may.has(k), k);
   assert.equal(c.classes.jb_knight, 15);
   assert.equal(c.classes.ja_paladin, 10);
+  assert.equal(c.classes.jw_crusader, 5);
   const none = order(S, 'guild', { race: 'dwarf', cls: CR.NO_JOB, lvl: 40 }).c;
   assert.ok(Object.keys(none.classes).every((k) => line('rb_dwarf').includes(k)));
   assert.equal(CH.totalLevel(none), 30);
@@ -43,7 +45,8 @@ test('they take what your mentors taught you and their own people\'s line; the r
 
 test('the level-up screen offers them what you were taught, and tells you where a mentor is wanting', () => {
   const S = world(['jb_knight', 'jb_seer']);
-  const { c } = order(S, 'guild', { race: 'elf', cls: 'jb_knight', lvl: 15 });
+  const { c } = order(S, 'guild', { race: 'elf', cls: 'jb_knight', goal: { own: true }, lvl: 15 });
+  CH.spreadLevels(c, 14, ['jb_knight']);
   c.pendingLevels = 5;
   const ctx = CH.mentorsOf(S, c), open = CH.levelChoices(c, ctx).filter((s) => s.ok).map((s) => s.id);
   assert.ok(open.includes('jb_seer') && open.includes('rb_elf'));

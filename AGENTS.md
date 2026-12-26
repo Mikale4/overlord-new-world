@@ -126,6 +126,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **End goals for who you make (#414).** The owner, of the commission form: "it kind of like puts him at 100, and then
+  like auto clicks all the classes. Listen, it doesn't need to be doing that ... It should show all of the base classes
+  that me and any other NPC in my guild or party has unlocked ... well, what's your end goal ... you got to pick each true
+  awakening that you want, for your class and for your racial class, and it'll try its best to pick appropriate level ups
+  ... if you hold the button, it'll show you what each true awakening does, like its game plan". The rules are
+  rpg/goals.js (no dice anywhere in it: knownJobs, settle, planFor, chooserFor, firstGear, follow, raise), the game plans
+  data/goals.js (his and hers for each awakening: rewrite the line when a kit changes), the picker ui/goalpick.js (used by
+  ui.js makeForm and the guild's quick form, and as a window of its own from the character sheet: openGoal,
+  game.js setGoal). Creation methods with `goals: true` (guild, lair) go through it; the others keep classPlan. fitsHand
+  (character.js) now knows every weapon a passive can ask for, so nobody is given a whip's passive for a pistol.
+  tests/goals.test.mjs.
 - **Nobody stands in the rock (#415).** The owner: "People can't finish the clear the old mine guild quest because most of
   the trolls are inside of the mines. They're like stuck inside of it ... make sure they're inside the actual place
   instead of being stuck inside of the walls." The groups of a place (sim/quests.js LOCATIONS) stood on a straight line

@@ -18,6 +18,7 @@ import { RACES } from '../data/races.js';
 import { CLASSES, DEED_NAMES } from '../data/classes.js';
 import { ABILITIES } from '../data/abilities.js';
 import { traitText } from './abtext.js';
+import { openGoal } from './goalpick.js';
 import { MONSTERS, monsterKind } from '../data/monsters.js';
 import * as PER from '../data/personality.js';
 import { OVERHAUL } from '../data/overhaul.js';
@@ -287,6 +288,13 @@ export function installCharSheet(UI) {
   // The things to do with the sheet's owner: the Codexes, the Fall, the dice
   P.charDeeds = function (body, c, L) {
     const g = this.g;
+    // Someone you made: an end goal, and the levels chosen toward it (goalpick.js)
+    if (g.canHaveGoal(c) && (CH.canChooseAnew(c) || c.pendingLevels > 0)) {
+      const cx = el('div', 'row'), why = g.goalErr(c), to = [c.goal?.job, c.goal?.race].filter(Boolean).map((k) => CH.className(k, c)).join(' and ');
+      cx.innerHTML = `<button class="btn primary" data-endgoal ${why ? 'disabled' : ''}>Set an end goal for ${esc(c.name)}</button><small class="muted">${why ? esc(why) : `${to ? `Now: ${esc(to)}. ` : ''}Pick their true awakenings, and ${CH.canChooseAnew(c) ? 'all of their levels are chosen again toward them. Free, once.' : 'the levels they have waiting go toward them.'}`}</small>`;
+      body.appendChild(cx);
+      this.bind(cx, '[data-endgoal]', () => openGoal(this, c));
+    }
     // Someone who came with levels of their own (the class tree): the classes chosen again, once, free
     if (CH.canChooseAnew(c)) {
       const cx = el('div', 'row'), near = g.canReachFollower(c);
@@ -331,7 +339,8 @@ export function installCharSheet(UI) {
     const unch = CH.unrolledSlots(c).length ? [] : CH.unchosenSlots(c);
     if (unch.length) {
       const ro = el('div', 'row');
-      ro.innerHTML = `<button class="btn" data-choosedice>Choose the ${unch.length} ${OVERHAUL ? '' : esc(CLASSES[unch[0][0]].name) + ' '}skill${unch.length > 1 ? 's' : ''} ${OVERHAUL ? 'nobody has chosen yet' : 'the dice picked'}</button><small class="muted">${OVERHAUL ? 'What a level teaches is chosen from three. These were filled in: choose each once.' : 'A Bard chooses what each level teaches. These were rolled: choose each once.'}</small>`;
+      const toward = OVERHAUL && c.goal && !c.goal.own; // (picked for them to suit their end goal: rpg/goals.js)
+      ro.innerHTML = toward ? `<button class="btn" data-choosedice>Go through the ${unch.length} skill${unch.length > 1 ? 's' : ''} picked for ${esc(c.name)}</button><small class="muted">They were picked to suit the end goal. Keep each one or take another of its three, once.</small>` : `<button class="btn" data-choosedice>Choose the ${unch.length} ${OVERHAUL ? '' : esc(CLASSES[unch[0][0]].name) + ' '}skill${unch.length > 1 ? 's' : ''} ${OVERHAUL ? 'nobody has chosen yet' : 'the dice picked'}</button><small class="muted">${OVERHAUL ? 'What a level teaches is chosen from three. These were filled in: choose each once.' : 'A Bard chooses what each level teaches. These were rolled: choose each once.'}</small>`;
       body.appendChild(ro);
       this.bind(ro, '[data-choosedice]', () => this.chooseDiceSlots(c));
     }

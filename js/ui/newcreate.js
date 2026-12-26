@@ -28,7 +28,7 @@ const kindName = (k) => (k === 'brew' ? 'Brews' : k === 'instrument' ? 'Instrume
 const LOOK = Object.fromEntries([...TREE_RACES, ...NEW_RACES.filter((r) => !TREE_RACES.includes(r))].map((r, i) => [r, 11 + i * 7])); // (each race's face on its tile: always the same one)
 
 // Someone of this race as they start, for the pictures (dressed in what they start in)
-function someone(race, sex, look) { return { id: `mk:${race}:${sex}`, race, sex, look: look || randomLook(race, sex, LOOK[race] || 5), equip: startingKit(race, raceClass(race) || 'jb_warrior', race === 'angel' ? 'staff' : 'shortsword').equip, classes: {} }; }
+export function someone(race, sex, look) { return { id: `mk:${race}:${sex}`, race, sex, look: look || randomLook(race, sex, LOOK[race] || 5), equip: startingKit(race, raceClass(race) || 'jb_warrior', race === 'angel' ? 'staff' : 'shortsword').equip, classes: {} }; }
 
 // ------------------------------------------------------------------------------------------------ choosing a race
 export function raceTiles(race, sex) {

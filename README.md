@@ -1166,6 +1166,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   base) decides the armour.
 - **Companions, hired people and guild members** follow the same rules. The story's people know their own classes. Someone you create or hire can learn any
   class a mentor has taught you.
+- **An end goal for someone you commission or raise** (Followers → Commission a guild member, Lair → Raise a member, the
+  guild's quick form). The class list shows every base class that you, or anyone in your party, guild or lair, has learned.
+  Under it you pick two true awakenings: one of the class's three and one of the race's three. Hold one down (or tap its
+  *i*) to see its game plan, the road to it, everything the road teaches and which skills it would take. The form shows
+  what they will be at the level you chose, and nothing in it is chance: the class to its true awakening, then the race to
+  its own, then the class's other two advancements, then the classes known to yours that serve the goal best. Skills,
+  attribute points and a plain first weapon suit the goal too. You can go through the skills once afterwards and change
+  any of them. They are trained in the whole line as part of the commission, so only the base class has to be known.
+  Levels nobody has a class for wait for you, and "I'll choose every level myself" leaves all of them to you. A race with
+  no true awakening (an Orc, a Half-Elf...) takes its own short line instead. Someone you made before can be given an
+  end goal on their character sheet: free, once, with all of their levels chosen again; after that, with levels that wait.
 - **Guests** (Frieren, Trap Trick, Rudeus, Rimuru) have classes only they can take, and now grow to level 100. Trap Trick's cat and Rimuru's Tempest Dragon
   have lines of their own.
 - **Changing your mind.** The Codex of Unmaking gives back your levels and keeps what mentors taught you. The Codex of Rebirth and the Seeds of the World Tree

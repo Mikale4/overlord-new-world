@@ -75,7 +75,7 @@ export function startingArms(raceId, clsId) {
   return [...new Set([...T.weapons, ...(clsId === 'jb_bard' && raceId !== 'fallen_angel' ? [] : Object.keys(PLAIN_KITS))])].filter((k) => FIRST_ARMS[k]);
 }
 // ... in the make their people carry: crude and rusted for a skeleton or a goblin, iron for a dwarf or a dragonoid.
-function firstArm(raceId, kind) {
+export function firstArm(raceId, kind) {
   const id = FIRST_ARMS[kind], m = /^(\w+)_(crude|iron)$/.exec(id), as = m && { skeleton: 'crude', goblin: 'crude', dwarf: 'iron', dragonoid: 'iron' }[raceId];
   return as && ITEMS[`${m[1]}_${as}`] ? `${m[1]}_${as}` : id;
 }

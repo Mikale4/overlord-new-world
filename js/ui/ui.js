@@ -63,6 +63,8 @@ import { OVERHAUL } from '../data/overhaul.js';
 import { installCoopUI } from './coopui.js';
 import { installMentorPage, mentorMarks, mentorLegend, mentorsToFind, mentorStar, mentorAbout } from './mentorpage.js';
 import * as NC from './newcreate.js';
+import * as GP from './goalpick.js';
+import { knownJobs } from '../rpg/goals.js';
 import { installMenuHub } from './menuhub.js';
 import { installCharSheet } from './charsheet.js';
 import { rankedHTML, bindRanked } from './pgui.js';
@@ -693,7 +695,7 @@ export class UI {
     if (!slot) { end(); return; }
     const [cls, id] = slot, now = CH.slotPick(c, cls, id);
     this.choicePop({
-      title: `${c.name} · ${CLASSES[cls].name}`, note: OVERHAUL ? `${classNameFor(CLASSES[cls], c)} · What a level teaches is chosen from three. Nobody chose this one yet (now: ${ABILITIES[now]?.name || now}): choose it once.` : `${CLASSES[cls].name} · A Bard chooses what each level teaches. The dice chose this one (now: ${ABILITIES[now]?.name || now}): choose it once.`,
+      title: `${c.name} · ${CLASSES[cls].name}`, note: OVERHAUL ? `${classNameFor(CLASSES[cls], c)} · What a level teaches is chosen from three. ${c.goal && !c.goal.own ? `${ABILITIES[now]?.name || now} was picked to suit their end goal: keep it or take another, once` : `Nobody chose this one yet (now: ${ABILITIES[now]?.name || now}): choose it once`}.` : `${CLASSES[cls].name} · A Bard chooses what each level teaches. The dice chose this one (now: ${ABILITIES[now]?.name || now}): choose it once.`,
       chosen: [], head: `${CH.unchosenSlots(c).length} left to choose`, c, cls, options: CH.slotChoices(c, cls, id), now,
       pick: (x) => { CH.chooseSlot(c, cls, id, x); this.g.refreshPlayerModel?.(); this.chooseDiceSlots(c, end); },
       done: end,
@@ -2953,14 +2955,16 @@ export class UI {
       q.chance != null ? `<li>Chance of success ${Math.round(q.chance * 100)}% (the price is paid either way)</li>` : '',
     ].filter(Boolean).join('');
     const chips = (name, list, label, cur) => `<div class="lookrow"><span>${label}</span>${list.map((v) => `<button class="sbtn ${cur === v ? 'on' : ''}" data-${name}="${v}">${esc(label === 'Race' ? RACES[v].name : label === 'Class' ? CR.jobName(v) : label === 'Body' ? v.replace('_', ' ') : CR.NPC_TYPES[v].name)}</button>`).join('')}</div>`;
-    const taughtNote = OVERHAUL ? '<p class="muted">Any job a mentor has taught you. Levels past what you have been taught wait until you choose them.</p>' : '';
+    const goals = OVERHAUL && M.goals, known = goals ? knownJobs(S) : []; // (an end goal to choose: goalpick.js)
+    const taughtNote = goals ? '<p class="muted">Every base class that you, or anyone in your party, guild or lair, has learned. Hold one to see what it teaches.</p>' : '';
     body.innerHTML = `<div class="row"><button class="btn" data-backmk>${icon('back')} Back</button><h3 style="margin:0">${icon(M.icon)} ${esc(M.name)}</h3></div>
       <p class="muted">${esc(M.desc)}</p>
       ${chips('type', opts.types, 'Kind', st.type)}
       <p class="muted">${esc(CR.NPC_TYPES[st.type].desc)}</p>
       ${opts.bodies ? chips('body', opts.bodies, 'Body', st.body) : ''}
       ${opts.races ? chips('race', opts.races, 'Race', st.race) : ''}
-      ${opts.classes ? chips('cls', opts.classes, 'Class', st.cls) + taughtNote : ''}
+      <div data-goalwrap>${opts.classes ? chips('cls', opts.classes, 'Class', st.cls) + taughtNote : ''}
+      ${goals ? `<div data-goalbox>${GP.goalHTML({ ...st, race }, known)}</div>` : ''}</div>
       <div class="formgrid">
         <label>Name <input id="mkn" maxlength="30" value="${esc(st.name)}" placeholder="Name them"></label>
         <label>Sex <select id="mks"><option value="f" ${st.sex === 'f' ? 'selected' : ''}>Female</option><option value="m" ${st.sex === 'm' ? 'selected' : ''}>Male</option></select></label>
@@ -2987,6 +2991,11 @@ export class UI {
     this.bindPersona(body, st, re);
     this.mountPortrait($('[data-pv]', body), { id: 'pv_made', race, sex: st.sex, look: { ...st.look, ...(made.look || {}), sex: st.sex }, equip: {}, form: made.form || null, monster: made.monster || null });
     for (const k of ['type', 'body', 'race', 'cls']) this.bind(body, `[data-${k}]`, (d) => { read(); st[k] = d[k]; this.renderTab(); });
+    if (goals) {
+      st.goalSet = re;
+      GP.bindGoal(this, $('[data-goalbox]', body), st, re);
+      this.hold($('[data-goalwrap]', body), '[data-cls]', (d) => { if (CLASSES[d.cls]) this.classLevelsPop(d.cls, { race, sex: st.sex, classes: {}, learned: [], traits: [] }); });
+    }
     this.bind(body, '[data-backmk]', () => { this.mk = null; this.renderTab(); });
     this.bind(body, '[data-domk]', () => {
       read();
@@ -3072,6 +3081,7 @@ export class UI {
         <label>Race <select id="gnr">${RACE_ORDER.map((r) => `<option value="${r}" ${st.race === r ? 'selected' : ''}>${RACES[r].name}</option>`).join('')}</select></label>
         <label>Sex <select id="gns"><option value="f" ${st.sex === 'f' ? 'selected' : ''}>Female</option><option value="m" ${st.sex === 'm' ? 'selected' : ''}>Male</option></select></label>
         <label>Class <select id="gnc">${CR.jobChoices(S).filter((c) => OVERHAUL || CH.classAllowed(st.race, c)).map((c) => `<option value="${c}" ${st.cls === c ? 'selected' : ''}>${esc(CR.jobName(c))}</option>`).join('')}</select></label>
+        ${OVERHAUL ? '<label>End goal: class <select id="gngj"></select></label>\n        <label>End goal: race <select id="gngr"></select></label>' : ''}
         <label>Level <input id="gnl" type="number" min="1" max="${B.maxLevel}" value="${st.lvl}"></label>
         <label>Karma <select id="gnk">${[[-500, 'Extremely evil'], [-200, 'Evil'], [0, 'Neutral'], [200, 'Good'], [500, 'Extremely good']].map(([v, n]) => `<option value="${v}" ${st.karma === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="full">Backstory <textarea id="gnb" maxlength="300">${esc(st.bio)}</textarea></label>
@@ -3082,6 +3092,16 @@ export class UI {
       <div class="row"><button class="btn primary" data-mk>Create NPC</button></div>`,
         bind: (pn) => {
           pn.querySelectorAll('input,select,textarea').forEach((i) => i.addEventListener('change', read));
+          // (the true awakenings of the class and race chosen: the first of each unless you say)
+          const goals = () => {
+            if (!OVERHAUL) return;
+            const now = GP.goalNow(st), L = GP.goalLists(st);
+            for (const [sel, k] of [['#gngj', 'job'], ['#gngr', 'race']]) { const n = $(sel, pn); n.innerHTML = L[k].map(([id, name]) => `<option value="${id}" ${now[k] === id ? 'selected' : ''}>${esc(name)}</option>`).join('') || '<option value="">None</option>'; n.disabled = !L[k].length; }
+            st.goal = { job: now.job, race: now.race };
+          };
+          for (const sel of ['#gnr', '#gns', '#gnc']) $(sel, pn).addEventListener('change', goals);
+          for (const [sel, k] of [['#gngj', 'job'], ['#gngr', 'race']]) $(sel, pn)?.addEventListener('change', (e) => { st.goal = { ...st.goal, [k]: e.target.value }; });
+          goals();
           this.bindPersona(pn, st, () => { read(); this.renderTab(); });
           this.bind(pn, '[data-mk]', () => {
             read();

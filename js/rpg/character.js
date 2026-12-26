@@ -17,7 +17,7 @@ import { poolFor, barredWhy, BARRED, kinOf, KINS, POOLS, KIN_OF } from '../data/
 import { worshipOf } from '../data/spiritualist.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { ELEMENTS, WYRM_FORMS, formOf } from '../data/wyrm.js';
-import { WAS } from '../data/tree.js';
+import { WAS, raceBase } from '../data/tree.js';
 import { DARK, treeOptions, RACE_OWN, SPARE, OPTIONS } from '../data/treekit.js';
 import { suitMods, setLines } from './sets.js';
 import { PAWS } from '../data/paws.js';
@@ -90,7 +90,8 @@ export function newCharacter(o) {
   c.born = { ...attrs }; // the attributes it began with: what is above them was spent from attribute points (refundAttrs)
   if (race.craft) for (const [k, v] of Object.entries(race.craft)) c.skills[k] = Math.round((v - 1) * 40);
   // o.picks: what a Bard chose for its first level on the creation screen ({ slot: choice }); the rest to the dice
-  if (o.cls) addClassLevel(c, classAllowed(c.race, o.cls) ? o.cls : 'fighter', true, o.picks ? (id, from) => (from.includes(o.picks[id]) ? o.picks[id] : undefined) : null);
+  // (o.choose: a chooser of its own, for someone made toward an end goal: rpg/goals.js)
+  if (o.cls) addClassLevel(c, classAllowed(c.race, o.cls) ? o.cls : 'fighter', true, o.choose || (o.picks ? (id, from) => (from.includes(o.picks[id]) ? o.picks[id] : undefined) : null));
   for (const [s, id] of Object.entries(o.equip || {})) if (id) c.equip[s] = id;
   if (isBard(c)) { bardStrip(c, null); if (!noHands(c)) c.equip.main ||= 'lute'; } // a Bard made by any road starts in a Bard's gear
   restore(c);
@@ -1046,12 +1047,17 @@ export function classPlan(c, first, known = null) {
 export function worldRoad(c, olds, known = null) {
   let road = roadOf(c, olds);
   if (known) road = road.filter((k) => { const T = CLASSES[k].tree; return (T.side === 'race' && T.step === 'base') || T.free || taught(c, k, { taught: known, hired: true }) || c.classes?.[k] > 0; });
+  if (road.some((k) => CLASSES[k].tree.side === 'race')) return road;
+  return [...road.slice(0, 1), ...shortLine(c, road.slice(0, 1)), ...road.slice(1)];
+}
+// The racial classes of a people with no line in the tree: its own, then what those lead on to for someone of these jobs.
+export function shortLine(c, jobs = []) {
   const race = classRace(c), R = RACES[race];
-  if (road.some((k) => CLASSES[k].tree.side === 'race') || !R?.racial) return road;
-  const fams = new Set(road.slice(0, 1).map((k) => FAMILY[k])), mine = R.racial.filter((k) => CLASSES[k] && !classBar(c, k));
+  if (!R?.racial || raceBase(race)) return [];
+  const fams = new Set(jobs.map((k) => FAMILY[k])), mine = R.racial.filter((k) => CLASSES[k] && !classBar(c, k));
   const more = Object.keys(CLASSES).filter((k) => CLASSES[k].racial && !CLASSES[k].tree && !mine.includes(k) && !classBar(c, k) && (CLASSES[k].req || []).some((r) => mine.includes(r.cls))
     && (CLASSES[k].req || []).every((r) => (r.cls ? mine.includes(r.cls) : r.family ? r.family.some((f) => fams.has(f)) : !r.race || r.race.includes(race))));
-  return [...road.slice(0, 1), ...mine, ...more, ...road.slice(1)];
+  return [...mine, ...more];
 }
 // Levels for someone of the world, from a record's own list ([[class, levels], ...]): as it says; under the class tree,
 // as many levels along their road, but for the classes the tree left as they were. first: every one of them is what they
@@ -1066,13 +1072,13 @@ export function takeClasses(c, list, { first = false } = {}) {
   return c;
 }
 // Whether what c holds is what the skill asks for (as rpg/combat.js gearNeeds asks it in a battle).
+const IN_HAND = new Set(['ranged', 'gun', 'sword', 'melee', 'unarmed', 'thrown', 'knife', 'whip', 'axe', 'pole', 'bow', 'rapier', 'scythe', 'hammer', 'fans', 'staff', 'katana']);
 export function fitsHand(c, id) {
   const R = ABILITIES[id]?.requires, when = ABILITIES[id]?.mods?.when;
   if (!R && !when) return true;
   const it = weaponOf(c), W = it.weapon || {}, off = ITEMS[c.equip?.off];
   if (when === 'shield') return off?.type === 'shield';
-  if (when === 'ranged' || when === 'gun' || when === 'sword') return !!W[when];
-  if (when === 'melee') return !W.ranged || !!W.both;
+  if (IN_HAND.has(when)) return !PASSIVE_WHEN[when].test({ ranged: !!W.ranged, both: !!W.both, kind: W.unarmed ? 'fist' : it.kind || W.kind, sword: !!W.sword, gun: !!W.gun, unarmed: !!W.unarmed, thrown: ['kunai', 'shuriken'].includes(W.vis), knife: ['dagger', 'kunai'].includes(W.vis), whip: W.vis === 'whip' });
   if (!R) return true;
   if (R.shield) return off?.type === 'shield';
   if (R.unarmed && W.unarmed) return true;

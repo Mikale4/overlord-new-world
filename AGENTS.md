@@ -127,6 +127,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Auto-equip asks which class you are looking for (#421).** Owner: "Once you click on the button, there's more buttons
+  to press, like it asks you, what class are you looking for? ... it shows the base classes, but they can open up ... by
+  hold clicking ... Or you can go all the way to a true awakening ... This goes for racial classes too." For the party:
+  "same thing ... now it has 4 or 5 people on the screen, and you're doing it for all of them." Lair and guild: "it'll just
+  throw whatever's good on them ... keep what it has now." The window is ui/aimpick.js `openAim`, before
+  `openAutoEquip`'s plan (kind 'party' only). js/rpg/autogear.js: the choice is `S.auto.chars[key].aim`, a class id
+  (`setAim`, `aimOf`); `weightsFor` puts it beside their classes object (`aims`), and `buildOf`, `autoProfile`, `holdOf`
+  then read `classesOf(c)`, the road to that class at full levels (`roadTo`), instead of what they have. `aimArms`: the
+  class's own weapons, narrowed when most of the advancement's blows need one kind; `armAim` switches them on only while
+  there is one to put on, and anything else then counts for WRONG. A race's class: `raceProfile`, by what it makes them grow
+  in. `withoutAims(A)` is what the guild and the lair use. Tests: tests/autogear.test.mjs "a class chosen".
 - **Auto-equip gives each piece to whoever it suits best (#420).** Owner: "It should go to whoever it fits the best on,
   according to their current classes build". js/rpg/autogear.js: `buildOf(c)` reads the skills their classes taught
   (what each draws on, what it needs in hand), `holdOf` how much of that works with what they hold, `autoProfile` and

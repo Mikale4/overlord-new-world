@@ -1932,6 +1932,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     worth a swap, untrained weapons and armour allowed or not, keep a disguise, never cursed pieces, locked slots and
     "leave alone" for each character, their order, and **sharing**: everything the party wears goes in one pool and
     is shared out again. Sharing is set apart for the party, your people and the lair.
+  - **Which class are you looking for?** (ui/aimpick.js.) Auto-equip asks first. The base classes are pictures: press one
+    and you see the best gear for it. Hold one, or press its arrow, and it opens into its advancements and their true
+    awakenings, to press one of those instead: a Ranger's gear, a Gunner's, or a Gunslinger's. The classes of your race
+    work the same way, and "As you are" goes by the classes you have now. For the whole party, everyone is on one screen
+    with their own row of classes, and one button shows the gear for all of you. The gear is judged as if they had
+    walked that road to its end: by what its skills draw on, and with its own weapons (a Gunner gets a gun, a Sharpshooter a
+    bow, a Beast Tamer a whip) as long as there is one to be had. A class of a race is judged by what it makes them good at,
+    with the weapons their jobs have taught them. Each one's choice is kept until it is changed, and counts wherever gear is
+    compared for them. At the guild and in the lair nothing is asked: your people there get what suits the classes they have.
   - **Who gets a piece several could use:** whoever's classes and skills it suits best, not whoever is first in line:
     a staff goes to the one with the spells for it, a musket to the one whose skills need a gun, a tower shield to the
     one who holds the line. What someone already wears stays with them unless it suits another clearly better, and

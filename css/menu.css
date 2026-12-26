@@ -518,6 +518,15 @@ body.lowfx .ct-bar > u { animation: none; opacity: .8; }
 .ctile.on::after { content: '✓'; position: absolute; right: 7px; top: 7px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #241603; background: linear-gradient(180deg, #ffe9a8, #d9a441); box-shadow: 0 2px 6px rgba(0,0,0,0.5); z-index: 3; }
 .unmk .ct-bar > u { background: #ff6a4a; } .unmk .ctile.on::after { top: auto; bottom: 46px; } .unmk .ctile.locked.on::after { content: ''; display: none; }
 .unmk-info { margin: 10px 0; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(226,191,110,0.35); background: rgba(12,9,18,0.5); min-height: 64px; } .unmk-info h3 { margin: 0 0 4px; } .unmk-info p { margin: 0 0 8px; } .unmk-info .row { margin: 0; align-items: center; }
+/* which class auto-equip is to look for (ui/aimpick.js) */
+.aim-ask { margin: 2px 0 0; font-family: var(--display); font-size: 19px; color: var(--gold2); }
+.aimgrid { grid-auto-flow: row dense; } .aimtree { grid-column: 1 / -1; margin: 0 0 6px; padding: 10px 12px 4px; border-radius: 14px; border: 1px solid rgba(255,214,130,0.4); background: linear-gradient(180deg, rgba(70,50,20,0.35), rgba(12,9,18,0.5)); }
+.aimtree-h { font-size: 13.5px; } .aimtree-h b { color: var(--gold2); } .aimtree-h small { color: var(--muted); margin-left: 4px; }
+.aimwin .ctile.on::after { top: auto; right: 7px; bottom: 7px; } .aimwin .ctile.self.on::after { top: 7px; bottom: auto; } .aimwin .ct-foot { padding: 22px 7px 8px 8px; } .aimwin .ct-foot b { font-family: var(--ui); font-size: 12px; letter-spacing: -.015em; } .aimwin .ctile.on:not(.self) .ct-foot b { padding-right: 20px; } .aimwin .ct-lv small { display: inline; } .ct-more svg { width: 14px; height: 14px; vertical-align: -2px; font-style: normal; }
+.aimstrip { display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px 8px; margin: 2px 0; scrollbar-width: thin; overscroll-behavior-x: contain; } .aimstrip .ctile { flex: 0 0 96px; touch-action: pan-x pan-y; }
+.aimrow { min-width: 0; } .aimwho { display: flex; gap: 10px; align-items: center; } .aimwho small { display: block; color: var(--gold2); } .aimface { width: 44px; height: 44px; border-radius: 11px; }
+.aimgo { position: sticky; bottom: -1px; z-index: 5; padding: 8px 0; background: linear-gradient(180deg, transparent, rgba(16,12,24,0.94) 30%); }
+@media (max-width: 560px) { .aimtree { padding: 8px 8px 2px; } .aimstrip .ctile { flex-basis: 88px; } .aimgrid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); } }
 /* choosing an end goal (ui/goalpick.js) */
 .goalpick { margin: 4px 0 12px; } .goalrows { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 22px; }
 .goalrow h5 { margin: 8px 0 0; font-size: 13px; color: var(--text); } .goals { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 520px; }

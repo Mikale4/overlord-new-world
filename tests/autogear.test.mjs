@@ -13,6 +13,7 @@ const { World } = await import('../js/world/world.js');
 const CH = await import('../js/rpg/character.js');
 const AG = await import('../js/rpg/autogear.js');
 const { ITEMS } = await import('../js/data/items.js');
+const { RACES } = await import('../js/data/races.js');
 
 const world = new World({});
 function makeGame() {
@@ -212,6 +213,78 @@ test('best fit: Trap Trick is judged by her Trick power and keeps her cards', as
   assert.ok(AG.weightsFor(AG.autoCfg({}), c).w.tatk > 0);
   const main = c.equip.main, p = AG.planEquip([c], [{ id: 'moonsilver_kris', n: 1 }, { id: 'archmage_staff', n: 1 }], AG.autoCfg({}), false);
   assert.equal(p.rows[0].to.main, main);
+});
+
+// ---- #421: which class are you looking for? ----
+const PACK = ['moonsilver_kris', 'longsword_steel', 'musket_orichalcum', 'pistol_iron', 'elven_longbow', 'braided_bullwhip', 'archmage_staff', 'greataxe_orichalcum', 'iron_shield', 'banded_iron', 'archmage_robe'];
+const pack = (l = PACK) => l.map((id) => { assert.ok(ITEMS[id], id); return { id, n: 1 }; });
+const dressed = (A, c, inv = pack()) => AG.planEquip([c], inv, A, false).rows[0].to;
+
+test('a class chosen: a Ranger dressed as a Gunner takes a gun, as a Sharpshooter a bow, as a Beast Tamer a whip', () => {
+  const A = AG.autoCfg({}), c = trade('gun', { main: 'musket_orichalcum' });
+  const gets = (id) => { AG.setAim(A, c, id); assert.equal(AG.aimOf(A, c), id); return kindOf(dressed(A, c).main); };
+  for (const [id, k] of [['ja_gunner', 'musket'], ['jw_gunslinger', 'musket'], ['ja_sharpshooter', 'longbow'], ['jw_skypiercer', 'longbow'], ['ja_beast_tamer', 'whip'], ['jw_beast_king', 'whip'], ['jb_warrior', 'greataxe'], ['jb_arcane', 'staff'], ['jb_knight', 'longsword'], ['ja_assassin', 'dagger']]) assert.equal(gets(id), k, id);
+  // (one they have never learned: its weapon all the same, but no armour they are not trained to move in)
+  AG.setAim(A, c, 'jb_knight'); assert.equal(dressed(A, c).off, 'iron_shield'); assert.notEqual(dressed(A, c).body, 'banded_iron');
+  // none of its weapons to be had: the best of the rest, never bare hands
+  AG.setAim(A, c, 'ja_beast_tamer'); assert.ok(dressed(A, c, pack(['longsword_steel'])).main);
+  assert.equal(dressed(A, { ...c, equip: {} }, pack(['longsword_steel', 'elven_longbow'])).main, 'elven_longbow');
+});
+
+test('a class chosen: kept with them until it is changed, and gone without a trace', () => {
+  const g = makeGame(), A = g.autoCfg(), c = trade('gun', { main: 'musket_orichalcum' }), was = JSON.stringify([AG.weightsFor(A, c), dressed(A, c)]);
+  AG.setAim(A, c, 'jw_archmage');
+  const B = AG.autoCfg(JSON.parse(JSON.stringify(g.S)));
+  assert.equal(AG.aimOf(B, c), 'jw_archmage', 'saved');
+  assert.equal(AG.weightsFor(B, c).id, 'arcanist');
+  AG.charCfg(A, c).profile = 'tank'; assert.equal(AG.aimOf(A, c), null, 'a profile set by hand comes first'); assert.equal(AG.weightsFor(A, c).id, 'tank');
+  AG.setAim(A, c, 'jw_archmage'); assert.equal(AG.charCfg(A, c).profile, 'auto', 'and a class chosen after it takes its place');
+  AG.setAim(A, c, null);
+  assert.equal(JSON.stringify([AG.weightsFor(A, c), dressed(A, c)]), was);
+});
+
+test('a class chosen counts for the party only: the guild and the lair dress people for the classes they have', () => {
+  const g = makeGame(), A = g.autoCfg(), c = trade('gun'), inv = pack();
+  AG.setAim(A, c, 'jb_arcane');
+  g.S.inv = inv;
+  assert.equal(kindOf(g.autoEquipPlan([c], 'party').rows[0].to.main), 'staff');
+  for (const kind of ['followers', 'lair']) assert.equal(kindOf(g.autoEquipPlan([c], kind).rows[0].to.main), 'musket', kind);
+  assert.equal(AG.aimOf(A, c), 'jb_arcane', 'and it is still their choice in the party');
+});
+
+test('a class of their race: judged by what it makes them, with the weapons their jobs have trained them with', () => {
+  const A = AG.autoCfg({}), as = (race, id, job = 'gun') => { const c = trade(job); c.race = race; AG.setAim(A, c, id); assert.equal(AG.aimOf(A, c), id, `${race}: ${id}`); return [AG.weightsFor(A, c).id, kindOf(dressed(A, c).main)]; };
+  assert.deepEqual(as('ghost', 'rw_specter', 'mage'), ['arcanist', 'staff']);
+  assert.deepEqual(as('ghost', 'rw_nightmare'), ['archer', 'musket']);
+  assert.deepEqual(as('skeleton', 'ra_skeleton_archer'), ['archer', 'longbow']);
+  assert.equal(as('skeleton', 'rw_overlord')[0], 'arcanist');
+  assert.equal(as('human', 'rw_immortal', 'knight')[0], 'tank');
+  assert.equal(as('ogre', 'ogre_chieftain', 'axe')[0], 'striker');
+});
+
+test('a class chosen: every race has its classes to choose from, every one of them can be judged, and none shut to them is offered', () => {
+  for (const race of Object.keys(RACES)) {
+    const c = CH.newCharacter({ fixedKit: true, id: race, name: race, sex: 'm', race, cls: 'jb_warrior', attrs: { str: 14, dex: 14, con: 14, int: 14, wis: 14, cha: 14 } }), A = AG.autoCfg({}), { jobs, race: own } = AG.aimBases(c);
+    assert.equal(jobs[0], 'jb_warrior', 'what they have learned comes first');
+    for (const b of [...jobs, ...own]) for (const id of [b, ...AG.aimTree(c, b).flat()]) {
+      assert.ok(!CH.classBar(c, id), `${race}: ${id}`);
+      AG.setAim(A, c, id);
+      const w = AG.weightsFor(A, c);
+      assert.equal(w.aim, id, `${race}: ${id}`);
+      assert.ok(AG.PROFILES[w.id] && Object.values(w.w).every(Number.isFinite), id);
+      assert.ok(AG.score(c, w.w) > 0, `${race}: ${id}`);
+    }
+  }
+});
+
+test('a class chosen: the guests have their own to choose from, and Rimuru is as he was without one', async () => {
+  const g = makeGame(); g.S.npcs.rimuru && g.recruit?.(g.S.npcs.rimuru);
+  const TT = await import('../js/sim/traptrick.js'), c = TT.buildTrapTrick(60), A = AG.autoCfg({}), { jobs } = AG.aimBases(c);
+  for (const k of ['gb_magician', 'gb_arcane_harlequin', 'gb_phantom_illusionist', 'jb_thief', 'jb_seer', 'jb_bard']) assert.ok(jobs.includes(k), k);
+  assert.ok(!jobs.includes('jb_knight') && !jobs.includes('gb_great_sage'));
+  AG.setAim(A, c, 'gw_big_top'); assert.equal(AG.weightsFor(A, c).id, 'trickster'); assert.equal(dressed(A, c).main, c.equip.main);
+  AG.setAim(A, c, 'jb_thief'); assert.equal(AG.weightsFor(A, c).id, 'rogue');
+  AG.setAim(A, c, null); assert.equal(AG.weightsFor(A, c).id, 'trickster');
 });
 
 test('auto-sell: the rules decide, a locked piece is never sold, and the coin is right', () => {

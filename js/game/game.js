@@ -7207,6 +7207,8 @@ export class Game {
 
   // ------------------------------------------------------------------ auto gear (rpg/autogear.js)
   autoCfg() { return AG.autoCfg(this.S); }
+  // ... as it counts for a group: only the party is dressed for a class you choose (#421)
+  autoCfgFor(kind) { const A = this.autoCfg(); return kind === 'party' ? A : AG.withoutAims(A); }
   // Who can wear gear at all: not a beast, a monster in its own body, or a made form (a golem, an imp, a wisp).
   // who auto-equip and the gear buttons are for: anyone who can wear a person's gear (character.js wearsGear: goblins,
   // hobgoblins and the like too), but not a golem or other made body
@@ -7262,7 +7264,7 @@ export class Game {
       sell: (id, n) => { const p = TR.citySellPrice(R, id, shop); if (!p) return 'They don\'t buy that.'; if (!CH.invRemove(S.inv, id, n)) return 'You don\'t have that.'; S.coin += p * n; this.sfx('coin'); return null; },
     };
   }
-  autoEquipPlan(chars = this.autoChars(), kind = 'party') { this.saviorSync(...chars); return AG.planEquip(chars, this.S.inv, this.autoCfg(), this.autoShare(kind)); }
+  autoEquipPlan(chars = this.autoChars(), kind = 'party') { this.saviorSync(...chars); return AG.planEquip(chars, this.S.inv, this.autoCfgFor(kind), this.autoShare(kind)); }
   // Carry out the plan for the rows chosen (all of them unless a list of characters is given).
   autoEquipApply(plan, only = null) {
     const rows = only ? plan.rows.filter((r) => only.includes(r.c)) : plan.rows;

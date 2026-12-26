@@ -16,10 +16,11 @@
 //   planBuy    what to buy from a shop for whom: upgrades that beat what they could put on from the pack by enough,
 //              within a budget, best gain or best value first, and consumables topped up to the counts you set.
 import * as CH from './character.js';
-import { ITEMS, RECIPES, isEquip } from '../data/items.js';
+import { ITEMS, RECIPES, WEAPONS, isEquip } from '../data/items.js';
 import { ABILITIES } from '../data/abilities.js';
 import { CLASSES } from '../data/classes.js';
 import { hasTree } from './tree.js';
+import { TREE, TREE_CLASSES, raceBase, raceTree } from '../data/tree.js';
 import { groupOf, onHitsOf } from '../data/affixes.js';
 import { charAI, treeTop, TRAITS } from './traits.js';
 import { foldPlan, forgeable } from './forge.js';
@@ -70,24 +71,107 @@ function powerOf(A) {
   if (A.school === 'song') return 'pres';
   return A.stat || A.kind === 'spell' || A.kind === 'heal' ? 'matk' : null;
 }
+// ---- The class someone is dressed for (the owner's request, #421) ----
+// Auto-equip asks which class you are looking for: any job's base, one of its advancements or true awakenings, or the same
+// of their race. What is chosen is kept for each (S.auto.chars[...].aim, a class id) until it is changed; without one they
+// are dressed for what they have learned. The gear is then judged as if they had walked that road to its end and no
+// other: by what its skills draw on and need in hand, and with only its own kinds of weapon.
+// The bases to choose from: { jobs, race }, those they have levels in first.
+export function aimBases(c) {
+  const open = (l) => l.filter((k) => !CH.classBar(c, k)), lv = (k) => roadLevels(c, k), base = raceBase(CH.classRace(c));
+  const race = base ? open([base]) : CH.shortLine(c).concat(Object.keys(c.classes || {}).filter((k) => CLASSES[k]?.racial && !CLASSES[k].tree)).filter((k, i, l) => l.indexOf(k) === i);
+  return { jobs: open([...Object.keys(TREE.own), ...Object.keys(TREE.job)]).map((k, i) => [k, i]).sort((a, b) => lv(b[0]) - lv(a[0]) || a[1] - b[1]).map(([k]) => k), race };
+}
+// What a base opens into: [[advancement, awakening], ...]
+export const aimTree = (c, base) => ((TREE.job[base] || TREE.own[base] || raceTree(base))?.adv || []).filter(([a]) => !CH.classBar(c, a));
+export function roadTo(id, c = null) {
+  const line = c && CLASSES[id]?.racial && !CLASSES[id].tree ? CH.shortLine(c) : [];
+  if (line.includes(id)) return line.slice(0, line.indexOf(id) + 1);
+  const out = [];
+  for (let k = id; k && CLASSES[k]; k = CLASSES[k].tree?.up) out.unshift(k);
+  return out;
+}
+const roadLevels = (c, base) => Object.entries(c.classes || {}).reduce((n, [k, l]) => n + (k === base || TREE_CLASSES[k]?.tree.root === base ? l : 0), 0);
+export function aimOf(A, c) {
+  const cc = charCfg(A, c), id = cc.profile === 'auto' && cc.aim;
+  if (!id || !CLASSES[id] || CH.classBar(c, id)) return null;
+  const { jobs, race } = aimBases(c), root = roadTo(id)[0];
+  return (CLASSES[id].racial ? race : jobs).includes(root) ? id : null;
+}
+// (id null: for what they are now)
+export function setAim(A, c, id) { const cc = charCfg(A, c); cc.aim = id || null; if (id) cc.profile = 'auto'; }
+// The settings with nobody's choice in them: how your people at the guild and the lair are dressed.
+export const withoutAims = (A) => ({ ...A, chars: Object.fromEntries(Object.entries(A.chars || {}).map(([k, v]) => [k, { ...v, aim: null }])) });
+// The choice as the scoring sees it, by their classes object, which every copy of them in other gear shares: { id, arms }.
+// Set by weightsFor; arms: the class's own weapons, while they have one of them to put on (armAim), else null.
+const aims = new WeakMap(), ROADS = new Map();
+const aimed = (c) => (c?.classes && aims.get(c.classes)?.id) || null;
+function classesOf(c) {
+  const id = aimed(c);
+  if (!id) return c.classes || {};
+  if (!ROADS.has(id)) ROADS.set(id, Object.fromEntries(roadTo(id, c).map((k) => [k, CLASSES[k].max])));
+  return ROADS.get(id);
+}
+function armAim(c, A, ids) {
+  const a = c.classes && aims.get(c.classes), arms = a && aimArms(c, a.id);
+  if (a) a.arms = arms && [...ids, ...Object.values(c.equip || {})].some((id) => ITEMS[id]?.type === 'weapon' && armFits(arms, id) && allowed(c, id, 'main', A.equip, c.equip.main)) ? arms : null;
+}
+const armKindOf = (it) => it?.weapon?.kind || (it?.brew ? 'brew' : it?.kind || { Instrument: 'instrument', 'Deck of Cards': 'cards' }[it?.weapon?.name]) || null;
+// (the two lines of a race that go by their weapon: for whoever is trained with it)
+const RACE_ARMS = { ra_skeleton_archer: ['shortbow', 'longbow'], ra_gunner_frame: ['pistol', 'musket'] };
+// The weapons a class fights with: { kinds, needs }: what its base and advancement teach, and, where most of the
+// advancement's blows are made with one kind (a Gunner's shots), that, for its awakening too. null for most of a race's classes: whatever
+// their jobs have trained them with.
+const ARMS = new Map();
+export function aimArms(c, id) {
+  const own = roadTo(id).map((k) => RACE_ARMS[k]).find(Boolean);
+  if (own) return { kinds: new Set(own), needs: [], race: true };
+  if (!id || CLASSES[id]?.racial) return null;
+  const key = `${id}|${c.sex}|${CH.classRace(c)}`;
+  if (!ARMS.has(key)) {
+    const road = roadTo(id), kinds = new Set(road.flatMap((k) => TREE_CLASSES[k]?.weapons || [])), needs = [];
+    let blows = 0;
+    for (const k of road.slice(1, 2)) for (const x of Object.values(CLASSES[k].grants || {}).flat().flatMap((i) => CH.slotOptions(c, k, i))) {
+      const B = ABILITIES[CH.slotForm(c, k, x)];
+      if (!B?.power || B.kind === 'passive' || powerOf(B) !== 'atk') continue;
+      blows++;
+      if (B.requires?.weapon || B.requires?.unarmed) needs.push(B.requires);
+    }
+    ARMS.set(key, kinds.size ? { kinds, needs: needs.length * 2 > blows ? needs : [] } : null);
+  }
+  return ARMS.get(key);
+}
+const armFits = (arms, id) => { const it = ITEMS[id], W = it?.weapon || {}; return arms.kinds.has(armKindOf(it)) && (!arms.needs.length || arms.needs.some((R) => (R.unarmed && W.unarmed) || R.weapon?.includes(W.vis))); };
+export const aimFits = (c, id, item) => { const arms = aimArms(c, id); return !arms || (item ? ITEMS[item]?.type === 'weapon' && armFits(arms, item) : arms.kinds.has('wraps')); };
+// ... their names, for the window ('pistol', 'musket')
+export const aimArmNames = (c, id) => { const arms = aimArms(c, id); return arms ? [...arms.kinds].filter((k) => { const W = WEAPONS[k]; return !arms.needs.length || !W || arms.needs.some((R) => (R.unarmed && W.unarmed) || R.weapon?.includes(W.vis)); }) : []; };
 const lineOf = (k) => CLASSES[k]?.tree?.root || k;
-const linesOf = (c) => { const n = {}; for (const [k, l] of Object.entries(c.classes || {})) if (CLASSES[k]?.tree?.side !== 'pet') n[lineOf(k)] = (n[lineOf(k)] || 0) + l; return n; };
+const linesOf = (classes) => { const n = {}; for (const [k, l] of Object.entries(classes)) if (CLASSES[k]?.tree?.side !== 'pet') n[lineOf(k)] = (n[lineOf(k)] || 0) + l; return n; };
 const builds = new WeakMap(); // their classes -> { key, build } (a copy with other gear on shares them): worked out again when what they have learned changes
 export function buildOf(c) {
-  const key = `${Object.entries(c.classes || {}).join()}|${Object.entries(c.rolls || {}).join()}|${Object.values(c.attrs || {}).join()}`, was = c.classes && builds.get(c.classes);
+  const aim = aimed(c), classes = classesOf(c), key = `${aim || ''}|${Object.entries(c.classes || {}).join()}|${Object.entries(c.rolls || {}).join()}|${Object.values(c.attrs || {}).join()}`, was = c.classes && builds.get(c.classes);
   if (was?.key === key) return was.build;
-  const n = linesOf(c), top = Math.max(1, ...Object.entries(n).filter(([k]) => !CLASSES[k]?.racial).map(([, l]) => l));
+  const n = linesOf(classes), top = Math.max(1, ...Object.entries(n).filter(([k]) => !CLASSES[k]?.racial).map(([, l]) => l));
   const got = new Map();
-  for (const [k, l] of Object.entries(c.classes || {})) {
+  for (const [k, l] of Object.entries(classes)) {
     const C = CLASSES[k];
     if (!C || C.tree?.side === 'pet') continue; // (what a guest's beast knows is the beast's)
     const w = Math.min(1, n[lineOf(k)] / top) * (STEP[C.tree?.step] || 1);
     for (const [lv, ids] of Object.entries(C.grants || {})) if (l >= +lv) for (const i of ids) {
-      const id = CH.slotPick(c, k, i), A = ABILITIES[id], p = A && A.kind !== 'passive' && powerOf(A);
-      if (p) got.set(id, { p, w: Math.max(w, got.get(id)?.w || 0), R: A.requires || (A.tk && !A.cat ? { weapon: ['cards'] } : null) });
+      // (of a level they have not taken, for a class chosen for them: any of the three it offers)
+      const pick = CH.slotPick(c, k, i), take = !aim || ((c.classes?.[k] || 0) >= +lv && ABILITIES[pick]) ? [pick] : CH.slotOptions(c, k, i).map((x) => CH.slotForm(c, k, x));
+      for (const id of take) {
+        const A = ABILITIES[id], p = A && A.kind !== 'passive' && powerOf(A);
+        if (p) got.set(id, { p, w: Math.max(w / take.length, got.get(id)?.w || 0), R: A.requires || (A.tk && !A.cat ? { weapon: ['cards'] } : null) });
+      }
     }
   }
   const needs = [...got.values()];
+  const heart = aim && CLASSES[aim].racial && grownFor(c, aim); // (what a race's class makes them good at)
+  if (heart && needs.some((x) => x.p === 'best') && heart !== 'con') {
+    const d = heart === 'wis' ? CH.derived({ ...c, equip: {} }) : null, p = { int: 'matk', cha: 'pres', wis: d && d.heal > d.natk ? 'heal' : 'natk' }[heart] || 'atk';
+    for (const x of needs) if (x.p === 'best') x.p = p;
+  }
   if (needs.some((x) => x.p === 'best')) { // the magic the rest of their skills use, if they have any; else whatever they are best at with empty hands
     const n = {};
     for (const x of needs) if (x.p !== 'best' && x.p !== 'atk') n[x.p] = (n[x.p] || 0) + x.w;
@@ -98,7 +182,9 @@ export function buildOf(c) {
   }
   const all = needs.reduce((s, x) => s + x.w, 0), share = {};
   for (const x of needs) share[x.p] = (share[x.p] || 0) + x.w / all;
-  const build = all ? { share, needs, top, lines: n } : null;
+  // what they are trained to fight with: the chosen class's road, or for a race's class the jobs they have
+  const jobs = heart ? linesOf(c.classes || {}) : n, arms = { classes: heart ? c.classes || {} : classes, lines: jobs, top: heart ? Math.max(1, ...Object.entries(jobs).filter(([k]) => !CLASSES[k]?.racial).map(([, l]) => l)) : top };
+  const build = all ? { share, needs, arms } : null;
   if (c.classes) builds.set(c.classes, { key, build });
   return build;
 }
@@ -117,12 +203,14 @@ const lacks = (d, R) => { // (as rpg/combat.js gearNeeds)
   return !!R.edged && !(d.dtype === 'slash' || d.dtype === 'pierce');
 };
 function trained(c, B, kind) {
-  if (!kind || !hasTree(c)) return 1;
-  const l = Object.keys(c.classes).filter((k) => c.classes[k] > 0 && CLASSES[k]?.weapons?.includes?.(kind)).map((k) => B.lines[lineOf(k)]);
-  return l.length ? Math.min(1, Math.max(...l) / B.top) : 0;
+  const T = B.arms;
+  if (!kind || !hasTree(T)) return 1;
+  const l = Object.keys(T.classes).filter((k) => T.classes[k] > 0 && CLASSES[k]?.weapons?.includes?.(kind)).map((k) => T.lines[lineOf(k)]);
+  return l.length ? Math.min(1, Math.max(...l) / T.top) : 0;
 }
+const WRONG = 0.05; // (what is not the chosen class's weapon at all, while there is one that is)
 export function holdOf(c, d) {
-  const B = !c.monster && !CH.swordMind(c) && buildOf(c), out = {};
+  const B = (aimed(c) || (!c.monster && !CH.swordMind(c))) && buildOf(c), out = {};
   for (const p of POWERS) out[p] = 1;
   out.off = 1;
   if (!B || CH.noHands(c)) return out;
@@ -133,43 +221,62 @@ export function holdOf(c, d) {
   out.off = HELD + (1 - HELD) * t(ITEMS[c.equip?.off]?.weapon);
   out.atk *= t(d.weapon.weapon);
   for (const p of POWERS) out[p] = HELD + (1 - HELD) * out[p];
+  const arms = aims.get(c.classes)?.arms;
+  if (arms) {
+    const main = c.equip?.main, off = c.equip?.off;
+    if (main ? !armFits(arms, main) : !arms.kinds.has('wraps')) for (const p of POWERS) out[p] *= WRONG;
+    if (ITEMS[off]?.type === 'weapon' && !armFits(arms, off)) out.off *= WRONG;
+  }
   return out;
 }
 // The profile a character's classes call for: by what their own skills draw on where that is magic of some kind, else by how
 // the job fights.
 const BY_POWER = { matk: 'arcanist', natk: 'druid', heal: 'healer', worship: 'healer', pres: 'bard', tatk: 'trickster' };
 export function autoProfile(c, d = CH.derived(c)) {
-  if (CH.swordMind(c)) return 'spellsword'; // Rimuru (his evolutions are no class the lists below know)
-  const B = !c.monster && hasTree(c) && buildOf(c);
+  const aim = aimed(c), classes = classesOf(c);
+  if (!aim && CH.swordMind(c)) return 'spellsword'; // Rimuru (his evolutions are no class the lists below know)
+  const B = (aim || (!c.monster && hasTree(c))) && buildOf(c);
+  if (aim && CLASSES[aim].racial) return raceProfile(c, aim, B);
   if (B) {
-    if (treeTop(c.classes) === 'jb_bard') return 'bard'; // (a Dancer's fans too)
+    if (treeTop(classes) === 'jb_bard') return 'bard'; // (a Dancer's fans too)
     // the magic most of their skills draw on; twice as much of it as blows where the job fights hand to hand (a Magic Swordsman
     // stays with the blade, a Defender who can also hearten people stays behind the shield)
     const best = Object.keys(B.share).filter((p) => p !== 'atk' && p !== 'pres').sort((a, b) => B.share[b] - B.share[a])[0];
-    if (best && B.share[best] > (B.share.atk || 0) * (['defender', 'brute', 'flanker'].includes(charAI(c.classes, false)) ? 2 : 1)) return BY_POWER[best];
-    if (treeTop(c.classes) === 'jb_swordsman' && !d.ranged) return lineTaken(c, 'ja_blade_dancer') ? 'rogue' : 'striker'; // (they hold the line in a fight, but it is the blade they live by)
+    if (best && B.share[best] > (B.share.atk || 0) * (['defender', 'brute', 'flanker'].includes(charAI(classes, false)) ? 2 : 1)) return BY_POWER[best];
+    if (treeTop(classes) === 'jb_swordsman' && (aim || !d.ranged)) return classes.ja_blade_dancer > 0 ? 'rogue' : 'striker'; // (they hold the line in a fight, but it is the blade they live by)
   }
   // (under the class tree, by the job they are: rpg/traits.js treeTop)
-  const top = { jb_ranger: 'ranger', jb_bard: 'bard', jb_druid: 'shaman' }[treeTop(c.classes)] || Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const top = { jb_ranger: 'ranger', jb_bard: 'bard', jb_druid: 'shaman' }[treeTop(classes)] || Object.entries(classes).sort((a, b) => b[1] - a[1])[0]?.[0];
   // a ranger or gunner fights at range whatever is in hand now; anyone else holding a bow fights as an archer too
-  const st = charAI(c.classes, d.ranged || top === 'ranger' || top === 'gunner' || (B && shoots(B)));
+  const st = charAI(classes, (!aim && d.ranged) || top === 'ranger' || top === 'gunner' || (B && shoots(B)));
   if (st === 'skirmish') return 'archer';
-  if (B && (st === 'caster' || st === 'support')) return d.ranged ? 'archer' : 'striker'; // (a job of magic, but all they have learned of it is blows)
+  if (B && (st === 'caster' || st === 'support')) return !aim && d.ranged ? 'archer' : 'striker'; // (a job of magic, but all they have learned of it is blows)
   if (st === 'support') return top === 'bard' ? 'bard' : top === 'shaman' ? 'druid' : 'healer';
   if (st === 'caster') return (d.cast?.nature || 0) > (d.cast?.arcane || 0) ? 'druid' : 'arcanist';
   if (st === 'flanker') return 'rogue';
   if (st === 'defender') return 'tank';
   return 'striker';
 }
+// ... of a class of their race: by what it makes them good at (what they gain at each of its levels), and by its skills
+const grownFor = (c, id) => { const G = CH.growthOf(CLASSES[id], c) || {}, l = ['str', 'dex', 'con', 'int', 'wis', 'cha'].filter((a) => G[a] > 0).sort((a, b) => G[b] - G[a]); return l[0] === 'str' && G.con >= 0.8 * G.str ? 'con' : l[0] || 'con'; };
+function raceProfile(c, id, B) {
+  let a = grownFor(c, id);
+  if (roadTo(id).some((k) => RACE_ARMS[k]) || (B && shoots(B))) return 'archer';
+  const S = B?.needs.length > 3 ? B.share : {}, best = Object.keys(S).filter((p) => p !== 'atk' && p !== 'pres').sort((x, y) => S[y] - S[x])[0];
+  if ((S.atk || 0) > 0.5 && !['str', 'dex', 'con'].includes(a)) { const G = CH.growthOf(CLASSES[id], c); a = ['str', 'dex', 'con'].sort((x, y) => (G[y] || 0) - (G[x] || 0))[0]; }
+  if (a === 'str') return 'striker';
+  if (a === 'con') return 'tank';
+  if (a === 'dex') return treeTop(c.classes) === 'jb_ranger' ? 'archer' : 'rogue';
+  return BY_POWER[best] || (a === 'wis' ? 'druid' : 'arcanist');
+}
 // Whether most of their blows are shots (an Arcane Archer's, with a bow in hand or not yet).
 const SHOOTS = ['bow', 'crossbow', 'gun', 'pistol'];
 const shoots = (B) => { const l = B.needs.filter((x) => x.p === 'atk'), w = (a) => a.reduce((s, x) => s + x.w, 0); return w(l.filter((x) => x.R?.weapon?.every((v) => SHOOTS.includes(v)))) > w(l) / 2; };
-const lineTaken = (c, k) => (c.classes?.[k] || 0) > 0;
 // The profile's weights bent to the build: whatever else their skills draw on counts by its share beside the main power (a Red
 // Mage's spells beside the rapier, a Shapeshifter's claws beside nature's). A spell caster's blows count for less than
 // their share, for a weapon's numbers run higher than a spell's.
 function bent(id, c) {
-  const w = { ...PROFILES[id].w }, B = !c.monster && id !== 'spellsword' && hasTree(c) && buildOf(c);
+  const w = { ...PROFILES[id].w }, B = (aimed(c) || (!c.monster && id !== 'spellsword' && hasTree(c))) && buildOf(c);
   if (!B) return w;
   const main = Object.keys(B.share).sort((a, b) => B.share[b] - B.share[a])[0], own = Math.max(...POWERS.map((p) => w[p]));
   for (const p of POWERS) {
@@ -218,7 +325,7 @@ export const BUY_DEFAULTS = {
   equip: true, restock: true, budgetPct: 50, reserve: 1000, maxEach: 0, minGain: 3, rank: 'gain', maxPerChar: 3, equipNow: true, trainedOnly: true,
   stock: { potion_minor: 5, potion_healing: 3, mana_potion: 3, antidote: 2, rations: 5 },
 };
-export const CHAR_DEFAULTS = { profile: 'auto', w: null, skip: false };
+export const CHAR_DEFAULTS = { profile: 'auto', w: null, skip: false, aim: null }; // aim: the class they are dressed for (setAim)
 // The settings in the save, filled in with defaults (and kept there, so changes stick).
 export function autoCfg(S) {
   const A = S.auto ||= {};
@@ -239,11 +346,12 @@ export function charCfg(A, c) {
 }
 // The weights a character is judged by, and the profile they come from.
 export function weightsFor(A, c) {
-  const cc = charCfg(A, c);
+  const cc = charCfg(A, c), aim = aimOf(A, c);
+  if (c.classes && aimed(c) !== aim) { if (aim) aims.set(c.classes, { id: aim, arms: null }); else aims.delete(c.classes); }
   if (cc.profile === 'custom') return { id: 'custom', w: W(cc.w || PROFILES.balanced.w) };
   if (cc.profile !== 'auto' && PROFILES[cc.profile]) return { id: cc.profile, w: PROFILES[cc.profile].w };
   const id = autoProfile(c);
-  return { id, w: bent(id, c) };
+  return { id, w: bent(id, c), aim };
 }
 // Is this weapon one a sword profile (PROFILES.sword) leaves alone? Only while a sword is in hand: he used to be given a sword
 // whatever he held, and the Aeonwell was put away for one that made him weaker (#400).
@@ -284,7 +392,7 @@ export function explainGain(c, A, id) {
     if (!slot || !fitsSlot(it, slot, c) || CH.equipProblem(c, id, slot)) continue;
     const [e, freed] = put(c, c.equip, slot, id), sim = { ...c, equip: e }, db = CH.derived(sim), hb = holdOf(sim, db), vb = statVector(sim, db, hb), vh = statVector(sim, db, { ...hb, ...Object.fromEntries(POWERS.map((p) => [p, ha[p]])) });
     const parts = [], per = (x) => (x / Math.max(1, Math.abs(base))) * 100;
-    const bard = CH.bardLevels(c) > 0, song = (d) => (bard ? songGear(d.traits) : 0);
+    const bard = CH.bardLevels(aimed(c) ? { classes: classesOf(c) } : c) > 0, song = (d) => (bard ? songGear(d.traits) : 0);
     for (const k of Object.keys(w)) {
       if (!w[k]) continue;
       let dv = (vh[k] || 0) - (va[k] || 0); // (as well held as what they have now; how much better or worse they can use it is a line of its own)
@@ -325,7 +433,9 @@ function allowed(c, id, slot, cfg, cur) {
   if (CH.equipProblem(c, id, slot)) return false;
   if (cfg.noCursed && it.cursed) return false;
   const warn = CH.equipWarnings(c, id);
-  if (!cfg.untrainedWeapons && warn.some((x) => x.startsWith('Not proficient'))) return false;
+  // (the class they are dressed for fights with it, whether or not they have learned it yet)
+  const arms = aimed(c) && aimArms(c, aimed(c)), own = arms && !arms.race && it.type === 'weapon' && armFits(arms, id);
+  if (!cfg.untrainedWeapons && !own && warn.some((x) => x.startsWith('Not proficient'))) return false;
   if (!cfg.untrainedArmour && warn.some((x) => x.startsWith('Untrained'))) return false;
   const was = ITEMS[cur];
   if (cfg.keepDisguise && was?.disguise && !((it.disguise || 0) >= was.disguise)) return false;
@@ -459,7 +569,7 @@ export function planEquip(chars, inv, A, share = A.equip.share) {
   const pool = new Map();
   for (const s of inv) if (isEquip(ITEMS[s.id])) pool.set(s.id, (pool.get(s.id) || 0) + s.n);
   const who = chars.filter((c) => !c.form && CH.wearsGear(c) && !charCfg(A, c).skip), many = who.length > 1;
-  const T = new Map(who.map((c) => { const w = weightsFor(A, c).w, vec = vectors(c); return [c, { kit: { w, vec, keep: new Set() }, blades: keepsSword(A, c), equip: { ...c.equip }, before: rate(w, vec(c.equip)), rate: (e) => rate(w, vec(e)) }]; }));
+  const T = new Map(who.map((c) => { const w = weightsFor(A, c).w; armAim(c, A, pool.keys()); const vec = vectors(c); return [c, { kit: { w, vec, keep: new Set() }, blades: keepsSword(A, c), equip: { ...c.equip }, before: rate(w, vec(c.equip)), rate: (e) => rate(w, vec(e)) }]; }));
   const fixed = (c, s) => charCfg(A, c).locked[s] || T.get(c).kit.keep.has(s) || ITEMS[c.equip[s]]?.cursed, lost = new Map(); // id -> who wanted it and went without
   const ref = many ? fitRef(who, A) : null, worn = (c, e) => ORDER.filter((s) => e[s] && !fixed(c, s)).map((s) => e[s]);
   // One round: together, all that is worn (but locked slots and cursed pieces) is in the pool too, and each keeps whatever
@@ -485,7 +595,7 @@ export function planEquip(chars, inv, A, share = A.equip.share) {
         // (looking again: only the places something was lost from, and whatever else that opens up in the next round)
         const only = last && ORDER.filter((s) => !fixed(c, s) && (start[s] !== (last[s] || null) || !start[s]));
         let e = bestFor({ ...c, equip: start }, mine, A, t.blades, t.kit, only).equip;
-        if (!together && t.rate(e) < t.rate(t.equip)) e = { ...t.equip }; // (what was lost was what the rest was for)
+        if (!together && t.rate(e) <= t.rate(t.equip)) e = { ...t.equip }; // (what was lost was what the rest was for, or it is no better)
         const n = new Map();
         for (const id of worn(c, e)) give(n, id);
         if (!together) for (const id of worn(c, t.equip)) take(n, id);
@@ -604,7 +714,9 @@ export function upgradesIn(chars, inv, A, minGain = 1) {
 export function gearFor(c, inv, A) {
   const out = new Map();
   if (!c || c.form || !CH.wearsGear(c)) return out;
-  const { w } = weightsFor(A, c), base = score(c, w);
+  const { w } = weightsFor(A, c);
+  armAim(c, A, inv.map((s) => s.id));
+  const base = score(c, w);
   for (const id of new Set(inv.map((s) => s.id))) {
     const it = ITEMS[id];
     if (!isEquip(it)) continue;

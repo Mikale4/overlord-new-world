@@ -64,6 +64,7 @@ import { installCoopUI } from './coopui.js';
 import { installMentorPage, mentorMarks, mentorLegend, mentorsToFind, mentorStar, mentorAbout } from './mentorpage.js';
 import * as NC from './newcreate.js';
 import * as GP from './goalpick.js';
+import { openAim, armWords, aWord } from './aimpick.js';
 import { knownJobs } from '../rpg/goals.js';
 import { installMenuHub } from './menuhub.js';
 import { installCharSheet } from './charsheet.js';
@@ -4372,36 +4373,51 @@ export class UI {
     const g = this.g, S = g.S, ret = () => { this.menuTab = kind; this.backToMenu(); };
     this.bind(body, '[data-aeall]', () => this.openAutoEquip(g.autoGroup(kind), ret, label, kind));
     this.bind(body, '[data-aeopts]', () => this.openAutoSettings('equip', ret, g.autoGroup(kind)));
-    this.bind(body, '[data-aeone]', (d) => { const c = d.aeone === 'player' ? S.player : S.companions[d.aeone]; if (c) this.openAutoEquip([c], ret); });
+    this.bind(body, '[data-aeone]', (d) => { const c = d.aeone === 'player' ? S.player : S.companions[d.aeone]; if (c) this.openAutoEquip([c], ret, '', kind); });
   }
   profileLabel(A, c) {
     const cc = AG.charCfg(A, c), wf = AG.weightsFor(A, c);
+    if (wf.aim) return `for ${aWord(classNameFor(CLASSES[wf.aim], c))} (${AG.PROFILES[wf.id].name})`;
     return cc.profile === 'auto' ? `${AG.PROFILES[wf.id].name} (from ${c.isPlayer ? 'your' : 'their'} classes)` : wf.id === 'custom' ? 'Your own weights' : AG.PROFILES[wf.id].name;
   }
   // Auto-equip: what each character would put on, to tick and apply.
   // kind: whose gear passes between them when shared ('party', or the Followers' or Lair's people: game.js autoGroup).
-  openAutoEquip(chars, ret, label = '', kind = 'party') {
-    const g = this.g, A = g.autoCfg(), back = this.autoRet(ret);
+  // For the party, one or all of you, it asks first which class each is to be dressed for (#421: aimpick.js); your people at
+  // the guild and the lair simply get what suits the classes they have. asked: that has been answered.
+  openAutoEquip(chars, ret, label = '', kind = 'party', asked = false) {
+    const g = this.g, A = g.autoCfgFor(kind), back = this.autoRet(ret);
     chars = g.autoSort(chars); // (the order may have changed in the settings)
+    const asks = kind === 'party' && chars.length > 0, again = () => this.openAutoEquip(chars, ret, label, kind, true);
+    if (asks && !asked) { openAim(this, chars, again, back); return; }
     const share = chars.length > 1 && g.autoShare(kind);
     const plan = g.autoEquipPlan(chars, kind);
     const nm = (id) => (id ? `<b style="color:${RARITY_COLOR[ITEMS[id]?.rarity || 'common']}">${esc(ITEMS[id]?.name || id)}</b>` : '<span class="muted">nothing</span>');
     const wanted = (l) => { const n = [...l].sort((a, b) => !!b.isPlayer - !!a.isPlayer).map((c) => (c.isPlayer ? 'You' : c.name)); return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0]; };
+    // of the class chosen: whether they have a weapon of its own to put on, and know how to use it
+    const armNote = (r) => {
+      const id = AG.aimOf(A, r.c), arms = id && !CH.noHands(r.c) && armWords(r.c, id);
+      if (!arms) return '';
+      const you = r.c.isPlayer, cl = esc(classNameFor(CLASSES[id], r.c));
+      if (!AG.aimFits(r.c, id, r.to.main)) return `<p class="muted">${you ? 'You have' : 'There is'} no ${esc(arms)} ${you ? 'you' : 'they'} can put on, so this is the best of the rest for ${esc(aWord(cl))}.</p>`;
+      return CH.equipWarnings(r.c, r.to.main).some((x) => x.startsWith('Not proficient')) ? `<p class="muted">${you ? 'You have' : 'They have'} not learned to fight with a weapon like this yet: until ${you ? 'you' : 'they'} do, it misses more.</p>` : '';
+    };
     const rows = plan.rows.map((r) => {
       const k = AG.charKey(r.c);
       return `<div class="qcard">${r.changes.length ? `<label class="chk"><input type="checkbox" data-aep="${esc(k)}" checked> <b>${esc(r.c.isPlayer ? `${r.c.name} (you)` : r.c.name)}</b></label>` : `<b>${esc(r.c.isPlayer ? `${r.c.name} (you)` : r.c.name)}</b>`}
-        <small>${esc(this.profileLabel(A, r.c))} · rating ${Math.round(r.before)} → <span class="${r.gain > 0 ? 'up' : ''}">${Math.round(r.after)}</span>${r.gain > 0 ? ` (+${r.gain.toFixed(1)}%)` : ''}</small>
-        ${r.changes.length ? `<table class="icmp autoq"><tr><th>Slot</th><th>Now</th><th>Puts on</th></tr>${r.changes.map((x) => `<tr><td>${esc(CH.SLOT_NAMES[x.slot])}</td><td>${nm(x.from)}</td><td>${nm(x.to)}${x.over?.length ? ` <small class="muted">${esc(wanted(x.over))} could use it too</small>` : ''}</td></tr>`).join('')}</table>` : `<p class="muted">Already wearing the best of ${kind === 'party' ? 'what the party has' : 'what is in your pack and on the others here'}, by these settings.</p>`}</div>`;
+        <small>${esc(this.profileLabel(A, r.c))} · rating ${Math.round(r.before)} → <span class="${r.gain > 0 ? 'up' : ''}">${Math.round(r.after)}</span>${r.gain > 0 ? (r.gain > 100 ? ' (more than twice as good)' : ` (+${r.gain.toFixed(1)}%)`) : ''}</small>
+        ${armNote(r)}
+        ${r.changes.length ? `<table class="icmp autoq"><tr><th>Slot</th><th>Now</th><th>Puts on</th></tr>${r.changes.map((x) => `<tr><td>${esc(CH.SLOT_NAMES[x.slot])}</td><td>${nm(x.from)}</td><td>${nm(x.to)}${x.over?.length ? ` <small class="muted">${esc(wanted(x.over))} could use it too</small>` : ''}</td></tr>`).join('')}</table>` : `<p class="muted">Already wearing the best of ${chars.length === 1 ? 'what there is' : kind === 'party' ? 'what the party has' : 'what is in your pack and on the others here'}, by these settings.</p>`}</div>`;
     }).join('') || '<p class="muted">Nobody to dress: beasts and made forms fight in their own bodies, and anyone set to be left alone is left as they are.</p>';
     const out = label ? g.autoLeftOut(kind) : [];
     const any = plan.rows.some((r) => r.changes.length);
     const m = this.open('wide autogear', `<h2>${icon('bag')} Auto-equip <small>${label ? `${esc(label)} · ` : ''}${plan.rows.length} ${plan.rows.length === 1 ? 'character' : 'characters'}</small></h2>
-      <p class="muted">The best gear each can put on from the pack, by what makes them better at what they do (their profile, in the settings). ${chars.length > 1 ? 'A piece several could use goes to whoever\'s classes and skills suit it best. ' : ''}${share ? 'What they all wear is shared out again too.' : chars.length > 1 ? 'Nobody takes what another has on.' : 'Only what is in the pack.'}${kind === 'party' ? '' : ' Nothing your party wears is touched.'} Locked slots, cursed pieces and anyone skipped are left as they are. Untick anyone you want left alone.</p>
+      <p class="muted">The best gear ${chars.length > 1 ? 'each can' : 'to'} put on from the pack, ${asks && chars.some((c) => AG.aimOf(A, c)) ? 'for the class chosen' : 'by what makes them better at what they do (their profile, in the settings)'}. ${chars.length > 1 ? 'A piece several could use goes to whoever\'s classes and skills suit it best. ' : ''}${share ? 'What they all wear is shared out again too.' : chars.length > 1 ? 'Nobody takes what another has on.' : 'Only what is in the pack.'}${kind === 'party' ? '' : ' Nothing your party wears is touched.'} Locked slots, cursed pieces and anyone skipped are left as they are. Untick anyone you want left alone.</p>
       ${out.length ? `<p class="muted">Not here: ${out.map((x) => `${esc(x.name)} (${esc(x.why)})`).join(', ')}.</p>` : ''}
       <div class="board">${rows}</div>
-      <div class="row"><button class="btn primary" data-aeapply ${any ? '' : 'disabled'}>Put it on</button><button class="btn" data-aeset>Settings…</button><button class="btn" data-aeback>Back</button></div>`, { onClose: back });
+      <div class="row"><button class="btn primary" data-aeapply ${any ? '' : 'disabled'}>Put it on</button>${asks ? `<button class="btn" data-aeaim>${chars.length > 1 ? 'Change the classes' : 'Change the class'}</button>` : ''}<button class="btn" data-aeset>Settings…</button><button class="btn" data-aeback>Back</button></div>`, { onClose: back });
+    this.bind(m, '[data-aeaim]', () => openAim(this, chars, again, back));
     this.bind(m, '[data-aeback]', () => { this.close(); });
-    this.bind(m, '[data-aeset]', () => this.openAutoSettings('equip', () => this.openAutoEquip(chars, ret, label, kind), chars));
+    this.bind(m, '[data-aeset]', () => this.openAutoSettings('equip', again, chars));
     this.bind(m, '[data-aeapply]', () => {
       const on = new Set([...m.querySelectorAll('[data-aep]')].filter((x) => x.checked).map((x) => x.dataset.aep));
       const res = g.autoEquipApply(plan, plan.rows.filter((r) => on.has(AG.charKey(r.c))).map((r) => r.c));

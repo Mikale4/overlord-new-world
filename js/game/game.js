@@ -141,6 +141,7 @@ import * as LR from '../rpg/lair.js';
 import * as NEED from '../rpg/needs.js';
 import { jobNow } from '../rpg/needs.js';
 import * as MV from '../sim/monsterview.js';
+import { bondOf } from '../sim/mine.js';
 import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 import { FpsMeter } from '../ui/fps.js';
 // the data-driven cinematic and world-event engine (js/cine; docs/CINEMATICS.md) and the scenes it ships with
@@ -1799,6 +1800,8 @@ export class Game {
     if (!n) return { temper: 'afraid', react: 'calm', fear: 0, why: 'unseen' };
     const a = this.acceptance();
     if (a !== 'hostile' && a !== 'shunned') return { temper: MV.temperOf(n), react: 'calm', fear: 0, why: 'unseen' };
+    // your own people (your tenants, those you made, your guild and lair: sim/mine.js) have long known what you are
+    if (bondOf(this.S, n)) return { temper: MV.temperOf(n), react: 'calm', fear: 0, why: 'unseen' };
     return MV.reaction(this.monsterCtx(n, st, asSeen), MV.temperOf(n));
   }
   exposureCheck() {
@@ -6054,6 +6057,7 @@ export class Game {
   // workers' night: game/tomb.js), fought on the floor round o.mid, watched from o.seat, and with o.bell false to
   // the end, with no bell and no judges. o.battle: a bout already on, taken up where it stands (a live match of the
   // Ranked Ladder, game/pglive.js; o.live { over(), n }: you may leave it, and it is not skipped before it is over).
+  // o.practice: a practice fight among your own (game/practice.js), which you may stop when you like.
   spectateBout(id, A, B, o = {}) {
     const S = this.S, M = this.world.plan.meta.arena;
     this.ui.close?.(true);
@@ -6080,7 +6084,7 @@ export class Game {
     // (those who are standing in the world already, u.ent, start where they stand, as in a fight of yours)
     const hintAt = (u) => (u.ent ? { x: Math.floor(u.ent.body.pos.x) - grid.ox, z: Math.floor(u.ent.body.pos.z) - grid.oz } : null);
     const battle = o.battle ? ARN.moveFloor(o.battle, mid) : ARN.boutBattle(grid, c, a, b, { hintAt, seed: o.seed ?? ((S.t | 0) ^ 0x5b), title: o.title, sun: o.sun ?? this.battleCtx().sun, noSteal: !!o.noSteal });
-    battle.meta = { ...(id ? { arena: id, attend: o.attend ?? CRW.attendance('wager') } : {}), spectate: { nameA: o.nameA || ARN.foeNames(A), nameB: o.nameB || ARN.foeNames(B), note: o.note || '', bell: o.bell !== false, from: o.from || null, play: !!o.play, live: o.live || null } };
+    battle.meta = { ...(id ? { arena: id, attend: o.attend ?? CRW.attendance('wager') } : {}), spectate: { nameA: o.nameA || ARN.foeNames(A), nameB: o.nameB || ARN.foeNames(B), note: o.note || '', bell: o.bell !== false, from: o.from || null, play: !!o.play, live: o.live || null, practice: !!o.practice } };
     if (o.flat) battle.meta.flat = 1; // (it can be drawn on any level floor: game/coopbattle.js, a player watching)
     if (o.title) battle.title = o.title;
     // (o.play: a bout of yours, not one you watch: side a is yours to move, by hand or on Auto, as in any fight of
@@ -6091,7 +6095,7 @@ export class Game {
     this.battle = battle;
     this.mode = 'battle';
     this.input.clearMove();
-    this.clearFloor(battle, mid.y, new Set([...a, ...b].map((u) => u.ent).filter(Boolean)), !o.mid, here && !!seat);
+    this.clearFloor(battle, mid.y, new Set([...a, ...b].map((u) => u.ent).filter(Boolean)), !o.mid || !!o.practice, here && !!seat);
     this.ui.hideHUD();
     this.battleView.start(battle, o.battle ? { resume: true } : {});
     // the camera starts from your side of the floor

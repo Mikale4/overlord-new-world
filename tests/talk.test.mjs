@@ -50,7 +50,7 @@ const addLand = (g) => {
   TEN.syncFolk(S); TEN.assignWork(S);
 };
 const env = (o = {}) => ({ weather: { rain: 0, cloud: 0.2, fog: 0 }, acceptance: 'accepted', exposed: 0, ...o });
-const all = [...GREET, ...TALK, ...DONE];
+const all = [...GREET, ...TALK, ...DONE].filter((e) => !e.own); // (what your own people say to you: tests/ownfolk.test.mjs)
 const arr = (v) => (Array.isArray(v) ? v : [v]);
 
 test('every line names roles, titles, people, homes and places that exist, and someone can say it', () => {
@@ -107,6 +107,8 @@ test('every condition runs for everyone, all through the story, and every greeti
   S.player.race = 'human';
   // most lines come up somewhere in that sweep (the rest wait on a title, a bounty, wounds and the like)
   const total = all.reduce((a, e) => a + arr(e.l).length, 0);
+  const known = new Set(all.flatMap((e) => arr(e.l)));
+  for (const l of seen) if (!known.has(l)) seen.delete(l); // (only these)
   assert.ok(seen.size > total * 0.75, `${seen.size} of ${total} lines came up`);
 });
 

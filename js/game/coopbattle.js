@@ -90,7 +90,7 @@ export class CoopBattle {
         a.bt = b.coop?.bid || 'solo'; a.bo = b.coop?.owner || this.C.meKey;
         // what they are fighting, for the Ranked Ladder's page (ui/pgui.js); br: a Ranked bout, which can be watched from any arena
         if (b.title && !b.coop?.watch) a.bn = String(b.title).slice(0, 80);
-        if (b.meta?.spectate) { if (b.meta.spectate.play) a.br = 1; else delete a.bn; }
+        if (b.meta?.spectate) { if (b.meta.spectate.practice) delete a.br; else if (b.meta.spectate.play) a.br = 1; else delete a.bn; } // (a practice among your own is no Ranked bout)
       }
     });
   }
@@ -377,7 +377,7 @@ export class CoopBattle {
     b.coop = { bid: m.bid, owner: m.owner, players: m.players || [], watch: !!m.watch };
     b.meta = { ...(m.snap.meta || {}), coop: true };
     // a player's Ranked bout, watched: the same bell and the same judges, from a seat where you are
-    if (m.watch && m.bout) { b.meta.spectate = { ...m.bout, note: 'a bout on the Ranked Ladder', bell: true, from: null, play: false }; g.seatAtBout(b, this.watchFrom); }
+    if (m.watch && m.bout) { b.meta.spectate = { note: 'a bout on the Ranked Ladder', ...m.bout, bell: true, from: null, play: false }; g.seatAtBout(b, this.watchFrom); }
     // (any other fight, watched from the Ranked Ladder's page: back to the page when it ends or you leave)
     else if (m.watch && this.watchFrom) { const id = this.watchFrom; b.onEnd = () => { if (g.mode === 'explore' && !g.ui.modal) g.ui.openArena(id, null, 'ranked'); }; }
     this.watchFrom = null;
@@ -572,7 +572,7 @@ export class CoopBattle {
     const g = this.g, b = g.battle;
     if (!b || g.mode !== 'battle' || b.state !== 'active' || (b.coop && b.coop.owner !== this.me)) { this.C.send(from, { k: 'b.no', why: 'That fight is over.' }); return; }
     if (m.bid && m.bid !== b.coop?.bid) return;
-    const ranked = m.watch && b.meta?.spectate?.play; // (a Ranked bout is nobody else's to join, but anyone's to watch)
+    const ranked = m.watch && b.meta?.spectate?.play; // (a Ranked bout or a practice is nobody else's to join, but anyone's to watch)
     if (!b.meta?.coopPvp && !ranked && !this.shareable({ meta: b.meta, war: b.war })) { this.C.send(from, { k: 'b.no', why: 'That is not a fight anyone else can come into.' }); return; }
     if (!b.coop) this.share(b);
     const cb = b.coop;
@@ -580,7 +580,7 @@ export class CoopBattle {
     if (b.meta?.coopPvp && !m.watch) { this.C.send(from, { k: 'b.no', why: 'A fight between players: you can only watch it.' }); return; }
     if (m.watch) {
       cb.watchers.push(from);
-      this.C.send(from, { k: 'b.start', bid: cb.bid, n: this.applied, snap: this.pack(b), players: cb.players, owner: this.me, queued: this.q.slice(), watch: true, why: 'watch', ...(ranked ? { bout: { nameA: `${this.C.meName}'s four`, nameB: b.meta.spectate.nameB, n: this.view.watchN } } : {}) });
+      this.C.send(from, { k: 'b.start', bid: cb.bid, n: this.applied, snap: this.pack(b), players: cb.players, owner: this.me, queued: this.q.slice(), watch: true, why: 'watch', ...(ranked ? { bout: { nameA: b.meta.spectate.practice ? b.meta.spectate.nameA : `${this.C.meName}'s four`, nameB: b.meta.spectate.nameB, n: this.view.watchN, ...(b.meta.spectate.practice ? { practice: true, note: 'a practice fight' } : {}) } } : {}) });
       this.C.sys(`${this.C.nameOf(from)} is watching your fight.`);
       return;
     }

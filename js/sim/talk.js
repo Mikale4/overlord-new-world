@@ -15,6 +15,7 @@ import * as CH from '../rpg/character.js';
 import { RANKS, rankIndex } from './society.js';
 import { TITLES, styledName } from '../rpg/careers.js';
 import { attitude } from './npcs.js';
+import { bondOf, ownCtx, byName } from './mine.js';
 import { DAY, dayOf, hourOf, calendar, isNight } from './time.js';
 import { RNG, hashStr } from '../core/math.js';
 
@@ -46,7 +47,10 @@ export function talkCtx(S, n, env = {}) {
   const fiefs = (S.title?.fiefs || []).map((f) => FIEF_PLACE[f]).filter(Boolean);
   const maxHp = CH.derived(P).maxHp || 1;
   const wet = w.rain > 0.15;
+  const B = bondOf(S, n), sir = P.sex === 'f' ? 'my lady' : 'my lord'; // (whose people they are: sim/mine.js)
   return {
+    // the people who are yours: your tenants, those you made, your guild and your lair
+    ...ownCtx(S, n, B),
     // who they are
     role: n.role, title: n.title, id: n.id.replace(/_\d+$/, ''), home: n.home, place: n.place, city: n.city || null,
     att: attitude(n), met: !!n.met, mem: n.mem?.length || 0,
@@ -66,14 +70,18 @@ export function talkCtx(S, n, env = {}) {
     wanted: (S.bounty?.[n.place] || 0) > 0, hurt: P.hp / maxHp < 0.4, rich: S.coin >= 20000, poor: S.coin < 30,
     // the people of your land (rpg/tenants.js): their work, their kin, and how the land is doing
     job: n.job || null, kin: n.land?.kin || null, unpaid: !!S.estate?.unpaid, raided: S.estate?.raids || 0, beaten: S.estate?.raidsBeaten || 0,
-    // for filling in a line (to the people of your land you are their lord or lady, titled or not)
-    _name: P.name, _lord: T ? (S.title.id === 'knight' ? styledName(S) : P.sex === 'f' ? 'my lady' : 'my lord') : n.role === 'tenant' ? (P.sex === 'f' ? 'my lady' : 'my lord') : P.name,
-    _race: race.name.toLowerCase(), _npc: n.name, _placeLabel: env.placeLabel ? env.placeLabel(n.place) : n.place,
+    // for filling in a line (to the people of your land, and to those you made, you are their lord or lady, titled or not)
+    _name: P.name, _lord: T ? (byName(B) ? P.name : S.title.id === 'knight' && !B?.made ? styledName(S) : sir) : n.role === 'tenant' || (B && !byName(B)) ? sir : P.name,
+    _race: race.name.toLowerCase(), _npc: n.name, _nrace: (RACES[n.race]?.name || 'person').toLowerCase(), _placeLabel: env.placeLabel ? env.placeLabel(n.place) : n.place,
   };
 }
 
 // Does an entry apply to this person, now?
 export function applies(e, c) {
+  // someone who is yours knows you: what is written for them, or for the tenants of your land, and nothing meant for a
+  // stranger, a visitor or a monster in the street (data/ownlines.js); and nobody else says those
+  if (c.mine ? !(e.own || (e.r === 'tenant' && c.own.has('tenant'))) : e.own) return false;
+  if (e.own && !(Array.isArray(e.own) ? e.own.some((k) => c.own.has(k)) : c.own.has(e.own))) return false;
   if (e.r && !has(e.r, c.role)) return false;
   if (e.t && !has(e.t, c.title)) return false;
   if (e.id && !has(e.id, c.id)) return false;
@@ -85,7 +93,7 @@ export function applies(e, c) {
   if (e.when && !e.when(c)) return false;
   return true;
 }
-const specificity = (e) => (e.id ? 3 : 0) + (e.t ? 2 : 0) + (e.r ? 1 : 0) + (e.at ? 1 : 0) + (e.home ? 2 : 0) + (e.att ? 2 : 0) + (e.when ? e.s ?? 2 : 0);
+const specificity = (e) => (e.own ? 1 : 0) + (e.id ? 3 : 0) + (e.t ? 2 : 0) + (e.r ? 1 : 0) + (e.at ? 1 : 0) + (e.home ? 2 : 0) + (e.att ? 2 : 0) + (e.when ? e.s ?? 2 : 0);
 
 // Every line that applies, with its weight: an entry's weight, doubled for each thing it names, shared by its lines.
 export function candidates(pool, c) {
@@ -117,19 +125,23 @@ export function fill(line, c) {
     .replace(/\{lord\}/g, c._lord).replace(/\{name\}/g, c._name).replace(/\{npc\}/g, c._npc)
     .replace(/\{tod\}/g, word).replace(/\{plate\}/g, c.plate).replace(/\{Plate\}/g, cap(c.plate))
     .replace(/\b([Aa]) \{race\}/g, (m, a) => (/^[aeiou]/.test(c._race) ? a + 'n' : a) + ' {race}')
-    .replace(/\{race\}/g, c._race).replace(/\{place\}/g, c._placeLabel);
+    .replace(/\{race\}/g, c._race).replace(/\{place\}/g, c._placeLabel)
+    .replace(/\b([Aa]) \{nrace\}/g, (m, a) => (/^[aeiou]/.test(c._nrace) ? a + 'n' : a) + ' {nrace}').replace(/\{nrace\}/g, c._nrace)
+    .replace(/\{guild\}/g, c._guild).replace(/\{lair\}/g, c._lair).replace(/\{was\}/g, c._was).replace(/\{next\}/g, c.next).replace(/\{folk\}/g, c.folk)
+    .replace(/\{days\}/g, c._days).replace(/\{mdays\}/g, c._mdays).replace(/\{madeN\}/g, c.madeN);
 }
 
 // The line someone greets you with. The same for four hours at a time.
 export function greetLine(S, n, env) {
   const c = talkCtx(S, n, env);
   const rng = new RNG(hashStr(n.id) + c.day * 131 + Math.floor(c.h / 4) * 17);
-  return fill(pick(candidates(GREET, c), rng) || '"{tod}."', c);
+  return fill(pick(candidates(GREET, c), rng) || (c.mine ? '"{lord}."' : '"{tod}."'), c);
 }
 
 // Whether someone will make small talk with you at all: not the famous (they have their own lines), and not anyone
 // who fears or hates you.
-export const willChat = (n) => !n.canon && n.role !== 'hero' && !STRONG.has(attitude(n));
+// (S: the story's people who live with you now have small talk for you as well: they are yours)
+export const willChat = (n, S = null) => ((!n.canon && n.role !== 'hero') || !!(S && bondOf(S, n))) && !STRONG.has(attitude(n));
 
 // The next thing someone says when you ask how things are. Returns { text, first (their first today), done }.
 export function smallTalk(S, n, env) {

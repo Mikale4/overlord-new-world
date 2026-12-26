@@ -55,6 +55,8 @@ import { teaches, challengedToday } from '../sim/mentors.js';
 import { lawful, warning } from '../rpg/law.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import * as MV from '../sim/monsterview.js';
+import { bondOf, recordOf, ownTitle, ownFacts } from '../sim/mine.js';
+import * as PRAC from './practice.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25, holy_inn: 20, feo_inn: 15, cc_inn: 30, elm_inn: 22 };
 export const PROPERTIES = {
@@ -65,8 +67,8 @@ export const PROPERTIES = {
 
 export function buildDialogue(g, kind, ctx) {
   if (kind === 'npc') return mindful(g, ctx.npc, ctx.ent, npcRoot(g, ctx.npc, ctx.ent));
-  if (kind === 'sleeping') return mindful(g, ctx.npc, ctx.ent, sleeping(g, ctx.npc, ctx.ent));
-  if (kind === 'unseen') return mindful(g, ctx.npc, ctx.ent, unseen(g, ctx.npc, ctx.ent));
+  if (kind === 'sleeping') return mindful0(g, ctx.npc, ctx.ent, sleeping(g, ctx.npc, ctx.ent));
+  if (kind === 'unseen') return mindful0(g, ctx.npc, ctx.ent, unseen(g, ctx.npc, ctx.ent));
   if (kind === 'companion') return companion(g, ctx.id);
   if (kind === 'altar') return altar(g, ctx.at);
   if (kind === 'guard_confront') return guardConfront(g, ctx);
@@ -78,7 +80,18 @@ export function buildDialogue(g, kind, ctx) {
 
 // Mind Control (game/mindcontrol.js), in anyone's talk while someone in your party wears the Downfall of Castle and Country
 // and its one use is not spent: put above the last option, the way out.
-function mindful(g, n, ent, node) {
+function mindful(g, n, ent, node) { return practised(g, n, ent, mindful0(g, n, ent, node)); }
+// "Practice" (game/practice.js), in the talk of everyone who is yours: a bout nobody is hurt in, and you choose who is in it.
+// It stands above what would hurt them for good (the attack) or send them away, or else above the way out.
+function practised(g, n, ent, node) {
+  if (!n?.alive || !node?.opts || node.opts.some((o) => o?.practice)) return node;
+  const o = PRAC.practiceOption(g, n);
+  if (!o) return node;
+  const at = node.opts.findIndex((x) => x?.attack || /^(Part ways here|Let them go|Go home\. We)/.test(x?.label || ''));
+  node.opts.splice(at >= 0 ? at : Math.max(0, node.opts.length - 1), 0, o);
+  return node;
+}
+function mindful0(g, n, ent, node) {
   if (!n?.alive || !node?.opts || node.opts.some((o) => o?.mind)) return node;
   const o = MIND.mindOption(g, MIND.whoOf(n), { ent, back: () => mindful(g, n, ent, npcRoot(g, n, ent)) });
   if (o) node.opts.splice(Math.max(0, node.opts.length - 1), 0, o);
@@ -97,21 +110,24 @@ function nameOf(n) { return n.name; }
 function titleOf(n) { return n.title || ROLE_INFO[n.role]?.title || ''; }
 function bye(label = 'Goodbye') { return { label, fn: () => null }; }
 
-// The canon characters' own lines first; everyone else's come from data/lines.js (sim/talk.js picks one).
+// Whose they are, when they are yours: your tenant, someone you made, of your guild or your lair (sim/mine.js).
+const ownOf = (g, n) => bondOf(g.S, n);
+// The canon characters' own lines first; everyone else's come from data/lines.js (sim/talk.js picks one). The story's
+// people who live with you greet you as that, not as the stranger you were when you met.
 function greeting(g, n) {
-  const special = CANON[n.id]?.(g, n);
+  const special = ownOf(g, n) ? null : CANON[n.id]?.(g, n);
   if (special) return special;
   if (n.rival && g.S.teams[n.rival]) return rivalGreeting(g, n);
   return TALK.greetLine(g.S, n, talkEnv(g));
 }
-function talkEnv(g) {
+export function talkEnv(g) {
   return { weather: g.weather, acceptance: g.acceptance(), exposed: g.exposed(), placeLabel: (p) => g.placeLabel(p) };
 }
-function smallTalk(g, n, ent) {
+function smallTalk(g, n, ent, back = null) {
   const r = TALK.smallTalk(g.S, n, talkEnv(g));
   // a few words with someone, once a day, warms them a little; it never makes a friend on its own
   if (r.first && (n.aff || 0) < 40) n.aff = Math.min(40, (n.aff || 0) + 1);
-  return { who: n.name, sub: titleOf(n), text: r.text, opts: [...(r.done ? [] : [{ label: 'And?', fn: () => smallTalk(g, n, ent) }]), { label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+  return { who: n.name, sub: ownTitle(g.S, n, ownOf(g, n), titleOf(n)), text: r.text, opts: [...(r.done ? [] : [{ label: 'And?', fn: () => smallTalk(g, n, ent, back) }]), { label: 'Back', fn: back || (() => npcMenu(g, n, ent)) }] };
 }
 
 // Story-aware lines for canon characters. Returning null falls back to the generic greeting.
@@ -149,8 +165,9 @@ function about(g, n) {
   const ri = ROLE_INFO[n.role];
   const parts = [];
   if (n.bio) parts.push(n.bio);
-  else parts.push(`${n.name}, ${(titleOf(n) || ri?.title || 'resident').toLowerCase()} of ${g.placeLabel(n.place)}.`);
+  else parts.push(n.place ? `${n.name}, ${(titleOf(n) || ri?.title || 'resident').toLowerCase()} of ${g.placeLabel(n.place)}.` : `${n.name}, ${RACES[n.race]?.name.toLowerCase() || 'of no race anyone knows'}.`);
   if (n.plate) parts.push(`Wears a ${n.plate} adventurer's plate.`);
+  parts.push(...ownFacts(g.S, n, ownOf(g, n), fmtDate)); // (what they are to you)
   const att = attitude(n);
   parts.push(`They seem ${att} towards you.`);
   const MR = g.monsterReaction(n);
@@ -585,17 +602,19 @@ function npcMenu0(g, n, ent, calmed) {
   const mline = MR.why !== 'unseen' && n.monsterDay !== day ? MV.lineFor(n, MR, g.monsterCtx(n), day) : null;
   if (mline) n.monsterDay = day;
   const node = { who: n.name, sub: withTrust(S, n, titleOf(n) + (n.plate ? ` · ${n.plate} plate` : '')), text: calmed ? `${n.name} watches you warily.` : mline || greeting(g, n), opts };
+  const own = ownOf(g, n); // (one of yours: they know whose land it is, or who made them)
+  if (own) node.sub = withTrust(S, n, ownTitle(S, n, own, titleOf(n)));
   n.met = true;
-  opts.push({ label: 'Tell me about yourself.', fn: () => ({ who: n.name, sub: titleOf(n), text: about(g, n), opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }) });
+  opts.push({ label: 'Tell me about yourself.', fn: () => ({ who: n.name, sub: node.sub, text: about(g, n), opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }) });
   talkOpt(g, n, opts, { label: 'Back', fn: () => npcMenu(g, n, ent) });
-  if (TALK.willChat(n)) opts.push({ label: 'How are things?', fn: () => smallTalk(g, n, ent) });
+  if (TALK.willChat(n, g.S)) opts.push({ label: 'How are things?', fn: () => smallTalk(g, n, ent) });
   // someone of the story who teaches a class, and who else might (sim/mentors.js, game/mentortalk.js)
   if (OVERHAUL) {
     const back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, sent = MT.sentOpt(g, n, back), ask = MT.askOpt(g, n, back);
     if (sent) opts.push(sent);
     if (ask) opts.push(ask);
     for (const id of teaches(n) || []) opts.push({ label: 'About what you could teach me…', fn: () => MT.mentorTalk(g, n, ent, { id, back }) });
-    if (TALK.willChat(n) || n.role === 'receptionist' || n.id === 'ainzach') opts.push({ label: 'Who could teach me something?', fn: () => MT.askTeachers(g, n, back) });
+    if (TALK.willChat(n, g.S) || n.role === 'receptionist' || n.id === 'ainzach') opts.push({ label: 'Who could teach me something?', fn: () => MT.askTeachers(g, n, back) });
   }
   opts.push({ label: 'Heard any news?', fn: () => (n.city ? cityNews(g, n, ent) : news(g, n, ent)) });
   // a guard takes what you owe their town, without waiting to arrest you for it
@@ -604,14 +623,14 @@ function npcMenu0(g, n, ent, calmed) {
   const wanted = WATCH.has(n.role) && wantedOpt(g, () => ({ who: n.name, sub: titleOf(n), text: '"Paid in full. I\'ll have the posters pulled down. Keep your nose clean."', opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }));
   if (wanted) opts.push(wanted);
   // the neighbours, by name (sim/gossip.js), and what to ask after them
-  if (TALK.willChat(n)) {
+  if (TALK.willChat(n, g.S)) {
     opts.push({ label: 'Any gossip?', fn: () => gossipTalk(g, n, ent) });
     opts.push({ label: 'Who are the people round here?', fn: () => peopleMenu(g, n, ent) });
   }
   // someone who has it in for you: talk it out, pay, or frighten them
   if (['hostile', 'hateful'].includes(attitude(n)) && n.mem?.length) opts.push({ label: 'Can we clear the air?', fn: () => clearAir(g, n, ent) });
   // someone who has never met a person like you
-  if (g.acceptance() !== 'accepted' && !n.views?.kind && !['terrified', 'hateful'].includes(attitude(n)) && TALK.willChat(n)) opts.push({ label: 'What do folk here make of people like me?', fn: () => kindTalk(g, n, ent) });
+  if (!own && g.acceptance() !== 'accepted' && !n.views?.kind && !['terrified', 'hateful'].includes(attitude(n)) && TALK.willChat(n, g.S)) opts.push({ label: 'What do folk here make of people like me?', fn: () => kindTalk(g, n, ent) });
   if (n.rival && S.teams[n.rival]?.alive) opts.push({ label: n.leader ? 'About this rivalry of ours…' : 'About your team', fn: () => rivalTalk(g, n, ent) });
   if (n.city) opts.push({ label: 'Where can I find…?', fn: () => directions(g, n, ent) });
   // Quests: turn-ins first
@@ -752,7 +771,7 @@ function npcMenu0(g, n, ent, calmed) {
     return { who: n.name, text: '"Prices are prices."', opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
   } });
   // Pickpocket
-  if (n.role !== 'hero') opts.push({ label: `Pick their pocket (${Math.round(pickChance(g, n, false) * 100)}%)`, fn: () => pickpocket(g, n, ent, false) });
+  if (n.role !== 'hero' && !own) opts.push({ label: `Pick their pocket (${Math.round(pickChance(g, n, false) * 100)}%)`, fn: () => pickpocket(g, n, ent, false) });
   if (n.id !== 'zenberu') opts.push(attackOpt(g, n, ent)); // (his is the bout above, which he likes you better for; a teacher's challenge would cost trust)
   opts.push(bye());
   return node;
@@ -1470,10 +1489,17 @@ function monsterNo(g, n) {
   const r = g.monsterReaction(n);
   return MV.refuses(r.react) || (r.react === 'wary' && g.standing(n.place) < 30 && (n.aff || 0) < 20);
 }
+// What someone of your guild or your lair says when you tell them to come along.
+function comeWith(g, n) {
+  const S = g.S, B = ownOf(g, n), sir = S.player.sex === 'f' ? 'my lady' : 'my lord';
+  if (B?.made) return B.by === 'you' ? [`"With you? At once, ${sir}. I've been ready since you made me."`, `"At once, ${sir}. It's what I'm for."`, `"Yes." They are already holding what they mean to bring. "Yes, ${sir}. Where?"`][hashStr(n.id) % 3] : `"${B.by} would have wanted me to. So do I. At once, ${sir}."`;
+  if (B?.joined || !B) return '"At once."';
+  return `"At once, ${sir}."`;
+}
 function recruitOpt(g, n, ent) {
   const S = g.S, R = n.recruit || { cls: 'fighter', lvl: 1, aff: -100, wage: 0 };
   const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
-  if (n.guildNPC) return { label: 'Come with me.', fn: () => { const err = g.recruit(n, 0); return { who: n.name, text: err || '"At once."', opts: [back] }; } };
+  if (n.guildNPC) return { label: 'Come with me.', fn: () => { const err = g.recruit(n, 0); return { who: n.name, text: err || comeWith(g, n), opts: [back] }; } };
   if (R.wage) return { label: `Hire ${n.name} (${fmtCoins(R.wage)} per day)`, fn: () => {
     if (S.coin < R.wage) return { who: n.name, text: '"Pay up front, at least the first day."', opts: [back] };
     if (monsterNo(g, n)) return { who: n.name, text: '"I don\'t work for monsters."', opts: [back] };
@@ -1653,8 +1679,8 @@ function unseen(g, n, ent) {
   return {
     who: n.name, sub: 'Has not seen you', text: `${n.name} has their back to you and hasn't noticed you.`,
     opts: [
-      { label: `Pick their pocket (${Math.round(pickChance(g, n, false, true) * 100)}%)`, fn: () => pickpocket(g, n, ent, false, true) },
-      { label: 'Attack from behind', threat: th, fn: () => ({
+      ...(ownOf(g, n) ? [] : [{ label: `Pick their pocket (${Math.round(pickChance(g, n, false, true) * 100)}%)`, fn: () => pickpocket(g, n, ent, false, true) }]),
+      { label: 'Attack from behind', attack: true, threat: th, fn: () => ({
         who: n.name, text: `Strike ${n.name} before they know you are there? ${warning(n.place)}\n\n${sizeUp(g, foes, th)}`,
         opts: [{ label: 'Yes, strike', threat: th, fn: () => { startNPCFight(g, [n], n.place, 'attacked', { surprise: true }); return null; } }, { label: 'No', fn: () => unseen(g, n, ent) }],
       }) },
@@ -1666,16 +1692,17 @@ function unseen(g, n, ent) {
 function attackOpt(g, n, ent) {
   if (OVERHAUL && teaches(n)) return challengeOpt(g, n, ent);
   const foes = npcFightEnemies(g, [n]), th = g.threat(foes);
-  return { label: 'Attack', threat: th, fn: () => ({
-    who: n.name, text: `${n.role === 'hero' ? `You are about to attack ${n.name}. This is almost certainly suicide.` : `Attack ${n.name}? ${warning(n.place)}`}\n\n${sizeUp(g, foes, th)}`,
+  const mine = ownOf(g, n) ? `${n.name} is one of yours. This is no practice: they can be killed, and the others will remember it. ` : '';
+  return { label: 'Attack', attack: true, threat: th, fn: () => ({
+    who: n.name, text: `${mine}${n.role === 'hero' ? `You are about to attack ${n.name}. This is almost certainly suicide.` : `Attack ${n.name}? ${warning(n.place)}`}\n\n${sizeUp(g, foes, th)}`,
     opts: [{ label: 'Yes, attack', threat: th, fn: () => { startNPCFight(g, [n], n.place, 'attacked'); return null; } }, { label: 'No', fn: () => npcMenu(g, n, ent) }],
   }) };
 }
 // (the owner's rule) A mentor cannot be attacked or killed: they can be challenged (game/mentortalk.js challenge).
 function challengeOpt(g, n, ent) {
-  if (challengedToday(g.S, n)) return { label: 'Challenge (not again today)', off: true, fn: () => npcMenu(g, n, ent) };
+  if (challengedToday(g.S, n)) return { label: 'Challenge (not again today)', attack: true, off: true, fn: () => npcMenu(g, n, ent) };
   const foe = n.mentor && !n.canon ? MT.standIn(n) : npcEnemy(n, g.S.t, g.S), th = g.threat([foe]), at = g.city ? g.city.region : g.placeAt?.();
-  return { label: 'Challenge', threat: th, fn: () => ({
+  return { label: 'Challenge', attack: true, threat: th, fn: () => ({
     who: n.name, text: `${MT.challengeWords(g, n)}${lawful(at) ? ' If anyone sees you start it, the guards will want a word.' : ''}\n\n${sizeUp(g, [foe], th)}`,
     opts: [{ label: 'Yes, challenge them', threat: th, fn: () => { MT.challenge(g, n, foe); return null; } }, { label: 'No', fn: () => npcMenu(g, n, ent) }],
   }) };
@@ -1766,8 +1793,8 @@ function sleeping(g, n, ent) {
   return {
     who: n.name, sub: 'Asleep', text: `${n.name} is asleep.`,
     opts: [
-      { label: 'Wake them', fn: () => { remember(n, dayOf(g.S.t), 'Woke me up in the night', { aff: -6 }); ent.state = 'idle'; ent.lying = false; ent.woke = 30; return npcMenu(g, n, ent); } },
-      { label: `Search their pockets (${Math.round(pickChance(g, n, true) * 100)}%)`, fn: () => pickpocket(g, n, ent, true) },
+      { label: 'Wake them', fn: () => { const B = ownOf(g, n); if (!B?.made) remember(n, dayOf(g.S.t), 'Woke me up in the night', { aff: B ? -2 : -6 }); ent.state = 'idle'; ent.lying = false; ent.woke = 30; return npcMenu(g, n, ent); } },
+      ...(ownOf(g, n) ? [] : [{ label: `Search their pockets (${Math.round(pickChance(g, n, true) * 100)}%)`, fn: () => pickpocket(g, n, ent, true) }]),
       ...(OVERHAUL && teaches(n) ? [] : [{ label: 'Attack them in their sleep', threat: g.threat(npcFightEnemies(g, [n]), [], { surprise: true }), fn: () => sleepAttack(g, n, ent) }]),
       bye('Leave them'),
     ],
@@ -1792,11 +1819,11 @@ function controlled(g, id, text = null) {
     opts: [{ label: 'Yes, let them go', fn: () => { g.dismiss(id); return null; } }, { label: 'No', fn: back }],
   }) });
   opts.push(bye('Let\'s keep moving'));
-  return {
+  return practised(g, { id, name: c.name, alive: true }, null, {
     who: c.name, sub: `${RACES[c.race].name} · ${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)} · Under your control`,
     text: text || `${c.waitAt ? `Waiting for you at ${c.waitAt.place}. ` : ''}HP ${Math.round(c.hp)}/${d.maxHp} · MP ${Math.round(c.mp)}/${d.maxMp}.${c.pendingLevels ? ` ${c.name} can advance ${c.pendingLevels} level(s) — open the Party menu.` : ''}\n\n(The dress holds ${c.name}'s mind. They cannot come to trust you while it does, nor join you for good. It ends if they fall in a real fight, or your side is beaten in one.)`,
     opts,
-  };
+  });
 }
 // One of the Tomb's people (or Zenberu Gugu), out on a piece of work with you (game/tombmission.js).
 function atWork(g, id) {
@@ -1806,11 +1833,11 @@ function atWork(g, id) {
   opts.push({ label: `In battle: ${c.tactic === 'manual' ? 'I give the orders' : 'act on your own'} (switch)`, fn: () => { c.tactic = c.tactic === 'manual' ? 'auto' : 'manual'; return back(); } });
   opts.push({ label: 'Go home. We are not doing this.', fn: () => ({ who: c.name, text: `Send ${c.name} home? The work is left undone, and ${c.name} will trust you less for it.`, opts: [{ label: 'Yes, send them home', fn: () => { g.dismiss(id); return null; } }, { label: 'No', fn: back }] }) });
   opts.push(bye('Let\'s keep moving'));
-  return {
+  return practised(g, { id, name: c.name, alive: true }, null, {
     who: c.name, sub: withTrust(S, rec, `${RACES[c.race].name} · Lv ${CH.totalLevel(c)} · With you for a piece of work`),
     text: `HP ${Math.round(c.hp)}/${d.maxHp} · MP ${Math.round(c.mp)}/${d.maxMp}.${q ? `\n\n${q.title}: ${q.desc} (In ${q.place}, by ${fmtDate(q.deadline)}, ${fmtClock(q.deadline)}.)` : ''}`,
     opts,
-  };
+  });
 }
 function companion(g, id) {
   const S = g.S, c = S.companions[id];
@@ -1819,9 +1846,13 @@ function companion(g, id) {
   if (c.mission) return atWork(g, id);
   const d = CH.derived(c);
   const n = S.npcs[id];
-  return {
-    who: c.name, sub: withTrust(S, n, `${RACES[c.race].name} · ${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)}`),
-    text: `${c.waitAt ? `Waiting for you at ${c.waitAt.place}. ` : ''}${n?.romance ? `${ROMANCE_STAGE[n.romance]}. ` : ''}HP ${Math.round(c.hp)}/${d.maxHp} · MP ${Math.round(c.mp)}/${d.maxMp}.${c.pendingLevels ? ` ${c.name} can advance ${c.pendingLevels} level(s) — open the Party menu.` : ''}${S.hires[id] ? ` Paid ${fmtCoins(S.hires[id].wage)} each morning.` : ''}${c.karma > 150 && S.player.karma < -150 && !PER.hasTrait(c, 'loyal') && !PER.hasTrait(c, 'devoted') ? `\n\n${c.name} has been looking at you differently lately.` : ''}${c.traits?.length ? `\n\n${c.traits.map((t) => PER.PERSONA[t]?.name).filter(Boolean).join(', ')}.` : ''}${c.personality ? ` ${c.personality}` : ''}`,
+  // someone you made, or of your guild or your lair, out with you: they have words for you too (the wordless, and guests with a
+  // conversation of their own, aside)
+  const rec = recordOf(S, id), B = bondOf(S, rec), home = () => companion(g, id), GUEST = ['rudeus', 'rimuru', 'frieren', 'trap_trick'].includes(id);
+  const says = B && !GUEST && !rec.silent && !c.beast;
+  return practised(g, rec, null, {
+    who: c.name, sub: withTrust(S, n, `${RACES[c.race].name} · ${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)}${B?.made ? ` · ${B.by === 'you' ? 'Made by you' : `Made by ${B.by}`}` : ''}`),
+    text: `${says ? `${TALK.greetLine(S, rec, talkEnv(g))}\n\n` : ''}${c.waitAt ? `Waiting for you at ${c.waitAt.place}. ` : ''}${n?.romance ? `${ROMANCE_STAGE[n.romance]}. ` : ''}HP ${Math.round(c.hp)}/${d.maxHp} · MP ${Math.round(c.mp)}/${d.maxMp}.${c.pendingLevels ? ` ${c.name} can advance ${c.pendingLevels} level(s) — open the Party menu.` : ''}${S.hires[id] ? ` Paid ${fmtCoins(S.hires[id].wage)} each morning.` : ''}${c.karma > 150 && S.player.karma < -150 && !PER.hasTrait(c, 'loyal') && !PER.hasTrait(c, 'devoted') ? `\n\n${c.name} has been looking at you differently lately.` : ''}${c.traits?.length ? `\n\n${c.traits.map((t) => PER.PERSONA[t]?.name).filter(Boolean).join(', ')}.` : ''}${c.personality ? ` ${c.personality}` : ''}`,
     opts: [
       ...(id==='rudeus' && n?[{label:'Talk to Rudeus · Magic Armor',fn:()=>greyratTalk(g,n,null)}]:[]),
       ...(id==='rimuru' && n ? [{label:'Talk to Rimuru',fn:()=>tempestTalk(g,n,null)},
@@ -1829,6 +1860,8 @@ function companion(g, id) {
       ...(id==='frieren' && n ? [{label:'About your travels…',fn:()=>scholarTalk(g,n,null,{label:'Back',fn:()=>companion(g,id)})}] : []),
       ...(id === 'trap_trick' && n ? [{ label: 'Talk to her…', fn: () => trickTalk(g, n, null, { label: 'Back', fn: () => companion(g, id) }) }] : []),
       ...(n && CV.hasTalk(g, n) ? (() => { const o = []; talkOpt(g, n, o, { label: 'Back', fn: () => companion(g, id) }); return o; })() : []),
+      ...(says ? [{ label: 'Tell me about yourself.', fn: () => ({ who: c.name, sub: rec.title || '', text: about(g, rec), opts: [{ label: 'Back', fn: home }] }) }] : []),
+      ...(says && TALK.willChat(rec, S) ? [{ label: 'How are things?', fn: () => smallTalk(g, rec, null, home) }] : []),
       ...(c.waitAt ? [{ label: 'Follow me again.', fn: () => { g.companionFollow(id); return companion(g, id); } }]
         : [{ label: 'Wait here for me.', fn: () => { g.companionWait(id, 'here'); return { who: c.name, text: `"I'll be right here." ${c.name} will not travel or fight with you until you come back for them.`, opts: [bye('Go')] }; } },
           ...(S.house || (g.city?.estate && g.landManor()) ? [{ label: 'Go home and wait for me there.', fn: () => { g.companionWait(id, 'home'); return { who: c.name, text: '"See you at home."', opts: [bye('Go')] }; } }] : [])]),
@@ -1837,7 +1870,7 @@ function companion(g, id) {
       { label: 'Part ways here', fn: () => { g.dismiss(id); if (n) n.aff = Math.max(n.aff, 10); return null; } },
       bye('Let\'s keep moving'),
     ],
-  };
+  });
 }
 
 // What the temple's offering box takes: copper for each point of karma, and the gifts offered (50c up to 250 gold).

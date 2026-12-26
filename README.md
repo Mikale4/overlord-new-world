@@ -1166,6 +1166,34 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   base) decides the armour.
 - **Companions, hired people and guild members** follow the same rules. The story's people know their own classes. Someone you create or hire can learn any
   class a mentor has taught you.
+- **Your own people know who you are** (sim/mine.js, data/ownlines.js; tests/ownfolk.test.mjs). What someone is to you is
+  read off your own game: whose land they live on, who made them and how, whose guild or lair they belong to, whether
+  they joined you, whether you are married. They speak to you by it, and never with a stranger's lines.
+  - **On your land**, the tenants, the steward and the housekeeper greet you as the one who bought it and built it: my
+    lord or my lady (your title, if you have one), the lots, the raids, unpaid wages, the next building, the first days.
+  - **Those you made** (a commission of the guild, one raised in a lair, an apprentice, an undead, a golem, a homunculus,
+    a summons by pact, a brood...) know you for their maker, each way of making with lines of its own, and more by their
+    traits, their work, their level, their race beside yours, and what you wrote about them.
+  - **Your guild's and lair's members** know the master they serve; story people who joined you say it in their own voice.
+  - **"Tell me about yourself"** says it plainly: the day you bought the land they live on, or the day and the way you
+    made them. The line under their name says it too (Steward · Your land; Red Wings · Made by you).
+  - None of them is afraid of what you are: a monster who owns the land is not "a monster" to its people, and pays no
+    monster's price to them. You cannot pick their pockets, and attacking one asks you first.
+  - **An heir** is told whose land it was and who made them, until they buy or make their own. In an online world
+    another player's people are that player's, not yours.
+  - Someone in your party who is one of these can be asked how things are, and about themselves.
+- **Practice fights** (game/practice.js, ui/practicepick.js, data/practicelines.js; tests/practice.test.mjs). "Practice fight
+  (nobody gets hurt)" is in the talk with anyone of your own people and with everyone in your party, also those with you by
+  mind control or for a piece of work. Children, the frail, and tenants who fear or hate you do not take part.
+  - **Who is in it is your choice.** The one you asked stands on the other side. Put anyone else on yours or theirs: you or
+    not you, any of your party, and any of your own people awake within 60 blocks. One against one, your whole party
+    against one, or two of yours while you watch; up to four a side (more if your party is bigger). It shows how the
+    fight looks for your side. It remembers the sides for the next time you ask the same one.
+  - **It leaves nothing behind.** Everyone goes in as a fresh copy of themselves: no wounds, no mana or item spent, no
+    XP, no loot, no trust won or lost, whoever wins. Give the orders yourself, or start on Auto; Skip works from the
+    first round, and Stop ends it at once. After 80 rounds time is called and the side in better shape has it.
+  - In a small room the fight moves to the nearest open ground outside. Afterwards the one you asked has something to say
+    about it, and you can go again with the same sides or others.
 - **An end goal for someone you commission or raise** (Followers → Commission a guild member, Lair → Raise a member, the
   guild's quick form). The class list shows every base class that you, or anyone in your party, guild or lair, has learned.
   Under it you pick two true awakenings: one of the class's three and one of the race's three. Hold one down (or tap its

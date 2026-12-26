@@ -7,6 +7,7 @@
 //   att: attitude(s) (terrified, hateful, hostile, neutral, friendly, warm, devoted)
 //   when: (c) => bool, over the context sim/talk.js builds (time of day, weather, season, story flags and timeline
 //         events, the player's race, plate, title, bounty, wounds, purse and class)
+//   own: only from people who are yours (data/ownlines.js, sim/mine.js), who say nothing but those and the tenants' lines
 //   w: weight (default 1); s: how specific `when` is (default 2)
 //   city: true, for a line written for a role (r) that also suits that role in Arwintar or the royal capital }
 // The more an entry names, the likelier it is to be picked over a plain one, so a Carne farmer the week after the
@@ -37,7 +38,10 @@ const shown = (c) => c.shown; // a demi-human or heteromorph whose race shows
 const kingdom = ['carne', 'hollin', 'erantel', 'waystation', 'capital'];
 const SWORDS = ['peter', 'lukrut', 'ninya', 'dyne'];
 
+import { OWN_GREET, OWN_TALK, OWN_DONE } from './ownlines.js';
+
 export const GREET = [
+  ...OWN_GREET, // the people who are yours
   // ----------------------------------------------------------------------------------------------- attitudes
   { att: 'hateful', when: (c) => c.mem > 0, s: 1, l: ['"You. I remember what you did." {npc} glares at you.', '"After what you did, you come and talk to me?"', '{npc} spits on the ground between you. "Say it and go."'] },
   { att: 'hateful', l: ['"Get away from me."', '{npc} turns their back on you.'] },
@@ -320,6 +324,7 @@ export const GREET = [
 ];
 
 export const TALK = [
+  ...OWN_TALK,
   // ----------------------------------------------------------------------------------------------- anyone, anywhere
   { l: ['"Can\'t complain. Well, I can, but nobody listens."', '"Same as ever. Up early, to bed late."', '"Better than yesterday. Worse than tomorrow, I hope."'] },
   { when: (c) => c.wet, l: ['"This rain\'s got into everything. My boots, my bread, my temper."'] },
@@ -454,6 +459,7 @@ export const TALK = [
 
 // The line that ends small talk for the day.
 export const DONE = [
+  ...OWN_DONE,
   { l: ['"That\'s all I\'ve got, I\'m afraid."', '"Well. I mustn\'t keep you."'] },
   { city: true, r: ['guard', 'captain'], l: ['"I\'m on duty. Move along now."'] },
   { city: true, r: ['merchant', 'shopkeeper', 'smith'], l: ['"Buy something and I\'ll talk all day."'] },

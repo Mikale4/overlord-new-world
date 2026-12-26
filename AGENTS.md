@@ -127,6 +127,20 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Practice fights (#424).** Owner: "I should be able to practice with my NPCs in their interaction options. Practice
+  doesn't leave the loser injured; its not a real bout. I should be able to do this with party members as well. And after
+  clicking on practice, there should be a choice of who exactly is included in the practice fight. it doesnt have to be
+  me, the player." js/game/practice.js (`practiceOption` puts it in every talk of theirs through dialogue.js `practised`;
+  `around` = who can take part; `sidesOf` = fresh copies as units; `startPractice` = `spectateBout` with `play` and
+  `practice`), js/ui/practicepick.js (the chooser, `ui.openPractice(id)`), js/data/practicelines.js (a line that takes you
+  for the opponent starts with "@"). battleview.js: Stop, and Skip from round 1, when `meta.spectate.practice`. Nothing is
+  written back, and no trust is won. tests/practice.test.mjs.
+- **Your own people know you own the land and made them (#423).** Owner: "in my own land, the npcs there don't really
+  recognize me as the owner of the land ... Im the one who bought the land and built everything, so they should know that.
+  NPCs I created should know that I am their creator." js/sim/mine.js `bondOf(S, n)` reads it off the player's own save
+  (tenant, made and how, guild, lair and rank, joined, spouse; `by`/`owner` name a dead predecessor for an heir). A line in
+  data/lines.js with `own` is said only by such people, and they say no others but `r: 'tenant'` (sim/talk.js `applies`).
+  js/data/ownlines.js holds the lines. `Game.monsterReaction` is calm for them. tests/ownfolk.test.mjs sweeps every line.
 - **Gear in your own chests can be used from the menus (#422).** Owner: "They can still use that equipment from their
   menus. So it no longer has to be in their inventory. It can still be from the chest ... That goes for the characters,
   that goes for auto equips, that goes for guild layer, auto equips". js/rpg/homegear.js: `stores(S, plan)` says which

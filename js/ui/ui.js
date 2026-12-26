@@ -65,6 +65,7 @@ import { installMentorPage, mentorMarks, mentorLegend, mentorsToFind, mentorStar
 import * as NC from './newcreate.js';
 import * as GP from './goalpick.js';
 import { openAim, armWords, aWord } from './aimpick.js';
+import { openPractice } from './practicepick.js';
 import { knownJobs } from '../rpg/goals.js';
 import { installMenuHub } from './menuhub.js';
 import { installCharSheet } from './charsheet.js';
@@ -875,6 +876,7 @@ export class UI {
   previewDrag(inp) { if (inp.look.dx) this.g.previewYaw = (this.g.previewYaw || 0) + inp.look.dx * 0.01; }
 
   // ------------------------------------------------------------------ dialogue & scenes
+  openPractice(id) { openPractice(this, id); } // who takes part in a practice fight (ui/practicepick.js)
   openDialogue(node) {
     if (!node) { this.close(true); this.g.endTalk(); if (this.g.mode === 'dialogue') this.g.mode = 'explore'; return; }
     if (this.g.mode === 'explore') this.g.mode = 'dialogue';

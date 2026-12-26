@@ -1,3 +1,4 @@
+import {cityModel} from './erantel.js';
 import {isSwordMember,swords} from './swords.js';
 import {household} from './pleiades.js';
 import {brain} from './brain.js';
@@ -1639,6 +1640,10 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
+  if (['gazef','climb','nfirea','clementine','khajit'].includes(name)) {
+    const spec=PRESETS[name] || {sex:'m',weapon:'none'};
+    return cityModel(classicHumanoid({race:'human',sex:spec.sex,armor:'cloth',weapon:'none'}),name,spec,Grid,cached,S/4);
+  }
   if (isSwordMember(name)) return swords(classicHumanoid({race:'human',armor:'cloth',weapon:'none'}),name,Grid,cached,S/4);
   if(name==='cz')name='shizu';
   if(name==='solution_dress')return presetModel('solution',{...o,disguise:true});

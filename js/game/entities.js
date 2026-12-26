@@ -128,7 +128,7 @@ export const bodyWith = (c, cls) => ({ ...c, equip: { ...c.equip, ...dressFor(c,
 export function modelForChar(c, field = false) {
   if (field && outAsDragon(c)) return humanoid(dragonOf(c));
   if(c.id==='rudeus') return presetModel(greyratLook(totalLevel(c)));
-  if (!c.preset && !c.form && isSwordMember(c.id)) return presetModel(c.id);
+  if (!c.preset && !c.form && (isSwordMember(c.id)||c.id==='nfirea')) return presetModel(c.id);
   if (c.preset) return presetModel(c.preset, { seed: c.id, look: { sex: c.sex } }); // someone of the story, in their own likeness
   if (c.drawn) return modelForNPC(c.drawn); // (one of the Tomb's residents, under your control: rpg/mind.js)
   if (c.form || c.monster) return presetModel(c.form || MONSTERS[c.monster]?.model || 'bandit', { seed: c.id, look: c.form === 'golem' || c.form === 'homunculus' || c.form === 'imp' || c.form === 'wisp' ? {} : { sex: c.sex } });
@@ -139,7 +139,7 @@ export function modelForChar(c, field = false) {
 export const worldLook = (n) => randomLook(n.id, n.race || 'human', { sex: n.sex, ...(n.look || {}) });
 // c: their record as one of yours, if they are (their body follows their racial classes).
 export function modelForNPC(n, c = null) {
-  if (!n.preset && isSwordMember(n.id)) return presetModel(n.id);
+  if (!n.preset && (isSwordMember(n.id)||n.id==='nfirea')) return presetModel(n.id);
   if (n.preset) return presetModel(n.preset, { seed: n.id, look: n.look });
   const L = n.look || {}, evo = c ? evolvedBody(c) : null;
   return humanoid({ ...randomLook(n.id, n.race || 'human', { sex: n.sex, ...L }), ...(evo ? { evo, ...(c.element ? { element: c.element } : {}) } : {}) });

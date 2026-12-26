@@ -1,3 +1,4 @@
+import {isSwordMember,swords} from './swords.js';
 import {household} from './pleiades.js';
 import {brain} from './brain.js';
 import {nabe} from './nabe.js';
@@ -917,6 +918,12 @@ export function animate(model, dt, state, speed = 1) {
     return;
   }
   const moving = state === 'walk' || state === 'run';
+  if (u.swords) {
+    const armed=state==='ready'||state==='hit'||!!act||(moving&&!!u.swords.armed);
+    u.swords.armed=armed;
+    for(const m of u.swords.travel)m.visible=!armed;
+    for(const m of u.swords.combat)m.visible=armed;
+  }
   if (u.brain) {
     const drawn = !!act || state === 'ready' || state === 'hit' || (u.brain.battle && moving);
     u.brain.sword.visible = drawn;
@@ -1632,6 +1639,7 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
+  if (isSwordMember(name)) return swords(classicHumanoid({race:'human',armor:'cloth',weapon:'none'}),name,Grid,cached,S/4);
   if(name==='cz')name='shizu';
   if(name==='solution_dress')return presetModel('solution',{...o,disguise:true});
   if (['yuri','lupusregina','shizu','solution','sebas'].includes(name)) {

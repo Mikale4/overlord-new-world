@@ -18,6 +18,7 @@ import * as TR from '../rpg/treasury.js';
 import * as WAR from '../rpg/war.js';
 import { MONSTERS } from '../data/monsters.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
+import { BOUT, FRIENDS } from '../data/tomb_missions.js';
 import * as Q from '../sim/quests.js';
 import * as RAID from './raid.js';
 import * as OW from './owed.js';
@@ -1468,23 +1469,19 @@ export class Scenes {
       { label: 'Refuse him', fn: () => { back(); this.say(T, '"...Fair enough." He gets up and sheathes the katana. "Then I\'ll find out on my own." He walks back into the dark.', [{ label: 'Continue', fn: next }]); } },
     ]);
   }
-  // Zenberu Gugu, beaten in single combat (game.js startZenberuDuel). Before the tribes submit to the Tomb he asks to
-  // come with you, if you lead a guild (this game's; in the story his strength goes to Cocytus).
+  // Zenberu Gugu, beaten in single combat (game.js startZenberuDuel). He trusts you more for it, and trusted enough he
+  // goes looking for bigger fights with you (game/tombmission.js). He never leaves his tribe for you.
   yield_zenberu(next) {
-    const g = this.g, S = g.S, T = 'Zenberu Gugu', first = !S.flags['zenberu.beaten'];
+    const g = this.g, S = g.S, T = 'Zenberu Gugu', first = !S.flags['zenberu.beaten'], had = S.npcs.zenberu?.trust || 0, now = Math.min(100, had + BOUT.win), need = FRIENDS.zenberu.trust;
     const intro = `Zenberu sits down hard in the mud, and stays there, and starts to laugh: a huge laugh that shakes his whole chest. The Dragon Tusk around the ring have gone quiet. ${first ? '"Ha! Nobody has put me in the mud since I was a hatchling!"' : '"Again! You did it again!"'} He holds up his great right arm for you to haul him up by.`;
-    if (S.flags['lizardmen.subjugated']) return this.say(T, `${intro}
-
-"My strength belongs to the great one of the Tomb now, and to Cocytus-sama, who beat me worse than you did." He grins. "But come and fight me again. Any time!"`, [{ label: 'Continue', fn: next }]);
-    if (!S.guild && !LR.holds(S) && S.coopMember?.kind !== 'lair') return this.say(T, `${intro}
-
-"You have no tribe of your own? A pity. If you ever lead one, come back. I would like to see what kind of chief you make."`, [{ label: 'Continue', fn: next }]);
+    const said = now >= need && had < need ? '"You and me!" he says, once he is standing. "There are things out there bigger than either of us. We should go and hit one. Come and ask me!"'
+      : S.flags['lizardmen.subjugated'] ? '"My strength belongs to the great one of the Tomb now, and to Cocytus-sama, who beat me worse than you did." He grins. "But come and fight me again. Any time!"'
+        : '"Come back tomorrow! Next time I will win!"';
     this.say(T, `${intro}
 
-"You ${S.guild ? 'lead a guild' : 'hold a lair'}, they say. A tribe of your own." He looks at you for a long moment. "The Dragon Tusk can choose a new chief by fighting for it; they will enjoy that. I want to see the world that made someone like you. Take me with you."`, [
-      ...this.joinChoice('zenberu', next, T),
-      { label: 'Leave him his tribe', fn: () => this.say(T, '"Ha! Then come back and fight me again. Next time I will win!"', [{ label: 'Continue', fn: next }]) },
-    ]);
+${said}
+
+(+${BOUT.win} trust: Zenberu trusts you ${now}.${now < need ? ` At ${need} he will go out looking for bigger fights with you.` : ''})`, [{ label: 'Continue', fn: next }]);
   }
   // Clementine: kill her, or let her live and have her hunt you (game.js clementineCheck). Beaten when she comes for
   // you, she can be killed or driven off again; drive her off three times and she gives up.

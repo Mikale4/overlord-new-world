@@ -26,7 +26,8 @@ import { FOLK } from '../data/nazarick_folk.js';
 import { Household } from './household.js';
 import * as CV from './convo.js';
 import { unitFromMonster } from '../rpg/combat.js';
-import { TREASURY_GIFTS, UNDER_SILK } from '../data/treasure.js';
+import { TREASURY_GIFTS, UNDER_SILK, UNDER_GLASS } from '../data/treasure.js';
+import { MONSTERS } from '../data/monsters.js';
 import * as TR from '../rpg/treasury.js';
 import { TreasuryWatch } from './treasury.js';
 
@@ -127,6 +128,7 @@ const WRONG_VERSES = ['Per aspera ad astra, et per tenebras ad lucem.', 'Sic tra
 // Which of the guild's World Items lies under the black silk on which pedestal of the Mausoleum: data/treasure.js
 // UNDER_SILK, where the item cards can read it too.
 export { UNDER_SILK };
+const onPedestal = (k) => UNDER_SILK[k] || UNDER_GLASS[k] || null;
 export const AVATARA_GUARD = 3; // how many come down out of their alcoves for a hand on the silk (this game's)
 // A handful of the gold, which the Tallyman logs against your name: the first few cost favour; one more than that,
 // or one taken by a guest the Tomb has no favour left for, is theft. (All this game's.)
@@ -503,23 +505,23 @@ export class TombFloor extends Household {
     this.v.say('The Avatara', 'Thirty-seven heads turn at once. The golems step down out of their alcoves, all of them, without a sound, holding the weapons of the Supreme Beings in their likeness; and then you are on the floor of the Hall of Arms with no memory of how you got there, and every part of you hurts.\n\nPandora\'s Actor is standing over you, wringing his gloves. "I did say! I did say. The Ring. They strike at anyone who wears it in there. Anyone at all!"\n\n(Everyone with you is close to death.)');
   }
   pedestal(k) {
-    if (UNDER_SILK[k]) return this.silk(k);
-    const text = k === 0
-      ? 'A pedestal of black stone under a dome of crystal, a plate of gold on its front: Depiction of Nature and Society. It is empty. The story\'s reference pages say this World Item was meant to be kept here, until the master armed his Guardians with the guild\'s World Items after one of them was turned against the Tomb.'
-      : k < 3 ? 'A pedestal of black stone under a dome of crystal, made for one of the guild\'s World Items. It is empty: what stood here went out with one of the Guardians.'
-        : 'A pedestal of black stone under a dome of crystal, made for one of the guild\'s World Items. It is empty.';
-    this.v.say('A pedestal', `${text}\n\n(Which World Items the guild kept here the story's reference pages do not list in full: the empty ones went out with the Guardians; what lies under the silk on the others is named where the story names it, and this game's where it does not.)`);
+    const S = this.S, id = onPedestal(k), who = id && NZ.armsBearer(id);
+    // gone to a Guardian, or on its way to one from your own hands: its place says so
+    if (who && NZ.armed(S) && !NZ.naz(S).silkTaken?.[k]) return this.v.say('A pedestal', `A pedestal of black stone under a dome of crystal, a plate of gold on its front: ${ITEMS[id].name}. It is empty. When Shalltear Bloodfallen's mind was taken by a World Item, the master armed his Floor Guardians with the guild's own, so that it could never happen again. This one went to ${MONSTERS[who].name}.${S.canonGot?.[id] ? '\n\nYou know where it went after that.' : ''}`);
+    if (id) return this.silk(k);
+    const text = k === 1 ? `Ginnungagap. It is empty. ${S.canonGot?.ginnungagap ? 'You know who has it.' : 'Lady Albedo bears it.'}` : `Avarice and Generosity. It is empty. ${S.canonGot?.avarice_generosity ? 'You know who has it.' : NZ.armed(S) ? 'It went to Mare Bello Fiore, when the master armed his Floor Guardians with the guild\'s World Items.' : 'The master has it by him.'}`;
+    this.v.say('A pedestal', `A pedestal of black stone under a dome of crystal, a plate of gold on its front: ${text}`);
   }
   // One of the seven under the black silk: lift it and see what it is; lay a hand on it and the Avatara come down.
   silk(k) {
-    const g = this.g, S = this.S, N = NZ.naz(S), it = ITEMS[UNDER_SILK[k]], seen = (N.silkSeen ||= {});
-    if (N.silkTaken?.[k]) return this.v.say('A pedestal', 'A pedestal of black stone under a dome of crystal, and nothing under the dome but a fold of black silk. You took what lay in it.');
+    const g = this.g, S = this.S, N = NZ.naz(S), it = ITEMS[onPedestal(k)], bare = !!UNDER_GLASS[k], seen = bare ? { [k]: true } : (N.silkSeen ||= {});
+    if (N.silkTaken?.[k]) return this.v.say('A pedestal', `A pedestal of black stone under a dome of crystal, and nothing under the dome${bare ? '' : ' but a fold of black silk'}. You took what ${bare ? 'hung there' : 'lay in it'}.`);
     const opts = [];
     if (!seen[k]) opts.push({ label: 'Lift the silk', fn: () => { seen[k] = true; this.silk(k); } });
     opts.push({ label: `Take ${seen[k] ? it.name : 'what is under the silk'}`, fight: true, threat: g.threat(this.avatara()), fn: () => this.silkFight(k) });
     opts.push({ label: 'Leave it', fn: () => null });
     const named = /^Unnamed/.test(it.name) ? `${it.name.replace(/^Unnamed World Item \((.*)\)$/, (m, l) => l[0].toUpperCase() + l.slice(1))}. Nothing in the Tomb's books gives it a name.` : `${it.name}.`;
-    this.v.say('A pedestal', `A pedestal of black stone under a dome of crystal. ${seen[k] ? `You lift the black silk, a little, and look. ${named}\n\n${it.desc}` : 'Inside it, something lies wrapped in black silk.'} When you lean closer, the nearest Avatara turns its head.\n\n(It is one of the guild's World Items, and it is not yours. Lay a hand on it and the Avatara come down for you: ${AVATARA_GUARD} of them, golems in the likeness of the Supreme Beings who left. Win, and it is yours, and the Tomb is your enemy from then on.)`, opts);
+    this.v.say('A pedestal', `A pedestal of black stone under a dome of crystal. ${bare ? `A plate of gold on its front: ${named}` : seen[k] ? `You lift the black silk, a little, and look. ${named}\n\n${it.desc}` : 'Inside it, something lies wrapped in black silk.'} When you lean closer, the nearest Avatara turns its head.\n\n(It is one of the guild's World Items, and it is not yours. Lay a hand on it and the Avatara come down for you: ${AVATARA_GUARD} of them, golems in the likeness of the Supreme Beings who left. Win, and it is yours, and the Tomb is your enemy from then on.)`, opts);
   }
   // at level 90, like every World Item's keeper (the owner's rule; data/bosses.js)
   avatara() { return Array.from({ length: AVATARA_GUARD }, (_, i) => unitFromMonster('avatara', 'enemy', { uid: 'avatara' + i, lvl: 90 })); }
@@ -532,12 +534,12 @@ export class TombFloor extends Household {
     } });
   }
   silkWon(k) {
-    const g = this.g, S = this.S, id = UNDER_SILK[k], it = ITEMS[id];
+    const g = this.g, S = this.S, id = onPedestal(k), it = ITEMS[id], bare = !!UNDER_GLASS[k];
     CH.invAdd(S.inv, id, 1); g.gotCanon?.(id);
     (NZ.naz(S).silkTaken ||= {})[k] = S.t;
     g.sfx?.('levelup');
     g.chronicle?.(`${S.player.name} robs the Treasury of the Great Tomb of Nazarick of ${it.name}.`, 'nazarick', { spoiler: true });
-    this.thief(`The last of the Avatara goes down across the pedestal's step, and does not get up. You take the black silk off ${it.name}, and it is yours. (You received: ${it.name}.)`, `You took ${it.name} from under the black silk in the Mausoleum of the Treasury of Nazarick.`);
+    this.thief(`The last of the Avatara goes down across the pedestal's step, and does not get up. You ${bare ? 'lift' : 'take the black silk off'} ${it.name}${bare ? ' down' : ''}, and it is yours. (You received: ${it.name}.)`, `You took ${it.name} from ${bare ? 'its pedestal' : 'under the black silk'} in the Mausoleum of the Treasury of Nazarick.`);
   }
   // Beaten by the Avatara with your hand on the silk: put out of the Tomb with the Ring taken, and not let back in for
   // two weeks, but not yet its enemy.

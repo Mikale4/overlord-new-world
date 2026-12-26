@@ -10,6 +10,8 @@
 //
 // The facts each of them knows are the books' (README "Deeper conversations" lists them, with sources); every word they
 // say is this game's own.
+import { armed } from '../rpg/nazarick.js'; // has Ainz handed his Guardians the guild's World Items?
+
 const notYet = (c, aff, why = 'you don\'t know each other well enough yet') => (c.aff < aff ? why : null);
 
 export const CONVOS = {
@@ -909,11 +911,11 @@ export const CONVOS = {
     ],
     nodes: {
       t1: { text: `"Losers!" Zenberu thumps his chest happily. "Every tribe that lost the old war, what was left of them came together, and the strongest ruled. That was me." He grins. "Nobody leads losers by being kind."`, opts: [
-        { label: '"Then why come with me?"', when: (c) => c.guild, to: 't2' },
-        { label: '"And if someone beat you?"', when: (c) => !c.guild, reply: `"Then they would lead the Dragon Tusk!" He laughs hugely. "Want to try?"` },
+        { label: '"Would you ever leave them?"', to: 't2' },
+        { label: '"And if someone beat you?"', reply: `"Then they would lead the Dragon Tusk!" He laughs hugely. "Want to try?"` },
       ] },
-      t2: { text: `"Because you beat me! With your fists!" He looks delighted all over again. "I had been the strongest so long I forgot what it was like. I want to see the world that makes people like you."`, opts: [
-        { label: '"It\'s a big world."', aff: 3, reply: `"Good! I am a big lizard."` },
+      t2: { text: `"Leave?" Zenberu stops laughing long enough to think about it. "They lost everything once already. If I go, who hits the next thing that comes out of the trees?" The grin comes back. "Come and get me for a good fight, and I am home for supper. Any day! But I am home for supper."`, opts: [
+        { label: '"They\'re lucky to have you."', aff: 3, reply: `"Ha! Tell them that. They say I snore."` },
       ] },
     },
   },
@@ -1336,8 +1338,16 @@ export const CONVOS = {
       { id: 'maker', label: '"Who made you and Mare?"', to: 'k1' },
       { id: 'beasts', label: '"Your beasts..."', to: 'b1' },
       { id: 'shalltear', label: '"You and Shalltear..."', to: 's1' },
+      { id: 'scroll', label: '"That scroll on your back..."', to: 'w1', when: (c) => armed(c.g.S) && !c.g.S.canonGot?.depiction_nature_society },
     ],
     nodes: {
+      w1: { text: `Aura's hand goes to it at once. It is rolled up tight and longer than her arm. "You don't touch that. It's a World Item. The master gave one to every Guardian after Shalltear, so nobody can get inside our heads. Not anybody. Not ever."`, opts: [
+        { label: '"What does it do?"', to: 'w2' },
+        { label: '"I wouldn\'t dream of it."', aff: 1, reply: `"Good answer," says Aura, and keeps her hand on it anyway.` },
+      ] },
+      w2: { text: `"It's a painting." Her grin comes back. "You unroll it, and then everybody's in it. And there's a way out, and if they find it, they get to keep the painting. So nobody finds it." She pats the scroll. "They don't usually have time to look."`, opts: [
+        { label: '"Remind me not to make you angry."', aff: 2, reply: `"I'll remind you once," says Aura generously.` },
+      ] },
       k1: { text: `"Lady Bukubukuchagama!" Aura says it like a cheer. "She made both of us at the same time. She was Lord Peroroncino's big sister, and she was the best at everything, and she always won their arguments."`, opts: [
         { label: '"Lord Peroroncino?"', to: 'k2' },
         { label: '"What was she like?"', to: 'k3' },
@@ -1374,8 +1384,16 @@ export const CONVOS = {
     topics: [
       { id: 'walls', label: '"The hills round the Tomb..."', to: 'h1' },
       { id: 'sister', label: '"Your sister..."', to: 's1' },
+      { id: 'gloves', label: '"Those gauntlets don\'t match."', to: 'g1', when: (c) => armed(c.g.S) && !c.g.S.canonGot?.avarice_generosity },
     ],
     nodes: {
+      g1: { text: `Mare holds them up. One is black, all thorns and claws, and one is white and as fine as a lady's. Both are far too big for him. "Th-they're not supposed to. They're a World Item. The master lent them to me, after Lady Shalltear, so that n-nobody could make me do anything bad."`, opts: [
+        { label: '"Are they heavy?"', to: 'g2' },
+        { label: '"They suit you."', aff: 2, reply: `"D-do they?" He looks from the claws to the lace and back again, and tries very hard to look like somebody they suit.` },
+      ] },
+      g2: { text: `"A little." He thinks about it, very seriously. "N-not to carry. It's more that... if the master gave me something this important, then I can't ever lose. So I won't." It is the first thing he has said without looking at his feet.`, opts: [
+        { label: '"I believe you."', aff: 3, trust: 1, reply: `Mare remembers his feet. "Th-thank you," he tells them.` },
+      ] },
       h1: { text: `"Oh! Th-that was me." He goes pink. "The walls were too easy to see, from outside. So I made the ground come up over them, a-and grass on top. So nobody would know." He looks at his feet. "The master gave me a ring for it."`, opts: [
         { label: '"A ring?"', to: 'h2' },
         { label: '"It was well done."', to: 'h3' },
@@ -1430,9 +1448,13 @@ export const CONVOS = {
       f1: { text: `The parasol stops. For a moment she looks younger than she is, and much less sure. "I do not remember it." Very quietly. "Somebody put their hand inside my head, out in the woods. And then I woke, and the master was there, and they told me what I had done."`, opts: [
         { label: '"It wasn\'t your fault."', to: 'f2' },
         { label: '"Who did it?"', to: 'f3' },
+        { label: '"Could it happen again?"', to: 'f4', when: (c) => armed(c.g.S) },
       ] },
       f2: { text: `"The master said so too." She looks at her hands. "He forgave me before I had even asked. That is worse, de arinsu. Do you understand? It is much worse."`, opts: [
         { label: '"Then make it up to him."', aff: 3, trust: 2, reply: `"Every day," says Shalltear fiercely. "Every single day, until the stars go out." Then she remembers you are there, and the parasol twirls again.` },
+      ] },
+      f4: { text: (c) => (c.g.S.canonGot?.eighth_floor_item ? `Her hand goes to a red cord at her waist, and finds nothing on it. The look she gives you could strip paint. "The master gave me something so that it could not. I do not have it any more, de arinsu. We both know why."` : `Her hand goes to a small silver bell on a red cord at her waist. She shakes it. It makes no sound at all. "Not while I have this. The master gave every Guardian a World Item, after. This one came from the Eighth Floor." Very quietly: "He gave it to me with his own hand."`), opts: [
+        { label: '"Then you are safe."', reply: `"Safe?" The parasol starts to turn again. "I am not the one who needs to be safe, de arinsu."` },
       ] },
       f3: { text: `Her eyes go red all the way through. "I do not know. Yet." The smile that follows is not pretty at all. "But the master is finding out. And when he does, I mean to be there."`, opts: [
         { label: '(Say nothing)', reply: `Shalltear hums a little tune, and goes back to watching the dark.` },

@@ -18,6 +18,8 @@ const { resolveEvent, outcome } = await import('../js/sim/director.js');
 const { trustOf } = await import('../js/sim/npcs.js');
 const CH = await import('../js/rpg/character.js');
 const C = await import('../js/rpg/combat.js');
+const TRE = await import('../js/data/treasure.js');
+const { ITEMS } = await import('../js/data/items.js');
 const MC = await import('../js/rpg/mind.js');
 const MIND = await import('../js/game/mindcontrol.js');
 const NZ = await import('../js/rpg/nazarick.js');
@@ -130,7 +132,8 @@ test('everyone else in the world can be taken: they join, fight, and are let go 
 
 test('the Tomb\'s own: with everything they have, missing from their floor while you hold them, and it makes you the Tomb\'s enemy at once', () => {
   const g = wear(makeGame()), S = g.S;
-  for (const id of ['shalltear', 'cocytus', 'aura', 'mare', 'demiurge', 'sebas', 'pandora', 'yuri', 'cz', 'solution', 'entoma', 'narberal', 'victim', 'pestonya']) {
+  for (const id of ['cocytus', 'aura', 'mare', 'demiurge', 'sebas', 'pandora', 'yuri', 'cz', 'solution', 'entoma', 'narberal', 'victim', 'pestonya', 'shalltear']) {
+    assert.ok(!NZ.armed(S), 'before Shalltear, the Guardians have no World Items');
     clean(g); S.player.equip.body = 'downfall_castle';
     Object.assign(NZ.naz(S), { stance: 'servant', heat: 0, huntDue: false }); NZ.addFavor(S, 300); S.factions.nazarick = 80;
     const W = MIND.tombWho(g, { id, name: FOLK[id]?.name || id, p: { rank: 4 } });
@@ -157,7 +160,7 @@ test('the Tomb\'s own: with everything they have, missing from their floor while
   // someone who is not the Tomb's: nothing to do with it
   clean(g); NZ.naz(S).stance = 'servant'; takeN(g, MIND.whoOf(S.npcs.brita)); assert.equal(NZ.naz(S).stance, 'servant');
   // inside the Tomb its defenders come at once
-  g.dismiss('brita'); clean(g); let bell = 0; g.tomb = { hostile: false, ents: [], alarm: () => { bell++; } };
+  g.dismiss('brita'); clean(g); assert.ok(NZ.armed(S), 'and after Shalltear they had them'); delete S.flags['guardians.armed']; let bell = 0; g.tomb = { hostile: false, ents: [], alarm: () => { bell++; } };
   const end = takeN(g, MIND.tombWho(g, { id: 'aura', name: 'Aura Bella Fiora', p: { rank: 5 } }), 0.99);
   assert.ok(g.tomb.hostile); assert.equal(bell, 0); end.opts[0].fn(); assert.equal(bell, 1); g.tomb = null;
 });
@@ -253,15 +256,67 @@ test('nobody with a World Item equipped can be taken, until it is off them', () 
   rim.traveler.equip.weapon = was;
   assert.equal(MIND.mindOption(g, W()).label, 'Mind Control');
   // one of the Tomb's, by what they carry into a fight; and no more once it was taken from them
-  const T = MIND.tombWho(g, { id: 'cocytus', name: 'Cocytus', p: { rank: 5 } }), had = MONSTERS.cocytus.carries;
+  const T = MIND.tombWho(g, { id: 'cocytus', name: 'Cocytus', p: { rank: 5 } });
+  assert.equal(MIND.mindOption(g, T).label, 'Mind Control', 'before Ainz has armed them');
+  S.flags['guardians.armed'] = 1;
+  for (const id of ['cocytus', 'demiurge', 'aura', 'mare', 'shalltear']) assert.ok(no.test(MIND.mindOption(g, MIND.tombWho(g, { id, name: id, p: { rank: 5 } })).label), id);
+  assert.equal(MIND.mindOption(g, MIND.tombWho(g, { id: 'sebas', name: 'Sebas', p: {} })).label, 'Mind Control', 'he was given none');
+  (S.canonGot ||= {}).billion_blades = true;
   assert.equal(MIND.mindOption(g, T).label, 'Mind Control');
-  try {
-    MONSTERS.cocytus.carries = ['billion_blades'];
-    assert.ok(no.test(MIND.mindOption(g, T).label));
-    (S.canonGot ||= {}).billion_blades = true;
-    assert.equal(MIND.mindOption(g, T).label, 'Mind Control');
-  } finally { MONSTERS.cocytus.carries = had; }
   // looking at who can be taken takes nothing from the world
   const got = JSON.stringify(S.canonGot); for (const n of Object.values(S.npcs)) if (n.alive) MIND.mindOption(g, MIND.whoOf(n));
   assert.equal(JSON.stringify(S.canonGot), got);
+});
+
+test('Ainz arms his Floor Guardians with the guild\'s own World Items once Shalltear\'s mind has been taken by one', () => {
+  const { GUARDIAN_ARMS } = TRE, has = (g, id) => (MONSTERS[id].carries || []).filter((x) => ITEMS[x].worldItem && NZ.holdsNow(g.S, id, x));
+  assert.deepEqual(GUARDIAN_ARMS, { aura: 'depiction_nature_society', mare: 'avarice_generosity', shalltear: 'eighth_floor_item', cocytus: 'billion_blades', demiurge: 'hygieia_chalice' });
+  for (const [id, it] of Object.entries(GUARDIAN_ARMS)) { assert.ok(MONSTERS[id].carries.includes(it), id); assert.ok(ITEMS[it].worldItem && ITEMS[it].rarity === 'world', it); assert.equal(NZ.armsBearer(it), id); }
+  // what they bring into a fight, before and after the story's day for it
+  const inFight = (g, id) => { const u = C.unitFromMonster(id, 'enemy', { uid: id }); u.carries = u.carries.filter((x) => NZ.holdsNow(g.S, id, x)); return u.carries; };
+  const g = makeGame(), S = g.S;
+  for (const id of Object.keys(GUARDIAN_ARMS)) assert.deepEqual(has(g, id), [], `${id} before`);
+  assert.deepEqual(inFight(g, 'shalltear').sort(), ['shalltear_plate', 'spuit_lance']);
+  assert.ok(has(g, 'ainz').includes('avarice_generosity') && has(g, 'albedo').includes('ginnungagap'), 'Ainz has the gauntlets until then');
+  g.advanceTime(15 * DAY - S.t);
+  assert.equal(outcome(S, 'god_battle'), 'story');
+  assert.ok(NZ.armed(S) && S.flags['guardians.armed'] && S.chronicle.some((c) => /World Items in his Floor Guardians' hands/.test(c.text)));
+  for (const [id, it] of Object.entries(GUARDIAN_ARMS)) assert.deepEqual(has(g, id), [it], id);
+  assert.ok(!has(g, 'ainz').includes('avarice_generosity') && has(g, 'albedo').includes('ginnungagap'));
+  delete S.flags['guardians.armed']; assert.ok(NZ.armed(S), 'a save from before this, past that day');
+  // one you have is not theirs
+  S.canonGot = { depiction_nature_society: 1 }; assert.deepEqual(has(g, 'aura'), []);
+  // Shalltear killed before he could raise her: he never does it; taken by your own hand: at once
+  const k = makeGame(); k.S.outcomes = { god_battle: { how: 'no_shalltear' } }; k.S.arcsDone.god_battle = 1; assert.ok(!NZ.armed(k.S));
+  const h = wear(makeGame()); takeN(h, MIND.tombWho(h, { id: 'shalltear', name: 'Shalltear Bloodfallen', p: { rank: 4 } }));
+  assert.ok(NZ.armed(h.S)); assert.deepEqual(has(h, 'aura'), ['depiction_nature_society']);
+  assert.ok(!Object.values(h.S.companions.shalltear.equip || {}).some(Boolean) && !(h.monsterAlly(h.S.companions.shalltear).carries || []).length, 'she has nothing of it herself');
+  // Ainz is never without one: the orb in his ribs
+  for (const id of ['ainz', 'ainz_warrior', 'momon']) assert.equal(C.unitFromMonster(id, 'enemy', {}).worldItem, true, id);
+});
+
+test('Depiction of Nature and Society: the field becomes the painted world they bear least, nobody leaves it, and a World Item keeps its bearer out', () => {
+  const grid = () => ({ w: 13, h: 11, ox: 0, oz: 0, height: new Int16Array(143).fill(20), blocked: new Uint8Array(143), water: new Uint8Array(143), blockH: new Float32Array(143) });
+  const field = (side = 'ally') => {
+    const me = C.unitFromChar(makeGame().S.player, 'ally', { uid: 'me' }), pal = C.unitFromMonster('ogre', 'ally', { uid: 'pal' }), foes = [C.unitFromMonster('troll', 'enemy', { uid: 'a' }), C.unitFromMonster('troll', 'enemy', { uid: 'b' })];
+    me.abilities.push('painted_world'); for (const u of [me, ...foes]) { u.maxHp = u.hp = 9000; }
+    const b = new C.Battle({ grid: grid(), seed: 5, allies: [me, pal], enemies: foes, inv: [] });
+    b.log = []; const em = b.emit; b.emit = (e) => { b.log.push(e); return em.call(b, e); };
+    return { b, me, pal, foes };
+  };
+  for (const [bad, id] of [['fire', 'burn'], ['cold', 'slow'], ['lightning', null]]) {
+    const { b, me, pal, foes } = field();
+    for (const f of foes) { f.resist = { fire: 1, cold: 1, lightning: 1, [bad]: 1.5 }; f.immune = []; }
+    foes[1].worldItem = true;
+    b.cur = me; me.acted = false;
+    assert.ok(b.act(me, 'painted_world', me.x, me.z), 'cast');
+    assert.ok(foes[0].hp < 9000 && foes[1].hp === 9000 && pal.hp === pal.maxHp, `${bad}: the foe with no World Item, and only him`);
+    if (id) assert.ok(foes[0].statuses.some((s) => s.id === id), id);
+    assert.ok(foes[0].statuses.some((s) => s.id === 'dimlock'));
+    assert.ok(b.log.some((e) => e.label === 'Depiction of Nature and Society') && b.canUse(me, 'painted_world'), 'once a battle');
+    assert.ok(b.taShutIn(foes[0]) && !b.taShutIn(me), 'they are shut in; you are not');
+    b.canFlee = true; const side = me.side; me.side = 'enemy'; b.painted.side = 'ally'; me.acted = false;
+    b.tryFlee(me); assert.ok(b.state === 'active' && !me.acted && b.log.some((e) => /only more of the painting/.test(e.text || '')), 'running gets you nowhere, and costs nothing');
+    me.side = side; b.round += 3; assert.ok(!b.taShutIn(foes[0]), 'and then it lets go');
+  }
 });

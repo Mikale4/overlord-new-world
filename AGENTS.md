@@ -126,6 +126,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Ainz arms his Floor Guardians with World Items (#409).** The owner: "Yes, after Shalltear gets controlled, Ainz should
+  do that." and "They should get the same world items they receive in the anime/manga/light novel. If they dont exist,
+  make them exist." data/treasure.js GUARDIAN_ARMS (Aura, Mare, Shalltear, Cocytus, Demiurge) is static in CANON_HOLDERS;
+  **who has what today is rpg/nazarick.js `holdsNow(S, mid, id)`** (`armed(S)`: flag `guardians.armed`, or god_battle gone
+  as the story has it): use it wherever a holder's `carries` meet the world. New items `depiction_nature_society` (grants
+  `painted_world`, tombarts.js taPaint) and `eighth_floor_item`; Ainz's bodies have `worldItem: true` (the red orb).
+- **Zenberu stays with his tribe (#410).** The owner: "He shouldnt leave his tribe behind for the player because then they
+  would lose their chief. So remove that option from him. However, you should also keep that sparring option… It increases
+  his trust in your. If you have enough trust with him, he'll do missions with you just like the tomb." No recruiting
+  anywhere (joinStory still knows him, for saves that already have him and for tests); a bout a day is +15/+8 trust
+  (BOUT); at 60, work with him through game/tombmission.js (FRIENDS: no favour, no Gate, home on foot).
 - **Working with the Tomb's people takes more (#408).** Owner, of the table of favour and trust: "Increase all of these numbers." Now `favor`/`trust` on each entry of
   data/tomb_missions.js: 200/40 (the maids, Sebas), 400/60 (Guardians, Pandora's Actor), 600/80 (Albedo); before 90/15, 200/25, 400/40. The favour you have now counts,
   not the rank once reached.

@@ -105,7 +105,7 @@ export function defineCanonGear(add, W) {
   wpn('staff_aog', 'staff', { name: 'Staff of Ainz Ooal Gown', dmg: [12, 22], matk: 60, mp: 120, grants: ['summon_primal_fire'], value: 9000000, lvl: 90, rarity: 'world', grade: 'Guild weapon', holder: 'Ainz Ooal Gown',
     vis: { weapon: 'staff', metal: 'gold' },
     desc: 'The guild weapon, made by all forty-one members with seven serpents and seven gems. A dark red aura clings to it. Spell power +60, Max MP +120, and Summon Primal Fire Elemental. If it were destroyed, the guild would fall.' });
-  gear('avarice_generosity', { name: 'Avarice and Generosity', type: 'hands', slot: 'hands', def: 6, avarice: true, worldItem: true, value: 5000000, lvl: 60, rarity: 'world', grade: 'World Item', holder: 'the Great Tomb of Nazarick',
+  gear('avarice_generosity', { name: 'Avarice and Generosity', type: 'hands', slot: 'hands', def: 6, avarice: true, worldItem: true, value: 5000000, lvl: 60, rarity: 'world', grade: 'World Item', holder: 'the Great Tomb of Nazarick (Ainz Ooal Gown, then Mare Bello Fiore)',
     desc: 'A World Item: a black gauntlet and a white one. Avarice stores the experience its wearer earns; Generosity spends it. While worn, the XP you earn goes into the gauntlets, and you can pour what they hold into anyone in your party (Use, outside battle).' });
   gear('downfall_castle', { name: 'Downfall of Castle and Country', type: 'armor', slot: 'body', def: 4, wc: 'cloth', mdef: 10, grants: ['downfall'], worldItem: true, value: 5000000, lvl: 1, rarity: 'world', grade: 'World Item', holder: 'the Slane Theocracy (worn by Kaire)',
     vis: { armor: 'robe', armorCol: 0xe8e0d0 },

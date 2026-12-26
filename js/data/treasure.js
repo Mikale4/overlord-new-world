@@ -113,11 +113,20 @@ export const GAZEF_TREASURES = { from: 150, items: ['guardian_armor', 'gauntlets
 export const CANON_HOLDERS = {
   gazef: ['rigrits_ring'],
   clementine: ['crown_wisdom'],
-  shalltear: ['spuit_lance', 'shalltear_plate'],
+  shalltear: ['spuit_lance', 'shalltear_plate', 'eighth_floor_item'],
   albedo: ['hermes_trismegistus', 'bardiche_3f', 'ginnungagap', 'ring_aog'],
   ainz: ['staff_aog', 'houyi_bow', 'amaterasu_tsukuyomi', 'shooting_star', 'mask_envy', 'avarice_generosity', 'orb_of_death'],
   horror: ['longinus'], // invented: nobody in the story is said to hold Longinus
+  // the other Floor Guardians: only what GUARDIAN_ARMS puts in their hands
+  aura: ['depiction_nature_society'], mare: ['avarice_generosity'], cocytus: ['billion_blades'], demiurge: ['hygieia_chalice'],
 };
+// The guild's World Items in its Floor Guardians' hands (#409). As in the story, once Shalltear's mind has been taken by
+// a World Item, Ainz arms his Guardians with the guild's own, so that no other can touch them. From the story: Aura has
+// Depiction of Nature and Society; Mare has Avarice and Generosity; Shalltear has one that was Aureole Omega's, which it
+// never names; Cocytus and Demiurge have Hygieia's Chalice and Billion Blades between them, and it never says which has
+// which: that Cocytus has the blades and Demiurge the cup is this game's. Before that day they are where they were kept,
+// and Avarice and Generosity is with Ainz (rpg/nazarick.js holdsNow says who has what today).
+export const GUARDIAN_ARMS = { aura: 'depiction_nature_society', mare: 'avarice_generosity', shalltear: 'eighth_floor_item', cocytus: 'billion_blades', demiurge: 'hygieia_chalice' };
 // People in the world (sim/npcs.js ids) who carry a piece: lifted from their pocket, or dropped when they are beaten.
 // (Gazef is not here: nobody can pick a hero's pocket, and he carries Rigrit's Ring into every fight as it is.)
 export const CANON_POCKETS = {
@@ -129,8 +138,8 @@ export const CANON_POCKETS = {
 };
 // The Treasury of Nazarick, where the guild keeps its YGGDRASIL gear. Once you are its Honoured Servant, every 100
 // favour more earns one of these from the Sorcerer King's hand, in this order (the gifts are invented: in the story
-// nobody outside the Tomb is given these). Cocytus's two blades are here, not on him: Cocytus is never fought in this
-// game, and Takemikazuchi MK 8 did lie in the Treasury until Ainz took it out.
+// nobody outside the Tomb is given these). Cocytus's two blades are here, not on him: Takemikazuchi MK 8 did lie in the
+// Treasury until Ainz took it out.
 export const TREASURY_GIFTS = ['ghillie_cloak', 'sure_hit_glasses', 'gold_acorn', 'silver_acorn', 'necroplasmic_mantle', 'nemean_lion', 'black_widow_clothes',
   'christmas_costume', 'beach_swimsuit', 'cz_scarf', 'jarngreipr', 'haste_boots', 'black_belt', 'crown_mental_barriers', 'earth_recover', 'susanoo', 'shadow_yggdrasil',
   'takemikazuchi_mk8', 'god_slaying_blade', 'mask_envy',
@@ -142,6 +151,9 @@ export const TREASURY_GIFTS = ['ghillie_cloak', 'sure_hit_glasses', 'gold_acorn'
 // the four unnamed ones, are this game's. game/floor.js stages the taking; the item cards (ui.js gearSources) say so.
 // Every one of them is behind a level-90 fight (the owner's rule: every World Item behind a boss that strong): the
 // Avatara (game/floor.js). The Caloric Stone is the story's; that it lies here, on pedestal 3, is this game's.
+// The first pedestal's has no silk over it: its name is on the plate. (Three of the ten are the Guardians' in the end:
+// GUARDIAN_ARMS.)
+export const UNDER_GLASS = { 0: 'depiction_nature_society' };
 export const UNDER_SILK = { 3: 'caloric_stone', 4: 'hygieia_chalice', 5: 'billion_blades', 6: 'silk_mirror', 7: 'silk_hourglass', 8: 'silk_crown', 9: 'silk_map' };
 // For sale behind the brothel in the capital (rpg/travel.js BLACKMARKET), one only: a Theocracy sealing crystal like
 // the one Nigun broke at Carne. There is no fight with Nigun in this game; how the Eight Fingers came by it is

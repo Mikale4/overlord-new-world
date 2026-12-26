@@ -118,6 +118,7 @@ import { WAS } from '../data/tree.js';
 import * as MT from './mentortalk.js';
 import * as MIND from './mindcontrol.js';
 import * as MIS from './tombmission.js';
+import { BOUT } from '../data/tomb_missions.js';
 import { Signs } from './signs.js';
 import { brainJoins } from '../sim/mentorhomes.js';
 import { setStock } from '../data/setplace.js';
@@ -2936,7 +2937,7 @@ export class Game {
     if (guard) { const u = unitFromMonster(guard.mid, 'ally', { lvl: guard.lvl, name: 'Shadow Demon', uid: 'shadow_guard' }); allies.push(u); this.journal('A shadow demon peels itself out of your shadow to fight beside you.'); }
     // o.center: a battle of the war is fought over its own field (rpg/war.js), not centred on you
     // the story's gear its holders carry (data/treasure.js): a piece that is already yours, they fight without
-    for (const u of [...o.enemies, ...(o.coming || [])]) if (u.carries) { u.carries = u.carries.filter((id) => !S.canonGot?.[id]); refitCarried(u); }
+    for (const u of [...o.enemies, ...(o.coming || [])]) if (u.carries) { u.carries = u.carries.filter((id) => NZ.holdsNow(S, u.mid, id)); refitCarried(u); }
     // someone of the story who is beaten, not killed (storyYields), keeps what they carry: their loot is settled
     // afterwards, by whether you let them go (game/scenes.js yielded)
     for (const u of [...o.enemies, ...(o.coming || [])]) if (u.mid && MONSTERS[u.mid]?.unique && this.storyYields(u.mid)) u.noLoot = true;
@@ -3321,7 +3322,7 @@ export class Game {
   // You killed them after all: what they carried is yours (their kind's loot, and the story's gear they had on).
   storyLoot(mid) {
     const S = this.S, l = rollLoot(new RNG(((S.t | 0) ^ 0x5157) >>> 0), mid);
-    const items = [...l.items, ...(MONSTERS[mid].carries || []).filter((id) => !S.canonGot?.[id]).map((id) => [id, 1])];
+    const items = [...l.items, ...(MONSTERS[mid].carries || []).filter((id) => NZ.holdsNow(S, mid, id)).map((id) => [id, 1])];
     S.coin += l.coin;
     for (const [id, n] of items) { CH.invAdd(S.inv, id, n); this.gotCanon(id); }
     return [l.coin ? fmtCoins(l.coin) : '', ...items.map(([id, n]) => `${ITEMS[id]?.name || id}${n > 1 ? ' ×' + n : ''}`)].filter(Boolean).join(', ');
@@ -3353,7 +3354,7 @@ export class Game {
     if (was?.roamer) return null; // let go, and on the road with all they learned with you: asked back there (sim/roamers.js)
     // ...or your lair (rpg/lair.js), if you hold one: they live there, in its ranks
     const lair = !S.guild && LR.holds(S);
-    // the story's people who already live in the world (R.world: Zenberu at the lake, Foresight in Arwintar, Gondo in
+    // the story's people who already live in the world (R.world: Zaryusu at the lake, Foresight in Arwintar, Gondo in
     // Feo Jera) leave where they lived and keep what they remember of you; the rest come into being as they join
     if (!R || (!S.guild && !lair) || was?.guildNPC || S.companions[id]) return null;
     if (was && (!R.world || !was.alive)) return null;
@@ -3447,8 +3448,8 @@ export class Game {
   }
   // Zenberu Gugu fights anyone who asks, one on one and bare-handed, to the first to yield (in the story Zaryusu
   // challenges him so and wins, and the Dragon Tusk joins the alliance; that you can is this game's). A challenge
-  // wounds neither of you (meta.unhurt); beaten, he takes no other until tomorrow. Not while the story's own fight has
-  // left him sore (sim/director.js), and not once he has left the lake with you.
+  // wounds neither of you (meta.unhurt), and win or lose he trusts you more for it (BOUT); after one he takes no other
+  // until tomorrow. Not while the story's own fight has left him sore (sim/director.js), and not while he is away with you.
   zenberuDuel() {
     const S = this.S, n = S.npcs.zenberu;
     if (!n?.alive || n.guildNPC || n.inParty || n.away || n.place !== 'dragontusk') return null;
@@ -3460,15 +3461,16 @@ export class Game {
     this.endTalk?.();
     this.startBattle({
       enemies: [unitFromMonster('zenberu', 'enemy', { lvl: d.lvl })], title: 'Single combat: Zenberu Gugu', solo: true, canFlee: false,
-      meta: { duel: true, unhurt: true, solo: true, lethal: false, yieldText: 'You go down in the mud and stay down. Zenberu hauls you up by one arm, laughing fit to shake the huts. "Good! Come again when you are stronger!"' },
+      meta: { duel: true, unhurt: true, solo: true, lethal: false, yieldText: `You go down in the mud and stay down. Zenberu hauls you up by one arm, laughing fit to shake the huts. "Good! Come again tomorrow!" (+${BOUT.loss} trust: he trusts you ${Math.min(100, (S.npcs.zenberu.trust || 0) + BOUT.loss)}.)` },
       onEnd: (res) => {
-        const z = S.npcs.zenberu; // (a new record if he has just joined you: game/scenes.js yield_zenberu)
+        const z = S.npcs.zenberu;
+        if (!['victory', 'defeat'].includes(res.state)) return;
+        z.beatenDay = dayOf(S.t); // no wound: one bout a day is all, whoever won it
         if (res.state === 'victory') {
-          if (!z.guildNPC) z.beatenDay = dayOf(S.t); // no wound: one challenge a day is all
           this.setFlag('zenberu.beaten', (S.flags['zenberu.beaten'] || 0) + 1);
-          remember(z, dayOf(S.t), 'Beat me fist to fist in front of my whole tribe', { aff: 25, trust: 15 });
+          remember(z, dayOf(S.t), 'Beat me fist to fist in front of my whole tribe', { aff: 25, trust: BOUT.win });
           this.factionRep('lizardmen', 3);
-        } else if (res.state === 'defeat') remember(z, dayOf(S.t), 'Fought me and lost, and got up laughing', { aff: 8 });
+        } else remember(z, dayOf(S.t), 'Fought me and lost, and got up again', { aff: 8, trust: BOUT.loss });
       },
     });
     return null;

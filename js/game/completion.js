@@ -5,7 +5,7 @@
 //   the story: every event of it you can be at (sim/director.js TIMELINE, those with a scene), and the story to its
 //     end (the new Adventurers' Guild, day 180). An event counts once you were there to see it, or once it went a
 //     way that had nothing to see. One that happened with you elsewhere is missed for good.
-//   the story's recruits: everyone who can join you (data/story_recruits.js: Brain, Clementine, Hamsuke, Zenberu, the
+//   the story's recruits: everyone who can join you (data/story_recruits.js: Brain, Clementine, Hamsuke, Zaryusu, the
 //     four of Foresight, Gondo), each by the story's own rule and time.
 //   chests: every chest in the borderlands except those of ordinary people in their own homes and the inns' room
 //     chests (storage, not loot): the chests left in the wild (data/treasure.js WORLD_CHESTS, some sealed until
@@ -49,7 +49,7 @@ function eventItem(S, e) {
 }
 
 // ------------------------------------------------------------------ recruits
-export const RECRUITS = ['brain', 'clementine', 'hamsuke', 'zenberu', 'zaryusu', 'peter', 'lukrut', 'ninya', 'dyne', 'hekkeran', 'imina', 'roberdyck', 'arche', 'gondo'];
+export const RECRUITS = ['brain', 'clementine', 'hamsuke', 'zaryusu', 'peter', 'lukrut', 'ninya', 'dyne', 'hekkeran', 'imina', 'roberdyck', 'arche', 'gondo'];
 const NAMES = { hekkeran: 'Hekkeran Termite', imina: 'Imina', roberdyck: 'Roberdyck Goltron', arche: 'Arche Eeb Rile Furt' };
 const recruitName = (id) => STORY_RECRUITS[id]?.name || NAMES[id] || id;
 // Too late: the story has gone past the chance to win them over (each one's own rule, data/story_recruits.js).
@@ -63,7 +63,6 @@ const LATE = {
   hamsuke: (S) => S.arcsDone?.hamsuke != null && 'Momon came for it first', // beaten before that, or not at all
   brain: (S) => S.arcsDone?.massacre != null && 'The Katze Plains have come and gone',
   clementine: (S) => !!S.flags?.['clementine.gone'] && 'Gone',
-  zenberu: (S) => !!S.flags?.['lizardmen.subjugated'] && 'The tribes have submitted to the Tomb',
   zaryusu: (S) => !!S.flags?.['lizardmen.subjugated'] && 'The tribes have submitted to the Tomb',
   gondo: (S) => !!S.flags?.['gondo.sorcerer'] && 'Gone with the Sorcerer King\'s people',
   ...Object.fromEntries(SWORDS_IDS.map((id) => [id, (S) => swordsLost(S) && 'You were not beside them at the Bareare shop'])),

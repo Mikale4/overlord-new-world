@@ -104,6 +104,8 @@ export const TRINKET_PICS = {
   earth_recover: ['lump', { col: 0x7a5a38, vein: 0x6ae06a, live: true }],
   ouroboros: ['ring', { band: 0x3a8a4a, gem: 0xffd040, cut: 'snake' }],
   two_worlds_mandala: ['mandala', { col: 0xf0c850, a: 0x6ac0ff, b: 0xff7ab0 }],
+  depiction_nature_society: ['painting', { col: 0x5a3420, silk: 0xc8a860, sky: 0xe8dcc0 }],
+  eighth_floor_item: ['bell', { col: 0xdce4f0, cord: 0xc02a3a }],
   hygieia_chalice: ['chalice', { col: 0xf0dc9a, wine: 0x7af0c8 }],
   silk_mirror: ['handglass', { col: 0x4a4450, glass: 0x0e0c14 }],
   silk_hourglass: ['timeglass', { col: 0x8a7a50, glass: 0xa8c8d8 }],

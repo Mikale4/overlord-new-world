@@ -1,7 +1,7 @@
 // The Great Tomb of Nazarick as a power the player can deal with: serve it, trade with it, or work
 // against it. Pure rules on the save state S; the game layer runs the scenes, battles and dialogue.
 import { ITEMS, rootOf } from '../data/items.js';
-import { TREASURY_GIFTS, weekly, nazBookList } from '../data/treasure.js';
+import { TREASURY_GIFTS, GUARDIAN_ARMS, weekly, nazBookList } from '../data/treasure.js';
 import { categoryOf } from '../sim/society.js';
 import { NAZ_FOLK, FOLK } from '../data/nazarick_folk.js';
 
@@ -404,6 +404,15 @@ export const isMinded = (S, id) => !!S.flags?.['mind.' + id];
 // (or out on a piece of work with you: game/tombmission.js)
 export const onMission = (S, id, now) => now < (S.flags?.['mission.' + id] || 0);
 export const isFallen = (S, id, now) => { if (isMinded(S, id) || onMission(S, id, now)) return true; const f = naz(S).fallen?.[id]; return !!f && now < f.back; };
+// Has Ainz armed his Floor Guardians with the guild's World Items yet (data/treasure.js GUARDIAN_ARMS)? He does when
+// Shalltear's mind has been taken by one: after he has beaten and raised her (sim/director.js god_battle), or at once if
+// it was you who took it (game/mindcontrol.js).
+export const armed = (S) => !!S.flags?.['guardians.armed'] || (S.arcsDone?.god_battle != null && S.eventPending?.god_battle == null && (S.outcomes?.god_battle?.how ?? 'story') === 'story');
+// Is this piece of the story's gear on them today? Not once it is yours, and the guild's World Items not before they are
+// handed out. (Until then Mare's gauntlets are on Ainz.)
+export const holdsNow = (S, mid, id) => !S.canonGot?.[rootOf(id)] && (GUARDIAN_ARMS[mid] === id ? armed(S) : mid === 'ainz' && id === GUARDIAN_ARMS.mare ? !armed(S) : true);
+// who has it in the end, and whether they have it now
+export const armsBearer = (id) => Object.keys(GUARDIAN_ARMS).find((k) => GUARDIAN_ARMS[k] === id) || null;
 // those raised since last asked (each told once)
 export function raised(S, now) {
   const out = [];

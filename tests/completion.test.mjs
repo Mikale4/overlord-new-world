@@ -53,7 +53,7 @@ test('100%: what it is made of, and a new game at 0%', () => {
   assert.ok(story.items.some((i) => i.id === 'hollin_raid') && story.items.some((i) => i.id === 'feo_berkana') && story.items.some((i) => i.id === 'end'));
   assert.ok(!story.items.some((i) => i.id === 'world_item'), 'not a secret one');
   // everyone who can join
-  assert.deepEqual(part(C, 'recruits').items.map((i) => i.id), ['brain', 'clementine', 'hamsuke', 'zenberu', 'zaryusu', 'peter', 'lukrut', 'ninya', 'dyne', 'hekkeran', 'imina', 'roberdyck', 'arche', 'gondo']);
+  assert.deepEqual(part(C, 'recruits').items.map((i) => i.id), ['brain', 'clementine', 'hamsuke', 'zaryusu', 'peter', 'lukrut', 'ninya', 'dyne', 'hekkeran', 'imina', 'roberdyck', 'arche', 'gondo']);
   // chests: the wild ones, the hoards, the story's people's, the empty houses'; never an ordinary person's own
   const chests = CMP.chestList(g.world.plan, S.npcs), kinds = new Set(chests.map((c) => c.kind));
   assert.deepEqual([...kinds].sort(), ['empty', 'hoard', 'story', 'wild']);
@@ -158,9 +158,9 @@ test('100%: a recruit the story has gone past is missed, not left to do', () => 
   // the workers went into the Tomb, and you did not save Foresight from its master; the tribes submitted; Gondo went with the Sorcerer King's people
   S.arcsDone.workers_raid = S.t;
   S.flags['lizardmen.subjugated'] = 1; S.flags['gondo.sorcerer'] = 1;
-  for (const id of ['hekkeran', 'imina', 'roberdyck', 'arche', 'zenberu', 'zaryusu', 'gondo']) assert.ok(rec(id).missed, id);
+  for (const id of ['hekkeran', 'imina', 'roberdyck', 'arche', 'zaryusu', 'gondo']) assert.ok(rec(id).missed, id);
   // Foresight saved: open again; one who joined is done, whatever came after
-  S.flags['foresight.owe'] = 1; S.flags['zenberu.joined'] = 1;
-  assert.ok(!rec('arche').missed && rec('zenberu').done && !rec('zenberu').missed);
+  S.flags['foresight.owe'] = 1; S.flags['zaryusu.joined'] = 1;
+  assert.ok(!rec('arche').missed && rec('zaryusu').done && !rec('zaryusu').missed);
   assert.ok(!CMP.missing(CMP.completion(S)).some((m) => m.item.id === 'hamsuke'), 'not left to do');
 });

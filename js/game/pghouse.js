@@ -14,6 +14,7 @@
 //
 // Every game builds a house team the same way from its id, so the save program keeps only its name, level and
 // rating. HOUSE_VER goes up whenever the list changes; a game that knows a newer list than the ladder has sends it.
+import { GUARDIAN_ARMS } from '../data/treasure.js';
 import { raising } from '../rpg/wards.js';
 import { RACES, RACE_ORDER } from '../data/races.js';
 import { CLASSES, BASE_CLASSES, TEMPEST } from '../data/classes.js';
@@ -693,6 +694,8 @@ export function houseMonUnits(T, key, side) {
     const u = unitFromMonster(x.mid, side, { lvl: x.lvl, name: x.name, uid: `${key}~${x.id}`, controlled: false });
     u.side = side; u.controlled = false; u.owner = key;
     if (side !== 'ally') u.fz = -1;
+    // (Avarice and Generosity is on one of them, never two: Mare's, where Mare is. data/treasure.js GUARDIAN_ARMS)
+    if (x.mid === 'ainz' && T.mons.some((y) => y.mid === 'mare')) u.carries = u.carries.filter((id) => id !== GUARDIAN_ARMS.mare);
     return monDress(u, x);
   });
 }

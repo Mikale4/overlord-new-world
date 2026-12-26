@@ -146,13 +146,15 @@ export function gearSources(id, day = 0) {
   if (arena.length) out.push(['In the arena', arena.join('; ')]);
   if (TRE.GAZEF_TREASURES.items.includes(id)) out.push(['Carried by', `Gazef Stronoff from day ${TRE.GAZEF_TREASURES.from} (the muster for the Katze Plains), if you beat him`]);
   // the story's equipment (data/canon_gear.js): who has it on them, and the other ways it comes to you
-  const holders = Object.entries(TRE.CANON_HOLDERS).filter(([, l]) => l.includes(id)).map(([m]) => MONSTERS[m]?.name || m);
+  // (the guild's World Items go to the Floor Guardians once Shalltear has been turned against the Tomb: rpg/nazarick.js holdsNow)
+  const arms = NZ.armsBearer(id), holders = Object.entries(TRE.CANON_HOLDERS).filter(([m, l]) => l.includes(id) && m !== arms).map(([m]) => (MONSTERS[m]?.name || m) + (arms ? `, until it goes to ${MONSTERS[arms].name}` : ''));
   if (holders.length) out.push(['Carried into battle by', `${holders.join(', ')}: beat them for it, or steal it from them mid-fight (once it is yours, they fight without it)`]);
+  if (arms) out.push(['Borne by', `${MONSTERS[arms].name}, once Ainz has armed his Floor Guardians with the guild's World Items (after Shalltear is turned against the Tomb): beat ${{ mare: 'him', cocytus: 'him', demiurge: 'him' }[arms] || 'her'} for it, or steal it mid-fight`]);
   const people = Object.entries(TRE.CANON_POCKETS).filter(([, l]) => l.includes(id)).map(([n]) => CANON_PERSON[n] || n);
   if (people.length) out.push(['On the person of', `${people.join(', ')}: pick their pocket, or take it from them in a fight`]);
   const tg = TRE.TREASURY_GIFTS.indexOf(id);
   if (tg >= 0) out.push(['From the Treasury of Nazarick', `a gift once you are the Tomb's Honoured Servant and earn ${100 * (tg + 1)} favour more`]);
-  if (Object.values(TRE.UNDER_SILK).includes(id)) out.push(['Under the black silk', 'on a pedestal in the Mausoleum of the Treasury of Nazarick. Lay a hand on it and three level-90 Avatara come down for you: beat them and it is yours, and the Tomb is your enemy from then on']);
+  if (Object.values(TRE.UNDER_SILK).includes(id) || Object.values(TRE.UNDER_GLASS).includes(id)) out.push([Object.values(TRE.UNDER_GLASS).includes(id) ? 'Under crystal' : 'Under the black silk', `on a pedestal in the Mausoleum of the Treasury of Nazarick${arms ? `, until it goes to ${MONSTERS[arms].name}` : ''}.` + ' Lay a hand on it and three level-90 Avatara come down for you: beat them and it is yours, and the Tomb is your enemy from then on']);
   if (TRE.BLACKMARKET_CANON.includes(id)) out.push(['Sold by', 'the Eight Fingers\' black market in the Royal Capital, one only']);
   if (ITEMS[id]?.tier && isEquip(ITEMS[id]) && canTemper(id) && !ITEMS[id].weapon?.unarmed && ITEMS[id].type !== 'acc' && ITEMS[id].type !== 'cloak') out.push(['Upgrade', `${TIER_NAMES[ITEMS[id].tier]} gear: a smith can temper it up to +3`]);
   return out;

@@ -17,8 +17,9 @@
 //
 // Four more, who are people of the world before they are yours (their records are in sim/npcs.js and
 // sim/cityfolk.js, and joining moves them to your guild's house):
-//   Zenberu Gugu, chief of the Dragon Tusk: beat him in single combat (game/game.js zenberuDuel) and, before the tribes
-//     of the lake submit to the Tomb, he asks to come with you. The story: level 18 (lizardman 5; Fighter 1, Monk 10,
+//   Zenberu Gugu, chief of the Dragon Tusk: nobody can recruit him any more (the owner's rule: he does not leave his
+//     tribe without its chief; game/tombmission.js has what he does with you instead). This is kept for whoever already
+//     has him, and for the ladder's house team. The story: level 18 (lizardman 5; Fighter 1, Monk 10,
 //     Single Blow 1, Ki Master 1), bare-handed, his body hardened with ki, epithet "Rampaging Giant Arm"
 //     (https://anibase.net/en/character/ly08b/Zenberu-Gugu). This game has no Single Blow or Ki Master: his 13 class
 //     levels here are Monk 10 and Fighter 3, with the lizardman's own 5 as Lizardman Warrior.

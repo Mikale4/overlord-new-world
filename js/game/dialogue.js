@@ -50,6 +50,7 @@ import * as LR from '../rpg/lair.js';
 import * as MT from './mentortalk.js';
 import * as MIND from './mindcontrol.js';
 import * as MIS from './tombmission.js';
+import { BOUT } from '../data/tomb_missions.js';
 import { teaches, challengedToday } from '../sim/mentors.js';
 import { lawful, warning } from '../rpg/law.js';
 import { OVERHAUL } from '../data/overhaul.js';
@@ -752,7 +753,7 @@ function npcMenu0(g, n, ent, calmed) {
   } });
   // Pickpocket
   if (n.role !== 'hero') opts.push({ label: `Pick their pocket (${Math.round(pickChance(g, n, false) * 100)}%)`, fn: () => pickpocket(g, n, ent, false) });
-  opts.push(attackOpt(g, n, ent));
+  if (n.id !== 'zenberu') opts.push(attackOpt(g, n, ent)); // (his is the bout above, which he likes you better for; a teacher's challenge would cost trust)
   opts.push(bye());
   return node;
 }
@@ -1390,26 +1391,23 @@ function joinNow(g, n, said) {
   const done = (withYou) => { const c = g.joinStory(n.id, withYou); return { who: n.name, text: c ? (withYou ? `${said}\n\n${n.name} falls in beside you.` : `${said}\n\n${n.name} will be waiting at the guild's house, "${S.guild.name}".`) : '"...Another time."', opts: [bye('Go')] }; };
   return [...(room ? [{ label: 'Then come with me now', fn: () => done(true) }] : []), { label: 'Go to the guild\'s house', fn: () => done(false) }];
 }
-// Zenberu Gugu: single combat whenever he is fit for it (game.js zenberuDuel); beaten, he asks to come with you if you
-// lead a guild and the tribes have not yet submitted to the Tomb (game/scenes.js yield_zenberu). Beaten before you had
-// a guild, he still will, later.
+// Zenberu Gugu: single combat whenever he is fit for it (game.js zenberuDuel), which is how his trust is won, and at
+// enough of it he goes out looking for a bigger fight with you (game/tombmission.js, data/tomb_missions.js FRIENDS). He
+// is never recruited (the owner's rule: he is their chief, and does not leave his tribe behind).
 function zenberuOptions(g, n, ent, opts) {
-  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, d = g.zenberuDuel();
+  const back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, d = g.zenberuDuel();
   if (d) {
     const foes = () => [unitFromMonster('zenberu', 'enemy', { lvl: d.lvl })], th = g.threat(foes(), [], { solo: true, sport: true });
     opts.push({ label: '"I challenge you, chief." (single combat)', threat: d.sore ? null : th, fn: () => {
       if (d.sore) return { who: n.name, text: 'Zenberu rolls his great right shoulder and grins. "Ha! Not today. One good fight a day is enough, even for me. Tomorrow, and then again!"', opts: [back] };
-      return { who: n.name, text: `Zenberu's grin shows every tooth he has. "Good! Everyone, back! Make a ring!" The Dragon Tusk crowd in around the mud of the clearing, shouting.\n\nYou against him alone, until one of you yields: your companions stand back with the crowd. Nobody dies of it.\n\n${sizeUp(g, foes(), th, 1)}`,
+      return { who: n.name, text: `Zenberu's grin shows every tooth he has. "Good! Everyone, back! Make a ring!" The Dragon Tusk crowd in around the mud of the clearing, shouting.\n\nYou against him alone, until one of you yields: your companions stand back with the crowd. Nobody dies of it. Win or lose, he trusts you more for it: +${BOUT.win} trust if you win, +${BOUT.loss} if you lose (he trusts you ${n.trust || 0}).\n\n${sizeUp(g, foes(), th, 1)}`,
         opts: [{ label: 'Fight', threat: th, fn: () => { const err = g.startZenberuDuel(); return err ? { who: n.name, text: err, opts: [back] } : null; } }, { label: 'Not now', fn: () => npcMenu(g, n, ent) }] };
     } });
   }
-  if (S.flags['zenberu.beaten'] && (S.guild || LR.holds(S) || S.coopMember?.kind === 'lair') && !S.flags['lizardmen.subjugated'] && !n.guildNPC && !n.inParty && n.alive) {
-    opts.push({ label: `"You said you wanted to see the world. Come with my ${S.guild ? 'guild' : 'lair'}."`, fn: () => ({ who: n.name, text: '"Ha! I did say that." He looks around at the huts, the crowd, the lake. "The Dragon Tusk will choose a new chief by fighting for it. They will enjoy that." He cracks his knuckles. "Yes. Let\'s go."', opts: [...joinNow(g, n, '"Lead on, chief of mine!"'), { label: 'Not yet', fn: () => npcMenu(g, n, ent) }] }) });
-  }
+  if (d) opts.push(...MIS.options(g, { id: 'zenberu', name: n.name, n }, { ent, back: () => npcMenu(g, n, ent) }));
 }
 // Zaryusu Shasha: a traveller before he was anything else. He comes with whoever leads a guild or a lair and has won his
-// trust, as long as the tribes are still their own (the owner's rule for every lizardman of the lake, as for Zenberu
-// above): once Cocytus has made the lake the Tomb's, none of them can be asked away.
+// trust, as long as the tribes are still their own (the owner's rule): once Cocytus has made the lake the Tomb's, none of them can be asked away.
 export const ZARYUSU_TRUST = 30;
 function zaryusuOptions(g, n, ent, opts) {
   const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
@@ -1800,11 +1798,11 @@ function controlled(g, id, text = null) {
     opts,
   };
 }
-// One of the Tomb's people, out on a piece of work with you (game/tombmission.js).
+// One of the Tomb's people (or Zenberu Gugu), out on a piece of work with you (game/tombmission.js).
 function atWork(g, id) {
   const S = g.S, c = S.companions[id], d = CH.derived(c), n = S.npcs[id], rec = n?.alive ? n : CV.talkRec(S, id, c.name), q = S.quests.find((x) => x.id === c.mission.q), back = () => atWork(g, id), opts = [];
   if (CV.hasTalk(g, rec)) talkOpt(g, rec, opts, { label: 'Back', fn: back });
-  if (q && !g.tomb && !g.city && !S.abroad && Math.hypot(g.player.body.pos.x - q.spawn.x, g.player.body.pos.z - q.spawn.z) > 90) opts.push({ label: 'Go there now, through a Gate', fn: () => { MIS.gate(g, q); return null; } });
+  if (q && MIS.ofTomb(c.mission.id) && !g.tomb && !g.city && !S.abroad && Math.hypot(g.player.body.pos.x - q.spawn.x, g.player.body.pos.z - q.spawn.z) > 90) opts.push({ label: 'Go there now, through a Gate', fn: () => { MIS.gate(g, q); return null; } });
   opts.push({ label: `In battle: ${c.tactic === 'manual' ? 'I give the orders' : 'act on your own'} (switch)`, fn: () => { c.tactic = c.tactic === 'manual' ? 'auto' : 'manual'; return back(); } });
   opts.push({ label: 'Go home. We are not doing this.', fn: () => ({ who: c.name, text: `Send ${c.name} home? The work is left undone, and ${c.name} will trust you less for it.`, opts: [{ label: 'Yes, send them home', fn: () => { g.dismiss(id); return null; } }, { label: 'No', fn: back }] }) });
   opts.push(bye('Let\'s keep moving'));

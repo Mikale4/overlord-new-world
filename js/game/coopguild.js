@@ -136,8 +136,8 @@ export class CoopGuild {
           !LR.holds(S) || S.lair.id !== lid || (b.lid && b.lid !== lid) || LR.bedsUsed(S) >= LR.beds(S)) return false;
       if (wild) return Object.hasOwn(MONSTERS, id) && LR.submits(S, [id], () => 0) === id;
       if(id==='rimuru') return !!S.npcs[id]?.traveler && S.npcs[id].alive && !S.npcs[id].inParty && S.npcs[id].sponsor===from;
-      return ['brain', 'zenberu', 'zaryusu', 'hamsuke', 'clementine'].includes(id) && !S.flags[id + '.joined'] &&
-        !S.flags[id + '.dead'] && !S.npcs[id]?.guildNPC && !(['zenberu', 'zaryusu'].includes(id) && S.flags['lizardmen.subjugated']);
+      return ['brain', 'zaryusu', 'hamsuke', 'clementine'].includes(id) && !S.flags[id + '.joined'] &&
+        !S.flags[id + '.dead'] && !S.npcs[id]?.guildNPC && !(id === 'zaryusu' && S.flags['lizardmen.subjugated']);
     };
     const reply = ok => C.send(from, { k: 'g.answer', token, ok });
     if (!valid()) return reply(false);

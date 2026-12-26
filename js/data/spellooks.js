@@ -56,6 +56,7 @@ export const SIGN = {
   creation: S('remake', 'star'), end_of_earth: S('quake', 'earth'), judgement_of_osiris: S('scales', 'gold'), sword_of_damocles: S('greatsword', 'steel'),
   wind_of_corruption: S('vortex', 'negative'), malevolent_locust: S('swarm', 'poison'), dark_dream: S('dream', 'shadow'),
   wish_upon_a_star: S('wish', 'star'), wish_upon_star: S('wish', 'star'), pantheon: S('descend', 'holy'), pandemonium: S('pit', 'hellfire'),
+  painted_world: S('painting', 'star'), // a scroll that opens over the field, and one painted country after another until it stops at the worst
   downfall: S('erase', 'star'), ouroboros_downfall: S('erase', 'star'), longinus_erase: S('erase', 'holy', 4), ouroboros_erase: S('erase', 'star', 4),
   // tier magic
   reality_slash: S('cut', 'arcane'),                   // (story) space itself is cut, and what stood in it

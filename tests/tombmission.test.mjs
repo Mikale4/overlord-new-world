@@ -11,7 +11,7 @@ const { Game, DEFAULT_SETTINGS } = await import('../js/game/game.js');
 const { World } = await import('../js/world/world.js');
 const { heightAt } = await import('../js/world/geo.js');
 const { MONSTERS } = await import('../js/data/monsters.js');
-const { MISSIONS, SPOTS, POOLS } = await import('../js/data/tomb_missions.js');
+const { MISSIONS, FRIENDS, BOUT, SPOTS, POOLS } = await import('../js/data/tomb_missions.js');
 const { DAY, HOUR, dayOf } = await import('../js/sim/time.js');
 const { questTargets } = await import('../js/ui/minimap.js');
 const { landingSpot } = await import('../js/rpg/travel.js');
@@ -284,4 +284,54 @@ test('inside the Tomb, each of them offers it from their own menu, and a Gate ta
   assert.ok(!g.tomb && !g.city, 'out of the Tomb');
   assert.ok(Math.hypot(P.x - q.spawn.x, P.z - q.spawn.z) < 70, 'by the place on the map');
   assert.ok(S.party.includes('yuri'));
+});
+
+test('Zenberu: he never leaves his tribe for you, but a bout a day wins his trust, and at 60 he goes out on work with you, and home', () => {
+  const g = makeGame(), S = g.S, n = S.npcs.zenberu, F = FRIENDS.zenberu;
+  S.guild = { name: 'Red Wings', base: 'er_forsale_a', founded: 0, members: [], npcBudgetUsed: 0 };
+  S.flags['zenberu.beaten'] = 1; n.trust = 0;
+  const menu = () => buildDialogue(g, 'npc', { npc: n, ent: null }).opts, ask = () => menu().find((o) => /bigger fight out there/.test(o.label));
+  assert.equal(F.jobs.length, 3);
+  for (const J of F.jobs) { for (const k of ['title', 'ask', 'log', 'go', 'done', 'hurt']) assert.ok(J[k]?.length > 5, k); for (const a of J.at) assert.ok(SPOTS[a], a); assert.ok(POOLS[J.foes]); }
+  assert.ok(!menu().some((o) => /guild|join/i.test(o.label)), menu().map((o) => o.label).join(' / '));
+  const no = ask().fn(); assert.match(no.text, /his trust at 60\. It is 0: a bout with him, once a day, adds 15 if you win and 8 if you lose/); assert.equal(no.opts.length, 1);
+  assert.ok(menu().some((o) => /I challenge you, chief/.test(o.label)));
+  assert.match(menu().find((o) => /I challenge you/.test(o.label)).fn().text, /\+15 trust if you win, \+8 if you lose/);
+  n.trust = 60;
+  for (let k = 0; k < 3; k++) {
+    const t0 = n.trust, c0 = S.coin, r0 = S.factions.lizardmen || 0, f0 = NZ.naz(S).favor, node = ask().fn();
+    assert.ok(!/favour/.test(node.text) && /a better name among the lizardmen/.test(node.text), node.text);
+    const after = node.opts[0].fn(), q = S.quests.find((x) => x.kind === 'mission'), c = S.companions.zenberu;
+    assert.ok(!after.opts.some((o) => /Gate/.test(o.label)), 'on foot');
+    assert.equal(q.title, F.jobs[k].title); assert.equal(q.giver, 'zenberu');
+    assert.ok(S.party.includes('zenberu') && c.asIs && c.monster === 'zenberu' && CH.totalLevel(c) === 18 && !n.guildNPC);
+    assert.equal(g.zenberuDuel(), null, 'no bout while he is out with you');
+    const talk = buildDialogue(g, 'companion', { id: 'zenberu' }).opts.map((o) => o.label);
+    assert.ok(!talk.some((l) => /Gate/.test(l)) && talk.some((l) => /Go home/.test(l)), talk.join(' / '));
+    meet(g);
+    gone(g, 'zenberu');
+    assert.ok(n.alive && !n.inParty && n.place === 'dragontusk' && !n.guildNPC, 'their chief is home');
+    assert.match(g.lastMission.text, /goes home to the Dragon Tusk, singing/); assert.ok(!/favour|oval/.test(g.lastMission.text));
+    assert.equal(n.trust, Math.min(100, t0 + 8)); assert.ok(S.coin > c0 && S.factions.lizardmen > r0); assert.equal(NZ.naz(S).favor, f0);
+    assert.match(ask().fn().text, /Not again so soon/);
+    S.t += DAY;
+  }
+  // he goes down in it: hurt for a day, no bout and no work
+  ask().fn().opts[0].fn(); meet(g, { down: ['zenberu'] }); gone(g, 'zenberu');
+  assert.ok(g.zenberuDuel().sore); assert.match(ask().fn().text, /hurt, and will be on his feet again tomorrow/);
+  S.t += 2 * DAY;
+  // beaten: home, and a little less trust
+  const t1 = n.trust; ask().fn().opts[0].fn(); meet(g, { state: 'defeat' }); gone(g, 'zenberu'); assert.equal(n.trust, t1 - 5);
+  // the days the lake needs him; and once it is the Tomb's, not beside the Tomb's enemy
+  S.t = 30 * DAY; assert.match(ask().fn().text, /stays where his tribe is/);
+  g.advanceTime(38 * DAY - S.t); assert.ok(S.flags['lizardmen.subjugated'] && n.alive);
+  n.trust = 60; n.hurtUntil = 0; S.t = 45 * DAY; assert.match(ask().fn().opts[0].label, /^Yes\. Let's go, Zenberu/);
+  NZ.naz(S).stance = 'enemy'; assert.match(ask().fn().text, /Not while you are the Tomb's enemy/);
+});
+
+test('the dress turned on one of the Tomb does not end Zenberu\'s work', async () => {
+  const g = stand(makeGame()), S = g.S, n = S.npcs.zenberu, MIND = await import('../js/game/mindcontrol.js'); n.trust = 60;
+  MIS.options(g, { id: 'zenberu', name: n.name, n })[0].fn().opts[0].fn();
+  MIND.defy?.(g);
+  assert.ok(S.party.includes('zenberu') && S.quests.some((q) => q.with === 'zenberu'));
 });

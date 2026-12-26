@@ -103,6 +103,27 @@ export const TRINKETS = {
   handglass(g, o) { const f = face(g); f.ell(0, 5, 0, 8.6, 10, 1.6, (u, v) => { const q = hypot(u / 8.6, (v - 5) / 10); return q > 0.8 ? tint(o.col, v - u > 6 ? 0.35 : 0.08) : abs(v - u - 6) < 1 ? 0x3a3648 : o.glass; }); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; f.ell(sin(a) * 9, 5 + cos(a) * 10.4, 0, 1.1, 1.1, 1.1, tint(o.col, 0.3)); } f.line([0, -5, 0], [0, -17, 0], 1.4, (u, v) => (v % 3 === 0 ? tint(o.col, 0.35) : o.col)); f.ell(0, -18, 0, 2.2, 2, 2, tint(o.col, 0.2)); },
   timeglass(g, o) { const f = face(g); for (const v of [-13, 13]) f.ell(0, v, 0, 8.6, 1.4, 8.6, (u, V, d) => (u < -3 ? tint(o.col, 0.35) : o.col)); for (let v = -12; v <= 12; v++) { const R = 0.8 + Math.pow(abs(v) / 12, 0.7) * 5.6; f.hoop(0, v, 0, 0.01, 0.01, 0.01, -1); for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, u = sin(a) * R, d = cos(a) * R; f.set(u, v, d, u < -R * 0.4 ? tint(o.glass, 0.6) : u > R * 0.5 ? shade(o.glass, 0.7) : o.glass); } } for (const [u, d] of [[-7, 3], [7, 3], [-7, -3], [7, -3]]) f.box(u, -12, d, u, 12, d, (U, v) => (v % 6 === 0 ? tint(o.col, 0.3) : shade(o.col, 0.8))); for (let v = -8; v <= 8; v += 3) f.set(0, v, 0, lit(0xffffff)); },
   ironcrown(g, o) { const f = face(g); for (let i = 0; i < 90; i++) { const a = i / 90 * TAU, u = sin(a) * 12, d = cos(a) * 9, p = i % 15, h = 7 + (p < 8 ? max(0, 5 - abs(p - 3.5) * 1.6) : 0); for (let v = -4; v <= h - 1; v++) for (const q of [0, 1]) f.set(u * (1 - q * 0.08), v, d * (1 - q * 0.1), v === -4 || v === 2 ? shade(o.col, 0.65) : H(i, v, q) < 0.12 ? 0x5a4a40 : u < -4 && u > -8 ? tint(o.col, 0.22) : o.col); } for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; f.set(sin(a) * 12.4, -1, cos(a) * 9.6, 0x6a6670); } },
+  // a hanging scroll half let down: mountains in mist, a red sun, a river, and a corner of it on fire
+  painting(g, o) {
+    const f = face(g);
+    for (const v of [15, -15]) { f.line([-12, v, 0], [12, v, 0], 1.7, (u) => (abs(u) > 10 ? tint(0xe0b040, 0.2) : u % 3 === 0 ? tint(o.col, 0.25) : o.col)); for (const s of [-1, 1]) f.ell(s * 13, v, 0, 1.8, 2.2, 2.2, 0xe0b040); }
+    for (let u = -10; u <= 10; u++) for (let v = -13; v <= 13; v++) {
+      const far = -1 + sin(u * 0.5 + 1) * 3 + sin(u * 1.1) * 1.4 + 4, near = -5 + sin(u * 0.33 - 1) * 3.4, river = abs(u - sin(v * 0.5) * 3 + 2) < 1.4 + (-v - 5) * 0.12;
+      const edge = abs(u) > 8 || abs(v) > 11, sun = hypot(u - 4, v - 8);
+      f.set(u, v, 0, edge ? (H(u, v, 1) < 0.18 ? tint(o.silk, 0.35) : o.silk) : v < near ? (river && v < -5 ? lit(0x5ac8f0) : u > 4 && H(u, v, 5) < 0.6 ? lit(v < -8 ? 0xffb030 : 0xff5a20) : shade(0x3a5a48, 0.8 + H(u, v, 2) * 0.4)) : v < far ? (v > far - 1.6 ? 0xf4f0ff : tint(0x4a5a80, (v + 6) * 0.05)) : sun < 2.6 ? lit(0xf04a30) : tint(o.sky, H(u, v, 7) * 0.3));
+      f.set(u, v, -1, shade(o.silk, 0.6));
+    }
+    f.line([-8, 17, 0], [0, 21, 0], 0.5, 0xc02a3a); f.line([8, 17, 0], [0, 21, 0], 0.5, 0xc02a3a);
+  },
+  // a shrine bell on a knotted cord
+  bell(g, o) {
+    const f = face(g);
+    f.ell(0, -4, 0, 9, 9, 9, (u, v, d) => (abs(v + 5) < 0.6 ? shade(o.col, 0.5) : d > 2 && abs(u) < 5 && abs(v + 9) < 1 ? 0x14161e : hypot(u - 4, v + 9, d - 7) < 1.6 || hypot(u + 4, v + 9, d - 7) < 1.6 ? 0x14161e : u < -2 && v > -2 && u + v > -6 ? tint(o.col, 0.8) : u > 5 || v < -9 ? shade(o.col, 0.7) : o.col));
+    f.hoop(0, 7, 0, 2.4, 0.9, 0.9, metal(o.col));
+    for (const s of [-1, 1]) { f.line([s, 9, 0], [s * 5, 15, 0], 1, o.cord); f.line([s * 5, 15, 0], [s, 20, 0], 1, shade(o.cord, 0.85)); f.line([s * 2, 9, 1], [s * 9, 4, 2], 0.9, o.cord); f.ell(s * 9.5, 2, 2, 1.5, 3, 1.5, (u, v) => (v % 2 ? tint(o.cord, 0.25) : o.cord)); }
+    f.ell(0, 9, 1, 2.4, 2, 2, tint(o.cord, 0.2));
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + 0.2; f.set(sin(a) * 13, -4 + cos(a) * 13, 0, lit(0xb0d0ff)); }
+  },
   map(g, o) {
     const f = face(g);
     for (let u = -15; u <= 15; u++) for (let v = -11; v <= 11; v++) { const fold = abs(((u + 45) % 10) - 5) * 0.6; if (H(u, v, 3) < 0.25 && (abs(u) === 15 || abs(v) === 11)) continue; const n = sin(u * 0.32 + 1) + cos(v * 0.38 + u * 0.12), edge = abs(u) > 13 || abs(v) > 9; f.set(u, v, fold, edge ? shade(o.col, 0.86) : n < -0.7 ? o.sea : abs(n) < 0.1 ? o.ink : (u + 45) % 10 === 0 ? shade(o.col, 0.8) : o.col); f.set(u, v, fold - 1, shade(o.col, 0.7)); }

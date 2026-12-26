@@ -76,11 +76,12 @@ test('Frost Pain already yours: he comes with a plain sword', () => {
   assert.equal(g.S.companions.zaryusu.equip.main, 'longsword_steel');
 });
 
-test('once the tribes have submitted he cannot be asked, nor Zenberu, however well you stand', () => {
+test('once the tribes have submitted he cannot be asked, however well you stand; Zenberu never can', () => {
   const g = trust(makeGame(), 100), S = g.S;
   S.flags['zenberu.beaten'] = 1;
-  const zen = () => buildDialogue(g, 'npc', { npc: S.npcs.zenberu, ent: null }).opts.find((o) => /Come with my guild/.test(o.label));
-  assert.ok(zen() && ask(g).fn().opts.length === 3);
+  S.npcs.zenberu.trust = S.npcs.zenberu.aff = 100;
+  const zen = () => buildDialogue(g, 'npc', { npc: S.npcs.zenberu, ent: null }).opts.find((o) => /come with|with my guild|join/i.test(o.label));
+  assert.ok(!zen() && ask(g).fn().opts.length === 3);
   NZ.naz(S).stance = 'servant'; NZ.addFavor(S, 500);
   S.flags['lizardmen.subjugated'] = 1;
   assert.ok(!zen());

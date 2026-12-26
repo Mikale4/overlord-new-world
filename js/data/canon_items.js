@@ -68,6 +68,16 @@ export function defineCanonItems(add, W) {
   unnamed('silk_crown', 'a plain crown of black iron, too heavy for its size', { def: 8, hpPct: 0.1 }, 'Defence +8, and 10% more health.');
   unnamed('silk_map', 'a folded map that is never of the same place twice', { acc: 10, mods: { atkPct: 0.1 } }, 'Accuracy +10, and 10% more damage.');
 
+  // The first pedestal's, and Aura's once Ainz has armed his Guardians (data/treasure.js GUARDIAN_ARMS). What it does is
+  // the story's: it shuts a place and everyone in it inside a painted world, one of a hundred, that its user picks and
+  // spares their own side from. The numbers, the three worlds and how long it holds are this game's.
+  add('depiction_nature_society', { ...silk, name: 'Depiction of Nature and Society', type: 'acc', slot: 'acc', mdef: 6, grants: ['painted_world'], holder: 'the Great Tomb of Nazarick (its Treasury, then Aura Bella Fiora)',
+    desc: 'A World Item: a hanging scroll that takes the place around it, and everyone there, into a painted world. The guild won it from another that used it on them and could not keep them in. Once a battle: A World in the Painting. The whole field becomes whichever painted world your enemies can bear least (burning rock, a land of ice or a sky of endless lightning). Every enemy is hurt, wherever they stand, and nobody gets out of it for 3 rounds; your own side is spared. No resistance turns it aside but another World Item. It shields its bearer from other World Items\' powers.' });
+  // The one Ainz gave Shalltear. The story says it was Aureole Omega's, of the Eighth Floor, and keeps its name, its look
+  // and its power to itself.
+  add('eighth_floor_item', { ...silk, name: 'Unnamed World Item (a small silver bell that makes no sound)', type: 'acc', slot: 'acc', mdef: 6, eva: 4, hpPct: 0.05, holder: 'the Great Tomb of Nazarick (its Eighth Floor, then Shalltear Bloodfallen)',
+    desc: 'The World Item Ainz Ooal Gown gave Shalltear Bloodfallen, so that nobody could ever reach into her mind again. It had been Aureole Omega\'s, on the Eighth Floor. The story never gives its name, its look or its power, so the silver bell is this game\'s, and so are Magic Defence +6, Evasion +4 and 5% more health. Like every World Item, it shields its bearer from other World Items\' powers: that is what she has it for.' });
+
   // ---------------------------------------------------------------- YGGDRASIL tools and cash-shop items
   item('infinite_backpack', { name: 'Infinite Backpack', type: 'tool', carryWeight: 80, value: 40000, rarity: 'rare', grade: 'YGGDRASIL', holder: 'Ainz Ooal Gown and the Pleiades',
     desc: 'A YGGDRASIL bag that holds far more than it should (the story says 500 kilograms) and weighs nothing however full. While you carry one, you can carry 80 more. A second does nothing more.' });

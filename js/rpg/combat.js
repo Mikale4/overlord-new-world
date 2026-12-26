@@ -127,6 +127,7 @@ export function unitFromMonster(id, side, o = {}) {
     abilities: acts, passives: pas, traits: tr, style: monsterStyle(tr), shield: tr.has('block'), fury: 0, combo: null, extraMove: 0, tags: m.tags, resist: m.resist || {}, immune: m.immune || [],
     flying: !!m.flying, undying: P('undying'), statuses: [], controlled: o.controlled ?? false, ai: o.ai || (ranged ? 'ranged' : 'balanced'),
     carries: [...(m.carries || [])], // the story's equipment it has on it (data/treasure.js CANON_HOLDERS)
+    ...(m.worldItem ? { worldItem: true } : {}), // a World Item that is part of them (Ainz)
     model: o.model || m.model, look: m.look, morph: o.morph || null, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: side === 'enemy' ? -1 : 1, flee: m.flee || 0, summonTurns: o.summonTurns || 0, summoner: o.summoner || null,
   };
   // the story's weapon in its hand (data/canon_gear.js): what that blade does on every blow it lands goes with it
@@ -1273,8 +1274,9 @@ export class Battle {
     }
     this.pen = !!ab.superTier || (isSpell && !ab.meta && this.has(u, 'penetrate'));
     if (this.pen && !ab.superTier) this.unstat(u, 'penetrate');
+    const [does, on] = ab.painting ? this.taPaint(u, ab, targets) : [ab, targets]; // which painted world it is, and who is in it
     try {
-      for (let k = 0; k < casts && u.alive; k++) for (const t of targets) this.resolveOn(u, t, ab, id, wasHidden && k === 0);
+      for (let k = 0; k < casts && u.alive; k++) for (const t of on) this.resolveOn(u, t, does, id, wasHidden && k === 0);
     } finally { this.pen = false; this.wingCut = null; }
     if (ab.slay && this.has(u, 'eclipse')) this.unstat(u, 'eclipse'); // the Goal of All Life: spent on this one death
     if (ab.summonAfter && u.alive) this.doSummon(u, { summon: ab.summonAfter }, u.x, u.z);
@@ -2094,7 +2096,9 @@ export class Battle {
     // an order only the weaker must obey (Command Mantra): nobody of level ab.below or more is held by it
     if (ab?.below && this.hostile(src, t) && t.lvl >= ab.below) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} is too strong to be ordered.` }); return false; }
     if (MIND.has(id) && this.has(t, 'mindward') && this.hostile(src, t)) { if (!ab?.quiet) this.emit({ type: 'resist', uid: t.uid, text: `${t.name}'s mind is guarded.` }); return false; }
-    if (BAD.has(id) && this.hostile(src, t) && (ab?.superTier || ab?.irresistible)) { // the world itself bends: only the mightiest stand
+    if (ab?.painting && this.hostile(src, t)) { // Depiction of Nature and Society: only a World Item turns it aside, and whoever bears one is not in it (taPaint)
+      if (!this.rng.chance(chance)) return false;
+    } else if (BAD.has(id) && this.hostile(src, t) && (ab?.superTier || ab?.irresistible)) { // the world itself bends: only the mightiest stand
       if (!this.rng.chance(chance * (t.boss ? 0.5 : 1))) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} resists.` }); return false; }
     } else if (BAD.has(id) && this.hostile(src, t)) {
       let c = this.landOdds(src, t, chance, id, ab);
@@ -2381,6 +2385,7 @@ export class Battle {
 
   tryFlee(u) {
     if (!this.canFlee || u.acted) return false;
+    if (this.taShutIn(u)) { this.emit({ type: 'text', text: 'You run, and there is only more of the painting. Nobody gets out of it yet.' }); return true; }
     u.acted = true;
     // (a fight between players, game/cooppvp.js: either side can run)
     const mine = this.alive(u.side), theirs = this.foesOf(u);

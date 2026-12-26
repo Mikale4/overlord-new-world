@@ -197,7 +197,7 @@ test('a thief can lift what a holder carries; the rest falls with them. The Seal
   for (const id of ['spuit_lance', 'shalltear_plate']) assert.ok(b.itemLoot.some(([i]) => i === id), id);
   // the Orb of Death is with Ainz, who can be fought; Khajit and Nigun, who never are, carry nothing
   assert.ok(unitFromMonster('ainz', 'enemy').carries.includes('orb_of_death'));
-  for (const m of ['khajit', 'nigun', 'cocytus']) assert.deepEqual(unitFromMonster(m, 'enemy').carries, [], m);
+  for (const m of ['khajit', 'nigun', 'sebas']) assert.deepEqual(unitFromMonster(m, 'enemy').carries, [], m);
   // the crystal, bought on the black market and broken in battle, brings the angel to your side
   assert.ok(TR.BLACKMARKET.includes('sealing_crystal') && TRE.BLACKMARKET_CANON.includes('sealing_crystal'));
   const me = unitFromChar(hero({}, 20), 'ally'), f = unitFromMonster('ogre', 'enemy', { lvl: 9 });

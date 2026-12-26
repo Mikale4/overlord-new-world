@@ -75,6 +75,7 @@ test('people whose door is still open; how long the way takes', () => {
   assert.ok(ids.includes('p:hamsuke') && ids.includes('p:zenberu'), ids.join(','));
   if (g.S.npcs.brain) assert.ok(ids.includes('p:brain'));
   for (const p of side) assert.ok(p.at && p.name && p.what);
+  assert.match(side.find((p) => p.id === 'p:zenberu').what, /at 60 he will go out looking for bigger fights with you\. He never leaves his tribe/);
   g.S.npcs.zenberu.inParty = true;
   assert.ok(!CHR.sideNodes(g).some((p) => p.id === 'p:zenberu'), 'with you: not a place to go to');
   // the walk's time: a hurried walk, at least five minutes; riding is twice as fast

@@ -1177,7 +1177,7 @@ export const BattleAI = {
     if (this.war && this.has(u, 'rout')) return this.aiRout(u);
     if (this.war?.escape && u.side === 'ally' && u.controlled) return this.aiLeadOut(u);
     // fleeing monsters
-    if (u.side === 'enemy' && u.flee && u.hp / u.maxHp < 0.3 && this.alive('enemy').length <= this.alive('ally').length && this.rng.chance(u.flee)) {
+    if (u.side === 'enemy' && u.flee && !this.taShutIn(u) && u.hp / u.maxHp < 0.3 && this.alive('enemy').length <= this.alive('ally').length && this.rng.chance(u.flee)) {
       u.alive = false; this.fled.push(u);
       this.emit({ type: 'flee', uid: u.uid, text: `${u.name} flees!` });
       this.checkEnd();

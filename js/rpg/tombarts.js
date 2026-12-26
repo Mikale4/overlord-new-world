@@ -18,6 +18,10 @@ import * as MK from './frames.js';
 export const HEAVY = 0.1, SAVES = 3;
 // of the shots that would land on one with Counter Arrow and Parry Missile: struck back, and knocked aside
 export const TURN = { back: 0.2, aside: 0.25 };
+// Depiction of Nature and Society's worlds (three of its hundred), what each does besides the hurt, and how many rounds
+// nobody can leave it: this game's
+export const PAINTED = { fire: { name: 'burning rock, and rivers of fire', status: ['burn', 1, 3, 10] }, cold: { name: 'ice, and snow without an end', status: ['slow', 1, 3] }, lightning: { name: 'a black sky, and lightning that does not stop', status: ['stun', 0.35, 1] } };
+export const PAINTED_ROUNDS = 3;
 // the super-tier spells one monster casts in a battle, however many it knows (in the story, four in a day at level 100)
 export const SUPER_CAP = 4;
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
@@ -90,6 +94,18 @@ export const TombArts = {
       this.emit({ type: 'text', uid: u.uid, text: `${u.name} breaks an hourglass in one hand. ${n ? 'The super-tier magic already spent is ready again.' : 'There was nothing spent for it to give back.'}` });
     }
   },
+  // Depiction of Nature and Society (data/canon_items.js): the painted world they can bear least, everyone in it who has
+  // no World Item, and the way out shut for a while. [what it does to them, whom it takes in]
+  taPaint(u, ab, targets) {
+    const into = targets.filter((t) => { const safe = this.bearsWorldItem(t); if (safe) this.emit({ type: 'immune', uid: t.uid, text: `The World Item ${t.name} bears keeps ${t.name} out of the painting.` }); return !safe; });
+    const bears = (d) => into.reduce((s, t) => s + (t.resist?.[d] ?? 1) - (t.immune?.includes(PAINTED[d].status[0]) ? 0.1 : 0), 0);
+    const dtype = Object.keys(PAINTED).reduce((a, d) => (bears(d) > bears(a) + 1e-9 ? d : a)), W = PAINTED[dtype];
+    this.painted = { side: u.side, until: this.round + PAINTED_ROUNDS };
+    this.emit({ type: 'callout', uid: u.uid, label: 'Depiction of Nature and Society', text: `The field is gone. In its place, as far as anyone can see: ${W.name}.` });
+    return [{ ...ab, dtype, status: [W.status, ['dimlock', 1, 3]] }, into];
+  },
+  // whether u is shut inside a foe's painted world, with no way off the field yet
+  taShutIn(u) { return !!this.painted && this.round < this.painted.until && this.painted.side !== u.side; },
   // whether u may still cast a super-tier spell
   taSuperLeft(u) { return u.kind !== 'monster' || (u.superCast || 0) < SUPER_CAP; },
   // The battle AI's free arts (they leave the action free, so they are not weighed against it: battleai.js runAI):

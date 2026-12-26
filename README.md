@@ -526,11 +526,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **It ends** when they go down in a real fight, when your side is beaten in one, or when you let them go. Practice
     bouts, arenas, tournaments, the Ranked Ladder and duels to the first to yield do not break it. They live, they
     remember all of it (trust −40), their gear goes with them and yours comes back.
-  - **Never on** Ainz, Momon or Albedo, on anyone with a World Item equipped (the option says so; the World weapons count
+  - **Never on** Ainz, Momon or Albedo, on anyone with a World Item equipped (the option says so; that is every Floor
+    Guardian but Victim and Gargantua once Ainz has armed them, after Shalltear; the World weapons count
     as World Items, and one that was taken off them no longer shields them), on children, on your own people, or on people of or travelling with another player.
   - **On the Tomb's people:** trying it on one of them makes you the Tomb's enemy there and then, whether it takes
     or not and however well you stood with it (the option warns you first). Its shadows come for you at once and keep
-    coming; inside the Tomb, its defenders come on the spot. Whoever of them was out on work with you goes home. The one
+    coming; inside the Tomb, its defenders come on the spot. Whoever of them was out on work with you goes home. If it was
+    Shalltear, Ainz arms his other Guardians with World Items on the spot. The one
     you hold is missing from their floor, and still goes free when they fall. With Shalltear
     under control nobody goes to the Death Contract's cave and there is no World Item for her to meet; with Cocytus,
     the Tomb sends only its army and its terms to the lake.
@@ -539,28 +541,37 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - To make this possible, **Shalltear** can now be met in the Great Hall of the Second Floor and **Demiurge** in his
     study on the Seventh when their day has them there, and the Tomb's people you attack inside it fight with their own full
     kits (several used stand-in bodies before).
+- **Zenberu Gugu** (the Dragon Tusk, on the Great Lake; game/tombmission.js, data/tomb_missions.js FRIENDS;
+  tests/tombmission.test.mjs). He is their chief, and nobody can recruit him: he does not leave his tribe behind (the
+  owner's rule, #410).
+  - **Sparring.** Talk to him and challenge him: single combat, you alone against him, to the first to yield. Nobody
+    dies of it, and nobody is wounded by it (Injured, below). One bout a day, and win or lose he trusts you more for it:
+    +15 trust if you win, +8 if you lose. It is the only challenge on his menu, though he teaches the Monk's
+    advancement too: the teachers' own challenge, which costs trust, is not for him.
+  - **Work together.** At 60 trust he goes out looking for a bigger fight with you, as the Tomb's people do (Work with
+    the Tomb's people, above): trolls at the fish traps, something with teeth in the forest, raiders from under the
+    mountain, by turns. He joins your party until it is done, fights as himself at your orders, and walks home to his
+    tribe. It pays coin, a better name among the lizardmen and 8 more trust (3 if he went down in it, and then he is hurt
+    for a day; 5 less if it fails). One piece of work a day, one at a time with the Tomb's, and it costs no favour of
+    the Tomb's and earns none.
+  - He keeps to the lake on the days the story needs him there (31, 33 and 36), and once the tribes are the Tomb's he
+    will not go anywhere with its enemy.
+  - On day 31 Zaryusu Shasha comes to the Dragon Tusk and fights him for the tribe (see *Zaryusu's single combat with
+    Zenberu*, below); after that fight he is sore for a day.
+  - Whoever recruited him before this keeps him.
+  - **Canon:** chief of the Dragon Tusk, a bare-handed monk, epithet "Rampaging Giant Arm"; level 18 (lizardman 5;
+    Fighter 1, Monk 10, Single Blow 1, Ki Master 1); Zaryusu beats him in single combat and so brings the Dragon Tusk
+    into the alliance ([anibase](https://anibase.net/en/character/ly08b/Zenberu-Gugu),
+    [MyAnimeList](https://myanimelist.net/character/132825/Zenberu_Gugu)).
+  - **This game's:** that anyone can challenge him, one challenge a day, the trust and everything he goes out to do with
+    you. His great right arm is drawn 1.4 times the size of his left; how big it really is, the sources found do not say.
 - **More of the story's people who can join your guild** (data/story_recruits.js; tests/recruits.test.mjs). These
   already live somewhere in the world; joining moves them to your guild's house, and they keep what they
   remember of you.
-  - **Zenberu Gugu** (the Dragon Tusk, on the Great Lake). Talk to him and challenge him: single combat, you alone
-    against him, to the first to yield. Nobody dies of it, and nobody is wounded by it (Injured, below): lose and he
-    hauls you up laughing; win and he will not fight you again until tomorrow. If you lead a guild and the tribes have not yet submitted to the Tomb,
-    he asks to come with you (or, beaten before you had a guild, he still will when you ask later). In your guild he
-    is not at the lake when Cocytus comes. After the tribes submit he still fights you, but his strength belongs to
-    the Tomb. On day 31 Zaryusu Shasha comes to the Dragon Tusk and fights him for the tribe (see *Zaryusu's single
-    combat with Zenberu*, below); after that fight he is sore for a day. If he is in your guild by
-    then, nobody fights Zaryusu for it and the Dragon Tusk join on his word.
-    - **Canon:** chief of the Dragon Tusk, a bare-handed monk, epithet "Rampaging Giant Arm"; level 18 (lizardman 5;
-      Fighter 1, Monk 10, Single Blow 1, Ki Master 1); Zaryusu beats him in single combat and so brings the Dragon Tusk
-      into the alliance ([anibase](https://anibase.net/en/character/ly08b/Zenberu-Gugu),
-      [MyAnimeList](https://myanimelist.net/character/132825/Zenberu_Gugu)).
-    - **This game's:** that anyone can challenge him, one challenge a day, his joining you, and his classes here (this game
-      has no Single Blow or Ki Master: Monk 10, Fighter 3, Lizardman Warrior 5). His great right arm is drawn 1.4
-      times the size of his left; how big it really is, the sources found do not say.
   - **Zaryusu Shasha** (Green Claw, on the Great Lake; tests/zaryusu.test.mjs). A traveller before he was anything else.
     Ask him to travel with you: he comes once he trusts you (30 trust: talk with him, bring him gifts) and you lead a
     guild or a lair, but only while the tribes are still their own. Once the Tomb has taken the lake (day 37, or when
-    you see it happen) no lizardman of it can be recruited: not him, and not Zenberu. Whoever joined you before stays. He brings Frost Pain (or a steel longsword, if Frost Pain is yours already). Gone
+    you see it happen) he cannot be recruited any more. Whoever joined you before stays. He brings Frost Pain (or a steel longsword, if Frost Pain is yours already). Gone
     with you, nobody waits for him at the lake: the Dragon Tusk keep to themselves, the tribes meet the first army
     divided, and he is not among the champions who face Cocytus. The Chronicle marks him, and the day it will be too late.
     - **This game's:** that he leaves the lake at all, what he asks for it, and his 14 levels (Fighter 9, Lizardman
@@ -2169,7 +2180,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     also has "Abandon it" beside "Step down", and says how to move.
   - **Who serves in a lair:**
     - the old master's followers;
-    - those of the story who yield to you (Hamsuke, Brain, Clementine and Zenberu join a lair as they would a
+    - those of the story who yield to you (Hamsuke, Brain and Clementine join a lair as they would a
       guild; Gondo and Foresight only join guilds), and Rimuru and Frieren once they travel with you for good;
     - wild monsters you beat that submit (now and then, if there is a bed; the dead only to an undead lord);
     - captives from the cells;
@@ -2941,7 +2952,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     get a full rest at the lair and can leave their character guarding it while they are away (it fights the raids
     on Auto beside the lord's people, for half the experience). Members also get the party room of one with a guild
     or lair. Lair members see the leader, players and known residents in the Lair tab. When Brain, Hamsuke,
-    Zenberu, Clementine or an eligible wild creature yields, members can propose it to the online leader.
+    Clementine or an eligible wild creature yields, members can propose it to the online leader.
     Approval places the recruit in the leader's lair. Leave, or put a member out, from the player menu or the co-op panel. Not built: sharing the guild's
     treasury, rooms or NPCs.
   - **While you are offline** (`js/game/coopaway.js`). In the co-op panel, pick what your character does while you
@@ -3130,7 +3141,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - The Ring of Ainz Ooal Gown teleports you into the Tomb (see *Into the Tomb on the Ring*), and its watch lets
     you be.
   - World Items (Downfall of Castle and Country, Longinus, Ginnungagap, Avarice and Generosity) cannot touch
-    someone who bears a World Item.
+    someone who bears a World Item. Ainz always does, whatever else is on him: the red orb in his ribs is one.
   - The story's pieces cannot be tempered.
 - **Where each piece comes from:**
   - **Gazef Stronoff:** the four treasures above (from day 150), and Rigrit's Ring at any time (beat him for it,
@@ -3395,6 +3406,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Job levels stay.
     - Racial levels the new race cannot hold are unmade and wait to be chosen again.
     - Attributes move by the difference between the two races.
+  - **Depiction of Nature and Society** (an accessory; Aura's, or its pedestal's before that): once a battle, the whole
+    field becomes a painted world, whichever of three your enemies can bear least. Every enemy, wherever they stand,
+    takes 150 + 140% of your Spell power and nobody of theirs can flee or step through space for 3 rounds. Burning rock
+    (fire) sets them burning for 3 turns; a land of ice (cold) slows them for 3; a sky of endless lightning has a 35%
+    chance to stun each for a turn. Nobody resists it and it never misses; a World Item's bearer is not in it at all.
+    In the story it is one of a hundred worlds that its user picks, sparing whom they please, with a way out to find;
+    the numbers, the three worlds and the 3 rounds are this game's.
+  - **Shalltear's**, an unnamed World Item from the Eighth Floor that was Aureole Omega's. The story keeps its name, look
+    and power to itself, so here it is a silver bell that makes no sound, with Magic Defence +6, Evasion +4 and 5% more
+    health, and what it is for is that no World Item can touch her again.
   - **Two-Worlds Mandala:** the story only says it protects against other World Items, so that is all it does.
   - **Caloric Stone:** used up to call rare materials. You choose:
     - adamantite, orichalcum and mithril ingots;
@@ -4393,8 +4414,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       Avatara come down out of their alcoves: everyone in your party is left at 5% health, thrown back into the
       Hall of Arms. Leave the Ring with Pandora's Actor and they let you be. He gives it back as you pass the door
       on the way out, or when you leave the Tomb.
-    - **The pedestals:** the first is Depiction of Nature and Society's, empty; three more are empty; the other six
-      hold something covered in black silk. **Lift the silk** to see what it is:
+    - **The pedestals:** the first holds Depiction of Nature and Society, its name on a plate; Ginnungagap's is empty
+      (Albedo has it), and so is Avarice and Generosity's (Ainz has it by him); the other seven hold something covered
+      in black silk. **Once Ainz has armed his Guardians** (below) the first three, Hygieia's Chalice's and Billion
+      Blades' are all empty, and say who has them; any you had taken before that stay yours, and that Guardian has none. **Lift the silk** to see what it is:
       - **Hygieia's Chalice** (an accessory): once a battle, you and everyone on your side within 6 cells heal 300 +
         300% of your Healing power;
       - **Billion Blades** (a longsword, 30 to 50): every fourth turn its copies strike every enemy within 3 cells
@@ -4402,8 +4425,25 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       - and four **unnamed World Items**, each said plainly to have no name in the Tomb's books: a black glass
         mirror (Magic Defence +8, Evasion +6), an hourglass with no sand (one more move, Evasion +4), a black iron
         crown (Defence +8, 10% more health) and a folded map (Accuracy +10, 10% more damage).
-      Like every World Item, each one shields its bearer from other World Items' powers.
-    - **Taking one:** lay a hand on it and three **Avatara** (level 80 golems) come down out of their alcoves and
+      Like every World Item, each one shields its bearer from other World Items' powers. (The seventh is the Caloric
+      Stone.)
+    - **Ainz arms his Guardians** (#409). As in the story, when a World Item has taken Shalltear's mind Ainz puts the
+      guild's own in his Floor Guardians' hands, so that it can never happen again. Here that is the night of day 14,
+      when he has beaten and raised her; or at once, if it was your dress that took her. If she was killed before he
+      could raise her, it never happens.
+      - **Aura:** Depiction of Nature and Society. **Mare:** Avarice and Generosity, from Ainz's own hands.
+        **Shalltear:** the unnamed one from the Eighth Floor. **Cocytus:** Billion Blades. **Demiurge:** Hygieia's
+        Chalice. **Albedo** has Ginnungagap all along.
+      - From then on no World Item can touch them (Mind Control says so when you ask), they fight with the powers of
+        what they bear, and it falls to you if you beat them, or to a thief in mid-fight. Aura, Mare and Shalltear talk
+        about theirs.
+      - **From the story:** that he armed them and why, Aura's, Mare's, and Shalltear's having been Aureole Omega's
+        ([World Item](https://overlordmaruyama.fandom.com/wiki/World_Item),
+        [Depiction of Nature and Society](https://overlordmaruyama.fandom.com/wiki/Depiction_of_Nature_and_Society),
+        [Avarice and Generosity](https://overlordmaruyama.fandom.com/wiki/Avarice_and_Generosity)); that Cocytus and
+        Demiurge have Billion Blades and Hygieia's Chalice between them. **This game's:** which of the two has which,
+        because the wiki does not settle it.
+    - **Taking one:** lay a hand on it and three **Avatara** (level 90 golems) come down out of their alcoves and
       fight you there, sized up before you choose.
       - Win, and it is yours. You are the Tomb's enemy from then on: Pandora's Actor takes the Ring off your hand
         and keeps it, a Gate puts you out on the grass, and the Tomb's watch comes looking for you.
@@ -5741,8 +5781,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 - **The story:** every event of it you can be at, and the story to its end (the new Adventurers' Guild, day 181). An
   event that happened while you were elsewhere is missed for good.
-- **The story's recruits:** Brain, Clementine, Hamsuke, Zenberu, the four Swords of Darkness, the four of Foresight and Gondo, each by the story's own
-  rule and time. One the story has gone past (Brain after the Katze Plains, Zenberu after the tribes submit, Gondo once
+- **The story's recruits:** Brain, Clementine, Hamsuke, Zaryusu, the four Swords of Darkness, the four of Foresight and Gondo, each by the story's own
+  rule and time. One the story has gone past (Brain after the Katze Plains, Zaryusu after the tribes submit, Gondo once
   the Sorcerer King has taken him, Foresight not saved from Ainz) is shown as missed, not as still to do.
 - **Chests:** every chest except an ordinary person's in their home, an inn room's, and the guild's own under its house.
 - **Places:** every place on the borderlands map, and every foreign land with a city to walk.
@@ -6396,7 +6436,8 @@ bosses… They all should be like level 90"):
   Items there, and the Avatara who come down for them are level 90.
 - The World Savior chain is level 90 (see World Savior). Longinus is carried by the level-90 horror of the Katze
   Plains.
-- Ginnungagap (Albedo) and Avarice and Generosity (Ainz) stay with their holders, as in the story.
+- Ginnungagap (Albedo), Avarice and Generosity (Ainz, then Mare) and the other Guardians' (Ainz arms his Guardians, under
+  the Mausoleum) are on their holders, as in the story: level 100, all of them.
 Suppression also changes pre-fight estimates and reduces how far ordinary wild
 packs detect you in solo play. Mana Detection and Unclouded Sight last one hour.
 Casting tier 6 or higher in combat drops suppression. Real combat stats are unchanged.

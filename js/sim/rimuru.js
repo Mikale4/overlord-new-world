@@ -1,6 +1,7 @@
 import * as CH from '../rpg/character.js';
 import { MONSTERS } from '../data/monsters.js';
 import { ABILITIES } from '../data/abilities.js';
+import { GUARDIAN_ARMS } from '../data/treasure.js';
 import { RNG, hashStr } from '../core/math.js';
 import { hunt } from './tempestHunt.js';
 import { dayOf } from './time.js';
@@ -68,7 +69,7 @@ export function synthesize(c) {
 // Copy combat techniques only. Never mutate a monster, its drops or quest state.
 export function absorb(c,id,roll=Math.random) {
   const m=MONSTERS[id], p=c.predation, l=CH.totalLevel(c);
-  if(!p || !m || m.carries || m.tags?.some(t=>['human','summon'].includes(t))) return;
+  if(!p || !m || (m.carries && !GUARDIAN_ARMS[id]) || id==='shalltear' || m.tags?.some(t=>['human','summon'].includes(t))) return;
   const boss=m.tags?.includes('boss');
   if(!prey.includes(id) && !boss) return;
   const chance=boss ? .2 : m.lvl>=30 ? .35 : m.lvl>=15 ? .5 : m.lvl>=6 ? .75 : .9;

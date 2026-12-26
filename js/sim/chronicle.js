@@ -17,6 +17,7 @@ import { MIN, HOUR, DAY, fmtClock, fmtDay } from './time.js';
 import { TIMELINE, outcome, askable, hamsukeBeaten, HOLD } from './director.js';
 import { PLACES } from '../world/geo.js';
 import { REGIONS } from '../data/regions.js';
+import { FRIENDS } from '../data/tomb_missions.js';
 import { occurrences } from '../cine/format.js';
 
 export const PACE = 700; // blocks an hour, on foot and in a hurry
@@ -110,8 +111,8 @@ export function sideNodes(G) {
     out.push({ id: 'p:hamsuke', name: 'The Wise King of the Forest', at: PLACES.wiseking, what: `Its den in the southern Great Forest. Beaten before Momon comes for it (${by('hamsuke')}), it may swear itself to you.` });
   if (free('brain') && outcome(S, 'hideout_massacre') == null)
     out.push({ id: 'p:brain', name: 'Brain Unglaus', at: PLACES.hideout, what: `With the Death Contract mercenaries in the Hillside Cave, until Shalltear comes there (${by('hideout_massacre')}). Beat him and he may join your guild.` });
-  if (free('zenberu') && !S.flags?.['lizardmen.subjugated'])
-    out.push({ id: 'p:zenberu', name: 'Zenberu Gugu', at: PLACES.dragontusk, what: `Chief of the Dragon Tusk. He takes on anyone in single combat (talk to him: attacking him is not a duel). Beaten, he may come with you if you lead a guild or a lair, until the undead take the lake (${by('lizard_second')}).` });
+  if (free('zenberu') && !S.flags?.['lizardmen.subjugated'] && (n('zenberu').trust || 0) < FRIENDS.zenberu.trust)
+    out.push({ id: 'p:zenberu', name: 'Zenberu Gugu', at: PLACES.dragontusk, what: `Chief of the Dragon Tusk. He takes on anyone in single combat (talk to him: attacking him is not a duel). Every bout, won or lost, makes him trust you more, and at ${FRIENDS.zenberu.trust} he will go out looking for bigger fights with you. He never leaves his tribe for good.` });
   if (free('zaryusu') && !S.flags?.['lizardmen.subjugated'])
     out.push({ id: 'p:zaryusu', name: 'Zaryusu Shasha', at: PLACES.greenclaw, what: `The traveller of the Green Claw, who carries Frost Pain. He never could stay in one village: win his trust (30) and lead a guild or a lair, and he will come with you if you ask, until the undead take the lake (${by('lizard_second')}).` });
   // the Swords of Darkness and the night at the Bareare shop (game/owed.js: beside them there, and they will join you)

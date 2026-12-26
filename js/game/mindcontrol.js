@@ -40,7 +40,7 @@ const KARMA = { shalltear: -450, cocytus: 50, aura: -100, mare: -100, demiurge: 
 // ---- the body they fight in as one of yours: { lvl, make(), gear() }. gear(): what they have on them now, by id.
 export function bodyOf(g, W) { // (also game/tombmission.js)
   const S = g.S, n = W.n, own = (id) => (MONSTERS[id] ? id : null), still = (l) => (l || []).filter((id) => id && !S.canonGot?.[rootOf(id)]), on = (c) => Object.values(c?.equip || {}).filter(Boolean);
-  const kind = (mid, lvl, o = {}) => ({ lvl, gear: () => still(MONSTERS[mid].carries), make: () => MC.asIs({ id: W.id, name: n?.name || W.name, mid, lvl, race: n?.race, sex: n?.sex, look: n?.look, karma: KARMA[W.tomb] ?? n?.karma ?? 0, ...o }) });
+  const kind = (mid, lvl, o = {}) => ({ lvl, gear: () => (mid === (W.tomb || W.id) ? (MONSTERS[mid].carries || []).filter((id) => NZ.holdsNow(S, mid, id)) : []), make: () => MC.asIs({ id: W.id, name: n?.name || W.name, mid, lvl, race: n?.race, sex: n?.sex, look: n?.look, karma: KARMA[W.tomb] ?? n?.karma ?? 0, ...o }) });
   // (whoever travels the world on their own is a whole character already: g.recruit takes them as they are)
   if (n?.traveler) return { lvl: CH.totalLevel(n.traveler), gear: () => on(n.traveler), make: null };
   if (S.companions?.[W.id]?.classes) return { lvl: CH.totalLevel(S.companions[W.id]), gear: () => on(S.companions[W.id]), make: null }; // (they have been with you before)
@@ -130,6 +130,8 @@ function take(g, W, ent) {
   // (what is said to them is kept, and moves nothing: sim/npcs.js remember)
   if (!n && W.tomb) CV.talkRec(S, W.id, W.name).thrall = true;
   if (W.tomb) { g.setFlag(MC.flagOf(W.tomb), 1); defy(g); }
+  // (as in the story, whoever's hand it was: after Shalltear, Ainz arms the rest of his Guardians. rpg/nazarick.js armed)
+  if (W.tomb === 'shalltear' && !NZ.armed(S)) { g.setFlag('guardians.armed', 1); g.chronicle?.('Shalltear Bloodfallen\'s mind is taken by a World Item. Ainz Ooal Gown opens the Treasury of Nazarick and puts the guild\'s own in his other Floor Guardians\' hands: no World Item can touch whoever bears one.', 'nazarick', { spoiler: true }); }
   // gone from where they stood
   if (ent) g.entities.remove(ent);
   if (W.who?.e && g.tomb) { g.entities.remove(W.who.e); g.tomb.ents = g.tomb.ents.filter((e) => e !== W.who.e); }
@@ -153,7 +155,7 @@ function defy(g) {
   if (N.stance === 'servant') g.journal('You served the Tomb. That is over now.', true);
   N.stance = 'enemy'; N.met ||= S.t || 1; N.summonAt = 0; N.heat = 100; N.huntDue = true;
   (S.factions ||= {}).nazarick = Math.min(S.factions.nazarick ?? 0, -60);
-  for (const q of S.quests.filter((x) => x.kind === 'mission')) g.failQuest(q, 'You are the Tomb\'s enemy.'); // (whoever of them was out on work with you: game/tombmission.js)
+  for (const q of S.quests.filter((x) => x.kind === 'mission' && x.giver === 'tomb')) g.failQuest(q, 'You are the Tomb\'s enemy.'); // (whoever of them was out on work with you: game/tombmission.js)
   if (g.tomb) g.tomb.hostile = true;
 }
 

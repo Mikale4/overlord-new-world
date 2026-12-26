@@ -366,6 +366,8 @@ export const TIMELINE = [
     const seen = !!G.S.cine?.vars?.[DUEL_EVENT]?.seen;
     if (G.S.outcomes?.[DUEL_EVENT]) G.S.outcomes[DUEL_EVENT].seen = seen;
     G.chronicle('Ainz Ooal Gown defeats his mind-controlled Floor Guardian Shalltear in the northern forest and resurrects her.', 'tob', { seen, spoiler: !seen });
+    G.setFlag('guardians.armed', 1); // (rpg/nazarick.js armed)
+    G.chronicle('A World Item took Shalltear Bloodfallen\'s mind, and it could be anyone\'s next. Ainz Ooal Gown opens the Treasury of Nazarick and puts the guild\'s own World Items in his Floor Guardians\' hands. No World Item can touch whoever bears one.', 'nazarick', { spoiler: true });
     G.rumor('lights', 'people on the north road saw the sky over the forest light up like day, again and again, all night.', 'carne');
   } },
   { id: 'adamantite', t: at(15, 12), after: ['god_battle'], needs: (G) => (outcome(G.S, 'god_battle') !== 'story' ? 'no_vampire' : null), alt: () => null, run(G) {

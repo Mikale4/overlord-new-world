@@ -22,6 +22,7 @@ const { MONSTERS } = await import('../js/data/monsters.js');
 const { PRESETS } = await import('../js/render/models.js');
 const { Battle, unitFromChar, unitFromMonster } = await import('../js/rpg/combat.js');
 const { namedAt } = await import('../js/data/named_days.js');
+const TRE = await import('../js/data/treasure.js');
 
 const HOUR = 3600, DAY = 86400;
 const at = (d, h) => d * DAY + h * HOUR;
@@ -94,7 +95,8 @@ test('the Treasury\'s World Items, their powers, the Avatara and Victim are real
   }
   assert.ok(ITEMS.hygieia_chalice.grants.includes('hygieia_draught') && ITEMS.billion_blades.grants.includes('billion_blades_storm'));
   assert.equal(ITEMS.billion_blades.kind, 'longsword');
-  for (const id of ['silk_mirror', 'silk_hourglass', 'silk_crown', 'silk_map']) assert.match(ITEMS[id].desc, /never gives/, `${id} says the story does not name it`);
+  assert.deepEqual(Object.values(TRE.UNDER_GLASS), ['depiction_nature_society']);
+  for (const id of ['silk_mirror', 'silk_hourglass', 'silk_crown', 'silk_map', 'eighth_floor_item']) assert.match(ITEMS[id].desc, /never gives/, `${id} says the story does not name it`);
   // and each one's item card says where it lies and what taking it costs
   for (const id of ids) assert.ok(gearSources(id).some(([k, v]) => k === 'Under the black silk' && /Mausoleum/.test(v) && /Avatara/.test(v)), `${id}: the card names the pedestal`);
   for (const id of ['avatara', 'victim']) {
@@ -131,10 +133,12 @@ test('Victim\'s death binds every enemy near it where they stand, and nobody fur
 
 test('under the silk: lift it to see the World Item\'s name; take it, and the Avatara come down; win, and it is yours and the Tomb your enemy', () => {
   const g = inMausoleum(), S = g.S, N = NZ.naz(S);
-  // the first three pedestals stand empty
-  g.tomb.use(g.tomb.find('ped2'));
-  assert.match(g.shown.text, /It is empty/);
-  pick(g, /Continue/);
+  // what the Guardians were given stands empty, and says who has it
+  const at = (k) => { g.tomb.use(g.tomb.find('ped' + k)); const t = g.shown.text; if (g.shown.opts.some((o) => /Leave it/.test(o.label))) pick(g, /Leave it/); else pick(g, /Continue/); return t; };
+  for (const [k, who] of [[0, /Depiction of Nature and Society\. It is empty.* went to Aura Bella Fiora/s], [1, /Lady Albedo bears it/], [2, /Mare Bello Fiore/], [4, /Hygieia's Chalice\. It is empty.* went to Demiurge/s], [5, /Billion Blades\. It is empty.* went to Cocytus/s]]) assert.match(at(k), who);
+  // before that day (this game's own days run on: the story's one for it is taken back) they were all still here
+  delete S.arcsDone.god_battle; delete S.flags['guardians.armed'];
+  assert.match(at(0), /Depiction of Nature and Society\./); assert.match(at(2), /The master has it by him/);
   g.tomb.use(g.tomb.find('ped4'));
   assert.match(g.shown.text, /wrapped in black silk/);
   assert.ok(!/Hygieia/.test(g.shown.text), 'not named until you look');
@@ -163,6 +167,7 @@ test('under the silk: lift it to see the World Item\'s name; take it, and the Av
 
 test('under the silk, beaten by the Avatara: put out with the Ring taken, and not let back for two weeks', () => {
   const g = inMausoleum(), S = g.S, N = NZ.naz(S), f0 = N.favor;
+  delete S.arcsDone.god_battle; // (before the Guardians were armed: it still lies here)
   g.tomb.use(g.tomb.find('ped5'));
   pick(g, /Lift the silk/);
   assert.match(g.shown.text, /Billion Blades/);

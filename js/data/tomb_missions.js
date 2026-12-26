@@ -248,3 +248,32 @@ export const MISSIONS = {
     ],
   },
 };
+
+// Work of the same kind with somebody who is not of the Tomb (the owner's rule: a chief does not leave his tribe to
+// follow you, but he will go looking for a fight with you). No favour of anyone's is asked, only his trust in you, and
+// that is won by fighting him (game/game.js zenberuDuel: BOUT). He goes home on foot. ask0: how you put it to him;
+// free: the story's own days that need him at the lake: [its event, the day of it].
+export const BOUT = { win: 15, loss: 8 }; // trust, for one bout a day, whoever wins it
+export const FRIENDS = {
+  zenberu: {
+    name: 'Zenberu Gugu', p: 'he', trust: 60, place: 'dragontusk', home: 'the Dragon Tusk', rep: 'lizardmen', free: [['zaryusu_duel', 31], ['lizard_first', 33], ['lizard_second', 36]],
+    ask0: '"Is there a bigger fight out there, for the two of us?"',
+    jobs: [
+      { title: 'Trolls at the fish traps', ask: '"Trolls!" Zenberu says it the way other people say dinner. "Big ones, out in the woods. They break our traps and eat whoever comes to mend them. My warriors want to go twenty at a time. Twenty!" He holds up his great right arm, looks at it, and then points it at you. "I say two."',
+        log: 'Trolls are breaking the Dragon Tusk\'s fish traps and eating whoever comes to mend them. Their chief, Zenberu Gugu, says two of you will do.', at: ['lake_shore', 'tob_deep'], foes: 'trolls', n: 5,
+        go: '"Ha! Come on, before somebody else has them!" He is already walking. The Dragon Tusk wave him off as if he were going for a swim.',
+        done: 'Zenberu sits down on the biggest of them and looks round at the others with enormous satisfaction. "Good trolls! Good fight!" He thumps you on the back, which hurts more than the trolls did. "You would make a good Dragon Tusk."',
+        hurt: 'Zenberu is flat on his back, and laughing. "Did you see? Did you see how it hit me?" Two of his warriors have come to carry him home, and he is already telling them about it. "Next time I finish it!"' },
+      { title: 'Something with teeth', ask: '"My hunters came back early. No meat, and running." He leans in, delighted. "Something in the trees, they said. Something with teeth. Ha! Everything has teeth!" He shows you his. "I want to see whose are better."',
+        log: 'Something with teeth chased the Dragon Tusk\'s hunters out of the forest. Zenberu Gugu wants to see whose teeth are better, and asked you along.', at: ['tob_edge', 'lake_shore'], foes: 'beasts', n: 5,
+        go: 'He sniffs the wind, sneezes, and picks a direction. "That way! Probably!"',
+        done: '"Mine are better," Zenberu decides, when he has looked in all their mouths. He pulls out one long tooth and puts it in your hand. "For you. So you can say you were there."',
+        hurt: '"Theirs were not bad!" Zenberu admits, from the ground, holding his side. His warriors heave him up between them. "Do not tell anyone. No, tell everyone! It was a good fight!"' },
+      { title: 'Diggers from the mountain', ask: '"There are things coming down off the mountain. Furry. They dig." Zenberu frowns, which does not suit him. "They take food out of the villages\' stores at night and go back into their holes. You cannot fight a hole." The grin comes back. "But I know which way they walk home."',
+        log: 'Raiders from under the Azerlisia Mountains are robbing the lake villages\' stores at night. Zenberu Gugu knows which way they walk home.', at: ['foothills', 'mine_woods'], foes: 'dragons', n: 5,
+        go: '"We get there first, and we wait. Quietly!" he says, at the top of his voice.',
+        done: '"No more holes!" Zenberu shoulders a sack of dried fish as big as you are. "The old ones and the hatchlings eat first. That is why there is a chief." Then he laughs, as if he had said something embarrassing. "And because I hit the hardest!"',
+        hurt: 'Zenberu has gone down across the sack of fish, and it takes three of his warriors to lift them both. "I was guarding it!" he tells them. He looks back at you over somebody\'s shoulder. "Good fight! Good fight!"' },
+    ],
+  },
+};

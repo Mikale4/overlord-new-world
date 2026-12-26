@@ -1,4 +1,5 @@
-// The story's people who are already somewhere in the world and can join your guild: Zenberu Gugu, beaten in single
+// The story's people who are already somewhere in the world and can join your guild (Zenberu Gugu no longer: only who
+// already has him keeps him, and he is tested here for them; tests/tombmission.test.mjs has what he does now), beaten in single
 // combat at the Dragon Tusk; Foresight, hired away from the workers' tomb job so they live; Gondo Firebeard of Feo
 // Jera, whose rune research you pay for (data/story_recruits.js; game/game.js zenberuDuel, hireForesight, runeState).
 import test from 'node:test';
@@ -76,11 +77,15 @@ test('Zenberu Gugu: the story\'s level 18 bare-handed monk, fought one on one an
   assert.ok(!(g.S.npcs.zenberu.hurtUntil > g.S.t), 'a challenge leaves him unwounded');
   assert.equal(g.zenberuDuel().sore, true, 'one challenge a day');
   assert.match(g.startZenberuDuel(), /not fit/);
+  // win or lose he trusts you more, once a day; walked off from, nothing
+  const z = g.S.npcs.zenberu; assert.equal(z.trust, 15);
+  z.beatenDay = -1; g.startZenberuDuel(); assert.match(o.meta.yieldText, /\+8 trust: he trusts you 23/); o.onEnd({ state: 'fled' }); assert.equal(z.trust, 15); assert.equal(g.zenberuDuel().sore, false);
+  o.onEnd({ state: 'defeat' }); assert.equal(z.trust, 23); assert.equal(g.zenberuDuel().sore, true, 'one a day, whoever won it');
   until(g, (Math.floor(g.S.t / DAY) + 1) * DAY + HOUR);
   assert.equal(g.zenberuDuel().sore, false, 'again tomorrow');
 });
 
-test('Zenberu joins your guild from the lake, keeps what he remembers of you, and is not at the lake when Cocytus comes', () => {
+test('whoever had Zenberu from before keeps him: he lives with your guild from the lake, keeps what he remembers of you, and is not at the lake when Cocytus comes', () => {
   const g = makeGame();
   g.S.npcs.zenberu.mem.push({ day: 3, text: 'Beat me fist to fist in front of my whole tribe' });
   assert.equal(g.joinStory('zenberu'), null, 'not without a guild');

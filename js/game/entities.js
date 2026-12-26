@@ -12,6 +12,7 @@ import { THREE } from '../render/renderer.js';
 import { humanoid, randomLook, presetModel, animate, playAction, disposeModel } from '../render/models.js';
 import { SIG_OPTS, sigOf, weaponAffinities, weaponTier } from '../render/signature.js';
 import { moveBody, findPath } from './physics.js';
+import { openFloor, floorAt, takeSpots, squeeze, wayThrough } from './ways.js';
 import { scheduleFor, resolveAnchor, sleepPlaces, seatAt, clerkName, spreadOut, tooBig, NO_DOOR } from '../sim/npcs.js';
 import { biz, clerkOnDuty } from '../rpg/careers.js';
 import { ITEMS } from '../data/items.js';
@@ -253,8 +254,9 @@ export class Entities {
     }
     const sc = scheduleFor(n, hour, day, this.g.S.flags);
     if (!sc.anchor) return null;
-    const p = resolveAnchor(this.g.world.plan, n, sc.anchor, day, sc.anchor === 'bed' ? this.sleepOf(n) : null);
+    let p = resolveAnchor(this.g.world.plan, n, sc.anchor, day, sc.anchor === 'bed' ? this.sleepOf(n) : null);
     if (!p) return null;
+    if (sc.anchor === 'lair') p = this.lairFloor(n, p);
     if (!this.g.city && !this.g.tomb && carneWell(p.x,p.z)) {
       return { ...sc, x: p.x, y: PLACES.carne.base+1, z: PLACES.carne.z+3, loose:true };
     }
@@ -738,16 +740,22 @@ export class Entities {
   addPack(o) {
     const pack = { id: 'p' + this.packSeq++, ents: [], state: 'wander', cool: 0, ...o };
     const shown = pack.members.slice(0, pack.show || 4); // a group shows four of its members, unless it says otherwise
+    const models = shown.map(([mid]) => modelForMonster(mid)), w = this.g.world;
+    // each on open floor joined to the group's own spot, with room for its body: never in a wall, a trunk or a bank
+    // of earth (game/ways.js)
+    const here = floorAt(w, pack.home), body = (m) => { const tall = m.userData.height || 1.8; return { tall, wide: Math.max(0.7, tall * 0.5) }; };
+    if (here) pack.home = { ...pack.home, ...here };
+    const cells = here ? openFloor(w, here, shown.length > 4 ? 9 : 7) : [];
+    pack.tight = !!here && cells.filter((c) => c.d <= 6).length < 60; // (walls round about: a tunnel, a room, a crypt)
+    const taken = this.packs.flatMap((p) => p.ents).filter((e) => e.stand && Math.abs(e.stand.x - pack.home.x) < 14 && Math.abs(e.stand.z - pack.home.z) < 14).map((e) => ({ x: e.stand.x, z: e.stand.z, wide: e.wide }));
+    const spots = here ? takeSpots(w, cells, shown.map((_, i) => { const [ox, oz] = packSlot(shown.length, i); return { x: here.x + 0.5 + ox, z: here.z + 0.5 + oz, ...body(models[i]) }; }), taken) : [];
     shown.forEach(([mid, , named], i) => {
-      const [ox, oz] = packSlot(shown.length, i);
-      let x = pack.home.x + ox - 0.5, z = pack.home.z + oz - 0.5;
-      let y = this.groundY(Math.floor(x), Math.floor(z), pack.home.y) ?? pack.home.y;
-      // beside a tree's trunk there is no ground to stand on but up in its crown: stand at the group's spot instead
-      if (y > pack.home.y + 2) { x = pack.home.x - 0.5; z = pack.home.z - 0.5; y = pack.home.y; }
-      const m = MONSTERS[mid];
-      const ent = this.makeEnt('monster', modelForMonster(mid), x + 0.5, y, z + 0.5, { packId: pack.id, mid, speed: (m.move || 4) * 0.75 + (m.tags.includes('beast') ? 1.2 : 0), name: named || m.name, leader: i === 0, idx: i });
+      const at = spots[i] || { x: pack.home.x + 0.5, y: pack.home.y, z: pack.home.z + 0.5 }, m = MONSTERS[mid];
+      const ent = this.makeEnt('monster', models[i], at.x, at.y, at.z, { packId: pack.id, mid, speed: (m.move || 4) * 0.75 + (m.tags.includes('beast') ? 1.2 : 0), name: named || m.name, leader: i === 0, idx: i, stand: { ...at }, ...body(models[i]) });
       pack.ents.push(ent);
     });
+    // where they amble to among walls: the open cells near home that they fit in
+    if (pack.tight) pack.floor = cells.filter((c) => c.d <= Math.max(3, Math.min(pack.r || 3, 7)));
     this.packs.push(pack);
     return pack;
   }
@@ -791,16 +799,43 @@ export class Entities {
       const one = L.together && parts.length > 1;
       const list = one ? [[parts[0][0], [...parts].reverse().flatMap(([, m]) => m), parts.map(([gi]) => gi)]] : parts.map(([gi, m]) => [gi, m, null]);
       for (const [gi, members, gis] of list) {
-        // spread groups between entry and anchor
         const t = one ? 1 : L.groups.length > 1 ? gi / (L.groups.length - 1) : 1;
-        const [ek, ekk] = (L.entry || L.anchor).split('.');
-        const en = plan.meta[ek]?.[ekk] || a;
-        const hx = Math.round(en.x + (a.x - en.x) * (0.35 + 0.65 * t)), hz = Math.round(en.z + (a.z - en.z) * (0.35 + 0.65 * t));
-        const hy = a.y ?? this.g.world.groundNear(hx, hz)?.y ?? this.g.world.surfaceY(hx, hz);
-        const yy = this.g.world.surfaceY(hx, hz, hy, 4, 8) ?? hy;
-        this.addPack({ members, home: { x: hx, y: yy, z: hz }, r: 4, wander: false, loc: lid, gi, ...(gis ? { gis, show: members.length } : {}), aggro: mk === 'wiseking' ? 14 : 9, ...(L.hostile === false ? { hostile: false } : {}) });
+        this.addPack({ members, home: this.locHome(L, a, t, gi), r: 4, wander: false, loc: lid, gi, ...(gis ? { gis, show: members.length } : {}), aggro: mk === 'wiseking' ? 14 : 9, ...(L.hostile === false ? { hostile: false } : {}) });
       }
     }
+  }
+  // Where a group of a place stands: spread along the way on foot from its mouth (L.entry) to its heart (a), t from 0
+  // to 1. A place with no mouth of its own (the Goblin Camp) has its lesser groups round the heart instead.
+  locHome(L, a, t, gi) {
+    const w = this.g.world, heart = { x: a.x, y: a.y ?? w.groundNear(a.x, a.z)?.y ?? w.surfaceY(a.x, a.z), z: a.z };
+    if (t >= 1) return heart;
+    if (!L.entry) {
+      const turn = (gi / (L.groups.length - 1)) * Math.PI * 2 + 0.6;
+      return floorAt(w, { x: heart.x + Math.round(Math.sin(turn) * 6), y: heart.y, z: heart.z + Math.round(Math.cos(turn) * 6) }) || heart;
+    }
+    const way = this.locWay(L.entry, L.anchor);
+    return way ? { ...way[Math.round((way.length - 1) * (0.35 + 0.65 * t))] } : heart;
+  }
+  // A member of a lair keeps to its open floor: the nearest cell of it to where they would be (p).
+  lairFloor(n, p) {
+    if (!n.lairAt) return p;
+    const w = this.g.world, k = 'lair ' + n.lairAt;
+    if (this.waysOf !== w) { this.waysOf = w; this.ways = new Map(); }
+    if (!this.ways.has(k)) {
+      const [m, a] = n.lairAt.split('.'), A = w.plan.meta[m]?.[a], at = A && floorAt(w, { x: A.x, y: A.y ?? w.surfaceY(A.x, A.z), z: A.z });
+      this.ways.set(k, at ? openFloor(w, at, 34, 900) : []);
+    }
+    let best = null, bd = Infinity;
+    for (const c of this.ways.get(k)) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = c; } }
+    return best ? { x: best.x, y: best.y, z: best.z, loose: p.loose } : p;
+  }
+  // The way on foot through a place, worked out once in a world.
+  locWay(entry, anchor) {
+    const w = this.g.world, at = (k) => { const [m, n] = k.split('.'), p = w.plan.meta[m]?.[n]; return p && { x: p.x, y: p.y ?? w.groundNear(p.x, p.z)?.y ?? w.surfaceY(p.x, p.z), z: p.z }; };
+    if (this.waysOf !== w) { this.waysOf = w; this.ways = new Map(); }
+    const k = entry + '>' + anchor;
+    if (!this.ways.has(k)) { const e = at(entry), a = at(anchor); this.ways.set(k, (e && a && wayThrough(w, e, a)) || null); }
+    return this.ways.get(k);
   }
   dropLoc(lid) { for (const p of this.packs.filter((q) => q.loc === lid)) this.removePack(p); }
   // The guild contracts you hold (sim/contracts.js): the groups of the stage you are on stand at its spot while you
@@ -1090,8 +1125,8 @@ export class Entities {
       if (pack.state === 'chase') { tx = P.x + (i ? Math.sin(i * 2.1) * 1.2 : 0); tz = P.z + (i ? Math.cos(i * 2.1) * 1.2 : 0); sp = e.speed; }
       else if (pack.state === 'flee') { const fx = p.x - pack.fleeFrom.x, fz = p.z - pack.fleeFrom.z, fl = Math.hypot(fx, fz) || 1; tx = p.x + fx / fl * 4; tz = p.z + fz / fl * 4; sp = e.speed; }
       else if (pack.state === 'return') {
-        const [ox, oz] = packSlot(pack.ents.length, i);
-        tx = pack.home.x + 0.5 + ox; tz = pack.home.z + 0.5 + oz; sp = e.speed * 0.7;
+        const [ox, oz] = packSlot(pack.ents.length, i), to = e.stand;
+        tx = to?.x ?? pack.home.x + 0.5 + ox; tz = to?.z ?? pack.home.z + 0.5 + oz; sp = e.speed * 0.7;
         if (Math.hypot(tx - p.x, tz - p.z) < 1) pack.state = 'wander';
       } else if (pack.notice >= 0.5) { // something is out there: stop and look toward it
         moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {});
@@ -1104,11 +1139,14 @@ export class Entities {
         if (e.wt <= 0) {
           e.wt = 3 + Math.random() * 6;
           const r = pack.wander ? pack.r : 2;
-          e.wtgt = Math.random() < 0.4 ? null : { x: pack.home.x + (Math.random() * 2 - 1) * r, z: pack.home.z + (Math.random() * 2 - 1) * r };
+          const c = pack.floor?.length && pack.floor[(Math.random() * pack.floor.length) | 0];
+          e.wtgt = Math.random() < 0.4 ? null : c ? (squeeze(this.g.world, c, e.tall, e.wide) ? null : { x: c.x + 0.5, z: c.z + 0.5 }) : { x: pack.home.x + (Math.random() * 2 - 1) * r, z: pack.home.z + (Math.random() * 2 - 1) * r };
         }
         if (!e.wtgt) { moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {}); e.state = 'idle'; return; }
         tx = e.wtgt.x; tz = e.wtgt.z; sp = e.speed * 0.35;
       }
+      // among walls they come round the corners after you, and home again, instead of walking into the rock
+      if (pack.tight && (pack.state === 'chase' || pack.state === 'return')) { const by = this.roundWalls(e, tx, pack.state === 'chase' ? P.y : e.stand?.y ?? p.y, tz, dt); if (by) { tx = by.x; tz = by.z; } }
       const dx = tx - p.x, dz = tz - p.z, dd = Math.hypot(dx, dz);
       if (dd < 0.5) { moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {}); e.state = 'idle'; if (pack.state === 'wander') e.wtgt = null; return; }
       const blocked = Math.hypot(e.body.vel.x, e.body.vel.z) < 0.2 && e.body.onGround;
@@ -1117,6 +1155,20 @@ export class Entities {
       e.state = sp > 3 ? 'run' : 'walk';
       if (pack.state === 'chase' && Math.hypot(P.x - p.x, P.z - p.z) < 1.5 && Math.abs(P.y - p.y) < 2.5) { if (T) this.g.coop.mon.reach(pack, T.key); else this.g.engagePack(pack); }
     });
+  }
+
+  // The next point on the way on foot to (x, y, z) for something among walls, or null when it can go straight there.
+  // Worked out again every second or so.
+  roundWalls(e, x, y, z, dt) {
+    const p = e.body.pos;
+    e.wayT = (e.wayT || 0) - dt;
+    if (e.wayT <= 0 && this.pathBudget > 0) {
+      e.wayT = 0.8 + (e.idx || 0) * 0.1;
+      e.way = null; e.wi = 1;
+      if (!this.clearSight(p, { x, y, z })) { this.pathBudget--; const w = findPath(this.g.world, p.x, p.y, p.z, x, y, z, 900); if (w?.length > 1) e.way = w; }
+    }
+    while (e.way && e.wi < e.way.length && Math.hypot(e.way[e.wi].x - p.x, e.way[e.wi].z - p.z) < 0.45) e.wi++;
+    return e.way?.[e.wi] || null;
   }
 
   // ------------------------------------------------------------------ frame update

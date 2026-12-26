@@ -126,6 +126,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Nobody stands in the rock (#415).** The owner: "People can't finish the clear the old mine guild quest because most of
+  the trolls are inside of the mines. They're like stuck inside of it ... make sure they're inside the actual place
+  instead of being stuck inside of the walls." The groups of a place (sim/quests.js LOCATIONS) stood on a straight line
+  from its mouth to its heart, which in the mine runs through rock. game/ways.js: openFloor (cells joined on foot),
+  floorAt (nearest floor with room to walk about), takeSpots (each member an open cell that fits its body, apart from
+  the others), wayThrough (the way on foot; past the stair down, underground). entities.js locHome spreads a place's
+  groups along that way (round the heart where there is no mouth, the Goblin Camp); addPack puts every group in the game
+  on open floor; pack.tight (walls round about): they amble on pack.floor and chase by findPath (roundWalls); a lair's
+  members keep to its floor (lairFloor). The mine's two side tunnels are 4 high now. tests/placed.test.mjs checks
+  every place.
 - **Shalltear's World Item has a name.** The owner: "Give it a real name." `eighth_floor_item` is Harpocrates' Bell (this game's name;
   the story gives none). The four `silk_` World Items in the Treasury are still unnamed.
 - **Real stairs (#413).** The owner: "Why do all house stairs look so blocky like this? ... You need to make real stairs

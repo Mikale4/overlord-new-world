@@ -104,6 +104,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   cemetery with a crypt), Carne Village, Hollin, a road waystation, the Great Forest of Tob, the Great Lake and the
   five lizardmen villages, the Katze Plains edge, the hills where the Great Tomb of Nazarick appeared, and dungeons
   (Old Iron Mine and Sunken Crypt underground; goblin camp, hillside bandit cave, Wise King's Hollow).
+  Whatever holds a place stands inside it: its groups are spread along the way on foot from the mouth to the far room,
+  every one of them on open floor you can walk to, with room for its body, and in a tunnel they come round the corners
+  after you.
 - E-Rantel's market square, round its fountain, keeps six stalls from seven in the morning to half past six in the
   evening: two food stalls and General Goods on the north row; the Clothier and the Herb Stall (Enfine Herb,
   mushrooms, antidote, minor potions) on the south row, the herbs at its south-east corner; and a third food stall

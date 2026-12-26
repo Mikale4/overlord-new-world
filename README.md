@@ -806,6 +806,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   and in battle the force of the fear, charm and taunts you put on foes, a bard's songs and the damage of a bard's
   instrument. Defence, fortitude and magic defence count only a positive modifier, so 8 gives the same as 10 there.
   The creation screen says the same.
+  - **Points you spend later add damage too (#402).** You earn a point every fourth level. Each one spent on the attribute
+    an attack or a spell uses makes that attack or spell deal 3% more damage (Dexterity 2%, since it already gives
+    accuracy, evasion, speed and critical chance), on top of what the attribute itself gives: Strength or Dexterity for
+    most weapons, Intelligence for arcane magic and staffs, Wisdom for divine and nature magic, Charisma for a bard's
+    songs and instrument, either Intelligence or Dexterity for Trap Trick's cards, either Wisdom or Charisma for a
+    Spiritualist's worship. Only spent points count, not what you began with, what classes grow or what gear adds. It is
+    damage only: healing, HP and the odds of a debuff are as they were, and Constitution gives what it always gave. It
+    holds for everyone who spends points: companions, hired people, the ladder's fighters, and a monster in your service.
+    Touch an attribute on the character sheet to see how much your points give.
 - **Appearance** is designed on a live 3D figure: drag it (mouse or finger, anywhere off the panel) to turn it. It
   is shown in what you begin with, and every colour row changes what you see on it: the Clothes colour shows
   on plain clothes, a robe, vestments, a gi or silk, as the shirt under a hide jerkin and as the padded sleeves under

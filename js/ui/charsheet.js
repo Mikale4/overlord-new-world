@@ -33,7 +33,7 @@ const N = (v) => Math.round(v).toLocaleString('en-US');
 
 export const ATTR_INFO = {
   str: { ic: 'axe', fam: 'might', d: 'Weapon damage with most melee weapons (a finesse weapon uses the better of Strength and Dexterity).' },
-  dex: { ic: 'bow', fam: 'swift', d: 'Accuracy, Evasion, Speed and critical chance; damage with ranged weapons; a little SP.' },
+  dex: { ic: 'bow', fam: 'swift', d: 'Accuracy, Evasion, Speed and critical chance; damage with ranged and finesse weapons; a little SP.' },
   con: { ic: 'heart', fam: 'life', d: 'HP, more of it with every level; SP, Defence and Fortitude.' },
   int: { ic: 'book', fam: 'arcane', d: 'Arcane spell power, and the aim of arcane magic. Weapon damage with a staff, and with a sword in Rimuru\'s hands.' },
   wis: { ic: 'eye', fam: 'holy', d: 'Magic defence, Healing power and Nature power; the aim of divine and nature magic.' },
@@ -186,7 +186,10 @@ export function installCharSheet(UI) {
       if (v) return this.statPop(node, card(v.ic, v.n, N(c[v.cur]), ` / ${N(d[v.k])}`, clamp(c[v.cur] / (d[v.k] || 1), 0, 1), v.k, v.d), v.fam);
       if (key.startsWith('a_')) {
         const a = key.slice(2), m = CH.mod(A[a]), I = ATTR_INFO[a];
-        return this.statPop(node, card(I.ic, CH.ATTR_NAMES[a], A[a], ` · modifier ${m >= 0 ? '+' : ''}${m}`, fillOf(A[a], ATTR_CAP), null, I.d), I.fam);
+        // what the points spent on it add to the harm done with it (character.js TRAIN)
+        const T = CH.TRAIN[a], spent = d.pts?.[a] || 0, pc = (x) => `${+(x * 100).toFixed(1)}%`;
+        const more = !T || M ? '' : `<p class="stp-d">Every point you spend here makes attacks and spells that use ${CH.ATTR_NAMES[a]} deal <b>${pc(T)}</b> more damage. ${spent ? `You have spent ${spent}: <b>+${pc(spent * T)}</b>.` : 'You have spent none yet.'}</p>`;
+        return this.statPop(node, card(I.ic, CH.ATTR_NAMES[a], A[a], ` · modifier ${m >= 0 ? '+' : ''}${m}`, fillOf(A[a], ATTR_CAP), null, I.d) + more, I.fam);
       }
       const s = STATS.find((x) => x.k === key);
       if (s) return this.statPop(node, card(s.ic, s.n, s.txt ? s.txt(d, hit) : N(sval(s)), s.sub ? ` · ${esc(s.sub(d))}` : '', fillOf(sval(s), s.cap, s.pw), s.k, s.d) + (s.k === 'hit' && d.saviorK !== 1 ? `<p class="stp-d">World Savior: every blow it has landed makes the whole blow stronger (×${+d.saviorK.toFixed(2)}).</p>` : ''), s.fam);

@@ -10,6 +10,7 @@ import { VAL as VALUE } from '../data/kitlang.js';
 
 const near = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
 const HOLD = new Set(['stun', 'sleep', 'charm', 'fear', 'frozen', 'root']);
+const BEST = { stat: 'matk', best: true }; // (combat.js trainOf: the points spent on whatever their highest power is)
 const REACH = 3; // '&': friends within this many cells
 const TURNSWORTH = { stun: 8, sleep: 5, charm: 7, frozen: 7, fear: 4, root: 3, slow: 2, silence: 4 };
 // what still works in someone stunned, asleep, charmed or frozen
@@ -46,7 +47,7 @@ export const Knacks = {
   },
   knNearest(u) { let best = null, d = Infinity; for (const v of this.units) if (v.alive && !v.stowed && !v.prop && this.hostile(u, v) && near(u, v) < d) { best = v; d = near(u, v); } return best; },
   knMates(u, r = REACH) { return this.units.filter((v) => v !== u && v.alive && !v.stowed && v.side === u.side && near(u, v) <= r); },
-  knPower(u, n) { return Math.max(1, Math.round((this.arBest(u) * 0.85 + (u.lvl || 1) * 0.25) * n / 100)); },
+  knPower(u, n) { return Math.max(1, Math.round((this.arBest(u) * 0.85 + (u.lvl || 1) * 0.25) * n / 100 * (1 + this.trainOf(u, BEST)))); }, // (harm only)
   // Does what K says; false if nothing came of it. ctx: { foe, mate, corpse, ab }
   knDo(u, K, ctx) {
     this.knBusy = (this.knBusy || 0) + 1;

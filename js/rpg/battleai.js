@@ -62,7 +62,7 @@ export const BattleAI = {
   // blow, main hand only).
   plainHit(a, t) {
     const [lo, hi] = a.s.dmg;
-    const phys = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * (1 + (a.s.atkPct || 0)) * 20 / (20 + Math.max(0, t.s.def)) * Math.max(0, t.resist?.[a.s.dtype] ?? 1);
+    const phys = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * (1 + (a.s.atkPct || 0)) * (1 + (a.s.train?.hit || 0)) * 20 / (20 + Math.max(0, t.s.def)) * Math.max(0, t.resist?.[a.s.dtype] ?? 1);
     const hit = clamp(a.s.acc - t.s.eva, 5, 98) / 100;
     const v = phys * hit * (1 + (a.s.crit || 0) / 100 * ((a.s.critMult || 1.5) - 1));
     return (t.s.nullify && a.lvl < t.s.nullify ? v * 0.1 : v) * (a.foeK || 1) * this.ramp; // a foe the world's difficulty made harder (or softer)
@@ -84,14 +84,14 @@ export const BattleAI = {
       const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((a.castL ?? a.lvl) - 1) / 4), 1, 5) : ab.hits || 1;
       let v;
       let spell = false;
-      if (ab.stat) { v = ((ab.base || 0) + ab.power * (a.s[ab.stat] || 0)) * 22 / (22 + t.s.mdef) * 0.9 * hits * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype); spell = ab.sure ? 'sure' : true; }
+      if (ab.stat) { v = ((ab.base || 0) + ab.power * (a.s[ab.stat] || 0)) * 22 / (22 + t.s.mdef) * 0.9 * hits * (1 + this.trainOf(a, ab)) * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype); spell = ab.sure ? 'sure' : true; }
       else if (ab.kind === 'melee' || ab.kind === 'ranged') {
         // a weapon art: only one it could use now (SP, cooldown, a once-a-battle art not yet spent, the right weapon)
         if ((ab.sp || 0) > a.sp || a.cds?.[id] > 0 || (ab.uses && (a.uses?.[id] || 0) >= ab.uses) || ab.superTier) continue;
         if (a.kind === 'char' && this.gearNeeds?.(a, ab.requires)) continue;
         const def = Math.max(0, t.s.def) * (1 - Math.min(1, (ab.ignoreDef || 0) + (a.s.ignoreDef || 0)));
         const hit = ab.sure ? 1 : clamp(a.s.acc + (ab.acc || 0) - t.s.eva, 5, 98) / 100;
-        v = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * ab.power * (1 + (a.s.atkPct || 0)) * 20 / (20 + def) * hit * crit(ab.critBonus || 0) * hits * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype);
+        v = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * ab.power * (1 + (a.s.atkPct || 0)) * (1 + (a.s.train?.hit || 0)) * 20 / (20 + def) * hit * crit(ab.critBonus || 0) * hits * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype);
         if (t.s.nullify && a.lvl < t.s.nullify) v *= 0.1;
       } else continue;
       if (v > best) { best = v; if (out) { out.spell = spell; out.id = id; } }
@@ -667,7 +667,7 @@ export const BattleAI = {
           const fx = this.healEffect(ab, f, u), foe = this.hostile(u, f);
           if (fx === 'harm') { // positive energy on the undead, or negative energy on the living
             if (!foe) { s -= 12 + amt; continue; }
-            const dmg = amt * Math.max(0, f.resist?.[ab.energy === 'negative' ? 'negative' : 'holy'] ?? 1);
+            const dmg = amt * (1 + this.trainOf(u, ab)) * Math.max(0, f.resist?.[ab.energy === 'negative' ? 'negative' : 'holy'] ?? 1);
             s += Math.min(dmg, f.hp) + (dmg >= f.hp ? 12 + this.dps(f) * 2 : 0);
             for (const [sid, ch, turns, val] of ab.harmStatus || []) s += this.statusValue(u, f, sid, ch, turns, val, C, ab);
             continue;

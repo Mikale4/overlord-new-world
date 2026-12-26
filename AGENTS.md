@@ -126,6 +126,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Points spent on the main stat add damage (#402).** Owner: "it feels like con points is better for everyone, no?" and, asked, "yes, make main stats give more
+  damage". On Auto at level 88-100, all points in Constitution beat all points in the main stat in most fights. character.js `TRAIN` (3% a point, Dexterity 2%),
+  `pointsIn(c)` (attrs less `born`/`baseAttrs`/`guessBorn`), `derived().train` by power (`hit`, `matk`, `natk`, `heal`, `pres`, `worship`, `tatk`; the off hand has its
+  own); `u.s.train` in battle, read by combat.js `trainOf(u, ab)` in `attackCalc`, in healing that harms, and in `knPower`. battleai.js counts it. `attrGain().train`
+  carries it to monsters in service, whose own bodies strike by the better of Strength and Dexterity again (since the overhaul bare hands meant Dexterity alone,
+  so Strength points on Hamsuke did nothing). Harm only: HP, healing amounts and `landOdds` untouched. Monsters, the Tomb's among them, get nothing for it: a strong party can now
+  sometimes beat Ainz's ladder team, and the owner said that is fine ("i never said to make them unbeatable, only to make them at their strongest").
+  Tests: train.test.mjs.
 - **A weapon skill carries the off-hand weapon's effects too (#401).** Owner: "do off-hand weapons not trigger their on-hit affixes effects? ive been playing with
   aisha for a while and it feels like none of her off hand weapon affixes trigger at all". They rolled only on the second blow of a plain Attack, and Auto (and any
   level-100 player) hardly ever makes one: 8 of about 1,000 landed shots. combat.js `offhandRiders`: each hit of a weapon skill also carries the off hand's added damage and

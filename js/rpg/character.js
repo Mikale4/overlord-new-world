@@ -512,6 +512,16 @@ export function healPower(d, A) {
   if (A.school === 'song') return d.pres ?? d.matk ?? 0;
   return d.matk || 0;
 }
+// What attribute points do for harm (#402; the owner's rule: "make main stats give more damage"): every point someone has
+// spent on the attribute a blow or a spell works with makes all the harm they do with it TRAIN stronger, on top of what
+// the attribute itself gives. A point of Constitution is worth its owner's level in HP every other point, so without
+// this it was the best place for everyone's points. Only points spent count: not what they began with (c.born), what
+// their classes grow in them, or their gear. Harm only: mending, MP and the odds of a debuff are as they were.
+export const TRAIN = { str: 0.03, dex: 0.02, int: 0.03, wis: 0.03, cha: 0.03 };
+export function pointsIn(c) {
+  const b = c.born || c.baseAttrs || guessBorn(c);
+  return Object.fromEntries(ATTRS.map((a) => [a, Math.max(0, (c.attrs[a] || 0) - (b[a] ?? c.attrs[a] ?? 0))]));
+}
 export function derived(c, ctx = {}) {
   const race = RACES[c.race] || RACES.human;
   const A = effAttrs(c);
@@ -542,8 +552,15 @@ export function derived(c, ctx = {}) {
   const mindBlade = !!W.sword && swordMind(c); // a sword in Rimuru's hands: Intelligence aims it and decides how hard it bites
   // under the class tree every kind says what its damage uses (data/items.js WEAPON_STATS), and a job may swing a kind
   // with its own attribute instead (rpg/tree.js handStat)
-  const hands = OVERHAUL ? handStat(c, W.kind) : null;
+  const pts = pointsIn(c), betterOf = (a, b) => mod(A[a]) - mod(A[b]) || pts[a] - pts[b];
+  // (a monster in your service strikes with its own body: by its Strength or its Dexterity, whichever is the higher)
+  const hands = c.monster && W.unarmed ? (betterOf('str', 'dex') > 0 ? 'str' : 'dex') : OVERHAUL ? handStat(c, W.kind) : null;
   const kindMod = (X, k) => (hands && X === W ? mod(A[hands]) : k ? mod(A[k]) : X.stat ? X.stat.reduce((n, a) => n + mod(A[a]), 0) / X.stat.length : null);
+  // which attributes those are, for what the points spent on them add (TRAIN)
+  const trainFor = (as) => as.reduce((n, a) => n + pts[a] * (TRAIN[a] || 0), 0);
+  const castAttr = cast.arcane > 0 && (cast.divine + cast.nature <= 0 || mod(A.int) >= mod(A.wis)) ? 'int' : cast.divine + cast.nature > 0 || mod(A.wis) > mod(A.int) ? 'wis' : 'int';
+  const strDex = mod(A.dex) > mod(A.str) ? 'dex' : 'str';
+  const hitAttrs = mindBlade ? ['int'] : w.instrument ? ['cha'] : W.stat ? (hands ? [hands] : W.stat) : W.brew || w.kind === 'staff' ? ['int'] : W.magic ? [castAttr] : W.ranged ? ['dex'] : finesse ? [strDex] : ['str'];
   const statMod = mindBlade ? mod(A.int) : w.instrument ? mod(A.cha) : W.stat ? kindMod(W) : w.instrument ? mod(A.cha) : W.brew || w.kind === 'staff' ? mod(A.int) : W.magic ? castMod : W.ranged ? mod(A.dex) : finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
 
   // Armour proficiency
@@ -644,11 +661,13 @@ export function derived(c, ctx = {}) {
       crit: crit - (W.crit || 0) + (OW.crit || 0), critMult: (OW.critMult || 1.5) + (race.critDmg || 0),
       range: (OW.range || 1) + (OW.ranged ? P('range') : 0), ranged: !!OW.ranged, both: !!OW.both, gun: !!OW.gun, pierce: OW.pierce || 0,
       extra: offW.extra || null, onHit: offW.onHit || null, onHits: AF.onHitsOf(offW), prof: oProf, master,
+      train: trainFor(OW.sword && swordMind(c) ? ['int'] : OW.stat ? (oHands ? [oHands] : OW.stat) : OW.ranged ? ['dex'] : OW.finesse ? [strDex] : ['str']),
       saviorK: offW.savior ? saviorMul(c) : 1, // World Savior in the off hand: what it has grown to (hitDamage)
     };
   }
+  const train = { hit: trainFor(hitAttrs), matk: trainFor(['int']), natk: trainFor(['wis']), heal: trainFor(['wis']), pres: trainFor(['cha']), worship: trainFor(['wis', 'cha']), tatk: trainFor(['int', 'dex']) };
   return {
-    L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8) + slipMove, slipMove, speed,
+    train, pts, hitAttrs, L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8) + slipMove, slipMove, speed,
     weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, both: !!W.both, gun: !!W.gun, pierce: W.pierce || 0,
     atkFlat, atkPct, matk, natk, heal, patk, pres, worship, tatk, wor, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
     dmgTypePct, bane, traits, traitN, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), immortal: P('immortal') > 0 ? 1 : 0, avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null, onHits: AF.onHitsOf(w), brew: w.brewFx || null,
@@ -663,13 +682,13 @@ export function derived(c, ctx = {}) {
 // growth too (data/canon_items.js saviorMul), which multiplies the whole blow in battle (combat.js strikeRoll), for
 // the sheets and previews that show what a blow really does.
 export function hitDamage(d, grown = false) {
-  const k = (1 + (d.atkPct || 0) - (d.sunWeak ? 0.15 : 0)) * (grown ? d.saviorK || 1 : 1);
+  const k = (1 + (d.atkPct || 0) - (d.sunWeak ? 0.15 : 0)) * (1 + (d.train?.hit || 0)) * (grown ? d.saviorK || 1 : 1);
   return [Math.max(1, Math.round((d.dmg[0] + d.atkFlat) * k)), Math.max(1, Math.round((d.dmg[1] + d.atkFlat) * k))];
 }
 // The off-hand weapon's blow as the sheet shows it (null with no weapon in the off hand)
 export function offHit(d, grown = false) {
   const o = d.offhand;
-  return o ? { name: o.name, dmg: hitDamage({ ...d, dmg: o.dmg, atkFlat: o.atkFlat, saviorK: o.saviorK }, grown), dtype: o.dtype, acc: o.acc, crit: o.crit, grownK: grown ? o.saviorK || 1 : 1 } : null;
+  return o ? { name: o.name, dmg: hitDamage({ ...d, dmg: o.dmg, atkFlat: o.atkFlat, saviorK: o.saviorK, train: { hit: o.train } }, grown), dtype: o.dtype, acc: o.acc, crit: o.crit, grownK: grown ? o.saviorK || 1 : 1 } : null;
 }
 // The stats the character sheet lists, with how to show a change in each.
 export const SHEET_STATS = [
@@ -1511,8 +1530,9 @@ export function spendAttr(c, a) {
 export function attrGain(c) {
   if (!c.monster) return null;
   const d = derived(c), d0 = derived({ ...c, attrs: c.baseAttrs || c.attrs, traits: [] });
-  const h = hitDamage(d), h0 = hitDamage(d0), r = (x) => Math.round(x * 10) / 10;
-  const g = { maxHp: d.maxHp - d0.maxHp, maxSp: d.maxSp - d0.maxSp, hit: Math.round((h[0] + h[1] - h0[0] - h0[1]) / 2),
+  const h = hitDamage({ ...d, train: null }), h0 = hitDamage({ ...d0, train: null }), r = (x) => Math.round(x * 10) / 10;
+  // (train: what the points spent on Strength, or Dexterity, make of every blow of its own body: TRAIN)
+  const g = { maxHp: d.maxHp - d0.maxHp, maxSp: d.maxSp - d0.maxSp, hit: Math.round((h[0] + h[1] - h0[0] - h0[1]) / 2), train: r(d.train.hit * 100) / 100,
     def: r(d.def - d0.def), mdef: r(d.mdef - d0.mdef), acc: r(d.acc - d0.acc), eva: r(d.eva - d0.eva), crit: r(d.crit - d0.crit),
     fort: r(d.fort - d0.fort), patk: r(d.patk - d0.patk), pres: r(d.pres - d0.pres), speed: r(d.speed - d0.speed) };
   return Object.values(g).some((v) => v) ? g : null;
@@ -1525,7 +1545,7 @@ const GEAR_NUM = ['def', 'mdef', 'acc', 'eva', 'crit', 'critMult', 'fort', 'patk
 export function gearGain(c) {
   if (!c?.monster || !wearsGear(c) || !Object.values(c.equip || {}).some(Boolean)) return null;
   const d = derived(c), d0 = derived({ ...c, equip: Object.fromEntries(Object.keys(c.equip).map((k) => [k, null])) });
-  const h = hitDamage(d), h0 = hitDamage(d0), r = (x) => Math.round(x * 100) / 100;
+  const h = hitDamage({ ...d, train: null }), h0 = hitDamage({ ...d0, train: null }), r = (x) => Math.round(x * 100) / 100;
   const g = { maxHp: d.maxHp - d0.maxHp, maxMp: d.maxMp - d0.maxMp, maxSp: d.maxSp - d0.maxSp, hit: Math.round((h[0] + h[1] - h0[0] - h0[1]) / 2), num: {}, resist: {}, immune: [] };
   for (const k of GEAR_NUM) { const v = r((d[k] || 0) - (d0[k] || 0)); if (v) g.num[k] = v; }
   for (const [k, b] of Object.entries(d.resist || {})) { const a = d0.resist?.[k] ?? 1; if (b !== a) g.resist[k] = a > 0 && b > 0 ? { mul: b / a } : { set: b }; }

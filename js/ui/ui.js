@@ -600,7 +600,8 @@ export class UI {
       <p class="muted">Each level you choose a class. Advanced classes (Knight, Paladin, Assassin, Necromancer, Sword Master and others) open when you meet their requirements. You can mix classes freely.</p></div>`;
     if (st.step === 3) body = `<p>Points left: <b>${left}</b> (each attribute 8–${CH.ATTR_MAX_CREATION} before racial modifiers)</p>
       <table class="attrs">${CH.ATTRS.map((a) => { const m = race.attr[a] || 0; const v = st.attrs[a] + m; return `<tr><td>${CH.ATTR_NAMES[a]}</td><td><button class="sbtn" data-dec="${a}">−</button></td><td class="num">${st.attrs[a]}${m ? `<small>${m > 0 ? '+' : ''}${m}</small>` : ''} = <b>${v}</b></td><td><button class="sbtn" data-inc="${a}">+</button></td><td class="muted">mod ${CH.mod(v) >= 0 ? '+' : ''}${CH.mod(v)}</td></tr>`; }).join('')}</table>
-      <p class="muted"><b>Strength:</b> melee damage; forcing locks, facing people down. <b>Dexterity:</b> bow and gun damage, accuracy, evasion, critical chance, turn speed (and a monk's Unarmoured Discipline). <b>Constitution:</b> HP, stamina, a little defence, and fortitude (stun, poison, bleeding, rooting, blinding and slowing land on you less often). <b>Intelligence:</b> arcane magic and its MP; the damage of a staff. <b>Wisdom:</b> divine and nature magic and their MP; magic defence (less damage from spells, and fear, charm and sleep land on you less often); spotting traps; insight. <b>Charisma:</b> prices, persuasion; in battle, the force of the fear, charm and taunts you put on foes, a bard's songs, and the damage of a bard's instrument. Defence, fortitude and magic defence count only a positive modifier: 8 gives the same as 10.</p>`;
+      <p class="muted"><b>Strength:</b> melee damage; forcing locks, facing people down. <b>Dexterity:</b> bow and gun damage, accuracy, evasion, critical chance, turn speed (and a monk's Unarmoured Discipline). <b>Constitution:</b> HP, stamina, a little defence, and fortitude (stun, poison, bleeding, rooting, blinding and slowing land on you less often). <b>Intelligence:</b> arcane magic and its MP; the damage of a staff. <b>Wisdom:</b> divine and nature magic and their MP; magic defence (less damage from spells, and fear, charm and sleep land on you less often); spotting traps; insight. <b>Charisma:</b> prices, persuasion; in battle, the force of the fear, charm and taunts you put on foes, a bard's songs, and the damage of a bard's instrument. Defence, fortitude and magic defence count only a positive modifier: 8 gives the same as 10.</p>
+      <p class="muted"><b>Later on</b> you earn a point every four levels. Each one you spend on the attribute your attacks or spells use makes them deal ${+(CH.TRAIN.str * 100).toFixed(1)}% more damage (Dexterity ${+(CH.TRAIN.dex * 100).toFixed(1)}%), on top of what the attribute gives.</p>`;
     if (st.step === 4) body = `
       ${this.lookRows(st.race, st.sex, st.look)}
       <div class="row"><button class="btn" data-rand>Randomise</button></div><p class="muted">Drag on the preview to turn it.</p>`;
@@ -1268,19 +1269,19 @@ export class UI {
   monsterStats(c, M, mu) {
     const G = CH.attrGain(c) || {};
     const gv = (k, unit = '') => (G[k] ? ` <span class="pbonus" title="From the attribute points you have spent on it, and its personality">(${G[k] > 0 ? '+' : ''}${G[k]}${unit})</span>` : '');
-    const dm = mu.s.dmg.map((x) => Math.round(x));
+    const tr = mu.s.train?.hit || 0, dm = mu.s.dmg.map((x) => Math.round(x * (1 + tr))), pc = (x) => `${+(x * 100).toFixed(1)}%`;
     // (its MP is its kind's: what its spells and auras cost, and they cost the same whatever its attributes)
     return `<table class="stats pairs">
           <tr><td>HP</td><td>${Math.round(mu.hp)}/${mu.maxHp}${gv('maxHp')}</td><td>SP</td><td>${mu.maxSp}${gv('maxSp')}</td></tr>
           ${mu.maxMp ? `<tr><td>MP</td><td>${mu.maxMp}</td><td colspan="2"></td></tr>` : ''}
-          <tr><td>Damage</td><td>${dm[0]}–${dm[1]} ${esc(M.dtype || 'blunt')}${gv('hit')}</td><td>Magic def.</td><td>${Math.round(mu.s.mdef)}${gv('mdef')}</td></tr>
+          <tr><td>Damage</td><td>${dm[0]}–${dm[1]} ${esc(M.dtype || 'blunt')}${gv('hit')}${tr ? ` <span class="pbonus" title="From the points you have spent on the attribute its blows use">(+${pc(tr)})</span>` : ''}</td><td>Magic def.</td><td>${Math.round(mu.s.mdef)}${gv('mdef')}</td></tr>
           <tr><td>Defence</td><td>${Math.round(mu.s.def)}${gv('def')}</td><td>Critical</td><td>${Math.round(mu.s.crit)}%${gv('crit', '%')}</td></tr>
           <tr><td>Accuracy</td><td>${Math.round(mu.s.acc)}${gv('acc')}</td><td>Evasion</td><td>${Math.round(mu.s.eva)}${gv('eva')}</td></tr>
           <tr><td title="How well its attacks stun, bleed and knock down">Technique</td><td>${Math.round(mu.s.patk)}${gv('patk')}</td><td title="Resistance to being stunned, poisoned, knocked down or bled">Fortitude</td><td>${Math.round(mu.s.fort)}${gv('fort')}</td></tr>
           <tr><td title="Terror and taunts: how hard its fear takes hold">Presence</td><td>${Math.round(mu.s.pres)}${gv('pres')}</td><td>Move / Speed</td><td>${mu.s.move} / ${Math.round(mu.s.speed)}${gv('speed')}</td></tr>
         </table>
         <div class="pbox"><b>What an attribute point adds</b> <small>(each attribute counts in steps of two: its modifier, beside it on the left)</small>
-          <div><b>Strength</b> damage and technique (or Dexterity, if that is the higher)</div>
+          <div><b>Strength</b> damage and technique (or Dexterity, if that is the higher), and every point you spend makes its attacks deal ${pc(CH.TRAIN.str)} more damage (Dexterity ${pc(CH.TRAIN.dex)})</div>
           <div><b>Constitution</b> HP (one a point, and ${CH.totalLevel(c)} more each step: one per level), SP, defence, fortitude</div>
           <div><b>Dexterity</b> accuracy, evasion, critical chance, speed and SP</div>
           <div><b>Wisdom</b> magic defence</div>

@@ -15,6 +15,7 @@ export function monsterAllyUnit(c) {
   if (G) {
     u.maxHp = Math.max(1, u.maxHp + G.maxHp); u.maxSp = u.sp = Math.max(0, u.maxSp + G.maxSp);
     u.s.dmg = u.s.dmg.map((x) => Math.max(1, x + G.hit));
+    if (G.train) u.s.train = { hit: G.train };
     for (const k of ['def', 'mdef', 'acc', 'eva', 'crit', 'fort', 'patk', 'pres', 'speed']) u.s[k] = Math.max(0, u.s[k] + G[k]);
   }
   // what its kind makes of each kind of training it has levels in (character.js kindMods, data/raceclass.js): Hamsuke's

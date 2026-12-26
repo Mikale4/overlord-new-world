@@ -88,7 +88,7 @@ export function unitFromChar(c, side, o = {}) {
   const u = {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { both: d.both, atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, tatk: d.tatk || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, onHits: d.onHits, offhand: d.offhand, brew: d.brew || null, art: d.art || null },
+    s: { train: d.train, both: d.both, atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, tatk: d.tatk || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, onHits: d.onHits, offhand: d.offhand, brew: d.brew || null, art: d.art || null },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying || 0, immortal: d.immortal || 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
@@ -1307,7 +1307,7 @@ export class Battle {
       const amt = Math.round(((ab.base || 0) + (ab.power || 0) * (this.spellPower(u, ab) || 0)) * (1 + prac) * (u.mimicSkill === id ? 0.8 : 1) * this.rng.range(0.9, 1.1));
       const fx = this.healEffect(ab, t, u);
       if (fx === 'harm') {
-        this.damage(t, amt, ab.energy === 'negative' ? 'negative' : 'holy', u, { spell: true });
+        this.damage(t, Math.round(amt * (1 + this.trainOf(u, ab))), ab.energy === 'negative' ? 'negative' : 'holy', u, { spell: true });
         if (t.alive) for (const [sid, ch, turns, val] of ab.harmStatus || []) this.applyStatus(u, t, sid, ch, turns, val, ab);
         this.uqRot(u, t, id, false); // a zombie's hand laid on in harm: Rotting Bite (rpg/racial.js HAND_SKILLS)
       } else if (fx === 'heal') {
@@ -1369,7 +1369,7 @@ export class Battle {
   // u's stats with the off-hand weapon in place of the main hand's
   offStats(u) {
     const s = u.s, o = s.offhand;
-    return { ...s, dmg: o.dmg, dtype: o.dtype, acc: o.acc, atkFlat: o.atkFlat, crit: o.crit, critMult: o.critMult, range: o.range, ranged: o.ranged, both: o.both, gun: o.gun, pierce: o.pierce, extra: o.extra, onHit: o.onHit, onHits: o.onHits, offhand: null, brew: null };
+    return { ...s, train: { ...s.train, hit: o.train || 0 }, dmg: o.dmg, dtype: o.dtype, acc: o.acc, atkFlat: o.atkFlat, crit: o.crit, critMult: o.critMult, range: o.range, ranged: o.ranged, both: o.both, gun: o.gun, pierce: o.pierce, extra: o.extra, onHit: o.onHit, onHits: o.onHits, offhand: null, brew: null };
   }
   // What a weapon blow that landed carries besides its damage (u's sheet as it stands: the main hand's, or the off
   // hand's in offhandBlow): Flame Blade's fire, an enchanted weapon's added damage of its kind (data/gear.js extra),
@@ -1594,6 +1594,7 @@ export class Battle {
     mult += this.worshipChorus(u);
     if (ab.school === 'worship' && this.wl?.u === u) mult *= this.wl.k;
     if (ab.lowHp && t.hp < t.maxHp * ab.lowHp.under) mult *= ab.lowHp.mul;
+    mult *= 1 + this.trainOf(u, ab); // the attribute points spent on what it works with
     const hallowed = t.worship && t.wor?.hallowed; // no blow against one at prayer is a critical one
     const critChance = (physical || ab.critBonus) && !hallowed ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) + (offguard ? 10 : 0) + (steady ? 10 : 0) + (drawn ? 20 : 0) + (u.knCrit ? 100 : 0) : u.knCrit && !hallowed ? 100 : 0; // (knCrit: made sure of, rpg/knacks.js)
     return { physical, chance, lo, hi, mult: Math.max(0.1, mult), critChance, critMult: u.s.critMult, flank, dtype, dh, highground, combo, focus, steady, drawn, ambushPct, pierce: shot && u.s.pierce ? u.s.pierce : 0, uqNotes: TK.notes.length || AR.notes.length ? [...(UQ.notes || []), ...TK.notes, ...AR.notes] : UQ.notes };
@@ -1627,7 +1628,7 @@ export class Battle {
           ...(ab.status || []).map(([sid]) => STATUS_NAMES[sid] || sid)].filter(Boolean);
         if (B && this.hostile(u, t)) {
           const hurt = B.harm && (!B.harmTags || B.harmTags.some((g) => t.tags.includes(g)));
-          return hurt ? { harm: Math.round((B.harm.base + B.harm.power * P) * k * this.ramp), notes: [] } : { status: (B.foeStatus || []).map(([sid]) => STATUS_NAMES[sid] || sid), notes: [] };
+          return hurt ? { harm: Math.round((B.harm.base + B.harm.power * P) * k * (1 + this.trainOf(u, { school: 'worship', stat: 'matk' })) * this.ramp), notes: [] } : { status: (B.foeStatus || []).map(([sid]) => STATUS_NAMES[sid] || sid), notes: [] };
         }
         const heal = ab.miracle ? t.maxHp : B?.heal ? Math.round((B.heal.base + B.heal.power * P) * k) : amt;
         if (!heal || (ab.kind !== 'heal' && !B)) return { status: tags, notes: [] };
@@ -1635,10 +1636,10 @@ export class Battle {
       }
       if (ab.kind === 'heal') {
         const amt = Math.round((ab.base || 0) + (ab.power || 0) * (this.spellPower(u, ab) || 0));
-        const fx = this.healEffect(ab, t, u);
+        const fx = this.healEffect(ab, t, u), hurts = amt * (1 + this.trainOf(u, ab));
         if (fx === 'none') return { heal: 0, notes: ['Negative energy cannot mend the living'] };
-        if (fx === 'harm' && ab.energy === 'negative') return { heal: 0, harm: Math.round(amt * this.ramp * Math.max(0, t.resist?.negative ?? 1)), notes: ['Negative energy withers the living'] };
-        return fx === 'harm' ? { heal: 0, harm: Math.round(amt * this.ramp), notes: ['Positive energy burns the undead'] } : { heal: Math.min(amt, t.maxHp - t.hp), over: Math.max(0, amt - (t.maxHp - t.hp)), notes: [...(ab.tkCard ? [`Plays ${ab.tkCard}`] : []), ...(u.traits.has('overheal') && amt > t.maxHp - t.hp ? ['Excess becomes a ward'] : [])] };
+        if (fx === 'harm' && ab.energy === 'negative') return { heal: 0, harm: Math.round(hurts * this.ramp * Math.max(0, t.resist?.negative ?? 1)), notes: ['Negative energy withers the living'] };
+        return fx === 'harm' ? { heal: 0, harm: Math.round(hurts * this.ramp), notes: ['Positive energy burns the undead'] } : { heal: Math.min(amt, t.maxHp - t.hp), over: Math.max(0, amt - (t.maxHp - t.hp)), notes: [...(ab.tkCard ? [`Plays ${ab.tkCard}`] : []), ...(u.traits.has('overheal') && amt > t.maxHp - t.hp ? ['Excess becomes a ward'] : [])] };
       }
       if (!ab.power) { const rf = this.tkReflectOdds(u, t, ab, id); return { status: (ab.status || []).map(([sid, ch]) => `${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`), notes: [...(ab.tkCard ? [`Plays ${ab.tkCard}`] : []), ...(rf ? [`Raincheck: ${Math.round(rf * 100)}% it comes back at you`] : [])] }; }
       const sneak = this.has(u, 'hidden');
@@ -1997,6 +1998,21 @@ export class Battle {
     for (const v of this.units) if (v.alive && v.summoner === t.uid && (v.summonTurns < 90 || v.bound)) { v.alive = false; this.emit({ type: 'vanish', uid: v.uid, text: MONSTERS[v.mid]?.hollow ? `${v.name} falls still, an empty suit of armour with no one to move it.` : `${v.name} vanishes.` }); }
   }
 
+  // What the attribute points u has spent on what ab works with add to the harm it does (character.js TRAIN), read as
+  // spellPower and attackCalc read the power itself: Intelligence for a spell, the weapon's own attribute for a blow.
+  trainOf(u, ab) {
+    const T = u.s.train;
+    if (!T) return 0;
+    const st = ab?.stat;
+    if (st !== 'matk' && st !== 'heal' && st !== 'tatk' && ab?.kind !== 'heal') return T.hit || 0; // (kind heal: mending that burns the undead)
+    if (ab.school === 'trick') return T.tatk || 0;
+    if (ab.school === 'worship') return T.worship || 0;
+    if (ab.best) { const s = u.s, m = this.arBest(u); return (m === s.matk ? T.matk : m === s.natk ? T.natk : m === s.heal ? T.heal : m === s.pres ? T.pres : T.hit) || 0; }
+    if (st === 'heal' || ab.school === 'divine') return T.heal || 0;
+    if (ab.school === 'nature' || ab.school === 'spirit') return T.natk || 0;
+    if (ab.school === 'song') return T.pres || 0;
+    return T.matk || 0;
+  }
   // The power a spell works with: healing power for heals and divine spells, nature power (Wisdom) for nature
   // spells, spell power (Intelligence) for arcane and necromantic ones and for monsters' magic.
   spellPower(u, ab) {

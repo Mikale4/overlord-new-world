@@ -2026,7 +2026,7 @@ export class UI {
       const c = S.companions[id];
       return `<div class="stp-h">${icon('user')} ${esc(c.name)}</div>${c.waitAt ? `<p class="muted">Waiting at ${esc(c.waitAt.place)}${this.nearComp(id) ? '' : ' — go to them to bring them along'}</p>` : ''}
         <div class="pm-more">${c.waitAt ? (this.nearComp(id) ? `<button class="btn" data-follow="${id}">Follow me</button>` : '') : `<button class="btn" data-wait="${id}">Wait here</button>${S.house || (g.city?.estate && g.landManor()) ? `<button class="btn" data-home="${id}">Go home</button>` : ''}`}
-        ${guestJoin(id)}<button class="btn danger" data-dis="${id}">${S.companions[id]?.thrall ? 'Let go (their mind is their own again)' : S.npcs[id]?.guildNPC ? (S.npcs[id].lairNPC ? 'Send to the lair' : 'Send to the guild') : 'Dismiss'}</button></div>`;
+        ${guestJoin(id)}<button class="btn danger" data-dis="${id}">${S.companions[id]?.mission ? 'Send home (the work is left undone)' : S.companions[id]?.thrall ? 'Let go (their mind is their own again)' : S.npcs[id]?.guildNPC ? (S.npcs[id].lairNPC ? 'Send to the lair' : 'Send to the guild') : 'Dismiss'}</button></div>`;
     };
     list.innerHTML = ids.map((id) => {
       const c = id === 'player' ? S.player : S.companions[id];

@@ -204,6 +204,7 @@ export function questProgressText(q, ctx) {
   if (q.kind === 'sound') return q.progress >= T.n ? `Sounded out — report to ${ctx.npcName(q.giver)}` : `${q.progress}/${T.n} people talked with there`;
   if (q.kind === 'scout') return q.progress >= T.n ? `Seen enough — report to ${ctx.npcName(q.giver)}` : `${q.progress}/${T.n} night hours watching the tomb`;
   if (q.kind === 'abroad') return `Carry ${ITEMS[T.item]?.name || 'it'} abroad`;
+  if (q.kind === 'mission') return `Beat the ${T.n} of them in ${q.place}, with ${T.who} at your side`; // work with one of the Tomb's people (game/tombmission.js)
   if (q.kind === 'errand') return `Take it to ${T.name}, on ${T.floorName} of the Tomb`; // game/floor.js: handed over in person
   if (q.kind === 'saga') return q.note || ''; // a story of its own (sim/savior.js): game.js keeps the line up to date
   if (q.kind === 'hunt') return contractText(q); // a guild contract (sim/contracts.js)

@@ -585,7 +585,7 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   | Clementine | Human, Champion, Heroine | Thief; Assassin + Phantom Thief (she stole the Crown of Wisdom); Nightblade | Swordsman, Warrior, **Cleric** (the owner's choice: in *Mass for the Dead* another timeline's Clementine is a saint; 115 levels to choose from, so the player leaves 15 out) |
   | Hamsuke | Magical Beast, Warbeast, Elder Beast | Warrior; Warlord + Berserker; Conqueror (she ruled the south of the forest) | Knight, Martial Artist; or (the owner's word) Martial Artist in the Warrior's place, the whole of it: Monk, Brawler and Grappler, and one of their awakenings. She fights bare-pawed |
   | Zenberu | Lizardman Warrior, Lizardman Champion, Lizardman Elder | Martial Artist; Monk + Brawler; Enlightened One | Warrior, Ranger |
-  | Zaryusu | Lizardman Warrior, Lizardman Champion, Lizardman Elder | Swordsman; Duelist + Samurai; Maestro | Warrior, Ranger |
+  | Zaryusu (review) | Lizardman Warrior, Lizardman Champion, Lizardman Elder | Swordsman; Duelist + Samurai; Maestro | Warrior, Ranger |
   | Hekkeran | Human, Survivor, Immortal | Warrior; Weapon Master + Warlord; Thousand Arms | Swordsman, Thief |
   | Imina | Elf, Wood Elf, Forest Queen | Ranger; Sharpshooter + Beast Tamer; Skypiercer | Thief, Druid |
   | Roberdyck | Human, Champion, Hero | Cleric; Priest + Exorcist; Saint | Knight, Alchemist |

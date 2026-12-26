@@ -17,7 +17,7 @@ import { ROLE_INFO, remember, attitude, scheduleFor, resolveAnchor, withTrust } 
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import { unitFromMonster, unitFromChar } from '../rpg/combat.js';
-import { dayOf, hourOf, HOUR, DAY, fmtDate } from '../sim/time.js';
+import { dayOf, hourOf, HOUR, DAY, fmtDate, fmtClock } from '../sim/time.js';
 import { PLACES } from '../world/geo.js';
 import { RNG, clamp, fmtCoins, hashStr } from '../core/math.js';
 import * as CAR from '../rpg/careers.js';
@@ -49,6 +49,7 @@ import * as CV from './convo.js';
 import * as LR from '../rpg/lair.js';
 import * as MT from './mentortalk.js';
 import * as MIND from './mindcontrol.js';
+import * as MIS from './tombmission.js';
 import { teaches, challengedToday } from '../sim/mentors.js';
 import { lawful, warning } from '../rpg/law.js';
 import { OVERHAUL } from '../data/overhaul.js';
@@ -1046,6 +1047,7 @@ function nazOptions(g, n, ent, opts) {
         { label: N.rank <= 1 ? 'Leave the Tomb\'s service' : 'Leave anyway (you will be hunted)', fn: () => { const r = NZ.leaveService(S); g.journal(r === 'left' ? 'You are no longer a servant of the Great Tomb of Nazarick.' : 'You walked away from the Great Tomb of Nazarick. It will not let that go.', true); return null; } },
         back] }) });
     }
+    opts.push(...MIS.options(g, { id: 'lupusregina', name: n.name, n }, { ent, back: () => npcMenu(g, n, ent) }));
     if (NZ.folkKnown(S).length) opts.push({ label: 'Tell me about the Tomb\'s people.', fn: () => folkMenu(g, n, ent) });
     if (N.stance === 'servant') opts.push({ label: 'Could the Tomb do me a favour?', fn: () => favourMenu(g, n, ent) });
     if (NZ.friendly(S)) opts.push({ label: 'Tell me about the Supreme Beings.', fn: () => supremeTalk(g, n, ent) });
@@ -1090,6 +1092,7 @@ function supremeTalk(g, n, ent, page = 0) {
 function guardiansToday(g, n, ent) {
   const t = g.S.t, A = g.S.arcsDone, line = (id) => {
     if (NZ.isMinded(g.S, id)) return `${GUARDIAN_DAYS[id].name}: missing. Nobody has seen them since they were last on their floor, and nobody is saying so out loud.`;
+    if (NZ.onMission(g.S, id, t)) return `${GUARDIAN_DAYS[id].name}: out on a piece of work, and expected back when it is done.`;
     if (NZ.isFallen(g.S, id, t)) return `${GUARDIAN_DAYS[id].name}: dead, until Lord Ainz raises them again.`;
     const w = namedAt(id, t, A), here = ninthNow(id, t, A); return `${GUARDIAN_DAYS[id].name}: ${orderWords(id, t, A)}\n   ${here || `Now: ${w[0]}, ${w[1]}.`}`;
   };
@@ -1800,10 +1803,25 @@ function controlled(g, id, text = null) {
     opts,
   };
 }
+// One of the Tomb's people, out on a piece of work with you (game/tombmission.js).
+function atWork(g, id) {
+  const S = g.S, c = S.companions[id], d = CH.derived(c), n = S.npcs[id], rec = n?.alive ? n : CV.talkRec(S, id, c.name), q = S.quests.find((x) => x.id === c.mission.q), back = () => atWork(g, id), opts = [];
+  if (CV.hasTalk(g, rec)) talkOpt(g, rec, opts, { label: 'Back', fn: back });
+  if (q && !g.tomb && !g.city && !S.abroad && Math.hypot(g.player.body.pos.x - q.spawn.x, g.player.body.pos.z - q.spawn.z) > 90) opts.push({ label: 'Go there now, through a Gate', fn: () => { MIS.gate(g, q); return null; } });
+  opts.push({ label: `In battle: ${c.tactic === 'manual' ? 'I give the orders' : 'act on your own'} (switch)`, fn: () => { c.tactic = c.tactic === 'manual' ? 'auto' : 'manual'; return back(); } });
+  opts.push({ label: 'Go home. We are not doing this.', fn: () => ({ who: c.name, text: `Send ${c.name} home? The work is left undone, and ${c.name} will trust you less for it.`, opts: [{ label: 'Yes, send them home', fn: () => { g.dismiss(id); return null; } }, { label: 'No', fn: back }] }) });
+  opts.push(bye('Let\'s keep moving'));
+  return {
+    who: c.name, sub: withTrust(S, rec, `${RACES[c.race].name} · Lv ${CH.totalLevel(c)} · With you for a piece of work`),
+    text: `HP ${Math.round(c.hp)}/${d.maxHp} · MP ${Math.round(c.mp)}/${d.maxMp}.${q ? `\n\n${q.title}: ${q.desc} (In ${q.place}, by ${fmtDate(q.deadline)}, ${fmtClock(q.deadline)}.)` : ''}`,
+    opts,
+  };
+}
 function companion(g, id) {
   const S = g.S, c = S.companions[id];
   if (!c) return { who: '?', text: '', opts: [bye()] };
   if (c.thrall) return controlled(g, id);
+  if (c.mission) return atWork(g, id);
   const d = CH.derived(c);
   const n = S.npcs[id];
   return {

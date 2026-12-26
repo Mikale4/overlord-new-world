@@ -38,7 +38,7 @@ export const canAsk = (g) => !MC.spent(g.S) && !!wearer(g);
 // Their karma, as the story's own character sheets give it (from memory, not checked against a source).
 const KARMA = { shalltear: -450, cocytus: 50, aura: -100, mare: -100, demiurge: -500, sebas: 300, victim: 1, pandora: -50, yuri: 150, lupusregina: -200, narberal: -400, cz: 100, solution: -400, entoma: -400, pestonya: 200 };
 // ---- the body they fight in as one of yours: { lvl, make() }
-function bodyOf(g, W) {
+export function bodyOf(g, W) { // (also game/tombmission.js)
   const S = g.S, n = W.n, own = (id) => (MONSTERS[id] ? id : null);
   const kind = (mid, lvl, o = {}) => ({ lvl, make: () => MC.asIs({ id: W.id, name: n?.name || W.name, mid, lvl, race: n?.race, sex: n?.sex, look: n?.look, karma: KARMA[W.tomb] ?? n?.karma ?? 0, ...o }) });
   // (whoever travels the world on their own is a whole character already: g.recruit takes them as they are)

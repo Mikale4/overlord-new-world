@@ -497,6 +497,21 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     (Succulent in a maid's dress, as the story has him that night, Zero bare-armed with inked beasts, Davernoch as a
     robed lich); and Tuare remembering you. In the books Climb fights Succulent more than once in this arc; here it
     is the one fight in the lane.
+- **Work with the Tomb's own people** (data/tomb_missions.js, game/tombmission.js; tests/tombmission.test.mjs). Nobody of
+  the Tomb is ever recruited for good. Thirteen of them take you along on a piece of work once they trust you and the
+  Tomb thinks well enough of you: Yuri, CZ, Solution, Entoma, Lupusregina and Sebas (an Agent, 90 favour, and 15 of
+  their own trust), Cocytus, Aura, Mare, Shalltear, Demiurge and Pandora's Actor (a Trusted Agent, 200, and 25), and
+  Albedo (an Honoured Servant, 400, and 40). All of it is from their own menu: inside the Tomb, and for Lupusregina in Carne.
+  - **An hour with them**, once a day each: an hour goes by, and they trust you 4 more. Each order of the Tomb's you
+    carry out also wins 4 of Lupusregina's trust.
+  - **"Is there any work we could do together?"** Two pieces of work each, by turns. They join your party (it needs a
+    free place) and fight as themselves, with their own full powers and at your orders, and the place is marked on the
+    map: go there through a Gate, or by your own way, within two days. The foes' level lies between your party's and
+    theirs. Meanwhile they are off their floor, and whoever is asked for them says so.
+  - **When it is done** they go home through a Gate: 15 or 20 favour, coin, and 8 more trust (3 if they went down on
+    the way to the win). Beaten, out of time or sent home, the work fails for 5 trust. One at a time, once a day each,
+    and not on days when the story has orders for them. They never fight in an arena or on the Ranked Ladder for you.
+  - Narberal is left out: she is on the road as Nabe. The errands are this game's own, not the story's.
 - **Mind Control: the Downfall of Castle and Country out of battle** (rpg/mind.js, game/mindcontrol.js;
   tests/mind.test.mjs). While you, or anyone in your party, wear the dress and its one use is unspent, everyone you
   talk to has one more option: **Mind Control**. Out in the world, in the cities and inside the Tomb.

@@ -291,6 +291,7 @@ export class TombFloor extends Household {
   whereIs(id, who) {
     const w = namedAt(who, this.S.t, this.S.arcsDone), name = FOLK[who]?.name || who, p = this.H.F[id];
     if (NZ.isMinded(this.S, who)) return `${p.name.split(',')[0]} does not answer at once. "${name} is missing," they say at last, very quietly. "Gone from the Tomb, and no word. The master has people looking."`;
+    if (NZ.onMission(this.S, who, this.S.t)) return `"${name} is out," says ${p.name.split(',')[0]}, "on a piece of work, and expected back when it is done."`;
     if (NZ.isFallen(this.S, who, this.S.t)) return `${p.name.split(',')[0]} does not answer at once. "${name} is dead," they say at last, very quietly. "Killed, out in the world. The master will raise ${name} again; he has said so. Until then the floor waits."`;
     if (who === 'gargantua') return '"The Guardian of this floor?" Wick looks out at the dark water a long time. "It stands where it stands. Its business is breaking walls, and there are no walls to break. Not mine to talk about to guests. I keep the lamps."';
     const tail = { cocytus: 'He is not at home to visitors.', demiurge: 'If you need him, you are already in more trouble than I can help you with.', victim: w?.[2]?.id === 'stair' ? 'It is not to be disturbed. It is not strong; that is not why.' : 'You will not meet it. Be glad of that, in the nicest way.', pandora: 'The door stays shut. Logged.' }[who] || '';
@@ -391,7 +392,7 @@ export class TombFloor extends Household {
       { label: `Ask him for a lesson in arms (an hour)${N.cocytusLesson === day ? ' (not again today)' : ''}`, off: N.cocytusLesson === day, fn: () => (N.cocytusLesson === day ? this.v.say('Cocytus', '"TOMORROW."') : lesson()) },
     ];
     this.talkTo(opts, 'cocytus', 'Cocytus', () => this.cocytus(e));
-    opts.push(...this.v.mindOpts(this.v.personOf(e), () => this.cocytus(e)), this.v.attackOpt(this.v.personOf(e)));
+    opts.push(...this.v.workOpts(this.v.personOf(e), () => this.cocytus(e)), ...this.v.mindOpts(this.v.personOf(e), () => this.cocytus(e)), this.v.attackOpt(this.v.personOf(e)));
     opts.push({ label: 'Leave him be', fn: () => null });
     this.v.say('Cocytus', home
       ? `Snowball Earth is colder inside than out. The light comes down white through the layers of the dome, onto racks of weapons round its wall and armour on stands, and in the middle of it all the insect warrior stands perfectly still, in pale blue armour of his own shell, four arms folded. ${ring ? 'When he sees the Ring he goes down on one knee in the snow, all four hands to the floor.' : 'He turns his head to you.'}\n\n"${ring ? 'ONE. WHO. BEARS. THE. RING. IN. MY. HOUSE. WHAT. IS. YOUR. WILL."' : 'A. GUEST. IN. MY. HOUSE." The cold coming off him makes your eyes water. "SPEAK."'}`
@@ -408,7 +409,7 @@ export class TombFloor extends Household {
     ];
     this.talkTo(opts, 'shalltear', 'Shalltear Bloodfallen', () => this.shalltear(e));
     const who = this.v.personOf(e);
-    opts.push(...this.v.mindOpts(who, () => this.shalltear(e)), this.v.attackOpt(who), { label: 'Take your leave', fn: () => null });
+    opts.push(...this.v.workOpts(who, () => this.shalltear(e)), ...this.v.mindOpts(who, () => this.shalltear(e)), this.v.attackOpt(who), { label: 'Take your leave', fn: () => null });
     this.v.say('Shalltear', `Shalltear Bloodfallen is coming down the Great Hall between the tombs with her parasol up, under a roof, as if she were out for the air. ${ring ? 'She sees the Ring on your hand, stops, and sinks into a curtsey. "My. Do forgive me, de arinsu. What may I do for you?"' : 'She looks you over from your boots up, and smiles with her mouth shut. "A guest. On my floors. How brave of you, de arinsu."'}`, opts);
   }
   demiurge(e) {
@@ -419,7 +420,7 @@ export class TombFloor extends Household {
       { label: 'Ask what he thinks of you', fn: () => this.v.say('Demiurge', `"You?" He considers it honestly, which is worse. "${N.rank >= 3 ? 'You have been useful, more than once. That is rarer than you would think, and I do not say it to be kind.' : N.rank >= 1 ? 'Promising. I have a drawer for the promising. Some of them come out of it again.' : 'I have not yet needed to. Do let us keep it so.'}"`) },
     ];
     const who = this.v.personOf(e);
-    opts.push(...this.v.mindOpts(who, () => this.demiurge(e)), this.v.attackOpt(who), { label: 'Leave him to his papers', fn: () => null });
+    opts.push(...this.v.workOpts(who, () => this.demiurge(e)), ...this.v.mindOpts(who, () => this.demiurge(e)), this.v.attackOpt(who), { label: 'Leave him to his papers', fn: () => null });
     this.v.say('Demiurge', `Demiurge is standing at his desk with a pen in his hand, his silver tail moving slowly behind him. ${ring ? 'He sees the Ring, puts the pen down, and bows with one hand to his chest. "How may I be of service?"' : '"Ah. A visitor." He does not put down the pen. "Do sit. Not there."'}`, opts);
   }
 
@@ -469,7 +470,7 @@ export class TombFloor extends Household {
     const L = NZ.naz(S).borrowed;
     if (L) opts.push({ label: `Give back ${ITEMS[L.id].name}`, fn: () => this.giveBack() });
     if (TR.hasPact(S)) opts.push({ label: TR.pactReady(S, S.t) ? 'Today\'s piece of the Treasury (your bargain)' : 'Your bargain (today\'s piece had)', fn: () => this.pactMenu() });
-    opts.push(...this.v.mindOpts(this.v.personOf(e), () => this.pandora(e)));
+    opts.push(...this.v.workOpts(this.v.personOf(e), () => this.pandora(e)), ...this.v.mindOpts(this.v.personOf(e), () => this.pandora(e)));
     opts.push(this.v.hostile ? { label: 'Attack', fight: true, fn: () => this.watchMeets() } : { label: 'Attack', fight: true, fn: () => this.watchAttack() });
     opts.push({ label: 'Leave him to his accounts', fn: () => null });
     this.v.say('Pandora\'s Actor', `The figure in the uniform of dull yellow-brown bows very deep, with a flourish of his cap. His face is a smooth egg with three dark holes in it.${ring ? ' "One who wears the Ring! Welcome, welcome, to the Hall of Arms." Then, quite seriously: "A word, if I may. The Avatara in there strike at anyone who walks among them wearing the Ring. Anyone at all. Leave it with me, and take it back on the way out."' : held ? ' "Your Ring is quite safe with me," he says, patting his breast pocket.' : ' "A guest! How wonderful. Do look round."'}`, opts);
@@ -681,7 +682,7 @@ export class TombFloor extends Household {
       { label: 'Ask where you stand with the Tomb', fn: () => this.v.say('Albedo', `"Let me see." She does not need to look anything up. "${NZ.RANKS[N.rank].name}, with ${N.favor} in favour.${N.rank >= NZ.RANKS.length - 1 ? ' There is no higher standing for one who is not of Nazarick.' : ` ${NZ.RANKS[N.rank + 1].name} is at ${NZ.RANKS[N.rank + 1].favor}.`}" A pause. "Do not let it go to your head."`) },
     ];
     this.talkTo(opts, 'albedo', 'Albedo', () => this.albedo(e));
-    opts.push(...this.v.mindOpts(this.v.personOf(e), () => this.albedo(e)), this.v.attackOpt(this.v.personOf(e)));
+    opts.push(...this.v.workOpts(this.v.personOf(e), () => this.albedo(e)), ...this.v.mindOpts(this.v.personOf(e), () => this.albedo(e)), this.v.attackOpt(this.v.personOf(e)));
     opts.push({ label: 'Bow, and leave her to her work', fn: () => null });
     this.v.say('Albedo', `${ring ? 'Albedo comes down the steps to meet you and curtseys, deeply; her eyes go to the Ring on your hand and stay there a moment too long.' : 'Albedo watches you come up the carpet from the top of the steps. She does not come down.'} "${ring ? 'You honour the Throne Room. ' : ''}Lord Ainz is not here. He is out in the world on his own business, as he so often is now. What do you want?"`, opts);
   }

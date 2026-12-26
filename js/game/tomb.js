@@ -49,6 +49,7 @@ import * as CV from './convo.js';
 import { EVENT_BY_ID } from '../sim/director.js';
 import * as INV from '../rpg/invasion.js';
 import * as MIND from './mindcontrol.js';
+import * as MIS from './tombmission.js';
 import { lookOf } from './household.js';
 
 const C = (v) => (Number.isInteger(v) ? v + 0.5 : v); // a spot on a block stands in its middle
@@ -642,6 +643,13 @@ export class TombVisit {
   mindOpts(who, back = () => null) {
     const o = MIND.mindOption(this.g, MIND.tombWho(this.g, who), { back: () => { back(); return null; } });
     return o ? [{ label: o.label, off: o.off, fn: () => CV.sayConvo((a, b, c) => this.say(a, b, c), o.fn()) }] : [];
+  }
+  // An hour in their company, and work done together (game/tombmission.js), from their menu. busy: asleep, or at a meeting.
+  workOpts(who, back = () => null, busy = false) {
+    if (!who) return [];
+    const W = { ...MIND.tombWho(this.g, who) }, id = W.tomb;
+    return MIS.options(this.g, { id, name: W.name, n: W.n, who }, { back: () => { back(); return null; }, busy })
+      .map((o) => ({ label: o.label, off: o.off, fn: () => CV.sayConvo((a, b, c) => this.say(a, b, c), o.fn()) }));
   }
   // Attacking one of them, from their menu (anyone in the Tomb: a guest too, who is its enemy from then on).
   attackOpt(who) {

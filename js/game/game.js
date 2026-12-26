@@ -117,6 +117,7 @@ import * as MOV from '../rpg/moveover.js';
 import { WAS } from '../data/tree.js';
 import * as MT from './mentortalk.js';
 import * as MIND from './mindcontrol.js';
+import * as MIS from './tombmission.js';
 import { Signs } from './signs.js';
 import { brainJoins } from '../sim/mentorhomes.js';
 import { setStock } from '../data/setplace.js';
@@ -1596,7 +1597,7 @@ export class Game {
     for (const k of this.children()) if (S.lastHomeDay != null && S.lastHomeDay < day - 5) k.aff = Math.max(0, k.aff - 1);
     // companions react to your karma, each by their own lights (data/personality.js)
     for (const id of [...S.party]) {
-      const c = S.companions[id], why = c && !c.thrall && PER.leavesOver(c, S.player.karma);
+      const c = S.companions[id], why = c && !c.thrall && !c.mission && PER.leavesOver(c, S.player.karma);
       if (why) { this.journal(why); this.dismiss(id, true); if (S.made?.[id]?.job === 'fighter') S.made[id].job = null; }
     }
     // a guild member in love with you stays that way
@@ -2543,7 +2544,7 @@ export class Game {
     if (!o.sport) enemies = DF.toughened(enemies, this.S);
     enemies = enemies.map(u => estimate(u, this.S.player, this.S.t));
     // (o.arena: a fight in an arena, where your side goes in fresh)
-    const side = (...a) => (o.arena ? CH.whileFresh(this.partyChars(), () => this.battleAllies(...a)) : this.battleAllies(...a));
+    const side = (...a) => (o.arena ? CH.whileFresh(this.partyChars(), () => this.battleAllies(...a)).filter((u) => !u.ref?.mission) : this.battleAllies(...a));
     const as = o.as ? side().filter((u) => u.uid === o.as).slice(0, 1) : [];
     const r = TH.assess([...(as.length ? as : o.solo ? side().slice(0, 1) : side(undefined, enemies)), ...extraAllies], enemies, this.S.inv, o);
     const own = enemies.filter((u) => !u.joins); // the level shown is of those you face, not who would join them
@@ -2753,6 +2754,7 @@ export class Game {
         for (const p of packs) {
           // Streaming or a co-op refresh can unload the field actor before battle settlement.
           if (res.state === 'victory' && p.contract) this.contractGroupBeaten(p);
+          if (res.state === 'victory' && p.questId) MIS.packBeaten(this, p.questId); // (work with the Tomb's people)
           if (!this.entities.packs.includes(p)) continue;
           if (res.state === 'victory') {
             this.entities.removePack(p);
@@ -2921,7 +2923,7 @@ export class Game {
     // an arena's fight is apart from the world: everyone comes onto the sand fresh (character.js whileFresh), and
     // endBattle leaves them as they were before it
     const apart = !!o.meta?.arena;
-    const side = (...a) => (apart ? CH.whileFresh(this.partyChars(), () => this.battleAllies(...a)) : this.battleAllies(...a));
+    const side = (...a) => (apart ? CH.whileFresh(this.partyChars(), () => this.battleAllies(...a)).filter((u) => !u.ref?.mission) : this.battleAllies(...a)); // (nobody of the Tomb out on work with you fights for a crowd)
     if (apart) for (const J of share) for (const c of J.kit?.chars || []) CH.freshen(c); // (copies, sent by their own game)
     const allies = o.as ? side().filter((u) => u.uid === o.as).slice(0, 1) : o.solo ? side().slice(0, 1) : side(undefined, [...o.enemies, ...(o.coming || [])]);
     if (!allies.length) return null;
@@ -3251,6 +3253,7 @@ export class Game {
     // someone of the story beaten (game/scenes.js yielded: spare them, or not) before whatever comes after the fight
     if (yields.length) this.scenes.yielded(yields, () => battle.onEnd?.(res, battle));
     else if (battle.onEnd) battle.onEnd(res, battle);
+    if (!sport && !pvp && !away && !DF.friendly(battle.meta)) MIS.settle(this, battle, (u) => !theirs(u) && u.side === 'ally'); // the work with one of the Tomb's people: done, or not (game/tombmission.js)
     if (battle.state === 'defeat') this.defeat(battle);
     this.refreshPlayerModel();
     if (this.battle === battle || (battle.coopOf && this.battle === battle.coopOf)) this.battle = null;
@@ -4605,6 +4608,7 @@ export class Game {
   }
   dismiss(id, quiet) {
     const S = this.S;
+    if (S.companions[id]?.mission) { MIS.giveUp(this, id); return; } // (out on work with you, from the Tomb: it ends here)
     if (S.companions[id]?.thrall) { MIND.free(this, id, 'let'); return; } // (let go of, the dress's hold is over: it comes back through here)
     S.party = S.party.filter((x) => x !== id);
     delete S.hires[id];
@@ -4671,6 +4675,7 @@ export class Game {
     const atCamp = near(S.service?.army === 'empire' ? 'empire' : 'kingdom');
     if (atCamp && S.service?.orders?.camp && !S.service.orders.reported) { S.service.orders.reported = S.t; S.service.lastReport = S.t; this.journal(`You report at the war camp on the Katze Plains. ${S.service.army === 'empire' ? 'The Imperial lines are drawn up in perfect order.' : 'Peasant levies sit around cookfires, most of them holding a spear for the first time.'}`, true); }
     if (near('kingdom') && S.title?.levy?.choice === 'serve' && !S.title.levy.reported) { S.title.levy.reported = S.t; this.journal('You present yourself at the war camp with your retinue, as you promised the Crown.', true); }
+    if (this.mode === 'explore') MIS.settle(this); // (work with the Tomb's people whose end was not seen to)
     // military missions: the enemy force shows up when you come close to where it was reported
     for (const q of S.quests) {
       if (!q.spawn || q.state !== 'active' || q.progress >= q.target.n) continue;
@@ -5923,7 +5928,7 @@ export class Game {
   }
   // Who fights, and at what level: your party (or you alone for single combat and the tournament).
   arenaSide(solo = false) {
-    const chars = solo ? [this.S.player] : this.partyChars();
+    const chars = solo ? [this.S.player] : this.partyChars().filter((c) => !c.mission);
     return { L: chars.reduce((a, c) => a + CH.totalLevel(c), 0) / chars.length, P: chars.length, Lsolo: CH.totalLevel(this.S.player) };
   }
   // A fight on the arena's own floor: you walk out onto the sand and your foes come in from the far side. after(res)
@@ -6852,7 +6857,7 @@ export class Game {
     if (R.heat) NZ.addHeat(S, R.heat);
     if (R.karma) CH.addKarma(S.player, R.karma);
     if (q.naz === 'enemy') NZ.naz(S).jobs++;
-    if (q.naz === 'servant') NZ.naz(S).orders++;
+    if (q.naz === 'servant') { NZ.naz(S).orders++; if (S.npcs.lupusregina?.alive) remember(S.npcs.lupusregina, dayOf(S.t), `Carried out an order for the Tomb: "${q.title}"`, { aff: 2, trust: MIS.ORDER_TRUST }); }
     if (R.merit) { CAR.addMerit(S, R.merit); this.journal(`+${R.merit} merit with ${CAR.ARMIES[q.military]?.name || 'the army'}.`); }
     q.state = 'done';
     S.quests = S.quests.filter((x) => x !== q);
@@ -6870,7 +6875,7 @@ export class Game {
     }
     this.journal(`Quest complete: ${q.title}. Reward: ${[R.coin || !(R.pts || R.favor) ? fmtCoins(R.coin || 0) : null, R.pts ? `${R.pts} guild points` : null, R.favor ? `+${R.favor} favour with the Tomb` : null].filter(Boolean).join(', ')}.`, true);
   }
-  failQuest(q, why) { const S = this.S; q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q); this.journal(`Quest failed: ${q.title}. ${why || ''}`); if (q.team && S.teamUp?.q === q.id) this.teamUpEnd('failed'); if (q.kind === 'errand') { NZ.naz(S).favor = Math.max(0, NZ.naz(S).favor - 2); this.journal(`${q.giverName.replace(/^the /, 'The ')} will hear of it (-2 favour with the Tomb).`); } if (q.naz === 'servant') { if (NZ.orderFailed(S) === 'dismissed') this.scenes.nazarickDismissed?.(); } else if (q.naz === 'enemy') { /* the resistance shrugs: there is always more work */ } else if (q.military) { if (S.service?.army === q.military) S.service.merit = Math.max(0, S.service.merit - 3); } else this.factionRep('guild', -2); }
+  failQuest(q, why) { const S = this.S; q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q); this.journal(`Quest failed: ${q.title}. ${why || ''}`); if (q.kind === 'mission') { MIS.failed(this, q); return; } if (q.team && S.teamUp?.q === q.id) this.teamUpEnd('failed'); if (q.kind === 'errand') { NZ.naz(S).favor = Math.max(0, NZ.naz(S).favor - 2); this.journal(`${q.giverName.replace(/^the /, 'The ')} will hear of it (-2 favour with the Tomb).`); } if (q.naz === 'servant') { if (NZ.orderFailed(S) === 'dismissed') this.scenes.nazarickDismissed?.(); } else if (q.naz === 'enemy') { /* the resistance shrugs: there is always more work */ } else if (q.military) { if (S.service?.army === q.military) S.service.merit = Math.max(0, S.service.merit - 3); } else this.factionRep('guild', -2); }
   checkDeadlines() { const S = this.S; for (const q of [...S.quests]) if (q.deadline && S.t > q.deadline && q.state === 'active') this.failQuest(q, 'The deadline passed.'); }
   promote(force) {
     const S = this.S;

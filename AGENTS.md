@@ -126,6 +126,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Missions with the Tomb's people (#406).** Owner: "if you have enough trust with them individually, and if you have enough favor with [Ainz], with the tomb, perhaps
+  you can do missions with them ... I don't think they should be a permanent recruit option for them." data/tomb_missions.js (13 people, two jobs each, `SPOTS`, `POOLS`),
+  game/tombmission.js: `options(g, W, o)` gives the two menu lines (an hour in their company; the work), called by `TombVisit.workOpts` (floors, household) and by
+  `nazOptions` for Lupusregina. `begin` puts `asIs` bodies (rpg/mind.js, `bodyOf`) in the party with `c.mission = { q, id }`; the quest is `kind: 'mission'`; the flag
+  `mission.<id>` holds the time till which they are away (`NZ.onMission`, part of `isFallen`). `settle` runs after every real fight and in `careersPeriodic`;
+  `failQuest` hands to `failed`. `c.mission` is kept out of arenas, `rosterOf` and the karma leavers. Narberal is out (Nabe). In the Tomb `g.city` is set too:
+  test `g.tomb` first. Tests: tests/tombmission.test.mjs.
 - **Zaryusu can be recruited (#405).** Owner: "the lizard man with the frost pain weapon ... I think we should let him become recruitable. He's a traveler anyway ... If
   you have enough favor with [Ainz]". `zaryusuOptions` (game/dialogue.js): favour 90 (Agent) and a guild or lair, before or after the tribes submit; record in
   data/story_recruits.js (`spare`: what they carry instead when their treasure is already yours); the lake's events use `joined()` so nobody waits for him.

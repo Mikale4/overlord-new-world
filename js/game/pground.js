@@ -86,7 +86,8 @@ export const PG_TEAM = 4;
 // people at the guild, at home or in your lair (rpg/lair.js), wherever they are, alive. Not one away with a caravan.
 export function rosterOf(g) {
   const S = g.S, out = [], seen = new Set();
-  const add = (c) => { if (c && !seen.has(c) && !c.caravan) { seen.add(c); out.push(c); } };
+  // (nor one of the Tomb's people, with you only for a piece of work: game/tombmission.js)
+  const add = (c) => { if (c && !seen.has(c) && !c.caravan && !c.mission) { seen.add(c); out.push(c); } };
   const alive = (id) => S.npcs?.[id]?.alive !== false;
   add(S.player);
   for (const id of S.party || []) if (alive(id)) add(S.companions[id]);

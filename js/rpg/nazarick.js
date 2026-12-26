@@ -401,7 +401,9 @@ export function fallen(S, id, now, rng = Math.random) {
 }
 // (or under someone's control, rpg/mind.js: as gone from their floor as if they were)
 export const isMinded = (S, id) => !!S.flags?.['mind.' + id];
-export const isFallen = (S, id, now) => { if (isMinded(S, id)) return true; const f = naz(S).fallen?.[id]; return !!f && now < f.back; };
+// (or out on a piece of work with you: game/tombmission.js)
+export const onMission = (S, id, now) => now < (S.flags?.['mission.' + id] || 0);
+export const isFallen = (S, id, now) => { if (isMinded(S, id) || onMission(S, id, now)) return true; const f = naz(S).fallen?.[id]; return !!f && now < f.back; };
 // those raised since last asked (each told once)
 export function raised(S, now) {
   const out = [];

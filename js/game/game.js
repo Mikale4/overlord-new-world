@@ -7211,7 +7211,7 @@ export class Game {
   // who auto-equip and the gear buttons are for: anyone who can wear a person's gear (character.js wearsGear: goblins,
   // hobgoblins and the like too), but not a golem or other made body
   dressable(c) { return !!c && !c.form && CH.wearsGear(c); }
-  // In the order set in the settings (first in line chooses first); anyone not placed yet comes after, as listed.
+  // In the order set in the settings (it settles who gets a piece that suits two equally); anyone not placed yet comes after, as listed.
   autoSort(list) {
     const order = this.autoCfg().order || [];
     const ix = (c) => { const i = order.indexOf(AG.charKey(c)); return i < 0 ? order.length + list.indexOf(c) : i; };

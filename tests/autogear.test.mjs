@@ -85,7 +85,7 @@ test('auto-equip: upgrades from the pack, one piece in one place, and a second r
   assert.deepEqual(again.rows.map((r) => r.changes.length), again.rows.map(() => 0), 'settled');
 });
 
-test('auto-equip: locked slots, skipped characters, untrained gear, and sharing in order', () => {
+test('auto-equip: locked slots, skipped characters, untrained gear, and sharing', () => {
   const g = makeGame(), S = g.S, c = S.player, A = g.autoCfg();
   const mate = addMate(g, 'brute', 'fighter', { str: 16 }, { main: 'longsword_crude' });
   CH.invAdd(S.inv, 'longsword_steel', 1); CH.invAdd(S.inv, 'banded_iron', 1);
@@ -102,24 +102,116 @@ test('auto-equip: locked slots, skipped characters, untrained gear, and sharing 
   const mage = addMate(g, 'mage', 'mage', { int: 17 });
   p = AG.planEquip([mage], S.inv, A);
   assert.ok(!p.rows[0].changes.some((x) => x.to === 'banded_iron'), 'no untrained armour');
-  // sharing: the sword the player holds goes to whoever is first, if it suits them better
+  // sharing: the sword one of them holds stays with them unless it suits someone else clearly better, whatever the order
   g.autoEquipApply(g.autoEquipPlan());
   A.equip.share = true;
-  A.order = ['brute', 'player'];
-  p = g.autoEquipPlan();
-  assert.equal(p.rows[0].c, mate, 'the order is kept');
-  assert.equal(p.rows[0].to.main, 'longsword_steel', 'the first in line takes the best sword');
-  g.autoEquipApply(p);
-  assert.equal(mate.equip.main, 'longsword_steel');
-  assert.notEqual(c.equip.main, 'longsword_steel');
+  const has = [c, mate].find((x) => x.equip.main === 'longsword_steel');
+  assert.ok(has, 'one of the two fighters has the sword');
+  for (const order of [['brute', 'player'], ['player', 'brute']]) {
+    A.order = order;
+    p = g.autoEquipPlan();
+    assert.equal(p.rows[0].c, order[0] === 'brute' ? mate : c, 'the order is kept');
+    assert.equal(p.rows.find((r) => r.c === has).to.main, 'longsword_steel', 'being first in line takes nobody\'s sword');
+  }
   assert.equal(countAll(g, 'longsword_steel'), 1);
 });
 
-test('sharing never takes a piece off the first in line and leaves the slot bare', () => {
+test('sharing never takes a piece off someone and leaves the slot bare', () => {
   const g = makeGame(), S = g.S, A = g.autoCfg(), a = addMate(g, 'first', 'fighter', { str: 16 }, { main: 'longsword_steel', body: 'banded_iron', cloak: 'feather_cloak', acc1: 'ring_protection' });
   const b = addMate(g, 'second', 'mage', { int: 17 }, { cloak: 'feather_cloak' });
   A.equip.minGain = 50; // (nothing is worth so much: all stay as they are)
   for (const r of AG.planEquip([a, b], S.inv, A, true).rows) { assert.deepEqual(r.changes, [], r.c.id); assert.equal(r.after, r.before); }
+});
+
+// ---- #420: a piece several could use goes to whoever's classes and skills it suits best ----
+const TRADES = {
+  knight: [['jb_knight', 'ja_defender', 'jw_aegis'], { con: 17, str: 16 }], duel: [['jb_swordsman', 'ja_duelist', 'jw_maestro'], { dex: 18, str: 15 }],
+  gun: [['jb_ranger', 'ja_gunner', 'jw_gunslinger'], { dex: 18 }], thief: [['jb_thief', 'ja_assassin', 'jw_nightblade'], { dex: 18 }], axe: [['jb_warrior', 'ja_berserker', 'jw_wrathbringer'], { str: 18 }],
+  mage: [['jb_arcane', 'ja_elemental', 'jw_archmage'], { int: 18 }], seer: [['jb_seer', 'ja_stargazer', 'jw_star_magician'], { int: 17 }], priest: [['jb_cleric', 'ja_priest', 'jw_saint'], { wis: 18 }],
+  bard: [['jb_bard', 'ja_minstrel', 'jw_virtuoso'], { cha: 18 }], druid: [['jb_druid', 'ja_summoner', 'jw_worldcaller'], { wis: 18 }], red: [['jb_red', 'ja_magic_sword', 'jw_runeblade'], { int: 16, dex: 15 }],
+};
+function trade(id, equip = {}) {
+  const [line, attrs] = TRADES[id];
+  const c = CH.newCharacter({ fixedKit: true, id, name: id, sex: 'f', race: 'human', cls: line[0], attrs: { str: 12, dex: 12, con: 12, int: 12, wis: 12, cha: 12, ...attrs } });
+  line.forEach((k, i) => { for (let n = 0; n < 40 && (c.classes[k] || 0) < [15, 10, 5][i]; n++) { c.pendingLevels = 1; CH.addClassLevel(c, k); } assert.equal(c.classes[k], [15, 10, 5][i], k); });
+  c.equip = { ...equip };
+  return c;
+}
+const orders = (l) => l.flatMap((x, i) => (l.length > 1 ? orders([...l.slice(0, i), ...l.slice(i + 1)]).map((r) => [x, ...r]) : [[x]]));
+const kindOf = (id) => ITEMS[id]?.weapon?.kind || ITEMS[id]?.weapon?.vis;
+
+test('best fit: each trade reads as what its skills are, whatever they chose along the way', () => {
+  const want = { knight: 'tank', duel: 'striker', gun: 'archer', thief: 'rogue', axe: 'striker', mage: 'arcanist', seer: 'arcanist', priest: 'healer', bard: 'bard', druid: 'druid', red: 'striker' };
+  for (let i = 0; i < 5; i++) for (const k of Object.keys(TRADES)) {
+    const c = trade(k), p = AG.autoProfile(c);
+    if (k === 'druid' && p === 'healer') { const { share } = AG.buildOf(c); assert.ok(share.heal > share.natk, 'a Druid who chose mostly healing is a healer'); continue; }
+    assert.equal(p, want[k], k);
+  }
+});
+
+test('best fit: one staff, one musket and one tower shield go to the mage, the gunner and the knight, in any order', () => {
+  const A = AG.autoCfg({}), inv = ['archmage_staff', 'musket_orichalcum', 'aegis_dawn'].map((id) => ({ id, n: 1 }));
+  for (const { id } of inv) assert.ok(ITEMS[id], id);
+  for (const l of orders(['knight', 'gun', 'mage'])) {
+    const p = AG.planEquip(l.map((k) => trade(k, k === 'knight' ? { main: 'longsword_steel' } : {})), inv, A, false), at = Object.fromEntries(p.rows.map((r) => [r.c.id, r.to]));
+    assert.equal(at.mage.main, 'archmage_staff', l.join());
+    assert.equal(at.gun.main, 'musket_orichalcum', l.join());
+    assert.equal(at.knight.off, 'aegis_dawn', l.join());
+  }
+});
+
+test('best fit: nobody is handed a weapon their own skills cannot use while there is one they can', () => {
+  const inv = ['moonsilver_kris', 'imperial_gladius', 'musket_orichalcum', 'archmage_staff', 'lute_moonwood', 'greataxe_orichalcum', 'wasp'].map((id) => ({ id, n: 1 }));
+  for (const { id } of inv) assert.ok(ITEMS[id], id);
+  const only = (k) => { const e = AG.planEquip([trade(k)], inv, AG.autoCfg({}), false).rows[0].to; return kindOf(e.main); };
+  assert.equal(only('gun'), 'musket', 'a gunslinger is not given a dagger and a rapier');
+  assert.equal(only('bard'), 'lute');
+  assert.equal(only('axe'), 'greataxe');
+  assert.equal(only('mage'), 'staff');
+});
+
+test('best fit: the plan says who else wanted a piece, and what someone wears stays with them over a trifle', () => {
+  const A = AG.autoCfg({}), two = [trade('mage'), trade('seer')], p = AG.planEquip(two, [{ id: 'white_stone', n: 1 }], A, false);
+  const got = p.rows.find((r) => r.to.acc1 === 'white_stone'), ch = got.changes.find((x) => x.to === 'white_stone');
+  assert.deepEqual(ch.over, two.filter((c) => c !== got.c));
+  // both alike: whoever wears it keeps it, first or last
+  for (const l of [[0, 1], [1, 0]]) {
+    const pair = [trade('mage'), trade('mage', { acc1: 'white_stone' })]; pair[0].id = 'other';
+    const q = AG.planEquip(l.map((i) => pair[i]), [], AG.autoCfg({}), true);
+    assert.ok(q.rows.every((r) => !r.changes.length), 'nothing moves');
+  }
+});
+
+test('best fit: sharing passes a staff from the knight\'s hands to the mage, and settles', () => {
+  const A = AG.autoCfg({}), list = [trade('knight', { main: 'archmage_staff', body: 'archmage_robe' }), trade('mage', { main: 'longsword_steel', body: 'banded_iron' })];
+  const p = AG.planEquip(list, [], A, true), at = Object.fromEntries(p.rows.map((r) => [r.c.id, r.to]));
+  assert.equal(at.mage.main, 'archmage_staff');
+  assert.equal(at.mage.body, 'archmage_robe');
+  assert.equal(at.knight.main, 'longsword_steel');
+  assert.equal(at.knight.body, 'banded_iron');
+  assert.deepEqual(AG.applyEquip(p, []), []);
+  assert.ok(AG.planEquip(list, [], A, true).rows.every((r) => !r.changes.length), 'a second run changes nothing');
+});
+
+test('best fit: a big group sharing loses nothing, doubles nothing, leaves no place bare, and is quick', () => {
+  const ids = ['longsword_steel', 'greatsword_iron', 'chainmail_iron', 'iron_shield', 'banded_iron', 'ring_protection', 'studded_armor', 'gambeson', 'archmage_staff', 'musket_orichalcum', 'lute_moonwood', 'wasp', 'archmage_robe', 'white_stone', 'quicksilver_ring', 'feather_cloak'];
+  const wear = [{ main: 'longsword_steel', off: 'iron_shield', body: 'gambeson' }, { main: 'archmage_staff', body: 'archmage_robe' }, { body: 'studded_armor', cloak: 'feather_cloak' }, { main: 'musket_orichalcum', acc1: 'ring_protection' }, {}];
+  const list = Object.keys(TRADES).concat(Object.keys(TRADES)).map((k, i) => Object.assign(trade(k, wear[i % wear.length]), { id: `${k}${i}` }));
+  const inv = ids.map((id) => ({ id, n: 1 })), count = () => { const n = {}; for (const x of inv) n[x.id] = (n[x.id] || 0) + x.n; for (const c of list) for (const s of CH.SLOTS) if (c.equip[s]) n[c.equip[s]] = (n[c.equip[s]] || 0) + 1; return Object.fromEntries(Object.entries(n).filter(([, k]) => k).sort()); };
+  const before = count(), had = list.map((c) => ({ ...c.equip })), A = AG.autoCfg({}), t = performance.now(), p = AG.planEquip(list, inv, A, true);
+  assert.ok(performance.now() - t < 8000, 'in a moment');
+  assert.deepEqual(AG.applyEquip(p, inv), []);
+  assert.deepEqual(count(), before);
+  list.forEach((c, i) => { for (const s of ['body', 'cloak', 'acc1']) if (had[i][s]) assert.ok(c.equip[s], `${c.id}: ${s}`); });
+  assert.ok(p.rows.reduce((s, r) => s + r.gain, 0) > 0);
+});
+
+test('best fit: Trap Trick is judged by her Trick power and keeps her cards', async () => {
+  const TT = await import('../js/sim/traptrick.js'), c = TT.buildTrapTrick(60);
+  assert.equal(AG.autoProfile(c), 'trickster');
+  assert.ok(AG.weightsFor(AG.autoCfg({}), c).w.tatk > 0);
+  const main = c.equip.main, p = AG.planEquip([c], [{ id: 'moonsilver_kris', n: 1 }, { id: 'archmage_staff', n: 1 }], AG.autoCfg({}), false);
+  assert.equal(p.rows[0].to.main, main);
 });
 
 test('auto-sell: the rules decide, a locked piece is never sold, and the coin is right', () => {

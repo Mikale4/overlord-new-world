@@ -1920,16 +1920,23 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Auto-equip** (in the pack: you, the selected companion, or the whole party; also at shops; and on the Party,
     Followers and Lair tabs, for each one or the whole group). Each character is
     rated on their own character sheet by a **profile**: Striker, Defender, Archer, Skirmisher, Arcane caster,
-    Healer, Nature caster, Bard, Magic swordsman (Rimuru's: spell power, then the blade. A sword, which in his hands
-    aims and strikes with Intelligence, is only changed for a better sword; with a staff, or nothing, he gets whatever is best) or Balanced, chosen from their classes, picked by you, or your own weights on 17
-    measures (weapon damage with accuracy and criticals, defence, magic defence, evasion, HP, MP, spell, nature and
-    healing power, presence, fortitude, move, range, regeneration and drain, resistances, disguise, spell failure in
+    Healer, Nature caster, Bard, Trickster (Trap Trick's: Trick power), Magic swordsman (Rimuru's: spell power, then the blade. A sword, which in his hands
+    aims and strikes with Intelligence, is only changed for a better sword; with a staff, or nothing, he gets whatever is best) or Balanced, chosen from their classes and the
+    skills those have taught them (what each skill draws its strength from, and what it needs in hand), picked by
+    you, or your own weights on 19
+    measures (weapon damage with accuracy and criticals, defence, magic defence, evasion, HP, MP, spell, nature,
+    healing, Trick and Worship power, presence, fortitude, move, range, regeneration and drain, resistances, disguise, spell failure in
     armour). It tries every piece in the pack in every slot, pairs a one-handed weapon with the best shield or
     off-hand weapon, puts a shield away for a two-handed weapon, and goes round until nothing better is left. A
     preview lists every change before anything moves; untick anyone to leave them alone. Settings: the least gain
     worth a swap, untrained weapons and armour allowed or not, keep a disguise, never cursed pieces, locked slots and
-    "leave alone" for each character, the order they choose in, and **sharing**: everything the party wears goes in
-    one pool and the first in line takes the best. Sharing is set apart for the party, your people and the lair.
+    "leave alone" for each character, their order, and **sharing**: everything the party wears goes in one pool and
+    is shared out again. Sharing is set apart for the party, your people and the lair.
+  - **Who gets a piece several could use:** whoever's classes and skills it suits best, not whoever is first in line:
+    a staff goes to the one with the spells for it, a musket to the one whose skills need a gun, a tower shield to the
+    one who holds the line. What someone already wears stays with them unless it suits another clearly better, and
+    nobody is left with an empty place they had filled. The order only settles it when it suits two equally. The
+    preview says who else could have used each piece.
   - **Your people and the lair** draw only on what is loose in your pack and what the others in that group wear:
     nothing the party has on is ever taken for them. Golems and other made bodies, and beasts (Hamsuke, wolves),
     wear nothing, so they are left out, and the window names them. The settings' Characters page lists whichever

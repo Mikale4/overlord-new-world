@@ -127,6 +127,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Auto-equip gives each piece to whoever it suits best (#420).** Owner: "It should go to whoever it fits the best on,
+  according to their current classes build". js/rpg/autogear.js: `buildOf(c)` reads the skills their classes taught
+  (what each draws on, what it needs in hand), `holdOf` how much of that works with what they hold, `autoProfile` and
+  `bent` turn it into weights (new profile Trickster, new measures Trick and Worship power). `planEquip` dresses
+  everyone as if alone, then gives what is wanted twice to the best `fitOf` (TIE 10%, WORN 25% for who has it on; then
+  biggest gain, then order) and the others look again. Nobody is left bare; Rimuru's `spellsword` is as it was. Rows'
+  `changes[].over`: who else wanted it (shown in the window). Tests: tests/autogear.test.mjs "best fit".
 - **The redrawn story figures, checked and mended, Blue Rose with them (#419).** The owner: "Check models for all battle maids, momon, ainz,
   sebas, brain, climb, gazef, clementine, khajiit, swords of darkness group. make sure they visually look correct and
   function correctly (visually) in battle and so on." The designs stay as they are; what was wrong was how they are worn

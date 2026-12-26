@@ -159,12 +159,12 @@ test('auto-equip for your people and the lair never touches the party\'s gear, a
     S.made[id] = { method: 'guild', job: null, types: ['guard', 'laborer'], pending: 0, upkeep: 0 };
     return c;
   };
-  const home1 = mk('hob', 'fighter', { main: 'longsword_steel' }), home2 = mk('ann', 'fighter'), mate = mk('pal', 'fighter', { main: 'greatsword_iron' });
+  const home1 = mk('hob', 'mage', { main: 'longsword_steel' }), home2 = mk('ann', 'fighter'), mate = mk('pal', 'fighter', { main: 'greatsword_iron' });
   S.party.push('pal');
   const grp = g.autoGroup('followers');
   assert.ok(grp.includes(home1) && grp.includes(home2) && !grp.includes(mate) && !grp.includes(S.player), 'your people, not the party');
   assert.ok(g.autoGroup('party').includes(mate) && g.autoGroup('party').includes(S.player));
-  // shared between them: whoever is first in line takes the steel sword
+  // shared between them: the steel sword the mage carries goes to the fighter, whose class it suits (#420)
   const A = g.autoCfg();
   A.order = ['ann', 'hob'];
   const p = g.autoEquipPlan(g.autoSort(grp), 'followers');

@@ -4386,16 +4386,17 @@ export class UI {
     const share = chars.length > 1 && g.autoShare(kind);
     const plan = g.autoEquipPlan(chars, kind);
     const nm = (id) => (id ? `<b style="color:${RARITY_COLOR[ITEMS[id]?.rarity || 'common']}">${esc(ITEMS[id]?.name || id)}</b>` : '<span class="muted">nothing</span>');
+    const wanted = (l) => { const n = [...l].sort((a, b) => !!b.isPlayer - !!a.isPlayer).map((c) => (c.isPlayer ? 'You' : c.name)); return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0]; };
     const rows = plan.rows.map((r) => {
       const k = AG.charKey(r.c);
       return `<div class="qcard">${r.changes.length ? `<label class="chk"><input type="checkbox" data-aep="${esc(k)}" checked> <b>${esc(r.c.isPlayer ? `${r.c.name} (you)` : r.c.name)}</b></label>` : `<b>${esc(r.c.isPlayer ? `${r.c.name} (you)` : r.c.name)}</b>`}
         <small>${esc(this.profileLabel(A, r.c))} · rating ${Math.round(r.before)} → <span class="${r.gain > 0 ? 'up' : ''}">${Math.round(r.after)}</span>${r.gain > 0 ? ` (+${r.gain.toFixed(1)}%)` : ''}</small>
-        ${r.changes.length ? `<table class="icmp autoq"><tr><th>Slot</th><th>Now</th><th>Puts on</th></tr>${r.changes.map((x) => `<tr><td>${esc(CH.SLOT_NAMES[x.slot])}</td><td>${nm(x.from)}</td><td>${nm(x.to)}</td></tr>`).join('')}</table>` : `<p class="muted">Already wearing the best of ${kind === 'party' ? 'what the party has' : 'what is in your pack and on the others here'}, by these settings.</p>`}</div>`;
+        ${r.changes.length ? `<table class="icmp autoq"><tr><th>Slot</th><th>Now</th><th>Puts on</th></tr>${r.changes.map((x) => `<tr><td>${esc(CH.SLOT_NAMES[x.slot])}</td><td>${nm(x.from)}</td><td>${nm(x.to)}${x.over?.length ? ` <small class="muted">${esc(wanted(x.over))} could use it too</small>` : ''}</td></tr>`).join('')}</table>` : `<p class="muted">Already wearing the best of ${kind === 'party' ? 'what the party has' : 'what is in your pack and on the others here'}, by these settings.</p>`}</div>`;
     }).join('') || '<p class="muted">Nobody to dress: beasts and made forms fight in their own bodies, and anyone set to be left alone is left as they are.</p>';
     const out = label ? g.autoLeftOut(kind) : [];
     const any = plan.rows.some((r) => r.changes.length);
     const m = this.open('wide autogear', `<h2>${icon('bag')} Auto-equip <small>${label ? `${esc(label)} · ` : ''}${plan.rows.length} ${plan.rows.length === 1 ? 'character' : 'characters'}</small></h2>
-      <p class="muted">The best gear each can put on from the pack, by what makes them better at what they do (their profile, in the settings). ${share ? 'Gear passes between everyone here: the first in line takes the best.' : chars.length > 1 ? 'Nobody takes what another has on.' : 'Only what is in the pack.'}${kind === 'party' ? '' : ' Nothing your party wears is touched.'} Locked slots, cursed pieces and anyone skipped are left as they are. Untick anyone you want left alone.</p>
+      <p class="muted">The best gear each can put on from the pack, by what makes them better at what they do (their profile, in the settings). ${chars.length > 1 ? 'A piece several could use goes to whoever\'s classes and skills suit it best. ' : ''}${share ? 'What they all wear is shared out again too.' : chars.length > 1 ? 'Nobody takes what another has on.' : 'Only what is in the pack.'}${kind === 'party' ? '' : ' Nothing your party wears is touched.'} Locked slots, cursed pieces and anyone skipped are left as they are. Untick anyone you want left alone.</p>
       ${out.length ? `<p class="muted">Not here: ${out.map((x) => `${esc(x.name)} (${esc(x.why)})`).join(', ')}.</p>` : ''}
       <div class="board">${rows}</div>
       <div class="row"><button class="btn primary" data-aeapply ${any ? '' : 'disabled'}>Put it on</button><button class="btn" data-aeset>Settings…</button><button class="btn" data-aeback>Back</button></div>`, { onClose: back });
@@ -4472,7 +4473,7 @@ export class UI {
       const E = A.equip;
       body = `<p class="muted">How Auto-equip chooses. Each character is rated by their profile (on the Characters tab): the gear that raises that rating most is what goes on.</p>
         <div class="col">${num('equip.minGain', E.minGain, 'Least gain worth a swap (%)', 0, 50, 0.5, 'smaller changes are left alone')}
-        ${chk('equip.share', E.share, 'Pass gear between the party', 'everything the party wears goes in one pool, and whoever is first in line (Characters tab) takes the best')}
+        ${chk('equip.share', E.share, 'Pass gear between the party', 'everything the party wears goes in one pool, and each piece goes to whoever\'s classes and skills suit it best')}
         ${chk('equip.shareFollowers', E.shareFollowers, 'Pass gear between your people (the Followers tab\'s Auto-equip)', 'those at home, at the guild and out working; never what your party wears')}
         ${chk('equip.shareLair', E.shareLair, 'Pass gear between the lair\'s members (the Lair tab\'s Auto-equip)', 'those at the lair; never what your party wears')}
         ${chk('equip.untrainedWeapons', E.untrainedWeapons, 'Allow weapons they are not trained in', '−15 accuracy')}
@@ -4512,7 +4513,7 @@ export class UI {
         ${restockable.length ? `<div class="row"><select data-asnew>${restockable.map((id) => `<option value="${esc(id)}">${esc(ITEMS[id].name)}</option>`).join('')}</select><button class="btn" data-asadd>Add</button></div>` : ''}</div>`;
     } else {
       const opts = [['auto', 'Auto (from classes)'], ...Object.entries(AG.PROFILES).map(([k, P]) => [k, P.name]), ['custom', 'My own weights']];
-      body = `<p class="muted">Each character's profile says what makes them better: a Defender values armour and HP, an Arcane caster spell power and MP. The order is who chooses first when gear is shared and when there is one good piece for two people.${chars ? '' : ' (These are the party with you: the Followers and Lair tabs have their own Auto settings for the people there.)'}</p>
+      body = `<p class="muted">Each character's profile says what makes them better: a Defender values armour and HP, an Arcane caster spell power and MP. A piece several could use goes to whoever it suits best; the order only settles it when it suits two of them equally.${chars ? '' : ' (These are the party with you: the Followers and Lair tabs have their own Auto settings for the people there.)'}</p>
         ${list.length ? '' : '<p class="muted">Nobody here wears gear.</p>'}
         ${list.map((c, i) => {
           const k = AG.charKey(c), cc = AG.charCfg(A, c), P = AG.PROFILES[AG.weightsFor(A, c).id];

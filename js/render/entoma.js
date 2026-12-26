@@ -1,3 +1,4 @@
+import {tailor} from './tailor.js';
 // Entoma Vasilissa Zeta. Coordinates are third-voxels relative to the moving joints.
 import * as T from '../../vendor/three/three.module.min.js';
 const ink=0x21131f, hair=0x57203f, wine=0x853960, shine=0xc2789d, white=0xfff3fb,
@@ -152,8 +153,8 @@ function claw(g,s,outer){
 }
 export function entoma(root,Grid,cached,cell,reveal){
   const ud=root.userData,R=ud.rig;
-  R.body.scale.x *= .88;
-  function part(j,key,draw){
+  const part=tailor(R,meshPart,'entoma',cell);
+  function meshPart(j,key,draw){
     const geo=cached('entoma:'+key,()=>{const g=new Grid();draw(g);return g.geometry(-.5,0,-.5,cell,true);});
     const mesh=new T.Mesh(geo,ud.mat);j.add(mesh);return mesh;
   }

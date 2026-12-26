@@ -1,3 +1,4 @@
+import {brain} from './brain.js';
 import {nabe} from './nabe.js';
 import {king} from './kingForms.js';
 import {entoma} from './entoma.js';
@@ -909,6 +910,11 @@ export function animate(model, dt, state, speed = 1) {
     return;
   }
   const moving = state === 'walk' || state === 'run';
+  if (u.brain) {
+    const drawn = !!act || state === 'ready' || state === 'hit' || (u.brain.battle && moving);
+    u.brain.sword.visible = drawn;
+    u.brain.grip.visible = !drawn;
+  }
   if (u.nabe) u.nabe.pony.rotation.x = .05 + (moving ? .18 + .09*Math.sin(8*t) : .035*Math.sin(2*t));
   const f = state === 'run' ? 12 : 7.5;
   // in a skirt to the floor or to mid-calf, shorter steps and a softer knee, and the skirt swells out front and back with
@@ -925,7 +931,7 @@ export function animate(model, dt, state, speed = 1) {
   R.legL.rotation.z = ride ? 0.36 * (R.mirror ? -1 : 1) : 0; R.legR.rotation.z = ride ? -0.36 * (R.mirror ? -1 : 1) : 0;
   R.hips.position.y = R.legLen * S * (seated || ride ? 0.55 : 1) + (moving ? Math.abs(Math.cos(t * f)) * 0.03 : Math.sin(t * 2) * 0.004);
   let al = -sw * 0.8, ar = sw * 0.8, alz = 0.06, arz = -0.06, tx = moving ? 0.06 : 0, ty = 0, dip = 0, lean = 0, headX = 0;
-  const wpn = HELD_AS[u.weapon] || u.weapon || 'none'; // a standard is carried and swung like a spear; a pair of daggers is a dagger in each hand
+  const wpn = u.brain && !u.brain.sword.visible ? 'none' : HELD_AS[u.weapon] || u.weapon || 'none'; // a standard is carried and swung like a spear; a pair of daggers is a dagger in each hand
   const fists = wpn === 'none' || wpn === 'fist';
   if (state === 'swim') { al = -2.6 + Math.sin(t * 4) * 0.5; ar = -2.6 - Math.sin(t * 4) * 0.5; }
   if (state === 'ready' && !moving) {
@@ -1618,6 +1624,7 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
+  if (name === 'brain') return brain(classicHumanoid({...PRESETS.brain, weapon:'none'}), !!o.battle, Grid, cached, S/4);
   if (name === 'nabe' || name === 'narberal') return nabe(classicHumanoid({race:'human',sex:'f',armor:'cloth',weapon:'none',scale:.9}), name === 'narberal', !!o.battle, Grid, cached, S/4);
   if (['ainz','ainz_unmasked','ainz_warrior','momon'].includes(name)) {
     const spec = {...PRESETS[name], ...o.look};

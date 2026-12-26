@@ -1,3 +1,4 @@
+import {tailor} from './tailor.js';
 // Four costumes on the same joints. Units are quarter blocks, +Z faces forward.
 import {Mesh} from '../../vendor/three/three.module.min.js';
 import {oval, strand} from './voxelShapes.js';
@@ -282,7 +283,8 @@ export function king(root,name,spec,Grid,cached,cell){
   const u=root.userData,R=u.rig,momon=name==='momon',mask=name==='ainz',warrior=name==='ainz_warrior',robed=!warrior&&!momon;
   u.spec=spec;u.weapon=spec.weapon;u.shield=!!spec.shield;u.metal=spec.metal;
   u.height=(momon?125:120)*cell*R.scale;
-  function add(joint,key,draw){
+  const add=tailor(R,meshPart,robed?'robe':momon?'momon':'warrior',cell);
+  function meshPart(joint,key,draw){
     const geo=cached('king:'+name+key,()=>{
       const g=new Grid();draw(g);return g.geometry(-.5,0,-.5,cell,true);
     });
@@ -296,11 +298,9 @@ export function king(root,name,spec,Grid,cached,cell){
   else add(R.hips,'sash',g=>oval(g,black,0,0,0,18,6,11));
   for(const s of sides){
     const arm=s<0?R.armL:R.armR,leg=s<0?R.legL:R.legR,hand=s<0?R.lHand:R.rHand;
-    arm.position.x=s*(robed?31:23)*cell;
-    leg.position.x=s*9*cell;
     if(!robed)add(leg,'leg'+s,g=>limb(g,s,momon,true));
     add(arm,'arm'+s,g=>momon?limb(g,s,true,false):sleeve(g,s,mask,warrior));
-    hand.position.set(momon?0:s*5*cell,-36*cell,(momon?4:21)*cell);
+    hand.position.set(momon?0:s*3*cell,-.2,(momon?3:14)*cell);
     if(robed&&s<0)continue;
     const weapon=add(hand,'item'+s,g=>{
       if(robed)staff(g);
@@ -319,7 +319,8 @@ export function king(root,name,spec,Grid,cached,cell){
       }else blade(g,momon);
     });
     weapon.userData.wfx=s>0?'main':'off';
-    if(momon||warrior&&s>0)weapon.rotation.z=-s*.54;
+    if(momon)weapon.rotation.x=Math.PI/2;
+    if(warrior&&s>0)weapon.rotation.z=-.54;
     if(robed)weapon.rotation.z=-.14;
   }
   return root;

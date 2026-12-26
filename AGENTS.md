@@ -127,7 +127,7 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
-- **The redrawn story figures, checked and mended (#419).** The owner: "Check models for all battle maids, momon, ainz,
+- **The redrawn story figures, checked and mended, Blue Rose with them (#419).** The owner: "Check models for all battle maids, momon, ainz,
   sebas, brain, climb, gazef, clementine, khajiit, swords of darkness group. make sure they visually look correct and
   function correctly (visually) in battle and so on." The designs stay as they are; what was wrong was how they are worn
   and moved. `render/tailor.js` now has the shared parts, and every figure drawn with `tailor` must use them:
@@ -136,7 +136,8 @@ Done, and deployed:
   the cloth swells, no legs through it), `brow` for the front of the skull and `combed` for hair. Hair is a full head of it,
   standing proud of the brow, with a fringe: the owner on a version combed back from the face: "Now you can see their
   scalps ... That looks horrible." In `models.js`: `plantFeet` bends the knees in every stance and blow so the feet stay on
-  the floor (for the detailed people too), and the weapon of someone fallen or asleep lies along the ground. A model's
+  the floor (for the detailed people too), the weapon of someone fallen or asleep lies along the ground, and a long skirt
+  is bent over the lap of anyone sitting (`lapOf`, `sitSkirt`). A model's
   `userData.holdAs` names the stance it fights in and `userData.strike` its plain attack (Nabe casts; her sword stays at
   the belt); `userData.swords { travel, combat }` and `userData.brain` say what is worn and what is drawn.
   Tests: the last ones of `tests/grips.test.mjs`.

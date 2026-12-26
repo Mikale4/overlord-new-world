@@ -1,5 +1,5 @@
 import {Mesh} from '../../vendor/three/three.module.min.js';
-import {tailor} from './tailor.js';
+import {tailor,rightHanded,inSkirt,brow} from './tailor.js';
 import {oval,strand} from './voxelShapes.js';
 const {abs,round:r,sin,sqrt}=Math, sides=[-1,1];
 function band(g,c,y,h,w,d=w){
@@ -16,8 +16,7 @@ function portrait(g,{L,E,G,T,hair,skin,accent,masked}){
   oval(g,E?cloak:hair,0,15,-2,E?16:13,E?17:14,E?16:13);
   oval(g,skin,0,12,3,11,12,10);
   for(let y=0;y<=21;y++){
-    const w=Math.min(10,(G?6:E?5:3)+y);
-    g.box(-w,y,5,w,y,12,skin);
+    brow(g,skin,y,Math.min(10,(G?6:E?5:3)+y));
   }
   if(masked){
     oval(g,ivory,0,12,11,11,12,4);
@@ -37,10 +36,11 @@ function portrait(g,{L,E,G,T,hair,skin,accent,masked}){
     if(G)g.box(-3,4,13,3,4,13,leather);
   }
   if(L||G){
-    band(g,silver,19,G?3:1,13,14);
-    oval(g,silver,0,19,14,2,2,1);g.set(0,19,16,G?ruby:teal);
+    band(g,silver,19,G?3:1,12,14);
+    oval(g,silver,0,19,14,2,2,1);g.set(0,19,15,G?ruby:teal);
   }
   for(const s of sides){
+    if(E)strand(g,cloak,[s*12,24,8,4],[s*13,13,7,4],[s*12.5,2,5,4]);else oval(g,hair,s*10,19,4,4,8,6); // (the temples: hair, or the hood's edge)
     if(E){
       if(masked){
         strand(g,ink,[s*5,11,16],[s*6,6,15],[s*7,3,14]);
@@ -256,12 +256,12 @@ function weapon(g,{L,G,accent}){
 function equip(part,R,u,p){
   if(p.E)return;
   const draw=g=>weapon(g,p),held=part(R.rHand,'held',draw);
-  held.rotation.x=Math.PI/2;held.userData.wfx='main';held.visible=false;
+  held.rotation.set(Math.PI/2,Math.PI/2,0);held.userData.wfx='main';held.visible=false;
   const back=part(R.torso,'back',p.T?g=>{
     band(g,0x213633,6,27,3);band(g,ink,-6,13,1);oval(g,silver,0,-7,0,2);
   }:draw);
-  back.position.set(p.T?.18:.26,p.T?.16:.52,p.L?-.35:-.29);
-  back.rotation.z=p.T?1.88:Math.PI-.5;
+  back.position.set(p.T?-.18:-.26,p.T?.12:.52,p.L?-.33:p.T?-.2:-.26); // the hilt to the right hand
+  back.rotation.z=p.T?-1.88:.5-Math.PI;
   u.swords={travel:[back],combat:[held]};
 }
 export function blueRose(root,id,spec,options,Grid,cached,cell){
@@ -285,13 +285,15 @@ export function blueRose(root,id,spec,options,Grid,cached,cell){
   part(R.torso,'bodice',g=>bodice(g,p));
   if(!G){
     const cloth=part(R.hips,'drape',g=>drape(g,p));
-    if(!E)cloth.rotation.x=-.14;
+    if(E)inSkirt(R,cloth,'long');else cloth.rotation.x=-.14;
   }
   for(const s of sides){
     part(s<0?R.armL:R.armR,'arm'+s,g=>arm(g,s,p));
     part(s<0?R.legL:R.legR,'leg'+s,g=>leg(g,s,p));
   }
   equip(part,R,u,p);
+  if(L)u.holdAs='greatsword';
+  rightHanded(R);
   u.weapon=spec.weapon;u.metal=spec.metal;u.spec=spec;u.height=126*cell*scale;
   return root;
 }

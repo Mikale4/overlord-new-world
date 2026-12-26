@@ -843,6 +843,44 @@ export const SKIRT_STEP = {
   long: { amp: [0.25, 0.3], knee: 0.45, sx: [0.05, 0.12], sz: [0.2, 0.45] },
   dress: { amp: [0.35, 0.4], knee: 0.8, sx: [0.08, 0.1], sz: [0.35, 0.45] },
 };
+// A long skirt on someone sitting down: the cloth goes along the thighs and falls from the knees, instead of the legs
+// coming out through the front of it. Bent once for each skirt and kept beside it.
+const LAPS = new WeakMap(), LAP_TURN = 1.4;
+function lapOf(mesh, top, thigh) {
+  const g = mesh.geometry, key = Math.round(thigh * 1000);
+  if (LAPS.get(g)?.key === key) return LAPS.get(g).lap;
+  const lap = g.clone(), P = lap.attributes.position, step = 0.01, path = [];
+  const ease = (v, a, b) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+  // the line the cloth follows, by how far below the hip it is: [y, z, turn] every centimetre
+  for (let i = 0, y = 0, z = 0; i <= 120; i++) {
+    const d = i * step - 0.1, turn = LAP_TURN * (ease(d, -0.06, 0.08) - ease(d, thigh - 0.06, thigh + 0.08));
+    path.push([y, z, turn]); y -= Math.cos(turn) * step; z += Math.sin(turn) * step;
+  }
+  const y0 = path[10][0], z0 = path[10][1];
+  for (let i = 0; i < P.count; i++) {
+    const d = top - (P.getY(i) + mesh.position.y);
+    if (d <= -0.1) continue;
+    const at = Math.min(119, (d + 0.1) / step), k = Math.floor(at), f = at - k, a = path[k], b = path[k + 1], turn = a[2] + (b[2] - a[2]) * f;
+    const over = ease(d, 0, 0.25), n = (P.getZ(i) + mesh.position.z) * (1 - 0.12 * over) + 0.05 * over; // (over the knees and the shins, not round them)
+    P.setY(i, top + a[0] + (b[0] - a[0]) * f - y0 + n * Math.sin(turn) - mesh.position.y);
+    P.setZ(i, a[1] + (b[1] - a[1]) * f - z0 + n * Math.cos(turn) - mesh.position.z);
+  }
+  P.needsUpdate = true; lap.computeBoundingBox(); lap.computeBoundingSphere();
+  if (lap.attributes.normal && !lap.index) lap.computeVertexNormals();
+  g.addEventListener('dispose', () => lap.dispose());
+  LAPS.set(g, { key, lap });
+  return lap;
+}
+function sitSkirt(R, seated) {
+  if (!!R.lapped === seated || !R.shinL) return;
+  R.lapped = seated;
+  let thigh = 0; for (let o = R.shinL; o && o !== R.legL; o = o.parent) thigh -= o.position.y;
+  const top = R.legL.position.y - R.skirt.position.y;
+  R.skirt.traverse((m) => {
+    if (!m.isMesh) return;
+    if (seated) { m.userData.hang = m.geometry; m.geometry = lapOf(m, top, thigh); } else if (m.userData.hang) { m.geometry = m.userData.hang; m.userData.hang = null; }
+  });
+}
 // what each of these is carried and swung like
 const HELD_AS = { banner: 'spear', twin_dagger: 'dagger', javelin: 'spear', scythe: 'halberd', orb: 'flask', grimoire: 'flask' };
 export function animate(model, dt, state, speed = 1) {
@@ -921,13 +959,13 @@ export function animate(model, dt, state, speed = 1) {
   }
   const moving = state === 'walk' || state === 'run';
   if (u.swords) {
-    const armed=state==='ready'||state==='hit'||!!act||(moving&&!!u.swords.armed);
+    const armed=state==='dead'?!!u.swords.armed:state==='ready'||state==='hit'||!!act||(moving&&!!u.swords.armed); // (someone who falls keeps hold of it)
     u.swords.armed=armed;
     for(const m of u.swords.travel)m.visible=!armed;
     for(const m of u.swords.combat)m.visible=armed;
   }
   if (u.brain) {
-    const drawn = !!act || state === 'ready' || state === 'hit' || (u.brain.battle && moving);
+    const drawn = state === 'dead' ? u.brain.sword.visible : !!act || state === 'ready' || state === 'hit' || (u.brain.battle && moving);
     u.brain.sword.visible = drawn;
     u.brain.grip.visible = !drawn;
   }
@@ -942,6 +980,7 @@ export function animate(model, dt, state, speed = 1) {
   // in the saddle ('ride'): thighs forward and astride the horse's back, knees bent down its flanks
   const ride = state === 'ride';
   const seated = state === 'sit' || state === 'doze'; // 'doze': asleep sitting up (no bed for them tonight)
+  if (R.skirt) sitSkirt(R, seated && !lying);
   R.legL.rotation.x = seated ? -1.4 : ride ? -1.0 : sw;
   R.legR.rotation.x = seated ? -1.4 : ride ? -1.0 : -sw;
   R.legL.rotation.z = ride ? 0.36 * (R.mirror ? -1 : 1) : 0; R.legR.rotation.z = ride ? -0.36 * (R.mirror ? -1 : 1) : 0;

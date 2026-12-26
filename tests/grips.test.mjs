@@ -250,7 +250,7 @@ test('Momon wears his two blades on his back and Brain his katana at the hip unt
 });
 
 // #419: the redrawn story figures (tailor.js) hold, strike and stand like everyone else
-const CAST = ['yuri', 'lupusregina', 'shizu', 'solution', 'narberal', 'entoma', 'nabe', 'sebas', 'momon', 'ainz_warrior', 'brain', 'climb', 'gazef', 'nfirea', 'clementine', 'khajit', 'peter', 'lukrut', 'dyne', 'ninya'];
+const CAST = ['yuri', 'lupusregina', 'shizu', 'solution', 'narberal', 'entoma', 'nabe', 'sebas', 'momon', 'ainz_warrior', 'brain', 'climb', 'gazef', 'nfirea', 'clementine', 'khajit', 'peter', 'lukrut', 'dyne', 'ninya', 'lakyus', 'gagaran', 'evileye', 'tia', 'tina'];
 test('every redrawn figure is right-handed, with elbows and knees that bend', () => {
   for (const id of CAST) {
     const m = presetModel(id, { battle: true }), R = m.userData.rig;
@@ -289,6 +289,19 @@ test('the weapon of someone who has fallen lies along the ground', () => {
     for (let k = 0; k < 60; k++) animate(m, 0.05, 'dead');
     m.updateMatrixWorld(true);
     assert.ok(Math.abs(axis(m.userData.rig.rHand, 0, 0, 1).y) < 0.45, `${id}: flat (${axis(m.userData.rig.rHand, 0, 0, 1).y.toFixed(2)})`);
+  }
+});
+
+test('a long skirt goes over the lap of someone sitting down, and hangs again when they stand', () => {
+  for (const id of ['yuri', 'solution_dress', 'narberal', 'khajit', 'renner', 'fluder']) {
+    const m = presetModel(id, {}), R = m.userData.rig, cloth = [];
+    R.skirt.traverse((c) => { if (c.isMesh) cloth.push(c); });
+    const hang = cloth.map((c) => c.geometry), out = (o) => { m.updateMatrixWorld(true); const b = new THREE.Box3(); o.traverse((c) => { if (c.isMesh) b.expandByObject(c, true); }); return b.max.z; };
+    for (let k = 0; k < 20; k++) animate(m, 0.05, 'sit');
+    const knees = R.shinL.children.filter((c) => c.isMesh).length ? at(R.shinL).z : 0;
+    assert.ok(out(R.skirt) > knees + 0.05, `${id}: the cloth reaches past the knees (${out(R.skirt).toFixed(2)}, ${knees.toFixed(2)})`);
+    animate(m, 0.05, 'idle');
+    cloth.forEach((c, i) => assert.equal(c.geometry, hang[i], `${id}: as it was`));
   }
 });
 

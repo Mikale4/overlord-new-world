@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Battle, unitFromMonster } from '../js/rpg/combat.js';
-import { SUPER_CAP, TURN } from '../js/rpg/tombarts.js';
+import { SUPER_CAP, SUPER_REST, TURN } from '../js/rpg/tombarts.js';
 import { ABILITIES, STATUS_NAMES, STATUS_HELP, abilityFacts } from '../js/data/abilities.js';
 import { MONSTERS, TOMB_OWN } from '../js/data/monsters.js';
 import { TOMB_ABILITIES, TOMB_KITS, TOMB_SUMMONS, TOMB_STATUS_NAMES, CLOCK } from '../js/data/tombkits.js';
@@ -189,7 +189,7 @@ test('Ainz pairs them himself: a party at his feet hears the clock, and does not
   assert.ok(toll >= 5, `the clock in ${toll} of 6`); assert.ok(gone >= 5, `half of them dead in ${gone} of 6`);
 });
 
-test('the hourglass gives super-tier magic back; four of those a battle, and no more', () => {
+test('the hourglass gives super-tier magic back, but not before its wait is over; four of those a battle, and no more', () => {
   const { b, T, f } = fight('ainz', 'troll', 1, { dist: 4 });
   f.maxHp = f.hp = 1e7;
   b.cur = T;
@@ -197,10 +197,34 @@ test('the hourglass gives super-tier magic back; four of those a battle, and no 
   assert.ok(!b.canUse(T, 'fallen_down')); cast();
   assert.ok(b.canUse(T, 'fallen_down'), 'spent');
   T.acted = false; b.act(T, 'cash_hourglass', T.x, T.z);
-  T.cds = {}; assert.ok(!b.canUse(T, 'fallen_down'), 'ready again');
+  T.cds = {}; const r0 = b.round;
+  // (#425) never one straight after another, whichever it is: the hourglass does not shorten the wait
+  for (const id of ['fallen_down', 'pantheon', 'ia_shub_niggurath', 'creation']) assert.match(String(b.canUse(T, id)), /for 5 more rounds/, id);
+  assert.ok(!b.canUse(T, 'reality_slash'), 'the rest of his magic is not held up by it');
+  b.round = r0 + SUPER_REST - 1; assert.match(String(b.canUse(T, 'fallen_down')), /for 1 more round$/);
+  b.round = r0 + SUPER_REST; assert.ok(!b.canUse(T, 'fallen_down'), 'ready again');
   cast(); assert.equal(T.superCast, 2);
+  b.round += SUPER_REST;
   T.superCast = SUPER_CAP; T.uses = {}; T.acted = false;
-  assert.match(String(b.canUse(T, 'fallen_down')), /super-tier/);
+  assert.match(String(b.canUse(T, 'fallen_down')), /super-tier magic today/);
+});
+
+test('left to himself, Ainz never casts super-tier magic twice within the wait, and keeps his hourglass for when it helps (#425)', () => {
+  for (let s = 1; s <= 3; s++) {
+    const { b, T, f } = fight('ainz', 'troll', 1, { dist: 4, seed: s });
+    f.maxHp = f.hp = 1e7; f.immune = [...(f.immune || []), 'death']; // (nor an instant death)
+    T.abilities = T.abilities.filter((id) => id !== 'goal_of_all_life' && !(ABILITIES[id]?.slay && !ABILITIES[id].superTier)); // (or a clock would end it before the wait does)
+    const at = [], glass = [];
+    for (let g = 0; g < 300 && b.state === 'active' && b.round <= 14; g++) {
+      const u = b.next(); if (!u) break;
+      if (u === T) b.runAI(u); else b.endTurn(u, true);
+      for (const e of b.events) if (e.type === 'act' && e.uid === T.uid) { if (ABILITIES[e.ability]?.superTier) at.push(b.round); if (e.ability === 'cash_hourglass') glass.push(b.round); }
+      b.events.length = 0;
+    }
+    assert.ok(at.length >= 2, `he still casts them: rounds ${at}`);
+    at.forEach((r, i) => i && assert.ok(r - at[i - 1] >= SUPER_REST, `rounds ${at}`));
+    if (glass.length) assert.ok(at.includes(glass[0]), `the hourglass in round ${glass}, the magic in ${at}`);
+  }
 });
 
 test('mist, worn-down guard against magic, and locked space', () => {

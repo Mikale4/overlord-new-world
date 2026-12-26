@@ -957,6 +957,7 @@ export class Battle {
     if (ab.uses && (u.uses[id] || 0) >= ab.uses) return 'Already used';
     if (ab.hpCost) { const w = this.arWhy(u, ab); if (w) return w; }
     if (ab.superTier && !this.taSuperLeft(u)) return 'No more super-tier magic today'; // a monster's four a battle (rpg/tombarts.js)
+    if (ab.superTier && this.taSuperWait(u)) return `No super-tier magic for ${this.taSuperWait(u)} more round${this.taSuperWait(u) > 1 ? 's' : ''}`; // and never one straight after another
     if ((ab.blink || ab.teleportBehind) && this.has(u, 'dimlock')) return 'Space is locked';
     if (ab.steal && !ab.power && this.noSteal) return 'Nothing can be stolen here'; // the Ranked Ladder (Mug still hits)
     if (ab.itemCharges && u.ref && chargesLeft(u.ref, ab.itemCharges) <= 0) return 'No charges left';
@@ -1172,7 +1173,7 @@ export class Battle {
       if (ab.cdRounds) { u.cds[id] = ab.cd; (u.cdFrom ||= {})[id] = this.round; } // waits by the battle's rounds, not its user's turns
       else if (ab.cd) u.cds[id] = ab.cd + 1 - encoreCut(u, ab);
       if (ab.uses) u.uses[id] = (u.uses[id] || 0) + 1;
-      if (ab.superTier && u.kind === 'monster') u.superCast = (u.superCast || 0) + 1;
+      if (ab.superTier && u.kind === 'monster') { u.superCast = (u.superCast || 0) + 1; u.superAt = this.round; }
       if (u.knFree && id !== 'attack' && ((ab.mp || 0) || (ab.sp || 0))) { u.knFree = false; u.mp = Math.min(u.maxMp, u.mp + (ab.mp || 0)); u.sp = Math.min(u.maxSp, u.sp + (ab.sp || 0)); } // (rpg/knacks.js: the next one is free)
       if (ab.hpCost || u.s.art) this.arPay(u, id, ab); // a price in blood; a skill that comes free, or ready again (rpg/arts.js)
     }

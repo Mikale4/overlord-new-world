@@ -777,6 +777,7 @@ export class BattleView {
     if (!t || t.side === me || t.side === 'neutral' || !t.alive) return '';
     const out = [];
     if (this.b.sees?.(me)) { const i = this.b.intentOf(t); if (i) out.push(`<div><b>Brain Feast:</b> next turn it means to: ${esc(i.text)}</div>`); }
+    { const w = this.b.taSuperWait?.(t); if (w) out.push(`<div><b>Super-tier magic:</b> none for ${w} more round${w > 1 ? 's' : ''}</div>`); }
     if (this.b.manaSight?.(me)) { const n = this.b.casterTier(t); out.push(`<div><b>Mana Sight:</b> ${n >= 11 ? 'magic beyond the tiers (super-tier)' : n ? `casts up to tier ${n} magic` : 'no magic in it'}</div>`); }
     return out.length ? `<div class="fc-traits">${out.join('')}</div>` : '';
   }

@@ -8,7 +8,7 @@
 //   the Spuit Lance (Shalltear)          drinks with every blow, while she still has it in her hand
 //   The Goal of All Life Is Death (Ainz) the next instant death takes anything (combat.js slayOdds), and whoever it
 //                                        does not kill dies when their clock runs out (CLOCK rounds)
-//   the cash-shop hourglass (Ainz)       the super-tier magic already cast is ready again
+//   the cash-shop hourglass (Ainz)       the super-tier magic already cast can be cast again, once its wait is over
 import { ABILITIES } from '../data/abilities.js';
 import { CLOCK } from '../data/tombkits.js';
 import { isWeaponShot } from './battleai.js';
@@ -24,6 +24,11 @@ export const PAINTED = { fire: { name: 'burning rock, and rivers of fire', statu
 export const PAINTED_ROUNDS = 5;
 // the super-tier spells one monster casts in a battle, however many it knows (in the story, four in a day at level 100)
 export const SUPER_CAP = 4;
+// and how many rounds go by from one of them to the next, whichever it is (#425, the owner: "I dont like how ainz can spam
+// fallen down every single turn"). In the story nobody can cast one after another: a super-tier spell cast leaves the
+// caster's side unable to cast any for a long while, and an hourglass does away with the casting time, not with that wait.
+// Ainz's two against Shalltear are the first and the last of his spells. The number is this game's.
+export const SUPER_REST = 5;
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 
 // The lance drinks only for the one who holds it: set again whenever what she carries changes (a thief, or a piece that
@@ -91,7 +96,7 @@ export const TombArts = {
     if (ab.tombAct === 'hourglass') {
       let n = 0;
       for (const k in u.uses) if (ABILITIES[k]?.superTier && u.uses[k] > 0) { u.uses[k] = 0; n++; }
-      this.emit({ type: 'text', uid: u.uid, text: `${u.name} breaks an hourglass in one hand. ${n ? 'The super-tier magic already spent is ready again.' : 'There was nothing spent for it to give back.'}` });
+      this.emit({ type: 'text', uid: u.uid, text: `${u.name} breaks an hourglass in one hand. ${n ? 'The super-tier magic already spent can be cast once more.' : 'There was nothing spent for it to give back.'}` });
     }
   },
   // Depiction of Nature and Society (data/canon_items.js): the painted world they can bear least, everyone in it who has
@@ -108,13 +113,15 @@ export const TombArts = {
   taShutIn(u) { return !!this.painted && this.round < this.painted.until && this.painted.side !== u.side; },
   // whether u may still cast a super-tier spell
   taSuperLeft(u) { return u.kind !== 'monster' || (u.superCast || 0) < SUPER_CAP; },
+  // how many rounds until u may cast its next one (a monster's; 0: now)
+  taSuperWait(u) { return u.kind !== 'monster' || u.superAt == null ? 0 : Math.max(0, u.superAt + SUPER_REST - this.round); },
   // The battle AI's free arts (they leave the action free, so they are not weighed against it: battleai.js runAI):
-  // the hourglass once Fallen Down is spent and there is still a super-tier spell to cast with it, and the Goal of All
+  // the hourglass once Fallen Down is spent, and the wait after it over, with a super-tier spell still to cast, and the Goal of All
   // Life when an instant death is ready that it would make worth calling.
   taQuick(u) {
     let done = false;
     const can = (id) => u.abilities.includes(id) && !this.canUse(u, id);
-    if (can('cash_hourglass') && u.uses.fallen_down && this.taSuperLeft(u) && this.foesOf(u).length) { this.act(u, 'cash_hourglass', u.x, u.z); done = true; }
+    if (can('cash_hourglass') && u.uses.fallen_down && this.taSuperLeft(u) && !this.taSuperWait(u) && this.foesOf(u).length) { this.act(u, 'cash_hourglass', u.x, u.z); done = true; }
     if (can('goal_of_all_life') && !this.has(u, 'eclipse')) {
       const mv = this.moveRange(u), foes = this.foesOf(u);
       // it kills whoever it touches, now or later, and comes once a battle: worth calling when it would take half of

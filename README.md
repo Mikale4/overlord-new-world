@@ -3627,9 +3627,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       and a Shaman's Ancestors' Watch (left at 1 HP), Paradox, the cat's Nine Lives, a vampire's True Immortality, and
       Intercession while it lasts. Each is spent as it would be by a blow. So do a clock running out, a finishing blow
       and a banishing prayer.
-    - The cash-shop hourglass (free, once: his super-tier spells are ready again), True Dark, Cry of the Banshee, Pantheon, Creation,
-    Pale Riders and an Eternal Death that stay all battle, Dimensional Lock, and two arts of the mobile game. One
-    creature casts at most four super-tier spells a battle.
+    - **Super-tier magic never comes twice in a row (#425).** After one of his super-tier spells (Fallen Down, Pantheon,
+      Creation, Iä Shub-Niggurath) he can cast none of them until five rounds later, and four in a battle at most. In the
+      story it is four in a day, and one cast shuts off the next for a long while. His card in battle says how many rounds
+      are left. The cash-shop hourglass (free, once) lets him cast those he has spent once more; it does not shorten the wait.
+      So he may open with Fallen Down, and use it again late in a long fight, as he does against Shalltear.
+    - True Dark, Cry of the Banshee, Pantheon, Creation, Pale Riders and an Eternal Death that stay all battle,
+      Dimensional Lock, and two arts of the mobile game.
   - **Albedo:** Hermes Trismegistus takes three heavy blows whole (a tenth of her HP or more), while she wears it.
     Counter Arrow and Parry Missile: 20% of the shots at her go back at whoever fired, 25% are knocked aside, bullets
     too. Parry: 25% of melee blows. Aegis, Walls of Jericho, her War Bicorn Lord, and seven arts of the mobile game.

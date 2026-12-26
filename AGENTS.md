@@ -127,6 +127,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Ainz can't cast Fallen Down turn after turn (#425).** Owner: "I dont like how ainz can spam fallen down every single
+  turn. is he able to do that in the anime/light novel?" He could not cast it more than twice, but the hourglass made it
+  ready at once, so it came in rounds 1 and 2 of fights that last three or four. rpg/tombarts.js `SUPER_REST` (5 rounds from
+  one super-tier spell to the next, any of them, for a monster; `taSuperWait`, `u.superAt`), asked in combat.js canUse; the AI
+  keeps the hourglass until the wait is over; the foe card shows the rounds left. The players' own super-tier magic and
+  hourglass item are as they were. Test: tests/tomb_full.test.mjs.
 - **Practice fights (#424).** Owner: "I should be able to practice with my NPCs in their interaction options. Practice
   doesn't leave the loser injured; its not a real bout. I should be able to do this with party members as well. And after
   clicking on practice, there should be a choice of who exactly is included in the practice fight. it doesnt have to be

@@ -146,6 +146,7 @@ test('best fit: each trade reads as what its skills are, whatever they chose alo
   for (let i = 0; i < 5; i++) for (const k of Object.keys(TRADES)) {
     const c = trade(k), p = AG.autoProfile(c);
     if (k === 'druid' && p === 'healer') { const { share } = AG.buildOf(c); assert.ok(share.heal > share.natk, 'a Druid who chose mostly healing is a healer'); continue; }
+    if (k === 'red' && p === 'arcanist') { const { share } = AG.buildOf(c); assert.ok(share.matk > 2 * (share.atk || 0), 'a Magic Swordsman who chose nearly all spells is a caster'); continue; }
     assert.equal(p, want[k], k);
   }
 });
@@ -192,6 +193,21 @@ test('best fit: sharing passes a staff from the knight\'s hands to the mage, and
   assert.equal(at.knight.body, 'banded_iron');
   assert.deepEqual(AG.applyEquip(p, []), []);
   assert.ok(AG.planEquip(list, [], A, true).rows.every((r) => !r.changes.length), 'a second run changes nothing');
+});
+
+test('best fit: two who would each rather have the other\'s armour change, whatever skills they chose', () => {
+  const A = AG.autoCfg({});
+  for (let i = 0; i < 25; i++) { // (the skills are chosen by chance: about one time in four the knight was left in the robe)
+    const list = [trade('knight', { main: 'archmage_staff', body: 'archmage_robe' }), trade('mage', { main: 'longsword_steel', body: 'banded_iron' })];
+    const at = Object.fromEntries(AG.planEquip(list, [], A, true).rows.map((r) => [r.c.id, r.to]));
+    assert.equal(at.mage.body, 'archmage_robe');
+    assert.equal(at.knight.body, 'banded_iron');
+  }
+  // a locked place is never part of it
+  const k = trade('knight', { main: 'archmage_staff', body: 'archmage_robe' }), m = trade('mage', { main: 'longsword_steel', body: 'banded_iron' });
+  AG.charCfg(A, k).locked.body = true;
+  const cfg = AG.planEquip([k, m], [], A, true).rows.find((r) => r.c === k);
+  assert.equal(cfg.to.body, 'archmage_robe');
 });
 
 test('best fit: a big group sharing loses nothing, doubles nothing, leaves no place bare, and is quick', () => {

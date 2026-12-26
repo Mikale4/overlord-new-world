@@ -1614,12 +1614,14 @@ export class UI {
   // gearFor). Identical pieces are one line with how many. What you chose is kept while the game runs.
   packList(body, c) {
     const g = this.g, S = g.S, P = this.pack ||= { cat: 'all', q: '', sort: 'rarity', only: '', open: {} };
-    const A = g.autoCfg(), gear = g.dressable(c) ? AG.gearFor(c, S.inv, A) : new Map(), upAt = Math.max(0.5, A.equip.minGain);
+    // (with the gear in your own chests, which can be put on from here: rpg/homegear.js)
+    const home = g.homeGear();
+    const A = g.autoCfg(), gear = g.dressable(c) ? AG.gearFor(c, home.length ? g.gearPool(home) : S.inv, A) : new Map(), upAt = Math.max(0.5, A.equip.minGain);
     const who = c.isPlayer ? 'you' : c.name;
     const wrap = el('div', 'invlist');
     wrap.innerHTML = `<div class="row packbar"><input type="search" data-pq placeholder="Search the pack" value="${esc(P.q)}">
       <select data-psort>${[['rarity', 'Rarest first'], ['value', 'Most valuable first'], ['level', 'Highest level first'], ['name', 'By name'], ['newest', 'Newest first']].map(([k, n]) => `<option value="${k}" ${P.sort === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
-      <select data-ponly>${[['', 'Everything'], ['usable', `What ${who === 'you' ? 'you' : who} can wear`], ['upgrades', `Better for ${who}`], ['locked', 'Locked'], ['unlocked', 'Not locked']].map(([k, n]) => `<option value="${k}" ${P.only === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <select data-ponly>${[['', 'Everything'], ['usable', `What ${who === 'you' ? 'you' : who} can wear`], ['upgrades', `Better for ${who}`], ...(home.length ? [['home', 'In your chests'], ['carried', 'In your pack']] : []), ['locked', 'Locked'], ['unlocked', 'Not locked']].map(([k, n]) => `<option value="${k}" ${P.only === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       <button class="btn mini" data-pfold="1">Fold all</button><button class="btn mini" data-pfold="0">Open all</button></div>
       <div data-pcats class="row packcats"></div><div data-pbody></div>`;
     body.appendChild(wrap);
@@ -1632,11 +1634,18 @@ export class UI {
       const k = s.col ? `${s.id}|${JSON.stringify(s.col)}` : s.id, L = lines.get(k);
       if (L) { L.n += s.n; L.last = ix; } else lines.set(k, { id: s.id, it, n: s.n, ix, last: ix, col: s.col, name: TL.isClothing(s.id) ? TL.garmentLabel(s.id, s.col) : it.name });
     });
+    home.forEach((x, hx) => {
+      const k = `${x.where}|${x.id}|${x.col ? JSON.stringify(x.col) : ''}`, L = lines.get(k);
+      if (L) L.n += x.n; else lines.set(k, { id: x.id, it: ITEMS[x.id], n: x.n, home: x, hx, last: -1 - hx, col: x.col, name: TL.isClothing(x.id) ? TL.garmentLabel(x.id, x.col) : ITEMS[x.id].name });
+    });
+    if (!home.length && (P.only === 'home' || P.only === 'carried')) P.only = '';
     const keep = (L) => {
       if (P.q && !L.name.toLowerCase().includes(P.q.toLowerCase())) return false;
       const gf = gear.get(L.id);
       if (P.only === 'usable') return !!gf?.ok;
       if (P.only === 'upgrades') return !!gf?.ok && gf.gain >= upAt;
+      if (P.only === 'home') return !!L.home;
+      if (P.only === 'carried') return !L.home;
       if (P.only === 'locked') return g.isLocked(L.id);
       if (P.only === 'unlocked') return !g.isLocked(L.id);
       return true;
@@ -1663,7 +1672,7 @@ export class UI {
     };
     const line = (L) => {
       const gf = gear.get(L.id);
-      return `<button class="item ${gf ? 'gearcard' : ''}" data-item="${esc(L.id)}" data-ix="${L.ix}" style="--rc:${RARITY_COLOR[L.it.rarity] || RARITY_COLOR.common}"><i class="pk-pic" data-pic="${esc(gearKey(L.id, dyed(L.col)))}">${L.n > 1 ? `<em>×${L.n}</em>` : ''}</i><b>${esc(L.name)}</b><small>${g.isLocked(L.id) ? 'locked · ' : ''}${L.it.lvl > 1 ? `lv ${L.it.lvl} · ` : ''}${fmtCoins(L.it.value)}</small>${gf ? card(L, gf) : ''}</button>`;
+      return `<button class="item ${gf ? 'gearcard' : ''}" data-item="${esc(L.id)}" ${L.home ? `data-hx="${L.hx}"` : `data-ix="${L.ix}"`} style="--rc:${RARITY_COLOR[L.it.rarity] || RARITY_COLOR.common}"><i class="pk-pic" data-pic="${esc(gearKey(L.id, dyed(L.col)))}">${L.n > 1 ? `<em>×${L.n}</em>` : ''}</i><b>${esc(L.name)}</b><small>${L.home ? `<i class="pk-home">${esc(L.home.where)}</i> · ` : ''}${g.isLocked(L.id) ? 'locked · ' : ''}${L.it.lvl > 1 ? `lv ${L.it.lvl} · ` : ''}${fmtCoins(L.it.value)}</small>${gf ? card(L, gf) : ''}</button>`;
     };
     let eye = null; // (the pictures not yet drawn, waiting for their lines to come on the screen)
     const draw = () => {
@@ -1701,7 +1710,7 @@ export class UI {
       const pb = $('[data-pbody]', wrap);
       eye?.disconnect(); pb.innerHTML = html; eye = watchPictures(pb);
       pb.querySelectorAll('details[data-pkey]').forEach((d) => d.addEventListener('toggle', () => { P.open[d.dataset.pkey] = d.open; }));
-      this.bind(pb, '[data-item]', (d) => this.itemDetail(d.item, c, undefined, S.inv[+d.ix]?.id === d.item ? S.inv[+d.ix] : null));
+      this.bind(pb, '[data-item]', (d) => (d.hx != null ? this.itemDetail(d.item, c, undefined, null, home[+d.hx]) : this.itemDetail(d.item, c, undefined, S.inv[+d.ix]?.id === d.item ? S.inv[+d.ix] : null)));
       this.bind($('[data-pcats]', wrap), '[data-pcat]', (d) => { P.cat = d.pcat; draw(); });
     };
     $('[data-pq]', wrap).addEventListener('input', (e) => { P.q = e.target.value; draw(); });
@@ -1929,16 +1938,17 @@ export class UI {
   }
   // slot: the item is worn there (tapped in the equipment slots), so the window offers to take it off.
   // entry: the particular one in the pack (a garment in its own colours), to put on or drop that one.
-  itemDetail(id, c, slot, entry = null) {
+  // home: it is not in the pack but in one of your own chests (rpg/homegear.js): it can be put on from there
+  itemDetail(id, c, slot, entry = null, home = null) {
     const g = this.g, S = g.S, it = ITEMS[id], eq = isEquip(it);
     g.saviorSync(c); // the previews below swing World Savior as it has grown
-    const gname = TL.isClothing(id) ? TL.garmentLabel(id, slot ? CH.garmentCol(c, slot) : entry?.col) : it.name;
+    const gname = TL.isClothing(id) ? TL.garmentLabel(id, slot ? CH.garmentCol(c, slot) : (entry || home)?.col) : it.name;
     const prob = eq && !slot ? CH.equipProblem(c, id) : null;
     const warn = eq && !slot ? CH.equipWarnings(c, id) : [];
     // a weapon for the off hand: offered to anyone trained in Two-Weapon Fighting (undefined: not offered at all)
     const offWhy = !slot && it.type === 'weapon' && CH.canDualWield(c) ? CH.equipProblem(c, id, 'off') || null : undefined;
     // an Alchemist's brew (data/items.js BREWS): held in the weapon hand and thrown as their attack (undefined: not offered)
-    const brewWhy = !slot && it.brew && it.type !== 'weapon' && CH.isBrewer(c) ? CH.equipProblem(c, id, 'main') || null : undefined;
+    const brewWhy = !slot && !home && it.brew && it.type !== 'weapon' && CH.isBrewer(c) ? CH.equipProblem(c, id, 'main') || null : undefined;
     const acts = [];
     if (slot) {
       acts.push(`<button class="btn${it.cursed ? ' danger' : ''}" data-act="unequip">${it.cursed ? 'Take off (it breaks)' : 'Take off'}</button>`);
@@ -1951,6 +1961,8 @@ export class UI {
       // Two-Weapon Fighting: a one-handed weapon can go in the off hand instead
       if (offWhy !== undefined) acts.push(`<button class="btn" data-act="equipoff" ${offWhy ? `disabled title="${esc(offWhy)}"` : ''}>Off hand</button>`);
       if (brewWhy !== undefined) acts.push(`<button class="btn primary" data-act="equipbrew" ${brewWhy ? `disabled title="${esc(brewWhy)}"` : ''}>Hold in ${c === S.player ? 'your' : esc(c.name) + '\'s'} weapon hand (brew)</button>`);
+      if (home) { acts.push(`<button class="btn" data-act="lock">${g.isLocked(id) ? 'Unlock' : 'Lock'}</button>`); }
+      else {
       // Ore-Fed Fur (Quagoa's unique race passive): eat ore to harden the fur (rpg/character.js eatOre)
       if (c.race === 'quagoa' && !c.monster && CH.oreTierOf(id) >= 0) acts.push(`<button class="btn" data-act="eat" title="${esc(CH.uniqueState(c))}">Eat (${c === S.player ? 'you' : esc(c.name)})</button>`);
       if (it.use?.field) acts.push(`<button class="btn" data-act="use">${it.use.special && it.use.special !== 'seeds' ? 'Use' : `Use on ${esc(c.name)}`}</button>`);
@@ -1958,10 +1970,12 @@ export class UI {
       if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : it.respec || it.unlevel || it.rebirth ? `Read to ${c === S.player ? 'yourself' : esc(c.name)}` : 'Read'}</button>`);
       if (it.type !== 'quest') acts.push(`<button class="btn" data-act="lock">${g.isLocked(id) ? 'Unlock' : 'Lock'}</button>`);
       if (it.type !== 'quest') acts.push('<button class="btn danger" data-act="drop">Drop one</button>');
+      }
     }
     const src = this.itemSources(it);
-    const m = this.open('small', `<i class="id-pic" style="--rc:${RARITY_COLOR[it.rarity] || RARITY_COLOR.common}" data-pic="${esc(gearKey(id, slot ? c.look : dyed(entry?.col)))}"></i><h2 style="color:${RARITY_COLOR[it.rarity] || RARITY_COLOR.common}">${esc(gname)}${slot ? ` <small>worn by ${esc(c.name)}</small>` : ''}</h2>
+    const m = this.open('small', `<i class="id-pic" style="--rc:${RARITY_COLOR[it.rarity] || RARITY_COLOR.common}" data-pic="${esc(gearKey(id, slot ? c.look : dyed((entry || home)?.col)))}"></i><h2 style="color:${RARITY_COLOR[it.rarity] || RARITY_COLOR.common}">${esc(gname)}${slot ? ` <small>worn by ${esc(c.name)}</small>` : ''}</h2>
       ${it.grade ? `<p class="canon-tag">${it.canon ? 'From the story' : 'Invented'} · ${esc(it.grade)}${it.holder ? ` · held by ${esc(it.holder)}` : ''}${it.charges ? ` · ${CH.chargesLeft(c, id)} of ${it.charges} charges left` : ''}</p>` : ''}
+      ${home ? `<p class="pk-home">${icon('bag')} It is ${esc(home.where)}. You can put it on from here.</p>` : ''}
       ${it.desc ? `<p class="idesc">${esc(it.desc)}</p>` : ''}
       ${it.savior ? this.saviorHTML(c) : ''}
       ${eq && !slot ? this.itemCompareHTML(c, it) : this.itemStatsHTML(it, c)}
@@ -1988,15 +2002,18 @@ export class UI {
       if (d.act === 'unequip') { CH.unequip(c, S.inv, slot); g.refreshPlayerModel(); }
       if (d.act === 'ringgo') { err = g.ringCheck(c); if (!err) { this.close(true); g.ringChoose(c); return; } }
       if (d.act === 'pour') { this.choice('Pour the stored experience into whom?', [...g.partyChars().map((p) => ({ label: p.name, fn: () => { const e = g.pourAvarice(c, p); if (e) this.toast(e); back(); } })), { label: 'Nobody yet', fn: () => this.itemDetail(id, c, slot) }]); return; }
-      if (d.act === 'equip') { err = CH.equipItem(c, S.inv, id, undefined, entry); if (!err) g.redressed?.(c); g.refreshPlayerModel(); }
-      if (d.act === 'equipoff') { err = CH.equipItem(c, S.inv, id, 'off'); g.refreshPlayerModel(); }
+      // (out of its chest and straight on; back in it if it cannot be)
+      const got = home && (d.act === 'equip' || d.act === 'equipoff') ? g.takeHome(id, home) : null;
+      if (d.act === 'equip') { err = CH.equipItem(c, S.inv, id, undefined, got ? got.entry : entry); if (!err) g.redressed?.(c); g.refreshPlayerModel(); }
+      if (d.act === 'equipoff') { err = CH.equipItem(c, S.inv, id, 'off', got ? got.entry : null); g.refreshPlayerModel(); }
+      if (err && got) got.back();
       if (d.act === 'equipbrew') { err = CH.equipItem(c, S.inv, id, 'main', entry); g.refreshPlayerModel(); }
       if (d.act === 'use' && it.use?.special) { this.close(true); this.specialItem(id, c); return; }
       if (d.act === 'use') err = g.useItem(id, c);
       if (d.act === 'read') err = g.readBook(id, c);
       if (d.act === 'eat') { err = CH.eatOre(c, S.inv, id); if (!err) { this.toast(`${c === S.player ? 'You crunch' : c.name + ' crunches'} the ${it.name.toLowerCase()} down. ${CH.uniqueState(c)}`); if (CH.invCount(S.inv, id)) this.itemDetail(id, c, slot); else back(); return; } }
       if (d.act === 'drop') CH.invTake(S.inv, id, entry);
-      if (d.act === 'lock') { this.toast(g.toggleLock(id) ? `${it.name} is locked: auto-sell, combining and folding leave it alone.` : `${it.name} is unlocked.`); this.itemDetail(id, c, slot, entry); return; }
+      if (d.act === 'lock') { this.toast(g.toggleLock(id) ? `${it.name} is locked: auto-sell, combining and folding leave it alone.` : `${it.name} is unlocked.`); this.itemDetail(id, c, slot, entry, home); return; }
       if (err) this.toast(err); else if (d.act !== 'read' || ITEMS[id].teaches) back();
     });
   }
@@ -3171,9 +3188,9 @@ export class UI {
         return `<button class="btile ${st}" data-lroom="${id}"><i class="bpic" data-pic="lair:${id}"></i><b>${esc(R.name)}</b><small>${digging ? 'being dug' : `${lv}/${R.max}${lv < R.max ? ` · ${R.labour} days` : ''}`}</small></button>`;
       }).join('')}</div>
       <h4>${icon('bag')} The hoard <small>${L.hoard.reduce((k, x) => k + x.n, 0)}</small></h4>
-      <p class="muted"><small>${at ? 'You are here: take what you need, or put things in.' : 'Only to hand when you are at the lair.'}</small></p>
+      <p class="muted"><small>${at ? 'You are here: take what you need, or put things in.' : 'Only to hand when you are at the lair, but for gear: you and yours can put that on from anywhere (the pack page).'}</small></p>
       ${L.hoard.length ? `<p>${L.hoard.map((x) => `${esc(ITEMS[x.id]?.name || x.id)} ×${x.n}${at ? ` <button class="btn mini" data-ltake="${x.id}">Take</button>` : ''}`).join(' · ')}</p>` : '<p class="muted">Empty.</p>'}
-      ${at ? `<div class="row"><button class="btn mini" data-lput>Put your food and building stuff in the hoard</button></div>` : ''}
+      ${at ? `<div class="row"><button class="btn mini" data-lhoard>Open the hoard</button><button class="btn mini" data-lput>Put your food and building stuff in the hoard</button></div>` : ''}
       <h4>${icon('crown')} Your rule</h4>
       <div class="row"><button class="btn" data-lstep>Step down</button><button class="btn" data-labandon>Abandon it</button></div>
       <p class="muted"><small>Tired of ${esc(D.name)}? Beat another lair's master in its own lair, and you can take that one instead: your people and the hoard come with you; what you dug here stays here. Step down and your second rules here; abandon it and everyone in it scatters.</small></p>
@@ -3199,6 +3216,7 @@ export class UI {
     this.bind(body, '[data-ldown]', (d) => { const err = LR.demote(S, d.ldown); if (err) this.toast(err); else if (L.ranks[d.ldown] === 'thrall') { S.made[d.ldown].types = ['laborer']; if (S.party.includes(d.ldown)) g.dismiss(d.ldown, true); g.setJob(d.ldown, 'laborer'); } this.renderTab(); });
     this.bind(body, '[data-lout]', (d) => { if (confirm(`Drive ${S.companions[d.lout].name} out of the lair?${S.npcs[d.lout]?.story ? ' They will take to the road, and think less of you for it.' : ''}`)) { g.lairGone(d.lout, 'Driven out of your lair'); this.renderTab(); } });
     this.bind(body, '[data-ltake]', (d) => { const n = LR.hoardTake(S, d.ltake, LR.hoardN(S, d.ltake)); if (n) CH.invAdd(S.inv, d.ltake, n); this.renderTab(); });
+    this.bind(body, '[data-lhoard]', () => this.openChest({ get items() { return L.hoard; }, set items(v) { L.hoard = v; }, coin: 0 }, { mine: true, title: 'The hoard', note: `at ${D.name}`, room: (id) => (ITEMS[id].stack ? Math.max(0, LR.hoardCap(S) - LR.hoardN(S, id)) : Infinity), onClose: () => this.backToMenu() }));
     this.bind(body, '[data-lput]', () => {
       let k = 0;
       for (const it of ['raw_meat', 'roast_meat', 'bread', 'rations', 'mushroom', 'wheat', 'stone', 'wood', 'iron_ore']) { const have = S.inv.find((x) => x.id === it)?.n || 0; const n = have && LR.hoardAdd(S, it, have); if (n) { CH.invRemove(S.inv, it, n); k += n; } }
@@ -3949,15 +3967,19 @@ export class UI {
       from.forEach((s, at) => { if (ITEMS[s.id]?.type === 'quest' && from === S.inv) return; if (s.col) { out.push({ id: s.id, n: 1, col: s.col, at }); return; } const e = out.find((x) => x.id === s.id && !x.col); if (e) e.n += s.n; else out.push({ id: s.id, n: s.n }); });
       return out;
     };
-    const pack = lines(S.inv);
+    const pack = lines(S.inv), made = o.people ? { get items() { return (S.houseChest ||= []); }, set items(v) { S.houseChest = v; }, coin: 0 } : null;
     chest.items = lines(chest.items).map(({ id, n, col }) => (col ? { id, n, col } : { id, n })); // (stored one at a time, unstackable things used to sit in a line of their own each)
     const box = lines(chest.items);
-    const m = this.open('wide', `<h2>${o.store ? `The land's store <small>${EST.storeUsed(S)} of ${EST.storeCap(S)} places taken · what your people make comes here, and building takes its timber, stone and iron from here</small>` : `Chest${o.owned ? ` <small>belongs to ${esc(o.owner.name)}</small>` : o.mine ? ' <small>yours</small>' : ''}`}</h2>
+    const again = () => this.openChest(chest, o);
+    const m = this.open('wide', `<h2>${o.store ? `The land's store <small>${EST.storeUsed(S)} of ${EST.storeCap(S)} places taken · what your people make comes here, and building takes its timber, stone and iron from here</small>` : o.title ? `${esc(o.title)} <small>${esc(o.note || '')}</small>` : `Chest${o.owned ? ` <small>belongs to ${esc(o.owner.name)}</small>` : o.mine ? ' <small>yours</small>' : ''}`}</h2>
       ${o.owned ? '<p class="warn">Taking anything from here is theft.</p>' : ''}
       ${chest.lootedBy === 'frieren' ? `<p class="muted">Frieren opened this chest${chest.lootedDay ? ' on Day ' + chest.lootedDay : ''}.</p>` : ''}
       <div class="chest-panes"><div><div class="chest-h"><h3>In the chest</h3>${chest.coin || box.length ? '<button class="btn primary" data-takeall>Take all</button>' : ''}</div>${chest.coin ? `<div class="item"><b>${fmtCoins(chest.coin)}</b><button class="btn mini" data-coin>Take</button></div>` : ''}${sects(box, 'Take', 'take') || (chest.coin ? '' : '<p class="muted">Empty.</p>')}</div>
       ${o.mine ? `<div><h3>Your pack</h3>${sects(pack, 'Store', 'put') || '<p class="muted">Nothing to store.</p>'}</div>` : ''}</div>
-      <div class="row"><button class="btn" data-close>Close</button></div>`);
+      ${o.mine && o.key !== undefined && !o.rented && chest.items.some((x) => isEquip(ITEMS[x.id])) ? '<p class="muted"><small>Gear in here can be put on from your pack page, and auto-equip counts it, wherever you are.</small></p>' : ''}
+      <div class="row">${made ? `<button class="btn" data-people>Your people's store <small>${made.items.reduce((a, x) => a + x.n, 0)}</small></button>` : ''}${o.back ? '<button class="btn" data-chback>Back</button>' : ''}<button class="btn" data-close>Close</button></div>`, { onClose: o.onClose });
+    this.bind(m, '[data-people]', () => this.openChest(made, { mine: true, title: 'Your people\'s store', note: 'what those working for you at home bring in, and what they work with', back: again }));
+    this.bind(m, '[data-chback]', () => o.back());
     const steal = (val) => { if (o.owned) { CH.addKarma(S.player, -3); CH.addDeed(S.player, 'thefts', 1); g.crime('theft', g.placeAt() || o.owner.place, o.owner, 'stole from their chest', Math.max(20, Math.round(val))); } };
     // key: an item id (plain ones of that kind), or 'id#n' for one garment in its own colours at place n
     const pick = (from, key) => { const [id, at] = String(key).split('#'); return { id, entry: at != null && from[+at]?.id === id ? from[+at] : null }; };
@@ -3970,10 +3992,9 @@ export class UI {
     const put = (key, n) => {
       const { id, entry } = pick(S.inv, key);
       if (entry) { CH.invTake(S.inv, id, entry); stow(chest.items, id, 1, entry.col); return; }
-      n = Math.min(n, S.inv.reduce((a, x) => a + (x.id === id && !x.col ? x.n : 0), 0));
+      n = Math.min(n, S.inv.reduce((a, x) => a + (x.id === id && !x.col ? x.n : 0), 0), o.room ? o.room(id) : Infinity);
       if (n > 0 && CH.invRemove(S.inv, id, n)) stow(chest.items, id, n);
     };
-    const again = () => this.openChest(chest, o);
     this.bind(m, '[data-coin]', () => { S.coin += chest.coin; steal(chest.coin); chest.coin = 0; again(); });
     this.bind(m, '[data-take1]', (d) => { steal(take(d.take1, 1)); again(); });
     this.bind(m, '[data-take]', (d) => { steal(take(d.take, Infinity)); again(); });
@@ -4392,6 +4413,7 @@ export class UI {
     const share = chars.length > 1 && g.autoShare(kind);
     const plan = g.autoEquipPlan(chars, kind);
     const nm = (id) => (id ? `<b style="color:${RARITY_COLOR[ITEMS[id]?.rarity || 'common']}">${esc(ITEMS[id]?.name || id)}</b>` : '<span class="muted">nothing</span>');
+    const home = g.homeGear().length ? 'the pack and your own chests' : 'the pack';
     const wanted = (l) => { const n = [...l].sort((a, b) => !!b.isPlayer - !!a.isPlayer).map((c) => (c.isPlayer ? 'You' : c.name)); return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0]; };
     // of the class chosen: whether they have a weapon of its own to put on, and know how to use it
     const armNote = (r) => {
@@ -4406,12 +4428,12 @@ export class UI {
       return `<div class="qcard">${r.changes.length ? `<label class="chk"><input type="checkbox" data-aep="${esc(k)}" checked> <b>${esc(r.c.isPlayer ? `${r.c.name} (you)` : r.c.name)}</b></label>` : `<b>${esc(r.c.isPlayer ? `${r.c.name} (you)` : r.c.name)}</b>`}
         <small>${esc(this.profileLabel(A, r.c))} · rating ${Math.round(r.before)} → <span class="${r.gain > 0 ? 'up' : ''}">${Math.round(r.after)}</span>${r.gain > 0 ? (r.gain > 100 ? ' (more than twice as good)' : ` (+${r.gain.toFixed(1)}%)`) : ''}</small>
         ${armNote(r)}
-        ${r.changes.length ? `<table class="icmp autoq"><tr><th>Slot</th><th>Now</th><th>Puts on</th></tr>${r.changes.map((x) => `<tr><td>${esc(CH.SLOT_NAMES[x.slot])}</td><td>${nm(x.from)}</td><td>${nm(x.to)}${x.over?.length ? ` <small class="muted">${esc(wanted(x.over))} could use it too</small>` : ''}</td></tr>`).join('')}</table>` : `<p class="muted">Already wearing the best of ${chars.length === 1 ? 'what there is' : kind === 'party' ? 'what the party has' : 'what is in your pack and on the others here'}, by these settings.</p>`}</div>`;
+        ${r.changes.length ? `<table class="icmp autoq"><tr><th>Slot</th><th>Now</th><th>Puts on</th></tr>${r.changes.map((x) => `<tr><td>${esc(CH.SLOT_NAMES[x.slot])}</td><td>${nm(x.from)}</td><td>${nm(x.to)}${x.home ? ` <small class="pk-home">${esc(x.home)}</small>` : ''}${x.over?.length ? ` <small class="muted">${esc(wanted(x.over))} could use it too</small>` : ''}</td></tr>`).join('')}</table>` : `<p class="muted">Already wearing the best of ${chars.length === 1 ? 'what there is' : kind === 'party' ? 'what the party has' : 'what is in your pack and on the others here'}, by these settings.</p>`}</div>`;
     }).join('') || '<p class="muted">Nobody to dress: beasts and made forms fight in their own bodies, and anyone set to be left alone is left as they are.</p>';
     const out = label ? g.autoLeftOut(kind) : [];
     const any = plan.rows.some((r) => r.changes.length);
     const m = this.open('wide autogear', `<h2>${icon('bag')} Auto-equip <small>${label ? `${esc(label)} · ` : ''}${plan.rows.length} ${plan.rows.length === 1 ? 'character' : 'characters'}</small></h2>
-      <p class="muted">The best gear ${chars.length > 1 ? 'each can' : 'to'} put on from the pack, ${asks && chars.some((c) => AG.aimOf(A, c)) ? 'for the class chosen' : 'by what makes them better at what they do (their profile, in the settings)'}. ${chars.length > 1 ? 'A piece several could use goes to whoever\'s classes and skills suit it best. ' : ''}${share ? 'What they all wear is shared out again too.' : chars.length > 1 ? 'Nobody takes what another has on.' : 'Only what is in the pack.'}${kind === 'party' ? '' : ' Nothing your party wears is touched.'} Locked slots, cursed pieces and anyone skipped are left as they are. Untick anyone you want left alone.</p>
+      <p class="muted">The best gear ${chars.length > 1 ? 'each can' : 'to'} put on from ${home}, ${asks && chars.some((c) => AG.aimOf(A, c)) ? 'for the class chosen' : 'by what makes them better at what they do (their profile, in the settings)'}. ${chars.length > 1 ? 'A piece several could use goes to whoever\'s classes and skills suit it best. ' : ''}${share ? 'What they all wear is shared out again too.' : chars.length > 1 ? 'Nobody takes what another has on.' : ''}${kind === 'party' ? '' : ' Nothing your party wears is touched.'} Locked slots, cursed pieces and anyone skipped are left as they are. Untick anyone you want left alone.</p>
       ${out.length ? `<p class="muted">Not here: ${out.map((x) => `${esc(x.name)} (${esc(x.why)})`).join(', ')}.</p>` : ''}
       <div class="board">${rows}</div>
       <div class="row"><button class="btn primary" data-aeapply ${any ? '' : 'disabled'}>Put it on</button>${asks ? `<button class="btn" data-aeaim>${chars.length > 1 ? 'Change the classes' : 'Change the class'}</button>` : ''}<button class="btn" data-aeset>Settings…</button><button class="btn" data-aeback>Back</button></div>`, { onClose: back });
@@ -4459,7 +4481,7 @@ export class UI {
     const nm = (id) => `<b style="color:${RARITY_COLOR[ITEMS[id]?.rarity || 'common']}">${esc(ITEMS[id]?.name || id)}</b>`;
     const who = (c) => (c.isPlayer ? 'you' : esc(c.name));
     const m = this.open('wide autogear', `<h2>${icon('coin')} Auto-buy <small>${esc(market.name || '')}</small></h2>
-      <p class="muted">Budget: ${A.buy.budgetPct}% of your money, keeping ${fmtCoins(A.buy.reserve)} back${A.buy.maxEach ? `, at most ${fmtCoins(A.buy.maxEach)} a piece` : ''}. Gear only if it beats what ${A.buy.equip ? 'they could put on from the pack' : '—'} by ${A.buy.minGain}% or more, ${A.buy.rank === 'value' ? 'most gain for the money first' : 'biggest gain first'}, at most ${A.buy.maxPerChar} a character.${A.buy.restock ? ' Then the stores are topped up to the counts you set.' : ''}</p>
+      <p class="muted">Budget: ${A.buy.budgetPct}% of your money, keeping ${fmtCoins(A.buy.reserve)} back${A.buy.maxEach ? `, at most ${fmtCoins(A.buy.maxEach)} a piece` : ''}. Gear only if it beats what ${A.buy.equip ? 'they could put on already' : '—'} by ${A.buy.minGain}% or more, ${A.buy.rank === 'value' ? 'most gain for the money first' : 'biggest gain first'}, at most ${A.buy.maxPerChar} a character.${A.buy.restock ? ' Then the stores are topped up to the counts you set.' : ''}</p>
       <p>Your money: <b>${fmtCoins(S.coin)}</b> · budget <b>${fmtCoins(plan.budget)}</b> · ticked: <b data-abtotal>${fmtCoins(plan.spent)}</b></p>
       ${plan.rows.length ? `<table class="icmp autoq"><tr><th></th><th>Item</th><th>For</th><th>Cost</th></tr>${plan.rows.map((r, i) => `<tr><td><input type="checkbox" data-abp="${i}" checked></td><td>${nm(r.id)}${r.n > 1 ? ` ×${r.n}` : ''}</td><td>${r.kind === 'equip' ? `${who(r.who)}: ${esc(CH.SLOT_NAMES[r.slot])}, <span class="up">+${r.gain.toFixed(1)}%</span>` : `stores: ${r.have} → ${r.have + r.n} of ${r.want}`}</td><td>${fmtCoins(r.price * r.n)}</td></tr>`).join('')}</table>` : `<p class="muted">Nothing worth buying here by these settings${plan.budget <= 0 ? ` (the budget is nothing: you keep ${fmtCoins(A.buy.reserve)} back)` : ''}.</p>`}
       <p class="muted">${A.buy.equipNow ? 'Gear bought goes straight on whoever it is for, and the party\'s gear is settled again after.' : 'Gear bought goes in your pack.'}</p>

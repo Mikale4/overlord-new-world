@@ -127,6 +127,19 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Gear in your own chests can be used from the menus (#422).** Owner: "They can still use that equipment from their
+  menus. So it no longer has to be in their inventory. It can still be from the chest ... That goes for the characters,
+  that goes for auto equips, that goes for guild layer, auto equips". js/rpg/homegear.js: `stores(S, plan)` says which
+  chests are yours (house, guild house and undercroft, land, land's store, lair's chests and hoard, `S.houseChest`),
+  `gear` lists the pieces with `where`, `take` brings one into the pack to be put on. Game: `homeGear()`, `gearPool()`,
+  `takeHome(id, one)`, `borderPlan()` (the borderlands' plan, also from a city). A plan's `changes[].home` says a piece
+  comes from a chest; `AG.applyEquip(plan, inv, fetch)` fetches it. Anything new that puts gear on from `S.inv` should
+  use these too. Chests on the land: key `HG.landKey(S)` + ':x,y,z', 'estate' alone in solo, with the player's own mark in a co-op
+  world (before, all players' land shared the same chests); `claimLand` moves the old ones over when they set foot
+  there. `S.houseChest` (where people at the house put their work) had no way to be opened: now "Your people's store" in
+  any chest of the house. Tests: tests/homegear.test.mjs. Fixed on the way in `planEquip`: when gear is shared, two who
+  would do far better with each other's piece now change (`barter`); a mage could be left in a knight's iron, about one
+  time in four, depending on the skills they had chosen.
 - **Auto-equip asks which class you are looking for (#421).** Owner: "Once you click on the button, there's more buttons
   to press, like it asks you, what class are you looking for? ... it shows the base classes, but they can open up ... by
   hold clicking ... Or you can go all the way to a true awakening ... This goes for racial classes too." For the party:

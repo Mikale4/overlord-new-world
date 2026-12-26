@@ -122,6 +122,7 @@ import * as MIND from './mindcontrol.js';
 import * as MIS from './tombmission.js';
 import { BOUT } from '../data/tomb_missions.js';
 import { Signs } from './signs.js';
+import * as HG from '../rpg/homegear.js';
 import { brainJoins } from '../sim/mentorhomes.js';
 import { setStock } from '../data/setplace.js';
 import * as H from '../sim/hunting.js';
@@ -4246,7 +4247,8 @@ export class Game {
   }
   openChest(blk, info) {
     const S = this.S;
-    const key = `${this.city ? this.city.region + ':' : ''}${blk.x},${blk.y},${blk.z}`;
+    if (this.city?.estate) HG.claimLand(S, true);
+    const key = `${this.city ? (this.city.estate ? HG.landKey(S) : this.city.region) + ':' : ''}${blk.x},${blk.y},${blk.z}`;
     const bid = info.building || this.buildingAt(blk.x, blk.z);
     const mine = this.city?.estate || (bid && (S.house === bid || S.guild?.base === bid || this.coopBase() === bid || (S.room && S.room.building === bid && info.room === S.room.room)));
     S.chests ||= {};
@@ -4277,7 +4279,9 @@ export class Game {
       if (lock) S.chests[key].lock = lock;
     }
     const chest = S.chests[key], owner = mine ? null : this.chestOwner(bid);
-    const o = { owned: !!owner, owner, bid, mine, key };
+    // (one that stands in the lair you hold is yours to keep things in, once it has been opened)
+    const o = { owned: !!owner, owner, bid, mine: mine || (!this.city && HG.lairChest(S, info.loot)), key, rented: !!(S.room && S.room.building === bid && S.house !== bid && S.guild?.base !== bid) || (!!bid && this.coopBase() === bid && S.house !== bid) };
+    if (bid && bid === S.house) o.people = true; // (where your people put what they make: ui.openChest)
     // one you split forcing it, once you have taken what came through (smashChest)
     if (chest.smashed && !chest.items.length && !(chest.coin > 0)) { this.dropChest(key); this.ui.toast('Only splinters are left of it.', 3000); return; }
     this.sfx('chest');
@@ -7264,11 +7268,33 @@ export class Game {
       sell: (id, n) => { const p = TR.citySellPrice(R, id, shop); if (!p) return 'They don\'t buy that.'; if (!CH.invRemove(S.inv, id, n)) return 'You don\'t have that.'; S.coin += p * n; this.sfx('coin'); return null; },
     };
   }
-  autoEquipPlan(chars = this.autoChars(), kind = 'party') { this.saviorSync(...chars); return AG.planEquip(chars, this.S.inv, this.autoCfgFor(kind), this.autoShare(kind)); }
+  autoEquipPlan(chars = this.autoChars(), kind = 'party') {
+    this.saviorSync(...chars);
+    const home = this.homeGear(), plan = AG.planEquip(chars, home.length ? this.gearPool(home) : this.S.inv, this.autoCfgFor(kind), this.autoShare(kind));
+    // which of the pieces come from a chest: those the pack, and what comes off, have not got
+    if (home.length) {
+      const have = new Map(), left = new Map(home.map((x) => [x, x.n])), add = (id, n) => have.set(id, (have.get(id) || 0) + n);
+      for (const x of this.S.inv) add(x.id, x.n);
+      for (const r of plan.rows) for (const ch of r.changes) if (ch.from) add(ch.from, 1);
+      for (const r of plan.rows) for (const ch of r.changes) {
+        if (!ch.to) continue;
+        if (have.get(ch.to) > 0) { add(ch.to, -1); continue; }
+        const x = home.find((y) => y.id === ch.to && left.get(y) > 0);
+        if (x) { left.set(x, left.get(x) - 1); ch.home = x.where; }
+      }
+    }
+    return plan;
+  }
+  // Gear in your own chests (rpg/homegear.js): every piece and where it lies; the pack with it, as auto-equip sees it; and
+  // one piece brought from there into the pack to be put on ({ entry, back }).
+  borderPlan() { return this.city ? (this._borderPlan ||= buildPlan()) : this.world?.plan; }
+  homeGear() { return HG.gear(this.S, this.borderPlan()); }
+  gearPool(home = this.homeGear()) { return [...this.S.inv, ...home.map(({ id, n }) => ({ id, n }))]; }
+  takeHome(id, one = null) { return HG.take(this.S, this.borderPlan(), id, one); }
   // Carry out the plan for the rows chosen (all of them unless a list of characters is given).
   autoEquipApply(plan, only = null) {
     const rows = only ? plan.rows.filter((r) => only.includes(r.c)) : plan.rows;
-    const errs = AG.applyEquip({ rows }, this.S.inv);
+    const errs = AG.applyEquip({ rows }, this.S.inv, (id) => this.takeHome(id));
     const n = rows.reduce((s, r) => s + r.changes.length, 0);
     if (n) { for (const r of rows) if (r.changes.length) this.redressed?.(r.c); this.refreshPlayerModel(); }
     return { n, errs };
@@ -7306,7 +7332,7 @@ export class Game {
     if (n) this.journal(`You sold ${n} piece${n === 1 ? '' : 's'} at ${market.name || 'the shop'} for ${fmtCoins(got)}.`);
     return { n, got, errs };
   }
-  autoBuyPlan(market) { return AG.planBuy(this.autoChars(), this.S.inv, this.autoCfg(), market, this.S.coin); }
+  autoBuyPlan(market) { return AG.planBuy(this.autoChars(), this.gearPool(), this.autoCfg(), market, this.S.coin); }
   // Buy the rows chosen; gear bought for someone goes straight on them if the settings say so (and the rest of the
   // party's gear is then settled again, so what they took off can go to someone else).
   autoBuyApply(market, rows) {
@@ -8286,7 +8312,8 @@ export class Game {
     if (!L) return;
     for (const id of LR.members(S)) { if (S.party.includes(id)) this.dismiss(id, true); this.lairGone(id, `Scattered when ${LR.LAIRS[L.id].name} was abandoned`); }
     this.setFlag(`lair_${L.id}.held`, 0);
-    this.journal(`You give up ${LR.LAIRS[L.id].name}. Whatever served you there scatters into the wild.`, true);
+    const kept = HG.emptyHoard(S);
+    this.journal(`You give up ${LR.LAIRS[L.id].name}. Whatever served you there scatters into the wild.${kept ? ' The gear from the hoard is in your pack.' : ''}`, true);
     S.lair = null;
     this.entities.syncCompanions?.(); this.entities.syncT = 0;
     this.ui.updateHUD?.();
@@ -8310,6 +8337,7 @@ export class Game {
         }
         this.lairGone(id, `Stayed in ${D.name} under ${who} when you let it go for good`);
       }
+      HG.emptyHoard(S); // (your gear goes with you)
       L.lost = null; L.hoard = [];
       this.journal(`You let ${D.name} go for good: it is ${who}'s now.`, true);
     }

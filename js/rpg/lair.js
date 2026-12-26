@@ -16,7 +16,7 @@
 // fights, and shows what happens; this file decides what does.
 import { MONSTERS } from '../data/monsters.js';
 import { RACES } from '../data/races.js';
-import { ITEMS } from '../data/items.js';
+import { ITEMS, isEquip } from '../data/items.js';
 import * as CH from './character.js';
 import { jobNow, canNeed, share } from './needs.js';
 import { fmtCoins } from '../core/math.js';
@@ -590,7 +590,8 @@ export function raidOver(S, raid, won, fallen, t, rng = Math.random) {
     if (raid.kind === 'adventurers') { L.failed = (L.failed || 0) + 1; L.notoriety += 10; out.taken = Math.min(cellsFree(S), 1 + (rng() < 0.5 ? 1 : 0)); }
     out.text = raid.kind === 'adventurers' ? 'The garrison beat off the adventurers.' : 'The garrison beat off the raiders.';
   } else {
-    for (const x of L.hoard.slice()) { const n = Math.floor(x.n / 2); if (n) { hoardTake(S, x.id, n); out.plunder.push([x.id, n]); } }
+    for (const x of L.hoard.slice()) { const n = isEquip(ITEMS[x.id]) ? 0 : Math.floor(x.n / 2); // (food and stuff; not the gear you keep there)
+      if (n) { hoardTake(S, x.id, n); out.plunder.push([x.id, n]); } }
     for (const id of fallen) (L.rooms.tunnel ? out.fled : out.dead).push(id);
     if (raid.kind === 'adventurers') { L.failed = 0; L.notoriety = Math.floor(L.notoriety / 2); }
     out.text = `The raiders broke the garrison${out.plunder.length ? ' and carried off half the hoard' : ''}.${out.fled.length ? ' Those who fell got out by the back tunnel.' : ''}`;

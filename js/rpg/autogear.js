@@ -646,7 +646,7 @@ export function planEquip(chars, inv, A, share = A.equip.share) {
   const settle = () => { for (let i = 0; i < 6 && round(false); i++); };
   // Shared out, then whatever that leaves over; and again from there, as long as they are the better for it (a second go
   // finds nothing more to do).
-  if (share && many) for (let i = 0; i < 3; i++) {
+  const shareOut = () => { for (let i = 0; i < 3; i++) {
     const held = new Map(pool), wore = who.map((c) => T.get(c).equip), was = who.map((c, k) => T.get(c).rate(wore[k])), went = new Map([...lost].map(([id, l]) => [id, new Set(l)]));
     round(true);
     for (const c of who) T.get(c).kit.keep.clear();
@@ -655,8 +655,26 @@ export function planEquip(chars, inv, A, share = A.equip.share) {
     for (const [m, o] of [[pool, held], [lost, went]]) { m.clear(); for (const [id, n] of o) m.set(id, n); }
     who.forEach((c, k) => { T.get(c).equip = { ...wore[k] }; });
     break;
-  }
+  } };
+  // And where two would do far better the other way about (a knight in a robe it is all one to him to wear, a mage left
+  // with his iron), they change: what one gains is five times what the other gives up, or more.
+  const barter = () => {
+    let best = null;
+    who.forEach((a, i) => { for (const b of who.slice(i + 1)) for (const s of ORDER) {
+      if (s === 'main' || s === 'off') continue;
+      const ta = T.get(a), tb = T.get(b), x = ta.equip[s], y = tb.equip[s];
+      if (!x || !y || x === y || fixed(a, s) || fixed(b, s) || !allowed({ ...a, equip: ta.equip }, y, s, A.equip, x) || !allowed({ ...b, equip: tb.equip }, x, s, A.equip, y)) continue;
+      const ea = { ...ta.equip, [s]: y }, eb = { ...tb.equip, [s]: x }, ga = gainPct(ta.rate(ta.equip), ta.rate(ea)), gb = gainPct(tb.rate(tb.equip), tb.rate(eb));
+      if (Math.max(ga, gb) < 5 || Math.min(ga, gb) * -5 > Math.max(ga, gb) || (best && best.sum >= ga + gb)) continue;
+      best = { sum: ga + gb, go() { ta.equip = ea; tb.equip = eb; } };
+    } });
+    best?.go();
+    return !!best;
+  };
+  if (share && many) shareOut();
   settle();
+  // (a change can open the way to more: shared out again after it, till there is nothing left to change)
+  if (share && many) for (let i = 0; i < 4 && barter(); i++) { for (let k = 0; k < 11 && barter(); k++); shareOut(); settle(); }
   const rows = who.map((c) => {
     const t = T.get(c), after = t.rate(t.equip);
     const changes = ORDER.filter((s) => (t.equip[s] || null) !== (c.equip[s] || null)).map((s) => ({ slot: s, from: c.equip[s] || null, to: t.equip[s] || null, over: [...(lost.get(t.equip[s]) || [])].filter((x) => x !== c && !worn(x, T.get(x).equip).includes(t.equip[s])) }));
@@ -665,15 +683,17 @@ export function planEquip(chars, inv, A, share = A.equip.share) {
   return { rows };
 }
 // Carry out a plan: everything that changes comes off into the pack first, then the new goes on (so a piece can pass
-// from one character to another). Returns the problems met (normally none).
-export function applyEquip(plan, inv) {
+// from one character to another). fetch(id): brings a piece that is not in the pack from where you keep it (your own
+// chests: rpg/homegear.js). Returns the problems met (normally none).
+export function applyEquip(plan, inv, fetch = null) {
   const errs = [];
   for (const r of plan.rows) for (const ch of r.changes) if (r.c.equip[ch.slot] && ITEMS[r.c.equip[ch.slot]]?.cursed !== 'breaks') CH.unequip(r.c, inv, ch.slot);
   for (const r of plan.rows) {
     for (const s of ORDER) {
       const id = r.to[s];
       if (!id || r.c.equip[s] === id) continue;
-      const e = CH.equipItem(r.c, inv, id, s);
+      const got = CH.invCount(inv, id) < 1 ? fetch?.(id) : null, e = CH.equipItem(r.c, inv, id, s);
+      if (e) got?.back();
       if (e) errs.push(`${r.c.name}: ${ITEMS[id].name}: ${e}`);
     }
   }

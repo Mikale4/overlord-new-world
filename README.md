@@ -1932,6 +1932,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     worth a swap, untrained weapons and armour allowed or not, keep a disguise, never cursed pieces, locked slots and
     "leave alone" for each character, their order, and **sharing**: everything the party wears goes in one pool and
     is shared out again. Sharing is set apart for the party, your people and the lair.
+  - **Gear in your own chests** (rpg/homegear.js) counts as if you had it with you, wherever you are: what lies in the
+    chests of your house, of your guild's house and the rooms under it, of the buildings on your land, in the land's
+    store, in the chests of the lair you hold and in its hoard, and in your people's store at your house. The pack page
+    lists it with the place it lies ("In your chests" shows only that), says how it compares, and puts it on whoever's
+    page you are on: you, a companion, one of your guild or lair. Every auto-equip counts it (party, guild, lair), and
+    auto-buy does before it spends anything. A piece leaves its chest when it is put on; what comes off goes in your
+    pack. Only gear, and only from what is yours: not a rented room, nor another player's guild house. In a co-op world
+    each player's land has chests of its own. The hoard now takes anything (the Lair tab, "Open the hoard", when you are
+    there); raiders carry off half the food and stuff, never the gear, and it comes with you if you give the lair up.
+    Your people's store, where those who work for you at home put what they make, opens from any chest in the house.
   - **Which class are you looking for?** (ui/aimpick.js.) Auto-equip asks first. The base classes are pictures: press one
     and you see the best gear for it. Hold one, or press its arrow, and it opens into its advancements and their true
     awakenings, to press one of those instead: a Ranger's gear, a Gunner's, or a Gunslinger's. The classes of your race
@@ -1946,8 +1956,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     one who holds the line. What someone already wears stays with them unless it suits another clearly better, and
     nobody is left with an empty place they had filled. The order only settles it when it suits two equally. The
     preview says who else could have used each piece.
-  - **Your people and the lair** draw only on what is loose in your pack and what the others in that group wear:
-    nothing the party has on is ever taken for them. Golems and other made bodies, and beasts (Hamsuke, wolves),
+  - **Your people and the lair** draw only on what is loose in your pack or in your own chests, and what the others in
+    that group wear: nothing the party has on is ever taken for them. Golems and other made bodies, and beasts (Hamsuke, wolves),
     wear nothing, so they are left out, and the window names them. The settings' Characters page lists whichever
     group you opened it from.
   - **Monsters of a person's shape wear gear too** (character.js wearsGear, gearGain): goblins, hobgoblins, goblin

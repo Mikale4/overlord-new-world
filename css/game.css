@@ -967,6 +967,8 @@ body:has(.bt-order) .autosave-mark { left: auto; right: 52px; bottom: auto; top:
 .packgrid:has(.gearcard) { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
 .packgrid .item.gearcard { grid-template-rows: auto auto auto 1fr auto auto; align-content: start; padding: 8px 10px 8px 0; row-gap: 3px; min-height: 104px; }
 .gearcard > .pk-pic { grid-area: 1 / 1 / 7 / 2; margin: -8px 0; } .packgrid .gearcard > b { grid-area: 1 / 2; } .packgrid .gearcard > small { grid-area: 2 / 2; }
+/* a piece in one of your own chests, not in the pack (rpg/homegear.js): where it lies */
+.pk-home { color: #8fd3c8; } .pk-home .ic, .pk-home svg { width: 12px; height: 12px; vertical-align: -1px; } p.pk-home { margin: 4px 0 6px; font-size: 13px; } i.pk-home { font-style: normal; font-weight: 600; }
 .pk-verdict { grid-area: 3 / 2; justify-self: start; font-size: 12px; font-weight: 700; line-height: 1.35; padding: 2px 8px; border-radius: 8px; border: 1px solid; }
 .pk-verdict.up { color: #a4ec97; border-color: rgba(122,192,112,0.75); background: rgba(122,192,112,0.18); }
 .pk-verdict.down { color: #ffa288; border-color: rgba(255,120,90,0.7); background: rgba(208,80,58,0.18); }

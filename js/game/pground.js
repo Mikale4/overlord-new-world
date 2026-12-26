@@ -32,6 +32,7 @@ import { ITEMS } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import * as CH from '../rpg/character.js';
 import * as ARN from '../rpg/arena.js';
+import { attendance } from '../rpg/crowd.js';
 import { unpackBattle } from '../rpg/battlepack.js';
 import { kitUnits } from './coopaway.js';
 import { fmtCoins } from '../core/math.js';
@@ -433,7 +434,7 @@ export class ProvingWorlds {
     // on the sand of the arena you are at, with the crowd, when you are there; where you stand otherwise (a bout falls
     // out the same wherever it is fought on a level floor)
     const here = g.world?.plan?.meta?.arena?.id === at;
-    g.spectateBout(here ? at : null, null, null, { units, flat: true, seed: B.bout.seed, title, nameA: 'Your four', nameB: B.theirs.house ? B.theirs.name : `${B.theirs.name}'s defence`, note: 'a bout on the Ranked Ladder', play: true, noSteal: true, onDone: (r) => this.report({ ...r, watched: true }) });
+    g.spectateBout(here ? at : null, null, null, { attend: attendance('ladder', { tier: this.st?.tier || 0, of: this.st?.tiers?.length }), units, flat: true, seed: B.bout.seed, title, nameA: 'Your four', nameB: B.theirs.house ? B.theirs.name : `${B.theirs.name}'s defence`, note: 'a bout on the Ranked Ladder', play: true, noSteal: true, onDone: (r) => this.report({ ...r, watched: true }) });
   }
   report(res) {
     const g = this.g, B = this.bout;
@@ -460,7 +461,7 @@ export class ProvingWorlds {
       return r;
     }).then((r) => {
       // back to the arena's screen after watching it
-      if (res.watched && g.mode === 'explore' && !g.ui?.modal) g.ui?.openArena?.(this.at || PG_ARENA, null, 'ranked');
+      if (res.watched && g.mode === 'explore' && !g.ui?.modal) { g.arenaReturn?.(this.at || PG_ARENA); g.ui?.openArena?.(this.at || PG_ARENA, null, 'ranked'); }
       return r;
     });
   }

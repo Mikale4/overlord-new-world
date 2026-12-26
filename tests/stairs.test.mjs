@@ -10,6 +10,9 @@ globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v
 const { building } = await import('../js/world/structures.js');
 const { B, BLOCKS } = await import('../js/data/blocks.js');
 const { World } = await import('../js/world/world.js');
+const { STAIR, DIRS, SIDE, stairRise, stairTo, railed, throughRail } = await import('../js/world/stairs.js');
+const { moveBody, findPath } = await import('../js/game/physics.js');
+const { cityGenerator } = await import('../js/world/cities.js');
 
 // paint a building into a map of its own, at the origin
 function painted(o) {
@@ -54,8 +57,9 @@ test('every two-storey building has a stair up to its upper floor, or no upper f
       // beds and places of work downstairs that are reached from the door in the same building of one storey still are
       const one = painted({ kind, w, d, floors: 1, style: 'town' }), seen1 = walk(one.solid, [b.meta.inside.x, 1, b.meta.inside.z], [1, w - 2, 1, d - 2]);
       for (const s of [...b.meta.beds.map((x) => x.stand), b.meta.work, b.meta.customer].filter(Boolean)) if (seen1.has([s.x, 1, s.z].join())) assert.ok(seen.has([s.x, 1, s.z].join()), `${label}: ${s.x},${s.z} still reached`);
-      // upstairs: a rail of fence round the hole, and something in the room
-      assert.ok([...g.values()].includes(B.FENCE), `${label}: a rail round the stairwell`);
+      // upstairs: a banister round the hole, and something in the room
+      assert.ok([...g.values()].includes(B.BANISTER), `${label}: a rail round the stairwell`);
+      assert.ok(![...g.entries()].some(([k, v]) => k.split(',')[1] === '4' && v === B.LANTERN), `${label}: no lamp in a hole in the floor upstairs`);
       const furnished = [...g.entries()].some(([k, v]) => k.split(',')[1] === '5' && [B.BED, B.CHEST, B.CRATE, B.BOOKSHELF, B.TABLE, B.BARREL].includes(v));
       assert.ok(furnished, `${label}: the room upstairs is furnished`);
     }
@@ -82,4 +86,81 @@ test('the townhouse for sale in west E-Rantel: up its stair to the bedroom, in t
   const bb = m.bbox, box = [Math.min(bb[0], bb[3]), Math.max(bb[0], bb[3]), Math.min(bb[2], bb[5]), Math.max(bb[2], bb[5])];
   const seen = walk(solid, [m.inside.x, m.inside.y, m.inside.z], box);
   assert.ok([...seen].some((k) => +k.split(',')[1] === m.oy + 5), 'the upper floor is reached on foot from the front door');
+});
+
+// ------------------------------------------------------------------------------- stairs you walk up, not blocks (#413)
+// a body walked along a path at a stroll: { there, step: the most it rose or fell in one frame }
+function stroll(world, path, pace = 2.6) {
+  const body = { pos: { ...path[0] }, vel: { x: 0, y: 0, z: 0 }, onGround: true };
+  let i = 1, step = 0;
+  for (let t = 0; i < path.length && t < 25; t += 1 / 60) {
+    const ex = path[i].x - body.pos.x, ez = path[i].z - body.pos.z, d = Math.hypot(ex, ez), y = body.pos.y;
+    if (d < 0.2) { i++; continue; }
+    moveBody(world, body, { x: (ex / d) * pace, z: (ez / d) * pace }, 1 / 60);
+    if (t > 0.2) step = Math.max(step, Math.abs(body.pos.y - y));
+  }
+  return { there: i >= path.length, step, pos: body.pos };
+}
+// the flights of a stretch of the world: [{ x, y, z (the lowest stair), r, n }]
+function flights(world, [x0, y0, z0], [x1, y1, z1]) {
+  const at = (x, y, z) => STAIR[world.getBlock(x, y, z)], out = [];
+  for (let cx = x0 >> 5; cx <= x1 >> 5; cx++) for (let cz = z0 >> 5; cz <= z1 >> 5; cz++) world.getChunk(cx, cz);
+  for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+    const r = at(x, y, z);
+    if (r < 0 || at(x - DIRS[r][0], y - 1, z - DIRS[r][1]) === r) continue;
+    let n = 1; while (at(x + DIRS[r][0] * n, y + n, z + DIRS[r][1] * n) === r) n++;
+    out.push({ x, y, z, r, n });
+  }
+  return out;
+}
+
+test('a stair is a slope of small treads underfoot: from the floor to a whole block, no higher', () => {
+  for (let r = 0; r < 4; r++) {
+    const [dx, dz] = DIRS[r];
+    assert.equal(STAIR[stairTo(dx, dz)], r); assert.equal(STAIR[stairTo(dx, dz, true)], r);
+    const h = [0.05, 0.3, 0.55, 0.8, 1].map((t) => stairRise(r, 0.5 + dx * (t - 0.5), 0.5 + dz * (t - 0.5)));
+    assert.ok(h.every((v, i) => v > 0 && v <= 1 && (!i || v > h[i - 1])), `${r}: ${h}`);
+    assert.equal(stairRise(r, 0.5 - dx, 0.5 - dz), -1, 'nothing before its foot');
+    for (const b of [stairTo(dx, dz), stairTo(dx, dz, true)]) assert.ok(BLOCKS[b].solid && !BLOCKS[b].opaque);
+  }
+});
+
+test('up and down the stairs of houses in E-Rantel, smoothly, and no way through a banister', () => {
+  const world = new World({});
+  for (const id of ['er_hall', 'er_forsale_a']) {
+    const m = world.plan.buildings[id], b = m.bbox;
+    const [f] = flights(world, [b[0], m.oy, b[2]], [b[3], m.oy + 4, b[5]]).filter((q) => q.y === m.oy + 1);
+    assert.ok(f && f.n >= 3, `${id}: a flight up from the ground floor`);
+    const [dx, dz] = DIRS[f.r], [sx, sz] = SIDE[f.r];
+    const foot = { x: f.x - dx, y: f.y, z: f.z - dz }, head = { x: f.x + dx * f.n, y: f.y + f.n, z: f.z + dz * f.n };
+    const way = findPath(world, foot.x, foot.y, foot.z, head.x, head.y, head.z, 3000);
+    assert.ok(way?.complete, `${id}: a way up`);
+    const up = stroll(world, way), down = stroll(world, [...way].reverse());
+    assert.ok(up.there && down.there, `${id}: walked up and down`);
+    assert.ok(up.step < 0.2 && down.step < 0.2, `${id}: smoothly (${up.step.toFixed(2)}, ${down.step.toFixed(2)})`);
+    // the banister: on an open side halfway up, it keeps you on the stair, and out of it
+    const k = 1, c = { x: f.x + dx * k, y: f.y + k, z: f.z + dz * k }, at = (a, e, q) => world.getBlock(c.x + a, c.y + e, c.z + q);
+    for (const s of [1, -1]) {
+      if (!railed(at, f.r, sx * s, sz * s)) continue;
+      assert.ok(throughRail(world, c.x, c.y + 1, c.z, c.x + sx * s, c.y + 1, c.z + sz * s), `${id}: nobody is sent over it`);
+      const body = { pos: { x: c.x + 0.5, y: c.y + 0.6, z: c.z + 0.5 }, vel: { x: 0, y: 0, z: 0 }, onGround: true };
+      for (let t = 0; t < 1.5; t += 1 / 60) moveBody(world, body, { x: sx * s * 3, z: sz * s * 3 }, 1 / 60);
+      assert.ok(Math.floor(body.pos.x) === c.x && Math.floor(body.pos.z) === c.z, `${id}: nor walks over it`);
+      return;
+    }
+  }
+  assert.fail('neither house has a banister on an open side');
+});
+
+test('no house anywhere has steps of whole blocks: every flight in the cities is a stair with somewhere to go', () => {
+  for (const city of ['arwintar', 'capital', 'holy', 'theocracy', 'argland', 'dwarves']) {
+    const world = new World({}, cityGenerator(city));
+    let seen = 0;
+    for (const m of Object.values(world.plan.buildings)) {
+      if (!(m.floors > 1) || m.noStair?.length) continue;
+      const b = m.bbox, fs = flights(world, [Math.min(b[0], b[3]), m.oy, Math.min(b[2], b[5])], [Math.max(b[0], b[3]), m.oy + 4, Math.max(b[2], b[5])]);
+      assert.ok(fs.some((f) => f.y === m.oy + 1 && f.n >= 3), `${city} ${m.id}: a stair up`);
+      if (++seen >= 12) break;
+    }
+  }
 });

@@ -1,9 +1,9 @@
 // The menu as pictures (ui.js openMenu): Escape, Tab or the MENU button opens a small hub of five picture tiles, and
 // a tile opens its group of pages, with chips along the top to move between them and a way back to the hub.
 //   Character         Character · Inventory · Party          a live picture of your party, standing together
-//   Guild / Lair      Guild (or Lair) · Followers             your people at home, or the guild's banner
+//   Guild / Lair      Guild (or Lair) · Followers · Land      your people at home, or the guild's banner
 //   Adventure         Map · Quests · Chronicle · Career       the map around where you stand
-//   Records           Journal · People · World · Land         the faces of those who think best of you
+//   Records           Journal · People · World                the faces of those who think best of you
 //   System            System                                  saves and settings
 // A page asked for by name (openMenu('inv'), a hotkey, a window going back to the menu) opens its group at it. The
 // pages themselves are ui.js's tab_* functions, drawn into the group's .tabbody as before.
@@ -23,9 +23,9 @@ import * as CH from '../rpg/character.js';
 
 export const GROUPS = [
   { id: 'hero', name: 'Character', tabs: ['char', 'inv', 'party'], ic: 'user' },
-  { id: 'home', name: 'Guild & Followers', tabs: ['guild', 'followers'], ic: 'banner' },
+  { id: 'home', name: 'Guild & Followers', tabs: ['guild', 'followers', 'land'], ic: 'banner' },
   { id: 'road', name: 'Adventure', tabs: ['map', 'quests', ...(OVERHAUL ? ['mentors'] : []), 'chronicle', 'career'], ic: 'map' },
-  { id: 'books', name: 'Records', tabs: ['journal', 'people', 'world', 'land'], ic: 'book' },
+  { id: 'books', name: 'Records', tabs: ['journal', 'people', 'world'], ic: 'book' },
   { id: 'sys', name: 'System', tabs: ['system'], ic: 'gear' },
 ];
 export const TAB_NAME = { char: 'Character', inv: 'Inventory', party: 'Party', guild: 'Guild', followers: 'Followers', map: 'Map', quests: 'Quests', mentors: 'Mentors', chronicle: 'Chronicle', career: 'Career', journal: 'Journal', people: 'People', world: 'World', land: 'Land', system: 'System' };

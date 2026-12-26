@@ -16,6 +16,7 @@
 //
 // Between and round them is rock (on the Fifth Floor, ice): nothing else of the Tomb is built here.
 import { B } from '../data/blocks.js';
+import { step } from './stairs.js';
 import { WORLD, BIOME } from './geo.js';
 import { newPlan, Painter } from './structures.js';
 import { idx, computeTop, tree, blob, quarters } from './gen.js';
@@ -821,8 +822,11 @@ function paintThrone(p) {
   p.box(DAIS.x0, BASE + 1, DAIS.z0, DAIS.x1, DAIS.top, DAIS.z1, B.MARBLE);
   for (const [za, zb, ty] of STEPS) p.box(STAIR.x0, BASE + 1, za, STAIR.x1, ty, zb, B.MARBLE);
   for (const [za, zb, ty] of STEPS) p.box(CARPET.x0, ty, za, CARPET.x1, ty, zb, B.CARPET);
+  const upTo = (z, ty) => { for (let x = STAIR.x0; x <= STAIR.x1; x++) step(p, x, ty, z, 0, -1, x >= CARPET.x0 && x <= CARPET.x1 ? B.CARPET : B.MARBLE); }; // four small treads up to each (world/stairs.js)
+  for (const [, zb, ty] of STEPS) upTo(zb, ty);
   p.box(CARPET.x0, DAIS.top, 15, CARPET.x1, DAIS.top, DAIS.z1, B.CARPET);
   for (let x = DAIS.x0; x <= DAIS.x1; x++) p.set(x, DAIS.top, DAIS.z1, x >= CARPET.x0 && x <= CARPET.x1 ? B.CARPET : B.GOLD);
+  upTo(DAIS.z1, DAIS.top);
   // the throne: one great crystal, cut into a seat, glowing
   const A = SPOTS.ainz;
   p.box(A.x - 1, A.y, A.z - 1, A.x + 1, A.y + 3, A.z - 1, B.CRYSTAL);

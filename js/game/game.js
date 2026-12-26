@@ -88,6 +88,7 @@ import { TTLand, loadTT } from './ttland.js';
 import { TTGenerator, TT_TRAIL, TT_PLACES } from '../world/thistlewick.js';
 import { Auras, auraOptions } from '../render/auras.js';
 import { WeaponFx, weaponFxOptions } from '../render/weaponfx.js';
+import { Stands } from '../render/stands.js';
 import { battleFxOptions } from './battlecine.js';
 import { ttFx } from '../render/ttprops.js';
 import { TTNight } from './ttnight.js';
@@ -304,6 +305,7 @@ export class Game {
     this.riot = new CapitalRiot(this); // the night Jaldabaoth came to the royal capital, while you are there (game/riot.js)
     this.auras = new Auras();
     this.weaponFx = new WeaponFx();
+    this.stands = new Stands(this); // the crowds of the arenas (render/stands.js)
     this.entities = new Entities(this);
     this.battleView = new BattleView(this);
     this.noticeView = new NoticeView(this);
@@ -378,6 +380,7 @@ export class Game {
     else if (this.S?.coop?.off && this.mode !== 'title') this.coop?.tickOffline(); // (a world of yours played offline: online again when it can be)
     // (nor for a scene played around you)
     if (this.S?.coop && (this.mode === 'rally' || this.mode === 'cutscene' || this.mode === 'cinema' || this.mode === 'trial')) this.advanceTime(dt * this.coopScale(), { realtime: true, noTick: true });
+    this.stands.update(dt); // the crowd round an arena's sand (render/stands.js)
     this.auras.update(this, dt);
     this.weaponFx.update(this, dt);
     ttFx.step(dt); // Trap Trick's cards in the air (render/ttprops.js)
@@ -3996,7 +3999,7 @@ export class Game {
       if (stop) return { label: 'Read: Borderland Post coach times', coach: stop };
       // the signpost south of the Roadside Waystation: the trail to Thistlewick (world/thistlewick.js TT_TRAIL)
       if (def.interact === 'sign' && !this.city && x === TT_TRAIL.sign[0] && z === TT_TRAIL.sign[1]) return { label: 'Read: the trail to Thistlewick', ttTrail: true };
-      const labels = { bed: 'Sleep', chest: 'Open chest', board: info.guild || info.war ? 'Read' : 'Read the quest board', sign: 'Read sign', forge: 'Use forge', anvil: 'Use anvil', alchemy: 'Use alchemy table', kitchen: 'Cook', campfire: 'Cook at campfire', altar: 'Pray at altar', counter: 'Mind the shop', treasury: 'Open', ledger: 'Read' };
+      const labels = { bed: 'Sleep', chest: 'Open chest', board: info.guild || info.war ? 'Read' : 'Read the quest board', sign: 'Read sign', ladder: 'Ranked Ladder', forge: 'Use forge', anvil: 'Use anvil', alchemy: 'Use alchemy table', kitchen: 'Cook', campfire: 'Cook at campfire', altar: 'Pray at altar', counter: 'Mind the shop', treasury: 'Open', ledger: 'Read' };
       const what = def.interact === 'bed' && this.rentedBed(info) ? 'Your rented bed · Room ' + (info.room + 1)
         : def.interact === 'sign' && info.premises ? (CAR.biz(this.S).shops[info.premises] ? 'Yours' : CAR.PREMISES[info.premises]?.buy ? 'For sale' : 'To let') : info.label;
       return { label: what ? `${labels[def.interact] || 'Use'}: ${what}` : labels[def.interact] || 'Use', block: { x, y, z, type: def.interact, info } };
@@ -4155,6 +4158,8 @@ export class Game {
     if (t === 'sign' && info.room) { this.ui.message(GB.UPGRADES[info.room].name, this.roomSign(info.room)); return; }
     if (t === 'sign' && info.lot != null) { this.ui.openLand(info.lot); return; }
     if (t === 'sign') { this.ui.message(info.label || 'Signpost', info.text || 'The writing has worn away.'); return; }
+    // the ladder on an arena's sand (world plans' meta.arena.ladder): the Ranked Ladder at any hour, and nothing else
+    if (t === 'ladder') { this.ui.openArena(info.arena || this.world.plan.meta.arena?.id || 'arwintar', null, 'ranked', { only: true }); return; }
     if (t === 'counter') {
       if (CAR.biz(S).shops[info.shop]) this.ui.openMenu('career', 'shop:' + info.shop);
       else this.ui.toast('This is not yours.');
@@ -5944,9 +5949,16 @@ export class Game {
   // After one of your fights on the sand, won or lost: back in front of the arena's master (who keeps the card at the
   // gate), turned to face them. Returns whether you were moved: not when that arena is not the one here (a city you
   // do not walk), or you are dead or already in another fight.
+  // (the ladder that stands on the sand, world plans' meta.arena.ladder: two steps in front of it, if it was there that
+  // you called for the fight: ui.js openArena o.only)
   arenaSpot(id) {
     const S = this.S, M = this.world.plan.meta.arena;
     if (!M?.gate || (M.id || 'arwintar') !== id) return null;
+    if (this.ui?.arOnly === true && M.ladder) {
+      const L = M.ladder, dx = Math.sign(M.floor.x - L.x), dz = Math.sign(M.floor.z - L.z), alongX = Math.abs(M.floor.x - L.x) >= Math.abs(M.floor.z - L.z);
+      const spot = { x: L.x + (alongX ? dx * 2 : 0), y: L.y, z: L.z + (alongX ? 0 : dz * 2) };
+      return { ...spot, yaw: Math.atan2(L.x - spot.x, L.z - spot.z) };
+    }
     const master = this.entities?.list?.find((e) => { const n = e.kind === 'npc' && S.npcs[e.npcId]; return n && n.alive !== false && (n.arena === id || n.venue === 'arena') && Math.hypot(e.body.pos.x - M.gate.x, e.body.pos.z - M.gate.z) < 10; });
     const at = master ? master.body.pos : { x: M.gate.x + 0.5, z: M.gate.z + 0.5 };
     // two steps from them, on the side the way out is (M.out), on open ground
@@ -5967,6 +5979,22 @@ export class Game {
     if (this.camera && spot.yaw != null) this.camera.yaw = spot.yaw + Math.PI; // (the camera behind you, the master ahead)
     return true;
   }
+  // How full the stands are for a fight there (rpg/crowd.js attendance): a tournament's by its round, the gauntlet's by
+  // the fight, the champion's always full, the day's card by how well the crowd knows you. And (arenaNext) for the fight
+  // that is still to come, while a gauntlet or a tournament of yours is going on.
+  arenaDraw(id, o = {}) {
+    const S = this.S, c = o.cup ? ARN.cupState(S, id) : null;
+    if (c) return CRW.attendance('cup', { round: c.round, rounds: ARN.cupRounds(c).length });
+    if (o.mode === 'gauntlet') return CRW.attendance('gauntlet', { fight: o.wave });
+    if (o.mode === 'champion') return CRW.attendance('champion');
+    return CRW.attendance('card', { rank: ARN.rankOf(ARN.rec(S, id).fame) });
+  }
+  arenaNext(id) {
+    const S = this.S, h = hourOf(S.t), r = S.arenas?.[id];
+    if (!r || h < 7 || h >= 23) return 0;
+    const c = ARN.cupState(S, id), g = ARN.gauntletState(S, id);
+    return Math.max(c && c.champion == null && (!c.out || c.watching) ? this.arenaDraw(id, { cup: true }) : 0, g && g.wave > 0 && g.wave < ARN.GAUNTLET_WAVES ? CRW.attendance('gauntlet', { fight: g.wave + 1 }) : 0);
+  }
   arenaFight(id, o, after) {
     const A = ARN.ARENAS[id], M = this.world.plan.meta.arena;
     this.ui.close?.(true);
@@ -5977,7 +6005,7 @@ export class Game {
     const from = here ? (M.from || { x: M.fight.x + 6, z: M.fight.z }) : undefined;
     // (o.as: one of your companions fights it alone, as in their own match of a tournament; o.enemies: the foes as
     // battle units already, one of your own among them)
-    const meta = { arena: id, solo: !!o.solo, as: o.as || null, cup: !!o.cup, lethal: false, crowd: CRW.newCrowd() };
+    const meta = { arena: id, solo: !!o.solo, as: o.as || null, cup: !!o.cup, lethal: false, crowd: CRW.newCrowd(), attend: this.arenaDraw(id, o) };
     const started = this.startBattle({ enemies: o.enemies || ARN.foeUnits(o.foes), title: `${A.short}: ${o.title}`, solo: !!o.solo, as: o.as || null, canFlee: false, from, meta, onEnd: (res) => {
       // off the sand and back in front of the master, won or lost (a loss is carried there: Game.defeat)
       if (here) this.arenaReturn(id);
@@ -6029,7 +6057,7 @@ export class Game {
     // (those who are standing in the world already, u.ent, start where they stand, as in a fight of yours)
     const hintAt = (u) => (u.ent ? { x: Math.floor(u.ent.body.pos.x) - grid.ox, z: Math.floor(u.ent.body.pos.z) - grid.oz } : null);
     const battle = o.battle ? ARN.moveFloor(o.battle, mid) : ARN.boutBattle(grid, c, a, b, { hintAt, seed: o.seed ?? ((S.t | 0) ^ 0x5b), title: o.title, sun: o.sun ?? this.battleCtx().sun, noSteal: !!o.noSteal });
-    battle.meta = { ...(id ? { arena: id } : {}), spectate: { nameA: o.nameA || ARN.foeNames(A), nameB: o.nameB || ARN.foeNames(B), note: o.note || '', bell: o.bell !== false, from: o.from || null, play: !!o.play, live: o.live || null } };
+    battle.meta = { ...(id ? { arena: id, attend: o.attend ?? CRW.attendance('wager') } : {}), spectate: { nameA: o.nameA || ARN.foeNames(A), nameB: o.nameB || ARN.foeNames(B), note: o.note || '', bell: o.bell !== false, from: o.from || null, play: !!o.play, live: o.live || null } };
     if (o.flat) battle.meta.flat = 1; // (it can be drawn on any level floor: game/coopbattle.js, a player watching)
     if (o.title) battle.title = o.title;
     // (o.play: a bout of yours, not one you watch: side a is yours to move, by hand or on Auto, as in any fight of
@@ -6183,7 +6211,7 @@ export class Game {
         this.arenaCupDone(id, nx.key, res.winner, res);
         return null;
       }
-      this.spectateBout(id, null, null, { units: { a, b }, title: `${A.short}: ${Rd}`, nameA: nx.a.name, nameB: nx.b.name, note: `${ARN.cupOwn(nx.a) && ARN.cupOwn(nx.b) ? 'both yours' : 'yours'}, fighting it on their own`, seed, onDone: (r) => this.arenaCupDone(id, nx.key, r.winner, { ...r, watched: true }) });
+      this.spectateBout(id, null, null, { attend: this.arenaDraw(id, { cup: true }), units: { a, b }, title: `${A.short}: ${Rd}`, nameA: nx.a.name, nameB: nx.b.name, note: `${ARN.cupOwn(nx.a) && ARN.cupOwn(nx.b) ? 'both yours' : 'yours'}, fighting it on their own`, seed, onDone: (r) => this.arenaCupDone(id, nx.key, r.winner, { ...r, watched: true }) });
       return null;
     }
     // you play one of yours: the one asked for, or yours in it (the first, when both are)
@@ -6282,7 +6310,7 @@ export class Game {
     if (!c || !key) { done?.(); return; }
     const [fa, fb] = ARN.cupPair(S, id, key), bet = c.bets?.[key], rest = keys.filter((x) => x !== key && ARN.cupPair(S, id, x));
     const rd = ARN.cupRoundName(c), note = [bet ? `your ${fmtCoins(bet.stake)} on ${bet.name} pays ${ARN.payAt(bet.p)}×` : '', rest.length ? `${rest.length} more match${rest.length === 1 ? '' : 'es'} after this` : ''].filter(Boolean).join(' · ');
-    this.spectateBout(id, [fa], [fb], { title: `${A.short}: ${rd.charAt(0).toUpperCase() + rd.slice(1)}`, nameA: fa.name, nameB: fb.name, note, seed: ARN.cupSeed(c, id, +key.split(':')[1]), onDone: (r) => {
+    this.spectateBout(id, [fa], [fb], { attend: this.arenaDraw(id, { cup: true }), title: `${A.short}: ${rd.charAt(0).toUpperCase() + rd.slice(1)}`, nameA: fa.name, nameB: fb.name, note, seed: ARN.cupSeed(c, id, +key.split(':')[1]), onDone: (r) => {
       ARN.cupDecide(S, id, key, r);
       this.journal(`You watched ${fa.name} against ${fb.name} in ${rd} of ${A.cup.name}: ${r.winner === 'a' ? fa.name : fb.name} won${r.decision ? ' on the judges\' decision' : ''}.`);
       setTimeout(() => { if (this.mode === 'explore' && !this.ui.modal) this.arenaWatchCup(id, rest, done); }, 900);

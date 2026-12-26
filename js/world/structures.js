@@ -7,6 +7,7 @@ import { WORLD, PLACES, heightAt, roadInfo, restY } from './geo.js';
 import { hash2, hash3 } from '../core/math.js';
 import { STOPS as COACH_STOPS } from '../rpg/coach.js';
 import { TT_TRAIL } from './thistlewick.js';
+import { stairTo, step, guard } from './stairs.js';
 import { WORLD_CHESTS } from '../data/treasure.js';
 import { RELIC_SITES, relicSpots } from '../data/legends.js';
 import { KEEPER_SITES, keeperSpots } from '../data/bosses.js';
@@ -227,15 +228,17 @@ const LAYOUTS = {
   shopfront(w, d, f, m) { m.l.spots.push([Math.floor(w / 2), 1, 1]); m.l.customer = [Math.floor(w / 2), 1, 2]; m.l.work = [Math.floor(w / 2) - 1, 1, d - 3]; },
 };
 
-// A building of more than one storey: for each floor above the ground, a stair of planks up along an inside wall
-// (three steps, where the rooms below leave room for them), a hole in that floor over it with a rail round it, and
+// A building of more than one storey: for each floor above the ground, a stair up along an inside wall (world/stairs.js:
+// four cells of small treads, the last of them where the floor above opens; in the wood or the stone of the house's
+// floors) with a banister down its open side, a hole in that floor over it with a balustrade round it, and
 // the room up there furnished: a bedroom in a home, a store room anywhere else. Where no stair fits the floor is left
 // out, and the room below goes up to the roof. Returns the floors that have no stair (none, if all of them do).
 const STAIR_WALLS = (w, d) => [ // a line of cells along each inside wall: [cells, the way into the room]
   [Array.from({ length: w - 2 }, (_, i) => [1 + i, d - 2]), [0, -1]], [Array.from({ length: d - 2 }, (_, i) => [1, d - 2 - i]), [1, 0]],
   [Array.from({ length: d - 2 }, (_, i) => [w - 2, d - 2 - i]), [-1, 0]], [Array.from({ length: w - 2 }, (_, i) => [1 + i, 1]), [0, 1]],
 ];
-function addStairs(w, d, floors, kind, furn, m, doorX, burnable) {
+function addStairs(w, d, floors, kind, furn, m, doorX, burnable, floor = B.PLANKS) {
+  const stone = floor !== B.PLANKS && floor !== B.DARK_PLANKS;
   const k = (x, y, z) => `${x},${y},${z}`, taken = new Set(), noStair = [];
   for (const [lx, ly, lz, b] of furn) if (b) taken.add(k(lx, ly, lz));
   // where the people of the house stand (in bed, at work, at table), and the way in from the door
@@ -268,35 +271,40 @@ function addStairs(w, d, floors, kind, furn, m, doorX, burnable) {
     const nb = ([x, , z]) => [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]].map(([a, c]) => `${a},${c}`);
     const keepNeeded = L === 1 ? [...keep].filter((c) => before.has(c)) : [];
     const chestsNeeded = m.l.chests.filter((c) => c[1] === y0 + 1 && nb(c).some((q) => before.has(q)));
+    // (first a flight you come at from its foot; failing that one whose foot is in a corner: its first treads are then
+    // open to the room beside them, with no banister)
     let found = null;
-    for (const [line, [nx, nz]] of STAIR_WALLS(w, d)) {
+    for (const foot of [true, false]) for (const [line, [nx, nz]] of STAIR_WALLS(w, d)) {
+      if (found) break;
       for (const dir of [1, -1]) {
         const cells = dir > 0 ? line : [...line].reverse();
-        // three steps along the wall and the landing above them; you step onto the first from the cell before it
-        // along the wall, or from the room beside it
         for (let i = 0; i + 3 < cells.length && !found; i++) {
           const steps = cells.slice(i, i + 3), land = cells[i + 3], prev = cells[i - 1], side = [steps[0][0] + nx, steps[0][1] + nz];
           if (!steps.every(([x, z]) => free(x, z)) || !inside(...land)) continue;
           const shut = new Set(steps.map(([x, z]) => `${x},${z}`)), after = reach(shut);
           const ok = (c) => c && after.has(`${c[0]},${c[1]}`) && !taken.has(k(c[0], y0 + 3, c[1])); // with headroom to step up
-          const from = ok(prev) && !keep.has(`${prev[0]},${prev[1]}`) ? prev : ok(side) ? side : null;
-          if (!from) continue;
-          if (keepNeeded.every((c) => after.has(c)) && chestsNeeded.every((c) => nb(c).some((q) => after.has(q)))) found = { steps, land, prev, nx, nz };
+          if (!ok(foot ? prev : side)) continue;
+          if (keepNeeded.every((c) => after.has(c)) && chestsNeeded.every((c) => nb(c).some((q) => after.has(q)))) found = { steps, land, prev, nx, nz, foot };
         }
         if (found) break;
       }
       if (found) break;
     }
     if (!found) { noStair.push(L); continue; }
-    const { steps, land, prev, nx, nz } = found;
+    const { steps, land, prev, nx, nz, foot } = found;
     comeIn = land;
+    // (a way up in the house's own directions: building() turns it with the house)
+    const up1 = { stair: [land[0] - steps[2][0], land[1] - steps[2][1]], stone };
+    furn.push([land[0], y0 + 4, land[1], up1]); // the last treads, where the floor above opens
     steps.forEach(([x, z], i) => {
-      for (let dy = 1; dy <= i + 1; dy++) { furn.push([x, y0 + dy, z, B.PLANKS]); taken.add(k(x, y0 + dy, z)); }
+      for (let dy = 1; dy <= i; dy++) { furn.push([x, y0 + dy, z, stone ? floor : B.STAIR_SIDE]); taken.add(k(x, y0 + dy, z)); }
+      furn.push([x, y0 + i + 1, z, up1]); taken.add(k(x, y0 + i + 1, z));
       furn.push([x, y0 + 4, z, 0]); // the hole in the floor above
+      if (i || foot) furn.push([x, y0 + i + 2, z, B.STAIR_RAIL]); // and the banister beside you
       for (let dy = 5; dy <= 7; dy++) taken.add(k(x, y0 + dy, z));
     });
-    // the rail round the hole, upstairs: along its open side and across its end
-    for (const [x, z] of [...steps.map(([x, z]) => [x + nx, z + nz]), ...(prev ? [prev] : [])]) if (inside(x, z)) { furn.push([x, y0 + 5, z, B.FENCE]); taken.add(k(x, y0 + 5, z)); }
+    // the balustrade round the hole, upstairs: along its open side and across its end
+    for (const [x, z] of [...steps.map(([x, z]) => [x + nx, z + nz]), ...(prev ? [prev] : [])]) if (inside(x, z)) { furn.push([x, y0 + 5, z, B.BANISTER]); taken.add(k(x, y0 + 5, z)); }
     // and keep the landing, and the floor round it, clear to walk off the stair
     const up = y0 + 4;
     const clear = new Set([[land[0], land[1]], [land[0] + nx, land[1] + nz], ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [land[0] + a, land[1] + b])].map(([x, z]) => `${x},${z}`));
@@ -329,7 +337,9 @@ export function building(o) {
   const furn = [];
   const m = { l: { beds: [], chests: [], spots: [] } };
   (LAYOUTS[kind] || LAYOUTS.home)(w, d, furn, m);
-  const open = floors > 1 ? addStairs(w, d, floors, kind, furn, m, doorX, !!o.burnFlag) : []; // floors left out: no stair fits
+  if (floors > 1) for (const f of furn) if (f[3] === B.LANTERN && f[1] === 4) f[1] = 3; // a lamp hangs under the floor above, not in a hole in it
+  const open = floors > 1 ? addStairs(w, d, floors, kind, furn, m, doorX, !!o.burnFlag, mat.floor) : []; // floors left out: no stair fits
+  for (const f of furn) if (f[3]?.stair) { const a = F.pt(0, 0, 0), b = F.pt(f[3].stair[0], 0, f[3].stair[1]); f[3] = stairTo(b.x - a.x, b.z - a.z, f[3].stone); }
   const P = (a) => (a ? F.pt(a[0], a[1], a[2]) : null);
   const meta = {
     id, kind, place, style, rot, w, d, floors, zone: o.zone, ox: x, oy: y, oz: z,
@@ -511,6 +521,8 @@ function erantelPlan(out) {
       // stairs down to the crypt, then the crypt chamber
       for (let i = 0; i <= 6; i++) p.box(mx - 1, base - i, mz + 1 - i, mx + 1, base + 3 - i, mz + 1 - i, 0);
       p.box(mx - 1, cryptY - 1, mz - 6, mx + 1, cryptY - 1, mz + 1, B.STONEBRICK);
+      for (let i = -1; i <= 6; i++) for (let x = mx - 1; x <= mx + 1; x++) step(p, x, base - i - 1, mz + 1 - i, 0, 1);
+      for (let i = 0; i <= 3; i++) for (const x of [mx - 2, mx + 2]) guard(p, x, base + 1, mz + 1 - i);
       p.box(mx - 5, cryptY, mz - 14, mx + 5, cryptY + 4, mz - 6, 0);
       p.box(mx - 5, cryptY - 1, mz - 14, mx + 5, cryptY - 1, mz - 6, B.BLOODSTONE);
       p.set(mx, cryptY, mz - 13, B.ALTAR); p.set(mx - 4, cryptY + 3, mz - 10, B.LANTERN); p.set(mx + 4, cryptY + 3, mz - 10, B.LANTERN);
@@ -626,6 +638,9 @@ function lotBuilding(l, s, base) {
   return [yard, b];
 }
 
+// The ladder of plates that stands on an arena's sand (#412): use any of its three blocks for the Ranked Ladder.
+export function ladderAt(out, L, arena) { for (let k = 0; k < 3; k++) out.interact.set(`${L.x},${L.y + k},${L.z}`, { type: 'ladder', arena }); }
+
 // --- The Proving Ground: E-Rantel's old amphitheatre outside the West Gate (rpg/arena.js; invented) --------
 // An oval of rough stone on ground levelled for it: a sand floor inside a podium wall, four tiers of seats, an
 // outer wall with banners of the Kingdom. A tunnel through the north side leads from the lane off the West Road
@@ -639,6 +654,7 @@ function provTop(base, q) { // the top solid block of the stands at this distanc
   if (q < P.qs) return base + 3 + Math.min(3, Math.floor((q - P.qp) / ((P.qs - P.qp) / 4)));
   return base + 8;
 }
+const provLadder = (base) => ({ x: PROVING.x, y: base + 1, z: PROVING.z + Math.floor(PROVING.rz * PROVING.qf) });
 function provingPlan(out) {
   const P = PROVING, base = PLACES.proving.base, x0 = P.x - P.rx - 2, x1 = P.x + P.rx + 2, z0 = P.z - P.rz - 2, z1 = P.z + P.rz + 2;
   const lane = { z0: Math.round(roadZ(P.x)) + 2, z1: P.z - P.rz }; // from the West Road down to the north gate
@@ -674,8 +690,8 @@ function provingPlan(out) {
         }
         // stairs up into the stands, east and west
         if (Math.abs(dz) <= 1 && q >= P.qp) {
-          const W = base + Math.max(0, Math.floor((1 - q) * P.rx * 0.9 + 0.2));
-          if (W < T) { p.set(x, W, z, B.STONEBRICK); for (let y = W + 1; y <= W + 3; y++) p.set(x, y, z, 0); }
+          const rise = (v) => base + Math.max(0, Math.floor((1 - v) * P.rx * 0.9 + 0.2)), W = rise(q), out1 = Math.sign(dx);
+          if (W < T) { if (rise(provQ(x + out1, z)) === W - 1) step(p, x, W, z, -out1, 0); else p.set(x, W, z, B.STONEBRICK); for (let y = W + 1; y <= W + 3; y++) p.set(x, y, z, 0); }
         }
       });
       // the lane from the road to the gate, levelled into whatever is there
@@ -689,6 +705,8 @@ function provingPlan(out) {
       // practice arms by the gate, a dummy and a target on the sand's edge, a lantern post at the lane's end
       const gz = P.z - Math.round(P.rz * P.qf) + 1;
       for (const s of [-4, 4]) p.set(P.x + s, base + 1, gz, B.RACK);
+      // straight ahead as you come in, under the far podium: the Ranked Ladder's ladder of plates
+      { const L = provLadder(base); for (let k = 0; k < 3; k++) p.set(L.x, L.y + k, L.z, B.LADDER_POST); }
       p.set(P.x - 7, base + 1, gz + 1, B.DUMMY); p.set(P.x + 7, base + 1, gz + 1, B.TARGET);
       // the Master of the Ring's booth outside the gate: a table, a stool, a chalkboard of today's card, an awning
       const bx = P.x + 4, bz = P.z - P.rz - 3;
@@ -700,6 +718,7 @@ function provingPlan(out) {
     },
   });
   out.interact.set(`${P.x + 3},${base + 2},${lane.z0 + 1}`, { type: 'sign', label: 'The Proving Ground', text: 'The Proving Ground. Bouts every day; the Master of the Ring keeps the card at his booth by the gate. Fights are to submission. The Garrison Cup every tenth day.' });
+  ladderAt(out, provLadder(base), 'erantel');
   // where spectators sit: the middle tiers all round, clear of the tunnel and the stairs
   const seats = [];
   for (let k = 1; k <= 3; k++) for (let a = 0; a < 360; a += 10) {
@@ -710,8 +729,16 @@ function provingPlan(out) {
     if (T == null || T < base + 3) continue;
     if (!seats.some((s) => s.x === x && s.z === z)) seats.push({ x, y: T + 1, z });
   }
+  // every place there is to sit in the four tiers, for the crowd (rpg/crowd.js seatPlan, game/stands.js)
+  const stands = [];
+  for (let x = P.x - P.rx; x <= P.x + P.rx; x++) for (let z = P.z - P.rz; z <= P.z + P.rz; z++) {
+    const q = provQ(x, z), dx = x - P.x, dz = z - P.z;
+    if (q < P.qp + 0.01 || q >= P.qs - 0.01 || (dz < 0 && Math.abs(dx) <= 3) || Math.abs(dz) <= 2) continue;
+    const T = provTop(base, q);
+    stands.push({ x, y: T + 1, z, r: T - base - 3 });
+  }
   out.meta.arena = {
-    id: 'erantel', floor: { x: P.x, y: base + 1, z: P.z }, fight: { x: P.x, y: base + 1, z: P.z - 2 }, from: { x: P.x, z: P.z + 4 },
+    id: 'erantel', stands, full: 120, ladder: provLadder(base), floor: { x: P.x, y: base + 1, z: P.z }, fight: { x: P.x, y: base + 1, z: P.z - 2 }, from: { x: P.x, z: P.z + 4 },
     gate: { x: P.x + 4, y: base + 1, z: P.z - P.rz - 2 }, out: { x: P.x - 2, y: base + 1, z: P.z - P.rz - 4 }, seats,
   };
 }
@@ -1025,7 +1052,8 @@ function dig(out, o) {
   let rx0 = 1e9, rz0 = 1e9, rx1 = -1e9, rz1 = -1e9;
   for (const r of rooms) { rx0 = Math.min(rx0, r[0]); rz0 = Math.min(rz0, r[1]); rx1 = Math.max(rx1, r[2]); rz1 = Math.max(rz1, r[3]); }
   const floor = Math.min(minSurf(rx0, rz0, rx1, rz1), surf(ex, ez)) - depth;
-  const ey = surf(ex, ez) + 1;
+  // the top of the stair is level with the lowest of the ground you come in from, so that you can walk onto it anywhere
+  const ey = Math.min(...[-1, 0, 1].flatMap((i) => [surf(ex + i, ez), surf(ex + i, ez - dirz)])) + 1;
   const steps = [];
   let y = ey, z = ez;
   while (y > floor) { steps.push([z, y]); y--; z += dirz; }
@@ -1049,7 +1077,7 @@ function dig(out, o) {
       // the stair after the rooms, so a room that reaches the foot of the stair can't carve away its last step
       for (const [sz, sy] of steps) {
         p.box(ex - 1, sy, sz, ex + 1, sy + 3, sz, 0);
-        p.box(ex - 1, sy - 1, sz, ex + 1, sy - 1, sz, B.COBBLE);
+        for (let x = ex - 1; x <= ex + 1; x++) step(p, x, sy - 1, sz, 0, -dirz, B.COBBLE);
         p.set(ex - 2, sy + 3, sz, B.PLANKS); p.set(ex + 2, sy + 3, sz, B.PLANKS);
       }
       if (deco) deco(p, floor, flags);
@@ -1118,7 +1146,10 @@ function cryptPlan(out) {
       const rooms = [[c.x - 1, c.z - 16, c.x + 1, c.z - 6], [c.x - 10, c.z - 14, c.x - 3, c.z - 8], [c.x + 3, c.z - 14, c.x + 10, c.z - 8], [c.x - 2, c.z - 15, c.x - 2, c.z - 11], [c.x + 2, c.z - 13, c.x + 2, c.z - 11], [c.x - 6, c.z - 28, c.x + 6, c.z - 17]];
       for (const [x0, z0, x1, z1] of rooms) { p.box(x0, fy, z0, x1, fy + 3, z1, 0); p.box(x0, fy - 1, z0, x1, fy - 1, z1, B.STONEBRICK); }
       // the stair down from the chapel, after the rooms: carved first, the hall used to swallow its bottom step
-      for (let i = 0; i < 9; i++) { p.box(c.x - 1, base - i, c.z + 2 - i, c.x + 1, base + 3 - i, c.z + 2 - i, 0); p.box(c.x - 1, base - i - 1, c.z + 2 - i, c.x + 1, base - i - 1, c.z + 2 - i, B.STONEBRICK); }
+      for (let i = 0; i < 9; i++) { p.box(c.x - 1, base - i, c.z + 2 - i, c.x + 1, base + 3 - i, c.z + 2 - i, 0); for (let x = c.x - 1; x <= c.x + 1; x++) step(p, x, base - i - 1, c.z + 2 - i, 0, 1); }
+      for (let x = c.x - 1; x <= c.x + 1; x++) step(p, x, base, c.z + 3, 0, 1); // the last treads, at the chapel's floor
+      for (let i = 0; i <= 3; i++) for (const x of [c.x - 2, c.x + 2]) guard(p, x, base + 1, c.z + 2 - i); // and a balustrade round the opening in it
+      for (let x = c.x - 1; x <= c.x + 1; x++) guard(p, x, base + 1, c.z - 2);
       for (let x = c.x - 9; x <= c.x - 4; x += 2) { p.set(x, fy, c.z - 13, B.TOMBSTONE); p.set(x, fy, c.z - 9, B.BONE); }
       for (let x = c.x + 4; x <= c.x + 9; x += 2) { p.set(x, fy, c.z - 13, B.TOMBSTONE); p.set(x, fy, c.z - 9, B.TOMBSTONE); }
       p.box(c.x - 1, fy, c.z - 26, c.x + 1, fy, c.z - 24, B.DARKSTONE);
@@ -1783,9 +1814,15 @@ function undercroftPlan(out, m) {
       box(sx, -6, z0 + 22, sx + 1, -5, z0 + 22, set(B.WOOL_BLUE)); F.set(p, sx, -4, z0 + 22, B.GOLD); F.set(p, sx + 1, -4, z0 + 22, B.GOLD);
       box(c0, -7, z0 + 21, c1, -7, z0 + 21, set(B.BENCH));
       // the stair: step i's tread is at -i, with three cells of headroom over it (cutting the floor above steps 1-3)
+      // (world/stairs.js: small treads all the way, from the floor of the corridor to the floor of the house, and a
+      // balustrade down either side of the opening up there)
+      const foot = F.pt(0, 0, 1), head = F.pt(0, 0, 0), up = stairTo(head.x - foot.x, head.z - foot.z, true);
+      for (let lx = sx; lx <= sx + 1; lx++) { F.set(p, lx, -1, s0, B.STONEBRICK); F.set(p, lx, 0, s0, up); }
+      for (let i = 1; i <= 3; i++) for (const lx of [sx - 1, sx + 2]) { const q = F.pt(lx, 1, s0 + i); guard(p, q.x, q.y, q.z); }
       for (let i = 1; i <= 8; i++) for (let lx = sx; lx <= sx + 1; lx++) {
         const lz = s0 + i;
-        F.set(p, lx, -i, lz, B.STONEBRICK);
+        F.set(p, lx, -i, lz, i < 8 ? up : B.STONEBRICK);
+        if (i < 8) F.set(p, lx, -i - 1, lz, B.STONEBRICK);
         for (let ly = -i + 1; ly <= Math.min(-i + 3, 0); ly++) F.set(p, lx, ly, lz, 0);
         if (-i + 4 <= -1) F.set(p, lx, -i + 4, lz, B.STONEBRICK);
       }

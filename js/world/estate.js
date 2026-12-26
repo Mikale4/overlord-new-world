@@ -4,6 +4,7 @@
 // real beds, chests and work stations (the smithy's forge and anvil, the still-room's alchemy bench, the chapel's
 // altar). The plan is made from the save's S.estate when you arrive, and made again when a building goes up.
 import { B } from '../data/blocks.js';
+import { stairTo } from './stairs.js';
 import { WORLD, BIOME } from './geo.js';
 import { building, newPlan, Painter, frame } from './structures.js';
 import { idx, computeTop, tree, quarters, PART_GROUND } from './gen.js';
@@ -301,7 +302,8 @@ function watchtower(id, i) {
       for (let k = 0; k <= 3; k++) for (let x = tx0 - 1 + k; x <= tx0 + 5 - k; x++) for (let z = tz0 - 1 + k; z <= tz0 + 5 - k; z++) if (k === 3 || x === tx0 - 1 + k || x === tx0 + 5 - k || z === tz0 - 1 + k || z === tz0 + 5 - k) p.set(x, top + 4 + k, z, B.ROOF_SLATE);
       p.set(tx0 + 2, top + 1, tz0 + 2, B.LANTERN);
       // the stair: eight steps along the west, up to the lookout's gap
-      for (let k = 1; k <= top - BASE - 1; k++) { const x = tx0 - (top - BASE) + k; for (let y = BASE + 1; y <= BASE + k; y++) p.set(x, y, tz0 + 2, y === BASE + k ? B.PLANKS : B.COBBLE); }
+      for (let k = 1; k <= top - BASE - 1; k++) { const x = tx0 - (top - BASE) + k; for (let y = BASE + 1; y <= BASE + k; y++) p.set(x, y, tz0 + 2, y === BASE + k ? stairTo(1, 0) : B.COBBLE); p.set(x, BASE + k + 1, tz0 + 2, B.STAIR_RAIL); }
+      p.set(tx0, top, tz0 + 2, stairTo(1, 0));
       p.set(tx0 + 2, top - 2, tz0 - 1, B.BANNER_KING);
     },
   };

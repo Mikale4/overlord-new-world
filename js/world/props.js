@@ -5,7 +5,8 @@
 // round them, darken indoors and at night, and glow where they burn. Many shapes depend on the neighbours: a prop
 // turns its back to the wall, a chair faces its table, a bed joins head to foot, fences and tables join up, a
 // lantern hangs from a ceiling, stands on a floor or juts from a wall. No three.js here (the mesher runs in Node).
-import { B } from '../data/blocks.js';
+import { B, BLOCKS } from '../data/blocks.js';
+import { STAIR, SIDE, DIRS as WAYS, isStone, railed, overEdge } from './stairs.js';
 
 const N = 16, GLOW = 0x1000000;
 const glow = (c) => (c & 0xffffff) | GLOW;
@@ -505,6 +506,118 @@ function statue(g, { above, below }) {
   }
 }
 
+// The Ranked Ladder's own ladder (#412), three blocks tall, on the sand of every arena: two iron-shod posts on a stone
+// step, and for rungs the eight plates of the ranks, Copper at the foot to Adamantite at the top, each with a lit stone in
+// it; a gilt crown over them all.
+const PLATES = [[0xb8703c, 0xffb070], [0x7d838c, 0xc8d4e0], [0xcfd6de, 0xffffff], [0xe8b52e, 0xfff09a], [0xdfe9e6, 0xe8fff8], [0x7cc4e6, 0xc8f4ff], [0xd8683e, 0xffb08a], [0x5a4fb0, 0xb8a8ff]];
+function ladderPost(g, { above, below }) {
+  const at = above && !below ? 0 : above ? 16 : below ? 32 : 0; // which of the three this is: the foot, the middle, the head
+  const put = (x0, y0, z0, x1, y1, z1, c) => { const a = Math.max(0, y0 - at), b = Math.min(15, y1 - at); if (a <= b) g.box(x0, a, z0, x1, b, z1, typeof c === 'function' ? (x, y, z) => c(x, y + at, z) : c); };
+  put(0, 0, 3, 15, 1, 13, STONE_D); put(1, 2, 4, 14, 2, 12, STONE);
+  for (const x of [1, 13]) {
+    put(x, 3, 6, x + 1, 44, 8, (_, y) => (y % 9 === 0 ? DARKWOOD_L : DARKWOOD));
+    put(x, 3, 5, x + 1, 5, 9, IRON); put(x, 43, 5, x + 1, 44, 9, IRON_L);
+  }
+  PLATES.forEach(([c, lit], i) => {
+    const y = 5 + i * 5, d = shade(c, 0.72), l = shade(c, 1.18);
+    put(3, y, 7, 12, y + 3, 8, (x, yy) => (yy === y ? d : yy === y + 3 ? l : c));
+    put(3, y, 9, 12, y, 9, d); put(3, y + 3, 9, 12, y + 3, 9, l); put(3, y + 1, 9, 3, y + 2, 9, l); put(12, y + 1, 9, 12, y + 2, 9, d);
+    put(7, y + 1, 9, 8, y + 2, 9, glow(lit)); // the stone in the plate
+  });
+  put(5, 45, 6, 10, 45, 8, GOLD_D); for (const x of [5, 7, 8, 10]) put(x, 46, 6, x, x === 7 || x === 8 ? 47 : 46, 8, GOLD); put(7, 46, 8, 8, 46, 8, glow(0xff6a5a));
+}
+
+// ---- stairs (world/stairs.js): drawn going up toward +z. A flight's line runs from the foot of each cell to its head,
+// y = z in small voxels; the treads are four voxels deep and four high, two boards to a tread, with a nosing over the
+// riser; the side is closed in by a string board under the treads and upright boards below it.
+const wood = { tread: WOOD_L, edge: shade(WOOD_L, 1.1), riser: 0x77573a, string: DARKWOOD_L, board: WOOD, groove: WOOD_D, rail: DARKWOOD_L, rail2: shade(DARKWOOD_L, 1.22), post: DARKWOOD, bal: WOOD_L };
+const darkw = { ...wood, tread: 0x7a5a3c, edge: 0x8a6846, riser: DARKWOOD, string: 0x3e2d1f, board: 0x5e452f, groove: 0x3e2d1f, bal: 0x7a5a3c };
+const stonew = (c) => ({ tread: shade(c, 1.14), edge: shade(c, 1.24), riser: shade(c, 0.82), string: shade(c, 0.92), board: c, groove: shade(c, 0.8), rail: IRON, rail2: IRON_L, post: IRON_D, bal: IRON });
+const hex = (b) => parseInt(BLOCKS[b].color.slice(1), 16);
+const matOf = (m) => (m === 'w' ? wood : m === 'd' ? darkw : stonew(hex(+m)));
+// the colour of a flight's side at (z, y), y counted from the foot of the cell the treads are in
+function sideAt(M, z, y, floor, x) {
+  const line = y - z;
+  if (line >= -5) return line <= -4 ? M.groove : M.string;
+  if (floor) return y - floor.y < 2 ? M.string : (floor.end ? x : z) % 4 === 3 ? M.groove : M.board;
+  return z % 4 === 3 ? M.groove : M.board;
+}
+// the banister of one cell (sides: 1 the right, 2 the left), y0: how far up the cell being drawn starts
+function railing(g, M, sides, first, last, y0) {
+  for (const [bit, x] of [[1, 14], [2, 1]]) {
+    if (!(sides & bit)) continue;
+    for (let q = 0; q < 4; q++) { const z = q * 4 + 2; g.box(x, q * 4 + 4 - y0, z, x, z + 14 - y0, z, M.bal); }
+    for (let z = 0; z < N; z++) { g.box(x - 1, z + 15 - y0, z, x + 1, z + 15 - y0, z, M.rail); g.box(x - 1, z + 16 - y0, z, x + 1, z + 16 - y0, z, M.rail2); }
+    if (first & bit) { g.box(x - 1, -y0, 0, x + 1, 21 - y0, 2, (a, y) => (y + y0 === 3 || y + y0 === 18 ? M.rail2 : M.post)); g.box(x - 1, 22 - y0, 0, x + 1, 22 - y0, 2, M.rail2); g.box(x, 23 - y0, 1, x, 24 - y0, 1, M.rail2); }
+    if (last & bit) g.box(x - 1, 16 - y0, 13, x + 1, 31 - y0, 15, M.post);
+  }
+}
+function stair(g, { m, sides, first, last, open }) {
+  const M = matOf(m);
+  for (let q = 0; q < 4; q++) {
+    const z0 = q * 4, top = z0 + 3;
+    for (let z = z0; z < z0 + 4; z++) for (let y = open ? Math.max(0, z - 4) : 0; y < top; y++) for (let x = 0; x < N; x++) {
+      const face = x === 0 || x === N - 1;
+      g.set(x, y, z, face ? sideAt(M, z, y) : y >= z0 && z === z0 ? M.riser : open && y <= z - 3 ? M.board : M.string);
+    }
+    g.box(0, top, Math.max(0, z0 - 1), N - 1, top, z0 + 3, (x, y, z) => (z === z0 - 1 || (z === 0 && !q) ? M.edge : z === z0 + 1 ? shade(M.tread, 0.95) : M.tread));
+  }
+  railing(g, M, sides, first, last, 0);
+}
+function stairRail(g, { m, sides, first, last }) { if (m) railing(g, matOf(m), sides, first, last, 16); }
+function stairSide(g, { m, up, low }) {
+  const M = matOf(m);
+  g.box(0, 0, 0, N - 1, N - 1, N - 1, (x, y, z) => (z === 15 && x > 0 && x < 15 ? (low && y < 2 ? M.string : x % 4 === 3 ? M.groove : M.board) : low && y < 2 ? M.string : sideAt(M, z, y - 16 * up)));
+}
+// the balustrade round a stairwell: on the edges in mask, with a post where a run of it ends (ends: two bits an edge)
+function banister(g, { m, mask, ends }) {
+  const M = matOf(m);
+  for (let e = 0; e < 4; e++) {
+    if (!(mask & (1 << e))) continue;
+    const at = (a, d, y0, y1, c, a1 = a, d1 = d) => { // a: along the edge, d: in from it
+      const f = (u, v) => (e === 0 ? [15 - v, u] : e === 1 ? [v, u] : e === 2 ? [u, 15 - v] : [u, v]), p = f(a, d), q = f(a1, d1);
+      g.box(p[0], y0, p[1], q[0], y1, q[1], c);
+    };
+    at(0, 1, 0, 0, M.string, 15, 1);
+    for (let a = 2; a < N; a += 4) at(a, 1, 1, 12, M.bal);
+    at(0, 0, 13, 13, M.rail, 15, 2); at(0, 0, 14, 14, M.rail2, 15, 2);
+    if (ends & (1 << (e * 2))) at(0, 0, 0, 15, M.post, 2, 2);
+    if (ends & (2 << (e * 2))) at(13, 0, 0, 15, M.post, 15, 2);
+  }
+}
+// What a stair (or the cell over one, or the boards under one) is made of and which of its sides have a banister.
+// Wood; or stone, the colour of what it stands on. at: the blocks round the stair itself.
+function stairCtx(ctx, b, at) {
+  const r = Math.max(0, STAIR[b]), [dx, dz] = WAYS[r], [sx, sz] = SIDE[r];
+  ctx.r = r;
+  const base = [at(0, -1, 0), at(dx, 0, dz), at(-dx, -2, -dz)].find((k) => k && BLOCKS[k].opaque);
+  ctx.m = isStone(b) ? String(base || B.STONEBRICK) : base === B.DARK_PLANKS ? 'd' : 'w';
+  ctx.sides = (railed(at, r, sx, sz) ? 1 : 0) | (railed(at, r, -sx, -sz) ? 2 : 0);
+  const next = (k) => (a, y, c) => at(a + dx * k, y + k, c + dz * k), has = (k, s) => STAIR[at(dx * k, k, dz * k)] === r && railed(next(k), r, sx * s, sz * s);
+  ctx.first = (has(-1, 1) ? 0 : 1) | (has(-1, -1) ? 0 : 2); ctx.last = (has(1, 1) ? 0 : 1) | (has(1, -1) ? 0 : 2);
+  ctx.open = !BLOCKS[at(0, -1, 0)].solid;
+}
+const STAIR_SHAPE = {
+  stair(ctx, at) { stairCtx(ctx, at(0, 0, 0), at); ctx.k = ctx.m + ctx.sides + ctx.first + ctx.last + (ctx.open ? 'o' : ''); },
+  rail(ctx, at) { const b = at(0, -1, 0); if (STAIR[b] < 0) { ctx.k = ''; return; } stairCtx(ctx, b, (x, y, z) => at(x, y - 1, z)); ctx.k = ctx.m + ctx.sides + ctx.first + ctx.last; },
+  side(ctx, at) {
+    let k = 1; while (k < 12 && at(0, k, 0) === B.STAIR_SIDE) k++;
+    const b = at(0, k, 0) || 0; ctx.up = Math.min(k, 2); ctx.low = at(0, -1, 0) !== B.STAIR_SIDE; ctx.r = Math.max(0, STAIR[b]);
+    ctx.m = 'w'; ctx.k = ctx.m + ctx.up + (ctx.low ? 'l' : '');
+  },
+  banister(ctx, at) {
+    const E = [[1, 0], [-1, 0], [0, 1], [0, -1]]; ctx.mask = 0; ctx.ends = 0;
+    E.forEach(([dx, dz], e) => {
+      if (!overEdge(at, dx, dz)) return;
+      ctx.mask |= 1 << e;
+      const on = (s) => { const ax = dx ? 0 : s, az = dx ? s : 0; return at(ax, 0, az) === B.BANISTER && overEdge((x, y, z) => at(x + ax, y, z + az), dx, dz); };
+      if (!on(-1)) ctx.ends |= 1 << (e * 2); if (!on(1)) ctx.ends |= 2 << (e * 2);
+    });
+    const f = at(0, -1, 0);
+    ctx.m = f === B.DARK_PLANKS ? 'd' : f === B.PLANKS || !BLOCKS[f].opaque ? 'w' : String(f); ctx.k = ctx.m + ctx.ends;
+  },
+};
+
 // id → model, and how its shape depends on its neighbours (face: turn its front to the open side; conn: join
 // up with its own kind; bed / lantern / chair / stack: special rules), and how many variants it has
 const DEFS = {};
@@ -543,6 +656,11 @@ def('STRONGBOX', strongbox, { face: true, shadow: 1 });
 def('DESK', desk, { face: true, shadow: 1 });
 def('ARMORSTAND', armorstand, { face: true, stack: true, shadow: 1 });
 def('STATUE', statue, { face: true, stack: true, shadow: 1 });
+def('LADDER_POST', ladderPost, { face: true, stack: true, shadow: 1 });
+for (let r = 0; r < 4; r++) { def('STAIR' + r, stair, { shape: STAIR_SHAPE.stair, shadow: 1 }); def('STONE_STAIR' + r, stair, { shape: STAIR_SHAPE.stair, shadow: 1 }); }
+def('STAIR_RAIL', stairRail, { shape: STAIR_SHAPE.rail });
+def('BANISTER', banister, { shape: STAIR_SHAPE.banister });
+def('STAIR_SIDE', stairSide, { shape: STAIR_SHAPE.side, shadow: 1 });
 
 export const PROP = new Uint8Array(256), PROP_SHADOW = new Uint8Array(256), PROP_TINT = new Uint8Array(256);
 for (const id in DEFS) { PROP[id] = 1; PROP_SHADOW[id] = DEFS[id].shadow ? 1 : 0; PROP_TINT[id] = DEFS[id].tint ? 1 : 0; }
@@ -567,6 +685,7 @@ export function propShape(id, at, hash, opaque) {
   const D = DEFS[id];
   const ctx = { v: D.vars ? Math.floor(hash * 997) % D.vars : 0, mask: 0, r: 0 };
   if (D.spin) ctx.r = Math.floor(hash * 4) % 4;
+  if (D.shape) D.shape(ctx, at); // stairs and their banisters
   if (D.stack) { ctx.above = at(0, 1, 0) === id ? 1 : 0; ctx.below = at(0, -1, 0) === id ? 1 : 0; }
   if (D.conn) {
     const join = (b) => b === id || (D.connOpaque && opaque(b));
@@ -618,7 +737,7 @@ export function propShape(id, at, hash, opaque) {
       ctx.r = head ? p : (p + 2) % 4;
     }
   }
-  const key = id + ':' + ctx.v + ':' + ctx.mask + ':' + ctx.r + ':' + (ctx.role || '') + ':' + (ctx.mount || '') + ':' + (ctx.above || 0) + (ctx.below || 0);
+  const key = id + ':' + ctx.v + ':' + ctx.mask + ':' + ctx.r + ':' + (ctx.role || '') + ':' + (ctx.mount || '') + ':' + (ctx.above || 0) + (ctx.below || 0) + (ctx.k ? ':' + ctx.k : '');
   return { key, ctx };
 }
 

@@ -317,6 +317,6 @@ test('Depiction of Nature and Society: the field becomes the painted world they 
     assert.ok(b.taShutIn(foes[0]) && !b.taShutIn(me), 'they are shut in; you are not');
     b.canFlee = true; const side = me.side; me.side = 'enemy'; b.painted.side = 'ally'; me.acted = false;
     b.tryFlee(me); assert.ok(b.state === 'active' && !me.acted && b.log.some((e) => /only more of the painting/.test(e.text || '')), 'running gets you nowhere, and costs nothing');
-    me.side = side; b.round += 3; assert.ok(!b.taShutIn(foes[0]), 'and then it lets go');
+    me.side = side; b.round += 4; assert.ok(b.taShutIn(foes[0]), 'it holds for five rounds'); b.round += 1; assert.ok(!b.taShutIn(foes[0]), 'and then it lets go');
   }
 });

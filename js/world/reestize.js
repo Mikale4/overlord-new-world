@@ -11,8 +11,9 @@
 // capital_riot) a part of the merchant district stands burned until it is rebuilt.
 import { mentorGrounds } from './grounds.js';
 import { B } from '../data/blocks.js';
+import { step } from './stairs.js';
 import { WORLD, BIOME } from './geo.js';
-import { building, newPlan, Painter, frame } from './structures.js';
+import { building, newPlan, Painter, frame, ladderAt } from './structures.js';
 import { idx, computeTop, tree, quarters, PART_GROUND } from './gen.js';
 import { fbm, smoothstep, lerp, hash2, segDist } from '../core/math.js';
 
@@ -411,6 +412,7 @@ function throneRoom(p, x, z) {
     p.set(x, RDAIS.top, z, carpet && z > RTHRONE.z ? B.CARPET : z === RDAIS.z1 || x === RDAIS.x0 || x === RDAIS.x1 ? B.GOLD : B.MARBLE);
   }
   if (inRect(RSTEP, x, z)) p.set(x, BASE + 1, z, carpet ? B.CARPET : B.MARBLE);
+  if (x >= RSTEP.x0 && x <= RSTEP.x1) for (const [sz, sy] of [[RSTEP.z1, BASE + 1], [RDAIS.z1, RDAIS.top]]) if (z === sz) step(p, x, sy, z, 0, -1, carpet ? B.CARPET : B.MARBLE); // small treads up to each
   // the throne: a high back of red velvet in a frame of gold, gold arms, a red seat
   if (z === RTHRONE.z - 1 && Math.abs(x - CX0) <= 1) for (let y = RTHRONE.y; y <= RTHRONE.y + 4; y++) p.set(x, y, z, x === CX0 && y > RTHRONE.y && y < RTHRONE.y + 4 ? B.WOOL_RED : B.GOLD);
   if (z === RTHRONE.z - 1 && x === CX0) p.set(x, RTHRONE.y + 5, z, B.GOLD);
@@ -600,7 +602,7 @@ function signsPlan(out) {
 function listsPlan(out) {
   const L = LISTS, F = FIELD;
   take(L.x0, L.z0, L.x1, L.z1);
-  const boxZ = [163, 170];
+  const boxZ = [163, 170], post = { x: F.x1, y: BASE + 1, z: 166 }; // the Ranked Ladder's ladder of plates, across the field from the royal box
   out.push({
     id: 'cap_lists', bbox: [L.x0, BASE - 1, L.z0, L.x1, BASE + 9, L.z1],
     paint(p) {
@@ -623,6 +625,7 @@ function listsPlan(out) {
           }
         }
       });
+      for (let k = 0; k < 3; k++) p.set(post.x, post.y + k, post.z, B.LADDER_POST);
       // the rail round the field, open at the gates in the middle of each end
       for (let x = F.x0; x <= F.x1; x++) for (const z of [F.z0 - 1, F.z1 + 1]) if (Math.abs(x - LISTS_GATE - 0.5) > 2) p.set(x, BASE + 1, z, B.FENCE);
       // the fighters' pavilions at the corners: striped tents, a rack of arms and a barrel of water by each
@@ -636,14 +639,22 @@ function listsPlan(out) {
       p.set(LISTS_GATE + 3, BASE + 1, 153, B.TABLE); p.set(LISTS_GATE + 4, BASE + 1, 153, B.BOARD);
     },
   });
+  ladderAt(out, post, 'capital');
   // where spectators sit: the middle steps of both stands, clear of the royal box
   const seats = [];
   for (let z = F.z0 + 1; z <= F.z1 - 1; z += 2) for (const x of [F.x0 - 2, F.x0 - 3, F.x1 + 2, F.x1 + 3]) {
     if (x < F.x0 && z >= boxZ[0] - 1 && z <= boxZ[1] + 1) continue;
     seats.push({ x, y: BASE + 1 + (x < F.x0 ? F.x0 - x : x - F.x1), z });
   }
+  // every place there is to sit on the four steps of both stands, for the crowd (rpg/crowd.js seatPlan, game/stands.js):
+  // the royal box is the King's
+  const stands = [];
+  for (let z = F.z0; z <= F.z1; z++) for (let r = 0; r < 4; r++) for (const x of [F.x0 - 1 - r, F.x1 + 1 + r]) {
+    if (x < F.x0 && z >= boxZ[0] - 1 && z <= boxZ[1] + 1) continue;
+    stands.push({ x, y: BASE + 2 + r, z, r });
+  }
   out.meta.arena = {
-    id: 'capital', floor: { x: LISTS_GATE, y: BASE + 1, z: 166 }, fight: { x: LISTS_GATE, y: BASE + 1, z: 162 }, from: { x: LISTS_GATE, z: 170 },
+    id: 'capital', stands, full: 72, ladder: post, floor: { x: LISTS_GATE, y: BASE + 1, z: 166 }, fight: { x: LISTS_GATE, y: BASE + 1, z: 162 }, from: { x: LISTS_GATE, z: 170 },
     gate: { x: LISTS_GATE + 3, y: BASE + 1, z: 152 }, out: { x: LISTS_GATE, y: BASE + 1, z: 150 }, seats, box: { x: F.x0 - 2, z: 166 },
   };
 }

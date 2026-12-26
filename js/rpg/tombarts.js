@@ -21,7 +21,7 @@ export const TURN = { back: 0.2, aside: 0.25 };
 // Depiction of Nature and Society's worlds (three of its hundred), what each does besides the hurt, and how many rounds
 // nobody can leave it: this game's
 export const PAINTED = { fire: { name: 'burning rock, and rivers of fire', status: ['burn', 1, 3, 10] }, cold: { name: 'ice, and snow without an end', status: ['slow', 1, 3] }, lightning: { name: 'a black sky, and lightning that does not stop', status: ['stun', 0.35, 1] } };
-export const PAINTED_ROUNDS = 3;
+export const PAINTED_ROUNDS = 5;
 // the super-tier spells one monster casts in a battle, however many it knows (in the story, four in a day at level 100)
 export const SUPER_CAP = 4;
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
@@ -102,7 +102,7 @@ export const TombArts = {
     const dtype = Object.keys(PAINTED).reduce((a, d) => (bears(d) > bears(a) + 1e-9 ? d : a)), W = PAINTED[dtype];
     this.painted = { side: u.side, until: this.round + PAINTED_ROUNDS };
     this.emit({ type: 'callout', uid: u.uid, label: 'Depiction of Nature and Society', text: `The field is gone. In its place, as far as anyone can see: ${W.name}.` });
-    return [{ ...ab, dtype, status: [W.status, ['dimlock', 1, 3]] }, into];
+    return [{ ...ab, dtype, status: [W.status, ['dimlock', 1, PAINTED_ROUNDS]] }, into];
   },
   // whether u is shut inside a foe's painted world, with no way off the field yet
   taShutIn(u) { return !!this.painted && this.round < this.painted.until && this.painted.side !== u.side; },

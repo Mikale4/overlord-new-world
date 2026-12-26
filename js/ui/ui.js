@@ -3707,9 +3707,13 @@ export class UI {
     this.quiet = true;
     try { this.openArena(this.arId, this.arNpc, this.arTab); } finally { this.quiet = false; }
   }
-  openArena(id, npc = null, tab = null) {
+  // o.only: called up at the ladder that stands on the sand (game.js useBlock): the Ranked Ladder alone, with no other
+  // tab; the rest is the master's to offer. It stays so through the fights you call there, until you ask the master.
+  openArena(id, npc = null, tab = null, o = {}) {
     const g = this.g, S = g.S, A = ARN.ARENAS[id];
     if (!A || !S) return;
+    this.arOnly = o.only ?? (tab === 'ranked' && !npc && !!this.arOnly && this.arId === id);
+    if (this.arOnly) tab = 'ranked';
     if (g.mode === 'explore') g.mode = 'dialogue';
     if (tab) this.arTab = tab;
     else if (this.arId !== id) this.arTab = 'ranked';
@@ -3745,7 +3749,7 @@ export class UI {
       body = rankedHTML(this, id);
     }
     // a game that can't reach the ladder (not signed in) has today's card here instead: the house's bouts, as before
-    if (tab === 'ranked' && g.pg.why()) {
+    if (tab === 'ranked' && g.pg.why() && !this.arOnly) {
       const offers = ARN.offers(S, id, side.L, side.P, side.Lsolo);
       body += `<h3>Today's card</h3><p class="muted">Until then, the house's own bouts: they count for your fame and marks here, not on the ladder. Bouts are to submission. Everyone starts fresh, and nothing that happens on the sand follows you out. ${S.party.length ? 'Your companions fight beside you, except in single combat.' : ''}</p>${stakeRow('Back yourself:', true)}<div class="board">${offers.map((o) => `<div class="qcard"><b>${esc(o.title)}</b><small>${pays(o)}</small><p class="muted">${esc(ARN.MODES[o.mode].desc)}</p>${foeList(o.foes)}
         <button class="btn primary" data-offer="${o.key}" ${o.done || o.locked ? 'disabled' : ''}>${o.done ? 'Fought today' : o.locked ? esc(o.locked) : 'Fight'}${o.done || o.locked ? '' : chip(o.key, o.foes, o.solo)}</button></div>`).join('')}</div>`;
@@ -3846,15 +3850,15 @@ export class UI {
         ${A.grows ? (() => { const G = ARN.growth(S, id); return `<h3>How it has grown</h3><p>Its fighters today: <b>lv ${G.floor} to ${G.top}</b>; the champion is lv ${G.champ}. <small class="muted">It began at lv ${A.band[0]} to ${A.band[1]}, the champion lv ${A.champion.lvl}. It grows by the day, with what happens in the world, and with you.</small></p><ul class="reqs"><li class="${G.days ? 'ok' : ''}">The days: <b>+${G.days}</b> <small>a level every ${ARN.GROW.perDays} days, as the house can pay for better fighters</small></li>${G.why.map((w) => `<li class="ok">${esc(w)}</li>`).join('')}${G.wins ? `<li class="ok">You beat the champion: <b>+${G.wins}</b> <small>she trains harder, and the house raises its stakes</small></li>` : ''}${G.you ? `<li class="ok">You: the house finds fighters up to lv ${G.top} to match you</li>` : ''}</ul>`; })() : ''}
         <h3>Elsewhere</h3><ul class="reqs">${ARN.ARENA_IDS.filter((x) => x !== id).map((x) => { const q = S.arenas?.[x]; return `<li>${esc(ARN.ARENAS[x].short)}, ${esc(ARN.ARENAS[x].city)} <small>${q ? `${esc(ARN.rankName(q))}, ${q.fame} fame, ${q.marks} marks` : 'never fought there'}</small></li>`; }).join('')}</ul>`;
     }
-    const nmx = this.arNpc?.name;
+    const only = this.arOnly, nmx = only ? 'The Ranked Ladder' : this.arNpc?.name;
     const m = this.open('wide venue arena', `<h2>${icon('sword')} ${esc(A.short)} <small>${nmx ? esc(nmx) + ' · ' : ''}${esc(A.city)} · ${fmtDate(S.t)}, ${fmtClock(S.t)}</small></h2>
       <p>${esc(ARN.RANKS[k].name)} · ${r.fame} fame · <b>${r.marks}</b> marks · ${fmtCoins(S.coin)}</p>
-      <div class="tabs">${Object.entries(TABS).map(([t, n]) => `<button class="tab ${t === tab ? 'on' : ''}" data-art="${t}">${n}${t === 'cup' && !r.done.cup ? ' ★' : ''}</button>`).join('')}</div>
+      ${only ? '' : `<div class="tabs">${Object.entries(TABS).map(([t, n]) => `<button class="tab ${t === tab ? 'on' : ''}" data-art="${t}">${n}${t === 'cup' && !r.done.cup ? ' ★' : ''}</button>`).join('')}</div>`}
       <div class="abroad-body">${body}</div><div class="row"><button class="btn" data-close>Done</button></div>`, { onClose: () => {
       if (S.abroad && !g.city) { this.openAbroad(); return; }
       if (g.mode === 'dialogue') g.mode = 'explore'; g.endTalk();
     } });
-    const re = () => this.openArena(id);
+    const re = () => this.openArena(id, null, null, { only });
     const go = (err) => { if (err) { this.toast(err); re(); } };
     this.bind(m, '[data-art]', (x) => { this.arTab = x.art; re(); });
     if (tab === 'ranked') bindRanked(this, m.querySelector('.abroad-body') || m);

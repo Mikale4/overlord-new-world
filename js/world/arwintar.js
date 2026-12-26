@@ -6,8 +6,9 @@
 // they use (sim/npcs.js resolveAnchor) in its plan.
 import { mentorGrounds } from './grounds.js';
 import { B } from '../data/blocks.js';
+import { step, stairTo, DIRS } from './stairs.js';
 import { WORLD, BIOME } from './geo.js';
-import { building, newPlan, Painter } from './structures.js';
+import { building, newPlan, Painter, ladderAt } from './structures.js';
 import { idx, computeTop, tree, quarters, PART_GROUND } from './gen.js';
 import { fbm, smoothstep, lerp, hash2 } from '../core/math.js';
 
@@ -347,6 +348,7 @@ function throneHall(p, x, z) {
     p.set(x, ADAIS.top, z, carpet && z > ATHRONE.z ? B.WOOL_BLUE : z === ADAIS.z1 || x === ADAIS.x0 || x === ADAIS.x1 ? B.GOLD : B.MARBLE);
   }
   if (inRect(ASTEP, x, z)) p.set(x, BASE + 1, z, carpet ? B.WOOL_BLUE : B.MARBLE);
+  if (x >= ASTEP.x0 && x <= ASTEP.x1) for (const [sz, sy] of [[ASTEP.z1, BASE + 1], [ADAIS.z1, ADAIS.top]]) if (z === sz) step(p, x, sy, z, 0, -1, carpet ? B.WOOL_BLUE : B.MARBLE); // small treads up to each
   // the throne: a tall back of blue velvet in a frame of gold, gold arms, a blue seat
   if (z === ATHRONE.z - 1 && Math.abs(x - CX) <= 1) for (let y = ATHRONE.y; y <= ATHRONE.y + 5; y++) p.set(x, y, z, x === CX && y > ATHRONE.y && y < ATHRONE.y + 5 ? B.WOOL_BLUE : B.GOLD);
   if (z === ATHRONE.z - 1 && x === CX) { p.set(x, ATHRONE.y + 6, z, B.GOLD); p.set(x, ATHRONE.y + 7, z, B.GOLD); }
@@ -364,6 +366,7 @@ function throneHall(p, x, z) {
 
 // The Imperial Arena. The west tunnel comes up onto the sand; covered stairs on the north and south axes climb
 // into the stands. Bouts are fought on the sand (game.js abroadBattle moves you there).
+const AR_LADDER = { x: AR.x + Math.floor(AR.rx * AR.qf), y: BASE + 1, z: AR.z };
 function arenaPlan(out) {
   const x0 = AR.x - AR.rx - 1, x1 = AR.x + AR.rx + 1, z0 = AR.z - AR.rz - 1, z1 = AR.z + AR.rz + 1;
   const boxQ = AR.qp + 4 * (AR.qs - AR.qp) / 6;
@@ -411,14 +414,17 @@ function arenaPlan(out) {
         }
         // covered stairs up into the stands, north and south
         if (Math.abs(dx) <= 1 && q >= AR.qp) {
-          const W = BASE + Math.max(0, Math.floor((1 - q) * AR.rz + 0.2));
-          if (W < T) { p.set(x, W, z, B.STONEBRICK); for (let y = W + 1; y <= W + 3; y++) p.set(x, y, z, 0); }
+          const rise = (v) => BASE + Math.max(0, Math.floor((1 - v) * AR.rz + 0.2)), W = rise(q), out1 = Math.sign(dz);
+          if (W < T) { if (rise(arenaQ(x, z + out1)) === W - 1) step(p, x, W, z, 0, -out1); else p.set(x, W, z, B.STONEBRICK); for (let y = W + 1; y <= W + 3; y++) p.set(x, y, z, 0); }
         }
       });
+      // straight ahead as you come up the tunnel, under the far podium: the Ranked Ladder's ladder of plates
+      for (let k = 0; k < 3; k++) p.set(AR_LADDER.x, AR_LADDER.y + k, AR_LADDER.z, B.LADDER_POST);
       // racks of practice arms by the gate onto the sand
       for (const s of [-4, 4]) p.set(AR.x - 12, BASE + 1, AR.z + s, B.RACK);
     },
   });
+  ladderAt(out, AR_LADDER, 'arwintar');
   // where spectators sit: the middle tiers all round, clear of the tunnel, the stairs and the Imperial box
   const seats = [];
   for (let k = 1; k <= 4; k++) for (let a = 0; a < 360; a += 9) {
@@ -429,8 +435,17 @@ function arenaPlan(out) {
     if (T == null || T < BASE + 4 || T > BASE + 9) continue;
     if (!seats.some((s) => s.x === x && s.z === z)) seats.push({ x, y: T + 1, z });
   }
+  // every place there is to sit in the six tiers, for the crowd (rpg/crowd.js seatPlan, game/stands.js): the Imperial
+  // box is the court's
+  const stands = [];
+  for (let x = AR.x - AR.rx; x <= AR.x + AR.rx; x++) for (let z = AR.z - AR.rz; z <= AR.z + AR.rz; z++) {
+    const q = arenaQ(x, z), dx = x - AR.x, dz = z - AR.z;
+    if (q < AR.qp + 0.01 || q >= AR.qs - 0.01 || (dx < 0 && Math.abs(dz) <= 3) || Math.abs(dx) <= 2 || (dz < 0 && Math.abs(dx) <= 7 && q >= boxQ - 0.06)) continue;
+    const T = arenaTop(q);
+    stands.push({ x, y: T + 1, z, r: T - BASE - 4 });
+  }
   out.meta.arena = {
-    id: 'arwintar', floor: { x: AR.x, y: BASE + 1, z: AR.z }, fight: { x: AR.x - 3, y: BASE + 1, z: AR.z }, from: { x: AR.x + 3, z: AR.z },
+    id: 'arwintar', stands, full: 150, ladder: AR_LADDER, floor: { x: AR.x, y: BASE + 1, z: AR.z }, fight: { x: AR.x - 3, y: BASE + 1, z: AR.z }, from: { x: AR.x + 3, z: AR.z },
     gate: { x: AR.x - AR.rx - 2, y: BASE + 1, z: AR.z - 4 }, out: { x: AR.x - AR.rx - 3, y: BASE + 1, z: AR.z + 1 }, seats,
   };
 }
@@ -469,10 +484,12 @@ function academyPlan(out) {
           return;
         }
         // the stair: a step every cell round, a full turn every T.rise blocks up, from the door to the top
-        let a = ang - door; while (a < 0) a += Math.PI * 2; while (a >= Math.PI * 2) a -= Math.PI * 2;
-        const h0 = BASE + 1 + Math.floor((a / (Math.PI * 2)) * T.rise);
+        // (small treads: world/stairs.js, going up the way that leads most nearly round, from the cell one step lower)
+        const stepAt = (ex, ez) => { const e = Math.hypot(ex, ez); if (e < 1.3 || e > T.r - 0.9) return null; let a = Math.atan2(ez, ex) - door; while (a < 0) a += Math.PI * 2; while (a >= Math.PI * 2) a -= Math.PI * 2; return Math.floor((a / (Math.PI * 2)) * T.rise); };
+        const s0 = stepAt(dx, dz), h0 = BASE + 1 + s0;
+        const way = DIRS.map(([ax, az]) => [(ax * -dz + az * dx) / r, ax, az]).filter(([c, ax, az]) => { const b = c > 0.1 ? stepAt(dx - ax, dz - az) : null; return b != null && (s0 - b + T.rise) % T.rise === 1; }).sort((a, b) => b[0] - a[0])[0];
         let topStep = null;
-        for (let y = h0; y < T.top; y += T.rise) { p.set(x, y, z, B.STONEBRICK); topStep = y; }
+        for (let y = h0; y < T.top; y += T.rise) { p.set(x, y, z, way ? stairTo(way[1], way[2], true) : B.STONEBRICK); topStep = y; }
         // the platform at the top, with a hole where the stair comes up through it
         if (topStep == null || topStep < T.top - 3) p.set(x, T.top, z, B.STONEBRICK);
       });

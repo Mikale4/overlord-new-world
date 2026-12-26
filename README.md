@@ -127,11 +127,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Esc, Tab or ☰ opens a small hub of five picture tiles in place of a row of fourteen tabs. Each tile is alive:
   - **Character** (Character, Inventory, Party): your party standing together, drawn live, breathing and shifting
     their weight. A gold star on it when someone has a level or attribute points waiting.
-  - **Guild & Followers** (or **Lair & Followers**): your own people at home, drawn the same way, or the banner (the
-    skull for a lair) when you have none yet.
+  - **Guild & Followers** (or **Lair & Followers**; Guild, Followers, Land): your own people at home, drawn the same
+    way, or the banner (the skull for a lair) when you have none yet.
   - **Adventure** (Map, Quests, Chronicle, Career): the borderlands around where you stand, with the roads, the
     villages and towns, and you as a pulsing marker; the number of active quests on it.
-  - **Records** (Journal, People, World, Land): the faces of the three people who think best of you.
+  - **Records** (Journal, People, World): the faces of the three people who think best of you.
   - **System**: saves and settings.
 - A tile opens its group: chips along the top move between its pages, ← Menu goes back to the hub. A page asked for
   by name (C, I, J, M, N, a window going back to the menu, a link from one page to another) opens its group at it.
@@ -1762,7 +1762,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   with a blue house sign labelled "Your home", and the town map's legend lists it first, with its name and door.
   Beyond that, you can buy **land of your own** outside the borderlands and build a whole settlement on it (see
   "Your land" below).
-- Two-storey buildings have a stair of planks up an inside wall to the floor above, with a rail round the stairwell.
+- Two-storey buildings have a real staircase up an inside wall to the floor above (owner: "You need to make real stairs
+  with the railings"; `js/world/stairs.js`): treads a quarter of a metre high, a boarded side, a banister with a
+  handrail, posts and balusters along the open side, and a balustrade round the opening upstairs. In houses of wood
+  they are wood, in houses with a stone floor they are stone with an iron rail. You and everyone else walk up and down
+  them as on a slope, and nobody walks through or over a banister. The lamp of the room below hangs under the ceiling.
+  The other stairs of the world have the same treads: the way down to a guild's undercroft, the crypts and hideouts,
+  the steps of the throne rooms, the aisles and gates of the arenas, the watchtower on your land, the rift in the
+  dwarves' city, the great wall of the Holy Kingdom and the winding stair of the Academy's tower.
   Upstairs, a home has a bedroom (bed, chest, table, shelves) and other buildings a store room. The stair keeps clear of
   beds, counters and chests, and of the way down a guild's undercroft. Where no stair fits (the Magicians' Guilds, the
   smallest houses, the Silver inn), the room below goes up to the roof instead of a sealed floor nobody can reach.
@@ -3408,11 +3415,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Attributes move by the difference between the two races.
   - **Depiction of Nature and Society** (an accessory; Aura's, or its pedestal's before that): once a battle, the whole
     field becomes a painted world, whichever of three your enemies can bear least. Every enemy, wherever they stand,
-    takes 150 + 140% of your Spell power and nobody of theirs can flee or step through space for 3 rounds. Burning rock
+    takes 150 + 140% of your Spell power and nobody of theirs can flee or step through space for 5 rounds. Burning rock
     (fire) sets them burning for 3 turns; a land of ice (cold) slows them for 3; a sky of endless lightning has a 35%
     chance to stun each for a turn. Nobody resists it and it never misses; a World Item's bearer is not in it at all.
     In the story it is one of a hundred worlds that its user picks, sparing whom they please, with a way out to find;
-    the numbers, the three worlds and the 3 rounds are this game's.
+    the numbers, the three worlds and the 5 rounds are this game's.
   - **Shalltear's**, an unnamed World Item from the Eighth Floor that was Aureole Omega's. The story keeps its name, look
     and power to itself, so here it is a silver bell that makes no sound, with Magic Defence +6, Evasion +4 and 5% more
     health, and what it is for is that no World Item can touch her again.
@@ -3704,6 +3711,20 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Every fighter is real:** gladiators are characters with a race, a class, every level of it and gear worked up and
   tempered for their level; the beasts are the game's monsters. Each arena has its own level band, purse, races,
   classes and beasts. You fight on the arena's own sand, with the crowd in the stands round you.
+- **How many come to watch** (owner: "more people fill up an arena as the rounds go by"; `js/rpg/crowd.js`
+  attendance, `js/render/stands.js`). A full house is about 120 people at the Proving Ground, 150 at the Imperial Arena
+  and 72 at the Royal Lists, sitting on the steps all round. In a **tournament** the stands fill round by round: 42% of
+  the seats in the first round of sixteen, 60% in the quarter-finals, 80% in the semi-finals, every seat in the final.
+  On the **Ranked Ladder** it goes by your tier: 36% in Copper, up to every seat in Adamantite. In the **gauntlet** by
+  the fight: 36%, 50%, 66%, 83%, then every seat. A fight with the **champion** always fills every seat. The day's
+  other fights draw a third to a half, more as the crowd comes to know you, and bouts you bet on a little under half.
+  With no fight on, some people are always about, by day more than at night, and while a gauntlet or a tournament of
+  yours is going on the crowd stays in its seats for the next one. They are people to look at, not to talk to: the
+  regulars you can talk to sit among them. They jump up and cheer at what happens on the sand (The crowd, below).
+- **The Ranked Ladder's own ladder** (owner: "some type of object or something the player can interact with"): a tall
+  painted ladder of eight rungs, one for each tier, stands on the sand of all three arenas. Use it at any hour, night
+  included, for the Ranked Ladder and nothing else. After a bout you called there you are back beside it. The arena's
+  master still offers the Ranked Ladder too, with everything else.
 - **Modes:**
   - *Ranked Ladder:* four of yours, by hand or on Auto, against another player's defence or a house team (above, The Ranked Ladder
     and the Proving Ground across worlds). It took the place of the day's card of three bouts (easy, even and hard,
@@ -6521,7 +6542,7 @@ These are honestly missing or only partial. None of them has a button pretending
   - **The Guardians in the Throne Room** stand in place and have a few lines each, not conversations.
   - **The canon timeline** (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
 - **Only the ground's top and the look of roofs are finer than 1 m.** The ground's tops come in quarter metres and
-  roofs are drawn as slopes, but walls and floors are still 1 m cubes with fine paint on their faces, a roof is a
+  roofs are drawn as slopes and stairs have small treads, but walls and floors are still 1 m cubes with fine paint on their faces, a roof is a
   stair of whole blocks to stand on, and the ground beneath the top block is whole blocks, cliffs and banks
   included. Paved streets, the inside of town walls, your land's settlement and the Tomb's built floors are level
   and whole. Paths and battles still count heights in whole blocks; only where feet stand is lower.
@@ -6584,8 +6605,8 @@ These are honestly missing or only partial. None of them has a button pretending
 - **Clothes and colours.** A townsperson you give clothes to has no equipment of their own: the gift changes how
   they look, not how they fight. Hats, gloves and footwear have no colours of their own to choose.
 - **Arenas:** there is no mounted jousting at the Royal Lists (everyone fights on foot). Nobody else runs the
-  gauntlet, so the only bet on it is on yourself. The crowd's reactions are drawn on the people in the stands near
-  the sand: an arena abroad with no city to walk has nobody in its stands to see.
+  gauntlet, so the only bet on it is on yourself. The crowd is drawn in the
+  stands of the arenas you can walk into: an arena abroad with no city to walk has nobody in its stands to see.
 - **Conversations:** only the story's people in *Deeper conversations* have topics of their own; everyone else has
   small talk, gossip, asking after people, clearing the air and arguing about your kind. Demiurge, Gargantua, Victim
   and Pandora's Actor have no topics (none of them is ever met by a guest except Pandora's Actor, whose lines are

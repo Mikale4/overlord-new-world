@@ -466,7 +466,7 @@ const SFX = {
   // the arena's stands (rpg/crowd.js): a roar that swells with the size of what happened, a gasp, a groan, boos
   crowd(o) {
     if (!this.gate('crowd', 0.3)) return;
-    const k = o.size || 1;
+    const k = (o.size || 1) * (0.6 + 0.5 * (o.full ?? 0.8)); // (the fuller the stands, the more of them there are to hear)
     if (o.kind === 'roar') {
       this.noise({ filter: 'bandpass', f: 700, f2: 1100, q: 0.6, a: 0.12, hold: 0.15 * k, d: 0.7 + 0.35 * k, g: 0.04 + 0.025 * k, verb: 0.5 });
       this.noise({ filter: 'bandpass', f: 2200, f2: 1600, q: 1.2, a: 0.08, hold: 0.1 * k, d: 0.5 + 0.3 * k, g: 0.015 + 0.01 * k, verb: 0.4 });

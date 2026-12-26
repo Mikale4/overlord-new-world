@@ -12,6 +12,7 @@
 // prison camp stands in the meadows and the liberation army camps in the hills; 'holy.camp_freed' (or 'holy.freed')
 // tears the prison camp down; with 'holy.freed' the breach is shored up with timber; 'holy.rebuilt' rebuilds Varrow.
 import { B } from '../data/blocks.js';
+import { stairTo } from './stairs.js';
 import { WORLD } from './geo.js';
 import { building, newPlan } from './structures.js';
 import { fbm, smoothstep, lerp, hash2 } from '../core/math.js';
@@ -126,8 +127,8 @@ function wallPlan(out) {
         }
       });
       // the stair up the west face: twelve steps, north of the gate yard
-      for (let k = 0; k < WALL.h; k++) for (let z = STAIR.z0; z <= STAIR.z1; z++) { const x = STAIR.x0 + k; if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue; for (let y = BASE + 1; y <= BASE + 1 + k; y++) p.set(x, y, z, y === BASE + 1 + k ? B.COBBLE : B.STONEBRICK); }
-      for (let x = STAIR.x0 + WALL.h; x < WALL.x0; x++) for (let z = STAIR.z0; z <= STAIR.z1; z++) p.set(x, BASE + WALL.h, z, B.COBBLE);
+      for (let k = 0; k < WALL.h; k++) for (let z = STAIR.z0; z <= STAIR.z1; z++) { const x = STAIR.x0 + k; if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue; for (let y = BASE + 1; y <= BASE + 1 + k; y++) p.set(x, y, z, y === BASE + 1 + k ? stairTo(1, 0, true) : B.STONEBRICK); p.set(x, BASE + 2 + k, z, B.STAIR_RAIL); }
+      for (let x = STAIR.x0 + WALL.h; x < WALL.x0; x++) for (let z = STAIR.z0; z <= STAIR.z1; z++) { p.set(x, BASE + WALL.h, z, B.COBBLE); p.set(x, BASE + WALL.h + 1, z, B.BANISTER); }
     },
   });
 }

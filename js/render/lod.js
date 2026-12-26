@@ -190,8 +190,15 @@ function buildBlocks(model) {
     return mat && blocksMesh(U, partBlocks(model).sort((a, b) => b.w - a.w).slice(0, MAX_BLOCKS), mat);
   }
   if (!U.mat?.vertexColors) return null;
-  const src = classicHumanoid(U.spec), rig = src.userData.rig || {}, srcMat = src.userData.mat;
+  const src = classicHumanoid(U.spec);
   if (lyingOf(model)) animate(src, 1, 'sleep');
+  const parts = bodyBlocks(src);
+  src.traverse((o) => { if (o.material && o !== src.userData.shadow) o.material.dispose?.(); });
+  return blocksMesh(U, parts, U.mat);
+}
+// A classic body as it is posed, as plain blocks: one for each part of it, its colour the average of the part's.
+function bodyBlocks(src) {
+  const rig = src.userData.rig || {}, srcMat = src.userData.mat;
   src.updateMatrixWorld(true);
   INV.copy(src.matrixWorld).invert();
   // what is held in the hands (a sword, a shield, a staff) is left out: a few pixels across at that distance, it
@@ -226,9 +233,10 @@ function buildBlocks(model) {
       a.w += w;
     }
   });
-  src.traverse((o) => { if (o.material && o !== src.userData.shadow) o.material.dispose?.(); });
-  return blocksMesh(U, [...acc.values()], U.mat);
+  return [...acc.values()];
 }
+// ... as one geometry of its own (the crowd in an arena's stands: render/stands.js).
+export function blocksGeometry(src) { const U = {}, g = blocksMesh(U, bodyBlocks(src), src.userData.mat); return g ? g.children[0].geometry : null; }
 // The blocks as one mesh in the model's own material: a box for each { box, T?, r, g, b, w }.
 function blocksMesh(U, blocks, mat) {
   const pos = [], nrm = [], col = [], idx = [];

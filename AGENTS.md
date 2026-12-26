@@ -126,6 +126,24 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Real stairs (#413).** The owner: "Why do all house stairs look so blocky like this? ... You need to make real stairs
+  with the railings." world/stairs.js: a stair is one solid block (data/blocks.js STAIR0..3 wood, STONE_STAIR0..3
+  stone, the number = the way up, DIRS) that everything counting whole cells treats as any other, but props.js draws it as
+  four treads and game/physics.js walks it as a slope under the body's middle (stairRise; onStair, ahead). STAIR_RAIL
+  in the cell above a stair = a banister on its open sides (railed); BANISTER = a balustrade on the edges of its cell
+  over an opening (overEdge); findPath refuses to cross either (throughRail). structures.js addStairs lays house flights
+  (foot first; side entry only as a fallback); builders elsewhere use step() and guard(). To add a flight: every cell's top
+  block a stair the same way, the last one level with the floor it comes to. Check: tests/stairs.test.mjs. Also: ground-floor
+  lamps of two-storey houses hang at 3, no longer in a hole in the floor above.
+- **A Ranked Ladder object in every arena (#412).** The owner: "Can play ranked ladder. Not anything else though". Block
+  LADDER_POST (three high) at plan.meta.arena.ladder, interact type 'ladder' -> ui.openArena(id, null, 'ranked',
+  { only: true }) (ui.arOnly: no tabs, no opening hours); game.arenaSpot puts you back beside it while arOnly.
+- **Arena crowds (#411).** The owner: "more people fill up an arena as the rounds go by", "It doesn't need to be
+  hundreds", "when you battle the champion, it should always be a full crowd". rpg/crowd.js attendance(kind, o) = share
+  of a full house, seatPlan = who sits where; battle.meta.attend carries it; render/stands.js draws them (InstancedMesh,
+  14 looks in two poses, 8 on Fast). plan.meta.arena { stands, full, ladder }. tests/stands.test.mjs.
+- **The Land page is in Guild & Followers** (ui/menuhub.js), and Aura's painted world holds everyone for 5 rounds
+  (tombarts.js PAINTED_ROUNDS), both as the owner asked.
 - **Ainz arms his Floor Guardians with World Items (#409).** The owner: "Yes, after Shalltear gets controlled, Ainz should
   do that." and "They should get the same world items they receive in the anime/manga/light novel. If they dont exist,
   make them exist." data/treasure.js GUARDIAN_ARMS (Aura, Mare, Shalltear, Cocytus, Demiurge) is static in CANON_HOLDERS;

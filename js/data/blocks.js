@@ -127,6 +127,16 @@ def(97, 'COINS', 'Heaped gold coin', '#e0b23a', { hard: 0, var: 0.18, spots: '#f
 // Trap Trick's places (world/thistlewick.js): the ground under her streets, fields and floors, which she draws herself
 // (js/tt/land.js). It is there to be stood on and is never drawn (unseen), dug or built on.
 def(98, 'TT_GROUND', 'Ground', '#6a8a4a', { opaque: false, hard: 0, var: 0, unseen: true });
+// the ladder of eight plates on the sand of every arena (world/props.js): the Ranked Ladder
+def(99, 'LADDER_POST', 'Ranked Ladder', '#8a6a3a', { opaque: false, hard: 0, interact: 'ladder', var: 0.02 });
+// stairs (world/stairs.js): the top block of each cell of a flight, in wood or in stone, the number being its way up
+// (0 +z, 1 +x, 2 -z, 3 -x); the banister in the cell over it, the balustrade round a stairwell, and the boards that
+// close in the side of a wooden flight
+for (let r = 0; r < 4; r++) def(100 + r, 'STAIR' + r, 'Stairs', '#ab8456', { opaque: false, hard: 0, var: 0.03 });
+for (let r = 0; r < 4; r++) def(104 + r, 'STONE_STAIR' + r, 'Stone stairs', '#8a8a90', { opaque: false, hard: 0, var: 0.03 });
+def(108, 'STAIR_RAIL', 'Banister', '#664c34', { opaque: false, solid: false, hard: 0, var: 0.03 });
+def(109, 'BANISTER', 'Banister', '#664c34', { opaque: false, solid: false, hard: 0, var: 0.03 });
+def(110, 'STAIR_SIDE', 'Stairs', '#8f6a43', { opaque: false, hard: 0, var: 0.03 });
 
 export const isSolid = (id) => BLOCKS[id] ? BLOCKS[id].solid : false;
 export const isOpaque = (id) => BLOCKS[id] ? BLOCKS[id].opaque : false;

@@ -3,6 +3,7 @@
 import { B, BLOCKS } from '../data/blocks.js';
 import { WORLD } from './geo.js';
 import { Generator, idx, computeTop, fillOf } from './gen.js';
+import { STAIR } from './stairs.js';
 
 const { CS, H, X, Z } = WORLD;
 // A tree's wood and the leaves it bears (gen.js tree): oaks and pines bear green leaves on plain logs, birches their
@@ -223,6 +224,7 @@ export class World {
   fill(x, y, z) {
     if (y < 0 || y >= H || x < 0 || z < 0 || x >= this.X || z >= this.Z) return 1;
     const c = this.chunks.get((x >> 5) + (z >> 5) * 64);
+    if (c && STAIR[this.getBlock(x, y, z)] >= 0) return 0.58; // (the middle of a stair: world/stairs.js)
     return c && c.part ? fillOf(c, x & 31, y, z & 31) : 1;
   }
   // Where the feet of someone standing in cell y (from surfaceY) really are: lower than y over a low top of ground.

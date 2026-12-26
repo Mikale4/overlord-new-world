@@ -76,3 +76,51 @@ export function crowdPurse(C, prize, won) {
   if (!coin && !fame) return { coin: 0, fame: 0, text: '' };
   return { coin, fame, text: show >= 80 ? 'The whole arena is on its feet; coins rain onto the sand' : 'The crowd throws coins onto the sand' };
 }
+
+// ------------------------------------------------------------------------------- how many come (#411, this game's own)
+// The stands are never empty, and they fill with what is at stake: a tournament round by round to its final, the
+// Ranked Ladder by your tier (Copper to Adamantite), the gauntlet fight by fight to its last. A share of the arena's
+// full house, 0..1 (its seats: seatPlan below; drawn by game/stands.js).
+export const LADDER_TIERS = 8;
+const CUP_LEFT = [1, 0.8, 0.6, 0.42]; // the final, the semi-finals, the quarter-finals, the first round of sixteen
+const GAUNTLET = [0.36, 0.5, 0.66, 0.83, 1];
+const KEPT = 0.85; // of a crowd that is still in its seats between two fights
+export function attendance(kind, o = {}) {
+  switch (kind) {
+    case 'ladder': { const n = Math.max(2, o.of || LADDER_TIERS); return 0.36 + 0.64 * clamp((o.tier || 0) / (n - 1), 0, 1); }
+    case 'cup': return CUP_LEFT[clamp((o.rounds || 3) - 1 - (o.round || 0), 0, CUP_LEFT.length - 1)];
+    case 'gauntlet': return GAUNTLET[clamp((o.fight || 1) - 1, 0, GAUNTLET.length - 1)];
+    case 'champion': return 1; // a fight with the champion always fills every seat (the owner's word)
+    case 'wager': return 0.45;
+    case 'card': return 0.32 + 0.05 * clamp(o.rank || 0, 0, 4);
+    // no fight on: some about by day, fewer in the evening, a handful at night; and while a gauntlet or a tournament of
+    // yours is going on (o.next: the share of the fight that comes next), the crowd that is waiting for it
+    default: {
+      const h = o.hour ?? 12, about = h >= 8 && h < 18 ? 0.3 : h >= 18 && h < 23 ? 0.2 : 0.1;
+      return Math.max(about, (o.next || 0) * KEPT, (o.last || 0) * KEPT);
+    }
+  }
+}
+// Who sits where in a full house: of all the places there are in the stands (stands: the cells you can sit in, { x, y,
+// z, r } with r the row, 0 the lowest), up to `full` of them, never two closer than an arm's length, in the order they
+// are taken: the same every time, so a bigger crowd is the smaller one and more. They come in all round, the lower rows
+// first, and sit at the edge of their step with their knees over it, turned to `at`, the middle of the sand: so only
+// where the step has an edge to sit on. Gives [{ x, y, z, yaw, r }].
+const APART = 1.05, KNEES = 0.54; // (how far in front of someone their knees are)
+const mix = (n) => { let h = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
+export function seatPlan(stands, at, full, seed = 1) {
+  const top = new Map(stands.map((s) => [`${s.x},${s.z}`, s.y])), out = [];
+  const order = stands.map((s, i) => [s, mix((i + 1) * 7919 + seed * 104729) + 0.16 * (s.r || 0), i]).sort((a, b) => a[1] - b[1]);
+  for (const [s, , i] of order) {
+    if (out.length >= full) break;
+    const cx = s.x + 0.5, cz = s.z + 0.5, L = Math.hypot(at.x + 0.5 - cx, at.z + 0.5 - cz) || 1, dx = (at.x + 0.5 - cx) / L, dz = (at.z + 0.5 - cz) / L;
+    const side = (mix(i * 31 + seed) - 0.5) * 0.4, px = cx - dz * side, pz = cz + dx * side;
+    // on to where the step ends
+    let e = 0;
+    while (e < 1.2 && top.get(`${Math.floor(px + dx * e)},${Math.floor(pz + dz * e)}`) === s.y) e += 0.04;
+    if (e < 0.1 || e >= 1.2) continue;
+    const q = { x: px + dx * (e - KNEES), y: s.y, z: pz + dz * (e - KNEES), yaw: Math.atan2(dx, dz), r: s.r || 0 };
+    if (!out.some((o) => (o.x - q.x) ** 2 + (o.z - q.z) ** 2 < APART * APART)) out.push(q);
+  }
+  return out;
+}

@@ -13,6 +13,7 @@
 // whoever's game is fighting it, and a match goes on where its clock stands when its game is loaded again. Matches owed
 // from hours when nobody was playing are not put on here: they are fought out at once (pground.js work).
 import * as ARN from '../rpg/arena.js';
+import { attendance } from '../rpg/crowd.js';
 import { emptyFor } from './pghouse.js';
 import { boutSeat, ladderWorld, partySum, PG_GAME, PG_ARENA } from './pground.js';
 
@@ -25,6 +26,8 @@ const ASK_GAP = 20000, ASK_IDLE = 120000, SEND_GAP = 30000, LOOK_OPEN = 45000, L
 const EVERY = 48;                         // how often (in turns) a match is packed as it goes
 const DONE_KEEP = 10;
 
+// which of the ladder's tiers a rating is in (0: Copper, and anyone not rated yet)
+const tierAt = (st, r) => (r == null || !st?.tiers ? 0 : Math.max(0, st.tiers.filter((T) => r >= T.lo).length - 1));
 export class LiveLadder {
   constructor(P) {
     this.P = P;
@@ -159,6 +162,7 @@ export class LiveLadder {
     this.sitting = null; this.seat = m;
     const nm = (r) => (r.house ? r.name : `${r.name}'s defence`), started = Date.now(), at = g.world?.plan?.meta?.arena;
     g.spectateBout(at && (at.id || 'arwintar') === arena ? arena : null, null, null, {
+      attend: attendance('ladder', { tier: Math.max(tierAt(P.st, m.A?.r), tierAt(P.st, m.B?.r)), of: P.st?.tiers?.length }), // by the better of the two
       battle: bt, flat: true, title: `The Ranked Ladder: ${nm(m.A)} against ${nm(m.B)}`, nameA: nm(m.A), nameB: nm(m.B), note: 'a live match of the Ranked Ladder', from: bt.turn ? `Live, from round ${ARN.boutRounds(bt.turn, m.n)}` : 'Live, from the first turn',
       live: { over: () => this.over(m), n: m.n },
       onDone: (r) => {

@@ -9,6 +9,7 @@
 // and the outer tunnels with their barricade.
 import { mentorGrounds } from './grounds.js';
 import { B } from '../data/blocks.js';
+import { step } from './stairs.js';
 import { WORLD } from './geo.js';
 import { building, newPlan } from './structures.js';
 import { tree } from './gen.js';
@@ -131,7 +132,12 @@ function groundPlan(out) {
         if ((x === RIFT_W || x === RIFT_E) && Math.abs(z - BRIDGE.z) > BRIDGE.h - 1 && !stairGap(x, z)) for (let y = h + 1; y <= h + 2; y++) p.set(x, y, z, y === h + 2 ? B.STONEBRICK : B.COBBLE);
         // the crystal-cutters' stairs up the rift's walls
         const st = stairTop(x, z);
-        if (st != null) for (let y = RIFT.floor + 1; y <= st; y++) p.set(x, y, z, y === st ? B.STONEBRICK : B.STONE);
+        if (st != null) {
+          for (let y = RIFT.floor + 1; y <= st; y++) p.set(x, y, z, y === st ? B.STONEBRICK : B.STONE);
+          const S = STAIRS.find((q) => q.x === x), i = (z - S.top) * S.dir;
+          // small treads up to the landing, with a rail along the drop (world/stairs.js)
+          if (i >= LANDING - 1) { step(p, x, st, z, 0, -S.dir); p.set(x, st + 1, z, B.STAIR_RAIL); } else p.set(x, st + 1, z, B.BANISTER);
+        }
         // crystals glimmer at the bottom of the rift
         if (inRift(x) && hash2(x, z, 3141) < 0.02) p.set(x, RIFT.floor + 1, z, B.CRYSTAL);
         if (inRect(GARR, x, z) && x > RIFT_E) p.set(x, SY, z, (x * 3 + z) % 7 === 0 ? B.GRAVEL : B.COBBLE);

@@ -1524,12 +1524,15 @@ export class BattleView {
     const r = crowdHear(this.crowd, e, this.b.units);
     if (!r) return;
     const ents = this.crowdEnts, C = this.crowd;
+    const st = this.g.stands, full = st?.shown ? st.shown / Math.max(1, st.people.length) : 0;
+    st?.hear(r, C.n);
+    if (r.shout && st?.shown && C.n % 3) { const who = st.one(C.n); if (who) this.callout(who, `"${r.shout}"`, 'crowd'); r.said = true; }
     if (ents.length) {
       const share = r.kind === 'roar' ? 0.25 + 0.2 * r.size : r.kind === 'gasp' ? 0.3 : 0.15;
       ents.forEach((x, i) => { if (x.model && ((i * 7 + C.n * 3) % 20) < share * 20) playAction(x.model, r.kind === 'roar' ? 'cheer' : r.kind === 'gasp' ? 'raise' : 'wave', 0.7 + 0.3 * r.size); });
-      if (r.shout) { const who = ents[(C.n * 5) % ents.length]; if (who.model) this.callout(who.model, `"${r.shout}"`, 'crowd'); }
+      if (r.shout && !r.said) { const who = ents[(C.n * 5) % ents.length]; if (who.model) this.callout(who.model, `"${r.shout}"`, 'crowd'); }
     }
-    this.sfx('crowd', { kind: r.kind, size: r.size });
+    this.sfx('crowd', { kind: r.kind, size: r.size, full });
     if (r.shout && r.size >= 2) this.log(`<i>From the stands: "${esc(r.shout)}"</i>`);
     const mood = moodOf(C.ex);
     if (mood !== this.crowdMood && (C.ex >= 60 || this.crowdMood)) { this.crowdMood = mood; if (C.ex >= 60) this.log(`<i>The crowd is ${mood}${C.fav ? `, and behind ${C.fav === 'ally' ? (this.watch ? esc(this.watch.nameA) : 'you') : (this.watch ? esc(this.watch.nameB) : 'your foe')}` : ''}.</i>`); }

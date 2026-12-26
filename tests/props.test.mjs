@@ -11,12 +11,15 @@ const opaque = (id) => !!BLOCKS[id]?.opaque;
 // a little world of neighbours: { 'dx,dy,dz': id }
 const around = (m) => (dx, dy, dz) => m[dx + ',' + dy + ',' + dz] ?? (dy < 0 ? B.STONE : 0);
 
+// what is only there beside something else: a flight's banister over a stair, a balustrade at the edge of an opening
+const BESIDE = { [B.STAIR_RAIL]: { '0,0,0': B.STAIR_RAIL, '0,-1,0': B.STAIR0, '1,-1,0': 0 }, [B.BANISTER]: { '1,-1,0': 0, '0,-1,0': B.PLANKS } };
+
 test('every prop builds a mesh inside its block, and a far version with fewer faces', () => {
   const ids = BLOCKS.filter((b) => b && PROP[b.id]).map((b) => b.id);
   assert.ok(ids.length >= 20, 'props: ' + ids.length);
   for (const id of ids) {
     assert.equal(BLOCKS[id].opaque, false, BLOCKS[id].key + ' lets light and sight past it');
-    const { key, ctx } = propShape(id, around({}), 0.4, opaque);
+    const { key, ctx } = propShape(id, around(BESIDE[id] || {}), 0.4, opaque);
     const m = propMesh(id, key, ctx), f = propMesh(id, key, ctx, true);
     assert.ok(m.f.length > 0, BLOCKS[id].key + ' has faces');
     assert.ok(f.f.length <= m.f.length, BLOCKS[id].key + ' far is cheaper');

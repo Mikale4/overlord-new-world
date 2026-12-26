@@ -1,5 +1,6 @@
 // Voxel movement for the player and walking entities, plus A* pathfinding over standable cells.
 import { BLOCKS, B } from '../data/blocks.js';
+import { STAIR, SIDE, DIRS, stairRise, railed, overEdge, throughRail } from '../world/stairs.js';
 
 const R = 0.3, HEIGHT = 1.75;
 
@@ -9,11 +10,47 @@ function solidAt(world, x, y, z) {
 }
 // How high the block at (x, y, z) stands: 1, or less for a low top of ground (world/gen.js).
 const fillAt = (world, x, y, z) => (world.fill ? world.fill(x, y, z) : 1);
+// Stairs (world/stairs.js): how high one stands under the body's middle, not under its edge, so you go up a flight as up
+// a slope. While you are on one, what is ahead of you and no higher than its head (the boards under the next stair, the
+// floor the flight comes up to) is not in your way: the flight goes up over it.
+// The stair the middle of a body at (x, y, z) is over, as [its way up, its cell's y], or null.
+function onStair(world, x, y, z) {
+  const cx = Math.floor(x), cz = Math.floor(z), cy = Math.floor(y + 1e-3);
+  for (const yy of [cy, cy - 1]) { const r = STAIR[world.getBlock(cx, yy, cz)]; if (r >= 0) return [r, yy]; }
+  return null;
+}
+const ahead = (s, x, z, xx, yy, zz) => s && yy <= s[1] && (xx - Math.floor(x)) * DIRS[s[0]][0] + (zz - Math.floor(z)) * DIRS[s[0]][1] > 0;
+// The banisters: thin, along the edge of a cell, and too high to step over. RR: how near your middle comes to one.
+const RAIL = 1.2, RT = 0.06, RR = 0.22;
+function railHits(world, b, xx, yy, zz, x, y, z, h) {
+  const at = (a, c, e) => world.getBlock(xx + a, yy + c, zz + e);
+  const near = (dx, dz) => (dx ? Math.abs(x - (dx > 0 ? xx + 1 - RT / 2 : xx + RT / 2)) < RR + RT / 2 && z + RR > zz && z - RR < zz + 1 : Math.abs(z - (dz > 0 ? zz + 1 - RT / 2 : zz + RT / 2)) < RR + RT / 2 && x + RR > xx && x - RR < xx + 1);
+  if (b === B.BANISTER) {
+    if (y >= yy + RAIL || y + h <= yy) return false;
+    for (const [dx, dz] of DIRS) if (near(dx, dz) && overEdge(at, dx, dz)) return true;
+    return false;
+  }
+  const r = STAIR[b], [sx, sz] = SIDE[r], t = yy + Math.max(0, stairRise(r, x - xx, z - zz));
+  if (y >= t + RAIL || y + h <= t) return false;
+  return (near(sx, sz) && railed(at, r, sx, sz)) || (near(-sx, -sz) && railed(at, r, -sx, -sz));
+}
+// Is a banister in the way of the body?
+function atRail(world, x, y, z, h = HEIGHT) {
+  const x0 = Math.floor(x - R), x1 = Math.floor(x + R), z0 = Math.floor(z - R), z1 = Math.floor(z + R);
+  for (let yy = Math.floor(y) - 2; yy <= Math.floor(y + h - 0.01); yy++) for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) {
+    const b = world.getBlock(xx, yy, zz);
+    if ((b === B.BANISTER || STAIR[b] >= 0) && railHits(world, b, xx, yy, zz, x, y, z, h)) return true;
+  }
+  return false;
+}
 function boxHits(world, x, y, z, h = HEIGHT) {
   const x0 = Math.floor(x - R), x1 = Math.floor(x + R), z0 = Math.floor(z - R), z1 = Math.floor(z + R);
-  const y0 = Math.floor(y), y1 = Math.floor(y + h - 0.01);
+  const y0 = Math.floor(y), y1 = Math.floor(y + h - 0.01), s = onStair(world, x, y, z);
+  if (atRail(world, x, y, z, h)) return true;
   for (let yy = y0; yy <= y1; yy++) for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) {
-    if (!BLOCKS[world.getBlock(xx, yy, zz)].solid) continue;
+    const b = world.getBlock(xx, yy, zz);
+    if (!BLOCKS[b].solid || ahead(s, x, z, xx, yy, zz)) continue;
+    if (STAIR[b] >= 0) { const f = stairRise(STAIR[b], x - xx, z - zz); if (f < 0 || y >= yy + f - 1e-4) continue; return true; }
     // a low block in the bottom row is only in the way below its top
     if (yy === y0 && y >= yy + fillAt(world, xx, yy, zz) - 1e-4) continue;
     return true;
@@ -22,12 +59,15 @@ function boxHits(world, x, y, z, h = HEIGHT) {
 }
 // The highest top of ground under the body's footprint from `y` down to `y - reach`, or null (none that near).
 function groundUnder(world, x, y, z, reach) {
-  const x0 = Math.floor(x - R), x1 = Math.floor(x + R), z0 = Math.floor(z - R), z1 = Math.floor(z + R);
+  const x0 = Math.floor(x - R), x1 = Math.floor(x + R), z0 = Math.floor(z - R), z1 = Math.floor(z + R), s = onStair(world, x, y, z);
   for (let yy = Math.floor(y - 1e-4); yy >= Math.floor(y - reach); yy--) {
     let top = null;
     for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) {
-      if (!BLOCKS[world.getBlock(xx, yy, zz)].solid) continue;
-      const t = yy + fillAt(world, xx, yy, zz);
+      const b = world.getBlock(xx, yy, zz);
+      if (!BLOCKS[b].solid || ahead(s, x, z, xx, yy, zz)) continue;
+      const f = STAIR[b] >= 0 ? stairRise(STAIR[b], x - xx, z - zz) : fillAt(world, xx, yy, zz);
+      if (f < 0) continue;
+      const t = yy + f;
       if (t <= y + 1e-4 && (top == null || t > top)) top = t;
     }
     if (top != null) return top >= y - reach ? top : null;
@@ -36,11 +76,14 @@ function groundUnder(world, x, y, z, reach) {
 }
 // The highest top of what stands in the body's way at (x, z), between its feet and a step's height above them.
 function stepTop(world, x, y, z, rise) {
-  const x0 = Math.floor(x - R), x1 = Math.floor(x + R), z0 = Math.floor(z - R), z1 = Math.floor(z + R);
+  const x0 = Math.floor(x - R), x1 = Math.floor(x + R), z0 = Math.floor(z - R), z1 = Math.floor(z + R), s = onStair(world, x, y, z);
   let top = null;
   for (let yy = Math.floor(y); yy <= Math.floor(y + rise); yy++) for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) {
-    if (!BLOCKS[world.getBlock(xx, yy, zz)].solid) continue;
-    const t = yy + fillAt(world, xx, yy, zz);
+    const b = world.getBlock(xx, yy, zz);
+    if (!BLOCKS[b].solid || ahead(s, x, z, xx, yy, zz)) continue;
+    const f = STAIR[b] >= 0 ? stairRise(STAIR[b], x - xx, z - zz) : fillAt(world, xx, yy, zz);
+    if (f < 0) continue;
+    const t = yy + f;
     if (t > y && (top == null || t > top)) top = t;
   }
   return top;
@@ -56,6 +99,19 @@ function stepUp(world, body, nx, nz) {
   if (boxHits(world, nx, p.y + lift, nz) || boxHits(world, p.x, p.y + lift, p.z)) return false;
   p.y += lift; body.stepped = 0.12 * Math.min(1, lift);
   return true;
+}
+// Walking into the end of a banister beside the way you are going (the foot of a stair, seldom met square): shouldered
+// round it, toward whichever side is clear, no faster than you walk. (ax: the way you were going, along x or along z)
+function roundRail(world, body, ax, nx, nz, step) {
+  const p = body.pos;
+  if (!atRail(world, nx, p.y, nz) || atRail(world, p.x, p.y, p.z)) return;
+  for (let k = 0.05; k <= 0.45; k += 0.05) for (const s of [1, -1]) {
+    const x = nx + (ax ? 0 : s * k), z = nz + (ax ? s * k : 0);
+    if (atRail(world, x, p.y, z)) continue;
+    const m = Math.min(k, step), qx = p.x + (ax ? 0 : s * m), qz = p.z + (ax ? s * m : 0);
+    if (!boxHits(world, qx, p.y, qz)) { p.x = qx; p.z = qz; }
+    return;
+  }
 }
 // Room for a body (a person, or a horse under you) to stand at (x, y, z) without its box inside any block.
 export function bodyFits(world, x, y, z) { return !boxHits(world, x, y, z); }
@@ -131,26 +187,29 @@ export function moveBody(world, body, wish, dt, o = {}) {
   else v.y -= 24 * dt;
   if (o.jump && (body.onGround || (water && !o.fly))) { v.y = water ? 4.2 : 7.6; body.onGround = false; }
   v.y = Math.max(v.y, -40);
+  // moved along a stair by something else than your own feet: up onto it, not into it
+  if (!o.fly) { const s = onStair(world, p.x, p.y, p.z), f = s && s[1] + stairRise(s[0], p.x - Math.floor(p.x), p.z - Math.floor(p.z)); if (s && f > p.y + 1e-4 && !boxHits(world, p.x, f, p.z)) p.y = f; }
   // X
   let nx = p.x + v.x * dt;
   if (boxHits(world, nx, p.y, p.z)) {
     if (stepUp(world, body, nx, p.z)) { /* up the step */ }
     else if (water && !o.fly && climbOut(world, body, Math.sign(v.x), 0)) nx = p.x;
-    else { nx = p.x; v.x = 0; }
+    else { roundRail(world, body, true, nx, p.z, Math.abs(v.x) * dt); nx = p.x; v.x = 0; }
   }
   p.x = nx;
   let nz = p.z + v.z * dt;
   if (boxHits(world, p.x, p.y, nz)) {
     if (stepUp(world, body, p.x, nz)) { /* up the step */ }
     else if (water && !o.fly && climbOut(world, body, 0, Math.sign(v.z))) nz = p.z;
-    else { nz = p.z; v.z = 0; }
+    else { roundRail(world, body, false, p.x, nz, Math.abs(v.z) * dt); nz = p.z; v.z = 0; }
   }
   p.z = nz;
   // walking down a step (a stair, or a quarter block of ground): keep your feet on the ground instead of dropping
   // off it, so stairs and slopes go down as easily as they go up
+  let kept = false;
   if (body.onGround && v.y <= 0 && !o.fly && !water) {
     const g = groundUnder(world, p.x, p.y, p.z, 1.3);
-    if (g != null && g < p.y - 0.01 && !boxHits(world, p.x, g, p.z)) { body.stepped = 0.12 * Math.min(1, p.y - g); p.y = g; v.y = 0; }
+    if (g != null && g < p.y - 0.01 && !boxHits(world, p.x, g, p.z)) { body.stepped = 0.12 * Math.min(1, p.y - g); p.y = g; v.y = 0; kept = true; }
   }
   // Y
   const ny = p.y + v.y * dt;
@@ -159,7 +218,7 @@ export function moveBody(world, body, wish, dt, o = {}) {
     else p.y = Math.min(p.y, Math.floor(ny + HEIGHT) - HEIGHT - 0.001);
     body.fallSpeed = -v.y;
     v.y = 0;
-  } else { p.y = ny; body.onGround = false; }
+  } else { p.y = ny; body.onGround = kept; }
   if (p.y < 1) p.y = 1;
   if (prev) world.after(body, prev, wasGround, o);
   return body;
@@ -196,6 +255,7 @@ export function findPath(world, sx, sy, sz, tx, ty, tz, maxIter = 3000, avoid = 
         if (!world.standable(x, y, z)) continue;
         if (dy > 0 && world.isSolid(c.x, c.y + 2, c.z)) continue; // head room to step up
         if (dy < 0 && world.isSolid(x, c.y + 1, z)) continue;
+        if (throughRail(world, c.x, c.y, c.z, x, y, z)) continue; // (a banister in between)
         const k = key(x, y, z);
         if (closed.has(k)) break;
         const water = world.isWater(x, y, z) ? 3 : 0;

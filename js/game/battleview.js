@@ -1189,7 +1189,7 @@ export class BattleView {
     const dir = tp.clone().sub(home).setY(0);
     const dist = dir.length() || 1; dir.divideScalar(dist);
     const reach = Math.max(0, Math.min(e.charge ? 0.75 : 0.5, dist - 0.62));
-    playAction(m, free ? 'jab' : anim, dur, e.offhand && !free ? { left: true } : {}); // the off-hand weapon swings from the left
+    playAction(m, free ? 'jab' : anim, dur, (e.offhand && !free) || (m.userData.shield && /^shield_bash/.test(e.ability)) ? { left: true } : {}); // the off-hand weapon swings from the left, and a shield is driven in from there
     await this.tween(dur * windup, (k) => m.position.copy(home).addScaledVector(dir, -0.09 * Math.sin(k * Math.PI / 2)));
     this.sfx('swing', { heavy: anim === 'smash' || /^whirlwind/.test(e.ability) }, m);
     await this.tween(0.07, (k) => m.position.copy(home).addScaledVector(dir, -0.09 + (reach + 0.09) * k));

@@ -126,6 +126,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Swords and shields held right (#418).** The owner: "Take a look at Ainz' sword in his bare bones model ... Doesnt it
+  look very clonky and meaty? And held wrongly? Check Brain as well, as how he holds his sword." `render/kingForms.js`:
+  `ainz_warrior` and `momon` now have elbows and knees (`limbs` cuts one drawing in two at the joint and sets `R.foreL/R`,
+  `R.shinL/R`), are right-handed (`R.mirror`), and their blades lie along the fist's +z like every other weapon (`lay`).
+  Ainz's sword is `longsword`: slim, dark, bright-edged, this game's own look (no source describes one). For everyone, in
+  `models.js`: a thrust goes in point first (`STABS`), a parry lays the weapon across the front with both hands on a
+  two-hander (`PARRY`, `parryTurn`, `armTurn`; `gripWithBoth(..., aim, aimW)`), a shield hangs at the side and is turned to
+  the foe in a fight (`faceShield`), and a shield bash is struck with the shield arm. `u.sheath { on, off }` puts a weapon
+  away when nobody is fighting: Momon's blades crossed on his back, Brain's katana in its scabbard at the hip (`wearKatana`).
+  A katana's blade is curved as a mesh (`folk.js curveKatana`), no longer in steps. `shield: 'tower'` in a preset was lost
+  on the way (`randomLook` made it `true`), so Death Knights carried round shields; they have their tower shields now.
 - **Your team is out of the picture while you watch a bout (#417).** The owner, with a picture of a live Ranked Ladder
   match: "There's a visual bug that shows my team while I'm spectating two teams fight in arena." placePlayer moved the
   bodies of you and your companions to the seats, but the world is not drawn afresh in a battle, so their figures stayed

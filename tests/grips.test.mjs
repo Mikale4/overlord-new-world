@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three/three.module.min.js';
-import { humanoid, animate, playAction } from '../js/render/models.js';
+import { humanoid, animate, playAction, presetModel } from '../js/render/models.js';
 import { FOLK_S } from '../js/render/folk.js';
 
 // Pose a model: state, optionally mid-way through an action, then read the world matrices.
@@ -172,4 +172,77 @@ test('Shalltear carries her parasol open over her shoulder, the canopy above her
   const box = new THREE.Box3().setFromObject(R.rWeapon), head = at(R.head);
   assert.ok(box.max.y > head.y + 0.3, `the canopy up over her head (${box.max.y.toFixed(2)} against ${head.y.toFixed(2)})`);
   assert.ok(box.max.x - box.min.x > 0.4, `and open (${(box.max.x - box.min.x).toFixed(2)} wide)`);
+});
+
+// #418: blades in a thrust and a parry, shields toward the foe, and the three who carry a blade in the story
+const mid = (id, act, p = 0.5, state = 'ready') => {
+  const m = typeof id === 'string' ? presetModel(id, { battle: true }) : humanoid({ race: 'human', armor: 'leather', helm: 'none', metal: 'steel', ...id });
+  for (let k = 0; k < 40; k++) animate(m, 0.05, state);
+  if (act) { playAction(m, act, 1); for (let k = 0; k < 40; k++) animate(m, p / 40, state); }
+  m.updateMatrixWorld(true);
+  return m;
+};
+const inBody = (R, v) => v.applyQuaternion(R.body.getWorldQuaternion(new THREE.Quaternion()).invert());
+const blade = (R, hand = R.rHand) => inBody(R, axis(hand, 0, 0, 1));
+
+test('every blade goes in point first on a thrust, and is laid across the front to parry', () => {
+  const who = [['sword', { weapon: 'sword' }], ['katana', { weapon: 'katana' }], ['greatsword', { weapon: 'greatsword' }], ['rapier', { weapon: 'rapier' }], ['dagger', { weapon: 'dagger' }], ['brain', 'brain'], ['ainz_warrior', 'ainz_warrior'], ['momon', 'momon']];
+  for (const [n, w] of who) {
+    const T = mid(w, 'thrust').userData.rig, d = blade(T);
+    assert.ok(d.z > 0.95, `${n}: the point leads the thrust (${d.z.toFixed(2)})`);
+    if (n === 'ainz_warrior') continue; // (he parries with the shield)
+    const P = mid(w, 'block').userData.rig, b = blade(P), off = P.mirror ? 1 : -1;
+    assert.ok(b.y > 0.6 && b.x * off > 0.3, `${n}: up and across the front to parry (${b.x.toFixed(2)}, ${b.y.toFixed(2)})`);
+  }
+});
+
+test('two hands stay on a two-handed blade when it thrusts and when it parries', () => {
+  for (const w of ['katana', 'greatsword', 'brain']) for (const act of ['thrust', 'block']) {
+    const R = mid(w === 'brain' ? w : { weapon: w }, act).userData.rig, vox = FOLK_S * R.scale;
+    const grip = new THREE.Line3(at(R.rHand, 0, 0, -12 * FOLK_S), at(R.rHand)), cp = new THREE.Vector3();
+    grip.closestPointToPoint(at(R.lHand), true, cp);
+    assert.ok(cp.distanceTo(at(R.lHand)) < 2.5 * vox, `${w} ${act}: the left hand is on the hilt (${(cp.distanceTo(at(R.lHand)) / vox).toFixed(1)} voxels off)`);
+  }
+});
+
+test('a shield hangs at the side at rest, and its face is to the foe in a fight', () => {
+  for (const w of [{ weapon: 'sword', shield: true }, { weapon: 'mace', shield: 'tower' }, 'ainz_warrior', 'nazami']) {
+    const n = typeof w === 'string' ? w : w.weapon;
+    // (its outer face is the outside of the arm: +x on the detailed people's left, -x on the classic body's)
+    const face = (R) => inBody(R, axis(R.lHand, R.mirror ? 1 : -1, 0, 0));
+    const rest = mid(w, null, 0, 'idle').userData.rig;
+    assert.ok(Math.abs(face(rest).x) > 0.9, `${n}: at the side at rest`);
+    for (const act of [null, 'block', 'smash']) {
+      const R = mid(w, act, 0.42).userData.rig, up = inBody(R, axis(R.lHand, 0, 1, 0));
+      assert.ok(face(R).z > 0.85 && up.y > 0.9, `${n} ${act}: turned to the foe, upright (${face(R).z.toFixed(2)}, ${up.y.toFixed(2)})`);
+      assert.ok(at(R.lHand).y > at(R.hips).y, `${n} ${act}: held up`);
+    }
+  }
+});
+
+test('Ainz without his magic: a slim straight sword, point down at rest and up at the foe in a fight', () => {
+  const rest = mid('ainz_warrior', null, 0, 'idle').userData.rig, w = rest.rHand.children[0];
+  w.geometry.computeBoundingBox();
+  const s = w.geometry.boundingBox.getSize(new THREE.Vector3());
+  let wide = 0; // (the blade alone, past the guard)
+  const P = w.geometry.attributes.position, z0 = s.z * 0.35;
+  for (let i = 0; i < P.count; i++) if (P.getZ(i) > z0) wide = Math.max(wide, Math.abs(P.getY(i)) * 2);
+  assert.ok(s.z / wide > 11, `long for its width (${(s.z / wide).toFixed(1)})`);
+  assert.ok(blade(rest).y < -0.6 && blade(rest).z > 0.2, 'point down and forward at rest');
+  assert.ok(at(w, 0, 0, w.geometry.boundingBox.max.z).y > -0.02, 'and clear of the floor');
+  const up = blade(mid('ainz_warrior').userData.rig);
+  assert.ok(up.y > 0.4 && up.z > 0.4, 'up at the foe in a fight');
+  assert.ok(rest.foreR && rest.shinL, 'his elbows and knees bend');
+});
+
+test('Momon wears his two blades on his back and Brain his katana at the hip until there is a fight', () => {
+  for (const id of ['momon', 'brain']) {
+    for (const [state, away] of [['idle', true], ['walk', true], ['ready', false], ['idle', true]]) {
+      const m = presetModel(id, {});
+      for (let k = 0; k < 3; k++) animate(m, 0.05, state);
+      const S = m.userData.sheath;
+      assert.equal(S.on.visible, away, `${id} ${state}`);
+      for (const h of S.off) assert.equal(h.visible, !away, `${id} ${state}: in the hand`);
+    }
+  }
 });

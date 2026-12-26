@@ -1,5 +1,5 @@
 // Four costumes on the same joints. Units are quarter blocks, +Z faces forward.
-import {Mesh} from '../../vendor/three/three.module.min.js';
+import {Group,Mesh} from '../../vendor/three/three.module.min.js';
 import {oval, strand} from './voxelShapes.js';
 const {round:r,abs,cos,sin,PI,sqrt}=Math, sides=[-1,1];
 const bone=0xefeadd, ash=0xafaab0, black=0x0b0913, robe=0x1c1b30, satin=0x32344e,
@@ -64,10 +64,6 @@ function chest(g,warrior){
   if(!warrior)for(let x=-9;x<=9;x+=3){
     const z=r(13-x*x*.04);
     g.box(x-1,39,z,x+1,44,z,brass).box(x-1,40,z+1,x,44,z+1,gold).set(x,44,z+2,light);
-  }
-  if(warrior)for(let i=0;i<6;i++){
-    const x=-10-i%2,y=42-i*4;
-    g.box(x-1,y-2,16,x+1,y+2,17,steel).box(x,y-1,17,x,y+1,17,black).box(x-1,y-2,18,x-1,y+1,18,ice);
   }
 }
 function mantle(g,mask){
@@ -212,10 +208,10 @@ function plate(g){
 }
 function limb(g,s,momon,leg){
   const n=leg?48:40;
-  strand(g,0x28232e,[0,0,0,leg?8:6],[0,-n/2,0,4],[0,-n+4,0,4]);
+  strand(g,0x28232e,[0,0,0,leg?(momon?8:6):6],[0,-n/2,0,4],[0,-n+4,0,4]);
   if(leg){
-    oval(g,momon?navy:0x242129,0,-9,0,8,14,8);
-    strand(g,momon?navy:black,[0,-25,0,6],[0,-42,0,4],[0,-45,9,3]);
+    if(momon)oval(g,navy,0,-9,0,8,14,8);else oval(g,0x242129,0,-9,0,6,14,6);
+    strand(g,momon?navy:black,[0,-25,0,momon?6:5],[0,-42,0,4],[0,-45,9,3]);
     g.box(-4,-48,-4,4,-45,10,black);
     if(momon){
       oval(g,brass,0,-23,6,6,7,4);oval(g,gold,0,-23,9,4);
@@ -240,30 +236,63 @@ function limb(g,s,momon,leg){
     }
   }
 }
-function blade(g,twin){
+// The blades are drawn standing (length up y, width across x), then laid along the fist's +z with their edges up and
+// down, as every weapon in the game is held (models.js holdWeapon): `lay` turns the finished voxels over.
+function lay(Grid,draw){
+  const a=new Grid(),b=new Grid();draw(a);
+  for(const [k,c] of a.m)b.set((k&255)-128,(k>>16&255)-128,(k>>8&255)-128,c);
+  return b;
+}
+// Momon's two great blades, each broad and dark with a hooked point.
+function greatBlade(g){
   g.box(-1,-14,-1,1,15,1,steel);
-  for(let y=8;y<=(twin?76:54);y++){
-    const w=twin?5:3;
-    g.box(-w,y,-1,w,y,1,twin?navy:bone).set(-w,y,2,ice).set(w,y,2,ice);
-    if(twin)g.box(-3,y,2,-1,y,2,steel).set(-4,y,2,0x819bb6).set(3,y,2,black).set(5,y,2,0xe3efff);
-    else g.set(0,y,2,ash).set(-2,y,2,0xffffff);
+  for(let y=8;y<=76;y++){
+    g.box(-5,y,-1,5,y,1,navy).set(-5,y,2,ice).set(5,y,2,ice).set(-5,y,-2,ice).set(5,y,-2,ice);
+    for(const z of [2,-2])g.box(-3,y,z,-1,y,z,steel).set(-4,y,z,0x819bb6).set(3,y,z,black);
   }
-  if(twin){
-    strand(g,ice,[-9,71,0],[-5,76,0,3],[0,78,0,3],[6,76,0,2],[10,71,0]);
-    strand(g,steel,[-6,74,1,1],[0,76,1,3],[6,74,1,1]);
-  }else strand(g,bone,[0,53,0,3],[4,62,0]);
+  strand(g,ice,[-9,71,0],[-5,76,0,3],[0,78,0,3],[6,76,0,2],[10,71,0]);
+  strand(g,steel,[-6,74,1,1],[0,76,1,3],[6,74,1,1]);
   for(const s of sides)strand(g,ice,[0,6,0,3],[s*6,10,0,2],[s*5,19,0]);
 }
-function sleeve(g,s,mask,warrior){
+// The sword he takes up without his magic (its look is this game's own): a slim longsword, the blade blackened, one
+// voxel thin with a raised ridge, bright along both edges and drawn to a straight point.
+function longsword(g){
+  for(let y=4;y<=60;y++){
+    const w=y<47?2:y<57?1:0;
+    g.box(-w,y,0,w,y,0,c=>abs(c)===w?ice:steel);
+    if(y<50)g.box(0,y,-1,0,y,1,y%9===4?plum:navy);
+  }
+  g.box(-1,2,-1,1,4,1,brass);
+  for(const s of sides)strand(g,brass,[0,3,0,1],[s*7,3,0,1],[s*9,5,0]);
+  for(const s of sides)g.set(s*9,6,0,gold).box(s*6,3,-1,s*6,3,1,gold);
+  oval(g,red,0,3,0,1,1,2);
+  for(let y=-9;y<=1;y++)g.box(-1,y,-1,1,y,1,(x,_,z)=>x&&z?undefined:(y+x+z+20)%3?black:0x4a3a5c);
+  oval(g,brass,0,-11,0,2);g.box(0,-13,0,0,-13,0,gold);
+}
+// His arm without the sleeve: one bone above the elbow, two below it, and a fist closed on what it holds (the grip runs
+// through it along z). The arm is built whole, hanging from the shoulder, and cut at the elbow like the others.
+function boneArm(g){
+  oval(g,bone,0,0,0,4);strand(g,bone,[0,-2,0,3],[0,-9,0,2],[0,-17,0,2.4]);oval(g,ash,0,-19,0,3,2,3);
+  for(const s of sides)strand(g,s>0?bone:ash,[s*2,-20,0,1.6],[s*2.4,-26,0,1],[s*1.6,-32,0,1.3]);
+  oval(g,bone,0,-32,0,3,1.5,2.5);
+  for(let i=-2;i<=2;i++){
+    const z=i*2,far=i===2;
+    for(let a=0;a<24;a++){
+      const t=a*PI/12,k=far?.8:1;
+      g.set(r(3.4*k*cos(t)),-36+r(3.4*k*sin(t)),z,a%8===0?ash:bone);
+    }
+    oval(g,bone,0,-33,z,1.4,1,1);
+    g.set(3,-36,z,gold).set(4,-36,z,i===0?red:0x249cea);
+  }
+}
+function sleeve(g,s,mask){
   const c=mask?0x8191ac:bone;
   strand(g,c,[0,0,0,4],[s*4,-20,3,3],[s*4,-36,14,2]);
-  if(!warrior){
-    for(let i=0;i<58;i++){
-      const w=r(Math.min(10+i*.18,(60-i)*.66)),z=r(5+i*.32);
-      g.box(-w,-i,-7,w,-i,z,(x,y,k)=>k>=z-1&&s*x>=w-2?gold:abs(x)>w*.85||abs(x+2)<2?satin:robe);
-    }
+  for(let i=0;i<58;i++){
+    const w=r(Math.min(10+i*.18,(60-i)*.66)),z=r(5+i*.32);
+    g.box(-w,-i,-7,w,-i,z,(x,y,k)=>k>=z-1&&s*x>=w-2?gold:abs(x)>w*.85||abs(x+2)<2?satin:robe);
   }
-  if(!warrior)for(let i=0;i<56;i++){
+  for(let i=0;i<56;i++){
     const w=r(Math.min(10+i*.18,(60-i)*.66)),z=r(5+i*.32);
     const x=s*r(w*.65);
     g.box(x-1,-i,z,x+1,-i,z+1,0x393954).set(x+s,-i,z+2,0x525172);
@@ -277,6 +306,20 @@ function sleeve(g,s,mask,warrior){
       .set(x,-34,27,mask?ice:ash).set(x,-32,27,mask?steel:bone);
     if(!mask)g.set(x,-35,28,i===0?red:0x249cea);
   }
+}
+function roundShield(g){
+  oval(g,ash,0,4,5,17,20,2);oval(g,bone,0,4,7,15,18,2);oval(g,ash,0,4,9,4);
+  for(let i=0;i<120;i++){
+    const a=2*PI*i/120;
+    g.set(r(14*sin(a)),4+r(17*cos(a)),10,steel);
+    if(i%10===0)oval(g,ice,r(13*sin(a)),4+r(16*cos(a)),11,1);
+  }
+  oval(g,steel,0,4,12,3,3,1);oval(g,ice,0,5,13,2);
+  for(let i=0;i<8;i++){
+    const a=i*PI/4;
+    strand(g,ash,[6*sin(a),4+7*cos(a),10],[15*sin(a),4+18*cos(a),9,1]);
+  }
+  g.box(-1,-3,1,1,3,4,black);
 }
 export function king(root,name,spec,Grid,cached,cell){
   const u=root.userData,R=u.rig,momon=name==='momon',mask=name==='ainz',warrior=name==='ainz_warrior',robed=!warrior&&!momon;
@@ -294,33 +337,53 @@ export function king(root,name,spec,Grid,cached,cell){
   add(R.torso,'chest',g=>momon?plate(g):warrior?chest(g,true):mantle(g,mask));
   if(!warrior)add(R.hips,'cloth',g=>drape(g,momon));
   else add(R.hips,'sash',g=>oval(g,black,0,0,0,18,6,11));
+  // Without the robe his elbows and knees show, so those two bodies bend at them as the detailed people do, and hold what
+  // they carry in the same poses: the right hand (at -x, as he faces +z) has the sword.
+  if(!robed)R.mirror=true;
+  function limbs(joint,key,at,draw){
+    // one drawing cut in two at the joint, a little of each side left in the other so no gap opens as it bends
+    const part=low=>g=>{
+      const a=new Grid();draw(a);
+      for(const [k,c] of a.m){const y=(k>>8&255)-128;if(low?y<=-at+2:y>=-at-2)g.set((k>>16&255)-128,low?y+at:y,(k&255)-128,c);}
+    };
+    add(joint,key,part(false));
+    const lower=new Group();lower.position.y=-at*cell;joint.add(lower);add(lower,key+'low',part(true));
+    return lower;
+  }
   for(const s of sides){
-    const arm=s<0?R.armL:R.armR,leg=s<0?R.legL:R.legR,hand=s<0?R.lHand:R.rHand;
+    const left=(s<0)!==!!R.mirror;
+    const arm=left?R.armL:R.armR,leg=left?R.legL:R.legR,hand=left?R.lHand:R.rHand;
     arm.position.x=s*(robed?31:23)*cell;
     leg.position.x=s*9*cell;
-    if(!robed)add(leg,'leg'+s,g=>limb(g,s,momon,true));
-    add(arm,'arm'+s,g=>momon?limb(g,s,true,false):sleeve(g,s,mask,warrior));
-    hand.position.set(momon?0:s*5*cell,-36*cell,(momon?4:21)*cell);
-    if(robed&&s<0)continue;
-    const weapon=add(hand,'item'+s,g=>{
-      if(robed)staff(g);
-      else if(warrior&&s<0){
-        oval(g,ash,0,0,5,17,20,2);oval(g,bone,0,0,7,15,18,2);oval(g,ash,0,0,9,4);
-        for(let i=0;i<120;i++){
-          const a=2*PI*i/120;
-          g.set(r(14*sin(a)),r(17*cos(a)),10,steel);
-          if(i%10===0)oval(g,ice,r(13*sin(a)),r(16*cos(a)),11,1);
-        }
-        oval(g,steel,0,0,12,3,3,1);oval(g,ice,0,1,13,2);
-        for(let i=0;i<8;i++){
-          const a=i*PI/4;
-          strand(g,ash,[6*sin(a),7*cos(a),10],[15*sin(a),18*cos(a),9,1]);
-        }
-      }else blade(g,momon);
+    if(robed){
+      add(arm,'arm'+s,g=>sleeve(g,s,mask));
+      hand.position.set(s*5*cell,-36*cell,21*cell);
+      if(left)continue;
+      const weapon=add(hand,'item'+s,g=>staff(g));
+      weapon.userData.wfx='main';weapon.rotation.z=-.14;
+      continue;
+    }
+    const shin=limbs(leg,'leg'+s,23,g=>limb(g,s,momon,true));
+    const fore=limbs(arm,'arm'+s,19,g=>momon?limb(g,s,true,false):boneArm(g));
+    if(left){R.shinL=shin;R.foreL=fore;}else{R.shinR=shin;R.foreR=fore;}
+    fore.add(hand);hand.position.set(0,(momon?-16:-17)*cell,momon?cell:0);
+    const shield=warrior&&left;
+    const weapon=add(hand,'item'+(shield?'shield':''),g=>{
+      if(shield)return roundShield(g);
+      for(const [k,c] of lay(Grid,momon?greatBlade:longsword).m)g.m.set(k,c);
     });
-    weapon.userData.wfx=s>0?'main':'off';
-    if(momon||warrior&&s>0)weapon.rotation.z=-s*.54;
-    if(robed)weapon.rotation.z=-.14;
+    weapon.userData.wfx=left?'off':'main';
+    if(shield)weapon.rotation.y=PI/2; // strapped to the outside of the forearm (models.js faceShield turns it to the foe)
+  }
+  if(momon){
+    // out of a fight both great blades are crossed on his back, over the cape, and his hands are empty
+    R.twin=true;
+    const back=new Group();back.position.set(0,24*cell,-25*cell);back.visible=false;R.torso.add(back);
+    for(const s of sides){
+      const m=add(back,'back',g=>greatBlade(g));
+      m.rotation.z=PI+s*.62;m.position.set(-s*17*cell,24*cell,s*2*cell);
+    }
+    u.sheath={on:back,off:[R.rHand,R.lHand]};
   }
   return root;
 }

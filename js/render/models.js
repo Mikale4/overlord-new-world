@@ -5,7 +5,7 @@ import {entoma} from './entoma.js';
 import { newArmClassic } from './newarms.js';
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
-import { buildFolk, rigFolk, rigTrapTrick, FOLK_S, raceHair, BREW_COL, signatureMesh, clearFolkCache } from './folk.js';
+import { buildFolk, rigFolk, rigTrapTrick, FOLK_S, raceHair, BREW_COL, signatureMesh, clearFolkCache, scabbardMesh } from './folk.js';
 import { SIGNATURE, SIG_OPTS } from './signature.js';
 import { BODIES, bodyFor } from '../data/bodies.js';
 import { BODY_OPTS, evolvedLook } from './evolve.js';
@@ -166,7 +166,7 @@ export function randomLook(seed, race = 'human', o = {}) {
     ...(vk && o[vk] == null && v.chance(0.35) ? { [vk]: v.pick(vals) } : {}),
     hairStyle: o.hairStyle ?? (race === 'human' ? pick : pool[Math.min(pick, pool.length - 1)] ?? pick), shirt: o.shirt ?? r.pick([0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a]),
     pants: o.pants ?? r.pick([0x4a3a2a, 0x3a3a4a, 0x5a4a3a, 0x2a2a2a]), armor: o.armor || 'cloth', armorCol: o.armorCol, helm: o.helm || 'none',
-    weapon: o.weapon || 'none', metal: o.metal || 'iron', shield: !!o.shield, cape: o.cape ?? null, beard: o.beard,
+    weapon: o.weapon || 'none', metal: o.metal || 'iron', shield: o.shield || false, cape: o.cape ?? null, beard: o.beard,
     // a shield on each arm (Nazami Enec): the right one of this kind, and the left one too
     ...(o.shieldR ? { shieldR: o.shieldR, shield: o.shieldR } : {}),
     scale: o.scale, apron: o.apron,
@@ -939,11 +939,13 @@ export function animate(model, dt, state, speed = 1) {
     else if (wpn === 'staff') { ar = (R.staff ? -0.5 : -0.75) + br * 0.03; al = -0.55; arz = -0.15; }
     else if (wpn === 'wand') { ar = -0.6 + br * 0.03; al = -0.3; arz = -0.15; }
     else if (fists) { al = -1.2 + br * 0.04; ar = -1.35 - br * 0.04; alz = -0.35; arz = 0.35; }
-    else { ar = -0.6 + br * 0.03; al = u.shield ? -1.0 : -0.35; alz = u.shield ? -0.25 : 0.1; }
+    else { ar = -0.6 + br * 0.03; al = u.shield ? -0.85 : -0.35; alz = 0.1; }
     if (wpn === 'twin' || R.twin) { al = ar; alz = -arz; }
     R.legL.rotation.x = -0.2; R.legR.rotation.x = 0.24;
   } else if (state === 'idle') { al = Math.sin(t * 1.3) * 0.03; ar = -al; }
   else if (ride) { al = ar = -0.55; alz = 0.12; arz = -0.12; tx = 0.1; } // hands forward on the reins
+  // parrying with the weapon itself: any blade, haft or pole, when there is no shield to do it with
+  const guard = act?.type === 'block' && !u.shield && !lying && PARRY.has(wpn);
   if (act) {
     const p = act.t / act.dur;
     // keyframes [[p, v], ...] eased between
@@ -966,6 +968,7 @@ export function animate(model, dt, state, speed = 1) {
         break;
       case 'smash':
         ar = al = kf([[0, -0.55], [0.42, -3.0], [0.58, -0.3], [1, -0.55]]); arz = kf([[0, -0.06], [0.42, 0.18], [1, -0.06]]); alz = -arz;
+        if (u.shield) { al = -0.85; alz = 0.1; } // the shield stays up in front
         tx = kf([[0, 0.1], [0.42, -0.32], [0.58, 0.52], [1, 0.1]]); dip = kf([[0, 0.03], [0.58, 0.17], [1, 0.03]]);
         break;
       case 'punch':
@@ -1001,6 +1004,10 @@ export function animate(model, dt, state, speed = 1) {
         break;
       case 'block':
         al = kf([[0, -0.4], [0.2, -1.5], [0.8, -1.5], [1, -0.4]]); alz = -0.35; ar = kf([[0, -0.5], [0.2, -0.3], [1, -0.5]]);
+        // a shield is brought across the chest; with none, what they fight with is (guard, below); bare hands both come up
+        if (u.shield) { al = kf([[0, -0.85], [0.2, -0.95], [0.8, -0.95], [1, -0.85]]); alz = kf([[0, 0.1], [0.2, 0.55], [0.8, 0.55], [1, 0.1]]); }
+        else if (guard) { ar = kf([[0, -0.55], [0.2, -1.05], [0.8, -1.05], [1, -0.55]]); arz = kf([[0, -0.06], [0.2, 0.2], [0.8, 0.2], [1, -0.06]]); al = R.twin ? ar : -0.4; alz = R.twin ? -arz : 0.1; }
+        else if (fists) { ar = al; arz = -alz; }
         tx = kf([[0, 0.1], [0.2, -0.18], [1, 0.1]]); dip = kf([[0, 0.03], [0.2, 0.12], [1, 0.03]]);
         break;
       case 'dodge': lean = kf([[0, 0], [0.3, 0.45], [0.7, 0.45], [1, 0]]) * (act.dir || 1); dip = kf([[0, 0.03], [0.3, 0.12], [1, 0.03]]); break;
@@ -1019,7 +1026,7 @@ export function animate(model, dt, state, speed = 1) {
   // would drag along the ground)
   const TWO = wpn === 'greatsword' || wpn === 'flamberge' || wpn === 'greataxe' || wpn === 'twin';
   const calm = !act && state !== 'ready' && state !== 'hit' && state !== 'swim' && !lying;
-  const carry = calm && TWO && !!R.shinL;
+  const carry = calm && TWO && !!R.shinL && !u.sheath;
   if (carry) { ar = -0.32; arz = -0.24; if (wpn === 'twin') { al = ar; alz = -arz; } }
   // A spear, halberd or standard at rest stands on its butt by the foot, the fist out in front of the shoulder,
   // so the shaft clears the arm. (Hanging straight down from a dropped hand it ran up inside the arm, and up
@@ -1037,7 +1044,7 @@ export function animate(model, dt, state, speed = 1) {
   if (wpn === 'staff' && !R.shinL && calm && !lying) { ar = -0.55 + sw * 0.15; arz = -0.12; }
   if (brolly) { ar = -0.32 + sw * 0.06; arz = 0.08; }
   // two hands on one weapon: the right arm brings it round to the middle, where the left can take it too
-  const twoGrip = !!R.foreL && !R.twin && !u.shield && GRIP2[wpn] != null && (wpn !== 'staff' || staff) && !R.busyL && !calm && !lying && (!ONE_HAND_ACTS.has(act?.type) || (wpn === 'gun' && act.type === 'shoot')) && (wpn !== 'spear' || !act || act.type === 'thrust');
+  const twoGrip = !!R.foreL && !R.twin && !u.shield && GRIP2[wpn] != null && (wpn !== 'staff' || staff) && !R.busyL && !calm && !lying && (!ONE_HAND_ACTS.has(act?.type) || guard || (wpn === 'gun' && act.type === 'shoot')) && (wpn !== 'spear' || !act || act.type === 'thrust' || guard);
   if (twoGrip && (wpn === 'spear' || wpn === 'halberd')) arz -= 0.25;
   // how far a two-handed blow is raised (0..1), up over the right shoulder rather than through the head
   let over = 0;
@@ -1076,7 +1083,7 @@ export function animate(model, dt, state, speed = 1) {
       switch (act.type) {
         case 'attack': case 'slash': er = bend([[0, -0.45], [0.38, twoGrip ? -0.75 : -1.2], [0.55, -0.1], [1, -0.45]]); if (wpn === 'twin' || wpn === 'greatsword' || wpn === 'flamberge' || wpn === 'greataxe' || (wpn === 'katana' && !u.shield)) el = er; kl = 0.3; kr = bend([[0, 0.4], [0.55, 0.7], [1, 0.4]]); break;
         case 'thrust': er = bend([[0, -0.5], [0.35, -1.4], [0.5, -0.05], [0.7, -0.1], [1, -0.5]]); kl = bend([[0, 0.3], [0.5, 0.65], [1, 0.3]]); break;
-        case 'smash': el = er = bend([[0, -0.5], [0.42, twoGrip ? -0.7 : -1.3], [0.58, -0.1], [1, -0.5]]); kl = kr = bend([[0, 0.3], [0.58, 0.8], [1, 0.3]]); break;
+        case 'smash': el = er = bend([[0, -0.5], [0.42, twoGrip ? -0.7 : -1.3], [0.58, -0.1], [1, -0.5]]); if (u.shield) el = -0.8; kl = kr = bend([[0, 0.3], [0.58, 0.8], [1, 0.3]]); break;
         case 'punch': er = bend([[0, -1.3], [0.12, -1.6], [0.25, -0.05], [0.4, -1.3], [1, -1.3]]); el = bend([[0, -1.2], [0.55, -1.5], [0.68, -0.05], [0.82, -1.2], [1, -1.2]]); break;
         case 'jab': el = bend([[0, -1.2], [0.14, -1.7], [0.27, -0.05], [0.45, -0.3], [1, -1.2]]); er = wpn === 'pistol' ? -0.5 : -0.9; break;
         case 'draw': el = -0.05; er = bend([[0, -0.4], [0.2, -0.8], [0.7, -2.0], [0.76, -0.8], [1, -0.4]]); break;
@@ -1084,7 +1091,11 @@ export function animate(model, dt, state, speed = 1) {
         case 'cast': case 'channel': el = er = bend([[0, -0.4], [0.3, -0.15], [1, -0.4]]); break;
         case 'raise': case 'cheer': case 'wave': el = er = -0.2; break;
         case 'sweep': el = er = -0.25; break;
-        case 'block': el = bend([[0, -0.6], [0.2, -1.5], [0.8, -1.5], [1, -0.6]]); kl = kr = 0.5; break;
+        case 'block': el = bend([[0, -0.6], [0.2, -1.5], [0.8, -1.5], [1, -0.6]]); kl = kr = 0.5;
+          if (u.shield) el = bend([[0, -0.8], [0.2, -1.15], [0.8, -1.15], [1, -0.8]]);
+          else if (guard) { er = bend([[0, -0.5], [0.2, -1.1], [0.8, -1.1], [1, -0.5]]); el = R.twin ? er : -0.9; }
+          else if (fists) er = el;
+          break;
         case 'dodge': kl = kr = bend([[0, 0.3], [0.3, 0.8], [1, 0.3]]); break;
         case 'work': er = -0.6 - Math.abs(Math.sin(p * Math.PI * 4)) * 0.6; break;
         default: break;
@@ -1099,6 +1110,8 @@ export function animate(model, dt, state, speed = 1) {
     if (act?.left) [el, er] = [er, el];
     R.shinL.rotation.x = kl; R.shinR.rotation.x = kr; R.foreL.rotation.x = el; R.foreR.rotation.x = er;
   }
+  // (Momon's great blades on his back, Brain's katana at his hip: put away when there is no fight, out when there is)
+  if (u.sheath) { const away = (calm && !lying) || state === 'sleep'; u.sheath.on.visible = away; for (const h of u.sheath.off) h.visible = !away; }
   holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest);
   if (pole && R.rWeapon) {
     const swing = act && (act.type === 'attack' || act.type === 'slash' || act.type === 'smash'), k = act ? 1 : Math.min(1, dt * 10);
@@ -1112,10 +1125,21 @@ export function animate(model, dt, state, speed = 1) {
     // (for a blow the hands slide down near the butt: all the reach, and nothing left behind to go through the belly)
     if (staff || poleRest || R.rWeapon.position.z) restPole(R, poleRest || (staff && state === 'kneel'), dt, moving ? Math.max(0, -Math.cos(t * f)) * 4 : 0, !staff ? 0 : swing ? Math.max(6, -(shaftSpan(R)?.[0] || 0) / FOLK_S - 15) : ride ? 14 : state === 'run' ? 2 : 5);
   }
+  // A thrust goes in point first and a parry lays the weapon across the front, however the arm happens to be turned; the
+  // hands are eased into it and out again.
+  let aim = null, aimW = 0;
+  if (guard || (act?.type === 'thrust' && STABS.has(wpn))) {
+    const p = act.t / act.dur, e = Math.max(0, Math.min(1, p / 0.18, (1 - p) / 0.18));
+    aimW = e * e * (3 - 2 * e); aim = guard ? parryTurn(_qg, -mx) : _qg.identity();
+    const main = !act.left || R.twin, off = R.twin || act.left;
+    if (main && !twoGrip) armTurn(R, false, R.rHand.quaternion, aim, aimW);
+    if (off && R.twin) armTurn(R, true, R.lHand.quaternion, guard ? parryTurn(_qg, mx) : aim, aimW);
+  }
+  if (u.shield && R.lHand && u.spec?.shield !== 'umbrella' && !R.tt) faceShield(R, !lying && (state === 'ready' || state === 'hit' || act), act?.type === 'block' ? 0.1 : 0.4, act ? Math.min(1, dt * 24) : Math.min(1, dt * 10), !!u.spec?.shieldR);
   // both hands on a two-handed weapon in a fight: the left fist closes on the grip below the right
   // (a spear or halberd held at the ready keeps its butt at the right hip; everything else is swung from the middle)
   // (raised overhead it goes up over the right shoulder, not through the head)
-  if (twoGrip) { const pole = wpn === 'spear' || wpn === 'halberd'; gripWithBoth(model, R, GRIP2[wpn], !(pole && !act), wpn === 'gun' || (pole && (!act || act.type === 'thrust')), over); }
+  if (twoGrip) { const pole = wpn === 'spear' || wpn === 'halberd'; gripWithBoth(model, R, GRIP2[wpn], !(pole && !act), wpn === 'gun' || (pole && (!act || act.type === 'thrust')), over, aim, aimW); }
   R.hips.position.y -= dip;
   R.body.rotation.z = lean;
   R.head.rotation.x = headX;
@@ -1168,7 +1192,7 @@ function animateHorror(R, t, dt, state, act) {
 // How the fist turns what it holds, given how the arm is posed (tot*: the arm's whole pitch, shoulder, elbow
 // and torso, so a turn of -tot undoes it). A staff stands on its butt at rest, leans its head at the foe in a fight
 // and is brought down with both hands (poleHand); bows stay upright; a spear stands upright at rest and
-// is levelled at the foe in a fight; a wand points at the foe, and levels as it casts; a dagger thrusts point first;
+// is levelled at the foe in a fight; a wand points at the foe, and levels as it casts;
 // shouldered two-handers lie back over the shoulder; other weapons hang point down at rest.
 function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest) {
   if (!R.rHand) return;
@@ -1182,11 +1206,10 @@ function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest) {
   else if (wpn === 'pistol' && !calm) wr = -totR - (type === 'shoot' ? kick(act.t / act.dur) : type === 'jab' ? 0.9 : 0); // aimed straight ahead; the muzzle jumps as it fires
   else if (wpn === 'gatling') wr = -totR; // the Magic Armor's gatling (Rudeus's suits): always levelled straight ahead
   else if (wpn === 'wand' && !calm && !swing) wr = -totR - (type === 'raise' ? 0.9 : type ? 0.12 : 0.4); // its tip at the foe, a little up
-  else if (wpn === 'dagger' && type === 'thrust') wr = -totR;
   else if ((wpn === 'shuriken' || wpn === 'kunai') && !calm) wr = -totR; // ready to throw, point at the foe
   else if (wpn === 'flask') wr = -totR - Math.PI / 2; // an Alchemist's brew is held upright, cork to the sky
   if (carry) wr = -2.36 - totR;
-  if (R.twin) wl = carry ? -2.36 - totL : wr;
+  if (R.twin) wl = carry ? -2.36 - totL : wr; // (a thrust is aimed afterwards, armTurn)
   const k = act ? 1 : Math.min(1, dt * 10);
   R.rHand.rotation.y = R.rHand.rotation.z = 0; // (a levelled spear turns the fist fully; only the pitch carries over)
   R.rHand.rotation.x += (wr - R.rHand.rotation.x) * k;
@@ -1199,6 +1222,33 @@ function poleHand(R, tilt, k) {
   _qp.copy(R.torso.quaternion).multiply(R.armR.quaternion);
   if (R.foreR) _qp.multiply(R.foreR.quaternion);
   R.rHand.quaternion.slerp(_qp.invert().multiply(_qt.setFromAxisAngle(_ax, tilt - Math.PI / 2)), k);
+}
+// What can be stabbed with, and what can be parried with.
+const STABS = new Set(['sword', 'katana', 'greatsword', 'flamberge', 'rapier', 'dagger', 'twin', 'fans']);
+const PARRY = new Set([...STABS, 'axe', 'mace', 'club', 'holy', 'hammer', 'scepter', 'greataxe', 'staff', 'spear', 'halberd', 'wand']);
+const _qg = new THREE.Quaternion(), _ma = new THREE.Matrix4(), _vx = new THREE.Vector3(), _vy = new THREE.Vector3(), _vz = new THREE.Vector3();
+// How a parrying weapon sits against the body: up and across the front toward the side `sx`, its edge at the foe.
+function parryTurn(q, sx) {
+  _vz.set(sx * 0.5, 0.82, 0.28).normalize();
+  _vy.set(0, 0, -1).addScaledVector(_vz, _vz.z).normalize();
+  _vx.crossVectors(_vy, _vz);
+  return q.setFromRotationMatrix(_ma.makeBasis(_vx, _vy, _vz));
+}
+// Turn a hand so that what it holds sits against the body as `aim` says, whatever the arm is doing (k: how far there).
+function armTurn(R, left, hand, aim, k) {
+  _qp.copy(R.torso.quaternion).multiply((left ? R.armL : R.armR).quaternion);
+  const f = left ? R.foreL : R.foreR;
+  if (f) _qp.multiply(f.quaternion);
+  hand.slerp(_qp.invert().multiply(aim), k);
+}
+// A shield is strapped to the outside of the forearm, and hangs so at rest; in a fight its face is turned to the foe,
+// `out` a little to the side, held upright however the arm is bent.
+const _qs = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
+function faceShield(R, up, out, k, both) {
+  const m = R.mirror ? -1 : 1;
+  if (up) armTurn(R, true, R.lHand.quaternion, _qs.setFromAxisAngle(_up, m * (Math.PI / 2 - out)), k); else R.lHand.quaternion.slerp(_qs.identity(), k);
+  if (!both) return;
+  if (up) armTurn(R, false, R.rHand.quaternion, _qs.setFromAxisAngle(_up, -m * (Math.PI / 2 - out)), 1); // (holdWeapon has just set the right hand straight)
 }
 // How far a weapon reaches along its shaft, either side of where it was made to be held.
 function shaftSpan(R) {
@@ -1235,7 +1285,7 @@ const _gt = new THREE.Vector3(), _gv = new THREE.Vector3();
 // Two-bone reach for the left arm: bend the elbow until the fist is as far from the shoulder as the grip
 // point is, then turn the upper arm (about z, then x, as its rotation is applied) to point the fist at it.
 const _gq = new THREE.Quaternion(), _gq2 = new THREE.Quaternion();
-function gripWithBoth(model, R, gz, mid, level, over = 0) {
+function gripWithBoth(model, R, gz, mid, level, over = 0, aim = null, aimW = 0) {
   const armF = R.armL.parent, foreF = R.foreL.parent, lean = R.staff ? -Math.tan(R.rWeapon.rotation.z) : 0; // (a staff that leans in the fist: gripStaff)
   model.updateMatrixWorld(true);
   if (mid) {
@@ -1251,6 +1301,11 @@ function gripWithBoth(model, R, gz, mid, level, over = 0) {
     // a levelled spear points straight ahead of the body, a little down, whatever the arm is doing
     R.rHand.parent.getWorldQuaternion(_gq); R.body.getWorldQuaternion(_gq2);
     R.rHand.quaternion.copy(_gq.invert().multiply(_gq2)); R.rHand.rotateX(0.1);
+    R.rHand.updateMatrixWorld(true);
+  } else if (aim) {
+    // a thrust or a parry: the weapon turned as it should sit against the body (animate)
+    R.rHand.parent.getWorldQuaternion(_gq); R.body.getWorldQuaternion(_gq2);
+    R.rHand.quaternion.slerp(_gq.invert().multiply(_gq2).multiply(aim), aimW);
     R.rHand.updateMatrixWorld(true);
   }
   const handAt = (b) => { R.foreL.rotation.x = b; R.foreL.updateMatrix(); return _gv.copy(R.lHand.position).applyMatrix4(R.foreL.matrix).applyMatrix4(foreF.matrix); };
@@ -1647,7 +1702,20 @@ export function presetModel(name, o = {}) {
   if (name === 'horror') return horror(o.scale || 6);
   if (FIELD_PROPS[name]) return fieldProp(name);
   const p = PRESETS[name] || PRESETS.bandit;
-  return humanoid(randomLook(o.seed || name, o.look?.race || p.race, { ...p, ...o.look }));
+  const m = humanoid(randomLook(o.seed || name, o.look?.race || p.race, { ...p, ...o.look }));
+  return name === 'brain' ? wearKatana(m) : m;
+}
+// Brain's katana rides in its scabbard at his left hip, edge up, and is only in his hands when there is a fight (animate).
+function wearKatana(m) {
+  const u = m.userData, R = u.rig, w = R?.rWeapon;
+  if (u.weapon !== 'katana' || !w || u.spec?.sig) return m; // (the classic blocky body, or a blade with a look of its own: in the hand)
+  const side = new THREE.Group(), in_ = w.clone(); delete in_.userData.wfx;
+  let mat = u.mat; w.traverse((o) => { if (o.isMesh) mat = o.material; });
+  side.add(scabbardMesh(mat), in_);
+  side.position.set(5.2 * FOLK_S, 3 * FOLK_S, 3 * FOLK_S); side.rotation.set(Math.PI - 0.42, 0, 0);
+  R.hips.add(side);
+  u.sheath = { on: in_, off: [w] };
+  return m;
 }
 
 // Rudeus and his Magic Armor (MK I, II, III, Zero): with Detailed models on, built over the detailed body like everyone

@@ -1192,10 +1192,9 @@ function weaponGrid(type, metal) {
       g.ell(0, 0, -10.2, 1.1, 1.1, 0.8, md);
       for (let x = -3; x <= 3; x++) for (let y = -3; y <= 3; y++) if (x * x + y * y <= 10) g.set(x, y, 1, x * x + y * y >= 7 ? BRASS : 0x2a2a2e);
       g.box(0, -1, 2, 0, 1, 2, BRASS);
-      const L = 40;
-      for (let z = 3; z <= L; z++) {
-        const k = (z - 3) / (L - 3), lift = Math.round(k * k * 3.2), tip = L - z;
-        const hi = 1 + lift, lo = tip < 3 ? hi - tip : -1 + lift; // the kissaki: the edge sweeps up to meet the spine at the point
+      // (built straight, and curved once it is a mesh: curveKatana. Curved voxel by voxel it was a flight of steps.)
+      for (let z = 3; z <= KATANA_END; z++) {
+        const tip = KATANA_END - z, hi = 1, lo = tip < 3 ? hi - tip : -1; // the kissaki: the edge sweeps up to meet the spine at the point
         for (let y = lo; y <= hi; y++) g.set(0, y, z, y === lo ? ml : y === hi && tip > 0 ? md : m);
       }
       break;
@@ -1307,6 +1306,27 @@ function knuckleGrid(metal) {
   for (let x = -2; x <= 2; x++) g.set(x, -4, 2, x & 1 ? ml : m);
   return g;
 }
+const KATANA_END = 40;
+// The sweep of a katana's blade, one smooth line from the guard to the point.
+function curveKatana(G) {
+  const P = G.lit.attributes.position;
+  for (let i = 0; i < P.count; i++) { const k = Math.max(0, P.getZ(i) / S - 3) / (KATANA_END - 3); P.setY(i, P.getY(i) + k * k * 3.4 * S); }
+  P.needsUpdate = true; G.lit.computeBoundingBox(); G.lit.computeBoundingSphere();
+  return G;
+}
+const plainWeapon = (kind, metal) => cachedGeo('w:' + kind + ':' + metal, () => { const G = VX.meshGrid(weaponGrid(kind, metal || 'iron'), S, {}); return kind === 'katana' ? curveKatana(G) : G; });
+// The katana's scabbard, black lacquer with a brass mouth and tip and a cord tied round it, curved as the blade is.
+export function scabbardMesh(mat) {
+  return meshOf(cachedGeo('w:scabbard', () => {
+    const g = new VX.Grid(), lac = 0x1a1418, lit = 0x352a34, cord = 0x6a2430;
+    for (let z = 2; z <= KATANA_END + 2; z++) for (let x = -1; x <= 1; x++) for (let y = -2; y <= 2; y++) {
+      if (Math.abs(x) === 1 && Math.abs(y) === 2) continue;
+      const cap = z === 2 || z > KATANA_END;
+      g.set(x, y, z, cap ? BRASS : z >= 8 && z <= 12 && (z & 1) === 0 ? cord : y === 2 ? lit : lac);
+    }
+    return curveKatana(VX.meshGrid(g, S, {}));
+  }), mat);
+}
 function shieldGrid(kind, col) {
   const g = new VX.Grid(); g.jit = 0.04;
   if (kind === 'tower') {
@@ -1375,7 +1395,7 @@ export function dressedFigure(sp, R) { const A = dressFolk(sp, R, describe(sp, R
 // knuckles. Shared by the townsfolk builder and Trap Trick's own model (rigTrapTrick).
 export function heldGeos(sp) {
   // a Legend, Divine or World weapon has a model of its own (render/signature.js), held the way its base type is
-  const weapon = sp.weapon && sp.weapon !== 'none' && sp.weapon !== 'fist' ? (SIGNATURE[sp.sig] ? sigGeo(sp.sig) : cachedGeo('w:' + sp.weapon + ':' + sp.metal, () => VX.meshGrid(weaponGrid(sp.weapon === 'twin' ? 'greatsword' : sp.weapon === 'twin_dagger' ? 'dagger' : sp.weapon, sp.metal || 'iron'), S, {}))) : null;
+  const weapon = sp.weapon && sp.weapon !== 'none' && sp.weapon !== 'fist' ? (SIGNATURE[sp.sig] ? sigGeo(sp.sig) : plainWeapon(sp.weapon === 'twin' ? 'greatsword' : sp.weapon === 'twin_dagger' ? 'dagger' : sp.weapon, sp.metal)) : null;
   const shieldKind = sp.shield === 'tower' || sp.shield === 'umbrella' ? sp.shield : sp.shield ? ((ARMOR_ALIAS[sp.armor] || sp.armor) === 'plate' ? 'heater' : 'round') : null;
   // (Trap Trick's umbrella, furled, is carried in the off hand like a cane: render/guardians.js umbrellaGrid)
   // (the Magic Armor's own shields: render/greyvox.js)
@@ -1384,7 +1404,7 @@ export function heldGeos(sp) {
   const fistSig = (sp.weapon === 'fist' || sp.weapon === 'none') && SIGNATURE[sp.sig];
   const knuckles = fistSig ? sigGeo(sp.sig) : sp.weapon === 'fist' ? cachedGeo('k:' + (sp.metal || 'iron'), () => VX.meshGrid(knuckleGrid(sp.metal || 'iron'), S, {})) : null;
   // a second weapon of its own in the off hand (Two-Weapon Fighting); a pair (Momon's swords) is the same one twice
-  const offGeo = sp.offWeapon ? (SIGNATURE[sp.offSig] ? sigGeo(sp.offSig) : cachedGeo('w:' + sp.offWeapon + ':' + (sp.offMetal || 'iron'), () => VX.meshGrid(weaponGrid(sp.offWeapon, sp.offMetal || 'iron'), S, {}))) : null;
+  const offGeo = sp.offWeapon ? (SIGNATURE[sp.offSig] ? sigGeo(sp.offSig) : plainWeapon(sp.offWeapon, sp.offMetal || 'iron')) : null;
   // a shield on each arm (Nazami Enec, render/models.js nazami): the right one the same as the left
   return { weapon, offGeo, shield, shieldR: sp.shieldR && shield ? shield : null, knuckles, twin: sp.weapon === 'twin' || sp.weapon === 'fans' || sp.weapon === 'twin_dagger' || !!offGeo, bow: sp.weapon === 'bow' };
 }

@@ -79,7 +79,7 @@ export class WeaponFx {
       if (d > (s.weaponFxRange || 16) ** 2) return;
       for (const hand of [rig.rHand, rig.lHand]) for (const obj of hand?.children || []) {
         const tag = obj.userData?.wfx;
-        if (!tag) continue;
+        if (!tag || !obj.visible || !hand.visible) continue; // (put away: models.js sheath)
         const own = tag === 'off' && sp.offWeapon, fx = (own ? sp.offFx : sp.fx) || [], tier = (own ? sp.offFxTier : sp.fxTier) || '';
         if (only && !tier) continue;
         if (!fx.length && !tier) continue;

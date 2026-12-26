@@ -54,19 +54,19 @@ export function defineCanonItems(add, W) {
   // ---------------------------------------------------------------- the Treasury's World Items, under the silk
   // The guild held eleven World Items, more than any other. The story's reference pages list Hygieia's Chalice and
   // Billion Blades among them, and keep several in the Treasury with no name given. Which pedestal of the Mausoleum
-  // holds which (game/floor.js UNDER_SILK), everything each does here, and the four unnamed ones' looks and powers,
-  // are this game's.
+  // holds which (game/floor.js UNDER_SILK), everything each does here, and the four unnamed ones' names, looks and
+  // powers, are this game's (the owner asked for real names: old gods and legends, as the guild's others have).
   const silk = { canon: true, weight: 0, worldItem: true, value: 1, lvl: 1, rarity: 'world', grade: 'World Item', holder: 'the Great Tomb of Nazarick (its Treasury)' };
   add('hygieia_chalice', { ...silk, name: 'Hygieia\'s Chalice', type: 'acc', slot: 'acc', mdef: 4, grants: ['hygieia_draught'],
     desc: 'One of the guild\'s World Items: a cup of pale gold that is never quite empty. The story names it and says little more. Here (this game\'s): once a battle, its bearer pours a draught that heals everyone on their side within 6 cells for 300 + 300% of their Healing power. Like every World Item, it shields its bearer from other World Items\' powers.' });
   add('billion_blades', { ...silk, name: 'Billion Blades', type: 'weapon', slot: 'main', kind: 'longsword', weapon: { ...W.longsword }, dmg: [30, 50], weight: W.longsword.weight, grants: ['billion_blades_storm'], vis: { weapon: 'sword', metal: 'gold' },
     desc: 'One of the guild\'s World Items, named and not described. Here (this game\'s) a sword that is never only one sword: a longsword (30 to 50) whose Billion Blades fills the air for 3 cells round you with its copies, striking every enemy there for 160% weapon damage, every fourth turn. It shields its bearer from other World Items\' powers.' });
-  const unnamed = (id, look, extra, does) => add(id, { ...silk, name: `Unnamed World Item (${look})`, type: 'acc', slot: 'acc', ...extra,
-    desc: `One of the World Items the guild kept in its Treasury whose name the story never gives. This one is ${look}. What it does here is this game's: ${does} Like every World Item, it shields its bearer from other World Items' powers.` });
-  unnamed('silk_mirror', 'a hand mirror of black glass that shows nothing', { mdef: 8, eva: 6 }, 'Magic Defence +8, Evasion +6.');
-  unnamed('silk_hourglass', 'an hourglass with no sand in it, running anyway', { mods: { move: 1 }, eva: 4 }, 'one more move in battle, Evasion +4.');
-  unnamed('silk_crown', 'a plain crown of black iron, too heavy for its size', { def: 8, hpPct: 0.1 }, 'Defence +8, and 10% more health.');
-  unnamed('silk_map', 'a folded map that is never of the same place twice', { acc: 10, mods: { atkPct: 0.1 } }, 'Accuracy +10, and 10% more damage.');
+  const unnamed = (id, name, look, why, extra, does) => add(id, { ...silk, name, type: 'acc', slot: 'acc', ...extra,
+    desc: `One of the guild's World Items: ${look}. ${why} While you wear it: ${does} The story keeps World Items like this in the Treasury and never gives their names, so its name, its look and its power are this game's. Like every World Item, it shields its bearer from other World Items' powers.` });
+  unnamed('silk_mirror', 'Tezcatlipoca\'s Mirror', 'a hand mirror of black glass that shows nothing', 'Tezcatlipoca was the god of night whose name means Smoking Mirror: he saw everyone in it, and nobody saw him.', { mdef: 8, eva: 6 }, 'Magic Defence +8, Evasion +6.');
+  unnamed('silk_hourglass', 'Kairos\' Hourglass', 'an hourglass with no sand in it, running anyway', 'Kairos was the god of the right moment, with wings on his feet, gone before anyone could catch him.', { mods: { move: 1 }, eva: 4 }, 'one more move in battle, Evasion +4.');
+  unnamed('silk_crown', 'Sisyphus\' Crown', 'a plain crown of black iron, too heavy for its size', 'Sisyphus was the king who cheated death twice, and was given a weight to bear for ever.', { def: 8, hpPct: 0.1 }, 'Defence +8, and 10% more health.');
+  unnamed('silk_map', 'Daedalus\' Map', 'a folded map that is never of the same place twice', 'Daedalus built the Labyrinth, and nobody found the way out of it without his help.', { acc: 10, mods: { atkPct: 0.1 } }, 'Accuracy +10, and 10% more damage.');
 
   // The first pedestal's, and Aura's once Ainz has armed his Guardians (data/treasure.js GUARDIAN_ARMS). What it does is
   // the story's: it shuts a place and everyone in it inside a painted world, one of a hundred, that its user picks and

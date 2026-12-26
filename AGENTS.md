@@ -148,7 +148,9 @@ Done, and deployed:
   members keep to its floor (lairFloor). The mine's two side tunnels are 4 high now. tests/placed.test.mjs checks
   every place.
 - **Shalltear's World Item has a name.** The owner: "Give it a real name." `eighth_floor_item` is Harpocrates' Bell (this game's name;
-  the story gives none). The four `silk_` World Items in the Treasury are still unnamed.
+  the story gives none). Then, asked about the four `silk_` ones in the Treasury: "yes, give all four of them real names":
+  Tezcatlipoca's Mirror, Kairos' Hourglass, Sisyphus' Crown and Daedalus' Map (data/canon_items.js). Each one's text still
+  says that the story never gives its name.
 - **Real stairs (#413).** The owner: "Why do all house stairs look so blocky like this? ... You need to make real stairs
   with the railings." world/stairs.js: a stair is one solid block (data/blocks.js STAIR0..3 wood, STONE_STAIR0..3
   stone, the number = the way up, DIRS) that everything counting whole cells treats as any other, but props.js draws it as

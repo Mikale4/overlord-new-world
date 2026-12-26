@@ -148,7 +148,8 @@ export const TREASURY_GIFTS = ['ghillie_cloak', 'sure_hit_glasses', 'gold_acorn'
 // Which of the guild's World Items lies under the black silk on which pedestal of the Treasury's Mausoleum
 // (world/deep.js PEDESTALS index: two to a row, west then east). The story names Hygieia's Chalice and Billion Blades
 // among the guild's World Items and keeps others in the Treasury without naming them; which pedestal each is on, and
-// the four unnamed ones, are this game's. game/floor.js stages the taking; the item cards (ui.js gearSources) say so.
+// the four it does not name (Tezcatlipoca's Mirror, Kairos' Hourglass, Sisyphus' Crown, Daedalus' Map here), are this
+// game's. game/floor.js stages the taking; the item cards (ui.js gearSources) say so.
 // Every one of them is behind a level-90 fight (the owner's rule: every World Item behind a boss that strong): the
 // Avatara (game/floor.js). The Caloric Stone is the story's; that it lies here, on pedestal 3, is this game's.
 // The first pedestal's has no silk over it: its name is on the plate. (Three of the ten are the Guardians' in the end:

@@ -97,6 +97,8 @@ test('the Treasury\'s World Items, their powers, the Avatara and Victim are real
   assert.equal(ITEMS.billion_blades.kind, 'longsword');
   assert.deepEqual(Object.values(TRE.UNDER_GLASS), ['depiction_nature_society']);
   for (const id of ['silk_mirror', 'silk_hourglass', 'silk_crown', 'silk_map', 'eighth_floor_item']) assert.match(ITEMS[id].desc, /never gives/, `${id} says the story does not name it`);
+  assert.deepEqual(['silk_mirror', 'silk_hourglass', 'silk_crown', 'silk_map'].map((id) => ITEMS[id].name), ['Tezcatlipoca\'s Mirror', 'Kairos\' Hourglass', 'Sisyphus\' Crown', 'Daedalus\' Map']);
+  assert.ok(!Object.values(ITEMS).some((it) => /unnamed/i.test(it.name)), 'nothing is called unnamed');
   // and each one's item card says where it lies and what taking it costs
   for (const id of ids) assert.ok(gearSources(id).some(([k, v]) => k === 'Under the black silk' && /Mausoleum/.test(v) && /Avatara/.test(v)), `${id}: the card names the pedestal`);
   for (const id of ['avatara', 'victim']) {

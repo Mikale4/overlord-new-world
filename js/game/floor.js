@@ -520,7 +520,7 @@ export class TombFloor extends Household {
     if (!seen[k]) opts.push({ label: 'Lift the silk', fn: () => { seen[k] = true; this.silk(k); } });
     opts.push({ label: `Take ${seen[k] ? it.name : 'what is under the silk'}`, fight: true, threat: g.threat(this.avatara()), fn: () => this.silkFight(k) });
     opts.push({ label: 'Leave it', fn: () => null });
-    const named = /^Unnamed/.test(it.name) ? `${it.name.replace(/^Unnamed World Item \((.*)\)$/, (m, l) => l[0].toUpperCase() + l.slice(1))}. Nothing in the Tomb's books gives it a name.` : `${it.name}.`;
+    const named = `${it.name}.`;
     this.v.say('A pedestal', `A pedestal of black stone under a dome of crystal. ${bare ? `A plate of gold on its front: ${named}` : seen[k] ? `You lift the black silk, a little, and look. ${named}\n\n${it.desc}` : 'Inside it, something lies wrapped in black silk.'} When you lean closer, the nearest Avatara turns its head.\n\n(It is one of the guild's World Items, and it is not yours. Lay a hand on it and the Avatara come down for you: ${AVATARA_GUARD} of them, golems in the likeness of the Supreme Beings who left. Win, and it is yours, and the Tomb is your enemy from then on.)`, opts);
   }
   // at level 90, like every World Item's keeper (the owner's rule; data/bosses.js)

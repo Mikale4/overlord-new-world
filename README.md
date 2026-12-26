@@ -4458,9 +4458,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
         300% of your Healing power;
       - **Billion Blades** (a longsword, 30 to 50): every fourth turn its copies strike every enemy within 3 cells
         of you for 160% weapon damage;
-      - and four **unnamed World Items**, each said plainly to have no name in the Tomb's books: a black glass
-        mirror (Magic Defence +8, Evasion +6), an hourglass with no sand (one more move, Evasion +4), a black iron
-        crown (Defence +8, 10% more health) and a folded map (Accuracy +10, 10% more damage).
+      - and four the story keeps there without a name. Their names, looks and powers are this game's:
+        **Tezcatlipoca's Mirror**, a black glass hand mirror (Magic Defence +8, Evasion +6); **Kairos' Hourglass**, with
+        no sand in it (one more move, Evasion +4); **Sisyphus' Crown**, of black iron (Defence +8, 10% more health);
+        and **Daedalus' Map**, folded, never of the same place twice (Accuracy +10, 10% more damage).
       Like every World Item, each one shields its bearer from other World Items' powers. (The seventh is the Caloric
       Stone.)
     - **Ainz arms his Guardians** (#409). As in the story, when a World Item has taken Shalltear's mind Ainz puts the
@@ -4468,7 +4469,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       when he has beaten and raised her; or at once, if it was your dress that took her. If she was killed before he
       could raise her, it never happens.
       - **Aura:** Depiction of Nature and Society. **Mare:** Avarice and Generosity, from Ainz's own hands.
-        **Shalltear:** the unnamed one from the Eighth Floor. **Cocytus:** Billion Blades. **Demiurge:** Hygieia's
+        **Shalltear:** Harpocrates' Bell, from the Eighth Floor. **Cocytus:** Billion Blades. **Demiurge:** Hygieia's
         Chalice. **Albedo** has Ginnungagap all along.
       - From then on no World Item can touch them (Mind Control says so when you ask), they fight with the powers of
         what they bear, and it falls to you if you beat them, or to a thief in mid-fight. Aura, Mare and Shalltear talk
@@ -4603,8 +4604,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       and order of the pedestals and which are empty; the verse's three wrong neighbours (other Latin); who tells
       you the verse; Pandora's Actor holding the Ring; the Avatara's blow (5% health, not death); Cocytus's lesson;
       that a guest may enter the Throne Room at all; and every line spoken;
-    - which pedestal holds which World Item; everything Hygieia's Chalice and Billion Blades do here; the four
-      unnamed ones' looks and powers; the Avatara's level, their number in a fight and that they come down for a
+    - which pedestal holds which World Item; everything Hygieia's Chalice and Billion Blades do here; the names,
+      looks and powers of the four the story does not name; the Avatara's level, their number in a fight and that they come down for a
       hand on the silk; the handfuls of gold, the Tallyman's log and when it becomes theft; Pandora's Actor's
       lending; the Ring taken from a thief; how far and how long Victim's death holds (6 cells, 4 turns, its own
       side untouched), the two Death Knights beside it, and the days it keeps watch by the stair;

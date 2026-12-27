@@ -1,6 +1,6 @@
 // Eclipse Form, seen (#429, rpg/revenant.js 'eclipse'): what is under Hellsing's skin let out for a few turns. His hair
-// lifts and streams, his coat fills as if with wind, his hat and shades disappear and his eyes burn, and red and black fire goes up
-// round him; the light near him goes the colour of old blood. The two shapes of him are the model's own (render/
+// lifts and streams, his coat fills as if with wind, his hat and shades are gone and his eyes burn, and red and
+// black fire goes up off his shoulders; the light near him goes the colour of old blood. The two shapes of him are the model's own (render/
 // hellsing.js R.eclipse: `calm` parts and `wild` ones); this turns one into the other and keeps the fire going.
 import { setGlow } from './models.js';
 
@@ -32,6 +32,7 @@ export function eclipseBurst(vfx, model, on) {
 export function stepEclipse(vfx, model, dt, t) {
   const u = model.userData, R = u.rig, h = u.height || 1.8, p = model.position;
   if (R?.eclipse?.stream) R.eclipse.stream.forEach((m, i) => { m.rotation.x = m.userData.rx0 + Math.sin(t * 5.2 + i * 1.3) * 0.07; m.rotation.y = (m.userData.ry0 || 0) + Math.sin(t * 3.7 + i) * 0.09; });
+  const F = R?.eclipse?.flames; if (F) F.scale.y = F.userData.sy0 * (1 + 0.07 * Math.sin(t * 11) + 0.04 * Math.sin(t * 17.3)); // it is fire: never still
   u.eclAcc = (u.eclAcc || 0) + dt;
   while (u.eclAcc > 0.022) {
     u.eclAcc -= 0.022;

@@ -45,42 +45,50 @@ function face(g) {
 }
 function shades(g) {
   // round glasses, dark red, in a thin silver wire
-  for (const s of sides) for (let x = -4; x <= 4; x++) for (let y = -4; y <= 4; y++) { const d = Math.hypot(x, y); if (d <= 3.1) g.set(s * 5 + x, 10 + y, 16, y === 1 && (x === -1 || x === -2) || x === -1 && y === 2 ? 0xd8505a : y < -1 ? 0x8e121c : 0x5c0912); else if (d <= 4.3) g.set(s * 5 + x, 10 + y, 16, y > 2 ? bright : steel); }
+  for (const s of sides) for (let x = -4; x <= 4; x++) for (let y = -4; y <= 4; y++) { const d = Math.hypot(x, y); if (d <= 3.3) g.set(s * 5 + x, 10 + y, 16, y === 1 && (x === -1 || x === -2) || x === -1 && y === 2 ? 0xd8505a : y < -1 ? 0x8e121c : 0x5c0912); else if (d <= 4.5) g.set(s * 5 + x, 10 + y, 16, y > 2 ? bright : steel); }
   g.box(-1, 11, 16, 1, 11, 17, bright);
   for (const s of sides) strand(g, silver, [s * 9, 11, 16], [s * 12, 11, 8], [s * 12, 11, 0]);
 }
-// Eclipse strips away the brim and lenses. Keep the gaze legible at game scale.
+// Eclipse strips away the brim and lenses: a slit of white heat under a hard brow, and what burns in it trailing off
+// at the outer corner.
 function burn(g) {
   for (const s of sides) {
-    strand(g, dark, [s*2,11,14,1], [s*7,13,14,2], [s*11,15,13,0]);
-    strand(g, blood, [s*2,9,15,1], [s*7,11,15,2], [s*13,14,14,0]);
-    strand(g, 0xfff4bb, [s*3,10,16], [s*7,11,16], [s*9,12,16]);
-    g.box(s*5,9,17,s*5,12,17,0xff7245);
-    strand(g, crimson, [s*7,9,15], [s*6,7,14], [s*8,5,14]);
+    for (const [x, y] of [[2, 11], [3, 12], [4, 12], [5, 13], [6, 13], [7, 13], [8, 14], [9, 14]]) g.set(s * x, y, 15, dark).set(s * x, y + 1, 15, dark);
+    for (let x = 2; x <= 9; x++) { const y = 9 + r(x * .28); g.box(s * x, y - 1, 15, s * x, y + 1, 15, blood); if (x > 2 && x < 9) g.set(s * x, y, 16, x === 5 || x === 6 ? 0xfff4bb : 0xff9a4a); }
+    for (const [x, y, z] of [[10, 12, 15], [10, 13, 15], [11, 13, 14], [12, 14, 14], [12, 15, 13]]) g.set(s * x, y, z, x < 12 ? blood : crimson);
   }
 }
+// the top of the same head, with no hat on it: the fringe he always has, and the rest torn up off the crown and blown back
 function crest(g) {
-  oval(g, hair, 0,20,-2,13,11,14);
-  for (let i=-6;i<=6;i++) {
-    const x=i*2, h=43-abs(i)*2+r(3*sin(i*4));
-    strand(g, i%2 ? lit : deep, [x,19,8,3], [x*1.2,26,6,3], [x*1.6,h-6,-3,2], [x*2+3,h,-11,0]);
-    strand(g, hair, [x,22,-7,4], [x*1.6,27,-14,3], [x*2,h-5,-26,0]);
-    strand(g, lit, [x,18,12,1], [x*1.2,26,10,2], [x*1.6,h-5,0,0]);
+  tresses(g);
+  for (const k of [...g.m.keys()]) if (((k >> 8) & 255) - 128 <= 20) g.m.delete(k);
+  for (let i = -5; i <= 5; i++) for (let k = 0; k < 4; k++) {
+    // (the front ones stand highest; the last lie back over what streams out below them)
+    const x = i * 2.1 + (k & 1), y = 26 - abs(i) * .9 - k * 1.6, z = 6 - k * 5.4, w = 3.4 * sin(i * 2.3 + k * 1.9), up = [13, 10, 5, 0][k] + 3.4 * sin(i * 1.7 + k * 2.6) - abs(i) * .8, L = [15, 20, 26, 32][k];
+    strand(g, (i + k) % 3 === 0 ? lit : (i + k) % 2 ? hair : deep, [x, y, z, 2.6], [x * 1.18, y + up * .55, z - L * .25, 2.2], [x * 1.35 + w * .4, y + up * .95, z - L * .6, 1.5], [x * 1.55 + w, y + up * .9 - k, z - L, 0]);
   }
 }
-// Ribbons of black fire break away from the lining above each shoulder.
-function embers(g) {
-  for (const s of sides) for (let i=0;i<3;i++) {
-    const x=30+i*9, y=56-i*12, z=-18-i*3;
-    for (let j=0;j<3;j++) {
-      const c=[dark,crimson,0xff5532][j], w=[5,3,1][j], d=z+j*2;
-      strand(g,c,[s*12,32,-10+j*2,w],[s*(x-9),y-9,d,w],
-        [s*x,y-4,d-3,w*.7],[s*(x+3),y+6,d-6,w*.5],[s*(x+11),y+13,d-8,0]);
+// one tongue of it: from (x, y, z) out along a curve, black at the edge, red inside, hot at the root. As thick as two
+// cells and the same from behind
+function tongue(g, s, x, y, z, a, len, wide, bend, ph) {
+  for (let n = 0; n <= len * 2; n++) {
+    const t = n / (len * 2), b = a + bend * t + .22 * sin(t * 7 + ph), W = wide * (1 - t) ** .8 * (1 + .3 * sin(t * 13 + ph * 2)) + .3;
+    for (let w = -W; w <= W; w += .5) {
+      const q = abs(w + W * .15) / W, c = q > .66 && W > 1.4 ? dark : q > .3 || t > .55 ? (q > .5 ? wine : t > .7 ? 0xff3a20 : blood) : t < .3 ? 0xff7a34 : 0xf0301e;
+      const X = r(s * (x + cos(b) * w)), Y = r(y - sin(b) * w), Z = r(z - t * 9);
+      g.set(X, Y, Z, c).set(X, Y, Z - 1, c);
     }
-    oval(g,blood,s*(x+9),y+5,z,1,2,1);
+    x += sin(b) * .5; y += cos(b) * .5;
   }
 }
-function locks(g) {
+// the fire that goes up off his shoulders and the ends of the cape
+function embers(g) {
+  // [where it leaves the cloth, the way it goes (0 is up, a quarter turn is out), how long, how wide, how it bends, its own wave]
+  for (const s of sides) for (const [x, y, z, a, len, wide, bend, ph] of [
+    [17, 38, -11, 1.25, 38, 5.2, -1.5, 0], [21, 27, -14, 1.75, 44, 5.4, -1.9, 2.2], [20, 13, -16, 2.0, 40, 4.8, -1.9, 4], [26, 36, -14, .9, 20, 2.8, -1.1, 3], [33, 22, -17, 1.5, 22, 2.8, -1.7, 5]])
+    tongue(g, s, x, y, z - (s > 0 ? 1 : 0), a, len + (s > 0 ? 3 : 0), wide, bend, ph + s);
+}
+function tresses(g) {
   // full, straight and heavy, from under the hat: a fringe either side of the parting, two curtains to the chest
   oval(g, hair, 0, 15, -2, 12.4, 13, 12.6);
   for (let i = -7; i <= 7; i++) {
@@ -93,14 +101,17 @@ function locks(g) {
     strand(g, c, [s * 8, 25, z * .8, 2], [s * 12.6, 17, z, 2], [s * 13.6, 6, z + .6, 1.9], [s * (13.4 + (i & 1)), -8, z + 1.4, 1.6], [s * (12.6 + i * .4), -19 - (i * 5) % 7, z + 2, 0]);
   }
   combed(strand, g, (i) => i % 3 ? hair : i % 2 ? deep : lit, 1.7, 4.58, .16, () => -2, .4);
-  under(g);
 }
-// nothing of his hair comes up through the brim
-function under(g) { for (const k of [...g.m.keys()]) if (((k >> 8) & 255) - 128 > 20) g.m.delete(k); }
+// with the hat on: nothing of it comes up through the brim, and what falls inside the collar ends there (it came out
+// through the back of it); the two curtains before go down over it
+function locks(g) {
+  tresses(g);
+  for (const k of [...g.m.keys()]) { const y = ((k >> 8) & 255) - 128, z = (k & 255) - 128; if (y > 20 || y < 3 && z < 4) g.m.delete(k); }
+}
 const mane = (g) => { // what falls down behind, inside the collar, so the cross on his back is never covered
   for (let i = -8; i <= 8; i++) {
     const x = i * 1.35, c = i % 3 === 0 ? lit : i % 2 ? hair : deep;
-    strand(g, c, [x, 16, -13, 2], [x, 6, -13, 2], [x * .9, 0, -10.6, 1.8], [x * .7, -5, -7, 1]);
+    strand(g, c, [x, 16, -13, 2], [x, 7, -12.6, 2], [x * .9, 2, -10, 1.4]);
   }
 };
 const flying = (g) => { // the same hair, with something under it that burns
@@ -231,7 +242,7 @@ export function hellsing(root, spec, o, Grid, cached, cell, held) {
   for (const j of [R.head, R.torso, R.hips, R.armL, R.armR, R.legL, R.legR]) for (const m of [...j.children]) if (m.isMesh) j.remove(m);
   part(R.head, 'face', face); const glasses = part(R.head, 'shades', shades); part(R.head, 'locks', locks); R.hat = part(R.head, 'hat', hat); R.hat.userData.at = [R.hat.position.y, R.hat.position.z];
   const down = part(R.head, 'mane', mane), up = part(R.head, 'flying', flying);
-  const eyes = own(R.head, 'burn', burn, new MeshBasicMaterial({ vertexColors: true })); eyes.scale.set(.9, .96, .9);
+  const fire = new MeshBasicMaterial({ vertexColors: true }), eyes = part(R.head, 'burn', burn); eyes.material = fire;
   part(R.torso, 'chest', chest); part(R.torso, 'cape', cape); part(R.hips, 'waist', waist);
   // the coat's skirts, each on a hinge at the belt
   R.flaps = [];
@@ -249,11 +260,11 @@ export function hellsing(root, spec, o, Grid, cached, cell, held) {
     if (o.pair) { const l = held(kind, o.metal, o.sig, u.mat); l.userData.wfx = 'off'; R.lHand.add(l); R.twin = true; } else if (o.offWeapon) { const l = held(o.offWeapon, o.offMetal, o.offSig, u.mat); l.userData.wfx = 'off'; R.lHand.add(l); R.twin = true; }
   }
   R.head.scale.setScalar(.93); R.low = true; // (a man's head on a tall man; his guns rest muzzle down, clear of the brim)
-  const flames = part(R.torso, 'embers', embers);
-  R.eclipse = { calm: [down, glasses, R.hat], wild: [up, eyes, part(R.head, 'crest', crest), flames], stream: [up, flames], on: false };
+  const flames = part(R.torso, 'embers', embers); flames.material = fire; flames.userData.sy0 = flames.scale.y;
+  R.eclipse = { calm: [down, glasses, R.hat], wild: [up, eyes, part(R.head, 'crest', crest), flames], stream: [up, flames], flames, on: false };
   for (const m of R.eclipse.stream) m.userData.rx0 = m.rotation.x;
   for (const m of R.eclipse.wild) m.visible = false;
-  u.farMats = [...(u.farMats || []), eyes.material];
+  u.farMats = [...(u.farMats || []), fire];
   u.weapon = kind; u.metal = o.metal || 'none'; u.spec = { ...spec, weapon: kind, metal: o.metal, sig: o.sig, fx: o.fx, fxTier: o.fxTier, ...(o.pair ? { offWeapon: kind, offSig: o.sig, offFx: o.fx, offFxTier: o.fxTier } : {}) };
   u.height = 136 * cell * scale;
   return root;

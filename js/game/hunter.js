@@ -358,7 +358,7 @@ function firstWords(g, n) {
   if (/demon|imp|devil|succub|fallen/.test(id)) return 'His thumb moves on the hammer of the gun, and then it stops.\n\n"No," he says, as if to himself. "Ask first." And to you: "Have you hurt anyone who didn\'t have it coming? Take your time. I can generally tell."';
   if (/angel/.test(id)) return 'Hellsing squints, and tips his hat down a little against the light of you.\n\n"One of the shiny ones. You\'re not here to improve me, are you? The last one tried, and we were both sorry."';
   if (R.acceptance === 'hostile' || R.acceptance === 'shunned') return '"They tell me I should shoot your kind on sight," says Hellsing. "They tell each other the same about mine." He holds out a gloved hand. "What do you do all day? That\'s the bit I go by."';
-  return 'A tall man in a black hat. White hair, red glasses, a gun as long as your arm. He is very pale, and when he smiles, a little, you can see why.\n\n"You\'re not running," says Hellsing. "Good start."';
+  return 'A tall man in a black hat. White hair, red glasses, a gun as long as your arm. He is very pale, and when he pulls the collar down to talk to you, you can see why.\n\n"You\'re not running," says Hellsing. "Good start."';
 }
 const HELLO = {
   low: ['"Evening." He glances past you, at the treeline, and back. "You\'re by yourself. That\'s either brave or it\'s bad planning."', '"Keep to the road after dark. If something calls you by name, it doesn\'t know you. It\'s guessing."', '"You\'ve got all your blood. I notice that sort of thing first. Sorry."'],

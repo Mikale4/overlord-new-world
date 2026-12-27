@@ -167,4 +167,9 @@ test('Eclipse swaps the hat and glasses for the burning gaze and restores them a
     assert.ok(eclipse.wild.every(m => m.visible === active));
     assert.ok(eclipse.stream.every(m => Number.isFinite(m.userData.rx0)));
   }
+  // what falls down behind ends inside the collar (it came out through the back of it), and the crown he shows without the
+  // hat is a whole head of hair, fringe and all
+  const box = (m) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox; }, [down] = eclipse.calm, crest = eclipse.wild[2];
+  assert.ok(box(down).min.y >= 0, 'nothing of it below his chin');
+  assert.ok(box(crest).max.z > .2 && box(crest).min.z < -.35, 'a fringe before, and blown back behind');
 });

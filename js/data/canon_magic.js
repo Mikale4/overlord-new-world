@@ -5,7 +5,8 @@
 // are not repeated here.
 //
 // Fields beyond the usual ones (combat.js, game.js castField):
-//   superTier: true     needs total level 70; costs no MP; once a battle; pierces any spell immunity
+//   superTier: true     needs total level 70; costs no MP; once a battle; pierces any spell immunity; goes off at the
+//                       start of the caster's next turn, and enough damage before then breaks it (rpg/supercast.js)
 //   blink: n            the caster appears on a free cell up to n away
 //   slay: [strength]    a living, non-boss target that survives may simply die (undead and constructs are spared);
 //                       the chance turns on levels (rpg/combat.js slayOdds): strength × 0.3 against an equal, more
@@ -32,7 +33,7 @@ const roll = (t, k = 1, stat = 'matk') => ({ base: Math.round(BASE[t] * k), powe
 const amt = (o, school) => `${o.base} + ${Math.round(o.power * 100)}% of your ${POWER_WORD[school] || STAT_WORD[o.stat] || 'Spell power'}`;
 function sp(id, name, tier, school, kind, o, text) {
   const a = { name, kind, school, tier, mp: o.mp ?? (o.superTier ? 0 : mpOf(tier)), canon: true, ...o };
-  a.desc = `${ORD[tier]} tier. ${typeof text === 'function' ? text(a) : text}`;
+  a.desc = `${ORD[tier]}${tier > 10 ? '' : ' '}tier. ${typeof text === 'function' ? text(a) : text}`;
   CANON_SPELLS[id] = a;
 }
 const D = (a) => amt(a, a.school);
@@ -280,6 +281,8 @@ sp('clairvoyance', 'Clairvoyance', 4, 'arcane', 'utility', { target: 'self', fie
 
 // ------------------------------------------------------------------ super-tier: total level 70, no MP, once a battle
 const SUPER = { superTier: true, uses: 1 };
+// Drawing one out takes until the caster's next turn; losing this share of their full HP before then breaks it (rpg/supercast.js)
+export const SUPER_BREAK = 0.4;
 sp('creation', 'Creation', 11, 'nature', 'debuff', { ...SUPER, target: 'self', aoe: 30, status: [['slow', 1, 3], ['frozen', 0.4, 1]], sure: true },
   'Remake the land itself: the whole field freezes over. Every enemy is Slowed for 3 turns and may be frozen solid for one.');
 sp('fallen_down', 'Fallen Down', 11, 'arcane', 'spell', { ...SUPER, range: 12, aoe: 2, target: 'cell', dtype: 'holy', ...roll(11, 1.4), vs: { undead: 1.5 } },

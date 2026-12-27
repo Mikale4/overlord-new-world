@@ -754,6 +754,7 @@ export const BattleAI = {
         const ls = (ab.lifesteal || 0) + (ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat) ? u.s.drain || 0 : 0);
         if (ls && exp > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) v += Math.min(u.maxHp - u.hp, (out.strike ?? exp) * ls) * 0.8;
         if (ab.push) v += 3 * ab.push * (u.style === 'brute' || u.style === 'defender' ? 1.5 : 1) + (t.worship?.kind === 'prayer' && !t.boss ? this.worshipStake(t) * (t.wor?.unbroken && !t.unbrokenUsed ? 0.3 : 0.8) : 0);
+        if (t.casting && ab.power && this.smart(u)) v += this.superBreakWorth(u, t, exp); // a super-tier spell to break before it goes off (rpg/supercast.js)
         if (ab.steal) v += t.kind === 'monster' ? 5 : 0;
         if (ab.kit) v += this.arWorth(u, t, ab, exp, C); // the class tree's own kinds of blow (rpg/arts.js)
         if (ab.ground && ab.ground[0] !== 'smoke') v += 3;
@@ -1284,7 +1285,7 @@ export const BattleAI = {
       for (const n of selfOnly ? [start] : reach) {
         if ((ab.charge || ab.still) && n !== start) continue; // a charge is the move; an aimed shot needs you not to have moved
         for (const [tx, tz] of this.targetCells(u, id, n.x, n.z, want)) {
-          const v = (this.planValue(u, id, ab, n, tx, tz, C, start) + later) * opening;
+          const v = (this.planValue(u, id, ab, n, tx, tz, C, start) + later) * opening * (ab.superTier ? this.superOdds(u, C, n) : 1); // (drawn out first, and may be broken: rpg/supercast.js)
           if (v <= 0.5) continue;
           // a charge ends next to its target: value that cell, not the start
           let p = posOf(n);

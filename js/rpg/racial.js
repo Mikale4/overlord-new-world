@@ -723,6 +723,7 @@ export const Racial = {
     const p = this.stat(f, 'possessed'), ghost = p && this.units.find((v) => v.uid === p.src);
     if (ghost) return { text: `Nothing of its own: its next turn is ${ghost.name}'s (Possession)` };
     if (DISABLED.some((s) => this.has(f, s))) return { text: 'Nothing: it cannot act' };
+    if (f.casting) return { text: `${ABILITIES[f.casting.id]?.name || 'Its spell'} goes off, unless ${Math.max(1, f.casting.need - f.casting.took)} more damage breaks it`, target: f.casting.tuid };
     if (f.waits > 0 && f.hp > f.maxHp * 0.75) return { text: 'Wait and let you come' };
     if (!this.foesOf(f).length) return { text: 'Nothing' };
     try {

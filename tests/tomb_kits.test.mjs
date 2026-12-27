@@ -33,7 +33,7 @@ function opening(b, foe, n = 2) {
     const u = b.next(); if (!u) break;
     b.events.length = 0;
     b.runAI(u);
-    if (u === foe) used.push(b.events.filter((e) => e.type === 'ability' || /uses /.test(e.text || '')).map((e) => e.text).join(' / '));
+    if (u === foe) used.push(b.events.filter((e) => e.type === 'ability' || /uses |begins to cast /.test(e.text || '')).map((e) => e.text).join(' / '));
   }
   return used;
 }

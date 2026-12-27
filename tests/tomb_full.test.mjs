@@ -195,7 +195,7 @@ test('the hourglass gives super-tier magic back, but not before its wait is over
   b.cur = T;
   const cast = () => { T.acted = false; T.mp = T.maxMp; T.cds = {}; return b.act(T, 'fallen_down', f.x, f.z); };
   assert.ok(!b.canUse(T, 'fallen_down')); cast();
-  assert.ok(b.canUse(T, 'fallen_down'), 'spent');
+  assert.equal(b.canUse(T, 'fallen_down'), 'Casting'); b.superStop(T); T.acted = false; assert.ok(b.canUse(T, 'fallen_down'), 'spent');
   T.acted = false; b.act(T, 'cash_hourglass', T.x, T.z);
   T.cds = {}; const r0 = b.round;
   // (#425) never one straight after another, whichever it is: the hourglass does not shorten the wait
@@ -203,7 +203,7 @@ test('the hourglass gives super-tier magic back, but not before its wait is over
   assert.ok(!b.canUse(T, 'reality_slash'), 'the rest of his magic is not held up by it');
   b.round = r0 + SUPER_REST - 1; assert.match(String(b.canUse(T, 'fallen_down')), /for 1 more round$/);
   b.round = r0 + SUPER_REST; assert.ok(!b.canUse(T, 'fallen_down'), 'ready again');
-  cast(); assert.equal(T.superCast, 2);
+  cast(); assert.equal(T.superCast, 2); assert.ok(!T.casting && !T.hurry, 'the hourglass: at once');
   b.round += SUPER_REST;
   T.superCast = SUPER_CAP; T.uses = {}; T.acted = false;
   assert.match(String(b.canUse(T, 'fallen_down')), /super-tier magic today/);
@@ -218,7 +218,7 @@ test('left to himself, Ainz never casts super-tier magic twice within the wait, 
     for (let g = 0; g < 300 && b.state === 'active' && b.round <= 14; g++) {
       const u = b.next(); if (!u) break;
       if (u === T) b.runAI(u); else b.endTurn(u, true);
-      for (const e of b.events) if (e.type === 'act' && e.uid === T.uid) { if (ABILITIES[e.ability]?.superTier) at.push(b.round); if (e.ability === 'cash_hourglass') glass.push(b.round); }
+      for (const e of b.events) if (e.type === 'act' && e.uid === T.uid) { if (ABILITIES[e.ability]?.superTier && !e.gather) at.push(b.round); if (e.ability === 'cash_hourglass') glass.push(b.round); }
       b.events.length = 0;
     }
     assert.ok(at.length >= 2, `he still casts them: rounds ${at}`);

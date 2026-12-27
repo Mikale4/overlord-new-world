@@ -13,6 +13,7 @@ import { playAction } from '../render/models.js';
 import { cardMesh } from '../render/ttprops.js';
 import { Forms } from '../render/forms.js';
 import { EL, lookOf } from '../data/spellooks.js';
+import { ABILITIES } from '../data/abilities.js';
 
 const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -34,7 +35,27 @@ export class Spectacle {
   // ---------------------------------------------------------------- the light of the field
   dusk(a, sec) { this.dk = Math.max(this.dk, a); this.dkT = Math.max(this.dkT, this.v.clock + sec); }
   step(dt) { const r = this.v.r, want = this.v.clock < this.dkT && !this.v.skip ? this.dk : 0; if (!want) this.dk = 0; r.dusk = (r.dusk || 0) + (want - (r.dusk || 0)) * (1 - Math.exp(-dt * (want ? 9 : 4))); if (r.dusk < 0.004) r.dusk = 0; if (this.lamp) { const k = Math.max(0, Math.min(1, (this.lkT - this.v.clock) / this.lk0)); this.lamp.intensity = this.lk * 26 * Math.sqrt(k) * (0.92 + Math.random() * 0.16); } }
-  end() { this.dk = this.dkT = 0; this.gathered = null; this.v.r.dusk = 0; if (this.lamp) this.lamp.intensity = 0; }
+  // ---------------------------------------------------------------- super-tier magic being cast (rpg/supercast.js)
+  // The dome of circles round its caster, standing and turning until it goes off or comes apart. Called for every unit
+  // on every frame: id is the spell it is casting as shown so far, or null. The dome's parts are the ordinary short-lived
+  // ones, held halfway through their time while it stands and left to run out when it does not.
+  castDome(uid, m, id) {
+    const D = (this.domes ||= new Map()), d = D.get(uid);
+    if (d) {
+      if (d.id !== id || d.m !== m) { D.delete(uid); if (d.m !== m || !id) return; }
+      else { for (const l of d.parts) { l.obj.position.set(m.position.x, m.position.y + l.up, m.position.z); if (l.t > l.life * 0.5) l.t = l.life * 0.5; } if (this.v.clock > d.next) { d.next = this.v.clock + 0.35; this.F.rise(m.position, 1.6, 5, d.E, { v: 1.2 }); } return; }
+    }
+    if (!id || this.v.skip) return;
+    const L = lookOf(id, ABILITIES[id]), E = EL[L.el], X = this.v.vfx, n = X.live.length, o = { kind: L.circle || 'arcane', seed: L.seed }, p = m.position.clone();
+    if (this.on()) this.F.dome(p, 2.9, E, 2.2, o); else { this.F.circle(p, 2.4, E, 2.2, o); this.F.circle(p, 1.3, E, 2.2, { ...o, y: 1.1, spin: -1.4 }); }
+    const parts = X.live.slice(n); for (const l of parts) l.up = l.obj.position.y - p.y;
+    D.set(uid, { id, m, E, parts, next: 0 });
+  }
+  castBroken(m, id) {
+    const L = lookOf(id, ABILITIES[id]), E = EL[L.el], p = m.position.clone();
+    this.F.shell(up(p, 0.6), 3, E, 0.5, { a: 0.5 }); this.F.shock(p, 3.4, E, 0.5); this.F.sparks(this.v.chest(m), 46, E, { speed: 6, size: 0.12 });
+  }
+  end() { this.domes?.clear(); this.dk = this.dkT = 0; this.gathered = null; this.v.r.dusk = 0; if (this.lamp) this.lamp.intensity = 0; }
   dispose() { this.end(); if (this.lamp) { this.v.r.scene.remove(this.lamp); this.lamp.dispose(); this.lamp = null; } }
 
   // ---------------------------------------------------------------- gathering

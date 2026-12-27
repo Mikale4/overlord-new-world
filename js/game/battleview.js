@@ -41,7 +41,7 @@ const COL = {
   hot: C(1, 0.45, 0.2), area: C(1, 0.62, 0.15), heal: C(0.3, 0.9, 0.45), danger: C(0.85, 0.1, 0.45), cur: C(1, 0.82, 0.35),
   exit: C(0.95, 0.78, 0.2),
 };
-const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'dragon', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed', 'praying', 'chanting', 'grace', 'intercede', 'choir', 'mindward', 'eclipse', 'mist', 'wears']);
+const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'dragon', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed', 'casting', 'praying', 'chanting', 'grace', 'intercede', 'choir', 'mindward', 'eclipse', 'mist', 'wears']);
 const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'venom', bleed: 'drop', fester: 'heartCrack', rot: 'heartX', feudwound: 'heartX', wears: 'eye',
   charm: 'heart', blind: 'eyeOff', silence: 'mute', taunt: 'chat', wslow: 'hourglass', sunweak: 'sun', atk_down: 'down', def_down: 'down', atk_up: 'up', def_up: 'up', mdef_up: 'up', eva_up: 'run', acc_up: 'target', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', dragon: 'wing', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword', praying: 'sun', chanting: 'note', grace: 'heart', intercede: 'guard', choir: 'note', eclipse: 'skull', deathclock: 'hourglass', mist: 'drop', mdef_down: 'down', dimlock: 'hourglass' };
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -235,7 +235,7 @@ export class BattleView {
     this.r.scene.add(model);
     this.models.set(u.uid, model);
     const lab = el('div', 'ulabel ' + this.ds(u) + (u.boss ? ' boss' : ''));
-    lab.innerHTML = `<div class="un">${esc(u.name)}</div><div class="uhp"><b></b><i></i></div><div class="ust"></div>`;
+    lab.innerHTML = `<div class="un">${esc(u.name)}</div><div class="uhp"><b></b><i></i></div><div class="ucast"><span></span><div><i></i></div></div><div class="ust"></div>`;
     this.labels.appendChild(lab);
     model.userData.label = lab;
     const ring = new THREE.Group();
@@ -732,6 +732,7 @@ export class BattleView {
       if (item) { rows.push(this.flaskRow(t, ITEMS[item].use)); continue; }
       const f = b.forecast(u, t, id, ap ? ap.n.x : u.x, ap ? ap.n.z : u.z);
       if (!f) continue;
+      if (t.casting && f.min != null && b.hostile(u, t)) { const left = Math.max(1, t.casting.need - t.casting.took); f.notes = [f.min >= left ? 'Breaks the casting' : f.max >= left ? 'May break the casting' : `Casting: ${left} damage to break it`, ...f.notes]; } // (rpg/supercast.js)
       const friend = !b.hostile(u, t);
       if (f.heal != null) { rows.push(`<div class="fc-row"><b>${esc(t.name)}</b><span class="fc-heal">+${f.heal}</span>${f.over ? `<small>+${f.over} over</small>` : ''}</div>${f.notes.map((n) => `<em>${esc(n)}</em>`).join('')}`); continue; }
       if (f.harm != null) { rows.push(`<div class="fc-row"><b>${esc(t.name)}</b><span class="fc-dmg">${f.harm}</span></div>`); continue; }
@@ -742,6 +743,7 @@ export class BattleView {
     }
     } finally { b.wl = was; }
     if (n) rows.unshift(`<div class="fc-row"><small>Lands ${n === 1 ? 'at the start of your next turn' : `in ${n} turns`}${A.fixed ? '' : ` · ×${+b.worshipLanding(u, id, n).k.toFixed(2)}`}${A.target === 'cell' ? ' · on foes still in the mark' : ''}</small></div>`);
+    if (A?.superTier) rows.unshift(`<div class="fc-row"><small>${u.hurry ? 'Goes off at once (the hourglass)' : `Goes off at the start of your next turn · losing ${b.superNeed(u)} HP before then breaks it${A.target === 'cell' && A.power ? ' · follows the foe it is aimed at' : ''}`}</small></div>`);
     const warn = ap ? b.pathThreats(u, ap.path).map((th) => `<div class="fc-warn">${icon('skull')} ${th.kind === 'zoc' ? 'Free strike from' : 'Overwatch shot from'} ${esc(this.unit(th.uid)?.name || '?')}</div>`).join('') : '';
     const t0 = b.unitAt(cell[0], cell[1]);
     this.showFc(`<div class="fc-head">${icon(item ? 'flask' : abilityIcon(A))} ${esc(name)}${ap ? ' <small>move in and strike</small>' : ''}</div>${rows.join('') || '<div class="fc-row"><small>No one in the area.</small></div>'}${warn}`, t0 ? this.models.get(t0.uid)?.position : this.wpos(cell[0], cell[1]));
@@ -768,7 +770,8 @@ export class BattleView {
     const traits = [...(t.traits || [])].map((k) => TRAITS[k]).filter(Boolean);
     this.showFc(`<div class="fc-head">${icon(unitIcon(t))} ${esc(t.name)} <small>Lv ${t.lvl}</small></div>
       <div class="fc-row"><small>HP ${t.hp}/${t.maxHp}${t.maxMp ? ` · MP ${t.mp}/${t.maxMp}` : ''}${t.tags?.includes('undead') ? ' · undead' : ''}</small></div>
-      ${t.statuses.length ? `<div class="fc-tags">${t.statuses.map((s) => `<em class="${GOOD.has(s.id) ? '' : 'bad'}">${esc(STATUS_NAMES[s.id] || s.id)}</em>`).join('')}</div>` : ''}
+      ${t.casting ? `<div class="fc-cast"><b>Casting ${esc(ABILITIES[t.casting.id]?.name || '')}</b>: goes off at the start of its next turn, unless ${Math.max(1, t.casting.need - t.casting.took)} more damage breaks it first.</div>` : ''}
+      ${t.statuses.some((s) => s.id !== 'casting') ? `<div class="fc-tags">${t.statuses.filter((s) => s.id !== 'casting').map((s) => `<em class="${GOOD.has(s.id) ? '' : 'bad'}">${esc(STATUS_NAMES[s.id] || s.id)}</em>`).join('')}</div>` : ''}
       ${traits.length ? `<div class="fc-traits">${traits.map((tr) => `<div><b>${esc(tr.name)}</b> ${esc(tr.desc)}</div>`).join('')}</div>` : ''}${this.foeSightHTML(t)}${extra ? `<div class="fc-hint">${extra}</div>` : ''}`, this.models.get(t.uid)?.position);
   }
   // what your side can see of a foe through its race passives (rpg/racial.js): Brain Feast's foresight, Mana Sight
@@ -777,7 +780,7 @@ export class BattleView {
     if (!t || t.side === me || t.side === 'neutral' || !t.alive) return '';
     const out = [];
     if (this.b.sees?.(me)) { const i = this.b.intentOf(t); if (i) out.push(`<div><b>Brain Feast:</b> next turn it means to: ${esc(i.text)}</div>`); }
-    { const w = this.b.taSuperWait?.(t); if (w) out.push(`<div><b>Super-tier magic:</b> none for ${w} more round${w > 1 ? 's' : ''}</div>`); }
+    { const w = !t.casting && this.b.taSuperWait?.(t); if (w) out.push(`<div><b>Super-tier magic:</b> none for ${w} more round${w > 1 ? 's' : ''}</div>`); }
     if (this.b.manaSight?.(me)) { const n = this.b.casterTier(t); out.push(`<div><b>Mana Sight:</b> ${n >= 11 ? 'magic beyond the tiers (super-tier)' : n ? `casts up to tier ${n} magic` : 'no magic in it'}</div>`); }
     return out.length ? `<div class="fc-traits">${out.join('')}</div>` : '';
   }
@@ -1034,6 +1037,7 @@ export class BattleView {
       case 'arrive': await this.settle(); await this.onArrive(e); break;
       case 'skip': if (m) this.float(m, (STATUS_NAMES[u?.statuses.find((s) => ['stun', 'sleep', 'charm', 'frozen', 'shutdown', 'engulfed', 'possessed'].includes(s.id))?.id] || 'Skips') + '', 'status'); await this.wait(0.35); break;
       case 'callout': if (m) this.callout(m, e.label, 'gold'); await this.wait(0.1); break;
+      case 'castbreak': if (m) { this.spec.castBroken(m, e.ability); this.sfx('shatter', {}, m); this.callout(m, e.label, 'crit'); this.shake(0.3); this.hitstop(0.08); } await this.wait(0.35); break; // (rpg/supercast.js)
       // Ainz's clock over someone (rpg/tombarts.js): it opens, goes round a step each of their turns, and strikes
       case 'toll': if (m) {
         const p = m.position.clone(), d = this.r.camera.position.clone().sub(p).setY(0).normalize(), at = (n) => 1 - n / e.of, end = !e.left;
@@ -1058,7 +1062,7 @@ export class BattleView {
     }
     if (this.crowd && !this.skip) this.crowdHears(e);
   }
-  sigOf(snap) { return Object.entries(snap).map(([k, v]) => `${k}:${Math.round(v.hp)},${Math.round(v.mp || 0)},${Math.round(v.sp || 0)},${v.fury | 0},${v.combo?.n || 0},${v.alive ? 1 : 0},${v.statuses.map((x) => x.id + x.turns).join('.')}`).join('|'); }
+  sigOf(snap) { return Object.entries(snap).map(([k, v]) => `${k}:${Math.round(v.hp)},${Math.round(v.mp || 0)},${Math.round(v.sp || 0)},${v.fury | 0},${v.combo?.n || 0},${v.casting ? v.casting.took : ''},${v.alive ? 1 : 0},${v.statuses.map((x) => x.id + x.turns).join('.')}`).join('|'); }
   // attackers that lunged in step back to their cell
   async settle() {
     if (!this.lunged.length) { this.actCtx = null; return; }
@@ -1138,6 +1142,7 @@ export class BattleView {
     const first = out.find((x) => ['damage', 'miss', 'block', 'deflect', 'reflect', 'immune'].includes(x.type) && x.uid !== e.uid);
     const missed = first && (first.type === 'miss' || first.type === 'deflect');
     this.frameShot(m.position, tp);
+    if (e.gather) return this.superBeginAct(e, m, tm, tp, ab); // the circles go up; it goes off later
     // a clutch moment, or a great skill: the camera comes down close for it (game/battlecine.js)
     const moment = this.cine.plan(e, out);
     if (moment && this.cine.shot?.kind === 'big') { if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z); await (this.spec.on() ? this.spec.gather(u, m, e.ability, ab) : this.gatherFx(u, m, ab)); this.cine.release(); }
@@ -1150,6 +1155,17 @@ export class BattleView {
     if (e.anim === 'shoot') return this.shotAct(e, u, m, tm, tp, missed);
     if (e.worship && !e.land) return this.worshipBeginAct(e, u, m, ab);
     return this.spellAct(e, u, m, tm, tp, ab, out);
+  }
+  // Super-tier magic begun (rpg/supercast.js): the dome of circles goes up round its caster and stays there (spectacle.js
+  // castDomes) till it goes off or comes apart; its name over their head, and the ground it is meant for lit once.
+  async superBeginAct(e, m, tm, tp, ab) {
+    if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z);
+    playAction(m, this.castAnim(ab), 1.1);
+    this.sfx('cast', { dtype: ab.dtype || 'arcane' }, m);
+    this.callout(m, `Casting ${ab.name}`, 'gold');
+    this.vfx.glow(this.chest(m), 2.2, this.abCol(ab), 0.9, { a: 0.7 });
+    if (ab.target !== 'self') this.vfx.ring(tm && tm !== m ? tm.position : this.wpos(e.tx, e.tz), 0.3, (ab.aoe || 0) + 0.9, this.abCol(ab), 0.9);
+    await this.wait(0.9);
   }
   // A Spiritualist kneels to pray, or begins to sing and dance (rpg/worship.js): it lands later (spellAct then).
   async worshipBeginAct(e, u, m, ab) {
@@ -1648,6 +1664,7 @@ export class BattleView {
         else { m.position.copy(bm.position); m.position.y += (bm.userData.height || 1.6) * 0.55; ud.yawT = bm.userData.yawT ?? bm.rotation.y; }
       }
       const sv = this.sv(u), has = (id) => sv.statuses.some((x) => x.id === id); // what has been shown so far
+      this.spec.castDome(uid, m, u.alive && !ud.dead && m.visible ? sv.casting?.id : null); // the circles round one casting super-tier magic
       if (ud.entoma) setRevealed(m, sv.hp * 2 <= u.maxHp);
       const disabled = sv.statuses.some((s) => s.id === 'sleep' || s.id === 'stun' || s.id === 'frozen');
       if (!ud.anim && !ud.dead && u.alive && !ud.act) ud.yawT = Math.atan2(u.fx || 0, u.fz || 1);
@@ -1700,6 +1717,11 @@ export class BattleView {
       const health = u.insideFrame ? this.unit(u.frameId) : u.pilot ? u : sv;
       const hpw = `${Math.max(0, (health.hp / health.maxHp) * 100)}%`;
       if (lab._hp !== hpw) { lab._hp = hpw; lab.querySelector('i').style.width = hpw; lab.querySelector('b').style.width = hpw; }
+      const cs = sv.casting ? sv.casting.id + ':' + sv.casting.took : ''; // a super-tier spell being cast: how much more it bears
+      if (lab._cs !== cs) {
+        lab._cs = cs; lab.classList.toggle('casting', !!cs);
+        if (cs) { const left = Math.max(0, sv.casting.need - sv.casting.took); lab.querySelector('.ucast span').textContent = `${ABILITIES[sv.casting.id]?.name || 'Casting'} · ${left} to break`; lab.querySelector('.ucast i').style.width = `${left / sv.casting.need * 100}%`; }
+      }
       const sig = sv.statuses.map((s) => (s.id === 'deathclock' ? s.id + s.turns : s.id)).join(',') + '|' + (sv.fury | 0) + '|' + (sv.combo?.n || 0);
       if (lab._sig !== sig) {
         lab._sig = sig;
@@ -1760,6 +1782,7 @@ export class BattleView {
       card = `<div class="bt-card ${this.ds(show)}">
         <div class="bt-who">${icon(unitIcon(show))}<div><b>${esc(show.name)}</b> <small>Lv ${show.lvl}</small><div class="role">${esc(role)}</div></div></div>
         ${bar('hp', sh.hp, sh.maxHp, 'HP')}${sh.maxMp ? bar('mp', sh.mp, sh.maxMp, 'MP') : ''}${bar('sp', sh.sp, sh.maxSp, 'SP')}
+        ${sh.casting ? bar('cast', Math.max(0, sh.casting.need - sh.casting.took), sh.casting.need, `Casting ${esc(ABILITIES[sh.casting.id]?.name || '')}: breaks after`) : ''}
         ${show.traits?.has('fury') ? bar('fury', Math.round(sh.fury || 0), 100 * (show.traitN?.fury || 1), `Fury +${Math.round((sh.fury || 0) * 0.4)}%`) : ''}
         ${show.tk ? this.tkHand(show) : ''}
         ${show.traits?.has('combo') ? `<div class="pips">Combo ${[1, 2, 3, 4].map((k) => `<i class="${(sh.combo?.n || 0) >= k ? 'on' : ''}"></i>`).join('')}</div>` : ''}

@@ -236,12 +236,14 @@ test('the Goblin General\'s Horn calls a troop for the whole battle; the Hourgla
   const mu = unitFromChar(m, 'ally');
   mu.abilities = [...new Set([...mu.abilities, 'fallen_down'])];
   const b2 = battle([mu], [unitFromMonster('ogre', 'enemy', { lvl: 20 })], [{ id: 'hourglass_cash', n: 1 }]);
-  assert.equal(b2.useItem(mu, 'hourglass_cash', mu.x, mu.z), false, 'nothing to hurry yet');
+  mu.hurry = true; assert.equal(b2.useItem(mu, 'hourglass_cash', mu.x, mu.z), false, 'one is turned already, and nothing spent: kept'); mu.hurry = false;
+  { const bare = [...mu.abilities]; mu.abilities = ['attack']; assert.equal(b2.useItem(mu, 'hourglass_cash', mu.x, mu.z), false, 'no super-tier magic to hurry'); mu.abilities = bare; }
   mu.uses.fallen_down = 1;
   assert.equal(b2.canUse(mu, 'fallen_down'), 'Already used');
   assert.ok(b2.useItem(mu, 'hourglass_cash', mu.x, mu.z));
   assert.equal(b2.canUse(mu, 'fallen_down'), null);
   assert.equal(mu.acted, false, 'it costs no turn');
+  assert.ok(mu.hurry, 'and the next one goes off at once (rpg/supercast.js)');
 });
 
 test('the auto battle blows the horn when the fight is long and hard, and keeps the Hourglass for you', () => {

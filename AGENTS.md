@@ -127,6 +127,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Super-tier magic has a casting time, and enough damage breaks it (#426).** Owner: "yes, add the casting time and let
+  damage interrupt it, but it has to be a certain about of damage, like a threshold to be met before interupting it". New
+  js/rpg/supercast.js (`SuperCast`, mixed into Battle): `u.casting = { id, tx, tz, tuid, need, took, began }`; begun in actNow
+  (`beginSuper`, an `act` event with `gather: true`), counted in `damage` (`superHurt`), gone off in startTurn (`superTick`), and
+  the turn is still theirs. The threshold is `SUPER_BREAK` = 40% of full HP (data/canon_magic.js), the same for players. At 25%
+  a level-100 party on Auto broke it every time; at 40% Ainz alone was broken in 6 of 9 fights, in his ladder team his first
+  cast went off in 3 of 14 and his team won 9 of 14. `u.hurry` (the hourglass: his art and the item, which may now be used
+  before a first cast) = the next one at once. The five-round wait counts from going off or breaking. AI: `superBreakWorth` (a
+  blow at a caster), `superOdds` (whether to begin). View: battleview `.ucast` bar, `superBeginAct`, `castbreak`; spectacle
+  `castDome`/`castBroken`. A battle speaks and films it when it goes off, not when it is begun. Also mended: `next()` went on
+  for up to 200 rounds when a fight ended at the start of a turn. tests/supercast.test.mjs.
 - **Ainz can't cast Fallen Down turn after turn (#425).** Owner: "I dont like how ainz can spam fallen down every single
   turn. is he able to do that in the anime/light novel?" He could not cast it more than twice, but the hourglass made it
   ready at once, so it came in rounds 1 and 2 of fights that last three or four. rpg/tombarts.js `SUPER_REST` (5 rounds from

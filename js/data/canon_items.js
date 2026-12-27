@@ -6,7 +6,7 @@
 // Extra fields this file uses:
 //   use.special: 'seeds' | 'caloric' | 'exchange' | 'mirror'   a use outside battle (game.js specialUse)
 //   use.summon: {id, n, turns, lvl, name}                        a battle item that calls allies (combat.js useItem)
-//   use.hourglass: true                                          a battle item: super-tier magic can be cast again
+//   use.hourglass: true                                          a battle item: the next super-tier spell goes off at once, and those cast can be cast again
 //   carryWeight: n                                               carrying it raises how much you can carry (game.js weightLimit)
 //   savior: true                                                 World Savior's growth (combat.js strikeRoll)
 
@@ -87,7 +87,7 @@ export function defineCanonItems(add, W) {
   item('mirror_remote_viewing', { name: 'Mirror of Remote Viewing', type: 'tool', use: { special: 'mirror', field: true, keep: true }, value: 30000, weight: 2, rarity: 'rare', grade: 'YGGDRASIL', holder: 'Ainz Ooal Gown',
     desc: 'A standing mirror that shows faraway places. Ainz watched Carne Village burn in it on his first day in the New World. Use it in the wild to see every monster band within 300 paces and where it is.' });
   item('hourglass_cash', { name: 'Cash-shop Hourglass', type: 'consumable', stack: true, use: { hourglass: true, battle: true }, value: 50000, rarity: 'rare', grade: 'YGGDRASIL cash item', holder: 'Ainz Ooal Gown',
-    desc: 'A real-money YGGDRASIL item that skips the long casting of a super-tier spell. Ainz turned one over before his fight with Shalltear. In battle, it does not use your turn: a super-tier spell you have already cast this battle can be cast again. One use.' });
+    desc: 'A real-money YGGDRASIL item that skips the long casting of a super-tier spell. Ainz turned one over before his fight with Shalltear. In battle, it does not use your turn: your next super-tier spell goes off at once instead of at the start of your next turn, so no damage can break it, and the ones you have already cast this battle can be cast again. One use.' });
 
   // ---------------------------------------------------------------- the New World
   item('potion_purple', { name: 'Purple Healing Potion', type: 'consumable', stack: true, use: { healPct: 0.4, battle: true, field: true }, value: 1100, rarity: 'fine', grade: 'New World', holder: 'Nfirea and Lizzie Bareare',

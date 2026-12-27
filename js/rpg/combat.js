@@ -15,6 +15,7 @@ import { Racial, wildBeastFor } from './racial.js';
 import { BossRules } from './bossrules.js';
 import { Trickery } from './trickery.js';
 import { TombArts, refitCarried } from './tombarts.js';
+import { SuperCast } from './supercast.js';
 import { Arts } from './arts.js';
 import { Knacks } from './knacks.js';
 import { setMaker } from './latemon.js';
@@ -429,6 +430,8 @@ export class Battle {
       if (left.length) { this.cur = left[0]; return left[0]; }
     }
     for (let guard = 0; guard < 2000; guard++) {
+      // (won or lost at the start of a turn: the last of them bled out, or fell to what its own spell provoked)
+      if (this.state !== 'active') { this.cur = null; return null; }
       const ready = this.readyNow();
       if (ready.length) {
         const u = ready[0];
@@ -548,7 +551,7 @@ export class Battle {
   emit(e) { if (this.blow && e.blow == null) { e.blow = this.blow.id; e.bsrc = this.blow.src; } e.snap = this.snap(); this.events.push(e); if (e.text) this.log.push(e.text); }
   snap() {
     const o = {};
-    for (const u of this.units) o[u.uid] = { hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, sp: u.sp, maxSp: u.maxSp, fury: u.fury, combo: u.combo ? { n: u.combo.n } : null, alive: u.alive, statuses: u.statuses.map((s) => ({ id: s.id, turns: s.turns })) };
+    for (const u of this.units) o[u.uid] = { hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, sp: u.sp, maxSp: u.maxSp, fury: u.fury, combo: u.combo ? { n: u.combo.n } : null, casting: u.casting ? { id: u.casting.id, need: u.casting.need, took: u.casting.took } : null, alive: u.alive, statuses: u.statuses.map((s) => ({ id: s.id, turns: s.turns })) };
     return o;
   }
   has(u, id) { return !!this.stat(u,id); }
@@ -704,6 +707,7 @@ export class Battle {
     this.choirTick(u);
     if (u.worship) this.worshipTick(u);
     if (!u.alive || this.state !== 'active') return;
+    if (u.casting) { this.superTick(u); if (!u.alive || this.state !== 'active') return; } // super-tier magic goes off (rpg/supercast.js)
     if (this.bq) { this.bqStartTurn(u); if (!u.alive || this.state !== 'active') return; } // a guardian's rules (rpg/bossrules.js)
     if (this.kn) { this.knTurn(u); if (!u.alive || this.state !== 'active') return; } // what a turn brings some (rpg/knacks.js)
     // cooldowns
@@ -757,7 +761,7 @@ export class Battle {
     this.emit({ type: 'status', uid: u.uid, status: 'overwatch', text: `${u.name} takes aim and watches for movement. (Overwatch)` });
     return true;
   }
-  canMove(u) { return !this.has(u, 'root') && !this.has(u, 'coiled') && !u.stowed && (!u.moved || u.extraMove > 0); }
+  canMove(u) { return !u.casting && !this.has(u, 'root') && !this.has(u, 'coiled') && !u.stowed && (!u.moved || u.extraMove > 0); }
   // Range of a weapon shot from (fx,fz) at (x,z): rangers on high ground reach further.
   shotRange(u, fx, fz, x, z) {
     return u.s.range + (u.traits.has('highground') ? Math.floor(Math.max(0, this.h(fx, fz) - this.h(x, z)) / 2) : 0);
@@ -949,6 +953,7 @@ export class Battle {
     if(MK.FIRE.has(id)&&!u.insideFrame)return 'On foot';
     const ab = ABILITIES[id];
     if (!ab) return 'Unknown';
+    if (u.casting) return 'Casting'; // super-tier magic: nothing else until it goes off (rpg/supercast.js)
     if (u.acted) return 'Already acted';
     if (ab.worship) { const w = this.worshipWhy(u, ab, id); if (w) return w; } // a prayer or chant: its MP by how long it gathers
     else if ((ab.mp || 0) > u.mp) return 'Not enough MP';
@@ -1180,6 +1185,7 @@ export class Battle {
     if (!ab.quick) u.acted = true; // metamagic is part of the casting: it leaves you your action for the spell
     // Centuries of Practice (an elf's): every use of a skill or spell counts toward its mastery
     if (!opts.free && id !== 'attack' && u.ref && this.uqRace(u) === 'elf') { u.ref.practice ||= {}; u.ref.practice[id] = (u.ref.practice[id] || 0) + 1; }
+    if (ab.superTier && !opts.free) { if (this.superSlow(u, ab)) return this.beginSuper(u, id, ab, tx, tz); u.hurry = false; } // drawn out first, unless an hourglass was turned (rpg/supercast.js)
     const wasHidden = this.has(u, 'hidden');
     if (ab.charge) {
       const path = this.chargePath(u, tx, tz);
@@ -1776,6 +1782,7 @@ export class Battle {
       text: `${t.name} takes ${amount}${o.crit ? ' (critical)' : ''} ${dtype === 'true' ? '' : dtype + ' '}damage.` };
     this.emit(dmgEv);
     if (held) this.emit({ type: 'callout', uid: t.uid, label: 'Interceded', text: `Something holds ${t.name} back from death. (Intercession)` });
+    if (t.casting) this.superHurt(t, amount); // enough of it breaks a super-tier spell being cast (rpg/supercast.js)
     this.uqHurt(t); // Blood Pool, Molt
     if (this.bq) {
       // a guardian's rules: one kept standing at 0 HP (the Cinder Crown, the Coil's tail, Snickerglass playing dead)
@@ -1876,7 +1883,7 @@ export class Battle {
     if (ci >= 0) this.corpses.splice(ci, 1);
     v.alive = true; v.x = at[0]; v.z = at[1];
     v.hp = this.reviveHp(v, ab);
-    v.statuses = []; v.combo = null; v.ct = 0; v.acted = false; v.moved = false; v.extraMove = 0; v.worship = null;
+    v.statuses = []; v.combo = null; v.ct = 0; v.acted = false; v.moved = false; v.extraMove = 0; v.worship = null; v.casting = null;
     this.emit({ type: 'revive', uid: v.uid, src: u.uid, x: v.x, z: v.z, amount: v.hp, text: ab.revive >= 1 ? `${v.name} rises again, whole.` : `${v.name} rises again, weak but standing.` });
     return true;
   }
@@ -1886,6 +1893,7 @@ export class Battle {
     if (t.dissolved || t.left || t.stowed) return false;
     t.immortal = 0; t.risen = true;
     if (t.worship) this.endWorship(t); // what it was gathering dies with it
+    if (t.casting) this.superStop(t);
     this.emit({ type: 'death', uid: t.uid, text: `${t.name} falls.` });
     t.hp = t.maxHp; t.alive = true;
     t.statuses = [{ id: 'risen', turns: 999 }]; t.combo = null;
@@ -1920,6 +1928,7 @@ export class Battle {
     if (t.immortal > 0 && this.riseImmortal(t)) return; // True Immortality: it falls, and rises at once
     if (src === t && this.mirrorBy) src = this.mirrorBy; // felled by its own attack off Trap Trick's umbrella: hers (tkReflect)
     if (t.worship) this.endWorship(t); // a prayer or chant dies with the one who gathered it
+    if (t.casting) this.superStop(t); // and a super-tier spell with its caster
     this.uqDying(t); // the swallowed spill out, a ghost is thrown out, a rider gets down (rpg/racial.js)
     t.alive = false; t.hp = 0;
     this.emit({ type: 'death', uid: t.uid, text: `${t.name} falls.` });
@@ -2334,13 +2343,15 @@ export class Battle {
       this.doSummon(u, { summon: U.summon }, tx, tz);
       return true;
     }
-    // the cash-shop Hourglass: super-tier magic already cast this battle can be cast again; it costs no turn
+    // the cash-shop Hourglass: the next super-tier spell needs no casting time, and those already cast this battle can be
+    // cast again; it costs no turn. Nothing for it to do: kept.
     if (U.hourglass) {
       const spent = Object.keys(u.uses).filter((id) => ABILITIES[id]?.superTier && u.uses[id] > 0);
-      if (!spent.length) return false;
+      if (!spent.length && (u.hurry || !u.abilities.some((id) => ABILITIES[id]?.superTier && !this.canUse(u, id)))) return false;
       stack.n--; if (stack.n <= 0) inv.splice(inv.indexOf(stack), 1);
       for (const id of spent) u.uses[id] = 0;
-      this.emit({ type: 'text', text: `${u.name} turns the ${it.name}. The time a super-tier spell needs runs out in a moment.` });
+      u.hurry = true;
+      this.emit({ type: 'text', text: `${u.name} turns the ${it.name}. The time a super-tier spell needs runs out in a moment: the next one goes off at once.${spent.length ? ' What was already cast can be cast again.' : ''}` });
       return true;
     }
     if (U.flee) {
@@ -2452,7 +2463,7 @@ export class Battle {
   }
 }
 
-Object.assign(Battle.prototype, BattleAI, Worship, Racial, BossRules, Trickery, TombArts, Arts, Knacks, { mkMonster: unitFromMonster, mkChar: unitFromChar });
+Object.assign(Battle.prototype, BattleAI, Worship, Racial, BossRules, Trickery, TombArts, SuperCast, Arts, Knacks, { mkMonster: unitFromMonster, mkChar: unitFromChar });
 
 // Build a battle grid from the voxel world around (cx, cz) at height near ny.
 export function gridFromWorld(world, cx, cz, ny, w = 13, h = 11, isBlockSolid) {

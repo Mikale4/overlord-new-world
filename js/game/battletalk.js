@@ -106,7 +106,7 @@ export class BattleTalk {
     }
     if (!u && e.type !== 'end') return out;
     switch (e.type) {
-      case 'act': if (e.ability !== 'attack' && bigSkill(ABILITIES[e.ability])) put(this.say(u, 'big', { snap })); break;
+      case 'act': if (e.ability !== 'attack' && !e.gather && bigSkill(ABILITIES[e.ability])) put(this.say(u, 'big', { snap })); break;
       case 'damage': {
         const src = e.src && e.src !== e.uid ? this.unit(e.src) : null, foe = src && src.side !== u.side, now = S?.hp ?? u.hp, was = Math.min(max, now + (e.amount || 0));
         if (e.kill) {

@@ -75,7 +75,7 @@ export function clutchOf(e, out, unit, o = {}) {
   }
   // an ordinary kill waits its turn after another shot; the moments that decide a fight do not
   const best = found.filter((f) => !(o.cool && f.kind === 'kill')).sort((a, b) => PRIO[b.kind] - PRIO[a.kind])[0];
-  const big = bigSkill(A) && !!e.uid;
+  const big = bigSkill(A) && !!e.uid && !e.gather; // (a super-tier spell only begun: its moment is when it goes off)
   if (!best && !big) return null;
   const top = best || { kind: 'big', focus: e.uid };
   return { ...top, from: e.uid, prio: PRIO[top.kind], big, kill: out.some((x) => x.type === 'damage' && x.kill && x.uid === top.focus) };

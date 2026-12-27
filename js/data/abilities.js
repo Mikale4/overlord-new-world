@@ -9,7 +9,7 @@ import {arts} from './greyrat.js';
 import { RACE_CLASS, rcId, modsText, ENERGY } from './raceclass.js';
 import { TRAITS } from '../rpg/traits.js';
 import { FORMS, GUN_FORMS } from './callings.js';
-import { CANON_SPELLS, CANON_MARTIAL } from './canon_magic.js';
+import { CANON_SPELLS, CANON_MARTIAL, SUPER_BREAK } from './canon_magic.js';
 import { ROLL_SKILLS, ROLL_SWAPS } from './roll_skills.js';
 import { KIN_SKILLS } from './roll_kin.js';
 import { RACIAL_SKILLS } from './roll_racial.js';
@@ -534,7 +534,7 @@ export const STATUS_NAMES = {
   silence: 'Silenced', mindward: 'Mind guarded', widen: 'Widen Magic', twin: 'Twin Magic', triplet: 'Triplet Magic', penetrate: 'Penetrate Magic', silentcast: 'Silent Magic',
   ward_fire: 'Warded: fire', ward_cold: 'Warded: cold', ward_lightning: 'Warded: lightning', ward_negative: 'Warded: negative energy', ward_holy: 'Warded: holy',
   ward_acid: 'Warded: acid', ward_poison: 'Warded: poison', ward_arcane: 'Warded: arcane', ward_slash: 'Warded: slashing', ward_pierce: 'Warded: piercing', ward_blunt: 'Warded: blunt',
-  praying: 'Praying', chanting: 'Chanting', grace: 'Grace', intercede: 'Interceded for', choir: 'Choir of Heaven',
+  casting: 'Casting super-tier magic', praying: 'Praying', chanting: 'Chanting', grace: 'Grace', intercede: 'Interceded for', choir: 'Choir of Heaven',
   // a level-90 guardian's own rules (rpg/bossrules.js)
   thread: 'Threaded', dozing: 'Dozing', high_guard: 'High Guard', sky_guard: 'Sky Guard', prey: 'Hunted', kneeling: 'Kneeling', aloft: 'Aloft',
   grounded: 'Grounded', named: 'Being written', summit: 'On the peak', session: 'Court in session', adore: 'Kissed', chiming: 'Chiming', playdead: 'Playing dead',
@@ -561,6 +561,7 @@ export const STATUS_HELP = {
   ...Object.fromEntries(['fire', 'cold', 'lightning', 'negative', 'holy', 'acid', 'poison', 'arcane', 'slash', 'pierce', 'blunt'].map((d) => ['ward_' + d, `takes half ${d === 'negative' ? 'negative-energy' : d === 'slash' ? 'slashing' : d === 'pierce' ? 'piercing' : d} damage`])),
   rout: 'their line has broken: they run for the edge of the field and leave it, and fight no more',
   offguard: 'caught unaware until their first turn: hits on them count as sneak attacks (+15 accuracy, +25% damage, +20% critical chance), and they dodge less',
+  casting: `drawing out a super-tier spell: it goes off at the start of their next turn, unless they lose ${Math.round(SUPER_BREAK * 100)}% of their full HP before then`,
   praying: 'kneeling in prayer: cannot move or act until it lands; stuns, sleep, frost, charm, fear, silence or a knockback break it',
   chanting: 'chanting and dancing: can move but not act until it lands; stuns, sleep, frost, charm, fear or silence break it',
   grace: 'heals at the start of each of their turns', intercede: 'cannot drop below 1 HP', choir: 'the choir sings on: holy light on foes nearby each turn',
@@ -638,7 +639,7 @@ export function abilityFacts(id, s = null) {
   if (A.worship) return worshipFacts(A);
   const f = [];
   f.push([A.mp ? `${A.mp} MP` : '', A.sp ? `${A.sp} SP` : '', A.xpCost ? `${pct(A.xpCost)} of a level's experience` : ''].filter(Boolean).join(' + ') || 'No cost');
-  if (A.superTier) f.push('Super-tier: total level 70 · pierces magic immunity');
+  if (A.superTier) f.push('Super-tier: total level 70 · pierces magic immunity', `Casting time: goes off at the start of your next turn; losing ${Math.round(SUPER_BREAK * 100)}% of your full HP before then breaks it`);
   if (A.quick) f.push('Free: you still act this turn');
   if (A.cd && A.cd < 90) f.push(`Cooldown ${turnsTxt(A.cd)}`);
   if (A.uses) f.push(A.uses > 1 ? `${A.uses} times per battle` : 'Once per battle');

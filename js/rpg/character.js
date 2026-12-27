@@ -1863,7 +1863,7 @@ export function itemStats(it, grow = 1, c = null) {
     if (U.cast) row('Casts', `${ABILITIES[U.cast]?.name || U.cast} (at tier strength or better)`, undefined, true);
     if (U.flee) row('Effect', 'your whole party escapes the battle', undefined, true);
     if (U.summon) row('Effect', `${U.summon.n} × ${U.summon.name} (level ${U.summon.lvl}) answer and fight for you to the end of the battle`, undefined, true);
-    if (U.hourglass) row('Effect', 'every super-tier spell already cast this battle can be cast again; turning it costs no turn', undefined, true);
+    if (U.hourglass) row('Effect', 'your next super-tier spell this battle goes off at once, with no casting time; those already cast can be cast again; turning it costs no turn', undefined, true);
     // the story's items with a choice in them (game.js specialUse): what each one does, on its card
     const SPECIAL = {
       othersex: ['the drinker becomes the other sex: body, face and voice. Race, levels, name, skills and memories stay', 'Who can drink it', 'you, or anyone with you, but not the story\'s own people or monsters; another draught turns it back'],

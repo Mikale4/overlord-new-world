@@ -177,6 +177,7 @@ test('super-tier magic: total level 70, once a battle, no MP; Wish Upon a Star i
   const b2 = battle([hi], [d]);
   hi.mp = 0;
   const hp = d.hp;
+  hi.hurry = true; // (the hourglass: without it they are drawn out first, tests/supercast.test.mjs)
   assert.ok(b2.act(hi, 'fallen_down', d.x, d.z));
   assert.ok(d.hp < hp, 'pierces magic immunity');
   hi.acted = false;
@@ -185,7 +186,7 @@ test('super-tier magic: total level 70, once a battle, no MP; Wish Upon a Star i
   assert.equal(b2.canUse(hi, 'wish_upon_a_star'), 'Not enough experience');
   const cost = CH.xpToNext(CH.totalLevel(hi.ref)) * 0.5;
   hi.ref.xp = Math.round(cost) + 10;
-  hi.hp = 1;
+  hi.hp = 1; hi.hurry = true;
   assert.ok(b2.act(hi, 'wish_upon_a_star', hi.x, hi.z));
   assert.equal(hi.hp, hi.maxHp);
   assert.equal(hi.ref.xp, 10);
@@ -208,7 +209,7 @@ test('Dimensional Move steps through space; Wall of Skeleton bars the way; summo
   // a super-tier summoning: six Cherubim Gate Keepers at level 80 and up
   const hi = caster(90, ['pantheon']);
   const b2 = battle([hi], [foe()]);
-  b2.act(hi, 'pantheon', 4, 6);
+  hi.hurry = true; b2.act(hi, 'pantheon', 4, 6);
   const keepers = b2.units.filter((v) => v.mid === 'cherubim_gatekeeper');
   assert.equal(keepers.length, 6);
   assert.ok(keepers.every((k) => k.lvl >= 80));

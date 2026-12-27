@@ -3321,7 +3321,20 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Gate also brings through companions you left waiting.
 - **New rules:**
   - **Super-tier magic** needs total level 70 (any classes), costs no MP, works once a battle and goes through
-    magic immunity. The story's long casting times and daily limits are not modelled.
+    magic immunity. The story's daily limits are not modelled; four in a battle is the most anyone gets.
+  - **Super-tier magic has a casting time, and enough damage breaks it (#426, `js/rpg/supercast.js`).** One rule for
+    everyone: you, your party, Ainz.
+    - The caster spends the turn on it and can do nothing else. It goes off at the start of the caster's next turn, and
+      that turn is still theirs to use.
+    - **To break it, take two fifths (40%) of the caster's full HP off them before then** (`SUPER_BREAK`), in one blow or
+      in many. Less than that does nothing to it, and what a shield takes does not count. Stunned, asleep or frozen when
+      it is due, the caster holds it until they can act. Broken, the spell is spent for nothing.
+    - It follows the foe it was aimed at, and is laid to catch as many others beside that foe as it can. Aimed at empty
+      ground, it stays there.
+    - A dome of magic circles stands round the caster, and a bar under the name says how much more damage breaks it.
+      Aiming at the caster says whether your blow would. The auto battle, and foes with their wits about them, go for a
+      caster when they can stop the spell.
+    - The **Cash-shop Hourglass** does away with the casting time for the next one, for whoever breaks it.
   - **Wish Upon a Star** costs experience, as in the story. The amount here (half of what your next level needs)
     is this game's.
   - **Metamagic** (Maximize, Widen, Penetrate, Silent, Twin, Triplet Maximize) is part of the casting: it has its
@@ -3504,8 +3517,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Exchange Box:** turns metal, stone, gems and glass into coin at 60% of their value, anywhere. Nothing that
     was ever alive, and no World Item.
   - **Mirror of Remote Viewing:** shows every monster band within 300 paces of you in the wild.
-  - **Cash-shop Hourglass:** in battle, without using your turn, lets a super-tier spell you have already cast
-    be cast again.
+  - **Cash-shop Hourglass:** in battle, without using your turn, your next super-tier spell goes off at once, with no
+    casting time (#426), and those you have already cast can be cast again.
   - **Horn of the Goblin General:** it was an item that did nothing before. Now, blown in battle, six goblins fight
     for you to the end. The auto battle blows it only in a long, hard fight, and leaves the Hourglass to you.
 - **Potions:**
@@ -3586,8 +3599,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Neuronist, Kyouhukou, the Evil Lords, the Eight Edge Assassins and the Vampire Brides never keep anything back.
     This holds wherever they are met: in the Tomb, out in the world, or in the arena.
   - In their first three turns their super-tier spells, once-a-battle arts, spells of the seventh tier and up, and
-    arts with a long cooldown are favoured. In a test against two level-97 fighters, Ainz opens with Triplet
-    Maximize Magic and Fallen Down, then a tripled Grasp Heart.
+    arts with a long cooldown are favoured. In a test against two level-97 fighters, Ainz opens with The Goal of
+    All Life Is Death and begins to cast Fallen Down.
   - An art that would do nothing still is not used. Command Mantra is never spent on a foe of level 40 or more.
   - Only the workers' raid differs: there Ainz still toys with them, as in the story.
 - **Metamagic and super-tier magic.** Twin and Triplet Magic no longer copy a super-tier spell, as in the story.
@@ -3630,8 +3643,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Super-tier magic never comes twice in a row (#425).** After one of his super-tier spells (Fallen Down, Pantheon,
       Creation, Iä Shub-Niggurath) he can cast none of them until five rounds later, and four in a battle at most. In the
       story it is four in a day, and one cast shuts off the next for a long while. His card in battle says how many rounds
-      are left. The cash-shop hourglass (free, once) lets him cast those he has spent once more; it does not shorten the wait.
-      So he may open with Fallen Down, and use it again late in a long fight, as he does against Shalltear.
+      are left. The cash-shop hourglass (free, once) lets him cast those he has spent once more, and the next one with no casting
+      time; it does not shorten the wait. So he may open with Fallen Down, drawn out where you can break it (#426), and use
+      it again late in a long fight, at once, as he does against Shalltear. The wait is counted from when a spell went off
+      or was broken.
     - True Dark, Cry of the Banshee, Pantheon, Creation, Pale Riders and an Eternal Death that stay all battle,
       Dimensional Lock, and two arts of the mobile game.
   - **Albedo:** Hermes Trismegistus takes three heavy blows whole (a tenth of her HP or more), while she wears it.
@@ -6399,6 +6414,7 @@ magic circle of its school, and how great it is. `js/game/spectacle.js` plays it
 
 - **Magic circles.** Arcane, divine, nature, death, song, spirit and Trap Trick's own are different circles, turning
   under the caster. From tier 7 they stand one over another; a tier 10 or super-tier spell raises a dome of them.
+  Round someone casting super-tier magic the dome stands until the spell goes off, and flies to pieces if it is broken.
 - **The light goes out.** The greater the spell, the darker the field grows round it, and its own light falls on
   everyone near.
 - **From the story**, drawn the way it describes them, in this game's own shapes: Fallen Down (a blinding column, and the

@@ -409,7 +409,7 @@ details summary { cursor: pointer; color: var(--gold); margin: 8px 0; }
 .bar i { display: block; height: 100%; transition: width .35s ease; }
 .bar span { position: absolute; inset: 0; font-size: 10px; line-height: 15px; padding-left: 7px; text-shadow: 0 1px 2px #000; letter-spacing: .03em; }
 .bar.hp i { background: linear-gradient(180deg, #e05a48, #9a2a20); } .bar.mp i { background: linear-gradient(180deg, #5a8ef0, #2a4ea0); } .bar.sp i { background: linear-gradient(180deg, #e0b84a, #9a7420); }
-.bar.fury i { background: linear-gradient(90deg, #ff8a2a, #ff3a1a); box-shadow: 0 0 10px #ff5a1a; }
+.bar.fury i { background: linear-gradient(90deg, #ff8a2a, #ff3a1a); box-shadow: 0 0 10px #ff5a1a; } .bar.cast i { background: linear-gradient(180deg, #e0a8ff, #8a3ad8); }
 .pips { font-size: 10px; color: var(--muted); display: flex; gap: 4px; align-items: center; margin: 4px 0; }
 .pips i { width: 14px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); } .pips i.on { background: linear-gradient(90deg, #ffd060, #ff9a3a); box-shadow: 0 0 6px #ffb040; }
 .tkhand { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin: 4px 0; }
@@ -616,6 +616,13 @@ body.bt-cine #labels > .ulabel, body.bt-cine #battle-ui > .bt-main, body.bt-cine
 .ulabel.ally .uhp i { background: linear-gradient(180deg, #6ae070, #2a9a40); }
 .ulabel.boss .uhp { width: 80px; height: 6px; }
 .ust { display: flex; justify-content: center; gap: 2px; margin-top: 2px; }
+/* a super-tier spell being cast: its name, and how much more damage it takes to break it */
+.ucast { display: none; margin: 3px auto 0; width: max-content; padding: 2px 7px 4px; border-radius: 5px; background: rgba(18,8,30,0.82); box-shadow: 0 0 0 1px rgba(200,150,255,0.45); font-size: 10.5px; color: #f3e2ff; text-shadow: 0 1px 2px #000; font-weight: 600; }
+.fc-cast { margin: 4px 0; padding: 5px 8px; border-left: 2px solid #b06af0; background: rgba(120,60,190,0.22); font-size: 11.5px; line-height: 1.4; }
+.ulabel.casting .ucast { display: block; }
+.ucast div { width: 100%; min-width: 92px; height: 5px; margin: 2px auto 0; background: rgba(0,0,0,0.75); border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px rgba(200,150,255,0.6), 0 0 8px rgba(170,90,255,0.6); }
+.ucast i { display: block; height: 100%; background: linear-gradient(180deg, #f0c8ff, #a04ae8); transition: width .25s; }
+.ulabel.dead .ucast { display: none; }
 .ust span { display: inline-flex; width: 15px; height: 15px; border-radius: 4px; align-items: center; justify-content: center; background: rgba(120,60,180,0.55); }
 .ust span.g { background: rgba(50,110,200,0.6); }
 /* the harms that tick or spoil healing, each its own colour so they can be told apart at a glance */

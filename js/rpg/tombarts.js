@@ -8,7 +8,8 @@
 //   the Spuit Lance (Shalltear)          drinks with every blow, while she still has it in her hand
 //   The Goal of All Life Is Death (Ainz) the next instant death takes anything (combat.js slayOdds), and whoever it
 //                                        does not kill dies when their clock runs out (CLOCK rounds)
-//   the cash-shop hourglass (Ainz)       the super-tier magic already cast can be cast again, once its wait is over
+//   the cash-shop hourglass (Ainz)       his next super-tier spell goes off at once (rpg/supercast.js), and what he has
+//                                        already cast can be cast again, once its wait is over
 import { ABILITIES } from '../data/abilities.js';
 import { CLOCK } from '../data/tombkits.js';
 import { isWeaponShot } from './battleai.js';
@@ -96,7 +97,8 @@ export const TombArts = {
     if (ab.tombAct === 'hourglass') {
       let n = 0;
       for (const k in u.uses) if (ABILITIES[k]?.superTier && u.uses[k] > 0) { u.uses[k] = 0; n++; }
-      this.emit({ type: 'text', uid: u.uid, text: `${u.name} breaks an hourglass in one hand. ${n ? 'The super-tier magic already spent can be cast once more.' : 'There was nothing spent for it to give back.'}` });
+      u.hurry = true;
+      this.emit({ type: 'text', uid: u.uid, text: `${u.name} breaks an hourglass in one hand. The next super-tier spell will go off at once${n ? ', and what was already spent can be cast once more' : ''}.` });
     }
   },
   // Depiction of Nature and Society (data/canon_items.js): the painted world they can bear least, everyone in it who has
@@ -116,7 +118,7 @@ export const TombArts = {
   // how many rounds until u may cast its next one (a monster's; 0: now)
   taSuperWait(u) { return u.kind !== 'monster' || u.superAt == null ? 0 : Math.max(0, u.superAt + SUPER_REST - this.round); },
   // The battle AI's free arts (they leave the action free, so they are not weighed against it: battleai.js runAI):
-  // the hourglass once Fallen Down is spent, and the wait after it over, with a super-tier spell still to cast, and the Goal of All
+  // the hourglass once Fallen Down is spent (cast, or broken), and the wait after it over, with a super-tier spell still to cast, and the Goal of All
   // Life when an instant death is ready that it would make worth calling.
   taQuick(u) {
     let done = false;

@@ -62,7 +62,7 @@ export const PLAIN_KITS = {
 const FIRST_ARMS = {
   dagger: 'dagger_iron', shortsword: 'shortsword_crude', longsword: 'longsword_crude', greatsword: 'greatsword_crude', katana: 'katana_iron', rapier: 'rapier_iron', handaxe: 'handaxe_crude', battleaxe: 'battleaxe_crude',
   greataxe: 'greataxe_crude', club: 'club', mace: 'mace_crude', warhammer: 'warhammer_iron', spear: 'spear_crude', halberd: 'halberd_crude', javelin: 'javelin_crude', scythe: 'scythe_iron', shortbow: 'shortbow',
-  longbow: 'longbow_crude', pistol: 'pistol_iron', musket: 'musket_iron', whip: 'whip', kunai: 'kunai_iron', shuriken: 'shuriken_iron', knuckles: 'knuckles_iron', wraps: 'wraps', staff: 'staff', wand: 'wand',
+  longbow: 'longbow_crude', pistol: 'pistol_iron', musket: 'musket_iron', revolver: 'revolver_iron', shotgun: 'shotgun_iron', rifle: 'rifle_iron', repeater: 'repeater_iron', whip: 'whip', kunai: 'kunai_iron', shuriken: 'shuriken_iron', knuckles: 'knuckles_iron', wraps: 'wraps', staff: 'staff', wand: 'wand',
   grimoire: 'grimoire_iron', orb: 'orb_iron', scepter: 'scepter_iron', instrument: 'lute', fans: 'fans_iron', brew: 'alchemist_fire',
 };
 export const armKind = (id) => { const I = ITEMS[id]; return !I ? null : I.brew ? 'brew' : I.kind || I.weapon?.kind || null; };

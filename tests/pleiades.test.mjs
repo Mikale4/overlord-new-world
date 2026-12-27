@@ -5,7 +5,7 @@ import {modelForMonster} from '../js/game/entities.js';
 import {NinthFloor} from '../js/game/ninth.js';
 import {Box3} from '../vendor/three/three.module.min.js';
 
-for(const [id,weapon] of Object.entries({cz:'gun',lupusregina:'holy',yuri:'fist',solution:'none',sebas:'none'})){
+for(const [id,weapon] of Object.entries({cz:'assault_rifle',lupusregina:'holy',yuri:'fist',solution:'none',sebas:'none'})){
   test(id+' retains articulated joints and equipment',()=>{
     const m=modelForMonster(id),u=m.userData,r=u.rig;
     assert.equal(u.weapon,weapon);
@@ -14,7 +14,7 @@ for(const [id,weapon] of Object.entries({cz:'gun',lupusregina:'holy',yuri:'fist'
       assert.equal(home.userData.rig.head.children[0].geometry,r.head.children[0].geometry);
     }
     assert.equal(r.rHand.parent,r.foreR);
-    if(weapon==='gun'||weapon==='holy')assert.equal(r.rHand.children[0].userData.wfx,'main');
+    if(weapon==='assault_rifle'||weapon==='holy')assert.equal(r.rHand.children[0].userData.wfx,'main');
     for(const state of ['idle','walk','run','ready','sit','dead']){
       animate(m,.08,state);
       if(state==='run')assert.ok(r.shinL.rotation.x>.1||r.shinR.rotation.x>.1);

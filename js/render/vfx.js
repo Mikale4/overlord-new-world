@@ -207,8 +207,46 @@ export class VFX {
     });
   }
   // A gunshot: a flash and a gout of white smoke at the muzzle, then a lead ball too fast to follow, with a faint streak.
+  // kind: a gun of its own look (data/guns.js): a shotgun's fan of pellets, a rifle's long bright streak, an assault rifle's
+  // light tracer, a hand cannon's round shot that bursts where it lands
   bullet(from, to, o = {}) {
     const dir = to.clone().sub(from).normalize();
+    if (o.kind === 'shotgun') {
+      this.glow(from, 1.7, 0xffb050, 0.11, { size1: 0.4 });
+      this.burst(from, 14, { col: [0xffe0a0, 0xffa040, 0xff7020], speed: 6, g: 0, drag: 6, life: 0.14, size: 0.07, dir });
+      this.burst(from, 16, { col: [0xe8e8e8, 0xb8b8b8, 0xf4f4f4], glow: false, speed: 2, up: 0.4, g: -0.3, drag: 2.2, life: 1.3, size: 0.22, size1: 0.04, dir });
+      const side = new THREE.Vector3(dir.z, 0, -dir.x), far = from.distanceTo(to), all = [];
+      for (let i = 0; i < 8; i++) {
+        const p = to.clone().addScaledVector(side, (i - 3.5) / 3.5 * (0.25 + far * 0.16)).add(new THREE.Vector3(0, ((i * 5) % 8 - 3.5) * 0.07, 0));
+        this.beam(from, p, 0xffd890, 0.012, 0.08);
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.03, 5, 3), new THREE.MeshBasicMaterial({ color: 0x4a4a4a }));
+        all.push(this.fly(ball, from, p, Math.min(130, 40 + far * 10), { arc: 0, orient: false }).then(() => { ball.geometry.dispose(); ball.material.dispose(); if (i % 2) this.burst(p, 2, { col: 0xffd080, speed: 2.4, g: 5, life: 0.2, size: 0.04 }); }));
+      }
+      return Promise.all(all);
+    }
+    if (o.kind === 'hand_cannon') {
+      this.glow(from, 2.2, 0xffa040, 0.14, { size1: 0.5 });
+      this.burst(from, 18, { col: [0xffe0a0, 0xff8020], speed: 6, g: 0, drag: 5, life: 0.18, size: 0.09, dir });
+      this.burst(from, 22, { col: [0xe0e0e0, 0xa8a8a8, 0xf4f4f4], glow: false, speed: 2.2, up: 0.5, g: -0.3, drag: 2, life: 1.6, size: 0.3, size1: 0.05, dir });
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: 0x26262a }));
+      return this.fly(ball, from, to, Math.min(300, 90 + from.distanceTo(to) * 26), { arc: Math.min(0.5, from.distanceTo(to) * 0.06), orient: false, trail: { col: 0xffa050, size: 0.1, rate: 70 } }).then(() => {
+        ball.geometry.dispose(); ball.material.dispose();
+        this.glow(to, 2.4, 0xffb060, 0.2, { size1: 0.6 });
+        this.burst(to, 22, { col: [0xffe0a0, 0xff8020, 0xff5010], speed: 5, g: 4, life: 0.4, size: 0.1 });
+        this.burst(to, 14, { col: [0x6a6460, 0x8a8480], glow: false, speed: 2.4, up: 1, g: 1, drag: 1.6, life: 1, size: 0.26, size1: 0.05 });
+        this.ring?.(to.clone().setY(to.y - 0.9), 0.2, 1.9, 0xffb060, 0.35, { a: 0.6 });
+      });
+    }
+    if (o.kind === 'assault_rifle' || o.kind === 'rifle' || o.kind === 'repeater') {
+      const R = o.kind === 'rifle', A = o.kind === 'assault_rifle';
+      this.glow(from, R ? 1.2 : 0.7, 0xffe0a0, 0.07, { size1: 0.25 });
+      this.burst(from, R ? 8 : 4, { col: [0xffe8b0, 0xffb050], speed: 5, g: 0, drag: 6, life: 0.1, size: 0.05, dir });
+      this.burst(from, R ? 10 : 3, { col: [0xe8e8e8, 0xd0d0d0], glow: false, speed: 1.4, up: 0.3, g: -0.3, drag: 2.4, life: 0.8, size: 0.14, size1: 0.03, dir });
+      if (!R) this.burst(from.clone().addScaledVector(dir, -0.7), 1, { col: 0xd8a840, glow: false, speed: 1.6, up: 2, g: 9, life: 0.6, size: 0.05 }); // the spent shell
+      this.beam(from, to, A ? 0xffe890 : 0xfff4d0, R ? 0.045 : 0.03, R ? 0.14 : 0.06);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), new THREE.MeshBasicMaterial({ color: A ? 0xffe080 : 0x4a4a4a }));
+      return this.fly(ball, from, to, Math.min(110, 30 + from.distanceTo(to) * 6), { arc: 0, orient: false }).then(() => { ball.geometry.dispose(); ball.material.dispose(); });
+    }
     this.glow(from, o.pistol ? 0.8 : 1.1, 0xffd080, 0.09, { size1: 0.3 });
     this.burst(from, 6, { col: [0xffe0a0, 0xffa040], speed: 4, g: 0, drag: 6, life: 0.12, size: 0.06, dir });
     this.burst(from, o.pistol ? 7 : 12, { col: [0xe8e8e8, 0xc8c8c8, 0xf4f4f4], glow: false, speed: 1.4, up: 0.3, g: -0.3, drag: 2.4, life: 1.1, size: 0.17, size1: 0.03, dir });

@@ -4,6 +4,7 @@
 // closed helms, hoods and masks, capes, shields and weapons. The result is wired to the same rig contract as
 // the old blocky models, so models.js animates it unchanged (plus knees and elbows).
 import { NEW_ARMS, newArm } from './newarms.js';
+import { GUN_ARMS, gunArm } from './guns.js';
 import { BODIES, bodyFor } from '../data/bodies.js';
 import { evolveFolk } from './evolve.js';
 import { wearSets } from './setgear.js';
@@ -1293,7 +1294,7 @@ function weaponGrid(type, metal) {
       break;
     }
     case 'bow': for (let y = -22; y <= 22; y++) { const z = Math.round(Math.pow(Math.abs(y) / 22, 2) * -5) + 3; g.set(0, y, z, Math.abs(y) < 3 ? grip : WOOD); if (Math.abs(y) > 18) g.set(0, y, z - 1, WOOD_D); } g.box(0, -21, -2, 0, 21, -2, 0xe8e0c8); break;
-    default: if (NEW_ARMS.has(type)) newArm(g, type, metal, [md, m, ml], [WOOD_D, WOOD], [grip, gripL]); break;
+    default: if (NEW_ARMS.has(type)) newArm(g, type, metal, [md, m, ml], [WOOD_D, WOOD], [grip, gripL]); else if (GUN_ARMS.has(type)) gunArm(g, type, metal, [md, m, ml]); break;
   }
   return g;
 }

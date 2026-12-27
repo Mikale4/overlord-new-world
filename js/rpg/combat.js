@@ -3,7 +3,7 @@ import * as MK from './frames.js';
 // Pure logic: produces event lists that the battle view animates.
 import { ABILITIES, STATUS_NAMES, isSpellAb, FESTER_HEAL } from '../data/abilities.js';
 import { longThrows } from '../data/trick.js';
-import { ITEMS, flaskHurts, flaskDamage, rootOf } from '../data/items.js';
+import { ITEMS, WEAPONS, flaskHurts, flaskDamage, rootOf } from '../data/items.js';
 import { MONSTERS, monsterStats, monsterXP, rollLoot } from '../data/monsters.js';
 import { RACES } from '../data/races.js';
 import { derived, actives, passives, totalLevel, chargesLeft, spendCharge, xpToNext, noHands, heldText } from './character.js';
@@ -27,6 +27,7 @@ import { OVERHAUL } from '../data/overhaul.js';
 import { ELEMENTS, FORM, formHit, elementOf } from '../data/wyrm.js';
 import { outAsDragon } from './wyrmform.js';
 import { setDrop } from './sets.js';
+import { asked, suits } from '../data/guns.js';
 
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -89,7 +90,7 @@ export function unitFromChar(c, side, o = {}) {
   const u = {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { train: d.train, both: d.both, atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, tatk: d.tatk || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, onHits: d.onHits, offhand: d.offhand, brew: d.brew || null, art: d.art || null },
+    s: { train: d.train, both: d.both, atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, tatk: d.tatk || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, shot: d.shot, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, onHits: d.onHits, offhand: d.offhand, brew: d.brew || null, art: d.art || null },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying || 0, immortal: d.immortal || 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
@@ -124,7 +125,7 @@ export function unitFromMonster(id, side, o = {}) {
   const u = {
     uid: o.uid || `${id}_${Math.random().toString(36).slice(2, 7)}`, side, name: o.name || m.name, kind: 'monster', mid: id, lvl: st.lvl, boss, allOut: !!m.allOut, // allOut: the Tomb's own, who open with their best (rpg/battleai.js bestPlan)
     hp: st.hp, maxHp: st.hp, mp: st.mp, maxMp: st.mp, sp: st.sp, maxSp: st.sp,
-    s: { atkFlat: 0, atkPct: 0, dmg: [st.atk * 0.85, st.atk * 1.15], matk: st.matk, natk: st.matk, heal: st.heal, patk: st.matk, pres: st.matk, fort: st.mdef, def: st.def, mdef: st.mdef, acc: st.acc, eva: st.eva, crit: st.crit, critMult: 1.5, move: st.move, speed: st.speed, range: ranged || 1, minRange: ranged ? 2 : 0, ranged: !!ranged, dtype: m.dtype || 'blunt', castFail: 0, regen: P('regen'), drain: m.drain || 0, endless: P('endless'), counter: P('counter'), killHeal: 0, nullify: P('nullify'), spellImmune: P('spellImmune') },
+    s: { atkFlat: 0, atkPct: 0, dmg: [st.atk * 0.85, st.atk * 1.15], matk: st.matk, natk: st.matk, heal: st.heal, patk: st.matk, pres: st.matk, fort: st.mdef, def: st.def, mdef: st.mdef, acc: st.acc, eva: st.eva, crit: st.crit, critMult: 1.5, move: st.move, speed: st.speed, range: ranged || 1, minRange: ranged ? 2 : 0, ranged: !!ranged, dtype: m.dtype || 'blunt', ...(WEAPONS[m.gun]?.gun ? { gun: true, pierce: WEAPONS[m.gun].pierce, shot: WEAPONS[m.gun].shot } : {}), castFail: 0, regen: P('regen'), drain: m.drain || 0, endless: P('endless'), counter: P('counter'), killHeal: 0, nullify: P('nullify'), spellImmune: P('spellImmune') },
     abilities: acts, passives: pas, traits: tr, style: monsterStyle(tr), shield: tr.has('block'), fury: 0, combo: null, extraMove: 0, tags: m.tags, resist: m.resist || {}, immune: m.immune || [],
     flying: !!m.flying, undying: P('undying'), statuses: [], controlled: o.controlled ?? false, ai: o.ai || (ranged ? 'ranged' : 'balanced'),
     carries: [...(m.carries || [])], // the story's equipment it has on it (data/treasure.js CANON_HOLDERS)
@@ -1026,8 +1027,8 @@ export class Battle {
   gearNeeds(u, R) {
     if (!R) return null;
     if (R.unarmed && u.unarmed) return null; // bare fists, wraps or knuckles
-    if (R.weapon && R.weapon.includes(u.weaponKind)) return null;
-    if (R.unarmed || R.weapon) return u.noHands && R.weapon ? `No hands to hold ${heldText(R.weapon)}` : `Needs: ${[R.unarmed && 'bare fists', ...(R.weapon || [])].filter(Boolean).join('/')}`;
+    if (R.weapon && suits(R.weapon, u.weaponKind)) return null;
+    if (R.unarmed || R.weapon) return u.noHands && R.weapon ? `No hands to hold ${heldText(R.weapon)}` : `Needs: ${[R.unarmed && 'bare fists', ...asked(R.weapon || [])].filter(Boolean).join('/')}`;
     if (R.melee && u.s.ranged && !u.s.both) return 'Needs a melee weapon';
     if (R.edged && !u.claws && !(u.s.dtype === 'slash' || u.s.dtype === 'pierce')) return 'Needs a blade or point'; // claws and fangs serve
     return null;
@@ -1336,25 +1337,30 @@ export class Battle {
       t.statuses = t.statuses.filter((st) => BAD.has(st.id) || st.id === 'deathclock' || (st.id === 'dragon' && st.turns > 20)); // (a True Dragon is no spell)
       if (t.statuses.length < n) this.emit({ type: 'text', text: `${t.name}'s spells and blessings are torn away.` });
     }
-    const hits = MK.FIRE.has(id) ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (ab.hits || 1);
+    const hits = MK.FIRE.has(id) ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (this.burstOf(u, t, ab, id)?.burst || ab.hits || 1);
     const physical = ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat);
-    let anyHit = false, dealtAll = 0;
+    const gun = this.gunOf(u, t, ab, id), burst = this.burstOf(u, t, ab, id); // how the gun in hand fires (data/guns.js)
+    let anyHit = false, dealtAll = 0, crit = false;
     this.knWasCrit = false;
+    let ridden = false;
     const gored = this.goring(u, t, ab, physical); // Gore Charge: worked out before the blow can move anyone
     for (let i = 0; i < hits && t.alive && u.alive; i++) {
       if (ab.power == null || ab.power === 0) break;
-      const dealt = this.strike(u, t, ab, id, { sneak: sneak && i === 0, physical });
+      const dealt = this.strike(u, t, ab, id, { sneak: sneak && i === 0, physical, scale: burst?.burstK });
       if (dealt == null) { this.ctrMark(u, t, true); continue; } // dodged (a miss, Lucky Star, Deflect): it can still be answered
       anyHit = true; dealtAll += dealt;
       const ls = (ab.lifesteal || 0) + (physical ? u.s.drain || 0 : 0);
       if (ls && dealt > 0 && t !== u && !t.tags.includes('undead') && !t.tags.includes('construct')) this.drink(u, Math.round(dealt * ls)); // a vampire keeps what overflows (Blood Pool)
       // Flame Blade, and the weapon's own added damage and on-hit statuses, with every blow of a weapon art too
-      if (physical) this.weaponRiders(u, t);
+      if (physical && !(burst && ridden)) this.weaponRiders(u, t); // (a burst: with the first shot of it to land)
+      ridden = true;
       if (physical && id !== 'attack') this.offhandRiders(u, t);
       // execute
       if (ab.execute && t.alive && t !== u && !t.boss && t.hp / t.maxHp < ab.execute) { this.emit({ type: 'text', text: `${u.name} finishes ${t.name}!` }); this.damage(t, t.hp + 999, 'true', u, { execute: true }); }
     }
+    crit = this.knWasCrit;
     this.knBlow(u, t, ab, id, anyHit || ab.power == null || ab.power === 0); // (rpg/knacks.js)
+    if (gun && anyHit) this.gunAfter(u, t, ab, id, gun, crit);
     // Two-Weapon Fighting: a plain Attack follows up with the weapon in the off hand, at the same foe if it is in reach
     if (id === 'attack' && u.s.offhand && t.alive && u.alive && t !== u && this.hostile(u, t) && cheb(u.x, u.z, t.x, t.z) <= u.s.offhand.range) this.offhandBlow(u, t);
     if (!u.alive) return;
@@ -1372,13 +1378,29 @@ export class Battle {
     // a monk flows away after landing a blow
     if (anyHit && u === this.cur && u.traits.has('flow') && ab.kind === 'melee') u.extraMove = Math.max(u.extraMove, 2);
   }
+  // How the gun u shoots t with fires (data/guns.js), or null for anything that is not a shot from one; and, for a plain
+  // Attack, how many shots it is.
+  gunOf(u, t, ab, id) { return u.s.shot && t !== u && (ab.kind === 'melee' || ab.kind === 'ranged') && isWeaponShot(u, ab, id, t) ? u.s.shot : null; }
+  burstOf(u, t, ab, id) { const g = id === 'attack' || id === 'attack_off' ? this.gunOf(u, t, ab, 'attack') : null; return g?.burst ? g : null; }
+  // Once a gun's shot has landed: a revolver that struck true fires again, a shotgun's pellets and a hand cannon's blast
+  // catch whoever stands beside the one it hit (once an attack, each with its own roll), and the cannon may throw them back.
+  gunAfter(u, t, ab, id, gun, crit) {
+    if (!u.alive || !this.hostile(u, t)) return;
+    if (gun.again && crit && t.alive) {
+      this.emit({ type: 'act', uid: u.uid, ability: 'attack', tx: t.x, tz: t.z, tuid: t.uid, anim: 'shoot', again: true, text: `${u.name}'s next chamber is already round: another shot!` });
+      const d = this.strike(u, t, ABILITIES.attack, 'attack', { physical: true });
+      if (d != null) { if (u.s.drain && d > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) this.drink(u, Math.round(d * u.s.drain)); this.weaponRiders(u, t); }
+    }
+    if (gun.spread && !ab.aoe && !ab.line) for (const v of this.units) if (v !== t && v.alive && !v.stowed && this.hostile(u, v) && v.spare !== u.side && cheb(v.x, v.z, t.x, t.z) <= 1) this.strike(u, v, ab, id, { physical: true, scale: gun.spread });
+    if (gun.kick && t.alive && this.rng.chance(gun.kick)) this.push(u, t, 1);
+  }
   // The off-hand weapon's blow: rolled like a plain Attack, with the off-hand weapon's dice, damage type, critical
   // chance, accuracy and enchantment in place of the main hand's (character.js derived().offhand). No counter-attack
   // answers it; the main blow already drew one if it was coming.
   // u's stats with the off-hand weapon in place of the main hand's
   offStats(u) {
     const s = u.s, o = s.offhand;
-    return { ...s, train: { ...s.train, hit: o.train || 0 }, dmg: o.dmg, dtype: o.dtype, acc: o.acc, atkFlat: o.atkFlat, crit: o.crit, critMult: o.critMult, range: o.range, ranged: o.ranged, both: o.both, gun: o.gun, pierce: o.pierce, extra: o.extra, onHit: o.onHit, onHits: o.onHits, offhand: null, brew: null };
+    return { ...s, train: { ...s.train, hit: o.train || 0 }, dmg: o.dmg, dtype: o.dtype, acc: o.acc, atkFlat: o.atkFlat, crit: o.crit, critMult: o.critMult, range: o.range, ranged: o.ranged, both: o.both, gun: o.gun, shot: o.shot, pierce: o.pierce, extra: o.extra, onHit: o.onHit, onHits: o.onHits, offhand: null, brew: null };
   }
   // What a weapon blow that landed carries besides its damage (u's sheet as it stands: the main hand's, or the off
   // hand's in offhandBlow): Flame Blade's fire, an enchanted weapon's added damage of its kind (data/gear.js extra),
@@ -1423,10 +1445,14 @@ export class Battle {
     u.s = this.offStats(u);
     try {
       this.emit({ type: 'act', uid: u.uid, ability: 'attack', tx: t.x, tz: t.z, tuid: t.uid, anim: o.ranged ? 'shoot' : 'attack', offhand: true, text: `${u.name} follows up with ${o.name}.` });
-      const dealt = this.strike(u, t, ABILITIES.attack, 'attack', { physical: true, offhand: true });
+      const was = this.knWasCrit; this.knWasCrit = false;
+      const dealt = this.strike(u, t, ABILITIES.attack, 'attack', { physical: true, offhand: true }), crit = this.knWasCrit;
+      this.knWasCrit = was;
       if (dealt == null) return;
       if (u.s.drain && dealt > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) this.drink(u, Math.round(dealt * u.s.drain));
       this.weaponRiders(u, t);
+      const gun = this.gunOf(u, t, ABILITIES.attack, 'attack');
+      if (gun) this.gunAfter(u, t, ABILITIES.attack, 'attack', gun, crit);
     } finally { u.s = s0; }
   }
   // Counter-attack: t, attacked by u (a weapon blow, a shot, a skill or a spell that harms; landed or dodged), may answer
@@ -1539,6 +1565,8 @@ export class Battle {
     if (flank === 2) acc += 15;
     const dh = this.h(u.x, u.z) - this.h(t.x, t.z);
     if (dh >= 2) acc += 5;
+    const gun = this.gunOf(u, t, ab), gap = gun ? cheb(u.x, u.z, t.x, t.z) : 0, tight = gun?.near && gap <= 1 ? gun.near : 0; // (data/guns.js)
+    acc -= tight;
     acc += this.uqAcc(u, t, dh); // Hive Mark, Born Leader, a beast's back, Sure-Footed
     const chance = mirrored || (physical && ab.sure) ? 100 : physical ? clamp(acc - eva, 5, 98) : ab.sure || this.tkSure(u, t, ab) ? 100 : clamp(92 - eva * 0.25 + (this.spellPower(u, ab) - t.s.mdef) * 0.3, 55, 99);
     let lo, hi, dtype;
@@ -1593,6 +1621,8 @@ export class Battle {
     if (focus) mult += 0.2;
     if (this.has(t, 'frozen') && dtype === 'blunt') mult += 0.3;
     if (drawn) mult += 0.25;
+    const closeUp = gun?.close ? (gap <= 1 ? gun.close : gap === 2 ? gun.close / 2 : 0) : 0, braced = gun?.brace && !u.moved ? gun.brace : 0;
+    mult += closeUp + braced;
     const UQ = this.uqMult(u, t, ab, physical, dh); // the race passives (rpg/racial.js)
     mult += UQ.m;
     const AR = this.arMult(u, t, ab); // the class tree's (rpg/arts.js)
@@ -1608,7 +1638,7 @@ export class Battle {
     mult *= 1 + this.trainOf(u, ab); // the attribute points spent on what it works with
     const hallowed = t.worship && t.wor?.hallowed; // no blow against one at prayer is a critical one
     const critChance = (physical || ab.critBonus) && !hallowed ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) + (offguard ? 10 : 0) + (steady ? 10 : 0) + (drawn ? 20 : 0) + (u.knCrit ? 100 : 0) : u.knCrit && !hallowed ? 100 : 0; // (knCrit: made sure of, rpg/knacks.js)
-    return { physical, chance, lo, hi, mult: Math.max(0.1, mult), critChance, critMult: u.s.critMult, flank, dtype, dh, highground, combo, focus, steady, drawn, ambushPct, pierce: shot && u.s.pierce ? u.s.pierce : 0, uqNotes: TK.notes.length || AR.notes.length ? [...(UQ.notes || []), ...TK.notes, ...AR.notes] : UQ.notes };
+    return { physical, chance, lo, hi, mult: Math.max(0.1, mult), critChance, critMult: u.s.critMult, flank, dtype, dh, highground, combo, focus, steady, drawn, ambushPct, gun, tight, closeUp, braced, pierce: shot && u.s.pierce ? u.s.pierce : 0, uqNotes: TK.notes.length || AR.notes.length ? [...(UQ.notes || []), ...TK.notes, ...AR.notes] : UQ.notes };
   }
   attackRoll(u, t, ab, sneak) {
     const c = this.attackCalc(u, t, ab, sneak);
@@ -1683,6 +1713,12 @@ export class Battle {
       if (c.drawn) notes.push('Drawn blade +25%, +20% crit');
       if (c.steady) notes.push('Steady aim +10 acc, +10% crit');
       if (c.pierce) notes.push(`Bullet: ${Math.round(c.pierce * 100)}% of armour ignored`);
+      if (c.closeUp) notes.push(`Close range +${Math.round(c.closeUp * 100)}%`);
+      if (c.braced) notes.push(`Not moved +${Math.round(c.braced * 100)}%`);
+      if (c.tight) notes.push(`Too close for a rifle: −${c.tight} accuracy`);
+      if (c.gun?.spread && !ab.aoe && !ab.line) { const n = this.units.filter((v) => v !== t && v.alive && this.hostile(u, v) && cheb(v.x, v.z, t.x, t.z) <= 1).length; if (n) notes.push(`${n} more beside it take ${Math.round(c.gun.spread * 100)}%`); }
+      if (c.gun?.again) notes.push('A critical hit fires again');
+      if (c.gun?.kick) notes.push(`May throw it back (${Math.round(c.gun.kick * 100)}%)`);
       if (u.fury >= 5) notes.push(`Fury +${Math.round(u.fury * 0.4)}%`);
       if (c.focus) notes.push('Focused +20%');
       notes.push(...(c.uqNotes || []));
@@ -1696,7 +1732,8 @@ export class Battle {
       if (this.has(t, 'guard') && c.physical && cheb(u.x, u.z, t.x, t.z) <= 1) notes.push('On guard: likely counter');
       if (t.s.nullify && u.lvl < t.s.nullify && c.physical) { k = 0; notes.push('Too weak to pierce its defences'); }
       if (ab.tier && t.s.spellImmune >= ab.tier) { k = 0; notes.push('Immune to this tier'); }
-      const hits = MK.FIRE.has(id) ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (ab.hits || 1);
+      const hits = MK.FIRE.has(id) ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (this.burstOf(u, t, ab, id)?.burst || ab.hits || 1);
+      { const b = this.burstOf(u, t, ab, id); if (b) { k *= b.burstK; notes.push(`${b.burst} shots`); } }
       const min = Math.max(k ? 1 : 0, Math.round(c.lo * k * 0.9)) * hits, max = Math.round(c.hi * k * 1.1 * hits);
       if (ab.push) notes.push(`Knockback ${ab.push}`);
       for (const [sid, ch] of ab.status || []) notes.push(`${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`);
@@ -2200,7 +2237,7 @@ export class Battle {
   // and it fights at their reach and with the kind of harm they do.
   asDouble(u, z) {
     z.name = `${u.name}'s double`; z.mirrorOf = u.uid; z.s.dtype = u.s.dtype;
-    if (u.s.ranged) { z.s.ranged = true; z.s.range = u.s.range; z.s.minRange = u.s.minRange; z.s.both = u.s.both; }
+    if (u.s.ranged) { z.s.ranged = true; z.s.range = u.s.range; z.s.minRange = u.s.minRange; z.s.both = u.s.both; z.s.gun = u.s.gun; z.s.pierce = u.s.pierce; z.s.shot = u.s.shot; }
   }
   // A summoned creature's level: its own, raised by a quarter of a character summoner's level.
   // (sm.of: a share of the summoner's own level instead, the Platinum Dragon Lord's armour, so it grows as he does)

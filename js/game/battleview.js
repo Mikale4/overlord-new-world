@@ -31,6 +31,7 @@ import { Spectacle } from './spectacle.js';
 import { WonderDomain } from './domain.js';
 import { BattleTalk, isBout } from './battletalk.js';
 import { hashStr } from '../core/math.js';
+import { isGun, LONG_GUNS, NEW_GUNS } from '../data/guns.js';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const CAT_SHORT = { attack: 'Attacks', heal: 'Healing', support: 'Support', control: 'Hexes', summon: 'Summons', utility: 'Utility' };
@@ -1199,7 +1200,7 @@ export class BattleView {
   }
   async meleeAct(e, u, m, tp, ab) {
     // a blow struck close with a gun or a bow in the hand is struck with the free one: nobody swings a pistol
-    const free = /^(gun|pistol|bow|shuriken|kunai|flask)$/.test(m.userData.weapon || '') && m.userData.rig?.kind === 'humanoid';
+    const free = (isGun(m.userData.weapon) || /^(bow|shuriken|kunai|flask)$/.test(m.userData.weapon || '')) && m.userData.rig?.kind === 'humanoid';
     const anim = free ? 'punch' : e.ability === 'shove' || /^shield_bash/.test(e.ability) ? 'thrust' : attackAnim(m);
     const dur = anim === 'smash' ? 0.52 : anim === 'punch' ? 0.5 : 0.42;
     const windup = anim === 'smash' ? 0.42 : anim === 'punch' ? 0.2 : 0.36;
@@ -1229,16 +1230,19 @@ export class BattleView {
     else if (anim === 'punch') this.vfx.glow(cp.clone().addScaledVector(dir, 0.35), 0.5, 0xffe8c0, 0.12);
   }
   async shotAct(e, u, m, tm, tp, missed) {
-    const w = e.ability==='frame_fire' || e.ability==='frame_gun' ? 'gatling' : m.userData.weapon, bow = w === 'bow', gun = w === 'gatling' || w === 'gun' || w === 'pistol', song = w === 'lyre' || w === 'harp' || w === 'wardrum';
+    const w = e.ability==='frame_fire' || e.ability==='frame_gun' ? 'gatling' : m.userData.weapon, bow = w === 'bow', gun = w === 'gatling' || isGun(w), song = w === 'lyre' || w === 'harp' || w === 'wardrum';
     playAction(m, bow ? 'draw' : song ? 'channel' : 'shoot', 0.55);
     await this.wait(gun ? 0.22 : 0.36);
     const dir = tp.clone().sub(m.position).setY(0).normalize();
-    const from = m.position.clone().addScaledVector(dir, gun ? (w === 'gun' ? 1.1 : 0.75) : 0.3); from.y += (m.userData.height || 1.8) * (gun ? 0.72 : 0.68);
+    const from = m.position.clone().addScaledVector(dir, gun ? (w === 'rifle' ? 1.4 : LONG_GUNS.has(w) ? 1.15 : 0.75) : 0.3); from.y += (m.userData.height || 1.8) * (gun ? 0.72 : 0.68);
     const to = tm ? this.chest(tm) : tp.clone().setY(tp.y + 1);
     if (missed) to.add(new THREE.Vector3(rnd(-0.8, 0.8), rnd(0.3, 0.9), rnd(-0.8, 0.8))).addScaledVector(dir, 1.2);
     if (this.actCtx) Object.assign(this.actCtx, { kind: 'shot', gatling:w==='gatling', from, to: tm ? this.chest(tm) : to });
     const ab = ABILITIES[e.ability] || {}, sp = this.spec.on();
     if (sp && await this.spec.shot(m, from, to, tm, tp, ab, e.ability, e)) return;
+    if (!this.vfx) return;
+    // a repeater or an assault rifle: every shot of the burst (data/guns.js), the last of them waited for
+    for (let n = e.ability === 'attack' ? (NEW_GUNS[w]?.shot.burst || 1) - 1 : 0, i = n; i > 0 && this.vfx; i--) { this.loose(m, from, to.clone().add(new THREE.Vector3(rnd(-0.22, 0.22), rnd(-0.2, 0.25), rnd(-0.22, 0.22))), tm); await this.wait(w === 'repeater' ? 0.2 : 0.075); if (w === 'repeater') playAction(m, 'shoot', 0.4); }
     if (!this.vfx) return;
     await this.loose(m, from, to, tm);
     if (sp && this.vfx) this.spec.shotLands();
@@ -1246,7 +1250,7 @@ export class BattleView {
   // one missile from a held weapon: an arrow from a bow, a ball from a gun (with its flash, smoke and report), a thrown blade
   loose(m, from, to, tm) {
     const w = m.userData.weapon;
-    if (this.actCtx?.gatling || w === 'gun' || w === 'pistol') { this.sfx('gunshot', { pistol: w === 'pistol' }, m); this.shake(w === 'gun' ? 0.12 : 0.06); return this.vfx.bullet(from, to, { pistol: w === 'pistol' }); }
+    if (this.actCtx?.gatling || isGun(w)) { this.sfx('gunshot', { pistol: w === 'pistol', kind: w }, m); this.shake({ shotgun: 0.18, hand_cannon: 0.32, rifle: 0.14, gun: 0.12, repeater: 0.09 }[w] || 0.06); return this.vfx.bullet(from, to, { pistol: w === 'pistol' || w === 'revolver', kind: w }); }
     // a Bard's instrument too unwieldy to swing (a lyre, a harp, a war drum: data/gear.js) sends its note instead
     // a Ninja's shuriken or kunai (data/items.js thrown) leaves the hand
     if (w === 'shuriken' || w === 'kunai') { this.sfx('swing', {}, m); return this.vfx.thrown(from, to, { kind: w }); }

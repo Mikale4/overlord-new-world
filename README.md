@@ -1511,7 +1511,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Cleave, Charge and the other strikes need a melee weapon.
   - Backstab and Poison Blade need a blade or point.
   - Shield Bash needs a shield, and bow skills need a bow.
-  - Iaijutsu (from Swordsman) needs a katana or another sword, and a Gunner's shots need a musket or a pistol.
+  - Iaijutsu (from Swordsman) needs a katana or another sword, and a Gunner's shots need a gun, of any kind.
 - **What your classes teach you, you can use at once**, whatever the spell's tier: a Cleric who chooses Raise Dead at
   level 15 can raise the dead at level 15, and a Red Mage who chooses Haste at 13 can cast it. (Super-tier magic still
   waits for total level 70.) The tiers hold back what comes from tomes and scrolls: a spell learned from a book waits
@@ -6497,6 +6497,26 @@ speaks and when.)
 
 **Settings → Weapon graphics**: Models (Own, or Plain for the ordinary model of the weapon's kind), Effects
 (Everything, Legend and up, Off), Amount, Distance and How many weapons. On a slow phone use Light or Off.
+
+**Guns** (`js/data/guns.js`, models in `js/render/guns.js`, #429). Beside the musket and the pistol there are six more kinds,
+each made in every metal from iron to adamantite, and each firing its own way on a plain Attack:
+
+| Gun | Hands | Reach | What it does |
+|---|---|---|---|
+| Revolver | one | 4 | A critical hit fires once more, once an attack. Goes in either hand, beside a pistol or another revolver |
+| Shotgun | two | 3 | 40% of the damage to every foe next to the target; 30% more to a foe right beside you |
+| Rifle | two | 8 | 15% more damage if you have not moved this turn; 20 less accuracy against a foe right beside you |
+| Repeater | two | 5 | Two shots at 60% each, rolled apart |
+| Assault rifle | two | 6 | Three shots at 42% each, rolled apart |
+| Hand cannon | two | 4 | 50% to every foe next to the target, and a 35% chance to knock the target back a cell |
+
+- Any skill that needs a gun takes any of the eight (`suits`). Rangers, Engineers and an Automaton's Gunner Frame are trained in all
+  of them, and a new Ranger or Engineer may start with a revolver, a shotgun, a rifle or a repeater.
+- Three named guns of each kind (`NAMED_GUNS`), on shelves by guild rank or on whoever picked them up. A plain smith keeps two
+  kinds, the Den a few more; Feo Jera has the ones nobody else makes. Most can be made at an anvil, or combined out of two others.
+- The burst, the spread, the knock and the extra shot are rules (`Battle.gunOf`, `burstOf`, `gunAfter`), and the battle AI, the
+  forecast and auto-equip all count them (tests/guns.test.mjs). Each has its own flash, shot and report.
+- CZ Delta carries an assault rifle, as the story has it: silvery white, grey at the front.
 
 **Legends and World weapons** (the owner's ask: three Legends and one World weapon for every weapon kind, every
 World weapon behind a strong level-90 boss). All 96 are this game's own: names, looks and powers. Code:

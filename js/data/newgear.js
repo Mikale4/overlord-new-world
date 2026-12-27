@@ -3,6 +3,7 @@
 // where they and the plain ones are sold and found, and how to make them at an anvil. Taken in by data/gear.js,
 // data/treasure.js, data/items.js, sim/society.js and rpg/travel.js while the switch is on. All of it this game's own.
 import { NEW_RATIO } from './newlegends.js';
+import { NAMED_GUNS, GUN_RATIO, GUN_STOCK, GUN_CITY_STOCK, GUN_RANK_STOCK, GUN_FINDS, GUN_RECIPES, NEW_GUNS } from './guns.js';
 
 const F = 0.86; // a named weapon against a Legend of its level
 // [kind, id, name, level, metal, { fields, w: weapon overrides }, desc]
@@ -31,13 +32,14 @@ export const NEW_NAMED = [
   ['fans', 'festival_fans', 'Festival Fans', 7, 'flame', { w: { crit: 11 }, eva: 2 }, 'Red paper on ribs of sharpened steel, sold at the summer fair as a joke by somebody who had made them properly.'],
   ['fans', 'iron_petals', 'Iron Petals', 23, 'rose', { onHits: [['bleed', 0.3, 3, 7]], eva: 3 }, 'Each rib is a long steel petal, edged on both sides. Closed they are a pair of rods. Open, nobody gets close enough to admire them.'],
   ['fans', 'silk_guillotine', 'Silk Guillotine', 41, 'dark', { w: { crit: 15, critMult: 2 }, attr: { dex: 1, cha: 1 }, eva: 4 }, 'Black silk with a violet edge. They were made for a dancer at a court that no longer has a king.'],
+  ...NAMED_GUNS, // the newer guns' (data/guns.js)
 ];
 
 // Taken in by data/gear.js: wpn is its own shape for a weapon.
 export function defineNewGear(wpn, add) {
   for (const [id, o] of Object.entries(STONES)) add(id, { type: 'acc', slot: 'acc', weight: 0.2, ...o });
   for (const [kind, id, name, L, metal, { w, ...o }, desc] of NEW_NAMED) {
-    const q = NEW_RATIO[kind] * F, r = Math.round;
+    const q = (NEW_RATIO[kind] ?? GUN_RATIO[kind]) * F, r = Math.round;
     const caster = kind === 'orb' || kind === 'grimoire' ? { matk: r((6 + 0.45 * L) * F) } : kind === 'scepter' ? { matk: r((3 + 0.25 * L) * F), heal: r((5 + 0.35 * L) * F) } : kind === 'scythe' ? { matk: r((3 + 0.2 * L) * F) } : {};
     wpn(id, kind, { name, dmg: [Math.max(1, r((4 + 0.3 * L) * q)), Math.max(3, r((9 + 0.5 * L) * q))], ...caster, ...o, w, lvl: L, rarity: L < 12 ? 'fine' : 'rare', value: L < 12 ? 130 * L : L < 30 ? 1050 * L : 2300 * L, vis: { weapon: VIS[kind] || kind, metal }, desc });
   }
@@ -100,6 +102,11 @@ export const NEW_RECIPES = [
   made('foxfire_orb', { orb_mithril: 1, ember_core: 2 }, 36, 240), made('sunwheel', { scepter_mithril: 1, holy_water: 4, gemstone: 2 }, 38, 240),
   made('winter_psalter', { grimoire_orichalcum: 1, rime_shard: 4 }, 52, 420), made('bottled_squall', { orb_orichalcum: 1, storm_glass: 4 }, 54, 420), made('slow_winter', { warhammer_orichalcum: 1, rime_shard: 4 }, 56, 480),
 ];
+
+// ... and the newer guns' (data/guns.js)
+for (const [k, l] of Object.entries(GUN_STOCK)) (NEW_STOCK[k] ||= []).push(...l);
+for (const [c, o] of Object.entries(GUN_CITY_STOCK)) for (const [k, l] of Object.entries(o)) ((NEW_CITY_STOCK[c] ||= {})[k] ||= []).push(...l);
+NEW_RANK_STOCK.push(...GUN_RANK_STOCK); NEW_RECIPES.push(...GUN_RECIPES.map((r) => made(...r)));
 
 // The words on a plain weapon's card: the eight new kinds, and the old ones the overhaul has changed
 export const NEW_KIND_TEXT = {

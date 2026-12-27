@@ -8,6 +8,7 @@
 // Men and women share a base class; from the advancement on each has a kit and a growth of their own (gm, gf).
 import { GUEST_ROWS } from './guests.js';
 import { LINE_GIFTS } from './linegifts.js';
+import { GUN_KINDS } from './guns.js';
 
 // The levels that teach something, by step of the line: every other one (the owner's rule: "Every single class in the game
 // should have something to learn at every other level ... At level two, it's just level up"). The first is slot s1, the
@@ -30,7 +31,7 @@ const J = {
       grappler: { n: 'Grappler', s: [12, 0, 4, 0.6], gm: { str: 0.55, con: 0.4 }, gf: { str: 0.4, dex: 0.35, con: 0.2 }, d: ['Lifts what should not be lifted, and throws it.', 'Joints, holds and leverage: size is no help against her.'],
         wake: { titan: { n: ['Titan', 'Titaness'], s: [15, 0, 5, 0.7], gm: { str: 0.7, con: 0.5 }, gf: { str: 0.55, dex: 0.4, con: 0.25 } } } },
     } },
-  ranger: { n: 'Ranger', arm: 'medium', w: ['shortbow', 'longbow', 'pistol', 'musket', 'whip'], s: [7, 1, 3, 0.55], g: { dex: 0.6, wis: 0.2, con: 0.15 }, was: ['ranger'],
+  ranger: { n: 'Ranger', arm: 'medium', w: ['shortbow', 'longbow', ...GUN_KINDS, 'whip'], s: [7, 1, 3, 0.55], g: { dex: 0.6, wis: 0.2, con: 0.15 }, was: ['ranger'],
     d: 'Reads the ground, keeps the distance and does not miss twice.',
     adv: {
       gunner: { n: 'Gunner', s: [7, 0, 4, 0.6], gm: { dex: 0.65, con: 0.25 }, gf: { dex: 0.7, wis: 0.2 }, was: ['gunner'], d: ['Heavy shot, steady stance, one hole.', 'Two pistols and never standing still.'],
@@ -170,7 +171,7 @@ const J = {
       philosopher: { n: 'Philosopher', s: [6, 5, 1, 0.4], gm: { int: 0.65, cha: 0.3 }, gf: { int: 0.6, cha: 0.35 }, d: ['Gold does the work.', 'Gold does as she says.'],
         wake: { grand_alchemist: { n: 'Grand Alchemist', s: [8, 8, 2, 0.5], gm: { int: 0.95, cha: 0.4 }, gf: { int: 0.9, cha: 0.45 } } } },
     } },
-  engineer: { n: 'Engineer', arm: 'medium', w: ['warhammer', 'pistol', 'musket'], s: [8, 1, 3, 0.5], g: { int: 0.4, str: 0.25, dex: 0.3 }, was: [],
+  engineer: { n: 'Engineer', arm: 'medium', w: ['warhammer', ...GUN_KINDS], s: [8, 1, 3, 0.5], g: { int: 0.4, str: 0.25, dex: 0.3 }, was: [],
     d: 'If it stands still, it can be improved. If it does not, it can be stopped.',
     adv: {
       machinist: { n: 'Machinist', s: [8, 1, 3, 0.55], gm: { int: 0.35, dex: 0.35, con: 0.25 }, gf: { int: 0.4, dex: 0.5 }, d: ['Big guns, bolted down.', 'Small guns, everywhere.'],
@@ -328,7 +329,7 @@ const R = {
     adv: {
       war_automaton: { n: 'War Automaton', w: ['greataxe', 'warhammer'], s: [14, 0, 3, 0.6], gm: { con: 0.5, str: 0.45 }, gf: { con: 0.35, str: 0.35, dex: 0.25 }, was: ['war_automaton'], d: ['Plate over plate.', 'Plate over speed.'],
         wake: { juggernaut: { n: 'Juggernaut', s: [19, 0, 4, 0.75], gm: { con: 0.7, str: 0.6 }, gf: { con: 0.5, str: 0.55, dex: 0.3 } } } },
-      gunner_frame: { n: 'Gunner Frame', w: ['pistol', 'musket'], s: [8, 0, 4, 0.7], gm: { dex: 0.6, con: 0.3 }, gf: { dex: 0.7, int: 0.2 }, was: ['gunner_frame'], d: ['One very large barrel.', 'More barrels than arms.'],
+      gunner_frame: { n: 'Gunner Frame', w: GUN_KINDS, s: [8, 0, 4, 0.7], gm: { dex: 0.6, con: 0.3 }, gf: { dex: 0.7, int: 0.2 }, was: ['gunner_frame'], d: ['One very large barrel.', 'More barrels than arms.'],
         wake: { walking_arsenal: { n: 'Walking Arsenal', s: [11, 0, 5, 0.85], gm: { dex: 0.85, con: 0.45 }, gf: { dex: 0.95, int: 0.35 } } } },
       mage_frame: { n: 'Mage Frame', w: ['staff', 'wand'], cast: ['arcane'], s: [7, 6, 0, 0.35], gm: { int: 0.65, con: 0.3 }, gf: { int: 0.7, dex: 0.2 }, was: ['spellforge_frame'], d: ['The spell is a machine too.', 'The machine is a spell too.'],
         wake: { arcane_core: { n: 'Arcane Core', cast: ['arcane'], s: [10, 10, 0, 0.45], gm: { int: 0.9, con: 0.4 }, gf: { int: 0.95, dex: 0.35 } } } },

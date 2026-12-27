@@ -74,7 +74,7 @@ export const BattleAI = {
     // what t takes from a kind of harm: nothing from what it drinks in (a wraith's touch on a lich)
     const takes = (dtype) => Math.max(0, t.resist?.[dtype] ?? 1);
     const k = (a.foeK || 1) * this.ramp;
-    let best = this.plainHit(a, t) / k;
+    let best = this.plainHit(a, t) / k * (a.s.shot?.burst ? a.s.shot.burst * a.s.shot.burstK : 1);
     if (out) { out.spell = false; out.id = 'attack'; }
     const [lo, hi] = a.s.dmg;
     const crit = (bonus) => 1 + ((a.s.crit || 0) + bonus) / 100 * ((a.s.critMult || 1.5) - 1);
@@ -766,6 +766,9 @@ export const BattleAI = {
         // the counters it walks into: fewer if the blow kills; weighed more the more it is hurt, and heavily if they could
         // kill it
         if (out.risk) v -= out.risk * (exp >= t.hp ? 0.35 : 1) * clamp(0.45 + (1 - C.hpF) * 0.8, 0.45, 1.25) + (out.risk >= u.hp ? 15 : 0);
+        // a shotgun's spread, a hand cannon's blast: whoever stands beside them has a share of it (data/guns.js)
+        const gun = ab.power && this.gunOf(u, t, ab, id);
+        if (gun?.spread && !ab.aoe && !ab.line) for (const w of C.foes || this.units) if (w !== t && w.alive && this.hostile(u, w) && cheb(w.x, w.z, t.x, t.z) <= 1) { const e = this.expectedDamage(u, w, ab, id, false, {}) * gun.spread; v += Math.min(e, w.hp) * 0.8 + (e >= w.hp ? 10 : 0); }
         s += v;
       }
       // what an attack also does for you or your friends (an offered-up bite, a sermon that rallies)
@@ -807,10 +810,12 @@ export const BattleAI = {
     if (ab.saviorLast && this.lastFromOff(u)) u.s = this.offStats(u);
     let c;
     try { c = this.attackCalc(u, t, ab, sneak); } finally { u.s = s0; }
-    const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : ab.hits || 1;
+    const burst = this.burstOf(u, t, ab, id); // (a repeater's, an assault rifle's: data/guns.js)
+    const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : burst?.burst || ab.hits || 1;
     const physical = ab.kind === 'melee' || ab.kind === 'ranged' || !!(ab.power && !ab.stat); // as combat.js resolveOn counts a weapon blow
     const land = hits * c.chance / 100; // blows expected to land
-    let e = (c.lo + c.hi) / 2 * c.mult * (c.chance / 100) * (1 + c.critChance / 100 * (c.critMult - 1)) * hits * this.ramp;
+    let e = (c.lo + c.hi) / 2 * c.mult * (c.chance / 100) * (1 + c.critChance / 100 * (c.critMult - 1)) * hits * (burst?.burstK || 1) * this.ramp;
+    if (c.gun?.again) e += Math.min(1, land * c.critChance / 100) * this.plainHit(u, t);
     const r = t.resist?.[c.dtype];
     if (r != null) e *= Math.max(0, r);
     if (this.has(t, 'wet')) { if (c.dtype === 'lightning') e *= 1.5; else if (c.dtype === 'fire') e *= 0.6; else if (c.dtype === 'cold') e += 12; }
@@ -829,7 +834,7 @@ export const BattleAI = {
       const oe = !/^attack/.test(id) && u.s.offhand?.extra; // a skill carries the off hand's too (combat.js offhandRiders)
       if (oe) rider += oe[1] * Math.max(0, t.resist?.[oe[0]] ?? 1);
     }
-    e += rider * land * this.ramp;
+    e += rider * (burst ? 1 - (1 - c.chance / 100) ** hits : land) * this.ramp;
     const keep = e > 0 ? strike / e : 1; // the blows' own share of what follows
     if (this.has(t, 'fortress')) e *= 0.5;
     if (this.has(t, 'mist')) e *= physical ? 0.25 : 0.6; // Shalltear's Mist Form

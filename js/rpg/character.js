@@ -25,6 +25,7 @@ import { growthOf, bodyBar, treeStatus, treeShown, treeArmor, treeWeapons, treeS
 import { EVOLVES } from '../data/guests.js';
 import { guestOf, KIND_SETS } from '../data/follows.js';
 import { artsOf } from './arts.js';
+import { asked, suits, shotRows } from '../data/guns.js';
 export { growthOf, swapKits, treePlan, levelsAs, lineLevels, mentorsOf, mainJob, teach };
 import { uqId, uniqueMods, uniqueState, talentOf, talentsOf, hasTalent, talentText, TALENTS, furState, ORE_FUR, oreTierOf } from '../data/unique.js';
 export { uqId, uniqueState, talentOf, talentsOf, hasTalent, talentText, TALENTS, furState, ORE_FUR, oreTierOf };
@@ -244,7 +245,7 @@ export function noHands(c) {
   return !!R?.gearSlots && !R.gearSlots.includes('main');
 }
 const HELD = { bow: 'a bow', gun: 'a gun', pistol: 'a pistol', katana: 'a katana', sword: 'a sword', greatsword: 'a greatsword', dagger: 'a dagger', staff: 'a staff', shuriken: 'shuriken', kunai: 'a kunai', whip: 'a whip' };
-export const heldText = (ws) => ws.map((w) => HELD[w] || `a ${w}`).join(' or ');
+export const heldText = (ws) => asked(ws).map((w) => HELD[w] || `a ${w}`).join(' or ');
 const HELD_WHEN = { ranged: 'a bow or other ranged weapon', sword: heldText(['sword']), gun: heldText(['gun']), ...(OVERHAUL ? { bow: 'a bow', whip: 'a whip', thrown: 'a shuriken or kunai', fans: 'war fans' } : {}) };
 // Why this body cannot use the ability, or null.
 export function handsNeed(c, id) {
@@ -437,7 +438,7 @@ export function weaponOf(c) {
   return { id: null, name: 'Unarmed', weapon: { ...WEAPONS.wraps, unarmed: true, vis: 'none' }, dmg: fistDamage(c), dtype: 'blunt', matk: 0, fist: fistDamage(c) };
 }
 // Two weapons at once (Two-Weapon Fighting, data/abilities.js): what a weapon is to the hands. A one-handed melee
-// weapon pairs with another; a pistol pairs with a pistol. Two-handed weapons, bows, wands and hand wraps never go in
+// weapon pairs with another; a pistol or revolver pairs with either. Two-handed weapons, bows, wands and hand wraps never go in
 // the off hand.
 const handKind = (W) => (!W || W.two || W.unarmed || W.magic ? null : W.both && W.thrown && W.vis !== 'kunai' ? 'melee' : W.ranged ? (W.gun ? 'pistol' : W.thrown ? 'thrown' : null) : 'melee');
 export const canDualWield = (c) => passives(c).some((id) => ABILITIES[id]?.mods?.twoWeapon);
@@ -450,7 +451,7 @@ export function offHandProblem(c, id, mainId = c.equip.main) {
   if (!k) return it.weapon.two ? 'It needs both hands' : 'It cannot be held in the off hand';
   const m = ITEMS[mainId];
   if (m?.type !== 'weapon' || m.weapon.unarmed) return 'Hold a weapon in your main hand first';
-  if (handKind(m.weapon) !== k) return k === 'pistol' ? 'A second pistol needs a pistol in the main hand' : k === 'thrown' ? 'A second throwing weapon needs a shuriken or kunai in the main hand' : 'Your main-hand weapon must be a one-handed melee weapon';
+  if (handKind(m.weapon) !== k) return k === 'pistol' ? 'A second handgun needs a pistol or revolver in the main hand' : k === 'thrown' ? 'A second throwing weapon needs a shuriken or kunai in the main hand' : 'Your main-hand weapon must be a one-handed melee weapon';
   return null;
 }
 // The weapon in the off hand that is in use (none if it is a shield, or no longer fits beside the main hand)
@@ -464,7 +465,7 @@ export const PASSIVE_WHEN = {
   ranged: { text: 'a ranged weapon in hand', test: (k) => (k.ranged ? null : 'you are not holding a bow or other ranged weapon') },
   armoured: { text: 'medium or heavy armour', test: (k) => (k.worn >= ARMOR_RANK.medium ? null : `${k.heaviest?.name || 'what you wear'} is lighter than medium armour`) },
   sword: { text: 'a sword in hand', test: (k) => (k.sword ? null : 'you are not holding a sword') },
-  gun: { text: 'a gun in hand', test: (k) => (k.gun ? null : 'you are not holding a musket or pistol') },
+  gun: { text: 'a gun in hand', test: (k) => (k.gun ? null : 'you are not holding a gun') },
   shield: { text: 'a shield', test: (k) => (k.shield ? null : 'you are not carrying a shield') },
   unarmed: { text: 'bare fists (wraps and knuckles count)', test: (k) => (k.unarmed ? null : `you are holding ${k.weaponName || 'a weapon'}`) },
   thrown: { text: 'a shuriken or kunai in hand', test: (k) => (k.thrown ? null : 'you are not holding a shuriken or kunai') },
@@ -661,7 +662,7 @@ export function derived(c, ctx = {}) {
       acc: acc - (W.acc || 0) + (OW.acc || 0) + (prof ? 0 : 15) - (oProf ? 0 : 15) - (master ? 0 : 10),
       atkFlat: (oStat + bab * 0.5 + P('atkFlat')) * (master ? 1 : 0.5),
       crit: crit - (W.crit || 0) + (OW.crit || 0), critMult: (OW.critMult || 1.5) + (race.critDmg || 0),
-      range: (OW.range || 1) + (OW.ranged ? P('range') : 0), ranged: !!OW.ranged, both: !!OW.both, gun: !!OW.gun, pierce: OW.pierce || 0,
+      range: (OW.range || 1) + (OW.ranged ? P('range') : 0), ranged: !!OW.ranged, both: !!OW.both, gun: !!OW.gun, shot: OW.shot || null, pierce: OW.pierce || 0,
       extra: offW.extra || null, onHit: offW.onHit || null, onHits: AF.onHitsOf(offW), prof: oProf, master,
       train: trainFor(OW.sword && swordMind(c) ? ['int'] : OW.stat ? (oHands ? [oHands] : OW.stat) : OW.ranged ? ['dex'] : OW.finesse ? [strDex] : ['str']),
       saviorK: offW.savior ? saviorMul(c) : 1, // World Savior in the off hand: what it has grown to (hitDamage)
@@ -671,7 +672,7 @@ export function derived(c, ctx = {}) {
   const train = { hit: trainFor(hitAttrs), matk: trainFor(['int']), natk: trainFor(['wis']), heal: trainFor(['wis']), pres: trainFor(['cha']), worship: trainFor(['wis', 'cha']), tatk: trainFor(['int', 'dex']) };
   return {
     train, pts, hitAttrs, L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8) + slipMove, slipMove, speed,
-    weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, both: !!W.both, gun: !!W.gun, pierce: W.pierce || 0,
+    weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, both: !!W.both, gun: !!W.gun, shot: W.shot || null, pierce: W.pierce || 0, // (shot: how a gun fires, data/guns.js)
     atkFlat, atkPct, matk, natk, heal, patk, pres, worship, tatk, wor, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
     dmgTypePct, bane, traits, traitN, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), immortal: P('immortal') > 0 ? 1 : 0, avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null, onHits: AF.onHitsOf(w), brew: w.brewFx || null,
     ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
@@ -1082,7 +1083,7 @@ export function fitsHand(c, id) {
   if (!R) return true;
   if (R.shield) return off?.type === 'shield';
   if (R.unarmed && W.unarmed) return true;
-  if (R.weapon) return R.weapon.includes(W.vis);
+  if (R.weapon) return suits(R.weapon, W.vis);
   if (R.unarmed) return false;
   return !(R.melee && W.ranged && !W.both);
 }
@@ -1560,7 +1561,7 @@ export function gearGain(c) {
   for (const k of GEAR_NUM) { const v = r((d[k] || 0) - (d0[k] || 0)); if (v) g.num[k] = v; }
   for (const [k, b] of Object.entries(d.resist || {})) { const a = d0.resist?.[k] ?? 1; if (b !== a) g.resist[k] = a > 0 && b > 0 ? { mul: b / a } : { set: b }; }
   g.immune = (d.immune || []).filter((x) => !(d0.immune || []).includes(x));
-  if (c.equip.main && !d.weapon?.weapon?.unarmed) g.weapon = { dtype: d.dtype, range: d.range, minRange: d.minRange, ranged: d.ranged, both: d.both, gun: d.gun, extra: d.extra, onHit: d.onHit, onHits: d.onHits };
+  if (c.equip.main && !d.weapon?.weapon?.unarmed) g.weapon = { dtype: d.dtype, range: d.range, minRange: d.minRange, ranged: d.ranged, both: d.both, gun: d.gun, shot: d.shot, extra: d.extra, onHit: d.onHit, onHits: d.onHits };
   g.shield = d.shield; g.worldItem = d.worldItem; g.offhand = d.offhand || null;
   return g;
 }
@@ -1774,6 +1775,7 @@ export function itemStats(it, grow = 1, c = null) {
     row('Hands', W.two ? 'Two' : 'One');
     if (W.thrown) row('Thrown', 'from the hand: no point-blank penalty; a pair can be thrown, one from each hand (Two-Weapon Fighting)');
     if (W.pierce) row('Goes through armour', `${Math.round(W.pierce * 100)}% of defence ignored; cannot be deflected`, W.pierce);
+    for (const [k, t] of shotRows(W.shot)) row(k, t);
     if (!OVERHAUL) row('Training', TRAINING[W.cls] || W.cls);
     else { const by = armsTaughtBy(it.instrument ? 'instrument' : W.kind, c); if (by) row('Taught by', by, undefined, true); }
     if (it.kind && WEAPONS[it.kind]) row('Type', WEAPONS[it.kind].name); // techniques that need a dagger, a sword, a bow...

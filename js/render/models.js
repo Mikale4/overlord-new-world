@@ -9,6 +9,8 @@ import {king} from './kingForms.js';
 import {entoma} from './entoma.js';
 // Voxel character and monster models built from small voxel grids, with simple procedural animation.
 import { newArmClassic } from './newarms.js';
+import { GUN_ARMS, gunArmClassic } from './guns.js';
+import { LONG_GUNS, isGun } from '../data/guns.js';
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
 import { buildFolk, rigFolk, rigTrapTrick, FOLK_S, raceHair, BREW_COL, signatureMesh, clearFolkCache } from './folk.js';
@@ -365,7 +367,7 @@ function weaponGrid(type, metal) {
       for (let y = 2; y <= 5; y++) g.box(0, y, 1 + 2 * (y - 1), 0, y, 11, str);
       break;
     }
-    default: newArmClassic(g, type, metal, m, shade(m, 0.7)); break;
+    default: if (GUN_ARMS.has(type)) gunArmClassic(g, type, metal, m, shade(m, 0.7)); else newArmClassic(g, type, metal, m, shade(m, 0.7)); break;
   }
   return g;
 }
@@ -910,7 +912,7 @@ function sitSkirt(R, seated) {
   });
 }
 // what each of these is carried and swung like
-const HELD_AS = { banner: 'spear', twin_dagger: 'dagger', javelin: 'spear', scythe: 'halberd', orb: 'flask', grimoire: 'flask' };
+const HELD_AS = { banner: 'spear', twin_dagger: 'dagger', javelin: 'spear', scythe: 'halberd', orb: 'flask', grimoire: 'flask', revolver: 'pistol', ...Object.fromEntries([...LONG_GUNS].map((k) => [k, 'gun'])) };
 export function animate(model, dt, state, speed = 1) {
   const u = model.userData, R = u.rig;
   if (!R) return;
@@ -1235,7 +1237,7 @@ export function animate(model, dt, state, speed = 1) {
   // both hands on a two-handed weapon in a fight: the left fist closes on the grip below the right
   // (a spear or halberd held at the ready keeps its butt at the right hip; everything else is swung from the middle)
   // (raised overhead it goes up over the right shoulder, not through the head)
-  if (twoGrip) { const pole = wpn === 'spear' || wpn === 'halberd'; gripWithBoth(model, R, GRIP2[wpn], !(pole && !act), (wpn === 'gun' && !guard) || (pole && (!act || act.type === 'thrust')), over, aim, aimW); }
+  if (twoGrip) { const pole = wpn === 'spear' || wpn === 'halberd'; gripWithBoth(model, R, GRIP2[u.weapon] ?? GRIP2[wpn], !(pole && !act), (wpn === 'gun' && !guard) || (pole && (!act || act.type === 'thrust')), over, aim, aimW); }
   if (dip && !lying && !moving && !seated && !ride && state !== 'swim' && state !== 'kneel' && R.shinL && R.mirror) dip = plantFeet(R, dip);
   R.hips.position.y -= dip;
   R.body.rotation.z = lean;
@@ -1414,7 +1416,7 @@ function restPole(R, floor, dt, lift = 0, slide = 0) {
   if (R.staff) w.position.x = -Math.tan(w.rotation.z) * w.position.z; // (Frieren's and Rudeus's lean a little: slid along themselves, still through the fist)
 }
 // where the left fist closes on a two-handed weapon, in the weapon's voxels along it from the right fist
-const GRIP2 = { staff: -13, greatsword: -7, flamberge: -7, greataxe: -11, spear: 14, halberd: 12, katana: -6, gun: 16 };
+const GRIP2 = { staff: -13, greatsword: -7, flamberge: -7, greataxe: -11, spear: 14, halberd: 12, katana: -6, gun: 16, shotgun: 15, rifle: 18, repeater: 18, assault_rifle: 21 };
 // how far a fired pistol's muzzle has jumped (0..1 of the shot; the ball leaves at 0.4)
 const kick = (p) => (p < 0.38 ? 0 : p < 0.46 ? 0.55 * (p - 0.38) / 0.08 : Math.max(0, 0.55 * (1 - (p - 0.46) / 0.4)));
 const ONE_HAND_ACTS = new Set(['jab', 'cast', 'channel', 'raise', 'block', 'dodge', 'stagger', 'cheer', 'wave', 'draw', 'shoot', 'bow', 'work', 'punch', 'sweep']);
@@ -1484,7 +1486,7 @@ export function attackAnim(model) {
   if (w === 'bow') return 'draw';
   if (w === 'staff') return 'smash'; // brought down with both hands
   if (w === 'orb' || w === 'grimoire') return 'cast';
-  if (w === 'gun' || w === 'pistol' || w === 'shuriken' || w === 'kunai' || w === 'flask') return 'shoot'; // a thrown blade leaves the hand
+  if (isGun(w) || w === 'shuriken' || w === 'kunai' || w === 'flask') return 'shoot'; // a thrown blade leaves the hand
   return 'slash'; // a sword's cut, and a whip's lash
 }
 export function flash(model) { model.userData.flash = 0.25; }
@@ -1606,7 +1608,7 @@ export const PRESETS = {
   vampire_bride: { race: 'vampire', sex: 'f', armor: 'robe', armorCol: 0xe8e4dc, helm: 'none', weapon: 'none', hair: 0x2a1a1a, hairStyle: 1, skin: 0xe8e0e0 },
   // CZ2128 Delta, "Shizu", of the Pleiades: an automaton in the Pleiades' maid's dress, with a gun (the books); the
   // colours and the rest of her look are this game's
-  shizu: { race: 'automaton', sex: 'f', armor: 'priest', armorCol: 0x3e2440, trim: 0xc9a227, apron: 0xeee6d6, helm: 'maid', hair: 0xe8d8c0, hairStyle: 3, skin: 0xe8dcd0, eyes: 0x40c8a0, weapon: 'gun', metal: 'steel', scale: 0.9 },
+  shizu: { race: 'automaton', sex: 'f', armor: 'priest', armorCol: 0x3e2440, trim: 0xc9a227, apron: 0xeee6d6, helm: 'maid', hair: 0xe8d8c0, hairStyle: 3, skin: 0xe8dcd0, eyes: 0x40c8a0, weapon: 'assault_rifle', metal: 'white', scale: 0.9 },
   // Crusch Lulu of the Red Eye and Shasryu Shasha of the Green Claw, as their records in sim/npcs.js have them
   crusch: { race: 'lizardman', sex: 'f', armor: 'robe', armorCol: 0x8a2a2a, weapon: 'staff', metal: 'wood', skin: 0xeee8de, eyes: 0xd02020 },
   shasryu: { race: 'lizardman', sex: 'm', armor: 'hide', weapon: 'greatsword', metal: 'iron', scale: 1.15 },

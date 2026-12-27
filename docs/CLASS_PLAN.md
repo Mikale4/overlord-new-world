@@ -165,7 +165,7 @@ damage, and the other 7 are ranged).
 | Warrior | Hand axe, battle axe, greataxe, greatsword, club, warhammer |
 | Knight | Longsword, greatsword, mace, spear; shields |
 | Lancer | Spear, halberd, javelin |
-| Ranger | Short bow, longbow, pistol, musket, whip |
+| Ranger | Short bow, longbow, whip; every gun (pistol, revolver, musket, rifle, shotgun, repeater, assault rifle, hand cannon) |
 | Thief | Dagger, shortsword, kunai, shuriken |
 | Red Mage | Rapier, longsword, longbow, wand |
 | Arcane Mage | Staff, wand, grimoire |
@@ -175,7 +175,7 @@ damage, and the other 7 are ranged).
 | Druid | Staff, scepter, club |
 | Bard | Instruments, war fans |
 | Alchemist | Thrown brews, dagger, wand |
-| Engineer | Warhammer, pistol, musket |
+| Engineer | Warhammer; every gun |
 
 ### Weapons each racial advancement teaches (review: this was missing)
 The race's base teaches only simple weapons: dagger, shortsword, club, staff. Without this table a Skeleton Archer had no bow.
@@ -195,7 +195,7 @@ The race's base teaches only simple weapons: dagger, shortsword, club, staff. Wi
 | Ghost | Wraith: scythe | Poltergeist: kunai, shuriken | Phantom Mage: wand, grimoire |
 | Angel | Angel Knight: longsword, spear, shields | Archangel: scepter, longbow | Guardian Angel: scepter, staff |
 | Fallen Angel | Fallen Archangel: greatsword, scepter | Knight of Ruin: greatsword, scythe | Apostate: mace, scepter |
-| Automaton | War Automaton: greataxe, warhammer | Gunner Frame: pistol, musket | Mage Frame: staff, wand |
+| Automaton | War Automaton: greataxe, warhammer | Gunner Frame: every gun | Mage Frame: staff, wand |
 
 ### A weapon in the wrong hands (the owner agreed)
 Three jobs teach a weapon that uses a stat they do not grow. The fix is Rimuru's rule again, while that job is the main job:

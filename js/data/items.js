@@ -8,6 +8,7 @@ import { defineCanonItems } from './canon_items.js';
 import { defineLegends } from './legends.js';
 import { defineSets } from './sets.js';
 import { NEW_RECIPES, STONE_RECIPES, NEW_KIND_TEXT } from './newgear.js';
+import { NEW_GUNS, GUN_TEXT } from './guns.js';
 import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
 import { AFFIXES, FORGE_SLOTS, FORGED_RE, ESSENCE_RE, groupOf, parseCode, forgeId, forgeParts, essenceId, forgedItem, essenceItem } from './affixes.js';
 
@@ -128,12 +129,14 @@ export const NEW_WEAPONS = {
   orb: { name: 'Crystal Orb', grades: { iron: 'Clouded Orb', steel: 'Crystal Orb', mithril: 'Moonlit Orb', orichalcum: 'Sunfire Orb', adamantite: 'Midnight Orb' }, vis: 'orb', dmg: [2, 5], range: 5, cls: 'simple', dtype: 'arcane', ranged: true, magic: true, matk: 2, price: 120, weight: 1 },
   grimoire: { name: 'Grimoire', grades: { iron: 'Apprentice\'s Grimoire', steel: 'Clasped Grimoire', mithril: 'Silver-leaf Grimoire', orichalcum: 'Gilded Grimoire', adamantite: 'Black Grimoire' }, vis: 'grimoire', dmg: [2, 5], range: 5, cls: 'simple', dtype: 'arcane', ranged: true, magic: true, matk: 2, price: 130, weight: 2 },
   fans: { name: 'War Fans', vis: 'fans', dmg: [4, 8], range: 1, cls: 'martial', dtype: 'slash', crit: 9, critMult: 1.75, two: true, price: 150, weight: 1 },
+  ...NEW_GUNS, // six more kinds of gun (data/guns.js)
 };
 export const WEAPON_STATS = {
   shortsword: ['str'], longsword: ['str'], greatsword: ['str'], halberd: ['str'], battleaxe: ['str'], greataxe: ['str'], spear: ['str'], club: ['str'], warhammer: ['str'],
   katana: ['str', 'dex'], handaxe: ['str', 'dex'], javelin: ['str', 'dex'], mace: ['str', 'wis'], scythe: ['str', 'int'],
   dagger: ['dex'], whip: ['dex'], knuckles: ['dex'], wraps: ['dex'], shortbow: ['dex'], longbow: ['dex'], pistol: ['dex'], musket: ['dex'], kunai: ['dex'], shuriken: ['dex'], rapier: ['dex'],
   staff: ['int', 'wis'], wand: ['int', 'wis'], orb: ['int', 'wis'], scepter: ['wis'], grimoire: ['int'], fans: ['dex', 'cha'],
+  ...Object.fromEntries(Object.keys(NEW_GUNS).map((k) => [k, ['dex']])),
 };
 if (OVERHAUL) {
   Object.assign(WEAPONS, NEW_WEAPONS);
@@ -145,7 +148,7 @@ if (OVERHAUL) {
 }
 // the metals each weapon is made in (crude to adamantite unless listed): no smith makes a katana or a gun of crude iron
 const FROM_IRON = ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'];
-const WEAPON_MATS = { scepter: FROM_IRON, rapier: FROM_IRON, scythe: FROM_IRON, warhammer: FROM_IRON, fans: FROM_IRON, orb: FROM_IRON, grimoire: FROM_IRON, knuckles: ['iron', 'steel', 'mithril'], katana: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], musket: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], pistol: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], shuriken: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], kunai: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'] };
+const WEAPON_MATS = { ...Object.fromEntries(Object.keys(NEW_GUNS).map((k) => [k, FROM_IRON])), scepter: FROM_IRON, rapier: FROM_IRON, scythe: FROM_IRON, warhammer: FROM_IRON, fans: FROM_IRON, orb: FROM_IRON, grimoire: FROM_IRON, knuckles: ['iron', 'steel', 'mithril'], katana: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], musket: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], pistol: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], shuriken: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], kunai: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'] };
 for (const [k, w] of Object.entries(WEAPONS)) {
   w.kind = k;
   const mats = w.noMetal ? ['iron'] : WEAPON_MATS[k] || ['crude', 'iron', 'steel', 'mithril', 'orichalcum', 'adamantite'];
@@ -463,7 +466,7 @@ const KIND_TEXT = {
   kunai: 'A short leaf-bladed throwing knife with a ring at the pommel. Heavier than a shuriken and shorter in reach, it goes in deeper. Thrown at range, with Dexterity.',
   whip: 'A braided leather lash. It cracks two cells away, over an ally\'s shoulder, and a nimble hand uses it with finesse (Str or Dex, the better). The tool of a Beast Tamer.',
 };
-if (OVERHAUL) Object.assign(KIND_TEXT, NEW_KIND_TEXT); // (data/newgear.js)
+if (OVERHAUL) Object.assign(KIND_TEXT, NEW_KIND_TEXT, GUN_TEXT); // (data/newgear.js)
 const MAT_TEXT = {
   crude: 'Crude work: soft, badly tempered iron from a goblin\'s forge or a village smith in a hurry.',
   iron: 'Plain iron, what most soldiers and copper-plate adventurers carry.',

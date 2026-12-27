@@ -19,6 +19,7 @@ import { LEGEND_ABILITIES } from './legends.js';
 import { NEW_GUARD_ABILITIES } from './newlegends.js';
 import { TOMB_ABILITIES, TOMB_STATUS_NAMES, TOMB_STATUS_HELP } from './tombkits.js';
 import { OVERHAUL } from './overhaul.js';
+import { asked } from './guns.js';
 import { GIFT_ABILITIES, GIFT_STATUS_NAMES, GIFT_STATUS_HELP } from './linegifts.js';
 import { FORM_ABILITIES } from './wyrm.js';
 import { KIT_ABILITIES, kitWords, kitLines, OPTIONS, SPARE } from './treekit.js';
@@ -69,7 +70,7 @@ export const ABILITIES = {
   natures_bond: { name: 'Nature\'s Bond', kind: 'passive', school: 'nature', mods: { regen: 0.03, mpRegen: 0.02, resist: { poison: 0.75 } }, desc: 'In battle you regain 3% of your maximum HP (not while festering) and 2% of your maximum MP at the start of each of your turns, and poison deals 25% less damage to you.' },
   bushido: { name: 'Bushido', kind: 'passive', school: 'martial', mods: { mdef: 2, fort: 2, immune: ['fear'] }, desc: 'The warrior\'s code steadies the mind: you cannot be made Afraid, and +2 Magic Defence and +2 Fortitude.' },
   standoff: { name: 'Standoff', kind: 'passive', school: 'martial', mods: { when: 'ranged', standoff: 4 }, desc: 'While you hold a ranged weapon: you start every battle at least 4 cells from the nearest enemy (stepping back as little as that takes, as far as the ground allows), not in their reach. With others on your side to hold the front you start further back: 5 cells with one or two of them, 6 with three or more.' },
-  firearms: { name: 'Firearms Training', kind: 'passive', school: 'martial', mods: { when: 'gun', acc: 6, crit: 5 }, desc: 'While you hold a gun (a musket or pistol): +6 Accuracy and +5% critical-hit chance.' },
+  firearms: { name: 'Firearms Training', kind: 'passive', school: 'martial', mods: { when: 'gun', acc: 6, crit: 5 }, desc: 'While you hold a gun of any kind: +6 Accuracy and +5% critical-hit chance.' },
   alchemical_lore: { name: 'Alchemical Lore', kind: 'passive', school: 'arcane', mods: { matkPct: 0.1, resist: { poison: 0.75, acid: 0.75 } }, desc: 'Years among fumes and acids: poison and acid harm you 25% less, and Spell power (which drives your flasks and draughts) +10%.' },
 
   // --- Martial (fighters, warriors, knights) ---
@@ -683,7 +684,7 @@ export function abilityFacts(id, s = null) {
   if (A.push) f.push(`Knockback ${A.push}`);
   if (A.summon) f.push(A.summon.turns >= 90 ? 'Lasts the whole battle' : `Lasts ${turnsTxt(A.summon.turns)}`);
   const R = A.requires || {};
-  if (R.unarmed || R.weapon) f.push(`Needs ${[R.unarmed && 'bare fists', ...(R.weapon || [])].filter(Boolean).join(' / ')}`);
+  if (R.unarmed || R.weapon) f.push(`Needs ${[R.unarmed && 'bare fists', ...asked(R.weapon || [])].filter(Boolean).join(' / ')}`);
   else if (R.edged) f.push('Needs a melee blade or point');
   else if (R.melee) f.push('Needs a melee weapon');
   if (R.shield) f.push('Needs a shield');

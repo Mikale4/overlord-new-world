@@ -14,6 +14,7 @@ import { cardMesh } from '../render/ttprops.js';
 import { Forms } from '../render/forms.js';
 import { EL, lookOf } from '../data/spellooks.js';
 import { ABILITIES } from '../data/abilities.js';
+import { isGun } from '../data/guns.js';
 
 const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -358,7 +359,7 @@ export class Spectacle {
     const { v, F } = this, L = lookOf(id, ab), E = EL[L.el], rk = L.rank, dir = to.clone().sub(from).normalize(), did = this.gathered === m; this.gathered = null;
     if (id === 'attack') return false;
     if (L.form === 'arrowrain') {
-      const c = v.wpos(e.tx, e.tz), r = (ab.aoe || 0) + 0.7, gun = /gun|pistol|gatling/.test(m.userData.weapon || ''); if (rk >= 3) this.dusk(0.6, 1.5);
+      const c = v.wpos(e.tx, e.tz), r = (ab.aoe || 0) + 0.7, gun = (isGun(m.userData.weapon) || m.userData.weapon === 'gatling'); if (rk >= 3) this.dusk(0.6, 1.5);
       F.circle(c, r, E, 1.2, { kind: 'arcane', seed: L.seed, glow: 0.2 });
       for (let i = 0; i < 3; i++) { v.loose(m, from, up(from, 9).addScaledVector(dir, 3 + i), null); await v.wait(0.05); }
       await v.wait(0.16); F.fall(c, r, 24 + rk * 14, E, { kind: gun ? 'drop' : 'arrow', light: L.el !== 'steel', span: 0.5 }); await v.wait(0.26); v.shake(0.2 + rk * 0.08); F.shock(c, r + 0.5, E, 0.5); if (rk >= 3) F.shell(c, r, E, 0.5, { half: true });

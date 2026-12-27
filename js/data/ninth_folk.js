@@ -58,7 +58,7 @@ export const NINTH_FOLK = [
       ring: 'She bows from the waist, very low, and stays there. "Welcome back. The Pleiades are at your service."' },
     duty: 'The Pleiades guard this floor, and the way up from it. I am the eldest, so the watch rota is mine to keep.' },
   { id: 'cz', folk: 'cz', name: 'CZ2128 Delta', figure: 'automaton', sex: 'f', rank: 4, speed: 2.2, home: 'station',
-    look: { ...PLEIADES, skin: 0xb89a6a, weapon: 'gun', metal: 'steel', scale: 0.9, eyes: 0x60e8a0 },
+    look: { ...PLEIADES, skin: 0xb89a6a, weapon: 'assault_rifle', metal: 'white', scale: 0.9, eyes: 0x60e8a0 },
     drawn: 'Small and still, in the battle maids\' plum and gold, a body of pale bronze with its joints showing, green glass eyes, and a long gun of steel.',
     unknown: [],
     day: [[0, 8, 'station', 'at the station, perfectly still', 'watch'], [8, 14, ['gallery_n', 'master', 'gallery_s'], 'checking the doors along the gallery'],

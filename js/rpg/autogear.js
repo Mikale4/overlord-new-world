@@ -26,6 +26,7 @@ import { charAI, treeTop, TRAITS } from './traits.js';
 import { foldPlan, forgeable } from './forge.js';
 import { SETS, SET_SLOTS } from '../data/sets.js';
 import { OVERHAUL } from '../data/overhaul.js';
+import { suits, isGun, shotWorth, GUN_KINDS } from '../data/guns.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const RARITY = ['common', 'fine', 'rare', 'legend', 'divine', 'world'];
@@ -118,7 +119,7 @@ function armAim(c, A, ids) {
 }
 const armKindOf = (it) => it?.weapon?.kind || (it?.brew ? 'brew' : it?.kind || { Instrument: 'instrument', 'Deck of Cards': 'cards' }[it?.weapon?.name]) || null;
 // (the two lines of a race that go by their weapon: for whoever is trained with it)
-const RACE_ARMS = { ra_skeleton_archer: ['shortbow', 'longbow'], ra_gunner_frame: ['pistol', 'musket'] };
+const RACE_ARMS = { ra_skeleton_archer: ['shortbow', 'longbow'], ra_gunner_frame: GUN_KINDS };
 // The weapons a class fights with: { kinds, needs }: what its base and advancement teach, and, where most of the
 // advancement's blows are made with one kind (a Gunner's shots), that, for its awakening too. null for most of a race's classes: whatever
 // their jobs have trained them with.
@@ -141,10 +142,10 @@ export function aimArms(c, id) {
   }
   return ARMS.get(key);
 }
-const armFits = (arms, id) => { const it = ITEMS[id], W = it?.weapon || {}; return arms.kinds.has(armKindOf(it)) && (!arms.needs.length || arms.needs.some((R) => (R.unarmed && W.unarmed) || R.weapon?.includes(W.vis))); };
+const armFits = (arms, id) => { const it = ITEMS[id], W = it?.weapon || {}; return arms.kinds.has(armKindOf(it)) && (!arms.needs.length || arms.needs.some((R) => (R.unarmed && W.unarmed) || (R.weapon && suits(R.weapon, W.vis)))); };
 export const aimFits = (c, id, item) => { const arms = aimArms(c, id); return !arms || (item ? ITEMS[item]?.type === 'weapon' && armFits(arms, item) : arms.kinds.has('wraps')); };
 // ... their names, for the window ('pistol', 'musket')
-export const aimArmNames = (c, id) => { const arms = aimArms(c, id); return arms ? [...arms.kinds].filter((k) => { const W = WEAPONS[k]; return !arms.needs.length || !W || arms.needs.some((R) => (R.unarmed && W.unarmed) || R.weapon?.includes(W.vis)); }) : []; };
+export const aimArmNames = (c, id) => { const arms = aimArms(c, id); return arms ? [...arms.kinds].filter((k) => { const W = WEAPONS[k]; return !arms.needs.length || !W || arms.needs.some((R) => (R.unarmed && W.unarmed) || (R.weapon && suits(R.weapon, W.vis))); }) : []; };
 const lineOf = (k) => CLASSES[k]?.tree?.root || k;
 const linesOf = (classes) => { const n = {}; for (const [k, l] of Object.entries(classes)) if (CLASSES[k]?.tree?.side !== 'pet') n[lineOf(k)] = (n[lineOf(k)] || 0) + l; return n; };
 const builds = new WeakMap(); // their classes -> { key, build } (a copy with other gear on shares them): worked out again when what they have learned changes
@@ -197,7 +198,7 @@ const lacks = (d, R) => { // (as rpg/combat.js gearNeeds)
   const g = d.weapon.weapon || {};
   if (R.shield && !d.shield) return true;
   if (R.unarmed && g.unarmed) return false;
-  if (R.weapon) return !R.weapon.includes(g.vis);
+  if (R.weapon) return !suits(R.weapon, g.vis);
   if (R.unarmed) return true;
   if (R.melee && d.ranged && !d.both) return true;
   return !!R.edged && !(d.dtype === 'slash' || d.dtype === 'pierce');
@@ -270,8 +271,8 @@ function raceProfile(c, id, B) {
   return BY_POWER[best] || (a === 'wis' ? 'druid' : 'arcanist');
 }
 // Whether most of their blows are shots (an Arcane Archer's, with a bow in hand or not yet).
-const SHOOTS = ['bow', 'crossbow', 'gun', 'pistol'];
-const shoots = (B) => { const l = B.needs.filter((x) => x.p === 'atk'), w = (a) => a.reduce((s, x) => s + x.w, 0); return w(l.filter((x) => x.R?.weapon?.every((v) => SHOOTS.includes(v)))) > w(l) / 2; };
+const SHOOTS = (v) => v === 'bow' || v === 'crossbow' || isGun(v);
+const shoots = (B) => { const l = B.needs.filter((x) => x.p === 'atk'), w = (a) => a.reduce((s, x) => s + x.w, 0); return w(l.filter((x) => x.R?.weapon?.every(SHOOTS))) > w(l) / 2; };
 // The profile's weights bent to the build: whatever else their skills draw on counts by its share beside the main power (a Red
 // Mage's spells beside the rapier, a Shapeshifter's claws beside nature's). A spell caster's blows count for less than
 // their share, for a weapon's numbers run higher than a spell's.
@@ -296,6 +297,7 @@ export function statVector(c, d, held = holdOf(c, d)) {
   const h = CH.hitDamage(d, true), avg = (h[0] + h[1]) / 2 + (d.extra ? d.extra[1] : 0); // World Savior as it has grown
   const hitP = clamp((d.acc - 20) / 100, 0.25, 0.97), critF = 1 + clamp(d.crit, 0, 100) / 100 * Math.max(0, d.critMult - 1);
   let atk = avg * hitP * critF * (1 + 0.5 * ((d.pierce || 0) + (d.ignoreDef || 0)));
+  atk *= shotWorth(d.shot, d.crit); // how a gun fires (data/guns.js)
   for (const h of onHitsOf(d)) atk += h[1] * 10;
   // the class tree's battle passives, from an armour set (rpg/sets.js) or a class: roughly what each comes to in a fight
   const X = d.art || {}, x = (k) => X[k] || 0;

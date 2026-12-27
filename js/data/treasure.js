@@ -15,6 +15,7 @@
 import { dayOf } from '../sim/time.js';
 import { OVERHAUL } from './overhaul.js';
 import { NEW_RANK_STOCK, NEW_FINDS } from './newgear.js';
+import { GUN_FINDS } from './guns.js';
 import { CHEST_SETS } from './setplace.js';
 import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
 import { RELIC_CHESTS, LEGEND_SHOPS, LEGEND_DROPS, LEGEND_DROP_B, LEGEND_DROP_C, legendOf } from './legends.js';
@@ -94,7 +95,7 @@ export const BOSS_GEAR = {
   vampire_bride: { loot: [['bloodthirst', 0.1, 1, 1], ['velvet_masque', 0.12, 1, 1]], steal: 'nightveil' },
   eight_edge: { loot: [['nightveil', 0.4, 1, 1], ['nightshade_stiletto', 0.2, 1, 1]], steal: 'quicksilver_ring' },
 };
-if (OVERHAUL) for (const [mid, [id, p]] of Object.entries(NEW_FINDS)) ((BOSS_GEAR[mid] ||= {}).loot ||= []).push([id, p, 1, 1]); // (data/newgear.js)
+if (OVERHAUL) for (const [mid, [id, p]] of [...Object.entries(NEW_FINDS), ...Object.entries(GUN_FINDS)]) ((BOSS_GEAR[mid] ||= {}).loot ||= []).push([id, p, 1, 1]); // (data/newgear.js)
 // This game's own Legends (data/legends.js): the strongest monsters that come back now and then drop a tier-B Legend,
 // and rarely the same type's tier C (the guardian of that type's World weapon carries the C for certain).
 for (const [mid, kinds] of Object.entries(LEGEND_DROPS)) {

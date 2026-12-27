@@ -253,11 +253,26 @@ function leg(g,p){
 }
 function weapon(g,gun){
   if(gun){
-    g.box(-2,1,-16,2,7,24,steel).box(-1,3,24,1,5,46,black)
-      .box(-2,2,43,2,6,47,steel).box(-1,-5,-1,1,3,2,black)
-      .box(-2,-3,9,2,2,15,fold).box(-2,7,-15,2,8,20,silver);
-    for(let z=-14;z<21;z+=3)g.box(-2,8,z,2,9,z,fold);
-    for(const s of sides)for(let z=6;z<22;z+=4)g.set(s*3,5,z,black);
+    // Her Magic Gun: a firearm out of YGGDRASIL, silvery white with a touch of grey at the front, somewhere between an
+    // assault rifle and a marksman's (as the story has it; its lines here are this game's own)
+    const W=0xe6eaee,WL=0xf8fbff,WD=0xb4bcc6,GR=0x7c8490,DK=0x2a2d34;
+    for(let y=-8;y<=1;y++){const z=Math.round(y*.4);g.box(-1,y,z-3,1,y,z+1,y%3?DK:0x3c4048);}
+    g.box(-2,1,-9,2,8,20,(x,y,z)=>y===8?WL:y===1?WD:Math.abs(x)===2&&y===5&&z>-6?WD:Math.abs(x)===2&&z>12&&y===3?GR:W);
+    g.box(-2,3,3,-2,6,10,DK).box(-3,6,2,-3,6,3,GR);
+    // the stock: a skeleton of a thing, with a cheek rest
+    g.box(-1,6,-28,1,8,-10,(x,y,z)=>y===8?WL:W).box(-1,-3,-29,1,8,-27,(x,y)=>y%2?WD:W).box(-1,-3,-29,1,8,-29,DK);
+    for(let z=-26;z<=-10;z++){const y=Math.round(-2+(z+26)*.24);g.box(-1,y,z,1,y+1,z,WD);}
+    // the magazine, and a second taped beside it
+    for(let y=1;y>=-11;y--){const z=10+Math.round(y*y*.035);g.box(-1,y,z,1,y,z+5,y===-11?GR:y%4===0?WD:W);}
+    // the shroud, its vents, and the long grey barrel with its brake
+    g.box(-2,2,21,2,7,42,(x,y,z)=>y===7?WL:Math.abs(x)===2&&(y===4||y===5)&&z%5<3?DK:z>38?GR:W);
+    g.box(-1,4,43,1,5,58,GR).box(-2,3,58,2,6,64,(x,y,z)=>z%3===0?DK:GR);
+    g.box(-1,-1,30,1,1,33,WD);
+    // the sight: a long glass on a rail, lit green as her eyes
+    g.box(0,9,-6,0,9,36,(x,y,z)=>z%2?DK:GR);
+    for(let z=-4;z<=16;z++){const q=z<0||z>11?2.4:1.6;for(let x=-2;x<=2;x++)for(let y=-2;y<=2;y++)if(Math.hypot(x,y)<=q)g.set(x,12+y,z,z===-4||z===16?0x58e0a0:z===0||z===11?WL:DK);}
+    g.box(0,-2,2,0,-2,9,GR).box(0,-1,9,0,0,9,GR).set(0,-1,4,DK);
+    for(const s of sides)g.box(s*2,6,-4,s*2,7,-3,0xd04858); // her mark, in red
   }else{
     g.box(-1,-24,-1,1,49,1,black);
     for(const s of sides){

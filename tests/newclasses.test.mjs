@@ -111,7 +111,7 @@ test('Gunner: Steady Aim before moving, and Snipe and Deadeye only before moving
   const c = char('gunner', { main: 'musket_iron' });
   assert.ok(CH.passiveBreakdown(c).find((p) => p.id === 'firearms').active);
   c.equip.main = 'shortbow';
-  assert.match(CH.passiveBreakdown(c).find((p) => p.id === 'firearms').why, /musket or pistol/);
+  assert.match(CH.passiveBreakdown(c).find((p) => p.id === 'firearms').why, /holding a gun/);
 });
 
 test('Gunner: Piercing Round hits everyone on its line, allies included', () => {

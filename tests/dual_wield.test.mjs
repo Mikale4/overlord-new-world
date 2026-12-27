@@ -41,7 +41,7 @@ test('which weapons pair up: one-handed melee with melee, a pistol with a pistol
   assert.equal(CH.equipProblem(r, 'shortsword_iron', 'off'), null);
   assert.match(CH.equipProblem(r, 'greatsword_iron', 'off'), /both hands/);
   assert.match(CH.equipProblem(r, 'spear_iron', 'off'), /both hands/);
-  assert.match(CH.equipProblem(r, 'pistol_iron', 'off'), /pistol in the main hand/);
+  assert.match(CH.equipProblem(r, 'pistol_iron', 'off'), /pistol or revolver in the main hand/);
   r.equip.main = 'greatsword_iron';
   assert.match(CH.equipProblem(r, 'dagger_iron', 'off'), /one-handed melee/);
   r.equip.main = null;

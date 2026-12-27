@@ -388,8 +388,26 @@ const SFX = {
   bow(o) { this.tone({ f: 190, f2: 150, type: 'triangle', d: 0.18, g: 0.08, pan: o.pan }); this.noise({ filter: 'highpass', f: 2500, d: 0.06, g: 0.05, pan: o.pan }); },
   arrow(o) { this.noise({ filter: 'bandpass', f: 2600, f2: 1400, q: 3, a: 0.02, d: 0.22, g: 0.05, pan: o.pan }); },
   // black powder: the crack of the charge, a low boom rolling after it, and the hiss of the pan
+  // kind: the newer guns' own voices (data/guns.js)
   gunshot(o) {
     const pan = o.pan, k = o.pistol ? 0.7 : 1;
+    if (o.kind === 'assault_rifle' || o.kind === 'repeater') {
+      const r = o.kind === 'repeater';
+      this.noise({ filter: 'highpass', f: r ? 1800 : 2600, d: 0.035, g: 0.18, pan });
+      this.noise({ filter: 'lowpass', f: 1800, f2: 260, a: 0.002, d: r ? 0.3 : 0.16, g: 0.24, pan, verb: r ? 0.3 : 0.18 });
+      this.tone({ f: r ? 120 : 150, f2: 52, d: 0.12, g: 0.18, pan });
+      if (r) { this.noise({ at: 0.12, filter: 'bandpass', f: 2400, q: 4, d: 0.03, g: 0.06, pan }); this.noise({ at: 0.17, filter: 'bandpass', f: 3200, q: 4, d: 0.03, g: 0.06, pan }); } // the lever, down and up
+      return;
+    }
+    if (o.kind === 'shotgun' || o.kind === 'hand_cannon') {
+      const c = o.kind === 'hand_cannon';
+      this.noise({ filter: 'highpass', f: 1600, d: 0.06, g: 0.2, pan });
+      this.noise({ filter: 'lowpass', f: c ? 700 : 1100, f2: 90, a: 0.004, d: c ? 1 : 0.65, g: 0.42, pan, verb: 0.45 });
+      this.tone({ f: c ? 62 : 80, f2: 26, d: c ? 0.6 : 0.4, g: 0.32, pan });
+      if (!c) this.noise({ at: 0.34, filter: 'bandpass', f: 1500, q: 3, d: 0.05, g: 0.05, pan });
+      return;
+    }
+    if (o.kind === 'rifle') { this.noise({ filter: 'highpass', f: 3000, d: 0.04, g: 0.26, pan }); this.noise({ at: 0.05, filter: 'lowpass', f: 900, f2: 140, a: 0.02, d: 1.1, g: 0.16, pan, verb: 0.6 }); this.tone({ f: 110, f2: 40, d: 0.25, g: 0.2, pan }); return; }
     this.noise({ filter: 'highpass', f: 2200, d: 0.05, g: 0.22 * k, pan });
     this.noise({ filter: 'lowpass', f: 1400, f2: 180, a: 0.003, d: 0.55 * k, g: 0.32 * k, pan, verb: 0.35 });
     this.tone({ f: 95, f2: 38, d: 0.3, g: 0.22 * k, pan });

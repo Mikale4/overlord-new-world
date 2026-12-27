@@ -127,6 +127,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Six new kinds of gun (#429, first part).** The owner: "There should be many more new gun types in the game too, because Delta's
+  signature gun in the anime/light novel definitely isn't a pistol nor is it a musket." Data, named guns, shelves, recipes and finds
+  in js/data/guns.js; shapes in js/render/guns.js; the rules are `gunOf`/`burstOf`/`gunAfter` in js/rpg/combat.js. The README's
+  "Guns" table says what each does. A skill that needs `gun` takes any of them (`suits`). CZ Delta's row has `gun: 'assault_rifle'`.
+  Tests: tests/guns.test.mjs. **Still to come for guns:** three Legends and a World weapon for each new kind (the owner's rule in #272).
 - **Foresight's redrawn figures, checked and mended (#430).** The owner: "Chatgpt Astra finished up making new redesigns for the
   Foresight group so do the same audit for them as youve done with all the other redesigns Astra has done." js/render/foresight.js:
   `rightHanded(R)` last (they fought left-handed, the bow in the wrong hand); Arche's staff through `holdPole` (it hung in the air

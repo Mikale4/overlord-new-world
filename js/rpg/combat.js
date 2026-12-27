@@ -48,6 +48,7 @@ const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow',
 // What it costs in experience to cast a spell paid for in experience (Wish Upon a Star): a share of the next level.
 export const xpCostOf = (c, ab) => (ab?.xpCost && c ? Math.round(xpToNext(totalLevel(c) + (c.pendingLevels || 0)) * ab.xpCost) : 0);
 const MIND = new Set(['charm', 'fear', 'sleep']);
+const SHARES = new Set(['def_down', 'def_up', 'mdef_down', 'mdef_up']); // statuses whose value is a share of a defence (attackCalc)
 // A Bard's odds (landOdds): Presence against Magic Defence × over; each point past it is 1/per of the listed chance,
 // the multiplier kept between lo and hi, and the chance never past cap.
 export const BARD_ODDS = { over: 1.5, per: 50, lo: 0.35, hi: 1.5, cap: 0.95 };
@@ -2170,6 +2171,7 @@ export class Battle {
       if (!this.rng.chance(c)) { if (!ab?.quiet) this.emit({ type: 'resist', uid: t.uid, text: `${t.name} resists.` }); return false; }
     }
     value = this.statusAmount(src, value);
+    if (value == null && SHARES.has(id)) value = 0.2; // (a share of Defence with none written would make every blow after it no number at all)
     // a virtuoso's songs ring on a turn longer; a spirit-bound shaman's curses cling a turn longer
     if (ab?.school === 'song' && src.traits?.has('virtuoso') && !BAD.has(id)) turns += 1;
     if (ab?.school === 'spirit' && src.traits?.has('spiritbound') && BAD.has(id)) turns += 1;

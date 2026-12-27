@@ -97,7 +97,7 @@ import { battleFxOptions } from './battlecine.js';
 import { ttFx } from '../render/ttprops.js';
 import { TTNight } from './ttnight.js';
 import * as HU from './hunter.js';
-import { spawnHellsing, HS_ID } from '../sim/hellsing.js';
+import { spawnHellsing, HS_ID, pendantOn } from '../sim/hellsing.js';
 import { meetHellsing } from '../cine/scenes/hunter.js';
 import { SIG_OPTS } from '../render/signature.js';
 import { BODY_OPTS } from '../render/evolve.js';
@@ -953,6 +953,8 @@ export class Game {
     const moved = MOV.moveSave(S);
     // and what their classes teach now that they did not when the levels were taken (the same place)
     const filled = MOV.fillSave(S);
+    // Hellsing's pendant was worn in no slot at all (sim/hellsing.js pendantOn): round his neck now, or in the pack if there is no room
+    { const n = S.npcs?.hellsing, mine = S.companions?.hellsing, back = [pendantOn(mine), pendantOn(n?.traveler), pendantOn(n?.fellowBuild)].find(Boolean); if (back) CH.invAdd(S.inv, back, 1); }
     // Trap Trick's black cat came with Cat's Paw (data/trick.js): one still out on her own nights has her levels taken again
     // along her road as it is now, once (sim/traptrick.js catTrapTrick); one with you keeps hers, and is told of it
     if (!S.coop || this.coop?.host) catTrapTrick(S.npcs?.trap_trick);

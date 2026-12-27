@@ -127,6 +127,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Hellsing's pendant and his Judgment Round (#436).** Found while testing his builds ("what's the best build for
+  hellsing?"). The Pendant of the Last Dawn was worn under `equip.acc`, which is no slot: it kept the Thirst off him, but
+  its magic defence and regeneration never counted and it could not be seen or taken off. It is in `acc1` now, and older
+  saves are mended on loading (`pendantOn`, js/sim/hellsing.js; back in the pack if both trinket slots are taken). The
+  pistols' Judgment Round lowered Defense by no number at all, and every blow on that foe afterwards came to NaN: it is
+  25% now, and `applyStatus` never lets a share of a defence go by without a number (`SHARES`, js/rpg/combat.js).
 - **Hellsing after ChatGPT Astra's touches: the audit (#435).** The owner: "I let Astra do some touches on Helsing's model. So I want you to do the
   same audit that you've always done for Astra's model redesigns on Helsing." Kept: the shorter chin, the closed collar, no hat or
   glasses in Eclipse Form, fire off his shoulders. Mended in js/render/hellsing.js: the flat box his head was without the hat (`crest`

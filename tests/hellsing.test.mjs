@@ -6,7 +6,7 @@ globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {}
 await import('../js/world/world.js');
 const { Battle, unitFromMonster, unitFromChar } = await import('../js/rpg/combat.js');
 const CH = await import('../js/rpg/character.js');
-const { buildHellsing } = await import('../js/sim/hellsing.js');
+const { buildHellsing, pendantOn } = await import('../js/sim/hellsing.js');
 const { buildTrapTrick } = await import('../js/sim/traptrick.js');
 const H = await import('../js/data/hellsing.js');
 const { ABILITIES } = await import('../js/data/abilities.js');
@@ -79,7 +79,7 @@ test('Eclipse Form: faster and crueller, three arts turn into others, it burns h
 test('the Thirst afterwards takes the nearest, friend or foe, unless the pendant is on him', () => {
   for (const [acc, turned] of [[null, true], ['last_dawn', false]]) {
     const pal = unitFromMonster('ogre', 'ally', { lvl: 50, uid: 'pal' });
-    const { b, u } = fight(man(95, { acc }), [['ogre', 60, 13, 14]], { allies: [pal] }); pal.x = 5; pal.z = 8;
+    const { b, u } = fight(man(95, { acc1: acc }), [['ogre', 60, 13, 14]], { allies: [pal] }); pal.x = 5; pal.z = 8;
     u.thirst = true; b.hsStartTurn(u);
     assert.equal(has(u, 'charm'), turned, String(acc)); assert.equal(u.thirst, false);
   }
@@ -172,4 +172,22 @@ test('Eclipse swaps the hat and glasses for the burning gaze and restores them a
   const box = (m) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox; }, [down] = eclipse.calm, crest = eclipse.wild[2];
   assert.ok(box(down).min.y >= 0, 'nothing of it below his chin');
   assert.ok(box(crest).max.z > .2 && box(crest).min.z < -.35, 'a fringe before, and blown back behind');
+});
+
+test('the Pendant of the Last Dawn hangs in a real slot, and one from an older save is put there', () => {
+  const c = buildHellsing(70), bare = structuredClone(c); bare.equip.acc1 = null;
+  assert.equal(c.equip.acc1, 'last_dawn'); assert.ok(!('acc' in c.equip));
+  assert.ok(CH.derived(c).mdef > CH.derived(bare).mdef && CH.derived(c).regen > CH.derived(bare).regen, 'what it gives him counts');
+  const old = (acc1, acc2) => { const o = buildHellsing(70); Object.assign(o.equip, { acc: 'last_dawn', acc1, acc2 }); return o; };
+  const a = old(null, null); assert.equal(pendantOn(a), null); assert.equal(a.equip.acc1, 'last_dawn'); assert.ok(!('acc' in a.equip));
+  const b = old('ring_protection', null); assert.equal(pendantOn(b), null); assert.deepEqual([b.equip.acc1, b.equip.acc2], ['ring_protection', 'last_dawn']);
+  const d = old('ring_protection', 'ring_health'); assert.equal(pendantOn(d), 'last_dawn', 'no room: it comes back'); assert.equal(pendantOn(d), null, 'once');
+});
+
+test('whatever takes a share of a defence says how much of it: no blow comes to no number at all', () => {
+  const shares = new Set(['def_down', 'def_up', 'mdef_down', 'mdef_up']);
+  for (const [id, A] of Object.entries(ABILITIES)) for (const [sid, , , v] of A.status || []) if (shares.has(sid)) assert.ok(v != null, `${id}: ${sid}`);
+  const { b, u, e: [foe] } = fight(man(95, { main: 'mercy_and_judgment' }), [['ogre', 60, 8, 8]], { tough: 50 });
+  b.applyStatus(u, foe, 'def_down', 9, 3, undefined, { superTier: true }); assert.equal(foe.statuses.find((s) => s.id === 'def_down').value, 0.2);
+  const c = b.attackCalc(u, foe, ABILITIES.attack); assert.ok(Number.isFinite(c.lo) && Number.isFinite(c.hi));
 });

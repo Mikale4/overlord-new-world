@@ -52,7 +52,7 @@ export const HELLSING_ABILITIES = {
 export const HELLSING_ARTS = {
   goodnight: { school: 'martial', name: 'Goodnight From Betsy', kind: 'ranged', sp: 10, cd: 4, range: 2, power: 2.4, dtype: 'holy', target: 'enemy', vs: { undead: 1.4 }, push: 2, status: [['stun', 0.45, 1]], desc: 'Every pellet she has, from close enough to be rude: a holy shot at 240% within 2 cells, 40% more to the undead. It throws the foe back 2 cells, and 45% of the time Stuns them for a turn.' },
   mercy_round: { school: 'martial', name: 'Mercy Round', kind: 'ranged', sp: 5, cd: 3, range: 5, power: 1.1, dtype: 'holy', target: 'enemy', status: [['fester', 1, 3], ['slow', 0.8, 2], ['silence', 0.5, 2]], desc: 'From the left hand, one round of blessed silver packed with garlic and salt: a holy shot at 110%. For 3 turns the wound will not close (Festering); 80% Slowed and 50% Silenced for 2 turns.' },
-  judgment_round: { school: 'martial', name: 'Judgment Round', kind: 'ranged', sp: 8, cd: 3, range: 5, aoe: 1, power: 1.45, dtype: 'fire', target: 'enemy', status: [['burn', 0.8, 3, 'best0.1'], ['def_down', 0.7, 3]], desc: 'From the right hand, one round of white phosphorus in a silver jacket. It goes off where it lands: 145% as fire to the foe and everyone within 1 cell of them, 80% Burning and 70% with their Defense down, both for 3 turns.' },
+  judgment_round: { school: 'martial', name: 'Judgment Round', kind: 'ranged', sp: 8, cd: 3, range: 5, aoe: 1, power: 1.45, dtype: 'fire', target: 'enemy', status: [['burn', 0.8, 3, 'best0.1'], ['def_down', 0.7, 3, 0.25]], desc: 'From the right hand, one round of white phosphorus in a silver jacket. It goes off where it lands: 145% as fire to the foe and everyone within 1 cell of them, 80% Burning and 70% with 25% less Defense, both for 3 turns.' },
   last_rites: { school: 'martial', name: 'Last Rites', kind: 'melee', sp: 10, cd: 4, range: 1, power: 1.9, dtype: 'holy', target: 'enemy', vs: { undead: 1.4 }, execute: 0.2, status: [['fester', 1, 3]], desc: 'Absolution, in both hands, and a short prayer: a holy cut at 190%, 40% more to the undead, that leaves the wound Festering for 3 turns. A foe left under 20% HP, bosses excepted, does not get up from it.' },
   penance: { school: 'martial', name: 'Penance', kind: 'ranged', sp: 7, cd: 4, range: 5, power: 0.9, dtype: 'holy', target: 'enemy', vs: { undead: 1.3, demon: 1.3 }, status: [['root', 0.95, 2], ['silence', 0.7, 2], ['atk_down', 0.8, 2, 0.25]], desc: 'The chains go round one foe up to 5 cells away and are pulled tight: a holy blow at 90%, 30% more to undead and demons; 95% Rooted, 70% Silenced and 80% with 25% less attack, all for 2 turns.' },
 };
@@ -78,7 +78,7 @@ export const hellsingGear = (W) => ({
     value: 30000, weight: 1, vis: { helm: 'none' }, desc: 'A wide black hat with a red band and a silver cross, and the round red glasses that go with it. They take the glare off holy light, off snow, and off people who want to know what colour his eyes are.' },
 });
 // what he goes about in
-export const HELLSING_KIT = { main: 'betsy', head: 'hunters_hat', body: 'mourning_coat', acc: 'last_dawn' };
+export const HELLSING_KIT = { main: 'betsy', head: 'hunters_hat', body: 'mourning_coat', acc1: 'last_dawn' };
 // the others he carries, for whoever travels with him to put in his hands
 export const HELLSING_SPARE = ['mercy_and_judgment', 'absolution', 'chains_of_penance'];
 

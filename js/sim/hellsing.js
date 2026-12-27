@@ -49,6 +49,19 @@ export function buildHellsing(L = HS_LEVEL) {
   CH.restore(c);
   return c;
 }
+// He used to come with the Pendant of the Last Dawn under "acc", which is no slot of anybody's (character.js SLOTS): it
+// kept the Thirst off him, but its defence and its regeneration never counted, and nobody could see it on him or take it
+// off. It goes round his neck; if both of his trinket slots are taken by now, it comes back to be put away.
+export function pendantOn(c) {
+  const id = c?.equip?.acc;
+  if (!c?.equip || !('acc' in c.equip)) return null;
+  delete c.equip.acc;
+  if (!id) return null;
+  const slot = ['acc1', 'acc2'].find((s) => !c.equip[s]);
+  if (!slot) return id;
+  c.equip[slot] = id;
+  return null;
+}
 export const firstStop = (S) => HOME_STOPS[new RNG(hashStr('hellsing:start:' + (S.created ?? S.seed ?? 0))).int(0, HOME_STOPS.length - 1)];
 export function spawnHellsing(S) {
   if (S.npcs[HS_ID]) return S.npcs[HS_ID];

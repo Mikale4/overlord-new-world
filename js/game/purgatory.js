@@ -8,6 +8,7 @@
 // tree. Nothing of the rules changes: this only draws. All of it is made here, voxel by voxel, and is this game's own.
 //
 // The way it is hung above the world, and what the battle view calls, are game/domain.js's (WonderDomain).
+import { stoneField, flames } from '../render/purgatoryStone.js';
 import { createPull } from '../render/purgatoryPull.js';
 import { portal } from '../render/purgatoryPortal.js';
 import { THREE } from '../render/renderer.js';
@@ -18,7 +19,7 @@ import { EL } from '../data/spellooks.js';
 import { WonderDomain, boardOf, around, openSide, ease, LIFT } from './domain.js';
 
 const H = VX.hash3, glow = VX.glow;
-const FLAG = [0x4a4246, 0x383238], SIDE = 0x1c1619, IRON = 0x2e2b33;
+const IRON = 0x2e2b33;
 const EMBER = glow(0xff6a1c), HOT = glow(0xffc25a);
 
 // ------------------------------------------------------------------------------------------ the pieces, made once
@@ -78,14 +79,6 @@ const PIECES = {
 };
 export const kit = () => (KIT ||= Object.fromEntries(Object.entries(PIECES).map(([k, [s, make]]) => [k, grid(s, make)])));
 
-// cracks with the fire under them, laid over some of the flags
-function crackTexture(seed) {
-  const N = 48, c = document.createElement('canvas'); c.width = c.height = N;
-  const x = c.getContext('2d');
-  for (let i = 0; i < 3; i++) { let px = H(i, seed, 1) * N, py = H(i, seed, 2) * N, a = H(i, seed, 3) * 6.28; for (let k = 0; k < 34; k++) { a += (H(k, i, seed) - 0.5) * 1.3; px += Math.cos(a) * 1.3; py += Math.sin(a) * 1.3; x.fillStyle = k % 5 ? '#e0521a' : '#ffb84a'; x.fillRect(Math.round(px), Math.round(py), k < 14 ? 2 : 1, k < 14 ? 2 : 1); } }
-  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 // the moon there, and what is in front of it
 function moonTexture() {
   const N = 128, c = document.createElement('canvas'); c.width = c.height = N;
@@ -234,6 +227,7 @@ export class PurgatoryDomain extends WonderDomain {
     this.on = true; this.B = B; this.floor = B.low - 0.55 + LIFT; this.place ||= kit();
     this.R = Math.hypot(G.w, G.h) / 2; this.t = 0; this.toll = 0; this.own = [];
     this.root = new THREE.Group(); this.root.name = 'purgatory'; this.root.position.set(G.ox + G.w / 2, this.floor, G.oz + G.h / 2);
+    this.crust = stoneField(G, this.own);
     this.plain(this.root); scene.add(this.root);
     this.buildBoard(B, G);
     this.shift(LIFT);
@@ -267,7 +261,7 @@ export class PurgatoryDomain extends WonderDomain {
     const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), w = Math.abs(z - river(x)); pos.setY(i, lie(x, z)); c.setHex(w < 7 ? 0x3a201a : H(i, 1, 1) < 0.3 ? 0x4c4446 : 0x3e383b).multiplyScalar(0.85 + H(i, 2, 2) * 0.3); col.set([c.r, c.g, c.b], i * 3); }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); own.push(geo, mat); root.add(new THREE.Mesh(geo, mat));
+    own.push(geo); root.add(new THREE.Mesh(geo, this.crust.stone));
     // the river
     const rg = new THREE.PlaneGeometry(260, 7, 130, 1); rg.rotateX(-Math.PI / 2);
     for (let i = 0; i < rg.attributes.position.count; i++) rg.attributes.position.setZ(i, rg.attributes.position.getZ(i) + river(rg.attributes.position.getX(i)));
@@ -309,19 +303,38 @@ export class PurgatoryDomain extends WonderDomain {
     const lit = (o) => new THREE.MeshLambertMaterial(o), M = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     const base = this.floor - 0.2, X = (c) => G.ox + c.x + 0.5, Z = (c) => G.oz + c.z + 0.5, Y = (c) => c.y + LIFT;
     const inst = (geo, mat, list, put, colour) => {
-      this.own.push(geo, mat); if (!list.length) return;
+      this.own.push(geo); if (mat !== this.crust.stone) this.own.push(mat); if (!list.length) return;
       const im = new THREE.InstancedMesh(geo, mat, list.length);
-      list.forEach((c, i) => { put(c); im.setMatrixAt(i, M); if (colour) im.setColorAt(i, col.setHex(colour(c))); });
+      list.forEach((c, i) => { put(c, i); im.setMatrixAt(i, M); if (colour) im.setColorAt(i, col.setHex(colour(c))); });
       im.frustumCulled = false; g.add(im);
     };
     const all = [...B.cells, ...B.hedges];
-    inst(new THREE.BoxGeometry(1, 1, 1), lit({}), all, (c) => { const h = Y(c) - 0.05 - base; M.makeScale(1, h, 1); M.setPosition(X(c), base + h / 2, Z(c)); }, () => SIDE);
-    // the flags: each a little out of true, and the odd one with fire under it
-    inst(new THREE.BoxGeometry(0.95, 0.06, 0.95), lit({}), B.cells, (c) => { M.makeRotationY((H(c.x, c.z, 3) - 0.5) * 0.05); M.setPosition(X(c), Y(c) - 0.03, Z(c)); }, (c) => { const k = 0.86 + H(c.x, c.z, 4) * 0.3, f = FLAG[c.dark ? 1 : 0]; return ((Math.min(255, (f >> 16) * k) << 16) | (Math.min(255, ((f >> 8) & 255) * k) << 8) | Math.min(255, (f & 255) * k)); });
-    for (let n = 0; n < 3; n++) { const map = crackTexture(n + 3), geo = new THREE.PlaneGeometry(0.94, 0.94); geo.rotateX(-Math.PI / 2); this.own.push(map); inst(geo, new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.4 }), B.cells.filter((c) => H(c.x, c.z, 5) < 0.2 && Math.floor(H(c.x, c.z, 6) * 3) === n), (c) => { M.makeRotationY(Math.floor(H(c.x, c.z, 7) * 4) * Math.PI / 2); M.setPosition(X(c), Y(c) + 0.006, Z(c)); }); }
-    // a kerb of black iron round the lot
-    const x0 = G.ox - 0.16, x1 = G.ox + G.w + 0.16, z0 = G.oz - 0.16, z1 = G.oz + G.h + 0.16, eh = B.low + LIFT - 0.1 - base;
-    inst(new THREE.BoxGeometry(1, 1, 1), lit({ color: IRON }), [[(x0 + x1) / 2, z0, x1 - x0 + 0.32, 0.32], [(x0 + x1) / 2, z1, x1 - x0 + 0.32, 0.32], [x0, (z0 + z1) / 2, 0.32, z1 - z0], [x1, (z0 + z1) / 2, 0.32, z1 - z0]], ([x, z, w, d]) => { M.makeScale(w, eh, d); M.setPosition(x, base + eh / 2, z); });
+    const {stone, time, vents} = this.crust;
+    inst(new THREE.BoxGeometry(1, 1, 1), stone, all, c => {
+      const h = Y(c) - base;
+      M.makeScale(1, h, 1); M.setPosition(X(c), base + h / 2, Z(c));
+    });
+    const heights = new Map(all.map(c => [c.z * G.w + c.x, Y(c)]));
+    const outside = (x,z) => Math.abs(x) >= G.w/2 || Math.abs(z) >= G.h/2;
+    const fires = vents.filter(([x,z]) => Math.abs(x)<G.w/2+6 && Math.abs(z)<G.h/2+6);
+    inst(new THREE.PlaneGeometry(), flames(time), fires.flatMap(v => [v,v]), ([x,z,k], i) => {
+      const y = outside(x,z) ? this.floor + this.lie(x,z) : heights.get(Math.floor(z+G.h/2)*G.w + Math.floor(x+G.w/2));
+      const h = (.18 + .42*k)*(outside(x,z) ? 2 : 1);
+      M.makeRotationY(i*Math.PI/2 + k).scale(new THREE.Vector3(h*.8,h,1));
+      M.setPosition(this.root.position.x+x,y+h*.47,this.root.position.z+z);
+    });
+    // Broken basalt spires along the lip, clear of the playable cells.
+    const shards = [];
+    for (let i=0;i<2*(G.w+G.h);i++) {
+      const x = (H(i,4,1)-.5)*G.w, z = (H(i,4,2)-.5)*G.h;
+      const sign = i%4<2 ? 1 : -1, d = .55+H(i,4,3)*3;
+      shards.push(i%2 ? [x,sign*(G.h/2+d)] : [sign*(G.w/2+d),z]);
+    }
+    inst(new THREE.DodecahedronGeometry(1), lit({flatShading:true}), shards, ([x,z],i) => {
+      const h = .2 + H(i,3,5)**3 * (z>0 ? .8 : 1.8);
+      M.makeRotationZ(H(i,3,6)-.5).scale(new THREE.Vector3(.25+h*.35,h,.25+h*.33));
+      M.setPosition(this.root.position.x+x,this.floor+this.lie(x,z),this.root.position.z+z);
+    }, () => 0x211c21);
     const by = {}; for (const c of B.hedges) (by[graveAt(c.x, c.z)] ||= []).push(c);
     // (a stone faces the open ground beside it)
     const face = (c) => { for (const [dx, dz, a] of [[0, 1, 0], [1, 0, Math.PI / 2], [0, -1, Math.PI], [-1, 0, -Math.PI / 2]]) { const x = c.x + dx, z = c.z + dz; if (x >= 0 && z >= 0 && x < G.w && z < G.h && !G.blocked[z * G.w + x]) return a; } return 0; };
@@ -330,7 +343,7 @@ export class PurgatoryDomain extends WonderDomain {
   }
   step(dt, force) {
     if (!this.on || !this.root) return;
-    const v = this.v; this.t += dt;
+    const v = this.v; this.t += dt; this.crust.time.value = this.t;
     for (const h of this.hung) { h.g.rotation.x = Math.sin(this.t * h.f + h.p) * 0.02; h.g.rotation.z = Math.cos(this.t * h.f * 0.8 + h.p) * 0.02; }
     this.flow.offset.x = this.t * -0.02;
     if (this.toll > 0) this.toll = Math.max(0, this.toll - dt * 0.16);
@@ -347,6 +360,6 @@ export class PurgatoryDomain extends WonderDomain {
     r.away = false; r.scenery = null; this.v.lift = 0;
     for (const g of [this.root, this.board]) if (g) { r.scene.remove(g); g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); }
     for (const o of this.own || []) o.dispose?.(); // (the pieces themselves are kept for the next time)
-    this.root = this.board = this.own = null; this.hung = []; this.queue = [];
+    this.crust = this.root = this.board = this.own = null; this.hung = []; this.queue = [];
   }
 }

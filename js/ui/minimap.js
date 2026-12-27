@@ -25,6 +25,7 @@ import { fmtHour } from '../sim/time.js';
 import { cineTargets } from '../cine/world.js';
 import { placeAt as mentorPlaceAt, markOf } from '../sim/mentors.js';
 import { groundAt } from '../data/mentors.js';
+import { waitMap } from '../rpg/horses.js';
 
 const CS = 32;
 const rgb = (hex) => { const v = parseInt(String(hex || '#000').slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
@@ -327,7 +328,7 @@ export class MiniMap {
       if (Math.hypot(sx - r, sz - r) > r - 6) { ctx.save(); ctx.translate(r + Math.cos(a) * (r - 9), r + Math.sin(a) * (r - 9)); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-5, -6); ctx.lineTo(-2.5, 0); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fillStyle = '#ffd24a'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#000'; ctx.stroke(); ctx.restore(); }
     }
     // your horse, where you left it (rpg/horses.js): a brown diamond, or an arrow at the rim
-    const hw = !g.city && S.horse?.wait;
+    const hw = S.horse?.wait && waitMap(S.horse) === g.mapKey() ? S.horse.wait : null;
     if (hw) {
       const [sx, sz] = scr(hw.x, hw.z), d = Math.hypot(sx - r, sz - r);
       ctx.fillStyle = '#c08a4a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.2;

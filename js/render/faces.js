@@ -11,7 +11,7 @@ const FPS = 24;
 let R = null;
 
 // Draw make() (a figure: entities.modelForChar of a character) in canvas, alive. seed: anything that tells one
-// character from another (its mark), so each looks about in its own way. False when this device can't draw it.
+// character from another (its mark), so each looks about in its own way. o.whole: all of it from the side (a horse). False when this device can't draw it.
 // o.still: a name for a still picture instead (a long list's faces, the Ranked Ladder's board): drawn once, when it
 // first comes into view, and kept by that name, so the next time it is put up at once and costs nothing.
 const STILLS = new Map(), STILLS_MAX = 400;
@@ -31,7 +31,7 @@ export function addFace(canvas, make, seed = '', o = {}) {
   let h = 2166136261;
   for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
-  R.list.push({ px, body: !!o.body, cv: canvas, ctx, make, rnd, model: null, failed: false, t: rnd() * 3, next: 0.6 + rnd() * 1.5, cur: { x: 0, y: 0, z: 0 }, tgt: { x: 0, y: 0, z: 0 }, nod: 0, side: rnd() < 0.5 ? -1 : 1, still: o.still || null });
+  R.list.push({ px, body: !!o.body, whole: !!o.whole, cv: canvas, ctx, make, rnd, model: null, failed: false, t: rnd() * 3, next: 0.6 + rnd() * 1.5, cur: { x: 0, y: 0, z: 0 }, tgt: { x: 0, y: 0, z: 0 }, nod: 0, side: rnd() < 0.5 ? -1 : 1, still: o.still || null });
   return true;
 }
 
@@ -108,6 +108,13 @@ function frameBust(e) {
   m.rotation.y = 0.28 * e.side;
   animate(m, 0.01, 'idle');
   m.updateMatrixWorld(true);
+  if (e.whole) {
+    m.rotation.y = 0.95; m.updateMatrixWorld(true);
+    box.setFromObject(m.userData.rig?.body || m); box.getCenter(v); box.getSize(size);
+    const d = (Math.max(size.y, size.x) * 0.53) / Math.tan(THREE.MathUtils.degToRad(12));
+    e.aim = v.clone(); e.eye = new THREE.Vector3(v.x, v.y + d * 0.12, v.z + d);
+    return;
+  }
   if (e.body && rig?.head && rig.kind !== 'gel' && rig.kind !== 'static') {
     // (o.body) the figure from the knee up, with room for its horns and wings
     box.setFromObject(m); box.getSize(size);

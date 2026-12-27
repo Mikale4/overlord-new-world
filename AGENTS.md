@@ -127,6 +127,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **More kinds of horses, that come with you to every land, and names of your own (#427).** Owner: "add a variety of more
+  horses to the game and allow horses to come along into other nations and other non-borderlands areas in the game. Allow the
+  player to be able to rename their horse when purchased." js/rpg/horses.js has fifteen kinds, each with a `variant` (its figure,
+  render/beasts.js) and most with a `trait` that is a field the code reads (fodder, deep, carry, quiet, unseen, wound, lameDays,
+  keeps, road, town, mends, beasts). Variants 0-3 are the old ones, and only those are drawn from a seed (`HORSE_SEEDED`), so
+  teams and strangers' horses are as they were. `STABLES`/`stockAt(region, flags)` say what is sold where; `Game.cityStable()`
+  finds open ground by the coach yard for the ones tethered abroad. **Every way onto another map** calls `horseLeaves()` on the
+  old map and `horseLands(came)` on the new; `horse.wait` has `m`, the map it stands on (`Game.mapKey()`; none = the borderlands).
+  A new kind of map needs both calls. Tied behind the coach or a wagon: `wait.tow`. In co-op others see it on the same map only
+  (`hw.m`). Pace on the long road: `HR.roadPace`.
 - **Super-tier magic has a casting time, and enough damage breaks it (#426).** Owner: "yes, add the casting time and let
   damage interrupt it, but it has to be a certain about of damage, like a threshold to be met before interupting it". New
   js/rpg/supercast.js (`SuperCast`, mixed into Battle): `u.casting = { id, tx, tz, tuid, need, took, began }`; begun in actNow

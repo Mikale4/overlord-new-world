@@ -15,6 +15,9 @@ const { buildRoster, resolveAnchor } = await import('../js/sim/npcs.js');
 const { DAY, HOUR, hourOf } = await import('../js/sim/time.js');
 const { ROADS, settlementAt, heightAt } = await import('../js/world/geo.js');
 const { STABLE } = await import('../js/world/structures.js');
+const EST = await import('../js/rpg/estate.js');
+const { TTGenerator, TT_PLACES, TT_Y } = await import('../js/world/thistlewick.js');
+const { roadConf: roadConfOf, fromUV } = await import('../js/world/longroad.js');
 
 let world = null;
 function makeGame() {
@@ -50,9 +53,13 @@ test('horses: faster than running in the open, a trot in town; hunger and wounds
   assert.ok(h.name && h.variant === HR.HORSES.palfrey.variant && h.wait === null);
   assert.equal(HR.rideSpeed(h, false), 1.9);
   assert.equal(HR.rideSpeed(h, true), HR.TOWN_PACE, 'a canter in the streets');
-  // the faster the horse, the dearer
-  const ks = Object.keys(HR.HORSES);
-  for (let i = 1; i < ks.length; i++) assert.ok(HR.HORSES[ks[i]].speed > HR.HORSES[ks[i - 1]].speed && HR.HORSES[ks[i]].price > HR.HORSES[ks[i - 1]].price);
+  // the faster the horse, the dearer; a horse that is not quicker than a cheaper one does something else beside its pace
+  const ks = Object.keys(HR.HORSES), H = HR.HORSES;
+  for (let i = 1; i < ks.length; i++) {
+    assert.ok(H[ks[i]].price > H[ks[i - 1]].price, 'listed cheapest first');
+    if (ks.slice(0, i).some((k) => H[k].speed >= H[ks[i]].speed)) assert.ok(H[ks[i]].trait, `${ks[i]} is slower than a cheaper horse, so it has a trait`);
+  }
+  assert.equal(new Set(ks.map((k) => H[k].variant)).size, ks.length, 'each kind has its own look');
   // fodder at dawn; none paid, it goes hungry and slows, and recovers when fed
   S.coin = 2;
   assert.match(HR.daily(S), /could not pay/);
@@ -210,7 +217,7 @@ test('your horse goes where the game takes you (an event you hurry to, a scene),
   horseEnt(g); g.mount(); g.updateRiding();
   const last2 = { ...g.lastRide };
   g.mapSwap = true; g.placePlayer({ x: 610, z: 500 }); g.updateRiding();
-  assert.deepEqual(S.horse.wait, last2, 'not onto another map');
+  assert.deepEqual(S.horse.wait, last2, 'nor onto another map it did not come to');
 });
 
 test('robbers who beat you take your horse; the stable treats a wound and fetches a horse left far away', () => {
@@ -490,4 +497,210 @@ test('Teleportation takes your horse along: ridden you arrive in the saddle, tie
   const r3 = cast();
   assert.deepEqual(S.horse.wait, { x: 300, y: 30, z: 300 });
   assert.doesNotMatch(r3.msg, /comes through/);
+});
+
+// ------------------------------------------------------------------ more kinds, in every land, named by you (#427)
+const pos = (g) => g.player.body.pos;
+const beside = (g, d = 4) => { const w = g.S.horse.wait, p = pos(g); return !!w && Math.hypot(w.x - p.x, w.z - p.z) < d; };
+function rider(kind = 'cob') {
+  const g = makeGame(), S = g.S;
+  g.mode = 'explore'; g.endCourt = () => {}; g.autosave = () => {};
+  S.coin = 100000; assert.equal(g.buyHorse(kind, 'Biscuit'), null);
+  at(g, 700, 540); S.horse.wait = g.besideYou(pos(g)); horseEnt(g); g.mount(); g.updateRiding();
+  assert.ok(g.riding);
+  return g;
+}
+
+test('you name your horse as you buy it, and can give it another name later', () => {
+  const g = makeGame(), S = g.S;
+  S.coin = 5000;
+  assert.equal(g.buyHorse('cob', '  Lady   Marmalade <b>  '), null);
+  assert.equal(S.horse.name, 'Lady Marmalade b');
+  assert.ok(S.journal.some((j) => j.text.includes('You buy Lady Marmalade b, an old cob.')));
+  assert.equal(g.renameHorse('Thunder'), null);
+  assert.equal(S.horse.name, 'Thunder');
+  assert.ok(S.journal.some((j) => /Lady Marmalade b answers to Thunder now/.test(j.text)));
+  assert.match(g.renameHorse('   '), /needs a name/);
+  assert.equal(S.horse.name, 'Thunder');
+  g.renameHorse('A name that is far too long for a horse');
+  assert.ok([...S.horse.name].length <= HR.NAME_MAX);
+  // no name given: one of the stable's own
+  assert.equal(g.buyHorse('palfrey', ''), null);
+  assert.ok(S.horse.name.length > 1 && S.horse.kind === 'palfrey');
+});
+
+test('what each kind does beside its pace', () => {
+  const of = (kind, o = {}) => ({ ...HR.horseFor(kind, 1, 0), ...o });
+  const g = makeGame(), S = g.S;
+  // fodder: the pony eats half, the mule nothing (and never goes hungry)
+  for (const [kind, cost] of [['pony', 2], ['cob', 4], ['mule', 0], ['bone', 0], ['stone', 0]]) { const T = { coin: 10, horse: of(kind) }; HR.daily(T); assert.equal(T.coin, 10 - cost, kind); }
+  const poor = { coin: 0, horse: of('mule') }; HR.daily(poor); assert.equal(poor.horse.hungry, 0);
+  // the White of Re-Estize keeps its pace in the streets; the hunter is quiet; the draught horse carries
+  assert.equal(HR.rideSpeed(of('royal'), true), 1.9);
+  assert.equal(HR.rideSpeed(of('cob'), true), HR.TOWN_PACE);
+  S.horse = of('cob'); g.riding = true; const loud = g.stealthMul();
+  S.horse = of('hunter'); assert.ok(g.stealthMul() < loud);
+  g.updateRiding(); S.horse = of('cob'); g.riding = false; at(g, 700, 540); S.horse.wait = g.besideYou(pos(g)); const light = g.weightLimit();
+  S.horse = of('draught', { wait: S.horse.wait }); assert.equal(g.weightLimit(), light + 35, 'while it is with you');
+  S.horse.wait = { x: 300, y: 30, z: 300 }; assert.equal(g.weightLimit(), light, 'not when it is far off');
+  assert.ok(HR.deepOf(of('draught')) > HR.DEEP);
+  // wounds: the charger never, the Sleipnir a day
+  assert.equal(HR.woundChance(of('charger')), 0); assert.equal(HR.lameFor(of('sleipnir')), 1); assert.equal(HR.lameFor(of('cob')), HR.LAME_DAYS);
+  // the long road: the days are fewer in the saddle, fewer still on the Empire's post horses
+  assert.ok(HR.roadPace(null) === 1 && HR.roadPace(of('cob')) > 1 && HR.roadPace(of('post')) > HR.roadPace(of('courser')));
+  assert.equal(HR.roadPace(of('courser', { lame: 100 }), 50), 1 + (HR.LAME - 1) * 0.5, 'a lame horse hardly helps');
+  // robbers cannot lead the charger off
+  S.coin = 50; S.horse = of('charger', { name: 'Anvil' }); g.horseInFight = true;
+  g.defeat({ meta: {}, units: [{ side: 'enemy', tags: ['humanoid', 'human'], alive: true, name: 'Bandit' }] });
+  assert.equal(S.horse?.name, 'Anvil');
+  assert.ok(beside(g), 'standing over you');
+  assert.ok(S.journal.some((j) => /Anvil would not be led away/.test(j.text)));
+});
+
+test('each land sells its own horses: outside E-Rantel, and in the coach yard outside every city abroad', () => {
+  const at0 = HR.stockAt('world', {});
+  assert.ok(at0.length >= 6 && !at0.includes('bone') && HR.stockAt('world', { 'erantel.sorcerer': 1 }).includes('bone'), 'the dead ones only once E-Rantel is the Sorcerer King\'s');
+  const everywhere = new Set(Object.keys(HR.STABLES).flatMap((r) => HR.stockAt(r, { 'erantel.sorcerer': 1 })));
+  assert.equal(everywhere.size, Object.keys(HR.HORSES).length, 'every kind is sold somewhere');
+  assert.ok(HR.stockAt('arwintar').includes('sleipnir'));
+  const g = rider();
+  for (const region of Object.keys(HR.STABLES).filter((r) => r !== 'world')) {
+    g.enterCity(region, null);
+    const st = g.cityStable(), W = g.world, M = W.plan.meta[region];
+    assert.ok(M && st, region);
+    assert.deepEqual(st.stock.map((q) => q.kind), HR.stockAt(region, g.S.flags), `${region}: one of each for sale`);
+    for (const q of [...st.stock, st.yard]) {
+      assert.ok(W.standable(Math.floor(q.x), q.y, Math.floor(q.z)), `${region}: ${q.kind || 'the yard'} stands on open ground`);
+      assert.ok(Math.hypot(q.x - W.plan.meta.coach.work.x, q.z - W.plan.meta.coach.work.z) < 18, `${region}: near whoever sells it`);
+    }
+    for (let i = 0; i < st.stock.length; i++) for (let j = i + 1; j < st.stock.length; j++) assert.ok(Math.hypot(st.stock[i].x - st.stock[j].x, st.stock[i].z - st.stock[j].z) > 3, `${region}: room between them`);
+    // whoever keeps it is a person of the city
+    assert.ok(Object.values(g.S.npcs).some((n) => n.city === region && n.venue === 'home') || region === 'holy', region);
+    g.leaveCity();
+  }
+  // bought abroad: it waits in that yard, on that land
+  g.enterCity('arwintar', null);
+  g.S.coin = 100000;
+  assert.equal(g.buyHorse('sleipnir', 'Eight'), null);
+  assert.equal(HR.waitMap(g.S.horse), 'arwintar');
+  assert.ok(Math.hypot(g.S.horse.wait.x - g.cityStable().yard.x, g.S.horse.wait.z - g.cityStable().yard.z) < 0.01);
+});
+
+test('your horse comes with you to every land outside the borderlands, ridden or tied up near you, and home again', () => {
+  const g = rider(), S = g.S;
+  // in the saddle into each foreign city, about its streets, and home
+  for (const region of ['arwintar', 'capital', 'theocracy', 'argland', 'dwarves', 'holy', 'holy_north']) {
+    g.enterCity(region, null); g.updateRiding();
+    assert.equal(g.mapKey(), region);
+    assert.ok(g.riding && !S.horse.wait, `riding outside ${region}`);
+    g.leaveCity(); g.updateRiding();
+    assert.ok(g.mapKey() === 'world' && g.riding, `and home from ${region}`);
+  }
+  // tied up beside you: led along, and tied up beside you there
+  g.dismount(); g.updateRiding();
+  g.enterCity('arwintar', null); g.updateRiding();
+  assert.ok(!g.riding && beside(g) && S.horse.wait.m === 'arwintar');
+  assert.equal(g.horseWithYou(), true);
+  // left in the city: it stays there, and is there when you are back
+  const p = pos(g), left = { ...S.horse.wait };
+  p.x += 80; g.leaveCity(); g.updateRiding();
+  assert.deepEqual(S.horse.wait, left);
+  assert.equal(g.horseWithYou(), false, 'it is not here, whatever its coordinates');
+  assert.equal(HR.waitMap(S.horse), 'arwintar');
+  // fetched home from abroad: dearer than from down the road
+  S.coin = 1000;
+  assert.equal(g.fetchHorse(), null);
+  assert.equal(S.coin, 1000 - HR.FETCH_ABROAD);
+  assert.deepEqual(S.horse.wait, HR.YARD);
+  // your own land
+  S.estate = EST.newEstate('forest', S.t);
+  at(g, 700, 540); S.horse.wait = g.besideYou(pos(g)); horseEnt(g); g.mount(); g.updateRiding();
+  g.enterEstate(); g.updateRiding();
+  assert.ok(g.riding && g.mapKey() === 'estate', 'riding on your land');
+  const spot = { ...pos(g) };
+  g.enterEstate({ ...spot, yaw: 0 }); g.updateRiding(); // (built on: the land drawn again)
+  assert.ok(g.riding, 'still in the saddle when the land is drawn again');
+  g.leaveEstate(); g.updateRiding();
+  assert.ok(g.riding && g.mapKey() === 'world', 'and home');
+  // Trap Trick's country, by the trail (its scene is only drawn in a browser: here, the way in as game.js enterTT takes it)
+  const tt = (place, stays = false) => {
+    g.horseStays = stays; const came = g.horseLeaves(); g.horseStays = false;
+    g.world = new World({}, new TTGenerator(place, {})); g.city = { region: 'tt_' + place, gen: g.world.gen, tt: true };
+    const [x, z] = TT_PLACES[place].arrive[Object.keys(TT_PLACES[place].arrive)[0]], [ox, oz] = TT_PLACES[place].O, p = pos(g);
+    p.x = ox + x; p.z = oz + z; p.y = TT_Y; g.horseLands(came); g.updateRiding();
+  };
+  tt('town'); assert.ok(g.riding && g.mapKey() === 'tt_town', 'riding into Thistlewick');
+  tt('farm'); assert.ok(g.riding, 'and on to the farm');
+  tt('town');
+  const hatch = { ...g.lastRide };
+  tt('garden', true); assert.ok(!g.riding, 'not down the hatch into her garden');
+  assert.deepEqual(S.horse.wait, hatch);
+  assert.equal(g.horseWithYou(), false, 'it is not down there with you');
+  tt('town', true); assert.deepEqual(S.horse.wait, hatch, 'where you got down');
+  const w = S.horse.wait; Object.assign(pos(g), { x: w.x + 1, y: w.y, z: w.z }); g.updateRiding(); horseEnt(g); g.mount(); g.updateRiding();
+  assert.ok(g.riding, 'there when you climb out');
+  g.leaveTT(); g.updateRiding();
+  assert.ok(g.riding && g.mapKey() === 'world', 'and back down the trail');
+  // carried off (jail, or the Tomb): it waits where you last rode it
+  g.enterCity('capital', null); g.updateRiding();
+  const last = { ...g.lastRide };
+  assert.equal(last.m, 'capital');
+  g.placePlayer(g.world.plan.meta.capital.jail, undefined, { leaveHorse: true }); g.updateRiding();
+  assert.ok(!g.riding);
+  assert.deepEqual(S.horse.wait, last);
+});
+
+test('the long road in the saddle: your horse walks it with you, and the days are fewer', () => {
+  const g = rider(), S = g.S;
+  S.road = { region: 'arwintar', home: false, days: 5, since: S.t, risk: 0, danger: 0 };
+  g.enterRoad(); g.updateRiding();
+  assert.equal(g.mapKey(), 'road_arwintar');
+  assert.ok(g.riding, 'riding down the road');
+  const walk = (ride) => {
+    const M = g.world.plan.meta.road, T = S.road;
+    T.u = 40;
+    const C = roadConfOf(T.region), q = fromUV(C, 40, 48), r = fromUV(C, 44, 48);
+    if (ride !== g.riding) { if (g.riding) { g.dismount(); g.updateRiding(); } }
+    const p = pos(g); p.x = q.x; p.z = q.z; g.lastRide = g.riding ? g.horseSpot(p) : null; g.roadTick();
+    const t0 = S.t; p.x = r.x; p.z = r.z; if (g.riding) g.lastRide = g.horseSpot(p); g.roadTick();
+    void M;
+    return S.t - t0;
+  };
+  const rode = walk(true), onFoot = walk(false);
+  assert.ok(rode > 0 && Math.abs(onFoot / rode - HR.roadPace(S.horse)) < 0.01, `${onFoot} against ${rode}`);
+  assert.equal(g.roadTook({ days: 5, since: S.t - 3.2 * DAY }), '3 days');
+  // tied up on the road and left there: it waits on that road, and nowhere else
+  assert.equal(S.horse.wait.m, 'road_arwintar');
+});
+
+test('on a wagon or the coach between lands your horse is tied on behind, goes where it goes, and is loose at the end', () => {
+  const g = rider(), S = g.S;
+  const cv = { ent: { body: { pos: { x: 690, y: 30, z: 540 } }, yaw: 0 }, w: { name: 'the coach' }, spawned: () => true, ground: () => 30, local(x, z) { const p = this.ent.body.pos; return { x: p.x + x, z: p.z + z }; } };
+  g.convoy = cv; g.aboard = cv; g.updateRiding();
+  assert.equal(g.riding, false);
+  assert.equal(S.horse.wait.tow, true, 'tied on behind');
+  cv.ent.body.pos.x = 740; g.updateRiding();
+  assert.ok(Math.abs(S.horse.wait.x - 740) < 0.01 && Math.abs(S.horse.wait.z - 536.5) < 0.01, 'it goes where the wagon goes');
+  // from there onto another land aboard it: still tied on
+  g.aboard = null; g.convoy = null;
+  for (let i = 0; i < 125; i++) g.updateRiding();
+  assert.ok(!S.horse.wait.tow, 'loose once the wagon is gone');
+  assert.ok(Math.abs(S.horse.wait.x - 740) < 0.01, 'where it was untied');
+});
+
+test('every kind has its own figure: the first four as they were, a team or a stranger\'s horse one of those, and eight legs on a Sleipnir', async () => {
+  const { presetModel, animate } = await import('../js/render/models.js');
+  const { buildBeast } = await import('../js/render/beasts.js');
+  for (const [k, H] of Object.entries(HR.HORSES)) {
+    const m = presetModel('horse', { variant: H.variant, scale: H.scale || 1 }), R = m.userData.rig;
+    assert.ok(R.legs.length === 4 && R.legs.every(Boolean) && R.head && R.tail, k);
+    assert.equal(!!R.legs2, k === 'sleipnir', `${k}: legs`);
+    for (const st of ['walk', 'run', 'idle', 'sleep']) animate(m, 0.1, st);
+    // the saddle is under the rider: the top of its back is where they sit
+    assert.ok(HR.seatOf({ kind: k }) > 0.8 && HR.seatOf({ kind: k }) < 1.45, k);
+  }
+  const mat = new (await import('../vendor/three/three.module.min.js')).MeshLambertMaterial();
+  const geo = (o) => { let id = null; buildBeast('horse', o, mat).body.traverse((q) => { id ||= q.geometry?.uuid; }); return id; };
+  const plain = new Set([0, 1, 2, 3].map((v) => geo({ variant: v })));
+  for (let s = 0; s < 40; s++) assert.ok(plain.has(geo({ seed: 'team' + s })), 'a horse nobody chose is an ordinary one');
 });

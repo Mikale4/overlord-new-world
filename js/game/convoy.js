@@ -368,7 +368,8 @@ export class Convoy extends WagonBody {
     const g = this.g;
     if (!this.canBoard()) { g.ui.toast(this.halt?.pack ? 'Not now: there are robbers on the road!' : 'You cannot climb aboard now.'); return; }
     g.aboard = this; g.sfx?.('step');
-    g.ui.toast('You climb up beside the driver. (Jump or E to climb down)');
+    const hitched = g.horseHitch?.(); // your horse, tied up close by, comes along behind
+    g.ui.toast(`You climb up beside the driver.${hitched === true ? ` ${g.S.horse.name} is tied on behind.` : ''} (Jump or E to climb down)`);
   }
   alight() {
     const g = this.g, P = g.player.body.pos;

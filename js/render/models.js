@@ -18,7 +18,7 @@ import { setLook } from './setgear.js';
 import { LOOK, toLin } from './vox.js';
 import { CAST } from '../tt/cast.js';
 export { BREW_COL };
-import { buildBeast, buildBeastRace } from './beasts.js';
+import { buildBeast, buildBeastRace, horseBlocks } from './beasts.js';
 import { CALLED, buildCalled, animateCalled } from './called_models.js';
 import { umbrella as ttUmbrellaMesh } from './ttprops.js';
 import { ttUpdate } from './ttacts.js';
@@ -660,6 +660,7 @@ export function quadruped(type, o = {}) {
     platinum_dragon: { c: 0xd9dcd6, c2: 0xa8a88e, bw: 11, bh: 10, bl: 27, leg: 12, head: [7, 7, 12], scale: 2.1 },
     sebas_dragon: { c: 0x6e7478, c2: 0xc9ccc8, bw: 11, bh: 10, bl: 26, leg: 12, head: [7, 7, 12], scale: 2 },
   }[type] || {};
+  if (type === 'horse') Object.assign(def, horseBlocks(o.variant) || {}); // (the stables' other kinds, in their own colours)
   const c = o.color || def.c;
   const g = (part, fn, ox, oy, oz) => new THREE.Mesh(cached('q' + type + part + c, () => fn().geometry(ox, oy, oz)), mat);
   const torso = new THREE.Group(); torso.position.y = def.leg * S; body.add(torso);
@@ -686,7 +687,7 @@ export function quadruped(type, o = {}) {
   torso.add(head);
   const legs = [];
   const lx = def.hamster ? 7 : def.bw / 2 - 1.5, lz = def.hamster ? 8 : def.bl / 2 - 2;
-  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1], ...(def.eight ? [[-1, 0.45], [1, 0.45], [-1, -0.45], [1, -0.45]] : [])]) {
     const leg = new THREE.Group(); leg.position.set(sx * lx * S, def.leg * S + (def.hamster ? 2 * S : 0), sz * lz * S);
     leg.add(g('leg', () => new Grid().box(0, 0, 0, 1, def.leg - 1, 1, def.bony ? def.c2 : shade(c, 0.85)).box(0, 0, 0, 1, 0, 2, def.bony ? def.c2 : 0x2a2420), -1, -def.leg, -1));
     body.add(leg); legs.push(leg);
@@ -699,7 +700,7 @@ export function quadruped(type, o = {}) {
   }
   body.scale.setScalar((def.scale || 1) * (o.scale || 1));
   const k = (def.scale || 1) * (o.scale || 1);
-  root.userData.rig = { body, torso, head, legs, tail, kind: 'quad', lieY: (def.hamster ? 11 : def.bw / 2) * S * k, lieX: (def.hamster ? 9 : def.leg + def.bh / 2) * S * k };
+  root.userData.rig = { body, torso, head, legs, tail, kind: 'quad', ...(def.eight ? { legs: legs.slice(0, 4), legs2: legs.slice(4) } : {}), lieY: (def.hamster ? 11 : def.bw / 2) * S * k, lieX: (def.hamster ? 9 : def.leg + def.bh / 2) * S * k };
   root.userData.mat = mat;
   root.userData.height = (def.leg + def.bh + 4) * S * k;
   addShadow(root, (def.hamster ? 1.6 : 0.6) * (def.scale || 1));
@@ -924,6 +925,12 @@ export function animate(model, dt, state, speed = 1) {
       const sg = i === 0 || i === 3 ? 1 : -1;
       l.rotation.x = lying ? (i < 2 ? -0.5 : 0.45) : sg * sw;
       if (R.shins?.[i]) R.shins[i].rotation.x = lying ? 0.35 : moving ? Math.max(0, -sg * vel) * (run ? 1.1 : 0.75) : 0;
+    });
+    // an eight-legged horse's second four: the same trot a beat behind, so that no two legs on a side meet
+    if (R.legs2) R.legs2.forEach((l, i) => {
+      const sg = i === 0 || i === 3 ? 1 : -1;
+      l.rotation.x = lying ? (i < 2 ? -0.3 : 0.25) : sg * Math.sin(ph - 0.7) * amp;
+      if (R.shins2) R.shins2[i].rotation.x = lying ? 0.35 : moving ? Math.max(0, -sg * Math.cos(ph - 0.7)) * (run ? 1.1 : 0.75) : 0;
     });
     const ap = act ? act.t / act.dur : 0;
     if (R.tail) { R.tail.rotation.y = Math.sin(t * (state === 'ready' ? 5 : 3)) * 0.3; R.tail.rotation.x = run ? 0.3 : lying ? -0.2 : 0; }

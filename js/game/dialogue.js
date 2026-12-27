@@ -661,6 +661,8 @@ function npcMenu0(g, n, ent, calmed) {
     const label = n.venue === 'home' ? `I need passage back to ${n.city === 'capital' ? 'E-Rantel' : 'the Kingdom'}.` : n.venue === 'court' ? `I would like an audience with ${n.city === 'capital' ? 'His Majesty' : 'His Majesty the Emperor'}.` : VENUE_LABEL[n.venue];
     if (attitude(n) === 'hateful') opts.push({ label: `${label} (they refuse to deal with you)`, off: true, fn: () => null });
     else opts.push({ label, off: !open, fn: () => { g.ui.openAbroad(n.venue, n); return null; } });
+    // whoever keeps the coach yard (at Feo Jera, the gate) has some of the land's own horses to sell (rpg/horses.js STABLES)
+    if (n.venue === 'home' && g.cityStable()?.stock.length && attitude(n) !== 'hateful') opts.push({ label: S.horse ? `About horses, and ${S.horse.name}` : 'Have you horses for sale?', fn: () => { g.ui.openStable({ n, at: g.city.region }); return null; } });
   }
   const shopId = n.city ? null : n.shop || (n.role === 'merchant' ? (n.stallShop || 'food') : null);
   if (shopId && SOC.SHOPS[shopId]) {

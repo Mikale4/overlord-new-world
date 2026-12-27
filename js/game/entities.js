@@ -32,7 +32,7 @@ import { REGIONS } from '../data/regions.js';
 import { isOpaque, B, BLOCKS } from '../data/blocks.js';
 import { bedLie } from '../world/props.js';
 import { senseRate, RUN } from '../sim/senses.js';
-import { HORSES } from '../rpg/horses.js';
+import { HORSES, stockAt, waitMap, scaleOf } from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
 import { STABLE } from '../world/structures.js';
 import { profileOf } from '../render/quality.js';
@@ -640,26 +640,36 @@ export class Entities {
   }
 
   // ------------------------------------------------------------------ horses
-  // Your own horse (rpg/horses.js S.horse): under you while you ride, or standing where you left it. And the three
-  // horses for sale, loose in the paddock beside the stable (world/structures.js STABLE).
+  // Your own horse (rpg/horses.js S.horse): under you while you ride, or standing where you left it, on the land you
+  // left it on. And the horses for sale: loose in the paddock beside E-Rantel's stable (world/structures.js STABLE), or
+  // standing in the coach yard outside a foreign city's gate (game.js cityStable).
   syncHorses() {
     const g = this.g, h = g.S.horse, P = g.player.body.pos;
-    const want = !!h && !g.city;
+    const want = !!h && !g.tomb && (!h.wait || waitMap(h) === g.mapKey());
     if (this.horse && (!want || this.horse.variant !== h.variant || !this.list.includes(this.horse))) { if (this.list.includes(this.horse)) this.remove(this.horse); this.horse = null; }
     if (want && !this.horse) {
       const W = h.wait || P;
-      this.horse = this.makeEnt('horse', presetModel('horse', { variant: h.variant }), W.x, W.y, W.z, { own: true, talkable: !!h.wait, name: h.name, variant: h.variant, yaw: g.player.yaw });
+      this.horse = this.makeEnt('horse', presetModel('horse', { variant: h.variant, scale: scaleOf(h.variant) }), W.x, W.y, W.z, { own: true, talkable: !!h.wait, name: h.name, variant: h.variant, yaw: g.player.yaw });
     }
     if (this.horse) this.horse.name = h.name;
     const [x0, z0, x1, z1] = STABLE.paddock, near = !g.city && Math.hypot(P.x - (x0 + x1) / 2, P.z - (z0 + z1) / 2) < 80;
     if (!near && this.paddock) { for (const e of this.paddock) if (this.list.includes(e)) this.remove(e); this.paddock = null; }
+    const kinds = near ? stockAt('world', g.S.flags) : null;
+    if (this.paddock && this.paddock.length !== kinds.length) { for (const e of this.paddock) if (this.list.includes(e)) this.remove(e); this.paddock = null; } // (another kind for sale now)
     if (near && !this.paddock && g.world.hasChunk(x0 >> 5, z0 >> 5) && g.world.hasChunk(x1 >> 5, z1 >> 5)) {
-      this.paddock = Object.keys(HORSES).map((kind, i) => {
-        const x = x0 + 3 + i * 4, z = z0 + 3 + (i % 2) * 5, y = this.groundY(x, z, 27) ?? 27;
-        return this.makeEnt('horse', presetModel('horse', { variant: HORSES[kind].variant }), x + 0.5, y, z + 0.5, { sale: kind, talkable: true, name: HORSES[kind].name, yaw: i * 2.1, speed: 1.1 });
+      this.paddock = kinds.map((kind, i) => {
+        const x = x0 + 2 + (i % 4) * 3, z = z0 + 2 + Math.floor(i / 4) * 4 + (i % 2), y = this.groundY(x, z, 27) ?? 27;
+        return this.makeEnt('horse', this.horseModel(kind), x + 0.5, y, z + 0.5, { sale: kind, talkable: true, name: HORSES[kind].name, yaw: i * 2.1, speed: 1.1 });
       });
     }
+    const st = g.city && !g.tomb ? g.cityStable() : null, by = st && st.stock[0] && Math.hypot(P.x - st.yard.x, P.z - st.yard.z) < 70;
+    if (this.tethered && (!by || this.tethered.at !== st)) { for (const e of this.tethered) if (this.list.includes(e)) this.remove(e); this.tethered = null; }
+    if (by && !this.tethered) {
+      this.tethered = st.stock.map((q) => this.makeEnt('horse', this.horseModel(q.kind), q.x, q.y, q.z, { sale: q.kind, talkable: true, tether: true, name: HORSES[q.kind].name, yaw: q.yaw }));
+      this.tethered.at = st;
+    }
   }
+  horseModel(kind) { return presetModel('horse', { variant: HORSES[kind].variant, scale: HORSES[kind].scale || 1 }); }
   // The Borderland Post's coaches standing at their stops through the day (rpg/coach.js standing, standAt): there to
   // be boarded at whichever stop you are at, the one you got off at included. Put up for the night after the last call.
   syncCoaches() {
@@ -684,11 +694,20 @@ export class Entities {
         return;
       }
       const w = h.wait, p = e.body.pos;
+      if (w.tow) { // tied on behind the wagon you travel with (game.js horseTow): at its pace, facing the way it goes
+        const far = Math.hypot(w.x - p.x, w.z - p.z), on = far > 0.004 && far < 3;
+        p.x = w.x; p.y = w.y; p.z = w.z; e.body.vel.x = e.body.vel.y = e.body.vel.z = 0;
+        if (w.yaw != null) e.yaw = w.yaw;
+        e.towT = on ? 0.4 : Math.max(0, (e.towT || 0) - dt);
+        e.state = e.towT > 0 ? 'walk' : 'idle';
+        return;
+      }
       if (Math.hypot(w.x - p.x, w.z - p.z) > 1.5) { p.x = w.x; p.y = w.y; p.z = w.z; e.body.vel.x = e.body.vel.z = e.body.vel.y = 0; }
       if (Math.hypot(P.x - p.x, P.z - p.z) < 60) moveBody(g.world, e.body, { x: 0, z: 0 }, dt, {});
       e.state = 'idle';
       return;
     }
+    if (e.tether) { e.state = 'idle'; return; } // for sale in a coach yard abroad: tied up, they stand
     // for sale: they amble about the paddock, and stand a while
     const [x0, z0, x1, z1] = STABLE.paddock, p = e.body.pos;
     e.wt = (e.wt ?? Math.random() * 4) - dt;
@@ -1104,7 +1123,9 @@ export class Entities {
     const d = Math.hypot(lp.x - P.x, lp.z - P.z);
     pack.cool = Math.max(0, pack.cool - dt);
     const hostile = pack.hostile !== false;
-    const aggro = T ? this.aggroOf(pack, T.stl) : this.aggroOf(pack);
+    // on a bone horse the undead take you for one of their own until you are almost on top of them (rpg/horses.js unseen)
+    const kin = !T && this.g.riding && HORSES[this.g.S.horse?.kind]?.unseen, dead = kin && pack.members.every(([m]) => MONSTERS[m]?.tags?.includes(kin));
+    const aggro = (T ? this.aggroOf(pack, T.stl) : this.aggroOf(pack)) * (dead ? 0.3 : 1);
     if (!pack.loc && !pack.raid && !pack.riot && !pack.lone && dMe > PACK_DROP) { if (!this.g.coop?.mon?.handOff(pack)) this.removePack(pack); return; } // raiders on your land do not give up (game.js landRaidCheck); robbers who stopped a wagon are its to clear (game/lonewagon.js); (co-op: handed to another player near it)
     // Just after a save is loaded, a group that is upon you (a fight's own autosave stands you right beside them)
     // gives you what getting away from them would: they go back to their places, walking into them starts nothing

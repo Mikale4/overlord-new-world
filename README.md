@@ -1059,7 +1059,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   +1 move, +5 accuracy, −3 evasion; mind effects 25% weaker; darkvision. It always fights with claws and fangs,
   which hit harder as it grows. No hands: it wears armour made into barding, rings and an amulet. As for a
   frost dragon, no job is closed to it, and only the skills done with something held (a bow, a gun, a blade, a flask,
-  two weapons, a lockpick) are beyond it. It cannot ride a horse
+  two weapons, a lockpick) are beyond it. It cannot ride a horse (but a Council broadback carries it)
   or wear a disguise. A Knight's Shield
   Bash it makes with its armoured brow, as a frost dragon makes it with a wing. It lives some 300
   years. Its line: Magical Beast (Tail Swipe; Guard at 3), then Elder Beast at level 25 (Sovereign Roar; Fortress),
@@ -3956,15 +3956,45 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Trade:** a merchant licence, shops you own and stock (they sell while you are away, and you empty the till),
   wagons and hired guards for caravans between towns, with prices that move with supply, demand and the war.
 - **Horses.** Hedda Lutz keeps a stable just outside E-Rantel's north gate, in a yard cut into the rise east of
-  the Carne road, with three horses loose in the paddock beside it. She sells an old cob (2g 5s, 60% faster than
-  running), a riding palfrey (9g, 90%) and a courser (28g, 130%), takes your own horse in part-exchange, buys it
+  the Carne road, with her horses loose in the paddock beside it. She takes your own horse in part-exchange, buys it
   back at forty in the hundred, treats a wound (3s) and has a horse you left far away fetched back to the yard
-  (2s 5c). The stable is open while Hedda is up, 06:00–19:00 and 21:00–22:30 (the map lists every keeper's hours). A new horse waits in the yard: walk up to it and use it to climb on.
+  (2s 5c, or 1g 5s from another land). The stable is open while Hedda is up, 06:00–19:00 and 21:00–22:30 (the map lists every keeper's hours). A new horse waits in the yard: walk up to it and use it to climb on.
+  - **Fifteen kinds (#427)**, each with a figure of its own and, beside its pace, something it does. Speeds are over
+    running in open country. The stables sell what their land breeds: ask Hedda, or whoever keeps the coach yard
+    outside a city abroad (at Feo Jera, the gatewarden), where they stand tethered.
+
+    | Horse | Sold at | Price | Faster by | What else |
+    |---|---|---|---|---|
+    | Hill pony | E-Rantel | 1g 2s | 45% | eats 2c a day |
+    | Old cob | E-Rantel | 2g 5s | 60% | |
+    | Pilgrim's mule | the Holy City, Elmsport | 4g | 50% | needs no fodder |
+    | Draught horse | E-Rantel | 7g | 55% | carries 35 weight, wades chest-deep |
+    | Riding palfrey | E-Rantel, Arwintar, Re-Estize, the Council City, Elmsport | 9g | 90% | |
+    | Black hunter | E-Rantel | 18g | 100% | monsters notice you no further off than on foot |
+    | White of Re-Estize | Re-Estize | 24g | 100% | 90% faster in a town's streets too |
+    | Imperial post horse | Arwintar | 26g | 110% | the days on the long road nearly halved |
+    | Golden palfrey | Elmsport | 27g | 100% | you and your party get HP back half again as fast |
+    | Courser | E-Rantel | 28g | 130% | |
+    | Council broadback | the Council City | 34g | 90% | carries a Magical Beast, which no other horse will, and 50 weight |
+    | Barded charger | E-Rantel | 42g | 100% | never wounded, and robbers can't lead it away |
+    | Bone horse | E-Rantel, once it is the Sorcerer King's | 50g | 120% | eats nothing, wounds last a day, the undead notice you late |
+    | Runestone horse | Feo Jera | 90g | 95% | eats nothing, never wounded, carries 60 weight |
+    | Sleipnir | Arwintar | 4p | 170% | eight legs; wounds last a day, wades deeper |
+
+    The Sleipnir, an eight-legged horse, is of the story; every other breed here is this game's own.
+  - **You name it.** Buying a horse opens a box with its picture and a name already in it: type your own, or let it
+    think of another. Any stable gives it a new name later.
+  - **It comes with you to every other land:** the foreign cities, the long road, the north of the Holy Kingdom, your
+    own land, Thistlewick and Reiner's farm. Set out in the saddle and you arrive in the saddle; leave with it tied up within 40 paces
+    of you and it is tied up beside you there; go by wagon or coach and it is tied on behind. One left further off stays
+    where it is, in whatever land that is, and any stable can have it fetched. In the saddle the days on the long road
+    are fewer (the travel screen says how many). Only the Tomb, Feo Berkana, the Wonder Garden and the inside of a
+    house are no place for one.
   You ride it at those speeds in open country and keep to a canter (40% faster than running) in a town's streets,
   sitting in the saddle with the reins in your hands while it trots or gallops under you. You get down when you press E (the same key that got you up; the prompt
   button on a phone), or Z (the footprints button), go through a door, ride into water too deep to wade or climb onto your wagon (getting down
   leaves you at your own running pace; Z again to walk quietly), and it stands tied up where you got down, a step to your side, on a spot where the whole horse fits (clear of signposts, fences and walls, so climbing back on never puts you inside one). If something carries you away without
-  it (a teleport, a beating, a journey abroad), it waits at the last place you rode it. A
+  it (a beating, a cell), it waits at the last place you rode it. A
   brown diamond on the mini-map and the map shows where. Fodder is 4c a day, paid at dawn; a horse you can't feed
   slows a little more each day until it is fed. It stands by in a fight: monsters and beasts sometimes wound it
   (lame, at a walk, for three days, or until Hedda sees to it), and robbers who beat you lead it away. Riders are
@@ -6259,7 +6289,7 @@ from her game, *Trap Trick*, with all her models, but not her battle system or h
 voxel for voxel, baked from her game (tools/bake_tt.mjs), walked the way her game walks them (her floors, walls and
 doors, js/tt/walk.js). Each place is a map of its own, like your land.
 - **Getting there.** A signpost stands just south of the **Roadside Waystation**: *Read: the trail to Thistlewick*.
-  The trail takes **3 hours** on foot. Your horse waits at the post, and you can't set out from a wagon. You come back
+  The trail takes **3 hours** on foot. Your horse comes with you, and you can't set out from a wagon. You come back
   the same way, to the same post.
 - **Thistlewick.** Her market town, with its **22 townsfolk** going about their day: the baker and the baker's boy,
   the smith, the fruit seller, fishmonger and flower seller crying their wares, the minstrel, the woodcutter, two

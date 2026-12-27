@@ -138,48 +138,102 @@ const HORSE = [
   { coat: 0x9a5a30, mane: 0x6a3a1c, leg: 0x8a5028, muzzle: 0x5a3a28, sock: true },       // chestnut, white socks
   { coat: 0xb0aca6, mane: 0x5a5856, leg: 0x7a7672, muzzle: 0x4a4644, sock: false, dapple: true }, // dapple grey
   { coat: 0x2a2420, mane: 0x121010, leg: 0x1a1614, muzzle: 0x221c1a, sock: true },       // black
+  // The other kinds a stable sells (rpg/horses.js HORSES variant), each its own build and tack. L: how long in the leg
+  // (30 the usual); w, nk, lr: how much broader in the body, the neck and the legs; hair: how the mane is worn; the rest
+  // is what it carries (steed() and dress()).
+  { cloth: 0x7a3428, coat: 0x8a6440, mane: 0xe2cc98, leg: 0x6a4a2e, muzzle: 0x4a3626, L: 25, w: 1.08, nk: 1.12, lr: 1.12, hair: 'shag', shaggy: 0xb08a5c, weave: 0xd8b04a }, // 4 hill pony
+  { cloth: 0x8a7a58, coat: 0x3e281c, mane: 0x15100e, leg: 0xe8e2d6, muzzle: 0x2a1e1a, w: 1.2, nk: 1.28, lr: 1.32, hair: 'long', feather: 0xf2ede2, blaze: true, collar: true }, // 5 draught horse
+  { cloth: 0x2c3a30, coat: 0x17151b, mane: 0x0b0a0e, leg: 0x121015, muzzle: 0x1e1a20, hair: 'fall', hood: 0x34463a, wraps: 0x6a6a5c, tack: [0x141216, 0x2a262c] }, // 6 black hunter
+  { cloth: 0x7a1e22, coat: 0x54402e, mane: 0x1c1410, leg: 0x2a201a, muzzle: 0x2a2020, w: 1.08, nk: 1.12, lr: 1.1, hair: 'clip', drape: [0x7a1e22, 0xd8b24a, 7], plate: 0xb4bcc8 }, // 7 barded charger
+  { cloth: 0xa32b2b, coat: 0xf1eee7, mane: 0xffffff, leg: 0xdcd6cc, muzzle: 0xc8a8a0, hair: 'plait', ribbon: 0xb0282c, drape: [0xa32b2b, 0xe2bc4e, 2], plume: 0xb0282c, tack: [0xc8982c, 0xe8c45c] }, // 8 White of Re-Estize
+  { cloth: 0xf4f0e4, coat: 0xd9a650, mane: 0xfdf6e2, leg: 0xc48f3e, muzzle: 0x8a6440, sock: true, hair: 'long', drape: [0xf4f0e4, 0xd8a838, 1], medal: 0xffe28a, tack: [0xb8862a, 0xe0b450] }, // 9 golden palfrey
+  { cloth: 0x26306e, coat: 0x9c3e1c, mane: 0x5e2410, leg: 0x7a2e14, muzzle: 0x4a2418, hair: 'clip', blaze: true, bags: 0x6a4426, roll: 0x3a4a92, weave: 0xd8b24a }, // 10 Imperial post horse
+  { cloth: 0x6a7a4a, coat: 0x77685a, mane: 0x2a221e, leg: 0x4a4038, muzzle: 0xd8ccba, L: 28, w: 0.94, nk: 0.92, lr: 0.92, hair: 'clip', ears: 8, pale: 0xcfc2ae, bags: 0x9a8258, roll: 0x8a3a2c, tuft: true, cross: 0x3a302a }, // 11 pilgrim's mule
+  { cloth: 0x5a3a24, coat: 0xb98a4e, mane: 0x2a1a10, leg: 0x3a2618, muzzle: 0x2a1c14, w: 1.22, nk: 1.35, lr: 1.35, hair: 'shag', stripes: 0x4a2c16, shaggy: 0x7a5228, feather: 0x2a1a10, weave: 0xc8a860 }, // 12 Council broadback
+  { bone: true },                                                                         // 13 bone horse
+  { cloth: 0x2c3c50, coat: 0x8b9097, mane: 0x6c727a, leg: 0x767b83, muzzle: 0x7a8088, w: 1.06, nk: 1.12, lr: 1.2, hair: 'stone', stone: 0x5cd8ff, weave: 0xb8863a, tack: [0x7a5a2a, 0xa8803c] }, // 14 runestone horse
+  { cloth: 0x26306e, coat: 0xcdd5e2, mane: 0xf4f7ff, leg: 0x8c96ac, muzzle: 0x7c86a0, w: 1.05, nk: 1.08, hair: 'long', dapple: true, eight: true, iris: 0x7ab4ff, drape: [0x26306e, 0xe2bc4e, 3], plume: 0x3a4ab0, tack: [0xb08a30, 0xe2bc4e] }, // 15 Sleipnir
 ];
+const HORSE_SEEDED = 4; // a horse nobody chose (a wagon's team, a rider's in a scene) is one of the first four
+// The plain blocks a horse is drawn in with Detailed models off, for the kinds above the first four: coat, belly, tail,
+// and whether it has eight legs (render/models.js quadruped).
+export const horseBlocks = (v) => { const P = HORSE[v]; return !P || v < HORSE_SEEDED ? null : P.bone ? { c: 0xcfc7b2, c2: 0x9a917c, tail: 0xb0a88e, bony: true } : { c: P.coat, c2: P.pale ?? P.leg, tail: P.mane, eight: !!P.eight }; };
 const TACK = 0x3a2416, TACK_L = 0x5a3a22;
+// Cloth hung over the body from z0 to z1, down each side to height low: one voxel outside whatever is there and clear of
+// the hips and shoulders under it (hip: how far out those come), edged in trim.
+function drape(T, z0, z1, low, mid, col, trim, hip) {
+  const put = [];
+  for (let z = z0; z <= z1; z++) {
+    const edge = z === z0 || z === z1;
+    for (let x = -14; x <= 14; x++) { const y = topY(T, x, z); if (y != null && y > mid) put.push([x, y + 1, z, edge ? trim : col]); }
+    for (const s of [-1, 1]) {
+      const wide = sideX(T, s, mid, z); if (wide == null) continue;
+      for (let y = mid + 1; y < mid + 22; y++) { const x = sideX(T, s, y, z); if (x != null) for (let xx = Math.abs(x) + 1; xx <= Math.max(Math.abs(x) + 1, hip - Math.max(0, y - mid - 4)); xx++) put.push([xx * s, y, z, edge ? trim : col]); }
+      for (let y = low + ((z & 3) === 0 ? 1 : 0); y <= mid; y++) put.push([Math.max(Math.abs(wide) + 1, hip) * s, y, z, edge || y <= low + 2 ? trim : col]);
+    }
+  }
+  for (const [x, y, z, c] of put) T.set(x, y, z, c === trim ? c : grain(c, x, y, z, 0.1));
+}
 function horse(M, P, blanket) {
-  const L = 30;
+  if (P.bone) return boneHorse(M);
+  const L = P.L ?? 30, w = P.w ?? 1, nk = P.nk ?? 1, lr = P.lr ?? 1, hair = P.hair || 'fall', [TACK, TACK_L] = P.tack || [0x3a2416, 0x5a3a22];
   const coat = (x, y, z) => {
     let c = P.coat;
+    if (P.stone) { // cut stone: courses, chisel marks and a few cracks
+      const n = H(Math.floor(x / 4), Math.floor(y / 4), Math.floor(z / 5));
+      return H(x, y + z, 3) < 0.05 ? shade(c, 0.6) : H(x, y, z) > 0.94 ? tint(c, 0.25) : n < 0.3 ? shade(c, 0.88) : n > 0.8 ? tint(c, 0.1) : c;
+    }
+    if (P.stripes && Math.abs(x) > 1 && z < 24 && Math.sin(z * 0.72 + Math.abs(x) * 0.22 + (y - L) * 0.1 + H(Math.floor(z / 5), 3, 3) * 0.8) > 0.42 && y > L + 1) c = P.stripes;
+    if (P.cross && ((Math.abs(x) <= 1 && y > L + 14) || (Math.abs(z - 12) <= 1 && y > L + 7 && y < L + 24))) c = P.cross; // the dark cross on a mule's withers
+    if (P.pale && y < L + 3) c = P.pale;
     if (P.dapple && H(Math.floor(x / 2), Math.floor(y / 2), Math.floor(z / 2)) < 0.3) c = tint(c, 0.2);
     if (y > L + 17) c = shade(c, 0.94); else if (y < L + 2) c = shade(c, 1.06);
     return grain(c, x, y, z, 0.08);
   };
   const T = M.part('torso', null, [0, L, 0]);
-  T.ell(0, L + 9, 15, 8, 10, 10, coat);
-  T.ell(0, L + 9, 0, 9, 10.5, 13, coat);
-  T.ell(0, L + 11, -15, 8.5, 9.5, 9, coat);
+  T.ell(0, L + 9, 15, 8 * w, 10, 10, coat);
+  T.ell(0, L + 9, 0, 9 * w, 10.5, 13, coat);
+  T.ell(0, L + 11, -15, 8.5 * w, 9.5, 9, coat);
   T.ell(0, L + 15, 12, 4.5, 5, 6, coat);
-  path(T, [[0, L + 14, 20, 6.5], [0, L + 28, 30, 4.2]], coat);
-  path(T, [[0, L + 10, 21, 4], [0, L + 23, 31, 3]], coat);
+  path(T, [[0, L + 14, 20, 6.5 * nk], [0, L + 28, 30, 4.2 * nk]], coat);
+  path(T, [[0, L + 10, 21, 4 * nk], [0, L + 23, 31, 3 * nk]], coat);
   // mane along the crest, falling to the right
-  path(T, [[0, L + 20.5, 16.5, 1.3], [0, L + 32.5, 28.5, 1.2]], P.mane);
-  for (let i = 0; i <= 18; i++) { const t = i / 18, y = L + 20.5 + 12 * t, z = 16.5 + 12 * t; T.line(1, y, z, 3 + H(i, 2, 1), y - 3 - H(i, 1, 2) * 4, z - 1, (x, yy, zz) => grain(P.mane, x, yy, zz, 0.2)); }
+  if (hair !== 'fall') crest(T, L, P, hair, nk);
+  else path(T, [[0, L + 20.5, 16.5, 1.3], [0, L + 32.5, 28.5, 1.2]], P.mane);
+  if (hair === 'fall') for (let i = 0; i <= 18; i++) { const t = i / 18, y = L + 20.5 + 12 * t, z = 16.5 + 12 * t; T.line(1, y, z, 3 + H(i, 2, 1), y - 3 - H(i, 1, 2) * 4, z - 1, (x, yy, zz) => grain(P.mane, x, yy, zz, 0.2)); }
+  if (P.shaggy != null) for (let z = -20; z <= 20; z++) for (const s of [-1, 1]) { const n = 1 + Math.floor(H(z, s, 8) * 3.4); for (let x = 1; x <= 7; x += 2) { const y = bottomY(T, s * x, z); if (y != null && H(z, x, 6) < 0.6) for (let d = 1; d <= n; d++) T.set(s * x, y - d, z, grain(d > 1 ? P.shaggy : P.coat, x, y, z, 0.2)); } } // long hair under the belly
+  const hip = P.drape ? Math.ceil(5 * (w > 1 ? w * 0.96 : 1) + (P.eight ? 0.8 : 0) + 4 * lr) + 1 : 0;
+  if (P.drape) drape(T, -23, 14, L + P.drape[2] - 3, L + 9, P.drape[0], P.drape[1], hip);
   // saddle blanket, saddle, stirrups
-  T.paint((x, y, z) => z >= -7 && z <= 9 && y >= L + 9 + Math.abs(x) * 0.2 && Math.abs(x) <= 10, (x, y, z) => (z === -7 || z === 9 || y <= L + 10 ? tint(blanket, 0.35) : grain(blanket, x, y, z, 0.1)));
+  const bw = Math.max(Math.round(10 * w), hip);
+  T.paint((x, y, z) => z >= -7 && z <= 9 && y >= L + 9 + Math.abs(x) * 0.2 && Math.abs(x) <= bw, (x, y, z) => (z === -7 || z === 9 || y <= L + 10 ? P.weave ?? tint(blanket, 0.35) : P.weave != null && (z + 7) % 5 === 0 ? mix(P.weave, blanket, 0.35) : grain(blanket, x, y, z, 0.1)));
   for (let x = -6; x <= 6; x++) for (let z = -5; z <= 7; z++) { const y = topY(T, x, z); if (y != null) T.set(x, y + 1, z, Math.abs(x) === 6 || z === -5 || z === 7 ? TACK : TACK_L); }
   for (let x = -3; x <= 3; x++) { const yf = topY(T, x, 7), yb = topY(T, x, -5); if (yf) T.box(x, yf + 1, 7, x, yf + 2, 7, TACK); if (yb) T.box(x, yb + 1, -5, x, yb + 3, -5, TACK); }
-  for (const s of [-1, 1]) { T.line(s * 9, L + 13, 1, s * 10, L + 2, 1, TACK); T.box(s * 10, L, 0, s * 10, L + 1, 2, 0x9aa0a8); }
+  const st = Math.max(Math.round(10 * w), hip + 1);
+  for (const s of [-1, 1]) { T.line(s * (st - 1), L + 13, 1, s * st, L + 2, 1, TACK); T.box(s * st, L, 0, s * st, L + 1, 2, 0x9aa0a8); }
+  if (P.cloth != null) dress(T, L, P, w, nk, TACK, TACK_L);
   // head: skull, long face, soft muzzle, nostrils, eyes, ears, forelock, bridle
   const Hd = M.part('head', 'torso', [0, L + 28, 30]);
   const a = [0, L + 30, 35], b = [0, L + 22, 42];
   Hd.ell(0, L + 31, 32, 4, 4.5, 4.5, coat);
   Hd.ell(-2.3, L + 28, 33, 2, 3.5, 3.5, coat).ell(2.3, L + 28, 33, 2, 3.5, 3.5, coat);
   path(Hd, [[...a, 3.4], [...b, 2.9]], coat);
-  Hd.ell(0, L + 21, 42.5, 3.2, 3, 3.3, (x, y, z) => grain(P.muzzle, x, y, z, 0.1));
-  if (P.sock) for (let y = L + 22; y <= L + 35; y++) for (const x of y > L + 30 ? [-1, 0, 1] : [0]) { const zf = frontZ(Hd, x, y); if (zf != null) Hd.set(x, y, zf, 0xf0ece4); } // a blaze
+  Hd.ell(0, L + 21, 42.5, 3.2, 3, 3.3, P.stone ? coat : (x, y, z) => grain(P.muzzle, x, y, z, 0.1));
+  if (P.sock || P.blaze) for (let y = L + 22; y <= L + 35; y++) for (const x of y > L + 30 ? [-1, 0, 1] : [0]) { const zf = frontZ(Hd, x, y); if (zf != null) Hd.set(x, y, zf, 0xf0ece4); } // a blaze
   for (const s of [-1, 1]) { const zf = frontZ(Hd, s, L + 21); if (zf != null) Hd.set(s, L + 21, zf, 0x100c0a).set(s, L + 20, zf, 0x100c0a); }
-  eye(Hd, -1, L + 31, 34, 0x2a1a12, 0x0a0808, shade(P.coat, 0.7)); eye(Hd, 1, L + 31, 34, 0x2a1a12, 0x0a0808, shade(P.coat, 0.7));
-  for (const s of [-1, 1]) path(Hd, [[s * 2, L + 35, 31, 1.2], [s * 2.3, L + 39, 31.5, 0.6]], coat);
-  path(Hd, [[0, L + 36, 32, 0.9], [0, L + 32, 36, 0.8]], P.mane);
+  const iris = P.stone ? glow(P.stone) : P.iris ?? 0x2a1a12, pupil = P.stone ? glow(tint(P.stone, 0.6)) : 0x0a0808, lid = P.pale ?? shade(P.coat, 0.7);
+  eye(Hd, -1, L + 31, 34, iris, pupil, lid); eye(Hd, 1, L + 31, 34, iris, pupil, lid);
+  if (P.ears) for (const s of [-1, 1]) { path(Hd, [[s * 2, L + 35, 31, 1.4], [s * 3.4, L + 39, 30.6, 1.5], [s * 4.6, L + 35 + P.ears, 30, 0.6]], coat); Hd.line(s * 2.6, L + 37, 32.2, s * 4, L + 33 + P.ears, 31.4, 0xc8a894); }
+  else for (const s of [-1, 1]) path(Hd, [[s * 2, L + 35, 31, 1.2], [s * 2.3, L + 39, 31.5, 0.6]], coat);
+  if (hair === 'fall' || hair === 'long') path(Hd, [[0, L + 36, 32, 0.9], [0, L + 32, 36, 0.8]], P.mane);
+  if (hair === 'shag') for (let i = -3; i <= 3; i++) path(Hd, [[i * 0.6, L + 36, 32.5, 1], [i, L + 31 - H(i, 7, 7) * 3, 36.5, 0.8]], (x, y, z) => grain(P.mane, x, y, z, 0.25)); // a fringe down over the eyes
+  if (P.cloth != null) bridleDress(Hd, L, P);
   ring(Hd, a, b, 0.62, 3.9, TACK); ring(Hd, a, b, 0.05, 4.6, TACK);
   for (const s of [-1, 1]) { Hd.line(s * 3.8, L + 33, 31, s * 3.6, L + 24, 39.5, TACK); Hd.set(s * 3.4, L + 20, 41, 0xb4bac2).set(s * 3.4, L + 21, 41, 0xb4bac2); Hd.line(s * 3.6, L + 20, 41, s * 4.2, L + 15, 34, TACK_L); Hd.line(s * 4.2, L + 15, 34, s * 5, L + 21, 27, TACK_L); }
   // legs: black points or white socks
-  const legC = (x, y, z) => grain(y < 12 ? (P.sock && y < 8 ? 0xece6dc : P.leg) : y < 18 ? mix(P.coat, P.leg, 0.6) : P.coat, x, y, z, 0.08);
-  for (const id of LEGS) {
+  const legC = P.stone ? coat : (x, y, z) => (P.stripes && y > 9 && y < 27 && (y % 5) < 2 ? P.stripes : grain(y < 12 ? (P.sock && y < 8 ? 0xece6dc : P.leg) : y < 18 ? mix(P.coat, P.leg, 0.6) : P.coat, x, y, z, 0.08));
+  if (P.cloth != null) steedLegs(M, L, P, w, lr, coat, legC);
+  else for (const id of LEGS) {
     const s = SIDE[id], x = s * 5;
     if (id[0] === 'F') {
       const [U, D] = leg(M, id, [[x, L + 5, 15, 3.4], [x, L - 3, 15.5, 2.6], [x, 13, 16, 2]], [[x, 13, 16, 2], [x, 4, 16.5, 1.7], [x, 2.5, 17.4, 1.8]], legC, legC);
@@ -192,8 +246,130 @@ function horse(M, P, blanket) {
     }
   }
   const Tl = M.part('tail', 'torso', [0, L + 17, -24]);
+  if (P.tuft || P.stone) { // a mule's thin tail with a brush at the end; a stone horse's, cut in steps
+    if (P.stone) for (let i = 0; i < 6; i++) Tl.box(-2, L + 12 - i * 4, -27 - Math.min(3, i), 2, L + 16 - i * 4, -24 - Math.min(3, i), i & 1 ? shade(P.mane, 0.85) : P.mane);
+    else { path(Tl, [[0, L + 17, -24, 1.4], [0, L + 8, -28, 1], [0, L, -29, 0.9]], coat); path(Tl, [[0, L + 1, -29, 1.6], [0, L - 7, -29, 1.9], [0, L - 11, -28.5, 0.8]], (x, y, z) => grain(P.mane, x, y, z, 0.25)); }
+    return;
+  }
   path(Tl, [[0, L + 17, -24, 2.2], [0, L + 14, -28, 1.8]], P.mane);
-  for (let i = 0; i < 9; i++) { const x0 = (H(i, 4, 4) - 0.5) * 2, x1 = (H(i, 5, 5) - 0.5) * 4; path(Tl, [[x0, L + 14, -28, 0.9], [x0 + x1 * 0.4, L + 4, -31, 0.9], [x1, L - 8 + H(i, 6, 6) * 6, -30 - H(i, 7, 7) * 3, 0.8]], (x, y, z) => grain(P.mane, x, y, z, 0.25)); }
+  if (hair === 'long' || hair === 'shag') for (let i = 0; i < 16; i++) { const x0 = (H(i, 4, 4) - 0.5) * 3, x1 = (H(i, 5, 5) - 0.5) * 7; path(Tl, [[x0, L + 14, -28, 1], [x0 + x1 * 0.5, L + 2, -32, 1.1], [x1, Math.max(4, L - 16 + H(i, 6, 6) * 8), -31 - H(i, 7, 7) * 3, 0.8]], (x, y, z) => grain(P.mane, x, y, z, 0.25)); }
+  else for (let i = 0; i < 9; i++) { const x0 = (H(i, 4, 4) - 0.5) * 2, x1 = (H(i, 5, 5) - 0.5) * 4; path(Tl, [[x0, L + 14, -28, 0.9], [x0 + x1 * 0.4, L + 4, -31, 0.9], [x1, L - 8 + H(i, 6, 6) * 6, -30 - H(i, 7, 7) * 3, 0.8]], (x, y, z) => grain(P.mane, x, y, z, 0.25)); }
+}
+
+// The mane of the kinds above the first four: 'long' falling low on both sides, 'shag' thick and rough, 'clip' cut short
+// and standing up, 'plait' in knots tied with ribbon, 'stone' cut in steps with a line of runes under it.
+function crest(T, L, P, hair, nk) {
+  const at = (t) => [L + 20.5 + 12 * t, 16.5 + 12 * t], hairC = (x, y, z) => grain(P.mane, x, y, z, 0.22);
+  if (hair === 'clip') { for (let i = 0; i <= 30; i++) { const [y, z] = at(i / 30), n = 2 + Math.round(Math.sin((i / 30) * Math.PI) * 1.6); T.box(-1, Math.round(y), Math.round(z), 1, Math.round(y) + n, Math.round(z), hairC); } return; }
+  if (hair === 'stone') { for (let i = 0; i <= 6; i++) { const [y, z] = at(i / 6); T.box(-2, Math.round(y) - 1, Math.round(z) - 1, 2, Math.round(y) + 2, Math.round(z) + 1, i & 1 ? shade(P.mane, 0.8) : P.mane); } return; }
+  path(T, [[0, L + 20.5, 16.5, 1.5], [0, L + 32.5, 28.5, 1.4]], hairC);
+  if (hair === 'plait') {
+    for (let i = 0; i <= 7; i++) { const [y, z] = at(i / 7), x = 2.6 * nk; T.ell(x, y - 0.5, z, 1.7, 1.7, 1.5, hairC); T.ell(x + 1.2, y - 3, z - 0.4, 1.2, 1.3, 1.1, i & 1 ? P.ribbon : 0xe8c45c); T.line(x + 1.6, y - 4, z - 0.4, x + 1.9, y - 7, z - 0.8, P.ribbon); }
+    return;
+  }
+  const n = hair === 'shag' ? 24 : 20, drop = hair === 'shag' ? 8 : 11;
+  for (const s of [-1, 1]) for (let i = 0; i <= n; i++) { const [y, z] = at(i / n), out = (3.6 + H(i, 2, s + 2)) * nk; path(T, [[s * 0.8, y, z, 0.9], [s * out, y - drop * 0.45, z - 0.6, 0.9], [s * (out + 0.7), y - drop * (0.75 + H(i, 1, s + 2) * 0.4), z - 1.6, 0.7]], hairC); }
+}
+// What it wears on its body besides the saddle: a collar, packs, a rolled blanket, a breastplate and neck plates, a medal,
+// lines of runes.
+function dress(T, L, P, w, nk, TACK, TACK_L) {
+  if (P.collar) for (let q = 0; q < 60; q++) { const a = (q / 60) * Math.PI * 2; T.ell(Math.cos(a) * 9.4 * w, L + 12 + Math.sin(a) * 10.6, 19 + Math.sin(a) * -1.5, 1.5, 1.5, 1.6, (x, y, z) => (H(x, y, z) < 0.1 ? 0xb88a3a : grain(0x6a3a20, x, y, z, 0.15))); } // the leather collar it pulls against
+  if (P.bags) for (const s of [-1, 1]) {
+    const x0 = s * Math.round(9 * w), x1 = x0 + s * 4;
+    T.box(x0, L + 3, -17, x1, L + 13, -8, (x, y, z) => (y === L + 10 ? shade(P.bags, 0.7) : grain(P.bags, x, y, z, 0.14)));
+    T.box(x0, L + 11, -18, x1 + s, L + 14, -7, (x, y, z) => shade(P.bags, 0.85)); T.box(x1 + s, L + 9, -13, x1 + s, L + 11, -12, 0xd8b24a);
+    T.line(s * 2, L + 21, -12, x0, L + 14, -12, TACK_L);
+  }
+  if (P.roll) for (let x = -9; x <= 9; x++) { T.ell(x, L + 22, -9, 0.6, 2.4, 2.4, Math.abs(x) === 5 ? TACK : grain(P.roll, x, 1, 1, 0.2)); }
+  if (P.plate) {
+    const steel = (x, y, z) => (H(x, y, z) > 0.93 ? tint(P.plate, 0.4) : H(x, y, z) < 0.1 ? shade(P.plate, 0.82) : P.plate), gold = 0xd8b24a;
+    // the breastplate, over the front of the chest, and the neck plates, one over the next
+    T.ell(0, L + 8, 15, 10.4 * w, 10.4, 12.6, (x, y, z) => (z < 15 || y > L + 16 ? -1 : z === 15 || y <= L - 1 || (x === 0 && y < L + 14) || y === L + 16 ? gold : (y - L) % 5 === 0 ? shade(P.plate, 0.78) : steel(x, y, z)));
+    for (let i = 0; i <= 5; i++) { const t = 0.12 + i * 0.15, y = L + 18 + 12 * t, z = 20 + 10 * t; ring(T, [0, y - 1, z - 1], [0, y + 1, z + 1], 0.5, (7.4 - 2.4 * t) * nk, i & 1 ? shade(P.plate, 0.85) : P.plate); ring(T, [0, y - 1, z - 1], [0, y + 1, z + 1], 1, (7.2 - 2.4 * t) * nk, gold); }
+  }
+  if (P.medal) { for (const s of [-1, 1]) T.line(s * 7, L + 17, 18, 0, L + 9, 26, 0xd8a838); const z = frontZ(T, 0, L + 7) ?? 25; T.ell(0, L + 7, z + 1, 2.4, 2.4, 0.9, 0xe0b040); T.box(0, L + 6, z + 2, 0, L + 8, z + 2, glow(P.medal)); T.set(-1, L + 7, z + 2, glow(P.medal)).set(1, L + 7, z + 2, glow(P.medal)); }
+  if (P.stone) { // runes cut into its flanks, shoulders and neck, lit from inside
+    const RUNES = ['101111101', '110101110', '010111010', '111100100', '101101010', '011110101'], g = glow(P.stone);
+    const cut = (s, k, y0, z0) => { [...RUNES[k % 6]].forEach((b, i) => { if (b !== '1') return; const y = y0 + 4 - Math.floor(i / 3) * 2, z = z0 + (i % 3) * 2 * s; for (const [dy, dz] of [[0, 0], [1, 0]]) { const x = sideX(T, s, y + dy, z + dz); if (x != null) T.set(x, y + dy, z + dz, g); } }); };
+    for (const s of [-1, 1]) { cut(s, 0, L + 6, 15); cut(s, 1, L + 7, -13); cut(s, 2, L + 7, -20); cut(s, 3, L + 17, 23); }
+    for (let z = -6; z <= 9; z += 3) for (const s of [-1, 1]) { const x = sideX(T, s, L + 5, z); if (x != null) T.set(x, L + 5, z, g).set(x, L + 4, z, g); }
+  }
+}
+// What it wears on its head: a hood, a steel headpiece, a plume.
+function bridleDress(Hd, L, P) {
+  if (P.hood) Hd.paint((x, y, z) => y > L + 27 && y < L + 37 && z < 34 && !(Math.abs(y - L - 31) < 2 && z > 32), (x, y, z) => grain(P.hood, x, y, z, 0.15)); // a cloth hood over its poll and cheeks
+  if (P.plate) { // the steel headpiece: down the face, over the poll, a short spike between the eyes
+    const put = []; for (let y = L + 23; y <= L + 37; y++) for (let x = -3; x <= 3; x++) { const z = frontZ(Hd, x, y); if (z != null) put.push([x, y, z + 1, Math.abs(x) === 3 || y === L + 23 ? 0xd8b24a : H(x, y, z) > 0.9 ? tint(P.plate, 0.4) : P.plate]); }
+    for (const q of put) Hd.set(...q);
+    const z = frontZ(Hd, 0, L + 33) ?? 37; path(Hd, [[0, L + 33, z, 1.1], [0, L + 35, z + 4, 0.7], [0, L + 36.5, z + 7, 0.4]], 0xe8ecf4); Hd.box(-1, L + 32, z, 1, L + 34, z, 0xd8b24a);
+  }
+  if (P.plume) for (let i = 0; i < 9; i++) path(Hd, [[0, L + 37, 31, 1], [(H(i, 1, 1) - 0.5) * 3, L + 43 + H(i, 2, 2) * 3, 30 - i * 0.3, 1], [(H(i, 3, 3) - 0.5) * 6, L + 42 + H(i, 4, 4) * 3, 24 - i * 0.6, 0.8]], (x, y, z) => grain(i & 1 ? tint(P.plume, 0.25) : P.plume, x, y, z, 0.2));
+}
+// Its legs, broader (lr) or fewer than usual apart, feathered, wrapped, or eight of them: the second pair of each half
+// just behind the first, called legFL2 and so on (render/models.js moves them a beat after the others).
+function steedLegs(M, L, P, w, lr, coat, legC) {
+  const kf = L / 30, KF = 13 * kf, KB = 15 * kf, hoofC = P.stone ? shade(P.coat, 0.7) : 0x2a2622;
+  const finish = (D, x, z0, hz) => {
+    if (P.feather != null) for (let q = 0; q < 26; q++) { const a = (q / 26) * Math.PI * 2, r = 2.6 * lr + H(q, 3, 3) * 0.9; path(D, [[x + Math.cos(a) * 1.6 * lr, 8, z0 + Math.sin(a) * 1.6 * lr, 0.7], [x + Math.cos(a) * r, 2 + H(q, 1, 1) * 1.6, z0 + 0.6 + Math.sin(a) * r, 0.8]], (xx, y, z) => grain(P.feather, xx, y, z, 0.2)); }
+    if (P.wraps != null) D.paint((xx, y) => y >= 1 && y <= 7, (xx, y, z) => (y % 3 === 1 ? shade(P.wraps, 0.75) : grain(P.wraps, xx, y, z, 0.15))); // its feet are muffled in cloth
+    if (P.plate) D.paint((xx, y) => y >= KF - 2 && y <= KF + 1, 0xb4bcc8);
+    if (P.stone) for (let y = 5; y <= 9; y += 2) { const xo = sideX(D, Math.sign(x), y, Math.round(z0)); if (xo != null) D.set(xo, y, z0, glow(P.stone)); }
+  };
+  const front = (id, dz, dx) => {
+    const s = SIDE[id.slice(0, 2)], x = s * (5 * (w > 1 ? w * 0.96 : 1) + dx);
+    const [U, D] = leg(M, id, [[x, L + 5, 15 + dz, 3.4 * lr], [x, L - 3, 15.5 + dz, 2.6 * lr], [x, KF, 16 + dz, 2 * lr]], [[x, KF, 16 + dz, 2 * lr], [x, 4, 16.5 + dz, 1.7 * lr], [x, 2.5, 17.4 + dz, 1.8 * lr]], legC, legC);
+    U.ell(x, L - 1, 15 + dz, 3 * lr, 6, 3.6 * lr, coat);
+    finish(D, x, 16.5 + dz); if (P.wraps == null) hoof(D, x, 17.8 + dz, 2.3 * lr, 2, hoofC);
+  };
+  const back = (id, dz, dx) => {
+    const s = SIDE[id.slice(0, 2)], x = s * (5 * (w > 1 ? w * 0.96 : 1) + dx);
+    const [U, D] = leg(M, id, [[x, L + 11, -15 + dz, 4 * lr], [x + s * 0.5, L, -10 + dz, 2.8 * lr], [x, KB, -19 + dz, 2 * lr]], [[x, KB, -19 + dz, 2 * lr], [x, 4, -17.6 + dz, 1.7 * lr], [x, 2.5, -16.6 + dz, 1.8 * lr]], legC, legC);
+    U.ell(x, L + 5, -14 + dz, 3.6 * lr, 8, 5.6 * lr, coat);
+    finish(D, x, -17 + dz); if (P.wraps == null) hoof(D, x, -16.2 + dz, 2.3 * lr, 2, hoofC);
+  };
+  const e = P.eight ? 1 : 0;
+  front('FL', 3 * e, 0); front('FR', 3 * e, 0); back('BL', -2 * e, 0); back('BR', -2 * e, 0);
+  if (e) { front('FL2', -7, 0.8); front('FR2', -7, 0.8); back('BL2', 9, 0.8); back('BR2', 9, 0.8); }
+}
+// The bone horse (rpg/horses.js bone): a horse's bones, saddled, with cold blue lights where its eyes were.
+function boneHorse(M) {
+  const L = 30, bone = 0xe2dac6, boneD = 0xa89e88, cold = glow(0x6ad8ff), rag = 0x2a2440, trim = 0x8a6ad0, TACK = 0x1a181e, TACK_L = 0x34303a;
+  const boneC = (x, y, z) => grain(H(x, y, z) < 0.22 ? boneD : bone, x, y, z, 0.1);
+  const T = M.part('torso', null, [0, L, 0]);
+  path(T, [[0, L + 15, -23, 1.8], [0, L + 17, -8, 1.9], [0, L + 16, 14, 2]], boneC);
+  for (let z = -21; z <= 15; z += 3) T.box(0, L + 18, z, 0, L + 20, z + 1, boneD);
+  for (let z = -7; z <= 14; z += 3) for (let q = 0.2; q <= 2.75; q += 0.05) for (const s of [-1, 1]) { const x = s * Math.sin(q) * (8.6 - Math.abs(z - 4) * 0.12), y = L + 8 + Math.cos(q) * 9; T.set(x, y, z - q * 0.6, bone).set(x, y, z + 1 - q * 0.6, boneD); }
+  path(T, [[0, L, -5, 1.2], [0, L - 0.5, 14, 1.5]], boneC);
+  T.ell(0, L + 13, -17, 7, 4.5, 5.5, boneC).cut(-3, L + 9, -20, 3, L + 13, -13);
+  for (const s of [-1, 1]) { T.ell(s * 6.5, L + 11, 14, 1.3, 6, 3.6, boneC); T.ell(s * 5.4, L + 11, -16, 1.6, 3.4, 3.4, boneC); }
+  path(T, [[0, L + 16, 15, 2.2], [0, L + 22, 21, 2], [0, L + 30, 29, 1.7]], boneC);
+  for (let i = 0; i <= 8; i++) { const t = i / 8; T.ell(0, L + 17 + 13 * t, 16 + 13 * t, 3 - t * 0.6, 1.1, 1.2, boneD); T.box(0, Math.round(L + 19 + 13 * t), Math.round(15 + 12 * t), 0, Math.round(L + 21 + 13 * t), Math.round(15 + 12 * t), boneC); }
+  // the cloth and the saddle it still carries
+  for (let x = -10; x <= 10; x++) for (let z = -8; z <= 10; z++) { const a = Math.abs(x), y = L + 20 - Math.round((a * a) / 24), hang = a >= 9 ? 9 + Math.floor(H(x, z, 3) * 4) : 0; for (let d = 0; d <= hang; d++) if (!(d > 6 && H(z, d, x) < 0.35)) T.set(x, y - d, z, z === -8 || z === 10 || (hang && d >= 7 && d <= 8) ? trim : grain(rag, x, y - d, z, 0.15)); }
+  for (let x = -6; x <= 6; x++) for (let z = -5; z <= 7; z++) { const y = topY(T, x, z); if (y != null) T.set(x, y + 1, z, Math.abs(x) === 6 || z === -5 || z === 7 ? TACK : TACK_L); }
+  for (let x = -3; x <= 3; x++) { const yf = topY(T, x, 7), yb = topY(T, x, -5); if (yf) T.box(x, yf + 1, 7, x, yf + 2, 7, TACK); if (yb) T.box(x, yb + 1, -5, x, yb + 3, -5, TACK); }
+  for (const s of [-1, 1]) { T.line(s * 11, L + 13, 1, s * 11, L + 2, 1, TACK); T.box(s * 11, L, 0, s * 11, L + 1, 2, 0x8a8f9a); }
+  const Hd = M.part('head', 'torso', [0, L + 29, 29]);
+  const a = [0, L + 30, 35], b = [0, L + 22, 42.5];
+  Hd.ell(0, L + 31, 32, 4, 4.2, 4.5, boneC);
+  path(Hd, [[...a, 3], [...b, 2.1]], boneC);
+  for (const s of [-1, 1]) { const x = sideX(Hd, s, L + 31, 34); if (x != null) { Hd.cut(x - (s > 0 ? 1 : 0), L + 30, 33, x + (s < 0 ? 1 : 0), L + 32, 35); Hd.set(x - s, L + 31, 34, cold).set(x - s, L + 31, 33, cold).set(x - 2 * s, L + 31, 35, cold); } const z = frontZ(Hd, s, L + 23); if (z != null) Hd.set(s, L + 23, z, 0x1a1418).set(s, L + 24, z, 0x1a1418); }
+  const teeth = (g, at) => { for (let z = 37; z <= 44; z++) for (let x = -2; x <= 2; x++) { const y = at(g, x, z); if (y != null) g.set(x, y, z, (x + z) & 1 ? 0xf4ecdc : 0x4a4038); } };
+  teeth(Hd, bottomY);
+  ring(Hd, a, b, 0.55, 3.6, TACK); ring(Hd, a, b, 0.02, 4.4, TACK);
+  for (const s of [-1, 1]) Hd.line(s * 3.6, L + 20, 41, s * 4.6, L + 17, 30, TACK_L);
+  const J = M.part('jaw', 'head', [0, L + 26, 32]);
+  path(J, [[0, L + 26, 32, 1.4], [0, L + 18.5, 40, 1.2]], boneC); teeth(J, topY);
+  for (const id of LEGS) {
+    const s = SIDE[id], x = s * 5.4, front = id[0] === 'F';
+    const up = front ? [[x, L + 6, 14, 2.2], [x, L - 5, 15, 1.4], [x, 13, 16, 1.4]] : [[x, L + 11, -16, 2.6], [x, L, -11, 1.6], [x, 15, -19, 1.4]];
+    const lo = front ? [[x, 13, 16, 1.4], [x, 4, 16.5, 1.1], [x, 2.5, 17.2, 1.2]] : [[x, 15, -19, 1.4], [x, 4, -17.5, 1.1], [x, 2.5, -16.6, 1.2]];
+    const [U, D] = leg(M, id, up, lo, boneC, boneC);
+    U.ell(...up[1].slice(0, 3), 2, 2, 2, boneD); D.ell(...lo[0].slice(0, 3), 2, 2, 2, boneD); D.ell(...lo[1].slice(0, 3), 1.6, 1.6, 1.6, boneD);
+    hoof(D, x, front ? 17.6 : -16.2, 2.2, 2, 0x2a2830);
+  }
+  const Tl = M.part('tail', 'torso', [0, L + 15, -24]);
+  for (let i = 0; i <= 10; i++) Tl.ell(0, L + 15 - i * 2.4, -24 - Math.sin(i / 10 * 1.6) * 6, 1.4 - i * 0.07, 1.2, 1.2, i & 1 ? boneD : bone);
 }
 
 const BOAR = [
@@ -876,7 +1052,7 @@ const SPECIES = {
   forest_bear: { k: 1.5, variants: BEAR.length, build: (M, v) => bear(M, BEAR[v]) },
   star_beast: { k: 1.45, variants: 1, build: (M) => bear(M, STAR_BEAR) },
   spirit_stag: { k: 1.35, variants: 1, build: (M) => spiritStag(M) },
-  horse: { k: 1.25, variants: HORSE.length, build: (M, v) => horse(M, HORSE[v], [0x8a2a24, 0x2a4a8a, 0x2a5a3a, 0x6a2a6a][v]) },
+  horse: { k: 1.25, variants: HORSE.length, seeded: HORSE_SEEDED, build: (M, v) => horse(M, HORSE[v], HORSE[v].cloth ?? [0x8a2a24, 0x2a4a8a, 0x2a5a3a, 0x6a2a6a][v]) },
   hamster: { k: 2, variants: 1, build: (M) => hamster(M) },
   soul_eater: { k: 1.4, variants: 1, build: (M) => soulEater(M) },
   roach: { k: 0.75, variants: 1, build: (M) => roach(M) },
@@ -905,7 +1081,7 @@ export function buildBeast(type, o, mat) {
   const sp = SPECIES[type];
   if (!sp) return null;
   const pick = o.variant ?? o.look?.variant;
-  const v = pick != null ? pick % sp.variants : seedOf(o.seed) % sp.variants;
+  const v = pick != null ? pick % sp.variants : seedOf(o.seed) % (sp.seeded || sp.variants);
   return rigBeast(beastData(type, v), sp.k * (o.scale || 1), mat);
 }
 // A frost dragon in the colours a look gives it (a dragon you play, data/races.js frost_dragon): look.skin the scales,
@@ -938,5 +1114,6 @@ function rigBeast(d, k, mat) {
     legs: LEGS.map((id) => joints['leg' + id]), shins: LEGS.map((id) => joints['shin' + id]),
     kind: 'quad', lieY: d.half * S * k, lieX: d.cy * S * k, legH: (joints.torso?.parent?.position.y || 0) * k,
   };
+  if (joints.legFL2) { rig.legs2 = LEGS.map((id) => joints[`leg${id}2`]); rig.shins2 = LEGS.map((id) => joints[`shin${id}2`]); } // (a Sleipnir's other four)
   return { body, rig, height: d.top * S * k, shadow: Math.max(d.half * 1.6, d.len * 0.55) * S * k };
 }

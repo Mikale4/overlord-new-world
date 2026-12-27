@@ -1,5 +1,5 @@
 // Eclipse Form, seen (#429, rpg/revenant.js 'eclipse'): what is under Hellsing's skin let out for a few turns. His hair
-// lifts and streams, his coat fills as if with wind, his eyes burn through the shades, and red and black fire goes up
+// lifts and streams, his coat fills as if with wind, his hat and shades disappear and his eyes burn, and red and black fire goes up
 // round him; the light near him goes the colour of old blood. The two shapes of him are the model's own (render/
 // hellsing.js R.eclipse: `calm` parts and `wild` ones); this turns one into the other and keeps the fire going.
 import { setGlow } from './models.js';

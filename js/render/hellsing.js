@@ -29,18 +29,19 @@ function cross(g, x, y, z, up, down, side, dz = 1, gem = blood) {
 
 function face(g) {
   oval(g, skin, 0, 12, 3, 10, 12, 10);
-  // long in the jaw, high in the cheek
-  for (let y = -2; y < 21; y++) brow(g, skin, y, y < 0 ? 3 + y : Math.min(10, 4 + r(y * .75)));
+  // Rounded cheek line tapering into a shorter chin.
+  const jaw = [4, 6, 7, 8, 9, 9, 10, 10, 11, 11, 11, 11];
+  for (let y = 0; y < 21; y++) brow(g, skin, y, jaw[y] ?? 10);
   for (const s of sides) {
     oval(g, skin, s * 10.4, 10, 1, 2, 3, 2);
-    g.box(s * 8, 5, 12, s * 7, 7, 12, shade).box(s * 6, 2, 12, s * 5, 4, 12, shade); // the hollow under the cheekbone
+    oval(g, skin, s * 7, 7, 10, 4, 4, 3);
     // the eye behind the glass: crimson, narrow
     g.box(s * 3, 10, 13, s * 7, 11, 13, 0xf4e8e6).box(s * 5 - 1, 10, 13, s * 5 + 1, 11, 13, blood).box(s * 3, 12, 13, s * 7, 12, 13, 0x3a3440);
     strand(g, 0x8a8c9a, [s * 2, 14, 13], [s * 5, 15, 13], [s * 8, 14, 13]);
   }
   g.box(0, 6, 13, 0, 11, 14, skin).box(-1, 6, 13, 1, 7, 14, skin).set(0, 6, 15, skin).set(-1, 5, 13, shade).set(1, 5, 13, shade);
-  // a mouth that knows something, and the point of a tooth at each corner of it
-  g.box(-3, 2, 13, 2, 2, 13, 0x7a3a3e).set(3, 3, 13, 0x8a4a4c).box(-1, 0, 13, 1, 0, 13, shade).set(-2, 1, 13, 0xffffff).set(2, 1, 13, 0xffffff);
+  // Neutral mouth with two small fang tips.
+  g.box(-3, 3, 13, 3, 3, 13, 0x7a3a3e).box(-1, 1, 13, 1, 1, 13, shade).set(-2, 2, 13, 0xffffff).set(2, 2, 13, 0xffffff);
 }
 function shades(g) {
   // round glasses, dark red, in a thin silver wire
@@ -48,7 +49,37 @@ function shades(g) {
   g.box(-1, 11, 16, 1, 11, 17, bright);
   for (const s of sides) strand(g, silver, [s * 9, 11, 16], [s * 12, 11, 8], [s * 12, 11, 0]);
 }
-const burn = (g) => { for (const s of sides) { g.box(s * 3, 10, 16, s * 7, 10, 16, 0xffffff).box(s * 2, 11, 16, s * 8, 11, 16, 0xff6a50).box(s * 3, 9, 16, s * 6, 9, 16, 0xff3a30).set(s * 9, 12, 16, 0xff2a20).set(s * 10, 13, 15, 0xff2a20); } };
+// Eclipse strips away the brim and lenses. Keep the gaze legible at game scale.
+function burn(g) {
+  for (const s of sides) {
+    strand(g, dark, [s*2,11,14,1], [s*7,13,14,2], [s*11,15,13,0]);
+    strand(g, blood, [s*2,9,15,1], [s*7,11,15,2], [s*13,14,14,0]);
+    strand(g, 0xfff4bb, [s*3,10,16], [s*7,11,16], [s*9,12,16]);
+    g.box(s*5,9,17,s*5,12,17,0xff7245);
+    strand(g, crimson, [s*7,9,15], [s*6,7,14], [s*8,5,14]);
+  }
+}
+function crest(g) {
+  oval(g, hair, 0,20,-2,13,11,14);
+  for (let i=-6;i<=6;i++) {
+    const x=i*2, h=43-abs(i)*2+r(3*sin(i*4));
+    strand(g, i%2 ? lit : deep, [x,19,8,3], [x*1.2,26,6,3], [x*1.6,h-6,-3,2], [x*2+3,h,-11,0]);
+    strand(g, hair, [x,22,-7,4], [x*1.6,27,-14,3], [x*2,h-5,-26,0]);
+    strand(g, lit, [x,18,12,1], [x*1.2,26,10,2], [x*1.6,h-5,0,0]);
+  }
+}
+// Ribbons of black fire break away from the lining above each shoulder.
+function embers(g) {
+  for (const s of sides) for (let i=0;i<3;i++) {
+    const x=30+i*9, y=56-i*12, z=-18-i*3;
+    for (let j=0;j<3;j++) {
+      const c=[dark,crimson,0xff5532][j], w=[5,3,1][j], d=z+j*2;
+      strand(g,c,[s*12,32,-10+j*2,w],[s*(x-9),y-9,d,w],
+        [s*x,y-4,d-3,w*.7],[s*(x+3),y+6,d-6,w*.5],[s*(x+11),y+13,d-8,0]);
+    }
+    oval(g,blood,s*(x+9),y+5,z,1,2,1);
+  }
+}
 function locks(g) {
   // full, straight and heavy, from under the hat: a fringe either side of the parting, two curtains to the chest
   oval(g, hair, 0, 15, -2, 12.4, 13, 12.6);
@@ -108,16 +139,22 @@ function chest(g) {
   for (const s of sides) for (const y of [6, 14, 22]) g.box(s * 11, y, 13, s * 12, y + 1, 13, silver);
   strand(g, leather, [-14, 33, 11, 1.6], [-4, 20, 14, 1.6], [8, 6, 14, 1.6]); buckle(g, -7, 24, 15, 2, 2);
   cross(g, 11, 30, 14, 4, 6, 3);
-  // the collar: up past the jaw, black without and red within, standing open
-  for (let y = 36; y <= 54; y++) {
-    const k = (y - 36) / 18, X = 15 + k * 7.5, Z = 12.5 + k * 7;
-    for (let a = .5; a <= 5.79; a += .022) {
-      const rise = 54 - Math.max(0, 1.15 - min2(a, 6.283 - a)) * 13; if (y > rise) continue;
-      for (const [n, c] of [[2.2, red], [1.2, crimson], [0, y >= rise - 1 ? crimson : coat], [-.7, y >= rise - 1 ? crimson : coat]]) g.set(r(sin(a) * (X - n)), y, r(cos(a) * (Z - n) - 1), c);
+  // A fastened funnel collar, higher behind the ears than across the mouth.
+  for (let y=35;y<=55;y++) {
+    const k=(y-35)/20, X=16+k*9, Z=14+k*10;
+    for (let a=0;a<2*Math.PI;a+=.02) {
+      const rise=55-r(6*Math.max(0,cos(a)));
+      if(y>rise)continue;
+      for (const n of [2,1,0,-.5]) {
+        const x=r(sin(a)*(X-n)), z=r(cos(a)*(Z-n)-1);
+        const seam=cos(a)>0 && abs(x)<=2;
+        g.set(x,y,z,n>0?red:y===rise?crimson:y===rise-1?wine:seam?fold:coat);
+      }
     }
   }
+  for(const y of [39,46])oval(g,silver,0,y,r(14+(y-35)*.5),1);
 }
-const min2 = (a, b) => Math.min(a, b);
+
 function cape(g) {
   // over the shoulders to the elbow; the cross on the back of it
   for (let y = 43; y >= 9; y--) {
@@ -192,7 +229,7 @@ export function hellsing(root, spec, o, Grid, cached, cell, held) {
   const own = (joint, key, draw, mat = u.mat) => { const m = new Mesh(cached('hellsing:' + key, () => { const g = new Grid(); draw(g); return g.geometry(-.5, 0, -.5, cell, true); }), mat); joint.add(m); return m; };
   const part = tailor(R, (joint, key, draw) => own(joint, key, draw), 'brain', cell);
   for (const j of [R.head, R.torso, R.hips, R.armL, R.armR, R.legL, R.legR]) for (const m of [...j.children]) if (m.isMesh) j.remove(m);
-  part(R.head, 'face', face); part(R.head, 'shades', shades); part(R.head, 'locks', locks); R.hat = part(R.head, 'hat', hat); R.hat.userData.at = [R.hat.position.y, R.hat.position.z];
+  part(R.head, 'face', face); const glasses = part(R.head, 'shades', shades); part(R.head, 'locks', locks); R.hat = part(R.head, 'hat', hat); R.hat.userData.at = [R.hat.position.y, R.hat.position.z];
   const down = part(R.head, 'mane', mane), up = part(R.head, 'flying', flying);
   const eyes = own(R.head, 'burn', burn, new MeshBasicMaterial({ vertexColors: true })); eyes.scale.set(.9, .96, .9);
   part(R.torso, 'chest', chest); part(R.torso, 'cape', cape); part(R.hips, 'waist', waist);
@@ -212,8 +249,10 @@ export function hellsing(root, spec, o, Grid, cached, cell, held) {
     if (o.pair) { const l = held(kind, o.metal, o.sig, u.mat); l.userData.wfx = 'off'; R.lHand.add(l); R.twin = true; } else if (o.offWeapon) { const l = held(o.offWeapon, o.offMetal, o.offSig, u.mat); l.userData.wfx = 'off'; R.lHand.add(l); R.twin = true; }
   }
   R.head.scale.setScalar(.93); R.low = true; // (a man's head on a tall man; his guns rest muzzle down, clear of the brim)
-  R.eclipse = { calm: [down], wild: [up, eyes], stream: [up], on: false };
-  up.userData.rx0 = up.rotation.x; for (const m of R.eclipse.wild) m.visible = false;
+  const flames = part(R.torso, 'embers', embers);
+  R.eclipse = { calm: [down, glasses, R.hat], wild: [up, eyes, part(R.head, 'crest', crest), flames], stream: [up, flames], on: false };
+  for (const m of R.eclipse.stream) m.userData.rx0 = m.rotation.x;
+  for (const m of R.eclipse.wild) m.visible = false;
   u.farMats = [...(u.farMats || []), eyes.material];
   u.weapon = kind; u.metal = o.metal || 'none'; u.spec = { ...spec, weapon: kind, metal: o.metal, sig: o.sig, fx: o.fx, fxTier: o.fxTier, ...(o.pair ? { offWeapon: kind, offSig: o.sig, offFx: o.fx, offFxTier: o.fxTier } : {}) };
   u.height = 136 * cell * scale;

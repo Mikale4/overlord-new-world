@@ -153,3 +153,18 @@ test('his body: with each of his weapons, and detailed or not, every way he stan
     } finally { M.setDetailedPeople(true); }
   }
 });
+
+test('Eclipse swaps the hat and glasses for the burning gaze and restores them after combat', async () => {
+  const { presetModel, animate } = await import('../js/render/models.js');
+  const { setEclipse } = await import('../js/render/eclipse.js');
+  const model = presetModel('hellsing');
+  const { hat, eclipse } = model.userData.rig;
+  for (const active of [false, true, false]) {
+    setEclipse(model, active);
+    animate(model, .03, active ? 'ready' : 'idle');
+    assert.equal(hat.visible, !active);
+    assert.ok(eclipse.calm.every(m => m.visible === !active));
+    assert.ok(eclipse.wild.every(m => m.visible === active));
+    assert.ok(eclipse.stream.every(m => Number.isFinite(m.userData.rx0)));
+  }
+});

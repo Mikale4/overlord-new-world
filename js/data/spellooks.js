@@ -90,6 +90,9 @@ export const SIGN = {
     first_morning_rise: S('sun', 'holy'), no_return_thrust: S('thrust', 'star'), worlds_autumn_fall: S('reaper', 'nature'), sunchaser_cast: S('sun', 'fire'),
     worldforge_strike: S('slam', 'fire'), held_moment_stop: S('clock', 'star'), elsewhere_fold: S('cut', 'star'), curtainfall_bow: S('spin', 'gold'),
     long_lunge: S('thrust', 'cold'), thrown_rubbish: S('blade', 'steel'),
+    // the guns' World weapons and their guardians (data/gunlegends.js)
+    seventh_chamber_fan: S('scatter', 'star'), threshold_stand: S('nova', 'shadow'), thousand_yard_shot: S('powershot', 'arcane'), another_thing_rant: S('bolts', 'lightning'), last_order_fire: S('arrowrain', 'fire'), full_stop_shot: S('blackhole', 'star'),
+    marked_card: S('cards', 'gold'), shown_out: S('grip', 'shadow'), heart_shot: S('powershot', 'blood'), sold: S('scatter', 'gold'), dry_fire: S('thrust', 'steel'), picks_up_a_pin: S('sweep', 'earth'),
   } : {}),
   // the Great Tomb's own, at full strength (data/tombkits.js)
   // Hellsing's own (data/hellsing.js)

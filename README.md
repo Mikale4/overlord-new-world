@@ -6564,9 +6564,38 @@ each made in every metal from iron to adamantite, and each firing its own way on
 - The burst, the spread, the knock and the extra shot are rules (`Battle.gunOf`, `burstOf`, `gunAfter`), and the battle AI, the
   forecast and auto-equip all count them (tests/guns.test.mjs). Each has its own flash, shot and report.
 - CZ Delta carries an assault rifle, as the story has it: silvery white, grey at the front.
+- **Three Legends and a World weapon of each of the six kinds** (`js/data/gunlegends.js`, models in `js/render/legend_guns.js`),
+  found the way every other kind's are (**Legends and World weapons** below). The first of each is on a shelf from Orichalcum or
+  Adamantite rank, the second is dropped by one kind of monster, the third is carried by the guardian of the World weapon:
+
+  | Kind | Bought | Dropped | The guardian's own | World weapon, and its power |
+  |---|---|---|---|---|
+  | Revolver | Small Blind | The Cold Deck (Vampire Bride) | Table Stakes | The Seventh Chamber: Count Them |
+  | Shotgun | Get Off My Land | Dragon's Cough (Hell Hound) | Wake the Neighbours | The Threshold: Nobody Comes In |
+  | Rifle | Patience | Frostbite Mile (Frost Dragon) | Antler and Brass | Thousand-Yard Silence: Quiet, Please |
+  | Repeater | A Word in Edgeways | Nettlebed (Shadow Demon) | Final Offer | And Another Thing: While We Are on the Subject |
+  | Assault rifle | At Ease | Storm Drill (Death Knight) | Nobody's Orders | The Last Order: Hold Until Relieved |
+  | Hand cannon | The Cook's Revenge | The Icebreaker (Frost Dragon) | Nine at Once | The Full Stop: And That Was That |
+
+- **Their six guardians**, all level 90, all this game's own, each with a rule and a game nobody else has (`js/rpg/gunrules.js`,
+  `js/game/guardtalk.js`):
+  - **The Man Who Broke Even** (The Long Odds, 690, 348) tosses a coin every turn. Heads, he hits half as hard again and takes a
+    third less; tails, the other way about. A critical hit on heads knocks the coin over, and it never falls heads three times running.
+  - **The Doorkeeper of Nowhere** (The Door in the Field, 96, 420) keeps three paces round a door that nothing holds up. He calls one
+    name a turn: that one may stand there, and hits him far harder for it. Anyone else is hurt and thrown out; blows from outside do a third less.
+  - **The Hart Royal** (The Row of Hats, 156, 810) aims for a turn and fires the next. The shot hops on to whoever is nearest, a third
+    heavier each time. If it comes round to him, it hurts him badly and opens his guard.
+  - **The Rapid Auctioneer** (The Last Lot, 870, 486) puts something up every turn: a tonic, powder, or the coat off her own back. Hurt
+    her enough before her next turn and it is yours; if not, she keeps it.
+  - **The Turning Sentry** (The Unrelieved Post, 432, 798) fires along a marked line, then turns an eighth of a circle to the right.
+    Right beside her is safe, and a blow from behind does a third more.
+  - **Mother Ninepins** (The Ninepin Green, 990, 144) bowls iron balls that keep rolling and knock aside whoever is in the way. Strike
+    one and it rolls away from you; one that rolls into her hurts her and knocks her guard open.
+- What some of them talk about stands at their sites (`js/game/siteprops.js`): the green door, a ball, and eleven hats on twelve pegs.
 
 **Legends and World weapons** (the owner's ask: three Legends and one World weapon for every weapon kind, every
-World weapon behind a strong level-90 boss). All 96 are this game's own: names, looks and powers. Code:
+World weapon behind a strong level-90 boss). All of them are this game's own: names, looks and powers. This part is about the first 24
+kinds (96 weapons); the kinds that came with the class overhaul and the six guns above follow the same rules, 38 kinds in all. Code:
 `js/data/legends.js` (records, powers, guardians, sites), `js/render/legend_models.js` (models).
 
 - **24 kinds, 4 each:** dagger, shortsword, longsword, greatsword, hand axe, battleaxe, greataxe, mace, club,
@@ -6597,8 +6626,8 @@ World weapon behind a strong level-90 boss). All 96 are this game's own: names, 
 
 **The guardians: no two alike** (the owner's ask: "a plethora of very different and interesting bosses with
 interesting gameplay… Not every boss should have the same personality… Maybe even mini games. Some type of mischief
-boss that likes to play pranks on you"). All 28 level-90 guardians (the 24 World weapon guardians and the 4 World
-Item keepers below) are this game's own. Code: `js/data/bosses.js` (who they are and what they say),
+boss that likes to play pranks on you"). All 42 level-90 guardians (one for each of the 38 kinds of World weapon and the 4 World
+Item keepers below) are this game's own; the list here is the first 28, and the six with the new guns are under **Guns** above. Code: `js/data/bosses.js` (who they are and what they say),
 `js/game/guardtalk.js` (the talk and the games), `js/rpg/bossrules.js` (each one's rule in the fight).
 
 - **They talk first.** Walk up to a guardian's group and it speaks to you in its own voice. You can ask it something,

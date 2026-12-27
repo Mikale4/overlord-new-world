@@ -154,6 +154,13 @@ export const WORN = {
   mortarboard(M, r, col, tassel = BRASS) { const hd = M.parts.head.grid, y0 = top(r) + 1, cz = r.hcz; KIT.clearHair(M, r, y0 + 1); ringOf(hd, y0 - 2, 0, cz, r.W + 0.8, r.W + 0.8, () => col, 72); ringOf(hd, y0 - 1, 0, cz, r.W + 0.8, r.W + 0.8, () => shade(col, 0.8), 72); const q = r.W + 4; for (let x = -q; x <= q; x++) for (let z = -q; z <= q; z++) if (abs(x) + abs(z) <= q * 1.35) hd.set(x, y0, cz + z, abs(x) + abs(z) > q * 1.35 - 1.5 ? tint(col, 0.35) : col); hd.set(0, y0 + 1, cz, tassel); for (let k = 0; k <= q; k++) hd.set(k, y0 + 1, cz, tassel); for (let k = 0; k <= 8; k++) hd.set(q + 1, y0 + 1 - k, cz, k > 4 ? tint(tassel, 0.3) : tassel); hd.set(q + 1, y0 - 7, cz + 1, tassel); hd.set(q + 1, y0 - 7, cz - 1, tassel); },
   // stars, or motes of light, worked into the cloth of the parts named
   stars(M, r, on, col, k = 0.02) { KIT.sparkle(M, on, r, col, k); },
+  // a key to wind somebody up by, big as a horseshoe, standing out of the middle of the back
+  windkey(M, r, col = BRASS) {
+    const g = M.parts.torso.grid, y = round(r.Wt + (r.topRow - r.Wt) * 0.55), z = (r.backOf(g, 0, y) ?? -4) - 1;
+    g.box(-1, y - 1, z - 5, 1, y + 1, z, (X, Y) => (abs(X) + abs(Y - y) === 2 ? -1 : shade(col, 0.8))); g.box(-2, y - 2, z, 2, y + 2, z, shade(col, 0.7));
+    for (const s of [-1, 1]) for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; for (const q of [2.4, 3.3]) for (const d of [0, 1]) g.set(s * 4 + cos(a) * q, y + sin(a) * q, z - 5 - d, i % 10 < 3 ? tint(col, 0.4) : col); }
+    g.box(-1, y, z - 6, 1, y, z - 5, col);
+  },
   // a light in the chest, ringed with metal
   core(M, r, col, size = 2, ring = BRASS) { OPS.core(M, r, [col, size, ring]); },
   bow(M, r, col, y = 10) { const hd = M.parts.head.grid, z = r.Z0 - 3; for (const s of [-1, 1]) { hd.ell(s * 3.4, r.B + y, z, 2.8, 2.1, 1, (X, Y) => (abs(X) < 2 ? shade(col, 0.75) : col)); for (let k = 0; k < 8; k++) for (const d of [0, 1]) hd.set(s * (1 + k * 0.4) + d * s, r.B + y - 2 - k, z, k > 6 ? tint(col, 0.35) : col); } hd.ell(0, r.B + y, z - 0.6, 1.1, 1.2, 1, shade(col, 0.82)); },

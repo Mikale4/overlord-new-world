@@ -770,6 +770,7 @@ export function horror(scale = 6) {
 
 // The things on a guardian's field (rpg/bossrules.js): its bells, powder kegs, signal beacons, red scarecrows and the
 // Sundered King's burning crown. All this game's own.
+const VX_KEYHOLE = 0xffe8a0;
 const FIELD_PROPS = {
   prop_bell: (g) => {
     const wood = 0x4a3420, bronze = 0xb08a3a, dark = 0x7a5a24;
@@ -783,6 +784,41 @@ const FIELD_PROPS = {
     for (let y = 0; y <= 12; y++) { const r = y === 0 || y === 12 ? 4 : y < 3 || y > 9 ? 5 : 6; for (let x = -r; x <= r; x++) for (let z = -r; z <= r; z++) if (x * x + z * z <= r * r) g.set(x, y, z, y === 2 || y === 10 ? hoop : (x + z) % 3 ? wood : 0x5a3a20); }
     g.box(-1, 13, -1, 1, 13, 1, 0x2a2a2a).box(0, 14, 0, 0, 15, 0, 0xd8c8a0).box(-2, 5, 6, 2, 7, 6, 0xd8d0b8); // a fuse, and a pale label
     return { h: 16, shadow: 0.5 };
+  },
+  // Mother Ninepins' balls (rpg/gunrules.js): black iron, polished, with three holes for a very large hand
+  prop_bowl: (g) => {
+    for (let x = -10; x <= 10; x++) for (let y = -10; y <= 10; y++) for (let z = -10; z <= 10; z++) { const q = Math.hypot(x, y, z); if (q <= 10.2 && q > 8) g.set(x, y + 10, z, x < -2 && y > 5 && z > 2 ? 0xaab4c4 : y > 4 ? 0x565c68 : y < -5 ? 0x24262c : Math.abs(y - x * 0.4) < 0.8 ? 0xb08a3a : 0x3a3e48); }
+    for (const [x, z] of [[-2, 4], [2, 4], [0, 7]]) for (let y = 14; y <= 20; y++) g.set(x, y, z, y < 17 ? 0x0c0c10 : null);
+    return { h: 21, shadow: 0.7, roll: true };
+  },
+  // the Hart Royal's trophies (game/siteprops.js): a rail on two posts, twelve pegs, eleven hats, and nobody under them
+  prop_hats: (g) => {
+    const W = 0x5a4026, D = 0x3e2a18, L = 0x7a5a38;
+    for (const x of [-37, 36]) { g.box(x, 0, -1, x + 1, 30, 0, W).box(x - 1, 0, -2, x + 2, 1, 1, D); }
+    g.box(-39, 26, -1, 39, 28, 0, W).box(-39, 28, -1, 39, 28, 0, L);
+    // [the crown's colour, the brim's, the band's, how high, how wide the brim, a feather]
+    const H = [[0x6a1a2a, 0x54121e, 0xd4a84a, 5, 3, 0xf0ead8], [0x4a4a32, 0x3a3a26, 0x2a2a1a, 3, 3], [0x2a4a2e, 0x1e3822, 0x8a6a3a, 4, 2, 0xc8402a], [0x1c1c20, 0x141418, 0x8a1a2a, 6, 2],
+      [0x8a6a44, 0x74572f, 0x3a2a1a, 3, 3], [0xc8b48a, 0xb09a70, 0x5a4026, 3, 3], [0x243a5e, 0x1a2c48, 0xd4a84a, 4, 2, 0x8ac0e8], [0x5a3a22, 0x4a2e1a, 0x2a1a10, 4, 3], [0x3a3a40, 0x2c2c30, 0xa8a8b0, 4, 2],
+      [0x2a4a2e, 0x1e3822, 0xd4a84a, 3, 2, 0xf4c040], [0x7a2a4a, 0x601e38, 0xe8d8b0, 2, 2]];
+    for (let i = 0; i < 12; i++) {
+      const cx = Math.round(-33 + i * 6), y = 26, h = H[i]; g.box(cx, y, 1, cx, y, 3, L); if (!h) continue;
+      const [c, b, band, n, r, f] = h, small = i === 10 || i === 9 ? 1 : 0, w = 2 - small;
+      for (let x = -r; x <= r; x++) for (let z = 0; z <= r * 2; z++) if (x * x + (z - r) * (z - r) <= r * r + 1) g.set(cx + x, y - 1, 1 + z, b);
+      g.box(cx - w + (w > 1 ? 1 : 0), y, 2, cx + w - (w > 1 ? 1 : 0), y + n, 2 + w + 1, c).box(cx - 1, y, 2, cx + 1, y, 2 + w + 1, band);
+      if (n > 3) g.set(cx, y + n, 3, b);
+      if (f) g.box(cx + 1, y, 4, cx + 1, y + n + 2, 4, f);
+    }
+    return { h: 34, shadow: 1.4 };
+  },
+  // the Doorkeeper's door: green, with a brass knocker, in a frame that nothing holds up
+  prop_door: (g) => {
+    const DR = 0x1e5a44, DL = 0x2e7a5e, DD = 0x123a2c, FR = 0x4a3420, BR = 0xd4a84a;
+    g.box(-13, 0, -3, 13, 1, 5, 0x8a8a90).box(-12, 2, -1, -10, 40, 2, FR).box(10, 2, -1, 12, 40, 2, FR).box(-13, 40, -2, 13, 43, 3, FR).box(-14, 44, -2, 14, 44, 3, 0x6a4c30);
+    g.box(-9, 2, 0, 9, 39, 1, DR);
+    for (const [y0, y1] of [[5, 17], [21, 36]]) for (const x of [-7, 2]) { g.box(x, y0, 2, x + 5, y1, 2, DL).box(x + 1, y0 + 1, 2, x + 4, y1 - 1, 2, DD).box(x, y0, -1, x + 5, y1, -1, DL).box(x + 1, y0 + 1, -1, x + 4, y1 - 1, -1, DD); }
+    g.box(-1, 26, 2, 1, 27, 3, BR).box(-2, 22, 3, -2, 26, 3, BR).box(2, 22, 3, 2, 26, 3, BR).box(-1, 21, 3, 1, 21, 3, BR); // the knocker
+    g.box(7, 18, 2, 8, 19, 3, BR).box(7, 15, 2, 7, 16, 2, VX_KEYHOLE).box(-5, 41, 4, 5, 42, 4, BR).box(-8, 0, 6, 8, 0, 14, 0x9a7a4a).box(-6, 0, 8, 6, 0, 8, 0x5a3a20); // handle, keyhole, a number plate, a mat
+    return { h: 45, shadow: 0.8 };
   },
   prop_beacon: (g) => {
     const iron = 0x2e2c2a, coal = 0x3a1a10;
@@ -815,7 +851,8 @@ function fieldProp(name) {
   body.add(new THREE.Mesh(g.geometry(), mat));
   body.position.y = d.hover || 0;
   root.add(body);
-  root.userData.rig = { kind: 'prop', body, spin: !!d.spin, hover: d.hover || 0 };
+  if (d.roll) { body.children[0].position.y = -10.5 * S; body.position.y = 10.5 * S; } // (it turns about its middle)
+  root.userData.rig = { kind: 'prop', body, spin: !!d.spin, hover: d.hover || 0, roll: d.roll ? 10.5 * S : 0 };
   root.userData.mat = mat;
   root.userData.height = d.h * S + (d.hover || 0);
   addShadow(root, d.shadow);

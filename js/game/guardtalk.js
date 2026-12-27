@@ -495,4 +495,90 @@ Object.assign(GAMES, {
     },
   },
 });
+// ------------------------------------------------------------------ the keepers of the guns' World weapons (data/gunlegends.js)
+Object.assign(GAMES, {
+  // the Man Who Broke Even: three spins tell you whether the coin has a tail to it (his own hint: ask to see BOTH sides)
+  the_toss: {
+    label: 'Toss for it',
+    play({ rng, done, name, D }) {
+      const crooked = rng.chance(0.6), spins = crooked ? ['heads', 'heads', 'heads'] : rng.shuffle(['heads', 'tails', rng.pick(['heads', 'tails'])]);
+      const base = { who: name, sub: D.title };
+      return { ...base, text: `He spins the coin on the table that is not there, to warm it. It comes down ${spins[0]}. He spins it again: ${spins[1]}. And once more, for company: ${spins[2]}.\n\n"Now then," says the ghost. "I am heads, I think, as I generally am. Which makes you tails. Shall I toss?"`, opts: [
+        { label: '"Toss it."', fn: () => (crooked || rng.chance(0.5))
+          ? done({ fleeced: true }, '"Heads," he says, and sighs, as if it gave him no pleasure whatever. (He starts the fight on heads, and stays on it for his first two turns.)')
+          : done({ called: true }, 'Tails. He looks at it for quite some time. "Well," he says. "Do you know, I had forgotten what that felt like." (He starts the fight on tails, and stays on it for his first two turns.)') },
+        { label: '"May I see the other side of it?"', fn: () => crooked
+          ? done({ called: true }, 'There is a long and rather elegant silence. He turns the coin over. There is a head on that side as well. "A hundred and ninety years," he says, "and you are the first to ask." He drops it into his pocket, and has to borrow one of yours. (He starts the fight on tails, and stays on it for his first two turns.)')
+          : done({ bossStatus: [['atk_up', 2, 0.15]] }, 'He shows you. It has a tail on it, and always had. "I see," he says, and his voice is a good deal colder. "One does like to be trusted." (He hits 15% harder for 2 turns.)') },
+      ] };
+    },
+  },
+  // the Doorkeeper of Nowhere: he reads his list out before he asks, and one of them has not turned up
+  guest_list: {
+    label: 'Say that you are on the list',
+    play({ rng, done, name, D, lead }) {
+      const N = rng.shuffle(['Corvin Ash', 'Dame Ottoline', 'Pell the Younger', 'Mister Vane', 'the Widow Tarrow', 'Old Harrowby']).slice(0, 4), out = rng.int(0, 3);
+      const CAME = rng.shuffle(['came at eight, with a dog', 'came at nine, and what a hat', 'came early, and is still talking', 'came, left, and came back for his gloves', 'came by the window, but we won\'t say anything']);
+      return { who: name, sub: D.title, text: `He runs a finger like a rolling pin down the list, and his lips move.\n\n"${N.map((n, i) => i === out ? `${n[0].toUpperCase() + n.slice(1)}...` : `${n[0].toUpperCase() + n.slice(1)}, ${CAME[i]}.`).join(' ')}" He looks up. "Right you are, then. Name?"`, opts: [
+        ...N.map((n, i) => ({ label: `"${n[0].toUpperCase() + n.slice(1)}."`, fn: () => i === out
+          ? done({ listed: true }, `He looks at you. He looks at the list. He puts a tick on it, very carefully, with his tongue out. "Plus guests," he says. "You're late." (All of you are on the list for his first two turns.)`)
+          : done({ barred: true }, `"Already in," he says. He is not angry. He is only disappointed. "That's what they all try." (He calls nobody at all on his first two turns.)`) })),
+        { label: `Give your own name: "${lead()?.name || 'Nobody'}."`, fn: () => done({ partyStatus: [['def_up', 2, 0.15]] }, 'He goes down the whole list twice. "You\'re not on it," he says. "But that\'s manners, that is. Nobody ever gives me their OWN." He lets you do up your coats. (Your side starts the fight with 15% more Defence for 2 turns.)') },
+      ] };
+    },
+  },
+  // the Hart Royal: come up on the side his pipe smoke blows to (his own hint: "it is all a question of where the smoke goes")
+  downwind: {
+    label: 'Try to walk up to him',
+    play({ rng, done, name, D }) {
+      const W = ['north', 'east', 'south', 'west'], to = rng.int(0, 3);
+      const HOW = ['is lying over toward the', 'drifts off to the', 'goes away in a long blue thread to the', 'is leaning to the'];
+      return { who: name, sub: D.title, text: `"Go on, then," says the Hart, and shuts his eyes. "Go away over the hill, and come back, and touch me on the shoulder. I shall sit here. I shall not look." The smoke of his pipe ${rng.pick(HOW)} ${W[to]}. His ears have not shut at all.`, opts: W.map((w, i) => ({ label: `Come up from the ${w}`, fn: () => i === to
+        ? done({ downwind: true }, 'It takes the best part of an hour. You put your hand on his shoulder, and he does not start; he only lets out a breath that he seems to have been holding for eleven years. "One," he says. "One of you looked." (The first two shots he fires stop where they land.)')
+        : done({ scented: true }, `You are still forty paces off when he says, without opening his eyes, "Soap. And a cheese. And somebody is afraid." He picks up the rifle. (He starts the fight with it already aimed at one of you.)`) })) };
+    },
+  },
+  // the Rapid Auctioneer: the best price she ever had was a button (her own hint)
+  closed_box: {
+    label: 'Bid on the closed box',
+    play({ g, S, done, name, D }) {
+      const PRICE = 50000, has = (S.coin || 0) >= PRICE; // 5 platinum
+      return { who: name, sub: D.title, text: '"One-box-one-only, SHUT, I don\'t know what\'s in it, you don\'t know what\'s in it, IT doesn\'t know what\'s in it!" She holds it up: a small wooden box tied with string. "What am I bid? Don\'t insult me. Don\'t BORE me. What am I bid?"', opts: [
+        { label: `Bid five platinum${has ? '' : ' (you have too little)'}`, off: !has, fn: () => { S.coin -= PRICE; return done({ paid: true }, '"FIVE-platinum-I\'m-bid-any-advance-SOLD." She has the coins before you have finished putting them down. The box is empty. "Smells lovely, though!" she says. (Five platinum gone. The first thing she puts up for sale in the fight is already yours.)'); } },
+        { label: 'Bid a button off your coat', fn: () => done({ button: true }, 'She stops. She actually stops. She takes the button in both hands and turns it over. "Sold," she says, not loudly. Then she undoes her collar and sews it on, there and then, with her teeth on the thread. (The first two things she puts up for sale in the fight are already yours.)') },
+        { label: 'Bid nothing at all', fn: () => done({ bossStatus: [['atk_up', 3, 0.1]] }, '"Nothing? NOTHING? Nothing-I\'m-bid, nothing-going-ONCE—" She throws the box over her shoulder. It goes off. "Time-wasters!" (She hits 10% harder for 3 turns.)') },
+      ] };
+    },
+  },
+  // the Turning Sentry: eleven turns lost her the last hour of the night, so she wants one more (her own hint)
+  wind_the_key: {
+    label: 'Wind her up',
+    play({ done, name, D }) {
+      const K = [['Ten', 10], ['Eleven', 11], ['Twelve', 12], ['Thirteen', 13]];
+      return { who: name, sub: D.title, text: 'There is a key in the middle of her back, as big as a horseshoe. "Permitted," says the sentry, turning past. "The corporal. Is late." The spring is all the way down. How many turns?', opts: [
+        ...K.map(([l, n]) => ({ label: l, fn: () => n === 12
+          ? done({ wound: true }, '...ten, eleven, and one more. Something settles, all the way up through her, with a sound like a sigh. "Oh," she says. "Is that. What midnight. Is like." She presents arms. (Her rifle points at the sky for her first two turns.)')
+          : n === 13 ? done({ overwound: true }, 'The last turn does not want to go. You make it go. "That. Is," says the sentry, "is-is-is too-many-that-is-too-MANY." (She turns twice as fast in this fight, and fires along two lanes at once.)')
+          : done(n === 10 ? { bossStatus: [['slow', 2]] } : {}, n === 10 ? '"Tired," she says. "Already." (She starts the fight Slowed for 2 turns.)' : '"Correct," she says. "As always. I shall stop. At eleven." And she goes on round. (Nothing comes of it.)') })),
+        { label: 'Leave the key alone', fn: () => done({}, '"Noted," she says, and goes on past you.') },
+      ] };
+    },
+  },
+  // Mother Ninepins: look at the grass, not the pins, and aim off against the slope (her own hint)
+  ninepins: {
+    label: 'Take a throw',
+    play({ rng, done, name, D }) {
+      const fall = rng.pick(['left', 'right', 'flat']);
+      const SEE = {
+        left: ['A daisy chain that somebody dropped has slid down to the left-hand edge.', 'Last night\'s rain has run off to the left and lies there in a long puddle.', 'All the dead leaves have ended up along the left-hand side.'],
+        right: ['A lost button has rolled to the right-hand edge and stayed there.', 'The dew has crept off to the right and lies there shining.', 'All the thistledown has ended up along the right-hand side.'],
+        flat: ['The dew lies on it evenly, from one side to the other.', 'A puddle the size of a plate sits in the very middle of it and does not move.', 'Fallen leaves lie wherever they fell.'],
+      }[fall];
+      const want = { left: 'Aim to the right of the pins', right: 'Aim to the left of the pins', flat: 'Straight down the middle' }[fall];
+      return { who: name, sub: D.title, text: `She gives you the small one. It comes up to your belt. The nine stones stand at the far end of the green, waiting. ${rng.pick(SEE)} "No hurry," she says, and holds her breath, and all the trees lean in.`, opts: ['Aim to the left of the pins', 'Straight down the middle', 'Aim to the right of the pins'].map((l) => ({ label: l, fn: () => l === want
+        ? done({ start: true }, 'It goes wide, and wider, and thinks about it, and comes round. All nine. There is a second of perfect silence, and then you are picked up off the ground and kissed on the top of the head. "NINE!" roars Mother Ninepins. "Did you SEE? Nine!" (She is telling everybody about it: she bowls nothing on her first two turns.)')
+        : done({ gutter: true }, 'It looks beautiful, and then it does not, and then it goes into the hedge. "Never mind, my duck, never mind," she says, already reaching for the big one. "Watch, now. Like THIS." (The fight starts with a ball already rolling.)') })) };
+    },
+  },
+});
 export { GAMES };

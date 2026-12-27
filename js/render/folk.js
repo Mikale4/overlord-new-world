@@ -781,6 +781,8 @@ function goatHead(M, r, fur, eye, horn, kind, tuft) {
     for (let z = 1; z <= 3; z++) for (let y = B + 7; y <= B + 9; y++) { const x = sideOf(hd, s, y, z); if (x != null) hd.set(x, y, z, y === B + 8 && z !== 3 ? 0x141010 : glow(eye)); }
     hd.line(s * (W - 1), B + 10, -1, s * (W + 4), B + 9, -2, fur, 0.8); hd.line(s * (W), B + 9, -1, s * (W + 3), B + 8.6, -1, lo, 0.5);
     if (kind === 'curled') for (let a = 0; a <= 1; a += 0.02) { const th = a * TAU * 0.85, R2 = 4.4 - a * 2.4; hd.ell(s * (W - 1 + a * 2.5), B + 10 + Math.cos(th) * R2, -2.5 - Math.sin(th) * R2, 1.7 - a * 0.9, 1.7 - a * 0.9, 1.7 - a * 0.9, Math.round(a * 30) % 3 ? horn : hD); }
+    // a stag's (the Hart Royal, data/gunlegends.js): a beam that sweeps out and up, six points to each side
+    else if (kind === 'antlers') { const P = (t) => [s * (2.5 + Math.sin(t * 2.4) * 8.5), B + 11 + t * 21, -t * 5 + Math.sin(t * 3) * 3]; for (let t = 0; t <= 1; t += 0.02) hd.ell(...P(t), 1.7 - t * 0.9, 1.7 - t * 0.9, 1.7 - t * 0.9, Math.round(t * 50) % 5 ? horn : hD); for (const [t, dx, dy, dz] of [[0.06, 1.5, 3, 7], [0.25, 2.5, 4, 6], [0.45, 5, 5, 2], [0.65, 4.5, 6, 0], [0.82, -3, 6, 1]]) { const [x, y, z] = P(t); hd.line(x, y, z, x + s * dx, y + dy, z + dz, (X, Y) => (Y > y + dy - 2 ? tint(horn, 0.45) : horn), 0.7); } }
     else if (kind === 'long') for (let t = 0; t <= 1; t += 0.025) hd.ell(s * (2 + t * 3 + Math.sin(t * 14) * 0.7), B + 12 + t * 11, 1 - t * 6, 1.5 - t * 1.1, 1.5 - t * 1.1, 1.5 - t * 1.1, Math.round(t * 40) % 4 ? horn : hD);
     else for (let t = 0; t <= 1; t += 0.025) hd.ell(s * (2.5 + t * 2), B + 12 + Math.sin(t * Math.PI * 0.85) * 5, 1 - t * 10, 1.7 - t * 1.2, 1.7 - t * 1.2, 1.7 - t * 1.2, Math.round(t * 40) % 4 ? horn : hD);
   }

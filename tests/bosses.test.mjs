@@ -56,6 +56,12 @@ function playOut(b, turns = 160) {
 
 // what each game can leave, so every branch of every rule is played at least once
 const MODS = {
+  turned_coin: [{ called: true }, { fleeced: true }, { bossStatus: [['atk_up', 2, 0.15]] }],
+  the_threshold: [{ listed: true }, { barred: true }],
+  ricochet: [{ downwind: true }, { scented: true }],
+  going_twice: [{ button: true }, { paid: true }],
+  sweeping_fire: [{ wound: true }, { overwound: true }],
+  rolling_shot: [{ start: true }, { gutter: true }],
   fate_thread: [{ knotted: true }, { bossStatus: [['def_down', 3, 0.25]] }, { partyStatus: [['bless', 3]] }],
   sundial: [{ startHour: 2 }, { startHour: 1 }],
   stances: [{ partyStatus: [['acc_up', 3, 15]] }, { first: true, bossStatus: [['atk_up', 99, 0.2]] }],
@@ -375,7 +381,7 @@ test('every guardian talks first: ask it things, play its game once a day, and w
     assert.equal(guardianTalk(g, pack), true, mid);
     assert.ok(g.shown.text.includes(BOSSES[mid].greet));
     // asking leaves the game and the fight on offer
-    choose(g, new RegExp(BOSSES[mid].ask[0][0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&').slice(0, 20)));
+    choose(g, new RegExp(BOSSES[mid].ask[0][0].slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.equal(g.shown.text, BOSSES[mid].ask[0][1]);
     if (!BOSSES[mid].game) { // nothing to play: talk, then the fight
       assert.ok(!g.shown.opts.some((x) => /played today/.test(x.label)));

@@ -127,6 +127,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Three Legends and a World weapon for each of the six new kinds of gun (#429, #272).** The owner's rule: "3 legendary weapons for
+  every type of weapon, and 1 world weapon of every type of weapon", the World ones "hidden behind bosses", level 90. Records,
+  powers, guardians, sites, shelves and drops in js/data/gunlegends.js (joined onto data/legends.js, bosses.js and abilities.js only
+  while OVERHAUL is on: the kinds do not exist under the old rules); models at half a voxel in js/render/legend_guns.js; the six
+  rules in js/rpg/gunrules.js (state on `B.bqd`, helpers `bq*` in bossrules.js); the six games at the end of js/game/guardtalk.js;
+  what stands at their sites in js/game/siteprops.js (looked at only, put away in a fight, which draws its own). New for models:
+  `horns: 'antlers'` (folk.js), `worn: [['windkey']]` (worn.js), `rig.roll` for a thing that rolls when it is pushed
+  (battleview.js `rollAnim`). README's "Guns" lists them all. Tests: tests/gunlegends.test.mjs, bosses.
 - **Hellsing the Revenant, out in the world (#429, the last part).** The owner: "Hellsing should exist as an independent roaming guest
   character with his own objectives, relationships, inventory, equipment, progression, reputation and autonomous behavior... His
   presence must not automatically overwrite established Overlord canon events." He is this game's own invention, as are his classes,
@@ -153,7 +161,7 @@ Done, and deployed:
   signature gun in the anime/light novel definitely isn't a pistol nor is it a musket." Data, named guns, shelves, recipes and finds
   in js/data/guns.js; shapes in js/render/guns.js; the rules are `gunOf`/`burstOf`/`gunAfter` in js/rpg/combat.js. The README's
   "Guns" table says what each does. A skill that needs `gun` takes any of them (`suits`). CZ Delta's row has `gun: 'assault_rifle'`.
-  Tests: tests/guns.test.mjs. **Still to come for guns:** three Legends and a World weapon for each new kind (the owner's rule in #272).
+  Tests: tests/guns.test.mjs. Their Legends and World weapons: the entry at the top of this list.
 - **Foresight's redrawn figures, checked and mended (#430).** The owner: "Chatgpt Astra finished up making new redesigns for the
   Foresight group so do the same audit for them as youve done with all the other redesigns Astra has done." js/render/foresight.js:
   `rightHanded(R)` last (they fought left-handed, the bow in the wrong hand); Arche's staff through `holdPole` (it hung in the air

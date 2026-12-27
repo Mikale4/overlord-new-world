@@ -6,6 +6,7 @@
 import { relicSpots } from './legends.js';
 import { OVERHAUL } from './overhaul.js';
 import { NEW_BOSSES } from './newlegends.js';
+import { GUN_BOSSES, gunCreatures } from './gunlegends.js';
 
 export const BOSSES = {
   thread_cutter: {
@@ -234,6 +235,7 @@ export const BOSSES = {
     lines: { start: 'Meet yourself.', half: 'And again. Meet yourself again.', low: 'Which of us is the reflection?', death: 'Only... one... world... now.' },
   },
 };
+if (OVERHAUL) Object.assign(BOSSES, GUN_BOSSES); // the keepers of the guns' World weapons
 if (OVERHAUL) Object.assign(BOSSES, NEW_BOSSES); // the keepers of the overhaul's eight new World weapons
 export const BOSS_IDS = Object.keys(BOSSES);
 
@@ -264,6 +266,7 @@ export const BOSS_MONSTERS = {
   relic_bell: P('Bell', 'prop_bell', { hp: 50, resist: { sonic: 0 } }, 'A bronze bell on a frame. It rings when it is struck, and it cannot be broken.'),
   powder_keg: P('Powder Keg', 'prop_keg', { hp: 1 }, 'A keg of old black powder. It does not need much of a reason.'),
   signal_beacon: P('Signal Beacon', 'prop_beacon', { hp: 1.2, def: 0.6, resist: { fire: 0, cold: 2, poison: 0 } }, 'An iron brazier full of fire that has burned for a century, to call an army that never came.'),
+  ...gunCreatures(P),
   scarecrow: P('Red Scarecrow', 'prop_scarecrow', { hp: 1.1, def: 0.5, resist: { fire: 2, poison: 0 } }, 'A scarecrow of straw and old cloth soaked red. It drinks what spills on the field and gives it to the Red Harvester.'),
 };
 

@@ -14,6 +14,7 @@ import { BOSSES } from '../data/bosses.js';
 import { ITEMS } from '../data/items.js';
 import { STATUS_NAMES } from '../data/abilities.js';
 import { NEW_RULES } from './newrules.js';
+import { GUN_RULES } from './gunrules.js';
 
 // (the unit factories come in as this.mkMonster / this.mkChar: rpg/combat.js mixes them in, so there is no import loop)
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
@@ -1154,4 +1155,5 @@ R.mirror_world = {
 };
 
 Object.assign(R, NEW_RULES); // the keepers of the overhaul's eight new World weapons (data/newlegends.js: not in the world while it is off)
+Object.assign(R, GUN_RULES); // the keepers of the guns' World weapons (data/gunlegends.js)
 export const BOSS_RULES = R;

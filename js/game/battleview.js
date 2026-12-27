@@ -1102,8 +1102,21 @@ export class BattleView {
     m.position.copy(pts[pts.length - 1]);
     m.userData.anim = null;
   }
+  // Mother Ninepins' balls (rpg/gunrules.js): over and over along the way they go, r their radius
+  async rollAnim(m, pts, r) {
+    const b = m.userData.rig.body, axis = new THREE.Vector3(), q = new THREE.Quaternion();
+    this.sfx?.('mine', {}, m);
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], c = pts[i], d = Math.hypot(c.x - a.x, c.z - a.z) || 1; let was = 0;
+      axis.set((c.z - a.z) / d, 0, -(c.x - a.x) / d).applyAxisAngle(new THREE.Vector3(0, 1, 0), -m.rotation.y);
+      await this.tween(0.13, (k) => { m.position.lerpVectors(a, c, k); q.setFromAxisAngle(axis, ((k - was) * d) / r); was = k; b.quaternion.premultiply(q); });
+      this.vfx.dust(m.position.clone().setY(m.position.y + 0.05), 1, {});
+    }
+    m.position.copy(pts[pts.length - 1]);
+  }
   async pushAnim(m, path) {
-    const pts = path.map(([x, z]) => this.wpos(x, z));
+    const pts = path.map(([x, z]) => this.wpos(x, z)), roll = m.userData.rig?.roll;
+    if (roll) return this.rollAnim(m, pts, roll);
     this.callout(m, 'Knockback', 'react');
     playAction(m, 'stagger', 0.5);
     for (let i = 1; i < pts.length; i++) {

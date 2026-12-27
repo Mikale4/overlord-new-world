@@ -13,6 +13,8 @@
 // Stats follow one curve (legendStats): a longsword at level L does [4 + 0.3L, 9 + 0.5L] (which is where the story's
 // Divine blades sit), every other kind a fixed share of it; a World weapon has 10% more again.
 import { OVERHAUL } from './overhaul.js';
+import { GUN_RATIO } from './guns.js';
+import { GUN_LEGEND_KINDS, GUN_SPECS, GUN_LEGEND_ABILITIES, gunGuardians, GUN_SITES, GUN_LEGEND_SHOPS, GUN_LEGEND_DROPS } from './gunlegends.js';
 import { NEW_KINDS, NEW_RATIO, NEW_SPECS, NEW_LEGEND_ABILITIES, newGuardians, NEW_SITES, NEW_LEGEND_SHOPS, NEW_LEGEND_DROPS } from './newlegends.js';
 
 export const LEGEND_TIERS = { A: 32, B: 46, C: 58, W: 85 };
@@ -21,6 +23,7 @@ const RATIO = { dagger: 0.75, shortsword: 0.8, longsword: 1, greatsword: 1.4, ha
 export const LEGEND_KINDS = ['dagger', 'shortsword', 'longsword', 'greatsword', 'handaxe', 'battleaxe', 'greataxe', 'mace', 'club', 'spear', 'halberd', 'shortbow',
   'longbow', 'staff', 'wand', 'wraps', 'knuckles', 'katana', 'musket', 'pistol', 'shuriken', 'kunai', 'whip', 'instrument'];
 if (OVERHAUL) { Object.assign(RATIO, NEW_RATIO); LEGEND_KINDS.push(...NEW_KINDS); } // the overhaul's eight new kinds (data/newlegends.js)
+if (OVERHAUL) { Object.assign(RATIO, GUN_RATIO); LEGEND_KINDS.push(...GUN_LEGEND_KINDS); } // the six new kinds of gun (data/gunlegends.js)
 
 // Damage (and Spell power or Presence) for a kind at a level.
 export function legendStats(kind, L, world = false) {
@@ -258,6 +261,7 @@ const SPECS = [
     'A great harp of dark wood strung with starlight. Played, every voice that has ever sung seems to sing with it.'],
 ];
 if (OVERHAUL) SPECS.push(...NEW_SPECS);
+if (OVERHAUL) SPECS.push(...GUN_SPECS);
 
 // add(id, o) from items.js; W: the weapon kinds (items.js WEAPONS).
 export function defineLegends(add, W) {
@@ -340,6 +344,7 @@ export const LEGEND_ABILITIES = {
     desc: 'Choir of the World. Every voice that ever sang sings with you: you and every ally within 5 cells heal 120 + 160% of your Presence, deal 20% more damage for 3 turns and regenerate 5% HP a turn for 3 turns.' },
 };
 if (OVERHAUL) Object.assign(LEGEND_ABILITIES, NEW_LEGEND_ABILITIES);
+if (OVERHAUL) Object.assign(LEGEND_ABILITIES, GUN_LEGEND_ABILITIES);
 
 // ------------------------------------------------------------------ guardians and their escorts (data/monsters.js)
 // Every one is level 90 where it stands (sim/quests.js LOCATIONS relic_*), holds its ground until challenged, and
@@ -428,6 +433,7 @@ export const RELIC_MONSTERS = {
     'A choirmaster\'s ghost in white robes who leads a choir of the dead in a ring of stones on the western plain. They sing to the Choir of the World.'),
 };
 if (OVERHAUL) Object.assign(RELIC_MONSTERS, newGuardians(G));
+if (OVERHAUL) Object.assign(RELIC_MONSTERS, gunGuardians(G));
 
 // ------------------------------------------------------------------ the sites
 // x, z: the sealed reliquary on the borderlands map (flat ground, away from towns, roads, chests and the story's
@@ -461,6 +467,7 @@ export const RELIC_SITES = [
   S('instrument', 'choir_of_world', 'last_cantor', 180, 462, 'The Choir Stones', 'MARBLE', 'LANTERN', [['chain_wraith', 3]], [['chain_wraith', 2]], 'You can hear singing from inside the casket, many voices. A choir of the dead stands round it.'),
 ];
 if (OVERHAUL) RELIC_SITES.push(...NEW_SITES.map((s) => S(...s)));
+if (OVERHAUL) RELIC_SITES.push(...GUN_SITES.map((s) => S(...s)));
 // The guardian's ground: 5 paces from the reliquary toward the map's middle, and the gate 16 paces out.
 export function relicSpots(s) {
   const dx = 512 - s.x, dz = 512 - s.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
@@ -491,6 +498,7 @@ export const LEGEND_SHOPS = [
   ['inn_fine', 'adamantite', ['nightingale_flute']],
 ];
 if (OVERHAUL) LEGEND_SHOPS.push(...NEW_LEGEND_SHOPS);
+if (OVERHAUL) LEGEND_SHOPS.push(...GUN_LEGEND_SHOPS);
 // Tier B: dropped by the strongest monsters that come back (and by the level-90 escorts of the same kinds at the
 // relic sites); the same monster now and then drops the same type's tier C. [monster, kinds]
 export const LEGEND_DROPS = {
@@ -498,6 +506,7 @@ export const LEGEND_DROPS = {
   troll: ['greatsword', 'greataxe'], elder_lich: ['mace', 'staff'], ogre: ['club', 'instrument'], shadow_demon: ['shortbow', 'pistol'],
   hell_hound: ['longbow', 'wand', 'musket'], eight_edge: ['wraps', 'katana', 'shuriken'], soul_eater: ['knuckles'], wraith: ['kunai'],
 };
+if (OVERHAUL) for (const [mid, kinds] of Object.entries(GUN_LEGEND_DROPS)) LEGEND_DROPS[mid] = [...(LEGEND_DROPS[mid] || []), ...kinds];
 if (OVERHAUL) for (const [mid, kinds] of Object.entries(NEW_LEGEND_DROPS)) LEGEND_DROPS[mid] = [...(LEGEND_DROPS[mid] || []), ...kinds];
 export const LEGEND_DROP_B = 0.06, LEGEND_DROP_C = 0.02;
 // Each guardian drops the tier-C Legend it carries (and a few gemstones from its reliquary's setting).

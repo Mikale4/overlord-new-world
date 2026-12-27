@@ -17,6 +17,7 @@ import { SPIRIT_SKILLS, FALLEN_PRAYERS, CHARGE, chargeCost } from './spiritualis
 import { UNIQUE_ABILITIES, UQ_STATUS_NAMES, UQ_STATUS_HELP } from './unique.js';
 import { LEGEND_ABILITIES } from './legends.js';
 import { NEW_GUARD_ABILITIES } from './newlegends.js';
+import { GUN_GUARD_ABILITIES } from './gunlegends.js';
 import { TOMB_ABILITIES, TOMB_STATUS_NAMES, TOMB_STATUS_HELP } from './tombkits.js';
 import { OVERHAUL } from './overhaul.js';
 import { asked } from './guns.js';
@@ -466,6 +467,7 @@ if (OVERHAUL) {
 // the powers of this game's own World weapons, usable while one is held (data/legends.js)
 Object.assign(ABILITIES, LEGEND_ABILITIES);
 if (OVERHAUL) Object.assign(ABILITIES, NEW_GUARD_ABILITIES);
+if (OVERHAUL) Object.assign(ABILITIES, GUN_GUARD_ABILITIES);
 if (OVERHAUL) Object.assign(ABILITIES, FORM_ABILITIES); // the Wyrmling's Dragon Form (data/wyrm.js)
 if (OVERHAUL) Object.assign(ABILITIES, GUEST_SKILLS); // (data/guests.js)
 Object.assign(ABILITIES, KIT_ABILITIES); kitWords(TRAITS); // what the class tree teaches (data/treekit.js; none while the overhaul's switch is off)
@@ -542,6 +544,7 @@ export const STATUS_NAMES = {
   thread: 'Threaded', dozing: 'Dozing', high_guard: 'High Guard', sky_guard: 'Sky Guard', prey: 'Hunted', kneeling: 'Kneeling', aloft: 'Aloft',
   grounded: 'Grounded', named: 'Being written', summit: 'On the peak', session: 'Court in session', adore: 'Kissed', chiming: 'Chiming', playdead: 'Playing dead',
   decree: 'Decree in force', leaves: 'Leaves', running: 'At full run', tripped: 'Flat on the ground', heated: 'Hammer heating', quenched: 'Quenching', house: 'The house',
+  coin_heads: 'Heads', coin_tails: 'Tails', invited: 'On the list', sighted: 'Sighted', selling: 'A lot up for sale', turning: 'Turning to the right',
   ...UQ_STATUS_NAMES, ...GIFT_STATUS_NAMES,
   ...TRICK_STATUS_NAMES, ...HELLSING_STATUS_NAMES,
   ...TOMB_STATUS_NAMES,

@@ -91,6 +91,7 @@ import { Auras, auraOptions } from '../render/auras.js';
 import { WeaponFx, weaponFxOptions } from '../render/weaponfx.js';
 import { Stands } from '../render/stands.js';
 import { ViewStones } from './viewstones.js';
+import { SiteProps } from './siteprops.js';
 import { battleFxOptions } from './battlecine.js';
 import { ttFx } from '../render/ttprops.js';
 import { TTNight } from './ttnight.js';
@@ -314,6 +315,7 @@ export class Game {
     this.auras = new Auras();
     this.weaponFx = new WeaponFx();
     this.views = new ViewStones(this); // the see-through previews of other lands (game/viewstones.js)
+    this.siteProps = new SiteProps(this); // what some guardians have about them at their sites (game/siteprops.js)
     this.stands = new Stands(this); // the crowds of the arenas (render/stands.js)
     this.entities = new Entities(this);
     this.battleView = new BattleView(this);
@@ -391,6 +393,7 @@ export class Game {
     // (nor for a scene played around you)
     if (this.S?.coop && (this.mode === 'rally' || this.mode === 'cutscene' || this.mode === 'cinema' || this.mode === 'trial')) this.advanceTime(dt * this.coopScale(), { realtime: true, noTick: true });
     this.views?.update(dt); // the previews of other lands, over their stones
+    this.siteProps?.update(dt);
     this.stands.update(dt); // the crowd round an arena's sand (render/stands.js)
     this.auras.update(this, dt);
     this.weaponFx.update(this, dt);

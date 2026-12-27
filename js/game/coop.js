@@ -2,6 +2,7 @@ import * as LS from './localsave.js';
 import { claimWorld, checkpoint } from './worldsession.js';
 import { member, resumeWorld } from './worldresume.js';
 import { servants, takeWorld } from './coopoff.js';
+import { hellsingOnline } from '../sim/hellsing.js';
 // Co-op worlds: up to ten players in one world, each with their own character (docs/ONLINE.md).
 //
 // How it runs: the player who opens the world is its host. Their game runs the world as in solo (the clock, the
@@ -317,6 +318,7 @@ export class Coop {
     this.session = session;
     if (!session) { delete W.off; g.ui.toast?.("Local world. Progress only syncs while connected.", 6000); }
     else this.noteWorld(); // (on your account's list of shared worlds, for your other devices: game/worldindex.js)
+    hellsingOnline(g.S, W.founder === me.key); // (a world made before him: sim/hellsing.js)
     this.ready = true;
     if (session) {
       this.stopPublishing();

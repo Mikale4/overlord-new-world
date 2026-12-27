@@ -5982,7 +5982,8 @@ and 20 trust. At 30 trust invite him along. Only Rudeus can pilot armor. He take
 
 **Hellsing the Revenant** is guest five, and this game's own invention: a half-vampire (his race is Dhampir) who hunts
 whatever preys on people. He is met at level 70, belongs to nobody, and has his own box at character creation and in the
-online settings, like the other guests. A world made before him gets him the next time it is loaded.
+online settings, like the other guests. A world made before him gets him the next time it is loaded
+(an online one: the next time its founder opens it online), unless his box was cleared when it was made.
 
 - **How you first meet him** (js/cine/scenes/hunter.js, js/render/hellgate.js). Until then nobody sees him: he is not drawn,
   not on the map and not in your fights. Come within 13 metres of him, in the borderlands or a city he is working in, and

@@ -127,6 +127,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Hellsing in online worlds made before him (#442).** The owner: "Does Hellsing appear in already made worlds? Like Aisha for
+  instance?" Solo saves had him on loading (game.js loadState), but a shared world did not: at that moment nobody hosts it yet,
+  so the line that puts him in was skipped every time. Now `hellsingOnline` (js/sim/hellsing.js) puts him in as the founder
+  opens it (coop.js openHost) or turns it back to a dawn before him (coopvote.js). A founder who cleared his box said no, and
+  the world carries that as the shared flag `guest.hellsing.out`; ticking "Add Hellsing" in Settings takes it off. Only the
+  founder's opening does it, never another member's, and not the offline copy. Rudeus has the same old gap for worlds made
+  before HIM (his Settings box works); he is left as he was, since such a world may have left him out without a shared flag.
 - **Every weapon sends out its own shot (#441).** The owner: "Check the projectiles for weapons that have range on them. I
   think my character's Scepter shot an arrow which makes no sense to be the projectile for a scepter." It was not only the
   scepter: `battleview.loose` fell back on an arrow for everything but guns, stars, flasks and harps, and the cinema's fights

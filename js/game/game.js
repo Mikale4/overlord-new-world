@@ -97,7 +97,7 @@ import { battleFxOptions } from './battlecine.js';
 import { ttFx } from '../render/ttprops.js';
 import { TTNight } from './ttnight.js';
 import * as HU from './hunter.js';
-import { spawnHellsing, HS_ID, pendantOn } from '../sim/hellsing.js';
+import { spawnHellsing, HS_ID, HS_OUT, pendantOn } from '../sim/hellsing.js';
 import { meetHellsing } from '../cine/scenes/hunter.js';
 import { SIG_OPTS } from '../render/signature.js';
 import { BODY_OPTS } from '../render/evolve.js';
@@ -4743,7 +4743,7 @@ export class Game {
     if (this.S?.npcs && (!this.S.coop || this.coop?.host)) { delete this.S.noGreyrat; spawnGreyrat(this.S); }
   }
   enableHellsing() {
-    if (this.S?.npcs && (!this.S.coop || this.coop?.host)) { delete this.S.noHellsing; spawnHellsing(this.S); }
+    if (this.S?.npcs && (!this.S.coop || this.coop?.host)) { delete this.S.noHellsing; if (this.S.flags) delete this.S.flags[HS_OUT]; spawnHellsing(this.S); }
   }
   // ------------------------------------------------------------------ party
   recruit(n, wage = 0) {

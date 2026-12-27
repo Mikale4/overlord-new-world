@@ -267,3 +267,13 @@ test('Eclipse Form: every blow of his does half as much again', () => {
   const { b, u, e } = fight(man(95), [['ogre', 60, 9, 8]], { tough: 900 }), m = () => b.attackCalc(u, e[0], ABILITIES.attack).mult, was = m();
   cast(b, u, 'eclipse_form', u.x, u.z); u.moved = false; assert.ok(Math.abs(m() / was - 1.5) < 1e-6, String(m() / was));
 });
+
+test('a shared world made before him gets him when its founder opens it, unless they left him out', async () => {
+  const { hellsingOnline, HS_OUT, HS_LEVEL } = await import('../js/sim/hellsing.js');
+  const world = (more = {}) => ({ created: 5, npcs: {}, flags: {}, ...more });
+  const old = world(); assert.equal(hellsingOnline(old, true), true); assert.equal(old.npcs.hellsing.lvl, HS_LEVEL);
+  old.npcs.hellsing.trust = 30; assert.equal(hellsingOnline(old, true), false); assert.equal(old.npcs.hellsing.trust, 30, 'he is not made a second time');
+  const guest = world(); assert.equal(hellsingOnline(guest, false), false, 'another member opening it does not know what its founder chose'); assert.equal(guest.npcs.hellsing, undefined);
+  const out = world({ noHellsing: true }); assert.equal(hellsingOnline(out, true), false); assert.equal(out.flags[HS_OUT], true, 'the world itself remembers it');
+  delete out.noHellsing; assert.equal(hellsingOnline(out, true), false, 'so it holds on another device'); assert.equal(out.npcs.hellsing, undefined);
+});

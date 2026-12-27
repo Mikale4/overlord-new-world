@@ -71,6 +71,17 @@ export function spawnHellsing(S) {
     look: { seed: HS_ID }, preset: HS_ID, traveler: c, gold: 240, bag: [...HELLSING_SPARE.map((id) => ({ id, n: 1 })), { id: 'holy_water', n: 3 }],
     fame: 10, deaths: 0, log: [], ties: {}, route: { x: at.x, z: at.z, stop: 0, rest: 3, queue: [] } };
 }
+// A shared world made before him (#442): loading a save cannot put him in it, since nobody hosts it yet at that moment
+// (game.js loadState) and the server's copy, which has no such person, is what counts. So he comes in when its founder
+// opens it (game/coop.js openHost), or turns it back to a dawn before him (game/coopvote.js). A founder who left his box
+// clear at the world's making has said no: that goes along as a flag of the world, so that it holds on any device.
+export const HS_OUT = 'guest.hellsing.out';
+export function hellsingOnline(S, founder) {
+  if (!S?.npcs || S.npcs[HS_ID]) return false;
+  if (S.noHellsing) (S.flags ||= {})[HS_OUT] = true;
+  if (!founder || S.flags?.[HS_OUT]) return false;
+  return !!spawnHellsing(S);
+}
 // What he takes in hand (one of his own four), the others in his bag.
 export function takeArm(n, arm) {
   const c = n.traveler; if (!c || !ITEMS[arm] || c.equip.main === arm) return false;

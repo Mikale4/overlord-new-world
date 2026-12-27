@@ -14,6 +14,8 @@ import { isGate, setGate, throughGate, leaveGate, beyondGate } from '../render/h
 import { VFX } from '../render/vfx.js';
 import { Forms } from '../render/forms.js';
 import { kindle } from '../render/kindle.js';
+import { shotOf, take, mouth, fire } from '../render/shots.js';
+import { isGun } from '../data/guns.js';
 import { ABILITIES } from '../data/abilities.js';
 import { EL, lookOf } from '../data/spellooks.js';
 import { WARP, warpShape, warpOutFx, warpInFx } from '../render/warp.js';
@@ -496,7 +498,7 @@ R('face', {
   end(P, s) { const a = A(P, s.who); if (a && s.yawEnd != null) a.yaw = s.yawEnd; },
 });
 R('pose', { start(P, s) { const a = A(P, s.who); if (a) a.state = a.pose = s.state; } });
-R('act', { start(P, s, quick) { const a = A(P, s.who); if (!a) return; if (s.yawEnd != null) a.yaw = s.yawEnd; if (!quick) playAction(a.model, s.anim, s.dur || 0.7, s.left ? { left: true } : {}); } });
+R('act', { start(P, s, quick) { const a = A(P, s.who); if (!a) return; if (s.yawEnd != null) a.yaw = s.yawEnd; if (!quick) { if (s.own) take(a.model, shotOf(a.model, null), s.own); else playAction(a.model, s.anim, s.dur || 0.7, s.left ? { left: true } : {}); } } }); // (own: a shot out of a fight, in the way of what they hold)
 R('fly', {
   tick(P, s, k) { const a = A(P, s.who); if (a) a.dy = s.from + (s.height - s.from) * ease(k); },
   end(P, s) { const a = A(P, s.who); if (a) a.dy = s.height; },
@@ -641,7 +643,11 @@ R('projectile', {
     s.landed = false;
     if (quick) return;
     const from = P.aim(s.from), to = P.aim(s.to);
-    if (s.kind === 'arrow') { P.vfx.arrow(from, to); P.sfx('arrow', {}); }
+    const by = s.own && s.from?.key ? A(P, s.from.key) : null, S = by && shotOf(by.model, null, s.own, ABILITIES[s.own]), w = by?.model.userData.weapon;
+    if (S && isGun(w)) { P.vfx.bullet(from, to, { pistol: w === 'pistol' || w === 'revolver', kind: w }); P.sfx('gunshot', { pistol: w === 'pistol', kind: w }); }
+    else if (S?.kind === 'star') { P.vfx.thrown(from, to, { kind: w }); P.sfx('swing', {}); }
+    else if (S && S.kind !== 'arrow' && S.kind !== 'bullet' && S.kind !== 'flask') { fire(P.forms ||= new Forms(P.vfx), by.model, mouth(by.model, S) || from, to, S); P.sfx(S.kind === 'notes' || S.kind === 'beat' ? 'song' : /^(hurl|cut|gust|stone|card|sword)$/.test(S.kind) ? 'swing' : 'release', { dtype: S.el }); }
+    else if (s.kind === 'arrow') { P.vfx.arrow(from, to); P.sfx('arrow', {}); }
     else if (s.kind === 'bullet') { P.vfx.bullet(from, to); P.sfx('gunshot', {}); }
     else if (s.kind === 'bolt') { P.vfx.bolt(from, to, s.color, 0.3); P.sfx('release', { dtype: 'lightning' }); }
     else if (s.kind === 'beam') { P.vfx.beam(from, to, s.color, 0.2, 0.4); P.sfx('release', { dtype: s.dtype }); }

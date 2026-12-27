@@ -1546,6 +1546,13 @@ function chantPose(kind, act, p, wpn, free) {
     }
     return C;
   }
+  if (act.hurl) { // thrown (render/shots.js): drawn back over the shoulder, and let go at the end of the arm; a pole or a knife flies point first, so it is level all the way
+    const lf = !!act.left, line = wpn === 'javelin' || wpn === 'spear' || wpn === 'dagger' || wpn === 'twin_dagger', sg = lf ? -1 : 1, at = line ? [L(-0.12, 0.06, go), 0] : [L(-2.35, 0.1, go), L(0.2, 0, go)];
+    arm(lf, L(line ? -2.35 : -2.5, -1.4, go), L(0.35, 0, go), L(line ? -1.7 : -1.35, -0.08, go)); if (kind !== 'pair') arm(!lf, L(-1.45, -0.25, go), L(0.05, 0.45, go), -0.25);
+    if (lf) C.l = at; else C.r = at;
+    C.ty = sg * L(0.55, -0.45, go); C.tx = L(-0.16, 0.3, go);
+    return C;
+  }
   const across = type === 'sweep';
   switch (kind) {
     case 'bare':

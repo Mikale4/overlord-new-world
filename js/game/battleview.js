@@ -34,6 +34,7 @@ import { setEclipse, eclipseBurst, stepEclipse } from '../render/eclipse.js';
 import { BattleTalk, isBout } from './battletalk.js';
 import { hashStr } from '../core/math.js';
 import { isGun, LONG_GUNS, NEW_GUNS } from '../data/guns.js';
+import { shotOf, take, mouth, fire } from '../render/shots.js';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const CAT_SHORT = { attack: 'Attacks', heal: 'Healing', support: 'Support', control: 'Hexes', summon: 'Summons', utility: 'Utility' };
@@ -1252,28 +1253,29 @@ export class BattleView {
     else if (anim === 'punch') this.vfx.glow(cp.clone().addScaledVector(dir, 0.35), 0.5, 0xffe8c0, 0.12);
   }
   async shotAct(e, u, m, tm, tp, missed) {
-    const w = e.ability==='frame_fire' || e.ability==='frame_gun' ? 'gatling' : m.userData.weapon, bow = w === 'bow', gun = w === 'gatling' || isGun(w), song = w === 'lyre' || w === 'harp' || w === 'wardrum';
-    playAction(m, bow ? 'draw' : song ? 'channel' : 'shoot', 0.55);
+    const w = e.ability==='frame_fire' || e.ability==='frame_gun' ? 'gatling' : m.userData.weapon, gun = w === 'gatling' || isGun(w);
+    const S = shotOf(m, u, e.ability, ABILITIES[e.ability]), left = !!e.offhand; take(m, gun ? { kind: 'bullet' } : S, 0.36, left); // (render/shots.js: every weapon sends out what it is made for)
     await this.wait(gun ? 0.22 : 0.36);
     const dir = tp.clone().sub(m.position).setY(0).normalize();
     const from = m.position.clone().addScaledVector(dir, gun ? (w === 'rifle' ? 1.4 : LONG_GUNS.has(w) ? 1.15 : 0.75) : 0.3); from.y += (m.userData.height || 1.8) * (gun ? 0.72 : 0.68);
+    const end = gun ? null : mouth(m, S, left); if (end) from.copy(end);
     const to = tm ? this.chest(tm) : tp.clone().setY(tp.y + 1);
     if (missed) to.add(new THREE.Vector3(rnd(-0.8, 0.8), rnd(0.3, 0.9), rnd(-0.8, 0.8))).addScaledVector(dir, 1.2);
-    if (this.actCtx) Object.assign(this.actCtx, { kind: 'shot', gatling:w==='gatling', from, to: tm ? this.chest(tm) : to });
+    if (this.actCtx) Object.assign(this.actCtx, { kind: 'shot', gatling:w==='gatling', S, left, from, to: tm ? this.chest(tm) : to });
     const ab = ABILITIES[e.ability] || {}, sp = this.spec.on();
     if (sp && await this.spec.shot(m, from, to, tm, tp, ab, e.ability, e)) return;
     if (!this.vfx) return;
     // a repeater or an assault rifle: every shot of the burst (data/guns.js), the last of them waited for
     for (let n = e.ability === 'attack' ? (NEW_GUNS[w]?.shot.burst || 1) - 1 : 0, i = n; i > 0 && this.vfx; i--) { this.loose(m, from, to.clone().add(new THREE.Vector3(rnd(-0.22, 0.22), rnd(-0.2, 0.25), rnd(-0.22, 0.22))), tm); await this.wait(w === 'repeater' ? 0.2 : 0.075); if (w === 'repeater') playAction(m, 'shoot', 0.4); }
     if (!this.vfx) return;
-    await this.loose(m, from, to, tm);
+    await this.loose(m, from, to, tm, S, left);
     if (sp && this.vfx) this.spec.shotLands();
   }
-  // one missile from a held weapon: an arrow from a bow, a ball from a gun (with its flash, smoke and report), a thrown blade
-  loose(m, from, to, tm) {
+  // one missile from a held weapon: a ball from a gun (with its flash, smoke and report), a thrown star, a flask, and from
+  // everything else what render/shots.js says of it (S)
+  loose(m, from, to, tm, S = shotOf(m, null), left = false) {
     const w = m.userData.weapon;
     if (this.actCtx?.gatling || isGun(w)) { this.sfx('gunshot', { pistol: w === 'pistol', kind: w }, m); this.shake({ shotgun: 0.18, hand_cannon: 0.32, rifle: 0.14, gun: 0.12, repeater: 0.09 }[w] || 0.06); return this.vfx.bullet(from, to, { pistol: w === 'pistol' || w === 'revolver', kind: w }); }
-    // a Bard's instrument too unwieldy to swing (a lyre, a harp, a war drum: data/gear.js) sends its note instead
     // a Ninja's shuriken or kunai (data/items.js thrown) leaves the hand
     if (w === 'shuriken' || w === 'kunai') { this.sfx('swing', {}, m); return this.vfx.thrown(from, to, { kind: w }); }
     // an Alchemist's brew (data/items.js BREWS): the flask arcs over and shatters in a burst of its colour
@@ -1282,9 +1284,12 @@ export class BattleView {
       this.sfx('swing', {}, m);
       return this.vfx.orb(from, to, col, { size: 0.28, arc: 1.4 }).then(() => { this.sfx('shatter', {}, to); this.vfx.burst(to, 14, { col: [col, 0xffffff], speed: 2.5, g: 6, life: 0.5, size: 0.08, glow: false, floor: to.y - 1.1 }); });
     }
-    if (w === 'lyre' || w === 'harp' || w === 'wardrum') { this.sfx('cast', {}, m); this.vfx.ring(from.clone().setY(from.y - 0.6), 0.2, 1.1, 0xe0c8ff, 0.4, { a: 0.5 }); return this.vfx.orb(from, to, 0xd8c0ff, { size: 0.45, arc: 0.2 }); }
-    this.sfx('bow', {}, m); this.sfx('arrow', {}, tm || m);
-    return this.vfx.arrow(from, to);
+    if (S.kind === 'arrow') { this.sfx('bow', {}, m); this.sfx('arrow', {}, tm || m); return this.vfx.arrow(from, to); }
+    if (S.kind === 'bullet') { this.sfx('gunshot', {}, m); return this.vfx.bullet(from, to, {}); } // (a turret)
+    if (S.kind === 'notes' || S.kind === 'beat') this.sfx('song', { down: true }, m);
+    else if (/^(hurl|cut|gust|stone|star|card|sword|bugs|feathers)$/.test(S.kind)) this.sfx('swing', { heavy: S.kind === 'hurl' }, m);
+    else this.sfx('release', { dtype: S.el }, m);
+    return fire(this.spec.F, m, from, to, S, left);
   }
   // Somebody calling on a skill or a spell: what they hold takes part in it (render/models.js chantPose), and T seconds in,
   // it is let go. o: self (on themself, or where they stand), hold (only gathered yet, for that long), did (gathered already).
@@ -1392,7 +1397,7 @@ export class BattleView {
       if (!this.lunged.includes(c.m)) { const home = c.m.position.clone(); c.m.userData.home = home; this.lunged.push(c.m); this.tween(0.07, (k) => c.m.position.copy(home).addScaledVector(c.dir, c.reach * k)); }
       await this.wait(0.3 * (SWING_HIT[c.anim] ?? 0.5));
       if (this.spec.on()) this.spec.melee(c.m, c.dir, c.ab, c.id, c.anim, c.tm, c.tp, c.reach, c.n - 1, c.u); else this.strikeFx(c.m, c.dir, c.anim, c.col, c.reach);
-    } else if (c.kind === 'shot') { playAction(c.m, c.m.userData.weapon === 'bow' ? 'draw' : 'shoot', 0.35); await this.wait(0.18); await this.loose(c.m, c.from, c.to); }
+    } else if (c.kind === 'shot') { if (c.S && c.S.kind !== 'arrow' && c.S.kind !== 'bullet') take(c.m, c.S, 0.18, c.left); else playAction(c.m, c.m.userData.weapon === 'bow' ? 'draw' : 'shoot', 0.35); await this.wait(0.18); await this.loose(c.m, c.from, c.to, null, c.S, c.left); }
     else if (c.kind === 'missiles') await c.lands[c.n - 1];
   }
   // between the missiles of one cast there is no extra pause: the next missile's landing sets the pace

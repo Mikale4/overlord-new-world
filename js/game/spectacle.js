@@ -10,6 +10,7 @@
 // Spectacular, or Simple for the small ones of before.
 import { THREE } from '../render/renderer.js';
 import { kindle } from '../render/kindle.js';
+import { shotOf, fire } from '../render/shots.js';
 import { cardMesh } from '../render/ttprops.js';
 import { Forms } from '../render/forms.js';
 import { EL, lookOf } from '../data/spellooks.js';
@@ -374,14 +375,16 @@ export class Spectacle {
     if (L.form === 'arrowrain') {
       const c = v.wpos(e.tx, e.tz), r = (ab.aoe || 0) + 0.7, gun = (isGun(m.userData.weapon) || m.userData.weapon === 'gatling'); if (rk >= 3) this.dusk(0.6, 1.5);
       F.circle(c, r, E, 1.2, { kind: 'arcane', seed: L.seed, glow: 0.2 });
-      for (let i = 0; i < 3; i++) { v.loose(m, from, up(from, 9).addScaledVector(dir, 3 + i), null); await v.wait(0.05); }
-      await v.wait(0.16); F.fall(c, r, 24 + rk * 14, E, { kind: gun ? 'drop' : 'arrow', light: L.el !== 'steel', span: 0.5 }); await v.wait(0.26); v.shake(0.2 + rk * 0.08); F.shock(c, r + 0.5, E, 0.5); if (rk >= 3) F.shell(c, r, E, 0.5, { half: true });
+      const S = shotOf(m, v.unit(e.uid), id, ab), rain = { arrow: 'arrow', hurl: 'arrow', star: 'blade', cut: 'blade', stone: 'stone', spike: 'hail', gust: 'blade' }[S.kind] || 'drop'; // (what comes down is what went up)
+      for (let i = 0; i < (S.kind === 'hurl' ? 1 : 3); i++) { v.loose(m, from, up(from, 9).addScaledVector(dir, 3 + i), null, S); await v.wait(0.05); }
+      await v.wait(0.16); F.fall(c, r, 24 + rk * 14, E, { kind: gun ? 'drop' : rain, s: S.kind === 'star' ? 0.4 : S.kind === 'hurl' ? 1.35 : 1, light: L.el !== 'steel' || rain === 'drop', span: 0.5 }); await v.wait(0.26); v.shake(0.2 + rk * 0.08); F.shock(c, r + 0.5, E, 0.5); if (rk >= 3) F.shell(c, r, E, 0.5, { half: true });
       return true;
     }
-    if (L.form === 'boulder') { if (L.el === 'earth') await F.boulder(from, to, 0.75 + rk * 0.12, E); else await F.shaft(from, to, E, { len: 1.8, w: 0.18, arc: Math.min(1.8, from.distanceTo(to) * 0.16), speed: 0.8 }); F.shock(tm ? tm.position : tp, 1.4, E); F.rubble(tm ? tm.position : tp, 14, 0.5, E.s); v.shake(0.24); return true; }
+    if (L.form === 'boulder') { const S = shotOf(m, v.unit(e.uid), id, ab); if (S.kind === 'hurl') await v.loose(m, from, to, tm, S); else if (S.kind === 'gust') { v.sfx('swing', { heavy: true }, m); await fire(F, m, from, to, S); } else if (L.el === 'earth') await F.boulder(from, to, 0.75 + rk * 0.12, E); else await F.shaft(from, to, E, { len: 1.8, w: 0.18, arc: Math.min(1.8, from.distanceTo(to) * 0.16), speed: 0.8 }); F.shock(tm ? tm.position : tp, 1.4, E); F.rubble(tm ? tm.position : tp, 14, 0.5, E.s); v.shake(0.24); return true; }
+    // (only what flies fast and straight leaves a streak from end to end: a thrown axe or a page does not)
     if (L.form === 'powershot') { if (!did) { F.gather(from, 1.3, 20 + rk * 8, E, 0.22); F.circle(from.clone().addScaledVector(dir, 0.35), 0.5 + rk * 0.12, E, 0.6, { kind: 'arcane', seed: L.seed, dir, glow: 0.3 }); v.vfx.glow(from, 0.3, E.a, 0.24, { size1: 1.2 }); await v.wait(0.18 + rk * 0.04); } F.rings(from, dir, E, 6, 0.45, { reach: from.distanceTo(to), r: 1.1 }); F.line(from, to.clone().addScaledVector(dir, 0.8), 0.1 + rk * 0.025, E, 0.4); }
     else if (L.form === 'scatter') { const s = V(dir.z, 0, -dir.x); for (let i = -2; i <= 2; i++) if (i) F.line(from, to.clone().addScaledVector(s, i * 0.5).addScaledVector(dir, 0.4), 0.045, E, 0.26); }
-    else { F.line(from, to, 0.05, E, 0.28); F.rings(from, dir, E, 3, 0.3, { reach: 1.6, r: 0.7 }); }
+    else { if (/^(arrow|bullet|star|ray|bolt|spike|dart)$/.test(shotOf(m, v.unit(e.uid), id, ab).kind)) F.line(from, to, 0.05, E, 0.28); F.rings(from, dir, E, 3, 0.3, { reach: 1.6, r: 0.7 }); }
     this.after = () => { F.sparks(to, 10 + rk * 6, E, { dir, speed: 5 }); if (rk >= 2 || L.form === 'powershot') { F.shell(to, 0.6 + rk * 0.15, E, 0.3); v.shake(0.1 + rk * 0.06); } if (/fire|cold|acid|poison|neg|holy|light/.test(L.el)) v.vfx.hit(to, ab.dtype === 'weapon' ? { holy: 'holy', fire: 'fire', cold: 'cold', negative: 'negative', lightning: 'lightning', acid: 'acid', poison: 'poison' }[L.el] || 'arcane' : ab.dtype, {}); };
     return false;
   }

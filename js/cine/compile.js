@@ -330,9 +330,9 @@ export function fightSteps(s, C, actors, o) {
         } else if (e.anim === 'shoot') {
           const me = C.pos[k];
           C.yaw[k] = Math.atan2(tgt.x - me.x, tgt.z - me.z);
-          push({ do: 'act', who: k, anim: 'shoot', t0: t, dur: 0.6 / pace, yawEnd: C.yaw[k] });
+          push({ do: 'act', who: k, anim: 'shoot', own: 0.3 / pace, t0: t, dur: 0.6 / pace, yawEnd: C.yaw[k] });
           const d = Math.hypot(tgt.x - me.x, tgt.z - me.z), fl = Math.min(0.52, 0.12 + d * 0.042);
-          push({ do: 'projectile', from: { ...me, key: k }, to: tgt, kind: 'arrow', color: 0x8a6a42, hit: 'none', t0: t + 0.3 / pace, dur: fl + 0.2, flight: fl });
+          push({ do: 'projectile', from: { ...me, key: k }, to: tgt, kind: 'arrow', own: e.ability, color: 0x8a6a42, hit: 'none', t0: t + 0.3 / pace, dur: fl + 0.2, flight: fl });
           impactAt = t + 0.3 / pace + fl; t += Math.max(0.6, 0.3 + fl) / pace;
         } else {
           const L = spellLook(e.ability), me = C.pos[k];

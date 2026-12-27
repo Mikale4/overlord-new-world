@@ -6529,6 +6529,10 @@ magic circle of its school, and how great it is. `js/game/spectacle.js` plays it
   it in the manner of the element. A gun stays aimed, a circle turns at the end of its barrel and the spell goes out of it; the
   free hand runs down a blade and the cut throws the spell; axes and hammers come down with it, spears thrust it, a bow
   draws an arrow of light, staffs and wands point, instruments are played. On oneself the weapon is turned to the ground.
+- **Every weapon sends out its own shot** (#441): only a bow shoots arrows. A scepter sends a bolt of light, a staff a ball of its
+  magic, a wand a quick dart, an orb three lights winding round each other, a grimoire glowing pages, an instrument notes or
+  the beat of a drum, a sword or a fan a cut that flies on. Axes, javelins, spears, daggers and hammers are really thrown and
+  are back in the hand a moment later. The colour is the kind of damage. The same for monsters, guardians and story fights.
 - **Magic circles.** Arcane, divine, nature, death, song, spirit and Trap Trick's own are different circles, turning
   under the caster. From tier 7 they stand one over another; a tier 10 or super-tier spell raises a dome of them.
   Round someone casting super-tier magic the dome stands until the spell goes off, and flies to pieces if it is broken.

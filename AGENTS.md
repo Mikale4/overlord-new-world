@@ -127,6 +127,18 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Every weapon sends out its own shot (#441).** The owner: "Check the projectiles for weapons that have range on them. I
+  think my character's Scepter shot an arrow which makes no sense to be the projectile for a scepter." It was not only the
+  scepter: `battleview.loose` fell back on an arrow for everything but guns, stars, flasks and harps, and the cinema's fights
+  shot nothing else, gunners included. js/render/shots.js now says what leaves each weapon: `shotOf(m, u, id, ab)` → what kind,
+  in the colour of the damage it does; `take` the pose, `mouth` where it leaves from, `fire` the flight. Bow an arrow, gun its
+  ball, star/kunai itself, flask its brew; scepter a bolt of light; staff a ball of its magic; wand a dart (lightning: a bolt);
+  orb three motes; grimoire pages; strings and pipes notes; drums rings in the air; fans, swords and claws a cut that flies on;
+  axe, javelin, spear, dagger, hammer THEMSELVES, overarm, and back in the hand 0.3 s after they strike (`userData.flung` puts
+  them back whatever ends the flight; hidden by layers too, since Momon's and the Swords' blades are shown again every frame).
+  Skills with a missile of their own are in `OWN` (stones, icicles, bones, bugs, the smith's bad sword), those that throw what is
+  held match `THROWN`. Rain skills rain what was sent up. Pure looks: no rule changed. A new ranged weapon needs a line in
+  `HELD`; tests/missiles.test.mjs fails for one that would shoot arrows without being a bow, monsters included.
 - **Casting with what is in hand (#440).** The owner: "it doesn't seem to line up with ... the weapon that's in their hand",
   "you think a person with a gun in their hand wants to just aim directly in the sky?", "sparkle effects or whatever on the
   fucking sword", "for a gun ... something close to the barrel". So a spell or a skill is called on THROUGH the weapon.

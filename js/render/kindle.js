@@ -37,7 +37,7 @@ export function heldOf(m) {
 const shown = (o, m) => { for (let q = o; q; q = q.parent) { if (!q.visible) return false; if (q === m) return true; } return true; };
 // Its own long axis, from where the light starts (just past the fist) to its far end, in its own frame, and the middle of
 // what is at that end (a muzzle, a head); measured once for each
-function measure(o) {
+export function measure(o) {
   if (o.userData.kindle) return o.userData.kindle;
   o.updateMatrixWorld(true); const inv = _m.copy(o.matrixWorld).invert(), P = [], v = V();
   o.traverse((q) => { const g = q.geometry?.attributes?.position; if (!g || q.userData.kindled) return; const M = new THREE.Matrix4().multiplyMatrices(inv, q.matrixWorld), step = Math.max(1, Math.floor(g.count / 4000)); for (let i = 0; i < g.count; i += step) { v.fromBufferAttribute(g, i).applyMatrix4(M); P.push(v.x, v.y, v.z); } });

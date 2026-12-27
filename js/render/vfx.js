@@ -108,7 +108,7 @@ export class VFX {
 
   // --------------------------------------------------------------- one-off meshes
   add(obj, life, update, mats = []) { this.scene.add(obj); const l = { obj, life, t: 0, update, mats }; this.live.push(l); return l; }
-  drop(l) { this.scene.remove(l.obj); for (const m of l.mats) m.dispose?.(); }
+  drop(l) { this.scene.remove(l.obj); for (const m of l.mats) m.dispose?.(); l.off?.(); }
   glow(pos, size, col, life, o = {}) {
     const mat = new THREE.SpriteMaterial({ map: glowTex, color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: o.depthTest !== false, opacity: o.a || 1, toneMapped: false });
     const s = new THREE.Sprite(mat); s.position.copy(pos); s.scale.setScalar(size); s.renderOrder = 7;
@@ -171,7 +171,7 @@ export class VFX {
   fly(obj, from, to, ms, o = {}) {
     this.scene.add(obj);
     return new Promise((done) => {
-      this.flights.push({ obj, from: from.clone(), to: to.clone(), t: 0, dur: ms / 1000, arc: o.arc ?? 0.5, trail: o.trail, spin: o.spin, orient: o.orient !== false, done, last: from.clone() });
+      this.flights.push({ obj, from: from.clone(), to: to.clone(), t: 0, dur: ms / 1000, arc: o.arc ?? 0.5, trail: o.trail, spin: o.spin, orient: o.orient !== false, each: o.each, done, last: from.clone() });
     });
   }
   arrow(from, to, o = {}) {
@@ -450,6 +450,7 @@ export class VFX {
       f.obj.position.copy(p);
       if (f.orient && p.distanceToSquared(f.last) > 1e-6) f.obj.lookAt(p.clone().add(p.clone().sub(f.last)));
       else if (f.spin) f.obj.rotation.y += f.spin * dt; // a throwing star turns flat as it flies
+      f.each?.(dt, k);
       if (f.trail) {
         f.trail.acc = (f.trail.acc || 0) + dt * f.trail.rate;
         while (f.trail.acc > 1) { f.trail.acc--; this.p({ x: p.x + rnd(-0.05, 0.05), y: p.y + rnd(-0.05, 0.05), z: p.z + rnd(-0.05, 0.05), vx: rnd(-0.3, 0.3), vy: rnd(-0.3, 0.3), vz: rnd(-0.3, 0.3), life: 0.35, size: f.trail.size, size1: 0, col: f.trail.col }); }

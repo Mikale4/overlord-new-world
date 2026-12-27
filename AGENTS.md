@@ -133,7 +133,8 @@ Done, and deployed:
   is now the top of the same hair, `tresses`, with its fringe, and locks blown back off it); eyes that read as a mask; flames that
   were black from behind, with bits hanging in the air by them (`tongue`: the same from both sides, and they flicker, render/
   eclipse.js); white hair coming out through the back of the collar; the glasses' lenses round. His picture (the owner's reference)
-  has the collar open and the hat on in Eclipse Form: the owner has been asked which it is to be.
+  has the collar open and the hat on in Eclipse Form; the owner looked at both side by side and settled it: the closed collar and the
+  bare head stay ("they look fine").
 - **First meeting with Hellsing: out of a portal from Purgatory (#434).** The owner: "When the player first meets Hellsing, the cutscene
   should be Helling stepping out of a portal from Purgatory and a monster tries to escape Purgatory, but he shoots that monster back
   into the portal and then the portal disappears." js/render/hellgate.js is the gate (model `prop_hellgate`; the picture through it is

@@ -71,7 +71,7 @@ export const hellsingGear = (W) => ({
   chains_of_penance: { ...OWN, name: 'Chains of Penance', type: 'weapon', slot: 'main', kind: 'whip', weapon: { ...W.whip, range: 3 }, dmg: [4, 8], extra: ['holy', 8], grow: { dmg: 0.4 }, mods: { bane: { undead: 0.25, demon: 0.25 } }, onHits: [['root', 0.35, 1], ['slow', 0.35, 2]], grants: ['penance'],
     value: 56000, weight: 3, vis: { weapon: 'whip', metal: 'silver' }, desc: 'Consecrated chain, a link for every name he was too late for, with a red stone at the end to keep them in order. It holds what ropes will not: things that turn to mist, things that do not breathe, things that say they are sorry.' },
   mourning_coat: { ...OWN, name: 'The Mourning Coat', type: 'armor', slot: 'body', wc: 'light', def: 6, mdef: 9, eva: 5, grow: { def: 0.17, mdef: 0.2, eva: 0.05 }, resist: { negative: 0.5, mental: 0.5 }, mods: { immune: ['fear'] },
-    value: 52000, weight: 4, vis: { armor: 'leather', armorCol: 0x1d1a20 }, desc: 'A long black coat lined in crimson, with silver at the seams. Curses slide off it, and the cold that comes up out of graves does not get in. He bought it for a funeral. He has never said whose, and he has never taken it off for long.' },
+    value: 52000, weight: 4, vis: { armor: 'robe', armorCol: 0x1d1a20 }, desc: 'A long black coat lined in crimson, with silver at the seams. Curses slide off it, and the cold that comes up out of graves does not get in. He bought it for a funeral. He has never said whose, and he has never taken it off for long.' },
   last_dawn: { ...OWN, name: 'Pendant of the Last Dawn', type: 'acc', slot: 'acc', calms: true, mdef: 4, grow: { mdef: 0.08 }, mods: { regen: 0.02 }, resist: { mental: 0.7 },
     value: 48000, weight: 0, desc: 'A silver cross on a chain, warm on one side only. As long as it hangs at his throat the vampire in him listens: when Eclipse Form ends the Thirst does not take him, and he does not turn on whoever is nearest.' },
   hunters_hat: { ...OWN, name: 'Hunter\'s Hat', type: 'head', slot: 'head', wc: 'light', def: 3, mdef: 2, acc: 4, grow: { def: 0.07, mdef: 0.07, acc: 0.04 }, mods: { immune: ['blind'] },
@@ -107,7 +107,7 @@ export const HELLSING_STATUS_HELP = {
 };
 
 // ---------------------------------------------------------------- what lives there (this game's own; bodies: render/purgatory.js)
-const HELL = { loot: [], coin: [0, 0], treach: TREACHERY, resist: { fire: 0.4, negative: 0.4, holy: 1.6 }, immune: ['fear', 'charm'] };
+export const HELL = { loot: [], coin: [0, 0], treach: TREACHERY, resist: { fire: 0.4, negative: 0.4, holy: 1.6 }, immune: ['fear', 'charm'] };
 export const PURGATORY_MONSTERS = {
   purgatory_wretch: { ...HELL, name: 'Wretch of Purgatory', lvl: 24, model: 'purgatory_wretch', tags: ['demon'], hp: 0.8, atk: 0.95, def: 0.6, eva: 6, mag: 0.5, move: 5, abilities: ['attack', 'drain_strike'], dtype: 'slash',
     desc: 'Somebody, once. It has been down there so long that it has forgotten everything but the way out.' },

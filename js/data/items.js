@@ -188,6 +188,9 @@ add('tt_dress', { name: 'Curtain Call', type: 'armor', slot: 'body', wc: 'cloth'
   desc: 'Her stage dress: a navy puff-sleeved bodice with a jabot and a gem bow tie, a black corset with pink buttons, and a tiered skirt of periwinkle pleats, a band of playing cards, and blue, white, navy and lilac ruffles, with a big bow at the back whose tails end in cards.' });
 // Hellsing's own seven (data/hellsing.js; this game's own): Legendary, his alone, growing with him as hers do with her
 for (const [id, it] of Object.entries(hellsingGear(WEAPONS))) add(id, it);
+// what he gives you when the Tally is settled (data/hunter.js, chapter five): anyone's
+add('struck_name', { name: 'The Struck-Out Name', type: 'acc', slot: 'acc', rarity: 'legend', gift: true, lvl: 50, mdef: 6, hpPct: 0.05, mods: { undying: 1 }, resist: { negative: 0.5 }, value: 120000, weight: 0, grade: 'Hellsing\'s gift',
+  desc: 'A scrap of old paper folded into a square of silver: a name, with a line through it. Something that came for you with a list would look at this, and look again, and lose its place.' });
 add('staff_wayfarer', { name: 'Wayfarer’s Astrolabe', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [4, 8], matk: 14, mp: 30, value: 9500, weight: 3, lvl: 35, vis: { weapon: 'staff', metal: 'gold' }, rarity: 'rare', desc: 'A wandering scholar’s staff. Brass rings turn around a fleck of sky glass.' });
 add('aqua_heartia', { name: 'Aqua Heartia', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [4, 8], matk: 14, mp: 30, value: 9500, weight: 3, lvl: 35, vis: { weapon: 'staff', metal: 'gold' }, rarity: 'rare', desc: 'A blue sphere suspended in a forked staff.' });
 add('staff_magus', { name: 'Magus Staff', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [3, 6], matk: 8, mp: 10, value: 900, weight: 3, lvl: 6, vis: { weapon: 'staff', metal: 'iron' }, rarity: 'fine' });

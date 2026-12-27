@@ -127,6 +127,23 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Hellsing the Revenant, out in the world (#429, the last part).** The owner: "Hellsing should exist as an independent roaming guest
+  character with his own objectives, relationships, inventory, equipment, progression, reputation and autonomous behavior... His
+  presence must not automatically overwrite established Overlord canon events." He is this game's own invention, as are his classes,
+  gear and Purgatory. js/sim/hellsing.js is his life by the hour (cases, travel, deaths, `ties` with the story's people, all on
+  `S.npcs.hellsing`); js/game/hunter.js is what is between him and you (`S.player.hs`, each player's own: the Tally, a day's job,
+  races, tips, enmity); js/data/hunter.js the cases, meetings, chapters and lines; js/data/convos_hunter.js the longer talk, his and
+  about him; js/cine/scenes/hunter.js the first meeting. `stepOut` brings him in front of you for a confrontation and `slipOff`
+  (also at the next quiet tick, so a save made in the middle is fine) puts him back. He never touches the story unless you send him
+  somewhere (`tip`). Ainz and Shalltear are met only in the simulation and in talk, never in a scene.
+  Quest deadlines were never looked at by the running game; `hourly()` now does so for his races and the Tomb's missions only. Other
+  quests still never run out (their due date is only shown): the owner has been asked. HOUSE_VER 13 adds his party to the ladder. An item
+  with `gift: true` is one person's to give and is never a contract's pay. `openSide` (js/game/domain.js) turns a close-up so that nobody
+  stands between the camera and whoever it is about. Tests: hunter, hellsing, guest_toggle, guestroads.
+- **Hellsing's classes, arts, Purgatory, body and gear (#429).** js/data/hellsing.js (numbers), js/data/kits/guest_hellsing.js and guests.js (his classes and
+  kits; docs/CLASS_PLAN.md has the diagram), js/rpg/revenant.js (the battle rules, mixed into Battle), js/game/purgatory.js (a second
+  `WonderDomain`), js/render/hellsing.js and hellsing_arms.js, js/render/eclipse.js. `R.low` on his rig: he carries a long gun low, clear of
+  the brim. The race Dhampir is not in RACE_ORDER: nobody else can be one yet (offered to the owner).
 - **More treasure chests, in every land (#431).** The owner: "sprinkle more treasure chests around the world, even in other nations
   and areas." js/data/landchests.js: `WILD_MORE` (borderlands, joined onto WORLD_CHESTS) and `LAND_CHESTS` (x, y, z on each land's own
   map; `landOf(gen)` names the land, roads as 'road_<where>'). World's constructor puts them in the plan's `interact` and `setChests`

@@ -22,8 +22,8 @@ const world = () => { const S = { npcs: {}, created: 7, t: 7 * HOUR, chests: {} 
 const wakes = (c, side) => Object.keys(c.classes).filter((k) => TREE_CLASSES[k].tree.step === 'wake' && TREE_CLASSES[k].tree.side === side);
 
 test('each road is a hundred levels, every step of it open when its turn comes', () => {
-  for (const who of WHO) {
-    const c = CH.newCharacter({ id: who, name: who, race: GUEST_SETS[who].race, sex: 'f', fixedKit: true, rollSeed: 5 });
+  for (const who of [...WHO, 'hellsing']) {
+    const c = CH.newCharacter({ id: who, name: who, race: GUEST_SETS[who].race, sex: who === 'hellsing' ? 'm' : 'f', fixedKit: true, rollSeed: 5 });
     if (who === 'rimuru') c.predation = { samples: 99, wins: 0, seen: {} };
     guestTo(c, 100);
     assert.equal(CH.totalLevel(c), 100, who);

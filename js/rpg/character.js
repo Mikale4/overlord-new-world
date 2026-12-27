@@ -1691,7 +1691,7 @@ function settleOffHand(c, inv) {
 // trinket on an accessory strap (an instrument, now a two-handed weapon), and on a Bard anything not a Bard's gear.
 // Who a piece is for: someone's signature gear (it.only: a character's id) is theirs alone, and a dress is a woman's.
 const GROW_NAME = { dmg: 'damage', def: 'Defence', mdef: 'Magic defence', eva: 'Evasion', tatk: 'Trick power', acc: 'Accuracy', mp: 'Max MP' };
-export const OWNER_NAME = { rudeus:'Rudeus Greyrat', trap_trick: 'Trap Trick', frieren: 'Frieren', rimuru: 'Rimuru Tempest' };
+export const OWNER_NAME = { rudeus:'Rudeus Greyrat', trap_trick: 'Trap Trick', frieren: 'Frieren', rimuru: 'Rimuru Tempest', hellsing: 'Hellsing' };
 export function ownerProblem(c, it) {
   if (it?.only && c?.id !== it.only) return `Only ${OWNER_NAME[it.only] || 'its owner'} can use this`;
   if (it?.dress && c?.sex !== 'f') return 'Only women wear dresses';

@@ -27,19 +27,20 @@ function makeGame(cfg = {}) {
   g.mode = 'explore';
   return g;
 }
-const has = (S) => ['rimuru', 'frieren', 'trap_trick', 'rudeus'].filter((id) => S.npcs[id]);
+const has = (S) => ['rimuru', 'frieren', 'trap_trick', 'rudeus', 'hellsing'].filter((id) => S.npcs[id]);
 
-test('every box ticked (as the creation screen sends it): all four guests', () => {
-  const g = makeGame({ rimuru: true, frieren: true, traptrick: true, rudeus: true });
-  assert.deepEqual(has(g.S), ['rimuru', 'frieren', 'trap_trick', 'rudeus']);
+test('every box ticked (as the creation screen sends it): all five guests', () => {
+  const g = makeGame({ rimuru: true, frieren: true, traptrick: true, rudeus: true, hellsing: true });
+  assert.deepEqual(has(g.S), ['rimuru', 'frieren', 'trap_trick', 'rudeus', 'hellsing']);
 });
 
-test('every box cleared: none of them, and loading the save does not bring Rudeus back', () => {
-  const g = makeGame({ rimuru: false, frieren: false, traptrick: false, rudeus: false });
+test('every box cleared: none of them, and loading the save brings nobody back', () => {
+  const g = makeGame({ rimuru: false, frieren: false, traptrick: false, rudeus: false, hellsing: false });
   assert.deepEqual(has(g.S), []);
   assert.equal(g.S.noGreyrat, true);
   g.loadState(g.S);
   assert.equal(g.S.npcs.rudeus, undefined, 'an unticked Rudeus stays out of that world');
+  assert.equal(g.S.npcs.hellsing, undefined, 'and so does Hellsing');
 });
 
 test('Rudeus cleared, then added from Settings: he joins and stays on loading', () => {

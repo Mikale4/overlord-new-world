@@ -1205,7 +1205,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Levels nobody has a class for wait for you, and "I'll choose every level myself" leaves all of them to you. A race with
   no true awakening (an Orc, a Half-Elf...) takes its own short line instead. Someone you made before can be given an
   end goal on their character sheet: free, once, with all of their levels chosen again; after that, with levels that wait.
-- **Guests** (Frieren, Trap Trick, Rudeus, Rimuru) have classes only they can take, and now grow to level 100. Trap Trick's cat and Rimuru's Tempest Dragon
+- **Guests** (Frieren, Trap Trick, Rudeus, Rimuru, Hellsing) have classes only they can take, and now grow to level 100. Trap Trick's cat and Rimuru's Tempest Dragon
   have lines of their own.
 - **Changing your mind.** The Codex of Unmaking gives back your levels and keeps what mentors taught you. The Codex of Rebirth and the Seeds of the World Tree
   change your race to any other.
@@ -2656,7 +2656,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     the last ten matches to end while you play are listed under Just finished. A match runs on a real clock (its teams walk out for
     15 seconds, then a turn every 1.1 seconds: a few minutes for most, twelve for the longest), about ten at once,
     and its result reaches the ladder only when it is over. A story team that is not there in your world (not made
-    yet, disbanded, or all of them with you) sits out. A guest's party (Frieren's, Rimuru's, Rudeus's, Trap Trick's) sits out while
+    yet, disbanded, or all of them with you) sits out. A guest's party (Frieren's, Rimuru's, Rudeus's, Trap Trick's, Hellsing's) sits out while
     the guest is with you, or with another player of an online world; if they join you while it is in a match, the match is called off and rates
     nobody. The board greys such a team and says why.
   - **The board.** Each tier's top thirty are cards, twelve to a page (a button for each twelve; it opens on the
@@ -2736,7 +2736,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **The guests' parties**, on the ladder only: in the world every guest still travels alone, and the three are
       adventurers they hired just for the arena (this game's own). Each guest leads three (generated, a front-liner,
       a healer and one of any kind, within two of the guest's level): **Frieren's party** (Frieren 73), **Rimuru's
-      party** (65), **Rudeus's party** (48) and **Trap Trick's party** (20). The levels are this game's own. A beaten
+      party** (65), **Rudeus's party** (48), **Hellsing's party** (70) and **Trap Trick's party** (20). The levels are this game's own. A beaten
       guest grows the way they do in the world (Frieren along her studies, Rimuru through his Tempest stages, Rudeus
       through Engineering and then his Magic Armor, Trap Trick along her own road). With the guest in your service the
       whole party is disbanded in your world: you never meet it, and it never challenges your defence.
@@ -3101,7 +3101,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     saves and your characters made in online worlds (this device's own in each world it has, and your others that
     world keeps). The character arrives with its levels, gear, bag and coin, not its companions or its old world's
     story; where it came from, it stays as it is (a copy). A new world founded this way asks for its four guests
-    (Rimuru, Frieren, Trap Trick, Rudeus) as character creation does. A character in a world this device has never
+    (Rimuru, Frieren, Trap Trick, Rudeus, Hellsing) as character creation does. A character in a world this device has never
     opened can be brought once you have played it here.
     **A new character in a world where you already have one.** Join by code with **Make a new one** left chosen: if you
     already have a character in that world, the game asks once. OK opens character creation; Cancel plays the one you
@@ -3183,8 +3183,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     no theft. The Journal counts them (not the one in the Wonder Garden, which only Trap Trick can take you to); an
     item's window says which chest holds it; Locate Object finds the nearest one in the land you are in. Whatever is
     opened is opened for everyone in an online world, as the borderlands' chests are. Where they lie is made up.
-  - 19 treasure chests out in the wild, JRPG-style, each with a fixed prize: 13 locked (lockpicks and the Lockpicking
-    skill open them), and 6 sealed until you earn them: a guild plate of gold or orichalcum, a boss slain nearby
+  - 77 treasure chests out in the wild, JRPG-style, each with a fixed prize. 32 are the reliquaries of this game's own Legends;
+    of the other 45, 31 are locked (lockpicks and the Lockpicking skill open them) and 10 are sealed until you earn them:
+    a guild plate of gold or orichalcum, a boss slain nearby
     (the Elder Lich of the Sunken Crypt, the Soul Eater on the Katze Plains), Shalltear Bloodfallen beaten, or a
     day in the story. Each stands on the ground as it is drawn round about (the part-height tops of ground counted),
     not sunk a block into it, and you are offered to open it from any side you stand on (tests/wild_chests.test.mjs);
@@ -5969,6 +5970,44 @@ His outfits change from a road cloak at 48 to academy whites at 55, the grey tra
 and a dark mantle at 85. The outfit levels and armor variations are this game's own. Ask about research once per day
 for 10 trust. While he travels independently, help test joints once a day for two iron ingots
 and 20 trust. At 30 trust invite him along. Only Rudeus can pilot armor. He takes no commissions.
+
+**Hellsing the Revenant** is guest five, and this game's own invention: a half-vampire (his race is Dhampir) who hunts
+whatever preys on people. He is met at level 70, belongs to nobody, and has his own box at character creation and in the
+online settings, like the other guests. A world made before him gets him the next time it is loaded.
+
+- **His life goes on whether or not you are there** (js/sim/hellsing.js, an hour at a time, all in the save). He walks from
+  town to town, hears of something (24 cases: disappearances, contracts, old ruins, and five in other lands), asks about it,
+  goes out and settles it. He earns money, finds things, becomes better known and gains levels. Sometimes he loses, and
+  dies, and is back in a day or two. People gossip about what he has done. When he walks, you can meet him on the road, and
+  in the market square of a foreign city while he works there.
+- **People of the story.** He can run into Momon, Ainz, Shalltear, Evileye, Sebas, Lupusregina, Enri, Brain, Clementine,
+  Remedios, Gazef and the other guests, wherever the story has them that day. How each meeting goes depends on when and
+  how it happens (Shalltear kills him, or lets him walk away, or leaves him alone at dawn). Ask him about them, and ask most
+  of them about him. **He never changes the story by himself**: with him or without him its events are the same
+  (tests/hunter.test.mjs plays sixty days both ways). He can if you send him: at 40 trust, tell him of the cemetery crypt, the
+  Sunken Crypt, the goblin camp or the old mine, and he goes there alone and clears it. A cult he has broken is not there on
+  its night.
+- **What he thinks of you** is about what you do, never what you are. Talk to him, do the day's job with him, or race him to
+  it (14 hours, double pay, and he keeps the score), and trust grows. Travel together at 40 trust, your guild or lair at 60.
+  He fights beside you when something attacks you near him. He sides with innocent people if you attack them in front of
+  him, and leaves your party after the second murder.
+- **His enemy.** At −50 trust, or after three murders with your karma at −300 or lower, he comes for you by night. The first
+  time he asks you to stop. Give your word and he goes; break it and he does not ask again. Beaten, he can be killed (he
+  comes back, and remembers) or pulled to his feet; do that twice and he lets the past go.
+- **The Tally**, his five chapters: Empty Beds (level 5), What the Barrow Keeps (15), The Widow at Weir Cottage (30), The Last
+  Dawn (45) and Requiem for the Living (60). It is about what each of his deaths has cost. The third asks you to judge
+  somebody, the fourth is a night spent holding him back from himself, and the last ends in one of two ways and gives The
+  Struck-Out Name (once a battle, a killing blow leaves its wearer at 1 HP).
+- **In battle** he hunts the undead with Betsy (his shotgun), Mercy and Judgment, Absolution and the Chains of Penance, which
+  only he can use and which grow with him. His signature abilities come with his whole level: Bloodsense and Crimson Step at
+  1, Silver Judgment 10, Chains of Absolution 25, Death Denied 40, Sanguine Dominion 55, Eclipse Form 70, Requiem of the
+  Damned 90. **Eclipse Form** lasts four turns: he hits 35% harder, moves two further, drains what he hits, and three of his
+  abilities become darker ones; meanwhile he loses 5% of his HP a turn and takes half again as much holy damage. When it ends
+  he is slow and weak for two turns, and for one turn goes for whoever is nearest, friend or foe, unless he is wearing the
+  Pendant of the Last Dawn.
+- **Purgatory** (his Purgatory Wanderer class) turns the field into another place for four rounds, as Trap Trick's Wonderland
+  does. What crawls out there fights for him, and may turn on anyone. Only one such place can stand at a time.
+- His classes are in docs/CLASS_PLAN.md. His party is on the Ranked Ladder at level 70.
 
 **Trust, under every name.** When you talk to anyone who keeps trust in you, the line under their name ends with
 it, as Rudeus's always has: "Innkeeper · Trust 12", "Wandering Mage · Trust 20", Rimuru's with the bonus for having

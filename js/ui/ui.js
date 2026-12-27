@@ -59,6 +59,7 @@ import * as WAR from '../rpg/war.js';
 import { partyMarkers, MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR, spreadMarker } from './minimap.js';
 import * as H from '../sim/hunting.js';
 import { TT_ID, ttWhere, TT_SEEK } from '../sim/traptrick.js';
+import { HS_ID, hsWhere } from '../sim/hellsing.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { installCoopUI } from './coopui.js';
 import { installMentorPage, mentorMarks, mentorLegend, mentorsToFind, mentorStar, mentorAbout } from './mentorpage.js';
@@ -160,6 +161,7 @@ export function gearSources(id, day = 0) {
   const people = Object.entries(TRE.CANON_POCKETS).filter(([, l]) => l.includes(id)).map(([n]) => CANON_PERSON[n] || n);
   if (people.length) out.push(['On the person of', `${people.join(', ')}: pick their pocket, or take it from them in a fight`]);
   const tg = TRE.TREASURY_GIFTS.indexOf(id);
+  if (id === 'struck_name') out.push(['Given by', 'Hellsing the Revenant, at the end of the last chapter of The Tally']);
   if (tg >= 0) out.push(['From the Treasury of Nazarick', `a gift once you are the Tomb's Honoured Servant and earn ${100 * (tg + 1)} favour more`]);
   if (Object.values(TRE.UNDER_SILK).includes(id) || Object.values(TRE.UNDER_GLASS).includes(id)) out.push([Object.values(TRE.UNDER_GLASS).includes(id) ? 'Under crystal' : 'Under the black silk', `on a pedestal in the Mausoleum of the Treasury of Nazarick${arms ? `, until it goes to ${MONSTERS[arms].name}` : ''}.` + ' Lay a hand on it and three level-90 Avatara come down for you: beat them and it is yours, and the Tomb is your enemy from then on']);
   if (TRE.BLACKMARKET_CANON.includes(id)) out.push(['Sold by', 'the Eight Fingers\' black market in the Royal Capital, one only']);
@@ -619,6 +621,7 @@ export class UI {
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-guest ${st.frieren!==false?'checked':''}> Guest · Frieren (travels alone and can claim wilderness treasure)</label>`;
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-trick ${st.traptrick!==false?'checked':''}> Guest · Trap Trick (a stage magician found only at night, somewhere high; card magic of her own)</label>`;
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-greyrat ${st.rudeus!==false?'checked':''}> Guest · Rudeus Greyrat (a travelling mage who studies on the road and builds Magic Armor)</label>`;
+    if (st.step === 5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-hellsing ${st.hellsing !== false ? 'checked' : ''}> Guest · Hellsing the Revenant (a half-vampire hunter of what preys on people; he works alone, dies often, and comes back)</label>`;
     // the world's difficulty (rpg/difficulty.js): chosen by whoever makes the world; one you join is its host's
     if (st.step === 5 && !st.coop?.coopJoin) body += DF.pickerHTML(st.difficulty || 'normal', !!st.coop?.coopNew, esc);
     if (st.step === 5 && st.coop?.coopJoin) body += `<p class="muted">This world's difficulty is the host's: <b>${esc(DF.diffName({ difficulty: DF.sharedDiff(st.coop.share || this.g.coop?.pending?.share) }))}</b>.</p>`;
@@ -654,6 +657,8 @@ export class UI {
     if (trick) trick.onchange = () => { st.traptrick = trick.checked; };
     const grey = sc.querySelector('[data-greyrat]');
     if (grey) grey.onchange = () => { st.rudeus = grey.checked; };
+    const hs = sc.querySelector('[data-hellsing]');
+    if (hs) hs.onchange = () => { st.hellsing = hs.checked; };
     this.bind(sc, '[data-origin]', (d) => { st.origin = d.origin; re(); });
     this.bind(sc, '[data-diff]', (d) => { st.difficulty = d.diff; re(); });
     this.bind(sc, '[data-back]', () => {
@@ -670,7 +675,7 @@ export class UI {
     this.g.setPreview(lookForChar({ id: 'preview', race: st.race, sex: st.sex, look: { ...st.look }, equip: startingKit(st.race, st.cls, st.arm).equip })); // shows the starting kit
   }
   rollStartingSkills(st) {
-    const cfg = { difficulty: st.coop?.coopJoin ? 'normal' : st.difficulty || 'normal', rimuru:st.rimuru!==false, frieren: st.frieren!==false, traptrick: st.traptrick!==false, rudeus: st.rudeus!==false, name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
+    const cfg = { difficulty: st.coop?.coopJoin ? 'normal' : st.difficulty || 'normal', rimuru:st.rimuru!==false, frieren: st.frieren!==false, traptrick: st.traptrick!==false, rudeus: st.rudeus!==false, hellsing: st.hellsing !== false, name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
     if (OVERHAUL) return this.beginGame(st, { ...cfg, arm: st.arm, picks: NC.picksOf(st) }); // (chosen already: ui/newcreate.js)
     // Only the accepted preview's seed goes into the game.
     const first = CH.newCharacter({ name: cfg.name, race: cfg.race, cls: cfg.cls, rollSeed: cfg.rollSeed }), rs = CH.rollsTaken(first);
@@ -1030,6 +1035,7 @@ export class UI {
       ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.frieren ? `<label class="chk"><input type="checkbox" data-add-guest> Add Frieren permanently to this save. She can claim wilderness chests.</label>` : ''}
       ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.rudeus ? `<label class="chk"><input type="checkbox" data-add-greyrat> Add Rudeus Greyrat permanently to this save, at level 48.</label>` : ''}
       ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.trap_trick ? `<label class="chk"><input type="checkbox" data-add-trick> Add Trap Trick permanently to this save. She is about only at night, on roofs and walls and in empty buildings; look up.</label>` : ''}
+      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.hellsing ? `<label class="chk"><input type="checkbox" data-add-hellsing> Add Hellsing the Revenant permanently to this save, at level 70.</label>` : ''}
       <h3>Aura graphics</h3>
       <p class="muted">Visible from level 30. Off hides the effects and keeps danger estimates active. Target follows your interaction prompt or battle inspection.</p>
       ${auraOptions.map(([k,label,choices,def]) => `<label>${label} <select data-aura="${k}">${choices.map(x=>`<option ${x===(s[k] ?? def)?'selected':''}>${x}</option>`).join('')}</select></label>`).join('')}
@@ -1061,6 +1067,7 @@ export class UI {
       if (m.querySelector('[data-add-guest]')?.checked) this.g.enableFrieren();
       if (m.querySelector('[data-add-trick]')?.checked) this.g.enableTrapTrick();
       if (m.querySelector('[data-add-greyrat]')?.checked) this.g.enableRudeus();
+      if (m.querySelector('[data-add-hellsing]')?.checked) this.g.enableHellsing();
       for (const [key,,,def] of [...auraOptions, ...weaponFxOptions, ...battleFxOptions]) {
         const value = m.querySelector(`[data-aura="${key}"]`).value;
         s[key] = typeof def === 'number' ? Number(value) : value;
@@ -2044,6 +2051,7 @@ export class UI {
     const guestJoin = (id) => {
       const n = S.npcs[id];
       if (!(['rimuru', 'frieren', 'trap_trick'].includes(id) || n?.roamer) || !n || n.guildNPC || !homes.length) return '';
+      if (id === 'hellsing' && (n.trust || 0) < 60) return ''; // (he has to know you first: game/hunter.js)
       if (S.companions[id]?.thrall) return ''; // (under your control: they join nothing)
       return homes.map((w) => { const err = g.guestJoinErr(id, w); return `<button class="btn" data-gjoin="${id}|${w}" ${err ? `disabled title="${esc(err)}"` : ''}>Join your ${w}</button>`; }).join('')
         + (n.until ? `<small class="muted">Only with you for three days: she can join your ${homes.join(' or ')} once she joins your party for good.</small>` : '');
@@ -2100,7 +2108,7 @@ export class UI {
     const where = new Map(questTargets(g).map((t) => [t.q, t]));
     body.innerHTML = `<h3>Adventurer rank: ${esc(Q.rankName(S.rank))}${S.rank !== 'none' ? ` · ${S.rankPts} merit points` : ''}</h3>
       ${S.quests.length ? S.quests.map((q) => `<div class="qcard qfold ${Q.questReady(q, ctx) ? 'ready' : ''} ${this.qOpen?.[q.id] ? 'open' : ''}" data-qid="${esc(q.id)}"><b data-qfold="${esc(q.id)}">${esc(q.title)} <i class="qchev" title="Tap to read the request"></i></b><small>${q.giver === 'guild' ? 'Adventurers\' Guild' : esc(q.giverName || S.npcs[q.giver]?.name || '')}${q.deadline ? ` · due ${fmtDate(q.deadline)}` : ''}</small>
-        <p class="qdesc">${esc(q.desc)}</p>${q.kind === 'hunt' ? `<p class="muted"><small>${esc(KT.tierName(KT.tierOf(q)))}${q.tier ? '' : ' rank'} · ${esc(KT.levelText(q))}</small></p>` : ''}<p class="hl">${esc(Q.questProgressText(q, ctx))}${Q.questReady(q, ctx) ? ' — ready to report' : ''}</p>${(() => { const t = where.get(q); return t?.what ? `<p class="qwhere"><span class="qn" style="background:${t.col}">${t.n}</span>${esc(t.what)}${t.x != null ? ` — ${howFar(t)}` : ''}.</p>` : ''; })()}
+        <p class="qdesc">${esc(q.desc)}</p>${q.kind === 'hunt' ? `<p class="muted"><small>${q.hs ? '' : `${esc(KT.tierName(KT.tierOf(q)))}${q.tier ? '' : ' rank'} · `}${esc(KT.levelText(q))}</small></p>` : ''}<p class="hl">${esc(Q.questProgressText(q, ctx))}${Q.questReady(q, ctx) ? ' — ready to report' : ''}</p>${(() => { const t = where.get(q); return t?.what ? `<p class="qwhere"><span class="qn" style="background:${t.col}">${t.n}</span>${esc(t.what)}${t.x != null ? ` — ${howFar(t)}` : ''}.</p>` : ''; })()}
         ${q.race && S.teams[q.race.team] ? `<p class="warn">Racing ${esc(RV.nameIn(S.teams[q.race.team]))}: they mean to report by ${fmtDate(q.race.until)}, ${fmtClock(q.race.until)}. Whoever reports first is paid.</p>` : ''}
         ${q.kind === 'saga' ? '' : `<button class="btn mini danger qab" data-ab="${q.id}">Abandon</button>`}</div>`).join('') : '<p class="muted">No active quests. The Adventurers\' Guild in E-Rantel posts requests every morning; people may ask you for help too.</p>'}
       ${(() => { // co-op: the wanted players you hunt (game/coopwanted.js)
@@ -2856,7 +2864,7 @@ export class UI {
     const met = Object.values(S.npcs).filter((n) => n.met).sort((a, b) => (b.aff - a.aff));
     const placeName = (k) => PLACES[k]?.name || REGIONS[k]?.name || k;
     // (Trap Trick: by night where she haunts, by day where she will be tonight: sim/traptrick.js ttWhere)
-    const where = (n) => (n.id === TT_ID && ttWhere(S, n, placeName)) || placeName(n.place);
+    const where = (n) => (n.id === TT_ID && ttWhere(S, n, placeName)) || (n.id === HS_ID && hsWhere(S, n, placeName)) || placeName(n.place);
     body.innerHTML = `<div class="row packbar"><h3 class="ph">People you have met <small>${met.length}</small></h3>${met.length > 6 ? `<input type="search" data-ppq placeholder="Search by name, title or place" value="${esc(this.ppq || '')}">` : ''}</div><div class="pgrid"></div>${this.g.wteams?.peopleHtml() || ''}`;
     const grid = $('.pgrid', body);
     const dv = (v) => clamp((v || 0) / 100, -1, 1);

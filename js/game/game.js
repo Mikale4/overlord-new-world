@@ -94,6 +94,9 @@ import { ViewStones } from './viewstones.js';
 import { battleFxOptions } from './battlecine.js';
 import { ttFx } from '../render/ttprops.js';
 import { TTNight } from './ttnight.js';
+import * as HU from './hunter.js';
+import { spawnHellsing, HS_ID } from '../sim/hellsing.js';
+import { meetHellsing } from '../cine/scenes/hunter.js';
 import { SIG_OPTS } from '../render/signature.js';
 import { BODY_OPTS } from '../render/evolve.js';
 import { estimate } from '../rpg/presence.js';
@@ -553,7 +556,7 @@ export class Game {
       for (const key of ['sightUntil', 'exposedUntil']) {
         if (S.player[key]) S.player[key] = S.t + Math.max(0, S.player[key] - visitor.t);
       }
-      delete S.player.metFlowers; delete S.player.metGreyrat;
+      delete S.player.metFlowers; delete S.player.metGreyrat; delete S.player.metHellsing; delete S.player.hs;
       delete S.player.metTempest; delete S.player.rimuruBond;
       CH.payAttrPoints(S.player);
       if (visitor.before) S.before = visitor.before;
@@ -565,6 +568,8 @@ export class Game {
     if (!CP?.share && cfg.rudeus !== false) spawnGreyrat(S); else if (!CP?.share) S.noGreyrat = true;
     if (!CP?.share && cfg.frieren) spawnFrieren(S);
     if (!CP?.share && cfg.traptrick) spawnTrapTrick(S);
+    // Hellsing, the fifth: in unless his box was cleared at creation (noHellsing keeps him out when the save loads)
+    if (!CP?.share && cfg.hellsing !== false) spawnHellsing(S); else if (!CP?.share) S.noHellsing = true;
     const o = ORIGINS[cfg.origin] || ORIGINS.carne;
     if (visitor) this.journal(`You arrive in ${CP.world.name} near ${o.name} with your gear and belongings.`);
     else this.journal(`You wake in an unfamiliar place: ${o.name}. You remember who you are, but not how you came to be here.`);
@@ -927,6 +932,7 @@ export class Game {
     S.made ||= {};
     if (!S.coop || this.coop?.host) backOnRoad(S); // whoever of the story you let go before is on the road now (sim/roamers.js)
     if ((!S.coop || this.coop?.host) && !S.noGreyrat) spawnGreyrat(S); // (a world made without him: see newGame)
+    if ((!S.coop || this.coop?.host) && !S.noHellsing) spawnHellsing(S);
     // attribute points are paid as levels are earned now (character.js payAttrPoints): an older save's waiting levels pay theirs
     for (const c of [S.player, ...Object.values(S.companions || {})]) if (c?.classes) CH.payAttrPoints(c);
     // True Vampire is one level now: anyone holding more gets the rest back to choose again
@@ -1209,8 +1215,11 @@ export class Game {
     if (this.mode === 'battle') return;
     if (S.npcs.rimuru?.traveler && free) meetRimuru(this);
     if (S.npcs.rudeus?.traveler && free) meetRudeus(this);
+    if (S.npcs.hellsing?.traveler && free) meetHellsing(this);
     if (S.npcs.frieren && free) meetGuest(this,bloom);
     if (this.mode === 'cinema') return;
+    if (S.npcs.hellsing && free) HU.hunterTick(this); // the work you share with Hellsing, and what he has to say to you (game/hunter.js)
+    if (this.mode === 'battle') return;
     this.live?.update(dt);
     if (this.mode === 'battle') return;
     this.cineWorld?.frame(dt, previous); // world events: their guards, places to watch from, one you watch live (js/cine/world.js)
@@ -1511,6 +1520,7 @@ export class Game {
     if(rc && S.npcs.rimuru && !rc.waitAt && S.npcs.rimuru.inParty) {
       appearance(S.npcs.rimuru,rc,rc.preferHuman ?? (hour>=7 && hour<19));
     }
+    this.checkDeadlines((q) => q.hsRace || q.kind === 'mission'); // a race with Hellsing, and the days someone gave you their time for (nothing else runs out)
     this.fallCheck();
     this.wteams?.hourly(); // the teams of the road: their doings, prices on the evil ones, a hire run out (game/wteams.js)
     this.careersHourly();
@@ -1546,10 +1556,11 @@ export class Game {
     rimuruHour(this,hour);
     travelHour(this,hour);
     trickHour(this, hour, this.talkingEnt?.npcId === 'trap_trick' || !!this.offStage?.('trap_trick')); // sim/traptrick.js
+    HU.hunterHour(this, hour); // sim/hellsing.js
     const S = this.S;
     const scholar=S.npcs.rudeus;
     if(scholar?.traveler && !this.coop?.greyratIntro?.session && hour===18 && scholar.studyDay!==Math.floor(S.t/86400)){scholar.studyDay=Math.floor(S.t/86400);research(scholar);}
-    roamHour(S, hour, (id) => (id==='rudeus' && (this.coop?.greyratIntro?.session || this.coop?.rudeus?.lock)) || this.talkingEnt?.npcId === id || !!this.offStage?.(id)); // those of the story you let go (sim/roamers.js)
+    roamHour(S, hour, (id) => id === HS_ID || (id==='rudeus' && (this.coop?.greyratIntro?.session || this.coop?.rudeus?.lock)) || this.talkingEnt?.npcId === id || !!this.offStage?.(id)); // those of the story you let go (sim/roamers.js)
     // the rival teams (rpg/rivals.js): paid for their own jobs, promoted, broken up; and the races they win
     for (const l of RV.hourly(S, S.t)) { this.journal(l.text); if (l.chronicle) this.chronicle(l.text, 'erantel'); if (l.rumor) this.rumor('rival_' + dayOf(S.t) + '_' + l.text.length, l.text.charAt(0).toLowerCase() + l.text.slice(1), 'erantel'); }
     for (const { q, team } of RV.racesLost(S, S.t)) {
@@ -1990,6 +2001,7 @@ export class Game {
     if (!n || !n.alive) return;
     if (n.inParty) return; // companions travelling with you are not where the event happens
     n.alive = false; n.deathCause = cause; n.deathT = this.S.t;
+    if (id === HS_ID) HU.hunterKilled(this, cause); // (he comes back, and he remembers: sim/hellsing.js)
     const e = this.entities.npc.get(id);
     if (e) this.entities.remove(e);
   }
@@ -2863,12 +2875,13 @@ export class Game {
     const huntGroups = packs.filter(p => p.contract).map(p => p.contract + ':' + p.gi).join('|');
     const fight = this.startBattle({
       onUnreachable: () => { for (const p of packs) p.inFight = false; pack.noReach = performance.now() + 8000; },
-      enemies, coming, neutrals, allies: [...this.wagonAllies(), ...friends], from: lead ? { x: lead.x, z: lead.z } : null, meta: raid ? { raid: true, siege: !!siege } : riot ? { riot: true, lethal: false } : huntGroups ? { huntGroups } : undefined,
+      enemies, coming, neutrals, allies: [...this.wagonAllies(), ...friends, ...HU.hunterAllies(this, packs)], from: lead ? { x: lead.x, z: lead.z } : null, meta: raid ? { raid: true, siege: !!siege } : riot ? { riot: true, lethal: false } : huntGroups ? { huntGroups } : undefined,
       title: (siege ? 'The siege of your land' : raid ? 'Raiders on the road in' : L ? L.name : `${pack.members[0][2] || MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
       surprise: surprise ? 'ally' : null, bossMods,
       canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke') || !!pack.story,
       onEnd: (res, b) => {
         for (const p of packs) p.inFight = false;
+        HU.hunterAfter(this, b);
         if (cv && b) cv.afterFight(packs, res, b);
         if (b) for (const v of this.loneViews?.values() || []) v.afterFight(packs, res, b);
         if (raid) { for (const p of packs) if (this.entities.packs.includes(p)) this.entities.removePack(p); this.raidOver(res, b); return; }
@@ -2911,6 +2924,7 @@ export class Game {
   // ------------------------------------------------------------------ guild contracts (sim/contracts.js)
   // A visit stage's spot reached: what is there, and where the trail goes next.
   contractFound(q, text) {
+    if (q.hs) return HU.hunterFound(this, q, text); // Hellsing's work (game/hunter.js)
     const st = KT.curStage(q), next = st ? ` Next: ${st.note.replace(/^./, (c) => c.toLowerCase())}, in ${st.site.where}.` : '';
     this.journal(`${q.title}: ${text}${next}`, true);
     if (this.mode === 'explore' && !this.ui.modalOpen()) this.ui.choice(`${q.title}\n\n${text}${next}`, [{ label: 'Note it in your journal', fn: () => {} }]);
@@ -2934,6 +2948,7 @@ export class Game {
     if (!r) { const n = KT.groupsLeft(q); this.journal(`${q.title}: ${n} group${n === 1 ? '' : 's'} left here.`); return; }
     if (r === 'stage') { const st = KT.curStage(q); this.journal(`${q.title}: done here. Next: ${st.note.replace(/^./, (c) => c.toLowerCase())}, in ${st.site.where}.`, true); return; }
     if (q.bounty && !q.bounty.beast) { setTimeout(() => this.bountyChoice(q), 0); return; }
+    if (q.hs) { this.journal(`${q.title}: done.`, true); return; } // (he is standing beside you: game/hunter.js hunterTick)
     this.journal(`${q.title}: done. Report to the Adventurers' Guild in E-Rantel.`, true);
   }
   // A wanted felon beaten and at your feet: bring them in alive (more pay, and what the law is for), finish them (the
@@ -4211,7 +4226,7 @@ export class Game {
     if (t.travelHome) return this.ui.openAbroad('home');
   }
   talkTo(n, ent) {
-    if (['rimuru','frieren','trap_trick','rudeus'].includes(n.id) && this.coop?.online) {
+    if (['rimuru','frieren','trap_trick','rudeus','hellsing'].includes(n.id) && this.coop?.online) {
       return this.coop[n.id].talk(ent, () => this.openNpcTalk(this.S.npcs[n.id], ent));
     }
     this.openNpcTalk(n, ent);
@@ -4223,7 +4238,7 @@ export class Game {
     this.nazSoundTalk(n);
     this.ui.openDialogue(this.dialogueFor('npc', { npc: n, ent }));
   }
-  endTalk() { this.coop?.frieren?.end(); this.coop?.rimuru?.end(); this.coop?.trap_trick?.end(); this.coop?.rudeus?.end(); if (this.talkingEnt) { this.talkingEnt.talking = false; this.talkingEnt = null; } }
+  endTalk() { this.coop?.frieren?.end(); this.coop?.rimuru?.end(); this.coop?.trap_trick?.end(); this.coop?.rudeus?.end(); this.coop?.hellsing?.end(); if (this.talkingEnt) { this.talkingEnt.talking = false; this.talkingEnt = null; } }
   // A conversation that turns into something done together (game/convo.js option `scene`, game/scenes.js s_talk_*):
   // the talk window closes and the scene plays where you stand. Returns why it cannot happen now, or null.
   talkScene(id, n) {
@@ -4541,6 +4556,7 @@ export class Game {
     CH.addKarma(S.player, kind === 'murder' ? -60 : kind === 'assault' ? -15 : -5);
     S.stats.crimes++;
     const caught = !!(o.victimSaw && victim?.alive);
+    HU.hunterCrime(this, kind, victim, w.length > 0 || caught); // (what Hellsing makes of it, if he saw it or hears of it)
     if (!w.length && !victim) return false;
     if (!w.length && !caught && victim && victim.alive) { remember(victim, dayOf(S.t), `You ${desc}`, { aff: -40, trust: -40, fear: 20 }); MT.soured(this, [victim]); }
     if (!w.length && !caught) return false;
@@ -4716,6 +4732,9 @@ export class Game {
   }
   enableRudeus() {
     if (this.S?.npcs && (!this.S.coop || this.coop?.host)) { delete this.S.noGreyrat; spawnGreyrat(this.S); }
+  }
+  enableHellsing() {
+    if (this.S?.npcs && (!this.S.coop || this.coop?.host)) { delete this.S.noHellsing; spawnHellsing(this.S); }
   }
   // ------------------------------------------------------------------ party
   recruit(n, wage = 0) {
@@ -7084,8 +7103,8 @@ export class Game {
     }
     this.journal(`Quest complete: ${q.title}. Reward: ${[R.coin || !(R.pts || R.favor) ? fmtCoins(R.coin || 0) : null, R.pts ? `${R.pts} guild points` : null, R.favor ? `+${R.favor} favour with the Tomb` : null].filter(Boolean).join(', ')}.`, true);
   }
-  failQuest(q, why) { const S = this.S; q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q); this.journal(`Quest failed: ${q.title}. ${why || ''}`); if (q.kind === 'mission') { MIS.failed(this, q); return; } if (q.team && S.teamUp?.q === q.id) this.teamUpEnd('failed'); if (q.kind === 'errand') { NZ.naz(S).favor = Math.max(0, NZ.naz(S).favor - 2); this.journal(`${q.giverName.replace(/^the /, 'The ')} will hear of it (-2 favour with the Tomb).`); } if (q.naz === 'servant') { if (NZ.orderFailed(S) === 'dismissed') this.scenes.nazarickDismissed?.(); } else if (q.naz === 'enemy') { /* the resistance shrugs: there is always more work */ } else if (q.military) { if (S.service?.army === q.military) S.service.merit = Math.max(0, S.service.merit - 3); } else this.factionRep('guild', -2); }
-  checkDeadlines() { const S = this.S; for (const q of [...S.quests]) if (q.deadline && S.t > q.deadline && q.state === 'active') this.failQuest(q, 'The deadline passed.'); }
+  failQuest(q, why) { const S = this.S; q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q); this.journal(`Quest failed: ${q.title}. ${why || ''}`); if (q.hs) { HU.hunterFailed(this, q); return; } if (q.kind === 'mission') { MIS.failed(this, q); return; } if (q.team && S.teamUp?.q === q.id) this.teamUpEnd('failed'); if (q.kind === 'errand') { NZ.naz(S).favor = Math.max(0, NZ.naz(S).favor - 2); this.journal(`${q.giverName.replace(/^the /, 'The ')} will hear of it (-2 favour with the Tomb).`); } if (q.naz === 'servant') { if (NZ.orderFailed(S) === 'dismissed') this.scenes.nazarickDismissed?.(); } else if (q.naz === 'enemy') { /* the resistance shrugs: there is always more work */ } else if (q.military) { if (S.service?.army === q.military) S.service.merit = Math.max(0, S.service.merit - 3); } else this.factionRep('guild', -2); }
+  checkDeadlines(which = () => true) { const S = this.S; for (const q of [...S.quests]) if (q.deadline && S.t > q.deadline && q.state === 'active' && which(q)) this.failQuest(q, 'The deadline passed.'); }
   promote(force) {
     const S = this.S;
     const i = SOC.rankIndex(S.rank);

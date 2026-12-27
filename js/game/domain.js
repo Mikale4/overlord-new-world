@@ -131,7 +131,8 @@ export class WonderDomain {
     // she bows, and her cards go up all round her until they hide everything
     if (m) {
       playAction(m, 'cheer', 1.1); v.sfx('summon', {}, m);
-      if (show) cine.scene({ hard: false, dur: 1.2, fov: 40, eye: (k) => around(m, 2.7 - k * 0.5, 0.25 + k * 0.5, 0.95), look: () => v.chest(m) }, uid);
+      const t = openSide(v, m, 2.7, 0.5);
+      if (show) cine.scene({ hard: false, dur: 1.2, fov: 40, eye: (k) => around(m, 2.7 - k * 0.5, t + 0.25 + k * 0.5, 0.95), look: () => v.chest(m) }, uid);
       this.cards(m, 1.6 * sc);
     }
     await v.wait(0.95 * sc);
@@ -152,7 +153,8 @@ export class WonderDomain {
     if (v.b !== b) return true;
     if (show && m) {
       playAction(m, 'wave', 1);
-      cine.scene({ hard: true, dur: 1, fov: 38, eye: (k) => around(m, 2.5 - k * 0.3, -0.45 + k * 0.35, 1.15), look: () => v.chest(m).setY(m.position.y + (m.userData.height || 1.7) * 0.72) }, uid);
+      const t = openSide(v, m, 2.5, -0.2);
+      cine.scene({ hard: true, dur: 1, fov: 38, eye: (k) => around(m, 2.5 - k * 0.3, t - 0.45 + k * 0.35, 1.15), look: () => v.chest(m).setY(m.position.y + (m.userData.height || 1.7) * 0.72) }, uid);
       await v.wait(1 * sc);
       cine.cut();
     }
@@ -312,6 +314,12 @@ export class WonderDomain {
   end() { this.on = false; this.clearCards(); this.dispose(); this.iris?.remove(); this.iris = null; }
 }
 // a place round someone: r away, a turned from the way they face, h of their height up
+// How far round to go from angle a so that nobody else on the board stands between the camera and them (0: nobody does).
+export function openSide(v, m, r, a) {
+  const y = m.rotation.y, P = m.position, others = [...v.models.values()].filter((o) => o !== m && o.visible);
+  const shut = (t) => { const dx = Math.sin(y + t), dz = Math.cos(y + t); return others.some((o) => { const x = o.position.x - P.x, z = o.position.z - P.z, f = x * dx + z * dz; return f > 0.2 && f < r + 0.7 && Math.abs(x * dz - z * dx) < 0.75; }); };
+  return [0, 0.5, -0.5, 0.9, -0.9, 1.3, -1.3, 1.8, -1.8].find((t) => !shut(a + t)) || 0;
+}
 export function around(m, r, a, h) {
   const y = m.rotation.y + a, k = Math.max(1, (m.userData.height || 1.7) / 1.7);
   return new THREE.Vector3(m.position.x + Math.sin(y) * r * k, m.position.y + h * k, m.position.z + Math.cos(y) * r * k);

@@ -25,6 +25,7 @@ import * as L from '../net/link.js';
 import { CoopNPC } from './coopnpc.js';
 import { CoopSleep } from './coopsleep.js';
 import { meetRudeus, quagmire } from '../cine/scenes/quagmire.js';
+import { roadside, meetHellsing } from '../cine/scenes/hunter.js';
 import { TempestIntro } from './cooptempest.js';
 import { CoopFrieren } from './coopfrieren.js';
 import * as CS from './coopsync.js';
@@ -103,8 +104,10 @@ export class Coop {
     this.rimuru = new CoopFrieren(g,this,'rimuru');
     this.trap_trick = new CoopFrieren(g, this, 'trap_trick');
     this.rudeus = new CoopFrieren(g,this,'rudeus');
+    this.hellsing = new CoopFrieren(g, this, 'hellsing');
     this.tempestIntro=new TempestIntro(g,this);
     this.greyratIntro=new TempestIntro(g,this,'rudeus',quagmire,meetRudeus,'metGreyrat');
+    this.hunterIntro = new TempestIntro(g, this, 'hellsing', roadside, meetHellsing, 'metHellsing');
     this.party = new CoopParty(g, this); // parties between players (game/coopparty.js)
     this.battle = new CoopBattle(g, this); // battles together (game/coopbattle.js)
     this.death = new CoopDeath(g, this); // falling, being raised, the pouch and the try for your gear (game/coopdeath.js)
@@ -292,7 +295,7 @@ export class Coop {
     if (!member(W, me.key)) throw new Error('Join this world by invitation first.');
     this.reset();
     this.role = 'host'; this.meKey = me.key; this.meName = me.name; this.worldId = W.id;
-    this.frieren.snapshot(g.S); this.rimuru?.snapshot(g.S); this.trap_trick?.snapshot(g.S); this.rudeus?.snapshot(g.S);
+    this.frieren.snapshot(g.S); this.rimuru?.snapshot(g.S); this.trap_trick?.snapshot(g.S); this.rudeus?.snapshot(g.S); this.hellsing?.snapshot(g.S);
     this.conns = new Map();
     const own = W.code && L.validCode(W.code), code = own ? W.code : L.makeCode();
     let h;
@@ -505,7 +508,7 @@ export class Coop {
     if (m.t === 'avs') { this.clock(m.time); this.gotAvatars(m.list); return; }
     if (m.t === 'tk') { this.clock(m.time); return; }
     if (m.t === 'ws' && m.d) { this.take(m.d); return; }
-    if (m.t === 'reworld') { this.clock(m.time, true); CS.applyWhole(g.S, m.share); this.frieren.reconcile(g.S); this.rimuru?.reconcile(g.S); this.trap_trick?.reconcile(g.S); this.rudeus?.reconcile(g.S); g.coopRebuild(); this.base = CS.index(g.S, this.edits()); return; }
+    if (m.t === 'reworld') { this.clock(m.time, true); CS.applyWhole(g.S, m.share); this.frieren.reconcile(g.S); this.rimuru?.reconcile(g.S); this.trap_trick?.reconcile(g.S); this.rudeus?.reconcile(g.S); this.hellsing?.reconcile(g.S); g.coopRebuild(); this.base = CS.index(g.S, this.edits()); return; }
     if (m.t === 'chat') { this.chatLine(m.c); return; }
     if (m.t === 'from' && m.m) { this.got(m.from, m.m); return; }
     if (m.t === 'left') { this.emit('left', m.key); return; }
@@ -598,7 +601,7 @@ export class Coop {
     S.coop = { ...(S.coop || {}), id: W.id, name: W.name, founder: W.founder, persistent: !!W.persistent, members: W.members, code: W.code };
     const lost = takeWorld(S, () => { CS.applyWhole(S, m.share); S.t = m.time; });
     delete S.coop.off; // (the world is this session's from here on)
-    this.frieren.reconcile(S); this.rimuru?.reconcile(S); this.trap_trick?.reconcile(S); this.rudeus?.reconcile(S);
+    this.frieren.reconcile(S); this.rimuru?.reconcile(S); this.trap_trick?.reconcile(S); this.rudeus?.reconcile(S); this.hellsing?.reconcile(S);
     S.t = m.time; this.clock(m.time, true);
     S.lastHour = Math.floor((S.t % 86400) / 3600); // (the hours you were away are not each made up)
     S.lastDay = Math.floor(S.t / 86400);
@@ -767,7 +770,7 @@ export class Coop {
     for (const [k, v] of Object.entries({ ...S.flags, ...ownedFlags(S) })) if (v && CS.BUILT_FLAG.test(k)) mine[k] = v;
     if (S.house) mine['house.' + S.house] = 1; // the house you bought: nobody else can buy it (Game.premisesOwner)
     (S.coopBuilt ||= {})[this.meKey] = mine;
-    this.frieren.snapshot(S); this.rimuru?.snapshot(S); this.trap_trick?.snapshot(S); this.rudeus?.snapshot(S);
+    this.frieren.snapshot(S); this.rimuru?.snapshot(S); this.trap_trick?.snapshot(S); this.rudeus?.snapshot(S); this.hellsing?.snapshot(S);
     const cur = CS.index(S, this.edits()), d = CS.diff(this.base, cur);
     this.base = cur;
     if (!d) return;

@@ -1,0 +1,155 @@
+// Hellsing the Revenant in a fight (#429; js/data/hellsing.js, js/rpg/revenant.js): his eight arts, Eclipse Form and what
+// it costs, Purgatory brought here, what he gets back up from, the half of him that death mends, and the gear that is his.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+await import('../js/world/world.js');
+const { Battle, unitFromMonster, unitFromChar } = await import('../js/rpg/combat.js');
+const CH = await import('../js/rpg/character.js');
+const { buildHellsing } = await import('../js/sim/hellsing.js');
+const { buildTrapTrick } = await import('../js/sim/traptrick.js');
+const H = await import('../js/data/hellsing.js');
+const { ABILITIES } = await import('../js/data/abilities.js');
+const { ITEMS } = await import('../js/data/items.js');
+const { TREE_CLASSES } = await import('../js/data/tree.js');
+
+const grid = (n = 16) => ({ w: n, h: n, ox: 0, oz: 0, height: new Int16Array(n * n), blocked: new Uint8Array(n * n), water: new Uint8Array(n * n), blockH: new Float32Array(n * n) });
+const man = (lvl = 95, equip = null) => { const c = buildHellsing(lvl); if (equip) Object.assign(c.equip, equip); CH.restore(c); return c; };
+// him at (4,8), the others where they are put
+function fight(c, foes = [['ogre', 60, 9, 8]], o = {}) {
+  const u = unitFromChar(c, 'ally', { uid: 'hs' });
+  const enemies = foes.map(([id, lvl], i) => unitFromMonster(id, 'enemy', { lvl, uid: 'e' + i }));
+  const b = new Battle({ grid: grid(), seed: o.seed || 5, allies: [u, ...(o.allies || [])], enemies, inv: [] });
+  u.x = 4; u.z = 8; foes.forEach(([, , x, z], i) => { enemies[i].x = x; enemies[i].z = z; enemies[i].hp = enemies[i].maxHp = enemies[i].maxHp * (o.tough || 1); });
+  return { b, u, e: enemies };
+}
+const cast = (b, u, id, x, z) => { b.cur = u; u.acted = false; u.cds = {}; u.mp = u.maxMp; u.sp = u.maxSp; const r = b.act(u, id, x, z); assert.ok(!r?.err, `${id}: ${r?.err}`); return r; };
+const has = (u, id) => u.statuses.some((s) => s.id === id);
+
+test('his eight arts come with his level, and each says in numbers what it does', () => {
+  const at = { bloodsense: 1, crimson_step: 1, silver_judgment: 10, chains_of_absolution: 25, death_denied: 40, sanguine_dominion: 55, eclipse_form: 70, requiem_of_the_damned: 90 };
+  for (const [id, lvl] of Object.entries(at)) {
+    assert.ok(CH.knownAbilities(buildHellsing(lvl)).includes(id), `${id} at ${lvl}`);
+    if (lvl > 1) assert.ok(!CH.knownAbilities(buildHellsing(lvl - 1)).includes(id), `${id} not before ${lvl}`);
+    assert.match(ABILITIES[id].desc, /\d/, id);
+  }
+  const c = buildHellsing(100); assert.equal(CH.totalLevel(c), 100);
+  assert.ok(CH.knownAbilities(c).includes('purgatory') && CH.knownAbilities(c).includes('into_purgatory') && CH.knownAbilities(c).includes('gate_of_wretches'));
+  const own = Object.values(TREE_CLASSES).filter((t) => /^(gb|ga|gw)_/.test(t.id || '') && t.tree.who === 'hellsing');
+  if (own.length) assert.equal(own.length, 42);
+});
+
+test('Bloodsense finds what hides; Crimson Step puts him at a foe\'s back, for blood', () => {
+  const { b, u, e } = fight(man(), [['ogre', 60, 9, 8]], { tough: 9 });
+  e[0].statuses.push({ id: 'hidden', turns: 9 }); b.hsStartTurn(u); assert.ok(!has(e[0], 'hidden'));
+  e[0].fx = -1; e[0].fz = 0; const hp = u.hp; cast(b, u, 'crimson_step', 9, 8);
+  assert.deepEqual([u.x, u.z], [10, 8], 'behind it'); assert.ok(u.hp < hp);
+});
+
+test('Chains hold, Silver Judgment sears, Sanguine Dominion bleeds a crowd and mends him', () => {
+  const { b, u, e } = fight(man(), [['ogre', 60, 7, 8], ['ogre', 60, 7, 9], ['ogre', 60, 6, 6]], { tough: 9 });
+  cast(b, u, 'chains_of_absolution', 7, 8); assert.ok(b.events.some((x) => x.type === 'act' && x.ability === 'chains_of_absolution'));
+  const was = e.map((x) => x.hp); cast(b, u, 'silver_judgment', 7, 8); assert.ok(e[0].hp < was[0]);
+  u.hp = Math.round(u.maxHp / 3); const low = u.hp; cast(b, u, 'sanguine_dominion', u.x, u.z);
+  assert.ok(e.filter((x) => has(x, 'bleed')).length >= 2); assert.ok(has(u, 'shield')); const now = e.map((x) => x.hp);
+  cast(b, u, 'sanguine_dominion', u.x, u.z); assert.ok(e.some((x, i) => x.hp < now[i]), 'their own blood tears at them'); assert.ok(u.hp > low);
+});
+
+test('Requiem of the Damned rings louder for every one who has fallen', () => {
+  const hit = (dead) => { let sum = 0; for (let s = 1; s < 9; s++) { const { b, u, e } = fight(man(), [['ogre', 60, 7, 8], ...Array.from({ length: 4 }, (_, i) => ['ogre', 60, 12, i * 2])], { tough: 20, seed: s }); for (let i = 1; i <= dead; i++) e[i].alive = false; const hp = e[0].hp; cast(b, u, 'requiem_of_the_damned', u.x, u.z); sum += hp - e[0].hp; } return sum; };
+  assert.ok(hit(4) > hit(0) * 1.3);
+});
+
+test('Eclipse Form: faster and crueller, three arts turn into others, it burns him, and holy things and heals go wrong', () => {
+  const { b, u, e } = fight(man(95, { acc: null }), [['ogre', 60, 12, 14]], { tough: 9 });
+  const S = { ...u.s }, abs = [...u.abilities], holy = u.resist.holy ?? 1;
+  cast(b, u, 'eclipse_form', u.x, u.z);
+  assert.ok(u.ecl && has(u, 'eclform')); assert.equal(u.s.move, S.move + H.ECLIPSE.move); assert.ok(Math.abs(u.resist.holy - holy * H.ECLIPSE.holy) < 1e-9);
+  for (const [from, to] of Object.entries(H.ECLIPSE_SWAP)) assert.ok(u.abilities.includes(to) && !u.abilities.includes(from), to);
+  assert.equal(b.canUse(u, 'eclipse_form')?.ok ?? false, false);
+  u.hp = 100; b.heal(e[0], 50, u); assert.equal(u.hp, 100, 'a heal does not take');
+  u.hp = 5; b.hsEndTurn(u); assert.ok(u.hp >= 1, 'it never kills him itself');
+  u.hp = u.maxHp; b.hsEndTurn(u); assert.equal(u.hp, u.maxHp - Math.round(u.maxHp * H.ECLIPSE.loss));
+  // the end of it
+  u.statuses = u.statuses.filter((s) => s.id !== 'eclform'); b.hsEndTurn(u);
+  assert.equal(u.ecl, null); assert.equal(u.s.move, S.move); assert.equal(u.s.crit, S.crit); assert.deepEqual(u.abilities, abs); assert.equal(u.resist.holy ?? 1, holy);
+  assert.ok(has(u, 'slow') && has(u, 'atk_down') && u.thirst);
+});
+
+test('the Thirst afterwards takes the nearest, friend or foe, unless the pendant is on him', () => {
+  for (const [acc, turned] of [[null, true], ['last_dawn', false]]) {
+    const pal = unitFromMonster('ogre', 'ally', { lvl: 50, uid: 'pal' });
+    const { b, u } = fight(man(95, { acc }), [['ogre', 60, 13, 14]], { allies: [pal] }); pal.x = 5; pal.z = 8;
+    u.thirst = true; b.hsStartTurn(u);
+    assert.equal(has(u, 'charm'), turned, String(acc)); assert.equal(u.thirst, false);
+  }
+});
+
+test('Death Denied: once a battle he gets up again, with less of him; Purgatory spits him out before that', () => {
+  const { b, u, e } = fight(man(), [['bandit', 60, 5, 8]], { tough: 9 });
+  const full = u.maxHp; u.hp = 0; assert.ok(b.hsSave(u)); assert.equal(u.maxHp, Math.round(full * (1 - H.DENIED.cost))); assert.equal(u.hp, Math.round(full * H.DENIED.hp));
+  assert.ok(e[0].x > 5, 'thrown back'); u.hp = 0; assert.ok(!b.hsSave(u), 'only once');
+  const f = fight(man(), [['ogre', 60, 9, 8]]); cast(f.b, f.u, 'purgatory', f.u.x, f.u.z); assert.ok(f.b.hsDom);
+  f.u.hp = 0; assert.ok(f.b.hsSave(f.u)); assert.equal(f.u.hp, Math.round(f.u.maxHp * H.PURGATORY.up)); assert.equal(f.b.hsDom, null, 'and it closes behind him'); assert.ok(!f.u.denied, 'his own refusal is still unspent');
+});
+
+test('Purgatory: the field changes for some rounds, things crawl out that turn on either side, and Wonderland gives way to it', () => {
+  const { b, u, e } = fight(man(), [['ogre', 60, 11, 8], ['ogre', 60, 11, 10]], { tough: 40 });
+  cast(b, u, 'purgatory', u.x, u.z);
+  assert.ok(b.events.some((x) => x.type === 'phase' && x.dom === 'open' && x.world === 'purgatory'));
+  assert.ok(has(u, 'purglord') && has(e[0], 'purgfoe')); assert.ok(b.units.some((v) => v.summoner === 'hs' && H.PURGATORY_MONSTERS[v.mid]));
+  let turned = 0, i = 0; while (b.hsDom && b.state === 'active' && i++ < 400) { const x = b.next(); if (!x) break; b.runAI(x); }
+  turned = b.events.filter((x) => x.type === 'callout' && x.label === 'Treachery').length;
+  assert.equal(b.hsDom, null); assert.ok(b.round <= 1 + H.PURGATORY.rounds + 1); assert.ok(!b.units.some((v) => v.statuses.some((s) => s.pur)));
+  let all = turned; for (let s = 1; s < 8 && !all; s++) { const f = fight(man(), [['ogre', 60, 11, 8]], { tough: 60, seed: s }); cast(f.b, f.u, 'purgatory', 4, 8); let k = 0; while (f.b.state === 'active' && k++ < 200) { const x = f.b.next(); if (!x) break; f.b.runAI(x); } all += f.b.events.filter((x) => x.label === 'Treachery').length; }
+  assert.ok(all > 0, 'treacherous');
+  const tt = unitFromChar(buildTrapTrick(95), 'enemy', { uid: 'tt' }), { b: B, u: h } = fight(man(), [['ogre', 60, 12, 8]]); B.add?.(tt); tt.x = 13; tt.z = 13;
+  if (tt.abilities.includes('wonderland')) { cast(B, tt, 'wonderland', 13, 13); assert.ok(B.tkDom); cast(B, h, 'purgatory', 4, 8); assert.ok(!B.tkDom && B.hsDom, 'one world at a time'); }
+});
+
+test('Into Purgatory: gone for a turn, up out of the ground with the fire; the Gate lets out no more than four', () => {
+  const { b, u, e } = fight(man(), [['ogre', 60, 9, 8]], { tough: 30 });
+  cast(b, u, 'into_purgatory', 8, 8); assert.ok(u.below && u.stowed); const hp = e[0].hp; b.hsStartTurn(u); assert.ok(!u.stowed && !u.below); assert.deepEqual([u.x, u.z], [8, 8]); assert.ok(e[0].hp < hp);
+  for (let i = 0; i < 6; i++) if (b.canUse(u, 'gate_of_wretches') && !b.hsWhy(u, ABILITIES.gate_of_wretches)) cast(b, u, 'gate_of_wretches', 6, 6);
+  const mine = b.units.filter((v) => v.alive && v.summoner === 'hs').length; assert.ok(mine >= 1 && mine <= H.WRETCHES.most);
+});
+
+test('Between Two Bloods: holy heals and dark ones both mend him, and a quarter of the death dealt him comes back', () => {
+  const { b, u } = fight(man()); assert.ok(u.passives.includes('uq_dhampir'));
+  u.hp = 100; b.heal(u, 200, u); assert.ok(u.hp >= 290, 'mends as the living do');
+  u.hp = 200; u.otherHalf = 40; b.hsStartTurn(u); assert.ok(u.hp > 200); assert.equal(u.otherHalf, 0);
+});
+
+test('his gear is his alone, grows with him, and brings its own arts', () => {
+  const c = man(70), arts = { betsy: ['goodnight'], mercy_and_judgment: ['mercy_round', 'judgment_round'], absolution: ['last_rites'], chains_of_penance: ['penance'] };
+  for (const [id, L] of Object.entries(arts)) {
+    c.equip.main = id; const u = unitFromChar(c, 'ally', { uid: 'x' }); for (const a of L) assert.ok(u.abilities.includes(a), `${id}: ${a}`);
+    const low = man(5, { main: id }), high = man(95, { main: id }); assert.ok(CH.derived(high).dmg[0] > CH.derived(low).dmg[0] * 1.5, `${id} grows`);
+    const other = CH.newCharacter({ name: 'x', sex: 'm', race: 'human', cls: 'jb_ranger', fixedKit: true }); assert.ok(CH.equipProblem(other, id, 'main'), `${id} is his`);
+  }
+  assert.ok(ITEMS.last_dawn.calms); assert.equal(ITEMS.betsy.vis.weapon, 'shotgun');
+});
+
+test('left to himself he fights with all of it, and wins what he should', () => {
+  const used = new Set(); let won = 0;
+  for (let s = 1; s <= 8; s++) {
+    const { b } = fight(man(95), [['ogre', 82, 11, 7], ['elder_lich', 84, 13, 8], ['vampire_bride', 84, 11, 10], ['troll', 82, 12, 12]], { seed: s });
+    let i = 0; while (b.state === 'active' && i++ < 900) { const x = b.next(); if (!x) break; b.runAI(x); }
+    if (b.state === 'victory') won++; for (const e of b.events) if (e.type === 'act' && e.uid === 'hs') used.add(e.ability);
+  }
+  assert.ok(won >= 5, `won ${won} of 8`); assert.ok(used.size >= 8, [...used].join());
+});
+
+test('his body: with each of his weapons, and detailed or not, every way he stands, sits, walks, sleeps and fights holds together', async () => {
+  const M = await import('../js/render/models.js');
+  for (const detailed of [true, false]) {
+    M.setDetailedPeople(detailed);
+    try {
+      for (const arms of [null, { weapon: 'pistol', metal: 'silver', sig: 'mercy_and_judgment', twin: true }, { weapon: 'longsword', metal: 'silver', sig: 'absolution' }, { weapon: 'whip', metal: 'silver', sig: 'chains_of_penance' }]) {
+        const m = M.presetModel('hellsing', arms || undefined);
+        for (const st of ['idle', 'walk', 'run', 'sit', 'doze', 'kneel', 'ready', 'swim', 'sleep', 'dead', 'idle']) { M.animate(m, 0.033, st); M.playAction(m, 'shoot', 0.4); for (let i = 0; i < 20; i++) M.animate(m, 0.033, st); }
+        assert.ok(m.userData.height > 1.7);
+      }
+    } finally { M.setDetailedPeople(true); }
+  }
+});

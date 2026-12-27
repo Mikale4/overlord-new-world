@@ -1227,7 +1227,7 @@ export function animate(model, dt, state, speed = 1) {
     if (act?.left) [el, er] = [er, el];
     R.shinL.rotation.x = kl; R.shinR.rotation.x = kr; R.foreL.rotation.x = el; R.foreR.rotation.x = er;
   }
-  holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest, lying);
+  holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest, lying, seated);
   if (R.sling && calm) R.rHand.rotation.y = .55 * mx;
   if (pole && R.rWeapon) {
     const swing = act && (act.type === 'attack' || act.type === 'slash' || act.type === 'smash'), k = act ? 1 : Math.min(1, dt * 10);
@@ -1353,7 +1353,7 @@ const HELLSING_ARMS = { weapon: 'shotgun', metal: 'silver', sig: 'betsy', fx: ['
 // and is brought down with both hands (poleHand); bows stay upright; a spear stands upright at rest and
 // is levelled at the foe in a fight; a wand points at the foe, and levels as it casts;
 // shouldered two-handers lie back over the shoulder; other weapons hang point down at rest.
-function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest, lying) {
+function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest, lying, seated) {
   if (!R.rHand) return;
   if (lying && R.mirror) { // asleep or dead: what they hold lies along the ground beside them, not standing up out of the hand
     const turn = Math.PI / 2;

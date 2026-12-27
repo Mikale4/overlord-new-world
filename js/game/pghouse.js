@@ -33,11 +33,12 @@ import { spawnFrieren, FRIEREN_PATH } from '../sim/frieren.js';
 import { spawnRimuru, synthesize } from '../sim/rimuru.js';
 import { buildGreyrat, studyNext } from '../sim/greyrat.js';
 import { buildTrapTrick, trickNext, spendTrick } from '../sim/traptrick.js';
+import { buildHellsing } from '../sim/hellsing.js';
 import { onRoad } from '../rpg/guests.js';
 import { guestNext, classNameFor } from '../rpg/tree.js';
 import { OVERHAUL } from '../data/overhaul.js';
 
-export const HOUSE_VER = 12;
+export const HOUSE_VER = 13;
 export const GEN_COUNT = 40;
 export const TEAM_SIZE = 4;
 
@@ -222,8 +223,8 @@ export function genShell(n, i) {
 // Members: { mon } a fighter of data/monsters.js at its level there (or lvl); { recruit } one of the story's people
 // who can join you (data/story_recruits.js), as they are when they join; { npc } a story adventurer as they fight beside
 // you (sim/teamup.js fighterFor; build: how they fight here when the game has no build of theirs); { guest } one of the
-// guests who can join you, Frieren, Rimuru, Rudeus or Trap Trick (sim/frieren.js, sim/rimuru.js, sim/greyrat.js,
-// sim/traptrick.js), built as the game builds them, at lvl; { gen } one of the house's own fighters, made up as the
+// guests who can join you, Frieren, Rimuru, Rudeus, Trap Trick or Hellsing (sim/frieren.js, sim/rimuru.js,
+// sim/greyrat.js, sim/traptrick.js, sim/hellsing.js), built as the game builds them, at lvl; { gen } one of the house's own fighters, made up as the
 // made-up teams' are (genFighter: gen is the kind of work, kind who they serve), at lvl (fill below).
 // Who is in each team was chosen by the game's owner; the levels are this game's.
 // (owner's rule) Every guest leads a team of their own on the ladder: the guest and three adventurers of the house's own,
@@ -299,12 +300,13 @@ export const CURATED = [
   { id: 'four_knights', name: 'The Four Imperial Knights', about: 'Baziwood Peshmel, Nimble Arc Dale Anoch, Leinas Rockbruise and Nazami Enec: the Four Knights of the Baharuth Empire.',
     members: [{ own: 'baziwood', lvl: 28 }, { own: 'nimble', lvl: 27 }, { own: 'leinas', lvl: 27 }, { own: 'nazami', lvl: 27, fate: 'nazami' }] },
   // (owner's rule) each guest with three adventurers of the house's own. Frieren as she starts (sim/frieren.js
-  // FRIEREN_BUILD), Rudeus as he starts (sim/greyrat.js); Rimuru's and Trap Trick's levels are this game's own (in the
+  // FRIEREN_BUILD), Rudeus as he starts (sim/greyrat.js); Rimuru's, Trap Trick's and Hellsing's levels are this game's own (in the
   // world Trap Trick starts at 18 to 23, by the world)
   guestTeam('frieren', 73, 'Frieren\'s party', 'Frieren the mage, with three adventurers she hired for the arena.'),
   guestTeam('rimuru', 65, 'Rimuru\'s party', 'Rimuru Tempest, with three adventurers he hired for the arena.'),
   guestTeam('rudeus', 48, 'Rudeus\'s party', 'Rudeus Greyrat, Quagmire, with three adventurers he hired for the arena.'),
   guestTeam('trap_trick', 20, 'Trap Trick\'s party', 'Trap Trick the stage magician, with three adventurers she hired for the arena.'),
+  guestTeam('hellsing', 70, 'Hellsing\'s party', 'Hellsing the Revenant, the Immortal Huntsman, with three adventurers he owes money to.'),
   { id: 'nazarick', name: 'Ainz Ooal Gown', about: 'Ainz Ooal Gown with Albedo, and the twin Guardians of the Sixth Floor, Aura and Mare.',
     members: [{ mon: 'ainz' }, { mon: 'albedo' }, { mon: 'aura' }, { mon: 'mare' }] },
   { id: 'jaldabaoth', name: 'Jaldabaoth', about: 'Demiurge as Jaldabaoth, with his three Evil Lords: Wrath, Envy and Greed.',
@@ -407,7 +409,7 @@ function npcChar(m) {
 // fuses from them (sim/rimuru.js synthesize).
 // Rudeus keeps his own id: his Magic Armor answers only to him (rpg/frames.js). The others take a house id, and their
 // own back for a level (levelUp: a class or a thing only they can have knows them by it).
-const BUILD = { frieren: () => spawnFrieren({ npcs: {} }).traveler, rimuru: () => spawnRimuru({ npcs: {} }).traveler, rudeus: () => buildGreyrat(), trap_trick: () => buildTrapTrick(1) };
+const BUILD = { frieren: () => spawnFrieren({ npcs: {} }).traveler, rimuru: () => spawnRimuru({ npcs: {} }).traveler, rudeus: () => buildGreyrat(), trap_trick: () => buildTrapTrick(1), hellsing: () => buildHellsing() };
 function guestChar(id, lvl) {
   const c = BUILD[id]();
   c.guestOf = id;
@@ -460,7 +462,7 @@ const topAttr = (c, n = 0) => { const e = CH.effAttrs(c); return [...CH.ATTRS].s
 
 const monLevel = (m) => m.lvl || MONSTERS[m.mon]?.lvl || 1;
 const memberLevel = (m) => (m.mon ? monLevel(m) : m.guest || m.gen || m.own ? m.lvl : m.recruit ? STORY_RECRUITS[m.recruit].classes.reduce((s, [, n]) => s + n, 0) : npcRec(m)?.lvl || 1);
-const GUEST_NAME = { frieren: 'Frieren', rimuru: 'Rimuru Tempest', rudeus: 'Rudeus Greyrat', trap_trick: 'Trap Trick' };
+const GUEST_NAME = { frieren: 'Frieren', rimuru: 'Rimuru Tempest', rudeus: 'Rudeus Greyrat', trap_trick: 'Trap Trick', hellsing: 'Hellsing the Revenant' };
 // a { gen } member's seed: its team and its place in it
 const genSeed = (T, m) => `${T.id}:${T.members.indexOf(m)}`;
 const genRole = (T, m) => genPlan(genSeed(T, m), m.gen, m.kind);

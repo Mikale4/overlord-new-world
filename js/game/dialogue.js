@@ -57,6 +57,7 @@ import { OVERHAUL } from '../data/overhaul.js';
 import * as MV from '../sim/monsterview.js';
 import { bondOf, recordOf, ownTitle, ownFacts } from '../sim/mine.js';
 import * as PRAC from './practice.js';
+import { hunterTalk, hunterDefends, KIT as HU_KIT } from './hunter.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25, holy_inn: 20, feo_inn: 15, cc_inn: 30, elm_inn: 22 };
 export const PROPERTIES = {
@@ -188,6 +189,7 @@ function npcRoot(g, n, ent) {
   if(n?.id==='rudeus' && n.alive)return greyratTalk(g,n,ent);
   if(n?.id==='rimuru' && n.alive) return tempestTalk(g,n,ent);
   if (n?.id === 'trap_trick' && n.alive && !n.guildNPC) return trickTalk(g, n, ent);
+  if (n?.id === 'hellsing' && n.alive && !n.guildNPC) return hunterTalk(g, n, ent);
   if (n?.roamer && n.traveler && n.alive) return roamerTalk(g, n, ent);
   const S = g.S;
   if (!n || !n.alive) return { who: 'Nobody', text: 'There is no one here.', opts: [bye('Leave')] };
@@ -591,6 +593,7 @@ function npcMenu0(g, n, ent, calmed) {
   if(n.id==='rimuru') return tempestTalk(g,n,ent);
   if (n.id==='frieren') return scholarTalk(g,n,ent);
   if (n.id === 'trap_trick' && !n.guildNPC) return trickTalk(g, n, ent);
+  if (n.id === 'hellsing' && !n.guildNPC) return hunterTalk(g, n, ent);
   if (n.roamer && n.traveler) return roamerTalk(g, n, ent);
   if (n.family) return childMenu(g, n, ent);
   if (g.S.teamUp?.ids.includes(n.id)) return teamRoadMenu(g, n, ent); // working a job with you (sim/teamup.js)
@@ -616,6 +619,7 @@ function npcMenu0(g, n, ent, calmed) {
     for (const id of teaches(n) || []) opts.push({ label: 'About what you could teach me…', fn: () => MT.mentorTalk(g, n, ent, { id, back }) });
     if (TALK.willChat(n, g.S) || n.role === 'receptionist' || n.id === 'ainzach') opts.push({ label: 'Who could teach me something?', fn: () => MT.askTeachers(g, n, back) });
   }
+  if (n.id === 'hellsing') opts.push({ label: 'About the hunting…', fn: () => hunterTalk(g, n, ent, { label: 'Back', fn: () => npcMenu(g, n, ent) }) });
   opts.push({ label: 'Heard any news?', fn: () => (n.city ? cityNews(g, n, ent) : news(g, n, ent)) });
   // a guard takes what you owe their town, without waiting to arrest you for it
   const finePlace = WATCH.has(n.role) && [n.place, g.placeAt?.()].find((p) => p && S.bounty?.[p] > 0);
@@ -1654,7 +1658,7 @@ function templateFor(n) {
   return ['bandit', Math.max(1, n.lvl || 1)];
 }
 export function npcEnemy(n, t = 0, S = null) {
-  if (n.traveler || (['frieren','rimuru','trap_trick'].includes(n.id) && S?.companions?.[n.id])) {
+  if (n.traveler || (['frieren','rimuru','trap_trick','hellsing'].includes(n.id) && S?.companions?.[n.id])) {
     const u = unitFromChar(n.traveler || S.companions[n.id],'enemy',{uid:n.id});
     u.npcRec=n; u.npcId=n.id;
     return u;
@@ -1716,6 +1720,7 @@ export function npcFightEnemies(g, targets) {
   const enemies = targets.map((n) => npcEnemy(n, S.t, S));
   const extra = g.entities.list.filter((e) => e.kind === 'npc' && e.state !== 'sleep' && ['guard', 'captain', 'undead_guard'].includes(S.npcs[e.npcId]?.role) && !targets.some((t) => t.id === e.npcId) && Math.hypot(e.body.pos.x - pos.x, e.body.pos.z - pos.z) < 22).slice(0, 3);
   for (const e of extra) { const u = npcEnemy(S.npcs[e.npcId], S.t, S); if ((e.notice || 0) >= 0.5) u.alert = true; enemies.push(u); }
+  enemies.push(...hunterDefends(g, targets)); // (Hellsing, if he is near and they have done nothing to deserve it)
   return enemies;
 }
 // What you can tell before you start: their levels, who else would join in, and the danger to your side.
@@ -1850,7 +1855,7 @@ function companion(g, id) {
   const n = S.npcs[id];
   // someone you made, or of your guild or your lair, out with you: they have words for you too (the wordless, and guests with a
   // conversation of their own, aside)
-  const rec = recordOf(S, id), B = bondOf(S, rec), home = () => companion(g, id), GUEST = ['rudeus', 'rimuru', 'frieren', 'trap_trick'].includes(id);
+  const rec = recordOf(S, id), B = bondOf(S, rec), home = () => companion(g, id), GUEST = ['rudeus', 'rimuru', 'frieren', 'trap_trick', 'hellsing'].includes(id);
   const says = B && !GUEST && !rec.silent && !c.beast;
   return practised(g, rec, null, {
     who: c.name, sub: withTrust(S, n, `${RACES[c.race].name} · ${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)}${B?.made ? ` · ${B.by === 'you' ? 'Made by you' : `Made by ${B.by}`}` : ''}`),
@@ -1861,7 +1866,8 @@ function companion(g, id) {
         ...(CH.totalLevel(c)>=5?[{label:'Switch form',fn:()=>{c.preferHuman=c.preset==='rimuru';appearance(n,c,c.preferHuman);g.entities.syncCompanions();}}]:[])]:[]),
       ...(id==='frieren' && n ? [{label:'About your travels…',fn:()=>scholarTalk(g,n,null,{label:'Back',fn:()=>companion(g,id)})}] : []),
       ...(id === 'trap_trick' && n ? [{ label: 'Talk to her…', fn: () => trickTalk(g, n, null, { label: 'Back', fn: () => companion(g, id) }) }] : []),
-      ...(n && CV.hasTalk(g, n) ? (() => { const o = []; talkOpt(g, n, o, { label: 'Back', fn: () => companion(g, id) }); return o; })() : []),
+      ...(id === 'hellsing' && n ? [{ label: 'Talk to him…', fn: () => hunterTalk(g, n, null, { label: 'Back', fn: () => companion(g, id) }) }] : []),
+      ...(n && id !== 'hellsing' && CV.hasTalk(g, n) ? (() => { const o = []; talkOpt(g, n, o, { label: 'Back', fn: () => companion(g, id) }); return o; })() : []),
       ...(says ? [{ label: 'Tell me about yourself.', fn: () => ({ who: c.name, sub: rec.title || '', text: about(g, rec), opts: [{ label: 'Back', fn: home }] }) }] : []),
       ...(says && TALK.willChat(rec, S) ? [{ label: 'How are things?', fn: () => smallTalk(g, rec, null, home) }] : []),
       ...(c.waitAt ? [{ label: 'Follow me again.', fn: () => { g.companionFollow(id); return companion(g, id); } }]
@@ -2548,3 +2554,5 @@ function greyratTalk(g,n,ent){
   }
   return {who:n.name,sub:'Quagmire · Lv '+n.lvl+' · Trust '+trust,text:'Have you seen a smith nearby? I have a few ideas for the next prototype.',opts:[...opts,bye()]};
 }
+// what Hellsing's conversation borrows from here (game/hunter.js)
+Object.assign(HU_KIT, { bye, talkOpt, giftMenu, attackOpt, news });

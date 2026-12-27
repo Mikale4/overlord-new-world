@@ -351,7 +351,7 @@ for (const [rank, tier, mid, guards, sc, pay, at, about] of BEASTS) {
 // A piece of equipment of a tier (beginner .. end), not one of the story's own or a World Item.
 const GEAR = {};
 for (const [id, it] of Object.entries(ITEMS)) {
-  if (!it.tier || it.set || it.canon || it.worldItem || it.savior || it.cursed || it.lore || it.relic || it.rarity === 'divine') continue; // relic: this game's own Legends, found where data/legends.js puts them
+  if (!it.tier || it.set || it.canon || it.worldItem || it.savior || it.cursed || it.lore || it.relic || it.gift || it.rarity === 'divine') continue; // relic: this game's own Legends, found where data/legends.js puts them; gift: one person's to give
   if (!['weapon', 'armor', 'shield', 'helm', 'cloak', 'acc'].includes(it.type) && !it.slot) continue;
   (GEAR[it.tier] ||= []).push(id);
 }
@@ -492,6 +492,7 @@ export function escapePlan(q, plvl, t, rnd = Math.random) {
 }
 export function progressText(q) {
   const st = curStage(q);
+  if (finished(q) && q.hs) return 'Done'; // (Hellsing's: he is there, game/hunter.js)
   if (finished(q)) return q.bounty && !q.bounty.beast ? `${q.bounty.name} ${q.bounty.took === 'dead' ? 'is dead' : 'taken alive'}. Report to the guild` : 'Done. Report to the guild';
   if (!st) return '';
   const n = q.stages.length > 1 ? `Stage ${q.stage + 1} of ${q.stages.length}: ` : '';

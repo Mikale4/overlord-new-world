@@ -13,7 +13,7 @@ import { VX } from '../render/vox.js';
 import { playAction } from '../render/models.js';
 import { graphicsOf } from '../render/quality.js';
 import { EL } from '../data/spellooks.js';
-import { WonderDomain, boardOf, around, wait, ease, LIFT } from './domain.js';
+import { WonderDomain, boardOf, around, openSide, wait, ease, LIFT } from './domain.js';
 
 const H = VX.hash3, glow = VX.glow;
 const FLAG = [0x4a4246, 0x383238], SIDE = 0x1c1619, IRON = 0x2e2b33;
@@ -147,7 +147,8 @@ export class PurgatoryDomain extends WonderDomain {
     // the ground goes from under him, and he does not look down
     if (m) {
       playAction(m, 'cast', 1.2); v.sfx('bell', {}, m);
-      if (show) cine.scene({ hard: false, dur: 1.4, fov: 42, eye: (k) => around(m, 3.1 - k * 0.8, 0.5 - k * 0.6, 0.5 + k * 0.5), look: () => v.chest(m) }, uid);
+      const t = openSide(v, m, 3.1, 0.2);
+      if (show) cine.scene({ hard: false, dur: 1.4, fov: 42, eye: (k) => around(m, 3.1 - k * 0.8, t + 0.5 - k * 0.6, 0.5 + k * 0.5), look: () => v.chest(m) }, uid);
       const p = m.position.clone();
       F?.cracks(p, 3.4, EL.hellfire, 2); F?.scorch(p, 2.6, 2.2, 0x0a0406); v.shake(0.4);
       for (let i = 0; i < 70; i++) v.vfx.p({ x: p.x + (Math.random() - 0.5) * 5, y: p.y + 0.05, z: p.z + (Math.random() - 0.5) * 5, vx: 0, vy: 1.4 + Math.random() * 3.4, vz: 0, g: -0.6, life: 1.5 * sc, size: 0.09, size1: 0.02, col: i % 3 ? 0xff6a1c : 0xffc25a, glow: true });
@@ -170,7 +171,8 @@ export class PurgatoryDomain extends WonderDomain {
     if (v.b !== b) return true;
     if (show && m) {
       playAction(m, 'raise', 1);
-      cine.scene({ hard: true, dur: 1.1, fov: 36, eye: (k) => around(m, 2.4 - k * 0.35, 0.5 - k * 0.3, 1.0), look: () => v.chest(m).setY(m.position.y + (m.userData.height || 1.8) * 0.76) }, uid);
+      const t = openSide(v, m, 2.4, 0.35);
+      cine.scene({ hard: true, dur: 1.1, fov: 36, eye: (k) => around(m, 2.4 - k * 0.35, t + 0.5 - k * 0.3, 1.0), look: () => v.chest(m).setY(m.position.y + (m.userData.height || 1.8) * 0.76) }, uid);
       await v.wait(1.1 * sc);
       cine.cut();
     }

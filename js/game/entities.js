@@ -24,6 +24,7 @@ import { questGround, questQuarry, regionKeyAt, SPAWN_CLEAR } from '../sim/hunti
 import { biomeAt, BIOME, settlementAt, heightAt, katzeMask, forestMask, PLACES } from '../world/geo.js';
 import { LOCATIONS, groupGone, questReady, soughtMonsters } from '../sim/quests.js';
 import * as CT from '../sim/contracts.js';
+import { hunterTarget } from './hunter.js';
 import * as DF from '../rpg/difficulty.js';
 import { RNG, hashStr, clamp } from '../core/math.js';
 import { orderFor } from '../data/named_days.js';
@@ -277,9 +278,10 @@ export class Entities {
   npcTarget(n, hour, day) {
     // Trap Trick: by night on a perch somewhere high or empty, or on the ground beside you (game/ttnight.js)
     if (n.id === TT_ID) return this.g.ttNight?.target(n) || null;
+    const his = hunterTarget(this.g, n); if (his) return his; // Hellsing, at the work you are sharing (game/hunter.js)
     if (n.traveler && n.route) {
       const {x,z,queue}=n.route;
-      return {x,z:!this.g.city && !this.g.tomb && carneWell(x,z) ? PLACES.carne.z+3 : z,loose:true,act:queue.length?'idle':'wander'};
+      return {x,z:!this.g.city && !this.g.tomb && carneWell(x,z) ? PLACES.carne.z+3 : z,loose:true,act:queue?.length?'idle':'wander'};
     }
     const sc = scheduleFor(n, hour, day, this.g.S.flags);
     if (!sc.anchor) return null;
@@ -361,6 +363,7 @@ export class Entities {
       const model = modelForNPC(n, this.g.S.companions?.[n.id]);
       const ent = this.makeEnt('npc', model, tg.x + 0.5, y, tg.z + 0.5, { npcId: n.id, speed: n.role === 'child' ? 2.6 : 1.9 + (hashStr(n.id) % 5) * 0.1, talkable: !n.silent, name: n.name });
       ent.form=n.preset; ent.tgt = tg; ent.arrived = true;
+      if (n.out) { const P = this.g.player.body.pos; ent.yaw = Math.atan2(P.x - tg.x - 0.5, P.z - tg.z - 0.5); ent.talking = true; } // come for you (game/hunter.js stepOut)
       this.npc.set(n.id, ent);
       this.settle(ent, tg);
       budget--;
@@ -939,6 +942,7 @@ export class Entities {
       if (q.state !== 'active' || q.kind !== 'hunt' || CT.finished(q)) continue;
       const st = CT.curStage(q);
       if (!st) continue;
+      if (q.ask || q.tell) continue; // (something to settle first: game/hunter.js)
       if (st.visit) { const found = CT.visitAt(q, P.x, P.z); if (found) this.g.contractFound?.(q, found); continue; }
       const key = `${q.id}:${q.stage}`;
       if (Math.hypot(st.site.x - P.x, st.site.z - P.z) > 110) continue;

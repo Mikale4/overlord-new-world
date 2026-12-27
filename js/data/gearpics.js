@@ -8,6 +8,7 @@
 // options], drawn as a pair of their own, render/trinkets.js gloves).
 const LEATHER = 0x7a5032, DARK = 0x3a2a22, STEEL = 0x9aa0aa, GOLD = 0xd8a83a, LINEN = 0xe8dfc8;
 export const WORN_PICS = {
+  mourning_coat: [['panel', 0x7c0d17, 0xc2c8d2, 2], ['lapels', 0x8c1019, 0xa8141f, 0xd8dce6], ['sleeves', 0x1d1a20, 0x8c1019], ['mantle', 0x1d1a20, 0x8c1019, 1.1], ['chain', 0xc2c8d2, 0xd8dce6]],
   hunters_hat: [['hat', 0x1d1a20, { brim: 6.4, tall: 6, trim: 0x8c1019 }], ['facepiece', 'glasses', 0xc2c8d2, 0x7c0d17]],
   // heads
   leather_cap: [['helm', LEATHER, { cheeks: true, lames: true }]],
@@ -63,6 +64,7 @@ export const WORN_PICS = {
 const SILVER = 0xc8ccd8, BRONZE = 0xb07a40, IRON = 0x5a5e68, BRASS = 0xd0a040;
 export const TRINKET_PICS = {
   last_dawn: ['pendant', { chain: SILVER, kind: 'cross', col: SILVER, gem: 0xff2a38 }], // (the Pendant of the Last Dawn: a silver cross, a red stone)
+  struck_name: ['pendant', { chain: 0x8a8e98, kind: 'plate', col: 0xd8dce6, gem: 0x1a1418 }], // (a square of silver, a black line of writing)
   cz_scarf: ['scarf', { col: 0x5a6a4a, trim: 0x2e3828 }], // (a cloak by its slot, but too small a thing for the stand)
   frieren_drops: ['earrings', { col: GOLD, gem: 0xd02a3a }],
   amulet_brain: ['pendant', { chain: 0x8a8e98, kind: 'plate', col: 0x9aa0ac, gem: 0x5a90d0 }],

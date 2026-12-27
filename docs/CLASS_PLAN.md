@@ -577,6 +577,20 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
 - **Story companions follow the same rules as players and created characters** (the owner's rule): several maxed base classes, advancements
   from one base only (all three may be mastered), one true awakening, one race line. They get only classes that make sense for them, in a
   fixed set that comes to exactly 100. **The player still chooses which of those classes each level goes into** (the owner's rule).
+  **Hellsing (the owner chose his six classes, his race and his generic ones; the advancements and true awakenings are my picks: review).**
+  Generic: Ranger, Thief, Druid, Lancer, Alchemist and Black Mage. Race: Dhampir. The guests' rules hold: his own bases may all be maxed,
+  advancements from one of them, one true awakening of his own, apart from the generic and the race's.
+    | Base (15) | Advancement (10) → true awakening (5) |
+    |---|---|
+    | Vampire Hunter | Silver Executioner → Dawnbringer; Chainbearer → Warden of Penance; Silver Chemist → Doctor of the Dead |
+    | Revenant | Deathless → He Who Returns; Vengeful Shade → Wrath Returned; Iron Corpse → The Unkillable |
+    | Purgatory Wanderer | Gatekeeper → Keeper of the Black Gate; Soul Ferryman → Ferryman of the Damned; Sin Eater → Seven Sins |
+    | Blood Manipulator | Blood Armorer → Crimson Arsenal; Haemomancer → Sovereign of Blood; Blood Drinker → Red Thirst |
+    | Gravebound | Gravedigger → Lord of the Boneyard; Coffin Bearer → The Last Pallbearer; Bell Toller → The Final Toll |
+    | Hellfire Specialist | Gravefire Gunslinger → Gunslinger of the Abyss; Hellmouth Gunner → Mouth of Hell; Cinder Marksman → Eye of Judgment |
+    | Dhampir (race) | Daywalker → Child of the Dawn; Half-Blood Noble → Scarlet Heir; Night Huntsman → Immortal Huntsman |
+  The road he takes by himself: Vampire Hunter 15, Dhampir 15, Hellfire Specialist 15, Purgatory Wanderer 15, Hellmouth Gunner 10 (level 70,
+  as he is met), then Mouth of Hell 5, Night Huntsman 10, Immortal Huntsman 5, Revenant 10.
 - Every build below is 100 (Hamsuke, with two roads to choose from, can take any 100 of 145): the race line 15 + 10 + 5, the job line 15 + 10 + 10 + 5, and two more bases of 15. (All approved.)
   Hamsuke's and Zenberu's race lines use the names their races' classes have today, at the new sizes; Imina, half elf, takes the Elf line.
   | Who | Race line | Job line | Other bases |

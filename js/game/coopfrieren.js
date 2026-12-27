@@ -65,10 +65,11 @@ export class CoopFrieren {
   available(key) {
     if(this.guest==='rudeus' && this.C.greyratIntro?.session) return false;
     if(this.guest==='rimuru' && this.C.tempestIntro?.session) return false;
+    if (this.guest === 'hellsing' && this.C.hunterIntro?.session) return false;
     const n = this.g.S?.npcs?.[this.guest];
     return n?.alive && !n.away && !n.inParty && (!n.guildNPC || n.fellow === key);
   }
-  busy() { this.g.ui.toast(`${this.guest==='rudeus'?'Rudeus':this.guest==='rimuru'?'Rimuru':this.guest==='trap_trick'?'Trap Trick':'Frieren'} is busy with another traveler.`); }
+  busy() { this.g.ui.toast(`${this.guest==='rudeus'?'Rudeus':this.guest==='rimuru'?'Rimuru':this.guest==='trap_trick'?'Trap Trick':this.guest==='hellsing'?'Hellsing':'Frieren'} is busy with another traveler.`); }
   talk(ent, open) {
     const {g,C} = this;
     if (!this.available(C.meKey) || this.lock || this.active || this.pending) return this.busy();

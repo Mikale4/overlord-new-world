@@ -10,6 +10,7 @@
 //
 // The facts each of them knows are the books' (README "Deeper conversations" lists them, with sources); every word they
 // say is this game's own.
+import { joinHunter } from './convos_hunter.js';
 import { armed } from '../rpg/nazarick.js'; // has Ainz handed his Guardians the guild's World Items?
 
 const notYet = (c, aff, why = 'you don\'t know each other well enough yet') => (c.aff < aff ? why : null);
@@ -1462,3 +1463,4 @@ export const CONVOS = {
     },
   },
 };
+joinHunter(CONVOS); // Hellsing's own, and what they each make of him (data/convos_hunter.js)

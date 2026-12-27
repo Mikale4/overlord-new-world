@@ -17,7 +17,7 @@ import infernal from './kits/race/infernal.js';
 export const KIT_RACES = ['human', 'elf', 'dark_elf', 'dwarf', 'goblin', 'werewolf', 'dragonoid', 'slime', 'vampire', 'skeleton', 'zombie', 'ghost', 'angel', 'fallen_angel', 'automaton',
   'orc', 'ogre', 'troll', 'frost_giant', 'minotaur', 'beastman', 'bafolk', 'birdman', 'lizardman', 'naga', 'quagoa', 'frost_dragon', 'insectoid', 'zern', 'doppelganger', 'brain_eater', 'demon', 'succubus', 'dullahan', 'death_knight', 'magical_beast']; // (new ones go at the end: givesWay counts by the place in it)
 // The two that are near enough to one of these to have been taught the same things.
-const KIN = { half_elf: 'elf', hobgoblin: 'goblin' };
+const KIN = { half_elf: 'elf', hobgoblin: 'goblin', dhampir: 'vampire' };
 // A body with no hands cannot take up the Alchemist's work (rpg/character.js handsBar), so it has no lines of its own there.
 export const NO_KIT = { jb_alchemist: ['frost_dragon', 'magical_beast'] };
 export const kitRace = (race) => (KIT_RACES.includes(race) ? race : KIN[race] || null);

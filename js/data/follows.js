@@ -1,5 +1,5 @@
 import { GUEST_SETS } from './guests.js';
-import { TREE } from './tree.js';
+import { TREE, raceTree } from './tree.js';
 // The story's people who can join you, and the classes that are theirs under the class tree (docs/CLASS_PLAN.md "Story
 // companions"; the owner's rules: they follow a player's rules, each one's whole set comes to exactly level 100, and the
 // player chooses which of their classes each level goes into). Nobody has to teach them these; they can take no other.
@@ -38,7 +38,7 @@ export const followsOf = (c) => (c && (FOLLOWS[c.story] || FOLLOWS[nameOf(c)] ||
 export const guestOf = (c) => (GUEST_SETS[nameOf(c)] ? nameOf(c) : null);
 const GUEST_CLASSES = Object.fromEntries(Object.entries(GUEST_SETS).map(([who, G]) => {
   const line = (L) => [L.id, ...L.adv.flat()], mine = (T) => Object.values(T).filter((L) => L.who === who).flatMap(line);
-  return [who, [...new Set([...G.road.map(([k]) => k), ...mine(TREE.own), ...mine(TREE.pet), ...line(TREE.race[G.race]), ...G.jobs.flatMap((j) => line(TREE.job[j]))])]];
+  return [who, [...new Set([...G.road.map(([k]) => k), ...mine(TREE.own), ...mine(TREE.pet), ...line(raceTree(G.race)), ...G.jobs.flatMap((j) => line(TREE.job[j]))])]];
 }));
 // The class a guest's next level goes into when nobody chooses it: the first step of their road not yet walked (or, once
 // they have left the road, any class of theirs that is open: open(id) says so).

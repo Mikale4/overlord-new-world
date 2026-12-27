@@ -1,5 +1,5 @@
-// The four guests' own classes under the class tree (docs/CLASS_PLAN.md "Guests"; the owner's rules, behind
-// data/overhaul.js): Frieren, Rudeus, Rimuru and Trap Trick, each with three bases of three branches that are theirs
+// The guests' own classes under the class tree (docs/CLASS_PLAN.md "Guests"; the owner's rules, behind
+// data/overhaul.js): Frieren, Rudeus, Rimuru and Trap Trick, each with three bases (Hellsing with six) of three branches that are theirs
 // alone, and, for two of them, a partner in battle with a line of its own: Trap Trick's black cat and Rimuru's Tempest
 // Dragon. The rows are data/tree.js's (which reads them in), with two words more:
 //   gives: { level: [skills] }   taught outright, beside the three to choose from: what the class cannot be without
@@ -8,11 +8,17 @@
 // the advancements come from one and one awakening may be had, whatever they took of the jobs everyone has ('own'); a
 // partner's line ('pet') is counted apart from that, and their people's as anyone's.
 
+import { GUN_KINDS } from './guns.js';
+
 // Rimuru's stages of before, by the level each opened at (data/classes.js TEMPEST)
 const stage = (...l) => l.map((n) => `tempest_${n}`);
 // What his body comes to by itself, by his whole level, whichever classes he takes: what those stages taught him
 // (rpg/character.js knownAbilities; his shapes go by the same: a human's at 5, the last at 75).
-export const EVOLVES = { rimuru: { 1: ['tempest_predator', 'tempest_sage', 'tempest_regen'], 5: ['evasion'], 15: ['dissolve'], 30: ['magic_shield'], 50: ['fly'], 75: ['tempest_raphael', 'tempest_beelzebuth'], 100: ['greater_teleportation'] } };
+export const EVOLVES = {
+  // Hellsing's signature arts, his whatever he takes (data/hellsing.js)
+  hellsing: { 1: ['bloodsense', 'crimson_step'], 10: ['silver_judgment'], 25: ['chains_of_absolution'], 40: ['death_denied'], 55: ['sanguine_dominion'], 70: ['eclipse_form'], 90: ['requiem_of_the_damned'] },
+  rimuru: { 1: ['tempest_predator', 'tempest_sage', 'tempest_regen'], 5: ['evasion'], 15: ['dissolve'], 30: ['magic_shield'], 50: ['fly'], 75: ['tempest_raphael', 'tempest_beelzebuth'], 100: ['greater_teleportation'] },
+};
 
 export const GUEST_ROWS = {
   frieren: {
@@ -178,6 +184,72 @@ export const GUEST_ROWS = {
         } },
     },
   },
+  // Hellsing the Revenant (the owner's own guest, and nobody else's story: a Dhampir who hunts what his father was):
+  // "unique base classes": six, so that even he cannot have them all. data/hellsing.js has what comes with him.
+  hellsing: {
+    own: {
+      vampire_hunter: { n: 'Vampire Hunter', arm: 'light', w: [...GUN_KINDS, 'whip', 'spear', 'brew'], s: [7, 2, 4, 0.6], g: { dex: 0.55, wis: 0.2, con: 0.15 },
+        d: 'Silver, salt, a whip and a very good memory. Whatever it is that will not lie down, he has met its cousin.',
+        adv: {
+          silver_executioner: { n: 'Silver Executioner', s: [7, 1, 5, 0.65], g: { dex: 0.6, str: 0.3 }, d: 'He reads out what it did, and then he shoots it. What a silver bullet has opened does not grow closed again.',
+            wake: { dawnbringer: { n: 'Dawnbringer', s: [9, 3, 5, 0.8], g: { dex: 0.85, wis: 0.45 }, d: 'He has carried the morning about in a gun for two hundred years. He is always there when it goes off.' } } },
+          chainbearer: { n: 'Chainbearer', s: [8, 2, 4, 0.6], g: { dex: 0.45, str: 0.35, wis: 0.15 }, d: 'Forty feet of consecrated chain. It fetches them, it holds them, and it does not much mind what they turn into.',
+            wake: { warden_penance: { n: 'Warden of Penance', s: [11, 4, 4, 0.75], g: { dex: 0.6, str: 0.5, wis: 0.3 }, d: 'He has the one end, and you have the other. You will be leaving when you are sorry.' } } },
+          silver_chemist: { n: 'Silver Chemist', arm: 'cloth', w: ['wand'], s: [5, 5, 2, 0.4], g: { int: 0.6, dex: 0.3 }, cast: ['arcane', 0.5], d: 'Eleven loops on the belt, and a bottle in each. He can tell them apart in the dark by the corks.',
+            wake: { doctor_dead: { n: 'Doctor of the Dead', s: [7, 7, 2, 0.45], g: { int: 0.85, dex: 0.4 }, cast: ['arcane', 0.5], d: 'His patients are dead when they come to him. He sees to it that they are dead when they leave.' } } },
+        } },
+      revenant: { n: 'Revenant', arm: 'medium', w: ['longsword', 'scythe', 'greatsword'], s: [11, 1, 3, 0.6], g: { con: 0.5, str: 0.35 },
+        d: 'He has been killed eleven times, and has the shirt. It does not take.',
+        adv: {
+          deathless: { n: 'Deathless', s: [13, 1, 3, 0.6], g: { con: 0.6, str: 0.3 }, d: 'Cuts close, bones set, and the hand that you took off is on the end of his arm again before the sword has landed.',
+            wake: { who_returns: { n: 'He Who Returns', s: [17, 2, 4, 0.75], g: { con: 0.85, str: 0.45 }, d: 'There is one word on the headstone. He had it put there himself, to save time.' } } },
+          vengeful_shade: { n: 'Vengeful Shade', arm: 'light', s: [9, 1, 5, 0.7], g: { str: 0.5, dex: 0.4 }, d: 'He never forgets a face. The lower you bring him, the nearer he is to yours.',
+            wake: { wrath_returned: { n: 'Wrath Returned', s: [11, 2, 6, 0.85], g: { str: 0.7, dex: 0.55 }, d: 'It is all in the ledger: a village, a letter, a dog. He has come about the total.' } } },
+          iron_corpse: { n: 'Iron Corpse', arm: 'heavy', s: [14, 0, 3, 0.6], g: { con: 0.65, str: 0.3 }, d: 'You can hit him. It is generally your hand that comes off worst.',
+            wake: { unkillable: { n: 'The Unkillable', s: [19, 1, 3, 0.75], g: { con: 0.95, str: 0.4 }, d: 'Fire, water, rope, stake and siege engine. He is waiting, quite politely, for the next idea.' } } },
+        } },
+      purgatory_wanderer: { n: 'Purgatory Wanderer', arm: 'light', w: ['pistol', 'revolver', 'longsword', 'scythe', 'grimoire'], s: [5, 5, 2, 0.4], g: { cha: 0.4, int: 0.45, con: 0.1 }, cast: ['arcane', 0.5], gives: { 1: ['into_purgatory'], 9: ['gate_of_wretches'], 15: ['purgatory'] },
+        d: '"I have died so many times that not even Hell itself wants me, and it spits me back into the world of the living." He knows the way by heart, there and back, and what lives along it.',
+        adv: {
+          gatekeeper: { n: 'Gatekeeper', s: [5, 6, 2, 0.4], g: { cha: 0.6, int: 0.3 }, cast: ['arcane', 0.5], d: 'He holds the door, and things come out of it. Some of them are on his side. Some of them have not made up their minds.',
+            wake: { black_gate: { n: 'Keeper of the Black Gate', s: [7, 9, 2, 0.5], g: { cha: 0.85, int: 0.45 }, cast: ['arcane', 0.5], minTier: 6, d: 'It stands open now. It is simply easier than getting up each time.' } } },
+          soul_ferryman: { n: 'Soul Ferryman', s: [6, 6, 2, 0.4], g: { int: 0.45, cha: 0.45 }, cast: ['arcane', 0.5], d: 'A flat boat, black water, and a green lamp. He takes some across. He brings some back.',
+            wake: { ferryman_damned: { n: 'Ferryman of the Damned', s: [8, 9, 2, 0.5], g: { int: 0.7, cha: 0.6 }, cast: ['arcane', 0.5], minTier: 6, d: 'Ten thousand fares, and not a penny of it spent. Tonight, the crossing back is free.' } } },
+          sin_eater: { n: 'Sin Eater', s: [6, 6, 1, 0.4], g: { int: 0.6, con: 0.3 }, cast: ['arcane', 0.5], d: 'What is wrong with you, he will take on himself, and then he will give it to somebody who has earned it.',
+            wake: { seven_sins: { n: 'Seven Sins', s: [9, 9, 1, 0.5], g: { int: 0.85, con: 0.4 }, cast: ['arcane', 0.5], minTier: 6, d: 'All seven courses. He has cleaned the plate, and he is looking at yours.' } } },
+        } },
+      blood_manipulator: { n: 'Blood Manipulator', arm: 'light', w: ['whip', 'longsword', 'rapier', 'dagger'], s: [6, 5, 2, 0.45], g: { int: 0.5, con: 0.3, dex: 0.1 }, cast: ['arcane', 0.5],
+        d: 'It runs uphill if he asks it. His own is quicker than a sword to draw, and yours is only a little further off.',
+        adv: {
+          blood_armorer: { n: 'Blood Armorer', arm: 'medium', s: [8, 5, 2, 0.5], g: { int: 0.5, con: 0.4 }, cast: ['arcane', 0.5], d: 'Swords, nails, a breastplate and a rather nice buckler, all from the one wrist.',
+            wake: { crimson_arsenal: { n: 'Crimson Arsenal', s: [10, 8, 2, 0.6], g: { int: 0.75, con: 0.5 }, cast: ['arcane', 0.5], minTier: 5, d: 'A rack of a thousand, hung on nothing, dripping. He can never choose, and so he does not.' } } },
+          haemomancer: { n: 'Haemomancer', arm: 'cloth', s: [5, 7, 1, 0.35], g: { int: 0.7, cha: 0.2 }, cast: ['arcane', 0.5], d: 'He tugs a string, and your arm goes up. It is your own blood that is doing it.',
+            wake: { sovereign_blood: { n: 'Sovereign of Blood', s: [7, 10, 1, 0.4], g: { int: 1, cha: 0.35 }, cast: ['arcane', 0.5], minTier: 6, d: 'All of the rivers run to him. Yours has started already.' } } },
+          blood_drinker: { n: 'Blood Drinker', s: [9, 2, 4, 0.65], g: { str: 0.5, con: 0.4 }, d: 'He has been trying to give it up for four hundred years. Tonight does not count.',
+            wake: { red_thirst: { n: 'Red Thirst', s: [12, 3, 5, 0.8], g: { str: 0.75, con: 0.55 }, d: 'It is all very close together, when he is like this: one throat, and the next, and the next.' } } },
+        } },
+      gravebound: { n: 'Gravebound', arm: 'medium', w: ['scythe', 'longsword', 'spear', 'shotgun'], s: [9, 4, 2, 0.5], g: { con: 0.35, int: 0.4, str: 0.15 }, cast: ['arcane', 0.5],
+        d: 'He has been in the ground so often that it has got to know him. It puts up a hand when he calls.',
+        adv: {
+          gravedigger: { n: 'Gravedigger', s: [9, 5, 2, 0.5], g: { int: 0.45, con: 0.4 }, cast: ['arcane', 0.5], d: 'Six foot one, with the boots on. He measured you by eye, and he has started.',
+            wake: { lord_boneyard: { n: 'Lord of the Boneyard', s: [11, 8, 2, 0.6], g: { int: 0.7, con: 0.55 }, cast: ['arcane', 0.5], minTier: 6, d: 'The bones do the digging now. He sits upon the wall, and smokes.' } } },
+          coffin_bearer: { n: 'Coffin Bearer', arm: 'heavy', s: [13, 1, 3, 0.6], g: { con: 0.55, str: 0.4 }, d: 'He carries it upon the one shoulder: a shield, a hammer, and a bed for anybody who needs to lie down for a minute.',
+            wake: { last_pallbearer: { n: 'The Last Pallbearer', s: [17, 2, 4, 0.75], g: { con: 0.8, str: 0.55 }, d: 'The others fell out along the way, a man at a time. The box still has to get there.' } } },
+          bell_toller: { n: 'Bell Toller', arm: 'light', s: [6, 7, 2, 0.4], g: { int: 0.6, wis: 0.3 }, cast: ['arcane', 0.5], d: 'One for the man. There is a good long time between the strokes, and that is the worst of it.',
+            wake: { final_toll: { n: 'The Final Toll', s: [8, 10, 2, 0.5], g: { int: 0.9, wis: 0.4 }, cast: ['arcane', 0.5], minTier: 6, d: 'You had been counting too. You had hoped that you were wrong.' } } },
+        } },
+      hellfire_specialist: { n: 'Hellfire Specialist', arm: 'light', w: GUN_KINDS, s: [6, 1, 5, 0.6], g: { dex: 0.6, str: 0.2, con: 0.1 },
+        d: 'Grave salt, black powder, silver, and a coal from somewhere a good deal further down. He loads all of it by feel.',
+        adv: {
+          gravefire_gunslinger: { n: 'Gravefire Gunslinger', s: [6, 1, 6, 0.65], g: { dex: 0.8, cha: 0.1 }, d: 'One in each hand, and a small blue flame in every chamber. He has to do both, the shooting and the burying.',
+            wake: { abyss_gunslinger: { n: 'Gunslinger of the Abyss', s: [8, 2, 7, 0.8], g: { dex: 1.15, cha: 0.2 }, d: 'It is always noon down there, and always dark. They ring a bell for it.' } } },
+          hellmouth_gunner: { n: 'Hellmouth Gunner', arm: 'medium', s: [9, 0, 5, 0.65], g: { dex: 0.5, str: 0.3, con: 0.2 }, d: 'He does not knock, and he does not aim. There is not a great deal of call for it, with one of those, at that range.',
+            wake: { mouth_hell: { n: 'Mouth of Hell', s: [12, 1, 6, 0.8], g: { dex: 0.75, str: 0.4, con: 0.35 }, d: 'You can see all of the way down it. It is lit.' } } },
+          cinder_marksman: { n: 'Cinder Marksman', s: [6, 1, 5, 0.65], g: { dex: 0.7, wis: 0.25 }, d: 'One coal, one long barrel, and a breath that he has been holding since Easter.',
+            wake: { eye_judgment: { n: 'Eye of Judgment', s: [8, 2, 6, 0.8], g: { dex: 1, wis: 0.4 }, d: 'The verdict comes from the next valley. You will not hear it.' } } },
+        } },
+    },
+  },
 };
 
 // Which of everyone's jobs each of them may take besides (the owner's choice; every advancement and awakening of
@@ -197,6 +269,10 @@ export const GUEST_SETS = {
   trap_trick: { jobs: ['jb_thief', 'jb_seer', 'jb_bard'], race: 'rb_human',
     road: [['gb_magician', 1], ['cb_cats_paw', 1], ['gb_magician', 8], ['cb_cats_paw', 3], ['gb_arcane_harlequin', 5], ['cb_cats_paw', 5], ['gb_magician', 15], ['gb_phantom_illusionist', 5], ['ga_grand_prestidigitator', 4], ['cb_cats_paw', 9],
       ['ga_grand_prestidigitator', 10], ['cb_cats_paw', 15], ['gb_phantom_illusionist', 15], ['ca_moonlight_stray', 10], ['gw_paradox_magician', 5], ['cw_cheshire', 5], ['gb_arcane_harlequin', 15], ['rb_human', 10]] },
+  // the owner's six jobs and his own blood; level 70, with Betsy's own line learnt, when the player meets him
+  hellsing: { jobs: ['jb_ranger', 'jb_thief', 'jb_druid', 'jb_lancer', 'jb_alchemist', 'jb_black'], race: 'rb_dhampir',
+    road: [['gb_vampire_hunter', 10], ['rb_dhampir', 7], ['gb_vampire_hunter', 15], ['gb_hellfire_specialist', 9], ['rb_dhampir', 15], ['gb_hellfire_specialist', 15], ['gb_purgatory_wanderer', 15], ['ga_hellmouth_gunner', 10],
+      ['gw_mouth_hell', 5], ['ra_night_huntsman', 10], ['rw_immortal_huntsman', 5], ['gb_revenant', 10]] },
 };
 export const GUESTS = Object.keys(GUEST_SETS);
 

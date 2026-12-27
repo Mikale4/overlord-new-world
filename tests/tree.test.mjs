@@ -21,7 +21,7 @@ const idOf = (name) => Object.keys(KIT_ABILITIES).find((k) => KIT_ABILITIES[k].n
 test('every class of the tree is written: three different options at every slot, his and hers', () => {
   assert.deepEqual(KIT_ERRORS, []);
   assert.deepEqual(unwritten(), []);
-  assert.equal(Object.keys(TREE_CLASSES).length, 321); // 217, and the two lines of peoples not in creation
+  assert.equal(Object.keys(TREE_CLASSES).length, 370); // 217, the two lines of races not in creation, the guests' own, and Hellsing's six bases and the dhampir's line
   for (const [cls, by] of Object.entries(OPTIONS)) for (const sex of ['m', 'f']) {
     const all = Object.values(by[sex]);
     assert.equal(all.length, SLOTS_AT[TREE_CLASSES[cls].tree.step].length, cls);

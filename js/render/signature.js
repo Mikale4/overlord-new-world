@@ -4,11 +4,12 @@
 // the same way: the grip at the origin, a blade along +z with its edges up and down (y); a staff or a bow along y.
 // Every look here is this game's own (canon names, not canon art). The few that a story character already carries in
 // this game (the Spuit Lance, 3F, the Shadow of Yggdrasil, the Staff of Ainz Ooal Gown) use that model.
-// SIGNATURE[id].fx: the affinities shown as particles around it (render/weaponfx.js); .col its own glow colour.
+// SIGNATURE[id].fine: how many of its voxels go to one of the others (1). SIGNATURE[id].fx: the affinities shown as particles around it (render/weaponfx.js); .col its own glow colour.
 import { VX } from './vox.js';
 import { guildStaff } from './ainz.js';
 import { canonWeapon } from './guardians.js';
 import { LEGEND_MODELS } from './legend_models.js';
+import { HELLSING_MODELS } from './hellsing_arms.js';
 
 const glow = VX.glow, TAU = Math.PI * 2;
 const ch = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -346,6 +347,8 @@ export const SIGNATURE = {
   tt_deck: { build: () => canonWeapon('cards'), fx: ['arcane'], col: 0xf2559f },
   // this game's own Legends and World weapons, three Legends and a World weapon of every kind (render/legend_models.js)
   ...LEGEND_MODELS,
+  // Hellsing's own four, drawn at half the voxel (render/hellsing_arms.js)
+  ...HELLSING_MODELS,
 };
 // The signature model an item has (a forged or tempered copy keeps its plain piece's), if any
 export const sigOf = (it) => (!it ? null : SIGNATURE[it.id] ? it.id : SIGNATURE[it.plain] ? it.plain : SIGNATURE[it.base] ? it.base : null);

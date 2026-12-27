@@ -26,7 +26,7 @@ import { MONSTERS } from '../data/monsters.js';
 // [settings key, label, choices, default] (game.js DEFAULT_SETTINGS, ui.js Settings)
 export const battleFxOptions = [
   ['battleCine', 'Cinematic camera', ['Clutch moments', 'Every kill', 'Off'], 'Clutch moments'],
-  ['domainFx', 'Domains (Wonderland)', ['Full', 'Simple'], 'Full'],
+  ['domainFx', 'Domains (Wonderland, Purgatory)', ['Full', 'Simple'], 'Full'],
   ['spellFx', 'Skill and spell effects', ['Spectacular', 'Simple'], 'Spectacular'],
   ['battleTalk', 'Characters speak in battle', ['Everyone', 'Not my own character', 'Off'], 'Everyone'],
 ];

@@ -4,6 +4,7 @@
 // ('torso', 'head', 'armL', 'armR', 'legL', 'legR', 'wingL', 'wingR', 'barrel'), which animateCalled moves.
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
+import { purgatoryKinds } from './purgatory.js';
 import { assemble, meshModel, cachedGeo, BEAST_OPTS } from './folk.js';
 
 const S = 0.024, H = VX.hash3, glow = VX.glow;
@@ -238,6 +239,7 @@ const KINDS = {
 // the fiend's copy of the contract, in its left hand
 function A_scroll(M) { const A = M.grid('armL'); A.box(-15, 15, 6, -9, 23, 6, 0xe8dcb8).box(-15, 23, 5, -9, 24, 7, 0xc8b48a).box(-15, 14, 5, -9, 15, 7, 0xc8b48a); for (const y of [21, 19, 17]) A.box(-14, y, 7, -10, y, 7, 0x8a1c1c); }
 
+Object.assign(KINDS, purgatoryKinds({ tube, shade, tint, grain })); // what lives in Purgatory
 export const CALLED = Object.keys(KINDS);
 const PARTS = ['torso', 'head', 'armL', 'armR', 'legL', 'legR', 'wingL', 'wingR', 'barrel'];
 

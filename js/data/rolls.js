@@ -19,7 +19,7 @@ import { SPIRIT_POOLS } from './spiritualist.js';
 
 // ---------------- Kinds of people ----------------
 export const KIN_OF = {
-  human: 'folk', half_elf: 'folk', elf: 'folk', dark_elf: 'folk', dwarf: 'folk',
+  human: 'folk', dhampir: 'folk', half_elf: 'folk', elf: 'folk', dark_elf: 'folk', dwarf: 'folk',
   orc: 'brute', ogre: 'brute', troll: 'brute', minotaur: 'brute', frost_giant: 'brute', beastman: 'brute', bafolk: 'brute',
   goblin: 'small', quagoa: 'small',
   lizardman: 'wild', naga: 'wild', werewolf: 'wild', birdman: 'wild', insectoid: 'wild', zern: 'wild', dragonoid: 'wild',

@@ -30,6 +30,8 @@ export const UNIQUE = {
   quagoa: P('Ore-Fed Fur', 'Quagoa grow harder by eating ore. Eat iron (5), then mithril (5), then orichalcum (3), then adamantite (3) from your pack: each tier eaten in full hardens your fur for good, +2, +4, +7 and finally +10 Defence in all.'),
   zern: P('Hive Mark', 'Every foe you hit is marked for the hive until your next turn: your allies gain +15 accuracy against it.'),
   // ---- heteromorphs
+  // Hellsing's own race (data/races.js): one half of it alive, the other half not
+  dhampir: P('Between Two Bloods', 'Whatever mends the living mends you, and so does whatever mends the undead, in full. A quarter of the negative damage you take comes back to you as HP at the start of your next turn (not in Eclipse Form, where only blood heals you).'),
   vampire: P('Blood Pool', 'Blood drained past full HP is not wasted: it is stored, up to half your maximum HP, and spent at once to heal you when you fall below 30% HP.'),
   werewolf: A('Moon-Change', 'Once a battle (and on its own when a fight starts at night): become the wolf for 3 turns: +35% damage, +2 movement, but no spells and no items. It costs no action.', { kind: 'buff', target: 'self', uses: 1, quick: true, uqAct: 'moon' }),
   demon: P('Soul Harvest', 'Every death within 3 cells of you feeds you its soul: you recover 8% of your maximum HP and MP.'),

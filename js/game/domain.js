@@ -87,8 +87,8 @@ function twilight(r) {
   r.clouds.visible = false; r.rain.visible = false;
 }
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const ease = (k) => k * k * (3 - 2 * k);
+export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+export const ease = (k) => k * k * (3 - 2 * k);
 
 export class WonderDomain {
   constructor(view) { this.v = view; this.on = false; this.stage = null; this.board = null; this.iris = null; this.hid = new Set(); }
@@ -312,7 +312,7 @@ export class WonderDomain {
   end() { this.on = false; this.clearCards(); this.dispose(); this.iris?.remove(); this.iris = null; }
 }
 // a place round someone: r away, a turned from the way they face, h of their height up
-function around(m, r, a, h) {
+export function around(m, r, a, h) {
   const y = m.rotation.y + a, k = Math.max(1, (m.userData.height || 1.7) / 1.7);
   return new THREE.Vector3(m.position.x + Math.sin(y) * r * k, m.position.y + h * k, m.position.z + Math.cos(y) * r * k);
 }

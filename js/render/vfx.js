@@ -325,18 +325,18 @@ export class VFX {
   }
   // Trap Trick's domain (Wonderland, rpg/trickery.js): the Wonder Garden's glow over every open cell of the field, drawn
   // as one instanced mesh (a field can be hundreds of cells), with petals drifting down at a steady rate over all of it
-  setDomain(points) {
-    const key = points.length ? points.length + ':' + points.map((p) => p.x.toFixed(1) + ',' + p.z.toFixed(1)).join(';') : '';
+  setDomain(points, kind = 'garden') {
+    const hell = kind === 'purgatory', key = points.length ? kind + points.length + ':' + points.map((p) => p.x.toFixed(1) + ',' + p.z.toFixed(1)).join(';') : '';
     if (this.domFx?.key === key) return;
     if (this.domFx) { this.scene.remove(this.domFx.mesh); this.domFx.mesh.geometry.dispose(); this.domFx.mesh.material.dispose(); this.domFx = null; }
     if (!points.length) return;
     const geo = new THREE.PlaneGeometry(1.15, 1.15); geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshBasicMaterial({ map: glowTex, color: GROUND_COL.wonder, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.3 });
+    const mat = new THREE.MeshBasicMaterial({ map: glowTex, color: hell ? 0xff4a1a : GROUND_COL.wonder, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.3 });
     const mesh = new THREE.InstancedMesh(geo, mat, points.length), M = new THREE.Matrix4();
     points.forEach((p, i) => { M.makeTranslation(p.x, p.y + 0.06, p.z); mesh.setMatrixAt(i, M); });
     mesh.instanceMatrix.needsUpdate = true; mesh.frustumCulled = false;
     this.scene.add(mesh);
-    this.domFx = { key, mesh, mat, points, acc: 0 };
+    this.domFx = { key, mesh, mat, points, acc: 0, hell };
   }
   stepGround(dt, time) {
     const D = this.domFx;
@@ -346,6 +346,7 @@ export class VFX {
       while (D.acc > 0.03) {
         D.acc -= 0.03;
         const P = D.points[(Math.random() * D.points.length) | 0];
+        if (D.hell) { this.p({ x: P.x + rnd(-0.5, 0.5), y: P.y + 0.05, z: P.z + rnd(-0.5, 0.5), vx: rnd(-0.2, 0.2), vy: rnd(0.7, 1.7), vz: rnd(-0.2, 0.2), g: -0.3, drag: 0.4, life: rnd(1, 1.9), size: 0.07, size1: 0.01, col: pick([0xff6a1c, 0xffc25a, 0xc82a10]) }); continue; } // (Purgatory, drawn simply: sparks up out of the ground)
         this.p({ x: P.x + rnd(-0.5, 0.5), y: P.y + rnd(1.4, 2.4), z: P.z + rnd(-0.5, 0.5), vx: rnd(-0.3, 0.3), vy: -rnd(0.3, 0.6), vz: rnd(-0.3, 0.3), g: 0, drag: 0.4, life: rnd(2, 3), size: 0.07, size1: 0.05, col: pick([0xff9ad8, 0xffe08a, 0xc89aff, 0xffffff]) });
       }
     }

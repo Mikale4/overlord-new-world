@@ -124,12 +124,15 @@ function dressFor(c, cls) {
   return at >= 0 ? FINERY[at] : ARMS[(C.req || []).find((r) => r.family)?.family[0]] || null;
 }
 export const bodyWith = (c, cls) => ({ ...c, equip: { ...c.equip, ...dressFor(c, cls) }, bodyAs: cls, classes: { ...c.classes, [cls]: Math.max(1, c.classes?.[cls] || 0) } });
+// What Hellsing's own model (render/hellsing.js) is to put in his hands: whatever he is really holding
+function armsOf(c) { const L = lookForChar(c), w = ITEMS[c.equip.main]; return { weapon: L.weapon, metal: L.metal, sig: L.sig, fx: L.fx, fxTier: L.fxTier, offWeapon: L.offWeapon, offMetal: L.offMetal, offSig: L.offSig, ...(w?.vis?.pair ? { pair: true } : {}) }; }
 // Party members you made can have their own bodies: golems, beasts, homunculi, imps, the dead.
 export function modelForChar(c, field = false) {
   if (field && outAsDragon(c)) return humanoid(dragonOf(c));
   if(c.id==='rudeus') return presetModel(greyratLook(totalLevel(c)));
   const named = String(c.id || '').replace(/^hc_/, ''); // (a house team's own copy of them on the ladder: game/pghouse.js)
   if (!c.preset && !c.form && (isSwordMember(named) || named === 'nfirea')) return presetModel(named);
+  if (c.preset === 'hellsing') return presetModel('hellsing', armsOf(c)); // whichever of his weapons he has out
   if (c.preset) return presetModel(c.preset, { seed: c.id, look: { sex: c.sex } }); // someone of the story, in their own likeness
   if (c.drawn) return modelForNPC(c.drawn); // (one of the Tomb's residents, under your control: rpg/mind.js)
   if (c.form || c.monster) return presetModel(c.form || MONSTERS[c.monster]?.model || 'bandit', { seed: c.id, look: c.form === 'golem' || c.form === 'homunculus' || c.form === 'imp' || c.form === 'wisp' ? {} : { sex: c.sex } });
@@ -141,6 +144,7 @@ export const worldLook = (n) => randomLook(n.id, n.race || 'human', { sex: n.sex
 // c: their record as one of yours, if they are (their body follows their racial classes).
 export function modelForNPC(n, c = null) {
   if (!n.preset && (isSwordMember(n.id)||n.id==='nfirea')) return presetModel(n.id);
+  if (n.preset === 'hellsing' && (c || n.traveler)?.equip) return presetModel('hellsing', armsOf(c || n.traveler));
   if (n.preset) return presetModel(n.preset, { seed: n.id, look: n.look });
   const L = n.look || {}, evo = c ? evolvedBody(c) : null;
   return humanoid({ ...randomLook(n.id, n.race || 'human', { sex: n.sex, ...L }), ...(evo ? { evo, ...(c.element ? { element: c.element } : {}) } : {}) });

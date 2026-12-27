@@ -14,6 +14,8 @@ import { Worship } from './worship.js';
 import { Racial, wildBeastFor } from './racial.js';
 import { BossRules } from './bossrules.js';
 import { Trickery } from './trickery.js';
+import { ECLIPSE, PURGATORY } from '../data/hellsing.js';
+import { Revenant } from './revenant.js';
 import { TombArts, refitCarried } from './tombarts.js';
 import { SuperCast } from './supercast.js';
 import { Arts } from './arts.js';
@@ -42,7 +44,7 @@ export const RAMP = { after: 20, every: 5, step: 0.15 };
 export const rampAt = (round) => 1 + RAMP.step * Math.max(0, Math.floor(((round || 0) - RAMP.after) / RAMP.every));
 // Festering: what a heal restores on a festering body (the rest is lost)
 export { FESTER_HEAL };
-const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'wslow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mdef_down', 'mark', 'taunt', 'silence', 'rot', 'feudwound', 'coiled', 'engulfed', 'hatted', 'dimlock']);
+const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'wslow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mdef_down', 'mark', 'taunt', 'silence', 'rot', 'feudwound', 'coiled', 'engulfed', 'hatted', 'dimlock', 'purgfoe']);
 // What it costs in experience to cast a spell paid for in experience (Wish Upon a Star): a share of the next level.
 export const xpCostOf = (c, ab) => (ab?.xpCost && c ? Math.round(xpToNext(totalLevel(c) + (c.pendingLevels || 0)) * ab.xpCost) : 0);
 const MIND = new Set(['charm', 'fear', 'sleep']);
@@ -680,7 +682,7 @@ export class Battle {
     // like) stops regeneration of every kind while it lasts: the passive kind (a troll's, Nature's Bond, Troll Hide,
     // gear) and the Regenerating status of a heal over time (Regrowth, Blessed Rest, Mending Prayer, Bolster...). A
     // burn does not (the owner's rule): it only burns.
-    const noRegen = this.has(u, 'fester') && (u.s.regen > 0 || this.has(u, 'regen'));
+    const noRegen = (this.has(u, 'fester') || (this.hsDom && u.tags.includes('undead') && this.hsDomLive())) && (u.s.regen > 0 || this.has(u, 'regen')); // (nor do the undead in Purgatory: rpg/revenant.js)
     for (const s of [...u.statuses]) {
       if (s.id === 'poison' || s.id === 'burn' || s.id === 'bleed') {
         this.damage(u, Math.max(1, Math.round(s.value || 3)), s.id === 'burn' ? 'fire' : s.id === 'poison' ? 'poison' : 'bleed', null, { dot: true });
@@ -689,7 +691,7 @@ export class Battle {
       if (s.id === 'grace' && s.value > 0) this.heal(u, Math.round(s.value), null); // a Spiritualist's grace (rpg/worship.js)
     }
     // at least 1 HP, as MP regeneration gives at least 1 MP (1% of a level-1 vampire's 30 HP would round to nothing)
-    if (noRegen && u.alive && u.hp < u.maxHp) this.emit({ type: 'text', uid: u.uid, text: `${u.name}'s wounds are festering: no regeneration this turn.` });
+    if (noRegen && u.alive && u.hp < u.maxHp) this.emit({ type: 'text', uid: u.uid, text: this.has(u, 'fester') ? `${u.name}'s wounds are festering: no regeneration this turn.` : `Nothing dead grows back in Purgatory: ${u.name} does not regenerate.` });
     if (u.alive && u.s.regen && !noRegen && u.hp < u.maxHp) this.heal(u, Math.max(1, Math.round(u.maxHp * u.s.regen * (this.has(u, 'glutton') ? 2 : 1))), null, true); // a troll's Glutton: twice over
     // MP regeneration (the casters' first passives, a Wellspring Ring, a Moonwell Amulet): a share of max MP each turn
     if (u.alive && u.s.mpRegen > 0 && u.maxMp > 0 && u.mp < u.maxMp) u.mp = Math.min(u.maxMp, u.mp + Math.max(1, Math.round(u.maxMp * u.s.mpRegen)));
@@ -699,6 +701,8 @@ export class Battle {
     this.arCircles(u); // circles drawn earlier that go off now (rpg/arts.js)
     if (!u.alive || this.state !== 'active') return;
     this.tkStartTurn(u); // out of the Wonder Garden, a hat fumbled, a card drawn (rpg/trickery.js)
+    if (!u.alive || this.state !== 'active') return;
+    this.hsStartTurn(u); // up out of Purgatory, the Thirst, a demon that forgets its side (rpg/revenant.js)
     if (!u.alive || this.state !== 'active') return;
     // Cowardly (personality): badly hurt, they may lose their nerve
     if (u.s.panic && u.hp < u.maxHp * 0.3 && !u.immune.includes('fear') && !this.has(u, 'rage') && !this.has(u, 'fear') && this.rng.float() < 1 / 3) {
@@ -722,7 +726,7 @@ export class Battle {
     // run by the battle AI whoever it belongs to (rpg/battleai.js runAI)
     const dis = u.statuses.find((s) => DISABLING.has(s.id) && s.id !== 'charm');
     if (dis) { this.emit({ type: 'skip', uid: u.uid, text: `${u.name} is ${STATUS_NAMES[dis.id].toLowerCase()} and cannot act.` }); this.skipTurn = true; }
-    else if (this.charmed(u)) this.emit({ type: 'callout', uid: u.uid, label: 'Charmed', text: `${u.name} is charmed and turns on ${u.side === 'ally' ? 'their own party' : 'its own side'}!` });
+    else if (this.charmed(u) && !u.statuses.some((s) => s.turncoat)) this.emit({ type: 'callout', uid: u.uid, label: 'Charmed', text: `${u.name} is charmed and turns on ${u.side === 'ally' ? 'their own party' : 'its own side'}!` });
     // stances from the previous round end; one held longer (Heavy Fortress, Instant Counter: 2 turns) counts a turn off
     u.statuses = u.statuses.filter((s) => !STANCES.has(s.id) || --s.turns > 0);
   }
@@ -746,6 +750,7 @@ export class Battle {
     const due = u.statuses.find((s) => s.id === 'deathclock' && s.turns <= 0); // their time is up (below)
     u.statuses = u.statuses.filter((s) => s.turns > 0 || STANCES.has(s.id));
     u.ct += (u.moved ? 0 : 20) + (acted ? 0 : 20); // waiting brings your next turn sooner
+    this.hsEndTurn(u); // what Eclipse Form burns, and its end (rpg/revenant.js)
     this.uqEndTurn(u, forced); // Mountain's Root, Overclocked Core, a possession's end (rpg/racial.js)
     if (this.open?.length) this.open = this.open.filter((id) => id !== u.uid); // (turns taken together: the rest go on)
     this.cur = null;
@@ -982,6 +987,7 @@ export class Battle {
     // what is in hand: a person's, or a monster in your service's (game.js monsterAlly), not a wild monster's
     const need = (u.kind === 'char' || u.handsCheck) && !u.mimic?.any?.includes(id) && this.gearNeeds(u, ab.requires); // (a borrowed shape's hands hold what it holds)
     if (need) return need;
+    if (ab.hs || ab.form) { const w = this.hsWhy(u, ab); if (w) return w; } // Hellsing's own (rpg/revenant.js)
     if (ab.tk) { const w = this.tkWhy(u, ab); if (w) return w; } // her cards: the right one in hand (rpg/trickery.js)
     if (ab.target === 'corpse' && !this.corpses.length) return 'No corpses';
     if (ab.revive && !this.corpses.some((c) => this.fallenAt(u, c.x, c.z))) return 'No one has fallen';
@@ -996,7 +1002,7 @@ export class Battle {
     if (ab.tends && !undead && !(u && this.hostile(u, t))) return t.tags.includes('construct') ? 'none' : 'heal';
     if (ab.energy === 'spirit') return t.tags.includes('construct') ? 'none' : 'heal'; // spirits mend the living and the dead
     if (ab.energy === 'none') return 'heal'; // no energy at all (Clean): it does the same for anyone
-    if (ab.energy === 'negative') return undead ? 'heal' : ab.harmLiving && !t.tags.includes('construct') ? 'harm' : 'none';
+    if (ab.energy === 'negative') return undead || this.uqHas(t, 'dhampir') ? 'heal' : ab.harmLiving && !t.tags.includes('construct') ? 'harm' : 'none';
     return undead ? 'harm' : 'heal';
   }
   // Who an area heal around the caster touches: allies it can heal (a life-energy wave skips nobody friendly;
@@ -1054,6 +1060,7 @@ export class Battle {
     if (ab.charge) return this.chargeTargets(u, ab, fx, fz);
     if (ab.revive) return this.reviveCells(u, ab, fx, fz);
     if (ab.uqAct) { const c = this.uqTargets(u, id, ab, fx, fz); if (c) return c; } // a race power's own reach (rpg/racial.js)
+    if (ab.hs) { const c = this.hsTargets(u, id, ab, fx, fz); if (c) return c; } // (rpg/revenant.js)
     if (ab.tk) { const c = this.tkTargets(u, id, ab, fx, fz); if (c) return c; } // a card play's own reach (rpg/trickery.js)
     const hg = u.traits.has('highground') && isWeaponShot(u, ab, id);
     const ext = hg ? 4 : 0;
@@ -1206,6 +1213,7 @@ export class Battle {
     this.emit({ type: 'act', uid: u.uid, ability: id, tx, tz, tuid: this.unitAt(tx, tz)?.uid, charge: !!ab.charge, anim: isWeaponShot(u, ab, id, { x: tx, z: tz }) ? 'shoot' : ab.kind === 'melee' ? 'attack' : 'cast', text: id === 'attack' ? null : `${u.name} uses ${ab.name}.` });
     if (this.bq && !ab.quick) this.bqUse(u, id, ab); // a guardian that watches what is done (rpg/bossrules.js)
     if (ab.uqAct) { this.uqAct(u, id, ab, tx, tz); this.checkEnd(); return true; } // a race power (rpg/racial.js)
+    if (ab.hs) { this.hsAct(u, id, ab, tx, tz, wasHidden); this.checkEnd(); return true; } // Hellsing's own (rpg/revenant.js)
     if (ab.tk) { this.tkAct(u, id, ab, tx, tz, wasHidden); this.checkEnd(); return true; } // a card play (rpg/trickery.js)
     if (ab.tombAct) { this.taAct(u, id, ab); return true; } // the cash-shop hourglass (rpg/tombarts.js)
     if (ab.tier >= 6 || ab.superTier) {
@@ -1567,6 +1575,7 @@ export class Battle {
     if (dh >= 2) acc += 5;
     const gun = this.gunOf(u, t, ab), gap = gun ? cheb(u.x, u.z, t.x, t.z) : 0, tight = gun?.near && gap <= 1 ? gun.near : 0; // (data/guns.js)
     acc -= tight;
+    acc += this.hsAcc(u, t); // Bloodsense; lost in Purgatory (rpg/revenant.js)
     acc += this.uqAcc(u, t, dh); // Hive Mark, Born Leader, a beast's back, Sure-Footed
     const chance = mirrored || (physical && ab.sure) ? 100 : physical ? clamp(acc - eva, 5, 98) : ab.sure || this.tkSure(u, t, ab) ? 100 : clamp(92 - eva * 0.25 + (this.spellPower(u, ab) - t.s.mdef) * 0.3, 55, 99);
     let lo, hi, dtype;
@@ -1594,12 +1603,14 @@ export class Battle {
       hi = ((b + u.s.atkFlat) * (ab.power ?? 1) + add) * f;
       dtype = ab.dtype === 'weapon' || !ab.dtype ? u.s.dtype : ab.dtype;
     }
+    dtype = this.hsKind(u, dtype); // Eclipse Form: his holy harm is dark (rpg/revenant.js)
     let mult = 1 + (ab.stat === 'matk' || ab.stat === 'heal' || ab.stat === 'tatk' ? 0 : u.s.atkPct || 0); // weapon training does not sharpen spells
     const au = this.stat(u, 'atk_up'), ad = this.stat(u, 'atk_down');
     if (au) mult += au.value || 0.2; if (ad) mult -= ad.value || 0.2;
     if (this.has(u, 'rage')) mult += 0.5;
     if (this.has(u, 'dragon')) mult += FORM.atk; // Dragon Form (data/wyrm.js)
     if (this.has(u, 'bless')) mult += 0.1;
+    if (u.ecl) mult += ECLIPSE.dmg; // Eclipse Form (data/hellsing.js)
     if (this.has(u, 'fear')) mult -= 0.2;
     if (this.has(t, 'mark')) mult += 0.2;
     if (this.has(u, 'sunweak')) mult -= 0.15;
@@ -1629,6 +1640,7 @@ export class Battle {
     mult += AR.m;
     const TK = this.tkMult(u, t, ab, physical, shot); // a hat, strings, an umbrella (rpg/trickery.js)
     mult = (mult + TK.m) * TK.k;
+    if (ab.hsMul) mult *= ab.hsMul; // the Requiem, by how many answer it
     if (u.mimicSkill && ab === ABILITIES[u.mimicSkill]) mult *= 0.8; // Copycat: a borrowed skill at 80%
     for (const [tag, m] of Object.entries(ab.vs || {})) if (t.tags.includes(tag)) mult *= m;
     // a Spiritualist's (rpg/worship.js): a dancer's Chorus; a prayer or chant landing, by how long it gathered; Final Verdict
@@ -1637,7 +1649,7 @@ export class Battle {
     if (ab.lowHp && t.hp < t.maxHp * ab.lowHp.under) mult *= ab.lowHp.mul;
     mult *= 1 + this.trainOf(u, ab); // the attribute points spent on what it works with
     const hallowed = t.worship && t.wor?.hallowed; // no blow against one at prayer is a critical one
-    const critChance = (physical || ab.critBonus) && !hallowed ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) + (offguard ? 10 : 0) + (steady ? 10 : 0) + (drawn ? 20 : 0) + (u.knCrit ? 100 : 0) : u.knCrit && !hallowed ? 100 : 0; // (knCrit: made sure of, rpg/knacks.js)
+    const critChance = (physical || ab.critBonus) && !hallowed ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) + (offguard ? 10 : 0) + (steady ? 10 : 0) + (drawn ? 20 : 0) + this.hsCrit(u, t) + (u.knCrit ? 100 : 0) : u.knCrit && !hallowed ? 100 : 0; // (knCrit: made sure of, rpg/knacks.js)
     return { physical, chance, lo, hi, mult: Math.max(0.1, mult), critChance, critMult: u.s.critMult, flank, dtype, dh, highground, combo, focus, steady, drawn, ambushPct, gun, tight, closeUp, braced, pierce: shot && u.s.pierce ? u.s.pierce : 0, uqNotes: TK.notes.length || AR.notes.length ? [...(UQ.notes || []), ...TK.notes, ...AR.notes] : UQ.notes };
   }
   attackRoll(u, t, ab, sneak) {
@@ -1820,6 +1832,7 @@ export class Battle {
     this.emit(dmgEv);
     if (held) this.emit({ type: 'callout', uid: t.uid, label: 'Interceded', text: `Something holds ${t.name} back from death. (Intercession)` });
     if (t.casting) this.superHurt(t, amount); // enough of it breaks a super-tier spell being cast (rpg/supercast.js)
+    if (dtype === 'negative' && amount > 0 && this.uqHas(t, 'dhampir')) t.otherHalf = (t.otherHalf || 0) + amount * 0.25; // (Between Two Bloods: rpg/revenant.js hsStartTurn)
     this.uqHurt(t); // Blood Pool, Molt
     if (this.bq) {
       // a guardian's rules: one kept standing at 0 HP (the Cinder Crown, the Coil's tail, Snickerglass playing dead)
@@ -1870,6 +1883,8 @@ export class Battle {
     if (!t.alive || amount <= 0) return 0;
     if (this.has(t, 'feudwound')) { if (!quiet) this.emit({ type: 'text', text: `The wound in ${t.name} will not close: it was dealt by an old enemy.` }); return 0; }
     if (this.has(t, 'rot')) { if (!quiet) this.emit({ type: 'text', text: `The rot in ${t.name}'s wounds will not let them close. (Rotting Bite)` }); return 0; }
+    if (this.hsShut(t)) { if (!quiet) this.emit({ type: 'text', text: `Nothing but blood heals ${t.name} in Eclipse Form.` }); return 0; }
+    if (this.hsDom && this.hsDomLive()) amount = Math.max(1, Math.round(amount * PURGATORY.heal)); // (rpg/revenant.js)
     // Festering (the anti-heal ailment): every heal restores half
     if (this.has(t, 'fester')) amount = Math.max(1, Math.round(amount * FESTER_HEAL));
     if (t.s.art?.healUp) amount = Math.round(amount * (1 + t.s.art.healUp));
@@ -1941,7 +1956,7 @@ export class Battle {
   // What keeps someone up when they should have died, or brings them straight back: Paradox (once), the cat's Nine
   // Lives, Undying (1 HP). ev: the harm as it was told of, which did not kill after all. True Immortality is in kill.
   holdsOn(t, ev = null) {
-    if (this.tkSave(t) || this.catSave(t)) { if (ev) ev.kill = false; return true; } // (rpg/trickery.js)
+    if (this.hsSave(t) || this.tkSave(t) || this.catSave(t)) { if (ev) ev.kill = false; return true; } // (rpg/trickery.js)
     if (!(t.undying > 0)) return false;
     t.undying--; t.hp = 1; if (ev) ev.kill = false;
     this.emit({ type: 'text', uid: t.uid, text: `${t.name} refuses to fall! (Undying${t.undying ? `: ${t.undying} more this battle` : ''})` });
@@ -1988,6 +2003,7 @@ export class Battle {
     if (!t.summoner && !t.dissolved) this.corpses.push({ x: t.x, z: t.z, name: t.name, mid: t.mid, lvl: t.lvl, side: t.side, uid: t.uid });
     this.uqKill(t, src); // Warpath, Soul Harvest, Brain Feast, Reassemble
     this.tkKill(t); // a hat comes home (rpg/trickery.js)
+    this.hsKill(t); // what gets up beside the dead in Purgatory (rpg/revenant.js)
     if (this.bq) this.bqKill(t, src); // a guardian's rules (rpg/bossrules.js)
     if (src && src.kind === 'char') {
       const d = src.deeds;
@@ -2500,7 +2516,7 @@ export class Battle {
   }
 }
 
-Object.assign(Battle.prototype, BattleAI, Worship, Racial, BossRules, Trickery, TombArts, SuperCast, Arts, Knacks, { mkMonster: unitFromMonster, mkChar: unitFromChar });
+Object.assign(Battle.prototype, BattleAI, Worship, Racial, BossRules, Trickery, Revenant, TombArts, SuperCast, Arts, Knacks, { mkMonster: unitFromMonster, mkChar: unitFromChar });
 
 // Build a battle grid from the voxel world around (cx, cz) at height near ny.
 export function gridFromWorld(world, cx, cz, ny, w = 13, h = 11, isBlockSolid) {

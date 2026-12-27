@@ -1,0 +1,120 @@
+// Hellsing the Revenant, the fifth guest (#429, the owner's own character): a hunter of monsters, half a vampire, who has
+// died so often that Purgatory has given up on keeping him. Nothing here is the story's: he, his gear, his Purgatory and
+// what lives in it are this game's own. His classes are in data/guests.js and data/kits/guest_hellsing.js; what those
+// cannot write is here (hs: rpg/revenant.js): the arts that are his whatever he studies, by his whole level (EVOLVES in
+// data/guests.js), and the three that open Purgatory (Purgatory Wanderer 1, 9 and 15).
+
+export const HELLSING_ID = 'hellsing';
+
+// ---------------------------------------------------------------- the numbers
+export const BLOODSENSE = { find: 8, acc: 10, crit: 10, under: 0.5 };
+export const CRIMSON = { hp: 0.04, next: 0.3 };
+export const DENIED = { hp: 0.35, cost: 0.15 };
+export const SANGUINE = { reach: 6, power: 0.9, base: 10, heal: 0.25, shield: 0.15, bleed: 3 };
+// Eclipse Form (the status is eclform: 'eclipse' is Ainz's own skill). turns of his; loss: of his full HP, each turn;
+// after: what it leaves him with, and the Thirst (one turn) unless he wears the Pendant of the Last Dawn (item calms)
+export const ECLIPSE = { turns: 4, dmg: 0.35, move: 2, acc: 10, eva: 15, crit: 10, drain: 0.2, loss: 0.05, holy: 1.5, slow: 2, weak: 2, weakBy: 0.3 };
+// what each of his arts becomes while it lasts
+export const ECLIPSE_SWAP = { crimson_step: 'blood_rush', silver_judgment: 'black_judgment', chains_of_absolution: 'chains_of_damnation' };
+export const REQUIEM = { reach: 8, power: 1, base: 20, per: 0.2, most: 8, rest: 10 };
+// Purgatory. step: what waits for whoever stands where he comes out; toll: of his full HP, what it keeps of him
+export const INTO = { toll: 0.05, power: 0.6, base: 6, r: 1 };
+export const TREACHERY = 0.35; // what crawls out of Purgatory turns on whoever is nearest, this often, each of its turns
+export const WRETCHES = { most: 4, turns: 4, of: 0.75 };
+// his domain: Purgatory over the whole field. rounds of the battle, as Trap Trick's Wonderland; acc: what the foes lose;
+// heal: the share every heal keeps; up: what he gets up with the first time he falls in it; most: things loose at once
+export const PURGATORY = { rounds: 4, acc: 15, heal: 0.5, up: 0.25, most: 4, turns: 3, of: 0.7 };
+
+const HS = { school: 'martial', best: true, stat: 'matk' };
+const pc = (v) => `${Math.round(v * 100)}%`;
+
+export const HELLSING_ABILITIES = {
+  // ---------------------------------------------------------------- his whatever he studies
+  bloodsense: { school: 'racial', name: 'Bloodsense', kind: 'passive', mods: {}, desc: `He hears hearts. At the start of each of his turns every Hidden foe within ${BLOODSENSE.find} cells of him is found (no longer Hidden), and against a foe that is Bleeding or under half its health he has +${BLOODSENSE.acc} Accuracy and +${BLOODSENSE.crit}% critical-hit chance.` },
+  crimson_step: { ...HS, hs: 'step', aim: 'A foe within 6 cells', facts: [`Costs ${pc(CRIMSON.hp)} of your full HP`, `Your next blow this turn: +${pc(CRIMSON.next)} damage`, 'The foe: 60% chance: Bleeding, 2 turns'], name: 'Crimson Step', kind: 'utility', quick: true, sp: 3, cd: 3, range: 6, target: 'enemy', desc: `He comes apart into red mist and is whole again at the back of a foe within 6 cells (or beside it, if its back is to a wall). It costs him ${pc(CRIMSON.hp)} of his full HP and leaves his action free; his next attack strikes ${pc(CRIMSON.next)} harder, and the foe may begin to Bleed for 2 turns.` },
+  silver_judgment: { school: 'martial', name: 'Silver Judgment', kind: 'ranged', sp: 6, cd: 3, range: 7, power: 1.6, dtype: 'holy', target: 'enemy', vs: { undead: 1.5 }, status: [['mark', 0.8, 3], ['fester', 0.9, 3]], desc: 'One silver round, blessed twice, for one foe within 7 cells: 160% of a normal hit as holy damage, and half as much again to the undead. It may leave the foe Marked, and Festering, so that nothing regrows round the wound, both for 3 turns.' },
+  chains_of_absolution: { ...HS, hs: 'chains', name: 'Chains of Absolution', kind: 'spell', sp: 9, cd: 4, range: 6, aoe: 2, target: 'cell', power: 0.8, base: 10, dtype: 'holy', status: [['root', 0.85, 2]], facts: ['Drags them up to 2 cells together', 'Undead and demons: 80% chance: Silenced, 1 turn, and Festering, 3 turns'], desc: 'Consecrated chains come up out of the ground on the foes within 2 cells of a cell within 6: 10 + 80% of your highest power as holy damage, and they may be Rooted for 2 turns. The chains draw in: every foe caught (no giant, no boss) is dragged up to 2 cells toward the middle. The undead and demons among them may be Silenced for a turn and left Festering for 3 as well.' },
+  death_denied: { school: 'racial', name: 'Death Denied', kind: 'passive', mods: { immune: ['death'] }, desc: `Instant death does not take on him. And once a battle, when he should have fallen he gets up again: with ${pc(DENIED.hp)} of his HP, rid of poison, fire, bleeding and festering, every foe beside him thrown back a cell, and unable to drop below 1 HP until the end of his next turn. Something of him stays down each time: his full HP is ${pc(DENIED.cost)} lower for the rest of the battle.` },
+  sanguine_dominion: { ...HS, hs: 'sanguine', name: 'Sanguine Dominion', kind: 'spell', sp: 12, cd: 5, target: 'self', aoe: SANGUINE.reach, aim: `Foes within ${SANGUINE.reach} cells of you`, facts: [`Bleeding foes: ${SANGUINE.base} + ${pc(SANGUINE.power)} of your highest power, and all the bleeding still to come`, `The rest: 90% chance: Bleeding, ${SANGUINE.bleed} turns`, `You heal ${pc(SANGUINE.heal)} of it, and gain a barrier of ${pc(SANGUINE.shield)} of your full HP, 2 turns`], desc: `Every drop spilled on this field is his. Foes within ${SANGUINE.reach} cells that are Bleeding are torn at by their own blood: ${SANGUINE.base} + ${pc(SANGUINE.power)} of your highest power, and on top of it at once all that the bleeding still had to do. Those not yet Bleeding may begin to, for ${SANGUINE.bleed} turns. He heals a quarter of the harm, and what he does not drink hardens round him: a barrier of ${pc(SANGUINE.shield)} of his full HP for 2 turns. What has no blood is left alone.` },
+  eclipse_form: { ...HS, hs: 'eclipse', name: 'Eclipse Form', kind: 'buff', quick: true, sp: 10, uses: 1, target: 'self', facts: [`${ECLIPSE.turns} turns: +${pc(ECLIPSE.dmg)} damage, +${ECLIPSE.move} move, +${ECLIPSE.acc} accuracy, +${ECLIPSE.eva} evasion, +${ECLIPSE.crit}% critical`, `Your blows heal you ${pc(ECLIPSE.drain)} of the harm they do`, `Loses ${pc(ECLIPSE.loss)} of full HP a turn; only blood heals you`, 'Holy harm to you +50%; your own holy arts turn to darkness', `Afterwards: Slowed and weakened ${ECLIPSE.slow} turns, and the Thirst`], desc: `He lets the other half out. For ${ECLIPSE.turns} of his turns he deals ${pc(ECLIPSE.dmg)} more damage, moves ${ECLIPSE.move} cells farther, has +${ECLIPSE.acc} Accuracy, +${ECLIPSE.eva} Evasion and +${ECLIPSE.crit}% critical-hit chance, and drinks ${pc(ECLIPSE.drain)} of the harm his blows do. His holy harm turns to negative energy, and three of his arts change with him: Crimson Step becomes Blood Rush, Silver Judgment becomes Black Judgment, and Chains of Absolution become Chains of Damnation. The price: ${pc(ECLIPSE.loss)} of his full HP burns away each turn (never the last of it), no spell, friend or potion can heal him while it lasts, and holy harm hurts him half as much again. When it ends he is Slowed and deals ${pc(ECLIPSE.weakBy)} less damage for ${ECLIPSE.slow} turns, and the Thirst has him for one: he goes for whoever stands nearest, friend or foe, unless he wears the Pendant of the Last Dawn. It leaves his action free.` },
+  requiem_of_the_damned: { ...HS, hs: 'requiem', name: 'Requiem of the Damned', kind: 'spell', sp: 16, cd: 8, target: 'self', aoe: REQUIEM.reach, aim: `Every foe within ${REQUIEM.reach} cells of you`, facts: [`${REQUIEM.base} + ${pc(REQUIEM.power)} of your highest power`, `+${pc(REQUIEM.per)} for each of the fallen on the field, up to ${REQUIEM.most}`, 'Holy or negative, whichever the foe bears worse', `Undead ${REQUIEM.rest} or more levels below you (not bosses): laid to rest`], desc: `A bell tolls, and everyone who has fallen on this field, on either side, gets up once more to answer it. Every foe within ${REQUIEM.reach} cells takes ${REQUIEM.base} + ${pc(REQUIEM.power)} of your highest power, ${pc(REQUIEM.per)} more for each of the fallen (up to ${REQUIEM.most} of them), as holy damage or as negative energy, whichever it bears worse. Undead ${REQUIEM.rest} levels or more below him that are not bosses are simply laid to rest.` },
+  // ---- what three of them become in Eclipse Form (ECLIPSE_SWAP; nobody learns these)
+  blood_rush: { ...HS, hs: 'step', form: 'eclform', aim: 'A foe within 8 cells', facts: [`Your next blow this turn: +${pc(CRIMSON.next)} damage`, 'The foe: 90% chance: Bleeding, 2 turns'], name: 'Blood Rush', kind: 'utility', quick: true, sp: 2, cd: 1, range: 8, target: 'enemy', desc: `Crimson Step in Eclipse Form: a foe within 8 cells, at no cost in HP, and ready again the turn after next. His next attack strikes ${pc(CRIMSON.next)} harder, and the foe may begin to Bleed for 2 turns. It leaves his action free.` },
+  black_judgment: { school: 'martial', form: 'eclform', name: 'Black Judgment', kind: 'ranged', sp: 6, cd: 2, range: 7, power: 2, dtype: 'negative', target: 'enemy', lifesteal: 0.3, status: [['bleed', 0.9, 3, 'best0.12'], ['def_down', 0.7, 3, 0.25]], desc: 'Silver Judgment in Eclipse Form: the round goes out black. 200% of a normal hit as negative energy to a foe within 7 cells; he drinks 30% of the harm; and the foe may be left Bleeding, and with a quarter less Defence, for 3 turns.' },
+  chains_of_damnation: { ...HS, hs: 'chains', form: 'eclform', name: 'Chains of Damnation', kind: 'spell', sp: 9, cd: 3, range: 6, aoe: 2, target: 'cell', power: 1.1, base: 14, dtype: 'negative', status: [['root', 0.95, 2], ['bleed', 0.8, 3, 'best0.1']], facts: ['Drags them up to 3 cells toward you'], desc: 'Chains of Absolution in Eclipse Form: the chains are red, and they pull toward him. Foes within 2 cells of a cell within 6 take 14 + 110% of your highest power as negative energy, may be Rooted for 2 turns and left Bleeding for 3, and are dragged (no giant, no boss) up to 3 cells to him.' },
+  // ---------------------------------------------------------------- Purgatory (Purgatory Wanderer 1, 9, 15)
+  into_purgatory: { ...HS, school: 'necro', hs: 'into', name: 'Into Purgatory', kind: 'utility', mp: 7, cd: 5, range: 7, target: 'cell', facts: [`Out at the start of your next turn, on the cell you choose`, `Foes within ${INTO.r} cell of it: ${INTO.base} + ${pc(INTO.power)} of your highest power, fire`, `Purgatory keeps ${pc(INTO.toll)} of your full HP`], desc: `He knows the way down. He steps out of the world, and until his next turn nothing on the field can touch him. Then he walks out of the ground on the cell he chose, within 7, and the fire comes with him: foes within ${INTO.r} cell of it take ${INTO.base} + ${pc(INTO.power)} of your highest power as fire damage. Purgatory keeps something each time: ${pc(INTO.toll)} of his full HP (never the last of it).` },
+  gate_of_wretches: { ...HS, school: 'necro', hs: 'gate', name: 'Gate of Wretches', kind: 'utility', mp: 12, cd: 5, range: 4, target: 'cell', facts: [`Fight for ${WRETCHES.turns} turns; no more than ${WRETCHES.most} of yours at once`, `Treacherous: each of their turns, ${pc(TREACHERY)} chance to go for whoever is nearest`], desc: `He opens a gate on an empty cell within 4 and lets out whatever is leaning on it: two wretches, a hound with a wretch at its heels, a brute, or the Gaoler himself, the stronger things the likelier the higher his level. They fight on his side for ${WRETCHES.turns} turns, after a fashion: at the start of each of its turns each of them has a ${pc(TREACHERY)} chance to forget whose side that is, and goes for whoever stands nearest, friend or foe.` },
+  purgatory: { ...HS, school: 'necro', hs: 'purgatory', name: 'Purgatory', kind: 'spell', mp: 18, cd: 10, cdRounds: true, target: 'self', aim: `The whole field, for ${PURGATORY.rounds} rounds`, facts: [`Foes: −${PURGATORY.acc} accuracy`, 'Everyone: healing does half; the undead do not regenerate', 'Whoever falls gets up as a Wretch and goes for the nearest', 'Every round something crawls out, on your side, more or less', `You: the first time in a battle you would fall in it, you get up with ${pc(PURGATORY.up)} HP, and Purgatory ends`], desc: `"I have died so many times that not even Hell itself wants me." He does not go to Purgatory. He brings it here. For ${PURGATORY.rounds} rounds the whole field is an ash plain under a red moon. Foes fight with −${PURGATORY.acc} Accuracy. Every heal, on anyone, does half, and the undead do not regenerate. The dead do not stay down: whoever falls gets up as a Wretch of Purgatory, on nobody's side, and goes for whoever is nearest. And every round something else crawls out of the ground on his side, as treacherous as whatever comes through his gate. The first time in a battle that he would fall in it, Purgatory spits him back out: it ends there and then, and he gets up with ${pc(PURGATORY.up)} of his HP. It cannot be opened again until 10 rounds after it was. One field cannot hold two other worlds: opening it closes a Wonderland, and Wonderland closes it.` },
+};
+
+// what his own four weapons let him do beside a plain Attack (each while it is in his hand: the item grants it)
+export const HELLSING_ARTS = {
+  goodnight: { school: 'martial', name: 'Goodnight From Betsy', kind: 'ranged', sp: 10, cd: 4, range: 2, power: 2.4, dtype: 'holy', target: 'enemy', vs: { undead: 1.4 }, push: 2, status: [['stun', 0.45, 1]], desc: 'Every pellet she has, from close enough to be rude: a holy shot at 240% within 2 cells, 40% more to the undead. It throws the foe back 2 cells, and 45% of the time Stuns them for a turn.' },
+  mercy_round: { school: 'martial', name: 'Mercy Round', kind: 'ranged', sp: 5, cd: 3, range: 5, power: 1.1, dtype: 'holy', target: 'enemy', status: [['fester', 1, 3], ['slow', 0.8, 2], ['silence', 0.5, 2]], desc: 'From the left hand, one round of blessed silver packed with garlic and salt: a holy shot at 110%. For 3 turns the wound will not close (Festering); 80% Slowed and 50% Silenced for 2 turns.' },
+  judgment_round: { school: 'martial', name: 'Judgment Round', kind: 'ranged', sp: 8, cd: 3, range: 5, aoe: 1, power: 1.45, dtype: 'fire', target: 'enemy', status: [['burn', 0.8, 3, 'best0.1'], ['def_down', 0.7, 3]], desc: 'From the right hand, one round of white phosphorus in a silver jacket. It goes off where it lands: 145% as fire to the foe and everyone within 1 cell of them, 80% Burning and 70% with their Defense down, both for 3 turns.' },
+  last_rites: { school: 'martial', name: 'Last Rites', kind: 'melee', sp: 10, cd: 4, range: 1, power: 1.9, dtype: 'holy', target: 'enemy', vs: { undead: 1.4 }, execute: 0.2, status: [['fester', 1, 3]], desc: 'Absolution, in both hands, and a short prayer: a holy cut at 190%, 40% more to the undead, that leaves the wound Festering for 3 turns. A foe left under 20% HP, bosses excepted, does not get up from it.' },
+  penance: { school: 'martial', name: 'Penance', kind: 'ranged', sp: 7, cd: 4, range: 5, power: 0.9, dtype: 'holy', target: 'enemy', vs: { undead: 1.3, demon: 1.3 }, status: [['root', 0.95, 2], ['silence', 0.7, 2], ['atk_down', 0.8, 2, 0.25]], desc: 'The chains go round one foe up to 5 cells away and are pulled tight: a holy blow at 90%, 30% more to undead and demons; 95% Rooted, 70% Silenced and 80% with 25% less attack, all for 2 turns.' },
+};
+Object.assign(HELLSING_ABILITIES, HELLSING_ARTS);
+
+// ---------------------------------------------------------------- what he owns (data/items.js adds them; only he can use them; models: render/hellsing_arms.js)
+// Like Trap Trick's pieces they grow with him (grow: so much a level, character.js grown), and take what any Legendary piece takes.
+const OWN = { only: HELLSING_ID, rarity: 'legend', lvl: 1 };
+export const hellsingGear = (W) => ({
+  betsy: { ...OWN, name: 'Betsy', type: 'weapon', slot: 'main', kind: 'shotgun', weapon: { ...W.shotgun, pierce: 0.25 }, dmg: [7, 13], extra: ['holy', 8], grow: { dmg: 0.5 }, mods: { bane: { undead: 0.3, demon: 0.2 } }, onHits: [['fester', 0.4, 2]], grants: ['goodnight'],
+    value: 64000, weight: 5, vis: { weapon: 'shotgun', metal: 'silver' }, desc: 'His shotgun. Dark red walnut, a silver receiver engraved by somebody who took their time over it, and her name on both sides, in case she should ever be found by the wrong person. The shot is silver. He says good morning to her.' },
+  mercy_and_judgment: { ...OWN, name: 'Mercy and Judgment', type: 'weapon', slot: 'main', kind: 'pistol', weapon: { ...W.pistol, name: 'Pair of Pistols', two: true, range: 5, crit: 5, shot: { burst: 2, burstK: 0.62 } }, dmg: [5, 10], extra: ['holy', 6], grow: { dmg: 0.42 }, acc: 5, mods: { bane: { undead: 0.25 } }, grants: ['mercy_round', 'judgment_round'],
+    value: 58000, weight: 4, vis: { weapon: 'pistol', metal: 'silver', pair: true }, desc: 'Two silver pistols, one in each hand, made to be fired together. Mercy is loaded for those who might still be talked to. Judgment is loaded for the others. He has been known to use them in the wrong order.' },
+  absolution: { ...OWN, name: 'Absolution', type: 'weapon', slot: 'main', kind: 'longsword', weapon: { ...W.longsword }, dmg: [6, 10], extra: ['holy', 10], grow: { dmg: 0.48 }, mods: { bane: { undead: 0.45 }, atkPct: 0.08 }, onHits: [['fester', 0.9, 3]], grants: ['last_rites'],
+    value: 60000, weight: 3, vis: { weapon: 'sword', metal: 'silver' }, desc: 'A silver longsword with a red stone in the cross of it, blessed so long ago that nobody can say by whom. What it cuts does not grow back. It was made to put an end to things that will not accept one.' },
+  chains_of_penance: { ...OWN, name: 'Chains of Penance', type: 'weapon', slot: 'main', kind: 'whip', weapon: { ...W.whip, range: 3 }, dmg: [4, 8], extra: ['holy', 8], grow: { dmg: 0.4 }, mods: { bane: { undead: 0.25, demon: 0.25 } }, onHits: [['root', 0.35, 1], ['slow', 0.35, 2]], grants: ['penance'],
+    value: 56000, weight: 3, vis: { weapon: 'whip', metal: 'silver' }, desc: 'Consecrated chain, a link for every name he was too late for, with a red stone at the end to keep them in order. It holds what ropes will not: things that turn to mist, things that do not breathe, things that say they are sorry.' },
+  mourning_coat: { ...OWN, name: 'The Mourning Coat', type: 'armor', slot: 'body', wc: 'light', def: 6, mdef: 9, eva: 5, grow: { def: 0.17, mdef: 0.2, eva: 0.05 }, resist: { negative: 0.5, mental: 0.5 }, mods: { immune: ['fear'] },
+    value: 52000, weight: 4, vis: { armor: 'leather', armorCol: 0x1d1a20 }, desc: 'A long black coat lined in crimson, with silver at the seams. Curses slide off it, and the cold that comes up out of graves does not get in. He bought it for a funeral. He has never said whose, and he has never taken it off for long.' },
+  last_dawn: { ...OWN, name: 'Pendant of the Last Dawn', type: 'acc', slot: 'acc', calms: true, mdef: 4, grow: { mdef: 0.08 }, mods: { regen: 0.02 }, resist: { mental: 0.7 },
+    value: 48000, weight: 0, desc: 'A silver cross on a chain, warm on one side only. As long as it hangs at his throat the vampire in him listens: when Eclipse Form ends the Thirst does not take him, and he does not turn on whoever is nearest.' },
+  hunters_hat: { ...OWN, name: 'Hunter\'s Hat', type: 'head', slot: 'head', wc: 'light', def: 3, mdef: 2, acc: 4, grow: { def: 0.07, mdef: 0.07, acc: 0.04 }, mods: { immune: ['blind'] },
+    value: 30000, weight: 1, vis: { helm: 'none' }, desc: 'A wide black hat with a red band and a silver cross, and the round red glasses that go with it. They take the glare off holy light, off snow, and off people who want to know what colour his eyes are.' },
+});
+// what he goes about in
+export const HELLSING_KIT = { main: 'betsy', head: 'hunters_hat', body: 'mourning_coat', acc: 'last_dawn' };
+// the others he carries, for whoever travels with him to put in his hands
+export const HELLSING_SPARE = ['mercy_and_judgment', 'absolution', 'chains_of_penance'];
+
+// how they look (data/spellooks.js SIGN): form, colours, drawn at least this great
+export const HELLSING_LOOKS = {
+  crimson_step: ['veil', 'blood', 1], silver_judgment: ['shot', 'holy', 3], chains_of_absolution: ['chains', 'holy', 3], sanguine_dominion: ['rain', 'blood', 3], eclipse_form: ['rage', 'blood', 4],
+  requiem_of_the_damned: ['ghosts', 'negative', 4], blood_rush: ['veil', 'blood', 2], black_judgment: ['shot', 'negative', 3], chains_of_damnation: ['chains', 'blood', 3],
+  goodnight: ['shot', 'holy', 4], mercy_round: ['shot', 'holy', 2], judgment_round: ['shot', 'fire', 3], last_rites: ['smite', 'holy', 3], penance: ['chains', 'holy', 3],
+  into_purgatory: ['pit', 'hellfire', 2], gate_of_wretches: ['gate', 'hellfire', 3], purgatory: ['pit', 'hellfire', 4],
+};
+
+// what crawls out of the gate at a level: [weight, who...]
+export const GATE = [
+  [(L) => 5, 'purgatory_wretch', 'purgatory_wretch'],
+  [(L) => (L >= 30 ? 4 : 1), 'purgatory_hound', 'purgatory_wretch'],
+  [(L) => (L >= 50 ? 4 : L >= 30 ? 1 : 0), 'purgatory_brute'],
+  [(L) => (L >= 80 ? 3 : L >= 65 ? 1 : 0), 'purgatory_fiend'],
+];
+
+export const HELLSING_STATUS_NAMES = { eclform: 'Eclipse Form', purghost: 'In Purgatory', purgfoe: 'Lost in Purgatory', purglord: 'Purgatory' };
+export const HELLSING_STATUS_HELP = {
+  eclform: `+${pc(ECLIPSE.dmg)} damage, +${ECLIPSE.move} move, +${ECLIPSE.acc} accuracy, +${ECLIPSE.eva} evasion, +${ECLIPSE.crit}% critical; blows heal him ${pc(ECLIPSE.drain)} of their harm. Loses ${pc(ECLIPSE.loss)} of his full HP a turn, nothing but blood heals him, and holy harm hurts him half as much again`,
+  purghost: 'every heal does half while Purgatory stands, and whoever falls gets up as a Wretch',
+  purgfoe: `−${PURGATORY.acc} accuracy, and every heal does half, while Purgatory stands; the undead do not regenerate`,
+  purglord: 'his domain: the first time he would fall in it he gets up again, and it ends',
+};
+
+// ---------------------------------------------------------------- what lives there (this game's own; bodies: render/purgatory.js)
+const HELL = { loot: [], coin: [0, 0], treach: TREACHERY, resist: { fire: 0.4, negative: 0.4, holy: 1.6 }, immune: ['fear', 'charm'] };
+export const PURGATORY_MONSTERS = {
+  purgatory_wretch: { ...HELL, name: 'Wretch of Purgatory', lvl: 24, model: 'purgatory_wretch', tags: ['demon'], hp: 0.8, atk: 0.95, def: 0.6, eva: 6, mag: 0.5, move: 5, abilities: ['attack', 'drain_strike'], dtype: 'slash',
+    desc: 'Somebody, once. It has been down there so long that it has forgotten everything but the way out.' },
+  purgatory_hound: { ...HELL, name: 'Hound of Purgatory', lvl: 36, model: 'purgatory_hound', tags: ['demon', 'beast'], hp: 1.05, atk: 1.15, def: 0.8, eva: 14, mag: 0.6, move: 8, abilities: ['bite', 'howl', 'hellflame'], dtype: 'pierce',
+    desc: 'It fetches back those who leave. It was never told what to do with one who keeps leaving.' },
+  purgatory_brute: { ...HELL, name: 'Penance Brute', lvl: 52, model: 'purgatory_brute', tags: ['demon', 'giant'], hp: 2.1, atk: 1.35, def: 1.4, eva: -5, mag: 0.4, move: 4, abilities: ['attack', 'cleave', 'whirlwind'], dtype: 'blunt',
+    desc: 'It carries everybody else\'s chains as well as its own, and it is looking for somebody to give them to.' },
+  purgatory_fiend: { ...HELL, name: 'Gaoler of Purgatory', lvl: 72, model: 'purgatory_fiend', tags: ['demon'], hp: 2.2, atk: 1.5, def: 1.4, eva: 10, mag: 1.7, move: 5, abilities: ['attack', 'hellfire_cleave', 'hellfire_bolt', 'fear_aura'], dtype: 'fire',
+    desc: 'It has a ring of keys, a list of names, and one name on the list crossed out and written in again so often that the paper has worn through.' },
+};

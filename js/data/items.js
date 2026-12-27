@@ -1,6 +1,7 @@
 // Item templates. Prices are in copper (1 platinum = 100 gold; 1 gold = 10 silver = 100 copper).
 // Weapons and armour are generated per material: iron, steel, mithril, orichalcum, adamantite (the New World's metals).
 
+import { hellsingGear } from './hellsing.js';
 import { OVERHAUL } from './overhaul.js';
 import { defineGear, GEAR_MATS } from './gear.js';
 import { defineCanonGear } from './canon_gear.js';
@@ -185,6 +186,8 @@ add('tt_dress', { name: 'Curtain Call', type: 'armor', slot: 'body', wc: 'cloth'
   def: 4, mdef: 4, eva: 4, tatk: 4, grow: { def: 0.12, mdef: 0.1, eva: 0.05, tatk: 0.1 }, value: 38000, weight: 1, lvl: 1,
   vis: { armor: 'dress', armorCol: 0x1e2260, gown: { bodice: 0x131641, trim: 0xf7f4fd, band: 0x3a5fe0, sleeve: 0x1e2260 } },
   desc: 'Her stage dress: a navy puff-sleeved bodice with a jabot and a gem bow tie, a black corset with pink buttons, and a tiered skirt of periwinkle pleats, a band of playing cards, and blue, white, navy and lilac ruffles, with a big bow at the back whose tails end in cards.' });
+// Hellsing's own seven (data/hellsing.js; this game's own): Legendary, his alone, growing with him as hers do with her
+for (const [id, it] of Object.entries(hellsingGear(WEAPONS))) add(id, it);
 add('staff_wayfarer', { name: 'Wayfarer’s Astrolabe', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [4, 8], matk: 14, mp: 30, value: 9500, weight: 3, lvl: 35, vis: { weapon: 'staff', metal: 'gold' }, rarity: 'rare', desc: 'A wandering scholar’s staff. Brass rings turn around a fleck of sky glass.' });
 add('aqua_heartia', { name: 'Aqua Heartia', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [4, 8], matk: 14, mp: 30, value: 9500, weight: 3, lvl: 35, vis: { weapon: 'staff', metal: 'gold' }, rarity: 'rare', desc: 'A blue sphere suspended in a forked staff.' });
 add('staff_magus', { name: 'Magus Staff', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [3, 6], matk: 8, mp: 10, value: 900, weight: 3, lvl: 6, vis: { weapon: 'staff', metal: 'iron' }, rarity: 'fine' });

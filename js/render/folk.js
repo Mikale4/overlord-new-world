@@ -78,6 +78,7 @@ export const RACE_HAIR = {
   orc: ['mohawk', 'topknot', 'scalplock', 'shaved', 'twinbraids', 'messy', 'braid', 'long', 'bald'],
   ogre: ['shaved', 'messy', 'scalplock', 'wisps', 'topknot', 'bald', 'mane'],
   vampire: ['long', 'swept', 'ringlets', 'bob', 'bun', 'ponytail', 'short', 'braid', 'crownbraid'],
+  dhampir: ['long', 'swept', 'short', 'messy', 'ponytail', 'braid', 'bob', 'crownbraid'],
   zombie: ['wisps', 'messy', 'long', 'short', 'bald', 'braid', 'bob'],
   demon: ['swept', 'long', 'short', 'messy', 'ponytail', 'ringlets', 'mohawk', 'bun'],
   angel: ['long', 'ringlets', 'curls', 'short', 'braid', 'crownbraid', 'bun', 'bob'],
@@ -97,7 +98,7 @@ export const RACE_BEARDS = {
   half_elf: ['none', 'stubble', 'moustache', 'goatee', 'short'],
   dwarf: ['none', 'stubble', 'moustache', 'short', 'long', 'forked', 'braided', 'great'],
   orc: ['none', 'stubble', 'goatee', 'short'], ogre: ['none', 'stubble', 'short', 'long'],
-  vampire: ['none', 'stubble', 'moustache', 'goatee'], zombie: ['none', 'stubble', 'short', 'long'],
+  vampire: ['none', 'stubble', 'moustache', 'goatee'], dhampir: ['none', 'stubble', 'moustache', 'goatee', 'short'], zombie: ['none', 'stubble', 'short', 'long'],
   demon: ['none', 'goatee', 'moustache', 'short'], werewolf: ['none', 'stubble', 'short', 'long'],
   dragonoid: ['none', 'moustache', 'goatee', 'short', 'long'], dullahan: ['none', 'stubble', 'moustache', 'short'],
   troll: ['none', 'stubble', 'goatee', 'long'], naga: ['none', 'moustache', 'goatee', 'long', 'forked'], frost_giant: ['none', 'short', 'long', 'forked', 'braided', 'great'],
@@ -1357,9 +1358,12 @@ function finish(M, r, lowY, extras, own) {
   return { ...meshModel(M, own), r: { Hp: r.Hp, E: r.E, Wr: r.Wr, B: r.B, HR: r.HR, W: r.W, armX: r.armX, dC: r.b.dC, big: r.kind === 'big' || r.kind === 'bigwoman', skirt: r.skirtK || null, top: (topY + 1) * S }, hand: lowY + 2.2, extras };
 }
 
-const sigGeo = (id) => cachedGeo('w:sig:' + id, () => VX.meshGrid(signatureGrid(id), S, {}));
+const sigGeo = (id) => cachedGeo('w:sig:' + id, () => VX.meshGrid(signatureGrid(id), S / (SIGNATURE[id].fine || 1), {}));
 // a signature weapon's mesh for the classic blocky people (models.js), at this builder's voxel size
 export function signatureMesh(id, mat) { const m = meshOf(sigGeo(id), mat); m.userData.wfx = 'main'; return m; }
+
+// any weapon for one of the articulated figures (render/hellsing.js), at the size the folk hold it
+export function heldMesh(kind, metal, sig, mat) { const m = meshOf(SIGNATURE[sig] ? sigGeo(sig) : plainWeapon(kind, metal), mat); m.userData.wfx = 'main'; return m; }
 
 // The model, ready for models.js: { root, rig, height, extras }.
 export function buildFolk(sp, R) {
@@ -1450,7 +1454,7 @@ function dressFolk(sp, R, D) {
   if (R.construct) { constructFace(M, r, skin, eyes || 0x40e0ff, womansHair(sp, R), sp.sex === 'f'); seams(M, r, sp.joints ?? shade(skin, 0.7)); }
   if (race === 'goblin') goblinEars(M, r, skin, sp.ears);
   if (R.tusks) tusks(M, r, sp.tusks);
-  if (race === 'vampire' || R.wolf) fangs(M, r, sp.fangs === 'long');
+  if (race === 'vampire' || race === 'dhampir' || R.wolf) fangs(M, r, sp.fangs === 'long');
   if (R.scaled) { dragonScales(M, r, sp.feature ?? R.scaled); if (sp.horns === 'swept' || sp.horns === 'crown') dragonHorns(M, r, sp.horns, sp.feature ?? R.scaled); }
   const collarW = R.collar && !CLOSED_HELMS.includes(sp.helm) ? dullahanCollar(M, r, sp.feature ?? R.collar) : 0;
   if (R.brow) ogreBrow(M, r, skin);

@@ -14,6 +14,7 @@
 // Party members (side 'ally', characters) also use the party's items: potions when hurt, mana and
 // stamina when dry, antidotes on poison, thrown flasks on crowds, scrolls, and a smoke pellet when the
 // fight is lost.
+import { PURGATORY } from '../data/hellsing.js';
 import { ABILITIES, isSpellAb } from '../data/abilities.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { CLOCK } from '../data/tombkits.js';
@@ -506,7 +507,8 @@ export const BattleAI = {
   },
   // What healing amt on t is worth.
   healValue(src, t, amt, C) {
-    if (!t.alive) return 0;
+    if (!t.alive || t.ecl) return 0; // (nothing but blood heals Hellsing in Eclipse Form)
+    if (this.hsDom) amt *= PURGATORY.heal; // (and every heal does half in Purgatory)
     const missing = t.maxHp - t.hp, f = t.hp / t.maxHp;
     if (missing <= 0 && !src.traits?.has('overheal')) return 0;
     const inc = this.threatTo(t);
@@ -632,6 +634,7 @@ export const BattleAI = {
     if (from.x !== ox || from.z !== oz) u.moved = true;
     try {
       if (ab.uqAct) return this.uqValue(u, id, ab, from, tx, tz, C) - this.resourceCost(u, ab); // a race power (rpg/racial.js)
+      if (ab.hs) return this.hsValue(u, id, ab, from, tx, tz, C); // Hellsing's own, its cost counted (rpg/revenant.js)
       if (ab.tk) return this.tkValue(u, id, ab, from, tx, tz, C); // a card play, its cost counted (rpg/trickery.js)
       if (ab.kind === 'summon') {
         const mine = this.units.filter((v) => v.alive && v.summoner === u.uid).length;
@@ -782,7 +785,7 @@ export const BattleAI = {
   // shots aimed at a cell: only height, for physical shots, and whether the unit moved matter), and
   // skipping cells with nobody in the blast.
   // Aimed at a cell, and worth something only by who stands in what it covers there.
-  freeCell(ab) { return ab.target === 'cell' && !ab.line && !ab.allies && !ab.charge && !ab.teleportBehind && ab.kind !== 'melee' && ab.kind !== 'summon' && !(ab.tk && !ab.aoe); }, // (a flip, a trap card: valued by where it lands)
+  freeCell(ab) { return ab.target === 'cell' && !ab.line && !ab.allies && !ab.charge && !ab.teleportBehind && ab.kind !== 'melee' && ab.kind !== 'summon' && !((ab.tk || ab.hs) && !ab.aoe); }, // (a flip, a trap card: valued by where it lands)
   planValue(u, id, ab, n, tx, tz, C, start, tag = '') {
     // (a summon goes on an empty cell, so it is valued where it lands, not by who stands there)
     if (!this.freeCell(ab)) return this.actionValue(u, id, ab, n, tx, tz, C);
@@ -1208,6 +1211,8 @@ export const BattleAI = {
     let C = this.aiContext(u, taunter);
     // Trap Trick's free deck work (Stack the Deck, Shuffle Up, Trap Card) first, where it stands (rpg/trickery.js)
     if (u.tk && this.tkQuick(u, C)) { if (this.state !== 'active' || !u.alive || this.cur !== u) return; C = this.aiContext(u, taunter); }
+    // Hellsing's change and his step, which cost no action (rpg/revenant.js)
+    if (this.hsQuick(u, C)) { if (this.state !== 'active' || !u.alive || this.cur !== u) return; C = this.aiContext(u, taunter); }
     // Ainz's hourglass and the Goal of All Life Is Death: free, and only when they would do something (rpg/tombarts.js)
     if (u.allOut && !this.charmed(u) && this.taQuick(u)) { if (this.state !== 'active' || !u.alive || this.cur !== u) return; C = this.aiContext(u, taunter); }
     // cowards break off when hurt
@@ -1277,7 +1282,7 @@ export const BattleAI = {
     const look = this.lookahead(u, C);
     for (const id of ids) {
       const ab = ABILITIES[id];
-      if (!ab || ab.fieldOnly || (ab.kind === 'utility' && !ab.teleportBehind && !ab.tk) || ab.worship) continue; // prayers and chants: below
+      if (!ab || ab.fieldOnly || (ab.kind === 'utility' && !ab.teleportBehind && !ab.tk && !ab.hs) || (ab.hs && ab.quick) || ab.worship) continue; // prayers and chants: below
       const selfOnly = ab.target === 'self' && !ab.power && !ab.aoe;
       const later = look ? look(id) : 0;
       // (owner's rule) the Tomb's own (u.allOut) open every battle with their best: in their first three turns their

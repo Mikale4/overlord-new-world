@@ -24,5 +24,6 @@ import guestFrieren from './guest_frieren.js';
 import guestRudeus from './guest_rudeus.js';
 import guestTrapTrick from './guest_trap_trick.js';
 import guestRimuru from './guest_rimuru.js';
+import guestHellsing from './guest_hellsing.js';
 
-export const KIT_TEXTS = [martial, ranger, knight, warrior, swordsman, lancer, thief, arcane, black, red, cleric, druid, seer, bard, alchemist, engineer, folk, beastfolk, bloodless, unearthly, oldfolk, guestFrieren, guestRudeus, guestTrapTrick, guestRimuru];
+export const KIT_TEXTS = [martial, ranger, knight, warrior, swordsman, lancer, thief, arcane, black, red, cleric, druid, seer, bard, alchemist, engineer, folk, beastfolk, bloodless, unearthly, oldfolk, guestFrieren, guestRudeus, guestTrapTrick, guestRimuru, guestHellsing];

@@ -7,6 +7,8 @@
 // what:  kind:metal (data/items.js WEAPONS vis), sig:<a named weapon's own model>, shield:<shape>:<colour>, or one of
 //   render/classprops.js's: fist arrow paw crown mask coin hourglass skull crystal moon horns leaf totem feather star
 //   dice gear cannon card anvil hat hexwall zoltraak circle
+//   render/graveprops.js's: rood round sunrise chain cage syringe beak gravehand heart coffin shade pierced pitgate key ferry chalice sevenfires
+//   blooddrop bloodblade fangs tombstone spade lantern candle tollbell flamelet muzzle hellmouth judgeeye
 //   nova rift books flowers cap mirror door marionette spiral tent mushroom cat slash panther bell lives grin trapeze bigtop elements mud cloud wave snow mech gatling figurine eye echo scope slug absorb maw
 // light: the colour behind it.
 const J = {
@@ -62,6 +64,16 @@ const OWN = {
 };
 // The guests' own classes in the tree (data/guests.js), as their owner approved them.
 const G = {
+  // Hellsing's (this game's own: data/hellsing.js)
+  gb_vampire_hunter: 'cross|shotgun:steel,rood:silver|c04050', ga_silver_executioner: 'fan|round:silver,round:silver,round:silver|c0d4e8', gw_dawnbringer: 'trio|sunrise:dawn,round:gold,round:gold|ffc870', ga_chainbearer: 'up|chain:hook|a8b4c8',
+  gw_warden_penance: 'up|cage:silver|ffe0a0', ga_silver_chemist: 'trio|syringe:silver,flask:smoke,flask:smoke|b0d8e8', gw_doctor_dead: 'trio|beak:leather,syringe:blood,flask:green|80d0a0',
+  gb_revenant: 'up|gravehand:earth|90a878', ga_deathless: 'up|heart:sewn|e04058', gw_who_returns: 'up|coffin:open|ffc880', ga_vengeful_shade: 'up|shade:grey|90b0d0', gw_wrath_returned: 'up|shade:wrath|ff4838', ga_iron_corpse: 'up|coffin:iron|98a4b8', gw_unkillable: 'up|pierced:skull|ff6a58',
+  gb_purgatory_wanderer: 'up|pitgate:ajar|c84838', ga_gatekeeper: 'cross|key:black,key:bone|c09060', gw_black_gate: 'up|pitgate:wide|ff6030', ga_soul_ferryman: 'up|ferry:boat|70a0c0', gw_ferryman_damned: 'up|ferry:damned|60e0a0', ga_sin_eater: 'up|chalice:sin|a060d0', gw_seven_sins: 'up|sevenfires:ring|ff80b0',
+  gb_blood_manipulator: 'up|blooddrop:one|d83048', ga_blood_armorer: 'one|bloodblade:sword|e04050', gw_crimson_arsenal: 'fan|bloodblade:sword,bloodblade:sword,bloodblade:sword,bloodblade:sword,bloodblade:sword|ff5060', ga_haemomancer: 'up|blooddrop:orbit|ff4060', gw_sovereign_blood: 'trio|crown:gold,blooddrop:one,blooddrop:one|ff7060',
+  ga_blood_drinker: 'up|chalice:blood|e08050', gw_red_thirst: 'up|fangs:open|ff3048',
+  gb_gravebound: 'up|tombstone:moss|90a890', ga_gravedigger: 'cross|spade:iron,lantern:old|c09858', gw_lord_boneyard: 'trio|crown:dark,skull:bone,skull:bone|b8d098', ga_coffin_bearer: 'one|coffin:chained|a08068', gw_last_pallbearer: 'trio|coffin:plain,candle:white,candle:white|ffe0a8', ga_bell_toller: 'up|tollbell:iron|b8a890', gw_final_toll: 'trio|tollbell:broken,skull:dark,skull:dark|90f0d8',
+  gb_hellfire_specialist: 'cross|revolver:steel,flamelet:hell|ff6828', ga_gravefire_gunslinger: 'trio|flamelet:grave,revolver:steel,revolver:steel|60e8a0', gw_abyss_gunslinger: 'up|muzzle:abyss|a050ff', ga_hellmouth_gunner: 'cross|shotgun:steel,hand_cannon:steel|ff8038', gw_mouth_hell: 'up|hellmouth:open|ff5018',
+  ga_cinder_marksman: 'cross|rifle:steel,round:fire|ff9848', gw_eye_judgment: 'up|judgeeye:fire|ffd090',
   gb_battle_mage: OWN.elementalist, ga_mana_specialist: OWN.mana_specialist, gw_ancient_magus: OWN.ancient_magus, ga_demonbane: 'up|horns:demon|ff7070', gw_slayer: 'trio|staff:gold,skull:dark,skull:dark|ff6a6a', ga_barrage_mage: 'up|zoltraak:barrage|b0a0ff',
   gw_zoltraak_master: 'up|zoltraak:master|b090ff', gb_scholar: OWN.magic_scholar, ga_researcher: OWN.arcane_researcher, gw_grand_magus: OWN.grand_magus, ga_grimoire_collector: 'up|books:heap|d0a870', gw_living_library: 'up|books:shelf|ffe0a0',
   ga_folk_mage: 'cross|wand:iron,leaf:green|b0e090', gw_flammes_heir: 'up|flowers:blue|b0c8ff', gb_theorist: OWN.magical_theorist, ga_dispelling: OWN.spellbreaker, gw_transcendent: OWN.transcendent_mage, ga_barrier_mage: 'up|hexwall:blue|90c8ff',
@@ -95,5 +107,5 @@ export function readPic(s) {
   return { layout, light: parseInt(light, 16), parts: what.split(',').map((x) => { const [kind, metal, extra] = x.split(':'); return { kind, metal, extra }; }) };
 }
 // The light behind a people's own picture (a racial class's tile), by race.
-const RACE_LIGHTS = { human: 0xd8b070, elf: 0x80d080, half_elf: 0x90c8a0, dark_elf: 0x9070d0, dwarf: 0xd08848, goblin: 0x90b848, hobgoblin: 0x90b848, orc: 0x80a058, ogre: 0xb08858, troll: 0x70a080, lizardman: 0x60b8a0, beastman: 0xd09050, werewolf: 0x90a0c0, vampire: 0xd03058, skeleton: 0xb8c8a8, zombie: 0x88a868, ghost: 0xa0d8e8, death_knight: 0x9858c0, dullahan: 0x7888a8, demon: 0xe04838, succubus: 0xe060a0, angel: 0xffe8a0, fallen_angel: 0x8068c0, dragonoid: 0xf08048, frost_dragon: 0x88d0f8, magical_beast: 0xb0a070, automaton: 0x80b0d0, slime: 0x68c8f0, doppelganger: 0xc0b8d0, naga: 0x58b898, birdman: 0xa8c8e0, insectoid: 0xb0c040, merfolk: 0x58b0e0 };
+const RACE_LIGHTS = { human: 0xd8b070, elf: 0x80d080, half_elf: 0x90c8a0, dark_elf: 0x9070d0, dwarf: 0xd08848, goblin: 0x90b848, hobgoblin: 0x90b848, orc: 0x80a058, ogre: 0xb08858, troll: 0x70a080, lizardman: 0x60b8a0, beastman: 0xd09050, werewolf: 0x90a0c0, vampire: 0xd03058, dhampir: 0xc85060, skeleton: 0xb8c8a8, zombie: 0x88a868, ghost: 0xa0d8e8, death_knight: 0x9858c0, dullahan: 0x7888a8, demon: 0xe04838, succubus: 0xe060a0, angel: 0xffe8a0, fallen_angel: 0x8068c0, dragonoid: 0xf08048, frost_dragon: 0x88d0f8, magical_beast: 0xb0a070, automaton: 0x80b0d0, slime: 0x68c8f0, doppelganger: 0xc0b8d0, naga: 0x58b898, birdman: 0xa8c8e0, insectoid: 0xb0c040, merfolk: 0x58b0e0 };
 export const raceLight = (race) => '#' + (RACE_LIGHTS[race] || 0xc8a868).toString(16).padStart(6, '0');

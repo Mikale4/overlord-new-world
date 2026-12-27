@@ -16,6 +16,7 @@ export const WARP = {
   garden: { col: [0xff8ad0, 0xffd0f0, 0x8ad86a, 0xfff0a0], main: 0xff8ad0, cards: true, petals: true },
   grin: { col: [0xc060ff, 0xff70c0, 0xffffff], main: 0xc060ff, grin: true },
   shadow: { col: [0x3a1a5a, 0x7a2ad0, 0x1a1020], main: 0x7a2ad0, dark: true },
+  blood: { col: [0xd01a24, 0x8a0a14, 0xff5a4a, 0x3a060c], main: 0xc8101a, disc: true, mist: true }, // Hellsing's Crimson Step: red mist, low along the ground
   ring: { col: [0xffd86a, 0xfff0c0, 0x9a6a2a], main: 0xffc040 }, // the Ring of Ainz Ooal Gown's gold
 };
 export const WARP_OUT = 0.34, WARP_GAP = 0.14, WARP_IN = 0.32;
@@ -47,6 +48,7 @@ export function warpOutFx(vfx, scene, feet, h = 1.8, style = 'arcane', camera = 
   vfx.burst(chest, 24, { col: P.col, speed: 1.1, up: 1.8, g: -1.4, drag: 1.6, life: 0.75, size: 0.07, size1: 0.02, glow: !P.dark });
   if (P.cards && scene) ttFx.cardWhirl(scene, feet, P.petals ? 10 : 14, h * 0.95);
   if (P.petals) vfx.burst(chest, 14, { col: [0xff8ad0, 0xffc0e8], glow: false, speed: 1.4, up: 0.6, g: 1.2, drag: 2, life: 1.2, size: 0.09, size1: 0.05 });
+  if (P.mist) vfx.burst(chest, 40, { col: [0x6a0a12, 0xa0141c, 0x3a060c], glow: false, speed: 1.7, up: 0.2, g: 0.2, drag: 2.2, life: 1.1, size: 0.2, size1: 0.34 });
   if (P.grin) grin(vfx, feet.clone().setY(feet.y + h * 0.82), 0xff9ae0, camera);
 }
 // the streak between (chest to chest)

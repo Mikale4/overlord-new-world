@@ -2,6 +2,7 @@
 // hourglass. In small cubes like everything else, each this game's own. Drawn facing +x, +z up, y across (the hand
 // frame of render/folk.js weaponGrid seen from its side), so a picture lays them out like the weapons.
 import { VX } from './vox.js';
+import { GRAVE_PROPS } from './graveprops.js';
 
 const glow = VX.glow, TAU = Math.PI * 2;
 const GOLD = [0x9a7414, 0xd4a82a, 0xf8e070], IRON = [0x4a4e56, 0x8a8e96, 0xc4c8d0], BRASS = [0x7a5a1a, 0xb8902a, 0xe8c860];
@@ -718,3 +719,4 @@ export const PROPS = {
   anvil(g) { g.box(-4, -11, 5, 4, 8, 9, (x, y, z) => (z === 9 ? 0x9a9ea8 : 0x4a4e58)); for (let k = 0; k < 7; k++) g.box(-3 + (k >> 1), 9 + k, 6 + (k >> 1), 3 - (k >> 1), 9 + k, 9, 0x5a5e68); g.box(-3, -5, 0, 3, 4, 4, 0x3a3e48); g.box(-5, -8, -4, 5, 7, -1, 0x4a4e58); g.box(-6, -9, -12, 6, 8, -5, (x, y, z) => ((y + z) % 5 === 0 ? 0x4a3018 : 0x6a4626)); },
   hat(g, m) { const [c, d, b] = m === 'green' ? [0x2a6a48, 0x1a4830, 0xe8a830] : [0x1e1a28, 0x12101a, 0xe0307a]; for (let z = 0; z <= 1; z++) g.disc(0, 0, 0, 0, -1, c); for (let x = -12; x <= 12; x++) for (let y = -12; y <= 12; y++) { const r = Math.hypot(x, y); if (r <= 12) g.set(x, y, r > 10.5 ? 1 : 0, r > 11 ? c : d); } for (let z = 1; z <= 17; z++) { const r = 7 + Math.max(0, z - 10) * 0.18; for (let x = -9; x <= 9; x++) for (let y = -9; y <= 9; y++) if (Math.hypot(x, y) <= r) g.set(x, y, z, z <= 4 ? b : (x + y + z) % 11 === 0 ? d : c); } g.box(7, 3, 4, 7, 6, 11, 0xf4f0e8); g.box(8, 4, 7, 8, 5, 8, b); },
 };
+Object.assign(PROPS, GRAVE_PROPS); // Hellsing's classes' (render/graveprops.js)

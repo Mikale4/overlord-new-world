@@ -16,6 +16,7 @@
 // the rest of the list, and every form below, is this game's own.
 import { ABILITIES } from './abilities.js';
 import { TOMB_LOOKS } from './tombkits.js';
+import { HELLSING_LOOKS } from './hellsing.js';
 import { OVERHAUL } from './overhaul.js';
 
 // main, light, deep (what is dark in it), and the colours of its solid bits
@@ -35,6 +36,7 @@ export const EL = {
   spirit: { a: 0x5ae0d0, b: 0xd8fff8, c: 0x0e3a3e, s: [0x8af0e0, 0x4ab0a8, 0xe0fffa] },
   blood: { a: 0xe01a2a, b: 0xff8a8a, c: 0x2a0408, s: [0x8a0e18, 0x5a0810, 0xc02030] },
   bone: { a: 0xc8b8e8, b: 0xf8f0e0, c: 0x2a2438, s: [0xe8e0c8, 0xb8b09a, 0x8a8470] },
+  stone: { a: 0xb8bcc4, b: 0xf0f2f6, c: 0x3a3c44, s: [0x8a8e94, 0x6e7278, 0xa8acb2] },
   earth: { a: 0xe0a850, b: 0xffe6b0, c: 0x3a2a18, s: [0x7a6a54, 0x5a4a38, 0x9a8a70] },
   wind: { a: 0xb0f0d8, b: 0xffffff, c: 0x2a4a4a, s: [0xe0f4ec, 0xc0e0d8, 0xffffff] },
   star: { a: 0x9a8aff, b: 0xfff8d8, c: 0x0c0a2a, s: [0x4a4070, 0xfff0b0, 0x6a5aa0] },
@@ -90,6 +92,8 @@ export const SIGN = {
     long_lunge: S('thrust', 'cold'), thrown_rubbish: S('blade', 'steel'),
   } : {}),
   // the Great Tomb's own, at full strength (data/tombkits.js)
+  // Hellsing's own (data/hellsing.js)
+  ...Object.fromEntries(Object.entries(HELLSING_LOOKS).map(([id, [form, el, rank]]) => [id, S(form, el, rank)])),
   ...Object.fromEntries(Object.entries(TOMB_LOOKS).map(([id, [form, el, rank]]) => [id, S(form, el, rank)])),
 };
 

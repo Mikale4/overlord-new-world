@@ -133,6 +133,26 @@ function canine(M, P, dire) {
   path(Tl, [[0, L + 13, -18, 2], [0, L + 9, -25, 2.8], [0, L + 2, -29, 2.3], [0, L - 3, -30, 1.1]], (x, y, z) => grain(y < L ? shade(P.back, 0.7) : y > L + 10 ? P.back : P.side, x, y, z, 0.2));
 }
 
+// The hound that fetches back those who leave Purgatory: hell's own hound burnt to ash and bone, an iron muzzle on it
+// that no longer shuts, a collar, and the chain it broke. (data/hellsing.js; this game's own)
+const PURGE = { back: 0x26222a, side: 0x4e484c, belly: 0x6e3a2a, leg: 0x2c272c, eye: glow(0xffb030) };
+function gaolHound(M) {
+  canine(M, PURGE, true);
+  const L = 18, iron = (x, y, z) => { const h = H(x, y, z); return h < 0.12 ? 0x6a4434 : h > 0.84 ? 0x5c5864 : 0x37343c; }, bone = 0xd2c8b0;
+  const T = M.grid('torso'), Hd = M.grid('head'), Tl = M.grid('tail');
+  // ribs through the hide, and the fire behind them; plates of bone down the back
+  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) for (let k = 0; k <= 10; k++) { const y = L + 14 - k, z = 9 - i * 4 - k * 0.25; let x = 12; while (x > 2 && !T.has(s * x, y, Math.round(z))) x--; if (x > 2) { T.set(s * x, y, Math.round(z), k % 6 === 5 ? shade(bone, 0.8) : bone); if (T.has(s * x, y, Math.round(z) - 1)) T.set(s * x, y, Math.round(z) - 1, glow(H(i, k, s) < 0.4 ? 0xffb040 : 0xe0521a)); } }
+  const crest = Array.from({ length: 9 }, (_, i) => topY(T, 0, 15 - i * 4));
+  for (let i = 0; i < 9; i++) { const z = 15 - i * 4, y = crest[i]; if (y != null) { const h = 5 - Math.abs(i - 3) * 0.5; T.line(0, y, z, 0, y + h, z - 3, bone, 0.9); T.set(0, Math.round(y + h + 1), z - 4, 0xf4ecd8); } }
+  for (let a = 0; a < 60; a++) { const t = a / 60 * Math.PI * 2; for (let w = 0; w < 3; w++) T.set(Math.round(Math.sin(t) * 8.4), Math.round(L + 14 + Math.cos(t) * 8.6 + w * 0.6), 17 + w, iron(a, w, 1)); if (a % 10 === 0) T.line(Math.sin(t) * 8, L + 14 + Math.cos(t) * 8.4, 18, Math.sin(t) * 12, L + 14 + Math.cos(t) * 12, 18, 0x6c6874, 0.6); }
+  for (let i = 0; i < 9; i++) { const y = L + 5 - i * 2.2, z = 19 + Math.sin(i * 0.7) * 1.4; if (i % 2) T.box(-1, y - 1, z, 1, y + 1, z, 0x5c5864); else T.box(0, y - 1, z - 1, 0, y + 1, z + 1, 0x37343c); }
+  // the muzzle: a cage of bands, sprung, and horns laid back
+  for (const z of [30, 34]) for (let a = 0; a < 26; a++) { const t = a / 26 * Math.PI * 2; if (Math.cos(t) > -0.35) Hd.set(Math.round(Math.sin(t) * 3.6), Math.round(L + 18.5 + Math.cos(t) * 3.4), z, iron(a, z, 2)); }
+  for (const x of [-3, 0, 3]) Hd.line(x, L + 21.5 - Math.abs(x) * 0.6, 27, x * 0.7, L + 20.6 - Math.abs(x) * 0.5, 38, iron, 0.4);
+  for (const s of [-1, 1]) { Hd.line(s * 3.5, L + 23, 23, s * 6.5, L + 28, 17, 0x4a3c36, 1.5); Hd.line(s * 6.5, L + 28, 17, s * 7, L + 33, 12, 0x6a5648, 1); Hd.line(s * 7, L + 33, 12, s * 5.6, L + 36, 9, bone, 0.6); for (let i = 0; i < 3; i++) Hd.set(s * 2, L + 16, 31 + i * 2, bone); }
+  for (let i = 0; i < 26; i++) { const t = i / 26; Tl.set(Math.round((H(i, 1, 1) - 0.5) * 3), Math.round(L + 12 - t * 15), Math.round(-20 - t * 11), glow(H(i, 2, 2) < 0.4 ? 0xffc25a : 0xff6a1c)); }
+}
+
 const HORSE = [
   { coat: 0x7a4626, mane: 0x1a1210, leg: 0x1e1612, muzzle: 0x3a2a22, sock: false },      // bay
   { coat: 0x9a5a30, mane: 0x6a3a1c, leg: 0x8a5028, muzzle: 0x5a3a28, sock: true },       // chestnut, white socks
@@ -1048,6 +1068,7 @@ const SPECIES = {
   wolf: { k: 1, variants: WOLF.length, build: (M, v) => canine(M, WOLF[v], false) },
   dire_wolf: { k: 1.4, variants: DIRE.length, build: (M, v) => canine(M, DIRE[v], true) },
   hell_hound: { k: 1.3, variants: HELL.length, build: (M, v) => canine(M, HELL[v], true) },
+  purgatory_hound: { k: 1.5, variants: 1, build: (M) => gaolHound(M) },
   boar: { k: 1.05, variants: BOAR.length, build: (M, v) => boar(M, BOAR[v]) },
   forest_bear: { k: 1.5, variants: BEAR.length, build: (M, v) => bear(M, BEAR[v]) },
   star_beast: { k: 1.45, variants: 1, build: (M) => bear(M, STAR_BEAR) },

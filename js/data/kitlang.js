@@ -26,6 +26,7 @@
 
 import { modsText } from './raceclass.js';
 import { slug } from './slug.js';
+import { TREACHERY, PURGATORY_MONSTERS } from './hellsing.js';
 import { isKnack, readKnack, knackText, knackWorth, STATUS_SAY } from './knacks.js';
 
 const DT = ['fire', 'cold', 'lightning', 'acid', 'holy', 'negative', 'arcane', 'poison', 'pierce', 'blunt', 'slash', 'sonic', 'weapon'];
@@ -51,7 +52,7 @@ const PM = {
   'laststand%': ['lastStand', 0.01], 'hardy%': ['hardy', 0.01], 'opener%': ['opener', 0.01], 'finisher%': ['finisher', 0.01], 'exploit%': ['exploit', 0.01], 'momentum%': ['momentum', 0.01], 'pack%': ['packDmg', 0.01], 'lone%': ['lone', 0.01], 'thorns%': ['thorns', 0.01],
   'thrift%': ['thrift', 0.01], 'fresh%': ['fresh', 0.01], 'echo%': ['echo', 0.01], 'taken%': ['dmgRed', 0.01], 'cover%': ['cover', 0.01], 'inspire%': ['inspire', 0.01], 'ail%': ['ailPct', 0.01], 'ailturns+': ['ailTurns', 1], 'dot%': ['dotPct', 0.01], 'healed%': ['healUp', 0.01],
   'study%': ['study', 0.01], 'swing%': ['swing', 0.01], 'reap%': ['reap', 0.01], 'summon%': ['summonPct', 0.01], 'far%': ['farDmg', 0.01], 'run%': ['runDmg', 0.01], 'killsp%': ['killSp', 0.01], 'critsp+': ['critSp', 1], 'first+': ['first', 1], 'gild%': ['gild', 0.01], 'tenacity%': ['tenacity', 0.01], 'skill%': ['skillPct', 0.01], 'area%': ['areaPct', 0.01], 'big%': ['bigDmg', 0.01],
-  'night%': ['night', 0.01], 'crowd%': ['crowd', 0.01], 'mana%': ['mana', 0.01], 'spent%': ['spent', 0.01], 'dressed%': ['dressed', 0.01], 'proud%': ['proud', 0.01], 'duel%': ['duel', 0.01], 'rooted%': ['rooted', 0.01], 'few%': ['few', 0.01], 'small%': ['small', 0.01], 'wade%': ['wade', 0.01], 'grave%': ['grave', 0.01], 'company%': ['company', 0.01], 'wall%': ['wall', 0.01],
+  'night%': ['night', 0.01], 'crowd%': ['crowd', 0.01], 'mana%': ['mana', 0.01], 'spent%': ['spent', 0.01], 'dressed%': ['dressed', 0.01], 'proud%': ['proud', 0.01], 'duel%': ['duel', 0.01], 'rooted%': ['rooted', 0.01], 'few%': ['few', 0.01], 'small%': ['small', 0.01], 'wade%': ['wade', 0.01], 'grave%': ['grave', 0.01], 'company%': ['company', 0.01], 'wall%': ['wall', 0.01], 'adapt%': ['adapt', 0.01],
 };
 // how each of those battle passives reads
 export const ART_TEXT = {
@@ -193,7 +194,7 @@ export function skillLines(A, N = null) {
     else out.push(`${w} health: ${sum()}${P}.`);
   }
   if (A.revive) out.push(`Bring back a fallen friend with ${pc(A.revive)} of their health.`);
-  if (A.kind === 'summon') out.push(`Calls ${A.summon.n > 1 ? `${A.summon.n} ` : ''}${A.summon.name || (A.summon.id.replace(/_/g, ' ').replace(/f$/, A.summon.n > 1 ? 've' : 'f') + (A.summon.n > 1 ? 's' : ''))} to fight for you ${TURNS(A.summon.turns)}.`);
+  if (A.kind === 'summon') out.push(`Calls ${A.summon.n > 1 ? `${A.summon.n} ` : ''}${A.summon.name || (A.summon.id.replace(/_/g, ' ').replace(/f$/, A.summon.n > 1 ? 've' : 'f') + (A.summon.n > 1 ? 's' : ''))} to fight for you ${TURNS(A.summon.turns)}.${PURGATORY_MONSTERS[A.summon.id] ? ` Treacherous: at the start of each of its turns, a ${pc(TREACHERY)} chance that it goes for whoever stands nearest, friend or foe.` : ''}`);
   if (A.luck) out.push(`Luck decides its strength: from ×${A.luck[0]} to ×${A.luck[1]}.`);
   if (A.ignoreDef) out.push(`Goes through ${pc(A.ignoreDef)} of their defence.`); if (A.ignoreMdef) out.push(`Goes through ${pc(A.ignoreMdef)} of their magic defence.`);
   if (A.critBonus) out.push(`+${A.critBonus}% critical-hit chance.`); if (A.acc) out.push(`${A.acc > 0 ? '+' : '−'}${Math.abs(A.acc)} accuracy.`); if (A.sure) out.push('Never misses.');

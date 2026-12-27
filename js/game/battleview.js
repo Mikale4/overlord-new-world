@@ -29,6 +29,8 @@ import { newCrowd, crowdHear, moodOf } from '../rpg/crowd.js';
 import { BattleCine } from './battlecine.js';
 import { Spectacle } from './spectacle.js';
 import { WonderDomain } from './domain.js';
+import { PurgatoryDomain } from './purgatory.js';
+import { setEclipse, eclipseBurst, stepEclipse } from '../render/eclipse.js';
 import { BattleTalk, isBout } from './battletalk.js';
 import { hashStr } from '../core/math.js';
 import { isGun, LONG_GUNS, NEW_GUNS } from '../data/guns.js';
@@ -71,7 +73,7 @@ export class BattleView {
     this.auto = false;
     this.showLog = window.innerWidth > 900;
     this.cine = new BattleCine(this); // clutch moments, shot up close (game/battlecine.js)
-    this.domain = new WonderDomain(this); this.lift = 0; // a fight taken to a world of its own (game/domain.js)
+    this.wonder = new WonderDomain(this); this.purge = new PurgatoryDomain(this); this.domain = this.wonder; this.lift = 0; // a fight taken to a world of its own (game/domain.js, game/purgatory.js); domain: the one it is in, or was last
   }
   get r() { return this.g.r; }
   // Yours to command: a unit under orders (not on its own judgement) that, in a co-op battle (game/coopbattle.js), is
@@ -166,9 +168,10 @@ export class BattleView {
     this.cine.reset(); this.cine.attach(this.root);
     this.root.style.display = 'block';
     document.body.classList.add('inbattle');
-    this.domain.preload(battle);
-    // (taken up part way through, with Wonderland standing: straight into it)
-    if (battle.tkDom && opts.resume && this.domain.full()) this.domain.load().then(() => { if (this.b === battle && battle.tkDom) this.domain.enter(); });
+    this.wonder.preload(battle); this.purge.preload(battle);
+    if (battle.hsDom) this.domain = this.purge; else this.domain = this.wonder;
+    // (taken up part way through, with Wonderland or Purgatory standing: straight into it)
+    if ((battle.tkDom || battle.hsDom) && opts.resume && this.domain.full()) this.domain.load().then(() => { if (this.b === battle && (battle.tkDom || battle.hsDom)) this.domain.enter(); });
     this.syncGround();
     // the arena's crowd (rpg/crowd.js): the people in the stands round the sand watch and answer every blow
     this.crowd = battle.meta?.arena ? (battle.meta.crowd ||= newCrowd()) : null;
@@ -227,6 +230,7 @@ export class BattleView {
     const own = u.mirrorOf && this.b?.units.find((v) => v.uid === u.mirrorOf); // (a double: whoever called it, seen through a little)
     if (own && !own.mirrorOf) { const m = this.modelOf(own); for (const x of m.userData.mats || [m.userData.mat]) if (x) { x.userData.opacity = 0.62; x.transparent = true; x.opacity = 0.62; } model = m; }
     else model = this.modelOf(u);
+    if (u.ecl) setEclipse(model, true);
     model.userData.dragon = this.asDragon(u); model.userData.worn = this.wearing(u)?.uid || null;
     if (u.frameId) model.userData.pilotParts = model.children.slice();
     model.position.copy(this.wpos(u.x, u.z));
@@ -251,7 +255,7 @@ export class BattleView {
     return model;
   }
   end() {
-    this.domain.end(); this.spec?.dispose();
+    this.wonder.end(); this.purge.end(); this.spec?.dispose();
     this.cine.end(); const cam = this.r.camera; if (this.cine.fov0 && cam.fov !== this.cine.fov0) { cam.fov = this.cine.fov0; cam.updateProjectionMatrix(); }
     this.r.setLeafCut(null);
     for (const [, m] of this.models) { this.r.scene.remove(m); this.r.scene.remove(m.userData.ring); m.userData.label?.remove(); disposeModel(m); }
@@ -1009,6 +1013,8 @@ export class BattleView {
       case 'death': await this.onDeath(e, m, u); break;
       case 'revive': await this.settle(); if (m) await this.onRevive(e, m); break;
       case 'morph': if (m && u) await this.onMorph(e, m, u); break;
+      case 'eclipse': if (m) await this.onEclipse(e, m); break;
+      case 'hellmouth': if (m) await this.onHellmouth(e, m); break;
       case 'wave': this.sfx('alert'); this.banner(e.side === 'enemy' ? 'More of them' : 'Help is here', 'Reinforcements', 'turn'); await this.wait(0.4); break;
       case 'rout': {
         this.sfx(e.side === 'enemy' ? 'start' : 'alert'); this.banner(e.side === 'enemy' ? 'Their line breaks!' : 'Our line breaks!', 'Rout', e.side === 'enemy' ? 'victory' : 'defeat'); this.shake(0.2);
@@ -1053,11 +1059,14 @@ export class BattleView {
       case 'ramp': this.sfx('alert'); this.banner(`All damage +${e.pct}%`, 'The fight drags on', 'ramp'); this.renderUI(); await this.wait(0.5); break;
       // a guardian's own words, and the turns of its fight (rpg/bossrules.js)
       case 'say': if (m) this.speak(m, e.line); await this.wait(0.35); break;
-      case 'phase': if (e.dom === 'open') { this.sfx('alert'); if (await this.domain.open(e.uid)) { this.syncGround(); break; } }
+      case 'phase': if (e.dom === 'open') {
+        const D = e.world === 'purgatory' ? this.purge : this.wonder;
+        if (this.domain !== D && this.domain.on) await this.domain.close(); // (one world gives way to the other)
+        this.domain = D; this.sfx('alert'); if (await D.open(e.uid)) { this.syncGround(); break; } }
         this.sfx('alert'); this.banner(e.title, e.sub || '', 'turn'); this.syncGround(); await this.wait(0.45); break;
       case 'react': await this.onReact(e, m); break;
       case 'arc': { const from = this.models.get(e.from); if (m && from) { this.sfx('hit', { dtype: 'lightning' }, m); this.vfx.bolt(this.chest(from), this.chest(m), ELEM.lightning, 0.3); this.callout(m, 'Shock', 'react'); } await this.wait(0.1); break; }
-      case 'ground': if (e.dom === 'close') await this.domain.close(); this.syncGround(); break;
+      case 'ground': if (e.dom === 'close' && this.domain === (e.world === 'purgatory' ? this.purge : this.wonder)) await this.domain.close(); this.syncGround(); break;
       case 'end': await this.settle(); break;
       default: break;
     }
@@ -1463,9 +1472,37 @@ export class BattleView {
     const had = this.models.get(e.unit.uid), mm = had || this.addModel(e.unit);
     if (had) { this.vfx.summon(mm.position, 0xfff0a0); return; }
     this.sfx('summon', {}, mm);
+    if (e.fx === 'hell') return this.crawlOut(mm);
     this.vfx.summon(mm.position, e.unit.tags?.includes('undead') ? 0x9a4aff : e.unit.tags?.includes('beast') ? 0x8ad050 : 0xfff0a0);
     mm.scale.setScalar(0.01);
     await this.tween(0.35, (k) => mm.scale.setScalar(Math.max(0.01, k)));
+  }
+  // Hellsing's own (rpg/revenant.js). Eclipse Form comes on, or lets go of him.
+  async onEclipse(e, m) {
+    if (e.on) {
+      playAction(m, 'raise', 1.1); this.sfx('alert', {}, m);
+      for (let i = 0; i < 34; i++) { const a = Math.random() * 6.283, r = 1.6 + Math.random(), p = m.position; this.vfx.p({ x: p.x + Math.sin(a) * r, y: p.y + 0.2 + Math.random() * 1.8, z: p.z + Math.cos(a) * r, vx: -Math.sin(a) * r * 1.8, vy: 0.2, vz: -Math.cos(a) * r * 1.8, g: 0, life: 0.5, size: 0.1, size1: 0.03, col: i % 3 ? 0x8a0a14 : 0xff3a2a, glow: i % 3 === 0 }); }
+      await this.wait(0.55);
+      setEclipse(m, true); eclipseBurst(this.vfx, m, true); this.shake(0.55); this.sfx('smash', {}, m);
+      this.banner('Eclipse Form', 'What he keeps under the coat', 'turn'); this.frameShot?.(m.position, m.position, 1.6);
+      await this.wait(0.75);
+    } else { setEclipse(m, false); eclipseBurst(this.vfx, m, false); this.sfx('vanish', {}, m); await this.wait(0.35); }
+  }
+  // The ground opens: he goes down through it, comes up out of it, or holds it open for something else.
+  async onHellmouth(e, m) {
+    const at = this.wpos(e.x, e.z), F = this.spec?.F, ud = m.userData;
+    this.vfx.disc?.(at, 1.05, 0x120406, 1.7, { a: 0.95, fadeIn: true }); this.vfx.ring(at, 0.2, 1.4, 0xff5a1a, 0.8, { a: 0.95 }); F?.cracks(at, 1.7, EL.hellfire, 1.6);
+    this.vfx.burst(at.clone().setY(at.y + 0.1), 34, { col: [0xff6a1c, 0xffc25a, 0xc82a10], speed: 1.6, up: 3.4, g: 1.2, drag: 1, life: 0.9, size: 0.12, size1: 0.02 }); this.shake(0.25); this.sfx('smash', {}, m);
+    if (e.way === 'gate') { await this.wait(0.45); return; }
+    if (e.way === 'in') { await this.tween(0.5, (k) => { m.position.y = at.y - k * k * (ud.height || 1.8) * 1.05; }); m.visible = false; m.position.y = at.y; } else {
+      m.position.copy(at); m.visible = true; await this.tween(0.42, (k) => { m.position.y = at.y - (1 - k) * (1 - k) * (ud.height || 1.8); }); m.position.y = at.y;
+    }
+  }
+  // up out of the ground, hand over hand
+  async crawlOut(mm) {
+    const to = mm.position.y, h = mm.userData.height || 1.8;
+    this.vfx.disc?.(mm.position.clone(), 0.9, 0x120406, 1.3, { a: 0.9, fadeIn: true }); this.vfx.burst(mm.position.clone().setY(to + 0.1), 22, { col: [0xff6a1c, 0xc82a10, 0x4a3a3a], speed: 1.2, up: 2.6, g: 3, drag: 1, life: 0.8, size: 0.12, size1: 0.03 });
+    await this.tween(0.55, (k) => { mm.position.y = to - (1 - k) * h * 0.95; mm.rotation.z = Math.sin(k * 14) * 0.06 * (1 - k); }); mm.position.y = to; mm.rotation.z = 0;
   }
   // Someone who heard the fight runs in from the edge of the field, from the way they came.
   async onArrive(e) {
@@ -1508,7 +1545,7 @@ export class BattleView {
     for (const c of this.b.bqMarks?.() || []) { if (this.b.grid.blocked[this.b.idx(c.x, c.z)]) continue; const p = this.wpos(c.x, c.z); cells.push({ x: p.x, y: p.y, z: p.z, type: c.type, key: 'bq:' + c.type + ':' + c.x + ',' + c.z }); }
     this.vfx.setGround(cells);
     // Trap Trick's domain (Wonderland, rpg/trickery.js): the Wonder Garden over the whole field
-    this.vfx.setDomain(this.domain.on ? [] : (this.b.tkDomCells?.() || []).map(([x, z]) => this.wpos(x, z))); // (or, in full, the garden itself: game/domain.js)
+    const hell = this.b.hsDomCells?.() || []; this.vfx.setDomain(this.domain.on ? [] : (hell.length ? hell : this.b.tkDomCells?.() || []).map(([x, z]) => this.wpos(x, z)), hell.length ? 'purgatory' : 'garden'); // (or, in full, the garden itself: game/domain.js)
   }
   float(model, text, cls, dtype) {
     const f = el('div', 'floater ' + cls + (dtype && dtype !== 'weapon' ? ' el-' + dtype : ''));
@@ -1630,7 +1667,7 @@ export class BattleView {
     if (this.shakeA > 0) { const s = this.shakeA * 0.35; cam.position.x += rnd(-s, s); cam.position.y += rnd(-s, s); cam.position.z += rnd(-s, s); this.shakeA = Math.max(0, this.shakeA - dt * 1.8); }
     cam.lookAt(c.x, c.y + 0.8, c.z);
     this.cine.apply(cam, dt); // a clutch moment's shot, laid over this (game/battlecine.js)
-    this.domain.step(dt); this.spec.step(dt); this.stepTalk(dt);
+    this.domain.step(dt); this.spec.step(dt); for (const x of this.models.values()) if (x.userData.eclipse && x.visible) stepEclipse(this.vfx, x, dt, this.eclT = (this.eclT || 0) + dt); this.stepTalk(dt);
     // units
     const W = window.innerWidth, H = window.innerHeight, v = new THREE.Vector3();
     const pulse = 1 + Math.sin(this.clock * 6) * 0.06;

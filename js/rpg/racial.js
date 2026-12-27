@@ -369,7 +369,9 @@ export const Racial = {
   },
   // Blood Pool (vampire): drink what a blow drained; past full HP it is kept, up to half max HP
   drink(u, amt) {
-    const got = this.heal(u, amt, u, true);
+    this.hsBlood = true; // (the one thing that heals in Eclipse Form: rpg/revenant.js)
+    let got = 0;
+    try { got = this.heal(u, amt, u, true); } finally { this.hsBlood = false; }
     if (this.has(u, 'fester')) amt = Math.round(amt * FESTER_HEAL); // the half a festering wound loses is not kept either
     if (this.uqHas(u, 'vampire') && amt > got) {
       const cap = Math.round(u.maxHp * 0.5), s = this.stat(u, 'bloodpool'), have = s?.value || 0;

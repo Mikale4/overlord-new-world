@@ -277,6 +277,17 @@ if (OVERHAUL) {
   RACES.skeleton.desc = 'Animated bones. Arrows pass between your ribs; maces and holy power shatter you. A few of the dead go on from here to Elder Lich, and to Overlord.';
   RACES.vampire.traits = RACES.vampire.traits.map((t) => (/^Sunlight weakness/.test(t) ? 'Sunlight weakness: -15% damage and defence outdoors by day unless hooded (a True Vampire can learn to walk in it)' : t));
 }
+// Half a vampire: this game's own, and Hellsing the Revenant's alone (data/guests.js). Not in RACE_ORDER, so nobody else
+// wakes up as one. What the owner asked of it: "enhanced strength, speed, senses, longevity, regeneration, blood
+// manipulation and resistance to negative energy. Unlike a pure vampire, he can operate during daylight... greater
+// tolerance for holy magic, but not complete immunity."
+RACES.dhampir = {
+  name: 'Dhampir', cat: 'Heteromorph (half human)', acceptance: 'accepted',
+  desc: 'A vampire\'s child by a human mother: warm, breathing, and hard to finish. A dhampir walks by day like anyone, and is a good deal more dangerous by night. It passes for human until it smiles.',
+  attr: { str: 1, dex: 1, cha: 1 }, traits: ['Walks by day: the sun does nothing to a dhampir', 'A father\'s strength: +4 accuracy and +4 evasion', 'Quick flesh: regenerate 2% of max HP each turn in battle (not while festering)', 'The thirst: weapon hits heal 5% of the damage dealt', 'Not quite alive: negative energy does 40% less', 'Holy magic stings: 15% more damage from it, where a vampire takes 50%', 'Darkvision'],
+  resist: { holy: 1.15, negative: 0.6 }, immune: [], acc: 4, eva: 4, regen: 0.02, drain: 0.05, darkvision: true,
+  racial: [],
+};
 export const RACE_ORDER = ['human', 'half_elf', 'elf', 'dark_elf', 'dwarf', 'goblin', 'orc', 'ogre', 'minotaur', 'troll', 'beastman', 'bafolk', 'quagoa', 'frost_giant', 'naga', 'zern', 'lizardman', 'birdman', 'werewolf', 'dragonoid', 'frost_dragon', 'magical_beast', 'vampire', 'skeleton', 'zombie', 'dullahan', 'death_knight', 'ghost', 'demon', 'succubus', 'angel', 'fallen_angel', 'insectoid', 'slime', 'brain_eater', 'doppelganger', 'automaton'];
 
 // Where a new character can wake up.

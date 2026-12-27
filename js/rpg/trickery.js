@@ -459,6 +459,7 @@ export const Trickery = {
         return;
       }
       case 'wonder': {
+        if (this.hsDom) this.hsDomEnd('Flowers come up through the ash, and the red moon turns out to have been painted on. (Purgatory ends)');
         this.tkDom = { uid: u.uid, side: u.side, from: this.round, dodge: true };
         for (const v of this.units) this.tkDomMark(v);
         this.emit({ type: 'phase', dom: 'open', uid: u.uid, title: 'Wonderland', sub: u.name, text: `${u.name} opens Wonderland. The Wonder Garden comes down over the whole field: flowers taller than people, everything the wrong size, and the enemy too slow to catch her.` });
@@ -1041,7 +1042,7 @@ export const Trickery = {
       case 'wonder': {
         // her domain: every foe slowed for 5 rounds past resisting, her friends mended and harder to hit,
         // and she slips about the field and sends cards after her blows
-        if (this.tkDom) return 0;
+        if (this.tkDom || (this.hsDom && this.hsDom.side === u.side)) return 0;
         const fs = C.foes.filter((f) => !f.stowed);
         if (!fs.length) return 0;
         const A = { ...ab, tk: null, kind: 'spell', target: 'enemy', power: WL.cardPower, base: WL.cardBase, aoe: 0, dtype: 'arcane' };

@@ -1,4 +1,5 @@
 import {foresight} from './foresight.js';
+import {hellsing} from './hellsing.js';
 import {blueRose} from './blueRose.js';
 import {cityModel} from './erantel.js';
 import {isSwordMember,swords} from './swords.js';
@@ -13,7 +14,7 @@ import { GUN_ARMS, gunArmClassic } from './guns.js';
 import { LONG_GUNS, isGun } from '../data/guns.js';
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
-import { buildFolk, rigFolk, rigTrapTrick, FOLK_S, raceHair, BREW_COL, signatureMesh, clearFolkCache } from './folk.js';
+import { buildFolk, rigFolk, rigTrapTrick, FOLK_S, raceHair, BREW_COL, signatureMesh, heldMesh, clearFolkCache } from './folk.js';
 import { SIGNATURE, SIG_OPTS } from './signature.js';
 import { BODIES, bodyFor } from '../data/bodies.js';
 import { BODY_OPTS, evolvedLook } from './evolve.js';
@@ -107,6 +108,7 @@ export const RACE_LOOK = {
   orc: { skins: [0x6f8250, 0x7a8a5a, 0x5e7046], hairs: [0x1a1a10, 0x2a2a1a], tusks: true, bulky: true, scale: 1.1 },
   lizardman: { skins: [0x4a7a4a, 0x3a6a5a, 0x5a7a3a], hairs: [0x2a4a2a], snout: true, tail: true, scale: 1.06, noHair: true, eyes: 0xe8c020 },
   vampire: { skins: [0xece4e0], hairs: [0xe8d8b0, 0x1a1a1a, 0x8a1a2a], eyes: 0xd0102a },
+  dhampir: { skins: [0xf0e2da, 0xe4d0c4], hairs: [0xe8e6ea, 0x1a1a1a, 0x5a3a1a], eyes: 0xd0102a }, // (this game's own: Hellsing's race)
   skeleton: { skins: [0xdcd4c0], bones: true, noHair: true, eyes: 0xff4030 },
   zombie: { skins: [0x7a8a6a, 0x8a8a70], hairs: [0x3a3020], zombie: true, eyes: 0xc8c860 },
   demon: { skins: [0xa83a3a, 0x7a2a4a, 0x4a2a5a], hairs: [0x1a1010], horns: true, tail: true, eyes: 0xffd040 },
@@ -913,6 +915,22 @@ function sitSkirt(R, seated) {
 }
 // what each of these is carried and swung like
 const HELD_AS = { banner: 'spear', twin_dagger: 'dagger', javelin: 'spear', scythe: 'halberd', orb: 'flask', grimoire: 'flask', revolver: 'pistol', ...Object.fromEntries([...LONG_GUNS].map((k) => [k, 'gun'])) };
+// A long coat split to walk in (render/hellsing.js): four skirts, each hung from the belt. The leg inside one pushes it out
+// before it or behind; at a run they stream; sat down, the front ones lie over the thighs and the back ones behind the seat.
+// In Eclipse Form they lift by themselves.
+function swingFlaps(R, u, t, state, sat, lying, go) {
+  const wild = u.eclipse ? 1 : 0;
+  for (const f of R.flaps) {
+    const leg = (f.s < 0) === (R.armL.parent.position.x < 0) ? R.legL : R.legR, a = leg.rotation.x, i = f.s * 1.3 + (f.back ? 2 : 0);
+    let x = f.back ? Math.max(0, a) * 0.92 + 0.05 + go * 0.3 : Math.min(0, a) * 0.95 - 0.02;
+    if (sat) x = f.back ? (state === 'ride' ? 0.55 : 0.95) : a * 0.93;
+    else if (state === 'kneel') x = f.back ? 0.75 : Math.min(-0.2, a * 0.9);
+    else if (lying) x = f.back ? 0 : -0.05;
+    else x += Math.sin(t * (go ? 9 : 1.6) + i) * (0.02 + go * 0.05) + (wild ? (f.back ? 0.62 : -0.34) + Math.sin(t * 6 + i) * 0.1 : 0);
+    f.g.rotation.x += (x - f.g.rotation.x) * 0.35;
+    f.g.rotation.z = f.s * (0.02 + (wild ? 0.2 + Math.sin(t * 4.3 + i) * 0.06 : 0) + (sat ? 0.05 : go * 0.05));
+  }
+}
 export function animate(model, dt, state, speed = 1) {
   const u = model.userData, R = u.rig;
   if (!R) return;
@@ -1233,6 +1251,8 @@ export function animate(model, dt, state, speed = 1) {
     if (main && !twoGrip) armTurn(R, false, R.rHand.quaternion, aim, aimW);
     if (off && R.twin) armTurn(R, true, R.lHand.quaternion, guard ? parryTurn(_qg, mx) : aim, aimW);
   }
+  // a pistol in each hand: both at the foe, whatever the shoulders are doing (each jumps as it fires, the left a beat after)
+  if (R.twin && wpn === 'pistol' && !calm && !lying && !aim) for (const left of [false, true]) { const h = left ? R.lHand : R.rHand; armTurn(R, left, h.quaternion, _qg.setFromAxisAngle(_ax, act?.type === 'shoot' ? -kick(Math.max(0, act.t / act.dur - (left ? 0.12 : 0))) : 0), 1); }
   if (u.shield && R.lHand && u.spec?.shield !== 'umbrella' && !R.tt) faceShield(R, !lying && (state === 'ready' || state === 'hit' || act), act?.type === 'block' ? 0.1 : 0.4, act ? Math.min(1, dt * 24) : Math.min(1, dt * 10), !!u.spec?.shieldR);
   // both hands on a two-handed weapon in a fight: the left fist closes on the grip below the right
   // (a spear or halberd held at the ready keeps its butt at the right hip; everything else is swung from the middle)
@@ -1242,6 +1262,9 @@ export function animate(model, dt, state, speed = 1) {
   R.hips.position.y -= dip;
   R.body.rotation.z = lean;
   R.head.rotation.x = headX;
+  // lying down, asleep or worse, his hat is over his face
+  if (R.hat) { const [y, z] = R.hat.userData.at; R.hat.rotation.x = lying ? 1.45 : 0; R.hat.position.set(0, lying ? y + 0.3 : y, lying ? z - 0.02 : z); }
+  if (R.flaps) swingFlaps(R, u, t, state, seated || ride, lying, moving ? (state === 'run' ? 1 : 0.5) : 0);
   R.head.rotation.y = state === 'idle' ? Math.sin(t * 0.4) * 0.25 : 0;
   if (u.cape) u.cape.rotation.x = 0.1 + (moving ? 0.25 + Math.sin(t * f) * 0.05 : Math.sin(t * 1.5) * 0.03);
   if (u.tail) u.tail.rotation.y = Math.sin(t * 2.5) * (u.tailSway ?? 0.25);
@@ -1322,6 +1345,9 @@ function plantFeet(R, dip) {
   return down;
 }
 
+// what Hellsing holds when nobody says (a portrait, somebody's memory of him): Betsy
+const HELLSING_ARMS = { weapon: 'shotgun', metal: 'silver', sig: 'betsy', fx: ['holy'], fxTier: 'legend' };
+
 // How the fist turns what it holds, given how the arm is posed (tot*: the arm's whole pitch, shoulder, elbow
 // and torso, so a turn of -tot undoes it). A staff stands on its butt at rest, leans its head at the foe in a fight
 // and is brought down with both hands (poleHand); bows stay upright; a spear stands upright at rest and
@@ -1341,7 +1367,7 @@ function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest, lyin
   if (wpn === 'staff') { if (R.staff && !R.parasol && !swing) return; const q = R.staff ? Math.PI / 2 : 0; wr = swing ? Math.PI / 2 - q : -totR - q; } // (poleHand; the classic people's is built upright in the hand)
   else if (wpn === 'bow') { wr = 0; wl = -totL; }
   else if (wpn === 'spear' || wpn === 'halberd') wr = calm ? -totR - Math.PI / 2 + (poleRest ? 0.03 : 0.12) : swing ? 0 : -totR + 0.1;
-  else if (wpn === 'gun') wr = calm ? -totR - Math.PI / 2 + 0.2 : -totR; // carried muzzle-up; levelled at the foe in a fight
+  else if (wpn === 'gun') wr = calm ? (R.low ? (seated ? -totR + 0.2 : -totR + 0.88) : -totR - Math.PI / 2 + 0.2) : -totR; // carried muzzle-up; levelled at the foe in a fight
   else if (wpn === 'pistol' && !calm) wr = -totR - (type === 'shoot' ? kick(act.t / act.dur) : type === 'jab' ? 0.9 : 0); // aimed straight ahead; the muzzle jumps as it fires
   else if (wpn === 'gatling') wr = -totR; // the Magic Armor's gatling (Rudeus's suits): always levelled straight ahead
   else if (wpn === 'wand' && !calm && !swing) wr = -totR - (type === 'raise' ? 0.9 : type ? 0.12 : 0.4); // its tip at the foe, a little up
@@ -1501,6 +1527,8 @@ export function disposeModel(model) { model.traverse((o) => { if (o.material && 
 
 // Presets for named and generic characters. Returns a model.
 export const PRESETS = {
+  // Hellsing the Revenant, the owner's own guest (render/hellsing.js draws him; this is what else asks about him)
+  hellsing: { race: 'dhampir', sex: 'm', armor: 'cloth', armorCol: 0x1d1a20, weapon: 'shotgun', metal: 'silver', hair: 0xd6d8e0, hairStyle: 2, skin: 0xf0ddd6, scale: 1.09 },
   ainz: { race: 'skeleton', armor: 'robe', armorCol: 0x1c1a28, trim: 0xd6b040, helm: 'mask', weapon: 'staff', metal: 'guild', cape: 0x1c1a28, skin: 0xe8e4da, regalia: true, gloves: 0x4a4652, scale: 1.08 },
   ainz_unmasked: { race: 'skeleton', armor: 'robe', armorCol: 0x1c1a28, trim: 0xd6b040, helm: 'none', weapon: 'staff', metal: 'guild', cape: 0x1c1a28, skin: 0xe8e4da, regalia: true, scale: 1.08 },
   // with the sword and the round shield he is learning to use (game/raid.js)
@@ -1813,6 +1841,8 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
+  // Hellsing (render/hellsing.js): o.weapon, metal, sig, pair, offWeapon … what he has in his hands
+  if (name === 'hellsing') return hellsing(classicHumanoid({ race: 'human', sex: 'm', armor: 'cloth', weapon: 'none' }), PRESETS.hellsing, o.weapon ? o : { ...o, ...HELLSING_ARMS }, Grid, cached, S / 4, heldMesh);
   if (['hekkeran','imina','roberdyck','arche'].includes(name)) {
     const spec=PRESETS[name];
     return foresight(classicHumanoid({race:spec.race,sex:spec.sex,armor:'cloth',weapon:'none'}),name,spec,Grid,cached,S/4);
@@ -1852,7 +1882,7 @@ export function presetModel(name, o = {}) {
     if (DETAILED) { try { return trapTrickOwn(sp); } catch (e) { console.warn('Trap Trick\'s own model failed; she is drawn as a dressed townswoman.', e); } }
     return humanoid(sp);
   }
-  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon' || name === 'platinum_dragon' || name === 'sebas_dragon' || name === 'forest_bear' || name === 'star_beast' || name === 'spirit_stag') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
+  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'purgatory_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon' || name === 'platinum_dragon' || name === 'sebas_dragon' || name === 'forest_bear' || name === 'star_beast' || name === 'spirit_stag') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
   if (name === 'tt_cat') { try { return ttCat(o); } catch (e) { console.warn('Trap Trick\'s cat failed; drawn as a small dark beast.', e); return quadruped('wolf', { color: 0x25222c, scale: 0.5 }); } }
   // Rimuru's friend (data/guests.js): a dragon's body in storm black, gold down its throat and lightning in its eyes; this game's own
   if (name === 'tempest_dragon') return dragonModel({ race: 'frost_dragon', skin: 0x23243a, feature: 0x4a5fc0, ridgeCol: 0x7ea2ff, hornCol: 0xd8c070, eyes: 0xffd24a, horns: 'crown', ...(o.look || {}) }, { scale: 0.85 * (o.scale || o.look?.scale || 1) });

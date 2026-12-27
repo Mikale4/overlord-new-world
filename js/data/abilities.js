@@ -25,6 +25,7 @@ import { FORM_ABILITIES } from './wyrm.js';
 import { KIT_ABILITIES, kitWords, kitLines, OPTIONS, SPARE } from './treekit.js';
 import { readPaws, pawText, PAW_LINES, PAW_OWN } from './paws.js';
 import { GUEST_SKILLS } from './guests.js';
+import { HELLSING_ABILITIES, HELLSING_STATUS_NAMES, HELLSING_STATUS_HELP } from './hellsing.js';
 import { TRICK_ABILITIES, TRICK_STATUS_NAMES, TRICK_STATUS_HELP, longThrows } from './trick.js';
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
@@ -471,6 +472,7 @@ Object.assign(ABILITIES, KIT_ABILITIES); kitWords(TRAITS); // what the class tre
 // the Martial Artist's bare guard grows with that job's own line under the tree (rpg/character.js unarmoredDef)
 if (OVERHAUL) for (const id of ['unarmored', 'stone_stance', 'wind_stance']) ABILITIES[id].desc = ABILITIES[id].desc.replace(/1 for every 3 character levels|a third of your level/, (t) => (t[0] === '1' ? '1 for every 2 levels in the Martial Artist\'s line' : 'half your levels in the Martial Artist\'s line'));
 Object.assign(ABILITIES, TRICK_ABILITIES); // Trap Trick's card magic (data/trick.js, rpg/trickery.js)
+Object.assign(ABILITIES, HELLSING_ABILITIES); // Hellsing's own (data/hellsing.js, rpg/revenant.js)
 Object.assign(ABILITIES, arts);
 for (const [id, x] of Object.entries(TOMB_ABILITIES)) if (!ABILITIES[id]) ABILITIES[id] = x; // the Great Tomb's own, at full strength (data/tombkits.js)
 // The Spiritualist's prayers, chants and passives (data/spiritualist.js; this game's own)
@@ -541,7 +543,7 @@ export const STATUS_NAMES = {
   grounded: 'Grounded', named: 'Being written', summit: 'On the peak', session: 'Court in session', adore: 'Kissed', chiming: 'Chiming', playdead: 'Playing dead',
   decree: 'Decree in force', leaves: 'Leaves', running: 'At full run', tripped: 'Flat on the ground', heated: 'Hammer heating', quenched: 'Quenching', house: 'The house',
   ...UQ_STATUS_NAMES, ...GIFT_STATUS_NAMES,
-  ...TRICK_STATUS_NAMES,
+  ...TRICK_STATUS_NAMES, ...HELLSING_STATUS_NAMES,
   ...TOMB_STATUS_NAMES,
 };
 // Festering (combat.js heal): every heal on a festering unit restores this share of it
@@ -567,7 +569,7 @@ export const STATUS_HELP = {
   chanting: 'chanting and dancing: can move but not act until it lands; stuns, sleep, frost, charm, fear or silence break it',
   grace: 'heals at the start of each of their turns', intercede: 'cannot drop below 1 HP', choir: 'the choir sings on: holy light on foes nearby each turn',
   ...UQ_STATUS_HELP, ...GIFT_STATUS_HELP,
-  ...TRICK_STATUS_HELP,
+  ...TRICK_STATUS_HELP, ...HELLSING_STATUS_HELP,
   ...TOMB_STATUS_HELP,
 };
 

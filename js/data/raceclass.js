@@ -46,7 +46,8 @@ const TREE_FAMILY = { jb_martial: 'monk', jb_ranger: 'hunter', jb_knight: 'marti
   // the guests' own (data/guests.js): Frieren's, Rudeus's and Trap Trick's count with the arcane casters, her cat with the
   // beasts' keepers; what Rimuru grows into is no trade, and never was one
   gb_battle_mage: 'arcane', gb_scholar: 'arcane', gb_theorist: 'arcane', gb_silent_caster: 'arcane', gb_magical_engineer: 'arcane', gb_demon_eyes: 'arcane',
-  gb_magician: 'arcane', gb_arcane_harlequin: 'arcane', gb_phantom_illusionist: 'arcane', cb_cats_paw: 'nature' };
+  gb_magician: 'arcane', gb_arcane_harlequin: 'arcane', gb_phantom_illusionist: 'arcane', cb_cats_paw: 'nature',
+  gb_vampire_hunter: 'hunter', gb_revenant: 'martial', gb_purgatory_wanderer: 'arcane', gb_blood_manipulator: 'arcane', gb_gravebound: 'martial', gb_hellfire_specialist: 'hunter', ga_silver_chemist: 'arcane' };
 if (OVERHAUL) for (const L of [TREE.job, TREE.own, TREE.pet].flatMap((s) => Object.values(s)).filter((l) => TREE_FAMILY[l.id])) { FAMILY[L.id] = TREE_FAMILY[L.id]; for (const [a, w] of L.adv) FAMILY[a] = FAMILY[w] = TREE_FAMILY[a] || TREE_FAMILY[L.id]; }
 export const FAMILY_NAME = { martial: 'Warriors', hunter: 'Rangers', shadow: 'Rogues', divine: 'Priests', arcane: 'Arcane casters', nature: 'Druids', monk: 'Monks' };
 

@@ -352,6 +352,17 @@ const CLOSED = {
       warbeast: { n: 'Warbeast', s: [13, 0, 4, 0.65], gm: { str: 0.55, con: 0.4 }, was: ['warbeast'], d: 'A magical beast trained to war: claws, fangs and tail turned on whatever stands in front of it.',
         wake: { elder_beast: { n: 'Elder Beast', s: [17, 4, 4, 0.75], gm: { str: 0.6, con: 0.5, wis: 0.35 }, was: ['elder_beast'], d: 'A beast of centuries: the lesser creatures of its wood give way when it roars.' } } },
     } },
+  // Hellsing the Revenant's own blood (data/guests.js): three ways to go, for the two halves of him and for the work
+  dhampir: { n: 'Dhampir', s: [9, 3, 3, 0.55], g: { dex: 0.35, str: 0.3, con: 0.15, cha: 0.1 }, was: [],
+    d: 'Half of it wants the throat, and half of it holds the first half back. Both are very quick.',
+    adv: {
+      daywalker: { n: 'Daywalker', s: [10, 4, 3, 0.55], g: { con: 0.4, wis: 0.35, str: 0.15 }, was: [], d: 'He goes out at noon, on purpose, and stands in it. It hurts less every year.',
+        wake: { child_dawn: { n: 'Child of the Dawn', s: [14, 6, 3, 0.7], g: { con: 0.6, wis: 0.6, str: 0.2 }, was: [], d: 'It came up over the hill, and for once it did not mind him. He is stupidly proud of his shadow.' } } },
+      half_blood: { n: 'Half-Blood Noble', s: [9, 5, 2, 0.55], g: { cha: 0.4, int: 0.3, str: 0.2 }, was: [], d: 'The ring, the voice, the way that he stands in a doorway: all of it was his father\'s, and all of it still works.',
+        wake: { scarlet_heir: { n: 'Scarlet Heir', s: [12, 8, 2, 0.7], g: { cha: 0.6, int: 0.5, str: 0.3 }, was: [], d: 'There is a crown, and it is his. It is in a hatbox, at the bottom of a lake.' } } },
+      night_huntsman: { n: 'Night Huntsman', s: [10, 1, 5, 0.65], g: { dex: 0.5, str: 0.3, con: 0.1 }, was: [], d: 'Nose to the wind and low to the ground. You had thought that it was a dog.',
+        wake: { immortal_huntsman: { n: 'Immortal Huntsman', s: [14, 2, 6, 0.8], g: { dex: 0.75, str: 0.5, con: 0.2 }, was: [], d: 'He has outlived the deer, and the forest, and the man who owned them both. The hunt goes on.' } } },
+    } },
 };
 
 const grants = (step) => Object.fromEntries(SLOTS_AT[step].map((l, i) => [l, [`s${i + 1}`]]));

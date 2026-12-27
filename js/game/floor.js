@@ -318,7 +318,7 @@ export class TombFloor extends Household {
         if (why) return this.menu(id, e, '"Not now."');
         asked[x.id] = day;
         this.chat(e, p.name, x.ask, [
-          { label: x.word ? 'I will tell them.' : 'I will take it.', fn: () => { g.acceptQuest(errandQuest(S, x, p, to)); this.menu(id, e, `"Good." (${x.word ? 'Carry the word' : `Carry ${x.what}`} to ${errandName(to)}, on ${FLOOR_DEFS[x.toFloor].name}, within ${ERRAND_DAYS} days.)`); } },
+          { label: x.word ? 'I will tell them.' : 'I will take it.', fn: () => { g.acceptQuest(errandQuest(S, x, p, to)); this.menu(id, e, `"Good." (${x.word ? 'Carry the word' : `Carry ${x.what}`} to ${errandName(to)}, on ${FLOOR_DEFS[x.toFloor].name}, within ${ERRAND_DAYS} days. It earns you ${x.favor} favour with the Tomb. If it is late, you lose ${x.favor}.)`); } },
           { label: 'Not today.', fn: () => this.menu(id, e, '"Another time, then."') },
         ]);
       } });

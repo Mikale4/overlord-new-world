@@ -27,6 +27,7 @@ import { CALLED, buildCalled, animateCalled } from './called_models.js';
 import { umbrella as ttUmbrellaMesh } from './ttprops.js';
 import { ttUpdate } from './ttacts.js';
 import { buildHorror } from './horror.js';
+import { hellgate, animateGate, disposeGate } from './hellgate.js';
 import { GREY_LOOKS, GREY_SCALE, GREY_COL } from './greyvox.js';
 
 const S = 0.0625; // voxel size in metres
@@ -996,6 +997,7 @@ export function animate(model, dt, state, speed = 1) {
   if (R.kind === 'called') { animateCalled(R, t, dt, state, act); return; }
   if (R.kind === 'static') { R.body.rotation.y = Math.sin(t * 0.3) * 0.2; return; }
   if (R.kind === 'prop') { if (R.spin && state !== 'dead') { R.body.rotation.y = t * 0.8; R.body.position.y = R.hover + Math.sin(t * 2) * 0.08; } else if (state === 'dead') R.body.position.y = Math.max(0, R.body.position.y - dt * 2); return; } // a guardian's bell, keg, beacon, scarecrow or crown
+  if (R.kind === 'gate') { animateGate(model, R, t, dt); return; }
   if (R.kind === 'horror') { animateHorror(R, t, dt, state, act); return; }
   const lying = state === 'dead' || state === 'sleep';
   const tgtRot = lying && R.kind !== 'quad' ? -Math.PI / 2 : 0;
@@ -1560,7 +1562,9 @@ export function setGlow(model, r, g, b) { model.userData.glow = [r, g, b]; for (
 export function setFaded(model, on) {
   for (const m of matsOf(model)) { const base = m.userData.opacity ?? 1; m.transparent = on || base < 1; m.opacity = base * (on ? 0.35 : 1); m.needsUpdate = true; }
 }
-export function disposeModel(model) { model.traverse((o) => { if (o.material && o.material !== shadowMat && o.material.dispose && !o.geometry?.isSharedVoxel) { /* geometries are cached and shared */ } }); for (const m of matsOf(model)) m.dispose(); for (const g of model.userData.farGeos || []) g.dispose(); for (const m of model.userData.farMats || []) m.dispose(); }
+export function disposeModel(model) {
+  if (model.userData.rig?.kind === 'gate') { disposeGate(model); return; }
+  model.traverse((o) => { if (o.material && o.material !== shadowMat && o.material.dispose && !o.geometry?.isSharedVoxel) { /* geometries are cached and shared */ } }); for (const m of matsOf(model)) m.dispose(); for (const g of model.userData.farGeos || []) g.dispose(); for (const m of model.userData.farMats || []) m.dispose(); }
 
 // Presets for named and generic characters. Returns a model.
 export const PRESETS = {
@@ -1926,6 +1930,7 @@ export function presetModel(name, o = {}) {
   if (CALLED.includes(name)) return called(name, o);
   if (name === 'horror') return horror(o.scale || 6);
   if (FIELD_PROPS[name]) return fieldProp(name);
+  if (name === 'prop_hellgate') return hellgate();
   const p = PRESETS[name] || PRESETS.bandit;
   const m = humanoid(randomLook(o.seed || name, o.look?.race || p.race, { ...p, ...o.look }));
   return m;

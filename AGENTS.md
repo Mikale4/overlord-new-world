@@ -127,6 +127,18 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **First meeting with Hellsing: out of a portal from Purgatory (#434).** The owner: "When the player first meets Hellsing, the cutscene
+  should be Helling stepping out of a portal from Purgatory and a monster tries to escape Purgatory, but he shoots that monster back
+  into the portal and then the portal disappears." js/render/hellgate.js is the gate (model `prop_hellgate`; the picture through it is
+  one ray-marched shader, `gateHalf` is the same edge in JS and GLSL; `throughGate` clips whoever is half way in and adds a dark twin
+  seen only through the hole, `leaveGate` gives the materials back). New scene step `gate` (js/cine/format.js, player.js). The scene and
+  `gateWay` (where it can be played: room for the gate and clear sight for the cameras, up to 4 m from him) in js/cine/scenes/hunter.js.
+  `e.unseen` hides him everywhere until then. Same length wherever it is played: co-op relies on that. Also mended: a guest working in
+  Feo Jera stood on the mountain over the cavern (entities.js npcTarget), and the demo duel in demo.js could only end one way.
+- **Late quests fail (#433).** The owner: "They should fail. You lose favor with the tomb when you fail their errands." All the rules and
+  numbers in js/sim/dues.js; `Game.checkDeadlines` runs hourly; `S.dues` marks a save whose old quests had their days given back.
+- **Seven class names (#432).** Nightshade Physician, Brimstone Duelist, Infernal Bombardier, Reaper of Endless Dusk, Riftcaller, Stygian
+  Oarsman, Grim Confessor (ids unchanged). **Rule: no two names within one class may share a word.**
 - **Three Legends and a World weapon for each of the six new kinds of gun (#429, #272).** The owner's rule: "3 legendary weapons for
   every type of weapon, and 1 world weapon of every type of weapon", the World ones "hidden behind bosses", level 90. Records,
   powers, guardians, sites, shelves and drops in js/data/gunlegends.js (joined onto data/legends.js, bosses.js and abilities.js only

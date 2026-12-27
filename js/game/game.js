@@ -35,6 +35,7 @@ import { buildRoster, remember, scheduleFor, GOODWILL, ROLE_INFO } from '../sim/
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import * as KT from '../sim/contracts.js';
+import * as DU from '../sim/dues.js';
 import { runDirector, resolveEvent, outcome, dueSoon, clemInStory, FORESIGHT, GAZEF_HOME, EVENT_BY_ID } from '../sim/director.js';
 import { Live } from './live.js';
 import { SCAR as TOB_SCAR } from '../sim/tobscar.js';
@@ -540,7 +541,7 @@ export class Game {
       board: [], quests: [], questsDone: [], takenLog: [], rank: 'none', rankPts: 0, rumors: [], heard: {}, chronicle: [], journal: [],
       arcsDone: {}, cleared: {}, locKilled: {}, room: null, house: null, houseChest: [], guild: null, discovered: {}, visited: {}, lantern: false,
       stats: { battles: 0, won: 0, kills: 0, fled: 0, crimes: 0, quests: 0 }, lastDay: 0, lastHour: 7, crimes: [], learnedRecipes: [],
-      shopStock: {}, gave: {}, scenesSeen: {}, dead: false, made: {},
+      shopStock: {}, gave: {}, scenesSeen: {}, dead: false, made: {}, dues: 1,
     };
     this.S = S;
     // the world's difficulty (rpg/difficulty.js), chosen at its making; one you join is the host's (CS.applyWhole below)
@@ -926,6 +927,7 @@ export class Game {
     }
     this.keepOld(S);
     if (S.quests) S.quests = KT.reconcileHunts(S.quests);
+    if (S.quests && S.journal) { const more = DU.begin(S); if (more.length) S.journal.push({ t: S.t, important: true, text: `Quests now fail when they are late. Those in your log have all of their days again, from today: ${more.map((q) => q.title).join(', ')}.` }); }
     LAW.tidy(S); // (no price on your head where nobody would collect it: rpg/law.js)
     NZ.soundOrders(S); // (Lupusregina's old orders to watch a place, now to sound it out: rpg/nazarick.js)
     INV.leftTomb(S); // a game is never saved inside the Tomb: whoever forced their way in is out of it again
@@ -1523,7 +1525,7 @@ export class Game {
     if(rc && S.npcs.rimuru && !rc.waitAt && S.npcs.rimuru.inParty) {
       appearance(S.npcs.rimuru,rc,rc.preferHuman ?? (hour>=7 && hour<19));
     }
-    this.checkDeadlines((q) => q.hsRace || q.kind === 'mission'); // a race with Hellsing, and the days someone gave you their time for (nothing else runs out)
+    this.checkDeadlines(); // what was due and is not done (sim/dues.js)
     this.fallCheck();
     this.wteams?.hourly(); // the teams of the road: their doings, prices on the evil ones, a hire run out (game/wteams.js)
     this.careersHourly();
@@ -7048,6 +7050,7 @@ export class Game {
       return;
     }
     if (q.scale && !q.scaled) { KT.fixLevel(q, this.partyLevel()); this.journal(`"${q.title}" is set to your party: level ${q.lvl}, for ${fmtCoins(q.reward.coin || 0)} and ${q.reward.pts || 0} guild points.`); }
+    DU.start(q, S.t); // (a request's days are counted from now)
     q.state = 'active'; q.accepted = S.t;
     S.board = S.board.filter((x) => x !== q);
     if (!S.quests.includes(q)) S.quests.push(q);
@@ -7106,8 +7109,39 @@ export class Game {
     }
     this.journal(`Quest complete: ${q.title}. Reward: ${[R.coin || !(R.pts || R.favor) ? fmtCoins(R.coin || 0) : null, R.pts ? `${R.pts} guild points` : null, R.favor ? `+${R.favor} favour with the Tomb` : null].filter(Boolean).join(', ')}.`, true);
   }
-  failQuest(q, why) { const S = this.S; q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q); this.journal(`Quest failed: ${q.title}. ${why || ''}`); if (q.hs) { HU.hunterFailed(this, q); return; } if (q.kind === 'mission') { MIS.failed(this, q); return; } if (q.team && S.teamUp?.q === q.id) this.teamUpEnd('failed'); if (q.kind === 'errand') { NZ.naz(S).favor = Math.max(0, NZ.naz(S).favor - 2); this.journal(`${q.giverName.replace(/^the /, 'The ')} will hear of it (-2 favour with the Tomb).`); } if (q.naz === 'servant') { if (NZ.orderFailed(S) === 'dismissed') this.scenes.nazarickDismissed?.(); } else if (q.naz === 'enemy') { /* the resistance shrugs: there is always more work */ } else if (q.military) { if (S.service?.army === q.military) S.service.merit = Math.max(0, S.service.merit - 3); } else this.factionRep('guild', -2); }
-  checkDeadlines(which = () => true) { const S = this.S; for (const q of [...S.quests]) if (q.deadline && S.t > q.deadline && q.state === 'active' && which(q)) this.failQuest(q, 'The deadline passed.'); }
+  // A quest lost: too late, given up, or taken from you. What it costs is told in the same breath (sim/dues.js failCost).
+  failQuest(q, why, loud = false) {
+    const S = this.S, cost = DU.failCost(S, q);
+    q.state = 'failed';
+    S.quests = S.quests.filter((x) => x !== q);
+    let back = 0; // what you were handed for it goes back
+    for (const [id, n] of q.give || []) { const k = Math.min(n, CH.invCount(S.inv, id)); if (k > 0 && CH.invRemove(S.inv, id, k)) back += k; }
+    this.journal(`Quest failed: ${q.title}. ${why || ''}${cost ? ` (${cost}.)` : ''}${back ? ' What you were given for it goes back.' : ''}`, loud);
+    if (q.hs) { HU.hunterFailed(this, q); return; }
+    if (q.kind === 'mission') { MIS.failed(this, q); return; }
+    if (q.team && S.teamUp?.q === q.id) this.teamUpEnd('failed');
+    if (q.kind === 'errand') { // as much as it would have earned you
+      const N = NZ.naz(S);
+      N.favor = Math.max(0, N.favor - (q.reward?.favor || 2));
+      this.journal(`${(q.giverName || 'The Tomb').replace(/^the /, 'The ')} will hear of it.`);
+    } else if (q.naz === 'servant') { if (NZ.orderFailed(S) === 'dismissed') this.scenes.nazarickDismissed?.(); }
+    else if (q.naz === 'enemy') { /* the resistance shrugs: there is always more work */ }
+    else if (q.military) { if (S.service?.army === q.military) S.service.merit = Math.max(0, S.service.merit - DU.MERIT_COST); }
+    else if (q.giver === 'guild') this.factionRep('guild', -DU.GUILD_COST);
+  }
+  // Every hour: what was due and is not done has failed (sim/dues.js); what is due soon is said once the day before,
+  // and once on the day.
+  checkDeadlines() {
+    const S = this.S, more = DU.begin(S), gap = DU.giveBack(S), ctx = this.questCtx();
+    if (more.length) this.journal(`Quests now fail when they are late. Those in your log have all of their days again, from today: ${more.map((q) => q.title).join(', ')}.`, true);
+    if (gap && S.quests.some((q) => q.deadline)) this.journal('The time you were away is not counted against your quests.');
+    for (const q of [...S.quests]) {
+      if (q.state !== 'active' || !q.deadline || (Q.questReady(q, ctx) && !DU.toTheMinute(q))) continue; // (done in time: it waits for you to report it)
+      if (DU.late(q, S.t)) { this.failQuest(q, 'It was not done in time.', true); continue; }
+      const w = DU.warning(S, q);
+      if (w) this.journal(w, true);
+    }
+  }
   promote(force) {
     const S = this.S;
     const i = SOC.rankIndex(S.rank);

@@ -361,7 +361,7 @@ const CLOSED = {
       half_blood: { n: 'Half-Blood Noble', s: [9, 5, 2, 0.55], g: { cha: 0.4, int: 0.3, str: 0.2 }, was: [], d: 'The ring, the voice, the way that he stands in a doorway: all of it was his father\'s, and all of it still works.',
         wake: { scarlet_heir: { n: 'Scarlet Heir', s: [12, 8, 2, 0.7], g: { cha: 0.6, int: 0.5, str: 0.3 }, was: [], d: 'There is a crown, and it is his. It is in a hatbox, at the bottom of a lake.' } } },
       night_huntsman: { n: 'Night Huntsman', s: [10, 1, 5, 0.65], g: { dex: 0.5, str: 0.3, con: 0.1 }, was: [], d: 'Nose to the wind and low to the ground. You had thought that it was a dog.',
-        wake: { immortal_huntsman: { n: 'Immortal Huntsman', s: [14, 2, 6, 0.8], g: { dex: 0.75, str: 0.5, con: 0.2 }, was: [], d: 'He has outlived the deer, and the forest, and the man who owned them both. The hunt goes on.' } } },
+        wake: { immortal_huntsman: { n: 'Reaper of Endless Dusk', s: [14, 2, 6, 0.8], g: { dex: 0.75, str: 0.5, con: 0.2 }, was: [], d: 'He has outlived the deer, and the forest, and the man who owned them both. The sun has been going down on you for some time now.' } } },
     } },
 };
 

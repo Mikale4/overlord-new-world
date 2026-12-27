@@ -10,6 +10,7 @@
 // a new type (with format.js registerStep for its parameters) without touching the player.
 import { THREE } from '../render/renderer.js';
 import { presetModel, animate, playAction, flash, setGlow, disposeModel } from '../render/models.js';
+import { isGate, setGate, throughGate, leaveGate, beyondGate } from '../render/hellgate.js';
 import { VFX } from '../render/vfx.js';
 import { WARP, warpShape, warpOutFx, warpInFx } from '../render/warp.js';
 import { modelForNPC } from '../game/entities.js';
@@ -83,7 +84,8 @@ export class CinemaPlayer {
     this.actors = {};
     this.eye = V(); this.look = V(); this.fov = 50;
     this.floats = [];
-    this.baseY = this.world.surfaceY(Math.floor(this.origin.x), Math.floor(this.origin.z)) ?? 30;
+    // (an origin with a height of its own: under a roof of rock, say, and not on top of it)
+    this.baseY = (this.origin.y != null ? this.world.surfaceY(Math.floor(this.origin.x), Math.floor(this.origin.z), this.origin.y, 4, 4) : null) ?? this.world.surfaceY(Math.floor(this.origin.x), Math.floor(this.origin.z)) ?? 30;
     this.dom();
     this.reset();
   }
@@ -98,7 +100,7 @@ export class CinemaPlayer {
     this.vars = { ...this.c.vars };
     this.light = 1; this.lightFrom = 1; this.fade = 0; this.fadeFrom = 0; this.flash = 0; this.flashCol = '#ffffff'; this.shake = 0;
     this.mood = null; this.env = this.c.env ? { ...this.c.env } : null;
-    this.shot = null; this.shotFrom = null; this.terrainV = 0;
+    this.shot = null; this.shotFrom = null; this.terrainV = 0; this.gates = {};
     this.caption(null); this.titleCard(null);
     for (const f of this.floats) f.el.remove();
     this.floats = [];
@@ -124,8 +126,11 @@ export class CinemaPlayer {
     if (spec.color != null) { const c = new THREE.Color(toColor(spec.color)); setGlow(model, c.r * 0.35, c.g * 0.35, c.b * 0.35); }
     this.actors[k] = a;
     this.place(a);
+    this.passGates(k);
     return a;
   }
+  // the gates now open (the step `gate`), and who can be half way in each: also somebody who only comes into the scene later
+  passGates(k) { for (const [gk, keys] of Object.entries(this.gates || {})) { const G = this.actors[gk]?.model; if (keys.includes(k) && this.actors[k] && isGate(G)) throughGate(G, this.actors[k].model); } }
   dropModel(a) { this.g.r.scene.remove(a.model); disposeModel(a.model); }
   swapModel(a, id, look) {
     const m = this.makeModel(id, look, a.spec.seed);
@@ -735,6 +740,26 @@ R('build', {
     s.placed = n;
   },
   end(P, s, quick) { RUNTIME.build.tick(P, s, 1, true); s.placed = 0; s.rumble = false; void quick; },
+});
+// a gate somebody can walk out of (render/hellgate.js)
+R('gate', {
+  start(P, s) {
+    const a = A(P, s.who); if (!isGate(a?.model)) return;
+    s.from = a.model.userData.rig.open; P.g.r.gl && (P.g.r.gl.localClippingEnabled = true);
+    P.place(a); animate(a.model, 0, 'idle');
+    if (s.through) { P.gates[s.who] = s.through; for (const k of s.through) P.passGates(k); }
+  },
+  tick(P, s, k) { const a = A(P, s.who); if (isGate(a?.model)) setGate(a.model, (s.from ?? 0) + (s.open - (s.from ?? 0)) * (s.open < (s.from ?? 0) ? k * k : ease(k))); },
+  end(P, s) {
+    const a = A(P, s.who); if (!isGate(a?.model)) return;
+    setGate(a.model, s.open); if (s.open > 0) return;
+    delete P.gates[s.who];
+    for (const x of [...a.model.userData.rig.inside]) {
+      const o = Object.values(P.actors).find((q) => q.model === x.model);
+      if (o && beyondGate(a.model, P.origin.x + o.x, P.origin.z + o.z)) { o.hidden = true; o.model.visible = false; }
+      leaveGate(a.model, x.model);
+    }
+  },
 });
 R('light', {
   start(P, s, quick) { s.from = P.light; if (s.flash && !quick) { P.flash = s.flash; P.flashCol = '#' + toColor(s.color, 0xffffff).toString(16).padStart(6, '0'); P.g.r.flash = Math.max(P.g.r.flash || 0, Math.min(1, s.flash)); } },

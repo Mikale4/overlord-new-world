@@ -1,4 +1,5 @@
 import {isSwordMember} from '../render/swords.js';
+import { FEO } from '../world/dwarfcity.js';
 import {greyratLook} from '../data/greyrat.js';
 // Things that move in the world: embodied NPCs following their routines, monster packs, companions.
 import { brainOnHill } from '../sim/mentorhomes.js';
@@ -281,7 +282,9 @@ export class Entities {
     const his = hunterTarget(this.g, n); if (his) return his; // Hellsing, at the work you are sharing (game/hunter.js)
     if (n.traveler && n.route) {
       const {x,z,queue}=n.route;
-      return {x,z:!this.g.city && !this.g.tomb && carneWell(x,z) ? PLACES.carne.z+3 : z,loose:true,act:queue?.length?'idle':'wander'};
+      // (in the dwarves' cavern: on its floor, not on the mountain over it)
+      const under=this.g.city && !this.g.tomb && this.g.world.gen.underground?.(x,z);
+      return {x,...(under?{y:this.g.world.surfaceY(x,z,FEO.base+1,10,10)??undefined}:{}),z:!this.g.city && !this.g.tomb && carneWell(x,z) ? PLACES.carne.z+3 : z,loose:true,act:queue?.length?'idle':'wander'};
     }
     const sc = scheduleFor(n, hour, day, this.g.S.flags);
     if (!sc.anchor) return null;
@@ -475,7 +478,7 @@ export class Entities {
     const R = SEP_R, w = this.g.world, near = [];
     for (const e of this.list) {
       if (e.kind !== 'npc' && e.kind !== 'comp' && e.kind !== 'clerk') continue;
-      if (e.battleHidden || e.sceneHidden) continue;
+      if (e.battleHidden || e.sceneHidden || e.unseen) continue;
       const p = e.body.pos;
       if (Math.abs(p.x - P.x) < 40 && Math.abs(p.z - P.z) < 40) near.push(e);
     }
@@ -1284,7 +1287,7 @@ export class Entities {
     for (const e of this.list) {
       if (e.model.userData.solutionDress !== undefined) this.syncSolution(e);
       const dist = Math.hypot(e.body.pos.x - V.x, e.body.pos.z - V.z), m = e.model;
-      const show = dist < Q.drawPeople && !e.battleHidden && !e.sceneHidden;
+      const show = dist < Q.drawPeople && !e.battleHidden && !e.sceneHidden && !e.unseen;
       m.visible = show; m.matrixWorldAutoUpdate = show;
       if (!show) { this.clearHunt(e); continue; }
       m.position.set(e.body.pos.x, e.body.pos.y, e.body.pos.z);
@@ -1300,7 +1303,7 @@ export class Entities {
   nearestTalkable(P, yaw) {
     let best = null, bs = 1e9;
     for (const e of this.list) {
-      if (!e.talkable && e.kind !== 'monster') continue;
+      if ((!e.talkable && e.kind !== 'monster') || e.unseen) continue; // (unseen: somebody you are still to meet, cine/scenes/hunter.js)
       // something long (a coach and its team) is reached from anywhere along it: measured from its middle (e.reachMid ahead of its origin; not e.mid, which is a monster's id)
       const m = e.reachMid || 0;
       const dx = e.body.pos.x + (m && Math.sin(e.yaw) * m) - P.x, dz = e.body.pos.z + (m && Math.cos(e.yaw) * m) - P.z, d = Math.hypot(dx, dz);
@@ -1318,7 +1321,7 @@ export class Entities {
   witnesses(x, y, z, r = 12, exclude) {
     const out = [];
     for (const e of this.list) {
-      if (e.kind !== 'npc' || e.state === 'sleep' || e.npcId === exclude) continue;
+      if (e.kind !== 'npc' || e.state === 'sleep' || e.npcId === exclude || e.unseen) continue;
       const d = Math.hypot(e.body.pos.x - x, e.body.pos.z - z);
       if (d > r || Math.abs(e.body.pos.y - y) > 4) continue;
       const hit = this.g.world.raycast(e.body.pos.x, e.body.pos.y + 1.5, e.body.pos.z, (x - e.body.pos.x) / d, (y + 1 - e.body.pos.y - 1.5) / d, (z - e.body.pos.z) / d, d - 0.5);

@@ -582,15 +582,15 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   advancements from one of them, one true awakening of his own, apart from the generic and the race's.
     | Base (15) | Advancement (10) → true awakening (5) |
     |---|---|
-    | Vampire Hunter | Silver Executioner → Dawnbringer; Chainbearer → Warden of Penance; Silver Chemist → Doctor of the Dead |
+    | Vampire Hunter | Silver Executioner → Dawnbringer; Chainbearer → Warden of Penance; Nightshade Physician → Doctor of the Dead |
     | Revenant | Deathless → He Who Returns; Vengeful Shade → Wrath Returned; Iron Corpse → The Unkillable |
-    | Purgatory Wanderer | Gatekeeper → Keeper of the Black Gate; Soul Ferryman → Ferryman of the Damned; Sin Eater → Seven Sins |
+    | Purgatory Wanderer | Riftcaller → Keeper of the Black Gate; Stygian Oarsman → Ferryman of the Damned; Grim Confessor → Seven Sins |
     | Blood Manipulator | Blood Armorer → Crimson Arsenal; Haemomancer → Sovereign of Blood; Blood Drinker → Red Thirst |
     | Gravebound | Gravedigger → Lord of the Boneyard; Coffin Bearer → The Last Pallbearer; Bell Toller → The Final Toll |
-    | Hellfire Specialist | Gravefire Gunslinger → Gunslinger of the Abyss; Hellmouth Gunner → Mouth of Hell; Cinder Marksman → Eye of Judgment |
-    | Dhampir (race) | Daywalker → Child of the Dawn; Half-Blood Noble → Scarlet Heir; Night Huntsman → Immortal Huntsman |
-  The road he takes by himself: Vampire Hunter 15, Dhampir 15, Hellfire Specialist 15, Purgatory Wanderer 15, Hellmouth Gunner 10 (level 70,
-  as he is met), then Mouth of Hell 5, Night Huntsman 10, Immortal Huntsman 5, Revenant 10.
+    | Hellfire Specialist | Brimstone Duelist → Gunslinger of the Abyss; Infernal Bombardier → Mouth of Hell; Cinder Marksman → Eye of Judgment |
+    | Dhampir (race) | Daywalker → Child of the Dawn; Half-Blood Noble → Scarlet Heir; Night Huntsman → Reaper of Endless Dusk |
+  The road he takes by himself: Vampire Hunter 15, Dhampir 15, Hellfire Specialist 15, Purgatory Wanderer 15, Infernal Bombardier 10 (level 70,
+  as he is met), then Mouth of Hell 5, Night Huntsman 10, Reaper of Endless Dusk 5, Revenant 10.
 - Every build below is 100 (Hamsuke, with two roads to choose from, can take any 100 of 145): the race line 15 + 10 + 5, the job line 15 + 10 + 10 + 5, and two more bases of 15. (All approved.)
   Hamsuke's and Zenberu's race lines use the names their races' classes have today, at the new sizes; Imina, half elf, takes the Elf line.
   | Who | Race line | Job line | Other bases |

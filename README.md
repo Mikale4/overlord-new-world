@@ -194,6 +194,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   while it is being dug); a tap shows what it does and takes, with Dig it out and Hire hands.
 - **Quests**: each quest shows its title, who gave it, when it is due, how far along it is, where to go and any race
   against another team; tap the title to read the request itself. Abandon is a small button in the corner.
+- **A quest that is late fails** (js/sim/dues.js). A quest with a due date can be done until the end of that day; you are
+  told the day before and on the day itself, and the card and the panel under the clock show it in red. After that it
+  leaves your log. A guild request costs 2 standing with the Adventurers' Guild; an errand for the Tomb costs as much
+  favour as it would have earned (3 to 5); one of Lupusregina's orders costs 12 and counts among the three failures she
+  allows; an army order costs 3 merit. Giving one up costs the same. **Work that is done and only has to be reported never
+  fails.** Goods handed to you for a delivery go back. Requests from people you know have no due date. The days of a guild
+  request start when you take it. In an online world, time that passed while you were away is not counted. Quests that were
+  already late in an older save had their days given back once.
 - One right-click does one thing: with a card open it closes the card, and the page stays.
 
 **Menus keep your place**
@@ -4781,7 +4789,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **How it works:** ask "Is there anything I can carry for you?"; the errand goes in your quest log, due in three
     days. You hand it over in person, so the person has to be on their floor at that hour. One at a time; each
     asker at most once a day; nobody sends you to a floor you may not enter.
-  - **What it earns:** 3 to 5 favour with the Tomb. One you let lapse costs 2.
+  - **What it earns:** 3 to 5 favour with the Tomb. One that is late, or given up, costs as much as it would have
+    earned.
   - **What is this game's own:** all of it. Only the Tomb's own residents and its unnamed servants ask or are asked.
 - **The Guardians' orders** (`js/data/named_days.js`). Every Floor Guardian (Albedo, Shalltear, Gargantua, Cocytus,
   Aura, Mare, Demiurge, Victim, Pandora's Actor), and the four servants the master sends out into the world (Sebas,
@@ -5975,6 +5984,12 @@ and 20 trust. At 30 trust invite him along. Only Rudeus can pilot armor. He take
 whatever preys on people. He is met at level 70, belongs to nobody, and has his own box at character creation and in the
 online settings, like the other guests. A world made before him gets him the next time it is loaded.
 
+- **How you first meet him** (js/cine/scenes/hunter.js, js/render/hellgate.js). Until then nobody sees him: he is not drawn,
+  not on the map and not in your fights. Come within 13 metres of him, in the borderlands or a city he is working in, and
+  the air tears open. Through the tear you see Purgatory: its red moon, its cathedral, its queue of the dead. He walks out
+  of it, and a brute with a bell for a head tries to climb out after him. One shot puts it back in the doorway, the second
+  through it, and the tear snaps shut. He turns round and speaks to you. The gate stands wherever there is room for it and
+  a clear view; in a cramped street it waits until you are somewhere better.
 - **His life goes on whether or not you are there** (js/sim/hellsing.js, an hour at a time, all in the save). He walks from
   town to town, hears of something (24 cases: disappearances, contracts, old ruins, and five in other lands), asks about it,
   goes out and settles it. He earns money, finds things, becomes better known and gains levels. Sometimes he loses, and

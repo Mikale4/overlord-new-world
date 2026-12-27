@@ -107,8 +107,9 @@ test('killed, he is back within three days where he fell, and the flag of his de
   n.trust = 20; g.setFlag('dead.hellsing', 1); g.npcDie('hellsing', 'Killed by Mihe');
   assert.equal(n.alive, false); assert.equal(n.trust, -50);
   assert.match(HS.hsWhere(S, n), /dead/);
-  g.advanceTime(4 * DAY);
-  assert.ok(n.alive && !n.grave && n.traveler); assert.equal(n.deaths, 1); assert.ok(!S.flags['dead.hellsing']);
+  // (looked at every hour: once up he goes back to work, and could be killed again)
+  let h = 0; while (!n.alive && h < 74) { g.advanceTime(HOUR); h++; }
+  assert.ok(h >= 24 && h < 74, `${h} hours`); assert.ok(n.alive && !n.grave && n.traveler); assert.equal(n.deaths, 1); assert.ok(!S.flags['dead.hellsing']);
   assert.ok(HU.isFoe(S, n), 'and he has not forgotten');
 });
 

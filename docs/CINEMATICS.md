@@ -431,6 +431,13 @@ The validator knows all of these, so a typo is reported with a suggestion.
 { "do": "light", "dim": 1, "flash": 0.9, "color": "#ffffff", "dur": 0.4 }
 ```
 
+**`gate`**: a gate that stands in the scene (an actor whose model is `prop_hellgate`: a tear in the air, with Purgatory seen through it) opens or shuts. `who`, `open` (0 shut to 1 wide), `through?` (the actors who go through it: they are cut off where it stands, and what is still past it is seen only through the hole, dark at first and clearer as it comes nearer). The gate faces the way its actor does. When it is shut, whoever is still past it is gone. An `origin` may carry a `y`: then the scene is played on the floor at about that height (inside a cavern, say), not on the highest ground.
+
+```js
+{ "do": "gate", "who": "gate", "open": 1, "through": ["him", "beast"], "dur": 1.6 }
+{ "do": "gate", "who": "gate", "open": 0, "dur": 0.6 }
+```
+
 **`shake`**: `amount?`. **`sound`**: `name` (the game's sound names: `explode slam aura cast release summon thunder …`), `at?`, `dtype?`. **`music`**: `mood` (`title day night town battle boss nazarick throne none`; `none` gives back the world's own).
 
 ```js

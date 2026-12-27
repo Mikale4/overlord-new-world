@@ -16,6 +16,7 @@ import { CLASSES } from '../data/classes.js';
 import { ROLE_INFO, remember, attitude, scheduleFor, resolveAnchor, withTrust } from '../sim/npcs.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
+import * as DU from '../sim/dues.js';
 import { unitFromMonster, unitFromChar } from '../rpg/combat.js';
 import { dayOf, hourOf, HOUR, DAY, fmtDate, fmtClock } from '../sim/time.js';
 import { PLACES } from '../world/geo.js';
@@ -1067,7 +1068,7 @@ function nazOptions(g, n, ent, opts) {
     if (N.stance === 'servant') {
       const q = NZ.activeOrder(S, 'servant');
       if (!q) opts.push({ label: 'Do you have orders for me?', fn: () => nazOrderMenu(g, n, ent) });
-      else opts.push({ label: `About my orders: ${q.title}`, fn: () => ({ who: n.name, text: `"${q.desc}"\n\nDue by ${fmtDate(q.deadline)}.${q.kind === 'sound' ? ` People talked with there: ${q.progress}/${q.target.n}${q.target.met?.length ? ` (${q.target.met.map((id) => S.npcs[id]?.name || id).join(', ')})` : ''}.` : q.kind === 'kill' ? ` Done: ${q.progress}/${q.target.n}.` : ''}`, opts: [back] }) });
+      else opts.push({ label: `About my orders: ${q.title}`, fn: () => ({ who: n.name, text: `"${q.desc}"\n\nDue by ${fmtDate(q.deadline)}. (If it is late: ${DU.failCost(S, q)}.)${q.kind === 'sound' ? ` People talked with there: ${q.progress}/${q.target.n}${q.target.met?.length ? ` (${q.target.met.map((id) => S.npcs[id]?.name || id).join(', ')})` : ''}.` : q.kind === 'kill' ? ` Done: ${q.progress}/${q.target.n}.` : ''}`, opts: [back] }) });
       opts.push({ label: 'How does the Tomb see me?', fn: () => ({ who: n.name, text: `"You're a ${NZ.rankName(S)}." She counts on her fingers. "Favour ${Math.round(N.favor)}${N.rank < NZ.RANKS.length - 1 ? `; ${NZ.RANKS[N.rank + 1].favor} to be ${NZ.RANKS[N.rank + 1].name}` : ''}. Failed orders: ${N.failed} of the three you're allowed."\n\n${NZ.RANKS.map((R, i) => `${i <= N.rank ? '✓' : '·'} ${R.name}: ${R.perk}`).join('\n')}`, opts: [back] }) });
       opts.push({ label: 'I want to leave the Tomb\'s service.', fn: () => ({ who: n.name, text: N.rank <= 1 ? '"Leave? Sure, you don\'t know anything that matters." She shrugs. "Go on, then."' : '"Leave?" Her smile does not move at all. "You know where the Tomb is. You know my face. You know what we want in E-Rantel. Nobody who knows that much just leaves."', opts: [
         { label: N.rank <= 1 ? 'Leave the Tomb\'s service' : 'Leave anyway (you will be hunted)', fn: () => { const r = NZ.leaveService(S); g.journal(r === 'left' ? 'You are no longer a servant of the Great Tomb of Nazarick.' : 'You walked away from the Great Tomb of Nazarick. It will not let that go.', true); return null; } },
@@ -1152,7 +1153,7 @@ function nazOrderMenu(g, n, ent) {
   const S = g.S, q = NZ.orderFor(S, S.t, CH.totalLevel(S.player));
   const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
   const R = q.reward;
-  return { who: n.name, text: `"Let's see..." She pulls a folded paper from nowhere.\n\n${q.title}\n"${q.desc}"\n\nReward: ${fmtCoins(R.coin || 0)}, +${R.favor} favour.${R.karma < 0 ? ' (Not a kind deed.)' : ''} Due in 7 days.`, opts: [
+  return { who: n.name, text: `"Let's see..." She pulls a folded paper from nowhere.\n\n${q.title}\n"${q.desc}"\n\nReward: ${fmtCoins(R.coin || 0)}, +${R.favor} favour.${R.karma < 0 ? ' (Not a kind deed.)' : ''} Due in 7 days.\n\nIf it is late: ${DU.failCost(S, q)}.`, opts: [
     { label: 'Consider it done.', fn: () => { g.acceptQuest(q); return { who: n.name, text: '"Yay! Don\'t mess it up!"', opts: [back] }; } },
     { label: 'Not this one.', fn: () => { NZ.naz(S).favor = Math.max(0, NZ.naz(S).favor - 3); NZ.naz(S).orders++; return { who: n.name, text: '"Hmm. I\'ll remember that." She smiles. You wish she wouldn\'t.', opts: [back] }; } },
   ] };
@@ -1328,7 +1329,7 @@ function teamUpOptions(g, n, ent, opts) {
   const voice = S.npcs[TU.TEAMUP[tid].voice], who = voice && voice.id !== n.id && voice.alive !== false ? `${voice.name.split(' ')[0]} wants it put to you, so: ` : '';
   opts.unshift({ label: `"I hear ${tm.name} want another blade?"`, fn: () => ({
     who: n.name, sub: tm.name,
-    text: `"${who}we've taken a job and we'd like one more on it." ${q.desc}\n\n${q.title.replace(/^[^:]+: /, '')} · ${Q.rankName(q.rank)} rank · ${fmtCoins(q.purse)} in all, ${fmtCoins(q.reward.coin)} of it yours · ${q.reward.pts} guild points · until ${fmtDate(q.deadline)}`,
+    text: `"${who}we've taken a job and we'd like one more on it." ${q.desc}\n\n${q.title.replace(/^[^:]+: /, '')} · ${Q.rankName(q.rank)} rank · ${fmtCoins(q.purse)} in all, ${fmtCoins(q.reward.coin)} of it yours · ${q.reward.pts} guild points · ${DU.forText(q)}`,
     opts: [
       { label: 'Agreed. Let\'s go.', fn: () => {
         const err = g.takeJointQuest(q);

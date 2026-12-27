@@ -23,6 +23,7 @@ import * as LK from '../data/looks.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import * as KT from '../sim/contracts.js';
+import * as DU from '../sim/dues.js';
 import { ROLE_INFO, attitude, trustOf } from '../sim/npcs.js';
 import { upcoming, divergences, DECIDE } from '../sim/director.js';
 import * as CHR from '../sim/chronicle.js';
@@ -803,7 +804,7 @@ export class UI {
         <div class="date"><b>${fmtDay(S.t)}</b> · ${fmtDate(S.t)}</div>
         <div class="wx">${esc(w.label)}${S.lantern ? ' · Lantern' : ''}</div>
         <div class="reg">${esc(this.regionName || '')}</div>
-        ${quest ? `<div class="hquest"><b>${esc(quest.title)}</b><span>${esc(Q.questProgressText(quest, qctx))}${Q.questReady(quest, qctx) ? ' — ready' : ''}</span>${quest.race ? `<span class="race">${esc(S.teams[quest.race.team]?.short || S.teams[quest.race.team]?.name || 'A rival team')} report back ${fmtClock(quest.race.until)}, ${fmtDate(quest.race.until)}</span>` : ''}</div>` : ''}
+        ${quest ? `<div class="hquest"><b>${esc(quest.title)}</b><span>${esc(Q.questProgressText(quest, qctx))}${Q.questReady(quest, qctx) ? ' — ready' : ''}</span>${quest.deadline && !quest.race && !Q.questReady(quest, qctx) && DU.daysLeft(quest, S.t) <= 1 ? `<span class="race">${esc(DU.dueText(quest, S.t))}</span>` : ''}${quest.race ? `<span class="race">${esc(S.teams[quest.race.team]?.short || S.teams[quest.race.team]?.name || 'A rival team')} report back ${fmtClock(quest.race.until)}, ${fmtDate(quest.race.until)}</span>` : ''}</div>` : ''}
       </div>
       ${g.input.touch ? '' : '<button class="hudbtn" data-menu>Menu (Tab)</button>'}`;
     const mb = this.hud.querySelector('[data-menu]'); if (mb) mb.onclick = () => this.openMenu();
@@ -2107,9 +2108,10 @@ export class UI {
     const g = this.g, S = g.S, ctx = g.questCtx();
     const where = new Map(questTargets(g).map((t) => [t.q, t]));
     body.innerHTML = `<h3>Adventurer rank: ${esc(Q.rankName(S.rank))}${S.rank !== 'none' ? ` · ${S.rankPts} merit points` : ''}</h3>
-      ${S.quests.length ? S.quests.map((q) => `<div class="qcard qfold ${Q.questReady(q, ctx) ? 'ready' : ''} ${this.qOpen?.[q.id] ? 'open' : ''}" data-qid="${esc(q.id)}"><b data-qfold="${esc(q.id)}">${esc(q.title)} <i class="qchev" title="Tap to read the request"></i></b><small>${q.giver === 'guild' ? 'Adventurers\' Guild' : esc(q.giverName || S.npcs[q.giver]?.name || '')}${q.deadline ? ` · due ${fmtDate(q.deadline)}` : ''}</small>
+      ${S.quests.length ? S.quests.map((q) => `<div class="qcard qfold ${Q.questReady(q, ctx) ? 'ready' : ''} ${this.qOpen?.[q.id] ? 'open' : ''}" data-qid="${esc(q.id)}"><b data-qfold="${esc(q.id)}">${esc(q.title)} <i class="qchev" title="Tap to read the request"></i></b><small>${q.giver === 'guild' ? 'Adventurers\' Guild' : esc(q.giverName || S.npcs[q.giver]?.name || '')}${q.deadline ? ` · <span class="${!Q.questReady(q, ctx) && DU.daysLeft(q, S.t) <= 1 ? 'warn' : ''}">${esc(DU.dueText(q, S.t, Q.questReady(q, ctx)))}</span>` : ''}</small>
         <p class="qdesc">${esc(q.desc)}</p>${q.kind === 'hunt' ? `<p class="muted"><small>${q.hs ? '' : `${esc(KT.tierName(KT.tierOf(q)))}${q.tier ? '' : ' rank'} · `}${esc(KT.levelText(q))}</small></p>` : ''}<p class="hl">${esc(Q.questProgressText(q, ctx))}${Q.questReady(q, ctx) ? ' — ready to report' : ''}</p>${(() => { const t = where.get(q); return t?.what ? `<p class="qwhere"><span class="qn" style="background:${t.col}">${t.n}</span>${esc(t.what)}${t.x != null ? ` — ${howFar(t)}` : ''}.</p>` : ''; })()}
         ${q.race && S.teams[q.race.team] ? `<p class="warn">Racing ${esc(RV.nameIn(S.teams[q.race.team]))}: they mean to report by ${fmtDate(q.race.until)}, ${fmtClock(q.race.until)}. Whoever reports first is paid.</p>` : ''}
+        ${DU.failCost(S, q) ? `<p class="muted qcost"><small>If it fails${q.deadline ? ' or is late' : ''}: ${esc(DU.failCost(S, q))}</small></p>` : ''}
         ${q.kind === 'saga' ? '' : `<button class="btn mini danger qab" data-ab="${q.id}">Abandon</button>`}</div>`).join('') : '<p class="muted">No active quests. The Adventurers\' Guild in E-Rantel posts requests every morning; people may ask you for help too.</p>'}
       ${(() => { // co-op: the wanted players you hunt (game/coopwanted.js)
         const hs = questTargets(g).filter((t) => String(t.q.id).startsWith('hunt_'));
@@ -3472,7 +3474,7 @@ export class UI {
       if (q.kind === 'hunt') { info.push(KT.levelText(q, plv)); info.push(`Where: ${q.stages[0].site.where}`); if (q.stages.length > 1) info.push(`${q.stages.length} stages`); }
       if (q.patron && KT.patronName(q.patron)) info.push(`Posted by: ${KT.patronName(q.patron)}`);
       const extra = (q.reward.items || []).map(([id, n]) => `${ITEMS[id]?.name || id}${n > 1 ? ' ×' + n : ''}`);
-      return `<div class="qcard${q.poster ? ' wanted' : ''}${q.tier ? ' sealed' : ''}"><b>${esc(q.title)}</b><small>${esc(KT.tierName(KT.tierOf(q)))}${q.tier ? '' : ' rank'} · ${q.scale && !q.scaled ? 'about ' : ''}${fmtCoins(pay.coin)}${q.team ? ` (your half of ${fmtCoins(q.purse || 0)})` : ''} · ${pay.pts} pts · until ${fmtDate(q.deadline)}</small><p>${esc(q.desc)}</p>${info.length ? `<p class="muted"><small>${info.map(esc).join(' · ')}</small></p>` : ''}${extra.length ? `<p class="muted"><small>Also pays: ${esc(extra.join(', '))}</small></p>` : ''}${busy ? '<p class="muted">You are already out on a job with a team.</p>' : !can.ok && S.rank !== 'none' ? `<p class="muted"><small>${esc(can.why)}</small></p>` : ''}<button class="btn" data-take="${i}" ${ok ? '' : 'disabled'}>${q.team ? 'Join them' : 'Take request'}</button></div>`;
+      return `<div class="qcard${q.poster ? ' wanted' : ''}${q.tier ? ' sealed' : ''}"><b>${esc(q.title)}</b><small>${esc(KT.tierName(KT.tierOf(q)))}${q.tier ? '' : ' rank'} · ${q.scale && !q.scaled ? 'about ' : ''}${fmtCoins(pay.coin)}${q.team ? ` (your half of ${fmtCoins(q.purse || 0)})` : ''} · ${pay.pts} pts · ${esc(DU.forText(q))}</small><p>${esc(q.desc)}</p>${info.length ? `<p class="muted"><small>${info.map(esc).join(' · ')}</small></p>` : ''}${extra.length ? `<p class="muted"><small>Also pays: ${esc(extra.join(', '))}</small></p>` : ''}${busy ? '<p class="muted">You are already out on a job with a team.</p>' : !can.ok && S.rank !== 'none' ? `<p class="muted"><small>${esc(can.why)}</small></p>` : ''}<button class="btn" data-take="${i}" ${ok ? '' : 'disabled'}>${q.team ? 'Join them' : 'Take request'}</button></div>`;
     };
     const order = (list) => list.sort((a, b) => KT.tierIndex(KT.tierOf(a[0])) - KT.tierIndex(KT.tierOf(b[0])));
     const reqs = order(S.board.map((q, i) => [q, i]).filter(([q]) => !q.poster)), wanted = order(S.board.map((q, i) => [q, i]).filter(([q]) => q.poster));

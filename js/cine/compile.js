@@ -46,7 +46,7 @@ export function hashStr(s) { let h = 2166136261; for (const ch of String(s)) { h
 const PLACE_PARAMS = new Set(['place', 'target']);
 const cp = (p) => (p ? { x: p.x, z: p.z, dy: p.dy || 0 } : null);
 
-// def: the scene. o: { origin: { x, z } its place in the world (a world event's), ctx: what conditions are tested
+// def: the scene. o: { origin: { x, z, y? } its place in the world (a world event's), ctx: what conditions are tested
 // against (format.js test), seed: for its fights, vars: starting variables }.
 // Returns { id, title, origin, env, actors, steps, seqs, length, vars, problems } where every step is
 // { i, do, seq, t0, dur, ...its parameters with places as { x, z, dy, key? } }.

@@ -68,7 +68,8 @@ export function hunterTarget(g, n) {
 }
 
 // ------------------------------------------------------------------------------------------------ standing with you, or not
-const nearHim = (g, r) => { const e = g.entities?.npc?.get(HS_ID), P = g.player?.body?.pos; return e && P && Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z) <= r ? e : null; };
+// (nobody you have not met yet is near you: cine/scenes/hunter.js)
+const nearHim = (g, r) => { const e = g.entities?.npc?.get(HS_ID), P = g.player?.body?.pos; return e && !e.unseen && P && Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z) <= r ? e : null; };
 function unitOf(S, n, side) {
   const u = unitFromChar(charOf(S, n), side, { controlled: false, uid: HS_ID });
   u.npcRec = n; u.npcId = HS_ID;

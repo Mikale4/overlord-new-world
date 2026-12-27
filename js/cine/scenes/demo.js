@@ -30,7 +30,7 @@ export const TRIAL_OF_ASH = {
   actors: {
     hesk: { model: 'cultist', name: 'Old Mother Hesk', at: [0, 9], face: [0, 0], look: { sex: 'f', hair: 0xd8d8d0, armorCol: 0x4a5a3a, helm: 'hood', weapon: 'staff', metal: 'iron' } },
     corvin: { model: 'knight_kingdom', name: 'Warden Corvin Ashgrave', at: [-5, -2], face: [6, -1], look: { sex: 'm', hair: 0x3a2a1a, armorCol: 0x5a6a5a, cape: 0x2a4a3a, helm: 'helm', weapon: 'sword', shield: true, metal: 'steel' },
-      unit: { base: 'imperial_captain', lvl: 30, hp: 1.3, name: 'Corvin Ashgrave', abilities: ['power_strike', 'charge', 'cleave', 'fortress'] } },
+      unit: { base: 'imperial_captain', lvl: 30, name: 'Corvin Ashgrave', abilities: ['power_strike', 'charge', 'cleave', 'fortress'] } },
     ilse: { model: 'imperial_mage', name: 'Ilse Marrow', hidden: true, at: [6, -1], face: 'corvin', look: { sex: 'f', hair: 0xb8401a, armorCol: 0x3a1a1a, trim: 0xe07a2a, cape: 0x1a1010, metal: 'dark' },
       unit: { base: 'imperial_mage', lvl: 24, name: 'Ilse Marrow', abilities: ['fireball', 'lightning', 'magic_shield', 'haste'] } },
     w1: { model: 'knight_kingdom', name: 'Warden of the Stones', at: [-11, 8], face: [0, 0], look: WARDEN_LOOK },

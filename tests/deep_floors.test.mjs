@@ -558,7 +558,8 @@ test('errands between the floors: asked for, carried, handed over in person, and
   const f1 = N.favor;
   S.t += 4 * DAY; g.checkDeadlines();
   assert.ok(!S.quests.some((x) => x.kind === 'errand'));
-  assert.equal(N.favor, f1 - 2, 'a little favour lost');
+  assert.equal(N.favor, f1 - ERRAND.count.favor, 'as much favour lost as it would have earned');
+  assert.ok(S.journal.some((j) => /Quest failed: An errand for Lord Vorlund.*−3 favour with the Tomb/.test(j.text)), 'and told');
   // nobody asks a guest to go where they may not: Mother Husk's list goes to the Tenth Floor
   const h = guest(3);
   go(h, 'The Second Floor');

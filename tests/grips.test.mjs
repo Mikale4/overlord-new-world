@@ -250,7 +250,7 @@ test('Momon wears his two blades on his back and Brain his katana at the hip unt
 });
 
 // #419: the redrawn story figures (tailor.js) hold, strike and stand like everyone else
-const CAST = ['yuri', 'lupusregina', 'shizu', 'solution', 'narberal', 'entoma', 'nabe', 'sebas', 'momon', 'ainz_warrior', 'brain', 'climb', 'gazef', 'nfirea', 'clementine', 'khajit', 'peter', 'lukrut', 'dyne', 'ninya', 'lakyus', 'gagaran', 'evileye', 'tia', 'tina'];
+const CAST = ['yuri', 'lupusregina', 'shizu', 'solution', 'narberal', 'entoma', 'nabe', 'sebas', 'momon', 'ainz_warrior', 'brain', 'climb', 'gazef', 'nfirea', 'clementine', 'khajit', 'peter', 'lukrut', 'dyne', 'ninya', 'lakyus', 'gagaran', 'evileye', 'tia', 'tina', 'hekkeran', 'imina', 'roberdyck', 'arche'];
 test('every redrawn figure is right-handed, with elbows and knees that bend', () => {
   for (const id of CAST) {
     const m = presetModel(id, { battle: true }), R = m.userData.rig;
@@ -302,6 +302,18 @@ test('a long skirt goes over the lap of someone sitting down, and hangs again wh
     assert.ok(out(R.skirt) > knees + 0.05, `${id}: the cloth reaches past the knees (${out(R.skirt).toFixed(2)}, ${knees.toFixed(2)})`);
     animate(m, 0.05, 'idle');
     cloth.forEach((c, i) => assert.equal(c.geometry, hang[i], `${id}: as it was`));
+  }
+});
+
+test('a long cloak lies along the floor behind someone sitting, never through it', () => {
+  for (const id of ['arche', 'ninya']) {
+    const m = presetModel(id, {}), R = m.userData.rig, hang = R.trail.geometry;
+    const low = (o) => { m.updateMatrixWorld(true); return new THREE.Box3().setFromObject(o, true).min.y; };
+    for (let k = 0; k < 30; k++) animate(m, 0.05, 'sit');
+    assert.notEqual(R.trail.geometry, hang);
+    assert.ok(low(R.trail) > low(R.shinL) - 0.08, `${id}: ${low(R.trail).toFixed(2)} against the feet at ${low(R.shinL).toFixed(2)}`);
+    animate(m, 0.05, 'idle');
+    assert.equal(R.trail.geometry, hang, `${id}: as it was`);
   }
 });
 

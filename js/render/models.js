@@ -873,6 +873,32 @@ function lapOf(mesh, top, thigh) {
   LAPS.set(g, { key, lap });
   return lap;
 }
+// A long cloak behind someone sitting: what would hang through the floor lies along it behind them instead.
+const TRAILS = new WeakMap();
+function trailOf(mesh, floor) {
+  const g = mesh.geometry, key = Math.round(floor * 1000);
+  if (TRAILS.get(g)?.key === key) return TRAILS.get(g).laid;
+  const laid = g.clone(), P = laid.attributes.position, sy = mesh.scale.y || 1, sz = mesh.scale.z || 1;
+  for (let i = 0; i < P.count; i++) {
+    const under = floor + 0.02 - (P.getY(i) * sy + mesh.position.y);
+    if (under <= 0) continue;
+    P.setY(i, (floor + 0.02 - under * 0.06 - mesh.position.y) / sy); P.setZ(i, P.getZ(i) - under * 0.95 / sz);
+  }
+  P.needsUpdate = true; laid.computeBoundingBox(); laid.computeBoundingSphere();
+  if (laid.attributes.normal && !laid.index) laid.computeVertexNormals();
+  g.addEventListener('dispose', () => laid.dispose());
+  TRAILS.set(g, { key, laid });
+  return laid;
+}
+function sitTrail(R, seated) {
+  if (!!R.trailed === seated || !R.shinL) return;
+  R.trailed = seated;
+  const m = R.trail;
+  if (!seated) { if (m.userData.hang) { m.geometry = m.userData.hang; m.userData.hang = null; } return; }
+  // (sitting, the thighs lie level and the shins stand: the floor is a shin's length under the hip)
+  let thigh = 0; for (let o = R.shinL; o && o !== R.legL; o = o.parent) thigh -= o.position.y;
+  m.userData.hang = m.geometry; m.geometry = trailOf(m, R.legL.position.y - (R.legLen * S - thigh) - R.torso.position.y);
+}
 function sitSkirt(R, seated) {
   if (!!R.lapped === seated || !R.shinL) return;
   R.lapped = seated;
@@ -989,6 +1015,7 @@ export function animate(model, dt, state, speed = 1) {
   const ride = state === 'ride';
   const seated = state === 'sit' || state === 'doze'; // 'doze': asleep sitting up (no bed for them tonight)
   if (R.skirt) sitSkirt(R, seated && !lying);
+  if (R.trail) sitTrail(R, seated && !lying);
   R.legL.rotation.x = seated ? -1.4 : ride ? -1.0 : sw;
   R.legR.rotation.x = seated ? -1.4 : ride ? -1.0 : -sw;
   R.legL.rotation.z = ride ? 0.36 * (R.mirror ? -1 : 1) : 0; R.legR.rotation.z = ride ? -0.36 * (R.mirror ? -1 : 1) : 0;

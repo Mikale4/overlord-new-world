@@ -262,7 +262,7 @@ export function swords(root,id,Grid,cached,cell){
     for(const m of [...j.children])if(m.isMesh)j.remove(m);
   part(R.head,'portrait',g=>portrait(g,p));
   part(R.torso,'jacket',g=>jacket(g,p));
-  if(p.N)part(R.torso,'cloak',cape);
+  if(p.N)R.trail=part(R.torso,'cloak',cape);
   for(const s of sides){
     part(s<0?R.armL:R.armR,'arm'+s,g=>arm(g,s,p));
     part(s<0?R.legL:R.legR,'leg',g=>leg(g,p));

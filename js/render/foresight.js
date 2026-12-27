@@ -1,5 +1,5 @@
 import {Mesh} from '../../vendor/three/three.module.min.js';
-import {tailor} from './tailor.js';
+import {tailor,rightHanded,holdPole,inSkirt,combed,brow} from './tailor.js';
 import {oval,strand} from './voxelShapes.js';
 const {abs,round:r,sin,sqrt}=Math, sides=[-1,1];
 function band(g,c,y,h,w,d=w){
@@ -19,55 +19,101 @@ const looks={
   roberdyck:[1.055,0xeab387,0xdca143,0xffcc66,0x576dac],
   arche:[.84,0xffddd0,0xf7c454,0xffe88d,0x4899c1]
 };
-function portrait(g,{H,I,R,A,skin,hair,light,eye}){
-  oval(g,hair,0,15,-2,13,14,13);
-  oval(g,skin,0,12,3,11,12,10);
-  for(let y=0;y<22;y++){
-    const w=Math.min(10,(R?7:H||A?5:3)+y);
-    g.box(-w,y,5,w,y,12,skin);
+// A full head of hair standing proud of the brow all round: `line` how low its front edge comes at x, `low` how far
+// down the nape, and nothing bare at the temples.
+function crop(g,hair,deep,line,low,wide){
+  for(let x=-14;x<=14;x++)for(let y=low;y<=30;y++){
+    const q=(x/wide)**2+((y-15)/14.6)**2;
+    if(q>=1)continue;
+    const z=14.6*sqrt(1-q),front=y>=line(abs(x))?r(z-.4):Math.min(r(z-.4),abs(x)>10&&y>8?4:0);
+    g.box(x,y,r(-.4-z),x,y,front,(x+20)%5===0?deep:hair);
   }
+}
+function portrait(g,{H,I,R,A,skin,hair,light,eye}){
+  const deep=H?0xcf942a:I?0x562479:R?0xb8822e:0xdc9f35;
+  oval(g,hair,0,15,-1,12,14,13);
+  oval(g,skin,0,12,3,11,12,10);
+  for(let y=0;y<22;y++)brow(g,skin,y,Math.min(10,(R?7:H?5:3)+y));
+  // the eyes: open and level, a pupil and a light in each, the lash line over them and the brow well clear of it
   for(const s of sides){
-    const x=s*5,y=A?9:10;
+    const x=s*5,y=A?9:10,wide=3;
     oval(g,skin,s*11,10,2,2,3,2);
-    g.box(x-3,y-1,13,x+3,y+1,13,linen).box(x-1,y-1,14,x+1,y+1,14,eye)
-      .box(x-3,y+2,14,x+3,y+2,14,ink).set(x,y+1,15,0xffffff);
-    if(I||A)g.set(s*9,y+3,14,ink);
-    if(!A)strand(g,I?violet:brass,[s*2,15,13],[s*6,16,13],[s*8,15,13]);
+    g.box(x-wide,y-2,13,x+wide,y+1,13,linen).box(x-1,y-2,14,x+1,y+1,14,eye).box(x,y-1,14,x,y,14,ink);
+    g.box(x-wide,y+2,14,x+wide,y+2,14,ink).set(x-1,y+1,15,0xffffff);
+    if(I)g.set(s*9,y+3,14,ink);if(I||A)g.set(s*9,y+1,14,ink);
+    if(H)strand(g,deep,[s*2,14,13],[s*6,16,13],[s*8,15,13]);
+    else if(R)strand(g,deep,[s*2,15,13],[s*5,16,13],[s*9,15,13]);
+    else if(I)strand(g,deep,[s*2,14,13],[s*8,16,13]);
+    else strand(g,0xc98f38,[s*3,15,13],[s*7,15,13]);
     if(R){
-      strand(g,hair,[s*11,15,5,1],[s*10,6,7,1],[s*8,2,11,1],[s*5,0,12,1],[0,0,12,1]);
-      g.set(s*4,5,13,leather);
+      // a short beard trimmed along the jaw, joined to the sideburns
+      strand(g,hair,[s*11,16,5,1],[s*11,8,6,1],[s*9,3,10,1],[s*5,0,12,1],[0,0,12,1]);
+      strand(g,deep,[s*4,5,13],[s*2,6,13],[0,6,13]);
     }
     if(I){
       strand(g,skin,[s*11,10,3,3],[s*18,14,1,0]);
       strand(g,0xc28677,[s*12,11,6],[s*16,13,3]);
-      strand(g,hair,[s*9,21,9,2],[s*11,12,10,1],[s*10,6,11,0]);
-      oval(g,red,s*13,21,-5,2,3,3);
-      for(let i=0;i<2;i++){
-        const k=s*(23+4*i);
-        strand(g,i?hair:0x562479,[s*15,22,-6,3],[s*21,19,-8,3],[k,9,-11,2],
-          [k+s*3,-5,-13,1],[k,-13-i*5,-14,1],[k+s*3,-16-i*5,-13,0]);
-      }
-    }
-    if(A){
-      for(let i=-3;i<3;i++)strand(g,i%2?light:hair,[s*10,19,i*4,2],[s*12,7,i*4,2],[s*15,1,i*4,0]);
-      strand(g,hair,[s*10,20,11,2],[s*10,10,12,1],[s*8,3,13,0]);
-      strand(g,ink,[0,28,8,1],[s*7,26,9,1],[s*12,19,8,1]);
     }
   }
+  g.box(-1,7,13,1,8,14,skin);
   const mouth=0x96554b;
   g.box(A||I?-1:-3,4,13,A||I?1:3,4,13,mouth);
-  if(H)g.set(4,5,13,mouth);
+  if(H)g.set(4,5,13,mouth); // a crooked, easy smile
   if(R)g.box(-1,1,13,1,2,13,hair);
-  for(let i=-4;i<=4;i++){
-    const x=i*2,c=i%3?hair:light;
-    if(A)strand(g,c,[x,24,10,2],[x,19,14,2],[x,14+abs(i%2),14,1]);
-    else if(I)strand(g,c,[x+2,24,7,2],[x-3,22,12,2],[x-6,18,13,0]);
-    else{
-      strand(g,c,[x,23,9,2],[x-(H?1:4),17+abs(i%3),13,0]);
-      if(H)strand(g,c,[x,24,4,3],[x+3,32-abs(i),1,0]);
+  if(H){
+    // short and unruly: a thick fringe falling across the brow, tufts all over the crown
+    crop(g,hair,deep,x=>x>9?9:18,3,13.4);
+    for(let i=-6;i<=6;i++){
+      const x=i*1.85,end=16+(i*5+60)%4*.9-(abs(i)>4?3:0);
+      strand(g,i%3===0?light:i%2?hair:deep,[x*.4,29,2,2],[x*.8,27,9,2],[x*1.02,22,13,2],[x-1.8,end,14.6,0]);
     }
+    for(const s of sides)for(let i=0;i<4;i++)
+      strand(g,i%2?hair:light,[s*9,26,5-i*4,2],[s*13,19,7-i*4,1.9],[s*12.8,9-i%2*2,8-i*4,0]);
+    for(let i=0;i<34;i++){
+      const a=i*2.4,q=2+i*.32,x=q*sin(a),z=-1+q*Math.cos(a),y=15+14.6*sqrt(1-(q/13.6)**2);
+      strand(g,i%3?hair:light,[x,y-1,z,2],[x*1.25-1,y+3.2,z*1.12-1,0]);
+    }
+    for(let i=-4;i<=4;i++)strand(g,i%3?hair:light,[i*2.5,23,-10.5,2],[i*2.7,14,-13,1.3],[i*2.4,3+abs(i)%2,-10.5,0]);
+    for(let i=0;i<3;i++)strand(g,red,[8,24-i,9,1],[11+i,22-i*2,10,1],[13+i,17-i*3,10,0]); // the red lock at his temple
+  }else if(R){
+    // short, combed to one side, thick over the brow
+    crop(g,hair,deep,x=>x>9?9:19,4,13.2);
+    for(let i=-6;i<=6;i++){
+      const x=i*1.8,end=18-(abs(i)>4?2:0)+(i&1);
+      strand(g,i%3===0?light:i%2?hair:deep,[x*.5+3,28.6,1,2],[x*.8+2,27,8,2],[x*1.02,23,12.6,2],[x-2.4,end,14,0]);
+    }
+    for(const s of sides)for(let i=0;i<4;i++)
+      strand(g,i%2?hair:light,[s*9,26,8-i*4,2],[s*12.6,19,10-i*4,1.9],[s*12.4,11-i%2*2,10-i*4,0]);
+    for(let i=-4;i<=4;i++)strand(g,i%3?hair:light,[i*2.5,23,-10.5,2],[i*2.7,14,-12.6,1.2],[i*2.4,5+abs(i)%2,-10.5,0]);
+  }else if(I){
+    // drawn up into two long tails, a heavy fringe swept across and a lock before each ear
+    crop(g,hair,deep,x=>x>9?8:18,4,13.4);
+    combed(strand,g,i=>i%3?hair:i%2?deep:light,1.45,4.83,.21,(a,i)=>7+i%2*2,.2);
+    for(let i=-6;i<=6;i++){
+      const x=i*1.75,end=15.5+(i+6)*.32+(i&1)-(abs(i)>5?3:0);
+      strand(g,i%3===0?light:i%2?hair:deep,[x*.4+2,29,2,2],[x*.8+1,27,9,2],[x*1.02,22,13.4,2],[x-2.2,end,14.8,0]);
+    }
+    for(const s of sides){
+      for(let i=0;i<3;i++)strand(g,i===1?light:hair,[s*9,25,8-i*3,2],[s*12.6,17,10-i*4,1.8],[s*12,(i?9:3),11-i*4,0]);
+      oval(g,red,s*13,22,-5,2,3,3);
+      for(let i=0;i<3;i++){
+        const k=s*(22+3*i);
+        strand(g,i===0?deep:i===1?hair:light,[s*14,23,-6,3],[s*20,21-i,-8,3],[k,9,-11,2],
+          [k+s*2,-5,-13,1.6],[k,-13-i*5,-14,1],[k+s*3,-17-i*5,-13,0]);
+      }
+    }
+  }else{
+    // a chin-length bob under a black band: a straight fringe, a lock at each cheek, the ends turned in all round
+    crop(g,hair,deep,x=>x>9?6:17,3,13.8);
+    combed(strand,g,i=>i%3?hair:i%2?deep:light,1.25,5.03,.19,(a,i)=>2+i%2,.8);
+    for(let i=-6;i<=6;i++){
+      const x=i*1.7,end=14+(i&1);
+      strand(g,i%3===0?light:hair,[x*.4,28.4,2,2],[x*.8,26.8,9,2],[x*1.04,21,14,2],[x*1.02,end+2,15.4,1],[x*.94,end,15.4,0]);
+    }
+    for(const s of sides)for(let i=0;i<3;i++)
+      strand(g,i===1?light:hair,[s*8,27,8-i*3,2],[s*13,19,10-i*4,2],[s*13.6,9,11-i*4,1.7],[s*(11-i*.4),2+i,11.5-i*4,0]);
+    for(const s of sides)strand(g,ink,[0,30,6,1.4],[s*8,28,7,1.4],[s*13,22,6,1.4],[s*15,16,4,1]);
   }
-  if(H)for(let i=0;i<3;i++)strand(g,red,[9,22,9,1],[10+2*i,28-i*2,10,0]);
 }
 function torso(g,{H,I,R,A,skin}){
   const base=H?0x684331:I?0x907024:R?linen:blush;
@@ -274,7 +320,7 @@ function equip(part,R,u,{H,I,A}){
       for(const y of [39,43,47])band(g,gold,y,2,3);
       for(const s of sides)strand(g,orange,[0,45,0,1],[s*6,47,0,1],[s*9,43,0,1],[s*7,39,0,0]);
     });
-    staff.rotation.z=-.22;staff.userData.wfx='main';return;
+    staff.userData.wfx='main';holdPole(R,staff);return;
   }else{
     const mace=part(R.rHand,'mace',g=>{
       band(g,leather,-7,34,2);band(g,brass,20,4,3);oval(g,shadow,0,29,0,7);
@@ -313,13 +359,14 @@ export function foresight(root,id,spec,Grid,cached,cell){
   part(R.head,'portrait',g=>portrait(g,p));
   part(R.torso,'torso',g=>torso(g,p));
   const cloth=part(R.hips,'panels',g=>panels(g,p));
-  cloth.rotation.x=-.16;
-  if(p.A)part(R.torso,'cloak',cloak);
+  if(p.R)inSkirt(R,cloth,'long');else cloth.rotation.x=-.16;
+  if(p.A)R.trail=part(R.torso,'cloak',cloak);
   for(const s of sides){
     part(s<0?R.armL:R.armR,'arm'+s,g=>arm(g,s,p));
     part(s<0?R.legL:R.legR,'leg'+s,g=>leg(g,s,p));
   }
   equip(part,R,u,p);
+  rightHanded(R);
   u.weapon=spec.weapon;u.metal=spec.metal;u.spec=spec;u.height=126*cell*scale;
   return root;
 }

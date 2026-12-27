@@ -128,7 +128,8 @@ export const bodyWith = (c, cls) => ({ ...c, equip: { ...c.equip, ...dressFor(c,
 export function modelForChar(c, field = false) {
   if (field && outAsDragon(c)) return humanoid(dragonOf(c));
   if(c.id==='rudeus') return presetModel(greyratLook(totalLevel(c)));
-  if (!c.preset && !c.form && (isSwordMember(c.id)||c.id==='nfirea')) return presetModel(c.id);
+  const named = String(c.id || '').replace(/^hc_/, ''); // (a house team's own copy of them on the ladder: game/pghouse.js)
+  if (!c.preset && !c.form && (isSwordMember(named) || named === 'nfirea')) return presetModel(named);
   if (c.preset) return presetModel(c.preset, { seed: c.id, look: { sex: c.sex } }); // someone of the story, in their own likeness
   if (c.drawn) return modelForNPC(c.drawn); // (one of the Tomb's residents, under your control: rpg/mind.js)
   if (c.form || c.monster) return presetModel(c.form || MONSTERS[c.monster]?.model || 'bandit', { seed: c.id, look: c.form === 'golem' || c.form === 'homunculus' || c.form === 'imp' || c.form === 'wisp' ? {} : { sex: c.sex } });

@@ -127,6 +127,15 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Foresight's redrawn figures, checked and mended (#430).** The owner: "Chatgpt Astra finished up making new redesigns for the
+  Foresight group so do the same audit for them as youve done with all the other redesigns Astra has done." js/render/foresight.js:
+  `rightHanded(R)` last (they fought left-handed, the bow in the wrong hand); Arche's staff through `holdPole` (it hung in the air
+  beside the hand); Roberdyck's robe through `inSkirt` (legs came through it walking and sitting); the hair redone with `crop` and
+  the shared `combed`/`brow`: full, a real fringe, nothing bare at the temples (it was a cap set back from a bare face), eyes with
+  pupils, brows apart from the lash line; Imina's tails thicker. `R.trail` (js/render/models.js sitTrail/trailOf): a long cloak hung
+  from the shoulders lies along the floor behind someone sitting instead of going through it (Arche, Ninya; set it for any new
+  one). Found with it: a house team's own copies carry `hc_` ids, so the Swords of Darkness came to the ladder as strangers;
+  modelForChar knows them now. Tests: grips (CAST, the cloak), foresightModels.
 - **See-through previews of other lands where you set out for them (#428).** Owner: "make the trap trick nation country more
   noticeable ... there needs to be like a hologram of the city, like a floating preview semi transparent hologram of the city where
   the sign post is. this also goes for all other nations and areas that are non-borderland." js/data/previews.js says where each

@@ -90,6 +90,7 @@ import { TTGenerator, TT_TRAIL, TT_PLACES } from '../world/thistlewick.js';
 import { Auras, auraOptions } from '../render/auras.js';
 import { WeaponFx, weaponFxOptions } from '../render/weaponfx.js';
 import { Stands } from '../render/stands.js';
+import { ViewStones } from './viewstones.js';
 import { battleFxOptions } from './battlecine.js';
 import { ttFx } from '../render/ttprops.js';
 import { TTNight } from './ttnight.js';
@@ -308,6 +309,7 @@ export class Game {
     this.riot = new CapitalRiot(this); // the night Jaldabaoth came to the royal capital, while you are there (game/riot.js)
     this.auras = new Auras();
     this.weaponFx = new WeaponFx();
+    this.views = new ViewStones(this); // the see-through previews of other lands (game/viewstones.js)
     this.stands = new Stands(this); // the crowds of the arenas (render/stands.js)
     this.entities = new Entities(this);
     this.battleView = new BattleView(this);
@@ -384,6 +386,7 @@ export class Game {
     else if (this.S?.coop?.off && this.mode !== 'title') this.coop?.tickOffline(); // (a world of yours played offline: online again when it can be)
     // (nor for a scene played around you)
     if (this.S?.coop && (this.mode === 'rally' || this.mode === 'cutscene' || this.mode === 'cinema' || this.mode === 'trial')) this.advanceTime(dt * this.coopScale(), { realtime: true, noTick: true });
+    this.views?.update(dt); // the previews of other lands, over their stones
     this.stands.update(dt); // the crowd round an arena's sand (render/stands.js)
     this.auras.update(this, dt);
     this.weaponFx.update(this, dt);
@@ -4053,7 +4056,7 @@ export class Game {
   lookTarget() {
     const t = this.lookAhead(), h = this.S?.horse;
     if (!this.riding || !h || h.wait) return t;
-    if (t && (t.pack || t.sign || t.ttTrail || t.tt?.go || t.tt?.south || t.wagon || t.coach || t.travel || t.roadEnd || t.travelHome)) return t;
+    if (t && (t.pack || t.sign || t.ttTrail || t.view || t.tt?.go || t.tt?.south || t.wagon || t.coach || t.travel || t.roadEnd || t.travelHome)) return t;
     return { label: `Get down from ${h.name}`, dismount: true };
   }
   lookAhead() {
@@ -4120,6 +4123,7 @@ export class Game {
       if (stop) return { label: 'Read: Borderland Post coach times', coach: stop };
       // the signpost south of the Roadside Waystation: the trail to Thistlewick (world/thistlewick.js TT_TRAIL)
       if (def.interact === 'sign' && !this.city && x === TT_TRAIL.sign[0] && z === TT_TRAIL.sign[1]) return { label: 'Read: the trail to Thistlewick', ttTrail: true };
+      if (def.interact === 'viewstone') { const id = this.views.at(x, z); if (id) return { label: this.views.label(id), view: id }; continue; }
       const labels = { bed: 'Sleep', chest: 'Open chest', board: info.guild || info.war ? 'Read' : 'Read the quest board', sign: 'Read sign', ladder: 'Ranked Ladder', forge: 'Use forge', anvil: 'Use anvil', alchemy: 'Use alchemy table', kitchen: 'Cook', campfire: 'Cook at campfire', altar: 'Pray at altar', counter: 'Mind the shop', treasury: 'Open', ledger: 'Read' };
       const what = def.interact === 'bed' && this.rentedBed(info) ? 'Your rented bed · Room ' + (info.room + 1)
         : def.interact === 'sign' && info.premises ? (CAR.biz(this.S).shops[info.premises] ? 'Yours' : CAR.PREMISES[info.premises]?.buy ? 'For sale' : 'To let') : info.label;
@@ -4135,6 +4139,7 @@ export class Game {
       if (!a || Math.hypot(a.x - pos.x, a.z - pos.z) > 12 || Math.abs(a.y - pos.y) > 6 || !this.lairEmpty(lid) || !LR.canClaim(this.S, lid).ok || this.premisesOwner(`lair_${lid}.held`)) continue; // (a co-op world: not one another player holds)
       return { label: `Make ${LR.LAIRS[lid].name} your lair`, lairEmpty: lid };
     }
+    { const id = this.views?.near(pos); if (id) return { label: this.views.label(id), view: id }; } // a view stone within a few steps
     if (compT) return compT;
     // gatherable plants underfoot / ahead
     for (const d of [0.8, 1.5]) {
@@ -4172,6 +4177,7 @@ export class Game {
     if (t.coach) { this.ui.openCoach({ stop: t.coach }); return; }
     if (t.tt) { this.tt?.use(t); return; }
     if (t.ttTrail) { this.ttTrailMenu(); return; }
+    if (t.view) { this.views.use(t.view); return; }
     if (t.tomb) { this.tomb?.use(t.tomb); return; }
     if (t.court) { this.court?.use(t.court); return; }
     if (t.riot) { this.riot?.use(t.riot); return; }

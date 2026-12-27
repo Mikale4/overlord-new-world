@@ -9,6 +9,7 @@ import { WORLD } from './geo.js';
 import { building, newPlan } from './structures.js';
 import { tree } from './gen.js';
 import { fbm, smoothstep, lerp, hash2 } from '../core/math.js';
+import { PREVIEWS } from '../data/previews.js';
 import { MapCity, rect, inRect, rectDist, lotGrid, signs, marketStalls, paintStalls, stallMeta } from './citymap.js';
 
 const { H } = WORLD;
@@ -219,6 +220,7 @@ export function elmPlan() {
       p.box(173, BASE + 2, 86, 176, BASE + 3, 89, B.PLASTER); p.set(173, BASE + 3, 87, B.GLASS); p.set(176, BASE + 3, 88, B.GLASS);
       p.box(173, BASE + 4, 86, 176, BASE + 4, 89, B.WOOL_BLUE); p.set(177, BASE + 3, 86, B.LANTERN);
       for (let x = 172; x <= 193; x += 4) p.set(x, BASE + 1, 81, B.FENCE);
+      { const V = PREVIEWS.holy_north, x = Math.floor(V.x), z = Math.floor(V.z); p.set(x, BASE + 1, z, B.VIEW_STONE); p.set(x, BASE + 2, z, B.VIEW_STONE); } // the north, floating over its stone
     },
   });
   lotsPlan(out);

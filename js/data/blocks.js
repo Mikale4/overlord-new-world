@@ -137,6 +137,8 @@ for (let r = 0; r < 4; r++) def(104 + r, 'STONE_STAIR' + r, 'Stone stairs', '#8a
 def(108, 'STAIR_RAIL', 'Banister', '#664c34', { opaque: false, solid: false, hard: 0, var: 0.03 });
 def(109, 'BANISTER', 'Banister', '#664c34', { opaque: false, solid: false, hard: 0, var: 0.03 });
 def(110, 'STAIR_SIDE', 'Stairs', '#8f6a43', { opaque: false, hard: 0, var: 0.03 });
+// a view stone (data/previews.js), two blocks high: a picture of a far-off land floats over it
+def(111, 'VIEW_STONE', 'View stone', '#8a8a94', { light: 9, opaque: false, hard: 0, interact: 'viewstone', var: 0.02 });
 
 export const isSolid = (id) => BLOCKS[id] ? BLOCKS[id].solid : false;
 export const isOpaque = (id) => BLOCKS[id] ? BLOCKS[id].opaque : false;

@@ -4907,6 +4907,22 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Raised, they are back where they were, and the chronicle, the rumours and your journal say so.
 
 **Beyond the map**
+- **You can see where each road goes (#428).** Over every place you set out from, a **see-through picture of the land
+  itself** turns in the air: a little floating island made from that land's own map, with its walls, streets and
+  roofs, in a light of its own colour, and its name under it with how far it is. You can see one from more than a hundred
+  metres off, by day and at night. Under each stands a **view stone**; use it and you get the journey there.
+  - **Thistlewick**, Trap Trick's country: over the trail's signpost by the Roadside Waystation, with her cards going
+    round it.
+  - **Re-Estize** and the **Holy Kingdom** by the west road; **Arwintar** and the **Council State** by the east road;
+    the **Slane Theocracy** by the south road; **Feo Jera** on the way up into the mountains.
+  - **Land of your own**: in the street by E-Rantel's city hall, where the charters are sold. Once you hold land, its
+    stone shows your land's name and takes you there.
+  - In Elmsport, **the north of the Holy Kingdom**, by the coach yard; in Thistlewick, **Reiner's farm** over the south
+    street and **the Mage Academy** over the road east.
+  - A land whose gates are shut (the war, the closed border) is shown dim, and says so. When the Kingdom has fallen,
+    Re-Estize's stone goes dark. The ways out are also marked on the borderlands' map with a lit diamond.
+  - *Fast* graphics draws them at half the detail. The Tomb, Feo Berkana and the Wonder Garden have none: those are
+    found, not signposted.
 - Walk to where a road leaves the map (west to the Royal Capital and on to the Holy Kingdom, east to Arwintar and
   the Council State, south to the Holy City of the Theocracy) or into the mountain tunnels to the dwarves, and
   travel on. Choose coach or foot,
@@ -6289,6 +6305,7 @@ from her game, *Trap Trick*, with all her models, but not her battle system or h
 voxel for voxel, baked from her game (tools/bake_tt.mjs), walked the way her game walks them (her floors, walls and
 doors, js/tt/walk.js). Each place is a map of its own, like your land.
 - **Getting there.** A signpost stands just south of the **Roadside Waystation**: *Read: the trail to Thistlewick*.
+  A see-through picture of the town turns in the air over it, so you can't miss it.
   The trail takes **3 hours** on foot. Your horse comes with you, and you can't set out from a wagon. You come back
   the same way, to the same post.
 - **Thistlewick.** Her market town, with its **22 townsfolk** going about their day: the baker and the baker's boy,

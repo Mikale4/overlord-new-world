@@ -127,6 +127,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **See-through previews of other lands where you set out for them (#428).** Owner: "make the trap trick nation country more
+  noticeable ... there needs to be like a hologram of the city, like a floating preview semi transparent hologram of the city where
+  the sign post is. this also goes for all other nations and areas that are non-borderland." js/data/previews.js says where each
+  stands (`PREVIEWS`: map as `Game.mapKey()`, x, z, size, up, tint, `bare` = no stone of its own), what it says now
+  (`previewWords`) and the marks on the map (`waysOut`). tools/bake_views.mjs makes the models from the game's own city maps and
+  Trap Trick's baked places into assets/views/*.bin.gz (5-40 KB each): **run it again when a city's plan changes**, and add a line to
+  its `VIEWS` and to `PREVIEWS` for a new land (tests/previews.test.mjs asks for one for every id in `REGIONS`). Drawn by
+  js/render/previews.js: one depth-only pass, then the colours half see-through over it, so only near faces show; it leans toward the
+  camera; `halfView` for Fast. js/game/viewstones.js picks the ones near you once a second, hides them in fights, cutscenes and the
+  Tomb, and is what using a `VIEW_STONE` block (id 111) does. Not for the Tomb, Feo Berkana or the Wonder Garden, on purpose.
 - **More kinds of horses, that come with you to every land, and names of your own (#427).** Owner: "add a variety of more
   horses to the game and allow horses to come along into other nations and other non-borderlands areas in the game. Allow the
   player to be able to rename their horse when purchased." js/rpg/horses.js has fifteen kinds, each with a `variant` (its figure,

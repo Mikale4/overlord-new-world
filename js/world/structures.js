@@ -7,6 +7,7 @@ import { WORLD, PLACES, heightAt, roadInfo, restY } from './geo.js';
 import { hash2, hash3 } from '../core/math.js';
 import { STOPS as COACH_STOPS } from '../rpg/coach.js';
 import { TT_TRAIL } from './thistlewick.js';
+import { previewsOn } from '../data/previews.js';
 import { stairTo, step, guard } from './stairs.js';
 import { WORLD_CHESTS } from '../data/treasure.js';
 import { RELIC_SITES, relicSpots } from '../data/legends.js';
@@ -915,6 +916,23 @@ function coachStops(out, stops) {
     });
   }
 }
+// The stones the floating previews of other lands stand over (data/previews.js), beside the roads off the map.
+function viewStones(out) {
+  for (const V of previewsOn('world')) {
+    if (V.bare) continue;
+    const x = Math.floor(V.x), z = Math.floor(V.z);
+    out.push({
+      id: 'view_' + V.id, bbox: [x - 2, 4, z - 2, x + 2, 70, z + 2],
+      paint(p) {
+        const g = groundAt(p, x, z, 66);
+        if (g == null) return;
+        for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) for (let y = g + 1; y <= g + 3; y++) if (PLANT_BLOCKS.has(p.get(x + i, y, z + k))) p.set(x + i, y, z + k, 0);
+        p.set(x, g + 1, z, B.VIEW_STONE); p.set(x, g + 2, z, B.VIEW_STONE);
+      },
+    });
+    out.meta.views = out.meta.views || {}; out.meta.views[`${x},${z}`] = V.id;
+  }
+}
 // The trail to Trap Trick's town (world/thistlewick.js TT_TRAIL): a signpost with a lantern, and the trail running off
 // south through the grass.
 function ttTrail(out) {
@@ -1625,6 +1643,7 @@ export function buildPlan() {
   provingPlan(out);
   coachStops(out, COACH_STOPS);
   ttTrail(out);
+  viewStones(out);
   nazarickPlan(out);
   wiseKingPlan(out);
   goblinCampPlan(out);

@@ -527,6 +527,19 @@ function ladderPost(g, { above, below }) {
   put(5, 45, 6, 10, 45, 8, GOLD_D); for (const x of [5, 7, 8, 10]) put(x, 46, 6, x, x === 7 || x === 8 ? 47 : 46, 8, GOLD); put(7, 46, 8, 8, 46, 8, glow(0xff6a5a));
 }
 
+// a view stone: a stepped foot, a tapering pillar with lit marks cut in its four faces, and over its cup a crystal in
+// three gilt claws
+function viewStone(g, { above, below }) {
+  const at = below && !above ? 16 : 0, put = (x0, y0, z0, x1, y1, z1, c) => { const a = Math.max(0, y0 - at), b = Math.min(15, y1 - at); if (a <= b) g.box(x0, a, z0, x1, b, z1, c); };
+  put(1, 0, 1, 14, 0, 14, STONE_D); put(2, 1, 2, 13, 2, 13, STONE); put(3, 3, 3, 12, 3, 12, STONE_L);
+  put(4, 4, 4, 11, 13, 11, STONE_D); put(5, 14, 5, 10, 14, 10, STONE_D); put(4, 15, 4, 11, 15, 11, STONE_L); put(3, 16, 3, 12, 16, 12, STONE); put(4, 17, 4, 11, 17, 11, GOLD_D);
+  const m = glow(0xd8c2ff);
+  for (const [x, y] of [[7, 5], [8, 5], [6, 6], [9, 6], [7, 7], [8, 7], [7, 9], [8, 9], [7, 10], [6, 11], [9, 11], [7, 12], [8, 12]]) { put(x, y, 4, x, y, 4, m); put(15 - x, y, 11, 15 - x, y, 11, m); put(4, y, 15 - x, 4, y, 15 - x, m); put(11, y, x, 11, y, x, m); }
+  for (const [x, z, a, b] of [[4, 4, 5, 5], [11, 4, 10, 5], [4, 11, 5, 10], [11, 11, 10, 10]]) { put(x, 18, z, x, 20, z, GOLD); put(a, 21, b, a, 22, b, GOLD); }
+  const c = (h) => glow([0xb48cff, 0xc9a8ff, 0xe6d6ff, 0xffffff][h]);
+  put(7, 18, 7, 8, 18, 8, c(0)); put(6, 19, 6, 9, 20, 9, c(1)); put(6, 21, 6, 9, 23, 9, c(2)); put(7, 24, 7, 8, 25, 8, c(3)); put(7, 26, 7, 7, 26, 7, c(3));
+}
+
 // ---- stairs (world/stairs.js): drawn going up toward +z. A flight's line runs from the foot of each cell to its head,
 // y = z in small voxels; the treads are four voxels deep and four high, two boards to a tread, with a nosing over the
 // riser; the side is closed in by a string board under the treads and upright boards below it.
@@ -657,6 +670,7 @@ def('DESK', desk, { face: true, shadow: 1 });
 def('ARMORSTAND', armorstand, { face: true, stack: true, shadow: 1 });
 def('STATUE', statue, { face: true, stack: true, shadow: 1 });
 def('LADDER_POST', ladderPost, { face: true, stack: true, shadow: 1 });
+def('VIEW_STONE', viewStone, { stack: true, shadow: 1 });
 for (let r = 0; r < 4; r++) { def('STAIR' + r, stair, { shape: STAIR_SHAPE.stair, shadow: 1 }); def('STONE_STAIR' + r, stair, { shape: STAIR_SHAPE.stair, shadow: 1 }); }
 def('STAIR_RAIL', stairRail, { shape: STAIR_SHAPE.rail });
 def('BANISTER', banister, { shape: STAIR_SHAPE.banister });

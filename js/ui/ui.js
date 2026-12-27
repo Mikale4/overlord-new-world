@@ -85,6 +85,7 @@ import { lotName } from '../world/estate.js';
 import { unitFromMonster } from '../rpg/combat.js';
 import * as SIO from '../game/saveio.js';
 import { REGIONS } from '../data/regions.js';
+import { waysOut } from '../data/previews.js';
 import * as TRE from '../data/treasure.js';
 import { completion } from '../game/completion.js';
 import { TIER_NAMES, baseOf, temperOf, rootOf } from '../data/items.js';
@@ -2222,6 +2223,14 @@ export class UI {
       ctx.fillStyle = '#f0e6cc'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3 * u; ctx.lineJoin = 'round';
       const name = S.discovered[id] && P.trueName && S.flags['ainz.met'] && id !== 'nazarick' ? P.trueName : P.name;
       label(name, x, y);
+    }
+    // the ways out to other lands, each with a preview floating over it (data/previews.js): a lit diamond and their names
+    for (const w of waysOut(S, (id) => CAR.regionClosed(S, id, S.t))) {
+      const x = w.x * sc, y = w.z * sc, r = 4.2 * u;
+      ctx.fillStyle = '#' + w.tint.toString(16).padStart(6, '0'); ctx.strokeStyle = '#1a140c'; ctx.lineWidth = 1.4 * u;
+      ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = '#000'; ctx.lineJoin = 'round';
+      label(w.name, x, y);
     }
     // active quests: where a hunting or gathering job's quarry is found, shaded in the quest's colour (unless it is
     // found nearly everywhere, like wolves), and a numbered marker on where to go next, with the quest's name

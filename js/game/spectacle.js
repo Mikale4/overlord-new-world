@@ -9,7 +9,7 @@
 // (renderer.dusk). At ×4 all of it is faster with the rest. Settings → Battle graphics → Skill and spell effects:
 // Spectacular, or Simple for the small ones of before.
 import { THREE } from '../render/renderer.js';
-import { playAction } from '../render/models.js';
+import { kindle } from '../render/kindle.js';
 import { cardMesh } from '../render/ttprops.js';
 import { Forms } from '../render/forms.js';
 import { EL, lookOf } from '../data/spellooks.js';
@@ -28,6 +28,7 @@ export class Spectacle {
     this.v = view; this.F = new Forms(view.vfx); this.dk = 0; this.dkT = 0; this.gathered = null;
     // the spell's own light on whoever is near it. There for the whole fight, dark: a light that came and went would make
     // every material be built again
+    this.kin = null; // what is lit in somebody's hands and not let go of yet (render/kindle.js)
     this.lamp = null; this.lk = 0; this.lkT = 0; this.lk0 = 1;
     if (this.on()) { this.lamp = new THREE.PointLight(0xffffff, 0, 15, 1.3); view.r.scene.add(this.lamp); }
   }
@@ -56,13 +57,14 @@ export class Spectacle {
     const L = lookOf(id, ABILITIES[id]), E = EL[L.el], p = m.position.clone();
     this.F.shell(up(p, 0.6), 3, E, 0.5, { a: 0.5 }); this.F.shock(p, 3.4, E, 0.5); this.F.sparks(this.v.chest(m), 46, E, { speed: 6, size: 0.12 });
   }
-  end() { this.domes?.clear(); this.dk = this.dkT = 0; this.gathered = null; this.v.r.dusk = 0; if (this.lamp) this.lamp.intensity = 0; }
+  end() { this.domes?.clear(); this.dk = this.dkT = 0; this.gathered = this.kin = null; this.v.r.dusk = 0; if (this.lamp) this.lamp.intensity = 0; }
   dispose() { this.end(); if (this.lamp) { this.v.r.scene.remove(this.lamp); this.lamp.dispose(); this.lamp = null; } }
 
   // ---------------------------------------------------------------- gathering
-  async gather(u, m, id, ab) {
+  async gather(u, m, id, ab, self = false) {
     const v = this.v, F = this.F, L = lookOf(id, ab), E = EL[L.el], p = m.position.clone(), T = 1.2 * v.cine.sc();
-    playAction(m, v.castAnim(ab), 1.1);
+    const to = v.castAct(m, ab, 1.1, { self, hold: T });
+    this.kin = this.kindle(m, L, E, T + 0.1, to);
     v.sfx('cast', { dtype: ab.dtype || 'arcane' }, m);
     this.dusk(L.rank >= 4 ? 0.78 : 0.55, T + 0.8); this.light(v.chest(m).add(V(Math.sin(m.rotation.y), 0.6, Math.cos(m.rotation.y))), E.a, 1.2, T + 0.4);
     if (L.circle && L.rank >= 4) F.dome(p, 3.4, E, T + 0.9, { kind: L.circle, seed: L.seed });
@@ -76,16 +78,18 @@ export class Spectacle {
     this.gathered = m;
     await v.cine.gather();
   }
-  castFx(m, hand, fwd, L, E, T) {
+  // what they hold lit with it (a beast, or Trap Trick with her own ways, has nothing to light)
+  kindle(m, L, E, sec, to) { return to ? kindle(this.F, m, E, { sec, rank: L.rank, el: L.el, seed: L.seed, kind: L.circle, to }) : null; }
+  light1(m, id, ab, sec, to, plain) { const L = lookOf(id, ab); return to ? kindle(this.F, m, EL[L.el], { sec, rank: plain ? 0 : Math.min(2, L.rank), el: L.el, seed: L.seed, kind: L.circle, to, plain: plain || !this.on() }) : null; }
+  castFx(m, hand, fwd, L, E, T, K) {
     const F = this.F, rk = L.rank, p = m.position.clone(), o = { kind: L.circle || 'arcane', seed: L.seed };
     if (L.circle) {
       if (rk >= 4) F.dome(p, 3.2, E, T + 0.5, o);
       else if (rk === 3) F.stack(p, 1.7, E, T + 0.2, o);
       else F.circle(p, 0.85 + rk * 0.25, E, T, o);
-      if (rk >= 2 && /lance|beam|orb|ball|dragon|bird|ignite|breath|wave|darts|skull|burst|bolts/.test(L.form)) F.circle(hand.clone().addScaledVector(fwd, 0.35), 0.45 + rk * 0.16, E, T * 0.9, { ...o, seed: L.seed + 1, dir: fwd, glow: 0.3 });
+      if (rk >= 2 && !K?.circled && /lance|beam|orb|ball|dragon|bird|ignite|breath|wave|darts|skull|burst|bolts/.test(L.form)) F.circle(hand.clone().addScaledVector(fwd, 0.35), 0.45 + rk * 0.16, E, T * 0.9, { ...o, seed: L.seed + 1, dir: fwd, glow: 0.3 });
     }
-    F.gather(hand, 1 + rk * 0.35, 10 + rk * 8, E, 0.3);
-    this.v.vfx.glow(hand, 0.3, E.a, 0.35, { size1: 1 + rk * 0.3, a: 0.9 });
+    if (!K) { F.gather(hand, 1 + rk * 0.35, 10 + rk * 8, E, 0.3); this.v.vfx.glow(hand, 0.3, E.a, 0.35, { size1: 1 + rk * 0.3, a: 0.9 }); }
     if (rk >= 2) this.dusk([0, 0, 0.22, 0.5, 0.75][rk], 1.1 + rk * 0.1);
     this.light(up(hand, 0.2).addScaledVector(fwd, 0.4), E.a, 0.35 + rk * 0.18, 0.5);
   }
@@ -95,24 +99,33 @@ export class Spectacle {
   // ---------------------------------------------------------------- magic
   async magic(e, u, m, tm, tp, ab, out) {
     const v = this.v, F = this.F, L = lookOf(e.ability, ab), E = EL[L.el], rk = L.rank, did = this.gathered === m;
+    const wide = (ab.aoe || 0) > 0, self = tm === m || ab.target === 'self' || (e.tx === u.x && e.tz === u.z), T = did ? 0.14 : v.castTime(m, rk);
     this.gathered = null;
-    playAction(m, v.castAnim(ab), 0.6 + rk * 0.08);
+    const to = v.castAct(m, ab, T, { self, rk, did });
     const yaw = m.userData.yawT ?? m.rotation.y, fwd = V(Math.sin(yaw), 0, Math.cos(yaw)), hand = v.chest(m).addScaledVector(fwd, 0.45);
     if (ab.school === 'divine') hand.y += 0.5;
     if (ab.school === 'song') { v.sfx('song', { down: !!ab.power || ab.target === 'enemy' }, m); v.vfx.notes(m.position, E.a, 12); }
     else if (ab.school === 'spirit') v.sfx('chant', {}, m);
     else v.sfx('cast', { dtype: ab.kind === 'heal' ? 'heal' : ab.dtype }, m);
-    const T = did ? 0.1 : [0.26, 0.3, 0.34, 0.5, 0.75][rk];
-    if (!did) this.castFx(m, hand, fwd, L, E, T + 0.55);
+    const K = (did && this.kin) || this.kindle(m, L, E, T, to); this.kin = null;
+    if (!did) this.castFx(m, hand, fwd, L, E, T + 0.55, K);
     await v.wait(T);
     if (ab.power && ab.kind !== 'heal' && ab.kind !== 'summon') v.sfx('release', { dtype: ab.dtype }, m);
-    const wide = (ab.aoe || 0) > 0, self = tm === m || ab.target === 'self' || (e.tx === u.x && e.tz === u.z), c = self ? m.position.clone() : v.wpos(e.tx, e.tz);
+    const c = self ? m.position.clone() : v.wpos(e.tx, e.tz);
     // a skill that covers the whole field is drawn a good way out, not to its last cell
     const r = Math.min(7, (ab.aoe || 0) + 0.6), len = ab.line || ab.cone || 0, dir = len && !self ? c.clone().sub(m.position).setY(0).normalize() : fwd;
     const C = { e, u, m, tm, ab, L, E, rk, hand, fwd: dir, yaw, out, wide, self, c, r, len, at: tm ? tm.position.clone() : c, to: tm ? v.chest(tm) : up(c, 1), seed: L.seed };
+    if (K) this.letGo(K, C, self && ab.school === 'martial');
     if (ab.hits === 'missiles') return this.missiles(C);
     await (this['f_' + L.form] || this.f_orb).call(this, C);
     if (ab.ground?.[0] === 'smoke') F.smoke(m.position, 24, 1.4, { cols: [0x9a9aa0, 0x7a7a80] });
+  }
+  // it leaves by what it was gathered in: the point of the blade, the muzzle of the gun, between the hands
+  letGo(K, C, quiet) {
+    const v = this.v, m = C.m, w = m.userData.weapon;
+    if (!C.self) { K.tip(0, C.hand); K.loose(C.to.clone().sub(C.hand).normalize()); } else K.loose(null, quiet);
+    if (quiet) return;
+    if (isGun(w) && !C.self) { v.sfx('gunshot', { pistol: w === 'pistol', kind: w }, m); v.shake(0.1 + C.rk * 0.04); } else if (K.swung) v.sfx('swing', { heavy: K.swung === 'heavy' }, m);
   }
   // one missile per blow; each blow's number waits for its own missile (battleview followUp)
   async missiles(C) {

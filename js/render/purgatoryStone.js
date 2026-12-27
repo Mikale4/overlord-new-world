@@ -2,8 +2,10 @@ import * as T from '../../vendor/three/three.module.min.js';
 
 // Bake one fracture field for the entire arena, including a belt of wasteland
 // beyond its edges. Red encodes heat, green relief, blue basalt grain.
-export function crust(width, depth) {
-  const scale = Math.min(32, 1024 / Math.max(width,depth));
+// It is a million texels, a third of a second's work on a good machine: worked row by row, so it can be done a little
+// at a time while the fight goes on (bakeCrust), and kept for the next time he opens it.
+export function* crustRows(width, depth, side = 1024) {
+  const scale = Math.min(side/32, side / Math.max(width,depth));
   const w = Math.ceil(width*scale), h = Math.ceil(depth*scale);
   const data = new Uint8Array(w*h*4), vents = [];
   let seed = 731;
@@ -15,7 +17,7 @@ export function crust(width, depth) {
     return (1-b)*(values[n]*(1-a)+values[(n+1)&65535]*a)
       + b*(values[(n+257)&65535]*(1-a)+values[(n+258)&65535]*a);
   }
-  for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
+  for(let j=0;j<h;j++) { if(j) yield; for(let i=0;i<w;i++) {
     const x=i*width/w, z=j*depth/h;
     const u=(x+.56*noise(x*1.6,z*1.6)+.14*noise(x*7,z*7))/1.65;
     const v=(z+.56*noise(x*1.6+91,z*1.6)+.14*noise(x*7+31,z*7))/1.65;
@@ -39,8 +41,27 @@ export function crust(width, depth) {
     data[k+2]=grain*255;
     data[k+3]=255;
     if(fire>.62 && random()<.023) vents.push([x-width/2,z-depth/2,random()]);
-  }
+  }}
   return {data,w,h,vents};
+}
+
+export const crust = (width, depth, side) => finish(crustRows(width, depth, side));
+function finish(rows) { let step; do step = rows.next(); while(!step.done); return step.value; }
+
+let bake = null; // the last field's: {key, rows, done}
+const bakeOf = (G, fast) => {
+  const side = fast ? 640 : 1024, key = [G.w,G.h,side].join();
+  if(bake?.key!==key) bake={key,rows:crustRows(G.w+20,G.h+20,side),done:null};
+  return bake;
+};
+// Ahead of time, a few milliseconds at a go. Resolves when it is done, or as soon as another field is wanted.
+export async function bakeCrust(G, fast, pause = () => new Promise(r => setTimeout(r,16)), slice = 5) {
+  const b = bakeOf(G,fast);
+  while(!b.done && bake===b) {
+    const until = performance.now()+slice;
+    while(!b.done && performance.now()<until) { const step = b.rows.next(); if(step.done) b.done=step.value; }
+    if(!b.done) await pause();
+  }
 }
 
 const project = `
@@ -52,9 +73,9 @@ const project = `
   gl_Position=projectionMatrix*viewMatrix*p;
 `;
 
-export function stoneField(G, own) {
-  const size=new T.Vector2(G.w+20,G.h+20);
-  const {data,w,h,vents}=crust(size.x,size.y);
+export function stoneField(G, own, fast = false) {
+  const size=new T.Vector2(G.w+20,G.h+20), b=bakeOf(G,fast);
+  const {data,w,h,vents}=b.done ||= finish(b.rows);
   const map=new T.DataTexture(data,w,h);
   map.generateMipmaps=true;
   map.minFilter=T.LinearMipmapLinearFilter;

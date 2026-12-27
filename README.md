@@ -6525,6 +6525,10 @@ a wall of fire, a drawn cut, a shell of plates...), its element's colours (or bl
 magic circle of its school, and how great it is. `js/game/spectacle.js` plays it out with the pieces in
 `js/render/forms.js`.
 
+- **Cast with what is in hand** (#440): a spell or a skill is called on through the weapon. Light climbs it and sparks fly from
+  it in the manner of the element. A gun stays aimed, a circle turns at the end of its barrel and the spell goes out of it; the
+  free hand runs down a blade and the cut throws the spell; axes and hammers come down with it, spears thrust it, a bow
+  draws an arrow of light, staffs and wands point, instruments are played. On oneself the weapon is turned to the ground.
 - **Magic circles.** Arcane, divine, nature, death, song, spirit and Trap Trick's own are different circles, turning
   under the caster. From tier 7 they stand one over another; a tier 10 or super-tier spell raises a dome of them.
   Round someone casting super-tier magic the dome stands until the spell goes off, and flies to pieces if it is broken.

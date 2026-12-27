@@ -127,6 +127,30 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Casting with what is in hand (#440).** The owner: "it doesn't seem to line up with ... the weapon that's in their hand",
+  "you think a person with a gun in their hand wants to just aim directly in the sky?", "sparkle effects or whatever on the
+  fucking sword", "for a gun ... something close to the barrel". So a spell or a skill is called on THROUGH the weapon.
+  - Poses: `js/render/models.js` `chantPose(kind, act, p, wpn, free)`, kinds from `chantOf`: gun, pistol, blade, head (axe,
+    mace, whip), two, axe2, pole (spear, staff), wand, pair (twin blades, twin pistols, fans), bow, play (instruments), bare.
+    `playAction(m, 'cast', dur, { to: 'at' | 'self', rel, hold })`: at somebody (levelled, cut, thrust, drawn) or on oneself
+    (point or muzzle down at the ground); `rel` = the second at which it is let go (`chantP`); `hold` = only gathered in this
+    act. `raise`, `cheer` and `wave` with no `to` have no magic in them; a gun is held across the body then. **No act may
+    point a gun at the sky** (tests/chant). `chantKind(m)` is null for beasts and Trap Trick, who keep their own ways.
+  - The light: `js/render/kindle.js` `kindle(F, m, E, { sec, rank, el, seed, kind, to, plain })` -> `{ tip(i), loose(dir,
+    quiet) }`. It climbs the weapon's own shape (`shells`: an additive copy of its meshes, removed after), throws sparks in
+    the manner of its element (`WAY`), draws a circle at a muzzle, a wand's or staff's head and an arrow, and puts an arrow of
+    light on a bowstring; `loose` = the trail of the swing, the blast and smoke at the muzzle, or the ground struck.
+  - Battle: `battleview.castAct` / `castTime` set both off; `spectacle.magic` lets the spell out at `K.tip()`; `gather` lights
+    it and `this.kin` carries it over to the act that lets it go. Simple effects get the plain one (`light1`). Scenes: the
+    cinema's `cast` step (js/cine/player.js). Hellsing opens Purgatory by firing into the ground. Drinking is its own act now.
+- **Astra's way into Purgatory and the basalt field, audited (#439).** Astra's choreography and battlefield are kept: the
+  portal opens, breaks wider and the whole field goes into it. Put right in `js/render/purgatoryPull.js`: the pieces are the
+  terrain's own faces in their own paint (`PAINT`, exported by renderer.js) instead of plain cubes, the far land, the sky and the
+  clouds go too, colours no longer jump as it starts, nothing stands between the eye and the portal (`clearest`), and it
+  works with no sky above (the Tomb, dwarven roads) and among walls. Bystanders and the arena's crowd leave with the ground
+  (`lookers`, `stands` in js/game/purgatory.js). Nobody's speech bubbles lie over it (`v.hush`). Skipping, cinematics off
+  and an error on the way all end in Purgatory. `stoneField` is baked once and kept. Pictures were taken in the field,
+  forest, E-Rantel, Tomb, arena, capital, dwarven road and on a phone; light, fog and terrain are as before afterwards.
 - **Hellsing's Purgatory and Eclipse Form (#438).** The owner: "they can hit friend or foe, but um if there is a foe nearby,
   they're gonna hit the foe first", and "It should last 5 rounds" of both, and "He should hit 50% harder, not 35".
   What crawls out of Purgatory (and a Wretch that gets up from the fallen) only turns on whoever is nearest on a turn when it can

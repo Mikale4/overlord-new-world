@@ -9,9 +9,13 @@
 // quick) }. quick: fast-forwarding (a seek, a skip) - set the state, show nothing in passing. registerRuntime adds
 // a new type (with format.js registerStep for its parameters) without touching the player.
 import { THREE } from '../render/renderer.js';
-import { presetModel, animate, playAction, flash, setGlow, disposeModel } from '../render/models.js';
+import { presetModel, animate, playAction, chantKind, flash, setGlow, disposeModel } from '../render/models.js';
 import { isGate, setGate, throughGate, leaveGate, beyondGate } from '../render/hellgate.js';
 import { VFX } from '../render/vfx.js';
+import { Forms } from '../render/forms.js';
+import { kindle } from '../render/kindle.js';
+import { ABILITIES } from '../data/abilities.js';
+import { EL, lookOf } from '../data/spellooks.js';
 import { WARP, warpShape, warpOutFx, warpInFx } from '../render/warp.js';
 import { modelForNPC } from '../game/entities.js';
 import { destroyCells, buildCells, applyCells, undoCells, blockColor } from './terrain.js';
@@ -586,8 +590,12 @@ R('cast', {
     s.released = false; s.landed = false;
     if (s.banner !== false && s.spellName) P.banner(s.spellName, s.color);
     if (quick) return;
-    playAction(a.model, castAnim(s.look), s.charge + 0.45);
-    P.vfx.charge(P.hand(a), s.color, s.charge * 1000);
+    // what they hold takes part in it (render/models.js chantPose, render/kindle.js), and the spell leaves from it
+    const self = !s.target || s.target.key === s.who, ab = ABILITIES[s.spell], own = !chantKind(a.model);
+    playAction(a.model, castAnim(s.look), s.charge + 0.5, own ? {} : { to: self ? 'self' : 'at', rel: s.charge });
+    s.lit = null;
+    if (own) P.vfx.charge(P.hand(a), s.color, s.charge * 1000);
+    else { const L = ab ? lookOf(s.spell, ab) : { el: 'arcane', rank: 1, seed: 1 }; s.lit = kindle(P.forms ||= new Forms(P.vfx), a.model, EL[L.el], { sec: s.charge, rank: L.rank, el: L.el, seed: L.seed, kind: L.circle, to: self ? 'self' : 'at' }); }
     P.sfx(s.look?.school === 'spirit' || s.chant ? 'chant' : 'cast', { dtype: s.dtype });
   },
   tick(P, s, k, quick) {
@@ -598,7 +606,9 @@ R('cast', {
       s.released = true;
       keepAura();
       if (!quick) {
-        const hand = P.hand(a), to = P.aim(s.target), feet = s.target?.key ? P.feet(A(P, s.target.key) || a) : P.wp(s.target);
+        const self = !s.target || s.target.key === s.who, to = self ? P.chest(a) : P.aim(s.target), hand = s.lit && !self ? s.lit.tip() : P.hand(a);
+        s.lit?.loose(self ? null : to.clone().sub(hand).normalize()); s.lit = null;
+        const feet = s.target?.key ? P.feet(A(P, s.target.key) || a) : P.wp(s.target);
         const col = s.color;
         P.sfx('release', { dtype: s.dtype });
         if (s.show === 'buff') { const tgt = s.target?.key ? A(P, s.target.key) || a : a; P.vfx.buff(P.feet(tgt), col); P.vfx.glow(P.chest(tgt), 1.6, col, 0.5); P.vfx.pillar(P.feet(tgt), 0.6, 2.6, col, 0.5); P.sfx('buff', {}); }

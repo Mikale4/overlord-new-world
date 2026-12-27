@@ -518,5 +518,5 @@ export class Renderer {
   }
 }
 
-// the terrain's shaders, for pictures of buildings drawn apart from the world (render/thumbs.js)
-export { THREE, TERRAIN_VS, TERRAIN_FS };
+// the terrain's shaders, for pictures of buildings drawn apart from the world (render/thumbs.js, render/purgatoryPull.js)
+export { THREE, TERRAIN_VS, TERRAIN_FS, PAINT };

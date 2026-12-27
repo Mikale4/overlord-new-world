@@ -6,7 +6,7 @@ import { setRevealed } from "../render/entoma.js";
 import { THREE } from '../render/renderer.js';
 import { ELEMENTS } from '../data/wyrm.js';
 import { dragonOf } from '../rpg/wyrmform.js';
-import { humanoid, animate, playAction, attackAnim, flash, setGlow, setFaded, disposeModel, presetModel, BREW_COL } from '../render/models.js';
+import { humanoid, animate, playAction, chantKind, attackAnim, flash, setGlow, setFaded, disposeModel, presetModel, BREW_COL } from '../render/models.js';
 import { VFX, ELEM } from '../render/vfx.js';
 import { warpShape, warpOutFx, warpInFx, warpStreakFx, WARP_OUT, WARP_GAP, WARP_IN } from '../render/warp.js';
 import { ABILITIES, abilityFacts, abilityLines } from '../data/abilities.js';
@@ -1168,7 +1168,7 @@ export class BattleView {
     if (e.gather) return this.superBeginAct(e, m, tm, tp, ab); // the circles go up; it goes off later
     // a clutch moment, or a great skill: the camera comes down close for it (game/battlecine.js)
     const moment = this.cine.plan(e, out);
-    if (moment && this.cine.shot?.kind === 'big') { if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z); await (this.spec.on() ? this.spec.gather(u, m, e.ability, ab) : this.gatherFx(u, m, ab)); this.cine.release(); }
+    if (moment && this.cine.shot?.kind === 'big') { if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z); const own = tm === m || ab.target === 'self'; await (this.spec.on() ? this.spec.gather(u, m, e.ability, ab, own) : this.gatherFx(u, m, ab, own)); this.cine.release(); }
     if (e.react) this.callout(m, e.react === 'zoc' ? 'Free strike' : e.react === 'counter' ? 'Counter' : 'Overwatch', 'react');
     if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z);
     this.actCtx = { uid: e.uid, n: 0, kind: null, anim: null, m, prev, area: !!(ab.aoe || ab.line || ab.cone || (e.ability === 'item' && e.aoe)) };
@@ -1183,7 +1183,7 @@ export class BattleView {
   // castDomes) till it goes off or comes apart; its name over their head, and the ground it is meant for lit once.
   async superBeginAct(e, m, tm, tp, ab) {
     if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z);
-    playAction(m, this.castAnim(ab), 1.1);
+    this.spec.light1(m, e.ability, ab, 0.9, this.castAct(m, ab, 1.1, { self: true, hold: 0.9 }));
     this.sfx('cast', { dtype: ab.dtype || 'arcane' }, m);
     this.callout(m, `Casting ${ab.name}`, 'gold');
     this.vfx.glow(this.chest(m), 2.2, this.abCol(ab), 0.9, { a: 0.7 });
@@ -1193,7 +1193,7 @@ export class BattleView {
   // A Spiritualist kneels to pray, or begins to sing and dance (rpg/worship.js): it lands later (spellAct then).
   async worshipBeginAct(e, u, m, ab) {
     const chant = e.worship === 'chant', col = chant ? ELEM.sonic : ELEM.holy;
-    playAction(m, chant ? 'cheer' : this.castAnim(ab), 0.8);
+    this.spec.light1(m, e.ability, ab, 0.55, this.castAct(m, ab, 0.9, { self: true, hold: 0.55 }));
     if (this.spec.on()) this.spec.pray(m, ab, e.ability, chant);
     this.vfx.glow(this.chest(m), 1.3, col, 0.5);
     if (chant) { this.sfx('song', { down: false }, m); this.vfx.notes(m.position, col, 14); }
@@ -1205,9 +1205,9 @@ export class BattleView {
   abCol(ab) { return ELEM[ab.dtype !== 'weapon' && ab.dtype] || { divine: ELEM.holy, nature: ELEM.nature, song: ELEM.sonic, spirit: ELEM.spirit, necro: ELEM.negative, trick: 0xe86ad8, martial: 0xffd27a, ki: 0x9af0ff, racial: 0xffb070, worship: ELEM.holy, alchemy: 0x9aff3a, monster: 0xff7060 }[ab.school] || ELEM.arcane; }
   // A great skill gathers (game/battlecine.js): its name cut in across the screen while the camera circles its user,
   // its colour gathering at their feet and in the air round them.
-  async gatherFx(u, m, ab) {
+  async gatherFx(u, m, ab, self) {
     const col = this.abCol(ab), p = m.position.clone(), L = 1.2 * this.cine.sc();
-    playAction(m, this.castAnim(ab), 1.1);
+    this.castAct(m, ab, 1.1, { self, hold: L });
     this.sfx('cast', { dtype: ab.dtype || 'arcane' }, m);
     this.vfx.ring(p, 0.2, 2.6, col, L, { inner: 0.9 });
     this.vfx.disc(p, 2.2, col, L, { a: 0.35, fadeIn: true });
@@ -1286,6 +1286,17 @@ export class BattleView {
     this.sfx('bow', {}, m); this.sfx('arrow', {}, tm || m);
     return this.vfx.arrow(from, to);
   }
+  // Somebody calling on a skill or a spell: what they hold takes part in it (render/models.js chantPose), and T seconds in,
+  // it is let go. o: self (on themself, or where they stand), hold (only gathered yet, for that long), did (gathered already).
+  // Returns which way it is done, or null for a body that has its own way.
+  castAct(m, ab, T, o = {}) {
+    const type = this.castAnim(ab), to = o.self && ab.school !== 'martial' ? 'self' : 'at';
+    if (!chantKind(m)) { playAction(m, type, o.hold ? 1.1 : 0.6 + (o.rk || 0) * 0.08); return null; }
+    if (o.hold) playAction(m, type, o.hold + 0.45, { to, rel: Math.min(1, o.hold), hold: true });
+    else { const rel = o.did ? 0.7 : T; playAction(m, type, rel + 0.5, { to, rel }); if (o.did) m.userData.act.t = rel - T; } // (gathered already: it is only let go)
+    return to;
+  }
+  castTime(m, rk) { return (chantKind(m) ? [0.36, 0.42, 0.48, 0.62, 0.85] : [0.26, 0.3, 0.34, 0.5, 0.75])[rk]; }
   castAnim(ab) {
     if (ab.school === 'martial') return 'cheer';
     if (ab.school === 'divine') return 'raise';
@@ -1295,15 +1306,16 @@ export class BattleView {
   async spellAct(e, u, m, tm, tp, ab, out) {
     if (this.spec.on()) return this.spec.magic(e, u, m, tm, tp, ab, out);
     const col = ab.worship ? (ab.kind === 'heal' ? 0xfff0b0 : ELEM[ab.dtype] || (ab.worship === 'chant' ? ELEM.sonic : ELEM.holy)) : ab.kind === 'heal' ? (ab.school === 'spirit' ? ELEM.spirit : 0x9affb0) : ab.school === 'song' ? ELEM.sonic : ab.school === 'spirit' && !ab.power ? ELEM.spirit : ELEM[ab.dtype] || (ab.school === 'divine' ? ELEM.holy : ab.school === 'nature' ? ELEM.nature : ELEM.arcane);
-    playAction(m, this.castAnim(ab), 0.7);
+    const self = tm === m || ab.target === 'self' || (e.tx === u.x && e.tz === u.z), T = this.castTime(m, 0), K = this.spec.light1(m, e.ability, ab, T, this.castAct(m, ab, T, { self }), true);
     const fwd = new THREE.Vector3(Math.sin(m.userData.yawT ?? m.rotation.y), 0, Math.cos(m.userData.yawT ?? m.rotation.y));
     const hand = this.chest(m).addScaledVector(fwd, 0.4);
     if (ab.school === 'divine') hand.y += 0.6;
-    this.vfx.charge(hand, col, 280);
+    if (!K) this.vfx.charge(hand, col, 280);
     if (ab.school === 'song') { this.sfx('song', { down: !!ab.power || ab.target === 'enemy' }, m); this.vfx.notes(m.position, col); }
     else if (ab.school === 'spirit') this.sfx('chant', {}, m);
     else this.sfx('cast', { dtype: ab.kind === 'heal' ? 'heal' : ab.dtype }, m);
-    await this.wait(0.3);
+    await this.wait(T);
+    if (K) { if (!self) K.tip(0, hand); K.loose(self ? null : fwd, self && ab.school === 'martial'); }
     if (ab.power && ab.kind !== 'heal' && ab.kind !== 'summon') this.sfx('release', { dtype: ab.dtype }, m);
     const area = ab.aoe || ab.line || ab.cone;
     const c = this.wpos(e.tx, e.tz);
@@ -1349,7 +1361,7 @@ export class BattleView {
       await this.vfx.orb(from, to, ELEM[e.dtype] || 0xffffff, { size: 0.35, arc: 1.2 });
       if (this.spec.on()) { await this.spec.splash(e, m, e.aoe ? null : tm, to, { kind: 'spell', dtype: e.dtype, power: 1, aoe: e.aoe || 0 }, 'item_' + e.dtype); return; }
       this.sfx('explode', { dtype: e.dtype, size: e.aoe || 0.6 }, to); this.vfx.explode(to, e.aoe || 0.6, e.dtype); this.shake(0.2);
-    } else { playAction(m, 'channel', 0.45); this.sfx('drink', {}, m); await this.wait(0.2); }
+    } else { playAction(m, 'drink', 0.6); this.sfx('drink', {}, m); await this.wait(0.25); }
   }
   // An alchemist's flask or draught: lobbed in an arc, bursting where it lands (in a cloud of its element over an
   // area, a splash on one foe), or caught by the ally it was thrown to.
@@ -1581,6 +1593,7 @@ export class BattleView {
   }
   // what people say of their own accord (game/battletalk.js), each after its own short pause
   stepTalk(dt) {
+    if (this.hush) return; // (the way into Purgatory, game/purgatory.js: what they have to say keeps until they stand there)
     for (const x of [...this.speech]) {
       x.delay -= dt * Math.max(1, this.speed * 0.6);
       if (x.delay > 0) continue;
@@ -1797,6 +1810,7 @@ export class BattleView {
     // phones: the log sits just above the command bar instead of over it
     if (this.showLog) this.logEl.style.bottom = W <= 720 ? Math.round(H - (this.main.querySelector('.bt-bar')?.getBoundingClientRect().top ?? H - 200) + 8) + 'px' : '';
     for (const f of [...this.floaters]) {
+      if (this.hush && f.say) { f.el.style.opacity = '0'; continue; }
       f.t += dt;
       v.copy(f.model.position); v.y += (f.model.userData.height || 1.8) + (f.callout ? f.oy : 0.25 + f.t * 0.9);
       v.project(cam);

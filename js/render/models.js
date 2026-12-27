@@ -1101,6 +1101,7 @@ export function animate(model, dt, state, speed = 1) {
   else if (ride) { al = ar = -0.55; alz = 0.12; arz = -0.12; tx = 0.1; } // hands forward on the reins
   // parrying with the weapon itself: any blade, haft or pole, when there is no shield to do it with
   const guard = act?.type === 'block' && !u.shield && !lying && PARRY.has(wpn);
+  const chant = act && !lying && !R.tt ? chantOf(act.type, wpn, R, u) : null, at0 = [al, alz, ar, arz, tx, ty];
   if (act) {
     const p = act.t / act.dur;
     // keyframes [[p, v], ...] eased between
@@ -1173,8 +1174,13 @@ export function animate(model, dt, state, speed = 1) {
       case 'cheer': ar = al = -2.9; arz = -0.3 + Math.sin(p * Math.PI * 6) * 0.3; alz = -arz; dip = Math.abs(Math.sin(p * Math.PI * 3)) * 0.06; break;
       case 'wave': ar = -2.8; arz = -0.4 + Math.sin(p * Math.PI * 6) * 0.4; break;
       case 'work': ar = -1.2 + Math.abs(Math.sin(p * Math.PI * 4)) * -1.2; break;
+      case 'drink': al = kf([[0, -0.4], [0.3, -1.35], [0.8, -1.35], [1, -0.4]]); alz = kf([[0, 0.06], [0.3, -0.3], [0.8, -0.3], [1, 0.06]]); headX = kf([[0, 0], [0.35, -0.32], [0.8, -0.32], [1, 0]]); break; // from the free hand
       case 'bow': tx = Math.sin(p * Math.PI) * 0.5; break;
       default: break;
+    }
+    if (chant) { // (from however they stood, into it, and back)
+      const C = chantPose(chant, act, chantP(act), wpn, !u.shield && !R.busyL && !R.cradle), w = C.w, mix = (i, v) => at0[i] + ((v ?? at0[i]) - at0[i]) * w;
+      al = mix(0, C.al); alz = mix(1, C.alz); ar = mix(2, C.ar); arz = mix(3, C.arz); tx = mix(4, C.tx); ty = mix(5, C.ty); headX = C.headX * w; dip = 0.035;
     }
   }
   // Long two-handed blades and axes ride on the shoulder when not fighting (hanging from the fist they
@@ -1199,7 +1205,7 @@ export function animate(model, dt, state, speed = 1) {
   if (wpn === 'staff' && !R.shinL && calm && !lying) { ar = -0.55 + sw * 0.15; arz = -0.12; }
   if (brolly) { ar = -0.32 + sw * 0.06; arz = 0.08; }
   // two hands on one weapon: the right arm brings it round to the middle, where the left can take it too
-  const twoGrip = !!R.foreL && !R.twin && !u.shield && GRIP2[wpn] != null && (wpn !== 'staff' || staff) && !R.busyL && !calm && !lying && (!ONE_HAND_ACTS.has(act?.type) || guard || (wpn === 'gun' && act.type === 'shoot')) && (wpn !== 'spear' || !act || act.type === 'thrust' || guard);
+  const twoGrip = !!R.foreL && !R.twin && !u.shield && GRIP2[wpn] != null && (wpn !== 'staff' || staff) && !R.busyL && !calm && !lying && (!ONE_HAND_ACTS.has(act?.type) || guard || (chant && _ch.two) || (wpn === 'gun' && act.type === 'shoot')) && (wpn !== 'spear' || !act || act.type === 'thrust' || guard || (chant && _ch.two));
   if (twoGrip && (wpn === 'spear' || wpn === 'halberd')) arz -= 0.25;
   // how far a two-handed blow is raised (0..1), up over the right shoulder rather than through the head
   let over = 0;
@@ -1234,6 +1240,7 @@ export function animate(model, dt, state, speed = 1) {
       kl = 0.32; kr = 0.4;
       if (fists) { el = -1.2; er = -1.3; } else if (wpn === 'gun') { el = -0.5; er = -0.9; } else if (wpn === 'pistol') { el = -0.4; er = -0.15; } else if ((wpn === 'spear' || wpn === 'halberd') && !u.shield) { el = -0.6; er = -1.1; } else if (wpn === 'bow') { el = -0.1; er = -0.6; } else if (wpn === 'staff' || wpn === 'wand') { el = -0.6; er = -0.35; } else { el = u.shield ? -1.0 : -0.6; er = -0.45; }
     } else if (state === 'idle') { el = er = -0.12 - Math.sin(t * 1.3) * 0.03; }
+    const el0 = el, er0 = er;
     if (act) {
       const p = act.t / act.dur, bend = (keys) => { for (let k = 1; k < keys.length; k++) if (p <= keys[k][0]) { const [p0, v0] = keys[k - 1], [p1, v1] = keys[k], q = (p - p0) / (p1 - p0 || 1); return v0 + (v1 - v0) * q * q * (3 - 2 * q); } return keys[keys.length - 1][1]; };
       switch (act.type) {
@@ -1252,10 +1259,12 @@ export function animate(model, dt, state, speed = 1) {
           else if (guard) { er = bend([[0, -0.5], [0.2, -1.1], [0.8, -1.1], [1, -0.5]]); el = R.twin ? er : -0.9; }
           else if (fists) er = el;
           break;
+        case 'drink': el = bend([[0, -0.5], [0.3, -2.1], [0.8, -2.1], [1, -0.5]]); break;
         case 'dodge': kl = kr = bend([[0, 0.3], [0.3, 0.8], [1, 0.3]]); break;
         case 'work': er = -0.6 - Math.abs(Math.sin(p * Math.PI * 4)) * 0.6; break;
         default: break;
       }
+      if (chant) { el = el0 + ((_ch.el ?? el0) - el0) * _ch.w; er = er0 + ((_ch.er ?? er0) - er0) * _ch.w; }
     }
     if (carry) { er = -1.95; if (wpn === 'twin') el = er; }
     if (poleRest) er = seated ? -0.9 : moving ? -0.95 - stride * 0.12 : -1.1;
@@ -1290,13 +1299,21 @@ export function animate(model, dt, state, speed = 1) {
     if (main && !twoGrip) armTurn(R, false, R.rHand.quaternion, aim, aimW);
     if (off && R.twin) armTurn(R, true, R.lHand.quaternion, guard ? parryTurn(_qg, mx) : aim, aimW);
   }
+  // a spell or a skill called on with something in the hands: it goes where the arm sends it (chantPose)
+  if (chant) {
+    aimW = _ch.w; const up = wpn === 'staff' && !R.staff; // (the classic people's staff is built upright in the hand)
+    if (_ch.l) armTurn(R, true, R.lHand.quaternion, holdTurn(_qg, _ch.l, -mx), aimW);
+    if (_ch.r) { aim = holdTurn(_qg, _ch.r, mx); if (up) aim.multiply(_qUp); if (!twoGrip) armTurn(R, false, R.rHand.quaternion, aim, aimW); }
+  }
+  if (chant && twoGrip) over = _ch.over * _ch.w;
   // a pistol in each hand: both at the foe, whatever the shoulders are doing (each jumps as it fires, the left a beat after)
-  if (R.twin && wpn === 'pistol' && !calm && !lying && !aim) for (const left of [false, true]) { const h = left ? R.lHand : R.rHand; armTurn(R, left, h.quaternion, _qg.setFromAxisAngle(_ax, act?.type === 'shoot' ? -kick(Math.max(0, act.t / act.dur - (left ? 0.12 : 0))) : 0), 1); }
+  if (R.twin && wpn === 'pistol' && !calm && !lying && !aim && !chant) for (const left of [false, true]) { const h = left ? R.lHand : R.rHand; armTurn(R, left, h.quaternion, _qg.setFromAxisAngle(_ax, act?.type === 'shoot' ? -kick(Math.max(0, act.t / act.dur - (left ? 0.12 : 0))) : 0), 1); }
   if (u.shield && R.lHand && u.spec?.shield !== 'umbrella' && !R.tt) faceShield(R, !lying && (state === 'ready' || state === 'hit' || act), act?.type === 'block' ? 0.1 : 0.4, act ? Math.min(1, dt * 24) : Math.min(1, dt * 10), !!u.spec?.shieldR);
   // both hands on a two-handed weapon in a fight: the left fist closes on the grip below the right
   // (a spear or halberd held at the ready keeps its butt at the right hip; everything else is swung from the middle)
   // (raised overhead it goes up over the right shoulder, not through the head)
-  if (twoGrip) { const pole = wpn === 'spear' || wpn === 'halberd'; gripWithBoth(model, R, GRIP2[u.weapon] ?? GRIP2[wpn], !(pole && !act), (wpn === 'gun' && !guard) || (pole && (!act || act.type === 'thrust')), over, aim, aimW); }
+  if (twoGrip) { const pole = wpn === 'spear' || wpn === 'halberd'; gripWithBoth(model, R, GRIP2[u.weapon] ?? GRIP2[wpn], !(pole && !act), (wpn === 'gun' && !guard && !chant) || (pole && (!act || act.type === 'thrust')), over, aim, aimW); }
+  else if (chant && _ch.touchW > 0.01 && R.foreL && R.rWeapon) touchHeld(model, R, _ch.touch, _ch.touchW * _ch.w);
   if (dip && !lying && !moving && !seated && !ride && state !== 'swim' && state !== 'kneel' && R.shinL && R.mirror) dip = plantFeet(R, dip);
   R.hips.position.y -= dip;
   R.body.rotation.z = lean;
@@ -1438,6 +1455,171 @@ function parryTurn(q, sx) {
   _vx.crossVectors(_vy, _vz);
   return q.setFromRotationMatrix(_ma.makeBasis(_vx, _vy, _vz));
 }
+// Calling on a spell or a skill, cheering and waving (#440, the owner's ask: "it doesn't seem to line up with the weapon
+// that's in their hand", then "you think a person with a gun in their hand wants to just aim directly in the sky? That's
+// their casting animation?"). The magic goes through what they hold: it is kindled first (render/kindle.js lights the
+// weapon as this moves), then let go at RELEASE. Two ways of it (act.to): 'at' somebody or somewhere, or 'self', on
+// themself or the ground they stand on.
+//   gun, pistol   levelled at the foe while the spell gathers at the muzzle, and fired; for oneself, into the ground ahead
+//   blade         laid across the chest while the free hand runs along it, then swept out at the foe; for oneself, its point
+//                 set to the ground, the free hand on the pommel
+//   head          (axes, maces, hammers, whips) hauled back over the shoulder, then brought down at the foe, or to the ground
+//   two, axe2     the same with both hands on the grip
+//   spear         drawn back at the hip, then thrust; its butt struck on the ground for oneself. A staff leans its head at them
+//   wand          its tip drawn back, then flicked at the foe
+//   pair          one in each hand: crossed before the chest, then out
+//   bow           drawn, an arrow of light on the string, and loosed
+//   bare          bare hands, a book, an orb, a flask: both hands; an instrument is played ('play')
+// With no `to` (a crowd, a scene) 'raise', 'cheer' and 'wave' are only that; a gun is never put up at the sky for it.
+const RELEASE = 0.47;
+// How far through the pose an act is. o.rel says when (in seconds) it is let go: the weapon is up well before, held there as
+// long as the spell takes to gather, and swung in the last moment. o.hold: it is only gathered in this act, and let go in the next.
+const chantLead = (rel) => Math.min(rel * 0.8, 0.7);
+function chantP(act) {
+  if (!act.rel) return act.t / act.dur;
+  const lead = chantLead(act.rel), swing = Math.min(act.rel - lead, 0.12);
+  if (act.t < lead) return 0.38 * act.t / lead;
+  if (act.hold || act.t < act.rel - swing) return 0.38;
+  return act.t < act.rel ? RELEASE - (RELEASE - 0.38) * (act.rel - act.t) / swing : RELEASE + (1 - RELEASE) * Math.min(1, (act.t - act.rel) / Math.max(0.05, act.dur - act.rel));
+}
+// what kind of thing is done with what they hold (for render/kindle.js): null when it is not done with the weapon at all
+export function chantKind(model) { const u = model.userData, R = u.rig; return R?.kind === 'humanoid' && !R.tt ? chantOf('cast', u.holdAs || HELD_AS[u.weapon] || u.weapon || 'none', R, u) : null; }
+const CHANTS = new Set(['cast', 'channel', 'raise', 'sweep', 'cheer', 'wave']);
+const EMPTY = new Set(['none', 'fist', 'flask', 'cards']), PLAYED = new Set(['lute', 'fiddle', 'lyre', 'harp', 'flute', 'pipes', 'drum', 'wardrum', 'tambourine']);
+const CHANT_KIND = { gun: 'gun', pistol: 'pistol', bow: 'bow', wand: 'wand', scepter: 'wand', staff: 'pole', spear: 'pole', halberd: 'pole', greatsword: 'two', flamberge: 'two', katana: 'two', greataxe: 'axe2', axe: 'head', mace: 'head', club: 'head', holy: 'head', hammer: 'head', whip: 'head' };
+function chantOf(type, wpn, R, u) {
+  if (!CHANTS.has(type) || wpn === 'gatling' || !R.rHand) return null;
+  if (EMPTY.has(wpn)) return u.shield || R.busyL || R.cradle ? null : 'bare';
+  if (wpn !== 'bow' && R.twin) return 'pair';
+  if (PLAYED.has(wpn)) return 'play';
+  const k = CHANT_KIND[wpn] || 'blade';
+  return (k === 'two' || k === 'axe2') && (!R.foreL || u.shield || R.busyL || R.cradle) ? (k === 'two' ? 'blade' : 'head') : k;
+}
+// p of the way through it: the arms (as in animate), how far into the pose (w), how what each hand holds sits against the
+// body, [pitch, lean, turn]: pitch 0 points it at the foe, a quarter turn less at the sky, a quarter more at the ground;
+// lean tips it outward and turn swings it in across them. (An instrument: where its far end points and where its face
+// looks, x counted outward.) two: both hands on it; over: up over the shoulder; touch: how far along it the free hand
+// lies, in shares of its length past the fist (behind the fist when negative), and touchW how firmly.
+const _qUp = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+const _ch = { w: 0, al: null, alz: null, el: null, ar: null, arz: null, er: null, tx: 0.1, ty: 0, headX: 0, r: null, l: null, two: false, over: 0, touch: 0, touchW: 0 };
+const SKY = -Math.PI / 2, GROUND = Math.PI / 2, ramp = (a, b, p) => { const x = Math.max(0, Math.min(1, (p - a) / (b - a))); return x * x * (3 - 2 * x); };
+const HELD_TO_PLAY = {
+  lute: { far: [-0.86, -0.42, 0.12], face: [0, 0.1, 1] }, harp: { far: [0, 1, 0.12], face: [0, 0, 1] }, flute: { far: [-1, 0.06, 0], face: [0, 0.4, 1] },
+  pipes: { far: [0, 1, -0.15], face: [0, 0, 1] }, drum: { far: [-0.6, 0, 0.8], face: [0, 1, 0.1] }, tambourine: { far: [0, 1, 0.2], face: [0, 0, 1] },
+};
+function chantPose(kind, act, p, wpn, free) {
+  const type = act.type, to = act.to || (type === 'cast' || type === 'channel' || type === 'sweep' ? 'at' : null), self = to === 'self';
+  const C = _ch, beat = Math.sin(p * Math.PI * 6), L = (a, b, k) => a + (b - a) * k;
+  C.w = ramp(0, 0.16, p) * (1 - ramp(0.84, 1, p)); C.al = C.alz = C.el = C.ar = C.arz = C.er = null; C.tx = 0.1; C.ty = C.headX = C.over = C.touch = C.touchW = 0; C.r = C.l = null; C.two = false;
+  if (act.hold) C.w *= 1 - ramp(act.dur - 0.2, act.dur, act.t);
+  const run = ramp(0.06, 0.38, p), go = ramp(0.39, 0.5, p), jump = p < 0.46 ? 0 : Math.max(0, 1 - (p - 0.46) / 0.24) * Math.min(1, (p - 0.46) / 0.05);
+  // one arm at a time; `z` is how far out from the body it is held (either side: outward is the left arm's minus)
+  const arm = (left, x, z, e) => { if (left) { if (free) { C.al = x; C.alz = -z; C.el = e; } } else { C.ar = x; C.arz = z; C.er = e; } };
+  const both = (x, z, e) => { arm(false, x, z, e); arm(true, x, z, e); };
+  const touch = (at, k) => { if (free) { C.touch = at; C.touchW = k; } };
+  const open = () => arm(true, L(-0.5, -0.25, go), L(0.35, 0.6, go), -0.45); // the free arm, thrown back as it goes
+  if (kind === 'play' && (to || type !== 'wave' && type !== 'cheer')) {
+    const as = wpn === 'fiddle' ? 'lute' : wpn === 'lyre' ? 'harp' : wpn === 'wardrum' ? 'drum' : wpn, pick = Math.sin(p * Math.PI * 12);
+    C.r = HELD_TO_PLAY[as]; C.tx = 0.04; C.headX = 0.12; C.ty = beat * 0.05;
+    if (as === 'lute') { arm(false, -0.85, 0.5, -1.15); arm(true, -0.55 + pick * 0.1, 0.05, -1.05 + pick * 0.12); }
+    else if (as === 'harp') { arm(false, -0.55, 0.35, -1.1); arm(true, -0.95 + beat * 0.12, 0.05 + pick * 0.08, -0.85); }
+    else if (as === 'flute') { arm(false, -1.1, 0.75, -0.9); arm(true, -1.25, -0.2, -1.35 + pick * 0.06); }
+    else if (as === 'pipes') { arm(false, -1.0, -0.15, -1.55); arm(true, -1.0, -0.15, -1.5); }
+    else if (as === 'drum') { arm(false, -0.25, 0.3, -1.15); arm(true, -0.7 - Math.max(0, pick) * 0.5, 0.1, -0.9); }
+    else { arm(false, -1.55 + pick * 0.12, 0.45, -0.9); arm(true, -1.3 + pick * 0.1, 0, -1.2); }
+    return C;
+  }
+  if (!to) { // no magic in it: a crowd, a scene, a greeting
+    const gun = kind === 'gun' || kind === 'pistol' || (kind === 'pair' && wpn === 'pistol'), sway = beat * 0.18;
+    if (type === 'raise') { C.tx = -0.1; C.headX = -0.3; }
+    if (kind === 'bare') { if (type === 'wave') arm(false, -2.75, 0.4 + beat * 0.35, -0.25); else both(-2.6 + (type === 'cheer' ? beat * 0.14 : 0), 0.42 + (type === 'cheer' ? sway * 0.6 : 0), -0.18); }
+    else if (type === 'wave') { arm(false, -0.35, 0.3, -0.7); C.r = kind === 'bow' ? null : gun ? [0.75, 0.1] : [SKY + 0.2, 0.15]; if (kind === 'bow') arm(false, -2.75, 0.4 + beat * 0.35, -0.25); else arm(true, -2.75, 0.4 + beat * 0.35, -0.25); }
+    else if (gun) { // held across the chest, and shaken there
+      arm(false, -0.35 + beat * 0.1, 0.2, -1.05); C.two = kind === 'gun'; C.r = [-0.22, 0, 0.85]; if (kind === 'pair') { arm(true, -0.35 + beat * 0.1, 0.2, -1.05); C.l = C.r; } else if (!C.two) arm(true, -2.5, 0.4 + beat * 0.15, -0.35);
+    } else {
+      const high = (left) => arm(left, -2.7 + (type === 'cheer' ? beat * 0.12 : 0), 0.3, -0.12);
+      C.r = type === 'raise' ? [SKY, 0] : [SKY + 0.08, 0.12 + sway];
+      if (kind === 'bow') { high(true); C.l = [0, 0.04]; C.r = null; arm(false, -2.4, 0.4 + beat * 0.15, -0.35); }
+      else if (kind === 'pair') { high(false); high(true); C.l = C.r; }
+      else if (kind === 'two' || kind === 'axe2') { arm(false, -2.3 + (type === 'cheer' ? beat * 0.14 : 0), 0.1, -0.45); C.two = true; }
+      else { high(false); if (type === 'cheer') arm(true, -2.4, 0.4 + beat * 0.15, -0.35); else arm(true, -1.15, 0.85, -0.3); }
+    }
+    return C;
+  }
+  const across = type === 'sweep';
+  switch (kind) {
+    case 'bare':
+      if (self) { both(L(-0.8, -1.05, go), L(-0.1, 0.75, go), L(-1.75, -0.35, go)); C.tx = L(0.16, -0.08, go); C.headX = L(0.2, -0.12, go); } // gathered to the chest, then opened
+      else if (across) { const x = L(-1.25, -1.45, go), z = L(1.1, -0.15, go); both(x, z, -0.25); C.tx = 0.05 + 0.15 * go; }
+      else { both(L(-0.95, -1.5, go), L(0.0, 0.04, go), L(-1.65, -0.1, go)); C.tx = 0.02 + 0.16 * go; }
+      break;
+    case 'gun':
+      C.two = true; C.tx = L(0.12, 0.1, go) - 0.24 * jump;
+      if (self) { arm(false, -0.45, 0.1, -0.75); C.r = [L(0.3, 0.95, run) - 0.28 * jump, 0]; C.headX = 0.22; }
+      else { arm(false, -1.02 + 0.14 * jump, 0.1, -0.95); C.r = [0.04 - 0.24 * jump, 0]; }
+      break;
+    case 'pistol':
+      if (self) { arm(false, -0.72 - 0.25 * jump, 0.12, -0.25); C.r = [L(0.4, 0.95, run) - 0.45 * jump, 0]; C.headX = 0.2; touch(0.45, 1 - go); if (go) open(); }
+      else { arm(false, L(-0.95, -1.52, go) - 0.2 * jump, L(0.0, -0.04, go), L(-1.35, -0.08, go)); C.r = [-0.5 * jump, 0]; C.ty = L(-0.1, 0.22, go); open(); touch(L(0.15, 0.8, run), 1 - go); }
+      break;
+    case 'blade':
+      if (self) { arm(false, L(-1.12, -0.8, go), -0.3, L(-1.0, -0.85, go)); C.r = [GROUND, 0]; C.headX = 0.26; C.tx = 0.12; arm(true, -0.8, -0.2, -1.2); touch(-0.16, 1); }
+      else {
+        arm(false, L(-0.72, -1.45, go), L(0.12, across ? 0.4 : -0.05, go), L(-1.5, -0.08, go)); C.r = [L(-0.42, 0.02, go), 0, L(1.15, across ? -0.45 : 0, go)]; C.ty = L(-0.3, across ? 0.45 : 0.2, go); C.tx = 0.08 + 0.14 * go;
+        if (free) { open(); touch(L(0.12, 0.8, run), 1 - go); } else { C.r = [L(-0.1, 0.02, go), 0, 0]; arm(false, L(-0.35, -1.5, go), L(0.45, -0.05, go), L(-1.95, -0.08, go)); C.ty = L(0.35, -0.2, go); }
+      }
+      break;
+    case 'head':
+      if (self) { arm(false, L(-1.2, -0.75, go), -0.3, L(-1.15, -0.8, go)); C.r = [GROUND, 0]; C.headX = 0.26; C.tx = L(0.02, 0.2, go); if (wpn !== 'whip') { arm(true, -0.8, -0.2, -1.2); touch(-0.2, 1); } }
+      else { arm(false, L(-0.7, -1.35, go), L(0.5, -0.02, go), L(-1.95, -0.1, go)); C.r = [L(-2.05, across ? 0 : 0.22, go), L(0.3, 0, go), across ? L(-0.3, 0.3, go) : 0]; C.ty = L(0.4, -0.3, go); C.tx = L(-0.04, 0.26, go); arm(true, L(-1.25, -0.3, go), L(0.05, 0.5, go), -0.4); }
+      break;
+    case 'two':
+      C.two = true;
+      if (self) { arm(false, L(-1.2, -0.85, go), 0, L(-0.95, -0.8, go)); C.r = [GROUND, 0]; C.headX = 0.26; C.tx = 0.12; }
+      else { arm(false, L(-0.75, -1.3, go), 0.1, L(-1.1, -0.35, go)); C.r = [L(-0.3, 0.05, go), 0, L(-1.35, across ? 0.7 : 0.08, go)]; C.ty = L(0.5, across ? -0.45 : -0.2, go); C.tx = L(0.02, 0.2, go); }
+      break;
+    case 'axe2':
+      C.two = true;
+      if (self) { arm(false, L(-1.3, -0.8, go), 0, L(-1.0, -0.75, go)); C.r = [GROUND, 0]; C.headX = 0.26; C.tx = L(0, 0.2, go); }
+      else { arm(false, L(-1.75, -1.1, go), 0.1, L(-1.0, -0.35, go)); C.over = 1 - go; C.r = [L(-2.0, 0.3, go), L(0.35, 0, go)]; C.ty = L(0.3, -0.15, go); C.tx = L(-0.14, 0.3, go); }
+      break;
+    case 'pole':
+      if (self) { arm(false, L(-1.0, -0.72, go), 0.35, L(-0.85, -0.8, go)); C.r = [SKY + 0.04, 0.03]; C.headX = 0.12; arm(true, L(-0.9, -0.8, go), L(0.0, 0.7, go), L(-1.6, -0.5, go)); }
+      else if (wpn === 'staff') { arm(false, L(-0.7, -1.4, go), 0.12, L(-1.15, -0.1, go)); C.ty = L(0.25, -0.2, go); C.r = [L(SKY + 0.15, SKY + 0.75, go), 0]; arm(true, L(-1.0, -0.4, go), L(0.1, 0.5, go), L(-1.2, -0.4, go)); }
+      else { C.two = true; arm(false, L(-0.1, -1.3, go), 0.3, L(-1.45, -0.12, go)); C.r = [0.04, 0]; C.ty = L(0.4, -0.3, go); C.tx = L(0.02, 0.3, go); }
+      break;
+    case 'wand': {
+      const a = p * Math.PI * 7, s = (1 - go) * 0.3; // its tip draws a small ring as it gathers
+      if (self) { arm(false, L(-0.9, -1.1, go), L(-0.1, 0.35, go), L(-1.5, -0.7, go)); C.r = [L(-1.0, -0.9, go) + Math.sin(a) * s, L(0, 0.35, go), Math.cos(a) * s]; arm(true, L(-0.8, -0.9, go), L(0.0, 0.7, go), L(-1.5, -0.5, go)); }
+      else { arm(false, L(-0.75, -1.5, go), 0.12, L(-1.7, -0.08, go)); C.r = [L(-0.75, 0, go) + Math.sin(a) * s, 0, Math.cos(a) * s]; C.ty = L(0.25, -0.25, go); arm(true, L(-0.6, -0.3, go), L(0.2, 0.5, go), -0.6); }
+      break;
+    }
+    case 'pair': {
+      const gun = wpn === 'pistol', fan = wpn === 'fans';
+      if (self) { both(L(-0.95, gun ? -0.7 : -0.6, go), L(-0.12, 0.5, go), L(-1.2, -0.3, go)); C.r = C.l = gun ? [L(0.3, 0.95, run) - 0.4 * jump, 0.05] : fan ? [SKY + 0.4, L(-0.3, 0.8, go)] : [L(SKY + 0.4, 1.0, go), L(-0.45, 0.4, go)]; C.headX = 0.15; }
+      else if (gun) { both(L(-0.9, -1.5, go) - 0.18 * jump, L(-0.12, 0.02, go), L(-1.35, -0.08, go)); C.r = C.l = [-0.45 * jump, 0]; }
+      else if (across) { both(L(-0.95, -1.4, go), L(-0.35, 0.55, go), L(-1.35, -0.15, go)); C.r = C.l = [L(SKY + 0.35, fan ? -0.9 : 0, go), 0, L(0.5, fan ? 0 : -0.5, go)]; }
+      else { both(L(-0.95, -1.5, go), L(-0.22, 0.04, go), L(-1.4, -0.1, go)); C.r = C.l = [L(SKY + 0.1, fan ? -1.1 : 0.0, go), L(-0.45, 0.02, go)]; }
+      break;
+    }
+    default: // the bow (built along the other axis: upright is pitch 0)
+      C.l = [0, 0.03];
+      if (self) { arm(true, -0.5, 0.42, -0.55); arm(false, L(-0.85, -1.0, go), L(-0.1, 0.75, go), L(-1.75, -0.35, go)); }
+      else {
+        const back = ramp(0.1, 0.38, p);
+        C.al = -1.55; C.alz = -0.1; C.el = -0.05; C.ty = 0.5;
+        arm(false, L(L(-1.55, -1.45, back), -1.2, go), L(L(0.3, -0.3, back), -0.7, go), L(L(-0.8, -2.0, back), -0.8, go));
+      }
+  }
+  return C;
+}
+// What a hand holds, turned so against the body (chantPose; sx: which side of them that hand is on).
+const _az = new THREE.Vector3(0, 0, 1);
+function holdTurn(q, at, sx) {
+  if (Array.isArray(at)) { q.setFromAxisAngle(_up, -(at[2] || 0) * sx); return q.multiply(_qt.setFromAxisAngle(_az, -at[1] * sx)).multiply(_qt.setFromAxisAngle(_ax, at[0])); }
+  _vz.set(at.far[0] * sx, at.far[1], at.far[2]).normalize(); _vx.set(at.face[0] * sx, at.face[1], at.face[2]).addScaledVector(_vz, -(at.face[0] * sx * _vz.x + at.face[1] * _vz.y + at.face[2] * _vz.z)).normalize();
+  return q.setFromRotationMatrix(_ma.makeBasis(_vx, _vy.crossVectors(_vz, _vx), _vz));
+}
 // Turn a hand so that what it holds sits against the body as `aim` says, whatever the arm is doing (k: how far there).
 function armTurn(R, left, hand, aim, k) {
   _qp.copy(R.torso.quaternion).multiply((left ? R.armL : R.armR).quaternion);
@@ -1484,7 +1666,7 @@ function restPole(R, floor, dt, lift = 0, slide = 0) {
 const GRIP2 = { staff: -13, greatsword: -7, flamberge: -7, greataxe: -11, spear: 14, halberd: 12, katana: -6, gun: 16, shotgun: 15, rifle: 18, repeater: 18, assault_rifle: 21 };
 // how far a fired pistol's muzzle has jumped (0..1 of the shot; the ball leaves at 0.4)
 const kick = (p) => (p < 0.38 ? 0 : p < 0.46 ? 0.55 * (p - 0.38) / 0.08 : Math.max(0, 0.55 * (1 - (p - 0.46) / 0.4)));
-const ONE_HAND_ACTS = new Set(['jab', 'cast', 'channel', 'raise', 'block', 'dodge', 'stagger', 'cheer', 'wave', 'draw', 'shoot', 'bow', 'work', 'punch', 'sweep']);
+const ONE_HAND_ACTS = new Set(['jab', 'drink', 'cast', 'channel', 'raise', 'block', 'dodge', 'stagger', 'cheer', 'wave', 'draw', 'shoot', 'bow', 'work', 'punch', 'sweep']);
 const _gt = new THREE.Vector3(), _gv = new THREE.Vector3();
 // Two-bone reach for the left arm: bend the elbow until the fist is as far from the shoulder as the grip
 // point is, then turn the upper arm (about z, then x, as its rotation is applied) to point the fist at it.
@@ -1525,6 +1707,23 @@ function gripWithBoth(model, R, gz, mid, level, over = 0, aim = null, aimW = 0) 
     if (l <= reach) break;
   }
   if (best > reach) { _gt.set(bg * lean * FOLK_S, 0, bg * FOLK_S).applyMatrix4(R.rHand.matrixWorld); armF.worldToLocal(_gt); }
+  reachLeft(R, handAt);
+}
+// The free hand laid on what the other holds, `at` of its length along from the fist (chantPose), k of the way there.
+const _gw = new THREE.Vector3();
+function touchHeld(model, R, at, k) {
+  const armF = R.armL.parent, foreF = R.foreL.parent, span = shaftSpan(R);
+  if (!span) return;
+  model.updateMatrixWorld(true);
+  const w = R.rWeapon, z = at >= 0 ? span[1] * at : Math.max(span[0], span[1] * at);
+  if (R.staff) _gt.set(0, z, 0); else _gt.set(0, 0, z);
+  armF.worldToLocal(_gt.applyMatrix4(w.matrixWorld)); _gw.set(R.armL.rotation.x, R.foreL.rotation.x, R.armL.rotation.z);
+  reachLeft(R, (b) => { R.foreL.rotation.x = b; R.foreL.updateMatrix(); return _gv.copy(R.lHand.position).applyMatrix4(R.foreL.matrix).applyMatrix4(foreF.matrix); });
+  const mix = (a, b) => a + (((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * k;
+  R.armL.rotation.x = mix(_gw.x, R.armL.rotation.x); R.armL.rotation.z = mix(_gw.z, R.armL.rotation.z); R.foreL.rotation.x = _gw.y + (R.foreL.rotation.x - _gw.y) * k;
+}
+// (the point to reach is _gt, seen from the shoulder; handAt(b): where the fist is with the elbow bent by b)
+function reachLeft(R, handAt) {
   const d = _gt.length();
   let b;
   if (d >= handAt(0).length()) b = 0;

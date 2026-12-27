@@ -8,17 +8,20 @@
 // tree. Nothing of the rules changes: this only draws. All of it is made here, voxel by voxel, and is this game's own.
 //
 // The way it is hung above the world, and what the battle view calls, are game/domain.js's (WonderDomain).
-import { stoneField, flames } from '../render/purgatoryStone.js';
-import { createPull } from '../render/purgatoryPull.js';
+import { stoneField, flames, bakeCrust } from '../render/purgatoryStone.js';
+import { createPull, tearField } from '../render/purgatoryPull.js';
 import { portal } from '../render/purgatoryPortal.js';
 import { THREE } from '../render/renderer.js';
 import { VX } from '../render/vox.js';
 import { playAction } from '../render/models.js';
 import { graphicsOf } from '../render/quality.js';
 import { EL } from '../data/spellooks.js';
+import { isGun } from '../data/guns.js';
 import { WonderDomain, boardOf, around, openSide, ease, LIFT } from './domain.js';
 
 const H = VX.hash3, glow = VX.glow;
+// what is heard as the field goes: the portal opens, twice breaks wider, and takes the rest
+const PULL_SOUNDS = [[0, 'release'], [0.24, 'thunder'], [0.48, 'explode'], [0.66, 'steam']];
 const IRON = 0x2e2b33;
 const EMBER = glow(0xff6a1c), HOT = glow(0xffc25a);
 
@@ -109,25 +112,66 @@ function redMoon(r) {
 export const graveAt = (x, z) => { const r = H(x, z, 77); return r < 0.34 ? 'tomb' : r < 0.52 ? 'cross' : r < 0.72 ? 'fence' : r < 0.84 ? 'candles' : 'crypt'; };
 
 export class PurgatoryDomain extends WonderDomain {
-  preload(b) { if (this.full() && b.units.some((u) => u.abilities?.includes('purgatory'))) setTimeout(() => { try { kit(); } catch { /* (drawn plainly instead) */ } }, 400); }
+  // (the pieces, and the ground for a field this size, made ahead while the fight goes on, so nothing stalls when it opens)
+  preload(b) { if (this.full() && b.units.some((u) => u.abilities?.includes('purgatory'))) setTimeout(() => { try { kit(); } catch { /* (drawn plainly instead) */ } if (b.grid && this.v.b === b) bakeCrust(b.grid, this.fast()); }, 400); }
+  fast() { return graphicsOf(this.v.g.settings) === 'fast'; }
+  // The middle of the fight, on the ground: what the portal opens behind and everything is drawn toward.
+  middle() {
+    const v = this.v, on = v.b.units.filter((u) => u.alive !== false && v.models.has(u.uid));
+    if (!on.length) return v.center.clone();
+    const mid = (k) => (Math.min(...on.map((u) => u[k])) + Math.max(...on.map((u) => u[k]))) / 2, x = mid('x'), z = mid('z');
+    const near = on.reduce((a, u) => (Math.hypot(u.x - x, u.z - z) < Math.hypot(a.x - x, a.z - z) ? u : a));
+    return v.wpos(x, z).setY(v.wpos(near.x, near.z).y);
+  }
+  // Those looking on: the world's own figures near enough to be seen (the stands of an arena, a street), nearest first.
+  lookers(mid) {
+    const v = this.v, fight = new Set(v.models.values()), far = (e) => Math.hypot(e.body.pos.x - mid.x, e.body.pos.z - mid.z);
+    return (v.g.entities?.list || []).filter((e) => e.model?.visible && !fight.has(e.model) && !e.battleHidden && !e.sceneHidden && !e.unseen && far(e) < 28 && Math.abs(e.body.pos.y - mid.y) < 14).sort((a, b) => far(a) - far(b)).map((e) => e.model);
+  }
+  stands() { const st = this.v.g.stands?.root; return st?.visible ? st.children.filter((m) => m.isInstancedMesh && m.visible && m.count) : []; }
+  // The field is taken apart a few milliseconds a frame while he casts; what is left of it is done when the portal opens.
+  async tear() {
+    const v = this.v, b = v.b, job = { rows: tearField(v.r, this.middle(), { big: this.fast() }), field: null };
+    this.torn = job;
+    while (!job.field && this.torn === job && v.b === b && !v.skip) {
+      const until = performance.now() + 5;
+      try { while (!job.field && performance.now() < until) { const s = job.rows.next(); if (s.done) job.field = s.value; } }
+      catch (e) { console.warn('Purgatory: the field could not be taken apart.', e); if (this.torn === job) this.torn = null; return; }
+      if (!job.field) await new Promise((r) => setTimeout(r, 12));
+    }
+  }
   load() { return Promise.resolve(this.place = kit()); }
 
   // Capture before shifting the party. The destination renders behind the
   // old field throughout the tear, including the cathedral camera move.
+  // (With battle cinematics off, the way in is the short tear, as the way out is.)
   async crossOver(change, seconds, ingress = false) {
     const v = this.v, battle = v.b;
     if (v.skip || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       change();
       return;
     }
-    if (ingress) {
-      const pull = createPull(v.r, v.models, v.center);
+    let pull = null;
+    if (ingress && v.cine.on()) {
+      const job = this.torn; this.torn = null;
+      try {
+        while (job && !job.field) { const s = job.rows.next(); if (s.done) job.field = s.value; }
+        const mid = job?.field?.center || this.middle();
+        pull = createPull(v.r, v.models, mid, { fast: this.fast(), field: job?.field, others: this.lookers(mid), crowd: this.stands() });
+      } catch (e) { console.warn('The way into Purgatory could not be drawn; it opens at once.', e); change(); return; }
+    }
+    if (pull) {
       v.r.purgatoryPull = pull;
       try {
         change();
-        const start = await new Promise(requestAnimationFrame);
+        // its time is what has been seen of it: the first frames, which may take a while on a phone, count for nothing,
+        // and a long one after them for a quarter of a second
+        await new Promise(requestAnimationFrame);
+        let last = await new Promise(requestAnimationFrame), beat = 0;
         while (v.r.purgatoryPull === pull && v.b === battle && !v.skip) {
-          pull.time = ((await new Promise(requestAnimationFrame)) - start) / (seconds * 1000);
+          const now = await new Promise(requestAnimationFrame);
+          pull.time += Math.min(250, now - last) / (seconds * 1000); last = now;
+          for (; beat < PULL_SOUNDS.length && pull.time >= PULL_SOUNDS[beat][0]; beat++) v.sfx(PULL_SOUNDS[beat][1]);
           if (pull.time >= 1) break;
         }
       } finally {
@@ -137,7 +181,8 @@ export class PurgatoryDomain extends WonderDomain {
       return;
     }
     v.r.render();
-    const {canvas, paint} = portal(v.r.canvas, graphicsOf(v.g.settings) === 'fast');
+    if (ingress) seconds = .85;
+    const {canvas, paint} = portal(v.r.canvas, this.fast());
     canvas.className = 'bt-portal';
     canvas.setAttribute('aria-hidden', 'true');
     this.iris = canvas;
@@ -165,32 +210,40 @@ export class PurgatoryDomain extends WonderDomain {
     try { await this.load(); } catch (e) { console.warn('Purgatory could not be made; the fight stays where it is.', e); return false; }
     if (v.b !== b || v.skip) return false;
     const m = v.models.get(uid), cine = v.cine, show = cine.on(), sc = cine.sc(), F = v.spec?.F;
+    if (show) this.tear();
     // the ground goes from under him, and he does not look down
+    let lit = null;
     if (m) {
-      playAction(m, 'cast', 1.2); v.sfx('bell', {}, m);
+      const to = v.castAct(m, {}, 0.7 * sc, { self: true }); lit = v.spec?.kindle(m, { rank: 3, el: 'hellfire', seed: 13, circle: 'dark' }, EL.hellfire, 0.7 * sc, to); v.sfx('bell', {}, m);
       const t = openSide(v, m, 3.1, 0.2);
       if (show) cine.scene({ hard: false, dur: 1.4, fov: 42, eye: (k) => around(m, 3.1 - k * 0.8, t + 0.5 - k * 0.6, 0.5 + k * 0.5), look: () => v.chest(m) }, uid);
+      await v.wait(0.7 * sc); // (what he holds takes it all in, and he fires it into the ground at his feet)
+      if (v.b !== b || v.skip) return false;
+      lit?.loose(null); if (isGun(m.userData.weapon)) v.sfx('gunshot', { pistol: m.userData.weapon === 'pistol', kind: m.userData.weapon }, m);
       const p = m.position.clone();
       F?.cracks(p, 3.4, EL.hellfire, 2); F?.scorch(p, 2.6, 2.2, 0x0a0406); v.shake(0.4);
       for (let i = 0; i < 70; i++) v.vfx.p({ x: p.x + (Math.random() - 0.5) * 5, y: p.y + 0.05, z: p.z + (Math.random() - 0.5) * 5, vx: 0, vy: 1.4 + Math.random() * 3.4, vz: 0, g: -0.6, life: 1.5 * sc, size: 0.09, size1: 0.02, col: i % 3 ? 0xff6a1c : 0xffc25a, glow: true });
     }
-    await v.wait(1.05 * sc); v.sfx('smash', {}, m); v.shake(0.5);
+    await v.wait(0.35 * sc); v.sfx('smash', {}, m); v.shake(0.5);
     if (v.b !== b || v.skip) return false;
     let c;
-    await this.crossOver(() => {
-      this.enter();
-      // down from the moon, past the cathedral and the cages, onto the flags
-      c = v.wpos(Math.floor(b.grid.w / 2), Math.floor(b.grid.h / 2));
-      const R = this.R;
-      if (show) {
-        const e0 = new THREE.Vector3(c.x + 7, this.floor + 3.4, c.z + R + 3), e1 = new THREE.Vector3(c.x - 3, c.y + R * 0.8 + 3, c.z + R + 7);
-        const l0 = new THREE.Vector3(c.x - 15, this.floor + 31, c.z - R - 60), l1 = c.clone();
-        cine.scene({ hard: true, dur: 5.1, fov: 58, eye: (k) => e0.clone().lerp(e1, ease(k)), look: (k) => l0.clone().lerp(l1, ease(Math.max(0, (k - 0.65) / 0.35))) }, uid);
-      }
-    }, 3.6 / sc, true);
-    if (v.b !== b) return true;
-    v.banner('Purgatory', 'Not even Hell itself wants him', 'title'); v.sfx('bell', {}, c); this.toll = 1;
-    await v.wait((show ? 1.5 : 0.3) * sc);
+    v.hush = show; // (nobody talks over it)
+    try {
+      await this.crossOver(() => {
+        this.enter();
+        // down from the moon, past the cathedral and the cages, onto the flags
+        c = v.wpos(Math.floor(b.grid.w / 2), Math.floor(b.grid.h / 2));
+        const R = this.R;
+        if (show) {
+          const e0 = new THREE.Vector3(c.x + 7, this.floor + 3.4, c.z + R + 3), e1 = new THREE.Vector3(c.x - 3, c.y + R * 0.8 + 3, c.z + R + 7);
+          const l0 = new THREE.Vector3(c.x - 15, this.floor + 31, c.z - R - 60), l1 = c.clone();
+          cine.scene({ hard: true, dur: 5.1, fov: 58, eye: (k) => e0.clone().lerp(e1, ease(k)), look: (k) => l0.clone().lerp(l1, ease(Math.max(0, (k - 0.65) / 0.35))) }, uid);
+        }
+      }, 3.6 / sc, true);
+      if (v.b !== b) return true;
+      v.banner('Purgatory', 'Not even Hell itself wants him', 'title'); v.sfx('bell', {}, c); this.toll = 1;
+      await v.wait((show ? 1.5 : 0.3) * sc);
+    } finally { v.hush = false; }
     if (v.b !== b) return true;
     if (show && m) {
       playAction(m, 'raise', 1);
@@ -227,7 +280,7 @@ export class PurgatoryDomain extends WonderDomain {
     this.on = true; this.B = B; this.floor = B.low - 0.55 + LIFT; this.place ||= kit();
     this.R = Math.hypot(G.w, G.h) / 2; this.t = 0; this.toll = 0; this.own = [];
     this.root = new THREE.Group(); this.root.name = 'purgatory'; this.root.position.set(G.ox + G.w / 2, this.floor, G.oz + G.h / 2);
-    this.crust = stoneField(G, this.own);
+    this.crust = stoneField(G, this.own, this.fast());
     this.plain(this.root); scene.add(this.root);
     this.buildBoard(B, G);
     this.shift(LIFT);
@@ -318,7 +371,8 @@ export class PurgatoryDomain extends WonderDomain {
     const outside = (x,z) => Math.abs(x) >= G.w/2 || Math.abs(z) >= G.h/2;
     const fires = vents.filter(([x,z]) => Math.abs(x)<G.w/2+6 && Math.abs(z)<G.h/2+6);
     inst(new THREE.PlaneGeometry(), flames(time), fires.flatMap(v => [v,v]), ([x,z,k], i) => {
-      const y = outside(x,z) ? this.floor + this.lie(x,z) : heights.get(Math.floor(z+G.h/2)*G.w + Math.floor(x+G.w/2));
+      // (a cell shut in on every side has no column: the plain shows there)
+      const y = (outside(x,z) ? null : heights.get(Math.floor(z+G.h/2)*G.w + Math.floor(x+G.w/2))) ?? this.floor + this.lie(x,z);
       const h = (.18 + .42*k)*(outside(x,z) ? 2 : 1);
       M.makeRotationY(i*Math.PI/2 + k).scale(new THREE.Vector3(h*.8,h,1));
       M.setPosition(this.root.position.x+x,y+h*.47,this.root.position.z+z);

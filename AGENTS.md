@@ -127,6 +127,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Hellsing's Purgatory and Eclipse Form (#438).** The owner: "they can hit friend or foe, but um if there is a foe nearby,
+  they're gonna hit the foe first", and "It should last 5 rounds" of both, and "He should hit 50% harder, not 35".
+  What crawls out of Purgatory (and a Wretch that gets up from the fallen) only turns on whoever is nearest on a turn when it can
+  strike no foe (`hsInReach`, js/rpg/revenant.js: from some cell it can walk to, with a blow of its own). Purgatory stands 5
+  rounds (it was 4). Eclipse Form is counted in rounds of the battle (`over` on its status, which the turn's end leaves
+  alone: js/rpg/combat.js endTurn), 5 of them, where it was 4 of his own turns, and makes every blow do ×1.5 (it was +35% added
+  to the other bonuses). "If he dies in his eclipse form ... any skill or passive that brings him back to life is negated. Also,
+  he cannot be revived": `holdsOn`, `endLife` and an Intercession let him fall, and `fallenAt` never finds him (`lost`), for that
+  battle. "If he dies while Purgatory World is up [not in Eclipse Form], he gets revived at 50% HP, and Purgatory ends
+  immediately": every time he brings it (it was 25%, once a battle). All the numbers are in
+  `PURGATORY` and `ECLIPSE` (js/data/hellsing.js), and every text reads them from there.
 - **Attribute points for the levels Rudeus and Hellsing come with (#437).** They join at 48 and 70, and `c.paid` began
   there, so 12 and 17 attribute points were never paid. The owner, asked whether to give them: "Yes". `payOwed`
   (js/rpg/character.js, called by `payAttrPoints`) gives what their levels earn less what they already have, spent or

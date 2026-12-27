@@ -6016,13 +6016,16 @@ online settings, like the other guests. A world made before him gets him the nex
 - **In battle** he hunts the undead with Betsy (his shotgun), Mercy and Judgment, Absolution and the Chains of Penance, which
   only he can use and which grow with him. His signature abilities come with his whole level: Bloodsense and Crimson Step at
   1, Silver Judgment 10, Chains of Absolution 25, Death Denied 40, Sanguine Dominion 55, Eclipse Form 70, Requiem of the
-  Damned 90. **Eclipse Form** lasts four turns (the hat and the glasses go, his hair stands up and streams, his eyes burn
-  and black and red fire goes up off his shoulders): he hits 35% harder, moves two further, drains what he hits, and three of his
-  abilities become darker ones; meanwhile he loses 5% of his HP a turn and takes half again as much holy damage. When it ends
+  Damned 90. **Eclipse Form** lasts five rounds (the hat and the glasses go, his hair stands up and streams, his eyes burn
+  and black and red fire goes up off his shoulders): he hits 50% harder, moves two further, drains what he hits, and three of his
+  abilities become darker ones; meanwhile he loses 5% of his HP a turn and takes half again as much holy damage. If he falls in it he
+  stays down for that battle: nothing he has gets him up again, and nobody can revive him. When it ends
   he is slow and weak for two turns, and for one turn goes for whoever is nearest, friend or foe, unless he is wearing the
   Pendant of the Last Dawn.
-- **Purgatory** (his Purgatory Wanderer class) turns the field into another place for four rounds, as Trap Trick's Wonderland
-  does. What crawls out there fights for him, and may turn on anyone. Only one such place can stand at a time.
+- **Purgatory** (his Purgatory Wanderer class) turns the field into another place for five rounds, much as Trap Trick's
+  Wonderland does. What crawls out there goes for his foes while it can reach one; when it can reach none, it may turn on
+  whoever is nearest, friend or foe. If he falls while it stands he gets up again with half his HP, and it closes there and
+  then (not if he fell in Eclipse Form). Only one such place can stand at a time.
 - His classes are in docs/CLASS_PLAN.md. His party is on the Ranked Ladder at level 70.
 
 **Trust, under every name.** When you talk to anyone who keeps trust in you, the line under their name ends with

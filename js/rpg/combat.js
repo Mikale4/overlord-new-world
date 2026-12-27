@@ -747,7 +747,7 @@ export class Battle {
       this.emit({ type: 'status', uid: u.uid, status: 'guard', text: `${u.name} raises their guard.` });
     }
     // a status put on a unit during its own turn starts counting from its next turn, so "3 turns" means three turns of benefit
-    for (const s of u.statuses) if (!STANCES.has(s.id)) { if (s.fresh) s.fresh = false; else s.turns--; }
+    for (const s of u.statuses) if (!STANCES.has(s.id)) { if (s.fresh) s.fresh = false; else if (s.over == null) s.turns--; } // (over: counted in rounds, rpg/revenant.js)
     const due = u.statuses.find((s) => s.id === 'deathclock' && s.turns <= 0); // their time is up (below)
     u.statuses = u.statuses.filter((s) => s.turns > 0 || STANCES.has(s.id));
     u.ct += (u.moved ? 0 : 20) + (acted ? 0 : 20); // waiting brings your next turn sooner
@@ -1611,7 +1611,6 @@ export class Battle {
     if (this.has(u, 'rage')) mult += 0.5;
     if (this.has(u, 'dragon')) mult += FORM.atk; // Dragon Form (data/wyrm.js)
     if (this.has(u, 'bless')) mult += 0.1;
-    if (u.ecl) mult += ECLIPSE.dmg; // Eclipse Form (data/hellsing.js)
     if (this.has(u, 'fear')) mult -= 0.2;
     if (this.has(t, 'mark')) mult += 0.2;
     if (this.has(u, 'sunweak')) mult -= 0.15;
@@ -1648,6 +1647,7 @@ export class Battle {
     mult += this.worshipChorus(u);
     if (ab.school === 'worship' && this.wl?.u === u) mult *= this.wl.k;
     if (ab.lowHp && t.hp < t.maxHp * ab.lowHp.under) mult *= ab.lowHp.mul;
+    if (u.ecl) mult *= 1 + ECLIPSE.dmg; // Eclipse Form (data/hellsing.js): on top of everything else, so that he really hits that much harder
     mult *= 1 + this.trainOf(u, ab); // the attribute points spent on what it works with
     const hallowed = t.worship && t.wor?.hallowed; // no blow against one at prayer is a critical one
     const critChance = (physical || ab.critBonus) && !hallowed ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) + (offguard ? 10 : 0) + (steady ? 10 : 0) + (drawn ? 20 : 0) + this.hsCrit(u, t) + (u.knCrit ? 100 : 0) : u.knCrit && !hallowed ? 100 : 0; // (knCrit: made sure of, rpg/knacks.js)
@@ -1826,9 +1826,9 @@ export class Battle {
     t.hp -= amount;
     t.statuses = t.statuses.filter((s) => s.id !== 'sleep' && s.id !== 'charm' || o.dot || s.held); // a blow wakes them (not a succubus's hold)
     // Intercession (a Spiritualist's prayer): held back from death at 1 HP while it lasts
-    const held = t.hp <= 0 && this.has(t, 'intercede');
+    const held = t.hp <= 0 && this.has(t, 'intercede') && !t.ecl; // (ecl: nothing keeps Hellsing up in Eclipse Form, holdsOn)
     if (held) t.hp = 1;
-    const dmgEv = { type: 'damage', uid: t.uid, amount, crit: !!o.crit, dtype, src: src?.uid, flank: o.flank || 0, sneak: !!o.sneak, env: !!o.env, kill: t.hp <= 0 && !(t.undying > 0),
+    const dmgEv = { type: 'damage', uid: t.uid, amount, crit: !!o.crit, dtype, src: src?.uid, flank: o.flank || 0, sneak: !!o.sneak, env: !!o.env, kill: t.hp <= 0 && (!(t.undying > 0) || !!t.ecl),
       text: `${t.name} takes ${amount}${o.crit ? ' (critical)' : ''} ${dtype === 'true' ? '' : dtype + ' '}damage.` };
     this.emit(dmgEv);
     if (held) this.emit({ type: 'callout', uid: t.uid, label: 'Interceded', text: `Something holds ${t.name} back from death. (Intercession)` });
@@ -1910,7 +1910,7 @@ export class Battle {
     for (let i = this.corpses.length - 1; i >= 0; i--) {
       const c = this.corpses[i];
       if (c.x !== x || c.z !== z || !c.uid || c.side !== u.side) continue;
-      const v = this.units.find((w) => w.uid === c.uid && !w.alive && !w.summoner && !w.left && w.side === u.side);
+      const v = this.units.find((w) => w.uid === c.uid && !w.alive && !w.summoner && !w.left && !w.lost && w.side === u.side); // (lost: fell in Eclipse Form)
       if (v && this.revivePlace(x, z)) return v;
     }
     return null;
@@ -1956,7 +1956,9 @@ export class Battle {
   }
   // What keeps someone up when they should have died, or brings them straight back: Paradox (once), the cat's Nine
   // Lives, Undying (1 HP). ev: the harm as it was told of, which did not kill after all. True Immortality is in kill.
+  // (Eclipse Form, the owner's rule: whoever falls in it stays down. Nothing holds them up, and nobody raises them.)
   holdsOn(t, ev = null) {
+    if (t.ecl) return false;
     if (this.hsSave(t) || this.tkSave(t) || this.catSave(t)) { if (ev) ev.kill = false; return true; } // (rpg/trickery.js)
     if (!(t.undying > 0)) return false;
     t.undying--; t.hp = 1; if (ev) ev.kill = false;
@@ -1968,7 +1970,7 @@ export class Battle {
   // it does trigger the passives"): they are left with what it leaves them, and it is spent. True if t is dead.
   endLife(t, src, o = {}) {
     if (!t.alive) return true;
-    const held = this.has(t, 'intercede'), ev = { type: 'damage', uid: t.uid, amount: Math.max(1, Math.round(t.hp)), dtype: o.dtype || 'negative', src: src?.uid, flank: 0, kill: !held && !(t.undying > 0), text: o.text || `${t.name}'s life simply ends.` };
+    const held = this.has(t, 'intercede') && !t.ecl, ev = { type: 'damage', uid: t.uid, amount: Math.max(1, Math.round(t.hp)), dtype: o.dtype || 'negative', src: src?.uid, flank: 0, kill: !held && (!(t.undying > 0) || !!t.ecl), text: o.text || `${t.name}'s life simply ends.` };
     t.hp = held ? 1 : 0;
     this.emit(ev);
     if (held) { this.emit({ type: 'callout', uid: t.uid, label: 'Interceded', text: `Something holds ${t.name} back from death. (Intercession)` }); return false; }
@@ -1978,7 +1980,7 @@ export class Battle {
     return !t.alive;
   }
   kill(t, src) {
-    if (t.immortal > 0 && this.riseImmortal(t)) return; // True Immortality: it falls, and rises at once
+    if (t.immortal > 0 && !t.ecl && this.riseImmortal(t)) return; // True Immortality: it falls, and rises at once
     if (src === t && this.mirrorBy) src = this.mirrorBy; // felled by its own attack off Trap Trick's umbrella: hers (tkReflect)
     if (t.worship) this.endWorship(t); // a prayer or chant dies with the one who gathered it
     if (t.casting) this.superStop(t); // and a super-tier spell with its caster

@@ -166,7 +166,7 @@ export const HELLSING = {
       { label: '"That sounds useful."', to: 'e2' },
       { label: '"That sounds terrible."', trust: 2, to: 'e3' },
     ] },
-    e2: { text: '"It is. That\'s the worst of it. I\'ve put down things that would have eaten a town." He holds up four fingers. "I count. Four breaths, about. It burns me the whole time. Anything holy goes in like a hot nail, and afterwards I couldn\'t fight off a goose. If I ever stop counting, it isn\'t me who\'s stopped."', opts: [
+    e2: { text: '"It is. That\'s the worst of it. I\'ve put down things that would have eaten a town." He holds up one hand, all five fingers. "I count. Five breaths, about. It burns me the whole time. Anything holy goes in like a hot nail, and afterwards I couldn\'t fight off a goose. If I ever stop counting, it isn\'t me who\'s stopped."', opts: [
       { label: '"I\'ll count with you."', aff: 3, trust: 3, reply: '"Out loud, please," says Hellsing. "It hates that."' },
       { label: '"And if somebody\'s standing too near?"', reply: '"Then I hope I\'ve got the pendant on. Don\'t stand near me, afterwards. Not for a moment or two. I\'ll tell you when."' },
     ] },

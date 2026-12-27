@@ -194,7 +194,7 @@ export function skillLines(A, N = null) {
     else out.push(`${w} health: ${sum()}${P}.`);
   }
   if (A.revive) out.push(`Bring back a fallen friend with ${pc(A.revive)} of their health.`);
-  if (A.kind === 'summon') out.push(`Calls ${A.summon.n > 1 ? `${A.summon.n} ` : ''}${A.summon.name || (A.summon.id.replace(/_/g, ' ').replace(/f$/, A.summon.n > 1 ? 've' : 'f') + (A.summon.n > 1 ? 's' : ''))} to fight for you ${TURNS(A.summon.turns)}.${PURGATORY_MONSTERS[A.summon.id] ? ` Treacherous: at the start of each of its turns, a ${pc(TREACHERY)} chance that it goes for whoever stands nearest, friend or foe.` : ''}`);
+  if (A.kind === 'summon') out.push(`Calls ${A.summon.n > 1 ? `${A.summon.n} ` : ''}${A.summon.name || (A.summon.id.replace(/_/g, ' ').replace(/f$/, A.summon.n > 1 ? 've' : 'f') + (A.summon.n > 1 ? 's' : ''))} to fight for you ${TURNS(A.summon.turns)}.${PURGATORY_MONSTERS[A.summon.id] ? ` Treacherous: it goes for your foes first, but on a turn when it can reach none of them there is a ${pc(TREACHERY)} chance that it goes for whoever stands nearest, friend or foe.` : ''}`);
   if (A.luck) out.push(`Luck decides its strength: from ×${A.luck[0]} to ×${A.luck[1]}.`);
   if (A.ignoreDef) out.push(`Goes through ${pc(A.ignoreDef)} of their defence.`); if (A.ignoreMdef) out.push(`Goes through ${pc(A.ignoreMdef)} of their magic defence.`);
   if (A.critBonus) out.push(`+${A.critBonus}% critical-hit chance.`); if (A.acc) out.push(`${A.acc > 0 ? '+' : '−'}${Math.abs(A.acc)} accuracy.`); if (A.sure) out.push('Never misses.');

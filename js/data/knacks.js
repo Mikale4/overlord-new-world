@@ -46,7 +46,7 @@ const ofAll = (w, mine, theirs) => (w === '&' ? theirs : `${WHO[w][1]} ${mine}`)
 const kind = (d) => { const k = HARM[d] ?? d; return k ? `${k} ` : ''; };
 const GROW = { atk: 'damage', def: 'defence', mdef: 'magic defence', crit: 'critical-hit chance', acc: 'accuracy', eva: 'evasion', pow: 'Spell, Nature and Healing power', move: 'stride' };
 const GROUND = { fire: 'fire', brambles: 'brambles', smoke: 'smoke', holy: 'holy ground', unholy: 'defiled ground' };
-const name = (id) => (id.startsWith('purgatory_') ? 'treacherous ' : '') + id.replace(/_/g, ' '); // (data/hellsing.js: it may turn on anyone)
+const name = (id) => (id.startsWith('purgatory_') ? 'treacherous ' : '') + id.replace(/_/g, ' '); // (data/hellsing.js: with no foe in reach it may turn on anyone)
 // word: [how it reads (w: the letter before it, n: its number, a, b: what follows the colons), about what one is worth in turns of fighting]
 export const EFFECTS = {
   hp: [(w, n) => (w ? `${WHO[w][0]} get${w === '~' ? 's' : ''} back ${n}% of ${w === '~' ? 'their' : 'their'} health` : `you get back ${n}% of your health`), 0.05],

@@ -1,8 +1,8 @@
 // Hellsing the Revenant in battle (this game's own; what his arts say and their numbers: data/hellsing.js). A mixin on
 // Battle (rpg/combat.js), like Trap Trick's (rpg/trickery.js): his step through his own blood, the chains, the blood on
 // the field that answers to him, the other half let out (Eclipse Form) and what it costs, the death that does not take,
-// and Purgatory: the way down, the gate, and the whole of it brought up over the field, with what crawls out of it and
-// turns on whoever is nearest. An ability of his that needs any of this says so with `hs`.
+// and Purgatory: the way down, the gate, and the whole of it brought up over the field, with what crawls out of it: foes
+// first, and whoever is nearest when it can reach none. An ability of his that needs any of this says so with `hs`.
 import { ABILITIES } from '../data/abilities.js';
 import { MONSTERS } from '../data/monsters.js';
 import { ITEMS, rootOf } from '../data/items.js';
@@ -33,14 +33,25 @@ export const Revenant = {
       this.unstat(v, 'hidden');
       this.emit({ type: 'callout', uid: v.uid, label: 'Bloodsense', text: `${u.name} hears ${v.name}'s heart: no longer hidden. (Bloodsense)` });
     }
+    if (u.ecl && this.has(u, 'eclform')) { // Eclipse Form is counted in rounds of the battle, not in his turns
+      const st = u.statuses.find((s) => s.id === 'eclform');
+      if (this.round >= st.over) this.hsWane(u); else st.turns = Math.min(99, st.over - this.round);
+    }
     if (u.thirst) {
       u.thirst = false;
       if (!this.hsCalm(u)) this.hsTurn(u, 'The Thirst', (v) => (v.side === u.side ? `The Thirst has ${u.name}, and ${v.name} is the nearest thing with a pulse.` : `The Thirst has ${u.name}. ${v.name} is the nearest, and that is as well.`));
       else this.emit({ type: 'text', uid: u.uid, text: `The Thirst rises in ${u.name}, and the pendant at his throat goes warm, and it passes. (Pendant of the Last Dawn)` });
     }
-    // what crawled out of Purgatory forgets whose side it is on
+    // what crawled out of Purgatory forgets whose side it is on, on a turn when it can reach no foe
     const tr = u.treach ?? (u.summoner ? MONSTERS[u.mid]?.treach : 0);
-    if (tr && !this.has(u, 'charm') && this.rng.chance(tr)) this.hsTurn(u, 'Treachery', (v) => (v.side === u.side ? `${u.name} forgets whose side it is on, and turns on ${v.name}!` : ''));
+    if (tr && !this.has(u, 'charm') && this.rng.chance(tr) && !this.hsInReach(u)) this.hsTurn(u, 'Treachery', (v) => (v.side === u.side ? `${u.name} forgets whose side it is on, and turns on ${v.name}!` : ''));
+  },
+  // whether u could strike a foe this turn: from some cell it can walk to, with a blow of its own
+  hsInReach(u) {
+    const foes = this.foesOf(u), ids = ['attack', ...u.abilities.filter((id) => ABILITIES[id]?.target === 'enemy' && (u.cds?.[id] || 0) <= 1)];
+    if (!foes.length) return false;
+    for (const c of this.reachable(u).values()) for (const id of ids) if (this.targetCells(u, id, c.x, c.z).length) return true;
+    return false;
   },
   // it goes for whoever stands nearest, friend or foe, for this one turn
   hsTurn(u, label, say) {
@@ -110,8 +121,7 @@ export const Revenant = {
   hsShut(t) { return !!t.ecl && !this.hsBlood; },
   // what keeps him up when he should have died (combat.js holdsOn): Purgatory first, then his own refusal
   hsSave(t) {
-    if (this.hsDom?.uid === t.uid && !t.spat && !t.stowed) {
-      t.spat = true;
+    if (this.hsDom?.uid === t.uid && !t.stowed) { // (every time he brings it: the owner's rule)
       t.hp = Math.max(1, Math.round(t.maxHp * PG.up));
       t.statuses = t.statuses.filter((s) => !ILLS.includes(s.id));
       this.emit({ type: 'callout', uid: t.uid, label: 'Spat back out', text: `Purgatory takes one look at ${t.name}, and spits him back into the world of the living.` });
@@ -132,7 +142,10 @@ export const Revenant = {
   },
   // someone falls while Purgatory stands: something else gets up beside them (combat.js kill)
   hsKill(t) {
-    if (t.ecl) this.hsRevert(t);
+    if (t.ecl) {
+      t.lost = true; this.hsRevert(t); // (combat.js holdsOn, fallenAt)
+      this.emit({ type: 'callout', uid: t.uid, label: 'Gone with the Eclipse', text: `${t.name} fell with the other half out, and there is nobody left to get up. Nothing can bring him back in this battle. (Eclipse Form)` });
+    }
     const D = this.hsDom;
     if (!D || t.uid === D.uid || t.summoner || t.prop || t.dissolved || !this.hsDomLive()) return;
     this.hsLet(D, 'purgatory_wretch', [t.x, t.z], { lvl: Math.max(1, Math.round(t.lvl * PG.of)), treach: 1, text: `What gets up beside ${t.name} is not ${t.name}.` });
@@ -247,9 +260,9 @@ export const Revenant = {
     if (s.extra?.[0] === 'holy') s.extra = ['negative', s.extra[1]];
     u.resist = { ...u.resist, holy: (was.holy ?? 1) * EC.holy };
     u.abilities = u.abilities.map((a) => ECLIPSE_SWAP[a] || a);
-    u.statuses = u.statuses.filter((x) => x.id !== 'eclform'); u.statuses.push({ id: 'eclform', turns: EC.turns, src: u.uid });
+    u.statuses = u.statuses.filter((x) => x.id !== 'eclform'); u.statuses.push({ id: 'eclform', turns: EC.rounds, over: this.round + EC.rounds, src: u.uid });
     this.emit({ type: 'eclipse', uid: u.uid, on: true, text: `${u.name} takes a hand off the leash. (Eclipse Form)` });
-    this.emit({ type: 'status', uid: u.uid, status: 'eclform', text: `${u.name}: Eclipse Form, ${EC.turns} turns.` });
+    this.emit({ type: 'status', uid: u.uid, status: 'eclform', text: `${u.name}: Eclipse Form, ${EC.rounds} rounds.` });
   },
   // what it lent him, given back
   hsRevert(u) {
@@ -411,12 +424,13 @@ export const Revenant = {
         return v + Math.min(u.maxHp - u.hp, d * SG.heal) * 0.8 + Math.min(this.incoming(u, C), u.maxHp * SG.shield) * 0.7 - cost;
       }
       case 'eclipse': {
-        // four turns of it, when there is somebody worth it within reach, and he has the blood to burn
-        if (!now || near > (u.s.range || 1) + this.moveRange(u) + 2 || u.hp < u.maxHp * 0.4) return 0;
+        // the rounds of it (a turn in each, or more), when there is somebody worth it within reach, and he has the blood to burn
+        if (!now || near > (u.s.range || 1) + this.moveRange(u) + 2 || u.hp < u.maxHp * 0.5) return 0;
+        if (this.incoming(u, C) * 2 > u.hp) return 0; // (who falls in it does not get up again)
         const mine = this.dps(u), left = foes.reduce((s, f) => s + f.hp, 0);
         if (left < mine * 4 && !foes.some((f) => f.boss)) return 0;
         const beside = !this.hsCalm(u) && C.friends.length > 1 ? mine * 0.5 : 0;
-        return Math.min(left, mine * EC.dmg * EC.turns) + mine * EC.drain * EC.turns - u.maxHp * EC.loss * EC.turns * 0.5 - mine * EC.weakBy * EC.weak * 0.5 - beside - cost;
+        return Math.min(left, mine * EC.dmg * EC.rounds) + mine * EC.drain * EC.rounds - u.maxHp * EC.loss * EC.rounds * 0.5 - mine * EC.weakBy * EC.weak * 0.5 - beside - cost;
       }
       case 'requiem': {
         const n = Math.min(RQ.most, this.hsFallen());
@@ -441,7 +455,7 @@ export const Revenant = {
       case 'purgatory': {
         if (this.hsDom) return 0;
         const deadly = foes.length + C.friends.length;
-        let v = foes.reduce((s, f) => s + this.dps(f) * 0.18 * PG.rounds + (f.s.regen ? f.maxHp * f.s.regen * PG.rounds * 0.5 : 0), 0) + deadly * 4 + (u.spat ? 0 : u.maxHp * PG.up * clamp(1.4 - C.hpF, 0.4, 1.2));
+        let v = foes.reduce((s, f) => s + this.dps(f) * 0.18 * PG.rounds + (f.s.regen ? f.maxHp * f.s.regen * PG.rounds * 0.5 : 0), 0) + deadly * 4 + (u.ecl ? 0 : u.maxHp * PG.up * 0.5 * clamp(1.4 - C.hpF, 0.4, 1.2));
         const A = { ...blow, kind: 'summon', summon: { id: 'purgatory_wretch', n: 2, turns: PG.turns, of: PG.of } };
         v += this.summonWorth(u, A, C, tx, tz) * 0.6;
         for (const f of C.friends) if (f !== u && f.abilities?.some((a) => ABILITIES[a]?.kind === 'heal')) v -= this.dps(f) * 0.5; // (their heals do half too)

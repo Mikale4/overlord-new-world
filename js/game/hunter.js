@@ -271,7 +271,7 @@ function vigil(g, n) {
   const B = g.startBattle({ enemies: [u], title: 'The Last Dawn', canFlee: false,
     meta: { duel: true, unhurt: true, spar: true, vigil: true, lethal: false, yieldText: 'He goes through you as if you were a gate.' },
     onEnd: (res) => { for (const c of g.partyChars()) CH.restore(c); mineOf(S).ask = res.state === 'victory' ? 'dawn' : 'again'; } });
-  if (B?.hsWax) { B.hsWax(u); const st = u.statuses.find((s) => s.id === 'eclform'); if (st) st.turns = 99; }
+  if (B?.hsWax) { B.hsWax(u); const st = u.statuses.find((s) => s.id === 'eclform'); if (st) st.turns = st.over = 999; }
 }
 function chapterDone(g, n, C, extra = {}) {
   const S = g.S, H = mineOf(S);

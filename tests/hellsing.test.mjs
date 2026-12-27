@@ -93,16 +93,13 @@ test('Death Denied: once a battle he gets up again, with less of him; Purgatory 
   f.u.hp = 0; assert.ok(f.b.hsSave(f.u)); assert.equal(f.u.hp, Math.round(f.u.maxHp * H.PURGATORY.up)); assert.equal(f.b.hsDom, null, 'and it closes behind him'); assert.ok(!f.u.denied, 'his own refusal is still unspent');
 });
 
-test('Purgatory: the field changes for some rounds, things crawl out that turn on either side, and Wonderland gives way to it', () => {
+test('Purgatory: the field changes for some rounds, things crawl out of it, and Wonderland gives way to it', () => {
   const { b, u, e } = fight(man(), [['ogre', 60, 11, 8], ['ogre', 60, 11, 10]], { tough: 40 });
   cast(b, u, 'purgatory', u.x, u.z);
   assert.ok(b.events.some((x) => x.type === 'phase' && x.dom === 'open' && x.world === 'purgatory'));
   assert.ok(has(u, 'purglord') && has(e[0], 'purgfoe')); assert.ok(b.units.some((v) => v.summoner === 'hs' && H.PURGATORY_MONSTERS[v.mid]));
-  let turned = 0, i = 0; while (b.hsDom && b.state === 'active' && i++ < 400) { const x = b.next(); if (!x) break; b.runAI(x); }
-  turned = b.events.filter((x) => x.type === 'callout' && x.label === 'Treachery').length;
+  let i = 0; while (b.hsDom && b.state === 'active' && i++ < 400) { const x = b.next(); if (!x) break; b.runAI(x); }
   assert.equal(b.hsDom, null); assert.ok(b.round <= 1 + H.PURGATORY.rounds + 1); assert.ok(!b.units.some((v) => v.statuses.some((s) => s.pur)));
-  let all = turned; for (let s = 1; s < 8 && !all; s++) { const f = fight(man(), [['ogre', 60, 11, 8]], { tough: 60, seed: s }); cast(f.b, f.u, 'purgatory', 4, 8); let k = 0; while (f.b.state === 'active' && k++ < 200) { const x = f.b.next(); if (!x) break; f.b.runAI(x); } all += f.b.events.filter((x) => x.label === 'Treachery').length; }
-  assert.ok(all > 0, 'treacherous');
   const tt = unitFromChar(buildTrapTrick(95), 'enemy', { uid: 'tt' }), { b: B, u: h } = fight(man(), [['ogre', 60, 12, 8]]); B.add?.(tt); tt.x = 13; tt.z = 13;
   if (tt.abilities.includes('wonderland')) { cast(B, tt, 'wonderland', 13, 13); assert.ok(B.tkDom); cast(B, h, 'purgatory', 4, 8); assert.ok(!B.tkDom && B.hsDom, 'one world at a time'); }
 });
@@ -212,4 +209,61 @@ test('Hellsing and Rudeus get the attribute points of the levels they come with,
   // nobody else is given any
   const { spawnFrieren } = await import('../js/sim/frieren.js'), { buildTrapTrick } = await import('../js/sim/traptrick.js');
   for (const c of [spawnFrieren({ npcs: {}, t: 0 }).traveler, buildTrapTrick(20)]) { const was = c.attrPoints || 0; CH.payAttrPoints(c); assert.equal(c.attrPoints || 0, was, c.name); }
+});
+
+test('what crawls out of Purgatory goes for foes first, and for a friend only when it can reach no foe', () => {
+  const pal = unitFromMonster('ogre', 'ally', { lvl: 50, uid: 'pal' });
+  const { b, u, e } = fight(man(95), [['ogre', 60, 9, 8]], { allies: [pal], tough: 90 }); pal.x = 6; pal.z = 7;
+  const z = b.hsLet({ uid: u.uid, side: u.side, lvl: 60 }, 'purgatory_wretch', [6, 8], { lvl: 50, treach: 1, turns: 50 }); b.cur = z;
+  const at = (x, zz, fx) => { z.x = x; z.z = zz; e[0].x = fx; e[0].z = 8; z.statuses = []; b.events.length = 0; b.hsStartTurn(z); };
+  // the friend stands beside it, the foe three cells off: the foe it is
+  at(6, 8, 9); assert.ok(b.hsInReach(z)); assert.ok(!has(z, 'charm') && !b.events.some((x) => x.label === 'Treachery'));
+  z.moved = z.acted = false; const hp = [pal.hp, u.hp, e[0].hp]; b.runAI(z); assert.deepEqual([pal.hp, u.hp], hp.slice(0, 2), 'no friend is touched'); assert.ok(b.events.some((x) => x.type === 'act' && x.uid === z.uid), 'it strikes');
+  // no foe it could come to this turn: whoever is nearest
+  z.alive = true; z.moved = z.acted = false; b.cur = z; at(6, 8, 15); assert.ok(has(z, 'charm') && b.events.some((x) => x.label === 'Treachery'));
+  // and in whole fights with foes on every side of them, none of them ever turns on a friend with a foe in reach
+  let turns = 0, turned = 0;
+  for (let s = 1; s <= 6; s++) {
+    const f = fight(man(95), [['ogre', 60, 9, 7], ['ogre', 60, 9, 9], ['troll', 60, 7, 12]], { seed: s, tough: 60 }), B = f.b, was = B.hsTurn;
+    B.hsTurn = function (v, label, say) { if (label === 'Treachery') { turned++; assert.ok(!this.hsInReach(v)); } return was.call(this, v, label, say); };
+    cast(B, f.u, 'purgatory', f.u.x, f.u.z); for (let i = 0; i < 160 && B.state === 'active'; i++) { const x = B.next(); if (!x) break; if (x.summoner) turns++; B.runAI(x); }
+  }
+  assert.ok(turns > 40, `${turns} turns of theirs, ${turned} turned`);
+});
+
+test('Eclipse Form and Purgatory last five rounds of the battle, however quick he is', () => {
+  assert.equal(H.ECLIPSE.rounds, 5); assert.equal(H.ECLIPSE.dmg, 0.5); assert.equal(H.PURGATORY.rounds, 5);
+  for (const quick of [false, true]) {
+    const { b, u } = fight(man(95), [['ogre', 60, 14, 14]], { tough: 900 }); if (quick) { u.s.speed *= 2.2; }
+    let x; while ((x = b.next()) && x !== u) b.endTurn(x);
+    const from = b.round; cast(b, u, 'eclipse_form', u.x, u.z); let mine = 1, last = from; b.endTurn(u); const seen = [];
+    for (let i = 0; i < 200; i++) { x = b.next(); if (!x) break; if (x === u) { if (!u.ecl) break; mine++; last = b.round; seen.push(u.statuses.find((s) => s.id === 'eclform').turns); } b.endTurn(x); }
+    assert.equal(last, from + 4, 'its fifth round'); assert.equal(b.round, from + 5); assert.equal(seen.at(-1), 1); assert.ok(quick ? mine > 5 : mine >= 5, `${mine} turns of his`);
+    assert.ok(has(u, 'slow') && has(u, 'atk_down'));
+  }
+});
+
+test('fallen in Purgatory he gets up with half his HP and it ends, every time he brings it; fallen in Eclipse Form he stays down', () => {
+  assert.equal(H.PURGATORY.up, 0.5);
+  const kill = (b, u, foe) => { b.damage(u, 1e6, 'true', foe, {}); };
+  { const { b, u, e } = fight(man(), [['ogre', 60, 9, 8]], { tough: 90 }); u.undying = 0; u.denied = true;
+    for (let i = 0; i < 2; i++) { cast(b, u, 'purgatory', u.x, u.z); assert.ok(b.hsDom); u.hp = 9; kill(b, u, e[0]); assert.ok(u.alive); assert.equal(u.hp, Math.round(u.maxHp / 2)); assert.equal(b.hsDom, null); }
+    kill(b, u, e[0]); assert.ok(!u.alive, 'with no Purgatory there is nothing to spit him out');
+    const pal = unitFromMonster('ogre', 'ally', { lvl: 50, uid: 'pal' }); assert.ok(b.revive(Object.assign(pal, { x: 5, z: 8 }), { revive: 0.5 }, u.x, u.z), 'and a friend can raise him'); }
+  // in Eclipse Form: Purgatory, Death Denied, Undying, an Intercession, all of them at once, by a blow or by death itself
+  for (const how of ['blow', 'death']) {
+    const pal = unitFromMonster('ogre', 'ally', { lvl: 50, uid: 'pal' });
+    const { b, u, e } = fight(man(), [['ogre', 60, 9, 8]], { tough: 90, allies: [pal] }); pal.x = 5; pal.z = 9; u.undying = 1;
+    cast(b, u, 'purgatory', u.x, u.z); cast(b, u, 'eclipse_form', u.x, u.z); u.statuses.push({ id: 'intercede', turns: 3 }); b.events.length = 0;
+    if (how === 'blow') kill(b, u, e[0]); else b.endLife(u, e[0]);
+    assert.ok(!u.alive && u.lost, how); assert.ok(b.events.some((x) => x.type === 'death' && x.uid === 'hs')); assert.ok(b.events.find((x) => x.type === 'damage' && x.uid === 'hs').kill);
+    assert.ok(!b.hsDomLive()); assert.equal(b.fallenAt(pal, u.x, u.z), null); assert.equal(b.revive(pal, { revive: 1 }, u.x, u.z), false, 'nobody can raise him'); assert.ok(!u.alive);
+  }
+  // before it, or after it has passed, all of it works again
+  const { b, u, e } = fight(man(), [['ogre', 60, 9, 8]], { tough: 90 }); u.undying = 0; cast(b, u, 'eclipse_form', u.x, u.z); b.hsWane(u); u.hp = 5; kill(b, u, e[0]); assert.ok(u.alive && u.denied);
+});
+
+test('Eclipse Form: every blow of his does half as much again', () => {
+  const { b, u, e } = fight(man(95), [['ogre', 60, 9, 8]], { tough: 900 }), m = () => b.attackCalc(u, e[0], ABILITIES.attack).mult, was = m();
+  cast(b, u, 'eclipse_form', u.x, u.z); u.moved = false; assert.ok(Math.abs(m() / was - 1.5) < 1e-6, String(m() / was));
 });

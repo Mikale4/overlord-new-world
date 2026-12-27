@@ -87,6 +87,7 @@ import * as SIO from '../game/saveio.js';
 import { REGIONS } from '../data/regions.js';
 import { waysOut } from '../data/previews.js';
 import * as TRE from '../data/treasure.js';
+import { LAND_CHEST_LIST, LAND_IN } from '../data/landchests.js';
 import { completion } from '../game/completion.js';
 import { TIER_NAMES, baseOf, temperOf, rootOf } from '../data/items.js';
 import * as LR from '../rpg/lair.js';
@@ -127,7 +128,8 @@ export function gearSources(id, day = 0) {
   const nz = NZ.STOCK.find((s) => s.id === id);
   if (nz) shops.push(nz.trade ? `the Tomb's buyer, once you have traded ${fmtCoins(nz.trade)} with Nazarick or it ranks you ${NZ.RANKS[3].name}` : 'the Tomb\'s buyer');
   if (shops.length) out.push(['Sold at', [...new Set(shops)].join(', ')]);
-  const chests = TRE.WORLD_CHESTS.filter((c) => c.always.includes(id)).map((c) => `${c.label}, out in the wild near ${nearestPlace(c.x, c.z)}${c.lock ? ' (locked)' : ''}${c.seal ? ' (sealed)' : ''}`);
+  const chests = TRE.WORLD_CHESTS.filter((c) => c.always.includes(id)).map((c) => `${c.label}, out in the wild near ${nearestPlace(c.x, c.z)}${c.lock ? ' (locked)' : ''}${c.seal ? ' (sealed)' : ''}`)
+    .concat(LAND_CHEST_LIST.filter((c) => c.always.includes(id)).map((c) => `${c.label}, ${/^(the \w+ Road|the mountain trail)/.test(LAND_IN[c.land]) ? 'by' : 'in'} ${LAND_IN[c.land]}${c.lock ? ' (locked)' : ''}`));
   if (chests.length) out.push(['Found in', chests.join('; ')]);
   if (id === 'world_savior') out.push(['Guarded by', 'three chain-holders at the heart of the Katze Plains and their escorts, then the Chain-Warden that rises at the coffer: every one of them level 90']);
   const hoards = Object.entries(TRE.CACHE_GEAR).filter(([, g]) => g.always.includes(id) || g.pool.includes(id)).map(([k, g]) => `${CACHE_PLACE[k] || k}${g.always.includes(id) ? '' : ' (sometimes)'}`);

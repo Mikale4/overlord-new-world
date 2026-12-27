@@ -3175,6 +3175,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   smith works only the metals he knows: Gerd in E-Rantel cannot work mithril. Past +3 only a rune goes, cut by Gondo
   Firebeard once your guild has paid for his research (see More of the story's people who can join your guild).
 - **Where gear comes from, beyond the shops:**
+  - Twenty-two more in the borderlands, from beside Carne to the far corners, and eighty in the other lands you can walk
+    (js/data/landchests.js, the owner's: "sprinkle more treasure chests around the world, even in other nations and
+    areas"): seven or eight each in Arwintar, Re-Estize, the Holy City, the Council City, Feo Jera, Elmsport and the
+    north of the Holy Kingdom, three by each long road, and Trap Trick's town, farm, Academy and garden. Each has its
+    own name and holds the same things every time; the better ones are locked. They belong to nobody, so opening one is
+    no theft. The Journal counts them (not the one in the Wonder Garden, which only Trap Trick can take you to); an
+    item's window says which chest holds it; Locate Object finds the nearest one in the land you are in. Whatever is
+    opened is opened for everyone in an online world, as the borderlands' chests are. Where they lie is made up.
   - 19 treasure chests out in the wild, JRPG-style, each with a fixed prize: 13 locked (lockpicks and the Lockpicking
     skill open them), and 6 sealed until you earn them: a guild plate of gold or orichalcum, a boss slain nearby
     (the Elder Lich of the Sunken Crypt, the Soul Eater on the Katze Plains), Shalltear Bloodfallen beaten, or a
@@ -3312,7 +3320,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Message gives a report on every companion, wherever they are.
   - Hot Spring heals the party.
   - Control Weather clears the sky for six hours.
-  - Locate Object points to the nearest unopened chest in the wild.
+  - Locate Object points to the nearest unopened chest in the wild, or in the other land you are in.
   - Clairvoyance and Crystal Monitor show every band of monsters near you.
   - Create Fortress gives you a safe night's rest anywhere in the wild.
   - Resurrection mends a companion's battle wound and brings them back to full health. In battle it raises a fallen

@@ -4,6 +4,7 @@ import { B, BLOCKS } from '../data/blocks.js';
 import { WORLD } from './geo.js';
 import { Generator, idx, computeTop, fillOf } from './gen.js';
 import { STAIR } from './stairs.js';
+import { landChests } from '../data/landchests.js';
 
 const { CS, H, X, Z } = WORLD;
 // A tree's wood and the leaves it bears (gen.js tree): oaks and pines bear green leaves on plain logs, birches their
@@ -19,6 +20,9 @@ export class World {
     this.gen = gen || new Generator(flags);
     this.X = this.gen.X || X; this.Z = this.gen.Z || Z;
     this.plan = this.gen.plan;
+    // the chests left about in a land beyond the borderlands (data/landchests.js): set down as its chunks are made
+    this.landChests = landChests(this.gen);
+    for (const c of this.landChests) this.plan.interact.set(`${c.x},${c.y},${c.z}`, { type: 'chest', owner: 'none', loot: 'tc_' + c.id, label: c.label });
     this.chunks = new Map();
     this.edits = new Map(); // global index -> block
     this.dirty = new Set(); // chunk keys needing a remesh
@@ -35,10 +39,16 @@ export class World {
     let c = this.chunks.get(k);
     if (!c) {
       c = this.gen.generate(cx, cz);
+      this.setChests(c);
       this.applyEdits(c);
       this.chunks.set(k, c);
     }
     return c;
+  }
+  setChests(c) {
+    let any = false;
+    for (const q of this.landChests) if (q.x >> 5 === c.cx && q.z >> 5 === c.cz) { c.data[idx(q.x & 31, q.y, q.z & 31)] = B.CHEST; any = true; }
+    if (any) computeTop(c);
   }
   applyEdits(c) {
     if (!this.edits.size) return;

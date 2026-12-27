@@ -3,6 +3,7 @@
 //     deep in the forest, the hills, the marsh and the Katze Plains. Some are locked (lockpicks or main strength);
 //     some are sealed and only open once something has happened (a boss slain, a guild rank reached, a day of the
 //     story passed), and say so when you try them.
+//     (the other nations, the long roads and Trap Trick's places have chests of their own: data/landchests.js)
 //   - the hoards of the dungeons and camps (CACHE_GEAR, added to game.js CHEST_LOOT)
 //   - what the bosses and captains drop (monsters.js loot) and what a thief can lift from them in battle (steal)
 //   - shops, which bring out their better pieces as your rank with the Adventurers' Guild rises (SHOP_RANKS)
@@ -18,6 +19,7 @@ import { NEW_RANK_STOCK, NEW_FINDS } from './newgear.js';
 import { GUN_FINDS } from './guns.js';
 import { CHEST_SETS } from './setplace.js';
 import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
+import { WILD_MORE } from './landchests.js';
 import { RELIC_CHESTS, LEGEND_SHOPS, LEGEND_DROPS, LEGEND_DROP_B, LEGEND_DROP_C, legendOf } from './legends.js';
 
 // Each chest: where it stands (x, z on the borderlands map), what it always holds, coin, the lock (0 none, 1
@@ -49,6 +51,8 @@ export const WORLD_CHESTS = [
   // end
   { id: 'far_sw', x: 45, z: 975, label: 'Chest of the Thirteen', always: ['winged_boots', 'adamantite_ingot', 'sfeiz'], coin: [5000, 9000], lock: 3, seal: { day: 160, hint: 'Old wards hold it. They will not break while the Kingdom and Empire still march to the Katze Plains (day 160).' } },
   { id: 'black_reliquary', x: 925, z: 915, label: 'Black reliquary', always: ['sword_darkness', 'hyumilis', 'dragonheart_ring'], coin: [8000, 15000], lock: 3, seal: { slain: 'soul_eater', hint: 'Chains of bone bind it. A Soul Eater, the three-headed bone beast that hunts the Katze Plains, holds the other end.' } },
+  // more of them, between those (data/landchests.js, with the chests of the other lands)
+  ...WILD_MORE,
   // the World Item that took Shalltear's mind (data/canon_gear.js). That the Black Scripture lost it here, and the seal, are invented
   { id: 'scripture_casket', x: 470, z: 985, label: 'Theocracy reliquary casket', always: ['downfall_castle'], coin: [0, 0], lock: 3, seal: { slain: 'marionette_abbess', hint: 'Silver chains and the Six Gods\' seals, and the strings of something wooden that sits on the lid and will not get off. The Marionette Abbess was left to watch it; it opens once she is beaten.' } },
   // the World Items in data/canon_items.js. The story does not say where any of these are: the places and seals are invented

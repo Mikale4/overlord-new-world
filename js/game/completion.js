@@ -9,7 +9,8 @@
 //     four of Foresight, Gondo), each by the story's own rule and time.
 //   chests: every chest in the borderlands except those of ordinary people in their own homes and the inns' room
 //     chests (storage, not loot): the chests left in the wild (data/treasure.js WORLD_CHESTS, some sealed until
-//     something is done), the dungeon and camp hoards, the chests of the story's people, and those in empty houses.
+//     something is done), the dungeon and camp hoards, the chests of the story's people, and those in empty houses;
+//     and the chests left about in the other lands you can walk (data/landchests.js).
 //     Opened once counts.
 //   places: every place on the borderlands map you can stand in, and every foreign land with a city you can walk.
 //   travel: the best horse there is (rpg/horses.js), a ride on the coach, and every coach stop known.
@@ -29,6 +30,7 @@ import { HORSES } from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
 import { ARENAS, rankOf, RANKS } from '../rpg/arena.js';
 import { WORLD_CHESTS } from '../data/treasure.js';
+import { LAND_CHEST_LIST, LAND_IN, landChestKey } from '../data/landchests.js';
 import { LAIRS } from '../rpg/lair.js';
 import { buildPlan } from '../world/structures.js';
 
@@ -102,6 +104,13 @@ export function chestList(plan, npcs) {
   CHESTS = out;
   return out;
 }
+// The chests left about in the other lands (data/landchests.js); not the one in the Wonder Garden, which only Trap Trick
+// can take you to. Re-Estize's, and those of the road there, are gone with the Kingdom.
+const ABROAD = LAND_CHEST_LIST.filter((c) => c.land !== 'tt_garden');
+const abroadItem = (S, c) => {
+  const key = landChestKey(c), done = !!S.chests?.[key], gone = !done && !!S.flags?.['kingdom.fallen'] && (c.land === 'capital' || c.land === 'road_capital');
+  return { id: key, name: `${c.label} (${LAND_IN[c.land]})`, done, missed: gone, why: gone ? 'Gone with the Kingdom' : '', kind: 'abroad' };
+};
 const chestItem = (S, c) => ({ id: c.key, name: c.name, done: !!S.chests?.[c.key], kind: c.kind });
 
 // ------------------------------------------------------------------ places
@@ -150,7 +159,7 @@ export function completion(S, ctx = {}) {
     { id: 'story', name: 'The story', items: [...STORY_EVENTS.map((e) => eventItem(S, e)),
       { id: 'end', name: 'The story to its end: the new Adventurers\' Guild', done: S.arcsDone?.[STORY_END] != null, why: 'Day 181' }] },
     { id: 'recruits', name: 'The story\'s recruits', items: RECRUITS.map((id) => recruitItem(S, id)) },
-    { id: 'chests', name: 'Chests', items: chests.map((c) => chestItem(S, c)) },
+    { id: 'chests', name: 'Chests', items: [...chests.map((c) => chestItem(S, c)), ...ABROAD.map((c) => abroadItem(S, c))] },
     { id: 'places', name: 'Places', items: [...MAP_PLACES.map((k) => ({ id: k, name: PLACES[k].name, done: !!S.visited?.[k] })),
       ...LANDS.map((k) => ({ id: 'land_' + k, name: LAND_NAMES[k] || k, done: !!S.discovered?.['abroad_' + k] }))] },
     { id: 'travel', name: 'Travel', items: [

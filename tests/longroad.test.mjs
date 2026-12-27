@@ -56,7 +56,7 @@ test('the journey\'s days are spread along the road, with a camp and a milestone
     const miles = [...w.plan.interact.values()].filter((i) => i.label === 'Milestone');
     assert.equal(miles.length, camps.length, `${r}: a milestone at each camp`);
     assert.match(miles[0].text, new RegExp(`to ${REGIONS[r].name}`));
-    for (const [k, i] of w.plan.interact) { const [x, y, z] = k.split(',').map(Number); assert.equal(w.getBlock(x, y, z), B.SIGN, `${r}: the sign "${i.label}" stands where it is read`); }
+    for (const [k, i] of w.plan.interact) { if (i.type === 'chest') continue; /* (tests/land_chests.test.mjs) */ const [x, y, z] = k.split(',').map(Number); assert.equal(w.getBlock(x, y, z), B.SIGN, `${r}: the sign "${i.label}" stands where it is read`); }
   }
 });
 

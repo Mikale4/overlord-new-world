@@ -127,6 +127,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **More treasure chests, in every land (#431).** The owner: "sprinkle more treasure chests around the world, even in other nations
+  and areas." js/data/landchests.js: `WILD_MORE` (borderlands, joined onto WORLD_CHESTS) and `LAND_CHESTS` (x, y, z on each land's own
+  map; `landOf(gen)` names the land, roads as 'road_<where>'). World's constructor puts them in the plan's `interact` and `setChests`
+  sets the block as a chunk is made, so a city's generator need not know of them. tests/land_chests.test.mjs walks to every one: if a
+  city's plan changes and it fails, move the chest. None in the Tomb, Feo Berkana (you are a guest there) or your own land.
 - **Six new kinds of gun (#429, first part).** The owner: "There should be many more new gun types in the game too, because Delta's
   signature gun in the anime/light novel definitely isn't a pistol nor is it a musket." Data, named guns, shelves, recipes and finds
   in js/data/guns.js; shapes in js/render/guns.js; the rules are `gunOf`/`burstOf`/`gunAfter` in js/rpg/combat.js. The README's

@@ -115,6 +115,7 @@ import { Cloud, SLOTS, newVer } from './account.js';
 import * as OW from './owed.js';
 import * as PER from '../data/personality.js';
 import * as TRE from '../data/treasure.js';
+import { LAND_CHEST_LIST, landChestKey } from '../data/landchests.js';
 import { OVERHAUL, PREVIEW } from '../data/overhaul.js';
 import * as MOV from '../rpg/moveover.js';
 import { WAS } from '../data/tree.js';
@@ -181,10 +182,10 @@ const CHEST_LOOT = {
 // of building (data/treasure.js).
 for (const [k, g] of Object.entries(TRE.CACHE_GEAR)) { const L = CHEST_LOOT[k]; L.always = [...(L.always || []), ...g.always]; L.pool = [...L.pool, ...g.pool]; }
 for (const L of Object.values(CHEST_LOOT)) L.pool = L.pool.filter((id) => !ITEMS[id]?.gone); // (data/items.js GONE)
-for (const c of TRE.WORLD_CHESTS) CHEST_LOOT['tc_' + c.id] = { always: c.always, pool: [], n: [0, 0], coin: c.coin };
-const WORLD_CHEST = Object.fromEntries(TRE.WORLD_CHESTS.map((c) => ['tc_' + c.id, c]));
+for (const c of [...TRE.WORLD_CHESTS, ...LAND_CHEST_LIST]) CHEST_LOOT['tc_' + c.id] = { always: c.always, pool: [], n: [0, 0], coin: c.coin };
+const WORLD_CHEST = Object.fromEntries([...TRE.WORLD_CHESTS, ...LAND_CHEST_LIST].map((c) => ['tc_' + c.id, c])); // (and the other lands': data/landchests.js)
 // where a chest left in the wild stands (world/geo.js restY), the key its state is kept under (S.chests)
-const wildChestKey = (c) => `${c.x},${restY(c.x, c.z)},${c.z}`;
+const wildChestKey = (c) => (c.land ? landChestKey(c) : `${c.x},${restY(c.x, c.z)},${c.z}`);
 // Which chests are locked, and how well (1 simple, 2 fair, 3 good). kind: the building's kind, null for your own or
 // one in the wild; loot: a cache's loot table; owned: someone lives there.
 const LOCKED_KINDS = new Set(['shop', 'shopfront', 'inn', 'guild', 'hall', 'magic', 'smithy', 'apothecary', 'temple', 'den', 'manor', 'barracks', 'warehouse']);
@@ -4059,6 +4060,11 @@ export class Game {
     if (t && (t.pack || t.sign || t.ttTrail || t.view || t.tt?.go || t.tt?.south || t.wagon || t.coach || t.travel || t.roadEnd || t.travelHome)) return t;
     return { label: `Get down from ${h.name}`, dismount: true };
   }
+  // a chest left about in the land you are in (data/landchests.js), within reach in front of you
+  chestAhead(pos, yaw) {
+    const c = (this.world.landChests || []).find((q) => { const dx = q.x + 0.5 - pos.x, dz = q.z + 0.5 - pos.z, d = Math.hypot(dx, dz); return d < 1.9 && Math.abs(q.y - pos.y) < 1.5 && (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / (d || 1) > 0.5; });
+    return c ? { label: `Open chest: ${c.label}`, block: { x: c.x, y: c.y, z: c.z, type: 'chest', info: this.world.plan.interact.get(`${c.x},${c.y},${c.z}`) || {} } } : null;
+  }
   lookAhead() {
     const P = this.player, pos = P.body.pos;
     // your wagon: climb aboard, climb down, or (pulled in at the far end) decide what it does next
@@ -4104,7 +4110,8 @@ export class Game {
       return { label: `Talk to ${n.name}`, ent: e };
     }
     // in Trap Trick's places: what is there is hers (game/ttland.js), and only those with you besides
-    if (this.tt) return this.tt.lookAhead(pos, P.yaw) || compT;
+    // (and the chests left about there: data/landchests.js)
+    if (this.tt) return this.tt.lookAhead(pos, P.yaw) || this.chestAhead(pos, P.yaw) || compT;
     // blocks in front of the player
     const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
     const plan = this.world.plan;
@@ -4500,8 +4507,8 @@ export class Game {
   // room's), and a cache in the wild that held a one-of-a-kind piece (a World Item, a World weapon, a piece of the
   // story's own gear), which is in someone's pack and is not made twice. chests: S.chests; returns the new one.
   freshChests(chests) {
-    const out = {}, wild = new Map(TRE.WORLD_CHESTS.map((c) => [wildChestKey(c), c]));
-    const unique = (id) => !!(ITEMS[id]?.canon || ITEMS[id]?.rarity === 'world');
+    const out = {}, wild = new Map([...TRE.WORLD_CHESTS, ...LAND_CHEST_LIST].map((c) => [wildChestKey(c), c]));
+    const unique = (id) => !!((ITEMS[id]?.canon && !['book', 'scroll'].includes(ITEMS[id].type)) || ITEMS[id]?.rarity === 'world'); // (the story's spells are written down more than once)
     for (const [key, ch] of Object.entries(chests || {})) {
       const c = wild.get(key);
       if (c) { if (c.always.some(unique)) out[key] = ch; continue; }
@@ -7678,9 +7685,10 @@ export class Game {
         return ok('Steaming water wells up out of the ground. The party soaks for an hour: 40% of everyone\'s HP comes back, and all their SP.');
       }
       case 'locate': {
-        if (!wild) return no('Locate Object finds nothing from here: you are not in the borderlands.');
-        const left = TRE.WORLD_CHESTS.filter((ch) => !S.chests?.[wildChestKey(ch)]);
-        if (!left.length) return no('Every chest left in the wild has been opened.');
+        const here = wild ? TRE.WORLD_CHESTS : this.tomb ? [] : this.world.landChests || []; // (in another land, the chests left about there)
+        if (!here.length) return no('Locate Object finds nothing from here.');
+        const left = here.filter((ch) => !S.chests?.[wildChestKey(ch)]);
+        if (!left.length) return no(wild ? 'Every chest left in the wild has been opened.' : 'Every chest left about here has been opened.');
         const n = left.reduce((a, b) => (Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? a : b));
         return ok(`The spell tugs at you: a ${n.label.toLowerCase()} lies ${way(n.x, n.z)}.`);
       }

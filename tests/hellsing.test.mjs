@@ -191,3 +191,25 @@ test('whatever takes a share of a defence says how much of it: no blow comes to 
   b.applyStatus(u, foe, 'def_down', 9, 3, undefined, { superTier: true }); assert.equal(foe.statuses.find((s) => s.id === 'def_down').value, 0.2);
   const c = b.attackCalc(u, foe, ABILITIES.attack); assert.ok(Number.isFinite(c.lo) && Number.isFinite(c.hi));
 });
+
+test('Hellsing and Rudeus get the attribute points of the levels they come with, once, and an older save just what is missing', async () => {
+  const { buildGreyrat } = await import('../js/sim/greyrat.js');
+  const spend = (c, a, n) => { for (let i = 0; i < n; i++) assert.ok(CH.spendAttr(c, a)); };
+  // someone who joins now
+  for (const [c, L, n] of [[buildHellsing(70), 70, 17], [buildGreyrat(), 48, 12], [buildHellsing(83), 83, 20]]) {
+    assert.equal(CH.totalLevel(c), L); assert.equal(CH.payAttrPoints(c), n, `${c.name} at ${L}`); assert.equal(c.attrPoints, n);
+    assert.equal(CH.payAttrPoints(c), 0, 'once'); assert.equal(c.attrPoints, n);
+  }
+  // one who has walked with you since before: level 70 to 100 paid 8, of which 5 are spent
+  const old = buildHellsing(70); Object.assign(old, { paid: 70, peak: 70, owed: 1 });
+  old.pendingLevels = 30; CH.payAttrPoints(old); assert.equal(old.attrPoints, 8); spend(old, 'dex', 5); delete old.owed;
+  const dex = old.attrs.dex;
+  assert.equal(CH.payAttrPoints(old), 17); assert.equal(old.attrPoints, 20); assert.equal(old.attrs.dex, dex, 'what was spent stays spent');
+  // the Codex of Unmaking gives back every one, and pays none twice
+  spend(old, 'con', 20); CH.unmakeLevels(old, { guess: true }); assert.equal(old.attrPoints, 25); assert.equal(CH.payAttrPoints(old), 0);
+  // a save with no record of what they began with
+  const bare = buildGreyrat(); delete bare.born; Object.assign(bare, { paid: 48, attrPoints: 0 }); assert.equal(CH.payAttrPoints(bare), 12);
+  // nobody else is given any
+  const { spawnFrieren } = await import('../js/sim/frieren.js'), { buildTrapTrick } = await import('../js/sim/traptrick.js');
+  for (const c of [spawnFrieren({ npcs: {}, t: 0 }).traveler, buildTrapTrick(20)]) { const was = c.attrPoints || 0; CH.payAttrPoints(c); assert.equal(c.attrPoints || 0, was, c.name); }
+});

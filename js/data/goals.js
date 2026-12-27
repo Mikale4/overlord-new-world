@@ -228,6 +228,13 @@ export const GOAL_PLANS = {
     'Bring the marsh along. Soaks the foe, then blows that do more to the wet, with the tribe\'s warriors and stronger friends all around.'],
   rw_elder_beast: ['The wood gives way. A very tough body, a roar that frightens everyone near, and one heavy verdict that never misses.',
     'The wood gives way. A very tough body, a roar that frightens everyone near, and one heavy verdict that never misses.'],
+  // ---------------- Dhampir (one kit for men and women) ----------------
+  rw_child_dawn: ['Walk home in daylight. Holy blows that Blind, worst for demons and the undead, healing and shields for the party, and a body that will not stay down.',
+    'Walk home in daylight. Holy blows that Blind, worst for demons and the undead, healing and shields for the party, and a body that will not stay down.'],
+  rw_scarlet_heir: ['The old house still answers. Fear, Bleed and weakness over the whole field, much of the damage taken back as health, and strongest standing alone.',
+    'The old house still answers. Fear, Bleed and weakness over the whole field, much of the damage taken back as health, and strongest standing alone.'],
+  rw_immortal_huntsman: ['Mark it, run it down, finish it. Fear and lowered defence first, wolves alongside, then heavy blows that finish the weak, and another turn after a kill.',
+    'Mark it, run it down, finish it. Fear and lowered defence first, wolves alongside, then heavy blows that finish the weak, and another turn after a kill.'],
 };
 
 export const goalPlan = (id, sex) => GOAL_PLANS[id]?.[sex === 'f' ? 1 : 0] || '';

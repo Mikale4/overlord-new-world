@@ -414,6 +414,7 @@ function guestChar(id, lvl) {
   const c = BUILD[id]();
   c.guestOf = id;
   if (id !== 'rudeus') c.id = 'hc_' + id;
+  if (CH.payAttrPoints(c)) for (let k = 0; k < 40 && c.attrPoints > 0; k++) CH.spendAttr(c, topAttr(c)); // (Rudeus's and Hellsing's first levels)
   levelTo(c, lvl);
   c.tactic = 'balanced';
   CH.restore(c);

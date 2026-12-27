@@ -127,6 +127,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Attribute points for the levels Rudeus and Hellsing come with (#437).** They join at 48 and 70, and `c.paid` began
+  there, so 12 and 17 attribute points were never paid. The owner, asked whether to give them: "Yes". `payOwed`
+  (js/rpg/character.js, called by `payAttrPoints`) gives what their levels earn less what they already have, spent or
+  waiting, once (`c.owed`): on joining (`recruit`, `guestJoin`) and on loading, with a line in the journal, so those
+  already in a save get them too, whatever level they have reached. They wait to be spent. House teams' Rudeus and
+  Hellsing (`guestChar`, js/game/pghouse.js) spend theirs on their main attribute like everyone else there. Every other
+  recruit already had all of theirs. Also: game plans for the three Dhampir awakenings (js/data/goals.js), which
+  tests/goals had missed since #429. Tests in tests/hellsing.
 - **Hellsing's pendant and his Judgment Round (#436).** Found while testing his builds ("what's the best build for
   hellsing?"). The Pendant of the Last Dawn was worn under `equip.acc`, which is no slot: it kept the Thirst off him, but
   its magic defence and regeneration never counted and it could not be seen or taken off. It is in `acc1` now, and older

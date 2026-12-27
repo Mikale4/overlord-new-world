@@ -832,11 +832,26 @@ export function gainXP(c, n) {
 // spent while levels still wait to be chosen. Once only: levels chosen again after unmakeLevels or changeRace do not
 // pay twice. c.paid: the highest level paid for (an older save paid as classes were chosen, up to its highest level).
 export function payAttrPoints(c) {
-  if (c.asIs) return;
+  if (c.asIs) return 0;
   const top = totalLevel(c) + (c.pendingLevels || 0);
   c.paid ??= Math.max(c.peak || 0, totalLevel(c));
   for (let L = c.paid + 1; L <= top; L++) if (L % 4 === 0) c.attrPoints = (c.attrPoints || 0) + 1;
   c.paid = Math.max(c.paid, top);
+  return payOwed(c);
+}
+// Rudeus and Hellsing come to you with their first levels already taken (48 and 70, and what they have grown since), and
+// c.paid began at those: nothing was ever paid for them (12 points, and 17). The owner: give them. Counted as what their
+// levels earn less what they have, spent (above c.born, what they began with) or waiting, so an older save gets just
+// what is missing, whenever they joined. Once (c.owed). Returns the points given.
+const OWED = new Set(['rudeus', 'hellsing']);
+function payOwed(c) {
+  if (c.owed || !OWED.has(guestOf(c))) return 0;
+  c.owed = 1;
+  const began = (a) => c.born?.[a] ?? ATTR_BASE + (RACES[c.race]?.attr?.[a] || 0);
+  const has = (c.attrPoints || 0) + ATTRS.reduce((n, a) => n + Math.max(0, c.attrs[a] - began(a)), 0);
+  const n = Math.max(0, Math.floor(c.paid / 4) - has);
+  c.attrPoints = (c.attrPoints || 0) + n;
+  return n;
 }
 
 // ---------------- Rolled skills (data/rolls.js) ----------------

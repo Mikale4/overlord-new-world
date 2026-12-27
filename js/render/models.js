@@ -1,3 +1,4 @@
+import {foresight} from './foresight.js';
 import {blueRose} from './blueRose.js';
 import {cityModel} from './erantel.js';
 import {isSwordMember,swords} from './swords.js';
@@ -1094,7 +1095,7 @@ export function animate(model, dt, state, speed = 1) {
   // would drag along the ground)
   const TWO = wpn === 'greatsword' || wpn === 'flamberge' || wpn === 'greataxe' || wpn === 'twin';
   const calm = !act && state !== 'ready' && state !== 'hit' && state !== 'swim' && !lying;
-  const carry = calm && TWO && !!R.shinL;
+  const carry = calm && TWO && !!R.shinL && (!u.swords || u.swords.armed);
   if (carry) { ar = -0.32; arz = -0.24; if (wpn === 'twin') { al = ar; alz = -arz; } }
   // A spear, halberd or standard at rest stands on its butt by the foot, the fist out in front of the shoulder,
   // so the shaft clears the arm. (Hanging straight down from a dropped hand it ran up inside the arm, and up
@@ -1783,6 +1784,10 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
+  if (['hekkeran','imina','roberdyck','arche'].includes(name)) {
+    const spec=PRESETS[name];
+    return foresight(classicHumanoid({race:spec.race,sex:spec.sex,armor:'cloth',weapon:'none'}),name,spec,Grid,cached,S/4);
+  }
   if (['lakyus','evileye','gagaran','tia','tina'].includes(name))
     return blueRose(classicHumanoid({race:'human',sex:'f',armor:'cloth',weapon:'none'}),name,PRESETS[name],o,Grid,cached,S/4);
   if (['gazef','climb','nfirea','clementine','khajit'].includes(name)) {

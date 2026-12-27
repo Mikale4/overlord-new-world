@@ -1,19 +1,21 @@
 // Purgatory (#429): Hellsing's domain (rpg/revenant.js 'purgatory'), the way Wonderland is Trap Trick's. The owner: "the
 // ability to travel to Purgatory/bring Purgatory here (another dimension, similar mechanics like Trap Trick's Wonderland)".
 //
-// The fight is swallowed: a pair of jaws shuts over the screen, and opens on a plain of ash under a red moon that has
+// The fight is swallowed: a burning rift widens on a plain of ash under a red moon that has
 // something in front of it; a cathedral with its lights on and nobody in it, a river that is not water, chains that
 // come down out of the sky with cages on the ends, and a long line of people with lanterns, waiting. The field is the
 // same field laid in cracked flags, as high as the ground there was; what blocked the way is a grave, a railing, a dead
 // tree. Nothing of the rules changes: this only draws. All of it is made here, voxel by voxel, and is this game's own.
 //
 // The way it is hung above the world, and what the battle view calls, are game/domain.js's (WonderDomain).
+import { createPull } from '../render/purgatoryPull.js';
+import { portal } from '../render/purgatoryPortal.js';
 import { THREE } from '../render/renderer.js';
 import { VX } from '../render/vox.js';
 import { playAction } from '../render/models.js';
 import { graphicsOf } from '../render/quality.js';
 import { EL } from '../data/spellooks.js';
-import { WonderDomain, boardOf, around, openSide, wait, ease, LIFT } from './domain.js';
+import { WonderDomain, boardOf, around, openSide, ease, LIFT } from './domain.js';
 
 const H = VX.hash3, glow = VX.glow;
 const FLAG = [0x4a4246, 0x383238], SIDE = 0x1c1619, IRON = 0x2e2b33;
@@ -117,23 +119,49 @@ export class PurgatoryDomain extends WonderDomain {
   preload(b) { if (this.full() && b.units.some((u) => u.abilities?.includes('purgatory'))) setTimeout(() => { try { kit(); } catch { /* (drawn plainly instead) */ } }, 400); }
   load() { return Promise.resolve(this.place = kit()); }
 
-  // ---------------------------------------------------------------- the jaws over the screen. k 0: open, out of sight; 1: shut
-  heart(k) {
-    if (!this.iris) {
-      const d = this.iris = document.createElement('div'); d.className = 'bt-heart bt-jaws';
-      d.innerHTML = '<svg viewBox="-50 -50 100 100" preserveAspectRatio="xMidYMid slice"><path class="gum"/><path class="tooth"/><path class="gum"/><path class="tooth"/></svg>';
-      this.v.root.appendChild(d);
+  // Capture before shifting the party. The destination renders behind the
+  // old field throughout the tear, including the cathedral camera move.
+  async crossOver(change, seconds, ingress = false) {
+    const v = this.v, battle = v.b;
+    if (v.skip || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      change();
+      return;
     }
-    const P = this.iris.querySelectorAll('path'), e = 66 * (1 - k), W = 11;
-    this.iris.style.display = k <= 0 ? 'none' : 'block';
-    for (const [n, s] of [[0, -1], [2, 1]]) {
-      let gum = `M-70 ${s * 90}L-70 ${s * e}`, teeth = '';
-      for (let i = -7; i <= 7; i++) {
-        const x = i * W + (s > 0 ? W / 2 : 0), big = 13 + H(i + 20, s + 3, 5) * 9 * (1 + 0.35 * Math.cos(i * 0.4)), y = s * (e + 1 + Math.abs(Math.sin(i * 1.3)) * 2);
-        gum += `L${x - W / 2} ${s * e}L${x} ${y - s * 3}L${x + W / 2} ${s * e}`;
-        teeth += `M${x - W * 0.42} ${y}L${x - W * 0.1} ${y - s * big * 0.62}L${x} ${y - s * big}L${x + W * 0.14} ${y - s * big * 0.55}L${x + W * 0.42} ${y}Z`;
+    if (ingress) {
+      const pull = createPull(v.r, v.models, v.center);
+      v.r.purgatoryPull = pull;
+      try {
+        change();
+        const start = await new Promise(requestAnimationFrame);
+        while (v.r.purgatoryPull === pull && v.b === battle && !v.skip) {
+          pull.time = ((await new Promise(requestAnimationFrame)) - start) / (seconds * 1000);
+          if (pull.time >= 1) break;
+        }
+      } finally {
+        if (v.r.purgatoryPull === pull) delete v.r.purgatoryPull;
+        pull.dispose();
       }
-      P[n].setAttribute('d', `${gum}L70 ${s * e}L70 ${s * 90}Z`); P[n + 1].setAttribute('d', teeth);
+      return;
+    }
+    v.r.render();
+    const {canvas, paint} = portal(v.r.canvas, graphicsOf(v.g.settings) === 'fast');
+    canvas.className = 'bt-portal';
+    canvas.setAttribute('aria-hidden', 'true');
+    this.iris = canvas;
+    v.root.appendChild(canvas);
+    try {
+      change();
+      await new Promise(requestAnimationFrame);
+      const start = performance.now();
+      while (this.iris === canvas && v.b === battle && !v.skip) {
+        const t = (performance.now() - start) / (seconds * 1000);
+        if (t >= 1) break;
+        paint(t);
+        await new Promise(requestAnimationFrame);
+      }
+    } finally {
+      canvas.remove();
+      if (this.iris === canvas) this.iris = null;
     }
   }
 
@@ -154,20 +182,22 @@ export class PurgatoryDomain extends WonderDomain {
       for (let i = 0; i < 70; i++) v.vfx.p({ x: p.x + (Math.random() - 0.5) * 5, y: p.y + 0.05, z: p.z + (Math.random() - 0.5) * 5, vx: 0, vy: 1.4 + Math.random() * 3.4, vz: 0, g: -0.6, life: 1.5 * sc, size: 0.09, size1: 0.02, col: i % 3 ? 0xff6a1c : 0xffc25a, glow: true });
     }
     await v.wait(1.05 * sc); v.sfx('smash', {}, m); v.shake(0.5);
-    await this.sweep(0, 1, 0.3);
-    if (v.b !== b) { this.heart(0); return false; }
-    this.enter();
-    // down from the moon, past the cathedral and the cages, onto the flags
-    const c = v.wpos(Math.floor(b.grid.w / 2), Math.floor(b.grid.h / 2)), R = this.R;
-    if (show) {
-      const e0 = new THREE.Vector3(c.x + 7, this.floor + 3.4, c.z + R + 3), e1 = new THREE.Vector3(c.x - 3, c.y + R * 0.8 + 3, c.z + R + 7);
-      const l0 = new THREE.Vector3(c.x - 14, this.floor + 34, c.z - R - 60), l1 = c.clone();
-      cine.scene({ hard: true, dur: 3.1, fov: 58, eye: (k) => e0.clone().lerp(e1, ease(k)), look: (k) => l0.clone().lerp(l1, ease(Math.max(0, (k - 0.38) / 0.62))) }, uid);
-    }
-    await wait(80); // (a frame or two: the place drawn once behind the teeth)
+    if (v.b !== b || v.skip) return false;
+    let c;
+    await this.crossOver(() => {
+      this.enter();
+      // down from the moon, past the cathedral and the cages, onto the flags
+      c = v.wpos(Math.floor(b.grid.w / 2), Math.floor(b.grid.h / 2));
+      const R = this.R;
+      if (show) {
+        const e0 = new THREE.Vector3(c.x + 7, this.floor + 3.4, c.z + R + 3), e1 = new THREE.Vector3(c.x - 3, c.y + R * 0.8 + 3, c.z + R + 7);
+        const l0 = new THREE.Vector3(c.x - 15, this.floor + 31, c.z - R - 60), l1 = c.clone();
+        cine.scene({ hard: true, dur: 5.1, fov: 58, eye: (k) => e0.clone().lerp(e1, ease(k)), look: (k) => l0.clone().lerp(l1, ease(Math.max(0, (k - 0.65) / 0.35))) }, uid);
+      }
+    }, 3.6 / sc, true);
+    if (v.b !== b) return true;
     v.banner('Purgatory', 'Not even Hell itself wants him', 'title'); v.sfx('bell', {}, c); this.toll = 1;
-    await this.sweep(1, 0, 0.75);
-    await v.wait((show ? 2.5 : 0.3) * sc);
+    await v.wait((show ? 1.5 : 0.3) * sc);
     if (v.b !== b) return true;
     if (show && m) {
       playAction(m, 'raise', 1);
@@ -188,10 +218,11 @@ export class PurgatoryDomain extends WonderDomain {
     if (show) v.cine.scene({ hard: false, dur: 1.4, fov: 60, eye: (k) => new THREE.Vector3(c.x, c.y + R + 2 + k * 6, c.z + R + 3 + k * 5), look: () => c }, null);
     for (let i = 0; i < 110; i++) v.vfx.p({ x: c.x + (Math.random() - 0.5) * R * 2, y: c.y + Math.random() * 3, z: c.z + (Math.random() - 0.5) * R * 2, vy: 2.5 + Math.random() * 3.5, g: -1, life: 1.6 * sc, size: 0.1, size1: 0.02, col: i % 3 ? 0xff6a1c : 0x8a8288, glow: i % 3 > 0 });
     await v.wait(0.95 * sc);
-    await this.sweep(0, 1, 0.3);
-    if (v.b === b) this.leave();
-    v.cine.cut(true);
-    await this.sweep(1, 0, 0.45);
+    if (v.b !== b) return false;
+    await this.crossOver(() => {
+      this.leave();
+      v.cine.cut(true);
+    }, .85);
     return true;
   }
 

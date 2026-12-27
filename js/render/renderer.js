@@ -512,7 +512,10 @@ export class Renderer {
     this.chunkMeshes.delete(k);
   }
   clearChunks() { for (const [k, g] of this.chunkMeshes) this.dropChunk(k, g); }
-  render() { this.gl.render(this.scene, this.camera); }
+  render() {
+    if (this.purgatoryPull) this.purgatoryPull.render(this.gl, this.scene, this.camera);
+    else this.gl.render(this.scene, this.camera);
+  }
 }
 
 // the terrain's shaders, for pictures of buildings drawn apart from the world (render/thumbs.js)

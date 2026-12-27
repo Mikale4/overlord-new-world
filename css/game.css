@@ -536,7 +536,7 @@ details summary { cursor: pointer; color: var(--gold); margin: 8px 0; }
 /* clutch moments shot up close (game/battlecine.js): black bars close in, the names over the heads give way */
 .bt-heart { position: fixed; inset: 0; pointer-events: none !important; z-index: 6; display: none; }
 .bt-heart svg { width: 100%; height: 100%; display: block; }
-.bt-jaws path.gum { fill: #1a0709 !important; } .bt-jaws path.tooth { fill: #d9ccb2 !important; stroke: #5a2a20; stroke-width: .5; }
+#battle-ui > .bt-portal { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }
 .bt-heart path { fill: #160b22; } .bt-heart path.rim { fill: none; stroke: #e23a5a; }
 .bt-cinebars { position: fixed; inset: 0; pointer-events: none !important; z-index: 3; }
 .bt-cinebars > i { position: absolute; left: 0; right: 0; height: 11vh; background: #000; transition: transform .35s cubic-bezier(.2,.8,.2,1); }

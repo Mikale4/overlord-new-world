@@ -39,6 +39,7 @@ for (const who of ['gojo','sukuna']) {
   if (gojo) {
     const infinity = teach('gb_infinity','Infinity',[],
       'The space between him and you, cut in half for ever. Blows slow down and stop before they reach him, and he steps across a street in one stride.');
+    own.infinity.gives = { 1: ['k_infinity'] };
     const eyes = teach('gb_six_eyes','Six Eyes',[],
       'Eyes that see cursed energy down to the last grain. He finds every weakness, hardly ever misses, and spends next to nothing.',0);
     const red = teach('gb_reversal_red','Red',[],

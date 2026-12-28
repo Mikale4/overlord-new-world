@@ -9,7 +9,7 @@ import { dragonOf } from '../rpg/wyrmform.js';
 import { humanoid, animate, playAction, chantKind, attackAnim, flash, setGlow, setFaded, disposeModel, presetModel, BREW_COL } from '../render/models.js';
 import { VFX, ELEM } from '../render/vfx.js';
 import { warpShape, warpOutFx, warpInFx, warpStreakFx, WARP_OUT, WARP_GAP, WARP_IN } from '../render/warp.js';
-import { ABILITIES, abilityFacts, abilityLines } from '../data/abilities.js';
+import { ABILITIES, STATUS_HELP, abilityFacts, abilityLines } from '../data/abilities.js';
 import { abBody } from '../ui/abtext.js';
 import { EL } from '../data/spellooks.js';
 import { CHARGE } from '../data/spiritualist.js';
@@ -37,6 +37,8 @@ import { BattleTalk, isBout } from './battletalk.js';
 import { hashStr } from '../core/math.js';
 import { isGun, LONG_GUNS, NEW_GUNS } from '../data/guns.js';
 import { shotOf, take, mouth, fire } from '../render/shots.js';
+import { shell } from '../cine/techniques.js';
+import { easyShare } from '../sim/jujutsu.js';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const CAT_SHORT = { attack: 'Attacks', heal: 'Healing', support: 'Support', control: 'Hexes', summon: 'Summons', utility: 'Utility' };
@@ -47,9 +49,9 @@ const COL = {
   hot: C(1, 0.45, 0.2), area: C(1, 0.62, 0.15), heal: C(0.3, 0.9, 0.45), danger: C(0.85, 0.1, 0.45), cur: C(1, 0.82, 0.35),
   exit: C(0.95, 0.78, 0.2),
 };
-const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'dragon', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed', 'casting', 'praying', 'chanting', 'grace', 'intercede', 'choir', 'mindward', 'eclipse', 'mist', 'wears']);
+const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'dragon', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed', 'casting', 'praying', 'chanting', 'grace', 'intercede', 'choir', 'mindward', 'eclipse', 'mist', 'wears', 'infinity', 'amplify']);
 const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'venom', bleed: 'drop', fester: 'heartCrack', rot: 'heartX', feudwound: 'heartX', wears: 'eye',
-  charm: 'heart', blind: 'eyeOff', silence: 'mute', taunt: 'chat', wslow: 'hourglass', sunweak: 'sun', atk_down: 'down', def_down: 'down', atk_up: 'up', def_up: 'up', mdef_up: 'up', eva_up: 'run', acc_up: 'target', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', dragon: 'wing', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword', praying: 'sun', chanting: 'note', grace: 'heart', intercede: 'guard', choir: 'note', eclipse: 'skull', deathclock: 'hourglass', mist: 'drop', mdef_down: 'down', dented: 'shield', dimlock: 'hourglass' };
+  charm: 'heart', blind: 'eyeOff', silence: 'mute', taunt: 'chat', wslow: 'hourglass', sunweak: 'sun', atk_down: 'down', def_down: 'down', atk_up: 'up', def_up: 'up', mdef_up: 'up', eva_up: 'run', acc_up: 'target', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', dragon: 'wing', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword', praying: 'sun', chanting: 'note', grace: 'heart', intercede: 'guard', choir: 'note', eclipse: 'skull', deathclock: 'hourglass', mist: 'drop', mdef_down: 'down', dented: 'shield', dimlock: 'hourglass', infinity: 'castle', infdown: 'hourglass', amplify: 'shield' };
 const REACT = { zoc: 'Free strike from', overwatch: 'Overwatch shot from', ward: 'Stopped at the halberd of' }; // what a walk would meet (combat.js pathThreats)
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -120,7 +122,7 @@ export class BattleView {
     this.lunged = []; this.actCtx = null; this.shot = null;
     this.vfx = new VFX(this.r.scene);
     this.spec = new Spectacle(this); // what every skill and spell looks like (game/spectacle.js)
-    this.speech = []; this.talk = new BattleTalk({ units: () => this.b?.units || [], mode: () => this.g.settings?.battleTalk || 'Everyone', mine: (u) => this.mine(u), bout: isBout(battle.meta), seed: hashStr(this.b.units.map((u) => u.uid + u.hp).join()) }); // who speaks up (game/battletalk.js)
+    this.speech = []; this.talk = new BattleTalk({ units: () => this.b?.units || [], mode: () => this.g.settings?.battleTalk || 'Everyone', mine: (u) => this.mine(u), bout: isBout(battle.meta), mood: () => easyShare(this.g.S), seed: hashStr(this.b.units.map((u) => u.uid + u.hp).join()) }); // who speaks up (game/battletalk.js)
     const G = battle.grid;
     // the tactical grid: additive tiles, nearly invisible until something lights them
     const geo = new THREE.BoxGeometry(0.9, 0.04, 0.9);
@@ -371,7 +373,7 @@ export class BattleView {
     if (this.skip) this.snapModels();
     this.banner(st === 'victory' ? 'Victory' : st === 'fled' ? 'Escaped' : st === 'defeat' ? 'Defeat' : 'Battle over', this.skip ? `Skipped to the end: over in round ${this.roundNow()}` : '', st);
     this.sfx(st === 'victory' ? 'victory' : st === 'defeat' ? 'defeat' : 'fled');
-    { const w = !this.skip && /^(victory|defeat)$/.test(this.b.state) && this.talk.won(this.b.state === 'victory' ? 'ally' : 'enemy'); if (w) this.speech.push(w); }
+    { const w = !this.skip && /^(victory|defeat)$/.test(this.b.state) && this.talk.won(this.b.state === 'victory' ? 'ally' : 'enemy'); if (w) this.speech.push(w); this.g.duoTally = this.talk.duo() && !this.talk.pair.foes ? { g: this.talk.tally.gojo, s: this.talk.tally.sukuna, at: performance.now() } : null; }
     if (st === 'victory') for (const u of this.b.units) if (u.alive && this.ds(u) === 'ally') { const m = this.models.get(u.uid); if (m) playAction(m, 'cheer', 1.4); }
     this.renderUI();
     const b = this.b;
@@ -752,7 +754,7 @@ export class BattleView {
       if (f.status) { rows.push(`<div class="fc-row"><b>${esc(t.name)}</b></div><div class="fc-tags">${f.status.map((s) => `<em>${esc(s)}</em>`).join('')}</div>`); continue; }
       rows.push(`<div class="fc-row${friend ? ' friend' : ''}"><b>${esc(t.name)}</b><small>${t.hp}/${t.maxHp}</small></div>
         <div class="fc-main"><span class="fc-hit">${f.chance}<small>%</small></span><span class="fc-dmg">${f.min === f.max ? f.min : f.min + '–' + f.max}</span>${f.crit ? `<span class="fc-crit">crit ${f.crit}%</span>` : ''}${f.lethal ? '<span class="fc-kill">Lethal</span>' : f.maybe ? '<span class="fc-kill maybe">May kill</span>' : ''}</div>
-        ${f.notes.length ? `<div class="fc-tags">${f.notes.map((n) => `<em class="${/block|deflect|counter|Immune|Resist|dulled|weak to pierce/i.test(n) ? 'bad' : ''}">${esc(n)}</em>`).join('')}</div>` : ''}${friend ? '<div class="fc-warn">Friendly fire</div>' : ''}`);
+        ${f.notes.length ? `<div class="fc-tags">${f.notes.map((n) => `<em class="${/block|deflect|counter|Immune|Resist|dulled|weak to pierce|Infinity stops/i.test(n) ? 'bad' : ''}">${esc(n)}</em>`).join('')}</div>` : ''}${friend ? '<div class="fc-warn">Friendly fire</div>' : ''}`);
     }
     } finally { b.wl = was; }
     if (n) rows.unshift(`<div class="fc-row"><small>Lands ${n === 1 ? 'at the start of your next turn' : `in ${n} turns`}${A.fixed ? '' : ` · ×${+b.worshipLanding(u, id, n).k.toFixed(2)}`}${A.target === 'cell' ? ' · on foes still in the mark' : ''}</small></div>`);
@@ -780,11 +782,12 @@ export class BattleView {
   }
   inspectUnit(t, extra) {
     this.inspect = t;
-    const traits = [...(t.traits || [])].map((k) => TRAITS[k]).filter(Boolean);
+    const traits = [...(t.traits || [])].map((k) => TRAITS[k]).filter(Boolean), inf = t.statuses.find((s) => s.id === 'infinity' || s.id === 'infdown');
+    if (inf) traits.unshift({ name: STATUS_NAMES[inf.id], desc: STATUS_HELP[inf.id].replace(/^./, (x) => x.toUpperCase()) + '.' }); // (what matters most about him)
     this.showFc(`<div class="fc-head">${icon(unitIcon(t))} ${esc(t.name)} <small>Lv ${t.lvl}</small></div>
       <div class="fc-row"><small>HP ${t.hp}/${t.maxHp}${t.maxMp ? ` · MP ${t.mp}/${t.maxMp}` : ''}${t.tags?.includes('undead') ? ' · undead' : ''}</small></div>
       ${t.casting ? `<div class="fc-cast"><b>Casting ${esc(ABILITIES[t.casting.id]?.name || '')}</b>: goes off at the start of its next turn, unless ${Math.max(1, t.casting.need - t.casting.took)} more damage breaks it first.</div>` : ''}
-      ${t.statuses.some((s) => s.id !== 'casting') ? `<div class="fc-tags">${t.statuses.filter((s) => s.id !== 'casting').map((s) => `<em class="${GOOD.has(s.id) ? '' : 'bad'}">${esc(STATUS_NAMES[s.id] || s.id)}</em>`).join('')}</div>` : ''}
+      ${t.statuses.some((s) => s.id !== 'casting') ? `<div class="fc-tags">${t.statuses.filter((s) => s.id !== 'casting').map((s) => `<em class="${GOOD.has(s.id) ? '' : 'bad'}">${esc(STATUS_NAMES[s.id] || s.id)}${s.id === 'infinity' ? ` ${Math.round(s.value / t.inf.cap * 100)}%` : s.id === 'infdown' ? ` (${s.turns} turn${s.turns > 1 ? 's' : ''})` : ''}</em>`).join('')}</div>` : ''}
       ${traits.length ? `<div class="fc-traits">${traits.map((tr) => `<div><b>${esc(tr.name)}</b> ${esc(tr.desc)}</div>`).join('')}</div>` : ''}${this.foeSightHTML(t)}${extra ? `<div class="fc-hint">${extra}</div>` : ''}`, this.models.get(t.uid)?.position);
   }
   // what your side can see of a foe through its race passives (rpg/racial.js): Brain Feast's foresight, Mana Sight
@@ -1012,6 +1015,7 @@ export class BattleView {
       // Trap Trick's umbrella turns it back (rpg/trickery.js tkReflect): it flashes on her, and flies back at its sender
       case 'reflect': if (m) { const sm = this.models.get(e.src); this.sfx('deflect', {}, m); playAction(m, 'block', 0.4); this.vfx.hit(this.chest(m), 'pierce', { blocked: true }); this.vfx.glow(this.chest(m), 1.1, 0xbfe0ff, 0.35); this.callout(m, 'Reflect', 'react'); if (sm && sm !== m) await this.vfx.orb(this.chest(m), this.chest(sm), 0xbfe0ff, { size: 0.5, speed: 1.3 }); } break;
       case 'deflect': if (m) { this.cine.land(e); this.sfx('deflect', {}, m); playAction(m, 'block', 0.35); this.vfx.hit(this.chest(m), 'pierce', { blocked: true }); this.callout(m, 'Deflect', 'react'); } await this.wait(this.missileGap() ?? 0.12); break;
+      case 'infinity': if (m) await this.onInfinity(e, m); break;
       case 'absorb': if (m) { this.sfx('shield', {}, m); this.vfx.glow(this.chest(m), 1.6, 0x7ab0ff, 0.35); this.float(m, `(${e.amount})`, 'absorb'); } break;
       case 'ward': if (m) { this.sfx('shield', {}, m); this.vfx.buff(m.position, 0xfff0a0); this.float(m, `+${e.amount} ward`, 'absorb'); } await this.wait(0.1); break;
       case 'heal': if (m) { this.sfx('heal', {}, m); this.vfx.heal(m.position); this.float(m, `+${e.amount}`, 'heal'); } await this.wait(0.08); break;
@@ -1165,7 +1169,8 @@ export class BattleView {
     const D = this.worlds[e.world] || this.wonder;
     if (this.domain !== D && this.domain.on) await this.domain.close();
     this.domain = D; this.sfx('alert');
-    if (!(await D.open(e.uid, e.title))) return false;
+    this.hush = true; // (nobody talks over it)
+    try { if (!(await D.open(e.uid, e.title))) return false; } finally { this.hush = false; }
     this.syncGround();
     return true;
   }
@@ -1177,8 +1182,11 @@ export class BattleView {
     const tp = tm ? tm.position.clone() : this.wpos(e.tx, e.tz);
     const out = [];
     for (let j = i + 1; j < events.length && events[j].type !== 'act'; j++) out.push(events[j]);
-    const first = out.find((x) => ['damage', 'miss', 'block', 'deflect', 'reflect', 'immune'].includes(x.type) && x.uid !== e.uid);
+    const first = out.find((x) => ['damage', 'miss', 'block', 'deflect', 'reflect', 'immune', 'infinity'].includes(x.type) && x.uid !== e.uid);
     const missed = first && (first.type === 'miss' || first.type === 'deflect');
+    // what Infinity stops (rpg/infinity.js) gets as far as the air in front of him, and is drawn as far as that
+    if (first?.type === 'infinity' && first.uid === e.tuid && tm !== m) { e.stop = m.position.clone().sub(tp).setY(0); const L = e.stop.length() || 1; e.stop.multiplyScalar(Math.min(1.05, L * 0.55) / L); }
+    this.stopBy = e.stop || null;
     this.frameShot(m.position, tp);
     if (e.gather) return this.superBeginAct(e, m, tm, tp, ab); // the circles go up; it goes off later
     // a clutch moment, or a great skill: the camera comes down close for it (game/battlecine.js)
@@ -1248,7 +1256,7 @@ export class BattleView {
     const home = m.position.clone();
     const dir = tp.clone().sub(home).setY(0);
     const dist = dir.length() || 1; dir.divideScalar(dist);
-    const reach = Math.max(0, Math.min(e.charge ? 0.75 : 0.5, dist - 0.62));
+    const reach = Math.max(0, Math.min(e.charge ? 0.75 : 0.5, dist - 0.62) - (e.stop ? 0.42 : 0));
     playAction(m, free ? 'jab' : anim, dur, (e.offhand && !free) || (m.userData.shield && /^shield_bash/.test(e.ability)) ? { left: true } : {}); // the off-hand weapon swings from the left, and a shield is driven in from there
     await this.tween(dur * windup, (k) => m.position.copy(home).addScaledVector(dir, -0.09 * Math.sin(k * Math.PI / 2)));
     this.sfx('swing', { heavy: anim === 'smash' || /^whirlwind/.test(e.ability) }, m);
@@ -1277,9 +1285,9 @@ export class BattleView {
     const dir = tp.clone().sub(m.position).setY(0).normalize();
     const from = m.position.clone().addScaledVector(dir, gun ? (w === 'rifle' ? 1.4 : LONG_GUNS.has(w) ? 1.15 : 0.75) : 0.3); from.y += (m.userData.height || 1.8) * (gun ? 0.72 : 0.68);
     const end = gun ? null : mouth(m, S, left); if (end) from.copy(end);
-    const to = tm ? this.chest(tm) : tp.clone().setY(tp.y + 1);
+    const to = tm ? this.chest(tm) : tp.clone().setY(tp.y + 1); if (e.stop) to.add(e.stop);
     if (missed) to.add(new THREE.Vector3(rnd(-0.8, 0.8), rnd(0.3, 0.9), rnd(-0.8, 0.8))).addScaledVector(dir, 1.2);
-    if (this.actCtx) Object.assign(this.actCtx, { kind: 'shot', gatling:w==='gatling', S, left, from, to: tm ? this.chest(tm) : to });
+    if (this.actCtx) Object.assign(this.actCtx, { kind: 'shot', gatling:w==='gatling', S, left, from, to: tm && !e.stop ? this.chest(tm) : to });
     const ab = ABILITIES[e.ability] || {}, sp = this.spec.on();
     if (sp && await this.spec.shot(m, from, to, tm, tp, ab, e.ability, e)) return;
     if (!this.vfx) return;
@@ -1363,7 +1371,7 @@ export class BattleView {
       if (!ab.line && !ab.cone && ab.target !== 'self') { this.sfx('explode', { dtype: ab.dtype, size: ab.aoe || 1 }, center); this.vfx.explode(center, ab.aoe || 1, ab.dtype); this.shake(0.32); this.hitstop(0.05); }
       return;
     }
-    const to = tm ? this.chest(tm) : c.clone().setY(c.y + 1);
+    const to = tm ? this.chest(tm) : c.clone().setY(c.y + 1); if (e.stop) to.add(e.stop);
     if (ab.dtype === 'lightning') { this.vfx.bolt(hand, to, col, 0.3); this.vfx.glow(to, 1.6, col, 0.2); this.shake(0.12); }
     else if (ab.dtype === 'holy') { this.vfx.pillar(tm ? tm.position : c, 0.55, 5, col, 0.5, { drop: true }); await this.wait(0.12); }
     else if (ab.dtype === 'cold') { this.vfx.beam(hand, to, col, 0.12, 0.35); for (let k = 0; k < 6; k++) this.vfx.p({ ...hand.clone().lerp(to, k / 6), vy: 0.5, life: 0.5, size: 0.1, col: 0xd8f8ff }); }
@@ -1451,6 +1459,27 @@ export class BattleView {
     this.nudge(m, new THREE.Vector3(Math.cos(yaw) * s, 0, -Math.sin(yaw) * s), 0.3);
     this.float(m, 'Miss', 'miss');
     await this.wait(this.missileGap() ?? 0.1);
+  }
+  // Gojo's Infinity (rpg/infinity.js): what was coming stops a hand's breadth from him, and the air shows where; it
+  // overloads, and what held it up comes down round him; it is back
+  async onInfinity(e, m) {
+    const at = this.chest(m), sm = e.src && this.models.get(e.src), P = { forms: this.spec.F, vfx: this.vfx };
+    const d = sm && sm !== m ? this.chest(sm).sub(at).setY(0) : new THREE.Vector3(Math.sin(m.rotation.y), 0, Math.cos(m.rotation.y));
+    if (d.lengthSq() < 0.01) d.set(0, 0, 1);
+    d.normalize();
+    d.y = 0.06; d.normalize();
+    if (e.fall) {
+      this.sfx('shatter', {}, m); this.shake(0.22); this.callout(m, /burnt/.test(e.text) ? 'Burnt out' : 'Infinity overloads', 'crit');
+      for (let i = 0; i < 3; i++) { const a = m.rotation.y + i / 3 * Math.PI * 2; shell(P, at, new THREE.Vector3(Math.sin(a), 0.1, Math.cos(a)), 1.05, 0.55); }
+      this.vfx.burst(at, 34, { col: [0xffffff, 0x9cc4ff, 0x3f86ff], speed: 4.6, g: 6, life: 0.7, size: 0.08 });
+      return this.wait(0.45);
+    }
+    if (e.back) { this.sfx('shield', {}, m); this.vfx.glow(at, 1.5, 0x9cc4ff, 0.5); this.vfx.ring(m.position, 0.4, 1.1, 0x5a9cff, 0.6); this.callout(m, 'Infinity is back', 'react'); return this.wait(0.25); }
+    this.cine.land(e);
+    this.sfx('deflect', {}, m);
+    shell(P, at, d, 0.92 + Math.min(0.25, (e.took || 0) / 160), 0.7);
+    this.float(m, e.took ? `Stopped · Infinity ${e.left}%` : 'Stopped', 'absorb');
+    await this.wait(this.missileGap() ?? 0.14);
   }
   onStatus(e, m) {
     const id = e.status;
@@ -1814,10 +1843,10 @@ export class BattleView {
         lab._cs = cs; lab.classList.toggle('casting', !!cs);
         if (cs) { const left = Math.max(0, sv.casting.need - sv.casting.took); lab.querySelector('.ucast span').textContent = `${ABILITIES[sv.casting.id]?.name || 'Casting'} · ${left} to break`; lab.querySelector('.ucast i').style.width = `${left / sv.casting.need * 100}%`; }
       }
-      const sig = sv.statuses.map((s) => (s.id === 'deathclock' ? s.id + s.turns : s.id)).join(',') + '|' + (sv.fury | 0) + '|' + (sv.combo?.n || 0);
+      const sig = sv.statuses.map((s) => (s.id === 'deathclock' ? s.id + s.turns : s.id + (s.left ?? ''))).join(',') + '|' + (sv.fury | 0) + '|' + (sv.combo?.n || 0);
       if (lab._sig !== sig) {
         lab._sig = sig;
-        lab.querySelector('.ust').innerHTML = sv.statuses.filter((s) => STATUS_ICON[s.id]).sort((a, b) => GOOD.has(a.id) - GOOD.has(b.id)).slice(0, 6).map((s) => `<span class="${GOOD.has(s.id) ? 'g' : 'b'} s-${s.id}" title="${esc(STATUS_NAMES[s.id] || s.id)}">${icon(STATUS_ICON[s.id])}${s.id === 'deathclock' ? `<small>${s.turns}</small>` : ''}</span>`).join('');
+        lab.querySelector('.ust').innerHTML = sv.statuses.filter((s) => STATUS_ICON[s.id]).sort((a, b) => GOOD.has(a.id) - GOOD.has(b.id)).slice(0, 6).map((s) => `<span class="${GOOD.has(s.id) ? 'g' : 'b'} s-${s.id}" title="${esc(STATUS_NAMES[s.id] || s.id)}">${icon(STATUS_ICON[s.id])}${s.id === 'deathclock' ? `<small>${s.turns}</small>` : s.left != null ? `<small>${s.left}</small>` : ''}</span>`).join('');
       }
       lab.classList.toggle('cur', this.cur === u || !!this.b.open?.includes(u.uid));
     }
@@ -1834,6 +1863,7 @@ export class BattleView {
     }
     // phones: the log sits just above the command bar instead of over it
     if (this.showLog) this.logEl.style.bottom = W <= 720 ? Math.round(H - (this.main.querySelector('.bt-bar')?.getBoundingClientRect().top ?? H - 200) + 8) + 'px' : '';
+    let card = null;
     for (const f of [...this.floaters]) {
       if (this.hush && f.say) { f.el.style.opacity = '0'; continue; }
       f.t += dt;
@@ -1846,6 +1876,12 @@ export class BattleView {
         const bar = this.cine.shot ? H * 0.11 : 44;
         if (v.z > 1) { fx = W / 2; fy = H - bar - 40; } // the speaker is behind the camera
         fx = Math.min(W - f.w - 6, Math.max(f.w + 6, fx)); fy = Math.min(H - bar - 12, Math.max(bar + f.h + 8, fy));
+        card ??= (W > 720 && !this.cine.shot && this.main.querySelector('.bt-card')?.getBoundingClientRect()) || { right: 0, bottom: 0 };
+        if (fy - f.h < card.bottom && card.right < W * 0.6) fx = Math.max(card.right + f.w + 6, fx); // (nor under the card of whoever's turn it is)
+        // what somebody beside them has said since pushes it up, out of the way
+        const n = this.floaters.slice(this.floaters.indexOf(f) + 1).find((o) => o.say && o.sy != null && o.t < o.life && Math.abs(o.sx - fx) < o.w + f.w && fy > o.sy - o.h - 8 && fy - f.h < o.sy);
+        f.up = (f.up || 0) + ((n ? fy - (n.sy - n.h - 8) : 0) - (f.up || 0)) * Math.min(1, dt * 14);
+        fy = Math.max(f.h + 4, fy - f.up); f.sx = fx; f.sy = fy;
       }
       f.el.style.transform = `translate(${fx}px, ${fy}px) translate(-50%, -100%) scale(${sc})`;
       f.el.style.opacity = String(Math.max(0, 1 - Math.max(0, f.t - f.life * 0.6) / (f.life * 0.4)));
@@ -1871,7 +1907,7 @@ export class BattleView {
       const role = show.kind === 'char' ? classLine(show) : TRAITS[show.style]?.name || '';
       const traits = [...(show.traits || [])].map((k) => TRAITS[k] ? `<span class="trait" title="${esc(TRAITS[k].desc)}">${esc(TRAITS[k].name)}</span>` : '').join('');
       const pas = (show.passives || []).filter((id) => ABILITIES[id]).map((id) => `<span class="trait pas" data-info="${id}" title="${esc(ABILITIES[id].desc)}">${esc(ABILITIES[id].name)}</span>`).join('');
-      const sts = sh.statuses.map((s) => `<span class="st ${GOOD.has(s.id) ? 'g' : 'b'}">${STATUS_ICON[s.id] ? icon(STATUS_ICON[s.id]) : ''}${esc(STATUS_NAMES[s.id] || s.id)}${s.id === 'praying' || s.id === 'chanting' ? ` <small>${s.value}</small>` : s.turns < 50 && !['defend', 'guard', 'overwatch'].includes(s.id) ? ` <small>${s.turns}</small>` : ''}</span>`).join('');
+      const sts = sh.statuses.map((s) => (s.id === 'infinity' && s.left == null ? { ...s, left: Math.round(s.value / show.inf.cap * 100) } : s)).map((s) => `<span class="st ${GOOD.has(s.id) ? 'g' : 'b'}">${STATUS_ICON[s.id] ? icon(STATUS_ICON[s.id]) : ''}${esc(STATUS_NAMES[s.id] || s.id)}${s.left != null ? ` <small>${s.left}%</small>` : s.id === 'praying' || s.id === 'chanting' ? ` <small>${s.value}</small>` : s.turns < 50 && !['defend', 'guard', 'overwatch'].includes(s.id) ? ` <small>${s.turns}</small>` : ''}</span>`).join('');
       card = `<div class="bt-card ${this.ds(show)}">
         <div class="bt-who">${icon(unitIcon(show))}<div><b>${esc(show.name)}</b> <small>Lv ${show.lvl}</small><div class="role">${esc(role)}</div></div></div>
         ${bar('hp', sh.hp, sh.maxHp, 'HP')}${sh.maxMp ? bar('mp', sh.mp, sh.maxMp, 'MP') : ''}${bar('sp', sh.sp, sh.maxSp, 'SP')}

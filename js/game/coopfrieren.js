@@ -66,6 +66,7 @@ export class CoopFrieren {
     if(this.guest==='rudeus' && this.C.greyratIntro?.session) return false;
     if(this.guest==='rimuru' && this.C.tempestIntro?.session) return false;
     if (this.guest === 'hellsing' && this.C.hunterIntro?.session) return false;
+    if (['gojo', 'sukuna'].includes(this.guest) && this.C.pairIntro?.session) return false;
     const n = this.g.S?.npcs?.[this.guest];
     return n?.alive && !n.away && !n.inParty && (!n.guildNPC || n.fellow === key);
   }

@@ -3,6 +3,8 @@
 const T = (c) => c.n.trust || 0;
 const knows = (c, t, why) => (T(c) < t ? why : null);
 const about = (c, id) => c.S.npcs?.[id];
+// The two of them on the road together, with nobody (sim/roamers.js): the other one is standing a few metres off.
+const paired = (c) => ['gojo', 'sukuna'].every((id) => { const n = about(c, id); return n?.alive && n.traveler && !n.inParty && !n.guildNPC && !n.away; });
 const night = (c) => ((c.S.t / 3600) % 24 >= 20 || (c.S.t / 3600) % 24 < 5);
 
 export const GOJO = {
@@ -14,7 +16,7 @@ export const GOJO = {
     { id: 'sweets', label: '"Is that cake?"', to: 'c1' },
     { id: 'strongest', label: '"What is it like, being the strongest?"', to: 's1', need: (c) => knows(c, 15, 'he isn\'t going to give you a straight answer yet') },
     { id: 'friend', label: '"Who was he, the friend?"', to: 'f1', locked: true, need: (c) => knows(c, 35, 'he changes the subject, very cheerfully') },
-    { id: 'sukuna', label: '"You know Sukuna is here."', to: 'k1', when: (c) => !!about(c, 'sukuna') },
+    { id: 'sukuna', label: '"About Sukuna."', to: 'k1', when: (c) => !!about(c, 'sukuna') },
     { id: 'ainz', label: '"What do you make of the Sorcerer King?"', to: 'a1', when: (c) => c.arc('sorcerer_kingdom') },
     { id: 'road', label: '"You could be anywhere. Why with me?"', to: 'r1', when: (c) => c.party },
   ],
@@ -75,7 +77,9 @@ export const GOJO = {
       { label: '"Yes. I\'m all right."', aff: 3, reply: '"You\'d say if you weren\'t." It isn\'t a question, and he waits until you nod.' },
       { label: '"Not very well, lately."', aff: 5, trust: 3, reply: '"Right," says Gojo, and gets up. "Chestnut cake. Now. It\'s a medical emergency."' },
     ] },
-    k1: { text: (c) => (about(c, 'sukuna')?.inParty ? 'Gojo doesn\'t look round. "The one standing over there with his arms folded, hating us? Yes, I\'d noticed." He waves. "Hi!"' : '"Oh, I know." He holds up one finger, thinks, and points it a little east of south. "That way. He\'s walking slowly. He wants everyone to see."'), opts: [
+    k1: { text: (c) => (about(c, 'sukuna')?.inParty ? 'Gojo doesn\'t look round. "The one standing over there with his arms folded, hating us? Yes, I\'d noticed." He waves. "Hi!"'
+      : paired(c) ? '"The one over there, pretending that he isn\'t with me? He isn\'t with me. We just happen to be going the same way. Every day." He waves. "Hi!"'
+      : '"Oh, I know where he is." He holds up one finger, thinks, and points it a little east of south. "That way. He\'s walking slowly. He wants everyone to see."'), opts: [
       { label: '"Would you win?"', to: 'k2' },
       { label: '"Shouldn\'t you do something about him?"', to: 'k3' },
     ] },
@@ -111,7 +115,7 @@ export const SUKUNA = {
     { id: 'weak', label: '"What do you have against the weak?"', to: 'v1' },
     { id: 'arts', label: '"Which came first, the cut or the fire?"', to: 'c1', need: (c) => knows(c, 15, 'he doesn\'t discuss it with ants') },
     { id: 'cook', label: '"You had a cook?"', to: 'u1', locked: true, need: (c) => knows(c, 25, 'you haven\'t earned that one') },
-    { id: 'gojo', label: '"There\'s a man in a blindfold asking after you."', to: 'g1', when: (c) => !!about(c, 'gojo') },
+    { id: 'gojo', label: '"About the man in the blindfold."', to: 'g1', when: (c) => !!about(c, 'gojo') },
     { id: 'ainz', label: '"There\'s another king about."', to: 'k1', when: (c) => c.arc('sorcerer_kingdom') },
     { id: 'road', label: '"Why do you follow me?"', to: 'r1', when: (c) => c.party },
   ],
@@ -173,7 +177,9 @@ export const SUKUNA = {
     u2: { text: 'You are quite sure, for the space of one breath, that you are about to die.\n\n"I miss the fish," says Sukuna.', opts: [
       { label: '"Of course. The fish."', trust: 5, aff: 4, reply: '"Yes," he says. And, some way further down the road, to nobody, "The knife was theirs as well. I\'ve still got the knife."' },
     ] },
-    g1: { text: (c) => (about(c, 'gojo')?.inParty ? '"I can hear him," says Sukuna. "Everybody can hear him. They can hear him in the next kingdom."' : '"Is he." He says it with no expression at all, and every blade of grass for ten paces leans away from him.'), opts: [
+    g1: { text: (c) => (about(c, 'gojo')?.inParty ? '"I can hear him," says Sukuna. "Everybody can hear him. They can hear him in the next kingdom."'
+      : paired(c) ? '"I am keeping him where I can see him," says Sukuna. "It is not the same as company." Some way off, somebody is waving.'
+      : '"Has he been asking after me." He says it with no expression at all, and every blade of grass for ten paces leans away from him.'), opts: [
       { label: '"Is he as strong as they say?"', to: 'g2' },
       { label: '"He waved."', aff: 3, reply: '"I SAW," says the king of curses.' },
     ] },

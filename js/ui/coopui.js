@@ -496,8 +496,8 @@ export function installCoopUI(UI) {
       ${box('frieren', 'Guest · Frieren (travels alone and can claim wilderness treasure)')}
       ${box('traptrick', 'Guest · Trap Trick (a stage magician found only at night, somewhere high; card magic of her own)')}
       ${box('rudeus', 'Guest · Rudeus Greyrat (a travelling mage who studies on the road and builds Magic Armor)')}
-      ${box('gojo', 'Guest · Satoru Gojo (Jujutsu Kaisen: the strongest teacher of a school a long way from here; he starts out at E-Rantel)')}
-      ${box('sukuna', 'Guest · Ryomen Sukuna (Jujutsu Kaisen: the king of curses, and in a poor temper; he starts out at the Proving Ground)')}
+      ${box('gojo', 'Guest · Satoru Gojo (Jujutsu Kaisen: the strongest teacher of a school a long way from here; he and Sukuna turn up together, in the middle of a fight)')}
+      ${box('sukuna', 'Guest · Ryomen Sukuna (Jujutsu Kaisen: the king of curses, and in a poor temper; he follows nobody, not even you)')}
       ${box('hellsing', 'Guest · Hellsing the Revenant (a half-vampire hunter of what preys on people; he works alone, dies often, and comes back)')}
       <div data-diffbox></div>
       <div class="row"><button class="btn primary" data-go>Create</button><button class="btn" data-back>Back</button></div>`);

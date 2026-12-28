@@ -363,6 +363,7 @@ export const BattleAI = {
     }
     turns = Math.min(turns, 3);
     if (this.hostile(src, t)) {
+      if (t.inf && sid !== 'taunt' && sid !== 'mark' && this.infKeeps(src, t, ab)) return 0;
       const p = this.landChance(src, t, ch, sid, ab), d = this.foeOutput(t, C);
       let v = 0;
       if (sid === 'stun' || sid === 'frozen') v = d * 1.2;
@@ -859,6 +860,7 @@ export const BattleAI = {
     // on her armour or on Shalltear's Time Reverse. Each of those spent is worth something, so it is not worth nothing.
     const tp = this.taParryOdds(u, t, ab, id); if (tp && physical) e *= 1 - tp;
     const sv = this.taSaves(t); if (sv?.left > 0 && (e / hits >= t.maxHp * 0.1 || e >= t.hp)) e *= 1 - 0.6 * Math.min(1, sv.left / hits);
+    if (t.inf && ab.power && e > 0 && this.hostile(u, t)) e = this.infWears(u, t, ab, e, hits); // Gojo's Infinity (rpg/infinity.js)
     if (out) {
       out.strike = Math.max(0, e * keep);
       // An attack that harms can be answered once it is over, landed or dodged, by each foe it struck at whose weapon

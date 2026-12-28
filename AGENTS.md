@@ -127,6 +127,23 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Gojo's Infinity stops everything, until it overloads (#457).** The owner: "don't you think it should resemble more of what the anime does? There
+  can be some limitations", and, of a version paid for in MP, "running out of MP is never going to happen, like ever". So nothing pays for it and
+  nothing refills it: js/data/infinity.js (numbers and every word of it), js/rpg/infinity.js (the mixin: `infKeeps`, `infStop`, `infFall`, `infPast`
+  = what goes straight through). It holds a SHARE of his full HP, so it is worth the same at 70 and at 100. **Anything new that harms or hinders goes
+  through `damage()` / `applyStatus()` / `push()` and is stopped by itself; anything new that ought to pass belongs in `infPast`.** `forecast` gives
+  `stopped: [min, max]` beside min 0, max 0 (rpg/threat.js uses it). Measured, Gojo against Sukuna on Auto: 7 of 16 at 70, 10 of 32 at 100.
+  In the battle view a stopped blow is drawn only as far as the air in front of him (`e.stop`, `stopBy`; `shell` in js/cine/techniques.js).
+  tests/infinity.test.mjs. Co-op VERSION is onw-coop-20, HOUSE_VER 15.
+- **Gojo and Sukuna come as a pair, as rivals, and never stop talking (#455).** The owner: "They're going to come as a pair ... their cutscene will be them
+  fighting each other, like a dimension will open up", "if you have one of them on your team, the other one won't join unless the trust is very high",
+  "every now and then they're gonna want to fight each other, and then every now and then Sukuna is gonna want to fight you because he is not a follower",
+  and "make sure that they have a bunch of banter between each other". The idea of the two forming their own team was withdrawn by the owner: do not build it.
+  Scene js/cine/scenes/sorcerers.js; numbers and state js/sim/jujutsu.js (RIVAL_TRUST 75, PEACE_TRUST 90, SATED_TRUST 100; `S.player.jj`,
+  `S.player.metSorcerers`) and js/game/rivals.js (`rivalTick`, `sukunaFor`: he holds himself to `ABOVE` = 6 levels over you). Banter: js/data/banter.js
+  (`G: ... | S: ...`, `!` sharp, `~` easy), spoken by js/game/battletalk.js in a fight and js/game/banter.js on the road.
+  **Where a scene stands** is chosen by `gateWay` (js/cine/scenes/hunter.js): level ground, clear views, clear of coaches (`cartsNear`: they are not
+  blocks); online the first to see it sends the place along (`spot`), so everybody has the same one. tests/pair.test.mjs, tests/banter.test.mjs.
 - **Every true awakening's last test is a fight with the mentor; a shot lands when you tap (#456).** The owner: "all of these target practice
   minigames for the true awakenings are too ... hard", "It's a hit scan. Boom. The moment I click on the target, boom", and "All true awakening last
   tests are not ... stupid ... like this. It's a one-on-one with the ... mentor."

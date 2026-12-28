@@ -39,7 +39,7 @@ import { onRoad } from '../rpg/guests.js';
 import { guestNext, classNameFor } from '../rpg/tree.js';
 import { OVERHAUL } from '../data/overhaul.js';
 
-export const HOUSE_VER = 14;
+export const HOUSE_VER = 15;
 export const GEN_COUNT = 40;
 export const TEAM_SIZE = 4;
 

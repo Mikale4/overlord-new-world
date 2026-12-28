@@ -115,7 +115,7 @@ function take(g, W, ent) {
   const c = B.make ? B.make() : null;
   if (c) S.companions[W.id] = c;
   if (n) {
-    const err = g.recruit(n);
+    const err = g.recruit(n, 0, { forced: true });
     if (err) { if (c && !had) delete S.companions[W.id]; return err; }
     n.thrall = true;
     if (me) n.fellow = me;

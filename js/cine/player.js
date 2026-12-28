@@ -10,6 +10,7 @@
 // a new type (with format.js registerStep for its parameters) without touching the player.
 import { THREE } from '../render/renderer.js';
 import { presetModel, animate, playAction, chantKind, flash, setGlow, disposeModel } from '../render/models.js';
+import { technique } from './techniques.js';
 import { isGate, setGate, throughGate, leaveGate, beyondGate } from '../render/hellgate.js';
 import { VFX } from '../render/vfx.js';
 import { Forms } from '../render/forms.js';
@@ -447,19 +448,19 @@ R('remove', {
   end(P, s) { const a = A(P, s.who); if (a) { a.hidden = true; a.model.visible = false; a.aura = null; a.auraCols = []; a.model.scale.setScalar(a.base * a.scale); } },
 });
 R('move', {
-  start(P, s) { const a = A(P, s.who); if (a) { a.moving = true; a.run = !!s.run; } },
+  start(P, s) { const a = A(P, s.who); if (a) { a.moving = !(s.slide || s.knock); a.run = !!s.run; } },
   tick(P, s, k) {
     const a = A(P, s.who); if (!a) return;
     // along the path by distance
     const pts = [s.from, ...s.pts];
     let L = 0; const seg = [];
     for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); seg.push(d); L += d; }
-    let want = L * (s.knock ? ease(k) : k), i = 0;
+    let want = L * (s.knock ? ease(k) : s.slide ? 1 - (1 - k) ** 2.2 : k), i = 0;
     while (i < seg.length - 1 && want > seg[i]) { want -= seg[i]; i++; }
     const p = pts[i], q = pts[i + 1] || pts[i], f = seg[i] ? Math.min(1, want / seg[i]) : 1;
-    a.x = p.x + (q.x - p.x) * f; a.z = p.z + (q.z - p.z) * f; a.dy = (p.dy || 0) + ((q.dy || 0) - (p.dy || 0)) * f;
-    if (!s.knock && seg[i] > 0.01) a.yaw = lerpAngle(a.yaw, Math.atan2(q.x - p.x, q.z - p.z), 0.35);
-    a.moving = !s.knock && k < 1;
+    a.x = p.x + (q.x - p.x) * f; a.z = p.z + (q.z - p.z) * f; a.dy = (p.dy || 0) + ((q.dy || 0) - (p.dy || 0)) * f + (s.hop ? s.hop * 4 * k * (1 - k) : 0);
+    if (!s.slide && !s.knock && seg[i] > 0.01) a.yaw = lerpAngle(a.yaw, Math.atan2(q.x - p.x, q.z - p.z), 0.35);
+    a.moving = !s.slide && !s.knock && k < 1;
   },
   end(P, s) { const a = A(P, s.who); if (!a) return; a.x = s.to.x; a.z = s.to.z; a.dy = s.to.dy || 0; a.moving = false; if (s.yawEnd != null) a.yaw = s.yawEnd; },
 });
@@ -551,7 +552,7 @@ function react(P, a, how, o = {}, quick) {
     P.sfx('hit', { dtype: o.dtype || 'slash', crit: !!o.crit });
     if (o.damage != null) P.float(a, String(o.damage), o.crit ? 'crit' : '');
     if (o.crit) P.shake = Math.max(P.shake, 0.4);
-  } else if (how === 'block') { playAction(a.model, 'block', 0.45); P.vfx.hit(c, 'blunt', { blocked: true }); P.sfx('block', {}); P.float(a, 'Blocked', 'react'); }
+  } else if (how === 'block') { playAction(a.model, 'block', 0.45); P.vfx.hit(c, 'blunt', { blocked: true }); P.sfx('block', {}); if (!o.wordless) P.float(a, 'Blocked', 'react'); }
   else if (how === 'dodge') { playAction(a.model, 'dodge', 0.45, { dir: Math.random() < 0.5 ? 1 : -1 }); P.sfx('miss', {}); P.float(a, 'Dodged', 'react'); }
   else if (how === 'miss') P.sfx('miss', {});
 }
@@ -784,6 +785,8 @@ R('light', {
     if (level != null) P.light = s.from + (Math.max(0, level) - s.from) * ease(k);
   },
 });
+// Gojo's and Sukuna's techniques (cine/techniques.js)
+R('technique', { start(P, s, quick) { if (!quick) technique(P, s, A(P, s.who), A(P, s.target)); } });
 R('shake', { start(P, s, quick) { if (!quick) P.shake = Math.max(P.shake, s.amount ?? 0.6); } });
 R('sound', { start(P, s, quick) { if (!quick) P.sfx(s.name, { dtype: s.dtype }); } });
 R('music', { start(P, s) { P.mood = s.mood === 'none' ? null : s.mood; } });

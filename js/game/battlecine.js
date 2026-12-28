@@ -42,7 +42,7 @@ export function notable(u) {
 }
 
 const PRIO = { finale: 9, fall: 8, boss: 7, revive: 6, survive: 5, dodge: 4, big: 3, kill: 2 };
-const HURTS = new Set(['damage', 'miss', 'deflect']);
+const HURTS = new Set(['damage', 'miss', 'deflect', 'infinity']);
 
 // The moment an act makes, if any: { kind, focus (uid shown), from (uid acting), prio }. e: the act event; out: the
 // events after it up to the next act; unit(uid): the battle's unit; o.mode: the setting; o.cool: true while a shot was

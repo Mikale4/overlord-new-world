@@ -165,6 +165,7 @@ export const Arts = {
   // on a foe: exp, what the blow itself is expected to do
   arWorth(u, t, ab, exp, C) {
     let v = 0;
+    if (ab.domain && t.inf && this.has(t, 'infinity')) v += C.partyDps * 1.5; // (three rounds of everything going straight through Infinity: rpg/infinity.js)
     const alive = exp < t.hp;
     if (ab.mpSteal && exp > 0 && t.maxMp > 0) v += Math.min(t.mp || 0, exp * ab.mpSteal, u.maxMp - u.mp + 10) * 0.6;
     if (ab.burst && alive) v += Math.min(t.hp - exp, t.statuses.filter((s) => DOTS.includes(s.id)).reduce((k, s) => k + (s.value || 3) * Math.max(1, s.turns), 0)) * 0.6; // (some of it would have come anyway)
@@ -180,6 +181,7 @@ export const Arts = {
   // on a friend (or u): ills lifted, a turn given at once
   arBuffWorth(u, t, ab) {
     let v = 0;
+    if (ab.amplify && t === u) v += this.infOpens(u); // Domain Amplification (rpg/infinity.js)
     if (ab.cleanse) for (const st of t.statuses) if (ab.cleanse.includes(st.id)) v += HOLD.has(st.id) ? this.dps(t) * Math.max(1, st.turns) : (st.value || 4) * Math.max(1, st.turns) * 0.8 + 2;
     if (ab.again && t !== u && !this.disabled(t)) v += this.dps(t) * 0.95;
     if (ab.draw && t === u && u.tk) v += Math.min(ab.draw, this.tkMax(u) - u.tk.hand.length) * this.dps(u) * 0.12;
@@ -195,6 +197,7 @@ export const Arts = {
   },
   // Dragged toward u, cell by cell, as far as the ground allows (a boss stays where it is)
   arPull(u, t, n) {
+    if (this.infKeeps(u, t)) return; // (rpg/infinity.js)
     if (t.boss || t.prop || this.uqHas(t, 'dwarf')) { this.emit({ type: 'text', text: `${t.name} does not move.` }); return; }
     const path = [[t.x, t.z]];
     let x = t.x, z = t.z;

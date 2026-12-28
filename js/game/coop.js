@@ -28,7 +28,8 @@ import { CoopNPC } from './coopnpc.js';
 import { CoopSleep } from './coopsleep.js';
 import { meetRudeus, quagmire } from '../cine/scenes/quagmire.js';
 import { roadside, meetHellsing } from '../cine/scenes/hunter.js';
-import { TempestIntro } from './cooptempest.js';
+import { TempestIntro, PairIntro } from './cooptempest.js';
+import { meetSorcerers } from './rivals.js';
 import { CoopFrieren } from './coopfrieren.js';
 import * as CS from './coopsync.js';
 const { SEP } = CS;
@@ -111,6 +112,7 @@ export class Coop {
     this.tempestIntro=new TempestIntro(g,this);
     this.greyratIntro=new TempestIntro(g,this,'rudeus',quagmire,meetRudeus,'metGreyrat');
     this.hunterIntro = new TempestIntro(g, this, 'hellsing', roadside, meetHellsing, 'metHellsing');
+    this.pairIntro = new PairIntro(g, this, meetSorcerers);
     this.party = new CoopParty(g, this); // parties between players (game/coopparty.js)
     this.battle = new CoopBattle(g, this); // battles together (game/coopbattle.js)
     this.death = new CoopDeath(g, this); // falling, being raised, the pouch and the try for your gear (game/coopdeath.js)

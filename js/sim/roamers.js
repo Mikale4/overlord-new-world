@@ -118,11 +118,27 @@ export function backFromRoad(S, t) {
   return back;
 }
 
+// Out on the road and with nobody
+export const onTheRoad = (n) => !!(n?.alive && n.traveler && n.roamer && !n.inParty && !n.away && !n.guildNPC);
+// Gojo and Sukuna, who came here together (sim/jujutsu.js): while both of them are on the road Sukuna keeps to Gojo's,
+// this far from him, though neither would say that they are travelling together. Parted, he walks until he has caught up.
+export const BESIDE = [3, 2];
+function besideGojo(S, n, tick, hour, busy) {
+  const a = S.npcs.gojo, r = n.route ||= { ...a.route, queue: [] };
+  if (r.tick === tick || busy(n.id)) return;
+  r.tick = tick;
+  const x = a.route.x + BESIDE[0], z = a.route.z + BESIDE[1], d = Math.hypot(x - r.x, z - r.z);
+  if (d > 60) { if (hour < 7 || hour >= 20) return; const k = 60 / d; r.x = Math.round(r.x + (x - r.x) * k); r.z = Math.round(r.z + (z - r.z) * k); return; } // (a long stride)
+  Object.assign(r, { x, z, stop: a.route.stop, rest: a.route.rest });
+  n.place = a.place;
+}
+
 // An hour on the road: by day they walk from one haunt to the next and stay a while at each; at night they camp.
 // busy(id): talking to you, or held in a scene, this hour.
 export function roamHour(S, hour, busy = () => false) {
-  const tick = dayOf(S.t) * 24 + hour;
+  const tick = dayOf(S.t) * 24 + hour, pair = onTheRoad(S.npcs?.gojo) && onTheRoad(S.npcs?.sukuna) && !!S.npcs.gojo.route;
   for (const n of Object.values(S.npcs || {})) {
+    if (pair && (n.id === 'sukuna' || (n.id === 'gojo' && busy('sukuna')))) continue; // (he waits, if you are talking to the other)
     if (!n.roamer || !n.traveler || !n.alive || n.inParty || n.away || n.guildNPC || busy(n.id)) continue;
     const stops = stopsOf(n.id), r = n.route ||= { x: stops[0].x, z: stops[0].z, stop: 0, rest: 0, queue: [] };
     if (r.tick === tick) continue;
@@ -138,4 +154,5 @@ export function roamHour(S, hour, busy = () => false) {
     r.rest = rng.int(4, 12);
     if (stops.length > 1) r.stop = (r.stop + rng.int(1, stops.length - 1)) % stops.length;
   }
+  if (pair) besideGojo(S, S.npcs.sukuna, tick, hour, busy);
 }

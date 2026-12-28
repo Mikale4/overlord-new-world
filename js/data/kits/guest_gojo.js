@@ -3,6 +3,10 @@
 // What the techniques are is the story's; how they work here, and every word of it, is this game's own.
 // Four things two sorcerers can both do (a Black Flash is a Black Flash) are written here once, and are named by their id
 // in data/kits/guest_sukuna.js.
+// Taught outright, beside the three to choose from (data/jujutsu.js gives; what it says and does: data/infinity.js)
+export const GIVEN = {
+  gb_infinity: ['Infinity|P|You are very nearly touching him. You will go on very nearly touching him'],
+};
 export default `
 # gb_six_sorcerer school:arcane
 Cursed Energy Control|b empower:2:.3 then>mp4 fx:power:lapse|Where another sorcerer spends a bucket, he spends a drop
@@ -93,7 +97,7 @@ Knowing, Without End|P ail%15 ailturns+1 curse.35>!slow:2|You cannot take it all
 Nobody to Talk to in Here|P proud%14 alone>empower:1:.2,mp4|It is a very large place, and there has only ever been one person in it
 
 # gb_infinity school:arcane
-Infinity|b shield:3 mdef_up:3 quick then>steady fx:hexwall:lapse|You are very nearly touching him. You will go on very nearly touching him
+Strolls Right Up|b haste:1 mdef_up:2 quick then>stride2 fx:swift:lapse|Everybody else is running. He has his hands in his pockets, and he gets there first
 Slower and Slower|d r6 a1 slow.8:2 then>!late10 mp7 fx:clock:lapse|There is half of the way left. Then there is half of that
 Umbrella, Unnecessary|b ward_pierce:3 ward_cold:2 eva_up:2:12 then>mp4 fx:rain:cold|The rain stops a hand's breadth from his hair. He has never owned a hat
 Always On|P mdef+3 far>eva_up:1:10|He stopped having to think about it when he was a boy

@@ -394,12 +394,14 @@ export function readKits(text) {
 const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1), petWho = (A) => (A.pet.skill ? `${A.who} learns this: ` : `${A.who}'s own: `);
 // What it does first; then the sentence that says how it looks.
-export const fullText = (A, traits) => [A.pet ? petWho(A) + lower(A.pet.skill ? skillText(A.made) : passiveText(A.pet.mods, traits)) : A.kind === 'passive' ? passiveText(A.mods, traits) : skillText(A), A.look ? A.look.replace(/[.?!…]?$/, (c) => c || '.') : ''].filter(Boolean).join(' ').trim();
+export const fullText = (A, traits) => [A.pet ? petWho(A) + lower(A.pet.skill ? skillText(A.made) : passiveText(A.pet.mods, traits)) : A.kind === 'passive' ? passiveText(A.mods, traits).replace(/^\.$/, '') : skillText(A), ...(A.also || []), A.look ? A.look.replace(/[.?!…]?$/, (c) => c || '.') : ''].filter(Boolean).join(' ').trim();
 // The same, for a card (ui/abtext.js): lines, as skillLines gives them
-export function fullLines(A, traits, N = null) {
+export function fullLines(A, traits, N = null) { return [...kitLinesOf(A, traits, N), ...(A.also || []).map((x) => [x])]; }
+function kitLinesOf(A, traits, N) {
   if (A.pet?.skill) return [[petWho(A)], ...skillLines(A.made)];
   if (A.kind !== 'passive' && !A.pet) return skillLines(A, N);
-  const t = passiveText(A.pet ? A.pet.mods : A.mods, traits).replace(/\.$/, ''), when = !A.pet && A.mods.when ? t.slice(0, t.indexOf(': ') + 1) : '';
+  const t = passiveText(A.pet ? A.pet.mods : A.mods, traits).replace(/\.$/, ''); if (!t) return [];
+  const when = !A.pet && A.mods.when ? t.slice(0, t.indexOf(': ') + 1) : '';
   return [...(A.pet ? [[petWho(A)]] : when ? [[when]] : []), ...t.slice(when ? when.length + 1 : 0).split('; ').map((x) => [`${upper(x)}.`])];
 }
 // what a knack says of a status (data/knacks.js asks; the words are these)

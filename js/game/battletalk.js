@@ -9,6 +9,7 @@
 // within two turns of the last such line, and nobody says the same thing twice in a fight.
 import { ABILITIES } from '../data/abilities.js';
 import { COMMON, TRAIT_LINES, OWN, KIND, NOISE, SILENT, VOICE } from '../data/battlelines.js';
+import { ALLIED, AGAINST, duets, counted } from '../data/banter.js';
 import { bigSkill, notable } from './battlecine.js';
 import { hashStr } from '../core/math.js';
 
@@ -61,8 +62,24 @@ export function callName(u) {
   return first.length < 3 || first === 'Trap' || /^(the|old|young|sir|lady|lord)$/i.test(first) ? n : first;
 }
 
+// ---- Gojo and Sukuna in one battle (#455): most of what they say then, they say to each other (data/banter.js), and it is
+// about what has just happened: whose kill that was, who got hit, whose world this is, how many each has had.
+const PAIRED = /^(?:hc_)?(gojo|sukuna)$/;
+export function pairId(u) {
+  if (!u || u.summoner) return null;
+  const c = u.ref || u.npcRec || {};
+  for (const id of [c.id, u.npcRec?.id, String(c.preset || '').split('_')[0]]) { const m = PAIRED.exec(id || ''); if (m) return m[1]; }
+  return null;
+}
+// how often each moment sets them off: [chance, matters (however lately they spoke)]
+const DUET = {
+  start: [1, 1], kill: [0.5], steal: [0.85, 1], hurt: [0.5], low: [0.9, 1], stop: [0.3], fall: [1, 1], back: [0.5], dom: [1, 1], wheel: [1, 1], big: [0.7, 1], oops: [0.9, 1], down: [1, 1], out: [1, 1],
+};
+const PURPLE = /^k_(hollow|unrestricted)_purple$/, SEVER = /^k_(world_cutting_slash|sever_space)$/;
+
 export class BattleTalk {
-  // o: { units(), mode(), mine(u), seed, bout: nobody dies of this fight }
+  // o: { units(), mode(), mine(u), seed, bout: nobody dies of this fight, mood(): how often Gojo and Sukuna are easy with
+  // each other, 0 to 1 }
   constructor(o) { this.o = o; this.n = 0; this.k = 0; this.lastN = -9; this.lastBy = new Map(); this.used = new Set(); this.did = new Set(); this.act = null; this.actLines = 0; }
   roll(tag) { return (hashStr(`${this.o.seed ?? 1}:${this.n}:${this.k++}:${tag}`) >>> 0) % 10007 / 10007; }
   unit(uid) { return this.o.units().find((u) => u.uid === uid); }
@@ -94,9 +111,82 @@ export class BattleTalk {
     const near = (x) => Math.hypot(x.x - u.x, x.z - u.z) + (x.isPlayer ? 3 : 0) + (x.kind === 'char' ? 0 : 2);
     return this.o.units().filter((x) => x !== u && x.side === u.side && this.can(x, snap)).sort((a, b) => near(a) - near(b));
   }
+  // Both of the pair, if both are in this battle: { gojo, sukuna, foes }, or null
+  duo() {
+    if (this.pair === undefined || (this.pair && !this.o.units().includes(this.pair.gojo))) {
+      const D = {}; for (const u of this.o.units()) { const id = pairId(u); if (id) D[id] ||= u; }
+      this.pair = D.gojo && D.sukuna ? { ...D, foes: D.gojo.side !== D.sukuna.side } : null;
+      this.tally ||= { gojo: 0, sukuna: 0 };
+    }
+    return this.pair;
+  }
+  // An exchange between them for a moment (key: whose moment it is, G or S; '' for both), or null.
+  // o: { snap, delay, over: one of them cannot answer (cut down) }
+  exchange(moment, key = '', o = {}) {
+    const D = this.duo(), [chance, matters] = DUET[moment];
+    if (!D || (!matters && this.n - (this.duetN ?? -9) < 3) || (matters && this.duetN === this.n && moment !== 'out' && moment !== 'down')) return null;
+    if (chance < 1 && this.roll('duet' + moment) >= chance) return null;
+    const mood = this.roll('mood') < (this.o.mood?.() ?? 0) ? 'easy' : 'sharp', tag = moment + key, L = duets(D.foes ? AGAINST : ALLIED, tag, mood).filter((x) => !this.used.has(x));
+    const can = (id) => (id === o.over ? this.o.bout : this.can(D[id], o.snap));
+    const fit = L.filter((x) => can(x.lines[0][0]));
+    if (!fit.length) return null;
+    const x = fit[Math.min(fit.length - 1, Math.floor(this.roll('which') * fit.length))], out = [];
+    this.used.add(x); this.did.add(moment); this.duetN = this.lastN = this.n; this.actLines = 2;
+    let t = o.delay ?? 0.4;
+    for (const [id, line] of x.lines) {
+      if (!can(id)) break;
+      const said = counted(line, this.tally.gojo, this.tally.sukuna);
+      out.push({ uid: D[id].uid, moment: 'duet', line: said, delay: t });
+      this.lastBy.set(D[id].uid, this.n); t += 0.95 + said.length * 0.038;
+    }
+    return out;
+  }
+  // What an event is to the two of them; null when it is nothing to them, and everybody else may speak.
+  duet(e) {
+    const D = this.duo();
+    if (!D) return null;
+    const snap = e.snap || null, id = e.uid === D.gojo.uid ? 'gojo' : e.uid === D.sukuna.uid ? 'sukuna' : null, K = id === 'gojo' ? 'G' : 'S', X = (m, k, o) => this.exchange(m, k, { snap, ...o });
+    if (e.type === 'damage' && e.src) { // (a thing one of them called up does it for him)
+      const s = this.unit(e.src), by = pairId(s) || pairId(s?.summoner && this.unit(s.summoner)), B = by === 'gojo' ? 'G' : 'S';
+      const u = this.unit(e.uid), foe = u && s && u.side !== s.side;
+      if (e.kill && by && foe && !id && !u.summoner) {
+        this.tally[by]++;
+        if (D.foes) return null;
+        const other = this.lastHit?.get(e.uid);
+        return (other && other !== by && X('steal', B, { delay: 0.7 })) || X('kill', B, { delay: 0.7 });
+      }
+      if (by && foe && !id) (this.lastHit ||= new Map()).set(e.uid, by);
+      if (id && !e.kill && e.amount > 0) {
+        const max = snap?.[e.uid]?.maxHp || u.maxHp, now = snap?.[e.uid]?.hp ?? u.hp, was = Math.min(max, now + e.amount);
+        if (by && by !== id && !D.foes) return X('oops', B);
+        if (!D.foes && now / max <= 0.33 && was / max > 0.33) return X('low', K);
+        if (e.amount >= max * (D.foes ? 0.15 : 0.12) && (!D.foes || by)) return X('hurt', K);
+      }
+      if (id && e.kill) return X(this.o.bout ? 'out' : 'down', K, { delay: this.o.bout ? 1.3 : 1.1, over: id });
+      return null;
+    }
+    if (!id) return null;
+    if (e.type === 'infinity') {
+      if (e.fall) return X('fall');
+      if (e.back) return X('back');
+      return D.foes && e.src !== D.sukuna.uid ? null : X('stop');
+    }
+    if (e.type === 'phase' && e.dom === 'open') return X('dom', K, { delay: 0.6 });
+    if (e.type === 'act') {
+      if (e.ability === 'k_mahoraga') return X('wheel', '', { delay: 1.6 });
+      if ((PURPLE.test(e.ability) || SEVER.test(e.ability)) && (e.gather || !this.did.has('big' + K))) { this.did.add('big' + K); return X('big', K, { delay: 0.3 }); }
+    }
+    return null;
+  }
   // One event of the battle, as it is shown. Returns what is said ([] mostly): { uid, line, moment, delay (seconds) }.
   hear(e) {
     if (this.o.mode() === 'Off' || !e) return [];
+    if (this.duo()) {
+      if (e.type === 'act') { this.n++; this.act = e; this.actLines = 0; }
+      const said = !this.did.has('start') && (e.type === 'act' || e.type === 'move') ? (this.did.add('start'), this.exchange('start', '', { snap: e.snap || null })) : this.duet(e);
+      if (said) return said;
+      if (e.type === 'act') this.n--; // (counted again below)
+    }
     const out = [], put = (x) => { if (x) out.push(x); return !!x; }, snap = e.snap || null, u = e.uid ? this.unit(e.uid) : null, S = u && snap?.[u.uid], max = S?.maxHp || u?.maxHp || 1;
     if (e.type === 'act') { this.n++; this.act = e; this.actLines = 0; }
     if (!this.did.has('start') && (e.type === 'act' || e.type === 'move')) { // the first to stir: one of yours, then one of theirs
@@ -143,6 +233,7 @@ export class BattleTalk {
   won(side) {
     if (this.o.mode() === 'Off' || this.did.has('win')) return null;
     this.did.add('win'); this.n++; this.actLines = 0;
+    if (this.duo()?.foes && this.did.has('out')) return null; // (they have said it already; how many each of them had on one side, they settle on the road afterwards: rivals.js)
     const L = this.o.units().filter((x) => x.side === side && this.can(x)), P = L.filter((x) => !x.isPlayer), T = P.length ? P : L;
     return T.length ? this.say(T[Math.floor(this.roll('win') * T.length)], 'win') : null;
   }

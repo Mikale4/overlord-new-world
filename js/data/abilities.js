@@ -1,3 +1,4 @@
+import { INF_STATUS_NAMES, INF_STATUS_HELP } from './infinity.js';
 import {arts} from './greyrat.js';
 // Skills, martial arts and spells. The combat engine interprets these fields generically:
 // kind melee|ranged|spell|heal|buff|debuff|summon|passive|utility; school; tier (spell tier); mp/sp cost; cd turns;
@@ -549,7 +550,7 @@ export const STATUS_NAMES = {
   coin_heads: 'Heads', coin_tails: 'Tails', invited: 'On the list', sighted: 'Sighted', selling: 'A lot up for sale', turning: 'Turning to the right', in_shell: 'In his shell', neck_out: 'Neck out',
   ...UQ_STATUS_NAMES, ...GIFT_STATUS_NAMES,
   ...TRICK_STATUS_NAMES, ...HELLSING_STATUS_NAMES,
-  ...TOMB_STATUS_NAMES,
+  ...TOMB_STATUS_NAMES, ...INF_STATUS_NAMES,
 };
 // Festering (combat.js heal): every heal on a festering unit restores this share of it
 export const FESTER_HEAL = 0.5;
@@ -575,7 +576,7 @@ export const STATUS_HELP = {
   grace: 'heals at the start of each of their turns', intercede: 'cannot drop below 1 HP', choir: 'the choir sings on: holy light on foes nearby each turn',
   ...UQ_STATUS_HELP, ...GIFT_STATUS_HELP,
   ...TRICK_STATUS_HELP, ...HELLSING_STATUS_HELP,
-  ...TOMB_STATUS_HELP,
+  ...TOMB_STATUS_HELP, ...INF_STATUS_HELP,
 };
 
 export function abilityName(id) { return ABILITIES[id]?.name || id; }

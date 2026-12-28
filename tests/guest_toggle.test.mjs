@@ -78,7 +78,7 @@ test('sorcerers join once, retain their builds and save both cosmetics independe
     assert.equal(g.S.npcs[id],n);
     assert.equal(c.race,'human');
     assert.equal(c.classes[id==='gojo'?'gb_six_sorcerer':'gb_curse_sorcerer'],15);
-    g.recruit(n);
+    g.recruit(n,0,{forced:true}); // (one will not join the other for nothing: tests/pair.test.mjs)
     assert.equal(g.S.companions[id],c);
   }
   const {gojo,sukuna}=g.S.companions;

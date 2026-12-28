@@ -30,6 +30,7 @@ import { umbrella as ttUmbrellaMesh } from './ttprops.js';
 import { ttUpdate } from './ttacts.js';
 import { buildHorror } from './horror.js';
 import { hellgate, animateGate, disposeGate } from './hellgate.js';
+import { rift } from './rift.js';
 import { GREY_LOOKS, GREY_SCALE, GREY_COL } from './greyvox.js';
 
 const S = 0.0625; // voxel size in metres
@@ -2171,6 +2172,7 @@ export function presetModel(name, o = {}) {
   if (name === 'horror') return horror(o.scale || 6);
   if (FIELD_PROPS[name]) return fieldProp(name);
   if (name === 'prop_hellgate') return hellgate();
+  if (name === 'prop_rift') return rift();
   const p = PRESETS[name] || PRESETS.bandit;
   const m = humanoid(randomLook(o.seed || name, o.look?.race || p.race, { ...p, ...o.look }));
   return m;

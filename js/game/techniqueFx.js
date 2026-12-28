@@ -25,7 +25,7 @@ void main(){
   gl_FragColor=vec4(c,min(1.,opacity)*(1.-smoothstep(2.,2.6,r)));
   #include <colorspace_fragment>
 }`;
-function orb(group, color) {
+export function orb(group, color) {
   const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,
     uniforms:{time:{value:0},tint:{value:new T.Color(color)}},
     vertexShader:`varying vec2 p;
@@ -47,7 +47,7 @@ function orb(group, color) {
     mat.uniforms.time.value=t;
   };
 }
-function effect(x,life,build){
+export function effect(x,life,build){
   const group=new T.Group(), update=build(group), resources=[];
   group.traverse(o=>{if(o.geometry)resources.push(o.geometry,o.material)});
   return x.add(group,life,update,resources);

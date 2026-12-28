@@ -640,6 +640,7 @@ body.bt-cine #labels > .ulabel, body.bt-cine #battle-ui > .bt-main, body.bt-cine
   text-shadow: 0 2px 4px #000, 0 0 10px rgba(0,0,0,0.9); }
 .callout.crowd { color: #f2e8cc; font-size: 12px; letter-spacing: 0; text-transform: none; font-style: italic; text-shadow: 0 1px 3px #000; }
 .callout.say { color: #fff4d8; font-family: var(--ui); font-size: 13.5px; line-height: 1.3; letter-spacing: 0; text-transform: none; font-weight: 600; text-shadow: 0 1px 2px #000; white-space: normal; width: max-content; max-width: min(230px, 56vw); text-align: center; padding: 5px 11px 6px; border-radius: 11px; background: rgba(16, 11, 24, .84); border: 1px solid rgba(232, 208, 150, .5); box-shadow: 0 3px 12px rgba(0, 0, 0, .45); z-index: 2; }
+.callout.walksay { position: fixed; z-index: 29; } /* (as they walk: game/banter.js) */
 .callout.say::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 9px; height: 9px; transform: translateX(-50%) rotate(45deg); background: rgba(16, 11, 24, .95); border: solid rgba(232, 208, 150, .5); border-width: 0 1px 1px 0; }
 .callout.gold { color: #ffd870; } .callout.crit { color: #ff8a4a; font-size: 18px; } .callout.react { color: #9ad0ff; } .callout.muted { color: #d8d0c0; font-size: 12px; }
 
@@ -931,6 +932,7 @@ body:has(.bt-order) .autosave-mark { left: auto; right: 52px; bottom: auto; top:
 .subtitle b { color: var(--gold); font-weight: 600; margin-right: 4px; }
 .subtitle.out { opacity: 0; }
 @media (max-width: 700px) { .subtitles { bottom: 150px; width: 94vw; } .subtitle { font-size: 12.5px; padding: 5px 9px; } }
+@media (max-height: 480px) { .subtitles { bottom: calc(30% + 42px); } } /* (a phone on its side: clear of the prompt) */
 /* the account line on the title screen, and the sign-in form */
 .acct { margin: 6px auto 0; max-width: 340px; }
 .acct .row { justify-content: center; }

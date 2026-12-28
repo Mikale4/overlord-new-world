@@ -287,7 +287,7 @@ The validator knows all of these, so a typo is reported with a suggestion.
 { "do": "remove", "who": "hound1", "fx": "smoke" }
 ```
 
-**`move`**: walks or runs to a place, or along a path of places. `who`, `to`, `path?` (places before `to`), `run?`, `speed?`, `face?`
+**`move`**: walks or runs to a place, or along a path of places. `who`, `to`, `path?` (places before `to`), `run?`, `speed?`, `face?`, `slide?` (thrown or dragged there, still facing the way it faced), `hop?` (how high it jumps on the way, in metres)
 
 ```js
 { "do": "move", "who": "corvin", "to": { "near": "ilse", "d": 1.6 }, "run": true }
@@ -384,7 +384,7 @@ The validator knows all of these, so a typo is reported with a suggestion.
 { "do": "projectile", "from": "w2", "to": "s3", "kind": "arrow", "hit": "hit" }
 ```
 
-**`hit`**: a reaction to a blow, with a number if given. `who`, `react?` (`stagger block dodge fall none`), `damage?`, `crit?`, `dtype?`, `knock?`, `from?`
+**`hit`**: a reaction to a blow, with a number if given. `who`, `react?` (`stagger block dodge fall none`), `damage?`, `crit?`, `dtype?`, `knock?`, `from?`, `wordless?` (no "Blocked" over the head)
 
 ```js
 { "do": "hit", "who": "corvin", "react": "stagger", "damage": 120, "crit": true, "from": "ilse" }
@@ -432,6 +432,9 @@ The validator knows all of these, so a typo is reported with a suggestion.
 ```
 
 **`gate`**: a gate that stands in the scene (an actor whose model is `prop_hellgate`: a tear in the air, with Purgatory seen through it) opens or shuts. `who`, `open` (0 shut to 1 wide), `through?` (the actors who go through it: they are cut off where it stands, and what is still past it is seen only through the hole, dark at first and clearer as it comes nearer). The gate faces the way its actor does. When it is shut, whoever is still past it is gone. An `origin` may carry a `y`: then the scene is played on the floor at about that height (inside a cavern, say), not on the highest ground.
+Its model may also be `prop_rift` (js/render/rift.js): a break in the air like broken glass, with a city at night behind it.
+
+**`technique`**: one of Gojo's or Sukuna's techniques outside a fight (js/cine/techniques.js). `kind` (`flurry`: many cuts, with `stop` they get no further than his Infinity; `infinity`; `gash`: a cut in the ground `from` one place `to` another; `cleave`; `blue`; `red`; `hold`: `what` (red, blue or cut) ready in the hand of `who`; `break`: the air breaking), `who?`, `target?`, `from?`, `to?`, `count?`, `size?`, `stop?`, `life?`
 
 ```js
 { "do": "gate", "who": "gate", "open": 1, "through": ["him", "beast"], "dur": 1.6 }

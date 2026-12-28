@@ -118,30 +118,46 @@ export function roadside(pos, yaw, preset = 'hellsing', way = yaw) {
 // be. { x, y, z, yaw (towards you), way (out of the gate) }, or null: nowhere here.
 const STAND = [[-2.8, 0], [-2.8, 1.4], [-2.8, -1.4], [-2.8, 2], [-2.8, -2], [-1.2, 0], [-1.2, 1.2], [-1.2, -1.2], [1.4, 0], [1.4, 1.4], [1.4, -1.4], [3, 0], [3, 1.6], [3, -1.6], [5, 1.4]];
 const LENS = [[9.4, 1.9], [7.6, 2.5], [7.2, 1.9], [4.3, -1.7], [5.6, -2.1], [4.9, -2.7]].map(([l, w]) => [l - STEP, w]);
-const NEAR = [[0, 0], ...[2, 4].flatMap((r) => [0, 45, 90, 135, 180, 225, 270, 315].map((a) => [r * Math.sin(a * Math.PI / 180), r * Math.cos(a * Math.PI / 180)]))];
-export function gateWay(world, f, p) {
+const SEEN = [[-STEP, 1.1], [-STEP, -1.1], [0, 0]]; // what each of them must be able to see
+// (how far off, step by step, it looks for room)
+const around = (radii) => [[0, 0], ...radii.flatMap((r) => [0, 45, 90, 135, 180, 225, 270, 315].map((a) => [r * Math.sin(a * Math.PI / 180), r * Math.cos(a * Math.PI / 180)]))];
+const NEAR = around([2, 4]), WIDE = around([2, 4, 6, 8]);
+// (R: another scene's room, measured the same way: cine/scenes/sorcerers.js)
+export function gateWay(world, f, p, R = { stand: STAND, lens: LENS, seen: SEEN }, carts = null) {
+  const cart = (x, z) => { const i = Math.floor(x) - carts.ox, k = Math.floor(z) - carts.oz; return i >= 0 && k >= 0 && i < carts.w && k < carts.h && carts.blocked[k * carts.w + i]; };
   const solid = (x, y, z) => !!BLOCKS[world.getBlock(Math.floor(x), Math.floor(y), Math.floor(z))]?.solid;
   const clear = (x, z, y0, step) => {
+    if (carts && cart(x, z)) return false;
     const y = world.surfaceY(Math.floor(x), Math.floor(z), y0, 2, 3);
     if (y == null || Math.abs(y - y0) > step) return false;
     for (let k = 1; k < 4; k++) if (solid(x, Math.floor(y) + k, z)) return false;
     return true;
   };
-  const sees = (ax, ay, az, bx, by, bz) => { const x = bx - ax, y = by - ay, z = bz - az, d = Math.hypot(x, y, z); return !solid(ax, ay, az) && !world.raycast(ax, ay, az, x / d, y / d, z / d, d, (b) => BLOCKS[b]?.solid); };
-  // (level ground first; failing that, a step up or down; failing that, wherever the gate itself fits, whatever the cameras see)
-  for (const [step, lens] of [[0.6, true], [1.1, true], [1.1, false]]) for (const [dx, dz] of NEAR) {
+  const sees = (ax, ay, az, bx, by, bz) => { const x = bx - ax, y = by - ay, z = bz - az, d = Math.hypot(x, y, z); if (carts) for (let k = 0; k <= d; k += 0.4) if (cart(ax + x * k / d, az + z * k / d)) return false; return !solid(ax, ay, az) && !world.raycast(ax, ay, az, x / d, y / d, z / d, d, (b) => BLOCKS[b]?.solid); };
+  // (level ground first; failing that, a step up or down; failing that, and with you quite close already, wherever the gate itself fits, whatever the cameras see)
+  const close = Math.hypot(p.x - f.x, p.z - f.z) < 6.5;
+  for (const [step, lens] of close ? [[0.6, true], [1.1, true], [1.1, false]] : [[0.6, true], [1.1, true]]) for (const [dx, dz] of R.wide ? WIDE : NEAR) {
     const x = f.x + dx, z = f.z + dz, y = dx || dz ? world.surfaceY(Math.floor(x), Math.floor(z), f.y, 2, 3) : f.y, off = Math.hypot(p.x - x, p.z - z);
     if (y == null || Math.abs(y - f.y) > 1.1 || ((dx || dz) && (off < 3 || off > 14 || !sees(p.x, p.y + 1.5, p.z, x, y + 1.4, z)))) continue;
     const yaw = Math.atan2(p.x - x, p.z - z) * 180 / Math.PI;
     for (const turn of [0, 22, -22, 45, -45, 70, -70]) {
       const a = (yaw + turn) * Math.PI / 180, s = Math.sin(a), c = Math.cos(a), at = (l, w) => [x + s * l + c * w, z + c * l - s * w];
-      if (!STAND.every(([l, w]) => clear(...at(l, w), y, step))) continue;
-      if (lens && !LENS.every(([l, w]) => { const [ex, ez] = at(l, w); return [[-STEP, 1.1], [-STEP, -1.1], [0, 0]].every(([gl, gw]) => { const [gx, gz] = at(gl, gw); return sees(ex, y + 1.7, ez, gx, y + 1.6, gz); }); })) continue;
+      if (!R.stand.every(([l, w]) => clear(...at(l, w), y, step))) continue;
+      if (lens && !R.lens.every(([l, w]) => { const [ex, ez] = at(l, w); return R.seen.every(([gl, gw]) => { const [gx, gz] = at(gl, gw); return sees(ex, y + 1.7, ez, gx, y + 1.6, gz); }); })) continue;
       return { x, y, z, yaw, way: yaw + turn };
     }
   }
   return null;
 }
+// The coaches and wagons that stand about near f, which are not blocks: the cells they take up (game.js coachOnRoad)
+export function cartsNear(g, f) {
+  const n = 44, G = { w: n, h: n, ox: Math.floor(f.x) - n / 2, oz: Math.floor(f.z) - n / 2, blocked: new Uint8Array(n * n), blockH: new Float32Array(n * n), height: new Float32Array(n * n) };
+  let any = false;
+  for (const e of g.entities.list || []) if (e.blockGrid && !e.dead && Math.hypot(e.body.pos.x - f.x, e.body.pos.z - f.z) < 24) { e.blockGrid(G); any = true; }
+  return any ? G : null;
+}
+// The place of a scene as another player's game sent it: five numbers, near f, or nothing
+export const sharedSpot = (s, f) => (s && ['x', 'y', 'z', 'yaw', 'way'].every((k) => Number.isFinite(s[k])) && Math.hypot(s.x - f.x, s.z - f.z) < 16 && Math.abs(s.y - f.y) < 4 ? s : null);
 // in the borderlands, or in one of the cities his work takes him to
 const outside = (g) => !g.tomb && (!g.city || !!CITY_SPOTS[g.city.region]);
 export function meetHellsing(g, invited = false) {
@@ -152,9 +168,9 @@ export function meetHellsing(g, invited = false) {
   const p = g.player.body.pos, f = e.body.pos, x = p.x - f.x, y = p.y - f.y, z = p.z - f.z, d = Math.hypot(x, y, z);
   if (d > 13 || d < 0.1 || Math.abs(y) > 3 || (!invited && performance.now() < (e.gateAt || 0))) return;
   if (d > 1.5 && g.world.raycast(f.x, f.y + 1.4, f.z, x / d, y / d, z / d, d, (b) => BLOCKS[b]?.solid)) return;
-  const room = gateWay(g.world, f, p);
+  const room = sharedSpot(invited?.spot, f) || gateWay(g.world, f, p, undefined, cartsNear(g, f));
   if (!room && d > 5 && !invited) { e.gateAt = performance.now() + 400; return; } // (no room for it here: a few steps on there will be)
-  if (!invited && g.coop?.online) return g.coop.hunterIntro.request();
+  if (!invited && g.coop?.online) return g.coop.hunterIntro.request(room);
   const spot = room || { x: f.x, y: f.y, z: f.z, yaw: Math.atan2(x, z) * 180 / Math.PI }, scene = roadside(spot, spot.yaw, invited?.preset || n.preset, spot.way ?? spot.yaw);
   e.talking = e.sceneHidden = true;
   e.model.visible = false;

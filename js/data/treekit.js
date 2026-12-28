@@ -10,7 +10,9 @@ import { KIT_TEXTS } from './kits/index.js';
 import { OLD_LINES } from './oldraces.js';
 import { RACE_LINES, raceSlots, givesWay, kitRace } from './racekits.js';
 import spare from './kits/spare.js';
-import { GIVEN } from './kits/guest_sukuna.js';
+import { GIVEN as SUKUNAS } from './kits/guest_sukuna.js';
+import { GIVEN as GOJOS } from './kits/guest_gojo.js';
+import { INF_TEXT } from './infinity.js';
 
 export const KITS = { ...JOB_KITS, ...RACE_KITS, ...(OVERHAUL ? Object.assign({}, ...KIT_TEXTS.map(readKits)) : {}) };
 // The new skills by id, for data/abilities.js to take in; and the three options: OPTIONS[class][sex][slot] = [id, id, id]
@@ -23,19 +25,22 @@ const line = (l, o, cls) => {
   try { [id, A] = readSkill(l, o); } catch (e) { KIT_ERRORS.push(`${cls}: ${e.message}`); return 'attack'; }
   if (KIT_ABILITIES[id]) { KIT_ERRORS.push(`"${A.name}" twice (${cls} and ${KIT_ABILITIES[id].by})`); return id; }
   A.by = cls;
+  // (also: whole sentences said after what its words come to, kitlang.js fullText and fullLines)
+  if (INF_TEXT[id]) A.also = INF_TEXT[id]; // Gojo's Infinity, and what has to do with it (data/infinity.js)
+  if (id === 'k_domain_amplification') A.amplify = 2;
   if (cls === 'gw_world_cutting_slash' && ['World Cutting Slash','Sever Space'].includes(A.name)) {
     A.sever = true;
     A.ignoreDef = A.ignoreMdef = 1;
-    A.desc += ' Cuts through physical and magical defense, resistance, guards and shields.';
+    A.also = ['It also cuts through resistances, guards, shields and barriers.'];
   }
   if (A.sever || (cls === 'gw_hollow_purple' && ['Hollow Purple','Unrestricted Purple'].includes(A.name))) {
     Object.assign(A,{superTier:true,tier:11,mp:0,cd:0,uses:1,superFamily:cls});
-    A.desc += ' Both variants share one cast per battle. Interruption spends it.';
+    A.also = [...(A.also || []), `${cls === 'gw_hollow_purple' ? 'Hollow Purple and Unrestricted Purple' : 'World Cutting Slash and Sever Space'} share one cast per battle between them, and it is spent even if the casting is broken off.`];
   }
   if (['gw_gojo_domain','gw_sukuna_domain'].includes(cls) && A.sure && A.aoe) {
     A.domain = cls === 'gw_gojo_domain' ? 'void' : 'shrine';
-    A.desc += A.domain === 'void' ? ' Unlimited Void slows and silences foes across the field for three rounds.' :
-      ' Malevolent Shrine cuts every enemy at the start of their turn for three rounds.';
+    A.also = [A.domain === 'void' ? 'The domain then stays for three rounds: every foe on the field is slowed and silenced at the start of each of their turns.' :
+      'The domain then stays for three rounds: every foe on the field is cut again at the start of each of their turns.'];
   }
   KIT_ABILITIES[id] = A;
   if (A.pet?.skill) KIT_ABILITIES[A.pet.skill] = Object.assign(A.made, { by: cls, petOf: id, look: A.look }); // the partner's own skill
@@ -63,7 +68,7 @@ if (OVERHAUL) {
     if (l.startsWith('# ')) { const [cls, slot] = l.slice(2).split(' '); at = [cls, (SPARE[cls] ||= {})[slot] = []]; } else if (l) at[1].push(line(l, KITS[at[0]]?.o || {}, at[0]));
   }
 }
-if (OVERHAUL) for (const [cls, lines] of Object.entries(GIVEN)) for (const l of lines) line(l, KITS[cls].o || {}, cls); // (Mahoraga, who comes with his class)
+if (OVERHAUL) for (const [cls, lines] of Object.entries({ ...GOJOS, ...SUKUNAS })) for (const l of lines) line(l, KITS[cls].o || {}, cls); // (Infinity and Mahoraga, who come with their classes)
 // (the short lines of the races with no long one, data/oldraces.js: skills like the rest, offered by data/rolls.js)
 for (const [cls, rows] of Object.entries(OLD_LINES)) for (const l of rows.flat()) line(l, { school: 'racial', res: 'sp' }, cls);
 // Heaven's light in other hands: any people may learn any job, so a skill of holy light has a dark form for the undead

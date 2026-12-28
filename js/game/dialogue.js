@@ -1,5 +1,6 @@
 // Conversations. A node is {who, sub, text, opts:[{label, fn, off}]}. An option's fn returns the next node,
 // or nothing to close the conversation (it may open another screen such as a shop).
+import { serves, otherOf } from '../sim/jujutsu.js';
 import * as OW from './owed.js';
 import { currentHunt, huntUnits } from '../sim/tempestHunt.js';
 import { MONSTERS as HUNT_FOES } from '../data/monsters.js';
@@ -565,6 +566,16 @@ const FIRST_HELLO = {
   gojo: 'A very tall man with a black band over his eyes is looking at a signpost, or at any rate has his face turned to it.\n\n"Hi!" he says, before you have opened your mouth. "Satoru Gojo. I teach. I seem to have got a bit lost, which is new. Is there anywhere round here that does sweets? And after that, is there anything really dangerous?"',
   sukuna: 'The people here have left a good deal of room around this one. There are black lines on his face, and he watches you come the whole way without moving.\n\n"Brave," he says, "or stupid. I am Ryomen Sukuna. You will not have heard of me. It\'s the only thing about this place that I like."',
 };
+// (seen coming out of the cut in the air, cine/scenes/sorcerers.js: they have asked you something already)
+const ARRIVED = {
+  gojo: '"So. Not my world, then." He takes it very well. He turns right round, once, with his hands in his pockets, and takes in the sky, and the road, and you.\n\n"Satoru Gojo. I teach. I\'d been having quite an important fight, but it\'ll keep; he isn\'t going anywhere without me." He leans down. "Is there anywhere round here that does sweets? And after that, is there anything really dangerous?"',
+  sukuna: 'He has been standing with his back to you, looking at the empty air where the cut was.\n\n"I do not make mistakes," says Sukuna. "I cut further than I meant to. That is a different thing." Then he turns round, and looks you over as if you were on a plate. "I am Ryomen Sukuna. You will not have heard of me. It\'s the only thing about this place that I like."',
+};
+// With the other one on your team already, and trusting you enough to come all the same (sim/jujutsu.js rivalErr)
+const JOIN_BOTH = {
+  gojo: '"You\'ve got HIM. On purpose." He thinks about it, for about as long as it takes to say so. "All right. For you. But I\'m walking on the other side of the road, and if he starts, I\'m finishing."',
+  sukuna: '"He will be there," says Sukuna. "Every morning. Talking." He shuts all of his eyes, one pair after the other. "Very well. For you, and for nobody else. Do not ask me to be civil."',
+};
 const JOIN_SAY = {
   gojo: '"A field trip! Yes. Absolutely. You lead, I\'ll be at the back, being tall."',
   sukuna: '"I shall come along, and see what comes at you. Do not mistake it for service."',
@@ -575,8 +586,8 @@ function roamerTalk(g, n, ent) {
   talkOpt(g, n, opts, back);
   if (!sore) {
     opts.push({ label: 'Travel with me', fn: () => {
-      const err = g.recruit(n);
-      return { who: n.name, text: err || JOIN_SAY[n.id] || '"Lead on, then."', opts: [err ? back : bye('Set out')] };
+      const pair = JOIN_BOTH[n.id] && serves(S, otherOf(n.id)), err = g.recruit(n);
+      return { who: n.name, text: err || (pair ? JOIN_BOTH[n.id] : JOIN_SAY[n.id]) || '"Lead on, then."', opts: [err ? back : bye('Set out')] };
     } });
     // your guild or your lair, whichever you have (Game.guestJoin)
     for (const w of [S.guild && 'guild', LR.holds(S) && 'lair'].filter(Boolean)) opts.push({ label: `${JOIN_SAY[n.id] ? 'Join' : 'Come back to'} my ${w}`, fn: () => {
@@ -590,7 +601,7 @@ function roamerTalk(g, n, ent) {
   opts.push(bye());
   const T = (n.talk ||= {}), first = FIRST_HELLO[n.id] && !T.hailed && !sore; if (FIRST_HELLO[n.id]) T.hailed = true;
   const hello = ROAD_HELLO[n.id] || ['"Good to see you. The road\'s treated me well enough."', '"We parted on bad terms, you and I."'];
-  return { who: n.name, sub: withTrust(S, n, `${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)} · on the road`), text: sore ? `${hello[1]}\n\n(${n.name} thinks too little of you to come ${JOIN_SAY[n.id] ? 'with you' : 'back'}. A gift might help.)` : first ? FIRST_HELLO[n.id] : hello[0], opts };
+  return { who: n.name, sub: withTrust(S, n, `${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)} · on the road`), text: sore ? `${hello[1]}\n\n(${n.name} thinks too little of you to come ${JOIN_SAY[n.id] ? 'with you' : 'back'}. A gift might help.)` : first ? (S.player.metSorcerers && ARRIVED[n.id]) || FIRST_HELLO[n.id] : hello[0], opts };
 }
 
 // What a guest who teaches adds to a conversation of their own: their class, and someone's message for them.

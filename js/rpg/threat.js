@@ -45,7 +45,9 @@ function evOf(b, u, t, id) {
     const k = u.foeK || 1; // a foe the world's difficulty made harder or softer (combat.js damage)
     if (ab.kind === 'heal') return (f.harm || 0) * k; // a healing spell burns the undead
     if (f.min == null) return 0;
-    let ev = (f.chance / 100) * ((f.min + f.max) / 2) * (1 + ((f.crit || 0) / 100) * ((u.s.critMult || 1.5) - 1));
+    // (Gojo's Infinity, rpg/infinity.js, stops it now, but only until it overloads: so much more of him to get through)
+    const [lo, hi] = f.stopped || [f.min, f.max];
+    let ev = (f.stopped ? 1 / (1 + t.inf.cap * 1.2) : 1) * (f.chance / 100) * ((lo + hi) / 2) * (1 + ((f.crit || 0) / 100) * ((u.s.critMult || 1.5) - 1));
     const physical = ab.kind === 'melee' || ab.kind === 'ranged';
     const shot = ab.kind === 'ranged' || (ab.range === 'weapon' && u.s.ranged) || (id === 'attack' && u.s.ranged);
     if (physical && t.shield && t.traits?.has('block')) ev *= 1 - 0.25 * (2 / 3); // a shield takes a quarter of blows from the front

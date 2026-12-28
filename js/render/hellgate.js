@@ -7,6 +7,8 @@
 //                                       it, darkened by the air in there, and nothing sticks out of its back
 //   leaveGate(model)                    done with it
 // The scene's step `gate` (cine/player.js) does all three. animateGate(model, rig, t) every frame.
+// The other hole people come through, the cut Gojo and Sukuna fall out of, is render/rift.js: its own picture and its own
+// shape, put through the same door.
 import * as THREE from '../../vendor/three/three.module.min.js';
 
 const MID = 1.45, UP = 2.6, DOWN = 2.0, WIDE = 1.5; // metres: where it is widest, how far up and down from there, half its width
@@ -157,19 +159,21 @@ void main() {
   #endif
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
-const FAR_FS = /* glsl */`
+// (edge: the GLSL of the hole's own shape; shut: true, in it, outside the hole; rim, air: the light on them from behind and what the air makes of them)
+export const farFS = (edge, shut, rim, air) => /* glsl */`
 varying vec3 vL, vN, vE, vC; uniform float uGlow;
-${EDGE}
+${edge}
 void main() {
   if (vL.z > 0.0 || vE.z <= 0.0) discard;
   vec3 P = mix(vE, vL, vE.z / (vE.z - vL.z));
-  if (gateHalf(P.y, P.x < 0.0 ? -1.0 : 1.0) - floor(abs(P.x) * 18.0) / 18.0 < 0.03) discard;
+  if (${shut}) discard;
   float air = 1.0 - exp(vL.z * 0.075), rim = smoothstep(-0.2, -1.0, vN.z) * 0.5 + 0.35 * max(0.0, abs(vN.x) - 0.5);
-  vec3 c = vC * (0.10 + 0.62 * exp(vL.z * 1.1)) * (0.65 + 0.35 * vN.y) + vec3(0.55, 0.09, 0.03) * rim; c = mix(c, vec3(0.20, 0.036, 0.026), air);
+  vec3 c = vC * (0.10 + 0.62 * exp(vL.z * 1.1)) * (0.65 + 0.35 * vN.y) + vec3(${rim}) * rim; c = mix(c, vec3(${air}), air);
   c = mix(c, vC * 2.6, uGlow);
   gl_FragColor = vec4(c, 1.0);
   ${OUT}
 }`;
+const FAR_FS = farFS(EDGE, 'gateHalf(P.y, P.x < 0.0 ? -1.0 : 1.0) - floor(abs(P.x) * 18.0) / 18.0 < 0.03', '0.55, 0.09, 0.03', '0.20, 0.036, 0.026');
 
 // ------------------------------------------------------------------------------------------------ what it is made of
 // boxes: [x0, y0, z0, x1, y1, z1, colour, how far it glows]
@@ -230,8 +234,9 @@ export function animateGate(model, R, t, dt) {
   R.burn += ((o > 0.05 ? 1 : 0) - R.burn) * Math.min(1, dt * (o > 0.05 ? 3 : 0.9)); u.uBurn.value = R.burn;
   model.updateWorldMatrix(true, false); R.inv.value.copy(model.matrixWorld).invert();
   R.plane.setFromNormalAndCoplanarPoint(P.set(0, 0, 1).transformDirection(model.matrixWorld), A.setFromMatrixPosition(model.matrixWorld));
-  const fl2 = sm(0.1, 0.9, o) * (0.92 + 0.08 * Math.sin(t * 11)); R.fire.value.setRGB(2.1 * fl2, 0.62 * fl2, 0.2 * fl2); R.where.value.copy(A).setY(A.y + 1.7);
+  const fl2 = sm(0.1, 0.9, o) * (0.92 + 0.08 * Math.sin(t * 11)); const F = R.light || [2.1, 0.62, 0.2]; R.fire.value.setRGB(F[0] * fl2, F[1] * fl2, F[2] * fl2); R.where.value.copy(A).setY(A.y + 1.7);
   for (const X of R.inside) if (X.shadow) { X.model.updateWorldMatrix(true, false); X.shadow.visible = R.plane.distanceToPoint(A.setFromMatrixPosition(X.model.matrixWorld)) > 0.25; }
+  if (R.step) { R.step(R, t, dt); return; } // (another kind of hole, with its own things round it: render/rift.js)
   const wide = sm(0.16, 1, o), on = o > 0.03;
   for (let i = 0; i < TEETH; i++) {
     const s = i % 2 ? 1 : -1, y = 0.22 + (i >> 1) / (TEETH / 2) * 3.4 + (s > 0 ? 0.1 : 0), w = gateHalf(y, s, o);
@@ -270,7 +275,7 @@ export function throughGate(gate, model) {
     let k = own.get(m); if (!k) { k = model.userData.mats?.includes(m) || model.userData.mat === m ? m : m.clone(); own.set(m, k); k.clippingPlanes = [R.plane]; k.clipShadows = true; litByGate(k, R); }
     X.was.push([o, m]); o.material = k;
     const key = m.uuid + !!o.geometry.attributes.color; let f = far.get(key);
-    if (!f) { f = new THREE.ShaderMaterial({ vertexShader: FAR_VS, fragmentShader: FAR_FS, fog: false, vertexColors: !!m.vertexColors && !!o.geometry.attributes.color, side: m.side, uniforms: { ...R.u, uInv: R.inv, uTint: { value: m.color ? m.color.clone() : new THREE.Color(1, 1, 1) }, uGlow: { value: m.isMeshBasicMaterial ? 1 : 0 } } }); far.set(key, f); R.mats.push(f); }
+    if (!f) { f = new THREE.ShaderMaterial({ vertexShader: FAR_VS, fragmentShader: R.farFS || FAR_FS, fog: false, vertexColors: !!m.vertexColors && !!o.geometry.attributes.color, side: m.side, uniforms: { ...R.u, uInv: R.inv, uTint: { value: m.color ? m.color.clone() : new THREE.Color(1, 1, 1) }, uGlow: { value: m.isMeshBasicMaterial ? 1 : 0 } } }); far.set(key, f); R.mats.push(f); }
     const tw = new THREE.Mesh(o.geometry, f); tw.renderOrder = 3; tw.frustumCulled = false; o.add(tw); X.twins.push(tw);
   }
   R.inside.push(X);

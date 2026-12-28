@@ -159,19 +159,20 @@ export function groundFor(g, heads) {
 }
 
 // ------------------------------------------------------------------ the fight
-// a, b: ids of the two sides; who: the one you asked. auto: Auto plays your side from the start.
-export function startPractice(g, who, a, b, { auto = false } = {}) {
+// a, b: ids of the two sides; who: the one you asked. auto: Auto plays your side from the start. watch: neither side is
+// yours to play, and onDone gets the result (two of yours settling something between them: game/rivals.js).
+export function startPractice(g, who, a, b, { auto = false, watch = false, title = null, note = null, onDone = null } = {}) {
   const S = g.S;
   if (!a.length || !b.length || g.mode === 'battle') return 'Someone has to stand on each side.';
   const { a: ua, b: ub } = sidesOf(g, a, b), nameA = sideName(g, a), nameB = sideName(g, b);
   if (!ua.length || !ub.length) return 'Someone has to stand on each side.';
   const G = groundFor(g, ua.length + ub.length), wasAuto = g.battleView.auto;
-  g.pracLast = { who, a: [...a], b: [...b] };
+  if (!watch) g.pracLast = { who, a: [...a], b: [...b] };
   g.battleView.auto = !!auto;
   g.spectateBout(null, null, null, {
-    units: { a: ua, b: ub }, play: true, practice: true, mid: G.mid, cut: G.cut, flat: !!G.flat, sun: false, noSteal: true, seed: (S.t | 0) ^ 0x3d ^ Math.floor(Math.random() * 1e6),
-    title: `Practice: ${nameA} against ${nameB}`, nameA, nameB, note: 'a practice fight: nobody gets hurt',
-    onDone: (res) => { g.battleView.auto = wasAuto; done(g, who, a, b, res, { nameA, nameB, auto }); },
+    units: { a: ua, b: ub }, play: !watch, practice: true, mid: G.mid, cut: G.cut, flat: !!G.flat, sun: false, noSteal: true, seed: (S.t | 0) ^ 0x3d ^ Math.floor(Math.random() * 1e6),
+    title: title || `Practice: ${nameA} against ${nameB}`, nameA, nameB, note: note || 'a practice fight: nobody gets hurt',
+    onDone: (res) => { g.battleView.auto = wasAuto; if (onDone) onDone(res); else done(g, who, a, b, res, { nameA, nameB, auto }); },
   });
   for (const u of g.battle.units) if (u.thrall) u.controlled = false; // (no orders reach someone under the Crown of Wisdom)
   // those in it are on the field, and nowhere else

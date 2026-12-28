@@ -126,6 +126,7 @@ export class Spectacle {
     // a skill that covers the whole field is drawn a good way out, not to its last cell
     const r = Math.min(7, (ab.aoe || 0) + 0.6), len = ab.line || ab.cone || 0, dir = len && !self ? c.clone().sub(m.position).setY(0).normalize() : fwd;
     const C = { e, u, m, tm, ab, L, E, rk, hand, fwd: dir, yaw, out, wide, self, c, r, len, at: tm ? tm.position.clone() : c, to: tm ? v.chest(tm) : up(c, 1), seed: L.seed };
+    if (e.stop) for (const x of new Set([C.at, C.to, ...(wide || len ? [] : [C.c])])) x.add(e.stop); // (stopped by Infinity: battleview playAct)
     if (K) this.letGo(K, C, self && ab.school === 'martial');
     if (ab.hits === 'missiles') return this.missiles(C);
     // (what comes up out of Sukuna's shadow does the thing itself, and only then the light of it)
@@ -269,7 +270,7 @@ export class Spectacle {
   // cuts nobody sees coming: thin, one after another, over everyone they are meant for. No two skills lay them the same
   // way (crossed, side by side, or all about), and one that takes in ground cuts the ground too
   async f_slash(C) {
-    const { v, F } = this, many = typeof C.ab.hits === 'number' ? C.ab.hits : 0, W = this.who(C).map((m) => v.chest(m)), len = 1.7 + C.rk * 0.3, first = (C.seed % 9) * Math.PI / 9 - 1.2, how = (C.seed >> 4) % 3;
+    const { v, F } = this, many = typeof C.ab.hits === 'number' ? C.ab.hits : 0, st = C.e.stop, W = this.who(C).map((m) => (st ? v.chest(m).add(st) : v.chest(m))), len = (1.7 + C.rk * 0.3) * (st ? 0.55 : 1), first = (C.seed % 9) * Math.PI / 9 - 1.2, how = (C.seed >> 4) % 3;
     if (C.len) this.along(C, 5 + C.rk).forEach((p) => W.push(up(p, 0.7))); else if (C.wide) this.spots(C.c, C.r, 3 + C.rk * 2).forEach((p) => W.push(up(p, 0.5 + (p.x * 7 % 1) * 0.9))); else if (!W.length) W.push(C.to);
     const n = many > 1 ? Math.min(5, many) : C.wide || C.len ? 1 : 2 + (C.rk > 1 ? 1 : 0), side = V().setFromMatrixColumn(v.r.camera.matrixWorld, 0).setY(0).normalize(); // (laid across the eye: edge on, a cut is only a stroke)
     this.dusk(0.3 + C.rk * 0.1, 0.9);
@@ -362,7 +363,8 @@ export class Spectacle {
     let E = EL[L.el]; if (u && v.b.has(u, 'flameblade') && L.el === 'steel') E = EL.fire;
     if ((L.el === 'steel' || L.el === 'gold') && u?.kind === 'monster' && u.tags?.includes('undead')) E = EL.negative;
     const h = m.userData.height || 1.8, yaw = Math.atan2(dir.x, dir.z), p = m.position.clone().addScaledVector(dir, 0.3); p.y += h * 0.55;
-    const at = tm ? tm.position.clone() : tp.clone(), to = tm ? v.chest(tm) : up(at, 1), M = { m, dir, ab, L, E, rk, did, h, yaw, p, at, to, anim, reach, n, tm, r: (ab.aoe || 0) + 0.7 };
+    const at = tm ? tm.position.clone() : tp.clone(), to = tm ? v.chest(tm) : up(at, 1); if (v.stopBy) { at.add(v.stopBy); to.add(v.stopBy); }
+    const M = { m, dir, ab, L, E, rk, did, h, yaw, p, at, to, anim, reach, n, tm, r: (ab.aoe || 0) + 0.7 };
     if (did) this.dusk(0.5, 0.7);
     if (n > 0) { if (/bite/.test(L.form)) F.jaws(to, yaw, 0.7, E, 0.3); else if (/claw/.test(L.form)) this.rake(M, 3, 0.75); else if (/fists|slam/.test(L.form) || anim === 'punch') this.fist(M); else F.cut(p, yaw, { E, r: 1.05, tilt: [0.8, -0.8, 0.2, 1.4, -0.3][n % 5], flip: n % 2, life: 0.22 }); return; }
     const f = this['m_' + L.form]; if (f) await f.call(this, M); else this.m_plain(M);

@@ -16,7 +16,7 @@ import { monsterFor } from './compile.js';
 
 // the four-legged bodies and the one horror (render/models.js presetModel): a look changes nothing on them
 export const QUADS = ['wolf', 'dire_wolf', 'hell_hound', 'boar', 'hamster', 'soul_eater', 'horse', 'roach', 'roach_king', 'frost_dragon', 'skeletal_dragon'];
-export const SPECIAL = ['horror', 'purgatory_hound', 'purgatory_brute', 'purgatory_wretch', 'purgatory_fiend', 'prop_hellgate'];
+export const SPECIAL = ['horror', 'purgatory_hound', 'purgatory_brute', 'purgatory_wretch', 'purgatory_fiend', 'prop_hellgate', 'prop_rift'];
 // Every model id a scene can name: the presets (people, undead, golems, beasts on two legs), the beasts and the
 // horror. '@<npc id>' names a person of the save (their own look) besides these.
 export const MODEL_IDS = [...new Set([...Object.keys(PRESETS), ...QUADS, ...SPECIAL])];

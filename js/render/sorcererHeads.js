@@ -21,10 +21,14 @@ export function face(x, y) {
   return z + (min(z, ball) - z) * min(1, (y - 15) / 4);
 }
 
+// Where Sukuna's forehead ends
+const line = (x) => { const k = abs(x); return k < 3 ? 20.4 + k * 0.75 : k < 9 ? 22.6 - (k - 3) * 0.06 : 22.2 - (k - 9) * 2.4; };
+
 // The head itself, with everything on it painted on: `paint(x, y)` is what the face has there, if anything
 export function head(g, id, skin) {
   const king = id === 'sukuna_heian', masked = id === 'gojo', paint = features(id);
   const plate = (x, y) => (king && x < -0.6 ? max(0, 1 - ((x + 6) / 5.8) ** 2 - ((y - 13.4) / 8.4) ** 2) : 0); // what grew over the right half
+  const grown = (x, y, z) => (king && z > 1 && x < -0.6 ? 1 - (x > -6 ? (x + 6) / 5.8 : max(0, 8 - z) / 5.5) ** 2 - ((y - 13.4) / 8.4) ** 2 : 0); // the same, seen all the way round the temple
   const front = (x, y) => { const z = face(x, y) + (plate(x, y) > 0 ? 0.5 + 1.7 * sqrt(plate(x, y)) : 0); return masked && y > 8 && y < 20 ? min(z, under(x)) : z; };
   const solid = (x, y, z) => (x / 12.4) ** 2 + ((y - 14.3) / 14.3) ** 2 + (z / 12.4) ** 2 < 1 || z > max(0, 6 - y) * 0.9 && y > -0.5 && y < 24 && abs(x) < along(y, JAW) && z < front(x, y);
   for (let i = -26; i < 26; i++) for (let j = -2; j < 58; j++) {
@@ -36,8 +40,8 @@ export function head(g, id, skin) {
       top ??= l;
       if (solid(x, y, z + 1.5) && solid(x + 1.5, y, z) && solid(x - 1.5, y, z) && solid(x, y + 1.5, z) && solid(x, y - 1.5, z) && solid(x, y, z - 1.5)) continue;
       const c = top - l < (abs(x) > 7.5 ? 1 : 3) && z > 2 ? paint(x, y) : null;
-      const roots = !id.startsWith('gojo') && y > (z > 3 ? 23 : z > -5 ? 15 : 8 + max(0, z + 8) * 1.7); // (no skin to be seen between the locks)
-      g.set(i, j, l, c ?? (z > 2 && plate(x, y) > 0 ? (plate(x, y) < 0.12 ? 0x8a4448 : 0xd99a90) : roots ? (king ? 0x7a2036 : 0x0b0b12) : skin));
+      const roots = !id.startsWith('gojo') && y > (z > 5 ? min(23, line(x) + 0.8) : z > -5 ? 13 + max(0, z) * 0.55 : 7.3 + max(0, z + 8) * 1.7); // (no skin to be seen between the locks)
+      g.set(i, j, l, c ?? (roots ? (king ? 0x7a2036 : 0x0b0b12) : grown(x, y, z) > 0 ? (grown(x, y, z) < 0.12 ? 0x8a4448 : 0xd99a90) : skin));
     }
   }
 }
@@ -161,7 +165,6 @@ function falling(g) {
 // As it was when he had a body of his own it is the colour of raw meat, and lies further back.
 function swept(g, king) {
   const r = dice(king ? 41 : 11), C = king ? { base: 0xb4485c, edge: 0x7b2742, lit: 0xe58a90 } : { base: 0x171823, edge: 0x0b0b11, lit: 0x474d63 };
-  const line = (x) => { const k = abs(x); return k < 3 ? 20.4 + k * 0.75 : k < 9 ? 22.6 - (k - 3) * 0.06 : 22.2 - (k - 9) * 2.4; }; // where the forehead ends
   const tone = (t, u, streak) => (abs(u) > 0.7 ? C.edge : streak && abs(u) < 0.24 && t > streak && t < streak + 0.36 ? C.lit : king ? blend(C.base, C.lit, (t - 0.2) * 0.55) : C.base);
   cap(g, 0, 14.3, -0.6, 12.9, 15, 13.2, (x, y, z) => (z > 5 ? y > line(x) : z > -5 ? y > (z < 1.5 && z > -1 ? 10.6 : 12.4 + max(0, z) * 0.55) : y > 6.5 + max(0, z + 8) * 1.7) ? (floor(x * 1.4 + 60) % 3 ? C.base : C.edge) : null, 1.8);
   const spine = (root, tip, lift, w) => {

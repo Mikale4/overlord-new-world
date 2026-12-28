@@ -59,7 +59,7 @@ const MODS = {
   turned_coin: [{ called: true }, { fleeced: true }, { bossStatus: [['atk_up', 2, 0.15]] }],
   the_threshold: [{ listed: true }, { barred: true }],
   ricochet: [{ downwind: true }, { scented: true }],
-  going_twice: [{ button: true }, { paid: true }],
+  into_the_shell: [{ patient: true }, { startled: true }], going_twice: [{ button: true }, { paid: true }],
   sweeping_fire: [{ wound: true }, { overwound: true }],
   rolling_shot: [{ start: true }, { gutter: true }],
   fate_thread: [{ knotted: true }, { bossStatus: [['def_down', 3, 0.25]] }, { partyStatus: [['bless', 3]] }],

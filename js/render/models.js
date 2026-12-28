@@ -604,6 +604,8 @@ export function classicHumanoid(sp) {
   }
   if (sp.shield === 'umbrella') { // Trap Trick's umbrella (tt_umbrella), furled and carried like a cane
     lHand.add(new THREE.Mesh(cached('shield:umbrella', () => { const g = new Grid(); g.box(0, -9, 0, 0, 1, 0, 0x16161c).set(0, 1, 1, 0x16161c).box(0, -7, -1, 0, -2, 1, 0x1e2260).set(0, -5, -1, 0xc8283a).set(0, -3, 1, 0xf4f0e8).set(0, -10, 0, 0xd0b040); return g.geometry(); }), mat));
+  } else if (SIGNATURE[sp.shield]?.shield) { // a Legend or World shield (render/legend_shields.js); this hand faces the other way out
+    const m = signatureMesh(sp.shield, mat); m.userData.wfx = 'off'; m.rotation.y = Math.PI; lHand.add(m);
   } else if (sp.shield) {
     const big = sp.shield === 'tower';
     lHand.add(new THREE.Mesh(cached('shield' + sp.shield + sp.metal, () => { const g = new Grid(); const c = big ? 0x2a2630 : 0x6a4a2a; g.box(-2, big ? -10 : -4, -4, -2, big ? 12 : 4, big ? 5 : 3, c).box(-2, big ? -10 : -4, -4, -2, big ? -10 : -4, big ? 5 : 3, 0x8a8a8a); if (big) g.box(-3, 2, -1, -3, 6, 2, 0x8a1a1a); else g.box(-3, -1, -1, -3, 1, 1, 0xa0a0a0); return g.geometry(); }), mat));
@@ -632,6 +634,20 @@ export function dragonModel(look = {}, o = {}) {
   addShadow(root, B.shadow);
   return root;
 }
+// A tortoise with a house on its back (render/beasts.js): it does not rear, and it does not roll over. It draws its head
+// and its feet into the shell and comes down to the ground (u.tucked: in his shell, or lying still for good), puts its
+// neck out (u.neckOut), and to strike it only leans its weight forward, or sits down.
+function settleHeavy(R, u, dt, t, lying, moving, ph, act, ap) {
+  const K = (u.settled ||= { in: 0, out: 0, head: R.head.position.clone(), legs: R.legs.map((l) => l.position.clone()) }), ease = (k, to, v) => k + (to - k) * Math.min(1, dt * v);
+  K.in = ease(K.in, lying || u.tucked ? 1 : 0, 5); K.out = ease(K.out, u.neckOut && !lying && !u.tucked ? 1 : 0, 2.5);
+  const hit = act && act.type !== 'stagger' && act.type !== 'dodge' ? Math.sin(ap * Math.PI) : 0, sit = act?.type === 'smash' || act?.type === 'slam' ? hit : 0;
+  const down = Math.max(K.in * 0.8, sit * 0.7) * (R.legH || 0.3) / R.body.scale.y, S = R.unit;
+  R.head.position.copy(K.head); R.head.position.z += (-15 * K.in + 5 * K.out + 5 * (hit - sit)) * S; R.head.position.y += (-2 * K.in + 5 * K.out) * S;
+  R.head.rotation.x = K.in * 0.12 + (1 - K.in) * (-0.28 * K.out + Math.sin(t * 0.9) * 0.05 + hit * 0.18); R.head.rotation.y = (1 - K.in) * Math.sin(t * 0.55) * (0.12 + 0.35 * K.out);
+  R.legs.forEach((l, i) => { l.position.copy(K.legs[i]); l.position.y += down; l.position.x *= 1 - 0.3 * K.in; l.position.z *= 1 - 0.2 * K.in; if (K.in > 0.5) { l.rotation.x = 0; if (R.shins?.[i]) R.shins[i].rotation.x = 0; } });
+  R.body.position.set(0, -down * R.body.scale.y + (moving ? Math.abs(Math.sin(ph)) * 0.02 : 0), 0);
+  R.body.rotation.x = act?.type === 'stagger' ? Math.sin(ap * Math.PI) * 0.05 : (hit - sit) * 0.05; R.body.rotation.z = moving ? Math.sin(ph) * 0.025 : 0;
+}
 // Four-legged creatures (and the six-legged, rigged on four). type: wolf | boar | hamster | soul_eater | horse | roach | roach_king | frost_dragon | skeletal_dragon
 export function quadruped(type, o = {}) {
   if (DETAILED && !o.color) {
@@ -659,6 +675,7 @@ export function quadruped(type, o = {}) {
     star_beast: { c: 0x26305e, c2: 0x5a70b0, bw: 13, bh: 13, bl: 20, leg: 6, head: [9, 8, 9], scale: 1.15, tail: 0x181e44 },
     spirit_stag: { c: 0x9ac4c8, c2: 0xd4ecec, bw: 7, bh: 8, bl: 18, leg: 13, head: [5, 6, 8], scale: 1.25, tail: 0xd4ecec },
     horse: { c: 0x6a4a30, c2: 0x3a2a1a, bw: 8, bh: 9, bl: 20, leg: 13, head: [5, 7, 9], scale: 1.25, tail: 0x2a1a10 },
+    house_tortoise: { c: 0x8a6e34, c2: 0x7c8058, bw: 26, bh: 18, bl: 32, leg: 7, head: [9, 8, 12], scale: 1.5, tail: 0x7c8058 },
     roach: { c: 0x5a3218, c2: 0x8a5a34, bw: 7, bh: 3, bl: 14, leg: 2, head: [4, 3, 3], scale: 0.75 },
     roach_king: { c: 0x2a1a12, c2: 0x4a2a18, bw: 7, bh: 3, bl: 14, leg: 2, head: [4, 3, 3], scale: 1.5 },
     frost_dragon: { c: 0xb9d3e3, c2: 0xeef4f7, bw: 10, bh: 9, bl: 24, leg: 11, head: [6, 6, 11], scale: 1.8 }, // (it had none: with Detailed models off a frost dragon failed to build)
@@ -1030,6 +1047,7 @@ export function animate(model, dt, state, speed = 1) {
     if (R.jaw) R.jaw.rotation.x = act && act.type !== 'stagger' && act.type !== 'dodge' ? Math.sin(Math.min(1, ap * 1.6) * Math.PI) * 0.55 : state === 'ready' ? 0.08 : run ? 0.12 : 0;
     // pounce: rear up then drive forward; stagger: rock back
     if (act && !lying) R.body.rotation.x = act.type === 'stagger' ? Math.sin(ap * Math.PI) * 0.25 : act.type === 'dodge' ? 0 : -Math.sin(ap * Math.PI) * 0.3 + (ap < 0.3 ? Math.sin(ap / 0.3 * Math.PI) * 0.25 : 0);
+    if (R.heavy) { settleHeavy(R, u, dt, t, lying, moving, ph, act, ap); return; }
     // lying down (asleep or dead): rolled onto its side
     if (lying) {
       R.body.rotation.z += (Math.PI / 2 - R.body.rotation.z) * Math.min(1, dt * (state === 'dead' ? 6 : 3));
@@ -2129,7 +2147,7 @@ export function presetModel(name, o = {}) {
     if (DETAILED) { try { return trapTrickOwn(sp); } catch (e) { console.warn('Trap Trick\'s own model failed; she is drawn as a dressed townswoman.', e); } }
     return humanoid(sp);
   }
-  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'purgatory_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon' || name === 'platinum_dragon' || name === 'sebas_dragon' || name === 'forest_bear' || name === 'star_beast' || name === 'spirit_stag') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
+  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'purgatory_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon' || name === 'platinum_dragon' || name === 'sebas_dragon' || name === 'house_tortoise' || name === 'forest_bear' || name === 'star_beast' || name === 'spirit_stag') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
   if (name === 'tt_cat') { try { return ttCat(o); } catch (e) { console.warn('Trap Trick\'s cat failed; drawn as a small dark beast.', e); return quadruped('wolf', { color: 0x25222c, scale: 0.5 }); } }
   // Rimuru's friend (data/guests.js): a dragon's body in storm black, gold down its throat and lightning in its eyes; this game's own
   if (name === 'tempest_dragon') return dragonModel({ race: 'frost_dragon', skin: 0x23243a, feature: 0x4a5fc0, ridgeCol: 0x7ea2ff, hornCol: 0xd8c070, eyes: 0xffd24a, horns: 'crown', ...(o.look || {}) }, { scale: 0.85 * (o.scale || o.look?.scale || 1) });

@@ -46,7 +46,7 @@ const FAN = { 3: 0.62, 5: 0.42, 7: 0.33 };
 export function lay(pic, mats) {
   const root = new THREE.Group(), n = pic.parts.length;
   const put = (i, x, y, z, rot, size, turn = 0.42) => { const o = piece(pic.parts[i], mats, turn); o.position.set(x, y, z); o.rotation.z = rot; o.scale.setScalar(size); root.add(o); };
-  const long = (p) => !p.draw && (p.kind === 'cannon' || p.kind === 'arrow' || !PROPS[p.kind]) && !['orb', 'grimoire', 'flask', 'shield', 'shuriken', 'wardrum', 'fans'].includes(p.kind) && !['myriad_star', 'thunder_lotus', 'earthsong_drum'].includes(p.metal);
+  const long = (p) => !p.draw && !p.flat && (p.kind === 'cannon' || p.kind === 'arrow' || !PROPS[p.kind]) && !['orb', 'grimoire', 'flask', 'shield', 'shuriken', 'wardrum', 'fans'].includes(p.kind) && !['myriad_star', 'thunder_lotus', 'earthsong_drum'].includes(p.metal);
   switch (pic.layout) {
     case 'one': long(pic.parts[0]) ? put(0, 0, 0, 0, -0.72, 1.36) : put(0, 0, 0, 0, 0, 1); break;
     case 'up': put(0, 0, 0, 0, long(pic.parts[0]) ? -0.2 : 0, long(pic.parts[0]) ? 1.3 : 1); break;

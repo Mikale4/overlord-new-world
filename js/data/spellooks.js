@@ -93,6 +93,8 @@ export const SIGN = {
     // the guns' World weapons and their guardians (data/gunlegends.js)
     seventh_chamber_fan: S('scatter', 'star'), threshold_stand: S('nova', 'shadow'), thousand_yard_shot: S('powershot', 'arcane'), another_thing_rant: S('bolts', 'lightning'), last_order_fire: S('arrowrain', 'fire'), full_stop_shot: S('blackhole', 'star'),
     marked_card: S('cards', 'gold'), shown_out: S('grip', 'shadow'), heart_shot: S('powershot', 'blood'), sold: S('scatter', 'gold'), dry_fire: S('thrust', 'steel'), picks_up_a_pin: S('sweep', 'earth'),
+    // the World shield and its guardian (data/shieldlegends.js)
+    room_for_everybody: S('ward', 'gold'), sits_down: S('slam', 'earth'),
   } : {}),
   // the Great Tomb's own, at full strength (data/tombkits.js)
   // Hellsing's own (data/hellsing.js)

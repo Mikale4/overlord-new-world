@@ -11,6 +11,7 @@ import { canonWeapon } from './guardians.js';
 import { LEGEND_MODELS } from './legend_models.js';
 import { HELLSING_MODELS } from './hellsing_arms.js';
 import { GUN_LEGEND_MODELS } from './legend_guns.js';
+import { SHIELD_LEGEND_MODELS } from './legend_shields.js';
 
 const glow = VX.glow, TAU = Math.PI * 2;
 const ch = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -351,6 +352,7 @@ export const SIGNATURE = {
   // Hellsing's own four, drawn at half the voxel (render/hellsing_arms.js)
   ...HELLSING_MODELS,
   ...GUN_LEGEND_MODELS, // the guns' Legends and World weapons (data/gunlegends.js)
+  ...SHIELD_LEGEND_MODELS, // the three Legends and the World shield (data/shieldlegends.js)
 };
 // The signature model an item has (a forged or tempered copy keeps its plain piece's), if any
 export const sigOf = (it) => (!it ? null : SIGNATURE[it.id] ? it.id : SIGNATURE[it.plain] ? it.plain : SIGNATURE[it.base] ? it.base : null);

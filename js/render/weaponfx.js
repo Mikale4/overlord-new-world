@@ -80,7 +80,7 @@ export class WeaponFx {
       for (const hand of [rig.rHand, rig.lHand]) for (const obj of hand?.children || []) {
         const tag = obj.userData?.wfx;
         if (!tag || !obj.visible || !hand.visible) continue; // (put away while nobody fights)
-        const own = tag === 'off' && sp.offWeapon, fx = (own ? sp.offFx : sp.fx) || [], tier = (own ? sp.offFxTier : sp.fxTier) || '';
+        const own = tag === 'off' && (sp.offWeapon || sp.offSig), fx = (own ? sp.offFx : sp.fx) || [], tier = (own ? sp.offFxTier : sp.fxTier) || '';
         if (only && !tier) continue;
         if (!fx.length && !tier) continue;
         const sig = SIGNATURE[own ? sp.offSig : sp.sig];

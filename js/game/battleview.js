@@ -1739,6 +1739,7 @@ export class BattleView {
       const sv = this.sv(u), has = (id) => sv.statuses.some((x) => x.id === id); // what has been shown so far
       this.spec.castDome(uid, m, u.alive && !ud.dead && m.visible ? sv.casting?.id : null); // the circles round one casting super-tier magic
       if (ud.entoma) setRevealed(m, sv.hp * 2 <= u.maxHp);
+      if (ud.rig?.heavy) { ud.tucked = has('in_shell'); ud.neckOut = has('neck_out'); } // (Grandfather Underhouse, rpg/shieldrules.js)
       const disabled = sv.statuses.some((s) => s.id === 'sleep' || s.id === 'stun' || s.id === 'frozen');
       if (!ud.anim && !ud.dead && u.alive && !ud.act) ud.yawT = Math.atan2(u.fx || 0, u.fz || 1);
       // (less the turn a teleport gives it, which is added back after: render/warp.js warpShape)

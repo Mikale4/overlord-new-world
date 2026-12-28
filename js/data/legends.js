@@ -15,6 +15,7 @@
 import { OVERHAUL } from './overhaul.js';
 import { GUN_RATIO } from './guns.js';
 import { GUN_LEGEND_KINDS, GUN_SPECS, GUN_LEGEND_ABILITIES, gunGuardians, GUN_SITES, GUN_LEGEND_SHOPS, GUN_LEGEND_DROPS } from './gunlegends.js';
+import { SHIELD_LEGEND_KINDS, SHIELD_SPECS, SHIELD_LEGEND_ABILITIES, shieldStats, shieldGuardians, SHIELD_SITES, SHIELD_LEGEND_SHOPS, SHIELD_LEGEND_DROPS } from './shieldlegends.js';
 import { NEW_KINDS, NEW_RATIO, NEW_SPECS, NEW_LEGEND_ABILITIES, newGuardians, NEW_SITES, NEW_LEGEND_SHOPS, NEW_LEGEND_DROPS } from './newlegends.js';
 
 export const LEGEND_TIERS = { A: 32, B: 46, C: 58, W: 85 };
@@ -24,10 +25,12 @@ export const LEGEND_KINDS = ['dagger', 'shortsword', 'longsword', 'greatsword', 
   'longbow', 'staff', 'wand', 'wraps', 'knuckles', 'katana', 'musket', 'pistol', 'shuriken', 'kunai', 'whip', 'instrument'];
 if (OVERHAUL) { Object.assign(RATIO, NEW_RATIO); LEGEND_KINDS.push(...NEW_KINDS); } // the overhaul's eight new kinds (data/newlegends.js)
 if (OVERHAUL) { Object.assign(RATIO, GUN_RATIO); LEGEND_KINDS.push(...GUN_LEGEND_KINDS); } // the six new kinds of gun (data/gunlegends.js)
+if (OVERHAUL) LEGEND_KINDS.push(...SHIELD_LEGEND_KINDS); // and shields, which are not a weapon at all (data/shieldlegends.js)
 
 // Damage (and Spell power or Presence) for a kind at a level.
 export function legendStats(kind, L, world = false) {
   const k = world ? 1.1 : 1, r = (v) => Math.round(v * k);
+  if (kind === 'shield') return shieldStats(L, world);
   if (kind === 'knuckles') return { dmg: [r(2 + 0.1 * L), r(4 + 0.17 * L)] }; // added to the bare fist (character.js fistDamage)
   if (kind === 'wraps') return { dmg: [r(1 + 0.06 * L), r(2 + 0.12 * L)] };
   if (kind === 'instrument') return { dmg: [2 + Math.floor(L / 30), 6 + Math.floor(L / 15)], pres: r(0.5 * L + 1) };
@@ -262,12 +265,19 @@ const SPECS = [
 ];
 if (OVERHAUL) SPECS.push(...NEW_SPECS);
 if (OVERHAUL) SPECS.push(...GUN_SPECS);
+if (OVERHAUL) SPECS.push(...SHIELD_SPECS);
 
 // add(id, o) from items.js; W: the weapon kinds (items.js WEAPONS).
 export function defineLegends(add, W) {
   const INSTRUMENT = { name: 'Instrument', dmg: [1, 3], range: 1, cls: 'simple', dtype: 'blunt', two: true, weight: 2, price: 0 };
   SPECS.forEach(([kind, tier, id, name, o, desc]) => {
     const { metal, look, w, crit: c0, ...rest } = o;
+    if (kind === 'shield') { // worn on the off hand, and drawn by its own id (render/legend_shields.js)
+      const L = tier === 'W' ? LEGEND_TIERS.W : LEGEND_TIERS[tier] + (LEGEND_KINDS.indexOf(kind) % 4), world = tier === 'W';
+      add(id, { name, type: 'shield', slot: 'off', kind, ...legendStats(kind, L, world), ...rest, lvl: L, value: world ? 5000000 : Math.round((L * L * 120) / 100) * 100,
+        rarity: world ? 'world' : 'legend', relic: true, legendTier: tier, ...(world ? { worldItem: true, grade: 'World Item (this game\'s own)' } : { grade: 'Legend (this game\'s own)' }), vis: { shield: id }, desc });
+      return;
+    }
     // critical chance is the weapon's own (shown on its Critical chance line), wherever the spec put it
     const crit = (w?.crit ?? (kind === 'instrument' ? 0 : W[kind].crit) ?? 0) + (c0 || 0) + (rest.mods?.crit || 0);
     if (rest.mods?.crit) { const { crit: _, ...m } = rest.mods; rest.mods = m; }
@@ -345,6 +355,7 @@ export const LEGEND_ABILITIES = {
 };
 if (OVERHAUL) Object.assign(LEGEND_ABILITIES, NEW_LEGEND_ABILITIES);
 if (OVERHAUL) Object.assign(LEGEND_ABILITIES, GUN_LEGEND_ABILITIES);
+if (OVERHAUL) Object.assign(LEGEND_ABILITIES, SHIELD_LEGEND_ABILITIES);
 
 // ------------------------------------------------------------------ guardians and their escorts (data/monsters.js)
 // Every one is level 90 where it stands (sim/quests.js LOCATIONS relic_*), holds its ground until challenged, and
@@ -434,6 +445,7 @@ export const RELIC_MONSTERS = {
 };
 if (OVERHAUL) Object.assign(RELIC_MONSTERS, newGuardians(G));
 if (OVERHAUL) Object.assign(RELIC_MONSTERS, gunGuardians(G));
+if (OVERHAUL) Object.assign(RELIC_MONSTERS, shieldGuardians(G));
 
 // ------------------------------------------------------------------ the sites
 // x, z: the sealed reliquary on the borderlands map (flat ground, away from towns, roads, chests and the story's
@@ -468,6 +480,7 @@ export const RELIC_SITES = [
 ];
 if (OVERHAUL) RELIC_SITES.push(...NEW_SITES.map((s) => S(...s)));
 if (OVERHAUL) RELIC_SITES.push(...GUN_SITES.map((s) => S(...s)));
+if (OVERHAUL) RELIC_SITES.push(...SHIELD_SITES.map((s) => S(...s)));
 // The guardian's ground: 5 paces from the reliquary toward the map's middle, and the gate 16 paces out.
 export function relicSpots(s) {
   const dx = 512 - s.x, dz = 512 - s.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
@@ -499,6 +512,7 @@ export const LEGEND_SHOPS = [
 ];
 if (OVERHAUL) LEGEND_SHOPS.push(...NEW_LEGEND_SHOPS);
 if (OVERHAUL) LEGEND_SHOPS.push(...GUN_LEGEND_SHOPS);
+if (OVERHAUL) LEGEND_SHOPS.push(...SHIELD_LEGEND_SHOPS);
 // Tier B: dropped by the strongest monsters that come back (and by the level-90 escorts of the same kinds at the
 // relic sites); the same monster now and then drops the same type's tier C. [monster, kinds]
 export const LEGEND_DROPS = {
@@ -506,6 +520,7 @@ export const LEGEND_DROPS = {
   troll: ['greatsword', 'greataxe'], elder_lich: ['mace', 'staff'], ogre: ['club', 'instrument'], shadow_demon: ['shortbow', 'pistol'],
   hell_hound: ['longbow', 'wand', 'musket'], eight_edge: ['wraps', 'katana', 'shuriken'], soul_eater: ['knuckles'], wraith: ['kunai'],
 };
+if (OVERHAUL) for (const [mid, kinds] of Object.entries(SHIELD_LEGEND_DROPS)) LEGEND_DROPS[mid] = [...(LEGEND_DROPS[mid] || []), ...kinds];
 if (OVERHAUL) for (const [mid, kinds] of Object.entries(GUN_LEGEND_DROPS)) LEGEND_DROPS[mid] = [...(LEGEND_DROPS[mid] || []), ...kinds];
 if (OVERHAUL) for (const [mid, kinds] of Object.entries(NEW_LEGEND_DROPS)) LEGEND_DROPS[mid] = [...(LEGEND_DROPS[mid] || []), ...kinds];
 export const LEGEND_DROP_B = 0.06, LEGEND_DROP_C = 0.02;

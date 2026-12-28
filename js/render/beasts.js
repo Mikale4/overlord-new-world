@@ -1058,6 +1058,81 @@ function magicalBeast(M, P) {
   } else plume(0);
 }
 
+// Grandfather Underhouse (data/shieldlegends.js), this game's own: a tortoise as big as a hill, a very old face, grass
+// and a garden path on the shell, and on the top of it a small stone house with a thatched roof, no front wall, the
+// lamp lit, and smoke coming out of the chimney
+function houseTortoise(M) {
+  const L = 9, SK = 0x7c8058, SKD = 0x565a3c, SKL = 0xa4a67c, HO = [0x9a7a3a, 0x80642c, 0x6a5224, 0xb08e48], MO = 0x587a2c, MOL = 0x82a842, MOD = 0x3e5a20, lamp = glow(0xffc860), lampL = glow(0xfff0b8);
+  const skin = (x, y, z) => { const h = H(x >> 1, y >> 1, z >> 1); return grain(h < 0.18 ? SKD : h > 0.84 ? SKL : SK, x, y, z, 0.16); };
+  const T = M.part('torso', null, [0, L, 0]);
+  T.ell(0, L + 4, 0, 17, 5, 21, (x, y, z) => (y < L + 3 ? grain(0xb8a878, x, y, z) : skin(x, y, z))); // the underside
+  // the shell: a dome of plates, each with its rings; a lip that turns out all the way round; moss over the top
+  const A = 23, B = 21, D = 27, y0 = L + 5, seats = [];
+  for (const [z, xs] of [[0, [0]], [14, [0]], [-14, [0]], [7, [-14, 14]], [-8, [-14, 14]], [20, [-11, 11]], [-21, [-10, 10]]]) for (const x of xs) seats.push([x, z]);
+  for (let x = -A - 2; x <= A + 2; x++) for (let z = -D - 2; z <= D + 2; z++) {
+    const q = (x / A) ** 2 + (z / D) ** 2, rim = (x / (A + 2.4)) ** 2 + (z / (D + 2.4)) ** 2;
+    if (q < 1) {
+      const top = Math.round(Math.sqrt(1 - q) * B), near = seats.map(([a, b]) => Math.hypot(x - a, (z - b) * 1.05)).sort((a, b) => a - b), gap = near[1] - near[0], r = near[0];
+      const green = 0.92 - q * 0.75 + Math.sin(x * 0.4 + z * 0.23) * 0.13 + H(x, z, 3) * 0.25;
+      for (let y = Math.max(-1, top - 3); y <= top; y++) {
+        const plate = gap < 1.5 ? 0x3c3016 : Math.floor(r) % 4 === 0 ? HO[2] : HO[H(x >> 2, y, z >> 2) < 0.3 ? 3 : r < 4 ? 0 : 1];
+        T.set(x, y0 + y, z, y === top && green > 0.62 ? (H(x, y, z) < 0.24 ? MOL : H(z, y, x) < 0.24 ? MOD : MO) : plate);
+      }
+      if (top > 4 && green > 0.9 && H(x, z, 11) < 0.2) T.set(x, y0 + top + 1, z, H(x, z, 12) < 0.4 ? MOL : MO); // a longer blade
+      if (green > 0.8 && H(x, z, 17) < 0.025) T.set(x, y0 + top + 1, z, MO).set(x, y0 + top + 2, z, [0xfffdf0, 0xf0c838, 0xe87898][(x + z + 90) % 3]); // a flower
+    } else if (rim < 1) { const n = Math.floor((Math.atan2(z, x) + Math.PI) * 5); T.box(x, y0 - 1, z, x, y0 + 1, z, (a, y) => (y === y0 + 1 ? (n % 2 ? HO[0] : HO[3]) : n % 2 ? HO[2] : HO[1])); }
+  }
+  const ground = (x, z) => { const q = (x / A) ** 2 + (z / D) ** 2; return q < 1 ? y0 + Math.round(Math.sqrt(1 - q) * B) : y0; };
+  // the path: flat stones, up the front to the doorstep, and a row of beans on either side
+  for (let z = 25; z >= 8; z -= 3) { const x = Math.round(Math.sin(z * 0.35) * 2), y = ground(x, z) + 1; for (let a = -2; a <= 2; a++) for (let b = 0; b < 2; b++) if (Math.abs(a) + b < 3) T.set(x + a, ground(x + a, z - b) + 1, z - b, a % 2 ? 0xa8a290 : 0xc0baa6); if (z < 23) for (const s of [-1, 1]) { const bx = x + s * 5, by = ground(bx, z) + 1; T.box(bx, by, z, bx, by + 5, z, 0x9a7a4a); T.set(bx + 1, by + 2, z, MOL).set(bx - 1, by + 3, z, MO).set(bx, by + 4, z + 1, MOL).set(bx, by + 2, z - 1, 0xd8402c).set(bx + 1, by + 4, z, 0xd8402c); } }
+  // the house, standing on the top of him (floor at h)
+  const h = y0 + B - 2, ST = [0xb8ae9a, 0xa89c86, 0xc6bca6, 0x988c78], WO = 0x7a5430, WOD = 0x5a3a20, hw = 9, hd = 7, hz = -1;
+  const stone = (x, y, z) => ((y - h) % 3 === 0 && H(x, y, z) < 0.5 ? 0x857a68 : ST[Math.floor(H(x >> 1, (y - h) / 3 | 0, z >> 1) * 4)]);
+  T.box(-hw - 1, h - 3, hz - hd - 1, hw + 1, h, hz + hd + 1, stone); // what it stands on
+  T.box(-hw + 1, h, hz - hd + 1, hw - 1, h, hz + hd, (x) => (x % 3 ? 0x9a6832 : 0x7c4f26)); // the floorboards
+  T.box(-hw, h + 1, hz - hd, hw, h + 12, hz - hd, stone); // the back wall and the two sides (the front came off in the great wind)
+  for (const s of [-1, 1]) { T.box(s * hw, h + 1, hz - hd, s * hw, h + 12, hz + hd, stone); T.box(s * hw, h + 1, hz + hd, s * hw, h + 12, hz + hd, WO); T.box(s * hw, h + 5, hz - 2, s * hw, h + 9, hz + 2, lamp); T.box(s * (hw + 1), h + 4, hz - 3, s * (hw + 1), h + 4, hz + 3, WO); T.box(s * hw, h + 5, hz, s * hw, h + 9, hz, WOD); }
+  T.box(-hw, h + 12, hz + hd, hw, h + 13, hz + hd, WO);
+  // inside: a table with the lamp on it, two stools, a dresser with the good cups, a bed with a patched quilt
+  T.box(-3, h + 4, hz - 1, 2, h + 4, hz + 3, 0x9a6832); for (const [x, z] of [[-3, -1], [2, -1], [-3, 3], [2, 3]]) T.box(x, h + 1, hz + z, x, h + 3, hz + z, WOD);
+  T.box(-1, h + 5, hz + 1, 0, h + 5, hz + 1, 0xb08a3a).box(-1, h + 6, hz + 1, 0, h + 7, hz + 2, lampL).box(-1, h + 8, hz + 1, 0, h + 8, hz + 1, 0xb08a3a);
+  T.box(-6, h + 1, hz + 2, -5, h + 2, hz + 3, WO).box(4, h + 1, hz + 4, 5, h + 2, hz + 5, WO);
+  T.box(-8, h + 1, hz - 6, -4, h + 9, hz - 5, WOD); for (const y of [3, 6]) for (let x = -7; x <= -5; x += 2) T.set(x, h + y, hz - 4, 0xf0ece0).set(x, h + y + 1, hz - 4, 0x5a90c0);
+  T.box(4, h + 1, hz - 6, 8, h + 3, hz + 1, (x, y, z) => (y < h + 3 ? WO : (x + z + 40) % 2 ? 0xc8443a : 0xf0e0c0)); T.box(4, h + 4, hz - 6, 8, h + 4, hz - 5, 0xfffdf4);
+  T.box(-hw + 1, h + 1, hz - hd + 1, hw - 1, h + 11, hz - hd + 1, (x, y) => (Math.hypot(x, (y - h - 6)) < 6 ? 0xe0a860 : 0xb89468)); // the lamplight on the back wall
+  // the thatch, and a stone chimney
+  for (let x = -hw - 3; x <= hw + 3; x++) { const y = h + 21 - Math.abs(x) * 0.78; for (let z = hz - hd - 2; z <= hz + hd + 3; z++) for (let k = 0; k < 3; k++) { const yy = Math.round(y) - k; if (yy >= h + 11) T.set(x, yy, z, x === 0 && k === 0 ? 0x8a6a2c : H(x, yy, z) < 0.24 ? 0x9a7a34 : H(z, x, yy) < 0.3 ? 0xe0c070 : 0xc8a24c); } }
+  for (let x = -hw + 1; x < hw; x++) { const y = h + 21 - Math.abs(x) * 0.78 - 3; for (let yy = h + 13; yy <= y; yy++) T.set(x, yy, hz - hd, stone(x, yy, 0)); }
+  T.box(4, h + 14, hz - 5, 7, h + 26, hz - 2, stone).box(3, h + 26, hz - 6, 8, h + 27, hz - 1, 0x988c78).box(5, h + 28, hz - 4, 6, h + 29, hz - 3, 0xa8583a);
+  for (let k = 0; k < 7; k++) { const x = 5.5 + Math.sin(k * 0.9) * 1.6 + k * 0.5, y = h + 32 + k * 3.4, z = hz - 3.5 - k * 0.5, r = 1.3 + k * 0.32; T.ell(x, y, z, r, r * 0.8, r, (a, b, c) => (H(a, b, c) < 0.3 + k * 0.05 ? null : H(c, a, b) < 0.4 ? 0xf0eee8 : 0xdcdad4)); } // the smoke
+  // washing, on a line from the chimney corner to a post
+  T.box(-15, ground(-15, -3), -3, -15, ground(-15, -3) + 13, -3, WO); { const y1 = ground(-15, -3) + 12; for (let k = 0; k <= 12; k++) { const t = k / 12, x = -15 + t * 6; T.set(Math.round(x), Math.round(y1 + (h + 10 - y1) * t - Math.sin(t * Math.PI) * 1.4), -3, 0xf4f0e4); } T.box(-14, y1 - 5, -3, -12, y1 - 1, -3, 0xf8f8f8).box(-11, y1 - 4, -3, -10, y1, -3, 0xd86a58); }
+
+  // the neck and the head: folds, a beak, an eye with a heavy lid, a white tuft on the chin
+  const N = M.part('head', 'torso', [0, L + 5, 23]);
+  path(N, [[0, L + 4, 20, 6.4], [0, L + 6, 27, 5.6], [0, L + 9, 33, 5]], skin);
+  for (let k = 0; k < 6; k++) ring(N, [0, L + 4, 21], [0, L + 9, 33], k / 6, 6.4 - k * 0.24, SKD);
+  N.ell(0, L + 12, 38, 6.6, 6, 7.4, skin); N.ell(0, L + 11.4, 44, 4.8, 4, 3.4, (x, y, z) => grain(SKL, x, y, z));
+  N.box(-2, L + 9, 46, 2, L + 11, 48, 0x6a5a34).box(-1, L + 8, 47, 1, L + 8, 48, 0x5a4a28).set(-2, L + 13, 47, SKD).set(2, L + 13, 47, SKD); // the beak
+  for (const s of [-1, 1]) {
+    eye(N, s, L + 14, 40, 0xf0c050, 0x18100a, SKD); const xe = sideX(N, s, L + 14, 40) ?? s * 6;
+    N.box(xe, L + 15, 39, xe, L + 15, 42, SKD).box(xe + s, L + 16, 38, xe + s, L + 16, 42, 0xe8e4d8).set(xe, L + 13, 41, 0xf0c050).set(xe, L + 13, 40, 0xf0c050).set(xe, L + 12, 40, SKD).set(xe, L + 12, 41, SKD); // the lids, and white brows
+    for (let k = 0; k < 5; k++) N.set(s * (5 - (k >> 1)), L + 16 + (k % 2), 34 + k, SKD);
+  }
+  const J = M.part('jaw', 'head', [0, L + 8.4, 38]);
+  J.ell(0, L + 7.6, 41, 4.6, 2, 5.4, skin); J.box(-2, L + 8, 45, 2, L + 8, 47, 0x5a4a28);
+  for (let x = -2; x <= 2; x++) J.box(x, L + 6 - (3 - Math.abs(x)) * 2, 43, x, L + 6, 44, (a, y) => (y % 2 ? 0xf0ece0 : 0xdcd8cc));
+  // four legs like tree stumps, with old grey nails
+  for (const id of LEGS) {
+    const s = SIDE[id], f = id[0] === 'F', x = s * 15, z = f ? 16 : -16;
+    const [U, Dn] = leg(M, id, [[x, L + 4, z, 6.4], [x + s * 1.4, 6, z + (f ? 1.4 : -1), 5.4]], [[x + s * 1.4, 6, z + (f ? 1.4 : -1), 5.4], [x + s * 1.6, 3, z + (f ? 1.8 : -1), 5.2]], skin, skin);
+    for (let y = 0; y <= 2; y++) Dn.disc(x + s * 1.6, z + (f ? 1.8 : -1), 5.6, y, y, skin);
+    for (const dx of [-4, -2, 0, 2, 4]) { const xx = Math.round(x + s * 1.6 + dx), zf = frontZ(Dn, xx, 0); if (zf != null) Dn.box(xx, 0, zf, xx, 1, zf + 1, 0xc8bea0); }
+    for (let k = 0; k < 14; k++) { const a = H(k, id.charCodeAt(0), id.charCodeAt(1)) * Math.PI * 2, y = 3 + H(k, 5, 7) * 8; U.set(x + s + Math.cos(a) * 6, y + 3, z + Math.sin(a) * 6, SKD); }
+  }
+  path(M.part('tail', 'torso', [0, L + 4, -25]), [[0, L + 4, -24, 3], [0, L + 1, -29, 2], [0, L - 1, -32, 1]], skin);
+}
+
 // ------------------------------------------------------------------------------------------ building
 const SPECIES = {
   // (Olasird'arc, variant 0, is drawn as a greater dragon: grandDragon)
@@ -1073,6 +1148,7 @@ const SPECIES = {
   forest_bear: { k: 1.5, variants: BEAR.length, build: (M, v) => bear(M, BEAR[v]) },
   star_beast: { k: 1.45, variants: 1, build: (M) => bear(M, STAR_BEAR) },
   spirit_stag: { k: 1.35, variants: 1, build: (M) => spiritStag(M) },
+  house_tortoise: { heavy: true, k: 2.3, variants: 1, build: (M) => houseTortoise(M) }, // (data/shieldlegends.js)
   horse: { k: 1.25, variants: HORSE.length, seeded: HORSE_SEEDED, build: (M, v) => horse(M, HORSE[v], HORSE[v].cloth ?? [0x8a2a24, 0x2a4a8a, 0x2a5a3a, 0x6a2a6a][v]) },
   hamster: { k: 2, variants: 1, build: (M) => hamster(M) },
   soul_eater: { k: 1.4, variants: 1, build: (M) => soulEater(M) },
@@ -1103,7 +1179,9 @@ export function buildBeast(type, o, mat) {
   if (!sp) return null;
   const pick = o.variant ?? o.look?.variant;
   const v = pick != null ? pick % sp.variants : seedOf(o.seed) % (sp.seeded || sp.variants);
-  return rigBeast(beastData(type, v), sp.k * (o.scale || 1), mat);
+  const B = rigBeast(beastData(type, v), sp.k * (o.scale || 1), mat);
+  if (sp.heavy) Object.assign(B.rig, { heavy: true, unit: S }); // (render/models.js settleHeavy)
+  return B;
 }
 // A frost dragon in the colours a look gives it (a dragon you play, data/races.js frost_dragon): look.skin the scales,
 // look.feature the underside, look.eyes, look.horns (null: swept back; 'crown': a second pair and a crest; 'straight').

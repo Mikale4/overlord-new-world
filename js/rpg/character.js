@@ -25,6 +25,7 @@ import { growthOf, bodyBar, treeStatus, treeShown, treeArmor, treeWeapons, treeS
 import { EVOLVES } from '../data/guests.js';
 import { guestOf, KIND_SETS } from '../data/follows.js';
 import { artsOf } from './arts.js';
+import { ART_TEXT } from '../data/kitlang.js';
 import { asked, suits, shotRows } from '../data/guns.js';
 import { heftRows, bothArms, affixTimes } from '../data/twohands.js';
 export { growthOf, swapKits, treePlan, levelsAs, lineLevels, mentorsOf, mainJob, teach };
@@ -631,7 +632,8 @@ export function derived(c, ctx = {}) {
   // Shaman's Spirit Ward or a Necroplasmic Mantle on a Death Knight must not take that away).
   const ward = (k, v, next) => { resist[k] = (resist[k] ?? 1) < 0 && v >= 0 ? resist[k] : next; };
   for (const m of on) if (m.resist) for (const [k, v] of Object.entries(m.resist)) ward(k, v, (resist[k] ?? 1) * v);
-  for (const it of items) if (it.resist) for (const [k, v] of Object.entries(it.resist)) ward(k, v, v);
+  // (of two wards against one thing the better counts: a piece that takes a quarter off never undoes a half you had already)
+  for (const it of items) if (it.resist) for (const [k, v] of Object.entries(it.resist)) ward(k, v, v <= 1 ? Math.min(v, resist[k] ?? 1) : v);
   const immune = new Set(race.immune || []);
   for (const m of on) if (m.immune) m.immune.forEach((x) => immune.add(x));
   if (resist.mental === 0) { immune.add('charm'); immune.add('fear'); immune.add('sleep'); }
@@ -1777,6 +1779,8 @@ export const resistText = (v) => (v < 0 ? 'absorbs' : v === 0 ? 'immune' : v ===
 // the enchantment keys itemStats has a row of its own for; the rest are shown by a plain row (MOD_NAMES)
 const SHOWN_MODS = new Set(['regen', 'mpRegen', 'drain', 'counter', 'atkPct', 'atkFlat', 'presPct', 'move', 'range', 'mpPct', 'immune', 'bane', 'dmgType', 'undying', 'endless', 'traits', 'ignoreDef', 'natkPct', 'thrall', 'when', 'wor', 'gild']);
 const MOD_NAMES = { tatkPct: 'Trick power bonus', def: 'Defence', mdef: 'Magic defence', acc: 'Accuracy', eva: 'Evasion', crit: 'Critical chance', fort: 'Fortitude', hpPct: 'Max HP bonus', matkPct: 'Spell power bonus', healPct: 'Healing power bonus', critDmg: 'Critical damage', armorPenalty: 'Armour penalty', killHeal: 'Heal on kill', speed: 'Speed' };
+// what a piece can carry that is otherwise a passive (rpg/arts.js): said in the same words as the passive (data/kitlang.js)
+const ART_NAMES = { thorns: 'Thorns', cover: 'Shelter', hardy: 'Holds out', tenacity: 'Steady', dmgRed: 'Damage taken' };
 // (c: whose hands it would be in, when the card is for someone: a sword uses Intelligence in Rimuru's)
 export function itemStats(it, grow = 1, c = null) {
   const out = [], row = (label, value, n, wide) => out.push({ label, value: String(value), n, wide: !!wide });
@@ -1851,6 +1855,7 @@ export function itemStats(it, grow = 1, c = null) {
   // anything else a piece's enchantment holds still shows (a share as a percentage), so no bonus goes unseen
   for (const [k, v] of Object.entries(M)) {
     if (SHOWN_MODS.has(k) || !v) continue;
+    if (ART_NAMES[k]) { const t = ART_TEXT[k](v); row(ART_NAMES[k], t[0].toUpperCase() + t.slice(1), v, true); continue; }
     const name = MOD_NAMES[k] || k.replace(/([A-Z])/g, ' $1').replace(/^./, (x) => x.toUpperCase());
     if (typeof v === 'number') row(name, k.endsWith('Pct') ? `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}%` : signed(Math.round(v * 100) / 100), v);
     else row(name, Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? Object.entries(v).map(([a, b]) => `${a} ${b}`).join(', ') : 'yes', undefined, true);

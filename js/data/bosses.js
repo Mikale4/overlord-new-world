@@ -7,6 +7,7 @@ import { relicSpots } from './legends.js';
 import { OVERHAUL } from './overhaul.js';
 import { NEW_BOSSES } from './newlegends.js';
 import { GUN_BOSSES, gunCreatures } from './gunlegends.js';
+import { SHIELD_BOSSES } from './shieldlegends.js';
 
 export const BOSSES = {
   thread_cutter: {
@@ -236,6 +237,7 @@ export const BOSSES = {
   },
 };
 if (OVERHAUL) Object.assign(BOSSES, GUN_BOSSES); // the keepers of the guns' World weapons
+if (OVERHAUL) Object.assign(BOSSES, SHIELD_BOSSES); // the keeper of the World shield
 if (OVERHAUL) Object.assign(BOSSES, NEW_BOSSES); // the keepers of the overhaul's eight new World weapons
 export const BOSS_IDS = Object.keys(BOSSES);
 

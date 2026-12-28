@@ -26,15 +26,15 @@ test('every weapon kind has three Legends (A, B, C) and one World weapon', () =>
   }
   for (const id of LEGEND_IDS) {
     const it = ITEMS[id];
-    assert.equal(it.type, 'weapon', id);
-    assert.ok(it.weapon && it.dmg, id);
+    if (it.kind === 'shield') assert.ok(it.type === 'shield' && it.def && it.mdef && !it.weapon, id); // (the one kind that is not a weapon)
+    else { assert.equal(it.type, 'weapon', id); assert.ok(it.weapon && it.dmg, id); }
     assert.equal(it.rarity, it.legendTier === 'W' ? 'world' : 'legend', id);
     assert.equal(!!it.worldItem, it.legendTier === 'W', id);
     assert.ok(it.desc && it.name, id);
   }
-  // a stronger tier hits harder
+  // a stronger tier hits harder (a shield keeps more off)
   for (const kind of LEGEND_KINDS) {
-    const avg = (t) => { const d = ITEMS[legendOf(kind, t)].dmg; return (d[0] + d[1]) / 2; };
+    const avg = (t) => { const { dmg: d, def } = ITEMS[legendOf(kind, t)]; return kind === 'shield' ? def : (d[0] + d[1]) / 2; };
     assert.ok(avg('A') <= avg('B') && avg('B') <= avg('C') && avg('C') <= avg('W'), kind);
   }
 });

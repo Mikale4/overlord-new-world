@@ -1394,14 +1394,15 @@ export function heldGeos(sp) {
   const shieldKind = sp.shield === 'tower' || sp.shield === 'umbrella' ? sp.shield : sp.shield ? ((ARMOR_ALIAS[sp.armor] || sp.armor) === 'plate' ? 'heater' : 'round') : null;
   // (Trap Trick's umbrella, furled, is carried in the off hand like a cane: render/guardians.js umbrellaGrid)
   // (the Magic Armor's own shields: render/greyvox.js)
-  const shield = GREY_SHIELDS.has(sp.shield) ? cachedGeo('s:' + sp.shield, () => VX.meshGrid(greyShield(sp.shield), S, {})) : shieldKind ? cachedGeo('s:' + shieldKind + ':' + (sp.cape ?? 0x2a4a8a), () => VX.meshGrid(shieldKind === 'umbrella' ? umbrellaGrid() : shieldGrid(shieldKind, sp.cape ?? 0x2a4a8a), S, {})) : null;
+  // (a Legend or World shield has a model of its own: render/legend_shields.js)
+  const shield = SIGNATURE[sp.shield]?.shield ? sigGeo(sp.shield) : GREY_SHIELDS.has(sp.shield) ? cachedGeo('s:' + sp.shield, () => VX.meshGrid(greyShield(sp.shield), S, {})) : shieldKind ? cachedGeo('s:' + shieldKind + ':' + (sp.cape ?? 0x2a4a8a), () => VX.meshGrid(shieldKind === 'umbrella' ? umbrellaGrid() : shieldGrid(shieldKind, sp.cape ?? 0x2a4a8a), S, {})) : null;
   // knuckles (or wraps) on both fists; a Legend or World pair has a model of its own
   const fistSig = (sp.weapon === 'fist' || sp.weapon === 'none') && SIGNATURE[sp.sig];
   const knuckles = fistSig ? sigGeo(sp.sig) : sp.weapon === 'fist' ? cachedGeo('k:' + (sp.metal || 'iron'), () => VX.meshGrid(knuckleGrid(sp.metal || 'iron'), S, {})) : null;
   // a second weapon of its own in the off hand (Two-Weapon Fighting); a pair (Momon's swords) is the same one twice
   const offGeo = sp.offWeapon ? (SIGNATURE[sp.offSig] ? sigGeo(sp.offSig) : plainWeapon(sp.offWeapon, sp.offMetal || 'iron')) : null;
   // a shield on each arm (Nazami Enec, render/models.js nazami): the right one the same as the left
-  return { weapon, offGeo, shield, shieldR: sp.shieldR && shield ? shield : null, knuckles, twin: sp.weapon === 'twin' || sp.weapon === 'fans' || sp.weapon === 'twin_dagger' || !!offGeo, bow: sp.weapon === 'bow' };
+  return { weapon, offGeo, shield, sigShield: !!SIGNATURE[sp.shield]?.shield, shieldR: sp.shieldR && shield ? shield : null, knuckles, twin: sp.weapon === 'twin' || sp.weapon === 'fans' || sp.weapon === 'twin_dagger' || !!offGeo, bow: sp.weapon === 'bow' };
 }
 
 // A ghost's own voxels, part by part (Sets of grid keys): built a second time with its skin and hair in other colours,
@@ -1551,7 +1552,7 @@ export function rigFolk(built, mat, worn = mat) {
     (built.bow ? handL : handR).add(weapon);
     if (built.twin) { const o = meshOf(built.offGeo || built.weapon, worn); o.userData.wfx = 'off'; handL.add(o); }
   }
-  if (built.shield) handL.add(meshOf(built.shield, worn));
+  if (built.shield) { const o = meshOf(built.shield, worn); if (built.sigShield) o.userData.wfx = 'off'; handL.add(o); }
   if (built.shieldR) { const r = meshOf(built.shieldR, worn); r.rotation.y = Math.PI; handR.add(r); }
   if (built.knuckles) { // (tagged for render/weaponfx.js: the fist is the working end)
     const r = meshOf(built.knuckles, worn), l = meshOf(built.knuckles, worn);
@@ -1598,7 +1599,7 @@ export function rigTrapTrick(sp, mat) {
     (held.bow ? handL : handR).add(weapon);
     if (held.twin) { const o = meshOf(held.offGeo || held.weapon, mat); o.userData.wfx = 'off'; handL.add(o); }
   }
-  if (held.shield) handL.add(meshOf(held.shield, mat));
+  if (held.shield) { const o = meshOf(held.shield, mat); if (held.sigShield) o.userData.wfx = 'off'; handL.add(o); }
   if (held.shieldR) { const r = meshOf(held.shieldR, mat); r.rotation.y = Math.PI; handR.add(r); }
   if (held.knuckles) { const r = meshOf(held.knuckles, mat), l = meshOf(held.knuckles, mat); r.userData.wfx = 'main'; l.userData.wfx = 'off'; r.userData.fist = l.userData.fist = true; handR.add(r); handL.add(l); }
   return { root, frames, joints, handR, handL, weapon: held.bow ? null : weapon, setVariant, active, meta: data.meta, held };

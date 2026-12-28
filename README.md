@@ -6595,6 +6595,25 @@ attribute and your classes add to a blow counts twice with a two-handed melee we
 
 The two-handed guns each fire their own way already (next). tests/twohands.test.mjs.
 
+**Shields worth a hand** (`js/data/shieldlegends.js`, models in `js/render/legend_shields.js`, #448). Three Legends and a World
+shield, found the way every weapon kind's are. All four are this game's own, and all four block (25%, 40% while guarding):
+
+| Shield | Level | Defence / magic | Also | Where |
+|---|---|---|---|---|
+| The Innkeeper's Table | 34 | 9 / 5 | Max HP +5%; friends within 2 cells take 10% less damage | The Golden Pavilion in E-Rantel, from Orichalcum rank |
+| Keep Off the Roses | 48 | 11 / 6 | Whoever hits you up close takes 25% of the damage back; 1% HP a turn | Vampire Brides (6%) |
+| A Piece of the Hill | 60 | 13 / 7 | Max HP +8%, up to 20% less damage as your health runs down; stuns, sleep, charm, fear and roots land 30% less often | Always from Grandfather Underhouse |
+| **Hearthwall** (World) | 85 | 19 / 10 | Max HP +15%, slash, pierce and blunt damage -25%, 25% to counter, +10% damage; friends within 2 cells take 15% less. Grants **Room for Everybody**: you and every friend within 2 cells take half damage until your next turns, and for 3 turns have 25% more Defence and get 5% HP a turn | Grandfather Underhouse's casket |
+
+- **Grandfather Underhouse** (The Hill with a Chimney, 414, 594, level 90) is a tortoise so big that the first house ever built was built on him.
+  He puts up with three attacks between his turns. The fourth sends him into his shell until his next one: whoever is beside him
+  is thrown back, and attacks do him 85% less. If nobody attacks him from one of his turns to the next, he puts his neck out to see
+  what is the matter, and everything does him 60% more. Before the fight you can hear him out: watch the chimney, and do not
+  answer while it is still puffing (`js/rpg/shieldrules.js`, `js/game/guardtalk.js`). Auto knows the rule.
+- **Before and after** (level 95, everything +3 with five affixes at V): Skyrender with Hearthwall wins 28 of 32 against Kingsfall and
+  Skyrender, 17 of 32 against Skyrender and The Last Thread, and 32 of 32 against a sword and the best shield there was before.
+- Gear that resists a kind of damage no longer undoes a better resistance of the body that wears it: the better of the two counts.
+
 **Guns** (`js/data/guns.js`, models in `js/render/guns.js`, #429). Beside the musket and the pistol there are six more kinds,
 each made in every metal from iron to adamantite, and each firing its own way on a plain Attack:
 
@@ -6676,8 +6695,8 @@ kinds (96 weapons); the kinds that came with the class overhaul and the six guns
 
 **The guardians: no two alike** (the owner's ask: "a plethora of very different and interesting bosses with
 interesting gameplay… Not every boss should have the same personality… Maybe even mini games. Some type of mischief
-boss that likes to play pranks on you"). All 42 level-90 guardians (one for each of the 38 kinds of World weapon and the 4 World
-Item keepers below) are this game's own; the list here is the first 28, and the six with the new guns are under **Guns** above. Code: `js/data/bosses.js` (who they are and what they say),
+boss that likes to play pranks on you"). All 43 level-90 guardians (one for each of the 38 kinds of World weapon, one for the World shield and the 4 World
+Item keepers below) are this game's own; the list here is the first 28, the six with the new guns are under **Guns** above, and the one with the World shield under **Shields worth a hand**. Code: `js/data/bosses.js` (who they are and what they say),
 `js/game/guardtalk.js` (the talk and the games), `js/rpg/bossrules.js` (each one's rule in the fight).
 
 - **They talk first.** Walk up to a guardian's group and it speaks to you in its own voice. You can ask it something,

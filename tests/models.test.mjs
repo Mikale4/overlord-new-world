@@ -20,12 +20,13 @@ test('every animal and colour variant builds a quad rig with knees, a head and a
     // a roach is as long as your arm, and low; Kyouhukou stands about 30 cm tall (the story's)
     if (type === 'roach_king') assert.ok(B.height > 0.3 && B.height < 0.6, type + ' height ' + B.height);
     else if (type === 'skeletal_dragon') assert.ok(B.height > 3 && B.height < 6, type + ' height ' + B.height); // a dragon's bones tower over a man
+    else if (type === 'house_tortoise') assert.ok(B.height > 4 && B.height < 5.5, type + ' height ' + B.height); // Grandfather Underhouse, with the first house on his back and its smoke
     // the greater dragons (render/beasts.js grandDragon: the frost dragons' lord, variant 0, and the Platinum Dragon Lord)
     // are far bigger than the rest, and allowed more triangles: there are only ever one or two of them about
     else if (GRAND(type, v)) assert.ok(B.height > 3 && B.height < 7.5, type + ' height ' + B.height);
     else assert.ok(B.height > (type === 'roach' ? 0.15 : 0.5) && B.height < 3.2, type + ' height ' + B.height);
     const n = tris(B.body);
-    assert.ok(n > (type === 'roach_king' ? 800 : 2000) && n < (GRAND(type, v) ? 65000 : 40000), type + ' triangles ' + n); // Kyouhukou is a foot tall
+    assert.ok(n > (type === 'roach_king' ? 800 : 2000) && n < (GRAND(type, v) || type === 'house_tortoise' ? 65000 : 40000), type + ' triangles ' + n); // Kyouhukou is a foot tall
   }
   // the knees hang under the hips: each shin joint sits below its leg joint
   const W = buildBeast('wolf', { variant: 0 }, new THREE.MeshLambertMaterial());

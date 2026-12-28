@@ -90,8 +90,8 @@ export function lookForChar(c) {
     // a second weapon in the off hand (Two-Weapon Fighting)
     offWeapon: off?.type === 'weapon' ? off.vis?.weapon || 'dagger' : null, offMetal: off?.type === 'weapon' ? off.vis?.metal || 'iron' : null,
     // a Legend, Divine or World weapon's own model, and the affinities each weapon shows as particles (render/signature.js)
-    ...(SIG_OPTS.own && sigOf(w) ? { sig: sigOf(w) } : {}), ...(SIG_OPTS.own && off?.type === 'weapon' && sigOf(off) ? { offSig: sigOf(off) } : {}),
-    ...(w ? { fx: weaponAffinities(w), fxTier: weaponTier(w) } : {}), ...(off?.type === 'weapon' ? { offFx: weaponAffinities(off), offFxTier: weaponTier(off) } : {}),
+    ...(SIG_OPTS.own && sigOf(w) ? { sig: sigOf(w) } : {}), ...(SIG_OPTS.own && (off?.type === 'weapon' || off?.type === 'shield') && sigOf(off) ? { offSig: sigOf(off) } : {}),
+    ...(w ? { fx: weaponAffinities(w), fxTier: weaponTier(w) } : {}), ...(off?.type === 'weapon' || (off?.type === 'shield' && sigOf(off)) ? { offFx: weaponAffinities(off), offFxTier: weaponTier(off) } : {}),
     cape: c.equip.cloak ? (c.look.capeCol || 0x4a3a2a) : null,
     // a dragon or a magical beast you play grows as it gains levels, to half again its starting size by level 25
     // (this game's); a magical beast's armour is drawn as barding over its back

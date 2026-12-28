@@ -127,6 +127,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Three Legendary shields and a World shield (#448).** The last part of the owner's "yes, build all three plus the new
+  shields" (#446, #447): the best shield was a Rare one, so a hand given to it lost 99 fights in 100. js/data/shieldlegends.js
+  holds the four (The Innkeeper's Table, Keep Off the Roses, A Piece of the Hill, Hearthwall), their power, shops, drops, the
+  guardian and his site (js/data/legends.js takes them in); models js/render/legend_shields.js, drawn by signature.js, folk.js
+  and models.js on every body. **Grandfather Underhouse** (414, 594) is a tortoise with a house on him, js/render/beasts.js
+  `house_tortoise`, rule `into_the_shell` (js/rpg/shieldrules.js), game `hear_him_out`. Hearthwall wards against slash, pierce and
+  blunt only: a cut to all damage made any mage with a one-handed focus and this shield beat every staff. Measured at level 95, +3,
+  affixes V: with Skyrender 28 of 32 against two World swords, 17 of 32 against the strongest pair; two-handers against it 42%.
+  His fight is about as long as the other guardians' (5 to 12 rounds on Auto): his shell is worth more than HP, so he has
+  less of it. Gear with `resist` now keeps the better of its own and the body's (js/rpg/character.js `derived`): it used to
+  overwrite a Ghost's. The item card names thorns, shelter, holding out and steadiness in words. tests/shieldlegends.test.mjs.
 - **The map and the minimap came back (#451).** The owner: "wheres the map? and wheres the minimap?" (the map page said
   "n.work.split is not a function"). Hellsing keeps the case he is on in `n.work` (an object, js/sim/hellsing.js); for everyone
   else that field is where they work ('building:key'). While he was out on a case, everything that read it as a place broke:

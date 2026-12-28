@@ -580,5 +580,31 @@ Object.assign(GAMES, {
         : done({ gutter: true }, 'It looks beautiful, and then it does not, and then it goes into the hedge. "Never mind, my duck, never mind," she says, already reaching for the big one. "Watch, now. Like THIS." (The fight starts with a ball already rolling.)') })) };
     },
   },
+  // Grandfather Underhouse: he breathes in between one sentence and the next, and the chimney puffs (his own hint)
+  hear_him_out: {
+    label: 'Say good morning, and hear him out',
+    play({ rng, done, name, D }) {
+      const SAYS = rng.shuffle([
+        ['There used to be a river just there.', 'It asked if I would mind, and then it went round.', 'You say that it must have been a fine one. "It was," he says, and looks at where it is not.'],
+        ['I had a brother. He was a good deal bigger.', 'He is on most of the maps now.', 'You ask what became of him. "Oh," he says, "he got comfortable."'],
+        ['The goat never cared for me.', 'Then there was a hard winter, and after that she did.', 'You tell him that goats are like that. He is so pleased with this that a bean falls over.'],
+        ['I have been meaning to turn round.', 'It is only that there was a nest.', 'You say that there is no hurry. "That is what I thought," he says.'],
+        ['The first night, they left the lamp on by mistake.', 'And then they never did anything else.', 'You look up at it. He holds still, so that you can see it properly.'],
+      ]).slice(0, 3);
+      const base = { who: name, sub: D.title };
+      const PUFF = ['The chimney gives a small puff of smoke.', 'Up on top, a puff of smoke comes out of the chimney, and then another.', 'You hear nothing but the bees. A puff of smoke goes up.'];
+      const STILL = ['The smoke goes up from the chimney as straight as string.', 'Up on top the smoke stands over the chimney and does not stir.', 'You hear nothing but the bees. The smoke climbs, thin and even.'];
+      const say = (i, lead) => {
+        if (i >= SAYS.length) return done({ patient: true }, `${lead}\n\nA good deal of the afternoon has gone. "Do you know," says the hill, "nobody has ever stayed to the end." And he puts his neck out, a long way, to have a look at you. (He starts the fight with his neck out, for his first turn: everything does him 60% more.)`);
+        const [line, more, nod] = SAYS[i], puff = rng.chance(0.5);
+        const wrong = (t) => done({ startled: true }, t);
+        return { ...base, text: `${lead}\n\n"${line}"\n\n${rng.pick(puff ? PUFF : STILL)}`, opts: [
+          { label: 'Wait', fn: () => (puff ? say(i + 1, `You wait. A bird lands on his nose, and leaves. "${more}"`) : wrong('You wait. He waits. It goes on for so long that he begins to think he has said something dreadful, and in he goes. (He starts the fight in his shell, until his first turn.)')) },
+          { label: 'Answer him', fn: () => (puff ? wrong('You are halfway through a sentence when he says the rest of his, on top of it, and you both stop. He is terribly embarrassed. In he goes. (He starts the fight in his shell, until his first turn.)') : say(i + 1, nod)) },
+        ] };
+      };
+      return say(0, 'You wish him a good morning. He has a think about that, and settles himself, and a cup rattles somewhere up above.');
+    },
+  },
 });
 export { GAMES };

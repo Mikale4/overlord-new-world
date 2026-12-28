@@ -9,7 +9,7 @@ import { dressedFigure, heldGeos, BREW_COL, FOLK_S as S } from './folk.js';
 import { setLook, wearSets, KIT } from './setgear.js';
 import { WORN } from './worn.js';
 import { shoot, lay } from './classpic.js';
-import { sigOf } from './signature.js';
+import { sigOf, SIGNATURE } from './signature.js';
 import { TRINKETS } from './trinkets.js';
 import { GOODS } from './goods.js';
 import { packPic, PACK_PICS } from '../data/packpics.js';
@@ -143,6 +143,7 @@ export function gearParts(I) {
   if (I.type === 'shield') {
     const s = SHIELD_PICS[id];
     if (Array.isArray(s)) return one({ kind: 'trinket', draw: (g) => TRINKETS[s[0]](g, s[1]) });
+    if (SIGNATURE[v.shield]?.shield) return one({ kind: 'trinket', flat: true, pair: () => heldGeos({ shield: v.shield }).shield }); // (render/legend_shields.js)
     if (v.shield === 'umbrella') return one({ kind: 'trinket', long: true, pair: () => heldGeos({ shield: 'umbrella' }).shield });
     const [k, c] = (s || 'round').split(':');
     return one({ kind: 'shield', metal: k, extra: c || '7a5032' });

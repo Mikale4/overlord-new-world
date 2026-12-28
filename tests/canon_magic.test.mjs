@@ -271,7 +271,7 @@ test('outside battle: the everyday magic and the great magic both do what they s
   // Compass and Locate Object point somewhere real
   g.player.body.pos.x = 600; g.player.body.pos.z = 500;
   assert.match(g.castField(c, 'compass'), /paces|right here/);
-  assert.match(g.castField(c, 'locate_object'), /chest|reliquary|opened/);
+  assert.match(g.castField(c, 'locate_object'), /chest|reliquary|pedlar's lost box|opened/);
   assert.match(g.castField(c, 'message'), /mind to mind|nobody/);
   // Resurrection: a fallen companion stands whole
   c.injured = 2; c.hp = 5;

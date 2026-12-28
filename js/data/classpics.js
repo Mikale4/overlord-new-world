@@ -12,6 +12,27 @@
 //   nova rift books flowers cap mirror door marionette spiral tent mushroom cat slash panther bell lives grin trapeze bigtop elements mud cloud wave snow mech gatling figurine eye echo scope slug absorb maw
 // light: the colour behind it.
 const J = {
+  // Jujutsu techniques
+  gb_six_sorcerer: 'pair|fist:monk,eye:blue|74caff',
+  gb_curse_sorcerer: 'pair|fist:dark,mask:red|ed5260',
+  ga_gojo_reverse: 'pair|heart:red,star:gold|88edff',
+  ga_sukuna_reverse: 'pair|heart:red,blooddrop:red|ff5340',
+  ga_gojo_amplification: 'pair|hexwall:blue,fist:monk|56aaff',
+  ga_sukuna_amplification: 'pair|hexwall:red,fist:dark|f63f62',
+  ga_gojo_simple: 'pair|circle:blue,star:gold|afefff',
+  ga_sukuna_simple: 'pair|circle:red,moon:gold|ff8974',
+  gw_gojo_domain: 'trio|spiral:violet,eye:blue,star:gold|9980ff',
+  gw_sukuna_domain: 'trio|hellmouth:red,skull:bone,skull:bone|da1638',
+  gb_infinity: 'pair|spiral:blue,spiral:violet|99deff',
+  gb_six_eyes: 'trio|eye:blue,eye:blue,eye:blue|50ccff',
+  gb_reversal_red: 'pair|nova:red,crystal:red|ff2244',
+  gb_lapse_blue: 'pair|absorb:blue,crystal:blue|2266ff',
+  gw_hollow_purple: 'trio|nova:violet,crystal:red,crystal:blue|ae4aff',
+  gb_cleave: 'pair|fist:dark,slash:red|ec4848',
+  gb_dismantle: 'cross|slash:red,slash:red|ff8770',
+  gb_ten_shadows: 'trio|shade:dark,paw:wolf,paw:wolf|685fa8',
+  ga_mahoraga: 'trio|gear:gold,horns:bone,sword:steel|ffe7a3',
+  gw_world_cutting_slash: 'cross|rift:violet,slash:red|ff224f',
   // the class tree (data/tree.js)
   jb_martial: 'pair|fist:cloth,fist:cloth|c8a870', ja_monk: 'cross|staff:iron,fist:monk|e0b060', jw_enlightened: 'trio|fist:gold,star:gold,star:gold|ffd860',
   ja_brawler: 'pair|fist:iron,fist:iron|c86a40', jw_pit: 'trio|fist:flame,crown:gold,fist:iron|ff7030', ja_grappler: 'cross|fist:leather,fist:leather|a87048', jw_titan: 'one|fist:stone|b0a898',

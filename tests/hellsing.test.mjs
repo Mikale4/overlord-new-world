@@ -101,8 +101,8 @@ test('Purgatory: the field changes for some rounds, things crawl out of it, and 
   let i = 0; while (b.hsDom && b.state === 'active' && i++ < 400) { const x = b.next(); if (!x) break; b.runAI(x); }
   assert.equal(b.hsDom, null); assert.ok(b.round <= 1 + H.PURGATORY.rounds + 1); assert.ok(!b.units.some((v) => v.statuses.some((s) => s.pur)));
   const tt = unitFromChar(buildTrapTrick(95), 'enemy', { uid: 'tt' }), { b: B, u: h } = fight(man(), [['ogre', 60, 12, 8]]); B.add?.(tt); tt.x = 13; tt.z = 13;
-  if (tt.abilities.includes('wonderland')) { cast(B, tt, 'wonderland', 13, 13); assert.ok(B.tkDom); assert.ok(B.clashWhy(h), 'she is the faster of the two: hers holds (tests/clash)');
-    h.s.speed = 400; cast(B, h, 'purgatory', 4, 8); assert.ok(!B.tkDom && B.hsDom, 'one world at a time'); }
+  if (tt.abilities.includes('wonderland')) { cast(B, tt, 'wonderland', 13, 13); assert.ok(B.tkDom); h.hp = h.maxHp = 90000; // (the clash that starts it is his: tests/clash)
+    cast(B, h, 'purgatory', 4, 8); assert.ok(!B.tkDom && B.hsDom, 'one world at a time'); }
 });
 
 test('Into Purgatory: gone for a turn, up out of the ground with the fire; the Gate lets out no more than four', () => {

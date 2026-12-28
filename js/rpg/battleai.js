@@ -1257,7 +1257,7 @@ export const BattleAI = {
           if (next.item) this.useItem(u, next.item, next.tx, next.tz); else this.act(u, next.id, next.tx, next.tz, { charge: next.charge });
         }
       }
-      if (this.clash) { this.clash.ai = true; return; } // it opened a domain, and a person is asked whether to answer it: the rest of this turn waits (rpg/clash.js)
+      if (this.clash) { this.clash.ai = true; return; } // it opened a domain, and a person is asked whether to join in: the rest of this turn waits (rpg/clash.js)
       if (this.state === 'active' && u.alive && this.cur === u) { if (u.worship?.kind === 'chant') this.aiChantStep(u, this.aiContext(u, taunter)); else this.aiReposition(u, taunter); }
     } else this.aiIdle(u, C);
     if (this.state === 'active' && this.cur === u) this.endTurn(u);
@@ -1288,7 +1288,7 @@ export const BattleAI = {
     // a charmed one only strikes its own side: it does not mend, bless or summon for anyone, or use the party's things
     const charmed = this.charmed(u);
     const harmful = (ab) => ab && !['heal', 'buff', 'summon', 'utility'].includes(ab.kind) && ab.target !== 'ally' && ab.target !== 'corpse' && (ab.target !== 'self' || (ab.power && ab.aoe));
-    const shut = u.abilities.some((id) => domainOf(ABILITIES[id])) && (this.clashWaits(u) || this.clashLoses(u)); // a domain a faster foe would answer, or over a friend's (rpg/clash.js)
+    const shut = u.abilities.some((id) => domainOf(ABILITIES[id])) && (this.clashWaits(u) || this.clashLoses(u)); // a domain that would likely lose the clash it starts, or one over a friend's (rpg/clash.js)
     const ids = [...new Set(['attack', ...u.abilities])].filter((id) => id!=='frame_exit' && !this.canUse(u, id) && !(shut && domainOf(ABILITIES[id])) && !(holdBack && ABILITIES[id]?.superTier) && !toyed(ABILITIES[id]) && (!charmed || harmful(ABILITIES[id])));
     // what each choice leaves for its next turns: a buff before the big art, a big art not wasted (lookahead)
     const look = this.lookahead(u, C);

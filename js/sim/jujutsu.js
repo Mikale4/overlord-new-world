@@ -1,6 +1,7 @@
 import * as CH from '../rpg/character.js';
 import { guestTo } from '../rpg/guests.js';
 import { stopsOf, onTheRoad, BESIDE } from './roamers.js';
+import { dayOf } from './time.js';
 import { RNG, hashStr } from '../core/math.js';
 
 export const sorcerers = {
@@ -14,7 +15,7 @@ export const otherOf = (id) => (id === 'gojo' ? 'sukuna' : id === 'sukuna' ? 'go
 // middle of a fight (cine/scenes/sorcerers.js, game/rivals.js), and keep to the same road from then on, a few metres
 // apart (sim/roamers.js). With one of them on your team the other will not join you under RIVAL_TRUST; with both in your
 // party they fight each other now and then until each trusts you PEACE_TRUST; and Sukuna, who follows nobody, wants to
-// fight you now and then until his trust in you is SATED_TRUST.
+// fight you every day until his trust in you is SATED_TRUST, and leaves your team if you lose.
 export const RIVAL_TRUST = 75, PEACE_TRUST = 90, SATED_TRUST = 100;
 const trustOf = (S, id) => S.npcs?.[id]?.trust || 0;
 // How often they are easy with each other rather than sharp in what they say (data/banter.js), 0 to 1: never at first, up
@@ -29,6 +30,7 @@ const NO_SAY = {
 // Why this one won't join you while the other is on your team; null: he will.
 export function rivalErr(S, id) {
   const o = otherOf(id);
+  if (id === 'sukuna' && S.player?.jj?.leftDay === dayOf(S.t || 0) && !serves(S, id)) return '"I can still see the shape of you in the grass," says Sukuna. "Ask me tomorrow."\n\n(He beat you today, and left your team for it. He will not come back before tomorrow.)';
   if (!o || serves(S, id) || !serves(S, o) || trustOf(S, id) >= RIVAL_TRUST) return null;
   return `${NO_SAY[id]}\n\n(${sorcerers[id].name} will not join you while ${sorcerers[o].name} is on your team, unless his own trust in you is ${RIVAL_TRUST} or more. It is ${Math.round(trustOf(S, id))} now.)`;
 }

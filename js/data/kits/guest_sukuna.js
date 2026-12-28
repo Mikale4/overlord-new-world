@@ -88,7 +88,7 @@ Patience of a Statue|P rooted%8 still>empower:1:.2,hp2|He can sit very still for
 Malevolent Shrine|s self a5 x.95 *3 slash bleed1:3 sure fx:slash:curse|There is a gate made of mouths, and there is a roof made of skulls. All of the air has got an edge to it
 Skulls Under the Eaves|s self a3 x1.9 +60 negative fear.6:1 def_down.7:2 fx:graves:curse|They were all somebody. They have all turned round to see who is next
 Threshes the Field|s r8 a2 x1.05 *2 +24 slash bleed.6:3 many>empower:1:.25 fx:slash:blood|It goes over once, quite low. Then it comes back
-Unsealed Shrine|s self a6 x.9 *4 def_down.5:1 slash bleed1:3 sure fx:slash:hellfire|He has not drawn a wall round it. He has painted it on to nothing at all, and left you a way out, so that it could be bigger
+k_unsealed_shrine=Malevolent Shrine: No Barrier|s self a6 x.9 *4 def_down.5:1 slash bleed1:3 sure fx:slash:hellfire|He has not drawn a wall round it. He has painted it on to nothing at all, and left you a way out, so that it could be bigger
 Dust, and Then a Spark|s r8 a3 x2.2 +70 fire burn:3:14 bleed>x1.35 fx:meteor:hellfire|Everything has been cut up as fine as flour. You know what they say about flour
 Sits Down on the Heap|b taunt:2 fortress:1 empower:3:.45 then>!fear:1 fx:gaze:curse|It is a very tall heap. He has his chin on his fist, and he is waiting for somebody to amuse him
 Lord of the Shrine|P matk%9 every2>!bleed:2,!def_down:1:.2|Somebody has to be at home, when people call

@@ -22,7 +22,7 @@ import { SuperCast } from './supercast.js';
 import { Arts } from './arts.js';
 import { Knacks } from './knacks.js';
 import { Infinite, infinityOf } from './infinity.js';
-import { Clash, domainOf } from './clash.js';
+import { Clash, domainOf, domainName } from './clash.js';
 import { setMaker } from './latemon.js';
 import { talentOf, talentsOf, practiceBonus, fallenHost } from '../data/unique.js';
 import { BREAKS } from '../data/spiritualist.js';
@@ -1005,7 +1005,6 @@ export class Battle {
     // what is in hand: a person's, or a monster in your service's (game.js monsterAlly), not a wild monster's
     const need = (u.kind === 'char' || u.handsCheck) && !u.mimic?.any?.includes(id) && this.gearNeeds(u, ab.requires); // (a borrowed shape's hands hold what it holds)
     if (need) return need;
-    if (domainOf(ab)) { const w = this.clashWhy(u); if (w) return w; } // a faster foe's domain stands (rpg/clash.js)
     if (ab.hs || ab.form) { const w = this.hsWhy(u, ab); if (w) return w; } // Hellsing's own (rpg/revenant.js)
     if (ab.tk) { const w = this.tkWhy(u, ab); if (w) return w; } // her cards: the right one in hand (rpg/trickery.js)
     if (ab.target === 'corpse' && !this.corpses.length) return 'No corpses';
@@ -1175,7 +1174,7 @@ export class Battle {
   // dodged, has one chance to answer, however many blows or casts it took (Sixfold Slash, Twin Magic) and however many
   // it caught (an area spell answers from everyone in it who can reach the caster).
   act(u, id, tx, tz, opts = {}) {
-    if (!opts.free && !opts.clash && domainOf(ABILITIES[id])) { const r = this.clashAt(u, id, tx, tz, opts); if (r !== undefined) return r; } // a domain: a foe with one of their own may answer (rpg/clash.js)
+    if (!opts.free && !opts.clash && domainOf(ABILITIES[id])) { const r = this.clashAt(u, id, tx, tz, opts); if (r !== undefined) return r; } // a domain: those with one of their own may join in (rpg/clash.js)
     return this.withCounters(u, ABILITIES[id], () => this.knAct(u, id, tx, tz, opts, () => this.actNow(u, id, tx, tz, opts))); // (knAct: what the skill does if something is so, rpg/knacks.js)
   }
   // what using it takes: MP, SP, the wait before the next, a use of it
@@ -1349,7 +1348,7 @@ export class Battle {
     if (this.hsDom) this.hsDomEnd('The expansion consumes Purgatory.');
     if (this.tkDom) this.tkDomEnd('The expansion consumes the Wonder Garden.');
     this.jjEnd();
-    const world=ab.domain, title=ab.name;
+    const world=ab.domain, title=domainName(ab);
     this.jjDom={world,name:title,uid:u.uid,from:this.round,power:this.spellPower(u,ab)};
     this.emit({type:'phase',dom:'open',world,uid:u.uid,title,sub:u.name,text:u.name+' expands '+title+'.'});
   }

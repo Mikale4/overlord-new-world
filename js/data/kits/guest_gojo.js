@@ -89,7 +89,7 @@ Holds the Door|P taken%4 matefall>shield:2,soon50|He has been late for this once
 Unlimited Void|s self a5 x2.2 +60 stun1:1 silence1:2 sure fx:blackhole:void|You will see everything, and understand all of it, for ever. You will not be able to lift one finger
 A Fifth of a Second|s r7 a2 x1.9 +60 stun.75:1 mdef_down.8:2 fx:mind:void|He opened it, and he shut it. For you that was about six months
 Shows You One Star|s r8 x2.4 +70 charm.55:1 then>!silence:2 fx:gaze:void|Only the one. You have stopped talking. They all stop talking
-Boundless Void|s self a6 x2.6 +90 slow1:1 stun1:1 silence1:2 sure fx:blackhole:void|He takes the walls away as well. There was always more of it than the walls let you think
+k_boundless_void=Unlimited Void: No Barrier|s self a6 x2.6 +90 slow1:1 stun1:1 silence1:2 sure fx:blackhole:void|He takes the walls away as well. There was always more of it than the walls let you think
 Smaller Than a Fist|s r6 a1 x2.6 +60 ign.5 root.8:1 then>shield:2 fx:implode:void|He makes it so little that there is nowhere left on it to strike
 Opens It Five Times Running|s r7 *5 x.55 +14 hit>grow3:pow:5 fx:sigil:void|They kept on breaking it. He kept on having another one
 Resident of the Void|P matk%10 mdef+6 turn>mp3|He is quite at home. He has found somewhere to put his feet up

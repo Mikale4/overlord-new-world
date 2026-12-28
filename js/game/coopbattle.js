@@ -426,7 +426,7 @@ export class CoopBattle {
     this.C.send(cb.owner, req);
     this.pump();
   }
-  // Whose decision the fight waits on: whoever's turn it is, or the one asked whether to answer a domain (rpg/clash.js)
+  // Whose decision the fight waits on: whoever's turn it is, or the one asked whether to join a domain clash (rpg/clash.js)
   decider(b) { return b.clash ? b.clashAsked()[0] || null : b.cur; }
   // Where every game in the fight stands still alike: a turn that waits on a player (theirs to send, or yours to
   // choose). A player coming into the fight comes in at such a point (the turn it is for, c.at), so the fight is the

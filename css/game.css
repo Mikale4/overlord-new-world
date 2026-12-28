@@ -1279,55 +1279,50 @@ table.pgtop tr.ok td { color: var(--good, #9fd89f); }
 @media (max-width: 560px) { .horse-card { grid-template-columns: 84px 1fr; gap: 9px; } .horse-card .horse-pic { width: 84px; height: 84px; } .horse-pic.big { width: 150px; height: 150px; } .horse-board { grid-template-columns: 1fr; } }
 @media (max-height: 480px) { .horse-pic.big { width: 96px; height: 96px; margin: 0 auto 4px; } }
 
-/* domain against domain (game/clashview.js) */
-.clash { position: fixed; inset: 0; z-index: 28; overflow: hidden; background: #05030a; --slide: 1; }
-.clash-half { position: absolute; inset: 0; overflow: hidden; }
-.clash-art { position: absolute; width: 100%; height: 100%; object-fit: cover; }
-.clash-half.a .clash-art { object-position: 50% 40%; transform: translateX(-22%) scale(1.04); }
-.clash-half.b .clash-art { object-position: 50% 40%; transform: translateX(22%) scale(1.04); }
-.clash-shade { position: absolute; inset: 0; }
-.clash-half.a .clash-shade { background: linear-gradient(0deg, rgba(4,2,10,.78), transparent 46%), radial-gradient(60% 80% at 14% 60%, color-mix(in srgb, var(--lit) 26%, transparent), transparent 70%); }
-.clash-half.b .clash-shade { background: linear-gradient(0deg, rgba(4,2,10,.78), transparent 46%), radial-gradient(60% 80% at 86% 60%, color-mix(in srgb, var(--lit) 26%, transparent), transparent 70%); }
-.clash-face { position: absolute; bottom: 0; height: min(90%, 62vw); aspect-ratio: 1; -webkit-mask: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent) intersect, linear-gradient(180deg, transparent, #000 6%); mask: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent) intersect, linear-gradient(180deg, transparent, #000 6%); filter: drop-shadow(0 0 22px color-mix(in srgb, var(--lit) 65%, transparent)); }
-.clash-half.a .clash-face { left: 25%; transform: translateX(-50%); }
-.clash-half.b .clash-face { right: 25%; transform: translateX(50%); }
-.clash-words { position: absolute; bottom: 7%; width: 44%; text-align: center; text-shadow: 0 2px 10px #000, 0 0 26px color-mix(in srgb, var(--lit) 80%, transparent); color: #fff; }
-.clash-half.a .clash-words { left: 2%; } .clash-half.b .clash-words { right: 2%; }
-.clash-words small { display: block; font: 600 clamp(12px, 1.5vw, 19px)/1.2 var(--ui); letter-spacing: .06em; color: #f3ead8; }
-.clash-words b { display: block; font: 700 clamp(21px, 3.7vw, 54px)/1.12 var(--display); letter-spacing: .03em; margin: 2px 0 6px; }
-.clash-speed { display: inline-flex; align-items: baseline; gap: 8px; font: 600 clamp(13px, 1.4vw, 19px)/1 var(--ui); color: #f3ead8; padding: 6px 14px; border-radius: 4px; background: rgba(5,3,12,.72); border: 1px solid color-mix(in srgb, var(--lit) 60%, transparent); }
-.clash-speed i { font: 700 1.55em/1 var(--display); color: #fff; min-width: 2.2ch; }
-.clash-speed em { font-style: normal; font-weight: 700; color: var(--lit); } .clash-speed em:empty { display: none; }
+/* domains against domains (game/clashview.js): a strip of the page for each, their cards over them */
+.clash { position: fixed; inset: 0; z-index: 28; overflow: hidden; background: #05030a; --jx: 0px; --jy: 0px; }
+.clash-band { position: absolute; inset: -14px; overflow: hidden; transform: translate(var(--jx), var(--jy)); transition: filter .3s; }
+.clash-art { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+.clash-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(4,2,10,.8), transparent 44%), color-mix(in srgb, var(--lit) 9%, transparent); }
+.clash-face { position: absolute; bottom: 0; left: var(--at, 50%); transform: translateX(-50%); height: min(88%, 60vw); aspect-ratio: 1; -webkit-mask: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent) intersect, linear-gradient(180deg, transparent, #000 6%); mask: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent) intersect, linear-gradient(180deg, transparent, #000 6%); filter: drop-shadow(0 0 22px color-mix(in srgb, var(--lit) 65%, transparent)); }
+.clash.n3 .clash-face { height: min(80%, 44vw); } .clash.n4 .clash-face { height: min(72%, 34vw); }
 .clash-edge { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.clash-hud { position: absolute; inset: 0; pointer-events: none; }
+.clash-card { position: absolute; left: var(--at, 50%); bottom: 4.5%; transform: translateX(-50%); width: min(340px, calc(100vw / var(--n, 2) - 24px)); text-align: center; color: #fff; text-shadow: 0 2px 10px #000, 0 0 26px color-mix(in srgb, var(--lit) 80%, transparent); }
+.clash-card small { display: block; font: 600 clamp(12px, 1.4vw, 18px)/1.2 var(--ui); letter-spacing: .05em; color: #f3ead8; }
+.clash-card b { display: block; font: 700 clamp(17px, 2.7vw, 36px)/1.1 var(--display); letter-spacing: .02em; margin: 2px 0 6px; text-wrap: balance; }
+.clash.n3 .clash-card b, .clash.n4 .clash-card b { font-size: clamp(15px, 1.95vw, 27px); }
+.clash-bar { position: relative; height: 24px; border-radius: 4px; overflow: hidden; background: rgba(5,3,12,.84); border: 1px solid color-mix(in srgb, var(--lit) 75%, #fff 10%); box-shadow: 0 0 16px color-mix(in srgb, var(--lit) 45%, transparent), 0 3px 10px rgba(0,0,0,.6); }
+.clash-bar i, .clash-bar s { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; } .clash-bar s { background: rgba(255,246,226,.75); }
+.clash-bar i { background: linear-gradient(180deg, color-mix(in srgb, var(--lit) 72%, #fff), var(--lit) 45%, color-mix(in srgb, var(--lit) 58%, #000)); }
+.clash-bar span { position: absolute; inset: 0; display: grid; place-items: center; font: 700 15px/1 var(--ui); color: #fff; text-shadow: 0 0 3px #000, 0 1px 3px #000, 0 0 6px #000; font-variant-numeric: tabular-nums; }
+.clash-card em { display: block; margin-top: 4px; font: 600 12px/1.2 var(--ui); font-style: normal; letter-spacing: .04em; color: #f3ead8; }
+.clash-card.struck .clash-bar { animation: clashstruck .24s ease-out; }
+@keyframes clashstruck { 0% { transform: translateX(-7px); filter: brightness(1.9); } 40% { transform: translateX(5px); } 100% { transform: none; filter: none; } }
+.clash-card { transition: opacity .3s; }
+.clash-card.lose { opacity: 0; transition: opacity .35s .42s; } .clash-card.lose b { color: #a9a2b4; } .clash-card.lose em { color: #ff8d7c; font-size: 17px; font-weight: 700; } .clash-card.lose.yield em { color: #f3ead8; }
+.clash-card.win em { color: var(--lit); font-size: 17px; font-weight: 700; }
+.clash-band.lose { filter: grayscale(.85) brightness(.6); }
+.clash-band.aside { filter: grayscale(.9) brightness(.42); } .clash-card.aside { opacity: .45; }
 .clash.hit::after { content: ''; position: absolute; inset: 0; background: #fff; animation: clashhit .4s ease-out forwards; pointer-events: none; }
 @keyframes clashhit { from { opacity: .85; } to { opacity: 0; } }
-.clash-half.win .clash-speed { border-color: var(--lit); box-shadow: 0 0 26px color-mix(in srgb, var(--lit) 70%, transparent); animation: clashwin .35s cubic-bezier(.2,1.6,.4,1); }
-@keyframes clashwin { from { transform: scale(1.35); } to { transform: none; } }
-.clash.asking .clash-face { height: min(74%, 62vw); }
-.clash-art, .clash-face, .clash-words { transition: transform .45s cubic-bezier(.3,0,.2,1), left .45s cubic-bezier(.3,0,.2,1), right .45s cubic-bezier(.3,0,.2,1); }
-.clash.push .win .clash-art { transform: none; }
-.clash.push .a.win .clash-face { left: 50%; } .clash.push .b.win .clash-face { right: 50%; }
-.clash.push .a.win .clash-words { left: 28%; } .clash.push .b.win .clash-words { right: 28%; }
 .clash.gone { opacity: 0; transition: opacity .36s; pointer-events: none; }
-.clash-half.lose .clash-art, .clash-half.lose .clash-face { filter: grayscale(.85) brightness(.55); transition: filter .35s; }
-.clash-half.lose .clash-words b { color: #a9a2b4; text-decoration: line-through; text-decoration-thickness: 2px; }
-.clash-half.lose .clash-speed em { color: #ff8d7c; }
-.clash-ask { position: absolute; left: 50%; top: 5%; transform: translateX(-50%); width: min(620px, 92vw); padding: 14px 18px; border-radius: 10px; text-align: center; background: linear-gradient(180deg, rgba(24,16,38,.95), rgba(10,6,18,.95)); border: 1px solid rgba(201,162,39,.65); box-shadow: 0 10px 40px rgba(0,0,0,.65); color: #eee6d6; animation: clashask .3s ease-out; }
+.clash.asking .clash-face { height: min(72%, 56vw); } .clash.asking.n3 .clash-face { height: min(66%, 42vw); }
+.clash-ask { position: absolute; left: 50%; top: 5%; transform: translateX(-50%); width: min(640px, 92vw); padding: 14px 18px; border-radius: 10px; text-align: center; background: linear-gradient(180deg, rgba(24,16,38,.95), rgba(10,6,18,.95)); border: 1px solid rgba(201,162,39,.65); box-shadow: 0 10px 40px rgba(0,0,0,.65); color: #eee6d6; animation: clashask .3s ease-out; }
 @keyframes clashask { from { opacity: 0; transform: translate(-50%, -14px); } }
 .clash-ask h3 { margin: 0 0 4px; font: 600 18px/1.25 var(--display); color: #f0d78a; }
 .clash-ask p { margin: 0 0 12px; font-size: 14px; line-height: 1.45; } .clash-ask p b { color: #9be0a0; } .clash-ask.bad p b { color: #ff9c8c; }
-.clash-b { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; } .clash-b .btn small { color: inherit; opacity: .8; display: inline; margin-left: 6px; font-size: .85em; }
+.clash-b, .clash-pick { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; } .clash-b .btn small, .clash-pick .btn small { color: inherit; opacity: .8; display: inline; margin-left: 6px; font-size: .85em; }
+.clash-pick { margin: 6px 0 10px; } .clash-pick .btn i { display: inline-block; width: 13px; height: 13px; margin-right: 8px; border: 1px solid currentColor; border-radius: 3px; vertical-align: -1px; } .clash-pick .btn.on { border-color: #f0d78a; color: #f0d78a; } .clash-pick .btn.on i { background: #f0d78a; box-shadow: inset 0 0 0 2px #1a1028; }
 @media (orientation: portrait) {
-  .clash-half.a .clash-art { height: 58%; top: 0; transform: none; } .clash-half.b .clash-art { height: 58%; top: 42%; transform: none; }
-  .clash-half.a .clash-shade { background: linear-gradient(90deg, rgba(4,2,10,.72), transparent 70%); } .clash-half.b .clash-shade { background: linear-gradient(270deg, rgba(4,2,10,.72), transparent 70%); }
-  .clash-face { height: auto; width: min(66vw, 40vh); }
-  .clash-half.a .clash-face { left: auto; right: -4%; bottom: 50%; transform: none; } .clash-half.b .clash-face { right: auto; left: -4%; bottom: 0; transform: none; }
-  .clash-words { width: 56%; bottom: auto; } .clash-half.a .clash-words { top: 20%; left: 3%; text-align: left; } .clash-half.b .clash-words { bottom: 14%; right: 3%; text-align: right; }
-  .clash.asking .clash-face { height: auto; width: min(54vw, 27vh); }
-  .clash.asking .clash-half.a .clash-face { bottom: 39%; } .clash.asking .clash-half.a .clash-words { top: 42%; }
-  .clash.asking .clash-half.a .clash-art { height: 66%; } .clash.asking .clash-half.b .clash-art { height: 50%; top: 50%; }
-  .clash.push .win .clash-art { height: 100%; top: 0; }
-  .clash.push .a.win .clash-face, .clash.push .b.win .clash-face { left: 50%; right: auto; bottom: 0; transform: translateX(-50%) scale(1.3); transform-origin: 50% 100%; }
-  .clash.push .a.win .clash-words, .clash.push .b.win .clash-words { left: 3%; right: 3%; width: 94%; text-align: center; top: auto; bottom: 8%; }
+  .clash-shade { background: linear-gradient(90deg, rgba(4,2,10,.66), transparent 72%), color-mix(in srgb, var(--lit) 9%, transparent); } .odd .clash-shade { background: linear-gradient(270deg, rgba(4,2,10,.66), transparent 72%), color-mix(in srgb, var(--lit) 9%, transparent); }
+  .clash-face, .clash.n3 .clash-face, .clash.n4 .clash-face { left: auto; right: -3%; bottom: auto; top: var(--at, 50%); transform: translateY(-50%); height: auto; width: min(68vw, 42vh); transition: width .4s, right .4s; }
+  .clash.n3 .clash-face { width: min(58vw, 31vh); } .clash.n4 .clash-face { width: min(50vw, 24vh); }
+  .odd .clash-face, .clash.n3 .odd .clash-face, .clash.n4 .odd .clash-face { right: auto; left: -3%; }
+  .clash.asking .clash-face { height: auto; width: min(52vw, 27vh); } .clash.asking.n3 .clash-face, .clash.asking.n4 .clash-face { height: auto; width: min(42vw, 20vh); }
+  .clash-card { left: 4%; right: auto; bottom: auto; top: var(--at, 50%); transform: translateY(-50%); width: min(300px, 54vw); text-align: left; } .clash-card.odd { left: auto; right: 4%; text-align: right; }
+  .clash-card b, .clash.n3 .clash-card b, .clash.n4 .clash-card b { font-size: clamp(18px, 5.6vw, 32px); }
+  .clash.push .clash-band.win .clash-face { width: 96vw; right: 2%; left: auto; }
+  .clash.push .clash-card.win { left: 50%; right: auto; transform: translate(-50%, 90%); text-align: center; width: 80vw; }
 }
-@media (orientation: landscape) and (max-height: 480px) { .clash-ask { top: 2%; padding: 8px 12px; } .clash-ask h3 { font-size: 15px; } .clash-ask p { font-size: 12.5px; margin-bottom: 7px; } .clash-words { bottom: 3%; } }
+@media (orientation: landscape) and (max-height: 480px) { .clash-ask { top: 2%; padding: 8px 12px; } .clash-ask h3 { font-size: 15px; } .clash-ask p { font-size: 12.5px; margin-bottom: 7px; } .clash-card { bottom: 2.5%; } .clash-card b { margin-bottom: 3px; } .clash-bar { height: 19px; } .clash-bar span { font-size: 13px; } .clash-card em { font-size: 11px; margin-top: 2px; } .clash-card.lose em, .clash-card.win em { font-size: 14px; } }

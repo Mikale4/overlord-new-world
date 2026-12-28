@@ -165,13 +165,13 @@ export class BattleTalk {
       if (id && e.kill) return X(this.o.bout ? 'out' : 'down', K, { delay: this.o.bout ? 1.3 : 1.1, over: id });
       return null;
     }
+    if (e.type === 'clash') { const a = e.who.find((x) => x.uid === D.gojo.uid), b = e.who.find((x) => x.uid === D.sukuna.uid); return a && b && a.side !== b.side && [a.uid, b.uid].includes(e.win) ? X('clash', e.win === a.uid ? 'G' : 'S', { delay: 0.6 }) : null; }
     if (!id) return null;
     if (e.type === 'infinity') {
       if (e.fall) return X('fall');
       if (e.back) return X('back');
       return D.foes && e.src !== D.sukuna.uid ? null : X('stop');
     }
-    if (e.type === 'clash') return pairId(this.unit(e.by)) ? X('clash', (e.win === e.uid) === (id === 'gojo') ? 'G' : 'S', { delay: 0.6 }) : null;
     if (e.type === 'phase' && e.dom === 'open') return this.clashed ? null : X('dom', K, { delay: 0.6 }); // (won from another's: that was the word on it)
     if (e.type === 'act') {
       if (e.ability === 'k_mahoraga') return X('wheel', '', { delay: 1.6 });
@@ -182,7 +182,7 @@ export class BattleTalk {
   // One event of the battle, as it is shown. Returns what is said ([] mostly): { uid, line, moment, delay (seconds) }.
   hear(e) {
     if (this.o.mode() === 'Off' || !e) return [];
-    if (e.type === 'clash') this.clashed = 2; else if (e.type === 'act' && this.clashed) this.clashed--; // (the domain that won, the next thing done, needs no line of its own)
+    if (e.type === 'clash') this.clashed = e.stood === e.win ? 0 : 2; else if (e.type === 'act' && this.clashed) this.clashed--; // (the domain that won, the next thing done, needs no line of its own)
     if (this.duo()) {
       if (e.type === 'act') { this.n++; this.act = e; this.actLines = 0; }
       const said = !this.did.has('start') && (e.type === 'act' || e.type === 'move') ? (this.did.add('start'), this.exchange('start', '', { snap: e.snap || null })) : this.duet(e);
@@ -198,8 +198,8 @@ export class BattleTalk {
     }
     if (!u && e.type !== 'end') return out;
     switch (e.type) {
-      case 'clash': { // domain against domain (rpg/clash.js): the one whose stands, then the other
-        const by = this.unit(e.by), won = e.win === e.uid ? u : by, lost = won === u ? by : u;
+      case 'clash': { // domains against domains (rpg/clash.js): the one who has the field, then the foe who came nearest to it
+        const won = this.unit(e.win), at = e.who.find((x) => x.uid === e.win), last = (i) => e.beats.filter((q) => q.hp[i] > 0).length, lost = this.unit(e.who.map((x, i) => [x, i]).filter(([x]) => x.side !== at.side).sort((a, b) => last(b[1]) - last(a[1]))[0][0].uid);
         put(this.say(won, 'domwon', { snap, who: lost, delay: 0.5 })); put(this.say(lost, 'domlost', { snap, who: won, delay: out.length ? 2.6 : 0.5 }));
         break;
       }

@@ -2,14 +2,15 @@
 // with you afterwards.
 //   meetSorcerers  the first sight of them: the air is cut open and they come out of it fighting (cine/scenes/sorcerers.js).
 //                  Until then nobody sees either of them about.
-//   rivalTick      while they travel with you: every few days the two of them want to fight each other, and Sukuna wants
-//                  to fight you. Enough trust ends each of the two for good (sim/jujutsu.js has the numbers).
+//   rivalTick      while they travel with you: every few days the two of them want to fight each other, and once a day
+//                  Sukuna wants to fight you; he does not take no for an answer, and if you lose he leaves your team
+//                  (#463). Enough trust ends each of the two for good (sim/jujutsu.js has the numbers).
 // S.player.jj keeps it, for each player: { quarrelAt, duelAt } when the next of each is due, { q, d } how many there have
-// been, no: how often running you have turned Sukuna down, peace and sated: over for good, day: the last day a battle
-// won beside them counted.
+// been, leftDay: the day Sukuna last walked out on you, peace and sated: over for good, day: the last day a battle won
+// beside them counted.
 import { BLOCKS } from '../data/blocks.js';
 import { RNG, hashStr } from '../core/math.js';
-import { DAY, dayOf } from '../sim/time.js';
+import { DAY, HOUR, dayOf } from '../sim/time.js';
 import { remember } from '../sim/npcs.js';
 import { unitFromChar } from '../rpg/combat.js';
 import * as CH from '../rpg/character.js';
@@ -64,8 +65,10 @@ export function beside(S, id) {
 }
 const mine = (S) => (S.player.jj ||= {});
 const due = (S, key, n, from, to) => S.t + new RNG(hashStr(`jj:${S.created ?? 0}:${key}:${n}`)).float(from, to) * DAY;
-export const QUARREL_DAYS = [2, 4], DUEL_DAYS = [3, 5]; // days between one and the next
-export const GAIN = { battle: 2, bout: 3, between: 3, won: 10, lost: 4, answer: 2, no: -4 }; // what each moves their trust
+export const QUARREL_DAYS = [2, 4]; // days between one and the next
+// Sukuna's challenge: once every day, some time tomorrow morning or afternoon (whenever the two of you are next out in the open after that)
+const duelDue = (S, n) => (dayOf(S.t) + 1) * DAY + new RNG(hashStr(`jj:${S.created ?? 0}:duel:${n}`)).float(8, 17) * HOUR;
+export const GAIN = { battle: 2, bout: 3, between: 3, won: 5, answer: 2 }; // what each moves their trust
 // Somewhere two of them can go at it: out in the open, with nothing else going on.
 const open = (g) => !g.tomb && !g.city && !g.aboard && !g.S.road && !g.S.abroad && !g.interior?.() && !g.entities?.packs?.some((p) => p.inFight);
 
@@ -86,7 +89,7 @@ export function rivalTick(g) {
       g.journal(`${who.length > 1 ? 'Gojo and Sukuna both like' : who[0] === 'gojo' ? 'Gojo likes' : 'Sukuna likes'} the way you fight. (+${GAIN.battle} trust${who.length > 1 ? ' each' : ''}, once a day)`);
     }
   }
-  if (K && !J.sated) J.duelAt ??= due(S, 'duel', 0, 1.5, 3);
+  if (K && !J.sated && !(J.duelAt <= (dayOf(S.t) + 2) * DAY)) J.duelAt = duelDue(S, J.d || 0); // (just joined, or a save from when he asked every few days)
   if (G && K && !J.peace) J.quarrelAt ??= due(S, 'quarrel', 0, 0.5, 1.5);
   if (g.ui.modalOpen() || !open(g) || performance.now() < (g.rivalWait || 0)) return;
   if (G && K && !J.peace && trust(S, 'gojo') >= PEACE_TRUST && trust(S, 'sukuna') >= PEACE_TRUST) return peace(g, J);
@@ -150,16 +153,22 @@ function peace(g, J) {
 
 // ---- Sukuna, and you
 const DARES = [
-  '"Stop," says Sukuna.\n\nYou stop. So does the wind.\n\n"I have walked behind you for days, looking at the back of your neck. It is a waste of a good road." He uncrosses his arms. "Turn round. Show me what I have been following."',
+  '"Stop," says Sukuna.\n\nYou stop. So does the wind.\n\n"Since yesterday I have walked behind you, looking at the back of your neck. It is a waste of a good road." He uncrosses his arms. "Turn round. Show me what I have been following."',
   'Sukuna is standing in front of you. He was behind you.\n\n"I am not your servant," he says. "I am not your friend. I came along to see what you would turn into. I should like to look at it now."',
-  '"You were quick, last time," says Sukuna. "I have been thinking about it. I do not like to be left thinking." The mouth in his palm licks its lips. "Again."',
+  '"You were quick, yesterday," says Sukuna. "I have been thinking about it. I do not like to be left thinking." The mouth in his palm licks its lips. "Again."',
   'There is a line across the road, a finger deep and as straight as a ruler.\n\n"On that side," says Sukuna, "you are somebody that I travel with. On this side you are interesting. Step over it."',
+  '"You gave me an order this morning," says Sukuna. You asked him to pass the salt. "I have decided to find out whether you may."',
+  'Sukuna puts his bag down in the road. You had not known that he had a bag.\n\n"It is time," he says. Nobody has told him what time it is. It is exactly the time that it was yesterday.',
+  '"There are two kinds of people who walk in front of me," says Sukuna. "The kind I let." He leaves the other kind to your imagination, and cracks his knuckles, all of them.',
+  'You have got as far as saying good day.\n\n"We shall see," says Sukuna.',
 ];
-const NOT_ASKING = '"No?" says Sukuna.\n\nHe says it gently, and it is the last gentle thing.\n\n"You said that before. I was not asking."';
 const AFTER = {
-  won: ['He is down on one knee, and he is laughing: not a nice sound, but there is no harm in it.\n\n"There," says Sukuna. "THERE it is. Do that again some time. Do it worse."', 'Sukuna looks at his own hand, at the blood on it, and closes it.\n\n"Four hundred years," he says, "since anybody made me look at that. I shall walk with you a little further."'],
-  lost: ['You are on your back. He is looking down at you with his head on one side.\n\n"Not yet," says Sukuna. "But not nothing." He steps over you and walks on. "Get up. You are in the way of the road."', '"Better," says Sukuna. You have no breath to ask him better than what. "You looked at my hands this time. Next time look at my feet."'],
+  won: ['He is down on one knee, and he is laughing: not a nice sound, but there is no harm in it.\n\n"There," says Sukuna. "THERE it is. Do that again tomorrow. Do it worse."', 'Sukuna looks at his own hand, at the blood on it, and closes it.\n\n"Four hundred years," he says, "since anybody made me look at that. I shall walk with you a little further."',
+    '"Hm," says Sukuna from the ground. He gives the sky some thought. "One more day, then."\n\nHe is up before you can offer him a hand. He would have had it off at the wrist.', '"You held something back," says Sukuna.\n\nYou say that you didn\'t.\n\nHe looks almost pleased. "Then I shall have to come along," he says, "until you have something to hold."'],
+  lost: ['You are on your back. He is looking down at you with his head on one side.\n\n"I follow nobody that I can put on the ground," says Sukuna. He steps over you and goes off down the road by himself. He does not look round.', '"No," says Sukuna, when you try to get up. He isn\'t angry. It\'s worse than that: he has stopped being interested. "Find me when there is more of you."\n\nHe takes his time about leaving. Nobody is going to stop him.',
+    'The sky is a good deal further up than it was. A shadow goes over your face, and it is his.\n\n"I had hopes," he says. After that there are only footsteps, and they are going the other way.'],
 };
+const GOJO_SAYS = '\n\n"He\'ll be at the next town," says Gojo, and puts you back on your feet. "Glaring at a signpost. Give him a day."';
 // Sukuna as he fights you: as he is, unless he is far above you; then he holds himself down to a few levels over yours, in
 // what he always wears.
 export const ABOVE = 6;
@@ -171,35 +180,40 @@ export function sukunaFor(S, above = ABOVE) {
   return x;
 }
 function challenge(g, J, gojo) {
-  const S = g.S, n = S.npcs.sukuna, day = dayOf(S.t);
-  const next = () => { J.d = (J.d || 0) + 1; J.duelAt = due(S, 'duel', J.d, ...DUEL_DAYS); }, unit = () => { const u = unitFromChar(sukunaFor(S), 'enemy', { uid: 'sukuna_duel' }); u.name = n.name; return u; };
+  const S = g.S, n = S.npcs.sukuna;
+  const next = () => { J.d = (J.d || 0) + 1; J.duelAt = duelDue(S, J.d); }, unit = () => { const u = unitFromChar(sukunaFor(S), 'enemy', { uid: 'sukuna_duel' }); u.name = n.name; return u; };
   const threat = g.threat?.([unit()], [], { solo: true, sport: true });
-  const fight = () => { next(); J.no = 0; duel(g, J, unit()); };
-  if ((J.no || 0) >= 2) return g.ui.choice(NOT_ASKING, [{ label: 'Defend yourself', threat, fn: fight }]);
-  g.ui.choice(`${DARES[(J.d || 0) % DARES.length]}\n\n(Sukuna follows nobody. He will want to fight you every few days until his trust in you is ${SATED_TRUST}; it is ${Math.round(trust(S, 'sukuna'))}. It is a fight between the two of you alone. If he is far above you he holds himself down to ${ABOVE} levels over yours, and nobody is hurt for long. +${GAIN.won} trust if you win, +${GAIN.lost} if you lose.)`, [
-    { label: 'Fight him', threat, fn: fight },
-    ...(gojo ? [{ label: '"Gojo, would you mind?"', fn: () => { next(); J.no = 0; g.ui.choice('"Me? I thought you\'d never ask." Gojo has his jacket off already. "He\'ll sulk. It\'s all right, he likes it."\n\n"This is not what I asked for," says Sukuna, and does not look away from him.', [{ label: 'Stand well back', fn: () => bout(g, J, 'Sent the other one to answer for them', GAIN.answer) }]); } }] : []),
-    { label: `"Not today." (${GAIN.no} trust)`, fn: () => {
-      next(); J.no = (J.no || 0) + 1;
-      remember(n, day, 'Would not fight me', { trust: GAIN.no });
-      g.ui.choice(`He looks at you for as long as it takes a leaf to come down.\n\n"I see," says Sukuna, and walks on. All the birds on that side of the road have gone.${J.no >= 2 ? '\n\n(You have turned him down twice running. He will not ask the next time.)' : ''}`, go());
-    } },
+  // (closed with Escape, it is asked again at once: he does not take no for an answer)
+  g.ui.choice(`${DARES[(J.d || 0) % DARES.length]}\n\n(Sukuna follows nobody. Once a day he wants to fight you, the two of you alone, until his trust in you is ${SATED_TRUST}; it is ${Math.round(trust(S, 'sukuna'))}. If he is far above you he holds himself down to ${ABOVE} levels over yours, you start fresh, and nobody is hurt for long. Win, and he trusts you ${GAIN.won} more. Lose, and he leaves your team.)`, [
+    { label: 'Fight him', threat, fn: () => { next(); duel(g, J, unit()); } },
+    ...(gojo ? [{ label: '"Gojo, would you mind?"', fn: () => { next(); g.ui.choice('"Me? I thought you\'d never ask." Gojo has his jacket off already. "He\'ll sulk. It\'s all right, he likes it."\n\n"This is not what I asked for," says Sukuna, and does not look away from him.', [{ label: 'Stand well back', fn: () => bout(g, J, 'Sent the other one to answer for them', GAIN.answer) }]); } }] : []),
   ]);
 }
 function duel(g, J, foe) {
   const S = g.S, n = S.npcs.sukuna, me = S.player, was = { hp: me.hp, mp: me.mp, sp: me.sp };
+  CH.restore(me); // (he waits until you have your breath back; it is as it was once it is over)
   g.startBattle({ enemies: [foe], title: 'Sukuna wants to see', solo: true, canFlee: false,
     facing: (grid, a) => { const y = g.camera?.yaw || 0; return faceOff(grid, a, { x: a.x - Math.sin(y) * 4, z: a.z - Math.cos(y) * 4 }); },
-    meta: { duel: true, spar: true, solo: true, lethal: false, unhurt: true, rival: true, yieldText: `The cut stops a hair from your throat. "Dead," says Sukuna. (+${GAIN.lost} trust)` },
+    meta: { duel: true, spar: true, solo: true, lethal: false, unhurt: true, rival: true, yieldText: 'The cut stops a hair from your throat. "Dead," says Sukuna. He leaves your team.' },
     onEnd: (res) => {
-      const won = res.state === 'victory', k = won ? 'won' : 'lost';
+      const won = res.state === 'victory', gojo = beside(S, 'gojo');
       J.won = S.stats?.won || 0; // (this one has its own reward)
       g.rivalWait = performance.now() + 4000;
-      remember(n, dayOf(S.t), won ? 'Beat me, when I asked for it' : 'Fought me when I asked for it', { trust: GAIN[k], aff: won ? 5 : 2 });
-      Object.assign(me, { hp: Math.max(me.hp, was.hp), mp: Math.max(me.mp, was.mp), sp: Math.max(me.sp, was.sp) }); // (it costs you nothing but your breath)
-      if (won) { J.wins = (J.wins || 0) + 1; g.journal(`You beat Sukuna. (+${GAIN.won} trust)`, true); } else J.losses = (J.losses || 0) + 1;
-      later(g, S, () => g.ui.choice(`${AFTER[k][((won ? J.wins : J.losses) - 1) % 2]}\n\n(+${GAIN[k]} trust)`, go('Walk on')));
+      remember(n, dayOf(S.t), won ? 'Beat me, when I asked for it' : 'Could not stand up to me', { trust: won ? GAIN.won : 0, aff: won ? 5 : 0 });
+      Object.assign(me, was); // (it costs you nothing but your breath)
+      if (won) { J.wins = (J.wins || 0) + 1; g.journal(`You beat Sukuna. (+${GAIN.won} trust)`, true); } else { J.losses = (J.losses || 0) + 1; walkOut(g, J); }
+      const L = AFTER[won ? 'won' : 'lost'];
+      later(g, S, () => g.ui.choice(`${L[((won ? J.wins : J.losses) - 1) % L.length]}${won ? `\n\n(+${GAIN.won} trust)` : `${gojo ? GOJO_SAYS : ''}\n\n(Sukuna has left your team, with what he is wearing. He is on the road again: find him there and ask him back, any day but today.)`}`, go('Walk on')));
     } });
+}
+// He has beaten you, and he follows nobody he can beat (#463): off your team, and back on his own road from here
+// (sim/roamers.js). He will not hear of coming back before tomorrow (sim/jujutsu.js rivalErr).
+function walkOut(g, J) {
+  const S = g.S, name = S.companions.sukuna?.name || S.npcs.sukuna.name;
+  J.leftDay = dayOf(S.t);
+  delete J.duelAt;
+  g.toRoad('sukuna', { why: 'Walked out on them: I follow nobody I can beat', sore: 0 });
+  g.journal(`${name} beat you, and has left your team.`, true);
 }
 function sated(g, J) {
   J.sated = true;

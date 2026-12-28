@@ -7,6 +7,7 @@ globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v
 const { Game } = await import('../js/game/game.js');
 const { World } = await import('../js/world/world.js');
 const R = await import('../js/game/rivals.js');
+const { takeToRoad } = await import('../js/sim/roamers.js');
 const JJ = await import('../js/sim/jujutsu.js');
 const ROAD = await import('../js/sim/roamers.js');
 const SC = await import('../js/cine/scenes/sorcerers.js');
@@ -133,7 +134,7 @@ const pick = (g, re) => { const o = g.asked.opts.find((x) => re.test(x.label)); 
 
 test('every now and then they want to fight each other; with enough trust from both, no more', () => {
   const { S, g, J } = party(); R.rivalTick(g); assert.ok(!g.asked && J().quarrelAt > S.t && J().duelAt > S.t);
-  J().duelAt = Infinity; let n = 0;
+  J().sated = true; let n = 0;
   for (let d = 0; d < 40 * 4; d++) { S.t += DAY / 4; R.rivalTick(g); if (g.asked) { n++; assert.match(g.asked.text, /want to fight each other/); pick(g, /^Keep walking/); g.asked = null; } }
   assert.ok(n >= 9 && n <= 21, `${n} times in 40 days`);
   J().quarrelAt = S.t; const was = [S.npcs.gojo.trust, S.npcs.sukuna.trust], rnd = Math.random; Math.random = () => 0; R.rivalTick(g); pick(g, /^Step between them \(30%\)|^Step between them/); Math.random = rnd; assert.deepEqual([S.npcs.gojo.trust, S.npcs.sukuna.trust], was.map((x) => x + 3));
@@ -144,22 +145,36 @@ test('every now and then they want to fight each other; with enough trust from b
   for (let d = 0; d < 80; d++) { S.t += DAY / 2; R.rivalTick(g); } assert.ok(!g.asked && J().peace);
 });
 
-test('Sukuna wants to fight you, too, until he trusts you completely', () => {
-  const { S, g, J } = party(); J(); R.rivalTick(g); J().quarrelAt = Infinity; const n = S.npcs.sukuna;
-  J().duelAt = S.t; R.rivalTick(g); assert.match(g.asked.text, /follows nobody/); assert.deepEqual(g.asked.opts.map((o) => o.label), ['Fight him', '"Gojo, would you mind?"', '"Not today." (-4 trust)']);
-  pick(g, /^Fight him/); assert.ok(g.fight.solo && g.fight.meta.spar && g.fight.meta.lethal === false && g.fight.enemies.length === 1);
+test('Sukuna wants to fight you once a day, and will not hear no; beat him and he trusts you more, until he trusts you completely (#463)', () => {
+  const { S, g, J } = party(); J(); R.rivalTick(g); J().quarrelAt = Infinity; const n = S.npcs.sukuna, day = () => Math.floor(S.t / DAY);
+  assert.equal(Math.floor(J().duelAt / DAY), day() + 1, 'the day after he joins');
+  J().duelAt = S.t + 4.5 * DAY; R.rivalTick(g); assert.equal(Math.floor(J().duelAt / DAY), day() + 1, 'a save from when he asked every few days');
+  J().duelAt = S.t; R.rivalTick(g); assert.match(g.asked.text, /follows nobody/); assert.deepEqual(g.asked.opts.map((o) => o.label), ['Fight him', '"Gojo, would you mind?"']);
+  g.asked = null; R.rivalTick(g); assert.ok(g.asked, 'closed without an answer, he asks again');
+  S.player.hp = 3; pick(g, /^Fight him/); assert.ok(g.fight.solo && !g.fight.canFlee && g.fight.meta.spar && g.fight.meta.lethal === false && g.fight.enemies.length === 1); assert.ok(S.player.hp > 3, 'he waits until you have your breath back');
   const L = CH.totalLevel(g.fight.enemies[0].ref); assert.equal(L, Math.max(10, CH.totalLevel(S.player) + R.ABOVE)); assert.equal(g.fight.enemies[0].name, 'Ryomen Sukuna');
-  g.fight.onEnd({ state: 'victory' }); assert.equal(n.trust, 10); g.fight.onEnd({ state: 'defeat' }); assert.equal(n.trust, 14); g.rivalWait = 0;
-  for (const k of [1, 2]) { J().duelAt = S.t; g.asked = null; R.rivalTick(g); pick(g, /^"Not today/); assert.equal(n.trust, 14 - 4 * k); }
-  J().duelAt = S.t; g.asked = null; R.rivalTick(g); assert.deepEqual(g.asked.opts.map((o) => o.label), ['Defend yourself'], 'turned down twice, he does not ask'); pick(g, /./);
+  g.fight.onEnd({ state: 'victory' }); assert.equal(n.trust, R.GAIN.won); assert.equal(S.player.hp, 3, 'and you are as you were'); assert.ok(S.party.includes('sukuna')); g.rivalWait = 0;
+  const T = S.t; let asked = 0; for (let h = 0; h < 10 * 24; h++) { S.t += DAY / 24; g.asked = null; R.rivalTick(g); if (g.asked) { asked++; J().d++; J().duelAt = undefined; } } assert.ok(asked >= 9 && asked <= 10, `${asked} times in 10 days`); S.t = T;
   n.trust = 99; J().duelAt = S.t; g.asked = null; R.rivalTick(g); assert.match(g.asked.text, /until his trust in you is 100/);
   n.trust = 100; g.asked = null; R.rivalTick(g); assert.match(g.asked.text, /will not ask you to fight him any more/); g.asked = null; J().duelAt = 0; for (let d = 0; d < 40; d++) { S.t += DAY; R.rivalTick(g); } assert.ok(!g.asked && J().sated);
 });
 
+test('lose to him and he leaves your team, with all he has; he can be asked back from the next day (#463)', () => {
+  const { S, g, J } = party(); R.rivalTick(g); J().quarrelAt = Infinity; const n = S.npcs.sukuna, c = S.companions.sukuna;
+  g.toRoad = (id, o) => takeToRoad(S, id, { ...o, at: { x: 300, z: 300 } });
+  S.companions.gojo.waitAt = {}; J().duelAt = S.t; R.rivalTick(g); assert.deepEqual(g.asked.opts.map((o) => o.label), ['Fight him'], 'with Gojo somewhere else'); delete S.companions.gojo.waitAt; g.asked = null; R.rivalTick(g);
+  const aff = n.aff || 0; pick(g, /^Fight him/); g.fight.onEnd({ state: 'defeat' });
+  assert.ok(!S.party.includes('sukuna') && !S.companions.sukuna && n.traveler === c && !n.inParty && n.roamer, 'on the road, as he was'); assert.equal(n.trust, 0); assert.ok((n.aff || 0) >= aff, 'no hard feelings'); assert.ok(g.log.some((l) => /has left your team/.test(l)));
+  assert.ok(S.party.includes('gojo')); g.rivalWait = 0; g.asked = null; R.rivalTick(g); assert.ok(!g.asked);
+  assert.match(JJ.rivalErr(S, 'sukuna'), /before tomorrow/); n.trust = 80; S.t += DAY; assert.equal(JJ.rivalErr(S, 'sukuna'), null); n.trust = 10; assert.match(JJ.rivalErr(S, 'sukuna'), /75/, 'and with Gojo there, the old rule');
+  // the fight that Gojo takes for you costs you nobody
+  const q = party(); R.rivalTick(q.g); q.J().quarrelAt = Infinity; q.J().duelAt = q.S.t; R.rivalTick(q.g); pick(q.g, /^"Gojo/); assert.match(q.g.asked.text, /never ask/); assert.ok(q.S.party.includes('sukuna') && q.J().duelAt > q.S.t);
+});
+
 test('a battle won beside them counts once a day, and nobody under your control warms to you', () => {
-  const { S, g, J } = party(); R.rivalTick(g); J().quarrelAt = J().duelAt = Infinity; const T = () => [S.npcs.gojo.trust, S.npcs.sukuna.trust];
+  const { S, g, J } = party(); R.rivalTick(g); J().quarrelAt = Infinity; J().sated = true; const T = () => [S.npcs.gojo.trust, S.npcs.sukuna.trust];
   S.stats.won++; R.rivalTick(g); S.stats.won++; R.rivalTick(g); assert.deepEqual(T(), [2, 2]); S.t += DAY; S.stats.won++; R.rivalTick(g); assert.deepEqual(T(), [4, 4]);
-  S.companions.sukuna.thrall = { t: 0 }; S.t += DAY; S.stats.won++; R.rivalTick(g); assert.deepEqual(T(), [6, 4]); J().duelAt = J().quarrelAt = 0; R.rivalTick(g); assert.ok(!g.asked);
+  J().sated = false; S.companions.sukuna.thrall = { t: 0 }; S.t += DAY; S.stats.won++; R.rivalTick(g); assert.deepEqual(T(), [6, 4]); J().duelAt = J().quarrelAt = 0; R.rivalTick(g); assert.ok(!g.asked);
 });
 
 test('he holds himself down to a little over your level; if his own is no higher, he is as he is', () => {

@@ -267,14 +267,14 @@ export function skillLines(A, N = null) {
 }
 
 const ALL_ILLS = ['poison', 'fester', 'burn', 'bleed', 'blind', 'slow', 'root', 'silence', 'fear', 'atk_down', 'def_down', 'mdef_down', 'mark', 'stun', 'sleep', 'charm'];
-// 'Name|spec|look' (with the kit's defaults) -> [id, ability]
+// 'Name|spec|look' (with the kit's defaults) -> [id, ability]. A skill renamed since keeps the id that saves know it by: 'k_old_name=Name|...'
 export function readSkill(line, o = {}) {
-  const [name, spec, look = ''] = line.split('|').map((x) => x.trim());
+  const [head, spec, look = ''] = line.split('|').map((x) => x.trim()), kept = /^(k_\w+)=(.+)$/.exec(head), name = kept ? kept[2] : head;
   const words = spec.split(/\s+/);
   if (words[0] === 'pet') return petSkill(name, words.slice(1), look, o);
   const k = words.shift(), kind = KIND[k];
   if (!kind) throw new Error(`kit: ${name}: no such kind "${k}"`);
-  const id = slug(name), school = o.school || 'martial';
+  const id = kept ? kept[1] : slug(name), school = o.school || 'martial';
   if (k === 'P') { const mods = passive(words, name); return [id, { name, kind, school, kit: true, mods, look, desc: '' }]; }
   const A = { name, kind, school, kit: true };
   A.target = { m: 'enemy', r: 'enemy', s: 'enemy', h: 'ally', b: 'self', p: 'self', a: 'ally', d: 'enemy', u: 'cell', g: 'cell' }[k];

@@ -139,13 +139,20 @@ Done, and deployed:
     with someone in it who can open it, and without it the domain is drawn with no shrine. Skies are painted per pixel: `noise` is one look-up in a small random
     texture, and anything that goes round the sky is taken round a circle, never by the bare angle (that leaves a line where it closes). `lean` (a phone, or Fast graphics) =
     coarse parts, fewer skulls, no mirror image, simpler sky. After changing how a domain looks, take the clash pictures again: tools/bake_domains.mjs. Tests: tests/realms.test.mjs.
-- **Domain clashes (#459).** The owner: "No, no, just no 730 [70-30]. The faster one wins the domain", after asking for a prompt "like on anime and manga".
-  When a domain is opened, a foe with one ready may answer; the faster by the Speed stat has the whole field, the slower one's is spent and fails. Rules
-  js/rpg/clash.js (mixin; the pending clash is plain data, `b.clash`), picture and prompt js/game/clashview.js, the order `{op:'clash', uid, by}` in
-  battleview.js and coopbattle.js, words js/data/domains.js, pictures tools/bake_domains.mjs → assets/domains (take them again when scenery changes).
-  Chosen here, not by the owner: a tie goes to who opened first; answering costs no turn; Auto and foes answer only when faster; a slower foe cannot open over
-  a standing domain; a warning before you open into a faster foe. Speeds at level 100 without gear: Trap Trick 77.5, Hellsing 70, Sukuna 58, Gojo 53.5.
-  Tests: tests/clash. `onw-coop-22`, HOUSE_VER 17. Checked with two players online (asked, on Auto) and on a phone.
+- **True domain clashes (#464; #459's rule, the faster one wins, is gone).** The owner: "that's not really a domain clash if one just takes over, right? ... No more of the who's
+    faster. The prompt will still happen. And then anyone who has a domain can join in ... it's gonna be your health bar, but as a second bar, used as like a domain clash health bar. So
+    whoever's health reaches zero, they're out of that clash." Rules js/rpg/clash.js: `clashFight(L, rng)` works the whole of it out at once (bars, beats, winner) from the battle's own dice;
+    the `clash` event carries every beat (`who`, `beats: [{hp, hit, surge}]`, `win`, `stood`) and js/game/clashview.js plays them. `b.clash` (who is in, who is still to be asked) is plain data;
+    the order is `{op:'clash', uid, by:[uids]}` ([] = stay out, null = judged for them). `clashOdds` plays it 160 times with dice of its own, seeded by the state, so that every game of a shared
+    fight thinks the same. Words js/data/domains.js, pictures tools/bake_domains.mjs -> assets/domains (take them again when scenery changes).
+    Chosen here, not by the owner: a clash bar starts at the HP one has then; a strike is as hard as the caster's highest power, with luck; the opener's friends may join once a foe has; friends do
+    not strike each other; whose domain stands already is in it at no cost; joining costs no turn; Auto goes in from a 40% chance. Tests: tests/clash. `onw-coop-23`.
+- **Malevolent Shrine is the name (#465).** The owner: "Sukuna's domain is called Unsealed Shrine, which is kind of weird. It should be called Malevolent Shrine." Display names must be unique, so the
+    stronger skill of the two is "Malevolent Shrine: No Barrier" (Gojo's: "Unlimited Void: No Barrier") and everything that names the domain itself asks `domainName(ab)` in js/rpg/clash.js. Ids
+    never change: a kit line may keep its old one, `k_old_id=New Name|...` (`readSkill` in js/data/kitlang.js).
+- **Sukuna's challenge, every day (#463).** The owner: "He doesn't like being a follower ... If you lose, he leaves your team"; "There should be no not today option"; "he should want to fight you every
+    day. Once a day." js/game/rivals.js (`duelDue`, `challenge`, `duel`, `walkOut`), and `rivalErr` in js/sim/jujutsu.js, which keeps him away until the next day (`S.player.jj.leftDay`). Chosen here: 5 trust
+    for a win (it was 10, every 3 to 5 days), you start fresh and are put back as you were, he takes what he wears, and Gojo can still take the fight for you.
 - **Gojo's Infinity is on every other round (#457, #458).** The owner, after a version paid for in MP ("running out of MP is never going to happen,
   like ever") and one that overloaded: "you made his infinity look like a barrier or shield. No, that's not how it works", "Infinity is active for 1
   round, then it's not active for the next round ... Every other round it's active", "Gojo can still take status effects and debuffs", "normal attacks

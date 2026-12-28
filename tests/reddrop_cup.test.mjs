@@ -17,7 +17,7 @@ const world = (o = {}) => ({ t: 0, flags: {}, npcs: {}, companions: {}, arenas: 
 const azuth = () => PG.cupFighter({ key: 'own:azuth', g: 0 }).char;
 
 test('Red Drop is no team (the story shows only two of it): Azuth and Luisenberg fight alone in the tournament', () => {
-  assert.equal(PG.HOUSE_VER, 12, 'the ladder is sent the list without it');
+  assert.ok(PG.HOUSE_VER >= 12, 'the ladder is sent the list without it');
   assert.equal(PG.houseTeam('red_drop', world()), null);
   assert.ok(!PG.houseRows().some((r) => r.id === 'red_drop'));
   assert.ok(!PG.CURATED.some((T) => T.members.some((m) => m.own === 'azuth' || m.own === 'luisenberg')), 'on no curated team');

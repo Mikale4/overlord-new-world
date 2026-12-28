@@ -83,7 +83,7 @@ export const Revenant = {
       case 'into': return this.has(u, 'dimlock') ? 'Space is locked' : null;
       case 'eclipse': return u.ecl ? 'Already changed' : null;
       case 'gate': return this.hsLoose(u) >= WRETCHES.most ? 'Too many summons' : null;
-      case 'purgatory': return this.hsDom ? 'Purgatory is here already' : null;
+      case 'purgatory': return this.hsDom?.side === u.side ? 'Purgatory is here already' : null;
     }
     return null;
   },
@@ -315,6 +315,7 @@ export const Revenant = {
     return z;
   },
   hsOpen(u, ab) {
+    if (this.hsDom) this.hsDomEnd('One Purgatory swallows the other.');
     if (this.tkDom) this.tkDomEnd('The Wonder Garden burns at the edges, curls up like paper and is gone.');
     if (this.jjDom) this.jjEnd();
     this.hsDom = { uid: u.uid, side: u.side, from: this.round, last: this.round, lvl: u.lvl };
@@ -454,7 +455,7 @@ export const Revenant = {
         return this.summonWorth(u, A, C, tx, tz) * 0.65 - Math.max(0, f - 1) * 1.5 - Math.max(0, 3 - g) * 2 - cost;
       }
       case 'purgatory': {
-        if (this.hsDom) return 0;
+        if (this.hsDom?.side === u.side) return 0;
         const deadly = foes.length + C.friends.length;
         let v = foes.reduce((s, f) => s + this.dps(f) * 0.18 * PG.rounds + (f.s.regen ? f.maxHp * f.s.regen * PG.rounds * 0.5 : 0), 0) + deadly * 4 + (u.ecl ? 0 : u.maxHp * PG.up * 0.5 * clamp(1.4 - C.hpF, 0.4, 1.2));
         const A = { ...blow, kind: 'summon', summon: { id: 'purgatory_wretch', n: 2, turns: PG.turns, of: PG.of } };

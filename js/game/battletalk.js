@@ -18,7 +18,7 @@ const MUTE = new Set(['sleep', 'stun', 'frozen', 'silence', 'charm', 'possessed'
 // how often each is heard: [chance, matters (heard whatever was said lately)]
 const HOW = {
   out: [0.8, 1], mate: [0.7, 1], start: [0.8, 1], hurt: [0.14], hard: [0.5], low: [0.8, 1], close: [1, 1], dodge: [0.12], block: [0.14], crit: [0.25], kill: [0.28], bigkill: [1, 1], dying: [0.7, 1],
-  fallen: [0.9, 1], worry: [0.6, 1], back: [1, 1], raise: [0.7, 1], thanks: [0.4], last: [1, 1], big: [0.55, 1], win: [1, 1],
+  domwon: [1, 1], domlost: [1, 1], fallen: [0.9, 1], worry: [0.6, 1], back: [1, 1], raise: [0.7, 1], thanks: [0.4], last: [1, 1], big: [0.55, 1], win: [1, 1],
 };
 
 // A fight nobody dies of: the arena, a match watched or played, a sparring match, a duel to the first to yield.
@@ -73,7 +73,7 @@ export function pairId(u) {
 }
 // how often each moment sets them off: [chance, matters (however lately they spoke)]
 const DUET = {
-  start: [1, 1], kill: [0.5], steal: [0.85, 1], hurt: [0.5], low: [0.9, 1], stop: [0.3], fall: [0.6], back: [0.4], dom: [1, 1], wheel: [1, 1], big: [0.7, 1], oops: [0.9, 1], down: [1, 1], out: [1, 1],
+  start: [1, 1], kill: [0.5], steal: [0.85, 1], hurt: [0.5], low: [0.9, 1], stop: [0.3], fall: [0.6], back: [0.4], dom: [1, 1], clash: [1, 1], wheel: [1, 1], big: [0.7, 1], oops: [0.9, 1], down: [1, 1], out: [1, 1],
 };
 const PURPLE = /^k_(hollow|unrestricted)_purple$/, SEVER = /^k_(world_cutting_slash|sever_space)$/;
 
@@ -171,7 +171,8 @@ export class BattleTalk {
       if (e.back) return X('back');
       return D.foes && e.src !== D.sukuna.uid ? null : X('stop');
     }
-    if (e.type === 'phase' && e.dom === 'open') return X('dom', K, { delay: 0.6 });
+    if (e.type === 'clash') return pairId(this.unit(e.by)) ? X('clash', (e.win === e.uid) === (id === 'gojo') ? 'G' : 'S', { delay: 0.6 }) : null;
+    if (e.type === 'phase' && e.dom === 'open') return this.clashed ? null : X('dom', K, { delay: 0.6 }); // (won from another's: that was the word on it)
     if (e.type === 'act') {
       if (e.ability === 'k_mahoraga') return X('wheel', '', { delay: 1.6 });
       if ((PURPLE.test(e.ability) || SEVER.test(e.ability)) && (e.gather || !this.did.has('big' + K))) { this.did.add('big' + K); return X('big', K, { delay: 0.3 }); }
@@ -181,6 +182,7 @@ export class BattleTalk {
   // One event of the battle, as it is shown. Returns what is said ([] mostly): { uid, line, moment, delay (seconds) }.
   hear(e) {
     if (this.o.mode() === 'Off' || !e) return [];
+    if (e.type === 'clash') this.clashed = 2; else if (e.type === 'act' && this.clashed) this.clashed--; // (the domain that won, the next thing done, needs no line of its own)
     if (this.duo()) {
       if (e.type === 'act') { this.n++; this.act = e; this.actLines = 0; }
       const said = !this.did.has('start') && (e.type === 'act' || e.type === 'move') ? (this.did.add('start'), this.exchange('start', '', { snap: e.snap || null })) : this.duet(e);
@@ -196,7 +198,12 @@ export class BattleTalk {
     }
     if (!u && e.type !== 'end') return out;
     switch (e.type) {
-      case 'act': if (e.ability !== 'attack' && !e.gather && bigSkill(ABILITIES[e.ability])) put(this.say(u, 'big', { snap })); break;
+      case 'clash': { // domain against domain (rpg/clash.js): the one whose stands, then the other
+        const by = this.unit(e.by), won = e.win === e.uid ? u : by, lost = won === u ? by : u;
+        put(this.say(won, 'domwon', { snap, who: lost, delay: 0.5 })); put(this.say(lost, 'domlost', { snap, who: won, delay: out.length ? 2.6 : 0.5 }));
+        break;
+      }
+      case 'act': if (!this.clashed && e.ability !== 'attack' && !e.gather && bigSkill(ABILITIES[e.ability])) put(this.say(u, 'big', { snap })); break;
       case 'damage': {
         const src = e.src && e.src !== e.uid ? this.unit(e.src) : null, foe = src && src.side !== u.side, now = S?.hp ?? u.hp, was = Math.min(max, now + (e.amount || 0));
         if (e.kill) {

@@ -459,6 +459,7 @@ export const Trickery = {
         return;
       }
       case 'wonder': {
+        if (this.tkDom) this.tkDomEnd('The other garden folds itself up, flower by flower, and is put away.');
         if (this.hsDom) this.hsDomEnd('Flowers come up through the ash, and the red moon turns out to have been painted on. (Purgatory ends)');
         if (this.jjDom) this.jjEnd();
         this.tkDom = { uid: u.uid, side: u.side, from: this.round, dodge: true };
@@ -1043,7 +1044,7 @@ export const Trickery = {
       case 'wonder': {
         // her domain: every foe slowed for 5 rounds past resisting, her friends mended and harder to hit,
         // and she slips about the field and sends cards after her blows
-        if (this.tkDom || (this.hsDom && this.hsDom.side === u.side)) return 0;
+        if (this.tkDom?.side === u.side || (this.hsDom && this.hsDom.side === u.side)) return 0;
         const fs = C.foes.filter((f) => !f.stowed);
         if (!fs.length) return 0;
         const A = { ...ab, tk: null, kind: 'spell', target: 'enemy', power: WL.cardPower, base: WL.cardBase, aoe: 0, dtype: 'arcane' };

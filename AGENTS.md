@@ -127,6 +127,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Domain clashes (#459).** The owner: "No, no, just no 730 [70-30]. The faster one wins the domain", after asking for a prompt "like on anime and manga".
+  When a domain is opened, a foe with one ready may answer; the faster by the Speed stat has the whole field, the slower one's is spent and fails. Rules
+  js/rpg/clash.js (mixin; the pending clash is plain data, `b.clash`), picture and prompt js/game/clashview.js, the order `{op:'clash', uid, by}` in
+  battleview.js and coopbattle.js, words js/data/domains.js, pictures tools/bake_domains.mjs → assets/domains (take them again when scenery changes).
+  Chosen here, not by the owner: a tie goes to who opened first; answering costs no turn; Auto and foes answer only when faster; a slower foe cannot open over
+  a standing domain; a warning before you open into a faster foe. Speeds at level 100 without gear: Trap Trick 77.5, Hellsing 70, Sukuna 58, Gojo 53.5.
+  Tests: tests/clash. `onw-coop-22`, HOUSE_VER 17. Checked with two players online (asked, on Auto) and on a phone.
 - **Gojo's Infinity is on every other round (#457, #458).** The owner, after a version paid for in MP ("running out of MP is never going to happen,
   like ever") and one that overloaded: "you made his infinity look like a barrier or shield. No, that's not how it works", "Infinity is active for 1
   round, then it's not active for the next round ... Every other round it's active", "Gojo can still take status effects and debuffs", "normal attacks

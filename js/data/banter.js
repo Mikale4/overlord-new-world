@@ -206,6 +206,9 @@ export const AGAINST = book({
   bigG: ['G: Stay right there. This takes everything I\'ve got. | S: Then show me everything.', '! S: At last. The purple one. | G: Say goodbye to the hedge!'],
   domG: ['! G: Welcome to my head. | S: It is as empty as I thought.', '~ G: Come on in! | S: I know the way.'],
   domS: ['! S: Kneel, sorcerer. | G: My knees don\'t do that.', '~ S: You know the house. | G: I love what you do with bones.'],
+  // (domain against domain: whose stood)
+  clashG: ['! G: Too slow! | S: Come close, and say that again.', '! S: Mine was the better one. | G: Mine was the FIRST one!', '~ G: Beat you to it! | S: Once.', '~ S: You have been practising. | G: Every morning! Well. Some mornings.'],
+  clashS: ['! G: Hey! I was opening that! | S: And I was quicker.', '! S: You talk before you act. It costs you. | G: Okay. That one stung.', '~ G: You didn\'t even blink. | S: You blinked for both of us.', '~ S: Slow, sorcerer. | G: I was being polite!'],
   wheel: ['! G: That\'s two against one! | S: He is my shadow. It is one.', '~ G: You brought a FRIEND! | S: Do not call him that.'],
   outG: ['! S: Cut down to size, at last. | G: Ow. Okay. Best of three?', '~ S: Mine, today. | G: Yours, today. Help me up? | S: No.', '! S: Lie there. It suits you. | G: The sky\'s nice from here, actually.'],
   outS: ['! G: And that\'s one for me! | S: Again. | G: Sit down first. You\'re leaking.', '~ G: Mine today! | S: Enjoy it. It is a short day.', '! G: Class dismissed! | S: I shall eat you. | G: He\'s fine, everybody!'],

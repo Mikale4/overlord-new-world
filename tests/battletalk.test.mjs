@@ -1,7 +1,7 @@
 // Who speaks up in a fight, and when (js/game/battletalk.js, js/data/battlelines.js)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MOMENTS, COMMON, TRAIT_LINES, OWN, KIND, NOISE, SILENT, VOICE } from '../js/data/battlelines.js';
+import { MOMENTS, DOMAIN_MOMENTS, COMMON, TRAIT_LINES, OWN, KIND, NOISE, SILENT, VOICE } from '../js/data/battlelines.js';
 import { BattleTalk, isBout, voiceOf, linesFor, callName, TALK_MODES } from '../js/game/battletalk.js';
 import { battleFxOptions } from '../js/game/battlecine.js';
 import { MONSTERS } from '../js/data/monsters.js';
@@ -17,7 +17,7 @@ test('every person of the story and every guest has words for every moment; peop
   for (const m of MOMENTS) assert.ok(COMMON[m]?.length >= 4, `common ${m}`);
   for (const [id, V] of Object.entries(OWN)) for (const m of MOMENTS) assert.ok(V[m]?.length, `${id} has nothing to say at ${m}`);
   for (const T of [COMMON, ...Object.values(TRAIT_LINES), ...Object.values(OWN), ...Object.values(KIND), ...Object.values(NOISE)]) for (const [m, L] of Object.entries(T)) {
-    assert.ok(MOMENTS.includes(m), m);
+    assert.ok(MOMENTS.includes(m) || (DOMAIN_MOMENTS.includes(m) && ['trap_trick', 'hellsing', 'gojo', 'sukuna'].some((id) => OWN[id] === T)), m);
     for (const l of L) { assert.ok(l && l.length <= 90, l); assert.ok(!/[{}]/.test(l.replaceAll('{who}', '').replaceAll('{you}', '')), l); }
   }
   for (const t of Object.keys(TRAIT_LINES)) assert.ok(PERSONA[t], t);

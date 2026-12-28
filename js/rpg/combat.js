@@ -22,6 +22,7 @@ import { SuperCast } from './supercast.js';
 import { Arts } from './arts.js';
 import { Knacks } from './knacks.js';
 import { Infinite, infinityOf } from './infinity.js';
+import { Clash, domainOf } from './clash.js';
 import { setMaker } from './latemon.js';
 import { talentOf, talentsOf, practiceBonus, fallenHost } from '../data/unique.js';
 import { BREAKS } from '../data/spiritualist.js';
@@ -433,6 +434,7 @@ export class Battle {
   readyNow(but = []) { return this.alive().filter((u) => u.ct >= 100 && !u.prop && !but.includes(u.uid)).sort((a, b) => (b.ocNow ? 1 : 0) - (a.ocNow ? 1 : 0) || b.ct - a.ct); }
   next() {
     if (this.state !== 'active') return null;
+    if (this.clash) { this.clashAnswer(null); if (this.state !== 'active') return null; } // (nobody was there to be asked: judged for them)
     // turns taken together (a fight between players' games: openTogether) still open: the first of them
     if (this.open?.length) {
       const left = this.openUnits();
@@ -1003,6 +1005,7 @@ export class Battle {
     // what is in hand: a person's, or a monster in your service's (game.js monsterAlly), not a wild monster's
     const need = (u.kind === 'char' || u.handsCheck) && !u.mimic?.any?.includes(id) && this.gearNeeds(u, ab.requires); // (a borrowed shape's hands hold what it holds)
     if (need) return need;
+    if (domainOf(ab)) { const w = this.clashWhy(u); if (w) return w; } // a faster foe's domain stands (rpg/clash.js)
     if (ab.hs || ab.form) { const w = this.hsWhy(u, ab); if (w) return w; } // Hellsing's own (rpg/revenant.js)
     if (ab.tk) { const w = this.tkWhy(u, ab); if (w) return w; } // her cards: the right one in hand (rpg/trickery.js)
     if (ab.target === 'corpse' && !this.corpses.length) return 'No corpses';
@@ -1171,7 +1174,20 @@ export class Battle {
   // An action, and then the counter-attacks it draws (counterBlow): once it is over, each one it struck at, landed or
   // dodged, has one chance to answer, however many blows or casts it took (Sixfold Slash, Twin Magic) and however many
   // it caught (an area spell answers from everyone in it who can reach the caster).
-  act(u, id, tx, tz, opts = {}) { return this.withCounters(u, ABILITIES[id], () => this.knAct(u, id, tx, tz, opts, () => this.actNow(u, id, tx, tz, opts))); } // (knAct: what the skill does if something is so, rpg/knacks.js)
+  act(u, id, tx, tz, opts = {}) {
+    if (!opts.free && !opts.clash && domainOf(ABILITIES[id])) { const r = this.clashAt(u, id, tx, tz, opts); if (r !== undefined) return r; } // a domain: a foe with one of their own may answer (rpg/clash.js)
+    return this.withCounters(u, ABILITIES[id], () => this.knAct(u, id, tx, tz, opts, () => this.actNow(u, id, tx, tz, opts))); // (knAct: what the skill does if something is so, rpg/knacks.js)
+  }
+  // what using it takes: MP, SP, the wait before the next, a use of it
+  payFor(u, id, ab) {
+    u.mp -= ab.mp || 0; u.sp -= ab.sp || 0;
+    if (ab.cdRounds) { u.cds[id] = ab.cd; (u.cdFrom ||= {})[id] = this.round; } // waits by the battle's rounds, not its user's turns
+    else if (ab.cd) u.cds[id] = ab.cd + 1 - encoreCut(u, ab);
+    if (ab.uses) u.uses[id] = (u.uses[id] || 0) + 1;
+    if (ab.superTier && u.kind === 'monster') { u.superCast = (u.superCast || 0) + 1; u.superAt = this.round; }
+    if (u.knFree && id !== 'attack' && ((ab.mp || 0) || (ab.sp || 0))) { u.knFree = false; u.mp = Math.min(u.maxMp, u.mp + (ab.mp || 0)); u.sp = Math.min(u.maxSp, u.sp + (ab.sp || 0)); } // (rpg/knacks.js: the next one is free)
+    if (ab.hpCost || u.s.art) this.arPay(u, id, ab); // a price in blood; a skill that comes free, or ready again (rpg/arts.js)
+  }
   withCounters(u, ab, fn) {
     const outer = this.ctrQ, q = this.ctrQ = { by: u, list: [] };
     let r;
@@ -1198,13 +1214,7 @@ export class Battle {
     if (!opts.free) {
       const cells = this.targetCells(u, id);
       if (!cells.some(([x, z]) => x === tx && z === tz)) return false;
-      u.mp -= ab.mp || 0; u.sp -= ab.sp || 0;
-      if (ab.cdRounds) { u.cds[id] = ab.cd; (u.cdFrom ||= {})[id] = this.round; } // waits by the battle's rounds, not its user's turns
-      else if (ab.cd) u.cds[id] = ab.cd + 1 - encoreCut(u, ab);
-      if (ab.uses) u.uses[id] = (u.uses[id] || 0) + 1;
-      if (ab.superTier && u.kind === 'monster') { u.superCast = (u.superCast || 0) + 1; u.superAt = this.round; }
-      if (u.knFree && id !== 'attack' && ((ab.mp || 0) || (ab.sp || 0))) { u.knFree = false; u.mp = Math.min(u.maxMp, u.mp + (ab.mp || 0)); u.sp = Math.min(u.maxSp, u.sp + (ab.sp || 0)); } // (rpg/knacks.js: the next one is free)
-      if (ab.hpCost || u.s.art) this.arPay(u, id, ab); // a price in blood; a skill that comes free, or ready again (rpg/arts.js)
+      this.payFor(u, id, ab);
     }
     if (!ab.quick) u.acted = true; // metamagic is part of the casting: it leaves you your action for the spell
     // Centuries of Practice (an elf's): every use of a skill or spell counts toward its mastery
@@ -2599,7 +2609,7 @@ export class Battle {
   }
 }
 
-Object.assign(Battle.prototype, BattleAI, Worship, Racial, BossRules, Trickery, Revenant, TombArts, SuperCast, Arts, Knacks, Infinite, TWO_HANDS, { mkMonster: unitFromMonster, mkChar: unitFromChar });
+Object.assign(Battle.prototype, BattleAI, Worship, Racial, BossRules, Trickery, Revenant, TombArts, SuperCast, Arts, Knacks, Infinite, Clash, TWO_HANDS, { mkMonster: unitFromMonster, mkChar: unitFromChar });
 
 // Build a battle grid from the voxel world around (cx, cz) at height near ny.
 export function gridFromWorld(world, cx, cz, ny, w = 13, h = 11, isBlockSolid) {

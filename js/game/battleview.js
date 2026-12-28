@@ -38,6 +38,8 @@ import { hashStr } from '../core/math.js';
 import { isGun, LONG_GUNS, NEW_GUNS } from '../data/guns.js';
 import { shotOf, take, mouth, fire } from '../render/shots.js';
 import { held } from '../cine/techniques.js';
+import { ClashView } from './clashview.js';
+import { domainOf } from '../rpg/clash.js';
 import { easyShare } from '../sim/jujutsu.js';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -117,6 +119,7 @@ export class BattleView {
     this.watch = battle.meta?.spectate || null; this.skip = false; this.skipStuck = false;
     this.watchN = this.watch?.live?.n || this.watch?.n || battle.units.filter((u) => /_[ab]$/.test(u.uid)).length;
     this.inFlight = null; this.shownTurn = null; this.kept = null;
+    this.clashV = new ClashView(this); this.clashOpen = false; battle.manual = () => !this.auto && !this.skip; // (a domain answered with a domain, rpg/clash.js: who is asked, and who is judged for)
     this.busy = false; this.sel = null; this.pending = null; this.over = false; this.cur = null; this.inspect = null; this.hover = null; this.preview = null; this.disp = null; this.dispSig = null; this.playing = 0;
     this.clock = 0; this.waits = []; this.tweens = []; this.freezeT = 0; this.slowT = 0; this.slowK = 1; this.shakeA = 0; this.punch = 0;
     this.lunged = []; this.actCtx = null; this.shot = null;
@@ -265,6 +268,7 @@ export class BattleView {
     return model;
   }
   end() {
+    this.clashV?.end(); this.clashOpen = false; if (this.b) this.b.manual = null;
     this.wonder.end(); for(const d of Object.values(this.worlds)) d.end(); this.spec?.dispose();
     this.cine.end(); const cam = this.r.camera; if (this.cine.fov0 && cam.fov !== this.cine.fov0) { cam.fov = this.cine.fov0; cam.updateProjectionMatrix(); }
     this.r.setLeafCut(null);
@@ -288,6 +292,7 @@ export class BattleView {
     const b = this.b;
     while (b && b.state === 'active' && this.b === b) {
       if (this.watch && this.watch.bell !== false && b.turn >= BELL * this.watchN) break; // the bell: the judges decide (rpg/arena.js simulate)
+      if (b.clash && this.askClash(b)) return; // a domain opened, and someone here to be asked whether to answer it
       if (b.meta?.spare && this.spareAsk(b)) return; // the last one standing offers something for his life (game/treasury.js)
       // skipping: the turns run with no pauses, a slice of time at a go, then the page is let breathe and the field
       // drawn as it stands, so a long fight races to its end on screen instead of freezing the game
@@ -328,6 +333,37 @@ export class BattleView {
       await this.play(b.events.splice(0));
     }
     if (this.b === b) this.finish();
+  }
+  // A foe opens a domain and one of yours has one to answer it with (rpg/clash.js: the battle waits with b.clash set):
+  // you are asked, whatever turn it is. On Auto the answer is judged for you; in a fight between players' games it is
+  // an order like any other, sent by whoever's it is to give, and the rest wait for it. True while it waits.
+  askClash(b) {
+    const L = b.clashAsked(), K = b.clash, o = b.units.find((u) => u.uid === K.uid);
+    if (!L.length || !o) { b.clashAnswer(null); return false; }
+    this.clashOpen = true; this.busy = true; this.mode = 'clash'; this.sel = null; this.pending = null;
+    this.clearTiles(); this.fc.classList.add('hidden');
+    if (b.cur) this.cur = b.cur;
+    this.waitingOrder = !!b.shared && !this.mine(L[0]);
+    if (this.waitingOrder) { this.renderUI(); this.g.coop?.battle?.pump(); return true; }
+    const q = this.clashQ = {}, send = (by) => { if (this.b === b && b.clash === K && this.clashQ === q) this.orderClash(b, L[0], by); }; // (q: this question, and not another asked since)
+    if (this.auto || this.skip) { send(null); return true; }
+    this.renderUI();
+    const A = ABILITIES[K.id], sp = (u) => Math.round(b.speedOf(u) * 10) / 10;
+    const by = L.map((u) => {
+      const id = b.clashReady(u), ab = ABILITIES[id], a = sp(u), z = sp(o), ok = b.clashFaster(u, o);
+      return id && { u, ab, id, world: domainOf(ab), speed: a, bad: !ok, note: ok ? `<b>${esc(u.name)} is faster</b> (speed ${a} against ${z}). ${esc(ab.name)} would take the whole field, and ${esc(A.name)} would fail.`
+        : `<b>${esc(u.name)} is ${a === z ? 'no faster' : 'slower'}</b> (speed ${a} against ${z}). ${esc(ab.name)} would fail, and ${esc(A.name)} would open anyway.` };
+    }).filter(Boolean).sort((x, y) => x.bad - y.bad);
+    if (!by.length) { send(''); return true; }
+    this.clashV.ask({ who: o, ab: A, world: domainOf(A), speed: sp(o), by }).then((k) => { if (k === '') this.clashV.end(); send(k); });
+    return true;
+  }
+  orderClash(b, u, by) {
+    const cmd = { op: 'clash', uid: u.uid, by };
+    this.clashOpen = false;
+    if (!b.shared) { this.applyOrder(cmd, true); return; }
+    this.clashOpen = true; this.waitingOrder = true; this.inFlight = u.uid;
+    this.g.coop.battle.order(b, cmd);
   }
   // b.meta.spare { uid, title, text, yes, no, end }: once everyone else on his side is down and he still stands, the
   // fight stops and he makes his offer (game/treasury.js: Pandora's Actor). Spare him and the fight is won and over;
@@ -467,6 +503,7 @@ export class BattleView {
     if (!this.b || this.b !== b) return;
     this.busy = false;
     if (b.state !== 'active') { this.finish(); return; }
+    if (b.clash && this.askClash(b)) return; // a domain of yours, and another player asked whether to answer it
     if (b.shared && b.gone?.includes(this.g.coop?.meKey)) { this.leaveShared('fled'); return; }
     if (!u.alive || b.cur !== u) { this.advance(); return; }
     if (u.acted && !b.canMove(u) && !this.keepsKneeling(u)) { b.endTurn(u); await this.play(b.events.splice(0)); if(this.b===b) this.advance(); return; }
@@ -496,6 +533,19 @@ export class BattleView {
   async applyOrder(cmd, mine) {
     const b = this.b, u = cmd.uid && this.unit(cmd.uid);
     if (!b || !u || b.state !== 'active') return;
+    if (cmd.op === 'clash') { // (by: whose domain answers, '' to let it open, null: judged for them)
+      this.clashOpen = false; this.waitingOrder = false; this.busy = true; this.mode = 'idle'; this.clashQ = null;
+      if (this.clashV.asking) this.clashV.close();
+      if (!cmd.by) this.clashV.end();
+      b.clashAnswer(cmd.auto ? null : cmd.by ?? null);
+      this.renderUI();
+      await this.play(b.events.splice(0));
+      if (this.b !== b) return;
+      this.busy = false;
+      const t = b.cur; // the turn it broke into goes on, if somebody is choosing for it
+      if (b.state === 'active' && !b.clash && t?.alive && t.controlled && !b.charmed(t)) { this.cur = t; await this.afterAction(); } else this.advance();
+      return;
+    }
     // (turns taken together) another player's order, played while you were choosing for your own: kept, to go back to
     const own = this.cur;
     if (own && own !== u && this.mine(own) && b.isOpen(own) && ['target', 'charge', 'items'].includes(this.mode)) this.kept = { uid: own.uid, mode: this.mode, sel: this.sel };
@@ -879,6 +929,8 @@ export class BattleView {
         if (!charge) { this.sel = { ab }; this.mode = 'charge'; this.pending = null; this.fc.classList.add('hidden'); this.clearTiles(true); this.renderUI(); return; }
         if (!this.b.worshipCharges(u, ab).find((c) => c.n === charge)?.ok) { this.toast('Not enough MP'); return; }
       }
+      const n = domainOf(A) && this.b.clashNote(u, ab);
+      if (n?.bad && this.sureOf !== u.uid + ab + this.b.turn) { this.sureClash(u, ab, n); return; }
       if (A.target === 'self') { this.order({ op: 'act', uid: u.uid, id: ab, x: u.x, z: u.z, ...(charge ? { charge } : {}) }); return; }
     }
     this.sel = { ab, item, charge };
@@ -888,6 +940,20 @@ export class BattleView {
     if (!cells.length) { this.toast('No valid targets in range. Move closer first.'); this.cancel(); return; }
     if (cells.length === 1 && !this.touch) { this.hoverKey = null; this.onHover(cells[0]); }
     this.renderUI();
+  }
+  // A domain a faster foe can answer with their own: said before it is spent
+  sureClash(u, ab, n) {
+    const b = this.b, turn = b.turn;
+    const el = document.createElement('div'); el.className = 'bt-parley';
+    el.innerHTML = `<div class="bt-parley-in"><h3>${esc(ABILITIES[ab].name)}</h3><p>${esc(n.text)}</p><div class="bt-parley-b"><button class="btn primary" data-k="no">Not now</button><button class="btn" data-k="go">Open it anyway</button></div></div>`;
+    this.root.appendChild(el); this.sfx('alert');
+    el.addEventListener('click', (ev) => {
+      const k = ev.target.closest('button')?.dataset.k;
+      if (!k && ev.target !== el) return;
+      el.remove();
+      if (k !== 'go' || this.b !== b || b.turn !== turn || this.cur !== u) return;
+      this.sureOf = u.uid + ab + turn; this.choose(ab);
+    });
   }
   cancel() {
     if (!this.cur || this.busy || this.over) return;
@@ -965,6 +1031,7 @@ export class BattleView {
   async play(events) {
     this.playing = (this.playing || 0) + 1;
     try { await this.playEvents(events); } finally { this.playing--; }
+    if (!this.playing) this.clashV?.leave();
     if (this.b && !this.playing) this.disp = this.b.snap(); // caught up: shown = actual
     if (this.b && !this.skip) this.renderUI();
   }
@@ -1071,6 +1138,7 @@ export class BattleView {
       case 'ramp': this.sfx('alert'); this.banner(`All damage +${e.pct}%`, 'The fight drags on', 'ramp'); this.renderUI(); await this.wait(0.5); break;
       // a guardian's own words, and the turns of its fight (rpg/bossrules.js)
       case 'say': if (m) this.speak(m, e.line); await this.wait(0.35); break;
+      case 'clash': this.hush = true; try { await this.clashV.show(e); } finally { this.hush = false; } break; // domain against domain (game/clashview.js)
       case 'phase': if (e.shown || (e.dom === 'open' && await this.openWorld(e))) break;
         this.sfx('alert'); this.banner(e.title, e.sub || '', 'turn'); this.syncGround(); await this.wait(0.45); break;
       case 'react': await this.onReact(e, m); break;
@@ -1170,7 +1238,9 @@ export class BattleView {
     if (this.domain !== D && this.domain.on) await this.domain.close();
     this.domain = D; this.sfx('alert');
     this.hush = true; // (nobody talks over it)
-    try { if (!(await D.open(e.uid, e.title))) return false; } finally { this.hush = false; }
+    const over = this.clashV.el; // (won from another domain: the picture of that lies over it until the new world stands)
+    if (over) { const see = () => { if (this.clashV.el !== over) return; if (D.on) this.clashV.leave(); else requestAnimationFrame(see); }; see(); }
+    try { if (!(await D.open(e.uid, e.title))) return false; } finally { this.hush = false; this.clashV.leave(); }
     this.syncGround();
     return true;
   }
@@ -1194,6 +1264,7 @@ export class BattleView {
     // scene for the skill's name)
     const dom = ab.domain && out.find((x) => x.type === 'phase' && x.dom === 'open' && !x.shown);
     if (dom && await this.openWorld(dom)) { dom.shown = true; for (const x of out.slice(0, out.indexOf(dom))) if (x.dom === 'close') x.shown = true; } // (what stood there before is gone with it)
+    if (!dom && this.clashV.el && domainOf(ab)) return; // (it has just been seen to win: straight on to the world itself)
     const moment = dom?.shown ? null : this.cine.plan(e, out);
     if (moment && this.cine.shot?.kind === 'big') { if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z); const own = tm === m || ab.target === 'self'; await (this.spec.on() ? this.spec.gather(u, m, e.ability, ab, own) : this.gatherFx(u, m, ab, own)); this.cine.release(); }
     if (e.react) this.callout(m, e.react === 'zoc' ? 'Free strike' : e.react === 'counter' ? 'Counter' : e.react === 'ward' ? 'Kept off' : 'Overwatch', 'react');
@@ -1919,11 +1990,13 @@ export class BattleView {
     }
     const actions = u && this.mine(u) && !this.auto && !this.over && b.state === 'active' && !this.busy ? this.panelHTML(u) : '';
     const W = this.watch;
+    const asked = this.clashOpen && b.clash ? b.clashAsked()[0] : null; // (a domain, and who may answer it)
     const theirs = b.shared && u?.controlled && !this.mine(u) && u.owner ? this.g.coop?.nameOf(u.owner) : null;
     // turns taken together (co-op): the others choosing now, at the same time as you (or as each other)
     const together = b.shared && b.open?.length > 1 ? [...new Set(b.openUnits().filter((w) => !this.mine(w)).map((w) => this.g.coop?.nameOf?.(w.owner) || w.name))] : [];
     const withNote = actions && together.length ? `<div class="bt-together" title="Your turns came back to back: you both choose now, and each order is played as it is given">${icon('users')} Choosing at the same time as ${together.map(esc).join(' and ')}</div>` : '';
     const acting = this.skip && !this.over ? `<div class="bt-acting skipping">${icon('next')} Skipping to the end…</div>`
+      : asked && !this.over ? `<div class="bt-acting">${esc((b.shared && asked.owner && this.g.coop?.nameOf?.(asked.owner)) || asked.name)} may answer the domain…</div>`
       : !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${together.length > 1 ? `${together.map(esc).join(' and ')} are deciding at the same time…` : theirs ? (u.name === theirs ? `${esc(theirs)} is deciding…` : `${esc(theirs)} is deciding for ${esc(u.name)}…`) : `${esc(u.name)} is acting…`}${W?.note ? ` <small>${esc(W.note)}</small>` : ''}</div>` : '';
     // the round, always in view at the head of the turn order (a bout with a bell counts to it)
     const bell = W && W.bell !== false, rn = bell ? Math.min(BELL, this.roundNow()) : this.roundNow();
@@ -2164,6 +2237,7 @@ export class BattleView {
     for (const tw of this.tweens.splice(0)) { tw.fn(1); tw.res(); }
     for (const w of this.waits.splice(0)) w.res();
     this.clearTiles(); this.fc.classList.add('hidden');
+    if (this.clashV.asking) this.clashV.close();
     this.mode = 'idle'; this.sel = null; this.pending = null; this.preview = null;
     if (yours) this.log(`<i>Skipped in round ${this.skipAt}: Auto fights the rest out.</i>`);
     this.renderUI();
@@ -2204,7 +2278,7 @@ export class BattleView {
   cmd(c) {
     if (c === 'speed') { this.speed = SPEEDS[(SPEEDS.indexOf(this.speed) + 1) % SPEEDS.length]; this.renderUI(); return; }
     if (c === 'skip') { if (this.pvpSkip()) this.g.coop.pvp.skipPress(); else this.startSkip(); return; }
-    if (c === 'autoall') { if (this.skip || (this.watch && !this.watch.play)) return; this.auto = !this.auto; this.renderUI(); if (this.auto && this.mine(this.cur) && !this.busy) this.autoTurn(); return; }
+    if (c === 'autoall') { if (this.skip || (this.watch && !this.watch.play)) return; this.auto = !this.auto; this.renderUI(); if (this.auto && this.clashV.asking) this.clashV.close(); else if (this.auto && this.mine(this.cur) && !this.busy) this.autoTurn(); return; }
     if (c === 'log') { this.showLog = !this.showLog; this.renderUI(); this.logEl.scrollTop = this.logEl.scrollHeight; return; }
     if (c === 'leave') { if (this.b?.coop?.watch) this.leaveShared('watch'); else if (this.watch?.live || this.watch?.practice) this.leaveLive(); return; }
     if (c === 'takeover' || (this.ownerAuto && c !== 'autoall')) { this.takeBack(); if (c === 'takeover') return; }

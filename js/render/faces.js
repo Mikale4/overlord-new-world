@@ -24,14 +24,15 @@ export function addFace(canvas, make, seed = '', o = {}) {
     return true;
   }
   if (!R && !begin()) return false;
-  const px = o.big ? BIG : PX;
+  const px = o.px || (o.big ? BIG : PX);
+  if (px > R.size) { R.size = px; R.gl.setSize(px, px, false); } // (one asked for larger than that, o.px: the one canvas grows to it)
   canvas.width = px; canvas.height = px;
   const ctx = canvas.getContext('2d');
   if (!ctx) return false;
   let h = 2166136261;
   for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
-  R.list.push({ px, body: !!o.body, whole: !!o.whole, cv: canvas, ctx, make, rnd, model: null, failed: false, t: rnd() * 3, next: 0.6 + rnd() * 1.5, cur: { x: 0, y: 0, z: 0 }, tgt: { x: 0, y: 0, z: 0 }, nod: 0, side: rnd() < 0.5 ? -1 : 1, still: o.still || null });
+  R.list.push({ px, cut: !!o.cut, turn: o.turn || 0, body: !!o.body, whole: !!o.whole, cv: canvas, ctx, make, rnd, model: null, failed: false, t: rnd() * 3, next: 0.6 + rnd() * 1.5, cur: { x: 0, y: 0, z: 0 }, tgt: { x: 0, y: 0, z: 0 }, nod: 0, side: rnd() < 0.5 ? -1 : 1, still: o.still || null });
   return true;
 }
 
@@ -49,7 +50,7 @@ function begin() {
     const rim = new THREE.DirectionalLight(0x9ab8ff, 0.8); rim.position.set(-3, 2, -2); scene.add(rim);
     const cam = new THREE.PerspectiveCamera(24, 1, 0.02, 60);
     const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    R = { gl, scene, cam, list: [], last: performance.now(), acc: 1, still, raf: requestAnimationFrame(frame) };
+    R = { gl, scene, cam, size: BIG, list: [], last: performance.now(), acc: 1, still, raf: requestAnimationFrame(frame) };
     return true;
   } catch (e) {
     console.warn('Portraits are not drawn on this device:', e);
@@ -90,7 +91,7 @@ function frame(now) {
     R.gl.render(R.scene, R.cam);
     R.scene.remove(e.model);
     e.ctx.clearRect(0, 0, e.px, e.px);
-    e.ctx.drawImage(R.gl.domElement, 0, BIG - e.px, e.px, e.px, 0, 0, e.px, e.px);
+    e.ctx.drawImage(R.gl.domElement, 0, R.size - e.px, e.px, e.px, 0, 0, e.px, e.px);
     if (e.still) {
       const c = document.createElement('canvas');
       c.width = e.px; c.height = e.px;
@@ -122,6 +123,15 @@ function frameBust(e) {
     box.setFromObject(m); box.getSize(size);
     const top = box.max.y + ht * 0.04, span = Math.min(top - box.min.y, Math.max((top - box.min.y) * 0.66, Math.min(size.x, ht * 1.2) * 0.84)), d = (span / 2) / Math.tan(THREE.MathUtils.degToRad(12));
     e.aim = new THREE.Vector3(0, top - span / 2, 0); e.eye = new THREE.Vector3(0, top - span * 0.42, d + Math.max(0, box.max.z) * 0.6);
+    return;
+  }
+  if (e.cut && rig?.head && rig.kind !== 'gel' && rig.kind !== 'static') {
+    // (o.cut) head, chest and hands, turned by o.turn and seen from a little below: one half of a clash (game/clashview.js)
+    m.rotation.y = e.turn; m.updateMatrixWorld(true);
+    box.setFromObject(rig.head); box.getCenter(v); box.getSize(size);
+    // (from a little above whatever is on the head, a hat and all, to below the hands)
+    const head = Math.max(0.12, Math.min(size.y, ht * 0.3)), span = Math.max(head * 3.1, ht * 0.62), d = (span / 2) / Math.tan(THREE.MathUtils.degToRad(12)), y = box.max.y + head * 0.22 - span / 2;
+    e.aim = new THREE.Vector3(v.x, y, v.z); e.eye = new THREE.Vector3(v.x, y - head * 0.4, v.z + d);
     return;
   }
   if (rig?.head && rig.kind !== 'gel' && rig.kind !== 'static') {

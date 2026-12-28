@@ -120,7 +120,7 @@ export class CoopBattle {
   recoverOwner(b,now) {
     // (turns taken together: the open turn this game shows, whichever the battle has as current)
     const v=this.view, u=b.open?.length && v.cur && b.isOpen(v.cur) ? v.cur : b.cur;
-    const waiting=v.cur===u && u?.controlled && u.alive && !v.busy && !v.playing &&
+    const waiting=b.clash ? v.clashOpen : v.cur===u && u?.controlled && u.alive && !v.busy && !v.playing &&
       (v.mine(u) ? !v.auto : v.waitingOrder);
     if (v.over || v.waits?.length || v.tweens?.length || waiting || b.coop.watch) {
       this.stall=null;
@@ -158,7 +158,8 @@ export class CoopBattle {
       }
     }
     if (cb && cb.owner === this.me && this.view.b === B && B.state === 'active' &&
-        B.cur?.controlled && !this.view.playing && !this.view.busy && !this.q.length) {
+        this.decider(B)?.controlled && !this.view.playing && (!this.view.busy || this.view.clashOpen) && !this.q.length) {
+      const now1 = this.decider(B);
       // Clients animate at different speeds. Sequence a request only once we
       // have reached the same decision, never behind an unrelated actor.
       for (const [from, m] of this.requests) {
@@ -167,7 +168,7 @@ export class CoopBattle {
         // Turns taken together (rpg/combat.js openTogether): an order for any of the turns open now, made before
         // another player's order was played here; it is played after that one, on every game alike.
         const tog = this.together(B, m.c.uid, from);
-        if (m.t !== B.turn || (tog ? !(m.n < this.applied || m.h === battleHash(B)) : m.c.uid !== B.cur.uid || m.n !== this.applied || m.h !== battleHash(B))) {
+        if (m.t !== B.turn || (tog ? !(m.n < this.applied || m.h === battleHash(B)) : m.c.uid !== now1.uid || (m.c.op === 'clash') !== !!B.clash || m.n !== this.applied || m.h !== battleHash(B))) {
           this.gotNeed(from, m);
           continue;
         }
@@ -178,24 +179,24 @@ export class CoopBattle {
       // AI turns and automatic turn endings happen after the command hash.
       if (now >= this.nextTurnCheck) {
         this.nextTurnCheck = now + 1500;
-        const msg = {k:'b.turn', bid:cb.bid, n:this.applied, t:B.turn, uid:B.cur.uid, h:battleHash(B)};
+        const msg = {k:'b.turn', bid:cb.bid, n:this.applied, t:B.turn, uid:now1.uid, h:battleHash(B)};
         for (const key of cb.players) if (key !== this.me) this.C.send(key, msg);
       }
     }
     if (cb && cb.owner === this.me && B.state === 'active' && this.view.b === B) {
       const v = this.view;
       // the turns of others it waits on: the one now; with turns taken together, each of theirs that is open
-      const on = B.open?.length ? (!v.playing && !this.q.length && (v.waitingOrder || !v.busy) ? B.openUnits().filter((u) => u.controlled && u.owner !== this.me) : [])
+      const on = B.clash ? (v.clashOpen && !v.playing && !this.q.length ? [this.decider(B)].filter((u) => u?.controlled && u.owner !== this.me) : []) : B.open?.length ? (!v.playing && !this.q.length && (v.waitingOrder || !v.busy) ? B.openUnits().filter((u) => u.controlled && u.owner !== this.me) : [])
         : v.mode === 'wait' && v.waitingOrder && B.cur?.controlled ? [B.cur] : [];
       const waits = cb.waits ||= new Map();
       for (const u of on) {
-        const who = u.owner, key = u.uid + ':' + B.turn;
+        const who = u.owner, key = u.uid + ':' + B.turn + (B.clash ? ':clash' : '');
         if (!waits.has(key)) waits.set(key, now);
         const since = waits.get(key), auto = cb.auto.has(who) || !cb.players.includes(who);
         if (who !== this.me && (now - since > IDLE_AUTO || (auto && now - since > AUTO_SOON))) {
-          cb.taken.add(B.turn + ':' + u.uid);
+          if (!B.clash) cb.taken.add(B.turn + ':' + u.uid);
           if (!auto) { cb.auto.add(who); this.C.send(who, { k: 'b.no', why: 'You did nothing for 2 minutes: Auto is playing your turns. Press Take over to play them again.' }); }
-          this.issue(B, { op: 'ai', uid: u.uid, auto: true });
+          this.issue(B, { op: B.clash ? 'clash' : 'ai', uid: u.uid, auto: true });
           break;
         }
       }
@@ -425,15 +426,18 @@ export class CoopBattle {
     this.C.send(cb.owner, req);
     this.pump();
   }
+  // Whose decision the fight waits on: whoever's turn it is, or the one asked whether to answer a domain (rpg/clash.js)
+  decider(b) { return b.clash ? b.clashAsked()[0] || null : b.cur; }
   // Where every game in the fight stands still alike: a turn that waits on a player (theirs to send, or yours to
   // choose). A player coming into the fight comes in at such a point (the turn it is for, c.at), so the fight is the
   // same on every game.
   atWait(b) {
     const v = this.view;
+    if (b.clash) return false; // (nobody comes in between a domain and its answer)
     return !!(b.cur || v.cur)?.controlled && !v.playing && (v.waitingOrder || (!v.busy && v.mode === 'idle' && v.mine(v.cur) && b.isOpen(v.cur)));
   }
   // (turns taken together, rpg/combat.js openTogether) an order for one of the turns open now, from the player whose it is
-  together(b, uid, from) { return !!b.open?.length && b.open.includes(uid) && b.units.some((u) => u.uid === uid && u.alive && (from == null || u.owner === from)); }
+  together(b, uid, from) { return !b.clash && !!b.open?.length && b.open.includes(uid) && b.units.some((u) => u.uid === uid && u.alive && (from == null || u.owner === from)); }
   // (the owner) players waiting to come in: in now, at this turn
   flushJoins(b) {
     // (only with every order given so far played here: the turn this is, is then the same on every game when it comes)
@@ -444,7 +448,7 @@ export class CoopBattle {
   issue(b, cmd) {
     const cb = b.coop;
     const n = ++cb.n;
-    cb.waits?.delete(cmd.uid + ':' + b.turn); // (the next wait for that turn is timed afresh)
+    cb.waits?.delete(cmd.uid + ':' + b.turn + (cmd.op === 'clash' ? ':clash' : '')); // (the next wait for that turn is timed afresh)
     for (const k of [...cb.players, ...cb.watchers]) if (k !== this.me) this.C.send(k, { k: 'b.o', bid: cb.bid, n, c: cmd });
     this.q.push({ n, c: cmd });
     this.pump();
@@ -465,20 +469,21 @@ export class CoopBattle {
         v.b !== b || v.over || this.final) return;
     // Give normal animations time to finish. If the same owner checkpoint
     // keeps arriving and neither side progresses, recover even without a cursor.
-    const progress = [m.n,m.t,m.uid,this.applied,b.turn,b.cur?.uid].join('/');
+    const due = this.decider(b);
+    const progress = [m.n,m.t,m.uid,this.applied,b.turn,due?.uid].join('/');
     if (this.blockedTurn?.progress !== progress) {
       this.blockedTurn = {progress,since:performance.now()};
     }
-    if (v.playing || !b.cur?.controlled || (v.busy && !v.waitingOrder)) {
+    if (v.playing || !due?.controlled || (v.busy && !v.waitingOrder && !v.clashOpen)) {
       if (performance.now()-this.blockedTurn.since > 12000) this.drifted(b,m.n);
       return;
     }
     this.blockedTurn=null;
     // A sent request may have gone unanswered. Restore controls from the
     // owner's snapshot instead of making the player wait for Auto.
-    const stalled = v.waitingOrder && (v.inFlight != null || v.mine(b.cur)) && performance.now() - this.sentAt > 4500;
-    if (v.busy && !stalled) return;
-    const same = this.applied === m.n && b.turn === m.t && b.cur.uid === m.uid && battleHash(b) === m.h;
+    const stalled = v.waitingOrder && (v.inFlight != null || v.mine(due)) && performance.now() - this.sentAt > 4500;
+    if (v.busy && !stalled && !v.clashOpen) return;
+    const same = this.applied === m.n && b.turn === m.t && due.uid === m.uid && battleHash(b) === m.h;
     const r = this.retryEnd;
     if (stalled && same && r && r.n === m.n && r.t === m.t && r.c.uid === m.uid && r.h === m.h) {
       this.retryEnd = null;
@@ -511,10 +516,16 @@ export class CoopBattle {
       this.check(b, o.n);
       return;
     }
+    // a domain waiting for its answer (rpg/clash.js): the answer, once this game has come to the question. Anything else
+    // that was on its way, and an answer to a question already settled, is let go by on every game alike
+    if (b.clash || c.op === 'clash') {
+      if (b.clash ? !v.clashOpen : v.playing || (v.busy && !v.waitingOrder)) return;
+      if (!b.clash || c.op !== 'clash') { this.q.shift(); this.applied = o.n; if (v.inFlight === c.uid) v.inFlight = null; this.check(b, o.n); this.pump(); return; }
+    }
     // turns taken together (rpg/combat.js openTogether): an order for any of the turns open now, once this game is at
     // rest (waiting, or you choosing for your own); otherwise only the current turn's, once it waits for it (an order
     // Auto gave for a turn of yours that you left too long is played even while you are still choosing)
-    if (this.together(b, c.uid)) { if (!(v.waitingOrder || (!v.busy && !v.playing && v.cur && b.isOpen(v.cur)))) return; }
+    else if (this.together(b, c.uid)) { if (!(v.waitingOrder || (!v.busy && !v.playing && v.cur && b.isOpen(v.cur)))) return; }
     else if (!(v.waitingOrder || (c.auto && !v.busy)) || !b.cur || b.cur.uid !== c.uid) return;
     this.q.shift(); this.applied = o.n;
     v.waitingOrder = false;
@@ -810,6 +821,7 @@ export function battleHash(b) {
     const str = JSON.stringify(values, sorted);
     for (let i=0;i<str.length;i++) mix(str.charCodeAt(i));
   };
+  if (b.clash) fields([b.clash]); // a domain waiting for its answer (rpg/clash.js)
   fields(b.open?.length ? [b.state,b.cur?.uid,b.open] : [b.state,b.cur?.uid]); // (turns taken together: which are open)
   for (const u of b.units) {
     fields([u.uid,u.hp,u.mp,u.sp,u.x,u.z,u.alive,u.ct,u.acted,u.moved,u.statuses,u.cd,u.ward]);

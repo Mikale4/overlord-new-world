@@ -1,5 +1,6 @@
 // What the class tree teaches: every kit (data/kit_*.js) read into skills, and which three each level of each class
 // offers him or her. A base class has one kit for both; from the advancement on there is his (m) and hers (f).
+import { CLASH_TEXT } from './domains.js';
 import { readSkill, readKits, fullText, fullLines, slug } from './kitlang.js';
 import { readForms } from './wyrm.js';
 import { TREE_CLASSES, SLOTS_AT } from './tree.js';
@@ -40,7 +41,7 @@ const line = (l, o, cls) => {
   if (['gw_gojo_domain','gw_sukuna_domain'].includes(cls) && A.sure && A.aoe) {
     A.domain = cls === 'gw_gojo_domain' ? 'void' : 'shrine';
     A.also = [A.domain === 'void' ? 'The domain then stays for three rounds: every foe on the field is slowed and silenced at the start of each of their turns.' :
-      'The domain then stays for three rounds: every foe on the field is cut again at the start of each of their turns.'];
+      'The domain then stays for three rounds: every foe on the field is cut again at the start of each of their turns.', CLASH_TEXT];
   }
   if (A.superTier || INF_PAST.has(id)) { A.through = true; A.also = [...(A.also || []), INF_THROUGH]; }
   KIT_ABILITIES[id] = A;

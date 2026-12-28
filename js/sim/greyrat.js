@@ -5,6 +5,7 @@ import {stopsOf} from './roamers.js';
 import {dayOf} from './time.js';
 import {onRoad,guestTo,keepSkills,oldKnown} from '../rpg/guests.js';
 import {guestNext} from '../rpg/tree.js';
+import {isPlayed} from '../data/follows.js';
 
 // Rudeus as he starts (level 48), for the world and for the Ranked Ladder's house team (game/pghouse.js)
 export function buildGreyrat(){
@@ -23,6 +24,7 @@ export function buildGreyrat(){
 export const studyNext=c=>onRoad(c)?guestNext(c):(c.classes.engineering||0)<9?'engineering':(c.classes.mk_pilot||0)<31?'mk_pilot':(c.classes.earth_magic||0)<15?'earth_magic':'storm_magic';
 export function spawnGreyrat(S){
   if(S.npcs.rudeus)return S.npcs.rudeus;
+  if(isPlayed(S,'rudeus'))return null; // (somebody plays as him here: sim/asguest.js)
   const c=buildGreyrat();
   const stops=stopsOf(c.id),stop=firstStop(S);
   const {x,z,place}=stops[stop];

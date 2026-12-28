@@ -4,7 +4,7 @@ import { member as worldMember } from './worldresume.js';
 import { canPursue, huntDue } from './pursuit.js';
 // The game: owns the state, the world, the clock and the simulation, and connects them to the
 // renderer, entities, battles and UI.
-import { startingKit, startingArms, armKind } from '../data/kits.js';
+import { startingKit, startingArms, armKind, guestKit } from '../data/kits.js';
 import { World } from '../world/world.js';
 import { Renderer, THREE } from '../render/renderer.js';
 import { humanoid, animate, playAction, disposeModel, setDetailedPeople, detailedPeople, setVividColours } from '../render/models.js';
@@ -12,7 +12,7 @@ import { VFX } from '../render/vfx.js';
 import { WARP, warpShape, warpOutFx, warpInFx, WARP_OUT, WARP_GAP, WARP_IN } from '../render/warp.js';
 import { Input } from './input.js';
 import { moveBody, bodyFits } from './physics.js';
-import { worldLook, Entities, fieldLook, lookForChar, GUARD_ROLES, GUARD_RANGE } from './entities.js';
+import { worldLook, Entities, modelForChar, lookForChar, GUARD_ROLES, GUARD_RANGE } from './entities.js';
 import { outAsDragon, canWearDragon, DRAGON_PACE } from '../rpg/wyrmform.js';
 import { BattleView } from './battleview.js';
 import { NoticeView } from './noticeview.js';
@@ -99,6 +99,8 @@ import { TTNight } from './ttnight.js';
 import * as HU from './hunter.js';
 import { spawnHellsing, HS_ID, HS_OUT, pendantOn } from '../sim/hellsing.js';
 import { spawnSorcerer, outFlag, pairUp, rivalErr } from '../sim/jujutsu.js';
+import { PLAYABLE, playsAs, markPlayed, clearPlayed, shapeOf, comesBy, stays } from '../sim/asguest.js';
+import { whoIs, isPlayed } from '../data/follows.js';
 import { meetSorcerers, rivalTick } from './rivals.js';
 import { Banter } from './banter.js';
 import { meetHellsing } from '../cine/scenes/hunter.js';
@@ -464,6 +466,9 @@ export class Game {
       const h = this.preview.userData.height || 1.8, k = Math.max(1, h / 1.8);
       if (window.innerWidth > 700) { cam.position.set(at.x - 0.8 * k, at.y + h * 0.78, at.z + 2.7 * k); cam.lookAt(at.x - 0.8 * k, at.y + h * 0.55, at.z); }
       else { cam.position.set(at.x, at.y + h * 0.75, at.z + 4.8 * k); cam.lookAt(at.x, at.y - 0.72 * k, at.z); }
+      // (a phone on its side: the panel takes two thirds of it, so the picture is moved over until the figure stands in what is left)
+      const W = window.innerWidth, H = window.innerHeight, over = W > 700 && W < 1000 ? (532 + W) / 2 - W * (0.5 + 0.8 / 5.4 / (Math.tan(cam.fov * Math.PI / 360) * W / H)) : 0;
+      if (over > 0) cam.setViewOffset(W, H, -over, 0, W, H); else if (cam.view?.enabled) cam.clearViewOffset();
       this.r.updateEnv(10.5, { rain: 0, cloud: 0.2, fog: 0 }, {});
       this.r.updateChunks(this.world, at.x, at.z, 6);
       return;
@@ -480,14 +485,15 @@ export class Game {
     this.r.setPlayerLight(cam.position, 0);
   }
 
-  setPreview(look) {
+  // c: somebody drawn in their own likeness (a guest played as: ui/newcreate.js) instead of a look
+  setPreview(look, c = null) {
     if (this.preview) { this.r.scene.remove(this.preview); disposeModel(this.preview); }
     if (!this.previewAt) { const x = 468, z = 446; this.world.getChunk(x >> 5, z >> 5); this.previewAt = { x: x + 0.5, y: this.world.surfaceY(x, z), z: z + 0.5 }; }
-    this.preview = humanoid(look);
+    this.preview = c ? modelForChar(c) : humanoid(look);
     this.preview.position.set(this.previewAt.x, this.previewAt.y, this.previewAt.z);
     this.r.scene.add(this.preview);
   }
-  clearPreview() { if (this.preview) { this.r.scene.remove(this.preview); disposeModel(this.preview); this.preview = null; } }
+  clearPreview() { if (this.r.camera?.view?.enabled) this.r.camera.clearViewOffset(); if (this.preview) { this.r.scene.remove(this.preview); disposeModel(this.preview); this.preview = null; } }
   // Settings → Interface: the Nazarick look (css/skin.css, the default) or Classic (game.css alone)
   applySkin() {
     if (typeof document === 'undefined') return;
@@ -525,13 +531,15 @@ export class Game {
   newGame(cfg) {
     const CP = this.coopPending; this.coopPending = null;
     const visitor = CP?.visitor || null; // (joining someone's world, or founding a new one: coopNewWorld)
+    if (visitor?.player?.guest) throw new Error(stays(visitor.player)); // (sim/asguest.js: a guest somebody plays as belongs to the world they were made in)
+    const as = !visitor && !CP?.share && PLAYABLE[cfg.guest] ? cfg.guest : null; // (one of the guests, for whoever makes the world: #466)
     const race = RACES[visitor ? visitor.player.race : cfg.race];
-    const player = visitor?.player || CH.newCharacter({ id: 'player', name: cfg.name, race: cfg.race, sex: cfg.sex, look: cfg.look, attrs: cfg.attrs, cls: cfg.cls, isPlayer: true, karma: 0, bio: cfg.bio || '', rollSeed: cfg.rollSeed, picks: cfg.picks });
-    if (OVERHAUL && !visitor && CLASSES[cfg.cls]?.tree?.side === 'job') { CH.teach(player, cfg.cls); player.begun = cfg.cls; } // (the class they begin with is theirs: no mentor needed, and none taught it)
+    const player = visitor?.player || CH.newCharacter({ id: 'player', name: cfg.name, race: cfg.race, sex: cfg.sex, look: cfg.look, attrs: cfg.attrs, cls: cfg.cls, isPlayer: true, karma: as ? cfg.karma : 0, bio: cfg.bio || '', rollSeed: cfg.rollSeed, picks: cfg.picks, ...(as ? { guest: as, preset: cfg.preset, predation: cfg.predation } : {}) });
+    if (OVERHAUL && !visitor && !as && CLASSES[cfg.cls]?.tree?.side === 'job') { CH.teach(player, cfg.cls); player.begun = cfg.cls; } // (the class they begin with is theirs: no mentor needed, and none taught it)
     const inv = visitor?.inv || [];
-    const kit = visitor ? {coin: visitor.coin || 0} : startingKit(cfg.race, cfg.cls, cfg.arm);
+    const kit = visitor ? {coin: visitor.coin || 0} : as ? guestKit(as, cfg.race, cfg.cls, cfg.arm) : startingKit(cfg.race, cfg.cls, cfg.arm);
     if (!visitor) {
-      if (OVERHAUL && startingArms(cfg.race, cfg.cls).includes(cfg.arm)) player.firstArm = armKind(kit.equip.main); // (an elf's bow is a longbow)
+      if (OVERHAUL && (as || startingArms(cfg.race, cfg.cls).includes(cfg.arm))) player.firstArm = armKind(kit.equip.main); // (an elf's bow is a longbow)
       for (const [slot, id] of Object.entries(kit.equip)) { CH.invAdd(inv, id, 1); CH.equipItem(player, inv, id, slot); }
       for (const [id, n] of kit.items) CH.invAdd(inv, id, n);
       if (race.acceptance === 'hostile' || race.acceptance === 'shunned') CH.invAdd(inv, 'hood_mask', 1);
@@ -549,6 +557,7 @@ export class Game {
       shopStock: {}, gave: {}, scenesSeen: {}, dead: false, made: {}, dues: 1,
     };
     this.S = S;
+    if (as) markPlayed(S); // (nobody else of that name in this world, for anybody)
     // the world's difficulty (rpg/difficulty.js), chosen at its making; one you join is the host's (CS.applyWhole below)
     S.difficulty = DF.DIFFICULTY[cfg.difficulty] ? cfg.difficulty : 'normal';
     if (S.difficulty === 'insane' && !CP) { S.life = DF.newLife(); S.saveN = 0; } // one life (alone only)
@@ -573,6 +582,7 @@ export class Game {
     const moved = visitor ? MOV.moveSave(S) : null; // (someone from before the class tree, brought into a world of today)
     const filled = visitor ? MOV.fillSave(S) : []; // (and what their classes teach now that they did not then)
     if (!CP?.share && cfg.rimuru!==false) spawnRimuru(S);
+    // (whoever a player is, sim/asguest.js, none of these puts there a second time)
     // Rudeus, the fourth guest: in unless his box was cleared at creation (noGreyrat keeps him out when the save loads)
     if (!CP?.share && cfg.rudeus !== false) spawnGreyrat(S); else if (!CP?.share) S.noGreyrat = true;
     if (!CP?.share && cfg.frieren) spawnFrieren(S);
@@ -583,8 +593,9 @@ export class Game {
     const o = ORIGINS[cfg.origin] || ORIGINS.carne;
     if (visitor) this.journal(`You arrive in ${CP.world.name} near ${o.name} with your gear and belongings.`);
     else this.journal(`You wake in an unfamiliar place: ${o.name}. You remember who you are, but not how you came to be here.`);
-    if (!visitor) this.journal(race.acceptance === 'hostile' ? 'You are a heteromorph. Humans will attack what you are on sight. Keep your face hidden in towns.' : race.acceptance === 'shunned' ? 'You are a demi-human. Humans will be wary of you.' : 'Nobody here knows you. You have a little coin and the clothes on your back.');
-    if (OVERHAUL && !visitor) this.journal(player.begun ? `You are ${/^[AEIOU]/.test(CLASSES[player.begun].name) ? 'an' : 'a'} ${CH.className(player.begun, player)}, at the very beginning of it. Those who teach what lies beyond it, and every other class, are to be found all over, and people know of them. Ask anyone you talk to who could teach you.` : 'You have no job class yet. Those who teach them are to be found all over, and people know of them. Ask anyone you talk to who could teach you.');
+    if (!visitor && as !== 'rimuru') this.journal(race.acceptance === 'hostile' ? 'You are a heteromorph. Humans will attack what you are on sight. Keep your face hidden in towns.' : race.acceptance === 'shunned' ? 'You are a demi-human. Humans will be wary of you.' : 'Nobody here knows you. You have a little coin and the clothes on your back.');
+    if (as) this.journal(`You are ${player.name}, a level 1 ${CH.className(cfg.cls, player)}. Every base class of yours is open to you already, and what lies beyond them needs no mentor: choose where each level goes on your character sheet.${PLAYABLE[as].start ? ' ' + PLAYABLE[as].start : ''}`, true);
+    else if (OVERHAUL && !visitor) this.journal(player.begun ? `You are ${/^[AEIOU]/.test(CLASSES[player.begun].name) ? 'an' : 'a'} ${CH.className(player.begun, player)}, at the very beginning of it. Those who teach what lies beyond it, and every other class, are to be found all over, and people know of them. Ask anyone you talk to who could teach you.` : 'You have no job class yet. Those who teach them are to be found all over, and people know of them. Ask anyone you talk to who could teach you.');
     if (!CP?.share) Q.refreshBoard(S, S.t, 77);
     this.enterWorld({ x: o.x, z: o.z });
     this.ui.toast(`${fmtDay(S.t)}: ${fmtDate(S.t)}, ${fmtClock(S.t)}`);
@@ -674,8 +685,8 @@ export class Game {
       try { S = C.savedWorld(w.id); } catch (e) { console.warn(e); }
       if (!S?.player || !S.coop) continue;
       const lvl = (P) => Object.values(P?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || P?.lvl || 1;
-      if (!S.dead) out.push({ id: w.id, world: S.coop.name || w.name, who: keptWho(S), name: S.player.name, lvl: lvl(S.player), day: Math.floor((S.t || 0) / 86400) + 1 });
-      for (const c of keptOthers(S, key)) out.push({ id: w.id, world: S.coop.name || w.name, who: c.who, name: c.name, lvl: c.lvl, day: c.day });
+      if (!S.dead) out.push({ id: w.id, world: S.coop.name || w.name, who: keptWho(S), name: S.player.name, lvl: lvl(S.player), day: Math.floor((S.t || 0) / 86400) + 1, ...(S.player.guest ? { guest: S.player.guest } : {}) });
+      for (const c of keptOthers(S, key)) out.push({ id: w.id, world: S.coop.name || w.name, who: c.who, name: c.name, lvl: c.lvl, day: c.day, ...(c.face?.preset ? { guest: c.face.preset } : {}) }); // (only a guest somebody plays as is drawn from a preset: sim/asguest.js)
     }
     return out;
   }
@@ -799,7 +810,7 @@ export class Game {
     if (this.S.life) this.S.saveN = (this.S.saveN || 0) + 1; // a life's saves, counted (Insane: only the latest loads)
     try {
       const data = this.serialize(), P = this.savePrefix();
-      const meta = { ...DF.lifeMeta(this.S), diff: DF.diffId(this.S), name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName(), ver: newVer(), ...(coop ? { coop: { shared: true, id: coop.id, name: coop.name, founder: coop.founder, code: coop.code, ...(coop.off ? { off: 1 } : {}) }, t: this.S.t } : {}) };
+      const meta = { ...DF.lifeMeta(this.S), diff: DF.diffId(this.S), name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, ...(this.S.player.guest ? { guest: this.S.player.guest } : {}), date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName(), ver: newVer(), ...(coop ? { coop: { shared: true, id: coop.id, name: coop.name, founder: coop.founder, code: coop.code, ...(coop.off ? { off: 1 } : {}) }, t: this.S.t } : {}) };
       // (a co-op world: your character goes to the world to keep for your other devices, game/coopkeep.js; this
       // device's storage full or not)
       if (coop) try { this.coop?.keep?.mine(data, !quiet || urgent); } catch (e) { console.error(e); }
@@ -941,6 +952,7 @@ export class Game {
     this.cineWorld?.reset(); // nothing of another game's world events stays on screen
     S.settings = this.settings;
     S.made ||= {};
+    if (!S.coop || this.coop?.host) clearPlayed(S); // (nobody walks about as somebody a player is: sim/asguest.js)
     if (!S.coop || this.coop?.host) backOnRoad(S); // whoever of the story you let go before is on the road now (sim/roamers.js)
     if ((!S.coop || this.coop?.host) && !S.noGreyrat) spawnGreyrat(S); // (a world made without him: see newGame)
     if ((!S.coop || this.coop?.host) && !S.noHellsing) spawnHellsing(S);
@@ -1155,10 +1167,28 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ player model
+  // A player who is one of the guests (sim/asguest.js): Rimuru's shape goes by his level and his wishes, and what each of
+  // them comes by on the way is in the pack once they are strong enough for it.
+  guestGrows() {
+    const S = this.S, c = S?.player;
+    if (!playsAs(S)) return;
+    if (shapeOf(c) && c.preset === 'rimuru_human' && !c.hadHuman) {
+      c.hadHuman = 1;
+      this.journal('You can take a human shape now, and nobody in town will look at you twice while you wear it. You can go back to being a slime whenever you like (Character).', true);
+    }
+    for (const t of comesBy(S)) this.journal(t, true);
+  }
+  // Between the slime and the human shape, from level 5 (Character sheet)
+  switchShape() {
+    const c = this.S.player;
+    c.preferHuman = c.preset === 'rimuru';
+    this.refreshPlayerModel();
+  }
   refreshPlayerModel() {
     const P = this.player;
     if (P.model) { this.r.scene.remove(P.model); disposeModel(P.model); }
-    P.model = humanoid(fieldLook(this.S.player));
+    this.guestGrows();
+    P.model = modelForChar(this.S.player, true);
     this.r.scene.add(P.model);
     this.entities.syncCompanions?.();
   }
@@ -1229,11 +1259,12 @@ export class Game {
     this.ttNight?.frame(dt, free); // Trap Trick on her perch: are you looking at her? (game/ttnight.js)
     this.wteams?.update(dt); // the teams of the road near you (game/wteams.js)
     if (this.mode === 'battle') return;
-    if (S.npcs.rimuru?.traveler && free) meetRimuru(this);
-    if (S.npcs.rudeus?.traveler && free) meetRudeus(this);
-    if (S.npcs.hellsing?.traveler && free) meetHellsing(this);
-    if ((S.npcs.gojo?.traveler || S.npcs.sukuna?.traveler) && free) meetSorcerers(this);
-    if (S.npcs.frieren && free) meetGuest(this,bloom);
+    const meet = free && !(performance.now() < (this.meetHold || 0)); // (held while one of them has something else to do first: game/rivals.js)
+    if (S.npcs.rimuru?.traveler && meet) meetRimuru(this);
+    if (S.npcs.rudeus?.traveler && meet) meetRudeus(this);
+    if (S.npcs.hellsing?.traveler && meet) meetHellsing(this);
+    if ((S.npcs.gojo?.traveler || S.npcs.sukuna?.traveler) && meet) meetSorcerers(this);
+    if (S.npcs.frieren && meet) meetGuest(this,bloom);
     if (this.mode === 'cinema') return;
     if (free) rivalTick(this); // Gojo and Sukuna, while they are with you (game/rivals.js)
     if (S.npcs.hellsing && free) HU.hunterTick(this); // the work you share with Hellsing, and what he has to say to you (game/hunter.js)
@@ -1795,7 +1826,7 @@ export class Game {
   groundHeight(x, z) { return this.city ? this.city.gen.heightAt(x, z) : heightAt(x, z); }
   acceptance() {
     const race = RACES[this.S.player.race];
-    let a = race.acceptance;
+    let a = CH.acceptanceOf(this.S.player);
     if (this.S.flags['erantel.sorcerer'] && this.placeAt() === 'erantel' && a === 'hostile') a = 'shunned';
     // the Council State is a nation of many peoples: only the undead still make its people uneasy (this game's choice)
     if ((this.city?.region === 'argland' || this.placeAt() === 'argland') && a !== 'accepted') a = race.undead ? 'shunned' : 'accepted';
@@ -3323,7 +3354,7 @@ export class Game {
         if (!mine || sport || battle.meta?.spar || battle.meta?.challenge) continue; // beasts beaten in the arena are carried off alive (and a sparring partner gets up again); they count for nothing outside it
         if(slime) {
           const skill=absorb(slime,u.mid);
-          if(skill) this.journal('Rimuru absorbed '+ABILITIES[skill].name+'.');
+          if(skill) this.journal((slime===S.player?'You':slime.name)+' absorbed '+ABILITIES[skill].name+'.');
         }
         Q.onKillForQuests(S, u.mid);
         S.slain ||= {};
@@ -3348,7 +3379,7 @@ export class Game {
         if (CH.wears(c, 'avarice')) { c.avarice = (c.avarice || 0) + share + first; summary.push(`Avarice stores ${share + first} XP`); continue; }
         const g = CH.gainXP(c, share + first);
         if(c.id==='rimuru') appearance(S.npcs.rimuru,c,c.preset!=='rimuru');
-        for (const a of synthesize(c)) this.journal(`${c.name} synthesized ${ABILITIES[a].name}.`); // sim/rimuru.js FUSE
+        for (const a of synthesize(c)) this.journal(`${c===S.player?'You':c.name} synthesized ${ABILITIES[a].name}.`); // sim/rimuru.js FUSE
         if (g.levels) this.ui.toast(`${c.name} can advance to level ${CH.totalLevel(c) + c.pendingLevels}! (Character menu)`, 5000);
       }
       if (paid.some((x) => x.first)) {
@@ -3728,7 +3759,7 @@ export class Game {
     const S = this.S, P = S.player, race = RACES[P.race] || {}, bountyAt = { ...(S.bounty || {}) };
     // the best disguise there is (a closed helm, heavy armour and a cloak) on you, for whether any could do
     const best = CH.disguiseLevel({ race: P.race, equip: { head: 'greathelm', body: 'banded_iron', cloak: 'cloak' } });
-    return { lvl: CH.totalLevel(P), attrs: CH.effAttrs(P), persuasion: P.skills?.persuasion || 0, karma: P.karma || 0, standing: this.standing(), exposed: this.exposed(), undead: !!race.undead, heteromorph: race.acceptance !== 'accepted', unhideable: 1 - best > 0.3, bounty: Object.values(bountyAt).reduce((s, v) => s + (v || 0), 0), bountyAt };
+    return { lvl: CH.totalLevel(P), attrs: CH.effAttrs(P), persuasion: P.skills?.persuasion || 0, karma: P.karma || 0, standing: this.standing(), exposed: this.exposed(), undead: !!race.undead, heteromorph: CH.acceptanceOf(P) !== 'accepted', unhideable: 1 - best > 0.3, bounty: Object.values(bountyAt).reduce((s, v) => s + (v || 0), 0), bountyAt };
   }
   // Commission them for this many battles, paid now. Returns an error, or null.
   commission(id, battles) {
@@ -4623,11 +4654,14 @@ export class Game {
   }
   sellPrice(id, npc, place, shop) {
     const it = ITEMS[id];
+    if (this.mineAlone(id)) return 0;
     if (it.gone && shop === SOC.SHOPS.magic) return it.value; // (their whole price back: data/items.js GONE)
     const f = SOC.priceFactor(this.S, place || npc?.place || 'erantel', SOC.categoryOf(it));
     const fence = shop?.fence ? 0.5 : 1;
     return Math.max(0, Math.floor(it.value * 0.4 * f * fence * DF.sellK(this.S) / this.priceMods(npc)));
   }
+  // What only you can use, as one of the guests (sim/asguest.js): nobody buys it, and you would not get another.
+  mineAlone(id) { return !!ITEMS[id]?.only && ITEMS[id].only === this.S?.player?.guest; }
   // What a shop has out: its everyday stock and the better pieces it brings out for your guild rank (data/treasure.js).
   shopItems(shopId) {
     const base = SOC.SHOPS[shopId]?.items || [], r = SOC.rankIndex(this.S.rank);
@@ -4651,6 +4685,7 @@ export class Game {
   sell(id, n, npc, shop) {
     const S = this.S;
     if (ITEMS[id]?.type === 'quest') return 'You cannot sell that.';
+    if (this.mineAlone(id)) return 'It is yours alone: nobody else could use it, and you will not find another.';
     const price = this.sellPrice(id, npc, null, shop) * n;
     if (!CH.invRemove(S.inv, id, n)) return 'You don\'t have that.';
     S.coin += price;
@@ -4754,17 +4789,17 @@ export class Game {
     if (this.S?.npcs && (!this.S.coop || this.coop?.host)) spawnTrapTrick(this.S);
   }
   enableRudeus() {
-    if (this.S?.npcs && (!this.S.coop || this.coop?.host)) { delete this.S.noGreyrat; spawnGreyrat(this.S); }
+    if (this.S?.npcs && (!this.S.coop || this.coop?.host) && !isPlayed(this.S, 'rudeus')) { delete this.S.noGreyrat; spawnGreyrat(this.S); }
   }
   enableSorcerer(id) {
-    if (this.S?.npcs && (!this.S.coop || this.coop?.host) && ['gojo','sukuna'].includes(id)) {
+    if (this.S?.npcs && (!this.S.coop || this.coop?.host) && ['gojo','sukuna'].includes(id) && !isPlayed(this.S, id)) {
       if (this.S.noSorcerer) this.S.noSorcerer = this.S.noSorcerer.filter((x) => x !== id);
       if (this.S.flags) delete this.S.flags[outFlag(id)];
       spawnSorcerer(this.S,id);
     }
   }
   enableHellsing() {
-    if (this.S?.npcs && (!this.S.coop || this.coop?.host)) { delete this.S.noHellsing; if (this.S.flags) delete this.S.flags[HS_OUT]; spawnHellsing(this.S); }
+    if (this.S?.npcs && (!this.S.coop || this.coop?.host) && !isPlayed(this.S, HS_ID)) { delete this.S.noHellsing; if (this.S.flags) delete this.S.flags[HS_OUT]; spawnHellsing(this.S); }
   }
   // ------------------------------------------------------------------ party
   recruit(n, wage = 0, o = {}) { // (o.forced: under the Downfall of Castle and Country, whatever they think of it)
@@ -5864,7 +5899,7 @@ export class Game {
   // What bars you from a land charter (rpg/estate.js charterBars): a feared or shunned monster needs a good name first.
   charterBars() {
     const S = this.S;
-    return EST.charterBars({ acceptance: RACES[S.player.race]?.acceptance || 'accepted', karma: S.player.karma || 0, standing: this.standing('erantel'), rank: SOC.rankIndex(S.rank || 'none'), bounty: S.bounty?.erantel || 0 });
+    return EST.charterBars({ acceptance: CH.acceptanceOf(S.player) || 'accepted', karma: S.player.karma || 0, standing: this.standing('erantel'), rank: SOC.rankIndex(S.rank || 'none'), bounty: S.bounty?.erantel || 0 });
   }
   buyLand(site, price = EST.SITES[site]?.price) {
     const S = this.S, P = EST.SITES[site];
@@ -7510,7 +7545,7 @@ export class Game {
     return {
       name: shop ? TR.CITY_SHOPS[R]?.[shop]?.name || 'the market' : 'the market',
       stock: TR.cityStock(R, shop, dayOf(S.t)),
-      sellPrice: (id) => TR.citySellPrice(R, id, shop),
+      sellPrice: (id) => (this.mineAlone(id) ? 0 : TR.citySellPrice(R, id, shop)),
       buy: (id, n) => { const x = TR.cityStock(R, shop, dayOf(S.t)).find((y) => y.id === id); if (!x) return 'Not for sale here.'; if (S.coin < x.price * n) return 'Not enough money.'; S.coin -= x.price * n; CH.invAdd(S.inv, id, n); this.sfx('coin'); return null; },
       sell: (id, n) => { const p = TR.citySellPrice(R, id, shop); if (!p) return 'They don\'t buy that.'; if (!CH.invRemove(S.inv, id, n)) return 'You don\'t have that.'; S.coin += p * n; this.sfx('coin'); return null; },
     };

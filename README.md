@@ -5971,6 +5971,26 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 Levels are not on the list: you need what the things above need, and no more.
 
+## Playing as a guest
+
+Whoever makes a world, offline or online, can begin in it as one of the seven guests instead of somebody of their own:
+Rimuru, Trap Trick, Frieren, Rudeus, Hellsing, Gojo or Sukuna. The first page of character creation asks. You start at
+level 1 with their name, race and looks, choose one of their base classes, your first skill and weapon, and spend your
+attribute points as you like. People who join a world that somebody else made are not asked.
+
+- Every base class of theirs is open from the start, and no mentor is needed for any of it, advancements and true
+  awakenings included. What a guest can never take together stays that way. Mentors have nothing to teach them.
+- The guest you are is nowhere else in that world, for anybody: no meeting scene, nobody of that name on the road, and
+  their house team sits out of the arena.
+- A guest played by somebody belongs to the world they were made in and cannot be taken to another. They can be played
+  there again at any time, and a world of your own opened online is still the same world.
+- Play as Gojo and Sukuna comes looking for you, and the other way round. He steps out of the cut alone, says what he has
+  to say, and the two of you fight at once. He uses as much of himself as there is of you, and nobody dies of it. After
+  that he is on the road, and joins you only from trust 75. Friends who are with you see him come, and are left out of it.
+- Rimuru begins as a slime, and towns treat him as a monster. From level 5 he can walk as a human (the button is on the
+  character sheet) and is welcome everywhere while he does.
+- What a guest is known for turns up in the pack at the level they carry it at when you meet them. Sukuna begins at karma -100.
+
 ## Guest travelers and visible presence
 
 **Rudeus Greyrat** is guest four, after Trap Trick. He starts at level 48. Like the other three guests he has a box

@@ -31,7 +31,12 @@ export const FOLLOWS = {
 };
 // The set c follows, by who they are: a companion by their story (or their own id), and the same person wherever else
 // they fight (a house team's Brain is 'hc_brain').
-const nameOf = (c) => String(c?.id || '').replace(/^(hc|fs)_/, '');
+// (a player who plays as one of the guests, sim/asguest.js: c.guest says which)
+const nameOf = (c) => c?.guest || String(c?.id || '').replace(/^(hc|fs)_/, '');
+// Who somebody is, where the story's people are asked for by name: the guest a player plays as, or their own id.
+export const whoIs = (c) => c?.guest || c?.id;
+// A guest somebody plays as in this world is nowhere else in it: nobody of that name is ever put there (sim/asguest.js).
+export const isPlayed = (S, id) => S?.player?.guest === id || !!S?.flags?.[`guest.${id}.played`];
 export const followsOf = (c) => (c && (FOLLOWS[c.story] || FOLLOWS[nameOf(c)] || GUEST_CLASSES[nameOf(c)])) || null;
 // The four guests (data/guests.js): what each may take (their own three bases and their partner's line, some of
 // everyone's jobs, their people's), in the order they grow in by themselves first and the rest after.

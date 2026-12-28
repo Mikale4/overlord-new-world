@@ -133,7 +133,7 @@ export class TTLand {
     return y > KITCHEN.h - 0.25 || x < x0 - 0.05 || x > x1 + 0.05 || z < z0 - 0.05 || z > z1 + 0.05;
   }
   night() { const h = hourOf(this.g.S.t); return h < 6 || h >= 21; }
-  hasHer() { return (this.g.S.party || []).includes('trap_trick'); }
+  hasHer() { return (this.g.S.party || []).includes('trap_trick') || this.g.S.player?.guest === 'trap_trick'; } // (or you are her: sim/asguest.js)
   // ---------------------------------------------------------------- each frame
   update(dt) {
     const g = this.g, pos = g.player.body.pos, her = this.local(pos), cam = this.local(g.r.camera.position);

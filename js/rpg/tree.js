@@ -25,7 +25,10 @@ export const classDescFor = (cl, c) => cl?.descs?.[sexOf(c) === 'f' ? 1 : 0] || 
 export const ownSet = (c) => c?.follows || followsOf(c) || kindSet(c);
 export const taught = (c, id, ctx = {}) => !!(c.taught?.[id] || ctx.taught?.[id] || (ctx.hired && TREE_CLASSES[id]?.tree.side === 'race') || ownSet(c)?.includes(id));
 // What the player's mentors have taught someone of theirs (S: the save): for treeStatus and the level-up screen.
-export const mentorsOf = (S, c) => (!c || c === S.player || c.isPlayer || ownSet(c) ? {} : { taught: S.player?.taught || {}, hired: true });
+// (no mentor teaches a player who is one of the guests, sim/asguest.js: the job classes such a one has a level in are what
+// they can pass on)
+export const taughtBy = (P) => (P?.guest ? Object.fromEntries(Object.keys(P.classes || {}).filter((k) => P.classes[k] > 0 && TREE_CLASSES[k]?.tree.side === 'job').map((k) => [k, 1])) : P?.taught || {});
+export const mentorsOf = (S, c) => (!c || c === S.player || c.isPlayer || ownSet(c) ? {} : { taught: taughtBy(S.player), hired: true });
 // c.regain: how many of the levels waiting were theirs before the class tree (rpg/moveover.js): those go into any class,
 // taught or not, and what they take with them is theirs from then on (c.kept: no mentor taught it).
 export function takeBack(c, id) {
@@ -105,8 +108,11 @@ export function treeArmor(c) {
 }
 // The weapon kinds c is trained with: everything any of its classes teaches, and what every people teaches its own.
 export const PLAIN_ARMS = ['dagger', 'shortsword', 'club', 'staff'];
+// (a player who is one of the guests, sim/asguest.js, has always known how to use what is theirs alone: data/kits.js)
+const OWN_ARMS = { trap_trick: ['cards'], hellsing: ['shotgun', 'pistol', 'longsword', 'whip'] };
 export function treeWeapons(c) {
   const s = new Set(PLAIN_ARMS);
+  for (const w of OWN_ARMS[c.guest] || []) s.add(w);
   if (c.firstArm) s.add(c.firstArm); // (what a player chose to begin with: data/kits.js startingArms)
   for (const k of Object.keys(c.classes || {})) if (lv(c, k) > 0) for (const w of TREE_CLASSES[k]?.weapons || []) s.add(w);
   return s;

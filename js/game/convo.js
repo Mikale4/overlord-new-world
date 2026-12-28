@@ -34,7 +34,7 @@ export function ctxOf(g, n) {
     aff: n.aff || 0, att: attitude(n),
     party: !!n.inParty, guild: !!n.guildNPC || !!S.companions?.[n.id],
     myGuild: !!S.guild,
-    monster: race.acceptance === 'hostile', undead: !!race.undead, race: S.player.race, raceName: race.name || 'person',
+    monster: CH.acceptanceOf(S.player) === 'hostile', undead: !!race.undead, race: S.player.race, raceName: race.name || 'person',
     servant: NZ.naz(S).stance === 'servant', enemyOfTomb: ['enemy', 'hunted'].includes(NZ.naz(S).stance),
     name: S.player.name, sex: S.player.sex,
     lvl: CH.totalLevel(S.player),

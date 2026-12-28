@@ -1,6 +1,7 @@
 import { meetRimuru, predator } from '../cine/scenes/predator.js';
 import { arrival } from '../cine/scenes/sorcerers.js';
-import { arriving } from '../sim/jujutsu.js';
+import { arriving, seeking } from '../sim/jujutsu.js';
+import { soughtAt } from './rivals.js';
 
 // One host timeline even when the host is far away. Each viewer still checks
 // local visibility and keeps a personal "seen" flag. Never transfer a camera.
@@ -77,8 +78,8 @@ export class PairIntro extends TempestIntro {
     const S = this.g.S, who = S?.npcs && arriving(S), C = this.C, N = S?.npcs || {};
     if (!who || C.gojo.lock || C.sukuna.lock || ['gojo', 'sukuna'].includes(this.g.talkingEnt?.npcId)) return;
     if (!this.session) {
-      const preset = { who, gojo: N.gojo?.preset, sukuna: N.sukuna?.preset };
-      this.session = { id: crypto.randomUUID(), start: performance.now(), length: arrival({ x: 0, z: 0 }, 0, preset, who).length, preset, spot };
+      const after = seeking(S, who), preset = { who, gojo: N.gojo?.preset, sukuna: N.sukuna?.preset, ...(after ? { sought: soughtAt(this.g, after, spot || N[who].route) } : {}) }; // (sought: the same for everybody who sees it)
+      this.session = { id: crypto.randomUUID(), start: performance.now(), length: arrival({ x: 0, z: 0 }, 0, preset, who, 0, after && {}).length, preset, spot };
     }
     this.publish();
   }

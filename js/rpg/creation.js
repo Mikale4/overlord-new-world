@@ -10,6 +10,7 @@ import { RACES } from '../data/races.js';
 import { CLASSES, BASE_CLASSES } from '../data/classes.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { TREE, raceBase } from '../data/tree.js';
+import { taughtBy } from './tree.js';
 import * as CH from './character.js';
 import * as GO from './goals.js';
 import { PLACES } from '../world/geo.js';
@@ -83,7 +84,7 @@ export const METHODS = {
       const lv = o.lvl, q = { coin: 500 + 150 * lv * lv, days: 8 + lv * 2, upkeep: 4 + lv * 2, notes: [] };
       if (race(S) === 'human') { q.days -= 2; q.notes.push('Human teacher: learn quickly, 2 days faster'); }
       if (race(S) === 'elf' || race(S) === 'dark_elf') { q.days += 3; q.notes.push('Elven teaching is patient: 3 days slower, 20% cheaper'); q.coin = Math.round(q.coin * 0.8); }
-      if (o.race !== race(S) && RACES[race(S)].acceptance !== 'accepted') { q.coin = Math.round(q.coin * 1.6); q.notes.push(`${RACES[o.race].name} families charge a ${RACES[race(S)].name} far more`); }
+      if (o.race !== race(S) && CH.acceptanceOf(S.player) !== 'accepted') { q.coin = Math.round(q.coin * 1.6); q.notes.push(`${RACES[o.race].name} families charge a ${RACES[race(S)].name} far more`); }
       return q;
     },
     make(S, o) { return { race: o.race, cls: this.options(S).cls, form: null }; },
@@ -350,7 +351,7 @@ export function makeChar(S, id, o, q, uid) {
   const m = M.make(S, o);
   // (under the class tree: the trade its maker gave it is its own, taught or not; one without a trade begins as its people's)
   if (OVERHAUL && M.goals) return finish(towardGoal(S, o, m, uid), S, id, o, q, m);
-  const known = OVERHAUL ? S.player.taught || {} : null, none = OVERHAUL && (m.cls === NO_JOB || !m.cls);
+  const known = OVERHAUL ? taughtBy(S.player) : null, none = OVERHAUL && (m.cls === NO_JOB || !m.cls);
   if (none) m.cls = raceBase(m.race) || RACES[m.race]?.racial?.[0] || 'jb_warrior';
   const c = CH.newCharacter({ id: uid, name: o.name.trim().slice(0, 30), race: m.race, sex: o.sex || 'f', look: { ...(o.look || {}), ...(m.look || {}) }, cls: m.cls, karma: karmaOf(m.race) });
   if (m.monster) { c.monster = m.monster; CH.kindKarma(c); }

@@ -13,6 +13,7 @@
 // has cleared is empty, and a cult he has broken (sent there by you) is not there on its night (sim/director.js).
 import * as CH from '../rpg/character.js';
 import { onRoad, guestTo, guestLevel } from '../rpg/guests.js';
+import { isPlayed } from '../data/follows.js';
 import { HELLSING_KIT, HELLSING_SPARE } from '../data/hellsing.js';
 import { HS_ID, HS_NAME, CASES, CASE, KIND_NAME, DIED, MEETS, LOOT } from '../data/hunter.js';
 import { ITEMS } from '../data/items.js';
@@ -65,6 +66,7 @@ export function pendantOn(c) {
 export const firstStop = (S) => HOME_STOPS[new RNG(hashStr('hellsing:start:' + (S.created ?? S.seed ?? 0))).int(0, HOME_STOPS.length - 1)];
 export function spawnHellsing(S) {
   if (S.npcs[HS_ID]) return S.npcs[HS_ID];
+  if (isPlayed(S, HS_ID)) return null; // (somebody plays as him here: sim/asguest.js)
   const c = buildHellsing(), s = firstStop(S), at = stopOf(s);
   return S.npcs[HS_ID] = { id: HS_ID, name: HS_NAME, race: c.race, sex: c.sex, role: 'adventurer', title: 'The Immortal Huntsman',
     sched: 'wander', roamer: true, place: PLACE_OF[s] || s, lvl: CH.totalLevel(c), karma: c.karma, unique: true, alive: true, aff: 0, trust: 0, fear: 0, mem: [], traits: [],

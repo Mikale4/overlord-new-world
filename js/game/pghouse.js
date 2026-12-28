@@ -475,7 +475,8 @@ const memberName = (m, T = null) => m.name || (m.own ? OWN[m.own].name : m.gen ?
 // the house's team? (the house's own fighters never are)
 // (an online world) a guest travelling with another of its players, or at that player's guild or lair: as busy as one with you
 const taken = (S, m) => { const n = m.guest && S?.npcs?.[m.guest]; return !!(n && n.fellow && (n.inParty || n.guildNPC) && !withYou(S, m)); };
-export const withYou = (S, m) => !!((m.recruit || m.guest || m.npc) && S?.companions?.[m.recruit || m.guest || m.npc]);
+const isYou = (S, m) => !!m.guest && S?.player?.guest === m.guest; // (one of the guests played by you: sim/asguest.js)
+export const withYou = (S, m) => isYou(S, m) || !!((m.recruit || m.guest || m.npc) && S?.companions?.[m.recruit || m.guest || m.npc]);
 // (owner's rule) A member who is dead in your world is not in the team either, and a stand-in takes the place if the
 // member has one. Dead: their record in your world (S.npcs) is dead, or the flag the game sets when one of the story's
 // people dies (brain.dead, hamsuke.dead...). fate: what the story does to them that the record may not show
@@ -577,7 +578,7 @@ export function whyEmpty(S, id) {
   if (notYet(S, T)) return 'not formed yet in your world';
   const m = T.members.find((x) => x.lead && away(S, x, T));
   if (!m) return 'nobody is left in it in your world';
-  return `not fighting: ${memberName(m, T)} is ${withYou(S, m) ? 'with you' : taken(S, m) ? 'with another player' : fallen(S, m) ? 'dead in your world' : 'not with them in your world'}`;
+  return isYou(S, m) ? `not fighting: you are ${memberName(m, T)}` : `not fighting: ${memberName(m, T)} is ${withYou(S, m) ? 'with you' : taken(S, m) ? 'with another player' : fallen(S, m) ? 'dead in your world' : 'not with them in your world'}`;
 }
 // The ids of the story's people in a house team who are not in it in your world (in your service, or dead): your
 // defence carries them up to the ladder (game/pground.js enter), so a house team that challenges it comes as your world

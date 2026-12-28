@@ -1,5 +1,7 @@
 // All screens: title, character creation, HUD, menus, dialogue, shops, crafting, chests, rest, death.
 import { swapGuestOutfit } from '../sim/jujutsu.js';
+import { PLAYABLE, asGuest } from '../sim/asguest.js';
+import { isPlayed, whoIs } from '../data/follows.js';
 import { suitHTML, setSources } from './suit.js';
 import { el, esc, $ } from './dom.js';
 import { openSoundtrack } from './soundtrack.js';
@@ -553,10 +555,10 @@ export class UI {
     const t = $('#pset', root); if (t) t.addEventListener('input', () => { st.personality = t.value; });
   }
   // The equipment a race + class combination starts with, for the creation screens.
-  kitHTML(race, cls, arm) {
-    const k = startingKit(race, cls, arm);
+  kitHTML(race, cls, arm, st = null) {
+    const k = st?.as ? NC.kitOf(st) : startingKit(race, cls, arm); // (st.as: a guest's own, ui/newcreate.js)
     const SL = { main: 'Weapon', off: 'Off-hand', body: 'Body', head: 'Head', hands: 'Hands', feet: 'Feet', cloak: 'Cloak', acc1: 'Trinket', acc2: 'Trinket' };
-    return `<div class="kit"><b>Starting kit</b> <span class="muted">(${esc(RACES[race].name)}${OVERHAUL && CLASSES[cls].racial ? '' : ' ' + esc(k.cls || CLASSES[cls].name)})</span>
+    return `<div class="kit"><b>Starting kit</b> <span class="muted">(${st?.as ? esc(PLAYABLE[st.as].name) : `${esc(RACES[race].name)}${OVERHAUL && CLASSES[cls].racial ? '' : ' ' + esc(k.cls || CLASSES[cls].name)}`})</span>
       <div class="kitgrid">${Object.entries(k.equip).map(([s, id]) => `<span class="chip eq"><small>${SL[s] || s}</small> ${esc(ITEMS[id].name)}</span>`).join('')}
       ${k.items.map(([id, n]) => `<span class="chip">${esc(ITEMS[id].name)}${n > 1 ? ' ×' + n : ''}</span>`).join('')}<span class="chip coin">${fmtCoins(k.coin)}</span></div>
       <p class="muted">${k.notes.map(esc).join(' ')}</p></div>`;
@@ -583,8 +585,11 @@ export class UI {
     const left = this.attrPool() - this.attrSpent();
     const acc = { accepted: 'Accepted in human lands', shunned: 'Distrusted in human lands: higher prices, wary guards', hostile: 'Attacked on sight in human lands unless disguised', awe: 'Stared at with awe and fear' }[race.acceptance];
     const steps = OVERHAUL ? NC.STEPS : ['Identity', 'Race', 'Class', 'Attributes', 'Appearance', 'Origin'];
+    const path = st.as ? [0, 2, 3, 5] : [0, 1, 2, 3, 4, 5]; // (a guest's race and looks are their own)
     let body = '';
-    if (st.step === 0) body = `<label>Name<input id="cname" maxlength="24" value="${esc(st.name)}" placeholder="Your name"></label>
+    const who = OVERHAUL && !st.coop?.coopJoin; // (one of the guests, or somebody of your own: only for whoever makes the world, #466)
+    if (st.step === 0 && st.as) body = NC.whoHTML(st) + NC.guestHTML(st);
+    else if (st.step === 0) body = `${who ? NC.whoHTML(st) : ''}<label>Name<input id="cname" maxlength="24" value="${esc(st.name)}" placeholder="Your name"></label>
       <div class="row">${['m', 'f'].map((s) => `<button class="btn ${st.sex === s ? 'on' : ''}" data-sex="${s}">${s === 'm' ? 'Male' : 'Female'}</button>`).join('')}</div>
       <p class="muted">You arrive in the New World at about the same time as the Great Tomb of Nazarick. You start at level 1, with almost nothing, and nobody knows who you are.</p>`;
     if (st.step === 1) body = `${OVERHAUL ? NC.raceTiles(st.race, st.sex) : `<div class="grid3">${RACE_ORDER.map((id) => `<button class="pick ${st.race === id ? 'on' : ''}" data-race="${id}"><b>${esc(RACES[id].name)}</b><small>${esc(RACES[id].cat)}</small></button>`).join('')}</div>`}
@@ -598,7 +603,7 @@ export class UI {
       ${CH.energyOf(st.race) ? `<p><b>${esc(CH.energyOf(st.race).name)}:</b> ${esc(CH.energyOf(st.race).text)}</p>` : ''}
       <p><b>Your race in each class</b> <small>(tap one)</small><br>${Object.keys(FAMILY_NAME).map((f) => { const id = rcId(st.race, f); return ABILITIES[id] ? `<button class="chip skillchip pas" data-skill="${id}">${esc(FAMILY_NAME[f])}: ${esc(ABILITIES[id].name)}</button>` : ''; }).join(' ')}</p>
       <p><b>Racial gear:</b> ${esc((OVERHAUL && RACE_KITS[st.race]?.plain) || RACE_KITS[st.race]?.note || '')} <span class="muted">Starting purse: ${fmtCoins(startingKit(st.race, st.cls).coin)}.</span></p></div>`;
-    if (st.step === 2 && OVERHAUL) body = NC.firstHTML(st) + this.kitHTML(st.race, st.cls, st.arm);
+    if (st.step === 2 && OVERHAUL) body = NC.firstHTML(st) + this.kitHTML(st.race, st.cls, st.arm, st);
     else if (st.step === 2) body = `<div class="grid4">${BASE_CLASSES.filter((id) => CH.classAllowed(st.race, id)).map((id) => `<button class="pick ${st.cls === id ? 'on' : ''}" data-cls="${id}"><b>${esc(CLASSES[id].name)}</b></button>`).join('')}</div>
       ${(() => { const shut = Object.keys(CLASSES).filter((id) => !CLASSES[id].racial && !CH.classAllowed(st.race, id)); return shut.length ? `<p class="muted"><b>Closed to ${esc(CH.featureAs({ race: st.race }))}:</b> ${shut.map((id) => `${esc(CLASSES[id].name)} (${esc(CH.classBarText(st.race, id))})`).join(' · ')}</p>` : ''; })()}
       <div class="info"><h3>${esc(cls.name)}</h3><p>${esc(cls.desc || '')}</p>
@@ -619,13 +624,13 @@ export class UI {
     if (st.step === 4) body = `
       ${this.lookRows(st.race, st.sex, st.look)}
       <div class="row"><button class="btn" data-rand>Randomise</button></div><p class="muted">Drag on the preview to turn it.</p>`;
-    if (st.step === 5) body = `<div class="col">${Object.entries(ORIGINS).map(([id, o]) => `<button class="pick wide ${st.origin === id ? 'on' : ''}" data-origin="${id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small></button>`).join('')}</div>${this.kitHTML(st.race, st.cls, st.arm)}`;
-    if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-tempest ${st.rimuru!==false?'checked':''}> Guest · Rimuru Tempest (wandering slime)</label>`;
-    if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-guest ${st.frieren!==false?'checked':''}> Guest · Frieren (travels alone and can claim wilderness treasure)</label>`;
-    if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-trick ${st.traptrick!==false?'checked':''}> Guest · Trap Trick (a stage magician found only at night, somewhere high; card magic of her own)</label>`;
-    if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-greyrat ${st.rudeus!==false?'checked':''}> Guest · Rudeus Greyrat (a travelling mage who studies on the road and builds Magic Armor)</label>`;
-    if (st.step === 5 && !st.coop?.coopJoin) for (const [id,name,say] of [['gojo','Satoru Gojo','the strongest teacher of a school a long way from here; he and Sukuna turn up together, in the middle of a fight'],['sukuna','Ryomen Sukuna','the king of curses, and in a poor temper; he follows nobody, not even you']]) body += `<label class="chk"><input type="checkbox" data-sorcerer="${id}" ${st[id]!==false?'checked':''}> Guest · ${name} (Jujutsu Kaisen: ${say})</label>`;
-    if (st.step === 5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-hellsing ${st.hellsing !== false ? 'checked' : ''}> Guest · Hellsing the Revenant (a half-vampire hunter of what preys on people; he works alone, dies often, and comes back)</label>`;
+    if (st.step === 5) body = `<div class="col">${Object.entries(ORIGINS).map(([id, o]) => `<button class="pick wide ${st.origin === id ? 'on' : ''}" data-origin="${id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small></button>`).join('')}</div>${this.kitHTML(st.race, st.cls, st.arm, st)}`;
+    if (st.step===5 && !st.coop?.coopJoin && st.as!=='rimuru') body += `<label class="chk"><input type="checkbox" data-tempest ${st.rimuru!==false?'checked':''}> Guest · Rimuru Tempest (wandering slime)</label>`;
+    if (st.step===5 && !st.coop?.coopJoin && st.as!=='frieren') body += `<label class="chk"><input type="checkbox" data-guest ${st.frieren!==false?'checked':''}> Guest · Frieren (travels alone and can claim wilderness treasure)</label>`;
+    if (st.step===5 && !st.coop?.coopJoin && st.as!=='trap_trick') body += `<label class="chk"><input type="checkbox" data-trick ${st.traptrick!==false?'checked':''}> Guest · Trap Trick (a stage magician found only at night, somewhere high; card magic of her own)</label>`;
+    if (st.step===5 && !st.coop?.coopJoin && st.as!=='rudeus') body += `<label class="chk"><input type="checkbox" data-greyrat ${st.rudeus!==false?'checked':''}> Guest · Rudeus Greyrat (a travelling mage who studies on the road and builds Magic Armor)</label>`;
+    if (st.step === 5 && !st.coop?.coopJoin) for (const [id,name,say] of [['gojo','Satoru Gojo',`the strongest teacher of a school a long way from here; ${st.as==='sukuna'?'he comes looking for you':'he and Sukuna turn up together, in the middle of a fight'}`],['sukuna','Ryomen Sukuna',st.as==='gojo'?'the king of curses, and in a poor temper; he comes looking for you':'the king of curses, and in a poor temper; he follows nobody, not even you']]) if (st.as !== id) body += `<label class="chk"><input type="checkbox" data-sorcerer="${id}" ${st[id]!==false?'checked':''}> Guest · ${name} (Jujutsu Kaisen: ${say})</label>`;
+    if (st.step === 5 && !st.coop?.coopJoin && st.as !== 'hellsing') body += `<label class="chk"><input type="checkbox" data-hellsing ${st.hellsing !== false ? 'checked' : ''}> Guest · Hellsing the Revenant (a half-vampire hunter of what preys on people; he works alone, dies often, and comes back)</label>`;
     // the world's difficulty (rpg/difficulty.js): chosen by whoever makes the world; one you join is its host's
     if (st.step === 5 && !st.coop?.coopJoin) body += DF.pickerHTML(st.difficulty || 'normal', !!st.coop?.coopNew, esc);
     if (st.step === 5 && st.coop?.coopJoin) body += `<p class="muted">This world's difficulty is the host's: <b>${esc(DF.diffName({ difficulty: DF.sharedDiff(st.coop.share || this.g.coop?.pending?.share) }))}</b>.</p>`;
@@ -633,10 +638,10 @@ export class UI {
     const was = $('.create-body', sc);
     if (was && this.csNow != null) this.scrollMem.set(`create|${this.csNow}`, this.snapScroll(was));
     sc.innerHTML = `<div class="create-panel">
-      <div class="steps">${steps.map((s, i) => `<button class="step ${i === st.step ? 'on' : ''}" data-step="${i}">${i + 1}. ${s}</button>`).join('')}</div>
+      <div class="steps">${path.map((i, n) => `<button class="step ${i === st.step ? 'on' : ''}" data-step="${i}">${n + 1}. ${steps[i]}</button>`).join('')}</div>
       <div class="create-body">${body}</div>
       <div class="row nav"><button class="btn" data-back>${st.step ? 'Back' : 'Title'}</button>
-      <span class="summary">${esc(st.name || 'Unnamed')} · ${esc(race.name)}${OVERHAUL ? ' · ' + esc(NC.className(st)) : ' ' + esc(cls.name)}</span>
+      <span class="summary">${esc(st.as ? PLAYABLE[st.as].name : st.name || 'Unnamed')} · ${esc(race.name)}${OVERHAUL ? ' · ' + esc(NC.className(st)) : ' ' + esc(cls.name)}</span>
       ${st.step < 5 ? '<button class="btn primary" data-next>Next</button>' : '<button class="btn primary" data-start>Begin</button>'}</div></div>`;
     this.csNow = st.step;
     this.putScroll($('.create-body', sc), this.scrollMem.get(`create|${st.step}`));
@@ -647,6 +652,7 @@ export class UI {
     if (!OVERHAUL) this.bind(sc, '[data-race]', (d) => { st.race = d.race; if (!CH.classAllowed(st.race, st.cls)) st.cls = 'fighter'; for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
     if (OVERHAUL && st.step === 1) NC.raceFaces(this, sc, st)('[data-race]', (d) => { if (d.race === st.race) return; const job = NC.hasJob(st); st.race = d.race; NC.setClass(st, job ? st.cls : NC.firstClass(st.race)); for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
     if (OVERHAUL && st.step === 2) NC.bindFirst(this, sc, st, re);
+    if (st.step === 0 && who) NC.bindWho(this, sc, st, re);
     this.bind(sc, '[data-cls]', (d) => { st.cls = d.cls; re(); });
     this.hold(sc, '[data-cls]', (d) => this.classLevelsPop(d.cls, { race: this.cs.race, classes: {}, learned: [], traits: [] }));
     this.bind(sc, '[data-skill]', (d) => this.skillPop(d.skill));
@@ -667,21 +673,22 @@ export class UI {
     this.bind(sc, '[data-origin]', (d) => { st.origin = d.origin; re(); });
     this.bind(sc, '[data-diff]', (d) => { st.difficulty = d.diff; re(); });
     this.bind(sc, '[data-back]', () => {
-      if (st.step) { st.step--; re(); return; }
+      if (st.step) { st.step = path[path.indexOf(st.step) - 1] ?? 0; re(); return; }
       this.g.clearPreview();
       if (st.coop?.coopJoin) { this.g.coop.leave(true); this.showTitle(); this.openCoop(); } else this.showTitle();
     });
-    this.bind(sc, '[data-next]', () => { st.step++; re(); });
+    this.bind(sc, '[data-next]', () => { st.step = path[path.indexOf(st.step) + 1] ?? 5; re(); });
     this.bind(sc, '[data-start]', () => {
-      if (!st.name.trim()) { st.step = 0; re(); this.toast('Choose a name first.'); return; }
+      if (!st.as && !st.name.trim()) { st.step = 0; re(); this.toast('Choose a name first.'); return; }
       if (OVERHAUL && !NC.ready(st)) { st.step = 2; re(); this.toast('Choose your first skill.'); return; }
       this.rollStartingSkills(st);
     });
-    this.g.setPreview(lookForChar({ id: 'preview', race: st.race, sex: st.sex, look: { ...st.look }, equip: startingKit(st.race, st.cls, st.arm).equip })); // shows the starting kit
+    if (st.as) this.g.setPreview(null, NC.guestChar(st.as, st));
+    else this.g.setPreview(lookForChar({ id: 'preview', race: st.race, sex: st.sex, look: { ...st.look }, equip: startingKit(st.race, st.cls, st.arm).equip })); // shows the starting kit
   }
   rollStartingSkills(st) {
     const cfg = { difficulty: st.coop?.coopJoin ? 'normal' : st.difficulty || 'normal', rimuru:st.rimuru!==false, frieren: st.frieren!==false, traptrick: st.traptrick!==false, rudeus: st.rudeus!==false, gojo: st.gojo !== false, sukuna: st.sukuna !== false, hellsing: st.hellsing !== false, name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
-    if (OVERHAUL) return this.beginGame(st, { ...cfg, arm: st.arm, picks: NC.picksOf(st) }); // (chosen already: ui/newcreate.js)
+    if (OVERHAUL) return this.beginGame(st, { ...cfg, arm: st.arm, picks: NC.picksOf(st), ...(st.as && !st.coop?.coopJoin ? { ...asGuest(st.as), look: {}, [PLAYABLE[st.as].key]: false } : {}) }); // (chosen already: ui/newcreate.js; as a guest: sim/asguest.js)
     // Only the accepted preview's seed goes into the game.
     const first = CH.newCharacter({ name: cfg.name, race: cfg.race, cls: cfg.cls, rollSeed: cfg.rollSeed }), rs = CH.rollsTaken(first);
     const keep = () => this.beginGame(st, cfg);
@@ -1036,12 +1043,12 @@ export class UI {
       <label class="chk"><input id="detp" type="checkbox" ${s.detailed !== false ? 'checked' : ''}> Detailed models (people and animals in fine 2.4 cm voxels; off is faster on slow phones)</label>
       <label class="chk"><input id="evob" type="checkbox" ${s.evolved !== false ? 'checked' : ''}> Evolved bodies (a racial class above the first changes the body: horns, wings, crowns, scales; off keeps the body you made)</label>
       <label class="chk"><input id="fps" type="checkbox" ${s.showFps ? 'checked' : ''}> Show frame rate (at the top: frames a second, the game's own work a frame, the slowest frame, and the graphics setting)</label>
-      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.rimuru ? `<label class="chk"><input type="checkbox" data-add-tempest> Add Rimuru permanently to this save at level 1.</label>` : ''}
-      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.frieren ? `<label class="chk"><input type="checkbox" data-add-guest> Add Frieren permanently to this save. She can claim wilderness chests.</label>` : ''}
-      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.rudeus ? `<label class="chk"><input type="checkbox" data-add-greyrat> Add Rudeus Greyrat permanently to this save, at level 48.</label>` : ''}
-      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.trap_trick ? `<label class="chk"><input type="checkbox" data-add-trick> Add Trap Trick permanently to this save. She is about only at night, on roofs and walls and in empty buildings; look up.</label>` : ''}
-      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) ? ['gojo','sukuna'].filter(id=>!this.g.S.npcs[id]).map(id=>`<label class="chk"><input type="checkbox" data-add-sorcerer="${id}"> Add ${id==='gojo'?'Satoru Gojo':'Ryomen Sukuna'} permanently at level 70.</label>`).join('') : ''}
-      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.hellsing ? `<label class="chk"><input type="checkbox" data-add-hellsing> Add Hellsing the Revenant permanently to this save, at level 70.</label>` : ''}
+      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.rimuru && !isPlayed(this.g.S, 'rimuru') ? `<label class="chk"><input type="checkbox" data-add-tempest> Add Rimuru permanently to this save at level 1.</label>` : ''}
+      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.frieren && !isPlayed(this.g.S, 'frieren') ? `<label class="chk"><input type="checkbox" data-add-guest> Add Frieren permanently to this save. She can claim wilderness chests.</label>` : ''}
+      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.rudeus && !isPlayed(this.g.S, 'rudeus') ? `<label class="chk"><input type="checkbox" data-add-greyrat> Add Rudeus Greyrat permanently to this save, at level 48.</label>` : ''}
+      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.trap_trick && !isPlayed(this.g.S, 'trap_trick') ? `<label class="chk"><input type="checkbox" data-add-trick> Add Trap Trick permanently to this save. She is about only at night, on roofs and walls and in empty buildings; look up.</label>` : ''}
+      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) ? ['gojo','sukuna'].filter(id=>!this.g.S.npcs[id] && !isPlayed(this.g.S,id)).map(id=>`<label class="chk"><input type="checkbox" data-add-sorcerer="${id}"> Add ${id==='gojo'?'Satoru Gojo':'Ryomen Sukuna'} permanently at level 70.</label>`).join('') : ''}
+      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.hellsing && !isPlayed(this.g.S, 'hellsing') ? `<label class="chk"><input type="checkbox" data-add-hellsing> Add Hellsing the Revenant permanently to this save, at level 70.</label>` : ''}
       <h3>Aura graphics</h3>
       <p class="muted">Visible from level 30. Off hides the effects and keeps danger estimates active. Target follows your interaction prompt or battle inspection.</p>
       ${auraOptions.map(([k,label,choices,def]) => `<label>${label} <select data-aura="${k}">${choices.map(x=>`<option ${x===(s[k] ?? def)?'selected':''}>${x}</option>`).join('')}</select></label>`).join('')}
@@ -1608,8 +1615,8 @@ export class UI {
     const g = this.g, S = g.S, c = this.charSel();
     const eq = el('div', 'equip');
     eq.innerHTML = `<h3>${esc(c.name)}'s equipment</h3>
-      ${c.id==='gojo' ? `<div class="row">Outfit · ${c.preset==='gojo_shinjuku'?'Shinjuku':'Blindfold'} <button class="btn" data-guest-look>Wear ${c.preset==='gojo_shinjuku'?'blindfold uniform':'Shinjuku outfit'}</button></div>` : ''}
-      ${c.id==='sukuna' && !CH.heianForm(c) ? `<div class="row">Outfit · ${c.preset==='sukuna_battle'?'Sleeveless wrap':'Cloaked'} <button class="btn" data-guest-look>${c.preset==='sukuna_battle'?'Put on cloak':'Remove cloak'}</button></div>` : ''}
+      ${whoIs(c)==='gojo' ? `<div class="row">Outfit · ${c.preset==='gojo_shinjuku'?'Shinjuku':'Blindfold'} <button class="btn" data-guest-look>Wear ${c.preset==='gojo_shinjuku'?'blindfold uniform':'Shinjuku outfit'}</button></div>` : ''}
+      ${whoIs(c)==='sukuna' && !CH.heianForm(c) ? `<div class="row">Outfit · ${c.preset==='sukuna_battle'?'Sleeveless wrap':'Cloaked'} <button class="btn" data-guest-look>${c.preset==='sukuna_battle'?'Put on cloak':'Remove cloak'}</button></div>` : ''}
       <div class="worn">${CH.SLOTS.map((s) => {
       // a picture of what is in each slot (render/gearpic.js), its name under it; an empty one shows faintly what goes there
       const it = ITEMS[c.equip[s]], both = s === 'off' && !it && ITEMS[c.equip.main]?.weapon?.two;
@@ -1626,6 +1633,7 @@ export class UI {
     });
     this.bind(eq,'[data-guest-look]',()=>{
       swapGuestOutfit(S,c);
+      if(c===S.player) g.refreshPlayerModel();
       this.renderTab();
     });
     this.bind(eq, '[data-autoeq]', (d) => this.openAutoEquip(d.autoeq === 'one' ? [c] : g.autoChars()));
@@ -3532,7 +3540,7 @@ export class UI {
   openShop(npc, shopId) {
     const g = this.g, S = g.S, shop = SOC.SHOPS[shopId];
     if (g.mode === 'explore') g.mode = 'dialogue';
-    const sellable = S.inv.filter((s) => { const it = ITEMS[s.id]; return it && it.type !== 'quest' && (shop.buys.includes(SOC.categoryOf(it)) || shop.fence); });
+    const sellable = S.inv.filter((s) => { const it = ITEMS[s.id]; return it && it.type !== 'quest' && !g.mineAlone(s.id) && (shop.buys.includes(SOC.categoryOf(it)) || shop.fence); });
     const m = this.open('wide shop', `<h2>${esc(shop.name)} <small>${esc(npc.name)}</small></h2><p>Your money: <b>${fmtCoins(S.coin)}</b>${npc.discount ? ' · discount active' : ''}${g.acceptance() === 'shunned' && g.exposed() > 0.3 ? ' · <span class="warn">they charge your kind more</span>' : ''}</p>
       <div class="cols2"><div><h3>Buy</h3>${g.shopItems(shopId).map((id) => { const p = g.buyPrice(id, npc); return `<button class="item" data-buy="${id}" ${S.coin < p ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[id].rarity || 'common']}">${esc(ITEMS[id].name)}</b><small>${fmtCoins(p)}</small><em>${esc(this.itemDesc(ITEMS[id]))}</em>${this.shelfHTML(id)}</button>`; }).join('')}</div>
       <div><h3>Sell</h3>${sellable.map((s) => `<button class="item" data-sell="${s.id}"><b>${esc(ITEMS[s.id].name)}${s.n > 1 ? ' ×' + s.n : ''}</b><small>${fmtCoins(g.sellPrice(s.id, npc, null, shop))}</small></button>`).join('') || `<p class="muted">Nothing they want. They buy: ${shop.buys.map((c) => SOC.CATEGORIES[c]).join(', ') || 'nothing'}.</p>`}</div></div>
@@ -3658,7 +3666,7 @@ export class UI {
     const shop = walk && TR.CITY_SHOPS[A.region]?.[tab] ? tab : null, V = shop && TR.CITY_SHOPS[A.region][shop];
     let body = '';
     if (tab === 'market' || shop) {
-      const stock = TR.cityStock(A.region, shop, dayOf(S.t)), sell = S.inv.filter((x) => TR.citySellPrice(A.region, x.id, shop) > 0);
+      const stock = TR.cityStock(A.region, shop, dayOf(S.t)), sell = S.inv.filter((x) => !g.mineAlone(x.id) && TR.citySellPrice(A.region, x.id, shop) > 0);
       const note = V?.buys ? `They buy only ${V.buys.map((c) => esc(SOC.CATEGORIES[c])).join(' and ').toLowerCase()}, at the city's prices.` : `Cheap here: ${Object.keys(R.sells).filter((id) => ITEMS[id]).map((id) => esc(ITEMS[id].name)).join(', ')}. Sells high here: ${Object.entries(R.wants).map(([c, v]) => `${esc(SOC.CATEGORIES[c])} (×${v})`).join(', ')}.`;
       body = `<p class="muted">${note}</p>
         <div class="cols2"><div><h3>Buy</h3>${stock.map((x) => `<button class="item" data-buy="${x.id}" ${S.coin < x.price ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[x.id].rarity || 'common']}">${esc(ITEMS[x.id].name)}</b><small>${fmtCoins(x.price)}</small><em>${esc(this.itemDesc(ITEMS[x.id]))}</em>${this.shelfHTML(x.id)}</button>`).join('')}</div>

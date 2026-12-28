@@ -11,7 +11,9 @@ import { TREE, raceBase, raceTree } from '../data/tree.js';
 import { CLASSES } from '../data/classes.js';
 import { ABILITIES } from '../data/abilities.js';
 import { ITEMS, WEAPONS } from '../data/items.js';
-import { startingKit, startingArms, armKind } from '../data/kits.js';
+import { startingKit, startingArms, armKind, guestKit, guestArms } from '../data/kits.js';
+import { followsOf } from '../data/follows.js';
+import { PLAYABLE, asGuest, startAttrs } from '../sim/asguest.js';
 import { raceLight } from '../data/classpics.js';
 import { randomLook } from '../data/looks.js';
 import { bodyWith, modelForChar } from '../game/entities.js';
@@ -23,7 +25,7 @@ import { fmtCoins } from '../core/math.js';
 import { $, esc } from './dom.js';
 
 export const STEPS = ['Identity', 'Race', 'Class', 'Attributes', 'Appearance', 'Origin'];
-const nm = (id, st) => classNameFor(CLASSES[id], { race: st.race, sex: st.sex });
+const nm = (id, st) => classNameFor(CLASSES[id], { race: st.race, sex: st.sex, guest: st.as });
 const kindName = (k) => (k === 'brew' ? 'Brews' : k === 'instrument' ? 'Instruments' : k === 'fans' ? 'War Fans' : WEAPONS[k]?.name || k);
 const LOOK = Object.fromEntries([...TREE_RACES, ...NEW_RACES.filter((r) => !TREE_RACES.includes(r))].map((r, i) => [r, 11 + i * 7])); // (each race's face on its tile: always the same one)
 
@@ -62,7 +64,10 @@ export function raceFaces(ui, root, st) {
 
 // ------------------------------------------------------------------- the class, its first skill, the first weapon
 // st.cls: the job they begin with (level 1 is in it, and it needs no mentor), or their race's own class: no job yet.
-const me = (st) => ({ race: st.race, sex: st.sex, isPlayer: true, classes: {} });
+// (st.as: which of the guests they play as, sim/asguest.js; none: somebody of their own)
+const me = (st) => ({ race: st.race, sex: st.sex, isPlayer: true, classes: {}, ...(st.as ? { guest: st.as } : {}) });
+export const kitOf = (st, arm = st.arm) => (st.as ? guestKit(st.as, st.race, st.cls, arm) : startingKit(st.race, st.cls, arm));
+const armsOf = (st) => (st.as ? guestArms(st.as, st.race, st.cls) : startingArms(st.race, st.cls));
 const slotAt = (st) => CLASSES[st.cls].grants[1][0];
 const optionsOf = (st) => CH.slotOptions(me(st), st.cls, slotAt(st));
 const formOf = (st, x) => CH.slotForm(me(st), st.cls, x); // (an undead Cleric's Holy Smite is dark, and is shown so)
@@ -70,18 +75,55 @@ export const picksOf = (st) => ({ [slotAt(st)]: st.first });
 export const ready = (st) => optionsOf(st).includes(st.first);
 export const hasJob = (st) => CLASSES[st.cls].tree?.side === 'job';
 export const firstClass = (race) => raceClass(race) || 'jb_warrior'; // (a Half-Elf has no class of their race's own: a job from the start)
-export const className = (st) => (hasJob(st) ? nm(st.cls, st) : 'no class yet');
+export const className = (st) => (hasJob(st) || st.as ? nm(st.cls, st) : 'no class yet');
 // Another class: its own first skills to choose from, and the weapon it comes with
-export function setClass(st, cls) { st.cls = cls; st.first = null; const own = startingKit(st.race, cls).equip.main; st.arm = hasJob(st) && own ? armKind(own) : 'shortsword'; }
-const armIcon = (st) => startingArms(st.race, st.cls).map((a) => { const id = startingKit(st.race, st.cls, a).equip.main, I = ITEMS[id], w = I.brew ? I.brew.dmg : I.dmg, two = I.weapon?.two, k = armKind(id); return `<div class="ctile ok ${st.arm === a ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${st.arm === a}" data-arm="${a}"><i class="ct-pic" data-pic="class:arm_${k}"></i><span class="ct-foot"><b>${esc(I.brew || a === 'instrument' ? I.name : kindName(k))}</b><small>${w[0]}–${w[1]}${two ? ' · two hands' : ''}</small></span></div>`; }).join('');
+export function setClass(st, cls) { st.cls = cls; st.first = null; const own = kitOf(st, null).equip.main; st.arm = (hasJob(st) || st.as) && own ? armKind(own) : 'shortsword'; }
+const armIcon = (st) => armsOf(st).map((a) => { const id = kitOf(st, a).equip.main, I = ITEMS[id], w = I.brew ? I.brew.dmg : I.dmg, two = I.weapon?.two, k = armKind(id); return `<div class="ctile ok ${st.arm === a ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${st.arm === a}" data-arm="${a}"><i class="ct-pic" data-pic="class:arm_${k}"></i><span class="ct-foot"><b>${esc(I.brew || a === 'instrument' ? I.name : kindName(k))}</b><small>${w[0]}–${w[1]}${two ? ' · two hands' : ''}</small></span></div>`; }).join('');
 // What they hold cannot do the skill they chose: said here, not found out in the first fight
 function cannot(st) {
   if (!ready(st)) return '';
-  const c = { ...me(st), classes: { [st.cls]: 1 }, equip: startingKit(st.race, st.cls, st.arm).equip }, R = ABILITIES[formOf(st, st.first)].requires, W = CH.weaponOf(c).weapon || {};
+  const c = { ...me(st), classes: { [st.cls]: 1 }, equip: kitOf(st).equip }, R = ABILITIES[formOf(st, st.first)].requires, W = CH.weaponOf(c).weapon || {};
   return CH.fitsHand(c, formOf(st, st.first)) && !(R?.edged && !W.brew && !['slash', 'pierce'].includes(W.dtype)) ? '' : `<p class="warn">${esc(ABILITIES[formOf(st, st.first)].name)} cannot be used with ${esc(ITEMS[c.equip.main].name)}.</p>`;
 }
 const ARMOUR = { cloth: 'cloth', light: 'light armour', medium: 'medium armour', heavy: 'heavy armour' };
+// ------------------------------------------------------------------- somebody of your own, or one of the guests (#466)
+// Every base class of theirs, all open from the start: their own first, then their partner's, their race's and the ones
+// anybody can learn.
+export const guestBases = (st) => { const c = me(st), rank = { own: 0, pet: 1, race: 2, job: 3 }; return followsOf(c).filter((k) => CLASSES[k] && CH.classStatus(c, k, { taught: {} }).ok).map((k, i) => [k, i]).sort(([a, i], [b, j]) => rank[CLASSES[a].tree.side] - rank[CLASSES[b].tree.side] || i - j).map(([k]) => k); };
+// Playing as id from here on (null: somebody of your own again, as they were)
+export function setGuest(st, id) {
+  if ((st.as || null) === id) return;
+  if (!st.as) st.mine = { race: st.race, sex: st.sex, cls: st.cls, arm: st.arm, first: st.first, attrs: st.attrs };
+  st.as = id;
+  if (!id) { Object.assign(st, st.mine); return; }
+  Object.assign(st, { race: PLAYABLE[id].race, sex: PLAYABLE[id].sex, attrs: startAttrs(id) });
+  setClass(st, guestBases(st)[0]);
+}
+// Someone as they are drawn on the tiles and in the preview: at level 1, in their first class and what they begin with
+export const guestChar = (id, st = null) => { const s = st || { as: id, race: PLAYABLE[id].race, sex: PLAYABLE[id].sex }; if (!s.cls) s.cls = guestBases(s)[0]; return { ...asGuest(id), id: `mk:${id}`, look: {}, classes: { [s.cls]: 1 }, equip: kitOf(s, s.arm).equip }; };
+export const whoHTML = (st) => `<div class="ctiles whotiles">${[['', 'Your own character', 'any race, any look, any name'], ['guest', 'A guest character', 'one of the seven, from level 1']].map(([k, b, s]) => `<div class="ctile ok ${!!st.as === !!k ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${!!st.as === !!k}" data-who="${k}">
+    <span class="ct-pic body">${k ? '<canvas data-gface="gojo"></canvas>' : '<canvas data-ownface></canvas>'}</span><span class="ct-foot"><b>${b}</b><small>${s}</small></span></div>`).join('')}</div>`;
+export function guestHTML(st) {
+  const G = PLAYABLE[st.as], bases = guestBases(st), own = bases.filter((k) => ['own', 'pet'].includes(CLASSES[k].tree.side)), rest = bases.filter((k) => !own.includes(k));
+  return `<h4 class="ct-h">Who you are <small>their name, their looks, their classes</small></h4>
+    <div class="ctiles rtiles gtiles">${Object.entries(PLAYABLE).map(([id, P]) => `<div class="ctile ok ${st.as === id ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${st.as === id}" data-as-guest="${id}"><span class="ct-pic body"><canvas data-gface="${id}"></canvas></span><span class="ct-foot"><b>${esc(P.name)}</b><small>${esc(RACES[P.race].name)}</small></span></div>`).join('')}</div>
+    <div class="info"><h3>${esc(G.name)} <small>${esc(RACES[G.race].name)}</small></h3><p>${esc(G.say)}</p>${G.note ? `<p>${esc(G.note)}</p>` : ''}
+      <p><b>Their own classes:</b> ${own.map((k) => esc(nm(k, st))).join(', ')}.<br><b>Also open to them:</b> ${rest.map((k) => esc(nm(k, st))).join(', ')}.</p>
+      <ul><li>You begin at level 1. Every base class of theirs is open from the start, and no mentor is ever needed, for advancements and true awakenings either.</li>
+      <li>Nobody will meet ${esc(G.name)} in this world: that is you.</li>
+      <li>This character belongs to this world and cannot be brought into another.</li></ul></div>`;
+}
+export function bindWho(ui, root, st, re) {
+  const on = (sel, f) => root.querySelectorAll(sel).forEach((n) => { n.onclick = () => f(n.dataset); n.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(n.dataset); } }; });
+  on('[data-who]', (d) => { const id = d.who ? st.as || st.lastAs || 'rimuru' : null; if (st.as) st.lastAs = st.as; setGuest(st, id); re(); });
+  on('[data-as-guest]', (d) => { setGuest(st, d.asGuest); re(); });
+  root.querySelectorAll('[data-gface]').forEach((cv) => { const id = cv.dataset.gface; if (!addFace(cv, () => modelForChar(guestChar(id)), `guest:${id}`, { big: true, body: true, still: `guest:${id}` })) cv.remove(); });
+  const cv = $('[data-ownface]', root), own = st.as ? st.mine : st;
+  if (cv && !addFace(cv, () => modelForChar(someone(own.race, own.sex)), own.race, { big: true, body: true, still: `self:${own.race}:${own.sex}` })) cv.remove();
+}
+
 export function firstHTML(st) {
+  if (st.as) return guestFirstHTML(st);
   const base = raceClass(st.race), jobs = Object.keys(TREE.job).filter((id) => !CH.handsBar(me(st), id)), left = Object.keys(TREE.job).length - jobs.length, job = hasJob(st), C = CLASSES[st.cls];
   const tile = (id, pic, b, small) => `<div class="ctile ok ${st.cls === id ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${st.cls === id}" data-job="${id}"${id === base ? ` style="--ct:${raceLight(st.race)}"` : ''}>${pic}<span class="ct-foot"><b>${esc(b)}</b>${small ? `<small>${esc(small)}</small>` : ''}</span></div>`;
   return `<h4 class="ct-h">Your class <small>${left ? 'all that can be done with no hands' : 'any race can be any of them'}</small></h4>
@@ -91,11 +133,27 @@ export function firstHTML(st) {
       ${job ? `<p><b>Weapons:</b> ${esc(C.weapons.map(kindName).join(', '))} · <b>Armour:</b> ${esc(ARMOUR[C.armor] || C.armor)}</p>` : ''}
       <p class="muted">${job ? `You begin at level 1 as ${/^[AEIOU]/.test(nm(st.cls, st)) ? 'an' : 'a'} ${esc(nm(st.cls, st))}, with no mentor needed for it. ` : ''}Mentors all over the world teach ${job ? `the other ${left ? jobs.length - 1 : 'fifteen'} classes and everything beyond this one` : `the ${left ? jobs.length : 'sixteen'} classes`}${base ? '; your race\'s own class is always open to you' : ''}.</p>
       <button type="button" class="btn small" data-levels>See every level</button></div>
-    <h4 class="ct-h">Your first skill <small>choose one of three</small></h4>
-    <div class="roll-cards first3">${optionsOf(st).map((x) => { const A = ABILITIES[formOf(st, x)]; return `<button type="button" class="roll-card ${st.first === x ? 'hit' : ''}" data-first="${x}" aria-pressed="${st.first === x}">${raceTag(formOf(st, x))}<b>${icon(abilityIcon(A))}${esc(A.name)}</b><small>${esc(abMeta(formOf(st, x)))}</small>${abBody(formOf(st, x))}</button>`; }).join('')}</div>
-    <p class="muted">Every second level of a class teaches something, and every time you choose it from three.</p>
+    ${skillCards(st)}
     ${CH.noHands(me(st)) ? '<p class="muted">You have no hands to hold a weapon with: you fight with what you were born with, and every skill here is made for it.</p>' : `<h4 class="ct-h">Your first weapon <small>${job ? 'all that your class can use' : 'near or far: any race can use these'}</small></h4>
     <div class="ctiles arms">${armIcon(st)}</div>${cannot(st)}`}`;
+}
+const skillCards = (st) => `<h4 class="ct-h">Your first skill <small>choose one of three</small></h4>
+    <div class="roll-cards first3">${optionsOf(st).map((x) => { const A = ABILITIES[formOf(st, x)]; return `<button type="button" class="roll-card ${st.first === x ? 'hit' : ''}" data-first="${x}" aria-pressed="${st.first === x}">${raceTag(formOf(st, x))}<b>${icon(abilityIcon(A))}${esc(A.name)}</b><small>${esc(abMeta(formOf(st, x)))}</small>${abBody(formOf(st, x))}</button>`; }).join('')}</div>
+    <p class="muted">Every second level of a class teaches something, and every time you choose it from three.</p>`;
+function guestFirstHTML(st) {
+  const C = CLASSES[st.cls], G = PLAYABLE[st.as], bases = guestBases(st), given = (C.grants[1] || []).slice(1).map((x) => CH.slotForm(me(st), st.cls, x)).filter((x) => ABILITIES[x]);
+  const tile = (id) => `<div class="ctile ok ${st.cls === id ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${st.cls === id}" data-job="${id}"${CLASSES[id].racial ? ` style="--ct:${raceLight(st.race)}"` : ''}>${CLASSES[id].racial ? '<span class="ct-pic body"><canvas data-self></canvas></span>' : `<i class="ct-pic" data-pic="class:${id}"></i>`}<span class="ct-foot"><b>${esc(nm(id, st))}</b><small>${esc({ own: 'own class', pet: 'partner', race: 'race class' }[CLASSES[id].tree.side] || 'job class')}</small></span></div>`;
+  return `<h4 class="ct-h">Your first class <small>every base class of ${esc(G.name)}'s, all open from the start</small></h4>
+    <div class="ctiles rtiles jobs16">${bases.map(tile).join('')}</div>
+    <div class="info jobinfo"><h3>${esc(nm(st.cls, st))}</h3>
+      <p>${esc(classDescFor(C, me(st)))}</p>
+      ${C.weapons?.length ? `<p><b>Weapons:</b> ${esc(C.weapons.map(kindName).join(', '))}${C.armor ? ` · <b>Armour:</b> ${esc(ARMOUR[C.armor] || C.armor)}` : ''}</p>` : ''}
+      <p class="muted">Your first level goes into this one, and every later one into whichever of theirs you like. No mentor is ever needed, only what each class asks for.</p>
+      <button type="button" class="btn small" data-levels>See every level</button></div>
+    ${skillCards(st)}
+    ${given.length ? `<p class="rollline"><b>And with it, not chosen:</b> ${given.map((x) => `<button type="button" class="chip skillchip ${ABILITIES[x].kind === 'passive' ? 'pas' : ''}" data-skill="${x}">${icon(abilityIcon(ABILITIES[x]))}${esc(ABILITIES[x].name)}</button>`).join(' ')}</p>` : ''}
+    <h4 class="ct-h">Your first weapon <small>what suits you in this class</small></h4>
+    <div class="ctiles arms">${armIcon(st)}</div>${cannot(st)}`;
 }
 export function bindFirst(ui, root, st, re) {
   const on = (sel, f) => root.querySelectorAll(sel).forEach((n) => { n.onclick = () => f(n.dataset); n.onkeydown = (e) => { if (!n.matches('button') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); f(n.dataset); } }; });
@@ -106,7 +164,7 @@ export function bindFirst(ui, root, st, re) {
   on('[data-levels]', () => levels(st.cls));
   ui.hold(root, '[data-job]', (d) => levels(d.job));
   const cv = $('[data-self]', root);
-  if (cv && !addFace(cv, () => modelForChar(someone(st.race, st.sex)), st.race, { big: true, body: true, still: `self:${st.race}:${st.sex}` })) cv.remove();
+  if (cv && !(st.as ? addFace(cv, () => modelForChar(guestChar(st.as)), `guest:${st.as}`, { big: true, body: true, still: `guest:${st.as}` }) : addFace(cv, () => modelForChar(someone(st.race, st.sex)), st.race, { big: true, body: true, still: `self:${st.race}:${st.sex}` }))) cv.remove();
   fillPictures(root);
 }
 

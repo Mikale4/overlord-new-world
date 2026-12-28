@@ -514,6 +514,8 @@ body.lowfx .ct-bar > u { animation: none; opacity: .8; }
 /* ---- making a character under the class tree (ui/newcreate.js): the peoples as they are and as they may become ---- */
 .rtiles { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .rtile .ct-foot small { color: #d8cfe0; }
+.whotiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .whotiles .ctile { aspect-ratio: 1 / .78; } .whotiles .ct-pic.body canvas { left: 14%; width: 72%; } /* your own character, or one of the guests (#466) */
+@media (max-height: 480px) { .whotiles .ctile { aspect-ratio: 1 / .5; } .whotiles .ct-pic.body canvas { left: 24%; width: 52%; } }
 .ctile.on { border-color: #ffe0a0; box-shadow: 0 0 0 2px rgba(255,214,130,0.75), 0 6px 20px rgba(0,0,0,0.5), 0 0 22px rgba(255,205,110,0.35); }
 .ctile.on::after { content: '✓'; position: absolute; right: 7px; top: 7px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #241603; background: linear-gradient(180deg, #ffe9a8, #d9a441); box-shadow: 0 2px 6px rgba(0,0,0,0.5); z-index: 3; }
 .unmk .ct-bar > u { background: #ff6a4a; } .unmk .ctile.on::after { top: auto; bottom: 46px; } .unmk .ctile.locked.on::after { content: ''; display: none; }

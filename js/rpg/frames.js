@@ -1,4 +1,5 @@
 import {frames,gatling,SUITS} from '../data/greyrat.js';
+import {whoIs} from '../data/follows.js';
 import {OVERHAUL} from '../data/overhaul.js';
 // Rudeus's Magic Armor (data/greyrat.js frames) and the other suits worked the same way (SUITS: Azuth Aindra's Powered
 // Suit), each answering to its own pilot: parked beside them as a unit of its own, boarded by moving onto it, a hull
@@ -20,7 +21,7 @@ export function rankOf(c){
 }
 export function available(c){
   if(suitOf(c)) return [suitOf(c)];
-  if(c?.id!=='rudeus') return [];
+  if(whoIs(c)!=='rudeus') return [];
   const {rank,zero}=rankOf(c);
   return ['one','two','three','zero'].filter((_,i)=>i===3?zero:rank>=[1,6,16][i]);
 }
@@ -38,7 +39,7 @@ export function deploy(b,u,make){
   const S=spec(k),{name,mult,drain,hits}=S;
   const f=make(name,{uid:'frame:'+u.uid,model:S.model,lvl:u.lvl,hp:Math.ceil(u.maxHp*mult*(1+rankOf(u.ref).hull))});
   Object.assign(f,pos,{owner:u.owner,side:u.side,prop:true,aiTarget:true,pilot:u.uid,tags:['construct','prop'],drain,hits,immune:['sleep','fear','stun','charm','poison','bleed'],fire:S.fire,noMp:!!S.noMp,fly:!!S.fly});
-  const {rank}=u.ref.id==='rudeus'?rankOf(u.ref):{rank:0};
+  const {rank}=whoIs(u.ref)==='rudeus'?rankOf(u.ref):{rank:0};
   f.s.def=u.s.def; f.s.mdef=u.s.mdef;
   f.plating=rank>=21?.15:rank>=11?.08:0;
   if(rank>=26) f.hits++;

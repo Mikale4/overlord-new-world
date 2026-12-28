@@ -8,6 +8,7 @@ import { RNG, hashStr } from '../core/math.js';
 import { restY } from '../world/geo.js';
 import { dayOf } from './time.js';
 import { onRoad, guestTo, guestLevels, keepSkills, oldKnown } from '../rpg/guests.js';
+import { isPlayed } from '../data/follows.js';
 
 const path = ['arcane_researcher','grand_magus','magical_theorist','spellbreaker','transcendent_mage'];
 export { path as FRIEREN_PATH }; // the studies she grows into (game/pghouse.js builds her at other levels)
@@ -89,6 +90,7 @@ export function rebuildFrieren(n) {
 }
 export function spawnFrieren(S) {
   if (S.npcs.frieren) return S.npcs.frieren;
+  if (isPlayed(S, 'frieren')) return null; // (somebody plays as her here: sim/asguest.js)
   const c=CH.newCharacter({id:'frieren',name:'Frieren',race:'elf',sex:'f',fixedKit:true,karma:150,rollSeed:1729});
   buildFrieren(c);
   c.preset='frieren';

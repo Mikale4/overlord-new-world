@@ -18,7 +18,10 @@ export const ROOM = {
 // pos: the middle between where the two of them will stand; yaw: the way to you, in degrees; way: the way out of the cut.
 // models { gojo, sukuna }: how each looks just now. who: 'both', or the one of the two this world has room for: then the
 // other is thrown back through before it shuts. Every time in it is fixed: with friends the host's clock runs it.
-export function arrival(pos, yaw, models = {}, who = 'both', way = yaw) {
+// seek: for a world in which the other one is somebody's own character (sim/asguest.js). Then only this one comes out of the
+// cut, by himself, looking for him: { me: whoever is watching IS the one he is looking for, you: [x, z] where they stand,
+// from pos, lift: how far their feet are above the ground at such a place, small: they have come down a long way since he last saw them }. It takes the same time whoever watches.
+export function arrival(pos, yaw, models = {}, who = 'both', way = yaw, seek = null) {
   const a = way * Math.PI / 180, fx = Math.sin(a), fz = Math.cos(a);
   // a point of the scene: metres in front of the cut, and to its left as it faces you
   const at = (f, l = 0) => [+(fx * (f - STEP) + fz * l).toFixed(3), +(fz * (f - STEP) - fx * l).toFixed(3)];
@@ -88,6 +91,56 @@ export function arrival(pos, yaw, models = {}, who = 'both', way = yaw) {
     { do: 'camera', shot: 'close', on: S, angle: -58, dist: 2.6 },
     say(S, 'I cut what was in front of me. The world was in the way.', 2.8),
   ];
+  // ---- one of them alone, and who he has come for
+  const search = (w, o) => {
+    const [px, pz] = o.you || toYou, far = Math.max(1, Math.hypot(px, pz)), ux = px / far, uz = pz / far;
+    // seen from beside you (b metres behind you, s to your left), from his side (f metres in front of him), and you yourself
+    const behind = (b, s, h) => { const x = +(px + ux * b + uz * s).toFixed(3), z = +(pz + uz * b - ux * s).toFixed(3); return [x, +Math.max(0.4, h + (o.lift?.(x, z) || 0)).toFixed(3), z]; }, him = (f, s, h) => [+(ux * f + uz * s).toFixed(3), h, +(uz * f - ux * s).toFixed(3)];
+    const cam = (eye, look, eye2, look2, dur, fov) => ({ do: 'camera', shot: 'fixed', eye, look, to: { eye: eye2, look: look2 }, dur, fov });
+    const open = w === G ? [
+      // he leans on it from the other side until it gives
+      sound('heartbeat'), tech('blue', { to: up(0.1, 0, 0.6), dur: 2.6, size: 1.1 }), { do: 'gate', who: 'rift', open: 0.14, dur: 0.5, block: false }, wait(0.8),
+      sound('heartbeat'), { do: 'gate', who: 'rift', open: 0.4, dur: 0.9, block: false }, { do: 'shake', amount: 0.25, dur: 0.6 }, wait(0.9), sound('heartbeat'), wait(0.4),
+      { do: 'light', flash: 0.4, color: '#dfe8ff', dur: 0.4 },
+    ] : [
+      { do: 'gate', who: 'rift', open: 0.14, dur: 0.22, block: false }, sound('swing'), tech('gash', { from: at(0.3, -0.2), to: at(3.4, 1.8), life: 24 }), wait(0.8),
+      sound('swing'), { do: 'gate', who: 'rift', open: 0.4, dur: 0.6, block: false }, tech('gash', { from: at(0.2, 0.3), to: at(3.9, -2.2), life: 24 }), wait(0.4), sound('swing'), wait(0.5), sound('heartbeat'), wait(0.4),
+      { do: 'light', flash: 0.4, color: '#ffe0e6', dur: 0.4 },
+    ];
+    const out = w === G ? [
+      go(w, at(-1, 0), 0.4), wait(0.4), go(w, at(1.7, 0), 1.6), wait(0.9),
+    ] : [
+      go(w, at(-0.9, 0), 0.4), wait(0.4), go(w, at(1.7, 0), 0.55, { hop: 0.9 }), wait(0.5), sound('slam'), { do: 'shake', amount: 0.5, dur: 0.35 }, wait(0.4),
+    ];
+    // what he says: to the one he has come for, or to whoever else is standing there
+    const L = w === G ? {
+      look: 'So this is where that goes.',
+      me: o.small ? ['There you are! Do you know how many wrong worlds I\'ve been through?', 'You\'ve got small. The cut took it out of you, didn\'t it?', 'Fine. I\'ll only use as much of me as there is of you. You\'d do the same.', 'No. You wouldn\'t.']
+        : ['There you are! Do you know how many wrong worlds I\'ve been through?', 'And you\'ve kept in shape. Good. I was worried that I\'d be bored.', 'Same as before, then. I won\'t use any more of me than there is of you.', 'Ready? Too late.'],
+      other: ['Oh! Hi. Don\'t mind me. Quick question.', 'I\'m looking for somebody. Black lines on his face, no manners at all.', 'No? It\'s all right. I\'ll go where the most noise is. He\'s never far from it.', 'Nice hat.'],
+    } : {
+      look: 'This one, then.',
+      me: o.small ? ['You left in the middle.', 'And there is less of you than there was. The cut has eaten you down to the bone.', 'Then I shall use no more of me than there is of you. I want it to last.', 'Do not talk.']
+        : ['You left in the middle.', 'And you have gone on getting stronger without me. How rude.', 'I shall use as much of me as there is of you, and not a hair more. I want it to last.', 'Do not talk.'],
+      other: ['You are not him.', 'White hair. A cloth over his eyes. He never stops talking. You would have noticed.', 'If you find him, tell him that I have not finished. If he finds you, tell him to hurry.', 'You may go on living.'],
+    }, line = o.me ? L.me : L.other, D = [3.0, 3.3, 3.6, 1.5];
+    return [
+      { do: 'spawn', who: w, fx: 'none' }, { do: 'gate', who: 'rift', open: 0.001, through: [w], dur: 0.02, block: false },
+      fix([9.6, 1.9, 1.7], [0, 0, 1.9], [8.0, 1.4, 1.65], [0, 0, 1.8], 6.6, 48), { do: 'light', dim: 0.22, dur: 1.2 }, wait(1.0), ...open,
+      sound('thunder'), tech('break', { at: at(0), to: up(0.4, 0, 1.9), count: 40, size: 1.05 }), { do: 'shake', amount: 0.8, dur: 0.7 }, { do: 'gate', who: 'rift', open: 1, dur: 0.5, block: false },
+      ...out,
+      { do: 'light', dim: 0, dur: 1.4 }, fix([5.6, -2.4, 1.35], [1.7, 0, 0.6], [5.0, -2.0, 1.4], [1.7, 0, 0.65], 4.2, 46),
+      { do: 'face', who: w, to: at(4, 3) }, wait(0.5), sound('bird'), say(w, L.look, 1.9), ...shut(), wait(0.5),
+      go(w, at(STEP, 0), 1.3), wait(0.2),
+      // and then he sees you
+      { do: 'face', who: w, to: toYou, dur: 0.35 }, { do: 'camera', shot: 'close', on: w, angle: w === G ? 22 : -22, dist: 2.6 }, wait(0.5), ...(w === G ? [act(w, 'wave', 1.2)] : []), say(w, line[0], D[0]),
+      cam(him(1.2, 0.7, 1.75), [px, 0.6, pz], him(1.9, 0.6, 1.7), [px, 0.62, pz], D[1] + 0.6, 36), say(w, line[1], D[1]),
+      cam(behind(1.5, 0.75, 1.75), [0, 0.5, 0], behind(1.1, 0.7, 1.7), [0, 0.55, 0], 5.6, 44),
+      say(w, line[2], D[2]),
+      ...(o.me ? [act(w, 'channel', 1.9), tech('hold', { who: w, what: w === G ? 'red' : 'cut', dur: 1.9, size: 1.1 }), { do: 'light', dim: 0.35, dur: 0.6 }] : []),
+      say(w, line[3], D[3]), wait(0.5),
+    ];
+  };
   // the way home
   const shut = (o = {}) => [{ do: 'gate', who: 'rift', open: 0, dur: 0.55 }, sound('slam'), tech('break', { at: at(0), to: up(0.1, 0, 1.7), count: 30, size: 0.75 }), { do: 'shake', amount: 0.5, dur: 0.4 }, ...(o.after || [])];
   const ends = {
@@ -128,6 +181,10 @@ export function arrival(pos, yaw, models = {}, who = 'both', way = yaw) {
       say(S, 'You did not run. Either you are brave, or nobody here has told you anything.', 3.4),
     ],
   };
+  if (seek && (who === G || who === S)) return compileScene({ id: 'arrival', title: 'Somebody has come looking', actors: {
+    rift: { model: 'prop_rift', at: at(0), face: way },
+    [who]: { name: who === G ? 'Satoru Gojo' : 'Ryomen Sukuna', model: models[who] || who, at: at(-7, 0), face: way, hidden: true },
+  }, sequences: [{ id: 'first', steps: search(who, seek) }] }, { origin: { x: pos.x, z: pos.z, ...(pos.y != null ? { y: pos.y } : {}) } });
   const w = ends[who] ? who : 'both';
   return compileScene({ id: 'arrival', title: 'Cut out of the world', actors: {
     rift: { model: 'prop_rift', at: at(0), face: way },

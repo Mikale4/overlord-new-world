@@ -1,5 +1,6 @@
 import {isSwordMember} from '../render/swords.js';
 import { FEO } from '../world/dwarfcity.js';
+import { whoIs } from '../data/follows.js';
 import {greyratLook} from '../data/greyrat.js';
 // Things that move in the world: embodied NPCs following their routines, monster packs, companions.
 import { brainOnHill } from '../sim/mentorhomes.js';
@@ -134,7 +135,7 @@ const hasWheel = (c) => c?.classes?.ga_mahoraga > 0;
 // Party members you made can have their own bodies: golems, beasts, homunculi, imps, the dead.
 export function modelForChar(c, field = false) {
   if (field && outAsDragon(c)) return humanoid(dragonOf(c));
-  if(c.id==='rudeus') return presetModel(greyratLook(totalLevel(c)));
+  if(whoIs(c)==='rudeus') return presetModel(greyratLook(totalLevel(c))); // (or a player who is him: sim/asguest.js)
   const named = String(c.id || '').replace(/^hc_/, ''); // (a house team's own copy of them on the ladder: game/pghouse.js)
   if (!c.preset && !c.form && (isSwordMember(named) || named === 'nfirea')) return presetModel(named);
   if (c.preset === 'sukuna' || c.preset === 'sukuna_battle') return sukunaModel(c, c.preset);
@@ -373,6 +374,10 @@ export class Entities {
       ent.form=n.preset; ent.tgt = tg; ent.arrived = true;
       if (n.out) { const P = this.g.player.body.pos; ent.yaw = Math.atan2(P.x - tg.x - 0.5, P.z - tg.z - 0.5); ent.talking = true; } // come for you (game/hunter.js stepOut)
       this.npc.set(n.id, ent);
+      // those who come out of a door in the air are not to be seen about before they have (cine/scenes/hunter.js, game/rivals.js:
+      // they keep it up to date from the first frame on; this is for one who turns up while another's scene is running)
+      const me = this.g.S.player;
+      if (n.traveler && ((n.id === 'hellsing' && !me.metHellsing) || ((n.id === 'gojo' || n.id === 'sukuna') && !me.metSorcerers && n.leftAt == null))) ent.unseen = true;
       this.settle(ent, tg);
       budget--;
     }

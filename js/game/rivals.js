@@ -14,11 +14,22 @@ import { DAY, HOUR, dayOf } from '../sim/time.js';
 import { remember } from '../sim/npcs.js';
 import { unitFromChar } from '../rpg/combat.js';
 import * as CH from '../rpg/character.js';
+import { mainJob } from '../rpg/tree.js';
+import { ITEMS } from '../data/items.js';
+import { guestKit } from '../data/kits.js';
 import { arrival, ROOM, APART } from '../cine/scenes/sorcerers.js';
 import { gateWay, sharedSpot, cartsNear } from '../cine/scenes/hunter.js';
-import { PAIR, arriving, buildSorcerer, PEACE_TRUST, SATED_TRUST } from '../sim/jujutsu.js';
+import { PAIR, arriving, seeking, buildSorcerer, RIVAL_TRUST, PEACE_TRUST, SATED_TRUST } from '../sim/jujutsu.js';
 import { startPractice } from './practice.js';
 import { faceOff } from './mentortalk.js';
+
+// Where the one he is looking for is standing (somebody's own character: yours, or a friend's), if that is close to spot.
+export function soughtAt(g, id, spot) {
+  const near = (q) => q && spot && Math.hypot(q.x - spot.x, q.z - spot.z) < 24, out = (q, lvl) => ({ x: q.x, y: q.y, z: q.z, small: lvl < 60 });
+  if (g.S.player.guest === id) { const q = g.mapKey() === 'world' && g.player.body.pos; return near(q) ? out(q, CH.totalLevel(g.S.player)) : null; }
+  const R = [...(g.coop?.players?.values?.() || [])].find((x) => x.char?.guest === id && x.av?.m === 'world' && near(x.av));
+  return R ? out(R.av, R.char.lvl || 1) : null;
+}
 
 // ------------------------------------------------------------------ the first sight of them
 export function meetSorcerers(g, invited = false) {
@@ -35,8 +46,14 @@ export function meetSorcerers(g, invited = false) {
   const room = sharedSpot(invited?.spot, f) || gateWay(g.world, f, p, ROOM, cartsNear(g, f));
   if (!room && d > 5 && !invited) { es[0].gateAt = performance.now() + 400; return; } // (no room for it here: a few steps on there will be)
   if (!invited && g.coop?.online) return g.coop.pairIntro.request(room);
-  const spot = room || { x: a.x, y: a.y, z: a.z, yaw: Math.atan2(x, z) * 180 / Math.PI }, way = spot.way ?? spot.yaw;
-  const scene = arrival(spot, spot.yaw, invited?.preset || { gojo: N.gojo?.preset, sukuna: N.sukuna?.preset }, who, way);
+  const spot = { ...(room || { x: a.x, y: a.y, z: a.z, yaw: Math.atan2(x, z) * 180 / Math.PI }) }, way = spot.way ?? spot.yaw;
+  // (you, or a friend, are the other one yourself: he comes alone, and he is looking for that one: sim/asguest.js)
+  const after = seeking(S, who), me = !!after && S.player.guest === after;
+  // (a friend of that one, standing by: he has eyes for nobody else, and they see it happen)
+  const his = after && !me && (invited ? invited.preset?.sought : soughtAt(g, after, spot)), o = his || p;
+  if (after) { spot.yaw = Math.atan2(o.x - spot.x, o.z - spot.z) * 180 / Math.PI; g.player.yaw = Math.atan2(spot.x - p.x, spot.z - p.z); }
+  const seek = after && { me: me || !!his, you: [o.x - spot.x, o.z - spot.z], lift: (dx, dz) => o.y - (g.world.surfaceY(Math.floor(spot.x + dx), Math.floor(spot.z + dz), o.y, 8, 16) ?? o.y), small: his ? !!his.small : CH.totalLevel(S.player) < 60 };
+  const scene = arrival(spot, spot.yaw, invited?.preset || { gojo: N.gojo?.preset, sukuna: N.sukuna?.preset }, who, way, seek);
   for (const e of es) { e.talking = e.sceneHidden = true; e.model.visible = false; }
   const P = g.playCinema(scene, { eventId: 'arrival', onEnd: ({ skipped }) => {
     S.player.metSorcerers = dayOf(S.t) || 1;
@@ -48,12 +65,47 @@ export function meetSorcerers(g, invited = false) {
       if (e.model) e.model.visible = true;
     });
     if (skipped && P.tempestId && !P.tempestRemote && g.coop?.online) g.coop.pairIntro.command(P.tempestId, true);
+    if (me) soon(g, S, () => rivalFight(g, who));
   } });
   if (invited) {
     P.tempestId = invited.id;
     if (invited.time > 0.05) P.seek(invited.time);
     P.onAdvance = (time) => g.coop.pairIntro.command(invited.id, false, time);
   }
+}
+
+// He has found you, and he does not mean to talk about it: a fight, at once, the two of you alone (the owner's rule). He
+// uses as much of himself as there is of you, and nobody dies of it. What it does is settle how you stand with him.
+export const FOUND = { won: 15, lost: 8 };
+// (as soon as the world is back on the screen, and before anybody else who is standing near introduces themselves)
+const soon = (g, S, fn, n = 0) => { g.meetHold = performance.now() + 2500; setTimeout(() => { if (g.S !== S || S.dead) return; if (g.mode === 'explore' && !g.ui.modal) fn(); else if (n < 1000) soon(g, S, fn, n + 1); }, n ? 300 : 60); };
+const MET = {
+  gojo: { title: 'Gojo has found you', yield: 'Gojo\'s finger stops a hair from your forehead. "Bang," he says, and takes it away again.',
+    won: '"Okay," says Gojo from the grass. He is grinning straight up at the sky. "Okay! That still works. I was a bit worried that one of us had got boring."\n\nHe is up again with his hands in his pockets before you see him move. "I\'m stuck here, you\'re stuck here. I\'ll be about. If you start on people, I\'ll be about a lot sooner."',
+    lost: 'You are on your back, and there is a very tall man in the way of the sun.\n\n"That one\'s mine," says Gojo. He holds a hand down to you, thinks better of it, and puts it back in his pocket. "Go and get strong again. I mean it. It\'s no fun like this, and I\'ve come such a long way."' },
+  sukuna: { title: 'Sukuna has found you', yield: 'The cut stops at the skin of your throat. "Too short," says Sukuna.',
+    won: 'Sukuna is on one knee. He looks at that as if it were somebody else\'s.\n\n"There you are," he says, and all of his teeth are in it. "Under all that nothing. Good." He gets up. "I shall walk about in this world until you are worth the whole of me. Do not take a thousand years over it."',
+    lost: 'He puts his foot on your chest, not hard, and leaves it there while he looks at the sky.\n\n"I could end it," says Sukuna. "And then I should have to stand about in this place by myself." The foot goes away. "Eat. Sleep. Kill things. Come and find me when there is something of you left to cut."' },
+};
+export function rivalFight(g, id) {
+  const S = g.S, n = S.npcs[id], me = S.player;
+  if (!n?.alive) return;
+  const foe = unitFromChar(rivalFor(S, id), 'enemy', { uid: 'rival_duel' }), was = { hp: me.hp, mp: me.mp, sp: me.sp }, e = g.entities?.npc?.get(id), M = MET[id];
+  foe.name = n.name;
+  CH.restore(me);
+  g.startBattle({ enemies: [foe], title: M.title, solo: true, canFlee: false,
+    facing: (grid, a) => { const p = g.player.body.pos, q = e?.body.pos, y = g.camera?.yaw || 0; return faceOff(grid, a, q ? { x: a.x + q.x - p.x, z: a.z + q.z - p.z } : { x: a.x - Math.sin(y) * 4, z: a.z - Math.cos(y) * 4 }); },
+    meta: { duel: true, spar: true, solo: true, lethal: false, unhurt: true, rival: true, yieldText: M.yield },
+    onEnd: (res) => {
+      const won = res.state === 'victory', gain = won ? FOUND.won : FOUND.lost, J = mine(S);
+      J.found = won ? 'won' : 'lost';
+      J.won = S.stats?.won || 0; // (this one has its own reward)
+      g.rivalWait = performance.now() + 4000;
+      Object.assign(me, was);
+      remember(n, dayOf(S.t), won ? 'Beat me, the day I found them here' : 'Went down fighting, the day I found them here', { trust: gain, aff: 5 });
+      g.journal(`${n.name} found you, and fought you. ${won ? 'You won.' : 'You lost.'} (+${gain} trust)`);
+      soon(g, S, () => g.ui.choice(`${M[won ? 'won' : 'lost']}\n\n(+${gain} trust. ${n.name} is on the road from here on, and will join nobody he does not trust: ${RIVAL_TRUST} or more, for you.)`, go('Walk on')));
+    } });
 }
 
 // ------------------------------------------------------------------ with you
@@ -172,6 +224,18 @@ const GOJO_SAYS = '\n\n"He\'ll be at the next town," says Gojo, and puts you bac
 // Sukuna as he fights you: as he is, unless he is far above you; then he holds himself down to a few levels over yours, in
 // what he always wears.
 export const ABOVE = 6;
+// The other of the two as he fights you the moment he has found you, when you are one of them yourself (sim/asguest.js): he
+// uses only as much of himself as there is of you, in what he would have worn then.
+export function rivalFor(S, id) {
+  const L = CH.totalLevel(S.player), n = S.npcs?.[id], own = n?.traveler;
+  if (own && CH.totalLevel(own) <= L) { const x = CH.freshen(JSON.parse(JSON.stringify(own))); x.id = id; return x; }
+  const x = buildSorcerer(id, L), kit = guestKit(id, x.race, mainJob(x) || 'jb_martial');
+  for (const slot of Object.keys(x.equip)) if (x.equip[slot] && (ITEMS[x.equip[slot]].lvl || 0) > L) delete x.equip[slot];
+  for (const [slot, it] of Object.entries(kit.equip)) if (!x.equip[slot]) x.equip[slot] = it;
+  if (n?.preset) x.preset = n.preset;
+  CH.restore(x);
+  return x;
+}
 export function sukunaFor(S, above = ABOVE) {
   const c = S.companions.sukuna, L = Math.max(10, CH.totalLevel(S.player) + above);
   if (CH.totalLevel(c) <= L) { const x = CH.freshen(JSON.parse(JSON.stringify(c))); x.id = 'sukuna'; return x; }

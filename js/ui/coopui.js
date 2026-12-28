@@ -2,6 +2,7 @@ import { claimWorld, restoreCheckpoint, checkpoint } from '../game/worldsession.
 import { syncIndex, cached, entry, entryOf, forgetWorld, resumeElsewhere, mergeChars, deleteChars } from '../game/worldindex.js';
 import { putKept, othersKept, whoOf, seenKept, faceOf, keptFace } from '../game/coopkeep.js';
 import { modelForChar } from '../game/entities.js';
+import { stays } from '../sim/asguest.js';
 import { addFace } from '../render/faces.js';
 // The co-op screens (game/coop.js): Online on the title (your co-op worlds, a new one, joining one by its code or
 // from the list of open worlds), the bar that shows you are online, the chat, and the host's "let them in?".
@@ -66,13 +67,16 @@ export function installCoopUI(UI) {
     const g = this.g, C = g.coop, me = C.me(), signed = !!g.cloud?.account, manage = !!opt.manage;
     const key = me?.key;
     const here = C.worlds(), onDevice = new Set(here.map(w => w.id));
-    const slots = g.listSaves().filter(s => s.meta).map(({slot, meta}) =>
+    const saves = g.listSaves().filter(s => s.meta), opts = (list) => list.map(({slot, meta}) =>
       `<option value="${slot}">${slot} · ${esc(meta.name)} · Lv ${meta.lvl} · Day ${meta.day} · ${esc(this.ago(meta.real))}</option>`).join('');
+    // (a guest somebody plays as stays in the world they were made in, sim/asguest.js: not theirs to take along, though that
+    // world itself can still be opened to others)
+    const slots = opts(saves), movers = opts(saves.filter(({ meta }) => !meta.guest));
     // (characters made in online worlds on this device, to bring to another world or found a new one: Game.onlineChars)
     let online = [];
-    try { online = g.onlineChars(); } catch (e) { console.warn('Online characters:', e); }
+    try { online = g.onlineChars().filter((c) => !c.guest); } catch (e) { console.warn('Online characters:', e); }
     const onl = online.map((c, i) => `<option value="@${i}">${esc(c.world)} · ${esc(c.name)} · Lv ${c.lvl} · Day ${c.day}</option>`).join('');
-    const brought = (slots && onl ? `<optgroup label="Solo saves">${slots}</optgroup><optgroup label="Online characters">${onl}</optgroup>` : slots || onl);
+    const brought = (movers && onl ? `<optgroup label="Solo saves">${movers}</optgroup><optgroup label="Online characters">${onl}</optgroup>` : movers || onl);
     const m = this.open('wide coop', `<div class="coop-head"><h2>Online co-op</h2>${signed ? `<span class="coop-me" title="Your account">${icon('user')}${esc(me.name)}</span>` : ''}</div>
       <p class="muted coop-intro">One New World with up to ${MAX_MEMBERS} friends at the same time, each with your own character.</p>
       ${note ? `<p class="bad">${esc(note)}</p>` : ''}
@@ -487,6 +491,7 @@ export function installCoopUI(UI) {
   // with its levels, gear and bag, and the world it came from keeps it as it is. The guests are chosen here, as they
   // are at character creation.
   P.coopFoundWith = function coopFoundWith(W, visitor) {
+    if (visitor?.player?.guest) { this.toast(stays(visitor.player), 6000); return; } // (sim/asguest.js: never another world)
     const g = this.g;
     const box = (k, text) => `<label class="chk"><input type="checkbox" data-g="${k}" checked> ${text}</label>`;
     const lvl = Object.values(visitor.player?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || 1;
@@ -543,6 +548,7 @@ export function installCoopUI(UI) {
 
   // Join by code: wait to be let in, then your character in it (or a new one).
   P.coopJoin = function coopJoin(code, visitor, expectedId, play = false, deadline = 0, want = null, fresh = false) {
+    if (visitor?.player?.guest) { this.toast(stays(visitor.player), 6000); return; } // (sim/asguest.js: never another world)
     const g = this.g, C = g.coop;
     const m = this.open('small', `<h2>Joining ${esc(code)}…</h2><p data-st class="muted">${play ? 'Checking for an active session… If nobody is hosting, your saved world will open.' : 'Connecting…'}</p><div class="row"><button class="btn" data-cancel>Cancel</button></div>`);
     const st = (t) => { const p = m.querySelector('[data-st]'); if (p) p.textContent = t; };

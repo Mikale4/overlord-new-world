@@ -14,6 +14,7 @@ import { icon, abilityIcon } from './icons.js';
 import { addFace } from '../render/faces.js';
 import { modelForChar } from '../game/entities.js';
 import * as CH from '../rpg/character.js';
+import { whoIs } from '../data/follows.js';
 import { RACES } from '../data/races.js';
 import { CLASSES, DEED_NAMES } from '../data/classes.js';
 import { ABILITIES } from '../data/abilities.js';
@@ -327,6 +328,13 @@ export function installCharSheet(UI) {
       cx.innerHTML = `<button class="btn" data-rebirth ${near ? '' : 'disabled'}>Read the Codex of Rebirth ${c === g.S.player ? 'yourself' : 'to ' + esc(c.name)}</button>${near ? '' : `<small class="muted">${esc(c.name)} is not with you.</small>`}`;
       body.appendChild(cx);
       this.bind(cx, '[data-rebirth]', () => this.confirmRebirth(c));
+    }
+    // Rimuru's two shapes, for a player who is him (sim/asguest.js; one who travels with you is asked: game/dialogue.js)
+    if (c === g.S.player && whoIs(c) === 'rimuru' && CH.totalLevel(c) >= 5) {
+      const sx = el('div', 'row'), slime = c.preset === 'rimuru';
+      sx.innerHTML = `<button class="btn" data-shape>${slime ? 'Take your human shape' : 'Go back to being a slime'}</button><small class="muted">${slime ? 'Towns take you for a monster as you are.' : 'Towns take you for a human as you are, and for a monster as a slime.'}</small>`;
+      body.appendChild(sx);
+      this.bind(sx, '[data-shape]', () => { g.switchShape(); this.renderTab(); });
     }
     // The Fall (rpg/character.js fall): an angel whose karma has sunk to −150 may fall, whenever it chooses
     if (c === g.S.player && CH.canFall(c)) {

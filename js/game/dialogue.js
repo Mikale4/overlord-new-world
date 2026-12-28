@@ -1,6 +1,6 @@
 // Conversations. A node is {who, sub, text, opts:[{label, fn, off}]}. An option's fn returns the next node,
 // or nothing to close the conversation (it may open another screen such as a shop).
-import { serves, otherOf } from '../sim/jujutsu.js';
+import { serves, otherOf, seeking } from '../sim/jujutsu.js';
 import * as OW from './owed.js';
 import { currentHunt, huntUnits } from '../sim/tempestHunt.js';
 import { MONSTERS as HUNT_FOES } from '../data/monsters.js';
@@ -571,6 +571,19 @@ const ARRIVED = {
   gojo: '"So. Not my world, then." He takes it very well. He turns right round, once, with his hands in his pockets, and takes in the sky, and the road, and you.\n\n"Satoru Gojo. I teach. I\'d been having quite an important fight, but it\'ll keep; he isn\'t going anywhere without me." He leans down. "Is there anywhere round here that does sweets? And after that, is there anything really dangerous?"',
   sukuna: 'He has been standing with his back to you, looking at the empty air where the cut was.\n\n"I do not make mistakes," says Sukuna. "I cut further than I meant to. That is a different thing." Then he turns round, and looks you over as if you were on a plate. "I am Ryomen Sukuna. You will not have heard of me. It\'s the only thing about this place that I like."',
 };
+// (... and the other one is somebody's own character here, sim/asguest.js: said to that one, and said to anybody else)
+const FOUND_YOU = {
+  gojo: '"You," says Gojo, and points. "Me. Same world. What are the odds?" He thinks about it. "Actually, I followed you. So, pretty good."\n\nHe sits down on nothing in particular, and stays there. "Go on, then. Say something nasty. I\'ve had nobody to argue with for days."',
+  sukuna: '"You are still talking," says Sukuna.\n\nYou have not said anything yet.\n\n"I can hear that you are about to." He folds his arms. "Well? You have my attention. It does not last."',
+};
+const LOOKS_FOR = {
+  gojo: '"So. Not my world, then." He takes it very well. "Satoru Gojo. I teach. I\'m looking for somebody: marks on his face, terrible manners, King of something. He came through first." He leans down. "If you\'ve met him and you\'re still alive, well done. Is there anywhere round here that does sweets?"',
+  sukuna: '"There is a man with a cloth over his eyes in this world," says Sukuna. "He believes that he has got away from me." He looks you over as if you were on a plate. "I am Ryomen Sukuna. You will not have heard of me. He will have, and you may tell him that I am in no hurry."',
+};
+const JOIN_YOU = {
+  gojo: '"You and me," says Gojo. "On the same side. Oh, my students are never going to believe this. I\'M never going to believe this." He falls in next to you. "I\'m watching you, by the way. All six of them are."',
+  sukuna: '"I shall walk beside you," says Sukuna. "Not behind. The day that you become dull I shall take your head off, and that will be the end of it." He seems almost cheerful. "Well? Walk."',
+};
 // With the other one on your team already, and trusting you enough to come all the same (sim/jujutsu.js rivalErr)
 const JOIN_BOTH = {
   gojo: '"You\'ve got HIM. On purpose." He thinks about it, for about as long as it takes to say so. "All right. For you. But I\'m walking on the other side of the road, and if he starts, I\'m finishing."',
@@ -581,13 +594,13 @@ const JOIN_SAY = {
   sukuna: '"I shall come along, and see what comes at you. Do not mistake it for service."',
 };
 function roamerTalk(g, n, ent) {
-  const S = g.S, c = n.traveler, sore = (n.aff || 0) < 0, opts = [];
+  const S = g.S, c = n.traveler, sore = (n.aff || 0) < 0, opts = [], foe = !!JOIN_YOU[n.id] && S.player.guest === otherOf(n.id);
   const back = { label: 'Back', fn: () => roamerTalk(g, n, ent) };
   talkOpt(g, n, opts, back);
   if (!sore) {
     opts.push({ label: 'Travel with me', fn: () => {
       const pair = JOIN_BOTH[n.id] && serves(S, otherOf(n.id)), err = g.recruit(n);
-      return { who: n.name, text: err || (pair ? JOIN_BOTH[n.id] : JOIN_SAY[n.id]) || '"Lead on, then."', opts: [err ? back : bye('Set out')] };
+      return { who: n.name, text: err || (pair ? JOIN_BOTH[n.id] : foe ? JOIN_YOU[n.id] : JOIN_SAY[n.id]) || '"Lead on, then."', opts: [err ? back : bye('Set out')] };
     } });
     // your guild or your lair, whichever you have (Game.guestJoin)
     for (const w of [S.guild && 'guild', LR.holds(S) && 'lair'].filter(Boolean)) opts.push({ label: `${JOIN_SAY[n.id] ? 'Join' : 'Come back to'} my ${w}`, fn: () => {
@@ -601,7 +614,7 @@ function roamerTalk(g, n, ent) {
   opts.push(bye());
   const T = (n.talk ||= {}), first = FIRST_HELLO[n.id] && !T.hailed && !sore; if (FIRST_HELLO[n.id]) T.hailed = true;
   const hello = ROAD_HELLO[n.id] || ['"Good to see you. The road\'s treated me well enough."', '"We parted on bad terms, you and I."'];
-  return { who: n.name, sub: withTrust(S, n, `${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)} · on the road`), text: sore ? `${hello[1]}\n\n(${n.name} thinks too little of you to come ${JOIN_SAY[n.id] ? 'with you' : 'back'}. A gift might help.)` : first ? (S.player.metSorcerers && ARRIVED[n.id]) || FIRST_HELLO[n.id] : hello[0], opts };
+  return { who: n.name, sub: withTrust(S, n, `${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)} · on the road`), text: sore ? `${hello[1]}\n\n(${n.name} thinks too little of you to come ${JOIN_SAY[n.id] ? 'with you' : 'back'}. A gift might help.)` : first ? (foe ? FOUND_YOU : seeking(S, n.id) ? LOOKS_FOR : S.player.metSorcerers ? ARRIVED : FIRST_HELLO)[n.id] : hello[0], opts };
 }
 
 // What a guest who teaches adds to a conversation of their own: their class, and someone's message for them.
@@ -642,7 +655,7 @@ function npcMenu0(g, n, ent, calmed) {
     if (sent) opts.push(sent);
     if (ask) opts.push(ask);
     for (const id of teaches(n) || []) opts.push({ label: 'About what you could teach me…', fn: () => MT.mentorTalk(g, n, ent, { id, back }) });
-    if (TALK.willChat(n, g.S) || n.role === 'receptionist' || n.id === 'ainzach') opts.push({ label: 'Who could teach me something?', fn: () => MT.askTeachers(g, n, back) });
+    if (!g.S.player.guest && (TALK.willChat(n, g.S) || n.role === 'receptionist' || n.id === 'ainzach')) opts.push({ label: 'Who could teach me something?', fn: () => MT.askTeachers(g, n, back) });
   }
   if (n.id === 'hellsing') opts.push({ label: 'About the hunting…', fn: () => hunterTalk(g, n, ent, { label: 'Back', fn: () => npcMenu(g, n, ent) }) });
   opts.push({ label: 'Heard any news?', fn: () => (n.city ? cityNews(g, n, ent) : news(g, n, ent)) });

@@ -27,19 +27,21 @@ export class Banter {
   two() {
     const g = this.g, S = g.S, E = g.entities, P = g.player?.body.pos;
     if (!S?.npcs || !P || !E || !S.player.metSorcerers) return null;
-    const party = PAIR.every((id) => beside(S, id)), es = PAIR.map((id) => (party ? E.comp : E.npc)?.get(id));
+    const me = PAIR.find((id) => S.player.guest === id); // (you are one of the two yourself, sim/asguest.js: then it is you and the other, with you)
+    const party = PAIR.every((id) => id === me || beside(S, id)), es = PAIR.map((id) => (id === me ? { model: g.player.model, body: g.player.body } : (party ? E.comp : E.npc)?.get(id)));
     if (es.some((e) => !e?.model?.visible || e.talking || e.sceneHidden || e.unseen || e.lying || e.battleHidden)) return null;
+    if (!party && me) return null;
     if (!party && PAIR.some((id) => !S.npcs[id]?.traveler || S.npcs[id].inParty)) return null;
     const [a, b] = es.map((e) => e.body.pos), off = (p, q) => Math.hypot(p.x - q.x, p.z - q.z) + Math.abs(p.y - q.y) * 2;
     if (off(a, b) > NEAR || Math.min(off(a, P), off(b, P)) > (party ? NEAR : HEARD)) return null;
-    return { es, party };
+    return { es, party, me };
   }
   here(party) {
     const g = this.g, S = g.S, P = g.player.body.pos, h = hourOf(S.t), w = g.weather || {}, out = !g.city && !g.tomb && !g.interior?.(), b = out ? biomeAt(P.x, P.z, heightAt(P.x, P.z)) : null;
     return { party, mood: Math.random() < easyShare(S) ? 'easy' : 'sharp', night: h < 5 || h > 21, rain: (w.rain || 0) > 0.25 && !g.interior?.() && !g.tomb, fog: (w.fog || 0) > 0.55 && out, forest: b === BIOME.FOREST, town: b === BIOME.TOWN || (!!g.city && !g.city.road && !g.city.estate), outside: out };
   }
   begin(T, after = null) {
-    const J = (this.g.S.player.jj ||= {}), c = this.here(T.party), L = fitting({ ...c, ...(after || {}), after: !!after }, J.said);
+    const J = (this.g.S.player.jj ||= {}), c = this.here(T.party && !T.me), L = fitting({ ...c, ...(after || {}), after: !!after }, J.said);
     if (!L.length) { if (!after) J.said = (J.said || []).slice(-6); return false; }
     const x = L[(Math.random() * L.length) | 0];
     if (x.id && !after) J.said = [...(J.said || []).filter((id) => id !== x.id), x.id];

@@ -12,6 +12,7 @@ import { RNG, hashStr } from '../core/math.js';
 import { dayOf, hourOf } from './time.js';
 import { onRoad, keepSkills, oldKnown } from '../rpg/guests.js';
 import { guestNext } from '../rpg/tree.js';
+import { isPlayed } from '../data/follows.js';
 
 export const TT_ID = TRICK_ID;
 // She is a different level in every world: 18 to 23 on the first day (from the world's own seed, so a co-op world's
@@ -148,6 +149,7 @@ export function ownTrapTrick(c, alone = false) {
 }
 export function spawnTrapTrick(S) {
   if (S.npcs[TT_ID]) return S.npcs[TT_ID];
+  if (isPlayed(S, TT_ID)) return null; // (somebody plays as her here: sim/asguest.js)
   const c = buildTrapTrick(ttStartLevel(S));
   // (n.route: only where she stood when she left your party, as for the others who travel; her nights are her own)
   return S.npcs[TT_ID] = { id: TT_ID, name: 'Trap Trick', role: 'performer', title: 'Stage Magician', race: 'human', sex: 'f', lvl: CH.totalLevel(c), karma: 40,

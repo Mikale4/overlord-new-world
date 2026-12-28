@@ -127,6 +127,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Play as a guest character (#466).** The owner: "You can now choose to play as a guest character as your starting character ... You start at level 1. Only world creators can do this on world creation.
+    People who are joining the world as a new character that didnt create the world, dont get this option"; "that guest character doesn't spawn in the world as an npc anymore"; "If another player sees you
+    (and youre a guest character), the introduction cutscene doesn't play"; "If you play as Sukuna, Gojo will have his own cutscene and will want to fight you soon as the cutscene is over. Same goes for if
+    you play as Gojo and meet Sukuna"; "they cannot bring that guest character to another world"; guests need no mentor for anything. js/sim/asguest.js has the seven and the rules (`PLAYABLE`, `playsAs`,
+    `markPlayed`, `stays`, `shapeOf`, `comesBy`). `c.guest` on the player says which one they are; their id stays 'player', so ask `whoIs(c)` / `nameOf(c)` (js/data/follows.js) whenever a rule goes by the
+    guest, never `c.id`. The world's flag `guest.<id>.played` (shared by every player) keeps the NPC out: `isPlayed(S, id)`. Screen: js/ui/newcreate.js (`setGuest`, `guestBases`, `whoHTML`), first gear
+    js/data/kits.js `guestKit`. The rival: `seeking(S, id)` (js/sim/jujutsu.js), `arrival(..., seek)` (js/cine/scenes/sorcerers.js), `rivalFight` and `soughtAt` (js/game/rivals.js); online the host says
+    where the sought one stands (`preset.sought` on the scene's clock, js/game/cooptempest.js), so that everybody sees and hears the same scene. Chosen here: Sukuna begins at karma -100, not -500 (nobody
+    good would ever travel with him), first weapons, own gear by level, suggested attributes, the rival held to your level in the first fight, +15 / +8 trust, trust 75 before he joins, the guest's house
+    team sits out. The creation screen on a phone held sideways also shows the figure beside the panel now (game.js updateTitle). Tests: asguest.
 - **Sukuna's four eyes (#462).** The owner sent nine pictures of his four-armed form: "I sent over reference pics for you for sukunas eyes". One smooth bump with one round
     eye became `mask(g)` in js/render/sorcererHeads.js: a layer laid over the right half of the head from up in the hair to the cheek and round to the
     temple (`EDGE` its outline, `FURROWS` its grooves, `EYES` the two eyes: middle, tilt, length, opening, where they look; `u` runs on round the side of

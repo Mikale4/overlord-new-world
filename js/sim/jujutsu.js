@@ -1,5 +1,6 @@
 import * as CH from '../rpg/character.js';
 import { guestTo } from '../rpg/guests.js';
+import { isPlayed, whoIs } from '../data/follows.js';
 import { stopsOf, onTheRoad, BESIDE } from './roamers.js';
 import { dayOf } from './time.js';
 import { RNG, hashStr } from '../core/math.js';
@@ -20,16 +21,22 @@ export const RIVAL_TRUST = 75, PEACE_TRUST = 90, SATED_TRUST = 100;
 const trustOf = (S, id) => S.npcs?.[id]?.trust || 0;
 // How often they are easy with each other rather than sharp in what they say (data/banter.js), 0 to 1: never at first, up
 // to half the time as both come to trust you, and always once they have given up fighting.
-export const easyShare = (S) => (S?.player?.jj?.peace ? 1 : Math.max(0, Math.min(0.5, (Math.min(trustOf(S, 'gojo'), trustOf(S, 'sukuna')) - 40) / 80)));
+export const easyShare = (S) => (S?.player?.jj?.peace ? 1 : Math.max(0, Math.min(0.5, (Math.min(...PAIR.filter((id) => S?.player?.guest !== id).map((id) => trustOf(S, id))) - 40) / 80)));
 // on your team: in your party, your guild or your lair
 export const serves = (S, id) => !!(S.party?.includes(id) || (S.made?.[id] && !S.made[id].gone && S.npcs?.[id]?.guildNPC && S.companions?.[id]));
 const NO_SAY = {
   gojo: '"With him?" The smile stays exactly where it is. "I\'d be up every night, watching him watch you. No. Ask me when I\'d take your word for it that he\'ll behave."',
   sukuna: '"He is with you." Sukuna looks at you as if you had offered him a plate that somebody else had eaten from. "I do not share a road with him because an ant has asked me to."',
 };
+// ... and to the other one himself, when that is who you are (sim/asguest.js)
+const NO_YOU = {
+  gojo: '"With YOU?" Gojo laughs for so long that he has to sit down. Then he stops. "No, but really. You\'d have to convince me first. I\'m quite hard to convince. It\'s the eyes."',
+  sukuna: '"You are asking me," says Sukuna, very slowly, "to walk behind you." A tree falls over, some way off. "Earn it. Then ask me again."',
+};
 // Why this one won't join you while the other is on your team; null: he will.
 export function rivalErr(S, id) {
   const o = otherOf(id);
+  if (o && S.player?.guest === o && !serves(S, id) && trustOf(S, id) < RIVAL_TRUST) return `${NO_YOU[id]}\n\n(You are ${sorcerers[o].name}: ${sorcerers[id].name} will not join you until his trust in you is ${RIVAL_TRUST} or more. It is ${Math.round(trustOf(S, id))} now.)`;
   if (id === 'sukuna' && S.player?.jj?.leftDay === dayOf(S.t || 0) && !serves(S, id)) return '"I can still see the shape of you in the grass," says Sukuna. "Ask me tomorrow."\n\n(He beat you today, and left your team for it. He will not come back before tomorrow.)';
   if (!o || serves(S, id) || !serves(S, o) || trustOf(S, id) >= RIVAL_TRUST) return null;
   return `${NO_SAY[id]}\n\n(${sorcerers[id].name} will not join you while ${sorcerers[o].name} is on your team, unless his own trust in you is ${RIVAL_TRUST} or more. It is ${Math.round(trustOf(S, id))} now.)`;
@@ -38,6 +45,8 @@ export function rivalErr(S, id) {
 const fresh = (n) => onTheRoad(n) && n.leftAt == null;
 // Who is still to come out of the cut, for a player who has not seen it: 'both', the only one this world has room for, or
 // null (they have been here for a while: one of them is with somebody, or was, or is dead).
+// Whether the one still to come is looking for the other, who is somebody's own character here: who that is, or null.
+export const seeking = (S, who) => (otherOf(who) && isPlayed(S, otherOf(who)) ? otherOf(who) : null);
 export function arriving(S) {
   const [a, b] = PAIR.map((id) => S.npcs?.[id]);
   if (fresh(a) && fresh(b)) return 'both';
@@ -69,6 +78,7 @@ export function buildSorcerer(id, lvl = 70) {
 }
 export function spawnSorcerer(S,id) {
   if (S.npcs[id]) return S.npcs[id];
+  if (isPlayed(S, id)) return null; // (somebody plays as him here: sim/asguest.js)
   const {name,title,karma}=sorcerers[id], stop=firstStop(S), at=stopsOf(id)[stop], o=S.npcs[otherOf(id)];
   const n=S.npcs[id]={id,name,title,karma,role:'adventurer',race:'human',sex:'m',preset:id,
     look:{seed:id},sched:'wander',roamer:true,unique:true,alive:true,lvl:70,aff:0,trust:0,fear:0,
@@ -90,16 +100,16 @@ export function sorcerersOnline(S, founder) {
     if (!S?.npcs || S.npcs[id]) continue;
     if (S.noSorcerer?.includes(id)) (S.flags ||= {})[outFlag(id)] = true;
     if (!founder || S.flags?.[outFlag(id)]) continue;
-    spawnSorcerer(S, id); n++;
+    if (spawnSorcerer(S, id)) n++;
   }
   if (founder) pairUp(S);
   return n;
 }
 
 export function swapGuestOutfit(S,c) {
-  const alternate = c.id === 'gojo' ? 'gojo_shinjuku' :
-    c.id === 'sukuna' && !CH.heianForm(c) ? 'sukuna_battle' : null;
+  const id = whoIs(c), alternate = id === 'gojo' ? 'gojo_shinjuku' :
+    id === 'sukuna' && !CH.heianForm(c) ? 'sukuna_battle' : null;
   if (!alternate) return;
-  c.preset = c.preset === alternate ? c.id : alternate;
-  if (S.npcs[c.id]) S.npcs[c.id].preset = c.preset;
+  c.preset = c.preset === alternate ? id : alternate;
+  if (!c.isPlayer && S.npcs[id]) S.npcs[id].preset = c.preset;
 }

@@ -6,6 +6,7 @@ import { RNG, hashStr } from '../core/math.js';
 import { hunt } from './tempestHunt.js';
 import { dayOf } from './time.js';
 import { onRoad, guestTo, guestLevels } from '../rpg/guests.js';
+import { isPlayed } from '../data/follows.js';
 
 const stops=[[490,424],[456,380],[537,357],[484,433],[346,429]];
 const stopPlace=i=>i===4?'hollin':'carne';
@@ -27,6 +28,7 @@ const echoes={
 };
 export function spawnRimuru(S) {
   if(S.npcs.rimuru) return S.npcs.rimuru;
+  if(isPlayed(S,'rimuru')) return null; // (somebody plays as him here: sim/asguest.js)
   const c=CH.newCharacter({id:'rimuru',name:'Rimuru Tempest',race:'slime',sex:'m',fixedKit:true,karma:120,rollSeed:171});
   c.predation={samples:0,wins:0,seen:{}};
   c.preset='rimuru';

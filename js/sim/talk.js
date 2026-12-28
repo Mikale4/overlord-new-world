@@ -37,7 +37,7 @@ export function talkCtx(S, n, env = {}) {
   const P = S.player, h = hourOf(S.t), day = dayOf(S.t);
   const w = env.weather || { rain: 0, cloud: 0.2, fog: 0 };
   const race = RACES[P.race] || RACES.human;
-  const acc = env.acceptance ?? race.acceptance;
+  const acc = env.acceptance ?? CH.acceptanceOf(P) ?? race.acceptance;
   const exposed = env.exposed ?? (acc === 'accepted' ? 0 : 1);
   const done = S.arcsDone || {};
   const main = Object.entries(P.classes || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || '';

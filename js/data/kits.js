@@ -361,3 +361,35 @@ export function startingKit(raceId, clsId, arm = null) {
   k.cls = named;
   return k;
 }
+
+// ------------------------------------------------------------------- a player who begins as one of the guests (#466)
+// What each of them holds and wears that is theirs alone, from the first day (data/items.js only: nobody else can use it):
+// the weapon of their own that they did not choose for their hand is in the pack.
+const GUEST_OWN = {
+  trap_trick: { arms: { cards: 'tt_deck' }, equip: { off: 'tt_umbrella', body: 'tt_dress' }, note: 'Your own deck, your umbrella and your dress. Nobody else can use any of them, and they grow as you do.' },
+  hellsing: { arms: { shotgun: 'betsy', pistol: 'mercy_and_judgment', longsword: 'absolution', whip: 'chains_of_penance' }, equip: { body: 'mourning_coat', head: 'hunters_hat', acc1: 'last_dawn' }, note: 'Your coat, your hat, your pendant and all four of your own weapons, Betsy among them. Nobody else can use any of them, and they grow as you do.' },
+};
+// The kinds of weapon that suit them, for a class of theirs that trains none (their race, a partner); the first is the one they begin with
+const GUEST_ARMS = {
+  rimuru: ['shortsword', 'longsword', 'katana'], trap_trick: ['cards', 'dagger', 'staff'], frieren: ['staff', 'wand', 'grimoire'], rudeus: ['staff', 'wand', 'grimoire', 'shortsword'],
+  hellsing: ['shotgun', 'pistol', 'longsword', 'whip'], gojo: ['wraps', 'knuckles', 'staff'], sukuna: ['wraps', 'knuckles', 'staff'],
+};
+const guestArm = (who, race, kind) => GUEST_OWN[who]?.arms[kind] || (FIRST_ARMS[kind] ? firstArm(race, kind) : null);
+// The kinds a guest can begin with in one of their classes: their own weapons first, then whatever else the class teaches.
+export function guestArms(who, raceId, clsId) {
+  const T = TREE_CLASSES[clsId], own = Object.keys(GUEST_OWN[who]?.arms || {}), like = GUEST_ARMS[who] || [];
+  const teaches = T?.tree.side === 'job' ? startingArms(raceId, clsId) : (T?.weapons || like).filter((k) => k !== 'brew'); // (only an Alchemist holds a brew)
+  return [...new Set([...own, ...like.filter((k) => teaches.includes(k)), ...teaches])].filter((k) => guestArm(who, raceId, k));
+}
+export function guestKit(who, raceId, clsId, arm = null) {
+  const T = TREE_CLASSES[clsId], own = GUEST_OWN[who], arms = guestArms(who, raceId, clsId), job = T?.tree.side === 'job';
+  if (!arms.includes(arm)) arm = arms[0];
+  const k = job ? startingKit(raceId, clsId, arm) : { equip: { body: raceId === 'slime' ? 'clothes' : 'robe' }, items: [['rations', 2], ['potion_minor', 1], ...(raceId === 'slime' ? [['alchemist_fire', 1]] : [['mana_potion', 1]])], coin: RACE_KITS[raceId]?.coin ?? 120, notes: [], cls: null };
+  if (own) { for (const [s, id] of Object.entries(own.equip)) k.equip[s] = id; delete k.equip.cloak; }
+  if (who === 'frieren') k.equip.acc1 = 'frieren_drops';
+  k.equip.main = guestArm(who, raceId, arm);
+  if (ITEMS[k.equip.main].weapon?.two && k.equip.off) { if (own?.equip.off === k.equip.off) k.items.push([k.equip.off, 1]); delete k.equip.off; }
+  for (const id of Object.values(own?.arms || {})) if (id !== k.equip.main) k.items.push([id, 1]);
+  k.notes = [own ? own.note : who === 'frieren' ? 'Plain things to travel in, and the red earrings. Your coat and your own staff find their way back to you later.' : who === 'rudeus' ? 'Plain things to travel in. Your own staff finds its way back to you later.' : who === 'rimuru' ? 'Plain clothes that a slime can lie down in, a blade held by nobody in particular, and a flask of alchemist\'s fire brewed inside you.' : 'Plain clothes and wrapped hands. What you fight with, nobody can take from you.'];
+  return k;
+}

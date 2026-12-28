@@ -13,7 +13,7 @@ import { ITEMS } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
 import { PLACES, lakeDist } from '../world/geo.js';
 import { REGIONS } from '../data/regions.js';
-import { treeStatus, taught, classNameFor } from '../rpg/tree.js';
+import { treeStatus, taught, classNameFor, ownSet } from '../rpg/tree.js';
 import { npcIdOf, teaches, TEACHES } from './mentorfolk.js';
 import { BRAIN, LEAVERS, capitalShut, homeOf, stateOf, spotOf } from './mentorhomes.js';
 import { SIGNS } from '../data/mentors/signs.js';
@@ -84,6 +84,7 @@ export function raceTaken(c, id) {
 // Who a person could tell you of: those of their own map first and most, each person knowing their own few, the ones
 // that are of use to you now before the rest.
 export function hintFrom(S, c, n, map, salt = 0) {
+  if (ownSet(c)) return null; // (one of the guests, played: nobody has anything to teach them, sim/asguest.js)
   const jobs = Object.keys(c.classes || {}).filter((k) => TREE_CLASSES[k]?.tree.side === 'job'), roots = new Set(jobs.map((k) => TREE_CLASSES[k].tree.root)), own = teaches(n) || [];
   const list = [];
   for (const [id, m] of Object.entries(MENTORS)) {
@@ -144,7 +145,7 @@ export function giftWorth(S, id, item) {
 }
 // Did this very mentor teach you? Where two teach one class, only the one who did.
 // (nobody did, of the job a character was made with, c.begun, game.js newGame, or had from before the tree, c.kept.)
-export const learnedFrom = (S, c, id) => ((c.begun !== classOf(id) && !c.kept?.[classOf(id)]) || S.mentors?.[id]?.gave != null) && taught(c, classOf(id)) && (mentorsOf(classOf(id)).length < 2 || S.mentors?.[id]?.gave != null || (!MENTORS[id].guest && !mentorsOf(classOf(id)).some((m) => S.mentors?.[m]?.gave != null)));
+export const learnedFrom = (S, c, id) => (!ownSet(c) || S.mentors?.[id]?.gave != null) && ((c.begun !== classOf(id) && !c.kept?.[classOf(id)]) || S.mentors?.[id]?.gave != null) && taught(c, classOf(id)) && (mentorsOf(classOf(id)).length < 2 || S.mentors?.[id]?.gave != null || (!MENTORS[id].guest && !mentorsOf(classOf(id)).some((m) => S.mentors?.[m]?.gave != null)));
 // One mentor's word about another: how you stand with one for having learned from the other (told once).
 export function ties(S, c, id) {
   const W = words(id, S), r = rec(S, id), out = { trust: 0, lines: [] };
@@ -165,6 +166,7 @@ export function standing(S, c, id, ctx = {}) {
   if (other) return { at: 'barred', step: st, why: `${nameOf(other, c)} is the line you were taught`, kin: true };
   const T = treeOf(id);
   if (T.side === 'race' && TREE.race[T.root].race !== c.race) return { at: 'barred', step: st, why: 'another race\'s teaching', kin: true };
+  if (ownSet(c)) return { at: 'barred', step: st, why: `${c.name} has classes of their own`, own: true }; // (sim/asguest.js)
   const s = treeStatus(c, st.cls, { ...ctx, taught: { ...(ctx.taught || {}), [st.cls]: 1 } });
   if (s.barred) return { at: 'barred', step: st, why: s.why };
   const lack = s.reqs.find((q) => !q.ok);
@@ -356,6 +358,7 @@ export const QUICK = { 1: 50000, 2: 200000 };
 export function heldBy(S, id, me) { const n = mentorNpc(S, id); return MENTORS[id].guest && me && n && n.alive !== false && (n.inParty || n.guildNPC) && n.fellow && n.fellow !== me ? n.fellow : null; }
 // What the board offers: [{ id, by, cls, tier, price, ok, why }]; cls null once you have learned all they teach.
 export function quickOffers(S, c, me) {
+  if (ownSet(c)) return []; // (sim/asguest.js: nobody teaches one of the guests)
   const out = [];
   for (const id of Object.keys(MENTORS)) {
     const by = heldBy(S, id, me);

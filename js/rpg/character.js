@@ -23,7 +23,7 @@ import { suitMods, setLines } from './sets.js';
 import { PAWS } from '../data/paws.js';
 import { growthOf, bodyBar, treeStatus, treeShown, treeArmor, treeWeapons, treeSlotOptions, swapRaceKits, hasTree, isMain, lineLevels, handStat, swapKits, TREE_FALL, treePlan, mainJob, classNameFor, roadOf, roadStep, levelsAs, taught, ownSet, mentorsOf, teach, takeBack, armsTaughtBy } from './tree.js';
 import { EVOLVES } from '../data/guests.js';
-import { guestOf, KIND_SETS } from '../data/follows.js';
+import { guestOf, whoIs, KIND_SETS } from '../data/follows.js';
 import { artsOf } from './arts.js';
 import { ART_TEXT } from '../data/kitlang.js';
 import { asked, suits, shotRows } from '../data/guns.js';
@@ -87,6 +87,7 @@ export function newCharacter(o) {
     bio: o.bio || '', personality: o.personality || '', tactic: o.tactic || 'balanced', injured: 0,
     rolls: {}, rollSeed: o.rollSeed ?? Math.floor(Math.random() * 2 ** 31),
   };
+  if (o.guest) { c.guest = o.guest; c.owed = 1; if (o.preset) c.preset = o.preset; if (o.predation) c.predation = o.predation; } // (a player who plays as one of the guests: sim/asguest.js; before the first level, which may be of a class only they have)
   if (OVERHAUL && c.isPlayer) c.tv = 1; // (made in the class tree: rpg/moveover.js has nothing to change over)
   if (o.fixedKit) c.fixedKit = true; // a story character: its classes teach what the story gives it, not a roll
   if (c.race === 'human') { const t = o.talent && TALENTS[o.talent] ? o.talent : talentOf(c); if (t) c.talent = t; } // Born Talent (data/unique.js), settled at birth
@@ -784,7 +785,7 @@ export function upgradeBard(c) {
   c.bv = BARD_V;
   const hadBard = (c.classes.bard || 0) > 0;
   const codex = hadBard && Object.keys(c.classes).some((k) => k !== 'bard' && c.classes[k] > 0 && !CLASSES[k]?.racial);
-  const owed = Object.keys(c.classes).filter((k) => c.classes[k] > 0 && (k === 'bard' || (CLASSES[k]?.only && CLASSES[k].only !== c.id)));
+  const owed = Object.keys(c.classes).filter((k) => c.classes[k] > 0 && (k === 'bard' || (CLASSES[k]?.only && CLASSES[k].only !== whoIs(c))));
   if (!owed.length) return null;
   payAttrPoints(c);
   const b = derived(c), part = (v, m) => (m > 0 ? clamp(v / m, 0, 1) : 1);
@@ -823,7 +824,7 @@ export function gainXP(c, n) {
     c.pendingLevels++; gained++;
   }
   if (gained) payAttrPoints(c);
-  if (c.id==='rimuru' && c.predation && !OVERHAUL) { // (under the class tree his levels are chosen, or taken along his road: rpg/guests.js)
+  if (whoIs(c)==='rimuru' && c.predation && !OVERHAUL) { // (under the class tree his levels are chosen, or taken along his road: rpg/guests.js)
     while(c.pendingLevels && totalLevel(c)<MAX_LEVEL) {
       const next=totalLevel(c)+1;
       const stage=TEMPEST.findLast(([l])=>next>=l)[0];
@@ -1146,7 +1147,7 @@ export function spreadLevels(c, n, plan) {
 // with their growth and rolled skills, and are spread again by classPlan, so the character keeps the level they had.
 // Levels no class has room for are left to choose. Returns the levels moved (0: nothing was wrong).
 export function fixClassCaps(c) {
-  if (!c?.classes || c.id === 'rimuru') return 0;
+  if (!c?.classes || whoIs(c) === 'rimuru') return 0;
   kindKarma(c);
   const kind = kindClasses(c);
   const bad = Object.entries(c.classes).filter(([id, lv]) => lv > 0 && CLASSES[id] && (lv > CLASSES[id].max || (kind && !kind.includes(id))));
@@ -1178,11 +1179,11 @@ export function fixClassCaps(c) {
 export function classBar(c, id) {
   if (OVERHAUL && WAS[id]) return 'No longer taught: it has its place in the class tree';
   if (CLASSES[id]?.tree) { const set = ownSet(c); if (CLASSES[id].only && !set?.includes(id)) return `${OWNER_NAME[CLASSES[id].only] || 'Its owner'}'s own: nobody else can take it`; if (set) return set.includes(id) ? null : `${c.name} does not follow this path`; }
-  else if (CLASSES[id]?.tempest || c.id==='rimuru') return 'Rimuru evolves automatically.';
+  else if (CLASSES[id]?.tempest || whoIs(c)==='rimuru') return 'Rimuru evolves automatically.';
   // a class made for one character (data/classes.js only: Frieren's studies, Trap Trick's tree) is hers alone
-  if (CLASSES[id]?.only && c.id !== CLASSES[id].only) return CLASSES[id].only === 'frieren' ? 'Only Frieren follows this path of study' : `${OWNER_NAME[CLASSES[id].only] || 'Its owner'}'s own: nobody else can take it`;
+  if (CLASSES[id]?.only && whoIs(c) !== CLASSES[id].only) return CLASSES[id].only === 'frieren' ? 'Only Frieren follows this path of study' : `${OWNER_NAME[CLASSES[id].only] || 'Its owner'}'s own: nobody else can take it`;
   // and the other way round: Trap Trick takes only her own (data/trick.js), none of the classes everyone else has (#362)
-  if (c.id === 'trap_trick' && CLASSES[id]?.only !== 'trap_trick') return 'Trap Trick follows her own tree: her own classes only';
+  if (whoIs(c) === 'trap_trick' && CLASSES[id]?.only !== 'trap_trick') return 'Trap Trick follows her own tree: her own classes only';
   const kind = kindClasses(c);
   if (kind && !kind.includes(id)) return `A ${MONSTERS[c.monster]?.name || 'monster'} is a dead knight with no will but the fight: warrior and knight classes (and the Samurai), and the Death Knight's own, only`;
   const race = classRace(c);
@@ -1240,8 +1241,8 @@ export function addClassLevel(c, id, initial = false, choose = null) {
   const cl = CLASSES[id];
   if (cl?.tree && cl.only && !ownSet(c)?.includes(id)) return false;
   if (cl?.tree?.side === 'own' && ['gojo','sukuna'].includes(cl.only) && !treeStatus(c,id).ok) return false;
-  if(!cl?.tree && cl?.only==='rudeus' && (c.id!=='rudeus' || (id==='mk_pilot' && (totalLevel(c)<54 || !(c.classes.engineering>=9)))))return false;
-  if (!cl || (cl.tempest && !cl.tree && c.id!=='rimuru')) return false;
+  if(!cl?.tree && cl?.only==='rudeus' && (whoIs(c)!=='rudeus' || (id==='mk_pilot' && (totalLevel(c)<54 || !(c.classes.engineering>=9)))))return false;
+  if (!cl || (cl.tempest && !cl.tree && whoIs(c)!=='rimuru')) return false;
   if (!initial) { if (c.pendingLevels <= 0) return false; payAttrPoints(c); c.pendingLevels--; takeBack(c, id); } // the level's point, if not paid when it was earned
   upgradeGrowth(c); // levels from before a class's growth changed are made good first, so the new one counts once
   const before = derived(c), knew = new Set(knownAbilities(c)), was = callingOf(c);
@@ -1255,7 +1256,7 @@ export function addClassLevel(c, id, initial = false, choose = null) {
   for (const x of cl.grants?.[c.classes[id]] || []) { const r = rollSlot(c, id, x, seen, choose); if (r) { rolls.push(r); seen.add(slotPick(c, id, x)); } }
   for (const [a, g] of Object.entries(growthOf(cl, c))) c.grow[a] = (c.grow[a] || 0) + g;
   const L = prev + 1;
-  if(c.id==='rudeus') c.preset=greyratLook(L);
+  if(whoIs(c)==='rudeus') c.preset=greyratLook(L);
   if (OVERHAUL && guestOf(c) === 'rimuru') { if (L === 5) { c.preset = 'rimuru_human'; c.equip.main ||= 'katana_steel'; } if (L === 75) c.preset = 'rimuru_lord'; } // his shapes go by his whole level
   c.peak = Math.max(peak, L);
   const after = derived(c);
@@ -1719,7 +1720,7 @@ function settleOffHand(c, inv) {
 const GROW_NAME = { dmg: 'damage', def: 'Defence', mdef: 'Magic defence', eva: 'Evasion', tatk: 'Trick power', acc: 'Accuracy', mp: 'Max MP' };
 export const OWNER_NAME = { gojo:'Satoru Gojo', sukuna:'Ryomen Sukuna', rudeus:'Rudeus Greyrat', trap_trick: 'Trap Trick', frieren: 'Frieren', rimuru: 'Rimuru Tempest', hellsing: 'Hellsing' };
 export function ownerProblem(c, it) {
-  if (it?.only && c?.id !== it.only) return `Only ${OWNER_NAME[it.only] || 'its owner'} can use this`;
+  if (it?.only && whoIs(c) !== it.only) return `Only ${OWNER_NAME[it.only] || 'its owner'} can use this`;
   if (it?.dress && c?.sex !== 'f') return 'Only women wear dresses';
   return null;
 }
@@ -2022,10 +2023,13 @@ export function equipPreview(c, id, slot) {
   };
 }
 
+// How the lands of men take somebody: by their race. (Rimuru in his human shape is a man to anybody who looks at him:
+// a player who plays as him, sim/asguest.js.)
+export const acceptanceOf = (c) => (whoIs(c) === 'rimuru' && c.isPlayer && c.preset && c.preset !== 'rimuru' ? 'accepted' : RACES[c?.race]?.acceptance);
+
 // How well a character hides what they are. 0 = obvious, 1 = perfect.
 export function disguiseLevel(c) {
-  const race = RACES[c.race];
-  if (race.acceptance === 'accepted') return 1;
+  if (acceptanceOf(c) === 'accepted') return 1;
   let d = 0;
   for (const s of ['head', 'body', 'cloak']) d = Math.max(d, ITEMS[c.equip[s]]?.disguise || 0);
   if (c.equip.cloak && d > 0) d = Math.min(0.95, d + 0.1);

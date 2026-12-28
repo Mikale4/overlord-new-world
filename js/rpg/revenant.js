@@ -316,6 +316,7 @@ export const Revenant = {
   },
   hsOpen(u, ab) {
     if (this.tkDom) this.tkDomEnd('The Wonder Garden burns at the edges, curls up like paper and is gone.');
+    if (this.jjDom) this.jjEnd();
     this.hsDom = { uid: u.uid, side: u.side, from: this.round, last: this.round, lvl: u.lvl };
     this.emit({ type: 'phase', dom: 'open', world: 'purgatory', uid: u.uid, title: 'Purgatory', sub: u.name, text: `"I have died so many times that not even Hell itself wants me." ${u.name} does not go to Purgatory. ${u.name} brings it here.` });
     for (const v of this.units) this.hsDomMark(v);

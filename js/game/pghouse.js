@@ -33,6 +33,7 @@ import { spawnFrieren, FRIEREN_PATH } from '../sim/frieren.js';
 import { spawnRimuru, synthesize } from '../sim/rimuru.js';
 import { buildGreyrat, studyNext } from '../sim/greyrat.js';
 import { buildTrapTrick, trickNext, spendTrick } from '../sim/traptrick.js';
+import { buildSorcerer } from '../sim/jujutsu.js';
 import { buildHellsing } from '../sim/hellsing.js';
 import { onRoad } from '../rpg/guests.js';
 import { guestNext, classNameFor } from '../rpg/tree.js';
@@ -306,6 +307,8 @@ export const CURATED = [
   guestTeam('rimuru', 65, 'Rimuru\'s party', 'Rimuru Tempest, with three adventurers he hired for the arena.'),
   guestTeam('rudeus', 48, 'Rudeus\'s party', 'Rudeus Greyrat, Quagmire, with three adventurers he hired for the arena.'),
   guestTeam('trap_trick', 20, 'Trap Trick\'s party', 'Trap Trick the stage magician, with three adventurers she hired for the arena.'),
+  guestTeam('gojo', 70, 'Infinite Distance', 'Gojo teaches three adventurers how to fight inside a shrinking gap.'),
+  guestTeam('sukuna', 70, 'Shrine of Ash', 'Sukuna and three challengers who survived his opening cut.'),
   guestTeam('hellsing', 70, 'Hellsing\'s party', 'Hellsing the Revenant, the Immortal Huntsman, with three adventurers he owes money to.'),
   { id: 'nazarick', name: 'Ainz Ooal Gown', about: 'Ainz Ooal Gown with Albedo, and the twin Guardians of the Sixth Floor, Aura and Mare.',
     members: [{ mon: 'ainz' }, { mon: 'albedo' }, { mon: 'aura' }, { mon: 'mare' }] },
@@ -409,7 +412,7 @@ function npcChar(m) {
 // fuses from them (sim/rimuru.js synthesize).
 // Rudeus keeps his own id: his Magic Armor answers only to him (rpg/frames.js). The others take a house id, and their
 // own back for a level (levelUp: a class or a thing only they can have knows them by it).
-const BUILD = { frieren: () => spawnFrieren({ npcs: {} }).traveler, rimuru: () => spawnRimuru({ npcs: {} }).traveler, rudeus: () => buildGreyrat(), trap_trick: () => buildTrapTrick(1), hellsing: () => buildHellsing() };
+const BUILD = { gojo: () => buildSorcerer('gojo'), sukuna: () => buildSorcerer('sukuna'), frieren: () => spawnFrieren({ npcs: {} }).traveler, rimuru: () => spawnRimuru({ npcs: {} }).traveler, rudeus: () => buildGreyrat(), trap_trick: () => buildTrapTrick(1), hellsing: () => buildHellsing() };
 function guestChar(id, lvl) {
   const c = BUILD[id]();
   c.guestOf = id;
@@ -463,7 +466,7 @@ const topAttr = (c, n = 0) => { const e = CH.effAttrs(c); return [...CH.ATTRS].s
 
 const monLevel = (m) => m.lvl || MONSTERS[m.mon]?.lvl || 1;
 const memberLevel = (m) => (m.mon ? monLevel(m) : m.guest || m.gen || m.own ? m.lvl : m.recruit ? STORY_RECRUITS[m.recruit].classes.reduce((s, [, n]) => s + n, 0) : npcRec(m)?.lvl || 1);
-const GUEST_NAME = { frieren: 'Frieren', rimuru: 'Rimuru Tempest', rudeus: 'Rudeus Greyrat', trap_trick: 'Trap Trick', hellsing: 'Hellsing the Revenant' };
+const GUEST_NAME = { gojo:'Satoru Gojo', sukuna:'Ryomen Sukuna', frieren: 'Frieren', rimuru: 'Rimuru Tempest', rudeus: 'Rudeus Greyrat', trap_trick: 'Trap Trick', hellsing: 'Hellsing the Revenant' };
 // a { gen } member's seed: its team and its place in it
 const genSeed = (T, m) => `${T.id}:${T.members.indexOf(m)}`;
 const genRole = (T, m) => genPlan(genSeed(T, m), m.gen, m.kind);

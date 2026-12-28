@@ -22,6 +22,20 @@ const line = (l, o, cls) => {
   try { [id, A] = readSkill(l, o); } catch (e) { KIT_ERRORS.push(`${cls}: ${e.message}`); return 'attack'; }
   if (KIT_ABILITIES[id]) { KIT_ERRORS.push(`"${A.name}" twice (${cls} and ${KIT_ABILITIES[id].by})`); return id; }
   A.by = cls;
+  if (cls === 'gw_world_cutting_slash' && ['World Cutting Slash','Sever Space'].includes(A.name)) {
+    A.sever = true;
+    A.ignoreDef = A.ignoreMdef = 1;
+    A.desc += ' Cuts through physical and magical defense, resistance, guards and shields.';
+  }
+  if (A.sever || (cls === 'gw_hollow_purple' && ['Hollow Purple','Unrestricted Purple'].includes(A.name))) {
+    Object.assign(A,{superTier:true,tier:11,mp:0,cd:0,uses:1,superFamily:cls});
+    A.desc += ' Both variants share one cast per battle. Interruption spends it.';
+  }
+  if (['gw_gojo_domain','gw_sukuna_domain'].includes(cls) && A.sure && A.aoe) {
+    A.domain = cls === 'gw_gojo_domain' ? 'void' : 'shrine';
+    A.desc += A.domain === 'void' ? ' Unlimited Void slows and silences foes across the field for three rounds.' :
+      ' Malevolent Shrine cuts every enemy at the start of their turn for three rounds.';
+  }
   KIT_ABILITIES[id] = A;
   if (A.pet?.skill) KIT_ABILITIES[A.pet.skill] = Object.assign(A.made, { by: cls, petOf: id, look: A.look }); // the partner's own skill
   return id;

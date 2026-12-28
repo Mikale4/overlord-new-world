@@ -49,3 +49,25 @@ test('the rules tell the view when it opens and when it closes', () => {
   assert.equal(b.events.filter((e) => e.dom === 'close').length, 1);
   assert.equal(b.tkDom, null);
 });
+
+test('both jujutsu domains lift and restore the board, including on resume',async()=>{
+  const {Expansion}=await import('../js/game/jujutsuDomain.js');
+  const {THREE:T}=await import('../js/render/renderer.js');
+  for(const world of ['shrine','void']){
+    const scene=new T.Scene(), caster=new T.Group(), G=grid(13,9);
+    G.blocked[12]=1;
+    const v={r:{scene},b:{grid:G},models:new Map([[1,caster]]),center:new T.Vector3(),
+      camCenter:new T.Vector3(),vfx:{setGround(){},setDomain(){}},syncGround(){},skip:true};
+    const d=new Expansion(v,world);
+    await d.load();
+    assert.ok(d.enter());
+    assert.equal(caster.position.y,LIFT);
+    assert.equal(scene.children.length,1);
+    d.step(.2);
+    await d.close();
+    assert.equal(caster.position.y,0);
+    assert.equal(v.lift,0);
+    assert.equal(scene.children.length,0);
+    assert.equal(v.r.away,false);
+  }
+});

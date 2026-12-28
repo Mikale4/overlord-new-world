@@ -1,3 +1,4 @@
+import { jujutsu } from './jujutsu.js';
 import {foresight} from './foresight.js';
 import {hellsing} from './hellsing.js';
 import {blueRose} from './blueRose.js';
@@ -993,6 +994,11 @@ export function animate(model, dt, state, speed = 1) {
   const t = u.t;
   if (u.act) { u.act.t += dt; if (u.act.t > u.act.dur) u.act = null; }
   const act = u.act;
+  if (R.extraArms) for (const {joint,elbow,s} of R.extraArms) {
+    const reach=act?.type==='cast'?Math.sin(Math.PI*act.t/act.dur):0;
+    joint.rotation.set(-.28+.08*Math.sin(t*3+s)-reach, -s*.26, s*.08);
+    elbow.rotation.x=-.95+.09*Math.sin(t*3+s)+reach*.65;
+  }
   if (u.solution) {
     const {gel,hands,reveal}=u.solution;
     gel.visible=reveal || !!act && ['cast','attack','punch','slash','channel'].includes(act.type);
@@ -2106,6 +2112,7 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
+  if (['gojo','gojo_shinjuku','sukuna','sukuna_battle','sukuna_heian','jj_general','jj_agito'].includes(name)) return jujutsu(classicHumanoid({race:'human',sex:'m',armor:'cloth',weapon:'none'}),name,Grid,cached,S/4);
   // Hellsing (render/hellsing.js): o.weapon, metal, sig, pair, offWeapon … what he has in his hands
   if (name === 'hellsing') return hellsing(classicHumanoid({ race: 'human', sex: 'm', armor: 'cloth', weapon: 'none' }), PRESETS.hellsing, o.weapon ? o : { ...o, ...HELLSING_ARMS }, Grid, cached, S / 4, heldMesh);
   if (['hekkeran','imina','roberdyck','arche'].includes(name)) {

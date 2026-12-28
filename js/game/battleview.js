@@ -16,7 +16,7 @@ import { CHARGE } from '../data/spiritualist.js';
 import { cardName } from '../data/trick.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
-import { className } from '../rpg/character.js';
+import { className, heianForm } from '../rpg/character.js';
 import { STATUS_NAMES, cheb, sideOf, RAMP } from '../rpg/combat.js';
 import { TRAITS, CLASS_STYLE } from '../rpg/traits.js';
 import { lookForChar, modelForNPC, modelForMonster, modelForChar } from './entities.js';
@@ -29,6 +29,7 @@ import { newCrowd, crowdHear, moodOf } from '../rpg/crowd.js';
 import { BattleCine } from './battlecine.js';
 import { Spectacle } from './spectacle.js';
 import { WonderDomain } from './domain.js';
+import { Expansion } from './jujutsuDomain.js';
 import { PurgatoryDomain } from './purgatory.js';
 import { setEclipse, eclipseBurst, stepEclipse } from '../render/eclipse.js';
 import { BattleTalk, isBout } from './battletalk.js';
@@ -75,7 +76,7 @@ export class BattleView {
     this.auto = false;
     this.showLog = window.innerWidth > 900;
     this.cine = new BattleCine(this); // clutch moments, shot up close (game/battlecine.js)
-    this.wonder = new WonderDomain(this); this.purge = new PurgatoryDomain(this); this.domain = this.wonder; this.lift = 0; // a fight taken to a world of its own (game/domain.js, game/purgatory.js); domain: the one it is in, or was last
+    this.wonder = new WonderDomain(this); this.purge = new PurgatoryDomain(this); this.worlds = {purgatory:this.purge,void:new Expansion(this,"void"),shrine:new Expansion(this,"shrine")}; this.domain = this.wonder; this.lift = 0; // a fight taken to a world of its own (game/domain.js, game/purgatory.js); domain: the one it is in, or was last
   }
   get r() { return this.g.r; }
   // Yours to command: a unit under orders (not on its own judgement) that, in a co-op battle (game/coopbattle.js), is
@@ -171,9 +172,9 @@ export class BattleView {
     this.root.style.display = 'block';
     document.body.classList.add('inbattle');
     this.wonder.preload(battle); this.purge.preload(battle);
-    if (battle.hsDom) this.domain = this.purge; else this.domain = this.wonder;
+    this.domain = this.worlds[battle.jjDom?.world] || (battle.hsDom ? this.purge : this.wonder);
     // (taken up part way through, with Wonderland or Purgatory standing: straight into it)
-    if ((battle.tkDom || battle.hsDom) && opts.resume && this.domain.full()) this.domain.load().then(() => { if (this.b === battle && (battle.tkDom || battle.hsDom)) this.domain.enter(); });
+    if ((battle.tkDom || battle.hsDom || battle.jjDom) && opts.resume && this.domain.full()) this.domain.load().then(() => { if (this.b === battle && (battle.tkDom || battle.hsDom || battle.jjDom)) this.domain.enter(); });
     this.syncGround();
     // the arena's crowd (rpg/crowd.js): the people in the stands round the sand watch and answer every blow
     this.crowd = battle.meta?.arena ? (battle.meta.crowd ||= newCrowd()) : null;
@@ -207,6 +208,10 @@ export class BattleView {
     if (other) return this.modelOf(other, true); // a slime in someone else's shape (data/linegifts.js)
     if (this.asDragon(u)) return humanoid(dragonOf(u.ref || { classes: { ra_wyrmling: 1 }, element: u.element })); // Dragon Form (data/wyrm.js)
     const identity = u.npcRec?.preset || u.model || u.ref?.preset || u.mid;
+    if (identity === "sukuna" || identity === "sukuna_battle") {
+      const heian = heianForm(u.ref) || heianForm(u.npcRec?.traveler);
+      return presetModel(heian ? "sukuna_heian" : identity);
+    }
     if (identity === "nabe" || identity === "narberal" || identity === "brain") return presetModel(identity, {battle:true});
     if (u.kind === 'char') return u.npcRec && !u.ref?.look?.own ? modelForNPC(u.npcRec) : modelForChar(u.ref); // (a team out with you: as themselves, sim/teamup.js; a mentor you challenged: as they come to a fight, their weapon in hand)
     if (u.kind === 'npc') return u.npcRec ? modelForNPC(u.npcRec) : presetModel(u.model || 'bandit', { seed: u.uid, look: u.look });
@@ -257,7 +262,7 @@ export class BattleView {
     return model;
   }
   end() {
-    this.wonder.end(); this.purge.end(); this.spec?.dispose();
+    this.wonder.end(); for(const d of Object.values(this.worlds)) d.end(); this.spec?.dispose();
     this.cine.end(); const cam = this.r.camera; if (this.cine.fov0 && cam.fov !== this.cine.fov0) { cam.fov = this.cine.fov0; cam.updateProjectionMatrix(); }
     this.r.setLeafCut(null);
     for (const [, m] of this.models) { this.r.scene.remove(m); this.r.scene.remove(m.userData.ring); m.userData.label?.remove(); disposeModel(m); }
@@ -1062,13 +1067,13 @@ export class BattleView {
       // a guardian's own words, and the turns of its fight (rpg/bossrules.js)
       case 'say': if (m) this.speak(m, e.line); await this.wait(0.35); break;
       case 'phase': if (e.dom === 'open') {
-        const D = e.world === 'purgatory' ? this.purge : this.wonder;
+        const D = this.worlds[e.world] || this.wonder;
         if (this.domain !== D && this.domain.on) await this.domain.close(); // (one world gives way to the other)
         this.domain = D; this.sfx('alert'); if (await D.open(e.uid)) { this.syncGround(); break; } }
         this.sfx('alert'); this.banner(e.title, e.sub || '', 'turn'); this.syncGround(); await this.wait(0.45); break;
       case 'react': await this.onReact(e, m); break;
       case 'arc': { const from = this.models.get(e.from); if (m && from) { this.sfx('hit', { dtype: 'lightning' }, m); this.vfx.bolt(this.chest(from), this.chest(m), ELEM.lightning, 0.3); this.callout(m, 'Shock', 'react'); } await this.wait(0.1); break; }
-      case 'ground': if (e.dom === 'close' && this.domain === (e.world === 'purgatory' ? this.purge : this.wonder)) await this.domain.close(); this.syncGround(); break;
+      case 'ground': if (e.dom === 'close' && this.domain === (this.worlds[e.world] || this.wonder)) await this.domain.close(); this.syncGround(); break;
       case 'end': await this.settle(); break;
       default: break;
     }

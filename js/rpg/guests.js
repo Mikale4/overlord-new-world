@@ -36,7 +36,13 @@ export const oldClasses = (c) => Object.keys(c?.classes || {}).filter((k) => c.c
 // attributes, what was spent on them, their gear and the rest as they were. True if there was anything to change.
 export function guestMove(c) {
   if (!onRoad(c) || !oldClasses(c).length) return false;
-  const L = CH.totalLevel(c), knew = CH.knownAbilities({ ...c, equip: {} }), was = CH.derived(c);
+  // The preview schools bundled locked techniques into base kits. Rebuild
+  // those rolls so a pre-mastery save cannot cast a locked expansion.
+  const rebuild = ['gojo','sukuna'].includes(guestOf(c));
+  const L = CH.totalLevel(c), knew = rebuild ? [] : CH.knownAbilities({ ...c, equip: {} }), was = CH.derived(c);
+  if (rebuild) for (const key of Object.keys(c.rolls || {})) {
+    if (/^g[baw]_/.test(key)) delete c.rolls[key];
+  }
   const part = (v, m) => (m > 0 ? Math.min(1, Math.max(0, (v ?? m) / m)) : 1), hp = part(c.hp, was.maxHp), mp = part(c.mp, was.maxMp), sp = part(c.sp, was.maxSp);
   const pend = c.pendingLevels || 0, peak = c.peak;
   for (const k of Object.keys(c.rolls || {})) if (!CLASSES[k.split(':')[0]]?.tree) delete c.rolls[k];

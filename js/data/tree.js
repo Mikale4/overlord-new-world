@@ -415,6 +415,17 @@ for (const [who, G] of Object.entries(GUEST_ROWS)) for (const [side, p] of [['ow
     TREE[side][root].adv.push([aid, wid]);
   }
 }
+// List mastery classes separately so a technique never implies a fictitious
+// advancement/awakening pair. The first prerequisite anchors the display.
+for (const [who,G] of Object.entries(GUEST_ROWS)) {
+  for (const [id,row] of Object.entries(G.mastery || {})) {
+    const root = row.requires[0];
+    add(id,row,'own',id.startsWith('ga_')?'adv':'wake',root,root);
+    TREE_CLASSES[id].only=who;
+    Object.assign(TREE_CLASSES[id].tree,{free:true,mastery:row.requires});
+    (TREE.own[root].masteries ||= []).push(id);
+  }
+}
 // The base an old class was goes first in WAS: a Fighter is a Swordsman, a Monk a Martial Artist before a Monk.
 for (const l of Object.values(WAS)) l.sort((a, b) => 'bawj'.indexOf(a[1]) - 'bawj'.indexOf(b[1]));
 

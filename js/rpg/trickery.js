@@ -460,6 +460,7 @@ export const Trickery = {
       }
       case 'wonder': {
         if (this.hsDom) this.hsDomEnd('Flowers come up through the ash, and the red moon turns out to have been painted on. (Purgatory ends)');
+        if (this.jjDom) this.jjEnd();
         this.tkDom = { uid: u.uid, side: u.side, from: this.round, dodge: true };
         for (const v of this.units) this.tkDomMark(v);
         this.emit({ type: 'phase', dom: 'open', uid: u.uid, title: 'Wonderland', sub: u.name, text: `${u.name} opens Wonderland. The Wonder Garden comes down over the whole field: flowers taller than people, everything the wrong size, and the enemy too slow to catch her.` });

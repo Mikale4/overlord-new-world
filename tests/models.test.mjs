@@ -125,3 +125,27 @@ test('the greater dragons are grander than the rest: the lord over his wives and
   assert.ok(lord > wife * 1.5 && lord > hej * 1.5, `the lord ${lord} over a wife ${wife} and Hejinmal ${hej}`);
   assert.ok(plat > lord, `Tsaindorcus ${plat} over Olasird'arc ${lord}`);
 });
+
+test('both pairs of Heian elbows bend during combat', async () => {
+  const {presetModel,animate,playAction}=await import('../js/render/models.js');
+  const m=presetModel('sukuna_heian'), r=m.userData.rig;
+  assert.equal(r.extraArms.length,2);
+  const elbows=[r.foreL,r.foreR,...r.extraArms.map(a=>a.elbow)];
+  animate(m,.1,'idle');
+  const rest=elbows.map(e=>e.rotation.x);
+  playAction(m,'cast',1);
+  animate(m,.35,'idle');
+  elbows.forEach((e,i)=>assert.notEqual(e.rotation.x,rest[i]));
+});
+
+test('Megumi Sukuna keeps either outfit in combat until reincarnation', async () => {
+  const {BattleView}=await import('../js/game/battleview.js');
+  const view=Object.create(BattleView.prototype);
+  const ref={preset:'sukuna',classes:{}};
+  const unit={kind:'char',ref};
+  assert.equal(view.modelOf(unit).userData.jujutsuPreset,'sukuna');
+  ref.preset='sukuna_battle';
+  assert.equal(view.modelOf(unit).userData.jujutsuPreset,'sukuna_battle');
+  ref.classes.ga_heian_incarnation=1;
+  assert.equal(view.modelOf(unit).userData.jujutsuPreset,'sukuna_heian');
+});

@@ -1,3 +1,4 @@
+import { personal, roads } from './jujutsu.js';
 // The guests' own classes under the class tree (docs/CLASS_PLAN.md "Guests"; the owner's rules, behind
 // data/overhaul.js): Frieren, Rudeus, Rimuru and Trap Trick, each with three bases (Hellsing with six) of three branches that are theirs
 // alone, and, for two of them, a partner in battle with a line of its own: Trap Trick's black cat and Rimuru's Tempest
@@ -21,6 +22,7 @@ export const EVOLVES = {
 };
 
 export const GUEST_ROWS = {
+  ...personal,
   frieren: {
     own: {
       battle_mage: { n: 'Battle Mage', arm: 'cloth', w: ['staff', 'wand', 'grimoire'], s: [4, 6, 2, 0.25], g: { int: 0.5, wis: 0.35 }, cast: ['arcane'], was: ['elementalist'], gives: { 1: ['brawn'] },
@@ -256,6 +258,7 @@ export const GUEST_ROWS = {
 // theirs with them, nobody need teach them), their people, and the order they grow in by themselves: [class, level to
 // take it to]. Written so that nobody is behind where they stood on their old road.
 export const GUEST_SETS = {
+  ...roads,
   frieren: { jobs: ['jb_arcane', 'jb_alchemist', 'jb_seer'], race: 'rb_elf',
     // an Archmage when the player meets her (the owner's rule), at level 73
     road: [['gb_battle_mage', 1], ['jb_arcane', 15], ['ja_elemental', 10], ['gb_scholar', 15], ['gb_battle_mage', 15], ['jw_archmage', 5], ['ga_mana_specialist', 10], ['gw_ancient_magus', 5], ['rb_elf', 15], ['ra_high', 10]] },

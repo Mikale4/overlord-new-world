@@ -5,7 +5,7 @@ import {greyratLook} from '../data/greyrat.js';
 import { brainOnHill } from '../sim/mentorhomes.js';
 import { currentHunt } from '../sim/tempestHunt.js';
 import { TT_ID, ttHauntNow } from '../sim/traptrick.js';
-import { totalLevel, noHands } from '../rpg/character.js';
+import { heianForm, totalLevel, noHands } from '../rpg/character.js';
 import { CLASSES } from '../data/classes.js';
 import { evolvedBody } from '../rpg/bodies.js';
 import { outAsDragon, dragonOf } from '../rpg/wyrmform.js';
@@ -134,6 +134,7 @@ export function modelForChar(c, field = false) {
   if(c.id==='rudeus') return presetModel(greyratLook(totalLevel(c)));
   const named = String(c.id || '').replace(/^hc_/, ''); // (a house team's own copy of them on the ladder: game/pghouse.js)
   if (!c.preset && !c.form && (isSwordMember(named) || named === 'nfirea')) return presetModel(named);
+  if ((c.preset === 'sukuna' || c.preset === 'sukuna_battle') && heianForm(c)) return presetModel('sukuna_heian');
   if (c.preset === 'hellsing') return presetModel('hellsing', armsOf(c)); // whichever of his weapons he has out
   if (c.preset) return presetModel(c.preset, { seed: c.id, look: { sex: c.sex } }); // someone of the story, in their own likeness
   if (c.drawn) return modelForNPC(c.drawn); // (one of the Tomb's residents, under your control: rpg/mind.js)
@@ -146,6 +147,7 @@ export const worldLook = (n) => randomLook(n.id, n.race || 'human', { sex: n.sex
 // c: their record as one of yours, if they are (their body follows their racial classes).
 export function modelForNPC(n, c = null) {
   if (!n.preset && (isSwordMember(n.id)||n.id==='nfirea')) return presetModel(n.id);
+  if (n.id === 'sukuna' && heianForm(c || n.traveler)) return presetModel('sukuna_heian');
   if (n.preset === 'hellsing' && (c || n.traveler)?.equip) return presetModel('hellsing', armsOf(c || n.traveler));
   if (n.preset) return presetModel(n.preset, { seed: n.id, look: n.look });
   const L = n.look || {}, evo = c ? evolvedBody(c) : null;
@@ -559,7 +561,7 @@ export class Entities {
       let e = this.comp.get(id);
       if (c.caravan) { if (e) this.remove(e); return; } // away with one of your wagons
       if (c.waitAt && (c.waitAt.city || null) !== city) { if (e) this.remove(e); return; } // waiting on another map
-      const look = JSON.stringify(fieldLook(c)) + (c.preset || c.drawn?.id || c.form || c.monster || "");
+      const look = JSON.stringify(fieldLook(c)) + (heianForm(c) || '') + (c.preset || c.drawn?.id || c.form || c.monster || "");
       if (e && e.lookKey !== look) { this.remove(e); e = null; }
       if (!e) {
         const a = this.g.player.yaw + Math.PI + (i - 1) * 0.6;

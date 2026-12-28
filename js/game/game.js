@@ -98,6 +98,7 @@ import { ttFx } from '../render/ttprops.js';
 import { TTNight } from './ttnight.js';
 import * as HU from './hunter.js';
 import { spawnHellsing, HS_ID, HS_OUT, pendantOn } from '../sim/hellsing.js';
+import { spawnSorcerer } from '../sim/jujutsu.js';
 import { meetHellsing } from '../cine/scenes/hunter.js';
 import { SIG_OPTS } from '../render/signature.js';
 import { BODY_OPTS } from '../render/evolve.js';
@@ -572,6 +573,7 @@ export class Game {
     if (!CP?.share && cfg.rudeus !== false) spawnGreyrat(S); else if (!CP?.share) S.noGreyrat = true;
     if (!CP?.share && cfg.frieren) spawnFrieren(S);
     if (!CP?.share && cfg.traptrick) spawnTrapTrick(S);
+    if (!CP?.share) for (const id of ['gojo','sukuna']) if (cfg[id]) spawnSorcerer(S,id);
     // Hellsing, the fifth: in unless his box was cleared at creation (noHellsing keeps him out when the save loads)
     if (!CP?.share && cfg.hellsing !== false) spawnHellsing(S); else if (!CP?.share) S.noHellsing = true;
     const o = ORIGINS[cfg.origin] || ORIGINS.carne;
@@ -4741,6 +4743,9 @@ export class Game {
   }
   enableRudeus() {
     if (this.S?.npcs && (!this.S.coop || this.coop?.host)) { delete this.S.noGreyrat; spawnGreyrat(this.S); }
+  }
+  enableSorcerer(id) {
+    if (this.S?.npcs && (!this.S.coop || this.coop?.host) && ['gojo','sukuna'].includes(id)) spawnSorcerer(this.S,id);
   }
   enableHellsing() {
     if (this.S?.npcs && (!this.S.coop || this.coop?.host)) { delete this.S.noHellsing; if (this.S.flags) delete this.S.flags[HS_OUT]; spawnHellsing(this.S); }

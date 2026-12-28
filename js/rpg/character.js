@@ -102,6 +102,10 @@ export function newCharacter(o) {
 }
 
 // (asIs: someone with you who fights with their own powers and nothing else: rpg/mind.js)
+// The previous automatic road reincarnated Sukuna at 71. His new
+// techniques no longer spend a class level on changing bodies.
+export const heianForm = c => !!c && (c.classes?.ga_heian_incarnation > 0 ||
+  (c.preset === 'sukuna' || c.preset === 'sukuna_battle') && totalLevel(c) >= 71);
 export function totalLevel(c) { if (c.asIs) return c.asIs.lvl; let n = 0; for (const k in c.classes) n += c.classes[k]; return n; }
 export function jobLevel(c) { let n = 0; for (const k in c.classes) if (!CLASSES[k]?.racial) n += c.classes[k]; return n; }
 export function racialLevel(c) { return totalLevel(c) - jobLevel(c); }
@@ -849,7 +853,7 @@ export function payAttrPoints(c) {
 // c.paid began at those: nothing was ever paid for them (12 points, and 17). The owner: give them. Counted as what their
 // levels earn less what they have, spent (above c.born, what they began with) or waiting, so an older save gets just
 // what is missing, whenever they joined. Once (c.owed). Returns the points given.
-const OWED = new Set(['rudeus', 'hellsing']);
+const OWED = new Set(['rudeus', 'hellsing', 'gojo', 'sukuna']);
 function payOwed(c) {
   if (c.owed || !OWED.has(guestOf(c))) return 0;
   c.owed = 1;
@@ -1235,6 +1239,7 @@ export function addClassLevel(c, id, initial = false, choose = null) {
   if (OVERHAUL && WAS[id]) id = roadStep(c, id); // (a record of the world's that names an old trade: the next step of its road)
   const cl = CLASSES[id];
   if (cl?.tree && cl.only && !ownSet(c)?.includes(id)) return false;
+  if (cl?.tree?.side === 'own' && ['gojo','sukuna'].includes(cl.only) && !treeStatus(c,id).ok) return false;
   if(!cl?.tree && cl?.only==='rudeus' && (c.id!=='rudeus' || (id==='mk_pilot' && (totalLevel(c)<54 || !(c.classes.engineering>=9)))))return false;
   if (!cl || (cl.tempest && !cl.tree && c.id!=='rimuru')) return false;
   if (!initial) { if (c.pendingLevels <= 0) return false; payAttrPoints(c); c.pendingLevels--; takeBack(c, id); } // the level's point, if not paid when it was earned
@@ -1387,7 +1392,7 @@ export function unmakeBar(c, id) {
   const less = { ...c, classes: { ...c.classes, [id]: cur - 1 } };
   for (const k of Object.keys(c.classes)) {
     if (k === id || !(c.classes[k] > 0) || !CLASSES[k]) continue;
-    const up = CLASSES[k].tree?.up === id, on = (x) => (x.cls || x.family || x.anyOf) && checkReq(c, x).ok && !checkReq(less, x).ok;
+    const up = CLASSES[k].tree?.up === id || CLASSES[k].tree?.mastery?.includes(id), on = (x) => (x.cls || x.family || x.anyOf) && checkReq(c, x).ok && !checkReq(less, x).ok;
     if (up || (CLASSES[k].req || []).some(on)) return `${className(k, c)} is built on it. Take back ${className(k, c)}'s levels first.`;
   }
   return null;
@@ -1712,7 +1717,7 @@ function settleOffHand(c, inv) {
 // trinket on an accessory strap (an instrument, now a two-handed weapon), and on a Bard anything not a Bard's gear.
 // Who a piece is for: someone's signature gear (it.only: a character's id) is theirs alone, and a dress is a woman's.
 const GROW_NAME = { dmg: 'damage', def: 'Defence', mdef: 'Magic defence', eva: 'Evasion', tatk: 'Trick power', acc: 'Accuracy', mp: 'Max MP' };
-export const OWNER_NAME = { rudeus:'Rudeus Greyrat', trap_trick: 'Trap Trick', frieren: 'Frieren', rimuru: 'Rimuru Tempest', hellsing: 'Hellsing' };
+export const OWNER_NAME = { gojo:'Satoru Gojo', sukuna:'Ryomen Sukuna', rudeus:'Rudeus Greyrat', trap_trick: 'Trap Trick', frieren: 'Frieren', rimuru: 'Rimuru Tempest', hellsing: 'Hellsing' };
 export function ownerProblem(c, it) {
   if (it?.only && c?.id !== it.only) return `Only ${OWNER_NAME[it.only] || 'its owner'} can use this`;
   if (it?.dress && c?.sex !== 'f') return 'Only women wear dresses';

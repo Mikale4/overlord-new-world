@@ -551,6 +551,8 @@ function tempestTalk(g,n,ent) {
 // Someone of the story who served you and was let go (sim/roamers.js): on the road now, with all they learned with you,
 // and willing to come back unless you parted badly (a gift mends that). What they say is this game's own.
 const ROAD_HELLO = {
+  gojo: ['"I was going to take the long way. You look like you know where the trouble is."', '"You still owe me an apology."'],
+  sukuna: ['"You have the nerve to approach me. Show me something worth cutting."', '"I remember you. Choose your next words carefully."'],
   hamsuke: ['"Ah! It is you! I have been guarding the forest\'s edge all on my own, de gozaru."', '"Hmph. You sent me away, de gozaru. I have not forgotten."'],
   brain: ['"Still alive, then. So am I. The road\'s been good practice."', '"You\'ve a nerve, coming up to me after that."'],
   clementine: ['"Oh, look who it is~ Miss me?"', '"You. I\'m still deciding what to do about you."'],

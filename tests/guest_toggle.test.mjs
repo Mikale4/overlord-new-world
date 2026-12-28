@@ -64,3 +64,43 @@ test('a save from before his box (no flag) still has Rudeus, as before', () => {
   g.loadState(g.S);
   assert.ok(g.S.npcs.rudeus, 'an older world without the flag gets him on loading, as it always did');
 });
+
+test('sorcerers join once, retain their builds and save both cosmetics independently', async () => {
+  const {swapGuestOutfit}=await import('../js/sim/jujutsu.js');
+  const {guestTo}=await import('../js/rpg/guests.js');
+  const g=makeGame({gojo:true,sukuna:false});
+  assert.ok(g.S.npcs.gojo);
+  assert.equal(g.S.npcs.sukuna,undefined);
+  g.enableSorcerer('sukuna');
+  for(const id of ['gojo','sukuna']){
+    const n=g.S.npcs[id], c=n.traveler;
+    g.enableSorcerer(id);
+    assert.equal(g.S.npcs[id],n);
+    assert.equal(c.race,'human');
+    assert.equal(c.classes[id==='gojo'?'gb_six_sorcerer':'gb_curse_sorcerer'],15);
+    g.recruit(n);
+    assert.equal(g.S.companions[id],c);
+  }
+  const {gojo,sukuna}=g.S.companions;
+  const before=JSON.stringify(gojo);
+  swapGuestOutfit(g.S,gojo);
+  assert.equal(gojo.preset,'gojo_shinjuku');
+  assert.equal(JSON.stringify({...gojo,preset:'gojo'}),before);
+  assert.equal(sukuna.classes.ga_heian_incarnation,undefined);
+  swapGuestOutfit(g.S,sukuna);
+  assert.equal(g.S.npcs.sukuna.preset,'sukuna_battle');
+  g.loadState(JSON.parse(JSON.stringify(g.S)));
+  const saved=g.S.companions.sukuna;
+  assert.equal(saved.preset,'sukuna_battle');
+  swapGuestOutfit(g.S,saved);
+  assert.equal(saved.preset,'sukuna');
+  swapGuestOutfit(g.S,saved);
+  guestTo(saved,71);
+  swapGuestOutfit(g.S,saved);
+  assert.equal(saved.preset,'sukuna_battle');
+  assert.equal(saved.classes.ga_mahoraga,1);
+  g.loadState(JSON.parse(JSON.stringify(g.S)));
+  assert.equal(g.S.companions.gojo.preset,'gojo_shinjuku');
+  swapGuestOutfit(g.S,g.S.companions.gojo);
+  assert.equal(g.S.npcs.gojo.preset,'gojo');
+});

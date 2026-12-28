@@ -705,6 +705,8 @@ export class Battle {
     if (!u.alive || this.state !== 'active') return;
     this.tkStartTurn(u); // out of the Wonder Garden, a hat fumbled, a card drawn (rpg/trickery.js)
     if (!u.alive || this.state !== 'active') return;
+    if (this.jjDom) this.jjTurn(u);
+    if (!u.alive || this.state !== "active") return;
     this.hsStartTurn(u); // up out of Purgatory, the Thirst, a demon that forgets its side (rpg/revenant.js)
     if (!u.alive || this.state !== 'active') return;
     // Cowardly (personality): badly hurt, they may lose their nerve
@@ -973,6 +975,7 @@ export class Battle {
     if ((ab.sp || 0) > u.sp) return 'Not enough SP';
     if (u.cds[id] > 0) return `Ready in ${u.cds[id]} ${ab.cdRounds ? 'round' : 'turn'}${ab.cdRounds && u.cds[id] === 1 ? '' : 's'}`;
     if (ab.uses && (u.uses[id] || 0) >= ab.uses) return 'Already used';
+    if (ab.superFamily && Object.keys(u.uses).some(k=>u.uses[k]>0 && ABILITIES[k]?.superFamily===ab.superFamily)) return 'Already used';
     if (ab.hpCost) { const w = this.arWhy(u, ab); if (w) return w; }
     if (ab.superTier && !this.taSuperLeft(u)) return 'No more super-tier magic today'; // a monster's four a battle (rpg/tombarts.js)
     if (ab.superTier && this.taSuperWait(u)) return `No super-tier magic for ${this.taSuperWait(u)} more round${this.taSuperWait(u) > 1 ? 's' : ''}`; // and never one straight after another
@@ -1232,6 +1235,7 @@ export class Battle {
     // spell failure from untrained armour
     if (isSpell && u.s.castFail && this.rng.chance(u.s.castFail)) { this.emit({ type: 'text', text: `${u.name}'s armour disrupts the spell. It fizzles.` }); return true; }
 
+    if (ab.domain) this.jjOpen(u,ab);
     // the story's equipment (data/canon_gear.js): a charge of a worn item spent (a wish)
     if (ab.saviorLast && u.ref) u.saviorHand = ITEMS[u.ref.equip?.main]?.savior ? 'main' : ITEMS[u.ref.equip?.off]?.savior ? 'off' : u.saviorHand;
     if (ab.itemCharges && u.ref) this.spendItemCharge(u, ab.itemCharges);
@@ -1314,8 +1318,36 @@ export class Battle {
     return true;
   }
 
+  jjEnd() {
+    if (!this.jjDom) return;
+    this.emit({type:'ground',dom:'close',world:this.jjDom.world});
+    this.jjDom=null;
+  }
+  jjOpen(u,ab) {
+    if (this.hsDom) this.hsDomEnd('The expansion consumes Purgatory.');
+    if (this.tkDom) this.tkDomEnd('The expansion consumes the Wonder Garden.');
+    this.jjEnd();
+    const world=ab.domain, title=world==='void'?'Unlimited Void':'Malevolent Shrine';
+    this.jjDom={world,uid:u.uid,until:this.round+3,power:this.spellPower(u,ab)};
+    this.emit({type:'phase',dom:'open',world,uid:u.uid,title,sub:u.name,text:u.name+' expands '+title+'.'});
+  }
+  jjTurn(t) {
+    const d=this.jjDom, caster=this.units.find(v=>v.uid===d.uid);
+    if (!caster?.alive || this.round>=d.until) return this.jjEnd();
+    if (!this.hostile(caster,t) || this.has(t,'mindward')) return;
+    if (d.world==='shrine') this.damage(t,Math.max(1,Math.round(d.power*.65)),'slash',caster,{spell:true,dot:true});
+    else {
+      this.applyStatus(caster,t,'slow',1,1,.5,{irresistible:true});
+      this.applyStatus(caster,t,'silence',1,1,1,{irresistible:true});
+    }
+  }
+
   resolveOn(u, t, ab, id, sneak) {
     if (!t.alive) return;
+    if (ab.sever) {
+      this.strike(u,t,ab,id,{physical:false,sneak});
+      return;
+    }
     // guarded allies: redirect single-target hostile actions to the guardian
     if (this.hostile(u, t) && !ab.aoe && !ab.line) {
       const g = this.stat(t, 'guarded');
@@ -1516,9 +1548,9 @@ export class Battle {
   strikeRoll(u, t, ab, id, o) {
     const physical = o.physical ?? (ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat));
     let r = this.attackRoll(u, t, ab, !!o.sneak);
-    if (r.hit && this.lucky(u, t)) return null; // Lucky Star (Born Talent)
-    if (r.hit && this.tkDecoy(u, t, ab)) return null; // a double or a mask takes it (rpg/trickery.js)
-    if (r.hit && this.tkDomDodge(u, t)) return null; // once a round in her Wonderland, the first blow that would land on her misses
+    if (r.hit && !ab.sever && this.lucky(u, t)) return null; // Lucky Star (Born Talent)
+    if (r.hit && !ab.sever && this.tkDecoy(u, t, ab)) return null; // a double or a mask takes it (rpg/trickery.js)
+    if (r.hit && !ab.sever && this.tkDomDodge(u, t)) return null; // once a round in her Wonderland, the first blow that would land on her misses
     if (physical && !isWeaponShot(u, ab, id, t) && this.has(u, 'sheathed')) { this.unstat(u, 'sheathed'); u.drew = true; } // drawn, hit or miss
     if (!r.hit) {
       this.emit({ type: 'miss', uid: t.uid, src: u.uid, text: `${u.name} misses ${t.name}.` });
@@ -1540,7 +1572,7 @@ export class Battle {
       dmg /= 3;
       this.emit({ type: 'block', uid: t.uid, src: u.uid, text: `${t.name} takes the blow on a shield. (Block)` });
     }
-    const dealt = this.damage(t, Math.max(1, Math.round(dmg)), r.dtype, u, { crit: r.crit, spell: !physical, tier: ab.tier, ab: id, flank: r.flank, sneak: o.sneak });
+    const dealt = this.damage(t, Math.max(1, Math.round(dmg)), r.dtype, u, { sever: ab.sever, crit: r.crit, spell: !physical, tier: ab.tier, ab: id, flank: r.flank, sneak: o.sneak });
     if (this.undone) { this.undone = false; return null; } // Shalltear's Time Reverse: it never landed
     if (r.crit) { this.knWasCrit = true; if (this.knNow?.u === u) this.knNow.crit = true; }
     if (u.knNext || u.knCrit) { u.knNext = 0; u.knCrit = false; } // (a blow made ready is spent)
@@ -1645,11 +1677,11 @@ export class Battle {
     const closeUp = gun?.close ? (gap <= 1 ? gun.close : gap === 2 ? gun.close / 2 : 0) : 0, braced = gun?.brace && !u.moved ? gun.brace : 0;
     mult += closeUp + braced;
     const UQ = this.uqMult(u, t, ab, physical, dh); // the race passives (rpg/racial.js)
-    mult += UQ.m;
+    mult += ab.sever ? Math.max(0,UQ.m) : UQ.m;
     const AR = this.arMult(u, t, ab); // the class tree's (rpg/arts.js)
-    mult += AR.m;
+    mult += ab.sever ? Math.max(0,AR.m) : AR.m;
     const TK = this.tkMult(u, t, ab, physical, shot); // a hat, strings, an umbrella (rpg/trickery.js)
-    mult = (mult + TK.m) * TK.k;
+    mult = ab.sever ? (mult + Math.max(0,TK.m)) * Math.max(1,TK.k) : (mult + TK.m) * TK.k;
     if (ab.hsMul) mult *= ab.hsMul; // the Requiem, by how many answer it
     if (u.mimicSkill && ab === ABILITIES[u.mimicSkill]) mult *= 0.8; // Copycat: a borrowed skill at 80%
     for (const [tag, m] of Object.entries(ab.vs || {})) if (t.tags.includes(tag)) mult *= m;
@@ -1720,12 +1752,13 @@ export class Battle {
         const m = ab.saviorLast ? saviorLastMul(u.ref) : saviorMul(u.ref);
         if (m !== 1) { k *= m; notes.push(`${ab.saviorLast ? 'Last Blow' : 'World Savior'} ×${+m.toFixed(2)} (${Math.min(SAVIOR.cap, u.ref.saviorBlows || 0)} blows)`); }
       }
-      const r = t.resist?.[c.dtype];
+      const r = ab.sever ? null : t.resist?.[c.dtype];
+      if (ab.sever) notes.push("Bypasses all defenses");
       if (r != null) { k *= Math.max(0, r); notes.push(r === 0 ? 'Immune' : r < 0 ? 'Heals it' : r < 1 ? 'Resists' : r > 1 ? 'Weak to it' : ''); }
       if (this.has(t, 'wet') && c.dtype === 'lightning') { k *= 1.5; notes.push('Soaked: arcs and may stun'); }
       if (this.has(t, 'wet') && c.dtype === 'fire') { k *= 0.6; notes.push('Soaked: fire dulled'); }
       if (this.has(t, 'wet') && c.dtype === 'cold') notes.push('Soaked: will freeze');
-      if (this.has(t, 'fortress')) k *= 0.5;
+      if (!ab.sever && this.has(t, 'fortress')) k *= 0.5;
       if (sneak) notes.push(c.ambushPct ? `Sneak attack, Ambush ×${traitN(u, 'ambush')} +${Math.round(c.ambushPct * 100)}%` : 'Sneak attack');
       else if (this.has(t, 'offguard')) notes.push('Off guard: like a sneak attack');
       else if (c.flank === 2) notes.push('From behind +25%');
@@ -1747,15 +1780,17 @@ export class Battle {
       if (c.focus) notes.push('Focused +20%');
       notes.push(...(c.uqNotes || []));
       if (this.has(t, 'stood') && this.uqHas(t, 'dwarf') && c.physical) notes.push('Rooted dwarf: Defence +30%');
-      if (t.luck > 0 && this.hostile(u, t)) notes.push('Lucky Star: the first blow that lands misses');
-      { const ms = !c.physical && this.talent(t, 'mana_sight'); if (ms) notes.push(`Mana Sight: −${ms > 1 ? 25 : 15}%`); }
-      if (t.shield && t.traits.has('block') && c.physical) { const fx2 = Math.sign(u.x - t.x), fz2 = Math.sign(u.z - t.z); if (fx2 * t.fx + fz2 * t.fz > 0) notes.push(`Shield may block (${Math.round(100 * stackChance(this.has(t, 'guard') || this.has(t, 'defend') ? 0.4 : 0.25, traitN(t, 'block')))}%)`); }
-      { const rf = this.tkReflectOdds(u, t, ab, id); if (rf) notes.push(`Raincheck: ${Math.round(rf * 100)}% it comes back at you`); }
-      if (this.hostile(u, t)) notes.push(...this.taNotes(u, t, ab, id));
-      if (t.traits.has('deflect') && isWeaponShot(u, ab, id, t) && !u.s.gun) notes.push(`May deflect (${Math.round(100 * stackChance(0.3, traitN(t, 'deflect')))}%)`);
-      if (this.has(t, 'guard') && c.physical && cheb(u.x, u.z, t.x, t.z) <= 1) notes.push('On guard: likely counter');
-      if (t.s.nullify && u.lvl < t.s.nullify && c.physical) { k = 0; notes.push('Too weak to pierce its defences'); }
-      if (ab.tier && t.s.spellImmune >= ab.tier) { k = 0; notes.push('Immune to this tier'); }
+      if (!ab.sever) {
+        if (t.luck > 0 && this.hostile(u, t)) notes.push('Lucky Star: the first blow that lands misses');
+        { const ms = !c.physical && this.talent(t, 'mana_sight'); if (ms) notes.push(`Mana Sight: −${ms > 1 ? 25 : 15}%`); }
+        if (t.shield && t.traits.has('block') && c.physical) { const fx2 = Math.sign(u.x - t.x), fz2 = Math.sign(u.z - t.z); if (fx2 * t.fx + fz2 * t.fz > 0) notes.push(`Shield may block (${Math.round(100 * stackChance(this.has(t, 'guard') || this.has(t, 'defend') ? 0.4 : 0.25, traitN(t, 'block')))}%)`); }
+        { const rf = this.tkReflectOdds(u, t, ab, id); if (rf) notes.push(`Raincheck: ${Math.round(rf * 100)}% it comes back at you`); }
+        if (this.hostile(u, t)) notes.push(...this.taNotes(u, t, ab, id));
+        if (t.traits.has('deflect') && isWeaponShot(u, ab, id, t) && !u.s.gun) notes.push(`May deflect (${Math.round(100 * stackChance(0.3, traitN(t, 'deflect')))}%)`);
+        if (this.has(t, 'guard') && c.physical && cheb(u.x, u.z, t.x, t.z) <= 1) notes.push('On guard: likely counter');
+        if (t.s.nullify && u.lvl < t.s.nullify && c.physical) { k = 0; notes.push('Too weak to pierce its defences'); }
+        if (ab.tier && t.s.spellImmune >= ab.tier) { k = 0; notes.push('Immune to this tier'); }
+      }
       const hits = MK.FIRE.has(id) ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (this.burstOf(u, t, ab, id)?.burst || ab.hits || 1);
       { const b = this.burstOf(u, t, ab, id); if (b) { k *= b.burstK; notes.push(`${b.burst} shots`); } }
       const min = Math.max(k ? 1 : 0, Math.round(c.lo * k * 0.9)) * hits, max = Math.round(c.hi * k * 1.1 * hits);
@@ -1784,7 +1819,7 @@ export class Battle {
   // o.grown: harm that is a share of a blow already dealt (an arc, a lash back), which the long fight has grown once
   damage(t, amount, dtype, src, o = {}) {
     if (amount > 0 && !o.grown && !o.execute) amount *= this.ramp;
-    if(t.insideFrame && t.alive && amount>0){
+    if(!o.sever && t.insideFrame && t.alive && amount>0){
       const shock=MK.intercept(this,t,amount);
       if(!shock)return amount;
       amount=shock; dtype='true'; o={env:true};
@@ -1804,37 +1839,39 @@ export class Battle {
       else if (dtype === 'fire') { amount *= 0.6; this.unstat(t, 'wet'); this.emit({ type: 'react', react: 'steam', uid: t.uid, text: `Steam bursts off ${t.name}: the water dulls the fire.` }); }
       else if (dtype === 'cold' && !t.immune.includes('frozen')) freeze = true;
     }
-    if (dtype !== 'true' && dtype !== 'poison' && dtype !== 'bleed') {
-      if (t.s.nullify && src && src.lvl < t.s.nullify && !o.dot && !o.spell && !o.env) { this.emit({ type: 'immune', uid: t.uid, text: `${src.name}'s attack has no effect on ${t.name}. (Its power is too low to pierce ${t.name}'s defences.)` }); return 0; }
-      if (o.spell && o.tier && t.s.spellImmune >= o.tier && !this.pen) { this.emit({ type: 'immune', uid: t.uid, text: `The spell dissolves against ${t.name}'s magic immunity.` }); return 0; }
+    if (!o.sever) {
+      if (dtype !== 'true' && dtype !== 'poison' && dtype !== 'bleed') {
+        if (t.s.nullify && src && src.lvl < t.s.nullify && !o.dot && !o.spell && !o.env) { this.emit({ type: 'immune', uid: t.uid, text: `${src.name}'s attack has no effect on ${t.name}. (Its power is too low to pierce ${t.name}'s defences.)` }); return 0; }
+        if (o.spell && o.tier && t.s.spellImmune >= o.tier && !this.pen) { this.emit({ type: 'immune', uid: t.uid, text: `The spell dissolves against ${t.name}'s magic immunity.` }); return 0; }
+      }
+      let r = t.resist?.[dtype];
+      if (dtype === 'poison' && t.immune.includes('poison')) r = 0;
+      if (dtype === 'bleed' && t.immune.includes('bleed')) r = 0;
+      if (r != null) {
+        if (r < 0) { this.heal(t, Math.round(amount * -r), src, true); this.emit({ type: 'text', text: `${t.name} drinks in the ${dtype} energy.` }); return 0; }
+        amount *= r;
+      }
+      if (this.has(t, 'fortress')) amount *= 0.5;
+      if (dtype !== 'true') amount *= this.arTaken(t, src, o, dtype); // hardened, or covered by a friend (rpg/arts.js)
+      if (this.has(t, 'mist') && dtype !== 'true' && !o.dot && !o.env) amount *= o.spell ? 0.6 : 0.25; // Shalltear's Mist Form
+      if (o.spell && this.talent(t, 'mana_sight')) amount *= this.talent(t, 'mana_sight') > 1 ? 0.75 : 0.85; // Mana Sight (Born Talent): seen coming
+      if (this.wingCut === t) amount *= 0.75; // Sheltering Wings: the wings take a quarter
+      if (this.has(t, 'ward_' + dtype)) amount *= 0.5; // a ward against this kind of harm (Flame Resistance, Anti-Evil Protection...)
+      if (dtype !== 'true') amount *= this.worshipGuard(t); // kneeling in prayer, beside one who kneels, on sanctuary (rpg/worship.js)
     }
-    let r = t.resist?.[dtype];
-    if (dtype === 'poison' && t.immune.includes('poison')) r = 0;
-    if (dtype === 'bleed' && t.immune.includes('bleed')) r = 0;
-    if (r != null) {
-      if (r < 0) { this.heal(t, Math.round(amount * -r), src, true); this.emit({ type: 'text', text: `${t.name} drinks in the ${dtype} energy.` }); return 0; }
-      amount *= r;
-    }
-    if (this.has(t, 'fortress')) amount *= 0.5;
-    if (dtype !== 'true') amount *= this.arTaken(t, src, o, dtype); // hardened, or covered by a friend (rpg/arts.js)
-    if (this.has(t, 'mist') && dtype !== 'true' && !o.dot && !o.env) amount *= o.spell ? 0.6 : 0.25; // Shalltear's Mist Form
-    if (o.spell && this.talent(t, 'mana_sight')) amount *= this.talent(t, 'mana_sight') > 1 ? 0.75 : 0.85; // Mana Sight (Born Talent): seen coming
-    if (this.wingCut === t) amount *= 0.75; // Sheltering Wings: the wings take a quarter
-    if (this.has(t, 'ward_' + dtype)) amount *= 0.5; // a ward against this kind of harm (Flame Resistance, Anti-Evil Protection...)
-    if (dtype !== 'true') amount *= this.worshipGuard(t); // kneeling in prayer, beside one who kneels, on sanctuary (rpg/worship.js)
-    if (this.bq && !o.bq) { amount = this.bqDamage(t, amount, dtype, src, o); if (amount <= 0) { this.bqFlush(); return 0; } } // a guardian's rules (rpg/bossrules.js)
+    if (this.bq && !o.bq && !o.sever) { amount = this.bqDamage(t, amount, dtype, src, o); if (amount <= 0) { this.bqFlush(); return 0; } } // a guardian's rules (rpg/bossrules.js)
     amount = Math.round(amount);
     if (amount <= 0) { this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is unaffected.` }); return 0; }
     const sh = this.stat(t, 'shield');
-    if (sh && sh.value > 0) {
+    if (!o.sever && sh && sh.value > 0) {
       const ab = Math.min(sh.value, amount);
       sh.value -= ab; amount -= ab;
       this.emit({ type: 'absorb', uid: t.uid, amount: ab });
       if (sh.value <= 0) t.statuses = t.statuses.filter((s) => s !== sh);
       if (amount <= 0) { if (this.bq) this.bqFlush(); return 0; }
     }
-    if (this.uqShed(t, amount, o)) return 0; // a lizardman's Shed Tail
-    if (this.taSave(t, amount, dtype, src, o)) { if (this.bq) this.bqFlush(); return 0; } // Time Reverse, Hermes Trismegistus (rpg/tombarts.js)
+    if (!o.sever && this.uqShed(t, amount, o)) return 0; // a lizardman's Shed Tail
+    if (!o.sever && this.taSave(t, amount, dtype, src, o)) { if (this.bq) this.bqFlush(); return 0; } // Time Reverse, Hermes Trismegistus (rpg/tombarts.js)
     t.hp -= amount;
     t.statuses = t.statuses.filter((s) => s.id !== 'sleep' && s.id !== 'charm' || o.dot || s.held); // a blow wakes them (not a succubus's hold)
     // Intercession (a Spiritualist's prayer): held back from death at 1 HP while it lasts
@@ -2019,6 +2056,7 @@ export class Battle {
     this.heftFall(t); // a scythe's harvest (rpg/twohands.js)
     this.uqKill(t, src); // Warpath, Soul Harvest, Brain Feast, Reassemble
     this.tkKill(t); // a hat comes home (rpg/trickery.js)
+    if (this.jjDom?.uid === t.uid) this.jjEnd();
     this.hsKill(t); // what gets up beside the dead in Purgatory (rpg/revenant.js)
     if (this.bq) this.bqKill(t, src); // a guardian's rules (rpg/bossrules.js)
     if (src && src.kind === 'char') {

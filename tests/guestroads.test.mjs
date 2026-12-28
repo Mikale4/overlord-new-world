@@ -22,7 +22,7 @@ const world = () => { const S = { npcs: {}, created: 7, t: 7 * HOUR, chests: {} 
 const wakes = (c, side) => Object.keys(c.classes).filter((k) => TREE_CLASSES[k].tree.step === 'wake' && TREE_CLASSES[k].tree.side === side);
 
 test('each road is a hundred levels, every step of it open when its turn comes', () => {
-  for (const who of [...WHO, 'hellsing']) {
+  for (const who of [...WHO, 'hellsing', 'gojo', 'sukuna']) {
     const c = CH.newCharacter({ id: who, name: who, race: GUEST_SETS[who].race, sex: who === 'hellsing' ? 'm' : 'f', fixedKit: true, rollSeed: 5 });
     if (who === 'rimuru') c.predation = { samples: 99, wins: 0, seen: {} };
     guestTo(c, 100);
@@ -30,7 +30,9 @@ test('each road is a hundred levels, every step of it open when its turn comes',
     const want = {}; for (const [k, to] of GUEST_SETS[who].road) want[k] = Math.max(want[k] || 0, to);
     assert.deepEqual(c.classes, want, `${who}: just what the road says`);
     assert.ok(Object.keys(c.classes).every((k) => TREE_CLASSES[k] && followsOf(c).includes(k)), who);
-    for (const side of ['own', 'pet', 'job', 'race']) assert.ok(wakes(c, side).length <= 1, `${who}: one ${side} awakening`);
+    const jj = ['gojo','sukuna'].includes(who);
+    if (jj) assert.equal(wakes(c,'own').length,2);
+    for (const side of ['own', 'pet', 'job', 'race']) if (!jj || side !== 'own') assert.ok(wakes(c, side).length <= 1, `${who}: one ${side} awakening`);
     assert.ok(Object.keys(c.classes).filter((k) => TREE_CLASSES[k].tree.step === 'wake').length >= 2, `${who}: more than one kind of awakening`);
     assert.doesNotThrow(() => unitFromChar(c, 'ally', { controlled: false }));
   }

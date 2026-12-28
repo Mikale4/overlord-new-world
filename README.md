@@ -5983,6 +5983,17 @@ and a dark mantle at 85. The outfit levels and armor variations are this game's 
 for 10 trust. While he travels independently, help test joints once a day for two iron ingots
 and 20 trust. At 30 trust invite him along. Only Rudeus can pilot armor. He takes no commissions.
 
+**Satoru Gojo and Ryomen Sukuna** (Jujutsu Kaisen) are optional level 70 Human guests. Enable either at creation or add them permanently through Settings. Gojo starts at E-Rantel and Sukuna at the Proving Grounds. Both travel between towns. Choose **Travel with me** to recruit them. Their class paths, levels and arena teams are this game's own.
+
+- Both have ten personal classes. They can take multiple personal advancements and both personal true awakenings. The ordinary job and race limits still apply. The character cap stays at 100, so each build has tradeoffs.
+- Both start at Sorcerer 15, Human 5 and Martial Artist 5. Sorcerer 15 opens Reverse Cursed Technique, Domain Amplification and Simple Domain (10 levels each) and Domain Expansion (5). Each unlock still needs levels invested.
+- Gojo starts with Infinity 8, Six Eyes 7, Red 15 and Blue 15. Maxing Red and Blue opens Hollow Purple (5). Automatic growth takes Hollow Purple, Domain Expansion, Reverse Cursed Technique and Domain Amplification. His generic options are Martial Artist, Arcane Mage and Seer.
+- Sukuna starts with Cleave, Dismantle and Ten Shadows at 15 each. Ten Shadows 15 opens Mahoraga (10). Mastering all four opens World Cutting Slash (5). Automatic growth takes Mahoraga, World Cutting Slash, Domain Expansion and Simple Domain. His generic options are Martial Artist, Black Mage and Red Mage.
+- Hollow Purple and Unrestricted Purple (Hollow Purple) share one super-tier use per battle. World Cutting Slash and Sever Space (World Cutting Slash) share another. Like Fallen Down, each requires total level 70, costs no MP and charges until the next turn. Losing 40% of maximum HP during the charge breaks the cast and spends its use. The usual hourglass rules apply.
+- World Cutting Slash and Sever Space from World Cutting Slash bypass physical and magical defense, wards, evasion, resistance, absorption and shields. Separate survival effects and scripted boss phases can still prevent death.
+- Domain Expansion grants Unlimited Void (Gojo) or Malevolent Shrine (Sukuna). For three rounds after the initial area attack, Void slows and silences foes and Shrine slashes them at turn start. Mindward protects against the recurring effect. A new domain displaces the old one, including Wonderland and Purgatory. Full domain effects show the transition and scenery.
+- In Equipment, switch Gojo’s uniform or toggle Megumi Sukuna’s cloak. At character level 71 Sukuna appears in his four-armed Heian form regardless of technique choices. Ten Shadows stays available. Mahoraga uses the summon rules and does not yet learn counters dynamically.
+
 **Hellsing the Revenant** is guest five, and this game's own invention: a half-vampire (his race is Dhampir) who hunts
 whatever preys on people. He is met at level 70, belongs to nobody, and has his own box at character creation and in the
 online settings, like the other guests. A world made before him gets him the next time it is loaded

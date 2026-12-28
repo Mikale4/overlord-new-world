@@ -50,6 +50,13 @@ export function treeStatus(c, id, ctx = {}, race = c.race) {
   if (C.only && !set?.includes(id)) return bar('One person\'s own: nobody else can take it'); // (a guest's: data/guests.js)
   const body = !cur && T.side === 'job' && bodyBar.of?.(c, id); if (body) return bar(body);
   if (set && !set.includes(id) && !cur) return bar(`${c.name} does not follow this path`);
+  if (T.mastery) {
+    const reqs=T.mastery.map(k=>{
+      const have=lv(c,k), max=TREE_CLASSES[k].max;
+      return {ok:have>=max,have,text:nm(c,k)+' level '+max};
+    });
+    return {id,cur,reqs,ok:reqs.every(r=>r.ok),mastery:true};
+  }
   if (T.side === 'race') {
     const R = raceTree(T.root);
     if (R.race !== race && !set?.includes(id)) return bar('Another race\'s');
@@ -71,7 +78,7 @@ export function treeStatus(c, id, ctx = {}, race = c.race) {
 }
 // Is there anything of the tree c could put a level in now, or soon: for the level-up screen, a class is worth showing
 // if it is open, held, or only its mentor is wanting.
-export function treeShown(st) { return st.ok || st.cur > 0 || st.reqs.some((r) => r.ok && !r.mentor); }
+export function treeShown(st) { return st.mastery || st.ok || st.cur > 0 || st.reqs.some((r) => r.ok && !r.mentor); }
 
 // ---------------- The main job ----------------
 // The base of the advancement taken; before that, the base with the most levels (the first taken, if two are level).

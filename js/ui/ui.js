@@ -1,4 +1,5 @@
 // All screens: title, character creation, HUD, menus, dialogue, shops, crafting, chests, rest, death.
+import { swapGuestOutfit } from '../sim/jujutsu.js';
 import { suitHTML, setSources } from './suit.js';
 import { el, esc, $ } from './dom.js';
 import { openSoundtrack } from './soundtrack.js';
@@ -623,6 +624,7 @@ export class UI {
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-guest ${st.frieren!==false?'checked':''}> Guest · Frieren (travels alone and can claim wilderness treasure)</label>`;
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-trick ${st.traptrick!==false?'checked':''}> Guest · Trap Trick (a stage magician found only at night, somewhere high; card magic of her own)</label>`;
     if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-greyrat ${st.rudeus!==false?'checked':''}> Guest · Rudeus Greyrat (a travelling mage who studies on the road and builds Magic Armor)</label>`;
+    if (st.step === 5 && !st.coop?.coopJoin) for (const [id,name] of [['gojo','Satoru Gojo'],['sukuna','Ryomen Sukuna']]) body += `<label class="chk"><input type="checkbox" data-sorcerer="${id}" ${st[id]!==false?'checked':''}> Guest · ${name} (Jujutsu Kaisen)</label>`;
     if (st.step === 5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-hellsing ${st.hellsing !== false ? 'checked' : ''}> Guest · Hellsing the Revenant (a half-vampire hunter of what preys on people; he works alone, dies often, and comes back)</label>`;
     // the world's difficulty (rpg/difficulty.js): chosen by whoever makes the world; one you join is its host's
     if (st.step === 5 && !st.coop?.coopJoin) body += DF.pickerHTML(st.difficulty || 'normal', !!st.coop?.coopNew, esc);
@@ -659,6 +661,7 @@ export class UI {
     if (trick) trick.onchange = () => { st.traptrick = trick.checked; };
     const grey = sc.querySelector('[data-greyrat]');
     if (grey) grey.onchange = () => { st.rudeus = grey.checked; };
+    for (const box of sc.querySelectorAll('[data-sorcerer]')) box.onchange = () => { st[box.dataset.sorcerer]=box.checked; };
     const hs = sc.querySelector('[data-hellsing]');
     if (hs) hs.onchange = () => { st.hellsing = hs.checked; };
     this.bind(sc, '[data-origin]', (d) => { st.origin = d.origin; re(); });
@@ -677,7 +680,7 @@ export class UI {
     this.g.setPreview(lookForChar({ id: 'preview', race: st.race, sex: st.sex, look: { ...st.look }, equip: startingKit(st.race, st.cls, st.arm).equip })); // shows the starting kit
   }
   rollStartingSkills(st) {
-    const cfg = { difficulty: st.coop?.coopJoin ? 'normal' : st.difficulty || 'normal', rimuru:st.rimuru!==false, frieren: st.frieren!==false, traptrick: st.traptrick!==false, rudeus: st.rudeus!==false, hellsing: st.hellsing !== false, name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
+    const cfg = { difficulty: st.coop?.coopJoin ? 'normal' : st.difficulty || 'normal', rimuru:st.rimuru!==false, frieren: st.frieren!==false, traptrick: st.traptrick!==false, rudeus: st.rudeus!==false, gojo: st.gojo !== false, sukuna: st.sukuna !== false, hellsing: st.hellsing !== false, name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
     if (OVERHAUL) return this.beginGame(st, { ...cfg, arm: st.arm, picks: NC.picksOf(st) }); // (chosen already: ui/newcreate.js)
     // Only the accepted preview's seed goes into the game.
     const first = CH.newCharacter({ name: cfg.name, race: cfg.race, cls: cfg.cls, rollSeed: cfg.rollSeed }), rs = CH.rollsTaken(first);
@@ -1037,6 +1040,7 @@ export class UI {
       ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.frieren ? `<label class="chk"><input type="checkbox" data-add-guest> Add Frieren permanently to this save. She can claim wilderness chests.</label>` : ''}
       ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.rudeus ? `<label class="chk"><input type="checkbox" data-add-greyrat> Add Rudeus Greyrat permanently to this save, at level 48.</label>` : ''}
       ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.trap_trick ? `<label class="chk"><input type="checkbox" data-add-trick> Add Trap Trick permanently to this save. She is about only at night, on roofs and walls and in empty buildings; look up.</label>` : ''}
+      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) ? ['gojo','sukuna'].filter(id=>!this.g.S.npcs[id]).map(id=>`<label class="chk"><input type="checkbox" data-add-sorcerer="${id}"> Add ${id==='gojo'?'Satoru Gojo':'Ryomen Sukuna'} permanently at level 70.</label>`).join('') : ''}
       ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.hellsing ? `<label class="chk"><input type="checkbox" data-add-hellsing> Add Hellsing the Revenant permanently to this save, at level 70.</label>` : ''}
       <h3>Aura graphics</h3>
       <p class="muted">Visible from level 30. Off hides the effects and keeps danger estimates active. Target follows your interaction prompt or battle inspection.</p>
@@ -1069,6 +1073,7 @@ export class UI {
       if (m.querySelector('[data-add-guest]')?.checked) this.g.enableFrieren();
       if (m.querySelector('[data-add-trick]')?.checked) this.g.enableTrapTrick();
       if (m.querySelector('[data-add-greyrat]')?.checked) this.g.enableRudeus();
+      for (const box of m.querySelectorAll('[data-add-sorcerer]:checked')) this.g.enableSorcerer(box.dataset.addSorcerer);
       if (m.querySelector('[data-add-hellsing]')?.checked) this.g.enableHellsing();
       for (const [key,,,def] of [...auraOptions, ...weaponFxOptions, ...battleFxOptions]) {
         const value = m.querySelector(`[data-aura="${key}"]`).value;
@@ -1602,7 +1607,10 @@ export class UI {
     this.selector(body);
     const g = this.g, S = g.S, c = this.charSel();
     const eq = el('div', 'equip');
-    eq.innerHTML = `<h3>${esc(c.name)}'s equipment</h3><div class="worn">${CH.SLOTS.map((s) => {
+    eq.innerHTML = `<h3>${esc(c.name)}'s equipment</h3>
+      ${c.id==='gojo' ? `<div class="row">Outfit · ${c.preset==='gojo_shinjuku'?'Shinjuku':'Blindfold'} <button class="btn" data-guest-look>Wear ${c.preset==='gojo_shinjuku'?'blindfold uniform':'Shinjuku outfit'}</button></div>` : ''}
+      ${c.id==='sukuna' && !CH.heianForm(c) ? `<div class="row">Outfit · ${c.preset==='sukuna_battle'?'Sleeveless wrap':'Cloaked'} <button class="btn" data-guest-look>${c.preset==='sukuna_battle'?'Put on cloak':'Remove cloak'}</button></div>` : ''}
+      <div class="worn">${CH.SLOTS.map((s) => {
       // a picture of what is in each slot (render/gearpic.js), its name under it; an empty one shows faintly what goes there
       const it = ITEMS[c.equip[s]], both = s === 'off' && !it && ITEMS[c.equip.main]?.weapon?.two;
       return `<button class="wslot ${it ? '' : 'empty'}" data-slot="${s}" style="--rc:${it ? RARITY_COLOR[it.rarity || 'common'] : '#6a6280'}"><i class="ws-pic" data-pic="${it ? gearKey(it.id, c.look) : 'item:' + EMPTY_SLOT[s]}"></i><small>${CH.SLOT_NAMES[s]}</small><b>${it ? esc(it.name) : both ? 'Both hands full' : 'Empty'}</b></button>`;
@@ -1615,6 +1623,10 @@ export class UI {
     this.bind(eq, '[data-strip]', (d) => {
       if (d.strip === 'one') { this.stripDone(g.stripGear([c])); this.renderTab(); return; }
       this.stripAll(g.autoMembers('party'), 'the party', 'inv');
+    });
+    this.bind(eq,'[data-guest-look]',()=>{
+      swapGuestOutfit(S,c);
+      this.renderTab();
     });
     this.bind(eq, '[data-autoeq]', (d) => this.openAutoEquip(d.autoeq === 'one' ? [c] : g.autoChars()));
     this.bind(eq, '[data-autoset]', () => this.openAutoSettings('equip'));
@@ -2077,7 +2089,7 @@ export class UI {
     }).join('');
     body.appendChild(list);
     let fk = 0;
-    list.querySelectorAll('[data-pmem]').forEach((t) => { const id = t.dataset.pmem, c = id === 'player' ? S.player : S.companions[id], cv = t.querySelector('canvas'); if (fk++ < 8 && addFace(cv, () => modelForChar(c), id)) t.classList.add('lit'); else cv.remove(); });
+    list.querySelectorAll('[data-pmem]').forEach((t) => { const id = t.dataset.pmem, c = id === 'player' ? S.player : S.companions[id], cv = t.querySelector('canvas'); if (fk++ < 8 && addFace(cv, () => modelForChar(c), id + ':' + (c.preset || '') + ':' + !!CH.heianForm(c))) t.classList.add('lit'); else cv.remove(); });
     const acts = (root, done = () => {}) => {
       this.bind(root, '[data-dis]', (d) => { done(); g.dismiss(d.dis); if (S.npcs[d.dis]?.guildNPC && S.made?.[d.dis]?.job === 'fighter') S.made[d.dis].job = null; this.sel = 'player'; this.renderTab(); });
       this.bind(root, '[data-wait]', (d) => { done(); g.companionWait(d.wait, 'here'); this.renderTab(); });

@@ -21,7 +21,7 @@ const idOf = (name) => Object.keys(KIT_ABILITIES).find((k) => KIT_ABILITIES[k].n
 test('every class of the tree is written: three different options at every slot, his and hers', () => {
   assert.deepEqual(KIT_ERRORS, []);
   assert.deepEqual(unwritten(), []);
-  assert.equal(Object.keys(TREE_CLASSES).length, 370); // 217, the two lines of races not in creation, the guests' own, and Hellsing's six bases and the dhampir's line
+  assert.equal(Object.keys(TREE_CLASSES).length, 390); // Includes 10 personal classes per jujutsu guest.
   for (const [cls, by] of Object.entries(OPTIONS)) for (const sex of ['m', 'f']) {
     const all = Object.values(by[sex]);
     assert.equal(all.length, SLOTS_AT[TREE_CLASSES[cls].tree.step].length, cls);
@@ -150,4 +150,106 @@ test('Auto can fight with every kit: no skill of any class breaks a battle', { t
 
 test('every old class has its place in the tree', () => {
   for (const [old, to] of Object.entries(WAS)) for (const id of [].concat(to)) assert.ok(TREE_CLASSES[id], `${old}: ${id}`);
+});
+
+test('mastery gates check every parent and allow parallel personal paths',()=>{
+  for(const who of ['gojo','sukuna']){
+    const c=person({id:who}), own=Object.keys(TREE_CLASSES).filter(k=>TREE_CLASSES[k].only===who);
+    assert.equal(own.length,10);
+    for(const id of own){
+      const {tree,max}=TREE_CLASSES[id];
+      assert.equal(max,{base:15,adv:10,wake:5}[tree.step]);
+      if(!tree.mastery)continue;
+      const full=Object.fromEntries(tree.mastery.map(k=>[k,TREE_CLASSES[k].max]));
+      for(const k of tree.mastery){
+        c.classes={...full,[k]:full[k]-1};
+        assert.equal(CH.classStatus(c,id).ok,false,id+' requires '+k);
+        assert.equal(CH.addClassLevel(c,id,true),false);
+      }
+      c.classes=full;
+      assert.ok(CH.classStatus(c,id).ok,id);
+    }
+    c.classes={};
+    const sorc=who==='gojo'?'gb_six_sorcerer':'gb_curse_sorcerer';
+    learn(c,sorc);
+    for(const path of ['reverse','simple','amplification'])learn(c,'ga_'+who+'_'+path);
+    learn(c,'gw_'+who+'_domain');
+    assert.equal(CH.totalLevel(c),50);
+    assert.ok(!CH.classStatus(c,'gw_'+who+'_domain').ok);
+  }
+});
+
+test('World Cutting Slash deals the same damage through stacked defenses',()=>{
+  function hit(armored){
+    const {b,u,foes:[t],id}=duel('World Cutting Slash');
+    Object.assign(u.ref.classes,{rb_human:15,gb_cleave:15,gb_dismantle:15,gb_ten_shadows:10});
+    if(armored){
+      t.s.def=t.s.mdef=99999; t.s.spellImmune=99; t.resist={slash:0};
+      t.statuses=['fortress','mist','ward_slash','shield','def_up','mdef_up'].map(id=>({id,value:9000,turns:3}));
+    }
+    const before=t.hp;
+    assert.ok(b.act(u,id,t.x,t.z));
+    assert.equal(t.hp,before);
+    b.superTick(u);
+    if(armored)assert.equal(b.stat(t,'shield').value,9000);
+    return before-t.hp;
+  }
+  const base=hit(false);
+  assert.ok(base>0);
+  assert.equal(hit(true),base);
+});
+
+test('domain expansions replace each other, affect foes and expire',()=>{
+  const {b,u,foes:[t],id}=duel('Malevolent Shrine');
+  assert.ok(b.act(u,id,u.x,u.z));
+  assert.equal(b.jjDom.world,'shrine');
+  const hp=t.hp;
+  b.jjTurn(t);
+  assert.ok(t.hp<hp);
+  b.jjOpen(u,ABILITIES[idOf('Unlimited Void')]);
+  assert.equal(b.jjDom.world,'void');
+  b.jjTurn(t);
+  assert.ok(b.has(t,'silence'));
+  b.round+=3;
+  b.jjTurn(u);
+  assert.equal(b.jjDom,null);
+});
+
+test('every World Cutting Slash prerequisite is protected against refund',()=>{
+  const c=person({id:'sukuna'});
+  for(const id of ['gb_cleave','gb_dismantle','gb_ten_shadows','ga_mahoraga'])learn(c,id);
+  learn(c,'gw_world_cutting_slash',1);
+  for(const id of TREE_CLASSES.gw_world_cutting_slash.tree.mastery)assert.ok(CH.unmakeBar(c,id));
+});
+
+test('both super-tier families charge, break on cumulative damage and spend the shared use',async()=>{
+  const {buildSorcerer}=await import('../js/sim/jujutsu.js');
+  const {guestTo}=await import('../js/rpg/guests.js');
+  for(const [who,base,upgrade] of [['gojo','Hollow Purple','Unrestricted Purple'],['sukuna','World Cutting Slash','Sever Space']]){
+    for(const name of [base,upgrade])for(const interrupt of [true,false]){
+      const c=guestTo(buildSorcerer(who),100);
+      CH.restore(c);
+      const id=idOf(name), ab=ABILITIES[id];
+      const u=unitFromChar(c,'ally',{controlled:true}), t=unitFromMonster('ogre','enemy',{lvl:30});
+      const b=new Battle({grid:flatGrid(),seed:9,allies:[u],enemies:[t],inv:[]});
+      b.cur=u;u.x=u.z=5;t.x=7;t.z=5;t.hp=t.maxHp=9999;
+      assert.ok(u.abilities.includes(id),name);
+      const mp=u.mp;
+      assert.ok(b.act(u,id,ab.target==='self'?u.x:t.x,t.z),name);
+      assert.equal(u.mp,mp);
+      assert.equal(t.hp,9999);
+      assert.equal(u.casting.need,Math.round(.4*u.maxHp));
+      if(interrupt){
+        b.damage(u,u.casting.need-1,'true',t);
+        assert.ok(u.casting);
+        b.damage(u,1,'true',t);
+        assert.ok(!u.casting);
+      }
+      u.acted=u.moved=false;
+      b.startTurn(u);
+      assert.equal(t.hp===9999,interrupt,name);
+      assert.equal(b.canUse(u,idOf(base)),'Already used');
+      assert.equal(b.canUse(u,idOf(upgrade)),'Already used');
+    }
+  }
 });

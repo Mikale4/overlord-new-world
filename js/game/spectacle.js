@@ -1,3 +1,4 @@
+import {signature,holdTechnique,technique} from "./techniqueFx.js";
 // Skills and spells as something to look at (#368): how each one is played out in battle. What a skill looks like is
 // data/spellooks.js (its form, its colours, its circle, how great it is); the pieces are render/forms.js. The battle
 // view asks for four things, each done when the blow lands, so the numbers come up with it:
@@ -44,6 +45,8 @@ export class Spectacle {
   // ones, held halfway through their time while it stands and left to run out when it does not.
   castDome(uid, m, id) {
     const D = (this.domes ||= new Map()), d = D.get(uid);
+    if (d?.held) { if (id===d.id && m===d.m && !this.v.skip) { d.held.t=Math.min(d.held.t,.18); return; } D.delete(uid); return; }
+    if (!d && signature(id) && this.on() && !this.v.skip) { D.set(uid,{id,m,held:holdTechnique(this.v,m,id)}); return; }
     if (d) {
       if (d.id !== id || d.m !== m) { D.delete(uid); if (d.m !== m || !id) return; }
       else { for (const l of d.parts) { l.obj.position.set(m.position.x, m.position.y + l.up, m.position.z); if (l.t > l.life * 0.5) l.t = l.life * 0.5; } if (this.v.clock > d.next) { d.next = this.v.clock + 0.35; this.F.rise(m.position, 1.6, 5, d.E, { v: 1.2 }); } return; }
@@ -63,6 +66,7 @@ export class Spectacle {
 
   // ---------------------------------------------------------------- gathering
   async gather(u, m, id, ab, self = false) {
+    if (signature(id)) return;
     const v = this.v, F = this.F, L = lookOf(id, ab), E = EL[L.el], p = m.position.clone(), T = 1.2 * v.cine.sc();
     const to = v.castAct(m, ab, 1.1, { self, hold: T });
     this.kin = this.kindle(m, L, E, T + 0.1, to);
@@ -99,6 +103,11 @@ export class Spectacle {
 
   // ---------------------------------------------------------------- magic
   async magic(e, u, m, tm, tp, ab, out) {
+    if (signature(e.ability)) {
+      const held = this.domes?.get(u.uid)?.held;
+      if (held) held.obj.visible = false;
+      return technique(this, m, ab, e.ability, this.v.wpos(e.tx, e.tz));
+    }
     const v = this.v, F = this.F, L = lookOf(e.ability, ab), E = EL[L.el], rk = L.rank, did = this.gathered === m;
     const wide = (ab.aoe || 0) > 0, self = tm === m || ab.target === 'self' || (e.tx === u.x && e.tz === u.z), T = did ? 0.14 : v.castTime(m, rk);
     this.gathered = null;

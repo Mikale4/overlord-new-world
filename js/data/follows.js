@@ -37,7 +37,7 @@ export const followsOf = (c) => (c && (FOLLOWS[c.story] || FOLLOWS[nameOf(c)] ||
 // everyone's jobs, their people's), in the order they grow in by themselves first and the rest after.
 export const guestOf = (c) => (GUEST_SETS[nameOf(c)] ? nameOf(c) : null);
 const GUEST_CLASSES = Object.fromEntries(Object.entries(GUEST_SETS).map(([who, G]) => {
-  const line = (L) => [L.id, ...L.adv.flat()], mine = (T) => Object.values(T).filter((L) => L.who === who).flatMap(line);
+  const line = (L) => [L.id, ...L.adv.flat(), ...(L.masteries || [])], mine = (T) => Object.values(T).filter((L) => L.who === who).flatMap(line);
   return [who, [...new Set([...G.road.map(([k]) => k), ...mine(TREE.own), ...mine(TREE.pet), ...line(raceTree(G.race)), ...G.jobs.flatMap((j) => line(TREE.job[j]))])]];
 }));
 // The class a guest's next level goes into when nobody chooses it: the first step of their road not yet walked (or, once

@@ -677,7 +677,7 @@ export function abilityFacts(id, s = null) {
   if (A.lifesteal) f.push(`Heals you ${pct(A.lifesteal)} of damage`);
   if (A.execute) f.push(`Kills non-bosses below ${pct(A.execute)} HP`);
   if (A.slay) f.push(`instant death by levels: ${pct(A.slay[0] * 0.3)} against an equal, more for every level the caster has over them (living, not bosses)`);
-  if (A.dispel) f.push('Strips spells and blessings');
+  if (A.dispel) f.push(`Strips spells and blessings${A.power ? ' before its damage' : ''}`);
   if (A.reveal) f.push('Finds hidden enemies');
   if (A.blink) f.push('Teleports you');
   if (A.summonAfter) f.push(`Then summons ${A.summonAfter.n}, ${turnsTxt(A.summonAfter.turns)}`);

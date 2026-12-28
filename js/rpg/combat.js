@@ -514,7 +514,7 @@ export class Battle {
       if (this.ramp > was) this.emit({ type: 'ramp', pct: Math.round((this.ramp - 1) * 100), text: `Round ${this.round}, and still no end to it: everyone's damage is now +${Math.round((this.ramp - 1) * 100)}%.` });
     }
     if (!seen.includes(u.uid)) seen.push(u.uid);
-    for (const v of this.units) if (v.inf) this.infSync(v); // Gojo's Infinity: every other round (rpg/infinity.js)
+    for (const v of this.units) if (v.inf) this.infSync(v); // Gojo's Infinity: back on, once the rounds it is off for are over (rpg/infinity.js)
   }
   // Those on their way step onto the field at the free cell nearest where they come from, and wait for their
   // first turn like everyone else (they arrive with an empty charge, having run). If the field is cleared before
@@ -569,6 +569,7 @@ export class Battle {
   }
   has(u, id) { return !!this.stat(u,id); }
   stat(u, id) { return u.statuses.find((s) => s.id === id) || (u.insideFrame ? MK.hull(this,u).statuses.find(s=>s.id===id) : undefined); }
+  undispelled(st) { return BAD.has(st.id) || st.id === 'deathclock' || st.id === 'infdown' || (st.id === 'dragon' && st.turns > 20); } // what a dispel leaves be (a True Dragon is no spell)
   unstat(u, id) { u.statuses = u.statuses.filter((s) => s.id !== id); }
   disabled(u) { return u.statuses.some((s) => DISABLING.has(s.id)); }
   charmed(u) { return u.statuses.some((s) => s.id === 'charm'); }
@@ -1193,6 +1194,7 @@ export class Battle {
     try { r = fn(); } finally { this.ctrQ = outer; }
     // Finish the paid shot at the original coordinates, eject before retaliation.
     if(u.insideFrame && u.mp<=0 && MK.drains(this,u)) MK.exit(this,u,true);
+    if (q.inf) for (const x of q.inf) if (outer) this.infWhen(...x); else this.infDoes(...x); // (what Gojo's Infinity does about an attack it stopped: rpg/infinity.js)
     if (q.list.length && this.tkDom?.uid === u.uid && u.alive && this.state === 'active') this.tkDomCards(u, q.list.map((e) => e[0])); // Wonderland's cards (rpg/trickery.js)
     if (q.list.length && this.state === 'active') { for (const [t, dodged] of q.list) { this.counterBlow(u, t, ab || {}, dodged); this.catDoor(u, t); } this.checkEnd(); } // (the cat by Trap Trick's side: rpg/trickery.js catDoor)
     return r;
@@ -1404,8 +1406,10 @@ export class Battle {
     // Offensive
     if (ab.dispel && this.hostile(u, t)) { // Control Amnesia, Ultimate Disturb: spells and blessings torn away
       const n = t.statuses.length;
-      t.statuses = t.statuses.filter((st) => BAD.has(st.id) || st.id === 'deathclock' || st.id === 'infinity' || st.id === 'infdown' || (st.id === 'dragon' && st.turns > 20)); // (a True Dragon is no spell)
+      this.knSteeled(t); // (what it does to a foe that was shielded, it still does)
+      t.statuses = t.statuses.filter((st) => this.undispelled(st) || st.id === 'infinity');
       if (t.statuses.length < n) this.emit({ type: 'text', text: `${t.name}'s spells and blessings are torn away.` });
+      this.infTorn(t, u); // (Gojo's Infinity with them, for a while: rpg/infinity.js)
     }
     const hits = MK.FIRE.has(id) ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (this.burstOf(u, t, ab, id)?.burst || ab.hits || 1);
     const physical = ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat);
@@ -1413,11 +1417,12 @@ export class Battle {
     let anyHit = false, dealtAll = 0, crit = false;
     this.knWasCrit = false;
     let ridden = false;
-    const kept = this.infKeeps(u, t, ab); // Infinity: no harm comes of it, but the debuffs that go with it land (rpg/infinity.js)
+    let kept = this.infKeeps(u, t, ab); // Infinity: no harm comes of it, but the debuffs that go with it land (rpg/infinity.js)
     const gored = this.goring(u, t, ab, physical); // Gore Charge: worked out before the blow can move anyone
     for (let i = 0; i < hits && t.alive && u.alive; i++) {
       if (ab.power == null || ab.power === 0) break;
-      const dealt = this.strike(u, t, ab, id, { sneak: sneak && i === 0, physical, scale: burst?.burstK });
+      const dealt = this.strike(u, t, ab, id, { sneak: sneak && i === 0, physical, scale: burst?.burstK, first: true });
+      kept = kept && this.has(t, 'infinity'); // (it may have taken that off him)
       if (dealt == null) { this.ctrMark(u, t, true); continue; } // dodged (a miss, Lucky Star, Deflect): it can still be answered
       anyHit = true; dealtAll += dealt;
       const ls = (ab.lifesteal || 0) + (physical ? u.s.drain || 0 : 0);
@@ -1585,6 +1590,7 @@ export class Battle {
       return null;
     }
     if (physical && this.taParries(u, t, ab, id)) return null; // Albedo's Parry and Parry Missile (rpg/tombarts.js)
+    if (o.first && ab.kn && this.knFirst(u, t, ab, r.crit)) r.dmg = r.again(); // a buff it takes off them goes before the damage is worked out (rpg/knacks.js)
     let dmg = r.dmg * (o.scale || 1);
     // World Savior (data/canon_items.js): stronger for every blow it has ever landed, in either hand (an off-hand blow
     // is the off hand's weapon); its Last Blow, once a battle, puts all of it into one (the owner's
@@ -1721,16 +1727,23 @@ export class Battle {
   attackRoll(u, t, ab, sneak) {
     const c = this.attackCalc(u, t, ab, sneak);
     if (!(this.rng.float() * 100 < c.chance)) return { hit: false };
-    let dmg = c.lo + this.rng.float() * (c.hi - c.lo), m = c.mult, crit = false;
-    if (c.critChance && this.rng.float() * 100 < c.critChance) { crit = true; m *= c.critMult; }
-    dmg *= m * this.rng.range(0.9, 1.1);
-    if (ab.luck) dmg *= this.rng.range(ab.luck[0], ab.luck[1]);
+    const at = this.rng.float(), crit = !!c.critChance && this.rng.float() * 100 < c.critChance;
+    let k = this.rng.range(0.9, 1.1);
+    if (ab.luck) k *= this.rng.range(ab.luck[0], ab.luck[1]);
+    const come = (c) => Math.max(1, Math.round((c.lo + at * (c.hi - c.lo)) * c.mult * (crit ? c.critMult : 1) * k));
     if (crit) this.arCrit(u);
     if (sneak && u.kind === 'char') u.lastSneak = true;
-    return { hit: true, dmg: Math.max(1, Math.round(dmg)), dtype: c.dtype, crit, flank: c.flank };
+    return { hit: true, dmg: come(c), again: () => come(this.attackCalc(u, t, ab, sneak)), dtype: c.dtype, crit, flank: c.flank }; // (again: the same roll, as things stand now)
   }
   // What the player sees before committing: chance, damage range and the reasons behind them.
   forecast(u, t, id, fx = u.x, fz = u.z) {
+    return this.knBared(u, t, ABILITIES[id], (off) => {
+      const f = this.forecastAs(u, t, id, fx, fz);
+      if (off.length && f?.notes) f.notes.unshift(off.length === 1 ? `Takes ${STATUS_NAMES[off[0].id] || 'a buff'} off them first` : 'Takes every buff off them first');
+      return f;
+    });
+  }
+  forecastAs(u, t, id, fx, fz) {
     let ab = ABILITIES[id];
     // a card play (rpg/trickery.js): the card it would play, at that card's strength
     if (ab?.tk === 'card' && u.tk) { const c = this.tkBest(u, ab.card); if (c) ab = this.tkCardAb(u, ab, c, ab.card); }
@@ -1820,7 +1833,7 @@ export class Battle {
       if (t.inf && this.hostile(u, t) && this.has(t, 'infinity')) { // (rpg/infinity.js)
         const past = this.infPast(u, t, ab);
         if (past) notes.push(`Goes through Infinity: ${past}`);
-        else return { chance: Math.round(c.chance), min: 0, max: 0, crit: 0, hits, lethal: false, maybe: false, stopped: [min, max], notes: ['Infinity stops the damage. It is off next round', ...(ab.status || []).map(([sid, ch]) => `${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`)] };
+        else return { chance: Math.round(c.chance), min: 0, max: 0, crit: 0, hits, lethal: false, maybe: false, stopped: [min, max], notes: ['Infinity stops the damage, until something removes it', ...(ab.status || []).map(([sid, ch]) => `${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`)] };
       }
       if (ab.push) notes.push(`Knockback ${ab.push}`);
       for (const [sid, ch] of ab.status || []) notes.push(`${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`);
@@ -1892,6 +1905,10 @@ export class Battle {
     if (amount <= 0) { this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is unaffected.` }); return 0; }
     // Infinity (rpg/infinity.js): what is on him already (poison, fire, a wound) is past it
     if (t.inf && !o.dot && this.infStop(src, t, ABILITIES[o.ab], o)) { if (this.bq) this.bqFlush(); return 0; }
+    if (t.inf && src !== t && this.has(t, 'infinity')) {
+      if (o.dot && this.has(t, 'infdry')) { this.emit({ type: 'immune', uid: t.uid, text: `The ${{ fire: 'burning', bleed: 'bleeding' }[dtype] || dtype} does not reach ${t.name}. (Umbrella, Unnecessary)` }); return 0; }
+      if (!o.dot && this.art(t, 'infPast')) amount = Math.max(1, Math.round(amount * (1 - this.art(t, 'infPast')))); // (what goes straight through it: Half, and Half Again)
+    }
     const sh = this.stat(t, 'shield');
     if (!o.sever && sh && sh.value > 0) {
       const ab = Math.min(sh.value, amount);
@@ -2248,6 +2265,7 @@ export class Battle {
     }
     // an order only the weaker must obey (Command Mantra): nobody of level ab.below or more is held by it
     if (ab?.below && this.hostile(src, t) && t.lvl >= ab.below) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} is too strong to be ordered.` }); return false; }
+    if (t.inf && src && BAD.has(id) && this.hostile(src, t) && this.infShuts(src, t, ab)) { if (!ab?.quiet) this.emit({ type: 'resist', uid: t.uid, text: `It stops in front of ${t.name}, and so does what came with it. (Infinite Distance)` }); return false; }
     if (MIND.has(id) && this.has(t, 'mindward') && this.hostile(src, t)) { if (!ab?.quiet) this.emit({ type: 'resist', uid: t.uid, text: `${t.name}'s mind is guarded.` }); return false; }
     if (ab?.painting && this.hostile(src, t)) { // Depiction of Nature and Society: only a World Item turns it aside, and whoever bears one is not in it (taPaint)
       if (!this.rng.chance(chance)) return false;

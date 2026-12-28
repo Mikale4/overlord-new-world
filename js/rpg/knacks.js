@@ -14,12 +14,13 @@ const BEST = { stat: 'matk', best: true }; // (combat.js trainOf: the points spe
 const REACH = 3; // '&': friends within this many cells
 const TURNSWORTH = { stun: 8, sleep: 5, charm: 7, frozen: 7, fear: 4, root: 3, slow: 2, silence: 4 };
 // what still works in someone stunned, asleep, charmed or frozen
-const HELPLESS = new Set(['hurt', 'near', 'far', 'spelled', 'critted', 'low', 'cursed', 'fall', 'turn', 'every', 'at', 'start']);
-const SELF = new Set(['me', 'hale', 'alone', 'crowd', 'open', 'late', 'run', 'still', 'hid', 'night', 'grave', 'dry', 'bare', 'gilt']); // a skill's cases that are about its user; the rest are asked of each foe
+const HELPLESS = new Set(['hurt', 'near', 'far', 'spelled', 'critted', 'low', 'cursed', 'fall', 'turn', 'every', 'at', 'start', 'stopped', 'torn', 'infoff']);
+const SELF = new Set(['me', 'hale', 'alone', 'crowd', 'open', 'late', 'run', 'still', 'hid', 'night', 'grave', 'dry', 'bare', 'gilt', 'inf', 'noinf']); // a skill's cases that are about its user; the rest are asked of each foe
 const MANY = new Set(['dmg', 'late', 'strip', 'stretch', 'push', 'pull', 'wither', 'ground']); // done to every foe a skill struck (and statuses); the rest to one of them
 const FOES = new Set(['dmg', 'blast', 'leap', 'strip', 'rob', 'copy', 'spread', 'stretch', 'sip', 'leech', 'wither', 'pass', 'close', 'late', 'push', 'pull']);
+const TAKES = (D) => D.e === 'strip' || D.e === 'rob'; // a buff off the foe: before the damage, in a skill that does any
 const wantsFoe = (K) => K.do.some((D) => D.w === '!' || FOES.has(D.e));
-const EACH = new Set(['kill', 'foefall', 'matefall', 'fall', 'callfall', 'start', 'low', 'dry', 'matelow']); // as often as it happens; the rest once a turn of yours
+const EACH = new Set(['kill', 'foefall', 'matefall', 'fall', 'callfall', 'start', 'low', 'dry', 'matelow', 'stopped', 'torn', 'infoff']); // as often as it happens; the rest once a turn of yours
 
 export const Knacks = {
   // who has any at all (asked before every hook, so a battle without them costs nothing): set as each joins
@@ -84,8 +85,11 @@ export const Knacks = {
       case 'cleanse': { let ok = false; for (const t of who) { const s = t.statuses.find((x) => this.isBad(x.id) && HOLD.has(x.id)) || t.statuses.find((x) => this.isBad(x.id)); if (s) { t.statuses = t.statuses.filter((x) => x !== s); ok = true; } } return ok; }
       case 'purge': { let ok = false; for (const t of who) { const k = t.statuses.length; t.statuses = t.statuses.filter((x) => !this.isBad(x.id)); if (t.statuses.length < k) ok = true; } return ok; }
       case 'pass': { const s = u.statuses.find((x) => this.isBad(x.id)); if (!s || !foe?.alive) return false; u.statuses = u.statuses.filter((x) => x !== s); this.applyStatus(u, foe, s.id, 1, Math.max(1, s.turns), s.value); return STATUS_NAMES[s.id] || true; }
-      case 'strip': { const s = this.knBuff(foe); if (!s) return false; foe.statuses = foe.statuses.filter((x) => x !== s); return `${STATUS_NAMES[s.id] || s.id} torn off`; }
-      case 'rob': { const s = this.knBuff(foe); if (!s) return false; foe.statuses = foe.statuses.filter((x) => x !== s); this.applyStatus(u, u, s.id, 1, Math.max(1, s.turns), s.value); return `${STATUS_NAMES[s.id] || s.id} taken`; }
+      case 'infsoon': return this.infBack(u, n); case 'infon': return this.infBack(u); // (rpg/infinity.js)
+      case 'strip': { if (foe?.inf && !this.infLast(foe) && this.infTorn(foe, u)) return this.has(foe, 'infinity') ? 'Infinity holds' : 'Infinity torn off'; const s = this.knBuff(foe); // (Gojo's Infinity goes before any other: rpg/infinity.js)
+        if (!s) return false; foe.statuses = foe.statuses.filter((x) => x !== s); return `${STATUS_NAMES[s.id] || s.id} torn off`; }
+      case 'rob': { if (foe?.inf && !this.infLast(foe) && this.infTorn(foe, u)) return this.has(foe, 'infinity') ? 'Infinity holds' : 'Infinity taken off'; const s = this.knBuff(foe); // (off him, and to nobody)
+        if (!s) return false; foe.statuses = foe.statuses.filter((x) => x !== s); this.applyStatus(u, u, s.id, 1, Math.max(1, s.turns), s.value); return `${STATUS_NAMES[s.id] || s.id} taken`; }
       case 'copy': { const s = this.knBuff(foe, u); if (!s) return false; this.applyStatus(u, u, s.id, 1, Math.max(1, s.turns), s.value); return STATUS_NAMES[s.id] || true; }
       case 'lend': { const s = this.knBuff(u); if (!s) return false; let ok = false; for (const t of this.knMates(u)) if (this.applyStatus(u, t, s.id, 1, Math.max(1, s.turns), s.value)) ok = true; return ok; }
       case 'spread': { const at = ctx.corpse || foe, L = at?.statuses?.filter((s) => this.isBad(s.id)) || []; if (!L.length) return false; const v = this.units.filter((x) => x.alive && !x.stowed && x !== at && this.hostile(u, x) && near(x, at) <= 4).sort((a, b) => near(a, at) - near(b, at))[0]; if (!v) return false; for (const s of L) if (!HOLD.has(s.id)) this.applyStatus(u, v, s.id, 0.9, Math.max(1, s.turns), s.value); return true; }
@@ -135,6 +139,7 @@ export const Knacks = {
       case 'open': return (u.turnsTaken || 1) <= 1; case 'late': return (u.turnsTaken || 1) >= 5; case 'run': return (u.ran || 0) >= 3; case 'still': return !u.moved && !(u.ran > 0);
       case 'hid': return wasHidden || this.has(u, 'hidden'); case 'night': return !!this.ctx.night; case 'grave': return this.corpses.length > 0;
       case 'dry': return (u.maxMp > 0 && u.mp < u.maxMp * 0.25) || (u.maxSp > 0 && u.sp < u.maxSp * 0.25);
+      case 'inf': return !!u.inf && this.has(u, 'infinity'); case 'noinf': return !!u.inf && !this.has(u, 'infinity');
       case 'bare': return !this.knBuff(u); case 'gilt': return u.statuses.filter((s) => KEEPS.has(s.id)).length >= 2;
     }
     if (!t) return false;
@@ -142,7 +147,7 @@ export const Knacks = {
       case 'full': return t.hp >= t.maxHp; case 'half': return t.hp < t.maxHp * 0.5; case 'ill': return this.arIlls(t) > 0; case 'clean': return !this.arIlls(t); case 'big': return t.hp > u.hp;
       case 'lone': return !this.units.some((v) => v !== t && v.alive && v.side === t.side && near(v, t) <= 1); case 'pack': return this.units.some((v) => v !== u && v.alive && v.side === u.side && near(v, t) <= 1);
       case 'mage': return t.maxMp > 0 && (t.mp || 0) > 0 && (t.abilities || []).some((id) => isSpellAb(ABILITIES[id] || {}));
-      case 'steel': return ['shield', 'guard', 'fortress', 'def_up', 'defend'].some((s) => this.has(t, s)); case 'rear': return this.knRear(u, t);
+      case 'steel': return this.knSteel === t || !!this.knNow?.steel?.has(t) || ['shield', 'guard', 'fortress', 'def_up', 'defend'].some((s) => this.has(t, s)); case 'rear': return this.knRear(u, t);
       default: return IF[on] ? this.has(t, on) : false;
     }
   },
@@ -150,13 +155,14 @@ export const Knacks = {
   // the whole of an action, watched: what was so before it, and what it came to (combat.js act)
   knAct(u, id, tx, tz, opts, go) {
     const ab = ABILITIES[id], L = ab?.kn;
-    if (!L && !this.kn) return go();
+    if (!L && !this.kn && !ab?.gathers) return go();
     const outer = this.knNow, t0 = this.unitAt(tx, tz), hid = this.has(u, 'hidden');
     const now = this.knNow = { u, ab, hits: [], crit: false, hid, pre: L ? L.map((K) => (IF[K.on][1] ? null : SELF.has(K.on) ? this.knIf(u, t0, K.on, hid) : new Set(this.units.filter((v) => v.alive && this.hostile(u, v) && this.knIf(u, v, K.on, hid))))) : null };
     let r;
     try { r = go(); } finally { this.knNow = outer; }
     if (!r || this.state !== 'active') return r;
     if (L && u.alive) this.knAfter(u, ab, now, t0);
+    if (ab?.gathers && u.inf) u.inf.kept = 0;
     if (this.kn && !this.knBusy && id !== 'frame_exit') {
       if (id !== 'attack' && !opts.free) {
         u.knCast = (u.knCast || 0) + 1;
@@ -181,15 +187,66 @@ export const Knacks = {
       if (so) ok = hits.length ? landed.some((h) => so.has(h.t)) : so.has(aim);
       else if (!IF[K.on][1]) ok = P && (!hits.length || landed.length > 0);
       else ok = K.on === 'then' ? !hits.length || landed.length > 0 : K.on === 'hit' ? landed.length > 0 : K.on === 'kill' ? felled.length > 0 : K.on === 'crit' ? now.crit : K.on === 'miss' ? hits.length > 0 && !landed.length : K.on === 'live' ? stand.length > 0 : K.on === 'many' ? landed.length >= 2 : false;
-      if (!ok || (K.ch && !this.rng.chance(K.ch))) return;
+      if (!ok || (K.ch && !(now.odds?.[i] ?? this.rng.chance(K.ch)))) return;
       const key = `${ab.name}${i}`, S = ((u.knS ||= {})[key] ||= 0);
       if (K.most && S >= K.most) return;
-      const rest = { ...K, do: K.do.filter((D) => D.e !== 'x') };
+      const rest = { ...K, do: K.do.filter((D) => D.e !== 'x' && !(ab.power && hits.length && TAKES(D))) }; // (a buff has been taken before the damage: knFirst)
       let foes = so ? stand.filter((t) => so.has(t)) : stand;
       if (!foes.length && aim?.alive) foes = [aim];
       if (!foes.length && (K.on === 'kill' || !hits.length) && wantsFoe(rest)) foes = [this.knNearest(u)].filter(Boolean);
-      if (this.knDo(u, rest, { foe: foes[0] || null, foes, mate, corpse, ab })) u.knS[key] = S + 1;
+      if (this.knDo(u, rest, { foe: foes[0] || null, foes, mate, corpse, ab }) || now.took?.has(i)) u.knS[key] = S + 1;
     });
+  },
+  // ---------------- a buff taken off the foe, before the damage (the owner's rule, #467) ----------------
+  // An attack that takes a buff off its foe does so once it has landed and before its damage is worked out (combat.js
+  // strikeRoll), so what the buff would have stopped or softened gets through. Each foe struck once a skill; one of them
+  // for a theft. Everything else a skill does if something is so comes after it, as before (knAfter).
+  knFirst(u, t, ab, crit) {
+    const now = this.knNow;
+    if (!now?.pre || now.u !== u || now.ab?.kn !== ab.kn || !this.hostile(u, t)) return false;
+    let any = false;
+    ab.kn.forEach((K, i) => {
+      const D = K.do.find(TAKES);
+      if (!D || (K.on === 'crit' ? !crit : IF[K.on][1] ? K.on !== 'then' && K.on !== 'hit' : now.pre[i] instanceof Set ? !now.pre[i].has(t) : !now.pre[i])) return;
+      if (K.most && (u.knS?.[`${ab.name}${i}`] || 0) >= K.most) return;
+      const who = D.e === 'rob' ? `${i}` : `${i}:${t.uid}`;
+      if ((now.asked ||= new Set()).has(who)) return;
+      now.asked.add(who);
+      if (K.ch && !((now.odds ||= {})[i] ??= this.rng.chance(K.ch))) return;
+      const had = t.statuses.slice();
+      this.knSteeled(t);
+      if (!this.knDo(u, { ...K, do: [D] }, { foe: t, foes: [t], mate: null, corpse: null, ab })) return;
+      any = true; (now.took ||= new Set()).add(i);
+      const s = had.find((x) => !t.statuses.includes(x));
+      if (s && s.id !== 'infinity') this.emit({ type: 'text', uid: t.uid, text: `${t.name} loses ${STATUS_NAMES[s.id] || 'a buff'}${D.e === 'rob' ? `, and ${u.name} has it now` : ''}. (${ab.name})` });
+    });
+    return any;
+  },
+  // t was guarded or shielded before this took it off: what the skill does to such a foe, it still does
+  knSteeled(t) { if (this.knNow && this.knIf(null, t, 'steel')) (this.knNow.steel ||= new Set()).add(t); },
+  // What an attack of u's with ab would take off t before its damage, if it lands: for the forecast and for Auto. Only what
+  // is certain: not what has odds of its own, or waits for a critical hit.
+  knOff(u, t, ab) {
+    if (!ab || (!ab.dispel && !(ab.power && ab.kn)) || !t?.statuses?.length || t === u || !this.hostile(u, t)) return [];
+    const holds = t.inf && this.infHolds(t); // (it will not come off this time: rpg/infinity.js)
+    if (ab.dispel) return t.statuses.filter((s) => !this.undispelled(s) && !(holds && s.id === 'infinity'));
+    const off = [];
+    for (const K of ab.kn) if (!K.ch && K.do.some(TAKES) && (K.on === 'then' || K.on === 'hit' || (!IF[K.on][1] && this.knIf(u, t, K.on)))) {
+      const inf = t.inf && !this.infLast(t) && t.statuses.find((x) => x.id === 'infinity' && !off.includes(x));
+      if (inf && holds) continue;
+      const s = inf || this.knBuff({ alive: t.alive, statuses: t.statuses.filter((x) => !off.includes(x)) });
+      if (s) off.push(s);
+    }
+    return off;
+  },
+  // fn, with those off t for as long as it takes
+  knBared(u, t, ab, fn) {
+    const off = this.knOff(u, t, ab);
+    if (!off.length) return fn(off);
+    const was = t.statuses, steel = this.knSteel;
+    if (this.knIf(u, t, 'steel')) this.knSteel = t;
+    t.statuses = was.filter((s) => !off.includes(s));
+    try { return fn(off); } finally { t.statuses = was; this.knSteel = steel; }
   },
   // ---------------- blows ----------------
   // combat.js resolveOn, once for all the hits of one skill on one target
@@ -257,7 +314,7 @@ export const Knacks = {
     if (this.kn.has('outnum') && this.foesOf(u).length > this.units.filter((v) => v.alive && v.side === u.side).length) this.knack(u, 'outnum', {});
   },
   knEnd(u) { if (!this.kn || !u.alive || !u.s?.art?.knacks) return; if (!u.moved && !(u.ran > 0)) this.knack(u, 'still', {}); else this.knack(u, 'moved', { n: u.ran || 0 }); },
-  knStep(u, from) { if (!this.kn?.has('step') || !u.alive) return; for (const v of [...this.units]) if (v.alive && v !== u && this.hostile(v, u) && near(v, u) <= 1 && Math.max(Math.abs(v.x - from[0]), Math.abs(v.z - from[1])) > 1) this.knack(v, 'step', { foe: u }); },
+  knStep(u, from) { if (!u.alive || (!this.kn?.has('step') && !this.units.some((v) => v.inf))) return; for (const v of [...this.units]) if (v.alive && v !== u && this.hostile(v, u) && near(v, u) <= 1 && Math.max(Math.abs(v.x - from[0]), Math.abs(v.z - from[1])) > 1) { if (v.inf) this.infDoes(v, 'step', u); else this.knack(v, 'step', { foe: u }); } },
   // ---------------- what Auto makes of a skill's knacks (battleai.js, through arts.js arWorth and arBuffWorth) ----------------
   knValue(u, t, ab, exp, C) {
     const d = this.dpsVs(u, C?.foes); // (what a blow of theirs does to the foes here, not to a practice dummy: rpg/battleai.js)
@@ -270,6 +327,8 @@ export const Knacks = {
       p *= K.ch || 1;
       for (const D of K.do) {
         if (D.e === 'x') continue; // (in the blow already: arMult)
+        if (D.e === 'infon' || D.e === 'infsoon') { s += p * this.infWorthBack(u, D.e === 'infon' ? 9 : D.n); continue; }
+        if ((D.e === 'strip' || D.e === 'rob') && at?.inf) s += p * this.infWorth(at, C); // Gojo's Infinity (rpg/infinity.js)
         if (((D.e === 'surecrit' && u.knCrit) || (D.e === 'next' && (u.knNext || 0) * 100 >= D.n)) && D.w !== '&' && D.w !== '~' && !ab.power) continue; // (ready already)
         const w = D.w === '!' ? [at] : D.w === '&' ? this.knMates(u) : D.w === '~' ? [t] : [u];
         if (D.st) { for (const v of w) if (v?.alive) s += p * this.statusValue(u, v, D.e, D.ch ?? 1, D.t, D.v ?? VALUE[D.e], C, ab) * 0.8; } else if (D.e === 'hp') { for (const v of w) if (v?.alive) s += p * Math.min(v.maxHp - v.hp, v.maxHp * D.n / 100) * 0.8; } else if (D.e === 'dmg' || D.e === 'leap') s += p * this.knPower(u, D.n) * 0.7; else if (D.e === 'blast' || D.e === 'nova') s += p * this.knPower(u, D.n) * 0.7 * Math.max(1, C.foes.filter((f) => near(f, D.e === 'nova' ? u : t || u) <= 2).length); else s += p * d * Math.min(1, knackWorth({ on: 'then', do: [D] }, false, TURNSWORTH));

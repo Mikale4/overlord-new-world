@@ -1,9 +1,18 @@
-// Gojo's Infinity in battle (the owner's rule, #457/#458; its words and what goes through it: data/infinity.js). A mixin on
-// Battle (rpg/combat.js). It is on in every other round: the status `infinity`, or `infdown` in the rounds between.
-// u.inf = { burnt }: the last round it is burnt out for, once his own domain has closed.
-import { INF, infinityOn } from '../data/infinity.js';
+// Gojo's Infinity in battle (the owner's rule, #467; its words and what goes through it: data/infinity.js). A mixin on
+// Battle (rpg/combat.js). It is a buff, the status `infinity`, on in every round; `infdown` stands in its place while it is
+// off. u.inf = { burnt, held, kept }: the last round it is off for, once something has dispelled it or his own domain has
+// closed; whether it has held on once (Always On); how many attacks it has stopped (Squeezes the Gap Shut).
+// Only whoever has the passive has u.inf, and nothing else hands the status out: a buff copied, lent or stolen is always
+// one of KEEPS (rpg/knacks.js), which it is not in, and doubles and borrowed shapes (combat.js asDouble, racial.js
+// wearShape) take no passives along.
+import { INF, INF_GIVES, INF_STATUS_NAMES } from '../data/infinity.js';
+import { readKnack } from '../data/knacks.js';
+import { WORTH } from '../data/kitlang.js';
 import { ITEMS } from '../data/items.js';
+import { ABILITIES } from '../data/abilities.js';
 
+const GIVES = Object.fromEntries(Object.entries(INF_GIVES).map(([id, w]) => [id, readKnack(w, true, WORTH)]));
+const STORED = 6; // (Squeezes the Gap Shut: stopped attacks that count)
 const near = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
 
 // What a unit made from a character starts with (combat.js unitFromChar)
@@ -14,21 +23,60 @@ export function infinityOf(c, u) {
 }
 
 export const Infinite = {
-  // On or off, as the round has it (combat.js countRound, before every turn)
-  infSync(t, text) {
+  // Back on once the rounds it is off for are over (combat.js countRound, before every turn)
+  infSync(t, text, torn) {
     if (!t.inf || !t.alive) return;
-    const on = infinityOn(this.round) && (this.round || 1) > (t.inf.burnt || 0), is = this.has(t, 'infinity');
+    const on = (this.round || 1) > (t.inf.burnt || 0), is = this.has(t, 'infinity');
     if (on === is && (on || this.has(t, 'infdown'))) return;
     t.statuses = t.statuses.filter((s) => s.id !== 'infinity' && s.id !== 'infdown');
     t.statuses.push({ id: on ? 'infinity' : 'infdown', turns: 99, value: 0 });
-    this.emit({ type: 'infinity', uid: t.uid, [on ? 'back' : 'fall']: true, burnt: !!text, text: text || (on ? `${t.name}'s Infinity is on: nothing reaches him this round.` : `${t.name}'s Infinity is off this round.`) });
+    this.emit({ type: 'infinity', uid: t.uid, [on ? 'back' : 'fall']: true, ...(on ? {} : { torn: !!torn }), text: text || (on ? `${t.name}'s Infinity is back on: nothing reaches him.` : `${t.name}'s Infinity is off.`) });
   },
+  // Something has taken it off him, as it would any buff (combat.js resolveOn: a dispel; knacks.js: strip and rob). True if
+  // it was on. Off for the rest of this round and all of the next, the same as after his own domain.
+  infTorn(t, by) {
+    if (!t?.inf || !t.alive || !this.has(t, 'infinity')) return false;
+    if (this.infHolds(t)) { t.inf.held = true; this.emit({ type: 'callout', uid: t.uid, label: 'Always On', text: `${by && by !== t ? `${by.name} would have taken ${t.name}'s Infinity off him` : `Something would have taken ${t.name}'s Infinity off him`}. It stays on. (Always On, once a battle)` }); return true; }
+    const soon = this.art(t, 'infSoon');
+    t.inf.burnt = (this.round || 1) + (soon ? 0 : 1);
+    this.infSync(t, `${by && by !== t ? `${by.name} takes ${t.name}'s Infinity off him.` : `${t.name}'s Infinity is taken off him.`} (${soon ? 'Limitless Inheritance: off only for the rest of this round' : 'Off for the rest of this round and all of the next'})`, true);
+    this.infWhen(t, 'infoff', by); if (by && by !== t) this.infWhen(t, 'torn', by);
+    return true;
+  },
+  // Whether the next thing that would take it off him will not (Always On), and whether what takes one buff finds another first (Between One and Zero)
+  infHolds(t) { return !!t.inf && !t.inf.held && this.art(t, 'infHold') > 0; },
+  infLast(t) { return this.art(t, 'infOthers') > 0 && !!this.knBuff(t); },
+  // Something about it has happened: what the passives of his class do then, and what it does besides for a while. In the
+  // middle of an attack it waits until the attack is over (combat.js withCounters), so nobody is thrown about halfway through.
+  infWhen(t, on, foe) {
+    if (this.ctrQ) { const L = (this.ctrQ.inf ||= []); if (!L.some((x) => x[0] === t && x[1] === on && x[2] === foe)) L.push([t, on, foe]); return; }
+    this.infDoes(t, on, foe);
+  },
+  infDoes(t, on, foe) {
+    if (!t.alive || t.stowed || this.knBusy || this.state !== 'active') return;
+    const at = foe?.alive ? foe : null;
+    if (on === 'stopped') t.inf.kept = (t.inf.kept || 0) + 1;
+    if (at || on === 'infoff') this.knack(t, on, { foe: at });
+    if (!at || !this.has(t, 'infinity')) return;
+    for (const s of [...t.statuses]) { const K = GIVES[s.id]; if (K?.on === on && at.alive && this.knDo(t, K, { foe: at })) this.emit({ type: 'callout', uid: t.uid, label: INF_STATUS_NAMES[s.id], text: `${t.name}: ${INF_STATUS_NAMES[s.id]}.` }); }
+  },
+  // Back sooner (Runs Out of Road: n rounds) or at once (Turns Up the Collar of It). True if that came to anything.
+  infBack(t, n = 99) {
+    if (!t?.inf || !t.alive || this.has(t, 'infinity')) return false;
+    t.inf.burnt = Math.max((this.round || 1) - 1, (t.inf.burnt || 0) - n);
+    this.infSync(t);
+    return true;
+  },
+  // How much of a debuff's chance is left against it (arts.js arOdds): less with Sorts the Pebbles, none with Infinite Distance
+  infShuts(src, t, ab) { return !!t.inf && this.has(t, 'infall') && this.infKeeps(src, t, ab); },
+  infStored(u, ab) { return ab.gathers && u.inf?.kept ? ab.gathers * Math.min(STORED, u.inf.kept) : 0; },
   // His own domain has closed (combat.js jjEnd): without it for the rest of this round and all of the next
   infBurn(t) {
     if (!t?.inf || !t.alive) return;
-    t.inf.burnt = (this.round || 1) + 1;
-    const text = `${t.name}'s technique is burnt out. (No Infinity for the rest of this round and all of the next)`;
-    if (this.has(t, 'infinity')) this.infSync(t, text); else this.emit({ type: 'text', text });
+    const soon = this.art(t, 'infDomain');
+    t.inf.burnt = Math.max(t.inf.burnt || 0, (this.round || 1) + (soon ? 0 : 1));
+    const text = `${t.name}'s technique is burnt out. (No Infinity for the rest of this round${soon ? ': Leaves It Running Overnight' : ' and all of the next'})`;
+    if (this.has(t, 'infinity')) { this.infSync(t, text); this.infWhen(t, 'infoff', null); } else this.emit({ type: 'text', text });
   },
   // Whether t stands in a domain that a foe of his has opened
   infDomain(t) {
@@ -57,11 +105,31 @@ export const Infinite = {
     if (!this.infKeeps(src, t, ab, o)) return false;
     if (src && !o?.ab && !o?.env) return true;
     this.emit({ type: 'infinity', uid: t.uid, src: src?.uid || null, text: `It stops in front of ${t.name}. (Infinity)` });
+    if (src && !this.knBusy && this.hostile(src, t)) this.infWhen(t, 'stopped', src);
     if (src?.s?.art?.adaptMost && this.hostile(src, t) && (src.wheel || 0) < INF.wheel) {
       src.wheel = (src.wheel || 0) + 1;
       if (src.wheel === INF.wheel) this.emit({ type: 'callout', uid: src.uid, label: 'The wheel turns', text: `The wheel turns over ${src.name}. Infinity does not stop him any more.` });
     }
     return true;
+  },
+  // For Auto (rpg/battleai.js, knacks.js knValue): what it is worth to take t's Infinity off: a round and a half of
+  // everybody's attacks on him, less while there are others to spend them on
+  infWorth(t, C) { return t.inf && this.has(t, 'infinity') && !this.infDomain(t) ? (C?.partyDps || 0) * ((C?.foes || []).some((f) => f !== t && f.alive && !f.inf) ? 0.8 : 1.5) : 0; },
+  // ... and what his class's own are worth to t: getting it back n rounds sooner, and what it does besides for a while
+  infWorthBack(t, n) { return t.inf && !this.has(t, 'infinity') ? this.threatTo(t) * 0.9 * Math.min(n, Math.max(1, (t.inf.burnt || 0) - (this.round || 1) + 1)) : 0; },
+  infWorthOf(t, id, turns, C) {
+    if (!t.inf || !this.has(t, 'infinity')) return 0;
+    const foes = (C?.foes || this.foesOf(t)).filter((f) => f.alive), d = foes.reduce((s, f) => s + this.dps(f), 0), n = Math.min(4, foes.length * turns);
+    if (id === 'infturn') return this.knPower(t, 50) * n * 0.5;
+    if (id === 'infdry') return t.statuses.reduce((s, x) => s + (x.id === 'poison' || x.id === 'burn' || x.id === 'bleed' ? (x.value || 4) * Math.min(turns, x.turns) * 1.5 : 0), 0);
+    if (id === 'infall') return d * 0.35 * turns;
+    return d * (id === 'infslow' ? 0.15 : 0.12) * turns;
+  },
+  // For the danger rating (rpg/threat.js): whether u has a way to open Infinity up: something that takes buffs off, a
+  // domain, or Domain Amplification
+  infOpener(u) {
+    const takes = (L) => (L || []).some((K) => K.do?.some((D) => D.e === 'strip' || D.e === 'rob'));
+    return takes(u.s?.art?.knacks) || (u.abilities || []).some((id) => { const ab = ABILITIES[id]; return ab && (ab.dispel || ab.domain || takes(ab.kn) || ab.amplify); });
   },
   // For Auto (rpg/battleai.js): what Domain Amplification is worth to u now: a foe with Infinity on within a walk of him
   infOpens(u) {

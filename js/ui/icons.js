@@ -50,6 +50,7 @@ const P = {
   people: '<circle cx="7" cy="9" r="2.5"/><circle cx="17" cy="9" r="2.5"/><circle cx="12" cy="7" r="3"/><path d="M2.5 19c0-2.5 2-4.5 4.5-4.5M21.5 19c0-2.5-2-4.5-4.5-4.5M7 20c0-2.8 2.2-5 5-5s5 2.2 5 5"/>',
   castle: '<path d="M3 21V9h3V6h3v3h6V6h3v3h3v12z"/><path d="M10 21v-5h4v5"/><path d="M3 9V5h2v2h2V5h2v4M15 9V5h2v2h2V5h2v4"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  infinity: '<path d="M12 12c-2.2-3.2-3.8-4.6-6-4.6a4.6 4.6 0 0 0 0 9.2c2.2 0 3.8-1.4 6-4.6s3.8-4.6 6-4.6a4.6 4.6 0 0 1 0 9.2c-2.2 0-3.8-1.4-6-4.6z"/>',
   coin: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/>',
   home: '<path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
   chat: '<path d="M4 4h16v12H9l-5 4z"/>',

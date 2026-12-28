@@ -24,6 +24,7 @@
 //   happens: data/knacks.js)
 // A passive's words are its numbers: def+2 hp%10 when:shield regen3 trait:zoc resist:fire:25 (see MODS below).
 
+import { INF_SAY } from './infinity.js';
 import { modsText } from './raceclass.js';
 import { slug } from './slug.js';
 import { TREACHERY, PURGATORY_MONSTERS } from './hellsing.js';
@@ -36,7 +37,8 @@ const NEED = { sword: { weapon: ['sword', 'katana', 'greatsword', 'rapier'] }, k
 export const VAL = { atk_up: 0.2, atk_down: 0.2, def_up: 0.25, def_down: 0.25, mdef_up: 0.25, mdef_down: 0.25, eva_up: 15, acc_up: 10, regen: 0.05, bleed: 5, burn: 5, poison: 5, empower: 0.2, shield: 'best1', masked: 1, decoy: 2, hatted: 0 };
 // what a turn of it is worth, for costOf
 export const WORTH = { stun: 8, sleep: 5, charm: 7, frozen: 7, fear: 4, root: 3, slow: 2, silence: 4, blind: 2.5, atk_down: 2, def_down: 2, mdef_down: 2, mark: 2.5, taunt: 1.2, poison: 1.4, burn: 1.4, bleed: 1.4, fester: 1.2, wet: 1,
-  atk_up: 1.6, def_up: 1.2, mdef_up: 1, eva_up: 1.2, acc_up: 0.7, haste: 3, regen: 1.6, empower: 1.8, shield: 3, hidden: 4, fortress: 5, guarded: 2, guard: 2, bless: 1.6, rage: 2.4, mindward: 0.8, flameblade: 1.2, masked: 3.5, decoy: 5, hatted: 4 };
+  atk_up: 1.6, def_up: 1.2, mdef_up: 1, eva_up: 1.2, acc_up: 0.7, haste: 3, regen: 1.6, empower: 1.8, shield: 3, hidden: 4, fortress: 5, guarded: 2, guard: 2, bless: 1.6, rage: 2.4, mindward: 0.8, flameblade: 1.2, masked: 3.5, decoy: 5, hatted: 4,
+  infslow: 1.6, infturn: 2.4, infwide: 1.6, infdry: 1, infall: 3 }; // (what Infinity does besides for a while: data/infinity.js)
 const STATUS_IDS = { ...WORTH, ...Object.fromEntries(['fire', 'cold', 'lightning', 'negative', 'holy', 'acid', 'slash', 'pierce', 'blunt', 'arcane', 'poison'].map((d) => [`ward_${d}`, 2])) };
 const pc = (v) => `${Math.round(v * 1000) / 10}%`;
 
@@ -53,6 +55,8 @@ const PM = {
   'thrift%': ['thrift', 0.01], 'fresh%': ['fresh', 0.01], 'echo%': ['echo', 0.01], 'taken%': ['dmgRed', 0.01], 'cover%': ['cover', 0.01], 'inspire%': ['inspire', 0.01], 'ail%': ['ailPct', 0.01], 'ailturns+': ['ailTurns', 1], 'dot%': ['dotPct', 0.01], 'healed%': ['healUp', 0.01],
   'study%': ['study', 0.01], 'swing%': ['swing', 0.01], 'reap%': ['reap', 0.01], 'summon%': ['summonPct', 0.01], 'far%': ['farDmg', 0.01], 'run%': ['runDmg', 0.01], 'killsp%': ['killSp', 0.01], 'critsp+': ['critSp', 1], 'first+': ['first', 1], 'gild%': ['gild', 0.01], 'tenacity%': ['tenacity', 0.01], 'skill%': ['skillPct', 0.01], 'area%': ['areaPct', 0.01], 'big%': ['bigDmg', 0.01],
   'night%': ['night', 0.01], 'crowd%': ['crowd', 0.01], 'mana%': ['mana', 0.01], 'spent%': ['spent', 0.01], 'dressed%': ['dressed', 0.01], 'proud%': ['proud', 0.01], 'duel%': ['duel', 0.01], 'rooted%': ['rooted', 0.01], 'few%': ['few', 0.01], 'small%': ['small', 0.01], 'wade%': ['wade', 0.01], 'grave%': ['grave', 0.01], 'company%': ['company', 0.01], 'wall%': ['wall', 0.01], 'adapt%': ['adapt', 0.01],
+  // Gojo's Infinity (rpg/infinity.js)
+  'infhold+': ['infHold', 1], 'infpast%': ['infPast', 0.01], 'infsift%': ['infSift', 0.01], 'infdomain+': ['infDomain', 1], 'infothers+': ['infOthers', 1], 'infsoon+': ['infSoon', 1],
 };
 // how each of those battle passives reads
 export const ART_TEXT = {
@@ -61,7 +65,7 @@ export const ART_TEXT = {
   momentum: (v) => `+${pc(v)} damage for each turn you have taken this battle (up to 5)`, packDmg: (v) => `+${pc(v)} damage for each friend next to your target (up to 3)`, lone: (v) => `+${pc(v)} damage while no friend is within 3 cells of you`,
   thorns: (v) => `whoever hits you up close takes ${pc(v)} of the damage back`, thrift: (v) => `${pc(v)} chance that a skill costs nothing`, fresh: (v) => `${pc(v)} chance that a skill is ready again at once`,
   echo: (v) => `${pc(v)} chance that an attack skill or spell strikes a second time at half strength (the plain Attack aside)`, dmgRed: (v) => `you take ${pc(v)} less damage`, cover: (v) => `friends within 2 cells take ${pc(v)} less damage`,
-  inspire: (v) => `friends within 3 cells deal ${pc(v)} more damage`, ailPct: (v) => `your debuffs are ${pc(v)} likelier to land (a 50% chance becomes ${pc(0.5 * (1 + v))})`, ailTurns: (v) => `your debuffs last ${v} turn${v > 1 ? 's' : ''} longer (not stuns, sleep, charm or fear)`,
+  inspire: (v) => `friends within 3 cells deal ${pc(v)} more damage`, ailPct: (v) => `your debuffs are ${pc(v)} likelier to land (a 50% chance becomes ${pc(0.5 * (1 + v))})`, ailTurns: (v) => `your debuffs last ${v} turn${v > 1 ? 's' : ''} longer (not stuns, sleep, charm, fear or roots)`,
   dotPct: (v) => `your poison, burns and bleeding hurt ${pc(v)} more`, healUp: (v) => `you get back ${pc(v)} more from any healing`, summonPct: (v) => `what you summon has ${pc(v)} more health and damage`,
   farDmg: (v) => `+${pc(v)} damage for each cell past 3 between you and the foe (up to 5)`, runDmg: (v) => `+${pc(v)} damage for each cell you moved this turn (up to 5)`, killSp: (v) => `a kill gives back ${pc(v)} of your SP and MP`,
   critSp: (v) => `a critical hit gives back ${v} SP`, first: () => 'you take the first turn of the battle, or one of the first', gild: (v) => `+${pc(v)} damage for each time your purse doubles past 100 copper (up to 10)`,
@@ -77,6 +81,11 @@ Object.assign(ART_TEXT, {
   dressed: (v) => `+${pc(v)} damage for each buff on you (up to 5)`, proud: (v) => `+${pc(v)} damage while you have 90% of your health or more`, duel: (v) => `+${pc(v)} damage to a foe with none of its own beside it`, rooted: (v) => `+${pc(v)} damage on a turn you have not moved`,
   few: (v) => `+${pc(v)} damage for each foe more than there are of you (up to 5)`, small: (v) => `+${pc(v)} damage to a foe with less health left than you`, wade: (v) => `+${pc(v)} damage to a soaked foe, or while you stand in water`, grave: (v) => `+${pc(v)} damage for each body on the field (up to 5)`,
   company: (v) => `+${pc(v)} damage for each of your summons on the field (up to 4)`, wall: (v) => `the more defence you have, the harder you hit (up to +${pc(v)} damage)`,
+});
+Object.assign(ART_TEXT, { // (what Infinity is: a line of the card of its own, data/infinity.js INF_IS)
+  infHold: () => 'the first time in each battle that something would take Infinity off you, it stays on', infPast: (v) => `attacks that go straight through Infinity do ${pc(v)} less damage to you while it is on`,
+  infSift: (v) => `debuffs from foes land on you ${pc(v)} less often while Infinity is on (a 60% chance becomes ${pc(0.6 * (1 - v))})`, infDomain: () => 'when your own domain closes, Infinity is off only for the rest of that round, and not for all of the next one too',
+  infOthers: () => 'something that removes or steals only one buff takes another buff of yours while you have one, and Infinity only when you have no other', infSoon: () => 'once something has taken Infinity off you, it is off only for the rest of that round, and not for all of the next one too',
 });
 ART_TEXT.coreMp = () => 'your core\'s extra turns are paid in MP, not HP';
 export const ART_KEYS = Object.keys(ART_TEXT);
@@ -227,6 +236,7 @@ export function skillLines(A, N = null) {
   if (A.critBonus) out.push(`+${A.critBonus}% critical-hit chance.`); if (A.acc) out.push(`${A.acc > 0 ? '+' : '−'}${Math.abs(A.acc)} accuracy.`); if (A.sure) out.push('Never misses.');
   if (A.backBonus) out.push(`Hits ${pc(A.backBonus / 2)} harder from behind, on top of the 25% that any blow from behind gets.`);
   for (const [k, v] of Object.entries(A.vs || {})) out.push(`Deals ${v} times the damage to ${k === 'undead' ? 'the undead' : `${k}s`}.`);
+  if (A.gathers) out.push(`It hits 10% harder for every attack that Infinity has stopped since you last used it, up to 60% harder.`);
   if (A.lowHp) out.push(`Deals ${A.lowHp.mul} times the damage to a foe under ${pc(A.lowHp.under)} health.`); if (A.execute) out.push(`A foe left under ${pc(A.execute)} health dies outright (never a boss).`);
   if (A.perIll) out.push(`+${pc(A.perIll)} damage for each debuff on them.`); if (A.burst) out.push('Their poison, burns and bleeding do all the damage they have left at once.');
   if (A.bounce) out.push(`Leaps on to ${A.bounce} more foe${A.bounce > 1 ? 's' : ''} nearby.`); if (A.push) out.push(`Throws them back ${A.push} cell${A.push > 1 ? 's' : ''}.`); if (A.pull) out.push(`Drags them ${A.pull} cell${A.pull > 1 ? 's' : ''} toward you.`);
@@ -236,7 +246,7 @@ export function skillLines(A, N = null) {
   let told = false;
   const them = () => { const t = bare && !told ? who : 'them'; told = true; return t; }; // (a skill that does no damage has not yet said whom it is for)
   if (A.delay) { const t = them(); out.push(`${t === 'them' ? 'Their next turn' : `The next turn of ${t}`} comes ${pc(A.delay)} later (half as much for a boss).`); }
-  if (A.dispel) out.push(`Strips every buff from ${them()}.`);
+  if (A.dispel) out.push(`Strips every buff from ${them()}${A.power && A.kind !== 'heal' ? ' before the damage is worked out' : ''}.`);
   const spot = A.kind === 'buff' && A.target === 'cell', own1 = A.kind === 'heal' && A.target === 'self';
   if (A.target === 'ally' || own1 || spot) { // (told together: all that lasts as long, in one sentence)
     const T = {}; for (const [id, , t, v] of A.status || []) if (id !== 'guarded') (T[t] ||= []).push([id, v]);
@@ -251,9 +261,10 @@ export function skillLines(A, N = null) {
   }
   // what it does for the user, or the side
   const byT = {};
-  for (const [id, , t, v] of A.selfStatus || []) if (id !== 'guarded' && id !== 'taunt') (byT[t] ||= []).push([id, v]);
+  for (const [id, , t, v] of A.selfStatus || []) if (id !== 'guarded' && id !== 'taunt' && !INF_SAY[id]) (byT[t] ||= []).push([id, v]);
   const side = A.everyone ? 'Everyone on your side' : `You and every friend within ${A.aoe} cell${A.aoe > 1 ? 's' : ''}`;
   for (const [i, [t, l]] of Object.entries(byT).entries()) out.push(`${i ? (A.allies ? 'All of you also' : 'You also') : A.allies ? side : 'You'} ${doing(!A.allies ? 'you' : A.everyone && !i ? 'one' : 'many', l, N)} ${TURNS(+t)}.`.replace(/ also (are|cannot be) /, ' $1 also '));
+  for (const [id, , t] of A.selfStatus || []) if (INF_SAY[id]) out.push(INF_SAY[id](`${TURNS(t)[0].toUpperCase()}${TURNS(t).slice(1)}`));
   const tn = (A.selfStatus || []).find(([id]) => id === 'taunt'); if (tn) out.push(`Every foe within ${CALL_OUT} cells of you must attack you ${TURNS(tn[2])} (Taunt).`);
   const gd = A.allies && (A.selfStatus || []).find(([id]) => id === 'guarded');
   if (gd) out.push(Object.keys(byT).length ? GUARDS(gd[2]) : GUARDS(gd[2]).replace('protect them', `protect ${A.everyone ? 'your whole side' : `every friend within ${A.aoe} cell${A.aoe > 1 ? 's' : ''}`}`));
@@ -328,6 +339,7 @@ export function readSkill(line, o = {}) {
     else if ((t = w.match(/^cd(\d+)$/))) cd = +t[1];
     else if (w === 'behind') { A.teleportBehind = true; if (A.range === 1) A.range = 5; }
     else if (['sure', 'quick', 'still', 'dispel', 'reveal', 'again', 'burst', 'steal', 'everyone'].includes(w)) A[w] = true;
+    else if (w === 'gathers') A.gathers = 0.1; // (Infinity's: rpg/infinity.js)
     else if (w === 'cleanse') A.cleanse = ['poison', 'fester', 'burn', 'bleed', 'blind'];
     else if (w === 'cleanall') A.cleanse = ALL_ILLS;
     else if (w === 'spirit' || w === 'none') A.energy = w;
@@ -347,6 +359,7 @@ export function readSkill(line, o = {}) {
   if (A.teleportBehind && !A.power) A.kind = 'utility';
   if (k === 'h' && A.revive) A.power = undefined;
   if (A.stat && !['arcane', 'necro', 'nature', 'divine', 'song', 'spirit', 'trick'].includes(school)) A.best = true; // worked with whatever they are best at (rpg/arts.js arBest)
+  if (A.power && A.kind !== 'heal') for (const K of A.kn || []) for (const D of K.do) if (D.e === 'strip' || D.e === 'rob') D.b = 1; // (before the damage: rpg/knacks.js knFirst, and the card says so)
   if (A.summon) A.summon.of ??= A.summon.n > 2 ? 0.55 : A.summon.n > 1 ? 0.65 : 0.8; // it grows with whoever calls it
   const v = costOf(A), res = force || o.res || (school === 'martial' ? 'sp' : 'mp');
   A[res] = cost ?? Math.max(2, Math.round(v * (res === 'mp' ? 1.35 : 1)));

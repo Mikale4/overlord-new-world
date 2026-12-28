@@ -88,6 +88,7 @@ export const Arts = {
     }
     add(this.arFriends(u, 'inspire', 3), 'Inspired');
     if (ab.perIll) add(ab.perIll * this.arIlls(t), 'Debuffs');
+    if (ab.gathers) add(this.infStored(u, ab), 'What Infinity has stopped'); // (rpg/infinity.js)
     if (u.knNext || ab.kn) this.knMult(u, t, ab, add); // (rpg/knacks.js)
     return { m, notes };
   },
@@ -255,7 +256,7 @@ export const Arts = {
     this.damage(src, Math.max(1, Math.round(amount * k)), 'pierce', t, { env: true, thorns: true, text: `${src.name} is hurt on ${t.name}'s thorns.` });
   },
   // An ill laid by src on t: how much likelier, how much longer, how much worse; how much less likely by t's tenacity
-  arOdds(src, t, id) { return (1 + this.art(src, 'ailPct')) * (HOLD.has(id) || id === 'root' ? 1 - this.art(t, 'tenacity') : 1); },
+  arOdds(src, t, id) { return (1 + this.art(src, 'ailPct')) * (HOLD.has(id) || id === 'root' ? 1 - this.art(t, 'tenacity') : 1) * (t.inf && this.isBad(id) && this.hostile(src, t) && this.has(t, 'infinity') ? 1 - this.art(t, 'infSift') : 1); },
   arTurns(src, id) { return HOLD.has(id) || id === 'root' ? 0 : this.art(src, 'ailTurns'); },
   arDot(src, id) { return DOTS.includes(id) ? 1 + this.art(src, 'dotPct') : 1; },
   // A battle begins (or someone joins it): who is quick off the mark; what a summoner's creatures are

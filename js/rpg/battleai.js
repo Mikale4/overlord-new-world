@@ -23,6 +23,7 @@ import { saviorMul, saviorLastMul } from '../data/canon_items.js';
 import { traitN, stackChance, encoreCut } from './traits.js';
 import { BREAKS } from '../data/spiritualist.js';
 import { domainOf } from './clash.js';
+import { INF_SAY } from '../data/infinity.js';
 
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -363,6 +364,7 @@ export const BattleAI = {
       turns -= left;
     }
     turns = Math.min(turns, 3);
+    if (INF_SAY[sid]) return t === src ? this.infWorthOf(t, sid, turns, C) : 0; // (Gojo's: rpg/infinity.js)
     if (this.hostile(src, t)) {
       const p = this.landChance(src, t, ch, sid, ab), d = this.foeOutput(t, C);
       let v = 0;
@@ -747,7 +749,7 @@ export const BattleAI = {
         if (fed > 0) { s -= Math.min(fed, t.maxHp - t.hp) * 1.5 + 6; continue; }
         let v = Math.min(exp, t.hp);
         if (ab.execute && !t.boss && t.hp - exp < t.maxHp * ab.execute) v = t.hp;
-        if (ab.slay && exp < t.hp && !(t.inf && this.infKeeps(u, t, ab))) { // instant death, by levels (combat.js slayOdds); with the Goal of All Life behind it, death all the same some rounds later (rpg/tombarts.js)
+        if (ab.slay && exp < t.hp && !(t.inf && this.knBared(u, t, ab, () => this.infKeeps(u, t, ab)))) { // instant death, by levels (combat.js slayOdds); with the Goal of All Life behind it, death all the same some rounds later (rpg/tombarts.js)
           const c = this.slayOdds(u, t, ab), late = this.has(u, 'eclipse') && !this.bearsWorldItem(t) && !this.has(t, 'deathclock') ? (1 - c) * Math.max(0.2, 1 - 0.05 * (CLOCK[id] || 6)) : 0;
           v += (t.hp - exp) * (c + late);
         }
@@ -762,6 +764,7 @@ export const BattleAI = {
         if (t.casting && ab.power && this.smart(u)) v += this.superBreakWorth(u, t, exp); // a super-tier spell to break before it goes off (rpg/supercast.js)
         if (ab.steal) v += t.kind === 'monster' ? 5 : 0;
         if (ab.kit) v += this.arWorth(u, t, ab, exp, C); // the class tree's own kinds of blow (rpg/arts.js)
+        if (ab.dispel && t.inf) v += this.infWorth(t, C); // Gojo's Infinity comes off with the rest (rpg/infinity.js)
         if (ab.ground && ab.ground[0] !== 'smoke') v += 3;
         if (ab.dtype === 'fire' && this.groundAt(x, z)?.type === 'brambles') v += 8;
         if (C.taunter && t !== C.taunter) v *= 0.3;
@@ -813,7 +816,8 @@ export const BattleAI = {
   // Expected damage of one use of ab by u on t, with every modifier the rules apply. With `out`, it also says what the
   // blows themselves deal (out.strike: what drains life back) and what t's counter-attacks are expected to cost u
   // (out.risk; actionValue weighs it).
-  expectedDamage(u, t, ab, id, sneak, out) {
+  expectedDamage(u, t, ab, id, sneak, out) { return this.knBared(u, t, ab, () => this.expectedAs(u, t, ab, id, sneak, out)); }, // (what it takes off them first is off: rpg/knacks.js)
+  expectedAs(u, t, ab, id, sneak, out) {
     // (World Savior's Last Blow from the off hand is struck with the club's own dice: combat.js strike)
     const s0 = u.s;
     if (ab.saviorLast && this.lastFromOff(u)) u.s = this.offStats(u);

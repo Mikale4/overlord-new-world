@@ -127,6 +127,22 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Infinity is a buff, on in every round, and buffs come off before the damage (#467).** The owner: "It is always on, no matter the round. However, It operates as a buff now. So it is able to be
+  dispelled. This buff cannot be copied by skills/passives/spells. If Gojo is cloned, the clones do not have the buff. All other rules about Infinity still apply"; how long it is off: "Use the same rule
+  as after his domain" (the rest of that round and all of the next); of skills and spells that remove buffs: "it shouuld happen before damage calculation"; and "gojo's infinity class, its level up
+  skills/passives should now find ways to improve the buff in various ways". From before, still true (#457, #458): "you made his infinity look like a barrier or shield. No, that's not how it works", "Gojo can
+  still take status effects and debuffs", "normal attacks will never get through it", and "other like high tier spells or skills" do.
+  - js/data/infinity.js has every word of it and `INF_PAST`, the attacks of the true awakenings that go through (treekit.js sets `through` on them and the sentence on their cards). js/rpg/infinity.js is
+    the mixin: `u.inf = { burnt, held, kept }` (the last round it is off for; Always On used; attacks stored), `infSync` from `countRound`, `infTorn(t, by)` when something takes it, `infBurn` after his own
+    domain, `infKeeps`/`infStop`/`infPast`. **Anything new that harms goes through `damage()` / `push()` and is stopped by itself; debuffs land; anything new that ought to pass gets `superTier` or
+    `through`. Anything new that takes a buff off somebody must go through `infTorn` for this one, and may never give it to anybody.** `forecast` gives `stopped: [min, max]` beside min 0, max 0 (rpg/threat.js).
+    Nothing is drawn round him: what was coming slows down and hangs in the air (`held` in js/cine/techniques.js, `e.stop`, `stopBy`). Never a dome or a shield again.
+  - A dispel, strip or theft of a skill or spell: js/rpg/knacks.js `knFirst` from combat.js `strikeRoll`, once the blow has landed; `r.again()` works the damage out anew with the same dice. `knBared` lets
+    the forecast and Auto see the foe without what is certain to come off. `steel>` cases still count what was there before (`knSteeled`). Passives that strip on a trigger act after the hit, as they did.
+  - The class `gb_infinity` (js/data/kits/guest_gojo.js): 24 choices, ids unchanged, each about Infinity in its own way. New words of the kit language: passives `infhold+ infpast% infsift% infdomain+
+    infothers+ infsoon+`; times `stopped torn infoff`; cases `inf noinf`; effects `infsoonN infon`; `gathers` on a skill; statuses `infslow infturn infwide infdry infall` (`INF_GIVES`, `INF_SAY`).
+  - Chosen here: something that takes one buff takes Infinity first. No monster removes buffs; people with classes do. Measured on Auto, Gojo against each, 10 fights: at 100, Sukuna 9, Hellsing 0,
+    Rudeus 10, Frieren 10, Rimuru 5; at 70, Sukuna 9, Hellsing 0, Rimuru 0. tests/infinity.test.mjs, tests/knacks.test.mjs. Co-op VERSION is onw-coop-25.
 - **Play as a guest character (#466).** The owner: "You can now choose to play as a guest character as your starting character ... You start at level 1. Only world creators can do this on world creation.
     People who are joining the world as a new character that didnt create the world, dont get this option"; "that guest character doesn't spawn in the world as an npc anymore"; "If another player sees you
     (and youre a guest character), the introduction cutscene doesn't play"; "If you play as Sukuna, Gojo will have his own cutscene and will want to fight you soon as the cutscene is over. Same goes for if
@@ -163,16 +179,6 @@ Done, and deployed:
 - **Sukuna's challenge, every day (#463).** The owner: "He doesn't like being a follower ... If you lose, he leaves your team"; "There should be no not today option"; "he should want to fight you every
     day. Once a day." js/game/rivals.js (`duelDue`, `challenge`, `duel`, `walkOut`), and `rivalErr` in js/sim/jujutsu.js, which keeps him away until the next day (`S.player.jj.leftDay`). Chosen here: 5 trust
     for a win (it was 10, every 3 to 5 days), you start fresh and are put back as you were, he takes what he wears, and Gojo can still take the fight for you.
-- **Gojo's Infinity is on every other round (#457, #458).** The owner, after a version paid for in MP ("running out of MP is never going to happen,
-  like ever") and one that overloaded: "you made his infinity look like a barrier or shield. No, that's not how it works", "Infinity is active for 1
-  round, then it's not active for the next round ... Every other round it's active", "Gojo can still take status effects and debuffs", "normal attacks
-  will never get through it", and "other like high tier spells or skills" do. js/data/infinity.js has every word of it and `INF_PAST`, the attacks of
-  the true awakenings that go through (treekit.js sets `through` on them and puts the sentence on their cards); js/rpg/infinity.js is the mixin
-  (`infSync`: on or off by `b.round`, called from `countRound`; `infKeeps`, `infStop`, `infPast`, `infBurn` after his own domain). **Anything new that
-  harms goes through `damage()` / `push()` and is stopped by itself; debuffs land; anything new that ought to pass gets `superTier` or `through`.**
-  `forecast` gives `stopped: [min, max]` beside min 0, max 0 (rpg/threat.js uses it). Nothing is drawn round him: `held` in js/cine/techniques.js, what
-  was coming slows down and hangs in the air (`e.stop`, `stopBy` keep the drawn blow short of him). Never a dome or a shield again. Measured, Gojo
-  against Sukuna on Auto: 3 of 12 at level 70, 15 of 24 at 100. tests/infinity.test.mjs. Co-op VERSION is onw-coop-21, HOUSE_VER 16.
 - **Gojo and Sukuna come as a pair, as rivals, and never stop talking (#455).** The owner: "They're going to come as a pair ... their cutscene will be them
   fighting each other, like a dimension will open up", "if you have one of them on your team, the other one won't join unless the trust is very high",
   "every now and then they're gonna want to fight each other, and then every now and then Sukuna is gonna want to fight you because he is not a follower",

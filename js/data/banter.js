@@ -88,12 +88,12 @@ export const ALLIED = book({
   stop: [
     '! S: Hiding behind that again. | G: It\'s not hiding if everybody can see me!',
     '! G: Nope. Nope. And nope. | S: One day I shall simply wait until you are asleep.',
-    '! S: On. Off. On. Off. | G: You\'ve been counting? That\'s so sweet.',
+    '! S: Does it never get tired? | G: I do. It doesn\'t.',
     '~ G: Room for one more back here! | S: I would rather be hit.',
   ],
   fall: [
     '! S: There. The wall is down. Well? Go on, somebody. | G: Whose side are you ON? | S: Mine.',
-    '! S: On, and then off. I have learned the beat of it. | G: Please don\'t dance.',
+    '! S: Somebody has taken it off you. Like a coat. | G: I\'ll have it back in a minute!',
     '~ S: It is down. Stand closer. | G: To you? | S: Before I change my mind.',
     '~ G: Little bit open here! | S: I see it. So will they, shortly, when I am in the way.',
   ],
@@ -193,7 +193,7 @@ export const AGAINST = book({
   ],
   stop: [
     'G: Half of what\'s left. Then half of that. | S: I know how it works. I am counting.',
-    '! S: Every time. | G: Every time! | S: Not every time. It has to breathe.',
+    '! S: Every time. | G: Every time! | S: Then I shall have to take it off you.',
     '! G: So close! | S: Closer than the last. You felt it.',
   ],
   fall: [

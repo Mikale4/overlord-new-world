@@ -37,6 +37,8 @@ test('every word is read, and says in plain English what it does', () => {
 });
 
 const has = (u, id) => u.statuses.some((s) => s.id === id);
+// Gojo's Infinity on me (rpg/infinity.js): only whoever has it can have what is about it
+const inf = (F, burnt = 0) => { F.me.inf = { burnt }; F.b.infSync(F.me); F.b.events.length = 0; };
 // each time, and how to bring it about
 const HAPPEN = {
   turn: (F) => F.b.startTurn(F.me), every: (F) => { for (let i = 0; i < 3; i++) F.b.startTurn(F.me); }, at: (F) => { for (let i = 0; i < 3; i++) F.b.startTurn(F.me); },
@@ -54,6 +56,7 @@ const HAPPEN = {
   cast: (F) => { for (let i = 0; i < 3; i++) use(F.b, F.me, 'm x1', F.foe0); }, foecast: (F) => use(F.b, F.foe0, 's x1 r8 mp', F.me), call: (F) => use(F.b, F.me, 'u r3 sum:wolf:1:3', { x: 5, z: 7 }),
   callfall: (F) => { use(F.b, F.me, 'u r3 sum:wolf:1:3', { x: 5, z: 7 }); const w = F.b.units.find((u) => u.summoner === 'me'); assert.ok(w, 'a wolf'); w.hp = 1; F.b.damage(w, 50, 'slash', F.foe0); },
   dry: (F) => { F.me.sp = 20; const id = add('m x1'); ABILITIES[id].sp = 5; F.me.abilities.push(id); F.b.act(F.me, id, F.foe0.x, F.foe0.z); },
+  stopped: (F) => { inf(F); use(F.b, F.foe0, 'm x1', F.me); }, torn: (F) => { inf(F); use(F.b, F.foe0, 'm x1 hit>strip', F.me); }, infoff: (F) => { inf(F); F.b.infBurn(F.me); },
   step: (F) => { F.foe0.x = 9; F.foe0.z = 5; F.b.walk(F.foe0, [[9, 5], [8, 5], [7, 5], [6, 5]]); }, shove: (F) => use(F.b, F.me, 'm x1 push2', F.foe0),
 };
 test('every time comes', () => {
@@ -87,6 +90,7 @@ const DOES = {
   again: ['again', (F) => { F.me.ct = 0; }, (F) => F.me.ct >= 100], soon: ['soon30', (F) => { F.me.ct = 0; }, (F) => F.me.ct === 30], late: ['late30', (F) => { F.foe0.ct = 50; }, (F) => F.foe0.ct === 20],
   cool: ['cool1', (F) => { F.me.cds.x = 3; }, (F) => F.me.cds.x === 2], ready: ['ready', (F) => { F.me.cds.x = 3; F.me.cds.y = 1; }, (F) => F.me.cds.x === 0 && F.me.cds.y === 1], free: ['free', null, (F) => F.me.knFree === true], next: ['next50', null, (F) => F.me.knNext === 0.5], surecrit: ['surecrit', null, (F) => { let c = 0; for (let i = 0; i < 3; i++) { F.b.events.length = 0; F.me.turnsTaken = i + 5; use(F.b, F.me, 'm x1', F.foe0); c += F.b.events.some((e) => e.type === 'damage' && e.crit) ? 1 : 0; } return c >= 1; }],
   cleanse: ['cleanse', (F) => F.me.statuses.push({ id: 'poison', turns: 3, value: 1 }, { id: 'slow', turns: 3 }), (F) => F.me.statuses.length === 1], purge: ['purge', (F) => F.me.statuses.push({ id: 'poison', turns: 3, value: 1 }, { id: 'slow', turns: 3 }), (F) => !F.me.statuses.length], pass: ['pass', (F) => F.me.statuses.push({ id: 'poison', turns: 3, value: 1 }), (F) => has(F.foe0, 'poison') && !has(F.me, 'poison')],
+  infsoon: ['infsoon1', (F) => inf(F, 2), (F) => F.me.inf.burnt === 1 && !has(F.me, 'infinity')], infon: ['infon', (F) => inf(F, 2), (F) => has(F.me, 'infinity')],
   strip: ['strip', (F) => F.foe0.statuses.push({ id: 'haste', turns: 3 }), (F) => !has(F.foe0, 'haste')], rob: ['rob', (F) => F.foe0.statuses.push({ id: 'haste', turns: 3 }), (F) => !has(F.foe0, 'haste') && has(F.me, 'haste')], copy: ['copy', (F) => F.foe0.statuses.push({ id: 'haste', turns: 3 }), (F) => has(F.foe0, 'haste') && has(F.me, 'haste')], lend: ['lend', (F) => F.me.statuses.push({ id: 'haste', turns: 3 }), (F) => has(F.pal, 'haste')],
   spread: ['spread', (F) => F.foe0.statuses.push({ id: 'poison', turns: 3, value: 1 }), (F) => has(F.foe1, 'poison')], stretch: ['stretch2', (F) => F.foe0.statuses.push({ id: 'poison', turns: 3, value: 1 }), (F) => F.foe0.statuses[0].turns === 5], keep: ['keep2', (F) => F.me.statuses.push({ id: 'haste', turns: 3 }), (F) => F.me.statuses[0].turns === 5],
   rise: ['rise:zombie:3', (F) => { F.foe0.hp = 1; }, (F) => F.b.units.some((u) => u.mid === 'zombie' && u.side === 'ally')], sum: ['sum:wolf:3', null, (F) => F.b.units.some((u) => u.mid === 'wolf' && u.side === 'ally' && u.summonTurns === 3)],
@@ -131,6 +135,7 @@ const SO = {
   lone: [(F) => { F.foe1.x = 11; F.foe1.z = 1; }, () => {}], pack: [(F) => { F.pal.x = 6; F.pal.z = 4; }, () => {}], mage: [(F) => { F.foe0.abilities.push(add('s x1 mp')); }, () => {}], steel: [(F) => F.foe0.statuses.push({ id: 'def_up', turns: 3, value: 0.1 }), () => {}], rear: [(F) => { F.foe0.fx = 1; }, () => {}],
   me: [(F) => { F.me.hp = 1000; }, () => {}], hale: [() => {}, (F) => { F.me.hp = 1000; }], alone: [(F) => { F.pal.x = 0; F.pal.z = 0; }, () => {}], crowd: [() => {}, (F) => { F.foe1.x = 11; F.foe1.z = 1; }], open: [() => {}, (F) => { F.me.turnsTaken = 3; }], late: [(F) => { F.me.turnsTaken = 6; }, () => {}], run: [(F) => { F.me.ran = 3; }, () => {}], still: [() => {}, (F) => { F.me.moved = true; F.me.ran = 2; }],
   hid: [(F) => F.me.statuses.push({ id: 'hidden', turns: 3 }), () => {}], night: [(F) => { F.b.ctx.night = true; }, () => {}], grave: [(F) => F.b.corpses.push({ uid: 'x', x: 0, z: 0 }), () => {}], dry: [(F) => { F.me.mp = 1; }, () => {}], bare: [() => {}, (F) => F.me.statuses.push({ id: 'haste', turns: 3 })], gilt: [(F) => F.me.statuses.push({ id: 'haste', turns: 3 }, { id: 'atk_up', turns: 3, value: 0.1 }), () => {}],
+  inf: [(F) => inf(F), (F) => inf(F, 2)], noinf: [(F) => inf(F, 2), () => {}],
   hit: [() => {}, null], kill: [(F) => { F.foe0.hp = 1; }, () => {}], crit: [(F) => { F.me.s.crit = 100; }, () => {}], miss: [(F) => { F.me.s.acc = -9000; F.b.rng.float = () => 0.99; }, () => {}], live: [() => {}, (F) => { F.foe0.hp = 1; }], many: [() => {}, null], then: [() => {}, null],
 };
 for (const s of ['burn', 'bleed', 'poison', 'slow', 'root', 'wet', 'mark', 'blind', 'fear', 'silence', 'fester']) SO[s] = [(F) => F.foe0.statuses.push({ id: s, turns: 3, value: 1 }), () => {}];

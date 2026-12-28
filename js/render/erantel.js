@@ -19,8 +19,8 @@ const palette={
   clementine:[.96,0xffded2,0xffc738,0xffe065,0xbc144b],
   khajit:[.99,0xd5bfc3,0x765668,0xeddad6,ink]
 };
-function portrait(g,{G,C,N,A,K,skin,hair,lit,eye}){
-  oval(g,K?skin:hair,0,15,-1,N||A?14:12,14,13);
+function portrait(g,{G,C,N,K,skin,hair,lit,eye}){
+  oval(g,K?skin:hair,0,15,-1,N?14:12,14,13);
   oval(g,skin,0,12,3,11,12,10);
   for(let y=0;y<22;y++){
     brow(g,skin,y,Math.min(10,(G?6:3)+y),K?13:15);
@@ -29,20 +29,9 @@ function portrait(g,{G,C,N,A,K,skin,hair,lit,eye}){
     oval(g,skin,s*11,10,2,2,3,2);
     const x=s*5,y=N?9:10;
     if(K)oval(g,0x5c4254,x,y,12,4,3,1);
-    if(A){
-      // a cat's eyes about to pounce: the lids lowered over them and slanting to the nose, a slit in each, white showing
-      // below; thin fair brows drawn down above
-      const at=(k,yy,z,c)=>g.set(s*k,yy,z,c);
-      for(let k=3;k<=8;k++)for(let yy=k<4||k>7?9:8;yy<=(k<4?10:11);yy++)at(k,yy,12,bone);
-      for(let k=4;k<=6;k++)for(let yy=9;yy<=11;yy++)at(k,yy,13,k===5?0x33061c:yy>10?0x7a0d3c:yy<10?0xe8558a:eye);
-      at(s>0?6:4,11,13,0xffe6ef);
-      for(const [k,yy] of [[2,11],[3,11],[4,12],[5,12],[6,12],[7,12],[8,12],[9,13]])at(k,yy,13,ink);
-      for(const [k,yy] of [[2,14],[3,14],[4,14],[5,15],[6,15],[7,16],[8,16]])at(k,yy,13,0xb9812a);
-    }else{
-      g.box(x-3,y-1,13,x+3,y+1,13,bone).box(x-1,y-1,14,x+1,y+1,14,eye);
-      g.box(x-3,y+2,14,x+3,y+2,14,ink).set(x,y+1,15,bone);
-    }
-    if(!N&&!A)strand(g,K?hair:C?apron:ink,[s*2,14,13],...(G?[[s*5,15,13],[s*9,16,13]]:[[s*7,15,13],[s*9,14,13]]));if(G)strand(g,ink,[s*2,13,13],[s*6,15,13]);
+    g.box(x-3,y-1,13,x+3,y+1,13,bone).box(x-1,y-1,14,x+1,y+1,14,eye);
+    g.box(x-3,y+2,14,x+3,y+2,14,ink).set(x,y+1,15,bone);
+    if(!N)strand(g,K?hair:C?apron:ink,[s*2,14,13],...(G?[[s*5,15,13],[s*9,16,13]]:[[s*7,15,13],[s*9,14,13]]));if(G)strand(g,ink,[s*2,13,13],[s*6,15,13]);
     if(G){
       // Wrap the sideburn around the cheek and under the jaw.
       strand(g,hair,[s*11,16,5,1],[s*11,9,5,1],[s*10,5,6,1],
@@ -53,29 +42,22 @@ function portrait(g,{G,C,N,A,K,skin,hair,lit,eye}){
       strand(g,0x987882,[s*9,9,13],[s*6,6,13],[s*5,2,13]);
       strand(g,lit,[s,14,13,1],[s*8,16,12,1]);
     }
-    if(A||N){
-      oval(g,hair,s*11,13,3,4,10,9);if(N)strand(g,hair,[s*11,23,8,2],[s*12,15,11,2],[s*12,7,11,1]);
-      if(N)for(let i=0;i<5;i++)strand(g,0x89542f,[s*14,12,8-i*4,1],[s*(10+i%3),5+i%2,7-i*4,1]);
+    if(N){
+      oval(g,hair,s*11,13,3,4,10,9);strand(g,hair,[s*11,23,8,2],[s*12,15,11,2],[s*12,7,11,1]);
+      for(let i=0;i<5;i++)strand(g,0x89542f,[s*14,12,8-i*4,1],[s*(10+i%3),5+i%2,7-i*4,1]);
     }
   }
-  if(A)g.set(0,7,14,0xf0b9a8).set(0,8,13,skin);else g.box(-1,7,13,1,8,14,K?0x997580:skin);
+  g.box(-1,7,13,1,8,14,K?0x997580:skin);
   if(K)strand(g,skin,[0,13,14,1],[0,7,17,1],[0,6,16]);
-  if(!A)g.box(-3,4,13,3,4,13,K?ink:0x884941);
+  g.box(-3,4,13,3,4,13,K?ink:0x884941);
   if(G)g.box(-1,1,13,1,2,13,hair);
-  if(A){
-    // her grin, set flush in the face: a long thin line curling up at both ends, a whole row of teeth under it (#444; one
-    // white tooth had looked like the rest were missing, #443). # the line, w y the teeth, m the lip. Kept this plain on
-    // purpose: at a portrait's size more steps or a darker lip turn into a jagged clown's mouth.
-    ['#...........#','.#.........#.','..#########..','...wwywyww...','....mmmmm....'].forEach((row,j)=>
-      [...row].forEach((c,i)=>{if(c!=='.')g.set(i-6,6-j,12,c==='#'?0x4c1a26:c==='m'?0x9a5450:c==='w'?0xffffff:0xdcdfe8);}));
-  }
   if(N)g.box(-3,4,13,1,4,13,0x753832).box(2,5,13,4,5,13,0x753832).set(5,6,13,0x753832);
   if(K)for(const s of sides)g.set(s*4,3,13,ink);
   if(K)return;
   const deep=G?0x241b22:C?0xc48e2c:0xdf9a2c;
-  if(G||C||A){
+  if(G||C){
     // a full head of hair standing proud of the brow all round, its front edge at the hairline
-    const line=x=>abs(x)>9?A?6:9:G?20:C?18:16, low=A?3:G?4:3, wide=A?14:13.4;
+    const line=x=>abs(x)>9?9:G?20:18, low=G?4:3, wide=13.4;
     for(let x=-14;x<=14;x++)for(let y=low;y<=30;y++){
       const q=(x/wide)**2+((y-15)/14.6)**2;
       if(q>=1)continue;
@@ -98,23 +80,59 @@ function portrait(g,{G,C,N,A,K,skin,hair,lit,eye}){
     }
     for(let i=-4;i<=4;i++)strand(g,i%3?hair:lit,[i*2.5,23,-10.5,2],[i*2.7,14,-13,1.3],[i*2.4,4+abs(i)%2,-10.5,0]);
   }
-  if(A){
-    // a chin-length bob: a heavy fringe to just above the eyes, a lock at each cheek, the ends turned in
-    combed(strand,g,i=>i%3?hair:i%2?deep:lit,1.25,5.03,.19,(a,i)=>abs(a-3.14)>1.6?2+i%2:1+i%3,.8);
-    for(let i=-6;i<=6;i++){
-      const x=i*1.7,end=15+r(abs(i-1)*.3)+(i&1);
-      strand(g,i%3===0?lit:i===2||i===-4?0xeba531:hair,[x*.4,28.4,2,2],[x*.8,26.8,9,2],[x*1.04,21,14,2],[x*1.02,end+2,15.4,1],[x*.94,end,15.4,0]);
-    }
-    for(const s of sides)for(let i=0;i<3;i++)
-      strand(g,i===1?lit:hair,[s*8,27,8-i*3,2],[s*13,19,10-i*4,2],[s*13.6,9,11-i*4,1.7],[s*(11-i*.4),2+i,11.5-i*4,0]);
-  }
   if(N)for(let i=-5;i<=5;i++){
     const x=i*2;
     {
-      const end=N?(i===2||i===3?15:8):12+r(abs(i)*.8);
-      strand(g,i%3?hair:lit,[x,27-x*x*.05,3,3],[x,24-x*x*.03,10,2],[x,18,14,2],[x,end+2,15,1],[x+(A?-Math.sign(x):0),end,15]);
-      if(A)strand(g,0xef9135,[x,end+2,16],[x,end,16]);
+      const end=i===2||i===3?15:8;
+      strand(g,i%3?hair:lit,[x,27-x*x*.05,3,3],[x,24-x*x*.03,10,2],[x,18,14,2],[x,end+2,15,1],[x,end,15]);
     }
+  }
+}
+// Clementine's head, after the owner's pictures of her (#445): a rounded chin-length bob, full at the jaw, in broad locks
+// that each end in a point; a fringe coming down to a point between half-shut eyes; and that grin.
+function felineHead(g,{skin,hair,lit}){
+  const deep=0xe0a02d,dark=0xc07f24;
+  oval(g,hair,0,15,-1,13,14,12.5);
+  oval(g,skin,0,12,3,10,12,9);
+  for(let y=-1;y<22;y++)brow(g,skin,y,Math.min(y>12?8:9,3+r(y*1.2)),15); // a pointed chin
+  // the hair, by height and by the way round (a: 0 in front): how far out it stands, and where each lock ends
+  const locks=15,step=2*Math.PI/locks;
+  const out=y=>y>=15?14.6*Math.max(0,1-((y-15)/14.6)**2.3)**(1/2.3):y>=6?14.6+(15-y)*.18:16.2-(6-y)*.5;
+  const fringe=x=>{const k=abs(x+.3);return k<4.3?8.8+k*1.2:k<7?12.2+(7-k)*.75:12.2;};
+  for(let y=-1;y<=30;y++)for(let x=-18;x<=18;x++)for(let z=-19;z<=17;z++){
+    const a=Math.atan2(x,z+1),R=out(y);if(R<=0)continue;
+    const d=(abs(x/R)**2.6+abs((z+1)/(R*1.02))**2.6)**(1/2.6);if(d>1.02)continue;
+    const front=z>4&&abs(x)<9; // over the brow
+    const turn=(a+(y-15)*.012*Math.sign(a))/step,i=r(turn),t=abs(turn-i)*2; // t: 0 down a lock's middle, 1 between two
+    if(d>1.02-(y>26?0:t**3*.11))continue;
+    const tip=1+((i*7+35)%3)*.9+t**1.5*4.6; // the lock's own point
+    const inner=d<.88;
+    const end=front?fringe(x):inner?5.4-t*2.5:tip;
+    if(y<end||!front&&z>3&&d<.8)continue; // its end; and clear of the cheeks
+    const low=y-end;
+    g.set(x,y,z,inner&&!front?dark:t>.8&&y<27?dark:t>.62&&y<27||low<1.5?deep:t<.45&&(y>18&&y<24||low>4&&i%2)?lit:hair);
+  }
+}
+// Her eyes and her grin, in blocks half the size so that their lines can be thin: at a whole block the mouth was a
+// clown's. The lids cut low across red irises and slant to the nose; under them one long crescent of clenched teeth, the
+// corners hooked up into the cheeks, and the shade below the lip.
+function felineFace(g,eye){
+  const line=0x5a1f2b,W=5.6,up=x=>4.6+.045*x*x,lo=x=>2.2+3.81*(x/W)**2; // the crescent's two edges, meeting at W
+  const lid=k=>k<7?10+(k-2.4)*.33:11.52-(k-7)*.25,under=k=>k<4?9.9-(k-2.4)*.95:k<7?8.4:8.4+(k-7)*1.3;
+  for(let h=-20;h<20;h++)for(let v=0;v<32;v++){
+    const x=(h+.5)/2,y=(v+.5)/2-.5,k=abs(x);let col;
+    if(k<=W+.1){const u=up(x),l=lo(x);if(abs(y-u)<=.26||abs(y-l)<=.26)col=line;else if(y<u&&y>l)col=0xffffff;}
+    else if(k<W+1&&abs(y-(up(x)+(k-W)*.9))<=.36)col=line;
+    if(!col&&k<1.6&&abs(y-1.1)<.26)col=0xd79c8c;
+    if(k<.6&&abs(y-7.2)<.3)col=0xdf9f90; // the nose
+    if(k>2.2&&k<9){
+      const u=lid(k),l=under(k),q=((k-5.3)/1.8)**2+((y-9.8)/2)**2;
+      if(y>=u-.1&&y<u+(k>3.4?.75:.45)||k>8.1&&y>=u&&y<u+1.4)col=ink;
+      else if(y<u&&y>l&&k<8.4)col=q<1?((k-5.3)/.5)**2+((y-9.7)/1)**2<1?0x33061c:y>u-.8?0x7a0d3c:y<9.1?0xdb2f62:eye:y>u-.7?0xcdbfc9:0xffffff;
+      else if(k>4.4&&k<7.6&&abs(y-l)<.26)col=0xc08c86;
+    }
+    if(abs(x-5.95)<.3&&abs(y-10.3)<.3||abs(x+4.7)<.3&&abs(y-10.3)<.3)col=0xffffff;
+    if(col)g.set(h,v,24,col);
   }
 }
 function chest(g,{G,C,N,A,K,skin}){
@@ -312,7 +330,8 @@ export function cityModel(root,id,spec,Grid,cached,cell){
   },p.G?'momon':p.A?'nabe':'brain',cell);
   for(const j of [R.head,R.torso,R.armL,R.armR,R.legL,R.legR])
     for(const m of [...j.children])if(m.isMesh)j.remove(m);
-  part(R.head,'portrait',g=>portrait(g,p));
+  part(R.head,'portrait',g=>(p.A?felineHead:portrait)(g,p));
+  if(p.A)R.head.add(new Mesh(cached('city:clementine:face',()=>{const g=new Grid();felineFace(g,p.eye);return g.geometry(0,-1,.12,cell/2,true);}),u.mat));
   part(R.torso,'chest',g=>chest(g,p));
   if(p.N||p.K){
     const cloth=part(R.hips,'drape',g=>drape(g,p));

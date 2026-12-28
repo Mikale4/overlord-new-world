@@ -127,12 +127,15 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
-- **Clementine's sinister grin (#444).** The owner: "any way you can make her smile look more sinister like in the anime?"
-  js/render/erantel.js portrait: a long thin mouth line curling up at both ends with a whole row of teeth under it, flush in
-  the face; her eyes half-lidded, the lids and brows slanting to the nose, slit pupils, white showing below; no blush. Judge
-  a face at the character page's portrait size, not only close up. This replaces the closed smirk of #443.
-  Portraits (faces.js) also get more light from below: every downward edge was near black, which showed as specks in hair and
-  as stubble along a jaw tipped up.
+- **Clementine's head redrawn from the owner's pictures (#445).** The owner sent references: "Its not just the smile thats
+  off, but also the hairstyle." js/render/erantel.js `felineHead` (hers alone; `portrait` is the other four's): a rounded
+  chin-length bob, full at the jaw, in 15 broad locks that each end in a point, the fringe coming down to a point between
+  the eyes, a pointed chin. `felineFace` is a second mesh in blocks HALF the size, a hair's breadth proud of the skin: eyes
+  half shut and slanting, and one long crescent of clenched teeth with a thin line. At whole blocks a mouth line is too
+  thick and any toothy grin turns into a clown's; draw fine features this way. Judge a face at the character page's size,
+  not only close up. It replaces the grins of #443 and #444.
+- **Portraits lit from below (#444).** js/render/faces.js: a dark ground light made every downward edge near black, specks in
+  fair hair and stripes like stubble along a jaw tipped up.
 - **Clementine's smile (#443).** The owner, of her portrait: "what's the white thing in her lips or mouth? it makes her look
   like she's lost some teeth lol". It was one white voxel meant as a tooth showing in a crooked grin. Now a closed crooked
   smirk (js/render/erantel.js portrait). For any face this size: no single white block in a mouth. Also from the same

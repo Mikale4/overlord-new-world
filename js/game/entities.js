@@ -128,13 +128,16 @@ function dressFor(c, cls) {
 export const bodyWith = (c, cls) => ({ ...c, equip: { ...c.equip, ...dressFor(c, cls) }, bodyAs: cls, classes: { ...c.classes, [cls]: Math.max(1, c.classes?.[cls] || 0) } });
 // What Hellsing's own model (render/hellsing.js) is to put in his hands: whatever he is really holding
 function armsOf(c) { const L = lookForChar(c), w = ITEMS[c.equip.main]; return { weapon: L.weapon, metal: L.metal, sig: L.sig, fx: L.fx, fxTier: L.fxTier, offWeapon: L.offWeapon, offMetal: L.offMetal, offSig: L.offSig, ...(w?.vis?.pair ? { pair: true } : {}) }; }
+// Sukuna, in whichever clothes; as he was of old once he is strong enough; and once he has Mahoraga, with the wheel behind him
+export const sukunaModel = (c, preset) => presetModel(heianForm(c) ? 'sukuna_heian' : preset, { wheel: hasWheel(c) });
+const hasWheel = (c) => c?.classes?.ga_mahoraga > 0;
 // Party members you made can have their own bodies: golems, beasts, homunculi, imps, the dead.
 export function modelForChar(c, field = false) {
   if (field && outAsDragon(c)) return humanoid(dragonOf(c));
   if(c.id==='rudeus') return presetModel(greyratLook(totalLevel(c)));
   const named = String(c.id || '').replace(/^hc_/, ''); // (a house team's own copy of them on the ladder: game/pghouse.js)
   if (!c.preset && !c.form && (isSwordMember(named) || named === 'nfirea')) return presetModel(named);
-  if ((c.preset === 'sukuna' || c.preset === 'sukuna_battle') && heianForm(c)) return presetModel('sukuna_heian');
+  if (c.preset === 'sukuna' || c.preset === 'sukuna_battle') return sukunaModel(c, c.preset);
   if (c.preset === 'hellsing') return presetModel('hellsing', armsOf(c)); // whichever of his weapons he has out
   if (c.preset) return presetModel(c.preset, { seed: c.id, look: { sex: c.sex } }); // someone of the story, in their own likeness
   if (c.drawn) return modelForNPC(c.drawn); // (one of the Tomb's residents, under your control: rpg/mind.js)
@@ -147,7 +150,7 @@ export const worldLook = (n) => randomLook(n.id, n.race || 'human', { sex: n.sex
 // c: their record as one of yours, if they are (their body follows their racial classes).
 export function modelForNPC(n, c = null) {
   if (!n.preset && (isSwordMember(n.id)||n.id==='nfirea')) return presetModel(n.id);
-  if (n.id === 'sukuna' && heianForm(c || n.traveler)) return presetModel('sukuna_heian');
+  if (n.id === 'sukuna' && n.preset) return sukunaModel(c || n.traveler, n.preset);
   if (n.preset === 'hellsing' && (c || n.traveler)?.equip) return presetModel('hellsing', armsOf(c || n.traveler));
   if (n.preset) return presetModel(n.preset, { seed: n.id, look: n.look });
   const L = n.look || {}, evo = c ? evolvedBody(c) : null;
@@ -561,7 +564,7 @@ export class Entities {
       let e = this.comp.get(id);
       if (c.caravan) { if (e) this.remove(e); return; } // away with one of your wagons
       if (c.waitAt && (c.waitAt.city || null) !== city) { if (e) this.remove(e); return; } // waiting on another map
-      const look = JSON.stringify(fieldLook(c)) + (heianForm(c) || '') + (c.preset || c.drawn?.id || c.form || c.monster || "");
+      const look = JSON.stringify(fieldLook(c)) + (heianForm(c) || '') + (hasWheel(c) || '') + (c.preset || c.drawn?.id || c.form || c.monster || "");
       if (e && e.lookKey !== look) { this.remove(e); e = null; }
       if (!e) {
         const a = this.g.player.yaw + Math.PI + (i - 1) * 0.6;

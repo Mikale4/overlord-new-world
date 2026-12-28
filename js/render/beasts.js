@@ -5,6 +5,7 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
 import { assemble, meshModel, cachedGeo, BEAST_OPTS } from './folk.js';
+import { TEN_BEASTS } from './tenshadows.js';
 
 const S = 0.024;
 const H = VX.hash3, glow = VX.glow;
@@ -1154,6 +1155,7 @@ const SPECIES = {
   soul_eater: { k: 1.4, variants: 1, build: (M) => soulEater(M) },
   roach: { k: 0.75, variants: 1, build: (M) => roach(M) },
   roach_king: { k: 1.05, variants: 1, build: (M) => roachKing(M) },
+  ...TEN_BEASTS, // (Sukuna's dogs, and what else comes up out of his shadow)
 };
 export const BEASTS = Object.keys(SPECIES);
 const seedOf = (sd) => (typeof sd === 'number' ? Math.floor(Math.abs(sd) * 9973) : [...String(sd ?? '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7) >>> 0);

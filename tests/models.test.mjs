@@ -21,6 +21,7 @@ test('every animal and colour variant builds a quad rig with knees, a head and a
     if (type === 'roach_king') assert.ok(B.height > 0.3 && B.height < 0.6, type + ' height ' + B.height);
     else if (type === 'skeletal_dragon') assert.ok(B.height > 3 && B.height < 6, type + ' height ' + B.height); // a dragon's bones tower over a man
     else if (type === 'house_tortoise') assert.ok(B.height > 4 && B.height < 5.5, type + ' height ' + B.height); // Grandfather Underhouse, with the first house on his back and its smoke
+    else if (type === 'shadow_deer' || type === 'shadow_elephant') assert.ok(B.height > 3 && B.height < 3.8, type + ' height ' + B.height); // out of Sukuna's shadow: a deer to the tips of its antlers, an elephant to the top of its head
     // the greater dragons (render/beasts.js grandDragon: the frost dragons' lord, variant 0, and the Platinum Dragon Lord)
     // are far bigger than the rest, and allowed more triangles: there are only ever one or two of them about
     else if (GRAND(type, v)) assert.ok(B.height > 3 && B.height < 7.5, type + ' height ' + B.height);

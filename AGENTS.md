@@ -127,6 +127,25 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Gojo, Sukuna and the Ten Shadows after the owner's pictures; Mahoraga's rules (#454).** The owner, of #452, with fourteen
+  reference pictures: "the faces look better, but honestly, I think you messed up on the hair … I need you to lock in". And
+  of Mahoraga: "Shouldn't be a choice to add Maharaga … Maharaga stays on the field until Maharaga is dead", "10% less up
+  until 60%", "You don't get MP back, you get HP back. And it hurts you 10% less, up to 5 times", and the wheel behind Sukuna.
+  - **The references win over older habits:** Gojo in his blindfold has no lock over the band, Sukuna has no fringe, and
+    Sukuna's eyes are dark except in his Heian form. js/render/locks.js grows hair as locks in half-size blocks out of a
+    point inside the skull (`HEART`), over a cap that leaves no scalp; the skull under it is hair-coloured too.
+    sorcererHeads.js has the five heads, sorcererClothes.js the five outfits, shikigami.js Mahoraga, Agito and the wheel
+    (`halo`, on `R.wheel`: an eighth of a turn for each blow). `sukunaModel` and `hasWheel` (js/game/entities.js) decide who
+    wears it: Sukuna, once he has a level of ga_mahoraga.
+  - **The other eight shadows** have bodies (js/render/tenshadows.js: four-legged ones in beasts.js, the rest in
+    called_models.js) and come up when their skill is used (js/game/shadowcalls.js, from `Spectacle.magic`). Drawing only:
+    no rule knows of it, so online games agree. Divine Dogs and Bottomless Well call creatures of their own now, `jj_dog`,
+    `jj_dog_black` and `jj_toad` (js/data/called.js), with the wolf's and the hawk's numbers; `pair` on a monster names who
+    comes every other time (js/rpg/combat.js doSummon).
+  - **Rules:** `GIVEN` (js/data/kits/guest_sukuna.js) is what a class teaches outright beside its three; `stays: true` on a
+    monster means no turn limit, no banishing, and its side has not lost while it stands (`checkEnd`, `warEnd`);
+    `art.adaptMost` is its own ceiling. A save that had him as a pick keeps him and may pick again (`sorcererSkills`).
+    Seen on screen: he fights on alone after Sukuna, and wins or loses the battle. Online version `onw-coop-19`.
 - **Affixes count double on muskets and rifles too (#453).** The owner, of the exception made in #446: "make sure they count
   double on rifle and musket as well". `affixTimes` (js/data/twohands.js) is now 2 for every two-handed weapon. A musket or a
   rifle already combined gains it at once, since a combined piece is worked out from its id. Online version `onw-coop-18`.

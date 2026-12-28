@@ -10,6 +10,7 @@ import { KIT_TEXTS } from './kits/index.js';
 import { OLD_LINES } from './oldraces.js';
 import { RACE_LINES, raceSlots, givesWay, kitRace } from './racekits.js';
 import spare from './kits/spare.js';
+import { GIVEN } from './kits/guest_sukuna.js';
 
 export const KITS = { ...JOB_KITS, ...RACE_KITS, ...(OVERHAUL ? Object.assign({}, ...KIT_TEXTS.map(readKits)) : {}) };
 // The new skills by id, for data/abilities.js to take in; and the three options: OPTIONS[class][sex][slot] = [id, id, id]
@@ -62,6 +63,7 @@ if (OVERHAUL) {
     if (l.startsWith('# ')) { const [cls, slot] = l.slice(2).split(' '); at = [cls, (SPARE[cls] ||= {})[slot] = []]; } else if (l) at[1].push(line(l, KITS[at[0]]?.o || {}, at[0]));
   }
 }
+if (OVERHAUL) for (const [cls, lines] of Object.entries(GIVEN)) for (const l of lines) line(l, KITS[cls].o || {}, cls); // (Mahoraga, who comes with his class)
 // (the short lines of the races with no long one, data/oldraces.js: skills like the rest, offered by data/rolls.js)
 for (const [cls, rows] of Object.entries(OLD_LINES)) for (const l of rows.flat()) line(l, { school: 'racial', res: 'sp' }, cls);
 // Heaven's light in other hands: any people may learn any job, so a skill of holy light has a dark form for the undead

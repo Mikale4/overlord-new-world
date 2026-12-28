@@ -19,7 +19,8 @@ import { CLASSES } from '../data/classes.js';
 import { className, heianForm } from '../rpg/character.js';
 import { STATUS_NAMES, cheb, sideOf, RAMP } from '../rpg/combat.js';
 import { TRAITS, CLASS_STYLE } from '../rpg/traits.js';
-import { lookForChar, modelForNPC, modelForMonster, modelForChar } from './entities.js';
+import { lookForChar, modelForNPC, modelForMonster, modelForChar, sukunaModel } from './entities.js';
+import { riseUp } from './shadowcalls.js';
 import { el, esc } from '../ui/dom.js';
 import { icon, abilityIcon } from '../ui/icons.js';
 import { AB_ROLES, abRole } from '../ui/abroles.js';
@@ -209,8 +210,8 @@ export class BattleView {
     if (this.asDragon(u)) return humanoid(dragonOf(u.ref || { classes: { ra_wyrmling: 1 }, element: u.element })); // Dragon Form (data/wyrm.js)
     const identity = u.npcRec?.preset || u.model || u.ref?.preset || u.mid;
     if (identity === "sukuna" || identity === "sukuna_battle") {
-      const heian = heianForm(u.ref) || heianForm(u.npcRec?.traveler);
-      return presetModel(heian ? "sukuna_heian" : identity);
+      const t = u.npcRec?.traveler;
+      return sukunaModel(!u.ref?.classes || heianForm(t) ? t || u.ref : u.ref, identity);
     }
     if (identity === "nabe" || identity === "narberal" || identity === "brain") return presetModel(identity, {battle:true});
     if (u.kind === 'char') return u.npcRec && !u.ref?.look?.own ? modelForNPC(u.npcRec) : modelForChar(u.ref); // (a team out with you: as themselves, sim/teamup.js; a mentor you challenged: as they come to a fight, their weapon in hand)
@@ -1520,6 +1521,7 @@ export class BattleView {
     if (had) { this.vfx.summon(mm.position, 0xfff0a0); return; }
     this.sfx('summon', {}, mm);
     if (e.fx === 'hell') return this.crawlOut(mm);
+    if (e.unit.mid?.startsWith('jj_') && this.spec.on() && !this.skip) return riseUp(this, mm); // (out of Sukuna's shadow)
     this.vfx.summon(mm.position, e.unit.tags?.includes('undead') ? 0x9a4aff : e.unit.tags?.includes('beast') ? 0x8ad050 : 0xfff0a0);
     mm.scale.setScalar(0.01);
     await this.tween(0.35, (k) => mm.scale.setScalar(Math.max(0.01, k)));

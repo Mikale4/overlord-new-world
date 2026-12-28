@@ -1,6 +1,11 @@
 // Ryomen Sukuna's own classes (data/jujutsu.js says how they open one another; data/guests.js puts them in his tree).
 // The first of each three is what he takes when nobody chooses for him: his techniques as they were given to him. The
 // lines that are only an id (k_...) are the ones he shares with every sorcerer: they are written in guest_gojo.js.
+// What a class teaches outright, beside the three to choose from (data/jujutsu.js gives). The owner's rule: "Once you're
+// in the Maharaga class, you get him."
+export const GIVEN = {
+  ga_mahoraga: ['Mahoraga|u sum:jj_general:1:99 r5 uses1 then>!fear:1 fx:gate:holy|He has never once been tamed, by anybody, before this. He is standing behind Sukuna, with a wheel turning over his head'],
+};
 export default `
 # gb_curse_sorcerer school:arcane
 Cursed Reinforcement|b atk_up:3 def_up:3 quick then>hp4 fx:rage:curse|He has only stood up straight. The boards have started to go under him
@@ -143,7 +148,7 @@ Fells the Tower|s r8 a2 x2.2 blunt stun.35:1 many>!slow:1 fx:fallen:curse|He cut
 Nothing Longer Than a Finger|s r7 *5 x.55 slash bleed.4:3 half>x1.2 fx:slash:hellfire|He held up his own, so that you would have some idea of the size
 
 # gb_ten_shadows school:arcane
-Divine Dogs|u sum:wolf:2:5 r4 then>!mark:1,mp3 fx:wild:shadow|One of them is white, and one of them is black. They have come up out of the floor, and they have already got the scent
+Divine Dogs|u sum:jj_dog:2:5 r4 then>!mark:1,mp3 fx:wild:shadow|One of them is white, and one of them is black. They have come up out of the floor, and they have already got the scent
 Rabbit Escape|b decoy:2 eva_up:2:20 then>slip2 fx:swarm:shadow|There are four hundred of them. One of them has got four eyes
 Toad's Tongue|s r6 x1.05 pull3 root.4:1 fx:chains:shadow hit>!wet:2|It is very long, and it is quite sticky. It has got you round the middle
 Sees What the Boy Did Not|P matk%4 summon%8|There was so much in there. It had only been used to fetch things
@@ -163,16 +168,16 @@ Shade for the Hounds|P healed%8 call>&atk_up:2:.2|They run better when it is all
 Not Tamed, Persuaded|P summon%12 start>taunt:1|He beat every one of them by himself. They thought that it would be ten against one, and in a way it was
 Into His Own Shadow|b blink7 hidden:1 then>cool1,mp3 fx:pit:shadow|It is only as deep as he wants it to be. There is a door at the other end
 Tiger Funeral|s r5 x1.5 slash bleed.6:2 mark>x1.25 kill>&hp6 fx:reaper:shadow|It walks behind the coffin. It is not there for the coffin
-Bottomless Well|u sum:hunting_hawk:2:4 r4 then>&eva_up:2:12 fx:pit:shadow|Two of them, small, with wings, off the bottom of the shadow. They are neither of them quite a bird
+Bottomless Well|u sum:jj_toad:2:4 r4 then>&eva_up:2:12 fx:pit:shadow|Two of them, small, with wings, off the bottom of the shadow. They are neither of them quite a bird
 Chimera Thunder|s r7 a3 x2.6 lightning stun.6:1 then>steady fx:bolts:lightning|All of the wings at once, and all of the storm
 Shadow Garden|s self a4 x1.8 negative root.7:1 blind.5:2 then>hidden:1 fx:pit:shadow|It comes up to the ankles, and then to the knee. Everything that he has got is in there with you
 All Ten, and None of Them Tame|s r8 a2 x.8 *3 negative bleed.5:3 night>x1.25 fx:wild:shadow|He has opened the door, and stood to one side of it
 
 # ga_mahoraga school:arcane
-Mahoraga|u sum:jj_general:1:8 r5 uses1 then>!fear:1 fx:gate:holy|It has never once been tamed, by anybody, before this. It is standing behind him with a wheel turning over its head
 Rite of Subjugation|b taunt:2 empower:3:.4 hp.08 then>&atk_up:2:.2 fx:sigil:shadow|It calls the General for everybody who is here, and it does not say whose side it will be on
 Blade of the General|b flameblade:2 crit15 acc_up:3 then>next25 fx:greatsword:holy|He has borrowed only the arm
-Wheel Has Turned Once|P adapt%5 turn>mp1|Click. That will not work on him so well again
+Stands Where He Points|b blink6 haste:2 then>&acc_up:2,next20 fx:gate:shadow|He points at a place, and he is in it. The other one had got there first
+Wheel Has Turned Once|P adapt%10 turn>hp1|Click. That will not work on him so well again
 Waits for the Click|P taken%3 hurt.3>next15|He has let you hit him. He has let you hit him twice. He is listening for something
 Takes Notes From It|P int+2 spelled>grow3:mdef:4|It has worked out how to cut the thing that cannot be cut. He would like to see that again, slowly
 Wheel of Adaptation|b shield:3 mdef_up:4 def_up:4 then>purge fx:clock:gold|It goes round by one, and every hurt that you have done him is out of date

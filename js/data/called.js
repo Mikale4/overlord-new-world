@@ -9,6 +9,11 @@ export const CALLED_MONSTERS = {
   // beasts
   forest_bear: C('Forest Bear', 14, 'forest_bear', ['beast'], { hp: 1.6, atk: 1.15, def: 1.0, eva: -2, abilities: ['bite', 'brutal_swing'], dtype: 'slash', desc: 'It smelled honey, and it was told that there would be a fight as well.' }),
   hunting_hawk: C('Hunting Hawk', 12, 'hunting_hawk', ['beast'], { hp: 0.6, atk: 1.0, def: 0.5, eva: 26, move: 8, flying: true, abilities: ['attack', 'raptor_talons'], dtype: 'slash', desc: 'It comes back to one arm, and to nobody else\'s.' }),
+  // what comes up out of Sukuna's shadow to stay for a while (render/tenshadows.js): as strong as a wolf and as a hawk,
+  // whose places they took. pair: the second of two called together is the other one (rpg/combat.js doSummon)
+  jj_dog: C('White Divine Dog', 2, 'divine_dog', ['beast'], { hp: 0.8, atk: 0.85, def: 0.6, eva: 8, move: 6, abilities: ['bite', 'howl'], dtype: 'pierce', look: { variant: 0 }, pair: ['jj_dog', 'jj_dog_black'], desc: 'It has a red mark on its brow, and it had your scent before it was out of the floor.' }),
+  jj_dog_black: C('Black Divine Dog', 2, 'divine_dog', ['beast'], { hp: 0.8, atk: 0.85, def: 0.6, eva: 8, move: 6, abilities: ['bite', 'howl'], dtype: 'pierce', look: { variant: 1 }, desc: 'It goes round by the left while you are looking at the white one.' }),
+  jj_toad: C('Winged Toad', 12, 'well_toad', ['beast'], { hp: 0.6, atk: 1.0, def: 0.5, eva: 26, move: 8, flying: true, abilities: ['attack', 'raptor_talons'], dtype: 'slash', desc: 'The wings are a good deal too small for it. Nobody has told it.' }),
   star_beast: C('Star Bear', 40, 'star_beast', ['beast', 'spirit'], { hp: 1.7, atk: 1.25, def: 1.1, mag: 1.0, abilities: ['bite', 'brutal_swing', 'howl'], dtype: 'arcane', resist: { cold: 0.5, holy: 0.5 }, immune: ['fear', 'sleep', 'blind'], desc: 'You can see right through it, to a good deal further away than the other side.' }),
   spirit_stag: C('Spirit Stag', 40, 'spirit_stag', ['beast', 'spirit'], { hp: 1.1, atk: 1.2, def: 0.8, eva: 18, mag: 1.0, move: 8, abilities: ['attack', 'charge', 'spirit_bolt'], dtype: 'pierce', resist: { negative: 0.5, ...MIST }, immune: ['fear', 'sleep', 'charm', 'poison', 'bleed'], desc: 'They hunted it for three hundred years, and now it hunts with them.' }),
   // slimes and small folk

@@ -13,7 +13,11 @@ const { ABILITIES } = await import('../js/data/abilities.js');
 const { CLASSES } = await import('../js/data/classes.js');
 const { treeOptions } = await import('../js/data/treekit.js');
 const { buildSorcerer, sorcerersOnline, outFlag } = await import('../js/sim/jujutsu.js');
-const { guestMove } = await import('../js/rpg/guests.js');
+const { guestMove, guestTo } = await import('../js/rpg/guests.js');
+const { knownAbilities, restore } = await import('../js/rpg/character.js');
+const { MONSTERS } = await import('../js/data/monsters.js');
+const { sukunaModel } = await import('../js/game/entities.js');
+const { presetModel, animate, playAction } = await import('../js/render/models.js');
 const { Battle, unitFromChar, unitFromMonster } = await import('../js/rpg/combat.js');
 const world = new World({});
 const WHO = ['gojo', 'sukuna'];
@@ -67,9 +71,68 @@ test('Mahoraga takes less from every kind of damage that has hurt it', () => {
   const hurt = (type) => { const was = m.hp; b.damage(m, 1000, type, a, {}); return was - m.hp; };
   const first = hurt('fire'); for (let i = 0; i < 8; i++) hurt('fire');
   const last = hurt('fire');
-  assert.ok(Math.abs(last / first - 0.6) < 0.02, `${first} at first, ${last} once it has adapted all it can`);
+  assert.ok(Math.abs(last / first - 0.4) < 0.02, `${first} at first, ${last} once it has adapted all it can`);
   assert.equal(hurt('cold'), first, 'and another kind is new to it');
-  assert.match(ABILITIES.k_mahoraga.desc, /8% less/);
+  assert.match(ABILITIES.k_mahoraga.desc, /10% less .*up to 60% less/);
+  assert.match(ABILITIES.k_wheel_has_turned_once.desc, /10%/); assert.match(ABILITIES.k_wheel_has_turned_once.desc, /health|HP/); assert.doesNotMatch(ABILITIES.k_wheel_has_turned_once.desc, /MP/);
+});
+
+test('Mahoraga comes with his class, never as one of three to choose from', () => {
+  for (let s = 1; s <= 10; s++) assert.ok(!(treeOptions('ga_mahoraga', `s${s}`, 'm', 'human') || []).includes('k_mahoraga'), `s${s}`);
+  assert.equal(treeOptions('ga_mahoraga', 's1', 'm', 'human').length, 3);
+  const c = buildSorcerer('sukuna'); guestTo(c, 100); assert.ok(c.classes.ga_mahoraga >= 1); assert.ok(knownAbilities(c).includes('k_mahoraga'));
+  const no = buildSorcerer('sukuna'); delete no.classes.ga_mahoraga; assert.ok(!knownAbilities(no).includes('k_mahoraga'));
+});
+
+test('a save in which he was the pick of the three keeps him, and may pick again', () => {
+  const c = buildSorcerer('sukuna'); guestTo(c, 100);
+  c.rolls['ga_mahoraga:s1'] = 'k_mahoraga'; (c.picked ||= {})['ga_mahoraga:s1'] = 1;
+  guestMove(c);
+  assert.equal(c.rolls['ga_mahoraga:s1'], treeOptions('ga_mahoraga', 's1', c.sex, c.race)[0]);
+  assert.ok(!c.picked['ga_mahoraga:s1']); assert.ok(knownAbilities(c).includes('k_mahoraga'));
+});
+
+test('he stands until he is killed: past any number of rounds, past Sukuna, and no spell sends him away', () => {
+  const c = buildSorcerer('sukuna'); guestTo(c, 100); restore(c);
+  const u = unitFromChar(c, 'ally', { uid: 'u' }), e = unitFromMonster('ogre', 'enemy', { lvl: 60, uid: 'e' });
+  const b = new Battle({ grid: flat(), seed: 3, allies: [u], enemies: [e], inv: [] });
+  e.maxHp = e.hp = 1e7; e.s.atk = 0; b.cur = u; u.acted = false; u.mp = u.maxMp;
+  assert.ok(b.act(u, 'k_mahoraga', u.x + 1, u.z) !== false);
+  const m = b.units.find((q) => q.mid === 'jj_general'); assert.ok(m?.stays, 'he is out');
+  for (let i = 0; i < 60; i++) { b.cur = m; b.startTurn(m); b.endTurn(m); }
+  assert.ok(m.alive, 'sixty turns later he is still there');
+  b.damage(u, 1e9, 'pierce', e, {}); if (u.alive) { u.hp = 0; u.alive = false; } b.checkEnd();
+  assert.ok(m.alive, 'Sukuna is down and he is not'); assert.equal(b.state, 'active', 'and the fight is not lost');
+  for (let i = 0; i < 6 && b.state === 'active'; i++) { const q = b.next(); if (!q) break; b.runAI(q); }
+  assert.ok(e.hp < 1e7, 'he goes on fighting by himself');
+  m.hp = 1; m.s.art = {}; for (let i = 0; i < 9 && m.alive; i++) b.damage(m, 1e6, 'pierce', e, {}); b.checkEnd();
+  assert.ok(!m.alive); assert.equal(b.state, 'defeat', 'with him gone it is over');
+});
+
+test('two dogs, one white and one black, and two toads with wings: as strong as the wolf and the hawk were', () => {
+  const c = buildSorcerer('sukuna'), u = unitFromChar(c, 'ally', { uid: 'u' }), e = unitFromMonster('ogre', 'enemy', { lvl: 60, uid: 'e' });
+  const b = new Battle({ grid: flat(), seed: 3, allies: [u], enemies: [e], inv: [] });
+  b.doSummon(u, ABILITIES.k_divine_dogs, 5, 5); b.doSummon(u, ABILITIES.k_bottomless_well, 8, 8);
+  assert.deepEqual(b.units.filter((q) => q.summoner === 'u').map((q) => q.mid), ['jj_dog', 'jj_dog_black', 'jj_toad', 'jj_toad']);
+  for (const [ours, was] of [['jj_dog', 'wolf'], ['jj_dog_black', 'wolf'], ['jj_toad', 'hunting_hawk']]) for (const k of ['lvl', 'hp', 'atk', 'def', 'eva', 'move', 'dtype', 'flying']) assert.equal(MONSTERS[ours][k], MONSTERS[was][k], `${ours} ${k}`);
+  assert.match(ABILITIES.k_divine_dogs.desc, /one white and one black/); assert.match(ABILITIES.k_bottomless_well.desc, /two winged toads/);
+});
+
+test('the wheel stands behind Sukuna once he has the class, and only then', () => {
+  const c = buildSorcerer('sukuna'); guestTo(c, 100);
+  assert.ok(sukunaModel(c, 'sukuna').userData.rig.wheel); const no = structuredClone(c); delete no.classes.ga_mahoraga; no.classes.gb_ten_shadows = 15;
+  assert.ok(!sukunaModel(no, 'sukuna').userData.rig.wheel);
+  for (const id of ['sukuna_battle', 'sukuna_heian']) assert.ok(presetModel(id, { wheel: true }).userData.rig.wheel, id);
+  assert.ok(!presetModel('gojo', { wheel: true }).userData.rig.wheel);
+});
+
+test('everything that comes up out of his shadow has a body, and a skill that calls it', async () => {
+  const { SHADOWS } = await import('../js/game/shadowcalls.js');
+  for (const id of Object.keys(SHADOWS)) assert.ok(ABILITIES[id], id);
+  for (const id of ['divine_dog', 'shadow_elephant', 'shadow_deer', 'shadow_ox', 'shadow_tiger', 'shadow_rabbit', 'well_toad', 'shadow_toad', 'shadow_owl', 'shadow_serpent', 'jj_general', 'jj_agito']) {
+    const m = presetModel(id); assert.ok(m.userData.height > 0.3, id);
+    for (const st of ['idle', 'walk', 'run', 'dead']) animate(m, 0.05, st); playAction(m, 'slash', 0.4); animate(m, 0.1, 'idle');
+  }
 });
 
 test('a domain stands for the caster\'s own three rounds, falls with them, and says its name', () => {

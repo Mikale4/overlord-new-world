@@ -287,7 +287,7 @@ export const Worship = {
     // ---- against foes: holy fire, binding, a weakening, a draining, a banishing
     for (const t of foes) {
       if (!u.alive || this.state !== 'active') break;
-      if (ab.banish && (DARK(t) || t.summoner) && !t.boss && !this.bearsWorldItem(t) && t.hp < t.maxHp * (ab.banish[w.n - 1] ?? ab.banish[0])) {
+      if (ab.banish && (DARK(t) || t.summoner && !t.stays) && !t.boss && !this.bearsWorldItem(t) && t.hp < t.maxHp * (ab.banish[w.n - 1] ?? ab.banish[0])) {
         this.emit({ type: 'callout', uid: t.uid, label: 'Banished', text: `${t.name} is cast out of the world.` });
         this.endLife(t, u, { dtype: 'holy' });
         continue;
@@ -532,7 +532,7 @@ export const Worship = {
     }
     for (const t of foes) {
       let v = 0;
-      if (ab.banish && (DARK(t) || t.summoner) && !t.boss && t.hp < t.maxHp * (ab.banish[n - 1] ?? ab.banish[0])) v = t.hp + 12 + this.dps(t) * 2;
+      if (ab.banish && (DARK(t) || t.summoner && !t.stays) && !t.boss && t.hp < t.maxHp * (ab.banish[n - 1] ?? ab.banish[0])) v = t.hp + 12 + this.dps(t) * 2;
       else if (ab.power && ab.stat) {
         const e = this.expectedDamage(u, t, LA, id, false);
         v += Math.min(e, t.hp) + (e >= t.hp * 0.95 ? 12 + this.dps(t) * 2 + (t.boss ? 30 : 0) : 0);

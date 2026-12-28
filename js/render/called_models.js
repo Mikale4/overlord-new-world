@@ -5,6 +5,7 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
 import { purgatoryKinds } from './purgatory.js';
+import { TEN_KINDS } from './tenshadows.js';
 import { assemble, meshModel, cachedGeo, BEAST_OPTS } from './folk.js';
 
 const S = 0.024, H = VX.hash3, glow = VX.glow;
@@ -239,9 +240,9 @@ const KINDS = {
 // the fiend's copy of the contract, in its left hand
 function A_scroll(M) { const A = M.grid('armL'); A.box(-15, 15, 6, -9, 23, 6, 0xe8dcb8).box(-15, 23, 5, -9, 24, 7, 0xc8b48a).box(-15, 14, 5, -9, 15, 7, 0xc8b48a); for (const y of [21, 19, 17]) A.box(-14, y, 7, -10, y, 7, 0x8a1c1c); }
 
-Object.assign(KINDS, purgatoryKinds({ tube, shade, tint, grain })); // what lives in Purgatory
+Object.assign(KINDS, purgatoryKinds({ tube, shade, tint, grain }), TEN_KINDS); // what lives in Purgatory, and in Sukuna's shadow
 export const CALLED = Object.keys(KINDS);
-const PARTS = ['torso', 'head', 'armL', 'armR', 'legL', 'legR', 'wingL', 'wingR', 'barrel'];
+const PARTS = ['torso', 'head', 'armL', 'armR', 'legL', 'legR', 'wingL', 'wingR', 'barrel', 'jaw'];
 
 function calledData(id) {
   return cachedGeo('called:' + id + (BEAST_OPTS.merge ? ':m' : ''), () => {
@@ -292,5 +293,7 @@ export function animateCalled(R, t, dt, state, act) {
   }
   if (R.wingL) { const fl = dead ? 0.1 : R.move === 'fly' ? Math.sin(t * (moving ? 16 : 11)) * 0.55 + 0.12 : Math.sin(t * 2) * 0.14 + 0.5 * swing; R.wingL.rotation.z = -fl; R.wingR.rotation.z = fl; }
   if (R.head) R.head.rotation.set(0.06 * Math.sin(t * 1.5) - 0.3 * swing, 0.14 * Math.sin(t * 0.7), 0);
+  if (R.move === 'coil' && !dead) { L.rotation.x = 0.03 * Math.sin(t * 1.3) + 0.55 * swing; L.rotation.z = 0.05 * Math.sin(t * 0.9); if (R.head) R.head.rotation.x = 0.08 * Math.sin(t * 1.3 + 1) + 0.35 * swing; } // (it strikes from the ground up)
+  if (R.jaw) R.jaw.rotation.x = 0.12 + 0.06 * Math.sin(t * 2) + 0.5 * swing;
   if (R.barrel) { R.barrel.rotation.set(dead ? 0.6 : reel * -0.2, dead ? 0 : Math.sin(t * 0.8) * 0.35 * (act ? 0 : 1), 0); R.barrel.position.z = hitting ? -Math.abs(Math.sin(p * Math.PI * 6)) * 0.06 : 0; }
 }

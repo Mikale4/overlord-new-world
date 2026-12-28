@@ -1,4 +1,5 @@
 import {signature,holdTechnique,technique} from "./techniqueFx.js";
+import { SHADOWS, shadowCall } from './shadowcalls.js';
 // Skills and spells as something to look at (#368): how each one is played out in battle. What a skill looks like is
 // data/spellooks.js (its form, its colours, its circle, how great it is); the pieces are render/forms.js. The battle
 // view asks for four things, each done when the blow lands, so the numbers come up with it:
@@ -127,7 +128,9 @@ export class Spectacle {
     const C = { e, u, m, tm, ab, L, E, rk, hand, fwd: dir, yaw, out, wide, self, c, r, len, at: tm ? tm.position.clone() : c, to: tm ? v.chest(tm) : up(c, 1), seed: L.seed };
     if (K) this.letGo(K, C, self && ab.school === 'martial');
     if (ab.hits === 'missiles') return this.missiles(C);
-    await (this['f_' + L.form] || this.f_orb).call(this, C);
+    // (what comes up out of Sukuna's shadow does the thing itself, and only then the light of it)
+    const beast = SHADOWS[e.ability] && !v.skip ? await shadowCall(this, C, e.ability) : null;
+    if (beast !== '') await (this['f_' + (beast || L.form)] || this.f_orb).call(this, C, beast === 'burst');
     if (ab.ground?.[0] === 'smoke') F.smoke(m.position, 24, 1.4, { cols: [0x9a9aa0, 0x7a7a80] });
   }
   // it leaves by what it was gathered in: the point of the blade, the muzzle of the gun, between the hands

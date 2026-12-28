@@ -96,7 +96,7 @@ export const Arts = {
     let k = 1;
     const A = t.s?.art;
     if (A?.dmgRed) k *= 1 - A.dmgRed;
-    if (A?.adapt && dtype && t.learnt?.[dtype]) k *= 1 - A.adapt * Math.min(ADAPT_MOST, t.learnt[dtype]);
+    if (A?.adapt && dtype && t.learnt?.[dtype]) k *= 1 - A.adapt * Math.min(A.adaptMost || ADAPT_MOST, t.learnt[dtype]);
     if (A?.hardy) k *= 1 - A.hardy * (1 - t.hp / t.maxHp);
     if (!o.dot && !o.env) k *= 1 - this.arFriends(t, 'cover', 2);
     return k;
@@ -104,8 +104,8 @@ export const Arts = {
   // Hurt (damage): a Survivor learns the kind of harm it was; an old enemy's wound will not close (data/linegifts.js)
   arHurt(t, src, dtype, o) {
     if (t.s?.art?.adapt && t.alive && dtype !== 'true') {
-      const L = (t.learnt ||= {}), n = L[dtype] || 0;
-      if (n < ADAPT_MOST) { L[dtype] = n + 1; if (!n || n + 1 === ADAPT_MOST) this.emit({ type: 'text', uid: t.uid, text: `${t.name} is getting used to ${HARM[dtype] || dtype}: ${Math.round(t.s.art.adapt * (n + 1) * 100)}% less of it from now on.` }); }
+      const L = (t.learnt ||= {}), n = L[dtype] || 0, most = t.s.art.adaptMost || ADAPT_MOST;
+      if (n < most) { L[dtype] = n + 1; if (!n || n + 1 === most) this.emit({ type: 'text', uid: t.uid, text: `${t.name} is getting used to ${HARM[dtype] || dtype}: ${Math.round(t.s.art.adapt * (n + 1) * 100)}% less of it from now on.` }); }
     }
     const F = src?.s?.art?.feud;
     if (F && t.alive && !o.dot && !o.env && Object.keys(F).some((k) => kindred(t, k))) {

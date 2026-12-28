@@ -25,6 +25,7 @@ import { CAST } from '../tt/cast.js';
 export { BREW_COL };
 import { buildBeast, buildBeastRace, horseBlocks } from './beasts.js';
 import { CALLED, buildCalled, animateCalled } from './called_models.js';
+import { TEN_BEASTS } from './tenshadows.js';
 import { umbrella as ttUmbrellaMesh } from './ttprops.js';
 import { ttUpdate } from './ttacts.js';
 import { buildHorror } from './horror.js';
@@ -68,7 +69,7 @@ class Grid {
           const du = u[0]*65536 + u[1]*256 + u[2], dv = v[0]*65536 + v[1]*256 + v[2];
           left = this.m.has(k-du); right = this.m.has(k+du);
           bottom = this.m.has(k-dv); top = this.m.has(k+dv);
-          tone = 0.92 + ((Math.imul(key ^ (key >>> 7), 0x45d9f3b) >>> 24) / 1100);
+          tone = 1 + relief * (((Math.imul(key ^ (key >>> 7), 0x45d9f3b) >>> 24) / 1100) - 0.08); // (relief: how much of the grain and the corner shadows, true for all)
         }
         const bx = x + (nx > 0 ? 1 : 0), by = y + (ny > 0 ? 1 : 0), bz = z + (nz > 0 ? 1 : 0);
         const n0 = pos.length / 3;
@@ -76,7 +77,7 @@ class Grid {
           pos.push((bx + u[0] * cu + v[0] * cv + ox) * s, (by + u[1] * cu + v[1] * cv + oy) * s, (bz + u[2] * cu + v[2] * cv + oz) * s);
           nrm.push(nx, ny, nz);
           let sh = ny > 0 ? 1.0 : ny < 0 ? 0.7 : 0.9;
-          if (relief) sh *= tone * (1 - .19 * (Number(cu ? right : left) + Number(cv ? top : bottom)));
+          if (relief) sh *= tone * (1 - .19 * relief * (Number(cu ? right : left) + Number(cv ? top : bottom)));
           if (LOOK.vivid) col.push(toLin(rgb[0] * sh), toLin(rgb[1] * sh), toLin(rgb[2] * sh));
           else col.push(rgb[0] * sh, rgb[1] * sh, rgb[2] * sh);
         }
@@ -675,6 +676,7 @@ export function quadruped(type, o = {}) {
     forest_bear: { c: 0x5a3c26, c2: 0x6e4e34, bw: 13, bh: 13, bl: 20, leg: 6, head: [9, 8, 9], scale: 1.2, tail: 0x38241a },
     star_beast: { c: 0x26305e, c2: 0x5a70b0, bw: 13, bh: 13, bl: 20, leg: 6, head: [9, 8, 9], scale: 1.15, tail: 0x181e44 },
     spirit_stag: { c: 0x9ac4c8, c2: 0xd4ecec, bw: 7, bh: 8, bl: 18, leg: 13, head: [5, 6, 8], scale: 1.25, tail: 0xd4ecec },
+    divine_dog: { c: (o.variant ?? o.look?.variant) ? 0x1c1c20 : 0xe8eaf0, c2: (o.variant ?? o.look?.variant) ? 0x2b2b31 : 0xffffff, bw: 6, bh: 7, bl: 16, leg: 10, head: [6, 6, 8], scale: 1.15, tail: (o.variant ?? o.look?.variant) ? 0x131317 : 0xdfe3ec },
     horse: { c: 0x6a4a30, c2: 0x3a2a1a, bw: 8, bh: 9, bl: 20, leg: 13, head: [5, 7, 9], scale: 1.25, tail: 0x2a1a10 },
     house_tortoise: { c: 0x8a6e34, c2: 0x7c8058, bw: 26, bh: 18, bl: 32, leg: 7, head: [9, 8, 12], scale: 1.5, tail: 0x7c8058 },
     roach: { c: 0x5a3218, c2: 0x8a5a34, bw: 7, bh: 3, bl: 14, leg: 2, head: [4, 3, 3], scale: 0.75 },
@@ -994,15 +996,16 @@ export function animate(model, dt, state, speed = 1) {
   const t = u.t;
   if (u.act) { u.act.t += dt; if (u.act.t > u.act.dur) u.act = null; }
   const act = u.act;
-  if (R.wheel) { // Mahoraga's: an eighth of a turn for every blow he takes
+  if (R.wheel) { // Mahoraga's, and Sukuna's once he has him: an eighth of a turn for every blow he takes
     const w=R.wheel, q=w.userData, hit=u.flash>0;
     if (hit && !q.hit) q.to+=Math.PI/4;
-    q.hit=hit; w.rotation.y+=(q.to-w.rotation.y)*Math.min(1,dt*7); w.visible=state!=='dead';
+    q.hit=hit; w.rotation.y+=(q.to-w.rotation.y)*Math.min(1,dt*7); w.visible=state!=='dead'&&(state!=='sleep'||!q.worn);
   }
-  if (R.extraArms) for (const {joint,elbow,s} of R.extraArms) {
+  if (R.extraArms) for (const {joint,elbow,s,held} of R.extraArms) {
+    if (held) held.visible=state!=='dead'&&state!=='sleep'&&state!=='sit';
     if (state==='dead'||state==='sleep') { joint.rotation.set(0,0,s*.7); elbow.rotation.x=0; continue; } // out along the ground
     const reach=act?.type==='cast'?Math.sin(Math.PI*act.t/act.dur):0;
-    joint.rotation.set(-.28+.08*Math.sin(t*3+s)-reach, -s*.26, s*.08);
+    joint.rotation.set(-.24+.08*Math.sin(t*3+s)-reach, s*.42, s*.46);
     elbow.rotation.x=-.95+.09*Math.sin(t*3+s)+reach*.65;
   }
   if (u.solution) {
@@ -2118,7 +2121,7 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
-  if (['gojo','gojo_shinjuku','sukuna','sukuna_battle','sukuna_heian','jj_general','jj_agito'].includes(name)) return jujutsu(classicHumanoid({race:'human',sex:'m',armor:'cloth',weapon:'none'}),name,Grid,cached,S/4);
+  if (['gojo','gojo_shinjuku','sukuna','sukuna_battle','sukuna_heian','jj_general','jj_agito'].includes(name)) return jujutsu(classicHumanoid({race:'human',sex:'m',armor:'cloth',weapon:'none'}),name,Grid,cached,S/4,!!o.wheel);
   // Hellsing (render/hellsing.js): o.weapon, metal, sig, pair, offWeapon … what he has in his hands
   if (name === 'hellsing') return hellsing(classicHumanoid({ race: 'human', sex: 'm', armor: 'cloth', weapon: 'none' }), PRESETS.hellsing, o.weapon ? o : { ...o, ...HELLSING_ARMS }, Grid, cached, S / 4, heldMesh);
   if (['hekkeran','imina','roberdyck','arche'].includes(name)) {
@@ -2160,7 +2163,7 @@ export function presetModel(name, o = {}) {
     if (DETAILED) { try { return trapTrickOwn(sp); } catch (e) { console.warn('Trap Trick\'s own model failed; she is drawn as a dressed townswoman.', e); } }
     return humanoid(sp);
   }
-  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'purgatory_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon' || name === 'platinum_dragon' || name === 'sebas_dragon' || name === 'house_tortoise' || name === 'forest_bear' || name === 'star_beast' || name === 'spirit_stag') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
+  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'purgatory_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon' || name === 'platinum_dragon' || name === 'sebas_dragon' || name === 'house_tortoise' || name === 'forest_bear' || name === 'star_beast' || name === 'spirit_stag' || TEN_BEASTS[name]) return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
   if (name === 'tt_cat') { try { return ttCat(o); } catch (e) { console.warn('Trap Trick\'s cat failed; drawn as a small dark beast.', e); return quadruped('wolf', { color: 0x25222c, scale: 0.5 }); } }
   // Rimuru's friend (data/guests.js): a dragon's body in storm black, gold down its throat and lightning in its eyes; this game's own
   if (name === 'tempest_dragon') return dragonModel({ race: 'frost_dragon', skin: 0x23243a, feature: 0x4a5fc0, ridgeCol: 0x7ea2ff, hornCol: 0xd8c070, eyes: 0xffd24a, horns: 'crown', ...(o.look || {}) }, { scale: 0.85 * (o.scale || o.look?.scale || 1) });

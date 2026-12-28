@@ -933,14 +933,16 @@ export const BattleAI = {
     const key = `${u.uid}|${ab.name}|${corpse ? corpse.lvl : ''}|${C.foes.length}`;
     if (this._sw.has(key)) return this._sw.get(key);
     const bodies = this.summonPreview(u, ab, corpse);
-    // (one that stays for the whole battle is worth more turns to the Tomb's own, who call it at the start)
-    const turns = Math.min((sm.turns || 5) + 2 * traitN(u, 'wild'), u.allOut && sm.turns >= 90 ? 7 : 4);
+    // (one that stays for the whole battle is worth more turns to the Tomb's own, who call it at the start; Mahoraga, who
+    // stays though his caller falls, to whoever has him)
+    const turns = Math.min((sm.turns || 5) + 2 * traitN(u, 'wild'), bodies[0]?.stays ? 10 : u.allOut && sm.turns >= 90 ? 7 : 4);
     const pressure = C.foes.reduce((s, f) => s + this.dps(f), 0);
     const foes = C.foes.filter((f) => f.alive);
     const hurts = (z) => (foes.length ? foes.reduce((s, f) => s + this.expectedHit(z, f), 0) / foes.length : this.dps(z));
     const lasts = (z) => {
       const blow = Math.max(0, ...foes.filter((f) => !this.disabled(f)).map((f) => this.expectedHit(f, z)));
-      return blow > 0 ? clamp(z.maxHp / blow - 0.5, 0.2, turns) : turns;
+      // (each kind of blow hurts Mahoraga less the oftener it falls: he stands about twice as long as his health says)
+      return blow > 0 ? clamp((z.maxHp / blow) * (z.s.art?.adaptMost ? 2 : 1) - 0.5, 0.2, turns) : turns;
     };
     // and, for one that can mend (a wraith's Touch of the Grave), the friends of its kind it can keep standing
     const mends = (z) => {
@@ -949,7 +951,8 @@ export const BattleAI = {
       const kin = (C.friends || [u]).filter((f) => f.alive && hs.some((ab) => this.healEffect(ab, f) === 'heal'));
       return kin.length ? Math.min(kin.reduce((s, f) => s + f.maxHp, 0) * 0.15, 6 + turns * 3) : 0;
     };
-    const v = bodies.length ? bodies.reduce((s, z) => s + hurts(z) * lasts(z) * 0.6 + Math.min(z.maxHp, pressure * 2) * 0.25 + mends(z), 8) : 14 + Math.min(sm.turns || 5, 6) * 4;
+    // (Mahoraga is called first of all: every turn he is out is a turn more of him, and he learns)
+    const v = bodies.length ? bodies.reduce((s, z) => s + hurts(z) * lasts(z) * 0.6 + Math.min(z.maxHp, pressure * 2) * 0.25 + mends(z), 8) * (bodies[0].stays ? 2.5 : 1) : 14 + Math.min(sm.turns || 5, 6) * 4;
     this._sw.set(key, v);
     return v;
   },

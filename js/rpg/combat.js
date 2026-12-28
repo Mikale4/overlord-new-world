@@ -141,6 +141,7 @@ export function unitFromMonster(id, side, o = {}) {
   // (Zaryusu's Frost Pain: cold on each blow, and a chance to slow). Its granted art is in its abilities already.
   const w = m.wields && ITEMS[m.wields];
   if (w) { if (w.extra) u.s.extra = [...w.extra]; if (w.onHit) u.s.onHit = [...w.onHit]; if (w.onHits) u.s.onHits = w.onHits.map((x) => [...x]); }
+  if (m.stays) u.stays = true; // no going away with whoever called it, nor by a spell: Mahoraga (checkEnd)
   if (m.art) u.s.art = { ...m.art }; // a passive it has by nature (rpg/arts.js): Mahoraga gets used to what hurts it
   return refitCarried(u); // the Spuit Lance drinks while she holds it (rpg/tombarts.js)
 }
@@ -1255,7 +1256,7 @@ export class Battle {
     if (ab.erase) return this.erase(u, this.unitAt(tx, tz), ab.item), true;
     if (ab.swallow) { // Black Hole: a summoned creature is pulled in whole; anything else only takes the damage
       const t = this.unitAt(tx, tz);
-      if (t && t.alive && t.summoner && this.hostile(u, t) && !this.bearsWorldItem(t)) {
+      if (t && t.alive && t.summoner && this.hostile(u, t) && !this.bearsWorldItem(t) && !t.stays) {
         this.emit({ type: 'text', text: `A sphere of darkness opens on ${t.name} and swallows it whole.` });
         t.undying = 0; t.immortal = 0;
         this.kill(t, u);
@@ -2301,7 +2302,7 @@ export class Battle {
     const spots = [[tx, tz], ...DIRS8.map(([dx, dz]) => [tx + dx, tz + dz])].filter(([x, z]) => this.free(x, z));
     for (let i = 0; i < sm.n && i < spots.length; i++) {
       const lvl = this.summonLevel(u, sm);
-      const z = unitFromMonster(sm.id, u.side, { lvl, summoner: u.uid, summonTurns: sm.turns + 2 * traitN(u, 'wild'), controlled: u.controlled, ...(sm.name ? { name: sm.name } : {}) });
+      const z = unitFromMonster(MONSTERS[sm.id].pair?.[i % 2] || sm.id, u.side, { lvl, summoner: u.uid, summonTurns: sm.turns + 2 * traitN(u, 'wild'), controlled: u.controlled, ...(sm.name ? { name: sm.name } : {}) });
       if (u.kind === 'char' && u.ref?.race === 'dark_elf' && MONSTERS[sm.id].tags.includes('beast')) { z.maxHp = Math.round(z.maxHp * 1.2); z.hp = z.maxHp; z.s.dmg = z.s.dmg.map((v) => v * 1.2); }
       if (z.mid === 'einherjar' && u.passives?.includes('spuit_drain') && !u.spuit) z.s.drain = 0; // (she has lost the lance, so her double has none)
       if (MONSTERS[sm.id].mirror) this.asDouble(u, z);
@@ -2548,7 +2549,7 @@ export class Battle {
     if (this.state !== 'active') return;
     if (this.war) return this.warEnd();
     const foes = this.alive('enemy').filter((u) => !u.prop); // a guardian's bells and kegs are not foes still standing
-    const friends = this.units.filter((u) => u.alive && u.side === 'ally' && !u.summoner && !u.pilot);
+    const friends = this.units.filter((u) => u.alive && u.side === 'ally' && (!u.summoner || u.stays) && !u.pilot); // (stays: Mahoraga fights on alone)
     if (!foes.length && this.coming.length) { this.arrive(true); if (this.alive('enemy').length) return; }
     if (!foes.length) { this.state = 'victory'; this.emit({ type: 'end', text: 'Victory!' }); }
     else if (!friends.length) { this.state = 'defeat'; this.emit({ type: 'end', text: 'Your party has fallen.' }); }
@@ -2558,7 +2559,7 @@ export class Battle {
   // when the party is down, whoever else is still standing. In an escape it ends when the party is off the field.
   warEnd() {
     const W = this.war;
-    const party = this.units.filter((u) => u.alive && u.side === 'ally' && (u.controlled || u.thrall) && !u.summoner && !u.turned);
+    const party = this.units.filter((u) => u.alive && u.side === 'ally' && (u.controlled || u.thrall) && (!u.summoner || u.stays && !W.escape) && !u.turned);
     if (W.escape) {
       if (party.length) return;
       const out = this.fled.some((u) => u.isPlayer);

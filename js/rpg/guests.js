@@ -42,6 +42,7 @@ export function sorcererSkills(c) {
   for (const [key, id] of Object.entries(c.rolls || {})) {
     const [cls, slot] = key.split(':'), three = CLASSES[cls]?.only ? treeOptions(cls, slot, c.sex, c.race) : [];
     if (!three.length || three.includes(id)) continue;
+    if (id === 'k_mahoraga' && c.picked) delete c.picked[key]; // (he comes with his class now: whoever had chosen him has a choice over)
     c.rolls[key] = three[SECOND.test(id) ? 1 : THIRD.test(id) ? 2 : 0]; n++;
   }
   return n;

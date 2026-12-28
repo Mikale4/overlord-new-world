@@ -30,7 +30,7 @@ function fight(main, foes, { cls, foe = 'ogre', seed = 3, attrs } = {}) {
 const hit = (F, x, z) => { F.u.acted = false; F.b.cur = F.u; return F.b.act(F.u, 'attack', x, z); };
 const mean = (kind, at, n = 12, prep = null, o = {}) => { let s = 0; for (let i = 1; i <= n; i++) { const F = fight(`${kind}_steel`, [at], { ...o, seed: i * 11 }); prep?.(F); hit(F, ...at); s += F.lost(0); } return s / n; };
 
-test('affixes count twice on a two-handed weapon, and it says so; not on a musket or a rifle', () => {
+test('affixes count twice on every two-handed weapon, guns included, and it says so', () => {
   const aff = { keen: 16, brutal: 16, cruel: 16, sundering: 16, vampiric: 16 };
   const id = AF.forgeId('worldsunder', aff), p = ITEMS.worldsunder, t = ITEMS[id];
   assert.equal(t.dmg[0], p.dmg[0] + 10);
@@ -44,8 +44,15 @@ test('affixes count twice on a two-handed weapon, and it says so; not on a muske
   assert.match(row(one, 'Affix: Cruel V'), /^\+5 damage/);
   assert.match(row(t, 'Resonance: Executioner\'s'), /\+10% critical chance/);
   assert.equal(row(p, 'Affixes'), 'each one worked into it counts twice');
-  for (const k of ['musket_steel', 'rifle_steel', 'pistol_steel', 'longsword_steel', 'iron_shield']) assert.equal(affixTimes(ITEMS[k]), 1, k);
-  for (const k of ['greatsword_steel', 'staff_steel', 'longbow_steel', 'shotgun_steel', 'hand_cannon_steel', 'lute']) if (ITEMS[k]) assert.equal(affixTimes(ITEMS[k]), 2, k);
+  for (const k of ['pistol_steel', 'revolver_steel', 'longsword_steel', 'iron_shield']) assert.equal(affixTimes(ITEMS[k]), 1, k);
+  for (const it of Object.values(ITEMS)) if (it.type === 'weapon' && it.weapon) assert.equal(affixTimes(it), it.weapon.two ? 2 : 1, it.id);
+  for (const k of ['musket_steel', 'rifle_steel', 'repeater_steel', 'assault_rifle_steel', 'shotgun_steel', 'hand_cannon_steel', 'longbow_steel', 'staff_oak']) assert.equal(affixTimes(ITEMS[k]), 2, k);
+  for (const k of ['doomsayer', 'thousand_yard_silence']) { // the World musket and the World rifle (#453)
+    const g = ITEMS[AF.forgeId(k, aff)];
+    assert.equal(g.dmg[0], ITEMS[k].dmg[0] + 10, k);
+    assert.match(row(g, 'Affix: Cruel V'), /^\+10 damage/);
+    assert.equal(row(ITEMS[k], 'Affixes'), 'each one worked into it counts twice');
+  }
   // a chance is a chance: never past the most it can be
   assert.ok(ITEMS[AF.forgeId('worldsunder', { venomous: 16 })].onHits?.every((h) => h[1] <= 0.6) ?? ITEMS[AF.forgeId('worldsunder', { venomous: 16 })].onHit[1] <= 0.6);
 });

@@ -67,9 +67,16 @@ test('profiles: from classes, presets and your own weights', () => {
 });
 
 test('auto-equip: upgrades from the pack, one piece in one place, and a second run changes nothing', () => {
+  // whose cuts are a sword's (Iaijutsu, Tsuki): what a new character learns is rolled, so it is set here
+  const arts = (c, a, b) => { c.rolls['jb_swordsman:s1'] = a; c.rolls['jb_swordsman:s3'] = b; };
   const g = makeGame(), S = g.S, c = S.player;
+  arts(c, 'iaijutsu', 'tsuki');
   addMate(g, 'ranger', 'ranger', { str: 10, dex: 17 }, { main: 'shortbow', body: 'leather_armor' });
   for (const id of GEAR) { assert.ok(ITEMS[id], id); CH.invAdd(S.inv, id, 1); }
+  // one whose cuts any blade can make takes the greatsword: both arms are behind it (#446)
+  const h = makeGame(); arts(h.S.player, 'power_strike', 'kesa_giri');
+  for (const id of GEAR) CH.invAdd(h.S.inv, id, 1);
+  assert.equal(h.autoEquipPlan().rows.find((r) => r.c === h.S.player).to.main, 'greatsword_iron');
   const before = Object.fromEntries(GEAR.map((id) => [id, countAll(g, id)]));
   const plan = g.autoEquipPlan();
   const me = plan.rows.find((r) => r.c === c);

@@ -1930,7 +1930,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     instruments take no affixes, as before. One-of-a-kind pieces are never distilled, welded or folded away.
   - **On a two-handed weapon every affix and every resonance counts twice** (data/twohands.js `affixTimes`), at the same
     price and in the same number of places: it takes the slot a shield or a second weapon would have had, and that
-    piece's affixes with it. Not on a musket or a rifle, which outshoot a pair of guns as they are.
+    piece's affixes with it. Every two-handed weapon has this, muskets and rifles included.
   - **Resonances:** 22 sets of affixes (most of them pairs, two of them three) that ring together into something
     more, and name the piece: Flaming and Cruel make it Volcanic (more fire), Keen and Cruel Executioner's,
     Guarding, Warded and Vital Bulwark, all three elemental wards Prismatic, Vital and Mending Phoenix, and so on.

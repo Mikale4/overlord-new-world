@@ -2,14 +2,14 @@
 // slot a shield or a second weapon would have, and all the affixes that piece could have carried. Three things make up
 // for it, and every number here is this game's own:
 //   1. affixes count twice on it (data/affixes.js forgedItem): the same room and the same price at the anvil, each
-//      worth two. Not on a musket or a rifle: they outshoot a pair of guns already, and need no help.
+//      worth two. Every two-handed weapon, guns included (the owner, #453: "make sure they count double on rifle and
+//      musket as well").
 //   2. both arms are behind a two-handed melee weapon: what your attribute and your classes add to a blow counts twice
 //      (rpg/character.js derived).
 //   3. each kind has a perk of its own (heft, below; #447), as each gun has its own way of firing (data/guns.js shot).
 //      The rules are in rpg/twohands.js.
-const SINGLE = new Set(['musket', 'gun', 'rifle']);
 // how many times over an affix on this piece counts (it: an item record)
-export const affixTimes = (it) => (it?.type === 'weapon' && it.weapon?.two && !SINGLE.has(it.weapon.vis) ? 2 : 1);
+export const affixTimes = (it) => (it?.type === 'weapon' && it.weapon?.two ? 2 : 1);
 // whether both arms are behind its blows (w: an item's weapon record; instrument: a Bard's). Not a staff's: it is a
 // caster's, and has its own perk
 export const bothArms = (w, instrument = false) => !!w?.two && !w.ranged && !w.magic && w.vis !== 'staff' && !instrument;

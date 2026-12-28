@@ -127,6 +127,9 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Affixes count double on muskets and rifles too (#453).** The owner, of the exception made in #446: "make sure they count
+  double on rifle and musket as well". `affixTimes` (js/data/twohands.js) is now 2 for every two-handed weapon. A musket or a
+  rifle already combined gains it at once, since a combined piece is worked out from its id. Online version `onw-coop-18`.
 - **Audit of Astra's Gojo and Sukuna (#452).** The owner's "Astra pushed Gojo and Sukuna from JJK to main. You know the
   drill. Do audits on them. Make sure everything works and looks good." Astra's design stands: the twenty classes, their
   ids, what opens what, two personal true awakenings, the two domains, the two super-tier pairs. What changed:
@@ -180,7 +183,7 @@ Done, and deployed:
 - **Two-handed weapons are worth the slot they take (#446), and each kind has a perk (#447).** The owner: "Two-handed
   weapons take up 2 slots ... How can we make wearing a two-handed weapon worth it?" and "yes, build all three". Before,
   they beat a pair of World weapons 4 times in 320. js/data/twohands.js holds every number: `affixTimes` (affixes and
-  resonances count twice, not on a musket or a rifle), `bothArms` (a two-handed melee weapon's attribute and class bonus
+  resonances count twice; on a musket and a rifle too since #453), `bothArms` (a two-handed melee weapon's attribute and class bonus
   counts twice; not a staff's), `HEFT` (greatsword sweep, greataxe finisher, warhammer dents that help everybody, halberd
   ward, spear reach and run-through, scythe harvest, war fans' second fan, longbow full draw, shortbow quick string, staff
   channelling). Rules in js/rpg/twohands.js, mixed into Battle: `heftMul` (attackCalc), `heftAfter` (resolveOn), `wardens`

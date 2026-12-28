@@ -124,7 +124,7 @@ export const JOB_KITS = {
   ] },
   jb_seer: { o: { school: 'arcane' }, s: [
     ['Glimpse|s x.75 +6 r7 sure clean>!mark:1|It has already hit', 'Ill Omen|s x.6 +5 r6 mark.5:2|A crow, on the left', 'Star Shard|s x.85 +5 r6 night>x1.4|Small, bright and very far from home'],
-    ['Second Sight|P acc+5 foebuff/2>copy|Half a breath early, every time', 'Open Eye|P mdef+4 wis+1 immune:blind|The third one does not blink', 'Clear Sky|P mp%15 mpregen%1|Nothing in the way'],
+    ['Second Sight|P acc+5 foebuff/2r>copy|Half a breath early, every time', 'Open Eye|P mdef+4 wis+1 immune:blind|The third one does not blink', 'Clear Sky|P mp%15 mpregen%1|Nothing in the way'],
     ['Foretell the Blow|a r5 shield1:1 then>~cleanse|Duck', 'Mark the Weak Place|d r7 def_down1:2 mdef_down1:2 then>&acc_up:1|There', 'Turn of the Cards|b crit15 acc_up:3 empower:2|Not that one. This one'],
     ['Slow the Hour|s x.5 +8 r6 slow.8:2 delay.4|Everybody\'s sand runs at the same speed. Usually', 'Dazzle|s x.5 +8 r6 a1 blind.6:2 blind>late20|It was a very bright future', 'Guiding Light|a acc_up1:3:15 atk_up1:3:.15 r6|A little to the right'],
     ['Written in the Palm|P tenacity%25 healed%10|A long line, with a break in it', 'Reader of Signs|P ail%12 curse>mp4|Birds, bones, tea', 'Fixed Star|P when:unarmoured mdef+3 matk%10|One thing in the sky that does not move'],

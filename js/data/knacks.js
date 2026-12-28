@@ -8,7 +8,7 @@
 //   a skill     full>x1.4                against a foe at full health, 40% harder
 //               kill>ready,haste:1       if it fells them, a skill is ready again, and Haste
 //
-//   WHEN[number][.chance][/times a battle]>what[,what...]
+//   WHEN[number][.chance][/times a battle, or /times and an r: a round]>what[,what...]
 //   what: a status (haste:2, atk_up:3:.3, !stun.4:1) or a word of EFFECTS below. Before it: nothing, it is yours; ! the
 //   foe's; & every friend within 3 cells; ~ the friend's it is about.
 // The battle works them in rpg/knacks.js; the words a player reads are made here, from the same record.
@@ -65,14 +65,14 @@ export const EFFECTS = {
 };
 // said of a status: made by data/kitlang.js (it owns those words)
 export const STATUS_SAY = { get: null };
-const RE = /^([a-z]+?)(\d+)?(\.\d+)?(?:\/(\d))?>(\S+)$/, WHAT = /^([!&~]?)([a-z_]+?)(\d+(?:\.\d+)?|\.\d+)?(?::([a-z0-9_.]+))?(?::([\d.]+))?$/;
+const RE = /^([a-z]+?)(\d+)?(\.\d+)?(?:\/(\d)(r)?)?>(\S+)$/, WHAT = /^([!&~]?)([a-z_]+?)(\d+(?:\.\d+)?|\.\d+)?(?::([a-z0-9_.]+))?(?::([\d.]+))?$/;
 const ONCE = { again: 1, sum: 2, rise: 2 }; // never oftener than this in a battle, unless it says so
 export const isKnack = (w) => w.includes('>');
-// the word -> { on, n, ch, most, do: [{ w, e, n, a, b }] }. passive: whether it belongs to a passive. statuses: which ids are statuses
+// the word -> { on, n, ch, most, round (most is for each round, not the whole battle), do: [{ w, e, n, a, b }] }. passive: whether it belongs to a passive. statuses: which ids are statuses
 export function readKnack(word, passive, statuses) {
   const t = word.match(RE);
   if (!t) throw new Error(`knack: "${word}"?`);
-  const [, on, n, ch, most, rest] = t, T = passive ? WHEN : IF;
+  const [, on, n, ch, most, round, rest] = t, T = passive ? WHEN : IF;
   if (!T[on]) throw new Error(`knack: no such ${passive ? 'time' : 'case'} "${on}" in ${word}`);
   const K = { on, do: [] };
   if (n) K.n = +n; if (ch) K.ch = +ch;
@@ -90,10 +90,11 @@ export function readKnack(word, passive, statuses) {
     K.do.push(D);
   }
   if (most) K.most = +most;
+  if (round) { if (!passive) throw new Error(`knack: ${word}: only a passive counts by the round`); K.round = true; }
   return K;
 }
 const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
-const TIMES = ['', 'once a battle', 'twice a battle', 'three times a battle', 'four times a battle'];
+const TIMES = ['', 'once', 'twice', 'three times', 'four times'];
 export const whatText = (D) => {
   if (D.st) return STATUS_SAY.get(D);
   return EFFECTS[D.e][0](D.w, D.n, D.a, D.b);
@@ -110,9 +111,9 @@ export function knackText(K, passive, who = '') {
   const T = (passive ? WHEN : IF)[K.on], w = typeof T[0] === 'function' ? T[0](K.n) : T[0], odds = K.ch ? ` (${pc(K.ch)} chance)` : '';
   const near = who === 'near' || nearFoe(K, passive), fell = ['kill', 'foefall'].includes(K.on);
   const what = near ? nearest(list(K.do.map(whatText)), fell) : list(K.do.map(who === 'area' ? each : whatText));
-  const s = `${w ? `${w}${odds}, ` : ''}${what}${K.most ? ` (${TIMES[K.most] || `${K.most} times a battle`})` : ''}`;
+  const s = `${w ? `${w}${odds}, ` : ''}${what}${K.most ? ` (${TIMES[K.most] || `${K.most} times`} a ${K.round ? 'round' : 'battle'})` : ''}`;
   return passive ? s : `${s[0].toUpperCase()}${s.slice(1)}.`;
 }
 // about what one is worth, in turns of fighting: the AI's guess, and what a skill costs for it
 export const worthOf = (D, statusWorth) => (D.st ? (statusWorth[D.e] || 2) * (D.ch || 1) * Math.min(4, D.t) ** 0.8 * 0.05 * (D.w === '&' ? 1.6 : 1) : (EFFECTS[D.e][1] || 0.2) * (['hp', 'mp', 'sp', 'dmg', 'blast', 'nova', 'leap', 'soon', 'late', 'next', 'sip', 'leech', 'coin'].includes(D.e) ? D.n || 1 : 1) * (D.w === '&' ? 1.6 : 1));
-export const knackWorth = (K, passive, statusWorth) => K.do.reduce((s, D) => s + (D.e === 'x' ? (D.n - 1) * 0.8 : worthOf(D, statusWorth)), 0) * (passive ? Math.min(3, WHEN[K.on][1]) : IF[K.on][2]) * (K.ch || 1);
+export const knackWorth = (K, passive, statusWorth) => K.do.reduce((s, D) => s + (D.e === 'x' ? (D.n - 1) * 0.8 : worthOf(D, statusWorth)), 0) * (passive ? Math.min(3, WHEN[K.on][1] * (K.round ? 2 : 1)) : IF[K.on][2]) * (K.ch || 1);

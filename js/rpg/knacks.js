@@ -35,8 +35,9 @@ export const Knacks = {
       if (K.on !== on) continue;
       if (K.n && ctx.n != null && (on === 'at' ? ctx.n !== K.n : on === 'moved' ? ctx.n < K.n : ctx.n % K.n !== 0)) continue;
       const S = ((u.kn ||= {})[i] ||= { t: -1, n: 0 });
+      if (K.round && S.r !== (this.round || 1)) { S.r = this.round || 1; S.n = 0; } // so many times a round: a new round, a new count
       if (K.most && S.n >= K.most) continue;
-      if (!EACH.has(on) && S.t === (u.turnsTaken || 0)) continue; // once a turn of theirs
+      if (!K.round && !EACH.has(on) && S.t === (u.turnsTaken || 0)) continue; // once a turn of theirs
       if (K.ch && !this.rng.chance(K.ch)) continue;
       const foe = ctx.foe && ctx.foe !== u && this.hostile(u, ctx.foe) ? ctx.foe : wantsFoe(K) ? this.knNearest(u) : null;
       const did = this.knDo(u, K, { ...ctx, foe });

@@ -94,6 +94,19 @@ const DOES = {
   grow: ['grow5:def:3', (F, m) => { m.was = F.me.s.def; }, (F, m) => F.me.s.def > m.was], wither: ['wither5:def:3', (F, m) => { m.was = F.foe0.s.def = 40; }, (F, m) => F.foe0.s.def < m.was], ground: ['!ground:fire:2', null, (F) => F.b.groundAt(F.foe0.x, F.foe0.z)?.type === 'fire'],
   sip: ['sip10', (F) => { F.me.mp = 0; }, (F) => F.me.mp === 10 && F.foe0.mp === 90], leech: ['leech5', (F) => { F.me.hp = 1000; }, (F) => F.me.hp > 1200], coin: ['coin3', null, (F) => F.b.coinLoot === 60], steady: ['steady', (F) => F.me.statuses.push({ id: 'root', turns: 3 }), (F) => !has(F.me, 'root')],
 };
+test('one that counts by the round comes that often in every round (Second Sight: the owner, "it should be twice a round")', () => {
+  const A = Object.values(ABILITIES).find((a) => a.name === 'Second Sight'), K = A.knacks?.[0] || A.passive?.knacks?.[0] || readKnack('foebuff/2r>copy', true, WORTH);
+  assert.deepEqual([K.most, K.round], [2, true]); assert.match(knackText(K, true), /\(twice a round\)$/); assert.match(knackText(readKnack('foebuff/2>copy', true, WORTH), true), /\(twice a battle\)$/);
+  assert.throws(() => readKnack('kill/2r>hp5', false, WORTH), /by the round/);
+  const F = field({ me: 'foebuff/2r>copy' }), { b, me, foe0, foe1 } = F, came = () => b.events.filter((e) => e.type === 'callout').length;
+  const buff = (t, id) => b.applyStatus(t, t, id, 1, 3, 0.2);
+  b.round = 3; for (const [t, id] of [[foe0, 'atk_up'], [foe1, 'def_up'], [foe0, 'haste']]) buff(t, id);
+  assert.equal(came(), 2, 'both in the same turn of theirs, and no third'); assert.ok(has(me, 'atk_up') && has(me, 'def_up') && !has(me, 'haste'));
+  b.round = 4; buff(foe0, 'haste'); buff(foe1, 'regen'); buff(foe1, 'haste'); assert.equal(came(), 4, 'two more in the next round');
+  const G = field({ me: 'foebuff/2>copy' }); for (const r of [1, 2, 3, 4]) { G.b.round = r; G.me.turnsTaken = r; G.b.applyStatus(G.foe0, G.foe0, ['atk_up', 'def_up', 'haste', 'regen'][r - 1], 1, 3, 0.2); }
+  assert.equal(G.b.events.filter((e) => e.type === 'callout').length, 2, 'the others still count the whole battle');
+});
+
 test('everything it can do is done', () => {
   const bad = [], ok = (x, m) => { if (!x) bad.push(m); };
   for (const k of Object.keys(EFFECTS)) {

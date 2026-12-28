@@ -127,6 +127,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Second Sight copies a buff twice a round (#449).** The owner, of the Seer's passive: it should be twice a round, not twice
+  a battle. The knack language (js/data/knacks.js) says it with an r after the number: `foebuff/2r>copy`. `K.round` starts the
+  count again when the battle's round changes, and lets both come within one turn of the bearer's. Only passives may use it.
+  The Slime's Copy the Trick (js/data/kit_races.js) still counts the whole battle.
 - **Two-handed weapons are worth the slot they take (#446), and each kind has a perk (#447).** The owner: "Two-handed
   weapons take up 2 slots ... How can we make wearing a two-handed weapon worth it?" and "yes, build all three". Before,
   they beat a pair of World weapons 4 times in 320. js/data/twohands.js holds every number: `affixTimes` (affixes and

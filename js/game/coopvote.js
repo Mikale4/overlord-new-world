@@ -18,6 +18,7 @@ import * as CS from './coopsync.js';
 import * as LS from './localsave.js';
 import { backFromRoad } from '../sim/roamers.js';
 import { hellsingOnline } from '../sim/hellsing.js';
+import { sorcerersOnline } from '../sim/jujutsu.js';
 import { HOUR, START_TIME, dayOf, fmtDay, fmtClock } from '../sim/time.js';
 import { DIFFICULTY, diffId } from '../rpg/difficulty.js';
 
@@ -357,6 +358,7 @@ export class CoopVote {
     const epoch = (S.coopRewind || 0) + 1;
     CS.applyWhole(S, shareOf(res));
     hellsingOnline(S, S.coop?.founder === C.meKey); // (a dawn before he was in the game: sim/hellsing.js)
+    sorcerersOnline(S, S.coop?.founder === C.meKey);
     // (a fresh start from Day 1: the chests opened since are full again, as they were: Game.freshChests)
     if (fresh && g.freshChests) S.chests = g.freshChests(S.chests);
     S.coopRewind = epoch;

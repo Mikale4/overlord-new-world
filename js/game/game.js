@@ -98,7 +98,7 @@ import { ttFx } from '../render/ttprops.js';
 import { TTNight } from './ttnight.js';
 import * as HU from './hunter.js';
 import { spawnHellsing, HS_ID, HS_OUT, pendantOn } from '../sim/hellsing.js';
-import { spawnSorcerer } from '../sim/jujutsu.js';
+import { spawnSorcerer, outFlag } from '../sim/jujutsu.js';
 import { meetHellsing } from '../cine/scenes/hunter.js';
 import { SIG_OPTS } from '../render/signature.js';
 import { BODY_OPTS } from '../render/evolve.js';
@@ -573,7 +573,7 @@ export class Game {
     if (!CP?.share && cfg.rudeus !== false) spawnGreyrat(S); else if (!CP?.share) S.noGreyrat = true;
     if (!CP?.share && cfg.frieren) spawnFrieren(S);
     if (!CP?.share && cfg.traptrick) spawnTrapTrick(S);
-    if (!CP?.share) for (const id of ['gojo','sukuna']) if (cfg[id]) spawnSorcerer(S,id);
+    if (!CP?.share) for (const id of ['gojo','sukuna']) if (cfg[id]) spawnSorcerer(S,id); else if (cfg[id] === false) (S.noSorcerer ||= []).push(id); // (kept out of an online world too: sim/jujutsu.js)
     // Hellsing, the fifth: in unless his box was cleared at creation (noHellsing keeps him out when the save loads)
     if (!CP?.share && cfg.hellsing !== false) spawnHellsing(S); else if (!CP?.share) S.noHellsing = true;
     const o = ORIGINS[cfg.origin] || ORIGINS.carne;
@@ -940,6 +940,7 @@ export class Game {
     if (!S.coop || this.coop?.host) backOnRoad(S); // whoever of the story you let go before is on the road now (sim/roamers.js)
     if ((!S.coop || this.coop?.host) && !S.noGreyrat) spawnGreyrat(S); // (a world made without him: see newGame)
     if ((!S.coop || this.coop?.host) && !S.noHellsing) spawnHellsing(S);
+    if (!S.coop || this.coop?.host) for (const id of ['gojo', 'sukuna']) if (!S.noSorcerer?.includes(id)) spawnSorcerer(S, id);
     // attribute points are paid as levels are earned now (character.js payAttrPoints): an older save's waiting levels pay theirs
     // (and Rudeus and Hellsing get those of the levels they came with, once: payOwed there)
     for (const c of [S.player, ...Object.values(S.companions || {})]) { const n = c?.classes && CH.payAttrPoints(c); if (n) (S.journal ||= []).push({ t: S.t, important: true, text: `${c.name} has ${n} more attribute point${n > 1 ? 's' : ''} to spend, for the levels already taken before joining you (Character).` }); }
@@ -1570,7 +1571,7 @@ export class Game {
     const S = this.S;
     const scholar=S.npcs.rudeus;
     if(scholar?.traveler && !this.coop?.greyratIntro?.session && hour===18 && scholar.studyDay!==Math.floor(S.t/86400)){scholar.studyDay=Math.floor(S.t/86400);research(scholar);}
-    roamHour(S, hour, (id) => id === HS_ID || (id==='rudeus' && (this.coop?.greyratIntro?.session || this.coop?.rudeus?.lock)) || this.talkingEnt?.npcId === id || !!this.offStage?.(id)); // those of the story you let go (sim/roamers.js)
+    roamHour(S, hour, (id) => id === HS_ID || (id==='rudeus' && (this.coop?.greyratIntro?.session || this.coop?.rudeus?.lock)) || (['gojo', 'sukuna'].includes(id) && this.coop?.[id]?.lock) || this.talkingEnt?.npcId === id || !!this.offStage?.(id)); // those of the story you let go (sim/roamers.js)
     // the rival teams (rpg/rivals.js): paid for their own jobs, promoted, broken up; and the races they win
     for (const l of RV.hourly(S, S.t)) { this.journal(l.text); if (l.chronicle) this.chronicle(l.text, 'erantel'); if (l.rumor) this.rumor('rival_' + dayOf(S.t) + '_' + l.text.length, l.text.charAt(0).toLowerCase() + l.text.slice(1), 'erantel'); }
     for (const { q, team } of RV.racesLost(S, S.t)) {
@@ -4237,7 +4238,7 @@ export class Game {
     if (t.travelHome) return this.ui.openAbroad('home');
   }
   talkTo(n, ent) {
-    if (['rimuru','frieren','trap_trick','rudeus','hellsing'].includes(n.id) && this.coop?.online) {
+    if (['rimuru','frieren','trap_trick','rudeus','hellsing','gojo','sukuna'].includes(n.id) && this.coop?.online) {
       return this.coop[n.id].talk(ent, () => this.openNpcTalk(this.S.npcs[n.id], ent));
     }
     this.openNpcTalk(n, ent);
@@ -4249,7 +4250,7 @@ export class Game {
     this.nazSoundTalk(n);
     this.ui.openDialogue(this.dialogueFor('npc', { npc: n, ent }));
   }
-  endTalk() { this.coop?.frieren?.end(); this.coop?.rimuru?.end(); this.coop?.trap_trick?.end(); this.coop?.rudeus?.end(); this.coop?.hellsing?.end(); if (this.talkingEnt) { this.talkingEnt.talking = false; this.talkingEnt = null; } }
+  endTalk() { this.coop?.frieren?.end(); this.coop?.rimuru?.end(); this.coop?.trap_trick?.end(); this.coop?.rudeus?.end(); this.coop?.hellsing?.end(); this.coop?.gojo?.end(); this.coop?.sukuna?.end(); if (this.talkingEnt) { this.talkingEnt.talking = false; this.talkingEnt = null; } }
   // A conversation that turns into something done together (game/convo.js option `scene`, game/scenes.js s_talk_*):
   // the talk window closes and the scene plays where you stand. Returns why it cannot happen now, or null.
   talkScene(id, n) {
@@ -4745,7 +4746,11 @@ export class Game {
     if (this.S?.npcs && (!this.S.coop || this.coop?.host)) { delete this.S.noGreyrat; spawnGreyrat(this.S); }
   }
   enableSorcerer(id) {
-    if (this.S?.npcs && (!this.S.coop || this.coop?.host) && ['gojo','sukuna'].includes(id)) spawnSorcerer(this.S,id);
+    if (this.S?.npcs && (!this.S.coop || this.coop?.host) && ['gojo','sukuna'].includes(id)) {
+      if (this.S.noSorcerer) this.S.noSorcerer = this.S.noSorcerer.filter((x) => x !== id);
+      if (this.S.flags) delete this.S.flags[outFlag(id)];
+      spawnSorcerer(this.S,id);
+    }
   }
   enableHellsing() {
     if (this.S?.npcs && (!this.S.coop || this.coop?.host)) { delete this.S.noHellsing; if (this.S.flags) delete this.S.flags[HS_OUT]; spawnHellsing(this.S); }

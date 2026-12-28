@@ -6,6 +6,7 @@ import { OVERHAUL } from '../data/overhaul.js';
 import { CLASSES } from '../data/classes.js';
 import { guestOf } from '../data/follows.js';
 import { guestNext } from './tree.js';
+import { treeOptions } from '../data/treekit.js';
 
 // Do their levels go by the tree? (off: never)
 export const onRoad = (c) => OVERHAUL && !!guestOf(c);
@@ -32,9 +33,23 @@ export function keepSkills(c, ids) {
 const OWN_STEPS = /^(attack$|mk_rank_|uq_|rc_|pt_)/; // (the ranks of his suits are counted from the classes themselves: rpg/frames.js; a people's own comes with the people)
 export const oldClasses = (c) => Object.keys(c?.classes || {}).filter((k) => c.classes[k] > 0 && !CLASSES[k]?.tree);
 
+// Gojo's and Sukuna's classes first came with the same sixteen fillers between their own techniques (#452): a save from
+// those days holds skills that are not there any more. Each becomes what stands in the same place of the same three now.
+const SECOND = /_(trace|footwork|shock|reserve|pierce|timing|snare|execution)$/, THIRD = /_(rush|veil|mend|guard|shift|focus|renewal|shelter)$/;
+export function sorcererSkills(c) {
+  if (!['gojo', 'sukuna'].includes(guestOf(c))) return 0;
+  let n = 0;
+  for (const [key, id] of Object.entries(c.rolls || {})) {
+    const [cls, slot] = key.split(':'), three = CLASSES[cls]?.only ? treeOptions(cls, slot, c.sex, c.race) : [];
+    if (!three.length || three.includes(id)) continue;
+    c.rolls[key] = three[SECOND.test(id) ? 1 : THIRD.test(id) ? 2 : 0]; n++;
+  }
+  return n;
+}
 // A guest from before the class tree: the same level, taken again along the road, everything they knew kept, and their
 // attributes, what was spent on them, their gear and the rest as they were. True if there was anything to change.
 export function guestMove(c) {
+  if (OVERHAUL && c) sorcererSkills(c);
   if (!onRoad(c) || !oldClasses(c).length) return false;
   // The preview schools bundled locked techniques into base kits. Rebuild
   // those rolls so a pre-mastery save cannot cast a locked expansion.

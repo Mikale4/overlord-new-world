@@ -994,7 +994,13 @@ export function animate(model, dt, state, speed = 1) {
   const t = u.t;
   if (u.act) { u.act.t += dt; if (u.act.t > u.act.dur) u.act = null; }
   const act = u.act;
+  if (R.wheel) { // Mahoraga's: an eighth of a turn for every blow he takes
+    const w=R.wheel, q=w.userData, hit=u.flash>0;
+    if (hit && !q.hit) q.to+=Math.PI/4;
+    q.hit=hit; w.rotation.y+=(q.to-w.rotation.y)*Math.min(1,dt*7); w.visible=state!=='dead';
+  }
   if (R.extraArms) for (const {joint,elbow,s} of R.extraArms) {
+    if (state==='dead'||state==='sleep') { joint.rotation.set(0,0,s*.7); elbow.rotation.x=0; continue; } // out along the ground
     const reach=act?.type==='cast'?Math.sin(Math.PI*act.t/act.dur):0;
     joint.rotation.set(-.28+.08*Math.sin(t*3+s)-reach, -s*.26, s*.08);
     elbow.rotation.x=-.95+.09*Math.sin(t*3+s)+reach*.65;

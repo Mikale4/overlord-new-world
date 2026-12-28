@@ -496,6 +496,8 @@ export function installCoopUI(UI) {
       ${box('frieren', 'Guest · Frieren (travels alone and can claim wilderness treasure)')}
       ${box('traptrick', 'Guest · Trap Trick (a stage magician found only at night, somewhere high; card magic of her own)')}
       ${box('rudeus', 'Guest · Rudeus Greyrat (a travelling mage who studies on the road and builds Magic Armor)')}
+      ${box('gojo', 'Guest · Satoru Gojo (Jujutsu Kaisen: the strongest teacher of a school a long way from here; he starts out at E-Rantel)')}
+      ${box('sukuna', 'Guest · Ryomen Sukuna (Jujutsu Kaisen: the king of curses, and in a poor temper; he starts out at the Proving Ground)')}
       ${box('hellsing', 'Guest · Hellsing the Revenant (a half-vampire hunter of what preys on people; he works alone, dies often, and comes back)')}
       <div data-diffbox></div>
       <div class="row"><button class="btn primary" data-go>Create</button><button class="btn" data-back>Back</button></div>`);
@@ -510,7 +512,7 @@ export function installCoopUI(UI) {
     this.bind(m, '[data-back]', () => this.openCoop());
     this.bind(m, '[data-go]', () => {
       const on = (k) => !!m.querySelector(`[data-g="${k}"]`)?.checked;
-      const cfg = { origin: 'carne', difficulty: diff, rimuru: on('rimuru'), frieren: on('frieren'), traptrick: on('traptrick'), rudeus: on('rudeus'), hellsing: on('hellsing') };
+      const cfg = { origin: 'carne', difficulty: diff, rimuru: on('rimuru'), frieren: on('frieren'), traptrick: on('traptrick'), rudeus: on('rudeus'), gojo: on('gojo'), sukuna: on('sukuna'), hellsing: on('hellsing') };
       this.close(true); Dir.stopBrowse(); this.setScreen(null);
       g.coopNewWorld(cfg, W, visitor).then(() => this.coopChanged()).catch((e) => {
         g.save(g.coopSlot(), true);

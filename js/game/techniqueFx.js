@@ -3,7 +3,9 @@ import { playAction } from '../render/models.js';
 
 const V = (x,y,z) => new T.Vector3(x,y,z);
 const smooth = T.MathUtils.smoothstep;
-export const signature = id => id === 'k_hollow_purple' || id === 'k_world_cutting_slash';
+const PURPLE = ['k_hollow_purple', 'k_unrestricted_purple'], SEVER = ['k_world_cutting_slash', 'k_sever_space'];
+const OVER = { depthTest: false }; // (a light this wide would be cut off in a straight line where it meets the ground)
+export const signature = id => PURPLE.includes(id) || SEVER.includes(id);
 
 // Camera-facing plasma, with differently rotating layers of filaments around the core.
 const plasma = `
@@ -29,8 +31,12 @@ function orb(group, color) {
     vertexShader:`varying vec2 p;
     void main(){p=position.xy*5.2;
       vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);
-      c.xy+=p*length(modelMatrix[0].xyz);
-      gl_Position=projectionMatrix*c;}`,fragmentShader:plasma});
+      float r=length(modelMatrix[0].xyz);
+      c.xy+=p*r;
+      gl_Position=projectionMatrix*c;
+      // its depth is that of a ball, not of a card stood in the ground
+      vec4 near=projectionMatrix*vec4(c.xy,c.z+min(r*2.6,-c.z*.6),1.);
+      gl_Position.z=near.z/near.w*gl_Position.w;}`,fragmentShader:plasma});
   const mesh=new T.Mesh(new T.PlaneGeometry(),mat);
   mesh.frustumCulled=false;
   group.add(mesh);
@@ -56,7 +62,7 @@ function pair(group){
   };
 }
 export function holdTechnique(v,m,id){
-  const x=v.vfx, purple=id==='k_hollow_purple';
+  const x=v.vfx, purple=PURPLE.includes(id);
   let elapsed=0;
   return effect(x,.36,g=>{
     const twins=purple && pair(g);
@@ -133,9 +139,37 @@ function rupture(x,start,end){
   };
   x.add(plane,1.13,k=>uniforms.phase.value=k,[mat,plane.geometry,{dispose:()=>snapshot?.dispose()}]);
 }
+// the merged light let go where it stands: it swells over everything round him and is gone
+async function burst(spec,m,ab,origin){
+  const v=spec.v,x=v.vfx,R=(ab.aoe||5)+.8,ground=m.position.y,c=origin.clone();
+  effect(x,1.25,g=>{
+    const core=orb(g,0x6400ff);
+    let last=-1;
+    return k=>{
+      const s=smooth(k,0,.62),r=.8+(R*.62-.8)*s;
+      c.y=origin.y+s*.6;
+      core(c,r*(1-smooth(k,.84,1)),1+k*2.4);
+      if(k-last>.05&&k<.85){
+        last=k;
+        const a=k*61,edge=V(Math.cos(a),0,Math.sin(a)).multiplyScalar(R*s+.6);
+        x.bolt(c,c.clone().add(edge).setY(ground+.2+(k*37%1)*2.4),0xe3aaff,.24,{jag:.5});
+        x.burst(m.position.clone().add(edge),10,{col:0x443653,speed:4,g:7,life:.8,size:.16});
+      }
+    };
+  });
+  spec.light(origin,0x7213ff,1.5,1.3);
+  await v.wait(.55);
+  v.shake(.45);
+  x.glow(c,R*1.7,0xd469ff,.6,OVER);
+  x.ring?.(m.position,.6,R+.6,0xb050ff,.6);
+  x.burst(origin,84,{col:0xce89ff,speed:9,g:2,life:.8,size:.1});
+  await v.wait(.12);
+}
 export async function technique(spec,m,ab,id,at){
-  const v=spec.v,x=v.vfx,purple=id==='k_hollow_purple';
-  const f=at.clone().sub(m.position).setY(0).normalize();
+  const v=spec.v,x=v.vfx,purple=PURPLE.includes(id);
+  const f=at.clone().sub(m.position).setY(0);
+  if(f.lengthSq()<.01){const yaw=m.userData.yawT??m.rotation.y;f.set(Math.sin(yaw),0,Math.cos(yaw));}
+  f.normalize();
   const origin=v.chest(m).addScaledVector(f,.68);
   origin.y+=.24;
   const target=at.clone();target.y+=1;
@@ -165,11 +199,12 @@ export async function technique(spec,m,ab,id,at){
     };
   });
   await v.wait(.59);
-  x.glow(origin,4,0xffbaff,.29);
+  x.glow(origin,4,0xffbaff,.29,OVER);
   spec.light(origin,0x7213ff,1.2,1.1);
   v.shake(.12);
   await v.wait(.56);
   v.sfx('release',{dtype:ab.dtype},m);
+  if(!ab.line)return burst(spec,m,ab,origin); // Unrestricted Purple: not thrown, let go of
   const end=origin.clone().addScaledVector(f,ab.line-.68);
   end.y=target.y;
   effect(x,.92,g=>{
@@ -180,7 +215,7 @@ export async function technique(spec,m,ab,id,at){
       core(p,(.79+.48*k)*(1-smooth(k,.85,1)),2+k*3);
       if(k-last>.045){
         last=k;
-        x.glow(p,3,0x5600ff,.44);
+        x.glow(p,3,0x5600ff,.44,OVER);
         x.bolt(p,p.clone().add(V(Math.sin(k*75),Math.cos(k*46),Math.sin(k*57)).multiplyScalar(1.7)),0xe3aaff,.21,{jag:.45});
         x.burst(p.clone().setY(at.y),9,{col:0x443653,speed:4,g:7,life:.7,size:.14});
       }
@@ -188,6 +223,6 @@ export async function technique(spec,m,ab,id,at){
   });
   await v.wait(.92*Math.min(1,origin.distanceTo(target)/origin.distanceTo(end)));
   v.shake(.38);
-  x.glow(target,5,0xd469ff,.52);
+  x.glow(target,5,0xd469ff,.52,OVER);
   x.burst(target,72,{col:0xce89ff,speed:6,g:3,life:.7,size:.09});
 }

@@ -11,7 +11,7 @@ import { TOMB_KITS, TOMB_SUMMONS } from './tombkits.js';
 // model: a preset name from render/models.js. loot: [[itemId, chance, min, max]]. coin: [min,max] copper.
 
 export const MONSTERS = {
-  jj_general: { name: "Mahoraga", lvl: 65, model: "jj_general", tags: ["spirit"], hp: 2, atk: 1.4, def: 1.2, move: 5, abilities: ["attack","brutal_swing","regen_troll"], loot: [] },
+  jj_general: { name: "Mahoraga", lvl: 65, model: "jj_general", tags: ["spirit"], hp: 2, atk: 1.4, def: 1.2, move: 5, abilities: ["attack","brutal_swing","regen_troll"], art: { adapt: 0.08 }, loot: [] },
   jj_agito: { name: "Agito", lvl: 55, model: "jj_agito", tags: ["spirit"], hp: 1.4, atk: 1.1, def: 1, move: 6, abilities: ["attack","thunderball","regen_troll"], loot: [] },
   // --- Beasts ---
   wolf: { name: 'Grey Wolf', lvl: 2, model: 'wolf', tags: ['beast'], hp: 0.8, atk: 0.85, def: 0.6, eva: 8, move: 6, abilities: ['bite', 'howl'], loot: [['wolf_pelt', 0.8, 1, 1], ['raw_meat', 0.7, 1, 2]], coin: [0, 0], dtype: 'pierce' },

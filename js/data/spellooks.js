@@ -44,9 +44,17 @@ export const EL = {
   ki: { a: 0x6ae8ff, b: 0xf0feff, c: 0x124a5a, s: [0xa0f0ff, 0x60c0e0, 0xffffff] },
   gold: { a: 0xffb83a, b: 0xfff0c0, c: 0x5a3a0a, s: [0xe8a83a, 0xc08020, 0xfff0c0] },
   trick: { a: 0xf06ad8, b: 0xffe0fa, c: 0x24204a, s: [0xffffff, 0xd42a45, 0x1e2260] },
+  // cursed energy and techniques (data/kits/guest_gojo.js, guest_sukuna.js): Blue, Red, the two together, the Void, and Sukuna's own
+  lapse: { a: 0x1a5cff, b: 0xbfe0ff, c: 0x04123e, s: [0x3a78ff, 0x9cc4ff, 0x16308a] },
+  reversal: { a: 0xff0a28, b: 0xff8a96, c: 0x3c0208, s: [0xff3a3a, 0xc00a1a, 0xffb0a0] },
+  hollow: { a: 0x9a24ff, b: 0xf0c8ff, c: 0x1c0440, s: [0xb050ff, 0x6a10d8, 0xf4dcff] },
+  void: { a: 0x7ea2ff, b: 0xffffff, c: 0x05030f, s: [0xe8f0ff, 0x5a6ad8, 0x141030] },
+  curse: { a: 0xd8102e, b: 0xff7a80, c: 0x120204, s: [0x2a0508, 0x0c0204, 0xe0324a] },
 };
 const DTYPE = { fire: 'fire', cold: 'cold', lightning: 'lightning', holy: 'holy', negative: 'negative', arcane: 'arcane', acid: 'acid', poison: 'poison', sonic: 'sonic', slash: 'steel', pierce: 'steel', blunt: 'earth', true: 'star' };
 const SCHOOL = { arcane: 'arcane', divine: 'holy', worship: 'holy', nature: 'nature', necro: 'negative', song: 'sonic', spirit: 'spirit', ki: 'ki', alchemy: 'acid', trick: 'trick', martial: 'steel', monster: 'blood', racial: 'gold' };
+// a sorcerer's cursed energy draws no letters and no stars on the ground: it only burns there (render/forms.js 'cursed')
+const CURSED = /^g[baw]_((gojo|sukuna)_|six_|curse_sorcerer|infinity|reversal_red|lapse_blue|hollow_purple|cleave|dismantle|ten_shadows|mahoraga|world_cutting)/;
 const CIRCLE = { arcane: 'arcane', divine: 'holy', worship: 'holy', nature: 'nature', necro: 'dark', song: 'song', spirit: 'spirit', trick: 'trick' };
 
 // ------------------------------------------------------------------------------------- the famous ones, by hand
@@ -206,7 +214,7 @@ function make(id, A) {
   const by = SIGN[id] || SIGN[A.pawOf] || (A.fx && S(...A.fx)), s = id.toLowerCase(), hits = typeof A.hits === 'number' ? A.hits : 1;
   const magic = !!A.tier || ['spell', 'debuff', 'heal', 'summon', 'buff', 'utility'].includes(A.kind);
   let el = by?.el || elementOf(s, A);
-  const circle = magic && CIRCLE[A.school] ? (el === 'blood' ? 'blood' : A.worship === 'chant' ? 'song' : CIRCLE[A.school]) : null;
+  const circle = magic && CURSED.test(A.by || '') ? 'cursed' : magic && CIRCLE[A.school] ? (el === 'blood' ? 'blood' : A.worship === 'chant' ? 'song' : CIRCLE[A.school]) : null;
   let form = by?.form || formOf(s, A, el, hits);
   const own = !by && form === 'orb' && el === 'arcane' && BY_CLASS[A.by];
   if (own) { const [f, e] = own[seedOf(s) % own.length]; form = f; el = e || el; }

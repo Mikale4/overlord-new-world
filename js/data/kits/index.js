@@ -1,4 +1,3 @@
-import jujutsu from './guest_jujutsu.js';
 // Every file of advancement and awakening kits (one to a job, one to a pair of races).
 import martial from './martial.js';
 import ranger from './ranger.js';
@@ -26,5 +25,7 @@ import guestRudeus from './guest_rudeus.js';
 import guestTrapTrick from './guest_trap_trick.js';
 import guestRimuru from './guest_rimuru.js';
 import guestHellsing from './guest_hellsing.js';
+import guestGojo from './guest_gojo.js';
+import guestSukuna from './guest_sukuna.js';
 
-export const KIT_TEXTS = [martial, ranger, knight, warrior, swordsman, lancer, thief, arcane, black, red, cleric, druid, seer, bard, alchemist, engineer, folk, beastfolk, bloodless, unearthly, oldfolk, guestFrieren, guestRudeus, guestTrapTrick, guestRimuru, guestHellsing, jujutsu];
+export const KIT_TEXTS = [martial, ranger, knight, warrior, swordsman, lancer, thief, arcane, black, red, cleric, druid, seer, bard, alchemist, engineer, folk, beastfolk, bloodless, unearthly, oldfolk, guestFrieren, guestRudeus, guestTrapTrick, guestRimuru, guestHellsing, guestGojo, guestSukuna];

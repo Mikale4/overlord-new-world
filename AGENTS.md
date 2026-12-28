@@ -127,6 +127,25 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Audit of Astra's Gojo and Sukuna (#452).** The owner's "Astra pushed Gojo and Sukuna from JJK to main. You know the
+  drill. Do audits on them. Make sure everything works and looks good." Astra's design stands: the twenty classes, their
+  ids, what opens what, two personal true awakenings, the two domains, the two super-tier pairs. What changed:
+  - **Skills.** All twenty classes shared sixteen filler skills under different names. Each has a kit of its own now
+    (js/data/kits/guest_gojo.js, guest_sukuna.js, in the kit language), and a description that says what it does.
+    `sorcererSkills` (js/rpg/guests.js) turns a filler id in a save into what stands in the same place of the same three.
+    Checked one-on-one at 100 against the other guests: neither is weaker than he was.
+  - **An engine fault found on the way:** a heal that promised more in some case never gave it (Hellsing's Up Off the
+    Slab and Drinks the Bad Night too). `knHealMult`, js/rpg/knacks.js.
+  - **Looks** (js/render/jujutsu.js): faces, hair and cloak redrawn; Mahoraga and Agito are bodies of their own, and
+    Mahoraga adapts (`art.adapt`, js/data/monsters.js) with a wheel that turns. Lapse, reversal, hollow, void and curse are
+    elements of their own (js/data/spellooks.js), `slash` a form of its own (js/game/spectacle.js).
+  - **Domains.** `BattleView.openWorld` plays the opening before the blow of the skill that opened it. The close look
+    finds a side nobody stands on (`openSide`), and leaves out whoever is still in the way until the curtain falls
+    (`Expansion.aside`). The three rounds are counted to the caster's turn (`jjTurn`).
+  - **The world.** Greetings, topics, battle and practice lines, joining a guild or lair, Mind Control, online locks and
+    snapshots, creation boxes for online worlds, and coming into saves and online worlds made before them
+    (`sorcerersOnline`, js/sim/jujutsu.js; `noSorcerer` and `guest.<id>.out` hold a no).
+  - The battle rules changed, so the online version is `onw-coop-17`. tests/jujutsu.test.mjs.
 - **Three Legendary shields and a World shield (#448).** The last part of the owner's "yes, build all three plus the new
   shields" (#446, #447): the best shield was a Rare one, so a hand given to it lost 99 fights in 100. js/data/shieldlegends.js
   holds the four (The Innkeeper's Table, Keep Off the Roses, A Piece of the Hill, Hearthwall), their power, shops, drops, the

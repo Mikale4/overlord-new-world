@@ -27,7 +27,7 @@
 import { modsText } from './raceclass.js';
 import { slug } from './slug.js';
 import { TREACHERY, PURGATORY_MONSTERS } from './hellsing.js';
-import { isKnack, readKnack, knackText, knackWorth, STATUS_SAY, CALL_OUT } from './knacks.js';
+import { isKnack, readKnack, knackText, knackWorth, STATUS_SAY, CALL_OUT, NAMED, CALLED_TOO } from './knacks.js';
 
 const DT = ['fire', 'cold', 'lightning', 'acid', 'holy', 'negative', 'arcane', 'poison', 'pierce', 'blunt', 'slash', 'sonic', 'weapon'];
 const KIND = { m: 'melee', r: 'ranged', s: 'spell', h: 'heal', b: 'buff', p: 'buff', a: 'buff', d: 'debuff', u: 'summon', g: 'buff', P: 'passive' };
@@ -146,6 +146,7 @@ const TURNS = (n) => (n >= 90 ? 'for the rest of the battle' : `for ${n} turn${n
 // what a summon is called, one or many: 'a wolf', '3 lizardmen', 'Old Grey Mother'
 const PROPER = new Set(['biscuit', 'number nine', 'colossus']);
 const called = ({ id, n, name }) => {
+  if (NAMED[id]) return NAMED[id];
   const w = name || id.replace(/_/g, ' ');
   if (n > 1) return `${n} ${/is$/.test(w) ? `${w}es` : /s$/.test(w) ? w : /man$/.test(w) ? w.replace(/man$/, 'men') : /f$/.test(w) ? w.replace(/f$/, 'ves') : /(ch|sh|x)$/.test(w) ? `${w}es` : `${w}s`}`;
   if (PROPER.has(w)) return w === 'colossus' ? 'a colossus' : w.replace(/\b[a-z]/g, (c) => c.toUpperCase());
@@ -220,7 +221,7 @@ export function skillLines(A, N = null) {
     else out.push(`${w} health: ${sum()}${P}.`);
   }
   if (A.revive) out.push(`Bring back a fallen friend with ${pc(A.revive)} of their health.`);
-  if (A.kind === 'summon') out.push(`Summons ${called(A.summon)} to fight for you ${TURNS(A.summon.turns)}.${PURGATORY_MONSTERS[A.summon.id] ? ` Treacherous: it goes for your foes first, but on a turn when it can reach none of them there is a ${pc(TREACHERY)} chance that it goes for whoever stands nearest, friend or foe.` : ''}`);
+  if (A.kind === 'summon') out.push(`Summons ${called(A.summon)} to fight for you ${TURNS(A.summon.turns)}.${PURGATORY_MONSTERS[A.summon.id] ? ` Treacherous: it goes for your foes first, but on a turn when it can reach none of them there is a ${pc(TREACHERY)} chance that it goes for whoever stands nearest, friend or foe.` : ''}${CALLED_TOO[A.summon.id] ? ` ${CALLED_TOO[A.summon.id]}` : ''}`);
   if (A.luck) out.push(`Luck decides its strength: from ×${A.luck[0]} to ×${A.luck[1]}.`);
   if (A.ignoreDef) out.push(`Ignores ${pc(A.ignoreDef)} of their defence.`); if (A.ignoreMdef) out.push(`Ignores ${pc(A.ignoreMdef)} of their magic defence.`);
   if (A.critBonus) out.push(`+${A.critBonus}% critical-hit chance.`); if (A.acc) out.push(`${A.acc > 0 ? '+' : '−'}${Math.abs(A.acc)} accuracy.`); if (A.sure) out.push('Never misses.');
@@ -230,10 +231,12 @@ export function skillLines(A, N = null) {
   if (A.perIll) out.push(`+${pc(A.perIll)} damage for each debuff on them.`); if (A.burst) out.push('Their poison, burns and bleeding do all the damage they have left at once.');
   if (A.bounce) out.push(`Leaps on to ${A.bounce} more foe${A.bounce > 1 ? 's' : ''} nearby.`); if (A.push) out.push(`Throws them back ${A.push} cell${A.push > 1 ? 's' : ''}.`); if (A.pull) out.push(`Drags them ${A.pull} cell${A.pull > 1 ? 's' : ''} toward you.`);
   if (A.lifesteal) out.push(`Heals you by ${pc(A.lifesteal)} of the damage.`); if (A.mpSteal) out.push(`Takes MP from them, ${pc(A.mpSteal)} of the damage.`);
-  if (A.delay) out.push('Their next turn comes later.'); if (A.dispel) out.push('Strips every buff from them.');
   // ills on the foe
   const bare = !A.power || A.kind === 'heal';
   let told = false;
+  const them = () => { const t = bare && !told ? who : 'them'; told = true; return t; }; // (a skill that does no damage has not yet said whom it is for)
+  if (A.delay) { const t = them(); out.push(`${t === 'them' ? 'Their next turn' : `The next turn of ${t}`} comes ${pc(A.delay)} later (half as much for a boss).`); }
+  if (A.dispel) out.push(`Strips every buff from ${them()}.`);
   const spot = A.kind === 'buff' && A.target === 'cell', own1 = A.kind === 'heal' && A.target === 'self';
   if (A.target === 'ally' || own1 || spot) { // (told together: all that lasts as long, in one sentence)
     const T = {}; for (const [id, , t, v] of A.status || []) if (id !== 'guarded') (T[t] ||= []).push([id, v]);
@@ -255,8 +258,8 @@ export function skillLines(A, N = null) {
   const gd = A.allies && (A.selfStatus || []).find(([id]) => id === 'guarded');
   if (gd) out.push(Object.keys(byT).length ? GUARDS(gd[2]) : GUARDS(gd[2]).replace('protect them', `protect ${A.everyone ? 'your whole side' : `every friend within ${A.aoe} cell${A.aoe > 1 ? 's' : ''}`}`));
   let said = lines.some(([t]) => t.includes(HIGHEST));
-  const foes = ['buff', 'heal', 'summon'].includes(A.kind) ? 'near' : A.aoe || A.cone || A.line || A.everyone || A.bounce ? 'area' : ''; // (whom 'the foe' means: data/knacks.js)
-  for (const K of A.kn || []) { const t = knackText(K, false, foes); out.push(t.includes(HIGHEST) ? t : said ? t.replace(/your highest power/g, 'that power') : named(t)); said ||= t.includes('your highest power'); }
+  const foes = A.kind === 'heal' ? (A.target === 'self' ? 'near' : 'mend') : ['buff', 'summon'].includes(A.kind) ? 'near' : A.aoe || A.cone || A.line || A.everyone || A.bounce ? 'area' : ''; // (whom 'the foe' means: data/knacks.js)
+  for (const K of A.kn || []) { const t = knackText(K, false, foes, A.kind === 'heal'); out.push(t.includes(HIGHEST) ? t : said ? t.replace(/your highest power/g, 'that power') : named(t)); said ||= t.includes('your highest power'); }
   if (A.cleanse) out.push(A.cleanse === 'all' || A.cleanse.length > 6 ? 'Every debuff is lifted.' : 'Poison, burns, bleeding, blindness and festering are cured.');
   if (A.again) out.push(`${A.kind === 'buff' && !told ? `A friend ${n > 1 ? `up to ${n} cells away` : 'beside you'} takes` : 'They take'} another turn at once.`); if (A.ground) out.push(`Leaves ${({ fire: 'fire', brambles: 'brambles', smoke: 'smoke', holy: 'holy ground', unholy: 'defiled ground', spirit: 'a spirit circle', bones: 'a wall of bones' })[A.ground[0]]} ${A.power || A.target !== 'cell' ? 'there' : `on a spot up to ${n} cells away`} ${TURNS(A.ground[1])} (${SPOIL[A.ground[0]]}).`);
   if (A.blink) out.push(`Move at once to a free cell up to ${A.blink} away.`); if (A.reveal) out.push('Reveals the hidden foes near you.'); if (A.draw) out.push(`You draw ${A.draw > 1 ? `${A.draw} cards` : 'a card'}.`); if (A.quick) out.push('It does not use up your action.'); if (A.still) out.push('You can use it only before you move.'); if (A.uses) out.push(A.uses > 1 ? `${A.uses} times a battle.` : 'Once a battle.');

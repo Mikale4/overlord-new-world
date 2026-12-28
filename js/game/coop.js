@@ -3,6 +3,7 @@ import { claimWorld, checkpoint } from './worldsession.js';
 import { member, resumeWorld } from './worldresume.js';
 import { servants, takeWorld } from './coopoff.js';
 import { hellsingOnline } from '../sim/hellsing.js';
+import { sorcerersOnline } from '../sim/jujutsu.js';
 // Co-op worlds: up to ten players in one world, each with their own character (docs/ONLINE.md).
 //
 // How it runs: the player who opens the world is its host. Their game runs the world as in solo (the clock, the
@@ -106,6 +107,7 @@ export class Coop {
     this.trap_trick = new CoopFrieren(g, this, 'trap_trick');
     this.rudeus = new CoopFrieren(g,this,'rudeus');
     this.hellsing = new CoopFrieren(g, this, 'hellsing');
+    this.gojo = new CoopFrieren(g, this, 'gojo'); this.sukuna = new CoopFrieren(g, this, 'sukuna');
     this.tempestIntro=new TempestIntro(g,this);
     this.greyratIntro=new TempestIntro(g,this,'rudeus',quagmire,meetRudeus,'metGreyrat');
     this.hunterIntro = new TempestIntro(g, this, 'hellsing', roadside, meetHellsing, 'metHellsing');
@@ -296,7 +298,7 @@ export class Coop {
     if (!member(W, me.key)) throw new Error('Join this world by invitation first.');
     this.reset();
     this.role = 'host'; this.meKey = me.key; this.meName = me.name; this.worldId = W.id;
-    this.frieren.snapshot(g.S); this.rimuru?.snapshot(g.S); this.trap_trick?.snapshot(g.S); this.rudeus?.snapshot(g.S); this.hellsing?.snapshot(g.S);
+    this.frieren.snapshot(g.S); this.rimuru?.snapshot(g.S); this.trap_trick?.snapshot(g.S); this.rudeus?.snapshot(g.S); this.hellsing?.snapshot(g.S); this.gojo?.snapshot(g.S); this.sukuna?.snapshot(g.S);
     this.conns = new Map();
     const own = W.code && L.validCode(W.code), code = own ? W.code : L.makeCode();
     let h;
@@ -319,6 +321,7 @@ export class Coop {
     if (!session) { delete W.off; g.ui.toast?.("Local world. Progress only syncs while connected.", 6000); }
     else this.noteWorld(); // (on your account's list of shared worlds, for your other devices: game/worldindex.js)
     hellsingOnline(g.S, W.founder === me.key); // (a world made before him: sim/hellsing.js)
+    sorcerersOnline(g.S, W.founder === me.key); // (and before Gojo and Sukuna: sim/jujutsu.js)
     this.ready = true;
     if (session) {
       this.stopPublishing();
@@ -510,7 +513,7 @@ export class Coop {
     if (m.t === 'avs') { this.clock(m.time); this.gotAvatars(m.list); return; }
     if (m.t === 'tk') { this.clock(m.time); return; }
     if (m.t === 'ws' && m.d) { this.take(m.d); return; }
-    if (m.t === 'reworld') { this.clock(m.time, true); CS.applyWhole(g.S, m.share); this.frieren.reconcile(g.S); this.rimuru?.reconcile(g.S); this.trap_trick?.reconcile(g.S); this.rudeus?.reconcile(g.S); this.hellsing?.reconcile(g.S); g.coopRebuild(); this.base = CS.index(g.S, this.edits()); return; }
+    if (m.t === 'reworld') { this.clock(m.time, true); CS.applyWhole(g.S, m.share); this.frieren.reconcile(g.S); this.rimuru?.reconcile(g.S); this.trap_trick?.reconcile(g.S); this.rudeus?.reconcile(g.S); this.hellsing?.reconcile(g.S); this.gojo?.reconcile(g.S); this.sukuna?.reconcile(g.S); g.coopRebuild(); this.base = CS.index(g.S, this.edits()); return; }
     if (m.t === 'chat') { this.chatLine(m.c); return; }
     if (m.t === 'from' && m.m) { this.got(m.from, m.m); return; }
     if (m.t === 'left') { this.emit('left', m.key); return; }
@@ -603,7 +606,7 @@ export class Coop {
     S.coop = { ...(S.coop || {}), id: W.id, name: W.name, founder: W.founder, persistent: !!W.persistent, members: W.members, code: W.code };
     const lost = takeWorld(S, () => { CS.applyWhole(S, m.share); S.t = m.time; });
     delete S.coop.off; // (the world is this session's from here on)
-    this.frieren.reconcile(S); this.rimuru?.reconcile(S); this.trap_trick?.reconcile(S); this.rudeus?.reconcile(S); this.hellsing?.reconcile(S);
+    this.frieren.reconcile(S); this.rimuru?.reconcile(S); this.trap_trick?.reconcile(S); this.rudeus?.reconcile(S); this.hellsing?.reconcile(S); this.gojo?.reconcile(S); this.sukuna?.reconcile(S);
     S.t = m.time; this.clock(m.time, true);
     S.lastHour = Math.floor((S.t % 86400) / 3600); // (the hours you were away are not each made up)
     S.lastDay = Math.floor(S.t / 86400);
@@ -772,7 +775,7 @@ export class Coop {
     for (const [k, v] of Object.entries({ ...S.flags, ...ownedFlags(S) })) if (v && CS.BUILT_FLAG.test(k)) mine[k] = v;
     if (S.house) mine['house.' + S.house] = 1; // the house you bought: nobody else can buy it (Game.premisesOwner)
     (S.coopBuilt ||= {})[this.meKey] = mine;
-    this.frieren.snapshot(S); this.rimuru?.snapshot(S); this.trap_trick?.snapshot(S); this.rudeus?.snapshot(S); this.hellsing?.snapshot(S);
+    this.frieren.snapshot(S); this.rimuru?.snapshot(S); this.trap_trick?.snapshot(S); this.rudeus?.snapshot(S); this.hellsing?.snapshot(S); this.gojo?.snapshot(S); this.sukuna?.snapshot(S);
     const cur = CS.index(S, this.edits()), d = CS.diff(this.base, cur);
     this.base = cur;
     if (!d) return;

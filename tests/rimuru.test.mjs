@@ -138,13 +138,14 @@ test('synthesis: each stage brings its band (Black Hole at 75), analyses fuse th
 // The owner's rule: "Sword weapons, when equipped with Rimuru, use the intelligence stat instead of any other stat".
 test('swords in his hands use Intelligence, and auto-equip keeps a sword there, but never makes him weaker for one',async()=>{
   const {ITEMS}=await import('../js/data/items.js');
-  const AG=await import('../js/rpg/autogear.js');
+  const AG=await import('../js/rpg/autogear.js'),{bothArms}=await import('../js/data/twohands.js');
   const grown=(lvl)=>{const c=spawnRimuru(world()).traveler;const at=[1,5,15,30,50,75,100];while(CH.totalLevel(c)<lvl){const n=CH.totalLevel(c)+1;assert.ok(CH.addClassLevel(c,'tempest_'+at.findLast(l=>n>=l),true));}return c;};
   const c=grown(40),other=CH.newCharacter({id:'player',name:'P',race:'human',sex:'m',cls:'fighter'});
   const swing=(who,id,attr,n)=>CH.derived({...who,equip:{...who.equip,main:id,off:null},attrs:{...who.attrs,[attr]:who.attrs[attr]+n}});
   for(const id of Object.keys(ITEMS).filter(i=>ITEMS[i].weapon?.sword)){
     const base=swing(c,id,'str',0),int=swing(c,id,'int',10);
-    assert.equal(int.atkFlat-base.atkFlat,5,id);assert.ok(Math.abs(int.acc-base.acc-10)<1e-9,id);
+    assert.equal(int.atkFlat-base.atkFlat,bothArms(ITEMS[id].weapon)?10:5,id); // (a two-handed one has both arms behind it)
+    assert.ok(Math.abs(int.acc-base.acc-10)<1e-9,id);
     for(const a of ['str','dex','wis']){assert.equal(swing(c,id,a,10).atkFlat,base.atkFlat,id+a);assert.equal(swing(c,id,a,10).acc,base.acc,id+a);}
     assert.ok(base.prof,id+' trained');
     const use=(who)=>CH.itemStats(ITEMS[id],1,who).find(r=>r.label==='Damage uses').value;

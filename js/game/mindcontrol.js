@@ -19,7 +19,7 @@ import { DAY, dayOf } from '../sim/time.js';
 // The Tomb's people who also live out in the world, by their record there. (Nabe is Narberal Gamma; Momon is Ainz.)
 const IN_TOMB = { sebas: 'sebas', lupusregina: 'lupusregina', nabe: 'narberal', ainz: 'ainz', momon: 'ainz' };
 const RECORD = { narberal: 'nabe', sebas: 'sebas', lupusregina: 'lupusregina' };
-const GUESTS = ['rimuru', 'frieren', 'trap_trick', 'rudeus', 'hellsing'];
+const GUESTS = ['rimuru', 'frieren', 'trap_trick', 'rudeus', 'hellsing', 'gojo', 'sukuna'];
 // who fights as a kind of monster rather than as a person of their job
 const AS_KIND = { undead_guard: ['death_knight', 35] };
 

@@ -1066,14 +1066,11 @@ export class BattleView {
       case 'ramp': this.sfx('alert'); this.banner(`All damage +${e.pct}%`, 'The fight drags on', 'ramp'); this.renderUI(); await this.wait(0.5); break;
       // a guardian's own words, and the turns of its fight (rpg/bossrules.js)
       case 'say': if (m) this.speak(m, e.line); await this.wait(0.35); break;
-      case 'phase': if (e.dom === 'open') {
-        const D = this.worlds[e.world] || this.wonder;
-        if (this.domain !== D && this.domain.on) await this.domain.close(); // (one world gives way to the other)
-        this.domain = D; this.sfx('alert'); if (await D.open(e.uid)) { this.syncGround(); break; } }
+      case 'phase': if (e.shown || (e.dom === 'open' && await this.openWorld(e))) break;
         this.sfx('alert'); this.banner(e.title, e.sub || '', 'turn'); this.syncGround(); await this.wait(0.45); break;
       case 'react': await this.onReact(e, m); break;
       case 'arc': { const from = this.models.get(e.from); if (m && from) { this.sfx('hit', { dtype: 'lightning' }, m); this.vfx.bolt(this.chest(from), this.chest(m), ELEM.lightning, 0.3); this.callout(m, 'Shock', 'react'); } await this.wait(0.1); break; }
-      case 'ground': if (e.dom === 'close' && this.domain === (this.worlds[e.world] || this.wonder)) await this.domain.close(); this.syncGround(); break;
+      case 'ground': if (e.dom === 'close' && !e.shown && this.domain === (this.worlds[e.world] || this.wonder)) await this.domain.close(); this.syncGround(); break;
       case 'end': await this.settle(); break;
       default: break;
     }
@@ -1161,6 +1158,16 @@ export class BattleView {
     const c = a.clone().add(b).multiplyScalar(0.5);
     this.shot = { center: c, dist: Math.max(6.5, Math.min(this.camDist, a.distanceTo(b) * 1.3 + 5.5)), until: this.clock + hold };
   }
+  // Somebody's world opens over the field (game/domain.js and what is made after it); one gives way to the other. False
+  // where the scene is not shown (Settings, or a fight being skipped): the banner says it then.
+  async openWorld(e) {
+    const D = this.worlds[e.world] || this.wonder;
+    if (this.domain !== D && this.domain.on) await this.domain.close();
+    this.domain = D; this.sfx('alert');
+    if (!(await D.open(e.uid, e.title))) return false;
+    this.syncGround();
+    return true;
+  }
   async playAct(e, events, i, prev = null) {
     const u = this.unit(e.uid), m = this.models.get(e.uid);
     if (!m || !u) return;
@@ -1174,7 +1181,11 @@ export class BattleView {
     this.frameShot(m.position, tp);
     if (e.gather) return this.superBeginAct(e, m, tm, tp, ab); // the circles go up; it goes off later
     // a clutch moment, or a great skill: the camera comes down close for it (game/battlecine.js)
-    const moment = this.cine.plan(e, out);
+    // (a domain expansion that strikes everyone in it: the world opens first, and the blows fall inside it, with no second
+    // scene for the skill's name)
+    const dom = ab.domain && out.find((x) => x.type === 'phase' && x.dom === 'open' && !x.shown);
+    if (dom && await this.openWorld(dom)) { dom.shown = true; for (const x of out.slice(0, out.indexOf(dom))) if (x.dom === 'close') x.shown = true; } // (what stood there before is gone with it)
+    const moment = dom?.shown ? null : this.cine.plan(e, out);
     if (moment && this.cine.shot?.kind === 'big') { if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z); const own = tm === m || ab.target === 'self'; await (this.spec.on() ? this.spec.gather(u, m, e.ability, ab, own) : this.gatherFx(u, m, ab, own)); this.cine.release(); }
     if (e.react) this.callout(m, e.react === 'zoc' ? 'Free strike' : e.react === 'counter' ? 'Counter' : e.react === 'ward' ? 'Kept off' : 'Overwatch', 'react');
     if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z);

@@ -48,7 +48,9 @@ const ofAll = (w, mine, theirs) => (w === '&' ? theirs : `${WHO[w][1]} ${mine}`)
 const kind = (d) => { const k = HARM[d] ?? d; return k ? `${k} ` : ''; };
 const GROW = { atk: 'damage', def: 'defence', mdef: 'magic defence', crit: 'critical-hit chance', acc: 'accuracy', eva: 'evasion', pow: 'Spell, Nature and Healing power', move: 'stride' };
 const GROUND = { fire: 'fire', brambles: 'brambles', smoke: 'smoke', holy: 'holy ground', unholy: 'defiled ground' };
-const name = (id) => (id.startsWith('purgatory_') ? 'treacherous ' : '') + id.replace(/_/g, ' '); // (data/hellsing.js: with no foe in reach it may turn on anyone)
+export const NAMED = { jj_general: 'Mahoraga', jj_agito: 'Agito' }; // summons that go by a name of their own
+export const CALLED_TOO = { jj_general: 'Every time a kind of damage hurts Mahoraga, that kind does 8% less to it from then on, up to 40% less.' }; // and what is worth knowing of them
+const name = (id) => NAMED[id] || (id.startsWith('purgatory_') ? 'treacherous ' : '') + id.replace(/_/g, ' '); // (data/hellsing.js: with no foe in reach it may turn on anyone)
 // word: [how it reads (w: the letter before it, n: its number, a, b: what follows the colons), about what one is worth in turns of fighting]
 export const EFFECTS = {
   hp: [(w, n) => (w ? `${WHO[w][0]} get${w === '~' ? 's' : ''} back ${n}% of ${w === '~' ? 'their' : 'their'} health` : `you get back ${n}% of your health`), 0.05],
@@ -112,11 +114,13 @@ export const nearFoe = (K, passive) => (passive ? !WHEN[K.on][2] || WHEN[K.on][2
 // Two things for the same people are one sentence: 'friends within 3 cells get Haste for 1 turn and take half damage...',
 // not 'friends within 3 cells get ... and friends within 3 cells take ...'.
 const joined = (l) => { let was = ''; return list(l.map((t) => { const m = t.match(/^(friends within 3 cells|that friend|every foe within \d cells of you|you get back) /)?.[1] || ''; const same = m && m === was; was = m; return same ? t.slice(m.length + 1) : t; })); };
-export function knackText(K, passive, who = '') {
-  const T = (passive ? WHEN : IF)[K.on], w = typeof T[0] === 'function' ? T[0](K.n) : T[0], odds = K.ch ? ` (${pc(K.ch)} chance)` : '';
-  const list = joined, near = who === 'near' || nearFoe(K, passive), fell = ['kill', 'foefall'].includes(K.on);
+// a heal has no foe before it: what its cases say of whom it mends
+const FRIEND = { full: 'if that friend is at full health', half: 'if that friend is under half health', ill: 'if that friend has a debuff', clean: 'if that friend has no debuff' };
+export function knackText(K, passive, who = '', heals = false) {
+  const T = (passive ? WHEN : IF)[K.on], w = (who === 'mend' && FRIEND[K.on]) || (typeof T[0] === 'function' ? T[0](K.n) : T[0]), odds = K.ch ? ` (${pc(K.ch)} chance)` : '';
+  const list = joined, near = who === 'near' || who === 'mend' || nearFoe(K, passive), fell = ['kill', 'foefall'].includes(K.on);
   const what = near ? nearest(list(K.do.map(whatText)), fell) : list(K.do.map(who === 'area' ? each : whatText));
-  const s = `${w ? `${w}${odds}, ` : ''}${what}${K.most ? ` (${TIMES[K.most] || `${K.most} times`} a ${K.round ? 'round' : 'battle'})` : ''}`;
+  const s = `${w ? `${w}${odds}, ` : ''}${heals ? what.replace(/^it hits (\d+%) harder/, 'it heals $1 more') : what}${K.most ? ` (${TIMES[K.most] || `${K.most} times`} a ${K.round ? 'round' : 'battle'})` : ''}`;
   return passive ? s : `${s[0].toUpperCase()}${s.slice(1)}.`;
 }
 // about what one is worth, in turns of fighting: the AI's guess, and what a skill costs for it

@@ -205,6 +205,12 @@ export const Knacks = {
     if (u.knNext) add(u.knNext, 'Made ready');
     for (const K of ab.kn || []) for (const D of K.do) if (D.e === 'x' && this.knIf(u, t, K.on, this.knNow?.u === u && this.knNow.hid)) add(D.n - 1, SHORT[K.on] || 'The right moment');
   },
+  // ... and to a heal by the same cases of its own ('if you are under half health, it heals 40% more'): combat.js resolveOn, forecast
+  knHealMult(u, t, ab) {
+    let m = 1;
+    for (const K of ab.kn || []) for (const D of K.do) if (D.e === 'x' && this.knIf(u, t, K.on, this.knNow?.u === u && this.knNow.hid)) m += D.n - 1;
+    return m;
+  },
   // combat.js damage: t has been hurt by src
   knHurt(t, src, o, amount) {
     if (!this.kn || o.dot || amount <= 0) return;

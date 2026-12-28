@@ -1,7 +1,7 @@
 // The same lifted board and camera lifecycle as Wonderland. Only the scenery
 // moves: grid heights, cover and unit positions remain those of the encounter.
 import { THREE as T } from '../render/renderer.js';
-import { WonderDomain, boardOf, around, LIFT } from './domain.js';
+import { WonderDomain, boardOf, around, openSide, LIFT } from './domain.js';
 import { playAction } from '../render/models.js';
 
 const common = `
@@ -121,30 +121,50 @@ export class Expansion extends WonderDomain {
       await this.sweep(1,0,.64);
     }finally{this.clearCurtain();}
   }
-  async open(uid){
+  // Whoever stands in the way of the close look is left out of the picture until the curtain is across it.
+  aside(m,eye){
+    const v=this.v,a=m.position,out=[];
+    for(const o of v.models.values()){
+      if(o===m||!o.visible)continue;
+      const r=.55*Math.max(1,(o.userData.height||1.7)/1.7), near=[0,.5,1].some(k=>{
+        const e=eye(k),dx=e.x-a.x,dz=e.z-a.z,l=dx*dx+dz*dz||1,t=Math.max(.2,Math.min(1.25,((o.position.x-a.x)*dx+(o.position.z-a.z)*dz)/l));
+        return Math.hypot(a.x+dx*t-o.position.x,a.z+dz*t-o.position.z)<r;
+      });
+      if(near){o.visible=false;out.push(o);}
+    }
+    return ()=>{for(const o of out)o.visible=!o.userData.stowed;out.length=0;};
+  }
+  async open(uid,title){
     const v=this.v,b=v.b,m=v.models.get(uid),show=v.cine.on();
     if(!b||!this.full()||v.skip)return false;
+    if(this.on)this.leave(); // (the same world opened again)
+    let back=()=>{};
     if(show&&m){
       playAction(m,'cast',1.35);
-      v.cine.scene({hard:true,dur:1.3,fov:39,eye:k=>around(m,3.1-2.1*k,.58-.78*k,1.18+.27*k),look:()=>around(m,0,0,1.42)},uid);
+      const side=openSide(v,m,3.1,.4), eye=k=>around(m,3.1-2.1*k,side+.4-.6*k,1.18+.27*k);
+      back=this.aside(m,eye);
+      v.cine.scene({hard:true,dur:1.3,fov:39,eye,look:()=>around(m,0,0,1.42)},uid);
       await v.wait(.78*v.cine.sc());
     }
-    if(v.b!==b)return false;
-    await this.change(()=>{
-      this.enter();
+    if(v.b!==b){back();return false;}
+    try{await this.change(()=>{
+      back();this.enter();
       if(show)v.cine.scene(this.revealShot(),null);
       v.sfx('summon',{},m);
-    });
+    });}finally{back();}
     if(v.b!==b)return false;
-    v.banner(this.world==='void'?'Unlimited Void':'Malevolent Shrine','Domain Expansion','title');
+    v.banner(title||(this.world==='void'?'Unlimited Void':'Malevolent Shrine'),'Domain Expansion','title');
     if(show){await v.wait(2.45*v.cine.sc());v.cine.cut();}
     return true;
   }
   revealShot(){
     const c=this.board.position,R=this.radius,red=this.world==='shrine';
     const at=(x,y,z)=>new T.Vector3(c.x+x,c.y+y,c.z+z);
-    return {hard:true,dur:3,fov:red?58:68,
-      eye:k=>at(Math.sin(k*3.14)*(red?-.42:.57)*R,1.25+R*k*k*.91,R*(.28+k*1.03)),
+    // (it starts low among them: from wherever along that line nobody is standing)
+    const free=x=>Math.min(9,...[...this.v.models.values()].map(o=>Math.hypot(c.x+x-o.position.x,c.z+R*.28-o.position.z)));
+    const x0=[0,.12,-.12,.24,-.24,.36,-.36].map(x=>x*R).reduce((b,x)=>free(x)>Math.min(1.6,free(b))+.05?x:b,0);
+    return {hard:true,dur:3,fov:(red?58:68)*(this.v.r.camera.aspect<1?1.36:1), // (a phone held upright: wide enough for what is at the back)
+      eye:k=>at(x0*(1-k)+Math.sin(k*3.14)*(red?-.42:.57)*R,1.25+R*k*k*.91,R*(.28+k*1.03)),
       look:k=>at(0,R*(.38-.31*k),-R*(1.-k))};
   }
   async close(){

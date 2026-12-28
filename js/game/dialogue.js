@@ -551,13 +551,23 @@ function tempestTalk(g,n,ent) {
 // Someone of the story who served you and was let go (sim/roamers.js): on the road now, with all they learned with you,
 // and willing to come back unless you parted badly (a gift mends that). What they say is this game's own.
 const ROAD_HELLO = {
-  gojo: ['"I was going to take the long way. You look like you know where the trouble is."', '"You still owe me an apology."'],
-  sukuna: ['"You have the nerve to approach me. Show me something worth cutting."', '"I remember you. Choose your next words carefully."'],
+  gojo: ['"There you are! I was going to take the long way. You look like you know where the trouble is."', '"You still owe me an apology. I\'m not cross. I\'m just going to mention it every time."'],
+  sukuna: ['"You again. You have the nerve to approach me. Show me something worth cutting."', '"I remember you. Choose your next words carefully."'],
   hamsuke: ['"Ah! It is you! I have been guarding the forest\'s edge all on my own, de gozaru."', '"Hmph. You sent me away, de gozaru. I have not forgotten."'],
   brain: ['"Still alive, then. So am I. The road\'s been good practice."', '"You\'ve a nerve, coming up to me after that."'],
   clementine: ['"Oh, look who it is~ Miss me?"', '"You. I\'m still deciding what to do about you."'],
   zenberu: ['"Ha! You! Come to fight me again?"', '"You threw me out. A warrior remembers that."'],
   gondo: ['"Oh, it\'s you. Still no luck with the runes, if you were wondering."', '"I\'ve nothing to say to you."'],
+};
+// Two of them come from a long way off and have never served you: what they say the first time you speak, and when they
+// agree to come along (the others above have been yours before).
+const FIRST_HELLO = {
+  gojo: 'A very tall man with a black band over his eyes is looking at a signpost, or at any rate has his face turned to it.\n\n"Hi!" he says, before you have opened your mouth. "Satoru Gojo. I teach. I seem to have got a bit lost, which is new. Is there anywhere round here that does sweets? And after that, is there anything really dangerous?"',
+  sukuna: 'The people here have left a good deal of room around this one. There are black lines on his face, and he watches you come the whole way without moving.\n\n"Brave," he says, "or stupid. I am Ryomen Sukuna. You will not have heard of me. It\'s the only thing about this place that I like."',
+};
+const JOIN_SAY = {
+  gojo: '"A field trip! Yes. Absolutely. You lead, I\'ll be at the back, being tall."',
+  sukuna: '"I shall come along, and see what comes at you. Do not mistake it for service."',
 };
 function roamerTalk(g, n, ent) {
   const S = g.S, c = n.traveler, sore = (n.aff || 0) < 0, opts = [];
@@ -566,20 +576,21 @@ function roamerTalk(g, n, ent) {
   if (!sore) {
     opts.push({ label: 'Travel with me', fn: () => {
       const err = g.recruit(n);
-      return { who: n.name, text: err || '"Lead on, then."', opts: [err ? back : bye('Set out')] };
+      return { who: n.name, text: err || JOIN_SAY[n.id] || '"Lead on, then."', opts: [err ? back : bye('Set out')] };
     } });
     // your guild or your lair, whichever you have (Game.guestJoin)
-    for (const w of [S.guild && 'guild', LR.holds(S) && 'lair'].filter(Boolean)) opts.push({ label: `Come back to my ${w}`, fn: () => {
+    for (const w of [S.guild && 'guild', LR.holds(S) && 'lair'].filter(Boolean)) opts.push({ label: `${JOIN_SAY[n.id] ? 'Join' : 'Come back to'} my ${w}`, fn: () => {
       const err = g.guestJoin(n.id, w);
-      return { who: n.name, text: err || `"Back to the ${w}, then. I know the way."`, opts: [err ? back : bye()] };
+      return { who: n.name, text: err || (JOIN_SAY[n.id] ? `"${n.id === 'gojo' ? `A ${w} of your own? I\'ll take the room with the best light.` : `Your ${w}. I\'ll look at it. If it\'s dull, I shall leave, through whichever wall is nearest.`}"` : `"Back to the ${w}, then. I know the way."`), opts: [err ? back : bye()] };
     } });
   }
   if (S.inv.some((s) => ITEMS[s.id] && ITEMS[s.id].type !== 'quest' && ITEMS[s.id].value > 0)) opts.push({ label: 'Offer a gift', fn: () => giftMenu(g, n, ent) });
   opts.push({ label: 'Any news?', fn: () => news(g, n, ent) });
   if (ent) opts.push(attackOpt(g, n, ent));
   opts.push(bye());
+  const T = (n.talk ||= {}), first = FIRST_HELLO[n.id] && !T.hailed && !sore; if (FIRST_HELLO[n.id]) T.hailed = true;
   const hello = ROAD_HELLO[n.id] || ['"Good to see you. The road\'s treated me well enough."', '"We parted on bad terms, you and I."'];
-  return { who: n.name, sub: withTrust(S, n, `${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)} · on the road`), text: sore ? `${hello[1]}\n\n(${n.name} thinks too little of you to come back. A gift might help.)` : hello[0], opts };
+  return { who: n.name, sub: withTrust(S, n, `${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)} · on the road`), text: sore ? `${hello[1]}\n\n(${n.name} thinks too little of you to come ${JOIN_SAY[n.id] ? 'with you' : 'back'}. A gift might help.)` : first ? FIRST_HELLO[n.id] : hello[0], opts };
 }
 
 // What a guest who teaches adds to a conversation of their own: their class, and someone's message for them.
@@ -1661,7 +1672,7 @@ function templateFor(n) {
   return ['bandit', Math.max(1, n.lvl || 1)];
 }
 export function npcEnemy(n, t = 0, S = null) {
-  if (n.traveler || (['frieren','rimuru','trap_trick','hellsing'].includes(n.id) && S?.companions?.[n.id])) {
+  if (n.traveler || (['frieren','rimuru','trap_trick','hellsing','gojo','sukuna'].includes(n.id) && S?.companions?.[n.id])) {
     const u = unitFromChar(n.traveler || S.companions[n.id],'enemy',{uid:n.id});
     u.npcRec=n; u.npcId=n.id;
     return u;
@@ -1858,7 +1869,7 @@ function companion(g, id) {
   const n = S.npcs[id];
   // someone you made, or of your guild or your lair, out with you: they have words for you too (the wordless, and guests with a
   // conversation of their own, aside)
-  const rec = recordOf(S, id), B = bondOf(S, rec), home = () => companion(g, id), GUEST = ['rudeus', 'rimuru', 'frieren', 'trap_trick', 'hellsing'].includes(id);
+  const rec = recordOf(S, id), B = bondOf(S, rec), home = () => companion(g, id), GUEST = ['rudeus', 'rimuru', 'frieren', 'trap_trick', 'hellsing', 'gojo', 'sukuna'].includes(id);
   const says = B && !GUEST && !rec.silent && !c.beast;
   return practised(g, rec, null, {
     who: c.name, sub: withTrust(S, n, `${RACES[c.race].name} · ${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)}${B?.made ? ` · ${B.by === 'you' ? 'Made by you' : `Made by ${B.by}`}` : ''}`),

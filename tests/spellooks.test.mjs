@@ -9,7 +9,7 @@ import { battleFxOptions } from '../js/game/battlecine.js';
 const src = readFileSync(new URL('../js/game/spectacle.js', import.meta.url), 'utf8');
 const has = (n) => new RegExp(`^  (async )?${n}\\(`, 'm').test(src);
 const active = Object.entries(ABILITIES).filter(([, a]) => a.kind !== 'passive');
-const KINDS = ['arcane', 'holy', 'nature', 'dark', 'song', 'spirit', 'trick', 'blood', null];
+const KINDS = ['arcane', 'holy', 'nature', 'dark', 'song', 'spirit', 'trick', 'blood', 'cursed', null];
 
 test('every active skill has a look that can be drawn', () => {
   const missing = [];

@@ -26,6 +26,21 @@ export function spawnSorcerer(S,id) {
     route:{x,z,stop,rest:6,queue:[]}};
 }
 
+// A shared world made before them: they come in when its founder opens it, as Hellsing does (sim/hellsing.js
+// hellsingOnline says why it is done there and not on loading). Whoever made a world without one of them has said no, and
+// a world that has had one keeps to what became of him.
+export const outFlag = (id) => `guest.${id}.out`;
+export function sorcerersOnline(S, founder) {
+  let n = 0;
+  for (const id of Object.keys(sorcerers)) {
+    if (!S?.npcs || S.npcs[id]) continue;
+    if (S.noSorcerer?.includes(id)) (S.flags ||= {})[outFlag(id)] = true;
+    if (!founder || S.flags?.[outFlag(id)]) continue;
+    spawnSorcerer(S, id); n++;
+  }
+  return n;
+}
+
 export function swapGuestOutfit(S,c) {
   const alternate = c.id === 'gojo' ? 'gojo_shinjuku' :
     c.id === 'sukuna' && !CH.heianForm(c) ? 'sukuna_battle' : null;

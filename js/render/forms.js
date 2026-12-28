@@ -67,6 +67,11 @@ function circleTex(kind, v) {
         () => { x.beginPath(); x.moveTo(0, -18); x.lineTo(12, 0); x.lineTo(0, 18); x.lineTo(-12, 0); x.fill(); }, () => { x.beginPath(); for (const [a, b] of [[0, -9], [-9, 3], [9, 3]]) { x.moveTo(a + 8, b); x.arc(a, b, 8, 0, TAU); } x.fill(); x.fillRect(-3, 4, 6, 14); }];
       round(227, 16, (i) => suit[i % 4]()); star(196, 12, 5, 2); ring(112, 4);
       round(92, 12, (i) => { x.fillRect(-2, -10, 4, i % 3 ? 10 : 20); }); x.lineWidth = 7; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -64); x.moveTo(0, 0); x.lineTo(40, 18); x.stroke();
+    } else if (kind === 'cursed') { // no writing: tongues of it, leaning one way, in three broken rings
+      for (const [r, n, hh, lw] of [[196, 34, 52, 5], [134, 24, 40, 4], [74, 14, 30, 3]]) {
+        ring(r, lw, [40 + v * 14, 22, 90, 16]);
+        round(r, n, (i) => { const h = hh * (0.4 + R() * 0.8), w = 7 + R() * 7, lean = h * (0.35 + R() * 0.3); x.beginPath(); x.moveTo(-w, 0); x.quadraticCurveTo(-w * 0.4, -h * 0.5, lean, -h); x.quadraticCurveTo(w * 0.9 + lean * 0.3, -h * 0.35, w, 0); x.fill(); });
+      }
     } else if (kind === 'blood') {
       ring(236, 9, [180, 10, 60, 8]); ring(206, 3); round(236, 20, (i) => { const h = 8 + R() * 26; x.beginPath(); x.moveTo(-5, 0); x.lineTo(0, h * (i % 2 ? 1 : -0.6)); x.lineTo(5, 0); x.fill(); }); star(200, 5, 2, 5); glyphs(118, 10, 30); ring(74, 5); star(70, 5, 2, 3, Math.PI);
     } else {

@@ -141,6 +141,7 @@ export function unitFromMonster(id, side, o = {}) {
   // (Zaryusu's Frost Pain: cold on each blow, and a chance to slow). Its granted art is in its abilities already.
   const w = m.wields && ITEMS[m.wields];
   if (w) { if (w.extra) u.s.extra = [...w.extra]; if (w.onHit) u.s.onHit = [...w.onHit]; if (w.onHits) u.s.onHits = w.onHits.map((x) => [...x]); }
+  if (m.art) u.s.art = { ...m.art }; // a passive it has by nature (rpg/arts.js): Mahoraga gets used to what hurts it
   return refitCarried(u); // the Spuit Lance drinks while she holds it (rpg/tombarts.js)
 }
 
@@ -1320,20 +1321,23 @@ export class Battle {
 
   jjEnd() {
     if (!this.jjDom) return;
-    this.emit({type:'ground',dom:'close',world:this.jjDom.world});
+    const {world,name}=this.jjDom;
+    this.emit({type:'text',text:`The barrier comes down, and the field is only a field again. (${name||(world==='void'?'Unlimited Void':'Malevolent Shrine')} ends)`});
+    this.emit({type:'ground',dom:'close',world});
     this.jjDom=null;
   }
   jjOpen(u,ab) {
     if (this.hsDom) this.hsDomEnd('The expansion consumes Purgatory.');
     if (this.tkDom) this.tkDomEnd('The expansion consumes the Wonder Garden.');
     this.jjEnd();
-    const world=ab.domain, title=world==='void'?'Unlimited Void':'Malevolent Shrine';
-    this.jjDom={world,uid:u.uid,until:this.round+3,power:this.spellPower(u,ab)};
+    const world=ab.domain, title=ab.name;
+    this.jjDom={world,name:title,uid:u.uid,from:this.round,power:this.spellPower(u,ab)};
     this.emit({type:'phase',dom:'open',world,uid:u.uid,title,sub:u.name,text:u.name+' expands '+title+'.'});
   }
   jjTurn(t) {
     const d=this.jjDom, caster=this.units.find(v=>v.uid===d.uid);
-    if (!caster?.alive || this.round>=d.until) return this.jjEnd();
+    // (three rounds from the turn it opened: over on the caster's own turn, so that every foe has had three of theirs in it)
+    if (!caster?.alive || (this.round-d.from>=3 && t.uid===d.uid) || this.round-d.from>3) return this.jjEnd();
     if (!this.hostile(caster,t) || this.has(t,'mindward')) return;
     if (d.world==='shrine') this.damage(t,Math.max(1,Math.round(d.power*.65)),'slash',caster,{spell:true,dot:true});
     else {
@@ -1362,7 +1366,7 @@ export class Battle {
     if (ab.kind === 'heal') {
       if (ab.revive) return;
       const prac = u.ref && this.uqHas(u, 'elf') ? practiceBonus(u.ref, id) : 0; // Centuries of Practice
-      const amt = Math.round(((ab.base || 0) + (ab.power || 0) * (this.spellPower(u, ab) || 0)) * (1 + prac) * (u.mimicSkill === id ? 0.8 : 1) * this.rng.range(0.9, 1.1));
+      const amt = Math.round(((ab.base || 0) + (ab.power || 0) * (this.spellPower(u, ab) || 0)) * (1 + prac) * this.knHealMult(u, t, ab) * (u.mimicSkill === id ? 0.8 : 1) * this.rng.range(0.9, 1.1));
       const fx = this.healEffect(ab, t, u);
       if (fx === 'harm') {
         this.damage(t, Math.round(amt * (1 + this.trainOf(u, ab))), ab.energy === 'negative' ? 'negative' : 'holy', u, { spell: true });
@@ -1731,7 +1735,7 @@ export class Battle {
         return { heal: Math.min(heal, t.maxHp - t.hp), over: Math.max(0, heal - (t.maxHp - t.hp)), notes: tags };
       }
       if (ab.kind === 'heal') {
-        const amt = Math.round((ab.base || 0) + (ab.power || 0) * (this.spellPower(u, ab) || 0));
+        const amt = Math.round(((ab.base || 0) + (ab.power || 0) * (this.spellPower(u, ab) || 0)) * this.knHealMult(u, t, ab));
         const fx = this.healEffect(ab, t, u), hurts = amt * (1 + this.trainOf(u, ab));
         if (fx === 'none') return { heal: 0, notes: ['Negative energy cannot mend the living'] };
         if (fx === 'harm' && ab.energy === 'negative') return { heal: 0, harm: Math.round(hurts * this.ramp * Math.max(0, t.resist?.negative ?? 1)), notes: ['Negative energy withers the living'] };

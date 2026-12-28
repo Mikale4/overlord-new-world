@@ -34,6 +34,18 @@ export const BY_ID = {
     lost: [`Hellsing lies where he fell, with his hat over his face. "I'm quite comfortable," says the hat. "Leave me here."`, `@"Well, well." He feels along his jaw, and pushes it back into place with a click. "If you ever have to do that in earnest, do it just like that."`, `"Beaten, and still alive. I hardly know what to do with my evening."`],
     time: [`He takes out a watch and looks at it. "Time. I could go on till morning, but I've noticed that people don't like it when I do."`, `"Call it even," says Hellsing. "I'll buy. You'll have to drink it for me."`],
   },
+  gojo: {
+    ask: [`"Sparring!" Gojo is already stretching. "I'll use one hand. No? One finger. We'll see how you do with the finger."`, `"Extra credit, is it? I love a keen one. Come on, then."`, `"Sure. Rule one, nobody dies. Rule two, no crying. Rule three, whoever loses buys the cake."`],
+    won: [`@"You nearly had me!" You didn't. He ruffles your hair anyway. "Go round, next time. You keep going through."`, `"And that's the lesson. What did we learn? Anyone? We learned that I'm amazing."`, `"Good. Much better at the end than you were at the start. That's the only bit I'm marking."`],
+    lost: [`Gojo lies flat on his back, laughing. "Oh, that's brilliant. Do that to somebody I don't like."`, `@He puts a hand to his lip, and looks at the red on it, delighted. "Look at that. Look what you did! Top marks."`, `"Beaten," says Gojo, trying the word out. "Huh. Nobody tell Sukuna."`],
+    time: [`"That's the bell! Everybody stop. We'll pick it up tomorrow, same place, unless I forget."`, `"A draw?" He thinks. "I'm putting it down as a win. For all of us. It's called encouragement."`],
+  },
+  sukuna: {
+    ask: [`"You want to be hit," says Sukuna, "and to live. What a very narrow thing to want." He gets up. "Come, then."`, `"Practice." He turns the word over as if there might be something under it. "I shall go slowly. Try to be worth going slowly for."`, `"If it bores me, I'll stop holding back. Let that be your encouragement."`],
+    won: [`@"Your left side is a door," says Sukuna, "and you leave it open. I could have walked in at any time. I did, twice."`, `"All your pieces are still attached. You may thank me."`, `"Again tomorrow," he says, already walking off. "You were almost awake by the end."`],
+    lost: [`Sukuna looks down at the blood on his hand, and then up, with an expression that makes everyone else take a step back. "Well," he says, softly. "Look at you."`, `@"Good." It is the first time that you have heard him say it without an insult after it. You wait. There isn't one.`, `"Hm. I allowed that." He thinks about it. "...No. I didn't."`],
+    time: [`"Time?" says Sukuna. "Who is keeping time? Bring them here."`, `"Nobody has won, so nobody has learned anything. A perfect waste of an afternoon." He seems quite content with it.`],
+  },
   brain: {
     ask: [`Brain is on his feet before you finish. "Practice. Yes. Don't hold back, it wastes both our time."`, `"I do this alone every morning." Brain loosens the sword in its sheath. "It's better with somebody who hits back."`, `"A bout nobody dies of." He turns the idea over. "I used to think those were worth nothing. All right."`],
     won: [`@"You blinked." Brain sheathes the sword. "Everyone does. Again, when you're ready."`, `"One cut. It's always one cut, if you've done the rest properly." He's a little out of breath, all the same.`, `Brain looks along the blade, and then puts it away, satisfied with one of the two of them.`],

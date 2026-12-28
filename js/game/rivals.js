@@ -182,7 +182,7 @@ export function sukunaFor(S, above = ABOVE) {
 function challenge(g, J, gojo) {
   const S = g.S, n = S.npcs.sukuna;
   const next = () => { J.d = (J.d || 0) + 1; J.duelAt = duelDue(S, J.d); }, unit = () => { const u = unitFromChar(sukunaFor(S), 'enemy', { uid: 'sukuna_duel' }); u.name = n.name; return u; };
-  const threat = g.threat?.([unit()], [], { solo: true, sport: true });
+  const threat = g.threat?.([unit()], [], { solo: true, sport: true, arena: true }); // (arena: judged with you fresh, as you start)
   // (closed with Escape, it is asked again at once: he does not take no for an answer)
   g.ui.choice(`${DARES[(J.d || 0) % DARES.length]}\n\n(Sukuna follows nobody. Once a day he wants to fight you, the two of you alone, until his trust in you is ${SATED_TRUST}; it is ${Math.round(trust(S, 'sukuna'))}. If he is far above you he holds himself down to ${ABOVE} levels over yours, you start fresh, and nobody is hurt for long. Win, and he trusts you ${GAIN.won} more. Lose, and he leaves your team.)`, [
     { label: 'Fight him', threat, fn: () => { next(); duel(g, J, unit()); } },

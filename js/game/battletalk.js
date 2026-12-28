@@ -73,7 +73,7 @@ export function pairId(u) {
 }
 // how often each moment sets them off: [chance, matters (however lately they spoke)]
 const DUET = {
-  start: [1, 1], kill: [0.5], steal: [0.85, 1], hurt: [0.5], low: [0.9, 1], stop: [0.3], fall: [1, 1], back: [0.5], dom: [1, 1], wheel: [1, 1], big: [0.7, 1], oops: [0.9, 1], down: [1, 1], out: [1, 1],
+  start: [1, 1], kill: [0.5], steal: [0.85, 1], hurt: [0.5], low: [0.9, 1], stop: [0.3], fall: [0.6], back: [0.4], dom: [1, 1], wheel: [1, 1], big: [0.7, 1], oops: [0.9, 1], down: [1, 1], out: [1, 1],
 };
 const PURPLE = /^k_(hollow|unrestricted)_purple$/, SEVER = /^k_(world_cutting_slash|sever_space)$/;
 

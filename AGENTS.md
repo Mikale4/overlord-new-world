@@ -127,14 +127,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
-- **Gojo's Infinity stops everything, until it overloads (#457).** The owner: "don't you think it should resemble more of what the anime does? There
-  can be some limitations", and, of a version paid for in MP, "running out of MP is never going to happen, like ever". So nothing pays for it and
-  nothing refills it: js/data/infinity.js (numbers and every word of it), js/rpg/infinity.js (the mixin: `infKeeps`, `infStop`, `infFall`, `infPast`
-  = what goes straight through). It holds a SHARE of his full HP, so it is worth the same at 70 and at 100. **Anything new that harms or hinders goes
-  through `damage()` / `applyStatus()` / `push()` and is stopped by itself; anything new that ought to pass belongs in `infPast`.** `forecast` gives
-  `stopped: [min, max]` beside min 0, max 0 (rpg/threat.js uses it). Measured, Gojo against Sukuna on Auto: 7 of 16 at 70, 10 of 32 at 100.
-  In the battle view a stopped blow is drawn only as far as the air in front of him (`e.stop`, `stopBy`; `shell` in js/cine/techniques.js).
-  tests/infinity.test.mjs. Co-op VERSION is onw-coop-20, HOUSE_VER 15.
+- **Gojo's Infinity is on every other round (#457, #458).** The owner, after a version paid for in MP ("running out of MP is never going to happen,
+  like ever") and one that overloaded: "you made his infinity look like a barrier or shield. No, that's not how it works", "Infinity is active for 1
+  round, then it's not active for the next round ... Every other round it's active", "Gojo can still take status effects and debuffs", "normal attacks
+  will never get through it", and "other like high tier spells or skills" do. js/data/infinity.js has every word of it and `INF_PAST`, the attacks of
+  the true awakenings that go through (treekit.js sets `through` on them and puts the sentence on their cards); js/rpg/infinity.js is the mixin
+  (`infSync`: on or off by `b.round`, called from `countRound`; `infKeeps`, `infStop`, `infPast`, `infBurn` after his own domain). **Anything new that
+  harms goes through `damage()` / `push()` and is stopped by itself; debuffs land; anything new that ought to pass gets `superTier` or `through`.**
+  `forecast` gives `stopped: [min, max]` beside min 0, max 0 (rpg/threat.js uses it). Nothing is drawn round him: `held` in js/cine/techniques.js, what
+  was coming slows down and hangs in the air (`e.stop`, `stopBy` keep the drawn blow short of him). Never a dome or a shield again. Measured, Gojo
+  against Sukuna on Auto: 3 of 12 at level 70, 15 of 24 at 100. tests/infinity.test.mjs. Co-op VERSION is onw-coop-21, HOUSE_VER 16.
 - **Gojo and Sukuna come as a pair, as rivals, and never stop talking (#455).** The owner: "They're going to come as a pair ... their cutscene will be them
   fighting each other, like a dimension will open up", "if you have one of them on your team, the other one won't join unless the trust is very high",
   "every now and then they're gonna want to fight each other, and then every now and then Sukuna is gonna want to fight you because he is not a follower",

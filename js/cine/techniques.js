@@ -28,29 +28,27 @@ function flying(P, a, b, len, sec, stop, after) {
     if (u >= 1) { if (!done) { done = true; after?.(b, hub); } const e = 1 - (k - 1 / 1.16) / (1 - 1 / 1.16); A.opacity = 0.85 * e; B.opacity = e; if (stop) g.scale.set(len * (1 + (1 - e) * 0.25), len, len * e); }
   }, [A, B]);
 }
-// Infinity: whatever was coming at him has stopped, and the space in front of him shows where
-// (P: a scene, or a battle: { forms, vfx })
-export function ripple(P, at, dir, r = 0.6, life = 0.55) {
-  const F = P.forms, q = new T.Quaternion().setFromUnitVectors(V(0, 0, 1), dir.clone().normalize());
-  for (let i = 0; i < 3; i++) { const m = solid(i === 1 ? 0xffffff : 0x3f86ff, 0.9); F.mesh(F.g.thin, m, life, (o, k) => { const u = Math.max(0, (k - i * 0.13) / (1 - i * 0.13)); o.position.copy(at).addScaledVector(dir, 0.02 * i); o.quaternion.copy(q); o.scale.setScalar(Math.max(0.001, r * (0.12 + 0.88 * Math.sqrt(u)))); m.opacity = u <= 0 ? 0 : 0.85 * (1 - u) ** 1.3; }); }
-  const h = solid(0x9cc4ff, 0.35); F.mesh(F.g.hex, h, life * 0.7, (o, k) => { o.position.copy(at); o.quaternion.copy(q); o.scale.setScalar(r * (0.3 + 0.3 * k)); h.opacity = 0.4 * (1 - k); });
-  P.vfx.burst(at, 5, { col: [0xffffff, 0x9cc4ff], dir: dir.clone(), speed: 2.2, g: 5, life: 0.35, size: 0.05 });
-}
-// The same in a fight, to be read from any side: the rings run out over the round of it, and a piece of the round itself
-// shows for a moment. mid: the middle of him, dir: towards whatever was stopped.
-let CAP = null;
-export function shell(P, mid, dir, R = 0.95, life = 0.7) {
-  const F = P.forms, q = new T.Quaternion().setFromUnitVectors(V(0, 0, 1), dir), most = 1.25; // (how far round it runs, in radians)
-  CAP ||= new T.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, most).rotateX(Math.PI / 2);
-  const cap = solid(0x8fc0ff, 0.34); F.mesh(CAP, cap, life, (o, k) => { o.position.copy(mid); o.quaternion.copy(q); o.scale.setScalar(R * (1 + 0.04 * k)); cap.opacity = 0.34 * Math.min(1, k * 9) * (1 - k) ** 1.2; });
-  for (let i = 0; i < 4; i++) {
-    const m = solid(i % 2 ? 0xffffff : 0x2f78ff, 0.95);
-    F.mesh(F.g.thin, m, life, (o, k) => {
-      const u = Math.max(0.001, (k - i * 0.12) / (1 - i * 0.12)), a = most * Math.sqrt(u);
-      o.position.copy(mid).addScaledVector(dir, R * Math.cos(a) * 1.01); o.quaternion.copy(q); o.scale.set(R * Math.sin(a), R * Math.sin(a), 1.4); m.opacity = u <= 0.002 ? 0 : 0.95 * (1 - u) ** 0.9;
-    });
+// Infinity, with nothing round him to see (it is no wall: the owner's word). What was coming at him crosses half of what is
+// left, and half of that, and hangs in the air a hand's breadth away; then it drops. mid: the middle of him, dir: towards
+// whatever was stopped, n: how much of it there is, wide: how widely it is spread, far: from how far off it comes. (P: a scene, or a battle: { forms, vfx })
+let SLIVER = null;
+export function held(P, mid, dir, life = 1.05, n = 22, wide = 0.34, far = 1.3) {
+  SLIVER ||= new T.BoxGeometry(1, 1, 1);
+  const side = V(dir.z, 0, -dir.x).normalize(), up = V(0, 1, 0), q = new T.Quaternion().setFromUnitVectors(V(0, 0, 1), dir), floor = P.groundAt ? P.groundAt(mid.x, mid.z) : mid.y - 1.1;
+  const g = new T.Group(), mats = [solid(0xffffff), solid(0x7db4ff), solid(0x2f78ff)], bits = [];
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4, r = 0.09 + wide * Math.sqrt(i / n), m = new T.Mesh(SLIVER, mats[i % 3]); m.renderOrder = 7; m.quaternion.copy(q);
+    bits.push({ m, off: side.clone().multiplyScalar(Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r * 1.25), near: 0.5 + 0.22 * ((i * 7) % 11) / 10, late: (i % 5) * 0.015, w: 0.014 + 0.007 * (i % 3) }); g.add(m);
   }
-  P.vfx.burst(mid.clone().addScaledVector(dir, R), 9, { col: [0xffffff, 0x9cc4ff], dir: dir.clone(), speed: 2.4, g: 3, life: 0.4, size: 0.06 });
+  P.vfx.add(g, life, (k) => {
+    const drop = Math.max(0, k - 0.6) / 0.4;
+    for (const b of bits) {
+      const u = Math.max(0, k - b.late) * 11, left = 2 ** -u; // (half the way, and half of that)
+      b.m.position.copy(mid).addScaledVector(dir, b.near + far * left).addScaledVector(b.off, 1 + 0.45 * left); b.m.position.y = Math.max(floor + 0.03, b.m.position.y - 2.6 * drop * drop);
+      b.m.scale.set(b.w, b.w, b.w * 1.6 + 0.4 * far * left);
+    }
+    for (const m of mats) m.opacity = k < 0.04 ? k / 0.04 : 1 - drop ** 3;
+  }, mats);
 }
 // a cut in the ground from a to b, along whatever the ground does
 function gash(P, a, b, life = 5, w = 0.11) {
@@ -75,11 +73,11 @@ const DO = {
     for (let i = 0; i < n; i++) P.forms.later(i / n * dur, () => {
       const a = from().add(V(rnd(-0.35, 0.35), rnd(-0.35, 0.5), rnd(-0.35, 0.35))), t = to().add(V(rnd(-0.3, 0.3), rnd(-0.45, 0.45), rnd(-0.3, 0.3))), d = t.clone().sub(a), L = d.length() || 1; d.divideScalar(L);
       const b = s.stop ? t.addScaledVector(d, -0.85) : t.addScaledVector(d, 1.2);
-      flying(P, a, b, rnd(0.45, 0.8) * r, Math.max(0.09, L / 26), s.stop, (p) => { if (s.stop) { ripple(P, p, d.clone().negate(), rnd(0.35, 0.6)); if (i % 2 === 0) P.sfx('clink', {}); } });
+      flying(P, a, b, rnd(0.45, 0.8) * r, Math.max(0.09, L / 26), s.stop, (p) => { if (s.stop) { held(P, p.clone().addScaledVector(d, 0.6), d.clone().negate(), 0.8, 6, 0.28); if (i % 2 === 0) P.sfx('clink', {}); } });
       if (i % 2 === 0) P.sfx('swing', {});
     });
   },
-  infinity(P, s, from, to) { const p = to(), d = from().sub(p).setY(0).normalize(); ripple(P, p.addScaledVector(d, 0.7), d, (s.size ?? 1) * 0.95, 0.7); P.sfx('deflect', {}); },
+  infinity(P, s, from, to) { const p = to(), d = from().sub(p).setY(0).normalize(); held(P, p, d, 1.05, 22, 0.34 * (s.size ?? 1)); P.sfx('deflect', {}); },
   gash(P, s, from, to) { gash(P, P.wp(s.from), P.wp(s.to), s.life ?? 6, 0.1 * (s.size ?? 1)); P.sfx('shatter', {}); },
   // cut to pieces all at once: a net of cuts, there and gone
   cleave(P, s, from, to) {

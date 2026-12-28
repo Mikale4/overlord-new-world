@@ -88,12 +88,12 @@ export const ALLIED = book({
   stop: [
     '! S: Hiding behind that again. | G: It\'s not hiding if everybody can see me!',
     '! G: Nope. Nope. And nope. | S: One day I shall simply wait until you are asleep.',
-    '! S: It is thinner than it was. | G: You\'ve been measuring? That\'s so sweet.',
+    '! S: On. Off. On. Off. | G: You\'ve been counting? That\'s so sweet.',
     '~ G: Room for one more back here! | S: I would rather be hit.',
   ],
   fall: [
     '! S: There. The wall is down. Well? Go on, somebody. | G: Whose side are you ON? | S: Mine.',
-    '! S: So that is how much it takes. I shall remember. | G: Please don\'t.',
+    '! S: On, and then off. I have learned the beat of it. | G: Please don\'t dance.',
     '~ S: It is down. Stand closer. | G: To you? | S: Before I change my mind.',
     '~ G: Little bit open here! | S: I see it. So will they, shortly, when I am in the way.',
   ],
@@ -193,7 +193,7 @@ export const AGAINST = book({
   ],
   stop: [
     'G: Half of what\'s left. Then half of that. | S: I know how it works. I am counting.',
-    '! S: Every time. | G: Every time! | S: Not every time. It wears thin.',
+    '! S: Every time. | G: Every time! | S: Not every time. It has to breathe.',
     '! G: So close! | S: Closer than the last. You felt it.',
   ],
   fall: [
@@ -232,7 +232,7 @@ export const ROAD = [
   R('rain', '! S: You are dry. | G: I\'m always dry. | S: I am wet. | G: There\'s room under here! ...No? Suit yourself.', (c) => c.rain),
   R('flat', '! S: In my day they lay flat on the ground when I went by. | G: Maybe they\'d dropped something.'),
   R('hobby', '! G: If we\'re stuck here, we should get a hobby. | S: I have a hobby. | G: One that doesn\'t need burying.'),
-  R('sums', '! S: That thing that stops everything. It holds about half of you. Then it lets go. | G: You did SUMS about me? | S: I had a quiet afternoon.'),
+  R('sums', '! S: That thing that stops everything. It stops, and it rests. It stops, and it rests. | G: You did SUMS about me? | S: I can count to two.'),
   R('tiers', '! G: The magic here is so tidy. Ten tiers! Like a wedding cake. | S: It falls over like one.'),
   R('woods', '! S: There is something in those trees. | G: There was. It saw you. | S: It saw us both. | G: It saw me, and then it saw you, and THEN it ran.', (c) => c.forest),
   R('town', '! G: Be nice while we\'re in town. | S: I shall be what I am. | G: That\'s the bit I\'m worried about.', (c) => c.town),

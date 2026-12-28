@@ -12,7 +12,7 @@ import { RACE_LINES, raceSlots, givesWay, kitRace } from './racekits.js';
 import spare from './kits/spare.js';
 import { GIVEN as SUKUNAS } from './kits/guest_sukuna.js';
 import { GIVEN as GOJOS } from './kits/guest_gojo.js';
-import { INF_TEXT } from './infinity.js';
+import { INF_TEXT, INF_PAST, INF_THROUGH } from './infinity.js';
 
 export const KITS = { ...JOB_KITS, ...RACE_KITS, ...(OVERHAUL ? Object.assign({}, ...KIT_TEXTS.map(readKits)) : {}) };
 // The new skills by id, for data/abilities.js to take in; and the three options: OPTIONS[class][sex][slot] = [id, id, id]
@@ -42,6 +42,7 @@ const line = (l, o, cls) => {
     A.also = [A.domain === 'void' ? 'The domain then stays for three rounds: every foe on the field is slowed and silenced at the start of each of their turns.' :
       'The domain then stays for three rounds: every foe on the field is cut again at the start of each of their turns.'];
   }
+  if (A.superTier || INF_PAST.has(id)) { A.through = true; A.also = [...(A.also || []), INF_THROUGH]; }
   KIT_ABILITIES[id] = A;
   if (A.pet?.skill) KIT_ABILITIES[A.pet.skill] = Object.assign(A.made, { by: cls, petOf: id, look: A.look }); // the partner's own skill
   return id;

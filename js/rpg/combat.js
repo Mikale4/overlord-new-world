@@ -27,7 +27,6 @@ import { talentOf, talentsOf, practiceBonus, fallenHost } from '../data/unique.j
 import { BREAKS } from '../data/spiritualist.js';
 import { SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
 import { onHitsOf } from '../data/affixes.js';
-import { INF } from '../data/infinity.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { CALL_OUT } from '../data/knacks.js';
 import { ELEMENTS, FORM, formHit, elementOf } from '../data/wyrm.js';
@@ -513,6 +512,7 @@ export class Battle {
       if (this.ramp > was) this.emit({ type: 'ramp', pct: Math.round((this.ramp - 1) * 100), text: `Round ${this.round}, and still no end to it: everyone's damage is now +${Math.round((this.ramp - 1) * 100)}%.` });
     }
     if (!seen.includes(u.uid)) seen.push(u.uid);
+    for (const v of this.units) if (v.inf) this.infSync(v); // Gojo's Infinity: every other round (rpg/infinity.js)
   }
   // Those on their way step onto the field at the free cell nearest where they come from, and wait for their
   // first turn like everyone else (they arrive with an empty charge, having run). If the field is cleared before
@@ -562,7 +562,7 @@ export class Battle {
   emit(e) { if (this.blow && e.blow == null) { e.blow = this.blow.id; e.bsrc = this.blow.src; } e.snap = this.snap(); this.events.push(e); if (e.text) this.log.push(e.text); }
   snap() {
     const o = {};
-    for (const u of this.units) o[u.uid] = { hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, sp: u.sp, maxSp: u.maxSp, fury: u.fury, combo: u.combo ? { n: u.combo.n } : null, casting: u.casting ? { id: u.casting.id, need: u.casting.need, took: u.casting.took } : null, alive: u.alive, statuses: u.statuses.map((s) => (s.id === 'infinity' ? { id: s.id, turns: s.turns, left: Math.round(s.value / u.inf.cap * 100) } : { id: s.id, turns: s.turns })) };
+    for (const u of this.units) o[u.uid] = { hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, sp: u.sp, maxSp: u.maxSp, fury: u.fury, combo: u.combo ? { n: u.combo.n } : null, casting: u.casting ? { id: u.casting.id, need: u.casting.need, took: u.casting.took } : null, alive: u.alive, statuses: u.statuses.map((s) => ({ id: s.id, turns: s.turns })) };
     return o;
   }
   has(u, id) { return !!this.stat(u,id); }
@@ -759,7 +759,6 @@ export class Battle {
     for (const s of u.statuses) if (!STANCES.has(s.id)) { if (s.fresh) s.fresh = false; else if (s.over == null) s.turns--; } // (over: counted in rounds, rpg/revenant.js)
     const due = u.statuses.find((s) => s.id === 'deathclock' && s.turns <= 0); // their time is up (below)
     u.statuses = u.statuses.filter((s) => s.turns > 0 || STANCES.has(s.id));
-    if (u.inf) this.infBack(u);
     u.ct += (u.moved ? 0 : 20) + (acted ? 0 : 20); // waiting brings your next turn sooner
     this.hsEndTurn(u); // what Eclipse Form burns, and its end (rpg/revenant.js)
     this.uqEndTurn(u, forced); // Mountain's Root, Overclocked Core, a possession's end (rpg/racial.js)
@@ -1334,7 +1333,7 @@ export class Battle {
     const who=this.units.find(v=>v.uid===this.jjDom.uid);
     this.jjDom=null;
     // (his technique is burnt out for a while after his own domain: rpg/infinity.js)
-    if (who?.inf && who.alive) this.infFall(who, INF.burnt, `${who.name}'s technique is burnt out. (Infinity is down for ${INF.burnt} of his turns)`);
+    this.infBurn(who);
   }
   jjOpen(u,ab) {
     if (this.hsDom) this.hsDomEnd('The expansion consumes Purgatory.');
@@ -1394,8 +1393,7 @@ export class Battle {
       return;
     }
     // Offensive
-    if (!ab.power && this.hostile(u, t) && this.infStop(u, t, 0, ab)) return; // (rpg/infinity.js: one with harm in it is stopped as it lands, damage)
-    if (ab.dispel && this.hostile(u, t) && !this.infKeeps(u, t, ab)) { // Control Amnesia, Ultimate Disturb: spells and blessings torn away
+    if (ab.dispel && this.hostile(u, t)) { // Control Amnesia, Ultimate Disturb: spells and blessings torn away
       const n = t.statuses.length;
       t.statuses = t.statuses.filter((st) => BAD.has(st.id) || st.id === 'deathclock' || st.id === 'infinity' || st.id === 'infdown' || (st.id === 'dragon' && st.turns > 20)); // (a True Dragon is no spell)
       if (t.statuses.length < n) this.emit({ type: 'text', text: `${t.name}'s spells and blessings are torn away.` });
@@ -1406,6 +1404,7 @@ export class Battle {
     let anyHit = false, dealtAll = 0, crit = false;
     this.knWasCrit = false;
     let ridden = false;
+    const kept = this.infKeeps(u, t, ab); // Infinity: no harm comes of it, but the debuffs that go with it land (rpg/infinity.js)
     const gored = this.goring(u, t, ab, physical); // Gore Charge: worked out before the blow can move anyone
     for (let i = 0; i < hits && t.alive && u.alive; i++) {
       if (ab.power == null || ab.power === 0) break;
@@ -1419,7 +1418,7 @@ export class Battle {
       ridden = true;
       if (physical && id !== 'attack') this.offhandRiders(u, t);
       // execute
-      if (ab.execute && t.alive && t !== u && !t.boss && t.hp / t.maxHp < ab.execute) { this.emit({ type: 'text', text: `${u.name} finishes ${t.name}!` }); this.damage(t, t.hp + 999, 'true', u, { execute: true }); }
+      if (ab.execute && !kept && t.alive && t !== u && !t.boss && t.hp / t.maxHp < ab.execute) { this.emit({ type: 'text', text: `${u.name} finishes ${t.name}!` }); this.damage(t, t.hp + 999, 'true', u, { execute: true }); }
     }
     crit = this.knWasCrit;
     this.knBlow(u, t, ab, id, anyHit || ab.power == null || ab.power === 0); // (rpg/knacks.js)
@@ -1431,7 +1430,7 @@ export class Battle {
     if (anyHit && t !== u) this.uqOnHit(u, t, ab, id, physical, gored); // Hive Mark, Rotting Bite, Gore Charge's knockback
     if (gored) u.run = null; // the run is spent on one blow
     // Death, True Death, Grasp Heart: a living foe that lives through the blow may die all the same
-    if (ab.slay && t.alive && (anyHit || !ab.power) && this.hostile(u, t)) this.trySlay(u, t, ab, id);
+    if (ab.slay && !kept && t.alive && (anyHit || !ab.power) && this.hostile(u, t)) this.trySlay(u, t, ab, id);
     if ((anyHit || ab.power == null || ab.power === 0) && t.alive) for (const [sid, ch, turns, val] of ab.status || []) this.applyStatus(u, t, sid, ch, turns, val, ab);
     // knockback: abilities that shove, and brutes' plain blows
     const push = ab.push || (id === 'attack' && u.kind === 'monster' && u.traits.has('brute') && !u.s.ranged ? 1 : 0);
@@ -1587,10 +1586,8 @@ export class Battle {
       dmg /= 3;
       this.emit({ type: 'block', uid: t.uid, src: u.uid, text: `${t.name} takes the blow on a shield. (Block)` });
     }
-    this.infHeld = false;
     const dealt = this.damage(t, Math.max(1, Math.round(dmg)), r.dtype, u, { sever: ab.sever, crit: r.crit, spell: !physical, tier: ab.tier, ab: id, flank: r.flank, sneak: o.sneak });
     if (this.undone) { this.undone = false; return null; } // Shalltear's Time Reverse: it never landed
-    if (this.infHeld) { this.infHeld = false; return null; } // stopped by Infinity: nothing that comes with a blow comes either
     if (r.crit) { this.knWasCrit = true; if (this.knNow?.u === u) this.knNow.crit = true; }
     if (u.knNext || u.knCrit) { u.knNext = 0; u.knCrit = false; } // (a blow made ready is spent)
     if (r.crit && u.kind === 'char') { u.deeds.crits = (u.deeds.crits || 0) + 1; if (u.sword) u.deeds.crits_sword = (u.deeds.crits_sword || 0) + 1; }
@@ -1814,7 +1811,7 @@ export class Battle {
       if (t.inf && this.hostile(u, t) && this.has(t, 'infinity')) { // (rpg/infinity.js)
         const past = this.infPast(u, t, ab);
         if (past) notes.push(`Goes through Infinity: ${past}`);
-        else return { chance: Math.round(c.chance), min: 0, max: 0, crit: 0, hits, lethal: false, maybe: false, stopped: [min, max], notes: [`Infinity stops it: ${Math.round(this.stat(t, 'infinity').value / t.inf.cap * 100)}% left before it overloads`] };
+        else return { chance: Math.round(c.chance), min: 0, max: 0, crit: 0, hits, lethal: false, maybe: false, stopped: [min, max], notes: ['Infinity stops the damage. It is off next round', ...(ab.status || []).map(([sid, ch]) => `${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`)] };
       }
       if (ab.push) notes.push(`Knockback ${ab.push}`);
       for (const [sid, ch] of ab.status || []) notes.push(`${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`);
@@ -1885,7 +1882,7 @@ export class Battle {
     amount = Math.round(amount);
     if (amount <= 0) { this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is unaffected.` }); return 0; }
     // Infinity (rpg/infinity.js): what is on him already (poison, fire, a wound) is past it
-    if (t.inf && !o.dot && this.infStop(src, t, amount, ABILITIES[o.ab], o)) { this.infHeld = !!o.ab; if (this.bq) this.bqFlush(); return 0; }
+    if (t.inf && !o.dot && this.infStop(src, t, ABILITIES[o.ab], o)) { if (this.bq) this.bqFlush(); return 0; }
     const sh = this.stat(t, 'shield');
     if (!o.sever && sh && sh.value > 0) {
       const ab = Math.min(sh.value, amount);
@@ -2235,7 +2232,6 @@ export class Battle {
       this.checkEnd();
       return true;
     }
-    if (t.inf && BAD.has(id) && id !== 'taunt' && id !== 'mark' && src && this.hostile(src, t) && this.infKeeps(src, t, ab)) return false; // (rpg/infinity.js)
     if (t.immune.includes(id) || (id === 'fear' && (this.has(t, 'rage') || this.has(t, 'dragon') || t.traits.has('relentless')))) {
       const told = `${t.uid}:${id}`; // (what a weapon carries rolls with every hit: that a foe is immune to it is said once a battle)
       if (BAD.has(id) && !(ab?.quiet && (this.toldImmune ||= new Set()).has(told))) { this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is immune to ${STATUS_NAMES[id]?.toLowerCase() || id}.` }); if (ab?.quiet) this.toldImmune.add(told); }

@@ -363,7 +363,7 @@ export class Spectacle {
     let E = EL[L.el]; if (u && v.b.has(u, 'flameblade') && L.el === 'steel') E = EL.fire;
     if ((L.el === 'steel' || L.el === 'gold') && u?.kind === 'monster' && u.tags?.includes('undead')) E = EL.negative;
     const h = m.userData.height || 1.8, yaw = Math.atan2(dir.x, dir.z), p = m.position.clone().addScaledVector(dir, 0.3); p.y += h * 0.55;
-    const at = tm ? tm.position.clone() : tp.clone(), to = tm ? v.chest(tm) : up(at, 1); if (v.stopBy) { at.add(v.stopBy); to.add(v.stopBy); }
+    const at = tm ? tm.position.clone() : tp.clone(), to = tm ? v.chest(tm) : up(at, 1); if (v.stopBy) { at.add(v.stopBy); to.add(v.stopBy); p.addScaledVector(dir, -0.85); } // (stopped by Infinity: no arc of it runs past him)
     const M = { m, dir, ab, L, E, rk, did, h, yaw, p, at, to, anim, reach, n, tm, r: (ab.aoe || 0) + 0.7 };
     if (did) this.dusk(0.5, 0.7);
     if (n > 0) { if (/bite/.test(L.form)) F.jaws(to, yaw, 0.7, E, 0.3); else if (/claw/.test(L.form)) this.rake(M, 3, 0.75); else if (/fists|slam/.test(L.form) || anim === 'punch') this.fist(M); else F.cut(p, yaw, { E, r: 1.05, tilt: [0.8, -0.8, 0.2, 1.4, -0.3][n % 5], flip: n % 2, life: 0.22 }); return; }

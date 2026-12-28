@@ -37,7 +37,7 @@ import { BattleTalk, isBout } from './battletalk.js';
 import { hashStr } from '../core/math.js';
 import { isGun, LONG_GUNS, NEW_GUNS } from '../data/guns.js';
 import { shotOf, take, mouth, fire } from '../render/shots.js';
-import { shell } from '../cine/techniques.js';
+import { held } from '../cine/techniques.js';
 import { easyShare } from '../sim/jujutsu.js';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -787,7 +787,7 @@ export class BattleView {
     this.showFc(`<div class="fc-head">${icon(unitIcon(t))} ${esc(t.name)} <small>Lv ${t.lvl}</small></div>
       <div class="fc-row"><small>HP ${t.hp}/${t.maxHp}${t.maxMp ? ` · MP ${t.mp}/${t.maxMp}` : ''}${t.tags?.includes('undead') ? ' · undead' : ''}</small></div>
       ${t.casting ? `<div class="fc-cast"><b>Casting ${esc(ABILITIES[t.casting.id]?.name || '')}</b>: goes off at the start of its next turn, unless ${Math.max(1, t.casting.need - t.casting.took)} more damage breaks it first.</div>` : ''}
-      ${t.statuses.some((s) => s.id !== 'casting') ? `<div class="fc-tags">${t.statuses.filter((s) => s.id !== 'casting').map((s) => `<em class="${GOOD.has(s.id) ? '' : 'bad'}">${esc(STATUS_NAMES[s.id] || s.id)}${s.id === 'infinity' ? ` ${Math.round(s.value / t.inf.cap * 100)}%` : s.id === 'infdown' ? ` (${s.turns} turn${s.turns > 1 ? 's' : ''})` : ''}</em>`).join('')}</div>` : ''}
+      ${t.statuses.some((s) => s.id !== 'casting') ? `<div class="fc-tags">${t.statuses.filter((s) => s.id !== 'casting').map((s) => `<em class="${GOOD.has(s.id) ? '' : 'bad'}">${esc(STATUS_NAMES[s.id] || s.id)}</em>`).join('')}</div>` : ''}
       ${traits.length ? `<div class="fc-traits">${traits.map((tr) => `<div><b>${esc(tr.name)}</b> ${esc(tr.desc)}</div>`).join('')}</div>` : ''}${this.foeSightHTML(t)}${extra ? `<div class="fc-hint">${extra}</div>` : ''}`, this.models.get(t.uid)?.position);
   }
   // what your side can see of a foe through its race passives (rpg/racial.js): Brain Feast's foresight, Mana Sight
@@ -1461,24 +1461,24 @@ export class BattleView {
     await this.wait(this.missileGap() ?? 0.1);
   }
   // Gojo's Infinity (rpg/infinity.js): what was coming stops a hand's breadth from him, and the air shows where; it
-  // overloads, and what held it up comes down round him; it is back
+  // goes off and comes on again with the rounds, or burns out when his own domain closes
   async onInfinity(e, m) {
     const at = this.chest(m), sm = e.src && this.models.get(e.src), P = { forms: this.spec.F, vfx: this.vfx };
     const d = sm && sm !== m ? this.chest(sm).sub(at).setY(0) : new THREE.Vector3(Math.sin(m.rotation.y), 0, Math.cos(m.rotation.y));
     if (d.lengthSq() < 0.01) d.set(0, 0, 1);
     d.normalize();
     d.y = 0.06; d.normalize();
+    if (e.fall && !e.burnt) { this.sfx('vanish', {}, m); this.vfx.ring(m.position, 1.1, 0.4, 0x5a9cff, 0.5); this.callout(m, 'Infinity is off', 'react'); return this.wait(0.25); }
     if (e.fall) {
-      this.sfx('shatter', {}, m); this.shake(0.22); this.callout(m, /burnt/.test(e.text) ? 'Burnt out' : 'Infinity overloads', 'crit');
-      for (let i = 0; i < 3; i++) { const a = m.rotation.y + i / 3 * Math.PI * 2; shell(P, at, new THREE.Vector3(Math.sin(a), 0.1, Math.cos(a)), 1.05, 0.55); }
-      this.vfx.burst(at, 34, { col: [0xffffff, 0x9cc4ff, 0x3f86ff], speed: 4.6, g: 6, life: 0.7, size: 0.08 });
+      this.sfx('shatter', {}, m); this.shake(0.22); this.callout(m, 'Burnt out', 'crit');
+      this.vfx.ring(m.position, 1.1, 0.4, 0x5a9cff, 0.5); this.vfx.burst(at, 34, { col: [0xffffff, 0x9cc4ff, 0x3f86ff], speed: 4.6, g: 6, life: 0.7, size: 0.08 });
       return this.wait(0.45);
     }
-    if (e.back) { this.sfx('shield', {}, m); this.vfx.glow(at, 1.5, 0x9cc4ff, 0.5); this.vfx.ring(m.position, 0.4, 1.1, 0x5a9cff, 0.6); this.callout(m, 'Infinity is back', 'react'); return this.wait(0.25); }
+    if (e.back) { this.sfx('buff', {}, m); this.vfx.ring(m.position, 0.4, 1.1, 0x5a9cff, 0.6); this.callout(m, 'Infinity is on', 'react'); return this.wait(0.25); }
     this.cine.land(e);
-    this.sfx('deflect', {}, m);
-    shell(P, at, d, 0.92 + Math.min(0.25, (e.took || 0) / 160), 0.7);
-    this.float(m, e.took ? `Stopped · Infinity ${e.left}%` : 'Stopped', 'absorb');
+    this.sfx('vanish', {}, m);
+    held(P, at, d, 1.05, 22, 0.34, sm && sm !== m ? THREE.MathUtils.clamp(Math.hypot(sm.position.x - m.position.x, sm.position.z - m.position.z) - 1, 0.25, 1.3) : 1.3); // (a blow from close by has less far to come)
+    this.float(m, 'Stopped', 'absorb');
     await this.wait(this.missileGap() ?? 0.14);
   }
   onStatus(e, m) {
@@ -1907,7 +1907,7 @@ export class BattleView {
       const role = show.kind === 'char' ? classLine(show) : TRAITS[show.style]?.name || '';
       const traits = [...(show.traits || [])].map((k) => TRAITS[k] ? `<span class="trait" title="${esc(TRAITS[k].desc)}">${esc(TRAITS[k].name)}</span>` : '').join('');
       const pas = (show.passives || []).filter((id) => ABILITIES[id]).map((id) => `<span class="trait pas" data-info="${id}" title="${esc(ABILITIES[id].desc)}">${esc(ABILITIES[id].name)}</span>`).join('');
-      const sts = sh.statuses.map((s) => (s.id === 'infinity' && s.left == null ? { ...s, left: Math.round(s.value / show.inf.cap * 100) } : s)).map((s) => `<span class="st ${GOOD.has(s.id) ? 'g' : 'b'}">${STATUS_ICON[s.id] ? icon(STATUS_ICON[s.id]) : ''}${esc(STATUS_NAMES[s.id] || s.id)}${s.left != null ? ` <small>${s.left}%</small>` : s.id === 'praying' || s.id === 'chanting' ? ` <small>${s.value}</small>` : s.turns < 50 && !['defend', 'guard', 'overwatch'].includes(s.id) ? ` <small>${s.turns}</small>` : ''}</span>`).join('');
+      const sts = sh.statuses.map((s) => `<span class="st ${GOOD.has(s.id) ? 'g' : 'b'}">${STATUS_ICON[s.id] ? icon(STATUS_ICON[s.id]) : ''}${esc(STATUS_NAMES[s.id] || s.id)}${s.left != null ? ` <small>${s.left}%</small>` : s.id === 'praying' || s.id === 'chanting' ? ` <small>${s.value}</small>` : s.turns < 50 && !['defend', 'guard', 'overwatch'].includes(s.id) ? ` <small>${s.turns}</small>` : ''}</span>`).join('');
       card = `<div class="bt-card ${this.ds(show)}">
         <div class="bt-who">${icon(unitIcon(show))}<div><b>${esc(show.name)}</b> <small>Lv ${show.lvl}</small><div class="role">${esc(role)}</div></div></div>
         ${bar('hp', sh.hp, sh.maxHp, 'HP')}${sh.maxMp ? bar('mp', sh.mp, sh.maxMp, 'MP') : ''}${bar('sp', sh.sp, sh.maxSp, 'SP')}

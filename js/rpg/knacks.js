@@ -17,7 +17,6 @@ const TURNSWORTH = { stun: 8, sleep: 5, charm: 7, frozen: 7, fear: 4, root: 3, s
 const HELPLESS = new Set(['hurt', 'near', 'far', 'spelled', 'critted', 'low', 'cursed', 'fall', 'turn', 'every', 'at', 'start']);
 const SELF = new Set(['me', 'hale', 'alone', 'crowd', 'open', 'late', 'run', 'still', 'hid', 'night', 'grave', 'dry', 'bare', 'gilt']); // a skill's cases that are about its user; the rest are asked of each foe
 const MANY = new Set(['dmg', 'late', 'strip', 'stretch', 'push', 'pull', 'wither', 'ground']); // done to every foe a skill struck (and statuses); the rest to one of them
-const HARMS = new Set(['dmg', 'blast', 'nova', 'leap', 'leech']); // (these are blows: stopped as they land, combat.js damage)
 const FOES = new Set(['dmg', 'blast', 'leap', 'strip', 'rob', 'copy', 'spread', 'stretch', 'sip', 'leech', 'wither', 'pass', 'close', 'late', 'push', 'pull']);
 const wantsFoe = (K) => K.do.some((D) => D.w === '!' || FOES.has(D.e));
 const EACH = new Set(['kill', 'foefall', 'matefall', 'fall', 'callfall', 'start', 'low', 'dry', 'matelow']); // as often as it happens; the rest once a turn of yours
@@ -60,7 +59,6 @@ export const Knacks = {
   knOne(u, D, ctx) {
     const { foe, mate } = ctx, w = D.w, n = D.n ?? 1;
     if (!D.st && ctx.foes?.length > 1 && MANY.has(D.e) && (w === '!' || FOES.has(D.e))) { let any = false; for (const v of ctx.foes) if (this.knOne(u, D, { ...ctx, foe: v, foes: null })) any = true; return any; }
-    if (foe && (w === '!' || FOES.has(D.e)) && !HARMS.has(D.e) && foe.inf && !D.st && this.hostile(u, foe) && this.infKeeps(u, foe)) return false; // (nothing gets near enough to him to do it: rpg/infinity.js)
     const who = w === '!' ? (ctx.foes || [foe]).filter((v) => v?.alive) : w === '&' ? this.knMates(u) : w === '~' ? (mate?.alive ? [mate] : []) : u.alive ? [u] : [];
     if (D.st) {
       let ok = false;

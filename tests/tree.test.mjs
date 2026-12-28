@@ -233,7 +233,7 @@ test('both super-tier families charge, break on cumulative damage and spend the 
       const u=unitFromChar(c,'ally',{controlled:true}), t=unitFromMonster('ogre','enemy',{lvl:30});
       const b=new Battle({grid:flatGrid(),seed:9,allies:[u],enemies:[t],inv:[]});
       b.cur=u;u.x=u.z=5;t.x=7;t.z=5;t.hp=t.maxHp=9999;
-      if(b.has(u,'infinity'))b.infFall(u,9); // (while Infinity is up no blow reaches him to break it: tests/infinity.test.mjs)
+      if(u.inf){u.inf=null;u.statuses=u.statuses.filter(s=>s.id!=='infinity');} // (while Infinity is on no blow reaches him to break it: tests/infinity.test.mjs)
       assert.ok(u.abilities.includes(id),name);
       const mp=u.mp;
       assert.ok(b.act(u,id,ab.target==='self'?u.x:t.x,t.z),name);

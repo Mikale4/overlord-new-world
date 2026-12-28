@@ -351,6 +351,7 @@ export const BattleAI = {
   },
   // What putting status sid on t is worth, in HP.
   statusValue(src, t, sid, ch, turns, val, C, ab) {
+    if (sid === 'taunt' && !this.hostile(src, t)) return t === src ? this.calledOut(src).reduce((s, f) => s + this.statusValue(src, f, 'taunt', ch, turns, val, C, ab), 0) : 0; // (a call to all of them: combat.js applyStatus)
     if (t.immune?.includes(sid) || (sid === 'fear' && (t.traits.has('relentless') || this.has(t, 'rage') || this.has(t, 'dragon')))) return 0;
     // a status already on them: only the turns put on top of what is left count. One on yourself, not put on this turn,
     // loses a turn when this one ends.

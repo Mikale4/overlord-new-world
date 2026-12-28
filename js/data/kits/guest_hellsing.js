@@ -134,7 +134,7 @@ Tenth Time Down|m x1.9 need:none negative low.5:1.5 me>x1.4 steal.4 sp14|He lear
 Second Heart, Behind the First|P hp%10 regen%2|He had it put in for emergencies. It has been a long emergency
 Drinks the Bad Night|h self x1.6 +34 matk cleanse night>x1.3 mp9|He tips his head back, and it goes in like rain into a dry field
 Wound Closed for Business|P healed%20 mended>def_up:2|There is a little sign
-Slower Than the Grave|b regen:4:.09 slow.0:1 taunt:2 cd5|You can hit him now. You can also hit him in an hour
+Slower Than the Grave|b regen:4:.09 taunt:2 cd5|You can hit him now. You can also hit him in an hour
 Grey About the Edges|P resist:negative:35 resist:cold:20 spelled.4>hp5|He has been stood near it for so long that it has begun to rub off
 Rises With the Damp|m x1.4 need:none negative slow.6:2 grave>x1.3 steal.3|Up through the boards. Mind the rug
 Puts Himself Back|b fortress:1 regen:3:.1 then>purge mp13 cd6|This goes here. That goes there. He has a bit left over
@@ -469,7 +469,7 @@ Mausoleum, Falling|s x2.3 +92 later2 a3 r8 blunt stun.5:1 def_down.7:3 mp20|He s
 Lies Down in It Himself|b regen:3:.15 fortress:2 mp16 cd7 then>purge|He tried it for size. He dropped off
 Earth to Earth to Earth|s x1.4 +60 *2 r7 slow.6:2 delay.3 mp22|He repeats the bit that he likes
 # ga_coffin_bearer school:martial res:sp
-Lid as a Shield|b guarded:2 def_up:3:.35 mp5 then>next15|Oak. Brass handles. Somebody paid for that
+Lid as a Shield|b shield:2 def_up:3:.35 mp5 then>next15|Oak. Brass handles. Somebody paid for that
 Swings the Whole Box|m x1.4 need:none a1 self blunt push1|There is something loose in it
 On His Shoulder|P def+4 fort+3 hp%4 tenacity%8|It is not heavy. He says that every time, in the same voice
 Get In, Quickly|a r4 guarded:2 cleanse shield:2 mp7|Get in. No, do not lie down. Just crouch
@@ -491,7 +491,7 @@ Never Dropped One|P taken%9 cover%14 immune:slow|One. It was raining. He goes ba
 Carries You Off the Field|h revive.5 r3 sp18 uses2 matk then>~guarded:2|He did not have to measure you. He put you back down by the fire
 Lid Off|s x2 +80 l6 negative fear.6:2 steal.3 mp22|You did want to know what was in there
 Six Men's Work|P atk%12 hp%10 alone>atk_up:1|The others fell out along the way, a man at a time. The box still has to get there
-It Was Empty|P undying low>guarded:2,hp15|Whose did you think that it was?
+It Was Empty|P undying low>fortress:1,hp15|Whose did you think that it was?
 Last Slow March|d everyone slow:2 delay.3 atk_down.5:2 mp20|Everybody walks at his pace. It is only for the length of the road
 Shuts the Lid on It|m x2.3 need:none exec.25 blunt silence:3 kill>&hp12 sp17|Quite gently
 # ga_bell_toller school:necro dtype:sonic

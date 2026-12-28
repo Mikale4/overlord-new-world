@@ -38,7 +38,7 @@ First Up the Ladder|P start>&haste:1 acc+5|She has never yet waited to see who e
 m
 Will Not Fall|P undying laststand%45|There is a statue. It is not very like him. It is leaning a bit
 Name on Every Wall|P atk%14 pres%15 inspire%6|Mostly spelled right
-Has Been Worse|P hp%16 regen%2 tenacity%30 low>guarded:2|He was going to tell you when, but it has slipped his mind
+Has Been Worse|P hp%16 regen%2 tenacity%30 low>fortress:1|He was going to tell you when, but it has slipped his mind
 What Heroes Are For|m x3.6 low.6:1.4 need:none big>x1.3|There was one thing left that nobody could do
 Stand Up, All of You|p a5 atk_up:4:.35 fortress:1 cleanall|He did not shout it. He just stood up himself
 And Then He Hit It Again|m x1.6 *3 def_down.5:3 need:none|The song has four verses at this point. All of them are that line

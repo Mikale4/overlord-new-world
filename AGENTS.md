@@ -127,6 +127,18 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Skill cards in plain sentences, and Taunts that work (#450).** The owner, of the Seer's Nobody You Love ("You and every
+  friend within 4 cells get you take the blows meant for them for 1 turn"): "This is worded weirdly. It's not explained very
+  clearly. Please fix it." The words are made in js/data/kitlang.js (`skillLines`, `doing`, `GUARDED`, `GUARDS`, `called`) and
+  js/data/knacks.js (`knackText`, `joined`), so every card made there changed: what is something you do or are has a verb of its own
+  ("take half damage", "are Hidden", "cannot be charmed, frightened or put to sleep"); a guard says who is hit and when; an
+  area is "a foe up to 5 cells away and every other foe within 2 cells of it"; a line says that it hits friends too; two
+  things for the same people are one sentence; summons have an article and a right plural. **Rules that were found to do
+  nothing or the wrong thing, and were put right:** a Taunt that a skill puts about its own user (54 skills) used to land on the
+  user; now every foe within `CALL_OUT` (3) cells must attack them (js/rpg/combat.js `applyStatus`, `calledOut`; the AI weighs
+  it). Three skills guarded only their own user (Lid as a Shield, Has Been Worse, It Was Empty): now a barrier, and half damage
+  for a turn when health runs low. The cat's Fur up Like a Brush frightened its own friends: now the nearest foe. A 0% Slow
+  is gone. tests/knacks.test.mjs reads every card for a rule's own word and every kit for a thing that does nothing.
 - **Second Sight copies a buff twice a round (#449).** The owner, of the Seer's passive: it should be twice a round, not twice
   a battle. The knack language (js/data/knacks.js) says it with an r after the number: `foebuff/2r>copy`. `K.round` starts the
   count again when the battle's round changes, and lets both come within one turn of the bearer's. Only passives may use it.

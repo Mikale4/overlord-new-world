@@ -31,7 +31,7 @@ test('every word is read, and says in plain English what it does', () => {
   assert.match(passiveText(readPassive(['hurt.3>!root:1'])), /when a foe hurts you \(30% chance\), you Root the foe for 1 turn/i);
   assert.match(passiveText(readPassive(['kill>blast40:fire'])), /your highest power \(whichever is highest/);
   const [, A] = readSkill('Try|m x1.2 full>x1.4 kill>ready,haste:1|look');
-  assert.match(skillText(A), /Against a foe at full health, it hits 40% harder\..*If it fells a foe, the skill you would have waited longest for is ready again and you get Haste for 1 turn\./);
+  assert.match(skillText(A), /Against a foe at full health, it hits 40% harder\..*If it fells a foe, the skill with your longest cooldown left is ready again and you get Haste for 1 turn\./);
   assert.throws(() => readPassive(['kill>nonsense']), /no such thing/);
   assert.throws(() => readPassive(['never>hp5']), /no such time/);
 });
@@ -177,7 +177,7 @@ test('whom "the foe" is: the nearest when nobody was struck, and each one an are
   assert.ok(has(F.foe1, 'fear') && !has(F.foe2, 'fear'), 'one falls: the nearest left');
   const text = (l) => skillText(readSkill(`T|${l}|x`)[1]);
   assert.match(text('b def_up:2 then>!mark:2 then>!late20'), /You Mark the nearest foe for 2 turns\. The nearest foe's next turn comes 20% later/);
-  assert.match(text('s x1 a1 hit>!slow:2 many>rob'), /If it lands, you Slow every foe hit for 2 turns\. If it catches two foes or more, you take one buff off one of them/);
+  assert.match(text('s x1 a1 hit>!slow:2 many>rob'), /If it lands, you Slow every foe hit for 2 turns\. If it hits two or more foes, you steal a buff one of them has/);
   assert.match(text('m x1 hit>!slow:2'), /If it lands, you Slow the foe for 2 turns/);
   assert.match(passiveText(readPassive(['every3>!slow:1,!mark:1'])), /you Slow the nearest foe for 1 turn and you Mark that foe for 1 turn/);
   assert.match(passiveText(readPassive(['near>!slow:1'])), /you Slow the foe for 1 turn/);
@@ -196,4 +196,33 @@ test('someone made steady is not thrown back until their next turn, a friend as 
   F.b.push(F.foe0, F.pal, 2);
   assert.notDeepEqual([F.pal.x, F.pal.z], at);
   assert.match(knackText(readKnack('cast4>&next12', true, WORTH), true), /the next blow or attack skill of each friend within 3 cells deals 12% more damage/);
+});
+
+// ---------------- the words, and that they are true (#450)
+const kitted = Object.entries(ABILITIES).filter(([, a]) => a.kit);
+test('a skill card reads as plain sentences: who protects whom, who must attack whom, never a rule\'s own word', () => {
+  const A = kitted.find(([, a]) => a.name === 'Nobody You Love')[1];
+  assert.match(A.desc, /^You and every friend within 4 cells cannot be charmed, frightened or put to sleep for 3 turns\. You protect them for 1 turn: an attack aimed at just one of those friends hits you instead, as long as you are right next to that friend\. Friends within 3 cells regain 5% of health each turn for 3 turns\./);
+  for (const [id, a] of kitted) {
+    assert.doesNotMatch(a.desc, /gets? you take|\bgets? (taunt|slow|fear|root|stun|mark|guarded)\b|will be Taunted|up to 1 cells|Leave (one foe|them) .*with|undefined|NaN/, `${id}: ${a.desc}`);
+    assert.doesNotMatch(a.desc, /(friends within 3 cells [^.;,]*) and friends within 3 cells (get|take|regain|are)/i, `${id}: ${a.desc}`);
+  }
+});
+test('nothing a skill gives is a thing that does nothing: nobody guards themselves, no good thing is put on a foe, no 0% chance', () => {
+  const GOOD = new Set(['atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'regen', 'empower', 'shield', 'haste', 'hidden', 'fortress', 'guarded', 'guard', 'bless', 'rage', 'mindward', 'flameblade', 'masked', 'decoy']);
+  for (const [id, a] of kitted) {
+    for (const [s, ch] of a.selfStatus || []) { assert.ok(ch > 0, id); assert.ok(s !== 'guarded' || a.allies, `${id} guards only its own user`); assert.ok(!(a.allies && ['fear', 'stun', 'slow', 'root', 'sleep', 'charm'].includes(s)), `${id} harms its own side`); }
+    for (const [s, ch] of a.status || []) { assert.ok(ch > 0, id); if (a.target === 'enemy') assert.ok(!GOOD.has(s), `${id} puts ${s} on a foe`); }
+    for (const K of [...(a.kn || []), ...(a.mods?.knacks || [])]) for (const D of K.do) if (D.st) assert.ok(!(D.w === '' && D.e === 'guarded'), `${id} guards only its own user`);
+  }
+});
+test('a Taunt a skill puts about its user: every foe within 3 cells must attack them, one further off is left alone', () => {
+  const [id] = kitted.find(([, a]) => a.name === 'Wall of a Man');
+  const u = unitFromMonster('skeleton_warrior', 'ally', { lvl: 40, uid: 'u' }), near = unitFromMonster('goblin', 'enemy', { lvl: 5, uid: 'n' }), far = unitFromMonster('goblin', 'enemy', { lvl: 5, uid: 'f' });
+  const b = new Battle({ grid: { w: 16, h: 16, blocked: new Uint8Array(256), height: new Float32Array(256), water: new Uint8Array(256), ox: 0, oz: 0, blockH: new Float32Array(256) }, seed: 4, allies: [u], enemies: [near, far], inv: [] });
+  Object.assign(u, { x: 5, z: 5, sp: 99, maxSp: 99 }); Object.assign(near, { x: 7, z: 5 }); Object.assign(far, { x: 12, z: 5 });
+  u.abilities.push(id); b.cur = u; u.acted = false;
+  assert.ok(b.act(u, id, u.x, u.z));
+  assert.equal(b.stat(near, 'taunt')?.src, 'u', 'the near one must come at them');
+  assert.ok(!b.has(far, 'taunt') && !b.has(u, 'taunt'), 'the far one, and the one who called, are not Taunted');
 });

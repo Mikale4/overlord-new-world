@@ -318,7 +318,7 @@ go_on_then
 Sits on Your Chest|pet m x1.2 slow.6:2 root.4:1|It will move when it is ready
 Good for the Nerves|P mdef+4 tenacity%14 cursed.3>cleanse mended>&mp2|It purrs, and you cannot stay cross
 ring_the_bell
-Fur up Like a Brush|pet p a2 @atk_up:2 fear.5:1|It got bigger. It is mostly air
+Fur up Like a Brush|pet p a2 @atk_up:2 then>!fear.5:1|It got bigger. It is mostly air
 Cat on Her Shoulder|P eva+5 acc+4 near.3>!blind:1|It tells her things
 nine_lives
 Knows Every Roof|pet P move+1 eva+8|It has been up there since Thursday, and it can get down, thank you

@@ -27,6 +27,7 @@ import { BREAKS } from '../data/spiritualist.js';
 import { SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
 import { onHitsOf } from '../data/affixes.js';
 import { OVERHAUL } from '../data/overhaul.js';
+import { CALL_OUT } from '../data/knacks.js';
 import { ELEMENTS, FORM, formHit, elementOf } from '../data/wyrm.js';
 import { outAsDragon } from './wyrmform.js';
 import { setDrop } from './sets.js';
@@ -1319,7 +1320,7 @@ export class Battle {
     if (this.hostile(u, t) && !ab.aoe && !ab.line) {
       const g = this.stat(t, 'guarded');
       const guard = g && this.units.find((v) => v.uid === g.src && v.alive && cheb(v.x, v.z, t.x, t.z) <= 1);
-      if (guard) { this.emit({ type: 'text', text: `${guard.name} steps in front of ${t.name}!` }); t = guard; }
+      if (guard && guard !== t) { this.emit({ type: 'text', text: `${guard.name} steps in front of ${t.name}!` }); t = guard; }
     }
     this.wingCut = null;
     t = this.uqWings(u, t, ab); // an angel's Sheltering Wings (rpg/racial.js)
@@ -2147,7 +2148,13 @@ export class Battle {
     if (spell) return [Math.max(src.s.matk, src.s.natk ?? 0, src.s.heal ?? 0), t.s.mdef]; // racial and monster magic
     return [src.s.patk ?? src.s.matk, t.s.fort ?? t.s.mdef];
   }
+  // whom u calls out when a skill of its own has it Taunt all round: every foe within CALL_OUT cells
+  calledOut(u) { return this.units.filter((v) => v.alive && !v.stowed && this.hostile(u, v) && cheb(v.x, v.z, u.x, u.z) <= CALL_OUT); }
   applyStatus(src, t, id, chance, turns, value, ab) {
+    // a Taunt somebody has about themselves ("Come on, then"): it is every foe near them that must come at them. (It was
+    // put on the one who called, and did nothing but harm.)
+    if (id === 'taunt' && src && t === src) { let any = false; for (const v of this.calledOut(src)) if (this.applyStatus(src, v, 'taunt', chance, turns, value, ab)) any = true; return any; }
+    if (id === 'taunt' && src && !this.hostile(src, t)) return false;
     if(t.insideFrame && BAD.has(id) && !['sleep','stun','fear','charm'].includes(id)){
       const f=MK.hull(this,t);
       if(f.immune.includes(id)||this.rng.float()>=chance)return false;

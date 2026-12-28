@@ -288,13 +288,19 @@ export class CoopAway {
     A[me] = { ...e, ...mine };
     if (force) C.syncSoon();
   }
+  // (in the journal, marked as important, but not told on screen there: ui.coopAwaySummary shows it, once)
+  note(text) {
+    this.g.journal(text);
+    const j = this.S.journal?.at(-1);
+    if (j?.text === text) j.important = true;
+  }
   // Back in the world: what your character did while you were away, yours now.
   // own: the day turns run for what you own (Game.ownCatchUp), into the same summary.
   returned(own = null) {
     const S = this.S, C = this.C, me = C.meKey, e = this.entry(me);
     if (!pending(e)) {
       if (!own) return;
-      this.g.journal(`While you were away: ${own.lines.join(' ')}`, true);
+      this.note(`While you were away: ${own.lines.join(' ')}`);
       this.g.ui.coopAwaySummary?.({ lines: own.lines, log: own.log });
       return;
     }
@@ -310,7 +316,7 @@ export class CoopAway {
     C.syncSoon();
     const xpTxt = Object.entries(r.xp).filter(([, n]) => n > 0).map(([id, n]) => `${id === 'player' ? 'you' : S.companions?.[id]?.name || 'a companion'} +${n} XP`);
     const sums = [...r.lines, xpTxt.length ? `Experience: ${xpTxt.join(', ')}.` : '', r.coin ? `Earned ${fmtCoins(r.coin)}.` : '', r.lost ? `Lost ${fmtCoins(r.lost)}.` : '', ...(own?.lines || [])].filter(Boolean);
-    this.g.journal(`While you were away: ${sums.join(' ') || 'nothing much.'}`, true);
+    this.note(`While you were away: ${sums.join(' ') || 'nothing much.'}`);
     this.g.ui.coopAwaySummary?.({ lines: sums, log: [...r.log, ...(own?.log || [])] });
   }
 

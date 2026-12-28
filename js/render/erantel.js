@@ -64,9 +64,11 @@ function portrait(g,{G,C,N,A,K,skin,hair,lit,eye}){
   if(!A)g.box(-3,4,13,3,4,13,K?ink:0x884941);
   if(G)g.box(-1,1,13,1,2,13,hair);
   if(A){
-    // her smile: small and crooked, higher on one side, one tooth showing
-    for(const [x,y] of [[-3,4],[-2,3],[-1,3],[0,3],[1,3],[2,3],[3,4],[4,5]])g.set(x,y,13,0x8e2f45);
-    g.box(-1,4,13,2,4,13,0xc4596c).set(2,3,14,bone).set(0,1,13,0xf1cdc3);
+    // her smile: a closed, crooked smirk, flat on one side and curling up on the other (one white tooth in it looked
+    // like the rest were missing: #443)
+    for(const [x,y] of [[-3,4],[-2,4],[-1,3],[0,3],[1,3],[2,3],[3,4],[4,5]])g.set(x,y,13,0x8e2f45);
+    g.set(0,2,13,0xecbcb4).set(1,2,13,0xecbcb4);
+    g.set(0,1,13,0xf1cdc3);
   }
   if(N)g.box(-3,4,13,1,4,13,0x753832).box(2,5,13,4,5,13,0x753832).set(5,6,13,0x753832);
   if(K)for(const s of sides)g.set(s*4,3,13,ink);

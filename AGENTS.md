@@ -127,6 +127,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Clementine's smile (#443).** The owner, of her portrait: "what's the white thing in her lips or mouth? it makes her look
+  like she's lost some teeth lol". It was one white voxel meant as a tooth showing in a crooked grin. Now a closed crooked
+  smirk (js/render/erantel.js portrait). For any face this size: no single white block in a mouth. Also from the same
+  picture: "While you were away" came up twice with a menu open, once from the journal and once from the summary; the
+  journal keeps it, still marked important, and only the summary shows it (coopaway.js `note`).
 - **Hellsing in online worlds made before him (#442).** The owner: "Does Hellsing appear in already made worlds? Like Aisha for
   instance?" Solo saves had him on loading (game.js loadState), but a shared world did not: at that moment nobody hosts it yet,
   so the line that puts him in was skipped every time. Now `hellsingOnline` (js/sim/hellsing.js) puts him in as the founder

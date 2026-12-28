@@ -86,6 +86,7 @@ test('the summary on return holds it, with or without what the character did whi
   assert.equal(g.summaries.length, 1);
   assert.match(g.summaries[0].lines.join(' '), /2 days went by for what you own/);
   assert.ok(S.journal.some((j) => /While you were away: 2 days went by/.test(j.text)));
+  assert.equal(S.journal.find((j) => /While you were away/.test(j.text)).important, true, 'marked in the journal; the summary alone shows it (#443)');
   // a character that also trained while away: one summary with both
   S.coopAway = { R: { name: 'Ren', act: 'train', hrs: { train: 5 }, got: { xp: { player: 40 }, coin: 0 }, log: ['Day 3: trained.'] } };
   S.t += DAY;

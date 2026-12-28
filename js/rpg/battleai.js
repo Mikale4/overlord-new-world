@@ -75,7 +75,7 @@ export const BattleAI = {
     // what t takes from a kind of harm: nothing from what it drinks in (a wraith's touch on a lich)
     const takes = (dtype) => Math.max(0, t.resist?.[dtype] ?? 1);
     const k = (a.foeK || 1) * this.ramp;
-    let best = this.plainHit(a, t) / k * (a.s.shot?.burst ? a.s.shot.burst * a.s.shot.burstK : 1);
+    let best = this.plainHit(a, t) / k * (a.s.shot?.burst ? a.s.shot.burst * a.s.shot.burstK : 1) * (1 + (a.s.heft?.flurry || 0));
     if (out) { out.spell = false; out.id = 'attack'; }
     const [lo, hi] = a.s.dmg;
     const crit = (bonus) => 1 + ((a.s.crit || 0) + bonus) / 100 * ((a.s.critMult || 1.5) - 1);
@@ -92,7 +92,7 @@ export const BattleAI = {
         if (a.kind === 'char' && this.gearNeeds?.(a, ab.requires)) continue;
         const def = Math.max(0, t.s.def) * (1 - Math.min(1, (ab.ignoreDef || 0) + (a.s.ignoreDef || 0)));
         const hit = ab.sure ? 1 : clamp(a.s.acc + (ab.acc || 0) - t.s.eva, 5, 98) / 100;
-        v = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * ab.power * (1 + (a.s.atkPct || 0)) * (1 + (a.s.train?.hit || 0)) * 20 / (20 + def) * hit * crit(ab.critBonus || 0) * hits * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype);
+        v = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * ab.power * (1 + (a.s.atkPct || 0)) * (1 + (a.s.train?.hit || 0)) * 20 / (20 + def) * hit * crit(ab.critBonus || 0) * hits * (1 + (ab.aoe || ab.line ? 0 : a.s.heft?.flurry || 0)) * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype);
         if (t.s.nullify && a.lvl < t.s.nullify) v *= 0.1;
       } else continue;
       if (v > best) { best = v; if (out) { out.spell = spell; out.id = id; } }
@@ -772,6 +772,10 @@ export const BattleAI = {
         // a shotgun's spread, a hand cannon's blast: whoever stands beside them has a share of it (data/guns.js)
         const gun = ab.power && this.gunOf(u, t, ab, id);
         if (gun?.spread && !ab.aoe && !ab.line) for (const w of C.foes || this.units) if (w !== t && w.alive && this.hostile(u, w) && cheb(w.x, w.z, t.x, t.z) <= 1) { const e = this.expectedDamage(u, w, ab, id, false, {}) * gun.spread; v += Math.min(e, w.hp) * 0.8 + (e >= w.hp ? 10 : 0); }
+        // a greatsword's swing carried on, a spear's point run through, the other fan (rpg/twohands.js); a dent for everyone after
+        const heft = ab.power && u.s.heft && this.heftOf(u, t, ab), also = heft && this.heftAlso(u, t, ab);
+        if (also) { const w = also[0], e = (w === t ? exp : this.expectedDamage(u, w, ab, id, false, {})) * also[1]; v += w === t ? Math.max(0, Math.min(e, t.hp - exp)) : Math.min(e, w.hp) * 0.8 + (e >= w.hp ? 10 : 0); }
+        if (heft?.dent && t.hp > exp && (this.stat(t, 'dented')?.value || 0) < heft.dent * heft.dents - 0.001) v += C.partyDps * heft.dent * 0.5;
         s += v;
       }
       // what an attack also does for you or your friends (an offered-up bite, a sermon that rallies)

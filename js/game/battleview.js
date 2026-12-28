@@ -47,7 +47,8 @@ const COL = {
 };
 const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'dragon', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed', 'casting', 'praying', 'chanting', 'grace', 'intercede', 'choir', 'mindward', 'eclipse', 'mist', 'wears']);
 const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'venom', bleed: 'drop', fester: 'heartCrack', rot: 'heartX', feudwound: 'heartX', wears: 'eye',
-  charm: 'heart', blind: 'eyeOff', silence: 'mute', taunt: 'chat', wslow: 'hourglass', sunweak: 'sun', atk_down: 'down', def_down: 'down', atk_up: 'up', def_up: 'up', mdef_up: 'up', eva_up: 'run', acc_up: 'target', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', dragon: 'wing', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword', praying: 'sun', chanting: 'note', grace: 'heart', intercede: 'guard', choir: 'note', eclipse: 'skull', deathclock: 'hourglass', mist: 'drop', mdef_down: 'down', dimlock: 'hourglass' };
+  charm: 'heart', blind: 'eyeOff', silence: 'mute', taunt: 'chat', wslow: 'hourglass', sunweak: 'sun', atk_down: 'down', def_down: 'down', atk_up: 'up', def_up: 'up', mdef_up: 'up', eva_up: 'run', acc_up: 'target', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', dragon: 'wing', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword', praying: 'sun', chanting: 'note', grace: 'heart', intercede: 'guard', choir: 'note', eclipse: 'skull', deathclock: 'hourglass', mist: 'drop', mdef_down: 'down', dented: 'shield', dimlock: 'hourglass' };
+const REACT = { zoc: 'Free strike from', overwatch: 'Overwatch shot from', ward: 'Stopped at the halberd of' }; // what a walk would meet (combat.js pathThreats)
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const angLerp = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
@@ -684,7 +685,7 @@ export class BattleView {
       this.paintPath(path);
       const threats = b.pathThreats(u, path);
       const g = b.groundAt(x, z);
-      const warn = threats.map((th) => `${th.kind === 'zoc' ? 'Free strike from' : 'Overwatch shot from'} ${esc(this.unit(th.uid)?.name || '?')}`);
+      const warn = threats.map((th) => `${REACT[th.kind]} ${esc(this.unit(th.uid)?.name || '?')}`);
       if (g?.type === 'fire') warn.push('Burning ground');
       if (g?.type === 'brambles') warn.push('Thorns: slow and cutting');
       if (g?.type === 'sanctuary' && g.side === u.side) warn.push('Sanctuary: less harm here');
@@ -750,7 +751,7 @@ export class BattleView {
     } finally { b.wl = was; }
     if (n) rows.unshift(`<div class="fc-row"><small>Lands ${n === 1 ? 'at the start of your next turn' : `in ${n} turns`}${A.fixed ? '' : ` · ×${+b.worshipLanding(u, id, n).k.toFixed(2)}`}${A.target === 'cell' ? ' · on foes still in the mark' : ''}</small></div>`);
     if (A?.superTier) rows.unshift(`<div class="fc-row"><small>${u.hurry ? 'Goes off at once (the hourglass)' : `Goes off at the start of your next turn · losing ${b.superNeed(u)} HP before then breaks it${A.target === 'cell' && A.power ? ' · follows the foe it is aimed at' : ''}`}</small></div>`);
-    const warn = ap ? b.pathThreats(u, ap.path).map((th) => `<div class="fc-warn">${icon('skull')} ${th.kind === 'zoc' ? 'Free strike from' : 'Overwatch shot from'} ${esc(this.unit(th.uid)?.name || '?')}</div>`).join('') : '';
+    const warn = ap ? b.pathThreats(u, ap.path).map((th) => `<div class="fc-warn">${icon('skull')} ${REACT[th.kind]} ${esc(this.unit(th.uid)?.name || '?')}</div>`).join('') : '';
     const t0 = b.unitAt(cell[0], cell[1]);
     this.showFc(`<div class="fc-head">${icon(item ? 'flask' : abilityIcon(A))} ${esc(name)}${ap ? ' <small>move in and strike</small>' : ''}</div>${rows.join('') || '<div class="fc-row"><small>No one in the area.</small></div>'}${warn}`, t0 ? this.models.get(t0.uid)?.position : this.wpos(cell[0], cell[1]));
   }
@@ -1170,7 +1171,7 @@ export class BattleView {
     // a clutch moment, or a great skill: the camera comes down close for it (game/battlecine.js)
     const moment = this.cine.plan(e, out);
     if (moment && this.cine.shot?.kind === 'big') { if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z); const own = tm === m || ab.target === 'self'; await (this.spec.on() ? this.spec.gather(u, m, e.ability, ab, own) : this.gatherFx(u, m, ab, own)); this.cine.release(); }
-    if (e.react) this.callout(m, e.react === 'zoc' ? 'Free strike' : e.react === 'counter' ? 'Counter' : 'Overwatch', 'react');
+    if (e.react) this.callout(m, e.react === 'zoc' ? 'Free strike' : e.react === 'counter' ? 'Counter' : e.react === 'ward' ? 'Kept off' : 'Overwatch', 'react');
     if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z);
     this.actCtx = { uid: e.uid, n: 0, kind: null, anim: null, m, prev, area: !!(ab.aoe || ab.line || ab.cone || (e.ability === 'item' && e.aoe)) };
     if (e.ability === 'item') return this.itemAct(e, m, tm, tp);

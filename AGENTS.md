@@ -127,6 +127,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Two-handed weapons are worth the slot they take (#446), and each kind has a perk (#447).** The owner: "Two-handed
+  weapons take up 2 slots ... How can we make wearing a two-handed weapon worth it?" and "yes, build all three". Before,
+  they beat a pair of World weapons 4 times in 320. js/data/twohands.js holds every number: `affixTimes` (affixes and
+  resonances count twice, not on a musket or a rifle), `bothArms` (a two-handed melee weapon's attribute and class bonus
+  counts twice; not a staff's), `HEFT` (greatsword sweep, greataxe finisher, warhammer dents that help everybody, halberd
+  ward, spear reach and run-through, scythe harvest, war fans' second fan, longbow full draw, shortbow quick string, staff
+  channelling). Rules in js/rpg/twohands.js, mixed into Battle: `heftMul` (attackCalc), `heftAfter` (resolveOn), `wardens`
+  and `wardStrike` (walkOn, pathThreats), `heftFall` (kill), `heftShot` (actNow). The AI and auto-equip count them. Level 95
+  fighters, +3 World weapons, five affixes at V: against Kingsfall and Skyrender 85%, against Skyrender and The Last Thread
+  (the strongest pair) 42%, against Kingsfall and a shield 99%. Dual wielding is untouched. tests/twohands.test.mjs.
 - **Clementine's head redrawn from the owner's pictures (#445).** The owner sent references: "Its not just the smile thats
   off, but also the hairstyle." js/render/erantel.js `felineHead` (hers alone; `portrait` is the other four's): a rounded
   chin-length bob, full at the jaw, in 15 broad locks that each end in a point, the fringe coming down to a point between

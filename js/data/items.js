@@ -10,6 +10,7 @@ import { defineLegends } from './legends.js';
 import { defineSets } from './sets.js';
 import { NEW_RECIPES, STONE_RECIPES, NEW_KIND_TEXT } from './newgear.js';
 import { NEW_GUNS, GUN_TEXT } from './guns.js';
+import { HEFT } from './twohands.js';
 import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
 import { AFFIXES, FORGE_SLOTS, FORGED_RE, ESSENCE_RE, groupOf, parseCode, forgeId, forgeParts, essenceId, forgedItem, essenceItem } from './affixes.js';
 
@@ -146,6 +147,7 @@ if (OVERHAUL) {
   Object.assign(WEAPONS.staff, { range: 6, ranged: true, both: true, magic: true, dtype: 'arcane' });
   Object.assign(WEAPONS.wand, { both: true });
   for (const [k, st] of Object.entries(WEAPON_STATS)) WEAPONS[k].stat = st;
+  for (const [k, h] of Object.entries(HEFT)) WEAPONS[k].heft = h; // what each two-handed kind does besides (data/twohands.js)
 }
 // the metals each weapon is made in (crude to adamantite unless listed): no smith makes a katana or a gun of crude iron
 const FROM_IRON = ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'];

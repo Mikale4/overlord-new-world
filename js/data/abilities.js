@@ -535,7 +535,7 @@ export const STATUS_NAMES = {
   bleed: 'Bleeding', regen: 'Regenerating', blind: 'Blinded', atk_up: 'Attack up', atk_down: 'Attack down', def_up: 'Defence up', def_down: 'Defence down',
   mdef_up: 'Magic defence up', eva_up: 'Evasion up', acc_up: 'Accuracy up', shield: 'Shielded', hidden: 'Hidden', mark: 'Marked', taunt: 'Taunted',
   guarded: 'Guarded', fortress: 'Fortress', rage: 'Rage', dragon: 'Dragon Form', bless: 'Blessed', flameblade: 'Flame blade', defend: 'Defending', sunweak: 'Sunlight weakness', risen: 'Risen',
-  wet: 'Soaked', frozen: 'Frozen', guard: 'On guard', overwatch: 'Overwatch', empower: 'Empowered', offguard: 'Off guard', rout: 'Routing', sheathed: 'Blade sheathed',
+  dented: 'Dented armour', wet: 'Soaked', frozen: 'Frozen', guard: 'On guard', overwatch: 'Overwatch', empower: 'Empowered', offguard: 'Off guard', rout: 'Routing', sheathed: 'Blade sheathed',
   silence: 'Silenced', mindward: 'Mind guarded', widen: 'Widen Magic', twin: 'Twin Magic', triplet: 'Triplet Magic', penetrate: 'Penetrate Magic', silentcast: 'Silent Magic',
   ward_fire: 'Warded: fire', ward_cold: 'Warded: cold', ward_lightning: 'Warded: lightning', ward_negative: 'Warded: negative energy', ward_holy: 'Warded: holy',
   ward_acid: 'Warded: acid', ward_poison: 'Warded: poison', ward_arcane: 'Warded: arcane', ward_slash: 'Warded: slashing', ward_pierce: 'Warded: piercing', ward_blunt: 'Warded: blunt',

@@ -14,6 +14,8 @@
 // tempered one its '+N' after that: 'longsword_steel~flaming4.keen2+1'. data/items.js makes each one the first time
 // anything asks for it, so a save holding one finds it waiting. Essence shards are 'essence_keen_5' (5 points).
 
+import { affixTimes } from './twohands.js';
+
 export const MAX_POINTS = 16;
 export const GRADE_POINTS = [0, 1, 2, 4, 8, 16];
 export const gradeOf = (p) => (p >= 16 ? 5 : p >= 8 ? 4 : p >= 4 ? 3 : p >= 2 ? 2 : p >= 1 ? 1 : 0);
@@ -65,41 +67,42 @@ const onHit = (st, ch, turns, val) => (t, g) => {
 const byGroup = (w, other) => (t, g, grp) => (grp === 'weapon' ? w(t, g) : other(t, g, grp));
 
 // name: the word before the piece's name; of: the words after it; on: the groups it goes on; slots: only these
-// equipment slots (boots); x: its exclusive kind; text(g): what it does at grade g, for the windows.
+// equipment slots (boots); x: its exclusive kind; text(g, group, n): what it does at grade g, for the windows (n: how many
+// times over it counts, data/twohands.js affixTimes).
 export const AFFIXES = {
   // ---- the edge
-  keen: { name: 'Keen', of: 'of Keenness', on: ['weapon', 'trinket'], apply: byGroup((t, g) => addW(t, 'crit', 2 * g), (t, g) => add(t, 'crit', g)), text: (g, grp) => `+${grp === 'weapon' ? 2 * g : g}% critical chance` },
-  cruel: { name: 'Cruel', of: 'of Cruelty', on: ['weapon'], apply: (t, g) => { t.dmg = [t.dmg[0] + g, t.dmg[1] + g]; }, text: (g) => `+${g} damage` },
-  true: { name: 'True', of: 'of True Aim', on: ['weapon', 'armour', 'trinket'], apply: byGroup((t, g) => addW(t, 'acc', 3 * g), (t, g) => add(t, 'acc', 2 * g)), text: (g, grp) => `+${grp === 'weapon' ? 3 * g : 2 * g} accuracy` },
-  brutal: { name: 'Brutal', of: 'of Brutality', on: ['weapon'], apply: (t, g) => addW(t, 'critMult', 0.1 * g, 1.5), text: (g) => `+×${(0.1 * g).toFixed(1)} critical damage` },
-  sundering: { name: 'Sundering', of: 'of Sundering', on: ['weapon'], apply: (t, g) => mod(t, 'ignoreDef', 0.04 * g), text: (g) => `ignores ${4 * g}% of Defence` },
+  keen: { name: 'Keen', of: 'of Keenness', on: ['weapon', 'trinket'], apply: byGroup((t, g) => addW(t, 'crit', 2 * g), (t, g) => add(t, 'crit', g)), text: (g, grp, n = 1) => `+${grp === 'weapon' ? 2 * g * n : g}% critical chance` },
+  cruel: { name: 'Cruel', of: 'of Cruelty', on: ['weapon'], apply: (t, g) => { t.dmg = [t.dmg[0] + g, t.dmg[1] + g]; }, text: (g, grp, n = 1) => `+${g * n} damage` },
+  true: { name: 'True', of: 'of True Aim', on: ['weapon', 'armour', 'trinket'], apply: byGroup((t, g) => addW(t, 'acc', 3 * g), (t, g) => add(t, 'acc', 2 * g)), text: (g, grp, n = 1) => `+${grp === 'weapon' ? 3 * g * n : 2 * g} accuracy` },
+  brutal: { name: 'Brutal', of: 'of Brutality', on: ['weapon'], apply: (t, g) => addW(t, 'critMult', 0.1 * g, 1.5), text: (g, grp, n = 1) => `+×${(0.1 * g * n).toFixed(1)} critical damage` },
+  sundering: { name: 'Sundering', of: 'of Sundering', on: ['weapon'], apply: (t, g) => mod(t, 'ignoreDef', 0.04 * g), text: (g, grp, n = 1) => `ignores ${4 * g * n}% of Defence` },
   // ---- an element (one to a blade)
-  flaming: { name: 'Flaming', of: 'of Flame', on: ['weapon'], x: 'element', el: 'fire', apply: element('fire'), text: (g) => `+${2 * g + 1} fire damage a blow` },
-  frost: { name: 'Rimed', of: 'of Rime', on: ['weapon'], x: 'element', el: 'cold', apply: element('cold'), text: (g) => `+${2 * g + 1} cold damage a blow` },
-  shocking: { name: 'Storm-touched', of: 'of Storms', on: ['weapon'], x: 'element', el: 'lightning', apply: element('lightning'), text: (g) => `+${2 * g + 1} lightning damage a blow` },
-  hallowed: { name: 'Hallowed', of: 'of Light', on: ['weapon'], x: 'element', el: 'holy', apply: element('holy'), text: (g) => `+${2 * g + 1} holy damage a blow` },
-  accursed: { name: 'Grave', of: 'of the Grave', on: ['weapon'], x: 'element', el: 'negative', apply: element('negative'), text: (g) => `+${2 * g + 1} negative damage a blow` },
+  flaming: { name: 'Flaming', of: 'of Flame', on: ['weapon'], x: 'element', el: 'fire', apply: element('fire'), text: (g, grp, n = 1) => `+${(2 * g + 1) * n} fire damage a blow` },
+  frost: { name: 'Rimed', of: 'of Rime', on: ['weapon'], x: 'element', el: 'cold', apply: element('cold'), text: (g, grp, n = 1) => `+${(2 * g + 1) * n} cold damage a blow` },
+  shocking: { name: 'Storm-touched', of: 'of Storms', on: ['weapon'], x: 'element', el: 'lightning', apply: element('lightning'), text: (g, grp, n = 1) => `+${(2 * g + 1) * n} lightning damage a blow` },
+  hallowed: { name: 'Hallowed', of: 'of Light', on: ['weapon'], x: 'element', el: 'holy', apply: element('holy'), text: (g, grp, n = 1) => `+${(2 * g + 1) * n} holy damage a blow` },
+  accursed: { name: 'Grave', of: 'of the Grave', on: ['weapon'], x: 'element', el: 'negative', apply: element('negative'), text: (g, grp, n = 1) => `+${(2 * g + 1) * n} negative damage a blow` },
   // ---- a blow that leaves something behind (a blade can carry several, each rolled on its own)
-  venomous: { name: 'Venomous', of: 'of Venom', on: ['weapon'], x: 'onhit', st: 'poison', apply: onHit('poison', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g) => `${10 + 5 * g}% to poison (${1 + g} + 0.4 × your level a turn, 3 turns)` },
-  serrated: { name: 'Serrated', of: 'of Bleeding', on: ['weapon'], x: 'onhit', st: 'bleed', apply: onHit('bleed', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g) => `${10 + 5 * g}% to make bleed (${1 + g} + 0.4 × your level a turn, 3 turns)` },
-  searing: { name: 'Searing', of: 'of Cinders', on: ['weapon'], x: 'onhit', st: 'burn', apply: onHit('burn', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g) => `${10 + 5 * g}% to set burning (${1 + g} + 0.4 × your level a turn, 3 turns)` },
+  venomous: { name: 'Venomous', of: 'of Venom', on: ['weapon'], x: 'onhit', st: 'poison', apply: onHit('poison', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g, grp, n = 1) => `${Math.min(60, (10 + 5 * g) * n)}% to poison (${(1 + g) * n} + 0.4 × your level a turn, 3 turns)` },
+  serrated: { name: 'Serrated', of: 'of Bleeding', on: ['weapon'], x: 'onhit', st: 'bleed', apply: onHit('bleed', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g, grp, n = 1) => `${Math.min(60, (10 + 5 * g) * n)}% to make bleed (${(1 + g) * n} + 0.4 × your level a turn, 3 turns)` },
+  searing: { name: 'Searing', of: 'of Cinders', on: ['weapon'], x: 'onhit', st: 'burn', apply: onHit('burn', (g) => 0.1 + 0.05 * g, 3, (g) => 1 + g), text: (g, grp, n = 1) => `${Math.min(60, (10 + 5 * g) * n)}% to set burning (${(1 + g) * n} + 0.4 × your level a turn, 3 turns)` },
   // (the owner's anti-heal ailment: no regeneration while it lasts, and every heal restores half)
-  festering: { name: 'Festering', of: 'of Festering', on: ['weapon'], x: 'onhit', st: 'fester', apply: onHit('fester', (g) => 0.1 + 0.05 * g, 3), text: (g) => `${10 + 5 * g}% to make wounds fester (3 turns: no regeneration, heals restore half)` },
-  stunning: { name: 'Stunning', of: 'of Concussion', on: ['weapon'], x: 'onhit', st: 'stun', apply: onHit('stun', (g) => 0.02 + 0.02 * g, 1), text: (g) => `${2 + 2 * g}% to stun for a turn` },
-  vampiric: { name: 'Vampiric', of: 'of the Leech', on: ['weapon'], apply: (t, g) => mod(t, 'drain', 0.03 * g), text: (g) => `drains ${3 * g}% of weapon damage as HP` },
+  festering: { name: 'Festering', of: 'of Festering', on: ['weapon'], x: 'onhit', st: 'fester', apply: onHit('fester', (g) => 0.1 + 0.05 * g, 3), text: (g, grp, n = 1) => `${Math.min(60, (10 + 5 * g) * n)}% to make wounds fester (3 turns: no regeneration, heals restore half)` },
+  stunning: { name: 'Stunning', of: 'of Concussion', on: ['weapon'], x: 'onhit', st: 'stun', apply: onHit('stun', (g) => 0.02 + 0.02 * g, 1), text: (g, grp, n = 1) => `${(2 + 2 * g) * n}% to stun for a turn` },
+  vampiric: { name: 'Vampiric', of: 'of the Leech', on: ['weapon'], apply: (t, g) => mod(t, 'drain', 0.03 * g), text: (g, grp, n = 1) => `drains ${3 * g * n}% of weapon damage as HP` },
   // ---- magic
-  arcane: { name: 'Arcane', of: 'of the Magi', on: ['weapon', 'armour', 'trinket'], apply: byGroup((t, g) => add(t, 'matk', 2 * g), (t, g) => add(t, 'matk', g)), text: (g, grp) => `+${grp === 'weapon' ? 2 * g : g} spell power` },
-  blessed: { name: 'Blessed', of: 'of Mercy', on: ['weapon', 'armour', 'trinket'], apply: (t, g) => add(t, 'heal', g), text: (g) => `+${g} healing power` },
-  sage: { name: 'Sage\'s', of: 'of Mana', on: ['weapon', 'armour', 'trinket'], apply: (t, g) => add(t, 'mp', 4 * g), text: (g) => `+${4 * g} max MP` },
+  arcane: { name: 'Arcane', of: 'of the Magi', on: ['weapon', 'armour', 'trinket'], apply: byGroup((t, g) => add(t, 'matk', 2 * g), (t, g) => add(t, 'matk', g)), text: (g, grp, n = 1) => `+${grp === 'weapon' ? 2 * g * n : g} spell power` },
+  blessed: { name: 'Blessed', of: 'of Mercy', on: ['weapon', 'armour', 'trinket'], apply: (t, g) => add(t, 'heal', g), text: (g, grp, n = 1) => `+${g * n} healing power` },
+  sage: { name: 'Sage\'s', of: 'of Mana', on: ['weapon', 'armour', 'trinket'], apply: (t, g) => add(t, 'mp', 4 * g), text: (g, grp, n = 1) => `+${4 * g * n} max MP` },
   flowing: { name: 'Flowing', of: 'of Flowing Mana', on: ['armour', 'trinket'], apply: (t, g) => mod(t, 'mpRegen', 0.005 * g), text: (g) => `+${(0.5 * g).toFixed(1)}% MP a turn` },
-  commanding: { name: 'Commanding', of: 'of Command', on: ['weapon', 'armour', 'trinket'], apply: (t, g) => add(t, 'pres', 2 * g), text: (g) => `+${2 * g} Presence` },
+  commanding: { name: 'Commanding', of: 'of Command', on: ['weapon', 'armour', 'trinket'], apply: (t, g) => add(t, 'pres', 2 * g), text: (g, grp, n = 1) => `+${2 * g * n} Presence` },
   // ---- the body
   guarding: { name: 'Sturdy', of: 'of Guarding', on: ['armour', 'trinket'], apply: byGroup(() => {}, (t, g, grp) => add(t, 'def', grp === 'trinket' ? half(g) : g)), text: (g, grp) => `+${grp === 'trinket' ? half(g) : g} Defence` },
   warded: { name: 'Warded', of: 'of Warding', on: ['armour', 'trinket'], apply: (t, g) => add(t, 'mdef', g), text: (g) => `+${g} magic defence` },
   nimble: { name: 'Nimble', of: 'of Evasion', on: ['armour', 'trinket'], apply: (t, g, grp) => add(t, 'eva', grp === 'trinket' ? g : 2 * g), text: (g, grp) => `+${grp === 'trinket' ? g : 2 * g} Evasion` },
   vital: { name: 'Vital', of: 'of Vigour', on: ['armour', 'trinket'], apply: (t, g) => add(t, 'hpPct', 0.03 * g), text: (g) => `+${3 * g}% max HP` },
   mending: { name: 'Mending', of: 'of Mending', on: ['armour', 'trinket'], apply: (t, g) => mod(t, 'regen', 0.005 * g), text: (g) => `+${(0.5 * g).toFixed(1)}% HP a turn` },
-  countering: { name: 'Riposting', of: 'of Riposte', on: ['weapon', 'armour'], apply: (t, g) => mod(t, 'counter', 0.03 * g), text: (g) => `+${3 * g}% counter chance` },
+  countering: { name: 'Riposting', of: 'of Riposte', on: ['weapon', 'armour'], apply: (t, g) => mod(t, 'counter', 0.03 * g), text: (g, grp, n = 1) => `+${3 * g * n}% counter chance` },
   striding: { name: 'Striding', of: 'of Striding', on: ['armour'], slots: ['feet'], apply: (t, g) => { add(t, 'eva', g); if (g >= 3) mod(t, 'move', 1); }, text: (g) => `+${g} Evasion${g >= 3 ? ', +1 Move' : ' (+1 Move from grade III)'}` },
   // ---- wards: a share of one kind of damage turned aside
   emberward: { name: 'Fireproof', of: 'of Fire Warding', on: ['armour', 'trinket'], apply: ward('fire'), text: (g) => `−${8 * g}% fire damage taken` },
@@ -178,15 +181,15 @@ export const essenceId = (k, p) => `essence_${k}_${Math.max(1, Math.min(MAX_POIN
 // ---------------------------------------------------------------------------------------------- making them
 // The piece p (a plain item record) with the affixes aff ({ key: points }) worked into it.
 export function forgedItem(p, aff, id) {
-  const grp = groupOf(p);
+  const grp = groupOf(p), times = affixTimes(p); // (twice over on a two-handed weapon: data/twohands.js)
   const t = { ...p, id, plain: p.id, affixes: { ...aff }, forged: true, attr: { ...(p.attr || {}) }, resist: { ...(p.resist || {}) }, mods: { ...(p.mods || {}) } };
   if (p.weapon) t.weapon = { ...p.weapon };
   if (p.dmg) t.dmg = [...p.dmg];
   if (p.onHits) t.onHits = p.onHits.map((h) => [...h]);
   const keys = Object.keys(aff).filter((k) => AFFIXES[k] && aff[k] > 0).sort((a, b) => aff[b] - aff[a] || a.localeCompare(b));
-  for (const k of keys) if (AFFIXES[k].on.includes(grp)) AFFIXES[k].apply(t, gradeOf(aff[k]), grp);
+  for (let i = 0; i < times; i++) for (const k of keys) if (AFFIXES[k].on.includes(grp)) AFFIXES[k].apply(t, gradeOf(aff[k]), grp);
   const res = resonancesOf(aff);
-  for (const { R, m } of res) R.apply(t, m);
+  for (const { R, m } of res) R.apply(t, m * times);
   t.resonances = res.map(({ R, m }) => ({ id: R.id, m }));
   if (!Object.keys(t.attr).length) delete t.attr;
   if (!Object.keys(t.resist).length) delete t.resist;

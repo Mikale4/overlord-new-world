@@ -26,6 +26,7 @@ import { EVOLVES } from '../data/guests.js';
 import { guestOf, KIND_SETS } from '../data/follows.js';
 import { artsOf } from './arts.js';
 import { asked, suits, shotRows } from '../data/guns.js';
+import { heftRows, bothArms, affixTimes } from '../data/twohands.js';
 export { growthOf, swapKits, treePlan, levelsAs, lineLevels, mentorsOf, mainJob, teach };
 import { uqId, uniqueMods, uniqueState, talentOf, talentsOf, hasTalent, talentText, TALENTS, furState, ORE_FUR, oreTierOf } from '../data/unique.js';
 export { uqId, uniqueState, talentOf, talentsOf, hasTalent, talentText, TALENTS, furState, ORE_FUR, oreTierOf };
@@ -594,13 +595,16 @@ export function derived(c, ctx = {}) {
   let eva = 5 + mod(A.dex) * 2 + (race.eva || 0) + (ctx.forest ? race.forestEva || 0 : 0) + sum('eva') + P('eva') - over * 8 - heavyPen;
   // a night owl (personality) is sharp after dark and dull by day; ctx.night is only known in battle
   if (P('nightOwl') && ctx.night != null) { if (ctx.night) { acc += 10; eva += 10; } else acc -= 5; }
-  const atkFlat = statMod + bab * 0.5 + P('atkFlat');
+  // (both arms behind a two-handed melee weapon: what the attribute and the classes add counts twice, data/twohands.js)
+  const arms = bothArms(W, !!w.instrument) ? 2 : 1;
+  const atkFlat = (statMod + bab * 0.5) * arms + P('atkFlat');
   let atkPct = P('atkPct');
   // Spell power (arcane and necromantic spells): Intelligence. Nature power (druid spells): Wisdom.
   // Healing power (heals and divine spells): Wisdom. Item spell power (staffs, wands) adds to both kinds of spell.
-  const matk = (2 + mod(A.int) * 1.5 + cast.arcane * 0.8 + sum('matk')) * (1 + P('matkPct'));
-  const natk = (2 + mod(A.wis) * 1.5 + cast.nature * 0.8 + sum('matk')) * (1 + P('natkPct'));
-  const heal = (2 + Math.max(0, mod(A.wis)) * 1.5 + cast.divine * 0.8 + cast.nature * 0.5 + sum('heal')) * (1 + P('healPct'));
+  const chan = 1 + (W.heft?.channel || 0); // a staff's (data/twohands.js)
+  const matk = (2 + mod(A.int) * 1.5 + cast.arcane * 0.8 + sum('matk')) * (1 + P('matkPct')) * chan;
+  const natk = (2 + mod(A.wis) * 1.5 + cast.nature * 0.8 + sum('matk')) * (1 + P('natkPct')) * chan;
+  const heal = (2 + Math.max(0, mod(A.wis)) * 1.5 + cast.divine * 0.8 + cast.nature * 0.5 + sum('heal')) * (1 + P('healPct')) * chan;
   // Trick power (Trap Trick's card magic, data/trick.js): Intelligence and Dexterity the same, her trick levels, her
   // gear's; 0 for anyone with no trick levels
   const trickL = trickLevels(c);
@@ -672,7 +676,7 @@ export function derived(c, ctx = {}) {
   const train = { hit: trainFor(hitAttrs), matk: trainFor(['int']), natk: trainFor(['wis']), heal: trainFor(['wis']), pres: trainFor(['cha']), worship: trainFor(['wis', 'cha']), tatk: trainFor(['int', 'dex']) };
   return {
     train, pts, hitAttrs, L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8) + slipMove, slipMove, speed,
-    weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, both: !!W.both, gun: !!W.gun, shot: W.shot || null, pierce: W.pierce || 0, // (shot: how a gun fires, data/guns.js)
+    weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, both: !!W.both, gun: !!W.gun, shot: W.shot || null, heft: W.heft || null, pierce: W.pierce || 0, // (shot: how a gun fires, data/guns.js; heft: what a two-handed weapon does besides, data/twohands.js)
     atkFlat, atkPct, matk, natk, heal, patk, pres, worship, tatk, wor, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
     dmgTypePct, bane, traits, traitN, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), immortal: P('immortal') > 0 ? 1 : 0, avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null, onHits: AF.onHitsOf(w), brew: w.brewFx || null,
     ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
@@ -1576,7 +1580,7 @@ export function gearGain(c) {
   for (const k of GEAR_NUM) { const v = r((d[k] || 0) - (d0[k] || 0)); if (v) g.num[k] = v; }
   for (const [k, b] of Object.entries(d.resist || {})) { const a = d0.resist?.[k] ?? 1; if (b !== a) g.resist[k] = a > 0 && b > 0 ? { mul: b / a } : { set: b }; }
   g.immune = (d.immune || []).filter((x) => !(d0.immune || []).includes(x));
-  if (c.equip.main && !d.weapon?.weapon?.unarmed) g.weapon = { dtype: d.dtype, range: d.range, minRange: d.minRange, ranged: d.ranged, both: d.both, gun: d.gun, shot: d.shot, extra: d.extra, onHit: d.onHit, onHits: d.onHits };
+  if (c.equip.main && !d.weapon?.weapon?.unarmed) g.weapon = { dtype: d.dtype, range: d.range, minRange: d.minRange, ranged: d.ranged, both: d.both, gun: d.gun, shot: d.shot, heft: d.heft, extra: d.extra, onHit: d.onHit, onHits: d.onHits };
   g.shield = d.shield; g.worldItem = d.worldItem; g.offhand = d.offhand || null;
   return g;
 }
@@ -1788,9 +1792,12 @@ export function itemStats(it, grow = 1, c = null) {
     row('Accuracy', signed(W.acc || 0), W.acc || 0);
     row('Range', W.minRange ? `${W.minRange}–${W.range}` : W.both ? `up close, or up to ${W.range} away` : W.ranged ? `1–${W.range}` : W.range > 1 ? `${W.range} (reach)` : '1');
     row('Hands', W.two ? 'Two' : 'One');
+    if (bothArms(W, !!it.instrument)) row('Both arms behind it', 'the damage your attribute and your classes add to each blow counts twice');
+    if (affixTimes(it) > 1) row('Affixes', 'each one worked into it counts twice');
     if (W.thrown) row('Thrown', 'from the hand: no point-blank penalty; a pair can be thrown, one from each hand (Two-Weapon Fighting)');
     if (W.pierce) row('Goes through armour', `${Math.round(W.pierce * 100)}% of defence ignored; cannot be deflected`, W.pierce);
     for (const [k, t] of shotRows(W.shot)) row(k, t);
+    for (const [k, t] of heftRows(W.heft)) row(k, t);
     if (!OVERHAUL) row('Training', TRAINING[W.cls] || W.cls);
     else { const by = armsTaughtBy(it.instrument ? 'instrument' : W.kind, c); if (by) row('Taught by', by, undefined, true); }
     if (it.kind && WEAPONS[it.kind]) row('Type', WEAPONS[it.kind].name); // techniques that need a dagger, a sword, a bow...
@@ -1910,12 +1917,12 @@ export function itemStats(it, grow = 1, c = null) {
   if ((it.lvl || 1) > 1) row('Requires', `level ${it.lvl}`);
   if (it.tier) row('Tier', TIER_NAMES[it.tier] + (it.temper ? ` (tempered +${it.temper})` : ''));
   // what was combined into it (data/affixes.js): already counted in the rows above; these say where it came from
-  const grp = AF.groupOf(it);
+  const grp = AF.groupOf(it), times = affixTimes(it);
   for (const [k, p] of Object.entries(it.affixes || {}).sort((a, b) => b[1] - a[1])) {
     const A = AF.AFFIXES[k], g = AF.gradeOf(p), nx = AF.toNextGrade(p);
-    if (A) row(`Affix: ${A.name} ${AF.ROMAN[g]}`, `${A.text(g, grp)} · ${p} pt${p === 1 ? '' : 's'}${nx ? `, ${nx} more to ${AF.ROMAN[g + 1]}` : ', the most it holds'}`, undefined, true);
+    if (A) row(`Affix: ${A.name} ${AF.ROMAN[g]}`, `${A.text(g, grp, times)} · ${p} pt${p === 1 ? '' : 's'}${nx ? `, ${nx} more to ${AF.ROMAN[g + 1]}` : ', the most it holds'}`, undefined, true);
   }
-  for (const r of it.resonances || []) { const R = AF.RESONANCES.find((x) => x.id === r.id); if (R) row(`Resonance: ${R.name}`, `${R.needs.map((k) => AF.AFFIXES[k].name).join(' + ')}: ${R.text(r.m)}`, undefined, true); }
+  for (const r of it.resonances || []) { const R = AF.RESONANCES.find((x) => x.id === r.id); if (R) row(`Resonance: ${R.name}`, `${R.needs.map((k) => AF.AFFIXES[k].name).join(' + ')}: ${R.text(r.m * times)}`, undefined, true); }
   if (it.affixes) row('Affix room', `${Object.keys(it.affixes).length} of ${AF.FORGE_SLOTS[ITEMS[it.plain]?.rarity || 'common']}`);
   if (it.essence) { const A = AF.AFFIXES[it.essence.k], g = AF.gradeOf(it.essence.p); row('Essence', `${A.name} ${AF.ROMAN[g]} (${it.essence.p} pts): ${A.text(g, A.on[0])}`, undefined, true); }
   return out;

@@ -1928,6 +1928,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     takes you to the Tomb, Ginnungagap still opens its rift, Longinus still counts its one charge. Its smith's labour
     is set by its level (most of them are beyond price). Below Legendary, the story's own gear, cursed pieces and
     instruments take no affixes, as before. One-of-a-kind pieces are never distilled, welded or folded away.
+  - **On a two-handed weapon every affix and every resonance counts twice** (data/twohands.js `affixTimes`), at the same
+    price and in the same number of places: it takes the slot a shield or a second weapon would have had, and that
+    piece's affixes with it. Not on a musket or a rifle, which outshoot a pair of guns as they are.
   - **Resonances:** 22 sets of affixes (most of them pairs, two of them three) that ring together into something
     more, and name the piece: Flaming and Cruel make it Volcanic (more fire), Keen and Cruel Executioner's,
     Guarding, Warded and Vital Bulwark, all three elemental wards Prismatic, Vital and Mending Phoenix, and so on.
@@ -6572,6 +6575,25 @@ speaks and when.)
 
 **Settings → Weapon graphics**: Models (Own, or Plain for the ordinary model of the weapon's kind), Effects
 (Everything, Legend and up, Off), Amount, Distance and How many weapons. On a slow phone use Light or Off.
+
+**Two-handed weapons** (`js/data/twohands.js`, `js/rpg/twohands.js`, #446 and #447) take the slot a shield or a second
+weapon would have had. Three things make up for it: affixes count twice on them (Combining gear, above), what your
+attribute and your classes add to a blow counts twice with a two-handed melee weapon, and each kind has a perk of its own:
+
+| Weapon | Its perk |
+|---|---|
+| Greatsword | A blow that lands carries on into one more foe beside you, for 60% of the damage |
+| Greataxe | 40% more damage to a foe below half its HP; a kill brings your next turn a quarter sooner |
+| Warhammer | Each blow that lands dents the foe's armour, up to five: every weapon that hits it does 5% more for each, until the battle ends |
+| Halberd | Once a round, a foe that steps into its reach is struck for 70%, and stops there if the blow lands (a boss does not stop) |
+| Spear | 25% more damage at two cells; a foe right behind the one you hit takes 70% too |
+| Scythe | 12% of its damage comes back as HP; a foe falling within four cells, whoever killed it, gives back 12% of your HP and MP |
+| War fans | A blow that lands is followed by one from the other fan, for 65% |
+| Longbow | 10% more damage for every cell past the third, up to 50% |
+| Shortbow | A turn spent shooting brings the next one a quarter sooner |
+| Staff | 20% more spell power and healing power |
+
+The two-handed guns each fire their own way already (next). tests/twohands.test.mjs.
 
 **Guns** (`js/data/guns.js`, models in `js/render/guns.js`, #429). Beside the musket and the pistol there are six more kinds,
 each made in every metal from iron to adamantite, and each firing its own way on a plain Attack:

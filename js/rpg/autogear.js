@@ -27,6 +27,7 @@ import { foldPlan, forgeable } from './forge.js';
 import { SETS, SET_SLOTS } from '../data/sets.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { suits, isGun, shotWorth, GUN_KINDS } from '../data/guns.js';
+import { heftWorth } from '../data/twohands.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const RARITY = ['common', 'fine', 'rare', 'legend', 'divine', 'world'];
@@ -297,7 +298,7 @@ export function statVector(c, d, held = holdOf(c, d)) {
   const h = CH.hitDamage(d, true), avg = (h[0] + h[1]) / 2 + (d.extra ? d.extra[1] : 0); // World Savior as it has grown
   const hitP = clamp((d.acc - 20) / 100, 0.25, 0.97), critF = 1 + clamp(d.crit, 0, 100) / 100 * Math.max(0, d.critMult - 1);
   let atk = avg * hitP * critF * (1 + 0.5 * ((d.pierce || 0) + (d.ignoreDef || 0)));
-  atk *= shotWorth(d.shot, d.crit); // how a gun fires (data/guns.js)
+  atk *= shotWorth(d.shot, d.crit) * heftWorth(d.heft); // how a gun fires (data/guns.js), what a two-handed weapon does besides (data/twohands.js)
   for (const h of onHitsOf(d)) atk += h[1] * 10;
   // the class tree's battle passives, from an armour set (rpg/sets.js) or a class: roughly what each comes to in a fight
   const X = d.art || {}, x = (k) => X[k] || 0;

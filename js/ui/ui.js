@@ -16,6 +16,7 @@ import { ITEMS, RECIPES, RARITY_COLOR, WEAPONS, isEquip, canTemper } from '../da
 import * as FG from '../rpg/forge.js';
 import * as AG from '../rpg/autogear.js';
 import * as AF from '../data/affixes.js';
+import { affixTimes } from '../data/twohands.js';
 import * as INSTALL from './install.js';
 import { CALORIC_ASKS, exchangeable, EXCHANGE_RATE, SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
 import { MONSTERS, monsterKind } from '../data/monsters.js';
@@ -121,7 +122,7 @@ function questRewards() {
 }
 export function gearSources(id, day = 0) {
   const out = setSources(id, day), base = baseOf(id), n = temperOf(id);
-  if (n) { out.push(['Made', `by tempering a ${ITEMS[base]?.name} ${n} time${n > 1 ? 's' : ''} at a smith or your own anvil`]); return out; }
+  if (n) { out.push(['Made', `by tempering ${/^[AEIOU]/.test(ITEMS[base]?.name) ? 'an' : 'a'} ${ITEMS[base]?.name} ${n} time${n > 1 ? 's' : ''} at a smith or your own anvil`]); return out; }
   const shops = Object.entries(SOC.SHOPS).filter(([, sh]) => sh.items.includes(id)).map(([, sh]) => sh.name);
   for (const [k, tiers] of Object.entries(TRE.SHOP_RANKS)) for (const [rk, ids] of tiers) if (ids.includes(id)) shops.push(`${SOC.SHOPS[k]?.name || k} (from ${Q.rankName(rk)} rank)`);
   for (const [k, tiers] of Object.entries(TRE.SPELL_STOCK)) for (const [rk, ids] of tiers) if (ids.includes(id)) shops.push(`${SOC.SHOPS[k]?.name || k} (from ${Q.rankName(rk)} rank, some weeks)`);
@@ -4283,14 +4284,14 @@ export class UI {
           body += `<h3>What to pour in</h3><div class="board">${feeds.map((e) => `<div class="qcard">${nm(e.id)}${e.n > 1 ? ` ×${e.n}` : ''}${lock(e.id)}<small>${ITEMS[e.id].essence ? 'essence shard' : ITEMS[e.id].type === 'material' || ITEMS[e.id].type === 'consumable' ? 'material' : 'equipment'}</small>
             <div class="row">${e.opts.map((o) => `<button class="btn" data-feed="${esc(e.id)}" data-k="${o.k}" ${g.isLocked(e.id) ? 'disabled title="Locked"' : ''}>${esc(Afx[o.k].name)} +${o.p} pt${o.p > 1 ? 's' : ''}${o.from === 'affix' ? ' (its affix)' : ''}</button>`).join('')}</div></div>`).join('') || '<p class="muted">Nothing in your pack has an essence this piece can take. Spare gear, essence shards, and materials such as Ember Cores, Rime Shards, Storm Glass, Troll Hide and Dragon Scales all do.</p>'}</div>`;
         } else {
-          const plan = FG.infusePlan(host.id, fx.feeder, fx.k, { drop: fx.drop }), A = Afx[fx.k], grp = AF.groupOf(ITEMS[host.id]);
+          const plan = FG.infusePlan(host.id, fx.feeder, fx.k, { drop: fx.drop }), A = Afx[fx.k], grp = AF.groupOf(ITEMS[host.id]), twice = affixTimes(ITEMS[host.id]);
           body += `<h3>Pour in ${nm(fx.feeder)}</h3>`;
           if (plan.why) body += `<p class="warn">${esc(plan.why)}</p>`;
           else if (plan.full) body += `<p>${nm(host.id)} has room for ${plan.slots} affixes and holds ${plan.slots}. Burn one away to make room for ${esc(A.name)} (it is lost; to keep it as a shard, Purge it first):</p><div class="row">${plan.choices.map((k) => `<button class="btn danger" data-drop="${k}">Burn away ${esc(Afx[k].name)} ${R[AF.gradeOf(FG.affixesOf(host.id)[k])]}</button>`).join('')}</div>`;
           else {
             const why = FG.cannotWork(plan.metal, plan.grade, who), ch = FG.forgeChance(plan.grade, who, fx.cats), fl = FG.flawlessChance(who, fx.cats), fee = g.forgeFee(plan, smith);
             const cats = Object.entries(FG.CATALYSTS).map(([id, C]) => { const have = CH.invCount(S.inv, id) - (id === fx.feeder ? 1 : 0); if (have < 1) fx.cats[id] = false; return `<button class="btn ${fx.cats[id] ? 'primary' : ''}" data-cat="${id}" ${have < 1 ? 'disabled' : ''}>${esc(C.name)} (${Math.max(0, have)}): ${esc(C.text)}</button>`; }).join('');
-            body += `<p><b>${esc(A.name)} ${A.of}</b>: ${plan.before} → ${plan.after} points, grade ${plan.gradeBefore ? R[plan.gradeBefore] : 'none'} → <b>${R[plan.grade]}</b> (${esc(A.text(plan.grade, grp))}).${plan.after >= AF.MAX_POINTS ? ' That is as high as it goes.' : ''}</p>
+            body += `<p><b>${esc(A.name)} ${A.of}</b>: ${plan.before} → ${plan.after} points, grade ${plan.gradeBefore ? R[plan.gradeBefore] : 'none'} → <b>${R[plan.grade]}</b> (${esc(A.text(plan.grade, grp, twice))}${twice > 1 ? ', counted twice on a two-handed weapon' : ''}).${plan.after >= AF.MAX_POINTS ? ' That is as high as it goes.' : ''}</p>
               ${plan.replaced.length ? `<p class="warn">Burns away: ${plan.replaced.map((k) => esc(Afx[k].name)).join(', ')}${A.x ? ` (${esc(AF.EXCLUSIVE[A.x])}: one at a time)` : ''}.</p>` : ''}
               ${plan.rings.map((Rs) => `<p class="up">Rings with ${esc(Rs.needs.map((k) => Afx[k].name).join(' + '))}: <b>${esc(Rs.name)}</b>.</p>`).join('')}
               <p>Becomes ${nm(plan.to)}</p>${this.forgeCompareHTML(host.id, plan.to)}
@@ -4339,7 +4340,7 @@ export class UI {
       }).join('') || '<p class="muted">Nothing in your pack can be folded: it takes plain metal gear (an iron longsword, a steel chain shirt), three of a kind.</p>'}</div>`;
     } else {
       const grpName = (a) => a.on.map((x) => AF.GROUPS[x].toLowerCase()).join(', ') + (a.slots ? ' (boots only)' : '');
-      body += `<h3>Affixes</h3><table class="icmp codex"><tr><th>Affix</th><th>Goes on</th><th>I</th><th>III</th><th>V</th></tr>${Object.values(Afx).map((a) => `<tr><td><b>${esc(a.name)}</b> <small>${esc(a.of)}</small>${a.x === 'element' ? ' <small>(one of a kind)</small>' : ''}</td><td>${esc(grpName(a))}</td><td>${esc(a.text(1, a.on[0]))}</td><td>${esc(a.text(3, a.on[0]))}</td><td>${esc(a.text(5, a.on[0]))}</td></tr>`).join('')}</table>
+      body += `<h3>Affixes</h3><p class="muted">On a two-handed weapon each affix, and each resonance, counts twice (not on a musket or a rifle).</p><table class="icmp codex"><tr><th>Affix</th><th>Goes on</th><th>I</th><th>III</th><th>V</th></tr>${Object.values(Afx).map((a) => `<tr><td><b>${esc(a.name)}</b> <small>${esc(a.of)}</small>${a.x === 'element' ? ' <small>(one of a kind)</small>' : ''}</td><td>${esc(grpName(a))}</td><td>${esc(a.text(1, a.on[0]))}</td><td>${esc(a.text(3, a.on[0]))}</td><td>${esc(a.text(5, a.on[0]))}</td></tr>`).join('')}</table>
         <h3>Resonances</h3><p class="muted">A piece that holds all the affixes of a resonance rings with it: something more, as strong as the weakest of them (shown at grade III), and its name.</p><div class="board">${AF.RESONANCES.map((r) => `<div class="qcard"><b>${esc(r.name)}</b><small>${r.needs.map((k) => esc(Afx[k].name)).join(' + ')}</small><p>${esc(r.text(3))}</p></div>`).join('')}</div>
         <h3>Where essence comes from</h3><p class="muted">Every piece of gear holds its own: a dagger keen, a greataxe brutal, a fur hat frostproof. Points by its tier: beginner 1, early 2, mid 4, late 8, end 16 (rare pieces half again, legendary twice), +1 for each temper. Materials:</p>
         <div class="isrc">${Object.entries(FG.MATERIAL_ESSENCE).map(([id, es]) => `<div><span>${esc(ITEMS[id].name)}</span><b>${es.map(([k, p]) => `${esc(Afx[k].name)} ${p} pt${p > 1 ? 's' : ''}`).join(' or ')}</b></div>`).join('')}</div>

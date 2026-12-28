@@ -334,7 +334,7 @@ Job advancements (draft, shown to the owner; those in **bold** are story charact
   |---|---|---|---|
   | Base job | trust 10 | one or two short quests that show what the job is | the mentor's test, made easy: you are new |
   | Advancement | base maxed (15) and trust 10 | about three quests | the mentor's test in full |
-  | True awakening | advancement maxed (10), back to the same mentor | one long quest about the mentor's own story | the mentor in the awakened form, or the hardest version of their test |
+  | True awakening | advancement maxed (10), back to the same mentor | one long quest about the mentor's own story | a fight with the mentor, one-on-one, always (#456) |
 - **Not every mentor wants a duel (the owner's rule).** Some test another trait of yours, or set a mini game. The tests (approved; every one must play well on a phone):
   | Test | What you do | Mentors |
   |---|---|---|
@@ -351,8 +351,7 @@ Job advancements (draft, shown to the owner; those in **bold** are story charact
   | Trade | turn a small purse into a big one in a day | Philosopher |
   | Calm the beast | win a wild creature or a restless spirit over without hurting it | Druid, Beast Tamer, Summoner, Shaman, Spiritualist, Wildheart |
   | Temptation | a hard choice, with no right answer told to you | Paladin, Dark Knight, Black Mage, Warlock, Voidcaller, Dragon Fist (Sebas), Apostate |
-  | The back stairs | carry a tray down a staircase in a dream, from memory: a lamp shows the way and goes out | Poltergeist, for the true awakening only |
-  (review) More than 50 of the 109 mentors had no test; now each has exactly one. The Poltergeist's has a second for the true awakening (#398, the owner: "the final test for the poltergeist true awakening is very annoying... maybe the minigame should be different").
+  (review) More than 50 of the 109 mentors had no test; now each has exactly one. **For a true awakening these tests are not used (#456):** the owner: "All true awakening last tests are ... a one-on-one with the ... mentor". So it is a duel with every one of them, and the Poltergeist's stairs (#398) are gone.
 - **You can lose and still be accepted (the owner's rule).** Each test has a mark to reach, and it need not be a win. A duel: last long enough,
   or take enough of the mentor's health. Other tests: a score. Below the mark, try again at once, as often as you like (the owner: "yes, let every mentor let you try again right away", #399; it was the next day).
 - Duels are one against one, practice bouts (nobody dies or is injured), with the mentor at your level using the class's own skills.
@@ -384,7 +383,7 @@ true awakening, as every mentor does. They are a second teacher of a class that 
 goes on from. A line is lost only when all of its teachers are.
 | Who | Teaches | Beside | Why | Test |
 |---|---|---|---|---|
-| Frieren | Elemental Mage (Archmage) | Fluder Paradyne | the very road she took herself; and the line is not lost when Fluder goes | marks: she blows bubbles, you hit them |
+| Frieren | Elemental Mage (Archmage) | Fluder Paradyne | the very road she took herself; and the line is not lost when Fluder goes | marks: she blows bubbles, you hit them (the last test: a fight with her) |
 | Rudeus Greyrat | Sage (Archsage) | Osric Blum | he heals with one hand and throws stones with the other; he has taught before | heal: keep them alive |
 
 - **Where:** wherever they are. On the road (your map follows them once you have heard of them), in your party, at your guild or your lair: "About what

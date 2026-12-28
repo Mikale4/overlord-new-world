@@ -1,7 +1,7 @@
 // The frame round a mentor's test (docs/CLASS_PLAN.md "Mentors"; #372): the curtain, the card that says what to do, the
 // bar at the top, the buttons at the bottom, giving up, and how it went. The rules are sim/trials.js (the six that run
 // in real time) and sim/puzzles.js (the seven that wait for you); each has a screen here (field.js, quiet.js, table.js,
-// mind.js, stairs.js) that draws them on a little place of their own (render/trialstage.js) and passes on what you press.
+// mind.js) that draws them on a little place of their own (render/trialstage.js) and passes on what you press.
 // Loaded only when a test begins (ui/ui.js openMentorTest). While it is up the game's mode is 'trial': the world stands
 // still behind it (in a co-op world its clock goes on), and nothing else is drawn.
 import { el, esc, $ } from '../dom.js';
@@ -21,10 +21,9 @@ import { FIELD } from './field.js';
 import { QUIET } from './quiet.js';
 import { TABLE } from './table.js';
 import { MIND } from './mind.js';
-import { STAIRS } from './stairs.js';
 
-const SCREENS = { ...FIELD, ...QUIET, ...TABLE, ...MIND, ...STAIRS };
-export const TEST_NAME = { hold: 'Hold the line', marks: 'Hit the marks', rhythm: 'Keep time', heal: 'Keep them alive', stealth: 'Unseen', calm: 'Win it over', riddle: 'A riddle of magic', read: 'Who is lying?', tempt: 'Hard choices', make: 'Make it right', command: 'Command', trade: 'A day at market', stairs: 'The back stairs' };
+const SCREENS = { ...FIELD, ...QUIET, ...TABLE, ...MIND };
+export const TEST_NAME = { hold: 'Hold the line', marks: 'Hit the marks', rhythm: 'Keep time', heal: 'Keep them alive', stealth: 'Unseen', calm: 'Win it over', riddle: 'A riddle of magic', read: 'Who is lying?', tempt: 'Hard choices', make: 'Make it right', command: 'Command', trade: 'A day at market' };
 const TIER = ['A first test', 'A full test', 'The last test'];
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let css = null;

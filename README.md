@@ -1157,10 +1157,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - People drop hints about who teaches what and where. A mentor you have heard of or met is marked on the map, and on the Chronicle's map, which can
     take you to them.
   - They want your trust first: at 0 they talk, at 10 they set you quests, and then a test. The teachers of the base classes begin at 10 with most strangers. A base asks one or two quests and an easy test, an advancement about
-    three and a full one, a true awakening one long quest and the hardest. A fight is one of fourteen kinds of test; every one can be done on a phone.
-    You can try a test again at once, as often as you like, and a mentor's bout leaves your HP, MP and SP as they were before it. Crispin Knock's last test, for
-    the Nightmare, is his own: you carry his tray of eleven glasses down the back stairs of his dream. A lamp shows which step of each row is really there
-    and goes out, and you walk it from memory, four flights, with no clock. A wrong step or another look at the lamp costs a glass, and five must reach the bottom.
+    three and a full one. There are twelve kinds of test besides a fight, and every one can be done on a phone. In "Hit the marks" a shot lands the
+    moment you tap.
+  - **The last test, for a true awakening, is always the same: you against the mentor, alone.** They fight with the class they teach, two levels below
+    you (never under 25), and start a few paces in front of you. You pass by beating them, by taking half their health, or by still standing after 8 rounds.
+    Nobody is hurt by it. You can try any test again at once, as often as you like, and a mentor's bout leaves your HP, MP and SP as they were before it.
   - **No quest of theirs has you wait.** They send you to look round a place for a few things that shine until you have seen them (a print, a
     dropped glove, a name cut in a stone), to go after something that runs on ahead of you (a hare, a fox, a cat, a crow, a bear, a grey horse
     that is not all there, a star that came down, a patch of loose dark), to ask people a question and hear what each of them says, or to

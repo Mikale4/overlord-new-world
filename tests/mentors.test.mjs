@@ -145,18 +145,21 @@ test('no mentor has you wait after a test: none of them says so, and a bout leav
   MT.beginTest(g, n, id, { cls: id, tier: 0 }); assert.ok(fight.meta.mentor === id); c.hp = 1; c.mp = 0; c.sp = 0; fight.onEnd({ state: 'defeat', round: 1 }, null);
   assert.deepEqual([c.hp, c.mp, c.sp], full); assert.ok(!taught(c, id)); assert.equal(M.rec(g.S, id).last, 'fail');
 });
-test('Crispin Knock: his last test is the back stairs, and you may sit it again the same day', () => {
+test('every true awakening: the last test is one-on-one with that mentor, and can be tried again at once', () => {
+  const wakes = Object.keys(MENTORS).filter((id) => WORDS[id].wake); assert.ok(wakes.length >= 90, 'awakenings: ' + wakes.length);
+  for (const id of wakes) assert.equal(M.testOf(id, 2), 'duel', id);
+  assert.equal(M.testOf('ra_poltergeist', 1), 'marks'); assert.ok(MT.MARKS[2].lvl <= 0, 'never above your level'); assert.ok(MT.MARKS[2].hurt <= 0.5 && MT.MARKS[2].rounds <= 8);
   const g = makeGame('ghost'), S = g.S, c = S.player, id = 'ra_poltergeist', n = ensure(g, id), W = WORDS[id];
-  assert.equal(M.testOf(id, 1), 'marks'); assert.equal(M.testOf(id, 2), 'stairs'); assert.equal(M.testOf('ja_gunner', 2), 'marks');
   c.taught = { rb_ghost: 1, [id]: 1 }; c.classes.rb_ghost = 15; c.classes[id] = 10; befriend(g, id); n.trust = 20; M.rec(S, id).done = { rw_nightmare: W.wake.steps.length };
-  let opened = null; g.ui = { ...g.ui, openMentorTest: (o) => { opened = o; } };
-  let node = pick(root(g, id), /ready for the last test/); assert.ok(node.text.includes(W.wake.test[0].slice(0, 20))); assert.match(node.text + node.sub, /tray/); assert.doesNotMatch(node.text + node.sub, /next day/);
-  pick(node, /^Begin/); assert.equal(opened.test, 'stairs'); assert.equal(opened.tier, 2);
-  const was = n.trust, step = { cls: 'rw_nightmare', tier: 2 };
-  node = MT.tested(g, n, id, step, { pass: false, how: 'The tray went over.' }); assert.doesNotMatch(node.text, /tomorrow/); opened = null; pick(node, /^Again/); assert.equal(opened.test, 'stairs');
-  MT.tested(g, n, id, step, { pass: false, how: 'The tray went over.' }); assert.equal(n.trust, was + 1, 'trying earns their trust once a day, not each time');
-  assert.ok(!find(root(g, id), /tomorrow/)); pick(root(g, id), /try again/);
-  node = MT.tested(g, n, id, step, { pass: true }); assert.ok(taught(c, 'rw_nightmare')); assert.ok(node.text.includes(W.wake.taught.slice(0, 15)));
+  let fight = null, opened = null; g.endTalk = () => {}; g.startBattle = (o) => { fight = o; }; g.ui = { ...g.ui, openMentorTest: (o) => { opened = o; } };
+  let node = pick(root(g, id), /ready for the last test/); assert.ok(node.text.includes(W.wake.test[0].slice(0, 20))); assert.match(node.text, /One-on-one/); assert.match(node.text, /8 rounds, or take 50%/); assert.doesNotMatch(node.text + node.sub, /next day/);
+  const was = n.trust, step = { cls: 'rw_nightmare', tier: 2 }, end = (hp, round) => { fight.enemies[0].hp = Math.round(fight.enemies[0].maxHp * hp); fight.onEnd({ state: 'defeat', round }, null); };
+  pick(node, /^Begin/); assert.equal(opened, null, 'no minigame'); assert.equal(fight.enemies.length, 1); assert.equal(fight.enemies[0].name, 'Crispin Knock'); assert.ok(fight.solo && fight.meta.duel && fight.meta.unhurt && !fight.meta.lethal); assert.equal(fight.enemies[0].ref ? CH.totalLevel(fight.enemies[0].ref) : fight.enemies[0].lvl, 25);
+  end(0.9, 4); assert.ok(!taught(c, 'rw_nightmare')); assert.equal(M.rec(S, id).last, 'fail'); assert.ok(!find(root(g, id), /tomorrow/)); assert.equal(n.trust, was + 1);
+  pick(pick(root(g, id), /try again/), /^Begin/); end(0.9, 4); assert.equal(n.trust, was + 1, 'trying earns their trust once a day, not each time');
+  // held out: beaten, and accepted all the same
+  pick(pick(root(g, id), /try again/), /^Begin/); end(0.8, 8); assert.ok(taught(c, 'rw_nightmare'), 'eight rounds on your feet is enough');
+  node = MT.tested(g, n, id, step, { pass: true }); assert.ok(node.text.includes(W.wake.taught.slice(0, 15)));
 });
 
 test('what you are and what you do: undead at the temple, a murder heard of, a gift, a tie, a story kept for friends', () => {
@@ -177,11 +180,20 @@ test('hints: people tell you of those near them, never the same twice, and a bas
   assert.ok(got.length >= 8, 'heard of ' + got.length); assert.ok(got.slice(0, 5).every((id) => M.isBase(id)));
 });
 test('the duel: a mentor of your own size, armed and dressed, at every size', () => {
-  for (const id of Object.keys(MENTORS).filter((k) => MENTORS[k].test === 'duel')) for (const [tier, lvl] of [[0, 1], [1, 16], [2, 45], [1, 100]]) {
+  for (const id of Object.keys(MENTORS)) for (const [tier, lvl] of [[0, 1], [1, 16], [2, 45], [2, 100], [1, 100]]) {
+    if (tier === 2 ? !WORDS[id].wake : MENTORS[id].test !== 'duel') continue;
     if (tier === 0 && !M.isBase(id)) continue;
     const d = MT.duelist(id, tier, lvl); const L = CH.totalLevel(d);
     assert.ok(L >= 2 && L <= 100 && L <= Math.max(30, lvl + 1), `${id} ${tier}/${lvl}: level ${L}`); assert.ok(d.equip.main || TREE_CLASSES[id].weapons?.includes('knuckles') || true); assert.ok(CH.derived(d).maxHp > 0);
   }
+});
+
+test('a test begins with the mentor before you: a few paces off, on your level, no wall between', () => {
+  const w = 13, h = 11, blocked = new Uint8Array(w * h), height = new Float32Array(w * h), a = { x: 6, z: 5 }, grid = { w, h, blocked, height };
+  let p = MT.faceOff(grid, a, { x: 6, z: 3 }); assert.deepEqual(p, { x: 6, z: 1 }, 'on the side asked for');
+  for (let x = 0; x < w; x++) blocked[3 * w + x] = 1; p = MT.faceOff(grid, a, { x: 6, z: 1 }); assert.ok(p.z > 3, 'not behind the wall: ' + JSON.stringify(p)); assert.ok(Math.hypot(p.x - 6, p.z - 5) >= 2);
+  for (let z = 6; z < h; z++) for (let x = 0; x < w; x++) height[z * w + x] = 4; p = MT.faceOff(grid, a); assert.ok(p.z >= 4 && p.z <= 5, 'nor up on the roof');
+  blocked.fill(1); assert.equal(MT.faceOff(grid, a), null);
 });
 
 // ---- The guests who teach (Frieren: Elemental Mage; Rudeus: Sage): a second teacher of a class, on the road, in your

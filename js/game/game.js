@@ -3109,6 +3109,8 @@ export class Game {
       const e = u.npcId ? this.entities.npc.get(u.npcId) : u.ent;
       if (e) u.hint = hintAt(e.body.pos.x, e.body.pos.z);
     }
+    // a mentor's test: they step back from you, and stand where you see them (game/mentortalk.js faceOff)
+    if (o.facing) for (const u of o.enemies) u.hint ||= o.facing(grid, anchor);
     // those coming to the noise: on the field already, they fight from the start; otherwise they arrive at its
     // edge when the charge clock reaches .at (combat.js: arrive)
     const coming = [];
@@ -3142,7 +3144,8 @@ export class Game {
     }
     // indoors, the walls over head height are cut away so the camera can look down into the room: the room you are
     // in, or one the caller names (o.cut: a room of the Tomb, game/raid.js, which is no building of the world's plan)
-    this.battleCut = o.cut || indoors;
+    // (o.roof: an open place with a roof over some of it, a mentor's own ground: game/mentortalk.js roofOver)
+    this.battleCut = o.cut || indoors || o.roof || null;
     this.horseInFight = !!(S.horse && !S.horse.wait && !this.tomb); // it stands by: robbers can take it, a fight can hurt it
     // a familiar shares its senses: sharper aim, and nothing gets the drop on you
     if (CR.withYou(S, 'familiar')) {

@@ -12,7 +12,8 @@ const PLAY = {
     let at = 0; return () => { if (!good) { if (r.chance(0.05)) T.move(r.int(0, T.lanes - 1)); return; } if (T.t < at) return; at = T.t + late(r, 0.12, 0.26); const f = T.foes.filter((x) => x.gone == null && x.d < 0.9).sort((a, b) => (a.d / a.v + Math.max(0, a.hit || 0)) - (b.d / b.v + Math.max(0, b.hit || 0))); if (f[0]) T.move(r.chance(0.05) ? r.int(0, T.lanes - 1) : f[0].lane); if (T.cd <= 0 && f.filter((x) => x.d < 0.35 && x.kind !== 'arrow').length > 1) T.shove(); };
   },
   marks(T, r, good) {
-    let at = 0; return () => { if (T.t < at) return; const m = T.list.find((x) => !x.dead && x.kind !== 'bird' && T.t - x.t0 > 0.55 && !T.shots.some((s) => !s.done)); if (!good) { at = T.t + 0.7; T.shoot(r.float(-1, 1), r.float(0, 1.2)); return; } if (!m) return; at = T.t + late(r, 0.35, 0.6); const p = T.posAt(m, T.t + T.fly), n = T.posAt(m, T.t), e = 0.075 + 0.3 * Math.hypot(p.x - n.x, p.y - n.y); T.shoot(p.x + r.float(-e, e), p.y + r.float(-e, e)); };
+    // (points at where they see it: a little late, for a hand is, and never ahead of it)
+    let at = 0; return () => { if (T.t < at) return; const m = T.list.find((x) => !x.dead && x.kind !== 'bird' && T.t - x.t0 > 0.55); if (!good) { at = T.t + 0.7; T.shoot(r.float(-1, 1), r.float(0, 1.2)); return; } if (!m) return; at = T.t + late(r, 0.45, 0.75); const p = T.posAt(m, T.t - late(r, 0.05, 0.13)); T.shoot(p.x + r.float(-0.09, 0.09), p.y + r.float(-0.09, 0.09)); };
   },
   rhythm(T, r, good) {
     const plan = T.notes.map((n) => ({ t: n.t + (good ? r.float(-0.135, 0.135) : r.float(-0.5, 0.5)), lane: good && r.chance(0.93) ? n.lane : r.int(0, T.lanes - 1) })).sort((a, b) => a.t - b.t); return () => { while (plan.length && plan[0].t <= T.t) T.press(plan.shift().lane); };
@@ -44,8 +45,16 @@ for (const kind of Object.keys(PLAY)) test(`${kind}: a careful player passes, a 
   const N = 40, row = [];
   for (const tier of [0, 1, 2]) { let g = 0, b = 0, time = 0; for (let s = 1; s <= N; s++) { const T = run(kind, tier, s * 31 + tier, true); g += T.over.pass; time += T.t; b += run(kind, tier, s * 17 + tier, false).over.pass; } row.push([g / N, b / N, time / N]); }
   t.diagnostic(kind + ' ' + row.map(([g, b, s]) => `${Math.round(g * 100)}%/${Math.round(b * 100)}% ${Math.round(s)}s`).join('  '));
-  assert.ok(row[0][0] >= 0.88, 'easy for beginners: ' + row[0][0]); assert.ok(row[1][0] >= 0.65, 'fair for an advancement: ' + row[1][0]); assert.ok(row[2][0] >= 0.42 && row[2][0] <= 0.97, 'hard but fair for an awakening: ' + row[2][0]);
+  assert.ok(row[0][0] >= 0.88, 'easy for beginners: ' + row[0][0]); assert.ok(row[1][0] >= 0.65, 'fair for an advancement: ' + row[1][0]); assert.ok(row[2][0] >= 0.42 && (kind === 'marks' || row[2][0] <= 0.97), /* (the shooting is meant to be easy: the owner, #456) */ 'hard but fair for an awakening: ' + row[2][0]);
   assert.ok(row[0][1] <= 0.35, 'not given away: ' + row[0][1]); assert.ok(row[1][1] <= 0.12 && row[2][1] <= 0.05, 'nor later on');
+});
+test('hit the marks: a shot lands the moment it is fired, on what is under it', () => {
+  for (const tier of [0, 1, 2]) for (let k = 1; k < 12; k++) {
+    const T = new TRIALS.marks(tier, new RNG(k)); while (!T.list.some((m) => m.kind !== 'bird') || T.t - T.list[0].t0 < 0.7) T.step(DT);
+    const m = T.list.find((x) => x.kind !== 'bird'), p = T.posAt(m, T.t), was = T.hits, ammo = T.ammo; T.drain();
+    assert.equal(T.shoot(p.x, p.y), true); assert.equal(m.dead, T.t, 'hit in the same instant, with no step between'); assert.ok(T.hits > was); assert.equal(T.ammo, ammo - 1); assert.deepEqual(T.drain().map((e) => e.k), ['shot', 'hit']);
+    assert.equal(T.shoot(p.x, p.y), false, 'one press, one shot'); for (let i = 0; i < 5; i++) T.step(DT); T.drain(); T.shoot(-1.6, 1.6); assert.deepEqual(T.drain().map((e) => e.k), ['shot', 'miss']);
+  }
 });
 test('stealth: every house has a way in and out unseen, walked as it was planned', (t) => {
   HOUSES.forEach((L, tier) => L.forEach((H, k) => {

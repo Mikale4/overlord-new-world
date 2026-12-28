@@ -127,6 +127,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Every true awakening's last test is a fight with the mentor; a shot lands when you tap (#456).** The owner: "all of these target practice
+  minigames for the true awakenings are too ... hard", "It's a hit scan. Boom. The moment I click on the target, boom", and "All true awakening last
+  tests are not ... stupid ... like this. It's a one-on-one with the ... mentor."
+  - `testOf(id, 2)` (sim/mentors.js) is always 'duel': all 111, story people and guests included. There is no `last:` in data/mentors.js any more, and
+    the Poltergeist's stairs (#398) are gone, code and props. Every mentor's `wake.test` lines speak of fighting them: keep new ones so.
+  - `MARKS` (game/mentortalk.js) says what passes, by tier: a win, `hurt` of their health, or `rounds`; `lvl` is how far below you they stand. The
+    last test is 50%, 8 rounds, two levels below, never under 25. Measured with plain gear on Auto: 91-96% pass at levels 25, 35 and 60.
+  - `faceOff` puts the mentor a few paces off, in sight, on the far side from the camera. `roofOver` lifts the roof off a mentor's own ground for
+    the fight (a `battleCut` with `open: true`: the camera and the leaves behave as out of doors).
+  - "Hit the marks" (sim/trials.js `Marks`, ui/trials/field.js) has no flying shot: `shoot(x, y, slack)` hits or misses in the same call. Bigger and
+    slower targets, more time, lower scores. **Never give a shooting test bullet travel again.**
 - **Gojo, Sukuna and the Ten Shadows after the owner's pictures; Mahoraga's rules (#454).** The owner, of #452, with fourteen
   reference pictures: "the faces look better, but honestly, I think you messed up on the hair … I need you to lock in". And
   of Mahoraga: "Shouldn't be a choice to add Maharaga … Maharaga stays on the field until Maharaga is dead", "10% less up
@@ -578,7 +589,7 @@ Done, and deployed:
   away". The state 'tomorrow' is gone from sim/mentors.js `standing`; 191 of their lines on failing said to wait and were rewritten (a test in
   tests/mentors.test.mjs keeps it so). A duel test puts HP, MP and SP back as they were before it (mentortalk.js `duel`), or a second try would begin at 1 HP.
   Trying still pays its 1 trust once a day. Challenges (attacking a mentor) are another thing and stay once a day.
-- **The Poltergeist's last test is a different game (#398).** Owner: "the final test for the poltergeist true awakening is very annoying...", then "maybe
+- **The Poltergeist's last test is a different game (#398; gone since #456, which made every last test a fight).** Owner: "the final test for the poltergeist true awakening is very annoying...", then "maybe
   the minigame should be different". It was the shooting test at its last level (a careful player passed 48%, one who tapped right on the plates 0%). Now
   `stairs` (sim/puzzles.js `Stairs`, ui/trials/stairs.js): his tray of eleven glasses down the back stairs of his dream, by memory, no clock. A row of
   data/mentors.js may name another test for the awakening (`last`); `testOf(id, tier)` is the one place that answers. (Since #399 no test

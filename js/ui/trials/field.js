@@ -126,11 +126,11 @@ class MarksScreen extends Screen {
   set(S) { this.z = this.f.wide ? -4.5 : 1.6; const q = this.f.wide ? -6 : 0; return { field: { x0: -8, x1: 8, z0: -15, z1: 5 }, home: this.m.g ? undefined : null, paint: (p) => { const P = PAVE(S); for (let z = 1; z <= 5; z++) for (let x = -3; x <= 3; x++) p.set(x, 0, z + q, P[0]); for (let x = -3; x <= 3; x++) p.set(x, 1, q - 1, Math.abs(x) === 3 ? B.STONEBRICK : B.FENCE); for (const x of [-3, 3]) p.set(x, 2, q - 1, B.LANTERN); } }; }
   how() {
     const [mk] = this.kit(); const NAME = { clay: 'clay discs', plate: 'plates', leaf: 'great leaves', kite: 'kites', gourd: 'gourds', bubble: 'bubbles', halo: 'rings of light', gear: 'gears', skull: 'skulls' };
-    return [['target', `Tap where you want to hit. They send up ${NAME[mk]}: aim a little ahead of where they are.`, '<kbd>Arrows</kbd> move the aim, <kbd>Space</kbd> shoots'], ...(this.tier ? [['star', 'Gold ones count twice.'], ['wing', `${SPARE[this.id]?.[2] || 'White doves'} are not marks. Hitting one costs you.`]] : []), ['drop', `${this.R.ammo} shots for ${this.R.total} marks. Hit ${this.R.need}.`]];
+    return [['target', `They send up ${NAME[mk]}. Tap one and it is hit, the moment you tap.`, '<kbd>Arrows</kbd> move the aim, <kbd>Space</kbd> shoots'], ...(this.tier ? [['star', 'Gold ones count twice.'], ['wing', `${SPARE[this.id]?.[2] || 'White doves'} are not marks. Hitting one costs you.`]] : []), ['drop', `${this.R.ammo} shots for ${this.R.total} marks. Hit ${this.R.need}.`]];
   }
   kit() { return SHOOT[this.id] || SHOOT.jb_ranger; }
   dress() {
-    const K = this.kit(); this.me = this.you(K[4], 0, this.z); this.me.state = 'ready'; this.them = this.mentor(this.f.wide ? 4.4 : 2.3, this.z - 1, Math.PI * 0.86); this.items = new Map(); this.darts = []; this.aim = { x: 0, y: 0.5 }; this.left = this.R.ammo;
+    const K = this.kit(); this.me = this.you(K[4], 0, this.z); this.me.state = 'ready'; this.them = this.mentor(this.f.wide ? 4.4 : 2.3, this.z - 1, Math.PI * 0.86); this.items = new Map(); this.trails = []; this.aim = { x: 0, y: 0.5 }; this.left = this.R.ammo;
     this.ret = el('div', 'tr-aim'); this.f.lay.appendChild(this.ret); this.ret.style.display = 'none';
   }
   pads() { this.f.root.classList.add('nopads'); }
@@ -146,13 +146,29 @@ class MarksScreen extends Screen {
   key(k) { const s = 0.09; if (k === 'ArrowLeft') this.aim.x -= s; else if (k === 'ArrowRight') this.aim.x += s; else if (k === 'ArrowUp') this.aim.y += s; else if (k === 'ArrowDown') this.aim.y -= s; else if (k === ' ' || k === 'Enter') return this.fire(this.aim.x, this.aim.y); else return; this.showAim(); }
   showAim() { const p = this.stage.px(this.aim.x * MK, MY + this.aim.y * MK, MZ); this.ret.style.display = ''; this.ret.style.transform = `translate(${p.x}px, ${p.y}px)`; }
   bar() { return { k: 1 - this.R.sent / this.R.total }; }
+  // The shot lands as it is fired (sim/trials.js Marks): a flash where you stand, a streak all the way to what you
+  // tapped, gone in a blink, and for a bow what you shot stands for that blink where it struck.
   fire(u, v) {
-    if (!this.R.shoot(u, v)) return;
-    const K = this.kit(), to = this.at(u, v), m = this.me.m, h = Math.min(2.2, m.userData.height || 1.7) * 0.74, from = V(0.18, h, this.z - 0.5); m.rotation.y = Math.PI + Math.atan2(-to.x, this.z - MZ);
-    playAction(m, K[2] === 'arrow' || K[2] === 'lance' || K[2] === 'shin' ? 'shoot' : K[2] === 'ball' || K[2] === 'rivet' ? 'shoot' : 'thrust', 0.35);
-    if (K[2] === 'ball' || K[2] === 'rivet') { this.sfx('gunshot'); this.fx.glow(from, 0.9, 0xffd080, 0.1); this.fx.burst(from, 8, { col: [0xe8e8e8, 0xc8c8c8], glow: false, speed: 1.3, g: -0.3, drag: 2.4, life: 0.8, size: 0.16, size1: 0.03, dir: to.clone().sub(from).normalize() }); } else this.sfx(K[2] === 'arrow' || K[2] === 'shin' || K[2] === 'lance' ? 'bow' : 'swing');
-    const o = K[2] === 'arrow' ? arrow(K[3]) : K[2] === 'ball' ? prop('boulder', 0x3a3a40, { scale: 0.16 }) : prop(K[2], K[3] ?? undefined, { scale: K[2] === 'turnip' ? 1 : 0.9 });
-    this.stage.add(o, from.x, from.y, from.z); this.darts.push({ o, from, to, t: 0, arc: K[2] === 'ball' || K[2] === 'rivet' ? 0 : 0.8, spin: ['turnip', 'glob'].includes(K[2]) });
+    if (!this.R.shoot(u, v, this.g.input.touch ? 0.075 : 0.035)) return;
+    const K = this.kit(), to = this.at(u, v), m = this.me.m, h = Math.min(2.2, m.userData.height || 1.7) * 0.74, gun = K[2] === 'ball' || K[2] === 'rivet', bow = K[2] === 'arrow' || K[2] === 'shin' || K[2] === 'lance';
+    m.rotation.y = Math.PI + Math.atan2(-to.x, this.z - MZ);
+    const from = V(0.18, h, this.z - 0.5), way = to.clone().sub(from).normalize(); if (gun) from.addScaledVector(way, 0.7);
+    playAction(m, gun || bow ? 'shoot' : 'thrust', 0.35);
+    if (gun) { this.sfx('gunshot'); this.fx.glow(from, 1.1, 0xffd080, 0.1); this.fx.burst(from, 8, { col: [0xe8e8e8, 0xc8c8c8], glow: false, speed: 1.3, g: -0.3, drag: 2.4, life: 0.8, size: 0.16, size1: 0.03, dir: way }); } else { this.sfx(bow ? 'bow' : 'swing'); this.fx.glow(from, 0.6, K[3] ?? 0xfff0d0, 0.12); }
+    this.trail(from, to, gun ? 0xffe2a0 : K[2] === 'arrow' ? 0xfff4e0 : K[3] ?? 0xf4ecdc, gun ? 0.05 : 0.07);
+    if (!gun && K[2] !== 'lance') { const o = K[2] === 'arrow' ? arrow(K[3]) : prop(K[2], K[3] ?? undefined, { scale: K[2] === 'turnip' ? 1 : 0.9 }); this.stage.add(o, to.x, to.y, to.z + 0.05); o.quaternion.setFromUnitVectors(V(0, 0, 1), way); this.trails.push({ o, t: 0, life: 0.16 }); }
+  }
+  fade(dt) {
+    for (const d of this.trails) {
+      d.t += dt; if (d.fade) for (const q of d.o.children) { q.material.opacity = q.userData.o * Math.max(0, 1 - d.t / d.life); q.scale.x = q.scale.y = 1 - 0.6 * Math.min(1, d.t / d.life); }
+      if (d.t >= d.life) { this.stage.world.remove(d.o); if (d.fade) for (const q of d.o.children) { q.geometry.dispose(); q.material.dispose(); } d.dead = 1; }
+    }
+    this.trails = this.trails.filter((d) => !d.dead);
+  }
+  trail(from, to, col, w) {
+    const len = from.distanceTo(to), g = new THREE.Group();
+    for (const [r, o, c] of [[w, 1, 0xffffff], [w * 2.6, 0.45, col]]) { const q = new THREE.Mesh(new THREE.BoxGeometry(r, r, len), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); q.userData.o = o; g.add(q); }
+    this.stage.add(g, (from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2); g.quaternion.setFromUnitVectors(V(0, 0, 1), to.clone().sub(from).normalize()); this.trails.push({ o: g, t: 0, life: 0.13, fade: true });
   }
   tick(dt) {
     const R = this.R, K = this.kit(), seen = new Set();
@@ -164,8 +180,7 @@ class MarksScreen extends Screen {
       if (m.kind === 'gold' && !m.dead) this.fx.p({ x: w.x + (Math.random() - 0.5) * 0.6, y: w.y + (Math.random() - 0.5) * 0.6, z: w.z, vy: -0.6, life: 0.5, size: 0.12, col: 0xffe080 });
     }
     for (const [id, q] of this.items) if (!seen.has(id)) { this.stage.world.remove(q.o); this.items.delete(id); }
-    for (const d of this.darts) { d.t += dt / R.fly; const k = Math.min(1, d.t), at = (u) => d.from.clone().lerp(d.to, u).add(V(0, Math.sin(u * Math.PI) * d.arc, 0)); const p = at(k); d.o.position.copy(p); const n = at(Math.min(1, k + 0.05)); if (d.spin) d.o.rotation.x += dt * 12; else { d.o.rotation.order = 'YXZ'; d.o.rotation.y = Math.atan2(n.x - p.x, n.z - p.z) || d.o.rotation.y; d.o.rotation.x = -Math.atan2(n.y - p.y, Math.hypot(n.x - p.x, n.z - p.z)); } if (d.t >= 1.35) { this.stage.world.remove(d.o); d.dead = 1; } }
-    this.darts = this.darts.filter((d) => !d.dead);
+    this.fade(dt);
     this.f.stat('h', `of ${R.need} needed`, R.hits, R.hits >= R.need ? 'good' : ''); this.f.stat('a', 'shots left', R.ammo, R.ammo < 4 ? 'warn' : ''); this.f.stat('n', 'marks to come', R.total - R.sent);
     if (this.f.mouse && !this.g.input.touch && this.ret.style.display === 'none') this.drag(...this.f.mouse);
   }
@@ -180,9 +195,9 @@ class MarksScreen extends Screen {
   on = {
     hit: (e) => { const K = this.kit(), p = this.at(e.x, e.y); this.fx.burst(p, e.gold ? 40 : 26, { col: e.gold ? [0xffe080, 0xffffff, 0xffc040] : [K[1] || 0xe6dcc4, 0xf6efe0, K[1] || 0xb8ae98], glow: !!e.gold, speed: 5, g: 8, life: 0.8, size: 0.17, size1: 0.04 }); this.fx.glow(p, 2, e.gold ? 0xffe080 : 0xfff0d0, 0.25); this.sfx(K[0] === 'clay' || K[0] === 'plate' || K[0] === 'skull' ? 'shatter' : 'hit', { dtype: K[0] === 'bubble' ? 'poison' : 'pierce' }); this.f.pop(p.x, p.y + 0.6, p.z, e.gold ? '+2' : '+1', e.gold ? 'gold' : 'good'); },
     bird: (e) => { const p = this.at(e.x, e.y); this.fx.burst(p, 30, { col: SPARE[this.id] ? [0xffffff, SPARE[this.id][1]] : [0xffffff, 0xdfe5f0], glow: false, speed: 2.6, g: 1, drag: 2, life: 1.4, size: 0.14 }); this.f.pop(p.x, p.y + 0.6, p.z, 'Not that one! -1', 'bad'); this.f.hurt(); this.sfx('error'); },
-    miss: () => {},
+    miss: (e) => { const p = this.at(e.x, e.y); this.fx.burst(p, 6, { col: [0xffffff, 0xd8d8e0], glow: false, speed: 1.4, g: 1, drag: 3, life: 0.35, size: 0.1, size1: 0.02 }); },
   };
-  ended(ok) { this.ret.style.display = 'none'; playAction(this.me.m, ok ? 'cheer' : 'stagger', 1.4); if (ok) playAction(this.them.m, 'cheer', 1.4); }
+  ended(ok) { this.ret.style.display = 'none'; this.fade(1); playAction(this.me.m, ok ? 'cheer' : 'stagger', 1.4); if (ok) playAction(this.them.m, 'cheer', 1.4); }
 }
 const AR = new Map();
 function arrow(col = 0x8a6a42) {

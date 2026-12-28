@@ -1,7 +1,7 @@
 // The mentors' tests that are not a duel (docs/CLASS_PLAN.md; #372): the rules of the six that run in real time. No
 // screen in here (ui/mentortests.js draws them and passes on what you do), so tests/trials.test.mjs can play them.
 // Each: new X(tier, rng); step(dt) moves it on; over: null, or { pass, how } once it has ended. tier 0 is a base job's
-// (made easy), 1 an advancement's, 2 an awakening's. Time in seconds; ev: what just happened, for the screen to show.
+// (made easy), 1 an advancement's; 2 is harder still, and no mentor asks for it now (an awakening's last test is a duel). Time in seconds; ev: what just happened, for the screen to show.
 import { clamp } from '../core/math.js';
 
 const pickOf = (rng, a) => a[Math.floor(rng.next() * a.length)];
@@ -60,24 +60,33 @@ export class Hold extends Trial {
 }
 
 // ---------------- Hit the marks ----------------
-// Sent up in an arc on a plane in front of you (x -1..1, y 0..1.3). What you shoot takes a moment to get there: aim
-// where it is going. White birds are not marks. Each shot costs one of your quiver.
+// Sent up in an arc on a plane in front of you (x -1..1, y 0..1.3). A shot lands the moment it is fired, where it is
+// aimed (the owner: "it's a hit scan. Boom. The moment I click on the target, boom."). White birds are not marks. Each
+// shot costs one of your quiver.
 export class Marks extends Trial {
   constructor(tier, rng) {
     super(tier, rng);
-    this.fly = [0.28, 0.36, 0.42][tier]; this.total = [12, 17, 22][tier]; this.need = [6, 11, 16][tier]; this.ammo = [18, 24, 29][tier];
-    this.list = []; this.shots = []; this.sent = 0; this.hits = 0; this.points = 0; this.next = 1; this.id = 0; this.r = [0.15, 0.125, 0.11][tier];
+    this.total = [12, 16, 20][tier]; this.need = [5, 8, 12][tier]; this.ammo = [20, 26, 30][tier];
+    this.list = []; this.last = -1; this.sent = 0; this.hits = 0; this.points = 0; this.next = 1; this.id = 0; this.r = [0.18, 0.16, 0.14][tier];
   }
   posAt(m, t) { const s = t - m.t0; return { x: m.x0 + m.vx * s + (m.weave ? Math.sin(s * 3.4 + m.weave) * 0.12 : 0), y: m.y0 + m.vy * s - 0.5 * m.g * s * s }; }
   send(bird) {
-    const { rng } = this, side = rng.chance(0.5) ? -1 : 1, slow = [0.82, 0.95, 1.05][this.tier], long = [2.5, 2.2, 2][this.tier] * rng.float(0.92, 1.1), peak = rng.float(0.75, 1.12);
+    const { rng } = this, side = rng.chance(0.5) ? -1 : 1, slow = [0.7, 0.75, 0.85][this.tier], long = [3.1, 2.9, 2.6][this.tier] * rng.float(0.92, 1.1), peak = rng.float(0.75, 1.12);
     const g = 8 * peak / (long * long), x0 = side * rng.float(0.25, 0.95), to = -side * rng.float(0, 0.75);
-    this.list.push(bird ? { id: this.id++, kind: 'bird', t0: this.t, x0: side * 1.25, vx: -side * 0.75 * slow, y0: rng.float(0.5, 0.95), vy: 0.05, g: 0, life: 3.4, weave: 0 }
+    this.list.push(bird ? { id: this.id++, kind: 'bird', t0: this.t, x0: side * 1.25, vx: -side * 0.75 * slow, y0: rng.float(0.5, 0.95), vy: 0.05, g: 0, life: 4.4, weave: 0 }
       : { id: this.id++, kind: this.tier && rng.chance(0.16) ? 'gold' : 'mark', t0: this.t, x0, vx: (to - x0) / long, y0: 0, vy: 4 * peak / long, g, life: long, weave: this.tier === 2 && rng.chance(0.35) ? rng.float(0.1, 6) : 0 });
   }
-  shoot(x, y) {
-    if (this.over || this.ammo <= 0 || this.shots.some((s) => this.t - s.t0 < 0.16)) return false;
-    this.ammo--; this.shots.push({ x, y, t0: this.t }); this.ev.push({ k: 'shot', x, y });
+  // slack: how much wider than the mark still counts (a finger covers what it points at)
+  shoot(x, y, slack = 0.03) {
+    if (this.over || this.ammo <= 0 || this.t - this.last < 0.12) return false;
+    this.ammo--; this.last = this.t; this.ev.push({ k: 'shot', x, y });
+    let best = null, bd = 9; // (a mark, if one is there; a bird only if there is none, and only if it is squarely hit)
+    for (const m of this.list) if (!m.dead) { const p = this.posAt(m, this.t), d = Math.hypot(p.x - x, p.y - y), bird = m.kind === 'bird', k = d + (bird ? 1 : 0); if (d < (bird ? this.r * 0.8 : this.r + slack) && k < bd) { bd = k; best = m; } }
+    if (!best) this.ev.push({ k: 'miss', x, y });
+    else {
+      best.dead = this.t; const p = this.posAt(best, this.t), at = { x: p.x, y: p.y, id: best.id };
+      if (best.kind === 'bird') { this.hits = Math.max(0, this.hits - 1); this.ev.push({ k: 'bird', ...at }); } else { this.hits += best.kind === 'gold' ? 2 : 1; this.ev.push({ k: 'hit', ...at, gold: best.kind === 'gold' }); }
+    }
     return true;
   }
   step(dt) {
@@ -85,20 +94,13 @@ export class Marks extends Trial {
     this.t += dt;
     if (this.sent < this.total && this.t >= this.next) {
       this.sent++; this.send();
-      if (this.tier && this.sent > 3 && this.rng.chance([0, 0.3, 0.4][this.tier])) this.send(true);
-      const two = this.sent < this.total && this.sent > 4 && this.rng.chance([0.1, 0.28, 0.4][this.tier]);
-      this.next = this.t + (two ? 0.4 : [2, 1.75, 1.55][this.tier] * this.rng.float(0.85, 1.15));
+      if (this.tier && this.sent > 3 && this.rng.chance([0, 0.18, 0.3][this.tier])) this.send(true);
+      const two = this.sent < this.total && this.sent > 4 && this.rng.chance([0.1, 0.2, 0.3][this.tier]);
+      this.next = this.t + (two ? 0.6 : [2.1, 1.95, 1.75][this.tier] * this.rng.float(0.85, 1.15));
     }
-    for (const s of this.shots) if (!s.done && this.t - s.t0 >= this.fly) {
-      s.done = true;
-      let best = null, bd = 9; // (a mark, if one is there; a bird only if there is none)
-      for (const m of this.list) if (!m.dead) { const p = this.posAt(m, this.t), d = Math.hypot(p.x - s.x, p.y - s.y), k = d + (m.kind === 'bird' ? 1 : 0); if (d < this.r + 0.02 && k < bd) { bd = k; best = m; } }
-      if (best) { best.dead = this.t; if (best.kind === 'bird') { this.hits = Math.max(0, this.hits - 1); this.ev.push({ k: 'bird', x: s.x, y: s.y, id: best.id }); } else { this.hits += best.kind === 'gold' ? 2 : 1; this.ev.push({ k: 'hit', x: s.x, y: s.y, id: best.id, gold: best.kind === 'gold' }); } } else this.ev.push({ k: 'miss', x: s.x, y: s.y });
-    }
-    this.shots = this.shots.filter((s) => this.t - s.t0 < this.fly + 0.3);
     this.list = this.list.filter((m) => (m.dead ? this.t - m.dead < 0.8 : this.t - m.t0 < m.life));
     const left = this.list.filter((m) => !m.dead && m.kind !== 'bird').length, how = `You hit ${this.hits}; the mark is ${this.need}.`;
-    if ((this.sent >= this.total && !left && !this.shots.some((s) => !s.done)) || (this.ammo <= 0 && !this.shots.some((s) => !s.done))) this.end(this.hits >= this.need, how);
+    if ((this.sent >= this.total && !left) || this.ammo <= 0) this.end(this.hits >= this.need, how);
   }
 }
 

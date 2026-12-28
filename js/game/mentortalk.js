@@ -177,13 +177,12 @@ function teachOpts(g, n, ent, id, st, reply, backTo, again) {
   return [];
 }
 const testWords = (id, tier) => ({
-  duel: 'A practice bout, you against them alone. Nobody dies in it and nobody is hurt after it. You need not win: hold out long enough, or hurt them enough.',
+  duel: `One-on-one: you against them, alone. Nobody dies in it and nobody is hurt after it. You need not win: hold out ${MARKS[tier].rounds} rounds, or take ${Math.round(MARKS[tier].hurt * 100)}% of their health.`,
   hold: 'Hold the line: let nothing past you until the time is up.', stealth: 'Get there unseen, take what you came for, and get out.', heal: 'Keep them alive until help comes.',
-  riddle: 'A riddle of magic. Take your time, or not: some of them move.', rhythm: 'Keep time with them.', marks: 'Hit what they send up, before the time runs out.',
+  riddle: 'A riddle of magic. Take your time, or not: some of them move.', rhythm: 'Keep time with them.', marks: 'Shoot what they send up. You hit what you tap, at once.',
   calm: 'Win a wild thing over without hurting it.', read: 'Find out who is lying.', tempt: 'Hard choices. There is no right answer, and they will not tell you what they think of yours until the end.',
   make: 'Make it right, from what you are told and what you see.', command: 'Win a battle without fighting in it.', trade: 'One day, one small purse. Make it a big one.',
-  stairs: 'Carry a tray down a staircase that is not all there. A lamp shows you the way, and goes out, and you walk it from memory. There is no clock.',
-}[M.testOf(id, tier)] + (tier === 0 ? ' They go easy on beginners.' : tier === 2 ? ' This is the hardest they have.' : '') + ' If you fall short you may try again as often as you like.');
+}[M.testOf(id, tier)] + (tier === 0 ? ' They go easy on beginners.' : tier === 2 ? ' They hold nothing back this time.' : '') + ' If you fall short you may try again as often as you like.');
 
 // ---- a gift, a while's talk, someone you were sent to
 function gift(g, n, id, reply, backTo) {
@@ -354,13 +353,17 @@ export function tested(g, n, id, step, res) {
   return node;
 }
 // ---- the duel: the mentor at your level, with the class's own skills
-const MARKS = [{ hurt: 0.3, rounds: 5, lvl: -2 }, { hurt: 0.55, rounds: 8, lvl: 0 }, { hurt: 0.8, rounds: 12, lvl: 1 }];
-export function duelist(id, tier, lvl) {
-  const m = MENTORS[id], n0 = m.npc, T = TREE_CLASSES[M.classOf(id)].tree, race = m.race || (n0 === 'zenberu' ? 'human' : T.side === 'race' ? TREE.race[T.root].race : 'human'), sex = m.sex || (n0 === 'gagaran' || n0 === 'remedios' ? 'f' : 'm');
+// (win, or do one of the two: take this much of their health, or be on your feet for this many rounds. The last test's
+// mentor has their awakening and you have not yet: that is what makes it the hardest, so they are two levels below you and the marks are near. On Auto,
+// with plain gear, about nine in ten get through.)
+export const MARKS = [{ hurt: 0.3, rounds: 5, lvl: -2 }, { hurt: 0.55, rounds: 8, lvl: 0 }, { hurt: 0.5, rounds: 8, lvl: -2 }];
+// n: the person themselves, where the story has them (their sex).
+export function duelist(id, tier, lvl, n = null) {
+  const m = MENTORS[id], n0 = m.npc, T = TREE_CLASSES[M.classOf(id)].tree, race = m.race || (n0 === 'zenberu' ? 'human' : T.side === 'race' ? TREE.race[T.root].race : 'human'), sex = m.sex || n?.sex || (n0 === 'gagaran' || n0 === 'remedios' ? 'f' : 'm');
   const c = CH.newCharacter({ id: 'mentor_' + id, name: m.name, race, sex, look: { seed: 'm_' + id, ...(m.look || {}), ...(m.look ? { own: true } : {}) }, attrs: { str: 13, dex: 13, con: 13, int: 13, wis: 13, cha: 13 }, rollSeed: CH.seedOf(id) });
   const own = T.side === 'race' ? [T.root, M.classOf(id)] : T.step === 'base' ? [id] : [T.root, M.classOf(id)], rb = raceBase(race);
   const order = [...own, ...(tier === 2 && M.wakeOf(id) ? [M.wakeOf(id)] : []), ...(T.side === 'race' ? ['jb_warrior'] : rb ? [rb] : []), 'jb_warrior', 'jb_knight', 'jb_swordsman', 'jb_lancer', 'jb_martial'];
-  const want = Math.max(tier === 0 ? 2 : tier === 1 ? 16 : 30, lvl + MARKS[tier].lvl);
+  const want = Math.max([2, 16, 25][tier], lvl + MARKS[tier].lvl);
   let left = Math.min(CH.MAX_LEVEL, want), k = 0;
   for (const cls of order) { if (!TREE_CLASSES[cls]) continue; teach(c, cls); for (let i = c.classes[cls] || 0; i < TREE_CLASSES[cls].max && left > 0; i++, left--) { c.pendingLevels++; if (!CH.addClassLevel(c, cls, false, (s, from) => from[(k++ + hashStr(id)) % from.length])) { c.pendingLevels--; break; } } }
   const g = growthOf(TREE_CLASSES[M.classOf(id)], c), top = Object.entries(g).sort((a, b) => b[1] - a[1]).map(([a]) => a);
@@ -386,12 +389,35 @@ function dress(c, id, lvl) {
   if (T.tree.root === 'jb_knight' && kind && !ITEMS[c.equip.main].weapon?.two) c.equip.off = lvl >= 6 ? 'kite_shield' : 'buckler';
   if (c.equip.off && !ITEMS[c.equip.off]) c.equip.off = null;
 }
+// The roof over a mentor's own ground (world/grounds.js: a workshop, a stage, an observatory) is lifted off for a fight
+// there, from over head height, as a house's is, so that both of you are seen. null: you are somewhere else.
+export function roofOver(g, id) {
+  const G = g.world?.plan?.meta?.grounds?.[id], p = g.player?.body?.pos; if (!G || !p || g.tomb) return null;
+  const r = G.h + 1; if (Math.abs(p.x - G.x) > r + 4 || Math.abs(p.z - G.z) > r + 4) return null;
+  return { open: true, box: { x0: G.x - r, z0: G.z - r, x1: G.x + r + 1, z1: G.z + r + 1 }, y: Math.floor(p.y) + 2.9 };
+}
+// Where a mentor stands as your test begins: four paces off if there is room, on about your level, with nothing between
+// you, and on the far side of you from the camera (at), so that nothing on the screen covers them. null if you are
+// hemmed in: the battle finds them a place.
+export function faceOff(grid, a, at = null) {
+  const { w, h, blocked, height } = grid, H = (x, z) => height?.[z * w + x] || 0, y = H(a.x, a.z), dir = at && Math.hypot(at.x - a.x, at.z - a.z) > 0.5 ? Math.atan2(at.x - a.x, at.z - a.z) : null;
+  let best = null, bs = Infinity;
+  for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) {
+    const d = Math.hypot(x - a.x, z - a.z); if (d < 2 || d > 5.5 || blocked[z * w + x] || Math.abs(H(x, z) - y) > 1) continue;
+    let ok = true; const N = Math.ceil(d * 3); for (let k = 1; k < N && ok; k++) { const i = Math.round(a.z + (z - a.z) * k / N) * w + Math.round(a.x + (x - a.x) * k / N); if (blocked[i]) ok = false; }
+    if (!ok) continue;
+    const turn = dir == null ? 0 : Math.abs(Math.atan2(Math.sin(Math.atan2(x - a.x, z - a.z) - dir), Math.cos(Math.atan2(x - a.x, z - a.z) - dir))), s = Math.abs(d - 4) + turn * 0.8;
+    if (s < bs) { bs = s; best = { x, z }; }
+  }
+  return best;
+}
 function duel(g, n, id, step) {
-  const S = g.S, me = pc(g), c = duelist(id, step.tier, CH.totalLevel(me)), mark = MARKS[step.tier], was = { hp: me.hp, mp: me.mp, sp: me.sp };
+  const S = g.S, me = pc(g), c = duelist(id, step.tier, CH.totalLevel(me), n), mark = MARKS[step.tier], was = { hp: me.hp, mp: me.mp, sp: me.sp };
   if (n.preset) c.preset = n.preset;
   const foe = unitFromChar(c, 'enemy', { uid: 'mentor' });
   foe.name = n.name;
-  g.startBattle({ enemies: [foe], title: `${n.name}'s test`, solo: true, canFlee: false,
+  g.startBattle({ enemies: [foe], title: step.tier === 2 ? `${n.name}: the last test` : `${n.name}'s test`, solo: true, canFlee: false, roof: roofOver(g, id),
+    facing: (grid, a) => { const y = g.camera?.yaw || 0; return faceOff(grid, a, { x: a.x - Math.sin(y) * 4, z: a.z - Math.cos(y) * 4 }); },
     meta: { duel: true, spar: true, solo: true, lethal: false, mentor: id, unhurt: true, yieldText: `${n.name} stops short of the blow that would have ended it, and steps back.` },
     onEnd: (res, b) => {
       for (const k of ['hp', 'mp', 'sp']) me[k] = Math.max(me[k], was[k]); // (they see to you: you are as you were before it, and can go again)
@@ -407,7 +433,7 @@ function duel(g, n, id, step) {
 // good (sim/mentors.js sour). In a place with a watch it is a crime like any other (rpg/law.js).
 // A mentor of this game's own fights with the class they teach; someone of the story, as they always do (npcEnemy).
 export function standIn(n) {
-  const u = unitFromChar(duelist(n.mentor, 1, n.lvl || 30), 'enemy', { uid: 'mentor' });
+  const u = unitFromChar(duelist(n.mentor, 1, n.lvl || 30, n), 'enemy', { uid: 'mentor' });
   u.name = n.name; u.npcRec = n; u.npcId = n.id;
   return u;
 }
@@ -422,7 +448,7 @@ export function challenge(g, n, foe, o = {}) {
   for (const id of teaches(n) || []) M.rec(S, id).fought = dayOf(S.t);
   if (!o.theirs && lawful(at)) g.crime('brawl', at, null, `started a fight with ${n.name}`, 60, { loud: true, except: n.id });
   foe.noLoot = true;
-  g.startBattle({ enemies: [foe], title: `${n.name}, challenged`, canFlee: true,
+  g.startBattle({ enemies: [foe], title: `${n.name}, challenged`, canFlee: true, roof: (teaches(n) || []).map((id) => roofOver(g, id)).find(Boolean),
     meta: { duel: true, lethal: false, challenge: n.id, yieldText: `You go down, and stay down. ${n.name} lowers ${{ f: 'her', m: 'his' }[n.sex] || 'their'} hands and leaves you there to be found. You are badly hurt.` },
     onEnd: (res) => (o.theirs ? null : challenged(g, n, res)) });
 }

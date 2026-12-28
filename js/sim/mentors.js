@@ -5,7 +5,7 @@
 //   A base job: one or two short errands, then the test made easy. An advancement: about three, then the test in full.
 //   A mentor is never attacked or killed by a player, only challenged (the owner's rule), and each challenge costs their
 //   trust: at -50 they are done with you for good, and will never teach you.
-//   Its true awakening: back to the same mentor, one long errand of their own, then the hardest version of the test.
+//   Its true awakening: back to the same mentor, one long errand of their own, then the last test: one-on-one with them.
 import { MENTORS, classOf, mentorsOf, groundAt } from '../data/mentors.js';
 import { WORDS } from '../data/mentorwords.js';
 import { TREE, TREE_CLASSES } from '../data/tree.js';
@@ -330,8 +330,9 @@ export function flowsOn(S, c, q) {
 }
 
 // ---------------- The test ----------------
-// (tier 2, an awakening's: the hardest of the same, or one of its own)
-export const testOf = (id, tier = 0) => (tier === 2 && MENTORS[id].last) || MENTORS[id].test;
+// (tier 2, a true awakening's: always one-on-one with the mentor, whoever it is. The owner: "All true awakening last
+// tests are... a one-on-one with the mentor.")
+export const testOf = (id, tier = 0) => (tier === 2 ? 'duel' : MENTORS[id].test);
 export function sat(S, id, passed, how = '') {
   const r = rec(S, id);
   r.tried = dayOf(S.t); r.last = passed ? 'pass' : 'fail';

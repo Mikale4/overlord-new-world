@@ -160,7 +160,7 @@ export class BattleView {
     for (const u of battle.units) this.addModel(u);
     this.camYaw = this.g.camera.yaw; this.camYawT = this.camYaw; this.camPitch = 0.92; this.camDist = Math.max(11, G.w * 0.9);
     this.cut = this.g.battleCut;
-    if (this.cut) { this.camPitch = 1.1; this.camDist = 10; }
+    if (this.cut && !this.cut.open) { this.camPitch = 1.1; this.camDist = 10; }
     this.center = this.wpos(Math.floor(G.w / 2), Math.floor(G.h / 2));
     // the leaves over the field are cut from a block above its lowest ground (a bush on the ground stays)
     let low = Infinity;
@@ -1685,7 +1685,7 @@ export class BattleView {
     for (const x of this.crowdEnts || []) if (x.model?.visible) animate(x.model, dt, x.state);
     if (!this.g.ui.modalOpen()) {
       this.camYawT -= inp.look.dx * 0.006;
-      this.camPitch = Math.min(1.35, Math.max(this.cut && !this.domain.on ? 0.8 : 0.45, this.camPitch + inp.look.dy * 0.004));
+      this.camPitch = Math.min(1.35, Math.max(this.cut && !this.cut.open && !this.domain.on ? 0.8 : 0.45, this.camPitch + inp.look.dy * 0.004));
       this.camDist = Math.min(26, Math.max(6, this.camDist + inp.zoom * 1.2));
       for (const c of inp.clicks) this.onClick(c.x, c.y, !!c.touch, c.button);
       // pan with WASD / arrows
@@ -1699,7 +1699,7 @@ export class BattleView {
     this.r.setCutaway(this.cut?.box || null, this.cut?.y);
     // out of doors, the leaves over the field and between it and the camera are cut away, so a fight in a wood
     // can be seen (the trunks stay, standing where the trees are)
-    if (!this.cut) {
+    if (!this.cut || this.cut.open) {
       const G = this.b.grid, p = cam.position, m = 7, f = Math.floor;
       this.r.setLeafCut({ x0: Math.min(G.ox - m, f(p.x) - 3), z0: Math.min(G.oz - m, f(p.z) - 3), x1: Math.max(G.ox + G.w + m, f(p.x) + 4), z1: Math.max(G.oz + G.h + m, f(p.z) + 4) }, this.leafY, this.center);
     }

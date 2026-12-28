@@ -8,7 +8,7 @@ import { BLOCKS, B } from '../data/blocks.js';
 import { idx, computeTop } from '../world/gen.js';
 import { PLACES, settlementAt } from '../world/geo.js';
 import { SHOPS, CATEGORIES } from '../sim/society.js';
-import { scheduleFor, clerkName } from '../sim/npcs.js';
+import { scheduleFor, clerkName, workOf } from '../sim/npcs.js';
 import { PREMISES, CLERK_HOURS, hiredClerk } from '../rpg/careers.js';
 import { MONSTERS } from '../data/monsters.js';
 import * as Q from '../sim/quests.js';
@@ -88,7 +88,7 @@ export function services(g) {
   const staff = {};
   for (const n of Object.values(S.npcs)) {
     if (!n.alive || n.city) continue;
-    const b = n.work ? n.work.split(':')[0] : n.shop ? n.home : null; // a village shopkeeper serves from home
+    const b = workOf(n) ? workOf(n).split(':')[0] : n.shop ? n.home : null; // a village shopkeeper serves from home
     if (!b) continue;
     if (n.shop || n.role === 'innkeeper' || n.role === 'receptionist' || n.role === 'priest' || n.role === 'stablemaster') (staff[b] ||= []).push(n);
   }

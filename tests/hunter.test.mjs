@@ -207,3 +207,16 @@ test('a place you tell him of is cleared by him; and in your guild he keeps his 
   opt(talk(g), /Join my guild/).fn(); assert.ok(n.guildNPC && S.guild.members.includes('hellsing'));
   const m = talk(g); assert.ok(opt(m, /About the hunting/).fn().opts.length > 2);
 });
+
+test('out on a case he is on no building\'s staff: the map, the minimap, his own steps and gossip all read him without a fault (#451)', async () => {
+  const { services } = await import('../js/ui/minimap.js'); const { workOf, resolveAnchor } = await import('../js/sim/npcs.js'); const { acquaintances } = await import('../js/sim/gossip.js');
+  const g = makeGame({ hellsing: true }), n = him(g);
+  assert.equal(workOf(null), ''); assert.equal(workOf({ work: 'er_inn_gold:spot' }), 'er_inn_gold:spot');
+  for (const W of [{ k: 'x', stage: 'go', x: 400, z: 400, since: 0, left: 0 }, { k: 'tip', tip: 'y', stage: 'hunt', x: 1, z: 1, since: 0, left: 0 }]) {
+    n.work = W; assert.equal(workOf(n), '');
+    const all = services(g); assert.ok(all.length > 10 && all.some((s) => s.cat), 'every shop is on the map');
+    for (const a of ['work', 'home', 'bed', 'center']) assert.ok(Number.isFinite(resolveAnchor(g.world.plan, n, a)?.x), a);
+    assert.ok(talk(g).opts.length, 'and he can be spoken to');
+    assert.ok(Array.isArray(acquaintances(g.S.npcs, g.world.plan, n)));
+  }
+});

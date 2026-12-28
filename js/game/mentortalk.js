@@ -12,7 +12,7 @@ import * as CH from '../rpg/character.js';
 import { unitFromChar } from '../rpg/combat.js';
 import { ITEMS } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
-import { remember, withTrust } from '../sim/npcs.js';
+import { remember, withTrust, workOf } from '../sim/npcs.js';
 import { dayOf, hourOf, HOUR } from '../sim/time.js';
 import { fmtCoins, hashStr } from '../core/math.js';
 import { OVERHAUL } from '../data/overhaul.js';
@@ -481,7 +481,7 @@ function livesAt(g, id) {
   const S = g.S, m = MENTORS[id], n = m.guest ? null : M.mentorNpc(S, id), here = g.city?.region || 'land';
   if (!n || n.away || n.inParty || n.guildNPC || (n.city || 'land') !== here || (M.homeOf(S, id).map || m.map) !== here) return null;
   if (n.workAt) return [n.workAt.x, n.workAt.z];
-  const B = g.world?.plan?.buildings || {}, b = B[(n.work || '').split(':')[0]] || B[n.home], P = here === 'land' && PLACES[n.place];
+  const B = g.world?.plan?.buildings || {}, b = B[workOf(n).split(':')[0]] || B[n.home], P = here === 'land' && PLACES[n.place];
   return b?.center ? [b.center.x, b.center.z] : P ? [P.x, P.z] : null;
 }
 export function roll(g) {

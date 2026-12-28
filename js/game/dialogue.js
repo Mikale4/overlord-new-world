@@ -13,7 +13,7 @@ import * as CH from '../rpg/character.js';
 import { ITEMS } from '../data/items.js';
 import { RACES } from '../data/races.js';
 import { CLASSES } from '../data/classes.js';
-import { ROLE_INFO, remember, attitude, scheduleFor, resolveAnchor, withTrust } from '../sim/npcs.js';
+import { ROLE_INFO, remember, attitude, scheduleFor, resolveAnchor, withTrust, workOf } from '../sim/npcs.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import * as DU from '../sim/dues.js';
@@ -680,7 +680,7 @@ function npcMenu0(g, n, ent, calmed) {
     if (attitude(n) === 'hateful') opts.push({ label: 'Melt down, rework or temper gear (they refuse to deal with you)', off: true, fn: () => null });
     else opts.push({ label: 'Can you melt down, rework or temper some gear?', fn: () => {
       if (!g.smithAtForge(n)) {
-        const b = (n.work || '').split(':')[0];
+        const b = workOf(n).split(':')[0];
         const hrs = b ? hoursAt(n, null, g.S.flags) : ''; // at work, not upstairs at home
         return { who: n.name, text: `"Not now. The forge is banked and I'm off my feet."${hrs ? `\n\n${n.sex === 'f' ? 'She' : 'He'} works the forge ${hrs}.` : ''}`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
       }
@@ -1898,7 +1898,7 @@ function altar(g, at) {
   if (at && !temple) return darkAltar(g);
   // the priests of this temple who are in it now, awake (sim/npcs.js: the temple schedule keeps them at the altar
   // from five in the morning till half past nine at night)
-  const priests = Object.values(S.npcs).filter((n) => n.alive && n.role === 'priest' && temple && (n.home === temple.id || String(n.work || '').startsWith(temple.id + ':')));
+  const priests = Object.values(S.npcs).filter((n) => n.alive && n.role === 'priest' && temple && (n.home === temple.id || workOf(n).startsWith(temple.id + ':')));
   // with no place given (a test's stub game), the altar is the temple's, its priest in attendance
   const here = !at ? { name: 'The priest', mem: [], stub: true } : priests.find((n) => { const e = g.entities.npc.get(n.id); return e && e.state !== 'sleep' && Math.hypot(e.body.pos.x - at.x, e.body.pos.z - at.z) < 14; });
   const fiance = Object.values(S.npcs).find((n) => n.romance === 3 && n.alive);

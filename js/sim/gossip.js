@@ -2,7 +2,7 @@
 // neighbours and workmates, and the town's known faces, with what has really happened to them (died, fled, gone on the
 // road with you), how they really feel about you and what they really remember, a trouble you could help with, where
 // they are at this hour and what their days are like (from their own routine, sim/npcs.js scheduleFor).
-import { scheduleFor } from './npcs.js';
+import { scheduleFor, workOf } from './npcs.js';
 import { RNG, hashStr } from '../core/math.js';
 import { attitude } from './npcs.js';
 import { PERSONAL } from './quests.js';
@@ -45,7 +45,7 @@ export function relation(n, m, plan) {
     }
     return { kind: 'housemate', word: B[n.home]?.kind === 'barracks' || n.role === 'guard' ? 'barracks' : 'house', d: 1 };
   }
-  const wb = (x) => String(x.work || '').split(':')[0] || null;
+  const wb = (x) => workOf(x).split(':')[0] || null;
   const shared = wb(n) && wb(n) === wb(m), trade = n.role === m.role && ['guard', 'captain', 'merchant', 'laborer'].includes(n.role);
   if (n.place === m.place && (shared || trade)) {
     const word = n.role === 'guard' || n.role === 'captain' ? 'from the watch' : n.role === 'merchant' && !shared ? 'at the next stall' : n.role === 'laborer' && !shared ? 'from the warehouses' : 'who works with me';

@@ -10,6 +10,10 @@ const FIRST_M = ['Hans', 'Otto', 'Jorg', 'Bruno', 'Konrad', 'Ernst', 'Gustav', '
 const FIRST_F = ['Greta', 'Mila', 'Klara', 'Anna', 'Lena', 'Ilse', 'Marta', 'Hilde', 'Rosa', 'Sofie', 'Agnes', 'Berta', 'Frieda', 'Elsa', 'Ida', 'Johanna', 'Liesel', 'Margit', 'Nora', 'Odile', 'Paula', 'Resi', 'Selma', 'Thea', 'Ursel', 'Vera', 'Wilma', 'Adela', 'Britt', 'Cilla', 'Dora', 'Edda', 'Fenna'];
 const FAMILY = ['Baum', 'Feld', 'Stein', 'Holz', 'Brunn', 'Weber', 'Kessler', 'Mahler', 'Rudel', 'Vogt', 'Hagen', 'Lind', 'Moor', 'Rast', 'Talmann', 'Wend', 'Asch', 'Brenner', 'Dahl', 'Eck', 'Furt', 'Graf', 'Heck', 'Kranz', 'Lohr', 'Rieder', 'Sattler', 'Unger', 'Zell'];
 
+// Where someone works: 'building:key', or nothing. Hellsing keeps the case he is on in the same field (sim/hellsing.js), and
+// that is no place: always read it through this. (The map and the minimap took his case for a building, and broke.)
+export const workOf = (n) => (typeof n?.work === 'string' ? n.work : '');
+
 export const ROLE_INFO = {
   farmer: { title: 'Farmer', sched: 'farmer', lvl: [1, 2] },
   villager: { title: 'Villager', sched: 'villager', lvl: [1, 2] },
@@ -555,7 +559,7 @@ export function resolveAnchor(plan, n, anchor, day = 0, sleep = null) {
   if (n.shelter && B[n.shelter] && (anchor === 'bed' || anchor === 'home')) { const s = B[n.shelter]; return s.spots.length ? s.spots[r.int(0, s.spots.length - 1)] : s.inside; }
   // too big for a door: by the building, never in it (a guard's post on your land is out in the open already)
   if (INDOORS.has(anchor) && tooBig(n) && !(anchor === 'work' && n.workAt)) {
-    const wb = anchor === 'work' && n.work ? B[n.work.split(':')[0]] : anchor === 'bed' || anchor === 'home' || anchor === 'work' ? home : null;
+    const wb = anchor === 'work' && workOf(n) ? B[workOf(n).split(':')[0]] : anchor === 'bed' || anchor === 'home' || anchor === 'work' ? home : null;
     return outdoorsBy(plan, n, wb || home, r) || jit(placeCenter(), 6);
   }
   if (anchor.startsWith('g_')) { const at = plan.meta.grounds?.[n.ground || n.mentor]?.[anchor.slice(2)]; return at ? { ...at } : jit(placeCenter()); } // a mentor's own ground (world/grounds.js)
@@ -564,7 +568,7 @@ export function resolveAnchor(plan, n, anchor, day = 0, sleep = null) {
     case 'home': if (home) return home.spots.length ? home.spots[r.int(0, home.spots.length - 1)] : home.inside; return jit(placeCenter(), 6);
     case 'work': {
       if (n.workAt) return n.workAt;
-      if (n.work) { const [bid, key] = n.work.split(':'); const b = B[bid]; if (b) { if (key === 'spot') return b.spots.length ? r.pick(b.spots) : b.inside; return b[key] || b.work || b.inside; } }
+      if (workOf(n)) { const [bid, key] = workOf(n).split(':'); const b = B[bid]; if (b) { if (key === 'spot') return b.spots.length ? r.pick(b.spots) : b.inside; return b[key] || b.work || b.inside; } }
       return home?.work || home?.inside || jit(placeCenter());
     }
     case 'field': { const m = plan.meta[n.place]; if (m?.streets) return jit(r.pick(m.streets), 2); const f = m?.fields; return f ? jit(r.pick(f), 6) : jit(placeCenter(), 8); }

@@ -127,6 +127,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The map and the minimap came back (#451).** The owner: "wheres the map? and wheres the minimap?" (the map page said
+  "n.work.split is not a function"). Hellsing keeps the case he is on in `n.work` (an object, js/sim/hellsing.js); for everyone
+  else that field is where they work ('building:key'). While he was out on a case, everything that read it as a place broke:
+  the minimap everywhere, and the map page in a town. Read it only through `workOf(n)` (js/sim/npcs.js). Test: hunter.
 - **Skill cards in plain sentences, and Taunts that work (#450).** The owner, of the Seer's Nobody You Love ("You and every
   friend within 4 cells get you take the blows meant for them for 1 turn"): "This is worded weirdly. It's not explained very
   clearly. Please fix it." The words are made in js/data/kitlang.js (`skillLines`, `doing`, `GUARDED`, `GUARDS`, `called`) and

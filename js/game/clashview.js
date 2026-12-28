@@ -7,6 +7,7 @@
 // The halves lie side by side, one above the other on a screen held upright.
 import { addFace } from '../render/faces.js';
 import { playAction, animate } from '../render/models.js';
+import { heianForm } from '../rpg/character.js';
 
 const LIGHT = { void: '#7fd8ff', shrine: '#ff4a38', wonder: '#d9a8ff', purgatory: '#ff9a3c' };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -23,7 +24,7 @@ export class ClashView {
     h.innerHTML = `<img class="clash-art" alt="" src="assets/domains/${world}.webp"><div class="clash-shade"></div><canvas class="clash-face"></canvas>
       <div class="clash-words"><small>${esc(u?.name || '')}</small><b>${esc(name)}</b><span class="clash-speed">Speed <i>${sp(speed)}</i><em></em></span></div>`;
     const cv = h.querySelector('canvas');
-    if (!u || !addFace(cv, () => { const m = this.v.modelOf(u); animate(m, 0.01, 'idle'); playAction(m, 'cast', 2.2); return m; }, u.uid, { px: 512, cut: true, turn: side === 'a' ? 0.42 : -0.42 })) cv.remove();
+    if (!u || !addFace(cv, () => { const m = this.v.modelOf(u); animate(m, 0.01, 'idle'); playAction(m, 'cast', 2.2); return m; }, u.uid, { px: 512, cut: true, turn: side === 'a' ? 0.42 : heianForm(u.ref) ? 0.12 : -0.42 /* (so that what is over half his face is seen) */ })) cv.remove();
     return h;
   }
   begin(a, b, cls = '') {

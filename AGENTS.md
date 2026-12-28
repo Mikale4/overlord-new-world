@@ -127,6 +127,18 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Sukuna's four eyes (#462).** The owner sent nine pictures of his four-armed form: "I sent over reference pics for you for sukunas eyes". One smooth bump with one round
+    eye became `mask(g)` in js/render/sorcererHeads.js: a layer laid over the right half of the head from up in the hair to the cheek and round to the
+    temple (`EDGE` its outline, `FURROWS` its grooves, `EYES` the two eyes: middle, tilt, length, opening, where they look; `u` runs on round the side of
+    the head). The other half has two narrow eyes, the lower one smaller and further out, a broken brow, and no marks on the forehead or nose; rings in
+    both ears. In a clash he faces the camera (js/game/clashview.js), or his own arm of the picture hides it. Only `sukuna_heian`; his other bodies are untouched.
+- **The Malevolent Shrine and Unlimited Void rebuilt after the owner's pictures (#460, #461).** Five pictures of the shrine and eleven of the void, sent without
+    a word. js/render/realms.js draws both worlds (`REALMS`: sky, field, what lies round it, light, and `shot`, the camera's path as it opens); js/game/jujutsuDomain.js
+    opens and closes them. The shrine's parts are painted in js/render/shrinePaint.js and packed by `node tools/bake_shrine.mjs` into assets/domains/shrine.bin.gz
+    (run it again after changing the painter; parts ending in `~` are the coarse ones); js/render/malevolentShrine.js loads and stands them. It is fetched when a fight begins
+    with someone in it who can open it, and without it the domain is drawn with no shrine. Skies are painted per pixel: `noise` is one look-up in a small random
+    texture, and anything that goes round the sky is taken round a circle, never by the bare angle (that leaves a line where it closes). `lean` (a phone, or Fast graphics) =
+    coarse parts, fewer skulls, no mirror image, simpler sky. After changing how a domain looks, take the clash pictures again: tools/bake_domains.mjs. Tests: tests/realms.test.mjs.
 - **Domain clashes (#459).** The owner: "No, no, just no 730 [70-30]. The faster one wins the domain", after asking for a prompt "like on anime and manga".
   When a domain is opened, a foe with one ready may answer; the faster by the Speed stat has the whole field, the slower one's is spent and fails. Rules
   js/rpg/clash.js (mixin; the pending clash is plain data, `b.clash`), picture and prompt js/game/clashview.js, the order `{op:'clash', uid, by}` in

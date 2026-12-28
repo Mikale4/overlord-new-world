@@ -3,104 +3,50 @@
 import { THREE as T } from '../render/renderer.js';
 import { WonderDomain, boardOf, around, openSide, LIFT } from './domain.js';
 import { playAction } from '../render/models.js';
+import { ABILITIES } from '../data/abilities.js';
+import { graphicsOf, isPhone } from '../render/quality.js';
+import { NOISE, SPLASH, REALMS, noiseMap } from '../render/realms.js';
+import { loadShrine } from '../render/malevolentShrine.js';
 
-const common = `
-uniform float time;
-uniform float progress;
-uniform float aspect;
-uniform bool shrine;
-varying vec3 p;
-float hash(vec2 v){return fract(sin(dot(v,vec2(41.31,289.17)))*43758.54);}
-float noise(vec2 v){
-  vec2 i=floor(v), f=fract(v); f=f*f*(3.-2.*f);
-  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
-}
-float cloud(vec2 a){return .55*noise(a)+.28*noise(a*2.1)+.12*noise(a*4.3)+.05*noise(a*9.);}
-`;
-const curtain = common+`
+const curtain = `uniform float time;uniform float progress;uniform float aspect;varying vec3 p;
+${NOISE}${SPLASH}
 void main(){
   vec2 q=p.xy*vec2(aspect,1.);
-  float t=progress,r=length(q),a=atan(q.y,q.x);
-  float cover=smoothstep(.20,.42,t)*(1.-smoothstep(.54,.94,t));
+  float t=progress,r=length(q),a=atan(q.y,q.x),cover=smoothstep(.20,.42,t)*(1.-smoothstep(.54,.94,t)),glow=0.;
   vec3 col=vec3(0.);
-  float glow=0.;
-  if(shrine){
-    for(int i=0;i<9;i++){
-      float f=float(i), k=t*4.-f*.13;
-      vec2 n=vec2(cos(f*1.9+.9),sin(f*1.9+.9));
-      float d=abs(dot(q,n)+.85*hash(n)-.43);
-      float cut=smoothstep(-.2,.2,k-dot(q,n.yx)*.11)*(1.-smoothstep(.15,.72,k));
-      glow+=cut*(.005/(.002+d)+.4*exp(-d*23.));
-    }
-    col=vec3(1.,.03,.055)*glow+vec3(1.,.82,.75)*pow(glow,3.);
-    cover=max(cover,glow*3.);
-  }else{
-    float radius=.001+3.*pow(t,2.);
-    float ray=pow(hash(vec2(floor(480.*a),2.)),6.);
-    float d=abs(r-radius);
-    float wake=ray*smoothstep(.08,.65,t)*(1.-smoothstep(.57,.98,t));
-    glow=.022/(d+.007)*smoothstep(.01,.22,t)+wake*r*2.;
-    col=vec3(.22,.67,1.)*glow+vec3(.82,.96,1.)*glow*glow*.4;
-    cover=max(cover, max(glow,1.-smoothstep(radius,radius+.11,r))*(1.-smoothstep(.55,.93,t)));
+#ifdef SHRINE
+  for(int i=0;i<9;i++){
+    float f=float(i),k=t*4.-f*.13; vec2 n=vec2(cos(f*1.9+.9),sin(f*1.9+.9)); float d=abs(dot(q,n)+.85*hash(n)-.43);
+    float cut=smoothstep(-.2,.2,k-dot(q,n.yx)*.11)*(1.-smoothstep(.15,.72,k)); glow+=cut*(.005/(.002+d)+.4*exp(-d*23.));
   }
+  col=vec3(1.,.03,.055)*glow+vec3(1.,.82,.75)*pow(glow,3.); cover=max(cover,glow*3.);
+#else
+  // everything at once: it comes in as light, whites the picture out, and runs off it again like ink
+  float ray=pow(hash(vec2(floor(300.*a),2.)),7.),radius=.001+5.*pow(t,2.2),d=abs(r-radius);
+  if(t<.5){
+    glow=.020/(d+.008)*smoothstep(.01,.22,t)+ray*smoothstep(.05,.45,t)*r*1.8; float full=smoothstep(.34,.48,t);
+    col=mix(vec3(.30,.70,1.)*glow+vec3(.9,.97,1.)*glow*glow*.5,vec3(1.),full); cover=max(full,max(glow,1.-smoothstep(radius,radius+.10,r)));
+    if(splash(q*1.1+2.,t*1.5-.25)>.5&&full<.9){col=vec3(1.);cover=1.;}
+  }else{ float k=(t-.5)*2.; cover=splash(q*1.1+2.,1.35-1.7*k)*(1.-smoothstep(.82,1.,k)); col=vec3(1.); }
+#endif
   gl_FragColor=vec4(col,clamp(cover,0.,1.));
-}`;
-const sky = common+`
-void main(){
-  vec3 d=normalize(p);
-  vec2 q=vec2(atan(d.x,-d.z),asin(d.y));
-  vec3 c;
-  if(shrine){
-    float moon=length(q-vec2(.0,.48));
-    float mist=cloud(q*vec2(4.,18.)+time*.07);
-    c=mix(vec3(.008,.005,.022),vec3(.88,.028,.045),exp(-abs(d.y-.08)*3.5));
-    c+=vec3(.7,.05,.04)*exp(-moon*4.);
-    c+=vec3(.95,.43,.24)*(1.-smoothstep(.204,.207,moon));
-    c*=.26+mist*1.15;
-  }else{
-    vec2 v=q-vec2(0.,.28);
-    float r=length(v),a=atan(v.y,v.x);
-    float n=cloud(vec2(3.*a+.36*time+3./(.1+r),r*15.-time*.45));
-    float disk=abs(r-.235);
-    c=vec3(.009,.006,.055)+mix(vec3(.24,.04,.68),vec3(.035,.64,1.),.5+.5*sin(a*3.+time))*
-      (.14+pow(n,3.)*2.)*(.25+.12/(disk+.04));
-    vec2 st=q*130.; float star=hash(floor(st));
-    c+=smoothstep(.90,1.,star)*(1.-smoothstep(.03,.21,length(fract(st)-.5)));
-    c+=vec3(.6,.95,1.)*.012/(disk+.001);
-    c*=smoothstep(.21,.235,r);
-    c+=vec3(.27,.78,1.)*.006/(.002+abs(v.y+.055*sin(6.*v.x)))*exp(-abs(v.x)*2.);
-  }
-  gl_FragColor=vec4(c,1.);
-}`;
-const surface=common+`
-void main(){
-  vec2 q=p.xz; float r=length(q);
-  float n=cloud(q*.52+vec2(.0,time*.11));
-  float ring=pow(.5+.5*sin(4.*r-time*1.6+n*2.),24.);
-  vec3 c=shrine?vec3(.135,.009,.025):vec3(.018,.048,.14);
-  vec3 light=shrine?vec3(1.,.09,.065):vec3(.12,.71,1.);
-  c+=light*(pow(n,4.)*1.25+.12*ring+.36*exp(-abs(q.x+n-.5)*1.2));
-  c+=light*step(.994,hash(floor(q*20.)))*.52;
-  gl_FragColor=vec4(c,1.);
 }`;
 
 export class Expansion extends WonderDomain {
   constructor(view,world){
     super(view);
     this.world=world;
-    this.uniforms={time:{value:0},aspect:{value:1},progress:{value:0},shrine:{value:world==='shrine'}};
+    this.uniforms={time:{value:0},aspect:{value:1},progress:{value:0},fresh:{value:0},grain:{value:noiseMap()},back:{value:new T.Matrix3()},mid:{value:new T.Vector3()}};
   }
-  async load(){return true;}
-  material(fragmentShader,overlay=false){
-    return new T.ShaderMaterial({uniforms:this.uniforms,fragmentShader,
-      vertexShader:`varying vec3 p;void main(){p=position;gl_Position=${overlay?'vec4(position.xy,0.,1.)':'projectionMatrix*modelViewMatrix*vec4(position,1.)'};}`,
-      side:T.DoubleSide,transparent:overlay,depthWrite:!overlay,depthTest:!overlay});
-  }
+  // (the shrine is fetched when a fight starts with someone who can open it; without it the rest is still drawn)
+  preload(b){if(this.world==='shrine'&&this.full()&&b.units.some(u=>u.abilities?.some(a=>ABILITIES[a]?.domain==='shrine')))this.load();}
+  async load(){if(this.world==='shrine')this.kit=await loadShrine();return true;}
   // A screen-space cut hides the exact frame the board moves.
   heart(k){
     if(!k){this.clearCurtain();return;}
     if(!this.overlay){
-      const m=this.overlay=new T.Mesh(new T.PlaneGeometry(2,2),this.material(curtain,true));
+      const m=this.overlay=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:this.uniforms,fragmentShader:(this.world==='shrine'?'#define SHRINE\n':'')+curtain,
+        vertexShader:'varying vec3 p;void main(){p=position;gl_Position=vec4(position.xy,0.,1.);}',transparent:true,depthWrite:false,depthTest:false}));
       m.frustumCulled=false;m.renderOrder=9999;this.v.r.scene.add(m);
     }
     this.uniforms.aspect.value=this.v.r.camera.aspect;
@@ -138,6 +84,7 @@ export class Expansion extends WonderDomain {
     const v=this.v,b=v.b,m=v.models.get(uid),show=v.cine.on();
     if(!b||!this.full()||v.skip)return false;
     if(this.on)this.leave(); // (the same world opened again)
+    const ready=this.load();
     let back=()=>{};
     if(show&&m){
       playAction(m,'cast',1.35);
@@ -146,6 +93,7 @@ export class Expansion extends WonderDomain {
       v.cine.scene({hard:true,dur:1.3,fov:39,eye,look:()=>around(m,0,0,1.42)},uid);
       await v.wait(.78*v.cine.sc());
     }
+    await Promise.race([ready,new Promise(r=>setTimeout(r,2500))]); // (still on its way: no longer than this)
     if(v.b!==b){back();return false;}
     try{await this.change(()=>{
       back();this.enter();
@@ -158,14 +106,12 @@ export class Expansion extends WonderDomain {
     return true;
   }
   revealShot(){
-    const c=this.board.position,R=this.radius,red=this.world==='shrine';
-    const at=(x,y,z)=>new T.Vector3(c.x+x,c.y+y,c.z+z);
+    const c=this.board.position,S=this.realm.shot,q=new T.Vector3(0,1,0),at=([x,y,z])=>new T.Vector3(x,y,z).applyAxisAngle(q,this.turn).add(c);
     // (it starts low among them: from wherever along that line nobody is standing)
-    const free=x=>Math.min(9,...[...this.v.models.values()].map(o=>Math.hypot(c.x+x-o.position.x,c.z+R*.28-o.position.z)));
-    const x0=[0,.12,-.12,.24,-.24,.36,-.36].map(x=>x*R).reduce((b,x)=>free(x)>Math.min(1.6,free(b))+.05?x:b,0);
-    return {hard:true,dur:3,fov:(red?58:68)*(this.v.r.camera.aspect<1?1.36:1), // (a phone held upright: wide enough for what is at the back)
-      eye:k=>at(x0*(1-k)+Math.sin(k*3.14)*(red?-.42:.57)*R,1.25+R*k*k*.91,R*(.28+k*1.03)),
-      look:k=>at(0,R*(.38-.31*k),-R*(1.-k))};
+    const free=x=>{const e=at(S.eye(0,x));return Math.min(9,...[...this.v.models.values()].map(o=>Math.hypot(e.x-o.position.x,e.z-o.position.z)));};
+    const x0=[0,.12,-.12,.24,-.24,.36,-.36].map(x=>x*this.radius).reduce((b,x)=>free(x)>Math.min(1.6,free(b))+.05?x:b,0);
+    return {hard:true,dur:3,fov:S.fov*(this.v.r.camera.aspect<1?1.36:1), // (a phone held upright: wide enough for what is at the back)
+      eye:k=>at(S.eye(k,x0)),look:k=>at(S.look(k))};
   }
   async close(){
     if(!this.on)return false;
@@ -175,89 +121,32 @@ export class Expansion extends WonderDomain {
   }
   enter(){
     if(this.on||!this.v.b)return false;
-    const v=this.v,G=v.b.grid,B=boardOf(G),red=this.world==='shrine';
-    const R=this.radius=Math.hypot(G.w,G.h)/2;
-    const root=this.board=new T.Group();
-    root.position.set(G.ox+G.w/2,B.low+LIFT,G.oz+G.h/2);
-    this.own=[];this.on=true;this.uniforms.time.value=0;
-    const mesh=(geo,mat,x=0,y=0,z=0)=>{
-      const m=new T.Mesh(geo,mat);m.position.set(x,y,z);root.add(m);
-      this.own.push(geo,mat);return m;
-    };
-    mesh(new T.SphereGeometry(105,64,40),this.material(sky));
-    // Merge all walkable column surfaces into one continuous shader field.
-    const blocks=[],base=0x100f1e;
-    const box=(x,y,z,w,h,d,col=base,angle=0)=>blocks.push([x,y,z,w,h,d,col,angle]);
-    const vertices=[];
-    for(const c of B.cells){
-      const x=c.x-G.w/2,z=c.z-G.h/2,y=c.y-B.low;
-      vertices.push(x,y,z,x,y,z+1,x+1,y,z,x+1,y,z,x,y,z+1,x+1,y,z+1);
-      box(x+.5,y/2-.51,z+.5,1,y+1,1);
-    }
-    const floor=new T.BufferGeometry();
-    floor.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-    mesh(floor,this.material(surface));
-    const accent=red?0xff3427:0x47ebff;
-    for(const h of B.hedges){
-      const x=h.x-G.w/2+.5,z=h.z-G.h/2+.5,y=h.y-B.low;
-      box(x,y+.23,z,.81,1.95,.81);box(x,y+1,z,.83,.045,.83,accent);
-    }
-    if(red){
-      // Stepped eaves, hanging lanterns and a maw framed by paired pillars.
-      const z=-G.h/2-4;
-      for(let j=0;j<6;j++)box(0,j*.22,z,15-j*.8,.23,6-j*.5,0x362332);
-      for(const s of [-1,1]){
-        for(let i=0;i<3;i++){
-          const x=s*(3.4+i*.96);
-          box(x,3.9,z,.66,6,1,0xa5141b);
-          for(const y of [1.4,5.8])box(x,y,z,.85,.24,1.24,0xcf8652);
-          box(x,5,z+1,.34,1.03,.34,0xff5828);
-        }
-        for(let i=0;i<13;i++)box(s*(2.5+i*.22),6+i*.24,z+.35,.38,.6,.52,0xe8d5ac,-s*.58);
-      }
-      box(0,3.7,z-.65,6.4,5,1,0x060308);
-      for(let i=-8;i<=8;i++){
-        const h=.6+.68*Math.cos(i*2.9)**2;
-        for(const s of [-1,1])box(i*.34,3.65+s*(2-h*.5-i*i*.009),z+.12,.28,h,.42,0xd6b995,i*.025*s);
-      }
-      for(let j=0;j<3;j++)for(let i=-18;i<=18;i++){
-        const y=6.3+j*1.43+.009*i*i-.13*Math.abs(i);
-        box(i*(.43-j*.07),y,z,.45,.68,4.5-j*.65,0x190d18);
-        box(i*(.43-j*.07),y-.32,z,.45,.11,4.6-j*.65,0xf32e1a);
-      }
-      for(let i=-7;i<=7;i++)box(i*.4,9.65-.18*Math.abs(i),z,.45,.6,2,0x241327);
-      for(const s of [-1,1])for(let i=0;i<10;i++){
-        const x=s*(G.w/2+2),z=(i-5)*4;
-        box(x,2.5,z,.45,6,.52,0x691529);box(x,4.7,z,3,.26,.72);
-        box(x-s,4,z,.36,.87,.35,0xff4529);
-      }
-    }
-    const im=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),blocks.length);
-    const obj=new T.Object3D();
-    blocks.forEach(([x,y,z,w,h,d,col,a],i)=>{
-      obj.position.set(x,y,z);obj.rotation.z=a;obj.scale.set(w,h,d);obj.updateMatrix();
-      im.setMatrixAt(i,obj.matrix);im.setColorAt(i,new T.Color(col));
-    });
-    root.add(im);this.own.push(im.geometry,im.material);
+    const v=this.v,G=v.b.grid,B=boardOf(G),R=this.radius=Math.hypot(G.w,G.h)/2,U=this.uniforms;
+    const root=this.board=new T.Group(),far=new T.Group();
+    root.position.set(G.ox+G.w/2,B.low+LIFT,G.oz+G.h/2);root.add(far);
+    this.own=[];this.on=true;U.time.value=0;U.fresh.value=1;
+    // What there is to see stands where the camera is looking: the shrine square to the field, the void exactly there.
+    const yaw=v.camYawT??v.camYaw??0;
+    this.turn=far.rotation.y=this.world==='shrine'?Math.round(yaw/(Math.PI/2))*Math.PI/2:yaw;
+    U.back.value.setFromMatrix4(new T.Matrix4().makeRotationY(-this.turn));U.mid.value.copy(root.position);
+    const add=(geo,mat,parent=root)=>{const m=new T.Mesh(geo,mat);parent.add(m);this.own.push(geo,mat);return m;};
+    this.realm=REALMS[this.world]({G,B,R,U,lean:graphicsOf(v.g.settings)==='fast'||isPhone(),kit:this.kit,turn:this.turn,far,near:root,own:this.own,add,camera:v.r.camera,lerp:(a,b,k)=>a+(b-a)*k});
     const points=[];
-    for(let i=0;i<1700;i++)points.push((Math.random()-.5)*R*4,Math.random()*R*2,(Math.random()-.5)*R*4);
+    for(let i=0;i<this.realm.dust;i++)points.push((Math.random()-.5)*R*4,Math.random()*R*2,(Math.random()-.5)*R*4);
     const dust=new T.BufferGeometry();
     dust.setAttribute('position',new T.Float32BufferAttribute(points,3));
-    const sparks=new T.PointsMaterial({color:accent,size:.045,transparent:true,opacity:.8});
+    const sparks=new T.PointsMaterial({color:this.realm.accent,size:.045,transparent:true,opacity:.8});
     this.dust=new T.Points(dust,sparks);root.add(this.dust);this.own.push(dust,sparks);
     v.r.scene.add(root);v.r.away=true;
-    v.r.scenery=r=>{
-      r.clouds.visible=r.rain.visible=false;
-      r.scene.fog.near=50;r.scene.fog.far=150;
-      r.sun.color.setHex(red?0xff7967:0x86caff);
-      r.hemi.color.setHex(red?0xffb5ae:0xb0dfff);
-    };
+    v.r.scenery=r=>{r.clouds.visible=r.rain.visible=false;this.realm.light(r);};
     this.shift(LIFT);
     return true;
   }
   step(dt){
     if(!this.on)return;
     const t=this.uniforms.time.value+=dt;
+    this.uniforms.fresh.value=Math.max(0,1-t/1.3)**1.5;
+    this.realm.step(t,dt);
     this.dust.rotation.y=t*.045;
     this.dust.position.y=Math.sin(t*.7)*.7;
   }

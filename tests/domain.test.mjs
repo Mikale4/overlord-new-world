@@ -56,7 +56,7 @@ test('both jujutsu domains lift and restore the board, including on resume',asyn
   for(const world of ['shrine','void']){
     const scene=new T.Scene(), caster=new T.Group(), G=grid(13,9);
     G.blocked[12]=1;
-    const v={r:{scene},b:{grid:G},models:new Map([[1,caster]]),center:new T.Vector3(),
+    const v={g:{settings:{}},r:{scene,camera:new T.PerspectiveCamera()},b:{grid:G},models:new Map([[1,caster]]),center:new T.Vector3(),
       camCenter:new T.Vector3(),vfx:{setGround(){},setDomain(){}},syncGround(){},skip:true};
     const d=new Expansion(v,world);
     await d.load();

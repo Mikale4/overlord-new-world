@@ -177,7 +177,7 @@ export class BattleView {
     this.cine.reset(); this.cine.attach(this.root);
     this.root.style.display = 'block';
     document.body.classList.add('inbattle');
-    this.wonder.preload(battle); this.purge.preload(battle);
+    this.wonder.preload(battle); for (const d of Object.values(this.worlds)) d.preload(battle);
     this.domain = this.worlds[battle.jjDom?.world] || (battle.hsDom ? this.purge : this.wonder);
     // (taken up part way through, with Wonderland or Purgatory standing: straight into it)
     if ((battle.tkDom || battle.hsDom || battle.jjDom) && opts.resume && this.domain.full()) this.domain.load().then(() => { if (this.b === battle && (battle.tkDom || battle.hsDom || battle.jjDom)) this.domain.enter(); });
@@ -1785,7 +1785,7 @@ export class BattleView {
     for (const x of this.crowdEnts || []) if (x.model?.visible) animate(x.model, dt, x.state);
     if (!this.g.ui.modalOpen()) {
       this.camYawT -= inp.look.dx * 0.006;
-      this.camPitch = Math.min(1.35, Math.max(this.cut && !this.cut.open && !this.domain.on ? 0.8 : 0.45, this.camPitch + inp.look.dy * 0.004));
+      this.camPitch = Math.min(1.35, Math.max(this.domain.on ? 0.2 : this.cut && !this.cut.open ? 0.8 : 0.45, this.camPitch + inp.look.dy * 0.004));
       this.camDist = Math.min(26, Math.max(6, this.camDist + inp.zoom * 1.2));
       for (const c of inp.clicks) this.onClick(c.x, c.y, !!c.touch, c.button);
       // pan with WASD / arrows

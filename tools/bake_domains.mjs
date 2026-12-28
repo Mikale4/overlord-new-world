@@ -7,10 +7,10 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const { chromium } = createRequire(process.env.NODE_PATH ? process.env.NODE_PATH + '/' : import.meta.url)('playwright');
 const OUT = new URL('../assets/domains/', import.meta.url).pathname, PORT = process.env.PORT || 8080;
-// who opens it, and where the camera stands (of the field's middle, in its half-widths): eye, look, how wide
+// who opens it, and where the camera stands (of the field's middle, in its half-widths, looking the way the domain opened): eye, look, how wide
 const WORLDS = {
-  void: ['gojo', 'k_unlimited_void', [0, 0.2, 1.2], [0, 0.62, -1], 66],
-  shrine: ['sukuna', 'k_malevolent_shrine', [0, 0.2, 1.2], [0, 0.52, -1], 60],
+  void: ['gojo', 'k_unlimited_void', [0, 0.35, 1.3], [0, 1, -1], 66],
+  shrine: ['sukuna', 'k_malevolent_shrine', [0, 0.35, 1.5], [0, 1.15, -1], 62],
   purgatory: ['hellsing', 'purgatory', [0.1, 0.3, 1.2], [-0.05, 0.5, -1], 66],
   wonder: ['trick', 'wonderland', [0.1, 0.34, 1.25], [-0.1, 0.42, -1], 66],
 };
@@ -34,7 +34,7 @@ await Promise.all((process.argv[2] ? process.argv.slice(2) : Object.keys(WORLDS)
     await g.battleView.play(B.events.splice(0));
   }, [who, ab]);
   await p.evaluate(([eye, look, fov]) => {
-    const v = window.__game.battleView, G = v.b.grid, R = Math.max(G.w, G.h) / 2, c = v.wpos(G.w / 2, G.h / 2), at = (o) => () => c.clone().add({ x: o[0] * R, y: o[1] * R, z: o[2] * R });
+    const v = window.__game.battleView, G = v.b.grid, R = Math.max(G.w, G.h) / 2, c = v.wpos(G.w / 2, G.h / 2), t = v.domain?.turn || 0, at = ([x, y, z]) => () => c.clone().add({ x: (x * Math.cos(t) + z * Math.sin(t)) * R, y: y * R, z: (z * Math.cos(t) - x * Math.sin(t)) * R });
     for (const m of v.models.values()) { m.visible = false; m.userData.stowed = true; if (m.userData.ring) m.userData.ring.visible = false; }
     v.tiles.visible = v.grid.visible = false;
     const css = document.createElement('style'); css.textContent = 'body > *:not(canvas):not(:has(canvas)), #ui, .ulabel, .callout, .banner, .bt-cinebars, [class^="bt-"], .floater { visibility: hidden !important; }'; document.head.append(css);

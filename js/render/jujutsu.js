@@ -1,6 +1,6 @@
 import { Mesh } from '../../vendor/three/three.module.min.js';
 import { tailor, rightHanded } from './tailor.js';
-import { head, hair, blindfold, ears } from './sorcererHeads.js';
+import { head, hair, blindfold, ears, mask } from './sorcererHeads.js';
 import { chest, waist, arm, leg, second } from './sorcererClothes.js';
 import { mahoraga, agito, halo } from './shikigami.js';
 
@@ -51,7 +51,7 @@ export function jujutsu(root,id,Grid,cached,cell,wheel=false) {
   };
   if(spirit){(id==='jj_general'?mahoraga:agito)(R,part,own,(key,draw)=>fine(key,draw,.6,false));return done(id==='jj_general'?134:126);}
   fine('hair',g=>hair(g,id));
-  fine('face',g=>{head(g,id,skin);ears(g,skin);if(uniform)blindfold(g);},.6);
+  fine('face',g=>{head(g,id,skin);ears(g,skin,king);if(uniform)blindfold(g);if(king)mask(g);},.6);
   const fig=id==='gojo'?'uniform':duel?'duel':cloak?'cloak':fight?'fight':'king';
   part(R.torso,'torso',g=>chest(g,fig,skin));
   part(R.hips,'belt',g=>waist(g,fig,skin));

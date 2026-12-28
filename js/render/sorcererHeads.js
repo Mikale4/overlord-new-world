@@ -27,9 +27,7 @@ const line = (x) => { const k = abs(x); return k < 3 ? 20.4 + k * 0.75 : k < 9 ?
 // The head itself, with everything on it painted on: `paint(x, y)` is what the face has there, if anything
 export function head(g, id, skin) {
   const king = id === 'sukuna_heian', masked = id === 'gojo', paint = features(id);
-  const plate = (x, y) => (king && x < -0.6 ? max(0, 1 - ((x + 6) / 5.8) ** 2 - ((y - 13.4) / 8.4) ** 2) : 0); // what grew over the right half
-  const grown = (x, y, z) => (king && z > 1 && x < -0.6 ? 1 - (x > -6 ? (x + 6) / 5.8 : max(0, 8 - z) / 5.5) ** 2 - ((y - 13.4) / 8.4) ** 2 : 0); // the same, seen all the way round the temple
-  const front = (x, y) => { const z = face(x, y) + (plate(x, y) > 0 ? 0.5 + 1.7 * sqrt(plate(x, y)) : 0); return masked && y > 8 && y < 20 ? min(z, under(x)) : z; };
+  const front = (x, y) => { const z = face(x, y); return masked && y > 8 && y < 20 ? min(z, under(x)) : z; };
   const solid = (x, y, z) => (x / 12.4) ** 2 + ((y - 14.3) / 14.3) ** 2 + (z / 12.4) ** 2 < 1 || z > max(0, 6 - y) * 0.9 && y > -0.5 && y < 24 && abs(x) < along(y, JAW) && z < front(x, y);
   for (let i = -26; i < 26; i++) for (let j = -2; j < 58; j++) {
     const x = (i + 0.5) / 2, y = (j + 0.5) / 2;
@@ -41,7 +39,7 @@ export function head(g, id, skin) {
       if (solid(x, y, z + 1.5) && solid(x + 1.5, y, z) && solid(x - 1.5, y, z) && solid(x, y + 1.5, z) && solid(x, y - 1.5, z) && solid(x, y, z - 1.5)) continue;
       const c = top - l < (abs(x) > 7.5 ? 1 : 3) && z > 2 ? paint(x, y) : null;
       const roots = !id.startsWith('gojo') && y > (z > 5 ? min(23, line(x) + 0.8) : z > -5 ? 13 + max(0, z) * 0.55 : 7.3 + max(0, z + 8) * 1.7); // (no skin to be seen between the locks)
-      g.set(i, j, l, c ?? (roots ? (king ? 0x7a2036 : 0x0b0b12) : grown(x, y, z) > 0 ? (grown(x, y, z) < 0.12 ? 0x8a4448 : 0xd99a90) : skin));
+      g.set(i, j, l, c ?? (roots ? (king ? 0x7a2036 : 0x0b0b12) : skin));
     }
   }
 }
@@ -57,12 +55,12 @@ function features(id) {
     return best;
   };
   // an eye: its middle, half its width, how far it opens, the iris; the lids slant down to the nose
-  const eye = (y, k, cy, h, iris) => {
-    const u = (k - 5.6) / 3.1; if (abs(u) > 1.12) return;
+  const eye = (y, k, cy, h, iris, cx = 5.6, half = 3.1) => {
+    const u = (k - cx) / half; if (abs(u) > 1.12) return;
     const top = cy + h * (0.62 - 0.38 * u * u) + u * 0.55, low = cy - h * (0.55 - 0.5 * u * u) + u * 0.2;
     if (y > top - 0.12 && y < top + 0.62) return INK;
     if (abs(u) > 1 || y >= top || y <= low) return y <= low && y > low - 0.45 && abs(u) < 0.8 ? (curse ? 0x9a5a4e : 0xd3a596) : undefined;
-    const d = hypot(k - 5.3, (y - cy) * 0.92);
+    const d = hypot(k - cx + 0.3, (y - cy) * 0.92);
     if (d < 0.52) return INK;
     if (d < 1.62) return d > 1.2 || y > cy + 0.3 ? iris[1] : iris[0];
     return y > top - 0.6 ? 0xc9c4d2 : 0xfdfbfb;
@@ -76,23 +74,23 @@ function features(id) {
     }
     if (curse) {
       const mark = (w, ...p) => { if (!c && near(k, y, ...p) < w) c = INK; };
-      if (king && s < 0) { // one eye, too large, with a ring in it, and the plate drawn tight round it
-        const u = (k - 5.8) / 4.2, d = hypot(k - 5.5, y - 12.8), lid = 3 * (1 - u * u);
-        if (abs(u) < 1.08 && abs(abs(y - 12.8) - max(0, lid)) < 0.42) return INK;
-        if (abs(u) < 1 && abs(y - 12.8) < lid) return d < 0.6 ? INK : d < 1.2 ? 0xe0584e : d < 1.7 ? 0x7a1a20 : d < 2.2 ? 0xe0584e : 0xeef0f4;
-        if (k > 0.6 && near(k, y, [3.4, 7.4], [5.8, 6.2], [9, 7.2]) < 0.4 || near(k, y, [2.4, 17.6], [5.8, 19.2], [9.4, 17.4]) < 0.36) return 0x8a4448;
-      } else if (king) for (const cy of [13.2, 9.3]) c ||= eye(y, k, cy, 1.7, red);
-      else {
+      if (king && s > 0) { // (the other half is under what grew there: mask)
+        c = eye(y, k, 12.9, 1.55, red, 5.5, 3.3) || eye(y + (k - 7.7) * 0.22, k, 9.7, 1.3, red, 7.7, 2.5);
+        mark(0.4, [1.9, 14.9], [4.6, 16.5]); mark(0.4, [5.6, 17], [9.6, 16.9]);       // the brow, broken
+        if (k > 8 && y < 8.6 && near(k, y, [10.6, 6.4], [8.3, 7.6]) < 0.62 * (k - 7.6) / 3.8) c ||= INK; // the marks on the cheek
+      }
+      if (!king) {
         c = eye(y, k, 10.9, 1.7, dark);
         mark(0.44, [2.2, 13], [5.2, 14.5], [9, 15.4]);                               // brow
         mark(0.36, [9.7, 9.4], [8.1, 8.2], [6.4, 8.1]); mark(0.3, [8.2, 8.2], [7.3, 7]); mark(0.3, [9.6, 8.1], [8.7, 6.9]); // the second pair, shut
       }
       mark(0.34, [9.9, 8.4], [9.3, 5.4], [7.2, 2.9], [4.7, 1.2]);                    // from the temple down the jaw
       mark(0.36, [2.7, 0.1], [3.1, 1.5]); mark(0.3, [1.1, 0], [1.4, 1]);
-      const up = king ? 0.7 : 0; // the brow: a grain between two hooks
-      if (!c && hypot(k / 0.62, (y - 18.5 - up) / 1.1) < 1) c = INK;
-      mark(0.34, [3, 20.2 + up], [2.4, 18.3 + up], [1.2, 17.5 + up], [1.1, 15.9 + up]); mark(0.3, [2.4, 18.3 + up], [2.7, 16.9 + up]);
-      if (!c && k > 0.2 && k < 3.4 && abs(y - 8.4) < 0.62 * (1 - k / 4)) c = INK;     // over the nose
+      if (!king) { // the forehead: a grain between two hooks; and over the nose
+        if (!c && hypot(k / 0.62, (y - 18.5) / 1.1) < 1) c = INK;
+        mark(0.34, [3, 20.2], [2.4, 18.3], [1.2, 17.5], [1.1, 15.9]); mark(0.3, [2.4, 18.3], [2.7, 16.9]);
+        if (!c && k > 0.2 && k < 3.4 && abs(y - 8.4) < 0.62 * (1 - k / 4)) c = INK;
+      }
     }
     if (!c && k < 0.6 && abs(y - 6.3) < 0.3) c = curse ? 0xc18b76 : 0xe0a493;
     const lip = king ? 0x43181f : curse ? 0x6d2f33 : 0xa9605c; // one thin line, up at one corner
@@ -174,6 +172,7 @@ function swept(g, king) {
   };
   // along the hairline
   for (let i = -8; i <= 8; i++) {
+    if (king && i < -1 && i > -8) continue; // (what grew there stands in the way)
     const x = i * 1.45, k = abs(x), y = line(x), root = [x, y, face(x, y) + 0.1], f = i / 8;
     spine(root, king ? [x * 1.45 + r(2, -2), 36 - k * 0.5 + r(1.5, -1.5), -4 + r(2, -2)] : [x * 1.75 + r(2, -2), 38.5 - f * f * 8 + r(2, -2), 1 - f * f * 3 + r(3, -3)], king ? 4.2 : 3, 2);
   }
@@ -207,9 +206,49 @@ export function blindfold(g) {
   }
 }
 
+// ---- what grew over the right half of his face when he had a body of his own: a hard ridged thing like half a mask, from up
+// in his hair to the cheek and round to the temple, with two eyes in it, one above the other, too wide open and with rings in
+// them. It is a layer laid over the head: `u` is how far from the middle of the face, going on round the side.
+const EDGE = [[4.2, 27.2], [2.9, 24.6], [2.1, 21], [0.7, 17.6], [1.5, 13.4], [0.8, 10.4], [2.2, 7.4], [4.4, 5.6], [6.4, 3.2], [8.6, 4.8], [12, 6.2], [15.8, 8.4], [17.4, 11.6], [15.6, 14], [18, 17], [15.2, 19.4], [15.6, 23], [12, 22], [10.8, 27.6], [8.2, 24.6], [6.6, 29.6]];
+const FURROWS = [[[6.6, 27.5], [5.4, 23.6], [2.6, 19.6]], [[13.4, 21], [10.4, 22.8], [6.6, 22], [3.6, 18.6]], [[17, 16.6], [12, 14.4], [8, 12.6], [3.6, 11.9], [1.4, 12.4]], [[16.8, 11.2], [13.6, 9.2]],
+  [[14.4, 7.8], [10.4, 6.6], [6, 6.8], [2.2, 8.6]], [[9, 5], [6.6, 5.1], [4.6, 6.2]], [[9.6, 26], [9, 24], [10.4, 22.8]]];
+const EYES = [[6.6, 17, 0.5, 4.9, 2.6, -0.9], [8.6, 9.9, 0.36, 4.7, 2.45, 0.5]]; // middle, tilt, half its length, how far it opens, where it looks
+export function mask(g) {
+  const from = (x, y, L) => { let best = 99; for (let i = 1; i < L.length; i++) { const [ax, ay] = L[i - 1], [bx, by] = L[i], dx = bx - ax, dy = by - ay, k = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); best = min(best, hypot(x - ax - k * dx, y - ay - k * dy)); } return best; };
+  const inside = (x, y) => { let c = false; for (let i = 0, j = EDGE.length - 1; i < EDGE.length; j = i++) { const [ax, ay] = EDGE[i], [bx, by] = EDGE[j]; if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) c = !c; } return c; };
+  const rim = [...EDGE, EDGE[0]];
+  // at a place on it: how thick it is there, and its colour on the outside
+  const at = (u, y) => {
+    if (!inside(u, y)) return null;
+    const e = from(u, y, rim), f = min(...FURROWS.map((q) => from(u, y, q)));
+    for (const [cx, cy, tilt, a, b, look] of EYES) {
+      const p = (u - cx) * cos(tilt) + (y - cy) * sin(tilt), q = -(u - cx) * sin(tilt) + (y - cy) * cos(tilt), w = p / a, lid = b * (1 - w * w), out = abs(w) < 1 ? abs(q) - lid : 9;
+      if (out < 0) {
+        const d = hypot(p - look, q);
+        if (d < 2.35) return [1.5 + 0.55 * (1 - d / 2.35), d < 0.5 ? 0x14060a : d < 1 ? 0xf0463c : d < 1.42 ? 0x7c0f18 : d < 1.95 ? 0xf0463c : INK];
+        return [1.35, out > -0.42 && q > 0 ? 0xbfb3bb : 0xf3eef0];
+      }
+      if (out < 0.6 || abs(w) >= 1 && hypot(abs(p) - a, q) < 0.5) return [2.2, 0x35101c];
+      if (out < 1.35) return [2.9, 0xd0a3a8];
+    }
+    if (e < 0.5) return [1.1, 0x4a1a28];
+    if (f < 0.42) return [1.3, 0x5a2937];
+    const lit = f < 1.1 || e < 1.1;
+    return [2 + min(0.9, min(e, f) * 0.45) + (y > 20 ? min(2.4, (y - 20) * 0.6) : 0), lit ? 0x99626e : (floor(u * 0.7 + y * 1.3) % 5 ? 0xb8818b : 0xc7969d)];
+  };
+  const body = (x, y, z) => (x / 12.4) ** 2 + ((y - 14.3) / 14.3) ** 2 + (z / 12.4) ** 2 < 1 || z > 0 && y > -0.5 && y < 24 && abs(x) < along(y, JAW) && z < face(x, y);
+  for (let i = -36; i < 0; i++) for (let j = 4; j < 62; j++) for (let l = -12; l < 36; l++) {
+    const x = (i + 0.5) / 2, y = (j + 0.5) / 2, z = (l + 0.5) / 2; if (body(x, y, z)) continue;
+    const r = hypot(x, z + 1), nx = x / r, nz = (z + 1) / r;
+    let t = 0.25; while (t < 6 && !body(x - nx * t, y, z - nz * t)) t += 0.25; if (t >= 6) continue; // how far off the head
+    const bx = x - nx * t, bz = z - nz * t, u = bz > 8.4 ? -bx : max(-bx, 10.4) + (8.4 - bz) * 0.95, m = at(u, y); // (where on it)
+    if (m && t <= m[0] + 0.12) g.set(i, j, l, m[1]);
+  }
+}
+
 export const under = (x) => 13.6 * max(0, 1 - (abs(x) / 13.2) ** 2.9) ** (1 / 2.9) - 1.4; // how far forward the face may come beneath it
 
-export function ears(g, skin) {
+export function ears(g, skin, ring = false) {
   const dark = blend(skin, 0x7a3f38, 0.4);
   for (const s of [-1, 1]) for (let y = -3.6; y <= 3.6; y += 0.5) for (let z = -2.4; z <= 2.4; z += 0.5) {
     const w = 2.2 - max(0, -y) * 0.2, h = (y / 3.6) ** 2 + (z / w) ** 2;
@@ -217,4 +256,5 @@ export function ears(g, skin) {
     const at = [s * 12.2, 10 + y, -1.2 + z - y * 0.12];
     for (let k = 0; k < (h > 0.4 ? 2.4 : 1.6); k += 0.5) put(g, at[0] + s * k, at[1], at[2], h < 0.4 && k > 1 ? dark : skin);
   }
+  if (ring) for (const s of [-1, 1]) for (let y = -1.5; y <= 1.5; y += 0.5) for (let z = -1.5; z <= 1.5; z += 0.5) { const d = hypot(y, z); if (d < 1.55) for (const k of [2.4, 2.9]) put(g, s * (12.2 + k), 7 + y, -0.8 + z, d > 0.9 ? 0x17141c : 0x8a7f86); }
 }

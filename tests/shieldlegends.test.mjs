@@ -77,8 +77,9 @@ test('worn, they do what they say: blocking for someone who never learned it, th
   };
   const rate = (off) => { const { b, U, F } = at(off); let n = 0; for (let i = 0; i < 600; i++) if (b.blocks(F, U)) n++; return n / 600; };
   assert.equal(rate(null), 0); assert.ok(Math.abs(rate('hearthwall') - 0.25) < 0.06);
-  const { b, U, F, P } = at('hearthwall'); assert.ok(U.abilities.includes('room_for_everybody'));
-  const bare = at(null).U; assert.ok(U.maxHp > bare.maxHp * 1.1 && U.s.def > bare.s.def + 15 && U.resist.slash < 0.8);
+  const { b, U, F, P, c } = at('hearthwall'); assert.ok(U.abilities.includes('room_for_everybody'));
+  // (the same person without it: another Clementine would have other passives)
+  const bare = unitFromChar({ ...c, equip: { ...c.equip, off: null } }, 'ally', { uid: 'bare' }); assert.ok(U.maxHp > bare.maxHp * 1.1 && U.s.def > bare.s.def + 15 && U.resist.slash < 0.8);
   const A = ABILITIES.room_for_everybody; U.sp = U.maxSp = 99; b.cur = U; U.acted = false; b.act(U, 'room_for_everybody', U.x, U.z);
   for (const x of [U, P]) for (const id of ['fortress', 'def_up', 'regen']) assert.ok(b.has(x, id), `${x.uid} ${id}`);
   assert.ok(!b.has(F, 'fortress')); assert.match(A.desc, /half damage.*25% more Defence.*5% HP/);

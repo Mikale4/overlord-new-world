@@ -1049,7 +1049,7 @@ export const Trickery = {
         if (!fs.length) return 0;
         const A = { ...ab, tk: null, kind: 'spell', target: 'enemy', power: WL.cardPower, base: WL.cardBase, aoe: 0, dtype: 'arcane' };
         let v = 0;
-        for (const f of fs) v += this.dps(f) * 0.4 * WL.rounds * 0.6;
+        for (const f of fs) v += this.dps(f) * 0.4 * WL.rounds * 0.6 + this.infWorth(f, C) * 1.3; // (inside it everything reaches Gojo: rpg/infinity.js)
         for (const f of C.friends) if (f !== u) v += Math.min(f.maxHp - f.hp + f.maxHp * WL.regen, f.maxHp * WL.regen * WL.rounds) * 0.5 + this.incoming(f, C) * 0.2;
         v += this.incoming(u, C) * 0.6;
         v += WL.cardChance * 2 * WL.rounds * Math.min(...fs.map((f) => this.expectedDamage(u, f, A, id, false)));

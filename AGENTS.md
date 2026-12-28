@@ -127,6 +127,22 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Auto knows how to deal with Infinity, and Trap Trick's automatic levels lead to Wonderland (#468).** The owner: "doesnt sukuna have the tools and kit to remove infinity?", "make sure auto/ai in
+  general knows how to deal with infinity", "how come her automatic build doesnt take the wonderland route?". No number was changed, only how Auto plays (both sides) and one road.
+  - The basic guess of what a does to t (`expectedHit`, js/rpg/battleai.js) did not know Infinity at all: foes thought they could hurt him, his friends feared for him, and nothing said that taking it off
+    is worth a turn. Now `infWall(a, t)` is part of it, `infPlan` weighs every action aimed at him, `infWorth` is nearly the whole of what everybody would do to him in a round and a half (at 60% of that
+    Sukuna won 8 of 12 fights he otherwise wins 12 of), `infPaths` draws whoever can open him near, `infWear` makes poison, burning and bleeding count for more when nobody can.
+  - `lookahead` (buffs weighed by the blows after them) leaves out blows Infinity would stop. Without that Frieren made ready for Napalm for ninety rounds. `posValue` weighs a free strike as the plain
+    blow it is, not as the foe's best skill, for everybody: a caster with a fighter beside them now steps away to cast.
+  - Sukuna alone against Gojo on Auto, without gear: level 70 from 1 win in 10 to 22 in 24, level 100 from none to every one (his domain wins the clash about four times in five). Whether that is how the
+    owner wants it is theirs to say: do not rebalance unasked.
+  - Everybody alone against Gojo on Auto, without gear, with the final code (their wins): level 70 Frieren 9 of 10 (a standstill of 97 rounds before), Trap Trick 10, Hellsing 10, Rimuru 8 of 8, Rudeus 0 of 8;
+    level 100 Sukuna 10, Hellsing 10, Trap Trick 8 of 8, Rimuru 5 of 8, Frieren 0 of 10, Rudeus 0 of 8 (those two have nothing that opens him).
+  - Trap Trick's road is Phantom Illusionist, Mad Hatter, Wonderland Witch (`GUEST_SETS.trap_trick.road`). A step marked `'old'` is only for one who had started on another road before; tests/guestroads
+    leaves it out of what a new one must come to. At level 70 she wins 27 of 32 against the other guests (17 before), at level 100 as many as before in all: more against Rudeus and Rimuru, fewer
+    against Hellsing and Sukuna, whose own domains answer hers.
+  - A crash fixed on the way: a skill that Taunts all round, turned back on its user in Wonderland, called itself for ever (`calledOut` leaves out the one who calls).
+  - Co-op version onw-coop-26. Tests: tests/infinity.test.mjs (the last seven), tests/guestroads.test.mjs.
 - **Infinity is a buff, on in every round, and buffs come off before the damage (#467).** The owner: "It is always on, no matter the round. However, It operates as a buff now. So it is able to be
   dispelled. This buff cannot be copied by skills/passives/spells. If Gojo is cloned, the clones do not have the buff. All other rules about Infinity still apply"; how long it is off: "Use the same rule
   as after his domain" (the rest of that round and all of the next); of skills and spells that remove buffs: "it shouuld happen before damage calculation"; and "gojo's infinity class, its level up

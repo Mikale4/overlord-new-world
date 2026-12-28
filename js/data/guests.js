@@ -270,8 +270,11 @@ export const GUEST_SETS = {
     road: [['gb_tempest_slime', 5], ['gb_predator', 5], ['gb_great_sage', 3], ['gb_predator', 15], ['gb_great_sage', 15], ['gb_tempest_slime', 15], ['cb_tempest_dragon', 5], ['ga_gluttony', 10], ['cb_tempest_dragon', 15], ['gw_beelzebuth', 5],
       ['ca_thunder_dragon', 10], ['cw_storm_dragon', 5], ['rb_slime', 10]] },
   trap_trick: { jobs: ['jb_thief', 'jb_seer', 'jb_bard'], race: 'rb_human',
-    road: [['gb_magician', 1], ['cb_cats_paw', 1], ['gb_magician', 8], ['cb_cats_paw', 3], ['gb_arcane_harlequin', 5], ['cb_cats_paw', 5], ['gb_magician', 15], ['gb_phantom_illusionist', 5], ['ga_grand_prestidigitator', 4], ['cb_cats_paw', 9],
-      ['ga_grand_prestidigitator', 10], ['cb_cats_paw', 15], ['gb_phantom_illusionist', 15], ['ca_moonlight_stray', 10], ['gw_paradox_magician', 5], ['cw_cheshire', 5], ['gb_arcane_harlequin', 15], ['rb_human', 10]] },
+    // through the Mad Hatter to the Wonderland Witch: Wonderland is hers, and she has it when the player meets her (#468). The
+    // two marked 'old' are only for one who had started down the Paradox Magician's road before that: she goes on with it.
+    road: [['gb_magician', 1], ['cb_cats_paw', 1], ['gb_magician', 8], ['cb_cats_paw', 3], ['gb_arcane_harlequin', 5], ['cb_cats_paw', 5], ['gb_magician', 15], ['gb_phantom_illusionist', 9], ['cb_cats_paw', 9],
+      ['gb_phantom_illusionist', 15], ['ga_mad_hatter', 10], ['gw_wonderland_witch', 5], ['cb_cats_paw', 15], ['ca_moonlight_stray', 10], ['ga_grand_prestidigitator', 10, 'old'], ['gw_paradox_magician', 5, 'old'], ['cw_cheshire', 5],
+      ['gb_arcane_harlequin', 15], ['rb_human', 10]] },
   // the owner's six jobs and his own blood; level 70, with Betsy's own line learnt, when the player meets him
   hellsing: { jobs: ['jb_ranger', 'jb_thief', 'jb_druid', 'jb_lancer', 'jb_alchemist', 'jb_black'], race: 'rb_dhampir',
     road: [['gb_vampire_hunter', 10], ['rb_dhampir', 7], ['gb_vampire_hunter', 15], ['gb_hellfire_specialist', 9], ['rb_dhampir', 15], ['gb_hellfire_specialist', 15], ['gb_purgatory_wanderer', 15], ['ga_hellmouth_gunner', 10],

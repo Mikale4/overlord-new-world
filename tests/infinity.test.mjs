@@ -208,3 +208,71 @@ test('the card says all of it in whole sentences', () => {
   for (const s of INF_TEXT.k_infinity) assert.ok(t.includes(s), s);
   for (const L of [...Object.values(INF_TEXT), [INF_THROUGH]]) for (const s of L) assert.match(s, /^[A-Z].*\.$/);
 });
+
+// ---- Auto against it (#468). The owner: "make sure auto/ai in general knows how to deal with infinity" ----
+const { buildTrapTrick } = await import('../js/sim/traptrick.js');
+const { guestTo } = await import('../js/rpg/guests.js');
+const { spawnFrieren } = await import('../js/sim/frieren.js');
+const { GUEST_SETS } = await import('../js/data/guests.js');
+const aged = (c, lvl) => { guestTo(c, lvl); CH.suitSkills(c); CH.restore(c); return c; };
+const cast = (id, lvl) => aged(id === 'frieren' ? spawnFrieren({ npcs: {} }).traveler : id === 'trap_trick' ? buildTrapTrick(1) : buildSorcerer(id, lvl), lvl);
+const duel = (id, lvl, seed, far = 8) => {
+  const g = unitFromChar(cast('gojo', lvl), 'ally', { uid: 'gojo' }), o = unitFromChar(cast(id, lvl), 'enemy', { uid: id });
+  const n = 20 * 16, b = new Battle({ grid: { w: 20, h: 16, blocked: new Uint8Array(n), height: new Float32Array(n), water: new Uint8Array(n), ox: 0, oz: 0, blockH: 1 }, seed, allies: [g], enemies: [o], inv: [] });
+  g.x = 5; g.z = 7; o.x = 5 + far; o.z = 7; b.events.length = 0; return { g, o, b };
+};
+const plays = (b, u) => { const acts = [], act = b.act.bind(b); b.act = (w, id, ...r) => { if (w === u) acts.push(id); return act(w, id, ...r); }; return acts; };
+const mine = (b, u) => { b.turn++; b.cur = u; u.acted = u.moved = false; b.runAI(u); };
+
+test('Auto: what harm it does him is nothing while Infinity is on, to his own side and to the foes alike, and its worth while it is off', () => {
+  const o = ogre(), { g, b } = fight([o]); to(b, 3);
+  assert.equal(b.expectedHit(o, g), 0); assert.equal(b.harmOn ? b.threatTo(g) : 0, 0, 'so nobody fears for him');
+  b.infBurn(g); b.turn++; assert.ok(b.expectedHit(o, g) > 0);
+  const m = unitFromMonster('jj_general', 'enemy', { lvl: 90, uid: 'm' }), F = fight([m]); assert.ok(F.b.expectedHit(m, F.g) > 0, 'Mahoraga goes on: every blow it stops brings him nearer to going through');
+});
+
+test('Auto: whoever can take it off goes up to him and does that first, and then strikes', () => {
+  let off = 0, struck = 0;
+  for (let k = 0; k < 6; k++) { // (a blow can miss)
+    const { g, o, b } = duel('sukuna', 70, 7 + k * 13, 2); g.inf.held = true; const did = plays(b, o); mine(b, o);
+    assert.equal(did[0], 'k_cleave_the_guard', did.join()); if (b.has(g, 'infinity')) continue;
+    off++; g.hp = g.maxHp; o.uses = {}; mine(b, o); struck += g.hp < g.maxHp;
+  }
+  assert.ok(off >= 3 && struck >= off - 1, `off ${off}, struck ${struck}`);
+  // out of its reach: near enough for the next turn
+  const far = duel('sukuna', 70, 7, 12), D = (w) => Math.max(Math.abs(w.o.x - w.g.x), Math.abs(w.o.z - w.g.z)); for (let i = 0; i < 3; i++) mine(far.b, far.o); assert.ok(D(far) < 9, `${D(far)}`);
+  // most of ten fights show it: he takes it off in them
+  let opened = 0; for (let k = 0; k < 4; k++) { const w = duel('sukuna', 70, 50 + k); let i = 0; while (w.b.state === 'active' && w.b.round < 14 && i++ < 160) { const u = w.b.next(); if (!u) break; w.b.runAI(u); } opened += w.b.events.some((e) => e.type === 'infinity' && e.fall && e.torn); } assert.ok(opened >= 3, `${opened} of 4`);
+});
+
+test('Auto: a big attack is kept for when it is off if somebody there can take it off, and nobody makes ready for blows it would stop', () => {
+  const o = ogre(), s = unit('sukuna', 'enemy'), { g, b } = fight([o, s]); s.uid = 'suk'; to(b, 3);
+  const C = b.aiContext(o, null), big = { name: 'B', kind: 'melee', school: 'martial', power: 3, target: 'enemy', range: 1, cd: 5, sp: 0 };
+  ABILITIES.t_468 = big; try { assert.ok(b.infPlan(o, g, big, 't_468', 40, 0, C) < 40); const alone = fight([ogre()]); to(alone.b, 3); assert.equal(alone.b.infPlan(alone.b.units[1], alone.g, big, 't_468', 40, 0, alone.b.aiContext(alone.b.units[1], null)), 40, 'with nobody to open him there is nothing to wait for'); } finally { delete ABILITIES.t_468; }
+  const solo = unit('sukuna', 'enemy'), F = fight([solo]); to(F.b, 3); solo.abilities = solo.abilities.filter((id) => !['k_cleave_the_guard'].includes(id)); solo._dpsV = null; F.b.turn++;
+  const c = F.b.aiContext(solo, null); assert.equal(F.b.statusValue(solo, solo, 'flameblade', 1, 3, 0, c), 0, 'a burning blade burns nothing behind Infinity');
+});
+
+test('Auto: whoever has nothing that gets past it wears him down with fire, poison and wounds, and the fight ends', () => {
+  for (const seed of [1, 2]) {
+    const { g, o, b } = duel('frieren', 70, 900 + seed * 31); let i = 0;
+    while (b.state === 'active' && b.round < 45 && i++ < 400) { const u = b.next(); if (!u) break; b.runAI(u); }
+    assert.notEqual(b.state, 'active', `still at it in round ${b.round}: Gojo ${Math.round(g.hp)}, Frieren ${Math.round(o.hp)}`);
+  }
+  const { b, g, o } = duel('frieren', 70, 3), C = b.aiContext(o, null), was = b.statusValue(o, g, 'burn', 1, 3, 0, C); assert.ok(was > 0); g.statuses = g.statuses.filter((s) => s.id !== 'infinity'); b.turn++; assert.ok(was > b.statusValue(o, g, 'burn', 1, 3, 0, b.aiContext(o, null)));
+});
+
+test('Trap Trick\'s automatic levels lead to Wonderland, which opens him; one already on the other road goes on with it', () => {
+  const t = cast('trap_trick', 70), knows = (c) => CH.knownAbilities(c).includes('wonderland');
+  assert.ok(knows(t)); assert.equal(t.classes?.gw_wonderland_witch ?? t.levels?.gw_wonderland_witch, 5);
+  const { b, o, g } = duel('trap_trick', 70, 5, 5), did = plays(b, o); let i = 0; while (b.state === 'active' && !did.includes('wonderland') && i++ < 12) { const u = b.next(); b.runAI(u); }
+  assert.ok(did.includes('wonderland'), did.join()); assert.ok(b.infDomain(g));
+  const road = GUEST_SETS.trap_trick.road; let old;
+  try { GUEST_SETS.trap_trick.road = [['gb_magician', 15], ['gb_phantom_illusionist', 5], ['ga_grand_prestidigitator', 4], ['cb_cats_paw', 9]]; old = buildTrapTrick(1); guestTo(old, 33); } finally { GUEST_SETS.trap_trick.road = road; }
+  guestTo(old, 100); const L = old.classes?.ga_grand_prestidigitator != null ? old.classes : old.levels;
+  assert.equal(CH.totalLevel(old), 100); assert.equal(L.ga_grand_prestidigitator, 10); assert.equal(L.gw_paradox_magician, 5); assert.ok(!L.ga_mad_hatter && !knows(old));
+});
+
+test('a skill that Taunts all round, come back on whoever used it (Wonderland), does not go round for ever', () => {
+  const o = ogre(), { b } = fight([o]); b.mirror = o; assert.ok(!b.calledOut(o).includes(o)); assert.doesNotThrow(() => b.applyStatus(o, o, 'taunt', 1, 2, 0, {}));
+});

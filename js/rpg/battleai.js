@@ -68,7 +68,7 @@ export const BattleAI = {
     const phys = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * (1 + (a.s.atkPct || 0)) * (1 + (a.s.train?.hit || 0)) * 20 / (20 + Math.max(0, t.s.def)) * Math.max(0, t.resist?.[a.s.dtype] ?? 1);
     const hit = clamp(a.s.acc - t.s.eva, 5, 98) / 100;
     const v = phys * hit * (1 + (a.s.crit || 0) / 100 * ((a.s.critMult || 1.5) - 1));
-    return (t.s.nullify && a.lvl < t.s.nullify ? v * 0.1 : v) * (a.foeK || 1) * this.ramp; // a foe the world's difficulty made harder (or softer)
+    return (t.s.nullify && a.lvl < t.s.nullify ? v * 0.1 : v) * (a.foeK || 1) * this.ramp * (t.inf ? this.infWall(a, t) : 1); // a foe the world's difficulty made harder (or softer)
   },
   // Expected damage of one plain attack (or its best ready damaging skill) by a on t. The skills count every blow they
   // strike: Sixfold Slash is six cuts at 55%, not one (a fighter whose damage is all in its weapon arts was rated by its
@@ -77,6 +77,7 @@ export const BattleAI = {
     // what t takes from a kind of harm: nothing from what it drinks in (a wraith's touch on a lich)
     const takes = (dtype) => Math.max(0, t.resist?.[dtype] ?? 1);
     const k = (a.foeK || 1) * this.ramp;
+    const wall = t.inf ? this.infWall(a, t) : 1; // Gojo's Infinity: how much of what does not go past it gets through (rpg/infinity.js)
     let best = this.plainHit(a, t) / k * (a.s.shot?.burst ? a.s.shot.burst * a.s.shot.burstK : 1) * (1 + (a.s.heft?.flurry || 0));
     if (out) { out.spell = false; out.id = 'attack'; }
     const [lo, hi] = a.s.dmg;
@@ -97,6 +98,7 @@ export const BattleAI = {
         v = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * ab.power * (1 + (a.s.atkPct || 0)) * (1 + (a.s.train?.hit || 0)) * 20 / (20 + def) * hit * crit(ab.critBonus || 0) * hits * (1 + (ab.aoe || ab.line ? 0 : a.s.heft?.flurry || 0)) * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype);
         if (t.s.nullify && a.lvl < t.s.nullify) v *= 0.1;
       } else continue;
+      if (wall < 1 && this.infKeeps(a, t, ab) && this.knBared(a, t, ab, () => this.infKeeps(a, t, ab))) v *= wall;
       if (v > best) { best = v; if (out) { out.spell = spell; out.id = id; } }
     }
     return best * k;
@@ -384,7 +386,7 @@ export const BattleAI = {
       else if (sid === 'mdef_down') v = C.friends.reduce((s, f) => { const o = {}, e = this.expectedHit(f, t, o); return s + (o.spell ? e : 0); }, 0) * 0.6 * (val || 0.25) * Math.min(turns, 2);
       else if (sid === 'dimlock') v = t.abilities.some((id) => ABILITIES[id]?.blink || ABILITIES[id]?.teleportBehind) ? d * 0.15 * turns : 0;
       else if (sid === 'def_down') v = C.partyDps * (val || 0.3) * 0.5 * Math.min(turns, 2);
-      else if (sid === 'poison' || sid === 'burn' || sid === 'bleed') v = ((val || 3) + src.lvl * 0.4) * turns;
+      else if (sid === 'poison' || sid === 'burn' || sid === 'bleed') v = ((val || 3) + src.lvl * 0.4) * turns * (t.inf ? this.infWear(src, t, C) : 1);
       // Festering: worth the regeneration it stops (passive or the status) and half of what its friends could heal on it
       else if (sid === 'fester') {
         const regen = (t.s.regen || 0) * t.maxHp + (t.statuses.some((x) => x.id === 'regen') ? t.maxHp * 0.05 : 0);
@@ -482,7 +484,7 @@ export const BattleAI = {
     if (sid === 'rage') return dt * 0.5 * busy - inc * 0.25 * turns;
     if (sid === 'dragon') return this.has(t, 'dragon') ? 0 : (dt * FORM.atk + (t.s.ranged ? 0 : formHit(t.lvl) * Math.min(turns, this.fightLeft(C)) * 0.8 * this.blowsAt(t, { s: { eva: 12 }, statuses: [] }))) * busy + inc * 0.2 * Math.min(turns, 6);
     // Flame Blade burns with every blow that lands, so a six-cut art carries six of them
-    if (sid === 'flameblade') return t.s.ranged ? 0 : (4 + t.lvl * 0.6) * Math.min(turns, this.fightLeft(C)) * 0.8 * busy * this.blowsAt(t, { s: { eva: 12 }, statuses: [] });
+    if (sid === 'flameblade') return t.s.ranged ? 0 : (4 + t.lvl * 0.6) * Math.min(turns, this.fightLeft(C)) * 0.8 * busy * this.blowsAt(t, { s: { eva: 12 }, statuses: [] }) * (C.foes.some((f) => f.alive && !(f.inf && this.infKeeps(t, f))) ? 1 : 0); // (nothing burns behind Infinity)
     if (sid === 'empower') return t.abilities?.some((id) => ABILITIES[id]?.stat && ABILITIES[id].power) ? dt * (val || 0.2) * busy : 0;
     // Guard: what is aimed at t alone strikes src instead while src stays beside it. Worth what it would have done to t
     // less what it will do to src (with Guard's +30% defence): a ghost that the liches' negative energy cannot touch
@@ -570,6 +572,7 @@ export const BattleAI = {
       p += Math.min(near, R.keep + 3) * 0.3; // a little more room is a little better
     }
     if (u.s.ranged && near < (u.s.minRange || 0)) p -= 5; // too close to shoot next turn without stepping away
+    if (this.smart(u)) for (const q of this.infPaths(u, C)) p -= Math.max(0, cheb(n.x, n.z, q.t.x, q.t.z) - q.r) * q.k; // near enough to take Gojo's Infinity off him next turn (rpg/infinity.js)
     if (R.contact && C.hpF > 0.3) p += (near <= 1 ? R.contact : 0) - Math.max(0, near - 2) * 0.3;
     // the mark of a foe's prayer: out of it before it lands (rpg/worship.js); on your side's sanctuary, a little safer
     for (const m of C.marks || []) if (cheb(n.x, n.z, m.x, m.z) <= m.r) p -= m.hurt * (this.smart(u) ? 1 : 0.6) + 2;
@@ -596,8 +599,10 @@ export const BattleAI = {
     if (bh > 0) { p -= bh * (C.hpF > 0.7 ? 1 : C.hpF > 0.4 ? 1.5 : 2.2) * (this.smart(u) ? 1 : 0.7) + 2; if (bh >= u.hp) p -= 60; } else if (bh < 0) p -= bh * 0.5;
     if (g?.type === 'smoke' && R.ranged) p += 3;
     if (R.ranged && C.foes.length) p += clamp(this.h(n.x, n.z) - Math.max(...C.foes.map((f) => this.h(f.x, f.z))), 0, 4) * (u.traits.has('highground') ? 1.6 : 0.6);
-    // walking out of a foe's zone of control costs a free strike
-    if (!u.traits.has('slippery') && !this.has(u, 'hidden') && (n.x !== u.x || n.z !== u.z)) for (const f of C.foes) if ((f.reacted || 0) < traitN(f, 'zoc') && (!f.s.ranged || f.s.both) && cheb(f.x, f.z, u.x, u.z) <= 1 && cheb(f.x, f.z, n.x, n.z) > 1) p -= this.expectedHit(f, u) * 0.75 + 2;
+    // walking out of a foe's zone of control costs a free strike: one plain blow at 75% (combat.js freeStrike), not the
+    // best it can do. (Weighed as its best, a caster with a fighter beside them never stepped away to cast: Frieren stood
+    // by Gojo for thirty rounds putting up one shield after another.)
+    if (!u.traits.has('slippery') && !this.has(u, 'hidden') && (n.x !== u.x || n.z !== u.z)) for (const f of C.foes) if ((f.reacted || 0) < traitN(f, 'zoc') && (!f.s.ranged || f.s.both) && cheb(f.x, f.z, u.x, u.z) <= 1 && cheb(f.x, f.z, n.x, n.z) > 1 && !this.disabled(f)) p -= this.plainHit(f, u) * (this.has(f, 'guard') ? 1 : 0.75) + 2;
     // defenders stand between the foe and the soft back line
     if (u.style === 'defender') {
       const soft = C.friends.filter((f) => f !== u && (f.s.ranged || f.s.heal > 6 || f.style === 'caster' || f.style === 'support' || f.hp / f.maxHp < 0.5));
@@ -764,7 +769,7 @@ export const BattleAI = {
         if (t.casting && ab.power && this.smart(u)) v += this.superBreakWorth(u, t, exp); // a super-tier spell to break before it goes off (rpg/supercast.js)
         if (ab.steal) v += t.kind === 'monster' ? 5 : 0;
         if (ab.kit) v += this.arWorth(u, t, ab, exp, C); // the class tree's own kinds of blow (rpg/arts.js)
-        if (ab.dispel && t.inf) v += this.infWorth(t, C); // Gojo's Infinity comes off with the rest (rpg/infinity.js)
+        if (t.inf) v = this.infPlan(u, t, ab, id, v, exp, C); // Gojo's Infinity: taken off with the rest, waited out, or made the most of while it is off (rpg/infinity.js)
         if (ab.ground && ab.ground[0] !== 'smoke') v += 3;
         if (ab.dtype === 'fire' && this.groundAt(x, z)?.type === 'brambles') v += 8;
         if (C.taunter && t !== C.taunter) v *= 0.3;
@@ -864,7 +869,7 @@ export const BattleAI = {
     // on her armour or on Shalltear's Time Reverse. Each of those spent is worth something, so it is not worth nothing.
     const tp = this.taParryOdds(u, t, ab, id); if (tp && physical) e *= 1 - tp;
     const sv = this.taSaves(t); if (sv?.left > 0 && (e / hits >= t.maxHp * 0.1 || e >= t.hp)) e *= 1 - 0.6 * Math.min(1, sv.left / hits);
-    if (t.inf && ab.power && this.hostile(u, t) && this.infKeeps(u, t, ab)) e = 0; // Gojo's Infinity (rpg/infinity.js)
+    if (t.inf && ab.power && this.hostile(u, t) && this.infKeeps(u, t, ab)) e *= u.s.art?.adaptMost ? 0.35 : 0; // (Mahoraga has to be stopped to get used to it) Gojo's Infinity (rpg/infinity.js)
     if (out) {
       out.strike = Math.max(0, e * keep);
       // An attack that harms can be answered once it is over, landed or dodged, by each foe it struck at whose weapon
@@ -976,8 +981,10 @@ export const BattleAI = {
     C.look = null;
     if (!this.smart(u) || !C.foes.length) return null;
     let T = null, td = 1e9;
-    for (const f of C.foes) { const d = cheb(u.x, u.z, f.x, f.z); if (d < td) { td = d; T = f; } }
+    for (const f of C.foes) { const d = cheb(u.x, u.z, f.x, f.z) + (f.inf && this.infKeeps(u, f) ? 99 : 0); if (d < td) { td = d; T = f; } } // (one behind Infinity last)
+    if (td >= 99) td -= 99;
     const opts = [];
+    let kept = false; // (Infinity stands in the way of a blow)
     for (const id of new Set(['attack', ...u.abilities])) {
       const ab = ABILITIES[id];
       if (!ab?.power || !['melee', 'ranged', 'spell'].includes(ab.kind) || ab.fieldOnly || ab.superTier || ab.slay || ab.quick) continue;
@@ -988,13 +995,14 @@ export const BattleAI = {
       if (ab.tier && T.s.spellImmune >= ab.tier) continue;
       const c = this.attackCalc(u, T, ab, false);
       if (c.physical && T.s.nullify && u.lvl < T.s.nullify) continue;
+      if (T.inf && this.infKeeps(u, T, ab)) { kept = true; continue; } // Infinity would stop it next turn too: nothing to make ready for (rpg/infinity.js)
       const hits = (ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : ab.hits || 1) + (id === 'attack' && u.s.offhand ? 0.8 : 0);
       const per = this.ramp * (c.lo + c.hi) / 2 * (1 + c.critChance / 100 * (c.critMult - 1)) * Math.max(0, T.resist?.[c.dtype] ?? 1);
       const phys = c.physical || !ab.stat; // a weapon blow, as combat.js resolveOn counts one
       const extra = phys ? this.ramp * [u.s.extra, id !== 'attack' && u.s.offhand?.extra].reduce((n, x) => n + (x ? x[1] * Math.max(0, T.resist?.[x[0]] ?? 1) : 0), 0) : 0;
       opts.push({ id, c, hits, per, phys, extra, sp: ab.sp || 0, mp: ab.mp || 0, cd: ab.cd || 0 });
     }
-    if (!opts.length) return null;
+    if (!opts.length) return kept ? (C.look = () => 0) : null;
     const flameHit = (4 + u.lvl * 0.6) * Math.max(0, T.resist?.fire ?? 1);
     // the damage buffs u has on it now (already in attackCalc's numbers), and how many of its next turns each lasts
     const val = (sid, v) => (sid === 'atk_up' ? v || 0.2 : sid === 'acc_up' ? v || 0 : 1);
@@ -1100,7 +1108,7 @@ export const BattleAI = {
             for (const g of C.foes) if (cheb(g.x, g.z, f.x, f.z) <= (U.aoe || 0) && flaskHurts(U, g)) {
               let d = flaskDamage(U, g) * this.ramp * (u.traits.has('brew') ? 1.25 : 1); // Field Alchemy
               const r = g.resist?.[U.dtype]; if (r != null) d *= Math.max(0, r);
-              if (d <= 0) continue;
+              if (d <= 0 || (g.inf && this.infKeeps(u, g))) continue; // (it would stop in front of Gojo: rpg/infinity.js)
               hit++; if (d >= g.hp) kills++;
               v += Math.min(d, g.hp) + (d >= g.hp ? 12 + this.dps(g) * 2 : 0);
               v -= this.heldLoss(g, C, Math.min(d, g.hp), d >= g.hp * 0.95); // one out of the fight for now comes later

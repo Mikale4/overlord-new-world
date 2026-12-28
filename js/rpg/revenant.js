@@ -458,6 +458,7 @@ export const Revenant = {
         if (this.hsDom?.side === u.side) return 0;
         const deadly = foes.length + C.friends.length;
         let v = foes.reduce((s, f) => s + this.dps(f) * 0.18 * PG.rounds + (f.s.regen ? f.maxHp * f.s.regen * PG.rounds * 0.5 : 0), 0) + deadly * 4 + (u.ecl ? 0 : u.maxHp * PG.up * 0.5 * clamp(1.4 - C.hpF, 0.4, 1.2));
+        for (const f of foes) v += this.infWorth(f, C) * 1.3; // (inside it everything reaches Gojo: rpg/infinity.js)
         const A = { ...blow, kind: 'summon', summon: { id: 'purgatory_wretch', n: 2, turns: PG.turns, of: PG.of } };
         v += this.summonWorth(u, A, C, tx, tz) * 0.6;
         for (const f of C.friends) if (f !== u && f.abilities?.some((a) => ABILITIES[a]?.kind === 'heal')) v -= this.dps(f) * 0.5; // (their heals do half too)

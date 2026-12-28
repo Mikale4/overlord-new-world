@@ -166,7 +166,7 @@ export const Arts = {
   // on a foe: exp, what the blow itself is expected to do
   arWorth(u, t, ab, exp, C) {
     let v = 0;
-    if (ab.domain && t.inf && this.has(t, 'infinity')) v += C.partyDps * 1.5; // (while it stands, everything goes straight through Infinity: rpg/infinity.js)
+    if (ab.domain && t.inf && this.has(t, 'infinity')) v += this.infWorth(t, C) * 1.3; // (while it stands, everything goes straight through Infinity: rpg/infinity.js)
     const alive = exp < t.hp;
     if (ab.mpSteal && exp > 0 && t.maxMp > 0) v += Math.min(t.mp || 0, exp * ab.mpSteal, u.maxMp - u.mp + 10) * 0.6;
     if (ab.burst && alive) v += Math.min(t.hp - exp, t.statuses.filter((s) => DOTS.includes(s.id)).reduce((k, s) => k + (s.value || 3) * Math.max(1, s.turns), 0)) * 0.6; // (some of it would have come anyway)

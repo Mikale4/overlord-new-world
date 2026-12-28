@@ -27,7 +27,7 @@ test('each road is a hundred levels, every step of it open when its turn comes',
     if (who === 'rimuru') c.predation = { samples: 99, wins: 0, seen: {} };
     guestTo(c, 100);
     assert.equal(CH.totalLevel(c), 100, who);
-    const want = {}; for (const [k, to] of GUEST_SETS[who].road) want[k] = Math.max(want[k] || 0, to);
+    const want = {}; for (const [k, to, old] of GUEST_SETS[who].road) if (!old) want[k] = Math.max(want[k] || 0, to); // ('old': only for one who was on another road before)
     assert.deepEqual(c.classes, want, `${who}: just what the road says`);
     assert.ok(Object.keys(c.classes).every((k) => TREE_CLASSES[k] && followsOf(c).includes(k)), who);
     const jj = ['gojo','sukuna'].includes(who);

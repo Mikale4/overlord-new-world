@@ -2234,7 +2234,7 @@ export class Battle {
     return [src.s.patk ?? src.s.matk, t.s.fort ?? t.s.mdef];
   }
   // whom u calls out when a skill of its own has it Taunt all round: every foe within CALL_OUT cells
-  calledOut(u) { return this.units.filter((v) => v.alive && !v.stowed && this.hostile(u, v) && cheb(v.x, v.z, u.x, u.z) <= CALL_OUT); }
+  calledOut(u) { return this.units.filter((v) => v !== u && v.alive && !v.stowed && this.hostile(u, v) && cheb(v.x, v.z, u.x, u.z) <= CALL_OUT); }
   applyStatus(src, t, id, chance, turns, value, ab) {
     // a Taunt somebody has about themselves ("Come on, then"): it is every foe near them that must come at them. (It was
     // put on the one who called, and did nothing but harm.)

@@ -127,6 +127,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Clementine's sinister grin (#444).** The owner: "any way you can make her smile look more sinister like in the anime?"
+  js/render/erantel.js portrait: a long thin mouth line curling up at both ends with a whole row of teeth under it, flush in
+  the face; her eyes half-lidded, the lids and brows slanting to the nose, slit pupils, white showing below; no blush. Judge
+  a face at the character page's portrait size, not only close up. This replaces the closed smirk of #443.
+  Portraits (faces.js) also get more light from below: every downward edge was near black, which showed as specks in hair and
+  as stubble along a jaw tipped up.
 - **Clementine's smile (#443).** The owner, of her portrait: "what's the white thing in her lips or mouth? it makes her look
   like she's lost some teeth lol". It was one white voxel meant as a tooth showing in a crooked grin. Now a closed crooked
   smirk (js/render/erantel.js portrait). For any face this size: no single white block in a mouth. Also from the same

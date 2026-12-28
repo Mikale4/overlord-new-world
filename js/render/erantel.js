@@ -30,15 +30,14 @@ function portrait(g,{G,C,N,A,K,skin,hair,lit,eye}){
     const x=s*5,y=N?9:10;
     if(K)oval(g,0x5c4254,x,y,12,4,3,1);
     if(A){
-      // a cat's eyes: tall, the outer corner lifted, a slit in each, long lashes; thin fair brows above
+      // a cat's eyes about to pounce: the lids lowered over them and slanting to the nose, a slit in each, white showing
+      // below; thin fair brows drawn down above
       const at=(k,yy,z,c)=>g.set(s*k,yy,z,c);
-      for(let k=3;k<=8;k++)for(let yy=k<4||k>7?9:8;yy<=(k>7?11:12);yy++)at(k,yy,13,bone);
-      for(let k=4;k<=6;k++)for(let yy=8;yy<=12;yy++)at(k,yy,14,yy>10?0x8a1046:yy<9?0xf0719a:eye);
-      for(let yy=9;yy<=11;yy++)at(5,yy,14,0x4a0a28);
-      g.set(s*5+1,11,15,bone);
-      for(const [k,yy] of [[2,12],[3,13],[4,13],[5,13],[6,13],[7,13],[8,12],[9,13]])at(k,yy,14,ink);
-      for(const [k,yy] of [[3,15],[4,16],[5,16],[6,16],[7,16],[8,15]])at(k,yy,13,0xb9812a);
-      for(const k of [7,8])at(k,6,13,0xf6b3ac);
+      for(let k=3;k<=8;k++)for(let yy=k<4||k>7?9:8;yy<=(k<4?10:11);yy++)at(k,yy,12,bone);
+      for(let k=4;k<=6;k++)for(let yy=9;yy<=11;yy++)at(k,yy,13,k===5?0x33061c:yy>10?0x7a0d3c:yy<10?0xe8558a:eye);
+      at(s>0?6:4,11,13,0xffe6ef);
+      for(const [k,yy] of [[2,11],[3,11],[4,12],[5,12],[6,12],[7,12],[8,12],[9,13]])at(k,yy,13,ink);
+      for(const [k,yy] of [[2,14],[3,14],[4,14],[5,15],[6,15],[7,16],[8,16]])at(k,yy,13,0xb9812a);
     }else{
       g.box(x-3,y-1,13,x+3,y+1,13,bone).box(x-1,y-1,14,x+1,y+1,14,eye);
       g.box(x-3,y+2,14,x+3,y+2,14,ink).set(x,y+1,15,bone);
@@ -64,11 +63,11 @@ function portrait(g,{G,C,N,A,K,skin,hair,lit,eye}){
   if(!A)g.box(-3,4,13,3,4,13,K?ink:0x884941);
   if(G)g.box(-1,1,13,1,2,13,hair);
   if(A){
-    // her smile: a closed, crooked smirk, flat on one side and curling up on the other (one white tooth in it looked
-    // like the rest were missing: #443)
-    for(const [x,y] of [[-3,4],[-2,4],[-1,3],[0,3],[1,3],[2,3],[3,4],[4,5]])g.set(x,y,13,0x8e2f45);
-    g.set(0,2,13,0xecbcb4).set(1,2,13,0xecbcb4);
-    g.set(0,1,13,0xf1cdc3);
+    // her grin, set flush in the face: a long thin line curling up at both ends, a whole row of teeth under it (#444; one
+    // white tooth had looked like the rest were missing, #443). # the line, w y the teeth, m the lip. Kept this plain on
+    // purpose: at a portrait's size more steps or a darker lip turn into a jagged clown's mouth.
+    ['#...........#','.#.........#.','..#########..','...wwywyww...','....mmmmm....'].forEach((row,j)=>
+      [...row].forEach((c,i)=>{if(c!=='.')g.set(i-6,6-j,12,c==='#'?0x4c1a26:c==='m'?0x9a5450:c==='w'?0xffffff:0xdcdfe8);}));
   }
   if(N)g.box(-3,4,13,1,4,13,0x753832).box(2,5,13,4,5,13,0x753832).set(5,6,13,0x753832);
   if(K)for(const s of sides)g.set(s*4,3,13,ink);

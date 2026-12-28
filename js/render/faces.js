@@ -42,7 +42,9 @@ function begin() {
     gl.outputColorSpace = THREE.SRGBColorSpace;
     gl.setPixelRatio(1); gl.setSize(BIG, BIG, false); gl.setClearColor(0x000000, 0);
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xfff2dc, 0x4a3a2a, 1.6));
+    // (light enough from below: a dark ground turned every downward edge near black, specks through fair hair and
+    // stripes along a jaw like stubble, #444)
+    scene.add(new THREE.HemisphereLight(0xfff2dc, 0xb09a8c, 1.6));
     const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(1.5, 3, 4); scene.add(key);
     const rim = new THREE.DirectionalLight(0x9ab8ff, 0.8); rim.position.set(-3, 2, -2); scene.add(rim);
     const cam = new THREE.PerspectiveCamera(24, 1, 0.02, 60);

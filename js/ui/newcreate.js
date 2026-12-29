@@ -78,7 +78,7 @@ export const firstClass = (race) => raceClass(race) || 'jb_warrior'; // (a Half-
 export const className = (st) => (hasJob(st) || st.as ? nm(st.cls, st) : 'no class yet');
 // Another class: its own first skills to choose from, and the weapon it comes with
 export function setClass(st, cls) { st.cls = cls; st.first = null; const own = kitOf(st, null).equip.main; st.arm = (hasJob(st) || st.as) && own ? armKind(own) : 'shortsword'; }
-const armIcon = (st) => armsOf(st).map((a) => { const id = kitOf(st, a).equip.main, I = ITEMS[id], w = I.brew ? I.brew.dmg : I.dmg, two = I.weapon?.two, k = armKind(id); return `<div class="ctile ok ${st.arm === a ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${st.arm === a}" data-arm="${a}"><i class="ct-pic" data-pic="class:arm_${k}"></i><span class="ct-foot"><b>${esc(I.brew || a === 'instrument' ? I.name : kindName(k))}</b><small>${w[0]}–${w[1]}${two ? ' · two hands' : ''}</small></span></div>`; }).join('');
+const armIcon = (st) => armsOf(st).map((a) => { const id = kitOf(st, a).equip.main, I = ITEMS[id], w = I.brew ? I.brew.dmg : I.dmg, two = I.weapon?.two, k = armKind(id); return `<div class="ctile ok ${st.arm === a ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${st.arm === a}" data-arm="${a}" data-inspect-arm="${a}"><i class="ct-pic" data-pic="class:arm_${k}"></i><span class="ct-foot"><b>${esc(I.brew || a === 'instrument' ? I.name : kindName(k))}</b><small>${w[0]}–${w[1]}${two ? ' · two hands' : ''}</small></span></div>`; }).join('');
 // What they hold cannot do the skill they chose: said here, not found out in the first fight
 function cannot(st) {
   if (!ready(st)) return '';
@@ -135,7 +135,7 @@ export function firstHTML(st) {
       <button type="button" class="btn small" data-levels>See every level</button></div>
     ${skillCards(st)}
     ${CH.noHands(me(st)) ? '<p class="muted">You have no hands to hold a weapon with: you fight with what you were born with, and every skill here is made for it.</p>' : `<h4 class="ct-h">Your first weapon <small>${job ? 'all that your class can use' : 'near or far: any race can use these'}</small></h4>
-    <div class="ctiles arms">${armIcon(st)}</div>${cannot(st)}`}`;
+    <p class="muted">Right-click or hold a weapon to see its stats.</p><div class="ctiles arms">${armIcon(st)}</div>${cannot(st)}`}`;
 }
 const skillCards = (st) => `<h4 class="ct-h">Your first skill <small>choose one of three</small></h4>
     <div class="roll-cards first3">${optionsOf(st).map((x) => { const A = ABILITIES[formOf(st, x)]; return `<button type="button" class="roll-card ${st.first === x ? 'hit' : ''}" data-first="${x}" aria-pressed="${st.first === x}">${raceTag(formOf(st, x))}<b>${icon(abilityIcon(A))}${esc(A.name)}</b><small>${esc(abMeta(formOf(st, x)))}</small>${abBody(formOf(st, x), null, null, false, holdOf(st))}</button>`; }).join('')}</div>
@@ -153,13 +153,22 @@ function guestFirstHTML(st) {
     ${skillCards(st)}
     ${given.length ? `<p class="rollline"><b>And with it, not chosen:</b> ${given.map((x) => `<button type="button" class="chip skillchip ${ABILITIES[x].kind === 'passive' ? 'pas' : ''}" data-skill="${x}">${icon(abilityIcon(ABILITIES[x]))}${esc(ABILITIES[x].name)}</button>`).join(' ')}</p>` : ''}
     <h4 class="ct-h">Your first weapon <small>what suits you in this class</small></h4>
-    <div class="ctiles arms">${armIcon(st)}</div>${cannot(st)}`;
+    <p class="muted">Right-click or hold a weapon to see its stats.</p><div class="ctiles arms">${armIcon(st)}</div>${cannot(st)}`;
 }
 export function bindFirst(ui, root, st, re) {
   const on = (sel, f) => root.querySelectorAll(sel).forEach((n) => { n.onclick = () => f(n.dataset); n.onkeydown = (e) => { if (!n.matches('button') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); f(n.dataset); } }; });
   const levels = (id) => ui.classLevelsPop(id, { ...me(st), learned: [], traits: [] });
   on('[data-first]', (d) => { st.first = d.first; re(); });
   on('[data-arm]', (d) => { st.arm = d.arm; re(); });
+  const inspect = (d) => ui.startWeaponPop(st, d.inspectArm);
+  ui.hold(root, '[data-inspect-arm]', inspect);
+  for (const tile of root.querySelectorAll('[data-inspect-arm]')) {
+    tile.oncontextmenu = (e) => {
+      e.preventDefault();
+      // A native touch menu can follow the same long press.
+      if (e.pointerType !== 'touch' && !ui.popEl?.isConnected) inspect(tile.dataset);
+    };
+  }
   on('[data-job]', (d) => { if (d.job !== st.cls) { setClass(st, d.job); re(); } });
   on('[data-levels]', () => levels(st.cls));
   ui.hold(root, '[data-job]', (d) => levels(d.job));

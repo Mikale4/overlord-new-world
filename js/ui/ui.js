@@ -560,7 +560,7 @@ export class UI {
     const k = st?.as ? NC.kitOf(st) : startingKit(race, cls, arm); // (st.as: a guest's own, ui/newcreate.js)
     const SL = { main: 'Weapon', off: 'Off-hand', body: 'Body', head: 'Head', hands: 'Hands', feet: 'Feet', cloak: 'Cloak', acc1: 'Trinket', acc2: 'Trinket' };
     return `<div class="kit"><b>Starting kit</b> <span class="muted">(${st?.as ? esc(PLAYABLE[st.as].name) : `${esc(RACES[race].name)}${OVERHAUL && CLASSES[cls].racial ? '' : ' ' + esc(k.cls || CLASSES[cls].name)}`})</span>
-      <div class="kitgrid">${Object.entries(k.equip).map(([s, id]) => `<span class="chip eq"><small>${SL[s] || s}</small> ${esc(ITEMS[id].name)}</span>`).join('')}
+      <div class="kitgrid">${Object.entries(k.equip).map(([s, id]) => `<span class="chip eq"${st && s === 'main' ? ` data-inspect-arm="${esc(st.arm)}"` : ''}><small>${SL[s] || s}</small> ${esc(ITEMS[id].name)}</span>`).join('')}
       ${k.items.map(([id, n]) => `<span class="chip">${esc(ITEMS[id].name)}${n > 1 ? ' ×' + n : ''}</span>`).join('')}<span class="chip coin">${fmtCoins(k.coin)}</span></div>
       <p class="muted">${k.notes.map(esc).join(' ')}</p></div>`;
   }
@@ -1872,7 +1872,31 @@ export class UI {
   }
   // The item's full stats as a grid.
   // World Savior's numbers as it has grown (data/canon_items.js saviorMul; the club's count, game.js saviorSync)
-  saviorGrow() { return saviorMul({ saviorBlows: this.g.S.saviorBlows || 0 }); }
+  saviorGrow() { return saviorMul({ saviorBlows: this.g.S?.saviorBlows || 0 }); }
+  startWeaponPop(st, arm) {
+    const kit = NC.kitOf(st, arm), id = kit.equip.main, it = ITEMS[id];
+    if (!it) return;
+    const c = CH.newCharacter({ id: 'preview', isPlayer: true, name: st.name?.trim() || 'Traveller',
+      race: st.race, sex: st.sex, attrs: st.attrs, cls: st.cls, rollSeed: 0,
+      ...(st.first ? { picks: NC.picksOf(st) } : {}), ...(st.as ? asGuest(st.as) : {}) });
+    const current = NC.kitOf(st).equip, selected = id === current.main;
+    Object.assign(c.equip, current);
+    if (selected) c.equip.main = null;
+    const p = el('div', 'skillpop');
+    p.innerHTML = `<div class="sp-card" role="dialog" aria-label="Weapon stats">
+      <button class="sp-x" data-x aria-label="Close">${icon('x')}</button>
+      <h3>${esc(it.name)}</h3>
+      <p class="sp-kind">${selected ? 'Selected weapon · compared with an empty hand' : 'Compared with ' + esc(ITEMS[current.main]?.name || 'an empty hand')}</p>
+      ${this.itemStatsHTML(it, { ...c, equip: kit.equip })}
+      ${this.equipPreviewHTML(c, id)}</div>`;
+    p.onclick = (e) => {
+      e.stopPropagation();
+      if (e.target === p || e.target.closest('[data-x]')) { p.remove(); this.popEl = null; }
+    };
+    this.popEl?.remove();
+    this.root.appendChild(p);
+    this.popEl = p;
+  }
   itemStatsHTML(it, c = null) {
     const rows = CH.itemStats(it, this.saviorGrow(), c);
     return rows.length ? `<div class="istats">${rows.map((r) => `<div class="${r.wide ? 'wide' : ''}"><span>${esc(r.label)}</span><b>${esc(r.value)}</b></div>`).join('')}</div>` : '';

@@ -59,6 +59,7 @@ export const Knacks = {
     return any;
   },
   knOne(u, D, ctx) {
+    if (this.infOut && ctx.foe && this.infFar(u, ctx.foe, ctx.ab)) ctx = { ...ctx, foe: null, foes: (ctx.foes || []).filter((v) => !this.infFar(u, v, ctx.ab)) }; // (where nothing gets to: rpg/infinity.js)
     const { foe, mate } = ctx, w = D.w, n = D.n ?? 1;
     if (!D.st && ctx.foes?.length > 1 && MANY.has(D.e) && (w === '!' || FOES.has(D.e))) { let any = false; for (const v of ctx.foes) if (this.knOne(u, D, { ...ctx, foe: v, foes: null })) any = true; return any; }
     const who = w === '!' ? (ctx.foes || [foe]).filter((v) => v?.alive) : w === '&' ? this.knMates(u) : w === '~' ? (mate?.alive ? [mate] : []) : u.alive ? [u] : [];
@@ -86,7 +87,7 @@ export const Knacks = {
       case 'cleanse': { let ok = false; for (const t of who) { const s = t.statuses.find((x) => this.isBad(x.id) && HOLD.has(x.id)) || t.statuses.find((x) => this.isBad(x.id)); if (s) { t.statuses = t.statuses.filter((x) => x !== s); ok = true; } } return ok; }
       case 'purge': { let ok = false; for (const t of who) { const k = t.statuses.length; t.statuses = t.statuses.filter((x) => !this.isBad(x.id)); if (t.statuses.length < k) ok = true; } return ok; }
       case 'pass': { const s = u.statuses.find((x) => this.isBad(x.id)); if (!s || !foe?.alive) return false; u.statuses = u.statuses.filter((x) => x !== s); this.applyStatus(u, foe, s.id, 1, Math.max(1, s.turns), s.value); return STATUS_NAMES[s.id] || true; }
-      case 'infsoon': return this.infBack(u, n); case 'infon': return this.infBack(u); // (rpg/infinity.js)
+      case 'infsoon': return this.infBack(u, n); case 'infon': return this.infBack(u); case 'infspend': return this.infSpend(u); // (rpg/infinity.js)
       case 'strip': { if (foe?.inf && !this.infLast(foe) && this.infTorn(foe, u)) return this.has(foe, 'infinity') ? 'Infinity holds' : 'Infinity torn off'; const s = this.knBuff(foe); // (Gojo's Infinity goes before any other: rpg/infinity.js)
         if (!s) return false; foe.statuses = foe.statuses.filter((x) => x !== s); return `${STATUS_NAMES[s.id] || s.id} torn off`; }
       case 'rob': { if (foe?.inf && !this.infLast(foe) && this.infTorn(foe, u)) return this.has(foe, 'infinity') ? 'Infinity holds' : 'Infinity taken off'; const s = this.knBuff(foe); // (off him, and to nobody)
@@ -315,7 +316,7 @@ export const Knacks = {
     if (this.kn.has('outnum') && this.foesOf(u).length > this.units.filter((v) => v.alive && v.side === u.side).length) this.knack(u, 'outnum', {});
   },
   knEnd(u) { if (!this.kn || !u.alive || !u.s?.art?.knacks) return; if (!u.moved && !(u.ran > 0)) this.knack(u, 'still', {}); else this.knack(u, 'moved', { n: u.ran || 0 }); },
-  knStep(u, from) { if (!u.alive || (!this.kn?.has('step') && !this.units.some((v) => v.inf))) return; for (const v of [...this.units]) if (v.alive && v !== u && this.hostile(v, u) && near(v, u) <= 1 && Math.max(Math.abs(v.x - from[0]), Math.abs(v.z - from[1])) > 1) { if (v.inf) this.infDoes(v, 'step', u); else this.knack(v, 'step', { foe: u }); } },
+  knStep(u, from) { if (!u.alive || !this.kn?.has('step')) return; for (const v of [...this.units]) if (v.alive && v !== u && this.hostile(v, u) && near(v, u) <= 1 && Math.max(Math.abs(v.x - from[0]), Math.abs(v.z - from[1])) > 1) this.knack(v, 'step', { foe: u }); },
   // ---------------- what Auto makes of a skill's knacks (battleai.js, through arts.js arWorth and arBuffWorth) ----------------
   knValue(u, t, ab, exp, C) {
     const d = this.dpsVs(u, C?.foes); // (what a blow of theirs does to the foes here, not to a practice dummy: rpg/battleai.js)
@@ -328,6 +329,7 @@ export const Knacks = {
       p *= K.ch || 1;
       for (const D of K.do) {
         if (D.e === 'x') continue; // (in the blow already: arMult)
+        if (D.e === 'infspend') { if (this.has(u, 'infinity')) s -= p * Math.min(u.hp, (C?.foes || []).reduce((m, f) => m + (f.alive ? this.infBare(f, u) : 0), 0)) * (u.s?.art?.infSoon ? 0.6 : 1.1); continue; } // (without it until the round after next)
         if (D.e === 'infon' || D.e === 'infsoon') { s += p * this.infWorthBack(u, D.e === 'infon' ? 9 : D.n); continue; }
         if ((D.e === 'strip' || D.e === 'rob') && at?.inf) s += p * this.infWorth(at, C); // Gojo's Infinity (rpg/infinity.js)
         if (((D.e === 'surecrit' && u.knCrit) || (D.e === 'next' && (u.knNext || 0) * 100 >= D.n)) && D.w !== '&' && D.w !== '~' && !ab.power) continue; // (ready already)

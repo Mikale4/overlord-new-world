@@ -97,30 +97,30 @@ Knowing, Without End|P ail%15 ailturns+1 curse.35>!slow:2|You cannot take it all
 Nobody to Talk to in Here|P proud%14 alone>empower:1:.2,mp4|It is a very large place, and there has only ever been one person in it
 
 # gb_infinity school:arcane
-Strolls Right Up|b haste:1 mdef_up:2 quick inf>stride4 noinf>stride2 fx:swift:lapse|Everybody else is running. He has his hands in his pockets, and he gets there first
-Slower and Slower|d r6 a1 slow.8:2 then>!late10 @infslow:3 mp7 fx:clock:lapse|There is half of the way left. Then there is half of that
-Umbrella, Unnecessary|b eva_up:2:12 ward_pierce:3 infdry:3 then>mp4 fx:rain:cold|The rain stops a hand's breadth from his hair. He has never owned a hat
+Strolls Right Up|b haste:1 mdef_up:2 quick inf>stride4 noinf>stride2 @infghost:1 fx:swift:lapse|Everybody else is running. He has his hands in his pockets, and he gets there first
+Slower and Slower|d r6 infaway:2 mp9 cd5 fx:clock:lapse|There is half of the way left. Then there is half of that
+Umbrella, Unnecessary|b infdry:2 quick mp7 cd5 fx:rain:cold|The rain stops a hand's breadth from his hair. He has never owned a hat
 Always On|P mdef+3 infhold+1|He stopped having to think about it when he was a boy
-Half, and Half Again|P infpast%20 stopped>mp2|It is a sum. You are at the wrong end of it
-Sorts the Pebbles From the Knives|P def+3 infsift%25|It lets in the air. It does not let in you. It does this by itself, while he is thinking about lunch
-Folded Step|b blink7 quick inf>nova45 noinf>nova20 fx:swift:lapse|He creases the street down the middle and steps over the fold
-Lends You the Gap|a r5 shield:2 then>~eva_up:2:15 inf>~guarded:2 mp9 fx:hexwall:arcane|Somebody falls a very long way, and stops just above the pavement, and is put down
-Holds It at Arm's Length|s r2 x1.3 blunt push1 atk_down.6:2 hit>shield:1 inf>x1.35 fx:wave:lapse|You are swinging as hard as you can. He has one finger on your forehead
-Personal Space|P trait:zoc stopped.4>!push1|That is quite near enough. It is as near as anybody ever gets
+Half, and Half Again|P infstuck+2 stopped>mp2|It is a sum. You are at the wrong end of it
+Sorts the Pebbles From the Knives|P def+3 infsift+1|It lets in the air. It does not let in you. It does this by itself, while he is thinking about lunch
+Folded Step|b blink7 quick inf>nova45 noinf>nova20 brings fx:swift:lapse|He creases the street down the middle and steps over the fold
+Lends You the Gap|a r5 inflent:2 quick mp9 cd4 fx:strings:lapse|Somebody falls a very long way, and stops just above the pavement, and is put down
+Holds It at Arm's Length|b infhang:1 quick mp8 cd4 fx:hand:lapse|You are swinging as hard as you can. He has one finger on your forehead
+Personal Space|P infpress%30|That is quite near enough. It is as near as anybody ever gets
 Leaves It Running Overnight|P mpregen%1 infdomain+1|He sleeps for about three hours. It does not sleep
-Never the Same Distance|P eva+4 infoff>eva_up:2:20,haste:1|You measured it. That was a moment ago
-Interval|s self a2 x1.4 push3 then>shield:1 @infwide:2 fx:nova:lapse|He widens it. You were standing in the part that got wider
-Pinned to the Air|s r6 x1.25 root.6:2 root>x1.25 inf>!root:2 fx:chains:lapse|You have been put down very carefully on nothing at all
-Runs Out of Road|s l7 x1.3 slow.6:2 many>!root:1 noinf>infsoon1 fx:wave:lapse|It is a perfectly good street. It will not end
-By Invitation Only|P cover%5 torn>!dmg90:arcane,!atk_down:2:.25|He takes it down for his friends. He could count them for you on one hand
-Between One and Zero|P tenacity%12 infothers+1|There is a great deal of room in there, if you know how to look
+k_never_the_same_distance=Once Was Enough|P infsave+1|Somebody got him in the throat, years ago. He sat up again, and he has been in a very good mood ever since
+Interval|s self a2 x1.4 push3 @infwide:2 fx:nova:lapse|He widens it. You were standing in the part that got wider
+Pinned to the Air|s r6 x1.35 root.6:2 infpin:2 fx:chains:lapse|You have been put down very carefully on nothing at all
+Runs Out of Road|s l7 x1.3 slow.6:2 infroad:2 noinf>infsoon1 fx:wave:lapse|It is a perfectly good street. It will not end
+k_by_invitation_only=Now You Have His Attention|P torn>soon100,next80|He had been looking out of the window until then
+Between One and Zero|P infpast%50 infothers+1|There is a great deal of room in there, if you know how to look
 Limitless Inheritance|P mp%5 int+2 infsoon+1|One child in every four hundred years or so. They had rather given up
 Squeezes the Gap Shut|s r5 x1.5 blunt stun.25:1 gathers fx:implode:lapse|There was some room between you and the wall. He has had it back
-Turns Up the Collar of It|b shield:2 regen:3:.04 noinf>infon then>free cd6 fx:veil:lapse|All of that distance, and he wears it as if it were a coat
-Two Places, One Stride|s r7 x1.45 then>close inf>!late25 fx:gate:lapse|He was at the other end of the bridge. That was before you blinked
-Infinite Distance|b shield:4 mindward:4 infall:2 then>&shield:1 cd6 fx:hexwall:void|He has all of the room in the world rolled up in his hand, and he puts it between you
-Asks You to Try Again|b taunt:2 shield:2 infturn:2 fx:gaze:lapse|Go on. He will stand still. He has shut his eyes
-Lets the Whole World Catch Up|s self a4 x1.7 slow.9:2 slow>x1.25 then>soon25 inf>cool1 fx:clock:void|Everything else has nearly stopped. He walks about in it, straightening things
+Turns Up the Collar of It|b quick noinf>infon inflock:1 mp10 cd6 fx:focus:lapse|All of that distance, and he wears it as if it were a coat
+k_two_places_one_stride=Gives You All of It|s r7 x1.6 inf>x2 inf>infspend mp20 cd4 fx:vortex:lapse|He takes his whole hand off the door, and everything that was waiting behind it comes through at you
+Infinite Distance|b infall:1 quick mp14 cd6 fx:gaze:void|He has all of the room in the world rolled up in his hand, and he puts it between you
+Asks You to Try Again|b taunt:2 infturn:2 mp10 cd5 fx:gaze:lapse|Go on. He will stand still. He has shut his eyes
+Lets the Whole World Catch Up|s self a4 x1.7 slow.9:2 inf>again mp48 fx:clock:void|Everything else has nearly stopped. He walks about in it, straightening things
 
 # gb_six_eyes school:arcane
 Six Eyes|P thrift%22 acc+9 mpregen%2|He sees the energy, and not the thing that is wearing it. It is why he keeps them covered

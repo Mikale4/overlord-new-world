@@ -168,6 +168,7 @@ export class BattleTalk {
     if (e.type === 'clash') { const a = e.who.find((x) => x.uid === D.gojo.uid), b = e.who.find((x) => x.uid === D.sukuna.uid); return a && b && a.side !== b.side && [a.uid, b.uid].includes(e.win) ? X('clash', e.win === a.uid ? 'G' : 'S', { delay: 0.6 }) : null; }
     if (!id) return null;
     if (e.type === 'infinity') {
+      if (e.slide || e.hurl || e.far) return null;
       if (e.fall) return X('fall');
       if (e.back) return X('back');
       return D.foes && e.src !== D.sukuna.uid ? null : X('stop');

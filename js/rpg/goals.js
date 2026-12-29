@@ -106,7 +106,7 @@ export function planFor(c, goal, lvl, known = []) {
 // who casts (by the attributes of the goal), the rest to anyone.
 const PASSIVE = { hpPct: 45, def: 0.5, mdef: 0.35, eva: 0.45, acc: 0.3, regen: 130, dmgRed: 55, move: 3, fort: 0.25, first: 2.5, undying: 12, immortal: 14, inspire: 40, thrift: 15, killHeal: 16, ailPct: 16, ailTurns: 3, dotPct: 8, cover: 8, healUp: 12, thorns: 10,
   tenacity: 14, night: 12, areaPct: 16, hardy: 18, killSp: 8, critSp: 0.6, company: 14, speed: 1.2, unarmoredDef: 0.4, bigDmg: 16, gild: 8, small: 8, grave: 8, fresh: 16, avenge: 14,
-  infHold: 14, infPast: 40, infSift: 30, infDomain: 8, infOthers: 6, infSoon: 8 }; // (Gojo's Infinity: rpg/infinity.js)
+  infHold: 14, infPast: 24, infSift: 14, infDomain: 8, infOthers: 6, infSoon: 8, infStuck: 5, infPress: 45, infSave: 14 }; // (Gojo's Infinity: rpg/infinity.js)
 const BLOWS = { atkPct: 50, atkFlat: 0.6, crit: 0.5, critDmg: 12, ignoreDef: 35, counter: 14, finisher: 22, opener: 20, momentum: 60, exploit: 28, lastStand: 18, packDmg: 60, lone: 20, runDmg: 60, farDmg: 90, duel: 20, standoff: 16, rooted: 16, swing: 16, reap: 12, crowd: 20, drain: 45, range: 4, skillPct: 40, study: 20, twoWeapon: 6 };
 const POWER = { matkPct: ['int', 50], natkPct: ['wis', 50], healPct: ['wis', 32], presPct: ['cha', 40], mpPct: ['mp', 16], mpRegen: ['mp', 90], echo: ['mp', 30], summonPct: ['sum', 18] };
 const SCHOOL = { arcane: 'int', necro: 'int', alchemy: 'int', trick: 'int', divine: 'wis', nature: 'wis', spirit: 'wis', worship: 'wis', song: 'cha' };

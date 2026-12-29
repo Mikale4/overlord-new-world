@@ -159,40 +159,128 @@ test('it goes along to the other screens of a shared battle, and the danger rati
 });
 
 // ---------------- what the class Infinity adds to it (data/kits/guest_gojo.js gb_infinity) ----------------
-const ups = (g, o) => { const n = g.passives.filter((id) => ABILITIES[id]?.by === 'gb_infinity'); g.s.art = { ...g.s.art }; for (const k of ['infHold', 'infPast', 'infSift', 'infDomain', 'infOthers', 'infSoon']) delete g.s.art[k]; Object.assign(g.s.art, o); return n; };
+const ups = (g, o) => { const n = g.passives.filter((id) => ABILITIES[id]?.by === 'gb_infinity'); g.s.art = { ...g.s.art }; for (const k of Object.keys(g.s.art)) if (/^inf/.test(k)) delete g.s.art[k]; Object.assign(g.s.art, o); return n; };
 const only = (g, b, ...ids) => { ups(g, {}); g.s.art.knacks = ids.flatMap((id) => ABILITIES[id].mods.knacks || []); for (const id of ids) for (const [k, v] of Object.entries(ABILITIES[id].mods)) if (/^inf/.test(k)) g.s.art[k] = v; b.kn = new Set(g.s.art.knacks.map((K) => K.on)); g.inf.held = false; };
 const setUp = (...ids) => { const o = unitFromMonster('goblin', 'enemy', { lvl: 60, uid: 'goblin' }), F = fight([o]); only(F.g, F.b, ...ids); F.o = o; o.hp = o.maxHp = 99999; o.s.eva = -999; o.immune = []; return F; };
 
-test('its passives: each makes the buff better in a way of its own', () => {
+// The owner of #467's choices: "you didn't really give unique, like, skills or passives to the Infinity buff. Like, I'm
+// talking about clearly unique things, like maybe for 1 or 2 rounds, nothing you get past Infinity, that includes status
+// effects too. Or maybe, for 1 round, Infinity becomes at its strongest, and no damage at all can bypass" it (#469).
+const use = (F, id, at) => { F.b.events.length = 0; F.b.cur = F.g; F.g.acted = false; F.g.mp = F.g.maxMp; F.g.s.acc = 999; return F.b.act(F.g, id, (at || F.g).x, (at || F.g).z, { free: true }); };
+const add = (F, id, side, x, z) => { const u = unitFromMonster('goblin', side, { lvl: 60, uid: id }); u.hp = u.maxHp = 99999; u.s.eva = -999; u.immune = []; u.x = x; u.z = z; F.b.units.push(u); return u; };
+const start = (F, u) => { F.b.turn++; F.b.cur = u; F.b.events.length = 0; F.b.startTurn(u); };
+const steps = (F, u) => [...F.b.reachable(u).values()];
+const over = (F, u) => F.b.endTurn(u);
+const tear = (F) => { F.g.inf.held = true; F.b.infTorn(F.g, F.o); assert.ok(!F.b.has(F.g, 'infinity')); };
+const WORLD = { power: 3, sever: true, through: true, ignoreDef: 1 }; // (an attack that goes straight through)
+
+test('Always On, Half and Half Again, Sorts the Pebbles From the Knives', () => {
   { const { g, b, o } = setUp('k_always_on'); assert.equal(does(b, o, g, { power: 1, dispel: true }), 0); assert.ok(b.has(g, 'infinity'), 'it stays on the first time'); assert.ok(does(b, o, g, { power: 1, dispel: true }) > 0); assert.ok(!b.has(g, 'infinity')); }
   { const { g, b, o } = setUp('k_always_on'); const f = []; does(b, o, g, { power: 1, dispel: true }, (id) => f.push(b.forecast(o, g, id).max)); assert.equal(f[0], 0, 'and the forecast knows'); }
-  { const { g, b, o } = setUp('k_half_and_half_again'), hp = g.hp; b.damage(g, 100, 'slash', o, { ab: 'k_world_cutting_slash', sever: true }); assert.equal(hp - g.hp, 80); g.mp = 10; does(b, o, g, 'attack'); assert.ok(g.mp > 10, 'MP for a stopped attack'); }
-  { const { g, b, o } = setUp('k_sorts_the_pebbles_from_the_knives'); assert.equal(b.arOdds(o, g, 'slow'), 0.75); b.infTorn(g, o); assert.equal(b.arOdds(o, g, 'slow'), 1); }
-  { const { g, b, o } = setUp('k_personal_space'); let n = 0; for (let i = 0; i < 40 && !n; i++) { o.x = 6; o.z = 5; does(b, o, g, 'attack'); if (o.x > 6) n++; } assert.ok(n, 'thrown back'); }
-  { const { g, b } = setUp('k_leaves_it_running_overnight'); to(b, 3); b.jjDom = { world: 'void', uid: 'gojo', from: 1, power: 10 }; b.jjEnd(); off(g, b, null, 1); }
-  { const { g, b, o } = setUp('k_never_the_same_distance'); does(b, o, g, { kind: 'debuff', dispel: true }); assert.ok(b.has(g, 'eva_up') && b.has(g, 'haste')); }
-  { const { g, b, o } = setUp('k_by_invitation_only'), hp = o.hp; does(b, o, g, { kind: 'debuff', dispel: true }); assert.ok(o.hp < hp && b.has(o, 'atk_down')); }
-  { const { g, b, o } = setUp('k_between_one_and_zero'); g.statuses.push({ id: 'haste', turns: 3, value: 0 }); assert.equal(does(b, o, g, { power: 1, kn: [knack('hit>strip')] }), 0); assert.ok(!b.has(g, 'haste') && b.has(g, 'infinity')); assert.ok(does(b, o, g, { power: 1, kn: [knack('hit>strip')] }) > 0); assert.ok(!b.has(g, 'infinity')); }
+  { // a skill it stops takes two turns longer to come back, once however often it strikes; the plain Attack does not
+    const { g, b, o } = setUp('k_half_and_half_again'); g.mp = 10; o.abilities = ['attack', 't_467'];
+    does(b, o, g, 'attack'); assert.ok(!o.cds.attack); assert.ok(g.mp > 10, 'MP for a stopped attack');
+    does(b, o, g, { power: 1, hits: 3, cd: 2 }); const late = o.cds.t_467; o.cds = {}; b.turn++; g.inf.held = true; b.infTorn(g, o); does(b, o, g, { power: 1, hits: 3, cd: 2 }); assert.equal(late, Math.max(1, o.cds.t_467 || 0) + 2, `${late} ${o.cds.t_467}`);
+  }
+  { // the first debuff that would have landed in a round does not; the second does; none is kept off while it is off
+    const { g, b, o } = setUp('k_sorts_the_pebbles_from_the_knives'), hit = (id) => b.applyStatus(o, g, id, 1, 3, 1, { irresistible: true });
+    to(b, 2); assert.ok(!hit('slow')); assert.ok(hit('slow')); b.unstat(g, 'slow'); to(b, 3); assert.ok(!hit('slow')); to(b, 4);
+    b.rng.chance = () => false; b.applyStatus(o, g, 'slow', 0.1, 3, 1); delete b.rng.chance; assert.notEqual(g.inf.sift, 4, 'one that misses anyway does not use it up');
+    g.inf.held = true; b.infTorn(g, o); assert.ok(hit('slow'));
+  }
+});
+
+test('Strolls Right Up: through foes, and nobody strikes him for it', () => {
+  const F = setUp(); F.o.s.traits; F.o.traits.add('zoc'); add(F, 'w1', 'enemy', 6, 4); add(F, 'w2', 'enemy', 6, 6); F.g.s.move = 3;
+  const far = () => steps(F, F.g).some((c) => c.x === 7 && c.z === 5 && c.cost <= 2);
+  F.b.cur = F.g; assert.ok(!far()); use(F, 'k_strolls_right_up'); assert.equal(F.g.extraMove, 4); assert.ok(far()); assert.equal(F.b.pathThreats(F.g, [[5, 5], [6, 5], [7, 5]]).length, 0);
+  F.o.ct = 60; F.b.events.length = 0; F.b.walk(F.g, [[5, 5], [6, 5], [7, 5]]); assert.deepEqual([F.g.x, F.g.z], [7, 5]); assert.equal(F.o.ct, 60 - INF.behind); assert.ok(!F.b.events.some((e) => e.type === 'react' || (e.type === 'act' && e.uid !== 'gojo')));
+  F.g.x = 5; tear(F); assert.ok(!far(), 'only while it is on'); F.g.extraMove = 0; use(F, 'k_strolls_right_up'); assert.equal(F.g.extraMove, 2);
+});
+
+test('Slower and Slower: a foe where nothing gets to and nothing comes from, but what goes straight through Infinity', () => {
+  const F = setUp(), pal = add(F, 'pal', 'ally', 7, 5), two = add(F, 'two', 'enemy', 7, 6);
+  F.b.rng.chance = () => true; use(F, 'k_slower_and_slower', F.o); delete F.b.rng.chance; assert.ok(F.b.has(F.o, 'infaway'));
+  const hp = [F.o.hp, pal.hp];
+  assert.equal(does(F.b, F.o, pal, { power: 2, status: [['slow', 1, 2]], irresistible: true }), 0); assert.ok(!F.b.has(pal, 'slow')); assert.equal(does(F.b, pal, F.o, { power: 2 }), 0); assert.equal(does(F.b, F.g, F.o, 'attack'), 0);
+  assert.equal(F.b.forecast(pal, F.o, 'attack').max, 0); assert.equal(F.b.expectedDamage(pal, F.o, ABILITIES.attack, 'attack'), 0); assert.deepEqual([F.o.hp, pal.hp], hp);
+  assert.ok(does(F.b, two, pal, { power: 2 }) > 0, 'nobody else is touched by it'); assert.ok(does(F.b, F.g, F.o, WORLD) > 0);
+  F.b.damage(F.o, 9, 'poison', F.g, { dot: true }); assert.equal(F.o.hp < hp[0], true);
+  for (let i = 0; i < 2; i++) { start(F, F.o); assert.ok(F.b.has(F.o, 'infaway')); over(F, F.o); } assert.ok(!F.b.has(F.o, 'infaway'), 'two turns of its own');
+});
+
+test('Umbrella, Unnecessary: for two turns no debuff lands on him, and it lands on whoever threw it', () => {
+  const F = setUp(), hp = F.g.hp; F.g.statuses.push({ id: 'poison', turns: 5, value: 9 }); use(F, 'k_umbrella_unnecessary');
+  for (const id of ['slow', 'def_down', 'silence']) { assert.ok(!F.b.applyStatus(F.o, F.g, id, 1, 2, 1, { irresistible: true })); assert.ok(!F.b.has(F.g, id)); }
+  let n = 0; for (let i = 0; i < 12 && !n; i++) { F.b.applyStatus(F.o, F.g, 'atk_down', 1, 2, 0.2, { irresistible: true }); n += F.b.has(F.o, 'atk_down'); } assert.ok(n, 'back at it');
+  assert.ok(F.b.has(F.o, 'slow') || F.b.has(F.o, 'def_down') || F.b.has(F.o, 'silence'));
+  for (const d of ['fire', 'poison', 'bleed']) F.b.damage(F.g, 30, d, F.o, { dot: true }); assert.equal(F.g.hp, hp);
+  tear(F); F.b.damage(F.g, 30, 'fire', F.o, { dot: true }); assert.ok(F.g.hp < hp); assert.ok(F.b.applyStatus(F.o, F.g, 'slow', 1, 2, 1, { irresistible: true }), 'only while it is on');
+});
+
+test('Folded Step brings his friends; Lends You the Gap; Holds It at Arm\'s Length', () => {
+  { const F = setUp(), pal = add(F, 'pal', 'ally', 5, 6); F.o.x = 11; F.o.z = 9; const hp = F.o.hp; use(F, 'k_folded_step', { x: 11, z: 11 }); const on = hp - F.o.hp; assert.deepEqual([F.g.x, F.g.z], [11, 11]); assert.ok(Math.max(Math.abs(pal.x - 11), Math.abs(pal.z - 11)) === 1);
+    F.g.x = F.g.z = 5; pal.x = 5; pal.z = 6; tear(F); const h2 = F.o.hp; use(F, 'k_folded_step', { x: 11, z: 11 }); assert.deepEqual([pal.x, pal.z], [5, 6]); assert.ok(on > (h2 - F.o.hp) * 1.7 && h2 > F.o.hp, `${on} ${h2 - F.o.hp}`); }
+  { const F = setUp(), pal = add(F, 'pal', 'ally', 9, 5); F.o.x = 10; use(F, 'k_lends_you_the_gap', pal); assert.ok(F.b.has(pal, 'inflent'));
+    const hp = [pal.hp, F.g.hp]; F.b.events.length = 0; assert.equal(F.b.forecast(F.o, pal, 'attack').max, 0); does(F.b, F.o, pal, 'attack'); assert.deepEqual([pal.hp, F.g.hp], hp, 'it comes to him, wherever he stands, and stops'); assert.ok(F.b.events.some((e) => e.type === 'infinity' && e.uid === 'gojo'));
+    assert.ok(does(F.b, F.o, pal, { power: 1, aoe: 1, target: 'cell' }) > 0, 'not what strikes a whole place'); tear(F); assert.ok(does(F.b, F.o, pal, { power: 1 }) > 0); }
+  { const F = setUp(), two = add(F, 'two', 'enemy', 5, 6); use(F, 'k_holds_it_at_arms_length'); does(F.b, F.o, F.g, 'attack'); does(F.b, F.o, F.g, 'attack'); const w = F.g.inf.hung.goblin; assert.ok(w > 0 && !F.g.inf.hung.two);
+    const hp = [F.o.hp, two.hp]; F.b.packed = 0; assert.deepEqual(JSON.parse(JSON.stringify(packBattle(F.b))).units.find((u) => u.uid === 'gojo').inf.hung, F.g.inf.hung); start(F, F.g);
+    const got = hp[0] - F.o.hp; assert.ok(got > w * INF.hurl * 0.4 && got < w * INF.hurl * 1.6, `${got} of ${w}`); assert.equal(two.hp, hp[1]); assert.ok(!F.g.inf.hung && !F.b.has(F.g, 'infhang')); assert.ok(F.b.events.some((e) => e.hurl && e.to[0] === 'goblin')); }
+});
+
+test('Personal Space, Leaves It Running Overnight, Once Was Enough', () => {
+  { const F = setUp('k_personal_space'), hp = F.o.hp; start(F, F.g); assert.ok(F.o.hp < hp); assert.ok(F.o.x >= 8, `thrown to ${F.o.x}`); const h2 = F.o.hp; over(F, F.g); start(F, F.g); assert.equal(F.o.hp, h2, 'only whoever is beside him'); F.o.x = 6; F.o.z = 5; tear(F); start(F, F.g); assert.equal(F.o.hp, h2, 'and only while it is on'); }
+  { const { g, b } = setUp('k_leaves_it_running_overnight'); to(b, 3); b.jjDom = { world: 'void', uid: 'gojo', from: 1, power: 10 }; b.jjEnd(); to(b, 3); assert.ok(b.has(g, 'infinity')); to(b, 4); assert.ok(b.has(g, 'infinity')); }
+  { const F = setUp('k_never_the_same_distance'); tear(F); F.g.hp = 50; const hits = () => does(F.b, F.o, F.g, { power: 1 }), n = hits(); assert.ok(n > 0 && n < 50 || F.g.inf.saved);
+    F.g.hp = 5; F.g.inf.saved = false; if (F.b.has(F.g, 'infinity')) tear(F); assert.equal(does(F.b, F.o, F.g, { power: 9 }), 0); assert.ok(F.g.alive && F.g.hp === 5 && F.b.has(F.g, 'infinity')); tear(F); does(F.b, F.o, F.g, { power: 9 }); assert.ok(!F.g.alive || F.g.hp < 5, 'once a battle');
+    const W = setUp('k_never_the_same_distance'); tear(W); W.g.hp = 5; does(W.b, W.o, W.g, WORLD); assert.ok(!W.g.inf.saved, 'not what goes straight through'); }
+});
+
+test('Interval, Pinned to the Air, Runs Out of Road', () => {
+  { const F = setUp(); F.o.x = 11; F.o.s.move = 9; use(F, 'k_interval'); const near = () => Math.min(...steps(F, F.o).map((c) => Math.max(Math.abs(c.x - 5), Math.abs(c.z - 5)))); F.b.cur = F.o; assert.equal(near(), INF.near); F.o.x = 7; assert.ok(steps(F, F.o).some((c) => c.x > 7), 'whoever is nearer may walk away'); assert.ok(steps(F, F.o).every((c) => Math.max(Math.abs(c.x - 5), Math.abs(c.z - 5)) >= 2)); F.o.x = 11; F.o.statuses.push({ id: 'amplify', turns: 2, value: 0 }); tear(F); assert.equal(near(), 1); }
+  { const F = setUp(), two = add(F, 'two', 'enemy', 5, 6); F.b.rng.chance = () => true; use(F, 'k_pinned_to_the_air', F.o); delete F.b.rng.chance; assert.ok(F.b.has(F.o, 'infpin'));
+    const hp = [F.g.hp, F.o.hp]; does(F.b, two, F.g, 'attack'); assert.ok(F.b.has(F.o, 'infpin'), 'not used up by what is stopped anyway'); does(F.b, two, F.g, { ...WORLD, hits: 2 }); assert.equal(F.g.hp, hp[0]); assert.ok(F.o.hp < hp[1]); assert.ok(!F.b.has(F.o, 'infpin')); F.b.turn++; assert.ok(does(F.b, two, F.g, WORLD) > 0, 'only the first'); }
+  { const F = setUp(); F.o.x = 9; const R = () => F.b.abilityRange(F.o, { range: 6 })[1]; F.b.rng.chance = () => true; use(F, 'k_runs_out_of_road', F.o); delete F.b.rng.chance; assert.ok(F.b.has(F.o, 'infroad')); assert.equal(R(), 3); assert.deepEqual(F.b.abilityRange(F.o, { range: 1 }), [0, 1]); assert.equal(F.b.abilityRange(F.g, { range: 6 })[1], 6); }
+  { const F = setUp(); to(F.b, 3); tear(F); use(F, 'k_runs_out_of_road', F.o); off(F.g, F.b, F.o, 1); }
+});
+
+test('Now You Have His Attention, Between One and Zero, Limitless Inheritance', () => {
+  { const F = setUp('k_by_invitation_only'); F.g.ct = 0; F.g.knNext = 0; does(F.b, F.o, F.g, { kind: 'debuff', dispel: true }); assert.ok(!F.b.has(F.g, 'infinity')); assert.ok(F.g.ct >= 100 && Math.abs(F.g.knNext - 0.8) < 1e-9, `${F.g.ct} ${F.g.knNext}`); }
+  { const { g, b, o } = setUp('k_between_one_and_zero'), hp = g.hp; b.damage(g, 100, 'slash', o, { ab: 'k_world_cutting_slash', sever: true }); assert.equal(hp - g.hp, 50); g.statuses.push({ id: 'haste', turns: 3, value: 0 }); assert.equal(does(b, o, g, { power: 1, kn: [knack('hit>strip')] }), 0); assert.ok(!b.has(g, 'haste') && b.has(g, 'infinity')); assert.ok(does(b, o, g, { power: 1, kn: [knack('hit>strip')] }) > 0); assert.ok(!b.has(g, 'infinity')); }
   { const { g, b, o } = setUp('k_limitless_inheritance'); to(b, 3); does(b, o, g, { kind: 'debuff', dispel: true }); off(g, b, o, 1); }
 });
 
-test('its skills: more while it is on, a way to get it back while it is off, and what it does besides for a while', () => {
-  const use = (F, id, at) => { F.b.events.length = 0; F.b.cur = F.g; F.g.acted = false; F.g.mp = F.g.maxMp; F.b.act(F.g, id, (at || F.g).x, (at || F.g).z, { free: true }); };
-  { const F = setUp(); use(F, 'k_strolls_right_up'); assert.equal(F.g.extraMove, 4); F.g.extraMove = 0; F.b.infTorn(F.g, F.o); use(F, 'k_strolls_right_up'); assert.equal(F.g.extraMove, 2); }
-  { const F = setUp(); use(F, 'k_slower_and_slower', F.o); assert.ok(F.b.has(F.g, 'infslow')); F.b.unstat(F.o, 'slow'); does(F.b, F.o, F.g, 'attack'); assert.ok(F.b.has(F.o, 'slow')); }
-  { const F = setUp(), hp = F.g.hp; use(F, 'k_umbrella_unnecessary'); F.b.damage(F.g, 30, 'fire', F.o, { dot: true }); assert.equal(F.g.hp, hp); F.b.infTorn(F.g, F.o); F.b.damage(F.g, 30, 'fire', F.o, { dot: true }); assert.ok(F.g.hp < hp); }
-  { const F = setUp(), at = { x: F.g.x, z: F.g.z + 1 }, d = () => { const hp = F.o.hp; use(F, 'k_folded_step', F.g.z === at.z ? { x: 5, z: 5 } : at); return hp - F.o.hp; }; const on = d(); F.b.infTorn(F.g, F.o); const no = d(); assert.ok(on > no * 1.7 && no > 0, `${on} ${no}`); }
-  { const F = setUp(), pal = ogre({ uid: 'pal' }); pal.side = 'ally'; pal.x = 5; pal.z = 6; F.b.units.push(pal); use(F, 'k_lends_you_the_gap', pal); assert.ok(F.b.has(pal, 'guarded')); const hp = [pal.hp, F.g.hp]; does(F.b, F.o, pal, 'attack'); assert.deepEqual([pal.hp, F.g.hp], hp, 'the blow goes to him, and stops'); }
-  { const F = setUp(), f = () => F.b.forecast(F.g, F.o, 'k_holds_it_at_arms_length' in ABILITIES ? 'k_holds_it_at_arms_length' : Object.keys(ABILITIES).find((k) => ABILITIES[k].name === "Holds It at Arm's Length")).max, on = f(); F.b.infTorn(F.g, F.o); assert.ok(on > f() * 1.3); }
-  { const F = setUp(); use(F, 'k_interval'); assert.ok(F.b.has(F.g, 'infwide')); F.o.x = 6; F.o.z = 5; F.b.knStep(F.o, [9, 5]); assert.equal(F.o.x, 8); }
-  { const F = setUp(); F.g.s.acc = 999; F.b.rng.chance = (p) => p > 0.7; use(F, 'k_pinned_to_the_air', F.o); assert.ok(F.b.has(F.o, 'root'), 'on: surely'); F.b.unstat(F.o, 'root'); F.b.infTorn(F.g, F.o); use(F, 'k_pinned_to_the_air', F.o); assert.ok(!F.b.has(F.o, 'root'), 'off: by chance'); }
-  { const F = setUp(); to(F.b, 3); F.b.infTorn(F.g, F.o); use(F, 'k_runs_out_of_road', F.o); off(F.g, F.b, F.o, 1); }
-  { const F = setUp(), id = 'k_squeezes_the_gap_shut', m = () => F.b.forecast(F.g, F.o, id).max, was = m(); for (let i = 0; i < 9; i++) does(F.b, F.o, F.g, 'attack'); assert.ok(m() > was * 1.5 && m() < was * 1.7, `${was} ${m()} ${F.g.inf.kept} ${F.b.forecast(F.g, F.o, id).notes}`); F.g.s.acc = 999; use(F, id, F.o); assert.equal(F.g.inf.kept, 0); assert.ok(Math.abs(m() - was) <= was * 0.1); }
-  { const F = setUp(); F.b.infTorn(F.g, F.o); use(F, 'k_turns_up_the_collar_of_it'); assert.ok(F.b.has(F.g, 'infinity')); }
-  { const F = setUp(); F.o.ct = 80; F.g.s.acc = 999; use(F, 'k_two_places_one_stride', F.o); assert.ok(F.o.ct < 80); }
-  { const F = setUp(); use(F, 'k_infinite_distance'); assert.ok(!F.b.applyStatus(F.o, F.g, 'slow', 1, 2, 1, { irresistible: true })); F.b.infTorn(F.g, F.o); assert.ok(F.b.applyStatus(F.o, F.g, 'slow', 1, 2, 1, { irresistible: true })); }
-  { const F = setUp(), hp = F.o.hp; use(F, 'k_asks_you_to_try_again'); assert.ok(F.b.has(F.o, 'taunt')); does(F.b, F.o, F.g, 'attack'); assert.ok(F.o.hp < hp); }
-  { const F = setUp(); F.g.cds.k_interval = 4; F.g.s.acc = 999; use(F, 'k_lets_the_whole_world_catch_up'); assert.equal(F.g.cds.k_interval, 3); }
+test('Squeezes the Gap Shut, Turns Up the Collar of It, Gives You All of It', () => {
+  { const F = setUp(), id = 'k_squeezes_the_gap_shut', m = () => F.b.forecast(F.g, F.o, id).max, was = m(); for (let i = 0; i < 9; i++) does(F.b, F.o, F.g, 'attack'); assert.ok(m() > was * 1.5 && m() < was * 1.7, `${was} ${m()} ${F.g.inf.kept} ${F.b.forecast(F.g, F.o, id).notes}`); use(F, id, F.o); assert.equal(F.g.inf.kept, 0); assert.ok(Math.abs(m() - was) <= was * 0.1); }
+  { const F = setUp(); tear(F); use(F, 'k_turns_up_the_collar_of_it'); assert.ok(F.b.has(F.g, 'infinity')); for (const kn of ['hit>strip', 'hit>rob']) assert.equal(does(F.b, F.o, F.g, { power: 1, kn: [knack(kn)] }), 0); assert.equal(does(F.b, F.o, F.g, { power: 1, dispel: true }), 0); assert.ok(F.b.has(F.g, 'infinity')); over(F, F.g); assert.ok(F.b.has(F.g, 'inflock')); start(F, F.g); over(F, F.g); assert.ok(!F.b.has(F.g, 'inflock')); assert.ok(does(F.b, F.o, F.g, { power: 1, dispel: true }) > 0); }
+  { const F = setUp('k_always_on'), id = 'k_two_places_one_stride', on = F.b.forecast(F.g, F.o, id).max, hp = F.o.hp; to(F.b, 3); use(F, id, F.o); assert.ok(F.o.hp < hp); off(F.g, F.b, F.o, 2); F.b.round = 4; F.g.inf.burnt = 9; F.b.infSync(F.g); assert.ok(on > F.b.forecast(F.g, F.o, id).max * 1.8, 'twice as hard with it'); }
+});
+
+test('Infinite Distance: for one round nothing at all gets past it, whatever it is', () => {
+  const F = setUp(), hp = F.g.hp, s = unit('sukuna', 'enemy', 100); s.x = 5; s.z = 4; F.b.units.push(s); use(F, 'k_infinite_distance'); assert.ok(F.b.has(F.g, 'infall'));
+  for (const o of [WORLD, { power: 9, superTier: true }, { power: 5, worldPower: true }, { power: 3, dispel: true }, { power: 3, kn: [knack('hit>strip')] }]) { assert.equal(does(F.b, F.o, F.g, o), 0, JSON.stringify(o)); assert.equal(F.b.expectedDamage(F.o, F.g, o, 'x') || 0, 0); }
+  for (const id of ['k_world_cutting_slash', 'fallen_down', 'k_hollow_purple', 'k_sever_space']) F.b.damage(F.g, 500, 'slash', s, { ab: id, sever: /sever|cutting/.test(id) });
+  s.statuses.push({ id: 'amplify', turns: 3, value: 0 }); F.b.damage(F.g, 500, 'slash', s, { ab: 'attack' }); F.b.jjDom = { world: 'shrine', uid: 'sukuna', from: 1, power: 10 }; F.b.damage(F.g, 500, 'slash', s, { spell: true, dot: true }); F.b.damage(F.g, 500, 'slash', s, { ab: 'attack' }); F.b.jjDom = null;
+  for (const d of ['fire', 'poison', 'bleed']) F.b.damage(F.g, 50, d, F.o, { dot: true });
+  for (const id of ['slow', 'stun', 'def_down']) assert.ok(!F.b.applyStatus(F.o, F.g, id, 1, 2, 1, { irresistible: true }));
+  F.b.erase(F.o, F.g, 'longinus'); assert.ok(F.g.alive && F.g.hp === hp && F.b.has(F.g, 'infinity'));
+  over(F, F.g); assert.ok(F.b.has(F.g, 'infall'), 'every foe has a turn against it'); start(F, F.g); over(F, F.g); assert.ok(!F.b.has(F.g, 'infall')); assert.ok(does(F.b, F.o, F.g, WORLD) > 0);
+  const O = setUp(); tear(O); assert.ok(O.b.canUse(O.g, 'k_infinite_distance'), 'nothing to make stronger while it is off');
+});
+
+test('Asks You to Try Again: what it stops goes on and hits somebody else; Lets the Whole World Catch Up: another turn', () => {
+  const F = setUp(); use(F, 'k_asks_you_to_try_again'); assert.ok(F.b.has(F.o, 'taunt'));
+  const h0 = F.o.hp; does(F.b, F.o, F.g, 'attack'); assert.ok(F.o.hp < h0, 'with nobody else there, whoever made it');
+  const two = add(F, 'two', 'enemy', 5, 6), hp = [F.o.hp, two.hp]; does(F.b, F.o, F.g, 'attack'); assert.equal(F.o.hp, hp[0]); assert.ok(two.hp < hp[1]); assert.ok(F.b.events.some((e) => e.slide && e.to[0] === 'two'));
+  const W = setUp(); W.g.ct = 0; use(W, 'k_lets_the_whole_world_catch_up'); assert.ok(W.g.ct >= 100); W.g.ct = 0; use(W, 'k_lets_the_whole_world_catch_up'); assert.equal(W.g.ct, 0, 'once a battle');
+  const O = setUp(); tear(O); O.g.ct = 0; use(O, 'k_lets_the_whole_world_catch_up'); assert.equal(O.g.ct, 0);
+});
+
+test('Auto uses them when they are worth it, and nobody throws a debuff that would come back', () => {
+  const s = unit('sukuna', 'enemy', 100), { g, b } = fight([s], 100), C = b.aiContext(g, null), w = (id, t = g, turns = 2) => b.statusValue(g, t, id, 1, turns, 0, C, {});
+  assert.ok(w('infall', g, 1) > 40, `${w('infall', g, 1)}`); const o = fight([ogre()]), D = o.b.aiContext(o.g, null); assert.ok(o.b.statusValue(o.g, o.g, 'infall', 1, 1, 0, D, {}) < 25, 'no need of it against an ogre');
+  g.statuses.push({ id: 'infdry', turns: 2, value: 0 }); assert.equal(b.statusValue(s, g, 'slow', 1, 2, 0, b.aiContext(s, null), {}), 0); const S = b.aiContext(s, null); assert.ok(b.infWorth(g, S) > 0); g.statuses.push({ id: 'infall', turns: 1, value: 0 }); assert.equal(b.infWorth(g, S), 0, 'nothing to take off him now');
 });
 
 test('three to choose from at each of its eight levels, every one about Infinity, no two alike, and Auto knows what they are worth', () => {
@@ -241,8 +329,8 @@ test('Auto: whoever can take it off goes up to him and does that first, and then
   assert.ok(off >= 3 && struck >= off - 1, `off ${off}, struck ${struck}`);
   // out of its reach: near enough for the next turn
   const far = duel('sukuna', 70, 7, 12), D = (w) => Math.max(Math.abs(w.o.x - w.g.x), Math.abs(w.o.z - w.g.z)); for (let i = 0; i < 3; i++) mine(far.b, far.o); assert.ok(D(far) < 9, `${D(far)}`);
-  // most of ten fights show it: he takes it off in them
-  let opened = 0; for (let k = 0; k < 4; k++) { const w = duel('sukuna', 70, 50 + k); let i = 0; while (w.b.state === 'active' && w.b.round < 14 && i++ < 160) { const u = w.b.next(); if (!u) break; w.b.runAI(u); } opened += w.b.events.some((e) => e.type === 'infinity' && e.fall && e.torn); } assert.ok(opened >= 3, `${opened} of 4`);
+  // whole fights show it: he goes for it in nearly every one (the first time it stays on: Always On)
+  let opened = 0; for (let k = 0; k < 8; k++) { const w = duel('sukuna', 70, 50 + k); let i = 0; while (w.b.state === 'active' && w.b.round < 14 && i++ < 160) { const u = w.b.next(); if (!u) break; w.b.runAI(u); } opened += w.b.events.some((e) => (e.type === 'infinity' && e.fall && e.torn) || e.label === 'Always On'); } assert.ok(opened >= 6, `${opened} of 8`);
 });
 
 test('Auto: a big attack is kept for when it is off if somebody there can take it off, and nobody makes ready for blows it would stop', () => {

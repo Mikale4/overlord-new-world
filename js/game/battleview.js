@@ -37,7 +37,7 @@ import { BattleTalk, isBout } from './battletalk.js';
 import { hashStr } from '../core/math.js';
 import { isGun, LONG_GUNS, NEW_GUNS } from '../data/guns.js';
 import { shotOf, take, mouth, fire } from '../render/shots.js';
-import { held } from '../cine/techniques.js';
+import { held, flung } from '../cine/techniques.js';
 import { ClashView } from './clashview.js';
 import { domainOf, domainName, clashPct } from '../rpg/clash.js';
 import { easyShare } from '../sim/jujutsu.js';
@@ -51,10 +51,10 @@ const COL = {
   hot: C(1, 0.45, 0.2), area: C(1, 0.62, 0.15), heal: C(0.3, 0.9, 0.45), danger: C(0.85, 0.1, 0.45), cur: C(1, 0.82, 0.35),
   exit: C(0.95, 0.78, 0.2),
 };
-const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'dragon', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed', 'casting', 'praying', 'chanting', 'grace', 'intercede', 'choir', 'mindward', 'eclipse', 'mist', 'wears', 'infinity', 'amplify', 'infslow', 'infturn', 'infwide', 'infdry', 'infall', 'wland', 'wgarden', 'masked', 'decoy', 'brolly', 'herring', 'res_poison', 'res_burn', 'res_bleed', 'wideawake', 'elude']);
+const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'dragon', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed', 'casting', 'praying', 'chanting', 'grace', 'intercede', 'choir', 'mindward', 'eclipse', 'mist', 'wears', 'infinity', 'amplify', 'infghost', 'infdry', 'inflent', 'infhang', 'infwide', 'inflock', 'infall', 'infturn', 'wland', 'wgarden', 'masked', 'decoy', 'brolly', 'herring', 'res_poison', 'res_burn', 'res_bleed', 'wideawake', 'elude']);
 const stName = (s) => (STATUS_NAMES[s.id] || s.id) + (s.card ? `: ${s.card}` : ''); // (a card of Trap Trick's, held in her Wonderland: which)
 const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'venom', bleed: 'drop', fester: 'heartCrack', rot: 'heartX', feudwound: 'heartX', wears: 'eye',
-  charm: 'heart', blind: 'eyeOff', silence: 'mute', taunt: 'chat', wslow: 'hourglass', sunweak: 'sun', atk_down: 'down', def_down: 'down', atk_up: 'up', def_up: 'up', mdef_up: 'up', eva_up: 'run', acc_up: 'target', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', dragon: 'wing', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword', praying: 'sun', chanting: 'note', grace: 'heart', intercede: 'guard', choir: 'note', eclipse: 'skull', deathclock: 'hourglass', mist: 'drop', mdef_down: 'down', dented: 'shield', dimlock: 'hourglass', infinity: 'infinity', infdown: 'hourglass', amplify: 'shield', infslow: 'hourglass', infturn: 'spark', infwide: 'infinity', infdry: 'drop', infall: 'infinity', wgarden: 'star', res_poison: 'venom', res_burn: 'flame', res_bleed: 'drop', wideawake: 'eye', elude: 'run' };
+  charm: 'heart', blind: 'eyeOff', silence: 'mute', taunt: 'chat', wslow: 'hourglass', sunweak: 'sun', atk_down: 'down', def_down: 'down', atk_up: 'up', def_up: 'up', mdef_up: 'up', eva_up: 'run', acc_up: 'target', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', dragon: 'wing', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword', praying: 'sun', chanting: 'note', grace: 'heart', intercede: 'guard', choir: 'note', eclipse: 'skull', deathclock: 'hourglass', mist: 'drop', mdef_down: 'down', dented: 'shield', dimlock: 'hourglass', infinity: 'infinity', infdown: 'hourglass', amplify: 'shield', infghost: 'run', infaway: 'hourglass', infdry: 'drop', inflent: 'infinity', infhang: 'hourglass', infwide: 'infinity', infpin: 'target', infroad: 'down', inflock: 'infinity', infall: 'infinity', infturn: 'spark', wgarden: 'star', res_poison: 'venom', res_burn: 'flame', res_bleed: 'drop', wideawake: 'eye', elude: 'run' };
 // what the card of Trap Trick's someone holds in her Wonderland does (rpg/trickery.js tkAllyCard)
 const HELD_SAYS = { S: 'Cuts the foe with each attack of their weapon that lands.', C: 'Strikes the foe with each attack of their weapon that lands, and knocks it back a cell.', H: 'Heals them with each attack of their weapon that lands.', D: 'Puts a barrier round them with each attack of their weapon that lands.', J: 'With each attack of their weapon that lands, heals them if they are below half HP, and cuts the foe if they are not.' };
 const REACT = { zoc: 'Free strike from', overwatch: 'Overwatch shot from', ward: 'Stopped at the halberd of' }; // what a walk would meet (combat.js pathThreats)
@@ -1262,7 +1262,7 @@ export class BattleView {
     const tp = tm ? tm.position.clone() : this.wpos(e.tx, e.tz);
     const out = [];
     for (let j = i + 1; j < events.length && events[j].type !== 'act'; j++) out.push(events[j]);
-    const first = out.find((x) => ['damage', 'miss', 'block', 'deflect', 'reflect', 'immune', 'infinity'].includes(x.type) && x.uid !== e.uid && !x.fall && !x.back);
+    const first = out.find((x) => ['damage', 'miss', 'block', 'deflect', 'reflect', 'immune', 'infinity'].includes(x.type) && x.uid !== e.uid && !x.fall && !x.back && !x.slide && !x.hurl);
     const missed = first && (first.type === 'miss' || first.type === 'deflect');
     // what Infinity stops (rpg/infinity.js) gets as far as the air in front of him, and is drawn as far as that
     if (first?.type === 'infinity' && first.uid === e.tuid && tm !== m) { e.stop = m.position.clone().sub(tp).setY(0); const L = e.stop.length() || 1; e.stop.multiplyScalar(Math.min(1.05, L * 0.55) / L); }
@@ -1555,10 +1555,20 @@ export class BattleView {
       return this.wait(0.45);
     }
     if (e.back) { this.sfx('buff', {}, m); this.vfx.ring(m.position, 0.4, 1.1, 0x5a9cff, 0.6); this.callout(m, 'Infinity is back', 'react'); return this.wait(0.25); }
+    // slid off him on to somebody else, or let go of again and flying back where it came from (his class: data/infinity.js)
+    if (e.slide || e.hurl) {
+      const L = (e.to || []).map((id) => this.models.get(id)).filter(Boolean); if (!L.length) return;
+      const life = e.hurl ? 0.62 : 0.5; this.sfx(e.hurl ? 'release' : 'cast', {}, m);
+      if (e.hurl) this.callout(m, 'Sent back', 'react');
+      for (const tm of L) { const b = this.chest(tm), from = e.slide ? d : b.clone().sub(at).setY(0).normalize(); flung(P, at.clone().addScaledVector(from, 0.75), b, { life, n: e.hurl ? 22 : 16, turn: e.slide && tm !== sm ? at : null }); }
+      await this.wait(life * 0.86);
+      for (const tm of L) this.vfx.burst(this.chest(tm), 14, { col: [0xffffff, 0x9cc4ff, 0x3f86ff], speed: 3.4, g: 4, life: 0.45, size: 0.07 });
+      return;
+    }
     this.cine.land(e);
     this.sfx('vanish', {}, m);
     held(P, at, d, 1.05, 22, 0.34, sm && sm !== m ? THREE.MathUtils.clamp(Math.hypot(sm.position.x - m.position.x, sm.position.z - m.position.z) - 1, 0.25, 1.3) : 1.3); // (a blow from close by has less far to come)
-    this.float(m, 'Stopped', 'absorb');
+    this.float(m, e.far ? 'Out of reach' : 'Stopped', 'absorb');
     await this.wait(this.missileGap() ?? 0.14);
   }
   // A card of Trap Trick's, held by one of her friends in her Wonderland (rpg/trickery.js tkDomDeal, tkAllyCard): dealt, it

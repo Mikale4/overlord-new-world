@@ -3,9 +3,6 @@
 // attacks there are goes straight through. Dispelled, or burnt out by his own domain, it is off for the rest of that round
 // and all of the next. Nobody else can come by it: not by a copy, a theft, a gift, or a double of him. What it does in
 // battle: rpg/infinity.js.
-export const INF = {
-  wheel: 4, // attacks of Mahoraga's that it stops before he has got used to it
-};
 // What goes straight through it besides every super-tier spell (World Cutting Slash and Hollow Purple are two): the
 // greatest single attacks of the true awakenings, one to a guest, and two that anybody may learn. Each says so on its card.
 export const INF_PAST = new Set([
@@ -18,26 +15,47 @@ export const INF_PAST = new Set([
   'k_cut_the_mountain',           // Sword Saint
 ]);
 export const INF_THROUGH = 'It goes straight through Infinity, which stops nearly every attack while it is on.';
-export const INF_STATUS_NAMES = { infinity: 'Infinity', infdown: 'Infinity is off', amplify: 'Domain Amplification', infslow: 'Slower and Slower', infturn: 'Try again', infwide: 'Wide Infinity', infdry: 'Umbrella', infall: 'Infinite Distance' };
-// What his class adds to it for a few turns (data/kits/guest_gojo.js gb_infinity): statuses that work while Infinity is
-// on. gives: what each does when something happens, in the words of data/knacks.js; say: the line of the card.
-export const INF_GIVES = { infslow: 'stopped>!slow:2', infturn: 'stopped>!dmg50:arcane', infwide: 'step>!push2' };
+export const INF_STATUS_NAMES = { infinity: 'Infinity', infdown: 'Infinity is off', amplify: 'Domain Amplification',
+  infghost: 'Walks through', infaway: 'Out of reach', infdry: 'Umbrella', inflent: 'Behind Infinity', infhang: 'Attacks in the air', infwide: 'Interval', infpin: 'Pinned to the air', infroad: 'Half the reach', inflock: 'Cannot be taken off', infall: 'Infinite Distance', infturn: 'Slides off' };
+// What his class can do with it for a few turns (#469; data/kits/guest_gojo.js gb_infinity, rpg/infinity.js), and the line of
+// the card. T: 'For 2 turns', 'Until the end of your next turn'; whom: 'a foe up to 6 cells away', 'them', 'that friend'.
+// On himself: infghost, infdry, infhang, infwide, inflock, infall, infturn. On a foe: infaway, infpin, infroad. On a friend: inflent.
+export const INF = {
+  wheel: 4, // attacks of Mahoraga's that it stops before he has got used to it
+  near: 3, // Interval: no foe walks closer than this
+  hurl: 0.6, // Holds It at Arm's Length: the share of its damage that each attack flies back with
+  slide: 4, // Asks You to Try Again: how far off the foe may be that an attack slides on to
+  behind: 25, // Strolls Right Up: how much later the turn of a foe walked through comes
+  throw: 2, // Personal Space: how far whoever stood too near is thrown
+};
 export const INF_SAY = {
-  infslow: (T) => `${T}, every foe whose attack Infinity stops is Slowed for 2 turns.`,
-  infturn: (T) => `${T}, every foe whose attack Infinity stops takes arcane damage: 50% of your highest power.`,
-  infwide: (T) => `${T}, Infinity reaches further: while it is on, a foe that walks up beside you is thrown back 2 cells.`,
-  infdry: (T) => `${T}, Poison, Burning and Bleeding do not hurt you either while Infinity is on.`,
-  infall: (T) => `${T}, Infinity stops debuffs as well: while it is on, none lands on you unless its attack goes straight through.`,
+  infghost: (T) => `${T}, while Infinity is on, you walk straight through foes, and nobody can strike you as you pass. The next turn of each foe you walk through comes ${INF.behind}% later.`,
+  infaway: (T, whom) => `${T}, ${whom === 'them' ? 'they are' : `${whom} is`} out of everybody's reach. Nothing ${whom === 'them' ? 'they do' : 'it does'} gets to your side, and nothing your side does gets to ${whom === 'them' ? 'them' : 'it'}. Only what goes straight through Infinity still does. Poison, Burning and Bleeding go on as before.`,
+  infdry: (T) => `${T}, while Infinity is on, no debuff lands on you. It lands on whoever tried to put it on you instead. Poison, Burning and Bleeding you already have do not hurt you.`,
+  inflent: (T, whom) => `${T}, while Infinity is on, an attack aimed only at ${whom} comes to you instead, wherever you stand, and stops in front of you.`,
+  infhang: () => `Until your next turn, every attack that Infinity stops hangs in the air. When your next turn starts they all fly back: each foe takes ${Math.round(INF.hurl * 100)}% of the damage its own attacks would have done to you.`,
+  infwide: (T) => `${T}, while Infinity is on, no foe can walk closer to you than ${INF.near} cells.`,
+  infpin: (T, whom) => `${T}, the first attack that would go straight through Infinity and hurt you hurts ${whom} instead.`,
+  infroad: (T, whom) => `${T}, ${whom === 'them' ? 'they' : whom} can aim attacks, skills and spells only half as far.`,
+  inflock: (T) => `${T}, nothing can take Infinity off you.`,
+  infall: (T) => `${T}, while Infinity is on, nothing at all gets past it: no damage, not even from the attacks that go straight through it, and no debuffs. Poison, Burning and Bleeding do not hurt you, and nothing can take Infinity off you.`,
+  infturn: (T) => `${T}, every attack that Infinity stops slides off and hits another foe near you, with all the damage it would have done to you. With no other foe near, it hits whoever made it.`,
 };
 export const INF_STATUS_HELP = {
   infinity: 'attacks, skills and spells do no damage to them, and cannot push or pull them. Debuffs still land, and only the greatest attacks go through. It is a buff: whatever removes or steals buffs takes it off them',
   infdown: 'attacks land on them as they would on anybody. Infinity was taken off them, or burnt out when their own domain closed, and is off for the rest of that round and all of the next one',
   amplify: 'their attacks go straight through Infinity while they stand right beside whoever has it',
-  infslow: 'whoever\'s attack Infinity stops is Slowed for 2 turns',
-  infturn: 'whoever\'s attack Infinity stops takes arcane damage, 50% of their highest power',
-  infwide: 'a foe that walks up beside them while Infinity is on is thrown back 2 cells',
-  infdry: 'Poison, Burning and Bleeding do not hurt them while Infinity is on',
-  infall: 'no debuff lands on them while Infinity is on, unless its attack goes straight through',
+  infghost: `while Infinity is on they walk straight through foes, and the next turn of each foe they walk through comes ${INF.behind}% later`,
+  infaway: 'nothing they do gets to a foe of theirs, and nothing their foes do gets to them, except what goes straight through Infinity',
+  infdry: 'while Infinity is on, a debuff thrown at them lands on whoever threw it, and Poison, Burning and Bleeding do not hurt them',
+  inflent: 'an attack aimed only at them goes to whoever lent them this instead, and Infinity stops it',
+  infhang: `each attack that Infinity stops hangs in the air, and flies back when their next turn starts, with ${Math.round(INF.hurl * 100)}% of its damage`,
+  infwide: `while Infinity is on, no foe can walk closer to them than ${INF.near} cells`,
+  infpin: 'the first attack that would go straight through Infinity hurts them instead of whoever pinned them',
+  infroad: 'they can aim attacks, skills and spells only half as far',
+  inflock: 'nothing can take Infinity off them',
+  infall: 'while Infinity is on, nothing at all gets past it: no damage, no debuffs, and nothing can take it off them',
+  infturn: 'every attack that Infinity stops slides off and hits another foe near them, or whoever made it',
 };
 // The words on the skills that have to do with it (data/treekit.js), a sentence or two to a line of the card
 export const INF_TEXT = {

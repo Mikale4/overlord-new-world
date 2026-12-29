@@ -54,7 +54,7 @@ export function clutchOf(e, out, unit, o = {}) {
   const after = (out.length ? out[out.length - 1].snap : null) || before;
   const found = [];
   for (const x of out) {
-    if (!HURTS.has(x.type) && x.type !== 'revive') continue;
+    if ((!HURTS.has(x.type) && x.type !== 'revive') || x.slide || x.hurl) continue;
     const v = unit(x.uid), b = before[x.uid];
     if (!v || v.prop || !b) continue;
     const max = b.maxHp || v.maxHp || 1;

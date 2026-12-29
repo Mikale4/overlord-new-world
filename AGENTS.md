@@ -127,6 +127,21 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The Infinity class: 24 choices that only Infinity can do (#469).** The owner: "you didn't really give unique, like, skills or passives to the Infinity buff ... like maybe for 1 or 2 rounds, um, nothing you get
+  past Infinity, like, no, that includes status effects too ... Or maybe, for 1 round, Infinity becomes at its strongest, and no damage at all can bypass her." Those two are Umbrella, Unnecessary (level 1)
+  and Infinite Distance (level 15). The whole list is in README ("What its class teaches"). Everything of #467 stands: a buff, always on, dispelled before damage, never copied.
+  - Ids are unchanged, so a Gojo who has chosen keeps his picks and they do the new thing. Three were renamed: `k_by_invitation_only` is Now You Have His Attention, `k_never_the_same_distance` is Once Was
+    Enough, `k_two_places_one_stride` is Gives You All of It.
+  - Numbers in `INF` (js/data/infinity.js) with the statuses' names and the line each puts on a card (`INF_SAY`): `infghost infdry infhang infwide inflock infall infturn` on himself, `inflent` on a friend,
+    `infaway infpin infroad` on a foe. Kit words: `infsift+ infstuck+ infpress% infsave+` beside the old `infhold+ infpast% infdomain+ infothers+ infsoon+`; the effect `infspend`; `brings` on a blink.
+    Those on himself work only while Infinity is on (`canUse` says "Infinity is off"). **A new debuff in `BAD` needs its opposite in `TURNED` (js/data/trick.js).**
+  - Rules: js/rpg/infinity.js (`infCaught` when it stops something: hang, slide, late, MP; `infTurn` at the start of his turn; `infShuts`/`infSifts` for debuffs; `infFar`; `infLender`; `infPinOf`; `infSaves`;
+    `infLocked`), hooked into combat.js. All it keeps is plain data on `u.inf` and `b.infOut`, because a co-op battle packs it.
+  - Auto: `infWorthOf` says what each is worth. The automatic Gojo has Infinity only to level 8, so he takes the first choice at levels 1 to 7; the later ones come to a Gojo whose player raises it to 15.
+    Auto never opens with a blink that is no attack (`bestPlan` passes over `utility`), so it does not use Folded Step; it is for a player.
+  - Seen: `flung` in js/cine/techniques.js (what hung in the air goes off somewhere else, or back). Still nothing round him, never a dome or a barrier.
+  - Measured on Auto, one-on-one, no gear, who beat Gojo: at 70, Sukuna 19 of 24 (21 of 24 before), Hellsing 10 of 10, Trap Trick 10 of 10, Frieren 10 of 10, Rimuru 8 of 8, Rudeus 0 of 8; at 100, Sukuna
+    9 of 10, Hellsing 10 of 10, Trap Trick 10 of 10, Rimuru 2 of 8, Frieren 0 of 8, Rudeus 0 of 8. A Gojo with Infinity 15 and the first choices beat Sukuna 11 times out of 12 at 100. tests/infinity.test.mjs. Co-op VERSION is onw-coop-28.
 - **Wonderland has new rules, and the Infinity cards no longer say what Infinity is (#470).** The owner: "forget those effects of Wonderland. These are the new effects. First off, she can cast Wonderland again 5 rounds after it's
   been used up instead of 10 rounds. Inside Wonderland, whenever someone tries to put a debuff onto Trap Trick has a 50% chance to turn that debuff into a buff instead ... All enemies are slowed while Wonderland is up. The part
   about her allies healing and gaining evasion, actually, let's remove that ... Her allies gain a card from her deck, a random card from her deck, and that card is applied to their attacks. And the card changes every turn ... to any
@@ -167,8 +182,8 @@ Done, and deployed:
     Nothing is drawn round him: what was coming slows down and hangs in the air (`held` in js/cine/techniques.js, `e.stop`, `stopBy`). Never a dome or a shield again.
   - A dispel, strip or theft of a skill or spell: js/rpg/knacks.js `knFirst` from combat.js `strikeRoll`, once the blow has landed; `r.again()` works the damage out anew with the same dice. `knBared` lets
     the forecast and Auto see the foe without what is certain to come off. `steel>` cases still count what was there before (`knSteeled`). Passives that strip on a trigger act after the hit, as they did.
-  - The class `gb_infinity` (js/data/kits/guest_gojo.js): 24 choices, ids unchanged, each about Infinity in its own way. New words of the kit language: passives `infhold+ infpast% infsift% infdomain+
-    infothers+ infsoon+`; times `stopped torn infoff`; cases `inf noinf`; effects `infsoonN infon`; `gathers` on a skill; statuses `infslow infturn infwide infdry infall` (`INF_GIVES`, `INF_SAY`).
+  - The class `gb_infinity` (js/data/kits/guest_gojo.js): 24 choices, ids unchanged, each about Infinity in its own way. New words of the kit language: passives `infhold+ infpast% infdomain+
+    infothers+ infsoon+`; times `stopped torn infoff`; cases `inf noinf`; effects `infsoonN infon`; `gathers` on a skill. (The choices themselves were rebuilt in #469, above.)
   - Chosen here: something that takes one buff takes Infinity first. No monster removes buffs; people with classes do. Measured on Auto, Gojo against each, 10 fights: at 100, Sukuna 9, Hellsing 0,
     Rudeus 10, Frieren 10, Rimuru 5; at 70, Sukuna 9, Hellsing 0, Rimuru 0. tests/infinity.test.mjs, tests/knacks.test.mjs. Co-op VERSION is onw-coop-25.
 - **Play as a guest character (#466).** The owner: "You can now choose to play as a guest character as your starting character ... You start at level 1. Only world creators can do this on world creation.

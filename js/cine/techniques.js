@@ -50,6 +50,26 @@ export function held(P, mid, dir, life = 1.05, n = 22, wide = 0.34, far = 1.3) {
     for (const m of mats) m.opacity = k < 0.04 ? k / 0.04 : 1 - drop ** 3;
   }, mats);
 }
+// What Infinity had stopped, going on again: from a (the air in front of him) to b, faster and faster, all of it together.
+// turn: the middle of him, which it goes round on the way (slid off him) instead of straight back
+export function flung(P, a, b, { n = 16, life = 0.5, wide = 0.3, turn = null } = {}) {
+  SLIVER ||= new T.BoxGeometry(1, 1, 1);
+  const way = b.clone().sub(a), len = way.length() || 1, dir = way.clone().divideScalar(len), side = V(dir.z, 0, -dir.x).normalize(), q = new T.Quaternion(), fwd = V(0, 0, 1), was = V(0, 0, 0), at = V(0, 0, 0);
+  let bow = 0;
+  if (turn) { const o = turn.clone().sub(a); bow = o.dot(side) > 0 ? -1.2 : 1.2; } // (round whichever side of him it is nearer to)
+  const g = new T.Group(), mats = [solid(0xffffff), solid(0x7db4ff), solid(0x2f78ff)], bits = [];
+  for (let i = 0; i < n; i++) { const an = i * 2.4, r = 0.06 + wide * Math.sqrt(i / n), m = new T.Mesh(SLIVER, mats[i % 3]); m.renderOrder = 7; bits.push({ m, x: Math.cos(an) * r, y: Math.sin(an) * r * 1.2, late: (i % 6) * 0.03, w: 0.016 + 0.008 * (i % 3) }); g.add(m); }
+  const path = (u, b0, o) => o.copy(a).addScaledVector(way, u).addScaledVector(side, b0.x * (1 - 0.6 * u) + bow * Math.sin(u * Math.PI)).addScaledVector(UP, b0.y * (1 - 0.6 * u));
+  P.vfx.add(g, life, (k) => {
+    for (const b0 of bits) {
+      const s = T.MathUtils.clamp((k - b0.late) / 0.82, 0, 1), u = s * s; // (it hangs, and then it goes)
+      path(Math.max(0, u - 0.02), b0, was); path(u, b0, at); b0.m.position.copy(at);
+      const d = at.sub(was); if (d.lengthSq() > 1e-8) b0.m.quaternion.copy(q.setFromUnitVectors(fwd, d.normalize()));
+      b0.m.scale.set(b0.w, b0.w, 0.05 + 0.75 * s); b0.m.visible = u < 1;
+    }
+    for (const m of mats) m.opacity = k < 0.06 ? k / 0.06 : 1;
+  }, mats);
+}
 // a cut in the ground from a to b, along whatever the ground does
 function gash(P, a, b, life = 5, w = 0.11) {
   const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(4, Math.ceil(L * 4)), sx = -(b.z - a.z) / L, sz = (b.x - a.x) / L;

@@ -69,7 +69,7 @@ export const BattleAI = {
     const phys = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * (1 + (a.s.atkPct || 0)) * (1 + (a.s.train?.hit || 0)) * 20 / (20 + Math.max(0, t.s.def)) * Math.max(0, t.resist?.[a.s.dtype] ?? 1);
     const hit = clamp(a.s.acc - t.s.eva, 5, 98) / 100;
     const v = phys * hit * (1 + (a.s.crit || 0) / 100 * ((a.s.critMult || 1.5) - 1));
-    return (t.s.nullify && a.lvl < t.s.nullify ? v * 0.1 : v) * (a.foeK || 1) * this.ramp * (t.inf ? this.infWall(a, t) : 1); // a foe the world's difficulty made harder (or softer)
+    return (t.s.nullify && a.lvl < t.s.nullify ? v * 0.1 : v) * (a.foeK || 1) * this.ramp * (t.inf || this.infOut ? this.infWall(a, t) : 1); // a foe the world's difficulty made harder (or softer)
   },
   // Expected damage of one plain attack (or its best ready damaging skill) by a on t. The skills count every blow they
   // strike: Sixfold Slash is six cuts at 55%, not one (a fighter whose damage is all in its weapon arts was rated by its
@@ -78,7 +78,7 @@ export const BattleAI = {
     // what t takes from a kind of harm: nothing from what it drinks in (a wraith's touch on a lich)
     const takes = (dtype) => Math.max(0, t.resist?.[dtype] ?? 1);
     const k = (a.foeK || 1) * this.ramp;
-    const wall = t.inf ? this.infWall(a, t) : 1; // Gojo's Infinity: how much of what does not go past it gets through (rpg/infinity.js)
+    const wall = t.inf || this.infOut ? this.infWall(a, t) : 1; // Gojo's Infinity: how much of what does not go past it gets through (rpg/infinity.js)
     let best = this.plainHit(a, t) / k * (a.s.shot?.burst ? a.s.shot.burst * a.s.shot.burstK : 1) * (1 + (a.s.heft?.flurry || 0));
     if (out) { out.spell = false; out.id = 'attack'; }
     const [lo, hi] = a.s.dmg;
@@ -99,7 +99,8 @@ export const BattleAI = {
         v = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * ab.power * (1 + (a.s.atkPct || 0)) * (1 + (a.s.train?.hit || 0)) * 20 / (20 + def) * hit * crit(ab.critBonus || 0) * hits * (1 + (ab.aoe || ab.line ? 0 : a.s.heft?.flurry || 0)) * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype);
         if (t.s.nullify && a.lvl < t.s.nullify) v *= 0.1;
       } else continue;
-      if (wall < 1 && this.infKeeps(a, t, ab) && this.knBared(a, t, ab, () => this.infKeeps(a, t, ab))) v *= wall;
+      if (this.infOut && this.infFar(a, t, ab)) v = 0;
+      else if (wall < 1 && this.infKeeps(a, t, ab) && this.knBared(a, t, ab, () => this.infKeeps(a, t, ab))) v *= wall;
       if (v > best) { best = v; if (out) { out.spell = spell; out.id = id; } }
     }
     return best * k;
@@ -353,6 +354,7 @@ export const BattleAI = {
   landChance(src, t, ch, sid, ab) {
     if (ab?.below && t.lvl >= ab.below && this.hostile(src, t)) return 0; // Command Mantra: too strong to be ordered
     if (this.has(t, 'wideawake') && (sid === 'stun' || sid === 'sleep' || sid === 'frozen')) return 0;
+    if ((this.infOut && this.infFar(src, t, ab)) || (t.inf && this.hostile(src, t) && this.infShuts(src, t, ab))) return 0; // (it would never get there, or come straight back: rpg/infinity.js)
     return clamp(this.landOdds(src, t, ch, sid, ab), 0, 1) * (this.tkDom && TURNED[sid] && this.hostile(src, t) && this.tkDomOwn(t) ? 0.35 : 1); // (Trap Trick in her Wonderland: half of them turn to her good, which costs something besides)
   },
   // What putting status sid on t is worth, in HP.
@@ -368,7 +370,7 @@ export const BattleAI = {
       turns -= left;
     }
     turns = Math.min(turns, 3);
-    if (INF_SAY[sid]) return t === src ? this.infWorthOf(t, sid, turns, C) : 0; // (Gojo's: rpg/infinity.js)
+    if (INF_SAY[sid]) return this.infWorthOf(src, t, sid, ch, turns, C, ab); // (Gojo's: rpg/infinity.js)
     if (this.hostile(src, t)) {
       const p = this.landChance(src, t, ch, sid, ab), d = this.foeOutput(t, C);
       let v = 0;
@@ -874,6 +876,8 @@ export const BattleAI = {
     const tp = this.taParryOdds(u, t, ab, id); if (tp && physical) e *= 1 - tp;
     const sv = this.taSaves(t); if (sv?.left > 0 && (e / hits >= t.maxHp * 0.1 || e >= t.hp)) e *= 1 - 0.6 * Math.min(1, sv.left / hits);
     if (t.inf && ab.power && this.hostile(u, t) && this.infKeeps(u, t, ab)) e *= u.s.art?.adaptMost ? 0.35 : 0; // (Mahoraga has to be stopped to get used to it) Gojo's Infinity (rpg/infinity.js)
+    if (this.infOut && ab.power && this.infFar(u, t, ab)) e = 0;
+    if (!ab.aoe && !ab.line && !ab.cone && ab.power && this.hostile(u, t) && t.statuses.some((s) => s.id === 'inflent')) { const L = this.infLender(u, t); if (L && this.infKeeps(u, L, ab)) e = 0; } // (Lends You the Gap)
     if (out) {
       out.strike = Math.max(0, e * keep);
       // An attack that harms can be answered once it is over, landed or dodged, by each foe it struck at whose weapon

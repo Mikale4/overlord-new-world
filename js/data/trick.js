@@ -204,6 +204,7 @@ export const TURNED = {
   def_down: ['def_up'], mdef_down: ['mdef_up'], atk_down: ['atk_up'], dented: ['def_up', 0.2], blind: ['acc_up', 30], slow: ['haste', 0], root: ['haste', 0], dimlock: ['haste', 0],
   poison: ['res_poison', 0], burn: ['res_burn', 0], bleed: ['res_bleed', 0], fester: ['regen', 0.05], rot: ['regen', 0.05], feudwound: ['regen', 0.05],
   stun: ['wideawake', 0], sleep: ['wideawake', 0], frozen: ['wideawake', 0], charm: ['mindward', 0], fear: ['bless', 0], silence: ['empower', 0.2], mark: ['elude', 0], taunt: ['hidden', 0], hatted: ['masked', 1], wet: ['ward_lightning', 0],
+  infaway: ['haste', 0], infroad: ['haste', 0], infpin: ['elude', 0], // (Gojo's: data/infinity.js)
 };
 export const TRICK_STATUS_HELP = {
   decoy: 'the next blow aimed at them alone strikes a double or a mask instead',

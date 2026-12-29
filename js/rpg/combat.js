@@ -48,7 +48,7 @@ export const RAMP = { after: 20, every: 5, step: 0.15 };
 export const rampAt = (round) => 1 + RAMP.step * Math.max(0, Math.floor(((round || 0) - RAMP.after) / RAMP.every));
 // Festering: what a heal restores on a festering body (the rest is lost)
 export { FESTER_HEAL };
-const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'wslow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mdef_down', 'mark', 'taunt', 'silence', 'rot', 'feudwound', 'coiled', 'engulfed', 'hatted', 'dimlock', 'purgfoe']);
+const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'wslow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mdef_down', 'mark', 'taunt', 'silence', 'rot', 'feudwound', 'coiled', 'engulfed', 'hatted', 'dimlock', 'purgfoe', 'infaway', 'infpin', 'infroad']);
 // What it costs in experience to cast a spell paid for in experience (Wish Upon a Star): a share of the next level.
 export const xpCostOf = (c, ab) => (ab?.xpCost && c ? Math.round(xpToNext(totalLevel(c) + (c.pendingLevels || 0)) * ab.xpCost) : 0);
 const MIND = new Set(['charm', 'fear', 'sleep']);
@@ -569,7 +569,7 @@ export class Battle {
   }
   has(u, id) { return !!this.stat(u,id); }
   stat(u, id) { return u.statuses.find((s) => s.id === id) || (u.insideFrame ? MK.hull(this,u).statuses.find(s=>s.id===id) : undefined); }
-  undispelled(st) { return BAD.has(st.id) || st.id === 'deathclock' || st.id === 'infdown' || (st.id === 'dragon' && st.turns > 20); } // what a dispel leaves be (a True Dragon is no spell)
+  undispelled(st) { return BAD.has(st.id) || st.id === 'deathclock' || st.id === 'infdown' || st.id === 'inflock' || st.id === 'infall' || (st.id === 'dragon' && st.turns > 20); } // what a dispel leaves be (a True Dragon is no spell)
   unstat(u, id) { u.statuses = u.statuses.filter((s) => s.id !== id); }
   disabled(u) { return u.statuses.some((s) => DISABLING.has(s.id)); }
   charmed(u) { return u.statuses.some((s) => s.id === 'charm'); }
@@ -728,6 +728,7 @@ export class Battle {
     if (u.casting) { this.superTick(u); if (!u.alive || this.state !== 'active') return; } // super-tier magic goes off (rpg/supercast.js)
     if (this.bq) { this.bqStartTurn(u); if (!u.alive || this.state !== 'active') return; } // a guardian's rules (rpg/bossrules.js)
     if (this.kn) { this.knTurn(u); if (!u.alive || this.state !== 'active') return; } // what a turn brings some (rpg/knacks.js)
+    if (u.inf) { this.infTurn(u); if (!u.alive || this.state !== 'active') return; } // what hung in the air, and who stands too near (rpg/infinity.js)
     // cooldowns
     for (const k in u.cds) if (u.cds[k] > 0) u.cds[k] = ABILITIES[k]?.cdRounds ? Math.max(0, ABILITIES[k].cd - (this.round - (u.cdFrom?.[k] ?? this.round))) : u.cds[k] - 1;
     // summoned creatures expire
@@ -806,7 +807,8 @@ export class Battle {
     if (!this.canMove(u)) return out;
     if (this.tkBlinks(u)) return this.tkBlinkCells(u, out); // her own move in Wonderland: a step through the garden (rpg/trickery.js)
     const max = u.moved ? u.extraMove : this.moveRange(u);
-    const through = traitN(u, 'slippery') >= 2; // Slippery twice over: through the enemy's squares (never stopping on one)
+    const wide = this.infWides(u); // (Gojo's Interval: rpg/infinity.js)
+    const through = traitN(u, 'slippery') >= 2 || this.infGhost(u); // Slippery twice over: through the enemy's squares (never stopping on one)
     const sure = this.uqHas(u, 'bafolk'); // Sure-Footed: a cell higher up, twice as far down, no cost to climb
     const labels = new Map([[u.x + ',' + u.z, [start]]]);
     const q = [start];
@@ -819,6 +821,7 @@ export class Battle {
         if (!this.inside(nx, nz) || this.grid.blocked[this.idx(nx, nz)]) continue;
         const occ = this.unitAt(nx, nz);
         if (occ && this.hostile(u, occ) && !through) continue;
+        if (wide.length && this.infBarred(wide, nx, nz, c.x, c.z)) continue;
         if (!u.flying && this.groundAt(nx, nz)?.type === 'bones') continue; // Wall of Skeleton
         const dh = this.h(nx, nz) - this.h(c.x, c.z);
         if (!u.flying && (dh > (sure ? 3 : 2) || dh < (sure ? -8 : -4))) continue;
@@ -869,7 +872,9 @@ export class Battle {
     for (let i = 1; i < path.length; i++) {
       const [px, pz] = path[i - 1], [x, z] = path[i];
       u.fx = Math.sign(x - px); u.fz = Math.sign(z - pz);
-      if (!u.traits.has('slippery') && !this.has(u, 'hidden')) {
+      const ghost = u.inf && this.infGhost(u);
+      if (ghost) { const v = this.unitAt(x, z); if (v && v !== u && this.hostile(u, v)) this.infWalked(u, v); }
+      if (!u.traits.has('slippery') && !this.has(u, 'hidden') && !ghost) {
         const strikers = this.units.filter((h) => h.alive && h !== u && this.hostile(h, u) && this.hostile(u, h) && (h.reacted || 0) < traitN(h, 'zoc') && (!h.s.ranged || h.s.both) && !this.disabled(h)
           && cheb(h.x, h.z, px, pz) <= 1 && cheb(h.x, h.z, x, z) > 1 && Math.abs(this.h(h.x, h.z) - this.h(px, pz)) <= 2 && !this.feeds(h, u));
         if (strikers.length) {
@@ -925,6 +930,7 @@ export class Battle {
     if (t.prop) { this.emit({ type: 'text', text: `${t.name} does not move.` }); return; }
     if (t.boss) { this.emit({ type: 'text', text: `${t.name} does not budge.` }); return; }
     if (this.infKeeps(src, t)) { this.emit({ type: 'text', text: `Nothing touches ${t.name} to push him. (Infinity)` }); return; }
+    if (this.infFar(src, t)) return; // (where nothing gets to)
     if (src.s?.art && this.hostile(src, t)) this.knack(src, 'shove', { foe: t });
     if (this.uqHas(t, 'dwarf')) { this.emit({ type: 'text', text: `${t.name} does not move an inch. (Mountain's Root)` }); return; }
     if (t.knSteady) { this.emit({ type: 'text', text: `${t.name} stands firm.` }); return; } // (made steady: rpg/knacks.js)
@@ -965,6 +971,11 @@ export class Battle {
   // ---------------------------------------------------------------- abilities
   ability(id) { return ABILITIES[id]; }
   abilityRange(u, ab) {
+    const R = this.abilityReach(u, ab);
+    return this.has(u, 'infroad') ? [Math.min(R[0], this.infHalf(R[1])), this.infHalf(R[1])] : R; // (Gojo's Runs Out of Road)
+  }
+  infHalf(n) { return n > 1 ? Math.max(1, Math.floor(n / 2)) : n; }
+  abilityReach(u, ab) {
     if (ab.range === 'weapon') return [u.s.minRange || 0, u.s.range];
     if (ab.target === 'self' && !ab.range) return [0, 0];
     if (ab.worship === 'prayer' && u.wor?.far) return [0, (ab.range ?? 1) + u.wor.far]; // Far Prayer (rpg/worship.js)
@@ -990,6 +1001,7 @@ export class Battle {
     if (ab.superTier && !this.taSuperLeft(u)) return 'No more super-tier magic today'; // a monster's four a battle (rpg/tombarts.js)
     if (ab.superTier && this.taSuperWait(u)) return `No super-tier magic for ${this.taSuperWait(u)} more round${this.taSuperWait(u) > 1 ? 's' : ''}`; // and never one straight after another
     if ((ab.blink || ab.teleportBehind) && this.has(u, 'dimlock')) return 'Space is locked';
+    if (ab.needsInf && !this.has(u, 'infinity')) return 'Infinity is off'; // (rpg/infinity.js)
     if (ab.steal && !ab.power && this.noSteal) return 'Nothing can be stolen here'; // the Ranked Ladder (Mug still hits)
     if (ab.itemCharges && u.ref && chargesLeft(u.ref, ab.itemCharges) <= 0) return 'No charges left';
     if (ab.copies && !this.sideHolds(u, ab.copies)) return `Your side holds no ${ITEMS[ab.copies]?.name || ab.copies}`;
@@ -1094,7 +1106,7 @@ export class Battle {
     for (const [x, z] of cells) {
       if (!this.inside(x, z)) continue;
       const d = cheb(fx, fz, x, z);
-      const lim = hg ? this.shotRange(u, fx, fz, x, z) - u.s.range + mx : mx;
+      const lim = hg && !this.has(u, 'infroad') ? this.shotRange(u, fx, fz, x, z) - u.s.range + mx : mx;
       if (d > lim || d < mn) continue;
       const t = this.unitAt(x, z);
       if (ab.target === 'enemy' && d > 1 && this.groundAt(x, z)?.type === 'smoke') continue;
@@ -1118,7 +1130,7 @@ export class Battle {
   }
   // Charge: an enemy 2..range cells away in a straight or diagonal line with a clear run up.
   chargeTargets(u, ab, fx, fz) {
-    const out = [];
+    const out = [], wide = this.infWides(u); // (nobody runs at Gojo through his Interval either)
     for (const t of this.units) {
       if (!t.alive || !this.hostile(u, t) || this.has(t, 'hidden')) continue;
       const dx = t.x - fx, dz = t.z - fz, d = cheb(fx, fz, t.x, t.z);
@@ -1128,7 +1140,7 @@ export class Battle {
       for (let i = 1; i < d && ok; i++) {
         const x = fx + sx * i, z = fz + sz * i;
         const dh = this.h(x, z) - this.h(px, pz);
-        if (!this.free(x, z, u) || (!u.flying && (dh > 1 || dh < -3))) ok = false;
+        if (!this.free(x, z, u) || (!u.flying && (dh > 1 || dh < -3)) || (wide.length && this.infBarred(wide, x, z, px, pz))) ok = false;
         px = x; pz = z;
       }
       if (ok && (u.flying || Math.abs(this.h(t.x, t.z) - this.h(px, pz)) <= 2)) out.push([t.x, t.z]);
@@ -1158,7 +1170,7 @@ export class Battle {
     if (ab.line) {
       const dx = Math.sign(tx - u.x), dz = Math.sign(tz - u.z);
       if (!dx && !dz) return [[tx, tz]];
-      for (let i = 1; i <= ab.line; i++) { const x = u.x + dx * i, z = u.z + dz * i; if (!this.inside(x, z)) break; cells.push([x, z]); }
+      for (let i = 1, n = this.has(u, 'infroad') ? this.infHalf(ab.line) : ab.line; i <= n; i++) { const x = u.x + dx * i, z = u.z + dz * i; if (!this.inside(x, z)) break; cells.push([x, z]); }
       return cells;
     }
     const r = (ab.aoe || 0) + (this.widened(u, ab) ? 1 : 0);
@@ -1262,7 +1274,11 @@ export class Battle {
     if (ab.kind === 'summon') return this.doSummon(u, ab, tx, tz), true;
     if (ab.revive) return this.revive(u, ab, tx, tz), true;
     if (ab.blink) { // Dimensional Move: step through space to a free cell
-      if (this.free(tx, tz)) { u.x = tx; u.z = tz; this.emit({ type: 'teleport', uid: u.uid, x: u.x, z: u.z, text: `${u.name} steps through space.` }); }
+      const along = ab.brings && this.has(u, 'infinity') ? this.units.filter((v) => v !== u && v.alive && !v.stowed && !v.prop && v.side === u.side && !v.mount && cheb(v.x, v.z, u.x, u.z) <= 1) : []; // Gojo's Folded Step
+      if (this.free(tx, tz)) {
+        u.x = tx; u.z = tz; this.emit({ type: 'teleport', uid: u.uid, x: u.x, z: u.z, text: `${u.name} steps through space.` });
+        for (const v of along) { const c = this.knCell(u.x, u.z, 2); if (c) { v.x = c[0]; v.z = c[1]; this.emit({ type: 'teleport', uid: v.uid, x: v.x, z: v.z, text: `${v.name} comes along. (${ab.name})` }); } }
+      }
       for (const [sid, ch, turns, val] of ab.selfStatus || []) this.applyStatus(u, u, sid, ch, turns, val, ab);
       return true;
     }
@@ -1379,6 +1395,12 @@ export class Battle {
       const guard = g && this.units.find((v) => v.uid === g.src && v.alive && cheb(v.x, v.z, t.x, t.z) <= 1);
       if (guard && guard !== t) { this.emit({ type: 'text', text: `${guard.name} steps in front of ${t.name}!` }); t = guard; }
     }
+    // ... or to Gojo's Infinity, wherever he stands (Lends You the Gap: rpg/infinity.js); and where nothing gets to at all (Slower and Slower)
+    if (this.hostile(u, t) && !ab.aoe && !ab.line && !ab.cone) {
+      const L = this.infLender(u, t);
+      if (L) { this.emit({ type: 'callout', uid: t.uid, label: 'Lends You the Gap', text: `It was meant for ${t.name}. ${L.name} is in the way, all the same. (Lends You the Gap)` }); t = L; }
+    }
+    if (this.infFar(u, t, ab)) { this.emit({ type: 'infinity', uid: t.uid, src: u.uid, far: true, text: `It goes towards ${t.name}, slower and slower, and never gets there. (Slower and Slower)` }); return; }
     this.wingCut = null;
     t = this.uqWings(u, t, ab); // an angel's Sheltering Wings (rpg/racial.js)
     // Raincheck held (data/items.js tt_umbrella): a shot, a throw or a spell at her goes back on whoever sent it, 1 in 5
@@ -1833,6 +1855,9 @@ export class Battle {
       const hits = MK.FIRE.has(id) ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (this.burstOf(u, t, ab, id)?.burst || ab.hits || 1);
       { const b = this.burstOf(u, t, ab, id); if (b) { k *= b.burstK; notes.push(`${b.burst} shots`); } }
       const min = Math.max(k ? 1 : 0, Math.round(c.lo * k * 0.9)) * hits, max = Math.round(c.hi * k * 1.1 * hits);
+      if (this.infFar(u, t, ab)) return { chance: Math.round(c.chance), min: 0, max: 0, crit: 0, hits, lethal: false, maybe: false, notes: ['Out of reach: nothing gets there (Slower and Slower)'] };
+      const lent = !ab.aoe && !ab.line && !ab.cone && this.hostile(u, t) && this.infLender(u, t);
+      if (lent && this.infKeeps(u, lent, ab)) return { chance: Math.round(c.chance), min: 0, max: 0, crit: 0, hits, lethal: false, maybe: false, notes: [`It goes to ${lent.name} instead, and Infinity stops it (Lends You the Gap)`] };
       if (t.inf && this.hostile(u, t) && this.has(t, 'infinity')) { // (rpg/infinity.js)
         const past = this.infPast(u, t, ab);
         if (past) notes.push(`Goes through Infinity: ${past}`);
@@ -1847,7 +1872,7 @@ export class Battle {
   // Free strikes and overwatch shots a path would provoke (for the move preview).
   pathThreats(u, path) {
     const out = [];
-    if (u.traits.has('slippery') || this.has(u, 'hidden')) return out;
+    if (u.traits.has('slippery') || this.has(u, 'hidden') || this.infGhost(u)) return out;
     for (let i = 1; i < path.length; i++) {
       const [px, pz] = path[i - 1], [x, z] = path[i];
       for (const h of this.units) {
@@ -1908,9 +1933,13 @@ export class Battle {
     amount = Math.round(amount);
     if (amount <= 0) { this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is unaffected.` }); return 0; }
     // Infinity (rpg/infinity.js): what is on him already (poison, fire, a wound) is past it
-    if (t.inf && !o.dot && this.infStop(src, t, ABILITIES[o.ab], o)) { if (this.bq) this.bqFlush(); return 0; }
+    if (this.infOut && !o.dot && this.infFar(src, t, ABILITIES[o.ab], o)) { if (this.bq) this.bqFlush(); return 0; } // (where nothing gets to: Slower and Slower)
+    if (t.inf && !o.dot && this.infStop(src, t, ABILITIES[o.ab], o, amount, dtype)) { if (this.bq) this.bqFlush(); return 0; }
     if (t.inf && src !== t && this.has(t, 'infinity')) {
-      if (o.dot && this.has(t, 'infdry')) { this.emit({ type: 'immune', uid: t.uid, text: `The ${{ fire: 'burning', bleed: 'bleeding' }[dtype] || dtype} does not reach ${t.name}. (Umbrella, Unnecessary)` }); return 0; }
+      const dry = o.dot && (this.has(t, 'infall') ? 'Infinite Distance' : this.has(t, 'infdry') && ['fire', 'poison', 'bleed'].includes(dtype) ? 'Umbrella, Unnecessary' : null);
+      if (dry) { this.emit({ type: 'immune', uid: t.uid, text: `The ${{ fire: 'burning', bleed: 'bleeding' }[dtype] || dtype} does not reach ${t.name}. (${dry})` }); return 0; }
+      const pin = o.dot ? null : this.infPinOf(t, ABILITIES[o.ab]);
+      if (pin) { if (this.bq) this.bqFlush(); this.infHurts(t, pin, amount, 'true'); return 0; } // (Pinned to the Air)
       if (!o.dot && this.art(t, 'infPast')) amount = Math.max(1, Math.round(amount * (1 - this.art(t, 'infPast')))); // (what goes straight through it: Half, and Half Again)
     }
     const sh = this.stat(t, 'shield');
@@ -1922,6 +1951,7 @@ export class Battle {
       if (amount <= 0) { if (this.bq) this.bqFlush(); return 0; }
     }
     if (!o.sever && this.uqShed(t, amount, o)) return 0; // a lizardman's Shed Tail
+    if (t.inf && !o.dot && amount >= t.hp && this.infSaves(src, t, ABILITIES[o.ab], o)) { this.infStop(src, t, ABILITIES[o.ab], o, amount, dtype); if (this.bq) this.bqFlush(); return 0; } // Once Was Enough (rpg/infinity.js)
     if (!o.sever && this.taSave(t, amount, dtype, src, o)) { if (this.bq) this.bqFlush(); return 0; } // Time Reverse, Hermes Trismegistus (rpg/tombarts.js)
     t.hp -= amount;
     t.statuses = t.statuses.filter((s) => s.id !== 'sleep' && s.id !== 'charm' || o.dot || s.held); // a blow wakes them (not a succubus's hold)
@@ -2253,6 +2283,10 @@ export class Battle {
       return true;
     }
     if (!t.alive) return false;
+    // Gojo's Infinite Distance and his Umbrella (rpg/infinity.js): stopped, or straight back to whoever threw it
+    const shut = t.inf && src && src !== t && BAD.has(id) && this.hostile(src, t) && this.infShuts(src, t, ab);
+    if (shut === 'gone') { if (!ab?.quiet) this.emit({ type: 'resist', uid: t.uid, text: `It stops in front of ${t.name}, and so does what came with it. (Infinite Distance)` }); return false; }
+    if (shut === 'back') { if (!ab?.bounced && src.alive && this.applyStatus(t, src, id, chance, turns, value, { bounced: true })) this.emit({ type: 'callout', uid: t.uid, label: 'Umbrella', text: `${STATUS_NAMES[id] || id} was meant for ${t.name}. It lands on ${src.name}. (Umbrella, Unnecessary)` }); return false; }
     // a World Item's power (Downfall of Castle and Country): nothing resists it but another World Item. The target's
     // mind is taken: it changes sides for the rest of the battle and fights on its own, as Shalltear did
     if (ab?.worldPower && this.hostile(src, t)) {
@@ -2270,7 +2304,7 @@ export class Battle {
     }
     // an order only the weaker must obey (Command Mantra): nobody of level ab.below or more is held by it
     if (ab?.below && this.hostile(src, t) && t.lvl >= ab.below) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} is too strong to be ordered.` }); return false; }
-    if (t.inf && src && BAD.has(id) && this.hostile(src, t) && this.infShuts(src, t, ab)) { if (!ab?.quiet) this.emit({ type: 'resist', uid: t.uid, text: `It stops in front of ${t.name}, and so does what came with it. (Infinite Distance)` }); return false; }
+    if (this.infOut && src && BAD.has(id) && this.infFar(src, t, ab)) { if (!ab?.quiet) this.emit({ type: 'resist', uid: t.uid, text: `It never gets to ${t.name}. (Slower and Slower)` }); return false; }
     // in her own Wonderland, half the debuffs a foe tries to put on Trap Trick come out as the opposite buff, whether or not
     // she would have resisted (rpg/trickery.js tkTurned); one that is only sometimes left is only tried that often, and of
     // those that would have landed just half do
@@ -2291,6 +2325,8 @@ export class Battle {
       if (ab?.bardic) c = Math.min(c, BARD_ODDS.cap);
       if (!this.rng.chance(c)) { if (!ab?.quiet) this.emit({ type: 'resist', uid: t.uid, text: `${t.name} resists.` }); return false; }
     }
+    if (t.inf && src && BAD.has(id) && this.hostile(src, t) && this.infSifts(src, t, ab)) { this.emit({ type: 'callout', uid: t.uid, label: 'Sorts the Pebbles', text: `${STATUS_NAMES[id] || id} does not land on ${t.name}. (Sorts the Pebbles From the Knives, once a round)` }); return false; }
+    if (id === 'infaway') this.infOut = true;
     value = this.statusAmount(src, value);
     if (value == null && SHARES.has(id)) value = 0.2; // (a share of Defence with none written would make every blow after it no number at all)
     // a virtuoso's songs ring on a turn longer; a spirit-bound shaman's curses cling a turn longer
@@ -2338,6 +2374,7 @@ export class Battle {
     const c = this.slayOdds(u, t, ab), clock = this.has(u, 'eclipse'); // (it leaves a clock on whoever it does not kill: rpg/tombarts.js)
     if (c <= 0) { if (clock) this.taClockOn(u, t, id); return false; }
     if (!this.rng.chance(c)) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} clings to life.` }); if (clock) this.taClockOn(u, t, id); return false; }
+    if (t.inf && this.infSaves(u, t, ab)) return false; // Once Was Enough
     const text = `${t.name}'s life is simply ended.`;
     if (t.insideFrame) { this.emit({ type: 'text', text }); this.damage(t, t.hp + 999, 'true', u, { execute: true }); } // (the suit is what it touches)
     else this.endLife(t, u, { text });
@@ -2454,6 +2491,7 @@ export class Battle {
   // Longinus: the target is erased, however strong, unless it bears a World Item; the one who used it falls too.
   erase(u, t, by) {
     if (!t || !t.alive || !this.hostile(u, t)) return;
+    if (t.inf && this.has(t, 'infall') && this.has(t, 'infinity')) { this.emit({ type: 'infinity', uid: t.uid, src: u.uid, text: `Longinus stops in front of ${t.name}. (Infinite Distance)` }); return; }
     if (this.bearsWorldItem(t)) { this.emit({ type: 'immune', uid: t.uid, text: `The World Item ${t.name} bears holds against Longinus. The spear is spent for nothing.` }); return; }
     this.emit({ type: 'text', text: `${by === 'ouroboros' ? 'Longinus\'s power, copied by Ouroboros,' : 'Longinus'} pierces ${t.name}, and ${t.name} is erased from the world.` });
     t.undying = 0; t.immortal = 0;

@@ -24,7 +24,7 @@
 //   happens: data/knacks.js)
 // A passive's words are its numbers: def+2 hp%10 when:shield regen3 trait:zoc resist:fire:25 (see MODS below).
 
-import { INF_SAY } from './infinity.js';
+import { INF, INF_SAY } from './infinity.js';
 import { modsText } from './raceclass.js';
 import { slug } from './slug.js';
 import { TREACHERY, PURGATORY_MONSTERS } from './hellsing.js';
@@ -38,7 +38,7 @@ export const VAL = { atk_up: 0.2, atk_down: 0.2, def_up: 0.25, def_down: 0.25, m
 // what a turn of it is worth, for costOf
 export const WORTH = { stun: 8, sleep: 5, charm: 7, frozen: 7, fear: 4, root: 3, slow: 2, silence: 4, blind: 2.5, atk_down: 2, def_down: 2, mdef_down: 2, mark: 2.5, taunt: 1.2, poison: 1.4, burn: 1.4, bleed: 1.4, fester: 1.2, wet: 1,
   atk_up: 1.6, def_up: 1.2, mdef_up: 1, eva_up: 1.2, acc_up: 0.7, haste: 3, regen: 1.6, empower: 1.8, shield: 3, hidden: 4, fortress: 5, guarded: 2, guard: 2, bless: 1.6, rage: 2.4, mindward: 0.8, flameblade: 1.2, masked: 3.5, decoy: 5, hatted: 4,
-  infslow: 1.6, infturn: 2.4, infwide: 1.6, infdry: 1, infall: 3 }; // (what Infinity does besides for a while: data/infinity.js)
+  infghost: 1, infaway: 6, infdry: 2.4, inflent: 2.4, infhang: 2.4, infwide: 2.4, infpin: 2, infroad: 2, inflock: 1.5, infall: 6, infturn: 3 }; // (what he does with Infinity for a while: data/infinity.js)
 const STATUS_IDS = { ...WORTH, ...Object.fromEntries(['fire', 'cold', 'lightning', 'negative', 'holy', 'acid', 'slash', 'pierce', 'blunt', 'arcane', 'poison'].map((d) => [`ward_${d}`, 2])) };
 const pc = (v) => `${Math.round(v * 1000) / 10}%`;
 
@@ -56,7 +56,7 @@ const PM = {
   'study%': ['study', 0.01], 'swing%': ['swing', 0.01], 'reap%': ['reap', 0.01], 'summon%': ['summonPct', 0.01], 'far%': ['farDmg', 0.01], 'run%': ['runDmg', 0.01], 'killsp%': ['killSp', 0.01], 'critsp+': ['critSp', 1], 'first+': ['first', 1], 'gild%': ['gild', 0.01], 'tenacity%': ['tenacity', 0.01], 'skill%': ['skillPct', 0.01], 'area%': ['areaPct', 0.01], 'big%': ['bigDmg', 0.01],
   'night%': ['night', 0.01], 'crowd%': ['crowd', 0.01], 'mana%': ['mana', 0.01], 'spent%': ['spent', 0.01], 'dressed%': ['dressed', 0.01], 'proud%': ['proud', 0.01], 'duel%': ['duel', 0.01], 'rooted%': ['rooted', 0.01], 'few%': ['few', 0.01], 'small%': ['small', 0.01], 'wade%': ['wade', 0.01], 'grave%': ['grave', 0.01], 'company%': ['company', 0.01], 'wall%': ['wall', 0.01], 'adapt%': ['adapt', 0.01],
   // Gojo's Infinity (rpg/infinity.js)
-  'infhold+': ['infHold', 1], 'infpast%': ['infPast', 0.01], 'infsift%': ['infSift', 0.01], 'infdomain+': ['infDomain', 1], 'infothers+': ['infOthers', 1], 'infsoon+': ['infSoon', 1],
+  'infhold+': ['infHold', 1], 'infpast%': ['infPast', 0.01], 'infsift+': ['infSift', 1], 'infstuck+': ['infStuck', 1], 'infpress%': ['infPress', 0.01], 'infsave+': ['infSave', 1], 'infdomain+': ['infDomain', 1], 'infothers+': ['infOthers', 1], 'infsoon+': ['infSoon', 1],
 };
 // how each of those battle passives reads
 export const ART_TEXT = {
@@ -84,7 +84,9 @@ Object.assign(ART_TEXT, {
 });
 Object.assign(ART_TEXT, { // (what Infinity is, his own passive says: data/infinity.js INF_TEXT)
   infHold: () => 'the first time in each battle that something would take Infinity off you, it stays on', infPast: (v) => `attacks that go straight through Infinity do ${pc(v)} less damage to you while it is on`,
-  infSift: (v) => `debuffs from foes land on you ${pc(v)} less often while Infinity is on (a 60% chance becomes ${pc(0.6 * (1 - v))})`, infDomain: () => 'when your own domain closes, Infinity is off only for the rest of that round, and not for all of the next one too',
+  infSift: () => 'while Infinity is on, the first debuff that would land on you in each round does not', infDomain: () => 'your own domain does not take Infinity off you any more when it closes',
+  infStuck: (v) => `a skill or spell that Infinity stops is not ready again until ${v} turns later than usual (the plain Attack aside)`, infPress: (v) => `at the start of each of your turns, while Infinity is on, every foe beside you takes arcane damage, ${pc(v)} of your highest power, and is thrown back ${INF.throw} cells`,
+  infSave: () => 'once in each battle, an attack that would kill you while Infinity is off does nothing, because Infinity comes back on at that moment (unless it goes straight through)',
   infOthers: () => 'something that removes or steals only one buff takes another buff of yours while you have one, and Infinity only when you have no other', infSoon: () => 'once something has taken Infinity off you, it is off only for the rest of that round, and not for all of the next one too',
 });
 ART_TEXT.coreMp = () => 'your core\'s extra turns are paid in MP, not HP';
@@ -150,6 +152,7 @@ export function costOf(A) {
 const cdOf = (v, A) => (A.uses ? 0 : v < 4.5 ? 1 : v < 9 ? 2 : v < 15 ? 3 : v < 24 ? 4 : v < 34 ? 5 : 6);
 
 // ---------------- The words ----------------
+const UNTIL = (n) => (n === 1 ? 'Until the end of your next turn' : `For ${n} turns`); // (what he does with Infinity: data/infinity.js)
 const TURNS = (n) => (n >= 90 ? 'for the rest of the battle' : `for ${n} turn${n === 1 ? '' : 's'}`);
 // what a debuff is called, and what it does to them: [the doing of it (#: to whom), what it means]
 // what a summon is called, one or many: 'a wolf', '3 lizardmen', 'Old Grey Mother'
@@ -249,12 +252,14 @@ export function skillLines(A, N = null) {
   if (A.dispel) out.push(`Strips every buff from ${them()}${A.power && A.kind !== 'heal' ? ' before the damage is worked out' : ''}.`);
   const spot = A.kind === 'buff' && A.target === 'cell', own1 = A.kind === 'heal' && A.target === 'self';
   if (A.target === 'ally' || own1 || spot) { // (told together: all that lasts as long, in one sentence)
-    const T = {}; for (const [id, , t, v] of A.status || []) if (id !== 'guarded') (T[t] ||= []).push([id, v]);
+    const T = {}; for (const [id, , t, v] of A.status || []) if (id !== 'guarded' && !INF_SAY[id]) (T[t] ||= []).push([id, v]);
     for (const [t, l] of Object.entries(T)) { out.push(`${spot ? `A friend standing on that spot ${doing('one', l, N)}` : own1 ? `${A.aoe ? 'All of you' : 'You'} ${doing(A.aoe ? 'many' : 'you', l, N)}` : A.kind === 'buff' && !told ? `A friend ${n > 1 ? `up to ${n} cells away` : 'beside you'} ${doing('one', l, N)}` : `They ${doing('many', l, N)}`} ${TURNS(+t)}.`); told = true; }
     const g = (A.status || []).find(([id]) => id === 'guarded'); if (g) { const s = GUARDED(told ? 'that friend' : `a friend ${n > 1 ? `up to ${n} cells away` : 'beside you'}`, g[2]); out.push(`${s[0].toUpperCase()}${s.slice(1)}.`); told = true; }
+    for (const [id, , t] of A.status || []) if (INF_SAY[id]) { out.push(INF_SAY[id](UNTIL(t), told ? 'that friend' : `a friend ${n > 1 ? `up to ${n} cells away` : 'beside you'}`)); told = true; }
   } else for (const [id, ch, t, v] of A.status || []) {
     const odds = ch >= 1 ? '' : `${pc(ch)} chance to `, w = ILL[id], it = bare && !told ? who : 'them', up = (t) => t[0].toUpperCase() + t.slice(1);
     told = true;
+    if (INF_SAY[id]) { out.push(INF_SAY[id](UNTIL(t), it)); continue; }
     if (w) out.push(up(`${odds}${w[0].replace('#', it)} ${TURNS(t)} (${w[1]}).`));
     else if (CUT[id]) out.push(up(`${odds}${CUT[id](it, typeof v === 'number' ? v : VAL[id])} ${TURNS(t)}.`));
     else out.push(up(`${odds}leave ${it} with ${say(id, v, N)} ${TURNS(t)}.`));
@@ -264,16 +269,17 @@ export function skillLines(A, N = null) {
   for (const [id, , t, v] of A.selfStatus || []) if (id !== 'guarded' && id !== 'taunt' && !INF_SAY[id]) (byT[t] ||= []).push([id, v]);
   const side = A.everyone ? 'Everyone on your side' : `You and every friend within ${A.aoe} cell${A.aoe > 1 ? 's' : ''}`;
   for (const [i, [t, l]] of Object.entries(byT).entries()) out.push(`${i ? (A.allies ? 'All of you also' : 'You also') : A.allies ? side : 'You'} ${doing(!A.allies ? 'you' : A.everyone && !i ? 'one' : 'many', l, N)} ${TURNS(+t)}.`.replace(/ also (are|cannot be) /, ' $1 also '));
-  for (const [id, , t] of A.selfStatus || []) if (INF_SAY[id]) out.push(INF_SAY[id](`${TURNS(t)[0].toUpperCase()}${TURNS(t).slice(1)}`));
+  for (const [id, , t] of A.selfStatus || []) if (INF_SAY[id]) out.push(INF_SAY[id](UNTIL(t)));
   const tn = (A.selfStatus || []).find(([id]) => id === 'taunt'); if (tn) out.push(`Every foe within ${CALL_OUT} cells of you must attack you ${TURNS(tn[2])} (Taunt).`);
   const gd = A.allies && (A.selfStatus || []).find(([id]) => id === 'guarded');
   if (gd) out.push(Object.keys(byT).length ? GUARDS(gd[2]) : GUARDS(gd[2]).replace('protect them', `protect ${A.everyone ? 'your whole side' : `every friend within ${A.aoe} cell${A.aoe > 1 ? 's' : ''}`}`));
   let said = lines.some(([t]) => t.includes(HIGHEST));
   const foes = A.kind === 'heal' ? (A.target === 'self' ? 'near' : 'mend') : ['buff', 'summon'].includes(A.kind) ? 'near' : A.aoe || A.cone || A.line || A.everyone || A.bounce ? 'area' : ''; // (whom 'the foe' means: data/knacks.js)
+  if (A.blink) out.push(`Move at once to a free cell up to ${A.blink} away.`); if (A.brings) out.push('If your Infinity is on, every friend beside you comes along.'); // (what else it does, it does once you are there)
   for (const K of A.kn || []) { const t = knackText(K, false, foes, A.kind === 'heal'); out.push(t.includes(HIGHEST) ? t : said ? t.replace(/your highest power/g, 'that power') : named(t)); said ||= t.includes('your highest power'); }
   if (A.cleanse) out.push(A.cleanse === 'all' || A.cleanse.length > 6 ? 'Every debuff is lifted.' : 'Poison, burns, bleeding, blindness and festering are cured.');
   if (A.again) out.push(`${A.kind === 'buff' && !told ? `A friend ${n > 1 ? `up to ${n} cells away` : 'beside you'} takes` : 'They take'} another turn at once.`); if (A.ground) out.push(`Leaves ${({ fire: 'fire', brambles: 'brambles', smoke: 'smoke', holy: 'holy ground', unholy: 'defiled ground', spirit: 'a spirit circle', bones: 'a wall of bones' })[A.ground[0]]} ${A.power || A.target !== 'cell' ? 'there' : `on a spot up to ${n} cells away`} ${TURNS(A.ground[1])} (${SPOIL[A.ground[0]]}).`);
-  if (A.blink) out.push(`Move at once to a free cell up to ${A.blink} away.`); if (A.reveal) out.push('Reveals the hidden foes near you.'); if (A.draw) out.push(`You draw ${A.draw > 1 ? `${A.draw} cards` : 'a card'}.`); if (A.quick) out.push('It does not use up your action.'); if (A.still) out.push('You can use it only before you move.'); if (A.uses) out.push(A.uses > 1 ? `${A.uses} times a battle.` : 'Once a battle.');
+  if (A.needsInf) out.push('You can use it only while Infinity is on.'); if (A.reveal) out.push('Reveals the hidden foes near you.'); if (A.draw) out.push(`You draw ${A.draw > 1 ? `${A.draw} cards` : 'a card'}.`); if (A.quick) out.push('It does not use up your action.'); if (A.still) out.push('You can use it only before you move.'); if (A.uses) out.push(A.uses > 1 ? `${A.uses} times a battle.` : 'Once a battle.');
   return lines;
 }
 
@@ -339,6 +345,7 @@ export function readSkill(line, o = {}) {
     else if ((t = w.match(/^cd(\d+)$/))) cd = +t[1];
     else if (w === 'behind') { A.teleportBehind = true; if (A.range === 1) A.range = 5; }
     else if (['sure', 'quick', 'still', 'dispel', 'reveal', 'again', 'burst', 'steal', 'everyone'].includes(w)) A[w] = true;
+    else if (w === 'brings') A.brings = true;
     else if (w === 'gathers') A.gathers = 0.1; // (Infinity's: rpg/infinity.js)
     else if (w === 'cleanse') A.cleanse = ['poison', 'fester', 'burn', 'bleed', 'blind'];
     else if (w === 'cleanall') A.cleanse = ALL_ILLS;
@@ -357,6 +364,7 @@ export function readSkill(line, o = {}) {
   if (A.later) { A.aoe ||= 1; if (A.target === 'enemy') A.target = 'cell'; } // drawn on the ground, foe there or not
   if (A.everyone) { A.target = 'self'; A.aoe = 9; delete A.range; } // (combat.js within: the whole field; 9 is how big it looks)
   if (A.teleportBehind && !A.power) A.kind = 'utility';
+  if (A.kind === 'buff' && !A.kn && (A.selfStatus || A.status)?.every(([st]) => INF_SAY[st])) A.needsInf = true; // (nothing without it: combat.js canUse)
   if (k === 'h' && A.revive) A.power = undefined;
   if (A.stat && !['arcane', 'necro', 'nature', 'divine', 'song', 'spirit', 'trick'].includes(school)) A.best = true; // worked with whatever they are best at (rpg/arts.js arBest)
   if (A.power && A.kind !== 'heal') for (const K of A.kn || []) for (const D of K.do) if (D.e === 'strip' || D.e === 'rob') D.b = 1; // (before the damage: rpg/knacks.js knFirst, and the card says so)

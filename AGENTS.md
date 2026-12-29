@@ -127,6 +127,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Affixes on every instrument; Rimuru as a slime on the stairs (#474).** The owner: "yes, let the smith put affixes on all instruments. also my friend said that there might be a bug with walking up the stairs when playing as rimuru".
+  **Instruments:** `forgeableBase` no longer turns an instrument away, so all 19 take every weapon affix, by rarity as other pieces (2, 3, 4 or 5 places), each counted twice (they are two-handed). Auto-equip counts them. A plain instrument stays weak to
+  strike with (the owner's rule); an affix may change that. VERSION is onw-coop-32.
+  **Stairs:** walking was never different for him (js/game/physics.js moves one same narrow box for everybody). His slime body is a metre across and was drawn upright on that box, so on a stair half of it stood inside the steps and the banister went
+  through his side, and against a wall or in a doorway his side was in the wood. js/game/gelfit.js `fitGel(world, model, pos, dt, off)` runs after `animate` wherever a model walks the world (game.js, entities.js, coop.js): on a stair he
+  lies along the steps, and he slides over and squeezes into whatever room there is beside him (walls, banisters, furniture). Only the drawing changes. His cubes were also 4 cm off his own middle (js/render/models.js `tempestGel`).
+  tests/stairs.test.mjs measures his drawn body all the way up and down a flight. Long beasts (Hamsuke, dragons) still stand level on a stair.
 - **No Bard locks; a succubus's cards say what her Sleep and Charm do (#473).** The owner: "yes, fix those succubus cards. also remove all bard locks. anyone can wear bard equipment. and any character with bard class can wear any other
   equipment. no more bard locks from anything". Gone from js/rpg/character.js: `bardRefuses`, `BARD_ONLY`, `bardMisfits`, `bardStrip`, `bardFree` (and `bardGear`, `raisesPresence` from js/data/items.js), with the question and the stripping
   at a first Bard level (ui.js `takeLevel`), the stripping of house teams' Bards (pghouse.js), the gear a race's kit lost (kits.js `startingKit`), and the item window's "Bard's gear" rows. `startingArms` offers a Bard the six plain weapons
@@ -2696,7 +2703,7 @@ Done, and deployed:
     off-hand), `dtype 'blunt'`, melee range 1, weak on purpose (owner's only balance request: every instrument's
     average damage stays below a wooden club's 3-6; no def/eva/acc/crit). Ranged ones, `SONG = { ranged, range 3,
     dtype 'sonic' }`: lyre (3), travelling_harp and starstrung_harp (4), thunderskin_drum (3). Everything else is
-    swung or beaten. Tempering works (`lute+N`); `items.js forgeableBase` refuses affixes on instruments. Clothes
+    swung or beaten. Tempering works (`lute+N`); since #474 affixes go into instruments as into any weapon (`items.js forgeableBase`), twice over (`affixTimes`). Clothes
     and trinkets are light on purpose: def ≤ 4, mdef ≤ 3, eva ≤ 2, no acc/crit; the test pins this.
   - Owner: "bard weapon damage should be based on cha". `derived`: `w.instrument` makes `statMod` the Charisma modifier
     (so `atkFlat` and `patk`; accuracy stays Dexterity), `itemStats` says "Damage uses Charisma". It goes by the

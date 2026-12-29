@@ -16,6 +16,8 @@ import { startingKit } from '../js/data/kits.js';
 import { TRAITS, encoreCut, HARMONY } from '../js/rpg/traits.js';
 import { legendOf } from '../js/data/legends.js';
 import * as AG from '../js/rpg/autogear.js';
+import * as FG from '../js/rpg/forge.js';
+import { AFFIXES, affixFits, essenceId, forgeId } from '../js/data/affixes.js';
 
 const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 const bard = (lvl = 1) => {
@@ -82,9 +84,31 @@ test('instruments are two-handed weapons, weak to strike with; the unwieldy ones
   assert.deepEqual(ranged, ['lyre', 'starstrung_harp', 'thunderskin_drum', 'travelling_harp']);
   for (const id of ranged) assert.equal(ITEMS[id].weapon.dtype, 'sonic', `${id} strikes with sound`);
   for (const id of ['lute', 'tavern_fiddle', 'silver_flute', 'shepherd_pipes', 'tambourine', 'tabor', 'swansong_lute']) assert.ok(!ITEMS[id].weapon.ranged && ITEMS[id].weapon.range === 1, `${id} is swung or beaten`);
-  // the smith tempers them as any weapon, but works no affixes into them
+  // the smith tempers them as any weapon
   assert.deepEqual(ITEMS['lute+2'].dmg, [3, 5]);
-  assert.ok(!forgeableBase(ITEMS.lute));
+});
+
+test('the smith works affixes into every instrument, each counted twice, and it stays the instrument it was (#474)', () => {
+  const fits = Object.keys(AFFIXES).filter((k) => affixFits(k, 'weapon', 'weapon'));
+  const all = Object.values(ITEMS).filter((it) => it.instrument && !it.plain && !it.temper);
+  assert.ok(all.length >= 19);
+  for (const it of all) {
+    assert.ok(forgeableBase(it), it.id);
+    for (const k of fits) {
+      const plan = FG.infusePlan(it.id, essenceId(k, 16), k), t = ITEMS[plan.to];
+      assert.ok(t, `${it.id} takes ${k}: ${plan.why || ''}`);
+      assert.ok(t.instrument && t.weapon.two && t.trait === it.trait && t.bard === it.bard, `${plan.to} is still ${it.name}`);
+      assert.ok(!FG.purgePlan(plan.to, k).why, `${plan.to}: it can be drawn out again`);
+    }
+    assert.equal(ITEMS[forgeId(it.id, { commanding: 16 })].pres, (it.pres || 0) + 20, `${it.id}: Commanding V, twice over`);
+  }
+  assert.deepEqual(ITEMS['lute~cruel16'].dmg, [11, 13]);
+  assert.equal(FG.slotsOf('lute'), 2); assert.equal(FG.slotsOf('choir_of_world'), 5);
+  // and auto-equip gives a Bard the better of two
+  const c = bard(20), inv = wear(c, 'tabor');
+  CH.invAdd(inv, 'tabor~commanding8', 1);
+  AG.applyEquip(AG.planEquip([c], inv, AG.autoCfg({})), inv);
+  assert.equal(c.equip.main, 'tabor~commanding8');
 });
 
 test('a Bard\'s clothes are worn for Presence, not protection: below the plain armour of their level', () => {

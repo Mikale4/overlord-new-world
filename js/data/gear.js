@@ -229,7 +229,7 @@ export function defineGear(add, W) {
   // stay low: a little below the plain clothes of the same level.
   // Instruments are a Bard's weapons, always two-handed, struck with Charisma (character.js derived), and weak to strike with: a little better each tier, and even
   // the best of them, untempered, does less than a plain wooden club (3-6). Tempering at a smith adds its little, as to
-  // any weapon; affixes are not worked into them (items.js forgeableBase). Each family has its own battle trait (rpg/traits.js): strings Encore (a song back a turn
+  // any weapon, and so do affixes, which count twice on them as on every two-handed weapon (#474). Each family has its own battle trait (rpg/traits.js): strings Encore (a song back a turn
   // sooner), pipes and flutes Carrying Note (an aimed song reaches a cell further), drums Resonance (a song's ills on
   // a foe last a turn longer), harps Harmony (healing songs and song regeneration 30% stronger); none of them touches
   // sleep, charm, stun or fear. Where each is found: data/treasure.js (the Golden Pavilion in E-Rantel keeps a

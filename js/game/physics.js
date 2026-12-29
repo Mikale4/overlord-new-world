@@ -14,7 +14,7 @@ const fillAt = (world, x, y, z) => (world.fill ? world.fill(x, y, z) : 1);
 // a slope. While you are on one, what is ahead of you and no higher than its head (the boards under the next stair, the
 // floor the flight comes up to) is not in your way: the flight goes up over it.
 // The stair the middle of a body at (x, y, z) is over, as [its way up, its cell's y], or null.
-function onStair(world, x, y, z) {
+export function onStair(world, x, y, z) {
   const cx = Math.floor(x), cz = Math.floor(z), cy = Math.floor(y + 1e-3);
   for (const yy of [cy, cy - 1]) { const r = STAIR[world.getBlock(cx, yy, cz)]; if (r >= 0) return [r, yy]; }
   return null;

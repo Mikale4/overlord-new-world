@@ -13,6 +13,8 @@ const { World } = await import('../js/world/world.js');
 const { STAIR, DIRS, SIDE, stairRise, stairTo, railed, throughRail } = await import('../js/world/stairs.js');
 const { moveBody, findPath } = await import('../js/game/physics.js');
 const { cityGenerator } = await import('../js/world/cities.js');
+const { presetModel, animate } = await import('../js/render/models.js');
+const { fitGel } = await import('../js/game/gelfit.js');
 
 // paint a building into a map of its own, at the origin
 function painted(o) {
@@ -150,6 +152,47 @@ test('up and down the stairs of houses in E-Rantel, smoothly, and no way through
     }
   }
   assert.fail('neither house has a banister on an open side');
+});
+
+test('Rimuru as a slime goes up and down a stair on its steps, not through them, and inside its wall and banister (#474)', () => {
+  const world = new World({}), m = world.plan.buildings.er_forsale_a, b = m.bbox;
+  const [f] = flights(world, [b[0], m.oy, b[2]], [b[3], m.oy + 4, b[5]]).filter((q) => q.y === m.oy + 1), [dx, dz] = DIRS[f.r], [sx, sz] = SIDE[f.r];
+  // how far his body, as it is drawn, reaches past the sides of the flight and down into the steps
+  const worst = (fit, back, side) => {
+    const gel = presetModel('rimuru'), body = { pos: { x: f.x + 0.5 - dx + sx * side, y: f.y, z: f.z + 0.5 - dz + sz * side }, vel: { x: 0, y: 0, z: 0 }, onGround: true }, w = { side: 0, sunk: 0, n: 0 };
+    if (back) { body.pos.x += dx * (f.n + 0.6); body.pos.z += dz * (f.n + 0.6); body.pos.y += f.n; }
+    const s = back ? -1 : 1, v = gel.position.clone();
+    for (let i = 0; i < 150; i++) {
+      moveBody(world, body, { x: dx * 2.6 * s, z: dz * 2.6 * s }, 1 / 60);
+      gel.position.set(body.pos.x, body.pos.y, body.pos.z); gel.rotation.y = Math.atan2(dx * s, dz * s);
+      animate(gel, 1 / 60, 'walk'); if (fit) fitGel(world, gel, body.pos, 1 / 60);
+      const t = (body.pos.x - f.x - 0.5) * dx + (body.pos.z - f.z - 0.5) * dz;
+      if (i < 12 || i % 6 || t < -0.4 || t > f.n - 1.1) continue; // (on the flight itself)
+      gel.updateMatrixWorld(true); w.n++;
+      gel.traverse((o) => {
+        if (!o.isMesh || o === gel.userData.shadow) return;
+        const p = o.geometry.attributes.position;
+        for (let k = 0; k < p.count; k += 7) {
+          v.fromBufferAttribute(p, k).applyMatrix4(o.matrixWorld);
+          const out = Math.abs((v.x - f.x - 0.5) * sx + (v.z - f.z - 0.5) * sz) - 0.5, a = (v.x - f.x - 0.5) * dx + (v.z - f.z - 0.5) * dz + 0.5;
+          w.side = Math.max(w.side, out); w.sunk = Math.max(w.sunk, f.y + Math.min(f.n, a) - v.y);
+        }
+      });
+    }
+    return w;
+  };
+  const was = worst(false, false, 0);
+  assert.ok(was.n > 5 && was.sunk > 0.4 && was.side > 0.02, `upright, he stood in them: ${JSON.stringify(was)}`);
+  for (const back of [false, true]) for (const side of [0, 0.18, -0.18]) {
+    const w = worst(true, back, side);
+    assert.ok(w.n > 5 && w.sunk < 0.05 && w.side < 0.005, `${back ? 'down' : 'up'} ${side}: ${JSON.stringify(w)}`);
+  }
+  // off the stair he sits level again; and nobody else's body is touched
+  const gel = presetModel('rimuru'), someone = presetModel('gazef'), in_ = { x: m.inside.x + 0.5, y: m.inside.y, z: m.inside.z + 0.5 };
+  for (let i = 0; i < 60; i++) { animate(gel, 1 / 60, 'idle'); fitGel(world, gel, in_, 1 / 60); }
+  assert.ok(Math.abs(gel.userData.rig.body.quaternion.w - 1) < 1e-6, 'level on a floor');
+  const before = JSON.stringify(someone.userData.rig.body.matrix.toArray()); fitGel(world, someone, { x: f.x + 0.5, y: f.y + 0.6, z: f.z + 0.5 }, 1 / 60);
+  assert.equal(JSON.stringify(someone.userData.rig.body.matrix.toArray()), before); assert.equal(someone.userData.rig.fit, undefined);
 });
 
 test('no house anywhere has steps of whole blocks: every flight in the cities is a stair with somewhere to go', () => {

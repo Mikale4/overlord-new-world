@@ -15,6 +15,7 @@ import { THREE } from '../render/renderer.js';
 import { humanoid, randomLook, presetModel, animate, playAction, disposeModel } from '../render/models.js';
 import { SIG_OPTS, sigOf, weaponAffinities, weaponTier } from '../render/signature.js';
 import { moveBody, findPath } from './physics.js';
+import { fitGel } from './gelfit.js';
 import { openFloor, floorAt, takeSpots, squeeze, wayThrough } from './ways.js';
 import { scheduleFor, resolveAnchor, sleepPlaces, seatAt, clerkName, spreadOut, tooBig, NO_DOOR } from '../sim/npcs.js';
 import { biz, clerkOnDuty } from '../rpg/careers.js';
@@ -1305,7 +1306,7 @@ export class Entities {
       if(e.npcId==='rimuru') this.drawHunt(e,dt,dist<Q.animPeople);
       if (m.userData.shadow) m.userData.shadow.visible = dist < Q.shadows;
       const far = setFar(m, dist > Q.lod && e.kind !== 'comp' && (dist > Q.lod2 ? 2 : true));
-      if (!far && dist < Q.animPeople) animate(m, dt, e.doze && e.state === 'sleep' ? 'doze' : e.state);
+      if (!far && dist < Q.animPeople) { animate(m, dt, e.doze && e.state === 'sleep' ? 'doze' : e.state); fitGel(this.g.world, m, e.body.pos, dt); }
     }
   }
 

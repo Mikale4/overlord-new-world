@@ -1232,8 +1232,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     songs and Presence, not for fighting or standing in the line:
     - **Instruments are two-handed weapons**, so no shield and no second weapon beside one. They are **weak to
       strike with**: even the best, untempered, does less than a plain wooden club, and none gives defence,
-      evasion, accuracy or critical hits. The smith can still temper them (+1 to +5 damage) like any weapon,
-      but works no affixes into them. What an instrument is for is its Presence and its battle trait, which
+      evasion, accuracy or critical hits. The smith tempers them (+1 to +5 damage) and works affixes into them like
+      any weapon, and as they take both hands each affix counts twice. What an instrument is for is its Presence and its battle trait, which
       helps a Bard's songs. **Their damage comes from Charisma**, melee or ranged, whoever holds one, and so
       does how well weapon techniques take hold with one in hand; Dexterity still aims them:
       - **strings** (lute, tavern fiddle, fine lute, Wayfarer's Cittern, Moonwood Lute, Swansong Lute) bring
@@ -1809,7 +1809,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   with the railings"; `js/world/stairs.js`): treads a quarter of a metre high, a boarded side, a banister with a
   handrail, posts and balusters along the open side, and a balustrade round the opening upstairs. In houses of wood
   they are wood, in houses with a stone floor they are stone with an iron rail. You and everyone else walk up and down
-  them as on a slope, and nobody walks through or over a banister. The lamp of the room below hangs under the ceiling.
+  them as on a slope, and nobody walks through or over a banister. Rimuru as a slime lies along the steps and squeezes
+  in between the wall and the banister, as he does between beds, tables and doorposts. The lamp of the room below hangs under the ceiling.
   The other stairs of the world have the same treads: the way down to a guild's undercroft, the crypts and hideouts,
   the steps of the throne rooms, the aisles and gates of the arenas, the watchtower on your land, the rift in the
   dwarves' city, the great wall of the Holy Kingdom and the winding stair of the Academy's tower.
@@ -1919,8 +1920,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     temper to +3 at a smith: the story's own (the Floor Guardians' arms and armour, the Kingdom's treasures, the Guild
     Ring), World Items and cursed pieces, and rings, amulets and cloaks as well as arms and armour (a ring or cloak tempered gains +1 Defence a level). It stays what it is: the Guild Ring still
     takes you to the Tomb, Ginnungagap still opens its rift, Longinus still counts its one charge. Its smith's labour
-    is set by its level (most of them are beyond price). Below Legendary, the story's own gear, cursed pieces and
-    instruments take no affixes, as before. One-of-a-kind pieces are never distilled, welded or folded away.
+    is set by its level (most of them are beyond price). Below Legendary, the story's own gear and cursed pieces
+    take no affixes, as before. One-of-a-kind pieces are never distilled, welded or folded away.
   - **On a two-handed weapon every affix and every resonance counts twice** (data/twohands.js `affixTimes`), at the same
     price and in the same number of places: it takes the slot a shield or a second weapon would have had, and that
     piece's affixes with it. Every two-handed weapon has this, muskets and rifles included.

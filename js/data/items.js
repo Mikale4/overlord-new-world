@@ -39,8 +39,8 @@ export const rootOf = (id) => forgeParts(id || '').plain;
 export const canTemper = (id) => { const b = resolve(baseOf(id)); return temperable(b) && !sealed(b) && temperOf(id) < MAX_TEMPER; };
 export const canRune = (id) => { const b = resolve(baseOf(id)); return TEMPERABLE.has(b?.type) && !b.canon && !b.worldItem && temperOf(id) === MAX_TEMPER; };
 // A plain piece that affixes can be worked into: any Legendary or World piece; below that, equipment that is not the
-// story's own, nor cursed, nor a World Item, nor an instrument (a Bard's, weak to strike with by design).
-export const forgeableBase = (p) => !!p && !!groupOf(p) && (HIGH_RARITY.has(p.rarity) || (!p.instrument && !p.canon && !p.worldItem && !p.cursed)) && !p.forged && !p.temper && !p.essence && (FORGE_SLOTS[p.rarity || 'common'] || 0) > 0;
+// story's own, nor cursed, nor a World Item. Instruments take them like any other weapon (#474).
+export const forgeableBase = (p) => !!p && !!groupOf(p) && (HIGH_RARITY.has(p.rarity) || (!p.canon && !p.worldItem && !p.cursed)) && !p.forged && !p.temper && !p.essence && (FORGE_SLOTS[p.rarity || 'common'] || 0) > 0;
 function tempered(b, n) {
   const base = b.id, rune = n === RUNE_TEMPER;
   const t = { ...b, id: `${base}+${n}`, name: rune ? `Rune-carved ${b.name} +${MAX_TEMPER}` : `${b.name} +${n}`, base, temper: n, value: Math.round(b.value * (1 + 0.5 * n) * (rune ? 1.5 : 1)) };

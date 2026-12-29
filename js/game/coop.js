@@ -37,6 +37,7 @@ import { THREE } from '../render/renderer.js';
 import { modelForChar, lookForChar } from './entities.js';
 import { outAsDragon } from '../rpg/wyrmform.js';
 import { animate, disposeModel, presetModel } from '../render/models.js';
+import { fitGel } from './gelfit.js';
 import { SEAT as HR_SEAT, scaleOf as horseScale } from '../rpg/horses.js';
 import { keyFor } from './account.js';
 import { ownedFlags } from '../rpg/owned.js';
@@ -898,7 +899,7 @@ export class Coop {
     M.visible = true;
     const seat = this.drawHorse(R, dt, here);
     M.position.set(at.x, at.y + seat, at.z);
-    animate(M, dt, a.s || 'idle');
+    animate(M, dt, a.s || 'idle'); fitGel(this.g.world, M, at, dt, !!seat);
     return true;
   }
   // The names over other players' heads.

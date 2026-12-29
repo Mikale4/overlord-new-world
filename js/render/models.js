@@ -2116,7 +2116,9 @@ function tempestGel() {
     eyes.add(eye);
   }
   eyes.position.y=.22;
-  body.add(eyes); root.add(body); addShadow(root,.48);
+  body.add(eyes);
+  for(const o of body.children){ o.position.x-=.041; o.position.z-=.041; } // (his cubes run from one side of the middle: over it, so he stands on his own spot)
+  root.add(body); addShadow(root,.48);
   Object.assign(root.userData,{rig:{kind:'gel',body,eyes},height:.66,mat,farMats:[core]});
   return root;
 }

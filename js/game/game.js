@@ -12,6 +12,7 @@ import { VFX } from '../render/vfx.js';
 import { WARP, warpShape, warpOutFx, warpInFx, WARP_OUT, WARP_GAP, WARP_IN } from '../render/warp.js';
 import { Input } from './input.js';
 import { moveBody, bodyFits } from './physics.js';
+import { fitGel } from './gelfit.js';
 import { worldLook, Entities, modelForChar, lookForChar, GUARD_ROLES, GUARD_RANGE } from './entities.js';
 import { outAsDragon, canWearDragon, DRAGON_PACE } from '../rpg/wyrmform.js';
 import { BattleView } from './battleview.js';
@@ -1246,7 +1247,7 @@ export class Game {
     // in the saddle: sat on the horse's back, rising and falling with its stride
     if (this.riding) P.model.position.y += HR.seatOf(S.horse) + (this.entities.horse?.model.userData.rig?.body.position.y || 0);
     P.model.rotation.y = P.yaw;
-    animate(P.model, dt, P.state);
+    animate(P.model, dt, P.state); fitGel(this.world, P.model, pos, dt, !!this.riding || !!aboard);
 
     // Time flows while exploring
     // (in a co-op world the clock never stops: not for menus, conversations or anything else: docs/ONLINE.md)
@@ -1304,7 +1305,7 @@ export class Game {
     cs.update(dt, this.r.camera);
     P.model.position.set(P.body.pos.x, P.body.pos.y, P.body.pos.z);
     P.model.rotation.y = P.yaw; P.model.visible = true;
-    animate(P.model, dt, P.state);
+    animate(P.model, dt, P.state); fitGel(this.world, P.model, P.body.pos, dt);
     this.entities.update(dt);
     this.envUpdate(dt);
     // the lights go down when it says so (the master of the Tomb rising), and come back up

@@ -50,8 +50,8 @@ export const CATALYSTS = {
 };
 
 export const plainOf = (id) => forgeParts(id).plain;
-// Can affixes be worked into this piece? (any Legendary or World piece; below that, not the story's own pieces, cursed
-// ones or instruments)
+// Can affixes be worked into this piece? (any Legendary or World piece; below that, not the story's own pieces or
+// cursed ones)
 export const forgeable = (id) => !!ITEMS[id] && forgeableBase(ITEMS[plainOf(id)]);
 // One of a kind: the story's own pieces, World Items, cursed pieces and anyone's signature gear are never welded or
 // folded away into a common piece, though affixes can be worked into them.
@@ -154,7 +154,7 @@ export function labourOf(plan) {
 // Pour k from feeder into host. opts.drop: the affix to burn away when the piece has no room left.
 // Returns { why } when it can't, { full, choices } when it needs a drop, or the plan.
 export function infusePlan(hostId, feederId, k, opts = {}) {
-  if (!forgeable(hostId)) return { why: 'Nothing can be worked into that piece (below Legendary, the story\'s own gear, cursed pieces and instruments are as they are).' };
+  if (!forgeable(hostId)) return { why: 'Nothing can be worked into that piece (below Legendary, the story\'s own gear and cursed pieces are as they are).' };
   const P = forgeParts(hostId), plain = ITEMS[P.plain], grp = groupOf(plain), A = AFFIXES[k];
   if (!A) return { why: 'No such essence.' };
   if (!affixFits(k, grp, plain.type)) return { why: `${A.name} does not take to ${plain.type === 'weapon' ? 'a weapon' : grp === 'trinket' ? 'a trinket' : A.slots ? 'anything but boots' : 'armour'}.` };

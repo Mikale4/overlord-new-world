@@ -243,7 +243,7 @@ export function skillLines(A, N = null) {
   if (A.lowHp) out.push(`Deals ${A.lowHp.mul} times the damage to a foe under ${pc(A.lowHp.under)} health.`); if (A.execute) out.push(`A foe left under ${pc(A.execute)} health dies outright (never a boss).`);
   if (A.perIll) out.push(`+${pc(A.perIll)} damage for each debuff on them.`); if (A.burst) out.push('Their poison, burns and bleeding do all the damage they have left at once.');
   if (A.bounce) out.push(`Leaps on to ${A.bounce} more foe${A.bounce > 1 ? 's' : ''} nearby.`); if (A.push) out.push(`Throws them back ${A.push} cell${A.push > 1 ? 's' : ''}.`); if (A.pull) out.push(`Drags them ${A.pull} cell${A.pull > 1 ? 's' : ''} toward you.`);
-  if (A.lifesteal) out.push(`Heals you by ${pc(A.lifesteal)} of the damage.`); if (A.mpSteal) out.push(`Takes MP from them, ${pc(A.mpSteal)} of the damage.`);
+  if (A.lifesteal) out.push(`Heals you by ${pc(A.lifesteal)} of the damage.`); if (A.mpSteal) out.push(`Drains MP from them equal to ${pc(A.mpSteal)} of the damage dealt, and you get that MP.`);
   // ills on the foe
   const bare = !A.power || A.kind === 'heal';
   let told = false;

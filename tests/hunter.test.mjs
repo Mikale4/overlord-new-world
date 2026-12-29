@@ -113,6 +113,15 @@ test('killed, he is back within three days where he fell, and the flag of his de
   assert.ok(HU.isFoe(S, n), 'and he has not forgotten');
 });
 
+test('he gets up in the hour he is due, even when the hour comes round a few seconds before the time in his grave (#476)', () => {
+  const g = makeGame({ hellsing: true }), S = g.S, n = him(g), G = { S, rumor() {}, locationCleared() {} };
+  const due = Math.floor(S.t / HOUR) * HOUR + 5 * HOUR, hourAt = (t) => { S.t = t; HS.hellsingHour(G, Math.floor(t / HOUR) % 24); };
+  n.away = true; n.work = null; n.grave = { back: due + 40, x: 507, z: 393, place: 'erantel', why: 'red_lady' };
+  hourAt(due - HOUR + 5); assert.ok(n.grave, 'not an hour early');
+  hourAt(due + 5); assert.ok(!n.grave && !n.away && n.alive, 'up in his own hour'); assert.deepEqual([n.route.x, n.route.z], [507, 393]);
+  for (let h = 1; h <= 3; h++) { hourAt(due + h * HOUR + 5); assert.deepEqual([n.route.x, n.route.z], [507, 393], `still where he fell ${h} hours on`); }
+});
+
 test('talking: he greets each kind of person in his own way, says what he is on, and sells what he carries', () => {
   const first = new Set();
   for (const race of ['human', 'skeleton', 'vampire', 'goblin', 'fallen_angel']) { const g = makeGame({ race }); first.add(talk(g).text); }

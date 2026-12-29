@@ -206,7 +206,8 @@ export function hellsingHour(G, hour, busy = false) {
   const rng = new RNG(hashStr(`hs:${S.created ?? S.seed ?? 0}:${tick}`));
   // killed by you or by anyone else in a real fight: nothing keeps him either
   if (n.alive === false && !n.grave) { n.deaths = (n.deaths || 0) + 1; n.work = null; n.grave = { back: (n.deathT ?? S.t) + Math.round(rng.next() * 24 + 48) * HOUR, x: n.route.x, z: n.route.z, place: n.place, why: 'killed' }; }
-  if (n.grave) { if (S.t >= n.grave.back) rise(G, n); return; }
+  // (his hour comes round a few seconds early or late: not a whole hour more in the ground for that, #476)
+  if (n.grave) { if (S.t >= n.grave.back - HOUR / 6) rise(G, n); return; }
   if (n.lies && S.t >= n.lies) delete n.lies;
   if (n.away && !n.work) delete n.away; // (nothing should leave him nowhere)
   if (n.inParty || n.guildNPC || n.lairNPC) { n.work = null; return; }

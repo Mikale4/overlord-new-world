@@ -2,8 +2,8 @@
 // (rpg/combat.js), like the race passives (rpg/racial.js): her deck and her hand (u.tk), every play of them, the
 // marks they leave (a top hat, a double, a mask, a card lying face down, the Wonder Garden), and what the battle AI
 // (rpg/battleai.js) makes of each (tkValue). Only one with Magician's Deck (her Magician class) has a deck.
-import { ABILITIES } from '../data/abilities.js';
-import { SUITS, cardName, cardK, court, POKER, WONDERLAND as WL, BLACK_CAT as BC, catMul } from '../data/trick.js';
+import { ABILITIES, STATUS_NAMES } from '../data/abilities.js';
+import { SUITS, cardName, cardK, court, POKER, WONDERLAND as WL, TURNED, BLACK_CAT as BC, catMul } from '../data/trick.js';
 import { PARTNERS, petMul } from '../data/guests.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import { lineLevels } from './tree.js';
@@ -256,10 +256,11 @@ export const Trickery = {
     if (u.tk && !u.stowed) this.tkDraw(u, this.tkHas(u, 'card_sharp') ? 2 : 1);
   },
   // ---------------------------------------------------------------- Wonderland, her domain (Wicked Wonder 5)
-  // tkDom: { uid, side, from, dodge } while the whole field is the Wonder Garden. The owner's rules: every foe is
-  // slowed, and nothing resists or removes it; her friends regenerate and have +20 Evasion; she moves by stepping
-  // through the garden; her attacks may send cards after the foes struck; her Evasion counts for nothing, but once a
-  // round the first blow that would land on her misses. It stands for WL.rounds rounds of the battle (from: the
+  // tkDom: { uid, side, from, dodge, cards } while the whole field is the Wonder Garden. The owner's rules: every foe is
+  // slowed, and nothing resists or removes it; half the debuffs meant for her come out as the opposite buff (tkTurned);
+  // each of her friends holds a card off her deck, another every turn, that goes with their weapon's blows (cards: whose
+  // is which, by uid; tkAllyCard); she moves by stepping through the garden; her attacks may send cards after the foes
+  // struck; her Evasion counts for nothing, but once a round the first blow that would land on her misses. It stands for WL.rounds rounds of the battle (from: the
   // round it opened in) and closes at the start of her first turn after them, and it ends at once if she falls or is stunned, asleep or frozen.
   tkDomSrc() { const D = this.tkDom; return D ? this.units.find((v) => v.uid === D.uid) || null : null; },
   // whether it still stands (ending it if she is down)
@@ -271,6 +272,9 @@ export const Trickery = {
     return false;
   },
   tkDomEnd(text) {
+    const D = this.tkDom, s = D && this.units.find((v) => v.uid === D.uid);
+    if (s?.tk) s.tk.disc.push(...Object.values(D.cards || {})); // (the cards her friends held are hers again)
+    if (s) { (s.cds ||= {}).wonderland = ABILITIES.wonderland.cd; (s.cdFrom ||= {}).wonderland = this.round; } // her wait starts now
     this.tkDom = null;
     for (const v of this.units) if (v.statuses.some((x) => x.dom)) v.statuses = v.statuses.filter((x) => !x.dom);
     this.emit({ type: 'text', text });
@@ -282,13 +286,83 @@ export const Trickery = {
     if (!D || !v.alive || v.stowed || v.prop) return;
     const id = v.uid === D.uid ? 'wland' : v.side === D.side ? 'wgarden' : v.side !== 'neutral' ? 'wslow' : null;
     if (id && !this.has(v, id)) v.statuses.push({ id, turns: 999, dom: true });
+    if (id === 'wgarden') { const c = D.cards?.[v.uid], st = this.stat(v, id); if (c) st.card = cardName(c); else delete st.card; }
   },
   tkDomSlowed(u) {
     const D = this.tkDom;
     return !!D && u.alive && !u.stowed && !u.prop && u.side !== D.side && u.side !== 'neutral' && this.tkDomLive();
   },
   tkDomOwn(t) { return this.tkDom?.uid === t.uid && this.tkDomLive(); },
-  tkDomEva(t) { const D = this.tkDom; return D && t.side === D.side && t.uid !== D.uid && !t.stowed && this.tkDomLive() ? WL.eva : 0; },
+  // A debuff (id) src means for t, half the time in her own Wonderland: it comes out the other way round, as the opposite
+  // buff (data/trick.js TURNED), for as long as it would have lasted, two turns at least. True if it has.
+  tkTurned(src, t, id, turns, value, odds = WL.turn) {
+    const T = TURNED[id];
+    if (!T || !this.tkDom || !src || !t?.alive || !this.hostile(src, t) || !this.tkDomOwn(t) || !this.rng.chance(odds)) return false;
+    this.emit({ type: 'callout', uid: t.uid, label: 'Turned around', text: `${STATUS_NAMES[id] || id} from ${src.name} turns into ${STATUS_NAMES[T[0]] || T[0]} on ${t.name}. (Wonderland)` });
+    this.applyStatus(t, t, T[0], 1, Math.min(9, Math.max(2, turns || 0)), T[1] ?? (Number(value) || 0.25));
+    return true;
+  },
+  // A friend's card, off the top of her deck: dealt when the garden opens, and another at the start of each of their turns
+  tkDomDeal(v) {
+    const D = this.tkDom, s = this.tkDomSrc();
+    if (!D || !s?.tk || v.uid === D.uid || v.side !== D.side || !v.alive || v.stowed || v.prop) return;
+    const c = this.tkPull(s), old = (D.cards ||= {})[v.uid];
+    if (!c) return;
+    if (old) s.tk.disc.push(old);
+    D.cards[v.uid] = c;
+    this.tkDomMark(v);
+    this.emit({ type: 'wcard', deal: true, uid: v.uid, card: cardName(c), suit: c.s, text: `${v.name} holds ${cardName(c)}.` });
+  },
+  // the card u holds as it plays now (null: none): { c, suit, k, n: how much it cuts, strikes, heals or guards for, crt }
+  // (a Joker is a heart to one who is badly hurt, and a spade to anybody else)
+  tkHeld(u) {
+    const D = this.tkDom, c = D?.cards?.[u.uid];
+    if (!c || u.side !== D.side || !u.alive || !this.tkDomLive()) return null;
+    const s = this.tkDomSrc(), k = cardK(c.r), P = s.s.tatk || 0;
+    return { c, s, k, P, suit: c.s === 'J' ? (u.hp < u.maxHp * 0.5 ? 'H' : 'S') : c.s, n: Math.round((WL.cardBase + WL.cardPower * P) * k), crt: court(c) };
+  },
+  // ... and what it does to t as a blow: her Trick power against Magic Defence, as her own cards are
+  tkHeldBlow(H, t) { return this.attackCalc(H.s, t, { ...ABILITIES.wonderland, tk: null, kind: 'spell', target: 'enemy', power: WL.cardPower * H.k, base: WL.cardBase * H.k, aoe: 0, dtype: H.suit === 'C' ? 'blunt' : 'slash' }, false); },
+  // u's weapon has landed on t (combat.js resolveOn, freeStrike, counterBlow...): its card goes with the attack, once for
+  // each foe struck, or once an attack for a heart or a diamond, which are for whoever attacks (#470, the owner: "it won't
+  // heal the enemy when they attack them. It'll heal the user")
+  tkAllyCard(u, t) {
+    if (!this.tkDom?.cards || t === u || !this.hostile(u, t)) return;
+    const H = this.tkHeld(u);
+    if (!H) return;
+    const own = H.suit === 'H' || H.suit === 'D', q = this.ctrQ?.by === u ? this.ctrQ : null, key = own ? 'own' : t.uid;
+    if (q) { if ((q.cards ||= {})[key]) return; q.cards[key] = 1; }
+    if (!own && !t.alive) return;
+    const name = cardName(H.c), say = (text) => this.emit({ type: 'wcard', uid: u.uid, tuid: own ? u.uid : t.uid, card: name, suit: H.suit, text });
+    if (H.suit === 'H') {
+      say(`${name} goes with ${u.name}'s attack, and mends ${u.name}.`);
+      this.heal(u, H.n, H.s);
+      if (H.crt) { u.statuses = u.statuses.filter((x) => !HEART_CLEANSE.includes(x.id)); this.applyStatus(H.s, u, 'regen', 1, 2, 0.05); }
+    } else if (H.suit === 'D') {
+      say(`${name} goes with ${u.name}'s attack, and turns to a sheet of light round ${u.name}.`);
+      this.applyStatus(H.s, u, 'shield', 1, 3, H.n);
+      if (H.crt) this.applyStatus(H.s, u, 'mdef_up', 1, 3, 0.25);
+    } else {
+      const c = this.tkHeldBlow(H, t);
+      say(`${name} goes with ${u.name}'s attack.`);
+      this.damage(t, Math.max(1, Math.round((c.lo + this.rng.float() * (c.hi - c.lo)) * c.mult * this.rng.range(0.9, 1.1))), c.dtype, u, { spell: true, env: true });
+      if (H.suit === 'C' && t.alive && u.alive) this.push(u, t, 1);
+      if (H.crt && t.alive) { if (H.suit === 'C') this.applyStatus(H.s, t, 'stun', 0.5, 1, 0, TRICK_ILL); else this.applyStatus(H.s, t, 'bleed', 1, 3, Math.round(2 + H.c.r * 0.4 + H.P * 0.1), TRICK_ILL); }
+    }
+  },
+  // for Auto (rpg/battleai.js): the harm u's card adds to an attack of its weapon on t that lands, and the good it does u
+  tkHeldHarm(u, t) { const H = this.tkDom?.cards && this.tkHeld(u); if (!H || H.suit === 'H' || H.suit === 'D') return 0; const c = this.tkHeldBlow(H, t); return (c.lo + c.hi) / 2 * c.mult * Math.max(0, t.resist?.[c.dtype] ?? 1); },
+  tkHeldGood(u) { const H = this.tkDom?.cards && this.tkHeld(u); return !H ? 0 : H.suit === 'H' ? Math.min(H.n, u.maxHp - u.hp) * 0.8 : H.suit === 'D' ? Math.max(0, H.n - (this.stat(u, 'shield')?.value || 0)) * 0.4 : 0; },
+  // and for the aim panel (combat.js forecastAs)
+  tkHeldNote(u, t) {
+    const H = this.tkDom?.cards && this.tkHeld(u);
+    if (!H) return '';
+    const name = cardName(H.c);
+    if (H.suit === 'H') return `${name}: heals you ${H.n}`;
+    if (H.suit === 'D') return `${name}: a barrier of ${H.n} for you`;
+    const c = this.tkHeldBlow(H, t), k = c.mult * this.ramp * Math.max(0, t.resist?.[c.dtype] ?? 1);
+    return `${name}: +${Math.max(1, Math.round(c.lo * k * 0.9))} to ${Math.max(1, Math.round(c.hi * k * 1.1))}`;
+  },
   // once a round (from the start of her turn to the start of her next), the first blow that would land on her misses
   tkDomDodge(u, t) {
     const D = this.tkDom;
@@ -304,16 +378,14 @@ export const Trickery = {
     const D = this.tkDom;
     if (u.uid === D.uid) {
       D.dodge = true;
+      (u.cdFrom ||= {}).wonderland = this.round; // (her wait has not begun: it is counted from the end)
       if (this.round - D.from >= WL.rounds) this.tkDomEnd(`The Wonder Garden lifts from the field, and the world is the right size again. (Wonderland ends)`);
       else this.tkDomMark(u);
       return;
     }
     if (u.stowed) return;
     this.tkDomMark(u);
-    if (u.side === D.side && u.hp < u.maxHp && !this.has(u, 'fester')) { // regeneration: festering stops it, as it stops every kind
-      const got = this.heal(u, Math.max(1, Math.round(u.maxHp * WL.regen)), this.tkDomSrc(), true);
-      if (got) this.emit({ type: 'text', uid: u.uid, text: `The Wonder Garden mends ${u.name} (+${got} HP).` });
-    }
+    this.tkDomDeal(u);
   },
   // her move while it stands: any open cell within reach, straight through the garden (combat.js reachable and move)
   tkBlinks(u) { return this.tkDom?.uid === u.uid && !u.stowed && this.tkDomLive(); },
@@ -462,10 +534,11 @@ export const Trickery = {
         if (this.tkDom) this.tkDomEnd('The other garden folds itself up, flower by flower, and is put away.');
         if (this.hsDom) this.hsDomEnd('Flowers come up through the ash, and the red moon turns out to have been painted on. (Purgatory ends)');
         if (this.jjDom) this.jjEnd();
-        this.tkDom = { uid: u.uid, side: u.side, from: this.round, dodge: true };
+        this.tkDom = { uid: u.uid, side: u.side, from: this.round, dodge: true, cards: {} };
         for (const v of this.units) this.tkDomMark(v);
         this.emit({ type: 'phase', dom: 'open', uid: u.uid, title: 'Wonderland', sub: u.name, text: `${u.name} opens Wonderland. The Wonder Garden comes down over the whole field: flowers taller than people, everything the wrong size, and the enemy too slow to catch her.` });
         this.emit({ type: 'ground' });
+        for (const v of this.units) this.tkDomDeal(v);
         return;
       }
       case 'trap': {
@@ -813,7 +886,7 @@ export const Trickery = {
     c.fx = Math.sign(u.x - c.x); c.fz = Math.sign(u.z - c.z);
     this.emit({ type: 'act', uid: c.uid, ability: 'attack', tx: u.x, tz: u.z, tuid: u.uid, anim: 'attack', react: 'counter', text: `The black cat goes for ${u.name}. Nobody comes through that door. (I Sit by That Door)` });
     const back = this.strike(c, u, ABILITIES.attack, 'attack', { physical: true });
-    if (back != null && c.alive && u.alive) this.weaponRiders(c, u);
+    if (back != null && c.alive && u.alive) { this.weaponRiders(c, u); this.tkAllyCard(c, u); }
   },
   // a fed cat's blow has landed: one herring the fewer (combat.js weaponRiders)
   catFed(c) {
@@ -1042,16 +1115,16 @@ export const Trickery = {
         return each * (ab.tk === 'pickup' ? Math.min(8, fs.length * 4) * 0.8 : 2.4) - cost;
       }
       case 'wonder': {
-        // her domain: every foe slowed for 5 rounds past resisting, her friends mended and harder to hit,
-        // and she slips about the field and sends cards after her blows
+        // her domain: every foe slowed for 5 rounds past resisting, a card with every blow of her friends' weapons,
+        // half of what would ail her turned to her good, and she slips about the field and sends cards after her blows
         if (this.tkDom?.side === u.side || (this.hsDom && this.hsDom.side === u.side)) return 0;
         const fs = C.foes.filter((f) => !f.stowed);
         if (!fs.length) return 0;
         const A = { ...ab, tk: null, kind: 'spell', target: 'enemy', power: WL.cardPower, base: WL.cardBase, aoe: 0, dtype: 'arcane' };
         let v = 0;
         for (const f of fs) v += this.dps(f) * 0.4 * WL.rounds * 0.6 + this.infWorth(f, C) * 1.3; // (inside it everything reaches Gojo: rpg/infinity.js)
-        for (const f of C.friends) if (f !== u) v += Math.min(f.maxHp - f.hp + f.maxHp * WL.regen, f.maxHp * WL.regen * WL.rounds) * 0.5 + this.incoming(f, C) * 0.2;
-        v += this.incoming(u, C) * 0.6;
+        for (const f of C.friends) if (f !== u && !f.stowed && !f.prop) v += (WL.cardBase + WL.cardPower * (u.s.tatk || 0)) * WL.rounds * 0.6;
+        v += this.incoming(u, C) * 0.75;
         v += WL.cardChance * 2 * WL.rounds * Math.min(...fs.map((f) => this.expectedDamage(u, f, A, id, false)));
         return v - cost;
       }

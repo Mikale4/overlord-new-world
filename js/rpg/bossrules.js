@@ -129,6 +129,7 @@ export const BossRules = {
   bqForce(t, id, turns, value, src) {
     if (!t?.alive) return false;
     if (t.immune?.includes(id) && t !== src) { this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is immune to ${STATUS_NAMES[id]?.toLowerCase() || id}.` }); return false; }
+    if (this.tkTurned(src, t, id, turns, value)) return false; // (Trap Trick, in her Wonderland)
     const ex = this.stat(t, id), fresh = this.isOpen(t);
     if (ex) { ex.turns = Math.max(ex.turns, turns); if (value != null) ex.value = value; ex.src = src?.uid; if (fresh) ex.fresh = true; }
     else t.statuses.push({ id, turns, value, src: src?.uid, fresh, bq: 1 });

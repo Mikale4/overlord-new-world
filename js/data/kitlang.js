@@ -82,7 +82,7 @@ Object.assign(ART_TEXT, {
   few: (v) => `+${pc(v)} damage for each foe more than there are of you (up to 5)`, small: (v) => `+${pc(v)} damage to a foe with less health left than you`, wade: (v) => `+${pc(v)} damage to a soaked foe, or while you stand in water`, grave: (v) => `+${pc(v)} damage for each body on the field (up to 5)`,
   company: (v) => `+${pc(v)} damage for each of your summons on the field (up to 4)`, wall: (v) => `the more defence you have, the harder you hit (up to +${pc(v)} damage)`,
 });
-Object.assign(ART_TEXT, { // (what Infinity is: a line of the card of its own, data/infinity.js INF_IS)
+Object.assign(ART_TEXT, { // (what Infinity is, his own passive says: data/infinity.js INF_TEXT)
   infHold: () => 'the first time in each battle that something would take Infinity off you, it stays on', infPast: (v) => `attacks that go straight through Infinity do ${pc(v)} less damage to you while it is on`,
   infSift: (v) => `debuffs from foes land on you ${pc(v)} less often while Infinity is on (a 60% chance becomes ${pc(0.6 * (1 - v))})`, infDomain: () => 'when your own domain closes, Infinity is off only for the rest of that round, and not for all of the next one too',
   infOthers: () => 'something that removes or steals only one buff takes another buff of yours while you have one, and Infinity only when you have no other', infSoon: () => 'once something has taken Infinity off you, it is off only for the rest of that round, and not for all of the next one too',

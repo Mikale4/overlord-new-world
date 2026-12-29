@@ -111,6 +111,7 @@ export const Arts = {
     const F = src?.s?.art?.feud;
     if (F && t.alive && !o.dot && !o.env && Object.keys(F).some((k) => kindred(t, k))) {
       const s = this.stat(t, 'feudwound');
+      if (this.tkTurned(src, t, 'feudwound', 2)) return; // (Trap Trick, in her Wonderland)
       if (s) s.turns = Math.max(s.turns, 2); else { t.statuses.push({ id: 'feudwound', turns: 2, src: src.uid, fresh: this.isOpen(t) }); this.emit({ type: 'status', uid: t.uid, status: 'feudwound', text: `${t.name}'s wound will not close.` }); }
     }
   },

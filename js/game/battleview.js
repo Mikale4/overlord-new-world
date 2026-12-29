@@ -51,9 +51,12 @@ const COL = {
   hot: C(1, 0.45, 0.2), area: C(1, 0.62, 0.15), heal: C(0.3, 0.9, 0.45), danger: C(0.85, 0.1, 0.45), cur: C(1, 0.82, 0.35),
   exit: C(0.95, 0.78, 0.2),
 };
-const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'dragon', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed', 'casting', 'praying', 'chanting', 'grace', 'intercede', 'choir', 'mindward', 'eclipse', 'mist', 'wears', 'infinity', 'amplify', 'infslow', 'infturn', 'infwide', 'infdry', 'infall']);
+const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'dragon', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed', 'casting', 'praying', 'chanting', 'grace', 'intercede', 'choir', 'mindward', 'eclipse', 'mist', 'wears', 'infinity', 'amplify', 'infslow', 'infturn', 'infwide', 'infdry', 'infall', 'wland', 'wgarden', 'masked', 'decoy', 'brolly', 'herring', 'res_poison', 'res_burn', 'res_bleed', 'wideawake', 'elude']);
+const stName = (s) => (STATUS_NAMES[s.id] || s.id) + (s.card ? `: ${s.card}` : ''); // (a card of Trap Trick's, held in her Wonderland: which)
 const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'venom', bleed: 'drop', fester: 'heartCrack', rot: 'heartX', feudwound: 'heartX', wears: 'eye',
-  charm: 'heart', blind: 'eyeOff', silence: 'mute', taunt: 'chat', wslow: 'hourglass', sunweak: 'sun', atk_down: 'down', def_down: 'down', atk_up: 'up', def_up: 'up', mdef_up: 'up', eva_up: 'run', acc_up: 'target', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', dragon: 'wing', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword', praying: 'sun', chanting: 'note', grace: 'heart', intercede: 'guard', choir: 'note', eclipse: 'skull', deathclock: 'hourglass', mist: 'drop', mdef_down: 'down', dented: 'shield', dimlock: 'hourglass', infinity: 'infinity', infdown: 'hourglass', amplify: 'shield', infslow: 'hourglass', infturn: 'spark', infwide: 'infinity', infdry: 'drop', infall: 'infinity' };
+  charm: 'heart', blind: 'eyeOff', silence: 'mute', taunt: 'chat', wslow: 'hourglass', sunweak: 'sun', atk_down: 'down', def_down: 'down', atk_up: 'up', def_up: 'up', mdef_up: 'up', eva_up: 'run', acc_up: 'target', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', dragon: 'wing', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword', praying: 'sun', chanting: 'note', grace: 'heart', intercede: 'guard', choir: 'note', eclipse: 'skull', deathclock: 'hourglass', mist: 'drop', mdef_down: 'down', dented: 'shield', dimlock: 'hourglass', infinity: 'infinity', infdown: 'hourglass', amplify: 'shield', infslow: 'hourglass', infturn: 'spark', infwide: 'infinity', infdry: 'drop', infall: 'infinity', wgarden: 'star', res_poison: 'venom', res_burn: 'flame', res_bleed: 'drop', wideawake: 'eye', elude: 'run' };
+// what the card of Trap Trick's someone holds in her Wonderland does (rpg/trickery.js tkAllyCard)
+const HELD_SAYS = { S: 'Cuts the foe with each attack of their weapon that lands.', C: 'Strikes the foe with each attack of their weapon that lands, and knocks it back a cell.', H: 'Heals them with each attack of their weapon that lands.', D: 'Puts a barrier round them with each attack of their weapon that lands.', J: 'With each attack of their weapon that lands, heals them if they are below half HP, and cuts the foe if they are not.' };
 const REACT = { zoc: 'Free strike from', overwatch: 'Overwatch shot from', ward: 'Stopped at the halberd of' }; // what a walk would meet (combat.js pathThreats)
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -838,10 +841,12 @@ export class BattleView {
     this.inspect = t;
     const traits = [...(t.traits || [])].map((k) => TRAITS[k]).filter(Boolean), inf = t.statuses.find((s) => s.id === 'infinity' || s.id === 'infdown');
     if (inf) traits.unshift({ name: STATUS_NAMES[inf.id], desc: STATUS_HELP[inf.id].replace(/^./, (x) => x.toUpperCase()) + '.' + (inf.id === 'infdown' && t.inf?.burnt ? ` It is back in round ${t.inf.burnt + 1}.` : '') }); // (what matters most about him)
+    const held = t.statuses.find((s) => s.card);
+    if (held) traits.unshift({ name: stName(held), desc: HELD_SAYS[/♥/.test(held.card) ? 'H' : /♦/.test(held.card) ? 'D' : /♣/.test(held.card) ? 'C' : held.card === 'Joker' ? 'J' : 'S'] + ' They get another card at the start of their next turn.' });
     this.showFc(`<div class="fc-head">${icon(unitIcon(t))} ${esc(t.name)} <small>Lv ${t.lvl}</small></div>
       <div class="fc-row"><small>HP ${t.hp}/${t.maxHp}${t.maxMp ? ` · MP ${t.mp}/${t.maxMp}` : ''}${t.tags?.includes('undead') ? ' · undead' : ''}</small></div>
       ${t.casting ? `<div class="fc-cast"><b>Casting ${esc(ABILITIES[t.casting.id]?.name || '')}</b>: goes off at the start of its next turn, unless ${Math.max(1, t.casting.need - t.casting.took)} more damage breaks it first.</div>` : ''}
-      ${t.statuses.some((s) => s.id !== 'casting') ? `<div class="fc-tags">${t.statuses.filter((s) => s.id !== 'casting').map((s) => `<em class="${GOOD.has(s.id) ? '' : 'bad'}">${esc(STATUS_NAMES[s.id] || s.id)}</em>`).join('')}</div>` : ''}
+      ${t.statuses.some((s) => s.id !== 'casting') ? `<div class="fc-tags">${t.statuses.filter((s) => s.id !== 'casting').map((s) => `<em class="${GOOD.has(s.id) ? '' : 'bad'}">${esc(stName(s))}</em>`).join('')}</div>` : ''}
       ${traits.length ? `<div class="fc-traits">${traits.map((tr) => `<div><b>${esc(tr.name)}</b> ${esc(tr.desc)}</div>`).join('')}</div>` : ''}${this.foeSightHTML(t)}${extra ? `<div class="fc-hint">${extra}</div>` : ''}`, this.models.get(t.uid)?.position);
   }
   // what your side can see of a foe through its race passives (rpg/racial.js): Brain Feast's foresight, Mana Sight
@@ -1087,6 +1092,7 @@ export class BattleView {
       case 'reflect': if (m) { const sm = this.models.get(e.src); this.sfx('deflect', {}, m); playAction(m, 'block', 0.4); this.vfx.hit(this.chest(m), 'pierce', { blocked: true }); this.vfx.glow(this.chest(m), 1.1, 0xbfe0ff, 0.35); this.callout(m, 'Reflect', 'react'); if (sm && sm !== m) await this.vfx.orb(this.chest(m), this.chest(sm), 0xbfe0ff, { size: 0.5, speed: 1.3 }); } break;
       case 'deflect': if (m) { this.cine.land(e); this.sfx('deflect', {}, m); playAction(m, 'block', 0.35); this.vfx.hit(this.chest(m), 'pierce', { blocked: true }); this.callout(m, 'Deflect', 'react'); } await this.wait(this.missileGap() ?? 0.12); break;
       case 'infinity': if (m) await this.onInfinity(e, m); break;
+      case 'wcard': if (m) await this.onHeldCard(e, m); break;
       case 'absorb': if (m) { this.sfx('shield', {}, m); this.vfx.glow(this.chest(m), 1.6, 0x7ab0ff, 0.35); this.float(m, `(${e.amount})`, 'absorb'); } break;
       case 'ward': if (m) { this.sfx('shield', {}, m); this.vfx.buff(m.position, 0xfff0a0); this.float(m, `+${e.amount} ward`, 'absorb'); } await this.wait(0.1); break;
       case 'heal': if (m) { this.sfx('heal', {}, m); this.vfx.heal(m.position); this.float(m, `+${e.amount}`, 'heal'); } await this.wait(0.08); break;
@@ -1555,6 +1561,17 @@ export class BattleView {
     this.float(m, 'Stopped', 'absorb');
     await this.wait(this.missileGap() ?? 0.14);
   }
+  // A card of Trap Trick's, held by one of her friends in her Wonderland (rpg/trickery.js tkDomDeal, tkAllyCard): dealt, it
+  // is shown over their head; with a blow of theirs it flies at the foe, or round them if it is a heart or a diamond
+  async onHeldCard(e, m) {
+    const col = e.suit === 'H' || e.suit === 'D' ? 'red' : e.suit === 'J' ? 'joker' : '';
+    this.float(m, e.card, 'tkcard ' + col);
+    if (e.deal) { this.sfx('page', {}, m); return this.wait(0.04); }
+    const i = Math.max(0, 'HSDC'.indexOf(e.suit)), at = this.chest(m), tm = this.models.get(e.tuid);
+    this.sfx('riffle', {}, m);
+    if (tm && tm !== m) { await this.spec.card(at, this.chest(tm), i, 220); this.vfx.burst(this.chest(tm), 10, { col: [0xffffff, 0xffe9a0, 0x9ab0ff], speed: 2.6, g: 3, life: 0.4, size: 0.07 }); }
+    else { const up = at.clone(); up.y += 1.5; await this.spec.card(up, at, i, 260); this.vfx.glow(at, 1.1, e.suit === 'H' ? 0xff7a9a : 0xbfe0ff, 0.4); }
+  }
   onStatus(e, m) {
     const id = e.status;
     this.float(m, STATUS_NAMES[id] || id, GOOD.has(id) ? 'buff' : 'status');
@@ -1702,12 +1719,14 @@ export class BattleView {
   float(model, text, cls, dtype) {
     const f = el('div', 'floater ' + cls + (dtype && dtype !== 'weapon' ? ' el-' + dtype : ''));
     f.textContent = text;
+    f.style.transform = 'translate(-999px, -999px)'; // (until it is put over them, next frame: not in the corner of the screen)
     this.labels.appendChild(f);
     this.floaters.push({ el: f, model, t: 0, dx: rnd(-14, 14), life: cls === 'crit' ? 1.5 : 1.2 });
   }
   callout(model, text, cls = '') {
     const f = el('div', 'callout ' + cls);
     f.textContent = text;
+    f.style.transform = 'translate(-999px, -999px)';
     this.labels.appendChild(f);
     const n = this.floaters.filter((x) => x.model === model && x.callout && x.t < 0.4).length;
     this.floaters.push({ el: f, model, t: 0, callout: true, life: 1.1, oy: 0.55 + n * 0.32 });
@@ -1917,10 +1936,10 @@ export class BattleView {
         lab._cs = cs; lab.classList.toggle('casting', !!cs);
         if (cs) { const left = Math.max(0, sv.casting.need - sv.casting.took); lab.querySelector('.ucast span').textContent = `${ABILITIES[sv.casting.id]?.name || 'Casting'} · ${left} to break`; lab.querySelector('.ucast i').style.width = `${left / sv.casting.need * 100}%`; }
       }
-      const sig = sv.statuses.map((s) => (s.id === 'deathclock' ? s.id + s.turns : s.id + (s.left ?? ''))).join(',') + '|' + (sv.fury | 0) + '|' + (sv.combo?.n || 0);
+      const sig = sv.statuses.map((s) => (s.id === 'deathclock' ? s.id + s.turns : s.id + (s.left ?? s.card ?? ''))).join(',') + '|' + (sv.fury | 0) + '|' + (sv.combo?.n || 0);
       if (lab._sig !== sig) {
         lab._sig = sig;
-        lab.querySelector('.ust').innerHTML = sv.statuses.filter((s) => STATUS_ICON[s.id]).sort((a, b) => GOOD.has(a.id) - GOOD.has(b.id)).slice(0, 6).map((s) => `<span class="${GOOD.has(s.id) ? 'g' : 'b'} s-${s.id}" title="${esc(STATUS_NAMES[s.id] || s.id)}">${icon(STATUS_ICON[s.id])}${s.id === 'deathclock' ? `<small>${s.turns}</small>` : s.left != null ? `<small>${s.left}</small>` : ''}</span>`).join('');
+        lab.querySelector('.ust').innerHTML = sv.statuses.filter((s) => STATUS_ICON[s.id]).sort((a, b) => !!b.card - !!a.card || GOOD.has(a.id) - GOOD.has(b.id)).slice(0, 6).map((s) => s.card ? `<span class="tkheld${/[♥♦]/.test(s.card) ? ' red' : s.card === 'Joker' ? ' joker' : ''}" title="${esc(stName(s))}">${s.card === 'Joker' ? '★' : esc(s.card)}</span>` : `<span class="${GOOD.has(s.id) ? 'g' : 'b'} s-${s.id}" title="${esc(STATUS_NAMES[s.id] || s.id)}">${icon(STATUS_ICON[s.id])}${s.id === 'deathclock' ? `<small>${s.turns}</small>` : s.left != null ? `<small>${s.left}</small>` : ''}</span>`).join('');
       }
       lab.classList.toggle('cur', this.cur === u || !!this.b.open?.includes(u.uid));
     }
@@ -1981,7 +2000,7 @@ export class BattleView {
       const role = show.kind === 'char' ? classLine(show) : TRAITS[show.style]?.name || '';
       const traits = [...(show.traits || [])].map((k) => TRAITS[k] ? `<span class="trait" title="${esc(TRAITS[k].desc)}">${esc(TRAITS[k].name)}</span>` : '').join('');
       const pas = (show.passives || []).filter((id) => ABILITIES[id]).map((id) => `<span class="trait pas" data-info="${id}" title="${esc(ABILITIES[id].desc)}">${esc(ABILITIES[id].name)}</span>`).join('');
-      const sts = sh.statuses.map((s) => `<span class="st ${GOOD.has(s.id) ? 'g' : 'b'}">${STATUS_ICON[s.id] ? icon(STATUS_ICON[s.id]) : ''}${esc(STATUS_NAMES[s.id] || s.id)}${s.left != null ? ` <small>${s.left}%</small>` : s.id === 'praying' || s.id === 'chanting' ? ` <small>${s.value}</small>` : s.turns < 50 && !['defend', 'guard', 'overwatch'].includes(s.id) ? ` <small>${s.turns}</small>` : ''}</span>`).join('');
+      const sts = sh.statuses.map((s) => `<span class="st ${GOOD.has(s.id) ? 'g' : 'b'}">${STATUS_ICON[s.id] ? icon(STATUS_ICON[s.id]) : ''}${esc(stName(s))}${s.left != null ? ` <small>${s.left}%</small>` : s.id === 'praying' || s.id === 'chanting' ? ` <small>${s.value}</small>` : s.turns < 50 && !['defend', 'guard', 'overwatch'].includes(s.id) ? ` <small>${s.turns}</small>` : ''}</span>`).join('');
       card = `<div class="bt-card ${this.ds(show)}">
         <div class="bt-who">${icon(unitIcon(show))}<div><b>${esc(show.name)}</b> <small>Lv ${show.lvl}</small><div class="role">${esc(role)}</div></div></div>
         ${bar('hp', sh.hp, sh.maxHp, 'HP')}${sh.maxMp ? bar('mp', sh.mp, sh.maxMp, 'MP') : ''}${bar('sp', sh.sp, sh.maxSp, 'SP')}

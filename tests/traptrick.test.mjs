@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
 import * as CH from '../js/rpg/character.js';
 import { ITEMS } from '../js/data/items.js';
-import { ABILITIES } from '../js/data/abilities.js';
-import { TRICK_BUILD, POKER, TRICK_CLASSES, TRICK_ABILITIES } from '../js/data/trick.js';
+import { ABILITIES, STATUS_NAMES, STATUS_HELP } from '../js/data/abilities.js';
+import { TRICK_BUILD, POKER, TRICK_CLASSES, TRICK_ABILITIES, WONDERLAND, TURNED, cardName, cardK } from '../js/data/trick.js';
 import { buildTrapTrick, spawnTrapTrick, trickHour, ttStartLevel, TT_LOW, TT_HIGH, TT_HAUNTS, hauntOf, ttHauntNow, nightOf, ttNightHour, ttWhere, TT_HAUNT_NAMES } from '../js/sim/traptrick.js';
 import { OLD } from './when.mjs';
 
@@ -221,7 +221,7 @@ test('everything of hers that opens the Wonder Garden sits at the top rank of it
   assert.ok(!/Wonderland/.test(TRICK_ABILITIES.long_throw.desc), 'Wonderland is not a reach-5 play any more');
 });
 
-test('Wonderland, her domain: foes slowed past removing, friends mended, she steps through the garden and dodges once a round', () => {
+test('Wonderland, her domain: foes slowed past removing, a card for every friend, she steps through the garden and dodges once a round', () => {
   const { b, T, E } = fight(90, { foes: ['ogre', 'ogre'] });
   const F = unitFromMonster('wolf', 'ally', { lvl: 60 }); F.x = 2; F.z = 2; b.units.push(F);
   if (!T.abilities.includes('wonderland')) T.abilities.push('wonderland');
@@ -234,7 +234,7 @@ test('Wonderland, her domain: foes slowed past removing, friends mended, she ste
   assert.ok(b.events.some((e) => e.type === 'phase' && e.title === 'Wonderland'));
   assert.ok(b.tkDomCells().length > 100, 'it covers the field');
   T.acted = false; T.mp = T.maxMp;
-  assert.match(b.canUse(T, 'wonderland'), /^Ready in \d+ rounds$/, 'a wait, not once a battle');
+  assert.match(b.canUse(T, 'wonderland'), /ready again 5 rounds after it ends/, 'a wait, not once a battle');
   // every foe is slowed, and taking its statuses away does not help
   assert.ok(b.slowed(E[0]) && b.speedOf(E[0]) < sp);
   assert.ok(b.has(E[0], 'wslow'));
@@ -243,12 +243,17 @@ test('Wonderland, her domain: foes slowed past removing, friends mended, she ste
   b.tkStartTurn(E[0]);
   assert.ok(b.has(E[0], 'wslow'), 'the mark comes back');
   assert.equal(b.slowed(T), false); assert.equal(b.slowed(F), false);
-  // her friends: +20 Evasion and 6% of their HP back each turn
-  assert.equal(b.tkDomEva(F), 20); assert.equal(b.tkDomEva(T), 0);
+  // her friends: a card off her deck each, another at the start of each of their turns (no Evasion, no regeneration: #470)
+  const held = b.tkDom.cards[F.uid], all = () => T.tk.deck.length + T.tk.disc.length + T.tk.hand.length + Object.keys(b.tkDom?.cards || {}).length;
+  assert.ok(held && b.stat(F, 'wgarden')?.card === cardName(held), 'a friend holds a card as it opens');
+  assert.equal(b.tkDom.cards[T.uid], undefined, 'she has her own hand');
+  assert.equal(b.tkDom.cards[E[0].uid], undefined);
   F.hp = Math.round(F.maxHp / 2);
-  const fh = F.hp;
+  const fh = F.hp, count = all();
   b.tkStartTurn(F);
-  assert.equal(F.hp, fh + Math.max(1, Math.round(F.maxHp * 0.06)));
+  assert.equal(F.hp, fh, 'the garden does not mend them any more');
+  assert.notEqual(b.tkDom.cards[F.uid], held, 'another card'); assert.ok(T.tk.disc.includes(held) || T.tk.deck.includes(held));
+  assert.equal(all(), count, 'no card is lost');
   // her: no Evasion, but once a round the first blow that would land misses
   assert.ok(b.tkDomOwn(T));
   const withDom = b.attackCalc(E[0], T, ABILITIES.attack).chance;
@@ -265,40 +270,150 @@ test('Wonderland, her domain: foes slowed past removing, friends mended, she ste
   assert.ok(b.events.some((e) => e.type === 'teleport' && e.uid === T.uid));
   // her blows may send 1 to 3 cards after the foes struck
   const chance = b.rng.chance; b.rng.chance = () => true;
-  const hp = E[1].hp, pile = T.tk.deck.length + T.tk.disc.length + T.tk.hand.length;
+  const hp = E[1].hp, pile = all();
   b.tkDomCards(T, [E[1]]);
   b.rng.chance = chance;
   assert.ok(b.events.some((e) => / flies at /.test(e.text || '')));
   assert.ok(E[1].hp < hp || !E[1].alive || b.events.some((e) => e.type === 'miss' && e.uid === E[1].uid));
-  assert.equal(T.tk.deck.length + T.tk.disc.length + T.tk.hand.length, pile, 'the cards go back to her pile');
+  assert.equal(all(), pile, 'the cards go back to her pile');
   // the rounds count it down; the dodge comes back each one; it closes when five rounds have gone by, marks and all
   b.tkStartTurn(T);
   assert.ok(b.tkDom.dodge, 'her dodge is back');
   for (let i = 0; i < 4; i++) { b.round++; b.tkStartTurn(T); b.tkStartTurn(T); assert.ok(b.tkDom, 'still standing, however many turns she takes'); }
   b.round++; b.tkStartTurn(T);
   assert.equal(b.tkDom, null, 'closed once five rounds have gone by');
+  assert.equal(all(), count, 'and her friends\' cards are hers again');
   assert.ok(!b.units.some((v) => v.statuses.some((x) => x.dom)), 'the marks are gone');
   assert.equal(b.slowed(E[0]), false);
   assert.ok(withDom >= b.attackCalc(E[0], T, ABILITIES.attack).chance, 'her Evasion counts again');
 });
 
-test('Wonderland lasts 5 rounds and can be opened again after its wait; Paradox stays once a battle', () => {
-  const { b, T } = fight(90, { foes: ['ogre'] });
-  if (!T.abilities.includes('wonderland')) T.abilities.push('wonderland');
-  T.mp = T.maxMp = 200; T.maxHp = T.hp = 1e6; for (const e of b.units) if (e !== T) { e.maxHp = e.hp = 1e6; }
-  b.cur = T;
-  b.act(T, 'wonderland', T.x, T.z);
-  assert.ok(b.tkDom);
+test('Wonderland lasts 5 rounds and can be opened again 5 rounds after it has ended; Paradox stays once a battle', () => {
+  const open = () => {
+    const { b, T, E } = fight(90, { foes: ['ogre'] });
+    if (!T.abilities.includes('wonderland')) T.abilities.push('wonderland');
+    T.mp = T.maxMp = 200; T.maxHp = T.hp = 1e6; for (const e of b.units) if (e !== T) { e.maxHp = e.hp = 1e6; }
+    b.cur = T;
+    b.act(T, 'wonderland', T.x, T.z);
+    assert.ok(b.tkDom);
+    return { b, T, E, turn: () => { T.acted = T.moved = false; T.mp = T.maxMp; T.hp = T.maxHp; T.statuses = T.statuses.filter((x) => x.dom); b.startTurn(T); T.acted = false; } };
+  };
   // (two of her turns to a round: it goes by the battle's rounds, not by hers)
-  const turn = () => { T.acted = T.moved = false; T.mp = T.maxMp; T.hp = T.maxHp; b.startTurn(T); T.acted = false; };
+  const { b, T, turn } = open();
   let up = 1;
-  for (let i = 1; i <= 9; i++) { b.round++; turn(); turn(); if (b.tkDom) up++; assert.match(String(b.canUse(T, 'wonderland')), new RegExp(`^Ready in ${10 - i} round`)); }
+  for (let i = 1; i <= 9; i++) { b.round++; turn(); turn(); if (b.tkDom) up++; assert.match(String(b.canUse(T, 'wonderland')), i < 5 ? /5 rounds after it ends/ : new RegExp(`^Ready in ${10 - i} round`)); }
   assert.equal(up, 5, 'it stood for five rounds');
   b.round++; turn(); T.statuses = [];
-  assert.equal(b.canUse(T, 'wonderland'), null, 'ready again, ten rounds after');
+  assert.equal(b.canUse(T, 'wonderland'), null, 'ready again, five rounds after it ended');
   b.act(T, 'wonderland', T.x, T.z);
   assert.ok(b.tkDom && b.tkDom.uid === T.uid, 'and it opens again');
+  // one that is cut short is waited for from there
+  const g = open();
+  g.b.round++; g.turn();
+  g.T.statuses.push({ id: 'stun', turns: 1 });
+  assert.equal(g.b.slowed(g.E[0]), false); assert.equal(g.b.tkDom, null, 'cut short in its second round');
+  g.T.statuses = [];
+  for (let i = 1; i <= 4; i++) { g.b.round++; g.turn(); assert.match(String(g.b.canUse(g.T, 'wonderland')), new RegExp(`^Ready in ${5 - i} round`)); }
+  g.b.round++; g.turn();
+  assert.equal(g.b.canUse(g.T, 'wonderland'), null, 'five rounds after that');
   assert.match(TRICK_ABILITIES.paradox.desc, /^Once a battle/);
+});
+
+// #470, the owner: "whenever someone tries to put a debuff onto Trap Trick has a 50% chance to turn that debuff into a buff
+// instead. So, defense down is placed on her, it gets defense up. If poison is placed on her, she gets a buff that makes
+// her more likely to resist poison instead, and stuff like that."
+test('Wonderland: half the debuffs a foe puts on her come out as the opposite buff', () => {
+  const { b, T, E } = fight(90, { foes: ['ogre'] }), O = E[0];
+  T.mp = T.maxMp = 200; T.immune = []; O.lvl = 100;
+  const sure = { kind: 'spell', irresistible: true, name: 'x' }, put = (id, ch = 1, turns = 3, value = 0.25) => { T.statuses = T.statuses.filter((x) => x.dom); return b.applyStatus(O, T, id, ch, turns, value, sure); };
+  const roll = b.rng.float.bind(b.rng), chance = b.rng.chance.bind(b.rng);
+  // not outside it
+  b.rng.chance = () => true; put('def_down'); assert.ok(b.has(T, 'def_down'), 'nothing turns without it');
+  b.rng.chance = chance; T.statuses = []; b.cur = T;
+  if (!T.abilities.includes('wonderland')) T.abilities.push('wonderland');
+  b.act(T, 'wonderland', T.x, T.z); assert.ok(b.tkDom);
+  // each into its own opposite
+  b.rng.chance = () => true;
+  const BAD = ['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'fester', 'blind', 'atk_down', 'def_down', 'mdef_down', 'mark', 'taunt', 'silence', 'rot', 'feudwound', 'hatted', 'dimlock', 'dented'];
+  for (const id of BAD) {
+    assert.ok(TURNED[id], `${id} has an opposite`);
+    const [to] = TURNED[id];
+    assert.ok(!b.isBad(to), `${to} is a buff`); assert.ok(STATUS_NAMES[to] && (STATUS_HELP[to] || /_up$/.test(to)), `${to} is named and explained`);
+    put(id);
+    assert.ok(b.has(T, to), `${id} turns into ${to}`); assert.ok(!b.has(T, id), `and she has no ${id}`); assert.ok(b.tkDom, 'Wonderland stands');
+  }
+  put('def_down', 1, 3, 0.3); assert.equal(b.stat(T, 'def_up').value, 0.3); assert.equal(b.stat(T, 'def_up').turns, 3, 'as much of it, for as long');
+  assert.ok(b.events.some((e) => e.type === 'callout' && e.uid === T.uid && e.label === 'Turned around'));
+  // half the time
+  b.rng.chance = chance;
+  let up = 0, down = 0; for (let i = 0; i < 1200; i++) { put('atk_down'); if (b.has(T, 'atk_up')) up++; if (b.has(T, 'atk_down')) down++; }
+  assert.ok(Math.abs(up / 1200 - 0.5) < 0.05, `turned ${up} of 1200`); assert.equal(up + down, 1200);
+  // one that is only sometimes left is not turned more often than it would come at all
+  up = down = 0; for (let i = 0; i < 1500; i++) { put('atk_down', 0.4); if (b.has(T, 'atk_up')) up++; if (b.has(T, 'atk_down')) down++; }
+  assert.ok(Math.abs(up / 1500 - 0.2) < 0.04 && Math.abs(down / 1500 - 0.2) < 0.04, `${up} turned, ${down} landed of 1500 at 40%`);
+  // what the new ones do: resisting poison, wide awake, hard to catch
+  T.statuses = T.statuses.filter((x) => x.dom);
+  const odds = b.landOdds(O, T, 0.5, 'poison', null); T.statuses.push({ id: 'res_poison', turns: 3 });
+  assert.equal(b.landOdds(O, T, 0.5, 'poison', null), odds / 2, 'half as likely to be poisoned');
+  T.statuses.push({ id: 'poison', turns: 3, value: 100 }); T.s.regen = 0; T.maxHp = T.hp = 5000; b.startTurn(T);
+  assert.ok(5000 - T.hp <= 60 && T.hp < 5000, `poison does half its harm (${5000 - T.hp} of 100)`);
+  T.statuses = T.statuses.filter((x) => x.dom);
+  const full = b.attackCalc(O, T, ABILITIES.attack).mult; T.statuses.push({ id: 'elude', turns: 3 });
+  assert.ok(b.attackCalc(O, T, ABILITIES.attack).mult < full, 'hard to catch: less damage');
+  T.statuses = T.statuses.filter((x) => x.dom); T.statuses.push({ id: 'wideawake', turns: 3 });
+  b.rng.chance = (n) => n > 0.6; // (nothing is turned; what would land, lands)
+  b.applyStatus(O, T, 'stun', 1, 1, 0, sure); assert.ok(!b.has(T, 'stun'), 'wide awake: no stun'); assert.ok(b.tkDom);
+  // a friend of hers has nothing of the kind, and what she does to herself is not turned
+  const F = unitFromMonster('wolf', 'ally', { lvl: 60 }); F.x = 2; F.z = 2; b.units.push(F); F.immune = [];
+  b.rng.chance = () => true; b.applyStatus(O, F, 'def_down', 1, 3, 0.2, sure); assert.ok(b.has(F, 'def_down'));
+  void roll;
+});
+
+// #470: "Her allies gain a card from her deck, a random card from her deck, and that card is applied to their attacks ... to any
+// skill or spell or whatever that uses their weapon. If it doesn't use their weapon, then it doesn't count ... it won't heal the
+// enemy when they attack them. It'll heal the user."
+test('Wonderland: a friend\'s card goes with every attack of their weapon', () => {
+  const { b, T, E } = fight(90, { foes: ['ogre', 'ogre'] });
+  if (!T.abilities.includes('wonderland')) T.abilities.push('wonderland');
+  T.mp = T.maxMp = 200;
+  const F = unitFromChar(CH.newCharacter({ name: 'Fen', sex: 'm', race: 'human', cls: 'fighter', isPlayer: false }), 'ally', { uid: 'fen' });
+  F.x = 6; F.z = 6; F.maxHp = 4000; F.hp = 1000; b.units.push(F);
+  const G = E[0]; G.x = 7; G.z = 6; G.maxHp = G.hp = 1e6; G.traits = new Set(); G.s = { ...G.s, eva: -500, mdef: 0 }; E[1].x = 14; E[1].z = 14; E[1].maxHp = E[1].hp = 1e6;
+  G.immune = []; G.boss = false;
+  b.cur = T; b.act(T, 'wonderland', T.x, T.z);
+  F.traits = new Set(); F.passives = []; F.s = { ...F.s, acc: 500 };
+  const hit = (c, id = 'attack') => { b.tkDom.cards[F.uid] = c; b.tkDomMark(F); G.x = 7; G.z = 6; G.hp = G.maxHp; F.hp = 1000; F.statuses = F.statuses.filter((x) => x.dom); G.statuses = []; F.acted = false; F.sp = F.maxSp; F.mp = 999; b.cur = F; const n = b.events.length; b.act(F, id, G.x, G.z, { free: true }); const ev = b.events.slice(n); return ev.some((e) => e.type === 'miss' && e.uid === G.uid) ? hit(c, id) : ev; };
+  const n = (r) => Math.round((WONDERLAND.cardBase + WONDERLAND.cardPower * T.s.tatk) * cardK(r));
+  const plays = (ev) => ev.filter((e) => e.type === 'wcard' && !e.deal);
+  // a spade cuts
+  let ev = hit(card('S', 9));
+  assert.equal(plays(ev).length, 1); assert.equal(plays(ev)[0].tuid, G.uid);
+  assert.ok(ev.some((e) => e.type === 'damage' && e.uid === G.uid && e.dtype === 'slash' && e.src === F.uid), 'its harm is the friend\'s doing');
+  assert.ok(b.forecast(F, G, 'attack').notes.some((x) => /^9♠: \+\d+ to \d+$/.test(x)), 'the aim panel says so');
+  // a heart mends whoever attacks, never the foe
+  ev = hit(card('H', 9)); assert.ok(ev.some((e) => e.type === 'heal' && e.uid === F.uid)); assert.ok(!ev.some((e) => e.type === 'heal' && e.uid === G.uid));
+  assert.equal(F.hp, 1000 + n(9)); assert.equal(plays(ev)[0].tuid, F.uid);
+  // a club knocks back, a diamond guards
+  hit(card('C', 9)); assert.equal(G.x, 8, 'knocked back a cell');
+  hit(card('D', 9)); assert.equal(b.stat(F, 'shield')?.value, n(9)); assert.ok(!b.has(G, 'shield'));
+  // the court does more
+  const chance = b.rng.chance; b.rng.chance = () => true;
+  hit(card('S', 13)); assert.ok(b.has(G, 'bleed'));
+  hit(card('C', 13)); assert.ok(b.has(G, 'stun'));
+  F.statuses.push({ id: 'poison', turns: 3, value: 1 }); hit(card('H', 13)); assert.ok(b.has(F, 'regen') && !b.has(F, 'poison'));
+  hit(card('D', 13)); assert.ok(b.has(F, 'mdef_up'));
+  hit({ s: 'J', r: 15 }); assert.ok(F.hp > 1000, 'a Joker mends one who is badly hurt');
+  b.rng.chance = chance;
+  // a skill of the weapon counts too, once however many blows it strikes; a spell does not
+  ABILITIES.test_twice = { name: 'Twice', kind: 'melee', target: 'enemy', range: 1, power: 1, hits: 2, sp: 0, mp: 0 }; F.abilities.push('test_twice', 'fireball');
+  assert.equal(plays(hit(card('S', 5), 'test_twice')).length, 1);
+  assert.equal(plays(hit(card('S', 5), 'fireball')).length, 0); delete ABILITIES.test_twice;
+  // a counter-attack is a blow of the weapon as well
+  b.tkDom.cards[F.uid] = card('S', 9); const at = b.events.length; b.tkAllyCard(F, G); assert.equal(plays(b.events.slice(at)).length, 1);
+  // Auto sees what it adds
+  b.tkDom.cards[F.uid] = card('S', 9); const w = b.expectedDamage(F, G, ABILITIES.attack, 'attack', false); b.tkDom.cards[F.uid] = card('H', 9); assert.ok(w > b.expectedDamage(F, G, ABILITIES.attack, 'attack', false));
+  // and none of it once Wonderland is over
+  b.tkDomEnd('over'); assert.equal(b.tkHeld(F), null);
 });
 
 test('Wonderland ends at once if she is stunned or falls; Auto opens it', () => {

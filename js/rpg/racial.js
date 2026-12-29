@@ -364,6 +364,7 @@ export const Racial = {
   uqRot(u, t, id, physical) {
     if (!t.alive || !this.hostile(u, t) || !this.uqHas(u, 'zombie') || !fleshy(t)) return;
     if (!HAND_SKILLS.has(id) && !(physical && u.unarmed && cheb(u.x, u.z, t.x, t.z) <= 1)) return;
+    if (this.tkTurned(u, t, 'rot', 3)) return; // (Trap Trick, in her Wonderland)
     const ex = this.stat(t, 'rot');
     if (ex) ex.turns = Math.max(ex.turns, 3); else { t.statuses.push({ id: 'rot', turns: 3, src: u.uid, fresh: this.isOpen(t) }); this.emit({ type: 'status', uid: t.uid, status: 'rot', text: `Rot sets into ${t.name}'s wound. (Rotting Bite)` }); }
   },

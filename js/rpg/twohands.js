@@ -54,7 +54,7 @@ export const TWO_HANDS = {
   heftAfter(u, t, ab, id, dealt) {
     const H = this.heftOf(u, t, ab);
     if (!H || !u.alive || !this.hostile(u, t)) return;
-    if (H.dent && t.alive) {
+    if (H.dent && t.alive && !this.tkTurned(u, t, 'dented', 3, H.dent)) { // (turned round: Trap Trick, in her Wonderland)
       const d = this.stat(t, 'dented'), n = Math.min(H.dents, Math.round((d?.value || 0) / H.dent) + 1);
       if (d) d.value = n * H.dent; else t.statuses.push({ id: 'dented', turns: 99, value: H.dent, src: u.uid });
       if (!d || n * H.dent > d.was) this.emit({ type: 'status', uid: t.uid, status: 'dented', text: `${t.name}'s armour is dented: weapons do ${Math.round(n * H.dent * 100)}% more to them. (${n} of ${H.dents})` });

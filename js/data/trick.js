@@ -128,7 +128,7 @@ export const TRICK_ABILITIES = {
   // ---- Wicked Wonder
   // her domain: the Wonder Garden over the whole field, once a battle (rpg/trickery.js tkDomTurn). Everything of hers that
   // opens the garden sits at the top rank of its class (Into the Wonder Garden, Wonderland, Paradox).
-  wonderland: { ...TK, aim: 'The whole field, for 5 rounds', facts: ['Foes: Slowed, unresisted', 'Friends: regenerate 6% HP a turn, +20 evasion', 'You: move by teleport, up to 9 steps', 'Your attacks: 60% chance of 1 to 3 cards at those struck, 5 + 45% of Trick power each', 'Your Evasion counts for nothing; once a round the first blow at you misses', 'A foe\'s domain: the faster of you two has the field'], name: 'Wonderland', kind: 'spell', tk: 'wonder', mp: 20, cd: 10, cdRounds: true, target: 'self', desc: 'Her domain. The whole field becomes the Wonder Garden for 5 rounds; she can open it again 10 rounds after opening it. While it stands: every foe is slowed, and nothing resists or removes it; her friends regenerate 6% of their HP each turn and have +20 Evasion; her move becomes a teleport: she steps through the garden onto any open cell up to 9 steps away, whatever stands between; each time she attacks, 60% of the time 1 to 3 cards off her deck fly at the foes she struck (5 + 45% of Trick power each, by the card); and her Evasion counts for nothing, but once a round the first attack that would hit her (spells too) misses. It ends at once if she falls or is stunned, asleep or frozen. ' + CLASH_TEXT + ' (In a clash, 80% of her Trick power counts as her weapon power.)' },
+  wonderland: { ...TK, aim: 'The whole field, for 5 rounds', facts: ['Foes: Slowed, unresisted', 'A foe\'s debuff on you: 50% chance it turns into the opposite buff', 'Friends: each holds a card of yours, a new one every turn, that goes with their weapon attacks', 'You: move by teleport, up to 9 steps', 'Your attacks: 60% chance of 1 to 3 cards at those struck, 5 + 45% of Trick power each', 'Your Evasion counts for nothing; once a round the first blow at you misses', 'Ready again 5 rounds after it ends'], name: 'Wonderland', kind: 'spell', tk: 'wonder', mp: 20, cd: 5, cdRounds: true, cdAfter: true, target: 'self', desc: 'Her domain. The whole field becomes the Wonder Garden for 5 rounds, and she can open it again 5 rounds after it has ended. While it stands, every foe is slowed, and nothing resists or removes it. Whenever a foe tries to put a debuff on her, there is a 50% chance that it turns into the opposite buff instead: Defence down becomes Defence up, Slowed becomes Hasted, and Poisoned becomes resistance to poison. Each of her friends holds a random card from her deck, and gets a new one at the start of each of their turns. The card goes with every attack they make with their weapon, plain attacks and skills alike. A spade cuts the foe for 5 + 45% of her Trick power, and a club strikes it for as much and knocks it back a cell. A heart heals the friend who attacks for as much, and a diamond puts a barrier of as much round them for 3 turns. The higher the card, the stronger it is. A court card (Jack, Queen, King, Ace or Joker) does more: the spade leaves the foe Bleeding, the club may stun it, the heart also cures debuffs and leaves the friend Regenerating, and the diamond raises Magic Defence. Her own move becomes a teleport onto any open cell up to 9 steps away. Each time she attacks, 60% of the time 1 to 3 cards off her deck fly at the foes she struck (5 + 45% of Trick power each, by the card). Her Evasion counts for nothing, but once a round the first attack that would hit her (spells too) misses. Wonderland ends at once if she falls or is stunned, asleep or frozen. ' + CLASH_TEXT + ' (In a clash, 80% of her Trick power counts as her weapon power.)' },
   full_sleeve: { ...TK, name: 'Full Sleeve', kind: 'passive', mods: {}, desc: 'She can hold 7 cards, and starts each fight with 4.' },
   jokers_wild: { ...TK, name: 'Jokers Wild', kind: 'passive', mods: {}, desc: 'Two more Jokers in her deck (4), and a Joker plays at 135%.' },
   // ---- Grand Prestidigitator
@@ -190,18 +190,33 @@ export const TRICK_ABILITIES = {
   cat_pounce: { name: 'Pounce', kind: 'melee', school: 'monster', sp: 5, cd: 3, range: 3, charge: true, power: 1.2, dtype: 'slash', target: 'enemy', status: [['blind', 0.3, 1]], desc: 'The black cat\'s: a leap in a straight line at a foe 2 or 3 cells away, all claws: 120% damage as slashing damage, with a 30% chance to Blind it for 1 turn. The leap is its move, so it pounces before moving.' },
 };
 
-export const TRICK_STATUS_NAMES = { decoy: 'Phantom double', masked: 'Masked', hatted: 'Hatted', brolly: 'Under the umbrella', wslow: 'Slowed in Wonderland', wgarden: 'In Wonderland', wland: 'Wonderland', herring: 'Fed herrings' };
+export const TRICK_STATUS_NAMES = { decoy: 'Phantom double', masked: 'Masked', hatted: 'Hatted', brolly: 'Under the umbrella', wslow: 'Slowed in Wonderland', wgarden: 'Trap Trick\'s card', wland: 'Wonderland', herring: 'Fed herrings',
+  res_poison: 'Resists poison', res_burn: 'Resists burning', res_bleed: 'Resists bleeding', wideawake: 'Wide awake', elude: 'Hard to catch' };
 // Wonderland, her domain (rpg/trickery.js tkDom...): its numbers. (rounds, #375, the owner: "Wonderland skills should last
-// 5 rounds", and not once a battle: its wait is the skill's own cd, counted from the opening, so 5 rounds up and 5 away.
-// Both go by the battle's round counter and not by her turns: quick as she is, she takes several to a round)
-export const WONDERLAND = { rounds: 5, blink: 9, regen: 0.06, eva: 20, cardChance: 0.6, cardsMax: 3, cardPower: 0.45, cardBase: 5 };
+// 5 rounds", and not once a battle. #470, the owner: "she can cast Wonderland again 5 rounds after it's been used up": its
+// wait, the skill's own cd, starts when it ends, however it ends. Both go by the battle's round counter and not by her
+// turns: quick as she is, she takes several to a round.) turn: how often a debuff meant for her comes out the other way round.
+export const WONDERLAND = { rounds: 5, blink: 9, turn: 0.5, cardChance: 0.6, cardsMax: 3, cardPower: 0.45, cardBase: 5 };
+// What each debuff turns into on her in Wonderland (#470, the owner: "defense down is placed on her, it gets defense up. If
+// poison is placed on her, she gets a buff that makes her more likely to resist poison instead, and stuff like that"):
+// [the buff, how much of it: a number, or nothing for as much as the debuff would have been]
+export const TURNED = {
+  def_down: ['def_up'], mdef_down: ['mdef_up'], atk_down: ['atk_up'], dented: ['def_up', 0.2], blind: ['acc_up', 30], slow: ['haste', 0], root: ['haste', 0], dimlock: ['haste', 0],
+  poison: ['res_poison', 0], burn: ['res_burn', 0], bleed: ['res_bleed', 0], fester: ['regen', 0.05], rot: ['regen', 0.05], feudwound: ['regen', 0.05],
+  stun: ['wideawake', 0], sleep: ['wideawake', 0], frozen: ['wideawake', 0], charm: ['mindward', 0], fear: ['bless', 0], silence: ['empower', 0.2], mark: ['elude', 0], taunt: ['hidden', 0], hatted: ['masked', 1], wet: ['ward_lightning', 0],
+};
 export const TRICK_STATUS_HELP = {
   decoy: 'the next blow aimed at them alone strikes a double or a mask instead',
   masked: 'the first blow aimed at them alone strikes only the mask',
   hatted: 'Trap Trick\'s cards never miss it and strike 25% harder; it may fumble with the hat and lose its turn',
   brolly: 'ranged blows and spells do 40% less; cannot be knocked back',
   wslow: 'slowed while Trap Trick\'s Wonderland stands; nothing resists or removes it',
-  wgarden: 'regenerates 6% of HP each turn and has +20 Evasion while Wonderland stands',
-  wland: 'moves by stepping through the garden (any open cell up to 9 steps away); 60% of the time her attacks send 1 to 3 cards after the foes struck; no Evasion, but the first attack each round that would hit her misses',
+  wgarden: 'holds a card from Trap Trick\'s deck while Wonderland stands, a new one at the start of each of their turns. It goes with every attack they make with their weapon: a spade cuts the foe, a club strikes it and knocks it back, a heart heals them, a diamond puts a barrier round them',
+  res_poison: 'Poisoned takes hold of them half as often, and poison does them half damage each turn',
+  res_burn: 'Burning takes hold of them half as often, and it does them half damage each turn',
+  res_bleed: 'Bleeding takes hold of them half as often, and it does them half damage each turn',
+  wideawake: 'cannot be stunned, frozen or put to sleep by an enemy',
+  elude: 'takes 20% less damage',
+  wland: 'moves by stepping through the garden (any open cell up to 9 steps away); half the debuffs foes try to put on her turn into the opposite buff; 60% of the time her attacks send 1 to 3 cards after the foes struck; no Evasion, but the first attack each round that would hit her misses',
   herring: 'its next blow that lands (or next two, with three herrings) strikes 50% harder',
 };

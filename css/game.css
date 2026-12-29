@@ -631,6 +631,11 @@ body.bt-cine #labels > .ulabel, body.bt-cine #battle-ui > .bt-main, body.bt-cine
 .ust span.s-deathclock { width: auto; padding: 0 3px; gap: 1px; background: rgba(20,10,20,0.92); box-shadow: 0 0 0 1px #ffd060; } .ust span.s-deathclock small { font: 700 11px/1 sans-serif; color: #ffd060; }
 .ust span.s-fester { background: rgba(120,130,20,0.8); } .ust span.s-rot { background: rgba(90,60,30,0.85); }
 .ust .ic { width: 11px; height: 11px; color: #fff; }
+/* the card of Trap Trick's a friend holds in her Wonderland, over their head and as it is dealt or played */
+.ust span.tkheld { width: auto; min-width: 15px; padding: 0 3px; font: 800 10.5px/1 sans-serif; background: #f4f0e8; color: #16161c; box-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+.ust span.tkheld.red, .floater.tkcard.red { color: #c8283a; } .ust span.tkheld.joker { background: linear-gradient(135deg, #f2559f, #8a5ad8); color: #fff; }
+.floater.tkcard { font-size: 15px; padding: 2px 6px; border-radius: 4px; background: #f4f0e8; color: #16161c; text-shadow: none; box-shadow: 0 2px 5px rgba(0,0,0,0.6); }
+.floater.tkcard.joker { background: linear-gradient(135deg, #f2559f, #8a5ad8); color: #fff; }
 .floater { position: absolute; left: 0; top: 0; font-weight: 800; font-size: 18px; text-shadow: 0 2px 3px #000, 0 0 6px rgba(0,0,0,0.8); pointer-events: none; font-family: var(--ui); letter-spacing: .02em; }
 .floater.dmg { color: #fff; } .floater.crit { color: #ffd040; font-size: 26px; } .floater.heal { color: #70ff80; } .floater.miss { color: #b8b8b8; font-size: 14px; font-weight: 600; }
 .floater.absorb { color: #a8c0ff; font-size: 14px; } .floater.status { color: #e0a8ff; font-size: 13px; font-weight: 600; } .floater.buff { color: #9ad0ff; font-size: 13px; font-weight: 600; }

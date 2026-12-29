@@ -6336,11 +6336,25 @@ fight begins.
   her next turn she steps out at a cell she chose within 8, with 30% of her HP back and 3 cards drawn. (Paradox's
   garden gives 50% and 2.)
 - **Wonderland** (Wicked Wonder 5) is her domain. The whole battlefield becomes the Wonder Garden for 5 rounds, and she
-  can open it again 10 rounds after opening it: 5 rounds up and 5 away, as often as the fight lasts. Both go by the
+  can open it again 5 rounds after it has ended, however it ended, as often as the fight lasts (#470). Both go by the
   battle's round counter, however many turns she takes in a round. The fight is taken there and fought on a chessboard among her roses (see
   Settings → Battle graphics → Domains).
   - **Foes** are all slowed. Nothing resists it and nothing removes it while it stands.
-  - **Her friends** (not her) regenerate 6% of their HP at the start of each turn and have +20 Evasion.
+  - **Debuffs on her**: each time a foe tries to put a debuff on her, there is a 50% chance that it turns into the
+    opposite buff, for as long as the debuff would have lasted, whether or not she would have resisted it. Defence,
+    Magic Defence and Attack down turn into up, and Blinded into more Accuracy. Slowed and Rooted turn into Hasted.
+    Poisoned, Burning and Bleeding turn into a resistance to the same (half as likely to take hold, and half the
+    damage). Festering, rotting and wounds that will not close turn into regeneration. Stunned, Asleep and Frozen
+    turn into Wide awake (none of the three lands on her). Charmed turns into a guarded mind, Frightened into Blessed,
+    Silenced into Empowered, Marked into 20% less damage taken, and Taunted into Hidden.
+  - **Her friends** (summons and her cat too, not her) each hold a random card from her deck, and get another at the start
+    of each of their turns. It shows over their heads. The card goes with every attack they make with their weapon,
+    once an attack for each foe it lands on: plain attacks, weapon skills, counter-attacks and free strikes. Spells, and
+    skills that do not use the weapon, carry nothing. A card is worth 5 + 45% of Trap Trick's Trick power, by its rank. A
+    spade cuts (court cards also leave Bleeding), a club strikes and knocks back a cell (court: may stun), a heart heals
+    whoever attacks and never the foe (court: cures debuffs and leaves Regenerating), and a diamond puts a barrier round
+    whoever attacks for 3 turns (court: Magic Defence up). A Joker is a heart for one below half HP and a spade for
+    anybody else. The aim panel says what the card held will add.
   - **She** moves by stepping through the garden: her move becomes a teleport onto any open cell up to 9 steps away (counted like a walk, |dx| + |dz|), whatever stands between, with no
     path and no free strikes on the way.
   - **Her attacks**: whenever she attacks, with a skill or a plain attack, 60% of the time 1 to 3 cards off her deck

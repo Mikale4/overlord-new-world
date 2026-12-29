@@ -18,6 +18,7 @@ import { PURGATORY } from '../data/hellsing.js';
 import { ABILITIES, isSpellAb } from '../data/abilities.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { CLOCK } from '../data/tombkits.js';
+import { TURNED } from '../data/trick.js';
 import { ELEMENTS, FORM, formHit } from '../data/wyrm.js';
 import { saviorMul, saviorLastMul } from '../data/canon_items.js';
 import { traitN, stackChance, encoreCut } from './traits.js';
@@ -351,7 +352,8 @@ export const BattleAI = {
   // Chance a status lands, as applyStatus works it out.
   landChance(src, t, ch, sid, ab) {
     if (ab?.below && t.lvl >= ab.below && this.hostile(src, t)) return 0; // Command Mantra: too strong to be ordered
-    return clamp(this.landOdds(src, t, ch, sid, ab), 0, 1);
+    if (this.has(t, 'wideawake') && (sid === 'stun' || sid === 'sleep' || sid === 'frozen')) return 0;
+    return clamp(this.landOdds(src, t, ch, sid, ab), 0, 1) * (this.tkDom && TURNED[sid] && this.hostile(src, t) && this.tkDomOwn(t) ? 0.35 : 1); // (Trap Trick in her Wonderland: half of them turn to her good, which costs something besides)
   },
   // What putting status sid on t is worth, in HP.
   statusValue(src, t, sid, ch, turns, val, C, ab) {
@@ -788,6 +790,7 @@ export const BattleAI = {
         if (heft?.dent && t.hp > exp && (this.stat(t, 'dented')?.value || 0) < heft.dent * heft.dents - 0.001) v += C.partyDps * heft.dent * 0.5;
         s += v;
       }
+      if (s > 0 && this.tkDom && ab.power && !ab.tk && (ab.kind === 'melee' || ab.kind === 'ranged' || !ab.stat)) s += this.tkHeldGood(u); // a heart or a diamond held (rpg/trickery.js)
       // what an attack also does for you or your friends (an offered-up bite, a sermon that rallies)
       if (s > 0 && ab.selfStatus) for (const t of ab.allies ? C.friends.filter((f) => this.within(u, f, ab)) : [u]) for (const [sid, ch, turns, val] of ab.selfStatus) s += this.statusValue(u, t, sid, ch, turns, val, C, ab);
       if (ab.hpCost && s > 0) s -= this.arPrice(u, ab);
@@ -853,6 +856,7 @@ export const BattleAI = {
       if (oe) rider += oe[1] * Math.max(0, t.resist?.[oe[0]] ?? 1);
     }
     e += rider * (burst ? 1 - (1 - c.chance / 100) ** hits : land) * this.ramp;
+    if (physical && this.tkDom && !ab.tk) e += this.tkHeldHarm(u, t) * (1 - (1 - c.chance / 100) ** hits) * this.ramp; // the card it holds, once an attack (rpg/trickery.js)
     const keep = e > 0 ? strike / e : 1; // the blows' own share of what follows
     if (this.has(t, 'fortress')) e *= 0.5;
     if (this.has(t, 'mist')) e *= physical ? 0.25 : 0.6; // Shalltear's Mist Form

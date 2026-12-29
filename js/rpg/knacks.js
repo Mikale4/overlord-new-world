@@ -7,6 +7,7 @@ import { clamp } from '../core/math.js';
 import { MONSTERS } from '../data/monsters.js';
 import { IF, knackWorth } from '../data/knacks.js';
 import { VAL as VALUE } from '../data/kitlang.js';
+import { WONDERLAND } from '../data/trick.js';
 
 const near = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
 const HOLD = new Set(['stun', 'sleep', 'charm', 'fear', 'frozen', 'root']);
@@ -105,7 +106,7 @@ export const Knacks = {
       case 'swap': { const t = w === '!' ? foe : mate; if (!t?.alive || t.boss || t.prop || t === u || t.mount || u.mount) return false; const a = [u.x, u.z]; u.x = t.x; u.z = t.z; t.x = a[0]; t.z = a[1]; this.emit({ type: 'teleport', uid: u.uid, x: u.x, z: u.z }); this.emit({ type: 'teleport', uid: t.uid, x: t.x, z: t.z, text: `${u.name} and ${t.name} are in each other's places.` }); return true; }
       case 'stride': if (u !== this.cur) return false; u.extraMove = Math.max(u.extraMove || 0, n); return true;
       case 'grow': { let ok = false; for (const t of who) if (this.knGrow(t, D.a, n, D.b || 5)) ok = true; return ok; }
-      case 'wither': return foe?.alive ? this.knGrow(foe, D.a, -n, D.b || 3) : false;
+      case 'wither': return foe?.alive ? this.knGrow(foe, D.a, this.tkDom && this.hostile(u, foe) && this.tkDomOwn(foe) && this.rng.chance(WONDERLAND.turn) ? n : -n, D.b || 3) : false; // (Trap Trick in her Wonderland: half the time she gains by it)
       case 'ground': { const at = w === '!' ? foe || ctx.corpse : u; if (!at) return false; const r = w === '!' ? 0 : 1, cells = []; for (let x = at.x - r; x <= at.x + r; x++) for (let z = at.z - r; z <= at.z + r; z++) if (this.inside(x, z)) cells.push([x, z]); this.addGround(cells, D.a, D.b || 2, u); return true; }
       case 'sip': { if (!foe || !(foe.maxMp > 0) || !(foe.mp > 0)) return false; const m = Math.min(foe.mp, Math.round(foe.maxMp * n / 100)); foe.mp -= m; u.mp = Math.min(u.maxMp, u.mp + m); return m > 0; }
       case 'leech': { if (!foe?.alive || foe.tags?.includes('undead') || foe.tags?.includes('construct')) return false; const m = Math.max(1, Math.round(u.maxHp * n / 100)); this.damage(foe, m, 'negative', u, { spell: true, env: true }); this.heal(u, m, null, true); return true; }

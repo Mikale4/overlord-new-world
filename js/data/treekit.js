@@ -13,7 +13,7 @@ import { RACE_LINES, raceSlots, givesWay, kitRace } from './racekits.js';
 import spare from './kits/spare.js';
 import { GIVEN as SUKUNAS } from './kits/guest_sukuna.js';
 import { GIVEN as GOJOS } from './kits/guest_gojo.js';
-import { INF_TEXT, INF_PAST, INF_THROUGH, INF_IS } from './infinity.js';
+import { INF_TEXT, INF_PAST, INF_THROUGH } from './infinity.js';
 
 export const KITS = { ...JOB_KITS, ...RACE_KITS, ...(OVERHAUL ? Object.assign({}, ...KIT_TEXTS.map(readKits)) : {}) };
 // The new skills by id, for data/abilities.js to take in; and the three options: OPTIONS[class][sex][slot] = [id, id, id]
@@ -28,7 +28,6 @@ const line = (l, o, cls) => {
   A.by = cls;
   // (also: whole sentences said after what its words come to, kitlang.js fullText and fullLines)
   if (INF_TEXT[id]) A.also = INF_TEXT[id]; // Gojo's Infinity, and what has to do with it (data/infinity.js)
-  else if (cls === 'gb_infinity') A.also = [INF_IS];
   if (id === 'k_domain_amplification') A.amplify = 2;
   if (cls === 'gw_world_cutting_slash' && ['World Cutting Slash','Sever Space'].includes(A.name)) {
     A.sever = true;

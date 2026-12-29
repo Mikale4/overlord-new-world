@@ -29,8 +29,6 @@ export const INF_SAY = {
   infdry: (T) => `${T}, Poison, Burning and Bleeding do not hurt you either while Infinity is on.`,
   infall: (T) => `${T}, Infinity stops debuffs as well: while it is on, none lands on you unless its attack goes straight through.`,
 };
-// said on every card of that class, for whoever has not read the passive's own
-export const INF_IS = 'Infinity is the passive this class gives you at level 1: a buff that stops the damage of nearly every attack on you.';
 export const INF_STATUS_HELP = {
   infinity: 'attacks, skills and spells do no damage to them, and cannot push or pull them. Debuffs still land, and only the greatest attacks go through. It is a buff: whatever removes or steals buffs takes it off them',
   infdown: 'attacks land on them as they would on anybody. Infinity was taken off them, or burnt out when their own domain closed, and is off for the rest of that round and all of the next one',

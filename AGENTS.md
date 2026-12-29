@@ -127,6 +127,18 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Wonderland has new rules, and the Infinity cards no longer say what Infinity is (#470).** The owner: "forget those effects of Wonderland. These are the new effects. First off, she can cast Wonderland again 5 rounds after it's
+  been used up instead of 10 rounds. Inside Wonderland, whenever someone tries to put a debuff onto Trap Trick has a 50% chance to turn that debuff into a buff instead ... All enemies are slowed while Wonderland is up. The part
+  about her allies healing and gaining evasion, actually, let's remove that ... Her allies gain a card from her deck, a random card from her deck, and that card is applied to their attacks. And the card changes every turn ... to any
+  skill or spell or whatever that uses their weapon ... it won't heal the enemy when they attack them. It'll heal the user." Then, of the line on each of the Infinity class's cards: "You don't need to add this part to all of the
+  level ups. Like the player knows what Infinity does." (`INF_IS` is gone.)
+  - Her wait: `cd: 5, cdRounds: true, cdAfter: true`. `tkDomEnd` starts it (whatever ended it), and `tkDomTurn` holds it back while the domain stands.
+  - Debuffs: data/trick.js `TURNED` (each debuff's opposite), rpg/trickery.js `tkTurned(src, t, id, turns, value, odds)`. applyStatus asks before any resistance: a debuff with a 40% chance is turned 20% of the time and lands
+    half as often as it would have. What puts a debuff on without applyStatus must ask `tkTurned` itself (rot, feudwound, dented, frozen when soaked, bossrules `bqForce`, the knack `wither`). New statuses `res_poison`, `res_burn`,
+    `res_bleed`, `wideawake`, `elude`. **A new debuff needs its line in `TURNED`** (tests/traptrick goes through them all).
+  - Friends' cards: `tkDom.cards[uid]` (plain data, packed with the battle), dealt by `tkDomDeal`, played by `tkAllyCard(u, t)` from resolveOn, counterBlow, freeStrike and the cat's door; `ctrQ.cards` keeps it to once an attack. Auto counts
+    it (`tkHeldHarm`, `tkHeldGood`); the aim panel says it (`tkHeldNote`). Event `{type: 'wcard', uid, tuid, card, suit, deal}`, battleview `onHeldCard`.
+  - Trap Trick at 70 beats the other guests 30 times of 32 on Auto (27 before). No other number was touched.
 - **Auto knows how to deal with Infinity, and Trap Trick's automatic levels lead to Wonderland (#468).** The owner: "doesnt sukuna have the tools and kit to remove infinity?", "make sure auto/ai in
   general knows how to deal with infinity", "how come her automatic build doesnt take the wonderland route?". No number was changed, only how Auto plays (both sides) and one road.
   - The basic guess of what a does to t (`expectedHit`, js/rpg/battleai.js) did not know Infinity at all: foes thought they could hurt him, his friends feared for him, and nothing said that taking it off
@@ -1781,6 +1793,7 @@ Done, and deployed:
     stepping in strips HEART_CLEANSE (poison, bleed, burn, fester, blind, slow, fear); she steps out with 30% HP and 3
     cards (was 15% and 2). trickery.js `GARDEN_OUT` { step, paradox }: tkGarden stores heal/draw on `u.garden`;
     Paradox keeps 2 cards, and gives 50% (15% until the owner's "she returns with 50% hp instead of 15%"), and clears festering too, so nothing halves it. Wonderland's teleport was cut to 9 steps (|dx|+|dz|) at the owner's word.
+  - (Its wait, her friends' share of it and what debuffs do to her have changed since: #470.)
   - Wonderland, rebuilt to the owner's own rules (a second pass the same day; the first pass's shrink/grow, cards at
     the foes' turn start, sure blows, +1 draw and burnout are gone). `cd: 10` (`uses: 1` until #375), target self, mp 20. Numbers in
     data/trick.js `WONDERLAND` (rounds 5, 3 until #375, blink 9, regen 0.06, eva 20, cardChance 0.6, cardsMax 3, cardPower 0.45,

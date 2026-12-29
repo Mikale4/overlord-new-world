@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 await import('../js/game/game.js');
-const { INF, INF_TEXT, INF_PAST, INF_THROUGH, INF_IS } = await import('../js/data/infinity.js');
+const { INF, INF_TEXT, INF_PAST, INF_THROUGH } = await import('../js/data/infinity.js');
 const { ABILITIES } = await import('../js/data/abilities.js');
 const { buildSorcerer } = await import('../js/sim/jujutsu.js');
 const { Battle, unitFromChar, unitFromMonster } = await import('../js/rpg/combat.js');
@@ -197,7 +197,7 @@ test('its skills: more while it is on, a way to get it back while it is off, and
 
 test('three to choose from at each of its eight levels, every one about Infinity, no two alike, and Auto knows what they are worth', () => {
   const all = new Set();
-  for (let i = 1; i <= 8; i++) { const O = treeOptions('gb_infinity', `s${i}`, 'm', 'human'); assert.equal(O.length, 3); for (const id of O) { const t = fullText(ABILITIES[id]).replace(INF_IS, ''); assert.match(t, /Infinity/, id); assert.ok(fullText(ABILITIES[id]).includes(INF_IS)); all.add((t.match(/[^.;]*Infinity[^.;]*/) || [''])[0].trim()); } }
+  for (let i = 1; i <= 8; i++) { const O = treeOptions('gb_infinity', `s${i}`, 'm', 'human'); assert.equal(O.length, 3); for (const id of O) { const t = fullText(ABILITIES[id]); assert.match(t, /Infinity/, id); assert.ok(!/is the passive this class/.test(t), 'the player knows what Infinity is'); all.add((t.match(/[^.;]*Infinity[^.;]*/) || [''])[0].trim()); } }
   assert.equal(all.size, 24, [...all].join(' | '));
   const s = unit('sukuna', 'enemy', 100), { g, b } = fight([s], 100), A = ABILITIES.k_turns_up_the_collar_of_it, C = b.aiContext(g), v = () => b.knValue(g, g, A, 0, C);
   const on = v(); b.infTorn(g, s); g.inf.held = true; b.infTorn(g, s); assert.ok(!b.has(g, 'infinity')); assert.ok(v() > on + 20, `${v()} ${on}`);

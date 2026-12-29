@@ -3,7 +3,7 @@ import * as MK from './frames.js';
 // Pure logic: produces event lists that the battle view animates.
 import { TWO_HANDS } from './twohands.js';
 import { ABILITIES, STATUS_NAMES, isSpellAb, FESTER_HEAL } from '../data/abilities.js';
-import { longThrows } from '../data/trick.js';
+import { longThrows, TURNED, WONDERLAND } from '../data/trick.js';
 import { ITEMS, WEAPONS, flaskHurts, flaskDamage, rootOf } from '../data/items.js';
 import { MONSTERS, monsterStats, monsterXP, rollLoot } from '../data/monsters.js';
 import { RACES } from '../data/races.js';
@@ -564,7 +564,7 @@ export class Battle {
   emit(e) { if (this.blow && e.blow == null) { e.blow = this.blow.id; e.bsrc = this.blow.src; } e.snap = this.snap(); this.events.push(e); if (e.text) this.log.push(e.text); }
   snap() {
     const o = {};
-    for (const u of this.units) o[u.uid] = { hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, sp: u.sp, maxSp: u.maxSp, fury: u.fury, combo: u.combo ? { n: u.combo.n } : null, casting: u.casting ? { id: u.casting.id, need: u.casting.need, took: u.casting.took } : null, alive: u.alive, statuses: u.statuses.map((s) => ({ id: s.id, turns: s.turns })) };
+    for (const u of this.units) o[u.uid] = { hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, sp: u.sp, maxSp: u.maxSp, fury: u.fury, combo: u.combo ? { n: u.combo.n } : null, casting: u.casting ? { id: u.casting.id, need: u.casting.need, took: u.casting.took } : null, alive: u.alive, statuses: u.statuses.map((s) => (s.card ? { id: s.id, turns: s.turns, card: s.card } : { id: s.id, turns: s.turns })) };
     return o;
   }
   has(u, id) { return !!this.stat(u,id); }
@@ -696,7 +696,7 @@ export class Battle {
     const noRegen = (this.has(u, 'fester') || (this.hsDom && u.tags.includes('undead') && this.hsDomLive())) && (u.s.regen > 0 || this.has(u, 'regen')); // (nor do the undead in Purgatory: rpg/revenant.js)
     for (const s of [...u.statuses]) {
       if (s.id === 'poison' || s.id === 'burn' || s.id === 'bleed') {
-        this.damage(u, Math.max(1, Math.round(s.value || 3)), s.id === 'burn' ? 'fire' : s.id === 'poison' ? 'poison' : 'bleed', null, { dot: true });
+        this.damage(u, Math.max(1, Math.round((s.value || 3) * (this.has(u, `res_${s.id}`) ? 0.5 : 1))), s.id === 'burn' ? 'fire' : s.id === 'poison' ? 'poison' : 'bleed', null, { dot: true });
       }
       if (s.id === 'regen' && !noRegen && u.alive) this.heal(u, Math.round(u.maxHp * (s.value || 0.05)), null, true);
       if (s.id === 'grace' && s.value > 0) this.heal(u, Math.round(s.value), null); // a Spiritualist's grace (rpg/worship.js)
@@ -916,7 +916,7 @@ export class Battle {
     // an Overwatch shot at Trap Trick may come back off her umbrella (rpg/trickery.js tkReflect)
     if (this.tkReflects(h, u, ABILITIES.attack, 'attack')) { this.tkReflect(h, u, () => { if (this.strike(h, h, ABILITIES.attack, 'attack', {}) != null && h.alive) this.weaponRiders(h, h); }); return; }
     const landed = this.strike(h, u, ABILITIES.attack, 'attack', { scale: kind === 'zoc' && !this.has(h, 'guard') ? 0.75 : 1 });
-    if (landed != null && h.alive && u.alive) this.weaponRiders(h, u);
+    if (landed != null && h.alive && u.alive) { this.weaponRiders(h, u); this.tkAllyCard(h, u); }
   }
   // Knock t back n cells away from src. Walls and bodies stop it hard; ledges drop it.
   push(src, t, n) {
@@ -982,6 +982,7 @@ export class Battle {
     if (ab.worship) { const w = this.worshipWhy(u, ab, id); if (w) return w; } // a prayer or chant: its MP by how long it gathers
     else if ((ab.mp || 0) > u.mp) return 'Not enough MP';
     if ((ab.sp || 0) > u.sp) return 'Not enough SP';
+    if (ab.cdAfter && this.tkDom?.uid === u.uid) return `Up now: ready again ${ab.cd} rounds after it ends`; // (Wonderland: rpg/trickery.js)
     if (u.cds[id] > 0) return `Ready in ${u.cds[id]} ${ab.cdRounds ? 'round' : 'turn'}${ab.cdRounds && u.cds[id] === 1 ? '' : 's'}`;
     if (ab.uses && (u.uses[id] || 0) >= ab.uses) return 'Already used';
     if (ab.superFamily && Object.keys(u.uses).some(k=>u.uses[k]>0 && ABILITIES[k]?.superFamily===ab.superFamily)) return 'Already used';
@@ -1437,6 +1438,7 @@ export class Battle {
     crit = this.knWasCrit;
     this.knBlow(u, t, ab, id, anyHit || ab.power == null || ab.power === 0); // (rpg/knacks.js)
     if (gun && anyHit) this.gunAfter(u, t, ab, id, gun, crit);
+    if (anyHit && physical && !kept && this.tkDom && !ab.tk) this.tkAllyCard(u, t); // Trap Trick's card, in her Wonderland (rpg/trickery.js)
     if (anyHit && physical && u.s.heft) this.heftAfter(u, t, ab, id, dealtAll); // what a two-handed weapon does besides (rpg/twohands.js)
     // Two-Weapon Fighting: a plain Attack follows up with the weapon in the off hand, at the same foe if it is in reach
     if (id === 'attack' && u.s.offhand && t.alive && u.alive && t !== u && this.hostile(u, t) && cheb(u.x, u.z, t.x, t.z) <= u.s.offhand.range) this.offhandBlow(u, t);
@@ -1551,7 +1553,7 @@ export class Battle {
     if (back != null) this.knack(t, 'counter', { foe: u });
     if (back > 0 && t.s.drain && t.alive && !u.tags.includes('undead') && !u.tags.includes('construct')) this.drink(t, Math.round(back * t.s.drain));
     // a counter is a blow of the weapon like any other: its added damage and on-hit statuses go with it
-    if (back != null && t.alive && u.alive) this.weaponRiders(t, u);
+    if (back != null && t.alive && u.alive) { this.weaponRiders(t, u); this.tkAllyCard(t, u); }
     if (back != null && t.alive && u.alive) this.uqRot(t, u, 'attack', true); // a zombie's Rotting Bite, bare-handed (rpg/racial.js)
   }
   // whether t's plain Attack reaches u from where t stands (its weapon's reach, a bow's least range, a clear line for a
@@ -1632,8 +1634,8 @@ export class Battle {
     const drawn = physical && !shot && u.traits.has('iaido') && this.has(u, 'sheathed');
     let acc = u.s.acc + (steady ? 10 : 0) + (ab.acc || 0) + (this.stat(u, 'acc_up')?.value || 0) + (this.has(u, 'bless') ? 10 : 0) - (this.has(u, 'blind') ? 30 : 0) + this.worshipAcc(u);
     const offguard = this.has(t, 'offguard');
-    // in her own Wonderland Trap Trick has no Evasion (her once-a-round dodge stands in for it); her friends have +20 (rpg/trickery.js)
-    const eva = this.tkDomOwn(t) ? 0 : t.s.eva + (this.stat(t, 'eva_up')?.value || 0) + (this.has(t, 'dragon') ? FORM.eva : 0) - (this.disabled(t) ? 100 : 0) + (this.has(t, 'defend') ? 10 : 0) - (offguard ? 20 : 0) + (t.worship?.kind === 'chant' ? t.wor?.danceEva || 0 : 0) + this.tkDomEva(t);
+    // in her own Wonderland Trap Trick has no Evasion (her once-a-round dodge stands in for it: rpg/trickery.js)
+    const eva = this.tkDomOwn(t) ? 0 : t.s.eva + (this.stat(t, 'eva_up')?.value || 0) + (this.has(t, 'dragon') ? FORM.eva : 0) - (this.disabled(t) ? 100 : 0) + (this.has(t, 'defend') ? 10 : 0) - (offguard ? 20 : 0) + (t.worship?.kind === 'chant' ? t.wor?.danceEva || 0 : 0);
     // flanking: from its side or its back, next to it or from afar (sideOf)
     let flank = physical ? sideOf(t, u.x, u.z) : 0;
     if (sneak || offguard) flank = 2;
@@ -1682,6 +1684,7 @@ export class Battle {
     if (this.has(u, 'bless')) mult += 0.1;
     if (this.has(u, 'fear')) mult -= 0.2;
     if (this.has(t, 'mark')) mult += 0.2;
+    if (this.has(t, 'elude')) mult -= 0.2; // (a mark turned round: rpg/trickery.js tkTurned)
     const HM = this.heftMul(u, t, ab, physical); // a two-handed weapon's own way of hitting, and dented armour (rpg/twohands.js)
     mult += HM.m;
     if (this.has(u, 'sunweak')) mult -= 0.15;
@@ -1835,6 +1838,7 @@ export class Battle {
         if (past) notes.push(`Goes through Infinity: ${past}`);
         else return { chance: Math.round(c.chance), min: 0, max: 0, crit: 0, hits, lethal: false, maybe: false, stopped: [min, max], notes: ['Infinity stops the damage, until something removes it', ...(ab.status || []).map(([sid, ch]) => `${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`)] };
       }
+      if (c.physical && this.tkDom && !ab.tk) notes.push(this.tkHeldNote(u, t)); // Trap Trick's card
       if (ab.push) notes.push(`Knockback ${ab.push}`);
       for (const [sid, ch] of ab.status || []) notes.push(`${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`);
       return { chance: Math.round(c.chance), min, max, crit: Math.round(c.critChance), hits, lethal: min >= t.hp, maybe: max >= t.hp, notes: notes.filter(Boolean) };
@@ -1958,7 +1962,7 @@ export class Battle {
     }
     if (freeze && t.alive) {
       this.unstat(t, 'wet');
-      if (!t.boss || this.rng.chance(0.4)) { t.statuses.push({ id: 'frozen', turns: 1, src: src?.uid }); this.emit({ type: 'status', uid: t.uid, status: 'frozen', text: `${t.name}, soaked through, freezes solid!` }); if (t.worship) this.worshipShaken(t, 'frozen'); }
+      if (this.tkTurned(src, t, 'frozen', 1)) { /* it is the other way round in the Wonder Garden */ } else if (!t.boss || this.rng.chance(0.4)) { t.statuses.push({ id: 'frozen', turns: 1, src: src?.uid }); this.emit({ type: 'status', uid: t.uid, status: 'frozen', text: `${t.name}, soaked through, freezes solid!` }); if (t.worship) this.worshipShaken(t, 'frozen'); }
     }
     return amount;
   }
@@ -2221,6 +2225,7 @@ export class Battle {
     if (t.lvl > src.lvl + 10) c *= 0.5;
     if (this.fallenMuse(src, t, id)) c *= FALLEN_MUSE.chance;
     if (src.s?.art || t.s?.art) c *= this.arOdds(src, t, id); // (rpg/arts.js)
+    if (this.has(t, `res_${id}`)) c *= 0.5; // (poison, burning or bleeding, turned round in Wonderland)
     // a guarded mind (resist.mental below 1: an elf's, a Spellward Amulet's) turns charm, fear and sleep aside that much
     // more often; a dull one (above 1) less. 0 is immunity, handled before this (character.js derived)
     if (MIND.has(id) && this.hostile(src, t)) { const m = t.resist?.mental; if (m != null && m !== 1) c *= clamp(m, 0, 2); }
@@ -2266,6 +2271,15 @@ export class Battle {
     // an order only the weaker must obey (Command Mantra): nobody of level ab.below or more is held by it
     if (ab?.below && this.hostile(src, t) && t.lvl >= ab.below) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} is too strong to be ordered.` }); return false; }
     if (t.inf && src && BAD.has(id) && this.hostile(src, t) && this.infShuts(src, t, ab)) { if (!ab?.quiet) this.emit({ type: 'resist', uid: t.uid, text: `It stops in front of ${t.name}, and so does what came with it. (Infinite Distance)` }); return false; }
+    // in her own Wonderland, half the debuffs a foe tries to put on Trap Trick come out as the opposite buff, whether or not
+    // she would have resisted (rpg/trickery.js tkTurned); one that is only sometimes left is only tried that often, and of
+    // those that would have landed just half do
+    if (this.tkDom && src && TURNED[id] && this.hostile(src, t) && this.tkDomOwn(t)) {
+      const tries = Math.min(1, chance ?? 1) * WONDERLAND.turn;
+      if (this.tkTurned(src, t, id, turns, value, tries)) return false;
+      chance *= (1 - WONDERLAND.turn) / (1 - tries);
+    }
+    if (this.has(t, 'wideawake') && ['stun', 'sleep', 'frozen'].includes(id) && this.hostile(src, t)) { if (!ab?.quiet) this.emit({ type: 'resist', uid: t.uid, text: `${t.name} is wide awake.` }); return false; }
     if (MIND.has(id) && this.has(t, 'mindward') && this.hostile(src, t)) { if (!ab?.quiet) this.emit({ type: 'resist', uid: t.uid, text: `${t.name}'s mind is guarded.` }); return false; }
     if (ab?.painting && this.hostile(src, t)) { // Depiction of Nature and Society: only a World Item turns it aside, and whoever bears one is not in it (taPaint)
       if (!this.rng.chance(chance)) return false;

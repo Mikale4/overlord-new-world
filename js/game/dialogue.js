@@ -34,6 +34,7 @@ import * as TR from '../rpg/travel.js';
 import * as TH from '../rpg/threat.js';
 import * as TALK from '../sim/talk.js';
 import * as GS from '../sim/gossip.js';
+import * as SEE from '../sim/sightings.js';
 import * as RV from '../rpg/rivals.js';
 import { hoursAt } from '../ui/minimap.js';
 import * as PER from '../data/personality.js';
@@ -668,6 +669,7 @@ function npcMenu0(g, n, ent, calmed) {
   if (TALK.willChat(n, g.S)) {
     opts.push({ label: 'Any gossip?', fn: () => gossipTalk(g, n, ent) });
     opts.push({ label: 'Who are the people round here?', fn: () => peopleMenu(g, n, ent) });
+    if (SEE.strangers(S).length) opts.push({ label: 'I\'m looking for a traveller.', fn: () => strangersMenu(g, n, ent) }); // (sim/sightings.js)
   }
   // someone who has it in for you: talk it out, pay, or frighten them
   if (['hostile', 'hateful'].includes(attitude(n)) && n.mem?.length) opts.push({ label: 'Can we clear the air?', fn: () => clearAir(g, n, ent) });
@@ -896,6 +898,20 @@ function peopleMenu(g, n, ent) {
     ...known.map(({ m, rel }) => ({ label: `${m.name} (${kind(rel)}${m.alive ? '' : ', dead'})`, fn: () => personAbout(g, n, ent, m, rel) })),
     back,
   ] };
+}
+// The travellers the whole country talks about (sim/sightings.js): where each was last seen, and a mark on your map.
+function strangersMenu(g, n, ent) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  return { who: n.name, text: '"Plenty of odd ones on the roads this year. Which of them?"', opts: [
+    ...SEE.strangers(S).map((id) => ({ label: `${S.npcs[id].name}${SEE.LOOKS[id] ? ` (${SEE.LOOKS[id]})` : ''}`, fn: () => strangerSeen(g, n, ent, id) })), back] };
+}
+function strangerSeen(g, n, ent, id) {
+  const S = g.S, opts = [{ label: 'Ask about someone else', fn: () => strangersMenu(g, n, ent) }, { label: 'Back', fn: () => npcMenu(g, n, ent) }];
+  const seen = S.npcs[id] && SEE.lastSeen(S, id, (key) => g.coop?.nameOf?.(key) || null);
+  if (!seen) return { who: n.name, text: '"Never heard of them."', opts };
+  const here = seen.x != null && !g.city && !g.tomb, way = seen.x == null ? '' : here ? ` ${wayTo(g, seen).replace('in front of it', 'right by the spot')}` : ' That\'s back in the borderlands, a long way from here.';
+  const marked = SEE.markSpot(S, id, seen);
+  return { who: n.name, text: `"${S.npcs[id].name}? ${seen.text}${way}"${marked ? '\n\n(The spot is on your map for a day. Travellers move on, so ask again if it goes cold.)' : ''}`, opts };
 }
 function personAbout(g, n, ent, m, rel) {
   const back = { label: 'Ask about someone else', fn: () => peopleMenu(g, n, ent) };

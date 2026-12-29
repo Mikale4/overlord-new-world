@@ -180,3 +180,40 @@ test('Frieren let go from your guild goes back to her own road, not a roamer\'s'
   assert.equal(n.title, 'Wandering Mage');
   assert.ok(Array.isArray(n.route.queue));
 });
+
+test('townspeople say where the guests were last seen, and it goes on your map for a day (#479)', async () => {
+  const SEE = await import('../js/sim/sightings.js'), { spawnHellsing, dieFor } = await import('../js/sim/hellsing.js'), J = await import('../js/sim/jujutsu.js');
+  const { spawnTrapTrick } = await import('../js/sim/traptrick.js');
+  const g = makeGame(), S = g.S;
+  for (const id of J.PAIR) J.spawnSorcerer(S, id);
+  spawnHellsing(S); spawnFrieren(S); spawnTrapTrick(S);
+  const folk = Object.values(S.npcs).find((n) => n.place === 'erantel' && n.role === 'innkeeper' && n.alive);
+  assert.ok(folk, 'an innkeeper');
+  const menu = () => pick(buildDialogue(g, 'npc', { npc: folk, ent: null }), /looking for a traveller/).fn();
+  for (const re of [/^Satoru Gojo \(/, /^Ryomen Sukuna \(/, /^Frieren \(/, /^Trap Trick \(/]) assert.ok(pick(menu(), re), String(re));
+  const gojo = S.npcs.gojo;
+  Object.assign(gojo.route, { x: 471, z: 472, rest: 6 });
+  let d = pick(menu(), /Gojo/).fn();
+  assert.match(d.text, /last seen near Carne Village, and in no hurry to leave/);
+  assert.match(d.text, /paces [a-z-]+ of here/);
+  assert.match(d.text, /on your map/);
+  assert.deepEqual(SEE.spotsOn(S, 'world').map((m) => [m.id, m.x, m.z]), [['gojo', 471, 472]]);
+  // on the road: which way he is walking
+  Object.assign(gojo.route, { x: 540, z: 520, rest: 0, stop: 1 });
+  S.t = 2 * DAY + 12 * HOUR;
+  assert.match(SEE.lastSeen(S, 'gojo').text, /on the road .*, walking to the Roadside Waystation/);
+  assert.equal(SEE.spotsOn(S, 'world').length, 0, 'a day old: gone from the map');
+  // Hellsing dead: where, and how many hours until he is up again
+  const hs = S.npcs.hellsing;
+  dieFor(g, hs, 'red_lady');
+  hs.grave.back = S.t + 14 * HOUR;
+  assert.match(SEE.lastSeen(S, 'hellsing').text, /He's dead: killed .* in about 14 hours, right where he fell/);
+  // Trap Trick by day: where she will be tonight
+  assert.match(SEE.lastSeen(S, 'trap_trick').text, /Tonight, from eight, try /);
+  // with you, or played by you: nobody to look for
+  S.party.push('gojo'); S.companions.gojo = gojo.traveler;
+  assert.ok(!SEE.strangers(S).includes('gojo'));
+  // someone with another player
+  Object.assign(S.npcs.frieren, { inParty: true, fellow: 'k2' });
+  assert.match(SEE.lastSeen(S, 'frieren', (k) => (k === 'k2' ? 'Dada' : null)).text, /travelling with Dada/);
+});

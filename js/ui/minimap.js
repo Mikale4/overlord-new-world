@@ -26,6 +26,7 @@ import { cineTargets } from '../cine/world.js';
 import { placeAt as mentorPlaceAt, markOf } from '../sim/mentors.js';
 import { groundAt } from '../data/mentors.js';
 import { waitMap } from '../rpg/horses.js';
+import { spotsOn, SPOT_COL } from '../sim/sightings.js';
 
 const CS = 32;
 const rgb = (hex) => { const v = parseInt(String(hex || '#000').slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
@@ -334,6 +335,13 @@ export class MiniMap {
       ctx.fillStyle = '#c08a4a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.2;
       if (d < r - 8) { ctx.beginPath(); ctx.moveTo(sx, sz - 5.5); ctx.lineTo(sx + 4.5, sz); ctx.lineTo(sx, sz + 5.5); ctx.lineTo(sx - 4.5, sz); ctx.closePath(); ctx.fill(); ctx.stroke(); }
       else { const a = Math.atan2(sz - r, sx - r), ex = r + Math.cos(a) * (r - 7), ez = r + Math.sin(a) * (r - 7); ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 5, ez + Math.sin(a) * 5); ctx.lineTo(ex - Math.sin(a) * 4, ez + Math.cos(a) * 4); ctx.lineTo(ex + Math.sin(a) * 4, ez - Math.cos(a) * 4); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    }
+    // where somebody told you a traveller was last seen (sim/sightings.js): a pink ring, or an arrow at the rim
+    for (const m of spotsOn(S, g.mapKey())) {
+      const [sx, sz] = scr(m.x + 0.5, m.z + 0.5), d = Math.hypot(sx - r, sz - r);
+      ctx.fillStyle = ctx.strokeStyle = SPOT_COL; ctx.lineWidth = 2;
+      if (d < r - 8) { ctx.beginPath(); ctx.arc(sx, sz, 5, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(sx, sz, 1.6, 0, Math.PI * 2); ctx.fill(); }
+      else { const a = Math.atan2(sz - r, sx - r), ex = r + Math.cos(a) * (r - 7), ez = r + Math.sin(a) * (r - 7); ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 5, ez + Math.sin(a) * 5); ctx.lineTo(ex - Math.sin(a) * 4, ez + Math.cos(a) * 4); ctx.lineTo(ex + Math.sin(a) * 4, ez - Math.cos(a) * 4); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     }
     for (const v of [g.convoy, ...(g.loneViews?.values() || [])]) if (v?.ent) { const [sx, sz] = scr(v.ent.body.pos.x, v.ent.body.pos.z); if (Math.hypot(sx - r, sz - r) < r - 4) { ctx.fillStyle = '#a07040'; ctx.fillRect(sx - 4, sz - 3, 8, 6); } }
     // quest targets: on the map if near, an arrow at the rim if not

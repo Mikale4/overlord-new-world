@@ -59,6 +59,7 @@ import * as SM from '../rpg/smithing.js';
 import * as TL from '../rpg/tailor.js';
 import * as BB from '../rpg/barber.js';
 import * as HR from '../rpg/horses.js';
+import { spotsOn, SPOT_COL } from '../sim/sightings.js';
 import * as CO from '../rpg/coach.js';
 import * as WAR from '../rpg/war.js';
 import { partyMarkers, MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR, spreadMarker } from './minimap.js';
@@ -2294,6 +2295,13 @@ export class UI {
       label(t.title.length > 26 ? t.title.slice(0, 25) + '…' : t.title, x, y, true, 8 * u);
     }
     if (OVERHAUL) mentorMarks(g, ctx, sc, u, 'land', (nm, x, y) => { ctx.fillStyle = '#f6ecd0'; ctx.font = `600 ${Math.round(10.5 * u)}px sans-serif`; label(nm, x, y, true, 8 * u); });
+    for (const m of spotsOn(S, 'world')) { // where somebody told you a traveller was last seen (sim/sightings.js)
+      const x = m.x * sc, y = m.z * sc;
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 4 * u; ctx.beginPath(); ctx.arc(x, y, 6 * u, 0, 7); ctx.stroke();
+      ctx.strokeStyle = ctx.fillStyle = SPOT_COL; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.arc(x, y, 6 * u, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, 2 * u, 0, 7); ctx.fill();
+      placed.push([x - 7 * u, y - 7 * u, x + 7 * u, y + 7 * u]);
+      ctx.font = `600 ${Math.round(11 * u)}px sans-serif`; ctx.strokeStyle = '#000'; ctx.lineWidth = 3 * u; label(`${m.name}, last seen`, x, y, true, 8 * u);
+    }
     const home = S.house && g.world.plan.buildings[S.house]?.door;
     if (home) { // your property: a house mark at its door, named
       const x = home.x * sc, y = home.z * sc, b = 6 * u;
@@ -2315,7 +2323,7 @@ export class UI {
     this.mapParty(body, cv, 0, 0, 512/sc, 512/sc);
     body.appendChild(questLegend(qt));
     if (OVERHAUL) { const ml = mentorLegend(g, 'land'); if (ml) body.appendChild(ml); }
-    body.appendChild(el('p', 'muted', 'Numbered circles: your active quests, where to go next. A shaded area is all the ground where a hunting or gathering job\'s quarry is found; the circle is the nearest of it. Blue ⌂: your home. Brown diamond: your horse, where you left it. Unvisited places are not marked. In a town, the button above shows the town itself.'));
+    body.appendChild(el('p', 'muted', 'Numbered circles: your active quests, where to go next. A shaded area is all the ground where a hunting or gathering job\'s quarry is found; the circle is the nearest of it. Blue ⌂: your home. Brown diamond: your horse, where you left it. Pink ring: where someone told you a traveller was last seen, for a day. Unvisited places are not marked. In a town, the button above shows the town itself.'));
     if (home) body.appendChild(el('p', '', `<span style="color:${CAT_COLOR.home}">⌂</span> <b>Your home:</b> ${esc(PROPERTIES[S.house]?.name || 'your property')}, door ${home.x}, ${home.z}.`));
   }
   // ------------------------------------------------------------------ the Chronicle (sim/chronicle.js)

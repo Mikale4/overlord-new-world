@@ -262,7 +262,8 @@ export function hellsingHour(G, hour, busy = false) {
 // Where he is, in words (the People screen, and anyone asked after him). null: he is with somebody, or nobody knows.
 export function hsWhere(S, n = recOf(S), nameOf = (k) => k) {
   if (!n || n.inParty || n.guildNPC || n.lairNPC || (!n.traveler && !n.grave && n.alive !== false)) return null;
-  if (n.grave || n.alive === false) return 'dead, they say. Give it a day or two';
+  if (n.grave) { const h = Math.max(1, Math.ceil((n.grave.back - S.t) / HOUR)); return `dead for now, and back on his feet in about ${h} hour${h === 1 ? '' : 's'}`; }
+  if (n.alive === false) return 'dead, they say. He never stays that way for more than three days';
   const W = n.work, C = W && CASE[W.k];
   if (n.away) return W?.stage === 'home' ? 'on the long road home' : C?.abroad ? `on the road to ${REGIONS[C.abroad].name}` : 'nobody knows';
   if (REGIONS[n.place]) return `in ${REGIONS[n.place].name}, on ${KIND_NAME[C?.kind] || 'business'}`;

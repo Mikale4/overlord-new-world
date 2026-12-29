@@ -8,8 +8,8 @@ import { dayOf } from './time.js';
 import { onRoad, guestTo, guestLevels } from '../rpg/guests.js';
 import { isPlayed } from '../data/follows.js';
 
-const stops=[[490,424],[456,380],[537,357],[484,433],[346,429]];
-const stopPlace=i=>i===4?'hollin':'carne';
+export const stops=[[490,424],[456,380],[537,357],[484,433],[346,429]];
+export const stopPlace=i=>i===4?'hollin':'carne';
 // Day 1: he starts at one of his route's stops, picked at random for each new world (the owner: "on day 1, have rimuru
 // always start in a random place ... they should start on one of their routine locations randomly"), not always in Carne.
 export const firstStop=S=>new RNG(hashStr('tempest:start:'+(S?.created??S?.seed??0))).int(0,stops.length-1);

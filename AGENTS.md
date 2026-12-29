@@ -127,6 +127,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Townspeople say where the guests were last seen (#479).** Owner: "yes, let townspeople tell you where guests were last
+  seen" (instead of console codes). New js/sim/sightings.js: `strangers(S)` (every guest not with you, and the story's own out
+  on the road), `lastSeen(S, id)` (place, which way they walk, with whom; Hellsing's grave with the hours left; Trap Trick's
+  haunt tonight; another player's company), `markSpot`/`spotsOn` (`S.player.spotted`, a pink ring on the Map tab and minimap for
+  a day). Asked in dialogue.js `strangersMenu` ("I'm looking for a traveller."), of anybody who will chat, abroad too. Everything
+  is read from `n.route`/`n.work`/`n.grave`: a guest with a new way of moving needs a line in `boundFor`. tests/roamers.
 - **Cards that drain MP say who gets it (#478).** The owner, about Frieren's Nothing Wasted: "Just how much mp is it taking away?" The card said "Takes MP from them, 50% of the damage" and never that the MP comes to you. js/data/kitlang.js: "Drains MP from them equal to 50% of the damage dealt, and you get that MP." (all 47 skills with `mpsteal`). Rules unchanged (rpg/arts.js arAfterHit): that share of the damage really dealt, never more than they have left; every foe has some MP, beasts too, but only those with a spell to cast count as "a foe that uses MP".
 - **Hellsing gets up in the hour he is due (#476).** The owner, asking a console line when he would be back: "it said he gets up in 0 hours but then when i use the other code it says he gets up in a couple days". The second line was fixed text of the console code; but his grave's time was compared to the second, and the world's hour comes round up to a minute early or late, so about half the time he lay there a whole hour more. js/sim/hellsing.js now lets him up in the hour his time falls in (ten minutes' leeway). Checked with two players: he is up, at the same place, in both games, and the one who joined can meet him. tests/hunter.
 - **A Ranked Ladder four of two players' characters; the whole party on the Party page and top left (#475).** The owner, in a friend's party: "so then why cant he make an ranked ladder team with us in it? for defense and offense? its a way for us to fight in the arena together"; "also it doesnt show that im in my friend's party either".

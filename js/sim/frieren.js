@@ -12,7 +12,7 @@ import { isPlayed } from '../data/follows.js';
 
 const path = ['arcane_researcher','grand_magus','magical_theorist','spellbreaker','transcendent_mage'];
 export { path as FRIEREN_PATH }; // the studies she grows into (game/pghouse.js builds her at other levels)
-const stops = [
+export const stops = [
   {x:484,z:433,place:'carne'}, {x:346,z:429,place:'hollin'},
   {x:456,z:380,place:'carne'}, {x:622,z:691,place:'erantel'},
 ];

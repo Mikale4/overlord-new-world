@@ -1693,6 +1693,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     (Intelligence), or frighten them quiet (Intimidate, from your level and Strength over theirs). Each ends
     differently and is remembered, once every three days. Where your kind is not welcome, you can ask people
     what they make of you and argue you are people too: someone talked round no longer panics at the sight of you.
+- **Looking for a traveller** (`js/sim/sightings.js`). Anyone who will chat, in any land, can tell you where one of the
+  guests (Rimuru, Trap Trick, Frieren, Rudeus, Hellsing, Gojo, Sukuna) or a released companion was last seen, which way
+  they were walking and how far that is. The spot goes on your map and minimap as a pink ring for a day.
 - A temple altar is only as good as who is there. You can pray at it or leave an offering at any hour, but a
   wedding needs a priest of that temple standing near, awake; the altar says who is tending the candles, or that
   nobody is. The cemetery crypt's altar is no temple's: nothing answers a prayer there, unless you are undead.

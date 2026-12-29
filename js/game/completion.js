@@ -26,7 +26,7 @@ import { TIMELINE, outcome } from '../sim/director.js';
 import { PLACES } from '../world/geo.js';
 import { CITY_MAPS } from '../rpg/travel.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
-import { HORSES } from '../rpg/horses.js';
+import { HORSES, TOP } from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
 import { ARENAS, rankOf, RANKS } from '../rpg/arena.js';
 import { WORLD_CHESTS } from '../data/treasure.js';
@@ -153,7 +153,6 @@ function arenaItems(S) {
 // ------------------------------------------------------------------ all of it
 export function completion(S, ctx = {}) {
   const chests = chestList(ctx.plan, S.npcs);
-  const best = Object.keys(HORSES).reduce((a, k) => (HORSES[k].price > HORSES[a].price ? k : a));
   const stops = Object.keys(CO.STOPS);
   const parts = [
     { id: 'story', name: 'The story', items: [...STORY_EVENTS.map((e) => eventItem(S, e)),
@@ -163,7 +162,7 @@ export function completion(S, ctx = {}) {
     { id: 'places', name: 'Places', items: [...MAP_PLACES.map((k) => ({ id: k, name: PLACES[k].name, done: !!S.visited?.[k] })),
       ...LANDS.map((k) => ({ id: 'land_' + k, name: LAND_NAMES[k] || k, done: !!S.discovered?.['abroad_' + k] }))] },
     { id: 'travel', name: 'Travel', items: [
-      { id: 'horse', name: `The best horse: a ${HORSES[best].name.toLowerCase()}`, done: S.horse?.kind === best || !!S.flags?.['horse.best'] },
+      { id: 'horse', name: `One of the great horses: a Sleipnir, or a ${HORSES[TOP].name}`, done: ['sleipnir', TOP].includes(S.horse?.kind) || !!S.flags?.['horse.best'] },
       { id: 'coach', name: 'A ride on the coach', done: (S.coachRides || 0) > 0 },
       { id: 'stops', name: 'Every coach stop known', done: stops.every((k) => S.coachKnown?.[k]), why: `${stops.filter((k) => S.coachKnown?.[k]).length} of ${stops.length}` }] },
     { id: 'house', name: 'A house of your own', items: houseItems(S) },

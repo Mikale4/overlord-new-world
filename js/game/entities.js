@@ -16,6 +16,7 @@ import { humanoid, randomLook, presetModel, animate, playAction, disposeModel } 
 import { SIG_OPTS, sigOf, weaponAffinities, weaponTier } from '../render/signature.js';
 import { moveBody, findPath } from './physics.js';
 import { fitGel } from './gelfit.js';
+import { horseTrail } from './horsefx.js';
 import { openFloor, floorAt, takeSpots, squeeze, wayThrough } from './ways.js';
 import { scheduleFor, resolveAnchor, sleepPlaces, seatAt, clerkName, spreadOut, tooBig, NO_DOOR } from '../sim/npcs.js';
 import { biz, clerkOnDuty } from '../rpg/careers.js';
@@ -680,7 +681,7 @@ export class Entities {
     if (this.paddock && this.paddock.length !== kinds.length) { for (const e of this.paddock) if (this.list.includes(e)) this.remove(e); this.paddock = null; } // (another kind for sale now)
     if (near && !this.paddock && g.world.hasChunk(x0 >> 5, z0 >> 5) && g.world.hasChunk(x1 >> 5, z1 >> 5)) {
       this.paddock = kinds.map((kind, i) => {
-        const x = x0 + 2 + (i % 4) * 3, z = z0 + 2 + Math.floor(i / 4) * 4 + (i % 2), y = this.groundY(x, z, 27) ?? 27;
+        const x = Math.round(x0 + 1 + (i % 5) * 2.8), z = z0 + 2 + Math.floor(i / 5) * 4 + (i % 2), y = this.groundY(x, z, 27) ?? 27;
         return this.makeEnt('horse', this.horseModel(kind), x + 0.5, y, z + 0.5, { sale: kind, talkable: true, name: HORSES[kind].name, yaw: i * 2.1, speed: 1.1 });
       });
     }
@@ -704,6 +705,22 @@ export class Entities {
       if (want && !this.coaches[id]) this.coaches[id] = g.coachOnRoad(at.x, at.z, at.yaw, id);
     }
   }
+  // A drover's horse (rpg/horses.js follows) left standing: it comes after you when you walk off, keeping four paces back,
+  // and waits where it is while you are indoors, in deep water, or further off than it can see. True while it walks.
+  horseFollows(e, w, dt, P) {
+    const g = this.g, p = e.body.pos, d = Math.hypot(P.x - p.x, P.z - p.z);
+    if (d < (e.coming ? 3.6 : 5.5) || d > 70 || g.mode !== 'explore' || g.aboard || g.interior() || g.player.body.inWater) { e.coming = false; return false; }
+    e.coming = true;
+    if (d > 26) { const q = g.besideYou(P); p.x = q.x; p.y = q.y; p.z = q.z; e.body.vel.x = e.body.vel.y = e.body.vel.z = 0; }
+    else {
+      const sp = Math.min(8, d * 1.3), stuck = Math.hypot(e.body.vel.x, e.body.vel.z) < 0.3 && e.body.onGround;
+      moveBody(g.world, e.body, { x: (P.x - p.x) / d * sp, z: (P.z - p.z) / d * sp }, dt, { jump: stuck && Math.random() < dt * 5, swimUp: e.body.inWater });
+      e.yaw = this.lerpYaw(e.yaw, Math.atan2(P.x - p.x, P.z - p.z), dt * 8);
+      e.state = sp > 4 ? 'run' : 'walk';
+    }
+    w.x = p.x; w.y = p.y; w.z = p.z;
+    return true;
+  }
   updateHorse(e, dt, P) {
     const g = this.g;
     if (e.own) {
@@ -713,6 +730,9 @@ export class Entities {
       if (!h.wait) { // ridden: it carries you
         e.body.pos.x = P.x; e.body.pos.y = P.y; e.body.pos.z = P.z;
         e.yaw = g.player.yaw; e.state = g.riding ? g.rideState || 'idle' : 'idle';
+        const u = e.model.userData, spd = g.riding ? g.rideRate || 0 : 0;
+        u.gallop = spd > 10; e.pace = spd > 10 ? Math.min(1.9, 0.75 + spd / 26) : 1; u.air = g.riding && !g.player.body.onGround && !g.player.body.inWater; u.beatAt = g.beatAt;
+        horseTrail(g, HORSES[h.kind]?.trail, P, e.yaw, spd, dt);
         return;
       }
       const w = h.wait, p = e.body.pos;
@@ -724,8 +744,11 @@ export class Entities {
         e.state = e.towT > 0 ? 'walk' : 'idle';
         return;
       }
+      const kind = HORSES[h.kind] || {}, u = e.model.userData;
+      u.gallop = u.air = false; e.pace = 1; e.body.onWater = !!kind.water;
       if (Math.hypot(w.x - p.x, w.z - p.z) > 1.5) { p.x = w.x; p.y = w.y; p.z = w.z; e.body.vel.x = e.body.vel.z = e.body.vel.y = 0; }
-      if (Math.hypot(P.x - p.x, P.z - p.z) < 60) moveBody(g.world, e.body, { x: 0, z: 0 }, dt, {});
+      if (kind.follows && this.horseFollows(e, w, dt, P)) return;
+      if (Math.hypot(P.x - p.x, P.z - p.z) < 60) { moveBody(g.world, e.body, { x: 0, z: 0 }, dt, {}); if (kind.follows) { w.x = p.x; w.y = p.y; w.z = p.z; } horseTrail(g, kind.trail, p, e.yaw, 0, dt); }
       e.state = 'idle';
       return;
     }
@@ -1147,8 +1170,9 @@ export class Entities {
     pack.cool = Math.max(0, pack.cool - dt);
     const hostile = pack.hostile !== false;
     // on a bone horse the undead take you for one of their own until you are almost on top of them (rpg/horses.js unseen)
-    const kin = !T && this.g.riding && HORSES[this.g.S.horse?.kind]?.unseen, dead = kin && pack.members.every(([m]) => MONSTERS[m]?.tags?.includes(kin));
-    const aggro = (T ? this.aggroOf(pack, T.stl) : this.aggroOf(pack)) * (dead ? 0.3 : 1);
+    // (and on a sun steed they do not come at you at all: shuns)
+    const ridden = !T && this.g.riding ? HORSES[this.g.S.horse?.kind] : null, kin = ridden?.unseen || ridden?.shuns, dead = kin && pack.members.every(([m]) => MONSTERS[m]?.tags?.includes(kin));
+    const aggro = (T ? this.aggroOf(pack, T.stl) : this.aggroOf(pack)) * (dead ? (ridden.shuns ? 0 : 0.3) : 1);
     if (!pack.loc && !pack.raid && !pack.riot && !pack.lone && dMe > PACK_DROP) { if (!this.g.coop?.mon?.handOff(pack)) this.removePack(pack); return; } // raiders on your land do not give up (game.js landRaidCheck); robbers who stopped a wagon are its to clear (game/lonewagon.js); (co-op: handed to another player near it)
     // Just after a save is loaded, a group that is upon you (a fight's own autosave stands you right beside them)
     // gives you what getting away from them would: they go back to their places, walking into them starts nothing
@@ -1166,7 +1190,7 @@ export class Entities {
     // second; at the edge of their senses, a few seconds; walking up behind them, or keeping a wall between you,
     // far longer. Stealth (thieves, goblins...) shrinks how far their senses reach and slows them too. Once
     // they half-notice you they stop and turn to look, and then they see you much sooner.
-    const near = hostile && pack.cool <= 0 && d < aggro + 3 && Math.abs(lp.y - P.y) < 6 && (T ? T.ok : this.g.mode === 'explore' && !this.g.safeTime);
+    const near = hostile && pack.cool <= 0 && aggro > 0 && d < aggro + 3 && Math.abs(lp.y - P.y) < 6 && (T ? T.ok : this.g.mode === 'explore' && !this.g.safeTime);
     if (pack.state !== 'chase') {
       const rate = near ? (T ? this.noticeRate(pack, P, aggro, dt, T.ctx) * T.stl : this.noticeRate(pack, P, aggro, dt) * (this.g.stealthMul?.() || 1)) : 0;
       const was = pack.notice || 0;
@@ -1306,7 +1330,7 @@ export class Entities {
       if(e.npcId==='rimuru') this.drawHunt(e,dt,dist<Q.animPeople);
       if (m.userData.shadow) m.userData.shadow.visible = dist < Q.shadows;
       const far = setFar(m, dist > Q.lod && e.kind !== 'comp' && (dist > Q.lod2 ? 2 : true));
-      if (!far && dist < Q.animPeople) { animate(m, dt, e.doze && e.state === 'sleep' ? 'doze' : e.state); fitGel(this.g.world, m, e.body.pos, dt); }
+      if (!far && dist < Q.animPeople) { animate(m, dt, e.doze && e.state === 'sleep' ? 'doze' : e.state, e.pace || 1); fitGel(this.g.world, m, e.body.pos, dt); }
     }
   }
 

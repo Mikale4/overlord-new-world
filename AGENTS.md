@@ -127,6 +127,18 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Much faster horses, and fifteen new kinds (#480).** Owner: "make more horses with more various effects plus horses that are
+  much faster. it seems you last batch of newly made horses- none of them were faster than the original horse. so lock in and
+  make faster ones." The Courser (2.3 times running) was the top of everything E-Rantel sold. Now thirty kinds: fourteen run
+  faster than it, up to the Falling Star's 5.5 (34 blocks a second); the Sleipnir went from 2.7 to 4.6. js/rpg/horses.js has the table
+  and what every trait word means (its head comment); `paceNow`/`rideSpeed(h, inTown, now, { rain, gallop })` is the only place a
+  pace is worked out, `paceText` and `against(kind, h)` what the stable's cards say. Riding goes through `stride()` in
+  js/game/physics.js (pieces of at most 0.45 blocks, so nothing is ridden through at any speed); `body.rise`, `body.spring` and
+  `body.onWater` are the ramhorn's ledges, its jump and the water horse; `horseGifts` in game.js sets them and beats the wings.
+  Figures: js/render/steeds.js (variants 16 to 30: coats, manes, tails, wings, horns) hooked into beasts.js; the gallop and the
+  wing beat are `gallop()`/`flap()` in models.js; what a horse leaves behind it is js/game/horsefx.js (fewer pieces on Fast).
+  Another player's horse gallops, flies and leaves its trail too (coop.js `drawHorse`). `horse.` flags are each player's own.
+  A new horse needs: a line in HORSES, a coat in steeds.js, a price that fits its pace, and a line in the README table.
 - **Townspeople say where the guests were last seen (#479).** Owner: "yes, let townspeople tell you where guests were last
   seen" (instead of console codes). New js/sim/sightings.js: `strangers(S)` (every guest not with you, and the story's own out
   on the road), `lastSeen(S, id)` (place, which way they walk, with whom; Hellsing's grave with the hours left; Trap Trick's

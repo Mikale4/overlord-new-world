@@ -17,11 +17,12 @@ import { MIN, HOUR, DAY, fmtClock, fmtDay } from './time.js';
 import { TIMELINE, outcome, askable, hamsukeBeaten, HOLD } from './director.js';
 import { PLACES } from '../world/geo.js';
 import { REGIONS } from '../data/regions.js';
+import { roadPace } from '../rpg/horses.js';
 import { FRIENDS } from '../data/tomb_missions.js';
 import { occurrences } from '../cine/format.js';
 
 export const PACE = 700; // blocks an hour, on foot and in a hurry
-export const RIDE = 1400; // on horseback
+export const RIDE = 1400; // on horseback, at the least
 
 // Where a land beyond the map is drawn: at the end of its road, just inside the map's edge
 const LAND_AT = { capital: { x: 16, z: 690 }, holy: { x: 16, z: 748 }, arwintar: { x: 1008, z: 668 }, argland: { x: 1008, z: 724 }, theocracy: { x: 612, z: 1008 }, dwarves: { x: 700, z: 16 } };
@@ -124,7 +125,7 @@ export function sideNodes(G) {
 // How long the way from `from` to `to` (borderlands blocks) takes: on foot, or riding your horse if it is with you.
 export function travelSecs(G, from, to) {
   const d = Math.hypot(to.x - from.x, to.z - from.z), ride = !!G.S.horse && !!G.horseWithYou?.(from);
-  return Math.max(5 * MIN, Math.round(d / (ride ? RIDE : PACE) * HOUR));
+  return Math.max(5 * MIN, Math.round(d / (ride ? Math.max(RIDE, PACE * (0.5 + roadPace(G.S.horse, G.S.t))) : PACE) * HOUR)); // (a faster horse gets you there sooner: rpg/horses.js)
 }
 // "about 40 minutes", "about 3 hours", "about 2 days"
 export function aboutTime(sec) {

@@ -93,8 +93,9 @@ function stepTop(world, x, y, z, rise) {
 function stepUp(world, body, nx, nz) {
   const p = body.pos;
   if (!body.onGround) return false;
-  const t = stepTop(world, nx, p.y, nz, 1.05);
-  if (t == null || t - p.y > 1.05) return false;
+  const rise = body.rise || 1.05; // (a ramhorn under you takes a higher ledge: rpg/horses.js leap)
+  const t = stepTop(world, nx, p.y, nz, rise);
+  if (t == null || t - p.y > rise) return false;
   const lift = t - p.y + 0.001;
   if (boxHits(world, nx, p.y + lift, nz) || boxHits(world, p.x, p.y + lift, p.z)) return false;
   p.y += lift; body.stepped = 0.12 * Math.min(1, lift);
@@ -115,6 +116,18 @@ function roundRail(world, body, ax, nx, nz, step) {
 }
 // Room for a body (a person, or a horse under you) to stand at (x, y, z) without its box inside any block.
 export function bodyFits(world, x, y, z) { return !boxHits(world, x, y, z); }
+// The top of the water over the feet at (x, y, z), or null: from a little under them up to two blocks over them.
+export function waterTop(world, x, y, z) {
+  const cx = Math.floor(x), cz = Math.floor(z);
+  for (let yy = Math.floor(y + 2); yy >= Math.floor(y - 0.95); yy--) if (world.getBlock(cx, yy, cz) === B.WATER && world.getBlock(cx, yy + 1, cz) !== B.WATER) return yy + 0.9;
+  return null;
+}
+// A water horse (rpg/horses.js water: body.onWater) comes down on top of water as on a floor.
+function stayUp(world, body) {
+  const p = body.pos, s = body.vel.y > 0.01 ? null : waterTop(world, p.x, p.y, p.z);
+  if (s == null || p.y > s + 0.02 || boxHits(world, p.x, s, p.z)) return;
+  p.y = s; body.vel.y = 0; body.onGround = true;
+}
 export function inWater(world, p) {
   return world.getBlock(Math.floor(p.x), Math.floor(p.y + 0.6), Math.floor(p.z)) === B.WATER;
 }
@@ -177,6 +190,7 @@ export function moveBody(world, body, wish, dt, o = {}) {
   const p = body.pos, v = body.vel;
   if (o.unwedge && !o.fly && unwedge(world, body, wish)) return body;
   const prev = world.after ? { x: p.x, y: p.y, z: p.z } : null, wasGround = body.onGround;
+  if (body.onWater && !o.fly) stayUp(world, body);
   const water = inWater(world, p);
   body.inWater = water;
   const accel = body.onGround ? 14 : water ? 5 : 3;
@@ -185,7 +199,7 @@ export function moveBody(world, body, wish, dt, o = {}) {
   if (o.fly) { v.y += ((o.flyUp || 0) * 5 - v.y) * Math.min(1, 4 * dt); }
   else if (water) { v.y += (o.swimUp ? 4 : -1.5) * dt; v.y *= Math.pow(0.15, dt); }
   else v.y -= 24 * dt;
-  if (o.jump && (body.onGround || (water && !o.fly))) { v.y = water ? 4.2 : 7.6; body.onGround = false; }
+  if (o.jump && (body.onGround || (water && !o.fly))) { v.y = water ? 4.2 : body.spring || 7.6; body.onGround = false; }
   v.y = Math.max(v.y, -40);
   // moved along a stair by something else than your own feet: up onto it, not into it
   if (!o.fly) { const s = onStair(world, p.x, p.y, p.z), f = s && s[1] + stairRise(s[0], p.x - Math.floor(p.x), p.z - Math.floor(p.z)); if (s && f > p.y + 1e-4 && !boxHits(world, p.x, f, p.z)) p.y = f; }
@@ -207,7 +221,7 @@ export function moveBody(world, body, wish, dt, o = {}) {
   // walking down a step (a stair, or a quarter block of ground): keep your feet on the ground instead of dropping
   // off it, so stairs and slopes go down as easily as they go up
   let kept = false;
-  if (body.onGround && v.y <= 0 && !o.fly && !water) {
+  if (body.onGround && v.y <= 0 && !o.fly && !water && !(body.onWater && waterTop(world, p.x, p.y, p.z) != null)) {
     const g = groundUnder(world, p.x, p.y, p.z, 1.3);
     if (g != null && g < p.y - 0.01 && !boxHits(world, p.x, g, p.z)) { body.stepped = 0.12 * Math.min(1, p.y - g); p.y = g; v.y = 0; kept = true; }
   }
@@ -219,6 +233,7 @@ export function moveBody(world, body, wish, dt, o = {}) {
     body.fallSpeed = -v.y;
     v.y = 0;
   } else { p.y = ny; body.onGround = kept; }
+  if (body.onWater && !o.fly) stayUp(world, body);
   if (p.y < 1) p.y = 1;
   if (prev) world.after(body, prev, wasGround, o);
   return body;
@@ -272,4 +287,14 @@ export function findPath(world, sx, sy, sz, tx, ty, tz, maxIter = 3000, avoid = 
   out.reverse();
   out.complete = nearD === 0;
   return out;
+}
+
+// moveBody in pieces no longer than half a block: a fast horse (rpg/horses.js) covers a block and a half in one frame, and
+// in one piece would be through a wall. A jump belongs to the first piece; fallSpeed is the hardest landing of them all.
+export function stride(world, body, wish, dt, o = {}) {
+  const fast = Math.max(Math.hypot(wish.x, wish.z), Math.hypot(body.vel.x, body.vel.z)), bits = Math.min(8, Math.max(1, Math.ceil(fast * dt / 0.45)));
+  let fell = 0;
+  for (let i = 0; i < bits; i++) { moveBody(world, body, wish, dt / bits, i ? { ...o, jump: false } : o); fell = Math.max(fell, body.fallSpeed || 0); }
+  body.fallSpeed = fell;
+  return body;
 }

@@ -3981,8 +3981,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   the Carne road, with her horses loose in the paddock beside it. She takes your own horse in part-exchange, buys it
   back at forty in the hundred, treats a wound (3s) and has a horse you left far away fetched back to the yard
   (2s 5c, or 1g 5s from another land). The stable is open while Hedda is up, 06:00–19:00 and 21:00–22:30 (the map lists every keeper's hours). A new horse waits in the yard: walk up to it and use it to climb on.
-  - **Fifteen kinds (#427)**, each with a figure of its own and, beside its pace, something it does. Speeds are over
-    running in open country. The stables sell what their land breeds: ask Hedda, or whoever keeps the coach yard
+  - **Thirty kinds (#427, #480)**, each with a figure of its own and, beside its pace, something it does. Speeds are over
+    running in open country (100% faster is twice as fast); the stable's cards say how each compares with the horse you have. The stables sell what their land breeds: ask Hedda, or whoever keeps the coach yard
     outside a city abroad (at Feo Jera, the gatewarden), where they stand tethered.
 
     | Horse | Sold at | Price | Faster by | What else |
@@ -4001,7 +4001,22 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     | Barded charger | E-Rantel | 42g | 100% | never wounded, and robbers can't lead it away |
     | Bone horse | E-Rantel, once it is the Sorcerer King's | 50g | 120% | eats nothing, wounds last a day, the undead notice you late |
     | Runestone horse | Feo Jera | 90g | 95% | eats nothing, never wounded, carries 60 weight |
-    | Sleipnir | Arwintar | 4p | 170% | eight legs; wounds last a day, wades deeper |
+    | Drover's piebald | E-Rantel | 14g | 100% | walks after you by itself when you get down, and waits outside a door |
+    | Pit pony | Feo Jera | 32g | 110% | smells any unopened chest in the wild within 60 paces and marks it on the minimap (a gold square); carries 20 weight |
+    | Steppe racer | E-Rantel | 48g | 220% | eats 12c a day |
+    | Azerlisia ramhorn | Feo Jera | 65g | 180% | jumps three blocks high, takes a two-block ledge in its stride, no fall hurts you |
+    | King's Cup racer | Re-Estize | 95g | 300% | starts at 140% and works up to it over nine seconds of galloping; stop and it starts again |
+    | Nightmare | E-Rantel | 1p 60g | 230% | 340% at night (20:30 to 05:30) |
+    | Water horse | the Council City | 1p 80g | 240% | gallops on top of water |
+    | Sun steed | the Holy City | 2p | 280% | the undead never come at you while you ride it; 200% at night |
+    | Thunderhoof | the Council City | 2p 40g | 260% | a fight met from its back starts with your whole side Hasted for 2 turns; carries a Magical Beast and 40 weight |
+    | Mist mare | Re-Estize | 2p 60g | 290% | monsters notice you from less than half as far off as on foot |
+    | Storm courser | E-Rantel | 3p | 320% | 400% in rain |
+    | Sleipnir | Arwintar | 4p | 360% | eight legs; wounds last a day, wades deeper, the long road is much shorter |
+    | Unicorn | Elmsport | 4p 50g | 300% | you and your party get HP back three times as fast, and an hour beside it closes any injury |
+    | Runeforged charger | Feo Jera | 6p | 330% | never eats, never wounded or stolen, carries 80 weight; the quickest of all on the long road |
+    | Winged horse | Arwintar | 7p 50g | 340% | jump in the air and it beats its wings, three times before it must land; hold jump to glide; no fall hurts you |
+    | Falling Star | E-Rantel | 15p | 450% | the fastest there is; its whole pace counts on the long road; eats nothing |
 
     The Sleipnir, an eight-legged horse, is of the story; every other breed here is this game's own.
   - **You name it.** Buying a horse opens a box with its picture and a name already in it: type your own, or let it
@@ -5965,7 +5980,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   the Sorcerer King has taken him, Foresight not saved from Ainz) is shown as missed, not as still to do.
 - **Chests:** every chest except an ordinary person's in their home, an inn room's, and the guild's own under its house.
 - **Places:** every place on the borderlands map, and every foreign land with a city to walk.
-- **Travel:** the best horse, a ride on the Borderland Post, and every coach stop known.
+- **Travel:** one of the great horses (a Sleipnir or a Falling Star), a ride on the Borderland Post, and every coach stop known.
 - **A house of your own:** a guild or a lair, expanded to three rooms or more, that made a profit over its last week.
 - **The Proving Ground:** a win of every kind (bout, beast hunt, single combat, team match), the gauntlet run to the
   end, the Garrison Cup, a wager won, the champion beaten, and the crowd's favourite.
@@ -7004,7 +7019,7 @@ js/world/                terrain generation, structures, chunked voxel storage, 
                          the catacombs, the Seventh and Eighth Floors, the Treasury and the Great Library in
                          deep.js)
 js/render/               three.js renderer (sky, light, weather, tone mapping, block paint), people (vox.js,
-                         people.js, folk.js, ainz.js), animals (beasts.js), the Dark Young (horror.js), the old
+                         people.js, folk.js, ainz.js), animals (beasts.js, the horses' coats and wings steeds.js), the Dark Young (horror.js), the old
                          blocky models and how everyone moves and holds things (models.js), Eclair (penguin.js),
                          effects, the Graphics setting (quality.js) and the far stand-ins it draws (lod.js)
 js/audio/                synthesised sound and music

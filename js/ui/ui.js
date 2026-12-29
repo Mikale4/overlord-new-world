@@ -4881,7 +4881,6 @@ export class UI {
   openStable(opts) {
     const g = this.g, S = g.S, n = opts.n, h = S.horse, at = opts.at || 'world', home = at === 'world';
     if (g.mode === 'explore') g.mode = 'dialogue';
-    const pct = (k) => `${Math.round((HR.HORSES[k].speed - 1) * 100)}%`;
     const pic = (v) => `<span class="horse-pic"><canvas data-horse="${v}"></canvas></span>`;
     let html = `<h2>${home ? `${esc(n.name)}'s stable` : `Horses at ${esc(HR.STABLES[at].place)}`}</h2>
       <p class="muted">Your horse comes with you to every other land: ride out on it, or leave with it tied up near you.</p>
@@ -4893,15 +4892,16 @@ export class UI {
         <div class="row"><button class="btn" data-rename>Give it another name</button>${h.lame > S.t ? `<button class="btn" data-vet ${S.coin < HR.VET_FEE ? 'disabled' : ''}>Treat its wound (${fmtCoins(HR.VET_FEE)})</button>` : ''}${w && d >= 12 ? `<button class="btn" data-fetch ${S.coin < g.fetchFee() ? 'disabled' : ''}>Have it fetched back here (${fmtCoins(g.fetchFee())})</button>` : ''}<button class="btn" data-sell>Sell ${esc(h.name)} (${fmtCoins(HR.sellPrice(h, S.t))})</button></div></div></div>`;
     }
     const trade = h ? HR.sellPrice(h, S.t) : 0;
-    html += `<h3>For sale</h3><p class="muted">${home ? 'They are out in the paddock beside the stable. Other lands breed other horses: ask whoever keeps the coach yard outside their cities.' : 'They are tethered here in the yard. Other lands breed other horses.'}${h ? ` ${esc(h.name)} is taken in part-exchange for ${fmtCoins(trade)}.` : ''}</p><div class="board horse-board">${HR.stockAt(at, S.flags).map((k) => {
+    html += `<h3>For sale</h3><p class="muted">${home ? 'The fastest are first. They are out in the paddock beside the stable. Other lands breed other horses: ask whoever keeps the coach yard outside their cities.' : 'The fastest are first. They are tethered here in the yard. Other lands breed other horses.'}${h ? ` ${esc(h.name)} is taken in part-exchange for ${fmtCoins(trade)}.` : ''}</p><div class="board horse-board">${[...HR.stockAt(at, S.flags)].sort((a, b) => HR.HORSES[b].speed - HR.HORSES[a].speed).map((k) => { // the fastest first
       const D = HR.HORSES[k], pay = D.price - trade, mine = h?.kind === k;
-      return `<div class="qcard horse-card">${pic(D.variant)}<div><b>${esc(D.name)}</b> <small>${fmtCoins(D.price)} · ${pct(k)} faster than running in open country</small><p>${esc(D.desc)}</p>${D.trait ? `<p class="horse-trait">${esc(D.trait)}</p>` : ''}
+      return `<div class="qcard horse-card">${pic(D.variant)}<div><b>${esc(D.name)}</b> <small>${fmtCoins(D.price)} · ${HR.paceText(k)}${HR.against(k, h) ? ` · <b class="${/faster/.test(HR.against(k, h)) ? 'horse-up' : 'horse-down'}">${esc(HR.against(k, h))}</b>` : ''}</small><p>${esc(D.desc)}</p>${D.trait ? `<p class="horse-trait">${esc(D.trait)}</p>` : ''}
         <button class="btn primary" data-buy="${k}" ${S.coin < pay || mine ? 'disabled' : ''}>${mine ? 'You have one' : h ? (pay < 0 ? `Trade down (you get ${fmtCoins(-pay)})` : `Trade up (pay ${fmtCoins(pay)})`) : `Buy (${fmtCoins(D.price)})`}</button></div></div>`;
     }).join('')}</div>
       <details class="horse-how"><summary>How horses work</summary>
         <p class="muted">A horse is faster than running over open country. In a town's streets most keep to a canter (${Math.round((HR.TOWN_PACE - 1) * 100)}% faster than running), and on the long road between lands the days are fewer in the saddle.</p>
         <p class="muted">You get down when you press E (as you got on) or Z (the footprints button), go indoors or ride into deep water, and it waits for you there. Climb onto a wagon or the coach and it is tied on behind. Only the Tomb of Nazarick and Feo Berkana are no place for a horse.</p>
-        <p class="muted">Fodder is ${fmtCoins(HR.FODDER)} a day for most, paid each dawn: a horse you can't feed slows. A horse is a big, loud animal, so monsters notice a rider from further off.</p></details>
+        <p class="muted">Fodder is ${fmtCoins(HR.FODDER)} a day for most, paid each dawn: a horse you can't feed slows. A horse is a big, loud animal, so monsters notice most riders from further off.</p>
+        <p class="muted">The speed on each card is against running on your own feet in open country. A horse with two speeds shows what brings out the higher one.</p></details>
       <div class="row">${home ? '<button class="btn" data-coach>Coach times</button>' : ''}<button class="btn" data-back>Back</button><button class="btn" data-close>Done</button></div>`;
     const m = this.open('wide', html, { onClose: () => { if (g.mode === 'dialogue') g.mode = 'explore'; g.endTalk(); } });
     this.horsePics(m);

@@ -6,6 +6,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
 import { assemble, meshModel, cachedGeo, BEAST_OPTS } from './folk.js';
 import { TEN_BEASTS } from './tenshadows.js';
+import { STEEDS, OWN_MANE, steedCoat, steedMane, steedTail, steedBody, steedHead, steedFeet, steedWings } from './steeds.js';
 
 const S = 0.024;
 const H = VX.hash3, glow = VX.glow;
@@ -174,6 +175,7 @@ const HORSE = [
   { bone: true },                                                                         // 13 bone horse
   { cloth: 0x2c3c50, coat: 0x8b9097, mane: 0x6c727a, leg: 0x767b83, muzzle: 0x7a8088, w: 1.06, nk: 1.12, lr: 1.2, hair: 'stone', stone: 0x5cd8ff, weave: 0xb8863a, tack: [0x7a5a2a, 0xa8803c] }, // 14 runestone horse
   { cloth: 0x26306e, coat: 0xcdd5e2, mane: 0xf4f7ff, leg: 0x8c96ac, muzzle: 0x7c86a0, w: 1.05, nk: 1.08, hair: 'long', dapple: true, eight: true, iris: 0x7ab4ff, drape: [0x26306e, 0xe2bc4e, 3], plume: 0x3a4ab0, tack: [0xb08a30, 0xe2bc4e] }, // 15 Sleipnir
+  ...STEEDS, // 16 on (render/steeds.js)
 ];
 const HORSE_SEEDED = 4; // a horse nobody chose (a wagon's team, a rider's in a scene) is one of the first four
 // The plain blocks a horse is drawn in with Detailed models off, for the kinds above the first four: coat, belly, tail,
@@ -195,12 +197,13 @@ function drape(T, z0, z1, low, mid, col, trim, hip) {
   }
   for (const [x, y, z, c] of put) T.set(x, y, z, c === trim ? c : grain(c, x, y, z, 0.1));
 }
+const KIT = { path, sideX, frontZ, topY, bottomY, shade, tint, mix, grain }; // what render/steeds.js draws with
 function horse(M, P, blanket) {
   if (P.bone) return boneHorse(M);
   const L = P.L ?? 30, w = P.w ?? 1, nk = P.nk ?? 1, lr = P.lr ?? 1, hair = P.hair || 'fall', [TACK, TACK_L] = P.tack || [0x3a2416, 0x5a3a22];
   const coat = (x, y, z) => {
     let c = P.coat;
-    if (P.stone) { // cut stone: courses, chisel marks and a few cracks
+    if (P.stone && !P.steel) { // cut stone: courses, chisel marks and a few cracks
       const n = H(Math.floor(x / 4), Math.floor(y / 4), Math.floor(z / 5));
       return H(x, y + z, 3) < 0.05 ? shade(c, 0.6) : H(x, y, z) > 0.94 ? tint(c, 0.25) : n < 0.3 ? shade(c, 0.88) : n > 0.8 ? tint(c, 0.1) : c;
     }
@@ -209,7 +212,7 @@ function horse(M, P, blanket) {
     if (P.pale && y < L + 3) c = P.pale;
     if (P.dapple && H(Math.floor(x / 2), Math.floor(y / 2), Math.floor(z / 2)) < 0.3) c = tint(c, 0.2);
     if (y > L + 17) c = shade(c, 0.94); else if (y < L + 2) c = shade(c, 1.06);
-    return grain(c, x, y, z, 0.08);
+    return steedCoat(P, L, c, x, y, z, KIT) ?? grain(c, x, y, z, 0.08);
   };
   const T = M.part('torso', null, [0, L, 0]);
   T.ell(0, L + 9, 15, 8 * w, 10, 10, coat);
@@ -219,7 +222,7 @@ function horse(M, P, blanket) {
   path(T, [[0, L + 14, 20, 6.5 * nk], [0, L + 28, 30, 4.2 * nk]], coat);
   path(T, [[0, L + 10, 21, 4 * nk], [0, L + 23, 31, 3 * nk]], coat);
   // mane along the crest, falling to the right
-  if (hair !== 'fall') crest(T, L, P, hair, nk);
+  if (hair !== 'fall') { if (!OWN_MANE.has(hair)) crest(T, L, P, hair, nk); }
   else path(T, [[0, L + 20.5, 16.5, 1.3], [0, L + 32.5, 28.5, 1.2]], P.mane);
   if (hair === 'fall') for (let i = 0; i <= 18; i++) { const t = i / 18, y = L + 20.5 + 12 * t, z = 16.5 + 12 * t; T.line(1, y, z, 3 + H(i, 2, 1), y - 3 - H(i, 1, 2) * 4, z - 1, (x, yy, zz) => grain(P.mane, x, yy, zz, 0.2)); }
   if (P.shaggy != null) for (let z = -20; z <= 20; z++) for (const s of [-1, 1]) { const n = 1 + Math.floor(H(z, s, 8) * 3.4); for (let x = 1; x <= 7; x += 2) { const y = bottomY(T, s * x, z); if (y != null && H(z, x, 6) < 0.6) for (let d = 1; d <= n; d++) T.set(s * x, y - d, z, grain(d > 1 ? P.shaggy : P.coat, x, y, z, 0.2)); } } // long hair under the belly
@@ -232,7 +235,7 @@ function horse(M, P, blanket) {
   for (let x = -3; x <= 3; x++) { const yf = topY(T, x, 7), yb = topY(T, x, -5); if (yf) T.box(x, yf + 1, 7, x, yf + 2, 7, TACK); if (yb) T.box(x, yb + 1, -5, x, yb + 3, -5, TACK); }
   const st = Math.max(Math.round(10 * w), hip + 1);
   for (const s of [-1, 1]) { T.line(s * (st - 1), L + 13, 1, s * st, L + 2, 1, TACK); T.box(s * st, L, 0, s * st, L + 1, 2, 0x9aa0a8); }
-  if (P.cloth != null) dress(T, L, P, w, nk, TACK, TACK_L);
+  if (P.cloth != null) { dress(T, L, P, w, nk, TACK, TACK_L); steedBody(T, L, P, w, nk, KIT); steedMane(T, L, P, nk, KIT); }
   // head: skull, long face, soft muzzle, nostrils, eyes, ears, forelock, bridle
   const Hd = M.part('head', 'torso', [0, L + 28, 30]);
   const a = [0, L + 30, 35], b = [0, L + 22, 42];
@@ -242,18 +245,18 @@ function horse(M, P, blanket) {
   Hd.ell(0, L + 21, 42.5, 3.2, 3, 3.3, P.stone ? coat : (x, y, z) => grain(P.muzzle, x, y, z, 0.1));
   if (P.sock || P.blaze) for (let y = L + 22; y <= L + 35; y++) for (const x of y > L + 30 ? [-1, 0, 1] : [0]) { const zf = frontZ(Hd, x, y); if (zf != null) Hd.set(x, y, zf, 0xf0ece4); } // a blaze
   for (const s of [-1, 1]) { const zf = frontZ(Hd, s, L + 21); if (zf != null) Hd.set(s, L + 21, zf, 0x100c0a).set(s, L + 20, zf, 0x100c0a); }
-  const iris = P.stone ? glow(P.stone) : P.iris ?? 0x2a1a12, pupil = P.stone ? glow(tint(P.stone, 0.6)) : 0x0a0808, lid = P.pale ?? shade(P.coat, 0.7);
+  const lit = P.stone ?? P.eyes, iris = lit ? glow(lit) : P.iris ?? 0x2a1a12, pupil = lit ? glow(tint(lit, 0.6)) : 0x0a0808, lid = P.pale ?? shade(P.coat, 0.7);
   eye(Hd, -1, L + 31, 34, iris, pupil, lid); eye(Hd, 1, L + 31, 34, iris, pupil, lid);
   if (P.ears) for (const s of [-1, 1]) { path(Hd, [[s * 2, L + 35, 31, 1.4], [s * 3.4, L + 39, 30.6, 1.5], [s * 4.6, L + 35 + P.ears, 30, 0.6]], coat); Hd.line(s * 2.6, L + 37, 32.2, s * 4, L + 33 + P.ears, 31.4, 0xc8a894); }
   else for (const s of [-1, 1]) path(Hd, [[s * 2, L + 35, 31, 1.2], [s * 2.3, L + 39, 31.5, 0.6]], coat);
   if (hair === 'fall' || hair === 'long') path(Hd, [[0, L + 36, 32, 0.9], [0, L + 32, 36, 0.8]], P.mane);
   if (hair === 'shag') for (let i = -3; i <= 3; i++) path(Hd, [[i * 0.6, L + 36, 32.5, 1], [i, L + 31 - H(i, 7, 7) * 3, 36.5, 0.8]], (x, y, z) => grain(P.mane, x, y, z, 0.25)); // a fringe down over the eyes
-  if (P.cloth != null) bridleDress(Hd, L, P);
+  if (P.cloth != null) { bridleDress(Hd, L, P); steedHead(Hd, L, P, KIT); }
   ring(Hd, a, b, 0.62, 3.9, TACK); ring(Hd, a, b, 0.05, 4.6, TACK);
   for (const s of [-1, 1]) { Hd.line(s * 3.8, L + 33, 31, s * 3.6, L + 24, 39.5, TACK); Hd.set(s * 3.4, L + 20, 41, 0xb4bac2).set(s * 3.4, L + 21, 41, 0xb4bac2); Hd.line(s * 3.6, L + 20, 41, s * 4.2, L + 15, 34, TACK_L); Hd.line(s * 4.2, L + 15, 34, s * 5, L + 21, 27, TACK_L); }
   // legs: black points or white socks
-  const legC = P.stone ? coat : (x, y, z) => (P.stripes && y > 9 && y < 27 && (y % 5) < 2 ? P.stripes : grain(y < 12 ? (P.sock && y < 8 ? 0xece6dc : P.leg) : y < 18 ? mix(P.coat, P.leg, 0.6) : P.coat, x, y, z, 0.08));
-  if (P.cloth != null) steedLegs(M, L, P, w, lr, coat, legC);
+  const legC = P.stone || P.stars || P.fade ? coat : (x, y, z) => (P.stripes && y > 9 && y < 27 && (y % 5) < 2 ? P.stripes : grain(y < 12 ? (P.sock && y < 8 ? 0xece6dc : P.leg) : y < 18 ? mix(P.coat, P.leg, 0.6) : P.coat, x, y, z, 0.08));
+  if (P.cloth != null) { steedLegs(M, L, P, w, lr, coat, legC); if (P.wings) steedWings(M, L, P, w, KIT); }
   else for (const id of LEGS) {
     const s = SIDE[id], x = s * 5;
     if (id[0] === 'F') {
@@ -267,6 +270,7 @@ function horse(M, P, blanket) {
     }
   }
   const Tl = M.part('tail', 'torso', [0, L + 17, -24]);
+  if (steedTail(Tl, L, P, KIT)) return;
   if (P.tuft || P.stone) { // a mule's thin tail with a brush at the end; a stone horse's, cut in steps
     if (P.stone) for (let i = 0; i < 6; i++) Tl.box(-2, L + 12 - i * 4, -27 - Math.min(3, i), 2, L + 16 - i * 4, -24 - Math.min(3, i), i & 1 ? shade(P.mane, 0.85) : P.mane);
     else { path(Tl, [[0, L + 17, -24, 1.4], [0, L + 8, -28, 1], [0, L, -29, 0.9]], coat); path(Tl, [[0, L + 1, -29, 1.6], [0, L - 7, -29, 1.9], [0, L - 11, -28.5, 0.8]], (x, y, z) => grain(P.mane, x, y, z, 0.25)); }
@@ -329,7 +333,7 @@ function bridleDress(Hd, L, P) {
 // Its legs, broader (lr) or fewer than usual apart, feathered, wrapped, or eight of them: the second pair of each half
 // just behind the first, called legFL2 and so on (render/models.js moves them a beat after the others).
 function steedLegs(M, L, P, w, lr, coat, legC) {
-  const kf = L / 30, KF = 13 * kf, KB = 15 * kf, hoofC = P.stone ? shade(P.coat, 0.7) : 0x2a2622;
+  const kf = L / 30, KF = 13 * kf, KB = 15 * kf, hoofC = P.shoe ?? (P.stone ? shade(P.coat, 0.7) : 0x2a2622), split = P.horn === 'ram';
   const finish = (D, x, z0, hz) => {
     if (P.feather != null) for (let q = 0; q < 26; q++) { const a = (q / 26) * Math.PI * 2, r = 2.6 * lr + H(q, 3, 3) * 0.9; path(D, [[x + Math.cos(a) * 1.6 * lr, 8, z0 + Math.sin(a) * 1.6 * lr, 0.7], [x + Math.cos(a) * r, 2 + H(q, 1, 1) * 1.6, z0 + 0.6 + Math.sin(a) * r, 0.8]], (xx, y, z) => grain(P.feather, xx, y, z, 0.2)); }
     if (P.wraps != null) D.paint((xx, y) => y >= 1 && y <= 7, (xx, y, z) => (y % 3 === 1 ? shade(P.wraps, 0.75) : grain(P.wraps, xx, y, z, 0.15))); // its feet are muffled in cloth
@@ -340,13 +344,15 @@ function steedLegs(M, L, P, w, lr, coat, legC) {
     const s = SIDE[id.slice(0, 2)], x = s * (5 * (w > 1 ? w * 0.96 : 1) + dx);
     const [U, D] = leg(M, id, [[x, L + 5, 15 + dz, 3.4 * lr], [x, L - 3, 15.5 + dz, 2.6 * lr], [x, KF, 16 + dz, 2 * lr]], [[x, KF, 16 + dz, 2 * lr], [x, 4, 16.5 + dz, 1.7 * lr], [x, 2.5, 17.4 + dz, 1.8 * lr]], legC, legC);
     U.ell(x, L - 1, 15 + dz, 3 * lr, 6, 3.6 * lr, coat);
-    finish(D, x, 16.5 + dz); if (P.wraps == null) hoof(D, x, 17.8 + dz, 2.3 * lr, 2, hoofC);
+    finish(D, x, 16.5 + dz); if (P.wraps == null) hoof(D, x, 17.8 + dz, 2.3 * lr, 2, hoofC, split);
+    steedFeet(D, P, x, 17 + dz, lr, KIT);
   };
   const back = (id, dz, dx) => {
     const s = SIDE[id.slice(0, 2)], x = s * (5 * (w > 1 ? w * 0.96 : 1) + dx);
     const [U, D] = leg(M, id, [[x, L + 11, -15 + dz, 4 * lr], [x + s * 0.5, L, -10 + dz, 2.8 * lr], [x, KB, -19 + dz, 2 * lr]], [[x, KB, -19 + dz, 2 * lr], [x, 4, -17.6 + dz, 1.7 * lr], [x, 2.5, -16.6 + dz, 1.8 * lr]], legC, legC);
     U.ell(x, L + 5, -14 + dz, 3.6 * lr, 8, 5.6 * lr, coat);
-    finish(D, x, -17 + dz); if (P.wraps == null) hoof(D, x, -16.2 + dz, 2.3 * lr, 2, hoofC);
+    finish(D, x, -17 + dz); if (P.wraps == null) hoof(D, x, -16.2 + dz, 2.3 * lr, 2, hoofC, split);
+    steedFeet(D, P, x, -17 + dz, lr, KIT);
   };
   const e = P.eight ? 1 : 0;
   front('FL', 3 * e, 0); front('FR', 3 * e, 0); back('BL', -2 * e, 0); back('BR', -2 * e, 0);
@@ -1182,6 +1188,7 @@ export function buildBeast(type, o, mat) {
   const pick = o.variant ?? o.look?.variant;
   const v = pick != null ? pick % sp.variants : seedOf(o.seed) % (sp.seeded || sp.variants);
   const B = rigBeast(beastData(type, v), sp.k * (o.scale || 1), mat);
+  if (type === 'horse' && ['flame', 'aurora', 'wind'].includes(HORSE[v].hair)) B.rig.flows = true; // (its tail streams already)
   if (sp.heavy) Object.assign(B.rig, { heavy: true, unit: S }); // (render/models.js settleHeavy)
   return B;
 }
@@ -1216,5 +1223,6 @@ function rigBeast(d, k, mat) {
     kind: 'quad', lieY: d.half * S * k, lieX: d.cy * S * k, legH: (joints.torso?.parent?.position.y || 0) * k,
   };
   if (joints.legFL2) { rig.legs2 = LEGS.map((id) => joints[`leg${id}2`]); rig.shins2 = LEGS.map((id) => joints[`shin${id}2`]); } // (a Sleipnir's other four)
+  if (joints.wingL) { d = { ...d, half: 13 }; rig.lieY = d.half * S * k; rig.wings = [[joints.wingL, joints.tipL, -1], [joints.wingR, joints.tipR, 1]]; for (const [a, b, s] of rig.wings) { a.rotation.set(0, s * 0.35, s * 1.05); b.rotation.set(0, s * 0.2, s * 0.35); } } // (a winged horse's, held up; measured without them)
   return { body, rig, height: d.top * S * k, shadow: Math.max(d.half * 1.6, d.len * 0.55) * S * k };
 }

@@ -990,6 +990,34 @@ function swingFlaps(R, u, t, state, sat, lying, go) {
     f.g.rotation.z = f.s * (0.02 + (wild ? 0.2 + Math.sin(t * 4.3 + i) * 0.06 : 0) + (sat ? 0.05 : go * 0.05));
   }
 }
+// A horse at full stretch (u.gallop: game/entities.js updateHorse): the forelegs reach out together while the hind legs
+// drive back, then all four gather under it, one of each pair a beat ahead; off the ground (u.air) it holds the leap.
+function gallop(R, u, t) {
+  const ph = t * 13;
+  const set = (legs, shins, late) => legs.forEach((l, i) => {
+    const q = ph - late - (i & 1 ? 0.55 : 0), s = i < 2 ? 1 : -1; // (hind legs the other way about)
+    if (u.air) { l.rotation.x = i < 2 ? -0.75 - (i & 1) * 0.15 : 0.55 + (i & 1) * 0.15; if (shins?.[i]) shins[i].rotation.x = i < 2 ? 1.1 : 0.35; return; }
+    l.rotation.x = s * Math.sin(q) * (i < 2 ? 0.95 : 0.85) - (i < 2 ? 0.08 : -0.08);
+    if (shins?.[i]) shins[i].rotation.x = Math.max(0, -s * Math.cos(q)) * (i < 2 ? 1.45 : 1.1);
+  });
+  set(R.legs, R.shins, 0); if (R.legs2) set(R.legs2, R.shins2, 0.8);
+  R.body.rotation.x = u.air ? -0.1 : Math.sin(ph + 0.5) * 0.055; R.body.rotation.z = 0;
+  R.body.position.set(0, u.air ? 0.04 : 0.05 + 0.05 * Math.cos(ph * 2 - 0.4), 0);
+  R.head.rotation.x = u.air ? 0.05 : 0.16 - Math.sin(ph + 0.5) * 0.13; // the neck driving
+  if (R.jaw) R.jaw.rotation.x = 0.1;
+  if (R.tail) { R.tail.rotation.x = (R.flows ? 0.2 : 0.85) + Math.sin(ph) * 0.1; R.tail.rotation.y = Math.sin(t * 6) * 0.15; } // streaming out behind
+}
+// A winged horse's wings (render/steeds.js): held up over its back, laid back a little at a gallop, spread to glide, and
+// one great beat each time it takes to the air again (u.beatAt, a moment on performance.now()).
+function flap(R, u, t, state, lying) {
+  const since = u.beatAt ? (performance.now() - u.beatAt) / 1000 : 9, fast = state === 'run';
+  let up = 1.05 + Math.sin(t * 1.6) * 0.05, back = 0.35, tip = 0.35;
+  if (lying) { up = 0.2; back = 1; tip = 0.1; }
+  else if (since < 0.6) { const q = since / 0.6; up = 0.25 - Math.sin(q * Math.PI) * 0.95 + (1 - q) * 0.4; back = 0.1; tip = -0.25 + Math.sin(q * Math.PI * 1.5) * 0.45; }
+  else if (u.air) { up = 0.2 + Math.sin(t * 3) * 0.07; back = 0.12; tip = 0.12 + Math.sin(t * 3 - 0.8) * 0.08; }
+  else if (fast) { up = 0.85 + Math.sin(t * 13) * 0.07; back = 0.75; tip = 0.3; }
+  for (const [a, b, s] of R.wings) { const k = 0.22; a.rotation.z += (s * up - a.rotation.z) * k; a.rotation.y += (s * back - a.rotation.y) * k; b.rotation.z += (s * tip - b.rotation.z) * k; }
+}
 export function animate(model, dt, state, speed = 1) {
   const u = model.userData, R = u.rig;
   if (!R) return;
@@ -1038,6 +1066,8 @@ export function animate(model, dt, state, speed = 1) {
   R.body.position.y = lying ? (R.lieY ?? 0.15) : 0;
   if (R.kind === 'quad') {
     // trot: diagonal pairs swing together; a leg coming forward folds at the knee (or hock) to clear the ground
+    if (R.wings) flap(R, u, t, state, lying);
+    if (u.gallop && state === 'run' && !act) { gallop(R, u, t); return; }
     const run = state === 'run', moving = state === 'walk' || run, ph = t * (run ? 14 : 8), amp = moving ? (run ? 0.7 : 0.45) : 0;
     const sw = Math.sin(ph) * amp, vel = Math.cos(ph);
     R.legs.forEach((l, i) => {

@@ -336,6 +336,12 @@ export class MiniMap {
       if (d < r - 8) { ctx.beginPath(); ctx.moveTo(sx, sz - 5.5); ctx.lineTo(sx + 4.5, sz); ctx.lineTo(sx, sz + 5.5); ctx.lineTo(sx - 4.5, sz); ctx.closePath(); ctx.fill(); ctx.stroke(); }
       else { const a = Math.atan2(sz - r, sx - r), ex = r + Math.cos(a) * (r - 7), ez = r + Math.sin(a) * (r - 7); ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 5, ez + Math.sin(a) * 5); ctx.lineTo(ex - Math.sin(a) * 4, ez + Math.cos(a) * 4); ctx.lineTo(ex + Math.sin(a) * 4, ez - Math.cos(a) * 4); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     }
+    // the chests a pit pony smells (rpg/horses.js scent): gold squares
+    for (const c of g.scentedChests?.() || []) {
+      const [sx, sz] = scr(c.x + 0.5, c.z + 0.5);
+      if (Math.hypot(sx - r, sz - r) > r - 6) continue;
+      ctx.fillStyle = '#ffd040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.2; ctx.fillRect(sx - 4, sz - 3, 8, 6); ctx.strokeRect(sx - 4, sz - 3, 8, 6);
+    }
     // where somebody told you a traveller was last seen (sim/sightings.js): a pink ring, or an arrow at the rim
     for (const m of spotsOn(S, g.mapKey())) {
       const [sx, sz] = scr(m.x + 0.5, m.z + 0.5), d = Math.hypot(sx - r, sz - r);

@@ -704,3 +704,116 @@ test('every kind has its own figure: the first four as they were, a team or a st
   const plain = new Set([0, 1, 2, 3].map((v) => geo({ variant: v })));
   for (let s = 0; s < 40; s++) assert.ok(plain.has(geo({ seed: 'team' + s })), 'a horse nobody chose is an ordinary one');
 });
+
+// ---- #480: the great horses
+const kindOf = (kind, o = {}) => ({ ...HR.horseFor(kind, 1, 0), ...o });
+
+test('ten kinds and more outrun the courser, the Falling Star by far the most', () => {
+  const H = HR.HORSES, quick = Object.keys(H).filter((k) => H[k].speed > H.courser.speed);
+  assert.ok(quick.length >= 14, quick.join(' '));
+  assert.equal(HR.TOP, 'star');
+  assert.ok(Object.values(H).every((q) => Math.max(q.speed, q.night || 0, q.rain || 0) <= H.star.speed) && H.star.speed >= 5.5 && H.sleipnir.speed >= 2 * H.courser.speed);
+  // the stable outside E-Rantel, where everyone starts, sells faster ones too
+  assert.ok(HR.stockAt('world', {}).filter((k) => H[k].speed > H.courser.speed).length >= 3);
+  for (const k of quick) assert.ok(H[k].trait && H[k].desc, k);
+  assert.match(HR.paceText('nightmare'), /230% faster than running, 340% at night/);
+  assert.match(HR.against('star', kindOf('courser', { name: 'Bracken' })), /139% faster than Bracken/);
+  assert.equal(HR.against('star', null), '');
+});
+
+test('a pace that changes: by night, in the rain, and the longer a racer is let run; hunger and wounds still slow them', () => {
+  const noon = 12 * HOUR, midnight = 0;
+  const v = (k, now, o) => HR.rideSpeed(kindOf(k), false, now, o);
+  assert.equal(v('nightmare', noon), 3.3); assert.equal(v('nightmare', midnight), 4.4);
+  assert.ok(v('sun', midnight) < v('sun', noon));
+  assert.equal(v('storm', noon), 4.2); assert.equal(v('storm', noon, { rain: 1 }), 5);
+  const C = HR.HORSES.cup;
+  assert.equal(v('cup', noon, { gallop: 0 }), C.builds.from);
+  assert.ok(v('cup', noon, { gallop: C.builds.secs / 2 }) > C.builds.from);
+  assert.equal(v('cup', noon, { gallop: 60 }), C.speed);
+  assert.equal(HR.rideSpeed(kindOf('star', { lame: 10 * DAY }), false, noon), HR.LAME);
+  assert.ok(HR.rideSpeed(kindOf('sleipnir', { hungry: 1 }), false, noon) < 4.6);
+  assert.equal(HR.rideSpeed(kindOf('star'), true, noon), HR.TOWN_PACE, 'a canter in the streets, whatever it is');
+});
+
+test('at full gallop nothing is ridden through; a ramhorn climbs; a water horse stays on top of the water', async () => {
+  const { stride, moveBody, waterTop } = await import('../js/game/physics.js');
+  // flat ground at y 10, a wall one block thick at x 40, a two-block ledge from z 60 on, water (surface 9.9) for x < 0
+  const W = (wall = 3) => { const w = { getBlock: (x, y, z) => (x < 0 ? (y < 5 ? B.STONE : y < 10 ? B.WATER : 0) : y < 10 ? B.STONE : x === 40 && y < 10 + wall ? B.STONE : z >= 60 && y < 12 ? B.STONE : 0) }; w.isSolid = (x, y, z) => { const b = w.getBlock(x, y, z); return !!b && b !== B.WATER; }; w.isWater = (x, y, z) => w.getBlock(x, y, z) === B.WATER; return new Proxy(w, { get: (o, k) => (k in o ? o[k] : undefined) }); };
+  const run = (w, body, wish, secs, dt = 0.05, o = {}) => { for (let t = 0; t < secs; t += dt) stride(w, body, wish, dt, o); return body; };
+  const body = (x, y, z) => ({ pos: { x, y, z }, vel: { x: 0, y: 0, z: 0 }, onGround: true });
+  for (const v of [12, 20, 34.1]) { const b = run(W(), body(10.5, 10, 10.5), { x: v, z: 0 }, 3); assert.ok(b.pos.x < 40 && b.pos.x > 39, `${v}: stopped at the wall (${b.pos.x})`); }
+  // two blocks up in its stride; an ordinary horse stops
+  const goat = body(20.5, 10, 50.5); goat.rise = HR.HORSES.ibex.leap.step; run(W(), goat, { x: 0, z: 14 }, 2);
+  assert.ok(goat.pos.z > 62 && goat.pos.y === 12, JSON.stringify(goat.pos));
+  assert.ok(run(W(), body(20.5, 10, 50.5), { x: 0, z: 14 }, 2).pos.z < 60);
+  // and three blocks high when it jumps
+  const high = (spring) => { const b = body(20.5, 10, 20.5); b.spring = spring; let top = 10; for (let t = 0; t < 1.4; t += 0.02) { stride(W(), b, { x: 0, z: 0 }, 0.02, { jump: t === 0 }); top = Math.max(top, b.pos.y); } return top - 10; };
+  assert.ok(high(HR.HORSES.ibex.leap.up) > 3 && high(undefined) < 1.6, `${high(HR.HORSES.ibex.leap.up)}`);
+  // the water
+  const kelpie = body(3.5, 10, 10.5); kelpie.onWater = true; run(W(), kelpie, { x: -20, z: 0 }, 2);
+  assert.ok(kelpie.pos.x < -25 && Math.abs(kelpie.pos.y - 9.9) < 0.12 && !kelpie.inWater, JSON.stringify(kelpie));
+  const cob = body(3.5, 10, 10.5); run(W(), cob, { x: -20, z: 0 }, 2); assert.ok(cob.pos.y < 9.5 && cob.inWater);
+  // it jumps off the water, comes down on it again, and walks up the bank
+  stride(W(), kelpie, { x: 0, z: 0 }, 0.05, { jump: true }); assert.ok(kelpie.pos.y > 10); run(W(), kelpie, { x: 0, z: 0 }, 1.5); assert.ok(Math.abs(kelpie.pos.y - 9.9) < 0.12);
+  run(W(), kelpie, { x: 12, z: 0 }, 4); assert.ok(kelpie.pos.x > 0 && kelpie.pos.y === 10);
+  assert.equal(waterTop(W(), -5.5, 9, 3.5), 9.9); assert.equal(waterTop(W(), 5.5, 10, 3.5), null);
+  assert.ok(moveBody);
+});
+
+test('wings: three beats in the air, then it must land; held, it glides; no fall hurts', () => {
+  const g = makeGame(), b = { vel: { x: 0, y: -9, z: 0 }, onGround: false, inWater: false }, H = HR.HORSES.winged;
+  for (let i = 0; i < 3; i++) { b.vel.y = -9; g.horseGifts(b, H, true, false); assert.ok(b.vel.y > 7, `beat ${i + 1}`); }
+  b.vel.y = -9; g.horseGifts(b, H, true, false); assert.equal(b.vel.y, -9, 'no fourth');
+  g.horseGifts(b, H, false, true); assert.ok(b.vel.y > -2.5, 'gliding');
+  b.onGround = true; g.horseGifts(b, H, false, false); b.onGround = false; b.vel.y = -9; g.horseGifts(b, H, true, false); assert.ok(b.vel.y > 7, 'after it has landed');
+  // on foot, or on another horse, nothing of the last one is left
+  g.horseGifts(b, HR.HORSES.ibex, false, false); assert.ok(b.rise > 2 && b.spring > 12 && !b.onWater);
+  g.horseGifts(b, HR.HORSES.kelpie, false, false); assert.ok(b.onWater && b.rise == null);
+  g.horseGifts(b, null, false, false); assert.ok(!b.onWater && b.rise == null && b.spring == null);
+});
+
+test('a pit pony smells the chests nobody has opened; a unicorn closes injuries; a thunderhoof meets a fight at the charge', async () => {
+  const { WORLD_CHESTS } = await import('../js/data/treasure.js');
+  const g = makeGame(), S = g.S, c = WORLD_CHESTS[0];
+  S.horse = kindOf('pit', { name: 'Soot' }); g.riding = true; at(g, c.x + 12, c.z, 30);
+  const near = g.scentedChests();
+  assert.ok(near.length && near[0].x === c.x && near[0].z === c.z);
+  const toasts = []; g.ui = new Proxy({ toast: (t) => toasts.push(t) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+  g.horseSniffs(0.6); g.horseSniffs(0.6);
+  assert.equal(toasts.filter((t) => /Soot pricks up its ears: a chest, about 10 paces west/.test(t)).length, 1, toasts.join(' | '));
+  S.chests = { ...S.chests, [near[0].key]: { opened: true } }; assert.ok(!g.scentedChests().some((q) => q.key === near[0].key), 'opened: nothing to smell');
+  g.riding = false; assert.equal(g.scentedChests().length, 0);
+  // the unicorn
+  g.mapSwap = false;
+  S.horse = kindOf('unicorn', { name: 'Pearl' }); at(g, 700, 540); S.horse.wait = g.besideYou(pos(g)); S.player.injured = 2; g.horseHeals();
+  assert.equal(S.player.injured, 0); assert.ok(S.journal.some((j) => /Pearl lowers its horn to your wound, and it closes\./.test(j.text)));
+  S.player.injured = 2; S.horse.wait = { x: 300, y: 30, z: 300 }; g.horseHeals(); assert.equal(S.player.injured, 2, 'not from far off');
+  // the thunderhoof: your whole side is Hasted two turns, but not in a practice fight, nor when it was left behind
+  const C = await import('../js/rpg/combat.js');
+  const fight = (kind, o = {}, away = false) => {
+    const q = rider(kind); q.entities.packs = []; q.player.model = { visible: true }; if (away) q.S.horse.wait = { x: 300, y: 30, z: 300 };
+    q.startBattle({ enemies: [C.unitFromMonster('goblin', 'enemy', { lvl: 3, uid: 'gob' })], title: 'Goblins', ...o });
+    const u = q.battle.units.find((v) => v.side === 'ally'), foe = q.battle.units.find((v) => v.side === 'enemy');
+    return [u.statuses, foe.statuses].map((l) => (l || []).filter((s) => s.id === 'haste').map((s) => s.turns).join());
+  };
+  assert.deepEqual(fight('thunder'), ['2', '']);
+  assert.deepEqual(fight('courser'), ['', '']);
+  assert.deepEqual(fight('thunder', {}, true), ['', ''], 'left behind');
+});
+
+test('a drover\'s horse walks after you, and waits where you go indoors', async () => {
+  const { Entities } = await import('../js/game/entities.js');
+  const g = rider('drover'), S = g.S, E = Object.create(Entities.prototype); E.g = g; E.list = [];
+  g.dismount(); assert.ok(S.horse.wait);
+  const w = S.horse.wait, p = pos(g), e = { kind: 'horse', own: true, body: { pos: { x: w.x, y: w.y, z: w.z }, vel: { x: 0, y: 0, z: 0 }, onGround: true }, yaw: 0, model: { userData: {} } };
+  E.horse = e; g.entities.horse = e;
+  const walk = (secs) => { for (let t = 0; t < secs; t += 0.05) E.updateHorse(e, 0.05, p); };
+  const far = () => Math.hypot(e.body.pos.x - p.x, e.body.pos.z - p.z);
+  walk(1); const stood = far(); assert.ok(stood < 6, `${stood}`);
+  at(g, 716, 540); assert.ok(far() > 10); walk(6); assert.ok(far() < 6, `it came (${far()})`);
+  assert.ok(Math.hypot(S.horse.wait.x - e.body.pos.x, S.horse.wait.z - e.body.pos.z) < 0.01, 'and is waiting there now');
+  g.interior = () => ({ bid: 'x' }); at(g, 700, 540); walk(3); assert.ok(far() > 8, 'not into a house');
+  // an ordinary horse stays where you left it
+  delete g.interior; S.horse.kind = 'cob'; walk(3); assert.ok(far() > 8);
+});

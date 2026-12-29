@@ -11,7 +11,7 @@ import { humanoid, animate, playAction, disposeModel, setDetailedPeople, detaile
 import { VFX } from '../render/vfx.js';
 import { WARP, warpShape, warpOutFx, warpInFx, WARP_OUT, WARP_GAP, WARP_IN } from '../render/warp.js';
 import { Input } from './input.js';
-import { moveBody, bodyFits } from './physics.js';
+import { moveBody, stride, bodyFits } from './physics.js';
 import { fitGel } from './gelfit.js';
 import { worldLook, Entities, modelForChar, lookForChar, GUARD_ROLES, GUARD_RANGE } from './entities.js';
 import { outAsDragon, canWearDragon, DRAGON_PACE } from '../rpg/wyrmform.js';
@@ -1231,12 +1231,17 @@ export class Game {
     const previous = { x: pos.x, z: pos.z };
     const wasGround = P.body.onGround;
     if (aboard && jump) aboard.alight();
-    if (!aboard) moveBody(this.world, P.body, wish, dt, { unwedge: true, jump: jump && !fly, swimUp: free && (inp.keys.has(' ') || this.ui.jumpHeld), fly, flyUp: (inp.keys.has(' ') || this.ui.jumpHeld) ? 1 : inp.keys.has('c') ? -1 : 0 });
+    const held = inp.keys.has(' ') || this.ui.jumpHeld, mountOf = this.riding ? HR.HORSES[S.horse?.kind] : null;
+    this.horseGifts(P.body, mountOf, jump && !fly, free && held);
+    if (!aboard) stride(this.world, P.body, wish, dt, { unwedge: true, jump: jump && !fly, swimUp: free && held, fly, flyUp: held ? 1 : inp.keys.has('c') ? -1 : 0 });
     const spd = Math.hypot(P.body.vel.x, P.body.vel.z);
+    // how long it has been at a gallop without a check (rpg/horses.js builds)
+    this.gallop = mountOf && spd > 4 && spd > Math.hypot(wish.x, wish.z) * 0.6 ? (this.gallop || 0) + dt : Math.max(0, (this.gallop || 0) - dt * 6);
+    this.rideRate = spd;
     P.state = this.mode === 'down' ? 'dead' : aboard ? 'sit' : this.riding ? 'ride' : P.body.inWater ? 'swim' : spd > 4 ? 'run' : spd > 0.4 ? 'walk' : this.dozing ? 'sleep' : this.resting ? 'sit' : 'idle';
     this.rideState = spd > 4 ? 'run' : spd > 0.4 ? 'walk' : 'idle'; // the horse's gait under you
     if (this.sound?.ctx) this.footsteps(dt, spd, jump && wasGround && !fly, wasGround, P.body.fallSpeed || 0);
-    if (P.body.fallSpeed > 17 && !fly && !ITEMS[rootOf(S.player.equip?.off)]?.noFall) { /* (Raincheck held: no harm from a fall) */ const d = Math.round((P.body.fallSpeed - 16) * 4); S.player.hp = Math.max(1, S.player.hp - d); this.ui.toast(`You land hard (-${d} HP).`); }
+    if (P.body.fallSpeed > 17 && !fly && !mountOf?.leap && !mountOf?.wings && !ITEMS[rootOf(S.player.equip?.off)]?.noFall) { /* (Raincheck held: no harm from a fall) */ const d = Math.round((P.body.fallSpeed - 16) * 4); S.player.hp = Math.max(1, S.player.hp - d); this.ui.toast(`You land hard (-${d} HP).`); }
     P.body.fallSpeed = 0;
     if (pos.y < 2) { pos.y = this.world.surfaceY(Math.floor(pos.x), Math.floor(pos.z)); }
     const edge = this.world.gen.margin || 1; // a foreign city's map stops short of its own edge
@@ -1260,6 +1265,7 @@ export class Game {
     if (this.mode === 'battle') return;
     (this.signs ||= new Signs(this)).update(dt); // what a mentor sent you to find, or to go after
     this.warpFrame(dt); // a teleport in the middle of happening (render/warp.js)
+    this.horseSniffs(dt);
     this.ttNight?.frame(dt, free); // Trap Trick on her perch: are you looking at her? (game/ttnight.js)
     this.wteams?.update(dt); // the teams of the road near you (game/wteams.js)
     if (this.mode === 'battle') return;
@@ -1375,7 +1381,7 @@ export class Game {
     if (this.S.player.injured) m *= 0.9;
     if ((this.S.marchUntil || 0) > this.S.t) m *= 1.25; // Quick March
     const p = this.player?.body.pos;
-    if (this.riding && p) m *= HR.rideSpeed(this.S.horse, this.inStreets(p), this.S.t); // your horse (rpg/horses.js)
+    if (this.riding && p) m *= HR.rideSpeed(this.S.horse, this.inStreets(p), this.S.t, { rain: this.weather?.rain, gallop: this.gallop || 0 }); // your horse (rpg/horses.js)
     else if (CR.withYou(this.S, 'mount') && !this.interior() && p) { if (!this.placeAt(p.x, p.z)) m *= 1.4; }
     if (outAsDragon(this.S.player)) m *= DRAGON_PACE;
     if (this.player?.body.inWater && RACES[this.S.player.race]?.swim) m *= 1.6; // lizardmen are built for the lake
@@ -1432,7 +1438,7 @@ export class Game {
     this.r.setCutaway(ins?.box || null, ins?.y);
     // Indoors the camera rises over the cut-away walls and looks down into the room.
     const basePitch = ins ? Math.max(C.pitch, 0.82) : C.pitch;
-    const wantDist = ins ? clamp(C.dist, 4.5, 8) : C.dist;
+    const wantDist = ins ? clamp(C.dist, 4.5, 8) : C.dist + (this.riding ? clamp(((this.rideRate || 0) - 12) * 0.08, 0, 1.8) : 0); // (it falls back a little behind a fast horse)
     const target = new THREE.Vector3(pos.x, pos.y + (this.riding ? 1.55 + HR.seatOf(this.S.horse) : 1.55), pos.z);
     const test = this.camTest(ins);
     const dirFor = (p) => new THREE.Vector3(Math.sin(C.yaw) * Math.cos(p), Math.sin(p), Math.cos(C.yaw) * Math.cos(p));
@@ -1577,6 +1583,7 @@ export class Game {
     this.fallCheck();
     this.wteams?.hourly(); // the teams of the road: their doings, prices on the evil ones, a hire run out (game/wteams.js)
     this.careersHourly();
+    this.horseHeals();
     this.lairHourly();
     this.nazarickHourly();
     // room rental expiry
@@ -2347,6 +2354,49 @@ export class Game {
     this.riding = true;
     this.lastRide = this.horseSpot(pos);
   }
+  // What the horse under you does with the ground and the air (rpg/horses.js leap, water, wings), just before you move.
+  // H: its kind, or null on foot. jump: jump pressed this frame; held: held down.
+  horseGifts(body, H, jump, held) {
+    body.rise = H?.leap?.step; body.spring = H?.leap?.up; body.onWater = !!H?.water;
+    if (!H?.wings || body.onGround || body.inWater) { this.beats = 0; return; }
+    if (jump && (this.beats || 0) < H.wings) { body.vel.y = 10.5; this.beats = (this.beats || 0) + 1; this.beatAt = performance.now(); this.sfx?.('swing'); }
+    else if (held && body.vel.y < -2.2) body.vel.y = -2.2; // gliding
+  }
+  // A nose for treasure (rpg/horses.js scent): the chests left in the wild on this land that nobody has opened, within
+  // reach of a horse that smells them, while you ride it: [{ key, x, z, d }], nearest first.
+  scentedChests() {
+    const S = this.S, H = this.riding ? HR.HORSES[S.horse?.kind] : null, m = this.mapKey();
+    if (!H?.scent) return [];
+    const p = this.player.body.pos, out = [];
+    for (const c of m === 'world' ? TRE.WORLD_CHESTS : LAND_CHEST_LIST) {
+      const d = Math.hypot(c.x + 0.5 - p.x, c.z + 0.5 - p.z);
+      if (d > H.scent || (c.land && c.land !== m)) continue;
+      const key = wildChestKey(c);
+      if (!S.chests?.[key]) out.push({ key, x: c.x, z: c.z, d });
+    }
+    return out.sort((a, b) => a.d - b.d);
+  }
+  horseSniffs(dt) {
+    this.sniffT = (this.sniffT || 0) + dt;
+    if (this.sniffT < 0.5 || !this.riding || !HR.HORSES[this.S.horse?.kind]?.scent) return;
+    this.sniffT = 0;
+    const p = this.player.body.pos, told = (this.sniffed ||= new Set());
+    for (const c of this.scentedChests()) {
+      if (told.has(c.key)) continue;
+      told.add(c.key);
+      this.ui.toast(`${this.S.horse.name} pricks up its ears: a chest, about ${Math.max(1, Math.round(c.d / 5) * 5)} paces ${H.bearing(p.x, p.z, c.x, c.z)}. (A gold square on your minimap.)`, 5000);
+      this.sfx?.('chest');
+      return;
+    }
+  }
+  // An hour with a unicorn beside you closes your party's injuries (rpg/horses.js heals).
+  horseHeals() {
+    const S = this.S;
+    if (!S.horse || !HR.HORSES[S.horse.kind]?.heals || !this.horseWithYou()) return;
+    const hurt = this.partyChars().filter((c) => c.injured > 0);
+    for (const c of hurt) c.injured = 0;
+    if (hurt.length) this.journal(`${S.horse.name} lowers its horn to ${hurt.map((c) => (c === S.player ? 'your' : `${c.name}'s`)).join(' and ')} wound${hurt.length > 1 ? 's' : ''}, and ${hurt.length > 1 ? 'they close' : 'it closes'}.`, true);
+  }
   // A spot for your horse on the land you are on (S.horse.wait and lastRide: rpg/horses.js), the land's name left out on
   // the borderlands.
   horseSpot(p, m = this.mapKey()) { return { x: p.x, y: p.y, z: p.z, ...(m === 'world' ? {} : { m }) }; }
@@ -2475,7 +2525,7 @@ export class Game {
     for (const [dx, dz] of cells) {
       if (spots.length > kinds.length) break;
       const x = at.x + dx, z = at.z + dz, y = W.surfaceY(x, z, at.y, 2, 2);
-      if (y == null || Math.abs(y - at.y) > 1 || offRoad(x, z) < 4 || Math.hypot(x - A.x, z - A.z) < 5 || spots.some((s) => Math.hypot(s.x - x, s.z - z) < 3.4)) continue;
+      if (y == null || Math.abs(y - at.y) > 1 || offRoad(x, z) < 4 || Math.hypot(x - A.x, z - A.z) < 5 || spots.some((s) => Math.hypot(s.x - 0.5 - x, s.z - 0.5 - z) < 3.4)) continue;
       const along = fits(x, y, z, true) ? true : fits(x, y, z, false) ? false : null;
       if (along == null) continue;
       // it stands with its head toward its master
@@ -2493,6 +2543,7 @@ export class Game {
     const err = HR.buy(S, kind, H.price, S.t, (S.t | 0) + kind.length * 7, name);
     if (err) return err;
     S.horse.wait = this.stableSpot();
+    if (kind === HR.TOP || kind === 'sleipnir') (S.flags ||= {})['horse.best'] = true; // (100%: game/completion.js)
     this.riding = false; this.lastRide = null;
     const F = HR.fodderOf(S.horse);
     this.journal(`You buy ${S.horse.name}, ${HR.kindName(kind, true)}${had ? `, trading in ${had.name}` : ''}. It is waiting in the ${this.city ? 'coach' : 'stable'} yard. ${F ? `Fodder costs ${F} copper a day.` : 'It needs no fodder bought.'}`, true);
@@ -3189,6 +3240,11 @@ export class Game {
     // (o.roof: an open place with a roof over some of it, a mentor's own ground: game/mentortalk.js roofOver)
     this.battleCut = o.cut || indoors || o.roof || null;
     this.horseInFight = !!(S.horse && !S.horse.wait && !this.tomb); // it stands by: robbers can take it, a fight can hurt it
+    // met at the charge (rpg/horses.js charge): your whole side starts Hasted. Not in a bout or a practice fight.
+    if (this.horseInFight && HR.HORSES[S.horse.kind]?.charge && !apart && !DF.friendly(battle.meta)) {
+      for (const u of battle.units) if (u.side === 'ally') battle.applyStatus(u, u, 'haste', 1, 2);
+      battle.emit({ type: 'text', text: `${S.horse.name} comes in like thunder: your side is Hasted` });
+    }
     // a familiar shares its senses: sharper aim, and nothing gets the drop on you
     if (CR.withYou(S, 'familiar')) {
       const pu = battle.units.find((u) => u.uid === 'player');
@@ -4123,7 +4179,7 @@ export class Game {
   lookAtHorse(kind) {
     const S = this.S, H = HR.HORSES[kind], R = this.city?.region;
     const who = R ? Object.values(S.npcs).find((n) => n.city === R && n.venue === 'home' && n.alive !== false) : S.npcs.stable_er;
-    this.ui.message(H.name, `${H.desc}${H.trait ? `\n\n${H.trait}` : ''}\n\n${Math.round((H.speed - 1) * 100)}% faster than running in open country. ${fmtCoins(H.price)} from ${who ? `${who.name}, who keeps ${R ? 'the coach yard' : 'the stable'}` : 'whoever keeps the stable'}.`);
+    this.ui.message(H.name, `${H.desc}${H.trait ? `\n\n${H.trait}` : ''}\n\n${HR.paceText(kind)[0].toUpperCase() + HR.paceText(kind).slice(1)}${HR.against(kind, S.horse) ? `, and ${HR.against(kind, S.horse)}` : ''}. ${fmtCoins(H.price)} from ${who ? `${who.name}, who keeps ${R ? 'the coach yard' : 'the stable'}` : 'whoever keeps the stable'}.`);
   }
   // What E (or the prompt button) does now. On horseback it gets you down, as it got you up, unless what is in front of
   // you is a fight to start, your wagon, the coach or the road off the map: those you can take in the saddle.

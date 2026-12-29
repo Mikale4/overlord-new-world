@@ -38,7 +38,8 @@ import { modelForChar, lookForChar } from './entities.js';
 import { outAsDragon } from '../rpg/wyrmform.js';
 import { animate, disposeModel, presetModel } from '../render/models.js';
 import { fitGel } from './gelfit.js';
-import { SEAT as HR_SEAT, scaleOf as horseScale } from '../rpg/horses.js';
+import { SEAT as HR_SEAT, scaleOf as horseScale, VARIANT_KIND, HORSES } from '../rpg/horses.js';
+import { horseTrail } from './horsefx.js';
 import { keyFor } from './account.js';
 import { ownedFlags } from '../rpg/owned.js';
 import * as CH from '../rpg/character.js';
@@ -810,7 +811,7 @@ export class Coop {
     // your horse: under you while you ride (its coat and its gait), or standing where you left it (m: on which land,
     // none for the borderlands: game.js mapKey)
     const h = S.horse;
-    if (h && g.riding && !h.wait) { a.ride = h.variant ?? 0; a.rg = g.rideState || 'idle'; }
+    if (h && g.riding && !h.wait) { a.ride = h.variant ?? 0; a.rg = g.rideState || 'idle'; if (HORSES[h.kind]?.wings && !P.body.onGround) a.air = 1; }
     else if (h?.wait && !g.tomb) { const e = g.entities.horse, w = h.wait; a.hw = { v: h.variant ?? 0, x: +(+w.x).toFixed(2), y: +(+w.y).toFixed(2), z: +(+w.z).toFixed(2), r: +((w.tow ? w.yaw : e?.yaw) || 0).toFixed(2), ...(w.m ? { m: w.m } : {}) }; }
     const sig = JSON.stringify(charSig(S.player));
     if (withChar || sig !== this.lastSig) { a.c = JSON.parse(sig); this.lastSig = sig; }
@@ -889,7 +890,15 @@ export class Coop {
     }
     const H = R.horse;
     H.visible = true;
-    if (riding) { H.position.set(R.at.x, R.at.y, R.at.z); H.rotation.y = R.model.rotation.y; animate(H, dt, a.rg || 'idle'); }
+    if (riding) {
+      const kind = HORSES[VARIANT_KIND[v]], run = a.rg === 'run', fast = run && (kind?.speed || 0) > 1.7, u = H.userData;
+      const spd = R.rode && dt > 0 ? Math.min(40, Math.hypot(R.at.x - R.rode.x, R.at.z - R.rode.z) / dt) : 0;
+      R.rode = { x: R.at.x, z: R.at.z };
+      H.position.set(R.at.x, R.at.y, R.at.z); H.rotation.y = R.model.rotation.y;
+      u.gallop = fast; u.air = !!a.air;
+      animate(H, dt, a.rg || 'idle', fast ? Math.min(1.9, 0.75 + spd / 26) : 1);
+      horseTrail(g, kind?.trail, R.at, H.rotation.y, run ? spd : 0, dt);
+    }
     else { H.position.set(w.x, w.y, w.z); H.rotation.y = w.r || 0; animate(H, dt, 'idle'); }
     return riding ? HR_SEAT * horseScale(v) + (H.userData.rig?.body.position.y || 0) : 0;
   }
@@ -912,7 +921,8 @@ export class Coop {
     // (R.at: where their feet are, eased toward where they were last said to be; the body is drawn from it, raised
     // into the saddle while they ride)
     const M = R.model, k = Math.min(1, dt * 12), at = R.at ||= { x: a.x, y: a.y, z: a.z };
-    if (Math.hypot(at.x - a.x, at.z - a.z) > 12) { at.x = a.x; at.y = a.y; at.z = a.z; }
+    if (Math.hypot(at.x - a.x, at.z - a.z) > (a.ride != null ? 40 : 12)) { // (a fast horse is well ahead of the last word of it)
+      at.x = a.x; at.y = a.y; at.z = a.z; }
     else { at.x += (a.x - at.x) * k; at.y += (a.y - at.y) * k; at.z += (a.z - at.z) * k; }
     let dr = a.r - M.rotation.y; while (dr > Math.PI) dr -= Math.PI * 2; while (dr < -Math.PI) dr += Math.PI * 2;
     M.rotation.y += dr * k;

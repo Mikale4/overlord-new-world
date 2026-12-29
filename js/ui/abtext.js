@@ -22,7 +22,7 @@ export function numbersOf(c) {
 
 const KIND = { melee: 'Melee attack', ranged: 'Ranged attack', heal: 'Healing', buff: 'Buff', debuff: 'Debuff', summon: 'Summon', utility: 'Utility' };
 export const kindOf = (A) => (A.kind === 'passive' ? 'Passive · always working' : A.kind === 'spell' ? (A.mp ? 'Attack spell' : 'Special attack') : KIND[A.kind] || 'Skill');
-export const costText = (A) => [A.mp ? `${A.mp} MP` : '', A.sp ? `${A.sp} SP` : '', A.cd && A.cd < 90 ? `cooldown ${A.cd} turn${A.cd > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+export const costText = (A) => [A.mp ? `${A.mp} MP` : '', A.sp ? `${A.sp} SP` : '', A.cd && A.cd < 90 ? `cooldown ${A.cd} ${A.cdRounds ? 'round' : 'turn'}${A.cd > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
 export const abMeta = (id, more = '') => { const A = ABILITIES[id]; return [kindOf(A), A.tier ? `tier ${A.tier}` : '', A.kind === 'passive' ? '' : costText(A), more].filter(Boolean).join(' · '); };
 // whose it is, for a skill of a base class that one race alone learns (data/racekits.js): "Elf only"
 export const raceTag = (id) => { const r = ABILITIES[id]?.raceOf; return r ? `<em class="race-only">${esc(RACES[r]?.name || r)} only</em>` : ''; };

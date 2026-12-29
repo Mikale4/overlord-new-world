@@ -1265,7 +1265,8 @@ export const BattleAI = {
         else this.act(u, plan.id, plan.tx, plan.tz, { charge: plan.charge });
         // metamagic leaves the action free: now the spell it shapes
         if (ABILITIES[plan.id]?.quick && !u.acted && this.state === 'active' && u.alive && this.cur === u) {
-          const next = this.bestPlan(u, this.aiContext(u, taunter));
+          const kept = u.statuses, far = this.has(u, 'infall'); if (far) u.statuses = kept.filter((s) => s.id !== 'infall'); // (it will not last: what stops a foe for longer is worth as much as ever)
+          let next; try { next = this.bestPlan(u, this.aiContext(u, taunter)); } finally { if (far) u.statuses = kept; }
           if (next && !next.item && !ABILITIES[next.id]?.quick) { if (next.x !== u.x || next.z !== u.z) this.move(u, next.x, next.z); if (this.state === 'active' && u.alive && this.cur === u) this.act(u, next.id, next.tx, next.tz, { charge: next.charge }); }
         }
         // Opportunist: a kill gave the action back, so take it (each one given back, once)

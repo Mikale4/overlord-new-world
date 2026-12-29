@@ -118,7 +118,7 @@ Limitless Inheritance|P mp%5 int+2 infsoon+1|One child in every four hundred yea
 Squeezes the Gap Shut|s r5 x1.5 blunt stun.25:1 gathers fx:implode:lapse|There was some room between you and the wall. He has had it back
 Turns Up the Collar of It|b quick noinf>infon inflock:1 mp10 cd6 fx:focus:lapse|All of that distance, and he wears it as if it were a coat
 k_two_places_one_stride=Gives You All of It|s r7 x1.6 inf>x2 inf>infspend mp20 cd4 fx:vortex:lapse|He takes his whole hand off the door, and everything that was waiting behind it comes through at you
-Infinite Distance|b infall:1 quick mp14 cd6 fx:gaze:void|He has all of the room in the world rolled up in his hand, and he puts it between you
+Infinite Distance|b infall:2 quick mp14 cd4 hard fx:gaze:void|He has all of the room in the world rolled up in his hand, and he puts it between you
 Asks You to Try Again|b taunt:2 infturn:2 mp10 cd5 fx:gaze:lapse|Go on. He will stand still. He has shut his eyes
 Lets the Whole World Catch Up|s self a4 x1.7 slow.9:2 inf>again mp48 fx:clock:void|Everything else has nearly stopped. He walks about in it, straightening things
 

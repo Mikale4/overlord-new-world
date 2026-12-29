@@ -27,27 +27,43 @@ export const Infinite = {
   // Back on once the rounds it is off for are over (combat.js countRound, before every turn)
   infSync(t, text, torn) {
     if (!t.inf || !t.alive) return;
+    const all = this.stat(t, 'infall'); if (all) { if (this.round >= all.over) this.infAllOver(t); else all.turns = all.over - this.round; }
     const on = (this.round || 1) > (t.inf.burnt || 0), is = this.has(t, 'infinity');
     if (on === is && (on || this.has(t, 'infdown'))) return;
     t.statuses = t.statuses.filter((s) => s.id !== 'infinity' && s.id !== 'infdown');
     t.statuses.push({ id: on ? 'infinity' : 'infdown', turns: 99, value: 0 });
+    if (!on) this.infAllOver(t); // (Infinite Distance goes with it)
     this.emit({ type: 'infinity', uid: t.uid, [on ? 'back' : 'fall']: true, ...(on ? {} : { torn: !!torn }), text: text || (on ? `${t.name}'s Infinity is back on: nothing reaches him.` : `${t.name}'s Infinity is off.`) });
+  },
+  // Infinite Distance is over: two rounds of it are up, or Infinity has gone from under it. Its wait begins now, by the
+  // battle's rounds, and nothing touches that (ab.hard: rpg/arts.js arPay, knacks.js cool and ready)
+  infAllOver(t) {
+    if (!this.has(t, 'infall')) return;
+    this.unstat(t, 'infall');
+    for (const id of new Set([...(t.abilities || []), ...Object.keys(t.cds)])) if (ABILITIES[id]?.hard) { t.cds[id] = ABILITIES[id].cd; (t.cdFrom ||= {})[id] = this.round || 1; this.emit({ type: 'text', uid: t.uid, text: `${t.name}'s ${ABILITIES[id].name} is over. (Ready again in ${ABILITIES[id].cd} rounds)` }); }
+  },
+  // ... and whoever took Infinity off him while it was up has all of that room to pay for: heavy damage, and he is healed by as much
+  infSting(t, by) {
+    this.emit({ type: 'infinity', uid: t.uid, to: [by.uid], sting: true, text: `All the room that was between them comes down on ${by.name}, and ${t.name} is healed by as much. (Infinite Distance)` });
+    const n = this.infHurts(t, by, this.knPower(t, INF.sting));
+    if (n > 0 && t.alive) this.heal(t, n, null);
   },
   // Something has taken it off him, as it would any buff (combat.js resolveOn: a dispel; knacks.js: strip and rob). True if
   // it was on. Off for the rest of this round and all of the next, the same as after his own domain.
   infTorn(t, by) {
     if (!t?.inf || !t.alive || !this.has(t, 'infinity')) return false;
-    if (this.infLocked(t)) { this.emit({ type: 'callout', uid: t.uid, label: 'It stays on', text: `Nothing can take ${t.name}'s Infinity off him now. (${this.has(t, 'infall') ? 'Infinite Distance' : 'Turns Up the Collar of It'})` }); return true; }
+    if (this.infLocked(t)) { this.emit({ type: 'callout', uid: t.uid, label: 'It stays on', text: `Nothing can take ${t.name}'s Infinity off him now. (Turns Up the Collar of It)` }); return true; }
     if (this.infHolds(t)) { t.inf.held = true; this.emit({ type: 'callout', uid: t.uid, label: 'Always On', text: `${by && by !== t ? `${by.name} would have taken ${t.name}'s Infinity off him` : `Something would have taken ${t.name}'s Infinity off him`}. It stays on. (Always On, once a battle)` }); return true; }
-    const soon = this.art(t, 'infSoon');
+    const soon = this.art(t, 'infSoon'), far = this.has(t, 'infall');
     t.inf.burnt = (this.round || 1) + (soon ? 0 : 1);
     this.infSync(t, `${by && by !== t ? `${by.name} takes ${t.name}'s Infinity off him.` : `${t.name}'s Infinity is taken off him.`} (${soon ? 'Limitless Inheritance: off only for the rest of this round' : 'Off for the rest of this round and all of the next'})`, true);
+    if (far && by?.alive && by !== t && this.hostile(by, t)) this.infSting(t, by);
     this.infWhen(t, 'infoff', by); if (by && by !== t) this.infWhen(t, 'torn', by);
     return true;
   },
   // Whether the next thing that would take it off him will not (Always On), and whether what takes one buff finds another first (Between One and Zero)
   infHolds(t) { return !!t.inf && (this.infLocked(t) || (!t.inf.held && this.art(t, 'infHold') > 0)); },
-  infLocked(t) { return !!t.inf && this.has(t, 'infinity') && (this.has(t, 'inflock') || this.has(t, 'infall')); },
+  infLocked(t) { return !!t.inf && this.has(t, 'infinity') && this.has(t, 'inflock'); },
   infLast(t) { return this.art(t, 'infOthers') > 0 && !!this.knBuff(t); },
   // Something about it has happened: what the passives of his class do then. In the middle of an attack it waits until the
   // attack is over (combat.js withCounters), so nobody is thrown about halfway through. n: the damage of a 'slide' (below)
@@ -215,7 +231,7 @@ export const Infinite = {
   // off him. While it is off: more than usual, since it does not last.
   infPlan(u, t, ab, id, v, exp, C) {
     if (!this.has(t, 'infinity')) return exp > 0 ? v + Math.min(exp, t.hp) * 0.25 : v;
-    if (ab.dispel) return v + this.infWorth(t, C);
+    if (ab.dispel) return v + this.infWorth(t, C, u);
     if (!ab.power || !(ab.cd > 1 || ab.uses) || !this.infKeeps(u, t, ab) || this.knBared(u, t, ab, () => !this.infKeeps(u, t, ab))) return v;
     return this.infCan(C) ? v - this.infBare(u, t, id) * (ab.uses ? 0.5 : Math.min(0.4, ab.cd * 0.06)) : v;
   },
@@ -244,10 +260,17 @@ export const Infinite = {
   // everybody's best on him, less while there are others to spend it on, and less if it will hold this once (Always On).
   // (Nearly all of it: until it is off, whatever else they throw at him is lost. Weighed at 60% of it, Sukuna called his
   // dogs and shot lightning at it instead, and lost to Gojo four fights in twelve that he otherwise wins.)
-  infWorth(t, C) {
-    if (!t.inf || !this.has(t, 'infinity') || this.infDomain(t) || this.infLocked(t)) return 0;
+  // While Infinite Distance is up no domain opens it (u: who would dispel it; none given, it is a domain), and whoever
+  // dispels it pays for it: that comes off, and nobody kills themselves with it.
+  infWorth(t, C, u) {
+    if (!t.inf || !this.has(t, 'infinity') || this.infLocked(t)) return 0;
+    const far = this.has(t, 'infall');
+    if (far ? !u : this.infDomain(t)) return 0;
     const all = (C?.friends || []).reduce((s, f) => s + (f.alive && !this.disabled(f) ? this.infBare(f, t) : 0), 0);
-    return Math.min(t.hp, all * 1.5) * ((C?.foes || []).some((f) => f !== t && f.alive && !f.inf) ? 0.5 : 1) * (this.infHolds(t) ? 0.7 : 1);
+    const v = Math.min(t.hp, all * 1.5) * ((C?.foes || []).some((f) => f !== t && f.alive && !f.inf) ? 0.5 : 1) * (this.infHolds(t) ? 0.7 : 1);
+    if (!far || this.infHolds(t)) return v;
+    const pay = this.knPower(t, INF.sting);
+    return v - (pay >= u.hp ? u.hp * 3 + 200 : pay * 0.8) - Math.min(pay * 0.8, t.maxHp - t.hp) * 0.8;
   },
   // ... and where to stand for it (battleai.js posValue): each foe behind Infinity that u could open next turn, with how
   // far from him u may stand now, and what each cell further costs
@@ -257,7 +280,7 @@ export const Infinite = {
     for (const t of C.foes) {
       if (!t.inf || !t.alive || !this.has(t, 'infinity') || this.infDomain(t)) continue;
       const far = this.infReach(u);
-      if (far) out.push({ t, r: far + mv, k: Math.max(1, Math.min(8, this.infWorth(t, C) * 0.012)) });
+      if (far && !(this.has(t, 'infall') && this.infWorth(t, C, u) <= 0)) out.push({ t, r: far + mv, k: Math.max(1, Math.min(8, this.infWorth(t, C, u) * 0.012)) });
     }
     return (C.infAt = out);
   },
@@ -289,16 +312,27 @@ export const Infinite = {
       return this.harmOn(t, C).reduce((s, h) => { const a = this.expectedHit(h.f, t); return !h.single || !this.infKeeps(h.f, src) ? s : s + h.single * h.e / Math.max(1e-9, a) * (Math.min(a, t.hp) + (a >= t.hp ? 12 + this.dps(t) * 0.5 : 0)); }, 0) * Math.min(turns, 2) * 0.8;
     }
     if (!t.inf || !this.has(t, 'infinity')) return 0;
-    const bare = foes.map((f) => this.infBare(f, t)), all = bare.reduce((s, x) => s + x, 0), open = foes.some((f) => this.infPierces(f));
+    const bare = foes.map((f) => this.infBare(f, t)), all = bare.reduce((s, x) => s + x, 0);
     if (id === 'infturn') return all * 0.4 * Math.min(turns, 2); // (they have to come at him: Taunt)
     if (id === 'infhang') return all * INF.hurl * (foes.some((f) => this.stat(f, 'taunt')?.src === t.uid) ? 0.6 : 0.12);
     // (what burns him already does nothing for as long as they last, and nobody lays a debuff on him)
     const dry = t.statuses.reduce((s, x) => s + (x.id === 'poison' || x.id === 'burn' || x.id === 'bleed' ? (x.value || 4) * Math.min(turns, x.turns) * 1.5 : 0), 0) + foes.length * turns * 2;
     if (id === 'infdry') return dry;
-    if (id === 'infall') return Math.min(t.hp, all) * (this.infDomain(t) ? 0.9 : open ? 0.6 : 0.05) * turns + dry;
+    if (id === 'infall') return Math.min(t.hp, this.infDomain(t) ? all : foes.reduce((s, f) => s + this.infComing(f, t), 0)) * 0.9 * Math.min(turns, 2) + dry; // (what would get to him now: it is a long wait for the next, so not before it is needed)
     if (id === 'inflock') return Math.min(t.hp, all) * (foes.some((f) => this.infOpener(f)) ? 0.4 : 0.02) * turns;
     if (id === 'infwide') return (C?.friends || []).reduce((s, f) => s + (f !== t && f.alive && near(f, t) <= 2 ? this.dps(f) * 0.1 : 0), 0) * turns + all * 0.03;
     return all * 0.03;
+  },
+  // The most f could do to t on its next turn in spite of Infinity: with what goes straight through it or takes it off him
+  // first, if that is ready and reaches him, or with the super-tier magic it is casting
+  infComing(f, t) {
+    let v = 0;
+    for (const id of f.casting ? [f.casting.id] : f.abilities || []) {
+      const ab = ABILITIES[id];
+      if (!ab?.power || ab.kind === 'heal' || (!f.casting && (ab.superTier || (ab.mp || 0) > f.mp || (ab.sp || 0) > f.sp || f.cds?.[id] > 1 || (ab.uses && (f.uses?.[id] || 0) >= ab.uses) || near(f, t) > (ab.range || 1) + (ab.aoe || 0) + (f.s.move || 4)))) continue;
+      v = Math.max(v, this.expectedDamage(f, t, ab, id, false));
+    }
+    return v;
   },
   // Whether f has anything that would go straight through it, or take it off him
   infPierces(f) { return (f.wheel || 0) >= INF.wheel || this.infOpener(f) || (f.abilities || []).some((k) => { const x = ABILITIES[k]; return x && (x.superTier || x.through || x.sever || x.worldPower || domainOf(x)) && (x.mp || 0) <= f.mp && !(f.cds?.[k] > 1); }); },

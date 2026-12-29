@@ -331,7 +331,7 @@ export const Knacks = {
         if (D.e === 'x') continue; // (in the blow already: arMult)
         if (D.e === 'infspend') { if (this.has(u, 'infinity')) s -= p * Math.min(u.hp, (C?.foes || []).reduce((m, f) => m + (f.alive ? this.infBare(f, u) : 0), 0)) * (u.s?.art?.infSoon ? 0.6 : 1.1); continue; } // (without it until the round after next)
         if (D.e === 'infon' || D.e === 'infsoon') { s += p * this.infWorthBack(u, D.e === 'infon' ? 9 : D.n); continue; }
-        if ((D.e === 'strip' || D.e === 'rob') && at?.inf) s += p * this.infWorth(at, C); // Gojo's Infinity (rpg/infinity.js)
+        if ((D.e === 'strip' || D.e === 'rob') && at?.inf) s += p * this.infWorth(at, C, u); // Gojo's Infinity (rpg/infinity.js)
         if (((D.e === 'surecrit' && u.knCrit) || (D.e === 'next' && (u.knNext || 0) * 100 >= D.n)) && D.w !== '&' && D.w !== '~' && !ab.power) continue; // (ready already)
         const w = D.w === '!' ? [at] : D.w === '&' ? this.knMates(u) : D.w === '~' ? [t] : [u];
         if (D.st) { for (const v of w) if (v?.alive) s += p * this.statusValue(u, v, D.e, D.ch ?? 1, D.t, D.v ?? VALUE[D.e], C, ab) * 0.8; } else if (D.e === 'hp') { for (const v of w) if (v?.alive) s += p * Math.min(v.maxHp - v.hp, v.maxHp * D.n / 100) * 0.8; } else if (D.e === 'dmg' || D.e === 'leap') s += p * this.knPower(u, D.n) * 0.7; else if (D.e === 'blast' || D.e === 'nova') s += p * this.knPower(u, D.n) * 0.7 * Math.max(1, C.foes.filter((f) => near(f, D.e === 'nova' ? u : t || u) <= 2).length); else s += p * d * Math.min(1, knackWorth({ on: 'then', do: [D] }, false, TURNSWORTH));

@@ -26,6 +26,7 @@ export const INF = {
   hurl: 0.6, // Holds It at Arm's Length: the share of its damage that each attack flies back with
   slide: 4, // Asks You to Try Again: how far off the foe may be that an attack slides on to
   behind: 25, // Strolls Right Up: how much later the turn of a foe walked through comes
+  sting: 250, // Infinite Distance: what whoever takes it off him takes, in % of his highest power; he is healed by as much
   throw: 2, // Personal Space: how far whoever stood too near is thrown
 };
 export const INF_SAY = {
@@ -38,7 +39,7 @@ export const INF_SAY = {
   infpin: (T, whom) => `${T}, the first attack that would go straight through Infinity and hurt you hurts ${whom} instead.`,
   infroad: (T, whom) => `${T}, ${whom === 'them' ? 'they' : whom} can aim attacks, skills and spells only half as far.`,
   inflock: (T) => `${T}, nothing can take Infinity off you.`,
-  infall: (T) => `${T}, while Infinity is on, nothing at all gets past it: no damage, not even from the attacks that go straight through it, and no debuffs. Poison, Burning and Bleeding do not hurt you, and nothing can take Infinity off you.`,
+  infall: (T) => `${T}, while Infinity is on, nothing at all gets past it: no damage, not even from the attacks that go straight through it, and no debuffs. Poison, Burning and Bleeding do not hurt you. If a foe dispels Infinity meanwhile, this ends too, but that foe takes damage equal to ${INF.sting}% of your highest power, and you are healed by all the damage done to it.`,
   infturn: (T) => `${T}, every attack that Infinity stops slides off and hits another foe near you, with all the damage it would have done to you. With no other foe near, it hits whoever made it.`,
 };
 export const INF_STATUS_HELP = {
@@ -54,7 +55,7 @@ export const INF_STATUS_HELP = {
   infpin: 'the first attack that would go straight through Infinity hurts them instead of whoever pinned them',
   infroad: 'they can aim attacks, skills and spells only half as far',
   inflock: 'nothing can take Infinity off them',
-  infall: 'while Infinity is on, nothing at all gets past it: no damage, no debuffs, and nothing can take it off them',
+  infall: 'nothing at all gets past Infinity: no damage and no debuffs. A dispel still takes Infinity off them, and ends this, but whoever does it takes heavy damage, and heals them by as much',
   infturn: 'every attack that Infinity stops slides off and hits another foe near them, or whoever made it',
 };
 // The words on the skills that have to do with it (data/treekit.js), a sentence or two to a line of the card

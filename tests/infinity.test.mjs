@@ -257,16 +257,56 @@ test('Squeezes the Gap Shut, Turns Up the Collar of It, Gives You All of It', ()
   { const F = setUp('k_always_on'), id = 'k_two_places_one_stride', on = F.b.forecast(F.g, F.o, id).max, hp = F.o.hp; to(F.b, 3); use(F, id, F.o); assert.ok(F.o.hp < hp); off(F.g, F.b, F.o, 2); F.b.round = 4; F.g.inf.burnt = 9; F.b.infSync(F.g); assert.ok(on > F.b.forecast(F.g, F.o, id).max * 1.8, 'twice as hard with it'); }
 });
 
-test('Infinite Distance: for one round nothing at all gets past it, whatever it is', () => {
+test('Infinite Distance: for two rounds nothing at all gets past it, whatever it is', () => {
   const F = setUp(), hp = F.g.hp, s = unit('sukuna', 'enemy', 100); s.x = 5; s.z = 4; F.b.units.push(s); use(F, 'k_infinite_distance'); assert.ok(F.b.has(F.g, 'infall'));
-  for (const o of [WORLD, { power: 9, superTier: true }, { power: 5, worldPower: true }, { power: 3, dispel: true }, { power: 3, kn: [knack('hit>strip')] }]) { assert.equal(does(F.b, F.o, F.g, o), 0, JSON.stringify(o)); assert.equal(F.b.expectedDamage(F.o, F.g, o, 'x') || 0, 0); }
+  for (const o of [WORLD, { power: 9, superTier: true }, { power: 5, worldPower: true }]) { assert.equal(does(F.b, F.o, F.g, o), 0, JSON.stringify(o)); assert.equal(F.b.expectedDamage(F.o, F.g, o, 'x') || 0, 0); }
   for (const id of ['k_world_cutting_slash', 'fallen_down', 'k_hollow_purple', 'k_sever_space']) F.b.damage(F.g, 500, 'slash', s, { ab: id, sever: /sever|cutting/.test(id) });
   s.statuses.push({ id: 'amplify', turns: 3, value: 0 }); F.b.damage(F.g, 500, 'slash', s, { ab: 'attack' }); F.b.jjDom = { world: 'shrine', uid: 'sukuna', from: 1, power: 10 }; F.b.damage(F.g, 500, 'slash', s, { spell: true, dot: true }); F.b.damage(F.g, 500, 'slash', s, { ab: 'attack' }); F.b.jjDom = null;
   for (const d of ['fire', 'poison', 'bleed']) F.b.damage(F.g, 50, d, F.o, { dot: true });
   for (const id of ['slow', 'stun', 'def_down']) assert.ok(!F.b.applyStatus(F.o, F.g, id, 1, 2, 1, { irresistible: true }));
   F.b.erase(F.o, F.g, 'longinus'); assert.ok(F.g.alive && F.g.hp === hp && F.b.has(F.g, 'infinity'));
-  over(F, F.g); assert.ok(F.b.has(F.g, 'infall'), 'every foe has a turn against it'); start(F, F.g); over(F, F.g); assert.ok(!F.b.has(F.g, 'infall')); assert.ok(does(F.b, F.o, F.g, WORLD) > 0);
+  for (let i = 0; i < 4; i++) { over(F, F.g); start(F, F.g); } assert.ok(F.b.has(F.g, 'infall'), 'counted in rounds, not in his turns'); F.b.round = 2; F.b.infSync(F.g); assert.ok(F.b.has(F.g, 'infall')); F.b.round = 3; F.b.infSync(F.g); assert.ok(!F.b.has(F.g, 'infall') && F.b.has(F.g, 'infinity')); assert.ok(does(F.b, F.o, F.g, WORLD) > 0);
   const O = setUp(); tear(O); assert.ok(O.b.canUse(O.g, 'k_infinite_distance'), 'nothing to make stronger while it is off');
+});
+
+// The owner (#471): "Infinite distance lasts 2 rounds, and then it's on cooldown for 4 rounds. Its cooldown cannot be
+// manipulated ... It's a hard cooldown." / "Even with infinite distance up, it can still be dispelled, by effects that would
+// dispel it." / "If someone does dispel it, they'll take heavy damage, and Gojo will heal that amount."
+const FAR = 'k_infinite_distance', begin = (F) => { F.b.cur = F.g; F.g.acted = false; F.g.mp = F.g.maxMp; return F.b.act(F.g, FAR, F.g.x, F.g.z); }, round = (F, n) => { F.b.round = n; F.b.infSync(F.g); start(F, F.g); F.g.acted = false; F.g.mp = F.g.maxMp; };
+test('Infinite Distance: up for two rounds, then four of waiting that nothing shortens', () => {
+  const F = setUp(), why = () => F.b.canUse(F.g, FAR); F.g.s.art = { ...F.g.s.art, fresh: 1, encore: 1 };
+  round(F, 1); assert.equal(why(), null); assert.ok(begin(F)); assert.match(why(), /Up now: ready again 4 rounds after it ends/); assert.ok(!F.g.acted, 'it does not use up his action');
+  round(F, 2); assert.ok(F.b.has(F.g, 'infall')); assert.match(why(), /Up now/);
+  const soon = () => { for (const s of ['start>cool9', 'start>ready']) for (const D of knack(s, true).do) F.b.knDo(F.g, { ...knack(s, true), do: [D] }, { foe: null, foes: [], mate: null, corpse: null, ab: null }); };
+  for (const [n, left] of [[3, 4], [4, 3], [5, 2], [6, 1]]) { round(F, n); soon(); for (let i = 0; i < 3; i++) start(F, F.g); assert.ok(!F.b.has(F.g, 'infall')); F.g.acted = false; assert.equal(why(), `Ready in ${left} round${left > 1 ? 's' : ''}`, `round ${n}`); }
+  round(F, 7); assert.equal(why(), null);
+  const t = fullText(ABILITIES[FAR]); for (const s of ['For 2 rounds', 'It is ready again 4 rounds after it ends, and nothing can bring it back sooner.', '250% of your highest power (whichever']) assert.ok(t.includes(s), t); assert.ok(!/undefined|NaN/.test(t));
+});
+
+test('Infinite Distance can be dispelled: whoever does it is badly hurt, and he is healed by as much', () => {
+  for (const o of [{ power: 1, dispel: true }, { power: 1, kn: [knack('hit>strip')] }, { power: 1, kn: [knack('hit>rob')] }, { dispel: true }]) {
+    const F = setUp(); round(F, 1); begin(F); F.g.hp = 10; F.g.maxHp = 5000; const hp = F.o.hp; F.b.round = 2; F.b.events.length = 0;
+    does(F.b, F.o, F.g, o); const n = hp - F.o.hp, got = F.b.events.filter((e) => e.type === 'heal' && e.uid === F.g.uid).reduce((s, e) => s + e.amount, 0);
+    assert.ok(!F.b.has(F.g, 'infall') && !F.b.has(F.g, 'infinity') && F.b.has(F.g, 'infdown'), JSON.stringify(o)); assert.ok(n > F.b.knPower(F.g, 150), `${n}`); assert.equal(got, n);
+    assert.ok(F.b.events.some((e) => e.sting && e.to[0] === F.o.uid)); assert.equal(F.g.cds[FAR], 4, 'the wait begins when it ends');
+    F.b.round = 5; F.g.inf.burnt = 0; F.b.infSync(F.g); start(F, F.g); F.g.acted = false; F.g.mp = F.g.maxMp; assert.equal(F.b.canUse(F.g, FAR), 'Ready in 1 round');
+  }
+  { const F = setUp(); begin(F); F.o.hp = 5; const hp = F.g.hp; does(F.b, F.o, F.g, { power: 3, dispel: true }); assert.ok(!F.o.alive); assert.equal(F.g.hp, hp, 'and the attack ends with them'); }
+  { const F = setUp(); begin(F); F.o.hp = 5; const hp = F.g.hp; does(F.b, F.o, F.g, { power: 3, hits: 3, kn: [knack('hit>strip')] }); assert.ok(!F.o.alive); assert.equal(F.g.hp, hp); }
+  { const F = setUp('k_always_on'); begin(F); const hp = F.o.hp; does(F.b, F.o, F.g, { power: 1, dispel: true }); assert.ok(F.b.has(F.g, 'infall') && F.b.has(F.g, 'infinity')); assert.equal(F.o.hp, hp, 'nothing came off'); does(F.b, F.o, F.g, { power: 1, dispel: true }); assert.ok(!F.b.has(F.g, 'infall')); assert.ok(F.o.hp < hp); }
+  { const F = setUp(), hp = F.o.hp; begin(F); F.b.infBurn(F.g); assert.ok(!F.b.has(F.g, 'infall')); assert.equal(F.o.hp, hp, 'nobody dispelled it'); }
+  { const F = setUp(), hp = F.o.hp; does(F.b, F.o, F.g, { dispel: true }); assert.equal(F.o.hp, hp, 'without Infinite Distance it costs nothing'); }
+});
+
+test('Auto counts what dispelling Infinite Distance would cost, and never kills itself with it', () => {
+  const s = unit('sukuna', 'enemy', 100), { g, b } = fight([s], 100), C = b.aiContext(s, null), v = () => { s._infB = null; return b.infWorth(g, C, s); }, was = v(); assert.ok(was > 0);
+  g.inf.held = true; const open = v(); g.statuses.push({ id: 'infall', turns: 2, over: 9, value: 0 }); assert.ok(v() < open - 100, `${v()} ${open}`); s.hp = 60; assert.ok(v() < 0); assert.equal(b.infWorth(g, C), 0, 'no domain opens it');
+});
+
+test('Auto keeps Infinite Distance until something would get to him, since it is a long wait for the next', () => {
+  const s = unit('sukuna', 'enemy', 100), { g, b } = fight([s], 100), v = () => b.infWorthOf(g, g, 'infall', 1, 2, b.aiContext(g, null)); s.x = 13; s.z = 13; g.x = 1; g.z = 1;
+  const calm = v(); assert.ok(calm < 40, `${calm}`); b.jjDom = { world: 'shrine', uid: s.uid, from: 1, power: 10 }; assert.ok(v() > calm + 150, 'in his domain everything lands'); b.jjDom = null;
+  s.casting = { id: 'k_world_cutting_slash', tx: g.x, tz: g.z, need: 99, took: 0 }; assert.ok(v() > calm + 150, 'a super-tier cast is on its way');
 });
 
 test('Asks You to Try Again: what it stops goes on and hits somebody else; Lets the Whole World Catch Up: another turn', () => {

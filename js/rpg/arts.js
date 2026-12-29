@@ -126,7 +126,7 @@ export const Arts = {
     if (ab.draw && u.tk) this.tkDraw(u, ab.draw); // (Trap Trick's own: cards into her hand)
     const A = u.s.art;
     if (A?.thrift && ((ab.mp || 0) || (ab.sp || 0)) && this.rng.chance(A.thrift)) { u.mp = Math.min(u.maxMp, u.mp + (ab.mp || 0)); u.sp = Math.min(u.maxSp, u.sp + (ab.sp || 0)); this.emit({ type: 'callout', uid: u.uid, label: 'Free', text: `${u.name} does it for nothing.` }); }
-    if (A?.fresh && u.cds[id] > 0 && !ab.uses && this.rng.chance(A.fresh)) { u.cds[id] = 0; this.emit({ type: 'callout', uid: u.uid, label: 'Ready again', text: `${u.name} is ready to do that again.` }); }
+    if (A?.fresh && u.cds[id] > 0 && !ab.uses && !ab.hard && this.rng.chance(A.fresh)) { u.cds[id] = 0; this.emit({ type: 'callout', uid: u.uid, label: 'Ready again', text: `${u.name} is ready to do that again.` }); }
   },
   // Who was struck last, and how many times, or how many different ones, in a row (study, swing)
   arStruck(u, t) {

@@ -269,7 +269,7 @@ export function skillLines(A, N = null) {
   for (const [id, , t, v] of A.selfStatus || []) if (id !== 'guarded' && id !== 'taunt' && !INF_SAY[id]) (byT[t] ||= []).push([id, v]);
   const side = A.everyone ? 'Everyone on your side' : `You and every friend within ${A.aoe} cell${A.aoe > 1 ? 's' : ''}`;
   for (const [i, [t, l]] of Object.entries(byT).entries()) out.push(`${i ? (A.allies ? 'All of you also' : 'You also') : A.allies ? side : 'You'} ${doing(!A.allies ? 'you' : A.everyone && !i ? 'one' : 'many', l, N)} ${TURNS(+t)}.`.replace(/ also (are|cannot be) /, ' $1 also '));
-  for (const [id, , t] of A.selfStatus || []) if (INF_SAY[id]) out.push(INF_SAY[id](UNTIL(t)));
+  for (const [id, , t] of A.selfStatus || []) if (INF_SAY[id]) out.push(named(INF_SAY[id](A.hard ? `For ${t} rounds (this one and the next)` : UNTIL(t))));
   const tn = (A.selfStatus || []).find(([id]) => id === 'taunt'); if (tn) out.push(`Every foe within ${CALL_OUT} cells of you must attack you ${TURNS(tn[2])} (Taunt).`);
   const gd = A.allies && (A.selfStatus || []).find(([id]) => id === 'guarded');
   if (gd) out.push(Object.keys(byT).length ? GUARDS(gd[2]) : GUARDS(gd[2]).replace('protect them', `protect ${A.everyone ? 'your whole side' : `every friend within ${A.aoe} cell${A.aoe > 1 ? 's' : ''}`}`));
@@ -279,7 +279,7 @@ export function skillLines(A, N = null) {
   for (const K of A.kn || []) { const t = knackText(K, false, foes, A.kind === 'heal'); out.push(t.includes(HIGHEST) ? t : said ? t.replace(/your highest power/g, 'that power') : named(t)); said ||= t.includes('your highest power'); }
   if (A.cleanse) out.push(A.cleanse === 'all' || A.cleanse.length > 6 ? 'Every debuff is lifted.' : 'Poison, burns, bleeding, blindness and festering are cured.');
   if (A.again) out.push(`${A.kind === 'buff' && !told ? `A friend ${n > 1 ? `up to ${n} cells away` : 'beside you'} takes` : 'They take'} another turn at once.`); if (A.ground) out.push(`Leaves ${({ fire: 'fire', brambles: 'brambles', smoke: 'smoke', holy: 'holy ground', unholy: 'defiled ground', spirit: 'a spirit circle', bones: 'a wall of bones' })[A.ground[0]]} ${A.power || A.target !== 'cell' ? 'there' : `on a spot up to ${n} cells away`} ${TURNS(A.ground[1])} (${SPOIL[A.ground[0]]}).`);
-  if (A.needsInf) out.push('You can use it only while Infinity is on.'); if (A.reveal) out.push('Reveals the hidden foes near you.'); if (A.draw) out.push(`You draw ${A.draw > 1 ? `${A.draw} cards` : 'a card'}.`); if (A.quick) out.push('It does not use up your action.'); if (A.still) out.push('You can use it only before you move.'); if (A.uses) out.push(A.uses > 1 ? `${A.uses} times a battle.` : 'Once a battle.');
+  if (A.needsInf) out.push('You can use it only while Infinity is on.'); if (A.hard) out.push(`It is ready again ${A.cd} rounds after it ends, and nothing can bring it back sooner.`); if (A.reveal) out.push('Reveals the hidden foes near you.'); if (A.draw) out.push(`You draw ${A.draw > 1 ? `${A.draw} cards` : 'a card'}.`); if (A.quick) out.push('It does not use up your action.'); if (A.still) out.push('You can use it only before you move.'); if (A.uses) out.push(A.uses > 1 ? `${A.uses} times a battle.` : 'Once a battle.');
   return lines;
 }
 
@@ -346,6 +346,7 @@ export function readSkill(line, o = {}) {
     else if (w === 'behind') { A.teleportBehind = true; if (A.range === 1) A.range = 5; }
     else if (['sure', 'quick', 'still', 'dispel', 'reveal', 'again', 'burst', 'steal', 'everyone'].includes(w)) A[w] = true;
     else if (w === 'brings') A.brings = true;
+    else if (w === 'hard') A.cdRounds = A.cdAfter = A.hard = true; // it lasts, and is waited for, in rounds; the wait begins when it is over, and nothing shortens it
     else if (w === 'gathers') A.gathers = 0.1; // (Infinity's: rpg/infinity.js)
     else if (w === 'cleanse') A.cleanse = ['poison', 'fester', 'burn', 'bleed', 'blind'];
     else if (w === 'cleanall') A.cleanse = ALL_ILLS;

@@ -650,7 +650,7 @@ export function abilityFacts(id, s = null) {
   f.push([A.mp ? `${A.mp} MP` : '', A.sp ? `${A.sp} SP` : '', A.xpCost ? `${pct(A.xpCost)} of a level's experience` : ''].filter(Boolean).join(' + ') || 'No cost');
   if (A.superTier) f.push('Super-tier: total level 70 · pierces magic immunity', `Casting time: goes off at the start of your next turn; losing ${Math.round(SUPER_BREAK * 100)}% of your full HP before then breaks it`);
   if (A.quick) f.push('Free: you still act this turn');
-  if (A.cd && A.cd < 90) f.push(`Cooldown ${turnsTxt(A.cd)}`);
+  if (A.cd && A.cd < 90) f.push(`Cooldown ${A.cdRounds ? `${A.cd} rounds` : turnsTxt(A.cd)}`);
   if (A.uses) f.push(A.uses > 1 ? `${A.uses} times per battle` : 'Once per battle');
   if (A.still) f.push('Only before you move');
   if (A.flask) f.push('Thrown flask');
@@ -708,7 +708,7 @@ function worshipFacts(A) {
   if (A.fixed) f.push(`Always gathered ${turnsTxt(A.fixed)}`, `${A.mp} MP`);
   else f.push('Gather 1–3 turns: ×1 / ×2.2 / ×3.6', `${[1, 2, 3].map((n) => chargeCost(A, n)).join(' / ')} MP`);
   if (A.uses) f.push('Once per battle');
-  if (A.cd && A.cd < 90) f.push(`Cooldown ${turnsTxt(A.cd)}`);
+  if (A.cd && A.cd < 90) f.push(`Cooldown ${A.cdRounds ? `${A.cd} rounds` : turnsTxt(A.cd)}`);
   if (A.everyone) f.push(A.kind === 'spell' ? 'Every foe on the field' : 'Every ally on the field');
   else if (A.target === 'self') f.push(`Within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of you when it lands`);
   else if (A.target === 'cell') f.push(`A marked spot within ${A.range}, area ${2 * A.aoe + 1}×${2 * A.aoe + 1}`);

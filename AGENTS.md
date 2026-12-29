@@ -127,6 +127,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Infinite Distance: two rounds, a hard wait of four, and a price for dispelling it (#471).** The owner: "Infinite distance lasts 2 rounds, and then it's on cooldown for 4 rounds. Its cooldown cannot be
+  manipulated ... It's a hard cooldown." / "Even with infinite distance up, it can still be dispelled, by effects that would dispel it." / "If someone does dispel it, they'll take heavy damage, and Gojo
+  will heal that amount."
+  - Kit word `hard` (js/data/kitlang.js): `cdRounds` + `cdAfter` + `hard`. It lasts and is waited for in rounds, the wait starts when it is over (`infAllOver`), and every place that shortens or resets a
+    cooldown must leave it alone: knacks `cool`/`ready` skip `cdRounds`, arts.js "Ready again" skips `hard`. **A new effect that touches cooldowns has to skip `ab.hard`.**
+  - The status keeps `over`, the round it ends in (as `eclform` does). `infTorn` no longer stops for it: Infinity goes, `infall` with it, and `infSting` hits whoever did it for `INF.sting` = 250% of his highest
+    power (my number for "heavy": about a third of an equal's health) and heals him by what was done. If that kills the attacker, the attack ends there. Always On and Turns Up the Collar of It still
+    keep Infinity on, and then nobody is stung. His own domain closing ends it too, and stings nobody.
+  - Auto: `infWorth(t, C, u)` takes the price off for whoever would dispel it; `infComing` is what would get to him now, so he does not waste it at the start; the plan after a quick Infinite Distance is made
+    as if it were not on (battleai.js), or he stopped opening his domain and lost every fight with Sukuna. With Infinity 15 at level 100 he beat Sukuna 7 of 8 (8 of 8 before this change).
+  - Co-op VERSION onw-coop-29.
 - **The Infinity class: 24 choices that only Infinity can do (#469).** The owner: "you didn't really give unique, like, skills or passives to the Infinity buff ... like maybe for 1 or 2 rounds, um, nothing you get
   past Infinity, like, no, that includes status effects too ... Or maybe, for 1 round, Infinity becomes at its strongest, and no damage at all can bypass her." Those two are Umbrella, Unnecessary (level 1)
   and Infinite Distance (level 15). The whole list is in README ("What its class teaches"). Everything of #467 stands: a buff, always on, dispelled before damage, never copied.

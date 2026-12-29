@@ -1555,6 +1555,14 @@ export class BattleView {
       return this.wait(0.45);
     }
     if (e.back) { this.sfx('buff', {}, m); this.vfx.ring(m.position, 0.4, 1.1, 0x5a9cff, 0.6); this.callout(m, 'Infinity is back', 'react'); return this.wait(0.25); }
+    if (e.sting) { // Infinite Distance dispelled: all of it comes down on whoever did it (what it does to them, and gives him, are the next two events)
+      const tm = this.models.get(e.to?.[0]); if (!tm) return;
+      const b = this.chest(tm); this.sfx('slam', {}, tm); this.shake(0.3); this.callout(m, 'Infinite Distance', 'react');
+      flung(P, at.clone().addScaledVector(b.clone().sub(at).setY(0).normalize(), 0.6), b, { life: 0.42, n: 34, wide: 0.7 });
+      await this.wait(0.36);
+      this.vfx.ring(tm.position, 1.6, 0.3, 0x5a9cff, 0.4); this.vfx.burst(b, 40, { col: [0xffffff, 0x9cc4ff, 0x3f86ff, 0x1a2a6a], speed: 5, g: 5, life: 0.7, size: 0.09 });
+      return this.wait(0.12);
+    }
     // slid off him on to somebody else, or let go of again and flying back where it came from (his class: data/infinity.js)
     if (e.slide || e.hurl) {
       const L = (e.to || []).map((id) => this.models.get(id)).filter(Boolean); if (!L.length) return;

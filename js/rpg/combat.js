@@ -993,7 +993,7 @@ export class Battle {
     if (ab.worship) { const w = this.worshipWhy(u, ab, id); if (w) return w; } // a prayer or chant: its MP by how long it gathers
     else if ((ab.mp || 0) > u.mp) return 'Not enough MP';
     if ((ab.sp || 0) > u.sp) return 'Not enough SP';
-    if (ab.cdAfter && this.tkDom?.uid === u.uid) return `Up now: ready again ${ab.cd} rounds after it ends`; // (Wonderland: rpg/trickery.js)
+    if (ab.cdAfter && (ab.hard ? this.has(u, 'infall') : this.tkDom?.uid === u.uid)) return `Up now: ready again ${ab.cd} rounds after it ends`; // (Wonderland: rpg/trickery.js; Infinite Distance: rpg/infinity.js)
     if (u.cds[id] > 0) return `Ready in ${u.cds[id]} ${ab.cdRounds ? 'round' : 'turn'}${ab.cdRounds && u.cds[id] === 1 ? '' : 's'}`;
     if (ab.uses && (u.uses[id] || 0) >= ab.uses) return 'Already used';
     if (ab.superFamily && Object.keys(u.uses).some(k=>u.uses[k]>0 && ABILITIES[k]?.superFamily===ab.superFamily)) return 'Already used';
@@ -1433,6 +1433,7 @@ export class Battle {
       t.statuses = t.statuses.filter((st) => this.undispelled(st) || st.id === 'infinity');
       if (t.statuses.length < n) this.emit({ type: 'text', text: `${t.name}'s spells and blessings are torn away.` });
       this.infTorn(t, u); // (Gojo's Infinity with them, for a while: rpg/infinity.js)
+      if (!u.alive) return; // (that was the end of them: Infinite Distance)
     }
     const hits = MK.FIRE.has(id) ? MK.hull(this,u).hits : ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (this.burstOf(u, t, ab, id)?.burst || ab.hits || 1);
     const physical = ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat);
@@ -1615,6 +1616,7 @@ export class Battle {
     }
     if (physical && this.taParries(u, t, ab, id)) return null; // Albedo's Parry and Parry Missile (rpg/tombarts.js)
     if (o.first && ab.kn && this.knFirst(u, t, ab, r.crit)) r.dmg = r.again(); // a buff it takes off them goes before the damage is worked out (rpg/knacks.js)
+    if (!u.alive) return null; // (and that was the end of the one who took it: Infinite Distance, rpg/infinity.js)
     let dmg = r.dmg * (o.scale || 1);
     // World Savior (data/canon_items.js): stronger for every blow it has ever landed, in either hand (an off-hand blow
     // is the off hand's weapon); its Last Blow, once a battle, puts all of it into one (the owner's
@@ -1764,6 +1766,7 @@ export class Battle {
   forecast(u, t, id, fx = u.x, fz = u.z) {
     return this.knBared(u, t, ABILITIES[id], (off) => {
       const f = this.forecastAs(u, t, id, fx, fz);
+      if (off.some((s) => s.id === 'infinity') && this.has(t, 'infall') && f?.notes) f.notes.unshift('Infinite Distance: dispelling it hurts you badly and heals them');
       if (off.length && f?.notes) f.notes.unshift(off.length === 1 ? `Takes ${STATUS_NAMES[off[0].id] || 'a buff'} off them first` : 'Takes every buff off them first');
       return f;
     });
@@ -2348,6 +2351,7 @@ export class Battle {
     const fresh = this.isOpen(t); // (its own turn: or one of the turns open together, openTogether)
     if (ex) { ex.turns = Math.max(ex.turns, turns); ex.value = Math.max(ex.value || 0, value || 0); ex.src = src.uid; if (fresh) ex.fresh = true; if (held) ex.held = true; }
     else t.statuses.push({ id, turns, value, src: src.uid, fresh, ...(held ? { held: true } : {}) });
+    if (id === 'infall') this.stat(t, id).over = (this.round || 1) + turns; // (counted in rounds: rpg/infinity.js infSync)
     this.emit({ type: 'status', uid: t.uid, status: id, text: `${t.name}: ${STATUS_NAMES[id] || id}.` });
     if (t.worship && BREAKS.has(id)) this.worshipShaken(t, id); // a prayer or chant broken (rpg/worship.js)
     this.knStatus(src, t, id);

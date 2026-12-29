@@ -803,6 +803,7 @@ export class UI {
         ${d.maxMp ? `<div class="bar mp"><i style="width:${pct(c.mp, d.maxMp)}"></i><span>${Math.round(c.mp)}/${d.maxMp}</span></div>` : ''}
         <div class="bar sp"><i style="width:${pct(c.sp, d.maxSp)}"></i><span>${Math.round(c.sp)}/${d.maxSp}</span></div>
         ${party.map((p) => { const pd = CH.derived(p); return `<div class="mini"><span>${esc(p.name.split(' ')[0])}</span>${sunOf(p) ? `<b class="sunmini" title="${esc(p.name)} is weakened by the sun: −15% damage and defence">${SUN_SVG}</b>` : ''}<div class="bar hp thin"><i style="width:${pct(p.hp, pd.maxHp)}"></i></div></div>`; }).join('')}
+        ${this.hudMates()}
         <div class="coin">${fmtCoins(S.coin)}</div>
         ${party.concat([c]).some((p) => p.pendingLevels) ? '<div class="lvlup">Level up available — open Character (C)</div>' : ''}
         ${bounty.length ? `<div class="wanted">Wanted: ${bounty.map(([p, v]) => `${esc(PLACES[p]?.name || REGIONS[p]?.name || p)} ${fmtCoins(v)}`).join(', ')}</div>` : ''}
@@ -819,6 +820,12 @@ export class UI {
       </div>
       ${g.input.touch ? '' : '<button class="hudbtn" data-menu>Menu (Tab)</button>'}`;
     const mb = this.hud.querySelector('[data-menu]'); if (mb) mb.onclick = () => this.openMenu();
+  }
+  // The other players of your party, and who is with them, under your own (game/coopparty.js mates)
+  hudMates() {
+    const C = this.g.coop;
+    if (!C?.online || !C.party.p) return '';
+    return C.party.mates().map((m) => `<div class="hmates">${m.chars.map((x) => `<div class="mini${x.id === 'player' ? ' plr' : ''}" title="${esc(x.id === 'player' ? `${x.name}: ${m.name}'s character` : `${x.name}, with ${m.name}`)}"><span>${esc(x.name.split(' ')[0])}</span><div class="bar hp thin"><i style="width:${pct(x.hp, x.max)}"></i></div></div>`).join('')}</div>`).join('');
   }
   // A vampire under the sun (data/races.js sunWeak; rpg/character.js derived): 'weak' while it cuts their damage and
   // defence, 'hooded' when a hood is all that keeps it off, null otherwise (no weakness, a Daywalker, shade or night).
@@ -2035,17 +2042,10 @@ export class UI {
     const g = this.g, S = g.S;
     const ids = ['player', ...S.party];
     const C = g.coop, group = C?.online && C.party.p;
-    const roster = group ? group.members.map(m => {
-      const mine = m.key === C.meKey;
-      const name = mine ? S.player.name : C.person(m.key)?.char?.name;
-      const label = name && name !== m.name ? name + ' (' + m.name + ')' : m.name;
-      return `<div class="pcard"><b>${esc(label)}</b> <small>${mine ? 'You · ' : ''}${m.key === group.leader ? 'Leader' : 'Member'}</small></div>`;
-    }).join('') : '';
-    const online = C?.online ? `<h3>Online party${group ? ' (' + group.members.length + ' players)' : ''}</h3>
-      <div class="partylist">${roster || '<p class="muted">You’re not in a player party.</p>'}</div>
-      <button class="btn small" data-online-party>Open co-op panel</button>` : '';
-    body.innerHTML = `${online}<h3>${C?.online ? 'Your character and companions' : 'Party'} (${ids.length}/${g.maxParty() + 1})</h3>${this.autoBtns('party', 'the party')}`;
-    this.bind(body, '[data-online-party]', () => this.openCoopPanel());
+    // in a party of players it is one list: you and yours, then each of the others and who is with them
+    const size = group ? C.party.size() : { n: ids.length, cap: g.maxParty() + 1 }, left = size.cap - size.n;
+    body.innerHTML = `<h3>${group ? 'Your party' : C?.online ? 'Your character and companions' : 'Party'} (${group ? `${size.n} of ${size.cap}` : `${size.n}/${size.cap}`})</h3>
+      ${group ? `<p class="muted pt-room">${group.members.length} players and those with them. ${left > 0 ? `Room for ${left} more.` : 'The party is full.'}</p>` : ''}${this.autoBtns('party', group ? 'you and your companions' : 'the party')}`;
     const list = el('div', 'partylist');
     // Rimuru and Frieren, once they travel with you for good, can join your guild or lair (Game.guestJoin)
     const homes = [S.guild && 'guild', LR.holds(S) && 'lair'].filter(Boolean);
@@ -2067,16 +2067,34 @@ export class UI {
     list.innerHTML = ids.map((id) => {
       const c = id === 'player' ? S.player : S.companions[id];
       const d = CH.derived(c);
-      const tags = id === 'player' ? '' : `${c.waitAt ? `<em>${icon('clock')} waiting at ${esc(c.waitAt.place)}</em>` : ''}${S.hires[id] ? `<em>${icon('coin')} ${fmtCoins(S.hires[id].wage)}/day</em>` : ''}${S.npcs[id]?.romance ? `<em class="rom">${icon('heart')} ${esc(ROMANCE_STAGE[S.npcs[id].romance])}</em>` : ''}`;
+      const tags = id === 'player' ? (group ? `<em>${icon('users')} you${C.party.leader ? ', leading the party' : ''}</em>` : '') : `${c.waitAt ? `<em>${icon('clock')} waiting at ${esc(c.waitAt.place)}</em>` : ''}${S.hires[id] ? `<em>${icon('coin')} ${fmtCoins(S.hires[id].wage)}/day</em>` : ''}${S.npcs[id]?.romance ? `<em class="rom">${icon('heart')} ${esc(ROMANCE_STAGE[S.npcs[id].romance])}</em>` : ''}`;
       return `<div class="pmem" data-pmem="${id}"><span class="pface"><canvas></canvas><b>${esc((c.name || '?')[0])}</b></span>
         <div class="pm-main"><b>${esc(c.name)}</b> <small>${esc(RACES[c.race].name)} · ${esc(CH.buildLabel(c))} · Lv ${CH.totalLevel(c)}${c.pendingLevels ? ' · <span class="hl">★ level up</span>' : ''}</small>
           <div class="bar hp"><i style="width:${pct(c.hp, d.maxHp)}"></i><span>${Math.round(c.hp)}/${d.maxHp}</span></div>${tags ? `<div class="patt">${tags}</div>` : ''}</div>
         <div class="pm-acts">${id === 'player' ? (g.dressable(c) ? '<button class="btn mini" data-aeone="player">Auto-equip</button>' : '') : `<button class="btn mini" data-view="${id}">${icon('user')} Character</button><button class="btn mini" data-eq="${id}">${icon('bag')} Equipment</button>${g.dressable(c) ? `<button class="btn mini" data-aeone="${id}">Auto-equip</button>` : ''}
           <button class="btn mini tog ${c.tactic === 'manual' ? 'on' : ''}" data-tac="${id}" title="In battle">${icon('sword')} ${c.tactic === 'manual' ? 'You command' : 'Acts alone'}</button><button class="btn mini" data-more="${id}">More…</button>`}</div></div>`;
     }).join('');
+    // the other players of your party, and those with them: how they are, as their own games say (they are theirs to look after)
+    const mates = group ? C.party.mates() : [];
+    list.insertAdjacentHTML('beforeend', mates.map((m) => m.chars.map((x, i) => {
+      const c = x.c, plr = x.id === 'player', what = c ? `${c.monster ? 'Monster' : `${esc(RACES[c.race]?.name || '')} · ${esc(CH.buildLabel(c))}`} · ` : '';
+      return `<div class="pmem mate${plr ? ' plr' : ''}" data-mate="${esc(m.key)}|${i}"><span class="pface"><canvas></canvas><b>${esc((x.name || '?')[0])}</b></span>
+        <div class="pm-main"><b>${esc(x.name)}</b> <small>${what}Lv ${x.lvl}</small>
+          <div class="bar hp"><i style="width:${pct(x.hp, x.max)}"></i><span>${x.hp}/${x.max}</span></div>
+          <div class="patt"><em>${icon('users')} ${plr ? `${esc(m.name)}${m.leader ? ', leading the party' : ''}${m.mode === 'battle' ? ' · in a fight' : ''}` : `with ${esc(m.chars[0].name)}`}</em></div></div>
+        <div class="pm-acts">${plr ? `<button class="btn mini" data-matelook="${esc(m.key)}">${icon('user')} Look at them</button>` : ''}</div></div>`;
+    }).join('')).join(''));
     body.appendChild(list);
+    if (C?.online) {
+      if (!group) body.appendChild(el('p', 'muted', 'You are not in a party with another player. Walk up to one and press E (or tap them) to invite them, or to ask to join theirs.'));
+      const row = el('div', 'row', '<button class="btn small" data-online-party>Open co-op panel</button>');
+      body.appendChild(row);
+      this.bind(row, '[data-online-party]', () => this.openCoopPanel());
+      this.bind(list, '[data-matelook]', (d) => this.coopInspect(d.matelook));
+    }
     let fk = 0;
     list.querySelectorAll('[data-pmem]').forEach((t) => { const id = t.dataset.pmem, c = id === 'player' ? S.player : S.companions[id], cv = t.querySelector('canvas'); if (fk++ < 8 && addFace(cv, () => modelForChar(c), id + ':' + (c.preset || '') + ':' + !!CH.heianForm(c))) t.classList.add('lit'); else cv.remove(); });
+    list.querySelectorAll('[data-mate]').forEach((t) => { const [k, i] = t.dataset.mate.split('|'), c = mates.find((m) => m.key === k)?.chars[+i]?.c, cv = t.querySelector('canvas'); if (c && fk++ < 10 && addFace(cv, () => modelForChar(c), k + ':' + i)) t.classList.add('lit'); else cv.remove(); });
     const acts = (root, done = () => {}) => {
       this.bind(root, '[data-dis]', (d) => { done(); g.dismiss(d.dis); if (S.npcs[d.dis]?.guildNPC && S.made?.[d.dis]?.job === 'fighter') S.made[d.dis].job = null; this.sel = 'player'; this.renderTab(); });
       this.bind(root, '[data-wait]', (d) => { done(); g.companionWait(d.wait, 'here'); this.renderTab(); });

@@ -182,6 +182,10 @@ was dropped for this.)
   - A player in another's guild or lair counts as having one (you plus 4).
   - Each party member gets full XP (no splitting), as now. In battle each player controls their own character and
     their own NPCs; the leader cannot control another player's character.
+  - **What each player sees of it** (#475): the Party page is one list, "Your party (4 of 4)": you, your companions,
+    then each other player (who leads, whose account) and those with them, with their looks, level and health; the top
+    left of the screen has them under your own. Each game sends how its own are once a second at most, when it changed
+    (`Coop.vitals`, on the avatars), and the leader's `p.state` says how many the party can hold.
   - **As built** (`js/game/coopparty.js`): invite or ask from the player menu (an ask goes to the party's leader);
     the answer is a bar at the top of the screen, and an invitation lapses after a minute. A player takes one place
     under the leader's room (Game.maxParty); their companions come while there is room, and the rest wait at their
@@ -706,6 +710,26 @@ Other worlds tab; it was taken out at the owner's word, since players trade with
   pay fame, your last twelve bouts (yours, and those others fought against your defence), and the top thirty, with
   house teams marked (and how many times each has been beaten). Outside the top thirty, your own row is shown under
   it.
+- **A four of two players' characters** (#475; `js/game/pgmates.js`, `tests/ladder_together.test.mjs`). In a party of
+  players, the picker (defence and attack) also lists the other players and the companions in their party, as their own
+  games say they are (`pg.ask`, `pg.team`), and one button picks the whole party when it is four. Four is still the
+  most. A friend's character is the key `@<player's key>~player` or `@<key>~<companion's id>`, kept in `S.pgDef` and
+  `S.pgAtk` with the others; it drops out when that player is no longer in the party.
+  - **Their player is asked each time** (`pg.call`, half a minute, by a bar on their screen) and their game answers
+    with copies as they are now (`pg.yes`, or `pg.no` with why; `pg.off` lets them go when nothing comes of it). The
+    house teams that hold someone from either player's service are left out of the match (`with`, both lists together).
+  - **A defence** stands under both names ("Dada and Mihe"), on the row and rating of the one who put it up, and stays
+    up while either is away. The friend can put up a defence of their own as well, with the same characters.
+  - **Fought by hand**, the bout is shared as any party battle is (`CoopBattle.beginBout`; why `bout`): one engine on
+    every game, each player moving their own, turns that come back to back taken together, two idle minutes or a
+    dropped line played by Auto. The friend is brought to the arena's sand (from within 60 m, or from the Tomb, a road
+    or an estate, they stay where they are) and is at the arena afterward. No Skip, as in any shared fight. An end at
+    the bell is the finder's game's to call and goes to the others as the end of a battle does (`gotFinal`). *Just the
+    result* goes to the friend as `pg.res`.
+  - **Who gets what:** the bout is the finder's: their rating, one of their day's bouts. The friend's own game pays
+    the friend the same fame and marks, as one of *their* day's fifteen paid fights; when those are used up, a
+    friend's bout pays them nothing (`LadderMates.fought`, once a bout). Each game keeps what its own characters
+    learned (`learned`).
 - **Not signed in, or the save program can't be reached:** the tab says why, and the arena's own card of three bouts
   (easy, even, hard) is shown under it, so fame and marks can still be earned there.
 - A defence holding something this version of the game doesn't know (it was entered from a newer version): the bout

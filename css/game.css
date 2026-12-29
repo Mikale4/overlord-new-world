@@ -135,6 +135,8 @@ td.num small { margin-left: 3px; }
 .mini { display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--muted); }
 .mini span { width: 54px; overflow: hidden; white-space: nowrap; }
 .mini .bar { flex: 1; }
+.hmates { margin-top: 3px; padding-top: 2px; border-top: 1px solid rgba(226,191,110,0.22); }
+.hmates .mini.plr span { color: #ffe9bf; }
 .hudbtn { pointer-events: auto; position: absolute; right: 12px; bottom: 12px; font: inherit; background: rgba(20,16,12,0.8); color: var(--gold2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
 .bar { position: relative; height: 14px; background: rgba(0,0,0,0.55); border-radius: 4px; overflow: hidden; margin: 3px 0; }
 .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #888; transition: width 0.2s; }
@@ -1051,6 +1053,9 @@ table.pgtop tr.ok td { color: var(--good, #9fd89f); }
 .pg-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; margin: 6px 0 10px; }
 .pg-who { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left; padding: 6px 8px; border-radius: 10px; border: 1px solid #3d3226; background: rgba(0,0,0,0.22); color: var(--text); font: inherit; cursor: pointer; }
 .pg-who .pg-av { grid-row: 1 / 3; }
+.pg-whose { margin: 6px 0 0; font-size: 12.5px; color: #ffe9bf; }
+.pg-pick.mates .pg-who { border-color: rgba(120,170,230,0.35); }
+.pg-side { margin: 6px 0; padding: 6px 9px; border-radius: 8px; border: 1px solid rgba(120,170,230,0.35); background: rgba(120,170,230,0.08); font-size: 12.5px; }
 .pg-who b { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg-who small { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg-who.on { border-color: var(--gold); background: rgba(216,180,106,0.12); }

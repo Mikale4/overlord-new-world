@@ -2636,7 +2636,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     see their four with big moving portraits. Then **choose your four** to attack with (the game remembers the last
     four, and the picker stays on screen). **Fight** it as any fight of yours: your four are yours to move by hand,
     or switch Auto on (and off again) whenever you like, and Skip to the end once the bout is still going in round 30; their defence fights
-    on Auto. Or take **Just the result**, both sides on Auto. No items and no fleeing either way, and the bell and the
+    on Auto. Or take **Just the result**, both sides on Auto. **In a party of players, a four can hold both players'
+    characters** (#475; `js/game/pgmates.js`), for the defence and to attack with: the other players and the companions
+    in their party are in the picker, their player is asked first, and a bout fought by hand is fought side by side,
+    each moving their own. The rating is that of the one who found the bout; both are paid. No items and no fleeing either way, and the bell and the
     judges' decision as in any bout. Ratings work as in chess:
     everyone starts at 1000, and beating a side rated above you gains more. **Tiers by rating** (this game's own
     lines): Copper under 1,100, Iron 1,100, Silver 1,200, Gold 1,300, Platinum 1,400, Mithril 1,500, Orichalcum 1,600
@@ -2913,7 +2916,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     abroad or back, members within 40 m can choose Follow or Stay, with a word in their journal (not into the
     Tomb, onto the long road or onto someone's land: they are told where the leader went instead). Anyone can leave
     whenever they like; the leader can let a member go. If the leader leaves or drops out of the world, the next member
-    leads. The co-op panel shows your party.
+    leads. The Party page shows the whole of it in one list, "Your party (4 of 4)": you and your companions, then each
+    other player and those with them, with their looks, level, health and whose they are. The same people are under
+    your own companions at the top left of the screen, with their health (#475).
   - **Fighting together** (`js/game/coopbattle.js`). When any party member starts a fight, every teammate receives an automatic invitation.
     Available players have 20 seconds to join or decline, including in the Proving Ground and NPC duels, but not in a mentor's one-on-one test.
     The fight starts after all replies or 22 seconds. Only players who accept travel to the fight.

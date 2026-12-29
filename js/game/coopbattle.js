@@ -158,7 +158,7 @@ export class CoopBattle {
       }
     }
     if (cb && cb.owner === this.me && this.view.b === B && B.state === 'active' &&
-        this.decider(B)?.controlled && !this.view.playing && (!this.view.busy || this.view.clashOpen) && !this.q.length) {
+        !this.view.over && this.decider(B)?.controlled && !this.view.playing && (!this.view.busy || this.view.clashOpen) && !this.q.length) {
       const now1 = this.decider(B);
       // Clients animate at different speeds. Sequence a request only once we
       // have reached the same decision, never behind an unrelated actor.
@@ -344,6 +344,20 @@ export class CoopBattle {
     this.C.send(J.key, { k: 'b.start', bid: b.coop.bid, n: 0, snap: this.pack(b), players, owner: this.me, why: 'pvp' });
     this.inviteWatchers(b.coop);
   }
+  // (the one who found it, Game.spectateBout) a bout of the Ranked Ladder fought by a four of several players'
+  // characters (game/pgmates.js): shared with the friends who said yes, each commanding their own. o: { id: the call
+  // they answered, keys: theirs, foe }. The bell and the judges are the same on every game; nobody has a potion in it.
+  beginBout(b, o) {
+    const players = [this.me, ...o.keys], W = b.meta.spectate;
+    b.shared = true;
+    b.invs = Object.fromEntries(players.map((k) => [k, k === this.me ? b.inv : []]));
+    for (const u of b.units) if (u.side === 'ally' && !players.includes(u.owner)) u.owner = this.me;
+    b.coop = { bid: this.me + ':' + Date.now().toString(36), owner: this.me, players, n: 0, taken: new Set(), auto: new Set(), watchers: [] };
+    W.side = o.keys.map((k) => this.C.nameOf(k)).join(' and ');
+    this.reset(b);
+    const snap = this.pack(b), bout = { nameA: W.nameA, nameB: W.nameB, note: W.note, arena: b.meta.arena || null, foe: o.foe };
+    for (const key of o.keys) this.C.send(key, { k: 'b.start', bid: b.coop.bid, n: 0, snap, players, owner: this.me, why: 'bout', invite: o.id, bout });
+  }
   inviteWatchers({players, owner, bid}) {
     for (const {key} of this.C.party.others()) {
       if (!players.includes(key)) this.C.send(key, {k:'b.partyWatch', owner, bid});
@@ -359,9 +373,9 @@ export class CoopBattle {
       return;
     }
     let trip;
-    if (m.why === 'party') {
+    if (m.why === 'party' || m.why === 'bout') { // (bout: a Ranked bout you said yes to, game/pgmates.js)
       trip = this.trip;
-      if (!trip || trip.from !== from || trip.id !== m.invite || g.mode !== 'rally' || !this.C.party.inParty(from)) {
+      if (!trip || trip.from !== from || trip.id !== m.invite || !!trip.bout !== (m.why === 'bout') || g.mode !== 'rally' || !this.C.party.inParty(from)) {
         this.C.send(from, {k:'b.bye', bid:m.bid}); return;
       }
       this.releaseTrip();
@@ -381,6 +395,7 @@ export class CoopBattle {
     if (m.watch && m.bout) { b.meta.spectate = { note: 'a bout on the Ranked Ladder', ...m.bout, bell: true, from: null, play: false }; g.seatAtBout(b, this.watchFrom); }
     // (any other fight, watched from the Ranked Ladder's page: back to the page when it ends or you leave)
     else if (m.watch && this.watchFrom) { const id = this.watchFrom; b.onEnd = () => { if (g.mode === 'explore' && !g.ui.modal) g.ui.openArena(id, null, 'ranked'); }; }
+    else if (m.why === 'bout') g.pg.mates.enter(b, from, m);
     this.watchFrom = null;
     this.reset(b);
     this.applied = m.n || 0;
@@ -402,6 +417,7 @@ export class CoopBattle {
     b.meta = old.meta;
     b.log = old.log;
     b.startBag = old.startBag;
+    b.onEnd = old.onEnd; // (what a Ranked bout does when it is over: game/pgmates.js enter)
     for (const u of b.units) { const o = old.units.find((v) => v.uid === u.uid); if (o?.startRef) u.startRef = o.startRef; }
     this.reset(b);
     this.applied = m.n || 0;
@@ -665,8 +681,10 @@ export class CoopBattle {
     const cb = b?.coop;
     if (!cb) return;
     if (cb.owner !== this.me) { this.C.send(cb.owner, { k: 'b.bye', bid: cb.bid }); return; }
-    const next = cb.players.find((k) => k !== this.me && !b.gone?.includes(k) && this.C.person(k));
-    for (const k of [...cb.players, ...cb.watchers]) if (k !== this.me) this.C.send(k, { k: 'b.owner', bid: cb.bid, next, watchers: cb.watchers });
+    // (a bout that ended at the bell: the players in it have its result already, confirmEnd; only those watching are told)
+    const over = this.lastFinal?.msg.bid === cb.bid;
+    const next = over ? null : cb.players.find((k) => k !== this.me && !b.gone?.includes(k) && this.C.person(k));
+    for (const k of over ? cb.watchers : [...cb.players, ...cb.watchers]) if (k !== this.me) this.C.send(k, { k: 'b.owner', bid: cb.bid, next, watchers: cb.watchers });
   }
   // (everyone else in it) the owner has left the fight: the one they named takes the sequence on, or, with nobody
   // named, the fight is over for everyone still watching it
@@ -732,7 +750,8 @@ export class CoopBattle {
     const b=this.g.battle;
     if (!b?.coop || b.coop.owner!==from || b.coop.bid!==m.bid || b.coop.watch ||
         b.meta?.coopPvp || this.view.over || this.final || this.view.b!==b ||
-        !['victory','defeat','fled'].includes(m.snap?.f?.state)) return;
+        // (a bout can end at the bell with both sides on their feet: then the battle itself is not over)
+        !['victory','defeat','fled',...(b.meta?.spectate ? ['active'] : [])].includes(m.snap?.f?.state)) return;
     this.final={m,deadline:performance.now()+6000};
     if (this.awaitingFinal) this.view.finish();
   }
@@ -743,6 +762,7 @@ export class CoopBattle {
     result.meta=b.meta;
     result.log=b.log;
     result.startBag=b.startBag;
+    result.onEnd=b.onEnd;
     const starts=new Map(b.units.map(u=>[u.uid,u.startRef]));
     for (const u of result.units) if (starts.has(u.uid)) u.startRef=starts.get(u.uid);
     this.awaitingFinal=null;

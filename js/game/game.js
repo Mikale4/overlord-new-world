@@ -3265,7 +3265,7 @@ export class Game {
     // bout of theirs)
     this.clearFloor(b, Infinity, new Set(), true, !!b.meta?.arena);
     this.ui.hideHUD();
-    if (!b.coop?.watch) this.S.stats.battles++;
+    if (!b.coop?.watch && !b.meta?.spectate) this.S.stats.battles++; // (a Ranked bout is fought by copies, and counts as none of yours)
     this.battleView.start(b, { resume: true });
   }
   endBattle(battle) {
@@ -6347,6 +6347,7 @@ export class Game {
     this.input.clearMove();
     this.clearFloor(battle, mid.y, new Set([...a, ...b].map((u) => u.ent).filter(Boolean)), !o.mid || !!o.practice, here && !!seat);
     this.ui.hideHUD();
+    if (o.mates) this.coop.battle.beginBout(battle, o.mates); // (friends' characters among your four: they fight it with you, game/pgmates.js)
     this.battleView.start(battle, o.battle ? { resume: true } : {});
     // the camera starts from your side of the floor
     if (seat) this.battleView.camYaw = this.battleView.camYawT = Math.atan2(seat.x - mid.x, seat.z - mid.z);

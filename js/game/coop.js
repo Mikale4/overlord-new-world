@@ -41,6 +41,7 @@ import { fitGel } from './gelfit.js';
 import { SEAT as HR_SEAT, scaleOf as horseScale } from '../rpg/horses.js';
 import { keyFor } from './account.js';
 import { ownedFlags } from '../rpg/owned.js';
+import * as CH from '../rpg/character.js';
 import { CoopParty } from './coopparty.js';
 import { CoopBattle } from './coopbattle.js';
 import { CoopDeath } from './coopdeath.js';
@@ -795,6 +796,14 @@ export class Coop {
     if (g.city) return 'city:' + g.city.region;
     return 'world';
   }
+  sigOf(c) { return charSig(c); }
+  // How you and the companions with you are, for the players of your party to see (the HUD and the Party page): worked
+  // out once a second at most, sent when it changed. [[id ('player' for you), level, HP, most HP], ...]
+  vitals(now = performance.now()) {
+    if (this.vit && now - this.vit.t < 1000) return this.vit;
+    const S = this.g.S, all = [S.player, ...this.party.activeComps().map((id) => S.companions[id])];
+    return (this.vit = { t: now, v: all.map((c) => [c === S.player ? 'player' : c.id, CH.totalLevel(c), Math.max(0, Math.round(c.hp)), CH.derived(c).maxHp]), chars: all });
+  }
   myAvatar(withChar) {
     const g = this.g, P = g.player, p = P.body.pos, S = g.S;
     const a = { k: this.meKey, n: this.meName, m: this.mapId(), x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +P.yaw.toFixed(2), s: P.state, mode: g.mode };
@@ -816,6 +825,15 @@ export class Coop {
       if (withChar || sigs[key] !== fs) { f.c = JSON.parse(fs); sigs[key] = fs; }
       a.f.push(f);
     }
+    // and, in a party of players, how all of you are; how each companion looks goes with it when that changed
+    if (this.party.p) {
+      const V = this.vitals(), vs = JSON.stringify(V.v);
+      if (withChar || vs !== this.lastVit) { a.v = V.v; this.lastVit = vs; }
+      for (const c of V.chars.slice(1)) {
+        const key = 'v:' + c.id, fs = JSON.stringify(charSig(c));
+        if (withChar || sigs[key] !== fs) { (a.vc ||= {})[c.id] = JSON.parse(fs); sigs[key] = fs; }
+      }
+    } else this.lastVit = null;
     this.party.tag(a);
     for (const fn of this.tags || []) fn(a);
     return a;
@@ -834,6 +852,8 @@ export class Coop {
     if (!R) { R = { pid, fol: new Map() }; this.players.set(pid, R); queueMicrotask(() => this.g.ui?.coopChanged?.()); } // (the count on the bar)
     R.key = a.k; R.name = clean(a.n, 20); R.av = a;
     if (a.c) R.char = a.c;
+    if (Array.isArray(a.v)) R.vit = a.v;
+    if (a.vc) Object.assign(R.vc ||= {}, a.vc);
     for (const f of a.f || []) {
       let F = R.fol.get(f.id);
       if (!F) { F = {}; R.fol.set(f.id, F); }

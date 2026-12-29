@@ -16,7 +16,8 @@ const ASK_FOR = 60000; // an invitation not answered in a minute lapses
 export class CoopParty {
   constructor(g, C) {
     this.g = g; this.C = C;
-    this.p = null; // { id, leader, members: [{ key, name, comps }] }: comps, how many companions each may bring
+    this.p = null; // { id, leader, members: [{ key, name, comps }], free, cap }: comps, how many companions each may
+    // bring (the leader's own: how many are with them); free, places left; cap, how many the party can be in all
     this.asked = new Map(); // key -> when you invited them or asked to join them (the answer is only taken then)
     C.on('p.invite', (from, m) => this.gotInvite(from, m, 'invite'));
     C.on('p.ask', (from, m) => this.gotInvite(from, m, 'ask'));
@@ -50,6 +51,24 @@ export class CoopParty {
   room() {
     const g = this.g, cap = g.maxParty() + this.taken(); // (maxParty already counts the players off: added back)
     return cap - this.activeComps().length - this.taken();
+  }
+
+  // How many are in the party, and how many it can hold: { n, cap } (everyone counted, players and companions).
+  size() {
+    const cap = this.leader ? this.cap() : this.p?.cap || 0, free = this.leader ? Math.max(0, this.room()) : this.free();
+    return { n: Math.max(0, cap - free), cap };
+  }
+  cap() { return this.g.maxParty() + this.taken() + 1; }
+  // The party as its other members' games are told it.
+  told() { return { ...this.p, members: this.p.members.map((m) => (m.key === this.me ? { ...m, comps: this.activeComps().length } : m)), free: Math.max(0, this.room()), cap: this.cap() }; }
+  // The others in your party, as the HUD and the Party page show them: each player, then the companions with them.
+  // [{ key, name, leader, chars: [{ id, c: how they look (or null), name, lvl, hp, max }] }]
+  mates() {
+    return this.others().map((m) => {
+      const R = this.C.person(m.key), look = (id) => (id === 'player' ? R?.char : R?.vc?.[id]) || null;
+      const chars = (R?.vit || [['player', R?.char?.lvl || 0, 1, 1]]).map(([id, lvl, hp, max]) => ({ id, c: look(id), name: look(id)?.name || (id === 'player' ? m.name : 'A companion'), lvl, hp, max }));
+      return { key: m.key, name: m.name, leader: this.p.leader === m.key, mode: R?.av?.mode || '', chars };
+    });
   }
 
   // ------------------------------------------------------------------ asking
@@ -122,7 +141,7 @@ export class CoopParty {
     if (!this.leader) return;
     if (this.p.members.length < 2) { this.p = null; this.changed(); return; }
     this.toldRoom = this.room();
-    for (const m of this.others()) this.C.send(m.key, { k: 'p.state', p: { ...this.p, free: Math.max(0, this.toldRoom) } });
+    for (const m of this.others()) this.C.send(m.key, { k: 'p.state', p: this.told() });
     this.changed();
   }
   // (the leader) a member's companions with them changed (they hired someone, sent one away): room for as many as
@@ -132,7 +151,7 @@ export class CoopParty {
     const mem = this.p.members.find((x) => x.key === from);
     if (!mem) return;
     const n = Math.max(0, Math.min(m.n | 0, mem.comps + Math.max(0, this.room())));
-    if (n === mem.comps) { if ((m.n | 0) > n) this.C.send(from, { k: 'p.state', p: { ...this.p, free: Math.max(0, this.room()) } }); return; }
+    if (n === mem.comps) { if ((m.n | 0) > n) this.C.send(from, { k: 'p.state', p: this.told() }); return; }
     mem.comps = n;
     this.tell();
   }
@@ -151,7 +170,7 @@ export class CoopParty {
       if (!t || Date.now() - t > ASK_FOR * 1.5) return;
       this.asked.delete(from);
     }
-    this.p = { id: String(p.id), leader: String(p.leader), free: Math.max(0, p.free | 0), members: p.members.map((x) => ({ key: String(x.key), name: String(x.name || '').slice(0, 20), comps: Math.max(0, x.comps | 0) })) };
+    this.p = { id: String(p.id), leader: String(p.leader), free: Math.max(0, p.free | 0), cap: Math.max(0, p.cap | 0), members: p.members.map((x) => ({ key: String(x.key), name: String(x.name || '').slice(0, 20), comps: Math.max(0, x.comps | 0) })) };
     if (fresh) this.g.journal(`You join ${this.C.nameOf(from)}'s party.`, true);
     else if (handing && this.p.leader === this.me && p.leader !== from) this.g.journal(`${this.C.nameOf(from)} left the party: you lead it now.`, true);
     this.changed();
@@ -243,6 +262,8 @@ export class CoopParty {
     if (!this.p || this.p.leader !== from || m.pid !== this.p.id) return;
     const g = this.g, p = g.player.body.pos, here = this.C.mapId();
     const name = this.C.nameOf(from);
+    // (there already: back from a Ranked bout fought together, both of you stand at the arena again)
+    if (here === m.m && Math.hypot(p.x - m.x, p.z - m.z) < 30) return;
     // only those who were with the leader: on the map they left, near where they stood
     if (here !== m.from?.m || Math.hypot(p.x - m.from.x, p.z - m.from.z) > FOLLOW_NEAR) { g.ui.toast(`${name} (your party's leader) went to ${m.place}.`, 4000); return; }
     if (g.mode !== 'explore' || g.ui.modalOpen?.()) return;

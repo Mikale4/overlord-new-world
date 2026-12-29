@@ -110,7 +110,8 @@ export function kitUnits(g, kit, key, side, ctx) {
     const u = c.monster ? g.monsterAlly(c) : unitFromChar(c, side, { controlled: false, ctx });
     u.side = side; u.controlled = false;
     if (c.monster && side !== 'ally') u.fz = -1;
-    u.uid = `${key}~${idOf(c)}`; u.owner = key;
+    // (c.own: another player's character lent to this side, game/pgmates.js; two players' own characters are both 'player')
+    u.uid = `${key}~${c.own ? `@${c.own}~` : ''}${idOf(c)}`; u.owner = c.own && side === 'ally' ? c.own : key;
     if (c.monster) u.ref = c;
     return u;
   });

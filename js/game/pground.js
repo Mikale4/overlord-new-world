@@ -42,6 +42,7 @@ import { ABILITIES } from '../data/abilities.js';
 import { absorb } from '../sim/rimuru.js';
 import { dayOf } from '../sim/time.js';
 import { LiveLadder } from './pglive.js';
+import { LadderMates, ownerOf } from './pgmates.js';
 import { houseKnown, houseStory, HOUSE_VER, houseRows, houseTeam, houseMonUnits, emptyFor, withIds } from './pghouse.js';
 
 export const PG_ARENA = 'erantel';
@@ -59,6 +60,7 @@ export function rankedFame(S, won) {
   F.n++;
   return { fame: paid ? (won ? RANKED_WIN.fame : RANKED_LOSS_FAME) : 0, left: Math.max(0, RANKED_FAME_BOUTS - F.n) };
 }
+// (a friend's bout pays nothing once the day's are used up: game/pgmates.js fought)
 // how many of today's ranked fights are still to pay fame (without counting one)
 export const fameLeft = (S) => Math.max(0, RANKED_FAME_BOUTS - (S.pgFame?.d === dayOf(S.t) ? S.pgFame.n : 0));
 export const PG_GAME = 'onw-pg-1';
@@ -109,8 +111,13 @@ export function pickChars(g, keys) {
   const R = rosterOf(g);
   return (keys || []).map((k) => R.find((c) => keyOf(g, c) === k)).filter(Boolean);
 }
-// The four you fight with: those you picked last (kept in the save, S.pgAtk), less any no longer yours.
-export const attackKeys = (g) => pickChars(g, g.S.pgAtk).map((c) => keyOf(g, c));
+// The keys that can still be picked: yours on your roster, and those of the players in your party (pgmates.js), in order.
+export function liveKeys(g, keys) {
+  const own = new Set(rosterOf(g).map((c) => keyOf(g, c))), M = g.pg?.mates;
+  return (keys || []).filter((k) => (ownerOf(k) ? !!M?.live(k) : own.has(k)));
+}
+// Who a list of keys is, yours and your friends' (a friend's as their game last showed them), in that order.
+export const charsOf = (g, keys) => (keys || []).map((k) => g.pg?.charOf(k)).filter(Boolean);
 // A side of a bout as battle units. A party a player entered: as entered. A house team (game/pghouse.js): built from
 // its id, as you face it in your world. Throws if a party holds something this version of the game doesn't know.
 // A house team as a bout's side faces it: in the world of side.with (the story's people in the service of the player
@@ -219,6 +226,8 @@ export class ProvingWorlds {
     this.auto = typeof window !== 'undefined'; // the house teams' bouts fought on their own as you play (not in the tests)
     this.listeners = new Set();
     this.live = new LiveLadder(this); // the matches being fought now, to watch (game/pglive.js)
+    this.home = PG_ARENA;
+    this.mates = new LadderMates(this); // fours with the characters of the players in your party (game/pgmates.js)
     if (this.auto) setInterval(() => this.tick(), WORK_TICK);
   }
   emit() { for (const f of this.listeners) { try { f(); } catch (e) { console.error(e); } } }
@@ -282,17 +291,38 @@ export class ProvingWorlds {
   stale() { const S = this.g.S, day = !!(S && this.st?.day !== undefined && this.st.day !== dayOf(S.t || 0)); return !this.busy && !this.why() && Date.now() - (this.asked || 0) > (day ? 3000 : 60000); }
   oops(msg) { this.err = msg; this.emit(); return Promise.resolve(null); }
 
+  // Someone by key: one of yours, or a friend's as their game last showed them.
+  charOf(k) { return ownerOf(k) ? this.mates.find(k) : pickChars(this.g, [k])[0] || null; }
+  // The four for a list of keys, as they go into a bout or onto the ladder: copies, the friends' as their own games sent
+  // them a moment ago (L: pgmates.js call).
+  kitOf(keys, L = null) { return { chars: keys.map((k) => (ownerOf(k) ? L?.chars.get(k) : partyKit([this.charOf(k)]).chars[0])) }; }
+  // What a ranked fight pays you today: its fame and marks (rankedFame counts it), or null when it is a friend's and
+  // the day's have all been paid.
+  payFor(won, friends = false) {
+    const S = this.g.S;
+    if (friends && !fameLeft(S)) return null;
+    return { ...rankedFame(S, won), marks: won ? RANKED_WIN.marks : 0 };
+  }
+  // The names of the friends whose characters are among keys: "Dada", "Dada and Ren".
+  friendsIn(keys) { const n = this.mates.owners(keys).map((k) => this.mates.nameOf(k)); return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0] || ''; }
+
   // ---------------------------------------------------------------------------------------------------- the ladder
-  // Put up your defence: the four you picked (keys, S.pgDef), as they are now, at full health.
+  // Put up your defence: the four you picked (keys, S.pgDef), as they are now, at full health. Any of a friend's among
+  // them: their player is asked first (pgmates.js).
   enter(keys = this.g.S.pgDef) {
-    const g = this.g, S = g.S, chars = pickChars(g, keys);
-    if (chars.length !== PG_TEAM) return this.oops(`Pick ${PG_TEAM} for your defence.`);
-    S.pgDef = chars.map((c) => keyOf(g, c));
-    return this.run('Putting up your defence…', async () => {
+    const g = this.g, S = g.S, four = liveKeys(g, keys);
+    if (four.length !== PG_TEAM || four.some((k) => !this.charOf(k))) return this.oops(`Pick ${PG_TEAM} for your defence.`);
+    const with2 = this.friendsIn(four);
+    return this.run(with2 ? `Asking ${with2}…` : 'Putting up your defence…', async () => {
+      const L = with2 ? await this.mates.call('def', four) : null;
+      const kit = this.kitOf(four, L), chars = kit.chars;
+      S.pgDef = four;
+      // the players' own characters give it its name: "Mihe and Rimuru Tempest"
+      const lead = [S.player.name, ...chars.filter((c) => c.own && c.isPlayer).map((c) => c.name)], name = lead.length > 1 ? `${lead.slice(0, -1).join(', ')} and ${lead.at(-1)}` : lead[0];
       // its level, for matching: the four's average
       const lvl = Math.max(1, Math.round(chars.reduce((t, c) => t + CH.totalLevel(c), 0) / chars.length));
       // with: the story's people in your service, so a house team that challenges your defence comes without them
-      const r = await this.req('POST', '/pg/enter', { name: S.player.name, lvl, kit: partyKit(chars), sum: partySum(chars), with: withIds(S), game: PG_GAME });
+      const r = await this.req('POST', '/pg/enter', { name: name.length <= 40 ? name : S.player.name, lvl, kit, sum: partySum(chars), with: [...new Set([...withIds(S), ...(L?.with || [])])], game: PG_GAME });
       g.journal(`You put up your defence on this world's Ranked Ladder: ${chars.map((c) => c.name).join(', ')}. ${S.coop ? 'The other players of this world' : 'This world\'s house teams'}${S.coop ? ', and its house teams,' : ''} can now be matched against it.`);
       this.st = await this.req('GET', '/pg');
       await this.house();
@@ -417,11 +447,23 @@ export class ProvingWorlds {
   fight(play, keys = this.g.S.pgAtk, at = PG_ARENA) {
     const g = this.g, S = g.S, B = this.bout;
     if (!B || this.busy) return;
-    const team = pickChars(g, keys);
+    const four = liveKeys(g, keys), team = charsOf(g, four);
     if (team.length !== PG_TEAM) { this.err = `Pick ${PG_TEAM} to fight with.`; this.emit(); return; }
-    S.pgAtk = team.map((c) => keyOf(g, c));
-    this.at = at; this.atkNames = team.map((c) => c.name);
-    const mine = { kit: partyKit(team) };
+    const with2 = this.friendsIn(four), foe = B.theirs.house ? B.theirs.name : `${B.theirs.name}'s defence`;
+    if (!with2) { this.fightOn(play, four, at); return; }
+    // a friend's are among them: their player is asked, and fights beside you
+    return this.run(`Asking ${with2}…`, () => this.mates.call('fight', four, { foe, play: !!play, arena: at, place: ARN.ARENAS[at]?.name || '' })).then((L) => {
+      if (!L) return;
+      // (meanwhile you went into another fight, or loaded another world)
+      if (this.bout !== B || g.S !== S || (play && !['explore', 'menu', 'dialogue'].includes(g.mode))) { this.mates.cancel(L.id, L.keys); return; }
+      this.fightOn(play, four, at, L);
+    });
+  }
+  // The four as decided, into the bout found. L: the friends who said yes (pgmates.js call).
+  fightOn(play, four, at, L = null) {
+    const g = this.g, S = g.S, B = this.bout, mine = { kit: this.kitOf(four, L) }, foe = B.theirs.house ? B.theirs.name : `${B.theirs.name}'s defence`;
+    S.pgAtk = four;
+    this.at = at; this.atkNames = mine.kit.chars.map((c) => c.name); this.atkMates = L ? { id: L.id, keys: L.keys, foe } : null;
     if (!play) {
       // only the result: fought where it stalls nothing (boutAway), then reported
       this.run('The bout is being fought…', () => boutAway(g, mine, B.theirs, B.bout.seed).catch((e) => { throw fail('setup', 'That bout could not be set up: ' + (e.message || e)); }))
@@ -429,17 +471,21 @@ export class ProvingWorlds {
       return;
     }
     let units;
-    try { units = boutUnits(g, mine, B.theirs); } catch (e) { this.err = 'That bout could not be set up: ' + (e.message || e); this.emit(); return; }
-    const title = `The Ranked Ladder: ${S.player.name} against ${B.theirs.name}`;
+    try { units = boutUnits(g, mine, B.theirs); } catch (e) { this.err = 'That bout could not be set up: ' + (e.message || e); if (L) this.mates.cancel(L.id, L.keys); this.emit(); return; }
+    const title = `The Ranked Ladder: ${[S.player.name, ...(L ? mine.kit.chars.filter((c) => c.own && c.isPlayer).map((c) => c.name) : [])].join(' and ')} against ${B.theirs.name}`;
     // on the sand of the arena you are at, with the crowd, when you are there; where you stand otherwise (a bout falls
     // out the same wherever it is fought on a level floor)
     const here = g.world?.plan?.meta?.arena?.id === at;
-    g.spectateBout(here ? at : null, null, null, { attend: attendance('ladder', { tier: this.st?.tier || 0, of: this.st?.tiers?.length }), units, flat: true, seed: B.bout.seed, title, nameA: 'Your four', nameB: B.theirs.house ? B.theirs.name : `${B.theirs.name}'s defence`, note: 'a bout on the Ranked Ladder', play: true, noSteal: true, onDone: (r) => this.report({ ...r, watched: true }) });
+    g.spectateBout(here ? at : null, null, null, { attend: attendance('ladder', { tier: this.st?.tier || 0, of: this.st?.tiers?.length }), units, flat: true, seed: B.bout.seed, title, nameA: 'Your four', nameB: B.theirs.house ? B.theirs.name : `${B.theirs.name}'s defence`, note: 'a bout on the Ranked Ladder', play: true, noSteal: true, ...(L ? { mates: { id: L.id, keys: L.keys, foe } } : {}), onDone: (r) => this.report({ ...r, watched: true }) });
   }
   report(res) {
     const g = this.g, B = this.bout;
     if (!B) return null;
-    const won = res.winner === 'a';
+    const won = res.winner === 'a', M = this.atkMates;
+    // the friends whose characters fought for you, on Auto: how it went, for their games to pay them (a bout they
+    // fought in themselves is paid as it ends: pgmates.js enter)
+    if (M && !res.watched) for (const k of M.keys) this.mates.C.send(k, { k: 'pg.res', id: M.id, foe: M.foe, arena: this.at, res: { winner: res.winner, rounds: res.rounds, decision: !!res.decision, tally: res.tally } });
+    this.atkMates = null;
     return this.run('Sending the result…', async () => {
       const r = await this.req('POST', '/pg/result', { id: B.bout.id, won, rounds: res.rounds, decision: !!res.decision, game: PG_GAME });
       this.bout = null;
@@ -447,9 +493,9 @@ export class ProvingWorlds {
       const opp = B.theirs.house ? B.theirs.name : `${B.theirs.name}'s defence`, rd = `after ${res.rounds} round${res.rounds === 1 ? '' : 's'}`;
       // the crowd of the arena you fought from saw it: a win is a bout won there (the marks of an even bout: the Ranked
       // Ladder took the place of the day's card), a loss a bout lost; fame from the first of the day's (rankedFame)
-      const F = rankedFame(g.S, won), more = F.left ? `${F.left} more of today's ranked fights pay fame` : 'the last of today\'s ranked fights to pay fame';
+      const F = this.payFor(won), more = F.left ? `${F.left} more of today's ranked fights pay fame` : 'the last of today\'s ranked fights to pay fame';
       if (won) {
-        const got = ARN.won(g.S, at, { fame: F.fame, marks: RANKED_WIN.marks, mode: 'ranked' });
+        const got = ARN.won(g.S, at, { fame: F.fame, marks: F.marks, mode: 'ranked' });
         g.journal(`Your four (${(this.atkNames || []).join(', ')}) beat ${opp} on the Ranked Ladder${how}, ${rd}: +${r.d} rating (now ${r.me.r}), and at ${A.short} ${got.marks} marks${got.fame ? ` and +${got.fame} fame (${more})` : ' (today\'s ranked fights have paid all their fame)'}.${B.theirs.house ? ` ${B.theirs.name} will come back stronger.` : ''}`, true);
       } else {
         ARN.lost(g.S, at, { mode: 'ranked', lostFame: F.fame });
@@ -471,12 +517,12 @@ export class ProvingWorlds {
   // analyses the monsters that fell to your side when he is on his feet at the end of a bout you won, as after any
   // battle of yours (sim/rimuru.js absorb); an elf's Centuries of Practice (the elf's unique race passive) keeps what
   // was practised. Anything added later that teaches a skill or a spell in a fight is to be kept here the same way.
-  // T: rpg/arena.js boutTally.
-  learned(T, team, won) {
+  // T: rpg/arena.js boutTally. key: how a character of yours is named in it (in a friend's bout, by whose it is).
+  learned(T, team, won, key = (c) => keyOf(this.g, c)) {
     if (!T) return;
     const g = this.g;
     for (const c of team) {
-      const k = keyOf(g, c), P = T.practice?.[k];
+      const k = key(c), P = T.practice?.[k];
       if (P) { c.practice ||= {}; for (const [id, n] of Object.entries(P)) c.practice[id] = Math.max(c.practice[id] || 0, n); }
       if (!won || !c.predation || !T.stood?.includes(k)) continue;
       for (const mid of T.fell || []) {

@@ -201,7 +201,7 @@ export class BattleView {
       this.log(`<b>${esc(title)}</b>`);
       const co = pvp ? (M.pvpTown ? 'In town: whoever loses is knocked out' : 'Out here whoever loses falls')
         : battle.coop && battle.coop.owner !== this.g.coop?.meKey ? (battle.coop.watch ? `Watching ${this.g.coop.nameOf(battle.coop.owner)}'s fight` : `${this.g.coop.nameOf(battle.coop.owner)}'s fight`) : null;
-      if (this.watch) this.banner(battle.title, this.watch.from || (this.watch.practice ? 'Nobody gets hurt' : this.watch.play ? (this.auto ? 'Your four, on Auto' : 'Your four: your move') : 'From the stands'), 'title');
+      if (this.watch) this.banner(battle.title, this.watch.from || (this.watch.practice ? 'Nobody gets hurt' : this.watch.side ? `Side by side with ${this.watch.side}` : this.watch.play ? (this.auto ? 'Your four, on Auto' : 'Your four: your move') : 'From the stands'), 'title');
       else this.banner(title, co || (battle.war ? (battle.war.escape ? 'Get out' : { hold: 'Hold the line', head: 'Cut down their commander', break: 'Break their line' }[battle.war.objective] || 'Battle') : 'Battle'), 'title');
       this.sfx('start');
     }
@@ -438,7 +438,7 @@ export class BattleView {
     this.sfx(lost ? 'defeat' : 'victory');
     for (const u of b.units) if (u.alive && u.uid.endsWith('_' + W.winner)) { const m = this.models.get(u.uid); if (m) playAction(m, 'cheer', 1.4); }
     this.renderUI();
-    setTimeout(() => { if (this.b === b) this.g.endBattle(b); }, 2200);
+    setTimeout(() => { if (this.b === b) this.g.endBattle(b.shared ? this.g.coop.battle.settlement(b) : b); }, 2200);
   }
   // After a skip: everyone where the rules left them, the fallen lying where they fell.
   snapModels() {

@@ -4,8 +4,9 @@
 import { esc } from './dom.js';
 import { CLASSES } from '../data/classes.js';
 import { RACES } from '../data/races.js';
-import { PG_TEAM, RANKED_WIN, RANKED_FAME_BOUTS, RANKED_LOSS_FAME, fameLeft, rosterOf, keyOf, pickChars, fourOf, houseOf } from '../game/pground.js';
+import { PG_TEAM, RANKED_WIN, RANKED_FAME_BOUTS, RANKED_LOSS_FAME, fameLeft, rosterOf, keyOf, liveKeys, charsOf, fourOf, houseOf } from '../game/pground.js';
 import { houseTeam, houseFaces, growText, whyEmpty, withIds } from '../game/pghouse.js';
+import { partyRoster, ownerOf } from '../game/pgmates.js';
 import { totalLevel, buildLabel } from '../rpg/character.js';
 import { LIVE_LEAD } from '../game/pglive.js';
 import { addFace } from '../render/faces.js';
@@ -27,14 +28,26 @@ function histLine(h) {
 // ------------------------------------------------------------------------------------------- the Ranked Ladder
 // One of yours as a pick: a portrait (drawn live once the tab is up), name, level and what they are.
 const what = (c) => (c.monster ? 'Monster' : buildLabel ? buildLabel(c) : RACES[c.race]?.name || '');
+const lvlOf = (c) => c.lvl ?? totalLevel(c);
 let faces = [];
 const initial = (name) => esc((String(name || '?').trim()[0] || '?').toUpperCase());
 const face = (c, big = false, still = null) => `<span class="pg-av${big ? ' big' : ''}" data-pgface="${faces.push({ c, still }) - 1}">${initial(c.name)}</span>`;
 function picker(ui, kind, keys, roster) {
   const on = new Set(keys), full = on.size >= PG_TEAM;
-  return `<div class="pg-pick">${roster.map((c) => { const k = keyOf(ui.g, c), sel = on.has(k); return `<button class="pg-who ${sel ? 'on' : ''}" data-pg${kind}="${esc(k)}" ${!sel && full ? 'disabled' : ''}>${face(c)}<b>${esc(c === ui.g.S.player ? `${c.name} (you)` : c.name)}</b><small>lv ${totalLevel(c)} · ${esc(what(c))}</small></button>`; }).join('')}</div>`;
+  const g = ui.g, one = (c, k, name) => { const sel = on.has(k); return `<button class="pg-who ${sel ? 'on' : ''}" data-pg${kind}="${esc(k)}" ${!sel && full ? 'disabled' : ''}>${face(c)}<b>${esc(name)}</b><small>lv ${lvlOf(c)} · ${esc(what(c))}</small></button>`; };
+  const own = `<div class="pg-pick">${roster.map((c) => one(c, keyOf(g, c), c === g.S.player ? `${c.name} (you)` : c.name)).join('')}</div>`;
+  // the players of your party and those with them (game/pgmates.js): their player is asked before they stand or fight
+  const G = g.pg.mates.groups();
+  if (!G.length) return own;
+  const all = partyKeys(ui);
+  return `${all.length === PG_TEAM && all.some((k) => !on.has(k)) ? `<div class="row"><button class="btn small" data-pgall="${kind}">Pick your whole party</button></div>` : ''}<p class="pg-whose">Yours</p>${own}${G.map((m) => `<p class="pg-whose">With ${esc(m.name)}, in your party <small class="muted">asked before they are used</small></p>${m.chars ? `<div class="pg-pick mates">${m.chars.map(({ k, c }) => one(c, k, c.isPlayer && c.name !== m.name ? `${c.name} (${m.name})` : c.name)).join('')}</div>` : `<p class="muted small">Asking who is with ${esc(m.name)}…</p>`}`).join('')}`;
 }
-const four = (chars, big = false) => `<div class="pg-four">${chars.map((c) => `<div class="pg-card">${face(c, big)}<b>${esc(c.name)}</b><small>lv ${c.lvl ?? totalLevel(c)}${c.classes ? ` · ${esc(what(c))}` : ''}</small></div>`).join('')}</div>`;
+// Everyone in your party of players: you and the companions with you, then each of the others and theirs.
+function partyKeys(ui) {
+  const g = ui.g;
+  return [...partyRoster(g).filter((c) => !c.waitAt).map((c) => keyOf(g, c)), ...g.pg.mates.groups().flatMap((m) => (m.chars || []).map((x) => x.k))];
+}
+const four = (chars, big = false) => `<div class="pg-four">${chars.map((c) => `<div class="pg-card">${face(c, big)}<b>${esc(c.name)}</b><small>lv ${lvlOf(c)}${c.classes ? ` · ${esc(what(c))}` : ''}</small></div>`).join('')}</div>`;
 
 // Who of a house team's people is not in it in your world (pghouse.js curatedTeam: left with you, fell dead, never
 // theirs, lent to another team), and who
@@ -57,6 +70,7 @@ export function rankedHTML(ui, id) {
   const intro = `<p class="muted">The Ranked Ladder${S.coop ? ' of this world: its players' : ' of this world: you'} and the house's own teams${S.coop ? '' : ' of this world'} fight here four against four (every world has a ladder of its own, from its first day). Put up a defence of four for ${S.coop ? 'the others' : 'the house teams'} to challenge while you are away. Then find an opponent: see who they are, pick the four you fight them with, and fight: by hand or on Auto, as in any fight of yours (your defence always fights on Auto), or take just the result, both sides on Auto. A win moves your rating up and earns ${RANKED_WIN.marks} marks here; a loss costs a little rating. All ${RANKED_FAME_BOUTS} of a day's ranked fights pay fame here too: +${RANKED_WIN.fame} for a win, +${RANKED_LOSS_FAME} for a loss. Nothing can be stolen, and whatever a bout does to anyone's gear is undone after it; what your people learn in it, they keep. No potions, and no running.</p>`;
   if (why) return `${intro}<p class="warn">${esc(why)}</p>`;
   P.live.open = Date.now();
+  P.mates.look(); // (who is with the other players of your party: they can stand in your fours)
   if (P.stale()) setTimeout(() => (P.st ? P.look().catch((e) => console.warn('ladder', e)) : P.refresh()), 0);
   const state = `${P.busy ? `<p class="muted">${esc(P.busy)}</p>` : ''}${P.err ? `<p class="warn">${esc(P.err)}</p>` : ''}`;
   if (!P.st) return `${intro}${state || '<p class="muted">Asking the ladder…</p>'}<div class="row"><button class="btn" data-pgre ${P.busy ? 'disabled' : ''}>Ask again</button></div>`;
@@ -69,11 +83,11 @@ export function rankedHTML(ui, id) {
   const tierName = st.tiers?.[st.tier]?.name;
   if (on) out += `<p>${tierName ? `<b>${esc(tierName)}</b> tier · ` : ''}Rated <b>${me.r}</b>${st.rank ? ` · <b>#${st.rank}</b> of ${st.count}${tierName ? ` in ${esc(tierName)}` : ''}` : ''} · ${me.w} won, ${me.l} lost · bouts today: <b>${me.n} of ${st.bouts}</b> · fights still to pay fame today: <b>${fameLeft(S)}</b></p>`;
   // ---- your defence: the four you put up (picked here, kept in the save, S.pgDef)
-  const def = ui.pgDef || (S.pgDef?.length ? pickChars(g, S.pgDef).map((c) => keyOf(g, c)) : []);
-  ui.pgDef = def;
+  const def = ui.pgDef = liveKeys(g, ui.pgDef || S.pgDef || []), mates = P.mates.others().map((m) => m.name);
+  const friends = mates.length ? ` ${mates.length > 1 ? `${mates.slice(0, -1).join(', ')} and ${mates.at(-1)}` : mates[0]} and those in ${mates.length > 1 ? 'their parties' : 'their party'} can stand in it too, if they agree.` : '';
   out += `<h3>Your defence</h3>`;
   if (on) out += `<p class="muted small">On the ladder now: ${sumList(me.sum)} <small>put up ${ago(me.at)}</small></p>`;
-  else out += `<p>${me ? `Your defence is down (rated ${me.r}, ${me.w} won, ${me.l} lost). Put one up again to fight.` : 'You have no defence on the ladder yet.'} Pick ${PG_TEAM}: from your party, your guild and your lair; they need not be with you.</p>`;
+  else out += `<p>${me ? `Your defence is down (rated ${me.r}, ${me.w} won, ${me.l} lost). Put one up again to fight.` : 'You have no defence on the ladder yet.'} Pick ${PG_TEAM}: from your party, your guild and your lair; they need not be with you.${esc(friends)}</p>`;
   if (ui.pgDefOpen || !on) out += `${picker(ui, 'def', def, roster)}<div class="row"><button class="btn primary" data-pgenter ${dis || (def.length !== PG_TEAM ? 'disabled' : '')}>${def.length === PG_TEAM ? (on ? 'Put up these four instead' : 'Put up this defence') : `Pick ${PG_TEAM - def.length} more`}</button>${on ? '<button class="btn" data-pgdefx>Keep it as it is</button>' : ''}</div>`;
   else out += `<div class="row"><button class="btn" data-pgdefo ${dis}>Change your defence</button><button class="btn" data-pgleave ${dis}>Take it down</button></div>`;
   if (!on) return out + topHTML(ui, st, me);
@@ -86,11 +100,11 @@ export function rankedHTML(ui, id) {
     const r = st.top.find((x) => x.key === B.bout.opp)?.r;
     out += `<div class="qcard pg-opp"><b>${esc(T.house ? T.name : `${T.name}'s defence`)}</b><small>${r != null ? `rated ${r} · ` : ''}${T.house ? `one of the house's teams${H?.about ? `: ${esc(H.about)}` : ''}` : 'another player of this world'}${awayText(H)}</small>${grew ? `<small>${esc(grew)}</small>` : ''}
       ${four(theirs, true)}</div>`;
-    const last = S.pgAtk?.length ? pickChars(g, S.pgAtk).map((c) => keyOf(g, c)) : null;
-    const atk = ui.pgAtk || last || def.slice();
-    ui.pgAtk = atk;
+    const last = S.pgAtk?.length ? liveKeys(g, S.pgAtk) : null;
+    const atk = ui.pgAtk = liveKeys(g, ui.pgAtk || last || def.slice()), side = P.friendsIn(atk);
     out += `<p><b>Your four</b> <small class="muted">${atk.length !== PG_TEAM ? `pick ${PG_TEAM - atk.length} more` : last && atk.join() === last.join() ? 'the four you fought with last time; change them if you like' : last ? 'change them if you like' : 'your defence, to begin with; change them if you like'}</small></p>
-      ${four(pickChars(g, atk), true)}${picker(ui, 'atk', atk, roster)}
+      ${four(charsOf(g, atk), true)}${picker(ui, 'atk', atk, roster)}
+      ${side ? `<p class="pg-side">${esc(side)} will be asked, and has half a minute to answer. You fight side by side: each of you moves your own, and turns that come back to back are taken together. The rating is yours; ${esc(side)} earn${P.mates.owners(atk).length > 1 ? '' : 's'} the same fame and arena marks as you.</p>` : ''}
       <p class="muted small">Now it is found, it must be fought: a bout not fought within 15 minutes counts as a loss.</p>
       <div class="row"><button class="btn primary" data-pgfight="1" ${dis || (atk.length !== PG_TEAM ? 'disabled' : '')}>Fight</button><button class="btn" data-pgfight="0" ${dis || (atk.length !== PG_TEAM ? 'disabled' : '')}>Just the result (on Auto)</button></div>`;
   } else if (me.open) {
@@ -158,7 +172,8 @@ function housesNow(S) { const w = S ? withIds(S).join() : ''; if (HOUSE_FACES.S 
 const mark = (list) => { let h = 0; for (const ch of JSON.stringify(list.map((c) => [c.look, c.equip?.main, c.equip?.off, c.equip?.body, c.equip?.head, c.equip?.cloak]))) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
 function teamFaces(ui, r, me) {
   const g = ui.g, S = g.S;
-  if (me && r.key === me.key) { const mine = pickChars(g, S.pgDef); if (mine.length) return { list: mine, tag: `me:${me.at}:${mark(mine)}` }; }
+  // (one with friends' characters in it is drawn as it was put up, like any other player's)
+  if (me && r.key === me.key && !S.pgDef?.some(ownerOf)) { const mine = charsOf(g, liveKeys(g, S.pgDef)); if (mine.length) return { list: mine, tag: `me:${me.at}:${mark(mine)}` }; }
   if (r.house) {
     const id = r.key.slice(2), k = `${id}:${r.g || 0}`;
     if (!HOUSE_FACES.has(k)) { let H = null; try { H = houseTeam(id, whyEmpty(S, id) ? null : S, r.g || 0); } catch (e) { console.warn('house team', id, e); } HOUSE_FACES.set(k, H ? houseFaces(H).slice(0, PG_TEAM) : null); }
@@ -268,11 +283,12 @@ export function bindRanked(ui, root) {
   ui.bind(root, '[data-pgre]', () => P.refresh());
   ui.bind(root, '[data-pgdef]', (x) => toggle(ui.pgDef ||= [], x.pgdef));
   ui.bind(root, '[data-pgatk]', (x) => toggle(ui.pgAtk ||= [], x.pgatk));
+  ui.bind(root, '[data-pgall]', (x) => { if (x.pgall === 'def') ui.pgDef = partyKeys(ui); else ui.pgAtk = partyKeys(ui); P.emit(); });
   ui.bind(root, '[data-pgdefo]', () => { ui.pgDefOpen = true; P.emit(); });
   ui.bind(root, '[data-pgdefx]', () => { ui.pgDefOpen = false; ui.pgDef = null; P.emit(); });
   ui.bind(root, '[data-pgenter]', () => P.enter(ui.pgDef).then(() => { if (!P.err) { ui.pgDefOpen = false; P.emit(); } }));
   ui.bind(root, '[data-pgleave]', () => P.leave());
   ui.bind(root, '[data-pgfind]', () => P.find());
-  ui.bind(root, '[data-pgfight]', (x) => { const id = ui.arId; if (x.pgfight === '1') ui.close(true); P.fight(x.pgfight === '1', ui.pgAtk, id); if (!P.bout) ui.pgAtk = null; });
+  ui.bind(root, '[data-pgfight]', (x) => { const id = ui.arId; if (x.pgfight === '1' && !P.mates.owners(ui.pgAtk).length) ui.close(true); P.fight(x.pgfight === '1', ui.pgAtk, id); if (!P.bout) ui.pgAtk = null; });
 }
 

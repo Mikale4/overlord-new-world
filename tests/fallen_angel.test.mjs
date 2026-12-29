@@ -1,6 +1,6 @@
 // The Fallen Angel (this game's own race, data/races.js fallen_angel; README "Fallen Angel"): its racial classes, the
 // Fallen Host and Wings of Ruin (data/unique.js), fallen summons, Spiritualists of the angels and the fallen, a
-// Fallen Angel Bard's Song of the Fall and freedom from the Bard's gear rule, Holy Water, the Fall, and its looks.
+// Fallen Angel Bard's Song of the Fall, Holy Water, the Fall, and its looks.
 import './old_classes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -141,13 +141,7 @@ test('Song of the Fall: a Fallen Angel Bard charms angels and humans more easily
   assert.deepEqual(FALLEN_MUSE, { chance: 1.25, resist: 0.75 });
 });
 
-test('a Fallen Angel Bard is free of the Bard\'s gear rule', () => {
-  const c = char('fallen_angel', 'bard');
-  assert.equal(CH.bardRefuses(c, ITEMS.longsword_iron || { type: 'weapon' }), false);
-  c.equip.body = 'leather_armor';
-  assert.deepEqual(CH.bardMisfits(c), []);
-  const h = char('human', 'bard');
-  assert.equal(CH.bardRefuses(h, ITEMS.leather_armor), true, 'anyone else still is');
+test('a Fallen Angel Bard begins with a dark focus beside its lute', () => {
   const k = startingKit('fallen_angel', 'bard');
   assert.ok(Object.values(k.equip).includes('dark_symbol'), 'its kit keeps its dark focus');
 });

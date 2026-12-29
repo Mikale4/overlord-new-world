@@ -1,7 +1,7 @@
 // What the class tree teaches: every kit (data/kit_*.js) read into skills, and which three each level of each class
 // offers him or her. A base class has one kit for both; from the advancement on there is his (m) and hers (f).
 import { CLASH_TEXT } from './domains.js';
-import { readSkill, readKits, fullText, fullLines, slug } from './kitlang.js';
+import { readSkill, readKits, fullText, fullLines, beguiled, HOLDER, slug } from './kitlang.js';
 import { readForms } from './wyrm.js';
 import { TREE_CLASSES, SLOTS_AT } from './tree.js';
 import { OVERHAUL } from './overhaul.js';
@@ -101,7 +101,7 @@ for (const [id, A] of Object.entries(KIT_ABILITIES)) {
 // The Wyrmling's line in the five elements that are not fire (data/wyrm.js): skills of their own, kept with the rest.
 if (OVERHAUL) readForms((id, A) => { if (KIT_ABILITIES[id]) KIT_ERRORS.push(`"${A.name}" twice (data/wyrm.js and ${KIT_ABILITIES[id].by})`); KIT_ABILITIES[id] = A; return id; }, slug, { school: 'racial', res: 'sp' });
 let WORDS = {};
-export const kitWords = (traits) => { WORDS = traits; for (const A of Object.values(KIT_ABILITIES)) A.desc = fullText(A, traits); };
+export const kitWords = (traits) => { WORDS = traits; for (const A of Object.values(KIT_ABILITIES)) A.desc = A.raceOf === HOLDER ? beguiled(fullText(A, traits)) : fullText(A, traits); };
 export const kitLines = (A, N) => fullLines(A, WORDS, N);
 // the three a slot offers, for him or her, and for the race (one of the three is its own where it has one)
 const THREE = new Map();

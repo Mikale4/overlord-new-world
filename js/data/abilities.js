@@ -26,6 +26,7 @@ import { asked } from './guns.js';
 import { GIFT_ABILITIES, GIFT_STATUS_NAMES, GIFT_STATUS_HELP } from './linegifts.js';
 import { FORM_ABILITIES } from './wyrm.js';
 import { KIT_ABILITIES, kitWords, kitLines, OPTIONS, SPARE } from './treekit.js';
+import { beguiled, HOLDER } from './kitlang.js';
 import { readPaws, pawText, PAW_LINES, PAW_OWN } from './paws.js';
 import { GUEST_SKILLS } from './guests.js';
 import { HELLSING_ABILITIES, HELLSING_STATUS_NAMES, HELLSING_STATUS_HELP } from './hellsing.js';
@@ -245,7 +246,7 @@ export const ABILITIES = {
 
   // --- Racial ---
   blood_drain: { name: 'Blood Drain', kind: 'melee', school: 'racial', sp: 5, cd: 2, range: 1, power: 1.1, dtype: 'pierce', lifesteal: 0.6, target: 'enemy', desc: 'Vampire. Bite an adjacent enemy for 110% weapon damage as piercing damage; 60% of the damage dealt heals you.' },
-  charm_gaze: { name: 'Charming Gaze', kind: 'debuff', school: 'racial', mp: 6, cd: 4, range: 3, target: 'enemy', status: [['charm', 0.5, 2]], desc: 'Vampire or Succubus. Lock eyes with an enemy within 3 cells: 50% chance to Charm them for 2 turns (they attack their own side; damage breaks it).' },
+  charm_gaze: { name: 'Charming Gaze', kind: 'debuff', school: 'racial', mp: 6, cd: 4, range: 3, target: 'enemy', status: [['charm', 0.5, 2]], desc: 'Vampire or Succubus. Lock eyes with an enemy within 3 cells: 50% chance to Charm them for 2 turns (they attack their own side; damage breaks it). From a Succubus it lasts 3 turns, and damage does not end it.' },
   mist_form: { name: 'Mist Form', kind: 'buff', school: 'racial', mp: 8, cd: 5, target: 'self', selfStatus: [['eva_up', 1, 2, 50]], desc: 'Vampire or Ghost. Partly dissolve into mist: +50 evasion for 2 turns.' },
   bone_armor: { name: 'Bone Carapace', kind: 'passive', school: 'racial', mods: { def: 2 }, desc: 'Skeleton. Hardened bones: +2 defence.' },
   undead_fortitude: { name: 'Undead Fortitude', kind: 'passive', school: 'racial', mods: { hpPct: 0.1 }, desc: 'A body that will not stop: +10% maximum HP.' },
@@ -321,7 +322,7 @@ export const ABILITIES = {
   hurl_object: { name: 'Hurl', kind: 'ranged', school: 'martial', sp: 6, cd: 2, range: 5, power: 1.1, dtype: 'blunt', target: 'enemy', status: [['stun', 0.3, 1]], desc: 'Poltergeist. Fling whatever lies about at an enemy within 5 cells: 110% weapon damage as blunt damage, with a 30% chance to Stun them for 1 turn.' },
   soul_siphon: { name: 'Soul Siphon', kind: 'spell', school: 'arcane', mp: 7, cd: 2, range: 5, power: 0.7, base: 8, stat: 'matk', dtype: 'negative', target: 'enemy', lifesteal: 0.4, desc: 'Phantom Caster. Draw the life out of an enemy within 5 cells: 8 + 70% of your Spell power as negative damage, and 40% of the damage dealt heals you.' },
   enthralling_kiss: { name: 'Enthralling Kiss', kind: 'melee', school: 'racial', sp: 5, cd: 3, range: 1, power: 0.8, dtype: 'negative', target: 'enemy', lifesteal: 0.5, status: [['atk_down', 0.6, 2, 0.15]], desc: 'Succubus. Kiss an adjacent enemy and drink their strength: 80% weapon damage as negative damage, half of it healing you, with a 60% chance they deal 15% less damage for 2 turns.' },
-  dream_feast: { name: 'Dream Feast', kind: 'debuff', school: 'racial', mp: 9, cd: 4, target: 'self', aoe: 3, status: [['sleep', 0.45, 2]], desc: 'Queen of the Night. Breathe a dream over everyone near you: each enemy within 3 cells has a 45% chance to fall Asleep for 2 turns (any damage wakes them).' },
+  dream_feast: { holds: 1, name: 'Dream Feast', kind: 'debuff', school: 'racial', mp: 9, cd: 4, target: 'self', aoe: 3, status: [['sleep', 0.45, 2]], desc: 'Queen of the Night. Breathe a dream over everyone near you: each enemy within 3 cells has a 45% chance to fall Asleep for 3 turns (damage does not wake them).' },
   wing_strike: { name: 'Wing Strike', kind: 'melee', school: 'martial', sp: 6, cd: 2, range: 1, power: 1.25, dtype: 'weapon', target: 'enemy', requires: { melee: true }, selfStatus: [['eva_up', 1, 1, 15]], desc: 'Dusk Knight. Needs a melee weapon. Strike with blade and wing at once: 125% weapon damage to an adjacent enemy, and the wings sweep back to cover you, +15 evasion until your next turn.' },
   honeyed_lies: { name: 'Honeyed Lies', kind: 'debuff', school: 'martial', sp: 5, cd: 3, range: 4, target: 'enemy', status: [['charm', 0.45, 2], ['atk_down', 0.5, 2, 0.15]], desc: 'Tempter. Whisper sweet lies to an enemy within 4 cells: a 45% chance they are Charmed for 2 turns, and a 50% chance they deal 15% less damage for 2 turns.' },
   // the magical beast (data/races.js): this game's skills
@@ -614,10 +615,15 @@ export function numbersFor(A, s) {
 // A skill as a card tells it: lines of [what it does, how that number is come by], and how it looks. fits: whether they
 // hold what it needs (a sword's cut says nothing of the bow in their hands).
 // bare: they have no hands (data/paws.js).
-export function abilityLines(id, s = null, fits = true, bare = false) {
+// a skill only a succubus has (told so whoever is reading)
+const holds = (A) => A.holds || (A.raceOf === HOLDER ? 1 : 0);
+// hold: the turns a succubus's own nature adds to a Sleep or a Charm of theirs (data/races.js beguile), which damage then does not end.
+export function abilityLines(id, s = null, fits = true, bare = false, hold = 0) {
   const A = ABILITIES[id], N = numbersFor(A, s);
   if (N && !fits) delete N.hit;
-  const own = A.paw || bare ? (L) => L.map(([t, how]) => [pawText(t), how && pawText(how)]) : (L) => L;
+  hold ||= holds(A);
+  const told = hold ? (L) => L.map(([t, how]) => [beguiled(t, hold), how]) : (L) => L;
+  const own = A.paw || bare ? (L) => told(L).map(([t, how]) => [pawText(t), how && pawText(how)]) : told;
   if (A.kit) return { lines: own(kitLines(A, N)), look: A.look || '' };
   const amt = !N || A.kind === 'passive' || !A.power ? '' : A.stat || A.kind === 'heal' ? (N.power ? `For you now: about ${Math.round((A.base || 0) + A.power * N.power[1])} (your ${N.power[0]} is ${Math.round(N.power[1])}).` : '')
     : N.hit ? `For you now: about ${Math.round(N.hit[0] * A.power)} to ${Math.round(N.hit[1] * A.power)}${A.hits > 1 ? ' a hit' : ''}.` : '';
@@ -641,7 +647,7 @@ function statusTxt(sid, val) {
 }
 // The hard numbers behind a skill, generated from its data so they can never disagree with the rules:
 // cost, cooldown, reach, area, damage or healing formula, statuses with chance and duration, ground effects.
-export function abilityFacts(id, s = null) {
+export function abilityFacts(id, s = null, hold = 0) {
   const A = ABILITIES[id];
   if (!A) return [];
   if (A.kind === 'passive') return [A.mods?.when === 'worship' ? 'Passive · only while you pray or chant' : A.mods?.when ? 'Passive · only while its condition holds' : 'Passive · always on'];
@@ -681,7 +687,7 @@ export function abilityFacts(id, s = null) {
   if (A.reveal) f.push('Finds hidden enemies');
   if (A.blink) f.push('Teleports you');
   if (A.summonAfter) f.push(`Then summons ${A.summonAfter.n}, ${turnsTxt(A.summonAfter.turns)}`);
-  for (const [sid, ch, turns, val] of A.status || []) f.push(`${ch < 1 ? pct(ch) + ' chance: ' : ''}${statusTxt(sid, val)}, ${turnsTxt(turns)}`);
+  for (const [sid, ch, turns, val] of A.status || []) f.push(`${ch < 1 ? pct(ch) + ' chance: ' : ''}${statusTxt(sid, val)}, ${turnsTxt(turns + (sid === 'sleep' || sid === 'charm' ? hold || holds(A) : 0))}`);
   // a Bard's skill (character.js BARD_SKILLS): its odds go by Presence (rpg/combat.js landOdds)
   if (A.bardic && (A.status || []).some(([, ch]) => ch < 1)) f.push('Odds rise with your Presence against their Magic Defence, up to half as much again');
   // Trap Trick's ills (combat.js landOdds): her Trick power against their Magic Defence

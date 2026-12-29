@@ -415,6 +415,18 @@ export function readKits(text) {
 }
 const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1), petWho = (A) => (A.pet.skill ? `${A.who} learns this: ` : `${A.who}'s own: `);
+// What a skill's words say of Sleep and Charm in a succubus's hands (data/races.js beguile; rpg/combat.js applyStatus): each
+// lasts a turn longer, and damage does not end it. (Words that say so already are left as they are.)
+const HOLDS = /damage does not (wake|end)/;
+export function beguiled(t, n = 1) {
+  if (!n || !t || HOLDS.test(t)) return t;
+  const more = (x) => `${+x + n} turn${+x + n === 1 ? '' : 's'}`;
+  return t.replace(/\b((?:Charm|put) [^.;:(]*? for |(?:Charmed|Asleep) for |Charmed and fight for you for )(\d+) turns?/g, (all, a, x) => (/^put /.test(a) && !/ to Sleep for $/.test(a) ? all : a + more(x)))
+    .replace(/until something hurts them/g, (_, at, s) => (/miss their turns $/.test(s.slice(0, at)) ? 'and damage does not wake them' : 'and damage does not end it'))
+    .replace(/they miss their turns and damage/g, 'they miss their turns, and damage').replace(/they attack their own side and damage/g, 'they attack their own side, and damage')
+    .replace(/\(any damage wakes them\)/g, '(damage does not wake them)').replace(/ Any damage wakes a sleeper\./g, ' Damage does not wake them.').replace(/; damage breaks it\)| until damaged\)/g, ', and damage does not end it)').replace(/ Damage breaks (it|the charm)\./g, ' Damage does not end it.');
+}
+export const HOLDER = 'succubus';
 // What it does first; then the sentence that says how it looks.
 export const fullText = (A, traits) => [A.pet ? petWho(A) + lower(A.pet.skill ? skillText(A.made) : passiveText(A.pet.mods, traits)) : A.kind === 'passive' ? passiveText(A.mods, traits).replace(/^\.$/, '') : skillText(A), ...(A.also || []), A.look ? A.look.replace(/[.?!…]?$/, (c) => c || '.') : ''].filter(Boolean).join(' ').trim();
 // The same, for a card (ui/abtext.js): lines, as skillLines gives them

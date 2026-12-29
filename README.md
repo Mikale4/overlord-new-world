@@ -1128,7 +1128,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Vampire, Skeleton, Zombie, Ghost, Angel, Fallen Angel and Automaton. Twenty-one have a shorter line that is in the blood and needs no mentor: an Orc is Orc Blood, then
   Orc Warlord, and with the right job class an Orc Raider or an Orc Blood Shaman too. A Half-Elf has no racial class and begins with a job. Any race can begin as any of the sixteen base
   classes below (a body with no hands, a Frost Dragon's or a Magical Beast's, cannot be an Alchemist, or take the advancements that are all bow, gun or war fan), at level 1, with no mentor needed for that one; or with "No class yet", in the race's own class. You choose the class's first skill from three,
-  and your first weapon: any kind the class can use, 30 kinds in all, near and far (with no class yet: a dagger, shortsword, club, staff, shortbow or javelins; every class but the Bard can begin with these too, and you
+  and your first weapon: any kind the class can use, 30 kinds in all, near and far (with no class yet: a dagger, shortsword, club, staff, shortbow or javelins; every class can begin with these too, and you
   stay trained in the one you began with). Your race's own class stays open.
 - **Three steps: base (15 levels), advancement (10), true awakening (5).** Level 100 is still the most anyone reaches.
   - **Jobs.** Sixteen bases: Martial Artist, Ranger, Knight, Warrior, Swordsman, Lancer, Thief, Arcane Mage, Black Mage, Red Mage, Cleric, Druid, Seer,
@@ -1222,17 +1222,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   needs its base mastered). What they take stays theirs to learn; levels gained afterwards need a mentor for a new class. Gear, money, guild, land and companions
   stay, and the companions keep their levels. A character the change had put back to level 1 gets the levels back when the save loads. Their race
   stays what it was. The Guild's Dice of Renewal and Seals of Choice are bought back at full price.
-- **The Bard, its songs and its gear** (the Bard being your main job):
-  - **The Bard's rule** (this game's own; rpg/character.js isBard, bardRefuses, upgradeBard). A character whose
-    main job is Bard holds **only an instrument** as a weapon and wears **only a Bard's gear** in every
-    slot, body, head, hands, feet, cloak and both accessories. They may still take levels in any class they
-    like; what they wear is what the rule limits. Anything else left on a Bard counts for nothing in battle
-    or on the stat screens (a sword strikes as bare hands), and cannot be put on.
-    - **Presence counts as a Bard's gear.** Anything worn that raises Presence, by Presence itself, by
-      Charisma (which Presence is drawn from) or by a share of Presence, is fit for a Bard too, whatever it was
-      made as: Silk Finery, a Victor's Wreath, a Royal Tabard, a Laurel Crown, the Christmas Costume, the Beach
-      Swimsuit. Its window says "a Bard can wear it: it raises Presence". What is held stays an instrument: a
-      weapon or shield counts only if it is of the Bard's line.
+- **The Bard, its songs and its gear**:
+  - **No lock on gear, either way** (the owner's, #473). A Bard holds any weapon and wears any armour, and it all counts;
+    anyone may play an instrument, hold war fans and wear a Bard's gear. What is left is what every class has: a level a
+    piece asks for, and the training a class gives in weapons and armour (a Bard is trained with instruments, war fans and light armour).
+    A Dancer's fan skills need war fans in hand, as a swordsman's need a sword.
   - **A Bard's gear** (this game's own, all invented; data/gear.js, tests/bard_gear.test.mjs). Over thirty-five
     pieces from level 1 to the end, all raising Presence. A Bard is a support unit, so the gear is built for
     songs and Presence, not for fighting or standing in the line:
@@ -1265,8 +1259,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Where:** the Golden Pavilion inn in E-Rantel sells the line, more of it at each guild rank (copper to
       adamantite); the Clothier sells the clothes by rank; the General store and Village Store sell pipes, a
       lute and a tambourine. Bandit caches, crypt hoards and burgled manors hide some, and the vampire bride
-      sometimes drops the Velvet Masque. Auto-equip dresses a Bard only in a Bard's gear and knows a Bard wants
-      the instrument whose trait helps its songs.
+      sometimes drops the Velvet Masque. Auto-equip looks for Presence first when it dresses a Bard, fills
+      what is left with whatever else helps, and knows a Bard wants the instrument whose trait helps its songs.
     - A dragon or a magical beast Bard has no hands for an instrument: it sings without one, and may still wear
       a Bard's rings and amulet.
   - **Songs cost no MP.** Every Bard skill (and each people's version of one) is free to use and has a cooldown
@@ -1332,8 +1326,6 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Song of the Fall** (Fallen Angel **Bard** only, a passive on the sheet). Its charms on **angels and humans** land
     more easily: the chance is ×1.25, and the target resists with only **75% of its Magic Defence**. A Bard's 95%
     ceiling still holds. It does nothing to any other kind of foe or any other status.
-  - **No Bard's-gear rule.** A Fallen Angel Bard keeps whatever it holds and wears; the rule that a Bard wears only a
-    Bard's gear (and the stripping on a first Bard level) does not apply to it.
   - **The Fall.** When an **Angel** player's karma sinks to **−150** or lower, the game asks once whether it falls (it
     never falls unasked). "Hold on to heaven" keeps it an angel; it is asked again only after its karma rises above
     −150 and sinks again, and the character sheet offers *Fall from heaven* while it can. Falling makes it a Fallen

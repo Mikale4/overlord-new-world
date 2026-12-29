@@ -37,7 +37,8 @@ test('every race with hands can begin as any of the sixteen base classes, with a
   for (const race of HANDY) for (const cls of Object.keys(TREE.job)) {
     const arms = startingArms(race, cls), own = armKind(startingKit(race, cls).equip.main), opts = CH.slotOptions({ race, sex: 'm', classes: {} }, cls, 's1');
     assert.ok(arms.includes(own), `${race} ${cls}: ${own}`); assert.ok(arms.length >= 2, `${race} ${cls}`);
-    for (const w of TREE_CLASSES[cls].weapons) assert.ok(arms.includes(w), `${cls}: ${w}`);
+    // (all but the two guns nobody can carry at level 1)
+    for (const w of TREE_CLASSES[cls].weapons) assert.equal(arms.includes(w), !['assault_rifle', 'hand_cannon'].includes(w), `${cls}: ${w}`);
     for (const arm of arms) {
       kinds.add(arm);
       const who = `${race} ${cls} ${arm}`, c = CH.newCharacter({ id: 'player', isPlayer: true, name: 'Test', race, sex: 'm', cls, picks: { s1: opts[2] } }), inv = [], kit = startingKit(race, cls, arm); c.firstArm = arm;
@@ -48,7 +49,7 @@ test('every race with hands can begin as any of the sixteen base classes, with a
       assert.ok(CH.derived(c).prof, `${who}: trained with ${kit.equip.main}`);
       assert.ok(CLASS_PICS[`arm_${arm}`], `a picture of a ${arm}`);
     }
-    if (cls !== 'jb_bard') assert.ok(arms.some((a) => ITEMS[startingKit(race, cls, a).equip.main].weapon?.ranged && a !== 'staff'), `${race} ${cls}: something that reaches`);
+    assert.ok(arms.some((a) => ITEMS[startingKit(race, cls, a).equip.main].weapon?.ranged && a !== 'staff'), `${race} ${cls}: something that reaches`);
     // the race's own class stays open, and no mentor is needed for either
     const c = CH.newCharacter({ id: 'player', isPlayer: true, name: 'Test', race, sex: 'f', cls }); CH.teach(c, cls); c.pendingLevels = 2;
     const open = CH.levelChoices(c).filter((x) => x.ok).map((x) => x.id).sort();
@@ -120,7 +121,8 @@ test('the story\'s companions: the first nine come to a hundred, every step afte
 });
 
 const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
-const grown = (race, job, lvl = 15) => { const c = CH.newCharacter({ name: `${race} ${job}`, race, sex: 'm', cls: 'rb_' + race }); for (let i = 0; i < lvl; i++) CH.addClassLevel(c, job, true); CH.restore(c); return c; };
+const grown = (race, job, lvl = 15) => { const c = CH.newCharacter({ name: `${race} ${job}`, race, sex: 'm', cls: 'rb_' + race, rollSeed: 7 }); // (fixed skills: one healer in hundreds blesses the whole line instead)
+  for (let i = 0; i < lvl; i++) CH.addClassLevel(c, job, true); CH.restore(c); return c; };
 test('an undead Cleric mends the living and the dead with the dark form of the same skills, and does it alone', () => {
   let tried = 0;
   for (const race of ['skeleton', 'zombie', 'vampire', 'ghost']) {

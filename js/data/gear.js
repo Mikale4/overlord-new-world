@@ -224,8 +224,8 @@ export function defineGear(add, W) {
 
   // ---------------------------------------------------------------- a Bard's gear, beginner to end: all invented
   // A Bard is a support: everything here (bard: true) is worn for Presence (pres: what every song is sung with and
-  // what a Bard's odds rest on, rpg/combat.js landOdds) and for what it does for the songs, never for a fight. A
-  // character with a Bard level wears nothing else (character.js bardOnly). Defence, Magic Defence and Evasion
+  // what a Bard's odds rest on, rpg/combat.js landOdds) and for what it does for the songs, never for a fight.
+  // Anyone can wear it, and a Bard can wear anything else (the owner's, #473). Defence, Magic Defence and Evasion
   // stay low: a little below the plain clothes of the same level.
   // Instruments are a Bard's weapons, always two-handed, struck with Charisma (character.js derived), and weak to strike with: a little better each tier, and even
   // the best of them, untempered, does less than a plain wooden club (3-6). Tempering at a smith adds its little, as to

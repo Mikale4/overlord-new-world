@@ -156,8 +156,7 @@ export function genFighter(seed, lvl, role, kind = null) {
     spend();
   }
   else for (let L = 1; L < lvl; L++) {
-    // (a Bard wears a Bard's gear and nothing else: only one who began as a Bard takes it up)
-    const opts = CH.levelChoices(c, VET_CTX).filter((st) => st.ok && !st.hidden && !off(st.id) && (st.id !== 'bard' || c.classes.bard));
+    const opts = CH.levelChoices(c, VET_CTX).filter((st) => st.ok && !st.hidden && !off(st.id));
     if (!opts.length) break;
     const w = (st) => {
       const C = CLASSES[st.id], held = (c.classes[st.id] || 0) > 0, mine = fams.has(FAMILY[st.id]), higher = C.tier && C.tier !== 'base';
@@ -171,7 +170,6 @@ export function genFighter(seed, lvl, role, kind = null) {
     CH.addClassLevel(c, pick.id);
     spend();
   }
-  if (CH.isBard(c)) CH.bardStrip(c, null);
   CH.suitSkills(c);
   c.tactic = 'balanced';
   CH.restore(c);

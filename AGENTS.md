@@ -127,6 +127,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **No Bard locks; a succubus's cards say what her Sleep and Charm do (#473).** The owner: "yes, fix those succubus cards. also remove all bard locks. anyone can wear bard equipment. and any character with bard class can wear any other
+  equipment. no more bard locks from anything". Gone from js/rpg/character.js: `bardRefuses`, `BARD_ONLY`, `bardMisfits`, `bardStrip`, `bardFree` (and `bardGear`, `raisesPresence` from js/data/items.js), with the question and the stripping
+  at a first Bard level (ui.js `takeLevel`), the stripping of house teams' Bards (pghouse.js), the gear a race's kit lost (kits.js `startingKit`), and the item window's "Bard's gear" rows. `startingArms` offers a Bard the six plain weapons
+  too; the lute stays the one picked for them. `isBard`/`bardLevels` stay (Presence, talk, auto-gear). `upgradeBard` still hands back a very old save's Bard levels once. What still applies to a Bard as to every class: item levels, weapon and
+  armour training, and skills that need a certain weapon (a Dancer's fans). Don't bring any of it back.
+  **Cards:** `beguiled(text, n)` in js/data/kitlang.js turns a card's Sleep and Charm into what a succubus's really do (a turn longer, "and damage does not end it / wake them"). It is applied in `abilityLines(id, s, fits, bare, hold)` and
+  `abilityFacts(id, s, hold)`; `hold` comes from `holdOf(c)` (js/ui/abtext.js, RACES[race].beguile) or a unit's `beguile`. A skill only a succubus has (`raceOf: 'succubus'`, or `holds: 1` on the older ones) says so whoever reads it. The
+  numbers in the data stay as they were: combat.js adds the turn. tests/beguile.test.mjs reads every card against what lands. VERSION is onw-coop-31.
 - **Gojo's own build takes Infinity to 15 (#472).** The owner: "make his automatic build go to 15 in Infinity". His road (js/data/jujutsu.js) is Sorcerer 15, Human 5, Martial Artist 5, Infinity 15, Red 15, Blue 15, then as
   before (Hollow Purple, Domain Expansion, Reverse Cursed Technique, Domain Amplification). Six Eyes is off it and still open to whoever chooses it for him.
   - A Gojo from before: `infinityRoad(c)` (js/rpg/guests.js, called on loading) moves the seven levels of Six Eyes into Infinity, once, only if his classes are exactly what the first road gave and nobody chose for him (not
@@ -2683,8 +2691,7 @@ Done, and deployed:
   with the difference once (`c.gv` < the fix's `v`); `newCharacter` sets `gv: GROWTH_V`, `game.js loadState` runs
   it for the player and companions (and clamps MP), and `addClassLevel` runs it before a level. To change another
   class's growth later, add a fix with the next `v`. Test: `bard_choice.test.mjs`.
-- **Bard gear line and the Bard's rule** (owner's request, strict: "once they have a single level into Bard, they
-  have to obey these rules"). The last section of `gear.js defineGear`; every piece has `bard: true`.
+- **Bard gear line and the Bard's rule** (**the rule is gone since #473: a Bard wears and holds anything, anyone a Bard's gear; only the gear line below still stands**). The last section of `gear.js defineGear`; every piece has `bard: true`.
   - Instruments (`instr()`, `instrument: true`) are `type 'weapon'`, `slot 'main'`, `weapon.two` (no shield, no
     off-hand), `dtype 'blunt'`, melee range 1, weak on purpose (owner's only balance request: every instrument's
     average damage stays below a wooden club's 3-6; no def/eva/acc/crit). Ranged ones, `SONG = { ranged, range 3,

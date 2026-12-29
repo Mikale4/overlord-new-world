@@ -7,7 +7,7 @@ import { ABILITIES, SPELL_TIER_CASTER_LEVEL } from '../data/abilities.js';
 import { FAMILY, RACE_CLASS, RACE_ENERGY, ENERGY, rcId, KINDS, MONSTER_KIND } from '../data/raceclass.js';
 import { TRAITS, charTraits, traitCounts } from './traits.js';
 import { CALLING_OF_FAMILY, FORM_OF, GUN_FORM_OF } from '../data/callings.js';
-import { ITEMS, WEAPONS, TIER_NAMES, bardGear, raisesPresence, BREW_W } from '../data/items.js';
+import { ITEMS, WEAPONS, TIER_NAMES, BREW_W, forgeableBase, rootOf } from '../data/items.js';
 import { CALORIC_ASKS, EXCHANGE_RATE, saviorMul } from '../data/canon_items.js';
 import { MONSTERS, monsterStats } from '../data/monsters.js';
 import * as AF from '../data/affixes.js';
@@ -40,26 +40,10 @@ export const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const ATTR_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 export const SLOTS = ['main', 'off', 'body', 'head', 'hands', 'feet', 'cloak', 'acc1', 'acc2'];
 export const SLOT_NAMES = { main: 'Main hand', off: 'Off hand', body: 'Body', head: 'Head', hands: 'Hands', feet: 'Feet', cloak: 'Cloak', acc1: 'Accessory', acc2: 'Accessory' };
-// The Bard's rule (owner's): a character with even one Bard level holds only an instrument (two-handed) and wears only
-// a Bard's gear (data/items.js bardGear: the Bard line of data/gear.js, and anything else worn that raises Presence),
-// whatever other classes they have. Taking a first Bard level takes off
-// everything else (bardStrip, asked first on the level-up screen).
-// A Fallen Angel is not bound by it (owner's): it plays in whatever it fought in before it fell.
-// (With the class tree: only while the Bard is their main job, rpg/tree.js.)
+// (No rule on what a Bard wears or holds, nor on who wears a Bard's gear: the owner took the old one out, #473. A Bard's
+// gear, data/gear.js, is simply gear with Presence on it.) isBard: the Bard is their main job (rpg/tree.js).
 export const bardLevels = (c) => (c?.classes?.bard || 0) + (OVERHAUL && c?.classes ? lineLevels(c, 'jb_bard') : 0);
 export const isBard = (c) => (c?.classes?.bard || 0) > 0 || (OVERHAUL && !!c?.classes && isMain(c, 'jb_bard'));
-export const bardFree = (c) => c?.race === 'fallen_angel' || (OVERHAUL && guestOf(c) === 'trap_trick'); // (her deck, umbrella and dress stay hers, Bard or not)
-export const BARD_ONLY = 'A Bard plays an instrument and wears a Bard\'s gear: nothing else';
-export const bardRefuses = (c, it) => !!it && isBard(c) && !bardFree(c) && !bardGear(it);
-export { bardGear, raisesPresence };
-// What a Bard (or one about to be) has on that is not a Bard's gear: [slot, id] pairs.
-export function bardMisfits(c) { if (bardFree(c)) return []; return SLOTS.filter((s) => c.equip?.[s] && !bardGear(ITEMS[c.equip[s]])).map((s) => [s, c.equip[s]]); }
-// Take it all off, into inv (a cursed piece that breaks when taken off breaks). Returns the ids taken off.
-export function bardStrip(c, inv) {
-  const off = [];
-  for (const [s, id] of bardMisfits(c)) { if (inv && ITEMS[id]) unequip(c, inv, s); else c.equip[s] = null; off.push(id); }
-  return off;
-}
 export const SKILLS = { smithing: 'Smithing', alchemy: 'Alchemy', cooking: 'Cooking', mining: 'Mining', herbalism: 'Herbalism', woodcutting: 'Woodcutting', persuasion: 'Persuasion', stealth: 'Stealth', lockpicking: 'Lockpicking' };
 export const MAX_LEVEL = 100;
 export const ATTR_BASE = 10, ATTR_POINTS = 6, ATTR_MAX_CREATION = 16, ATTR_MIN_CREATION = 8;
@@ -97,7 +81,7 @@ export function newCharacter(o) {
   // (o.choose: a chooser of its own, for someone made toward an end goal: rpg/goals.js)
   if (o.cls) addClassLevel(c, classAllowed(c.race, o.cls) ? o.cls : 'fighter', true, o.choose || (o.picks ? (id, from) => (from.includes(o.picks[id]) ? o.picks[id] : undefined) : null));
   for (const [s, id] of Object.entries(o.equip || {})) if (id) c.equip[s] = id;
-  if (isBard(c)) { bardStrip(c, null); if (!noHands(c)) c.equip.main ||= 'lute'; } // a Bard made by any road starts in a Bard's gear
+  if (isBard(c) && !noHands(c)) c.equip.main ||= 'lute'; // a Bard made by any road has an instrument to begin with
   restore(c);
   return c;
 }
@@ -429,8 +413,8 @@ export function brewWeapon(c, it) {
 }
 export function weaponOf(c) {
   const it = ITEMS[c.equip.main];
-  if (it?.brew && isBrewer(c) && !bardRefuses(c, it)) return brewWeapon(c, it);
-  if (it?.type === 'weapon' && !bardRefuses(c, it)) {
+  if (it?.brew && isBrewer(c)) return brewWeapon(c, it);
+  if (it?.type === 'weapon') {
     // hand wraps and knuckles add to the fist rather than replace it, so they never fall behind a monk's own training
     if (it.weapon?.unarmed) { const f = fistDamage(c); return { ...it, dmg: [f[0] + it.dmg[0], f[1] + it.dmg[1]], fist: f, bonus: it.dmg }; }
     if (it.grow?.dmg) { const g = grown(it, 'dmg', totalLevel(c)); return { ...it, dmg: [it.dmg[0] + g, it.dmg[1] + g] }; } // a signature weapon, grown with her
@@ -541,9 +525,8 @@ export function derived(c, ctx = {}) {
     const cl = CLASSES[k]; if (!cl) continue;
     bab += (cl.bab ?? 0.4) * l; hpCls += (cl.hp || 6) * l; mpCls += (cl.mp || 0) * l; spCls += (cl.sp ?? 1) * l;
   }
-  // a Bard is held to a Bard's gear (bardOnly): anything else still on them (an older save) gives nothing
   const items = [];
-  for (const s of SLOTS) { const it = ITEMS[c.equip[s]]; if (it && !bardRefuses(c, it)) items.push(it); }
+  for (const s of SLOTS) { const it = ITEMS[c.equip[s]]; if (it) items.push(it); }
   const sum = (k) => items.reduce((s, it) => s + (typeof it[k] === 'number' ? it[k] : 0) + grown(it, k, L), 0);
   const cast = casterLevels(c);
   const anyCaster = cast.arcane + cast.divine + cast.nature > 0 || mpCls > 0;
@@ -774,7 +757,7 @@ export function upgradeGrowth(c) {
   c.gv = GROWTH_V;
   return n;
 }
-// The Bard's rule came in (owner's request): every Bard level anyone had goes back to be chosen again, once (c.bv),
+// When the Bard was made anew (long ago, owner's request), every Bard level anyone had went back to be chosen again, once (c.bv),
 // growth, rolled skills and all, and so do levels in a class made for one character (data/classes.js only:
 // Frieren's studies) held by anyone else. A Spiritualist (who gives every level to the Spiritualist) may still take
 // the Bard levels handed back (c.bardOwed). Returns null if nothing was due, else { bard, other, codex }: the Bard
@@ -1051,7 +1034,7 @@ export const levelCap = (c) => { const k = kindClasses(c); return k ? Math.min(M
 // The order someone made above level 1 takes their classes in (a lair's monster follower, a made NPC): a kind's own
 // list if it has one; else their own class, their people's racial classes, the base classes of the same family, the
 // racial classes those open, the advanced classes of the family, and at the last any base class open to them (not the
-// Bard, whose rule would strip their gear).
+// Bard: nobody ends up singing for want of anything better).
 // known: what the player has been taught (c is theirs: someone they made or hired), or null for the world's own people,
 // who learned what they know long before.
 export function classPlan(c, first, known = null) {
@@ -1713,7 +1696,6 @@ export function equipProblem(c, id, slot) {
   if (slotFor(it, c) === 'feet' && RACES[c.race]?.noLegs) return RACES[c.race].ghost ? 'A ghost has no feet to wear them on' : 'A serpent\'s body has no feet to wear them on';
   const own = ownerProblem(c, it);
   if (own) return own;
-  if (bardRefuses(c, it)) return BARD_ONLY;
   if (it.type === 'shield' && ITEMS[c.equip.main]?.weapon?.two) return 'Your weapon needs both hands';
   if (slot === 'off' && it.type === 'weapon') return offHandProblem(c, id);
   return null;
@@ -1726,7 +1708,7 @@ function settleOffHand(c, inv) {
   return null;
 }
 // Gear that does not belong where it is goes to inv: a piece this game no longer has (dropped), anything but a
-// trinket on an accessory strap (an instrument, now a two-handed weapon), and on a Bard anything not a Bard's gear.
+// trinket on an accessory strap (an instrument, now a two-handed weapon), and what someone else owns (ownerProblem).
 // Who a piece is for: someone's signature gear (it.only: a character's id) is theirs alone, and a dress is a woman's.
 const GROW_NAME = { dmg: 'damage', def: 'Defence', mdef: 'Magic defence', eva: 'Evasion', tatk: 'Trick power', acc: 'Accuracy', mp: 'Max MP' };
 export const OWNER_NAME = { gojo:'Satoru Gojo', sukuna:'Ryomen Sukuna', rudeus:'Rudeus Greyrat', trap_trick: 'Trap Trick', frieren: 'Frieren', rimuru: 'Rimuru Tempest', hellsing: 'Hellsing' };
@@ -1743,7 +1725,7 @@ export function settleGear(c, inv) {
     const it = ITEMS[id];
     if (!it) { c.equip[s] = null; continue; }
     // and a brew in the weapon hand of someone who is no longer an Alchemist (a respec)
-    if (((s === 'acc1' || s === 'acc2') && it.type !== 'acc') || ownerProblem(c, it) || bardRefuses(c, it) || (it.brew && it.type !== 'weapon' && (s !== 'main' || !isBrewer(c)))) { unequip(c, inv, s); moved.push(id); }
+    if (((s === 'acc1' || s === 'acc2') && it.type !== 'acc') || ownerProblem(c, it) || (it.brew && it.type !== 'weapon' && (s !== 'main' || !isBrewer(c)))) { unequip(c, inv, s); moved.push(id); }
   }
   return moved;
 }
@@ -1814,7 +1796,7 @@ export function itemStats(it, grow = 1, c = null) {
     row('Range', W.minRange ? `${W.minRange}–${W.range}` : W.both ? `up close, or up to ${W.range} away` : W.ranged ? `1–${W.range}` : W.range > 1 ? `${W.range} (reach)` : '1');
     row('Hands', W.two ? 'Two' : 'One');
     if (bothArms(W, !!it.instrument)) row('Both arms behind it', 'the damage your attribute and your classes add to each blow counts twice');
-    if (affixTimes(it) > 1) row('Affixes', 'each one worked into it counts twice');
+    if (affixTimes(it) > 1 && (it.essence || it.forged || forgeableBase(ITEMS[rootOf(it.id)] || it))) row('Affixes', 'each one worked into it counts twice');
     if (W.thrown) row('Thrown', 'from the hand: no point-blank penalty; a pair can be thrown, one from each hand (Two-Weapon Fighting)');
     if (W.pierce) row('Goes through armour', `${Math.round(W.pierce * 100)}% of defence ignored; cannot be deflected`, W.pierce);
     for (const [k, t] of shotRows(W.shot)) row(k, t);
@@ -1834,9 +1816,7 @@ export function itemStats(it, grow = 1, c = null) {
   if (it.heal) row('Healing power', signed(it.heal), it.heal);
   if (it.pres) row('Presence', signed(it.pres), it.pres);
   if (it.tatk) row('Trick power', signed(it.tatk), it.tatk); // Trap Trick's card magic (data/trick.js)
-  if (it.instrument) row('Instrument', 'needs both hands: a Bard\'s weapon, weak to strike with');
-  if (it.bard) row('Bard\'s gear', 'a Bard wears only these', null, true);
-  else if (bardGear(it)) row('Bard\'s gear', it.kind === 'fans' ? 'a Bard can fight with them' : 'a Bard can wear it: it raises Presence', null, true);
+  if (it.instrument) row('Instrument', 'needs both hands: made for songs, weak to strike with');
   if (it.mp) row('Max MP', signed(it.mp), it.mp);
   if (it.hpPct) row('Max HP', `+${Math.round(it.hpPct * 100)}%`, it.hpPct);
   for (const [a, v] of Object.entries(it.attr || {})) row(ATTR_NAMES[a], signed(v), v);
@@ -1967,7 +1947,7 @@ export function compareItems(it, worn, grow = 1, c = null) {
 // below (down) what is worn there now (nothing worn: all of it is gained), then what the worn one gives that this one
 // does not. note: the powers it has that are not a figure (a trait, a grant, an effect on a hit).
 const SHORT_STAT = { 'Goes through armour': 'Armour piercing', 'Magic defence': 'Magic def', 'Critical chance': 'Crit', 'Critical damage': 'Crit damage', 'Damage bonus': 'All damage', 'Strength': 'STR', 'Dexterity': 'DEX', 'Constitution': 'CON', 'Intelligence': 'INT', 'Wisdom': 'WIS', 'Charisma': 'CHA' };
-const CARD_SKIP = /^(Hands|Type|Training|Taught by|Damage uses|Armour|Bard's gear|Instrument|Thrown|Weight|Value|Level|Tier|Requires|Worth|Worn by|Signature|Falls|Grows|Its whole suit|World Item|Charges|Cursed|Cures|Effect|Restores|Harms|Area|Throw range|Thrown damage|Inflicts|Casts)/;
+const CARD_SKIP = /^(Hands|Type|Training|Taught by|Damage uses|Armour|Instrument|Thrown|Weight|Value|Level|Tier|Requires|Worth|Worn by|Signature|Falls|Grows|Its whole suit|World Item|Charges|Cursed|Cures|Effect|Restores|Harms|Area|Throw range|Thrown damage|Inflicts|Casts)/;
 export function cardStats(it, worn = null, grow = 1, c = null) {
   const stats = [], note = [], bare = it.type === 'weapon' && !worn;
   for (const r of compareItems(it, worn || {}, grow, c)) {

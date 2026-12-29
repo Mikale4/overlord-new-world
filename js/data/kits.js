@@ -1,7 +1,7 @@
 // Starting equipment. Every class has its own kit, and each race changes it: dwarves carry axes
 // and a pick, lizardmen fight with spears, the undead carry grave salve instead of healing
 // potions (positive energy burns them), goblins start poor with crude gear, and so on.
-import { ITEMS, bardGear } from './items.js';
+import { ITEMS } from './items.js';
 import { CLASSES } from './classes.js';
 import { TREE_CLASSES, WAS } from './tree.js';
 import { OVERHAUL } from './overhaul.js';
@@ -18,7 +18,7 @@ export const CLASS_KITS = {
   samurai: { equip: { main: 'katana_iron', body: 'chainshirt_iron', feet: 'boots' }, items: [['rations', 2], ['stamina_draught', 1]], note: 'An iron katana of the southern style, a mail shirt and good boots.' },
   gunner: { equip: { main: 'musket_iron', body: 'leather_armor', cloak: 'cloak' }, items: [['rations', 2], ['antidote', 1]], note: 'An iron musket (a rare thing in this world), leather and a cloak to keep the powder dry.' },
   alchemist: { equip: { main: 'dagger_iron', body: 'robe', hands: 'leather_gloves' }, items: [['alchemist_fire', 2], ['potion_minor', 1], ['antidote', 1], ['enfine_herb', 3]], note: 'A knife for cutting herbs, a robe, gloves against the acids, two flasks of alchemist\'s fire and the makings of more potions.' },
-  bard: { equip: { main: 'lute', body: 'minstrel_doublet', cloak: 'motley_cloak' }, items: [['rations', 2], ['potion_minor', 1], ['ale', 1]], note: 'A lute in both hands (Presence +3; a Bard holds only an instrument), a minstrel\'s doublet (Presence +2) and a motley cloak (Presence +1). A Bard wears only a Bard\'s gear.' },
+  bard: { equip: { main: 'lute', body: 'minstrel_doublet', cloak: 'motley_cloak' }, items: [['rations', 2], ['potion_minor', 1], ['ale', 1]], note: 'A lute in both hands (Presence +3), a minstrel\'s doublet (Presence +2) and a motley cloak (Presence +1).' },
   shaman: { equip: { main: 'staff', body: 'hide_armor', acc1: 'spirit_fetish' }, items: [['enfine_herb', 3], ['herb_stew', 1], ['mana_potion', 1]], note: 'A plain staff, hides, a spirit fetish (+2 power), herbs and a mana potion.' },
 };
 
@@ -66,13 +66,13 @@ const FIRST_ARMS = {
   grimoire: 'grimoire_iron', orb: 'orb_iron', scepter: 'scepter_iron', instrument: 'lute', fans: 'fans_iron', brew: 'alchemist_fire',
 };
 export const armKind = (id) => { const I = ITEMS[id]; return !I ? null : I.brew ? 'brew' : I.kind || I.weapon?.kind || null; };
-// The kinds of weapon somebody can begin with: what their job teaches, then the six anyone can begin with (not a Bard, who
-// holds only a Bard's things; a fallen angel is free of that rule). With no job yet: those six.
+// The kinds of weapon somebody can begin with: what their job teaches, then the six anyone can begin with. With no
+// job yet: those six.
 // (Whoever begins with a bow or javelins knows how to use them, whatever else they learn: c.firstArm, rpg/tree.js treeWeapons.)
 export function startingArms(raceId, clsId) {
   const T = TREE_CLASSES[clsId];
   if (T?.tree.side !== 'job') return Object.keys(PLAIN_KITS);
-  return [...new Set([...T.weapons, ...(clsId === 'jb_bard' && raceId !== 'fallen_angel' ? [] : Object.keys(PLAIN_KITS))])].filter((k) => FIRST_ARMS[k]);
+  return [...new Set([...T.weapons, ...Object.keys(PLAIN_KITS)])].filter((k) => FIRST_ARMS[k]);
 }
 // ... in the make their people carry: crude and rusted for a skeleton or a goblin, iron for a dwarf or a dragonoid.
 export function firstArm(raceId, kind) {
@@ -347,13 +347,6 @@ export function startingKit(raceId, clsId, arm = null) {
   else add(k, 'potion_minor', 1);
   if (!R.undead && !R.construct && !k.items.some(([id]) => ITEMS[id]?.use?.food)) add(k, 'bread', 3);
   if (R.undead || R.construct) k.items = k.items.filter(([id]) => !ITEMS[id]?.use?.food || id === 'raw_meat');
-  // a Bard wears only a Bard's gear (data/gear.js bard: true): whatever a people's kit put on that is not, it does without
-  if (clsId === 'bard' && raceId !== 'fallen_angel') { // (a fallen angel is free of the rule: rpg/character.js bardFree)
-    // (a body with no hands, a dragon or a magical beast, whose kit has nothing held, sings with no instrument)
-    const hands = !!k.equip.main;
-    for (const s of Object.keys(k.equip)) if (k.equip[s] && !bardGear(ITEMS[k.equip[s]])) delete k.equip[s];
-    if (hands) k.equip.main ||= 'lute';
-  }
   for (const s of Object.keys(k.equip)) if (!k.equip[s] || !ITEMS[k.equip[s]]) delete k.equip[s];
   k.items = k.items.filter(([id, n]) => ITEMS[id] && n > 0);
   k.coin = R.coin ?? 120;

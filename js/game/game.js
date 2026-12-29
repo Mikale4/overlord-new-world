@@ -1008,10 +1008,10 @@ export class Game {
       CH.upgradeGrowth(c);
       if (c.classes.bard) CH.clampVitals(c);
     }
-    // the Bard's rule (character.js upgradeBard), once: every Bard level goes back to be chosen again, with a Codex of
+    // the Bard made anew (character.js upgradeBard), once, for a save from before it: every Bard level goes back to be chosen again, with a Codex of
     // Unmaking for each who had other job levels too; Frieren's studies held by anyone else go back the same way. Gear
     // that no longer fits where it is (an instrument on a strap: instruments are two-handed weapons now; a piece this
-    // game no longer has) goes to the pack, and a Bard's gear that is not a Bard's comes off.
+    // game no longer has) goes to the pack.
     const bardBack = [];
     // lair members and made NPCs were once given every level in one class, past its cap (a Fog Knight with Warrior 74):
     // the levels past the caps, and in classes their kind cannot follow, are spread again (character.js fixClassCaps)
@@ -1088,7 +1088,7 @@ export class Game {
     if (!moved && !filled?.length) this.ui.toast('Loaded.'); // (else a window opens, and it would lie over it)
     for (const [c, r] of bardBack) {
       const who = c === S.player ? 'Your' : `${c.name}'s`, n = r.bard + r.other;
-      this.journal(`${who} ${r.bard ? `${r.bard} Bard level${r.bard > 1 ? 's' : ''}` : ''}${r.bard && r.other ? ' and ' : ''}${r.other ? `${r.other} level${r.other > 1 ? 's' : ''} of Frieren's studies` : ''} ${n > 1 ? 'were' : 'was'} handed back, to choose again: the Bard's rules changed (a Bard holds only an instrument and wears only a Bard's gear).${r.codex ? ' A Codex of Unmaking is in your pack, free, should you want to start over.' : ''}`, true);
+      this.journal(`${who} ${r.bard ? `${r.bard} Bard level${r.bard > 1 ? 's' : ''}` : ''}${r.bard && r.other ? ' and ' : ''}${r.other ? `${r.other} level${r.other > 1 ? 's' : ''} of Frieren's studies` : ''} ${n > 1 ? 'were' : 'was'} handed back, to choose again: the class was made anew after you last played.${r.codex ? ' A Codex of Unmaking is in your pack, free, should you want to start over.' : ''}`, true);
     }
     if (refund) this.journal(`The Codex of Unmaking you read gives back the ${refund} attribute point${refund > 1 ? 's' : ''} you had spent: spend them again on your character sheet.`, true);
     for (const [name, n] of refunds) this.journal(`The Codex of Unmaking ${name} read gives back the ${n} attribute point${n > 1 ? 's' : ''} spent on them: spend them again on their character sheet.`, true);

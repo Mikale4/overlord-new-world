@@ -28,8 +28,10 @@ export const abMeta = (id, more = '') => { const A = ABILITIES[id]; return [kind
 export const raceTag = (id) => { const r = ABILITIES[id]?.raceOf; return r ? `<em class="race-only">${esc(RACES[r]?.name || r)} only</em>` : ''; };
 // c: the character it is for; s: their numbers, if they are at hand already (a unit's, in battle)
 // bare: they have no hands to hold anything with (data/paws.js)
-export function abBody(id, c = null, s = null, bare = CH.noHands(c)) {
-  const A = ABILITIES[id], num = A.kind !== 'passive' && (s || numbersOf(c)), { lines, look } = abilityLines(id, num || null, !c?.equip || bare || CH.fitsHand(c, id), bare);
+// hold: what a succubus's nature adds to a Sleep or a Charm (data/races.js beguile)
+export const holdOf = (c) => RACES[c?.race]?.beguile || 0;
+export function abBody(id, c = null, s = null, bare = CH.noHands(c), hold = holdOf(c)) {
+  const A = ABILITIES[id], num = A.kind !== 'passive' && (s || numbersOf(c)), { lines, look } = abilityLines(id, num || null, !c?.equip || bare || CH.fitsHand(c, id), bare, hold);
   return `<div class="ab-tell">${lines.map(([t, how]) => (/:$/.test(t.trim()) ? `<p class="ab-if">${esc(t)}</p>` : `<p class="ab-line">${esc(t)}${how ? `<small>${esc(how)}</small>` : ''}</p>`)).join('')}${look ? `<p class="ab-look">${esc(look.replace(/[.?!…]?$/, (x) => x || '.'))}</p>` : ''}</div>`;
 }
 // a battle trait, as it is told to whoever has it

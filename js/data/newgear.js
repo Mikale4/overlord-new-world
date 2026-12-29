@@ -117,7 +117,7 @@ export const NEW_KIND_TEXT = {
   warhammer: 'A block of metal on a long haft, for two hands. It is slow to aim and hard to forget. Strength drives it.',
   orb: 'A ball of crystal on a claw of gold, held in the open palm. It spits arcane bolts and carries a great deal of spell power, but it is no use with a foe in your face. Intelligence and Wisdom share the work.',
   grimoire: 'A heavy spellbook, read aloud with one hand on the page. Its bolts are arcane and its spell power is great, but it is no use with a foe in your face. Intelligence drives it.',
-  fans: 'A pair of steel-ribbed fans, sharp along the top. They count as a Bard\'s gear, and dance as well as they cut. Dexterity and Charisma share the work.',
+  fans: 'A pair of steel-ribbed fans, sharp along the top, that dance as well as they cut. Dexterity and Charisma share the work.',
   handaxe: 'A one-handed axe with a bearded head, balanced to be thrown three cells or swung up close. Strength and Dexterity share the work.',
   dagger: 'A narrow double-edged blade as long as a hand. Quick, and good at finding the gap in a foe\'s guard. Dexterity drives it.',
   kunai: 'A short leaf-bladed throwing knife with a ring at the pommel. Heavier than a shuriken and shorter in reach, it goes in deeper, and it will do for close work too. Dexterity drives it.',

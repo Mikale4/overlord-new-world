@@ -312,7 +312,8 @@ test('the text of each new skill gives the numbers in its data', () => {
     if (a.base && !d.includes(String(a.base))) bad.push(`${id}: base ${a.base}`);
     for (const s of [...(a.status || []), ...(a.selfStatus || [])]) {
       if (s[1] < 1 && !d.includes(pct(s[1]))) bad.push(`${id}: ${s[0]} chance ${pct(s[1])}`);
-      if (s[2] && !d.includes(String(s[2])) && !(s[2] === 1 && /next turn|1 turn|a turn/.test(d))) bad.push(`${id}: ${s[0]} ${s[2]} turns`);
+      const held = a.holds && ['sleep', 'charm'].includes(s[0]) ? s[2] + a.holds : s[2]; // (a succubus's own: what lands, a turn longer)
+      if (s[2] && !d.includes(String(held)) && !(s[2] === 1 && /next turn|1 turn|a turn/.test(d))) bad.push(`${id}: ${s[0]} ${s[2]} turns`);
     }
     if (a.range && typeof a.range === 'number' && a.range > 1 && !d.includes(String(a.range))) bad.push(`${id}: range ${a.range}`);
   }

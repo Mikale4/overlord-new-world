@@ -12,7 +12,7 @@ import { RACES, RACE_ORDER, ORIGINS } from '../data/races.js';
 import { NEW_RACES } from '../rpg/moveover.js';
 import { CLASSES, BASE_CLASSES, DEED_NAMES } from '../data/classes.js';
 import { ABILITIES, abilityFacts, STATUS_NAMES } from '../data/abilities.js';
-import { abBody, abMeta, raceTag, kindOf, numbersOf, traitText } from './abtext.js';
+import { abBody, abMeta, raceTag, kindOf, numbersOf, traitText, holdOf } from './abtext.js';
 import { FAMILY_NAME, rcId } from '../data/raceclass.js';
 import { FORM_OF, CALLING_NAME, CALLING_WHO, CALLING_ORDER } from '../data/callings.js';
 import { ITEMS, RECIPES, RARITY_COLOR, WEAPONS, isEquip, canTemper } from '../data/items.js';
@@ -215,7 +215,7 @@ import { weaponFxOptions } from '../render/weaponfx.js';
 import { battleFxOptions } from '../game/battlecine.js';
 // What is left to say of a skill once its lines are told (abtext.js): its cost, its reach. A skill of the older books, told in
 // one sentence, has all its numbers here.
-const factsOf = (id, c) => { const A = ABILITIES[id], f = abilityFacts(id, A?.best ? numbersOf(c) : null); return (A?.kit ? f.filter((x) => /( [MS]P\b|^No cost|^Cooldown|^Free|^Range|^Adjacent|^Weapon range|^Area|^Yourself|^Everyone|^Charge|battle)/.test(x)) : f).map((x) => `<span>${esc(x)}</span>`).join(''); };
+const factsOf = (id, c) => { const A = ABILITIES[id], f = abilityFacts(id, A?.best ? numbersOf(c) : null, holdOf(c)); return (A?.kit ? f.filter((x) => /( [MS]P\b|^No cost|^Cooldown|^Free|^Range|^Adjacent|^Weapon range|^Area|^Yourself|^Everyone|^Charge|battle)/.test(x)) : f).map((x) => `<span>${esc(x)}</span>`).join(''); };
 export class UI {
   constructor(game) {
     this.g = game;
@@ -1392,33 +1392,12 @@ export class UI {
     });
     this.root.appendChild(p); this.popEl = p;
   }
-  takeLevel(c,cls,agreed=false) {
+  takeLevel(c,cls) {
     const g=this.g, inv=g.S.inv;
-    // a first Bard level (character.js isBard): everything that is not a Bard's gear comes off, so ask first
-    const misfits = cls==='bard' && !CH.isBard(c) ? CH.bardMisfits(c) : [];
-    if (misfits.length && !agreed) {
-      this.popEl?.remove();
-      const p=el('div','skillpop');
-      p.innerHTML=`<div class="sp-card"><button class="sp-x" data-x aria-label="Cancel">${icon('x')}</button><h3>${esc(c.name)} · take up the Bard?</h3>
-        <p>A Bard plays an instrument, held in both hands, and wears only a Bard's gear, whatever other classes ${c===g.S.player?'you have':'they have'}. If ${c===g.S.player?'you take':`${esc(c.name)} takes`} a level in Bard, everything below comes off and goes to your pack:</p>
-        <ul>${misfits.map(([s,id])=>`<li>${esc(CH.SLOT_NAMES[s])}: ${esc(ITEMS[id].name)}</li>`).join('')}</ul>
-        <p class="muted">A Bard's instruments, clothes and trinkets are sold at the Golden Pavilion in E-Rantel, the Clothier and the general store.</p>
-        <div class="row"><button class="btn primary" data-yes>Take the level</button><button class="btn" data-x>Cancel</button></div></div>`;
-      p.onclick=(e)=>{
-        e.stopPropagation();
-        const bt=e.target.closest('button');
-        if (!bt && e.target!==p) return;
-        p.remove(); this.popEl=null;
-        if (bt?.hasAttribute('data-yes')) this.takeLevel(c,cls,true);
-      };
-      this.root.appendChild(p); this.popEl=p;
-      return;
-    }
     const title=CH.className(cls, c)+' '+((c.classes[cls]||0)+1);
     const before=CH.invCount(inv,'die_renewal') ? structuredClone(c) : null;
     const show=(r,picked=false)=>{
       if (!r) return;
-      if (cls==='bard') { const off=CH.bardStrip(c,inv); if (off.length) g.journal(`${c===g.S.player?'You':c.name} took up the Bard, and took off ${off.map((id)=>ITEMS[id]?.name||id).join(', ')} (in your pack): a Bard holds only an instrument and wears only a Bard's gear.`, true); }
       g.sfx('levelup');
       const wait = r.waiting.map((a) => `${ABILITIES[a].name} waits for tier ${ABILITIES[a].tier}`);
       const cal = r.calling ? ` Your calling is now ${CALLING_NAME[r.calling.to]} (was ${CALLING_NAME[r.calling.from]}): your racial abilities change form.` : '';

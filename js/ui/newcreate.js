@@ -20,7 +20,7 @@ import { bodyWith, modelForChar } from '../game/entities.js';
 import { addFace } from '../render/faces.js';
 import { fillPictures } from '../render/thumbs.js';
 import { icon, abilityIcon } from './icons.js';
-import { abBody, abMeta, raceTag } from './abtext.js';
+import { abBody, abMeta, raceTag, holdOf } from './abtext.js';
 import { fmtCoins } from '../core/math.js';
 import { $, esc } from './dom.js';
 
@@ -138,7 +138,7 @@ export function firstHTML(st) {
     <div class="ctiles arms">${armIcon(st)}</div>${cannot(st)}`}`;
 }
 const skillCards = (st) => `<h4 class="ct-h">Your first skill <small>choose one of three</small></h4>
-    <div class="roll-cards first3">${optionsOf(st).map((x) => { const A = ABILITIES[formOf(st, x)]; return `<button type="button" class="roll-card ${st.first === x ? 'hit' : ''}" data-first="${x}" aria-pressed="${st.first === x}">${raceTag(formOf(st, x))}<b>${icon(abilityIcon(A))}${esc(A.name)}</b><small>${esc(abMeta(formOf(st, x)))}</small>${abBody(formOf(st, x))}</button>`; }).join('')}</div>
+    <div class="roll-cards first3">${optionsOf(st).map((x) => { const A = ABILITIES[formOf(st, x)]; return `<button type="button" class="roll-card ${st.first === x ? 'hit' : ''}" data-first="${x}" aria-pressed="${st.first === x}">${raceTag(formOf(st, x))}<b>${icon(abilityIcon(A))}${esc(A.name)}</b><small>${esc(abMeta(formOf(st, x)))}</small>${abBody(formOf(st, x), null, null, false, holdOf(st))}</button>`; }).join('')}</div>
     <p class="muted">Every second level of a class teaches something, and every time you choose it from three.</p>`;
 function guestFirstHTML(st) {
   const C = CLASSES[st.cls], G = PLAYABLE[st.as], bases = guestBases(st), given = (C.grants[1] || []).slice(1).map((x) => CH.slotForm(me(st), st.cls, x)).filter((x) => ABILITIES[x]);

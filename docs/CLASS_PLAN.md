@@ -205,8 +205,8 @@ Three jobs teach a weapon that uses a stat they do not grow. The fix is Rimuru's
 | Martial Artist | Staff | Dexterity, like their fists |
 | Thief | Shortsword | Dexterity |
 
-- (review) **A Bard's gear.** Today one Bard level strips off everything that is not a Bard's. With many base jobs open to all, that rule holds only
-  while Bard is the main job, and war fans count as a Bard's gear.
+- **A Bard's gear.** No lock (the owner, #473): a Bard holds and wears anything, and anyone holds an instrument and wears a Bard's gear. (Before it, a
+  Bard was held to a Bard's gear.)
 
 ## Men and women
 **Fully different, like two different classes:** a man and a woman of the same class have their own skills, passives and growth.
@@ -244,7 +244,7 @@ Every level after goes into the race, into that class or into a job a mentor has
   - (review) Anyone who joins with levels already taken can have every class of theirs chosen again, once, free, from the character sheet.
 - **What the creation screen asks (built):** name and sex, the race (all of them as pictures, with what each can become),
   the class, its first skill (one of three) and a weapon, attributes, looks, origin. (review) With a class: what it wears, and any kind of weapon it
-  teaches or everyone can use, the plainest of its kind (a Bard only a Bard's; data/kits.js `startingArms`). With none yet: a dagger, a shortsword,
+  teaches or everyone can use, the plainest of its kind (data/kits.js `startingArms`). With none yet: a dagger, a shortsword,
   a club, a staff, a shortbow or javelins (the owner: "there should be ranged starter weapons as well"; a class may begin with these too, and whoever does is
   trained in it for good), with a padded coat (a plain robe with the staff). The word on every screen is **race**, never "people" (the owner).
 - (review) **Codexes.** What a mentor taught you stays taught: the Codex of Unmaking gives the levels back to spend again on any class you have been
@@ -503,7 +503,7 @@ Brain has the Hillside Cave, so the Shadow Elf mentor gets a ravine of their own
   - Flamme's Apprentice and Demon Slayer are dropped: they were only there to bring her to 100.
   **Trap Trick (the owner's rule: she gets generic classes too). Everything below is approved, names and pictures too.** The same rules as Frieren's:
   - Generic: Thief, Seer and Bard, all their advancements and awakenings open, advancing from whichever the player likes. (Not Arcane Mage: its Illusionist is what her own
-    Phantom Illusionist already is.) Bard's rule about Bard gear must not take her deck, umbrella and dress away.
+    Phantom Illusionist already is.)
   - Her own: three bases of three branches, and the cat's. **The cat is a base class of its own, hers alone, and no branch of any other (the owner's rule).** The six classes of the owner's sheet that had been folded into others come back
     as classes of their own (Paradox Magician, Black Card Sorceress, Court of Fools, Carnival Arcanist, Mistress of Illusions, Wonderland Witch). She keeps every
     skill she has: each goes to the class it belongs with.

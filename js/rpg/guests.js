@@ -47,6 +47,25 @@ export function sorcererSkills(c) {
   }
   return n;
 }
+// Gojo's own road went through Infinity 8 and Six Eyes 7; it takes Infinity to 15 now (the owner, #472). One whose levels
+// are still just what that road gave him, and in whose place nobody chose, has those seven in Infinity instead. Anyone
+// whose classes or Six Eyes skills were chosen by a player keeps them. True if he was changed; it cannot happen twice.
+const EYES = 'gb_six_eyes', INFINITY = 'gb_infinity';
+const FIRST_ROAD = [['gb_six_sorcerer', 15], ['rb_human', 5], ['jb_martial', 5], [INFINITY, 8], [EYES, 7], ['gb_reversal_red', 15], ['gb_lapse_blue', 15], ['gw_hollow_purple', 5], ['gw_gojo_domain', 5], ['ga_gojo_reverse', 10], ['ga_gojo_amplification', 10]];
+export function infinityRoad(c) {
+  const n = c?.classes?.[EYES] || 0;
+  if (!OVERHAUL || !n || guestOf(c) !== 'gojo' || c.isPlayer || c.anew === 0) return false;
+  let left = CH.totalLevel(c);
+  for (const [k, to] of FIRST_ROAD) { const l = Math.min(to, left); if ((c.classes[k] || 0) !== l) return false; left -= l; }
+  if (left || Object.keys(c.picked || {}).some((k) => k.startsWith(EYES + ':'))) return false;
+  const was = CH.derived(c), part = (v, m) => (m > 0 ? Math.min(1, Math.max(0, (v ?? m) / m)) : 1);
+  const hp = part(c.hp, was.maxHp), mp = part(c.mp, was.maxMp), sp = part(c.sp, was.maxSp);
+  CH.dropClass(c, EYES);
+  for (let i = 0; i < n; i++) CH.addClassLevel(c, INFINITY, true);
+  const now = CH.derived(c);
+  c.hp = c.hp > 0 ? Math.max(1, Math.round(now.maxHp * hp)) : c.hp; c.mp = Math.round(now.maxMp * mp); c.sp = Math.round(now.maxSp * sp);
+  return true;
+}
 // A guest from before the class tree: the same level, taken again along the road, everything they knew kept, and their
 // attributes, what was spent on them, their gear and the rest as they were. True if there was anything to change.
 export function guestMove(c) {

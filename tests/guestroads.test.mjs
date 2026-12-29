@@ -9,7 +9,7 @@ const { ABILITIES } = await import('../js/data/abilities.js');
 const { TRICK_CLASSES } = await import('../js/data/trick.js');
 const { OPTIONS } = await import('../js/data/treekit.js');
 const { followsOf } = await import('../js/data/follows.js');
-const { guestTo, guestMove, guestLevels, oldKnown, oldClasses } = await import('../js/rpg/guests.js');
+const { guestTo, guestMove, guestLevels, oldKnown, oldClasses, infinityRoad } = await import('../js/rpg/guests.js');
 const { spawnFrieren, collect, available, FRIEREN_BUILD } = await import('../js/sim/frieren.js');
 const { spawnGreyrat, research } = await import('../js/sim/greyrat.js');
 const { spawnRimuru, rimuruHour } = await import('../js/sim/rimuru.js');
@@ -99,4 +99,28 @@ test('every trick, spell and technique the old classes taught them has a place i
   const taught = (who, sex) => new Set(followsOf({ id: who }).flatMap((k) => [...Object.values(OPTIONS[k]?.[sex] || {}).flat(), ...Object.values(TREE_CLASSES[k].grants || {}).flat()]));
   const T = taught('trap_trick', 'f');
   for (const [k, C] of Object.entries(TRICK_CLASSES)) for (const a of Object.values(C.grants || {}).flat()) assert.ok(T.has(a), `${k}: ${ABILITIES[a]?.name || a}`);
+});
+
+test('Gojo\'s own road takes Infinity to 15, and one from before whom nobody chose for goes that way too, once', async () => {
+  const { buildSorcerer } = await import('../js/sim/jujutsu.js');
+  const road = GUEST_SETS.gojo.road, before = [...road.slice(0, 3), ['gb_infinity', 8], ['gb_six_eyes', 7], ...road.slice(4)], sorted = (o) => Object.entries(o).sort();
+  const old = (L) => { GUEST_SETS.gojo.road = before; try { return buildSorcerer('gojo', L); } finally { GUEST_SETS.gojo.road = road; } };
+  assert.equal(buildSorcerer('gojo', 70).classes.gb_infinity, 15); assert.ok(CH.knownAbilities(buildSorcerer('gojo', 70)).includes('k_infinite_distance'));
+  for (const L of [36, 70, 84, 100]) {
+    const c = old(L), want = buildSorcerer('gojo', L); assert.ok(c.classes.gb_six_eyes > 0);
+    c.anew = 1; c.attrPoints = 3; (c.picked ||= {})['gb_infinity:s2'] = c.rolls['gb_infinity:s2'] = 'k_half_and_half_again'; want.rolls['gb_infinity:s2'] = 'k_half_and_half_again';
+    c.hp = Math.round(CH.derived(c).maxHp / 2);
+    assert.ok(infinityRoad(c), `level ${L}`);
+    assert.deepEqual(c.classes.gb_six_eyes, undefined); assert.deepEqual(sorted(c.classes), sorted(want.classes)); assert.deepEqual(sorted(c.rolls), sorted(want.rolls), 'what was chosen in Infinity stays');
+    for (const a of CH.ATTRS) assert.ok(Math.abs((c.grow[a] || 0) - (want.grow[a] || 0)) < 1e-6, a);
+    assert.equal(CH.totalLevel(c), L); assert.equal(c.attrPoints, 3); assert.equal(c.pendingLevels, 0); assert.equal(c.anew, 1, 'his classes can still be chosen');
+    const half = c.hp / CH.derived(c).maxHp; assert.ok(half > 0.45 && half < 0.55); assert.ok(!infinityRoad(c), 'once');
+  }
+  // anyone a player chose for keeps what was chosen
+  const no = (why, f) => { const c = old(70); f(c); const was = { ...c.classes }; assert.ok(!infinityRoad(c), why); assert.deepEqual(c.classes, was, why); };
+  no('his classes were chosen anew', (c) => { c.anew = 0; });
+  no('a skill of Six Eyes was chosen', (c) => { (c.picked ||= {})['gb_six_eyes:s1'] = c.rolls['gb_six_eyes:s1']; });
+  no('another class was taken', (c) => { c.pendingLevels = 1; CH.addClassLevel(c, 'gb_six_eyes'); });
+  no('the player plays as him', (c) => { c.isPlayer = true; });
+  assert.ok(!infinityRoad(buildSorcerer('sukuna', 70)));
 });

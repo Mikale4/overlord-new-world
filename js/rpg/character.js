@@ -1398,6 +1398,17 @@ export function unmakeBar(c, id) {
   }
   return null;
 }
+// A whole class taken out, its growth and what was chosen in it with it; the levels are the caller's to put elsewhere
+// (rpg/guests.js infinityRoad). How many there were.
+export function dropClass(c, id) {
+  const n = c.classes?.[id] || 0;
+  if (!n) return 0;
+  upgradeGrowth(c); creditClassDeeds(c);
+  for (const [a, g] of Object.entries(growthOf(CLASSES[id], c))) c.grow[a] = Math.round(((c.grow[a] || 0) - g * n) * 1e6) / 1e6;
+  for (const m of [c.rolls, c.picked]) for (const k of Object.keys(m || {})) if (k.startsWith(id + ':')) delete m[k];
+  delete c.classes[id];
+  return n;
+}
 // Returns { id, level: the one taken back, lost: the skills and passives gone with it }, or null.
 export function unmakeOne(c, id) {
   if (unmakeBar(c, id)) return null;

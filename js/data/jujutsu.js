@@ -40,7 +40,7 @@ for (const who of ['gojo','sukuna']) {
     const infinity = teach('gb_infinity','Infinity',[],
       'The space between him and you, cut in half for ever. Blows slow down and stop before they reach him, and he steps across a street in one stride.');
     own.infinity.gives = { 1: ['k_infinity'] };
-    const eyes = teach('gb_six_eyes','Six Eyes',[],
+    teach('gb_six_eyes','Six Eyes',[],
       'Eyes that see cursed energy down to the last grain. He finds every weakness, hardly ever misses, and spends next to nothing.',0);
     const red = teach('gb_reversal_red','Red',[],
       'His technique turned inside out. It throws everything away from him: people, walls and the street they stood in.');
@@ -48,7 +48,8 @@ for (const who of ['gojo','sukuna']) {
       'His technique at its strongest pull. It drags foes together, holds them there and crushes them.');
     const purple = teach('gw_hollow_purple','Hollow Purple',[red,blue],
       'Red and Blue pushed into each other. What comes out weighs more than anything ought to, and leaves nothing behind it.');
-    road.push([infinity,8],[eyes,7],[red,15],[blue,15],[purple,5],[domain,5],[reverse,10],[amplification,10]);
+    // (the owner: Infinity to 15 and not Six Eyes; one who came along the road before that: rpg/guests.js infinityRoad)
+    road.push([infinity,15],[red,15],[blue,15],[purple,5],[domain,5],[reverse,10],[amplification,10]);
   } else {
     const cleave = teach('gb_cleave','Cleave',[],
       'The cut for whatever he can touch. It measures how tough you are and makes itself sharp enough.',2);

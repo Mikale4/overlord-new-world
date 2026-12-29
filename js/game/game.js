@@ -85,7 +85,7 @@ import { meetGuest } from '../cine/scenes/flowers.js';
 import { spawnFrieren, travelHour, upgradeFrieren, rebuildFrieren, available as guestCacheAvailable } from '../sim/frieren.js';
 import { takeToRoad, backOnRoad, roamHour, roams } from '../sim/roamers.js';
 import { spawnTrapTrick, trickHour, catTrapTrick, ownTrapTrick } from '../sim/traptrick.js';
-import { guestMove } from '../rpg/guests.js';
+import { guestMove, infinityRoad } from '../rpg/guests.js';
 import { TTLand, loadTT } from './ttland.js';
 import { TTGenerator, TT_TRAIL, TT_PLACES } from '../world/thistlewick.js';
 import { Auras, auraOptions } from '../render/auras.js';
@@ -970,6 +970,9 @@ export class Game {
     // (the class tree, data/overhaul.js) the four guests' levels from before it are taken again in their own classes: the
     // same level, everything they knew kept (rpg/guests.js). Once; nothing while the tree is off.
     for (const c of [...Object.values(S.companions || {}), ...Object.values(S.npcs || {}).flatMap((n) => [n?.traveler, n?.fellowBuild])]) guestMove(c);
+    // Gojo's own road takes Infinity to 15 now and leaves Six Eyes out: one nobody has chosen for goes that way too, once
+    for (const c of [S.npcs?.gojo?.traveler, S.npcs?.gojo?.fellowBuild]) if (c && c !== S.companions?.gojo) infinityRoad(c);
+    if (infinityRoad(S.companions?.gojo)) (S.journal ||= []).push({ t: S.t, important: true, text: `Gojo's own build is Infinity 15 now: his 7 levels in Six Eyes went into it.${CH.canChooseAnew(S.companions.gojo) ? ' You can still choose all of his classes yourself, once, for free (Character).' : ''}` });
     // everyone else with them: the player has every level back to choose again, whoever serves them keeps theirs (rpg/moveover.js)
     const moved = MOV.moveSave(S);
     // and what their classes teach now that they did not when the levels were taken (the same place)

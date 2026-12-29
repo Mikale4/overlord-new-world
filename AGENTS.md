@@ -127,6 +127,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Gojo's own build takes Infinity to 15 (#472).** The owner: "make his automatic build go to 15 in Infinity". His road (js/data/jujutsu.js) is Sorcerer 15, Human 5, Martial Artist 5, Infinity 15, Red 15, Blue 15, then as
+  before (Hollow Purple, Domain Expansion, Reverse Cursed Technique, Domain Amplification). Six Eyes is off it and still open to whoever chooses it for him.
+  - A Gojo from before: `infinityRoad(c)` (js/rpg/guests.js, called on loading) moves the seven levels of Six Eyes into Infinity, once, only if his classes are exactly what the first road gave and nobody chose for him (not
+    after "Choose Gojo's classes yourself", not with a Six Eyes skill picked, not a player who plays as him). With you, the journal says so. `CH.dropClass` takes a whole class out with its growth and choices.
+  - He now has Infinite Distance and Now You Have His Attention on Auto. One-on-one on Auto, no gear, who beat him: at 70, Sukuna 3 of 24 (12 of 12 with the old road on the same seeds), Hellsing 8 of 8, Trap Trick 8 of 8,
+    Rimuru 8 of 8, Frieren 4 of 8; at 100, Sukuna 6 of 20 (8 of 10), Hellsing 10 of 10, Trap Trick 8 of 8, Rimuru 4 of 8, Frieren 0 of 8. Told to the owner; no number was changed.
+  - Tests: tests/guestroads.test.mjs. Co-op VERSION onw-coop-30.
 - **Infinite Distance: two rounds, a hard wait of four, and a price for dispelling it (#471).** The owner: "Infinite distance lasts 2 rounds, and then it's on cooldown for 4 rounds. Its cooldown cannot be
   manipulated ... It's a hard cooldown." / "Even with infinite distance up, it can still be dispelled, by effects that would dispel it." / "If someone does dispel it, they'll take heavy damage, and Gojo
   will heal that amount."
@@ -148,7 +155,7 @@ Done, and deployed:
     Those on himself work only while Infinity is on (`canUse` says "Infinity is off"). **A new debuff in `BAD` needs its opposite in `TURNED` (js/data/trick.js).**
   - Rules: js/rpg/infinity.js (`infCaught` when it stops something: hang, slide, late, MP; `infTurn` at the start of his turn; `infShuts`/`infSifts` for debuffs; `infFar`; `infLender`; `infPinOf`; `infSaves`;
     `infLocked`), hooked into combat.js. All it keeps is plain data on `u.inf` and `b.infOut`, because a co-op battle packs it.
-  - Auto: `infWorthOf` says what each is worth. The automatic Gojo has Infinity only to level 8, so he takes the first choice at levels 1 to 7; the later ones come to a Gojo whose player raises it to 15.
+  - Auto: `infWorthOf` says what each is worth. The automatic Gojo had Infinity only to level 8 then (to 15 since #472); he takes the first choice at each level.
     Auto never opens with a blink that is no attack (`bestPlan` passes over `utility`), so it does not use Folded Step; it is for a player.
   - Seen: `flung` in js/cine/techniques.js (what hung in the air goes off somewhere else, or back). Still nothing round him, never a dome or a barrier.
   - Measured on Auto, one-on-one, no gear, who beat Gojo: at 70, Sukuna 19 of 24 (21 of 24 before), Hellsing 10 of 10, Trap Trick 10 of 10, Frieren 10 of 10, Rimuru 8 of 8, Rudeus 0 of 8; at 100, Sukuna

@@ -2,10 +2,13 @@
 // The first of each three is what he takes when nobody chooses for him: his techniques as they were given to him. The
 // lines that are only an id (k_...) are the ones he shares with every sorcerer: they are written in guest_gojo.js.
 // What a class teaches outright, beside the three to choose from (data/jujutsu.js gives). The owner's rule: "Once you're
-// in the Maharaga class, you get him."
+// in the Maharaga class, you get him." And the tenth level's: "Maharaga should automatically start on the field once that
+// class is maxed." (rpg/combat.js generalStands; what its card says: STANDS below)
 export const GIVEN = {
-  ga_mahoraga: ['Mahoraga|u sum:jj_general:1:99 r5 uses1 then>!fear:1 fx:gate:holy|He has never once been tamed, by anybody, before this. He is standing behind Sukuna, with a wheel turning over his head'],
+  ga_mahoraga: ['Mahoraga|u sum:jj_general:1:99 r5 uses1 then>!fear:1 fx:gate:holy|He has never once been tamed, by anybody, before this. He is standing behind Sukuna, with a wheel turning over his head', 'Already Here|P|Nobody called him. He was there when you came round the corner, and he had been there for some time'],
 };
+export const STANDS = 'k_already_here';
+export const STANDS_TEXT = ['You no longer have to call Mahoraga. He is on the field beside you when a battle begins, and it costs you no turn and no MP.', 'It is still once a battle: if he is killed, you cannot call him again in that battle.'];
 export default `
 # gb_curse_sorcerer school:arcane
 Cursed Reinforcement|b atk_up:3 def_up:3 quick then>hp4 fx:rage:curse|He has only stood up straight. The boards have started to go under him

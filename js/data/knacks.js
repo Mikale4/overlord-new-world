@@ -51,7 +51,8 @@ const kind = (d) => { const k = HARM[d] ?? d; return k ? `${k} ` : ''; };
 const GROW = { atk: 'damage', def: 'defence', mdef: 'magic defence', crit: 'critical-hit chance', acc: 'accuracy', eva: 'evasion', pow: 'Spell, Nature and Healing power', move: 'stride' };
 const GROUND = { fire: 'fire', brambles: 'brambles', smoke: 'smoke', holy: 'holy ground', unholy: 'defiled ground' };
 export const NAMED = { jj_general: 'Mahoraga', jj_agito: 'Agito', jj_dog: 'the two Divine Dogs, one white and one black,', jj_toad: 'two winged toads' }; // summons that go by a name of their own
-export const CALLED_TOO = { jj_general: 'He stays until he is killed, even after you fall, and your side has not lost while he stands. No spell can send him away. Every time a kind of damage hurts him, that kind does 10% less to him from then on, up to 60% less.' }; // and what is worth knowing of them
+export const CALLED_OF = { jj_general: 1 }; // how much of its caller's level a summon has, where it is not the usual share (kitlang.js readSkill). The owner's rule: Mahoraga's is all of Sukuna's
+export const CALLED_TOO = { jj_general: 'He is the same level as you. He stays until he is killed, even after you fall, and your side has not lost while he stands. No spell can send him away. Every time a kind of damage hurts him, that kind does 10% less to him from then on, up to 60% less.' }; // and what is worth knowing of them
 const name = (id) => NAMED[id] || (id.startsWith('purgatory_') ? 'treacherous ' : '') + id.replace(/_/g, ' '); // (data/hellsing.js: with no foe in reach it may turn on anyone)
 // word: [how it reads (w: the letter before it, n: its number, a, b: what follows the colons), about what one is worth in turns of fighting]
 export const EFFECTS = {

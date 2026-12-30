@@ -58,8 +58,8 @@ for (const who of ['gojo','sukuna']) {
     const shadows = teach('gb_ten_shadows','Ten Shadows',[],
       'Beasts called up out of his own shadow: the dogs, the owl, the serpent, the elephant and the rest of the ten.');
     const mahoraga = teach('ga_mahoraga','Mahoraga',[shadows],
-      'The last of the ten shadows, whom nobody had ever tamed. He comes when he is called, from the first level on, and he stays until somebody kills him. The wheel over his head turns, and what hurt him once hurts him less.',2);
-    mastery[mahoraga].gives = { 1: ['k_mahoraga'] };
+      'The last of the ten shadows, whom nobody had ever tamed. He comes when he is called, from the first level on, and he stays until somebody kills him. From the tenth level on nobody has to call him: he is there when the battle begins. The wheel over his head turns, and what hurt him once hurts him less.',2);
+    mastery[mahoraga].gives = { 1: ['k_mahoraga'], 10: ['k_already_here'] };
     const world = teach('gw_world_cutting_slash','World Cutting Slash',[cleave,dismantle,shadows,mahoraga],
       'A cut aimed at the space you stand in and not at you. No armour, shield or distance makes any difference to it.');
     road.push([cleave,15],[dismantle,15],[shadows,15],[mahoraga,10],[world,5],[domain,5],[simple,10]);

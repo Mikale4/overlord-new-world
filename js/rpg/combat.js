@@ -205,6 +205,7 @@ export class Battle {
     this.coming = (o.coming || []).slice().sort((a, b) => a.at - b.at);
     // A field battle of the war (rpg/war.js): see warSetup.
     this.war = o.war ? this.warSetup(o.war) : null;
+    for (const u of [...this.units]) this.generalStands(u);
     this.opening();
     // only the enemy's reinforcements are heard coming; help for your side (a war battle's ally wave) is a surprise
     const theirs = this.coming.filter((u) => u.side !== 'ally');
@@ -323,18 +324,20 @@ export class Battle {
   add(u) {
     if (this.begun && u.summoner) {
       u.uid = `${u.uid.replace(/_[a-z0-9]{1,6}$/, '')}_b${(this.addSeq = (this.addSeq || 0) + 1)}`;
-      const s = this.units.find((v) => v.uid === u.summoner);
-      if (s?.owner) u.owner = s.owner;
-      // what a foe calls up is as hard as the world's difficulty made the foe (rpg/difficulty.js toughen)
-      if (s?.foeTough && !u.foeTough && u.side === s.side) {
-        u.foeTough = true;
-        if (s.foeHpK) { u.maxHp = Math.max(1, Math.round(u.maxHp * s.foeHpK)); u.hp = Math.max(1, Math.round(u.hp * s.foeHpK)); u.foeHpK = s.foeHpK; }
-        if (s.foeK) u.foeK = s.foeK;
-        if (s.easyAI) u.easyAI = true;
-      }
+      this.likeCaller(u, this.units.find((v) => v.uid === u.summoner));
     }
     this.units.push(u);
     return u;
+  }
+  // u was called up by s: whose it is, and what a foe calls up is as hard as the world's difficulty made the foe
+  // (rpg/difficulty.js toughen)
+  likeCaller(u, s) {
+    if (s?.owner) u.owner = s.owner;
+    if (!s?.foeTough || u.foeTough || u.side !== s.side) return;
+    u.foeTough = true;
+    if (s.foeHpK) { u.maxHp = Math.max(1, Math.round(u.maxHp * s.foeHpK)); u.hp = Math.max(1, Math.round(u.hp * s.foeHpK)); u.foeHpK = s.foeHpK; }
+    if (s.foeK) u.foeK = s.foeK;
+    if (s.easyAI) u.easyAI = true;
   }
   idx(x, z) { return z * this.grid.w + x; }
   inside(x, z) { return x >= 0 && z >= 0 && x < this.grid.w && z < this.grid.h; }
@@ -542,6 +545,7 @@ export class Battle {
       const verb = u.tags?.includes('undead') ? 'lurches out of the dark, drawn by the living' : u.tags?.includes('beast') ? 'comes bounding in to the sound of the fight' : 'comes running to join the fight';
       this.emit({ type: 'arrive', uid: u.uid, unit: u, from: { x: h.x, z: h.z }, text: `${u.name} ${verb}!` });
       this.catArrives(u); // her black cat comes with her (rpg/trickery.js)
+      this.generalStands(u); // and Mahoraga with Sukuna
     }
   }
   preview(n = 8) {
@@ -995,7 +999,7 @@ export class Battle {
     if ((ab.sp || 0) > u.sp) return 'Not enough SP';
     if (ab.cdAfter && (ab.hard ? this.has(u, 'infall') : this.tkDom?.uid === u.uid)) return `Up now: ready again ${ab.cd} rounds after it ends`; // (Wonderland: rpg/trickery.js; Infinite Distance: rpg/infinity.js)
     if (u.cds[id] > 0) return `Ready in ${u.cds[id]} ${ab.cdRounds ? 'round' : 'turn'}${ab.cdRounds && u.cds[id] === 1 ? '' : 's'}`;
-    if (ab.uses && (u.uses[id] || 0) >= ab.uses) return 'Already used';
+    if (ab.uses && (u.uses[id] || 0) >= ab.uses) return ab.summon && this.units.some((v) => v.alive && v.summoner === u.uid && v.mid === ab.summon.id) ? 'Already on the field' : 'Already used';
     if (ab.superFamily && Object.keys(u.uses).some(k=>u.uses[k]>0 && ABILITIES[k]?.superFamily===ab.superFamily)) return 'Already used';
     if (ab.hpCost) { const w = this.arWhy(u, ab); if (w) return w; }
     if (ab.superTier && !this.taSuperLeft(u)) return 'No more super-tier magic today'; // a monster's four a battle (rpg/tombarts.js)
@@ -2386,6 +2390,33 @@ export class Battle {
   }
   // Call of the Wild (a dark elf's): the beast of the land fought on (rpg/racial.js wildBeastFor)
   wildSummon(u, sm) { return sm?.wild ? { ...sm, id: wildBeastFor(this.ctx.land, u.lvl) } : sm; }
+  // The i-th of what a summon of u's calls up, as strong as u makes it; not on the field yet
+  summoned(u, sm, i = 0, more = {}) {
+    const z = unitFromMonster(MONSTERS[sm.id].pair?.[i % 2] || sm.id, u.side, { lvl: this.summonLevel(u, sm), summoner: u.uid, summonTurns: sm.turns + 2 * traitN(u, 'wild'), controlled: u.controlled, ...(sm.name ? { name: sm.name } : {}), ...more });
+    if (u.kind === 'char' && u.ref?.race === 'dark_elf' && MONSTERS[sm.id].tags.includes('beast')) { z.maxHp = Math.round(z.maxHp * 1.2); z.hp = z.maxHp; z.s.dmg = z.s.dmg.map((v) => v * 1.2); }
+    if (z.mid === 'einherjar' && u.passives?.includes('spuit_drain') && !u.spuit) z.s.drain = 0; // (she has lost the lance, so her double has none)
+    if (MONSTERS[sm.id].mirror) this.asDouble(u, z);
+    if (sm.bound) z.bound = true; // there for the whole battle, but not a moment past its summoner (Shalltear's double)
+    this.fallSummon(u, z);
+    this.arSummoned(u, z);
+    return z;
+  }
+  // Already Here (Mahoraga 10; the owner: "Maharaga should automatically start on the field once that class is maxed"): he
+  // stands beside Sukuna when the battle begins, or comes with him into one that is going on. No turn and no MP, and it is
+  // his one time that battle. With no room for him anywhere near, Sukuna has the call left.
+  generalStands(u) {
+    const id = 'k_mahoraga';
+    if (!u.alive || u.stowed || u.uses?.[id] || !u.passives?.includes('k_already_here')) return null;
+    const at = this.cellBeside(u);
+    if (!at) return null;
+    const z = this.summoned(u, ABILITIES[id].summon, 0, { uid: `${u.uid}_general` });
+    [z.x, z.z] = at; z.fx = u.fx; z.fz = u.fz;
+    if (!this.begun) this.likeCaller(z, u); // (add does it from then on)
+    this.add(z);
+    u.uses[id] = 1;
+    this.emit({ type: 'summon', uid: z.uid, unit: z, text: `${z.name} is standing beside ${u.name}. (${ABILITIES.k_already_here.name})` });
+    return z;
+  }
   doSummon(u, ab, tx, tz) {
     const sm = this.wildSummon(u, ab.summon);
     if (sm.fromCorpse) {
@@ -2399,14 +2430,7 @@ export class Battle {
     }
     const spots = [[tx, tz], ...DIRS8.map(([dx, dz]) => [tx + dx, tz + dz])].filter(([x, z]) => this.free(x, z));
     for (let i = 0; i < sm.n && i < spots.length; i++) {
-      const lvl = this.summonLevel(u, sm);
-      const z = unitFromMonster(MONSTERS[sm.id].pair?.[i % 2] || sm.id, u.side, { lvl, summoner: u.uid, summonTurns: sm.turns + 2 * traitN(u, 'wild'), controlled: u.controlled, ...(sm.name ? { name: sm.name } : {}) });
-      if (u.kind === 'char' && u.ref?.race === 'dark_elf' && MONSTERS[sm.id].tags.includes('beast')) { z.maxHp = Math.round(z.maxHp * 1.2); z.hp = z.maxHp; z.s.dmg = z.s.dmg.map((v) => v * 1.2); }
-      if (z.mid === 'einherjar' && u.passives?.includes('spuit_drain') && !u.spuit) z.s.drain = 0; // (she has lost the lance, so her double has none)
-      if (MONSTERS[sm.id].mirror) this.asDouble(u, z);
-      if (sm.bound) z.bound = true; // there for the whole battle, but not a moment past its summoner (Shalltear's double)
-      this.fallSummon(u, z);
-      this.arSummoned(u, z);
+      const z = this.summoned(u, sm, i);
       z.x = spots[i][0]; z.z = spots[i][1]; z.ct = 40;
       z.fx = u.fx; z.fz = u.fz;
       this.add(z);

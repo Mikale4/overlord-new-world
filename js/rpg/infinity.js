@@ -270,7 +270,8 @@ export const Infinite = {
     const v = Math.min(t.hp, all * 1.5) * ((C?.foes || []).some((f) => f !== t && f.alive && !f.inf) ? 0.5 : 1) * (this.infHolds(t) ? 0.7 : 1);
     if (!far || this.infHolds(t)) return v;
     const pay = this.knPower(t, INF.sting);
-    return v - (pay >= u.hp ? u.hp * 3 + 200 : pay * 0.8) - Math.min(pay * 0.8, t.maxHp - t.hp) * 0.8;
+    if (pay >= u.hp) return -u.hp * 3 - 200; // (nobody kills himself with it, whoever stands beside him)
+    return v - pay * 0.8 - Math.min(pay * 0.8, t.maxHp - t.hp) * 0.8;
   },
   // ... and where to stand for it (battleai.js posValue): each foe behind Infinity that u could open next turn, with how
   // far from him u may stand now, and what each cell further costs
@@ -330,6 +331,7 @@ export const Infinite = {
     for (const id of f.casting ? [f.casting.id] : f.abilities || []) {
       const ab = ABILITIES[id];
       if (!ab?.power || ab.kind === 'heal' || (!f.casting && (ab.superTier || (ab.mp || 0) > f.mp || (ab.sp || 0) > f.sp || f.cds?.[id] > 1 || (ab.uses && (f.uses?.[id] || 0) >= ab.uses) || near(f, t) > (ab.range || 1) + (ab.aoe || 0) + (f.s.move || 4)))) continue;
+      if (f.s.art?.adaptMost && this.infKeeps(f, t, ab)) continue; // (Mahoraga's blows are worth something to him before they get past, for the wheel: battleai.js expectedHit; but they do not hurt t)
       v = Math.max(v, this.expectedDamage(f, t, ab, id, false));
     }
     return v;

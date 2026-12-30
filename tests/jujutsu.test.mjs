@@ -92,8 +92,46 @@ test('a save in which he was the pick of the three keeps him, and may pick again
   assert.ok(!c.picked['ga_mahoraga:s1']); assert.ok(knownAbilities(c).includes('k_mahoraga'));
 });
 
+// The owner's: "Maharaga should automatically start on the field once that class is maxed", and his level "should be 100% of" Sukuna's
+const sukunaAt = (general) => { const c = buildSorcerer('sukuna'); guestTo(c, 100); c.classes.ga_mahoraga = general; restore(c); return c; };
+const fightOf = (c, o = {}) => { const u = unitFromChar(c, o.side || 'ally', { uid: 'u', controlled: true }), e = unitFromMonster('ogre', o.side === 'enemy' ? 'ally' : 'enemy', { lvl: 60, uid: 'e' }); o.with?.(u); const b = new Battle({ grid: flat(), seed: 3, allies: o.side === 'enemy' ? [e] : [u], enemies: o.side === 'enemy' ? [u] : [e], inv: [], ...o.b }); return { u, e, b, m: b.units.find((q) => q.mid === 'jj_general') }; };
+
+test('with his class full Mahoraga is on the field when the battle begins, and that is his one time', () => {
+  assert.ok(!knownAbilities(sukunaAt(9)).includes('k_already_here')); assert.equal(fightOf(sukunaAt(9)).m, undefined, 'one level short: he waits to be called');
+  assert.ok(knownAbilities(sukunaAt(10)).includes('k_already_here'));
+  const { u, b, m } = fightOf(sukunaAt(10));
+  assert.ok(m?.alive && m.stays); assert.equal(m.side, 'ally'); assert.ok(m.controlled, 'yours to order'); assert.equal(m.summoner, 'u');
+  assert.ok(Math.max(Math.abs(m.x - u.x), Math.abs(m.z - u.z)) <= 1, 'beside him'); assert.equal(b.units.filter((q) => q.x === m.x && q.z === m.z).length, 1);
+  assert.equal(u.mp, u.maxMp, 'no MP'); assert.ok(!u.acted, 'and no turn');
+  b.cur = u; assert.equal(b.canUse(u, 'k_mahoraga'), 'Already on the field');
+  m.alive = false; assert.equal(b.canUse(u, 'k_mahoraga'), 'Already used');
+  assert.match(ABILITIES.k_already_here.desc, /no longer have to call Mahoraga/);
+});
+
+test('called or already there, he is as strong, and all of Sukuna\'s level', () => {
+  const st = fightOf(sukunaAt(10)), ca = fightOf(sukunaAt(9)); ca.u.x = 6; ca.u.z = 6; ca.b.cur = ca.u; ca.u.acted = false; ca.u.mp = ca.u.maxMp;
+  assert.ok(ca.b.act(ca.u, 'k_mahoraga', 6, 5) !== false); const m = ca.b.units.find((q) => q.mid === 'jj_general');
+  assert.equal(m.lvl, ca.u.lvl); assert.equal(st.m.lvl, st.u.lvl); assert.equal(st.u.lvl - ca.u.lvl, 1);
+  assert.ok(st.m.maxHp >= m.maxHp && st.m.maxHp < m.maxHp * 1.05, `${st.m.maxHp} and ${m.maxHp}`);
+  assert.match(ABILITIES.k_mahoraga.desc, /same level as you/);
+});
+
+test('a foe\'s Mahoraga is there too, as hard as the world makes his master; one who comes in late brings him along', () => {
+  const plain = fightOf(sukunaAt(10), { side: 'enemy' }), hard = fightOf(sukunaAt(10), { side: 'enemy', with: (u) => { u.foeTough = true; u.foeHpK = 1.5; u.foeK = 1.2; } });
+  assert.equal(plain.m.side, 'enemy'); assert.ok(!plain.m.controlled || plain.u.controlled); assert.equal(hard.m.maxHp, Math.round(plain.m.maxHp * 1.5)); assert.equal(hard.m.foeK, 1.2);
+  const u = unitFromChar(sukunaAt(10), 'ally', { uid: 'u' }), a = unitFromMonster('ogre', 'ally', { lvl: 60, uid: 'a' }), e = unitFromMonster('ogre', 'enemy', { lvl: 60, uid: 'e' }); u.at = 5; u.hint = { x: 0, z: 0 };
+  const b = new Battle({ grid: flat(), seed: 3, allies: [a], enemies: [e], coming: [u], inv: [] });
+  assert.ok(!b.units.some((q) => q.mid === 'jj_general')); b.arrive(true); assert.ok(b.units.includes(u)); assert.equal(b.units.filter((q) => q.mid === 'jj_general').length, 1);
+});
+
+test('hemmed in, with nowhere for him to stand, Sukuna still has the call', () => {
+  const g = flat(); g.blocked = new Uint8Array(g.w * g.h).fill(1); g.blocked[0] = 0; g.blocked[g.w * g.h - 1] = 0;
+  const u = unitFromChar(sukunaAt(10), 'ally', { uid: 'u' }), e = unitFromMonster('ogre', 'enemy', { lvl: 60, uid: 'e' }), b = new Battle({ grid: g, seed: 3, allies: [u], enemies: [e], inv: [] });
+  assert.ok(!b.units.some((q) => q.mid === 'jj_general')); b.cur = u; assert.equal(b.canUse(u, 'k_mahoraga'), null);
+});
+
 test('he stands until he is killed: past any number of rounds, past Sukuna, and no spell sends him away', () => {
-  const c = buildSorcerer('sukuna'); guestTo(c, 100); restore(c);
+  const c = sukunaAt(9);
   const u = unitFromChar(c, 'ally', { uid: 'u' }), e = unitFromMonster('ogre', 'enemy', { lvl: 60, uid: 'e' });
   const b = new Battle({ grid: flat(), seed: 3, allies: [u], enemies: [e], inv: [] });
   e.maxHp = e.hp = 1e7; e.s.atk = 0; b.cur = u; u.acted = false; u.mp = u.maxMp;

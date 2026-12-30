@@ -194,6 +194,7 @@ export class BattleTalk {
     if (e.type === 'phase' && e.dom === 'open') return this.clashed ? null : X('dom', K, { delay: 0.6 }); // (won from another's: that was the word on it)
     if (e.type === 'act') {
       if (e.ability === 'k_mahoraga') return X('wheel', '', { delay: 1.6 });
+      if (!this.did.has('wheel')) { const m = this.unit(e.uid); if (m?.mid === 'jj_general' && m.summoner === D.sukuna.uid) return X('wheel'); } // (he was there from the start: a word about him at the first thing he does)
       if ((PURPLE.test(e.ability) || SEVER.test(e.ability)) && (e.gather || !this.did.has('big' + K))) { this.did.add('big' + K); return X('big', K, { delay: 0.3 }); }
     }
     return null;

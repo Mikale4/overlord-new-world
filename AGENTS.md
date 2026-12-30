@@ -127,6 +127,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Mahoraga is there from the start, at Sukuna's level (#487).** The owner: "Maharaga should automatically start on the
+  field once that class is maxed." and "Maharaja's level should be 100% of Sukanas."
+  - `ga_mahoraga` gives the passive `k_already_here` at level 10 (js/data/jujutsu.js `gives`; its line and its card's
+    sentences, `STANDS_TEXT`, in js/data/kits/guest_sukuna.js). js/rpg/combat.js `generalStands` puts him beside his
+    Sukuna before a battle opens, and in `arrive`; it spends `uses.k_mahoraga`. The button then says "Already on the
+    field". With no room for him the call is left. `cellBeside` (js/rpg/trickery.js) is shared with the Black Cat.
+  - `summoned(u, sm, i)` makes what a summon calls up; `likeCaller` hands on the owner and the world's difficulty.
+  - `CALLED_OF` (js/data/knacks.js): a summon's share of its caller's level where it is not the usual one. His is 1.
+  - Auto (js/rpg/infinity.js): nobody dispels Infinite Distance if it would kill him, whoever stands beside him; Gojo does
+    not spend it on a Mahoraga whom Infinity still stops.
+  - Co-op version `onw-coop-36`. Tests: tests/jujutsu.test.mjs.
 - **Brain Unglaus can be recruited again (#486).** Owner: "becayse brain is also a mentor, it seems i cant recruit him anymore". True: since the
   mentors, he was only the cave's boss from noon to four and after ten at night, and up on his hill (or at Gazef's house) nothing led to his joining.
   - game/mentortalk.js: "Would you come and fight for me?" (`askBrain`, his words in data/mentors/fighters.js `join`: [asked, willing, beaten, he

@@ -819,11 +819,8 @@ export const Trickery = {
     c.s.move = Math.min(8, c.s.move);
     c.hp = c.maxHp;
   },
-  // The Black Cat (Cat's Paw 1): at her feet when the fight begins (or when she arrives in it)
-  catArrives(u) {
-    const P = this.petOf(u);
-    if (u.cat || !u.alive || u.stowed || !this.tkHas(u, P.call)) return null;
-    // the free cell beside her nearest the way she faces (out to 3 cells, if she is hemmed in)
+  // The free cell beside u nearest the way u faces (out to 3 cells, if u is hemmed in): [x, z], or null
+  cellBeside(u) {
     let at = null;
     for (let r = 1; r <= 3 && !at; r++) {
       let best = Infinity;
@@ -835,6 +832,13 @@ export const Trickery = {
         if (d < best) { best = d; at = [x, z]; }
       }
     }
+    return at;
+  },
+  // The Black Cat (Cat's Paw 1): at her feet when the fight begins (or when she arrives in it)
+  catArrives(u) {
+    const P = this.petOf(u);
+    if (u.cat || !u.alive || u.stowed || !this.tkHas(u, P.call)) return null;
+    const at = this.cellBeside(u);
     if (!at) return null;
     const named = this.tkHas(u, 'whats_your_name'), lv = Math.max(1, this.catLevels(u)), m = lv > 10 ? petMul(lv) * (named ? BC.named : 1) : catMul(lv, named);
     const c = this.mkMonster(P.mon, u.side, { lvl: Math.max(1, u.lvl || 1), summoner: u.uid, summonTurns: 999, controlled: u.controlled });

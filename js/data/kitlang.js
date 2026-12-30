@@ -28,7 +28,7 @@ import { INF, INF_SAY } from './infinity.js';
 import { modsText } from './raceclass.js';
 import { slug } from './slug.js';
 import { TREACHERY, PURGATORY_MONSTERS } from './hellsing.js';
-import { isKnack, readKnack, knackText, knackWorth, STATUS_SAY, CALL_OUT, NAMED, CALLED_TOO } from './knacks.js';
+import { isKnack, readKnack, knackText, knackWorth, STATUS_SAY, CALL_OUT, NAMED, CALLED_TOO, CALLED_OF } from './knacks.js';
 
 const DT = ['fire', 'cold', 'lightning', 'acid', 'holy', 'negative', 'arcane', 'poison', 'pierce', 'blunt', 'slash', 'sonic', 'weapon'];
 const KIND = { m: 'melee', r: 'ranged', s: 'spell', h: 'heal', b: 'buff', p: 'buff', a: 'buff', d: 'debuff', u: 'summon', g: 'buff', P: 'passive' };
@@ -369,7 +369,7 @@ export function readSkill(line, o = {}) {
   if (k === 'h' && A.revive) A.power = undefined;
   if (A.stat && !['arcane', 'necro', 'nature', 'divine', 'song', 'spirit', 'trick'].includes(school)) A.best = true; // worked with whatever they are best at (rpg/arts.js arBest)
   if (A.power && A.kind !== 'heal') for (const K of A.kn || []) for (const D of K.do) if (D.e === 'strip' || D.e === 'rob') D.b = 1; // (before the damage: rpg/knacks.js knFirst, and the card says so)
-  if (A.summon) A.summon.of ??= A.summon.n > 2 ? 0.55 : A.summon.n > 1 ? 0.65 : 0.8; // it grows with whoever calls it
+  if (A.summon) A.summon.of ??= CALLED_OF[A.summon.id] ?? (A.summon.n > 2 ? 0.55 : A.summon.n > 1 ? 0.65 : 0.8); // it grows with whoever calls it
   const v = costOf(A), res = force || o.res || (school === 'martial' ? 'sp' : 'mp');
   A[res] = cost ?? Math.max(2, Math.round(v * (res === 'mp' ? 1.35 : 1)));
   const c = cd ?? cdOf(v, A);

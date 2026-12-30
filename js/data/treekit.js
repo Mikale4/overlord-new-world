@@ -11,7 +11,7 @@ import { KIT_TEXTS } from './kits/index.js';
 import { OLD_LINES } from './oldraces.js';
 import { RACE_LINES, raceSlots, givesWay, kitRace } from './racekits.js';
 import spare from './kits/spare.js';
-import { GIVEN as SUKUNAS } from './kits/guest_sukuna.js';
+import { GIVEN as SUKUNAS, STANDS, STANDS_TEXT } from './kits/guest_sukuna.js';
 import { GIVEN as GOJOS } from './kits/guest_gojo.js';
 import { INF_TEXT, INF_PAST, INF_THROUGH } from './infinity.js';
 
@@ -28,6 +28,7 @@ const line = (l, o, cls) => {
   A.by = cls;
   // (also: whole sentences said after what its words come to, kitlang.js fullText and fullLines)
   if (INF_TEXT[id]) A.also = INF_TEXT[id]; // Gojo's Infinity, and what has to do with it (data/infinity.js)
+  if (id === STANDS) A.also = STANDS_TEXT;
   if (id === 'k_domain_amplification') A.amplify = 2;
   if (cls === 'gw_world_cutting_slash' && ['World Cutting Slash','Sever Space'].includes(A.name)) {
     A.sever = true;

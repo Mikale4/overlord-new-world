@@ -247,7 +247,7 @@ Knows Where the Air Is|P resist:poison:15 fresh%4 still>def_up:1|You wet the end
 Tunnel With Teeth|s x1.4 +30 l6 pierce def_down.4:2 root.35:1 night>x1.2|It is a very quick way to do one. You would not want to be in there while it was being done
 # frost_dragon
 martial
-Cuffs It Across the Cave|m x1.1 blunt need:none push2|You did not get up. You had your chin on the other one
+Cuffs It Across the Cave|m x1 blunt need:none push2 then>!late20|You did not get up. You had your chin on the other one
 Nothing Here Is Soft|P def+2 hurt.2>dmg20:cold|There was a bit, once, under the left wing, that you had missed. There is a goblet stuck over it
 Tail Has Its Own Opinion|P near.25>push1 atk%3|You had been talking to the one in front. It must have heard something
 Lands on All of Them|m x2.1 a1 blunt cold need:none stun.25:1 slow.4:2|There had been a camp. You had been looking for somewhere flat

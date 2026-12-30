@@ -127,6 +127,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **No choice with a copy in it (#490).** The owner, of a Warrior's level 13: "dig in and shurg it off are the exact same thing
+  but dig in is clearly better." Digs In stands in for Fortress when someone has that already, and nobody had compared what
+  stands in with the two beside it; the old check also compared effects in the order they were written. Digs In is now a stand
+  (+35% defence for 3 turns, On Guard, cannot be thrown back), Shrug It Off stays the one that heals and cures. Every choice was
+  gone through (men, women, the races' own lines, what stands in, the old race lines) and the rest rewritten so that each does
+  something of its own: Stare Them Down, Eats When There Is Food, Skips the Fourth Stair (stand-ins), Butts In, Cuffs It Across the Cave,
+  Cat Burglar Large, Drum in the Hollow Log (races), Falling Petal Step, Left Right, Spell and Steel, Healing Word and Dark Word (an
+  ally's next turn 15% sooner), Pickpocket (85% instead of 55%; Mug keeps 55%). Names and ids stay, so saved picks do too.
+  `tests/atoms.mjs` takes a skill apart whatever its order (`does`, `covers`); tests/every_level.test.mjs holds every choice to it.
+  Still so: about 118 pairs in DIFFERENT classes that do the same with other numbers. Online version 'onw-coop-39'.
 - **Rudeus begins the battle inside his armor (#489).** The owner: "When this class is maxed, Rudius will already start the
   battle inside of his mech armor." (MK Zero Pilot, so its level 5.)
   - `gw_zero_pilot` gives the passive `k_never_got_out` at level 5 (js/data/guests.js `gives`; its line and its card's

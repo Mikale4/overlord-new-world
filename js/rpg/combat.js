@@ -1353,7 +1353,7 @@ export class Battle {
     } finally { this.pen = false; this.wingCut = null; }
     if (ab.slay && this.has(u, 'eclipse')) this.unstat(u, 'eclipse'); // the Goal of All Life: spent on this one death
     if (ab.summonAfter && u.alive) this.doSummon(u, { summon: ab.summonAfter }, u.x, u.z);
-    if (ab.steal) this.steal(u, targets[0]);
+    if (ab.steal) this.steal(u, targets[0], ab.steal === true ? 0.55 : ab.steal);
     if (ab.ground) {
       const gc = ab.target === 'self' ? this.area(u, id, u.x, u.z) : cells;
       this.addGround(gc, ab.ground[0], ab.ground[1] + (ab.ground[0] === 'brambles' ? 2 * traitN(u, 'wild') : 0), u);
@@ -2542,10 +2542,10 @@ export class Battle {
     this.checkEnd();
   }
 
-  steal(u, t) {
+  steal(u, t, odds = 0.55) {
     if (!t || !t.alive) return;
     if (this.noSteal) { this.emit({ type: 'text', text: 'Nothing can be stolen on the Ranked Ladder.' }); return; }
-    if (t.kind !== 'monster' || this.rng.chance(0.45)) { this.emit({ type: 'text', text: `${u.name} finds nothing to steal.` }); return; }
+    if (t.kind !== 'monster' || this.rng.chance(1 - odds)) { this.emit({ type: 'text', text: `${u.name} finds nothing to steal.` }); return; }
     const m = MONSTERS[t.mid];
     // the story's equipment it has on it: lift a piece and it can no longer use it (data/treasure.js CANON_HOLDERS)
     if (t.carries?.length && this.rng.chance(0.4)) {

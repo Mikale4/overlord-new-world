@@ -1150,7 +1150,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Every class teaches something at every other level:** a base class at 1, 3, 5 and so on to 15, an advancement at 1, 3, 5, 7 and 9, a true
   awakening at 1, 3 and 5. So do the short lines of the orcs, ogres, nagas and the rest.
 - **You choose every skill and passive** from three. Nothing is rolled. If you know one of the three already, or have no hands for it, the class offers something
-  else in its place (js/data/kits/spare.js), so there are always three. From the advancement on, men and women learn different skills.
+  else in its place (js/data/kits/spare.js), so there are always three. No option in a choice does the same as
+  another, or everything another does and better, and that counts what stands in and what a race has of its own (#490). From the advancement on, men and women learn different skills.
 - **Each race has its own choices in every base class.** Owner: "different races have different skills and passives on classes, on generic classes". In each of
   the sixteen, a race's first skill, first passive, a later passive (level 9; 7 for a Knight, 11 for an Arcane Mage) and the great skill at 15 have one choice of
   the three that no other race is offered: 2,296 in all, marked "Elf only" and the like on the card. A Goblin Knight, a Vampire Knight and an Angel Knight do not

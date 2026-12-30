@@ -21,7 +21,7 @@ The Bell Does Not Ring Itself|P counter%12 counter>nova25:sonic|You rang it
 Sits Through Anything|P tenacity%25 cursed>pass|There was an earthquake once. He remembers it fondly
 f
 afterimage
-Falling Petal Step|b eva_up:3:25 haste:1 then>surecrit|The petal lands. She does not
+Falling Petal Step|b blink3 eva_up:2:25 then>surecrit|The petal lands. She does not
 Water Around Stone|m x1.3 *2 @eva_up:2:15|You are the stone
 greater_evasion
 stride_of_wind

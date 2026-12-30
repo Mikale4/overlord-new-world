@@ -234,7 +234,7 @@ Bones in a Bowl|P acc+3 ail%6 turn.2>!mark:1|There is a chicken in it, and a too
 Night Has a Voice|P matk%4 night%7 foecast.3>mp6|It is mostly frogs. You have to wait for the bit that is not frogs
 The Panther's Dream|s x1.7 +30 r7 negative fear.45:2 night>x1.25|It has already caught you. It is only enjoying it again
 bard
-Drum in the Hollow Log|s x.8 +6 r6 fear.3:1 night>x1.25|It is coming from over there. It is coming from over there as well
+Drum in the Hollow Log|s x.8 +6 r6 night>x1.25 then>!late15|It is coming from over there. It is coming from over there as well
 Bird-Call Liar|P pres%5 ail%5 miss>!mark:2|That one was an owl. That one was not an owl
 Songs for Snakes|P pres%5 spelled>!poison:3|It sways. Do not stop now
 The Night Chorus|p a4 hidden:1 haste:1 then>&next15|Every single thing in the forest, all at once, and then not one of them

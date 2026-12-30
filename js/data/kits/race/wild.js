@@ -117,7 +117,7 @@ thief
 Quick Paw Through the Gap|m x1.05 need:edged steal crit>slip2|It was a slot for letters. You have the letters. You have a finger
 Has to Know What Is in the Box|P crit+3 first+1 miss>next20|There is a box, and it is shut
 Nine of Them|P low>steady,eva_up:2 crit+2|You have been counting. You would sooner not say what you are up to
-Cat Burglar, Large|m x2 need:edged behind crit20 slow.4:2 then>ready|You went along the top of the wall. You knocked down the one pot, on purpose, looking straight at him
+Cat Burglar, Large|m x1.7 need:edged behind slow.6:2 then>ready|You went along the top of the wall. You knocked down the one pot, on purpose, looking straight at him
 arcane
 Bats the Spark About|s x.55 +4 *2 r6 lightning clean>x1.1|It is only small. It keeps on getting away from you, under things
 Sits on the Book|P mp%5 int+1 matk%2|You have not read it. You are warm, and it is warm, and nobody else is reading it either
@@ -165,7 +165,7 @@ Fits Through There|P eva+3 ign%5 low>slip3|You are liquid, at a pinch. Your shou
 Pit With a Goat In It|s x1.4 +32 r6 a1 pierce root.6:1 bleed.5:3 clean>x1.2|Everybody looks at the goat. The goat is looking at the leaves, over there, by your foot
 # bafolk
 martial
-Butts In|m x1.1 blunt push2 open>x1.15|Nobody had asked you anything
+Butts In|m x1.1 blunt push1 open>x1.4|Nobody had asked you anything
 Skull Made for It|P def+1 near.2>dmg25:blunt tenacity%8|There is a gap behind the front of it. You have had a coin in there since you were a kid
 Stands on a Pebble|P when:unarmed eva+3 rooted%5|All four corners of you, on something the size of an egg. They keep on waiting
 Down From the Crag|m x2 c6 blunt stun.35:1 run>next25 hit>push1|You were up there on a bit that was not there. You have come down

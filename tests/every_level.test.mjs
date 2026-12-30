@@ -11,6 +11,8 @@ import { SLOTS_AT, TREE_CLASSES } from '../js/data/tree.js';
 import { OLD_LINES, oldIds } from '../js/data/oldraces.js';
 import { poolFor } from '../js/data/rolls.js';
 import * as CH from '../js/rpg/character.js';
+import { RACE_OWN, SPARE } from '../js/data/treekit.js';
+import { covers, does as same } from './atoms.mjs';
 import { fillSave } from '../js/rpg/moveover.js';
 
 const levels = (id) => Object.entries(CLASSES[id].grants || {}).filter(([, ids]) => ids.length).map(([l]) => +l).sort((a, b) => a - b);
@@ -54,6 +56,25 @@ test('no two skills in the game do the same thing with other numbers', () => {
     seen.set(d, `${A.name} (${A.by})`);
   }
   assert.ok(seen.size > 6000, `${seen.size}`);
+});
+
+// The owner, of a Warrior's Shrug It Off and Digs In: "dig in and shurg it off are the exact same thing but dig in is
+// clearly better." The second only came up for those who had Fortress already: what stands in for one of the three counts too.
+test('no choice has two options that do the same, or one that does all another does and better', () => {
+  const bad = new Set(), seen = new Set();
+  const two = (a, b, at) => {
+    const k = [a, b].sort().join(); if (a === b || seen.has(k)) return; seen.add(k);
+    const A = ABILITIES[a], B = ABILITIES[b];
+    if (same(A) === same(B) || covers(A, B) || covers(B, A)) bad.add(`${at}: ${A.name} and ${B.name}`);
+  };
+  for (const [cls, by] of Object.entries(OPTIONS)) for (const sex of ['m', 'f']) for (const [slot, ids] of Object.entries(by[sex])) {
+    const at = `${CLASSES[cls].name} ${slot}`, any = SPARE.all[ABILITIES[ids[0]].kind === 'passive' ? 'passive' : 'skill'], in_ = [...(SPARE[cls]?.[slot] || SPARE.any[slot] || []), ...any];
+    for (const a of ids) for (const b of [...ids, ...in_]) two(a, b, at);
+    for (const a of in_) for (const b of in_) two(a, b, at);
+    for (const [race, of] of Object.entries(RACE_OWN)) { const own = of[cls]?.[slot]; if (own) for (const b of [...ids.filter((x, i) => i !== own.at), ...in_]) two(own.id, b, `${at}, ${race}`); }
+  }
+  for (const [id, rows] of Object.entries(OLD_LINES)) for (const r of rows) for (const a of oldIds(r)) for (const b of oldIds(r)) two(a, b, id);
+  assert.deepEqual([...bad], []); assert.ok(seen.size > 4000, `${seen.size}`);
 });
 
 test('most of what a class teaches is taught by no other class, and nothing is in every class', () => {

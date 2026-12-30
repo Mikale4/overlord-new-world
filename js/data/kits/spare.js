@@ -26,13 +26,13 @@ Shoulder Through|m x1.2 c4 need:none push2 atk_down.5:2|The door was open. There
 # jb_warrior s4
 Thump the Ground|p a3 def_up:3:.2 then>&mindward:2|Once, twice, and then all of them are doing it
 # jb_warrior s7
-Digs In|b def_up:3:.35 regen:3:.05 cleanse|You could build a house on it
+Digs In|b def_up:3:.35 guard:1 then>steady|You could build a house on it
 # jb_martial s4
 Breath Held at the Bottom|b regen:3:.06 cleanse|Count to nine. Now the other nine
 # jb_swordsman s7
 Drawn Twice, One Line|P crit+5 crit>next25|The second goes exactly where the first one went, and nobody ever sees it
 # jb_thief s5
-Skips the Fourth Stair|P opener%12 eva+3 crit+2|It creaks. It has always creaked
+Skips the Fourth Stair|P opener%10 move+1 crit+2|It creaks. It has always creaked
 # jb_thief s7
 Already on the Roof|b blink4 eva_up:2 then>next20|You heard the tiles
 # jb_arcane s3
@@ -94,10 +94,10 @@ Lowers the Head|m x1.2 c4 need:none atk_down.5:2|The rest of the body is only th
 # any magic_shield
 Paint on the Skin|b mdef_up:3 ward_arcane:3 mp|Three lines, and a dot in the middle. The dot is the important part
 # all skill
-Stare Them Down|d r5 atk_down.7:3 mark.6:2|Nobody has blinked yet
+Stare Them Down|d r5 atk_down.7:3 then>!late25|Nobody has blinked yet
 Shake It Off|b cleanse regen:2 then>sp8,mp8|All of it: the mud, the blood, the last five minutes
 Get Behind Me|a r4 def_up:2:.3 then>~shield:1|You did not have to be asked
 # all passive
 Old Scar|P fort+4 critted>shield:1|It aches before rain, and before trouble
-Eats When There Is Food|P hp%4 healed%10 fort+2|You never know about tomorrow
+Eats When There Is Food|P hp%4 fort+2 foefall>hp3|You never know about tomorrow
 `;

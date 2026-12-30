@@ -19,7 +19,7 @@ Counts His Shots|P blow6>surecrit,next40|He has never been wrong yet
 Shoulder Knows|P when:gun atk%6 still>next20|It is one large bruise, and it is never wrong
 f
 quick_draw
-Left, Right|r x.75 *2 acc5|She never could decide which was the better
+Left, Right|r x.9 acc5 bounce1|She never could decide which was the better
 Step and Shoot|r x1.1 hit>slip2|The smoke is where she was
 gun_kata
 Never Standing Still|P when:gun run%5 moved3>next25|You are aiming at the last place

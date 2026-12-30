@@ -40,7 +40,7 @@ Antlers of Smoke|P hp%15 natk%14|They go through the door frame
 One of Them Already|P undying regen%3 low>rage:3|They keep a place for him by the fire
 Hunt of the Ancestors|u sum:spirit_stag:2:8|You hear the horn and then the hooves, and there is only mist
 The Old Tribe Walks|s x2.3 a4 self negative fear.5:2 def_down.5:3|They pass through you on their way to somewhere else
-Fist of Nine Grandfathers|m x3.6 blunt need:none stun.45:1 ign.3|And one of them was quite a size
+Fist of Nine Grandfathers|m x3.6 blunt need:none stun.45:1 ign.3 hit>!atk_down:2|And one of them was quite a size
 Lets Grandfather Drive|b atk_up:4:.45 regen:4:.07 then>nova60|His eyes went a much older colour
 Everyone Who Ever Lived Here|p a4 shield:3 grave>&atk_up:3|It is a small valley. It was very crowded
 Hand Through Your Chest|m x2.5 need:none negative ign.6 hit>sip15|He gave it back. Most of it
@@ -115,7 +115,7 @@ Paw Swipe|m x1.4 a1 slash bleed.4:3 kill>hp6|There is honey on it
 Growl From the Boots|d a1 r3 fear.5:2 fear>stride2|The boots split
 Winter Fat|P hp%14 def+3 hurt.3>grow1:def:6|He has been getting ready since August
 Thick Neck, Short Temper|P laststand%30 fort+5|Do not touch the cubs. They are not even his cubs
-Smells You Coming|P acc+8 counter%14|Onions. Leather. Worry
+Smells You Coming|P acc+8 counter%14 immune:blind|Onions. Leather. Worry
 Both Paws|m x.7 *3 bleed.6:3 bleed>next25|It is not anything personal
 Boar's Rush|m x1.7 c6 push2 run>&atk_up:1|He changed his mind halfway there. He did not change direction
 Sleep It Off|h self x2 cleanse still>fortress:1|Four months, in about ten seconds

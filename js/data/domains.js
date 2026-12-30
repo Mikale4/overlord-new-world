@@ -1,3 +1,8 @@
+// How long every domain stands, in rounds of the battle (#491, the owner: "sukunas domain should last 5 rounds, as all domains
+// should last"): Unlimited Void and Malevolent Shrine (rpg/combat.js jjTurn), Wonderland, Purgatory. Counted from the round it
+// opened, and over on its caster's own turn, so that every foe has had that many of theirs in it.
+export const DOMAIN_ROUNDS = 5;
+
 // What a domain's own card says of other domains (#464). The rules are in rpg/clash.js.
 export const CLASH_TEXT = 'When it opens, every foe who has a domain ready can answer with their own, and then your friends can join in too: a domain clash. Each fighter in it gets a second health bar, the clash bar, which starts at the HP they have at that moment. The worlds strike at each other until only one side is left, each as hard as its caster\'s highest power (magic, faith, nature, presence or weapon power, whichever is greatest). Whoever\'s clash bar is empty is out, and their domain is spent and fails. After the third strike everyone chooses to push, brace or feint, and whoever reads a foe right strikes three times as hard and takes nothing. Once, when a clash bar is below a third, its owner may burn real HP or MP for a last stand: 4 times in 10 their domain strikes five times as hard, and otherwise it breaks. The last one left takes the whole field. Nothing else in a clash touches real HP. Opening this while a foe\'s domain stands starts the same clash with them.';
 

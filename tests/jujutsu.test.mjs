@@ -2,6 +2,9 @@
 // domain stands, and the ways they come into a world that was made before them (js/sim/jujutsu.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { DOMAIN_ROUNDS } from '../js/data/domains.js';
+import { WONDERLAND } from '../js/data/trick.js';
+import { PURGATORY } from '../js/data/hellsing.js';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -173,7 +176,7 @@ test('everything that comes up out of his shadow has a body, and a skill that ca
   }
 });
 
-test('a domain stands for the caster\'s own three rounds, falls with them, and says its name', () => {
+test('every domain stands for five rounds to the caster\'s own turn, falls with them, and says its name', () => {
   const c = buildSorcerer('sukuna'), u = unitFromChar(c, 'ally', { uid: 'u' }), e = unitFromMonster('ogre', 'enemy', { lvl: 60, uid: 'e' });
   const b = new Battle({ grid: flat(), seed: 3, allies: [u], enemies: [e], inv: [] });
   e.maxHp = e.hp = 1e6;
@@ -181,7 +184,9 @@ test('a domain stands for the caster\'s own three rounds, falls with them, and s
   let from = open();
   assert.equal(b.jjDom.name, 'Malevolent Shrine');
   const hp = e.hp; b.jjTurn(e); assert.ok(e.hp < hp, 'cut at the start of its turn');
-  b.round = from + 3; b.jjTurn(e); assert.ok(b.jjDom, 'a foe who moves before him has its third turn in it too');
+  assert.deepEqual([DOMAIN_ROUNDS, WONDERLAND.rounds, PURGATORY.rounds], [5, 5, 5]); // the owner: "as all domains should last"
+  b.round = from + 4; b.jjTurn(u); assert.ok(b.jjDom, 'still up on his fifth turn');
+  b.round = from + 5; b.jjTurn(e); assert.ok(b.jjDom, 'a foe who moves before him has its fifth turn in it too');
   b.jjTurn(u); assert.equal(b.jjDom, null);
   assert.ok(b.events.some((x) => x.type === 'text' && /Malevolent Shrine ends/.test(x.text)));
   open(); u.alive = false; b.jjTurn(e); assert.equal(b.jjDom, null, 'nobody holds it up');

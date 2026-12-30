@@ -35,7 +35,7 @@ Lullaby for the Buried|P every3>&regen:1,&mp4|They used to be such light sleeper
 Grey in One Night|P matefall>rise:wraith:4|She got up in the morning and went to find him
 # jw_deathlord school:necro
 m
-Throne of Ribs|P summon%50 matk%10|It is not comfortable. It is not supposed to be
+Throne of Ribs|P summon%50 matk%8 callfall>shield:2|It is not comfortable. It is not supposed to be
 King Under the Ground|P hp%14 regen%2 resist:negative:75|Everybody comes to him in the end
 Tax on the Living|P drain%10 killsp%25|You have been paying it since the day you were born
 Every Grave in the Valley|u sum:death_knight:2:7 then>!fear:2|All the dogs have stopped barking
@@ -59,7 +59,7 @@ m
 Pact Fire|s x1.4 fire burn.5:3 burn>sip6|It is not his. He is only allowed to throw it
 Little Devil|u sum:pact_fiend:1:6|It came with the contract
 Ember Collar|d r6 burn1:3:9 silence.4:1|It is a gift. You may not take it off
-Signed in Red|P matk%14 mp%-8|He read all of it. Some people say you should not
+Signed in Red|P matk%14 mp%-8 kill>mp5|He read all of it. Some people say you should not
 Smile of the Third Party|P pres%14 ail%14 curse.35>copy|There is another smile just behind it
 Brimstone Lungs|P resist:fire:50 dtype:fire:14|He can taste the coal seams
 Hell Is Below You|s x1.5 a1 fire ground:fire:3 many>mp6|He tapped twice on the floor with his heel

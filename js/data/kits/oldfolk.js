@@ -33,7 +33,7 @@ First Blood Is Not Enough|m x1.6 slash bleed.6:3 need:none full>x1.25|He asked i
 Nobody Else Steps In|P lone%16 tenacity%20 alone>atk_up:1|It is between the two of them. The tribe has brought food
 Scars in a Row|P def+3 hardy%18|He can tell you a story about each one. He will
 Thick Arm|P atk%9 critdmg+15 blow4>!slow:1|The other one is quite ordinary
-Looked at the Shield First|m x1.7 ign.35 def_down.6:3 need:none|And then he hit it, just there
+Looked at the Shield First|m x1.7 ign.35 atk_down.5:2 need:none|And then he hit it, just there
 Rampage|m x.9 *3 blunt need:none bleed>x1.25|You can hear the hut coming down
 On the Feast Day|b atk_up:3:.35 regen:3:.06 then>&sp8|He fights better with a fish in him
 Loser Buys the Drink|m x2.2 blunt stun.35:1 need:none lone>x1.3|There is a barrel, and it has your name on it
@@ -73,7 +73,7 @@ Runes Along the Flank|b mdef_up:4:.4 shield:3 then>ward_negative:3|They have lit
 Trample|m x1.2 l4 blunt slow.5:2 need:none many>next20|There was a path. It goes through the camp now
 Back to the Burrow|b hidden:2 regen:3:.06 then>next30 night>hp8|There is an eye in there, and it is not pleased
 Loud Enough for the Next Valley|d self a3 fear.4:2 atk_down.6:2 fear>x1.2|All of the birds left at once
-Tail Round the Ankles|m x1.4 r3 pull2 root.5:1 need:none|It has a great many scales, and a mind of its own
+Tail Round the Ankles|m x1.3 r3 pull2 need:none hit>late20|It has a great many scales, and a mind of its own
 Two Hundred Winters|b def_up:4:.45 regen:4 mindward:4 then>&def_up:2|She has slept through worse than you
 Whole Weight|m x2.4 blunt stun.35:1 need:none slow>x1.35|All of her, from a small hill
 This One's Wood|b atk_up:4:.35 haste:2 then>&atk_up:2|She has been very patient about the noise

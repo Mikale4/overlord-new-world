@@ -40,7 +40,7 @@ Cuts the Tent Ropes First|m x2 need:edged slow.6:2 crit25 crit>!silence:2|They w
 arcane
 Fire, the Big Word|s x.85 +6 r5 fire full>x1.15 burn.2:2|You only know the one syllable. You say it as though it were a whole book
 Scars Spell Something|P matk%4 hurt.2>mp5 hp%3|It took the shaman a fortnight. One of them is spelled wrong, and that is the one that works
-Shouts at the Page|P matk%5 crit>free|There is a rule about that, in the library. There is also a new door in the library
+Shouts at the Page|P matk%5 crit>push1|There is a rule about that, in the library. There is also a new door in the library
 Red Comet Over the Camp|s x1.5 +28 r6 a2 fire crit20 stun.12:1 crit>!burn:3|All of the tribes saw it. They have all decided that it was for them
 black
 Pig's Blood Circle|s x.75 +7 r5 negative bleed.35:3 me>x1.2|It ought to have been a goat. You ate the goat
@@ -94,7 +94,7 @@ Taller Than the Bush|P trait:highground big%5|You were hiding behind it. They we
 Finds Lunch|P acc+2 foefall>hp3,sp3|You can hear it breathing. It ought to stop doing that
 Half the Wood|r x1.6 a2 blunt slow.6:2 many>x1.15|You had one under each arm, and you had one in your teeth
 knight
-Bump|m x1.1 blunt push1 hit>!def_down.35:2|You did not see them there. They felt you there
+Bump|m x1.1 blunt push1 hit.3>late15|You did not see them there. They felt you there
 Door for a Shield|P when:shield def+2 cover%4 near.15>push1|There is still a knocker on it. Now and again somebody uses it
 Size of the Doorway|P trait:zoc cover%5 step.35>!slow:1|You are not doing it on purpose. You are like this wherever you stand
 Nobody Gets Past Dinner|m x1.6 a1 self blunt taunt1:2 root.35:1 then>def_up:3|It is behind you, in the pot, and it is nearly ready
@@ -271,7 +271,7 @@ Slow Swing, Long Shadow|P when:sword still>next20 crit+2|It has started. They ha
 Frost Down the Fuller|P when:sword dtype:cold:6 crit>!slow:2|You never wipe it. It grows a sort of a fur
 Winter in One Stroke|m x2.3 cold slow1:3 slow>x1.2 low.3:1.25|It was October. It had been a mild one
 lancer
-Ice Pole, Fishing|m x1.25 r3 cold pierce slow.35:2|You cut a hole, and you wait. This time you have cut the hole in a wall
+Ice Pole, Fishing|m x1.25 r3 cold pierce slow.35:2 pull1|You cut a hole, and you wait. This time you have cut the hole in a wall
 Knees Out of Reach|P when:pole near.25>next15 range+1|They can get at your boots. You would like them to leave your boots alone
 Holds Up the Sky With It|P when:pole still>&def_up:1 resist:cold:15|You lean on it, in between, and that whole end of the sky stays where it is
 Stakes Down the Storm|m x1.7 r3 a1 cold root.4:1 then>!ground:smoke:2|You got it by the tail, and you put the spear through it, and it is still going round

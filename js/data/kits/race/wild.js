@@ -13,7 +13,7 @@ Never Lost Yet|P acc+3 mdef+2 first+1|You were blindfolded, once, and turned rou
 Every Path Comes Back Here|P crit+3 moved3>acc_up:1,eva_up:1|You go off the other way, and you wait, and here they are
 String Cut|r x1.9 pierce slow.5:2 lone>x1.3 then>!mark:2|They had tied one end of it to the door. It was very clever. You ate it
 knight
-Brow to the Shield|m x1.05 blunt need:shield stun.12:1 steel>x1.3|You lean on yours, and you lean on theirs, and somebody's arm goes
+Brow to the Shield|m x1.05 blunt need:shield stun.12:1 then>def_up:1|You lean on yours, and you lean on theirs, and somebody's arm goes
 Ring in the Nose|P when:armoured def+2 tenacity%10|It is gold. Nobody has ever led you anywhere by it
 Bull at the Gate|P run%3 step.3>push1 def+1|It is a saying, where you come from. It is also a job
 Centre of the Maze|m x1.6 a2 self blunt taunt1:2 slow.5:2 crowd>def_up:3|There is only the one way in. There is you
@@ -33,7 +33,7 @@ Yoke Across the Shoulders|P when:pole ign%5 str+1|You used to pull a plough. You
 Tosses Its Head|P when:pole hit.2>push1 crit+3|It goes up, and it goes over, and it lands a good way behind
 Stampede of One|m x1.6 l6 pierce slow.4:2 push1 run>x1.25|There is a good deal of dust, and it is only you, coming out of the other side of it
 thief
-Knows a Way Round|m x1.05 need:edged behind crit8 lone>x1.1|You went off down the passage. You came up from behind, down the same passage
+Knows a Way Round|m x1.05 need:edged behind crit8 then>eva_up:1|You went off down the passage. You came up from behind, down the same passage
 Hooves in Felt|P eva+2 crit+3 moved4>next10|It is a dainty sort of a trot. You practise it when there is nobody in
 Third Left, Second Right|P first+1 dodge>stride2|There is a vault at the end of it. There is always a vault at the end of it
 Lost Them in the Cellars|m x1.9 need:edged silence.5:2 root.3:1 lone>x1.3|You had held the door for them. You had said, after you
@@ -90,7 +90,7 @@ Lands on All Fours|P eva+3 trait:slippery hurt.2>acc_up:2|They threw you quite a
 Forty Seconds of Tiger|m x.55 *5 slash crit15 bleed>x1.25 kill>stride3|There is a good deal of tail in it, and then there is some washing
 ranger
 Watches the Slow One|r x1.1 half>x1.2 slow.15:1|You are not looking at the herd. There is one at the edge of it that has stopped to scratch
-Tail Flick|P still>next15 acc+3|The rest of you has not moved for an hour. It gives you away, or it would, if they knew
+Tail Flick|P still>acc_up:1 crit+3|The rest of you has not moved for an hour. It gives you away, or it would, if they knew
 Grass Is the Right Colour|P opener%6 still>eva_up:1 acc+2|You went and stood in it, and they said, where has that tiger gone
 Pride Closes In|r x1.6 crit20 pack>x1.25 hit>&atk_up:2|You made a bit of a noise, over here, and they all looked. That is all you had to do
 knight
@@ -110,7 +110,7 @@ Whiskers Know the Width|P when:sword eva+3 crit>acc_up:2|You can get through any
 Yellow Eyes, White Steel|m x2.2 slash crit25 hid>x1.3 crit>!fear:1|You had thought that they were lamps. They were coming along rather too low down for lamps
 lancer
 Pole-Vault|m x1.2 c5 pierce run>x1.2|You do not run at it. You go up it, and you go over it
-Leaps the Line|P when:pole move+1 run%4|They had their spears all pointing the same way, and you were in the row behind
+Leaps the Line|P when:pole move+1 moved3>acc_up:1|They had their spears all pointing the same way, and you were in the row behind
 Hunts Standing Up|P when:pole crit+3 kill>stride2|Your grandmother did it on all fours. She does not say anything. She sighs
 Falls on Them Out of the Sun|m x2 r5 behind pierce crit15 clean>x1.2 then>!bleed:3|There was a rock up there, with a bit of a shelf to it. It had seemed like a nice warm rock
 thief
@@ -120,7 +120,7 @@ Nine of Them|P low>steady,eva_up:2 crit+2|You have been counting. You would soon
 Cat Burglar, Large|m x1.7 need:edged behind slow.6:2 then>ready|You went along the top of the wall. You knocked down the one pot, on purpose, looking straight at him
 arcane
 Bats the Spark About|s x.55 +4 *2 r6 lightning clean>x1.1|It is only small. It keeps on getting away from you, under things
-Sits on the Book|P mp%5 int+1 matk%2|You have not read it. You are warm, and it is warm, and nobody else is reading it either
+Sits on the Book|P mp%5 int+1 still>mp3|You have not read it. You are warm, and it is warm, and nobody else is reading it either
 Bored Now|P matk%5 swing%4|You were fascinated by it. You have seen another one
 Sun Through the Long Grass|s x1.4 +28 r7 a2 fire crit15 blind.35:1 clean>free|It is noon, and there is not a tree. Something has got up, and it has yawned
 black
@@ -185,8 +185,8 @@ Eats the Haft As Well|P healed%8 foefall>sp6|It was ash. You have had better ash
 Hill Tribe Grudge|P duel%6 hurt.2>!mark:2|It was over a wall. There is not a wall there now. There is not much of anything
 Horns of the Abelion|m x2.1 a1 blunt push2 crowd>x1.15 many>rage:1|You went round in a circle, with your head down. There is a clear space, and there is you
 swordsman
-Hacks at the Hedge|m x1.3 slash bleed.25:3 bleed>x1.15|You were not after him. He was in the hedge
-Two Curves and a Straight|P when:sword def+1 counter%8|They have got your sword covered. That is one of the three
+Hacks at the Hedge|m x1.3 slash bleed.25:3 hit.25>next20|You were not after him. He was in the hedge
+Two Curves and a Straight|P when:sword def+1 counter.4>next15|They have got your sword covered. That is one of the three
 Cud and Consideration|P when:sword still>sp5 acc+4|You chew on it. You come round to the same opinion
 Beard to Beard|m x2.1 slash need:sword lone>!def_down:3,!taunt:1|You put your brow against his, and you both push, and you are the one that has still got a knife
 lancer
@@ -211,7 +211,7 @@ Scapegoat|P matk%4 mate.2>pass hp%3|They put all of it on you, and they send you
 Sabbath on the Bare Hill|s x1.3 +28 self a3 negative mdef_down.5:3 silence.3:1 night>&empower:2|You had better take off your boots. There is dancing first
 red
 Head Down, Spell Up|m x1.15 blunt mp push1 mdef_down.2:2|You had it balanced on there the whole way
-Chews the Wand|P matk%3 atk%3 fresh%4|There were twelve inches of it. You have had some of the best work out of what was left
+Chews the Wand|P matk%4 cast4>mp4|There were twelve inches of it. You have had some of the best work out of what was left
 Static in the Fleece|P mdef+2 matk%3 hurt.2>dmg25:lightning|You ought not to have rubbed up against that. They ought not to have, either
 Peak With Its Own Weather|m x1.8 a1 lightning mp push1 slow.4:2 then>mdef_up:3|You are standing on the top of it, on one leg, holding a sword up. It is as if you wanted it to
 cleric
@@ -256,13 +256,13 @@ Eye That Reads a Coin at a Mile|P acc+3 far%3 curse.25>!mark:2|It is heads. It i
 Shoots on the Turn|P moved2>acc_up:1 crit+3 run%3|You are on your side, with one wing up. It is quite a comfortable way to be
 Sun at My Back|r x2 r10 crit20 blind.3:1 clean>x1.2|They look up. Everybody looks up, and that is where it is
 knight
-Drops the Shield on Them|m x1.05 r3 blunt need:shield def_down.25:2|It was above them, and then it was on them. You will come down for it in a minute
+Drops the Shield on Them|m x1.05 r3 blunt need:shield delay.15|It was above them, and then it was on them. You will come down for it in a minute
 Plate of Hammered Tin|P when:armoured eva+3 def+1|You had it made so that you could lift it. You could post it
 Watch From the Rafters|P mate.25>stride2 trait:highground|There is always one of you up there, with your head under your arm, and one eye open
 Wings Over All of Them|p a3 eva_up:3 def_up:2 then>&ward_fire:2,&mindward:2|It goes dark, underneath, and it smells of dust and of warm feathers
 warrior
 Talon and Axe|m x.7 *2 slash crit8 clean>!bleed:2|You are holding on with the one, and you are hitting it with the other
-Lifts Off Mid-Swing|P moved3>next15 atk%2 move+1|They ducked. You had not been going that way
+Lifts Off Mid-Swing|P moved3>acc_up:1 atk%2 move+1|They ducked. You had not been going that way
 Peck Order|P big%4 small%4 crit+2|You know where you come in it. You know where they come in it, too
 Carries It Up, Lets It Go|m x2.2 blunt stun.3:1 lone>x1.2 then>steady,slip2|You get a very good view of the town from there. You would like them to have it too
 swordsman
@@ -272,7 +272,7 @@ Perches on the Hilt|P when:sword acc+4 kill>stride3|You leave it stuck in, and y
 Heron, Standing, Struck|m x2.2 slash crit20 still>x1.3 need:sword|You had been on that one leg since the morning. They had begun to think that you were a gatepost
 lancer
 Drops With the Point Down|m x1.2 r4 pierce crit8 clean>x1.1|They had a wall. You had a look at it, from up here
-Folds Up and Falls|P when:pole run%4 trait:highground|It is the letting go that takes the practice
+Folds Up and Falls|P when:pole trait:highground opener%8|It is the letting go that takes the practice
 Kestrel Hangs There|P when:pole still>surecrit acc+2|You are not going anywhere. You are flapping rather a lot to do it
 Lance Out of a Clear Sky|m x2.1 r5 behind pierce crit15 stun.2:1 then>eva_up:2|There was not a cloud. They will tell you so. There was not a single cloud
 thief

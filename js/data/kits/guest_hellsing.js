@@ -38,7 +38,7 @@ Block and Blade|r x1.6 holy ign.35 mark>x1.35|He marks the place with chalk, fir
 Silver Hail|r x.5 *5 holy burst sp16|It rings on the flagstones for a while afterwards
 Executioner's Arithmetic|P finisher%18 kill>surecrit|So many shots. So many of you. It comes out even
 Clean Hands, Heavy Coat|P taken%5 kill>cleanse,mp4|He washes them each time. The coat is another matter
-Hangman's Courtesy|P crit>!def_down:2 critdmg+20|He asks if it is too tight
+Hangman's Courtesy|P critdmg+20 crit>!silence.3:1|He asks if it is too tight
 Weighs the Head|m x1.2 need:none holy atk_down.6:2 kill>&atk_up:2|Four pounds, eight ounces. He writes that down as well
 Bullet With a Name In|r x1.35 holy sure big>x1.25|He cut it on Sunday. He has spelled it properly
 Last Request Refused|P foemend>!fester:2,!mark:2 exploit%8|You may not have a glass of anything
@@ -73,7 +73,7 @@ Every Chain He Ever Wore|s x1.7 +60 a3 r7 holy root.8:2 fester.8:3 mp26|He kept 
 Confession Takes All Night|P ail%24 ailturns+1 exploit%12|He has nowhere to be
 Unbroken Circle|P cover%14 taken%8 matelow>~shield:2|You are inside it. They are not. That is all there is to a circle
 Pulls Down the Rafters|s x2 +80 a2 r8 blunt stun.5:1 then>!slow:2 mp24|One end round the beam, one round you
-Hook, Line, Penitence|m x2.6 need:none r6 pull5 holy vs:demon:1.5 vs:undead:1.5|You have come a long way to say sorry
+Hook, Line, Penitence|m x2.6 need:none r6 pull5 holy vs:demon:1.5 vs:undead:1.5 root.5:1|You have come a long way to say sorry
 Seven Locks|d r6 a2 root.8:2 silence.7:2 atk_down.8:3:.3 mp20|He has the key to six of them
 Weight of It|P crowd%12 near>!slow:1 def+8|You could carry it for a while, if you would like to know
 Bound Hand to Hand|d r7 mark:3 def_down:3:.35 delay.4 then>swap mp14|His to yours. Now neither of you can leave
@@ -131,7 +131,7 @@ Buried With His Boots On|P rooted%10 regen%2 def+4 fall>dmg90:negative|He asked 
 Death's Bad Penny|b shield:3 regen:3 atk_up:3:.25 then>cleanse,hp10 mp12|It keeps on turning up
 Tenth Time Down|m x1.9 need:none negative low.5:1.5 me>x1.4 steal.4 sp14|He learnt this one lying on his back
 # ga_deathless school:martial res:sp
-Second Heart, Behind the First|P hp%10 regen%2|He had it put in for emergencies. It has been a long emergency
+Second Heart, Behind the First|P hp%10 low>regen:3:.1|He had it put in for emergencies. It has been a long emergency
 Drinks the Bad Night|h self x1.6 +34 matk cleanse night>x1.3 mp9|He tips his head back, and it goes in like rain into a dry field
 Wound Closed for Business|P healed%20 mended>def_up:2|There is a little sign
 Slower Than the Grave|b regen:4:.09 taunt:2 cd5|You can hit him now. You can also hit him in an hour
@@ -158,7 +158,7 @@ Leaves by the Front Door|m x2.4 need:none c7 blunt push3 def_down.8:3:.35 then>r
 Dead Man's Stubborn Mercy|h revive.4 r3 hp.2 mp24 uses2 matk then>~shield:3|Not today. He has done it himself; it is a bad day for it
 # ga_vengeful_shade school:martial res:sp
 Remembers Your Face|d r6 mark:3 def_down.6:2 then>grow2:atk:5 mp5|He never forgets one. It is most of what is wrong with him
-Pays It Back in Kind|P counter%20 thorns%8|Same place. Same knife
+Pays It Back in Kind|P counter%20 counter.5>next25|Same place. Same knife
 Cold Fury|b rage:2 empower:3:.25 acc_up:3 hp.05|He has gone very quiet. Do move the children
 Behind You All the Way Home|m x1.2 need:none behind negative fear.4:1|You heard nothing. You heard it all the way back
 Teeth of the Wronged|m x.7 need:none *2 slash bleed.6:2 me>x1.35|There were nineteen people in that village. Here is one. Here is another
@@ -186,12 +186,12 @@ None of You Were Sorry|s x2.1 +80 everyone negative half>x1.3 mp28|He did ask
 Hide Like a Church Door|P def+6 mdef+3 rooted%7|You could nail things to it. People have
 Rust Is Only Colour|P resist:slash:15 resist:pierce:15|He goes a nice brown in the autumn
 Stood in the Corridor|b fortress:1 taunt:3 then>&def_up:2 cd4|There was a corridor. He has it now
-Weighs What a Tomb Weighs|m x1.3 need:none blunt stun.35:1 def_down.5:2|It is the lead lining
+Weighs What a Tomb Weighs|m x1.3 need:none blunt stun.35:1 slow.5:2|It is the lead lining
 Coffin Nails, Swallowed|P thorns%18 near.3>!bleed:2|For the iron. He was told it was good for you
 Takes Yours as Well|a r5 guarded:2 shield:2 then>def_up:2 mp8|He has room for it. He steps in front, and does not say a word
 Bank Vault With a Grudge|P wall%22 def+4|It has a dial on the front, more or less
 Leans on You|m x1.6 need:none blunt root.6:2 slow.8:2 steal.2|He is tired. You will do
-Stands Until Tuesday|b def_up:5:.5 mdef_up:5:.4 regen:3 mp10|He did not say which one
+Stands Until Tuesday|b def_up:5:.5 regen:5 mp10 then>steady|He did not say which one
 Not Even a Dent|P taken%7 hurt.2>!stun:1|You have hurt your hand. Let him see
 Swallows the Doorway|P trait:guardstance cover%10|They came at them through the door. There was no door. There was him
 Bell Metal|P critted>def_up:3 hit4>!stun.3:1|Hit him, and he rings. It is a rather fine note
@@ -214,14 +214,14 @@ Grey Plain, Grey Sky|g r4 ground:smoke:3 mp4 then>!fear.3:1|It comes in under th
 Toll Paid in Bruises|P cursed>mp5 mdef+4|He always has the right change
 A Cold From Further Down|s x.5 +8 r5 slow.4:2 delay.15 mp4|You will feel it in the teeth
 Whistle for the Hound|u sum:purgatory_hound:1:5 r3 mp9|It comes to anybody who whistles. That is what is the matter with it
-Seen Worse|P immune:fear tenacity%10|He was there on a bank holiday
+Seen Worse|P immune:fear cursed.35>atk_up:1|He was there on a bank holiday
 Reads Your Charge Sheet|d r6 mark:3 mdef_down.5:2 mp5 then>!atk_down:1|There are seven pages. There is a drawing
 Door That Was Not There|s x.8 +16 r6 push2 mp7 then>swap|It was not much of a door. You went through it all the same
 Borrowed a Chain From a Demon|s x.65 +14 r6 root.6:1 perill.1 mp6|It wants it back. It does not know who has it
 Between Two Ticks|P dodge>soon20 eva+4|There is a gap in there. He lived in it for a year
 Penance, by Instalments|s x.35 +10 r6 delay.2 then>!late25 mp6|There is a small book, and it is stamped each time
 Ledger of the Damned|P foefall>mp5,grow2:pow:6 matk%5|He is not in it. He has looked under every spelling
-Asks for the Manager|d r6 fear.5:2 silence.45:1 mp7|He used to do it every morning. They would hide
+Asks for the Manager|d r6 fear.5:2 then>push2 mp7|He used to do it every morning. They would hide
 Serves Your Sentence|s x.95 +24 r6 perill.2 late>x1.2 mp9|Two hundred years, concurrent
 Rejected at the Gate|P undying spelled.4>next25|It is a very small stamp. He has it on the back of his hand
 Smells of Brimstone and Soap|P resist:fire:20 resist:negative:20 mp%8|He does wash
@@ -247,7 +247,7 @@ Better the Devil He Knows|P summon%16 inspire%8 hp%4|He knows a good many. They 
 Tears Up the Contract|s x1.7 +50 r7 half>x1.3 dispel mp16|Clause nine. He wrote clause nine
 Slams It|s x1.3 +40 a2 self push3 stun.3:1 mp15|Something on the other side says a word
 Never Turns His Back on It|P trait:zoc eva+5 near.35>!fear:1|He taught it to fetch. He did not say that he trusts it
-Eats Out of His Hand|a r4 atk_up:3:.35 haste:2 hp.06 mp9|It has eaten most of the glove, as well
+Eats Out of His Hand|a r4 rage:2 regen:2 hp.06 mp9|It has eaten most of the glove, as well
 Bribes the Porter|P thrift%14 kill>cool1|A pipe of tobacco. It goes a long way, down there
 Names the Price|d r7 mark:3 atk_down.7:3 late>!stun:1 mp10|It is quite reasonable. It is what you like best
 # gw_black_gate school:necro dtype:negative
@@ -262,7 +262,7 @@ Turns the Key Twice|b empower:4:.4 shield:3 mp10 cd7 then>cool3|Once to open it.
 Lets One Out for Every One In|P foefall>sum:purgatory_wretch:4 killsp%12|It is a very old arrangement
 # ga_soul_ferryman school:necro dtype:negative
 Coin Under the Tongue|P killheal%8 kill>coin5,mp6|He checks. People do try it on with buttons
-Black Water, Up to the Knee|s x.95 +24 r6 a1 cold slow.7:2 wet:2 mp8|Do not look down. They do so like it when you look down
+Black Water, Up to the Knee|s x.95 +24 r6 a1 cold slow.7:2 fear.25:1 mp8|Do not look down. They do so like it when you look down
 Hand Over the Side|h x1.3 +28 r5 mp8 then>~cleanse|Up you come. It is not your stop
 Rows Standing Up|P eva+5 moved3>mp4,sp4|Long, slow strokes. He has never been in a hurry on the water
 Fare Is the Same Both Ways|s x1.2 +30 r6 steal.4 then>&hp5 mp10|He takes it off you, and gives it to somebody who was going the other way
@@ -278,7 +278,7 @@ Return Ticket|P matelow>~hp15 heal%12|He is not supposed to sell those
 Mist Off the River|b ward_pierce:3 ward_slash:3 eva_up:3:16 then>&eva_up:2 mp11|It comes up about this time. So does he
 # gw_ferryman_damned school:necro dtype:negative
 Everybody Off|s x2.2 +85 r8 a3 cold wet:3 push2 mp27|Middle of the river. Mind the gap
-Crossing Is Free Tonight|h revive.6 r4 mp32 uses2 then>~haste:2|He turned the boat about. There will be a stiff letter
+Crossing Is Free Tonight|h revive.6 r4 mp32 uses2 then>~cool2|He turned the boat about. There will be a stiff letter
 River Rises|s x1.6 +65 everyone cold slow.8:3 wet:3 then>&regen:3 mp28|It has come to see where they have all got to
 Oar Across the Knees|P cover%10 reap%10 mate.3>!slow:1|He is only sat there. Nobody else gets on
 Ten Thousand Fares|P gild%2 kill>coin9,mp12 matk%8|He has never spent one. He has no idea what they would buy
@@ -291,11 +291,11 @@ Bread and Salt|h x1.1 +24 r4 cleanall mp8 then>grow2:pow:6|Off the lid of the co
 Your Pride, First|s x1 +24 r6 big>x1.3 atk_down.5:2 mp7|It is always the biggest piece. It is mostly air
 Takes It All on Himself|P cursed>grow2:pow:7 matefall>mp10|There is always room for another
 Hand It Over|b mdef_up:3 mp6 then>pass,next25|He has got rather a lot of yours. He thinks that you should have it back
-Sloth in the Limbs|d r6 slow:3 delay.35 mp8|Sit down. There is no rush. There is no rush ever again
+Sloth in the Limbs|d r6 slow:3 sleep.25:1 mp8 then>sip4|Sit down. There is no rush. There is no rush ever again
 Envy, on the Rocks|s x1.05 +26 r6 cold then>rob mp9|You had something that he liked
 Gluttony, Second Helping|s x1.4 +40 r6 steal.45 perill.2 mp13|He wipes the plate with a piece of you
 Wrath, Neat|s x1.6 +46 r7 fire burn.7:3 crit>nova30:fire mp13|It burns the whole way down
-Keeps a Clean Plate|P exploit%18 curse>mp3|He was brought up properly
+Keeps a Clean Plate|P exploit%18 kill>purge|He was brought up properly
 Heartburn|P hurt.25>nova35:fire resist:fire:25|It is not what he eats. It is whose
 Greed Has Sticky Fingers|s x1.1 +30 r6 mpsteal.4 then>coin6,rob mp10|He counted your fingers after he had shaken your hand
 Funeral Meats|P foefall>hp5,mp5 healed%10|There were sandwiches
@@ -314,10 +314,10 @@ Vomits the Lot|s x2 +85 l7 perill.3 fester:3 then>spread mp22|He did say that he
 Hunger With No Bottom|P drain%10 killheal%16 low>hp25|He was asked if he had eaten. There was a silence
 
 # gb_blood_manipulator school:arcane dtype:slash
-Opens a Vein|s x.6 +10 r5 hp.04 bleed.6:3 mp3 fx:darts:blood|His own. It is quicker than a sword, and he always has it on him
+Opens a Vein|s x.6 +10 r5 hp.04 bleed.6:3 mp3 then>soon15 fx:darts:blood|His own. It is quicker than a sword, and he always has it on him
 Runs Uphill if He Asks It|P dot%12 hit.35>!bleed:2|It has very good manners, for blood
 Red on the Cuff|r x.95 bleed.7:3 steal.2|He turned back the sleeve first
-Clots on Command|b shield:2 def_up:2:.2 hp.05 mp4|It was a cut. It is a breastplate
+Clots on Command|b shield:2 hp.05 mp4 then>next20|It was a cut. It is a breastplate
 Second Helping of Iron|P hit.4>!bleed:2 drain%4 hp%5|Liver, spinach, and you
 Little Red Threads|s x.7 +14 r6 root.4:1 bleed>x1.3 mp5|One to every finger. Yours, not his
 Takes It Neat|h self x1 +16 matk mp6 then>!bleed:2|No ice
@@ -326,7 +326,7 @@ Pressure, Rising|P exploit%9 hit.2>!bleed:2 crit+3 momentum%2|He can hear it fro
 Copper Mist|s x.6 +14 a1 r6 blind.5:2 bleed.4:2 mp8|It smells like a handful of pennies
 Lends You a Pint|h x1.4 +20 r5 matk hp.1 mp4 then>~atk_up:2|It is a good year. It is a good century
 Scab Over It|P hurt.3>shield:1 regen%1|He would rather not talk about it, either
-Writes It in Red|d r6 mark:3 bleed.7:3 atk_down.4:2 mp7|Two words. You have spelled worse ones
+Writes It in Red|d r6 mark:3 bleed.7:3 mp7 bleed>!def_down:2|Two words. You have spelled worse ones
 Boils Yours|s x1.05 +28 r6 fire burn.4:2 bleed>x1.35 mp9|It is about the temperature of tea. You would not like it as tea
 Heartbeat to Heartbeat|P study%7 mpregen%1.5|Yours is a little quick
 Tide Coming In|s x.85 +22 l5 bleed.6:3 push1 wet:1 mp11|The carpet was cream
@@ -343,7 +343,7 @@ Hammered on His Own Pulse|P atk%6 matk%6 hurt.25>grow1:atk:6|Seventy strokes to 
 Scythe Out of the Wrist|m x1.3 need:none r2 a1 slash bleed.6:3 hp.04|It takes a moment to set
 Plate, Still Warm|b shield:3 def_up:3:.35 mdef_up:3:.3 hp.07 mp7|It fits very well. It ought to
 Spare Blades|P crit>dmg40:slash hit.2>!bleed:2|He has eight pints of them
-Buckler of the Common Vein|a r5 shield:3 guarded:1 hp.05 mp6|Do not worry whose it is. It is dry
+Buckler of the Common Vein|a r5 shield:3 hp.05 mp6 then>~hp8|Do not worry whose it is. It is dry
 Whetted on the Bone|b empower:3:.3 quick hp.04 cd4 then>surecrit|Not yours. Not yet
 Halberd, Two Pints|s x1.7 +48 r3 ign.35 slash bleed:3 mp13|He felt a bit faint. It passed. So did the halberd
 Hail of Red Nails|s x.36 +12 *5 r7 pierce bleed.5:3 mp15 then>!strip|There was a shelf that wanted putting up
@@ -367,10 +367,10 @@ Melts the Suit Back Down|P half>hp10,cleanse taken%9|He can always make another.
 # ga_haemomancer school:arcane dtype:slash
 Tugs a String|s x.9 +22 r6 bleed>x1.25 pull2 mp6|It goes round your heart, and out at his cuff
 Dance, Then|d r6 charm.45:1 bleed.6:3 mp9|Left foot. The other left
-Knows Your Type|P ail%14 exploit%10|Tall, armed, and O negative
+Knows Your Type|P ail%12 kill>stretch1|Tall, armed, and O negative
 Stops It at the Elbow|d r6 atk_down.85:3:.3 slow.5:2 mp7|Your arm has gone to sleep. It is dreaming about somebody else
 Fever Chart|P dot%20 hit.3>!bleed:2 turn3>!mdef_down:2|It is going up. That is the line that he likes
-Thins It|d r6 fester:3 def_down.6:3 bleed.8:4 mp8|It will not close now. It has forgotten how
+Thins It|d r6 fester:3 bleed.8:4 mp8 then>stretch1|It will not close now. It has forgotten how
 Conducts|d r7 a2 bleed.8:3 slow.5:2 then>&next15 mp13|He has a small baton. The brass come in late, screaming
 Fist, Closing|s x1.6 +46 r6 stun.4:1 bleed>x1.3 mp14|He is holding something. It is not in his hand
 Sleepwalkers|d r6 a1 sleep.5:2 bleed.4:3 mp12|Warm milk. Not milk. Warm
@@ -393,7 +393,7 @@ Royal Transfusion|h x2 +60 r5 matk cleanall hp.08 mp18 then>~atk_up:3|You will h
 # ga_blood_drinker school:martial res:sp
 At the Throat|m x1.25 need:none slash steal.4 bleed.5:3|He did ask. It was a very short question
 Warm Again|P drain%6 full>haste:1|He gets some colour in his cheeks. It is your colour
-Hot, Red and Quick|b haste:2 atk_up:3:.2 hp.05 cd4 then>surecrit|The room has gone slow, and very detailed
+Hot, Red and Quick|b haste:2 acc_up:3 hp.05 cd4 then>surecrit|The room has gone slow, and very detailed
 Bites Off More|m x.65 need:none *2 steal.35 bleed>x1.3|He was told to chew
 Wine-Dark|b regen:3:.08 eva_up:3:14 hp.04 then>next20|There are legs down the side of the glass. There are legs under the table, too
 Thirst Sharpens Him|P laststand%16 crit+5|He has not eaten since the abbey
@@ -405,7 +405,7 @@ Lips Stitched Red|P killheal%12 mdef+4 cursed.4>hp6|He is trying to give it up. 
 Never on a First Meeting|P study%9 drain%4|He likes to know the family
 Eyes Go First|b hidden:1 mp9 then>surecrit night>haste:1|They go red. Then the lamp goes out. Then
 Hunger Walks Ahead of Him|m x1.3 need:none c5 steal.3 fear.4:1|It has longer legs
-Raises a Glass|p a3 @atk_up:3 @regen:3:.05 hp.06 mp8|To absent friends. To present ones, in moderation
+Raises a Glass|p a3 @atk_up:3 hp.06 mp8 then>&hp6|To absent friends. To present ones, in moderation
 # gw_red_thirst school:martial res:sp
 Drains the Cup|m x2.6 need:none steal.8 exec.15 bleed>x1.25 sp20|To the lees. He turned it upside down to be sure
 Four Hundred Years Sober|P laststand%30 drain%8 crit+8|Tonight does not count
@@ -444,7 +444,7 @@ Fresh Grave, Open Invitation|s x1.35 +40 r6 exec.12 root.5:2 mp16|There is a lan
 Everybody Out|u sum:skeleton_warrior:3:6 r4 mp19 then>&atk_up:2|It is the last trumpet. It is a rehearsal
 # ga_gravedigger school:necro dtype:blunt
 Pit Trap, Occupied|s x1.1 +28 r6 root.7:2 bleed.5:3 mp9 fx:pit:earth|There is somebody in it already. He would be glad of the company
-Blisters Gone to Leather|P atk%7 matk%7 def+3|He has dug nine hundred. He was in four of them
+Blisters Gone to Leather|P atk%7 matk%7 hurt.25>hp3|He has dug nine hundred. He was in four of them
 Heaps It on You|s x.9 +24 r6 a1 slow.7:2 def_down.6:2 mp8|A spadeful at a time
 Strikes Something Hollow|P crit+5 hit5>!stun.4:1|Thud, thud, thud. Tock
 Loose Earth|g r5 ground:brambles:4 mp7 then>!slow:1|You put your foot down, and it went on going
@@ -466,18 +466,18 @@ Ossuary Walls|p a4 @def_up:5:.45 @shield:3 mp18 then>&steady|He is really very n
 Catacomb Opens|s x2 +85 a3 r8 blunt stun.35:1 then>ground:unholy:3 mp25|Mind the stairs. There are no stairs
 Landowner|P grave%24 wall%14 def+6|It is a big estate. It is all in small pieces
 Mausoleum, Falling|s x2.3 +92 later2 a3 r8 blunt stun.5:1 def_down.7:3 mp20|He sold it to you. You are stood in the delivery area
-Lies Down in It Himself|b regen:3:.15 fortress:2 mp16 cd7 then>purge|He tried it for size. He dropped off
+Lies Down in It Himself|b regen:3:.15 fortress:2 mp16 cd7 then>cool1|He tried it for size. He dropped off
 Earth to Earth to Earth|s x1.4 +60 *2 r7 slow.6:2 delay.3 mp22|He repeats the bit that he likes
 # ga_coffin_bearer school:martial res:sp
 Lid as a Shield|b shield:2 def_up:3:.35 mp5 then>next15|Oak. Brass handles. Somebody paid for that
-Swings the Whole Box|m x1.4 need:none a1 self blunt push1|There is something loose in it
+Swings the Whole Box|m x1.4 need:none a1 self blunt push1 many>next20|There is something loose in it
 On His Shoulder|P def+4 fort+3 hp%4 tenacity%8|It is not heavy. He says that every time, in the same voice
 Get In, Quickly|a r4 guarded:2 cleanse shield:2 mp7|Get in. No, do not lie down. Just crouch
 Drops His End|m x1.2 need:none blunt slow.7:2 def_down.5:2|Sorry. Was that your foot? Were those your feet?
 Handles, Six|P near.3>!slow:1 tenacity%14|He uses all of them. He would rather not say how
-Slides It Along the Floor|m x1.5 need:none l4 blunt stun.35:1 push2|It is polished underneath. You could say that it is what it is for
+Slides It Along the Floor|m x1.5 need:none l4 blunt push2 many>!slow:2|It is polished underneath. You could say that it is what it is for
 Shuts You In|m x1.4 need:none blunt root.7:2 silence.7:2 blind.5:2|Four nails. He does it in four
-Air Holes|b regen:4:.08 fortress:1 mindward:4 mp11|He thought of everything. He had the time
+Air Holes|b regen:4:.08 fortress:1 mindward:4 mp11 then>keep1|He thought of everything. He had the time
 Carried Better Men|P avenge%14 cover%8 matefall>shield:3|He does not say this to you. He says it to the box
 Velvet Inside|P healed%16 start>shield:3 mdef+5|Plum. He did not choose it
 Marches in Step|P moved3>def_up:2 pack%5|Left. And left. He is the only one here. He is still in step
@@ -503,7 +503,7 @@ Muffled Peal|d r6 a1 silence.6:2 atk_down.4:2 mp8|A leather cap on the clapper. 
 Nine Tailors|s x.24 +5 *6 r6 sonic crit>!stun:1 mp10|Three times three, for a man
 Quarter Past the End|s x1.7 +50 later2 a1 r7 sonic stun.35:1 mp12|He looks at his watch. He looks at you
 Cracks the Sky a Bit|s x1.3 +40 a2 r7 sonic def_down.6:3 mdef_down.6:3 mp15|It has a crack in it. So has the sky. He does not know which was first
-Calls Them to Prayers|p a4 @atk_up:3 @mindward:3 @haste:1 mp14|Up you get. It is only the living who are allowed to lie in
+Calls Them to Prayers|p a4 @atk_up:3 @haste:1 mp14 then>&cleanse|Up you get. It is only the living who are allowed to lie in
 Every Hour Wounds|P dot%14 turn.35>!bleed:2 exploit%8|It is written round the dial
 Ear to the Bronze|P foecast>next15,mp3 mpregen%2|It hums all of the time, if you know how to listen
 Rung Backwards|s x1.05 +28 r7 dispel sonic then>copy mp10|It is an alarm. It is also very rude
@@ -527,7 +527,7 @@ Sawn-Off Sermon|r x.8 a1 fire push1 need:gun|It is short, and everybody at the f
 Chambers a Curse|r x1 negative def_down.5:2 mark.3:2|He whispers something down the barrel. It is not a nice thing
 Heat in the Barrel|P blow3>next25 dtype:fire:6|He can light a cigar on it. He does not smoke
 Ember Under the Tongue|P hit.35>!burn:2 resist:fire:15|It gives him something to say
-Sulphur on the Fingers|P acc+5 crit+4|It does not come off. He has stopped minding
+Sulphur on the Fingers|P acc+5 dtype:fire:8|It does not come off. He has stopped minding
 Shoots the Lantern|r x.85 a1 fire ground:fire:2 burn.4:2|It was a nice lantern
 Salt Round|r x1 holy slow.6:2 vs:undead:1.4 silence.3:1|For ghosts, and for burglars
 Kicks Like a Coffin Lid|r x1.15 push2 stun.25:1|He leans into it, as you would into weather
@@ -549,7 +549,7 @@ Everything Left in the Belt|r x.45 *5 fire hit>!burn:1 kill>free sp16|He does no
 # ga_gravefire_gunslinger school:martial res:sp need:gun
 Fans the Hammer|r x.48 *3 fire crit8 burn.4:2|It is bad for the gun. It is a good deal worse for you
 Quick on the Draw, Slow to Bury|P first+1 opener%10 kill>ready|He has got to do both himself. There is only so much of him
-Blue Flame, Low|b empower:3:.3 haste:1 quick cd4|It is the hot part. It does not look like much
+Blue Flame, Low|b empower:3:.3 flameblade:3 quick cd4|It is the hot part. It does not look like much
 Spins It Back Into Leather|P kill>cool1,eva_up:1 eva+4|He does practise. He would rather you did not mention it
 Left Hand Knows|P two:1 crit+3|What the right hand is doing. It is doing the same thing
 Crossfire of One|r x.65 *2 bounce2 fire|He is over there as well. In a manner of speaking
@@ -575,7 +575,7 @@ Sunset, Reloaded|P every4>free,surecrit reap%9 mp%6|He rides into it. He comes b
 # ga_hellmouth_gunner school:martial res:sp need:gun
 Loads It With Teeth|r x1.15 cone3 pierce bleed.6:3|Whose, is a question that has come up
 Shoulder Like an Anvil|P area%12 def+4|He puts the stock to it, and it is the wall that moves
-Everybody in the Hall|r x.95 a2 fire push1 burn.4:2|He does not knock. He does not aim. There is not a lot of call for it
+Everybody in the Hall|r x.95 a2 fire burn.4:2 many>next20|He does not knock. He does not aim. There is not a lot of call for it
 Blows the Door In, and the Wall|r x1.25 a1 blunt def_down.7:3 stun.25:1|He was told to go round to the front. This is the front, now
 Close Enough to Smell It|P crowd%10 near>next20|Pepper. Sulphur. A bit of you
 Reloads With Your Hand|m x1.1 need:none blunt steal.2 then>next30,free|You were not using it
@@ -591,7 +591,7 @@ Recoil Does Half the Work|r x1.2 push2 then>slip3,next15|He is over there now. S
 # gw_mouth_hell school:martial res:sp need:gun
 Mouth of Hell, Say Ah|r x1.9 cone5 fire burn:3:12 fear.5:1 sp22|He could see all the way down. It wanted a dentist
 Eight Bore, Nine Circles|P area%30 dtype:fire:14|They do not quite line up. He used a hammer
-Levels the Chapel|r x2.4 a2 blunt stun.4:1 def_down.7:3:.35 sp21|He had asked them to stop singing
+Levels the Chapel|r x2.4 a2 blunt stun.4:1 silence.7:2 sp21|He had asked them to stop singing
 Everything on Fire but Him|P resist:fire:70 hit.4>!burn:3 hurt.3>ground:fire|He looks down, sometimes. No. Still not
 Blunderbuss of the Apocalypse|r x.7 *4 a1 fire luck.6:1.7 sp24|There are four horsemen. There is one each
 Point Blank, Point Taken|r x2.6 fire crowd>x1.35 lone>x1.2 exec.15 sp20|You had said that he would not dare
@@ -629,9 +629,9 @@ Pulls the Thread of Smoke|P kill>ready reap%10 crit>mp5,sp5|And you come along w
 Neither One Thing|P hp%4 mp%4 resist:negative:10|He gets invited to neither lot's weddings
 Teeth, Kept Behind the Lips|m x1.05 need:none slash steal.3 bleed.4:2 then>!fear.3:1|He smiles with his mouth shut. You have not been asked what you think of that
 Heard You on the Stairs|P eva+4 first+1|The fourth one creaks. You also have a cold
-Half His Father's Strength|P atk%7 str+1|It is the half that lifts things
+Half His Father's Strength|P atk%6 crit>push1|It is the half that lifts things
 Half His Mother's Patience|P fort+3 mdef+3 cursed.3>cleanse|It is the half that has let you live so far
-Quick Between Two Lamps|b haste:1 eva_up:2:16 mp6|He is not in the dark. He is just a bit further on than you were looking
+Quick Between Two Lamps|b haste:1 eva_up:2:16 mp6 then>cool1|He is not in the dark. He is just a bit further on than you were looking
 Skin Closes Like a Book|P regen%1.5 low>regen:3:.07|Quietly. He has marked the page
 Red in the Whites of Them|d r5 fear.45:1 slow.4:2 mp5 night>!atk_down:2|He took the shades off. It is not a threat. It is only what they are like
 Jumps the Whole Street|m x1.15 need:none c6 blunt then>eva_up:1|He was on that roof. This is a different one
@@ -639,7 +639,7 @@ Walks at Noon|P resist:holy:15 resist:fire:10|He gets a bit pink across the nose
 Old Before the Bridge Was|P study%5 tenacity%12|He remembers the river
 Blood Calls Across the Room|s x.7 +16 r6 slash steal.35 matk mp7|It leans toward him a little, in the glass
 Claws, When Pressed|m x.65 need:none *2 slash crit10 me>x1.3|He bites them down. They are always back by the evening
-Holds Himself Back|P hardy%12 def+3|With both hands
+Holds Himself Back|P def+3 low>rage:3|With both hands
 Holds Himself Back Less|P laststand%14 crit+3 tenacity%8|With one
 Up the Wall and Over|s blink4 @eva_up:2:15 mp6|He never has cared for front doors
 Bats, a Few|s x.4 +8 *3 r6 bleed.3:2 blind.25:1 mp8|He does not turn into them. They are just fond of him
@@ -647,7 +647,7 @@ Mirror Shows Half|P dodge>next15 miss>eva_up:1|The left half. He has to shave fr
 Long Night, Light Sleeper|P night%10 start>acc_up:2 mpregen%1|He sleeps in the chair, with his boots on, in the direction of the door
 Feeds, and Does Not Kill|m x1.2 need:none steal.55 sleep.3:2 then>cleanse|You will wake up under a blanket, with a biscuit beside you
 Bears the Cross, Blistering|P resist:holy:25 dtype:holy:7|It is a small one. There is a scar in the shape of it
-Both Halves Agree|b atk_up:3:.3 regen:3:.06 haste:1 mp11|It is a rare thing. Do take a step back
+Both Halves Agree|b atk_up:3:.3 regen:3:.06 mp11 then>ready|It is a rare thing. Do take a step back
 Wolf at the Edge of Him|m x1.5 need:none slash bleed.6:3 fear.35:1 half>x1.25 sp11|You saw it for a moment. It saw you for rather longer
 Not His Father|P kill>cleanse,hp5 proud%10 mdef+4|He says it out loud, now and then, in empty houses
 # ra_daywalker school:racial res:sp
@@ -673,14 +673,14 @@ Sunrise, Both Barrels|r x2.3 a1 holy blind.6:2 vs:undead:1.5 sp19|He turned roun
 Every Window in the Village|p a5 @regen:4:.06 @shield:3 @mindward:4 mp20 then>&cleanse|One lamp, and then the next, and then all of them. He stood out in the road, and looked
 No Night Lasts|P every4>purge,&hp6 tenacity%22|He has waited for the end of a hundred thousand of them
 Casts a Shadow Like Anyone|P dtype:holy:18 crit+7 taken%6|He is stupidly proud of it
-Light That Knows Him|m x2.6 need:none holy exec.15 vs:demon:1.4 vs:undead:1.4 sp19|It asked after his mother
+Light That Knows Him|m x2.6 need:none holy exec.15 vs:demon:1.4 vs:undead:1.4 sp19 hit>hp8|It asked after his mother
 Puts Down the Night|s x1.8 +70 everyone holy atk_down.6:3 then>&acc_up:3 mp26|Like a man setting down a heavy case, just inside his own front door
 Breakfast, With People|P pack%8 inspire%12 mend>next20|Somebody passed him the butter. He did not know where to look
 # ra_half_blood school:racial res:sp
 Family Ring, Worn Inward|P cha+2 matk%8 atk%5|He keeps the crest against the palm. It still opens doors
-You Will Bow|d r6 atk_down.7:3 root.35:1 mp7|It is only the voice. His father had it, too
+You Will Bow|d r6 root.5:1 then>strip mp7|It is only the voice. His father had it, too
 Cloak of Old Red|b shield:3 eva_up:2:12 mp7 then>next15|It came with the title. He sold the castle. He kept the cloak
-Portrait's Eyes|d r6 fear.5:2 mark.6:3 mp7|They follow you round the room. So does he
+Portrait's Eyes|d r6 fear.5:2 mark.6:3 then>close3 mp7|They follow you round the room. So does he
 Drinks From the Good Glass|h self x1.4 +28 matk then>atk_up:2 mp8|You are what is in it
 Rank Will Tell|P big%12 proud%8|He did not mean to stand like that. It is how he was taught to stand
 Swarm of Relations|s x.34 +10 *5 r7 slash steal.2 bleed.3:2 mp14|They have come about the will
@@ -695,7 +695,7 @@ Lets the Portcullis Down|b fortress:1 taunt:2 then>&shield:2 cd4|He pulled a lev
 # rw_scarlet_heir school:racial res:sp
 Crown He Will Not Wear|P matk%14 atk%12 cha+3 proud%14|It is in a hatbox. It is in the lake
 Scarlet Court Assembles|s x1.7 +68 everyone slash bleed.6:3:8 steal.15 mp28|None of them has been alive for years. They have all brought wine
-Father's Own Voice|d everyone fear.6:2 atk_down.6:3 mp22|He hates that he can do it
+Father's Own Voice|d everyone fear.6:2 mp22 then>late25|He hates that he can do it
 House Red|h self x2.2 +60 matk cleanall then>empower:3 mp17|It is a very old house
 Throne of Somebody Else's Bones|P big%22 wall%12 thorns%16|It came with the room. It is not comfortable
 Uncrowned|m x2.6 need:none slash steal.5 big>x1.35 sp20|He took it off you. He handed it to a boy who was passing, with a goose
@@ -703,7 +703,7 @@ Last of the Line|P lone%26 undying|He means to see to that
 Thousand-Year Lease|P mpregen%4 regen%3 killsp%10|There is a clause about the soul. He had it struck out
 Red Carpet|s x2 +85 l8 slash bleed:4:9 slow.7:2 mp23|It unrolls. You go with it
 # ra_night_huntsman school:racial res:sp
-Smells You From the Road|P exploit%10 acc+5 start>!mark:2|Wet dog. Old fear. A very cheap soap
+Smells You From the Road|P exploit%10 first+1 start>!mark:2|Wet dog. Old fear. A very cheap soap
 Shape Low to the Ground|b hidden:1 eva_up:2:14 then>stride2,next15 mp7|You thought that it was a dog. You called it over
 Pounces Off the Gallows|m x1.3 need:none c6 slash bleed.5:3 crit8|It is a good height, and nobody else was using it
 Night Eyes, Day Coat|P night%14 trait:highground crit+3|He can read by the light of one star. It is generally a disappointing book
@@ -722,7 +722,7 @@ Old Trapper's Trick|g r4 ground:brambles:3 mp6 then>!root:1|A bit of wire. A ben
 The Hunt Does Not End|P reap%11 kill>again hp%8|He has outlived the deer, and the forest, and the man who owned them
 Moon Behind His Hat|b atk_up:4:.4 haste:3 then>surecrit night>&atk_up:3 mp16|It sat down there of its own accord
 Every Road Leads Past Him|m x2.4 need:none c9 slash slow.8:2 mark>x1.35 sp19|You took the other fork. So had he
-Prey, It Turns Out|d r8 fear.7:2 mark:4 def_down:3:.35 mp15|You had thought that it was the other way about
+Prey, It Turns Out|d r8 fear.7:2 mark:4 mp15 then>surecrit|You had thought that it was the other way about
 Runs With What Is Left|u sum:wolf:4:8 r4 mp20 then>&grow3:atk:3|There used to be forty men, and a horn
 Teeth in the Tree Line|s x1.7 +68 a3 r8 slash bleed:4:9 fear.4:1 mp24|There were two eyes. Then there were a lot of eyes
 Longest Chase on Record|P run%8 study%12 momentum%4|He was a boy when he started. So was it

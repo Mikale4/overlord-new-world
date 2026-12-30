@@ -11,7 +11,7 @@ Worse Than It Looks|P laststand%45 hurt.2>hp5|It looks very bad
 reaving_spin
 Red Swing|m x2 hp.07|He did not feel that. He will
 Trample Them|m x1.4 c5 push2 kill>next40|He was going that way in any case
-Beyond Pain|b hp.15 rage:3 regen:3|There is a door past it. He knows where the handle is
+Beyond Pain|b hp.15 rage:3 shield:2|There is a door past it. He knows where the handle is
 Wounds First|m x2.2 low.5:1.5 steal.2 bleed>x1.3|He looks for the place where somebody has already started
 Howling Overhead|m x3 acc-12 stun.3:1|You hear it before it comes down. So does the next village
 Chews Glass|P cursed.5>hp6,atk_up:1|It was that or talk
@@ -19,7 +19,7 @@ More Scar Than Skin|P hardy%18 critted>rage:1|There is a map in there somewhere
 Axe Leads, He Follows|P run%4 kill>stride3|They have an understanding
 f
 Straight In|m x1.3 c6 @haste:1|She did not wait for the horn
-Two Before One|m x.85 *2 bleed.35:3 kill/1>again|The second one is for the first one
+Two Before One|m x.85 *2 bleed.35:3 kill/1>again pack>x1.2|The second one is for the first one
 Laughing|b haste:2 atk_up:2 mindward:2|It started as a cough
 savage_vigour
 Does Not Stop|P momentum%6 move+1|Somebody shouted her name. She is three men past that
@@ -110,7 +110,7 @@ Marry Him or Burn It|d r7 charm.6:2 mage>!silence:2|He has till noon
 The Reserve Was the Army|p a4 again uses1 then>&atk_up:2|You had been fighting the cooks
 # ja_weapon_master
 m
-The Right Tool|b atk_up:3:.3 acc_up:3:15 then>next30|He looks at you, and then at the rack
+The Right Tool|b atk_up:3:.3 acc_up:3:15 then>cool1|He looks at you, and then at the rack
 Pommel, Edge, Point|m x.65 *3 def_down.4:2|There are three ends to a sword
 Disarm and Discard|m x1.3 atk_down.9:3:.3 steel>strip|He looks at yours, and drops it
 Ten Thousand Hours|P atk%8 acc+8|With each of them

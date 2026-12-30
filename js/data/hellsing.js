@@ -4,7 +4,7 @@
 // cannot write is here (hs: rpg/revenant.js): the arts that are his whatever he studies, by his whole level (EVOLVES in
 // data/guests.js), and the three that open Purgatory (Purgatory Wanderer 1, 9 and 15).
 
-import { CLASH_TEXT } from './domains.js';
+import { CLASH_TEXT, DOMAIN_ROUNDS } from './domains.js';
 
 export const HELLSING_ID = 'hellsing';
 
@@ -25,7 +25,7 @@ export const TREACHERY = 0.35; // what crawls out of Purgatory turns on whoever 
 export const WRETCHES = { most: 4, turns: 4, of: 0.75 };
 // his domain: Purgatory over the whole field. rounds of the battle, as Trap Trick's Wonderland; acc: what the foes lose;
 // heal: the share every heal keeps; up: what he gets up with when he falls in it (and it ends); most: things loose at once
-export const PURGATORY = { rounds: 5, acc: 15, heal: 0.5, up: 0.5, most: 4, turns: 3, of: 0.7 };
+export const PURGATORY = { rounds: DOMAIN_ROUNDS, acc: 15, heal: 0.5, up: 0.5, most: 4, turns: 3, of: 0.7 };
 
 const HS = { school: 'martial', best: true, stat: 'matk' };
 const pc = (v) => `${Math.round(v * 100)}%`;

@@ -4,7 +4,7 @@ export default `
 # dwarf
 martial
 Headbutt, Obviously|m x1.15 blunt stun.12:1 big>x1.2|It is the right height for it
-Low Down and Heavy|P def+2 tenacity%15|You cannot throw it. Four people have hurt their backs
+Low Down and Heavy|P def+2 still>steady|You cannot throw it. Four people have hurt their backs
 Miner's Knuckles|P when:unarmed ign%8 blow4>!def_down:2|They are the same colour as the rock, and the rock gave up first
 Goes Through the Floor|m x1.9 a1 blunt ign.3 hit>!slow:2|There was a cellar under there. Now it is all cellar
 ranger
@@ -36,11 +36,11 @@ thief
 Lifts the Hinges|m x1.05 blunt need:edged steal steel>x1.4|You do not pick a lock. You ask yourself who made this, and then you laugh
 Nose for Gold|P gild%4 crit>coin12 acc+2|You can smell it through a wall. You can smell which wall
 Pockets With Rivets|P def+2 gild%3 dodge>shield:1|Nothing goes out of there, once it has gone in
-Down the Chimney With a Crowbar|m x2.2 need:edged blunt stun.3:1 kill>coin80|It was the only way in that was your shape
+Down the Chimney With a Crowbar|m x2.2 need:edged blunt blind.4:1 kill>coin80|It was the only way in that was your shape
 arcane
 Rune, Struck Once|s x.8 +7 r5 blunt then>ward_blunt:2|You write it on the air with a hammer
 Carved, Not Spoken|P mp%6 def+2 tenacity%8|You cannot forget a stone. You can only drop it on your foot
-Every Word Has a Weight|P matk%6 ign%5|That one is about a pound and a half
+Every Word Has a Weight|P matk%5 cast4>!slow:2|That one is about a pound and a half
 Nineteen Runes, All at Once|s x1.6 +30 r6 a1 fire def_down.5:3 then>shield:2|There is somebody's name in it. It is not anybody's you know
 black
 Coffin Nail|s x.75 +7 r5 pierce negative root.3:1|There are seven to a lid. You kept the last one back
@@ -88,7 +88,7 @@ martial
 Bites the Ankle|m x1.1 bleed.45:3 big>x1.25|You are down there anyway
 Hard to Hit, Small|P eva+5 big%5 near.25>slip1|They keep swinging at where somebody would be
 Fights in a Heap|P when:unarmed pack%6 crowd%4|There were six of us and one of them, and somehow you were on the bottom
-Everybody Jump on That One|m x.55 *5 pack>x1.35|He is only big until he is lying down
+Everybody Jump on That One|m x.55 *5 pack>x1.2 hit>!slow:1|He is only big until he is lying down
 ranger
 Rusty Little Arrow|r x1 fester.35:3 poison.3:2|You found it. It was in somebody
 Shoots and Runs|P eva+3 crit>stride2|You do not wait to see. You can hear that it went in
@@ -127,7 +127,7 @@ The Big Bang Page|s x1.6 +30 r5 a2 fire hp.06 miss>free|It has a picture of a ma
 black
 Snot Curse|s x.7 +6 r5 poison atk_down.4:2 clean>x1.2|You do not want to know how it is done. You will find out
 Hangs About Graveyards|P matk%5 foefall>coin8|There is a lot of good stuff that people are just throwing away
-Spits in It|P ail%8 dot%8|It is not in the recipe. It helps
+Spits in It|P ail%6 curse.2>!fester:2|It is not in the recipe. It helps
 The Nasty Old Drum|s x1.4 +26 self a3 negative fear.5:2 then>&atk_up:2|Do not ask what the skin is. Do not ask whose
 red
 Poke and Fizz|m x1.1 fire mp luck1.35:.9|There is a poke, and then there is a wait, and then there is a fizz
@@ -160,7 +160,7 @@ Eats the Evidence|P con+1 thrift%5 hurt.15>hp4|It was poison. It was fine. It wa
 Finders Keepers|P kill>free,coin10 int+1|There was half a bottle in his other pocket
 Whole Shelf, One Throw|s x1.2 +28 r5 a2 poison burn.4:3 slow.4:2 poison.4:3|You were told to bring back one. You did not say that you could count
 engineer
-Sharp Bits on a String|m x1.15 need:none bleed.5:3 pull1|You throw it, and then you pull it, and then somebody shouts
+Sharp Bits on a String|m x.6 *2 need:none bleed.4:2 pull1|You throw it, and then you pull it, and then somebody shouts
 Built From What Fell Off|P dex+1 foefall>shield:1|It was his helmet. Now it is a knee
 Hides Behind the Barrel|P eva+3 when:ranged far%3|It says danger on it. That is so that nobody will look behind it
 It Wasn't Meant to Do That|s x1.4 +32 r6 a2 fire push2 hp.05 miss>ready|It was a kettle, this morning
@@ -183,7 +183,7 @@ Guards the Litter|P matelow>next50,haste:1 mdef+2|You do not have to be told whi
 Stands Over the Fallen|m x1.7 a1 self @regen:3 grave>x1.4|Nobody is dragging anybody out of here tonight
 warrior
 Bone Cracker|m x1.35 blunt bleed.4:3 def_down.25:2|The good bit is on the inside
-Heals Ugly|P regen%2 hp%3 hardy%5|It has closed. It has closed a bit crooked
+Heals Ugly|P regen%2 hurt.2>def_up:1|It has closed. It has closed a bit crooked
 Red in the Teeth|P drain%4 kill>hp8 hit.15>regen:1|It is not your blood. It is not all your blood
 Off the Chain|m x1.8 a1 slash @rage:2 bleed>x1.25 night>steady|There was a chain. There was a good reason for the chain
 swordsman
@@ -192,7 +192,7 @@ Hackles Up|P when:sword counter%10 near.25>grow3:atk:4|They were watching the bl
 Moon on the Steel|P when:sword night%9 crit+3|It fills up, along the edge, till it is spilling over
 Howling Cut|m x2 sonic fear.4:1 kill>&haste:1|It is the steel that is making that noise. It is mostly the steel
 lancer
-Boar-Hunter's Set|m x1.25 r2 bleed.4:3 big>x1.2|You have been on the other end of one of these. That is how you know
+Boar-Hunter's Set|m x1.25 r2 big>x1.2 @guard:1|You have been on the other end of one of these. That is how you know
 Paces the Line|P when:pole run%4 move+1|Up, and down. Up, and down. It is worse than the growling
 Long Reach, Longer Arms|P when:pole crit+4 crit>!bleed:2|Your sleeves have never once come down as far as your wrists
 Leaps the Spear Wall|m x2 c6 bleed.5:3 crowd>x1.25 then>!fear:1|They had not thought about up
@@ -237,7 +237,7 @@ Sings to the Moon|P pres%5 night%5 regen%1|It has never once sung back. That is 
 Answering Howl|P pres%5 mate.35>&next15|There is somebody out there who knows this one
 Chorus of the Long Winter|p a4 regen:3 atk_up:3 night>&haste:1 then>&steady|Nobody is hungry while it lasts
 alchemist
-Wolfsbane, Carefully|s x.8 +6 r5 poison poison.4:3 atk_down.35:2|You wear gloves. You wear two pairs of gloves
+Wolfsbane, Carefully|s x.8 +6 r5 poison poison.4:3 night>x1.2|You wear gloves. You wear two pairs of gloves
 Can Smell What's in It|P acc+3 int+1 resist:poison:20|Honey, and a sort of a mushroom, and somebody's plans for you
 Something for the Itch|P regen%2 dot%6|One spoonful, in the three days before
 The Full-Moon Flask|b rage:3 regen:3 night>&rage:1 then>hp10|There is a reason that it has two corks and a padlock

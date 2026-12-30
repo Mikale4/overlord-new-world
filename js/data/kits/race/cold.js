@@ -4,7 +4,7 @@
 export default `
 # lizardman
 martial
-Tail Sweep in the Shallows|m x1.05 a1 self blunt slow.25:1|It goes round once, at about the height of an ankle, and it brings a good deal of the lake with it
+Tail Sweep in the Shallows|m x1.05 a1 self blunt wet.5:2|It goes round once, at about the height of an ankle, and it brings a good deal of the lake with it
 Scales Lie Flat|P when:unarmed def+2 wade%6|They stand up a little, when you are cross. You breathe out, and they lie down again
 Dances Before the Bout|P start>eva_up:2,acc_up:2 atk%3|It is for the ancestors. The other fellow generally watches it with his mouth open
 Death Roll|m x.7 *3 blunt root.5:1 wet>x1.25 then>!slow:2|You only have to get hold of him. After that you simply go round
@@ -105,7 +105,7 @@ Muscle All the Way Along|P hp%5 blow3>!root:1|There is not a bit of you that is 
 Smiles With the Fangs In|P hurt.2>!poison:3 atk%3|They had got in one good one. You do not seem to be cross about it
 Constrict and Cleave|m x2.2 slash slow.5:2 root>x1.3 poison>x1.1|He cannot step back out of the way. There is a good deal of you standing there
 swordsman
-Sinuous|m x1.25 slash miss>next25 slow.2:1|It went by him on the left. It is coming round again, and it has never stopped being the same cut
+Sinuous|m x1.25 slash miss>surecrit|It went by him on the left. It is coming round again, and it has never stopped being the same cut
 Strikes From the Sway|P when:sword eva+3 crit+2 dodge>next15|You go this way, and you go that way, and he has begun to do it too
 Tongue Between the Beats|P when:sword foebuff.4>next15 acc+3|You can taste it when he has decided
 The Venomous Moon|m x2.1 slash need:sword poison.7:3 poison>x1.25 crit10|It is a very thin one, tonight, and it is a rather nasty yellow
@@ -115,7 +115,7 @@ Anchor of Coils|P when:pole rooted%6 near.2>!root:1|He ran on to it, and it did 
 Sidewinds|P when:pole moved2>eva_up:1 mdef+2|You are going over there. You are not pointing over there
 Fork in the River|m x1.7 r3 a1 pierce poison.5:3 slow.4:2 many>mp8|It has got two points, and it has got two minds, and they are both made up
 thief
-Under the Carpet|m x1.05 need:edged behind poison.3:3|There was a lump in it, that went along
+Under the Carpet|m x1.05 need:edged behind poison.3:3 kill>hidden:1|There was a lump in it, that went along
 Flat as a Ribbon|P eva+3 kill>ready first+1|There was half an inch. You were quite comfortable
 Old Skin on the Hook|P dodge>copy crit+2|They have arrested it. It is hanging up in the cell, and it has not said anything
 Bites the Hand That Counts|m x1.9 need:edged steal poison1:3 half>x1.2 poison>coin30|He was doing it out loud. He had just got to your share
@@ -146,7 +146,7 @@ Sun on a Flat Rock|P natk%4 still>mp3,regen:1|You do not do anything at all unti
 Nest Under the Temple|u sum:pact_fiend:1:5:Great_Python then>!poison:3,&ward_poison:3|They had always thought that the noise was the wind
 seer
 Flicks Out, Flicks In|s x.75 +7 r7 arcane acc5 poison.2:2 ill>mp4|You tasted that. You had a taste of the week after next
-Unblinking|P mdef+3 immune:blind matk%2|There is no trick to it. There is no lid
+Unblinking|P mdef+3 immune:blind far.3>!mark:1|There is no trick to it. There is no lid
 Sits and Waits for the Thought|P matk%4 still>mp3 study%3|You could go out and look for it. It does so like it when you do not
 Coil of Years|s x1.5 +28 r7 slow1:3 atk_down.4:3 late>x1.2 then>cool1|It has all happened, down at the other end of you. It is only just getting to the middle
 bard
@@ -217,7 +217,7 @@ Copper in the Blood|P matk%4 atk%3 cast4>shield:1|It is a nice bit of green, abo
 Vein Ruptures|m x1.9 fire mp burn.4:3 hit>blast40:blunt|You went and hit it just there. There was something behind there that was very much looking forward to it
 cleric
 Presses a Nugget Into It|h x.7 +9 r2 then>~ward_slash:2,~ward_pierce:1|It will come out by itself. It will be a slightly different colour by then
-Warren Mother|P heal%5 near.2>&def_up:1 def+1|There are ninety of them, and you know which is which, and you know which has not washed
+Warren Mother|P heal%5 def+1 matelow>&regen:2|There are ninety of them, and you know which is which, and you know which has not washed
 Tribute to a Dragon|P heal%5 cha+1 low>&def_up:2|You used to take him up a sack of it, every month, and you used to go backwards out of the room
 All of Us in the Dark Together|h x.6 +18 self a3 night>&hp5 then>&def_up:2|It is very close, in there. Somebody is standing on somebody. There is not a one of them that is cold
 druid
@@ -282,7 +282,7 @@ Sleeps With One Eye on It|P gild%4 still>acc_up:1,surecrit|You are snoring. You 
 Quieter Than Snow|P eva+2 night%4 moved3>next12|It is only landing that makes the noise. You had not been going to land
 Adds It to the Heap|m x2 slash cold need:none hit>rob kill>coin70 frozen.1:1|You put it just there, by the crown. You come back, and you move it a little to the left
 arcane
-Breath, Folded Small|s x.8 +7 r6 cold slow>x1.2 atk_down.15:2|You could do the whole of the hillside. You are only doing the one hat
+Breath, Folded Small|s x.8 +7 r6 cold blind.15:1 slow>x1.2|You could do the whole of the hillside. You are only doing the one hat
 Read the Library, Kept the Bindings|P int+1 mp%5 gild%2|There is one with rubies on. It is about drainage
 Blood of the First Sorcerers|P matk%6 cast3>ward_cold:1|There was a time when it all belonged to your lot. They had it off you by being very polite
 Absolute Winter|s x1.3 +30 r7 a2 cold frozen.18:1 slow.6:2 full>x1.1|There is a sort of a click. It is everything, all together, stopping

@@ -10,7 +10,7 @@ export const GIVEN = {
 export default `
 # gb_six_sorcerer school:arcane
 Cursed Energy Control|b empower:2:.3 then>mp4 fx:power:lapse|Where another sorcerer spends a bucket, he spends a drop
-Reads the Residue|d r7 mark:3 mdef_down.6:2 reveal mp6 fx:gaze:lapse|Everybody leaves traces. He can tell you who, and when, and in what sort of mood
+Reads the Residue|d r7 mark:3 reveal mp6 then>cool1 fx:gaze:lapse|Everybody leaves traces. He can tell you who, and when, and in what sort of mood
 Loosens His Collar|b acc_up:3 eva_up:2:12 quick then>steady fx:focus:lapse|It is the only warning you will get, and it looks a good deal like boredom
 Special Grade|P matk%6 big%6|There are four grades of sorcerer, and then a drawer for the few who will not go into them
 Sugar for the Brain|P mp%6 foefall>mp4|A head that never rests wants a great many sweets
@@ -26,7 +26,7 @@ Lowers the Curtain|p a2 @eva_up:2:12 @mindward:2 then>!mark:1 mp12 fx:veil:shado
 Raw Output|s r7 x1.3 a1 blunt then>next10 fx:ball:lapse|There is no technique in it. There is only a very great deal of him
 After the Flash|P crit>grow3:pow:4,mp3|Once you have landed one, the whole world is a little sharper for the rest of the day
 Strongest of His Year|P proud%9 kill>soon20|There were not many in his year. That is not why
-Talks All Through It|P curse.4>mp3 ail%8|He will explain what he is about to do to you. It does not help
+Talks All Through It|P ail%8 curse.3>acc_up:2|He will explain what he is about to do to you. It does not help
 Warm-Up Is Over|b haste:2 empower:1:.3 full>keep1 fx:rage:lapse|He rolls one shoulder, and then the other one
 Watch Closely, Now|s r6 x1.3 then>&next15 fx:orb:lapse|It is a lesson. You are the blackboard
 Kicks the Table Over|s cone3 x1.35 blunt slow.5:1 many>mp6 fx:quake:earth|It was somebody's dinner. He says that he will pay for it
@@ -54,8 +54,8 @@ Does Not Leave a Scar|P healed%15 mended>mp4,cleanse|You would never know. He ra
 # ga_gojo_amplification school:arcane
 Domain Amplification|b mdef_up:3 mindward:2 quick then>ward_arcane:2 fx:hexwall:lapse|He wears a barrier like a second skin. What touches it forgets what it was
 Pours It Over His Fists|b empower:2:.2 acc_up:2 then>next20,!strip1 fx:power:lapse|He cannot use his own technique while he does it. You cannot use yours either
-Turns the Tap Off|d r4 dispel silence.4:1 mp9 fx:cut:lapse|There was a spell on you. He has put it out, like a lamp
-Neutral Ground|P mdef+4 spelled>mp4|Whatever you throw arrives as a warm breeze
+Turns the Tap Off|d r4 dispel mp9 then>sip8 fx:cut:lapse|There was a spell on you. He has put it out, like a lamp
+Neutral Ground|P mdef+4 spelled.35>hp4|Whatever you throw arrives as a warm breeze
 Empty Technique|P resist:arcane:14 foebuff>next15|There is nothing in it at all. That is what is so clever about it
 Hands-On Teacher|P matk%5 near>!mdef_down:1:.15|He says that you learn better by being hit
 Disrupt Technique|s r1 x1.7 silence1:2 hit>!strip fx:sigil:lapse|You had begun a sentence. It will come back to you later
@@ -76,7 +76,7 @@ Small Print|P def+4 hurt.2>ward_arcane:1|You are standing in it. You ought to ha
 Something for the Students|P cover%7 matelow>~guarded:1,~steady|He teaches this one in the first term. It is the one that lets them come home
 Rule of the Circle|P trait:zoc step>!slow:1|You may come in. You may not come in quickly
 Compressed Barrier|p a2 def_up:3 mdef_up:3 then>&steady fx:hexwall:lapse|He folds it over and over until it is about as thick as good intentions
-Everybody Behind Me|p a3 shield:1 guarded:1 then>taunt:1 mp16 fx:ward:arcane|He puts out one arm. That is really all that it takes
+Everybody Behind Me|p a3 shield:1 guarded:1 then>&steady mp16 fx:ward:arcane|He puts out one arm. That is really all that it takes
 Four Talismans and a Rope|b mdef_up:3:.4 fortress:1 then>purge fx:sigil:holy|North, south, east and west. The knot is from a book about sailing
 Falling Blossom Emotion|p a2 shield:3 mindward:3 then>&ward_slash:1 fx:healrain:trick|What comes near is met by something about as heavy as a petal, and no further
 Snips the Threads|s r5 a1 x1.5 slash dispel then>&purge fx:strings:lapse|A domain is only a great many threads. He has brought the scissors
@@ -152,7 +152,7 @@ Bare-Eyed|b empower:4:.3 crit15 haste:1 full>mdef_up:2 fx:gaze:holy|He has put t
 Reversal Red|s r6 a1 x1.35 push3 hit>!def_down:1:.15 fx:ball:reversal|It is no bigger than a cherry. Then the wall behind you is not there
 Points, Quite Amiably|s r5 x1.2 blunt push2 stun.2:1 then>next10 fx:burst:reversal|He has snapped his fingers at you, and there is a noise
 Red Marbles|s r6 *3 x.42 bounce1 miss>next20 fx:darts:reversal|They bounce. He has a pocketful
-Reads It Backwards|P matk%5 mend>next12|Take the healing, and turn it round, and give it somewhere to go
+Reads It Backwards|P matk%5 foemend>dmg25:arcane|Take the healing, and turn it round, and give it somewhere to go
 Red Light|P far%3 step>!push1|Stop there, please
 Outward Only|P acc+3 shove>!dmg20:blunt|It is a very simple technique. It would like you to be over there
 Repulsion|s self a2 x1.4 push2 crowd>x1.25 fx:nova:reversal|Everybody who had got hold of him has let go
@@ -184,9 +184,9 @@ Attraction|P study%3 hit.2>!pull1|It is nothing personal. It is only arithmetic
 Blue Lapse Strike|s r2 x1.4 pull1 crit12 then>soon10 fx:hammer:lapse|His fist is not all that fast. You are, though. You are being pulled on to it
 Rides the Pull|b blink6 haste:1 then>next15 fx:swift:lapse|He puts it where he wants to be, and lets go of where he is
 Drops You From a Height|s r6 x1.35 blunt pull1 stun.3:1 fx:meteor:lapse|First you were taken up there. It did not say anything about down
-Never Runs, Only Arrives|P move+1 run%3|Nobody has ever seen him on the way to anywhere
+Never Runs, Only Arrives|P move+1 moved3>eva_up:1|Nobody has ever seen him on the way to anywhere
 Tidies the Street|P crowd%5 foefall>shield:1|The rubble has all gone into one corner, and so have you
-Weight of Deep Water|P ail%8 curse.3>!slow:1|Your arm has never been so heavy. It has never wanted so badly to be over there
+Weight of Deep Water|P ail%8 curse.3>!mdef_down:1|Your arm has never been so heavy. It has never wanted so badly to be over there
 Maximum Blue|s slow.6:1 r8 a2 x1.5 pull3 many>mp8 fx:vortex:lapse|Three streets have come to see what the matter is
 Drags It Down the Avenue|s l8 x1.45 pull2 root.4:1 fx:wave:lapse|He walks, and it follows him, and it eats the lamp-posts
 Empties the Shelf|s r7 a2 x1.25 pull2 hit>!wither8:def:3 fx:vortex:arcane|Shield, helmet, and a boot. He has got quite a collection

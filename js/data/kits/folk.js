@@ -5,7 +5,7 @@ export default `
 m
 Bloody Grin|m x1.6 low.5:1.35 need:none me>x1.3|You hit him rather hard, and he looked pleased about it
 On His Feet|b regen:2 atk_up:3:.25 cleanse|One hand on the wall. Now no hands on the wall
-Swing for the Rafters|m x1.9 acc-8 stun.25:1 need:none|He did not hold any of it back for later
+Swing for the Rafters|m x1.9 acc-8 push2 need:none|He did not hold any of it back for later
 Worse Is Better|P laststand%35 low>rage:3 half>sp8|You should have stopped while he was only tired
 Built From Bad Days|P hp%10 fort+3 half>def_up:1|There have been a good many of them
 Somebody Has To|P cover%10 def+2|He looked round, and nobody else had put their hand up
@@ -13,7 +13,7 @@ Break the Siege|m x1.4 a1 self push2 need:none crowd>x1.3|There is a gap now. Ev
 Eleventh Hour|h self x1.6 low.4:1.6|It is always about then
 Shoulder to the Gate|m x1.7 c5 def_down.6:2 push1 need:none steel>x1.4|It was a very good gate
 Last Man at the Bridge|b fortress:1 atk_up:4:.35 taunt:1|They sang about it afterwards. They got his name wrong
-Everything He Has|m x2.8 hp.08 need:none|And a bit that he had borrowed
+Everything He Has|m x2.8 hp.08 need:none me>x1.25|And a bit that he had borrowed
 Up, Damn You|h r2 revive.4 then>~shield:3 then>~rage:2|He said it to you, and then he said it to his knees
 Spits Out a Tooth|P critted>rage:2,sp10|It was a loose one anyway
 Holds the Door Open|P mate.35>!taunt:1 def+3|Go on. He will be right behind you
@@ -30,7 +30,7 @@ Do Not Look Down|a r5 fortress1:1 atk_up1:2|She was looking at you when she said
 Rise With the Sun|h x1.3 a2 r4 @atk_up:2 then>&mindward:2|She woke you. She had been up for hours
 Brighter Yet|b atk_up:4:.3 empower:4:.3 regen:3 hp.08|It hurts to look at. It hurts rather more from the inside
 Charge of the Hopeless|p a4 atk_up:3:.35 haste:1 mindward:3 me>&shield:2|It worked. It should not have worked
-One Good Blow for All of You|m x2.6 crit20 low.5:1.3 need:none|She counted you first
+One Good Blow for All of You|m x2.6 crit20 low.5:1.3 need:none kill>&hp6|She counted you first
 Lit a Candle Off Her|P night%6 bless>&regen:2|She did not seem to mind
 Swears Beautifully|P miss>next45|Her grandmother taught her
 First Up the Ladder|P start>&haste:1 acc+5|She has never yet waited to see who else was going
@@ -41,7 +41,7 @@ Name on Every Wall|P atk%14 pres%15 inspire%6|Mostly spelled right
 Has Been Worse|P hp%16 regen%2 tenacity%30 low>fortress:1|He was going to tell you when, but it has slipped his mind
 What Heroes Are For|m x3.6 low.6:1.4 need:none big>x1.3|There was one thing left that nobody could do
 Stand Up, All of You|p a5 atk_up:4:.35 fortress:1 cleanall|He did not shout it. He just stood up himself
-And Then He Hit It Again|m x1.6 *3 def_down.5:3 need:none|The song has four verses at this point. All of them are that line
+And Then He Hit It Again|m x1.6 *3 need:none half>x1.25|The song has four verses at this point. All of them are that line
 Throws the Flag at Him|r x2.9 pierce need:none hit>!taunt:2 kill>&atk_up:3|Pole first
 One Against the Lot|m x1.7 a2 self need:none alone>x1.4 many>hp12|They formed a queue. It did not help
 Not Today|b fortress:2 me>hp25 then>&shield:3|He said it to the big one with the scythe
@@ -50,7 +50,7 @@ Star of the Morning|P inspire%12 laststand%35 matelow>&mindward:3|It is the one 
 They Follow Her|P cover%12 pres%20 heal%10 kill>&atk_up:2|She looked behind her once, and there were forty thousand
 She Has Already Won|P first+1 start>&empower:2|The rest of it is only finding out how
 Blaze|m x2.4 a2 self holy blind.5:2 need:none night>x1.3|There was a woman there, and then there was a second sun
-Hope Is Heavy|m x3.5 holy stun.4:1 need:none|She carried it all the way up here to drop it on you
+Hope Is Heavy|m x3.5 holy stun.4:1 need:none me>x1.3|She carried it all the way up here to drop it on you
 Nobody Is Left Behind|h r6 revive.6 @haste:2|She went back. Of course she went back
 Sun Through the Smoke|p a5 cleanse atk_up:4:.3 then>&hp10|They had been about to put down their swords
 Breaks the Spear on Her Knee|m x2.7 need:none hit>strip steel>x1.4|It was not her spear
@@ -78,7 +78,7 @@ Asks It Nicely|h x1.3 r5 cleanse then>~mp8 then>~ward_fire:2|It likes her. It wo
 Hums When She Is Near|p a2 mdef_up:3 empower:2|So do the glasses in the cupboard
 It Answers|P echo%16 matk%6 every4>leap40:arcane|She has never told it what to do
 Dreamed It First|P first+1 foecast>ward_fire:2,shield:1|She woke up knowing which way you were going to go
-Listens Back|P mpregen%3 heal%8 mdef+3|There is a good deal to hear, if you are quiet
+Listens Back|P mpregen%3 heal%8 mend.3>next15|There is a good deal to hear, if you are quiet
 Cross With You|s x1.7 arcane stun.3:1|She was not. It was. She has spoken to it
 Go and See|d r8 reveal mark.9:3 def_down.6:2|It came back, and it told her about your knee
 Held in the Palm|a r5 shield1:3 regen1:3 then>~ward_negative:3|It is quite safe. It has only ever dropped one
@@ -118,8 +118,8 @@ Thick Where It Healed|P def+3 taken%5 hp%6 hurt.3>def_up:1|There is not a lot of
 Not Falling for That|P tenacity%30 resist:poison:35 fort+4|Fire, water, wolves, and an uncle
 Pays It Back|P thorns%18 counter%10 near.4>dmg30:blunt|He keeps a list. It is a short one, now
 Learn From It|b acc_up:3:15 crit15 then>copy|He watched your feet
-Rock in the Sock|m x1.6 blunt stun.3:1 need:none hit>!silence:1|Everybody carries something
-Do Unto Others|m x1.7 perill.2 need:none|He is only passing it on
+Rock in the Sock|m x1.6 blunt stun.3:1 need:none full>x1.2|Everybody carries something
+Do Unto Others|m x1.7 perill.2 need:none hit>pass|He is only passing it on
 Fool Me Twice|b fortress:2 atk_up:3:.3|That is the end of the saying. He does not know what comes after
 It Hurt Him Once|m x2.6 low.6:1.4 need:none me>x1.3 hit>!bleed:2|He has been thinking about it ever since
 Won't Stay Down|b regen:5:.08 def_up:4 cleanall me>fortress:1|They filled the hole in. He came up on the other side of the wall
@@ -129,11 +129,11 @@ Knots in the String|P foefall>grow1:atk:8|One for each. It is a long string
 f
 Ducks Early|b acc_up:2 then>slip3|She was already on the floor when you thought of it
 Knows Where It Is Soft|m x1.4 ign.4 perill.15 need:none|Everybody has a place. Yours is the left
-Kick the Lamp Over|g r5 a1 ground:fire:3|She had noticed the lamp when she came in
+Kick the Lamp Over|g r5 a1 ground:fire:3 then>haste:1|She had noticed the lamp when she came in
 Eyes in Her Boots|P acc+5 far.3>slip2|She knows about the loose board
 Three Ways Out|P run%4 move+1 tenacity%18 crowd>slip2|The fourth one is you
 Seen That One Before|P exploit%16 blow3>surecrit|And the one after it, where you feint left
-Sand, Spit, Elbow|m x.7 *3 blind.35:2 need:none|In that order
+Sand, Spit, Elbow|m x.7 *3 blind.35:2 need:none me>x1.25|In that order
 You Drop Your Shoulder|d r6 mark.9:3 atk_down.7:2 then>!def_down:2|She is not even telling you in order to be unkind
 Roll With It|b guard:2:.4 haste:1|It got her coat
 Been Waiting for It|m x2.5 crit20 need:none still>x1.3|She had her foot on your cloak for the whole of that speech
@@ -157,7 +157,7 @@ f
 Has Seen the End|P undying first+1 start>!mark:5,!def_down:2|It was a wet Thursday
 Nine Hundred Birthdays|P skill%14 tenacity%25 every3>cool1|She only counts the ones with cake
 Knows You Already|P exploit%28 acc+10 hit.3>!silence:1|You are very like somebody that she buried in the old capital
-This Is How You Die|m x3.6 crit25 exec.15 need:none|She recognised it
+This Is How You Die|m x3.6 crit25 exec.15 ign.3 need:none|She recognised it
 Still Here in the Morning|h self a3 x1.6 cleanse then>ready|You had all better have something to eat
 It Always Ends Like This|d everyone r9 atk_down.7:3 def_down.7:3 slow.4:2|She sat down on a stone and she waited for you to get to the part where you run
 Knew Your Grandfather|d r8 fear.7:2 atk_down1:3:.3 then>copy|He stood just like that
@@ -170,7 +170,7 @@ Bough to Bough|b eva_up:2:25 acc_up:2:20 then>next30|He did not come down for th
 Barbed Leaf|m x1.3 rw bleed.7:3 need:none bleed>!slow:2|He whittles them in the evenings
 Green Cloak|P eva+6 opener%14 still>hidden:1|There is a tree there that you do not remember
 Knows the Wind|P acc+8 range+1|They were at school together
-Hands Like Yew|P atk%8 crit+4|They creak when it rains
+Hands Like Yew|P atk%8 immune:fear|They creak when it rains
 Split the Reed|m x1.8 rw crit25 need:none clean>x1.2|There was a reed between the two of you. There are two reeds
 Pin the Boar|m x1.5 rw root.7:2 need:none|It was coming straight at him, and then it was a rug
 Whole Quiver|m x.55 *5 rw need:none many>sp8|There were five of you, and he had five
@@ -328,15 +328,15 @@ Sleeps the Winter in Her|h x1.8 r7 regen1:4 then>~guarded:2|It is warm in there,
 # ra_shadow school:racial res:sp
 m
 Not There|b hidden:2 eva_up:2 night>shield:2|You looked straight at him
-Cut and Quiet|m x1.6 behind silence.6:2 need:none|He caught you, so that you would not make a noise when you landed
+Cut and Quiet|m x1.6 behind silence.6:2 need:none night>x1.2|He caught you, so that you would not make a noise when you landed
 Steps Over the Leaf|m x1.4 c5 crit12 need:none night>x1.25|It did not turn over
 Soft Tread|P opener%20 eva+5 night%6|He goes home to his own house like that. His wife has put a bell on him
 Black on Black|P eva+6 near.25>hidden:1 night%6|He has eleven sorts
 No Breath, No Heartbeat|P acc+5 ign%8 tenacity%15|He stops them both for the last few yards
 Drag Into the Dark|m x1.5 pull2 blind.6:2 need:none|You were standing next to somebody, and now they are not
-Whoever Is Last in Line|m x1.7 back.6 bleed.6:3 need:none|He starts at the back and he works forward
+Whoever Is Last in Line|m x1.7 back.6 need:none lone>x1.25|He starts at the back and he works forward
 Snuff|d a1 r6 blind.6:2 slow.4:2 then>hidden:1|Thumb and finger
-Finished Before It Began|m x2.7 behind crit25 need:none night>x1.25|You heard nothing. That was him
+Finished Before It Began|m x2.7 behind crit25 need:none kill>hidden:2|You heard nothing. That was him
 Dark Has a Hand|m x2.2 r4 stun.4:1 need:none hit>pull2|It was round your ankle for a while before it pulled
 The Long Quiet|b hidden:3 crit25 atk_up:3|A whole valley of it
 Owes the Candle Nothing|P night%6 start>ground:smoke:2|He pinched it out on his way past
@@ -344,7 +344,7 @@ Knife Before Hello|P first+1 crit>!silence:1|He does say hello, afterwards
 Borrowed Your Shadow|P foefall>hidden:1|You were not using it any more
 f
 Corner of the Eye|b eva_up:3:30 acc_up:2 night>surecrit|There. No. There
-Wrong Shadow|m x1.4 @eva_up:2:25 need:none|You stabbed it. It was yours
+Wrong Shadow|m x1.4 need:none then>hidden:1|You stabbed it. It was yours
 Handful of Dusk|d a1 r5 blind.65:2 then>slip4|She keeps a little in her glove
 Seen and Not Caught|P eva+9 dodge>next20 acc+5|She waves
 Two Places at Once|P fresh%10 near.25>!swap|Three, on a good night

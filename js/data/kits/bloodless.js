@@ -72,7 +72,7 @@ Finishes Your Sentence|P foecast>!silence.25:1 cha+1|He was going to say that
 Limps When You Limp|P hurt.25>!atk_down:1|He does it a little better, too
 Your Mother Waved at Him|P start>!charm.25:1|She said you look thin
 f
-Better at It|m x1.4 acc10 crit10 need:none|You ought to have kept your elbow in. Watch
+Better at It|m x1.4 acc10 crit10 need:none hit>copy|You ought to have kept your elbow in. Watch
 Wears You Well|b atk_up:3:.3 then>copy|You never looked like that in that coat
 Tell Them It Was Me|d r6 mark.9:3 charm.35:1 then>!silence.3:1|They came round to your house. They had brought pitchforks
 Improves on the Original|P skill%8 bless>copy|She has fixed your hair
@@ -116,7 +116,7 @@ Yellow Puddle|d r5 a1 def_down.7:3 slow.6:2 then>!poison:2|You were wearing shoe
 Eats Iron|P ign%9 regen%2|He has had a railing
 Skin You Should Not Touch|P thorns%18 immune:poison near.3>wither3:def:4|You did touch it. Everybody does
 Strong Stuff|P matk%8 dtype:acid:8|They keep it in glass, and they keep the glass in the garden
-Rust to the Hilt|d r6 atk_down.8:3 def_down.6:3|You had it off your father. There it goes
+Rust to the Hilt|d r6 atk_down.8:3 def_down.6:3 fester.5:2|You had it off your father. There it goes
 Through the Floor|s x1.5 a1 r5 acid slow.5:2|It went through that one as well. They could hear somebody shouting in the cellar
 Slow Drip|s x1.6 acid delay.5 slow.5:2|One. You have time to look up. Two
 Down to the Buckle|s x2.5 acid ign.4 low.4:1.3|There was a buckle, and then there was not
@@ -171,7 +171,7 @@ Red Plate|P def+3 drain%4|It was white, under all that. It was a wedding suit
 Old Soldier's Thirst|P killheal%14 atk%5 low>regen:4|He was there for four hundred years, and nobody would sell him a drink
 Duel at Any Hour|P crit+5 lone%10|After sunset, for preference. There is a letter from his doctor
 Cut and Come Again|m x.9 *2 bleed.6:3 steal.25 need:none|There is always a little more in there
-Salute, Then Throat|m x1.7 crit20 need:none open>x1.4|He does do it properly, with the heels
+Salute, Then Throat|m x1.7 crit20 need:none open>x1.4 full>x1.2|He does do it properly, with the heels
 Stand of Lances|m x1.2 a1 self pierce bleed.6:3 need:none many>ward_pierce:2|They came up out of the puddle. The puddle was you
 Drain the Cup|m x2.5 steal.6 need:none bleed>x1.3|He held it up to the light for a moment
 Red Charge|m x2 c8 bleed.7:3 push1 need:none|There was a horse, once. He goes on as if there were
@@ -188,7 +188,7 @@ Perfect Posture|P def+2 counter%10 still>acc_up:1|There is a book on her head. S
 Waste Not|P exploit%12 healed%8|It would be such a shame to leave it all in there
 Three Red Lines|m x.65 *3 bleed.5:3 crit10 need:none bleed>x1.2|She stood back to have a look at it, and she did a fourth, very small, for the balance
 Curtsy|b guard:2:.6 crit15 then>!charm.3:1|All the way down, and you went over the top of her
-Lift It Out|m x1.7 steal.5 atk_down.5:2 need:none|All in the one ribbon, and she wound it up on her finger
+Lift It Out|m x1.7 steal.5 need:none kill>hp15|All in the one ribbon, and she wound it up on her finger
 Heart, Please|m x2.6 crit20 steal.35 need:none kill>haste:2|She held out her hand, and she waited
 Paint the Hall|m x1.6 a2 self bleed.7:3 steal.25 need:none crowd>x1.25|Not one drop, she had said. She has done it on purpose
 Danse|m x.55 *6 bleed.4:3 need:none hit>stride1|She led
@@ -229,7 +229,7 @@ Red Rain, Rising|s x1.3 a1 negative bleed.6:3 steal.2|Up past your knees, up pas
 Tap the Barrel|s x1.6 negative steal.6 kill>empower:2|He knocked on you a few times first, and he listened
 Signed in Full|s x2.7 negative hp.08 ign.3 me>x1.3|It ran to the bottom of the page, and over it, and down the table leg
 All of It Out|s x1.7 a2 burst bleed.7:3 negative|There is a word for it. It is a very ugly word, and it is in red
-Pint for a Friend|a r5 regen1:4:.12 atk_up1:4 hp.08|Do not ask whose. It was his. It was mostly his
+Pint for a Friend|a r5 regen1:4:.12 hp.08 then>~rage:2|Do not ask whose. It was his. It was mostly his
 Bites the Pen|P dry>leech6,mp15|There is always a little more in the bottle
 Rolls Up One Sleeve|P half>next35 matk%5|You can see where he has been working things out
 Counts Your Pulse|P hit.35>!mark:2|A hundred and forty. A hundred and sixty
@@ -290,7 +290,7 @@ Knows Which Stair|P moved3>next20 night%5|The fourth one. And the ninth
 f
 Never at the Door|b hidden:2 crit15|You had opened it. There was nobody. You shut it again, and she thanked you
 Gloved Hand|m x1.4 silence.6:2 steal.2 need:none|It smells of violets
-Thin as a Hatpin|m x1.3 ign.4 crit15 need:none|It was a hatpin
+Thin as a Hatpin|m x1.3 ign.4 crit15 need:none bleed.4:3|It was a hatpin
 You Did Invite Her|P pres%10 eva+5 step>!charm.25:1|It was three years ago, and you were drunk, and you had said "any time"
 Quiet Shoes|P opener%16 moved3>surecrit|She had them made. She never paid
 One Step Ahead of the Lamp|P eva+7 move+1 dodge>hidden:1|It swung round, and there was a chair, still rocking
@@ -348,7 +348,7 @@ Loose Wrist|m x1.4 crit15 need:none crit>next25|It goes all the way round. It go
 No Skin to Lose|P resist:pierce:25 hurt.2>ward_pierce:1|There is not a great deal of her to aim at
 Ten Thousand Mornings|P acc+7 atk%6 blow5>surecrit|She has worn a hole in the yard
 Nothing to Tire|P momentum%6 moved3>next15|You have been at this for an hour. You are doing very well
-Rattle and Thrust|m x1.6 ign.3 need:none steel>x1.25|You were listening to the wrong end
+Rattle and Thrust|m x1.6 ign.3 need:none hit>!mark:1|You were listening to the wrong end
 Take It Apart|m x.65 *4 def_down.4:2 need:none hit>wither4:def:5|She knows where everything goes. She has had it out often enough
 Head Off, Carry On|b atk_up:3 cleanse then>rage:2|It is over there, by the wall. It has got a better view
 Perfect Form|m x2.5 crit25 need:none clean>x1.25 then>next20|It had only taken her three hundred years, and there was only you there to see
@@ -363,7 +363,7 @@ Oath Outlived Him|P undying def+6 tenacity%35|He gave his word. He has not got a
 Black Plate|P def+6 thorns%14 taken%6|It has been let out at the shoulders, for nobody
 Horse Is Dead Too|P atk%13 run%4 move+1 moved4>next35|They understand one another
 Tower Shield, Closed|b fortress:3 taunt:2 shield:3|You had heard that they could stop one blow, whatever it was. He heard it as well
-Field of Black Banners|m x2.3 a2 self def_down.7:3 fear.5:2 need:none|It was his field. He came in on that side, and he never went out
+Field of Black Banners|m x2.3 a2 self def_down.7:3 need:none kill>&rage:2|It was his field. He came in on that side, and he never went out
 Cut Down the Living|m x3.7 need:none fester.8:3 low.4:1.3|He has nothing against you. He has nothing at all
 Digs Your Grave While You Watch|m x2.6 need:none a1 self fear.6:2 kill>rise:zombie:4|He has done yours twice as deep. You looked important
 Rides Through the Wall|m x2.9 need:none c10 push2 steel>x1.4|The horse did not mind either. There is less and less they mind
@@ -373,7 +373,7 @@ Captain of No One|P inspire%8 atk%8 foefall>&next15|They still fall in behind he
 Frost on the Blade|P dtype:cold:16 ail%12|It was summer when she drew it
 Moves Like the Clock|P momentum%9 acc+10 first+1|Tick
 Drill the Dead|u sum:skeleton:4:7 then>&acc_up:3|Dress that line. You, there. Where is your arm
-Midnight Exercise|m x.6 *7 cold slow.4:2 need:none|One, two, three, four, five, six, and there was a seventh, which is not in the book
+Midnight Exercise|m x.6 *7 cold slow.4:2 need:none night>x1.15|One, two, three, four, five, six, and there was a seventh, which is not in the book
 Not on My Parade|m x3.6 stun.45:1 push2 need:none kill>&rage:2|You were standing on the grass
 Draws It From the Stone|m x3.1 need:none cold ign.3 grave>x1.3|It was her own stone. It has her name on it
 Regiment of One Shadow|u sum:mirror_self:2:5 then>!fear:1 then>&def_up:2|They fell in on her left, and dressed by the right
@@ -490,7 +490,7 @@ Curtsies to No One|s x2.7 a3 self negative crowd>x1.25 many>empower:4|They knelt
 m
 Smell Him First|d a1 self atk_down.7:3 slow.4:1 many>!fear:1|You had been wondering about the drains
 Nails and Teeth|m x.8 *2 bleed.5:3 poison.4:3 need:none|He never has to choose
-Pull It Off|m x1.5 def_down.6:2 need:none steel>x1.25|He is not sure what it was. He thinks that it will be nice
+Pull It Off|m x1.5 def_down.6:2 need:none ill>x1.25|He is not sure what it was. He thinks that it will be nice
 Not Picky|P killheal%18 immune:poison|He has had one that had been in there since the old king
 Grave-Fat|P hp%9 def+2 kill>regen:2|It has set. You can cut it into squares
 Paralysing Touch|P ail%10 atk%5 hit.2>!stun.5:1|You cannot feel your lips. He has got them
@@ -512,7 +512,7 @@ First at the Table|P first+1 exploit%8|There was not really going to be a table
 Whipcord|P atk%5 miss>next30|There is nothing on her. It is just string, and wanting to
 Across the Tombs|m x1.6 c8 crit15 need:none grave>x1.2|One, two, three, and the angel's head, and you
 Pick You Clean|m x.55 *5 steal.2 need:none|They are such quick little bites
-Numb|m x1.4 stun.35:1 silence.4:2 need:none|You did go to say something
+Numb|m x1.4 silence.4:2 slow.5:2 need:none|You did go to say something
 Out of the Open Grave|m x2.6 behind crit20 need:none grave>x1.35|You had walked round it, and you had said "mind out"
 Shriek and Scatter|m x1.4 a2 self fear.45:2 bleed.5:3 need:none fear>x1.3|You ran. That was not at all the right thing to do
 Still Hungry|b haste:2 crit20 atk_up:4:.35 regen:3|It has been the whole of an evening since the last one
@@ -542,7 +542,7 @@ Straw|m x2.4 need:none sure steal.5 hit>!def_down:2 kill>ready,mp15|Paper. Strip
 Everyone She Ate, Arguing|s x2.2 a3 self negative fear.4:2 many>free|There is a bishop in there who will not let it go
 # ra_grave_brute school:racial res:sp
 m
-More of Him|m x1.6 blunt need:none|There is Tom in there, and Will, and the back half of a carter
+More of Him|m x.6 *3 blunt need:none pack>x1.25|There is Tom in there, and Will, and the back half of a carter
 Spare Arm|m x1.2 *2 blunt need:none miss>surecrit|It was not sewn on for show. It is quite a different colour
 Stitches Hold|b def_up:3:.35 regen:3 grave>shield:2|It is good strong twine. It says "Potatoes"
 Three Men Wide|P hp%12 def+2 near.25>push1|They argue about doors
@@ -559,7 +559,7 @@ Sits Down When It Rains|P mended>def_up:2 regen%1|He was told not to get the sti
 Three Left Hands|P blow3>dmg35:blunt|They all want a turn
 f
 Gravestone, Flat Side|m x1.6 blunt stun.25:1 need:none steel>x1.3 hit>!mark:1|"Beloved wife of". The rest of it is on your forehead
-Gravestone, Edge|m x1.4 ign.35 bleed.5:3 need:none|She has been putting a bit of a point on it
+Gravestone, Edge|m x1.4 ign.35 bleed.5:3 need:none grave>x1.3|She has been putting a bit of a point on it
 Behind the Slab|b guard:2:.6 def_up:3 taunt:1 then>ward_pierce:2 then>&def_up:1|Here lies. Here stands. Here you do not come past
 Carries Her Own|P def+4 fort+3|It has got room for another name under hers
 Rest in Pieces|P atk%8 critdmg+20|She has had that carved. It was extra

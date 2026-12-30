@@ -3,7 +3,7 @@ export default `
 # ja_dancer need:fans res:sp
 m
 Leap and Edge|m x1.4 c5 slash crit10|He is a long time in the air. That is what the money is for
-Turn, Turn, Open|m x.7 *2 slash bleed.5:3|You heard it snap
+Turn, Turn, Open|m x.7 *2 slash bleed.5:3 then>eva_up:1|You heard it snap
 Swept Sleeve|m x1 a1 slash blind.6:1|Three yards of red silk, and there is something in the hem
 Legs Like a Deer|P move+1 eva+6 moved4>next20 run%4|He was told to stop doing it on the table
 Iron Ribs|P when:fans atk%12 hurt.25>!bleed:2|It is not that sort of fan
@@ -48,7 +48,7 @@ f
 They Threw Flowers|P pres%24 killsp%18 kill>&hp5|She sent one back. It had a thorn in it
 On the Points of Her Toes|P eva+12 counter%16 dodge>nova25:slash|She could stand like that on a bottle. She has
 Moves the Whole Room|P ail%22 inspire%8|You were tapping your foot. Stop tapping your foot
-Swan at the End|m x3.3 crit20 perill.15|It takes four minutes, and it is always you that dies
+Swan at the End|m x3.3 crit20 perill.15 then>eva_up:2|It takes four minutes, and it is always you that dies
 Command Performance|d everyone r9 charm.4:1 slow.7:2|Sit. Watch
 Everybody Dances|p a4 haste:3 eva_up:3:25 atk_up:3|You did not know that you could do that. She did
 Bows to You First|d r6 charm.5:1 def_down1:3:.4 then>copy gilt>!mark:2|It is an old courtesy, from before swords
@@ -110,7 +110,7 @@ Your Mother Sang It|h x2 r7 cleanse then>~empower:3,~regen:3|You did not think a
 Every Glass in the Palace|s x2.4 a3 r8 hit>!mdef_down:3 steel>x1.4|And the windows, and one chandelier
 # ja_war_drummer school:song dtype:sonic res:sp
 m
-In Step|p a2 def_up:3:.25 haste:1|It gets into your boots
+In Step|p a2 def_up:3:.25 then>&soon10|It gets into your boots
 Skin and Thunder|s x1.2 a2 self slow.5:2 then>&atk_up:1|It was a very large ox
 Hold the Line|p a2 guard:2:.7 mindward:3|Boom. Nobody moved. Boom
 Steady Hand|P fort+6 def+2 tenacity%20|He has never sped up. Not for anything

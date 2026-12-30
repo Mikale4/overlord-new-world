@@ -54,7 +54,7 @@ Sings the Fencing Lesson|P atk%4 matk%4 bless>&next10|It is a plainsong. The lun
 Pillar and Point|m x1.6 a1 holy mp blind.35:2 vs:undead:1.3 then>&regen:2|One of them goes up, and one of them goes in
 cleric
 Kiss on the Forehead|h x.8 +8 r3 then>~bless:2|There, now
-Prayer Answered First|P heal%8 first+1|They had only got as far as please
+Prayer Answered First|P heal%8 turn.2>&regen:1|They had only got as far as please
 Hands Full of Morning|P heal%6 regen%1 foefall>&cleanse|It runs out between your fingers, and there is still some of it, for everybody
 Choir at Full Voice|h x.7 +20 self a3 cleanse then>&bless:2,&ward_negative:2|There are ninety of them, and each of the ninety is looking at you
 druid
@@ -135,8 +135,8 @@ Both Sides of the War|P matk%5 atk%4 foebuff.4>copy|You have worn the one coat, 
 Grace, Used Up|P mp%6 dry>empower:2 def+1|There was only ever so much of it, and you had been spending it like water
 Vesper in Black Flame|m x1.75 fire mp fester.5:3 hp.05 gilt>x1.25|It is the evening prayer, and it has gone up like paper
 cleric
-Blessing You Were Not Asked For|h x.75 +9 r4 hp.03 then>~next20|You put your hand on their head, and they feel a good deal better, and a good deal worse
-Prays to Nobody in Particular|P heal%7 matk%4|It still works. You have thought about that rather a lot
+Blessing You Were Not Asked For|h x.75 +9 r4 hp.03 then>~empower:2|You put your hand on their head, and they feel a good deal better, and a good deal worse
+Prays to Nobody in Particular|P heal%7 mend.25>mp3|It still works. You have thought about that rather a lot
 Mercy, Out of Spite|P heal%5 matelow>~regen:2,next15|They had said that you could not. Watch this
 Altar Turned to the Wall|s x1.4 +30 r7 a1 negative gilt>x1.2 then>&hp10|You have kept the candles. You have thrown out all the rest of it
 druid
@@ -167,7 +167,7 @@ Engine of the Morning War|s x1.5 +32 r7 l7 negative def_down.5:2 gilt>x1.2 hit>!
 
 # automaton
 martial
-Piston Arm|m x1.15 blunt push1 still>x1.2|There is a click, and there is a hiss, and there is a wall over there with somebody in it
+Piston Arm|m x1.15 blunt push1 hit.3>next20|There is a click, and there is a hiss, and there is a wall over there with somebody in it
 Brass Does Not Bruise|P def+3 immune:poison|Dong
 Repeats to Tolerance|P when:unarmed blow3>dmg25,cool1|It is the same punch. It is the same punch, to within a hair
 Full Steam|m x.5 *6 blunt hp.05 then>next25|There is a whistle first. It is only fair
@@ -192,7 +192,7 @@ Measured Guard|P when:sword counter%8 every3>def_up:1|There are ninety-one ways 
 Same Cut, Zero Error|P when:sword study%5 acc+3|You could put them all in a box together, and shut the lid
 Thirty-One Cuts a Second|m x.42 *6 need:sword crit10 crit>cool1 then>acc_up:2|You had to slow it down, to be able to say how many
 lancer
-Telescoping Shaft|m x1.2 r3 acc6 steel>x1.2|There is a click, and there is a click, and there is a click, and it is in the next room
+Telescoping Shaft|m x1.2 r3 acc6 then>guard:1|There is a click, and there is a click, and there is a click, and it is in the next room
 Locked Knees|P when:pole def+2 still>steady,next10|You could be left like this for a week. You have been
 Turret Drill|P when:pole trait:zoc every2>acc_up:1|You turn, from the waist, with a small whirr, and you carry on turning
 Pile-Driver Rhythm|m x.8 *3 r2 blunt stun.12:1 steel>x1.25|Down, and up, and down, and up, and there is going to be a pier here

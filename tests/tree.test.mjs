@@ -210,7 +210,7 @@ test('domain expansions replace each other, affect foes and expire',()=>{
   assert.equal(b.jjDom.world,'void');
   b.jjTurn(t);
   assert.ok(b.has(t,'silence'));
-  b.round+=3;
+  b.round+=5;
   b.jjTurn(u);
   assert.equal(b.jjDom,null);
 });

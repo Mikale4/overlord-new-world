@@ -12,7 +12,7 @@ export const STANDS_TEXT = ['You no longer have to call Mahoraga. He is on the f
 export default `
 # gb_curse_sorcerer school:arcane
 Cursed Reinforcement|b atk_up:3 def_up:3 quick then>hp4 fx:rage:curse|He has only stood up straight. The boards have started to go under him
-Sizes Up the Meat|d r6 mark:2 def_down.6:2 fear.25:1 mp6 fx:gaze:curse|A bit lean. A bit old. It would do in a stew
+Sizes Up the Meat|d r6 mark:2 fear.25:1 mp6 then>next20 fx:gaze:curse|A bit lean. A bit old. It would do in a stew
 Cracks His Knuckles|b haste:1 empower:2:.25 then>surecrit,steady fx:power:curse|It has been a long time since he had hands. He is trying them on
 King of Curses|P matk%5 near.3>!fear:1|There was a time when they left offerings at the gate, so that he would not come out of it
 Bored of You|P opener%8 kill>soon20|He had hoped for a little more. He generally has
@@ -20,7 +20,7 @@ Thousand Years in a Box|P hp%5 turn>mp2|Twenty of them, in point of fact, and he
 k_rapid_approach
 Drags You by the Hair|s r4 x1.15 blunt pull2 hit>!late10 fx:chains:curse|There is a wall that he would like you to meet
 Back of His Hand|s r1 x1.3 blunt push2 crit10 low.4:1.3 fx:hammer:curse|He was not looking at you. He was talking
-Four Eyes Open|P acc+5 far>!mark:1|Two for you, one for the door, and one for whoever is behind it
+Four Eyes Open|P acc+5 far>eva_up:1|Two for you, one for the door, and one for whoever is behind it
 Nobody Said That You Could Stand|P crit>!slow:1 critdmg+8|You looked at him from up there. It will not happen twice
 Generous, for Once|P duel%7 hit.15>!def_down:1:.2|He will let you go first. He will even keep his hands down
 k_point_blank_barrage
@@ -30,7 +30,7 @@ Enjoying Himself|P momentum%3 hurt.3>empower:1:.15|He has started to laugh. That
 No Heirs, No Equals|P lone%8 alone>mp3|Somebody once told him that he must be lonely. He is still thinking about how funny that was
 Eats What He Kills|P reap%4 kill>hp5,cleanse|He is quite serious about it. He used to have a man for the sauces
 Laughs It Off|b cleanall atk_up:2 then>taunt:1 fx:rage:blood|You have put a hole in him. He has looked through it
-Binding Vow|b hp.1 empower:3:.4 then>next20 fx:chains:curse|He gives something up, and gets more than it was worth. He has never yet made a bad bargain
+Binding Vow|b hp.1 empower:3:.4 then>cool1,mp8 fx:chains:curse|He gives something up, and gets more than it was worth. He has never yet made a bad bargain
 Knows a Trick Like That|s r5 x1.35 then>!copy fx:orb:curse|He watched you do it once. He does it better
 k_black_flash
 Your Head Is Too High|s self a3 x1.6 slash root.4:1 full>x1.25 fx:slash:curse|He dislikes having to look up. He has made it so that nobody has to
@@ -73,7 +73,7 @@ Wears You Thin|P acc+3 blow3>!wither6:mdef:4|He keeps one hand on you. What you 
 # ga_sukuna_simple school:arcane
 k_simple_domain
 Would Not Stoop to It|b guard:1 shield:1 crit20 then>taunt:1 fx:moon:curse|He says that it is for weaklings. He is doing it rather better than any weakling ever has
-Line in the Dust|g r3 ground:unholy:3 then>!slow:1 mp7 fx:sigil:curse|You were told not to step over it. You will find out why in a moment
+Line in the Dust|g r3 ground:unholy:3 then>guard:2 mp7 fx:sigil:curse|You were told not to step over it. You will find out why in a moment
 Heian Manners|P def+3 step>!atk_down:1:.15|One waits at the edge of the mat until one is asked. One does not walk up
 Weaklings' Invention|P mdef+3 cursed>mdef_up:2:.2,mp3|Somebody made this up because of him. He is a little touched
 His House, Wherever He Stands|P tenacity%14 blow4>steady|Kindly wipe your feet
@@ -100,7 +100,7 @@ Two Hundred Paces of It|P area%16 range+1 hit.2>!bleed:2|He has never measured. 
 
 # gb_cleave school:arcane
 Shrine · Cleave|s r1 x1.7 ign.4 slash big>x1.2 fx:cut:curse|It asks how tough you are, and then it is that much sharper
-Measures You Once|d r3 def_down.8:3 mark:2 then>next15 fx:sigil:curse|He has laid one finger against your chest. It is to see how thick you are
+Measures You Once|d r3 def_down.8:3 then>surecrit fx:sigil:curse|He has laid one finger against your chest. It is to see how thick you are
 Fillets|s r1 x1.15 slash bleed.7:3 exec.1 fx:blade:blood|Along the bone. Always along the bone
 Cuts to Fit|P matk%5 study%3 big%4|Every stroke tells him a little more about the next one
 One Touch|P dex+2 near.35>!bleed:2,mp2|He only patted your shoulder. Look at your shoulder
@@ -213,7 +213,7 @@ Seen Most of This Before|pet P genahead+2|He is older than your grandfather's sw
 World Cutting Slash|s r9 l9 x3.2 ign1 slash sure fx:erase:curse|He does not aim it at you. He aims it at the place that you are in
 All Four Hands to It|b empower:3:.5 atk_up:3 then>next35,steady fx:power:curse|Two make the sign, and one holds it steady, and one of them is waving to you
 Shows You Where It Will Go|d r8 def_down:3:.4 mark:3 root.7:1 then>surecrit mp18 fx:slash:curse|He draws it across the air for you with one nail, quite slowly
-Sever Space|s r10 l10 x3.6 ign1 slash sure uses1 fx:erase:hellfire|The sky has got a seam in it. It does not close until the morning
+Sever Space|s r10 l10 x3.4 ign1 slash sure uses1 then>late40 fx:erase:hellfire|The sky has got a seam in it. It does not close until the morning
 Cuts the Bridge, and the River|s l9 x2.4 slash stun.3:1 then>!slow:2 fx:cut:cold|The water has stopped to think about it
 Divides You From Your Luck|s r7 x2.5 slash dispel exec.15 full>x1.2 fx:cut:gold|Everything that was going to go right for you is on the other side of the line
 Edge of the World|P matk%8 crit+6 ign%8|It is a good deal nearer than you had supposed

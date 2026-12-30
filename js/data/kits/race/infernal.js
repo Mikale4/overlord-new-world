@@ -167,13 +167,13 @@ Somebody Always Carries It|P thrift%4 summon%8 bless>free|You had only looked at
 Mechanical Suitor|u sum:brass_golem:1:6 then>&hp5,!mark:2|He does not say a great deal, and he always remembers your birthday, and he can lift a cart
 # dullahan
 martial
-Head Used as a Head|m x1.1 blunt acc4 stun.1:1|You do not have to be anywhere near him. You let go, and you catch it on the way back
+Head Used as a Head|m x1.1 blunt acc6 hit.15>!silence:1|You do not have to be anywhere near him. You let go, and you catch it on the way back
 Looks Behind, Politely|P when:unarmed immune:blind eva+2 critted>next25|You have it under the one arm. It can see quite well from there
 Nothing Above the Collar|P resist:pierce:10 miss>next20 def+1|He went for the head. They always do go for the head. There was a sort of whistling noise
 Gauntlet Lesson|m x2 a1 blunt stun.25:1 clean>x1.15 then>def_up:2|You have taken your glasses off, and folded them, and given them to somebody to hold
 ranger
 Eye Thrown Up a Tree|r x1.1 r9 acc5 then>acc_up:1|You will have to go and get it down after. There is a view of the entire wood
-Two Points of View|P acc+3 crit+2 curse.2>!mark:1|There is one of you over here, by the wall, and there is one of you sitting upon the wall
+Two Points of View|P crit+2 trait:highground eva+2|There is one of you over here, by the wall, and there is one of you sitting upon the wall
 Follows the Coach|P still>next15 mdef+2 night%3|There are six black horses, and there is a man on the box, and he is asking if you have seen it
 Name Called Out Once|r x2 negative crit15 low.35:1.3 fear.2:1 then>!mark:3|You ride up to the house. You only say it the one time
 knight
@@ -182,7 +182,7 @@ Rides at the Appointed Hour|P when:armoured def+2 at3>haste:1|It is not that you
 Collar of Black Iron|P tenacity%10 critted>mdef_up:2 def+1|It does not hold the head on. It is good manners that hold the head on
 Gate Opens for the Rider|m x1.7 c6 a1 negative push1 fear.35:1 run>x1.15 then>ward_holy:2|There is not a lock that has ever been made that will stay shut. It is just something about you
 warrior
-Axe Remembers the Neck|m x1.4 slash low.35:1.2 crit6|You have a sort of a fellow feeling
+Axe Remembers the Neck|m x1.4 slash low.35:1.2 kill>atk_up:2|You have a sort of a fellow feeling
 Headless, Not Heartless|P hp%4 mate.2>next12 def+1|It is in there. It does not go, but it is in there
 Whip of Somebody's Spine|P range+1 atk%3 kill>!mark:3|You had it from an aunt. It is of an aunt
 Harvest of Heads|m x2.1 a1 slash exec.12 crit15 kill>next30|You are not going to keep them. You have only been trying them on
@@ -355,7 +355,7 @@ Eyes That Shine When You Look|P crit+2 night%5 dodge>next20|There were two of th
 Nine Lines on the Bark|m x.75 *3 slash need:none bleed.45:3 crit12 kill>mp8|It is a sort of signature. He was standing in front of the tree
 lancer
 Leap Out of the Bracken|m x1.2 c5 slash need:none crit6 open>x1.2|It had been a very quiet bit of bracken
-Tail Snakes Past the Shield|P range+1 ign%4 crit+2|He was well covered from the front. It had come up over the top, and looked
+Tail Snakes Past the Shield|P range+1 ign%4 miss.5>next15|He was well covered from the front. It had come up over the top, and looked
 Long Bounds|P move+1 moved4>eva_up:1 mdef+1|You are only touching the ground out of politeness
 Falls Out of a Very Large Tree|m x2 r5 behind blunt need:none stun.3:1 clean>x1.15 then>!slow:1|You had got up there after an egg. You had been up there since Tuesday, thinking about how to get down
 thief

@@ -17,6 +17,7 @@ import { Racial, wildBeastFor } from './racial.js';
 import { BossRules } from './bossrules.js';
 import { Trickery } from './trickery.js';
 import { ECLIPSE, PURGATORY } from '../data/hellsing.js';
+import { DOMAIN_ROUNDS } from '../data/domains.js';
 import { Revenant } from './revenant.js';
 import { TombArts, refitCarried } from './tombarts.js';
 import { SuperCast } from './supercast.js';
@@ -1383,8 +1384,8 @@ export class Battle {
   }
   jjTurn(t) {
     const d=this.jjDom, caster=this.units.find(v=>v.uid===d.uid);
-    // (three rounds from the turn it opened: over on the caster's own turn, so that every foe has had three of theirs in it)
-    if (!caster?.alive || (this.round-d.from>=3 && t.uid===d.uid) || this.round-d.from>3) return this.jjEnd();
+    // (DOMAIN_ROUNDS from the round it opened: over on the caster's own turn, so that every foe has had as many of theirs in it)
+    if (!caster?.alive || (this.round-d.from>=DOMAIN_ROUNDS && t.uid===d.uid) || this.round-d.from>DOMAIN_ROUNDS) return this.jjEnd();
     if (!this.hostile(caster,t) || this.has(t,'mindward')) return;
     if (d.world==='shrine') this.damage(t,Math.max(1,Math.round(d.power*.65)),'slash',caster,{spell:true,dot:true});
     else {

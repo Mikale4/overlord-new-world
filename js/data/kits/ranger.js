@@ -58,12 +58,12 @@ Pins Your Shadow|r x2.4 root1:2 slow>x1.3|Six holes round the edge of you
 m
 beast_command
 Send the Pack|u sum:wolf:2:6 then>!mark:2|A whistle too low for you to hear
-Lash Across the Eyes|m r2 x1.3 blind.6:2 need:whip|It cracks a hand's width from your face. Then it does not
+Lash Across the Eyes|m r2 x1.3 blind.6:2 need:whip hit>late10|It cracks a hand's width from your face. Then it does not
 First Bite|P opener%20 pack%5|The one who bites first eats first
 lash_mastery
 Runs With Them|P move+1 summon%20|He sleeps on the floor with the dogs
 summon_dire_wolf
-Pull Him Down|m x1.4 r2 pull2 slow.6:2 need:whip|Round the ankle. The rest is the pack's
+Pull Him Down|m x1.4 r2 pull2 slow.6:2 need:whip pack>x1.3|Round the ankle. The rest is the pack's
 snarl
 call_the_pack
 Loose the Bear|u sum:forest_bear:1:7|He opens the gate and stands well aside
@@ -83,7 +83,7 @@ Whip and Whisper|m r2 x1.3 def_down.6:3 atk_down.4:2 need:whip|The whip is for y
 Tend the Pack|h x1.6 a1 cleanse then>~haste:1|Paws, claws and people, in the order they came in
 summon_boar
 Her Favourite|u sum:forest_bear:1:7:her_bear then>ward_slash:3|He was this small when she found him
-All of You, Now|p a3 haste:2 atk_up:3|She points. Everything with teeth looks where
+All of You, Now|p a3 haste:2 atk_up:3 then>stride2|She points. Everything with teeth looks where
 Knows Every Growl|P step>!fear.4:1|That one means she likes you
 Sleeps in the Kennel|P regen%2 alone/1>sum:wolf:3|It is warmer than the house
 Burrs in Her Skirt|P near.35>!bleed:2,!slow:1|She has stopped picking them out
@@ -117,8 +117,8 @@ bow_mastery
 Shoulders Like Oak|P when:bow dmg+4 ign%12|Two men cannot string it
 Through and Through|P when:bow ign%20 far%3|He has never got an arrow back
 Clean Through the Shield|r x1.7 ign.6 def_down.5:2|It was a good shield
-Three Men Deep|r x1.5 l8|He waited until you lined up
-Splitting Shot|r x1.3 a1 bleed.5:3|The shaft breaks where he scored it
+Three Men Deep|r x1.5 l8 many>next20|He waited until you lined up
+Splitting Shot|r x1.2 bleed.5:3 bounce2|The shaft breaks where he scored it
 Siege Arrow|r x2.7 push2 stun.25:1 steel>!def_down:3|It is as long as he is
 hunting_arrow
 barrage

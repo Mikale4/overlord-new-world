@@ -27,7 +27,7 @@ Quick Point|P acc+8 when:pole far.3>dmg30:pierce|Gone in, come out, gone
 Three Falls|m x.8 *3 c5 kill>ready|Up again before you have hit the ground yourself
 Pin From Above|m x1.6 root.7:2 c6 root>x1.35|Like a butterfly
 Lifted Point|m x1.7 lightning bounce2 r2|She held it up. Something answered
-Never Saw Her Land|m x2.4 behind crit25|There is a spear in you. That is all you know
+Never Saw Her Land|m x2.4 behind crit25 then>slip2|There is a spear in you. That is all you know
 Meteor Heel|m x2.2 a1 c7 stun.3:1 many>stride3|She does not only use the spear
 Skydancer|b haste:2 atk_up:3 then>surecrit|The ground is somewhere she visits
 Knows Where the Ledges Are|P tenacity%16 crowd>slip3|In every city. She has a favourite
@@ -118,7 +118,7 @@ Iron Heads|P ign%14 when:pole crit+4|He casts them himself. They are not pretty
 Carries Forty|P fresh%12 fort+4|He rattles
 Shield Is Heavy Now|r x1.4 def_down.8:3:.3 slow.4:2|You can try to pull it out
 Pinned to the Cart|r x1.6 root.8:2 root>!bleed:3|It was the nearest thing behind you
-Up Close as Well|m x1.7 stun.3:1 need:javelin|People do forget the other use for it
+Up Close as Well|m x1.7 stun.3:1 need:javelin then>slip2|People do forget the other use for it
 Harpoon|r x1.9 pull3 bleed.7:3|There is a rope on this one
 Siege Dart|r x2.9 ign.4 big>x1.3|They built a machine to do this. He is cheaper
 Over the Wall|r x1.7 a2 many>!ground:brambles:2|He does not need to see you. You are in there

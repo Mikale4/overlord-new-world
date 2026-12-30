@@ -11,7 +11,7 @@ Wall Has Ears|P cover%12 thorns%10|It has a nose as well. It has been hit in it
 Close the Gate|d a1 r4 root.6:1 slow.7:2 then>!def_down:2|You were halfway through
 Keystone|b fortress:2 @taunt:1|Take him out and the whole hill comes down. You cannot take him out
 Toll|m x1.7 blunt atk_down.7:2 need:none|You have not got the change for it
-Ten Thousand Tons|m x2.7 blunt stun.35:1 need:none steel>x1.35|He put it down rather than swung it
+Ten Thousand Tons|m x2.7 blunt stun.35:1 need:none then>steady|He put it down rather than swung it
 Rebuild It, Then|p a3 shield:4 def_up:4:.3 mdef_up:4|He has already mixed the mortar
 Old Bones of the Hill|b def_up:5:.55 regen:5 mindward:5|He sat down in the road. He filled his pipe
 Chews Gravel|P resist:poison:25 mended>def_up:2|For the minerals, he says
@@ -46,7 +46,7 @@ Bell in the Deep|d a4 r8 slow.8:2 fear.4:1 then>&def_up:3|It has rung twice befo
 Swears It on the Stone|p a5 guarded:2 then>&ward_negative:4|There is a dent where they have all put their hands
 f
 Queen of the Long Dark|P def+6 atk%12 counter%16|She has a lamp. She does not light it on her own account
-Veins of Silver|P regen%3 mdef+7 hp%10|You can see them, when she is cross
+Veins of Silver|P regen%3 mdef+7 resist:lightning:25|You can see them, when she is cross
 All Doors Are Hers|P cover%16 pres%16 tenacity%30|She has never in her life been kept waiting outside of one
 Stones Remember|p a5 fortress:1 def_up:4:.4 regen:4|She asked them all by name
 Raise the Peak|s x2.2 a3 r7 blunt push2 def_down.6:3|There is a new one on the map. It has got your hat on it
@@ -62,7 +62,7 @@ Mark of Ward|a r4 mdef_up1:4 shield1:3 then>~empower:2|He licked his thumb first
 Steel Remembers|P atk%9 ign%6 cast4>surecrit|Every one that he has ever told it
 Deep-Cut|P critdmg+20 crit>ready|He sharpens the chisel after each letter
 Forty Years on One Letter|P int+2 tenacity%22 skill%6|It is a lovely letter
-Rune of Thunder|m x1.6 lightning stun.3:1 need:none|It is next to the rune for "cat". You do have to be careful
+Rune of Thunder|m x1.6 lightning stun.3:1 need:none hit>!mdef_down:1|It is next to the rune for "cat". You do have to be careful
 Rune of Winter|m x1.5 cold slow.8:2 a1 need:none|His beard has got icicles in it. He looks quite pleased
 Rune of Hunger|m x1.5 steal.5 need:none half>x1.25|He keeps that one covered up with a bit of leather
 Finish the Word|m x2.7 ign.35 perill.1 need:none kill>ready|It was only missing the last letter
@@ -110,7 +110,7 @@ Writes It on the Rain|s x2 a4 r9 lightning wet>x1.4 hit>!wet:2|Every drop has on
 Last Clean Page|b mindward:4 empower:4:.4 then>free,surecrit|She had been saving it
 # ra_forge school:racial res:sp
 m
-Still Hot|m x1.4 fire burn.7:3 need:none burn>x1.2|He has only just taken it out
+Still Hot|m x1.4 fire burn.7:3 need:none hit>!def_down:1|He has only just taken it out
 Quench|m x1.3 cold def_down.6:2 need:none|You were red. You were red, and now there is a crack in you
 Work the Bellows|b atk_up:3:.3 regen:2 haste:1 then>ward_cold:3|In. Out. You can hear him in the next valley
 Leather Apron|P def+3 resist:fire:50|It would stand up on its own. It has done
@@ -119,7 +119,7 @@ Strikes While It Is|P momentum%5 blow3>next30|If he stops, it goes cold, and he 
 Flatten|m x1.8 blunt def_down.7:3 need:none burn>x1.3|You had been a complicated shape
 Slag|s x1.2 a1 r5 fire burn.7:3 slow.5:2 hit>!ground:fire:2|It does not look hot. It is a dull sort of grey
 Anvil Song|m x.65 *4 blunt need:none kill>&atk_up:2|It is a good tune. You are the anvil
-Hot Enough|m x2.6 fire ign.35 burn.8:3 need:none|Do not look right at it
+Hot Enough|m x2.6 fire ign.35 burn.8:3 need:none steel>x1.2|Do not look right at it
 Overturn the Crucible|s x1.7 a2 fire burn.8:3 hit>!ground:fire:3|Mind your feet. Mind your knees
 Tempered|b def_up:4:.4 atk_up:4:.35 mindward:4 cleanse|In the fire, in the water, in the fire. He says you get used to it
 Stirs It With His Hand|P resist:fire:35 spelled>empower:1|He keeps a spoon for visitors
@@ -128,7 +128,7 @@ Working on Something|P every3>grow4:atk:4|He has not said what. It has a handle
 f
 Forge Came Too|b flameblade:3 def_up:2|It followed her out of the door
 Handful of Coals|s x1.2 a1 r4 fire burn.6:3 many>!blind:1|She does not wear gloves for it
-Hot Rivet|m x1.5 fire def_down.6:2 need:none|In at the front, flat at the back
+Hot Rivet|m x1.4 fire need:none burn.6:2 hit>wither4:def:3|In at the front, flat at the back
 Never Let It Go Out|P regen%2 atk%5 matk%5|Her mother lit it, and her mother's mother
 Mends as She Goes|P def+2 mdef+3 cover%7|She has done your shield. She did it while you were holding it
 Sparks in Her Plaits|P dtype:fire:12 thorns%8|They have asked her not to come in the hay barn
@@ -168,7 +168,7 @@ Bigger|m x1.5 push1 need:none lone>x1.2|He had to duck to come in. He was not us
 Do as I Do|p a2 atk_up:2 def_up:2 then>&sp5|Not that. Do not do that. That was a sneeze
 Fat Lip|m x1.4 blunt atk_down.6:2 need:none live>!taunt:1|He has always wanted to find out what it felt like from this end
 Growing Lad|P hp%9 str+2 foefall>grow2:atk:8|Two breakfasts. One of them was yours
-Drilled, a Bit|P acc+6 def+2|Left. Left. Other left
+Drilled, a Bit|P acc+6 def+2 pack%4|Left. Left. Other left
 Shoves Back|P counter%14 tenacity%18 near.25>push1|It used to be all shoving and no back
 Charge, I Said|m x1.7 c5 need:none kill>&next20|He was the only one who had been listening
 Shield-Wall of One|b fortress:1 def_up:3:.3 taunt:1 then>ward_pierce:2|He is being very wide
@@ -218,7 +218,7 @@ Under the Floor Since Tuesday|u sum:goblin:3:6 then>!bleed:2,hidden:1|They had b
 Reads You the Charges|d r8 mark1:4 silence.7:2 then>&next30|There are eleven, and you did nine of them
 # ra_cutthroat school:racial res:sp
 m
-Knife First|m x1.5 crit20 need:none full>x1.25|Then he said hello
+Knife First|m x1.5 need:none full>x1.25 hit>!bleed:2|Then he said hello
 In the Knee|m x1.2 slow1:2 bleed.6:3 need:none hit>!atk_down:1|He can reach that
 Up Your Back|m x1.4 behind need:none poison.4:3|He climbed it. He was up there for a while
 Low and Nasty|P opener%12 atk%5 start>!poison:2|It is a short way up to anything you would miss
@@ -291,7 +291,7 @@ f
 Very Old Word|s x1.3 negative mdef_down.5:2 mage>x1.25|She does not know what it means. The stones do
 Granny's Spit|h x1.2 r4 cleanse then>~mdef_up:2|Rub it in. Do not make that face
 Evil Little Tune|d a1 r6 slow.6:2 atk_down.5:2 then>!silence.4:1|It is on a bit of pipe, and it only has the two notes, and they are both wrong
-Knows Whose Bones|P mpregen%2 natk%7|She asks them things. They were kings, some of them. They are ever so helpful
+Knows Whose Bones|P mpregen%2 natk%7 grave%6|She asks them things. They were kings, some of them. They are ever so helpful
 Smoke in the Hair|P mdef+3 spelled>hidden:1 night%6|She has been sitting over that pot since she was four
 Eye of This, Toe of That|P ail%8 heal%8 dot%12|She does not measure. She sniffs
 Ask the Skull|d r8 reveal mark.9:3 mdef_down.7:3|It says the left one. It says you are frightened of ducks
@@ -396,7 +396,7 @@ Nose to the Ground|P foefall>!mark:3|He knows how many are left. He knows which 
 Sleeps by Day|P night%8 hp%3|Do not wake him. Do not be there when he wakes
 Never Barks|P opener%12 crit>next20|You were listening for it
 f
-Yesterday|m x1.4 back.4 crit15 need:none|She has been here since then. She had a nap in your hayloft
+Yesterday|m x1.4 back.4 crit15 need:none night>x1.25|She has been here since then. She had a nap in your hayloft
 Downwind|b hidden:2 acc_up:2 night>surecrit then>stride2|Everything smells of you. Nothing smells of her
 Little Bite|m x1.1 poison.5:3 bleed.6:3 need:none bleed>!slow:1|She can wait now
 Already Behind You|P opener%16 night%8 kill>hidden:1|You had stopped to look at the footprints. They were yours. There were some more inside of them
@@ -440,7 +440,7 @@ Bless the Teeth|a r4 atk_up1:4:.35|He had a quick look at them while he was in t
 Tends the Pack|P heal%12 healed%5 mend>&sp3|A cold nose, at three in the morning, to see if you are still breathing
 Bones of the Fathers|P mdef+4 wis+2 low>sum:dire_wolf:3|They are all buried under the same tree. He forgets where he has put them, now and then
 Thick Coat, Warm Hands|P hp%7 resist:cold:35|There are generally two or three children asleep in it
-Moon's Bite|s x1.5 cold vs:undead:1.4 def_down.4:2|It has not got any teeth. He has lent it some
+Moon's Bite|s x1.5 cold vs:undead:1.4 def_down.4:2 night>x1.2|It has not got any teeth. He has lent it some
 Ring Round the Fire|p a3 regen:3 mindward:3 then>&ward_fire:2|You sit there. You sit there. You, stop chewing that
 Send the Sickness Off|h x1.3 r5 cleanall then>~haste:1|He barked at it
 Voice of All the Fathers|s x1.8 self a2 sonic fear.5:2|There are nine hundred of them, and they all come in on the chorus
@@ -472,7 +472,7 @@ Fathers Walk Too|P inspire%11 cover%12|You could see the fence through them
 Death Is a Short Night|P undying healed%16|He has been told that it is quite warm, once you are in
 Bring Down the Moon|s x2.2 a3 r9 holy stun.35:1 slow.5:2|He had it by the ear
 Great Rite|h x2 a4 r7 cleanall atk_up:3 then>&ward_fire:3|He sang for all of you. He did not leave a verse out
-Jaws of Silver|m x3.6 holy vs:undead:1.5 need:none|It was open the whole way across the sky, and it shut
+Jaws of Silver|m x3.6 holy vs:undead:1.5 need:none bleed.6:3|It was open the whole way across the sky, and it shut
 Paw Print on the Moon|s x2.7 a2 r9 holy night>x1.35 hit>!mark:3|Look for it. It is just left of the middle
 Carries Them in His Mouth|h r6 revive.5 then>~haste:2,~guarded:1|By the scruff, very gently, back from the edge
 Old Names, Sung|p a5 empower:3 regen:4 grave>&atk_up:4|The dead ones answer in their turn
@@ -543,14 +543,14 @@ Picks Up the Tower|r x3.2 a1 blunt stun.4:1 steel>x1.35 kill>stride4|She put it 
 # ra_dragon_fist school:racial res:sp need:unarmed
 m
 Dragon in the Fist|m x1.6 fire need:unarmed|He opened his hand, and there was a little one in there, and he shut it again
-Scale Knuckles|m x1.2 blunt def_down.7:2 need:unarmed|There goes your breastplate. It rang rather nicely
-Swallow the Fire|b atk_up:3:.35 regen:2|It is like very strong brandy, he says, except that it is fire
+Scale Knuckles|m x1.2 blunt need:unarmed hit>wither5:def:3|There goes your breastplate. It rang rather nicely
+Swallow the Fire|b atk_up:3:.35 ward_fire:3 flameblade:2|It is like very strong brandy, he says, except that it is fire
 Iron Wrist|P atk%8 when:unarmed def+2|He has been hitting the same post for nineteen years. It is the ninth post
 Belly Full of Coals|P hp%7 dtype:fire:8|You can hear it, if you put your ear there. Do not put your ear there
 Roots of the Mountain|P tenacity%25 def+2 fort+3 near.25>def_up:1|You may push him. There is a queue
-Dragon Goes Up|m x1.8 blunt stun.35:1 need:unarmed|It goes up through your chin and it takes you with it as far as the rafters
+Dragon Goes Up|m x1.8 blunt stun.35:1 need:unarmed kill>next30|It goes up through your chin and it takes you with it as far as the rafters
 Tail Wind|m x1.3 self a1 blunt push1 need:unarmed|He has not got a tail. You could have sworn
-Nine Coils|m x.5 *5 blunt need:unarmed|Round, and round, and round, and there was your belt
+Nine Coils|m x.5 *5 blunt need:unarmed hit>!slow:1|Round, and round, and round, and there was your belt
 Heaven's Gate Knock|m x2.7 fire ign.35 need:unarmed|He did it politely, with the one knuckle
 Dragon Leaves by the Back|m x2 l4 fire burn.7:3 need:unarmed|It went in at the front. There is a hole in the wall behind you as well
 Eight Gates of Fire|b atk_up:4:.4 haste:2 crit15 hp.08|He opened them one at a time. There was a draught
@@ -560,11 +560,11 @@ Spits Out the Ember|P blow4>dmg40:fire|It had been in there since the lesson on 
 f
 Step Before It|b crit15 haste:1 then>next40 then>stride1|You were watching her hands. Everybody does
 Cloud Palm|m x1.3 blunt push2 need:unarmed hit>ward_blunt:1|It was so soft that you were some way off before you noticed
-River Turns|m x.8 *2 blunt slow.4:2 need:unarmed|It went round you. It took your ankles with it
+River Turns|m x.8 *2 blunt slow.4:2 need:unarmed then>guard:1|It went round you. It took your ankles with it
 Dragon-Dancing|P when:unarmed crit+4 counter>next20|There are nine people under that dragon, on feast days. There is only the one of her
 Breath Like a Bell-Rope|P mpregen%2 fort+3 acc+5|Pull, and wait. Pull, and wait
 Water Over Scales|P counter%16 hurt.25>regen:1|You hit it. It let you. It hit you
-Chase the Pearl|m x1.5 c7 crit20 need:unarmed|You are not the pearl. You are only in between
+Chase the Pearl|m x1.5 c7 crit20 need:unarmed crit>!def_down:2|You are not the pearl. You are only in between
 Mist Around the Peak|b mdef_up:3 cleanse then>ground:smoke:2|You can see her feet, and you can see her smile
 Reed Bends, Reed Returns|b guard:2:.5 atk_up:3:.35 acc_up:3|With interest
 Ninth Step|m x2.6 crit25 need:unarmed run>x1.3|There were eight that you saw
@@ -576,9 +576,9 @@ Reads Your Feet|P step>surecrit|You are about to go left
 # rw_dragon_emperor school:racial res:sp need:unarmed
 m
 Emperor's Knuckle|P atk%15 critdmg+35 when:unarmed ign%10|There is a mark that it leaves. It is a very small dragon. It has got five claws
-Yellow River in His Chest|P regen%3 hp%14|It floods every so often. It has moved towns
+Yellow River in His Chest|P regen%3 hp%14 full>shield:1|It floods every so often. It has moved towns
 Ten Thousand Pupils|P inspire%10 momentum%7 pres%12|They all breathed out at once, and the snow came off the mountain
-One Blow, Ten Thousand Years|m x4 ign.4 need:unarmed|He did not do it twice. He has not ever done it twice
+One Blow, Ten Thousand Years|m x4 ign.4 need:unarmed full>x1.2|He did not do it twice. He has not ever done it twice
 Dragon Circles the Throne|m x2.2 self a2 fire burn.8:3 push2 need:unarmed|It had been carved on the pillar
 Mandate|b atk_up:4:.5 fortress:2 regen:4 cleanall|It came down on a very small cloud, and there was a scroll
 Bows, and the Hall Bows|d a4 self slow.8:2 atk_down.7:2 then>atk_up:4|The pillars did it too
@@ -588,7 +588,7 @@ f
 Heaven's Footwork|P when:unarmed move+1 moved4>surecrit|There is a dent in the marble, just the one. It is worn so smooth that you can drink out of it
 Phoenix on Her Other Side|P healed%15 regen%2 low>regen:4,ward_fire:3|They do not get on. They would both of them die for her
 Nothing Lands|P counter%28 mdef+6|Flies have tried it
-Pearl of the Whole Sky|m x3.5 crit30 blind.5:2 need:unarmed|It was the moon. She had only caught it up with
+Pearl of the Whole Sky|m x3.5 crit30 blind.5:2 need:unarmed hit>hp10|It was the moon. She had only caught it up with
 Hundred Dragon Dance|m x.4 *10 need:unarmed kill>again|There were drums. There was a good deal of red paper
 Empress Sits Down|d everyone r9 atk_down.7:3 slow.6:2 fear.4:1|There was not a chair. There was by the time that she got there
 Rides the Phoenix Out|m x2.7 a1 c10 need:unarmed fire hit>!burn:3 kill>regen:4|It was on her sleeve. It was on the sleeve this morning

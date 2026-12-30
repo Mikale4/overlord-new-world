@@ -35,7 +35,7 @@ Fence of the Fallen|m x1.6 r2 a1 pierce root.35:1 kill>!ground:brambles:2|You pl
 thief
 Finger in the Lock|m x1.05 need:edged pierce steal hit>free|It is a very thin one. You get it back when you have done
 Plays Dead, With Practice|P low>hidden:2 crit+3|Somebody even said a few words
-No Footprint, No Shadow, No Meat|P eva+3 opener%8|There was a clicking on the stairs. It was only the stairs
+No Footprint, No Shadow, No Meat|P eva+3 start>hidden:1|There was a clicking on the stairs. It was only the stairs
 Under the Floorboards All Along|m x2.1 need:edged behind fear.3:1 hid>x1.3|They had always said that the house was damp
 arcane
 Cold Light in the Skull|s x.8 +6 r6 cold mdef_down.3:2 night>&mp3|There are two of them, and they are blue, and they have looked round
@@ -115,7 +115,7 @@ Walks Up the Spear|P when:pole near.3>hp3 hp%4|You had it on the end of the thin
 Grave-Digger's Shoulders|P when:pole atk%4 grave%7|It has not forgotten how deep
 Pitchforks, From the Other Side|m x1.7 r2 a1 fester.6:3 fester>x1.25|There was a mob. It has joined the mob. The mob has joined it
 thief
-Bites the Hand That Digs|m x1.1 need:edged fester.4:3 steal.2|You were only reaching in for the ring
+Bites the Hand That Digs|m x1.1 need:edged fester.4:3 ill>x1.15|You were only reaching in for the ring
 Smell Goes in First|P eva+2 step.35>!atk_down:2|You think that it is the drains
 Nobody Robs the Dead|P crit+3 near.25>coin6 fort+2|Somebody did try. That is whose hand that is
 Hand Out of the Grave|m x1.9 need:edged root.5:1 clean>x1.25 then>!fear:1|There were flowers on it. They have gone flying
@@ -192,7 +192,7 @@ Parries With Regret|P when:sword counter%9 counter>!slow:1 eva+2|You ought to ha
 Unfinished Duel|P when:sword duel%7 low>eva_up:2,surecrit|You were on nine all, and it was raining
 The Same Cut, Forever|m x1.3 *2 cold ign.2 then>ready|It is the one that killed you. You have got rather good at it
 lancer
-Pike Through the Wall|m x1.15 r3 cold ign.3|It came out of the wallpaper
+Pike Through the Wall|m x1.15 l3 cold ign.3|It came out of the wallpaper
 Sentry of No Gate|P when:pole eva+3 still>ward_blunt:1,mp3|There was a gate. There was a town
 Passes Through the Rank|P when:pole ign%8 moved3>eva_up:1|The front row felt it, and then the second row felt it
 Regiment in the Fog|m x1.5 r3 a1 cold fear.35:1 then>&hidden:1|You can hear the drum. You can very nearly see the drum
@@ -240,7 +240,7 @@ alchemist
 Ectoplasm, Bottled|s x.8 +6 r5 cold sp slow.35:2 mdef_down.3:2|It has got out twice. It always comes back to the bottle
 Vapour of Itself|P eva+3 int+1 near.2>!blind:1|You tried it on yourself, and there is not any more yourself
 Shakes the Shelves|P thrift%5 critted>nova25:acid|All the good ones are on the bottom shelf now
-Vanishing Cream|p a2 hidden:1 eva_up:3 mdef_up:3|You put a small amount on your hands, and then you do not know where they are
+Vanishing Cream|p a2 hidden:1 eva_up:2 then>slip2|You put a small amount on your hands, and then you do not know where they are
 engineer
 Poltergeist in the Gears|s x.8 +6 r6 lightning slow.3:2 steel>!late20|It was working, until you walked in
 Possesses the Toolbox|P thrift%5 dex+1 every4>cool1|The spanner comes when you call it. The hammer comes when it likes

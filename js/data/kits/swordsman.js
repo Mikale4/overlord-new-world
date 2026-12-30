@@ -7,7 +7,7 @@ All of Him Behind It|m x1.8 acc-5 @def_down:1:.15 still>x1.3|There is no second 
 Hand on the Hilt|b guard:3:.6 atk_up:3:.25|Go on, then
 bushido
 Weight in the Heels|P when:katana dmg+4 def+3|He is standing on the whole of the ground
-Lacquer and Iron|P hp%9 fort+4 when:armoured|His grandfather's, and three other grandfathers'
+Lacquer and Iron|P hp%9 low/1>shield:2 when:armoured|His grandfather's, and three other grandfathers'
 kiri_oroshi
 Helmet Splitter|m x1.9 ign.5 steel>!def_down:3|The crest goes left, and the crest goes right
 Shoulder to Hip|m x1.7 bleed.8:3 full>!atk_down:2|It is the old way. It is still the way
@@ -53,11 +53,11 @@ Moon in the Water|m x3.3 crit40 sure night>x1.35|She cut the reflection. Look up
 One Thousand Petals|m x.45 *9 a1 many>hp8|Each one of them is a cut. Each one of them is lovely
 Bows to the Blade|b crit35 atk_up:3:.35 then>keep2|It bowed back
 Snow on the Bridge|m x2.5 c7 crit25 slow.6:2 night>x1.25|There is one line of footprints, and you are at the end of it
-Fold the Paper Small|m x1 *3 crit15 hit>wither8:def:3|She could make a crane of you
+Fold the Paper Small|m x1 *3 crit15 crit>ready|She could make a crane of you
 # ja_duelist need:sword
 m
 Salute|b guard:3:.6 acc_up:3:15|It is only polite
-One Opening|m x1.5 crit20 acc10|There. Under the arm
+One Opening|m x1.5 crit20 acc10 crit>ready|There. Under the arm
 Glove in the Face|m x1 taunt1:2 mark1:2 then>next25|It is a very fine glove
 Eyes on One Man|P lone%16 acc+5|The rest of the battle is somewhere else
 blade_wall
@@ -76,7 +76,7 @@ Name Your Friends|m x1.3 mark1:3 crit10|She likes to know who will be crying
 Flick of the Wrist|m x.8 *2 crit12 crit>!silence:1|You are bleeding, and she is still talking
 Invitation|b eva_up:3:25 guard:2:.5 then>!taunt:1|She lowers the point. It is a trap. It is always a trap
 Wit and Steel|P pres%12 crit+6|The remark goes in first
-Perfect Distance|P eva+8 when:sword counter%10|One finger further than your reach
+Perfect Distance|P eva+8 when:sword miss>next15|One finger further than your reach
 Bored Already|P finisher%25 killsp%12|She has a dinner at eight
 Point to the Throat|m x1.7 silence.8:2 crit15|Shh
 Disengage|m x1.5 @eva_up:2:25 @haste:1|Under your blade, over your guard, gone
@@ -126,7 +126,7 @@ Sweat and Sawdust|P momentum%4 every3>hp6|They keep the floor dry for him
 Boots With Nails In|P crowd%6 step>dmg30:pierce,!bleed:2|You can hear him coming, on stone
 Loud Heart|P low>haste:3,atk_up:3|The drummer follows it
 f
-Step In, Step Out|m x1.2 @eva_up:2:20 acc8|On the one, and on the two
+Step In, Step Out|m x1.2 acc8 then>slip2 then>eva_up:1|On the one, and on the two
 Ribbon Cut|m x.7 *2 bleed.7:3 bleed>stride2|It trails behind the sword, and it is red now
 Partner Please|m x1.1 pull1 slow.5:2 r2 hit>!swap|You take her hand. It is not a hand
 Never Out of Time|P acc+7 blow3>next30|There is music. You cannot hear it because you are losing

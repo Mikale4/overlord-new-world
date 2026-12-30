@@ -3,7 +3,7 @@ export default `
 # ja_machinist need:none res:sp
 m
 Bolt It Down|u sum:gun_turret:1:6|Four bolts, one spanner, stand clear
-Barrel Like a Drainpipe|r x1.5 a1 fire push1|It was a drainpipe
+Barrel Like a Drainpipe|r x1.5 a1 blunt push2 burn.4:2|It was a drainpipe
 Range It In|b acc_up:3:20 crit15 then>!mark:3|A bit left. A bit more. That is somebody's house. A bit right
 Bigger Shells|P area%16 ign%8 kill>blast40:fire|He asked for bigger, and they sent him a catalogue
 Sandbags|P def+3 fort+4 hp%5 crowd>def_up:2|He sits on them for his dinner
@@ -58,7 +58,7 @@ Wind-Up Dragon|u sum:brass_golem:1:6:wind-up_dragon then>!burn:3|It has a key in
 m
 Strike While It Is Hot|m x1.6 fire def_down.5:2|He never can wait
 Hammer Remembers|m x1.4 blunt @atk_up:3:.2|It has made nine hundred swords. It has opinions on yours
-Temper the Edge|p a2 atk_up:4:.25|Give it here. Give it here a minute
+Temper the Edge|p a2 atk_up:4:.25 then>&acc_up:2|Give it here. Give it here a minute
 Forge Heat|P dtype:fire:14 resist:fire:35 atk%6|The hairs on his arms have given up
 The Ring of It|P def+3 atk%5 near.3>!silence:1|You can tell by the ring. Go on, hit him
 Knows His Own Work|P exploit%15 ign%8 kill>grow3:atk:5|He made that breastplate, and he knows what he did about the left side
@@ -92,7 +92,7 @@ m
 Mountain for an Anvil|P atk%18 ign%15 step>!slow:1|There is a dent in the top of it. There used to be a peak
 Arms Like Bridges|P hp%14 def+5 fort+6 shove>nova40:blunt|You could drive a cart along one of them
 Made It Himself|P critdmg+25 kill>ready|All of it. The boots. The buttons. The needle he did the buttons with
-The Hammer That Made the Sword|m x3.9 blunt stun.45:1 ign.3|Everybody remembers the sword
+The Hammer That Made the Sword|m x3.9 blunt ign.3 def_down1:3 kill>atk_up:3|Everybody remembers the sword
 Pour the Mould|s x2.2 a3 fire root.5:2 burn.7:3|It is in the shape of you. It has set
 Arm Everyone|p a5 atk_up:5:.4 def_up:5:.35 then>&ward_fire:3,&ward_pierce:3|He opened the cart
 Folds It Again|b atk_up:5:.4 then>grow10:atk:3|Four thousand times. He has lost count of the counting
@@ -110,7 +110,7 @@ Sets You in Amber|d r8 frozen.6:1 slow1:3 then>stretch2|You will be the best pie
 Ruby, Sapphire, Emerald|s x1.1 *3 r8 fire then>!slow:2,!poison:3|They cost more than the castle. She threw them
 # ja_golemsmith need:none res:sp
 m
-Pull the Big Lever|m x1.7 blunt push2|The elbow has a mind of its own
+Pull the Big Lever|m x1.7 blunt push3 hit>!slow:1|The elbow has a mind of its own
 Rivet Gun|r x.45 *4 need:none pierce|For the outside. It is mostly for the outside
 Close the Hatch|b guard:3:.5 def_up:3:.3 then>ward_slash:3 then>hp5|Clang. You can hear him whistling in there
 Eight Feet of Him|P hp%13 def+3 hurt.2>shield:1|And there is a step stool

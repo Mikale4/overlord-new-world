@@ -270,7 +270,7 @@ Close the Gap|p a2 def_up:3:.4 fx:hexwall:arcane then>&steady|There was a place 
 Lean on This|s x1.4 +24 self a2 push2 slow.5:2 fx:hexwall:arcane|She moved the wall. You were on the other side of it
 Slit in the Wall|s x1.8 +30 r8 sure fx:hexbeam:arcane then>ward_pierce:2|One panel opened, for as long as it takes
 Whole Side of the Sky|p a4 shield:3 ward_fire:3 ward_cold:3 ward_lightning:3 fx:hexwall:arcane|It started to rain fire. It is not raining in here
-Straight Out Through It|s x2.5 +46 r9 ign.25 fx:hexbeam:arcane|It lets her spells out. It is quite clear about yours
+Straight Out Through It|s x2.5 +46 r9 ign.25 then>shield:1 fx:hexbeam:arcane|It lets her spells out. It is quite clear about yours
 Behind Her, Quickly|p a3 fortress:1 cleanse fx:hexwall:arcane|There was room for everybody, if the big one breathed in
 Rain Runs Off It|P full>&ward_fire:1,&ward_cold:1|You can hear it, ever so faintly. You could go to sleep to it
 Wipes Your Nose Print Off|P near.25>push1,shield:1|You had been leaning on it, and making faces

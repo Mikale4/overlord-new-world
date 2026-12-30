@@ -42,20 +42,23 @@ test('three to choose from at each of them, his and hers', () => {
   for (const [id, rows] of Object.entries(OLD_LINES)) for (const r of rows) assert.deepEqual(poolFor('orc', id, oldIds(r)[0], ABILITIES).slice(0, 3), oldIds(r), id);
 });
 
-// What a skill does with its numbers, its names and its costs left out
-const SAYS = new Set(['name', 'look', 'desc', 'by', 'petOf', 'mp', 'sp', 'cd', 'fx', 'made', 'school', 'who', 'kit', 'res', 'element', 'darkOf', 'formOf']);
-const does = (A) => JSON.stringify(A, (k, v) => (SAYS.has(k) ? undefined : typeof v === 'number' ? 1 : v));
 const teaches = (id) => new Set(['m', 'f'].flatMap((s) => Object.values(OPTIONS[id][s]).flat()));
 
+// The owner, of the pairs in different classes: "yes, make those unique too". Neither the order the effects are written in
+// makes two of them different, nor what a skill costs, nor the kind of weapon it asks for (tests/atoms.mjs).
 test('no two skills in the game do the same thing with other numbers', () => {
-  const seen = new Map();
-  for (const A of Object.values(KIT_ABILITIES)) {
-    if (A.darkOf || A.element || A.petOf) continue; // (the dark form, or another element's, of a skill that is counted already)
-    const d = does(A);
+  const seen = new Map(), by = new Set(['k_infinity', 'k_already_here', 'k_never_got_out']); // (what these three do is not in their lines: data/infinity.js, kits/guest_sukuna.js STANDS, kits/guest_rudeus.js INSIDE)
+  for (const [id, A] of Object.entries(KIT_ABILITIES)) {
+    if (A.darkOf || A.element || A.petOf || by.has(id)) continue; // (the dark form, or another element's, of a skill that is counted already)
+    const d = same(A);
     assert.ok(!seen.has(d), `${A.name} (${A.by}) is ${seen.get(d)}`);
     seen.set(d, `${A.name} (${A.by})`);
   }
   assert.ok(seen.size > 6000, `${seen.size}`);
+  // and the ones that were in the game before the classes' own lines
+  const old = new Set(Object.values(OPTIONS).flatMap((o) => ['m', 'f'].flatMap((s) => Object.values(o[s]).flat())).filter((id) => !KIT_ABILITIES[id] && ABILITIES[id].stat !== 'tatk')); // (Trap Trick's own are in rpg/trickery.js)
+  const more = ['two_weapon_mastery', 'dragon_lightning', 'middle_cure', 'greater_heal', 'instantaneous_flash', 'sp_wrath', 'napalm', 'deep_veil', 'clear_sight', 'stone_slug']; // (the same spell or art at a higher tier, meant to be)
+  for (const id of old) { const d = same(ABILITIES[id]); if (more.includes(id)) continue; assert.ok(!seen.has(d), `${ABILITIES[id].name} is ${seen.get(d)}`); seen.set(d, ABILITIES[id].name); }
 });
 
 // The owner, of a Warrior's Shrug It Off and Digs In: "dig in and shurg it off are the exact same thing but dig in is
@@ -79,8 +82,8 @@ test('no choice has two options that do the same, or one that does all another d
 
 test('most of what a class teaches is taught by no other class, and nothing is in every class', () => {
   const by = {}, all = Object.keys(OPTIONS);
-  for (const id of all) for (const x of teaches(id)) (by[does(ABILITIES[x])] ||= new Set()).add(id);
-  for (const id of all) { const L = [...teaches(id)], own = L.filter((x) => by[does(ABILITIES[x])].size === 1).length; assert.ok(own >= 6 && own / L.length >= 0.6, `${id}: ${own} of ${L.length} are its own`); }
+  for (const id of all) for (const x of teaches(id)) (by[same(ABILITIES[x])] ||= new Set()).add(id);
+  for (const id of all) { const L = [...teaches(id)], own = L.filter((x) => by[same(ABILITIES[x])].size === 1).length; assert.ok(own >= 6 && own / L.length >= 0.6, `${id}: ${own} of ${L.length} are its own`); }
   const count = (is) => all.filter((id) => [...teaches(id)].some((x) => is(ABILITIES[x]))).length, of = all.length;
   const gives = (s) => (A) => (A.selfStatus || []).some(([x]) => x === s);
   assert.ok(count(gives('eva_up')) < of * 0.2, 'evasion skills'); assert.ok(count((A) => A.mods?.eva > 0) < of * 0.2, 'evasion passives'); assert.ok(count((A) => A.mods?.crit > 0) < of * 0.2, 'critical-hit passives');

@@ -171,9 +171,9 @@ Halo Like a Rivet|P def+3 mdef+3|It has been hammered on
 Vow|P cover%12 tenacity%25|There are eleven words in it. He has only ever broken the ninth, and it was a wasp
 Slow to Wrath|P laststand%20 bane:undead:12 bane:demon:12|You are quite near the end of it
 Wall of Wings|p a3 guard:1 shield:3|They go all the way round you, if you do not mind feathers
-Judgement, Edge On|m x1.8 holy vs:undead:1.4 vs:demon:1.4 need:none|That was the other side
+Judgement, Edge On|m x1.8 holy vs:undead:1.4 vs:demon:1.4 need:none ign.25|That was the other side
 Come No Further|b taunt:1 fortress:1 regen:3 then>&ward_pierce:2|There is a line there. It is lit
-All of Heaven, on the Edge|m x2.6 holy def_down.6:3 need:none|It is not at all heavy, for him. That is what the faith is for
+All of Heaven, on the Edge|m x2.4 a1 holy def_down.6:3 need:none|It is not at all heavy, for him. That is what the faith is for
 Gate of Dawn|s x1.8 a2 self holy blind.5:2 many>&shield:1|It opened a crack, and he was standing in it
 Till the Last of You Is Home|p a4 def_up:4:.35 mdef_up:4:.35 regen:4 mindward:4|He is counting you past, and he has got his back to it
 Stands Up Straighter|P bless>&acc_up:1|You do not notice it until you find that you have done it too
@@ -380,15 +380,15 @@ Hair Down, Wings Down|s x2.3 a4 r9 negative blind.6:2 night>x1.3 many>hidden:1|I
 Every Prayer She Kept|p a5 empower:4 mindward:3 then>&ward_holy:4,&mp12|People still send them. She has a box
 # ra_knight_ruin school:divine dtype:negative res:sp
 m
-Spends Himself|m x1.7 negative hp.06 need:none|He keeps the change
-Black Iron Vow|b hp.06 atk_up:3:.35 fortress:1|There were eleven words in it. He has got it down to two
+Spends Himself|m x1.7 negative hp.06 need:none kill>hp12|He keeps the change
+Black Iron Vow|b hp.06 atk_up:3:.35 mindward:3 then>surecrit|There were eleven words in it. He has got it down to two
 Ruin-Edge|m x1.4 negative def_down.7:3 need:none half>x1.2|It leaves a sort of a grey mark. Nothing will grow on you there
 Nothing Left to Save|P laststand%30 low>surecrit,rage:3|He has looked. He had one good thing, and he put it down somewhere
 Coin of the Body|P hp%10 killheal%10 kill>grow2:def:6|It is about time that somebody paid him back
 Wreck of a Knight|P atk%9 thorns%8 hurt.3>next20|There is a favour, still, tied on to the arm. It used to be a blue one
 Break the Altar|m x1.8 negative dispel need:none|He knew which stone to hit. He had carried it up there
 Owe You Nothing|m x1.5 negative steal.5 need:none hit>grow2:atk:4|He never did like to be in debt
-Wade Through It|m x1.6 c6 hp.05 push1 def_down.5:2 need:none|It was fire. It was only fire
+Wade Through It|m x1.6 c6 hp.05 push1 fire burn.5:2 need:none|It was fire. It was only fire
 Cost of It|m x2.8 negative hp.1 need:none half>x1.35|He did not ask how much. He never has asked
 Down With Everything|m x1.8 a2 self negative hp.08 slow.6:2 need:none|There was a chapel there. There was a rather nice yew
 Last Coin|b hp.1 atk_up:4:.5 haste:1 crit15 me>next40|He turned it over, and it was the same on both sides, and he put it down
@@ -418,7 +418,7 @@ Everything He Had, He Spent|P laststand%45 killheal%18|There is a hole in there 
 Cannot Be Ruined Twice|P undying tenacity%35 def+4 low>hp20,next50|They have had a very good go at it
 End of This|m x3.9 negative hp.1 ign.4 need:none|He was not specific
 Four Winds, All Black|m x2.3 a3 self negative fear.5:2 slow.6:2 hp.08 need:none|One came from each end of the world, and they met in the high street
-Pays With His Heart|b hp.15 atk_up:4:.6 haste:3 regen:4:.08|He put it on the counter, and it was still going, and they did not have the change
+Pays With His Heart|b hp.15 atk_up:4:.6 haste:3 fortress:1|He put it on the counter, and it was still going, and they did not have the change
 Rides Ahead of It|m x2.7 c10 need:none negative full>x1.35 hit>!fear:1,!mark:3|There was a storm behind him. It had been trying to keep up
 Tolls His Own Bell|d everyone r9 atk_down1:3 slow.5:2 then>hp12,!fear:1|He is quite cheerful about it. It is everybody else who counts the strokes
 Leaves the Gate in the Road|s x2.5 l8 negative push2 steel>x1.45|And the wall that it had been in, and then the road
@@ -489,7 +489,7 @@ Small, Cold, and Far Off|s x2.6 r11 cold night>x1.45 hit>!slow:3|You had been wi
 # ra_war_automaton school:racial res:sp
 m
 Another Plate|b def_up:4:.4 shield:2 then>ward_fire:3|There was a bit of him that you could see. That has been seen to
-Rivet Fist|m x1.5 blunt def_down.5:2 need:none steel>x1.25|There are eight on each hand. You will be able to count them later
+Rivet Fist|m x1.5 blunt def_down.5:2 need:none still>x1.25|There are eight on each hand. You will be able to count them later
 Advance, Slowly|m x1.4 c3 push2 blunt need:none hit>push1|He is not going to stop. He has got no way of being told
 Plate Over Plate|P def+5 hp%5 still>ward_blunt:1|There is a man in there, they say. There is not. There is another plate
 Built by the Pound|P hp%10 thorns%8|He is sold by weight
@@ -498,7 +498,7 @@ Steam Hammer|m x1.8 blunt stun.35:1 need:none hit>!def_down:1|There is a whistle
 Lock Joints|b fortress:2 taunt:1 then>&ward_pierce:2|There was a clunk, and that was the end of the corridor
 Boiler Breath|s x1.3 cone3 fire burn.6:3 many>!def_down:1|He did need to let some of it off
 Full Weight|m x2.6 blunt slow.7:2 need:none crowd>x1.25|There is a lift in that building that has a sign in it now
-Flatten the Yard|m x1.7 self a2 blunt stun.3:1 slow.5:2 need:none|He jumped. He got about an inch
+Flatten the Yard|m x1.7 self a2 blunt stun.3:1 need:none hit>late10|He jumped. He got about an inch
 Overhaul|h self x2.2 none cleanall def_up:4:.35|There were four bits left over. He runs quite well without them
 Dent Shaped Like a Knight|P critted>def_up:3|He has not had it beaten out. It is a sort of a medal
 Runs Hot in Summer|P crowd>nova25:fire|You could fry an egg on him. They have
@@ -510,7 +510,7 @@ Spin the Flywheel|m x.7 *3 slash need:none|Do mind your sleeves
 Lighter Frame|P move+1 atk%4 moved4>next15|They had put holes in it. They had put them in very nicely, in the shape of ivy
 Well Oiled|P first+1 every4>haste:1|You do not hear anything. You smell a bit of lavender
 In One Side, Out the Other|P counter%14 acc+4 counter>next15|Whatever goes in on that side has to come out on this one
-Overgear|b haste:2 atk_up:3:.4 hp.06 then>next25 then>stride2|The needle has gone past the red bit, and it has gone past the bit where it says the name of the maker
+Overgear|b atk_up:3:.4 hp.06 then>cool1 then>next25|The needle has gone past the red bit, and it has gone past the bit where it says the name of the maker
 Gyre|m x1.4 self a1 slash bleed.6:3 need:none many>&next15|She has got a pin in the bottom of her foot. She goes round on that
 Snap of the Spring|m x1.7 c7 crit15 need:none hit>stride2 full>x1.2|She had been winding it since the autumn
 Redline|m x.6 *6 need:none full>x1.25|Ticktickticktickticktick
@@ -534,7 +534,7 @@ f
 Never Two Seconds in One Place|P move+1 moved3>nova30:lightning|There is just the one of her. The engraver has put in six, to be on the safe side
 Engine Like a Heartbeat|P momentum%8 regen%2 atk%8|You can hear it through the ground. It is in time with yours. It is not in time with yours
 All Edge|P ign%14 critdmg+35 thorns%10|They did send her to be polished. They never got the cloth back
-Whole Works, Wide Open|m x.6 *8 crit10 need:none|There was a noise like all of the drawers in the world
+Whole Works, Wide Open|m x.6 *8 crit10 need:none hit>!def_down:2|There was a noise like all of the drawers in the world
 Runaway|m x2.4 l10 blunt push2 bleed.6:3 need:none|She had come off the rails at the top of the hill. She had taken some of the rails
 Not a Scratch|b haste:3 cleanall shield:4 then>surecrit|She turned right round, so that you could look
 Leaves Before the Noise|m x2.6 l8 c8 need:none slash hit>!bleed:3 many>stride4|She was already standing on the other side when it happened to you

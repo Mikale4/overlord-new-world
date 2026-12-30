@@ -38,7 +38,7 @@ Swallows the Spear|s x1.6 +34 r4 steal.3 slow.4:2|It was a nice spear, too. Was
 Skin Like a Vault|P taken%6 fort+6 critted>shield:2|There is something in there. You are not on the list
 Boiling Over|s x1.4 +36 self a2 fire burn.6:3 many>!def_down:1 hit>!mdef_down:1|He is ever so angry. He has gone nearly red
 Out of Spite|P hardy%25 laststand%14|He was going to go down. Then he heard what you said
-Twice the Size on Tuesdays|b atk_up:3:.35 def_up:3:.35 hp.08|It is a Wednesday. He is making an exception
+Twice the Size on Tuesdays|b atk_up:3:.35 def_up:3:.35 hp.08 then>!fear.6:1|It is a Wednesday. He is making an exception
 Breaks and Comes Back|b regen:4:.12 cleanall|He was all over the floor. Now he is all over you
 Leaves a Dent in the Chair|P still>ward_blunt:2 hp%4|He keeps forgetting. It was a nice chair, too
 Smile With Too Much in It|P crit>!fear.4:1 cha+1|He means it kindly. That is what makes it worse
@@ -263,7 +263,7 @@ Suggests a Better Idea|p a6 acc_up:4 empower:4:.3 then>&cool1,&next30|She said i
 A Promise, With Walls|p a2 shield:3 then>&ward_slash:2|He said that nothing would happen to you. He meant it as an instruction
 You, in the Other One|d r7 root.75:2 silence.35:2|It has a window. He is not a monster. Well
 His Word on It|P cover%9 mdef+4 mate.25>~mindward:1|He has not broken one yet. He broke a hill, once, keeping one
-Holy Ground, Borrowed|g r6 a1 ground:holy:3|He gave it back afterwards, and it had been hoovered
+Holy Ground, Borrowed|g r6 a1 ground:holy:3 then>&regen:2|He gave it back afterwards, and it had been hoovered
 Lid On|s x1.4 +30 r7 stun.3:1 blunt late>x1.3|Mind your fingers
 Stand Close|P cover%8 inspire%6 matelow>~shield:3|There is room. Breathe in
 One Wall Each|p a4 mdef_up:3:.35 def_up:3:.35 then>&ward_fire:3 then>&mindward:2|His own is a bit thin at the back. He did yours first

@@ -127,6 +127,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **No two skills alike, anywhere; every domain stands five rounds (#491).** The owner, of the pairs in different classes that
+  did the same with other numbers: "yes, make those unique too." Every one now does something the other does not. Left out of the
+  comparison: the order the effects are written in, all numbers, what it costs (health too), how often, and the weapon it asks
+  for (`does` in tests/atoms.mjs). That was about 300 lines: the 118 told, some 170 more that only differed by a price in
+  health or by the weapon, and those in abilities.js and roll_skills.js from before the classes' own lines. Names, ids and
+  flavour are as they were (**saved picks refer to ids made from names: a line that does not parse drops its id silently from the
+  game, so run tools/kitcheck.mjs, which must say 10426**). What a card gained, it mostly paid for elsewhere; Throne of Ribs keeps
+  its +50% for what he raises. Meant to be alike, and listed in tests/every_level.test.mjs: a spell and its higher tier
+  (Lightning, Dragon Lightning). Also the owner: "sukunas domain should last 5 rounds, as all domains should last":
+  `DOMAIN_ROUNDS` in js/data/domains.js, read by Unlimited Void, Malevolent Shrine, Wonderland and Purgatory. Their waits were
+  not touched: Gojo's and Sukuna's is still 6 of their own turns from the cast. Online version 'onw-coop-40'.
 - **No choice with a copy in it (#490).** The owner, of a Warrior's level 13: "dig in and shurg it off are the exact same thing
   but dig in is clearly better." Digs In stands in for Fortress when someone has that already, and nobody had compared what
   stands in with the two beside it; the old check also compared effects in the order they were written. Digs In is now a stand
@@ -136,7 +147,7 @@ Done, and deployed:
   Cat Burglar Large, Drum in the Hollow Log (races), Falling Petal Step, Left Right, Spell and Steel, Healing Word and Dark Word (an
   ally's next turn 15% sooner), Pickpocket (85% instead of 55%; Mug keeps 55%). Names and ids stay, so saved picks do too.
   `tests/atoms.mjs` takes a skill apart whatever its order (`does`, `covers`); tests/every_level.test.mjs holds every choice to it.
-  Still so: about 118 pairs in DIFFERENT classes that do the same with other numbers. Online version 'onw-coop-39'.
+  (The pairs in different classes: #491.) Online version 'onw-coop-39'.
 - **Rudeus begins the battle inside his armor (#489).** The owner: "When this class is maxed, Rudius will already start the
   battle inside of his mech armor." (MK Zero Pilot, so its level 5.)
   - `gw_zero_pilot` gives the passive `k_never_got_out` at level 5 (js/data/guests.js `gives`; its line and its card's

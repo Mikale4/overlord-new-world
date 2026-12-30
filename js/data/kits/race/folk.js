@@ -19,7 +19,7 @@ Sworn This Morning|P def+2 matelow>next30,taunt:1|There is still ink on the thum
 Borrowed Crest|P mdef+2 bless>&shield:1|Your father's, your captain's, and one that you made up
 The Gate Stays Shut|b fortress:2 regen:2:.07 then>&steady|It is only a gate. They will be telling their children about it
 warrior
-Farmhand's Swing|m x1.3 blunt low.4:1.2|It is the same as for fence posts
+Farmhand's Swing|m x1.3 blunt hale>x1.2|It is the same as for fence posts
 Too Stubborn to Lie Down|P hp%6 matefall>grow8:atk:3|Told to stay down. Told twice
 Short Life, Hard Blows|P atk%6 dry>rage:2|There is not going to be a better year for it
 A Whole Village's Anger|m x1.9 grave>x1.4 kill>&atk_up:2|Sixty years of taxes, all at the one time
@@ -71,7 +71,7 @@ Changes the Ending|s x1.7 +30 r7 matk ill>x1.3 then>pass|Nobody had tried just a
 bard
 Tavern Heckle|s x.8 +6 r5 atk_down.4:2 lone>x1.25|All on your own, are you
 Knows Everybody's Song|P pres%5 foebuff>copy cha+1|Hum the first bit
-Passed the Hat|P pres%6 foefall>coin10|It came back with a button in it, and a ring
+Passed the Hat|P pres%6 bless/1>coin10|It came back with a button in it, and a ring
 Last Verse, Everybody|p a3 atk_up:3 def_up:3 me>&hp12|They have got the words wrong for thirty years, and it is better that way
 alchemist
 Kitchen Chemistry|s x.8 +6 r4 fire luck1.4:.9 sp|It says to stir. It does not say for how long
@@ -169,7 +169,7 @@ The Clockwork Nightingale|s x.55 +12 *3 r8 sonic mark.5:2 then>&acc_up:3|It has 
 
 # dark_elf
 martial
-Panther Step|m x1.1 behind back1.15|There were two eyes in the fig tree
+Panther Step|m x1.1 behind back1.15 hit.3>hidden:1|There were two eyes in the fig tree
 Grew Up in the Dark|P eva+3 night%8|You learned to do it by the sound of their breathing
 Pressure and Poison|P when:unarmed ail%6 hit.3>!poison:3|There is something under the fingernails
 Black River Dance|m x.6 *4 @hidden:1 poison>x1.25|It goes round every stone, and it has teeth in it
@@ -219,7 +219,7 @@ Dances Between Lanterns|P eva+4 cast2>eva_up:1:15|You are in the light, and then
 Blood-Orchid Method|P matk%5 atk%5 exploit%8|It opens at night, and it opens on something
 Green Fire at Midnight|m x1.75 a1 fire mp poison.6:3 night>empower:2|There are things in that wood which burn the wrong colour
 cleric
-Leech and Lily|h x.7 +8 r4 cleanse hp.03|It takes the bad blood first. It takes a little of the good
+Leech and Lily|h x.6 +8 r4 cleanse hp.03 then>~shield:1|It takes the bad blood first. It takes a little of the good
 Shrine in the Roots|P heal%8 mdef+2 dry>&regen:2|Nobody swept it. Something keeps it swept
 Medicine Is a Small Dose|P heal%6 dot%10 mend.3>~atk_up:2|It is the same jar. It is just the other spoon
 Spirits of the Drowned Wood|h x.6 +18 self a3 cleanse then>&eva_up:2|They come up in the mist, and they lay their cold hands on whoever is hot

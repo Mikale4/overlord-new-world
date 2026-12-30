@@ -32,4 +32,6 @@ export function covers(b, a) {
   if (B.hpCost && !(A.hpCost >= B.hpCost)) return false;
   return Object.entries(A).every(([k, v]) => k === 'hpCost' || (k in B && B[k] >= v));
 }
-export const does = (A) => Object.keys(atoms(A)).sort().join();
+// What it does, whatever the order it is written in; its numbers, and what it asks for (a kind of weapon, health, once a
+// battle), are left out. Two that do the same by this are one skill with two names.
+export const does = (A) => [...new Set(Object.keys(atoms(A)).filter((k) => !/^(requires|hpCost|minRange|uses)|~\w+$/.test(k)).map((k) => k.replace(/#\d$/, '')))].sort().join();

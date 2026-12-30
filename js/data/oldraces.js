@@ -45,7 +45,7 @@ Four Arms, One Mind|P atk%6 blow4>again|One for the sword, one for the shield, a
 Cold Morning, Slow Start|P momentum%3 at3>haste:2|Give him until the sun is on the wall
 Shell Thickens|P def+4 every3>shield:1|You can hear it creak at night
 # vermin_lord
-Ice on the Mandibles|m x1.7 cold slow.6:2 need:none slow>x1.25|He breathes out, and it falls to the floor and breaks
+Ice on the Mandibles|m x1.7 cold slow.6:2 need:none hit>late10|He breathes out, and it falls to the floor and breaks
 Bows, and Then Begins|d r6 taunt:2 then>def_up:2 lone>!def_down:2|He bows first. It takes some time. Then he hits you
 Hundred-Year Halberd|m x1.1 a1 slash bleed.5:2 crit>!frozen.5:1|There is a notch on it for each of them. He remembers them, too
 Worthy Foe|P duel%10 big%6 kill>&atk_up:2|He will be sorry when you are gone. He will put up a stone
@@ -55,7 +55,7 @@ Loyal to the Last Leg|P matelow>&def_up:2 low>steady,rage:2|He has six. He would
 Your Own Face|d r4 blind.4:1 atk_down.6:2 then>copy|It is looking at you out of your own eyes. It has got the ears wrong
 Soft as Wax|b cleanse eva_up:1 then>grow3:mdef|He let the face go for a moment. There was nothing under it at all
 Learned It Off You|m x1.4 need:none big>x1.25 hit>copy|You did that to him a minute ago. He has been practising
-Good Ear for Voices|P cha+1 foecast.35>!silence:1|He finished your spell for you. He finished it wrong
+Good Ear for Voices|P cha+1 foecast.35>!mdef_down:1|He finished your spell for you. He finished it wrong
 Any Shape but His Own|P hp%5 every4>copy|He has not seen his own face since he was small
 Remembers Everyone He Was|P study%4 foefall>grow2:pow|There is quite a crowd in there. They get on, on the whole
 # greater_doppelganger
@@ -64,7 +64,7 @@ Forty Faces|p a2 masked:1 then>&mdef_up:2|Which of them is the one? They have al
 Stolen Finale|s x1.9 r6 arcane clean>x1.25 hit>rob|It was going to be your best trick. You will have to find another one
 Bows to Every Side|P cha+2 crit>&mp4|Nobody clapped. He waited until they did
 The Understudy|P matefall>empower:3 hp%5|He knew all the lines already. He had only been waiting to be asked
-Copies the Handwriting|P matk%8 foebuff.4>copy|There are two of the letter. You wrote one of them
+Copies the Handwriting|P matk%8 foecast.3>empower:1|There are two of the letter. You wrote one of them
 # orc_bloodshaman
 Reads the Red Water|P heal%8 hurt.25>&hp3|He stirs it with one finger, and nods, and will not tell you
 Bones on a String|P wis+1 crowd>ward_slash:1 matefall>&rage:1|They were his grandfather's. Some of them were his grandfather
@@ -83,7 +83,7 @@ Spat in the Font|P bane:angel:12 spelled.35>pass|They have had to dig a new well
 Hymn Sung Backward|P ail%10 cast4>!silence:1|It is a good tune, either way
 # mantis_stalker
 Head Turned All the Way Round|P acc+6 far.4>next15|You thought that you were behind it
-Leaf Among Leaves|P still>hidden:1 opener%6|You have been looking straight at it. It has been looking straight at you
+Leaf Among Leaves|P still>hidden:1 crit+4|You have been looking straight at it. It has been looking straight at you
 Eats the Winner|P reap%4 kill>hp8|It was a courtship. It was, up to a point
 # swarm_speaker
 Every Crack in the Wall|P summon%10 start>!slow:2|Something is coming through it, and it is not in a hurry, because there is so much of it
@@ -95,7 +95,7 @@ Wears It Better|P cha+1 kill>copy kill>eva_up:1|It was rather a plain face, on y
 Never the Same Man Twice|P tenacity%12 crit>cleanse|They have hanged four people for what he did
 # mirror_magus
 Bad Luck, Seven Years|P matk%6 miss>!def_down:1 spelled.3>mp6|You did break it. He did tell you
-The Wrong Side of the Glass|P mdef+4 spelled.25>copy|Lift your left hand. It has lifted its left hand
+The Wrong Side of the Glass|P mdef+4 spelled.3>dmg20:arcane|Lift your left hand. It has lifted its left hand
 Two Moons in the Window|P echo%7 every4>masked:1|One of them is the moon
 # dullahan
 Head Under One Arm|P fort+5 critted>next25|You went for the neck. Everybody does, once
@@ -122,7 +122,7 @@ Room in the Skull for Two|d r5 charm.4:1 mdef_down.7:3 then>!sip10|You had an od
 Quiet in There|d a2 r5 silence.55:2 sleep.25:1|Everybody stopped in the middle of what they were
 Old Thoughts, Kept in Jars|b empower:3 mdef_up:3 then>ready|He took the lid off one, and closed his eyes
 Hears You Decide|P mdef+5 dodge>!late15|You had only thought about hitting him
-Library of Other People|P matk%8 kill>grow4:pow|There is a farmer on the third shelf who knew a great deal about turnips
+Library of Other People|P matk%8 foecast.3>grow3:pow:3|There is a farmer on the third shelf who knew a great deal about turnips
 Hunger with Manners|P mpregen%2 half>!leech6|He will wait until you have finished your sentence
 # mind_torturer
 Where It Hurts, and Where It Will|P exploit%8 hit.2>!wither4:def|He put a little cross there, in chalk
@@ -254,7 +254,7 @@ Oath on the Glacier|P taken%6 matelow>steady,&steady|It moves an inch a year. He
 Mead from a Barrel, in One|P healed%14 kill>rage:1|He says that it is only the small barrel
 # frost_reaver
 Blue Edge|P dtype:cold:8 blow4>!frozen.5:1|It sticks to you. Then it comes off, and so do you
-Long Winter, Short Temper|P atk%6 hurt.2>next15|It has been winter for eleven years
+Long Winter, Short Temper|P atk%6 hurt.2>!slow:1|It has been winter for eleven years
 Cuts a Road Through|P swing%5 kill>nova30:cold|There was a wood in the way
 # rime_priest
 Prayers You Can See|P heal%7 mend>&ward_cold:2|They hang in front of his mouth, and then they drop
@@ -277,7 +277,7 @@ Knocks, and Something Knocks Back|P natk%6 cast3>!root:1|They are quite friendly
 Dark Is Only Dark|P resist:negative:25 night%6 spelled.2>cleanse|He does not know what you are afraid of. He was born there
 Roof Held Up by Asking|P mdef+3 mate.2>&ward_blunt:1|It wants to come down. He has a word with it, most days
 # zern
-Lays Them in Rows|P hp%6 every4>regen:2|There are forty. They have all got names already
+Lays Them in Rows|P hp%6 matefall>rage:2|There are forty. They have all got names already
 Skin Like Wet Paper|P resist:blunt:20 near.2>slip2|You had hold of him. You have hold of some of him
 Smells of Vinegar|P resist:poison:35 hurt.2>!poison:2|It is worse when he is pleased to see you
 # hive_lord

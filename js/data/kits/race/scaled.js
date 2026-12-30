@@ -19,7 +19,7 @@ Sits on the Hoard|P when:armoured rooted%7 mdef+3|It is only a small one, as yet
 Fire Behind the Shield|m x1.6 cone3 fire burn.6:3 need:none @def_up:3|They thought that they were safe on that side of it
 warrior
 Swings Like a Falling Gate|m x1.4 blunt acc-3 hale>x1.2|It is not a fast one. You do not have to be fast. They have to be fast
-Old Blood, Hot Blood|P atk%5 hp%5 resist:fire:20|It comes up in the winter, and the snow goes off the roof
+Old Blood, Hot Blood|P hp%5 resist:fire:20 hurt.2>!burn:2|It comes up in the winter, and the snow goes off the roof
 Anger Older Than the Kingdom|P big%8 hurt.2>rage:1|It belonged to somebody with wings
 Brings the Mountain|m x2 a1 blunt fire stun.2:1 hale>x1.15 kill>nova30:fire|There is a noise that a hill makes, just once
 swordsman
@@ -85,7 +85,7 @@ Flying Machine That Breathes|u sum:brass_golem:1:5:Brass_Wyvern then>!burn:2,nex
 
 # slime
 martial
-Punches Go In|m x1.05 blunt acid def_down.3:2|They hit you in the middle, and their hand is still in there
+Punches Go In|m x1.05 acid hit>wither3:def:4|They hit you in the middle, and their hand is still in there
 Nothing in There to Break|P resist:blunt:25 hurt.2>eva_up:1|There was a crack. It was somebody else's crack
 Wobbles|P eva+4 dodge>dmg20:acid|You lean out of the way, and some of you is late
 Closes Over the Top|m x1.8 blunt root.5:2 steal.35 root>x1.3|It is quite calm inside there. It is a bit green
@@ -97,7 +97,7 @@ Swallows It and Sends It Back|r x1.8 ign.3 then>copy,hp6|It was their arrow. It 
 knight
 Soft Shield|m x1.05 @shield1:1 blunt hit>!slow:1|It goes in quite easily. It is getting it out again
 Armour Full of Jelly|P when:armoured resist:pierce:20 regen%1|There is nobody in there. There is something in there, though, and it has got a cold hand
-Fits Any Suit|P mdef+2 cover%6 matelow>~shield:1|You go round the outside of them, like a coat
+Fits Any Suit|P mdef+2 cover%6 matelow>~eva_up:2|You go round the outside of them, like a coat
 The Wall You Cannot Cut|b fortress:1 regen:3:.07 then>&ward_slash:2|They cut it in half, and now there are two walls
 warrior
 Heavy, Wet Slap|m x1.3 blunt wet.5:2 wet>x1.2|It can be heard from some distance
@@ -105,12 +105,12 @@ Eats What It Kills|P killheal%10 kill>grow3:def:4|There were some boots, and the
 Bigger Every Meal|P hp%6 foefall>hp4|You started in a cup
 Drops On You|m x2.2 a1 blunt slow.6:2 hit>leech5|It was on the ceiling. It was most of the ceiling
 swordsman
-Bends Round the Parry|m x1.2 acc12 steel>x1.35|An arm has an elbow. This does not have an elbow
+Bends Round the Parry|m x1.2 acc12 steel>strip|An arm has an elbow. This does not have an elbow
 Arm as Long as It Likes|P when:sword counter%8 miss>acc_up:1:10|It is still your turn. You are still over there
 Grip Like Glue|P when:sword near.2>!slow:1 crit+3|You cannot be disarmed. It has been tried, and now we have two swords
-Eight Arms, One Mind|m x.45 *8 need:sword|There is one behind you as well
+Eight Arms, One Mind|m x.45 *8 need:sword crowd>x1.2|There is one behind you as well
 lancer
-Stretch and Stab|m x1.2 r3 acid def_down.3:2|You are nowhere near them. You are over here
+Stretch and Stab|m x1.2 r3 acid fester.4:2|You are nowhere near them. You are over here
 Pours Along the Pole|P when:pole eva+3 step>slip2|You are at that end of it, and then you are at the other end of it
 Two of You Holding It|P when:pole atk%4 fresh%5|One for the front of it, and one for the back of it, and both of them are you
 Up Through the Drain|m x1.9 r3 wet.6:2 stun.25:1 clean>!root:2|There was a grating. You came up through all of the holes at once
@@ -157,7 +157,7 @@ Dance of the Wobbling Lights|p a3 eva_up:3 regen:3 then>&ward_blunt:2|Everybody 
 alchemist
 Spoonful of Yourself|s x.85 +6 r5 acid hp.03 fester.35:3|You will grow it back. You usually do
 Is the Laboratory|P int+1 thrift%7 resist:acid:40|It is all done in there. You can watch, if you hold up a light
-Never Washes the Beaker|P dot%8 ailturns+1|There are six things in it, and one of them is winning
+Never Washes the Beaker|P dot%10 curse.25>!poison:2|There are six things in it, and one of them is winning
 Universal Solvent|s x1.6 +30 r5 acid ign.4 def_down.7:3 hit>strip|There is a question about what you keep it in. You keep it in you
 engineer
 Oil That Thinks|s x.8 +6 r4 acid slow.4:2 steel>!def_down:2|It gets into the gears, and it has a look round
@@ -197,7 +197,7 @@ Never Once Hurried|P when:pole tenacity%8 still>next15|They run up to you, and t
 Castle Guard Forever|P when:pole trait:zoc regen%1|You were told to stay at that gate. It was a different century
 Stake Through Everyone Else|m x1.8 l4 pierce steal.25 many>hp8|You have never cared for them. You do see the point
 thief
-Kiss on the Wrist|m x1.05 need:edged steal.2 charm.15:1|You bow, and you do not get up again for rather a long time
+Kiss on the Wrist|m x1.05 need:edged steal.2 mark.4:2|You bow, and you do not get up again for rather a long time
 Not in the Mirror|P eva+4 critted>hidden:1|There is the room, and there is the bed, and there is the open window
 Mist Under the Door|P moved3>hidden:1 drain%2|It was a clear night. There was only that one bit of fog, and it had come to the right house
 Bat, Bat, Bat, You|m x2.1 need:edged behind steal.3 then>slip2|They were all looking at the bats
@@ -208,7 +208,7 @@ Blood Is Only Ink|P matk%6 hp%-3 kill>mp8|You ran out of the other sort in the s
 Moon Drunk to the Lees|s x1.7 +28 r7 cold steal.35 night>x1.25 then>mp10|You tip it up, and it goes dark, and you wipe your mouth
 black
 Sip|s x.7 +6 r5 steal.45 mpsteal.2|You would not call it a bite
-Coffin Lined With Letters|P matk%5 mdef+3 turn.2>mp4|She wrote to you for sixty years. You kept every one of them
+Coffin Lined With Letters|P matk%5 mdef+3 low>mp15|She wrote to you for sixty years. You kept every one of them
 Thirst That Learns|P matk%4 drain%3 curse>grow1:pow:8|It knows what it likes, now
 All the Wine in the Cellar|s x1.5 +28 self a3 steal.4 bleed.5:3 crowd>hp10|It is a very good year, and he was called Thomas
 red
@@ -239,7 +239,7 @@ Nocturne for an Open Window|s x1.3 +26 r6 a2 sleep.35:1 steal.3 night>&hp6|They 
 alchemist
 Vial of the Good Stuff|s x.75 +7 r5 acid bleed.35:3 bleed>hp6|You were keeping it for a birthday
 Vintner of the Red|P int+1 drain%2 dot%6|North side of the hill, and a dry summer, and a farmer who worried
-Preserved Rather Well|P hp%5 resist:poison:25 regen%1|You are not sure how. You have written to several people
+Preserved Rather Well|P hp%5 resist:poison:25 immune:bleed|You are not sure how. You have written to several people
 The Sun in a Bottle|s x1.5 +32 r6 a1 fire blind.5:2 hp.08 night>x1.2|You wear three pairs of gloves, and you throw it a very long way
 engineer
 Syringe on a Spring|s x.8 +5 r5 pierce steal.25 bleed.25:2|It says medicine on the side, in the old spelling

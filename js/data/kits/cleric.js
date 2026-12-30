@@ -50,7 +50,7 @@ Light Leaks Out|P regen%3 inspire%8 dtype:holy:20|Between her fingers, when she 
 Bells Without Ropes|P heal%16 mpregen%5 mend>&mp3|All of them, at once, whenever she comes to town
 Rise, All of You|h r6 a2 revive.5 uses1 then>&bless:3|The birds stopped. And then the ground did
 Tears of the Morning|h x1.6 a3 r7 regen1:4 def_up1:3 then>&mdef_up:3|They fall up
-First Light of the World|s x2.6 a3 holy blind.7:2 vs:undead:1.6|It has been on its way since then
+First Light of the World|s x2.6 a3 holy blind.7:2 vs:undead:1.6 night>x1.25|It has been on its way since then
 Snow, in the Shape of Wings|p a4 regen:4:.08 then>&ward_fire:3,&ward_negative:3|It did not melt, and it was not cold
 The Bell Rings Itself|s x1.8 a3 self holy hit>!atk_down:3 many>&hp8|Nobody had touched the rope since autumn
 Kissed on the Forehead|a r6 shield1:4 atk_up1:4:.35 then>~purge,~haste:1|You will be told about it all your life

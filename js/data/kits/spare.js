@@ -6,7 +6,7 @@ export default `
 # jb_knight s1
 Square Up|m x1.2 need:none big>x1.25 @def_up:1|Chin level, feet apart. You first
 # jb_knight s3
-Give Them the Shoulder|m x1 need:none push1 slow.5:2|It is a very heavy shoulder
+Give Them the Shoulder|m x1 need:none push2 then>steady|It is a very heavy shoulder
 Set Like Stone|b def_up:2:.35 mindward:2 then>next20|Nothing is coming through here today
 # jb_ranger s1
 Flick a Stone|r x1.2 r6 need:none acc10 clean>x1.15|Round, grey, and about the size of an eye
@@ -36,7 +36,7 @@ Skips the Fourth Stair|P opener%10 move+1 crit+2|It creaks. It has always creake
 # jb_thief s7
 Already on the Roof|b blink4 eva_up:2 then>next20|You heard the tiles
 # jb_arcane s3
-Folded Paper Ward|b shield:2 mdef_up:3 mp|A small square of paper, and a great deal of confidence
+Folded Paper Ward|b shield:2 ward_arcane:3 mp|A small square of paper, and a great deal of confidence
 # jb_arcane s4
 Wool That Is Not Wool|d r6 a1 root.5:1 slow.4:2|It is made of light, and it is all round your ankles
 # jb_arcane s5
@@ -74,15 +74,15 @@ Was the Woodpile|P still>hidden:1 eva+3|You leaned on it
 # ja_ninja s3
 Only One Set of Prints|P crit+8 fresh%8|They come up behind yours, and then there is no they
 # ja_ninja s4
-Drops From the Rafters|P opener%16 acc+4|There was dust, a moment before
+Drops From the Rafters|P opener%14 start>surecrit|There was dust, a moment before
 # jw_shinobi s1
-Nobody Was Ever Here|P atk%14 opener%18|The bed is made. The candle is still warm
+Nobody Was Ever Here|P opener%18 kill>hidden:1,haste:1|The bed is made. The candle is still warm
 # ja_javelineer s2
 Long Run-Up|P run%4 crit+3|Start further back. No, further
 # any cleave
-Clear Some Room|m x.9 a1 self need:none push1|That is better. You can breathe in here now
+Clear Some Room|m x.9 a1 self need:none push1 then>guard:1|That is better. You can breathe in here now
 # any taunt
-Turn Around, Slowly|d a2 r3 taunt.8:2 atk_down.4:2|They really did not like that
+Turn Around, Slowly|d a2 r3 taunt.8:2 then>guard:1|They really did not like that
 # any war_cry
 Beats on Their Chest|p a3 atk_up:2 then>&steady|You can feel it through the ground before you hear it
 # any evasion

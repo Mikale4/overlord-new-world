@@ -9,7 +9,7 @@ aura_courage
 Oath of the Wall|P cover%15 def+3 when:armoured|Whoever is behind him may sit down
 Blessed Plate|P resist:negative:35 resist:holy:20 hp%6|A priest wrote on the inside of it
 lay_on_hands
-Wrath Kept Waiting|m x1.9 holy vs:undead:1.4 vs:demon:1.4|He has been patient. That was the warning
+Wrath Kept Waiting|m x1.9 holy vs:undead:1.4 vs:demon:1.4 still>x1.25|He has been patient. That was the warning
 Stand Behind Me|p a3 shield1:2 taunt:1 me>&regen:2|He says it to all of them at once
 judgement
 Pillar of Dawn|m x1.8 a2 self holy blind.4:2|Morning, wherever he is standing
@@ -65,7 +65,7 @@ Scarred Within|P hardy%35 fort+4 hurt.25>atk_up:2:.2|The worst of them do not sh
 soul_rend
 Leech Cleave|m x1.4 a1 steal.4|A red arc, and it runs uphill
 Black Communion|h self x2 @atk_up:2:.25 grave>empower:3|He drinks from the cut in his own hand
-Pound of Flesh|m x2.8 hp.1 steal.3|He knows exactly what it weighs
+Pound of Flesh|m x2.8 hp.1 steal.3 kill>grow5:atk:3|He knows exactly what it weighs
 Grave Between Us|m x1.8 a1 self negative @shield:2|The first of you is standing in it
 blood_frenzy
 Teeth in the Gauntlet|P dmg+3 hit.3>leech3|It is his glove. It eats what it likes
@@ -111,8 +111,8 @@ Bell at the Wrong Hour|d a2 r7 slow1:2 atk_down.7:3 grave>late30|You counted thi
 # ja_defender
 m
 Hit Me Instead|b taunt:2 def_up:3:.4 guard:2:.4|He knocks on his own shield
-Shield Like a Door|m x1.6 push2 stun.35:1 need:shield blunt|It opens outward
-Spiked Rim|m x1.2 a1 bleed.6:3 need:shield|He filed it himself
+Shield Like a Door|m x1.6 push2 stun.35:1 need:shield blunt @def_up:1|It opens outward
+Spiked Rim|m x1.2 a1 bleed.6:3 need:shield @def_up:1|He filed it himself
 Unhurt, Thank You|P taken%8 def+4|He looks down to check, out of politeness
 Every Blow Costs|P thorns%30 counter%12|Yours, he means
 Wide Shoulders|P hp%12 trait:zoc|The corridor is full. It is full of him

@@ -8,7 +8,7 @@
 // Arcane Jester, the Black Card Sorceress in the Hex Dealer, the Wonderland Witch in the Mad Hatter, the Mistress of
 // Illusions in the Masquerade Sorceress, and the Paradox Magician in the Grand Trickster.
 
-import { CLASH_TEXT } from './domains.js';
+import { CLASH_TEXT, DOMAIN_ROUNDS } from './domains.js';
 
 export const TRICK_ID = 'trap_trick';
 const T = { only: TRICK_ID, trick: true };
@@ -196,7 +196,7 @@ export const TRICK_STATUS_NAMES = { decoy: 'Phantom double', masked: 'Masked', h
 // 5 rounds", and not once a battle. #470, the owner: "she can cast Wonderland again 5 rounds after it's been used up": its
 // wait, the skill's own cd, starts when it ends, however it ends. Both go by the battle's round counter and not by her
 // turns: quick as she is, she takes several to a round.) turn: how often a debuff meant for her comes out the other way round.
-export const WONDERLAND = { rounds: 5, blink: 9, turn: 0.5, cardChance: 0.6, cardsMax: 3, cardPower: 0.45, cardBase: 5 };
+export const WONDERLAND = { rounds: DOMAIN_ROUNDS, blink: 9, turn: 0.5, cardChance: 0.6, cardsMax: 3, cardPower: 0.45, cardBase: 5 };
 // What each debuff turns into on her in Wonderland (#470, the owner: "defense down is placed on her, it gets defense up. If
 // poison is placed on her, she gets a buff that makes her more likely to resist poison instead, and stuff like that"):
 // [the buff, how much of it: a number, or nothing for as much as the debuff would have been]

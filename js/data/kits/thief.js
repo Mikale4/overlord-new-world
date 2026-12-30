@@ -13,18 +13,18 @@ Hand Over the Mouth|m x1.5 behind silence1:2 need:edged|It is his other hand
 Cold Kidney|m x1.7 bleed.8:3 back.5 need:edged|You felt somebody bump into you
 assassinate
 Job Done|m x2.4 exec.25 crit15 need:edged|He is already washing his hands
-Night's Work|m x2.8 back.8 crit20 need:edged|One lamp goes out, and then he does
+Night's Work|m x2.8 back.8 crit20 need:edged kill>hidden:1|One lamp goes out, and then he does
 Leaves No Mud|P kill>stride3,hidden:1|There is a rug by the door. He used it
 Counts the Guards|P outnum>next25|Eleven. He has done eleven before
 Two Coins for the Eyes|P finisher%14 kill>coin4|He pays the boatman out of his own purse
 f
 Something in the Wine|d r5 poison1:4:9 slow.5:2|You did think it was a little sweet
 Wet the Blade|b atk_up:3:.2 acc_up:3 then>next20 then>surecrit|Green, and it does not drip
-Needle Ring|m x1.1 poison.9:4:8 need:none|She shook your hand
+Needle Ring|m x1.1 poison.9:4:8 need:none then>slip1|She shook your hand
 Slow Poison|P dot%30 ailturns+1 kill>spread,hp4|You have until Thursday
 quick_knife
 Knows the Dose|P ail%20 curse.4>wither3:atk:4|By weight, by age and by how rude they were
-Courtesy Knife|m x1.4 perill.2 need:edged|You were dead anyway. She has manners
+Courtesy Knife|m x1.4 perill.2 need:edged kill>ready|You were dead anyway. She has manners
 Breath of the Lily|d a1 r5 poison.9:3:8 blind.4:2|White dust, and a very pretty smell
 shadow_cloak
 The Last Sip|m x1.9 burst need:none|It was in the cup, in the bread and on the knife
@@ -56,15 +56,15 @@ Hairpin|m x2.7 behind need:edged ill>x1.4|It held her hair up all evening
 Widow's Kiss|m x2 poison1:4:10 need:edged poison>x1.4 then>stretch1|You will think of her for the rest of your life
 # ja_ninja need:none
 m
-Fan of Steel|r x.6 *3 need:thrown|Three fingers, three points
+Fan of Steel|r x.6 *3 need:thrown bleed.3:2|Three fingers, three points
 Gone in Smoke|b hidden:2 cleanse|There is a log where he was. It has your knife in it
 Chain and Weight|m x1.2 r3 pull2 slow.6:2 blunt|You feel it go round, and then you feel it go tight
 shuriken_arts
 Iron Sandals|P move+1 def+2 eva+4|He ran on water in them, once, for a bet
 Endure|P fort+7 regen%2 low>hidden:1,hp10|He held a hot coal for a whole prayer
-Exploding Tag|r x1.5 a1 fire push1 need:none|It is only paper. Read it quickly
+Exploding Tag|r x1.5 a1 fire delay.2 need:none|It is only paper. Read it quickly
 Smoke and Three Knives|m x.7 *3 blind.5:2 need:edged|One of them is him
-Tie Him Down|r x1.1 root.7:2 need:none|Wire. You find it by moving
+Tie Him Down|r x.9 root.7:2 bleed.5:2 need:none|Wire. You find it by moving
 rain_of_steel
 Giant Star|r x2.3 l7 bleed.7:3 need:none many>coin2|It takes both hands, and it comes back, eventually
 Straw Man, Steel Man|b eva_up:3:35 guard:3:.7 then>!swap|You are hitting the wrong one
@@ -76,7 +76,7 @@ Two of Me|u sum:mirror_self:1:5|Which of them winked at you?
 Fire Seal|s x1.2 a1 fire burn.5:3 mp burn>x1.4|Fingers, fingers, breath
 Shadow Pinned|d r6 root.8:2 slow.6:2 mp night>&hidden:1|She put a needle in it. It was yours
 Hand Signs|P matk%8 acc+6 cast3>free|Forty-four of them. Half are rude
-Wears Other Faces|P eva+7 pres%8|She has been the maid all week
+Wears Other Faces|P eva+7 pres%8 start/1>next20|She has been the maid all week
 Shadow Reserve|P mp%20 mpregen%3 dry>mp30,sp30|She keeps some of the night in a jar
 Water Dragon Seal|s x1.3 l7 cold push1 mp|It was a very small pond
 hidden_blades
@@ -127,7 +127,7 @@ Signs the Guest Book|P foefall>coin2 pres%8|In capitals, with a flourish
 Rather Good Shoes|P move+1 start>stride2,haste:1|You would run in them as well
 f
 Eyes Like Saucers|d r5 charm.4:1 atk_down.6:2 mage>sip12|Who, me?
-Dance With the Guard|m x1.2 slow.6:2 @eva_up:2:20 need:none|You are holding her hat, and she is holding your keys
+Dance With the Guard|m x1.2 slow.6:2 need:none hit.5>copy|You are holding her hat, and she is holding your keys
 Kiss for Your Trouble|m x1.1 steal.35 def_down.6:2 need:none|You will tell them all about it. You will leave some parts out
 Everybody's Sweetheart|P pres%16 heal%8|The magistrate cried when she was acquitted
 Borrowed Diamonds|P gild%2 mdef+5|She means to give them back. She does

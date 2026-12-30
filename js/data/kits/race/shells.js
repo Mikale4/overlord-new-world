@@ -20,7 +20,7 @@ Last Guard of the Ice Hall|p a2 def_up:4 ward_slash:2 then>!mark:3,rage:1|You dr
 warrior
 Mandibles|m x1.35 pierce def_down.3:2 half>x1.15|It is what they are for. It has never come up at dinner
 Chitin Thick as a Plank|P def+3 resist:fire:-10 hurt.15>shield:1|It has got rings in it, like a tree. That one was a hard winter
-Lifts Fifty Times Its Weight|P atk%4 big%5|You have to be small to do it properly. You are not small, and you still can
+Lifts Fifty Times Its Weight|P str+1 big%6|You have to be small to do it properly. You are not small, and you still can
 Swarm in One Skin|m x.48 *5 slash crit10 bleed>x1.2 crowd>x1.15|You look like one person. You have come apart into something that has a good many edges
 swordsman
 Four Swords' Opening|m x.42 *3 slash need:sword clean>!mark:2|It is a sort of salute. You do have to stand well back
@@ -33,7 +33,7 @@ Halberd Held in Four Places|P when:pole acc+4 ign%4|There is no wobble to it at 
 Hurdles Like a Flea|P when:pole move+1 moved4>next15|You were on this side of the river. It is not a very wide river. It is quite a wide river
 Pinned Like a Moth|m x1.9 r3 pierce root.6:2 lone>x1.25|There is a label goes with it, with the date on, and the name of the wood
 thief
-Feelers Round the Corner|m x1.05 need:edged mark.4:2 crit6|They came round first. They patted him on the shoulder. He said, what is it now, Harold
+Feelers Round the Corner|m x1.05 need:edged mark.4:2 then>eva_up:1|They came round first. They patted him on the shoulder. He said, what is it now, Harold
 Six Quiet Feet|P eva+2 moved3>acc_up:2 crit+2|They are not all quiet at the same time. It averages out
 Eats Through the Lock|P ign%5 kill>sp6 crit+2|It was brass. You would have liked it better if it had been the wood
 Wasp in the Bedroom|m x1.9 need:edged poison.6:3 behind poison>x1.2 then>slip2|He had been sure that he heard it go out of the window
@@ -58,7 +58,7 @@ Builds Them a Cell Each|P heal%5 def+1 mend.3>~ward_pierce:2|There are six sides
 Works, Never Sleeps|P heal%5 immune:sleep every4>&sp4|You have seen them do it. You do not see how they get anything done
 Royal Jelly|h x.7 +24 r3 then>~atk_up:3,~regen:3|There is only ever the one spoonful. You have looked round at all of them, and you have picked
 druid
-Threads of Silk|s x.75 +6 r6 blunt root.3:1 slow.25:2|It is very fine, and there is rather a lot of it. He has walked into it with his mouth open
+Threads of Silk|s x.75 +6 r6 blunt root.25:1 silence.12:1|It is very fine, and there is rather a lot of it. He has walked into it with his mouth open
 Knows Every Flower|P natk%4 mpregen%1 healed%6|You could draw them a map to it. You would have to do it by dancing
 Moult Comes With the Moon|P cursed.3>cleanse,def_up:1 natk%3|There is an old one of you on the back of the chair. It has got its hands on its knees
 Hatching|u sum:thornling:3:6:Brood_Mantis then>&def_up:2,&next10|It was a brown sort of a lump, on a twig. You had been told not to bring it indoors
@@ -241,7 +241,7 @@ Borrowed Recipe|P foebuff.35>free dot%6|He had the book in a safe, and he had th
 Somebody Else's Soup|p a2 masked:1 atk_up:2 then>grow5:atk:2,&eva_up:2|You had better write your names on your hands, before you drink it
 engineer
 Exact Replica|r x1.05 blunt clean>x1.15 hit.25>copy|It is the one off his own bench. It has got the chip out of the corner
-Fits Any Glove|P dex+1 int+1 acc+2|You had better have small ones for this next bit. There
+Fits Any Glove|P dex+1 int+1 miss>acc_up:2|You had better have small ones for this next bit. There
 Reverse of the Blueprint|P ign%5 foebuff.25>ready mdef+1|You held it up to the lamp, and you did it from the back
 Workshop Full of Selves|u sum:mirror_self:1:4 then>next25,haste:1|There are nine of you, all with a pencil behind the ear, and not one of you will make the tea
 # brain_eater
@@ -276,12 +276,12 @@ Keeps Its Distance|P when:pole eva+2 int+1 far.25>next15|There is a good deal of
 Puppet on the Point|P when:pole crit>!charm:1 acc+2|He is not falling down. You have got him by the bit that does the falling down
 Nail Through a Dream|m x1.8 r3 sleep.25:1 mage>x1.2 then>!slow:2|He was asleep, and he was in his own bed. He is still in his own bed
 thief
-He Will Not Remember|m x1.05 need:edged silence.25:1 mpsteal.1|You did introduce yourself. You had quite a long chat
+He Will Not Remember|m x1.05 need:edged mpsteal.1 hit.2>strip|You did introduce yourself. You had quite a long chat
 Steals the Combination|P gild%3 foecast.25>next15 ign%3|He had been so careful not to say it. He had been saying it to himself, over and over
 Blind Spot, Installed|P eva+2 curse.25>eva_up:1 opener%4|There is a bit of the room that he does not seem to care for. You are standing in it
 Takes the Only Thing He Knew|m x1.9 need:edged mpsteal.3 silence.5:2 hit>rob|It was the name of a street. He had come a very long way with it
 arcane
-Psychic Needle|s x.8 +7 r7 mage>x1.2 mpsteal.1|It goes in just over the eyebrow. It is a bit like having remembered something
+Psychic Needle|s x.8 +7 r7 mage>x1.2 hit.2>!silence:1|It goes in just over the eyebrow. It is a bit like having remembered something
 Brain the Size of a Pumpkin|P int+2 matk%3|You have to have somebody to do up your collar
 Has Eaten Three Libraries|P matk%5 foecast.25>mp5 kill>free|You had to do it a librarian at a time
 Thought Too Big for the Room|s x1.6 +32 r6 a1 arcane mdef_down.5:3 stun.15:1 mage>x1.2|They had each of them got a corner of it. That was enough
@@ -311,7 +311,7 @@ Already Had This Conversation|P matk%4 first+1 dodge>next20|You will say that. H
 Has Been in There Before|P matk%4 exploit%5 first+1|You had left yourself a window open
 Eats the Future Out of It|s x1.7 +30 r7 arcane mpsteal.2 mdef_down.6:3 mage>x1.15 kill>grow5:pow:3|He was going to be a baker. It would have been a very good one, too, with raisins
 bard
-Tune You Cannot Get Rid Of|s x.8 +7 r7 arcane silence.12:1 mpsteal.1|It has only got the one bit. That is the bit
+Tune You Cannot Get Rid Of|s x.45 +4 *2 r7 arcane silence.1:1|It has only got the one bit. That is the bit
 Plays the Audience|P pres%5 curse.25>mp3 ailturns+1|You look for the one in the third row. You press him, and she laughs
 Applause, Remotely|P pres%5 foefall>&mp3 company%4|You do not see that it matters whose idea it was
 Concert for Captive Minds|s x1.3 +26 self a3 arcane charm.18:1 mdef_down.5:3 then>mp10|They may leave whenever they like. They only have to like

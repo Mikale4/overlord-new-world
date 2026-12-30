@@ -127,6 +127,14 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The fight stood still at the killing blow in Gojo's or Sukuna's domain (#481).** Owner, three times in one evening: "The
+  fight isn't advancing. Nothing's happening. Must be some type of bug." The camera of a clutch shot (battlecine.js `rigFor`)
+  asks the domain what stands on its field (`WonderDomain.solid`); `Expansion.enter` (jujutsuDomain.js) had never set `this.B`
+  (nor `this.floor`), so with a blocked square beside the one who fell, `this.B.hedges` threw inside `play()`, and the view
+  stayed busy for good. Both are set now, and `solid` lays the board out itself if a domain has not. **And no fault in the
+  drawing can stop a fight any more:** `BattleView.showOne` wraps each event's `playOne`; on an error it goes to the console,
+  the shot is cut, the event's `snap` is shown as done, and the next event is drawn. View only: no protocol change. Tests in
+  tests/domain.test.mjs (all three domains; a fault mid-play).
 - **Much faster horses, and fifteen new kinds (#480).** Owner: "make more horses with more various effects plus horses that are
   much faster. it seems you last batch of newly made horses- none of them were faster than the original horse. so lock in and
   make faster ones." The Courser (2.3 times running) was the top of everything E-Rantel sold. Now thirty kinds: fourteen run

@@ -122,6 +122,7 @@ export class Expansion extends WonderDomain {
   enter(){
     if(this.on||!this.v.b)return false;
     const v=this.v,G=v.b.grid,B=boardOf(G),R=this.radius=Math.hypot(G.w,G.h)/2,U=this.uniforms;
+    this.B=B;this.floor=B.low-.55+LIFT; // (domain.js solid: where a shot's camera may stand)
     const root=this.board=new T.Group(),far=new T.Group();
     root.position.set(G.ox+G.w/2,B.low+LIFT,G.oz+G.h/2);root.add(far);
     this.own=[];this.on=true;U.time.value=0;U.fresh.value=1;

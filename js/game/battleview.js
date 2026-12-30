@@ -1055,12 +1055,12 @@ export class BattleView {
         while (j < events.length && !VOLLEY_END.has(events[j].type)) j++;
         const chains = new Map();
         for (let k = i; k < j; k++) { const key = events[k].uid || '-'; if (!chains.has(key)) chains.set(key, []); chains.get(key).push(events[k]); }
-        await Promise.all([...chains.values()].map(async (list) => { for (const x of list) { if (!this.b) return; await this.playOne(x, events, -1, true); } }));
+        await Promise.all([...chains.values()].map(async (list) => { for (const x of list) { if (!this.b) return; await this.showOne(x, events, -1, true); } }));
         if (this.b && events[j - 1].snap) this.showSnap(events[j - 1].snap);
         i = j - 1;
         continue;
       }
-      await this.playOne(e, events, i);
+      await this.showOne(e, events, i);
     }
     await this.settle();
   }
@@ -1070,6 +1070,15 @@ export class BattleView {
     if (!d) return;
     const was = this.dispSig; this.disp = d; this.dispSig = this.sigOf(d);
     if (was !== this.dispSig) this.renderUI();
+  }
+  // One event drawn. Whatever goes wrong with the drawing of it, the fight goes on: what it did is shown as done (its bars
+  // and numbers), and the next is drawn. (A fault left to run would leave the view busy for good, and the fight stuck.)
+  async showOne(e, events, i, side = false) {
+    try { await this.playOne(e, events, i, side); } catch (err) {
+      if (!this.b) return; // (the battle was left while it was being drawn)
+      console.error(`Battle: "${e.type}${e.ability ? ' ' + e.ability : ''}" could not be drawn.`, err);
+      this.cine.cut(); if (e.snap) this.showSnap(e.snap, side ? e.uid || '-' : null);
+    }
   }
   async playOne(e, events, i, side = false) {
     // a blow's swing, shot or missile comes first; its bar change and number come when it lands

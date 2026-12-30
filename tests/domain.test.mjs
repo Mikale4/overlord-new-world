@@ -71,3 +71,29 @@ test('both jujutsu domains lift and restore the board, including on resume',asyn
     assert.equal(v.r.away,false);
   }
 });
+
+// #481: the killing blow in Gojo's or Sukuna's domain, with a block beside the one who fell, stopped the fight for good:
+// the shot's camera asked the domain what stands on its field, and theirs had never laid that out.
+test('every domain can say what stands on its field, blocks and all, and a camera shot can be placed in it', async () => {
+  const { WonderDomain } = await import('../js/game/domain.js'), { Expansion } = await import('../js/game/jujutsuDomain.js'), { PurgatoryDomain } = await import('../js/game/purgatory.js');
+  const { BattleCine } = await import('../js/game/battlecine.js'), { THREE } = await import('../js/render/renderer.js');
+  const G = grid(9, 9); for (const i of [30, 32, 48, 50]) G.blocked[i] = 1;
+  for (const D of [WonderDomain, Expansion, PurgatoryDomain]) {
+    const v = { b: { grid: G }, g: { world: null }, clock: 0 }, d = Object.create(D.prototype); Object.assign(d, { v, on: true, floor: 19.45 + LIFT }); v.domain = d;
+    assert.equal(d.solid({ x: 3.5, y: 20.5 + LIFT, z: 3.5 }), true, `${D.name}: a block`);
+    assert.equal(d.solid({ x: 3.5, y: 23 + LIFT, z: 3.5 }), false, `${D.name}: over it`);
+    assert.equal(d.solid({ x: 4.5, y: 21 + LIFT, z: 4.5 }), false, `${D.name}: open ground`);
+    const body = (x, z) => ({ position: new THREE.Vector3(x + 0.5, 20 + LIFT, z + 0.5), rotation: { y: 0 }, userData: { height: 1.8 } });
+    for (const kind of ['finale', 'boss', 'kill', 'survive']) assert.doesNotThrow(() => new BattleCine(v).rigFor(kind, body(4, 7), body(4, 4)), `${D.name} ${kind}`);
+  }
+});
+
+test('a fault in the drawing of a blow never holds up the fight: what it did is shown, and the next is drawn', async () => {
+  const { BattleView } = await import('../js/game/battleview.js');
+  const V = Object.create(BattleView.prototype), did = [], error = console.error; console.error = () => {};
+  Object.assign(V, { b: { events: [], snap: () => ({}) }, lunged: [], playing: 0, skip: true, cine: { cut() {} }, showSnap: (s) => did.push(s.n), playOne: async (e) => { if (e.bad) throw new Error('no'); did.push(e.type); } });
+  V.skip = false; V.renderUI = () => {};
+  try { await V.play([{ type: 'act', bad: true, snap: { n: 'shown as done' } }, { type: 'damage' }, { type: 'death' }]); } finally { console.error = error; }
+  assert.deepEqual(did, ['shown as done', 'damage', 'death']);
+  assert.equal(V.playing, 0);
+});

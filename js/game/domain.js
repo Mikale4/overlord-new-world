@@ -278,7 +278,7 @@ export class WonderDomain {
     if (x < 0 || z < 0 || x >= G.w || z >= G.h) return false;
     const i = z * G.w + x;
     if (!G.blocked[i]) return y < (G.floor ? G.floor[i] : G.height[i]) + 0.15;
-    const c = this.B.hedges.find((h) => h.x === x && h.z === z);
+    const c = (this.B ||= boardOf(G)).hedges.find((h) => h.x === x && h.z === z);
     return !!c && y < c.y + 1.1;
   }
   // ---------------------------------------------------------------- each frame (battleview update, after its camera)

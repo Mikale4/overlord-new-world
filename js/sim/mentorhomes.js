@@ -47,7 +47,8 @@ export function homeOf(S, id) {
   switch (id) {
     case 'ja_samurai': {
       const n = S.npcs?.brain, state = broken(S) ? 'broken' : F['brain.fled'] ? (F['gazef.dead'] ? 'alone' : 'after') : null;
-      if (n) return { key: 'yours', map: n.city || 'land', state, joined: true, where: n.inParty ? 'travelling with you' : n.guildNPC ? `living at your ${n.lairNPC ? 'lair' : 'guild'}` : 'out on the road' };
+      if (n) return { key: 'yours', map: n.city || 'land', state: state === 'alone' ? 'after' : state, joined: true, // (what `alone` says is said in Gazef's house)
+        where: n.inParty ? 'travelling with you' : n.guildNPC ? `living at your ${n.lairNPC ? 'lair' : 'guild'}` : 'out on the road' };
       if (F['brain.dead']) return { key: 'dead', map: null, state, lost: 'Killed at the gate of Re-Estize, the day the city fell', where: 'the gate of Re-Estize' };
       if (F['katze.camp']) return { key: 'gone', map: null, state, where: 'at the Katze Plains, beside Gazef Stronoff' };
       if (RAID(day, h)) return { key: 'gone', map: null, state, where: 'out in the streets of Re-Estize tonight, sword in hand' };

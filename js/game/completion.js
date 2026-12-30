@@ -33,6 +33,7 @@ import { WORLD_CHESTS } from '../data/treasure.js';
 import { LAND_CHEST_LIST, LAND_IN, landChestKey } from '../data/landchests.js';
 import { LAIRS } from '../rpg/lair.js';
 import { buildPlan } from '../world/structures.js';
+import { OVERHAUL } from '../data/overhaul.js';
 
 const DAY = 86400;
 // ------------------------------------------------------------------ the story
@@ -63,7 +64,8 @@ const swordsLost = (S) => S.arcsDone?.clementine != null && !S.flags?.['swords.o
 const foresightLost = (S) => S.arcsDone?.workers_raid != null && !S.flags?.['foresight.owe'];
 const LATE = {
   hamsuke: (S) => S.arcsDone?.hamsuke != null && 'Momon came for it first', // beaten before that, or not at all
-  brain: (S) => S.arcsDone?.massacre != null && 'The Katze Plains have come and gone',
+  brain: (S) => !OVERHAUL && S.arcsDone?.massacre != null && // (with the class overhaul he teaches in Re-Estize, and can be won over until the city falls: game/mentortalk.js askBrain)
+    'The Katze Plains have come and gone',
   clementine: (S) => !!S.flags?.['clementine.gone'] && 'Gone',
   zaryusu: (S) => !!S.flags?.['lizardmen.subjugated'] && 'The tribes have submitted to the Tomb',
   gondo: (S) => !!S.flags?.['gondo.sorcerer'] && 'Gone with the Sorcerer King\'s people',

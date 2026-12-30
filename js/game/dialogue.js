@@ -55,6 +55,7 @@ import * as MIND from './mindcontrol.js';
 import * as MIS from './tombmission.js';
 import { BOUT } from '../data/tomb_missions.js';
 import { teaches, challengedToday } from '../sim/mentors.js';
+import { BRAIN, broken } from '../sim/mentorhomes.js';
 import { lawful, warning } from '../rpg/law.js';
 import { OVERHAUL } from '../data/overhaul.js';
 import * as MV from '../sim/monsterview.js';
@@ -624,7 +625,7 @@ function guestTeach(g, n, ent, opts, again) {
   const back = { label: 'Back', fn: again }, sent = MT.sentOpt(g, n, back);
   opts.unshift(...(sent ? [sent] : []), ...(teaches(n) || []).map((id) => ({ label: 'About what you could teach me…', fn: () => MT.mentorTalk(g, n, ent, { id, back }) })));
 }
-function mentorRoot(g, n, ent) { return MT.mentorTalk(g, n, ent, { attack: attackOpt(g, n, ent) }); }
+function mentorRoot(g, n, ent) { return MT.mentorTalk(g, n, ent, { attack: attackOpt(g, n, ent), foe: () => npcEnemy(n, g.S.t, g.S) }); }
 function npcMenu(g, n, ent, text) { return mindful(g, n, ent, npcMenu0(g, n, ent, text)); }
 function npcMenu0(g, n, ent, calmed) {
   if (n.mentor && OVERHAUL && n.alive) return mentorRoot(g, n, ent);
@@ -1760,10 +1761,11 @@ function attackOpt(g, n, ent) {
 }
 // (the owner's rule) A mentor cannot be attacked or killed: they can be challenged (game/mentortalk.js challenge).
 function challengeOpt(g, n, ent) {
+  if (n.id === BRAIN && broken(g.S)) return { label: 'Challenge (he cannot draw his sword)', attack: true, off: true, fn: () => npcMenu(g, n, ent) };
   if (challengedToday(g.S, n)) return { label: 'Challenge (not again today)', attack: true, off: true, fn: () => npcMenu(g, n, ent) };
   const foe = n.mentor && !n.canon ? MT.standIn(n) : npcEnemy(n, g.S.t, g.S), th = g.threat([foe]), at = g.city ? g.city.region : g.placeAt?.();
   return { label: 'Challenge', attack: true, threat: th, fn: () => ({
-    who: n.name, text: `${MT.challengeWords(g, n)}${lawful(at) ? ' If anyone sees you start it, the guards will want a word.' : ''}\n\n${sizeUp(g, [foe], th)}`,
+    who: n.name, text: `${MT.challengeWords(g, n)}${lawful(at) && n.id !== BRAIN ? ' If anyone sees you start it, the guards will want a word.' : ''}\n\n${sizeUp(g, [foe], th)}`,
     opts: [{ label: 'Yes, challenge them', threat: th, fn: () => { MT.challenge(g, n, foe); return null; } }, { label: 'No', fn: () => npcMenu(g, n, ent) }],
   }) };
 }

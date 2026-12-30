@@ -259,9 +259,19 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Kill both:** a quiet night, and Momon is not promoted.
     - **Keep Nfirea with you in your party:** Clementine waits up to two days for him to come home. If he does
       not, she leaves without him, and the rite is the lesser one.
-  - **Brain Unglaus:** before the Katze Plains he can be beaten but not killed (only after the massacre can he die).
-    Beat him and he asks to join your guild, if you have one. Refuse him (or have no guild) and he goes back to his
-    company and the story goes on as before. In your guild but not your party, his story plays out without you. In
+  - **Brain Unglaus:** he teaches the Samurai class, so he can be beaten but never killed by you. Beat him and he asks
+    to join your guild or your lair. He can be fought where he teaches as well as in the cave:
+    - **Up on the hill above the Hillside Cave**, 5:30 am to 12 pm and 4 pm to 10 pm, until the night of day 11.
+    - **Down in the cave** with the Death Contract the rest of the day. Beaten there, the cave can be your lair as well.
+    - **At Gazef Stronoff's house in Re-Estize** from day 14, until the city falls (day 252). At first he can't draw
+      his sword, and won't fight or join anyone: help him find his nerve, or wait for day 58.
+    - Ask him "Would you come and fight for me?", or challenge him. A fight with him costs none of his trust, is no
+      crime, and can be tried once a day. Lose, and you are badly hurt.
+    - Once you have beaten him, or helped him pick up his sword again, he comes whenever you ask him, without another
+      fight. So with no guild or lair yet, beat him first and ask him when you have one.
+    - What he remembers of you, his trust and anything he asked you to do come with him, and he still teaches.
+
+    Refuse him and he goes back to where he was, and the story goes on as before. In your guild but not your party, his story plays out without you. In
     your party, he asks you to come with him to his events: back to the Death Contract's cave the night Shalltear
     comes, the raid on the Eight Fingers in the capital with Climb and Sebas, and the Katze Plains beside Gazef.
     He joins with his katana, mithril chain shirt, ring and amulet, and his martial arts.
@@ -434,7 +444,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     city if it happens there).
   - **Go to the next one now** (by yourself only): the time until it passes, and you are there as it begins. In a shared world the clock is everyone's, so it comes at its time; you can travel to where it happens.
   - **Travel** to anything else on it: people whose door is still open (green diamonds: Brain at the Hillside Cave
-    until Shalltear comes there, the Wise King of the Forest until Momon comes for it, Zenberu at Dragon Tusk until
+    or on the hill above it until Shalltear comes there, the Wise King of the Forest until Momon comes for it, Zenberu at Dragon Tusk until
     the lizardmen are subjugated), your quests (numbered circles), places you have been (squares), and the lands
     beyond the map (blue triangles). There is no walk, but the time the walk would take passes (a hurried 700 paces
     an hour on foot, twice that riding your horse; a land beyond the map takes its days on the road, your rations,
@@ -5982,7 +5992,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **The story:** every event of it you can be at, and the story to its end (the new Adventurers' Guild, day 181). An
   event that happened while you were elsewhere is missed for good.
 - **The story's recruits:** Brain, Clementine, Hamsuke, Zaryusu, the four Swords of Darkness, the four of Foresight and Gondo, each by the story's own
-  rule and time. One the story has gone past (Brain after the Katze Plains, Zaryusu after the tribes submit, Gondo once
+  rule and time. One the story has gone past (Brain once Re-Estize has fallen, Zaryusu after the tribes submit, Gondo once
   the Sorcerer King has taken him, Foresight not saved from Ainz) is shown as missed, not as still to do.
 - **Chests:** every chest except an ordinary person's in their home, an inn room's, and the guild's own under its house.
 - **Places:** every place on the borderlands map, and every foreign land with a city to walk.

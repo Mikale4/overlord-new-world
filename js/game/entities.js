@@ -313,6 +313,7 @@ export class Entities {
   syncNPCs() {
     const S = this.g.S, P = this.g.player.body.pos;
     const hour = hourOf(S.t), day = dayOf(S.t), want = [], plans = [], city = this.g.city?.region || null;
+    for (const [id, e] of [...this.npc]) if (!S.npcs[id]) this.remove(e); // (nobody of that name any more: Brain Unglaus joined someone, sim/mentorhomes.js brainJoins)
     for (const n of Object.values(S.npcs)) {
       if (n.inParty) continue;
       let e = this.npc.get(n.id);

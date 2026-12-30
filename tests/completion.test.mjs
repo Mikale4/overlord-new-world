@@ -152,9 +152,10 @@ test('100%: a recruit the story has gone past is missed, not left to do', () => 
   const g = makeGame(), S = g.S;
   const rec = (id) => item(CMP.completion(S), 'recruits', id);
   for (const id of CMP.RECRUITS) assert.ok(!rec(id).missed, `${id} open at the start`);
-  // Momon came for the Wise King first; the Katze Plains came and went with Brain unbeaten
+  // Momon came for the Wise King first. (Brain, who teaches in Re-Estize after the Katze Plains, can still be won over: tests/brain_join.test.mjs)
   S.arcsDone.hamsuke = S.t; S.arcsDone.massacre = S.t;
-  assert.ok(rec('hamsuke').missed && rec('brain').missed);
+  assert.ok(rec('hamsuke').missed && !rec('brain').missed);
+  S.flags['brain.dead'] = 1; assert.ok(rec('brain').missed, 'killed at the gate of Re-Estize'); delete S.flags['brain.dead'];
   // the workers went into the Tomb, and you did not save Foresight from its master; the tribes submitted; Gondo went with the Sorcerer King's people
   S.arcsDone.workers_raid = S.t;
   S.flags['lizardmen.subjugated'] = 1; S.flags['gondo.sorcerer'] = 1;

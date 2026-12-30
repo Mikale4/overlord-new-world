@@ -29,6 +29,9 @@ import * as TU from '../sim/teamup.js';
 import { fmtCoins } from '../core/math.js';
 import * as LR from '../rpg/lair.js';
 import { OVERHAUL } from '../data/overhaul.js';
+import { words as mentorWords } from '../sim/mentors.js';
+import { homeOf } from '../sim/mentorhomes.js';
+import { NEED_HOME } from './mentortalk.js';
 
 const BLOOD_FRENZY = {
   at: 0.6, model: 'shalltear_true', label: 'Blood Frenzy', col: 0xd01828, boost: { dmg: 1.35, move: 1, acc: -8, drain: 0.25, cleanse: true },
@@ -1376,14 +1379,15 @@ export class Scenes {
   // ------------------------------------------------------------------ the story's people, beaten (game.js storyYields)
   // You won, and they are down but alive: what you do with them. One at a time; then the fight's own ending goes on
   // (then). While this is open the scene that held the fight, if any, is still the active one.
-  yielded(list, then) {
+  // o (Brain Unglaus where he teaches, game/mentortalk.js): { bout } you beat him there · { asked } you beat him before, and ask him now
+  yielded(list, then, o = {}) {
     const g = this.g, mine = !this.active, after = [];
     if (mine) this.active = { id: 'yield' };
     g.mode = 'scene';
     g.input?.clearMove?.();
     const next = () => {
       const mid = list.shift();
-      if (mid && this['yield_' + mid]) return this['yield_' + mid](next, after);
+      if (mid && this['yield_' + mid]) return this['yield_' + mid](next, after, o);
       g.ui.closeScene();
       if (mine) { this.active = null; g.mode = 'explore'; }
       then?.();
@@ -1441,7 +1445,8 @@ export class Scenes {
       [...take, ...(guild ? this.joinChoice('hamsuke', next, T, 'the Wise King, as "Hamsuke",') : []), go, kill]);
   }
   // Brain Unglaus can be beaten, not killed, before the Katze Plains (this game's rule): you let him go, or take him in.
-  yield_brain(next, after) {
+  // Beaten once and not taken in, he can be asked where he teaches from then on (game/mentortalk.js askBrain).
+  yield_brain(next, after, o = {}) {
     const g = this.g, S = g.S, guild = !!S.guild || LR.holds(S) || S.coopMember?.kind === 'lair', T = 'Brain Unglaus';
     const back = () => after.push(() => { // he goes on as the story has him: back to his company, while it lasts
       g.setFlag('brain.beaten', S.t);
@@ -1449,6 +1454,14 @@ export class Scenes {
       if (k && !S.cleared?.hideout) S.locKilled.hideout = k.filter((x) => x !== gi);
     });
     const intro = 'Brain Unglaus is on one knee, his katana point-down in the dirt, breathing hard. He looks up at you, and there is no anger in his face, only a kind of wonder. "So there is someone. Out here. I thought only Stronoff..." He laughs, short and bitter.';
+    if (o.bout || o.asked) { // where he teaches: on the hill above the cave, or at Gazef Stronoff's house (his words: data/mentors/fighters.js `join`)
+      const W = mentorWords('ja_samurai', S), hill = homeOf(S, 'ja_samurai').key === 'hill';
+      const text = `${o.asked ? 'Brain Unglaus gets up, and slides the katana into his belt.' : hill ? 'Brain Unglaus is on one knee, his katana point-down in the grass, breathing hard. He looks up at you, and there is no anger in his face, only a kind of wonder.' : 'Brain Unglaus sits down where he is, all at once, with the katana across his knees, and gets his breath back.'}\n\n"${W.join[o.asked ? 1 : 2]}"`;
+      if (!guild) return this.say(T, `${text}\n\n${NEED_HOME}`, [{ label: 'Continue', fn: next }]);
+      return this.say(T, text, [...this.joinChoice('brain', next, T),
+        { label: 'Not now', fn: () => this.say(T, `"As you like. You know where I am." ${hill ? 'He sits down again with his face to the wind.' : 'He goes to see about supper.'}\n\n(He will come whenever you ask him.)`, [{ label: 'Continue', fn: next }]) }]);
+    }
+    const later = OVERHAUL ? '\n\n(If you change your mind, ask him up on the hill above this cave, where he practises in the mornings and the evenings. He will come.)' : '';
     const note = OVERHAUL ? '' : '\n\n(You cannot kill Brain Unglaus before the battle on the Katze Plains: before it, he can only be beaten.)';
     // beaten in the Death Contract's own cave: the cave is yours to take for a lair, with him as your second
     const C = g.lairSpot('hideout'), cave = !!C && Math.hypot(C.x - g.player.body.pos.x, C.z - g.player.body.pos.z) < 40;
@@ -1457,16 +1470,16 @@ export class Scenes {
       const company = g.lairSurvivors('hideout').length;
       return this.say(T, `${intro}\n\n${company ? 'Around the cave what is left of his company has stopped fighting, and is watching the two of you.' : 'Nobody else is left standing in the cave.'} "This is yours now, isn't it," Brain says. "The cave.${company ? ' Them.' : ''} Me, if you want me. I'll fight for whoever beat me, and I'll watch you, and maybe I'll learn what I couldn't learn alone."${note}`, [
         ...take,
-        { label: 'Leave the cave to him', fn: () => { back(); this.say(T, '"...Fair enough." He gets up and sheathes the katana. "Then I\'ll find out on my own." He walks back into the dark of the cave.', [{ label: 'Continue', fn: next }]); } },
+        { label: 'Leave the cave to him', fn: () => { back(); this.say(T, `"...Fair enough." He gets up and sheathes the katana. "Then I'll find out on my own." He walks back into the dark of the cave.${later}`, [{ label: 'Continue', fn: next }]); } },
       ]);
     }
     if (!guild) {
       back();
-      return this.say(T, `${intro}\n\n"Go on, then. You've won. But I'm not done. I'm not done with any of it."${note}`, [{ label: 'Continue', fn: next }]);
+      return this.say(T, `${intro}\n\n"Go on, then. You've won. But I'm not done. I'm not done with any of it."${note}${OVERHAUL ? `\n\n${NEED_HOME.replace('ask him.', 'ask him, up on the hill above this cave, where he practises in the mornings and the evenings.')}` : ''}`, [{ label: 'Continue', fn: next }]);
     }
     this.say(T, `${intro}\n\n"I want to know how you got that strong. Let me follow you. Your ${S.guild ? 'guild' : 'lair'}, whatever it is: I'll fight for it, and I'll watch you, and maybe I'll learn what I couldn't learn alone."${note}`, [
       ...this.joinChoice('brain', next, T),
-      { label: 'Refuse him', fn: () => { back(); this.say(T, '"...Fair enough." He gets up and sheathes the katana. "Then I\'ll find out on my own." He walks back into the dark.', [{ label: 'Continue', fn: next }]); } },
+      { label: 'Refuse him', fn: () => { back(); this.say(T, `"...Fair enough." He gets up and sheathes the katana. "Then I'll find out on my own." He walks back into the dark.${later}`, [{ label: 'Continue', fn: next }]); } },
     ]);
   }
   // Zenberu Gugu, beaten in single combat (game.js startZenberuDuel). He trusts you more for it, and trusted enough he

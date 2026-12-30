@@ -3,8 +3,9 @@
 // A node is { who, sub, text, opts } as in game/dialogue.js.
 import * as M from '../sim/mentors.js';
 import { hoursHome, teaches } from '../sim/mentorfolk.js';
-import { settleMovers, broken } from '../sim/mentorhomes.js';
+import { settleMovers, broken, BRAIN } from '../sim/mentorhomes.js';
 import { lawful } from '../rpg/law.js';
+import * as LR from '../rpg/lair.js';
 import { MENTORS } from '../data/mentors.js';
 import { TREE, TREE_CLASSES, raceBase } from '../data/tree.js';
 import { teach, taught, growthOf, treeArmor } from '../rpg/tree.js';
@@ -106,6 +107,7 @@ export function mentorTalk(g, n, ent, o = {}) {
   const sent = o.back ? null : M.sentTo(S, n.id);
   if (sent) opts.push({ label: sentLabel(S, sent), fn: () => sentReply(g, n, sent, backTo) });
   opts.push(...teachOpts(g, n, ent, id, st, reply, backTo, again));
+  if (n.id === BRAIN && !o.back) opts.push({ label: 'Would you come and fight for me?', fn: () => askBrain(g, n, W, o.foe, reply, backTo) });
   if (W.how) opts.push({ label: `What is ${A(M.nameOf(id, c))}?`, fn: () => reply(lines(W.how)) });
   if (!o.back && W.about) opts.push({ label: 'Tell me about yourself.', fn: () => reply(lines(W.about) + `\n\n${who} is usually to be found here ${hoursHome(n)}.`) });
   if (st.at !== 'refuse') opts.push({ label: 'Stay and talk a while.', fn: () => chat(g, n, id, reply, backTo) });
@@ -438,6 +440,7 @@ export function standIn(n) {
   return u;
 }
 export const challengeWords = (g, n) => {
+  if (n.id === BRAIN) return `Challenge ${n.name} to a fight? Nobody will die of it, but if you lose you will be badly hurt. He has been waiting for somebody who can beat him: it costs you none of his trust, and if you win he will ask to follow you.`;
   const S = g.S, left = (teaches(n) || []).filter((id) => M.stepOf(pc(g), id) && M.peek(S, id)?.never == null);
   return `Challenge ${n.name} to a fight? Nobody will die of it, but if you lose you will be badly hurt.${left.length ? ` They did not ask for this: it will cost you their trust (${M.CHALLENGE}, and you have ${tr(g, n)}). At ${M.NEVER_AT} they will never teach you.` : ''}`;
 };
@@ -446,7 +449,7 @@ export function challenge(g, n, foe, o = {}) {
   const S = g.S, at = g.city ? g.city.region : g.placeAt?.();
   g.endTalk();
   for (const id of teaches(n) || []) M.rec(S, id).fought = dayOf(S.t);
-  if (!o.theirs && lawful(at)) g.crime('brawl', at, null, `started a fight with ${n.name}`, 60, { loud: true, except: n.id });
+  if (!o.theirs && n.id !== BRAIN && lawful(at)) g.crime('brawl', at, null, `started a fight with ${n.name}`, 60, { loud: true, except: n.id });
   foe.noLoot = true;
   g.startBattle({ enemies: [foe], title: `${n.name}, challenged`, canFlee: true, roof: (teaches(n) || []).map((id) => roofOver(g, id)).find(Boolean),
     meta: { duel: true, lethal: false, challenge: n.id, yieldText: `You go down, and stay down. ${n.name} lowers ${{ f: 'her', m: 'his' }[n.sex] || 'their'} hands and leaves you there to be found. You are badly hurt.` },
@@ -459,11 +462,42 @@ const AFTER = {
 };
 export function challenged(g, n, res) {
   const S = g.S, how = res?.state === 'victory' ? 'victory' : res?.state === 'fled' ? 'fled' : 'defeat', [does, says] = AFTER[how];
+  if (n.id === BRAIN) return brainFought(g, n, how);
   trustUp(g, n, M.CHALLENGE, 'Picked a fight with me', -10);
   for (const id of teaches(n) || []) { const o = M.mentorNpc(S, id); if (o && o !== n) trustUp(g, o, M.CHALLENGE, `Picked a fight with ${n.name}`, -10); }
   const never = soured(g, [n]);
   const node = { who: n.name, sub: withTrust(S, n, n.title || ''), text: `${n.name} ${does}\n\n${never ? lines(M.words(never, S).no) + `\n\n(${first(n.name)} will never teach you now.)` : says + `\n\n(Trust ${M.CHALLENGE})`}`, opts: [{ label: 'Go', fn: () => null }] };
   g.autosave?.('mentor', true);
+  setTimeout(() => { if (g.mode === 'explore') g.ui.openDialogue(node); }, 0);
+  return node;
+}
+// ---------------- Brain Unglaus, who can be won over ----------------
+// He teaches, and he is one of the story's recruits (data/story_recruits.js) as well: whoever beats him, down in the
+// cave or here where he teaches, he asks to follow (game/scenes.js yield_brain). A fight is what he wants, so it costs
+// none of his trust and is no crime. Once beaten, or helped to pick up his sword again, he comes whenever you ask.
+export const brainWilling = (S) => !broken(S) && !!(S.flags?.['brain.beaten'] || S.flags?.['brain.mended']);
+// Whom he can join: a guild or a lair of your own, or (through its leader) the lair you serve in.
+export const canTakeIn = (S) => !!S.guild || LR.holds(S) || S.coopMember?.kind === 'lair';
+export const NEED_HOME = '(He can only join a guild or a lair of your own, and you have neither yet. Found a guild on the Guild page of the menu, or take a lair, and then ask him.)';
+// (foe: () => him as he fights, game/dialogue.js npcEnemy)
+function askBrain(g, n, W, foe, reply, backTo) {
+  const S = g.S, home = canTakeIn(S);
+  if (broken(S)) return reply(`${lines(W.join[0])}\n\n(He will not leave this house until he can draw his sword again. You can help him with that: ask him what happened to him, and whether there is anything you can do.)`);
+  if (brainWilling(S)) {
+    if (!home) return reply(`${lines(W.join[1])}\n\n${NEED_HOME}`);
+    g.scenes.yielded(['brain'], null, { asked: true });
+    return null;
+  }
+  const u = foe(), th = g.threat([u]), sore = M.challengedToday(S, n);
+  return reply(`${lines(W.join[0])}\n\n(Beat him and he will join you. ${sore ? 'You have fought him today already: come back tomorrow. ' : ''}Nobody dies of it, and it costs you none of his trust, but if you lose you will be badly hurt.)${home ? '' : `\n\n${NEED_HOME.replace('and then ask him', 'and then ask him: once you have beaten him, he will remember it')}`}`, [
+    { label: sore ? 'Fight him (not again today)' : 'Then draw. Let us find out.', attack: true, threat: th, off: sore, fn: () => { challenge(g, n, u); return null; } }, backTo]);
+}
+function brainFought(g, n, how) {
+  const S = g.S, W = M.words('ja_samurai', S);
+  if (how === 'victory') g.setFlag('brain.beaten', S.t);
+  g.autosave?.('mentor', true);
+  if (how === 'victory') { g.scenes.yielded(['brain'], null, { bout: true }); return null; }
+  const node = { who: n.name, sub: withTrust(S, n, n.title || ''), text: how === 'fled' ? `${n.name} watches you go, and does not come after you.\n\n${lines(W.join[3])}` : `${n.name} sheathes the sword, and squats down beside you until you can sit up.\n\n${lines(W.join[3])}`, opts: [{ label: 'Go', fn: () => null }] };
   setTimeout(() => { if (g.mode === 'explore') g.ui.openDialogue(node); }, 0);
   return node;
 }

@@ -127,6 +127,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Brain Unglaus can be recruited again (#486).** Owner: "becayse brain is also a mentor, it seems i cant recruit him anymore". True: since the
+  mentors, he was only the cave's boss from noon to four and after ten at night, and up on his hill (or at Gazef's house) nothing led to his joining.
+  - game/mentortalk.js: "Would you come and fight for me?" (`askBrain`, his words in data/mentors/fighters.js `join`: [asked, willing, beaten, he
+    beat you], by state). The bout is the ordinary `challenge`, but for him it costs no trust and is no crime; a win (that way or by plain Challenge)
+    sets `brain.beaten` and opens game/scenes.js `yield_brain` with `{ bout }`. Once `brain.beaten` or `brain.mended`, he comes when asked (`{ asked }`),
+    no second fight. While `broken` he neither fights nor joins. No guild or lair: he says yes, and the player is told what is missing.
+  - He can be won over until he dies at the fall of Re-Estize (game/completion.js LATE; before: until Katze). The Chronicle map marked him by a
+    record that no longer exists before he joins, so his green diamond had gone: it is back (sim/chronicle.js).
+  - An NPC whose record is deleted now leaves the map (game/entities.js syncNPCs): he used to stay standing on the hill after joining.
+  - Of the other story recruits only Gondo teaches, and his own talk still has his offer. Tests: tests/brain_join.test.mjs.
 - **Two ways to swing a domain clash, and the clash as a real fight in 3D (#485).** Owner: "is there any way or mechanic to swing a losing
   domain clash at some kind of odds?", and of a last stand and a push-or-brace choice: "build both". Then: "domain clashes need to look more
   dynamic and dramatic and cinematic. Like a real struggle between sides. Voice lines and everything too" (words on the screen, no audio),

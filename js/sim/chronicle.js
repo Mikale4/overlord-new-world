@@ -20,6 +20,9 @@ import { REGIONS } from '../data/regions.js';
 import { roadPace } from '../rpg/horses.js';
 import { FRIENDS } from '../data/tomb_missions.js';
 import { occurrences } from '../cine/format.js';
+import { OVERHAUL } from '../data/overhaul.js';
+import { BRAIN } from './mentorhomes.js';
+import { hoursHome } from './mentorfolk.js';
 
 export const PACE = 700; // blocks an hour, on foot and in a hurry
 export const RIDE = 1400; // on horseback, at the least
@@ -110,7 +113,10 @@ export function sideNodes(G) {
   const by = (id) => `${fmtDay(TIMELINE.find((e) => e.id === id).t)} at ${fmtClock(TIMELINE.find((e) => e.id === id).t)}`;
   if (!hamsukeBeaten(G) && outcome(S, 'hamsuke') == null)
     out.push({ id: 'p:hamsuke', name: 'The Wise King of the Forest', at: PLACES.wiseking, what: `Its den in the southern Great Forest. Beaten before Momon comes for it (${by('hamsuke')}), it may swear itself to you.` });
-  if (free('brain') && outcome(S, 'hideout_massacre') == null)
+  if (OVERHAUL) { // he teaches up on the hill (sim/mentorhomes.js), and is down in the cave the rest of the day
+    if (n(BRAIN) && n(BRAIN).alive !== false && !n('brain') && outcome(S, 'hideout_massacre') == null)
+      out.push({ id: 'p:brain', name: 'Brain Unglaus', at: PLACES.hideout, what: `Up on the hill above the Hillside Cave, ${hoursHome(n(BRAIN))}; down in the cave with the Death Contract mercenaries the rest of the day, until Shalltear comes there (${by('hideout_massacre')}). Beat him, in either place, and he will join your guild or your lair. After that night he is to be found in Re-Estize.` });
+  } else if (free('brain') && outcome(S, 'hideout_massacre') == null)
     out.push({ id: 'p:brain', name: 'Brain Unglaus', at: PLACES.hideout, what: `With the Death Contract mercenaries in the Hillside Cave, until Shalltear comes there (${by('hideout_massacre')}). Beat him and he may join your guild.` });
   if (free('zenberu') && !S.flags?.['lizardmen.subjugated'] && (n('zenberu').trust || 0) < FRIENDS.zenberu.trust)
     out.push({ id: 'p:zenberu', name: 'Zenberu Gugu', at: PLACES.dragontusk, what: `Chief of the Dragon Tusk. He takes on anyone in single combat (talk to him: attacking him is not a duel). Every bout, won or lost, makes him trust you more, and at ${FRIENDS.zenberu.trust} he will go out looking for bigger fights with you. He never leaves his tribe for good.` });

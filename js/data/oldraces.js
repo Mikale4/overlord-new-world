@@ -52,7 +52,7 @@ Worthy Foe|P duel%10 big%6 kill>&atk_up:2|He will be sorry when you are gone. He
 Blue Shell Armour|P def+6 resist:cold:40 hurt.15>!slow:1|Swords have been brought to him with the edge turned like a leaf
 Loyal to the Last Leg|P matelow>&def_up:2 low>steady,rage:2|He has six. He would stand on one
 # doppelganger
-Your Own Face|d r4 blind.4:1 atk_down.6:2 hit>copy|It is looking at you out of your own eyes. It has got the ears wrong
+Your Own Face|d r4 blind.4:1 atk_down.6:2 then>copy|It is looking at you out of your own eyes. It has got the ears wrong
 Soft as Wax|b cleanse eva_up:1 then>grow3:mdef|He let the face go for a moment. There was nothing under it at all
 Learned It Off You|m x1.4 need:none big>x1.25 hit>copy|You did that to him a minute ago. He has been practising
 Good Ear for Voices|P cha+1 foecast.35>!silence:1|He finished your spell for you. He finished it wrong

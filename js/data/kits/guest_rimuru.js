@@ -209,7 +209,7 @@ Unpicks You|s x.5 +22 *7 r9 slash hit>wither3:def:6 root>x1.3|One stitch at the 
 Net Under Everybody|p a6 shield:4 guarded:1 then>&steady,&regen:3|He had it up before the bridge went. He had thought that the bridge might
 Whole Room on One String|d a3 r9 root.7:1 slow1:2 then>pull3,!mark:3|He gave it the least little tug
 # gb_great_sage school:arcane
-The Answer Is Left|s x.75 +8 r7 sure mp7 hit>!mark:1 miss>next30|She did say left. You went left
+The Answer Is Left|s x.75 +8 r7 sure mp7 hit>!mark:1 live>next30|She did say left. You went left
 Excuse Me, She Says|b acc_up:3 crit10 empower:2:.2 quick cd4 then>next20|He is listening to somebody, and it is not you
 Thinks Very Fast|P int+2 acc+4|It has been an hour, in there. She made him do sums
 Finds the Weak Spot|d r8 def_down.8:3 mdef_down.8:3 then>!mark:2|Third button down. She has marked it with a cross

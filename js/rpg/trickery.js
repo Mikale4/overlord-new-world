@@ -10,6 +10,7 @@ import { lineLevels } from './tree.js';
 import { artsOf } from './arts.js';
 import { clamp } from '../core/math.js';
 import { ITEMS, rootOf } from '../data/items.js';
+import { fartherBy } from '../data/reach.js';
 
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 const SUIT_LIST = ['S', 'H', 'C', 'D'];
@@ -210,7 +211,7 @@ export const Trickery = {
         for (const v of this.units) {
           if (!v.alive || v.stowed || v === u || v.prop || v.mount || v.rider) continue;
           const d = cheb(fx, fz, v.x, v.z), foe = this.hostile(u, v);
-          if (d > ab.range || (ab.tk === 'strings' && !foe)) continue;
+          if (d > ab.range + fartherBy(ab, u.s) || (ab.tk === 'strings' && !foe)) continue;
           if (foe && (v.boss || (ab.tk === 'strings' && v.tags?.includes('giant')))) continue;
           if (foe && d > 1 && (this.has(v, 'hidden') || this.groundAt(v.x, v.z)?.type === 'smoke' || !this.los(fx, fz, v.x, v.z))) continue;
           if (foe && this.uqBarred(u, v)) continue;

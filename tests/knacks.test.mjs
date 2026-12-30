@@ -231,3 +231,16 @@ test('a Taunt a skill puts about its user: every foe within 3 cells must attack 
   assert.equal(b.stat(near, 'taunt')?.src, 'u', 'the near one must come at them');
   assert.ok(!b.has(far, 'taunt') && !b.has(u, 'taunt'), 'the far one, and the one who called, are not Taunted');
 });
+
+// (the owner, of Kick It Till It Starts: "This is a buff, so how would it miss?")
+test('no skill waits for something that can never happen to it: a skill that strikes nobody does not miss, land, crit or kill, and one that never misses has no "if it misses"', () => {
+  let n = 0;
+  for (const A of Object.values(ABILITIES)) for (const K of (A.kind !== 'passive' && A.kn) || []) {
+    n++;
+    if (!A.power) assert.ok(!['miss', 'hit', 'crit', 'kill'].includes(K.on), `${A.name}: ${A.desc}`);
+    if (A.sure) assert.notEqual(K.on, 'miss', `${A.name}: ${A.desc}`);
+  }
+  assert.ok(n > 1000);
+  const kick = Object.values(ABILITIES).find((A) => A.name === 'Kick It Till It Starts');
+  assert.match(kick.desc, /There is a 33% chance that the skill with your longest cooldown left is ready again\./);
+});

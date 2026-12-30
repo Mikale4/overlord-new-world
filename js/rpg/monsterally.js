@@ -44,7 +44,8 @@ export function monsterAllyUnit(c) {
     if (K.avenge) u.s.avenge = (u.s.avenge || 0) + K.avenge;
     for (const [k, to] of [['dmgType', 'dtypePct'], ['bane', 'bane']]) if (K[k]) { u.s[to] = { ...u.s[to] }; for (const [t, v] of Object.entries(K[k])) u.s[to][t] = (u.s[to][t] || 0) + v; }
     if (K.move) u.s.move = Math.max(2, Math.min(8, u.s.move + K.move));
-    if (K.range && u.s.ranged) u.s.range += K.range;
+    if (K.range && u.s.ranged) u.s.range += K.range; else if (K.farther && u.s.range > 1) u.s.range += K.farther;
+    if (K.farther) u.s.farther = (u.s.farther || 0) + K.farther; // (data/reach.js)
     if (K.undying) u.undying = (u.undying || 0) + K.undying;
     if (K.traits.length) { u.traits = new Set([...u.traits, ...K.traits]); if (K.traits.includes('block')) u.shield = true; }
     if (Object.keys(K.resist).length) { u.resist = { ...u.resist }; for (const [t, r] of Object.entries(K.resist)) { const a = u.resist[t] ?? 1; u.resist[t] = a > 0 ? a * r : a; } }

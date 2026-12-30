@@ -203,13 +203,15 @@ export const Infinite = {
     if (this.infDomain(t)) return "inside a foe's domain";
     if (src && src !== t) {
       if (this.has(src, 'amplify') && near(src, t) <= 1) return 'Domain Amplification';
-      if ((src.wheel || 0) >= INF.wheel) return `${src.name} has got used to it`;
+      if ((src.wheel || 0) >= this.infLearns(src)) return `${src.name} has got used to it`;
       if (ab?.slay && this.has(src, 'eclipse')) return 'The Goal of All Life Is Death';
     }
     return null;
   },
   // Whether t's Infinity is on and stands between him and what src does
   infKeeps(src, t, ab, o) { return !!t.inf && t !== src && t.alive && !t.stowed && this.has(t, 'infinity') && !this.infPast(src, t, ab, o); },
+  // How many of his attacks it stops before Mahoraga is used to it (two fewer with Finds a Gap: data/general.js)
+  infLearns(src) { return INF.wheel - (src?.s?.art?.genGap || 0); },
   // The harm of an attack, stopped (combat.js damage); true if it was. quiet: what a weapon adds to a blow (its fire, say)
   // stops with the blow, and nobody is told twice.
   infStop(src, t, ab, o, n = 0, dtype = null) {
@@ -217,9 +219,9 @@ export const Infinite = {
     if (src && !o?.ab && !o?.env) return true;
     this.emit({ type: 'infinity', uid: t.uid, src: src?.uid || null, text: `It stops in front of ${t.name}. (Infinity)` });
     if (src && this.hostile(src, t)) this.infCaught(src, t, ab, o, n, dtype);
-    if (src?.s?.art?.adaptMost && this.hostile(src, t) && (src.wheel || 0) < INF.wheel) {
+    if (src?.s?.art?.adaptMost && this.hostile(src, t) && (src.wheel || 0) < this.infLearns(src)) {
       src.wheel = (src.wheel || 0) + 1;
-      if (src.wheel === INF.wheel) this.emit({ type: 'callout', uid: src.uid, label: 'The wheel turns', text: `The wheel turns over ${src.name}. Infinity does not stop him any more.` });
+      if (src.wheel === this.infLearns(src)) this.emit({ type: 'callout', uid: src.uid, label: 'The wheel turns', text: `The wheel turns over ${src.name}. Infinity does not stop him any more.` });
     }
     return true;
   },
@@ -292,7 +294,7 @@ export const Infinite = {
       const ab = ABILITIES[id];
       if (!ab || (ab.mp || 0) > u.mp || (ab.sp || 0) > u.sp || u.cds?.[id] > 1 || (ab.uses && (u.uses?.[id] || 0) >= ab.uses)) continue;
       if (ab.amplify) far = Math.max(far, 1);
-      else if (ab.target !== 'self' && (ab.dispel || ab.kn?.some((K) => (K.ch || 1) >= 0.4 && K.do.some((D) => D.e === 'strip' || D.e === 'rob')))) far = Math.max(far, ab.range || 1);
+      else if (ab.target !== 'self' && (ab.dispel || ab.kn?.some((K) => (K.ch || 1) >= 0.4 && K.do.some((D) => D.e === 'strip' || D.e === 'rob')))) far = Math.max(far, this.abilityRange(u, ab)[1] || 1);
     }
     return far;
   },
@@ -337,14 +339,14 @@ export const Infinite = {
     return v;
   },
   // Whether f has anything that would go straight through it, or take it off him
-  infPierces(f) { return (f.wheel || 0) >= INF.wheel || this.infOpener(f) || (f.abilities || []).some((k) => { const x = ABILITIES[k]; return x && (x.superTier || x.through || x.sever || x.worldPower || domainOf(x)) && (x.mp || 0) <= f.mp && !(f.cds?.[k] > 1); }); },
+  infPierces(f) { return (f.wheel || 0) >= this.infLearns(f) || this.infOpener(f) || (f.abilities || []).some((k) => { const x = ABILITIES[k]; return x && (x.superTier || x.through || x.sever || x.worldPower || domainOf(x)) && (x.mp || 0) <= f.mp && !(f.cds?.[k] > 1); }); },
   // Whether t is the one his side is about to fell
   bearing(t, foes) { return t.hp < t.maxHp * 0.45 || foes.every((f) => f === t || f.hp >= t.hp); },
   // For the danger rating (rpg/threat.js): whether u has a way to open Infinity up: something that takes buffs off, a
   // domain, or Domain Amplification
   infOpener(u) {
     const takes = (L) => (L || []).some((K) => K.do?.some((D) => D.e === 'strip' || D.e === 'rob'));
-    return takes(u.s?.art?.knacks) || (u.abilities || []).some((id) => { const ab = ABILITIES[id]; return ab && (ab.dispel || ab.domain || takes(ab.kn) || ab.amplify); });
+    return takes(u.s?.art?.knacks) || !!u.s?.art?.genBanish || (u.abilities || []).some((id) => { const ab = ABILITIES[id]; return ab && (ab.dispel || ab.domain || takes(ab.kn) || ab.amplify); });
   },
   // For Auto (rpg/battleai.js): what Domain Amplification is worth to u now: a foe with Infinity on within a walk of him
   infOpens(u) {

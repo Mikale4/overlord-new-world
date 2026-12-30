@@ -217,6 +217,9 @@ import { battleFxOptions } from '../game/battlecine.js';
 // What is left to say of a skill once its lines are told (abtext.js): its cost, its reach. A skill of the older books, told in
 // one sentence, has all its numbers here.
 const factsOf = (id, c) => { const A = ABILITIES[id], f = abilityFacts(id, A?.best ? numbersOf(c) : null, holdOf(c)); return (A?.kit ? f.filter((x) => /( [MS]P\b|^No cost|^Cooldown|^Free|^Range|^Adjacent|^Weapon range|^Area|^Yourself|^Everyone|^Charge|battle)/.test(x)) : f).map((x) => `<span>${esc(x)}</span>`).join(''); };
+// whose the three on offer are, when they are not the learner's own but those of somebody they call up (Mahoraga's own, the
+// cat's, the dragon's: data/kitlang.js pet)
+const forWhom = (ids) => (ids.length && ids.every((x) => ABILITIES[x]?.pet && ABILITIES[x].who === ABILITIES[ids[0]].who) ? `: for ${esc(ABILITIES[ids[0]].who.replace(/^The /, 'the '))}` : '');
 export class UI {
   constructor(game) {
     this.g = game;
@@ -719,7 +722,7 @@ export class UI {
     const [cls, id] = slot, now = CH.slotPick(c, cls, id);
     this.choicePop({
       title: `${c.name} · ${CLASSES[cls].name}`, note: OVERHAUL ? `${classNameFor(CLASSES[cls], c)} · What a level teaches is chosen from three. ${c.goal && !c.goal.own ? `${ABILITIES[now]?.name || now} was picked to suit their end goal: keep it or take another, once` : `Nobody chose this one yet (now: ${ABILITIES[now]?.name || now}): choose it once`}.` : `${CLASSES[cls].name} · A Bard chooses what each level teaches. The dice chose this one (now: ${ABILITIES[now]?.name || now}): choose it once.`,
-      chosen: [], head: `${CH.unchosenSlots(c).length} left to choose`, c, cls, options: CH.slotChoices(c, cls, id), now,
+      chosen: [], head: `${CH.unchosenSlots(c).length} left to choose${forWhom(CH.slotChoices(c, cls, id))}`, c, cls, options: CH.slotChoices(c, cls, id), now,
       pick: (x) => { CH.chooseSlot(c, cls, id, x); this.g.refreshPlayerModel?.(); this.chooseDiceSlots(c, end); },
       done: end,
     });
@@ -1473,7 +1476,7 @@ export class UI {
         <h3>${esc(c.name)} · ${esc(title)}</h3>
         <p class="sp-kind">${free ? `${esc(CH.className(cls, c))} · Choose what this level teaches. Cancel to choose later.` : 'Seal of Choice · One seal covers this level. Cancel to keep it.'}</p>
         ${selected.length?'<p>Chosen · '+selected.join(', ')+'</p>':''}
-        ${next?`<div class="roll-head">Choose ${selected.length+1} of ${rows.length}</div>
+        ${next?`<div class="roll-head">Choose ${selected.length+1} of ${rows.length}${forWhom(next.options)}</div>
           <div class="roll-cards">${next.options.map(card).join('')}</div>`:`<button class="btn primary" data-confirm>${free ? 'Keep' : 'Keep · Spend 1 seal'}</button>`}
         <div class="row">${selected.length?'<button class="btn" data-back>Back</button>':''}<button class="btn" data-x>Cancel</button></div></div>`;
       p.onclick=e=>{

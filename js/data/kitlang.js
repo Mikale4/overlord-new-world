@@ -24,8 +24,10 @@
 //   happens: data/knacks.js)
 // A passive's words are its numbers: def+2 hp%10 when:shield regen3 trait:zoc resist:fire:25 (see MODS below).
 
+import { GENERAL_WORDS } from './general.js';
 import { INF, INF_SAY } from './infinity.js';
 import { modsText } from './raceclass.js';
+import { WEAPON_ONLY, reachText, atReach } from './reach.js';
 import { slug } from './slug.js';
 import { TREACHERY, PURGATORY_MONSTERS } from './hellsing.js';
 import { isKnack, readKnack, knackText, knackWorth, STATUS_SAY, CALL_OUT, NAMED, CALLED_TOO, CALLED_OF } from './knacks.js';
@@ -89,6 +91,7 @@ Object.assign(ART_TEXT, { // (what Infinity is, his own passive says: data/infin
   infSave: () => 'once in each battle, an attack that would kill you while Infinity is off does nothing, because Infinity comes back on at that moment (unless it goes straight through)',
   infOthers: () => 'something that removes or steals only one buff takes another buff of yours while you have one, and Infinity only when you have no other', infSoon: () => 'once something has taken Infinity off you, it is off only for the rest of that round, and not for all of the next one too',
 });
+for (const [w, [k, scale, say]] of Object.entries(GENERAL_WORDS)) { PM[w] = [k, scale]; ART_TEXT[k] = say; } // (Mahoraga's own: data/general.js)
 ART_TEXT.coreMp = () => 'your core\'s extra turns are paid in MP, not HP';
 export const ART_KEYS = Object.keys(ART_TEXT);
 const MORE_TEXT = { mpRegen: (v) => `you regain ${pc(v)} of your MP each turn`, killHeal: (v) => `a kill heals you ${pc(v)} of your health`, critDmg: (v) => `critical hits deal an extra ${pc(v)} of the blow`, twoWeapon: (v) => (v > 1 ? 'your off-hand blow lands as surely as the first' : 'you can hold a second weapon in your off hand'), presPct: (v) => `Presence +${pc(v)}`, tatkPct: (v) => `Trick power +${pc(v)}`, ignoreDef: (v) => `your attacks ignore ${pc(v)} of a foe's defence, and your spells ${pc(v)} of their magic defence`, avenge: (v) => `when a friend falls, +${pc(v)} damage for 3 turns`, undying: () => 'once a battle, a blow that would kill you leaves you at 1 health', immortal: () => 'once a battle you rise again at full health',
@@ -96,10 +99,11 @@ const MORE_TEXT = { mpRegen: (v) => `you regain ${pc(v)} of your MP each turn`, 
 const WHEN = { light: 'In light armour or none', melee: 'With a melee weapon or bare hands', ranged: 'With a ranged weapon', armoured: 'In medium or heavy armour', unarmoured: 'In cloth or nothing', sword: 'With a sword in hand', gun: 'With a gun in hand', shield: 'With a shield', unarmed: 'With bare fists, wraps or knuckles', thrown: 'With a throwing weapon', knife: 'With a dagger or kunai', whip: 'With a whip', axe: 'With an axe', pole: 'With a spear, halberd or javelin', rapier: 'With a rapier', scythe: 'With a scythe', hammer: 'With a warhammer, mace or club', fans: 'With war fans', staff: 'With a staff, wand, scepter, orb or grimoire', katana: 'With a katana', bow: 'With a bow', two: 'With a two-handed weapon', dual: 'With a weapon in each hand' };
 
 export function passiveText(m, traits = {}) {
-  const base = { ...m }; delete base.when;
+  const base = { ...m }; delete base.when; delete base.range;
   const parts = [];
   const first = modsText(base, traits).replace(/\.$/, '');
   if (first) parts.push(first.charAt(0).toLowerCase() + first.slice(1));
+  if (m.range) parts.push(reachText(m.range, WEAPON_ONLY.has(m.when)));
   for (const [k, f] of [...Object.entries(MORE_TEXT), ...Object.entries(ART_TEXT)]) if (m[k]) parts.push(f(m[k]));
   if (m.immune?.length) parts.push(`you cannot be ${m.immune.map((x) => ({ fear: 'frightened', charm: 'charmed', sleep: 'put to sleep', stun: 'stunned', poison: 'poisoned', bleed: 'made to bleed', burn: 'set alight', slow: 'slowed', root: 'rooted', blind: 'blinded', silence: 'silenced' })[x] || x).join(', ')}`);
   for (const K of m.knacks || []) parts.push(knackText(K, true));
@@ -206,6 +210,7 @@ const about = (lo, hi = lo) => (Math.round(lo) === Math.round(hi) ? `about ${Mat
 // (data/abilities.js numbersFor), so that it can say how much it is for them: { power: ['Technique', 12, 'it grows with
 // Dexterity'], best: the highest of the five, hit: [low, high] of a plain blow }; without them, only the rule.
 export function skillLines(A, N = null) {
+  if (N?.s) A = atReach(A, N.s); // (how far it reaches for whoever is reading: data/reach.js)
   const lines = [], out = { push: (t, how) => lines.push([t, how || null]) }, P0 = A.school === 'trick' ? 'Trick power' : A.best ? HIGHEST : A.school === 'song' ? 'Presence' : A.stat === 'heal' || A.school === 'divine' ? 'Healing power' : A.school === 'nature' || A.school === 'spirit' ? 'Nature power' : 'Spell power';
   const pw = N?.power, P = A.best || pw ? P0 : `your ${P0}`, sum = (k) => `${A.base ? `${A.base} + ` : ''}${pc(A.power)} of `;
   const from = () => (A.best ? `your ${pw[0]} (${Math.round(pw[1])}), the highest of your powers: ${pw[2]}` : `your ${pw[0]} (${Math.round(pw[1])})`);
@@ -384,7 +389,7 @@ export function readSkill(line, o = {}) {
 // pet { mods } a passive of its own, or pet { skill } a skill, which is made a second ability (id + '__pet').
 export const PET_NAME = { trick: 'The cat', arcane: 'The dragon' };
 function petSkill(name, words, look, o) {
-  const id = slug(name), who = PET_NAME[o.school] || 'Your partner', A = { name, kind: 'passive', school: o.school || 'arcane', kit: true, mods: {}, look, desc: '', who };
+  const id = slug(name), who = o.pet || PET_NAME[o.school] || 'Your partner', A = { name, kind: 'passive', school: o.school || 'arcane', kit: true, mods: {}, look, desc: '', who };
   if (words[0] === 'P') A.pet = { mods: passive(words.slice(1)) };
   else {
     const [, S] = readSkill(`${name}|${words.join(' ')}|`, { school: 'monster', dtype: o.dtype || 'slash', res: 'sp' });

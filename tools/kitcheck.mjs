@@ -3,7 +3,7 @@
 import { ABILITIES } from '../js/data/abilities.js';
 import { KIT_ABILITIES, OPTIONS, RACE_OWN, KIT_ERRORS, unwritten, kitWords, treeOptions } from '../js/data/treekit.js';
 import { KIT_RACES, NO_KIT, raceSlots } from '../js/data/racekits.js';
-import { TREE_CLASSES, SLOTS_AT } from '../js/data/tree.js';
+import { TREE_CLASSES } from '../js/data/tree.js';
 import { TRAITS } from '../js/rpg/traits.js';
 import { MONSTERS } from '../js/data/monsters.js';
 kitWords(TRAITS);
@@ -23,7 +23,7 @@ for (const [cls, by] of Object.entries(OPTIONS)) {
   if (!c) { bad.push(`no such class: ${cls}`); continue; }
   for (const sex of ['m', 'f']) {
     const seen = new Set(), n = Object.keys(by[sex]).length;
-    if (n !== SLOTS_AT[c.tree.step].length) bad.push(`${cls} ${sex}: ${n} slots`);
+    if (n !== c.tree.slots) bad.push(`${cls} ${sex}: ${n} slots`);
     for (const [s, ids] of Object.entries(by[sex])) {
       if (ids.length !== 3) bad.push(`${cls} ${sex} ${s}: ${ids.length} options`);
       for (const id of ids) { if (!ABILITIES[id] && !KIT_ABILITIES[id]) bad.push(`${cls} ${sex} ${s}: no skill "${id}"`); if (seen.has(id)) bad.push(`${cls} ${sex}: ${id} twice`); seen.add(id); }

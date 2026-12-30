@@ -135,7 +135,7 @@ It Will Come to Me|P mpregen%2 miss>mp6|It has. It is behind you
 What Was the One With the Bees|s x1.5 a1 arcane poison.6:3|It was that one
 Half a Curse|d r7 atk_down.7:3 slow.5:2 then>late15 then>!mdef_down:1|You will turn into a. You will turn into a small. Bother
 Sorry, Were You There|s x1.7 negative sure def_down.4:2 hit>!mark:1|She walked straight through you. She had been looking for her glasses
-Never Did Need Them|s x2.6 arcane sure miss>again|She opened her mouth, and she thought better of it, and it had already gone
+Never Did Need Them|s x2.6 arcane sure kill>again|She opened her mouth, and she thought better of it, and it had already gone
 Lost in Thought|s x1.8 a2 negative charm.3:1 silence.35:2|It is quite big, in there. You have all come in by the wrong door
 Oh, I Remember Now|p a3 empower:4:.4 regen:3 mdef_up:4 mp then>free|She told you all of it, very fast, and she has gone and forgotten it again
 Talks to the Chair|P callfall>mp10,empower:2|There was somebody in it, in about the year nine hundred
@@ -295,7 +295,7 @@ Pain Stops|P heal%13 wis+2|She has it. She has put it somewhere where it will no
 Knows All the Bedtimes|P mpregen%2 mdef+4 mended>&sp3|There are four thousand and six of them, and there is one of you who is reading under the covers
 Hums While She Works|P healed%8 inspire%4 heal%4|It is in the kettle, and it is in the wind, and it is how you know that you are getting better
 Tuck Them In|h x1 a2 r6 shield:2 then>&mindward:2|Feet as well
-Not for You, Dear|d r7 atk_down.8:3 silence.5:2 hit>!mark:1|She took it out of your hand, and she put it up on the high shelf
+Not for You, Dear|d r7 atk_down.8:3 silence.5:2 then>late15|She took it out of your hand, and she put it up on the high shelf
 Kiss It Better|h x2 r5 cleanse regen1:3 then>~next20|It is not in any of the medical books. It ought to be
 Second Chance|h r7 revive.65 @regen:3 then>~def_up:3|She had a word with somebody
 Everyone Sleeps Soundly|h x1.4 a3 r7 cleanse mdef_up:3 night>&hp8|There was thunder, all night, they said. You had not heard a thing
@@ -342,7 +342,7 @@ Ash on His Collar|P spelled>dmg35:fire|It is always falling. You only see it whe
 Still Salutes the Gate|P start>&mindward:2|Every morning. Nobody has ever saluted back
 Took His Oath Twice|P foecast>grow1:pow:6|Two different ones. He has kept both, up to now
 f
-Down Because She Did|d a1 r6 slow.6:2 def_down.5:2 hit>!mark:2|She only stepped off. She had not looked to see who was holding on
+Down Because She Did|d a1 r6 slow.6:2 def_down.5:2 then>!mark:2|She only stepped off. She had not looked to see who was holding on
 Torn Banner|p a2 empower:3 regen:2 mp|It was white. It is a much better colour now
 Kiss of the Fallen|s x1.4 steal.4 charm.25:1|It tasted of smoke, and a little of pears
 They Would Follow Her Anywhere|P inspire%7 healed%8 mended>&next20|It was a poor sort of an anywhere. They have got it quite nice
@@ -436,7 +436,7 @@ Umbrella, Just in Case|b shield:4 ward_pierce:4 then>!wet:2,nova40:cold|It was n
 m
 Takes From Them|s x1.4 steal.6 full>x1.25|It was only lying about in you
 Gives to You|h x1.6 r5 none then>~empower:2|He did not say where he had got it. It is still warm
-Heresy|d r6 mdef_down.7:3 silence.35:2 hit>!mark:1|It is just the one small word that is different. They burned a town for it
+Heresy|d r6 mdef_down.7:3 silence.35:2 then>!mark:1|It is just the one small word that is different. They burned a town for it
 Not That God|P heal%8 matk%6 mend>next20|There was another one. He used to do the washing up
 Tore the Page Out|P tenacity%22 mdef+4 cursed.35>next30|He has got it here. He has been using it to keep his place
 Rob the Rich Church|P drain%5 thrift%10|There was a gold one, and a silver one, and he took the wooden one, in the end, since somebody had liked it

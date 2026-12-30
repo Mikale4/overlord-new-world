@@ -34,9 +34,11 @@ function space(b,u){
 export function deploy(b,u,make){
   const list=available(u.ref), k=list.includes(u.ref?.frame)?u.ref.frame:list.at(-1);
   if(!k||u.frameId)return;
-  const pos=space(b,u);
-  if(!pos)return;
   const S=spec(k),{name,mult,drain,hits}=S;
+  // Never Got Out (MK Zero Pilot 5): he is in it when the battle begins, or when he comes into one that is going on
+  const inside=u.passives?.includes('k_never_got_out')&&u.mp>=boardMp(u,S);
+  const pos=space(b,u)||(inside&&{x:u.x,z:u.z}); // (nobody needs room beside him for a suit he is wearing)
+  if(!pos)return;
   const f=make(name,{uid:'frame:'+u.uid,model:S.model,lvl:u.lvl,hp:Math.ceil(u.maxHp*mult*(1+rankOf(u.ref).hull))});
   Object.assign(f,pos,{owner:u.owner,side:u.side,prop:true,aiTarget:true,pilot:u.uid,tags:['construct','prop'],drain,hits,immune:['sleep','fear','stun','charm','poison','bleed'],fire:S.fire,noMp:!!S.noMp,fly:!!S.fly});
   const {rank}=whoIs(u.ref)==='rudeus'?rankOf(u.ref):{rank:0};
@@ -45,6 +47,7 @@ export function deploy(b,u,make){
   if(rank>=26) f.hits++;
   u.frameId=f.uid;
   b.add(f);
+  if(inside)board(b,u,f,true);
   return f;
 }
 export const hull=(b,u)=>u.frameId&&b.units.find(v=>v.uid===u.frameId);
@@ -52,14 +55,16 @@ export function canBoard(u,f){
   return available(u.ref).length>0 && u.alive && !u.insideFrame && u.mp>=boardMp(u,f) &&
     f?.alive && f.pilot===u.uid && u.frameId===f.uid;
 }
-export function board(b,u,f){
+// (told once the field is there to see it: rpg/combat.js, game/coopbattle.js)
+export const tellInside=(b,u)=>{const f=hull(b,u);if(u.insideFrame&&f)b.emit({type:'callout',uid:u.uid,label:f.name,text:`${u.name} is already inside ${f.name}. (Never Got Out)`});};
+export function board(b,u,f,quiet=false){
   if(!canBoard(u,f))return;
   u.insideFrame=true;
   f.alive=false; f.occupied=true;
   u.oldWeapon=u.weaponKind; u.weaponKind=gatling.kind;
   u.abilities=[...u.abilities,'frame_exit',f.fire||'frame_fire'];
   if(f.fly){u.wasFlying=!!u.flying;u.flying=true;}
-  b.emit({type:'callout',uid:u.uid,label:f.name,text:u.name+' boards '+f.name+'.'});
+  if(!quiet)b.emit({type:'callout',uid:u.uid,label:f.name,text:u.name+' boards '+f.name+'.'});
 }
 // (say: what is told of it, if not the usual)
 export function exit(b,u,forced=false,say=null){

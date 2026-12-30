@@ -127,6 +127,34 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Rudeus begins the battle inside his armor (#489).** The owner: "When this class is maxed, Rudius will already start the
+  battle inside of his mech armor." (MK Zero Pilot, so its level 5.)
+  - `gw_zero_pilot` gives the passive `k_never_got_out` at level 5 (js/data/guests.js `gives`; its line and its card's
+    sentences, `INSIDE_TEXT`, in js/data/kits/guest_rudeus.js). js/rpg/frames.js `deploy` boards at once (no parking cell
+    needed; the 100 MP rule stays, else it is parked as before), `tellInside` says so once the field is up. Whichever suit
+    `c.frame` names. An occupied suit is never told of as arriving (combat.js `reinforce`, game/coopbattle.js `applyJoin`).
+  - Found on the way: whoever joined a friend's fight late came without what fights beside them. `applyJoin` now calls
+    `catArrives` and `generalStands` as combat.js does (her cat, his dragon, Mahoraga).
+- **Mahoraga's own passives, and "Range +1" (#488).** The owner: "i also noticed that in the mahoraga class, mahoraga itself
+  doesnt get any personal passives, like how rimuru's or trap trick's summons do." and "keep whats already established and
+  simply add on to whats already there (dont make additional levels, just use the ones already there)". And of Dismantle's
+  Reach of a Look: "What is range +1 in this context?"
+  - Five more slots on the same levels: `mastery[ga_mahoraga].more` (js/data/jujutsu.js) makes js/data/tree.js give s6..s10
+    beside s1..s5, and `tree.slots` says how many there are (treekit.js, tools/kitcheck.mjs). The 15 lines are in
+    js/data/kits/guest_sukuna.js; the words and numbers in js/data/general.js; what they do in js/rpg/general.js
+    (`generalTaught` when he is called up, the mixin `General` in a fight). All of his state is plain data on units.
+    He never takes less than 40% of a blow however fast he learns: at 25% two of them never finished each other.
+  - js/ui/ui.js `forWhom`: a choice whose three options all belong to somebody called up says for whom.
+  - `range+` used to lengthen bows and guns only, so on some 35 passives of people who use neither it did nothing. js/data/reach.js
+    is the one place that says what reaches farther (`fartherBy`, `atReach`), used by combat, the AI, the cards and the field.
+    High Ground (js/rpg/traits.js) counts for the same skills and spells now, not for bows alone.
+  - "Again, it is unclear what this range means." (Rudeus's Right Eye): no card may say "range +1" any more. It says what
+    reaches farther (`reachText`; tests/general.test.mjs keeps it so).
+  - "This is a buff, so how would it miss?" (Rudeus's Kick It Till It Starts): five skills waited for something that could
+    not happen to them (a buff that misses or kills, a sure hit that misses), and four debuffs said "if it lands" of what
+    always does. Each has a condition that can come true now;
+    tests/knacks.test.mjs keeps it so. A skill's "then" may have odds (`then.33>ready`: "There is a 33% chance that ...").
+  - Wire version onw-coop-37 for all of this.
 - **Mahoraga is there from the start, at Sukuna's level (#487).** The owner: "Maharaga should automatically start on the
   field once that class is maxed." and "Maharaja's level should be 100% of Sukanas."
   - `ga_mahoraga` gives the passive `k_already_here` at level 10 (js/data/jujutsu.js `gives`; its line and its card's

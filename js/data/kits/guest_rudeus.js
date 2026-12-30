@@ -1,4 +1,11 @@
 // Rudeus's own classes (data/guests.js): magic without a word, the workshop, and the two demon eyes.
+// What a class of his teaches outright beside the three to choose from (js/data/guests.js gives). The owner: "When this
+// class is maxed, Rudius will already start the battle inside of his mech armor." (rpg/frames.js deploy)
+export const GIVEN = {
+  gw_zero_pilot: ['Never Got Out|P|He had his breakfast in there. Somebody handed it up to him, on a plate, on the end of a pole'],
+};
+export const INSIDE = 'k_never_got_out';
+export const INSIDE_TEXT = ['You begin every battle already inside your Magic Armor. You no longer have to walk to it and climb in.', 'It is MK Zero, unless you have chosen to bring another suit. It uses up MP every turn, as always.', 'If you have less than 100 MP when the battle begins, the armor waits beside you instead.'];
 export default `
 # gb_silent_caster school:arcane
 fireball
@@ -129,7 +136,7 @@ Pebble Storm|s x.32 +9 *5 r8 crowd>x1.2|Put a hundred in at the top and turn the
 Second Clay Assistant|u sum:clay_golem:2:5 then>&ward_slash:2|They do not get on
 Emergency Ejector|b blink6 quick then>ward_fire:3,next20|There is a spring under the seat
 # ga_armor_pilot school:arcane dtype:blunt
-Kick It Till It Starts|b def_up:3:.3 atk_up:2 quick mp10 miss>ready|Third kick. It is always the third kick
+Kick It Till It Starts|b def_up:3:.3 atk_up:2 quick mp10 then.33>ready|Third kick. It is always the third kick
 Gauntlet Punch|s x1.4 +18 r2 push2|He is not a strong man. The glove is a strong man
 Rivets|P def+5 fort+4 hurt.25>ward_slash:1|Four hundred and twelve. He named the first twenty
 Padded Seat|P hp%10 taken%4 resist:cold:20|He sat on the first one for an hour. There were changes

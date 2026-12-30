@@ -386,6 +386,8 @@ function add(id, row, side, step, root, up, arm) {
   if (row.shield) c.shield = true;
   if (row.cast) { c.caster = row.cast[0]; if (row.cast[1]) c.casterMult = row.cast[1]; }
   if (row.minTier) c.minTier = row.minTier;
+  (row.more || []).forEach((l, i) => c.grants[l].push(`s${SLOTS_AT[step].length + i + 1}`)); // a second choice at a level that has one already (Mahoraga's own: data/general.js)
+  c.tree.slots = SLOTS_AT[step].length + (row.more || []).length;
   for (const [l, ids] of [...Object.entries(row.gives || {}), ...Object.entries(LINE_GIFTS[id] || {})]) (c.grants[l] ||= []).push(...ids); // taught outright, beside the three to choose from
   TREE_CLASSES[id] = c;
   for (const w of row.was || []) (WAS[w] ||= []).push(id);

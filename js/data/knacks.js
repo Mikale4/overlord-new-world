@@ -125,7 +125,7 @@ export function knackText(K, passive, who = '', heals = false) {
   const T = (passive ? WHEN : IF)[K.on], w = (who === 'mend' && FRIEND[K.on]) || (typeof T[0] === 'function' ? T[0](K.n) : T[0]), odds = K.ch ? ` (${pc(K.ch)} chance)` : '';
   const list = joined, near = who === 'near' || who === 'mend' || nearFoe(K, passive), fell = ['kill', 'foefall'].includes(K.on);
   const what = near ? nearest(list(K.do.map(whatText)), fell) : list(K.do.map(who === 'area' ? each : whatText));
-  const s = `${w ? `${w}${odds}, ` : ''}${heals ? what.replace(/^it hits (\d+%) harder/, 'it heals $1 more') : what}${K.most ? ` (${TIMES[K.most] || `${K.most} times`} a ${K.round ? 'round' : 'battle'})` : ''}`;
+  const s = `${w ? `${w}${odds}, ` : K.ch ? `there is a ${pc(K.ch)} chance that ` : ''}${heals ? what.replace(/^it hits (\d+%) harder/, 'it heals $1 more') : what}${K.most ? ` (${TIMES[K.most] || `${K.most} times`} a ${K.round ? 'round' : 'battle'})` : ''}`;
   if (!passive) return `${s[0].toUpperCase()}${s.slice(1)}.`.replace('Infinity is off, Infinity comes', 'Infinity is off, it comes');
   return s;
 }

@@ -221,3 +221,60 @@ test('blocked emergency exit keeps the powered-down suit on its square',()=>{
   assert.equal(Math.max(Math.abs(u.x-x),Math.abs(u.z-z)),2);
   assert.ok(!u.insideFrame);
 });
+
+// (the owner: "When this class is maxed, Rudius will already start the battle inside of his mech armor.")
+import {guestTo} from '../js/rpg/guests.js';
+import {knownAbilities,restore} from '../js/rpg/character.js';
+import {ABILITIES} from '../js/data/abilities.js';
+import {CLASSES} from '../js/data/classes.js';
+const pilot=(zero)=>{
+  const c=spawnGreyrat({npcs:{},t:0}).traveler;guestTo(c,100);
+  Object.assign(c.classes,{gb_magical_engineer:15,ga_armor_pilot:10,gw_zero_pilot:zero});restore(c);
+  return c;
+};
+const fight=(c,o={})=>{
+  const u=unitFromChar(c,'ally',{uid:'r'});if(o.mp!=null)u.mp=o.mp;
+  const b=new Battle({grid:o.grid||flatGrid(),seed:7,allies:[u],enemies:[unitFromMonster('ogre','enemy',{lvl:60,uid:'e'})],inv:[]});
+  return {u,b,f:hull(b,u)};
+};
+test('MK Zero Pilot 5: he begins the battle inside his armor, and not a level sooner',()=>{
+  assert.deepEqual(CLASSES.gw_zero_pilot.grants[5].at(-1),'k_never_got_out');assert.equal(CLASSES.gw_zero_pilot.max,5);
+  assert.match(ABILITIES.k_never_got_out.desc,/begin every battle already inside your Magic Armor/);
+  const four=pilot(4);assert.ok(!knownAbilities(four).includes('k_never_got_out'));
+  let {u,b,f}=fight(four);assert.ok(!u.insideFrame&&f.alive,'one level short: it is parked beside him');
+  ({u,b,f}=fight(pilot(5)));
+  assert.ok(u.insideFrame&&f.occupied&&!f.alive);assert.equal(f.name,'MK Zero');assert.equal(f.hp,f.maxHp);
+  assert.equal(b.unitAt(u.x,u.z),u,'nothing stands in his way');assert.equal(b.units.filter(v=>v.pilot).length,1);
+  assert.ok(u.abilities.includes('frame_fire')&&u.abilities.includes('frame_exit'));assert.equal(u.mp,u.maxMp,'and it cost him nothing to climb in');
+  assert.equal(b.events.filter(e=>/already inside MK Zero/.test(e.text||'')).length,1);
+  const hp=u.hp;b.damage(u,50,'blunt',b.units.find(v=>v.uid==='e'));assert.equal(u.hp,hp);assert.ok(f.hp<f.maxHp);
+  const mp=u.mp;upkeep(b,u);assert.equal(u.mp,mp-Math.ceil(u.maxMp*.15),'it eats as much as ever');
+  b.cur=u;assert.ok(b.act(u,'frame_exit',u.x,u.z));assert.ok(!u.insideFrame&&f.alive&&(f.x!==u.x||f.z!==u.z));
+});
+test('already inside: the suit he chose to bring; with too little MP it waits beside him; no room beside him is no matter; a fight he comes into late',()=>{
+  const two=pilot(5);two.frame='two';assert.equal(fight(two).f.name,'MK II');assert.ok(fight(two).u.insideFrame);
+  const dry=fight(pilot(5),{mp:99});assert.ok(!dry.u.insideFrame&&dry.f.alive);
+  const g=flatGrid(9,1);g.blocked.fill(1);for(const x of [1,7])g.blocked[x]=0;
+  const u=unitFromChar(pilot(5),'ally',{uid:'r'}),e=unitFromMonster('ogre','enemy',{lvl:60,uid:'e'});
+  const tight=new Battle({grid:g,seed:7,allies:[u],enemies:[e],inv:[]});assert.ok(u.insideFrame,'no cell to park it in, and none wanted');assert.ok(hull(tight,u));
+  const late=unitFromChar(pilot(5),'ally',{uid:'late'});late.at=0;late.hint={x:0,z:5};
+  const b=new Battle({grid:flatGrid(),seed:7,allies:[unitFromMonster('wolf','ally',{uid:'w'})],enemies:[unitFromMonster('ogre','enemy',{uid:'e'})],coming:[late],inv:[]});
+  for(let i=0;i<4&&!b.units.includes(late);i++)b.runAI(b.next());
+  assert.ok(late.insideFrame&&hull(b,late).occupied);assert.ok(b.events.some(x=>/already inside/.test(x.text||'')));
+});
+test('a friend who joins a fight brings what fights beside them: Rudeus in his armor, Sukuna and Mahoraga, Trap Trick and her cat; both sides agree',async()=>{
+  const {buildSorcerer}=await import('../js/sim/jujutsu.js'),{buildTrapTrick}=await import('../js/sim/traptrick.js');
+  const s=buildSorcerer('sukuna');guestTo(s,100);Object.assign(s.classes,{gb_ten_shadows:15,ga_mahoraga:10});restore(s);
+  const t=buildTrapTrick(70);guestTo(t,100);restore(t);
+  const {b}=setup();b.coop={players:[]};b.invs={};b.units=b.units.filter(x=>x.side==='enemy');
+  const v={busy:false,play:async()=>{},renderUI(){}},net=Object.assign(Object.create(CoopBattle.prototype),{C:{meKey:'p'},g:{battleView:v}});
+  const copy=net.unpack(JSON.parse(JSON.stringify(net.pack(b))));copy.coop=structuredClone(b.coop);
+  const refs={'p~r':pilot(5),'p~s':s,'p~t':t},units=Object.entries(refs).map(([uid,c])=>unitFromChar(c,'ally',{uid}));
+  for(const w of [b,copy]){
+    v.b=w;
+    net.applyJoin(w,JSON.parse(JSON.stringify({key:'p',units:units.map(packUnit),chars:refs,bag:[]})));
+    assert.ok(w.units.find(x=>x.uid==='p~r').insideFrame);assert.ok(w.units.some(x=>x.mid==='jj_general'&&x.summoner==='p~s'&&x.alive),'Mahoraga');
+    assert.ok(knownAbilities(t).includes('the_black_cat'));assert.ok(w.units.some(x=>x.mid==='tt_cat'),'the cat');
+  }
+  assert.equal(battleHash(copy),battleHash(b));
+});

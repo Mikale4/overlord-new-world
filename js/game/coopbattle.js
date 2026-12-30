@@ -21,7 +21,7 @@
 // fight goes on for the rest. Afterwards each game pays its own player: full XP for every kill (no split), the coin
 // split evenly between the players, the items dealt out in turn.
 import { invRemove, freshen } from '../rpg/character.js';
-import { deploy } from '../rpg/frames.js';
+import { deploy, tellInside } from '../rpg/frames.js';
 import { Battle, unitFromChar, makeNeutral } from '../rpg/combat.js';
 import { esc } from '../ui/dom.js';
 import { ITEMS } from '../data/items.js';
@@ -648,8 +648,10 @@ export class CoopBattle {
       u.x = best[0]; u.z = best[1]; u.ct = 0;
       b.add(u);
       const frame=deploy(b,u,makeNeutral);
-      if(frame) b.emit({type:'arrive',uid:frame.uid,unit:frame,from:{x:frame.x,z:frame.z}});
+      if(frame&&!frame.occupied) b.emit({type:'arrive',uid:frame.uid,unit:frame,from:{x:frame.x,z:frame.z}});
       b.emit({ type: 'arrive', uid: u.uid, unit: u, from: { x: h.x, z: h.z }, text: `${u.name} joins the fight!` });
+      if (frame?.occupied) tellInside(b, u); // Rudeus, already in his armor (rpg/frames.js)
+      b.catArrives(u); b.generalStands(u); // whoever fights beside them comes too (her cat, his dragon, Mahoraga), as in combat.js
     }
     const v = this.view, wasBusy = v.busy;
     // Do not start the next command while the arriving units are animating.

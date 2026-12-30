@@ -30,11 +30,12 @@ function places(g) {
   return out;
 }
 // wheel: Sukuna has tamed Mahoraga, and the wheel stands behind him
-export function jujutsu(root,id,Grid,cached,cell,wheel=false) {
+// grown: how much bigger than usual (Mahoraga, Taller Than the Gatehouse: rpg/general.js)
+export function jujutsu(root,id,Grid,cached,cell,wheel=false,grown=1) {
   const uniform=id==='gojo', duel=id==='gojo_shinjuku', gojo=uniform||duel;
   const cloak=id==='sukuna', fight=id==='sukuna_battle', robe=cloak||fight, king=id==='sukuna_heian', spirit=id==='jj_general'||id==='jj_agito';
   const skin=king?0xe4b797:gojo?0xffdcca:0xf1cdb3;
-  const scale=id==='jj_general'?1.55:spirit?1.36:king?1.24:gojo?1.1:1.02;
+  const scale=id==='jj_general'?1.55*grown:spirit?1.36:king?1.24:gojo?1.1:1.02;
   const u=root.userData,R=u.rig;
   R.body.scale.setScalar(scale); R.scale=scale;
   const own=(joint,key,draw)=>{

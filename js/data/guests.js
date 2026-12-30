@@ -74,7 +74,7 @@ export const GUEST_ROWS = {
         adv: {
           armor_pilot: { n: 'Magic Armor Pilot', s: [7, 7, 2, 0.4], g: { int: 0.95, wis: 0.2, con: 0.35 }, cast: ['arcane'], was: ['mk_pilot'], d: 'He is not a strong man. So he built one, and he sits in the chest.',
             gives: { 1: ['mk_rank_1'], 3: ['mk_rank_6'], 5: ['mk_rank_11'], 7: ['mk_rank_16'], 9: ['mk_rank_21'] },
-            wake: { zero_pilot: { n: 'MK Zero Pilot', s: [10, 9, 3, 0.5], g: { int: 1, con: 0.55 }, cast: ['arcane'], minTier: 5, gives: { 1: ['mk_rank_31'], 3: ['mk_rank_26'] }, d: 'The first one he drew, and the last one he dared to build. It eats mana like a furnace, and it does not lose.' } } },
+            wake: { zero_pilot: { n: 'MK Zero Pilot', s: [10, 9, 3, 0.5], g: { int: 1, con: 0.55 }, cast: ['arcane'], minTier: 5, gives: { 1: ['mk_rank_31'], 3: ['mk_rank_26'], 5: ['k_never_got_out'] }, d: 'The first one he drew, and the last one he dared to build. It eats mana like a furnace, and it does not lose.' } } },
           stone_gunner: { n: 'Stone Gunner', s: [5, 6, 1, 0.35], g: { int: 0.55, dex: 0.3 }, cast: ['arcane'], d: 'He sets it down, winds it up, and goes and stands behind something.',
             wake: { arsenal: { n: 'One-Man Arsenal', s: [6, 9, 2, 0.4], g: { int: 0.8, dex: 0.4 }, cast: ['arcane'], minTier: 5, d: 'There is only one of him. That has not been the difficulty for some time.' } } },
           figurine_carver: { n: 'Figurine Carver', s: [5, 6, 1, 0.3], g: { int: 0.5, dex: 0.2, cha: 0.2 }, cast: ['arcane'], d: 'He carves them for a hobby. They stand on the shelf by day. By night they stand somewhere else.',

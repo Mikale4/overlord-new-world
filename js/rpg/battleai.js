@@ -25,6 +25,7 @@ import { traitN, stackChance, encoreCut } from './traits.js';
 import { BREAKS } from '../data/spiritualist.js';
 import { domainOf } from './clash.js';
 import { INF_SAY } from '../data/infinity.js';
+import { fartherBy } from '../data/reach.js';
 
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -354,6 +355,7 @@ export const BattleAI = {
   landChance(src, t, ch, sid, ab) {
     if (ab?.below && t.lvl >= ab.below && this.hostile(src, t)) return 0; // Command Mantra: too strong to be ordered
     if (this.has(t, 'wideawake') && (sid === 'stun' || sid === 'sleep' || sid === 'frozen')) return 0;
+    if (this.genHad(t, sid)) return 0; // (rpg/general.js)
     if ((this.infOut && this.infFar(src, t, ab)) || (t.inf && this.hostile(src, t) && this.infShuts(src, t, ab))) return 0; // (it would never get there, or come straight back: rpg/infinity.js)
     return clamp(this.landOdds(src, t, ch, sid, ab), 0, 1) * (this.tkDom && TURNED[sid] && this.hostile(src, t) && this.tkDomOwn(t) ? 0.35 : 1); // (Trap Trick in her Wonderland: half of them turn to her good, which costs something besides)
   },
@@ -846,7 +848,7 @@ export const BattleAI = {
     // Blow, once a battle, all of that in one.
     if (physical && this.saviorIn(u, ab, id === 'attack_off' ? 'off' : 'main')) e *= ab.saviorLast ? saviorLastMul(u.ref) : saviorMul(u.ref);
     if (u.s.art?.echo && id !== 'attack' && id !== 'attack_off') e *= 1 + 0.5 * u.s.art.echo; // (rpg/arts.js arEcho)
-    if (t.s.art || this.anyCover) e *= this.arTaken(t, u, {}); // what it shrugs off, and what its friends take for it
+    if (t.s.art || this.anyCover || this.anyShare) e *= this.arTaken(t, u, {}, c.dtype === 'true' ? null : c.dtype); // what it shrugs off, and what its friends take for it
     const strike = e;
     // what burns or bites with every blow that lands (combat.js resolveOn): Flame Blade, an enchanted weapon's added harm
     let rider = 0;
@@ -1470,7 +1472,7 @@ export const BattleAI = {
     const men = this.units.filter((v) => v.alive && v.side === 'ally' && !v.controlled && v.line), foes = this.foesOf(u);
     // how far each of them can strike from where it stands: its move, then its longest blow (a lash along a line
     // reaches past its first cell)
-    const reach = (f) => this.moveRange(f) + Math.max(1, ...f.abilities.map((id) => { const ab = ABILITIES[id]; if (!ab || ab.target === 'self') return 1; return (ab.range === 'weapon' ? f.s.range : ab.range ?? 1) + (ab.line ? ab.line - 1 : 0); }));
+    const reach = (f) => this.moveRange(f) + Math.max(1, ...f.abilities.map((id) => { const ab = ABILITIES[id]; if (!ab || ab.target === 'self') return 1; return (ab.range === 'weapon' ? f.s.range : (ab.range ?? 1) + fartherBy(ab, f.s)) + (ab.line ? ab.line - 1 : 0); }));
     const margin = (x, z) => (foes.length ? Math.min(...foes.map((f) => cheb(x, z, f.x, f.z) - reach(f))) : 99); // > 0: out of their reach next turn
     const pressed = margin(u.x, u.z) <= 1;
     let best = null, bs = Infinity;

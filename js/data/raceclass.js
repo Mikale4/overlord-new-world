@@ -11,6 +11,7 @@
 //     the family. Advanced classes share their family's feature.
 // Pure data: abilities.js turns RACE_CLASS into passive abilities, character.js grants them.
 
+import { reachText } from './reach.js';
 import { FALLEN_PRAYERS } from './spiritualist.js';
 import { TREE } from './tree.js';
 import { OVERHAUL } from './overhaul.js';
@@ -457,7 +458,7 @@ export function modsText(m, TRAITS = {}) {
   add('mpPct', (v) => `max MP ${sgn(pct(v))}%`);
   add('hpPct', (v) => `max HP ${sgn(pct(v))}%`);
   add('move', (v) => `move ${sgn(v)}`);
-  add('range', (v) => `range ${sgn(v)}`);
+  add('range', (v) => reachText(v, true));
   add('regen', (v) => `regenerate ${pct(v)}% of max HP each turn in battle`);
   add('counter', (v) => `${pct(v)}% chance to strike back at anyone who attacks you within reach of your weapon, hit or dodged`);
   add('fort', (v) => `Fortitude ${sgn(v)}`);

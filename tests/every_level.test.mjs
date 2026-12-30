@@ -18,7 +18,7 @@ const odd = (max) => Array.from({ length: Math.ceil(max / 2) }, (_, i) => i * 2 
 
 test('every class teaches something at every other level, and only there', () => {
   assert.deepEqual(KIT_ERRORS, []); assert.deepEqual(unwritten(), []);
-  for (const id of [...Object.keys(TREE_CLASSES), ...Object.keys(OLD_LINES)]) assert.deepEqual(levels(id), odd(CLASSES[id].max), CLASSES[id].name);
+  for (const id of [...Object.keys(TREE_CLASSES), ...Object.keys(OLD_LINES)]) assert.deepEqual(levels(id), id === 'ga_mahoraga' ? [...odd(10), 10] : odd(CLASSES[id].max), CLASSES[id].name); // (the owner's: with that class full, Mahoraga is on the field when the battle begins)
   // and so does whatever anyone of any race can begin with, or grow into from it
   const open = new Set();
   for (const race of Object.keys(RACES)) {
@@ -33,7 +33,8 @@ test('every class teaches something at every other level, and only there', () =>
 
 test('three to choose from at each of them, his and hers', () => {
   for (const [id, C] of Object.entries(TREE_CLASSES)) for (const sex of ['m', 'f']) {
-    assert.equal(Object.keys(OPTIONS[id][sex]).length, SLOTS_AT[C.tree.step].length, id);
+    const own = id === 'ga_mahoraga' ? 5 : 0; // (the owner's: at each of its five levels, a second choice, for Mahoraga himself)
+    assert.equal(Object.keys(OPTIONS[id][sex]).length, SLOTS_AT[C.tree.step].length + own, id);
     for (const [s, ids] of Object.entries(OPTIONS[id][sex])) { assert.equal(new Set(ids).size, 3, `${id} ${s}`); for (const x of ids) assert.ok(ABILITIES[x]?.desc, `${id} ${s} ${x}`); }
   }
   for (const [id, rows] of Object.entries(OLD_LINES)) for (const r of rows) assert.deepEqual(poolFor('orc', id, oldIds(r)[0], ABILITIES).slice(0, 3), oldIds(r), id);

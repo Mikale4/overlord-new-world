@@ -4,6 +4,7 @@ import {greyratLook} from '../data/greyrat.js';
 import { CLASSES, ARMOR_RANK, TEMPEST } from '../data/classes.js';
 import { RACES } from '../data/races.js';
 import { ABILITIES, SPELL_TIER_CASTER_LEVEL } from '../data/abilities.js';
+import { WEAPON_ONLY } from '../data/reach.js';
 import { FAMILY, RACE_CLASS, RACE_ENERGY, ENERGY, rcId, KINDS, MONSTER_KIND } from '../data/raceclass.js';
 import { TRAITS, charTraits, traitCounts } from './traits.js';
 import { CALLING_OF_FAMILY, FORM_OF, GUN_FORM_OF } from '../data/callings.js';
@@ -486,6 +487,7 @@ export function passiveStates(c, k, without) {
     const mods = { ...m };
     if (m.unarmoredDef) mods.def = (mods.def || 0) + Math.max(0, mod(A.dex)) + (OVERHAUL && hasTree(c) ? Math.floor(lineLevels(c, 'jb_martial') / 2) : Math.floor(L / 3)); // (under the class tree, by the levels in that job's own line)
     // trained footwork and timing, not magic
+    if (m.range && ab.kit && !WEAPON_ONLY.has(m.when)) mods.farther = m.range; // (data/reach.js)
     return { id, name: ab.name, active: !why, why, when: m.when ? PASSIVE_WHEN[m.when]?.text : null, mods };
   });
 }
@@ -614,7 +616,9 @@ export function derived(c, ctx = {}) {
   const critMult = (W.critMult || 1.5) + (race.critDmg || 0) + P('critDmg');
   const move = 4 + (race.move || 0) + P('move') - (over >= 2 ? 1 : 0);
   const speed = 10 + mod(A.dex) * 1.5 + L * 0.3 + P('speed');
-  const range = (W.range || 1) + (W.ranged ? P('range') : 0);
+  // how much farther the passives of the class tree make them reach (data/reach.js): with skills, spells, and a weapon that reaches past 1 cell
+  const farther = P('farther');
+  const range = (W.range || 1) + (W.ranged ? P('range') : W.range > 1 ? farther : 0);
   const resist = { ...(race.resist || {}) };
   // A ward softens what hurts you; it never turns what heals you into harm (negative energy mends the undead, and a
   // Shaman's Spirit Ward or a Necroplasmic Mantle on a Death Knight must not take that away).
@@ -656,7 +660,7 @@ export function derived(c, ctx = {}) {
       acc: acc - (W.acc || 0) + (OW.acc || 0) + (prof ? 0 : 15) - (oProf ? 0 : 15) - (master ? 0 : 10),
       atkFlat: (oStat + bab * 0.5 + P('atkFlat')) * (master ? 1 : 0.5),
       crit: crit - (W.crit || 0) + (OW.crit || 0), critMult: (OW.critMult || 1.5) + (race.critDmg || 0),
-      range: (OW.range || 1) + (OW.ranged ? P('range') : 0), ranged: !!OW.ranged, both: !!OW.both, gun: !!OW.gun, shot: OW.shot || null, pierce: OW.pierce || 0,
+      range: (OW.range || 1) + (OW.ranged ? P('range') : OW.range > 1 ? farther : 0), ranged: !!OW.ranged, both: !!OW.both, gun: !!OW.gun, shot: OW.shot || null, pierce: OW.pierce || 0,
       extra: offW.extra || null, onHit: offW.onHit || null, onHits: AF.onHitsOf(offW), prof: oProf, master,
       train: trainFor(OW.sword && swordMind(c) ? ['int'] : OW.stat ? (oHands ? [oHands] : OW.stat) : OW.ranged ? ['dex'] : OW.finesse ? [strDex] : ['str']),
       saviorK: offW.savior ? saviorMul(c) : 1, // World Savior in the off hand: what it has grown to (hitDamage)
@@ -666,7 +670,7 @@ export function derived(c, ctx = {}) {
   const train = { hit: trainFor(hitAttrs), matk: trainFor(['int']), natk: trainFor(['wis']), heal: trainFor(['wis']), pres: trainFor(['cha']), worship: trainFor(['wis', 'cha']), tatk: trainFor(['int', 'dex']) };
   return {
     train, pts, hitAttrs, L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8) + slipMove, slipMove, speed,
-    weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, both: !!W.both, gun: !!W.gun, shot: W.shot || null, heft: W.heft || null, pierce: W.pierce || 0, // (shot: how a gun fires, data/guns.js; heft: what a two-handed weapon does besides, data/twohands.js)
+    weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, farther, minRange: W.minRange || 0, ranged: !!W.ranged, both: !!W.both, gun: !!W.gun, shot: W.shot || null, heft: W.heft || null, pierce: W.pierce || 0, // (shot: how a gun fires, data/guns.js; heft: what a two-handed weapon does besides, data/twohands.js)
     atkFlat, atkPct, matk, natk, heal, patk, pres, worship, tatk, wor, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
     dmgTypePct, bane, traits, traitN, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), immortal: P('immortal') > 0 ? 1 : 0, avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null, onHits: AF.onHitsOf(w), brew: w.brewFx || null,
     ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
@@ -691,7 +695,7 @@ export function offHit(d, grown = false) {
 // The stats the character sheet lists, with how to show a change in each.
 export const SHEET_STATS = [
   ['maxHp', 'Max HP'], ['maxMp', 'Max MP'], ['maxSp', 'Max SP'], ['def', 'Defence'], ['mdef', 'Magic defence'], ['acc', 'Accuracy'], ['eva', 'Evasion'],
-  ['crit', 'Critical chance', '%'], ['move', 'Move'], ['range', 'Range'], ['hit', 'Damage per hit'], ['matk', 'Spell power'], ['natk', 'Nature power'], ['heal', 'Healing power'],
+  ['crit', 'Critical chance', '%'], ['move', 'Move'], ['range', 'Weapon range'], ['farther', 'Reach of attack skills and spells'], ['hit', 'Damage per hit'], ['matk', 'Spell power'], ['natk', 'Nature power'], ['heal', 'Healing power'],
   ['pres', 'Presence'], ['worship', 'Worship power'], ['tatk', 'Trick power'], ['fort', 'Fortitude'], ['regen', 'Regeneration', '% HP/turn', 100], ['mpRegen', 'MP regeneration', '% MP/turn', 100], ['counter', 'Counter chance', '%', 100], ['killHeal', 'Heal on kill', '% HP', 100],
   ['drain', 'Life drain', '%', 100], ['castFail', 'Spell failure in armour', '%', 100],
 ];

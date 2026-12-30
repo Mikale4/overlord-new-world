@@ -30,6 +30,7 @@ import { beguiled, HOLDER } from './kitlang.js';
 import { readPaws, pawText, PAW_LINES, PAW_OWN } from './paws.js';
 import { GUEST_SKILLS } from './guests.js';
 import { HELLSING_ABILITIES, HELLSING_STATUS_NAMES, HELLSING_STATUS_HELP } from './hellsing.js';
+import { atReach } from './reach.js';
 import { TRICK_ABILITIES, TRICK_STATUS_NAMES, TRICK_STATUS_HELP, longThrows } from './trick.js';
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
@@ -52,7 +53,7 @@ export const ABILITIES = {
   // mods.when: a condition the passive needs (see character.js PASSIVE_WHEN); the character sheet shows when it is off and why.
   combat_training: { name: 'Combat Training', kind: 'passive', school: 'martial', mods: { def: 2, acc: 5 }, desc: 'Years of drill with arms and armour: +2 Defence and +5 Accuracy.' },
   brawn: { name: 'Brawn', kind: 'passive', school: 'martial', mods: { atkFlat: 2, hpPct: 0.1 }, desc: 'Every weapon hit deals +2 damage (before the skill\'s damage %), and +10% maximum HP.' },
-  keen_eye: { name: 'Keen Eye', kind: 'passive', school: 'martial', mods: { when: 'ranged', range: 1, acc: 8 }, desc: 'While you hold a bow (or any ranged weapon): +1 range and +8 Accuracy.' },
+  keen_eye: { name: 'Keen Eye', kind: 'passive', school: 'martial', mods: { when: 'ranged', range: 1, acc: 8 }, desc: 'While you hold a bow (or any ranged weapon), it reaches 1 cell farther and you have +8 Accuracy.' },
   nimble: { name: 'Nimble', kind: 'passive', school: 'martial', mods: { when: 'light', eva: 8, crit: 5 }, desc: 'While you wear light armour or none: +8 Evasion and +5% critical-hit chance.' },
   // Fighting with a weapon in each hand (this game's rules): the off hand holds a second one-handed weapon instead of a
   // shield, and each plain Attack follows up with it. Only these two passives allow a weapon in the off hand.
@@ -60,7 +61,7 @@ export const ABILITIES = {
   two_weapon_mastery: { name: 'Two-Weapon Mastery', kind: 'passive', school: 'martial', mods: { twoWeapon: 2 }, desc: 'Your off-hand blow lands as surely as the first: no Accuracy penalty, and your full damage bonus.' },
   // weapon arts for the weapon kinds a class is known by (this game's own): a Ninja's throwing steel, an Assassin's knife,
   // a Beast Tamer's whip. Each works only with that weapon in hand (character.js PASSIVE_WHEN).
-  shuriken_arts: { name: 'Shuriken Arts', kind: 'passive', school: 'martial', mods: { when: 'thrown', range: 1, acc: 8, crit: 8 }, desc: 'While you hold a shuriken or kunai: +1 range, +8 Accuracy and +8% critical-hit chance.' },
+  shuriken_arts: { name: 'Shuriken Arts', kind: 'passive', school: 'martial', mods: { when: 'thrown', range: 1, acc: 8, crit: 8 }, desc: 'While you hold a shuriken or kunai, it reaches 1 cell farther and you have +8 Accuracy and +8% critical-hit chance.' },
   knife_work: { name: 'Knife Work', kind: 'passive', school: 'martial', mods: { when: 'knife', crit: 10, acc: 5 }, desc: 'While you hold a dagger or kunai: +10% critical-hit chance and +5 Accuracy.' },
   whip_crack: { name: 'Whip Crack', kind: 'passive', school: 'martial', mods: { when: 'whip', acc: 8, crit: 6, eva: 3 }, desc: 'While you hold a whip: +8 Accuracy, +6% critical-hit chance and +3 Evasion (the lash keeps a foe at its length).' },
   // the other two rolls of each (data/rolls.js POOLS): whichever a level deals, it works with the same weapon
@@ -606,7 +607,7 @@ export function numbersFor(A, s) {
   if (!s) return null;
   const top = POWERS.reduce((a, b) => ((s[b[0]] || 0) > (s[a[0]] || 0) ? b : a)), at = s.weapon?.weapon?.stat;
   const grows = GROWS[top[0]] || (at?.length ? `it grows with ${at.map((k) => ATTR_WORD[k]).join(' or ')}, for the weapon you hold` : s.weapon ? 'it grows with what your weapon asks for' : 'it grows as you level up');
-  const N = { best: [top[1], s[top[0]] || 0, grows] }, name = powerName(A), key = { Trick: 'tatk', Healing: 'heal', Nature: 'natk', Presence: 'pres', Spell: 'matk' }[name];
+  const N = { s: { farther: s.farther || 0 }, best: [top[1], s[top[0]] || 0, grows] }, name = powerName(A), key = { Trick: 'tatk', Healing: 'heal', Nature: 'natk', Presence: 'pres', Spell: 'matk' }[name];
   if (worksWithBest(A)) N.power = N.best;
   else if (key && A.power && (A.stat || A.kind === 'heal')) N.power = [name === 'Presence' ? name : `${name} power`, Math.max(0, s[key] ?? s.matk ?? 0)];
   if (s.dmg) { const k = 1 + (s.atkPct || 0), f = s.atkFlat || 0; N.hit = [(s.dmg[0] + f) * k, (s.dmg[1] + f) * k]; }
@@ -648,7 +649,7 @@ function statusTxt(sid, val) {
 // The hard numbers behind a skill, generated from its data so they can never disagree with the rules:
 // cost, cooldown, reach, area, damage or healing formula, statuses with chance and duration, ground effects.
 export function abilityFacts(id, s = null, hold = 0) {
-  const A = ABILITIES[id];
+  const A = s?.farther && ABILITIES[id] ? atReach(ABILITIES[id], s) : ABILITIES[id];
   if (!A) return [];
   if (A.kind === 'passive') return [A.mods?.when === 'worship' ? 'Passive · only while you pray or chant' : A.mods?.when ? 'Passive · only while its condition holds' : 'Passive · always on'];
   if (A.worship) return worshipFacts(A);

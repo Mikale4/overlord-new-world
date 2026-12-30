@@ -64,7 +64,7 @@ export function defineGear(add, W) {
   add('archer_bracers', { name: 'Archer\'s Bracers', type: 'hands', slot: 'hands', def: 1, acc: 6, value: 500, weight: 0, lvl: 5, rarity: 'fine',
     desc: 'Stiff leather bracers and a shooting glove. +6 accuracy.' });
   add('ranger_cloak', { name: 'Ranger\'s Cloak', type: 'cloak', slot: 'cloak', def: 1, eva: 4, mods: { range: 1 }, value: 1200, weight: 0, lvl: 8, rarity: 'fine',
-    desc: 'Mottled green and brown, with a hood to keep rain off the bowstring. +4 Evasion and +1 range with bows, crossbows and guns.' });
+    desc: 'Mottled green and brown, with a hood to keep rain off the bowstring. +4 Evasion, and bows, crossbows and guns reach 1 cell farther.' });
   add('snakestone', { name: 'Snake-stone Amulet', type: 'acc', slot: 'acc', mods: { immune: ['poison'] }, value: 700, weight: 0, lvl: 4, rarity: 'fine',
     desc: 'A black stone said to come from a serpent\'s head, bound in silver wire. It draws venom out: immune to poison.' });
   add('boots_striding', { name: 'Boots of Striding', type: 'feet', slot: 'feet', def: 1, mods: { move: 1 }, value: 2400, weight: 1, lvl: 9, rarity: 'fine',

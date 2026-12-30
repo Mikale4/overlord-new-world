@@ -2191,7 +2191,7 @@ function tempestGel() {
 }
 
 export function presetModel(name, o = {}) {
-  if (['gojo','gojo_shinjuku','sukuna','sukuna_battle','sukuna_heian','jj_general','jj_agito'].includes(name)) return jujutsu(classicHumanoid({race:'human',sex:'m',armor:'cloth',weapon:'none'}),name,Grid,cached,S/4,!!o.wheel);
+  if (['gojo','gojo_shinjuku','sukuna','sukuna_battle','sukuna_heian','jj_general','jj_agito'].includes(name)) return jujutsu(classicHumanoid({race:'human',sex:'m',armor:'cloth',weapon:'none'}),name,Grid,cached,S/4,!!o.wheel,name==='jj_general'?o.look?.scale||1:1);
   // Hellsing (render/hellsing.js): o.weapon, metal, sig, pair, offWeapon … what he has in his hands
   if (name === 'hellsing') return hellsing(classicHumanoid({ race: 'human', sex: 'm', armor: 'cloth', weapon: 'none' }), PRESETS.hellsing, o.weapon ? o : { ...o, ...HELLSING_ARMS }, Grid, cached, S / 4, heldMesh);
   if (['hekkeran','imina','roberdyck','arche'].includes(name)) {

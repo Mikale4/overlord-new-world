@@ -158,7 +158,7 @@ Too Quick to Name|P run%7 move+1 start>eva_up:3|The book has a blank page for he
 Queen of Tooth and Wing|P atk%14 pack%6 killheal%14|Even the owls stand up
 A Whole Forest Jumps on You|m x.5 *9 bleed.4:3 blind.3:2|You were ready for the cat
 Dragon, Very Briefly|m x2.4 a2 self fire need:none burn.6:3|She can only hold it for a heartbeat. It is a big heartbeat
-Wild Hunt's Darling|b haste:3 atk_up:4:.4 @regen:3 kill>keep2|They all come out to run with her, and nobody remembers what it was they were chasing
+Wild Hunt's Darling|b haste:3 atk_up:4:.4 @regen:3 crowd>keep2|They all come out to run with her, and nobody remembers what it was they were chasing
 Fur, Feather, Scale|b haste:2 then>ward_slash:3,ward_fire:3,ward_cold:3|She was not going to decide
 Off the Rafters|m x2.6 behind need:none bleed>x1.4 kill>hidden:1|You had looked up. That was a cat
 Owl's Opinion|d a2 r8 mark.9:3 night>stretch2|She turned her head all the way round to give it

@@ -7,6 +7,7 @@ import { ABILITIES } from '../data/abilities.js';
 import { clamp } from '../core/math.js';
 import { purse } from './character.js';
 import { ADAPT_MOST } from '../data/linegifts.js';
+import { GENERAL } from '../data/general.js';
 
 const near = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
 const HOLD = new Set(['stun', 'sleep', 'charm', 'fear', 'frozen']); // never made to last longer
@@ -89,6 +90,7 @@ export const Arts = {
     add(this.arFriends(u, 'inspire', 3), 'Inspired');
     if (ab.perIll) add(ab.perIll * this.arIlls(t), 'Debuffs');
     if (ab.gathers) add(this.infStored(u, ab), 'What Infinity has stopped'); // (rpg/infinity.js)
+    if (A && u.mid === GENERAL.id) this.genMult(u, t, A, add); // (rpg/general.js)
     if (u.knNext || ab.kn) this.knMult(u, t, ab, add); // (rpg/knacks.js)
     return { m, notes };
   },
@@ -97,7 +99,8 @@ export const Arts = {
     let k = 1;
     const A = t.s?.art;
     if (A?.dmgRed) k *= 1 - A.dmgRed;
-    if (A?.adapt && dtype && t.learnt?.[dtype]) k *= 1 - A.adapt * Math.min(A.adaptMost || ADAPT_MOST, t.learnt[dtype]);
+    if (A?.adapt && dtype) k *= 1 - this.genUsed(t, dtype); // (rpg/general.js)
+    if (this.anyShare && dtype) k *= 1 - this.genShared(t, dtype); // (what his Mahoraga is used to)
     if (A?.hardy) k *= 1 - A.hardy * (1 - t.hp / t.maxHp);
     if (!o.dot && !o.env) k *= 1 - this.arFriends(t, 'cover', 2);
     return k;
@@ -105,8 +108,8 @@ export const Arts = {
   // Hurt (damage): a Survivor learns the kind of harm it was; an old enemy's wound will not close (data/linegifts.js)
   arHurt(t, src, dtype, o) {
     if (t.s?.art?.adapt && t.alive && dtype !== 'true') {
-      const L = (t.learnt ||= {}), n = L[dtype] || 0, most = t.s.art.adaptMost || ADAPT_MOST;
-      if (n < most) { L[dtype] = n + 1; if (!n || n + 1 === most) this.emit({ type: 'text', uid: t.uid, text: `${t.name} is getting used to ${HARM[dtype] || dtype}: ${Math.round(t.s.art.adapt * (n + 1) * 100)}% less of it from now on.` }); }
+      const L = (t.learnt ||= {}), had = t.s.art.genAhead || 0, n = L[dtype] ?? had, most = t.s.art.adaptMost || ADAPT_MOST;
+      if (n < most) { L[dtype] = n + 1; this.genTurned(t); if (n === had || n + 1 === most) this.emit({ type: 'text', uid: t.uid, text: `${t.name} is getting used to ${HARM[dtype] || dtype}: ${Math.round(t.s.art.adapt * (n + 1) * 100)}% less of it from now on.` }); }
     }
     const F = src?.s?.art?.feud;
     if (F && t.alive && !o.dot && !o.env && Object.keys(F).some((k) => kindred(t, k))) {
@@ -200,7 +203,7 @@ export const Arts = {
   // Dragged toward u, cell by cell, as far as the ground allows (a boss stays where it is)
   arPull(u, t, n) {
     if (this.infKeeps(u, t)) return; // (rpg/infinity.js)
-    if (t.boss || t.prop || this.uqHas(t, 'dwarf')) { this.emit({ type: 'text', text: `${t.name} does not move.` }); return; }
+    if (t.boss || t.prop || t.s?.art?.genFirm || this.uqHas(t, 'dwarf')) { this.emit({ type: 'text', text: `${t.name} does not move.` }); return; }
     const path = [[t.x, t.z]];
     let x = t.x, z = t.z;
     for (let i = 0; i < n; i++) {

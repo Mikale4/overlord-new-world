@@ -24,7 +24,7 @@ test('every class of the tree is written: three different options at every slot,
   assert.equal(Object.keys(TREE_CLASSES).length, 390); // Includes 10 personal classes per jujutsu guest.
   for (const [cls, by] of Object.entries(OPTIONS)) for (const sex of ['m', 'f']) {
     const all = Object.values(by[sex]);
-    assert.equal(all.length, SLOTS_AT[TREE_CLASSES[cls].tree.step].length, cls);
+    assert.equal(all.length, SLOTS_AT[TREE_CLASSES[cls].tree.step].length + (cls === 'ga_mahoraga' ? 5 : 0), cls); // (five more there, for Mahoraga himself)
     for (const ids of all) { assert.equal(new Set(ids).size, 3, cls); for (const id of ids) assert.ok(ABILITIES[id]?.name && ABILITIES[id].desc, `${cls}: ${id}`); }
     assert.equal(new Set(all.flat()).size, all.length * 3, `${cls}: nothing offered twice`);
   }

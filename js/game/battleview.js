@@ -42,6 +42,7 @@ import { ClashView } from './clashview.js';
 import { domainOf, domainName, clashPct, WAY_NAMES, TELL, STAND_ODDS } from '../rpg/clash.js';
 import { SIGNS } from '../data/domains.js';
 import { easyShare } from '../sim/jujutsu.js';
+import { atReach } from '../data/reach.js';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const CAT_SHORT = { attack: 'Attacks', heal: 'Healing', support: 'Support', control: 'Hexes', summon: 'Summons', utility: 'Utility' };
@@ -861,6 +862,8 @@ export class BattleView {
     this.inspect = t;
     const traits = [...(t.traits || [])].map((k) => TRAITS[k]).filter(Boolean), inf = t.statuses.find((s) => s.id === 'infinity' || s.id === 'infdown');
     if (inf) traits.unshift({ name: STATUS_NAMES[inf.id], desc: STATUS_HELP[inf.id].replace(/^./, (x) => x.toUpperCase()) + '.' + (inf.id === 'infdown' && t.inf?.burnt ? ` It is back in round ${t.inf.burnt + 1}.` : '') }); // (what matters most about him)
+    const used = t.mid === 'jj_general' && this.b.genKnows(t);
+    if (used?.length) traits.unshift({ name: 'Used to', desc: `${used.map(([k, v]) => `${k} (${Math.round(v * 100)}% less)`).join(', ')}.` }); // (what his wheel has turned for: rpg/general.js)
     const held = t.statuses.find((s) => s.card);
     if (held) traits.unshift({ name: stName(held), desc: HELD_SAYS[/♥/.test(held.card) ? 'H' : /♦/.test(held.card) ? 'D' : /♣/.test(held.card) ? 'C' : held.card === 'Joker' ? 'J' : 'S'] + ' They get another card at the start of their next turn.' });
     this.showFc(`<div class="fc-head">${icon(unitIcon(t))} ${esc(t.name)} <small>Lv ${t.lvl}</small></div>
@@ -1447,6 +1450,7 @@ export class BattleView {
     return 'channel';
   }
   async spellAct(e, u, m, tm, tp, ab, out) {
+    ab = atReach(ab, u?.s); // (as far as it goes for them: data/reach.js)
     if (this.spec.on()) return this.spec.magic(e, u, m, tm, tp, ab, out);
     const col = ab.worship ? (ab.kind === 'heal' ? 0xfff0b0 : ELEM[ab.dtype] || (ab.worship === 'chant' ? ELEM.sonic : ELEM.holy)) : ab.kind === 'heal' ? (ab.school === 'spirit' ? ELEM.spirit : 0x9affb0) : ab.school === 'song' ? ELEM.sonic : ab.school === 'spirit' && !ab.power ? ELEM.spirit : ELEM[ab.dtype] || (ab.school === 'divine' ? ELEM.holy : ab.school === 'nature' ? ELEM.nature : ELEM.arcane);
     const self = tm === m || ab.target === 'self' || (e.tx === u.x && e.tz === u.z), T = this.castTime(m, 0), K = this.spec.light1(m, e.ability, ab, T, this.castAct(m, ab, T, { self }), true);

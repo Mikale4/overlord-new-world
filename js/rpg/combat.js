@@ -4,6 +4,7 @@ import * as MK from './frames.js';
 import { TWO_HANDS } from './twohands.js';
 import { ABILITIES, STATUS_NAMES, isSpellAb, FESTER_HEAL } from '../data/abilities.js';
 import { longThrows, TURNED, WONDERLAND } from '../data/trick.js';
+import { fartherBy, reachesFar } from '../data/reach.js';
 import { ITEMS, WEAPONS, flaskHurts, flaskDamage, rootOf } from '../data/items.js';
 import { MONSTERS, monsterStats, monsterXP, rollLoot } from '../data/monsters.js';
 import { RACES } from '../data/races.js';
@@ -21,6 +22,7 @@ import { TombArts, refitCarried } from './tombarts.js';
 import { SuperCast } from './supercast.js';
 import { Arts } from './arts.js';
 import { Knacks } from './knacks.js';
+import { General, generalTaught } from './general.js';
 import { Infinite, infinityOf } from './infinity.js';
 import { Clash, domainOf, domainName } from './clash.js';
 import { setMaker } from './latemon.js';
@@ -97,7 +99,7 @@ export function unitFromChar(c, side, o = {}) {
   const u = {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { train: d.train, both: d.both, atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, tatk: d.tatk || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, shot: d.shot, heft: d.heft, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, onHits: d.onHits, offhand: d.offhand, brew: d.brew || null, art: d.art || null },
+    s: { train: d.train, both: d.both, atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, tatk: d.tatk || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, farther: d.farther || 0, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, shot: d.shot, heft: d.heft, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, onHits: d.onHits, offhand: d.offhand, brew: d.brew || null, art: d.art || null },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying || 0, immortal: d.immortal || 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
@@ -195,7 +197,7 @@ export class Battle {
     for (const u of o.enemies || []) this.add(u);
     for (const u of o.neutrals || []) this.add(u);
     this.place(o.placement);
-    for(const unit of [...this.units]) MK.deploy(this,unit,makeNeutral);
+    for(const unit of [...this.units]) if(MK.deploy(this,unit,makeNeutral)?.occupied) MK.tellInside(this,unit);
     this.cur = null;
     this.surprise = o.surprise || null; // the side that caught the other unaware: it takes the first turns
     // Others who heard the fight and are on their way (game.js: whoHears). Each is a unit with .at, the tick of
@@ -539,11 +541,12 @@ export class Battle {
       if (t) { u.fx = Math.sign(t.x - u.x); u.fz = Math.sign(t.z - u.z); if (!u.fx && !u.fz) u.fz = 1; }
       this.add(u);
       const frame=MK.deploy(this,u,makeNeutral);
-      if(frame)this.emit({type:'arrive',uid:frame.uid,unit:frame,from:{x:frame.x,z:frame.z}});
+      if(frame&&!frame.occupied)this.emit({type:'arrive',uid:frame.uid,unit:frame,from:{x:frame.x,z:frame.z}});
       if (u.waveText) this.emit({ type: 'wave', side: u.side, text: u.waveText }); // the first of a battle's reinforcements (rpg/war.js)
       if ((this.rain || g.water[this.idx(u.x, u.z)]) && !u.flying) this.soak(u, true);
       const verb = u.tags?.includes('undead') ? 'lurches out of the dark, drawn by the living' : u.tags?.includes('beast') ? 'comes bounding in to the sound of the fight' : 'comes running to join the fight';
       this.emit({ type: 'arrive', uid: u.uid, unit: u, from: { x: h.x, z: h.z }, text: `${u.name} ${verb}!` });
+      if (frame?.occupied) MK.tellInside(this, u);
       this.catArrives(u); // her black cat comes with her (rpg/trickery.js)
       this.generalStands(u); // and Mahoraga with Sukuna
     }
@@ -706,8 +709,9 @@ export class Battle {
       if (s.id === 'grace' && s.value > 0) this.heal(u, Math.round(s.value), null); // a Spiritualist's grace (rpg/worship.js)
     }
     // at least 1 HP, as MP regeneration gives at least 1 MP (1% of a level-1 vampire's 30 HP would round to nothing)
-    if (noRegen && u.alive && u.hp < u.maxHp) this.emit({ type: 'text', uid: u.uid, text: this.has(u, 'fester') ? `${u.name}'s wounds are festering: no regeneration this turn.` : `Nothing dead grows back in Purgatory: ${u.name} does not regenerate.` });
-    if (u.alive && u.s.regen && !noRegen && u.hp < u.maxHp) this.heal(u, Math.max(1, Math.round(u.maxHp * u.s.regen * (this.has(u, 'glutton') ? 2 : 1))), null, true); // a troll's Glutton: twice over
+    const mends = this.art(u, 'genMend') && !(this.hsDom && u.tags.includes('undead') && this.hsDomLive()); // (Closes Up While You Look: festering or not)
+    if (noRegen && !mends && u.alive && u.hp < u.maxHp) this.emit({ type: 'text', uid: u.uid, text: this.has(u, 'fester') ? `${u.name}'s wounds are festering: no regeneration this turn.` : `Nothing dead grows back in Purgatory: ${u.name} does not regenerate.` });
+    if (u.alive && u.s.regen && (!noRegen || mends) && u.hp < u.maxHp) this.heal(u, Math.max(1, Math.round(u.maxHp * u.s.regen * (this.has(u, 'glutton') ? 2 : 1) / (mends && this.has(u, 'fester') ? FESTER_HEAL : 1))), null, true); // a troll's Glutton: twice over
     // MP regeneration (the casters' first passives, a Wellspring Ring, a Moonwell Amulet): a share of max MP each turn
     if (u.alive && u.s.mpRegen > 0 && u.maxMp > 0 && u.mp < u.maxMp) u.mp = Math.min(u.maxMp, u.mp + Math.max(1, Math.round(u.maxMp * u.s.mpRegen)));
     if (!u.alive) return;
@@ -937,6 +941,7 @@ export class Battle {
     if (this.infFar(src, t)) return; // (where nothing gets to)
     if (src.s?.art && this.hostile(src, t)) this.knack(src, 'shove', { foe: t });
     if (this.uqHas(t, 'dwarf')) { this.emit({ type: 'text', text: `${t.name} does not move an inch. (Mountain's Root)` }); return; }
+    if (t.s?.art?.genFirm) { this.emit({ type: 'text', text: `${t.name} does not move. (Taller Than the Gatehouse)` }); return; }
     if (t.knSteady) { this.emit({ type: 'text', text: `${t.name} stands firm.` }); return; } // (made steady: rpg/knacks.js)
     if (this.has(t, 'brolly')) { this.emit({ type: 'text', text: `${t.name} holds her ground under the umbrella.` }); return; } // Raincheck (data/items.js)
     if (t.mount) this.dismount(t); // knocked off the beast's back
@@ -984,8 +989,8 @@ export class Battle {
     if (ab.target === 'self' && !ab.range) return [0, 0];
     if (ab.worship === 'prayer' && u.wor?.far) return [0, (ab.range ?? 1) + u.wor.far]; // Far Prayer (rpg/worship.js)
     if (ab.school === 'song' && typeof ab.range === 'number' && u.traits?.has('carry')) return [0, ab.range + 1]; // a pipe or flute's Carrying Note
-    if (longThrows(ab) && u.passives?.includes('long_throw')) return [0, ab.range + 2]; // Trap Trick's Long Throw
-    return [0, ab.range ?? 1];
+    if (longThrows(ab) && u.passives?.includes('long_throw')) return [0, ab.range + 2 + fartherBy(ab, u.s)]; // Trap Trick's Long Throw
+    return [0, (ab.range ?? 1) + fartherBy(ab, u.s)]; // (reaches farther: data/reach.js)
   }
   canUse(u, id) {
     if(id==='frame_exit')return u.insideFrame?null:'On foot';
@@ -1098,7 +1103,7 @@ export class Battle {
     if (ab.uqAct) { const c = this.uqTargets(u, id, ab, fx, fz); if (c) return c; } // a race power's own reach (rpg/racial.js)
     if (ab.hs) { const c = this.hsTargets(u, id, ab, fx, fz); if (c) return c; } // (rpg/revenant.js)
     if (ab.tk) { const c = this.tkTargets(u, id, ab, fx, fz); if (c) return c; } // a card play's own reach (rpg/trickery.js)
-    const hg = u.traits.has('highground') && isWeaponShot(u, ab, id);
+    const hg = u.traits.has('highground') && (isWeaponShot(u, ab, id) || reachesFar(ab));
     const ext = hg ? 4 : 0;
     // what is aimed at somebody is only looked for where somebody stands, in the order the cells are walked
     const R = mx + ext, near = (x, z) => cheb(fx, fz, x, z) <= R;
@@ -1170,11 +1175,12 @@ export class Battle {
     const ab = ABILITIES[id];
     const cells = [];
     if (ab.everyone) return this.units.filter((v) => v.alive && this.hostile(u, v) !== !!ab.allies).map((v) => [v.x, v.z]); // every foe on the field, or every friend
-    if (ab.cone) return this.coneCells(u, tx, tz, ab.cone); // Bloodline Breath
+    if (ab.cone) return this.coneCells(u, tx, tz, ab.cone + fartherBy(ab, u.s)); // Bloodline Breath
     if (ab.line) {
       const dx = Math.sign(tx - u.x), dz = Math.sign(tz - u.z);
       if (!dx && !dz) return [[tx, tz]];
-      for (let i = 1, n = this.has(u, 'infroad') ? this.infHalf(ab.line) : ab.line; i <= n; i++) { const x = u.x + dx * i, z = u.z + dz * i; if (!this.inside(x, z)) break; cells.push([x, z]); }
+      const len = ab.line + fartherBy(ab, u.s);
+      for (let i = 1, n = this.has(u, 'infroad') ? this.infHalf(len) : len; i <= n; i++) { const x = u.x + dx * i, z = u.z + dz * i; if (!this.inside(x, z)) break; cells.push([x, z]); }
       return cells;
     }
     const r = (ab.aoe || 0) + (this.widened(u, ab) ? 1 : 0);
@@ -1213,7 +1219,7 @@ export class Battle {
     if(u.insideFrame && u.mp<=0 && MK.drains(this,u)) MK.exit(this,u,true);
     if (q.inf) for (const x of q.inf) if (outer) this.infWhen(...x); else this.infDoes(...x); // (what Gojo's Infinity does about an attack it stopped: rpg/infinity.js)
     if (q.list.length && this.tkDom?.uid === u.uid && u.alive && this.state === 'active') this.tkDomCards(u, q.list.map((e) => e[0])); // Wonderland's cards (rpg/trickery.js)
-    if (q.list.length && this.state === 'active') { for (const [t, dodged] of q.list) { this.counterBlow(u, t, ab || {}, dodged); this.catDoor(u, t); } this.checkEnd(); } // (the cat by Trap Trick's side: rpg/trickery.js catDoor)
+    if (q.list.length && this.state === 'active') { for (const [t, dodged] of q.list) { this.counterBlow(u, t, ab || {}, dodged); this.catDoor(u, t); this.genChase(u, t); } this.checkEnd(); } // (the cat by Trap Trick's side: rpg/trickery.js catDoor)
     return r;
   }
   // an attack in progress marks each one it struck at (by damage, or a blow that missed) for its one chance to answer
@@ -1479,6 +1485,7 @@ export class Battle {
     const push = ab.push || (id === 'attack' && u.kind === 'monster' && u.traits.has('brute') && !u.s.ranged ? 1 : 0);
     if (anyHit && push && t.alive && t !== u && (ab.kit || cheb(u.x, u.z, t.x, t.z) <= 1)) this.push(u, t, push);
     if (anyHit && t !== u && (u.s.art?.study || u.s.art?.swing)) this.arStruck(u, t);
+    if (anyHit && t !== u) this.genTear(u, t); // (rpg/general.js)
     if (ab.kit && t !== u && u.alive && (anyHit || !ab.power)) this.arAfterHit(u, t, ab, id, dealtAll); // (rpg/arts.js)
     if (anyHit && id !== 'attack' && u.s.art?.echo && t !== u) this.arEcho(u, t, ab, id, physical);
     // a monk flows away after landing a blow
@@ -1725,7 +1732,7 @@ export class Battle {
     if (flank === 1) mult += 0.1;
     if (flank === 2) mult += 0.25 + (ab.backBonus || 0) * 0.5;
     if (dh >= 2 && physical) mult += 0.1;
-    const highground = dh >= 2 && u.traits.has('highground') && (ab.kind === 'ranged' || u.s.ranged);
+    const highground = dh >= 2 && u.traits.has('highground') && (ab.kind === 'ranged' || u.s.ranged || reachesFar(ab));
     if (highground) mult += 0.15;
     if (u.fury) mult += u.fury * 0.004;
     const combo = physical && u.combo && u.combo.uid === t.uid && cheb(u.x, u.z, t.x, t.z) <= 1 ? u.combo.n : 0;
@@ -1986,6 +1993,7 @@ export class Battle {
     if (t.s.art?.thorns) this.arThorns(t, src, amount, o);
     this.knHurt(t, src, o, amount); // (rpg/knacks.js)
     this.arHurt(t, src, dtype, o); // Never the Same Way Twice; an old feud's wound (rpg/arts.js)
+    this.genHurt(t, src, amount, dtype, o); // (Mahoraga's own: rpg/general.js)
     if (dtype === 'fire' && !o.dot && !o.env && this.groundAt(t.x, t.z)?.type === 'brambles') this.ignite(t.x, t.z, src);
     if (shock && t.alive) {
       if (this.rng.chance(0.4)) this.applyStatus(src || t, t, 'stun', 1, 1);
@@ -1999,7 +2007,7 @@ export class Battle {
     }
     if (freeze && t.alive) {
       this.unstat(t, 'wet');
-      if (this.tkTurned(src, t, 'frozen', 1)) { /* it is the other way round in the Wonder Garden */ } else if (!t.boss || this.rng.chance(0.4)) { t.statuses.push({ id: 'frozen', turns: 1, src: src?.uid }); this.emit({ type: 'status', uid: t.uid, status: 'frozen', text: `${t.name}, soaked through, freezes solid!` }); if (t.worship) this.worshipShaken(t, 'frozen'); }
+      if (this.tkTurned(src, t, 'frozen', 1)) { /* it is the other way round in the Wonder Garden */ } else if (this.genHad(t, 'frozen')) this.genShrug(t, 'frozen'); else if (!t.boss || this.rng.chance(0.4)) { this.genHas(t, 'frozen'); t.statuses.push({ id: 'frozen', turns: 1, src: src?.uid }); this.emit({ type: 'status', uid: t.uid, status: 'frozen', text: `${t.name}, soaked through, freezes solid!` }); if (t.worship) this.worshipShaken(t, 'frozen'); }
     }
     return amount;
   }
@@ -2096,7 +2104,7 @@ export class Battle {
   // (Eclipse Form, the owner's rule: whoever falls in it stays down. Nothing holds them up, and nobody raises them.)
   holdsOn(t, ev = null) {
     if (t.ecl) return false;
-    if (this.hsSave(t) || this.tkSave(t) || this.catSave(t)) { if (ev) ev.kill = false; return true; } // (rpg/trickery.js)
+    if (this.hsSave(t) || this.tkSave(t) || this.catSave(t) || this.genSave(t, ev)) { if (ev) ev.kill = false; return true; } // (rpg/trickery.js)
     if (!(t.undying > 0)) return false;
     t.undying--; t.hp = 1; if (ev) ev.kill = false;
     this.emit({ type: 'text', uid: t.uid, text: `${t.name} refuses to fall! (Undying${t.undying ? `: ${t.undying} more this battle` : ''})` });
@@ -2320,6 +2328,7 @@ export class Battle {
       if (this.tkTurned(src, t, id, turns, value, tries)) return false;
       chance *= (1 - WONDERLAND.turn) / (1 - tries);
     }
+    if (this.genHad(t, id)) return this.genShrug(t, id, ab); // (rpg/general.js)
     if (this.has(t, 'wideawake') && ['stun', 'sleep', 'frozen'].includes(id) && this.hostile(src, t)) { if (!ab?.quiet) this.emit({ type: 'resist', uid: t.uid, text: `${t.name} is wide awake.` }); return false; }
     if (MIND.has(id) && this.has(t, 'mindward') && this.hostile(src, t)) { if (!ab?.quiet) this.emit({ type: 'resist', uid: t.uid, text: `${t.name}'s mind is guarded.` }); return false; }
     if (ab?.painting && this.hostile(src, t)) { // Depiction of Nature and Society: only a World Item turns it aside, and whoever bears one is not in it (taPaint)
@@ -2355,6 +2364,7 @@ export class Battle {
     const fresh = this.isOpen(t); // (its own turn: or one of the turns open together, openTogether)
     if (ex) { ex.turns = Math.max(ex.turns, turns); ex.value = Math.max(ex.value || 0, value || 0); ex.src = src.uid; if (fresh) ex.fresh = true; if (held) ex.held = true; }
     else t.statuses.push({ id, turns, value, src: src.uid, fresh, ...(held ? { held: true } : {}) });
+    this.genHas(t, id);
     if (id === 'infall') this.stat(t, id).over = (this.round || 1) + turns; // (counted in rounds: rpg/infinity.js infSync)
     this.emit({ type: 'status', uid: t.uid, status: id, text: `${t.name}: ${STATUS_NAMES[id] || id}.` });
     if (t.worship && BREAKS.has(id)) this.worshipShaken(t, id); // a prayer or chant broken (rpg/worship.js)
@@ -2399,6 +2409,8 @@ export class Battle {
     if (sm.bound) z.bound = true; // there for the whole battle, but not a moment past its summoner (Shalltear's double)
     this.fallSummon(u, z);
     this.arSummoned(u, z);
+    generalTaught(u, z); // (Mahoraga's own: rpg/general.js)
+    if (z.s.art?.genShare) this.anyShare = true;
     return z;
   }
   // Already Here (Mahoraga 10; the owner: "Maharaga should automatically start on the field once that class is maxed"): he
@@ -2454,7 +2466,7 @@ export class Battle {
     if (!sm) return [];
     if (sm.fromCorpse) { const c = corpse || this.corpses[0]; return c ? [unitFromMonster('zombie', u.side, { lvl: Math.max(3, Math.round(c.lvl * 0.8)) })] : []; }
     if (!MONSTERS[sm.id]) return [];
-    const z = this.fallSummon(u, unitFromMonster(sm.id, u.side, { lvl: this.summonLevel(u, sm) }));
+    const z = generalTaught(u, this.fallSummon(u, unitFromMonster(sm.id, u.side, { lvl: this.summonLevel(u, sm) })));
     return Array(sm.n || 1).fill(z);
   }
   // A Fallen Angel's summons (this game's own; data/raceclass.js ENERGY.fallen): the angels it calls come black-winged,
@@ -2706,7 +2718,7 @@ export class Battle {
   }
 }
 
-Object.assign(Battle.prototype, BattleAI, Worship, Racial, BossRules, Trickery, Revenant, TombArts, SuperCast, Arts, Knacks, Infinite, Clash, TWO_HANDS, { mkMonster: unitFromMonster, mkChar: unitFromChar });
+Object.assign(Battle.prototype, BattleAI, Worship, Racial, BossRules, Trickery, Revenant, TombArts, SuperCast, Arts, Knacks, General, Infinite, Clash, TWO_HANDS, { mkMonster: unitFromMonster, mkChar: unitFromChar });
 
 // Build a battle grid from the voxel world around (cx, cz) at height near ny.
 export function gridFromWorld(world, cx, cz, ny, w = 13, h = 11, isBlockSolid) {

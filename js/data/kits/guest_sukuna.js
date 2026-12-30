@@ -176,7 +176,7 @@ Chimera Thunder|s r7 a3 x2.6 lightning stun.6:1 then>steady fx:bolts:lightning|A
 Shadow Garden|s self a4 x1.8 negative root.7:1 blind.5:2 then>hidden:1 fx:pit:shadow|It comes up to the ankles, and then to the knee. Everything that he has got is in there with you
 All Ten, and None of Them Tame|s r8 a2 x.8 *3 negative bleed.5:3 night>x1.25 fx:wild:shadow|He has opened the door, and stood to one side of it
 
-# ga_mahoraga school:arcane
+# ga_mahoraga school:arcane pet:Mahoraga
 Rite of Subjugation|b taunt:2 empower:3:.4 hp.08 then>&atk_up:2:.2 fx:sigil:shadow|It calls the General for everybody who is here, and it does not say whose side it will be on
 Blade of the General|b flameblade:2 crit15 acc_up:3 then>next25 fx:greatsword:holy|He has borrowed only the arm
 Stands Where He Points|b blink6 haste:2 then>&acc_up:2,next20 fx:gate:shadow|He points at a place, and he is in it. The other one had got there first
@@ -192,6 +192,22 @@ Throws You Through the Station|s r1 x1.75 blunt push5 hit>!late20,!slow:1 fx:qua
 Wheel Keeps Turning|P adapt%4 every4>purge|It has eight handles. He has seen it go all the way round
 Four Wings, No Eyes|P mdef+4 immune:blind foecast>!slow:1|It does not look at you. It turns its head to where you are, and that is worse
 Loyal to Nobody|P summon%14 callfall>soon50,mp10|It would kill him if it could. He finds that restful
+// Mahoraga's own, three to choose from at levels 1, 3, 5, 7 and 9, beside the three above (data/general.js)
+Quick on the Uptake|pet P genquick%15|You will not have to show him a third time
+Taller Than the Gatehouse|pet P hp%20 genfirm+1|A cart ran into him this morning. They are still picking up the cart
+Closes Up While You Look|pet P genmend%10|There was a hole in him. You were quite proud of it
+Cuts You to Measure|pet P genwhet%8|The first one was only to see how you are put together
+Whoever Was Beside You|pet P gensweep%50|He does not aim round people. It has never come up
+Made for Unmaking Devils|pet P genbanish%40|Anything that ought to be dead goes quiet when that sword comes out
+Better for the Beating|pet P genheal%6|You have been at it for an hour, and he looks well on it
+Every Lesson Is Paid Back|pet P genfury%5|Whatever you teach him, he teaches you
+Never Catches the Same Cold|pet P genonce+1|He was poisoned, a long time ago. It did not take a second time
+Shares the Answer|pet P genshare%50|He has worked it out. He turns his head, and now they both know
+Finds a Gap|pet P genpierce%30 gengap+2|There is always one. He goes along the edge of you with his thumb until he comes to it
+Distance Is No Help|pet P genchase+1|You were over there, and so you felt safe. Now he is over there
+Dies Badly|pet P genlast%35|He has tried it once, to see what it was like, and he does not mean to do it again
+Skips Three Handles|pet P genagain+4|Click, click, click. That was not your turn
+Seen Most of This Before|pet P genahead+2|He is older than your grandfather's sword, and he has met your grandfather
 
 # gw_world_cutting_slash school:arcane
 World Cutting Slash|s r9 l9 x3.2 ign1 slash sure fx:erase:curse|He does not aim it at you. He aims it at the place that you are in

@@ -3,7 +3,7 @@
 import { CLASH_TEXT } from './domains.js';
 import { readSkill, readKits, fullText, fullLines, beguiled, HOLDER, slug } from './kitlang.js';
 import { readForms } from './wyrm.js';
-import { TREE_CLASSES, SLOTS_AT } from './tree.js';
+import { TREE_CLASSES } from './tree.js';
 import { OVERHAUL } from './overhaul.js';
 import { JOB_KITS } from './kit_jobs.js';
 import { RACE_KITS } from './kit_races.js';
@@ -13,6 +13,7 @@ import { RACE_LINES, raceSlots, givesWay, kitRace } from './racekits.js';
 import spare from './kits/spare.js';
 import { GIVEN as SUKUNAS, STANDS, STANDS_TEXT } from './kits/guest_sukuna.js';
 import { GIVEN as GOJOS } from './kits/guest_gojo.js';
+import { GIVEN as RUDEUS, INSIDE, INSIDE_TEXT } from './kits/guest_rudeus.js';
 import { INF_TEXT, INF_PAST, INF_THROUGH } from './infinity.js';
 
 export const KITS = { ...JOB_KITS, ...RACE_KITS, ...(OVERHAUL ? Object.assign({}, ...KIT_TEXTS.map(readKits)) : {}) };
@@ -29,6 +30,7 @@ const line = (l, o, cls) => {
   // (also: whole sentences said after what its words come to, kitlang.js fullText and fullLines)
   if (INF_TEXT[id]) A.also = INF_TEXT[id]; // Gojo's Infinity, and what has to do with it (data/infinity.js)
   if (id === STANDS) A.also = STANDS_TEXT;
+  if (id === INSIDE) A.also = INSIDE_TEXT;
   if (id === 'k_domain_amplification') A.amplify = 2;
   if (cls === 'gw_world_cutting_slash' && ['World Cutting Slash','Sever Space'].includes(A.name)) {
     A.sever = true;
@@ -71,7 +73,7 @@ if (OVERHAUL) {
     if (l.startsWith('# ')) { const [cls, slot] = l.slice(2).split(' '); at = [cls, (SPARE[cls] ||= {})[slot] = []]; } else if (l) at[1].push(line(l, KITS[at[0]]?.o || {}, at[0]));
   }
 }
-if (OVERHAUL) for (const [cls, lines] of Object.entries({ ...GOJOS, ...SUKUNAS })) for (const l of lines) line(l, KITS[cls].o || {}, cls); // (Infinity and Mahoraga, who come with their classes)
+if (OVERHAUL) for (const [cls, lines] of Object.entries({ ...GOJOS, ...SUKUNAS, ...RUDEUS })) for (const l of lines) line(l, KITS[cls].o || {}, cls); // (Infinity, Mahoraga, and Rudeus already in his armor, which come with their classes)
 // (the short lines of the races with no long one, data/oldraces.js: skills like the rest, offered by data/rolls.js)
 for (const [cls, rows] of Object.entries(OLD_LINES)) for (const l of rows.flat()) line(l, { school: 'racial', res: 'sp' }, cls);
 // Heaven's light in other hands: any people may learn any job, so a skill of holy light has a dark form for the undead
@@ -121,4 +123,4 @@ export function ownInstead(id, cls, slot, race) {
   return own?.id || (was && OPTIONS[cls].m[slot][was.at]) || null;
 }
 // classes whose kit is not written yet (the overhaul cannot go live while there is one)
-export const unwritten = () => Object.entries(TREE_CLASSES).filter(([id, c]) => ['m', 'f'].some((x) => Object.keys(OPTIONS[id]?.[x] || {}).length !== SLOTS_AT[c.tree.step].length)).map(([id]) => id);
+export const unwritten = () => Object.entries(TREE_CLASSES).filter(([id, c]) => ['m', 'f'].some((x) => Object.keys(OPTIONS[id]?.[x] || {}).length !== c.tree.slots)).map(([id]) => id);

@@ -152,7 +152,7 @@ bard
 Yowls on the Wall|s x.8 +6 r6 sonic atk_down.25:2 night>mp3|Somebody has thrown a boot. It is a good boot. You will go on until you have got the pair
 Struts|P pres%5 eva+2 crit>&next10|You had fallen off it. You had meant to
 Drums With the Tail|P pres%5 still>&next10|It is hollow, that log. Something has moved out
-Song of the Dragon Kingdom's Gates|p a4 atk_up:3 haste:1 kill>&hp5|They have doors there as high as a house. They have scratches on them as high as the doors
+Song of the Dragon Kingdom's Gates|p a4 atk_up:3 haste:1 then>&hp5|They have doors there as high as a house. They have scratches on them as high as the doors
 alchemist
 Cat Among the Bottles|s x.8 +7 r5 acid luck.8:1.5|You put out a paw, and you moved it along a bit. You looked at them. You moved it along a bit more
 Will Not Take the Pill|P resist:poison:20 eva+2 foemend>next15|They had it in a bit of cheese. You have eaten the cheese

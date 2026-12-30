@@ -143,7 +143,7 @@ export function begin(g, W, m, o = {}) {
   g.ui?.updateHUD?.();
   const far = !foot && !S.abroad && Math.hypot(g.player.body.pos.x - m.P.x, g.player.body.pos.z - m.P.z) > 90 || (!!g.tomb && !S.abroad);
   return {
-    who: M.name, text: `${m.J.go}\n\n(${cap(m.P.name)} is marked on your map.${g.tomb ? ` ${first(M)} will be beside you as soon as you are out of the Tomb.` : ''})`,
+    who: M.name, text: `${m.J.go}\n\n(${cap(m.P.name)} is marked on your map.${g.tomb ? ` ${first(M)} is beside you, here and on the way out.` : ''})`,
     opts: [...(far ? [{ label: 'Go there now, through a Gate', fn: () => { gate(g, q); return null; } }] : []), { label: far ? 'We will make our own way' : 'Lead on', fn: () => null }],
   };
 }

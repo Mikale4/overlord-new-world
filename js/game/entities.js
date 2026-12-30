@@ -16,6 +16,7 @@ import { humanoid, randomLook, presetModel, animate, playAction, disposeModel } 
 import { SIG_OPTS, sigOf, weaponAffinities, weaponTier } from '../render/signature.js';
 import { moveBody, findPath } from './physics.js';
 import { fitGel } from './gelfit.js';
+import { Trail, heelSpot, besideYou, stepsClear, footing } from './heels.js';
 import { horseTrail } from './horsefx.js';
 import { openFloor, floorAt, takeSpots, squeeze, wayThrough } from './ways.js';
 import { scheduleFor, resolveAnchor, sleepPlaces, seatAt, clerkName, spreadOut, tooBig, NO_DOOR } from '../sim/npcs.js';
@@ -489,12 +490,13 @@ export class Entities {
   separate(dt, P) {
     const R = SEP_R, w = this.g.world, near = [];
     for (const e of this.list) {
-      if (e.kind !== 'npc' && e.kind !== 'comp' && e.kind !== 'clerk') continue;
+      const post = !!this.g.tomb && e.kind === 'scene' && e.state !== 'mark'; // (in the Tomb your party makes room for its people, and its Gates)
+      if (e.kind !== 'npc' && e.kind !== 'comp' && e.kind !== 'clerk' && !post) continue;
       if (e.battleHidden || e.sceneHidden || e.unseen) continue;
       const p = e.body.pos;
       if (Math.abs(p.x - P.x) < 40 && Math.abs(p.z - P.z) < 40) near.push(e);
     }
-    const fixed = (e) => e.kind === 'clerk' || e.lying || e.talking || e.remotePose || e.state === 'sleep' || e.ttScene || e.tgt?.perch || (e.kind === 'npc' && (!e.arrived || e.path));
+    const fixed = (e) => e.kind === 'clerk' || e.kind === 'scene' || e.lying || e.talking || e.remotePose || e.state === 'sleep' || e.ttScene || e.tgt?.perch || (e.kind === 'npc' && (!e.arrived || e.path));
     const give = (e) => (fixed(e) ? 0 : e.kind === 'comp' ? 2 : 1);
     for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
       const a = near[i], b = near[j], pa = a.body.pos, pb = b.body.pos;
@@ -544,14 +546,18 @@ export class Entities {
   // ------------------------------------------------------------------ Companions
   syncCompanions() {
     const S = this.g.S, P = this.g.player.body.pos;
+    // In the Tomb (#483): your party goes down with you, whatever brought you there (a guest, sent for, taken, or by
+    // force); whoever only fights beside you up here (a hired hand, a team out on a job with you) does not, and has no
+    // part in its fights either (game.js battleAllies). With the expedition to Feo Berkana they wait in Feo Jera.
+    const T = this.g.tomb;
+    if (T && !T.party) { for (const [, e] of this.comp) this.remove(e); return; }
     const along = Object.entries(S.made || {}).filter(([id, m]) => !m.gone && !m.pending && m.withYou !== false && (m.job === 'mount' || m.job === 'familiar') && S.companions[id]).map(([id]) => id);
     // and a team out on a job with you (sim/teamup.js), and anyone you commissioned (sim/commission.js), drawn as themselves
-    const team = [...(S.teamUp ? S.teamUp.ids : []), ...Object.keys(S.hired || {})].filter((id, i, a) => a.indexOf(id) === i && S.npcs[id] && S.npcs[id].alive !== false);
-    const ids = [...S.party, ...along, ...team];
+    const team = T ? [] : [...(S.teamUp ? S.teamUp.ids : []), ...Object.keys(S.hired || {})].filter((id, i, a) => a.indexOf(id) === i && S.npcs[id] && S.npcs[id].alive !== false);
+    const ids = T ? [...S.party] : [...S.party, ...along, ...team];
     const want = new Set(ids);
     for (const [id, e] of this.comp) if (!want.has(id)) this.remove(e);
     const city = this.g.city?.region || null;
-    if (this.g.tomb) { for (const [, e] of this.comp) this.remove(e); return; } // the Tomb brings in only you
     ids.forEach((id, i) => {
       const n = team.includes(id) ? S.npcs[id] : null;
       if (n) {
@@ -571,19 +577,65 @@ export class Entities {
       let e = this.comp.get(id);
       if (c.caravan) { if (e) this.remove(e); return; } // away with one of your wagons
       if (c.waitAt && (c.waitAt.city || null) !== city) { if (e) this.remove(e); return; } // waiting on another map
+      if (T?.standsFor?.(id, c)) { if (e) this.remove(e); return; } // one of the Tomb's own, already standing there in the scene
       const look = JSON.stringify(fieldLook(c)) + (heianForm(c) || '') + (hasWheel(c) || '') + (c.preset || c.drawn?.id || c.form || c.monster || "");
       if (e && e.lookKey !== look) { this.remove(e); e = null; }
       if (!e) {
         const a = this.g.player.yaw + Math.PI + (i - 1) * 0.6;
         const W = c.waitAt;
-        const x = W ? W.x : P.x + Math.sin(a) * 2, z = W ? W.z : P.z + Math.cos(a) * 2;
-        const y = W ? W.y : this.groundY(Math.floor(x), Math.floor(z), P.y) ?? P.y;
+        const q = T && !W ? this.besideMe(i) : null;
+        const x = W ? W.x : q ? q.x : P.x + Math.sin(a) * 2, z = W ? W.z : q ? q.z : P.z + Math.cos(a) * 2;
+        const y = W ? W.y : q ? q.y : this.groundY(Math.floor(x), Math.floor(z), P.y) ?? P.y;
         e = this.makeEnt('comp', modelForChar(c, true), x, y, z, { compId: id, speed: 4.4, talkable: !c.beast && !c.form, name: c.name, slot: i });
         e.lookKey = look;
         this.comp.set(id, e);
       }
       e.slot = i;
     });
+  }
+  // A free spot beside you that they can walk to you from, clear of the others of your party and whoever else stands
+  // there (heels.js besideYou). but: the one being put down.
+  besideMe(slot, but = null) {
+    const g = this.g, taken = [];
+    for (const e of this.list) if (e !== but && (e.kind === 'comp' || (e.kind === 'scene' && e.state !== 'mark'))) taken.push(e.body.pos);
+    return besideYou(g.world, g.player.body.pos, g.player.yaw, slot, taken);
+  }
+  // At your heels in the Tomb: straight to their place when nothing is in the way, along the way you came when
+  // something is, and put down beside you if they have lost you altogether.
+  followUnder(e, dt, P) {
+    const w = this.g.world, pl = this.g.player, p = e.body.pos;
+    const beside = () => { const q = this.besideMe(e.slot, e); p.x = q.x; p.y = q.y; p.z = q.z; e.body.vel.x = e.body.vel.y = e.body.vel.z = 0; e.lost = 0; e.heelT = 0; };
+    // (out on the lava yourself: they stop at the edge of it, and come to you when you are off it)
+    const firm = () => pl.body.inWater || footing(w, P.x, P.z, P.y) != null;
+    if (Math.hypot(P.x - p.x, P.z - p.z) > 22 || Math.abs(p.y - P.y) > 8) { if (firm()) { beside(); return; } e.way = null; e.heelT = 0.5; }
+    e.heelT = (e.heelT || 0) - dt;
+    if (e.heelT <= 0 || !e.heel) {
+      e.heelT = 0.15;
+      const wet = pl.body.inWater || e.body.inWater; // (in the lake with you: they swim straight after you)
+      e.heel = heelSpot(w, this.trail, P, pl.yaw, e.slot);
+      e.way = wet || stepsClear(w, p, e.heel) ? e.heel : this.trail.pickUp(w, p);
+    }
+    const far = Math.hypot(e.heel.x - p.x, e.heel.z - p.z), way = e.way || p, d = Math.hypot(way.x - p.x, way.z - p.z); // (no way they can see: they wait a moment)
+    e.sepT = Math.max(0, (e.sepT || 0) - dt);
+    if (far > (e.sepT > 0 ? 1.6 : 0.7)) {
+      const sp = d < 0.05 ? 0 : Math.min(Math.max(far > 8 ? 8.5 : 6.2, (this.pSpeed || 0) * 1.15), far * 1.6 + 0.5 + (this.pSpeed || 0) * 0.85), // (at your own pace, so that they stay in sight of the camera behind you)
+        wish = sp ? { x: ((way.x - p.x) / d) * sp, z: ((way.z - p.z) / d) * sp } : { x: 0, z: 0 };
+      const was = { x: p.x, z: p.z };
+      moveBody(w, e.body, wish, dt, { jump: !!sp && e.lost > 0.25 && e.body.onGround, swimUp: e.body.inWater, unwedge: true });
+      // (no way to you that they can see, or walking and getting nowhere)
+      e.lost = far > 2.5 && (!e.way || Math.hypot(p.x - was.x, p.z - was.z) < 0.5 * dt) ? (e.lost || 0) + dt : Math.max(0, (e.lost || 0) - dt);
+      if (e.lost > 1.5) { if (firm()) { beside(); return; } e.lost = 0; }
+      if (sp) e.yaw = this.lerpYaw(e.yaw, Math.atan2(wish.x, wish.z), dt * 8);
+      e.state = sp > 3.5 ? 'run' : sp ? 'walk' : 'idle';
+    } else {
+      moveBody(w, e.body, { x: 0, z: 0 }, dt, {});
+      e.state = 'idle'; e.lost = 0;
+      this.face(e, P.x + Math.sin(pl.yaw) * 5, P.z + Math.cos(pl.yaw) * 5, dt * 0.5);
+    }
+  }
+  underLens(e) {
+    const C = this.g.r?.camera?.position, p = e.body.pos;
+    return !!C && C.y > p.y - 0.5 && C.y < p.y + 2.7 && Math.hypot(C.x - p.x, C.z - p.z) < (this.g.camSmooth < 4 ? 1.5 : 1);
   }
   updateCompanion(e, dt, P) {
     if (e.ttScene) { e.state = 'idle'; return; } // (Trap Trick doing a trick: game/tttricks.js has her)
@@ -596,6 +648,7 @@ export class Entities {
       e.state = 'idle';
       return;
     }
+    if (this.g.tomb) { this.followUnder(e, dt, P); return; }
     // too big for a door (Hamsuke: sim/npcs.js tooBig): when you go in, she waits outside, three paces out from where
     // you went in and four to one side, clear of the doorway, until you come out (#364)
     const big = tooBig(this.g.S.npcs[e.compId]) || NO_DOOR.has(MONSTERS[wc?.monster]?.model);
@@ -1281,6 +1334,7 @@ export class Entities {
       }
     }
     this.spawnQueued();
+    if (this.g.tomb) (this.trail ||= new Trail()).add(P); else this.trail = null; // (followUnder)
     if (this.comp.size && !this.g.interior()) this.outP = { x: P.x, z: P.z }; // where you last stood outdoors (updateCompanion: who waits outside)
     for (const e of this.list) {
       const dist = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z);
@@ -1322,7 +1376,10 @@ export class Entities {
     for (const e of this.list) {
       if (e.model.userData.solutionDress !== undefined) this.syncSolution(e);
       const dist = Math.hypot(e.body.pos.x - V.x, e.body.pos.z - V.z), m = e.model;
-      const show = dist < Q.drawPeople && !e.battleHidden && !e.sceneHidden && !e.unseen;
+      // of your party in the Tomb: before the throne you stand alone (thronescene.js), and whoever the camera has been
+      // pressed up against is not drawn, for the walls bring it close
+      const apart = e.kind === 'comp' && this.g.tomb && (this.g.mode === 'cutscene' || (this.g.mode !== 'battle' && this.underLens(e)));
+      const show = dist < Q.drawPeople && !e.battleHidden && !e.sceneHidden && !e.unseen && !apart;
       m.visible = show; m.matrixWorldAutoUpdate = show;
       if (!show) { this.clearHunt(e); continue; }
       m.position.set(e.body.pos.x, e.body.pos.y, e.body.pos.z);

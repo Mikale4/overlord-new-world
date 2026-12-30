@@ -6106,6 +6106,8 @@ export class Game {
     v.clear();
     this.scenes.active = null;
     INV.leftTomb(this.S);
+    // whoever you left waiting on some floor of it comes out when you do: nobody is left behind down there
+    for (const c of Object.values(this.S.companions)) if (c?.waitAt?.city === 'nazarick') { c.waitAt = null; this.journal(`${c.name}, whom you left waiting inside the Tomb, is out again with you.`, true); }
     this.enterWorld(null);
     if (how === 'carne') { const C = PLACES.carne; this.placePlayer({ x: C.x + 3, z: C.z + 26 }, Math.PI); }
     else if (how === 'surface') { const G = this.world.plan.meta.nazarick?.gate; if (G) this.placePlayer({ x: G.x, y: G.y, z: G.z + 2 }, 0); }
@@ -6186,6 +6188,12 @@ export class Game {
     if (yaw != null && this.player.model?.rotation) this.player.model.rotation.y = yaw;
     for (const [i, e] of [...this.entities.comp.values()].entries()) {
       if (this.S.companions[e.compId]?.waitAt) continue;
+      if (this.tomb) { // (walls all round: a free spot they can reach you from, game/heels.js)
+        const q = this.entities.besideMe(e.slot ?? i, e), was = { ...e.body.pos };
+        Object.assign(e.body.pos, q); e.body.vel = { x: 0, y: 0, z: 0 }; e.heel = null; e.lost = 0;
+        moved(e.model, was, e.body.pos);
+        continue;
+      }
       const a = i * 1.3 + 2, x = p.x + Math.sin(a) * 1.6, z = p.z + Math.cos(a) * 1.6, was = { x: e.body.pos.x, y: e.body.pos.y, z: e.body.pos.z };
       e.body.pos.x = x; e.body.pos.z = z; e.body.pos.y = this.world.surfaceY(Math.floor(x), Math.floor(z), p.y, 3, 6) ?? p.y; e.body.vel = { x: 0, y: 0, z: 0 };
       moved(e.model, was, e.body.pos);
@@ -6687,6 +6695,9 @@ export class Game {
   }
 
   // Companion orders: wait somewhere (out of battles and travel) or follow again.
+  // Is there a home of yours on this map to send someone to: your house, or the manor on your land? (Asked from another
+  // land, or inside the Tomb, "go home" only left them standing where they were.)
+  canSendHome() { const S = this.S; return !!((this.city?.estate && this.landManor()) || (S.house && !this.city && this.world?.plan?.buildings[S.house])); }
   companionWait(id, where) {
     const S = this.S, c = S.companions[id];
     if (!c) return;

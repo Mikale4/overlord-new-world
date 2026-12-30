@@ -127,6 +127,19 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Your party comes into the Tomb with you (#483).** Owner: "my party doesn't seem to follow with me. It only seems to be me in
+  the tomb. I would like that changed". They had always fought there and were never drawn: `Entities.syncCompanions` took
+  everybody away while `g.tomb` was set. Now `TombVisit.party` is true for every kind of visit; `BerkanaVisit` has none, so with
+  the expedition they still wait in Feo Jera. Only `S.party`: mounts and familiars stay out, and so do hired hands and teams
+  out on a job, who have no part in its fights either (`battleAllies`). **Following under the ground is its own thing** (js/game/heels.js, pure functions over
+  the blocks; `Entities.followUnder`): walk straight to your place behind the player if a body fits all along the way
+  (`stepsClear`, the whole square, not a line), else along the `Trail` the player walked, else be put down beside them
+  (`besideYou`) after 1.5 s lost or 22 blocks away. Lava and water are no footing. They walk two and two, left and right and
+  never straight behind, stand at the sides when the player has a wall at their back, and go in file in a passage, so that the
+  player can be seen; whoever the camera is pressed against is not drawn
+  (`underLens`), nor is anyone in the walk to the throne ("you alone are standing"). `standsFor`: one of the Tomb's own in your
+  party is not there twice when a scene has them. `leaveTomb` brings out whoever was told to wait inside. `canSendHome`: "Go home"
+  is offered only on the map your home is on. Outside the Tomb following is unchanged. Tests in tests/tomb_party.test.mjs.
 - **Stranded on the Tomb's Seventh Floor (#482).** Owner, forced in at Day 5, past Cocytus and Demiurge: "it said I need the
   Ring [...] and there's no other way back to the 5th floor, so I'm pretty much soft locked"; "It didn't list the 6th floor"; "I
   have greater teleportation on [Rimuru] [...] but I can't seem to use it in the tomb"; and at the Gate, "I don't see a graphic

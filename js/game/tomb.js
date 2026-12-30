@@ -104,8 +104,12 @@ const BEFORE = { // and before it, while the master has not spoken
 export class TombVisit {
   constructor(g, why) {
     this.g = g; this.why = why; this.ents = []; this.stage = null; this.heard = false; this.gate = null; this.out = null;
+    this.party = true; // your companions go with you (entities.js syncCompanions, followUnder)
   }
   get S() { return this.g.S; }
+  // One of the Tomb's own who is in your party (on a piece of work, or with their mind taken), when a scene has them
+  // standing there already: there are not two of them.
+  standsFor(id, c) { const who = c.mission?.id || c.thrall?.tomb || id; return this.ents.some((e) => e.figure === who); }
 
   // ------------------------------------------------------------------ people and things in the Tomb
   put(preset, at, o = {}) {
@@ -115,7 +119,7 @@ export class TombVisit {
       yaw: at.yaw ?? 0, name: o.name || preset, talkable: !!o.talk, reach: o.reach || 3.2,
       tomb: o.talk ? { id: o.id || preset, label: o.talk } : null, update: (e, dt) => this.tick(e, dt),
     });
-    e.state = o.state || 'idle'; e.tid = o.id || preset; e.watch = !!o.watch; e.baseYaw = at.yaw ?? 0;
+    e.figure = preset; e.state = o.state || 'idle'; e.tid = o.id || preset; e.watch = !!o.watch; e.baseYaw = at.yaw ?? 0;
     this.ents.push(e);
     return e;
   }

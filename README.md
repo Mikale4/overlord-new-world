@@ -4319,8 +4319,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     him from the shore; he does not think, and has nothing to say. Fall in and you can swim, and pull yourself out
     onto the shore. The arch behind you takes you back to the Glacier, where Lupusregina is waiting, and you go on up
     as before.
-  - You cannot save inside the Tomb (the last save is from before you went in), your companions do not come in
-    with you, and the only field magic that works is light.
+  - You cannot save inside the Tomb (the last save is from before you went in), and the only field magic that works
+    is light.
+  - **Your party comes in with you**, on every floor and whatever brought you there (a guest, sent for, taken, with the
+    workers, or by force). They keep behind you, follow the way you came round corners and over the lava's bridge, and
+    are put down beside you if they lose you or when you take a Gate or an arch. They hold back from lava. You walk to
+    the throne alone, and they are with you again once the audience begins. Tell someone to wait here and they do; when
+    you leave the Tomb they come out too. Hired hands and teams out on a job with you still wait outside.
 - **The Ninth Floor, as a guest.** Ask Lupusregina in Carne Village "Could I see inside the Tomb?" and she opens a
   Gate for you, if all of these hold:
   - you serve the Tomb as an Agent or higher, or wear a Ring of Ainz Ooal Gown;

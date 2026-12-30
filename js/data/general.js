@@ -8,6 +8,7 @@ export const GENERAL = {
   quick: 0.6, // the most he gets used to a kind of damage with Quick on the Uptake: as much as without it, only sooner (with more, two of them could never hurt each other)
   regen: 0.06, // (Troll Regeneration)
   whets: 5, furies: 10, agains: 3,
+  heed: 0.4, // (how much of it the AI heeds when it chooses a blow: rpg/general.js genFresh)
 };
 const pc = (v) => `${Math.round(v * 1000) / 10}%`;
 const TURN = 'The wheel turns every time he is hurt by a kind of damage that he is not fully used to yet';

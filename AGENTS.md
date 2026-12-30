@@ -154,7 +154,11 @@ Done, and deployed:
     not happen to them (a buff that misses or kills, a sure hit that misses), and four debuffs said "if it lands" of what
     always does. Each has a condition that can come true now;
     tests/knacks.test.mjs keeps it so. A skill's "then" may have odds (`then.33>ready`: "There is a 33% chance that ...").
-  - Wire version onw-coop-37 for all of this.
+  - The AI and what he is used to: `genFresh` (js/rpg/general.js) only settles which kind of damage to strike with. Weighed
+    by the whole share he shrugs off (the first version, live for an hour), no blow seemed worth its while, and an
+    automatic Gojo spent half his turns on Warm-Up Is Over: automatic Sukuna beat him 10 times of 12, in 90 rounds. Now
+    it is 2 of 12 in about 38, as it was before his passives.
+  - Wire version onw-coop-38 for all of this.
 - **Mahoraga is there from the start, at Sukuna's level (#487).** The owner: "Maharaga should automatically start on the
   field once that class is maxed." and "Maharaja's level should be 100% of Sukanas."
   - `ga_mahoraga` gives the passive `k_already_here` at level 10 (js/data/jujutsu.js `gives`; its line and its card's

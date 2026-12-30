@@ -23,6 +23,16 @@ export function generalTaught(u, z) {
   return z;
 }
 
+// The kinds of damage u's blows and spells do
+const KINDS = new WeakMap(); // (by the list of what it can do)
+function kindsOf(u) {
+  const had = KINDS.get(u.abilities);
+  if (had?.n === u.abilities.length && had.d === u.s.dtype) return had.k;
+  const k = [...new Set([u.s.dtype, ...u.abilities.map((id) => ABILITIES[id]).filter((ab) => ab?.power).map((ab) => ab.dtype || u.s.dtype)])].filter((d) => d && d !== 'true');
+  KINDS.set(u.abilities, { n: u.abilities.length, d: u.s.dtype, k });
+  return k;
+}
+
 export const General = {
   // How many times over t is used to this kind of damage, and what share of it that takes off
   genSteps(t, dtype) { const A = t.s?.art; return A?.adapt ? Math.min(A.adaptMost || ADAPT_MOST, t.learnt?.[dtype] ?? (A.genAhead || 0)) : 0; },
@@ -33,6 +43,15 @@ export const General = {
   genShared(t, dtype) {
     const g = this.units.find((v) => v.summoner === t.uid && v.alive && !v.stowed && v.side === t.side && v.s.art?.genShare);
     return g ? g.s.art.genShare * this.genUsed(g, dtype) : 0;
+  },
+  // For the AI (battleai.js expectedAs): how this kind of damage does on t beside the best u has for it. It settles which
+  // blow to strike with, no more: weighed by the whole share he shrugs off, no blow seemed worth its while, and Gojo stood
+  // there making himself ready turn after turn, when hitting him is still what wears him down
+  genFresh(t, u, dtype) {
+    if (dtype === 'true' || !(t.learnt || t.s?.art?.genAhead || this.anyShare)) return 1;
+    const left = (d) => (1 - this.genUsed(t, d)) * (1 - (this.anyShare ? this.genShared(t, d) : 0));
+    const mine = left(dtype);
+    return 1 - GENERAL.heed * (1 - mine / Math.max(mine, ...kindsOf(u).map(left)));
   },
   // The wheel has turned (rpg/arts.js arHurt: a kind of damage he was not fully used to)
   genTurned(t) {

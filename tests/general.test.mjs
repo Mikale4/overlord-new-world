@@ -217,3 +217,26 @@ test('no card says "range +1": each says what reaches farther; and High Ground w
   const flat = at(0, true), hill = at(4, true), none = at(4, false);
   assert.equal(hill.d, flat.d + 2); assert.equal(none.d, flat.d);
 });
+
+test('Auto against a Mahoraga who is used to its blows: it strikes with what he knows least, and keeps striking', () => {
+  const { b, m, e } = fight([], { foes: [unitFromChar((() => { const c = buildSorcerer('gojo'); guestTo(c, 100); CH.suitSkills(c); CH.restore(c); return c; })(), 'enemy', { uid: 'e0' })] });
+  const worth = (d) => b.genFresh(m, e, d);
+  assert.equal(worth('arcane'), 1, 'nothing learnt yet');
+  m.learnt = { arcane: 6 };
+  assert.equal(worth('blunt'), 1); assert.ok(worth('arcane') < 1 && worth('arcane') >= 0.6, `${worth('arcane')}`);
+  for (const d of ['arcane', 'blunt', 'slash', 'pierce', 'fire', 'cold', 'lightning', 'force']) m.learnt[d] = 6;
+  assert.equal(worth('blunt'), worth('arcane'));
+  // Sukuna gone, his Mahoraga used to everything: ten turns of Gojo's, and more of them blows at him than not
+  let c = buildSorcerer('gojo'); guestTo(c, 100); CH.suitSkills(c); CH.restore(c);
+  let hits = 0, n = 0;
+  for (const seed of [1, 2, 3]) {
+    const g = unitFromChar(c, 'enemy', { uid: 'g' }), B = new Battle({ grid: flat(), seed, allies: [unitFromChar(sukuna(), 'ally', { uid: 'u' })], enemies: [g], inv: [] });
+    const M = B.units.find((q) => q.mid === 'jj_general'); M.maxHp = M.hp = 1e6; M.learnt = Object.fromEntries(['arcane', 'blunt', 'slash', 'pierce', 'fire', 'cold', 'lightning', 'force'].map((d) => [d, 6]));
+    Object.assign(M, { x: 7, z: 6 }); Object.assign(g, { x: 9, z: 6 }); B.units.find((q) => q.uid === 'u').hp = 1;
+    for (let i = 0; i < 60 && B.state === 'active' && n < 10 * seed; i++) {
+      const q = B.next(); if (!q) break; if (q !== g) { B.endTurn(q); B.events = []; continue; }
+      const had = M.hp; g.hp = g.maxHp; B.runAI(q); n++; if (M.hp < had) hits++; B.events = [];
+    }
+  }
+  assert.ok(n >= 25 && hits > n * 0.6, `${hits} of ${n}`);
+});

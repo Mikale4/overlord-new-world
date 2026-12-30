@@ -848,7 +848,7 @@ export const BattleAI = {
     // Blow, once a battle, all of that in one.
     if (physical && this.saviorIn(u, ab, id === 'attack_off' ? 'off' : 'main')) e *= ab.saviorLast ? saviorLastMul(u.ref) : saviorMul(u.ref);
     if (u.s.art?.echo && id !== 'attack' && id !== 'attack_off') e *= 1 + 0.5 * u.s.art.echo; // (rpg/arts.js arEcho)
-    if (t.s.art || this.anyCover || this.anyShare) e *= this.arTaken(t, u, {}, c.dtype === 'true' ? null : c.dtype); // what it shrugs off, and what its friends take for it
+    if (t.s.art || this.anyCover || this.anyShare) e *= this.arTaken(t, u, {}) * this.genFresh(t, u, c.dtype); // what it shrugs off, what its friends take for it, and what it is used to
     const strike = e;
     // what burns or bites with every blow that lands (combat.js resolveOn): Flame Blade, an enchanted weapon's added harm
     let rider = 0;

@@ -1357,6 +1357,7 @@ export class UI {
   castFromSheet(c, id) {
     const A = ABILITIES[id], g = this.g;
     const done = (msg) => { if (msg) this.toast(msg, 4500); this.renderTab(); };
+    if (A.teleport && g.tomb) return done(g.wardedWord(A));
     if (A.teleport) return this.teleportPicker(c, id);
     if ((A.target === 'ally' || A.target === 'any') && !A.allies) {
       const who = g.fieldTargets();
@@ -3451,7 +3452,7 @@ export class UI {
       if (d.a === 'help') this.openHelp(true);
       if (d.a === 'install') this.installGame(() => this.backToMenu());
       if (d.a === 'title') { g.autosave('quit', true); this.close(true); g.toTitle(); }
-      if (d.a === 'stuck') { this.close(true); g.mode = 'explore'; g.climbOut(); this.toast('Back on open ground.'); }
+      if (d.a === 'stuck') { this.close(true); g.mode = 'explore'; this.toast(g.climbOut() || 'Back on open ground.', 4000); }
       if (d.a === 'diff') this.openDifficulty();
     });
   }

@@ -3162,7 +3162,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     for friends. Some networks (school or work Wi-Fi, some mobile data) block these connections; players in a world can
     see each other's IP address, as in any game played this way.
 - **Stuck?** The System menu's "Climb out" takes you back to the last open ground you stood on (sky overhead, not
-  in water), at the cost of an hour, for the day something leaves you somewhere you can't walk out of.
+  in water), at the cost of an hour, for the day something leaves you somewhere you can't walk out of. Inside the Great
+  Tomb it stands you beside the Gate of the floor you are on and asks where to: another floor, or out.
 - **Climbing out of water.** Swimming up never lifts you over an edge as high as the water's surface, so pushing
   against a bank, a quay or a well's rim pulls you up onto it, when its top is no more than a block above the
   water. In a deep well you rise along the wall first. (Carne's well used to hold anyone who fell in.)
@@ -4897,7 +4898,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     the lake, the Glacier, the lava, the wilderness, the Ninth and Sixth Floors, and the Tenth. The Eighth Floor and
     the Treasury still open only to the Ring of Ainz Ooal Gown, and the master's door on the Ninth Floor is shut and
     warded to you. The Tomb does not close to you at ten at night (you are not its guest). The way out is the stair
-    you came down, or the Gate on the Ninth Floor.
+    you came down, or the Gate on any floor.
   - **Its people** are all hostile to you, and none of them refuses to deal with you for that alone. Speak to one
     and you choose: talk them round (Charisma and your Persuasion skill, against their level and standing), cow them
     (Strength and your level against theirs), attack them, or leave them be. The odds are shown on the buttons.

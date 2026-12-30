@@ -40,7 +40,7 @@ import { cocytusOnSnow, gargantuaInLake } from '../data/named_days.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as CH from '../rpg/character.js';
 import { moveBody } from './physics.js';
-import { NinthFloor } from './ninth.js';
+import { NinthFloor, SIXTH_RANK } from './ninth.js';
 import { SixthFloor } from './sixth.js';
 import { TombFloor, FLOOR_DEFS, FLOOR_ORDER, TRAP_FLOORS, mayVisit, needs, mayEnterThrone, THRONE_RANK } from './floor.js';
 import { WorkersRaid } from './raid.js';
@@ -68,6 +68,13 @@ export function gateModel(oneSided = false) {
   root.userData.gate = body;
   return root;
 }
+
+// The floors a Gate, the Pleiad on watch or the Ring can send you to, the Sixth among them (game/sixth.js, a floor of its own
+// kind): in order, what each is called, whether it is open to you, and who it is for if not.
+export const GATE_FLOORS = FLOOR_ORDER.flatMap((id) => (id === 'f7' ? ['sixth', id] : [id]));
+export const floorTitle = (id) => (id === 'sixth' ? 'The Sixth Floor' : FLOOR_DEFS[id].title);
+export const floorOpen = (S, id) => (id === 'sixth' ? NZ.ringBearer(S) || INV.forcedIn(S) || NZ.naz(S).rank >= SIXTH_RANK : mayVisit(S, id));
+const floorFor = (id) => (id === 'sixth' ? `a ${NZ.RANKS[SIXTH_RANK].name} or higher, or one who wears the Ring of Ainz Ooal Gown` : needs(id));
 
 // What the Guardians and the others say to you after the audience, if you go up and speak to them.
 const LINES = {
@@ -103,7 +110,8 @@ export class TombVisit {
   // ------------------------------------------------------------------ people and things in the Tomb
   put(preset, at, o = {}) {
     const g = this.g, model = o.model || presetModel(preset, { seed: 'tomb_' + preset });
-    const e = g.entities.makeEnt('scene', model, C(at.x), at.y + (o.dy || 0), C(at.z), {
+    // (a spot that names no height is on the floor: the Gates of the deep floors were once put at no height at all, and never drawn)
+    const e = g.entities.makeEnt('scene', model, C(at.x), (at.y ?? BASE + 1) + (o.dy || 0), C(at.z), {
       yaw: at.yaw ?? 0, name: o.name || preset, talkable: !!o.talk, reach: o.reach || 3.2,
       tomb: o.talk ? { id: o.id || preset, label: o.talk } : null, update: (e, dt) => this.tick(e, dt),
     });
@@ -191,6 +199,7 @@ export class TombVisit {
     if (this.hostile) { const N = NZ.naz(this.S); N.intrusions = (N.intrusions || 0) + 1; N.heat = Math.min(100, (N.heat || 0) + 10); }
     if (this.forced) return this.toFloor('f1', 'surface');
     if (this.via === 'surface' && mayVisit(this.S, 'f1')) return this.toFloor('f1', 'surface');
+    if (this.via === 'ring' && this.dest === 'sixth') return this.toSixth('ring');
     if (this.via === 'ring' && this.dest && this.dest !== 'ninth' && FLOOR_DEFS[this.dest]) return this.toFloor(this.dest, 'ring');
     this.ninth.spawn();
     this.openGate(SPOTS.ninthRing, 'Step into the Gate (leave the Tomb)', 0);
@@ -201,7 +210,7 @@ export class TombVisit {
   }
   // Down to the Sixth Floor, and back up: the people of the floor you leave go back to their days (nobody is simulated
   // there while you are away), and the floor you come to fills with whoever its day puts there.
-  toSixth() {
+  toSixth(how = 'maid') {
     const g = this.g, I = SPOTS.sixthIn;
     this.ninth?.despawn(); this.floor?.despawn(); this.floor = null;
     this.clear();
@@ -211,6 +220,7 @@ export class TombVisit {
     g.camera.yaw = -I.yaw;
     this.sixth.spawn();
     this.openGate(SPOTS.sixthGate, 'Step into the Gate', Math.PI / 2);
+    if (this.hostile && !this.forced && how !== 'maid') return this.alarm(`${how === 'ring' ? 'The ring sets you down' : 'You come out'} on the Sixth Floor, on the sand of a great Amphitheatre.`);
     return this.say('The Sixth Floor', this.sixth.welcome());
   }
   toNinth(how = 'gate') {
@@ -229,6 +239,7 @@ export class TombVisit {
   ringTo(dest) {
     if (dest === this.stage) return 'You are there already.';
     if (dest === 'ninth') { this.ninth ||= new NinthFloor(this); this.toNinth('ring'); return null; }
+    if (dest === 'sixth' && floorOpen(this.S, dest)) { this.toSixth('ring'); return null; }
     if (!FLOOR_DEFS[dest] || !mayVisit(this.S, dest)) return `${FLOOR_DEFS[dest]?.name || 'That place'} is not open to you.`;
     this.toFloor(dest, 'ring');
     return null;
@@ -287,7 +298,20 @@ export class TombVisit {
   }
   refuseArch(a, to) {
     this.stepBack(a);
-    this.say('The arch', `The dark in the arch is as hard as stone to you: ${FLOOR_DEFS[to].name} is not open to you.\n\n(It is for ${needs(to)}.)`);
+    this.say('The arch', `The dark in the arch is as hard as stone to you: ${FLOOR_DEFS[to].name} is not open to you.\n\n(It is for ${needs(to)}. The Gate on this floor still takes you back up, to another floor, or out of the Tomb.)`, [
+      { label: 'Go back to the Gate', fn: () => this.toGate() },
+      { label: 'Stay here', fn: () => null },
+    ]);
+  }
+  // Beside the Gate of the floor you are on, and asked where to: from an arch that will not open, or by the menu's "Climb out"
+  // (Game.climbOut). False where there is no Gate to go to (a prisoner, the raid, the audience).
+  toGate() {
+    if (this.why !== 'guest' || this.raid || !this.gate) return false;
+    const P = this.gate.body.pos, x = Math.floor(P.x), z = Math.floor(P.z), W = this.g.world;
+    const [dx, dz] = [[-2, 0], [0, 2], [2, 0], [0, -2], [-1, 1], [1, 1], [-1, -1], [1, -1]].find(([a, b]) => [0, 1].every((h) => !W.isSolid(x + a, BASE + 1 + h, z + b)) && W.isSolid(x + a, BASE, z + b)) || [0, 0];
+    this.g.placePlayer({ x: x + dx, y: BASE + 1, z: z + dz }, Math.atan2(-dx, -dz));
+    this.gateUsed();
+    return true;
   }
   stepBack(a) {
     const g = this.g, north = a.wall === 'N';
@@ -295,9 +319,9 @@ export class TombVisit {
   }
   // The floors the Pleiad on watch (or the Gate) can send you to, and which of them are open to you.
   floorDirectory(title, pre = '') {
-    const S = this.S, opts = FLOOR_ORDER.filter((id) => id !== this.stage).map((id) => ({ label: `${FLOOR_DEFS[id].title}${mayVisit(S, id) ? '' : ' (not open to you)'}`, off: !mayVisit(S, id), fn: () => this.g.warp('gate', () => this.toFloor(id)) }));
-    const shut = FLOOR_ORDER.filter((id) => !mayVisit(S, id));
-    this.say(title, `${pre}${shut.length ? `\n\n(Not open to you: ${shut.map((id) => `${FLOOR_DEFS[id].name}, for ${needs(id)}`).join('; ')}.)` : ''}`, [...opts, { label: 'Not now', fn: () => null }]);
+    const S = this.S, opts = GATE_FLOORS.filter((id) => id !== this.stage).map((id) => ({ label: `${floorTitle(id)}${floorOpen(S, id) ? '' : ' (not open to you)'}`, off: !floorOpen(S, id), fn: () => this.g.warp('gate', () => (id === 'sixth' ? this.toSixth('gate') : this.toFloor(id))) }));
+    const shut = GATE_FLOORS.filter((id) => !floorOpen(S, id));
+    this.say(title, `${pre}${shut.length ? `\n\n(Not open to you: ${shut.map((id) => `${floorTitle(id).replace(/^The/, 'the')}, for ${floorFor(id)}`).join('; ')}.)` : ''}`, [...opts, { label: 'Not now', fn: () => null }]);
   }
   // Each half second or so on one of those floors: its people, its arches, and on the Tenth Floor, the doors.
   floorCheck(P) {
@@ -597,7 +621,7 @@ export class TombVisit {
   // What an enemy of the Tomb is told on each floor it comes to, in place of a guest's welcome.
   hostileNote() {
     const ring = NZ.ringBearer(this.S);
-    return `(You are the Tomb's enemy, and everyone here is hostile to you. Nobody refuses you for that alone: talk them round (Charisma) or cow them (Strength), and they deal with you for the rest of the day. Fail to talk them round and they call the Tomb's defenders; fail to cow them and they fight you, with anyone near enough to join in. You can attack anyone here. ${this.forced ? 'The arches of the stairs and the Gate on each floor take you to the others, all but the Eighth Floor and the Treasury, which open only to the Ring. The way out is the stair you came down, or the Gate on the Ninth Floor.' : ring ? 'The ring takes you on, or out, whenever you want.' : ''} The Tomb does not close to you at night: you are not its guest.)`;
+    return `(You are the Tomb's enemy, and everyone here is hostile to you. Nobody refuses you for that alone: talk them round (Charisma) or cow them (Strength), and they deal with you for the rest of the day. Fail to talk them round and they call the Tomb's defenders; fail to cow them and they fight you, with anyone near enough to join in. You can attack anyone here. ${this.forced ? 'The arches of the stairs and the Gate on each floor take you to the others, all but the Eighth Floor and the Treasury, which open only to the Ring. The way out is the stair you came down, or the Gate on any floor.' : ring ? 'The ring takes you on, or out, whenever you want.' : ''} The Tomb does not close to you at night: you are not its guest.)`;
   }
   // Who an entity of the Tomb is, as someone you can deal with or fight: { id (their own, for rpg/invasion.js),
   // foe (who they fight as, if not id), name, p (their household record), e, look | model, dumb (nothing to say) }.

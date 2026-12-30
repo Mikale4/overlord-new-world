@@ -57,7 +57,7 @@ import * as CAR from '../rpg/careers.js';
 import { Convoy, pushOutOf } from './convoy.js';
 import { CoachRide, coachTrip } from './coachride.js';
 import { LoneWagon, ParkedWagon } from './lonewagon.js';
-import { TombVisit } from './tomb.js';
+import { TombVisit, GATE_FLOORS, floorTitle, floorOpen } from './tomb.js';
 import { loanDue, FLOOR_DEFS, FLOOR_ORDER, mayVisit } from './floor.js';
 import { BerkanaVisit, SPOT as BERK_SPOT } from './berkana.js';
 import { CourtAudience } from './court.js';
@@ -292,6 +292,8 @@ export function bloom(world, pos, radius=3) {
   return yellow.length+red.length;
 }
 
+// The Seventh Floor, lit red from below by its river: the rock, the people, the light from one side, the far dark (render/renderer.js updateEnv under)
+const LAVA_LIGHT = { rock: [2.7, 1.35, 0.95], body: [1.05, 0.76, 0.64], sun: [0.8, 0.42, 0.24], far: [0.12, 0.036, 0.016], torch: 1.7 };
 export class Game {
   constructor(canvas) {
     CH.setPurse(() => this.S?.coin || 0); // the Frost Dragon's hoard is the party's purse (data/unique.js)
@@ -1482,7 +1484,7 @@ export class Game {
     let w = this.tomb ? { rain: 0, cloud: 0.5, fog: 0, label: this.city.gen.regionName(pos.x, pos.z).includes('Fifth') ? 'The Glacier\'s white sky' : this.city.gen.regionName(pos.x, pos.z).includes('Sixth') ? 'The Sixth Floor\'s made sky' : this.city.gen.regionName(pos.x, pos.z).includes('Eighth') ? 'The Eighth Floor\'s sky' : this.city.gen.regionName(pos.x, pos.z).includes('Seventh') ? 'The heat of the lava' : 'Deep underground' } : weatherAt(S.t, region);
     if (!this.tomb && (S.clearSkyUntil || 0) > S.t) w = { ...w, rain: 0, fog: 0, cloud: Math.min(w.cloud || 0, 0.15), label: 'Clear (Control Weather)' };
     this.weather = w;
-    const h = hourOf(S.t);
+    const tl = this.tomb && this.tombLight(), h = tl ? 12 : hourOf(S.t);
     const race = RACES[S.player.race];
     const under = this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) > pos.y + 3;
     // indoors or underground the rain falls outside, not round you
@@ -1490,12 +1492,19 @@ export class Game {
     // under a mountain (the dwarves' cavern): the far dark is dark, not the sky's colour, and the sun does not reach
     const cave = this.world.gen.underground?.(pos.x, pos.z) ? 1 : 0;
     if (cave) w = this.weather = { ...w, label: 'Under the mountain' };
-    this.r.updateEnv(h, { ...w, storm: w.rain > 0.75 }, { mist: region === 'katze' ? 0.8 : 0, nightVision: race.darkvision ? 0.75 : 0, shelter: shelter || !!cave, cave });
+    this.r.updateEnv(h, { ...w, storm: w.rain > 0.75 }, { mist: region === 'katze' ? 0.8 : 0, nightVision: race.darkvision ? 0.75 : 0, shelter: shelter || !!cave, cave, under: tl?.under });
     const lamp = S.lantern && CH.invCount(S.inv, 'lantern') > 0 ? 9 : (S.lightUntil || 0) > S.t ? 11 : 0;
     // a torch somebody else is holding in the dark (game/raid.js: Heavy Masher's in the Black Capsule)
     const torch = this.tomb?.torch;
     if (torch && !lamp) this.r.setPlayerLight(torch, torch.r);
     else this.r.setPlayerLight(pos, lamp || (under && race.darkvision ? 0 : 0));
+  }
+  // The light of the Tomb's floors under rock. No hour of the day reaches them: what lights them (lamps, the Glacier's white
+  // sky, the lava) burns the same at midnight as at noon. Null on the Sixth and the Eighth, whose skies keep the hours.
+  tombLight() {
+    const p = this.player.body.pos, n = this.city?.gen.regionName(p.x, p.z) || '';
+    if (/Sixth|Eighth/.test(n)) return null;
+    return { under: /Seventh/.test(n) ? LAVA_LIGHT : null };
   }
   toggleLantern() {
     if (!CH.invCount(this.S.inv, 'lantern')) { this.ui.toast('You have no lantern.'); return; }
@@ -1790,7 +1799,8 @@ export class Game {
     this.S.safe = { x, y, z, where: this.city ? this.city.region : 'world' };
   }
   climbOut() {
-    if (this.tomb) { this.ui.toast(this.tomb.berkana ? 'You are with the expedition: the way out is the way you came, with them.' : 'There is no climbing out of the Tomb.'); return; }
+    if (this.tomb?.toGate?.()) return 'You are beside this floor\'s Gate.'; // (in the Tomb: its Gate takes you to the other floors, or out)
+    if (this.tomb) return this.tomb.berkana ? 'You are with the expedition: the way out is the way you came, with them.' : 'There is no climbing out of the Tomb.';
     const S = this.S, where = this.city ? this.city.region : 'world', sf = S.safe?.where === where ? S.safe : null;
     let at = sf;
     if (!at) { // nowhere recorded: the city's gate, or the nearest place in the borderlands
@@ -5233,8 +5243,8 @@ export class Game {
     if (err) return this.ui.toast(err, 4000);
     const S = this.S, v = this.tomb, here = v?.stage;
     const go = (dest) => () => { const e = this.guildRingTeleport(c, dest); if (e) this.ui.toast(e, 4500); };
-    const floors = [['ninth', 'The Ninth Floor (the household)'], ...FLOOR_ORDER.map((id) => [id, FLOOR_DEFS[id].title])]
-      .filter(([id]) => id !== here && (id === 'ninth' || mayVisit(S, id)));
+    const floors = [['ninth', 'The Ninth Floor (the household)'], ...GATE_FLOORS.map((id) => [id, floorTitle(id)])]
+      .filter(([id]) => id !== here && (id === 'ninth' || floorOpen(S, id)));
     const shut = !v && NZ.guestWhy(S, S.t);
     const opts = [
       ...(v ? [{ label: 'Out of the Tomb (back where you were)', fn: go('out') }] : []),
@@ -5253,7 +5263,7 @@ export class Game {
     if (v) {
       if (dest === 'out') { v.outBy = 'ring'; this.journal('The guild ring carries you out of the Tomb, back where you were.'); this.warp('ring', () => this.leaveTomb('back')); return null; }
       if (dest === v.stage) return 'You are there already.';
-      if (dest !== 'ninth' && (!FLOOR_DEFS[dest] || !mayVisit(S, dest))) return `${FLOOR_DEFS[dest]?.name || 'That place'} is not open to you.`;
+      if (dest !== 'ninth' && (!GATE_FLOORS.includes(dest) || !floorOpen(S, dest))) return `${GATE_FLOORS.includes(dest) ? floorTitle(dest) : 'That place'} is not open to you.`;
       this.warp('ring', () => v.ringTo(dest));
       return null;
     }
@@ -5275,11 +5285,11 @@ export class Game {
     }
     const shut = NZ.guestWhy(S, S.t);
     if (shut) return shut;
-    if (dest !== 'ninth' && !(FLOOR_DEFS[dest] && mayVisit(S, dest))) return `${FLOOR_DEFS[dest]?.name || 'That place'} is not open to you.`;
+    if (dest !== 'ninth' && !(GATE_FLOORS.includes(dest) && floorOpen(S, dest))) return `${GATE_FLOORS.includes(dest) ? floorTitle(dest) : 'That place'} is not open to you.`;
     this.advanceTime(60);
     NZ.guestVisit(S, S.t);
     S.visited ||= {}; S.visited.nazarick = true;
-    this.journal(`The guild ring carries you through the Tomb's wards to ${dest === 'ninth' ? 'the Ninth Floor' : FLOOR_DEFS[dest].name}.`);
+    this.journal(`The guild ring carries you through the Tomb's wards to ${dest === 'ninth' ? 'the Ninth Floor' : floorTitle(dest).replace(/^The/, 'the')}.`);
     this.warp('ring', () => this.enterTomb('guest', '', 'ring', null, dest));
     return null;
   }
@@ -7722,12 +7732,14 @@ export class Game {
     const A = ABILITIES[id];
     if (!A || !A.field || A.unfinished || this.mode === 'battle' || this.S?.coopDown) return false;
     if (A.flySpell && c !== this.S.player) return false;
-    if (this.tomb && !A.lightSpell) return false; // the Tomb's own magic swallows anything that would carry you off
+    if (this.tomb && !A.lightSpell && !A.teleport) return false; // the Tomb's own magic swallows anything that would carry you off (a teleport is offered, and says so: castField)
     return CH.knownAbilities(c).includes(id);
   }
   fieldTargets() { return this.partyChars(); }
   // Where Teleportation can take the party from here (rpg/travel.js decides which places count).
   teleportDestinations() { return TR.teleportPlaces(this.S, PLACES, this.player.body.pos, this.world.plan.buildings); }
+  // Why no teleport works inside the Tomb, and what does.
+  wardedWord(A) { return `Nazarick's wards stop ${A.name}: only the Ring of Ainz Ooal Gown can teleport in here.${this.tomb?.gate && this.tomb.why === 'guest' ? ' The Gate on this floor (the violet ring on your map) takes you to the other floors, or out.' : ''}`; }
   // Cast a field ability. Returns a message for the player (what happened, or why it could not).
   castField(c, id, t = c, opt = {}) {
     const S = this.S, A = ABILITIES[id];
@@ -7762,6 +7774,7 @@ export class Game {
       this.flyTime = 25;
       msg = 'You rise into the air. Hold jump to climb, C to sink. The spell fades in about 25 seconds.';
     } else if (A.teleport) {
+      if (this.tomb) return this.wardedWord(A);
       if (S.abroad) return 'Teleportation reaches only within the borderlands; every place you know is too far from here.';
       if (this.scenes.active || (this.mode !== 'explore' && this.mode !== 'menu')) return 'Not now.';
       const D = this.teleportDestinations().find((d) => d.id === opt.dest);

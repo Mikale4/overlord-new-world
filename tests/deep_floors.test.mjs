@@ -220,7 +220,7 @@ const walkInto = (g, a) => { const P = g.player.body.pos; P.x = a.at.x + 0.5; P.
 test('the Pleiad on watch opens a Gate only to the floors a guest\'s standing allows; the Ring opens them all', () => {
   const open = (rank, ring) => { const g = guest(rank, ring); directory(g); return Object.fromEntries(g.shown.opts.filter((o) => /Floor|Treasury/.test(o.label)).map((o) => [o.label.replace(/ \(not open to you\)/, ''), !o.off])); };
   const a = open(3);
-  for (const f of ['The First Floor', 'The Second Floor', 'The Third Floor', 'The Fourth Floor', 'The Fifth Floor']) assert.equal(a[f], true, `${f} for a ${NZ.RANKS[3].name}`);
+  for (const f of ['The First Floor', 'The Second Floor', 'The Third Floor', 'The Fourth Floor', 'The Fifth Floor', 'The Sixth Floor']) assert.equal(a[f], true, `${f} for a ${NZ.RANKS[3].name}`);
   for (const f of ['The Seventh Floor', 'The Tenth Floor', 'The Eighth Floor', 'The Treasury']) assert.equal(a[f], false, f);
   const b = open(4);
   assert.equal(b['The Seventh Floor'], true); assert.equal(b['The Tenth Floor'], true);
@@ -294,7 +294,7 @@ test('the stairs: each arch takes you to the next floor, and back, only where yo
   assert.equal(h.tomb.stage, 'f7');
   assert.match(h.shown.text, /not open to you/);
   assert.ok(h.player.body.pos.z < FLOOR_DEFS.f7.arches[0].at.z - 1, 'you are put back out of the arch');
-  pick(h, /Continue/);
+  pick(h, /Stay here/);
   h.tomb.check(); // a step out of the arch, as the next frame would see it
   h.S.player.equip.acc1 = 'ring_aog';
   walkInto(h, FLOOR_DEFS.f7.arches[0]);
@@ -334,6 +334,64 @@ test('the Gate on a floor goes back to the Ninth Floor, to another floor, or out
   assert.ok(g.tomb.find('n9_yuri') || g.tomb.ents.some((e) => e.tid.startsWith('n9_')), 'the Ninth Floor is full again');
   assert.ok(!g.tomb.ents.some((e) => e.floorFolk), 'nobody from the Third Floor came up');
   assert.equal(new Set(ids(g)).size, ids(g).length);
+});
+
+// The owner was stranded on the Seventh Floor (#482): its Gate stood at no height at all, so it was never drawn, its arch would
+// not open without the Ring, and the Sixth Floor was on nobody's list.
+test('nobody is stranded: every floor\'s Gate stands on its ground where you come out, is on every list, and takes you out', async () => {
+  const INV = await import('../js/rpg/invasion.js');
+  const { GATE_FLOORS, floorOpen, floorTitle } = await import('../js/game/tomb.js');
+  assert.deepEqual(GATE_FLOORS, ['f1', 'f2', 'f3', 'f4', 'f5', 'sixth', 'f7', 'f8', 'f10', 'treasury']);
+  for (const id of GATE_FLOORS) {
+    const g = guest(4, true), v = g.tomb;
+    go(g, floorTitle(id));
+    assert.equal(v.stage, id);
+    const p = g.player.body.pos, G = v.gate.body.pos;
+    assert.ok([G.x, G.y, G.z].every(Number.isFinite), `${id}: its Gate is somewhere (${G.x}, ${G.y}, ${G.z})`);
+    assert.ok(Math.abs(G.y - p.y) < 1.5, `${id}: and at your height`);
+    assert.ok(Math.hypot(G.x - p.x, G.z - p.z) < 9, `${id}: near where you come out`);
+    // from the far side of the floor, the menu's way out stands you beside it and asks where to
+    p.x += 30;
+    assert.match(g.climbOut(), /beside this floor's Gate/);
+    assert.ok(Math.hypot(G.x - p.x, G.z - p.z) < 3.4, `${id}: beside the Gate`);
+    assert.ok(!tomb.isSolid(Math.floor(p.x), BASE + 1, Math.floor(p.z)), `${id}: not in a wall`);
+    pick(g, /Out of the Tomb/);
+    assert.equal(g.tomb, null, `${id}: out`);
+  }
+  // one who forced a way in, without the Ring, on the Seventh Floor: the arch says so, and offers the Gate; the Sixth is on its list
+  const g = guest(0), S = g.S;
+  INV.forceIn(S, S.t); g.tomb.forced = true;
+  g.tomb.toFloor('f7'); pick(g, /Continue/);
+  walkInto(g, FLOOR_DEFS.f7.arches[0]);
+  assert.match(g.shown.text, /not open to you[\s\S]*The Gate on this floor still takes you/);
+  pick(g, /Go back to the Gate/);
+  assert.ok(Math.hypot(g.tomb.gate.body.pos.x - g.player.body.pos.x, g.tomb.gate.body.pos.z - g.player.body.pos.z) < 3.4);
+  pick(g, /To another floor/);
+  for (const id of GATE_FLOORS) if (id !== 'f7') assert.equal(!g.shown.opts.find((o) => o.label.startsWith(floorTitle(id))).off, floorOpen(S, id), id);
+  pick(g, /^The Sixth Floor$/);
+  assert.equal(g.tomb.stage, 'sixth');
+  assert.equal(floorOpen({ flags: {}, factions: {}, player: { equip: {} } }, 'sixth'), false, 'a stranger is not taken there');
+});
+
+test('a teleport spell in the Tomb is offered, and says why it will not work and what will', () => {
+  const g = guest(4), c = g.S.player, id = 'teleportation';
+  c.classes = { mage: 15, archmage: 4 }; c.mp = 200;
+  go(g, 'The Seventh Floor');
+  assert.ok(g.fieldCastable(c, id), 'its Cast button is there');
+  const mp = c.mp, said = g.castField(c, id, null, 'erantel');
+  assert.match(said, /wards stop .*only the Ring of Ainz Ooal Gown[\s\S]*The Gate on this floor/);
+  assert.equal(c.mp, mp, 'and nothing is spent');
+  assert.equal(g.tomb.stage, 'f7');
+});
+
+test('the floors under rock are as light at midnight as at noon; the Sixth\'s and the Eighth\'s skies keep the hours', () => {
+  const g = guest(4, true);
+  for (const [f, lit] of [['The First Floor', true], ['The Fifth Floor', true], ['The Sixth Floor', false], ['The Seventh Floor', true], ['The Eighth Floor', false], ['The Tenth Floor', true]]) {
+    if (g.tomb.stage === 'ninth') directory(g); else { g.tomb.use(g.tomb.find('gate')); pick(g, /another floor/); }
+    pick(g, new RegExp(`^${f}$`)); pick(g, /Continue/);
+    assert.equal(!!g.tombLight(), lit, f);
+    assert.equal(!!g.tombLight()?.under, f === 'The Seventh Floor', `${f}: red from the lava`);
+  }
 });
 
 test('they keep their days while you watch, the floor waits an hour with you, and it closes to guests at ten at night', () => {

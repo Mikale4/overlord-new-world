@@ -345,6 +345,14 @@ export class Renderer {
       top.lerp(new THREE.Color(0.02, 0.02, 0.02), cave); hor.lerp(new THREE.Color(0.035, 0.03, 0.03), cave);
       this.U.uTorch.value.setRGB(1.0, 0.68, 0.36).multiplyScalar(1.3);
     }
+    // a place under rock with a light of its own (game.js tombLight): the blocks', the people's, from one side, and the far dark
+    const own = opts.under;
+    if (own) {
+      this.U.uAmb.value.setRGB(...own.rock); amb.setRGB(...own.body); sunCol.setRGB(...own.sun); this.U.uSunCol.value.copy(sunCol);
+      for (const c of [fogCol, top, hor]) c.setRGB(...own.far);
+      this.U.uTorch.value.setRGB(1.0, 0.68, 0.36).multiplyScalar(own.torch);
+      if (this.flash > 0) { amb.lerp(new THREE.Color(1.4, 1.4, 1.6), this.flash); this.U.uAmb.value.copy(amb); }
+    }
     if (this.flash > 0) { top.lerp(new THREE.Color(0.9, 0.9, 1), this.flash * 0.6); }
     this.U.uFogCol.value.copy(fogCol);
     this.U.uHaze.value.copy(fogCol).lerp(new THREE.Color(1.0, 0.78, 0.5), clamp(day * (1 - cloud) * 0.5 + dusk * 0.8, 0, 1)).lerp(mistCol, mist * 0.6);

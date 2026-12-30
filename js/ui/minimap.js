@@ -328,6 +328,14 @@ export class MiniMap {
       const [sx, sz] = scr(led.body.pos.x, led.body.pos.z), a = Math.atan2(sz - r, sx - r);
       if (Math.hypot(sx - r, sz - r) > r - 6) { ctx.save(); ctx.translate(r + Math.cos(a) * (r - 9), r + Math.sin(a) * (r - 9)); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-5, -6); ctx.lineTo(-2.5, 0); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fillStyle = '#ffd24a'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#000'; ctx.stroke(); ctx.restore(); }
     }
+    // in the Tomb, the Gate of the floor you are on (game/tomb.js): a violet ring, or an arrow at the rim
+    const gt = g.tomb?.gate?.body.pos;
+    if (gt) {
+      const [sx, sz] = scr(gt.x, gt.z), d = Math.hypot(sx - r, sz - r);
+      ctx.fillStyle = '#050308';
+      if (d < r - 8) { ctx.beginPath(); ctx.ellipse(sx, sz, 4, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 3.4; ctx.strokeStyle = '#000'; ctx.stroke(); ctx.lineWidth = 1.8; ctx.strokeStyle = '#c08aff'; ctx.stroke(); }
+      else { const a = Math.atan2(sz - r, sx - r), ex = r + Math.cos(a) * (r - 7), ez = r + Math.sin(a) * (r - 7); ctx.fillStyle = '#c08aff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 5, ez + Math.sin(a) * 5); ctx.lineTo(ex - Math.sin(a) * 4, ez + Math.cos(a) * 4); ctx.lineTo(ex + Math.sin(a) * 4, ez - Math.cos(a) * 4); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    }
     // your horse, where you left it (rpg/horses.js): a brown diamond, or an arrow at the rim
     const hw = S.horse?.wait && waitMap(S.horse) === g.mapKey() ? S.horse.wait : null;
     if (hw) {

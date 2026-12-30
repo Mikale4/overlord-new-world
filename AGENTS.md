@@ -127,6 +127,19 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Stranded on the Tomb's Seventh Floor (#482).** Owner, forced in at Day 5, past Cocytus and Demiurge: "it said I need the
+  Ring [...] and there's no other way back to the 5th floor, so I'm pretty much soft locked"; "It didn't list the 6th floor"; "I
+  have greater teleportation on [Rimuru] [...] but I can't seem to use it in the tomb"; and at the Gate, "I don't see a graphic
+  for it. Where's the visual portal?" Four faults. **The Gate:** `DEEP_SPOTS` (js/world/deep.js) names no `y` for the Gates of the
+  First, Second, Third, Seventh and Eighth Floors and the Treasury, so `TombVisit.put` stood them at NaN: they worked and were never drawn. A
+  spot without a height is on the floor now; the First, Second, Third and Seventh have theirs in view of where you come out, and
+  the minimap marks the floor's Gate (a violet ring, or an arrow at the rim). An arch that will not open offers "Go back to the
+  Gate" (`toGate`), the menu's Climb out does the same in the Tomb, and the intruder's note no longer says only the Ninth's Gate leads out.
+  **The Sixth Floor** is on every list (`GATE_FLOORS`, `floorOpen`, `floorTitle` in js/game/tomb.js; game/floor.js FLOOR_ORDER holds only
+  the TombFloor kind): for a rank of SIXTH_RANK, the Ring, or one who forced a way in. **The dark:** the floors under rock took the hour of
+  the world outside and went black at night; `Game.tombLight` gives them noon's light at any hour, and the Seventh a red light of its own
+  (`LAVA_LIGHT`, renderer.js `opts.under`); the Sixth and the Eighth keep the hours. **Teleport spells** keep their Cast
+  button in the Tomb and say why they fail (`wardedWord`): the wards themselves are unchanged. Tests in tests/deep_floors.test.mjs.
 - **The fight stood still at the killing blow in Gojo's or Sukuna's domain (#481).** Owner, three times in one evening: "The
   fight isn't advancing. Nothing's happening. Must be some type of bug." The camera of a clutch shot (battlecine.js `rigFor`)
   asks the domain what stands on its field (`WonderDomain.solid`); `Expansion.enter` (jujutsuDomain.js) had never set `this.B`

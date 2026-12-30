@@ -549,10 +549,10 @@ function paintLibrary(p) {
 // The way into each floor: where a guest comes out of the Gate (and the Gate stands), where you come out of the
 // stair from the floor above (from) and below (back), and the arches you walk into to leave by the stairs.
 export const DEEP_SPOTS = {
-  f1: { in: { x: 32, z: 205, yaw: FS }, gate: { x: 36, z: 203 }, fromUp: { x: 32, z: 202, yaw: FS }, up: { x: 32, z: 199, to: 'surface' }, down: { x: 32, z: 267, to: 'f2' } },
-  f2: { in: { x: 95, z: 205, yaw: FS }, gate: { x: 99, z: 203 }, fromUp: { x: 95, z: 202, yaw: FS }, fromDown: { x: 95, z: 263, yaw: FN }, up: { x: 95, z: 199, to: 'f1' }, down: { x: 95, z: 267, to: 'f3' } },
-  f3: { in: { x: 159, z: 205, yaw: FS }, gate: { x: 163, z: 203 }, fromUp: { x: 159, z: 202, yaw: FS }, fromDown: { x: 159, z: 263, yaw: FN }, up: { x: 159, z: 199, to: 'f2' }, down: { x: 159, z: 267, to: 'f4' } },
-  f7: { in: { x: 46, z: 284, yaw: FS }, gate: { x: 50, z: 282 }, fromDown: { x: 46, z: 340, yaw: FN }, down: { x: 46, z: 343, to: 'f8' } },
+  f1: { in: { x: 32, z: 205, yaw: FS }, gate: { x: 36, z: 206 }, fromUp: { x: 32, z: 202, yaw: FS }, up: { x: 32, z: 199, to: 'surface' }, down: { x: 32, z: 267, to: 'f2' } },
+  f2: { in: { x: 95, z: 205, yaw: FS }, gate: { x: 99, z: 206 }, fromUp: { x: 95, z: 202, yaw: FS }, fromDown: { x: 95, z: 263, yaw: FN }, up: { x: 95, z: 199, to: 'f1' }, down: { x: 95, z: 267, to: 'f3' } },
+  f3: { in: { x: 159, z: 205, yaw: FS }, gate: { x: 163, z: 206 }, fromUp: { x: 159, z: 202, yaw: FS }, fromDown: { x: 159, z: 263, yaw: FN }, up: { x: 159, z: 199, to: 'f2' }, down: { x: 159, z: 267, to: 'f4' } },
+  f7: { in: { x: 46, z: 284, yaw: FS }, gate: { x: 50, z: 286 }, fromDown: { x: 46, z: 340, yaw: FN }, down: { x: 46, z: 343, to: 'f8' } },
   f8: { in: { x: 104, z: 282, yaw: FS }, gate: { x: 108, z: 281 }, fromUp: { x: 104, z: 280, yaw: FS }, up: { x: 104, z: 277, to: 'f7' } },
   treasury: { in: { x: 177, z: 282, yaw: FS }, gate: { x: 181, z: 280 }, door: { x: 177, z: 320 }, arms: { x: 177, z: 323, yaw: FS },
     pandora: { x: 177, z: 328, yaw: FN }, maus: { z: MAUS_DOOR.z + 1 }, mausBack: { x: 177, z: 329, yaw: FN } },

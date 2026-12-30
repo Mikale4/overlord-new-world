@@ -210,7 +210,9 @@ export class PurgatoryDomain extends WonderDomain {
     try { await this.load(); } catch (e) { console.warn('Purgatory could not be made; the fight stays where it is.', e); return false; }
     if (v.b !== b || v.skip) return false;
     const m = v.models.get(uid), cine = v.cine, show = cine.on(), sc = cine.sc(), F = v.spec?.F;
-    if (show) this.tear();
+    // (won in a clash of domains, clashview.js: everybody has just seen it stand, so nobody is dragged down into it again)
+    const seen = !!v.clashV?.el;
+    if (show && !seen) this.tear();
     // the ground goes from under him, and he does not look down
     let lit = null;
     if (m) {
@@ -229,7 +231,7 @@ export class PurgatoryDomain extends WonderDomain {
     let c;
     v.hush = show; // (nobody talks over it)
     try {
-      await this.crossOver(() => {
+      await (seen ? (f) => f() : (f) => this.crossOver(f, 3.6 / sc, true))(() => {
         this.enter();
         // down from the moon, past the cathedral and the cages, onto the flags
         c = v.wpos(Math.floor(b.grid.w / 2), Math.floor(b.grid.h / 2));
@@ -239,7 +241,7 @@ export class PurgatoryDomain extends WonderDomain {
           const l0 = new THREE.Vector3(c.x - 15, this.floor + 31, c.z - R - 60), l1 = c.clone();
           cine.scene({ hard: true, dur: 5.1, fov: 58, eye: (k) => e0.clone().lerp(e1, ease(k)), look: (k) => l0.clone().lerp(l1, ease(Math.max(0, (k - 0.65) / 0.35))) }, uid);
         }
-      }, 3.6 / sc, true);
+      });
       if (v.b !== b) return true;
       v.banner('Purgatory', 'Not even Hell itself wants him', 'title'); v.sfx('bell', {}, c); this.toll = 1;
       await v.wait((show ? 1.5 : 0.3) * sc);

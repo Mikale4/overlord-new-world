@@ -127,6 +127,28 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Two ways to swing a domain clash, and the clash as a real fight in 3D (#485).** Owner: "is there any way or mechanic to swing a losing
+  domain clash at some kind of odds?", and of a last stand and a push-or-brace choice: "build both". Then: "domain clashes need to look more
+  dynamic and dramatic and cinematic. Like a real struggle between sides. Voice lines and everything too" (words on the screen, no audio),
+  "close-ups on face expressions (yes, they should get varying face expressions based on whats happening during any stage of the clash).
+  Close-ups on possible cheap tricks each side is trying to do to throw the other side off, with their weapons or abilities. Dramatic 3D 360
+  degree view of the clash, with camera moving dynamically".
+  - *Rules* (js/rpg/clash.js, README "Domain clashes"): the choice (`READ_AT`, `READ_X`, `BEATS`, `HABIT`, `TELL`) and the last stand (`STAND_*`,
+    `clashStake`). All the numbers are ours, picked by playing it out thousands of times, and so is the third option, Feint: with push and
+    brace alone, brace was always right and there was nothing to read. Chances at level 100, before → Auto → a player who answers the signs:
+    Gojo against Hellsing 13 → 33 → about 45%, Gojo against Sukuna 18 → 37 → 50, Hellsing against Gojo 84 → 66 → 75. Nobody is put out before
+    the choice (`KEEP`): a badly hurt one was, in up to 14 clashes of 100, and that is who needs it most.
+  - A clash is now settled in parts, `b.clash.F` being the plain data of one that waits for an answer; every part is a `clash` event (`more`,
+    `on`). Co-op uses the same `clash` order for all the questions. onw-coop-35.
+  - *The page*: clashview.js (the timeline), clashstage.js (both worlds whole in a scene of their own, the line between them, the camera),
+    clashduel.js (how each of the four fights, and their finishing moves), clashtricks.js (three cheap tricks each, ours), data/clashlines.js,
+    render/moods.js (faces: Gojo, Sukuna, Hellsing, Trap Trick; "i like the face expressions you did for hellsing. put them in").
+  - The owner turned down two beams pushing at each other: "They're shooting a beam at each other. It just looks weird." No beams between
+    fighters. Nor may they fly at each other lying flat ("gonna headbutt each other or something [...] That looks bad").
+  - Methods of `duel` are mixed into the stage: never give one the name of a field of the stage (a test looks for it).
+- **Heian Sukuna's four arms are arms (#485).** Owner: "why do Heian era Sukuna's arms just look like stubs? Shouldn't like his arms be like
+  everyone else's, have joints to them?" All four have a shoulder, upper arm, elbow, forearm and hand, and the lower pair joins in when he
+  strikes (sorcererClothes.js `kingArm`, `second`; tailor.js `reach`; models.js `lowerPair`).
 - **Auto always answers a domain with a domain (#484).** Owner, of a practice fight between two of the party: "the auto AI did not do
   a domain clash [...] my Hellsing did Purgatory, and then my Gojo did not do his domain". `clashJoins` (js/rpg/clash.js) kept anyone out
   who had less than a 40% chance (a pick of ours, not the owner's), and Gojo at level 100 has about 10 to 15% against Hellsing (725 HP

@@ -2,7 +2,8 @@
 // unscaled so the two-handed reach solver works in the torso's local units.
 import {Group} from '../../vendor/three/three.module.min.js';
 
-export function tailor(R,part,style,cell){
+// reach: how long the arms are, against everyone else's
+export function tailor(R,part,style,cell,reach=1){
   const petite=style==='entoma', robe=style==='robe', plate=style==='momon';
   const lady=style==='nabe', unit=petite? .75:1;
   const width=robe?.77:plate?.71:petite?.81:lady?.69:.62;
@@ -26,10 +27,10 @@ export function tailor(R,part,style,cell){
       }else upper.position.x=sign*(plate?.093:.075);
       upper.add(frame);frame.add(lower);
       const cut=arm?(petite?13:20):24*unit;
-      const length=arm?.24:.384;
+      const length=arm?.24*reach:.384;
       const sx=arm?(robe?.76:petite?.84:lady?.74:.69):(petite?.89:plate?.69:.62);
       const sz=arm?(robe?.8:.76):.79;
-      const sy=arm?(petite?.015:.0124):.492/(24*unit);
+      const sy=arm?(petite?.015:.0124)*reach:.492/(24*unit);
       const x=petite&&arm?sign*6*cell*sx:0;
       const z=arm&&(robe||style==='warrior')?3*cell*sz:0;
       frame.position.set(x,-length,z);

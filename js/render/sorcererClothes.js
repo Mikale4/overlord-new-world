@@ -137,18 +137,18 @@ export function waist(g, fig, skin) {
 
 // ---- arms ----
 export function arm(g, fig, skin, s) {
-  const sleeve = fig === 'uniform' || fig === 'cloak', king = fig === 'king', B = king ? 1.12 : 1, line = blend(skin, 0x7d4a3c, 0.3);
+  const sleeve = fig === 'uniform' || fig === 'cloak', line = blend(skin, 0x7d4a3c, 0.3);
   const P = fig === 'uniform' ? [[-3, 2.6], [-2, 4.4], [0, 6], [3, 7], [8, 7], [18, 6.6], [22, 7], [30, 6.2], [36, 6], [38, 6.4]]
     : fig === 'cloak' ? [[-3, 2.6], [-2, 4.6], [0, 6.2], [3, 7.4], [10, 7.6], [20, 8], [30, 9.4], [37, 10.4]]
       : [[-3, 2.4], [-2, 4.2], [0, 5.6], [3, 6.6], [6, 6.8], [11, 6.3], [16, 5.6], [20, 4.9], [24, 5.7], [28, 5.2], [34, 3.8], [38, 3.4]];
   const c = fig === 'uniform' ? folds(CLOTH.uniform, 0x1a1a28, 0x33334a, 3, 0.3, s) : fig === 'cloak' ? folds(CLOTH.haori, 0x0d0d13, 0x262632, 4, 0.1, s) : null;
   for (let y = -3; y <= P.at(-1)[0]; y++) { // (a round shoulder, closed at the top)
-    const w = along(y, P) * B, z0 = !sleeve && y > 7 && y < 17 ? 0.6 : 0, shirt = fig === 'duel' && y < 11.5;
+    const w = along(y, P), z0 = !sleeve && y > 7 && y < 17 ? 0.6 : 0, shirt = fig === 'duel' && y < 11.5;
     ring(g, -y, w, w * (sleeve ? 1 : 1.04) + z0, (x, z, a) => {
       if (c) return y > P.at(-1)[0] - 1.2 ? (fig === 'cloak' ? 0x0c0c12 : 0x3e3e58) : fig === 'uniform' && abs(y - 20 - sin(a * 2) * 2) < 0.7 ? 0x171723 : c(a, y);
       if (shirt) return y > 10 ? 0x12121a : sin(a * 3 + y * 0.4) > 0.9 ? 0x181822 : CLOTH.duel;
-      if ((king || fig === 'fight') && z < 5 && s * x > 2 && hypot(z, y - 1) < (king ? 3.5 : 3.1) && (king || hypot(z, y - 1) > 1.7)) return INK; // on the shoulder: a black disc, or a ring
-      if (king ? y >= 13 && y <= 15 || y >= 34 && y <= 35 : fig === 'fight' && (y >= 11 && y <= 12 || y >= 15 && y <= 16 || y >= 31 && y <= 32 || y >= 35 && y <= 36)) return INK;
+      if (fig === 'fight' && z < 5 && s * x > 2 && hypot(z, y - 1) < 3.1 && hypot(z, y - 1) > 1.7) return INK; // a ring on the shoulder
+      if (fig === 'fight' && (y >= 11 && y <= 12 || y >= 15 && y <= 16 || y >= 31 && y <= 32 || y >= 35 && y <= 36)) return INK;
       return y > 12 && y < 19 && abs(a - s * 1.6) < 0.16 || y === 8 && abs(a) > 1.2 ? line : skin;
     }, 2, y < 1 ? 9 : 1.8);
   }
@@ -158,20 +158,67 @@ export function arm(g, fig, skin, s) {
   for (let i = 0; i < 4; i++) { const z = -2 + i * 2; strand(g, skin, [s * -0.6, -42, z, 1.3], [s * -1.2, -46 + (i === 0 || i === 3 ? 1 : 0), z + 0.5, 1]); if (fig !== 'uniform' && fig !== 'duel') g.set(round(s * -0.4), -46 + (i === 0 || i === 3 ? 1 : 0), round(z + 0.5), INK); }
   strand(g, skin, [-s * 2, -38, 4, 1.5], [-s * 2.6, -42, 5.4, 1.1]);
 }
-// his second pair, smaller and set lower, with what they hold: on his right the trident, on his left the short staff
-export function second(R, own, draw, s, cell) {
-  const joint = new Group(), elbow = new Group(), held = new Group();
-  R.torso.add(joint); joint.position.set(s * 0.21, 0.26, 0.05);
-  joint.add(elbow); elbow.position.y = -20 * cell * 0.78;
-  for (const lower of [false, true]) {
-    const m = own(lower ? elbow : joint, 'aux' + s + lower, (g) => {
-      draw(g);
-      for (const k of g.m.keys()) { const y = ((k >> 8) & 255) - 128; if (lower ? y > -19 : y < -22) g.m.delete(k); }
-    });
-    m.scale.set(0.68, 0.78, 0.72);
-    if (lower) m.position.y = -elbow.position.y;
+// ---- Sukuna's four arms as he was: long, heavy at the shoulder, narrow at the elbow and the wrist ----
+export const KING_CUT = 20; // (where an arm bends, as tailor.js cuts it)
+const ARM_W = [[-3, 2.8], [-2, 4.8], [0, 6.8], [3, 8], [6, 7.8], [9, 6.6], [12, 6.9], [15, 6.2], [18, 4.9], [20, 4.7], [22, 5.6], [25, 6.4], [28, 5.7], [32, 4.4], [35, 3.5], [38, 3.4]];
+const ARM_D = [[-3, 2.4], [-2, 4.2], [0, 6], [3, 7.2], [7, 7], [11, 7.6], [15, 6.8], [18, 5.2], [20, 4.8], [23, 5.8], [27, 5.4], [32, 4.4], [35, 3.7], [38, 3.6]];
+// s: which side it is on; fist: the hand is closed round something held along z
+export function kingArm(g, skin, s, fist = false) {
+  const line = blend(skin, 0x7d4a3c, 0.42), soft = blend(skin, 0x7d4a3c, 0.2), lit = blend(skin, 0xffffff, 0.16);
+  for (let y = -3; y <= 38; y++) {
+    const w = along(y, ARM_W), d = along(y, ARM_D), front = y > 8 && y < 17 ? 1 : 0; // (the muscle in front of the upper arm)
+    ring(g, -y, w, d + front * 0.5, (x, z, a) => {
+      const out = a * s; // 0 in front, PI/2 outward, -PI/2 toward the body
+      if (z < 5 && s * x > 2 && hypot(z, y - 1.5) < 3.6) return INK; // the disc on the shoulder
+      if (y >= 13 && y <= 15 || y >= 33 && y <= 34) return INK;
+      if (abs(y - 9.4 + abs(out - 1.45) * 1.9) < 0.6 && out > 0.1 && out < 2.7) return line; // where the shoulder ends
+      if (y > 9 && y < 18 && (abs(out - 0.95) < 0.13 || abs(out + 0.75) < 0.13)) return line; // on both sides of that muscle
+      if (y === 18 && abs(a) < 0.8 || y === 19 && abs(a) < 1.1) return line; // the crease of the elbow
+      if (y > 21 && y < 31 && abs(out - 0.55 + (y - 21) * 0.05) < 0.12) return line; // down the forearm
+      if (y > 23 && y < 31 && abs(out + 0.9) < 0.1) return soft;
+      return y > 3 && y < 7 && out > 0.7 && out < 1.5 ? lit : skin;
+    }, 2, y < 1 ? 9 : 2);
   }
-  elbow.add(held); held.position.set(0, -21.5 * cell * 0.78, 0.035); held.rotation.set(1.23, 0, -s * 0.34); // (upright as the arm is carried, and clear of his face)
+  oval(g, skin, 0, -38, 0, 3.4, 2, 3.4);
+  if (fist) {
+    oval(g, skin, s * 0.6, -42, 0, 3.6, 4.4, 4.4); // the back of the hand and the palm
+    for (let i = 0; i < 4; i++) { const z = -3.6 + i * 2.4; strand(g, i % 2 ? skin : soft, [s * 3, -45, z, 1.3], [s * 0.6, -47.4, z, 1.4], [-s * 3, -46, z, 1.3], [-s * 4, -43, z, 1.1]); g.set(round(-s * 4.8), -42, round(z), INK); }
+    strand(g, skin, [-s * 1.6, -39, 4.6, 1.6], [-s * 4.4, -41.5, 4.4, 1.3], [-s * 5.2, -44, 3, 1]);
+    return;
+  }
+  oval(g, skin, 0, -41.5, 0.4, 3.4, 4, 4.4);
+  strand(g, line, [-s * 3, -39, -2, 0], [-s * 3.2, -42.5, 1.4, 0]);
+  for (let i = 0; i < 4; i++) { // the fingers, curled a little toward the palm, with black nails
+    const z = -3.4 + i * 2.4, end = -51 + (i === 0 ? 2 : i === 3 ? 1 : 0);
+    strand(g, i % 2 ? skin : soft, [s * 0.2, -44, z, 1.3], [-s * 0.4, -47.5, z + 0.3, 1.2], [-s * 1.8, end, z + 0.6, 1]);
+    g.set(round(-s * 1.2), end - 1, round(z + 0.6), INK);
+  }
+  strand(g, skin, [-s * 1.2, -39, 4, 1.7], [-s * 2.6, -42.5, 6.2, 1.4], [-s * 3.2, -46, 6.8, 1.1]);
+  g.set(round(-s * 3.2), -47, 7, INK);
+}
+// the joint itself: a ball both halves turn on, with the point of the elbow behind (it goes with the forearm)
+export function elbowBall(g, skin) {
+  const line = blend(skin, 0x7d4a3c, 0.42);
+  oval(g, skin, 0, 0, 0, 5, 5.4, 5);
+  oval(g, skin, 0, -0.5, -4.4, 2.6, 3.4, 2);
+  for (const s of sides) strand(g, line, [s * 3, 2.4, -4, 0], [s * 3.4, -0.6, -4.4, 0], [s * 2, -3.6, -5, 0]);
+}
+// his second pair, as strong as the first and set lower, with what they hold: on his right the trident, on his left the short staff
+export function second(R, own, skin, s, cell, reach) {
+  const joint = new Group(), elbow = new Group(), held = new Group(), upper = 0.24 * reach * 0.94, k = upper / (KING_CUT * cell), w = 0.63;
+  R.torso.add(joint); joint.position.set(s * 0.185, 0.235, 0.03);
+  joint.add(elbow); elbow.position.y = -upper;
+  const lower = 0.0124 * reach * 0.94 / cell;
+  for (const low of [false, true]) {
+    const m = own(low ? elbow : joint, 'aux' + s + low, (g) => {
+      kingArm(g, skin, s, true);
+      for (const q of g.m.keys()) { const y = ((q >> 8) & 255) - 128; if (low ? y > 1 - KING_CUT : y < -KING_CUT - 2) g.m.delete(q); }
+    });
+    m.scale.set(w, low ? lower : k, w * 1.08);
+    if (low) m.position.y = KING_CUT * lower * cell;
+  }
+  own(elbow, 'auxball', (g) => elbowBall(g, skin)).scale.set(w, lower, w * 1.08);
+  elbow.add(held); held.position.set(-s * 0.012, (-43 + KING_CUT) * lower * cell, 0);
   own(held, 'held' + s, (g) => (s < 0 ? trident : vajra)(g)).scale.setScalar(0.86);
   return { joint, elbow, s, held };
 }

@@ -53,6 +53,7 @@ export class VFX {
     this.flights = [];   // projectiles with promises
     this.groundFx = new Map();
     this.budget = 1;
+    this.eye = null;     // where the camera is, for a picture taken from very near (game/clashstage.js): what comes close to it is drawn small
   }
   dispose() {
     this.clear();
@@ -95,7 +96,7 @@ export class VFX {
       q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
       if (q.y < q.floor) { q.y = q.floor; q.vy *= -0.3; q.vx *= 0.6; q.vz *= 0.6; }
       q.r += q.spin * dt;
-      const k = q.t / q.life, s = q.s0 + (q.s1 - q.s0) * k;
+      const k = q.t / q.life; let s = q.s0 + (q.s1 - q.s0) * k; const E = this.eye; if (E) s *= Math.min(1, Math.max(0, (Math.hypot(q.x - E.x, q.y - E.y, q.z - E.z) - 0.7) / 1.9)); // (none of it in the camera's face)
       _q.setFromAxisAngle(_ax, q.r); _s.set(s, s, s);
       _m.compose(_v.set(q.x, q.y, q.z), _q, _s); P.mesh.setMatrixAt(n, _m);
       _c.setHex(q.col); if (P.additive) _c.multiplyScalar(1 - k * k);
@@ -162,7 +163,7 @@ export class VFX {
     return this.add(g, life, (k, dt, l) => { mats[0].opacity = 1 - k * k; if (l.t > next) { next += 0.07; build(); } }, mats);
   }
   pillar(pos, r, hgt, col, life, o = {}) {
-    const geo = new THREE.CylinderGeometry(r, r * 1.2, hgt, 20, 1, true), mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const geo = new THREE.CylinderGeometry(r, r * 1.2, hgt, 20, 1, true), mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: o.solid ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
     const m = new THREE.Mesh(geo, mat); m.position.set(pos.x, pos.y + hgt / 2, pos.z);
     return this.add(m, life, (k) => { mat.opacity = (o.a || 0.75) * (o.drop ? Math.min(1, k * 6) * (1 - k) * 1.3 : 1 - k); m.scale.x = m.scale.z = (o.drop ? 1 - k * 0.5 : 1 + k * 0.6); }, [mat, geo]);
   }

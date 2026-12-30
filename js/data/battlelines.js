@@ -12,10 +12,11 @@
 // {who} back), thanks (healed by {who}), last (the only one left), big (a great art about to be used), win. In a bout, where nobody
 // dies (the arena, a sparring match, a duel to the first to yield), out and mate stand in for dying and fallen.
 // {who} is the other one's name, {you} the leader's: a line with {you} is only for someone who follows you.
+import { CLASH_LINES, CLASH_MOMENTS } from './clashlines.js';
 const L = (s) => s.split('|').map((x) => x.trim());
 
 export const MOMENTS = ['start', 'hurt', 'hard', 'low', 'close', 'dodge', 'block', 'crit', 'kill', 'bigkill', 'dying', 'fallen', 'worry', 'back', 'raise', 'thanks', 'last', 'big', 'win', 'out', 'mate'];
-export const DOMAIN_MOMENTS = ['domwon', 'domlost']; // domain against domain (rpg/clash.js): only for those who have one
+export const DOMAIN_MOMENTS = ['domwon', 'domlost', ...CLASH_MOMENTS]; // domain against domain (rpg/clash.js): only for those who have one
 
 // ------------------------------------------------------------------------------------------------ anyone with a tongue
 export const COMMON = {
@@ -200,3 +201,4 @@ export const VOICE = Object.fromEntries([
   ...of('quagoa', 'quagoa quagoa_lord pe_riyuro'), ...of('dwarf', 'dwarf_soldier'), ...of('worker', 'worker gringham'), ...of('lich', 'elder_lich grave_lich'), ...of('demon', 'imp shadow_demon'), ...of('dragon', 'frost_dragon olasirdarc'),
   ...of('beast', 'wolf dire_wolf hell_hound'), ...of('boar', 'boar'), ...of('bones', 'skeleton skeleton_archer skeleton_warrior skeletal_dragon old_guarder'), ...of('corpse', 'zombie ghoul squire_zombie'), ...of('ghost', 'wraith chain_wraith fog_knight'), ...of('knight', 'death_knight soul_eater'),
 ]);
+for (const id in CLASH_LINES) Object.assign(OWN[id], CLASH_LINES[id]); // (what the four with a domain say while two of those meet)

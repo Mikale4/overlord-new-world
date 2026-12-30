@@ -528,7 +528,7 @@ export function ttUpdate(model, R, dt, state, act) {
   if (X.F.weapon) X.F.weapon.visible = !hands.R || hands.R === 'grip';
   // skirt panels lifted (her curtsy)
   if (A.panelLift) for (const p of X.panels) p.j.rotation.x -= A.panelLift(p);
-  let face = A.actFace;
+  let face = X.mood || A.actFace; // (mood: a look somebody has asked for, moods.js)
   if (!face && !act && !lying && state !== 'hit' && state !== 'ready') face = A.faceBase;
   if (face) {
     if (X.blink > 0 && (face === 'smug' || face === 'smile' || face === 'pout' || face === 'surprised')) face = 'blink';

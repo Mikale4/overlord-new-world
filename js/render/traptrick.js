@@ -422,6 +422,11 @@ import { VX } from './vox.js';
       },
       wink: put => { eyeOpen(put, 1); eyeClosedArc(put, -1); blush(put); put(-2, 59, C.MOUTH); put(-1, 58, C.MOUTH); put(0, 58, C.MOUTH_D); put(1, 58, C.TONGUE); put(2, 59, C.MOUTH); },
       blink: put => { eyeShut(put, 1); eyeShut(put, -1); blush(put); put(-1, 58, C.MOUTH); put(0, 58, C.MOUTH); put(1, 59, C.MOUTH); },
+      // (four more for a fight for her life, this game's: moods.js)
+      grit: put => { eyeCross(put, 1); eyeCross(put, -1); for (let x = -2; x <= 2; x++) { put(x, 59, Math.abs(x) === 2 ? C.MOUTH_D : C.TEETH); if (Math.abs(x) < 2) put(x, 58, C.MOUTH_D); } },
+      shout: put => { eyeCross(put, 1); eyeCross(put, -1); for (let x = -2; x <= 2; x++) { const e = Math.abs(x) === 2; put(x, 59, e ? C.MOUTH_D : C.TEETH); put(x, 58, x ? C.MOUTH_D : C.TONGUE); if (!e) put(x, 57, x ? C.MOUTH_D : C.TONGUE); } },
+      hurt: put => { eyeShut(put, 1); eyeCross(put, -1); put(-2, 58, C.MOUTH_D); put(-1, 59, C.TEETH); put(0, 59, C.TEETH); put(1, 59, C.TEETH); put(2, 59, C.MOUTH_D); put(-1, 58, C.MOUTH_D); put(0, 58, C.MOUTH_D); put(1, 58, C.MOUTH_D); },
+      wild: put => { eyeOpen(put, 1); eyeOpen(put, -1); blush(put); put(-3, 59, C.MOUTH_D); put(3, 59, C.MOUTH_D); for (let x = -2; x <= 2; x++) { put(x, 59, C.TEETH); put(x, 58, Math.abs(x) === 2 ? C.MOUTH_D : C.TONGUE); } },
     };
     for (const name in faceDefs) {
       const v = M.variant('head', name);

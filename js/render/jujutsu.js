@@ -1,7 +1,8 @@
 import { Mesh } from '../../vendor/three/three.module.min.js';
 import { tailor, rightHanded } from './tailor.js';
-import { head, hair, blindfold, ears, mask } from './sorcererHeads.js';
-import { chest, waist, arm, leg, second } from './sorcererClothes.js';
+import { head, hair, blindfold, ears, mask, features } from './sorcererHeads.js';
+import { repaint } from './moods.js';
+import { chest, waist, arm, leg, kingArm, elbowBall, second } from './sorcererClothes.js';
 import { mahoraga, agito, halo } from './shikigami.js';
 
 const sides=[-1,1];
@@ -22,6 +23,12 @@ function outside(g,geo) {
   }
   geo.setIndex(keep);return geo;
 }
+// where in the geometry the cells are that a look may paint over: [first corner, how many, x, y, the bare colour, the colour now]
+function places(g) {
+  const want=new Map(g.cells.map(([i,j,l,x,y,bare])=>[g.k(i,j,l),[x,y,bare]])),out=[];let n=0;
+  for(const [k,c] of g.m){let f=0;for(const w of ways)if(!g.m.has(k+w))f++;const p=want.get(k);if(p&&f)out.push([n*4,f*4,...p,c]);n+=f;}
+  return out;
+}
 // wheel: Sukuna has tamed Mahoraga, and the wheel stands behind him
 export function jujutsu(root,id,Grid,cached,cell,wheel=false) {
   const uniform=id==='gojo', duel=id==='gojo_shinjuku', gojo=uniform||duel;
@@ -34,7 +41,7 @@ export function jujutsu(root,id,Grid,cached,cell,wheel=false) {
     const m=new Mesh(cached(id+':'+key,()=>{const g=new Grid();draw(g);return g.geometry(-.5,0,-.5,cell,.62);}),u.mat);
     joint.add(m);return m;
   };
-  const part=tailor(R,own,king||spirit?'momon':'brain',cell);
+  const reach=king?1.22:1,part=tailor(R,own,king||spirit?'momon':'brain',cell,reach);
   for(const j of [R.head,R.torso,R.hips,R.armL,R.armR,R.legL,R.legR]) {
     for(const m of [...j.children]) if(m.isMesh)j.remove(m);
   }
@@ -46,20 +53,34 @@ export function jujutsu(root,id,Grid,cached,cell,wheel=false) {
     return root;
   };
   const fine=(key,draw,grain=.45,shell=true)=>{ // (as tailor.js has the head it lies on, in blocks of half the size)
-    const m=new Mesh(cached(id+':'+key,()=>{const g=new Grid();draw(g);const geo=g.geometry(0,0,0,cell/2,grain);return shell?outside(g,geo):geo;}),u.mat);
+    const m=new Mesh(cached(id+':'+key,()=>{const g=new Grid();draw(g);const geo=g.geometry(0,0,0,cell/2,grain);if(g.cells)geo.userData.paint=places(g);return shell?outside(g,geo):geo;}),u.mat);
     m.scale.set(.9,.96,.9);m.position.x=-cell*.45*.5;R.head.add(m);return m;
   };
   if(spirit){(id==='jj_general'?mahoraga:agito)(R,part,own,(key,draw)=>fine(key,draw,.6,false));return done(id==='jj_general'?134:126);}
-  fine('hair',g=>hair(g,id));
-  fine('face',g=>{head(g,id,skin);ears(g,skin,king);if(uniform)blindfold(g);if(king)mask(g);},.6);
+  const top=fine('hair',g=>hair(g,id));
+  // (who: whose face is under it. With the blindfold off, his own as he shows it at Shinjuku)
+  const visage=who=>g=>{const cells=[];head(g,who,skin,(...c)=>cells.push(c));ears(g,skin,king);if(who==='gojo')blindfold(g);if(king)mask(g);g.cells=cells;};
+  const face=fine('face',visage(id),.6);let open=null,down=null;
+  // the same face with another look on it (sorcererHeads.js MOODS); bare: Gojo with the blindfold off
+  R.mood=(name,bare=false)=>{
+    const off=bare&&uniform,who=off?'gojo_shinjuku':id;
+    if(off&&!open){open=fine('bareface',visage(who),.6);down=fine('barehair',g=>hair(g,who));} // (and his hair comes down, as it does)
+    if(open){open.visible=down.visible=off;face.visible=top.visible=!off;}
+    const m=off?open:face,base=m.userData.calm||=m.geometry;
+    m.geometry=name==='calm'?base:cached(`${id}:${off?'bare':''}face:${name}`,()=>repaint(base,features(who,name)));
+  };
   const fig=id==='gojo'?'uniform':duel?'duel':cloak?'cloak':fight?'fight':'king';
   part(R.torso,'torso',g=>chest(g,fig,skin));
   part(R.hips,'belt',g=>waist(g,fig,skin));
   for(const s of sides){
-    part(s<0?R.armL:R.armR,'arm'+s,g=>arm(g,fig,skin,s));
-    if(king)R.extraArms=[...R.extraArms||[],second(R,own,g=>arm(g,fig,skin,s),s,cell)];
+    part(s<0?R.armL:R.armR,'arm'+s,g=>king?kingArm(g,skin,s):arm(g,fig,skin,s));
+    if(king){
+      own(s<0?R.foreL:R.foreR,'ball',g=>elbowBall(g,skin)).scale.set(.69,.0124*reach/cell,.76);
+      R.extraArms=[...R.extraArms||[],second(R,own,skin,s,cell,reach)];
+    }
     part(s<0?R.legL:R.legR,'leg'+s,g=>leg(g,fig,skin,s));
   }
+  if(king)R.wide=[.86,.46];
   if(wheel&&!gojo)halo(R,own,king);
   R.head.scale.setScalar(.94);
   return done(uniform?130:119);

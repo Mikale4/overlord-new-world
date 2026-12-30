@@ -511,6 +511,7 @@ function ttMotion(R, t, dt, state, act) {
   if (type === 'cheer' || type === 'wave' || type === 'raise') face = 'happy';
   else if (type === 'cast' || type === 'channel' || type === 'draw' || type === 'shoot') face = 'wink';
   else if (type === 'stagger' || state === 'hit') face = 'surprised';
+  if (T.mood) face = T.mood; // (somebody has asked for a look: moods.js)
   if (lying || state === 'doze') face = 'blink';
   else if (T.blink > 0 && (face === 'smug' || face === 'smile' || face === 'surprised')) face = 'blink';
   T.F.setVariant('head', face);
@@ -1018,6 +1019,43 @@ function flap(R, u, t, state, lying) {
   else if (fast) { up = 0.85 + Math.sin(t * 13) * 0.07; back = 0.75; tip = 0.3; }
   for (const [a, b, s] of R.wings) { const k = 0.22; a.rotation.z += (s * up - a.rotation.z) * k; a.rotation.y += (s * back - a.rotation.y) * k; b.rotation.z += (s * tip - b.rotation.z) * k; }
 }
+// Sukuna's second pair of arms, as he was: they carry his two tools and take their part in all he does.
+// Each way of holding them: [how far forward, how far out, how the elbow bends, how it turns out, the tool's lean forward, the tool's lean out]
+const LOWER = {
+  idle: [-0.5, 0.42, -0.95, 0.02, 0.05, 0.1], ready: [-0.45, 0.62, -1.25, 0.34, 0.16, 0.14], sit: [-0.95, 0.3, -0.5, 0.2, 0, 0], hit: [0.35, 0.95, -0.7, 0.5, -0.3, 0.5],
+  thrust: [-1.45, 0.12, -0.1, 0.05, 1.45, 0], draw: [0.55, 0.4, -1.7, 0.1, 1.2, 0], swing: [-1.2, -0.1, -0.35, -0.35, 0.9, -0.5], reach: [-1.35, 0.5, -0.3, 0.1, 0.5, 0.3], lift: [-1.1, 1.05, -0.95, 0.9, -0.1, 0.35],
+  up: [-2.2, 0.5, -0.7, 0.2, -0.5, 0.2], guard: [-0.95, 0.05, -1.55, -0.35, 0.1, -0.55], down: [-0.7, 0.35, -0.2, 0.1, 1.3, 0.1],
+};
+const LOWER_ACTS = { // (the times of a blow, as the first pair has them: animate) by hand: on his right the trident, on his left the short staff
+  attack: (s) => s < 0 ? [[0.3, 'draw'], [0.52, 'thrust']] : [[0.45, 'guard']], slash: (s) => s < 0 ? [[0.35, 'draw'], [0.62, 'thrust']] : [[0.4, 'draw'], [0.72, 'swing']],
+  thrust: (s) => s < 0 ? [[0.33, 'draw'], [0.5, 'thrust'], [0.7, 'thrust']] : [[0.4, 'guard']], smash: () => [[0.42, 'up'], [0.6, 'down']],
+  punch: (s) => s < 0 ? [[0.3, 'draw'], [0.45, 'thrust'], [0.75, 'draw']] : [[0.2, 'swing'], [0.5, 'draw'], [0.85, 'swing']], jab: (s) => s < 0 ? [[0.25, 'thrust']] : [[0.5, 'swing']],
+  cast: () => [[0.3, 'reach'], [0.75, 'reach']], channel: () => [[0.15, 'reach'], [0.9, 'reach']], raise: () => [[0.3, 'lift'], [0.8, 'lift']], cheer: () => [[0.3, 'lift'], [0.8, 'lift']],
+  sweep: () => [[0.3, 'lift'], [0.6, 'swing']], block: () => [[0.2, 'guard'], [0.8, 'guard']], stagger: () => [[0.25, 'hit'], [0.6, 'hit']], dodge: () => [[0.3, 'guard']],
+};
+const _heldQ = new THREE.Quaternion(), _heldE = new THREE.Euler();
+function lowerPair(R, t, dt, state, act) {
+  const lying = state === 'dead' || state === 'sleep', rest = LOWER[state === 'hit' ? 'hit' : state === 'sit' || state === 'doze' ? 'sit' : state === 'ready' || state === 'run' ? 'ready' : 'idle'];
+  for (const a of R.extraArms) {
+    const { joint, elbow, s, held } = a;
+    held.visible = !lying && state !== 'sit' && state !== 'doze';
+    if (lying) { joint.rotation.set(0, 0, s * 0.7); elbow.rotation.x = 0; a.now = null; continue; } // out along the ground
+    let want = rest;
+    const way = act && LOWER_ACTS[act.type]?.(s);
+    if (way) { // from how he stands to the first of them, on to the next, and back
+      const p = act.t / act.dur; let from = [0, rest], to = [1, rest];
+      for (const [at, k] of way) { if (at <= p) from = [at, LOWER[k]]; else { to = [at, LOWER[k]]; break; } }
+      const q = Math.min(1, Math.max(0, (p - from[0]) / (to[0] - from[0] || 1))), e = q * q * (3 - 2 * q);
+      want = rest.map((_, i) => from[1][i] + (to[1][i] - from[1][i]) * e);
+    }
+    const k = a.now ? 1 - Math.exp(-dt * (way ? 26 : 9)) : 1;
+    a.now = a.now ? a.now.map((v, i) => v + (want[i] - v) * k) : [...want];
+    const [f, o, b, y, lean, out] = a.now, swing = state === 'run' ? Math.sin(t * 9) * 0.24 * s : state === 'walk' ? Math.sin(t * 7) * 0.14 * s : Math.sin(t * 1.6 + s) * 0.025;
+    joint.rotation.set(f + swing, s * y, s * o); elbow.rotation.x = b + Math.sin(t * 1.6 + s * 0.7) * 0.03;
+    // what he holds keeps its own lean however the arm is turned
+    held.quaternion.copy(joint.quaternion).multiply(elbow.quaternion).invert().multiply(_heldQ.setFromEuler(_heldE.set(lean, 0, -s * out)));
+  }
+}
 export function animate(model, dt, state, speed = 1) {
   const u = model.userData, R = u.rig;
   if (!R) return;
@@ -1030,13 +1068,7 @@ export function animate(model, dt, state, speed = 1) {
     if (hit && !q.hit) q.to+=Math.PI/4;
     q.hit=hit; w.rotation.y+=(q.to-w.rotation.y)*Math.min(1,dt*7); w.visible=state!=='dead'&&(state!=='sleep'||!q.worn);
   }
-  if (R.extraArms) for (const {joint,elbow,s,held} of R.extraArms) {
-    if (held) held.visible=state!=='dead'&&state!=='sleep'&&state!=='sit';
-    if (state==='dead'||state==='sleep') { joint.rotation.set(0,0,s*.7); elbow.rotation.x=0; continue; } // out along the ground
-    const reach=act?.type==='cast'?Math.sin(Math.PI*act.t/act.dur):0;
-    joint.rotation.set(-.24+.08*Math.sin(t*3+s)-reach, s*.42, s*.46);
-    elbow.rotation.x=-.95+.09*Math.sin(t*3+s)+reach*.65;
-  }
+  if (R.extraArms) lowerPair(R, t, dt, state, act);
   if (u.solution) {
     const {gel,hands,reveal}=u.solution;
     gel.visible=reveal || !!act && ['cast','attack','punch','slash','channel'].includes(act.type);
@@ -1286,6 +1318,10 @@ export function animate(model, dt, state, speed = 1) {
   if (act?.left) { [al, ar] = [ar, al]; [alz, arz] = [-arz, -alz]; } // a blow with the off hand: the arms trade places
   R.armL.rotation.x = al; R.armR.rotation.x = ar; R.armL.rotation.z = alz * mx; R.armR.rotation.z = arz * mx;
   if (R.poleOut) R.armR.rotation.y = poleRest ? -R.poleOut * -mx : 0; // (a pole at rest is held out to the side, clear of the face)
+  if (R.wide) { // (four arms: the first pair is carried well out, so that all four are seen)
+    const to = act ? R.wide[1] : state === 'idle' || state === 'walk' ? R.wide[0] : R.wide[1];
+    R.wideNow = R.wideNow == null ? to : R.wideNow + (to - R.wideNow) * Math.min(1, dt * 8); R.splay = Math.sign(R.splay) * R.wideNow;
+  }
   if (R.splay) { R.armL.rotation.z += R.splay; R.armR.rotation.z -= R.splay; } // (Trap Trick's arms clear her skirt)
   R.torso.rotation.x = state === 'hit' && !act ? -0.25 : tx;
   R.torso.rotation.y = ty * mx;
@@ -1303,7 +1339,7 @@ export function animate(model, dt, state, speed = 1) {
     } else if (state === 'ready') {
       kl = 0.32; kr = 0.4;
       if (fists) { el = -1.2; er = -1.3; } else if (wpn === 'gun') { el = -0.5; er = -0.9; } else if (wpn === 'pistol') { el = -0.4; er = -0.15; } else if ((wpn === 'spear' || wpn === 'halberd') && !u.shield) { el = -0.6; er = -1.1; } else if (wpn === 'bow') { el = -0.1; er = -0.6; } else if (wpn === 'staff' || wpn === 'wand') { el = -0.6; er = -0.35; } else { el = u.shield ? -1.0 : -0.6; er = -0.45; }
-    } else if (state === 'idle') { el = er = -0.12 - Math.sin(t * 1.3) * 0.03; }
+    } else if (state === 'idle') { el = er = (R.wide ? -0.5 : -0.12) - Math.sin(t * 1.3) * 0.03; }
     const el0 = el, er0 = er;
     if (act) {
       const p = act.t / act.dur, bend = (keys) => { for (let k = 1; k < keys.length; k++) if (p <= keys[k][0]) { const [p0, v0] = keys[k - 1], [p1, v1] = keys[k], q = (p - p0) / (p1 - p0 || 1); return v0 + (v1 - v0) * q * q * (3 - 2 * q); } return keys[keys.length - 1][1]; };
@@ -1338,6 +1374,7 @@ export function animate(model, dt, state, speed = 1) {
     if (R.cradle && !twoGrip && !lying) el = Math.min(el, -0.9);   // a dullahan's carried head, cradled in the left arm
     if (act?.left) [el, er] = [er, el];
     R.shinL.rotation.x = kl; R.shinR.rotation.x = kr; R.foreL.rotation.x = el; R.foreR.rotation.x = er;
+    if (R.wide) { const hang = Math.max(0, R.wideNow - R.wide[1]) / (R.wide[0] - R.wide[1]) * 0.85 * Math.sign(R.splay); R.foreL.rotation.z = -hang; R.foreR.rotation.z = hang; } // (from the elbow they hang)
   }
   holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest, lying, seated);
   if (R.sling && calm) R.rHand.rotation.y = .55 * mx;

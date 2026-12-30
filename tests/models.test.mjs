@@ -150,3 +150,33 @@ test('Megumi Sukuna keeps either outfit in combat until reincarnation', async ()
   ref.classes.ga_heian_incarnation=1;
   assert.equal(view.modelOf(unit).userData.jujutsuPreset,'sukuna_heian');
 });
+
+test('all four of his arms are arms: upper arm, elbow, forearm and hand, each long enough to reach past his belt (#485)', async () => {
+  const { presetModel, animate, playAction } = await import('../js/render/models.js'), m = presetModel('sukuna_heian'), r = m.userData.rig, V = () => new THREE.Vector3();
+  animate(m, 0.1, 'idle'); m.updateMatrixWorld(true);
+  const arms = [[r.armL, r.foreL], [r.armR, r.foreR], ...r.extraArms.map((a) => [a.arm || a.elbow.parent, a.elbow])]; assert.equal(arms.length, 4); assert.equal(new Set(arms.map((a) => a[1])).size, 4);
+  const box = (o) => new THREE.Box3().setFromObject(o), tall = m.userData.height;
+  for (const [up, fore] of arms) {
+    const S = up.getWorldPosition(V()), E = fore.getWorldPosition(V()), F = box(fore), end = Math.max(...[F.min, F.max].flatMap((a) => [F.min, F.max].map((b) => E.distanceTo(V().set(a.x, b.y, E.z)))));
+    assert.ok(S.distanceTo(E) > tall * 0.11, `upper arm ${S.distanceTo(E) / tall}`); assert.ok(end > tall * 0.13, `forearm and hand ${end / tall}`);
+  }
+  // the lower pair joins in when he strikes
+  const low = r.extraArms.map((a) => a.elbow.parent.rotation.x + a.elbow.rotation.x); playAction(m, 'slash', 1); let moved = 0; for (let i = 0; i < 8; i++) { animate(m, 0.1, 'idle'); r.extraArms.forEach((a, k) => { moved = Math.max(moved, Math.abs(a.elbow.parent.rotation.x + a.elbow.rotation.x - low[k])); }); } assert.ok(moved > 0.3, `${moved}`);
+});
+
+test('the four who can open a domain have a look for every turn of a clash, and nobody else changes face (#485)', async () => {
+  const { presetModel } = await import('../js/render/models.js'), { setMood } = await import('../js/render/moods.js');
+  const MOODS = ['calm', 'smirk', 'grin', 'focus', 'grit', 'shout', 'shock', 'hurt', 'talk', 'snarl', 'wild'];
+  for (const id of ['gojo', 'gojo_shinjuku', 'sukuna', 'sukuna_battle', 'sukuna_heian']) {
+    const m = presetModel(id), R = m.userData.rig, face = () => { let k = ''; m.traverse((o) => { if (o.isMesh && o.userData.calm && o.visible) k += o.geometry.uuid; }); return k; }, seen = new Set();
+    for (const w of MOODS) { setMood(m, w); assert.equal(R.moodNow, w); if (face()) seen.add(face()); } assert.ok(seen.size >= 8, `${id}: ${seen.size} looks`);
+    setMood(m, null); setMood(m, 'calm'); let calm = true; m.traverse((o) => { if (o.isMesh && o.userData.calm && o.visible && o.geometry !== o.userData.calm) calm = false; }); assert.ok(calm, `${id} ends as he always is`);
+  }
+  const g = presetModel('gazef'); if (g) setMood(g, 'shout'); setMood(null, 'shout');
+});
+
+test('what the fighters of a clash can do never has the name of something the stage keeps (#485: it cost a whole ending)', async () => {
+  const { duel } = await import('../js/game/clashduel.js'), { ClashStage } = await import('../js/game/clashstage.js'), { readFileSync } = await import('node:fs');
+  const of = (L) => L.map((f) => readFileSync(new URL(`../js/game/${f}.js`, import.meta.url), 'utf8')).join('\n'), own = of(['clashstage', 'clashduel']), others = of(['clashview', 'clashtricks', 'clashduel']);
+  for (const k of new Set([...Object.keys(duel), ...Object.getOwnPropertyNames(ClashStage.prototype)])) if (k !== 'constructor') { assert.doesNotMatch(own, new RegExp(`\\bthis\\.${k}\\s*=[^=>]`), k); assert.doesNotMatch(others, new RegExp(`(?:\\bS|\\bstage)\\.${k}\\s*=[^=>]`), k); }
+});

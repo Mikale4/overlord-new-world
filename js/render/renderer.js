@@ -521,7 +521,8 @@ export class Renderer {
   }
   clearChunks() { for (const [k, g] of this.chunkMeshes) this.dropChunk(k, g); }
   render() {
-    if (this.purgatoryPull) this.purgatoryPull.render(this.gl, this.scene, this.camera);
+    if (this.stage) this.stage.render(this.gl); // (two domains fighting it out, game/clashstage.js)
+    else if (this.purgatoryPull) this.purgatoryPull.render(this.gl, this.scene, this.camera);
     else this.gl.render(this.scene, this.camera);
   }
 }

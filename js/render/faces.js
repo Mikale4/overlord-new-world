@@ -32,7 +32,7 @@ export function addFace(canvas, make, seed = '', o = {}) {
   let h = 2166136261;
   for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
-  R.list.push({ px, cut: !!o.cut, turn: o.turn || 0, body: !!o.body, whole: !!o.whole, cv: canvas, ctx, make, rnd, model: null, failed: false, t: rnd() * 3, next: 0.6 + rnd() * 1.5, cur: { x: 0, y: 0, z: 0 }, tgt: { x: 0, y: 0, z: 0 }, nod: 0, side: rnd() < 0.5 ? -1 : 1, still: o.still || null });
+  R.list.push({ act: o.act || null, px, cut: !!o.cut, turn: o.turn || 0, body: !!o.body, whole: !!o.whole, cv: canvas, ctx, make, rnd, model: null, failed: false, t: rnd() * 3, next: 0.6 + rnd() * 1.5, cur: { x: 0, y: 0, z: 0 }, tgt: { x: 0, y: 0, z: 0 }, nod: 0, side: rnd() < 0.5 ? -1 : 1, still: o.still || null });
   return true;
 }
 
@@ -84,9 +84,10 @@ function frame(now) {
     }
     const r = e.cv.getBoundingClientRect();
     if (r.width === 0 || r.bottom < 0 || r.top > innerHeight) continue;
-    if (!e.still) pose(e, dt);
+    if (e.act) e.act(e, dt); else if (!e.still) pose(e, dt); // (o.act: whoever asked for it moves it, and may set e.zoom, 0 to 1: how close on the face)
     R.scene.add(e.model);
-    R.cam.position.copy(e.eye); R.cam.lookAt(e.aim);
+    R.cam.position.copy(e.eye);
+    if (e.zoom && e.near) { R.cam.position.lerp(e.near.eye, e.zoom); R.cam.lookAt(v.copy(e.aim).lerp(e.near.aim, e.zoom)); } else R.cam.lookAt(e.aim);
     R.gl.setViewport(0, 0, e.px, e.px); // (the corner of the one canvas that this face needs: its foot is at the canvas's foot)
     R.gl.render(R.scene, R.cam);
     R.scene.remove(e.model);
@@ -132,6 +133,8 @@ function frameBust(e) {
     // (from a little above whatever is on the head, a hat and all, to below the hands)
     const head = Math.max(0.12, Math.min(size.y, ht * 0.3)), span = Math.max(head * 3.1, ht * 0.62), d = (span / 2) / Math.tan(THREE.MathUtils.degToRad(12)), y = box.max.y + head * 0.22 - span / 2;
     e.aim = new THREE.Vector3(v.x, y, v.z); e.eye = new THREE.Vector3(v.x, y - head * 0.4, v.z + d);
+    const nd = head * 1.7 / 2 / Math.tan(THREE.MathUtils.degToRad(12)), ny = v.y - head * 0.1; // (close on the face)
+    e.near = { aim: new THREE.Vector3(v.x, ny, v.z), eye: new THREE.Vector3(v.x, ny - head * 0.12, v.z + Math.max(nd, size.z * 1.5)) };
     return;
   }
   if (rig?.head && rig.kind !== 'gel' && rig.kind !== 'static') {

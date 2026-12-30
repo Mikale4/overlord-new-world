@@ -56,6 +56,7 @@ const called = (u) => !!(u.summoner || u.tags?.includes('summon')); // a summone
 
 // What the others call someone.
 export function callName(u) {
+  const known = pairId(u); if (known) return known === 'gojo' ? 'Gojo' : 'Sukuna'; // (nobody calls either of them anything else)
   const n = String(u?.name || '').replace(/\s+(\d+|[A-Z])$/, '').split(',')[0].trim();
   if (u?.kind !== 'char' && !u?.npcRec) return n;
   const first = n.split(' ')[0];
@@ -73,7 +74,7 @@ export function pairId(u) {
 }
 // how often each moment sets them off: [chance, matters (however lately they spoke)]
 const DUET = {
-  start: [1, 1], kill: [0.5], steal: [0.85, 1], hurt: [0.5], low: [0.9, 1], stop: [0.3], fall: [0.6], back: [0.4], dom: [1, 1], clash: [1, 1], wheel: [1, 1], big: [0.7, 1], oops: [0.9, 1], down: [1, 1], out: [1, 1],
+  start: [1, 1], kill: [0.5], steal: [0.85, 1], hurt: [0.5], low: [0.9, 1], stop: [0.3], fall: [0.6], back: [0.4], dom: [1, 1], clash: [1, 1], wheel: [1, 1], big: [0.7, 1], oops: [0.9, 1], down: [1, 1], out: [1, 1], clashin: [1, 1],
 };
 const PURPLE = /^k_(hollow|unrestricted)_purple$/, SEVER = /^k_(world_cutting_slash|sever_space)$/;
 
@@ -105,6 +106,23 @@ export class BattleTalk {
     const line = from[Math.min(from.length - 1, Math.floor(this.roll('line') * from.length))];
     this.used.add(u.uid + line); this.used.add('*' + line); this.lastBy.set(u.uid, this.n); this.lastN = this.n; this.actLines++;
     return { uid: u.uid, moment, line: line.replaceAll('{who}', who || '').replaceAll('{you}', leader || ''), delay: o.delay || 0 };
+  }
+  // In a clash of domains (data/clashlines.js), for the page it is fought on (game/clashview.js show): a line of u's for a
+  // moment of it, or null. It is a scene of its own, so how lately anybody spoke in the fight does not matter.
+  clashLine(u, moment, who = null, lines = null) { // (lines: out of these: data/clashlines.js TRICK_LINES)
+    if (this.o.mode() === 'Off' || !this.can(u, null, true)) return null;
+    const L = (lines || linesFor(u, moment)).filter((l) => who || !l.includes('{who}')), fresh = L.filter((l) => !this.used.has(u.uid + l)), from = fresh.length ? fresh : L;
+    if (!from.length) return null;
+    const line = from[Math.min(from.length - 1, Math.floor(this.roll('clash' + moment) * from.length))];
+    this.used.add(u.uid + line);
+    return { uid: u.uid, line: line.replaceAll('{who}', who ? callName(who) : '') };
+  }
+  // what is said as the worlds are about to meet: Gojo and Sukuna to each other, anyone else one after another
+  clashOpening(L) {
+    const D = this.duo();
+    if (this.o.mode() !== 'Off' && D?.foes && L.includes(D.gojo) && L.includes(D.sukuna)) { const x = this.exchange('clashin', '', { delay: 0 }); if (x) return x; }
+    const a = L[0], b = L.find((u) => u.side !== a.side);
+    return [this.clashLine(a, 'clashin', b), b && this.clashLine(b, 'clashin', a)].filter(Boolean);
   }
   // someone of a side who could speak, nearest first; a named companion before a hired hand, the player last
   friends(u, snap) {
@@ -182,7 +200,7 @@ export class BattleTalk {
   }
   // One event of the battle, as it is shown. Returns what is said ([] mostly): { uid, line, moment, delay (seconds) }.
   hear(e) {
-    if (this.o.mode() === 'Off' || !e) return [];
+    if (this.o.mode() === 'Off' || !e || (e.type === 'clash' && e.more)) return []; // (a clash that has broken off for a question: not over yet)
     if (e.type === 'clash') this.clashed = e.stood === e.win ? 0 : 2; else if (e.type === 'act' && this.clashed) this.clashed--; // (the domain that won, the next thing done, needs no line of its own)
     if (this.duo()) {
       if (e.type === 'act') { this.n++; this.act = e; this.actLines = 0; }

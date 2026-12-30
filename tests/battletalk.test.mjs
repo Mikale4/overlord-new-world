@@ -84,3 +84,18 @@ test('a real fight: some lines, not a stream of them, and the fight itself is un
 });
 
 test('the setting', () => { const o = battleFxOptions.find((x) => x[0] === 'battleTalk'); assert.deepEqual(o[2], TALK_MODES); assert.equal(o[3], 'Everyone'); });
+
+test('the four with a domain have words for every turn of a clash, and for every cheap trick in it (#485)', async () => {
+  const { CLASH_MOMENTS, CLASH_LINES, TRICK_LINES } = await import('../js/data/clashlines.js'), { TRICKS } = await import('../js/game/clashtricks.js');
+  const WHO = { gojo: 'void', sukuna: 'shrine', trap_trick: 'wonder', hellsing: 'purgatory' }; assert.deepEqual(Object.keys(CLASH_LINES), Object.keys(WHO));
+  const all = [], len = (l, id) => { const t = l.replaceAll('{who}', 'Trap Trick'); assert.ok(t.length <= 100, `${id}: ${t}`); all.push(l); };
+  for (const id of Object.keys(WHO)) for (const m of CLASH_MOMENTS) { assert.ok(CLASH_LINES[id][m]?.length >= 4, `${id} at ${m}`); assert.ok(CLASH_LINES[id][m].some((l) => !l.includes('{who}'))); CLASH_LINES[id][m].forEach((l) => len(l, `${id} ${m}`)); }
+  const ids = Object.values(TRICKS).flat().map((t) => t.id); assert.equal(ids.length, 12); assert.equal(new Set(ids).size, 12); assert.deepEqual(Object.keys(TRICK_LINES).sort(), [...ids].sort());
+  for (const [id, L] of Object.entries(TRICK_LINES)) { assert.ok(L.length >= 2, id); L.forEach((l) => len(l, id)); }
+  assert.equal(new Set(all).size, all.length, 'no line twice');
+  // one of them says it, by the name the other is called; nobody says anything with the setting off, or a line they have none for
+  const a = U('x', 'ally', { u: { ref: { id: 'gojo', guest: 'gojo', traits: [], karma: 0 }, name: 'Satoru Gojo' } }), b = U('y', 'enemy', { u: { ref: { id: 'sukuna', guest: 'sukuna', traits: [], karma: 0 }, name: 'Ryomen Sukuna' } }), t = talk([a, b]), seen = new Set();
+  for (let i = 0; i < 4; i++) { const l = t.clashLine(a, 'clashread', b); assert.equal(l.uid, 'x'); assert.ok(!l.line.includes('{who}')); seen.add(l.line); } assert.equal(seen.size, 4, 'not the same one again while there are others');
+  assert.equal(talk([a, b], { mode: 'Off' }).clashLine(a, 'clashin', b), null); assert.ok(TRICK_LINES.blue.map((l) => l.replaceAll('{who}', 'Sukuna')).includes(t.clashLine(a, 'trick', b, TRICK_LINES.blue).line));
+  assert.equal(new Set(t.clashOpening([a, b]).map((l) => l.uid)).size, 2);
+});

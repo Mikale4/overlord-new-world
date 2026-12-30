@@ -24,8 +24,42 @@ export function face(x, y) {
 // Where Sukuna's forehead ends
 const line = (x) => { const k = abs(x); return k < 3 ? 20.4 + k * 0.75 : k < 9 ? 22.6 - (k - 3) * 0.06 : 22.2 - (k - 9) * 2.4; };
 
-// The head itself, with everything on it painted on: `paint(x, y)` is what the face has there, if anything
-export function head(g, id, skin) {
+// What a face does with itself (#485, the domain clash: "close-ups on face expressions ... varying face expressions based on
+// whats happening"). open: how far the eyes are open, iris: how big what is in them, brow: how far the brows go up, and tilt:
+// how far their inner ends come down (anger) or go up (fear); mouth: which of the shapes below.
+export const MOODS = {
+  calm: {}, smirk: { open: 0.86, brow: 0.3 }, grin: { open: 0.82, tilt: 0.7, mouth: 'grin' }, focus: { open: 0.62, tilt: 1.1, brow: -0.5, mouth: 'flat' },
+  grit: { open: 0.7, tilt: 1.5, brow: -0.6, mouth: 'grit' }, shout: { open: 1.12, tilt: 1.4, mouth: 'shout' }, shock: { open: 1.42, iris: 0.72, brow: 1.5, tilt: -0.5, mouth: 'gasp' },
+  hurt: { open: 0.3, tilt: -0.9, brow: -0.7, mouth: 'wince' }, talk: { mouth: 'talk' }, snarl: { open: 0.72, tilt: 1.5, brow: -0.5, mouth: 'talk' }, wild: { open: 1.25, iris: 0.8, tilt: 1, mouth: 'laugh' },
+};
+const WHITE = 0xf6f2ee, GAP = 0xa89a98, DARK = 0x2a0d12, TONGUE = 0xb4525a;
+// a mouth that is doing something: its colour at a place, or nothing
+function mouthAt(kind, x, y) {
+  const teeth = (every = 1.3) => (abs(((x + 40.65) % every) - every / 2) > every / 2 - 0.27 ? GAP : WHITE);
+  const inside = (cx, cy, rx, ry) => hypot((x - cx) / rx, (y - cy) / ry);
+  if (kind === 'flat') { const t = 3.2 - 0.03 * x * x; return abs(x) < 3.5 && abs(y - t) < 0.3 ? DARK : null; }
+  if (kind === 'grin' || kind === 'laugh') { // up at both ends, all teeth
+    const w = kind === 'laugh' ? 5 : 4.6, k = abs(x) / w; if (k > 1.06) return null;
+    const top = 3.7 + 1.35 * k * k, low = (kind === 'laugh' ? 0.75 : 1.9) + 2.9 * k * k + (kind === 'laugh' ? 0.3 : 0);
+    if (y > top + 0.4 || y < low - 0.4 || low > top + 0.3) return null;
+    if (y > top - 0.12 || y < low + 0.12 || k > 0.95) return DARK;
+    if (kind === 'laugh') return y > top - 1.25 ? teeth() : y < low + 1.05 && k < 0.6 ? TONGUE : DARK;
+    return teeth();
+  }
+  if (kind === 'grit') { // shut hard, and drawn back
+    const k = abs(x) / 4.3, h = 1.45 * (1 - 0.35 * k * k), c = 2.75 - 0.35 * k * k; if (k > 1 || abs(y - c) > h) return null;
+    return abs(y - c) > h - 0.36 || k > 0.92 || abs(y - c) < 0.24 ? DARK : teeth();
+  }
+  if (kind === 'wince') { const k = (x + 0.6) / 3.9, c = 2.7 + 0.5 * k, h = 1.05 * (1 - 0.4 * k * k); if (abs(k) > 1 || abs(y - c) > h) return null; return abs(y - c) > h - 0.34 || abs(k) > 0.9 ? DARK : teeth(); }
+  if (kind === 'shout') { const d = inside(0, 2.6, 3.7, 2.35); if (d > 1) return null; return d > 0.86 ? DARK : y > 3.75 ? teeth() : y < 1.75 ? TONGUE : DARK; }
+  if (kind === 'gasp') { const d = inside(0, 2.7, 1.9, 1.75); return d > 1 ? null : y < 1.9 && d < 0.8 ? TONGUE : DARK; }
+  if (kind === 'talk') { const d = inside(0.2, 3, 2.8, 1.3); return d > 1 ? null : d > 0.8 ? DARK : y > 3.3 ? teeth() : y < 2.6 ? TONGUE : DARK; }
+  return null;
+}
+
+// The head itself, with everything on it painted on: `paint(x, y)` is what the face has there, if anything.
+// at (if given): called with every cell the face can change, for the same head with another look on it (jujutsu.js mood)
+export function head(g, id, skin, at = null) {
   const king = id === 'sukuna_heian', masked = id === 'gojo', paint = features(id);
   const front = (x, y) => { const z = face(x, y); return masked && y > 8 && y < 20 ? min(z, under(x)) : z; };
   const solid = (x, y, z) => (x / 12.4) ** 2 + ((y - 14.3) / 14.3) ** 2 + (z / 12.4) ** 2 < 1 || z > max(0, 6 - y) * 0.9 && y > -0.5 && y < 24 && abs(x) < along(y, JAW) && z < front(x, y);
@@ -39,12 +73,15 @@ export function head(g, id, skin) {
       if (solid(x, y, z + 1.5) && solid(x + 1.5, y, z) && solid(x - 1.5, y, z) && solid(x, y + 1.5, z) && solid(x, y - 1.5, z) && solid(x, y, z - 1.5)) continue;
       const c = top - l < (abs(x) > 7.5 ? 1 : 3) && z > 2 ? paint(x, y) : null;
       const roots = !id.startsWith('gojo') && y > (z > 5 ? min(23, line(x) + 0.8) : z > -5 ? 13 + max(0, z) * 0.55 : 7.3 + max(0, z + 8) * 1.7); // (no skin to be seen between the locks)
-      g.set(i, j, l, c ?? (roots ? (king ? 0x7a2036 : 0x0b0b12) : skin));
+      const bare = roots ? (king ? 0x7a2036 : 0x0b0b12) : skin;
+      g.set(i, j, l, c ?? bare);
+      if (at && top - l < (abs(x) > 7.5 ? 1 : 3) && z > 2 && y < 19) at(i, j, l, x, y, bare);
     }
   }
 }
 
-function features(id) {
+export function features(id, mood = 'calm') {
+  const M = MOODS[mood] || MOODS.calm, { open = 1, iris: seen = 1, brow = 0, tilt = 0 } = M, lift = (k) => brow - tilt * (1 - min(1, k / 8)); // (how far a brow is moved, k from the middle)
   const king = id === 'sukuna_heian', duel = id === 'gojo_shinjuku', gojo = duel || id === 'gojo', curse = !gojo;
   const near = (x, y, ...p) => { // how far a point lies from a line through these
     let best = 99;
@@ -56,13 +93,14 @@ function features(id) {
   };
   // an eye: its middle, half its width, how far it opens, the iris; the lids slant down to the nose
   const eye = (y, k, cy, h, iris, cx = 5.6, half = 3.1) => {
+    h *= open;
     const u = (k - cx) / half; if (abs(u) > 1.12) return;
     const top = cy + h * (0.62 - 0.38 * u * u) + u * 0.55, low = cy - h * (0.55 - 0.5 * u * u) + u * 0.2;
     if (y > top - 0.12 && y < top + 0.62) return INK;
     if (abs(u) > 1 || y >= top || y <= low) return y <= low && y > low - 0.45 && abs(u) < 0.8 ? (curse ? 0x9a5a4e : 0xd3a596) : undefined;
     const d = hypot(k - cx + 0.3, (y - cy) * 0.92);
-    if (d < 0.52) return INK;
-    if (d < 1.62) return d > 1.2 || y > cy + 0.3 ? iris[1] : iris[0];
+    if (d < 0.52 * seen) return INK;
+    if (d < 1.62 * seen) return d > 1.2 * seen || y > cy + 0.3 ? iris[1] : iris[0];
     return y > top - 0.6 ? 0xc9c4d2 : 0xfdfbfb;
   };
   const dark = [0x6e2b2e, 0x2a1418], red = [0xc8323a, 0x5e1a20], blue = [0x4fc4ff, 0x1673c4];
@@ -70,18 +108,18 @@ function features(id) {
     const k = abs(x), s = x < 0 ? -1 : 1; let c;
     if (duel) {
       c = eye(y, k, 10.9, 2, blue);
-      if (!c && near(k, y, [2.6, 14.2], [6, 15.5], [8.7, 14.9]) < 0.42) c = 0xb9b9cc;
+      if (!c && near(k, y - lift(k), [2.6, 14.2], [6, 15.5], [8.7, 14.9]) < 0.42) c = 0xb9b9cc;
     }
     if (curse) {
       const mark = (w, ...p) => { if (!c && near(k, y, ...p) < w) c = INK; };
       if (king && s > 0) { // (the other half is under what grew there: mask)
         c = eye(y, k, 12.9, 1.55, red, 5.5, 3.3) || eye(y + (k - 7.7) * 0.22, k, 9.7, 1.3, red, 7.7, 2.5);
-        mark(0.4, [1.9, 14.9], [4.6, 16.5]); mark(0.4, [5.6, 17], [9.6, 16.9]);       // the brow, broken
+        mark(0.4, [1.9, 14.9 + lift(1.9)], [4.6, 16.5 + lift(4.6)]); mark(0.4, [5.6, 17 + lift(5.6)], [9.6, 16.9 + brow]);       // the brow, broken
         if (k > 8 && y < 8.6 && near(k, y, [10.6, 6.4], [8.3, 7.6]) < 0.62 * (k - 7.6) / 3.8) c ||= INK; // the marks on the cheek
       }
       if (!king) {
         c = eye(y, k, 10.9, 1.7, dark);
-        mark(0.44, [2.2, 13], [5.2, 14.5], [9, 15.4]);                               // brow
+        mark(0.44, [2.2, 13 + lift(2.2) * 0.8], [5.2, 14.5 + lift(5.2)], [9, 15.4 + brow]);                               // brow
         mark(0.36, [9.7, 9.4], [8.1, 8.2], [6.4, 8.1]); mark(0.3, [8.2, 8.2], [7.3, 7]); mark(0.3, [9.6, 8.1], [8.7, 6.9]); // the second pair, shut
       }
       mark(0.34, [9.9, 8.4], [9.3, 5.4], [7.2, 2.9], [4.7, 1.2]);                    // from the temple down the jaw
@@ -94,6 +132,7 @@ function features(id) {
     }
     if (!c && k < 0.6 && abs(y - 6.3) < 0.3) c = curse ? 0xc18b76 : 0xe0a493;
     const lip = king ? 0x43181f : curse ? 0x6d2f33 : 0xa9605c; // one thin line, up at one corner
+    if (M.mouth) return mouthAt(M.mouth, x, y) ?? (y > 5.2 || abs(x) > 5.4 ? c : c === INK && k > 3.4 ? c : y > 0.4 && k < 5 ? null : c);
     if (!c && near(x, y, ...(king ? [[-4.6, 4.6], [-2.6, 3.7], [2.6, 3.7], [5, 5]] : gojo ? [[-3.4, 3.7], [-1.2, 3], [1.8, 3.05], [4, 4.2]] : [[-3.9, 3.7], [-1.4, 3], [2, 3.1], [4.8, 4.6]])) < 0.27) c = lip;
     return c;
   };

@@ -434,7 +434,7 @@ export class Battle {
   readyNow(but = []) { return this.alive().filter((u) => u.ct >= 100 && !u.prop && !but.includes(u.uid)).sort((a, b) => (b.ocNow ? 1 : 0) - (a.ocNow ? 1 : 0) || b.ct - a.ct); }
   next() {
     if (this.state !== 'active') return null;
-    if (this.clash) { this.clashAnswer(null); if (this.state !== 'active') return null; } // (nobody was there to be asked: judged for them)
+    while (this.clash) { this.clashAnswer(null); if (this.state !== 'active') return null; } // (nobody was there to be asked: judged for them)
     // turns taken together (a fight between players' games: openTogether) still open: the first of them
     if (this.open?.length) {
       const left = this.openUnits();

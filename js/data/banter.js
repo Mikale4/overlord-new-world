@@ -206,7 +206,9 @@ export const AGAINST = book({
   bigG: ['G: Stay right there. This takes everything I\'ve got. | S: Then show me everything.', '! S: At last. The purple one. | G: Say goodbye to the hedge!'],
   domG: ['! G: Welcome to my head. | S: It is as empty as I thought.', '~ G: Come on in! | S: I know the way.'],
   domS: ['! S: Kneel, sorcerer. | G: My knees don\'t do that.', '~ S: You know the house. | G: I love what you do with bones.'],
-  // (domain against domain: whose was left standing)
+  // (domain against domain: as the two worlds are about to meet, #485)
+  clashin: ['! G: Mine\'s got more stars! | S: Mine has more dead.', '! S: Again, sorcerer. | G: Again! You keep the bones on your side.', '! G: Loser fixes the ground. | S: There will be no ground.', '~ G: Best of... what are we on? | S: I do not count wins. | G: You SO do.', '~ S: You are smiling. | G: So are you! | S: ...I am showing you my teeth.'],
+  // (and whose was left standing)
   clashG: ['! G: And your shrine\'s in the river! | S: Come close, and say that again.', '! S: It was the older one. It should have held. | G: It had termites!', '~ G: Still standing! | S: Once.', '~ S: You have been practising. | G: Every morning! Well. Some mornings.'],
   clashS: ['! G: Hey! That took me YEARS! | S: It took me five cuts.', '! S: All that sky, and nothing holding it up. | G: Okay. That one stung.', '~ G: You didn\'t even blink. | S: You blinked for both of us.', '~ S: It was a good one, sorcerer. | G: Was that a compliment? Somebody write that down!'],
   wheel: ['! G: That\'s two against one! | S: He is my shadow. It is one.', '~ G: You brought a FRIEND! | S: Do not call him that.'],

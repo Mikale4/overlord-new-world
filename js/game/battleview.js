@@ -39,7 +39,8 @@ import { isGun, LONG_GUNS, NEW_GUNS } from '../data/guns.js';
 import { shotOf, take, mouth, fire } from '../render/shots.js';
 import { held, flung } from '../cine/techniques.js';
 import { ClashView } from './clashview.js';
-import { domainOf, domainName, clashPct } from '../rpg/clash.js';
+import { domainOf, domainName, clashPct, WAY_NAMES, TELL, STAND_ODDS } from '../rpg/clash.js';
+import { SIGNS } from '../data/domains.js';
 import { easyShare } from '../sim/jujutsu.js';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -347,10 +348,11 @@ export class BattleView {
     this.clearTiles(); this.fc.classList.add('hidden');
     if (b.cur) this.cur = b.cur;
     this.waitingOrder = !!b.shared && !this.mine(L[0]);
-    if (this.waitingOrder) { this.clashV.end(); this.renderUI(); this.g.coop?.battle?.pump(); return true; }
+    if (this.waitingOrder) { if (K.F) this.clashV.hold(this.clashNow(b), `${esc((L[0].owner && this.g.coop?.nameOf?.(L[0].owner)) || L[0].name)} is choosing…`); else this.clashV.end(); this.renderUI(); this.g.coop?.battle?.pump(); return true; }
     const q = this.clashQ = {}, send = (by) => { if (this.b === b && b.clash === K && this.clashQ === q) this.orderClash(b, L[0], by); }; // (q: this question, and not another asked since)
     if (this.auto || this.skip) { send(null); return true; }
     this.renderUI();
+    if (K.F) { this.clashV.choose(this.clashNow(b), K.F.stage.kind === 'read' ? this.askWay(b, L) : this.askStand(b, L[0])).then(send); return true; }
     const D = b.domainUp(), of = (u, id) => ({ u, ab: ABILITIES[id], name: domainName(ABILITIES[id]), world: domainOf(ABILITIES[id]) });
     const by = L.filter((u) => b.clashReady(u)).map((u) => of(u, b.clashReady(u)));
     if (!by.length) { send([]); return true; }
@@ -359,11 +361,29 @@ export class BattleView {
     const note = (uids) => {
       const p = odds(uids), few = uids.length ? uids.map((id) => b.clashUnit(id)) : [];
       const out = K.friends || In.some((u) => u !== o && !b.hostile(mine, u)) ? 'If you stay out, they fight it out without you.' : `If you stay out, ${esc(on[0].name)} opens.`;
-      return { bad: !few.length || p < 0.4, html: few.length ? `Your side's chance to win the field: <b>${clashPct(p)}</b>. ${few.map((u) => `${esc(u.name)}'s clash bar starts at ${Math.round(u.hp)}`).join(', ')}, the same as the HP now. Real HP is not touched.${mates.length ? ` ${names(mates)} can still join ${esc(o.name)}.` : ''}` : out };
+      return { bad: !few.length || p < 0.4, html: few.length ? `Your side's chance to win the field: <b>${clashPct(p)}</b>. ${few.map((u) => `${esc(u.name)}'s clash bar starts at ${Math.round(u.hp)}`).join(', ')}, the same as the HP now. Real HP is only touched if you stake it on a last stand.${mates.length ? ` ${names(mates)} can still join ${esc(o.name)}.` : ''}` : out };
     };
     const title = K.friends ? `${esc(o.name)} clashes with ${names(foes)}` : on.length > 1 ? `${esc(o.name)} opens ${esc(on[0].name)}: a domain clash` : `${esc(o.name)} opens ${esc(on[0].name)}`;
     this.clashV.ask({ title, on, by, note, pick: likes }).then((k) => { if (k && !k.length && In.length < 2) this.clashV.end(); send(k); });
     return true;
+  }
+  // everyone in the clash as it stands, for the page (clashview.js begin)
+  clashNow(b) { const K = b.clash; return b.clashIn().map((u, i) => ({ uid: u.uid, side: u.side, name: K.name[i], world: K.world[i], hp: K.F.hp[i], full: K.F.full[i], max: u.maxHp, u })); }
+  // the choice in the middle of it: how to meet the next strike, by what the foes let show (js/data/domains.js SIGNS)
+  askWay(b, L) {
+    const K = b.clash, S = K.F.stage, all = b.clashIn(), foes = all.filter((v) => b.hostile(L[0], v)), signs = foes.map((v) => {
+      const i = all.indexOf(v), w = S.sign[i], say = w && SIGNS[K.world[i]]?.[w];
+      return say ? `<p class="clash-sign">${esc(say[(b.turn + i) % say.length].replace(/\{n\}/g, v.name))} <b>Looks like: ${WAY_NAMES[w]}</b></p>` : S.of.includes(i) ? `<p class="clash-sign">${esc(v.name)} chooses too. You will both see it at the same time.</p>` : '';
+    }).join('');
+    const told = foes.some((v) => S.sign[all.indexOf(v)]) ? ` Looks are right about ${Math.round(TELL * 10)} times in 10.` : '';
+    return { title: `How ${L.length > 1 ? 'do your fighters' : `does ${esc(L[0].name)}`} meet the next strike?`, html: `${signs}<p>Read your foe right and you strike three times as hard and take nothing. Read them wrong and it is the other way round.${told}</p>`,
+      opts: [['push', 'Push', 'beats Feint'], ['brace', 'Brace', 'beats Push'], ['feint', 'Feint', 'beats Brace']] };
+  }
+  // and a last stand, for one whose bar is nearly gone
+  askStand(b, u) {
+    const K = b.clash, i = b.clashIn().indexOf(u), c = b.standCost(u, K.F.cost[i]), o = b.standOdds(u);
+    return { cls: 'stand', who: u.uid, title: `A last stand for ${esc(u.name)}?`, html: `<p>Burn real MP or HP on one gamble. ${Math.round(STAND_ODDS * 10)} times in 10 ${esc(K.name[i])} strikes five times as hard. Otherwise it breaks, and ${esc(u.name)} is out.</p><p>Your side's chance to win the field: <b>${clashPct(o.stake)}</b> if you gamble, <b>${clashPct(o.hold)}</b> if you hold on.</p>`,
+      opts: [...(c.mp ? [['mp', `Burn ${c.mp} MP`, `of ${Math.floor(u.mp)}`]] : []), ...(c.hp ? [['hp', `Burn ${c.hp} HP`, `of ${Math.round(u.hp)}`]] : []), ['no', 'Hold on', '']], best: o.stake > o.hold ? (c.mp ? 'mp' : 'hp') : 'no' };
   }
   orderClash(b, u, by) {
     const cmd = { op: 'clash', uid: u.uid, by };
@@ -543,7 +563,7 @@ export class BattleView {
     if (cmd.op === 'clash') { // (by: whose domains join in, [] for nobody's, null: judged for them)
       this.clashOpen = false; this.waitingOrder = false; this.busy = true; this.mode = 'idle'; this.clashQ = null;
       if (this.clashV.asking) this.clashV.close();
-      if (!cmd.by?.length) this.clashV.end();
+      if (!b.clash?.F && !cmd.by?.length) this.clashV.end();
       b.clashAnswer(cmd.auto ? null : cmd.by ?? null);
       this.renderUI();
       await this.play(b.events.splice(0));
@@ -1040,7 +1060,7 @@ export class BattleView {
   async play(events) {
     this.playing = (this.playing || 0) + 1;
     try { await this.playEvents(events); } finally { this.playing--; }
-    if (!this.playing) this.clashV?.leave();
+    if (!this.playing && !this.b?.clash?.F) this.clashV?.leave(); // (a clash that waits for a choice stays on the page)
     if (this.b && !this.playing) this.disp = this.b.snap(); // caught up: shown = actual
     if (this.b && !this.skip) this.renderUI();
   }
@@ -1086,7 +1106,9 @@ export class BattleView {
     if (!this.b) return;
     if (e.snap) this.showSnap(e.snap, side ? e.uid || '-' : null);
     if (e.text) this.log(esc(e.text), e);
-    for (const x of this.talk.hear(e)) this.speech.push(x);
+    const said = this.talk.hear(e);
+    if (e.type === 'clash' && !this.skip && this.cine.on()) { this.clashSaid = said; said.duet = said.length === 2 && !!this.talk.duo()?.foes; } // (said on the page of it: clashview.js show)
+    else for (const x of said) this.speech.push(x);
     const m = e.uid && this.models.get(e.uid);
     const u = e.uid && this.unit(e.uid);
     switch (e.type) {
@@ -1157,7 +1179,7 @@ export class BattleView {
       case 'ramp': this.sfx('alert'); this.banner(`All damage +${e.pct}%`, 'The fight drags on', 'ramp'); this.renderUI(); await this.wait(0.5); break;
       // a guardian's own words, and the turns of its fight (rpg/bossrules.js)
       case 'say': if (m) this.speak(m, e.line); await this.wait(0.35); break;
-      case 'clash': this.hush = true; try { await this.clashV.show(e); } finally { this.hush = false; } break; // domain against domain (game/clashview.js)
+      case 'clash': this.hush = true; try { await this.clashV.show(e, this.clashSaid || []); } finally { this.hush = false; this.clashSaid = null; } break; // domain against domain (game/clashview.js)
       case 'phase': if (e.shown || (e.dom === 'open' && await this.openWorld(e))) break;
         this.sfx('alert'); this.banner(e.title, e.sub || '', 'turn'); this.syncGround(); await this.wait(0.45); break;
       case 'react': await this.onReact(e, m); break;
@@ -2045,7 +2067,7 @@ export class BattleView {
     const together = b.shared && b.open?.length > 1 ? [...new Set(b.openUnits().filter((w) => !this.mine(w)).map((w) => this.g.coop?.nameOf?.(w.owner) || w.name))] : [];
     const withNote = actions && together.length ? `<div class="bt-together" title="Your turns came back to back: you both choose now, and each order is played as it is given">${icon('users')} Choosing at the same time as ${together.map(esc).join(' and ')}</div>` : '';
     const acting = this.skip && !this.over ? `<div class="bt-acting skipping">${icon('next')} Skipping to the end…</div>`
-      : asked && !this.over ? `<div class="bt-acting">${esc((b.shared && asked.owner && this.g.coop?.nameOf?.(asked.owner)) || asked.name)} may join the clash…</div>`
+      : asked && !this.over ? `<div class="bt-acting">${esc((b.shared && asked.owner && this.g.coop?.nameOf?.(asked.owner)) || asked.name)} ${b.clash.F ? 'is choosing' : 'may join the clash'}…</div>`
       : !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${together.length > 1 ? `${together.map(esc).join(' and ')} are deciding at the same time…` : theirs ? (u.name === theirs ? `${esc(theirs)} is deciding…` : `${esc(theirs)} is deciding for ${esc(u.name)}…`) : `${esc(u.name)} is acting…`}${W?.note ? ` <small>${esc(W.note)}</small>` : ''}</div>` : '';
     // the round, always in view at the head of the turn order (a bout with a bell counts to it)
     const bell = W && W.bell !== false, rn = bell ? Math.min(BELL, this.roundNow()) : this.roundNow();

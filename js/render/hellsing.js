@@ -27,7 +27,22 @@ function cross(g, x, y, z, up, down, side, dz = 1, gem = blood) {
   g.set(x, y, z + dz, gem); if (up > 4) g.box(x - 1, y - 1, z + dz, x + 1, y + 1, z + dz, gem).set(x, y, z + dz * 2, 0xff6a70);
 }
 
-function face(g) {
+// The looks on his face (#485, moods.js): the mouth from the top row down, a cell to a letter ('-' skin, 'd' the dark line,
+// 'w' teeth, 'f' a fang, 'r' the inside, 't' tongue), and the brows: how high they stand and how far their inner ends come down
+const TINT = { d: 0x4a1a20, w: 0xf3efec, g: 0xb9aeb0, f: 0xffffff, r: 0x5e1620, t: 0xb0444e };
+const LOOKS = {
+  smirk: { at: 4, m: ['------dd', 'dddddd--', '-f---f--'], up: 0, in: 0 },
+  grin: { at: 5, m: ['d-------d', 'dwgwgwgwd', '-dfdwdfd-', '---ddd---'], up: 0, in: 1 },
+  focus: { at: 3, m: ['-ddddddd-'], up: -1, in: 2, glint: true },
+  grit: { at: 4, m: ['-ddddddd-', 'dwgwgwgwd', 'dfdddddfd', '-ddddddd-'], up: -1, in: 2 },
+  shout: { at: 5, m: ['-ddddddd-', 'dfwgwgwfd', 'dfrrrrrfd', '-drttrrd-', '--ddddd--'], up: 0, in: 2, glint: true },
+  shock: { at: 4, m: ['--ddd--', '-drrrd-', '-drtrd-', '--ddd--'], up: 2, in: -1, slip: 1, wide: true },
+  hurt: { at: 4, m: ['----dddd-', 'dddwgwgwd', '-dfdddfd-'], up: -1, in: -1, slip: 2, shut: true },
+  talk: { at: 4, m: ['-ddddd-', 'dfwgwfd', '-drrrd-', '--ddd--'], up: 0, in: 0 },
+  snarl: { at: 4, m: ['-ddddd-', 'dfwgwfd', '-drrrd-', '--ddd--'], up: -1, in: 2 },
+  wild: { at: 5, m: ['d-------d', 'dfwgwgwfd', 'dfrrrrrfd', '-drtttrd-', '--ddddd--'], up: 1, in: 1, glint: true },
+};
+function face(g, look = null) {
   oval(g, skin, 0, 12, 3, 10, 12, 10);
   // Rounded cheek line tapering into a shorter chin.
   const jaw = [4, 6, 7, 8, 9, 9, 10, 10, 11, 11, 11, 11];
@@ -36,16 +51,20 @@ function face(g) {
     oval(g, skin, s * 10.4, 10, 1, 2, 3, 2);
     oval(g, skin, s * 7, 7, 10, 4, 4, 3);
     // the eye behind the glass: crimson, narrow
-    g.box(s * 3, 10, 13, s * 7, 11, 13, 0xf4e8e6).box(s * 5 - 1, 10, 13, s * 5 + 1, 11, 13, blood).box(s * 3, 12, 13, s * 7, 12, 13, 0x3a3440);
-    strand(g, 0x8a8c9a, [s * 2, 14, 13], [s * 5, 15, 13], [s * 8, 14, 13]);
+    if (look?.shut) g.box(s * 3, 11, 13, s * 7, 11, 13, 0x3a3440).box(s * 3, 10, 13, s * 7, 10, 13, shade);
+    else if (look?.wide) g.box(s * 3, 9, 13, s * 7, 13, 13, 0xfaf0ee).box(s * 5 - 1, 10, 13, s * 5 + 1, 12, 13, blood).set(s * 5, 11, 13, 0x2a060a).box(s * 3, 14, 13, s * 7, 14, 13, 0x3a3440);
+    else g.box(s * 3, 10, 13, s * 7, 11, 13, 0xf4e8e6).box(s * 5 - 1, 10, 13, s * 5 + 1, 11, 13, blood).box(s * 3, 12, 13, s * 7, 12, 13, 0x3a3440);
+    const u = look?.up || 0, n = look?.in || 0;
+    strand(g, 0x8a8c9a, [s * 2, 14 + u - n, 13], [s * 5, 15 + u - n * .4, 13], [s * 8, 14 + u, 13]);
   }
   g.box(0, 6, 13, 0, 11, 14, skin).box(-1, 6, 13, 1, 7, 14, skin).set(0, 6, 15, skin).set(-1, 5, 13, shade).set(1, 5, 13, shade);
   // Neutral mouth with two small fang tips.
+  if (look) { look.m.forEach((row, j) => [...row].forEach((k, i) => { if (TINT[k]) { const x = i - (row.length >> 1), y = look.at - j; g.box(x, y, 12, x, y, 13, TINT[k]); } })); return; }
   g.box(-3, 3, 13, 3, 3, 13, 0x7a3a3e).box(-1, 1, 13, 1, 1, 13, shade).set(-2, 2, 13, 0xffffff).set(2, 2, 13, 0xffffff);
 }
-function shades(g) {
+function shades(g, glint = false) {
   // round glasses, dark red, in a thin silver wire
-  for (const s of sides) for (let x = -4; x <= 4; x++) for (let y = -4; y <= 4; y++) { const d = Math.hypot(x, y); if (d <= 3.3) g.set(s * 5 + x, 10 + y, 16, y === 1 && (x === -1 || x === -2) || x === -1 && y === 2 ? 0xd8505a : y < -1 ? 0x8e121c : 0x5c0912); else if (d <= 4.5) g.set(s * 5 + x, 10 + y, 16, y > 2 ? bright : steel); }
+  for (const s of sides) for (let x = -4; x <= 4; x++) for (let y = -4; y <= 4; y++) { const d = Math.hypot(x, y); if (d <= 3.3) g.set(s * 5 + x, 10 + y, 16, glint && x + y > -3 ? (x + y > 3 || x - y > 3 ? 0xff9a9a : 0xfff0ec) : y === 1 && (x === -1 || x === -2) || x === -1 && y === 2 ? 0xd8505a : y < -1 ? 0x8e121c : 0x5c0912); else if (d <= 4.5) g.set(s * 5 + x, 10 + y, 16, y > 2 ? bright : steel); }
   g.box(-1, 11, 16, 1, 11, 17, bright);
   for (const s of sides) strand(g, silver, [s * 9, 11, 16], [s * 12, 11, 8], [s * 12, 11, 0]);
 }
@@ -133,7 +152,7 @@ function hat(g) {
   cross(g, 5, 28, 14, 6, 6, 5); // on the band, over his left eye
 }
 
-function chest(g) {
+function chest(g, low = false) { // (low: the collar turned down before his mouth, for when his face is what is looked at)
   // black shirt and a vest strapped down the front
   for (let y = 0; y < 41; y++) { const w = 13 + r(2.4 * sin(y * .1 - 1.2)); band(g, y % 9 === 0 ? dark : cloth, y, 1, w, y >= 20 ? 10 : 9); }
   band(g, 0x1a171c, 36, 11, 6);
@@ -154,7 +173,7 @@ function chest(g) {
   for (let y=35;y<=55;y++) {
     const k=(y-35)/20, X=16+k*9, Z=14+k*10;
     for (let a=0;a<2*Math.PI;a+=.02) {
-      const rise=55-r(6*Math.max(0,cos(a)));
+      const rise=55-r(low?16*Math.max(0,cos(a))**.75:6*Math.max(0,cos(a)));
       if(y>rise)continue;
       for (const n of [2,1,0,-.5]) {
         const x=r(sin(a)*(X-n)), z=r(cos(a)*(Z-n)-1);
@@ -240,10 +259,10 @@ export function hellsing(root, spec, o, Grid, cached, cell, held) {
   const own = (joint, key, draw, mat = u.mat) => { const m = new Mesh(cached('hellsing:' + key, () => { const g = new Grid(); draw(g); return g.geometry(-.5, 0, -.5, cell, true); }), mat); joint.add(m); return m; };
   const part = tailor(R, (joint, key, draw) => own(joint, key, draw), 'brain', cell);
   for (const j of [R.head, R.torso, R.hips, R.armL, R.armR, R.legL, R.legR]) for (const m of [...j.children]) if (m.isMesh) j.remove(m);
-  part(R.head, 'face', face); const glasses = part(R.head, 'shades', shades); part(R.head, 'locks', locks); R.hat = part(R.head, 'hat', hat); R.hat.userData.at = [R.hat.position.y, R.hat.position.z];
+  const plain = part(R.head, 'face', (g) => face(g)), looks = {}; const glasses = part(R.head, 'shades', (g) => shades(g)); part(R.head, 'locks', locks); R.hat = part(R.head, 'hat', hat); R.hat.userData.at = [R.hat.position.y, R.hat.position.z];
   const down = part(R.head, 'mane', mane), up = part(R.head, 'flying', flying);
   const fire = new MeshBasicMaterial({ vertexColors: true }), eyes = part(R.head, 'burn', burn); eyes.material = fire;
-  part(R.torso, 'chest', chest); part(R.torso, 'cape', cape); part(R.hips, 'waist', waist);
+  const buttoned = part(R.torso, 'chest', (g) => chest(g)); part(R.torso, 'cape', cape); part(R.hips, 'waist', waist);
   // the coat's skirts, each on a hinge at the belt
   R.flaps = [];
   for (const s of sides) for (const back of [false, true]) {
@@ -264,6 +283,18 @@ export function hellsing(root, spec, o, Grid, cached, cell, held) {
   R.eclipse = { calm: [down, glasses, R.hat], wild: [up, eyes, part(R.head, 'crest', crest), flames], stream: [up, flames], flames, on: false };
   for (const m of R.eclipse.stream) m.userData.rx0 = m.rotation.x;
   for (const m of R.eclipse.wild) m.visible = false;
+  // the same face with another look on it, and the light on his glasses
+  let bright = null, turned = null;
+  R.mood = (name) => { // (null: as he always is)
+    if (name) turned ||= part(R.torso, 'chest:low', (g) => chest(g, true));
+    if (turned) { turned.visible = !!name; buttoned.visible = !name; }
+    const L = LOOKS[name]; if (L) looks[name] ||= part(R.head, 'face:' + name, (g) => face(g, L));
+    for (const k in looks) looks[k].visible = k === name;
+    plain.visible = !L;
+    if (L?.glint) { bright ||= part(R.head, 'shades:lit', (g) => shades(g, true)); }
+    if (bright) { bright.visible = !!L?.glint && !R.eclipse.on; glasses.visible = !bright.visible && !R.eclipse.on; }
+    glasses.position.y = L?.slip ? -.045 : 0; glasses.rotation.z = L?.slip === 2 ? .09 : 0; // (down his nose, when something gets to him)
+  };
   u.farMats = [...(u.farMats || []), fire];
   u.weapon = kind; u.metal = o.metal || 'none'; u.spec = { ...spec, weapon: kind, metal: o.metal, sig: o.sig, fx: o.fx, fxTier: o.fxTier, ...(o.pair ? { offWeapon: kind, offSig: o.sig, offFx: o.fx, offFxTier: o.fxTier } : {}) };
   u.height = 136 * cell * scale;

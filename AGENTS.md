@@ -127,6 +127,13 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Auto always answers a domain with a domain (#484).** Owner, of a practice fight between two of the party: "the auto AI did not do
+  a domain clash [...] my Hellsing did Purgatory, and then my Gojo did not do his domain". `clashJoins` (js/rpg/clash.js) kept anyone out
+  who had less than a 40% chance (a pick of ours, not the owner's), and Gojo at level 100 has about 10 to 15% against Hellsing (725 HP
+  against 1953: a clash bar is a copy of the HP). Now the first of a side always goes in; a friend beside them still only if it helps. In
+  120 fights of each kind (four pairs, 1 against 1) the wins stayed the same and there were nearly three times as many clashes. `JOIN_AT` is
+  only for opening one (`clashLoses`) and for the red odds. The prompt was sound: it is asked when Auto is off and one of your side can
+  answer (seen in a practice fight). `onw-coop-34`.
 - **Your party comes into the Tomb with you (#483).** Owner: "my party doesn't seem to follow with me. It only seems to be me in
   the tomb. I would like that changed". They had always fought there and were never drawn: `Entities.syncCompanions` took
   everybody away while `g.tomb` was set. Now `TombVisit.party` is true for every kind of visit; `BerkanaVisit` has none, so with
@@ -305,7 +312,7 @@ Done, and deployed:
     the order is `{op:'clash', uid, by:[uids]}` ([] = stay out, null = judged for them). `clashOdds` plays it 160 times with dice of its own, seeded by the state, so that every game of a shared
     fight thinks the same. Words js/data/domains.js, pictures tools/bake_domains.mjs -> assets/domains (take them again when scenery changes).
     Chosen here, not by the owner: a clash bar starts at the HP one has then; a strike is as hard as the caster's highest power, with luck; the opener's friends may join once a foe has; friends do
-    not strike each other; whose domain stands already is in it at no cost; joining costs no turn; Auto goes in from a 40% chance. Tests: tests/clash. `onw-coop-23`.
+    not strike each other; whose domain stands already is in it at no cost; joining costs no turn (Auto going in only from a 40% chance is gone: #484). Tests: tests/clash. `onw-coop-23`.
 - **Malevolent Shrine is the name (#465).** The owner: "Sukuna's domain is called Unsealed Shrine, which is kind of weird. It should be called Malevolent Shrine." Display names must be unique, so the
     stronger skill of the two is "Malevolent Shrine: No Barrier" (Gojo's: "Unlimited Void: No Barrier") and everything that names the domain itself asks `domainName(ab)` in js/rpg/clash.js. Ids
     never change: a kit line may keep its old one, `k_old_id=New Name|...` (`readSkill` in js/data/kitlang.js).

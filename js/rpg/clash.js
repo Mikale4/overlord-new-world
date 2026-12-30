@@ -25,7 +25,7 @@ export const DOMAIN_NAMES = { void: 'Unlimited Void', shrine: 'Malevolent Shrine
 export const domainName = (ab) => ab.domainName || (ab.domain ? DOMAIN_NAMES[ab.domain] : ab.name);
 const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 export const clashPct = (p) => (p > 0.97 ? 'almost certain' : p < 0.03 ? 'next to nothing' : `about ${Math.round(p * 20) * 5}%`);
-export const JOIN_AT = 0.4; // Auto and foes go into a clash when their side has at least this chance of it
+export const JOIN_AT = 0.4; // Auto and foes do not open a domain that has less than this chance against those who can answer it (answering one: clashJoins)
 const MEMO = new Map(); // (clashOdds)
 const SURGE = 0.2, SURGE_X = 2.2, MEAN = 1 + SURGE * (SURGE_X - 1); // one strike in five comes down that much harder
 
@@ -93,17 +93,18 @@ export const Clash = {
     }
     return L.reduce((s, v) => s + (this.hostile(u, v) ? 0 : r[v.uid] || 0), 0);
   },
-  // Would v go in, as Auto and the foes see it? With: who is in it already, others: who of v's side may still go in after
-  clashJoins(v, inside, others = []) {
-    const mine = inside.filter((w) => !this.hostile(v, w)), p = this.clashOdds(v, [...inside, v]);
-    if (!mine.length) return Math.max(p, others.length ? this.clashOdds(v, [...inside, v, ...others]) : 0) >= JOIN_AT;
-    const without = this.clashOdds(v, inside);
-    return p >= JOIN_AT && without < 0.85 && p - without >= 0.12; // (a friend is in it: only if they need the help, and it does help)
+  // Would v go in, as Auto and the foes see it? With: who is in it already. A foe's domain is always answered with one's
+  // own, however strong the foe is (#484, the owner's: "he didn't do a domain clash"): staying out only hands them the
+  // field. With a friend in it already, only if they need the help and it does help.
+  clashJoins(v, inside) {
+    if (!inside.some((w) => !this.hostile(v, w))) return true;
+    const p = this.clashOdds(v, [...inside, v]), without = this.clashOdds(v, inside);
+    return without < 0.85 && p - without >= 0.12;
   },
   // Would opening one be to throw it away? (the battle AI: battleai.js bestPlan)
   clashLoses(u) {
     const s = this.clashStands(u), base = [u, ...(s ? [s] : [])], foes = this.clashFoes(u);
-    for (const v of foes) if (this.clashJoins(v, base, foes.filter((w) => w !== v && !base.includes(w)))) base.push(v);
+    for (const v of foes) if (this.clashJoins(v, base)) base.push(v);
     return base.length > 1 && this.clashOdds(u, base) < JOIN_AT;
   },
   // and a domain of your own side's that stands is left standing
@@ -149,7 +150,7 @@ export const Clash = {
   // who of these would go in by their own judgement, the likeliest to hold asked first
   clashPicks(L) {
     const base = this.clashIn(), Q = L.map((v) => [v, this.clashOdds(v, [...base, v])]).sort((a, b) => b[1] - a[1] || (a[0].uid < b[0].uid ? -1 : 1)).map((x) => x[0]), out = [];
-    Q.forEach((v, i) => { if (this.clashReady(v) && this.clashJoins(v, [...base, ...out], Q.slice(i + 1))) out.push(v); });
+    for (const v of Q) if (this.clashReady(v) && this.clashJoins(v, [...base, ...out])) out.push(v);
     return out.map((v) => v.uid);
   },
   clashJudge(L) {

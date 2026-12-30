@@ -137,10 +137,11 @@ test('opening one while a foe\'s stands is a clash with whoever holds it: they a
   assert.ok(kept && taken, `${kept} ${taken}`);
 });
 
-test('Auto and the foes go in when it is worth it, and do not open one to have it broken', () => {
+test('Auto and the foes always answer a foe\'s domain with their own (#484), and do not open one to have it broken', () => {
   const o = { hp: { x: 300, y: 3000 } }, { x, y, B } = fight({ x: 'gojo' }, { y: 'sukuna' }, o); assert.ok(B.clashLoses(x)); const n = B.clashNote(x, DOM.gojo); assert.ok(n.bad); assert.match(n.text, /Malevolent Shrine\) can answer .* chance to win the field is next to nothing/);
-  assert.ok(!B.clashLoses(y)); assert.ok(B.clashJoins(y, [x])); assert.ok(!B.clashJoins(x, [y])); assert.ok(JOIN_AT > 0.3);
-  const t = fight({ x: 'gojo' }, { y: 'sukuna' }, o); t.open(); assert.equal(stands(t.B), 'y', 'judged for: in it, and won'); const r = fight({ x: 'sukuna' }, { y: 'gojo' }, { hp: { x: 3000, y: 300 } }); r.open(); assert.ok(!clash(r.B)); assert.equal(stands(r.B), 'x'); assert.equal(r.y.mp, 2000, 'judged for: better kept');
+  assert.ok(!B.clashLoses(y)); assert.ok(B.clashJoins(y, [x])); assert.ok(B.clashJoins(x, [y]), 'however strong the foe'); assert.ok(JOIN_AT > 0.3);
+  const t = fight({ x: 'gojo' }, { y: 'sukuna' }, o); t.open(); assert.equal(stands(t.B), 'y', 'judged for: in it, and won'); const r = fight({ x: 'sukuna' }, { y: 'gojo' }, { hp: { x: 3000, y: 300 } }); r.open(); assert.deepEqual(clash(r.B).who.map((q) => q.uid), ['x', 'y'], 'judged for: he answers it, though he is likely to lose'); assert.equal(stands(r.B), 'x'); assert.ok(r.y.mp < 2000, 'and it is spent');
+  const k = fight({ x: 'sukuna' }, { y: 'gojo' }, { hp: { x: 3000, y: 300 } }); k.y.mp = 0; k.open(); assert.ok(!clash(k.B), 'nothing to answer it with');
   for (let i = 0; i < 12 && B.state === 'active'; i++) { const u = B.next(); if (!u) break; if (u === x) { B.runAI(u); assert.ok(!B.events.some((e) => e.type === 'clash' && e.uid === 'x')); break; } B.endTurn(u); }
   // two foes that could only win it together both go in
   const p = fight({ x: 'sukuna' }, { y: 'gojo', w: 'trick' }, { hp: { x: 1500, y: 900, w: 900 } }); assert.ok(p.B.clashOdds(p.y, [p.x, p.y]) < JOIN_AT); p.open(); assert.equal(clash(p.B)?.who.length, 3);
